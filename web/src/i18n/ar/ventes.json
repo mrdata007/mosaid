@@ -108,6 +108,7 @@
     "decidedToOrder": "تم تأكيد عرض الأثمان هذا بالفعل: طلبية {{order}}.",
     "customer": "الزبون",
     "customerPlaceholder": "اكتب للبحث عن زبون...",
+    "iceLine": "ICE : {{ice}}",
     "validUntil": "تاريخ الصلاحية",
     "quoteDate": "تاريخ عرض الأثمان",
     "billingAddress": "عنوان الفوترة",

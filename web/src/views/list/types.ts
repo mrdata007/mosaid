@@ -152,6 +152,8 @@ export interface ListViewDef<T extends OpDef = OpDef> {
   importTarget?: ImportTargetKey;
   /** The words of a group row when the server's label is a code (e.g. GW5 reason "abime" -> "Abîmé"); absent = the server's label. */
   groupLabel?: (groupBy: string, key: string | null, label: string | null) => string | null;
+  /** Optional expandable detail panel rendered inline below an expanded row (e.g. W3-D Stock per store). */
+  rowExpand?: { labelKey: LabelKey; render: ComponentType<{ row: RowOf<T> }> };
 }
 
 /** A page cut in the web from a small whole set (ListViewDef.source 'local'). */

@@ -108,6 +108,7 @@
     "decidedToOrder": "Ce devis a déjà été confirmé : bon de commande {{order}}.",
     "customer": "Client",
     "customerPlaceholder": "Tapez pour trouver un client...",
+    "iceLine": "ICE : {{ice}}",
     "validUntil": "Expiration",
     "quoteDate": "Date du devis",
     "billingAddress": "Adresse de facturation",

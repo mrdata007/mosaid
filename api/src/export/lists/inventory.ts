@@ -46,7 +46,11 @@ export const inventory: Record<string, Column[]> = {
   'transfers.list': [
     choice('status', 'Statut', 'الحالة', 'delivery', () => 'posted'),
     column('date', 'Date', 'التاريخ', 'datetime', 'occurredAt'),
-    column('product', 'Produit', 'المنتج', 'text', value.product),
+    column('product', 'Produit', 'المنتج', 'text', (row, lang) => {
+      const n = Number(row.lineCount ?? 0);
+      if (n > 1) return lang === 'ar' ? `${n} أصناف` : `${n} articles`;
+      return value.product(row);
+    }),
     column('from', 'De', 'من', 'text', 'fromLocationName'),
     column('to', 'Vers', 'إلى', 'text', 'toLocationName'),
     column('qty', 'Quantité', 'الكمية', 'qty', 'qtyBase'),

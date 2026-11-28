@@ -17,7 +17,7 @@ import { useToast } from '../../views/states/states';
 import { useOpenable } from '../links';
 import type { LabelKey } from '../registry';
 import { useUnitOptions } from './devis.form';
-import { useReceivingLocations } from '../inventaire/receipt-lots';
+import { deliveryStoreHintText, useDeliveryStores } from '../inventaire/stock-by-store';
 import { DELIVERY_PATH } from './links';
 import { deliverableLines, planDelivery, refusalOf, type DeliverableLine, type DeliveryInput, type DeliveryRefusal } from './livraison.logic';
 import './factures.css';
@@ -46,9 +46,15 @@ export function CreateDeliveryDialog({ rec, onClose }: { rec: Order; onClose: ()
   // the request is fixed from the first click on (a retry sends the same one): the quantities stop being editable
   const [fixed, setFixed] = useState(false);
   const draft = rec.deliveries.find((d) => d.status === 'draft');
-  const stores = useReceivingLocations();
+  const stores = useDeliveryStores(lines.map((l) => l.itemId));
   const [store, setStore] = useState<string | null>(null);
   const storeId = useId();
+  const chosenStore = store ?? stores.defaultId;
+  const storeHint = deliveryStoreHintText(
+    stores.byLocation,
+    chosenStore,
+    lines.map((l) => ({ itemId: l.itemId, qtyBase: Number(typed[l.orderLineId]?.replace(',', '.') || 0) || l.remaining })),
+  );
 
   async function create() {
     if (sending.current) return;
@@ -115,6 +121,7 @@ export function CreateDeliveryDialog({ rec, onClose }: { rec: Order; onClose: ()
                 </option>
               ))}
             </select>
+            {storeHint && <div className="o-field__hint">{storeHint}</div>}
           </div>
         </div>
       )}

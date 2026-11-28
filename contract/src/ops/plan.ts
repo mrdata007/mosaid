@@ -501,6 +501,7 @@ export const PLAN_READ_OPS: readonly string[] = Object.freeze([
   'shopfloor.board',
   'site_requests.get',
   'site_requests.list',
+  'stock.by_location',
   'stock.items',
   'stock.moves',
   'stock.on_hand',

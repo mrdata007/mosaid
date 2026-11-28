@@ -49,6 +49,30 @@ export const stockTransfer = defineOp({
 });
 
 /**
+ * stock.post (0746, W3-D / GA-07). Atomic multi-line internal transfer between two active non-damaged
+ * stores, at CMUP. Every line carries an item, positive base quantity, and (when tracked) a batch.
+ * Replay-safe on clientEventId (same id + same content -> same transferId; other content -> invalid_event).
+ */
+export const StockTransferBatchLine = z.strictObject({
+  itemId: Id,
+  batchId: Id.nullable().default(null),
+  qtyBase: PositiveQty,
+});
+
+export const stockTransferBatch = defineOp({
+  name: 'stock.transfer_batch',
+  input: z.strictObject({
+    clientEventId: Id,
+    fromLocationId: Id,
+    toLocationId: Id,
+    lines: z.array(StockTransferBatchLine).min(1).max(200),
+    note: z.string().trim().max(500).nullable().optional(),
+  }),
+  output: z.strictObject({ transferId: Id }),
+  stepUp: true,
+});
+
+/**
  * stock.post. Ordinary scrap moves stock into the company's damaged location and can be
  * transferred back. Voluntary destruction withdraws stock at CMUP with a required PV and a
  * separately uploaded stock_destruction scan. Both require a reason and, for tracked items,
@@ -115,4 +139,4 @@ export const stockCount = defineOp({
   stepUp: true,
 });
 
-export const STOCK_OPS = [stockPost, stockTransfer, stockScrap, stockRevalue, stockReverse, stockCount] as const;
+export const STOCK_OPS = [stockPost, stockTransfer, stockTransferBatch, stockScrap, stockRevalue, stockReverse, stockCount] as const;

@@ -1,6 +1,7 @@
 // The Chantiers screens, loaded on first use of the app (its own chunk, bundle budget).
 // Catalogues first (i18n/index.ts): the text these screens read loads with them.
 import '../../i18n/ns/chantiers';
+import '../../i18n/ns/inventaire';
 import '../../i18n/ns/projet';
 import '../../i18n/ns/views';
 import type { AppScreens } from '../registry';

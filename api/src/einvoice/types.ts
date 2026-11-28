@@ -116,6 +116,15 @@ export interface RasCertificate {
   amountCentimes: number;
 }
 
+/** Per-rate BR-CO-17 drift detected on a stored document (> 1 centime from round(base x rate)). */
+export interface VatRoundingWarning {
+  vatRateBp: number;
+  taxableCentimes: number;
+  vatCentimes: number;
+  expectedVatCentimes: number;
+  diffCentimes: number;
+}
+
 export interface EinvoiceInput {
   kind: 'invoice' | 'credit_note' | 'opening';
   status: 'draft' | 'posted' | 'cancelled';
@@ -142,6 +151,10 @@ export interface EinvoiceInput {
   vatCentimes: number;
   /** Stored header TTC total in integer centimes (copied, never recomputed). */
   ttcCentimes: number;
+  /** 0735: 'rate' = per-rate VAT rounding (BR-CO-17 enforced); 'line' / omitted = legacy per-line rounding. */
+  vatRounding?: 'line' | 'rate';
+  /** 0735: true for TTC-mode documents (prices_include_vat); false / omitted for HT-mode documents. */
+  pricesIncludeVat?: boolean;
   /** Credit note reference (`invoices.corrects_invoice_id`). */
   correctsInvoiceId?: string | null;
   /** Printed number of the corrected invoice (`display_number`). */

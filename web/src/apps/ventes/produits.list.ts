@@ -2,9 +2,9 @@
 // produit (V-12, a list). Backed by stock.items (every member; ListQuery: active / archived, search name /
 // code, group by unit, sort code / name / qty / value): our products are the stock items (the database has
 // no product template / variant split, so one item = one variant; V-12 lists the same rows).
-// Prices follow permissions (plan Block 2 V6): "Coût" is drawn only with costs.view, and its value comes from
-// the item's CMUP total that the server sends only with stock_value.view (else null = empty cell). The
-// database has no sale price, product tags, forecast or favourites: those columns are stubs (replica build).
+// Prices follow permissions (plan Block 2 V6; GA-12): "Prix de vente" is drawn only with sale_prices.view,
+// "Coût" only with costs.view (its value comes from the item's CMUP total that the server sends only with
+// stock_value.view, else null = empty cell). Product tags, forecast and favourites are stubs (replica build).
 // Creating a catalogue item uses items.save with the existing catalog.edit permission.
 import { stockItems } from '@erp/contract';
 import { i18n } from '../../i18n';
@@ -16,6 +16,7 @@ import { photoUrl } from './produits.values';
 export type ProductRow = RowOf<typeof stockItems>;
 
 const COST = ['costs.view'] as const;
+const SALE_PRICE = ['sale_prices.view'] as const;
 
 const SEARCH = {
   // V-10 filters: Interventions · Produits / Disponible dans le PdV · Peut être vendu … are not in the database
@@ -34,7 +35,16 @@ const SEARCH = {
 };
 
 const star: ColumnDef<ProductRow> = { id: 'star', labelKey: 'ventes:produits.columns.star', widget: 'star', value: () => null, width: 27, stub: true };
-const salePrice: ColumnDef<ProductRow> = { id: 'salePrice', labelKey: 'ventes:produits.columns.salePrice', widget: 'money', value: () => null, width: 104, optional: 'show', stub: true };
+// GA-12: id 'price' matches api/src/export/lists/inventory.ts ('stock.items' export column)
+const salePrice: ColumnDef<ProductRow> = {
+  id: 'price',
+  labelKey: 'ventes:produits.columns.salePrice',
+  widget: 'money',
+  value: (r) => r.salePriceCentimes,
+  width: 104,
+  optional: 'show',
+  needs: SALE_PRICE,
+};
 const cost: ColumnDef<ProductRow> = {
   id: 'cost',
   labelKey: 'ventes:produits.columns.cost',

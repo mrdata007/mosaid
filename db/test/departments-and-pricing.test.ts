@@ -224,7 +224,7 @@ describe('a new company types prices without VAT; VAT added at the bottom, line 
     expect(await val<boolean>(c.as('worker'), 'SELECT app.company_prices_include_vat() AS v')).toBe(false);
   });
 
-  it('quote: lines HT 9999 / 2 / 2, VAT 2000 / 0 / 0; totals 10003 / 2000 / 12003 (not 2001)', async () => {
+  it('quote: lines HT 9999 / 2 / 2; VAT once per rate (W3-A4, BR-CO-17) = round(10003 x 20 %) = 2001, put on the biggest line', async () => {
     const q = await val<string>(c.as('ventes'), 'SELECT app.create_quote($1, $2::jsonb)::text AS v', [c.p.customer, JSON.stringify(lines())]);
     const h = await t.asAdmin((x) =>
       x<{ incl: boolean; ht: string; vat: string; ttc: string }>(
@@ -232,7 +232,7 @@ describe('a new company types prices without VAT; VAT added at the bottom, line 
         [q],
       ),
     );
-    expect(h).toEqual([{ incl: false, ht: '10003', vat: '2000', ttc: '12003' }]);
+    expect(h).toEqual([{ incl: false, ht: '10003', vat: '2001', ttc: '12004' }]);
     const l = await t.asAdmin((x) =>
       x<{ p: string; ht: string; vat: string; ttc: string }>(
         'SELECT unit_price_centimes::text AS p, ht_centimes::text AS ht, vat_centimes::text AS vat, ttc_centimes::text AS ttc FROM quote_lines WHERE quote_id = $1 ORDER BY position',
@@ -240,13 +240,13 @@ describe('a new company types prices without VAT; VAT added at the bottom, line 
       ),
     );
     expect(l).toEqual([
-      { p: '3333', ht: '9999', vat: '2000', ttc: '11999' },
+      { p: '3333', ht: '9999', vat: '2001', ttc: '12000' },
       { p: '2', ht: '2', vat: '0', ttc: '2' },
       { p: '2', ht: '2', vat: '0', ttc: '2' },
     ]);
   });
 
-  it('invoice posted by ventes: same split, totals 10003 / 2000 / 12003', async () => {
+  it('invoice posted by ventes: same split, totals 10003 / 2001 / 12004 (VAT once per rate)', async () => {
     const id = await val<string>(c.as('ventes'), `SELECT app.create_invoice($1, $2::jsonb, '2025-03-02')::text AS v`, [
       c.p.customer,
       JSON.stringify(lines()),
@@ -259,11 +259,11 @@ describe('a new company types prices without VAT; VAT added at the bottom, line 
         [id],
       ),
     );
-    expect(h).toEqual([{ s: 'posted', incl: false, ht: '10003', vat: '2000', ttc: '12003' }]);
+    expect(h).toEqual([{ s: 'posted', incl: false, ht: '10003', vat: '2001', ttc: '12004' }]);
     const l = await t.asAdmin((x) =>
       x<{ vat: string }>('SELECT vat_centimes::text AS vat FROM invoice_lines WHERE invoice_id = $1 ORDER BY position', [id]),
     );
-    expect(l.map((r) => r.vat)).toEqual(['2000', '0', '0']);
+    expect(l.map((r) => r.vat)).toEqual(['2001', '0', '0']);
   });
 });
 

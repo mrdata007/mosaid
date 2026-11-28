@@ -6,7 +6,7 @@
 // same place twice…); invalid_event never renewed (events.ts). A saved transfer is read with transfers.get (0102):
 // a row opens it, and other screens link to it (L10). A batch-tracked item needs a batch the screen does not offer yet (the
 // server answers batch_required / invalid_movement in plain words; gaps).
-import { batchesSuggest, stockOnHand, FILE_MAX_BYTES, FileUploadAnswer, locationsList, StockDestructionPV, stockScrap, stockTransfer, transfersGet, transfersList, type OpOutput } from '@erp/contract';
+import { batchesSuggest, itemsList, stockOnHand, stockTransferBatch, FILE_MAX_BYTES, FileUploadAnswer, locationsList, StockDestructionPV, stockScrap, stockTransfer, transfersGet, transfersList, unitsList, type OpOutput } from '@erp/contract';
 import type { ApiClient } from '../../api/client';
 import { ApiFailure } from '../../api/errors';
 import type { Transport } from '../../api/transport';
@@ -35,11 +35,19 @@ function transferList(o: { key: string; implicit: 'internal' | 'to_damaged'; rea
     rowId: (r: Transfer) => r.id,
     columns: [
       { id: 'date', labelKey: k('columns.date'), widget: 'date', value: (r) => r.occurredAt, sort: 'date', width: 150 },
-      { id: 'product', labelKey: k('columns.product'), widget: 'text', value: (r) => r.itemName, sort: 'item', grow: true, strong: true },
+      {
+        id: 'product',
+        labelKey: k('columns.product'),
+        widget: 'text',
+        value: (r) => (r.lineCount && r.lineCount > 1 ? i18n.t('transfers.multiItems', { ns: 'inventaire', count: r.lineCount }) : r.itemName),
+        sort: 'item',
+        grow: true,
+        strong: true,
+      },
       { id: 'from', labelKey: p('columns.from'), widget: 'text', value: (r) => r.fromLocationName, width: 170 },
       ...(o.reason ? [] : [{ id: 'to', labelKey: p('columns.to'), widget: 'text' as const, value: (r: Transfer) => r.toLocationName, width: 170 }]),
-      { id: 'qty', labelKey: k('columns.qty'), widget: 'number', value: (r) => r.qtyBase, sort: 'qty', width: 110 },
-      { id: 'unit', labelKey: k('columns.unit'), widget: 'text', value: (r) => r.unitCode, width: 80 },
+      { id: 'qty', labelKey: k('columns.qty'), widget: 'number', value: (r) => (r.lineCount && r.lineCount > 1 ? null : r.qtyBase), sort: 'qty', width: 110 },
+      { id: 'unit', labelKey: k('columns.unit'), widget: 'text', value: (r) => (r.lineCount && r.lineCount > 1 ? null : r.unitCode), width: 80 },
       { id: 'batch', labelKey: k('columns.batch'), widget: 'text', value: (r) => r.batchNumber, optional: 'hide', width: 110 },
       ...(o.reason ? [{ id: 'reason', labelKey: sk('columns.reason'), widget: 'text' as const, value: (r: Transfer) => r.reason, width: 220 }] : []),
       { id: 'status', labelKey: p('columns.status'), widget: 'badge', value: () => 'posted', badge: () => PICKING_STATE.posted!, width: 78 },
@@ -260,7 +268,7 @@ function moveForm(scrap: boolean): FormDef<Transfer, MoveDraft> {
     labelKey: k('columns.qty'),
     widget: 'char',
     required: true,
-    get: (d, r) => (r ? qtyInput(r.qtyBase) : d.qty),
+    get: (d, r) => (r ? (r.qtyBase !== null ? qtyInput(r.qtyBase) : '') : d.qty),
     set: (d, v) => ({ ...d, qty: String(v ?? ''), batch: null }),
     suffix: (_d, r) => r?.unitCode ?? null,
     readOnly: isSaved,
@@ -395,5 +403,270 @@ function moveForm(scrap: boolean): FormDef<Transfer, MoveDraft> {
   };
 }
 
-export const TRANSFER_FORM = moveForm(false);
+// ---- multi-line internal transfers (0746, W3-D / GA-07) ----------------------------------------------
+
+export interface TransferLineDraft {
+  key: string;
+  item: Option | null;
+  qty: string;
+  batch: string | null;
+  batchNumber: string | null;
+  unitCode: string;
+  fromLocationId: string | null;
+}
+
+export interface BatchTransferDraft {
+  seed: string;
+  from: string | null;
+  to: string | null;
+  note: string;
+  lines: TransferLineDraft[];
+}
+
+let transferLineSeq = 0;
+export function newTransferLine(fromLocationId: string | null = null): TransferLineDraft {
+  return { key: `tr-new-${++transferLineSeq}`, item: null, qty: '', batch: null, batchNumber: null, unitCode: '', fromLocationId };
+}
+
+export function batchTransferDraft(r: Transfer | null, seed: () => string = () => crypto.randomUUID()): BatchTransferDraft {
+  if (!r) return { seed: seed(), from: null, to: null, note: '', lines: [newTransferLine(null)] };
+  const rawLines = r.lines && r.lines.length > 0
+    ? r.lines
+    : [{ position: 1, itemId: r.itemId, itemCode: r.itemCode, itemName: r.itemName, unitCode: r.unitCode ?? '', batchId: r.batchId, batchNumber: r.batchNumber, qtyBase: r.qtyBase ?? '0.000' }];
+  return {
+    seed: r.id,
+    from: r.fromLocationId,
+    to: r.toLocationId,
+    note: r.note ?? '',
+    lines: rawLines.map((l) => ({
+      key: `${r.id}-${l.position}`,
+      item: { value: l.itemId, label: l.itemName },
+      qty: qtyInput(l.qtyBase),
+      batch: l.batchId,
+      batchNumber: l.batchNumber,
+      unitCode: l.unitCode,
+      fromLocationId: r.fromLocationId,
+    })),
+  };
+}
+
+export function validateBatchTransfer(d: BatchTransferDraft): Record<string, 'required' | 'invalidNumber' | 'noLines'> {
+  const e: Record<string, 'required' | 'invalidNumber' | 'noLines'> = {};
+  if (!d.from) e.from = 'required';
+  if (!d.to) e.to = 'required';
+  const filled = d.lines.filter((l) => l.item !== null || l.qty.trim() !== '');
+  if (filled.length === 0) {
+    e.lines = 'noLines';
+    return e;
+  }
+  for (const l of filled) {
+    if (!l.item) {
+      e.lines = 'required';
+      return e;
+    }
+    const q = parseQty(l.qty);
+    if (l.qty.trim() === '' || q === null || q <= 0) {
+      e.lines = 'invalidNumber';
+      return e;
+    }
+  }
+  return e;
+}
+
+/**
+ * Posts an internal transfer (1..200 lines) with one clientEventId (kept on unknown failure,
+ * renewed only on a refusal that wrote nothing). A single-line transfer without a note calls
+ * stock.transfer for backward compatibility; 2+ lines (or a transfer with a note) call
+ * stock.transfer_batch atomically in one transaction.
+ */
+export async function saveBatchTransfer(client: ApiClient, d: BatchTransferDraft): Promise<string> {
+  const event = moveEvent(d.seed);
+  const from = d.from!;
+  const to = d.to!;
+  const note = d.note.trim() || null;
+  const filled = d.lines.filter((l) => l.item !== null || l.qty.trim() !== '');
+  const resolved: { itemId: string; batchId: string | null; qtyBase: number }[] = [];
+  for (const l of filled) {
+    const qtyBase = parseQty(l.qty)!;
+    const batchId = l.batch ?? (await onlyLot(client, l.item!.value, from, qtyBase));
+    resolved.push({ itemId: l.item!.value, batchId, qtyBase });
+  }
+  try {
+    const out =
+      resolved.length === 1 && note === null
+        ? await client.callOp(stockTransfer, {
+            clientEventId: event.current,
+            itemId: resolved[0]!.itemId,
+            fromLocationId: from,
+            toLocationId: to,
+            batchId: resolved[0]!.batchId,
+            qtyBase: resolved[0]!.qtyBase,
+          })
+        : await client.callOp(stockTransferBatch, {
+            clientEventId: event.current,
+            fromLocationId: from,
+            toLocationId: to,
+            lines: resolved,
+            note,
+          });
+    events.delete(d.seed);
+    return out.transferId;
+  } catch (e) {
+    event.afterFailure(stockRefusal(e));
+    if (e instanceof ApiFailure && e.code === 'not_found' && to) {
+      const target = (await client.callOp(locationsList, {}).catch(() => [])).find((l) => l.id === to);
+      if (target?.kind === 'site') throw new ApiFailure(403, 'forbidden_role');
+    }
+    throw e;
+  }
+}
+
+function useItemUnitCode(itemId: string | null): string {
+  const items = useOp(itemsList, {}, { enabled: itemId !== null });
+  const units = useOp(unitsList, {}, { enabled: itemId !== null });
+  if (!itemId) return '';
+  const unitId = items.data?.find((i) => i.id === itemId)?.baseUnitId;
+  return unitId ? (units.data?.find((u) => u.id === unitId)?.code ?? '') : '';
+}
+
+function useTransferLineLots(line: TransferLineDraft) {
+  const defaultFrom = useDefaultWarehouseId();
+  return useLotsHere({ item: line.item, from: line.fromLocationId ?? defaultFrom });
+}
+
+type BTF = FieldDef<BatchTransferDraft, Transfer>;
+
+export const TRANSFER_FORM: FormDef<Transfer, BatchTransferDraft, TransferLineDraft> = {
+  key: 'inventaire.transfer.form',
+  editNeeds: ['stock.post'],
+  useRecord: useTransfer,
+  recordId: (r) => r.id,
+  title: (r) => (r ? (r.lineCount && r.lineCount > 1 ? i18n.t('transfers.multiTitle', { ns: 'inventaire', count: r.lineCount }) : r.itemName) : null),
+  titleLabelKey: k('subtitle'),
+  toDraft: (r) => batchTransferDraft(r),
+  useDefaults: (r) => {
+    const def = useDefaultWarehouseId();
+    return r || !def ? null : { from: def };
+  },
+  validate: (d) => validateBatchTransfer(d),
+  save: (client, d) => saveBatchTransfer(client, d),
+  saveErrorKeys: {
+    insufficient_stock: 'inventaire:errors.insufficient_stock',
+    invalid_movement: 'inventaire:errors.invalid_movement',
+    batch_required: 'inventaire:transfers.batchRequired',
+    expired_only: 'inventaire:errors.expired_only',
+    not_found: 'inventaire:errors.not_found',
+    forbidden_role: k('siteNotAllowed'),
+    invalid_event: 'inventaire:errors.invalid_event',
+    invalid_input: 'inventaire:errors.invalid_input',
+  },
+  savedKey: () => k('done'),
+  canEdit: (r) => r === null,
+  status: (r) => (r ? 'done' : 'draft'),
+  steps: [
+    { id: 'draft', labelKey: p('status.draft') },
+    { id: 'done', labelKey: p('status.done') },
+  ],
+  extraSteps: [],
+  actions: () => [],
+  left: [
+    {
+      id: 'from',
+      labelKey: k('fields.from'),
+      widget: 'selection',
+      required: true,
+      get: (d, r) => (r ? r.fromLocationId : d.from),
+      set: (d, v) => {
+        const next = (v as string | null) ?? null;
+        return { ...d, from: next, lines: d.lines.map((l) => ({ ...l, fromLocationId: next, batch: null })) };
+      },
+      useOptions: () => useLocations(true),
+      readOnly: isSaved,
+    } satisfies BTF,
+    {
+      id: 'to',
+      labelKey: k('fields.to'),
+      widget: 'selection',
+      required: true,
+      get: (d, r) => (r ? r.toLocationId : d.to),
+      set: (d, v) => ({ ...d, to: (v as string | null) ?? null }),
+      useOptions: () => useLocations(false),
+      readOnly: isSaved,
+    } satisfies BTF,
+  ],
+  right: [
+    {
+      id: 'note',
+      labelKey: k('fields.note'),
+      widget: 'char',
+      get: (d, r) => (r ? (r.note ?? '') : d.note),
+      set: (d, v) => ({ ...d, note: String(v ?? '') }),
+      readOnly: isSaved,
+      hidden: (r) => r !== null && !r.note,
+    } satisfies BTF,
+    {
+      id: 'date',
+      labelKey: p('fields.effective'),
+      widget: 'date',
+      get: (_d, r) => r?.occurredAt.slice(0, 10) ?? null,
+      readOnly: () => true,
+      hidden: (r) => r === null,
+    } satisfies BTF,
+  ],
+  tabs: [{ id: 'operations', labelKey: p('tabs.operations') }],
+  lines: {
+    get: (d) => (d.lines.some((l) => l.fromLocationId !== d.from) ? d.lines.map((l) => ({ ...l, fromLocationId: d.from })) : d.lines),
+    set: (d, lines) => ({ ...d, lines: lines.map((l) => ({ ...l, fromLocationId: d.from ?? l.fromLocationId })) }),
+    key: (l) => l.key,
+    newLine: () => newTransferLine(null),
+    stubLinks: [],
+    columns: [
+      {
+        id: 'product',
+        labelKey: k('columns.product'),
+        widget: 'many2one',
+        required: true,
+        source: itemSource,
+        get: (l) => l.item,
+        set: (l, v) => ({ ...l, item: (v as Option | null) ?? null, batch: null, batchNumber: null, unitCode: '' }),
+      },
+      {
+        id: 'qty',
+        labelKey: k('columns.qty'),
+        widget: 'number',
+        positive: true,
+        width: 120,
+        required: true,
+        get: (l) => l.qty,
+        set: (l, v) => ({ ...l, qty: String(v ?? ''), batch: null }),
+      },
+      {
+        id: 'batch',
+        labelKey: k('columns.batch'),
+        widget: 'selection',
+        width: 240,
+        get: (l) => l.batch,
+        set: (l, v) => ({ ...l, batch: (v as string | null) || null }),
+        useLineOptions: (l) => {
+          const lots = useTransferLineLots(l);
+          if (lots.length > 0) return lots.map((b) => ({ value: b.batchId, label: batchLabel(b) }));
+          return l.batch && l.batchNumber ? [{ value: l.batch, label: l.batchNumber }] : [];
+        },
+        useReadOnly: (l) => useTransferLineLots(l).length === 0,
+      },
+      {
+        id: 'unit',
+        labelKey: k('columns.unit'),
+        widget: 'char',
+        width: 90,
+        get: (l) => l.unitCode,
+        useDisplay: (l) => {
+          const looked = useItemUnitCode(l.unitCode ? null : (l.item?.value ?? null));
+          return l.unitCode || looked;
+        },
+      },
+    ],
+  },
+};
+
 export const SCRAP_FORM = moveForm(true);

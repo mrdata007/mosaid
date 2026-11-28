@@ -112,9 +112,23 @@ beforeAll(async () => {
     [sourceId, source.p.customer],
   );
   await query("INSERT INTO auth.credentials(user_id,phone_e164) VALUES ($1,'+999111111111')", [owner]);
-  await t.asUser(source.as('owner'), (q) =>
-    q("SELECT app.post_stock_movement($1,$2,NULL,'receipt',10,50000,'test',NULL)", [source.cat.wood, source.cat.warehouse]),
-  );
+  await t.asUser(source.as('owner'), async (q) => {
+    await q("SELECT app.post_stock_movement($1,$2,NULL,'receipt',10,50000,'test',NULL)", [source.cat.wood, source.cat.warehouse]);
+    await q("SELECT app.post_stock_movement($1,$2,NULL,'receipt',5,25000,'test',NULL)", [source.cat.screw, source.cat.warehouse]);
+    const [dest] = await q<{ id: string }>("SELECT app.save_location($1::jsonb) AS id", [
+      JSON.stringify({ kind: 'warehouse', name: 'Depot B' }),
+    ]);
+    await q('SELECT app.transfer_stock_batch_once($1,$2,$3,$4::jsonb,$5)', [
+      randomUUID(),
+      source.cat.warehouse,
+      dest!.id,
+      JSON.stringify([
+        { item_id: source.cat.wood, qty_base: 2 },
+        { item_id: source.cat.screw, qty_base: 3 },
+      ]),
+      'Batch note',
+    ]);
+  });
   await t.asUser(source.as('owner'), async q => {
     const [item] = await q<{ id: string }>('SELECT app.save_item($1::jsonb) AS id', [{
       name: 'Article tarifé', base_unit_id: source.cat.piece, sale_price_centimes: 12000, sale_vat_rate_bp: 2000,
@@ -389,6 +403,20 @@ it('copies the business graph and files, provisions an independent test seat, an
       [id],
     ),
   ).toEqual({ employee: 'E1', number: 42, minutes: 90 });
+  expect(
+    await one(
+      `SELECT count(DISTINCT t.id)::int AS docs, count(DISTINCT l.id)::int AS lines,
+              count(DISTINCT m.transfer_id)::int AS linked_moves,
+              bool_and(t.id <> orig.id) AS doc_remapped,
+              bool_and(l.transfer_id = t.id) AS header_linked
+         FROM stock_transfers t
+         JOIN stock_transfer_lines l ON l.company_id=t.company_id AND l.transfer_id=t.id
+         JOIN stock_movements m ON m.company_id=l.company_id AND m.transfer_id=l.movement_transfer_id
+         CROSS JOIN stock_transfers orig
+        WHERE t.company_id=$1 AND orig.company_id=$2`,
+      [id, sourceId],
+    ),
+  ).toEqual({ docs: 1, lines: 2, linked_moves: 2, doc_remapped: true, header_linked: true });
   expect(file.id).not.toBe(driveFile);
   const newKey = unwrapKey(master, id, file.key_id, file.wrapped_key);
   const stored = await readFile(join(root, id, file.id));

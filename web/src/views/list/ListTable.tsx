@@ -1,6 +1,6 @@
 // The table (catalogue G-15): select-all, sortable headers, rows, group rows with count and server sums,
 // optional-columns menu in the last header cell. No total is computed here: group sums are the server's.
-import type { KeyboardEvent, ReactNode } from 'react';
+import type { ComponentType, KeyboardEvent, ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useMediaQuery } from '../../styles/useMediaQuery';
 import { Money } from '../../i18n/Money';
@@ -8,6 +8,7 @@ import { useLabel } from '../../shell/context';
 import { Dropdown } from '../Dropdown';
 import { CaretDownIcon, ChevronIcon, SlidersIcon } from '../icons';
 import { showStubs } from '../replica';
+import type { LabelKey } from '../../apps/registry';
 import type { ColumnDef, GroupSum } from './types';
 import { Cell } from './widgets';
 
@@ -42,6 +43,10 @@ export interface ListTableProps<Row> {
   onOpen: (id: string, row: Row) => void;
   /** Blank rows after the rows up to this many (Odoo pads its short configuration lists to 4). */
   minRows?: number | undefined;
+  /** Optional inline expandable detail below a row (e.g. W3-D Stock per store). */
+  rowExpand?: { labelKey: LabelKey; render: ComponentType<{ row: Row }> } | undefined;
+  expandedRows?: ReadonlySet<string> | undefined;
+  onToggleRow?: ((id: string) => void) | undefined;
 }
 
 const groupId = (key: string | null) => key ?? '\u0000none';
@@ -78,14 +83,37 @@ export function ListTable<Row>(p: ListTableProps<Row>) {
   const renderRow = (r: Row) => {
     const id = p.rowId(r);
     const sel = p.selected.has(id);
-    return (
+    const expand = !showStubs() ? p.rowExpand : undefined;
+    const isExpanded = expand !== undefined && (p.expandedRows?.has(id) ?? false);
+    const Detail = expand?.render;
+    const tr = (
       <tr key={id} className="o-list__row" aria-selected={sel} tabIndex={0} onClick={() => p.onOpen(id, r)} onKeyDown={(e) => rowKey(e, id, r)}>
         <td className="o-list__check" onClick={(e) => e.stopPropagation()}>
           <label className="o-list__select"><input type="checkbox" className="o-check" aria-label={t('list.selectRow')} checked={sel} onChange={() => p.onSelect(id)} /></label>
         </td>
         {columns.map((c) => (
           <td key={c.id} className="o-list__cell" data-col={c.id} data-phone-label={cards ? label(c.labelKey) : undefined} data-num={isNum(c) || undefined} data-strong={c.strong || undefined} data-emphasis={c.emphasis || undefined} data-info={c.info?.(r) || undefined} data-danger={c.danger?.(r) || undefined}>
-            <Cell col={c} row={r} />
+            {expand && c === columns[0] ? (
+              <span className="o-list__expand-wrap">
+                <button
+                  type="button"
+                  className="o-list__expand"
+                  aria-expanded={isExpanded}
+                  aria-label={label(expand.labelKey)}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    p.onToggleRow?.(id);
+                  }}
+                >
+                  <ChevronIcon className={isExpanded ? 'o-list__caret o-list__caret--open' : 'o-list__caret'} />
+                </button>
+                <span className="o-list__expand-cell">
+                  <Cell col={c} row={r} />
+                </span>
+              </span>
+            ) : (
+              <Cell col={c} row={r} />
+            )}
             {partner && c === columns[0] && <small className="o-list__partner"><bdi>{String(partner.value(r) ?? '')}</bdi></small>}
             {phone && !showStubs() && c.phoneDetail && <c.phoneDetail row={r} />}
           </td>
@@ -93,6 +121,15 @@ export function ListTable<Row>(p: ListTableProps<Row>) {
         <td className="o-list__opt" />
       </tr>
     );
+    if (!isExpanded || !Detail) return tr;
+    return [
+      tr,
+      <tr key={`${id}-detail`} className="o-list__detail">
+        <td colSpan={columns.length + 2}>
+          <Detail row={r} />
+        </td>
+      </tr>,
+    ];
   };
 
   const sum = (g: { htCentimes: number | null; ttcCentimes: number | null; openCentimes?: number | null }, key: GroupSum | undefined) => {

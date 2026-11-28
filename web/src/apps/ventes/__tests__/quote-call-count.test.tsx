@@ -18,6 +18,7 @@ import { ShellConfigProvider, type ViewRenderers } from '../../../shell/context'
 import { FormView } from '../../../views/form/FormView';
 import { ListView } from '../../../views/list/ListView';
 import { chatterServer } from '../../chatter-fixtures';
+import { companyServer } from '../../fixtures';
 import { DEMO_CUSTOMERS, DEMO_UNITS, salesServer } from '../fixtures';
 
 const VIEWS: ViewRenderers = {
@@ -53,6 +54,7 @@ function renderQuote() {
   const transport = fixtureTransport(
     [
       fixture(mePermissions, SELLER),
+      ...companyServer(),
       fixture(itemsList, CATALOGUE),
       fixture(itemsPackaging, (i) => ({ itemId: i.itemId, baseUnitId: DEMO_UNITS[0]!.id, baseUnitCode: DEMO_UNITS[0]!.code, weightGrams: null, packagings: [], barcodes: [] })),
       fixture(pricesForLine, (i) => ({

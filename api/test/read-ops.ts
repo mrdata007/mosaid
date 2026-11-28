@@ -133,6 +133,7 @@ export const READ_OPS = new Set([
   'purchase_orders.remaining',
   // Inventaire + Fabrication reads
   'stock.on_hand',
+  'stock.by_location',
   'stock.items',
   'stock.reorder',
   'stock.moves',
