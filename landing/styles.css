@@ -312,7 +312,8 @@ body { padding-top: 0; }
 .conn__hub { position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none; }
 .conn__hub img { width: clamp(112px, 13.06vw, 188px); height: clamp(112px, 13.06vw, 188px); border-radius: clamp(26px, 2.56vw, 37px); box-shadow: 0 0 0 18px #fff; }
 .conn__inner { height: clamp(112px, 13.06vw, 188px); display: flex; align-items: center; }
-.conn-cta { text-align: center; margin-top: clamp(40px, 4.6vw, 66px); }
+.conn-cta { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 16px 24px; margin-top: clamp(40px, 4.6vw, 66px); }
+.conn-cta .link-arrow { min-height: 44px; text-decoration: underline; text-underline-offset: 4px; }
 
 /* ---------- Facts band ---------- */
 .facts { background: var(--indigo); color: #fff; padding-block: var(--sec); }
@@ -320,6 +321,8 @@ body { padding-top: 0; }
 .fact + .fact { margin-top: clamp(24px, 2.06vw, 30px); padding-top: clamp(24px, 2.06vw, 29px); border-top: 1px solid rgba(255, 255, 255, .3); }
 .fact b { justify-self: start; font: 800 var(--h1)/.8 var(--head); font-stretch: var(--wide); letter-spacing: -0.75px; white-space: nowrap; }
 .fact span { font: 500 clamp(22px, 2.5vw, 36px)/1.2 var(--head); font-stretch: 100%; text-align: start; }
+.facts__more { margin-top: clamp(24px, 2.5vw, 34px); padding-top: clamp(20px, 2vw, 28px); border-top: 1px solid rgba(255, 255, 255, .3); }
+.facts__more .link-arrow { color: #fff; font-size: 16px; min-height: 44px; text-decoration: underline; text-underline-offset: 4px; }
 
 /* ---------- Sliders ---------- */
 .slider { display: flex; gap: 20px; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; scroll-behavior: smooth; }

@@ -42,6 +42,8 @@ const CHROME = {
         ['logiciel-gestion-stock-achats.html', 'Stock et achats'],
         ['logiciel-gestion-commerciale-negoce.html', 'Ventes et négoce'],
         ['ia-pour-les-entreprises.html', 'IA pour les entreprises'],
+        ['connecteurs.html', 'Imports et connecteurs'],
+        ['securite-donnees.html', 'Sécurité et données'],
       ]],
       ['mega-solutions', 'Métiers', [
         ['logiciel-marches-publics-maroc.html', 'Marchés publics'],
@@ -57,6 +59,7 @@ const CHROME = {
         ['logiciel-gestion-stock-achats.html', 'Gestion de stock et achats'],
         ['logiciel-gestion-commerciale-negoce.html', 'Gestion commerciale'],
         ['ia-pour-les-entreprises.html', 'IA pour les entreprises'],
+        ['connecteurs.html', 'Imports et connecteurs'],
       ]],
       ['Métiers', [
         ['logiciel-marches-publics-maroc.html', 'Logiciel marchés publics'],
@@ -64,7 +67,7 @@ const CHROME = {
         ['logiciel-gestion-production-atelier.html', 'Gestion de production'],
       ]],
       ['Guides', [['guide-marches-publics-maroc.html', 'Lexique des marchés publics']]],
-      ['Accès', [['demo.html', 'Demander mon essai'], ['tarifs.html', 'Tarifs'], ['https://app.mosaid.ma/', 'Se connecter']]],
+      ['Accès', [['demo.html', 'Demander mon essai'], ['tarifs.html', 'Tarifs'], ['securite-donnees.html', 'Sécurité et données'], ['https://app.mosaid.ma/', 'Se connecter']]],
       ['Société', [['mailto:contact@mosaid.ma', 'Écrire à l’équipe']]],
     ],
     langTitle: 'Langue', contact: 'Contact', legal: '© 2026 Mosaid. Ce site n’utilise ni cookie ni outil de mesure.',
@@ -81,6 +84,8 @@ const CHROME = {
       ['mega-produit', 'الحلول', [
         ['ar-erp.html', 'برنامج تسيير المقاولة (ERP)'],
         ['ar-mouhasaba-fawtara.html', 'الفوترة والمخزون'],
+        ['ar-rabt.html', 'الاستيراد والربط'],
+        ['ar-amn-al-bayanat.html', 'أمن المعطيات'],
       ]],
       ['mega-solutions', 'المهن', [
         ['ar-safaqat-oumoumia.html', 'الصفقات العمومية'],
@@ -92,8 +97,9 @@ const CHROME = {
         ['ar-erp.html', 'برنامج ERP'],
         ['ar-mouhasaba-fawtara.html', 'الفوترة والمخزون'],
         ['ar-safaqat-oumoumia.html', 'الصفقات العمومية والأوراش'],
+        ['ar-rabt.html', 'الاستيراد والربط'],
       ]],
-      ['الولوج', [['demo.html', 'طلب تجربة مجانية (بالفرنسية)'], ['ar-tarifs.html', 'الأسعار'], ['https://app.mosaid.ma/', 'تسجيل الدخول']]],
+      ['الولوج', [['demo.html', 'طلب تجربة مجانية (بالفرنسية)'], ['ar-tarifs.html', 'الأسعار'], ['ar-amn-al-bayanat.html', 'أمن المعطيات'], ['https://app.mosaid.ma/', 'تسجيل الدخول']]],
       ['الشركة', [['mailto:contact@mosaid.ma', 'راسل الفريق']]],
     ],
     langTitle: 'اللغة', contact: 'اتصل بنا', legal: '© 2026 Mosaid. لا يستعمل هذا الموقع ملفات تعريف الارتباط ولا أي أداة لقياس الزيارات.',
@@ -198,7 +204,7 @@ function structuredData(page, c, crumbs) {
   ];
   if (page.article) {
     graph.push({
-      '@type': 'BlogPosting', '@id': `${url}#article`, headline: plain(page.h1), description: page.description, inLanguage: page.lang,
+      '@type': 'Article', '@id': `${url}#article`, headline: plain(page.h1), description: page.description, inLanguage: page.lang,
       datePublished: page.updated, dateModified: page.updated, mainEntityOfPage: { '@id': `${url}#webpage` },
       author: { '@id': `${SITE}/#organization` }, publisher: { '@id': `${SITE}/#organization` }, image: `${SITE}/img/og/mosaid-${page.lang}.png`,
     });
