@@ -202,7 +202,7 @@ describe('screens', () => {
     const qty = await screen.findByRole('textbox', { name: 'Qté retournée 1' });
     await user.clear(qty);
     await user.type(qty, '4');
-    await user.click(screen.getByRole('button', { name: 'Enregistrer manuellement' }));
+    await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
     await waitFor(() => expect(inv.returns.get(INV_RETURNS.draft)!.lines[0]!.qty).toBe(4));
     expect(screen.queryByRole('button', { name: /Ajouter/ })).toBeNull();
   });

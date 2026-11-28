@@ -21,7 +21,7 @@ import { ErrorState, Loading, useToast } from '../../views/states/states';
 import type { Status } from '../../mosaid/Shape';
 import type { LabelKey } from '../registry';
 import { CODE_GROUPS, LATER_CODES, shopViolations, sitePriceMix, tickable, toggleCode } from './catalogue';
-import { roleRecs, rolesPage, withoutPackRoles, type RoleRec } from './logic';
+import { roleLabel, roleRecs, rolesPage, withoutPackRoles, type RoleRec } from './logic';
 
 const k = (s: string) => `parametres:roles.${s}` as LabelKey;
 const MANAGE = ['users.manage'] as const;
@@ -62,7 +62,7 @@ const SEARCH: SearchDef = {
 };
 
 const columns = [
-  { id: 'name', labelKey: k('columns.name'), widget: 'text' as const, value: (r: RoleRec) => r.name, sort: 'name', grow: true },
+  { id: 'name', labelKey: k('columns.name'), widget: 'text' as const, value: (r: RoleRec) => roleLabel(r.name), sort: 'name', grow: true },
   { id: 'kind', labelKey: k('columns.kind'), widget: 'text' as const, value: (r: RoleRec) => i18n.t(r.isOwner ? 'roles.kind.owner' : r.draftOnly ? 'roles.kind.shop' : 'roles.kind.office', { ns: 'parametres' }), width: 220 },
   { id: 'codes', labelKey: k('columns.codes'), widget: 'text' as const, value: (r: RoleRec) => i18n.t('roles.codeCount', { ns: 'parametres', count: r.permissions.length }), width: 140 },
 ];
@@ -147,7 +147,7 @@ function useRole(id: string | null) {
 
 function useCopyOptions(): Option[] {
   const r = useRoles();
-  return (r.data ?? []).filter((x) => x.active && !x.isOwner).map((x) => ({ value: x.id, label: x.name }));
+  return (r.data ?? []).filter((x) => x.active && !x.isOwner).map((x) => ({ value: x.id, label: roleLabel(x.name) }));
 }
 
 type F = FieldDef<RoleDraft, RoleRec>;
@@ -158,7 +158,7 @@ export const ROLE_FORM: FormDef<RoleRec, RoleDraft> = {
   editNeeds: MANAGE,
   useRecord: useRole,
   recordId: (r) => r.id,
-  title: (r) => r?.name ?? null,
+  title: (r) => (r ? roleLabel(r.name) : null),
   toDraft: (r) => ({ name: r?.name ?? '', draftOnly: r?.draftOnly ?? false, copyFrom: null }),
   validate: (d): Record<string, 'required'> => (d.name.trim() ? {} : { name: 'required' }),
   async save(client, d, rec) {
@@ -182,7 +182,7 @@ export const ROLE_FORM: FormDef<RoleRec, RoleDraft> = {
   gear(r) {
     if (!r || !r.editable) return [];
     const archive: FormAction<RoleRec> = r.active
-      ? { id: 'archive', labelKey: k('actions.archive'), needs: MANAGE, confirm: { titleKey: k('actions.archiveTitle'), bodyKey: k('actions.archiveBody'), values: (x) => ({ name: x.name }) }, run: (c, x) => c.callOp(rolesSetActive, { roleId: x.id, active: false }), errorKeys: { role_in_use: k('errors.inUse') } }
+      ? { id: 'archive', labelKey: k('actions.archive'), needs: MANAGE, confirm: { titleKey: k('actions.archiveTitle'), bodyKey: k('actions.archiveBody'), values: (x) => ({ name: roleLabel(x.name) }) }, run: (c, x) => c.callOp(rolesSetActive, { roleId: x.id, active: false }), errorKeys: { role_in_use: k('errors.inUse') } }
       : { id: 'unarchive', labelKey: k('actions.unarchive'), needs: MANAGE, run: (c, x) => c.callOp(rolesSetActive, { roleId: x.id, active: true }) };
     return [archive];
   },
@@ -192,7 +192,7 @@ export const ROLE_FORM: FormDef<RoleRec, RoleDraft> = {
     { id: 'copyFrom', labelKey: k('fields.copyFrom'), widget: 'selection', useOptions: useCopyOptions, get: (d) => d.copyFrom, set: (d, v) => ({ ...d, copyFrom: typeof v === 'string' && v ? v : null }), hidden: newOnly } satisfies F,
   ],
   right: [
-    { id: 'template', labelKey: k('fields.template'), widget: 'char', get: (_d, r) => (r?.templateKey ? i18n.t('roles.template', { ns: 'parametres', key: r.templateKey }) : null), readOnly: () => true, hidden: (r) => !r?.templateKey },
+    { id: 'template', labelKey: k('fields.template'), widget: 'char', get: (_d, r) => (r?.templateKey ? i18n.t('roles.template', { ns: 'parametres', key: roleLabel(r.templateKey) }) : null), readOnly: () => true, hidden: (r) => !r?.templateKey },
     { id: 'members', labelKey: k('fields.members'), widget: 'char', get: (_d, r) => (r?.members === null || r?.members === undefined ? null : String(r.members)), readOnly: () => true, hidden: (r) => r === null || r.members === null },
   ],
   tabs: [{ id: 'droits', labelKey: k('tabs.droits'), panel: PermissionGrid, left: [], right: [] }],

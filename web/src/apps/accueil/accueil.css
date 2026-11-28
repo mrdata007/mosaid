@@ -21,7 +21,7 @@
 
 .o-accueil__grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr));
   gap: var(--o-accueil-gap);
   margin: 0;
   padding: 0;
@@ -38,6 +38,7 @@
   flex: 1;
   flex-direction: column;
   gap: 8px;
+  min-inline-size: 0;
   min-block-size: var(--o-accueil-min-h);
   padding: var(--o-accueil-pad);
   border: var(--o-hairline) solid var(--o-color-border);
@@ -85,6 +86,7 @@ a.o-accueil__tile:focus-visible {
 }
 
 .o-accueil__big {
+  min-inline-size: 0;
   color: var(--o-color-text-strong);
   font-size: var(--o-accueil-big);
   font-weight: var(--o-font-weight-strong);
@@ -191,6 +193,7 @@ a.o-accueil__tile:focus-visible {
 @media (width < 48em) {
   .o-accueil {
     --o-accueil-gap: 12px;
+    --o-accueil-big: clamp(18px, 4.8vw, 22px);
   }
 
   .o-accueil__grid {

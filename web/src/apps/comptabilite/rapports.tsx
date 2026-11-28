@@ -108,9 +108,9 @@ export function partnerPath(side: AgingSide, partnerId: string): string {
   return `/a/comptabilite/${side === 'customers' ? 'clients' : 'fournisseurs'}/${encodeURIComponent(partnerId)}`;
 }
 
-/** Fallback link to Ventes › Clients when the user can open customers there. */
+/** Link to the customer statement (Relevé client) with this customer preselected. */
 function customerRemindPath(openable: (path: string) => string | null, partnerId: string): string | null {
-  return openable(partnerPath('customers', partnerId)) ?? openable(`/a/ventes/clients/${encodeURIComponent(partnerId)}`);
+  return openable(`/a/comptabilite/releve-client?customer=${encodeURIComponent(partnerId)}`);
 }
 
 const percent = new Intl.NumberFormat(LOCALE, { maximumFractionDigits: 2, useGrouping: false });
@@ -463,12 +463,14 @@ function VatTables({ v, ttc }: { v: Vat; ttc: boolean }) {
                 {v.lines.map((l) => (
                   <tr key={`${l.side}-${l.source}-${l.vatRateBp}`}>
                     <td>{sideText(l.side)}</td>
-                    <td>{codeText(label, 'source', l.source)}</td>
-                    <td data-num>{rateText(l.vatRateBp)}</td>
-                    <td data-num>
+                    <td data-label={col('source')}>{codeText(label, 'source', l.source)}</td>
+                    <td data-num data-label={col('rate')}>
+                      {rateText(l.vatRateBp)}
+                    </td>
+                    <td data-num data-label={col('base')}>
                       <Money centimes={l.baseHtCentimes} />
                     </td>
-                    <td data-num>
+                    <td data-num data-label={col('vat')}>
                       <Money centimes={l.vatCentimes} />
                     </td>
                   </tr>
@@ -497,7 +499,7 @@ function VatTables({ v, ttc }: { v: Vat; ttc: boolean }) {
                 {v.settled.map((s) => (
                   <tr key={s.side}>
                     <td>{sideText(s.side)}</td>
-                    <td data-num>
+                    <td data-num data-label={col('vat')}>
                       <Money centimes={s.vatCentimes} />
                     </td>
                   </tr>

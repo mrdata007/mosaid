@@ -14,7 +14,7 @@ import { ApiFailure } from '../../api/errors';
 import { useOp, useOpMutation } from '../../api/query';
 import { useSession } from '../../auth/session';
 import { withStepUp } from '../../auth/step-up';
-import { ErrorState, Loading } from '../../views/states/states';
+import { ErrorState, Loading, useToast } from '../../views/states/states';
 
 /** Verify the saved (unverified) e-mail: send a code, type it back. */
 function EmailCheck({ onDone }: { onDone: () => void }) {
@@ -92,6 +92,8 @@ function EmailCheck({ onDone }: { onDone: () => void }) {
 
 export function RecoveryBox({ wrap }: { wrap: (title: string, desc: string, body: ReactNode) => ReactNode }) {
   const { t } = useTranslation('parametres');
+  const { t: tv } = useTranslation('views');
+  const toast = useToast();
   const q = useOp(recoveryGet, {});
   const qc = useQueryClient();
   const save = useOpMutation(recoverySetEmail);
@@ -117,7 +119,11 @@ export function RecoveryBox({ wrap }: { wrap: (title: string, desc: string, body
     save.mutate(
       { email: parsed ? parsed.data : null },
       {
-        onSuccess: () => (setDraft(null), void qc.invalidateQueries({ queryKey: [recoveryGet.name] })),
+        onSuccess: () => {
+          setDraft(null);
+          void qc.invalidateQueries({ queryKey: [recoveryGet.name] });
+          toast.success(tv('form.saved'));
+        },
       },
     );
   }

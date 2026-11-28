@@ -31,7 +31,7 @@ test('Clients: open from the menu, filter Sociétés, list view, open a customer
   await expect(page.getByRole('textbox', { name: 'Nom' })).toHaveValue('Atelier Atlas');
   await expect(page.getByRole('radio', { name: 'Société' })).toBeChecked();
   await page.getByRole('textbox', { name: 'ICE' }).fill('009988776000011');
-  await page.getByRole('button', { name: 'Enregistrer manuellement' }).click();
+  await page.getByRole('button', { name: 'Enregistrer' }).click();
   await expect(page.getByText(/envoyées au Contrôleur/)).toBeVisible();
 });
 
@@ -45,7 +45,7 @@ test('create a customer: no picture field, drawn silhouette; saved -> the Checke
   await expect(page.locator('.o-sheet__picture svg')).toHaveCount(1);
   await page.getByRole('textbox', { name: 'Nom' }).fill('Hassan K.');
   await page.getByRole('textbox', { name: 'Ville', exact: true }).fill('Fès');
-  await page.getByRole('button', { name: 'Enregistrer manuellement' }).click();
+  await page.getByRole('button', { name: 'Enregistrer' }).click();
   await expect(page.getByText(/Client créé/)).toBeVisible();
   await expect(page).toHaveURL(/\/a\/ventes\/clients\/0{8}-/);
   await expect(page.getByText(/En attente du Contrôleur/)).toBeVisible();

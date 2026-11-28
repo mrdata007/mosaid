@@ -20,7 +20,7 @@ import { usePermissions } from '../../shell/context';
 import { ControlPanel } from '../../views/ControlPanel';
 import { ArrowRightIcon, GearIcon, InvoiceIcon, SalesIcon, SearchIcon, StubAppIcon } from '../../views/icons';
 import { showStubs } from '../../views/replica';
-import { ErrorState, Loading } from '../../views/states/states';
+import { ErrorState, Loading, useToast } from '../../views/states/states';
 import '../../views/settings/settings.css';
 import { ActivityTypesBox } from './activity-types';
 import { MailSection } from './notifications';
@@ -139,6 +139,8 @@ function CompanySection({ canEdit, manage }: { canEdit: boolean; manage: boolean
  */
 export function PackSection() {
   const { t } = useTranslation('parametres');
+  const { t: tv } = useTranslation('views');
+  const toast = useToast();
   const company = useOp(meCompany, {});
   const set = useOpMutation(companySetConstructionPack);
   const qc = useQueryClient();
@@ -153,6 +155,7 @@ export function PackSection() {
         onSuccess: () => {
           void qc.invalidateQueries({ queryKey: opKey(meCompany, {}) });
           void qc.invalidateQueries({ queryKey: opKey(mePermissions, {}) });
+          toast.success(tv('form.saved'));
         },
       },
     );

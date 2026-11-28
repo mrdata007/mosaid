@@ -317,8 +317,9 @@ html[data-customer]:lang(ar) {
 }
 .design-heading {
   flex-direction: column;
-  gap: 3px;
-  flex: 0 1 198px;
+  gap: 2px;
+  flex: 0 1 240px;
+  min-inline-size: 0;
 }
 .design-heading .o-navbar__brand {
   color: inherit;
@@ -327,10 +328,21 @@ html[data-customer]:lang(ar) {
 .design-heading strong {
   font-size: 18px;
   line-height: 1.25;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .design-heading :is(time, span) {
   font-size: 14px;
   color: var(--design-muted);
+}
+.design-company {
+  display: block;
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  line-height: 1.25;
 }
 .design-header .o-navbar__systray {
   margin-inline-start: auto;
@@ -894,6 +906,9 @@ html[data-customer]:lang(ar) {
   }
   [data-customer] .design-metrics .o-accueil__tile {
     padding: 12px;
+  }
+  [data-customer] .design-metrics .o-accueil__big {
+    font-size: clamp(17px, 4.8vw, 22px);
   }
   [data-customer] .design-metrics .o-accueil__line:first-child {
     inset-inline-end: 6px;

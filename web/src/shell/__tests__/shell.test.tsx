@@ -7,6 +7,7 @@ import { createMemoryRouter, RouterProvider } from 'react-router';
 import { describe, expect, it, vi } from 'vitest';
 import { createQueryClient } from '../../api/query';
 import { failure, fixture, fixtureTransport } from '../../api/transport';
+import { companyServer } from '../../apps/fixtures';
 import { PERMISSION_CODES } from '../../apps/permissions';
 import { allLabelKeys, APPS, COMPTABILITE, findAction, VENTES, visibleMenu } from '../../apps/registry';
 import { SessionGate } from '../../auth/SessionGate';
@@ -190,6 +191,17 @@ describe('home grid and menus', () => {
     const { user } = renderShell('/', ['sales.view']);
     await user.click(await screen.findByRole('button', { name: 'Menu utilisateur' }));
     expect(screen.getByRole('menuitem', { name: 'Se déconnecter' })).toBeInTheDocument();
+  });
+
+  it('A8: top header shows the active company name with full title and aria-label', async () => {
+    renderShell('/', ['sales.view'], PROBE_VIEWS, [
+      fixture(mePermissions, ['sales.view']),
+      ...companyServer(),
+    ]);
+    const company = await screen.findByText('Atelier Démo');
+    const holder = company.closest('.design-company')!;
+    expect(holder).toHaveAttribute('title', 'Atelier Démo');
+    expect(holder).toHaveAttribute('aria-label', 'Atelier Démo');
   });
 });
 

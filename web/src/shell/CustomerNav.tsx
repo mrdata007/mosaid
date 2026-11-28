@@ -1,6 +1,8 @@
+import { meCompany } from '@erp/contract';
 import { useEffect, useState } from 'react';
 import { Link, useLocation, useMatch, useNavigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
+import { useOp } from '../api/query';
 import { firstAction, grantsAction, visibleApps } from '../apps/registry';
 import { useSession } from '../auth/session';
 import { useLabel, usePermissions, useShellConfig } from './context';
@@ -55,6 +57,7 @@ export function CustomerNav({ utilities, sections, search }: { utilities: ReactN
   const loc = useLocation();
   const navigate = useNavigate();
   const wide = !useMediaQuery('(width < 64em)');
+  const companyName = useOp(meCompany, {}, { retry: false }).data?.name?.trim() || null;
   const match = useMatch('/a/:app/:action/*');
   const allowed = visibleApps(apps, granted);
   const app = allowed.find((a) => a.id === match?.params.app);
@@ -115,6 +118,11 @@ export function CustomerNav({ utilities, sections, search }: { utilities: ReactN
               title
             )}
           </strong>
+          {companyName && (
+            <span className="design-company" title={companyName} aria-label={companyName}>
+              <bdi>{companyName}</bdi>
+            </span>
+          )}
         </div>
         <button className="design-search" type="button" onClick={search} aria-label={t('search.menu')}>
           <SearchIcon />

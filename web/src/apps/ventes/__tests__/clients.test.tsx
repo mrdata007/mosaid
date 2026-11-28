@@ -150,7 +150,7 @@ describe('Customer form (contacts.md K-10 / K-11)', () => {
     const ice = screen.getByRole('textbox', { name: 'ICE' });
     await user.clear(ice);
     await user.type(ice, '009988776000011');
-    await user.click(screen.getByRole('button', { name: 'Enregistrer manuellement' }));
+    await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
     expect(await screen.findByText(/envoyées au Contrôleur/)).toBeInTheDocument();
     // only the changed key is sent (an absent key = unchanged)
     expect(server.customers.updates).toEqual([{ customerId: FIRST.id, fields: { ice: '009988776000011' } }]);
@@ -163,11 +163,11 @@ describe('Customer form (contacts.md K-10 / K-11)', () => {
     const phone = await screen.findByRole('textbox', { name: 'Téléphone' });
     await user.clear(phone);
     await user.type(phone, '0522 00 11 22');
-    await user.click(screen.getByRole('button', { name: 'Enregistrer manuellement' }));
+    await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
     await waitFor(() => expect(server.customers.updates).toHaveLength(1));
     expect(screen.queryByText(/Contrôleur/)).toBeNull();
     await user.clear(screen.getByRole('textbox', { name: 'Nom' }));
-    await user.click(screen.getByRole('button', { name: 'Enregistrer manuellement' }));
+    await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
     expect(await screen.findByText('Ce champ est obligatoire')).toBeInTheDocument();
     expect(server.customers.updates).toHaveLength(1);
   });
@@ -189,7 +189,7 @@ describe('Customer form (contacts.md K-10 / K-11)', () => {
     await user.click(screen.getByRole('radio', { name: 'Particulier' }));
     await user.type(name, 'Hassan K.');
     await user.type(screen.getByRole('textbox', { name: 'Ville' }), 'Fès');
-    await user.click(screen.getByRole('button', { name: 'Enregistrer manuellement' }));
+    await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
     expect(await screen.findByText(/Client créé/)).toBeInTheDocument();
     expect(server.customers.creates).toEqual([{ name: 'Hassan K.', legal: { isCompany: false, city: 'Fès' } }]);
     await waitFor(() => expect(router.state.location.pathname).toMatch(/^\/a\/ventes\/clients\/0{8}-/));

@@ -53,7 +53,7 @@ test.describe('F-00 / F-01 Ordres de fabrication', () => {
     await page.getByRole('combobox', { name: 'Produit' }).fill('Table');
     await page.getByRole('option', { name: 'Table chêne 180' }).click();
     await page.getByLabel('Quantité').fill('3');
-    await page.getByRole('button', { name: 'Enregistrer manuellement' }).click();
+    await page.getByRole('button', { name: 'Enregistrer' }).click();
     await expect(page).not.toHaveURL(/\/new$/);
     await expect(page.locator('.o-statusbar__step[aria-current="step"]')).toHaveText('En cours');
     const creates = opCalls(seen, runsCreate.name);

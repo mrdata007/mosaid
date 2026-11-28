@@ -51,3 +51,37 @@ test('enrol link -> choose PIN -> app -> logout -> login', async ({ page }) => {
   await expect(page.getByText('Bonjour Samir Démo')).toBeVisible();
 });
 
+test('A4: stacked buttons on phone Login and PIN screens have at least 12 px vertical gap', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  // Login screen (no_device): Continuer / Mot de passe oublié
+  await mockApi(page, {
+    routes: {
+      'GET /v1/web/session': { status: 200, body: { state: 'no_device' } },
+      'POST /v1/web/password/reset/available': { status: 200, body: { available: true } },
+    },
+  });
+  await page.goto('/');
+  const loginPrimary = page.getByRole('button', { name: 'Continuer' });
+  const loginSecondary = page.getByRole('button', { name: /Mot de passe oublié/i });
+  await expect(loginPrimary).toBeVisible();
+  await expect(loginSecondary).toBeVisible();
+  const la = (await loginPrimary.boundingBox())!;
+  const lb = (await loginSecondary.boundingBox())!;
+  expect(lb.y - (la.y + la.height)).toBeGreaterThanOrEqual(11.5);
+
+  // PIN screen (signed_out): Se connecter / Propriétaire : code oublié…
+  await mockApi(page, {
+    routes: {
+      'GET /v1/web/session': { status: 200, body: { state: 'signed_out', displayName: 'Samir Démo' } },
+    },
+  });
+  await page.goto('/');
+  const primary = page.getByRole('button', { name: 'Se connecter' });
+  const secondary = page.getByRole('button', { name: /code oublié/i });
+  await expect(primary).toBeVisible();
+  await expect(secondary).toBeVisible();
+  const a = (await primary.boundingBox())!;
+  const b = (await secondary.boundingBox())!;
+  expect(b.y - (a.y + a.height)).toBeGreaterThanOrEqual(11.5);
+});
+

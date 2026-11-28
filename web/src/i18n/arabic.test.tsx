@@ -35,6 +35,9 @@ function placeholders(s: string): string[] {
   return [...found].sort();
 }
 
+const PLURAL_SUFFIX = /_(zero|one|two|few|many|other)$/;
+const pluralStem = (key: string) => (PLURAL_SUFFIX.test(key) ? key.replace(PLURAL_SUFFIX, '') : null);
+
 describe('Arabic catalogue parity', () => {
   const frFiles = readdirSync(FR_DIR)
     .filter((f) => f.endsWith('.json'))
@@ -52,20 +55,50 @@ describe('Arabic catalogue parity', () => {
       const fr = flatten(JSON.parse(readFileSync(join(FR_DIR, file), 'utf8')));
       const ar = flatten(JSON.parse(readFileSync(join(AR_DIR, file), 'utf8')));
 
-      const missingInAr = [...fr.keys()].filter((k) => !ar.has(k));
-      const extraInAr = [...ar.keys()].filter((k) => !fr.has(k));
+      const frPluralStems = new Set([...fr.keys()].map(pluralStem).filter((s): s is string => s !== null));
+      const arPluralStems = new Set([...ar.keys()].map(pluralStem).filter((s): s is string => s !== null));
+
+      const missingInAr = [...fr.keys()].filter((k) => {
+        if (ar.has(k)) return false;
+        const stem = pluralStem(k);
+        return !(stem && arPluralStems.has(stem));
+      });
+      const extraInAr = [...ar.keys()].filter((k) => {
+        if (fr.has(k)) return false;
+        const stem = pluralStem(k);
+        return !(stem && frPluralStems.has(stem));
+      });
       expect(missingInAr, `${file}: missing in ar/`).toEqual([]);
       expect(extraInAr, `${file}: extra in ar/`).toEqual([]);
 
-      const emptyInAr = [...ar.entries()].filter(([k, v]) => v.trim() === '' && (fr.get(k) ?? '').trim() !== '').map(([k]) => k);
+      const emptyInAr = [...ar.entries()]
+        .filter(([k, v]) => {
+          if (v.trim() !== '') return false;
+          const frVal = fr.get(k);
+          return frVal === undefined || frVal.trim() !== '';
+        })
+        .map(([k]) => k);
       expect(emptyInAr, `${file}: empty strings in ar/`).toEqual([]);
 
       const badPlaceholders: string[] = [];
-      for (const [k, fv] of fr.entries()) {
-        const av = ar.get(k) ?? '';
-        const fp = placeholders(fv);
+      for (const [k, av] of ar.entries()) {
+        const fv = fr.get(k);
+        if (fv !== undefined) {
+          const fp = placeholders(fv);
+          const ap = placeholders(av);
+          if (JSON.stringify(fp) !== JSON.stringify(ap)) {
+            badPlaceholders.push(`${k}: fr=${JSON.stringify(fp)} ar=${JSON.stringify(ap)}`);
+          }
+          continue;
+        }
+        // Language-specific Arabic plural variant (_zero/_two/_few/_many): placeholders must match the stem's _other
+        // (dual _two may omit {{count}} because Arabic expresses 2 in the noun itself).
+        const stem = pluralStem(k);
+        const ref = stem ? (fr.get(`${stem}_other`) ?? fr.get(`${stem}_one`) ?? '') : '';
+        const fp = placeholders(ref);
         const ap = placeholders(av);
-        if (JSON.stringify(fp) !== JSON.stringify(ap)) {
+        const allowed = k.endsWith('_two') ? fp.filter((p) => p !== '{{count}}') : fp;
+        if (JSON.stringify(ap) !== JSON.stringify(fp) && JSON.stringify(ap) !== JSON.stringify(allowed)) {
           badPlaceholders.push(`${k}: fr=${JSON.stringify(fp)} ar=${JSON.stringify(ap)}`);
         }
       }
@@ -180,6 +213,31 @@ describe('Arabic language switch & RTL direction', () => {
     await waitFor(() => expect(arabic).toHaveAttribute('aria-pressed', 'true'));
     expect(storedLanguage()).toBe('ar');
     expect(await screen.findByText('تعذر حفظ لغة رسائل البريد الإلكتروني.')).toBeInTheDocument();
+  });
+
+  it('A7: Arabic plurals handle zero, one, two, few (3-10), many (11-99) and other (100+) naturally', async () => {
+    await setLanguage('ar', document, '');
+    await i18n.loadNamespaces(['accueil', 'inventaire', 'compta']);
+    const tAcc = i18n.getFixedT('ar', 'accueil');
+    const tInv = i18n.getFixedT('ar', 'inventaire');
+    const tCmp = i18n.getFixedT('ar', 'compta');
+    // Invoices: 0, 1, 2, 7, 12, 188, 189 (never "0 فواتير" or "188 فواتير")
+    expect(tAcc('line.invoices', { count: 0 })).toBe('0 فاتورة');
+    expect(tAcc('line.invoices', { count: 1 })).toBe('1 فاتورة');
+    expect(tAcc('line.invoices', { count: 2 })).toBe('فاتورتان');
+    expect(tAcc('line.invoices', { count: 7 })).toBe('7 فواتير');
+    expect(tAcc('line.invoices', { count: 12 })).toBe('12 فاتورة');
+    expect(tAcc('line.invoices', { count: 188 })).toBe('188 فاتورة');
+    expect(tAcc('line.invoices', { count: 189 })).toBe('189 فاتورة');
+    // Months: 12 -> "12 شهراً" (never "12 أشهر")
+    expect(tAcc('months', { count: 12 })).toBe('12 شهراً');
+    expect(tAcc('months', { count: 3 })).toBe('3 أشهر');
+    // Products counted: 0 -> "0 منتج..." (never "0 منتجات")
+    expect(tInv('overview.firstCount.counted', { count: 0, total: 10 })).toBe('0 منتج معدود من 10');
+    expect(tInv('overview.firstCount.counted', { count: 188, total: 200 })).toBe('188 منتجاً معدوداً من 200');
+    // Unpaid invoices in Comptabilité
+    expect(tCmp('dashboard.unpaid', { count: 0 })).toBe('0 فاتورة غير مؤداة');
+    expect(tCmp('dashboard.unpaid', { count: 188 })).toBe('188 فاتورة غير مؤداة');
   });
 
 });

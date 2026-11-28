@@ -3,8 +3,8 @@
 // number, one event id), M-C-82 Relevé client (balances), M-C-83 Factures hors délai (two bands). Our own baselines
 // (Mosaid screens, no reference) at both sizes (desktop and phone projects).
 import { expect, test, type Page } from './settled';
-import { bankDepositsDone } from '@erp/contract';
-import { failure } from '../src/api/transport';
+import { bankDepositsDone, vatSummary } from '@erp/contract';
+import { failure, fixture } from '../src/api/transport';
 import { slipId } from '../src/apps/comptabilite/portfolio.fixtures';
 import { mockApi, signedIn } from './mock-api';
 
@@ -67,7 +67,7 @@ test.describe('M-C-81 Remise en banque', () => {
       await picker.fill(number);
       await page.getByRole('option', { name: new RegExp(number) }).click();
     }
-    await page.getByRole('button', { name: 'Enregistrer manuellement' }).click();
+    await page.getByRole('button', { name: 'Enregistrer' }).click();
     await expect(page.locator('.o-lines')).toContainText('12 000,00');
     await expect(page.locator('.o-lines')).toContainText('8 450,50');
     // the saved draft as it is read back (and no "Enregistré" toast over the total)
@@ -130,4 +130,44 @@ test.describe('M-C-83 Factures fournisseurs hors délai', () => {
     await settle(page);
     await expect(page).toHaveScreenshot('factures-hors-delai.png');
   });
+});
+
+test.describe('A2: Rapport de taxes on a 375 px phone (FR and AR)', () => {
+  test.use({ viewport: { width: 375, height: 812 } });
+
+  for (const lang of ['fr', 'ar'] as const) {
+    test(`stacked rows show rate, base HT and TVA without clipping or overflow (${lang})`, async ({ page }) => {
+      await mockApi(page, {
+        permissions: [...ACCOUNTANT, 'vat.view'],
+        first: [
+          fixture(vatSummary, {
+            lines: [
+              { side: 'collected', source: 'invoice', vatRateBp: 2000, baseHtCentimes: 23_663_512_45, vatCentimes: 4_732_702_49 },
+              { side: 'deductible', source: 'supplier_invoice', vatRateBp: 1000, baseHtCentimes: 1_250_000, vatCentimes: 125_000 },
+            ],
+            settled: [{ side: 'collected', vatCentimes: 4_732_702_49 }],
+          }),
+        ],
+      });
+      await page.goto(`/a/comptabilite/rapport-taxes?lang=${lang}`);
+      await expect(page.locator('html')).toHaveAttribute('dir', lang === 'ar' ? 'rtl' : 'ltr');
+      await settle(page);
+      const table = page.locator('.o-pf-table').first();
+      await expect(table).toBeVisible();
+      const pageOverflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+      expect(pageOverflow).toBeLessThanOrEqual(0);
+      const numCells = table.locator('tbody td[data-num]');
+      const count = await numCells.count();
+      expect(count).toBeGreaterThan(0);
+      for (let i = 0; i < count; i++) {
+        const cell = numCells.nth(i);
+        const box = (await cell.boundingBox())!;
+        expect(box.width).toBeGreaterThan(20);
+        expect(box.x).toBeGreaterThanOrEqual(0);
+        expect(box.x + box.width).toBeLessThanOrEqual(376);
+        const clipped = await cell.evaluate((el) => el.scrollWidth - el.clientWidth);
+        expect(clipped, `${lang} cell ${i} clipped`).toBeLessThanOrEqual(1);
+      }
+    });
+  }
 });

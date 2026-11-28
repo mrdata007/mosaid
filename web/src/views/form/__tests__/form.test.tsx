@@ -103,7 +103,7 @@ describe('form: editing', () => {
   it('editing a line shows the dirty indicator; amounts of edited lines wait for the server; save sends quotes.update', async () => {
     const { user, calls } = renderForm(path());
     await screen.findByRole('heading', { level: 1, name: 'Nouveau' });
-    const save = screen.getByRole('button', { name: 'Enregistrer manuellement' });
+    const save = screen.getByRole('button', { name: 'Enregistrer' });
     expect(save).toBeDisabled();
     const qty = within(lineRows()[0]!).getByRole('textbox', { name: 'Quantité 1' });
     await user.clear(qty);
@@ -128,7 +128,7 @@ describe('form: editing', () => {
     await user.clear(exp);
     await user.type(exp, '20/12/2026');
     await user.tab();
-    await user.click(screen.getByRole('button', { name: 'Enregistrer manuellement' }));
+    await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
     await waitFor(() => expect(calls('quotes.update')).toHaveLength(1));
     expect(calls('quotes.update')[0]!.input).toMatchObject({ validUntil: '2026-12-20' });
     expect(calls('quotes.update')[0]!.input).not.toHaveProperty('lines');
@@ -139,7 +139,7 @@ describe('form: editing', () => {
     const qty = await screen.findByRole('textbox', { name: 'Quantité 1' });
     await user.clear(qty);
     await user.type(qty, value);
-    await user.click(screen.getByRole('button', { name: 'Enregistrer manuellement' }));
+    await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
     const alerts = await screen.findAllByRole('alert');
     expect(alerts.some((a) => a.textContent?.includes('La quantité doit être supérieure à zéro'))).toBe(true);
     expect(calls('quotes.update')).toHaveLength(0);
@@ -151,13 +151,13 @@ describe('form: editing', () => {
     const price = within(lineRows()[1]!).getByRole('textbox', { name: 'Prix unitaire 2' });
     await user.clear(price);
     await user.type(price, '12,345');
-    await user.click(screen.getByRole('button', { name: 'Enregistrer manuellement' }));
+    await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('Montant invalide');
     expect(calls('quotes.update')).toHaveLength(0);
     // delete both lines -> "add at least one line"
     await user.click(screen.getByRole('button', { name: 'Supprimer la ligne 2' }));
     await user.click(screen.getByRole('button', { name: 'Supprimer la ligne 1' }));
-    await user.click(screen.getByRole('button', { name: 'Enregistrer manuellement' }));
+    await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('Ajoutez au moins une ligne');
   });
 
@@ -174,7 +174,7 @@ describe('form: editing', () => {
   it('new quote: Client is required; pick one by typing; add a line; save creates and opens the record', async () => {
     const { user, calls, router } = renderForm('/a/ventes/devis/new', []);
     expect(await screen.findByRole('heading', { level: 1, name: 'Nouveau' })).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Enregistrer manuellement' }));
+    await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
     expect(await screen.findByText('Ce champ est obligatoire')).toBeInTheDocument();
     const client = screen.getByRole('combobox', { name: 'Client' });
     expect(client).toHaveAttribute('aria-invalid', 'true');
@@ -186,7 +186,7 @@ describe('form: editing', () => {
     await user.click(screen.getByRole('button', { name: 'Ajouter un produit' }));
     await user.type(within(lineRows()[0]!).getByRole('textbox', { name: 'Description 1' }), 'Pose sur place');
     await user.type(within(lineRows()[0]!).getByRole('textbox', { name: 'Prix unitaire 1' }), '1 200');
-    await user.click(screen.getByRole('button', { name: 'Enregistrer manuellement' }));
+    await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
     await waitFor(() => expect(calls('quotes.create')).toHaveLength(1));
     expect(calls('quotes.create')[0]!.input).toMatchObject({ customerId: DEMO_CUSTOMERS[3]!.id, lines: [{ description: 'Pose sur place', qty: 1, unitPriceCentimes: 120000, vatRateBp: 2000 }] });
     await waitFor(() => expect(router.state.location.pathname).toMatch(/^\/a\/ventes\/devis\/0{8}-/));

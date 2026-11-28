@@ -350,7 +350,7 @@ describe('screens', () => {
     await waitFor(() => expect(screen.queryByText('Calcul du prix…')).toBeNull());
     expect(price).toHaveValue('150');
     expect(discount).toHaveValue('20');
-    await user.click(screen.getByRole('button', { name: 'Enregistrer manuellement' }));
+    await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
     await waitFor(() => expect(calls('quotes.create')[0]?.input).toMatchObject({
       lines: [{ itemId: TABLE.id, listPriceCentimes: 15000, discountBp: 2000, unitPriceCentimes: 12000, priceRuleId: null }],
     }));
@@ -360,7 +360,7 @@ describe('screens', () => {
     const { user, calls, sales, router, transport } = renderAt('/a/ventes/devis/new');
     const price = () => screen.getByRole('textbox', { name: 'Prix unitaire 1' });
     const discount = () => screen.getByRole('textbox', { name: 'Rem.% 1' });
-    const save = () => user.click(screen.getByRole('button', { name: 'Enregistrer manuellement' }));
+    const save = () => user.click(screen.getByRole('button', { name: 'Enregistrer' }));
     await user.type(await screen.findByRole('combobox', { name: 'Client' }), DEMO_CUSTOMERS[0]!.name.slice(0, 5));
     await user.click(await screen.findByRole('option', { name: DEMO_CUSTOMERS[0]!.name }));
     await user.click(screen.getByRole('button', { name: 'Ajouter un produit' }));
@@ -406,7 +406,7 @@ describe('screens', () => {
     await user.clear(qty);
     await user.type(qty, '10');
     expect(await delayed.proposal).toMatchObject({ data: { lines: [{ priceCentimes: inclusive ? 10800 : 9000 }] } });
-    await user.click(screen.getByRole('button', { name: 'Enregistrer manuellement' }));
+    await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
     expect(calls('quotes.update')).toHaveLength(0);
     delayed.release();
     await waitFor(() => expect(sales.quotes.get(quote.id)).toMatchObject({
@@ -451,7 +451,7 @@ describe('screens', () => {
     await user.clear(expiry);
     await user.type(expiry, '20/12/2026');
     await user.tab();
-    await user.click(screen.getByRole('button', { name: 'Enregistrer manuellement' }));
+    await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
     await waitFor(() => expect(sales.quotes.get(quote.id)).toMatchObject({ validUntil: '2026-12-20', lines: [line] }));
     expect(calls('quotes.update')[0]!.input).not.toHaveProperty('lines');
 
@@ -460,7 +460,7 @@ describe('screens', () => {
     const qty = await screen.findByRole('textbox', { name: 'Quantité 1' });
     await user.clear(qty);
     await user.type(qty, '10');
-    await user.click(screen.getByRole('button', { name: 'Enregistrer manuellement' }));
+    await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
     await waitFor(() => expect(sales.quotes.get(quote.id)).toMatchObject({
       htCentimes: 90000, ttcCentimes: 108000, lines: [{ priceSource: 'rule', priceRuleId: RULE_ID, discountBp: 1000 }],
     }));
@@ -520,13 +520,13 @@ describe('screens', () => {
     await user.clear(rem());
     await user.type(rem(), '20');
     expect(rem().closest('td')).toHaveAttribute('data-mark', 'warning');
-    await user.click(screen.getByRole('button', { name: 'Enregistrer manuellement' }));
+    await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
     expect(await screen.findByText(/plus de 5,00 %, votre limite/)).toBeInTheDocument();
     await waitFor(() => expect(rem()).toBeEnabled());
     await user.clear(rem());
     await user.type(rem(), '2,5');
     expect(rem()).toHaveValue('2,5');
-    await user.click(screen.getByRole('button', { name: 'Enregistrer manuellement' }));
+    await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
     await waitFor(() => expect(calls('quotes.create').length).toBe(2));
     expect(calls('quotes.create').at(-1)!.input).toMatchObject({ lines: [{ itemId: TABLE.id, unitId: CARTON.id, qty: 1, unitPriceCentimes: 97500, listPriceCentimes: 100000, discountBp: 250 }] });
     expect(await screen.findByText('Enregistré')).toBeInTheDocument();
@@ -572,9 +572,9 @@ describe('screens', () => {
 
   it('BUG-008: built-in roles show their French name, never the raw key', async () => {
     renderAt('/a/ventes/limites-remise', ADMIN);
-    expect(await screen.findByRole('textbox', { name: 'Remise max. Vérification' })).toBeInTheDocument();
+    expect(await screen.findByRole('textbox', { name: 'Remise max. Vérificateur' })).toBeInTheDocument();
     const roles = screen.getByRole('table', { name: 'Rôles' });
-    expect(within(roles).getByText('Vérification')).toBeInTheDocument();
+    expect(within(roles).getByText('Vérificateur')).toBeInTheDocument();
     expect(within(roles).queryByText('checker')).toBeNull();
   });
 

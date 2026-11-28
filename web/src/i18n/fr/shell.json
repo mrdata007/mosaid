@@ -116,7 +116,15 @@
       "warehouse": "Magasinier",
       "production": "Production",
       "site_manager": "Chef de chantier",
-      "worker": "Ouvrier"
+      "worker": "Ouvrier",
+      "achats": "Achats",
+      "ventes": "Ventes",
+      "rh": "RH",
+      "magasin": "Magasin",
+      "checker": "Vérificateur",
+      "rep": "Commercial terrain",
+      "driver": "Chauffeur",
+      "chef_chantier": "Chef de chantier"
     },
     "dismiss": "J'ai compris",
     "notActivated": "{{name}} : le propriétaire n'a pas encore activé son compte.",

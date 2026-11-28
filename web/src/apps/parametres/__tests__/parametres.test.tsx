@@ -13,7 +13,7 @@ import { describe, expect, it } from 'vitest';
 import { createQueryClient } from '../../../api/query';
 import { fixture, fixtureTransport, type FixtureEntry } from '../../../api/transport';
 import { SessionGate } from '../../../auth/SessionGate';
-import { i18n } from '../../../i18n';
+import { i18n, setLanguage } from '../../../i18n';
 import { appRoutes } from '../../../router';
 import { ShellConfigProvider, type ViewRenderers } from '../../../shell/context';
 import { FormView } from '../../../views/form/FormView';
@@ -24,7 +24,7 @@ import { APPS, visibleApps, visibleMenu } from '../../registry';
 import { PARAMETRES } from '../app';
 import { ALL_CODES, CODE_GROUPS, dependents, LATER_CODES, shopViolations, sitePriceMix, tickable, toggleCode, withRequired } from '../catalogue';
 import { adminServer, DEVICE, GOOD_PIN, PERSON, ROLE, uid, type AdminOptions } from '../fixtures';
-import { deviceKind, enrolLink, filterDevices, filterPeople, maskedPhone, normalizePhone, personState, pinDevicesOf, roleChoices, type Device } from '../logic';
+import { deviceKind, enrolLink, filterDevices, filterPeople, maskedPhone, normalizePhone, personState, pinDevicesOf, roleChoices, roleLabel, type Device } from '../logic';
 import { chooseVersion, dataCodewords, qrMatrix } from '../qr';
 import { demoDevices, demoLegal, demoPeople, demoRoles, ENROLMENT } from '../fixtures';
 import { legalFormOptions, problemText } from '../company';
@@ -215,7 +215,7 @@ describe('Utilisateurs', () => {
     const { user, calls } = renderAt(`/a/parametres/utilisateurs/${PERSON.karim}`);
     const role = await screen.findByRole('combobox', { name: 'Rôle' });
     await user.selectOptions(role, ROLE.magasin);
-    await user.click(screen.getByRole('button', { name: 'Enregistrer manuellement' }));
+    await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
     await typePin(user);
     await waitFor(() => expect(calls('people.set_role')).toHaveLength(2));
     expect(calls('people.set_role')[1]!.input).toEqual({ userId: PERSON.karim, roleId: ROLE.magasin });
@@ -440,9 +440,43 @@ describe('Rôles', () => {
     const { user, calls } = renderAt('/a/parametres/roles/new', { admin: { fresh: true } });
     await user.type(await screen.findByRole('textbox', { name: 'Nom du rôle' }), 'Chef adjoint');
     await user.selectOptions(screen.getByRole('combobox', { name: 'Copier les droits de' }), ROLE.chef);
-    await user.click(screen.getByRole('button', { name: 'Enregistrer manuellement' }));
+    await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
     await waitFor(() => expect(calls('roles.create')).toHaveLength(1));
     expect(calls('roles.create')[0]!.input).toEqual({ name: 'Chef adjoint', copyFrom: ROLE.chef, draftOnly: false });
+  });
+
+  it('A7: built-in role keys are translated in French and Arabic while custom names pass through unchanged', async () => {
+    const expectedFr: Record<string, string> = {
+      owner: 'Propriétaire',
+      admin: 'Administrateur',
+      achats: 'Achats',
+      ventes: 'Ventes',
+      finance: 'Finance',
+      rh: 'RH',
+      magasin: 'Magasin',
+      warehouse: 'Magasin',
+      production: 'Production',
+      checker: 'Vérificateur',
+      worker: 'Ouvrier',
+      rep: 'Commercial terrain',
+      driver: 'Chauffeur',
+      chef_chantier: 'Chef de chantier',
+    };
+    try {
+      await setLanguage('fr', document, '');
+      await i18n.loadNamespaces(['parametres']);
+      for (const [key, fr] of Object.entries(expectedFr)) {
+        expect(roleLabel(key), `fr:${key}`).toBe(fr);
+      }
+      expect(roleLabel('Chef adjoint')).toBe('Chef adjoint');
+      await setLanguage('ar', document, '');
+      await i18n.loadNamespaces(['parametres']);
+      for (const key of Object.keys(expectedFr)) {
+        expect(roleLabel(key), `ar:${key}`).toMatch(/[\u0600-\u06FF]/);
+      }
+    } finally {
+      await setLanguage('fr', document, '');
+    }
   });
 });
 
@@ -476,7 +510,7 @@ describe('Paramètres généraux and Sociétés', () => {
     expect(await screen.findAllByRole('textbox', { name: /mail/i })).toHaveLength(1);
     expect(screen.getByRole('textbox', { name: 'E-mail de récupération' })).toBeInTheDocument();
     expect(screen.getByRole('checkbox', { name: 'Claude' })).toBeDisabled();
-    expect(await screen.findByText('Atelier Démo')).toBeInTheDocument();
+    expect(await within(screen.getByRole('main')).findByText('Atelier Démo')).toBeInTheDocument();
   });
 
   it('0157 recovery channel: SMS chosen, with "e-mail is safer"; e-mail locked until verified, then chosen (PIN)', async () => {
@@ -538,14 +572,14 @@ describe('Paramètres généraux and Sociétés', () => {
 
   it('company.edit only (no users.manage): the company box, no people section', async () => {
     const { calls } = renderAt('/a/parametres/general', { permissions: ['company.edit'] });
-    expect(await screen.findByText('Atelier Démo')).toBeInTheDocument();
+    await waitFor(() => expect(within(screen.getByRole('main')).getByText('Atelier Démo')).toBeInTheDocument());
     expect(screen.queryByText('Utilisateurs')).toBeNull();
     expect(calls('people.list')).toHaveLength(0);
   });
 
   it('Sociétés: the one company; its form reads the legal details and says a change goes to the Checker', async () => {
     const { user } = renderAt('/a/parametres/societes');
-    await user.click(await screen.findByText('Atelier Démo'));
+    await user.click(await screen.findByRole('cell', { name: 'Atelier Démo' }));
     expect(await screen.findByRole('textbox', { name: 'ICE' })).toHaveValue('001234567000089');
     expect(screen.getByRole('textbox', { name: 'Capital' })).toHaveValue('100000');
     expect(screen.getByRole('combobox', { name: 'Forme juridique' })).toHaveValue('SARL');
@@ -592,17 +626,17 @@ describe('0106 company legal details', () => {
 
   it('a wrong ICE is said in French under the field and nothing is sent; a good one asks the PIN, then goes to the Checker', async () => {
     const { user, calls, admin } = renderAt('/a/parametres/societes');
-    await user.click(await screen.findByText('Atelier Démo'));
+    await user.click(await screen.findByRole('cell', { name: 'Atelier Démo' }));
     const ice = await screen.findByRole('textbox', { name: 'ICE' });
     await user.clear(ice);
     await user.type(ice, '12345');
     expect(screen.getByText('Il faut exactement 15 chiffres (les espaces ne comptent pas).')).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Enregistrer manuellement' }));
+    await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
     expect(calls('company.set_legal_details')).toHaveLength(0);
     await user.clear(ice);
     await user.type(ice, '0012 3456 7000 090');
     expect(screen.queryByText('Il faut exactement 15 chiffres (les espaces ne comptent pas).')).toBeNull();
-    await user.click(screen.getByRole('button', { name: 'Enregistrer manuellement' }));
+    await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
     await typePin(user);
     expect(await screen.findByText('Enregistré. Les informations légales sont soumises au Vérificateur.')).toBeInTheDocument();
     expect(calls('company.set_legal_details').map((c) => c.input)).toEqual([{ ice: '001234567000090' }, { ice: '001234567000090' }]);
@@ -613,11 +647,11 @@ describe('0106 company legal details', () => {
   it('the server\'s refusal of a shape is said plainly', async () => {
     const refuse = { op: companySetLegalDetails, answer: () => ({ status: 400, body: { code: 'invalid_ice' } }) };
     const { user } = renderAt('/a/parametres/societes', { first: [refuse], admin: { fresh: true } });
-    await user.click(await screen.findByText('Atelier Démo'));
+    await user.click(await screen.findByRole('cell', { name: 'Atelier Démo' }));
     const city = await screen.findByRole('textbox', { name: 'Ville' });
     await user.clear(city);
     await user.type(city, 'Rabat');
-    await user.click(screen.getByRole('button', { name: 'Enregistrer manuellement' }));
+    await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
     expect(await screen.findByText("L'ICE doit compter exactement 15 chiffres.")).toBeInTheDocument();
   });
 });
@@ -708,7 +742,7 @@ describe('0106 codes d\'inscription', () => {
 describe('company onboarding metadata', () => {
   it('saves each changed field and removes its binding without saving legal details or requiring PIN', async () => {
     const { user, calls } = renderAt('/a/parametres/societes');
-    await user.click(await screen.findByText('Atelier Démo'));
+    await user.click(await screen.findByRole('cell', { name: 'Atelier Démo' }));
     const vat = await screen.findByRole('textbox', { name: 'Régime de TVA' });
     const save = screen.getByRole('button', { name: 'Enregistrer le logo et le régime de TVA' });
     expect(vat).toHaveValue('');

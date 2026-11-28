@@ -15,7 +15,7 @@ import { useTranslation } from 'react-i18next';
 import { ApiFailure } from '../../../api/errors';
 import { refreshAfterWrite, useApiClient, useOp } from '../../../api/query';
 import { formatDateValue } from '../../../views/list/widgets';
-import { Empty, Loading } from '../../../views/states/states';
+import { Empty, Loading, useToast } from '../../../views/states/states';
 import './finance.css';
 
 const WEEKDAYS = [1, 2, 3, 4, 5, 6, 7] as const;
@@ -29,8 +29,10 @@ function errKey(err: unknown): SettingsErrKey {
 
 export function FinanceSettingsPage() {
   const { t } = useTranslation('compta');
+  const { t: tv } = useTranslation('views');
   const client = useApiClient();
   const qc = useQueryClient();
+  const toast = useToast();
   const status = useOp(financeAgentStatus, {});
 
   const [weekdayDraft, setWeekdayDraft] = useState<number | null>(null);
@@ -40,7 +42,7 @@ export function FinanceSettingsPage() {
   const [message, setMessage] = useState<string | null>(null);
 
   if (status.isPending) return <Loading rows={4} />;
-  if (!status.data?.available) return <Empty title={t('financeAgent.offTitle')} help={t('financeAgent.offHelp')} />;
+  if (!status.data?.available) return <Empty title={t('financeAgent.unavailableTitle')} />;
   if (!status.data.isOwner) return <Empty title={t('financeAgent.ownerOnly')} />;
 
   const d = status.data;
@@ -59,6 +61,7 @@ export function FinanceSettingsPage() {
       }
       await refreshAfterWrite(qc, { only: ['finance_agent.', 'finance_letters.', 'finance_alerts.'] });
       setMessage(t('financeAgent.settings.saved'));
+      toast.success(tv('form.saved'));
     } catch (e) {
       setMessage(t(errKey(e)));
     } finally {
@@ -78,6 +81,7 @@ export function FinanceSettingsPage() {
       });
       await refreshAfterWrite(qc, { only: ['finance_agent.', 'finance_letters.'] });
       setMessage(t('financeAgent.settings.saved'));
+      toast.success(tv('form.saved'));
     } catch (e) {
       setMessage(t(errKey(e)));
     } finally {

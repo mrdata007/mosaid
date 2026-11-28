@@ -248,7 +248,7 @@ describe('chantier form', () => {
     const city = screen.getByLabelText('Ville');
     await user.clear(city);
     await user.type(city, 'Dar Bouazza');
-    await user.click(screen.getByRole('button', { name: 'Enregistrer manuellement' }));
+    await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
     await waitFor(() => expect(calls(chantiersUpdate.name)).toHaveLength(1));
     expect(calls(chantiersUpdate.name)[0]!.input).toEqual({ projectId: siteId(1), fields: { city: 'Dar Bouazza' } });
   });

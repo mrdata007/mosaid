@@ -134,7 +134,7 @@ export function SalesPanel() {
         <div className="design-ranges">
           {[3, 6, 12].map((n) => (
             <button type="button" key={n} aria-pressed={n === months} onClick={() => setMonths(n)}>
-              {t('months', { n })}
+              {t('months', { count: n })}
             </button>
           ))}
         </div>
