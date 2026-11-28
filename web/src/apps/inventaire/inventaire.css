@@ -325,3 +325,10 @@ html[data-customer] .o-opcard { margin: 0; padding: 16px; }
   background: var(--o-color-surface);
   align-items: stretch;
 }
+
+.o-inv-guide__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--mo-s-3);
+}

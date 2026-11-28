@@ -118,6 +118,17 @@ describe('overview cards', () => {
     expect(rows.map((row) => row.querySelector('time')?.dateTime)).toEqual(expected.map((row) => row.occurredAt));
     expect(calls(stockMoves.name)[0]!.input).toMatchObject({ limit: 5, sort: { field: 'date', dir: 'desc' } });
     expect(within(history).getByRole('link')).toHaveAttribute('href', '/a/inventaire/historique');
+    // GA-15: no duplicate receipts.list call on overview load
+    expect(calls('receipts.list')).toHaveLength(1);
+  });
+
+  it('GA-15: /a/inventaire/regles-reassort is hidden from pilot menus and shows a guide with links when opened directly', async () => {
+    const pilot = JSON.stringify(visibleMenu(INVENTAIRE, new Set(STOREKEEPER)));
+    expect(pilot).not.toContain('"regles-reassort"');
+    renderAt('/a/inventaire/regles-reassort');
+    expect(await screen.findByText('Réapprovisionnement par stock minimum')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Réassort' })).toHaveAttribute('href', '/a/inventaire/reassort');
+    expect(screen.getByRole('link', { name: 'Produits' })).toHaveAttribute('href', '/a/inventaire/produits');
   });
 
   it('without sales.view: no Livraisons card', async () => {
