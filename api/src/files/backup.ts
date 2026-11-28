@@ -9,7 +9,10 @@
 //   <out>/manifest.json            the wrapped company keys and, per file: company, kind, mime, size,
 //                                  sha256 of the PLAIN bytes, format. No document name, no plain text.
 // The database (document names, folders, rights, log) is backed up by its own dump (deploy notes).
-// Incremental: a file already in the copy with the expected size is not written again.
+// Incremental: a file is written again unless the copy already holds the bytes the database row names now
+// (`copiedSha256` of the previous manifest == the row's sha256; aesgcm-v1 also by size). A file whose bytes
+// changed under the same id (silhouette placeholders, 2026-11-28 restore drill) is copied again.
+// backup-v1 sources are hashed on the way out: bytes that do not match their row are listed in `mismatch`.
 // restoreFile: one file back from the copy with the master key, checked against its sha256 (the
 // restore drill of §3 "Tests").
 import { createHash } from 'node:crypto';
@@ -34,6 +37,8 @@ export interface ManifestFile {
   sha256: string;
   format: 'aesgcm-v1' | 'backup-v1';
   keyId: string | null;
+  /** sha256 of the plain bytes when this copy was written (backup-v1: measured; aesgcm-v1: the row's). */
+  copiedSha256?: string;
 }
 export interface Manifest {
   version: 1;
@@ -50,6 +55,8 @@ export interface Manifest {
   missingTest?: string[];
   /** Silhouette (face placeholder) rows still without bytes after the ensure step: regenerable, a warning only. */
   missingPlaceholder?: string[];
+  /** Real-company rows whose bytes on disk do not match their sha256 (backup-v1 only): the backup must fail. */
+  mismatch?: string[];
 }
 export interface ExportResult {
   files: number;
@@ -61,6 +68,8 @@ export interface ExportResult {
   missingTest: number;
   /** Silhouette rows still missing after the ensure step: a warning. */
   missingPlaceholder: number;
+  /** Real-company files whose disk bytes do not match the row: the backup must fail (drive-backup exits 2). */
+  mismatch: number;
 }
 
 const sizeOf = async (p: string): Promise<number | null> => {
@@ -70,6 +79,24 @@ const sizeOf = async (p: string): Promise<number | null> => {
     return null;
   }
 };
+
+/** The previous manifest's copiedSha256 per file id (empty when there is none or it is unreadable). */
+async function previousCopies(out: string): Promise<Map<string, string>> {
+  try {
+    const prev = JSON.parse(await readFile(join(out, 'manifest.json'), 'utf8')) as Manifest;
+    return new Map((prev.files ?? []).filter((f) => typeof f.copiedSha256 === 'string').map((f) => [f.id, f.copiedSha256!]));
+  } catch {
+    return new Map();
+  }
+}
+
+/** Pass the bytes through while hashing them. */
+async function* hashing(src: AsyncIterable<Uint8Array>, h: ReturnType<typeof createHash>): AsyncIterable<Uint8Array> {
+  for await (const c of src) {
+    h.update(c);
+    yield c;
+  }
+}
 
 async function writeAtomic(dest: string, chunks: AsyncIterable<Uint8Array>): Promise<void> {
   const tmp = `${dest}.partial`;
@@ -123,7 +150,9 @@ export async function exportBackup(db: Db, filesDir: string, outDir: string, mas
     missing: [],
     missingTest: [],
     missingPlaceholder: [],
+    mismatch: [],
   };
+  const copied = await previousCopies(out);
   let written = 0;
   let unchanged = 0;
   for (const r of rows) {
@@ -138,18 +167,22 @@ export async function exportBackup(db: Db, filesDir: string, outDir: string, mas
     const dest = join(out, 'files', r.company_id, r.id);
     const format = r.enc === 'aesgcm-v1' ? 'aesgcm-v1' : 'backup-v1';
     const have = await sizeOf(dest);
+    let copiedSha256 = copied.get(r.id);
     if (format === 'aesgcm-v1') {
-      if (have === size) unchanged++;
+      if (have === size && copiedSha256 === r.sha256) unchanged++;
       else {
         await writeAtomic(dest, createReadStream(from));
+        copiedSha256 = r.sha256;
         written++;
       }
-    } else if (have !== null) {
-      // Already encrypted into the copy (file bytes never change for an id).
+    } else if (have !== null && copiedSha256 === r.sha256) {
       unchanged++;
     } else {
-      await writeAtomic(dest, encryptStream(createReadStream(from), backupKey(master, r.company_id), r.id));
+      const h = createHash('sha256');
+      await writeAtomic(dest, encryptStream(hashing(createReadStream(from), h), backupKey(master, r.company_id), r.id));
+      copiedSha256 = h.digest('hex');
       written++;
+      if (copiedSha256 !== r.sha256 && !testCompanies.has(r.company_id) && !placeholderIds.has(r.id)) manifest.mismatch!.push(r.id);
     }
     manifest.files.push({
       id: r.id,
@@ -160,11 +193,12 @@ export async function exportBackup(db: Db, filesDir: string, outDir: string, mas
       sha256: r.sha256,
       format,
       keyId: r.key_id,
+      copiedSha256,
     });
   }
   await writeFile(join(out, 'manifest.json.partial'), JSON.stringify(manifest, null, 1), { mode: 0o600 });
   await rename(join(out, 'manifest.json.partial'), join(out, 'manifest.json'));
-  return { files: manifest.files.length, written, unchanged, missing: manifest.missing.length, missingTest: manifest.missingTest!.length, missingPlaceholder: manifest.missingPlaceholder!.length };
+  return { files: manifest.files.length, written, unchanged, missing: manifest.missing.length, missingTest: manifest.missingTest!.length, missingPlaceholder: manifest.missingPlaceholder!.length, mismatch: manifest.mismatch!.length };
 }
 
 /** One file's plain bytes from a backup folder; Error('restore_mismatch') when its sha256 differs. */
