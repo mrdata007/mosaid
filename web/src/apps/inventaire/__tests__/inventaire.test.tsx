@@ -4,7 +4,7 @@
 // that wrote nothing), stock on hand (a site store only when the server sends it), the ledger, the product smart
 // buttons and the location form's save input.
 import { checkReorder, missingQty, reorderState } from '../reassort.dialog';
-import { itemsList, receiptsGet, stockOnHand, deliveriesGet, deliveriesList, deliveriesPost, receiptsUpdate, invoicesCreateFromDeliveries, mePermissions, stockMoves, stockReorder, receiptsDraft, receiptsPost, stockScrap, stockTransfer, transfersGet, type OpInput } from '@erp/contract';
+import { itemsList, receiptsGet, stockOnHand, deliveriesGet, deliveriesList, deliveriesPost, deliveriesSetLocation, receiptsUpdate, invoicesCreateFromDeliveries, mePermissions, stockByLocation, stockMoves, stockReorder, stockTransferBatch, receiptsDraft, receiptsPost, stockScrap, stockTransfer, transfersGet, type OpInput } from '@erp/contract';
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
@@ -30,10 +30,12 @@ import { demoReceipts, INV_DELIVERIES, INV_LOCATIONS, INV_RECEIPTS, invItemId, i
 import { overviewCards } from '../overview';
 import { DEFAULT_LOCATION, newReceiptLines, receiptActions, receiptDraft, saveReceipt, validateReceipt } from '../receptions';
 import { isStockSiteScoped, movePath, stockSmartButtons, type StockProduct } from '../stock';
-import { batchLabel, moveDraft, saveMove, validateMove } from '../transferts';
+import { batchLabel, batchTransferDraft, moveDraft, newTransferLine, saveBatchTransfer, saveMove, validateBatchTransfer, validateMove } from '../transferts';
+import { deliveryStoreAvailability, deliveryStoreOptions } from '../stock-by-store';
 import { lotBadge } from '../lots';
 import { receiptProblem, receiptRefusalText } from '../receipt-lots';
 import { i18n } from '../../../i18n';
+import arInventaire from '../../../i18n/ar/inventaire.json';
 
 const VIEWS: ViewRenderers = {
   list: (p) => <ListView {...p} />,
@@ -643,28 +645,28 @@ describe('Transfert: the batch taken (N6)', () => {
 
   it('STK-06 / review B1: the Lot field appears once item and place are chosen; an expired lot is offered, said expired', async () => {
     const { user, calls } = renderAt('/a/inventaire/interne/new', { overrides: [fixture(stockOnHand, lotPage([lotRow(77, 'LOT-OLD', '2020-01-01', '3.000'), lotRow(7, 'LOT-7', '2027-12-31', '40.000')]))] });
-    await user.type(await screen.findByRole('combobox', { name: 'Produit' }), 'Carreau');
+    await user.type(await screen.findByRole('combobox', { name: 'Produit 1' }), 'Carreau');
     await user.click(await screen.findByRole('option', { name: /Carreau/ }));
     await user.selectOptions(screen.getByRole('combobox', { name: "Emplacement d'origine" }), locId(1));
-    const select = await screen.findByRole('combobox', { name: 'Lot' });
+    const select = await screen.findByRole('combobox', { name: 'Lot 1' });
     expect(within(select).getAllByRole('option').map((o) => o.textContent)).toEqual(['', 'LOT-OLD · exp. 01/01/2020 (expiré) · 3', 'LOT-7 · exp. 31/12/2027 · 40']);
     // two lots here: nothing is said as "the only lot"
     expect(screen.queryByText(/Un seul lot ici/)).toBeNull();
     expect(calls(stockOnHand.name).at(-1)!.input).toMatchObject({ locationId: locId(1), groupBy: 'item', groupKey: { value: invItemId(1) }, filters: ['in_stock'] });
     await user.selectOptions(select, 'LOT-7 · exp. 31/12/2027 · 40');
     // a new quantity forgets the batch picked
-    await user.type(screen.getByRole('textbox', { name: 'Quantité' }), '6');
-    await waitFor(() => expect((screen.getByRole('combobox', { name: 'Lot' }) as HTMLSelectElement).value).toBe(''));
+    await user.type(screen.getByRole('textbox', { name: 'Quantité 1' }), '6');
+    await waitFor(() => expect((screen.getByRole('combobox', { name: 'Lot 1' }) as HTMLSelectElement).value).toBe(''));
   });
 
   it('review B1: two lots A / B here, B chosen -> the transfer sends B', async () => {
     const { user, calls } = renderAt('/a/inventaire/interne/new', { overrides: [fixture(stockOnHand, lotPage([lotRow(1, 'LOT-A', '2027-01-31', '5.000'), lotRow(2, 'LOT-B', '2027-06-30', '8.000')]))] });
-    await user.type(await screen.findByRole('combobox', { name: 'Produit' }), 'Carreau');
+    await user.type(await screen.findByRole('combobox', { name: 'Produit 1' }), 'Carreau');
     await user.click(await screen.findByRole('option', { name: /Carreau/ }));
     await user.selectOptions(screen.getByRole('combobox', { name: "Emplacement d'origine" }), locId(1));
     await user.selectOptions(screen.getByRole('combobox', { name: 'Emplacement de destination' }), locId(2));
-    await user.type(screen.getByRole('textbox', { name: 'Quantité' }), '4');
-    await user.selectOptions(await screen.findByRole('combobox', { name: 'Lot' }), 'LOT-B · exp. 30/06/2027 · 8');
+    await user.type(screen.getByRole('textbox', { name: 'Quantité 1' }), '4');
+    await user.selectOptions(await screen.findByRole('combobox', { name: 'Lot 1' }), 'LOT-B · exp. 30/06/2027 · 8');
     await user.click(screen.getByRole('button', { name: 'Enregistrer manuellement' }));
     await waitFor(() => expect(calls(stockTransfer.name)).toHaveLength(1));
     expect(calls(stockTransfer.name)[0]!.input).toMatchObject({ batchId: lotRow(2, '', null, '0').batchId, qtyBase: 4 });
@@ -899,5 +901,173 @@ describe('W2-C lots on receipts, transfers and the Lots list (EPI-003, EPI-005, 
     expect(await run([lotRow(77, 'OLD', '2020-01-01', '1.000'), lotRow(1, 'YAO-NOV', '2026-11-29', '8.000')], '5')).toBeNull();
     expect(await run([lotRow(1, 'YAO-NOV', '2026-11-29', '3.000')], '5')).toBeNull();
     expect(await run([], '5')).toBeNull();
+  });
+});
+
+describe('W3-D: multi-store BL, multi-line transfers, per-store stock, reorder open POs', () => {
+  it('1. deliveryStoreOptions & deliveryStoreAvailability: filters to stores holding items (+ default store, never damaged/inactive)', () => {
+    const locs = [
+      { id: locId(1), name: 'Dépôt principal', kind: 'warehouse' as const, isDefault: true, active: true },
+      { id: locId(2), name: 'Dépôt Ain Sebaâ', kind: 'warehouse' as const, isDefault: false, active: true },
+      { id: locId(3), name: 'Camion 1', kind: 'vehicle' as const, isDefault: false, active: true },
+      { id: locId(4), name: 'Rebut', kind: 'damaged' as const, isDefault: false, active: true },
+      { id: locId(5), name: 'Ancien dépôt', kind: 'warehouse' as const, isDefault: false, active: false },
+    ];
+    const rows = [
+      { itemId: invItemId(1), locationId: locId(2), qtyBase: '12.000' },
+      { itemId: invItemId(1), locationId: locId(4), qtyBase: '5.000' },
+    ];
+    const plan = deliveryStoreOptions(locs, rows, [invItemId(1)], null);
+    expect(plan.defaultId).toBe(locId(1));
+    expect(plan.options.map((o) => o.value)).toEqual([locId(1), locId(2)]);
+    expect(deliveryStoreAvailability(rows, locId(2), [{ itemId: invItemId(1), qtyBase: 10 }])).toEqual({ covered: true, shortCount: 0 });
+    expect(deliveryStoreAvailability(rows, locId(1), [{ itemId: invItemId(1), qtyBase: 10 }])).toEqual({ covered: false, shortCount: 1 });
+  });
+
+  it('1b. draft BL lets user switch source store via deliveries.set_location; posted BL is read-only', async () => {
+    const { user, calls } = renderAt(`/a/inventaire/livraisons/${INV_DELIVERIES.draft}`);
+    const store = await screen.findByRole('combobox', { name: "Emplacement d'origine" });
+    expect(store).toBeEnabled();
+    await user.selectOptions(store, locId(2));
+    await user.click(screen.getByRole('button', { name: 'Enregistrer manuellement' }));
+    await waitFor(() => expect(calls(deliveriesSetLocation.name)).toHaveLength(1));
+    expect(calls(deliveriesSetLocation.name)[0]!.input).toEqual({ deliveryNoteId: INV_DELIVERIES.draft, locationId: locId(2) });
+    cleanup();
+    renderAt(`/a/inventaire/livraisons/${INV_DELIVERIES.posted}`);
+    await screen.findByRole('heading', { level: 1, name: 'BL-2026-0211' });
+    expect(screen.queryByRole('combobox', { name: "Emplacement d'origine" })).toBeNull();
+  });
+
+  it('2. multi-line transfers: validateBatchTransfer & saveBatchTransfer (1 line -> stock.transfer, 20 lines -> stock.transfer_batch, replay-safe)', async () => {
+    const empty = batchTransferDraft(null, () => 'seed-batch-v');
+    expect(validateBatchTransfer(empty)).toEqual({ from: 'required', to: 'required', lines: 'noLines' });
+    expect(validateBatchTransfer({ ...empty, from: locId(1), to: locId(2), lines: [{ ...newTransferLine(locId(1)), item: { value: invItemId(1), label: 'A' }, qty: '0' }] })).toEqual({ lines: 'invalidNumber' });
+
+    // 1 line without note -> legacy stock.transfer
+    const s1 = clientOn();
+    await saveBatchTransfer(s1.client, {
+      seed: 'seed-1line',
+      from: locId(1),
+      to: locId(2),
+      note: '',
+      lines: [{ ...newTransferLine(locId(1)), item: { value: invItemId(1), label: 'Carreau' }, qty: '3' }],
+    });
+    expect(s1.calls(stockTransfer.name)).toHaveLength(1);
+    expect(s1.calls(stockTransferBatch.name)).toHaveLength(0);
+
+    // 20 lines -> single atomic stock.transfer_batch call with 20 lines + replay-safe on network failure
+    const s20 = clientOn([failure(stockTransferBatch, 503, 'internal')]);
+    const lines20 = Array.from({ length: 20 }, (_, idx) => ({
+      ...newTransferLine(locId(1)),
+      item: { value: invItemId((idx % 3) + 1), label: `Produit ${idx + 1}` },
+      qty: '1',
+    }));
+    const draft20 = { seed: 'seed-20lines', from: locId(1), to: locId(2), note: 'Chargement 20 lignes', lines: lines20 };
+    await expect(saveBatchTransfer(s20.client, draft20)).rejects.toMatchObject({ status: 503 });
+    const tid = await saveBatchTransfer(s20.client, draft20);
+    expect(tid).toMatch(/^[0-9a-f-]{36}$/);
+    const batchCalls = s20.calls(stockTransferBatch.name);
+    expect(batchCalls).toHaveLength(2);
+    const [firstCall, secondCall] = batchCalls.map((c) => c.input as OpInput<typeof stockTransferBatch>);
+    expect(secondCall!.clientEventId).toBe(firstCall!.clientEventId);
+    expect(secondCall!.lines).toHaveLength(20);
+    expect(secondCall!.note).toBe('Chargement 20 lignes');
+  });
+
+  it('2b. transfers list shows "N articles" (AR: "N أصناف") with no total qty/unit for multi-line, and keeps single-line as today', async () => {
+    const { user } = renderAt('/a/inventaire/interne/new');
+    const from = await screen.findByRole('combobox', { name: "Emplacement d'origine" });
+    await within(from).findByRole('option', { name: 'Dépôt principal' });
+    await user.selectOptions(from, locId(1));
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Emplacement de destination' }), locId(2));
+    // Add 3 lines with mixed units (Unité, kg, Unité).
+    const picks = [
+      ['carreau', 'Carreau 60x60 gris', '2'],
+      ['ciment', 'Ciment CPJ 45', '5'],
+      ['robinet', 'Robinet mitigeur', '1'],
+    ] as const;
+    for (let i = 0; i < picks.length; i++) {
+      if (i > 0) await user.click(screen.getByRole('button', { name: 'Ajouter un produit' }));
+      await user.type(screen.getByRole('combobox', { name: `Produit ${i + 1}` }), picks[i]![0]);
+      await user.click(await screen.findByRole('option', { name: picks[i]![1] }));
+      await user.type(screen.getByRole('textbox', { name: `Quantité ${i + 1}` }), picks[i]![2]);
+    }
+    await user.click(screen.getByRole('button', { name: 'Enregistrer manuellement' }));
+    await screen.findByRole('heading', { level: 1, name: /3 lignes/ });
+
+    // Navigate back to Interne list: multi-line row shows "3 articles" and blank qty/unit; legacy single-line row keeps item + qty + unit.
+    await user.click(screen.getByRole('link', { name: 'Transferts internes' }));
+    const multiRow = await screen.findByRole('row', { name: /3 articles/ });
+    expect(within(multiRow).getByText('3 articles')).toBeInTheDocument();
+    expect(multiRow.querySelector('td[data-col="qty"]')?.textContent?.trim()).toBe('');
+    expect(multiRow.querySelector('td[data-col="unit"]')?.textContent?.trim()).toBe('');
+    const singleRow = screen.getByRole('row', { name: /Carreau 60x60 gris/ });
+    expect(singleRow.querySelector('td[data-col="qty"]')?.textContent?.trim()).not.toBe('');
+    expect(singleRow.querySelector('td[data-col="unit"]')?.textContent?.trim()).toBe('Unité');
+    expect(arInventaire.transfers.multiItems).toBe('{{count}} أصناف');
+  });
+
+  it('3. per-store stock breakdown: product sheet tab & Stock list expandable row respect costs.view and stock_value.view', async () => {
+    // Full permissions: shows store, qty, unit cost, and total value
+    const sFull = renderAt('/a/inventaire/stock', {
+      permissions: [...STOREKEEPER, 'stock_value.view', 'costs.view'],
+      server: { valueView: true, costView: true },
+    });
+    const row = await screen.findByRole('row', { name: /IT-0101/ });
+    await sFull.user.click(within(row).getByRole('button', { name: 'Afficher le stock par dépôt' }));
+    const table = await screen.findByRole('table', { name: 'Stock par emplacement' });
+    expect(within(table).getByText('Dépôt principal')).toBeInTheDocument();
+    expect(within(table).getByText('Dépôt Ain Sebaâ')).toBeInTheDocument();
+    expect(within(table).getByRole('columnheader', { name: 'Coût unitaire' })).toBeInTheDocument();
+    expect(within(table).getByRole('columnheader', { name: 'Valeur totale' })).toBeInTheDocument();
+    cleanup();
+
+    // Without costs.view and without stock_value.view: neither cost nor value column appears on Product sheet tab
+    const sMag = renderAt(`/a/inventaire/produits/${invItemId(1)}`, {
+      permissions: STOREKEEPER,
+      server: { valueView: false, costView: false },
+    });
+    const tab = await screen.findByRole('tab', { name: 'Stock par dépôt' });
+    await sMag.user.click(tab);
+    const pTable = await screen.findByRole('table', { name: 'Stock par emplacement' });
+    expect(within(pTable).getByText('Dépôt principal')).toBeInTheDocument();
+    expect(within(pTable).queryByRole('columnheader', { name: 'Coût unitaire' })).toBeNull();
+    expect(within(pTable).queryByRole('columnheader', { name: 'Valeur totale' })).toBeNull();
+    cleanup();
+
+    // With stock_value.view ONLY (no costs.view): shows Valeur totale, hides Coût unitaire
+    const sVal = renderAt(`/a/inventaire/produits/${invItemId(1)}`, {
+      permissions: [...STOREKEEPER, 'stock_value.view'],
+      server: { valueView: true, costView: false },
+    });
+    await sVal.user.click(await screen.findByRole('tab', { name: 'Stock par dépôt' }));
+    const vTable = await screen.findByRole('table', { name: 'Stock par emplacement' });
+    expect(within(vTable).getByRole('columnheader', { name: 'Valeur totale' })).toBeInTheDocument();
+    expect(within(vTable).queryByRole('columnheader', { name: 'Coût unitaire' })).toBeNull();
+    expect(sVal.calls(stockByLocation.name).length).toBeGreaterThanOrEqual(1);
+  });
+
+  it('4. Réassort counts open confirmed POs: missingQty, En commande & À commander columns, covered item shows 0', async () => {
+    expect(missingQty({ minQtyBase: '100.000', qtyBase: '51.000', onOrderQtyBase: '60.000', suggestedQtyBase: '0.000' })).toBe(0);
+    expect(missingQty({ minQtyBase: '100.000', qtyBase: '51.000', onOrderQtyBase: '30.000', suggestedQtyBase: '19.000' })).toBe(19);
+    // Fallback when only onOrderQtyBase is supplied
+    expect(missingQty({ minQtyBase: '50.000', qtyBase: '10.000', onOrderQtyBase: '25.000' })).toBe(15);
+
+    renderAt('/a/inventaire/reassort', {
+      overrides: [
+        fixture(stockReorder, [
+          { itemId: invItemId(1), code: 'IT-0101', name: 'Carreau 60x60 gris', unitCode: 'Unité', qtyBase: '51.000', minQtyBase: '100.000', onOrderQtyBase: '60.000', suggestedQtyBase: '0.000' },
+          { itemId: invItemId(3), code: 'IT-0103', name: 'Robinet mitigeur', unitCode: 'Unité', qtyBase: '2.000', minQtyBase: '10.000', onOrderQtyBase: '5.000', suggestedQtyBase: '3.000' },
+        ]),
+      ],
+    });
+    await screen.findByRole('columnheader', { name: 'En commande' });
+    expect(screen.getByRole('columnheader', { name: 'À commander' })).toBeInTheDocument();
+    const rowCovered = screen.getByRole('row', { name: /IT-0101/ });
+    expect(within(rowCovered).getByText('60,00')).toBeInTheDocument();
+    expect(within(rowCovered).getByText('0,00')).toBeInTheDocument();
+    const rowPartial = screen.getByRole('row', { name: /IT-0103/ });
+    expect(within(rowPartial).getByText('5,00')).toBeInTheDocument();
+    expect(within(rowPartial).getByText('3,00')).toBeInTheDocument();
   });
 });

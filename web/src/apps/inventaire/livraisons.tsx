@@ -10,7 +10,7 @@
 // GW5: Fait = Retourner (sales.manage) opens the bon de retour dialog (retours.tsx); the lines show "Retourné" (the
 // server's posted returns) and the smart button "Retours" leads to the note's bons de retour. A note with a posted
 // return cannot be cancelled (document_linked, said in plain words by the cancel dialog).
-import { deliveriesCancel, deliveriesGet, deliveriesList, deliveriesPost, type OpOutput } from '@erp/contract';
+import { deliveriesCancel, deliveriesGet, deliveriesList, deliveriesPost, deliveriesSetLocation, type OpOutput } from '@erp/contract';
 import { useQueryClient } from '@tanstack/react-query';
 import { useId, useState } from 'react';
 import { useApiClient, useOp } from '../../api/query';
@@ -29,6 +29,7 @@ import { DeliveryInvoiceDialog } from '../ventes/factures.dialog';
 import { stockCode } from './events';
 import { PICKING_STATE, refusalText, useItemName, useLocationOptions, useUnitCode } from './receptions';
 import { noteReturnsButton, ReturnDialog } from './retours';
+import { deliveryStoreHintText, useDeliveryStores } from './stock-by-store';
 
 const k = (s: string) => `inventaire:deliveries.${s}` as LabelKey;
 const p = (s: string) => `inventaire:picking.${s}` as LabelKey;
@@ -207,17 +208,40 @@ interface DeliveryLine {
   returned: string;
 }
 interface DeliveryDraft {
+  locationId: string;
   lines: DeliveryLine[];
 }
 type DF = FieldDef<DeliveryDraft, Delivery>;
 const ro = () => true;
+
+function useDeliveryLocationOptions(d: DeliveryDraft): Option[] {
+  const all = useLocationOptions();
+  const stores = useDeliveryStores(
+    d.lines.map((l) => l.itemId),
+    d.locationId || null,
+  );
+  return stores.options.length > 0 ? stores.options : all;
+}
+
+function useDeliveryLocationHint(d: DeliveryDraft, r: Delivery | null): string | null {
+  const stores = useDeliveryStores(
+    r?.status === 'draft' ? d.lines.map((l) => l.itemId) : [],
+    d.locationId || null,
+  );
+  if (!r || r.status !== 'draft') return null;
+  return deliveryStoreHintText(
+    stores.byLocation,
+    d.locationId || r.locationId,
+    r.lines.map((l) => ({ itemId: l.itemId, qtyBase: Number(l.qty) })),
+  );
+}
 
 export const LIVRAISON_FORM: FormDef<Delivery, DeliveryDraft, DeliveryLine> = {
   key: 'inventaire.delivery.form',
   createStub: true,
   // 0186: a draft note of a customer on manual credit hold: the red strip (Valider is refused, 409 credit_hold)
   notice: DeliveryHoldNotice,
-  editNeeds: ['sales.manage'],
+  editNeeds: [['sales.manage', 'sales.post']],
   useRecord(rid) {
     const q = useOp(deliveriesGet, { deliveryNoteId: rid ?? NO_ID }, { enabled: rid !== null });
     return { data: q.data, isPending: q.isPending, error: q.error, refetch: () => void q.refetch() };
@@ -226,12 +250,29 @@ export const LIVRAISON_FORM: FormDef<Delivery, DeliveryDraft, DeliveryLine> = {
   chatter: (r) => ({ recordType: 'delivery_note', recordId: r.id }),
   titleStar: true,
   title: (r) => (r ? deliveryNumber(r) : null),
-  // the lines as the database has them (read only)
-  toDraft: (r) => ({ lines: (r?.lines ?? []).map((l) => ({ key: `${r!.id}-${l.position}`, itemId: l.itemId, description: l.description, qty: qtyInput(l.qty), unitId: l.unitId, returned: qtyInput(l.returnedQty) })) }),
-  validate: () => ({}),
-  save: (_c, _d, r) => Promise.resolve(r!.id),
-  // no deliveries.update: a note is changed by cancelling it (its order makes a new one)
-  canEdit: () => false,
+  // the lines as the database has them (read only); location is editable while draft (0745, W3-D)
+  toDraft: (r) => ({
+    locationId: r?.locationId ?? '',
+    lines: (r?.lines ?? []).map((l) => ({ key: `${r!.id}-${l.position}`, itemId: l.itemId, description: l.description, qty: qtyInput(l.qty), unitId: l.unitId, returned: qtyInput(l.returnedQty) })),
+  }),
+  validate(d, r) {
+    const errors: Record<string, 'required'> = {};
+    if (r?.status === 'draft' && !d.locationId) errors.location = 'required';
+    return errors;
+  },
+  async save(c, d, r) {
+    if (r && r.status === 'draft' && d.locationId && d.locationId !== r.locationId) {
+      await c.callOp(deliveriesSetLocation, { deliveryNoteId: r.id, locationId: d.locationId });
+    }
+    return r!.id;
+  },
+  saveErrorKeys: {
+    invalid_movement: 'inventaire:errors.invalid_movement',
+    already_decided: 'inventaire:errors.already_decided',
+    not_found: 'inventaire:errors.not_found',
+    no_default_location: 'inventaire:errors.no_default_location',
+  },
+  canEdit: (r) => r !== null && r.status === 'draft',
   status: (r) => r?.status ?? 'draft',
   steps: [
     { id: 'draft', labelKey: p('status.draft') },
@@ -245,7 +286,16 @@ export const LIVRAISON_FORM: FormDef<Delivery, DeliveryDraft, DeliveryLine> = {
   left: [
     { id: 'customer', labelKey: k('fields.customer'), widget: 'many2one', opens: 'customer', get: (_d, r) => (r ? ({ value: r.customerId, label: r.customerName } satisfies Option) : null), readOnly: ro } satisfies DF,
     { id: 'type', labelKey: p('fields.type'), widget: 'char', get: () => i18n.t('menu.livraisons', { ns: 'inventaire' }), readOnly: ro } satisfies DF,
-    { id: 'location', labelKey: k('fields.location'), widget: 'selection', get: (_d, r) => r?.locationId ?? null, useOptions: useLocationOptions, readOnly: ro } satisfies DF,
+    {
+      id: 'location',
+      labelKey: k('fields.location'),
+      widget: 'selection',
+      get: (d, r) => (r?.status === 'draft' ? d.locationId : r?.locationId ?? null),
+      set: (d, v) => ({ ...d, locationId: String(v ?? '') }),
+      useOptions: useDeliveryLocationOptions,
+      useHint: useDeliveryLocationHint,
+      readOnly: (r) => r?.status !== 'draft',
+    } satisfies DF,
   ],
   right: [
     { id: 'date', labelKey: p('fields.scheduled'), widget: 'date', get: (_d, r) => r?.deliveryDate ?? null, readOnly: ro, hidden: (r) => r?.status === 'posted' } satisfies DF,

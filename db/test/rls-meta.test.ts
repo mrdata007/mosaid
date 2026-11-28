@@ -96,6 +96,8 @@ describe('RLS meta', () => {
         'locations',
         'batches',
         'stock_movements',
+        'stock_transfers',
+        'stock_transfer_lines',
         'stock_levels',
         'item_costs',
         'employees',

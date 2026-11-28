@@ -140,14 +140,14 @@ test.describe('I-16 Interne, I-21 Rebut', () => {
     const seen = await inventaire(page, { first: [failure(stockTransfer, 409, 'insufficient_stock')] });
     await page.goto('/a/inventaire/interne');
     await page.getByRole('link', { name: 'Nouveau' }).click();
-    await page.getByRole('combobox', { name: 'Produit' }).fill('ciment');
+    await page.getByRole('combobox', { name: 'Produit 1' }).fill('ciment');
     await page.getByRole('option', { name: 'Ciment CPJ 45' }).click();
     await page.getByRole('combobox', { name: "Emplacement d'origine" }).selectOption({ label: 'Dépôt principal' });
     await page.getByRole('combobox', { name: 'Emplacement de destination' }).selectOption({ label: 'Camion 1' });
-    await page.getByRole('textbox', { name: 'Quantité' }).fill('9999');
+    await page.getByRole('textbox', { name: 'Quantité 1' }).fill('9999');
     await page.getByRole('button', { name: 'Enregistrer manuellement' }).click();
     await expect(page.getByText('Pas assez de stock à cet emplacement pour cette quantité.')).toBeVisible();
-    await page.getByRole('textbox', { name: 'Quantité' }).fill('25');
+    await page.getByRole('textbox', { name: 'Quantité 1' }).fill('25');
     await page.getByRole('button', { name: 'Enregistrer manuellement' }).click();
     await expect(page).toHaveURL(/\/a\/inventaire\/interne\/[0-9a-f-]{36}$/);
     await expect(page.getByRole('heading', { level: 1, name: 'Ciment CPJ 45' })).toBeVisible();

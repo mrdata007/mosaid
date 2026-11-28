@@ -104,6 +104,16 @@ export const deliveriesCreate = defineOp({
   output: IdAnswer,
 });
 
+/**
+ * sales.manage or sales.post (0745, W3-D / GA-07). Changes the source store of a DRAFT delivery note
+ * (null = active default warehouse). Posted / cancelled -> already_decided; inactive / damaged -> invalid_movement.
+ */
+export const deliveriesSetLocation = defineOp({
+  name: 'deliveries.set_location',
+  input: z.strictObject({ deliveryNoteId: Id, locationId: Id.nullable() }),
+  output: Ok,
+});
+
 /** sales.post, step-up. draft -> posted: numbered, stock out (insufficient_stock, over_delivered). */
 export const deliveriesPost = defineOp({
   name: 'deliveries.post',
@@ -262,6 +272,7 @@ export const INVOICING_OPS = [
   deliveriesList,
   deliveriesGet,
   deliveriesCreate,
+  deliveriesSetLocation,
   deliveriesPost,
   deliveriesCancel,
   invoicesList,
