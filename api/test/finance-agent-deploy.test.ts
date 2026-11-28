@@ -44,11 +44,11 @@ describe('deploy: the finance agent', () => {
     expect(mosaid).toMatch(/systemctl enable --now mosaid-finance-agent\.timer/);
     expect(mosaid).toMatch(/systemctl disable --now mosaid-finance-agent\.timer/);
   });
-  it('systemd: service runs mosaid.sh finance-agent; timer 02:30 Casablanca, Persistent, small delay', () => {
+  it('systemd: service runs mosaid.sh finance-agent; timer 02:50 Casablanca, Persistent, small delay', () => {
     expect(file('deploy/systemd/mosaid-finance-agent.service')).toMatch(/^ExecStart=@MOSAID_DIR@\/deploy\/mosaid\.sh finance-agent$/m);
     expect(file('deploy/systemd/mosaid-finance-agent.service')).toMatch(/^OnFailure=mosaid-alert@%n\.service$/m);
     const t = file('deploy/systemd/mosaid-finance-agent.timer');
-    expect(t).toMatch(/^OnCalendar=\*-\*-\* 02:30:00 Africa\/Casablanca$/m);
+    expect(t).toMatch(/^OnCalendar=\*-\*-\* 02:50:00 Africa\/Casablanca$/m);
     expect(t).toMatch(/^Persistent=true$/m);
     expect(t).toMatch(/^RandomizedDelaySec=\d+min$/m);
   });

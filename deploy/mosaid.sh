@@ -18,7 +18,7 @@
 #   deploy/mosaid.sh notice-reader-switch --on|--off [--model M] [--arabic on|off]  the reader's switch (admin login, in ops)
 #   deploy/mosaid.sh finance-agent [--status|--kind letter|alerts|both|--limit N]  the finance agent, once (nightly letter + alerts, no AI);
 #                                 own compose service `finance-agent` (API login + FINANCE_AGENT + TZ); non-zero exit on failure
-#   deploy/mosaid.sh finance-agent-switch on|off|status  enable / disable the timer mosaid-finance-agent.timer (02:30 Casablanca; needs root)
+#   deploy/mosaid.sh finance-agent-switch on|off|status  enable / disable the timer mosaid-finance-agent.timer (02:50 Casablanca, after the backup; needs root)
 #   deploy/mosaid.sh tz-check  pre-deploy: Node (api image) and Python (procurement image) know Casablanca = UTC+0 (2026-09-20)
 #   deploy/mosaid.sh send-notifications [--dry-run]  the automatic e-mails (2026-11-20; needs DATABASE_MAILER_URL)
 #   deploy/mosaid.sh create-company [args] / issue-credentials [args]  the credential CLIs (api/src/cli), in ops, with PIN_PEPPER
