@@ -1,0 +1,259 @@
+<!doctype html>
+<html lang="fr" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<title>Import Excel, Odoo et relevé bancaire dans l’ERP | Mosaid</title>
+<meta name="description" content="Import guidé Excel et CSV, reprise d’export Odoo, relevé bancaire et pièces PDF dans Mosaid : ce qui fonctionne aujourd’hui et les limites actuelles.">
+<meta name="theme-color" content="#F1EEFF">
+<link rel="canonical" href="https://mosaid.ma/connecteurs.html">
+<link rel="alternate" hreflang="ar" href="https://mosaid.ma/ar-rabt.html">
+<link rel="alternate" hreflang="fr" href="https://mosaid.ma/connecteurs.html">
+<link rel="alternate" hreflang="x-default" href="https://mosaid.ma/connecteurs.html">
+<link rel="icon" href="img/mosaid_favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/favicon_180.png">
+<meta property="og:title" content="Import Excel, Odoo et relevé bancaire dans l’ERP | Mosaid">
+<meta property="og:description" content="Import guidé Excel et CSV, reprise d’export Odoo, relevé bancaire et pièces PDF dans Mosaid : ce qui fonctionne aujourd’hui et les limites actuelles.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Mosaid">
+<meta property="og:locale" content="fr_MA">
+<meta property="og:url" content="https://mosaid.ma/connecteurs.html">
+<meta property="og:image" content="https://mosaid.ma/img/og/mosaid-fr.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Mosaid, logiciel de gestion pour les PME au Maroc">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Import Excel, Odoo et relevé bancaire dans l’ERP | Mosaid">
+<meta name="twitter:description" content="Import guidé Excel et CSV, reprise d’export Odoo, relevé bancaire et pièces PDF dans Mosaid : ce qui fonctionne aujourd’hui et les limites actuelles.">
+<meta name="twitter:image" content="https://mosaid.ma/img/og/mosaid-fr.png">
+<meta name="twitter:image:alt" content="Mosaid, logiciel de gestion pour les PME au Maroc">
+<script type="application/ld+json">
+{
+ "@context": "https://schema.org",
+ "@graph": [
+  {
+   "@type": "Organization",
+   "@id": "https://mosaid.ma/#organization",
+   "name": "Mosaid",
+   "url": "https://mosaid.ma/",
+   "logo": "https://mosaid.ma/img/mosaid_horizontal_color.svg",
+   "email": "contact@mosaid.ma"
+  },
+  {
+   "@type": "WebSite",
+   "@id": "https://mosaid.ma/#website",
+   "url": "https://mosaid.ma/",
+   "name": "Mosaid",
+   "publisher": {
+    "@id": "https://mosaid.ma/#organization"
+   },
+   "inLanguage": [
+    "fr",
+    "ar",
+    "en"
+   ]
+  },
+  {
+   "@type": "WebPage",
+   "@id": "https://mosaid.ma/connecteurs.html#webpage",
+   "url": "https://mosaid.ma/connecteurs.html",
+   "name": "Import Excel, Odoo et relevé bancaire dans l’ERP | Mosaid",
+   "description": "Import guidé Excel et CSV, reprise d’export Odoo, relevé bancaire et pièces PDF dans Mosaid : ce qui fonctionne aujourd’hui et les limites actuelles.",
+   "inLanguage": "fr",
+   "isPartOf": {
+    "@id": "https://mosaid.ma/#website"
+   },
+   "about": {
+    "@id": "https://mosaid.ma/#software"
+   },
+   "breadcrumb": {
+    "@id": "https://mosaid.ma/connecteurs.html#breadcrumb"
+   },
+   "dateModified": "2026-11-28"
+  },
+  {
+   "@type": "BreadcrumbList",
+   "@id": "https://mosaid.ma/connecteurs.html#breadcrumb",
+   "itemListElement": [
+    {
+     "@type": "ListItem",
+     "position": 1,
+     "name": "Accueil",
+     "item": "https://mosaid.ma/"
+    },
+    {
+     "@type": "ListItem",
+     "position": 2,
+     "name": "Imports et connecteurs",
+     "item": "https://mosaid.ma/connecteurs.html"
+    }
+   ]
+  },
+  {
+   "@type": "SoftwareApplication",
+   "@id": "https://mosaid.ma/#software",
+   "name": "Mosaid",
+   "url": "https://mosaid.ma/",
+   "applicationCategory": "BusinessApplication",
+   "operatingSystem": "Web",
+   "publisher": {
+    "@id": "https://mosaid.ma/#organization"
+   },
+   "offers": {
+    "@type": "AggregateOffer",
+    "url": "https://mosaid.ma/tarifs.html",
+    "priceCurrency": "MAD",
+    "lowPrice": 249,
+    "highPrice": 899,
+    "offerCount": 3
+   }
+  },
+  {
+   "@type": "FAQPage",
+   "@id": "https://mosaid.ma/connecteurs.html#faq",
+   "inLanguage": "fr",
+   "mainEntity": [
+    {
+     "@type": "Question",
+     "name": "Mosaid se connecte-t-il directement à ma banque marocaine ?",
+     "acceptedAnswer": {
+      "@type": "Answer",
+      "text": "Non. Mosaid ne se connecte pas directement à votre banque. Vous importez votre relevé bancaire en CSV ou Excel, puis vous effectuez le rapprochement bancaire dans Mosaid."
+     }
+    },
+    {
+     "@type": "Question",
+     "name": "Puis-je importer mes données depuis Excel ou un export Odoo gratuitement ?",
+     "acceptedAnswer": {
+      "@type": "Answer",
+      "text": "Oui. L’import guidé depuis Excel ou CSV (y compris un export Odoo) est inclus gratuitement dans toutes les formules. Si vous souhaitez que notre équipe réalise l’import et forme vos utilisateurs, la mise en route est proposée à 1 500 DH HT une seule fois."
+     }
+    },
+    {
+     "@type": "Question",
+     "name": "Existe-t-il aujourd’hui une intégration WhatsApp ou un connecteur ChatGPT / Claude ?",
+     "acceptedAnswer": {
+      "@type": "Answer",
+      "text": "Non, pas aujourd’hui. Mosaid ne propose pas d’intégration WhatsApp, et le connecteur IA (Claude ou ChatGPT) indiqué sur la page des tarifs n’est pas encore disponible."
+     }
+    }
+   ]
+  }
+ ]
+}
+</script>
+<link rel="preload" href="fonts/archivo-latin-var.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="styles.css?v=d4dd522c">
+<link rel="stylesheet" href="pages.css?v=69189e18">
+<script>document.documentElement.classList.add('js')</script>
+<script src="main.js?v=77c5962e" defer></script>
+<script src="form.js?v=5daa0e1f" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Aller au contenu</a>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="i-chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></symbol><symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></symbol><symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol><symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></symbol></svg>
+<header class="nav" id="nav">
+  <div class="announce"><div><a href="demo.html" data-demo><span>Essayez Mosaid gratuitement pendant 30 jours</span> <svg class="icon arrow-flip" width="16" height="16" aria-hidden="true"><use href="#i-arrow"/></svg></a></div></div>
+  <div class="nav__row">
+    <a class="nav__box nav__logo" href="./" aria-label="Mosaid, accueil"><img src="img/mosaid_horizontal_color.svg" alt="Mosaid" width="152" height="44"></a>
+    <nav class="nav__box nav__links" aria-label="Navigation principale">
+      <ul class="nav__menu"><li class="nav__item"><button type="button" aria-expanded="false" aria-controls="mega-produit">Solutions <svg class="icon chev" aria-hidden="true"><use href="#i-chev"/></svg></button><div class="mega" id="mega-produit"><div><ul class="mega__list"><li><a href="logiciel-erp-maroc.html">ERP pour PME</a></li><li><a href="comptabilite-facturation-maroc.html">Facturation et TVA</a></li><li><a href="logiciel-gestion-stock-achats.html">Stock et achats</a></li><li><a href="logiciel-gestion-commerciale-negoce.html">Ventes et négoce</a></li><li><a href="ia-pour-les-entreprises.html">IA pour les entreprises</a></li><li><a href="connecteurs.html">Imports et connecteurs</a></li><li><a href="securite-donnees.html">Sécurité et données</a></li></ul></div></div></li><li class="nav__item"><button type="button" aria-expanded="false" aria-controls="mega-solutions">Métiers <svg class="icon chev" aria-hidden="true"><use href="#i-chev"/></svg></button><div class="mega" id="mega-solutions"><div><ul class="mega__list"><li><a href="logiciel-marches-publics-maroc.html">Marchés publics</a></li><li><a href="logiciel-btp-suivi-chantier.html">BTP et suivi de chantier</a></li><li><a href="logiciel-gestion-production-atelier.html">Fabrication et atelier</a></li><li><a href="guide-marches-publics-maroc.html">Guide des marchés publics</a></li></ul></div></div></li><li class="nav__item"><a href="tarifs.html">Tarifs</a></li><li class="nav__item"><a href="articles/index.html">Articles</a></li></ul>
+      <a class="nav__login" href="https://app.mosaid.ma/">Se connecter</a>
+    </nav>
+    <div class="nav__box nav__cta"><a class="btn btn--primary" href="demo.html" data-demo>Demander mon essai</a></div>
+    <noscript><a href="#navigation">Menu</a></noscript>
+    <button class="nav__box nav__burger" type="button" aria-expanded="false" aria-controls="mpanel" aria-label="Ouvrir le menu"><svg class="icon" aria-hidden="true"><use href="#i-menu"/></svg></button>
+  </div>
+</header>
+
+<div class="mpanel" id="mpanel">
+  <details><summary>Solutions <svg class="icon chev" aria-hidden="true"><use href="#i-chev"/></svg></summary><ul><li><a href="logiciel-erp-maroc.html">ERP pour PME</a></li><li><a href="comptabilite-facturation-maroc.html">Facturation et TVA</a></li><li><a href="logiciel-gestion-stock-achats.html">Stock et achats</a></li><li><a href="logiciel-gestion-commerciale-negoce.html">Ventes et négoce</a></li><li><a href="ia-pour-les-entreprises.html">IA pour les entreprises</a></li><li><a href="connecteurs.html">Imports et connecteurs</a></li><li><a href="securite-donnees.html">Sécurité et données</a></li></ul></details><details><summary>Métiers <svg class="icon chev" aria-hidden="true"><use href="#i-chev"/></svg></summary><ul><li><a href="logiciel-marches-publics-maroc.html">Marchés publics</a></li><li><a href="logiciel-btp-suivi-chantier.html">BTP et suivi de chantier</a></li><li><a href="logiciel-gestion-production-atelier.html">Fabrication et atelier</a></li><li><a href="guide-marches-publics-maroc.html">Guide des marchés publics</a></li></ul></details>
+  <a href="tarifs.html">Tarifs</a>
+  <a href="articles/index.html">Articles</a>
+  <a href="ar-rabt.html" lang="ar" hreflang="ar">العربية</a>
+  <a href="erp-software-morocco.html" lang="en" hreflang="en">English</a>
+  <a href="https://app.mosaid.ma/">Se connecter</a>
+  <a class="btn btn--primary btn--lg" href="demo.html" data-demo>Demander mon essai</a>
+</div>
+
+<main id="main" class="doc">
+  <div class="doc__head">
+    <div class="wrap doc__wrap">
+      <nav class="crumbs" aria-label="Fil d’Ariane"><ol><li><a href="./">Accueil</a></li><li aria-current="page">Imports et connecteurs</li></ol></nav>
+      <h1>Importer vos fichiers Excel, Odoo et relevés bancaires dans Mosaid</h1>
+      <p class="doc__lead">Gardez vos fichiers de départ pour démarrer vite : reprise guidée depuis Excel, CSV ou un export Odoo, import du relevé bancaire et pièces PDF, sans liaison cachée.</p>
+      
+      <p class="doc__actions"><a class="btn btn--primary btn--lg" href="demo.html" data-demo>Demander mon essai</a> <a class="btn btn--ghost btn--lg" href="tarifs.html">Tarifs</a></p>
+    </div>
+  </div>
+  <div class="wrap doc__wrap">
+    <nav class="toc" aria-label="Sur cette page"><p class="toc__h">Sur cette page</p><ul><li><a href="#excel-csv">Import Excel et CSV</a></li><li><a href="#odoo">Export Odoo</a></li><li><a href="#banque-pieces">Relevé bancaire et PDF</a></li><li><a href="#limites">Limites actuelles</a></li><li><a href="#faq">Questions fréquentes</a></li></ul></nav>
+    <section class="doc__sec" id="excel-csv" aria-labelledby="h-excel-csv">
+      <h2 id="h-excel-csv">Import guidé Excel et CSV pour démarrer proprement</h2>
+      <p>Changer d’outil ne veut pas dire tout ressaisir à la main. Mosaid intègre un import guidé Excel et un import CSV des clients, articles, fournisseurs, salariés, quantités de stock de départ, factures encore ouvertes, règles de prix et bordereaux des prix pour les marchés publics.</p>
+<p>Chaque fichier est contrôlé ligne par ligne avant validation (dans la limite de 20 000 lignes) et une liste des rejets signale les erreurs à corriger dans votre classeur source. Cet import par vous-même est gratuit et inclus dans toutes les formules. Si vous préférez confier la reprise à notre équipe, la mise en route par Mosaid (import de vos données et formation de votre équipe) est facturée 1 500 DH HT une seule fois — voir la <a href="tarifs.html">page des tarifs</a> et notre guide pour <a href="articles/passer-excel-erp.html">passer d’Excel à un ERP</a>.</p>
+    </section>
+    <section class="doc__sec" id="odoo" aria-labelledby="h-odoo">
+      <h2 id="h-odoo">Reprise depuis un export Odoo</h2>
+      <p>Si votre entreprise travaille aujourd’hui sur Odoo ou sur des feuilles de calcul exportées d’un autre outil, la reprise d’export Odoo fonctionne avec le même contrôle avant validation : vous exportez vos clients, vos fournisseurs, votre catalogue d’articles et vos factures clients encore ouvertes, puis vous les importez dans Mosaid.</p>
+<p>Il s’agit d’une reprise par fichier pour basculer proprement, et non d’une synchronisation permanente entre deux logiciels. Avant la bascule, comparez le nombre de fiches et les totaux de créances avec votre ancien fichier pour repartir sur des chiffres justes. Vous retrouvez la vue d’ensemble du produit sur la <a href="./">page d’accueil</a>.</p>
+    </section>
+    <section class="doc__sec" id="banque-pieces" aria-labelledby="h-banque-pieces">
+      <h2 id="h-banque-pieces">Import du relevé bancaire, PDF et boîte de réception</h2>
+      <p>Pour contrôler vos encaissements et vos décaissements, Mosaid propose l’import du relevé bancaire au format CSV ou Excel, suivi du rapprochement bancaire avec les règlements enregistrés. Mosaid ne se connecte pas directement à votre banque : vous déposez le relevé exporté depuis votre espace bancaire.</p>
+<ul><li><strong>Boîte de réception et pièces jointes</strong> : rassemblez les photos et PDF des factures fournisseurs et bons de livraison, puis joignez la pièce originale à la facture saisie pour vérifier les montants.</li><li><strong>Sorties PDF</strong> : devis, bons de commande, bons de livraison, factures, avoirs et bordereaux des prix sortent en PDF (intitulés en français).</li><li><strong>Douchette code-barres</strong> : les codes-barres des articles se saisissent avec une douchette classique ; la lecture par l’appareil photo du téléphone n’est pas proposée.</li></ul>
+<p>Pour le détail de la facturation, de la TVA du mois et des impayés, consultez <a href="comptabilite-facturation-maroc.html">facturation et comptabilité</a>.</p>
+    </section>
+    <section class="doc__sec" id="limites" aria-labelledby="h-limites">
+      <h2 id="h-limites">Connecteurs ERP : ce qui n’est pas relié aujourd’hui</h2>
+      <p>Beaucoup d’entreprises demandent quels connecteurs ERP fonctionnent en direct. Voici, point par point, ce que Mosaid ne relie pas aujourd’hui :</p>
+<ul><li><strong>Banque en direct</strong> : aucune connexion bancaire directe ; le rapprochement se fait par import de fichier CSV ou Excel.</li><li><strong>WhatsApp</strong> : pas d’intégration WhatsApp aujourd’hui.</li><li><strong>DGI et portail des marchés publics</strong> : pas de télédéclaration de TVA, pas de facturation électronique reliée à la DGI, et pas de dépôt ni de veille automatique sur marchespublics.gov.ma.</li><li><strong>Comptabilité générale</strong> : pas de liaison directe avec le logiciel comptable ; votre comptable consulte vos factures, règlements et le résumé mensuel de TVA.</li><li><strong>Connecteur IA (Claude ou ChatGPT)</strong> : indiqué « Bientôt » sur la page des tarifs, il n’est pas encore proposé. La lecture automatique des factures par IA reste en pilote et désactivée par défaut.</li></ul>
+<p>Pour savoir comment vos validations et vos accès sont encadrés, lisez aussi <a href="securite-donnees.html">sécurité et données</a>.</p>
+    </section>
+    <section class="doc__sec faq" id="faq" aria-labelledby="h-faq"><h2 id="h-faq">Questions fréquentes</h2><details><summary>Mosaid se connecte-t-il directement à ma banque marocaine ?</summary><p>Non. Mosaid ne se connecte pas directement à votre banque. Vous importez votre relevé bancaire en CSV ou Excel, puis vous effectuez le rapprochement bancaire dans Mosaid.</p></details><details><summary>Puis-je importer mes données depuis Excel ou un export Odoo gratuitement ?</summary><p>Oui. L’import guidé depuis Excel ou CSV (y compris un export Odoo) est inclus gratuitement dans toutes les formules. Si vous souhaitez que notre équipe réalise l’import et forme vos utilisateurs, la mise en route est proposée à 1 500 DH HT une seule fois.</p></details><details><summary>Existe-t-il aujourd’hui une intégration WhatsApp ou un connecteur ChatGPT / Claude ?</summary><p>Non, pas aujourd’hui. Mosaid ne propose pas d’intégration WhatsApp, et le connecteur IA (Claude ou ChatGPT) indiqué sur la page des tarifs n’est pas encore disponible.</p></details></section>
+    
+    
+    <section class="doc__sec" aria-labelledby="h-related"><h2 id="h-related">À lire aussi</h2><ul class="related"><li><a href="articles/passer-excel-erp.html"><strong>Passer d’Excel à un ERP</strong><span>Nettoyer, importer, contrôler les soldes et choisir la date de bascule.</span></a></li><li><a href="articles/choisir-erp-pme.html"><strong>Choisir un ERP pour PME</strong><span>Une méthode en six étapes, une grille de notation et les questions à poser à l’éditeur.</span></a></li><li><a href="articles/tva-maroc-preparer-declaration.html"><strong>TVA : préparer ses pièces</strong><span>Taux 2026, échéances, relevé de déductions et liste de contrôle mensuelle.</span></a></li></ul></section>
+    <aside class="doc__end"><h2>Essayez avec vos propres pièces</h2><p>30 jours gratuits avec votre équipe, sans carte bancaire.</p><a class="btn btn--light btn--lg" href="demo.html" data-demo>Demander mon essai</a></aside>
+  </div>
+</main>
+
+<footer class="foot" id="navigation">
+  <div class="wrap">
+    <div class="foot__cols">
+      <div><h3>Solutions</h3><ul><li><a href="logiciel-erp-maroc.html">Logiciel ERP</a></li><li><a href="comptabilite-facturation-maroc.html">Facturation et TVA</a></li><li><a href="logiciel-gestion-stock-achats.html">Gestion de stock et achats</a></li><li><a href="logiciel-gestion-commerciale-negoce.html">Gestion commerciale</a></li><li><a href="ia-pour-les-entreprises.html">IA pour les entreprises</a></li><li><a href="connecteurs.html">Imports et connecteurs</a></li></ul></div>
+      <div><h3>Métiers</h3><ul><li><a href="logiciel-marches-publics-maroc.html">Logiciel marchés publics</a></li><li><a href="logiciel-btp-suivi-chantier.html">Logiciel BTP</a></li><li><a href="logiciel-gestion-production-atelier.html">Gestion de production</a></li></ul></div>
+      <div><h3>Guides</h3><ul><li><a href="guide-marches-publics-maroc.html">Lexique des marchés publics</a></li></ul></div>
+      <div><h3>Accès</h3><ul><li><a href="demo.html" data-demo>Demander mon essai</a></li><li><a href="tarifs.html">Tarifs</a></li><li><a href="securite-donnees.html">Sécurité et données</a></li><li><a href="https://app.mosaid.ma/">Se connecter</a></li></ul></div>
+      <div><h3>Société</h3><ul><li><a href="articles/index.html">Articles</a></li><li><a href="mailto:contact@mosaid.ma">Écrire à l’équipe</a></li></ul></div>
+      <div><h3>Langue</h3><ul><li><a href="connecteurs.html" lang="fr" aria-current="page">Français</a></li><li><a href="ar-rabt.html" lang="ar" hreflang="ar">العربية</a></li><li><a href="erp-software-morocco.html" lang="en" hreflang="en">English</a></li></ul></div>
+    </div>
+    <div class="foot__base">
+      <img src="img/mosaid_horizontal_color.svg" alt="Mosaid" width="300" height="87" loading="lazy">
+      <div class="foot__legal">
+        <nav aria-label="Contact"><a href="mailto:contact@mosaid.ma"><bdi>contact@mosaid.ma</bdi></a></nav>
+        <span>© 2026 Mosaid. Ce site n’utilise ni cookie ni outil de mesure.</span>
+      </div>
+    </div>
+  </div>
+</footer>
+<dialog class="demo" id="demo" aria-labelledby="demo-title">
+  <form class="form" id="demo-form" data-demo-form action="https://api.mosaid.ma/v1/public/demo-request" method="post" accept-charset="utf-8">
+    <button class="x" type="button" data-close aria-label="Fermer"><svg class="icon" aria-hidden="true"><use href="#i-x"/></svg></button>
+    <h2 id="demo-title">Demandez vos 30 jours d’essai</h2>
+    <p>Indiquez votre e-mail professionnel et l’ICE de votre entreprise dans le formulaire. L’équipe Mosaid vous recontacte pour ouvrir votre essai. Aucune carte bancaire à fournir. Après les 30 jours, vous choisissez votre formule.</p>
+    
+    <div class="two"><label class="fld" for="f-prenom"><span class="fld__l">Prénom <span class="star" aria-hidden="true">*</span></span><input id="f-prenom" name="prenom" aria-describedby="err-prenom" autocomplete="given-name" required maxlength="80"><span class="err" id="err-prenom"></span></label><label class="fld" for="f-nom"><span class="fld__l">Nom <span class="star" aria-hidden="true">*</span></span><input id="f-nom" name="nom" aria-describedby="err-nom" autocomplete="family-name" required maxlength="80"><span class="err" id="err-nom"></span></label></div>
+    <label class="fld" for="f-email"><span class="fld__l">Email professionnel <span class="star" aria-hidden="true">*</span></span><input id="f-email" name="email" aria-describedby="err-email" type="email" autocomplete="email" required maxlength="254" dir="ltr" placeholder="prenom@entreprise.ma"><span class="err" id="err-email"></span></label>
+    <div class="two"><label class="fld" for="f-taille"><span class="fld__l">Taille de l’entreprise <span class="star" aria-hidden="true">*</span></span><select id="f-taille" name="taille" aria-describedby="err-taille" required><option value="" selected disabled>Choisir…</option><option value="1-10">1 à 10 salariés</option><option value="11-50">11 à 50 salariés</option><option value="51-200">51 à 200 salariés</option><option value="200+">Plus de 200 salariés</option></select><span class="err" id="err-taille"></span></label><label class="fld" for="f-entreprise"><span class="fld__l">Nom de l’entreprise <span class="star" aria-hidden="true">*</span></span><input id="f-entreprise" name="entreprise" aria-describedby="err-entreprise" autocomplete="organization" required minlength="2" maxlength="160"><span class="err" id="err-entreprise"></span></label></div>
+    <label class="fld" for="f-ice"><span class="fld__l">ICE de l’entreprise <span class="star" aria-hidden="true">*</span> <small>15 chiffres</small></span><input id="f-ice" name="ice" aria-describedby="err-ice" inputmode="numeric" autocomplete="off" required pattern="(\s*[0-9]){15}\s*" maxlength="30" dir="ltr" placeholder="000000000000000"><span class="err" id="err-ice"></span></label>
+    <div class="two"><label class="fld" for="f-role"><span class="fld__l">Votre rôle <small>(facultatif)</small></span><input id="f-role" name="role" aria-describedby="err-role" autocomplete="organization-title" maxlength="120" placeholder="Gérant, comptable, chef de chantier…"><span class="err" id="err-role"></span></label><label class="fld" for="f-source"><span class="fld__l">Comment nous avez-vous connus ? <small>(facultatif)</small></span><input id="f-source" name="source" aria-describedby="err-source" maxlength="200" placeholder="Salon, recommandation, recherche…"><span class="err" id="err-source"></span></label></div>
+    <div class="hp" aria-hidden="true"><label>Ne pas remplir ce champ<input name="site_web" tabindex="-1" autocomplete="off" value=""></label></div>
+    <p class="form__msg" role="status" aria-live="polite"></p>
+    <div class="actions"><button class="btn btn--primary btn--lg" type="submit">Demander mon essai</button></div>
+    <p class="note">Nous collectons votre nom, votre e-mail professionnel et les informations de votre entreprise uniquement pour vous recontacter au sujet de Mosaid. Elles sont conservées 12 mois (loi 09-08), puis supprimées. Pour les faire supprimer plus tôt : contact@mosaid.ma.</p>
+  </form>
+</dialog>
+</body>
+</html>
