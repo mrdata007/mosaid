@@ -39,7 +39,7 @@ export function credentialOnboarding(hasher: PasswordHasher): OnboardingPort {
     async createCompany(tx: StaffTx, a: CreateCompanyIn): Promise<CreateCompanyOut> {
       const pw = await sheetPassword(hasher);
       const rows = await tx.query<{ r: Record<string, unknown> }>(
-        'SELECT staff.create_company_once($1, $2, $3, $4, $5, $6, $7, $8, $9) AS r',
+        'SELECT staff.create_company_once($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) AS r',
         [
           a.tokenHash,
           a.clientEventId,
@@ -50,6 +50,7 @@ export function credentialOnboarding(hasher: PasswordHasher): OnboardingPort {
           ADMIN_SHEET_DAYS,
           a.demoRequestId ?? null,
           a.reason,
+          a.outsideVat === true,
         ],
       );
       const r = rows[0]?.r ?? {};

@@ -142,7 +142,7 @@ describe('T1/T2: the role wall (catalog)', () => {
         'staff.demo_list(text,text,date,integer)',
         'staff.demo_set_status_once(text,uuid,uuid,text,text)',
         // 0209
-        'staff.create_company_once(text,uuid,text,jsonb,jsonb,text,integer,uuid,text)',
+        'staff.create_company_once(text,uuid,text,jsonb,jsonb,text,integer,uuid,text,boolean)', // 0759: + p_outside_vat
         'staff.issue_sheet_once(text,uuid,uuid,uuid,text,integer,text)',
         'staff.owners_not_activated(text,integer)',
         // plans (0423)

@@ -23,6 +23,8 @@ export interface CreateCompanyIn {
   company: { name: string };
   owner: { name: string; phone: string };
   admin: { name: string; phone: string };
+  /** 0759: outside VAT (cost basis 'ttc'); false = recovers VAT ('ht'). */
+  outsideVat?: boolean;
   demoRequestId?: string;
 }
 
