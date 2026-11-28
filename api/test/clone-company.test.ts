@@ -24,6 +24,10 @@ import { decryptStream, encryptStream, newDataKey, unwrapKey, wrapKey } from '..
 import { SILHOUETTE_PNG } from '../src/files/silhouette.js';
 import { buildServer } from '../src/server.js';
 import { bearer, fakeSessions, poolFor, testConfig } from './helpers.js';
+import { useSeedCostBasis as useSeedBasisForSwitch } from '../../db/src/seed.js';
+
+// The TTC -> HT switch needs an outside-VAT (ttc) company to start from; seeds are ht since S4 (#85).
+useSeedBasisForSwitch('ttc');
 
 let t: TestDb;
 let source: InvoicingCo;
