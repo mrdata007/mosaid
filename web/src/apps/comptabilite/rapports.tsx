@@ -2,10 +2,13 @@
 // - Balance âgée des clients (C-49 / C-11): receivables.aging (payments.view), one row per customer at a day.
 // - Balance âgée des fournisseurs (C-50): payables.aging (supplier_payments.view), one row per supplier.
 // - Rapport de taxes (C-45): vat.summary (vat.view), the month's VAT by side / source / rate and the VAT settled.
+//   0727 (GA-01): a company on the 'ttc' cost basis (me.company) does not recover VAT: its purchase VAT is part
+//   of its costs, so the purchase side reads "TVA non récupérable (incluse dans les coûts)" with a plain note,
+//   never "déductible" (the same VAT was counted as recoverable here AND inside its stock value). Screen only.
 // Read only. Every row amount is the server's integer centimes; the aging totals row sums the visible rows
 // exactly in integer centimes. Buckets are ours (1-30, 31-60, 61-90, +90), not Odoo's 91-120 / 120+ (gaps C-11).
 // A partner's name (and "Relancer" on customers) opens his record only when the person may open it (apps/links.ts).
-import { payablesAging, receivablesAging, vatSummary, type OpOutput } from '@erp/contract';
+import { meCompany, payablesAging, receivablesAging, vatSummary, type OpOutput } from '@erp/contract';
 import { useId, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { useOp } from '../../api/query';
@@ -423,8 +426,14 @@ function codeText(label: (key: LabelKey) => string, group: 'side' | 'source', co
   return i18n.exists(`rapports.vat.${group}.${code}`, { ns: 'compta' }) ? label(k(`vat.${group}.${code}`)) : code;
 }
 
-function VatTables({ v }: { v: Vat }) {
+/** The side's catalogue code: under the 'ttc' basis the purchase side is not deductible (0727). */
+export function vatSideCode(side: string, ttc: boolean): string {
+  return ttc && side === 'deductible' ? 'deductibleTtc' : side;
+}
+
+function VatTables({ v, ttc }: { v: Vat; ttc: boolean }) {
   const label = useLabel();
+  const sideText = (side: string) => codeText(label, 'side', vatSideCode(side, ttc));
   const col = (c: string) => label(k(`vat.columns.${c}`));
   return (
     <>
@@ -453,7 +462,7 @@ function VatTables({ v }: { v: Vat }) {
               <tbody>
                 {v.lines.map((l) => (
                   <tr key={`${l.side}-${l.source}-${l.vatRateBp}`}>
-                    <td>{codeText(label, 'side', l.side)}</td>
+                    <td>{sideText(l.side)}</td>
                     <td>{codeText(label, 'source', l.source)}</td>
                     <td data-num>{rateText(l.vatRateBp)}</td>
                     <td data-num>
@@ -487,7 +496,7 @@ function VatTables({ v }: { v: Vat }) {
               <tbody>
                 {v.settled.map((s) => (
                   <tr key={s.side}>
-                    <td>{codeText(label, 'side', s.side)}</td>
+                    <td>{sideText(s.side)}</td>
                     <td data-num>
                       <Money centimes={s.vatCentimes} />
                     </td>
@@ -565,10 +574,12 @@ export function RapportTaxes() {
     setParams(query, { replace: true });
   };
   const q = useOp(vatSummary, period, { keepPrevious: true });
+  // 0727: the basis only changes words; while me.company is loading or refused the screen reads as before
+  const ttc = useOp(meCompany, {}).data?.costBasis === 'ttc';
   let body;
   if (q.isPending) body = <Loading rows={4} />;
   else if (q.isError) body = <ErrorState error={q.error} onRetry={() => void q.refetch()} />;
-  else body = <VatTables v={q.data} />;
+  else body = <VatTables v={q.data} ttc={ttc} />;
   return (
     <div className="o-pf-view">
       <ControlPanel start={<Breadcrumbs crumbs={a.crumbs} />} />
@@ -576,6 +587,11 @@ export function RapportTaxes() {
         <p className="o-pf-legal" role="note">
           {label(k('vat.note'))}
         </p>
+        {ttc && (
+          <p className="o-pf-legal o-rp-ttc-note" role="note">
+            {label(k('vat.ttcNote'))}
+          </p>
+        )}
         <div className="o-pf-bar">
           <button type="button" className="o-btn o-btn--secondary" disabled={!canShift(period, -1)} onClick={() => setPeriod((p) => shiftMonth(p, -1))}>
             {label(k('vat.previous'))}

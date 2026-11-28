@@ -149,6 +149,27 @@
   opacity: var(--o-settings-desc-opacity);
 }
 
+/* 0727: an input box with options (radio per choice) and the plain warnings under a box. */
+.o-settings__choices {
+  display: flex;
+  flex-direction: column;
+  gap: var(--o-settings-help-gap);
+  margin-block-start: var(--o-settings-link-gap);
+}
+
+.o-settings__choice {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--o-settings-help-gap);
+  color: var(--o-color-text);
+}
+
+.o-settings__warning {
+  margin-block-start: var(--o-settings-link-gap);
+  color: var(--o-color-jcard-warning);
+  opacity: 1;
+}
+
 .o-settings__link {
   display: inline-flex;
   align-items: center;

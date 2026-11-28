@@ -9,6 +9,11 @@
 //   set-up person as ADMIN; prints only the ADMIN's access sheet (shown once). Needs PIN_PEPPER (the
 //   server's) and WEB_APP_URL.
 //
+// --outside-vat (either way, 0727): the company does NOT recover VAT (auto-entrepreneur, exempt activity without
+//   a right to deduct): its stock is valued with VAT (TTC). Without it: valued without VAT (hors taxe), the normal
+//   case. The basis is printed back; the owner can still change it in Comptabilité > Paramètres until the first
+//   stock movement.
+//
 // --link (the old path): npm run create-company -- --link --name "Atelier X" --owner "Ali" --phone +2126XXXXXXXX
 //   Creates the company and the owner, prints the owner's first enrolment code (10 minutes, single use)
 //   as the QR text payload and as a link; the owner's phone / browser makes its secret and chooses a PIN.
@@ -17,7 +22,7 @@ import { pathToFileURL } from 'node:url';
 import type { Db } from '../../../db/src/db.js';
 import { assertPasswordHashingWorks, makePasswordHasher, type PasswordHasher } from '../auth/password.js';
 import { sha256hex } from '../auth/session.js';
-import { createCompanyWithSeats, sheetLines } from './onboarding.js';
+import { costBasisLine, createCompanyWithSeats, setCostBasisAtCreation, type CostBasis, sheetLines } from './onboarding.js';
 import { openAdminDb, requireEnv } from './pg-db.js';
 
 const PHONE_RE = /^\+[1-9][0-9]{7,14}$/;
@@ -76,11 +81,11 @@ export async function adminEnrolment(
 
 export async function createCompany(
   db: Db,
-  o: { name: string; ownerName: string; ownerPhone: string },
-): Promise<{ companyId: string; ownerId: string; code: string; trialEndsOn: string | null }> {
+  o: { name: string; ownerName: string; ownerPhone: string; outsideVat?: boolean },
+): Promise<{ companyId: string; ownerId: string; code: string; trialEndsOn: string | null; costBasis: CostBasis }> {
   if (!o.name.trim() || !o.ownerName.trim()) throw new Error('invalid_event');
   if (!PHONE_RE.test(o.ownerPhone)) throw new Error('invalid_phone');
-  const { companyId, ownerId, trialEndsOn } = await tx(db, async () => {
+  const { companyId, ownerId, trialEndsOn, costBasis } = await tx(db, async () => {
     // 0060: a new company starts its 30-day trial (column defaults: 'trial', Casablanca-today + 30).
     const c = await db.query<{ id: string; e: string | null }>(
       'INSERT INTO companies (name) VALUES ($1) RETURNING id::text AS id, trial_ends_on::text AS e',
@@ -94,10 +99,12 @@ export async function createCompany(
     const ownerId = u[0]!.id;
     await db.query('INSERT INTO memberships (company_id, user_id, role_id) VALUES ($1, $2, $3)', [companyId, ownerId, role[0]!.id]);
     await db.query('INSERT INTO auth.credentials (user_id, phone_e164) VALUES ($1, $2)', [ownerId, o.ownerPhone]);
-    return { companyId, ownerId, trialEndsOn };
+    // 0727: 'ht' by default; an outside-VAT company (--outside-vat) on 'ttc', before any movement.
+    const costBasis = await setCostBasisAtCreation(db, companyId, o.outsideVat === true);
+    return { companyId, ownerId, trialEndsOn, costBasis };
   });
   const code = await adminEnrolment(db, { companyId, userId: ownerId, isShop: false, label: 'owner phone' });
-  return { companyId, ownerId, code, trialEndsOn };
+  return { companyId, ownerId, code, trialEndsOn, costBasis };
 }
 
 // ---- the command line -------------------------------------------------------------------------------
@@ -120,8 +127,10 @@ export function argOf(argv: readonly string[], name: string): string | undefined
 }
 
 const USAGE = [
-  'usage: create-company --name "Atelier X" --owner "Nom" --owner-phone +212... --admin "Nom" --admin-phone +212... [--confirm]',
-  '   or: create-company --link --name "Atelier X" --owner "Nom" --phone +212...',
+  'usage: create-company --name "Atelier X" --owner "Nom" --owner-phone +212... --admin "Nom" --admin-phone +212... [--outside-vat] [--confirm]',
+  '   or: create-company --link --name "Atelier X" --owner "Nom" --phone +212... [--outside-vat]',
+  '   --outside-vat: the company does NOT recover VAT (auto-entrepreneur, exempt activity): stock valued with VAT (TTC).',
+  '                  Without it the stock is valued without VAT (hors taxe), the normal case.',
 ];
 
 /**
@@ -138,15 +147,17 @@ export async function runCreateCompany(argv: readonly string[], deps: CliDeps): 
   const name = argOf(argv, 'name');
   const owner = argOf(argv, 'owner');
   if (!name?.trim() || !owner?.trim()) return fail('missing --name or --owner');
+  const outsideVat = argv.includes('--outside-vat');
 
   if (argv.includes('--link')) {
     const phone = argOf(argv, 'phone');
     if (!phone) return fail('missing --phone');
     const db = await deps.openDb();
     try {
-      const r = await createCompany(db, { name, ownerName: owner, ownerPhone: phone });
+      const r = await createCompany(db, { name, ownerName: owner, ownerPhone: phone, outsideVat });
       out(`company ${r.companyId}`);
       out(`owner   ${r.ownerId}`);
+      out(costBasisLine(r.costBasis));
       out(`free trial: last day ${r.trialEndsOn ?? '-'} (Casablanca), then 30 days read-only`);
       out('enrolment code (10 minutes, single use; show as QR):');
       out(`erp-enrol:${r.code}`);
@@ -171,6 +182,7 @@ export async function runCreateCompany(argv: readonly string[], deps: CliDeps): 
   out(`company : ${name.trim()}`);
   out(`OWNER   : ${owner.trim()}  ${ownerPhone}   <- from the signed order, confirmed by a call; no access sheet now`);
   out(`ADMIN   : ${admin.trim()}  ${adminPhone}   <- the set-up person; gets the access sheet below`);
+  out(costBasisLine(outsideVat ? 'ttc' : 'ht'));
   if (!argv.includes('--confirm')) {
     out('Nothing created. Check both numbers, then run again with --confirm.');
     return 2;
@@ -183,10 +195,12 @@ export async function runCreateCompany(argv: readonly string[], deps: CliDeps): 
       company: name,
       owner: { name: owner, phone: ownerPhone },
       admin: { name: admin, phone: adminPhone },
+      outsideVat,
     });
     out(`company ${r.companyId}`);
     out(`owner   ${r.ownerUserId} (seat asleep: no device, no password)`);
     out(`admin   ${r.adminUserId}`);
+    out(costBasisLine(r.costBasis));
     out(`free trial: last day ${r.trialEndsOn ?? '-'} (Casablanca), then 30 days read-only`);
     out('');
     for (const l of sheetLines(r.sheet, deps.appUrl)) out(l);

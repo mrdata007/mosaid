@@ -15,7 +15,7 @@ import { appRoutes } from '../../../router';
 import { ShellConfigProvider } from '../../../shell/context';
 import { companyServer } from '../../fixtures';
 import { COMPTABILITE, visibleMenu } from '../../registry';
-import { canShift, filterAndSortAging, overdueCentimes, parseYear, partnerPath, rateText, shiftMonth, sumAging, thisMonth } from '../rapports';
+import { canShift, filterAndSortAging, overdueCentimes, parseYear, partnerPath, rateText, shiftMonth, sumAging, thisMonth, vatSideCode } from '../rapports';
 
 type Aging = OpOutput<typeof receivablesAging>;
 const ID = { atlas: '11111111-1111-4111-8111-111111111111', nameless: '22222222-2222-4222-8222-222222222222', bois: '33333333-3333-4333-8333-333333333333' } as const;
@@ -46,12 +46,12 @@ const VAT: OpOutput<typeof vatSummary> = {
 
 const ACCOUNTANT = ['sales.view', 'partners.view', 'payments.view', 'supplier_payments.view', 'purchases.view', 'vat.view'];
 
-function renderAt(path: string, opts: { permissions?: string[]; first?: FixtureEntry[] } = {}) {
+function renderAt(path: string, opts: { permissions?: string[]; first?: FixtureEntry[]; costBasis?: 'ht' | 'ttc' } = {}) {
   const transport = fixtureTransport(
     [
       ...(opts.first ?? []),
       fixture(mePermissions, opts.permissions ?? ACCOUNTANT),
-      ...companyServer(),
+      ...companyServer({ costBasis: opts.costBasis }),
       fixture(receivablesAging, CUSTOMERS),
       fixture(payablesAging, SUPPLIERS),
       fixture(vatSummary, VAT),
@@ -71,6 +71,14 @@ function renderAt(path: string, opts: { permissions?: string[]; first?: FixtureE
 
 const money = (c: number) => formatMoney(c).replace(/\s/g, ' ');
 const flat = (el: HTMLElement) => (el.textContent ?? '').replace(/\s/g, ' ');
+
+describe('0727 VAT side words', () => {
+  it("only the purchase side changes, and only on 'ttc'", () => {
+    expect(vatSideCode('deductible', true)).toBe('deductibleTtc');
+    expect(vatSideCode('deductible', false)).toBe('deductible');
+    expect(vatSideCode('collected', true)).toBe('collected');
+  });
+});
 
 describe('S6 report rules', () => {
   it('a partner opens his Comptabilité record; rates as percents; months wrap at the year', () => {
@@ -229,6 +237,20 @@ describe('S6 Rapport de taxes', () => {
     const { calls } = renderAt('/a/comptabilite/rapport-taxes?period=2025-04');
     await screen.findByRole('region', { name: 'TVA du mois' });
     expect(calls(vatSummary.name).at(-1)?.input).toEqual({ year: 2025, month: 4 });
+  });
+  it("0727: on the 'ht' basis the purchase side reads TVA déductible, no TTC note", async () => {
+    renderAt('/a/comptabilite/rapport-taxes');
+    const lines = await screen.findByRole('region', { name: 'TVA du mois' });
+    expect(within(lines).getAllByText('TVA déductible')).toHaveLength(2);
+    expect(screen.queryByText(/Votre société est en base TTC/)).toBeNull();
+  });
+  it("0727: on the 'ttc' basis the purchase side reads TVA non récupérable (incluse dans les coûts), with a plain note", async () => {
+    renderAt('/a/comptabilite/rapport-taxes', { costBasis: 'ttc' });
+    const lines = await screen.findByRole('region', { name: 'TVA du mois' });
+    await waitFor(() => expect(within(lines).getAllByText('TVA non récupérable (incluse dans les coûts)')).toHaveLength(2));
+    expect(within(lines).queryByText('TVA déductible')).toBeNull();
+    expect(within(lines).getByText('TVA collectée')).toBeInTheDocument();
+    expect(screen.getByText(/Votre société est en base TTC/)).toBeInTheDocument();
   });
   it('the month asked, each line in words, the server amounts, an unknown source as sent; no total', async () => {
     const { user, calls } = renderAt('/a/comptabilite/rapport-taxes');
