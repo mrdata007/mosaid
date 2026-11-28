@@ -300,6 +300,36 @@ services:
     depends_on:
       api: { condition: service_healthy }
 
+  # Finance agent V1 (0706-0710): nightly template letter + alerts, zero AI calls, zero outbound HTTP. Its OWN service, same
+  # image as the API, entry = the finance CLI. ONLY the API's database login (the CLI switches to app_auth for finance.*),
+  # FINANCE_AGENT (off | test | on, default off) and TZ: no files key, no PIN pepper, no volume, no egress network.
+  # Run by deploy/mosaid.sh finance-agent (timer mosaid-finance-agent, not enabled by install.sh).
+  finance-agent:
+    profiles: [finance-agent]
+    image: mosaid-api:${MOSAID_IMAGE_TAG:-local}
+    build:
+      context: ..
+      dockerfile: deploy/api.Dockerfile
+      target: api
+      args:
+        NODE_IMAGE: *image_node
+    entrypoint: ["node_modules/.bin/tsx", "src/cli/finance-agent.ts"]
+    command: []
+    environment:
+      DATABASE_URL: postgres://erp_api:${ERP_API_PASSWORD}@db:5432/erp
+      FINANCE_AGENT: ${FINANCE_AGENT:-off}
+      TZ: Africa/Casablanca
+    read_only: true
+    tmpfs: [/tmp]
+    <<: *hardening
+    mem_limit: 512m
+    cpus: 1
+    pids_limit: 100
+    networks: [backend]
+    depends_on:
+      db: { condition: service_healthy }
+    restart: "no"
+
   # Backup / restore tools. Never runs on its own: `deploy/mosaid.sh backup` (systemd timer, nightly),
   # `check-backup` (dead-man check), `alert`, `drill`. Gets ONLY the variables listed here (no
   # env_file): database login for the dump, Drive master key, backup public key, the backup box

@@ -16,6 +16,9 @@
 #                                 DATABASE_NOTICE_READER_URL + NOTICE_READER_ANTHROPIC_KEY); runs in its OWN compose
 #                                 service `notice-reader` (only those two variables + TZ, no volume, no admin URL)
 #   deploy/mosaid.sh notice-reader-switch --on|--off [--model M] [--arabic on|off]  the reader's switch (admin login, in ops)
+#   deploy/mosaid.sh finance-agent [--status|--kind letter|alerts|both|--limit N]  the finance agent, once (nightly letter + alerts, no AI);
+#                                 own compose service `finance-agent` (API login + FINANCE_AGENT + TZ); non-zero exit on failure
+#   deploy/mosaid.sh finance-agent-switch on|off|status  enable / disable the timer mosaid-finance-agent.timer (02:30 Casablanca; needs root)
 #   deploy/mosaid.sh tz-check  pre-deploy: Node (api image) and Python (procurement image) know Casablanca = UTC+0 (2026-09-20)
 #   deploy/mosaid.sh send-notifications [--dry-run]  the automatic e-mails (2026-11-20; needs DATABASE_MAILER_URL)
 #   deploy/mosaid.sh create-company [args] / issue-credentials [args]  the credential CLIs (api/src/cli), in ops, with PIN_PEPPER
@@ -147,6 +150,17 @@ case "$cmd" in
   # its own service: the reader's container never sees the env file's other secrets (Fable review B-2)
   notice-reader) with_beat notice_reader "${COMPOSE[@]}" --profile notice-reader run --rm -T notice-reader "$@" ;;
   notice-reader-switch) "${COMPOSE[@]}" run --rm -T -w /srv/api ops node_modules/.bin/tsx src/cli/notice-reader-switch.ts "$@" ;;
+  finance-agent) with_beat finance_agent "${COMPOSE[@]}" --profile finance-agent run --rm -T finance-agent "$@" ;;
+  finance-agent-switch)
+    case "${1:-}" in
+      on) systemctl enable --now mosaid-finance-agent.timer >/dev/null && echo "finance-agent timer: on" ;;
+      off) systemctl disable --now mosaid-finance-agent.timer >/dev/null && echo "finance-agent timer: off" ;;
+      status)
+        echo "enabled: $(systemctl is-enabled mosaid-finance-agent.timer 2>/dev/null || true)"
+        echo "active: $(systemctl is-active mosaid-finance-agent.timer 2>/dev/null || true)"
+        systemctl list-timers mosaid-finance-agent.timer --no-pager 2>/dev/null || true ;;
+      *) echo "usage: mosaid.sh finance-agent-switch on|off|status" >&2; exit 2 ;;
+    esac ;;
   # pre-deploy (tender agent R12): the built images know Casablanca = UTC+0 since 2026-09-20 (same checks as CI)
   tz-check)
     "${COMPOSE[@]}" --profile notice-reader run --rm -T --entrypoint node notice-reader -e       "const p=new Intl.DateTimeFormat('en-US',{timeZone:'Africa/Casablanca',timeZoneName:'longOffset'}).formatToParts(new Date('2026-12-01T12:00:00Z')).find(x=>x.type==='timeZoneName').value; if(p!=='GMT'&&p!=='GMT+00:00'){console.error('refused: Node '+p);process.exit(1)} console.log('ok: Node tz '+process.versions.tz)"

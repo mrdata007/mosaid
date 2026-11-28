@@ -1,0 +1,12 @@
+# Every night at 02:30 Casablanca time. Not enabled by install.sh (see the service).
+# Persistent: a night missed while the server was off runs at boot (the worker also catches up missed nights, up to 7 days).
+[Unit]
+Description=Mosaid finance agent (nightly letter and alerts)
+
+[Timer]
+OnCalendar=*-*-* 02:30:00 Africa/Casablanca
+RandomizedDelaySec=3min
+Persistent=true
+
+[Install]
+WantedBy=timers.target

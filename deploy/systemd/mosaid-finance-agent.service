@@ -1,0 +1,17 @@
+# Finance agent V1 (migrations 0706-0710, spec agent-finance-2026-11-27.md): nightly template letter and anomaly alerts.
+# Template only: zero AI model calls, zero outbound HTTP. The per-company switch stays in the app (Reglages).
+# NOT enabled by install.sh: the lead enables the timer (deploy/mosaid.sh finance-agent-switch on) after Ali's OK, with
+# FINANCE_AGENT=test|on in the env file (default off = the run does nothing). Own compose service `finance-agent`
+# (API database login + FINANCE_AGENT + TZ; no volume, no egress). Exit non-zero (refused or failed) -> alert.
+[Unit]
+Description=Mosaid finance agent (nightly letter and alerts)
+Requires=docker.service
+After=docker.service mosaid.service
+OnFailure=mosaid-alert@%n.service
+
+[Service]
+Type=oneshot
+Environment=MOSAID_ENV_FILE=/etc/mosaid/mosaid.env
+WorkingDirectory=@MOSAID_DIR@
+ExecStart=@MOSAID_DIR@/deploy/mosaid.sh finance-agent
+TimeoutStartSec=1h
