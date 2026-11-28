@@ -1,6 +1,6 @@
 // SP1 through the API (0102): runs.create / products.save_with_steps / deliveries.create|post|cancel /
 // stock.count once per clientEventId (same content -> the first answer, other -> invalid_event),
-// batch_required on stock.transfer / stock.scrap / stock.count, transfers.get, names on runs.list /
+// FEFO fallback (0755) on stock.transfer / stock.scrap, batch_required on stock.count, transfers.get, names on runs.list /
 // runs.get / usages.to_confirm; company wall, permissions (403), PIN (401), plan gate (read-only
 // trial -> 403 account_read_only).
 import { randomUUID } from 'node:crypto';
@@ -169,11 +169,11 @@ describe('deliveries.create / post / cancel with clientEventId', () => {
 });
 
 describe('batches on stock.transfer / stock.scrap; transfers.get', () => {
-  it('tracked item without batch -> batch_required; with its batch -> moved; transfers.get returns the row, null for another company', async () => {
+  it('tracked item without batch -> FEFO pick, short stock refused (0755); with its batch -> moved; transfers.get returns the row, null for another company', async () => {
     const who = tok(L, 'owner');
     const base = { itemId: glue, fromLocationId: L.cat.warehouse, toLocationId: L.cat.vehicle, qtyBase: 1 };
-    expect(code(await op('stock.transfer', who, { ...base, clientEventId: randomUUID() }))[1]).toBe('batch_required');
-    expect(code(await op('stock.scrap', who, { clientEventId: randomUUID(), itemId: glue, fromLocationId: L.cat.warehouse, qtyBase: 1, reason: 'cassé' }))[1]).toBe('batch_required');
+    expect(code(await op('stock.transfer', who, { ...base, clientEventId: randomUUID(), qtyBase: 100 }))[1]).toBe('insufficient_stock');
+    expect(code(await op('stock.scrap', who, { clientEventId: randomUUID(), itemId: glue, fromLocationId: L.cat.warehouse, qtyBase: 100, reason: 'cassé' }))[1]).toBe('insufficient_stock');
     const tr = await data<{ transferId: string }>('stock.transfer', who, { ...base, clientEventId: randomUUID(), batchId: lot });
     expect([await level(glue, L.cat.warehouse, lot), await level(glue, L.cat.vehicle, lot)]).toEqual(['4.000', '1.000']);
     const got = await data<Record<string, unknown>>('transfers.get', who, { transferId: tr.transferId });

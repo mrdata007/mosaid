@@ -683,6 +683,7 @@ const BODIES: Record<string, () => Promise<object>> = {
   'contracts.holdback_release': async () => ({ clientEventId: randomUUID(), holdbackId: randomUUID(), releasedOn: '2026-01-15' }),
   // Step A3 (0074 / 0075): unknown ids -> not_found after the permission check.
   'company.set_invoicing_live': async () => ({ on: false }),
+  'company.ack_invoicing_notice': async () => ({}),
   // 0175: on -> no change (the pack stays on for the rest of the matrix)
   'company.set_construction_pack': async () => ({ on: true }),
   'company.set_invoice_number_format': async () => ({ format: '{kind_prefix}-{year}-{number:0000}' }),
@@ -707,6 +708,9 @@ const BODIES: Record<string, () => Promise<object>> = {
   // L3 stock (2026-11-26)
   'stock_counts.list': async () => ({}),
   'stock_counts.get': async () => ({ countId: randomUUID() }),
+  'stock_counts.lines': async () => ({ countId: randomUUID() }),
+  'stock_counts.area_options': async () => ({}),
+  'stock.first_count_progress': async () => ({}),
   'stock_counts.start': async () => ({ clientEventId: randomUUID(), locationId: randomUUID() }),
   'stock_counts.save_lines': async () => ({ countId: randomUUID(), lines: [{ lineId: randomUUID(), countedQtyBase: 1 }] }),
   'stock_counts.refresh_line': async () => ({ countId: randomUUID(), lineId: randomUUID() }),

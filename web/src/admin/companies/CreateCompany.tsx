@@ -59,6 +59,7 @@ export function CreateCompanyDialog({ demo, onClose, onCreated }: { demo?: DemoS
   const [ownerPhone, setOwnerPhone] = useState('');
   const [adminName, setAdminName] = useState('');
   const [phone, setPhone] = useState('');
+  const [outsideVat, setOutsideVat] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
   const [created, setCreated] = useState<Created | null>(null);
   const sending = useRef(false);
@@ -76,7 +77,7 @@ export function CreateCompanyDialog({ demo, onClose, onCreated }: { demo?: DemoS
     setFailure(null);
     try {
       const path = demo ? `/demo-requests/${encodeURIComponent(demo.id)}/convert` : '/companies';
-      const r = await s.api.write<{ data: Created }>(path, { companyName: name.trim(), owner: { name: owner.name, phone: ownerRead }, admin: { name: admin.name, phone: adminRead } }, { reason });
+      const r = await s.api.write<{ data: Created }>(path, { companyName: name.trim(), owner: { name: owner.name, phone: ownerRead }, admin: { name: admin.name, phone: adminRead }, outsideVat }, { reason });
       setCreated(r.data);
       onCreated?.();
     } catch (e) {
@@ -105,6 +106,14 @@ export function CreateCompanyDialog({ demo, onClose, onCreated }: { demo?: DemoS
       <PhoneField id={`${ids}-op`} label={t('onboarding.ownerPhone')} hint={t('onboarding.ownerPhoneHint')} value={ownerPhone} onChange={setOwnerPhone} />
       <TextField id={`${ids}-an`} label={t('onboarding.adminName')} value={adminName} onChange={setAdminName} max={80} />
       <PhoneField id={`${ids}-ap`} label={t('onboarding.adminPhone')} hint={t('onboarding.phoneHint')} value={phone} onChange={setPhone} />
+      {/* 0759: "Hors TVA ?" - yes puts the company on cost basis 'ttc' at creation (like create-company --outside-vat) */}
+      <div className="mo-auth__field">
+        <label className="mo-adm-check">
+          <input type="checkbox" checked={outsideVat} onChange={(e) => setOutsideVat(e.target.checked)} />
+          {t('onboarding.outsideVat')}
+        </label>
+        <p className="mo-adm-reason__help">{t('onboarding.outsideVatHelp')}</p>
+      </div>
     </ReasonDialog>
   );
 }

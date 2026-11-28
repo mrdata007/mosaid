@@ -61,7 +61,14 @@
     "todo_one": "{{count}} à traiter",
     "todo_other": "{{count}} à traiter",
     "toCheck_one": "{{count}} à vérifier",
-    "toCheck_other": "{{count}} à vérifier"
+    "toCheck_other": "{{count}} à vérifier",
+    "firstCount": {
+      "title": "Inventaire",
+      "value": "Valeur du stock",
+      "counted_one": "{{count}} produit compté sur {{total}}",
+      "counted_other": "{{count}} produits comptés sur {{total}}",
+      "start": "Compter une zone"
+    }
   },
   "reorder": {
     "emptyTitle": "Aucun produit à réapprovisionner",
@@ -356,6 +363,9 @@
     "stale": "Le stock a bougé pendant la validation : validez à nouveau.",
     "supplier_return_link_invalid": "Ce retour ne correspond pas à cet avoir (fournisseur, article ou quantité).",
     "supplier_return_link_required": "Plusieurs retours fournisseur peuvent correspondre : choisissez le retour lié (Retours liés) avant de confirmer.",
+    "first_count_costs_unchecked": "Un responsable doit vérifier les coûts avant de valider.",
+    "first_count_costs_basis_changed": "La TVA de l'entreprise a changé pendant le comptage : retapez les coûts des lignes « Coût à vérifier ».",
+    "first_count_value_too_large": "Quantité x coût trop grand : vérifiez la quantité ou le coût de la ligne.",
     "over_receipt_unconfirmed": "Plus que ce qui reste à recevoir sur la commande : confirmez la quantité avant de valider."
   },
   "locationKind": {
@@ -588,7 +598,11 @@
       "startedBy": "Commencé par",
       "startedAt": "Commencé le",
       "postedBy": "Validé par",
-      "postedAt": "Validé le"
+      "postedAt": "Validé le",
+      "scopeArea": "Une zone",
+      "category": "Catégorie",
+      "codePrefix": "Référence commence par",
+      "areaSearch": "Nom ou référence contient"
     },
     "draftTitle": "Inventaire en cours",
     "tab": "Comptage",
@@ -631,7 +645,17 @@
       "noMatch": "Aucune ligne ne correspond.",
       "readOnly": "Inventaire validé : il ne change plus. Une erreur se corrige par un nouvel inventaire.",
       "cancelledNote": "Inventaire annulé : rien n’a bougé dans le stock.",
-      "qtyInvalid": "Quantité invalide (0 ou plus, 3 décimales au plus)."
+      "qtyInvalid": "Quantité invalide (0 ou plus, 3 décimales au plus).",
+      "loading": "Chargement des lignes…",
+      "retry": "Réessayer",
+      "filter": "Lignes à montrer",
+      "pages": "Pages de lignes",
+      "previous": "Précédentes",
+      "next": "Suivantes",
+      "range": "{{from}}–{{to}} sur {{total}}",
+      "addFind": "Chercher (nom ou référence)",
+      "unitCostHt": "Coût unitaire HT",
+      "unitCostTtc": "Coût unitaire TTC"
     },
     "reason": {
       "count": "Comptage",
@@ -651,7 +675,43 @@
       "confirm": "Annuler l’inventaire",
       "back": "Retour"
     },
-    "cancelled": "Inventaire annulé"
+    "cancelled": "Inventaire annulé",
+    "area": {
+      "choose": "Choisissez une catégorie, un début de référence ou un mot.",
+      "matching_one": "{{count}} article à compter dans cette zone.",
+      "matching_other": "{{count}} articles à compter dans cette zone.",
+      "tooMany_one": "{{count}} article : trop pour une seule fois (5 000 au plus). Choisissez une zone plus petite.",
+      "tooMany_other": "{{count}} articles : trop pour une seule fois (5 000 au plus). Choisissez une zone plus petite.",
+      "empty": "Aucun article dans cette zone : changez la catégorie, la référence ou le mot.",
+      "tooManyRefused": "Trop d’articles dans cette zone (5 000 au plus) : choisissez une zone plus petite.",
+      "title": "Zone : {{area}}",
+      "prefixShort": "réf. {{prefix}}…",
+      "searchShort": "« {{search}} »"
+    },
+    "filter": {
+      "all": "Toutes les lignes",
+      "todo": "À compter",
+      "counted": "Comptées",
+      "differences": "Écarts",
+      "flagged": "Coût à vérifier"
+    },
+    "first": {
+      "tag": "Premier comptage",
+      "help": "Premier comptage : comptez ce qui est là et tapez le nombre. Ce qui n’est pas compté reste à 0.",
+      "helpCosts": "Premier comptage : le stock de ces articles commence ici, au coût unitaire indiqué (le coût importé de votre ancien logiciel). Vérifiez les coûts marqués « Coût à vérifier » avant de valider.",
+      "flagged": "Coût à vérifier",
+      "noCost": "Coût inconnu (0)",
+      "costInvalid": "Montant invalide (2 décimales au plus).",
+      "flaggedCount_one": "{{count}} ligne : coût à vérifier (comptée sans voir le coût, ou coût inconnu).",
+      "flaggedCount_other": "{{count}} lignes : coût à vérifier (comptées sans voir le coût, ou coût inconnu).",
+      "showFlagged": "Voir ces lignes",
+      "needsCostsCheck": "Un responsable doit vérifier les coûts avant de valider.",
+      "zeroTitle": "Articles sans coût",
+      "zeroBody_one": "{{count}} article sera entré à 0 DH (aucun coût connu). Valider quand même ?",
+      "zeroBody_other": "{{count}} articles seront entrés à 0 DH (aucun coût connu). Valider quand même ?",
+      "zeroConfirm": "Valider à 0 DH",
+      "zeroBack": "Revenir aux coûts"
+    }
   },
   "supplierReturns": {
     "title": "Retours fournisseurs",

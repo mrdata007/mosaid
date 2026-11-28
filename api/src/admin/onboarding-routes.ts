@@ -111,6 +111,7 @@ export function registerAdminOnboardingRoutes(app: FastifyInstance, deps: AdminO
         company: { name: b.companyName },
         owner: b.owner,
         admin: b.admin,
+        outsideVat: b.outsideVat === true,
         ...(demoRequestId ? { demoRequestId } : {}),
       }),
     );

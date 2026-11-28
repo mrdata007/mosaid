@@ -1,6 +1,7 @@
 // Invented sample data for tests and Playwright (no company data in git). Every value goes through
 // fixture(), which parses it with the op's output schema: a fixture cannot drift from the contract.
 import {
+  companyAckInvoicingNotice,
   companyCostBasisSwitchGet,
   companyCostBasisSwitchLines,
   companyCostBasisSwitchPreview,
@@ -212,6 +213,8 @@ export function companyServer(
     pricesIncludeVat?: boolean;
     invoicingLive?: boolean;
     invoicingStatus?: OpOutput<typeof meCompany>['invoicingStatus'];
+    /** 0742: official invoicing switched itself on and the owner has not closed the notice yet. */
+    invoicingAutoNotice?: boolean;
     isOwner?: boolean;
     constructionPack?: boolean;
     permissions?: string[];
@@ -234,6 +237,7 @@ export function companyServer(
     recoveryChannel: 'sms' as 'sms' | 'email',
     switchReport: (init.costBasisSwitchReport ?? null) as DemoSwitchReport | null,
     switchEvent: null as { id: string; vatRecovered: z.output<typeof VatRecoveredAnswer>; switchId: string } | null,
+    invoicingAutoNotice: init.invoicingAutoNotice ?? false,
   };
   const isOwner = init.isOwner ?? true;
   const fail = (status: number, code: string) => ({ status, body: { code } });
@@ -271,6 +275,7 @@ export function companyServer(
       isOwner,
       constructionPack: state.constructionPack,
       ...(init.invoicingStatus ? { invoicingStatus: init.invoicingStatus } : {}),
+      invoicingAutoNotice: isOwner && state.invoicingAutoNotice,
       costBasis: state.costBasis,
       costBasisStatus: {
         locked: false,
@@ -281,6 +286,14 @@ export function companyServer(
         ...(state.costBasis === 'ht' ? { vatOnSales: false } : {}),
       },
     })),
+    {
+      op: companyAckInvoicingNotice,
+      answer: () => {
+        if (!isOwner) return fail(403, 'forbidden_role');
+        state.invoicingAutoNotice = false;
+        return { status: 200, body: { data: { ok: true } } };
+      },
+    },
     // 0727: the owner's answer, owner only (forbidden_role), refused once a stock movement exists (basis_locked)
     {
       op: companySetCostBasis,

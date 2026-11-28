@@ -55,6 +55,11 @@ export const meCompany = defineOp({
     constructionPack: z.boolean(),
     /** 0563: why official invoicing is blocked (legal verification waiting/missing, or unverified mention rules). */
     invoicingStatus: CompanyInvoicingStatus.optional(),
+    /**
+     * 0742: official invoicing switched on by itself (the owner's legal details were approved) and the owner has not
+     * closed the notice "Facturation officielle activée" yet. Always false for anyone but the owner.
+     */
+    invoicingAutoNotice: z.boolean().optional(),
     /** 0727: how stock and costs are valued. */
     costBasis: CostBasis,
     costBasisStatus: CompanyCostBasisStatus,
@@ -359,11 +364,19 @@ export const companySetLegalDetails = defineOp({
   stepUp: true,
 });
 
+/** OWNER ONLY (forbidden_role), no PIN (0742): closes the notice "Facturation officielle activée". Again -> ok. */
+export const companyAckInvoicingNotice = defineOp({
+  name: 'company.ack_invoicing_notice',
+  input: z.strictObject({}),
+  output: Ok,
+});
+
 export const CORE_OPS = [
   mePermissions,
   meCompany,
   companySetLockConfirmedOrders,
   companySetInvoicingLive,
+  companyAckInvoicingNotice,
   companySetInvoiceNumberFormat,
   companySetCostBasis,
   companyCostBasisSwitchPreview,

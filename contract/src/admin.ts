@@ -446,7 +446,13 @@ const CompanyName = z.string().trim().min(1).max(120).regex(NO_CONTROL).refine(n
 export const AdminSeat = z.strictObject({ name: PersonName, phone: AdminPhone });
 
 /** POST /admin/v1/companies — the company, its owner (from the signed order, never the employee's number) and the set-up person. */
-export const AdminCreateCompanyBody = AdminWriteBase.extend({ companyName: CompanyName, owner: AdminSeat, admin: AdminSeat });
+export const AdminCreateCompanyBody = AdminWriteBase.extend({
+  companyName: CompanyName,
+  owner: AdminSeat,
+  admin: AdminSeat,
+  /** 0759: "Hors TVA ?" yes = the company is outside VAT (stock valued TTC); absent / false = it recovers VAT (HT, the default). */
+  outsideVat: z.boolean().optional(),
+});
 /** POST /admin/v1/demo-requests/:id/convert — the same, and the request becomes converted (same transaction). */
 export const AdminConvertDemoBody = AdminCreateCompanyBody;
 /** POST /admin/v1/companies/:id/sheet — a new sheet for one person (the owner seat: after a call-back). */

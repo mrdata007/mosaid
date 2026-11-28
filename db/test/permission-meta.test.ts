@@ -275,6 +275,7 @@ describe('sensitive columns', () => {
     // opportunities (0145, expected revenue) — crm.view (+ own cards unless crm.view_all).
     // customers.credit_limit_centimes (0165) — partners.view (a setting on the customer card; the exposure
     // figures are payments.view, read through app.customer_exposure). bank_deposits, bank_deposit_lines (0167) — payments.view.
+    // stock_count_line_costs (0740: the unit cost a first-count line opens at) — costs.view.
     expect([...new Set(rows.map((r) => r.tbl))].sort()).toEqual([
       'bank_balance_entries',
       'bank_deposit_lines',
@@ -319,6 +320,7 @@ describe('sensitive columns', () => {
       'run_step_totals',
       'sales_order_lines',
       'sales_orders',
+      'stock_count_line_costs',
       'supplier_invoice_lines',
       'supplier_invoices',
       'tender_history_entries',

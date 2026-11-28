@@ -19,6 +19,11 @@ import { seedCatalog, seedCompany, seedPartners, seedProduction, type Role, type
 import { createTestDb, type TestDb, type UserCtx } from '../src/testing.js';
 import { useAndConfirm } from './fixtures/estimate.js';
 import { acceptPendingSteps } from './fixtures/steps.js';
+import { useSeedCostBasis } from '../src/seed.js';
+
+// S4: new companies are 'ht' (0727). This suite models an outside-VAT company, stock valued TTC: its pinned
+// numbers include the VAT, so it seeds 'ttc' explicitly (the HT behaviour is in cost-basis-default.test.ts).
+useSeedCostBasis('ttc');
 
 let t: TestDb;
 let B: SeededCompany;

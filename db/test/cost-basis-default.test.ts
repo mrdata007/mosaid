@@ -12,13 +12,18 @@ import { randomBytes, randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { openPglite } from '../src/db.js';
 import { migrate } from '../src/migrate.js';
-import { seedCatalog, seedCompany, type Role, type SeededCatalog, type SeededCompany } from '../src/seed.js';
+import { useSeedCostBasis, seedCatalog, seedCompany, type Role, type SeededCatalog, type SeededCompany } from '../src/seed.js';
 import { createTestDb, MIGRATIONS_DIR, type TestDb, type UserCtx } from '../src/testing.js';
 import { approveInvoiceText, createInvoice, postInvoice, seedInvoicing, serviceLine } from './fixtures/invoicing.js';
 
 let t: TestDb;
 /** An argon2id-shaped hash (the onboarding function only checks the shape; same as test/company-seats.test.ts). */
 const PW_HASH = ['argon2id', '19456', '2', '1', randomBytes(16).toString('hex'), randomBytes(32).toString('hex')].join('$');
+
+// S4: seedCompany now seeds 'ht' like a real new company. These tests start from a 'ttc' company (the owner switches it,
+// the numbers 9,33 vs 8,31 compare both bases, 'ttc' companies with VAT on sales): they seed 'ttc' explicitly. What a
+// company gets WITHOUT being told is pinned by the raw INSERT test below (default 'ht') and by test/seed-basis.test.ts.
+useSeedCostBasis('ttc');
 
 beforeAll(async () => {
   t = await createTestDb();
