@@ -10,7 +10,7 @@ import { createClient } from '../../api/client';
 import { ApiProvider, createQueryClient } from '../../api/query';
 import { failure, fixture, fixtureTransport, type FixtureEntry } from '../../api/transport';
 import '../../i18n';
-import { i18n } from '../../i18n';
+import { i18n, setLanguage } from '../../i18n';
 import { PermissionsProvider } from '../context';
 import { noticeText } from '../NoticeMenu';
 import { OwnerNotices } from '../OwnerNotices';
@@ -107,5 +107,25 @@ describe('OwnerNotices', () => {
     expect(noticeText(i18n.getFixedT('fr', 'shell'), { kind: 'email_cleared', subjectName: 'Nadia', lockMinutes: null })).toBe(
       'Votre adresse e-mail a été confirmée par un autre compte : choisissez-en une autre dans Mon profil',
     );
+  });
+
+  it('GA-15: raw role key "owner" is shown in words (Propriétaire in FR, المالك in AR)', async () => {
+    const entries = [
+      fixture(mePermissions, ['users.manage']),
+      fixture(noticesOwnerAdmins, [{ userId: OWNER, displayName: 'Ali Patron', roleName: 'owner', isOwner: true, since: '2026-11-02T09:00:00.000Z' }]),
+      fixture(noticesOwnerNotActivated, []),
+    ];
+    setup(entries);
+    expect(await screen.findByText('Ali Patron : Propriétaire, depuis le 2 novembre 2026')).toBeInTheDocument();
+    expect(screen.queryByText(/\bowner\b/i)).toBeNull();
+    cleanup();
+    await setLanguage('ar');
+    try {
+      setup(entries);
+      expect(await screen.findByText(/المالك/)).toBeInTheDocument();
+      expect(screen.queryByText(/\bowner\b/i)).toBeNull();
+    } finally {
+      await setLanguage('fr');
+    }
   });
 });

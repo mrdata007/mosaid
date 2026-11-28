@@ -5,7 +5,7 @@ import { lists } from './lists/index.js';
 import { choice } from './lists/labels.js';
 import type { Stamp } from './pdf.js';
 import { counted, pages, read, unavailable } from './read.js';
-import { pick, reportData, titles, vatRows } from './reports.js';
+import { costBasisTtc, pick, reportData, titles, vatRows } from './reports.js';
 import type { OpOutput, vatSummary } from '@erp/contract';
 
 export const accountantRights = ['vat.view', 'payments.view', 'supplier_payments.view'] as const;
@@ -70,6 +70,7 @@ async function* openings(tx: BatchTx) {
 }
 
 async function* periodVat(tx: BatchTx, from: string, to: string, lang: Lang) {
+  const ttc = await costBasisTtc(tx);
   const cursor = new Date(from + 'T00:00:00Z');
   cursor.setUTCDate(1);
   while (cursor.toISOString().slice(0, 10) <= to) {
@@ -82,7 +83,7 @@ async function* periodVat(tx: BatchTx, from: string, to: string, lang: Lang) {
     const params = partial ? { from: from > start ? from : start, to: to < end ? to : end } : { year, month };
     if (!REGISTRY.get('vat.summary')!.op.input.safeParse(params).success) unavailable();
     const v = await read<OpOutput<typeof vatSummary>>(tx, 'vat.summary', params);
-    for (const r of vatRows(v, lang)) yield { ...r, period: start.slice(0, 7) };
+    for (const r of vatRows(v, lang, ttc)) yield { ...r, period: start.slice(0, 7) };
   }
 }
 

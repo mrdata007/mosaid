@@ -1,16 +1,20 @@
-// Comptabilité › Analyse (audit 2026-11-20 row S6): the report screens the database already answers.
+// Comptabilité › Analyse (audit 2026-11-20 row S6; GA-10): the report screens the database already answers.
 // - Balance âgée des clients (C-49 / C-11): receivables.aging (payments.view), one row per customer at a day.
 // - Balance âgée des fournisseurs (C-50): payables.aging (supplier_payments.view), one row per supplier.
 // - Rapport de taxes (C-45): vat.summary (vat.view), the month's VAT by side / source / rate and the VAT settled.
-// Read only. Every amount is the server's, shown as it comes: the web sums nothing and draws no total line (the
-// ops give none). Buckets are ours (1-30, 31-60, 61-90, +90), not Odoo's 91-120 / 120+ (gaps C-11).
-// A partner's name opens his record only when the person may open it (apps/links.ts).
-import { payablesAging, receivablesAging, vatSummary, type OpOutput } from '@erp/contract';
-import { useId, useState } from 'react';
+//   0727 (GA-01): a company on the 'ttc' cost basis (me.company) does not recover VAT: its purchase VAT is part
+//   of its costs, so the purchase side reads "TVA non récupérable (incluse dans les coûts)" with a plain note,
+//   never "déductible" (the same VAT was counted as recoverable here AND inside its stock value). Screen only.
+// Read only. Every row amount is the server's integer centimes; the aging totals row sums the visible rows
+// exactly in integer centimes. Buckets are ours (1-30, 31-60, 61-90, +90), not Odoo's 91-120 / 120+ (gaps C-11).
+// A partner's name (and "Relancer" on customers) opens his record only when the person may open it (apps/links.ts).
+import { meCompany, payablesAging, receivablesAging, vatSummary, type OpOutput } from '@erp/contract';
+import { useId, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { useOp } from '../../api/query';
 import { i18n, LOCALE } from '../../i18n';
 import { Money } from '../../i18n/Money';
+import { searchFold } from '../../lib/search-fold';
 import { Breadcrumbs, useAction } from '../../shell/ActionPage';
 import { useLabel } from '../../shell/context';
 import { ControlPanel } from '../../views/ControlPanel';
@@ -41,11 +45,72 @@ export const AGING_COLUMNS = [
   'creditCentimes',
 ] as const satisfies readonly (keyof AgingRow)[];
 
+export type AgingColumn = (typeof AGING_COLUMNS)[number];
 export type AgingSide = 'customers' | 'suppliers';
+export type AgingFilter = 'all' | 'overdue' | 'gt60' | 'gt90';
+export type AgingSortField = 'overdue' | 'partnerName' | AgingColumn;
+export interface AgingSort {
+  field: AgingSortField;
+  dir: 'asc' | 'desc';
+}
+
+const AGING_FILTERS: readonly { id: AgingFilter; key: string }[] = [
+  { id: 'all', key: 'aging.filterAll' },
+  { id: 'overdue', key: 'aging.filterOverdue' },
+  { id: 'gt60', key: 'aging.filterGt60' },
+  { id: 'gt90', key: 'aging.filterGt90' },
+];
+
+const SORT_OPTIONS: readonly AgingSortField[] = ['overdue', ...AGING_COLUMNS, 'partnerName'];
+
+/** Total overdue centimes for a partner (all past-due buckets: 1-30 + 31-60 + 61-90 + >90). */
+export function overdueCentimes(r: AgingRow): number {
+  return r.d1To30Centimes + r.d31To60Centimes + r.d61To90Centimes + r.d90PlusCentimes;
+}
+
+/** GA-10: accent-insensitive search, overdue bucket filter (> 60 / > 90 days), and sort by overdue or bucket. */
+export function filterAndSortAging(
+  rows: readonly AgingRow[],
+  opts: { query: string; filter: AgingFilter; sort: AgingSort },
+): AgingRow[] {
+  const q = searchFold(opts.query.trim());
+  const filtered = rows.filter((r) => {
+    if (q && !searchFold(r.partnerName ?? '').includes(q)) return false;
+    if (opts.filter === 'overdue') return overdueCentimes(r) > 0;
+    if (opts.filter === 'gt60') return r.d61To90Centimes + r.d90PlusCentimes > 0;
+    if (opts.filter === 'gt90') return r.d90PlusCentimes > 0;
+    return true;
+  });
+  const sign = opts.sort.dir === 'asc' ? 1 : -1;
+  return [...filtered].sort((a, b) => {
+    if (opts.sort.field === 'partnerName') {
+      return sign * (a.partnerName ?? '').localeCompare(b.partnerName ?? '', 'fr');
+    }
+    const av = opts.sort.field === 'overdue' ? overdueCentimes(a) : a[opts.sort.field];
+    const bv = opts.sort.field === 'overdue' ? overdueCentimes(b) : b[opts.sort.field];
+    if (av !== bv) return sign * (av - bv);
+    return (a.partnerName ?? '').localeCompare(b.partnerName ?? '', 'fr');
+  });
+}
+
+/** Exact integer-centime column totals across the visible aging rows. */
+export function sumAging(rows: readonly AgingRow[]): Record<AgingColumn, number> {
+  const totals = {} as Record<AgingColumn, number>;
+  for (const col of AGING_COLUMNS) totals[col] = 0;
+  for (const r of rows) {
+    for (const col of AGING_COLUMNS) totals[col] += r[col];
+  }
+  return totals;
+}
 
 /** Where a partner's row leads: the customer / supplier record of Comptabilité. */
 export function partnerPath(side: AgingSide, partnerId: string): string {
   return `/a/comptabilite/${side === 'customers' ? 'clients' : 'fournisseurs'}/${encodeURIComponent(partnerId)}`;
+}
+
+/** Fallback link to Ventes › Clients when the user can open customers there. */
+function customerRemindPath(openable: (path: string) => string | null, partnerId: string): string | null {
+  return openable(partnerPath('customers', partnerId)) ?? openable(`/a/ventes/clients/${encodeURIComponent(partnerId)}`);
 }
 
 const percent = new Intl.NumberFormat(LOCALE, { maximumFractionDigits: 2, useGrouping: false });
@@ -107,9 +172,119 @@ function AsOfBar({ asOf, onChange, side }: { side: AgingSide; asOf: string | nul
   );
 }
 
-function AgingTable({ side, rows }: { side: AgingSide; rows: AgingRow[] }) {
+const SORT_UP = '▲';
+const SORT_DOWN = '▼';
+
+function AgingControls({
+  side,
+  query,
+  onQuery,
+  filter,
+  onFilter,
+  sort,
+  onSort,
+}: {
+  side: AgingSide;
+  query: string;
+  onQuery: (v: string) => void;
+  filter: AgingFilter;
+  onFilter: (v: AgingFilter) => void;
+  sort: AgingSort;
+  onSort: (v: AgingSort) => void;
+}) {
+  const label = useLabel();
+  const ids = useId();
+  const sortOptionLabel = (field: AgingSortField) =>
+    field === 'overdue'
+      ? label(k('aging.sortOverdue'))
+      : field === 'partnerName'
+        ? label(k(side === 'customers' ? 'aging.customer' : 'aging.supplier'))
+        : label(k(`aging.${field}`));
+  return (
+    <div className="o-rp-controls">
+      <div className="o-field o-rp-search">
+        <label className="o-field__label" htmlFor={`${ids}-q`}>
+          {label(k('aging.searchLabel'))}
+        </label>
+        <div className="o-field__value">
+          <input
+            id={`${ids}-q`}
+            type="search"
+            className="o-field__input"
+            value={query}
+            placeholder={label(k(side === 'customers' ? 'aging.searchCustomers' : 'aging.searchSuppliers'))}
+            onChange={(e) => onQuery(e.target.value)}
+          />
+        </div>
+      </div>
+      <div className="o-rp-filters" role="group" aria-label={label(k('aging.filterLabel'))}>
+        {AGING_FILTERS.map((f) => (
+          <button
+            key={f.id}
+            type="button"
+            className="o-rp-pill"
+            aria-pressed={filter === f.id}
+            onClick={() => onFilter(f.id)}
+          >
+            {label(k(f.key))}
+          </button>
+        ))}
+      </div>
+      <div className="o-rp-sort">
+        <div className="o-field">
+          <label className="o-field__label" htmlFor={`${ids}-s`}>
+            {label(k('aging.sortLabel'))}
+          </label>
+          <div className="o-field__value">
+            <select
+              id={`${ids}-s`}
+              className="o-field__input"
+              value={sort.field}
+              onChange={(e) => {
+                const field = e.target.value as AgingSortField;
+                onSort({ field, dir: field === 'partnerName' ? 'asc' : 'desc' });
+              }}
+            >
+              {SORT_OPTIONS.map((opt) => (
+                <option key={opt} value={opt}>
+                  {sortOptionLabel(opt)}
+                </option>
+              ))}
+            </select>
+          </div>
+        </div>
+        <button
+          type="button"
+          className="o-btn o-btn--secondary"
+          aria-label={label(k(sort.dir === 'asc' ? 'aging.sortAsc' : 'aging.sortDesc'))}
+          title={label(k(sort.dir === 'asc' ? 'aging.sortAsc' : 'aging.sortDesc'))}
+          onClick={() => onSort({ ...sort, dir: sort.dir === 'asc' ? 'desc' : 'asc' })}
+        >
+          {sort.dir === 'asc' ? SORT_UP : SORT_DOWN}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function AgingTable({
+  side,
+  rows,
+  sort,
+  onToggleSort,
+}: {
+  side: AgingSide;
+  rows: AgingRow[];
+  sort: AgingSort;
+  onToggleSort: (field: AgingSortField) => void;
+}) {
   const label = useLabel();
   const openable = useOpenable();
+  const totals = useMemo(() => sumAging(rows), [rows]);
+  const showRemind = side === 'customers' && rows.some((r) => customerRemindPath(openable, r.partnerId) !== null);
+  const ariaSortOf = (field: AgingSortField): 'ascending' | 'descending' | 'none' =>
+    sort.field === field ? (sort.dir === 'asc' ? 'ascending' : 'descending') : 'none';
+  const indicator = (field: AgingSortField) => (sort.field === field ? (sort.dir === 'asc' ? SORT_UP : SORT_DOWN) : null);
   return (
     <div className="o-pf-aging-region">
       <p className="o-pf-aging-help">{label(k('aging.scroll'))}</p>
@@ -117,18 +292,28 @@ function AgingTable({ side, rows }: { side: AgingSide; rows: AgingRow[] }) {
         <table className="o-list o-pf-table o-rp-aging">
           <thead>
             <tr>
-              <th>{label(k(side === 'customers' ? 'aging.customer' : 'aging.supplier'))}</th>
+              <th aria-sort={ariaSortOf('partnerName')}>
+                <button type="button" className="o-rp-sort-btn" onClick={() => onToggleSort('partnerName')}>
+                  <span>{label(k(side === 'customers' ? 'aging.customer' : 'aging.supplier'))}</span>
+                  {indicator('partnerName') && <span aria-hidden="true">{indicator('partnerName')}</span>}
+                </button>
+              </th>
               {AGING_COLUMNS.map((c) => (
-                <th key={c} className="o-pf-col-money" data-num>
-                  {label(k(`aging.${c}`))}
+                <th key={c} className="o-pf-col-money" data-num aria-sort={ariaSortOf(c)}>
+                  <button type="button" className="o-rp-sort-btn" onClick={() => onToggleSort(c)}>
+                    <span>{label(k(`aging.${c}`))}</span>
+                    {indicator(c) && <span aria-hidden="true">{indicator(c)}</span>}
+                  </button>
                 </th>
               ))}
+              {showRemind && <th className="o-rp-aging__action">{label(k('aging.action'))}</th>}
             </tr>
           </thead>
           <tbody>
             {rows.map((r) => {
               const name = r.partnerName ?? label(k('aging.noName'));
               const to = openable(partnerPath(side, r.partnerId));
+              const remindTo = side === 'customers' ? customerRemindPath(openable, r.partnerId) : null;
               return (
                 <tr key={r.partnerId}>
                   <td>
@@ -141,14 +326,44 @@ function AgingTable({ side, rows }: { side: AgingSide; rows: AgingRow[] }) {
                     )}
                   </td>
                   {AGING_COLUMNS.map((c) => (
-                    <td key={c} data-num data-strong={c === 'totalOpenCentimes' ? true : undefined}>
+                    <td
+                      key={c}
+                      data-num
+                      data-label={label(k(`aging.${c}`))}
+                      data-strong={c === 'totalOpenCentimes' ? true : undefined}
+                      data-danger={(c === 'd61To90Centimes' || c === 'd90PlusCentimes') && r[c] > 0 ? true : undefined}
+                    >
                       <Money centimes={r[c]} />
                     </td>
                   ))}
+                  {showRemind && (
+                    <td className="o-rp-aging__action">
+                      {remindTo && (
+                        <Link
+                          className="o-btn o-btn--secondary o-rp-remind"
+                          to={remindTo}
+                          aria-label={i18n.t('rapports.aging.remindAria', { ns: 'compta', name })}
+                        >
+                          {label(k('aging.remind'))}
+                        </Link>
+                      )}
+                    </td>
+                  )}
                 </tr>
               );
             })}
           </tbody>
+          <tfoot>
+            <tr className="o-rp-aging__total">
+              <th scope="row">{label(k('aging.total'))}</th>
+              {AGING_COLUMNS.map((c) => (
+                <td key={c} data-num data-label={label(k(`aging.${c}`))} data-strong>
+                  <Money centimes={totals[c]} />
+                </td>
+              ))}
+              {showRemind && <td className="o-rp-aging__action" />}
+            </tr>
+          </tfoot>
         </table>
       </div>
     </div>
@@ -170,12 +385,19 @@ function Aging({ side }: { side: AgingSide }) {
   const label = useLabel();
   // null = the server's today (Casablanca)
   const [asOf, setAsOf] = useState<string | null>(null);
+  const [query, setQuery] = useState('');
+  const [filter, setFilter] = useState<AgingFilter>('all');
+  const [sort, setSort] = useState<AgingSort>({ field: 'overdue', dir: 'desc' });
   const q = useOp(side === 'customers' ? receivablesAging : payablesAging, { asOf }, { keepPrevious: true });
+  const visible = useMemo(() => (q.data ? filterAndSortAging(q.data, { query, filter, sort }) : []), [q.data, query, filter, sort]);
+  const toggleSort = (field: AgingSortField) =>
+    setSort((cur) => (cur.field === field ? { field, dir: cur.dir === 'asc' ? 'desc' : 'asc' } : { field, dir: field === 'partnerName' ? 'asc' : 'desc' }));
   let body;
   if (q.isPending) body = <Loading rows={5} />;
   else if (q.isError) body = <ErrorState error={q.error} onRetry={() => void q.refetch()} />;
   else if (q.data.length === 0) body = <Empty help={label(k(side === 'customers' ? 'aging.emptyCustomers' : 'aging.emptySuppliers'))} />;
-  else body = <AgingTable side={side} rows={q.data} />;
+  else if (visible.length === 0) body = <Empty help={label(k('aging.noMatch'))} />;
+  else body = <AgingTable side={side} rows={visible} sort={sort} onToggleSort={toggleSort} />;
   return (
     <div className="o-pf-view">
       <ControlPanel start={<Breadcrumbs crumbs={a.crumbs} />} />
@@ -184,6 +406,9 @@ function Aging({ side }: { side: AgingSide }) {
           {label(k('aging.note'))}
         </p>
         <AsOfBar side={side} asOf={asOf} onChange={setAsOf} />
+        {q.data && q.data.length > 0 && (
+          <AgingControls side={side} query={query} onQuery={setQuery} filter={filter} onFilter={setFilter} sort={sort} onSort={setSort} />
+        )}
         <Refreshing on={q.isFetching && !q.isPending} />
         <div className="o-rp-body" aria-busy={q.isFetching || undefined}>
           {body}
@@ -201,8 +426,14 @@ function codeText(label: (key: LabelKey) => string, group: 'side' | 'source', co
   return i18n.exists(`rapports.vat.${group}.${code}`, { ns: 'compta' }) ? label(k(`vat.${group}.${code}`)) : code;
 }
 
-function VatTables({ v }: { v: Vat }) {
+/** The side's catalogue code: under the 'ttc' basis the purchase side is not deductible (0727). */
+export function vatSideCode(side: string, ttc: boolean): string {
+  return ttc && side === 'deductible' ? 'deductibleTtc' : side;
+}
+
+function VatTables({ v, ttc }: { v: Vat; ttc: boolean }) {
   const label = useLabel();
+  const sideText = (side: string) => codeText(label, 'side', vatSideCode(side, ttc));
   const col = (c: string) => label(k(`vat.columns.${c}`));
   return (
     <>
@@ -231,7 +462,7 @@ function VatTables({ v }: { v: Vat }) {
               <tbody>
                 {v.lines.map((l) => (
                   <tr key={`${l.side}-${l.source}-${l.vatRateBp}`}>
-                    <td>{codeText(label, 'side', l.side)}</td>
+                    <td>{sideText(l.side)}</td>
                     <td>{codeText(label, 'source', l.source)}</td>
                     <td data-num>{rateText(l.vatRateBp)}</td>
                     <td data-num>
@@ -265,7 +496,7 @@ function VatTables({ v }: { v: Vat }) {
               <tbody>
                 {v.settled.map((s) => (
                   <tr key={s.side}>
-                    <td>{codeText(label, 'side', s.side)}</td>
+                    <td>{sideText(s.side)}</td>
                     <td data-num>
                       <Money centimes={s.vatCentimes} />
                     </td>
@@ -343,10 +574,12 @@ export function RapportTaxes() {
     setParams(query, { replace: true });
   };
   const q = useOp(vatSummary, period, { keepPrevious: true });
+  // 0727: the basis only changes words; while me.company is loading or refused the screen reads as before
+  const ttc = useOp(meCompany, {}).data?.costBasis === 'ttc';
   let body;
   if (q.isPending) body = <Loading rows={4} />;
   else if (q.isError) body = <ErrorState error={q.error} onRetry={() => void q.refetch()} />;
-  else body = <VatTables v={q.data} />;
+  else body = <VatTables v={q.data} ttc={ttc} />;
   return (
     <div className="o-pf-view">
       <ControlPanel start={<Breadcrumbs crumbs={a.crumbs} />} />
@@ -354,6 +587,11 @@ export function RapportTaxes() {
         <p className="o-pf-legal" role="note">
           {label(k('vat.note'))}
         </p>
+        {ttc && (
+          <p className="o-pf-legal o-rp-ttc-note" role="note">
+            {label(k('vat.ttcNote'))}
+          </p>
+        )}
         <div className="o-pf-bar">
           <button type="button" className="o-btn o-btn--secondary" disabled={!canShift(period, -1)} onClick={() => setPeriod((p) => shiftMonth(p, -1))}>
             {label(k('vat.previous'))}

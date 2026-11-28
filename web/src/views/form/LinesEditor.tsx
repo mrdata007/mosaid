@@ -9,7 +9,7 @@ import { Dropdown } from '../Dropdown';
 import { CloseIcon, SlidersIcon } from '../icons';
 import { showStubs } from '../replica';
 import { Many2One } from './Many2One';
-import type { LineColumn, LinesDef, Option } from './types';
+import type { FormContext, LineColumn, LinesDef, Option } from './types';
 
 const noOptions = (): Option[] => [];
 const noLineOptions = (): Option[] | undefined => undefined;
@@ -19,7 +19,7 @@ const noReadOnly = () => false;
 const noAutoShow = (): readonly string[] => [];
 const noHidden = (): readonly string[] => [];
 
-function Cell<L>({ col, line, editable, onChange, rowLabel }: { col: LinesDef<unknown, L>['columns'][number]; line: L; editable: boolean; onChange: (l: L) => void; rowLabel: string }) {
+function Cell<L>({ col, line, editable, onChange, rowLabel, ctx }: { col: LinesDef<unknown, L>['columns'][number]; line: L; editable: boolean; onChange: (l: L) => void; rowLabel: string; ctx?: FormContext }) {
   const { t } = useTranslation('views');
   const label = useLabel();
   const errorId = useId();
@@ -29,7 +29,7 @@ function Cell<L>({ col, line, editable, onChange, rowLabel }: { col: LinesDef<un
   const display = col.useDisplay?.(line);
   const enterText = (col.useEnterText ?? noEnter)();
   const [said, setSaid] = useState<string | null>(null);
-  const v = col.get(line);
+  const v = col.get(line, ctx);
   const name = `${label(col.labelKey)} ${rowLabel}`;
   const set = (x: unknown) => col.set && onChange(col.set(line, x));
   const lockedHere = (col.useReadOnly ?? noReadOnly)(line);
@@ -107,13 +107,19 @@ function Cell<L>({ col, line, editable, onChange, rowLabel }: { col: LinesDef<un
 function Td<L>({ col, line, children }: { col: LineColumn<L>; line: L; children: ReactNode }) {
   const mark = (col.useMark ?? noMark)(line);
   return (
-    <td data-col={col.id} data-num={col.widget === 'amount' || col.widget === 'money' || col.widget === 'number' || undefined} data-mark={mark ? 'warning' : undefined} title={mark ?? undefined}>
+    <td
+      data-col={col.id}
+      data-num={col.widget === 'amount' || col.widget === 'money' || col.widget === 'number' || undefined}
+      data-wrap={col.wrap ? '' : undefined}
+      data-mark={mark ? 'warning' : undefined}
+      title={mark ?? undefined}
+    >
       {children}
     </td>
   );
 }
 
-export function LinesEditor<D, L>({ def, draft, editable, onChange, error }: { def: LinesDef<D, L>; draft: D; editable: boolean; onChange: (d: D) => void; error?: string | undefined }) {
+export function LinesEditor<D, L>({ def, draft, editable, onChange, error, ctx }: { def: LinesDef<D, L>; draft: D; editable: boolean; onChange: (d: D) => void; error?: string | undefined; ctx?: FormContext }) {
   const { t } = useTranslation('views');
   const label = useLabel();
   const lines = def.get(draft);
@@ -174,7 +180,7 @@ export function LinesEditor<D, L>({ def, draft, editable, onChange, error }: { d
               <td className="o-lines__handle" />
               {columns.map((c) => (
                 <Td key={c.id} col={c} line={l}>
-                  <Cell col={c as never} line={l} editable={editable && !(def.lineReadOnly?.(l) ?? false)} onChange={(x) => replace(i, x as L)} rowLabel={String(i + 1)} />
+                  <Cell col={c as never} line={l} editable={editable && !(def.lineReadOnly?.(l) ?? false)} onChange={(x) => replace(i, x as L)} rowLabel={String(i + 1)} ctx={ctx} />
                 </Td>
               ))}
               <td className="o-lines__trash">

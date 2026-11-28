@@ -159,8 +159,10 @@ describe('logic', () => {
 
 describe('À vérifier', () => {
   it('lists the waiting checks oldest first, with type, bill summary, requester, age; unknown type kept', async () => {
-    renderAt('/a/verification/attente');
+    const { calls } = renderAt('/a/verification/attente');
     const rows = await waitingRows();
+    // GA-15: queue loads via checks.page, never duplicate checks.waiting
+    expect(calls('checks.waiting')).toHaveLength(0);
     expect(rows).toHaveLength(12);
     expect(rows[0]).toHaveTextContent('Informations légales de la société');
     expect(rows[0]).toHaveTextContent('10 jours');

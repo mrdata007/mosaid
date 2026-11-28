@@ -36,23 +36,24 @@ export interface SeededCompany {
 
 export async function seedCompany(t: TestDb, name: string): Promise<SeededCompany> {
   return t.asAdmin(async (q) => {
-    // Prices typed with VAT, the default before 0036 (the column exists from 0028 on). Set at insert
-    // time so the audit trail shows no company update.
-    const hasPricesFlag = await q<{ ok: boolean }>(
-      `SELECT EXISTS (SELECT 1 FROM information_schema.columns
-                       WHERE table_schema = 'public' AND table_name = 'companies' AND column_name = 'prices_include_vat') AS ok`,
+    // Prices typed with VAT, the default before 0036 (the column exists from 0028 on), and stock valued TTC,
+    // the default before 0727 (column from 0016): the pinned numbers of the db / api suites were written on
+    // that basis. Set at insert time so the audit trail shows no company update. A company created after
+    // 0727 values its stock HT (test/cost-basis-default.test.ts).
+    const columns = await q<{ c: string }>(
+      `SELECT column_name AS c FROM information_schema.columns
+        WHERE table_schema = 'public' AND table_name = 'companies'
+          AND column_name IN ('prices_include_vat', 'plan_tier', 'cost_basis')`,
     );
+    const has = (c: string) => columns.some((r) => r.c === c);
     // plans: test-seeded companies have 14 template roles and exercise all modules including Marchés.
-    const hasPlanTier = await q<{ ok: boolean }>(
-      `SELECT EXISTS (SELECT 1 FROM information_schema.columns
-                       WHERE table_schema = 'public' AND table_name = 'companies' AND column_name = 'plan_tier') AS ok`,
-    );
+    const extra = [
+      ...(has('prices_include_vat') ? [['prices_include_vat', 'true']] : []),
+      ...(has('prices_include_vat') && has('plan_tier') ? [['plan_tier', "'marches'"]] : []),
+      ...(has('cost_basis') ? [['cost_basis', "'ttc'"]] : []),
+    ];
     const company = await q<{ id: string }>(
-      hasPricesFlag[0]?.ok && hasPlanTier[0]?.ok
-        ? `INSERT INTO companies (name, prices_include_vat, plan_tier) VALUES ($1, true, 'marches') RETURNING id::text AS id`
-        : hasPricesFlag[0]?.ok
-          ? 'INSERT INTO companies (name, prices_include_vat) VALUES ($1, true) RETURNING id::text AS id'
-          : 'INSERT INTO companies (name) VALUES ($1) RETURNING id::text AS id',
+      `INSERT INTO companies (name${extra.map(([c]) => `, ${c}`).join('')}) VALUES ($1${extra.map(([, v]) => `, ${v}`).join('')}) RETURNING id::text AS id`,
       [name],
     );
     const companyId = company[0]?.id;

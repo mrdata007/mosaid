@@ -19,10 +19,15 @@ const loadSleeping = () => loadOps().then((m) => m.noticesOwnerNotActivated);
 type AdminRow = OpOutput<typeof noticesOwnerAdmins>[number];
 type SleepingRow = OpOutput<typeof noticesOwnerNotActivated>[number];
 
-const dayFmt = new Intl.DateTimeFormat('fr-MA', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Africa/Casablanca' });
-function day(iso: string): string {
+function day(iso: string, lang: string): string {
   const d = new Date(iso);
-  return Number.isNaN(d.getTime()) ? iso : dayFmt.format(d);
+  if (Number.isNaN(d.getTime())) return iso;
+  return new Intl.DateTimeFormat(lang === 'ar' ? 'ar-MA' : 'fr-MA', {
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+    timeZone: 'Africa/Casablanca',
+  }).format(d);
 }
 
 /** What the dismissal remembers (lib/prefs.ts, a screen preference): the list itself (ids), never names. */
@@ -32,12 +37,18 @@ const isString = (v: unknown): v is string => typeof v === 'string';
 const today = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Casablanca' }).format(new Date());
 
 function AdminsNotice() {
-  const { t } = useTranslation('shell');
+  const { t, i18n } = useTranslation('shell');
   const q = useLazyOp<typeof noticesOwnerAdmins>('notices.owner_admins', loadAdmins, {});
   const rows: AdminRow[] = q.data ?? [];
   const sig = signature(rows.map((r) => r.userId));
   const [dismissed, setDismissed] = useState(() => readPref(`owner.admins.hiddenOn`, '', isString));
   if (rows.length === 0 || dismissed === sig) return null;
+  const roleText = (r: AdminRow): string => {
+    const key = r.isOwner && r.roleName.toLowerCase() === 'owner' ? 'owner' : r.roleName.toLowerCase();
+    return i18n.exists(`owner.roleNames.${key}`, { ns: 'shell' })
+      ? t(`owner.roleNames.${key}` as 'owner.roleNames.owner')
+      : r.roleName;
+  };
   return (
     <section className="mo-owner-notice" aria-labelledby="mo-owner-admins">
       <h2 id="mo-owner-admins" className="mo-owner-notice__title">
@@ -46,7 +57,7 @@ function AdminsNotice() {
       <p className="mo-owner-notice__help">{t('owner.adminsHelp')}</p>
       <ul className="mo-owner-notice__list">
         {rows.map((r) => (
-          <li key={r.userId}>{t('owner.adminsRow', { name: r.displayName, role: r.roleName, date: day(r.since) })}</li>
+          <li key={r.userId}>{t('owner.adminsRow', { name: r.displayName, role: roleText(r), date: day(r.since, i18n.language) })}</li>
         ))}
       </ul>
       <button

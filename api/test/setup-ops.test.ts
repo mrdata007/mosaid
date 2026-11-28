@@ -681,6 +681,8 @@ const BODIES: Record<string, () => Promise<object>> = {
   // 0175: on -> no change (the pack stays on for the rest of the matrix)
   'company.set_construction_pack': async () => ({ on: true }),
   'company.set_invoice_number_format': async () => ({ format: '{kind_prefix}-{year}-{number:0000}' }),
+  // 0727: the seeded company is on 'ttc' (db/src/seed.ts): the same basis again changes nothing (or basis_locked).
+  'company.set_cost_basis': async () => ({ clientEventId: randomUUID(), basis: 'ttc' }),
   'payments.allocate': async () => ({ clientEventId: randomUUID(), paymentId: randomUUID(), documentId: randomUUID(), amountCentimes: 1 }),
   'supplier_payments.allocate': async () => ({ clientEventId: randomUUID(), paymentId: randomUUID(), documentId: randomUUID(), amountCentimes: 1 }),
   'payments.release_allocation': async () => ({ clientEventId: randomUUID(), allocationId: randomUUID() }),

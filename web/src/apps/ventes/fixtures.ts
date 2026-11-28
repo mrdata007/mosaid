@@ -22,7 +22,7 @@ import {
 import { fixture, type FixtureEntry } from '../../api/transport';
 import { customersServer, demoCustomers } from './clients.fixtures';
 import { unitsServer } from './configuration.fixtures';
-import { lineAmountOf } from './wholesale/pricing';
+import { documentTotalsOf, lineAmountOf } from './wholesale/pricing';
 
 type Row = OpOutput<typeof quotesList>['rows'][number];
 // (the form part below uses its own Quote / Line types)
@@ -149,28 +149,33 @@ export function salesServer(seed: Quote[] = [], customerRows = demoCustomers()):
   let next = 900;
   let number = 1000;
   let orders = 200;
-  const lineOf = (l: QuoteInputLine & { unitPriceCentimes: number }, i: number, inclusive: boolean): Line => {
-    // GA-09: the database's one rule (a Rem.% line is rounded once on qty x list x (1 - r)).
-    const amount = lineAmountOf(l.qty, l.unitPriceCentimes, l.listPriceCentimes, l.discountBp);
-    const ht = inclusive ? Math.round(amount * 10000 / (10000 + l.vatRateBp)) : amount;
-    const vat = inclusive ? amount - ht : Math.round((ht * l.vatRateBp) / 10000);
-    const item = DEMO_ITEMS.find((x) => x.id === l.itemId);
-    return {
-      position: i + 1,
-      itemId: l.itemId ?? null,
-      description: l.description ?? item?.name ?? '',
-      unitId: l.unitId ?? null,
-      qty: l.qty.toFixed(3),
-      unitPriceCentimes: l.unitPriceCentimes,
-      listPriceCentimes: l.listPriceCentimes ?? null,
-      discountBp: l.discountBp ?? null,
-      priceRuleId: l.priceRuleId ?? null,
-      priceSource: l.priceSource ?? 'manual',
-      vatRateBp: l.vatRateBp,
-      htCentimes: ht,
-      vatCentimes: vat,
-      ttcCentimes: ht + vat,
-    };
+  const linesOf = (inputLines: readonly (QuoteInputLine & { unitPriceCentimes: number })[], inclusive: boolean): Line[] => {
+    // GA-09 + W3-A4: line amount rounded once (qty x list x (1 - r)), then VAT rounded once per rate.
+    const rawAmounts = inputLines.map((l) => lineAmountOf(l.qty, l.unitPriceCentimes, l.listPriceCentimes, l.discountBp));
+    const doc = documentTotalsOf(
+      inputLines.map((l, i) => ({ amountCentimes: rawAmounts[i]!, vatRateBp: l.vatRateBp })),
+      inclusive,
+    );
+    return inputLines.map((l, i) => {
+      const a = doc.lines[i]!;
+      const item = DEMO_ITEMS.find((x) => x.id === l.itemId);
+      return {
+        position: i + 1,
+        itemId: l.itemId ?? null,
+        description: l.description ?? item?.name ?? '',
+        unitId: l.unitId ?? null,
+        qty: l.qty.toFixed(3),
+        unitPriceCentimes: l.unitPriceCentimes,
+        listPriceCentimes: l.listPriceCentimes ?? null,
+        discountBp: l.discountBp ?? null,
+        priceRuleId: l.priceRuleId ?? null,
+        priceSource: l.priceSource ?? 'manual',
+        vatRateBp: l.vatRateBp,
+        htCentimes: a.htCentimes,
+        vatCentimes: a.vatCentimes,
+        ttcCentimes: a.ttcCentimes,
+      };
+    });
   };
   const withTotals = (q: Quote): Quote => {
     const ht = q.lines.reduce((n, l) => n + l.htCentimes, 0);
@@ -209,7 +214,7 @@ export function salesServer(seed: Quote[] = [], customerRows = demoCustomers()):
           orderId: null,
           orderDisplayNumber: null,
           cancelledAt: null,
-          lines: i.lines.map((l, n) => lineOf(l, n, false)),
+          lines: linesOf(i.lines, false),
         }),
       );
       return { status: 200, body: { data: { id } } };
@@ -220,7 +225,7 @@ export function salesServer(seed: Quote[] = [], customerRows = demoCustomers()):
       if (!q) return notFound;
       if (q.status !== 'draft') return conflict;
       if (i.lines && !i.lines.every(hasUnitPrice)) return { status: 400, body: { code: 'price_required' } };
-      quotes.set(q.id, withTotals({ ...q, validUntil: i.validUntil ?? null, lines: i.lines?.map((l, n) => lineOf(l, n, q.pricesIncludeVat)) ?? q.lines }));
+      quotes.set(q.id, withTotals({ ...q, validUntil: i.validUntil ?? null, lines: i.lines ? linesOf(i.lines, q.pricesIncludeVat) : q.lines }));
       return { status: 200, body: { data: { ok: true } } };
     } },
     { op: quotesSend, answer: (input) => {

@@ -5,8 +5,13 @@
 // the PIN (step-up) and only the owner may change them (me.company.isOwner; the database refuses anyone else):
 // everybody else sees them disabled with a plain note. The VAT rates box here is read only; the Taxes list below
 // adds / renames / (de)activates them (vat.save_rate, company.edit, PIN).
+// 0727 (GA-01 phase 1): "TVA sur les achats", the owner's answer to "Votre société récupère-t-elle la TVA sur ses
+// achats ?" (company.set_cost_basis, owner + PIN): Oui = stock and costs without VAT ('ht'), Non = with VAT ('ttc').
+// Editable until the first stock movement; then drawn read only with a line saying a later switch is a separate
+// tool. Warnings under it: a 'ttc' company that charges VAT on its sales (owner only), a deduction prorata below
+// 100 % (its non-recoverable part is not in the stock cost yet).
 // Every other box of C-60 is a stub of the replica build (no such setting in the database).
-import { companySetInvoiceNumberFormat, companySetInvoicingLive, meCompany, vatRates, type OpOutput } from '@erp/contract';
+import { companySetCostBasis, companySetInvoiceNumberFormat, companySetInvoicingLive, meCompany, vatRates, type OpOutput } from '@erp/contract';
 import { useTranslation } from 'react-i18next';
 import { useOp } from '../../api/query';
 import { i18n } from '../../i18n';
@@ -31,6 +36,28 @@ type BlockedKey =
   | 'parametres.blocked.mentionsUnverified'
   | 'parametres.blocked.openCheck'
   | 'parametres.blocked.openCompany';
+
+type Company = OpOutput<typeof meCompany>;
+
+/**
+ * The "TVA sur les achats" box can no longer change once the ledger was switched on (live or paused:
+ * ledger_live_basis) or the company has a stock movement (basis_locked). The ledger reason first.
+ */
+export function costBasisBlock(c: Company | undefined, t: (key: 'parametres.costBasis.locked' | 'parametres.costBasis.ledger') => string): SettingBlock | undefined {
+  if (c?.costBasisStatus.ledgerLive) return { message: t('parametres.costBasis.ledger') };
+  return c?.costBasisStatus.locked ? { message: t('parametres.costBasis.locked') } : undefined;
+}
+
+type CostBasisNoteKey = 'parametres.costBasis.ttcWithVat' | 'parametres.costBasis.prorata';
+
+/** Plain warnings under the box: TTC while charging VAT (owner only, the one who can act), prorata below 100 %. */
+export function costBasisNotes(c: Company | undefined, t: (key: CostBasisNoteKey) => string): string[] {
+  if (!c) return [];
+  const out: string[] = [];
+  if (c.isOwner && c.costBasis === 'ttc' && c.costBasisStatus.vatOnSales) out.push(t('parametres.costBasis.ttcWithVat'));
+  if (c.costBasisStatus.vatProrataBp < 10000) out.push(t('parametres.costBasis.prorata'));
+  return out;
+}
 
 function invoicingBlock(c: OpOutput<typeof meCompany> | undefined, open: (path: string | null) => string | null, t: (key: BlockedKey) => string): SettingBlock | undefined {
   if (!c || c.invoicingLive || !c.invoicingStatus) return undefined;
@@ -75,6 +102,24 @@ export const PARAMETRES: SettingsDef = {
         stub('amountInWords', true),
       ],
     },
+    {
+      id: 'purchaseVat',
+      labelKey: s('sections.purchaseVat'),
+      boxes: [
+        {
+          id: 'costBasis',
+          labelKey: s('boxes.costBasis'),
+          descKey: s('desc.costBasis'),
+          input: 'costBasis',
+          options: [
+            { value: 'ht', labelKey: s('costBasis.yes') },
+            { value: 'ttc', labelKey: s('costBasis.no') },
+          ],
+          checkbox: false,
+          ownerOnly: true,
+        },
+      ],
+    },
     { id: 'vendorPayments', labelKey: s('sections.vendorPayments'), boxes: [stub('cheques')] },
   ],
   live: {
@@ -85,11 +130,13 @@ export const PARAMETRES: SettingsDef = {
       const rates = useOp(vatRates, {});
       const open = useOpenable();
       const invBlock = invoicingBlock(q.data, open, t);
+      const basisBlock = costBasisBlock(q.data, t);
       return {
         data: q.data ? { invoicingLive: q.data.invoicingLive } : undefined,
-        strings: q.data ? { numberFormat: q.data.invoiceNumberFormat } : undefined,
+        strings: q.data ? { numberFormat: q.data.invoiceNumberFormat, costBasis: q.data.costBasis } : undefined,
         texts: rates.data ? { vatRates: vatRatesText(rates.data) } : undefined,
-        blocked: invBlock ? { invoicingLive: invBlock } : undefined,
+        blocked: invBlock || basisBlock ? { invoicingLive: invBlock, costBasis: basisBlock } : undefined,
+        notes: { costBasis: costBasisNotes(q.data, t) },
         isOwner: q.data?.isOwner ?? false,
         isPending: q.isPending || rates.isPending,
         error: q.error ?? rates.error,
@@ -99,17 +146,21 @@ export const PARAMETRES: SettingsDef = {
         },
       };
     },
-    // One switch per save (each its own op and PIN): two together could leave a half save (the format kept,
-    // invoicing refused). Both changed -> nothing is sent and the screen says to save them one at a time
-    // (the format first: it is locked once invoicing is live).
+    // One owner setting per save (each its own op and PIN): two together could leave a half save (the format
+    // kept, invoicing refused). Two or more changed -> nothing is sent and the screen says to save them one at a
+    // time (the format first: it is locked once invoicing is live).
     async save(client, changed, changedStrings) {
       const format = changedStrings.numberFormat;
       const live = changed.invoicingLive;
-      if (format !== undefined && live !== undefined) throw new Error(ONE_AT_A_TIME);
+      const basis = changedStrings.costBasis;
+      if ([format, live, basis].filter((v) => v !== undefined).length > 1) throw new Error(ONE_AT_A_TIME);
       if (format !== undefined) await client.callOp(companySetInvoiceNumberFormat, { format: format.trim() });
       if (live !== undefined) await client.callOp(companySetInvoicingLive, { on: live });
+      if (basis === 'ht' || basis === 'ttc') await client.callOp(companySetCostBasis, { clientEventId: crypto.randomUUID(), basis });
     },
     errorKeys: {
+      basis_locked: s('errors.basis_locked'),
+      ledger_live_basis: s('errors.ledger_live_basis'),
       format_locked: s('errors.format_locked'),
       invalid_event: s('errors.invalid_event'),
       invalid_input: s('errors.invalid_event'),

@@ -335,13 +335,13 @@ describe('Accueil page', () => {
     expect(input(activitiesMySummary.name)).toEqual({});
   });
 
-  it('S7: 200 sheets (the cap) read "200+"; an expired paper turns the tile red', async () => {
+  it('S7 & GA-15: 200 sheets (the cap) read "200+"; an expired paper turns the tile red with a single drive_documents.list call', async () => {
     const { inputs } = renderAt('/a/accueil/accueil', ['attendance.approve', 'attendance.draft', 'drive.view'], [], { sheets: 200, papers: 5, papersExpired: 2 });
     await tileIds();
     expect(tile('attendance').querySelector('.o-accueil__big')?.textContent).toBe('200+');
     expect(tile('papers').querySelector('.o-accueil__big')?.textContent).toBe('5');
     expect(tile('papers').querySelector('.o-accueil__big[data-danger]')).not.toBeNull();
-    expect(inputs(driveDocumentsList.name).map((i) => i.filters)).toEqual(expect.arrayContaining([['expiring', 'expired'], ['expired']]));
+    expect(inputs(driveDocumentsList.name).map((i) => i.filters)).toEqual([['expiring', 'expired']]);
   });
 
   it('S7: a failed reminder count leaves its tile out with the Réessayer line', async () => {

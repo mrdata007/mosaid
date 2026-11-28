@@ -8,6 +8,7 @@ export {
   type EinvoiceLine,
   type EinvoicePartyLegal,
   type EinvoiceVatTotal,
+  type VatRoundingWarning,
 } from './types.js';
-export { bpToPercent, centimesToDecimal, escapeXml, invoiceToUbl } from './ubl.js';
+export { bpToPercent, centimesToDecimal, checkVatRounding, escapeXml, invoiceToUbl, roundRateVat } from './ubl.js';
 export { validatedInvoiceToUbl } from './validate.js';
