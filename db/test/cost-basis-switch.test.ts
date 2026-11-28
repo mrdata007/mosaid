@@ -7,6 +7,10 @@ import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { seedCatalog, seedCompany, seedPartners, type Role, type SeededCatalog, type SeededCompany, type SeededPartners } from '../src/seed.js';
 import { createTestDb, type TestDb, type UserCtx } from '../src/testing.js';
+import { useSeedCostBasis as useSeedBasisForSwitch } from '../src/seed.js';
+
+// The TTC -> HT switch needs an outside-VAT (ttc) company to start from; seeds are ht since S4 (#85).
+useSeedBasisForSwitch('ttc');
 
 let t: TestDb;
 
