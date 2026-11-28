@@ -213,7 +213,7 @@ describe('0746 multi-line internal transfers', () => {
     ).rejects.toThrow('insufficient_stock');
     expect(Number(await levelOf(t, items[0]!.id, L.cat.warehouse, null))).toBe(before0);
 
-    // Tracked item missing batch -> batch_required (atomic rollback).
+    // Tracked item without a lot: FEFO picks one since 0755; only a short stock is refused (atomic rollback).
     await expect(
       val(L.as('office'), 'SELECT app.transfer_stock_batch_once($1, $2, $3, $4::jsonb, NULL)::text AS v', [
         crypto.randomUUID(),
@@ -221,10 +221,10 @@ describe('0746 multi-line internal transfers', () => {
         dest,
         JSON.stringify([
           { item_id: items[0]!.id, batch_id: null, qty_base: 1 },
-          { item_id: items[4]!.id, batch_id: null, qty_base: 1 },
+          { item_id: items[4]!.id, batch_id: null, qty_base: 999 },
         ]),
       ]),
-    ).rejects.toThrow('batch_required');
+    ).rejects.toThrow('insufficient_stock');
     expect(Number(await levelOf(t, items[0]!.id, L.cat.warehouse, null))).toBe(before0);
 
     // Damaged destination refused (must use stock.scrap).
