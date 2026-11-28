@@ -157,6 +157,8 @@ CREATE TABLE public.finance_alerts (
   UNIQUE (company_id, id),
   UNIQUE (company_id, rule, dedupe_key)
 );
+ALTER TABLE public.finance_alerts ADD CONSTRAINT finance_alerts_project_fk
+  FOREIGN KEY (company_id, project_id) REFERENCES public.projects (company_id, id);
 CREATE INDEX finance_alerts_company_status_idx ON public.finance_alerts (company_id, status, detected_day DESC, created_at DESC);
 CREATE INDEX finance_alerts_company_rule_idx ON public.finance_alerts (company_id, rule, detected_day DESC);
 
@@ -202,7 +204,7 @@ BEGIN
   ] LOOP
     EXECUTE format('ALTER TABLE public.%I OWNER TO app_owner', t);
     EXECUTE format('ALTER TABLE public.%I ENABLE ROW LEVEL SECURITY', t);
-    EXECUTE format('CREATE POLICY %I ON public.%I FOR SELECT TO app_user USING (false)', t || '_no_direct', t);
+    EXECUTE format('CREATE POLICY %I ON public.%I FOR SELECT TO app_user USING (company_id = (SELECT app.current_company_id()) AND false)', t || '_no_direct', t);
     EXECUTE format('REVOKE ALL ON public.%I FROM PUBLIC, app_user, app_auth, app_staff', t);
   END LOOP;
 END $$;
