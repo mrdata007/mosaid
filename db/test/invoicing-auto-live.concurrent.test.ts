@@ -52,10 +52,12 @@ describe.skipIf(!url)('approval racing a new save of the legal details (real Pos
       expect([approve, save].some((m) => /deadlock/i.test(m))).toBe(false);
       const row = (await t.asAdmin((q) => q<{ live: boolean; rev: number }>(
         `SELECT c.invoicing_live AS live, d.legal_rev AS rev FROM companies c JOIN company_legal_details d ON d.company_id = c.id WHERE c.id = $1`, [c.co.companyId])))[0]!;
-      const approvedRev = (await t.asAdmin((q) => q<{ rev: number | null }>(
-        `SELECT max(subject_rev) AS rev FROM text_checks WHERE company_id = $1 AND subject_type = 'company_legal' AND status = 'approved'`, [c.co.companyId])))[0]!.rev;
-      // live only if the approved revision is the current one
-      if (row.live) expect(approvedRev).toBe(row.rev);
+      // Live is legitimate only through THIS round's check being approved while it was still current (under the
+      // legal row lock). If the owner's save had won the race, the check would be 'superseded' and could not be
+      // approved. A save that lands after the approval re-opens the check and blocks posting (existing rule): fine.
+      const decided = (await t.asAdmin((q) => q<{ status: string }>(`SELECT status::text AS status FROM text_checks WHERE id = $1`, [check])))[0]!;
+      if (row.live) expect(decided.status).toBe('approved');
+      if (decided.status !== 'approved') expect(row.live).toBe(false);
     }
   });
 });
