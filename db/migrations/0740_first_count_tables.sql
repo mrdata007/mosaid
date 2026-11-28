@@ -25,6 +25,9 @@ CREATE TABLE public.stock_count_line_costs (
   unit_cost_centimes bigint NOT NULL CHECK (unit_cost_centimes BETWEEN 0 AND 1000000000000),
   -- 'import': the Odoo / catalogue cost put in at the start; 'typed': changed on the sheet by a costs.view user.
   source             text NOT NULL CHECK (source IN ('import', 'typed')),
+  -- The company's cost basis when the cost was put in (prefill or typed). The post refuses a counted first-count
+  -- line whose basis is no longer the company's (the owner switched HT/TTC mid-count): the cost must be retyped.
+  basis              app.cost_basis NOT NULL,
   PRIMARY KEY (company_id, line_id),
   FOREIGN KEY (company_id, count_id) REFERENCES public.stock_counts (company_id, id),
   FOREIGN KEY (company_id, line_id) REFERENCES public.stock_count_lines (company_id, id) ON DELETE CASCADE

@@ -364,6 +364,7 @@
     "supplier_return_link_invalid": "Ce retour ne correspond pas à cet avoir (fournisseur, article ou quantité).",
     "supplier_return_link_required": "Plusieurs retours fournisseur peuvent correspondre : choisissez le retour lié (Retours liés) avant de confirmer.",
     "first_count_costs_unchecked": "Un responsable doit vérifier les coûts avant de valider.",
+    "first_count_costs_basis_changed": "La TVA de l'entreprise a changé pendant le comptage : retapez les coûts des lignes « Coût à vérifier ».",
     "first_count_value_too_large": "Quantité x coût trop grand : vérifiez la quantité ou le coût de la ligne.",
     "over_receipt_unconfirmed": "Plus que ce qui reste à recevoir sur la commande : confirmez la quantité avant de valider."
   },

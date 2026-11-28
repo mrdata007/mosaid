@@ -97,7 +97,7 @@ CREATE FUNCTION app.tg_company_legal_auto_live() RETURNS trigger
     IF v_rev IS NULL OR NEW.subject_rev IS DISTINCT FROM v_rev THEN
       RETURN NULL;
     END IF;
-    SELECT * INTO co FROM public.companies x WHERE x.id = NEW.company_id FOR UPDATE;
+    SELECT * INTO co FROM public.companies x WHERE x.id = NEW.company_id FOR NO KEY UPDATE;
     IF co.invoicing_live OR co.invoicing_switched_off_at IS NOT NULL THEN
       RETURN NULL;
     END IF;

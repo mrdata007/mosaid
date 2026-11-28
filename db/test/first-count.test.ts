@@ -276,6 +276,32 @@ describe('review fixes (S1, S2, N2, N3, N6)', () => {
     await expect(save(owner(), c, [{ line_id: l.id, counted_qty_base: 5000 }])).rejects.toThrow('first_count_value_too_large');
     await cancel(owner(), c);
   });
+
+  it('Fable #72: a cost put in under the other basis (HT/TTC switched mid-count) is flagged and never posted until retyped', async () => {
+    const it3 = await importedItem(T, 'TTC-003', 'Banc', 'Bancs', 1000);
+    const c = await startArea(T.as('owner'), T.cat.warehouse, { category: 'Bancs' });
+    const l = (await sheet(T.as('owner'), c)).lines.find((x) => x.itemId === it3)!;
+    // typed as TTC (120,00) and counted: clear on the 'ttc' company
+    await save(T.as('owner'), c, [{ line_id: l.id, unit_cost_centimes: 12000, counted_qty_base: 1 }]);
+    expect((await sheet(T.as('owner'), c)).lines.find((x) => x.id === l.id)!.costFlagged).toBe(false);
+    // the owner then answers "récupère la TVA": the company is 'ht' (set directly: the seed holds movements)
+    await admin(`UPDATE companies SET cost_basis = 'ht' WHERE id = $1`, [T.co.companyId]);
+    try {
+      const after = await sheet(T.as('owner'), c);
+      expect(after.lines.find((x) => x.id === l.id)!.costFlagged).toBe(true);
+      expect(after.summary).toMatchObject({ flaggedCounted: 1 });
+      // nobody can validate it, not even the owner with costs.view: the TTC figure would open as HT
+      await expect(post(T.as('owner'), c)).rejects.toThrow('first_count_costs_basis_changed');
+      expect(await movesOf(it3)).toEqual([]);
+      // retyped under the new basis: clear, and the post opens at the HT figure
+      await save(T.as('owner'), c, [{ line_id: l.id, unit_cost_centimes: 10000 }]);
+      expect((await sheet(T.as('owner'), c)).lines.find((x) => x.id === l.id)!.costFlagged).toBe(false);
+      await post(T.as('owner'), c);
+      expect((await movesOf(it3))[0]).toMatchObject({ type: 'opening', value: '10000' });
+    } finally {
+      await admin(`UPDATE companies SET cost_basis = 'ttc' WHERE id = $1`, [T.co.companyId]);
+    }
+  });
 });
 
 describe('reads', () => {

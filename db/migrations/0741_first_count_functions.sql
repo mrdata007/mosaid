@@ -134,8 +134,9 @@ CREATE FUNCTION app._stock_count_prefill_costs(p_company uuid, p_count_id uuid, 
   AS $$
   BEGIN
     -- One pass (the same rule as app._item_import_cost: the catalogue cost, else the latest Odoo cost).
-    INSERT INTO public.stock_count_line_costs (company_id, count_id, line_id, unit_cost_centimes, source)
-    SELECT p_company, p_count_id, l.id, coalesce(cc.cost_centimes, ir.cost), 'import'
+    INSERT INTO public.stock_count_line_costs (company_id, count_id, line_id, unit_cost_centimes, source, basis)
+    SELECT p_company, p_count_id, l.id, coalesce(cc.cost_centimes, ir.cost), 'import',
+           (SELECT co.cost_basis FROM public.companies co WHERE co.id = p_company)
       FROM public.stock_count_lines l
       LEFT JOIN public.item_catalog_costs cc ON cc.company_id = p_company AND cc.item_id = l.item_id
       -- one index probe per line (import_refs_target_idx): the plan never depends on fresh, unanalysed lines
@@ -447,10 +448,10 @@ CREATE OR REPLACE FUNCTION app.stock_count_save_lines(p_count_id uuid, p_lines j
         IF NOT v_first THEN
           RAISE EXCEPTION 'invalid_event';
         END IF;
-        INSERT INTO public.stock_count_line_costs AS k (company_id, count_id, line_id, unit_cost_centimes, source)
-        VALUES (c, s.id, ln.id, v_cost, 'typed')
-        ON CONFLICT (company_id, line_id) DO UPDATE SET unit_cost_centimes = excluded.unit_cost_centimes, source = 'typed'
-          WHERE k.unit_cost_centimes IS DISTINCT FROM excluded.unit_cost_centimes OR k.source <> 'typed';
+        INSERT INTO public.stock_count_line_costs AS k (company_id, count_id, line_id, unit_cost_centimes, source, basis)
+        VALUES (c, s.id, ln.id, v_cost, 'typed', v_basis)
+        ON CONFLICT (company_id, line_id) DO UPDATE SET unit_cost_centimes = excluded.unit_cost_centimes, source = 'typed', basis = excluded.basis
+          WHERE k.unit_cost_centimes IS DISTINCT FROM excluded.unit_cost_centimes OR k.source <> 'typed' OR k.basis <> excluded.basis;
       END IF;
 
       UPDATE public.stock_count_lines x SET
@@ -463,7 +464,7 @@ CREATE OR REPLACE FUNCTION app.stock_count_save_lines(p_count_id uuid, p_lines j
         cost_flagged = CASE
           WHEN NOT v_first THEN false
           WHEN e ? 'unit_cost_centimes' THEN false
-          WHEN EXISTS (SELECT 1 FROM public.stock_count_line_costs k WHERE k.company_id = c AND k.line_id = x.id AND k.source = 'typed') THEN false
+          WHEN EXISTS (SELECT 1 FROM public.stock_count_line_costs k WHERE k.company_id = c AND k.line_id = x.id AND k.source = 'typed' AND k.basis = v_basis) THEN false
           WHEN e ? 'counted_qty_base' AND NOT v_costs THEN true
           WHEN e ? 'counted_qty_base' THEN NOT EXISTS (SELECT 1 FROM public.stock_count_line_costs k WHERE k.company_id = c AND k.line_id = x.id)
                                            OR v_basis = 'ttc'
@@ -556,6 +557,15 @@ CREATE OR REPLACE FUNCTION app.stock_count_post_once(p_event uuid, p_count_id uu
     v_year := extract(year FROM app.today())::integer;
     v_number := app.next_document_number(c, 'stock_count', v_year);
     PERFORM 1 FROM public.companies x WHERE x.id = c FOR SHARE;
+    -- Fable #72: a cost put in under the other basis (HT/TTC switched mid-count) is never posted, whoever validates:
+    -- under the company row lock the basis cannot change until the post commits.
+    IF EXISTS (SELECT 1 FROM public.stock_count_lines x
+                 JOIN public.stock_count_line_costs k ON k.company_id = x.company_id AND k.line_id = x.id
+                WHERE x.count_id = s.id AND x.counted_qty_base IS NOT NULL
+                  AND k.basis <> (SELECT co.cost_basis FROM public.companies co WHERE co.id = c)
+                  AND NOT EXISTS (SELECT 1 FROM public.stock_movements m WHERE m.company_id = c AND m.item_id = x.item_id)) THEN
+      RAISE EXCEPTION 'first_count_costs_basis_changed';
+    END IF;
     PERFORM app._lock_stock_rows_nowait(c, s.location_id,
       ARRAY(SELECT x.item_id FROM public.stock_count_lines x WHERE x.count_id = s.id AND x.counted_qty_base IS NOT NULL
              ORDER BY x.item_id, x.batch_id NULLS FIRST),
@@ -640,7 +650,9 @@ CREATE FUNCTION app._stock_count_line_rows(p_company uuid, p_count_id uuid, p_st
              'unitCostCentimes', CASE WHEN p_costs AND y.first_count THEN y.unit_cost END,
              'costFlagged', y.first_count AND y.flagged)
       FROM (SELECT l.id, l.item_id, i.code, i.name, i.search_code, i.search_name, u.code AS unit_code, i.tracks_batches, l.batch_id, b.batch_number, b.expiry_date,
-                   l.expected_qty_base, l.counted_qty_base, l.reason, l.note, l.added, l.stale, l.movement_id, l.cost_flagged AS flagged,
+                   l.expected_qty_base, l.counted_qty_base, l.reason, l.note, l.added, l.stale, l.movement_id,
+                   -- flagged too: a draft line whose cost was put in under the other basis (retype it)
+                   (l.cost_flagged OR (p_status <> 'posted' AND coalesce(k.basis <> (SELECT co.cost_basis FROM public.companies co WHERE co.id = p_company), false))) AS flagged,
                    m.value_centimes, k.unit_cost_centimes AS unit_cost,
                    l.counted_qty_base IS NOT NULL AS counted,
                    l.counted_qty_base IS NOT NULL AND l.counted_qty_base <> l.expected_qty_base AS differs,

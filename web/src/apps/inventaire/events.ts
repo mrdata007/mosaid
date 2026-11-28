@@ -100,6 +100,7 @@ export const STOCK_CODES = [
   'supplier_return_link_required',
   // 0741 first count: flagged costs need a costs.view validator; an opening too large to store
   'first_count_costs_unchecked',
+  'first_count_costs_basis_changed',
   'first_count_value_too_large',
   'over_receipt_unconfirmed',
 ] as const;
