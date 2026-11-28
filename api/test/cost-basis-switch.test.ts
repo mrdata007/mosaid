@@ -76,7 +76,8 @@ beforeAll(async () => {
   // 20 SCREW @ 22000 TTC (2000 VAT, 10%)
   await postMove(catA.screw, 'receipt', 20, 22000, 2000, null, `${today}T08:30:00Z`);
 
-  // Extra items for Blocker 3 coverage: one opening with VAT 0 (20% catalog rate -> estimated) and one without rate (-> uncovered)
+  // Extra items for Blocker 3 + round-2 fix #2 coverage:
+  // EST-1 has a 20% purchase rate (sent PO) -> estimated; UNC-1 has ONLY a sale VAT rate (no purchase history) -> uncovered.
   const [estItem] = await t.asAdmin((q) =>
     q<{ id: string }>(
       `INSERT INTO items (company_id, code, name, photo_path, base_unit_id) VALUES ($1, 'EST-1', 'Stock estimé', 'test/e.jpg', $2) RETURNING id::text AS id`,
@@ -89,8 +90,17 @@ beforeAll(async () => {
       [A.companyId, catA.piece],
     ),
   );
+  const estPo = (
+    await t.asUser(ctx(A, 'admin'), (q) =>
+      q<{ id: string }>('SELECT app.create_purchase_order($1, $2::jsonb)::text AS id', [
+        pA.supplier,
+        JSON.stringify([{ item_id: estItem!.id, unit_id: catA.piece, qty: 1, line_total_centimes: 12000, vat_centimes: 2000 }]),
+      ]),
+    )
+  )[0]!.id;
+  await t.asUser(ctx(A, 'admin'), (q) => q('SELECT app.send_purchase_order($1)', [estPo]));
   await t.asUser(ctx(A, 'owner'), (q) =>
-    q('SELECT app.save_item($1::jsonb)', [JSON.stringify({ id: estItem!.id, sale_price_centimes: 2000, sale_vat_rate_bp: 2000 })]),
+    q('SELECT app.save_item($1::jsonb)', [JSON.stringify({ id: uncItem!.id, sale_price_centimes: 2000, sale_vat_rate_bp: 2000 })]),
   );
   await postMove(estItem!.id, 'opening', 10, 12000, 0, null, `${today}T08:40:00Z`);
   await postMove(uncItem!.id, 'opening', 5, 5000, 0, null, `${today}T08:45:00Z`);

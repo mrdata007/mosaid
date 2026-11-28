@@ -250,12 +250,11 @@ CREATE FUNCTION app._observed_vat_rate_bp(p_company uuid, p_value_centimes bigin
   END
   $$;
 
--- Best known VAT rate in basis points for estimating stock with no VAT info (Blocker 3):
--- 1) latest confirmed supplier invoice line for the item;
--- 2) latest sent/closed purchase order line with an explicit rate or VAT;
--- 3) latest non-reversed receipt movement with VAT > 0;
--- 4) item catalog VAT rate (item_sale_prices, then item_default_sale_vat);
--- 5) NULL -> item's no-VAT portion is left untouched and reported as "non couvert".
+-- Best known purchase VAT rate in basis points for estimating stock with no VAT info (Blocker 3 + round-2 fix #2):
+-- 1) latest confirmed supplier invoice line for the item (0 % included);
+-- 2) latest sent/closed purchase order line for the item (0 % included);
+-- 3) latest non-reversed receipt movement for the item whatever its VAT (VAT 0 -> rate 0 %);
+-- 4) NULL -> no purchase rate (no sale-VAT fallback), so the no-VAT portion is left untouched ("non couvert").
 CREATE FUNCTION app._item_purchase_vat_rate_bp(p_company uuid, p_item_id uuid) RETURNS integer
   LANGUAGE plpgsql STABLE SECURITY DEFINER
   SET search_path = app, public, pg_temp
@@ -271,7 +270,7 @@ CREATE FUNCTION app._item_purchase_vat_rate_bp(p_company uuid, p_item_id uuid) R
        AND l.item_id = p_item_id
        AND s.status = 'confirmed'
        AND s.kind = 'invoice'
-       AND (l.vat_rate_bp IS NOT NULL OR coalesce(l.vat_centimes, 0) > 0)
+       AND (l.vat_rate_bp IS NOT NULL OR (l.line_total_centimes IS NOT NULL AND l.vat_centimes IS NOT NULL))
      ORDER BY s.invoice_date DESC NULLS LAST, s.decided_at DESC NULLS LAST, l.id DESC
      LIMIT 1;
     IF v_rate IS NOT NULL THEN
@@ -285,7 +284,6 @@ CREATE FUNCTION app._item_purchase_vat_rate_bp(p_company uuid, p_item_id uuid) R
      WHERE l.company_id = p_company
        AND l.item_id = p_item_id
        AND po.status IN ('sent', 'closed')
-       AND (l.vat_rate_bp IS NOT NULL OR l.vat_centimes > 0)
      ORDER BY po.order_date DESC NULLS LAST, po.created_at DESC, l.id DESC
      LIMIT 1;
     IF v_rate IS NOT NULL THEN
@@ -299,27 +297,12 @@ CREATE FUNCTION app._item_purchase_vat_rate_bp(p_company uuid, p_item_id uuid) R
        AND m.item_id = p_item_id
        AND m.movement_type = 'receipt'
        AND m.qty_base > 0
-       AND m.vat_centimes > 0
        AND NOT EXISTS (
          SELECT 1 FROM public.stock_movements rev
           WHERE rev.company_id = m.company_id AND rev.reverses_id = m.id
        )
      ORDER BY m.occurred_at DESC, m.seq DESC
      LIMIT 1;
-    IF v_rate IS NOT NULL THEN
-      RETURN v_rate;
-    END IF;
-
-    SELECT sp.vat_rate_bp INTO v_rate
-      FROM public.item_sale_prices sp
-     WHERE sp.company_id = p_company AND sp.item_id = p_item_id;
-    IF v_rate IS NOT NULL THEN
-      RETURN v_rate;
-    END IF;
-
-    SELECT dv.rate_bp INTO v_rate
-      FROM public.item_default_sale_vat dv
-     WHERE dv.company_id = p_company AND dv.item_id = p_item_id;
     RETURN v_rate;
   END
   $$;
@@ -1094,9 +1077,12 @@ CREATE FUNCTION app.cost_basis_switch_latest() RETURNS jsonb
 
 -- Restated from 0020_stock_corrections.sql:254.
 -- A movement written before a TTC -> HT switch is reversed on the post-switch HT basis:
---   - receipt / opening: value_centimes minus that movement's vat_removed_centimes in cost_basis_switch_lines;
---   - any other movement: value_centimes * (item valueAfter / item valueBefore) from the switch report,
---     rounded half away from zero once.
+--   - receipt (any VAT) or opening with vat_centimes > 0: value_centimes - vat_centimes (its own VAT,
+--     whether or not the switch attributed all, part, or none of it);
+--   - VAT-0 opening and any other movement: value_centimes * (item valueAfter / item valueBefore) from the
+--     switch report, rounded half away from zero once; if the item had zero stock at the switch (absent from
+--     the report), remove VAT at app._item_purchase_vat_rate_bp (value * rate / (1 + rate), rounded once),
+--     or keep the original value when the item has no purchase rate.
 CREATE OR REPLACE FUNCTION app._reverse_stock_movement(p_movement_id uuid, p_reason text, p_source_type text, p_source_id uuid)
   RETURNS uuid
   LANGUAGE plpgsql VOLATILE
@@ -1113,9 +1099,9 @@ CREATE OR REPLACE FUNCTION app._reverse_stock_movement(p_movement_id uuid, p_rea
     v_rev_value     bigint;
     v_switch_id     uuid;
     v_switch_report jsonb;
-    v_vat_removed   bigint;
     v_item_before   bigint;
     v_item_after    bigint;
+    v_rate_bp       integer;
     v_id            uuid;
   BEGIN
     v_company := app.current_company_id();
@@ -1149,13 +1135,8 @@ CREATE OR REPLACE FUNCTION app._reverse_stock_movement(p_movement_id uuid, p_rea
      ORDER BY s.switched_at ASC
      LIMIT 1;
     IF v_switch_id IS NOT NULL THEN
-      IF m.movement_type IN ('receipt', 'opening') THEN
-        SELECT coalesce(sum(l.vat_removed_centimes), 0)::bigint INTO v_vat_removed
-          FROM public.cost_basis_switch_lines l
-         WHERE l.company_id = v_company
-           AND l.switch_id = v_switch_id
-           AND l.stock_movement_id = m.id;
-        v_rev_value := m.value_centimes - v_vat_removed;
+      IF m.movement_type = 'receipt' OR (m.movement_type = 'opening' AND m.vat_centimes > 0) THEN
+        v_rev_value := m.value_centimes - m.vat_centimes;
       ELSE
         SELECT (e ->> 'valueBeforeCentimes')::bigint, (e ->> 'valueAfterCentimes')::bigint
           INTO v_item_before, v_item_after
@@ -1164,6 +1145,11 @@ CREATE OR REPLACE FUNCTION app._reverse_stock_movement(p_movement_id uuid, p_rea
          LIMIT 1;
         IF v_item_before IS NOT NULL AND v_item_before > 0 THEN
           v_rev_value := round(m.value_centimes::numeric * v_item_after / v_item_before)::bigint;
+        ELSE
+          v_rate_bp := app._item_purchase_vat_rate_bp(v_company, m.item_id);
+          IF v_rate_bp IS NOT NULL AND v_rate_bp > 0 THEN
+            v_rev_value := m.value_centimes - round(m.value_centimes::numeric * v_rate_bp / (10000 + v_rate_bp))::bigint;
+          END IF;
         END IF;
       END IF;
     END IF;

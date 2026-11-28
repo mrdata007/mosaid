@@ -149,14 +149,14 @@ async function postMove(
   who: UserCtx,
   itemId: string,
   locId: string,
-  type: 'opening' | 'receipt' | 'issue_production' | 'production_output' | 'customer_return' | 'adjustment',
+  type: 'opening' | 'receipt' | 'issue_production' | 'production_output' | 'customer_return' | 'adjustment' | 'delivery',
   qty: number,
   value: number | null,
   vat = 0,
   projectId: string | null = null,
   occurredAt?: string,
 ): Promise<string> {
-  if (type === 'production_output' || type === 'customer_return') {
+  if (type === 'production_output' || type === 'customer_return' || type === 'delivery') {
     const rows = await t.asAdmin(async (q) => {
       await q('SET LOCAL ROLE app_owner');
       await q(`SELECT set_config('app.company_id', $1, true), set_config('app.user_id', $2, true)`, [who.companyId, who.userId]);
@@ -876,12 +876,84 @@ describe('0728: reversing pre-switch movements after the switch (Fable blocker #
     const revScrewVal = (await t.asAdmin((q) => q<{ v: string }>('SELECT value_centimes::text AS v FROM stock_movements WHERE id = $1', [revScrew])))[0]!.v;
     expect(revScrewVal).toBe('3');
   });
+
+  it('reverses an unattributed and a partly attributed pre-switch receipt at value - own VAT (round-2 fix #1)', async () => {
+    const c = await freshTtc('Rev Partial Unattr');
+    const owner = c.as('owner');
+    const office = c.as('office');
+    const today = await dbToday();
+
+    // Case A (Fable's example): R1 and R2 = 100 u @ 1200 TTC (VAT 200 each); 100 u sold -> switch attributes R2 -> value 1000.
+    // Buy 100 more @ 1000 HT -> 200 u @ 2000 HT; cancel R1 -> 100 u @ 1000 HT (not 800!).
+    const r1 = await postMove(office, c.cat.wood, c.cat.warehouse, 'receipt', 100, 1200, 200, null, `${today}T08:00:00Z`);
+    await postMove(office, c.cat.wood, c.cat.warehouse, 'receipt', 100, 1200, 200, null, `${today}T09:00:00Z`);
+    await postMove(office, c.cat.wood, c.cat.warehouse, 'delivery', 100, null, 0, null, `${today}T09:30:00Z`);
+    expect(await itemCost(c.cat.wood)).toEqual({ qty: 100, value: 1200 });
+
+    // Case B (partly attributed receipt): R_part = 100 u @ 1200 TTC (VAT 200); 40 u issued -> 60 u @ 720 TTC on hand.
+    // Switch attributes 60/100 of R_part (vat_removed = 120) -> 60 u @ 600 HT.
+    // Post-switch buy 40 u @ 400 HT -> 100 u @ 1000 HT; cancel R_part -> 0 u @ 0 (not reversal_not_possible!).
+    const rPart = await postMove(office, c.cat.screw, c.cat.warehouse, 'receipt', 100, 1200, 200, null, `${today}T08:00:00Z`);
+    await postMove(office, c.cat.screw, c.cat.warehouse, 'issue_production', 40, null, 0, null, `${today}T09:00:00Z`);
+    expect(await itemCost(c.cat.screw)).toEqual({ qty: 60, value: 720 });
+
+    await switchOnce(owner, randomUUID(), 'yes');
+    expect(await itemCost(c.cat.wood)).toEqual({ qty: 100, value: 1000 });
+    expect(await itemCost(c.cat.screw)).toEqual({ qty: 60, value: 600 });
+
+    // Post-switch HT purchases (post_stock_movement takes TTC + VAT and books HT when company cost_basis = 'ht')
+    await postMove(office, c.cat.wood, c.cat.warehouse, 'receipt', 100, 1200, 200);
+    await postMove(office, c.cat.screw, c.cat.warehouse, 'receipt', 40, 480, 80);
+    expect(await itemCost(c.cat.wood)).toEqual({ qty: 200, value: 2000 });
+    expect(await itemCost(c.cat.screw)).toEqual({ qty: 100, value: 1000 });
+
+    // Cancel unattributed R1 -> reverses at 1200 - 200 = 1000 -> remaining 100 u @ 1000
+    await t.asUser(owner, (q) => q(`SELECT app.reverse_stock_movement_once($1, $2, 'annul R1')`, [randomUUID(), r1]));
+    expect(await itemCost(c.cat.wood)).toEqual({ qty: 100, value: 1000 });
+
+    // Cancel partly attributed R_part -> reverses at 1200 - 200 = 1000 -> remaining 0 u @ 0
+    await t.asUser(owner, (q) => q(`SELECT app.reverse_stock_movement_once($1, $2, 'annul R_part')`, [randomUUID(), rPart]));
+    expect(await itemCost(c.cat.screw)).toEqual({ qty: 0, value: 0 });
+  });
+
+  it('cancelling a pre-switch delivery on an item with zero stock at the switch removes VAT via purchase rate (round-2 fix #3)', async () => {
+    const c = await freshTtc('Rev Zero Stock');
+    const owner = c.as('owner');
+    const office = c.as('office');
+    const today = await dbToday();
+
+    // WOOD: bought 100 u @ 1200 TTC (20% VAT), delivered all 100 u -> 0 stock at switch.
+    await postMove(office, c.cat.wood, c.cat.warehouse, 'receipt', 100, 1200, 200, null, `${today}T08:00:00Z`);
+    const delWood = await postMove(office, c.cat.wood, c.cat.warehouse, 'delivery', 100, null, 0, null, `${today}T09:00:00Z`);
+    expect(await itemCost(c.cat.wood)).toEqual({ qty: 0, value: 0 });
+
+    // SCREW: VAT-0 opening 100 u @ 1200 (no purchase rate), delivered all 100 u -> 0 stock at switch.
+    await postMove(office, c.cat.screw, c.cat.warehouse, 'opening', 100, 1200, 0, null, `${today}T08:00:00Z`);
+    const delScrew = await postMove(office, c.cat.screw, c.cat.warehouse, 'delivery', 100, null, 0, null, `${today}T09:00:00Z`);
+    expect(await itemCost(c.cat.screw)).toEqual({ qty: 0, value: 0 });
+
+    await switchOnce(owner, randomUUID(), 'yes');
+    const stored = await latestReport(owner);
+    expect(stored!.items).toEqual([]); // neither item was on hand at switch
+
+    // Cancel WOOD pre-switch delivery (-1200 TTC) -> purchase rate 20% removes 200 VAT -> +1000 HT
+    const revWood = (
+      await t.asUser(owner, (q) => q<{ id: string }>(`SELECT app.reverse_stock_movement_once($1, $2, 'annul BL')::text AS id`, [randomUUID(), delWood]))
+    )[0]!.id;
+    expect(await itemCost(c.cat.wood)).toEqual({ qty: 100, value: 1000 });
+    expect((await t.asAdmin((q) => q<{ v: string }>('SELECT value_centimes::text AS v FROM stock_movements WHERE id = $1', [revWood])))[0]!.v).toBe('1000');
+
+    // Cancel SCREW pre-switch delivery (-1200, no purchase rate) -> reverses at original value +1200
+    await t.asUser(owner, (q) => q(`SELECT app.reverse_stock_movement_once($1, $2, 'annul BL sans taux')`, [randomUUID(), delScrew]));
+    expect(await itemCost(c.cat.screw)).toEqual({ qty: 100, value: 1200 });
+  });
 });
 
-describe('0728: stock with no VAT info — estimated and uncovered (Fable blocker #3)', () => {
-  it('estimates opening with VAT 0, production_output, and customer_return at item VAT rate (rounded once per item), and leaves item without rate uncovered', async () => {
+describe('0728: stock with no VAT info — estimated and uncovered (Fable blocker #3 + round-2 fix #2)', () => {
+  it('uses purchase rate only (no sale-VAT fallback), estimates 0% after VAT-free purchase, leaves production_output without purchase history uncovered', async () => {
     const c = await freshTtc('Switch NoVat');
     const owner = c.as('owner');
+    const admin = c.as('admin');
     const office = c.as('office');
     const today = await dbToday();
 
@@ -895,53 +967,87 @@ describe('0728: stock with no VAT info — estimated and uncovered (Fable blocke
         )
       )[0]!.id;
 
+    const addSentPoRate = async (itemId: string, lineTotal: number, vat: number) => {
+      const po = (
+        await t.asUser(admin, (q) =>
+          q<{ id: string }>('SELECT app.create_purchase_order($1, $2::jsonb)::text AS id', [
+            c.p.supplier,
+            JSON.stringify([{ item_id: itemId, unit_id: c.cat.piece, qty: 1, line_total_centimes: lineTotal, vat_centimes: vat }]),
+          ]),
+        )
+      )[0]!.id;
+      await t.asUser(admin, (q) => q('SELECT app.send_purchase_order($1)', [po]));
+    };
+
     const itemOpen = await makeItem('OPEN-0', 'Stock initial sans TVA');
-    const itemProd = await makeItem('PROD-0', 'Meuble fabriqué');
+    const itemProdPurchased = await makeItem('PROD-P', 'Produit avec taux achat');
+    const itemProdNoPurch = await makeItem('PROD-N', 'Produit fini sans achat');
+    const itemVatFree = await makeItem('EXEMPT', 'Acheté sans TVA + ouverture');
     const itemRet = await makeItem('RET-0', 'Article retour client');
     const itemRound = await makeItem('RND-0', 'Double ouverture arrondi');
     const itemNoRate = await makeItem('NORATE', 'Article sans taux');
 
-    // Rates:
-    // - itemOpen: 20% via item_sale_prices (save_item)
-    await t.asUser(owner, (q) =>
-      q('SELECT app.save_item($1::jsonb)', [JSON.stringify({ id: itemOpen, sale_price_centimes: 2000, sale_vat_rate_bp: 2000 })]),
-    );
-    // - itemProd: 20% via item_default_sale_vat
-    await t.asAdmin((q) => q('INSERT INTO item_default_sale_vat (company_id, item_id, rate_bp) VALUES ($1, $2, 2000)', [c.co.companyId, itemProd]));
-    // - itemRound: 20% via item_sale_prices (save_item)
-    await t.asUser(owner, (q) =>
-      q('SELECT app.save_item($1::jsonb)', [JSON.stringify({ id: itemRound, sale_price_centimes: 200, sale_vat_rate_bp: 2000 })]),
-    );
-    // - itemRet: gets 20% from its own receipt (no catalog rate needed)
-    // - itemNoRate: NO rate anywhere -> uncovered
+    // Purchase rates (via sent POs, no stock movements added):
+    await addSentPoRate(itemOpen, 12000, 2000); // 20% purchase rate
+    await addSentPoRate(itemProdPurchased, 12000, 2000); // 20% purchase rate
+    await addSentPoRate(itemRound, 12000, 2000); // 20% purchase rate
 
-    // 1. Opening with VAT 0: 10 u @ 12000 TTC
+    // Deliberately set sale VAT 20% on itemProdNoPurch and itemNoRate to prove sale-VAT fallback is NOT used!
+    await t.asUser(owner, (q) =>
+      q('SELECT app.save_item($1::jsonb)', [JSON.stringify({ id: itemProdNoPurch, sale_price_centimes: 2000, sale_vat_rate_bp: 2000 })]),
+    );
+    await t.asAdmin((q) => q('INSERT INTO item_default_sale_vat (company_id, item_id, rate_bp) VALUES ($1, $2, 2000)', [c.co.companyId, itemNoRate]));
+
+    // 1. Opening with VAT 0 (has 20% purchase rate via sent PO): 10 u @ 12000 TTC
     const openMoveId = await postMove(office, itemOpen, c.cat.warehouse, 'opening', 10, 12000, 0, null, `${today}T08:00:00Z`);
-    // 2. production_output: 10 u @ 12000 TTC (vat = 0)
-    await postMove(office, itemProd, c.cat.warehouse, 'production_output', 10, 12000, 0, null, `${today}T08:10:00Z`);
-    // 3. Receipt 10 u @ 12000 (vat 2000) + customer_return 5 u @ 6000 (vat 0) -> 15 u @ 18000
+    // 2. production_output of an item WITH a 20% purchase rate: 10 u @ 12000 TTC -> estimated 2000 VAT
+    await postMove(office, itemProdPurchased, c.cat.warehouse, 'production_output', 10, 12000, 0, null, `${today}T08:10:00Z`);
+    // 3. production_output of a finished good with NO purchase history (even with 20% sale VAT): 10 u @ 12000 -> non couvert!
+    await postMove(office, itemProdNoPurch, c.cat.warehouse, 'production_output', 10, 12000, 0, null, `${today}T08:12:00Z`);
+    // 4. Item bought VAT-free (receipt 5 u @ 5000, VAT 0) + VAT-0 opening (5 u @ 5000, VAT 0): latest receipt has rate 0% -> estimate 0!
+    await postMove(office, itemVatFree, c.cat.warehouse, 'opening', 5, 5000, 0, null, `${today}T08:14:00Z`);
+    await postMove(office, itemVatFree, c.cat.warehouse, 'receipt', 5, 5000, 0, null, `${today}T08:15:00Z`);
+    // 5. Receipt 10 u @ 12000 (vat 2000) + customer_return 5 u @ 6000 (vat 0) -> 15 u @ 18000 (inherits 20% from receipt)
     await postMove(office, itemRet, c.cat.warehouse, 'receipt', 10, 12000, 2000, null, `${today}T08:20:00Z`);
     await postMove(office, itemRet, c.cat.warehouse, 'customer_return', 5, null, 0, null, `${today}T08:30:00Z`);
     expect(await itemCost(itemRet)).toEqual({ qty: 15, value: 18000 });
-    // 4. Two VAT-0 openings of 5 u @ 500 each = 1000 TTC at 20%: rounded ONCE per item -> round(1000*2000/12000) = 167 (not 83+83=166)
+    // 6. Two VAT-0 openings of 5 u @ 500 each = 1000 TTC at 20%: rounded ONCE per item -> round(1000*2000/12000) = 167 (not 83+83=166)
     await postMove(office, itemRound, c.cat.warehouse, 'opening', 5, 500, 0, null, `${today}T08:40:00Z`);
     await postMove(office, itemRound, c.cat.warehouse, 'opening', 5, 500, 0, null, `${today}T08:45:00Z`);
-    // 5. Item without any VAT rate: opening 10 u @ 12000 (vat 0)
+    // 7. Item without purchase rate (only item_default_sale_vat): opening 10 u @ 12000 (vat 0) -> non couvert!
     await postMove(office, itemNoRate, c.cat.warehouse, 'opening', 10, 12000, 0, null, `${today}T08:50:00Z`);
 
     const dry = await preview(owner, 'yes');
-    // Estimated: itemOpen (12000 -> 2000), itemProd (12000 -> 2000), itemRet customer_return part (6000 -> 1000), itemRound (1000 -> 167)
-    // Total estimated value = 31000, estimated VAT = 5167; actual receipt on itemRet = 2000 -> total VAT removed = 7167
-    expect(dry.estimatedValueCentimes).toBe(31000);
+    // Estimated: itemOpen (12000 -> 2000), itemProdPurchased (12000 -> 2000), itemVatFree opening (5000 -> 0 at 0%),
+    //            itemRet customer_return part (6000 -> 1000), itemRound (1000 -> 167)
+    // Total estimated value = 36000, estimated VAT = 5167, estimated lines = 6; actual receipt on itemRet = 2000 -> total VAT removed = 7167
+    // Uncovered: itemProdNoPurch (12000) + itemNoRate (12000) = 2 items, 24000 value
+    expect(dry.estimatedValueCentimes).toBe(36000);
     expect(dry.estimatedVatCentimes).toBe(5167);
-    expect(dry.estimatedLineCount).toBe(5);
-    expect(dry.uncoveredItemsCount).toBe(1);
-    expect(dry.uncoveredValueCentimes).toBe(12000);
+    expect(dry.estimatedLineCount).toBe(6);
+    expect(dry.uncoveredItemsCount).toBe(2);
+    expect(dry.uncoveredValueCentimes).toBe(24000);
     expect(dry.deltaCentimes).toBe(-7167);
 
     const byItem = new Map(dry.items.map((i) => [i.itemId, i]));
     expect(byItem.get(itemOpen)).toMatchObject({ basisStatus: 'estimated', valueBeforeCentimes: 12000, valueAfterCentimes: 10000, estimatedVatCentimes: 2000 });
-    expect(byItem.get(itemProd)).toMatchObject({ basisStatus: 'estimated', valueBeforeCentimes: 12000, valueAfterCentimes: 10000, estimatedVatCentimes: 2000 });
+    expect(byItem.get(itemProdPurchased)).toMatchObject({ basisStatus: 'estimated', valueBeforeCentimes: 12000, valueAfterCentimes: 10000, estimatedVatCentimes: 2000 });
+    expect(byItem.get(itemProdNoPurch)).toMatchObject({
+      basisStatus: 'uncovered',
+      valueBeforeCentimes: 12000,
+      valueAfterCentimes: 12000,
+      deltaCentimes: 0,
+      uncoveredQty: '10.000',
+      uncoveredValueCentimes: 12000,
+    });
+    expect(byItem.get(itemVatFree)).toMatchObject({
+      basisStatus: 'estimated',
+      valueBeforeCentimes: 10000,
+      valueAfterCentimes: 10000,
+      deltaCentimes: 0,
+      estimatedValueCentimes: 5000,
+      estimatedVatCentimes: 0,
+    });
     expect(byItem.get(itemRet)).toMatchObject({ basisStatus: 'estimated', valueBeforeCentimes: 18000, valueAfterCentimes: 15000, estimatedValueCentimes: 6000, estimatedVatCentimes: 1000 });
     expect(byItem.get(itemRound)).toMatchObject({ basisStatus: 'estimated', valueBeforeCentimes: 1000, valueAfterCentimes: 833, estimatedVatCentimes: 167 });
     expect(byItem.get(itemNoRate)).toMatchObject({
@@ -958,31 +1064,42 @@ describe('0728: stock with no VAT info — estimated and uncovered (Fable blocke
       ['receipt', 'actual', 10, 2000],
       ['customer_return', 'estimated', 5, 1000],
     ]);
+    const vatFreeOpenLine = dry.lines.find((l) => l.itemId === itemVatFree && l.movementType === 'opening')!;
+    expect(vatFreeOpenLine).toMatchObject({ basisKind: 'estimated', observedRateBp: 0, vatRemovedCentimes: 0, attributedValueCentimes: 5000 });
+    const prodNoPurchLine = dry.lines.find((l) => l.itemId === itemProdNoPurch)!;
+    expect(prodNoPurchLine).toMatchObject({ basisKind: 'uncovered', observedRateBp: null, vatRemovedCentimes: 0, attributedValueCentimes: 12000 });
     const noRateLine = dry.lines.find((l) => l.itemId === itemNoRate)!;
     expect(noRateLine).toMatchObject({ basisKind: 'uncovered', observedRateBp: null, vatRemovedCentimes: 0, attributedValueCentimes: 12000 });
 
     // Execute switch and verify persisted values & stored report
     await switchOnce(owner, randomUUID(), 'yes');
     expect(await itemCost(itemOpen)).toEqual({ qty: 10, value: 10000 });
-    expect(await itemCost(itemProd)).toEqual({ qty: 10, value: 10000 });
+    expect(await itemCost(itemProdPurchased)).toEqual({ qty: 10, value: 10000 });
+    expect(await itemCost(itemProdNoPurch)).toEqual({ qty: 10, value: 12000 }); // untouched!
+    expect(await itemCost(itemVatFree)).toEqual({ qty: 10, value: 10000 }); // untouched (0% purchase rate)!
     expect(await itemCost(itemRet)).toEqual({ qty: 15, value: 15000 });
     expect(await itemCost(itemRound)).toEqual({ qty: 10, value: 833 });
     expect(await itemCost(itemNoRate)).toEqual({ qty: 10, value: 12000 }); // untouched!
 
-    const noRateRevals = await t.asAdmin((q) =>
-      q('SELECT 1 FROM stock_movements WHERE company_id = $1 AND item_id = $2 AND movement_type = $3', [c.co.companyId, itemNoRate, 'revaluation']),
+    const untouchedRevals = await t.asAdmin((q) =>
+      q('SELECT 1 FROM stock_movements WHERE company_id = $1 AND item_id = ANY($2::uuid[]) AND movement_type = $3', [
+        c.co.companyId,
+        [itemProdNoPurch, itemVatFree, itemNoRate],
+        'revaluation',
+      ]),
     );
-    expect(noRateRevals).toEqual([]);
+    expect(untouchedRevals).toEqual([]);
 
     const stored = await latestReport(owner);
-    expect(stored!.estimatedValueCentimes).toBe(31000);
+    expect(stored!.estimatedValueCentimes).toBe(36000);
     expect(stored!.estimatedVatCentimes).toBe(5167);
-    expect(stored!.uncoveredItemsCount).toBe(1);
-    expect(stored!.uncoveredValueCentimes).toBe(12000);
-    expect(stored!.lines.find((l) => l.itemId === itemProd)?.basisKind).toBe('estimated');
+    expect(stored!.uncoveredItemsCount).toBe(2);
+    expect(stored!.uncoveredValueCentimes).toBe(24000);
+    expect(stored!.lines.find((l) => l.itemId === itemProdPurchased)?.basisKind).toBe('estimated');
+    expect(stored!.lines.find((l) => l.itemId === itemProdNoPurch)?.basisKind).toBe('uncovered');
     expect(stored!.lines.find((l) => l.itemId === itemNoRate)?.basisKind).toBe('uncovered');
 
-    // Bonus check (Blocker 2 + Blocker 3): reversing the estimated VAT-0 opening after the switch leaves 0 / 0!
+    // Bonus check (Fix #1 ratio path for VAT-0 opening): reversing the estimated VAT-0 opening after the switch leaves 0 / 0!
     await t.asUser(owner, (q) => q(`SELECT app.reverse_stock_movement_once($1, $2, 'annulation ouverture')`, [randomUUID(), openMoveId]));
     expect(await itemCost(itemOpen)).toEqual({ qty: 0, value: 0 });
   });
