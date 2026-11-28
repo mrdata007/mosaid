@@ -102,7 +102,7 @@ describe('stock.transfer / stock.scrap', () => {
     expect(await moves()).toBe(n);
   });
 
-  it('batches: FEFO suggestion then one transfer per batch; no batch on a tracked item -> batch_required (0102); more than the batch holds -> insufficient_stock', async () => {
+  it('batches: FEFO suggestion then one transfer per batch; no batch on a tracked item -> FEFO pick, short stock refused (0755); more than the batch holds -> insufficient_stock', async () => {
     const who = tok(L, 'owner');
     const s = (await op('batches.suggest', who, { itemId: glue, locationId: L.cat.warehouse, qtyBase: 6 })).body.data as unknown as { batchId: string; qtyBase: string }[];
     expect(s.map((x) => [x.batchId, x.qtyBase])).toEqual([
@@ -117,7 +117,7 @@ describe('stock.transfer / stock.scrap', () => {
       '0.000', '3.000', '4.000', '2.000',
     ]);
     const base = { itemId: glue, fromLocationId: L.cat.warehouse, toLocationId: L.cat.vehicle };
-    expect(code(await op('stock.transfer', who, { ...base, clientEventId: randomUUID(), qtyBase: 1 }))[1]).toBe('batch_required');
+    expect(code(await op('stock.transfer', who, { ...base, clientEventId: randomUUID(), qtyBase: 100 }))[1]).toBe('insufficient_stock');
     expect(code(await op('stock.transfer', who, { ...base, clientEventId: randomUUID(), batchId: late, qtyBase: 4 }))[1]).toBe('insufficient_stock');
     expect(code(await op('stock.transfer', who, { ...base, clientEventId: randomUUID(), itemId: L.cat.wood, batchId: late, qtyBase: 1 }))[1]).toBe('invalid_movement');
   });

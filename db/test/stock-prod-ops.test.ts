@@ -3,7 +3,7 @@
 //   - product + steps in one write: both or none (a bad step leaves no product), replay never adds a
 //     step twice, other content -> invalid_event, catalog.edit
 //   - delivery notes: create / post / cancel once (stock out once), replayed post -> the same number
-//   - transfer / scrap of a batch-tracked item with no batch -> batch_required; a batch of another
+//   - transfer / scrap of a batch-tracked item with no batch -> FEFO pick (0755; short stock -> insufficient_stock); a batch of another
 //     item or company -> invalid_movement; a batch not in the from location -> insufficient_stock
 //   - count in a depot: one adjustment of (counted - level) once; same count -> NULL; a site store or
 //     another company's location refused; batch_required
@@ -168,11 +168,11 @@ describe('batches on transfer / scrap', () => {
   const scrap = (who: UserCtx, item: string, batch: string | null, qty: number, e = uuid()) =>
     val<string>(who, 'SELECT app.scrap_stock_once($1, $2, $3, $4, $5, $6)::text AS v', [e, item, L.cat.warehouse, batch, qty, 'cassé']);
 
-  it('no batch on a tracked item -> batch_required; batch of another item -> invalid_movement; batch not here -> insufficient_stock', async () => {
+  it('no batch on a tracked item -> FEFO pick, short stock refused (0755); batch of another item -> invalid_movement; batch not here -> insufficient_stock', async () => {
     const o = L.as('owner');
     const n = await moves(L);
-    await expect(transfer(o, glue, null, 1)).rejects.toThrow('batch_required');
-    await expect(scrap(o, glue, null, 1)).rejects.toThrow('batch_required');
+    await expect(transfer(o, glue, null, 100)).rejects.toThrow('insufficient_stock');
+    await expect(scrap(o, glue, null, 100)).rejects.toThrow('insufficient_stock');
     await expect(transfer(o, glue, otherBatch, 1)).rejects.toThrow('invalid_movement');
     await expect(transfer(o, L.cat.wood, lotA, 1)).rejects.toThrow('invalid_movement');
     await expect(transfer(o, glue, lotB, 1)).rejects.toThrow('insufficient_stock');
