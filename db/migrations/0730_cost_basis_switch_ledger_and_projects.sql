@@ -20,32 +20,40 @@
 -- 1. Ledger rule key stock_correction_prior_years (6588) + _ledger_lines_stock_movement
 -- ---------------------------------------------------------------------------------------------
 
-INSERT INTO public.ledger_rule_defaults (key, code, allowed_prefixes)
-VALUES ('stock_correction_prior_years', '6588', '{6}')
-ON CONFLICT (key) DO NOTHING;
+-- Only once 0329 is installed (live, and any database migrated in order). The upgrade tests replay 0319-0329 after
+-- every 04xx+ migration, and 0329 restates this CHECK without the new key: adding the key or its rows before that
+-- would make 0329 fail on them. A database in that state never reaches the switch, so it needs no key.
+DO $key$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM public.schema_migrations WHERE version = '0329') THEN RETURN; END IF;
+  INSERT INTO public.ledger_rule_defaults (key, code, allowed_prefixes)
+  VALUES ('stock_correction_prior_years', '6588', '{6}')
+  ON CONFLICT (key) DO NOTHING;
 
-ALTER TABLE public.ledger_account_rules
-  DROP CONSTRAINT ledger_account_rules_key_check,
-  ADD CONSTRAINT ledger_account_rules_key_check CHECK (key IN (
-    'customers', 'customer_notes', 'customer_holdbacks', 'suppliers', 'supplier_notes', 'supplier_accruals',
-    'customer_advances', 'supplier_advances',
-    'vat_collected', 'vat_deductible', 'vat_deductible_assets', 'vat_due', 'vat_credit', 'vat_withheld', 'vat_on_advances',
-    'vat_withholding_payable', 'vat_lost_charge',
-    'bank', 'cash', 'cheques_in_hand', 'cheques_deposited', 'notes_deposited', 'cheques_issued',
-    'sales_goods', 'sales_finished', 'sales_no_item', 'sales_discount_goods', 'sales_discount_other',
-    'purchase_discount_goods', 'purchase_discount_materials', 'purchase_goods', 'purchase_raw', 'purchase_consumable',
-    'purchase_packaging', 'purchase_no_item',
-    'stock_goods', 'stock_raw', 'stock_consumable', 'stock_packaging', 'stock_finished',
-    'var_goods', 'var_raw', 'var_consumable', 'var_packaging', 'var_finished',
-    'stock_correction_prior_years',
-    'expense_default', 'contract_penalties', 'holdback_other', 'cash_shortage', 'cash_surplus',
-    'opening_balance', 'result_profit', 'result_loss'));
+  ALTER TABLE public.ledger_account_rules
+    DROP CONSTRAINT ledger_account_rules_key_check,
+    ADD CONSTRAINT ledger_account_rules_key_check CHECK (key IN (
+      'customers', 'customer_notes', 'customer_holdbacks', 'suppliers', 'supplier_notes', 'supplier_accruals',
+      'customer_advances', 'supplier_advances',
+      'vat_collected', 'vat_deductible', 'vat_deductible_assets', 'vat_due', 'vat_credit', 'vat_withheld', 'vat_on_advances',
+      'vat_withholding_payable', 'vat_lost_charge',
+      'bank', 'cash', 'cheques_in_hand', 'cheques_deposited', 'notes_deposited', 'cheques_issued',
+      'sales_goods', 'sales_finished', 'sales_no_item', 'sales_discount_goods', 'sales_discount_other',
+      'purchase_discount_goods', 'purchase_discount_materials', 'purchase_goods', 'purchase_raw', 'purchase_consumable',
+      'purchase_packaging', 'purchase_no_item',
+      'stock_goods', 'stock_raw', 'stock_consumable', 'stock_packaging', 'stock_finished',
+      'var_goods', 'var_raw', 'var_consumable', 'var_packaging', 'var_finished',
+      'stock_correction_prior_years',
+      'expense_default', 'contract_penalties', 'holdback_other', 'cash_shortage', 'cash_surplus',
+      'opening_balance', 'result_profit', 'result_loss'));
 
-INSERT INTO public.ledger_account_rules (company_id, key, account_id, from_seed)
-SELECT a.company_id, 'stock_correction_prior_years', a.id, true
-  FROM public.ledger_accounts a
- WHERE a.code = '6588' AND a.active AND NOT a.is_group
-ON CONFLICT DO NOTHING;
+  INSERT INTO public.ledger_account_rules (company_id, key, account_id, from_seed)
+  SELECT a.company_id, 'stock_correction_prior_years', a.id, true
+    FROM public.ledger_accounts a
+   WHERE a.code = '6588' AND a.active AND NOT a.is_group
+  ON CONFLICT DO NOTHING;
+END
+$key$;
 
 -- Restated from 0306_ledger_post_stock.sql:38 (+ cost_basis_switch_prior_year branch -> stock_correction_prior_years).
 CREATE OR REPLACE FUNCTION app._ledger_lines_stock_movement(p_id uuid) RETURNS jsonb
