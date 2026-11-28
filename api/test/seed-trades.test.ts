@@ -26,10 +26,10 @@ describe('seed-trade', () => {
     console.log(`${trade} | ${items} articles | ${customers} customers | ${elapsed} ms`);
     const [co] = await t.db.query(`SELECT c.name, m.master_on OR m.c1_on OR m.c2_on OR m.c3_on OR m.i1_on
       OR m.m1_on OR m.m2_on OR c.voice_chat OR c.voice_listening OR c.voice_names OR c.ai_connectors_allowed AS outbound,
-      l.live AS ledger, app._ai_limit(c.id)::int AS budget, c.construction_pack
+      l.live AS ledger, app._ai_limit(c.id)::int AS budget, c.construction_pack, c.cost_basis::text AS cost_basis
       FROM companies c JOIN app.test_companies t ON t.company_id=c.id JOIN ledger_settings l ON l.company_id=c.id
       JOIN mail_settings m ON m.company_id=c.id WHERE c.id=$1`, [result.companyId]);
-    expect(co).toEqual({ name: `Maison Essai (test ${trade})`, outbound: false, ledger: false, budget: 0, construction_pack: trade === 'construction' });
+    expect(co).toEqual({ name: `Maison Essai (test ${trade})`, outbound: false, ledger: false, budget: 0, construction_pack: trade === 'construction', cost_basis: 'ht' }); // S4: seeded trades are VAT payers, stock valued HT
 
     const count = async (sql: string) => {
       const [row] = await t.db.query<{ n: number }>(`SELECT count(*)::int AS n FROM ${sql}`, [result.companyId]);
