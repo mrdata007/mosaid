@@ -84,6 +84,15 @@ h1, h2 { font-family: var(--head); font-stretch: var(--wide); letter-spacing: -0
 .announce a { display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 32px; margin-bottom: 7px; padding: 4px 12px; border-radius: 10px; background: #CFCBFF; color: var(--ink); font-size: 15px; font-weight: 500; text-align: center; transition: background-color .2s ease; }
 .announce a:hover { background: #BDB7FF; }
 .nav.is-stuck .announce { grid-template-rows: 0fr; opacity: 0; }
+/* Announcement bar stands out (Ali, 2026-11-28): indigo, a light sweep every few seconds, the arrow nudges. */
+.announce a { position: relative; overflow: hidden; isolation: isolate; background: var(--indigo); color: #fff; font-weight: 600; box-shadow: 0 6px 18px rgba(59, 43, 245, .28); }
+.announce a:hover { background: var(--indigo-hover); }
+.announce a::before { content: ""; position: absolute; inset: 0 auto 0 -40%; width: 40%; z-index: -1; background: linear-gradient(100deg, transparent, rgba(255, 255, 255, .28), transparent); transform: skewX(-20deg); animation: announce-sweep 4.5s ease-in-out 1s infinite; }
+.announce a .icon { animation: announce-nudge 1.6s ease-in-out infinite; }
+@keyframes announce-sweep { 0% { left: -40%; } 45%, 100% { left: 120%; } }
+@keyframes announce-nudge { 0%, 60%, 100% { transform: translateX(0); } 30% { transform: translateX(4px); } }
+html[dir="rtl"] .announce a .icon { animation-name: announce-nudge-rtl; }
+@keyframes announce-nudge-rtl { 0%, 60%, 100% { transform: scaleX(-1) translateX(0); } 30% { transform: scaleX(-1) translateX(4px); } }
 
 /* ---------- Navigation: three boxes (logo, links, action) ---------- */
 .nav { position: fixed; inset: 0 0 auto; z-index: 50; padding: 7px 8px 0; }
@@ -338,6 +347,7 @@ body { padding-top: 0; }
 .story__sub { margin-top: -8px; font-size: 17px; line-height: 1.45; max-width: 560px; }
 .lead-list { display: inline-block; max-width: 640px; margin: 18px auto 0; padding-inline-start: 1.2em; text-align: start; font-size: clamp(17px, 1.3vw, 19px); line-height: 1.45; }
 .lead-list li + li { margin-top: 8px; }
+.lead-list a { display: inline-block; min-height: 24px; padding-block: 3px; }
 .story ul { margin: auto 0 0; padding: 0; list-style: none; display: grid; gap: 8px; font-size: 15px; }
 .story li { display: flex; gap: 10px; align-items: baseline; }
 .story li::before { content: ""; width: 8px; height: 8px; flex: none; border-radius: 2px; background: var(--indigo); transform: translateY(-1px); }
@@ -623,6 +633,7 @@ dialog.demo { max-height: calc(100dvh - 24px); overflow-y: auto; }
   .hero::before { animation: none; }
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
   .marquee { animation: none; }
+  .announce a::before, .announce a .icon { animation: none; }
   .asksaid__track { animation: none; }
   .js .reveal { opacity: 1; transform: none; }
 }
