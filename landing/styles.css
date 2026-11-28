@@ -335,6 +335,9 @@ body { padding-top: 0; }
 .story__label { display: inline-flex; align-items: center; gap: 8px; font: 600 18px/1 var(--head); }
 .story__label .icon { width: 26px; height: 26px; color: var(--indigo); }
 .story__big { font: 500 clamp(24px, 2.08vw, 30px)/1.25 var(--head); letter-spacing: -0.3px; max-width: 560px; }
+.story__sub { margin-top: -8px; font-size: 17px; line-height: 1.45; max-width: 560px; }
+.lead-list { display: inline-block; max-width: 640px; margin: 18px auto 0; padding-inline-start: 1.2em; text-align: start; font-size: clamp(17px, 1.3vw, 19px); line-height: 1.45; }
+.lead-list li + li { margin-top: 8px; }
 .story ul { margin: auto 0 0; padding: 0; list-style: none; display: grid; gap: 8px; font-size: 15px; }
 .story li { display: flex; gap: 10px; align-items: baseline; }
 .story li::before { content: ""; width: 8px; height: 8px; flex: none; border-radius: 2px; background: var(--indigo); transform: translateY(-1px); }
