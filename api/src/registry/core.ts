@@ -1,5 +1,8 @@
 // me.permissions, me.company, company settings (0059), plan.status (0060).
 import {
+  companyCostBasisSwitchGet,
+  companyCostBasisSwitchLines,
+  companyCostBasisSwitchPreview,
   companyLegalGet,
   companySetLegalDetails,
   companySetInvoiceNumberFormat,
@@ -7,6 +10,7 @@ import {
   companySetConstructionPack,
   companySetLockConfirmedOrders,
   companySetCostBasis,
+  companySwitchCostBasis,
   meCompany,
   mePermissions,
   planStatus,
@@ -15,7 +19,7 @@ import {
 } from '@erp/contract';
 import { ApiError } from '../errors.js';
 import { registerOp } from '../op-registry.js';
-import { idOf, jsonOf, ok } from '../rows.js';
+import { idOf, jsonOf, ok, pageOf } from '../rows.js';
 
 /** app.company_cost_basis_status() -> me.company's costBasis + costBasisStatus (an odd answer -> 500 by the contract). */
 function costBasisOf(v: unknown) {
@@ -98,12 +102,62 @@ export const CORE_ENTRIES = [
     map: ok,
   }),
   // 0727: the owner's answer to "Votre société récupère-t-elle la TVA sur ses achats ?" (owner only in the
-  // database, fresh PIN in the contract, replay-safe); basis_locked once a stock movement exists.
+  // database, fresh PIN in the contract, replay-safe), basis_locked once a stock movement exists.
   registerOp(companySetCostBasis, {
     sql: `SELECT app.set_company_cost_basis_once($1::uuid, $2::app.cost_basis)::text AS id`,
     params: (i) => [i.clientEventId, i.basis],
     guard: 'owner',
     map: idOf,
+  }),
+  // 0728 (W3-A5): dry-run preview of the TTC -> HT switch (owner only, pure read).
+  registerOp(companyCostBasisSwitchPreview, {
+    sql: `SELECT app.switch_cost_basis_to_ht(true, $1) AS v`,
+    params: (i) => [i.vatRecovered],
+    guard: 'owner',
+    map: (rows) => rows[0]?.v as never,
+  }),
+  // 0728 (W3-A5): execute the TTC -> HT switch (owner only, fresh PIN, replay-safe).
+  registerOp(companySwitchCostBasis, {
+    sql: `SELECT app.switch_cost_basis_to_ht_once($1::uuid, $2)::text AS id`,
+    params: (i) => [i.clientEventId, i.vatRecovered],
+    guard: 'owner',
+    map: idOf,
+  }),
+  // 0728 (W3-A5): stored justification report of the latest switch (costs.view, null when never switched).
+  registerOp(companyCostBasisSwitchGet, {
+    sql: `SELECT app.cost_basis_switch_latest() AS v`,
+    params: () => [],
+    guard: { permission: 'costs.view' },
+    map: (rows) => (rows[0]?.v ?? null) as never,
+  }),
+  // 0728 (W3-A5): paged receipt-attribution lines of the switch report (dryRun: true -> owner only, false -> stored).
+  registerOp(companyCostBasisSwitchLines, {
+    sql: `WITH src AS MATERIALIZED (
+            SELECT CASE WHEN $1::boolean
+                        THEN app.switch_cost_basis_to_ht(true, $2::text)
+                        ELSE app.cost_basis_switch_latest() END AS rep
+          ),
+          base AS (
+            SELECT e AS row_obj, (e ->> 'lineNo')::int AS line_no
+              FROM src, LATERAL jsonb_array_elements(coalesce(src.rep -> 'lines', '[]'::jsonb)) e
+          ),
+          ranked AS (
+            SELECT b.row_obj,
+                   row_number() OVER (
+                     ORDER BY CASE WHEN $3::text = 'asc' THEN b.line_no END ASC,
+                              CASE WHEN $3::text = 'desc' THEN b.line_no END DESC,
+                              b.line_no ASC
+                   ) AS rn
+              FROM base b
+          ),
+          page AS (SELECT r.* FROM ranked r WHERE r.rn > $4::int AND r.rn <= $4::int + $5::int)
+          SELECT (SELECT count(*)::int FROM base) AS total,
+                 (SELECT json_build_object('count', count(*)::int, 'htCentimes', NULL, 'ttcCentimes', NULL) FROM base) AS totals,
+                 (SELECT json_agg(r.row_obj ORDER BY r.rn) FROM page r) AS list,
+                 NULL::json AS groups`,
+    params: (i) => [i.dryRun, i.vatRecovered, i.sort.dir, i.offset, i.limit],
+    guard: { permission: 'costs.view' },
+    map: pageOf,
   }),
   // 0106: the legal details (P-21). company.edit; the shapes are checked again in the database.
   registerOp(companyLegalGet, {

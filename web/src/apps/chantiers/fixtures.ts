@@ -444,7 +444,7 @@ export function chantiersServer(opts: ChantiersOptions = {}) {
     fixture(suppliersList, () => page([{ id: supplierId(1), name: 'Matériaux Démo SARL', photoPath: PHOTO, legalName: null, ice: null, city: 'Casablanca', phone: null, active: true }], { offset: 0, limit: 80 })),
     fixture(projectsList, () =>
       page(
-        [{ id: id('8070', 9), number: 9, year: 2026, name: 'Résidence Démo', photoPath: PHOTO, status: 'accepted' as const, health: null, customerId: null, customerName: null, managerUserId: null, managerName: null, allocatedMinutes: null, spentMinutes: 0, openTaskCount: 0, tagIds: [], acceptedAt: null, closedAt: null, createdAt: at('2026-11-02', 9) }],
+        [{ id: id('8070', 9), number: 9, year: 2026, name: 'Résidence Démo', photoPath: PHOTO, status: 'accepted' as const, health: null, customerId: null, customerName: null, managerUserId: null, managerName: null, allocatedMinutes: null, spentMinutes: 0, openTaskCount: 0, tagIds: [], acceptedAt: null, closedAt: null, costBasisMarker: null, costBasisSwitchDate: null, createdAt: at('2026-11-02', 9) }],
         { offset: 0, limit: 80 },
       ),
     ),

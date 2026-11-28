@@ -382,4 +382,52 @@ describe('L8 / L9 links from a project', () => {
     expect(none.calls(chantiersGet.name)).toHaveLength(0);
     expect(screen.queryByRole('link', { name: /^Chantier/ })).toBeNull();
   });
+
+  it('0730: shows closed TTC and open restated markers and renders "Passage en hors taxe" cost line read-only', async () => {
+    expect(costLinePath({ source: 'cost_basis_switch', docId: 's1' })).toBeNull();
+
+    // Open restated project: marker banner in Bilan + read-only "Passage en hors taxe" cost line
+    const open = renderAt(`/a/projet/projets/${projId(1)}`, {
+      server: {
+        costBasisMarkers: {
+          [projId(1)]: { marker: 'restated_at_switch', switchDate: '2026-11-27' },
+          [projId(3)]: { marker: 'ttc_before_switch', switchDate: '2026-11-27' },
+        },
+        extraCostLines: [
+          {
+            source: 'cost_basis_switch',
+            id: costId(99),
+            docId: costId(98),
+            docDate: '2026-11-27',
+            label: 'Passage en hors taxe',
+            kind: 'other',
+            kindSet: false,
+            amountCentimes: -2000,
+          },
+        ],
+      },
+    });
+    await screen.findByRole('heading', { name: 'Cuisine villa Anfa' });
+    await open.user.click(screen.getByRole('tab', { name: 'Bilan' }));
+    expect(await screen.findByText('Passé en hors taxe le 27/11/2026')).toBeInTheDocument();
+    const switchCells = await screen.findAllByText('Passage en hors taxe');
+    expect(switchCells.length).toBeGreaterThanOrEqual(1);
+    const switchRow = switchCells[0]!.closest('tr')!;
+    expect(within(switchRow).queryByRole('combobox')).toBeNull();
+    expect(within(switchRow).queryByRole('link')).toBeNull();
+    open.router.dispose();
+    document.body.innerHTML = '';
+
+    // Closed project before switch: "Valorisé TTC (avant le 27/11/2026)"
+    const closed = renderAt(`/a/projet/projets/${projId(3)}`, {
+      server: {
+        costBasisMarkers: {
+          [projId(3)]: { marker: 'ttc_before_switch', switchDate: '2026-11-27' },
+        },
+      },
+    });
+    await screen.findByRole('heading', { name: 'Escalier métal' });
+    await closed.user.click(screen.getByRole('tab', { name: 'Bilan' }));
+    expect(await screen.findByText('Valorisé TTC (avant le 27/11/2026)')).toBeInTheDocument();
+  });
 });

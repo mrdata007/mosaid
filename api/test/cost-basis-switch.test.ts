@@ -1,0 +1,245 @@
+// 0728-0730 (W3-A5, GA-01 phase 2): API + export tests for the controlled TTC -> HT switch,
+// stored justification report, /v1/export/list on switch lines (dry run & stored), and project
+// markers / "Passage en hors taxe" cost line through projects.list, projects.get, projects.cost_lines.
+import { randomUUID } from 'node:crypto';
+import { readSheet } from 'read-excel-file/node';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { seedCatalog, seedCompany, seedPartners, type Role, type SeededCatalog, type SeededCompany, type SeededPartners } from '../../db/src/seed.js';
+import { createTestDb, type TestDb, type UserCtx } from '../../db/src/testing.js';
+import type { DbPool } from '../src/db.js';
+import { buildServer } from '../src/server.js';
+import { bearer, fakeSessions, poolFor, testConfig } from './helpers.js';
+
+let t: TestDb;
+let A: SeededCompany;
+let L: SeededCompany;
+let catA: SeededCatalog;
+let pA: SeededPartners;
+let pool: DbPool;
+let app: ReturnType<typeof buildServer>;
+let pClosed = '';
+let pOpen = '';
+let today = '';
+
+const now = () => new Date();
+const ctx = (c: SeededCompany, role: Role): UserCtx => ({ userId: c.userIds[role], companyId: c.companyId });
+
+async function postOp(name: string, token: string, payload: object = {}) {
+  const res = await app.inject({ method: 'POST', url: `/v1/op/${name}`, headers: bearer(token), payload });
+  return { status: res.statusCode, body: res.json() as { data?: unknown; code?: string } };
+}
+
+async function postExport(token: string, payload: object) {
+  return app.inject({ method: 'POST', url: '/v1/export/list', headers: bearer(token), payload });
+}
+
+beforeAll(async () => {
+  t = await createTestDb();
+  A = await seedCompany(t, 'Switch API A');
+  L = await seedCompany(t, 'Switch API Ledger');
+  catA = await seedCatalog(t, A.companyId);
+  pA = await seedPartners(t, A);
+  today = (await t.asAdmin((q) => q<{ d: string }>('SELECT app.today()::text AS d')))[0]!.d;
+
+  await t.asAdmin(async (q) => {
+    for (const [bp, name] of [
+      [2000, 'TVA 20 %'],
+      [1000, 'TVA 10 %'],
+      [0, 'Exonéré'],
+    ] as const) {
+      await q(`INSERT INTO vat_rates (company_id, rate_bp, label, active) VALUES ($1, $2, $3, true) ON CONFLICT DO NOTHING`, [A.companyId, bp, name]);
+    }
+    // Company L has ledger ever activated (paused)
+    await q(
+      `INSERT INTO ledger_activations (company_id, books_start, recovers_vat, result, by) VALUES ($1, '2026-01-01', true, '{}'::jsonb, $2)`,
+      [L.companyId, L.userIds.owner],
+    );
+  });
+
+  // Mixed stock on A: 100 WOOD @ 120000 TTC (20000 VAT, 20%) + 50 WOOD @ 50000 TTC (0 VAT, exempt), issue 90 -> 60 on hand
+  const postMove = (item: string, type: string, qty: number, value: number | null, vat: number, projectId: string | null, at: string) =>
+    t.asUser(ctx(A, 'office'), (q) =>
+      q(
+        `SELECT app.post_stock_movement($1, $2, NULL, $3::app.movement_type, $4::numeric, $5::bigint, 'test', NULL, $6::uuid, $7::timestamptz, $8::bigint)`,
+        [item, catA.warehouse, type, qty, value, projectId, at, vat],
+      ),
+    );
+  await postMove(catA.wood, 'receipt', 100, 120000, 20000, null, `${today}T08:00:00Z`);
+  await postMove(catA.wood, 'receipt', 50, 50000, 0, null, `${today}T09:00:00Z`);
+  await postMove(catA.wood, 'issue_production', 90, null, 0, null, `${today}T09:30:00Z`);
+  // 20 SCREW @ 22000 TTC (2000 VAT, 10%)
+  await postMove(catA.screw, 'receipt', 20, 22000, 2000, null, `${today}T08:30:00Z`);
+
+  // One closed project and one open project before the switch
+  pClosed = (await t.asUser(ctx(A, 'office'), (q) => q<{ id: string }>(`SELECT app.create_project('Chantier Clos', 'test/p1.jpg')::text AS id`)))[0]!.id;
+  await t.asUser(ctx(A, 'office'), (q) => q('SELECT app.accept_project($1, 50000, 8000)', [pClosed]));
+  await t.asUser(ctx(A, 'owner'), (q) => q('SELECT app.close_project($1)', [pClosed]));
+
+  pOpen = (await t.asUser(ctx(A, 'office'), (q) => q<{ id: string }>(`SELECT app.create_project('Chantier Ouvert', 'test/p2.jpg')::text AS id`)))[0]!.id;
+  await t.asUser(ctx(A, 'office'), (q) => q('SELECT app.accept_project($1, 50000, 8000)', [pOpen]));
+  const billId = (
+    await t.asUser(ctx(A, 'admin'), (q) =>
+      q<{ id: string }>(
+        `SELECT app.propose_supplier_invoice($1, 'test/b.jpg', NULL, $2::jsonb, $3::jsonb, 'invoice'::app.payable_kind)::text AS id`,
+        [
+          randomUUID(),
+          JSON.stringify({ supplier_id: pA.supplier, supplier_ref: 'F-API-1', invoice_date: today, total_centimes: 12000, vat_centimes: 2000 }),
+          JSON.stringify([{ description: 'Transport', line_total_centimes: 12000, vat_centimes: 2000, project_id: pOpen }]),
+        ],
+      ),
+    )
+  )[0]!.id;
+  await t.asUser(ctx(A, 'admin'), (q) => q('SELECT app.confirm_supplier_invoice($1)', [billId]));
+
+  pool = poolFor(t, 4);
+  const sessions = fakeSessions({
+    owner: { userId: A.userIds.owner, companyId: A.companyId, deviceId: A.deviceId, pinVerifiedAt: now() },
+    stale: { userId: A.userIds.owner, companyId: A.companyId, deviceId: A.deviceId, pinVerifiedAt: null },
+    admin: { userId: A.userIds.admin, companyId: A.companyId, deviceId: A.deviceId, pinVerifiedAt: now() },
+    office: { userId: A.userIds.office, companyId: A.companyId, deviceId: A.deviceId, pinVerifiedAt: now() },
+    ledgerOwner: { userId: L.userIds.owner, companyId: L.companyId, deviceId: L.deviceId, pinVerifiedAt: now() },
+  });
+  app = buildServer({ db: pool, config: testConfig({ logLevel: 'silent' }), sessions });
+  await app.ready();
+});
+
+afterAll(async () => {
+  await app.close();
+  await pool.end();
+  await t.db.close();
+});
+
+describe('0728-0730 API: TTC -> HT switch, report, export, and project markers', () => {
+  it('preview is owner-only, dry-run exports CSV/XLSX, and switch_get is null before switching', async () => {
+    expect(await postOp('company.cost_basis_switch_preview', 'admin', { vatRecovered: 'yes' })).toEqual({ status: 403, body: { code: 'forbidden_role' } });
+    expect(await postOp('company.cost_basis_switch_get', 'office')).toEqual({ status: 403, body: { code: 'forbidden_role' } });
+    expect(await postOp('company.cost_basis_switch_get', 'owner')).toEqual({ status: 200, body: { data: null } });
+
+    const pre = await postOp('company.cost_basis_switch_preview', 'owner', { vatRecovered: 'no' });
+    expect(pre.status).toBe(200);
+    expect(pre.body.data).toMatchObject({
+      dryRun: true,
+      switchId: null,
+      vatAlreadyRecovered: 'no',
+      needsAccountantVatStamp: true,
+      itemsRevalued: 2,
+      deltaCentimes: -4000,
+      projectsRestated: 1,
+      projectDeltaCentimes: -2000,
+    });
+
+    // Dry-run export via /v1/export/list
+    const csvRes = await postExport('owner', {
+      op: 'company.cost_basis_switch_lines',
+      format: 'csv',
+      lang: 'fr',
+      query: { dryRun: true, vatRecovered: 'no' },
+    });
+    expect(csvRes.statusCode, csvRes.body.slice(0, 200)).toBe(200);
+    const csvLines = csvRes.body.trimEnd().split('\r\n');
+    expect(csvLines).toHaveLength(4); // header + 3 attributed receipt lines
+    expect(csvLines[0]).toContain('TVA retirée');
+
+    // Ledger-live company refused with 409 ledger_live_basis
+    expect(await postOp('company.cost_basis_switch_preview', 'ledgerOwner', { vatRecovered: 'yes' })).toEqual({
+      status: 409,
+      body: { code: 'ledger_live_basis' },
+    });
+    expect(await postOp('company.switch_cost_basis', 'ledgerOwner', { clientEventId: randomUUID(), vatRecovered: 'yes' })).toEqual({
+      status: 409,
+      body: { code: 'ledger_live_basis' },
+    });
+  });
+
+  it('switch_cost_basis requires owner + PIN, is replay-safe, stores report + XLSX export, and updates project markers / cost lines', async () => {
+    const ev = randomUUID();
+    expect(await postOp('company.switch_cost_basis', 'stale', { clientEventId: ev, vatRecovered: 'no' })).toEqual({
+      status: 401,
+      body: { code: 'pin_required' },
+    });
+    expect(await postOp('company.switch_cost_basis', 'admin', { clientEventId: ev, vatRecovered: 'no' })).toEqual({
+      status: 403,
+      body: { code: 'forbidden_role' },
+    });
+
+    const sw = await postOp('company.switch_cost_basis', 'owner', { clientEventId: ev, vatRecovered: 'no' });
+    expect(sw.status).toBe(200);
+    const switchId = (sw.body.data as { id: string }).id;
+    // Replay returns same id; different answer -> 400 invalid_event; new event -> 409 already_decided
+    expect(await postOp('company.switch_cost_basis', 'owner', { clientEventId: ev, vatRecovered: 'no' })).toEqual({
+      status: 200,
+      body: { data: { id: switchId } },
+    });
+    expect(await postOp('company.switch_cost_basis', 'owner', { clientEventId: ev, vatRecovered: 'yes' })).toEqual({
+      status: 400,
+      body: { code: 'invalid_event' },
+    });
+    expect(await postOp('company.switch_cost_basis', 'owner', { clientEventId: randomUUID(), vatRecovered: 'no' })).toEqual({
+      status: 409,
+      body: { code: 'already_decided' },
+    });
+
+    // me.company now shows ht; switch_get returns stored report with accountant stamp flag
+    const co = await postOp('me.company', 'owner');
+    expect(co.status).toBe(200);
+    expect((co.body.data as { costBasis: string }).costBasis).toBe('ht');
+
+    const stored = await postOp('company.cost_basis_switch_get', 'owner');
+    expect(stored.status).toBe(200);
+    expect(stored.body.data).toMatchObject({
+      dryRun: false,
+      switchId,
+      vatAlreadyRecovered: 'no',
+      needsAccountantVatStamp: true,
+      deltaCentimes: -4000,
+      projectsRestated: 1,
+      projectDeltaCentimes: -2000,
+    });
+
+    // Export stored lines as XLSX (AR)
+    const xlsxRes = await postExport('owner', {
+      op: 'company.cost_basis_switch_lines',
+      format: 'xlsx',
+      lang: 'ar',
+      query: {},
+    });
+    expect(xlsxRes.statusCode).toBe(200);
+    const sheet = await readSheet(xlsxRes.rawPayload);
+    expect(sheet.length).toBeGreaterThanOrEqual(4);
+
+    // Create a post-switch project
+    const pAfter = (await t.asUser(ctx(A, 'office'), (q) => q<{ id: string }>(`SELECT app.create_project('Chantier Après', 'test/p3.jpg')::text AS id`)))[0]!.id;
+
+    // projects.list & projects.get return exact markers
+    const listRes = await postOp('projects.list', 'owner', {});
+    expect(listRes.status).toBe(200);
+    const rows = (listRes.body.data as { rows: { id: string; costBasisMarker: string | null; costBasisSwitchDate: string | null }[] }).rows;
+    const byId = new Map(rows.map((r) => [r.id, { m: r.costBasisMarker, d: r.costBasisSwitchDate }]));
+    expect(byId.get(pClosed)).toEqual({ m: 'ttc_before_switch', d: today });
+    expect(byId.get(pOpen)).toEqual({ m: 'restated_at_switch', d: today });
+    expect(byId.get(pAfter)).toEqual({ m: null, d: null });
+
+    const getOpen = await postOp('projects.get', 'owner', { projectId: pOpen });
+    expect(getOpen.status).toBe(200);
+    expect(getOpen.body.data).toMatchObject({ costBasisMarker: 'restated_at_switch', costBasisSwitchDate: today });
+
+    // projects.cost_lines includes 'cost_basis_switch' ("Passage en hors taxe") on pOpen
+    const linesRes = await postOp('projects.cost_lines', 'owner', { projectId: pOpen });
+    expect(linesRes.status).toBe(200);
+    expect(linesRes.body.data).toEqual(
+      expect.arrayContaining([expect.objectContaining({ source: 'cost_basis_switch', label: 'Passage en hors taxe', amountCentimes: -2000 })]),
+    );
+
+    // Export projects.list includes the bilingual costBasis column
+    const projCsv = await postExport('owner', {
+      op: 'projects.list',
+      format: 'csv',
+      lang: 'fr',
+      query: {},
+      columns: ['name', 'costBasis'],
+    });
+    expect(projCsv.statusCode, projCsv.body.slice(0, 200)).toBe(200);
+    expect(projCsv.body).toContain('Valorisé TTC (avant le ');
+    expect(projCsv.body).toContain('Passé en hors taxe le ');
+  });
+});

@@ -2,6 +2,7 @@
 // checkbox (or none), a title, a description and an optional "→ link". Only a box with `live` is backed by
 // an op; every other box is drawn inert in the replica build only (the database has no such setting), as
 // stubs everywhere else (plan W-D4).
+import type { ReactNode } from 'react';
 import type { ApiClient } from '../../api/client';
 import type { PermissionCode } from '../../apps/permissions';
 import type { LabelKey } from '../../apps/registry';
@@ -77,6 +78,8 @@ export interface SettingsDef {
       blocked?: Record<string, SettingBlock | undefined>;
       /** Plain warnings drawn under a box (by its `live` or `input` key), whatever its state. */
       notes?: Record<string, readonly string[] | undefined>;
+      /** Extra action / control drawn under a box (by its `live` or `input` key), e.g. 0728 TTC -> HT switch tool. */
+      extra?: Record<string, ReactNode | undefined>;
       /** The caller is the owner (ownerOnly boxes are writable). */
       isOwner?: boolean;
       isPending: boolean;

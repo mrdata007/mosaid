@@ -10,12 +10,15 @@
 // Odoo's Virtuellement disponible / Entrant / Sortant / Quantité réservée, the row buttons (Historique, Réassort,
 // Prévisions), the pencil "Ajustement de stock", the left search panel (Entrepôts / Catégorie) are stubs: no
 // forecast, reservation or count op (gaps I-00).
-import { stockItems, stockMoves, stockOnHand, stockReorder, type OpOutput } from '@erp/contract';
+import { meCompany, stockItems, stockMoves, stockOnHand, stockReorder, type OpOutput } from '@erp/contract';
+import { Link } from 'react-router';
+import { useOp } from '../../api/query';
 import { i18n } from '../../i18n';
 import type { FormDef, SmartButton } from '../../views/form/types';
 import { defineList, defineLocalList, localPage } from '../../views/list/types';
 import { useAction } from '../../shell/ActionPage';
 import { usePermissions } from '../../shell/context';
+import { useOpenable } from '../links';
 import type { LabelKey } from '../registry';
 import { PRODUIT_FORM, type Product, type ProductDraft } from '../ventes/produits.form';
 import { stockSettingsAction } from './lots';
@@ -44,13 +47,32 @@ export function isStockSiteScoped(granted: ReadonlySet<string>): boolean {
 
 export function SiteScopeBanner() {
   const granted = usePermissions();
+  const isStock = useAction().actionId === 'stock';
+  const company = useOp(meCompany, {}, { enabled: isStock });
+  const open = useOpenable();
   const scoped = isStockSiteScoped(granted);
-  const quantitiesOnly = useAction().actionId === 'stock' && !granted.has('stock_value.view');
-  if (!scoped && !quantitiesOnly) return null;
+  const quantitiesOnly = isStock && !granted.has('stock_value.view');
+  const ttcWarning = isStock && company.data?.isOwner === true && company.data.costBasis === 'ttc' && company.data.costBasisStatus.vatOnSales;
+  const settingsPath = ttcWarning ? open('/a/comptabilite/parametres') : null;
+  if (!scoped && !quantitiesOnly && !ttcWarning) return null;
   return (
-    <p className="o-form-banner o-stock-site-scope" role="status" data-tone="info">
-      {[scoped && i18n.t('stock.siteScoped', { ns: 'inventaire' }), quantitiesOnly && i18n.t('stock.quantitiesOnly', { ns: 'inventaire' })].filter(Boolean).join(' ')}
-    </p>
+    <>
+      {(scoped || quantitiesOnly) && (
+        <p className="o-form-banner o-stock-site-scope" role="status" data-tone="info">
+          {[scoped && i18n.t('stock.siteScoped', { ns: 'inventaire' }), quantitiesOnly && i18n.t('stock.quantitiesOnly', { ns: 'inventaire' })].filter(Boolean).join(' ')}
+        </p>
+      )}
+      {ttcWarning && (
+        <p className="o-form-banner o-stock-ttc-notice" role="status" data-tone="warning">
+          <span>{i18n.t('stock.ttcWithVat', { ns: 'inventaire' })}</span>
+          {settingsPath && (
+            <Link className="o-link" to={settingsPath}>
+              {i18n.t('stock.ttcWithVatLink', { ns: 'inventaire' })}
+            </Link>
+          )}
+        </p>
+      )}
+    </>
   );
 }
 

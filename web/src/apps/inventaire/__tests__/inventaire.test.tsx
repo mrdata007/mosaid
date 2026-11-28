@@ -44,11 +44,22 @@ const VIEWS: ViewRenderers = {
 const STOREKEEPER = ['stock.view_movements', 'stock.post', 'purchases.view', 'purchases.draft', 'purchases.manage', 'purchases.post', 'sales.view', 'sales.post', 'partners.view'];
 const apps = [...APPS.filter((a) => a.id !== INVENTAIRE.id), INVENTAIRE];
 
-function renderAt(path: string, opts: { permissions?: string[]; first?: FixtureEntry[]; overrides?: FixtureEntry[]; server?: InventaireOptions; apps?: typeof apps; routes?: RouteFixtures } = {}) {
+function renderAt(
+  path: string,
+  opts: {
+    permissions?: string[];
+    first?: FixtureEntry[];
+    overrides?: FixtureEntry[];
+    server?: InventaireOptions;
+    apps?: typeof apps;
+    routes?: RouteFixtures;
+    company?: Parameters<typeof companyServer>[0];
+  } = {},
+) {
   const inv = inventaireServer(opts.server);
   // overrides answer every call of their op (first answers once, then the server's own entry takes over)
   const kept = (e: FixtureEntry) => !opts.overrides?.some((o) => o.op === e.op);
-  const transport = fixtureTransport([...(opts.first ?? []), ...(opts.overrides ?? []), ...[fixture(mePermissions, opts.permissions ?? STOREKEEPER), ...companyServer(), ...inv.entries, ...chatterServer().entries].filter(kept)], {
+  const transport = fixtureTransport([...(opts.first ?? []), ...(opts.overrides ?? []), ...[fixture(mePermissions, opts.permissions ?? STOREKEEPER), ...companyServer(opts.company), ...inv.entries, ...chatterServer().entries].filter(kept)], {
     'GET /v1/web/session': { status: 200, body: { state: 'signed_in', displayName: 'Samir' } },
     ...opts.routes,
   });
@@ -888,5 +899,32 @@ describe('W2-C lots on receipts, transfers and the Lots list (EPI-003, EPI-005, 
     expect(await run([lotRow(77, 'OLD', '2020-01-01', '1.000'), lotRow(1, 'YAO-NOV', '2026-11-29', '8.000')], '5')).toBeNull();
     expect(await run([lotRow(1, 'YAO-NOV', '2026-11-29', '3.000')], '5')).toBeNull();
     expect(await run([], '5')).toBeNull();
+  });
+
+  it('0728 N7: stock valuation screen warns owner when TTC with VAT on sales and links to Comptabilité > Paramètres; hidden otherwise', async () => {
+    renderAt('/a/inventaire/stock', {
+      permissions: [...STOREKEEPER, 'stock_value.view', 'company.edit'],
+      company: { isOwner: true, costBasis: 'ttc', costBasisStatus: { locked: true, vatOnSales: true } },
+    });
+    expect(await screen.findByText('Vos coûts de stock incluent la TVA alors que vous facturez la TVA.')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Passer en hors taxe' })).toHaveAttribute('href', '/a/comptabilite/parametres');
+    cleanup();
+
+    // Non-owner does not see it
+    renderAt('/a/inventaire/stock', {
+      permissions: [...STOREKEEPER, 'stock_value.view'],
+      company: { isOwner: false, costBasis: 'ttc', costBasisStatus: { locked: true, vatOnSales: true } },
+    });
+    await screen.findByRole('columnheader', { name: 'Produit' });
+    expect(screen.queryByText(/Vos coûts de stock incluent la TVA/)).toBeNull();
+    cleanup();
+
+    // HT company does not see it
+    renderAt('/a/inventaire/stock', {
+      permissions: [...STOREKEEPER, 'stock_value.view'],
+      company: { isOwner: true, costBasis: 'ht', costBasisStatus: { locked: true, vatOnSales: false } },
+    });
+    await screen.findByRole('columnheader', { name: 'Produit' });
+    expect(screen.queryByText(/Vos coûts de stock incluent la TVA/)).toBeNull();
   });
 });

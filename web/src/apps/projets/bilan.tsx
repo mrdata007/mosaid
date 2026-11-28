@@ -17,7 +17,7 @@ import { Empty, ErrorState, Loading } from '../../views/states/states';
 import { recordPath } from '../documents/logic';
 import { useOpenable } from '../links';
 import { grants } from '../permissions';
-import { formatBp, formatMinutes, isFrozen, nextBefore } from './logic';
+import { costBasisMarkerText, formatBp, formatMinutes, isFrozen, nextBefore } from './logic';
 import type { Project } from './projects';
 import { pk, Refusal } from './ui';
 
@@ -44,8 +44,9 @@ export function journalPath(it: { recordType: string; recordId: string }, projec
   return recordPath(it.recordType, it.recordId);
 }
 
-/** Where a cost line's document opens (pure): the supplier bill, or the expense once the web has its screen. */
+/** Where a cost line's document opens (pure): the supplier bill, or the expense once the web has its screen; null for a switch adjustment line. */
 export function costLinePath(l: { source: string; docId: string }): string | null {
+  if (l.source === 'cost_basis_switch') return null;
   return recordPath(l.source === 'supplier_invoice_line' ? 'supplier_invoice' : l.source, l.docId);
 }
 
@@ -73,8 +74,14 @@ export function BilanPanel({ rec }: { rec: Project }) {
   if (sheet.isPending) return <Loading rows={5} />;
   if (sheet.isError) return <ErrorState error={sheet.error} onRetry={() => void sheet.refetch()} />;
   const s = sheet.data;
+  const basisNote = costBasisMarkerText(rec.costBasisMarker, rec.costBasisSwitchDate);
   return (
     <div className="o-pj-tab o-pj-bilan">
+      {basisNote && (
+        <p className="o-form-banner o-pj-basis-note" role="status" data-tone="info">
+          {basisNote}
+        </p>
+      )}
       <table className="o-pj-sheet" aria-label={label(pk('tabs.bilan'))}>
         <thead>
           <tr>
@@ -163,6 +170,7 @@ function CostLines({ rec, lines }: { rec: Project; lines: OpOutput<typeof projec
   const canSet = grants(granted, ['projects.assign_run']) && !isFrozen(rec.status);
   if (lines.length === 0) return <Empty help={label(pk('bilan.noLines'))} />;
   const set = async (l: (typeof lines)[number], kind: Kind | null) => {
+    if (l.source === 'cost_basis_switch') return;
     setBusy(l.id);
     setError(null);
     try {
@@ -187,31 +195,36 @@ function CostLines({ rec, lines }: { rec: Project; lines: OpOutput<typeof projec
           </tr>
         </thead>
         <tbody>
-          {lines.map((l) => (
-            <tr key={`${l.source}:${l.id}`}>
-              <td dir="ltr">{l.docDate ? formatDateValue(l.docDate) : ''}</td>
-              <td>
-                <Opens to={costLinePath(l)}>{l.label ?? label(pk(`sources.${l.source}`))}</Opens>
-              </td>
-              <td>
-                {canSet ? (
-                  <select className="o-field__input" aria-label={label(pk('columns.kind'))} value={l.kindSet ? l.kind : ''} disabled={busy === l.id} onChange={(e) => void set(l, (e.target.value || null) as Kind | null)}>
-                    <option value="">{i18n.t('kinds.defaultWith', { ns: 'projet', kind: label(pk(`kinds.${l.kind}`)) })}</option>
-                    {KINDS.map((k) => (
-                      <option key={k} value={k}>
-                        {label(pk(`kinds.${k}`))}
-                      </option>
-                    ))}
-                  </select>
-                ) : (
-                  label(pk(`kinds.${l.kind}`))
-                )}
-              </td>
-              <td className="o-pj-num">
-                <Money centimes={l.amountCentimes} />
-              </td>
-            </tr>
-          ))}
+          {lines.map((l) => {
+            const isSwitch = l.source === 'cost_basis_switch';
+            return (
+              <tr key={`${l.source}:${l.id}`}>
+                <td dir="ltr">{l.docDate ? formatDateValue(l.docDate) : ''}</td>
+                <td>
+                  <Opens to={costLinePath(l)}>{isSwitch ? label(pk('sources.cost_basis_switch')) : (l.label ?? label(pk(`sources.${l.source}`)))}</Opens>
+                </td>
+                <td>
+                  {canSet && !isSwitch ? (
+                    <select className="o-field__input" aria-label={label(pk('columns.kind'))} value={l.kindSet ? l.kind : ''} disabled={busy === l.id} onChange={(e) => void set(l, (e.target.value || null) as Kind | null)}>
+                      <option value="">{i18n.t('kinds.defaultWith', { ns: 'projet', kind: label(pk(`kinds.${l.kind}`)) })}</option>
+                      {KINDS.map((k) => (
+                        <option key={k} value={k}>
+                          {label(pk(`kinds.${k}`))}
+                        </option>
+                      ))}
+                    </select>
+                  ) : isSwitch ? (
+                    label(pk('sources.cost_basis_switch'))
+                  ) : (
+                    label(pk(`kinds.${l.kind}`))
+                  )}
+                </td>
+                <td className="o-pj-num">
+                  <Money centimes={l.amountCentimes} />
+                </td>
+              </tr>
+            );
+          })}
         </tbody>
       </table>
       <Refusal error={error} />

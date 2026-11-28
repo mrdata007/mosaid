@@ -39,4 +39,29 @@ export const accounting: Record<string, Column[]> = {
     choice('status', 'Statut', 'الحالة', 'payment'),
     column('id', 'Identifiant', 'المعرف', 'code', 'id'),
   ],
+  'company.cost_basis_switch_lines': [
+    column('lineNo', 'N°', 'الرقم', 'int', 'lineNo'),
+    column('itemCode', 'Code article', 'رمز الصنف', 'code', 'itemCode'),
+    column('itemName', 'Article', 'الصنف', 'text', 'itemName'),
+    choice('movementType', 'Origine', 'المصدر', 'move', 'movementType'),
+    column('receiptRef', 'Référence réception', 'مرجع الاستلام', 'code', 'receiptRef'),
+    column('receiptDate', 'Date réception', 'تاريخ الاستلام', 'date', 'receiptDate'),
+    column('qtyAttributed', 'Qté en stock attribuée', 'الكمية المنسوبة', 'qty', 'qtyAttributed'),
+    column('qtyReceived', 'Qté reçue', 'الكمية المستلمة', 'qty', 'qtyReceived'),
+    column('unitCode', 'Unité', 'الوحدة', 'text', 'unitCode'),
+    column('observedRate', 'Taux TVA (%)', 'نسبة الضريبة (%)', 'qty', (r) => Number(r.observedRateBp ?? 0) / 100),
+    column('movementValue', 'Valeur réception TTC', 'قيمة الاستلام مع الضريبة', 'money', 'movementValueCentimes'),
+    column('movementVat', 'TVA réception', 'ضريبة الاستلام', 'money', 'movementVatCentimes'),
+    column('vatRemoved', 'TVA retirée', 'الضريبة المخصومة', 'money', 'vatRemovedCentimes'),
+    column('fiscalYear', 'Exercice', 'السنة المالية', 'int', 'fiscalYear'),
+    column('account', 'Compte', 'الحساب', 'enum', (r, lang) =>
+      r.isPriorYear
+        ? lang === 'fr'
+          ? '6588 (exercice antérieur)'
+          : '6588 (سنة مالية سابقة)'
+        : lang === 'fr'
+          ? '6114 / 6124 (exercice en cours)'
+          : '6114 / 6124 (السنة المالية الجارية)',
+    ),
+  ],
 };

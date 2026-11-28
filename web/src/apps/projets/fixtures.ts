@@ -117,6 +117,10 @@ export interface ProjetsOptions {
   today?: string;
   /** No project at all (the empty state). */
   empty?: boolean;
+  /** 0730: optional cost-basis markers per project id. */
+  costBasisMarkers?: Record<string, { marker: 'ttc_before_switch' | 'restated_at_switch'; switchDate: string }>;
+  /** 0730: extra cost lines appended to projects.cost_lines (e.g. 'cost_basis_switch'). */
+  extraCostLines?: CostLine[];
 }
 
 const at = (day: string, h: number, m = 0) => `${day}T${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:00.000Z`;
@@ -155,6 +159,8 @@ export function projetsServer(opts: ProjetsOptions = {}) {
     acceptedAt: status === 'draft' ? null : at('2026-11-02', 9),
     closedAt: status === 'closed' ? at('2026-11-10', 17) : null,
     createdAt: at('2026-11-01', 9, n),
+    costBasisMarker: opts.costBasisMarkers?.[projId(n)]?.marker ?? null,
+    costBasisSwitchDate: opts.costBasisMarkers?.[projId(n)]?.switchDate ?? null,
     description: '',
     taskLabel: null,
     cancelReason: null,
@@ -265,6 +271,7 @@ export function projetsServer(opts: ProjetsOptions = {}) {
     : [
         { source: 'supplier_invoice_line', id: costId(1), docId: costId(11), docDate: '2026-11-05', label: 'Transport panneaux', kind: 'transport', kindSet: true, amountCentimes: 3000 },
         { source: 'expense', id: costId(2), docId: costId(12), docDate: '2026-11-09', label: 'Frais de virement', kind: 'other', kindSet: false, amountCentimes: 467 },
+        ...(opts.extraCostLines ?? []),
       ];
 
   const journal: JournalItem[] = [];

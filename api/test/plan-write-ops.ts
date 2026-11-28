@@ -66,6 +66,7 @@ export const PLAN_WRITE_OPS: readonly string[] = [
   'company.set_legal_details',
   'company.set_lock_confirmed_orders',
   'company.set_voice',
+  'company.switch_cost_basis',
   'company_qualifications.delete',
   'company_qualifications.request_check',
   'company_qualifications.save',

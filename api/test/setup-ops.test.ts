@@ -421,6 +421,11 @@ const BODIES: Record<string, () => Promise<object>> = {
   }),
   'company.legal_get': async () => ({}),
   'company.set_legal_details': async () => ({ city: `Ville ${uniq()}` }),
+  // 0728 (W3-A5)
+  'company.cost_basis_switch_preview': async () => ({ vatRecovered: 'unknown' }),
+  'company.switch_cost_basis': async () => ({ clientEventId: randomUUID(), vatRecovered: 'yes' }),
+  'company.cost_basis_switch_get': async () => ({}),
+  'company.cost_basis_switch_lines': async () => ({}),
   'roles.list': async () => ({}),
   'roles.assignable': async () => ({}),
   'roles.create': async () => ({ name: `R ${uniq()}` }),

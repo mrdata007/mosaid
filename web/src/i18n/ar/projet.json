@@ -112,7 +112,8 @@
     "validatedHours": "الساعات المُصادَق عليها",
     "costLabel": "التسمية",
     "kind": "نوع التكلفة",
-    "amount": "المبلغ"
+    "amount": "المبلغ",
+    "costBasis": "أساس التكاليف"
   },
   "kanban": {
     "tasks_one": "مهمة مفتوحة ({{count}})",
@@ -293,7 +294,12 @@
   },
   "sources": {
     "supplier_invoice_line": "فاتورة مورّد",
-    "expense": "مصروف"
+    "expense": "مصروف",
+    "cost_basis_switch": "الانتقال إلى دون الضريبة"
+  },
+  "costBasis": {
+    "ttcBefore": "مُقيَّم مع الضريبة (قبل {{date}})",
+    "restated": "مُحوَّل إلى دون الضريبة في {{date}}"
   },
   "journal": {
     "project_created": "تم إنشاء المشروع",

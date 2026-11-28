@@ -1,7 +1,7 @@
 // Who am I: the permission codes (the app picks its mode from them) and the company flags.
 import { z } from 'zod';
 import { defineOp } from '../op.js';
-import { Id, IdAnswer, Ok } from './common.js';
+import { Id, IdAnswer, LIST_MAX, listPage, Ok, SortDir, Timestamp } from './common.js';
 import { legalIdSchema } from '../legal-ids.js';
 
 export const mePermissions = defineOp({
@@ -73,6 +73,128 @@ export const companySetCostBasis = defineOp({
   input: z.strictObject({ clientEventId: Id, basis: CostBasis }),
   output: IdAnswer,
   stepUp: true,
+});
+
+// ---- 0728-0730 (W3-A5, GA-01 phase 2): controlled TTC -> HT switch with per-item report ----
+
+/** Owner answer to "Votre comptable a-t-il déjà récupéré la TVA de ces achats ?". */
+export const VatRecoveredAnswer = z.enum(['yes', 'no', 'unknown']);
+
+export const CostBasisSwitchLine = z.strictObject({
+  lineNo: z.number().int().min(1),
+  itemId: Id,
+  itemCode: z.string(),
+  itemName: z.string(),
+  unitCode: z.string(),
+  stockMovementId: Id,
+  movementType: z.enum(['opening', 'receipt']),
+  receiptRef: z.string().nullable(),
+  receiptDate: z.iso.date(),
+  qtyAttributed: z.string(),
+  qtyReceived: z.string(),
+  movementValueCentimes: z.number().int(),
+  movementVatCentimes: z.number().int(),
+  observedRateBp: z.number().int().min(0).max(10000),
+  vatRemovedCentimes: z.number().int().min(0),
+  fiscalYear: z.number().int(),
+  isPriorYear: z.boolean(),
+});
+
+export const CostBasisSwitchItemTotal = z.strictObject({
+  itemId: Id,
+  itemCode: z.string(),
+  itemName: z.string(),
+  unitCode: z.string(),
+  qtyOnHand: z.string(),
+  valueBeforeCentimes: z.number().int(),
+  valueAfterCentimes: z.number().int(),
+  deltaCentimes: z.number().int(),
+  currentYearVatCentimes: z.number().int().min(0),
+  priorYearVatCentimes: z.number().int().min(0),
+});
+
+export const CostBasisSwitchRateTotal = z.strictObject({
+  rateBp: z.number().int().min(0).max(10000),
+  vatRemovedCentimes: z.number().int().min(0),
+});
+
+export const CostBasisSwitchYearTotal = z.strictObject({
+  fiscalYear: z.number().int(),
+  isPriorYear: z.boolean(),
+  accountHint: z.enum(['stock_variation', 'prior_year_6588']),
+  vatRemovedCentimes: z.number().int().min(0),
+});
+
+export const CostBasisSwitchProjectAdjustment = z.strictObject({
+  projectId: Id,
+  projectNumber: z.number().int(),
+  projectYear: z.number().int(),
+  projectName: z.string(),
+  materialsVatCentimes: z.number().int().min(0),
+  otherVatCentimes: z.number().int(),
+  totalVatCentimes: z.number().int(),
+});
+
+export const CostBasisSwitchReport = z.strictObject({
+  dryRun: z.boolean(),
+  switchId: Id.nullable(),
+  switchedAt: Timestamp.nullable(),
+  switchedOn: z.iso.date(),
+  vatAlreadyRecovered: VatRecoveredAnswer,
+  needsAccountantVatStamp: z.boolean(),
+  itemsRevalued: z.number().int().min(0),
+  valueBeforeCentimes: z.number().int(),
+  valueAfterCentimes: z.number().int(),
+  deltaCentimes: z.number().int(),
+  currentYearVatCentimes: z.number().int().min(0),
+  priorYearVatCentimes: z.number().int().min(0),
+  projectsRestated: z.number().int().min(0),
+  projectDeltaCentimes: z.number().int(),
+  items: z.array(CostBasisSwitchItemTotal),
+  byRate: z.array(CostBasisSwitchRateTotal),
+  byYear: z.array(CostBasisSwitchYearTotal),
+  projects: z.array(CostBasisSwitchProjectAdjustment),
+  lines: z.array(CostBasisSwitchLine),
+});
+
+/** OWNER ONLY, pure read (dry-run preview): what switching from TTC to HT will remove per item, rate, year and open project. */
+export const companyCostBasisSwitchPreview = defineOp({
+  name: 'company.cost_basis_switch_preview',
+  input: z.strictObject({ vatRecovered: VatRecoveredAnswer.default('unknown') }),
+  output: CostBasisSwitchReport,
+});
+
+/** OWNER ONLY, fresh PIN, replay-safe (0728): execute the TTC -> HT switch, revalue stock, store the justification report. */
+export const companySwitchCostBasis = defineOp({
+  name: 'company.switch_cost_basis',
+  input: z.strictObject({ clientEventId: Id, vatRecovered: VatRecoveredAnswer }),
+  output: IdAnswer,
+  stepUp: true,
+});
+
+/** costs.view. Stored justification report of the latest TTC -> HT switch, or null when never switched. */
+export const companyCostBasisSwitchGet = defineOp({
+  name: 'company.cost_basis_switch_get',
+  input: z.strictObject({}),
+  output: CostBasisSwitchReport.nullable(),
+});
+
+/** costs.view (dryRun: true -> owner only). Paged receipt-attribution lines of the switch justification report (also powers Excel/CSV export). */
+export const CostBasisSwitchLinesQuery = z.strictObject({
+  filters: z.array(z.never()).max(0).default([]),
+  groupBy: z.null().default(null),
+  search: z.null().default(null),
+  sort: z.strictObject({ field: z.enum(['line_no']), dir: SortDir }).default({ field: 'line_no', dir: 'asc' }),
+  offset: z.number().int().min(0).max(1_000_000).default(0),
+  limit: z.number().int().min(1).max(LIST_MAX).default(LIST_MAX),
+  dryRun: z.boolean().default(false),
+  vatRecovered: VatRecoveredAnswer.default('unknown'),
+});
+
+export const companyCostBasisSwitchLines = defineOp({
+  name: 'company.cost_basis_switch_lines',
+  input: CostBasisSwitchLinesQuery,
+  output: listPage(CostBasisSwitchLine),
 });
 
 /**
@@ -229,6 +351,10 @@ export const CORE_OPS = [
   companySetInvoicingLive,
   companySetInvoiceNumberFormat,
   companySetCostBasis,
+  companyCostBasisSwitchPreview,
+  companySwitchCostBasis,
+  companyCostBasisSwitchGet,
+  companyCostBasisSwitchLines,
   companyLegalGet,
   companySetLegalDetails,
 ] as const;

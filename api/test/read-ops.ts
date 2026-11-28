@@ -44,6 +44,10 @@ export const READ_OPS = new Set([
   'account.get',
   // 0106
   'company.legal_get',
+  // 0728 (W3-A5)
+  'company.cost_basis_switch_preview',
+  'company.cost_basis_switch_get',
+  'company.cost_basis_switch_lines',
   'enrolments.list',
   'roles.list',
   'roles.assignable',
