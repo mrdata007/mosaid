@@ -273,6 +273,11 @@ const labels: Record<string, Record<string, readonly [string, string]>> = {
     dernier_provisoire: ['Dernier provisoire', 'آخر كشف مؤقت'],
     definitif: ['Définitif', 'نهائي'],
   },
+  switchBasisKind: {
+    actual: ['Réel', 'فعلي'],
+    estimated: ['Estimé', 'تقديري'],
+    uncovered: ['Non couvert', 'غير مشمول'],
+  },
 };
 export function choice(
   id: string,

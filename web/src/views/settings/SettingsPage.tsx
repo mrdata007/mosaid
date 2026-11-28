@@ -110,6 +110,7 @@ export function SettingsPage({ def }: { def: SettingsDef }) {
             const key = b.live ?? b.input;
             const block = key !== undefined ? values.blocked?.[key] : undefined;
             const notes = key !== undefined ? (values.notes?.[key] ?? []) : [];
+            const extra = key !== undefined ? values.extra?.[key] : undefined;
             const writable = (b.live !== undefined || b.input !== undefined) && !b.readOnly && !ownerLocked(b) && !block;
             const checked = b.live !== undefined ? (block ? (values.data?.[b.live] ?? false) : (draft[b.live] ?? values.data?.[b.live] ?? false)) : b.on === true;
             const text = b.text !== undefined ? values.texts?.[b.text] : undefined;
@@ -172,6 +173,7 @@ export function SettingsPage({ def }: { def: SettingsDef }) {
                       {n}
                     </div>
                   ))}
+                  {extra && <div className="o-settings__extra">{extra}</div>}
                   {b.linkKey && (
                     <span className="o-settings__link" aria-disabled="true">
                       <ArrowRightIcon className="o-settings__link-icon" />

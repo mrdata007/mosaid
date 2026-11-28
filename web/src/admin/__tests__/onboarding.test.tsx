@@ -85,6 +85,29 @@ describe('create a company', () => {
     await waitFor(() => expect(screen.queryByText('AB12-CD34-EF56')).toBeNull());
   });
 
+  it('"Hors TVA ?": off by default (outsideVat false), ticked it is sent as true', async () => {
+    const { user, calls } = renderAdmin({ 'GET /session': [sessionAs('admin', true)], 'GET /companies': [LIST], 'POST /companies': [created(), created()] }, '/entreprises');
+    await user.click(await screen.findByRole('button', { name: 'Créer une entreprise' }));
+    const dialog = await screen.findByRole('dialog');
+    const box = within(dialog).getByRole('checkbox', { name: 'Hors TVA ?' });
+    expect(box).not.toBeChecked();
+    await fill(user, dialog);
+    await user.click(within(dialog).getByRole('button', { name: 'Continuer' }));
+    await screen.findByTestId('access-sheet');
+    expect(calls.filter((c) => c.method === 'POST' && c.path === '/companies')[0]!.body).toMatchObject({ outsideVat: false });
+  });
+
+  it('"Hors TVA ?" ticked: the write carries outsideVat true', async () => {
+    const { user, calls } = renderAdmin({ 'GET /session': [sessionAs('admin', true)], 'GET /companies': [LIST], 'POST /companies': [created()] }, '/entreprises');
+    await user.click(await screen.findByRole('button', { name: 'Créer une entreprise' }));
+    const dialog = await screen.findByRole('dialog');
+    await fill(user, dialog);
+    await user.click(within(dialog).getByRole('checkbox', { name: 'Hors TVA ?' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Continuer' }));
+    await screen.findByTestId('access-sheet');
+    expect(calls.filter((c) => c.method === 'POST' && c.path === '/companies')[0]!.body).toMatchObject({ outsideVat: true });
+  });
+
   it('the same phone twice keeps the button off; a refusal by the server is said in the dialog', async () => {
     const { user } = renderAdmin({ 'GET /session': [sessionAs('admin', true)], 'GET /companies': [LIST], 'POST /companies': [fail(409, 'phone_taken')] }, '/entreprises');
     await user.click(await screen.findByRole('button', { name: 'Créer une entreprise' }));

@@ -11,13 +11,17 @@
 // Invoice: 2 x 50000 HT + 20 % VAT = 120000 TTC (prices typed without VAT; test values only).
 import { createHash, randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import type { Role } from '../../db/src/seed.js';
+import { useSeedCostBasis, type Role } from '../../db/src/seed.js';
 import { createTestDb, expectLedgerClean, ledgerOn, type TestDb } from '../../db/src/testing.js';
 import { seedInvoicing, type InvoicingCo } from '../../db/test/fixtures/invoicing.js';
 import type { DbPool } from '../src/db.js';
 import type { Session, SessionResolver } from '../src/executor.js';
 import { buildServer } from '../src/server.js';
 import { bearer, poolFor, testConfig } from './helpers.js';
+
+// S4: new companies are 'ht' (0727). The 0727 tests below read a seeded company as an outside-VAT one (basis ttc, the VAT
+// warning on sales), and the pinned money numbers include the VAT: this suite seeds 'ttc' explicitly.
+useSeedCostBasis('ttc');
 
 let t: TestDb;
 let L: InvoicingCo;

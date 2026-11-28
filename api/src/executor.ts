@@ -385,6 +385,7 @@ export const EXPORT_PAGED_OPS: ReadonlySet<string> = new Set([
   'tenders.list', 'guarantees.list', 'contracts.list', 'decomptes.list', 'tender_notices.list',
   'marches_reco.history_list', 'drive_documents.list', 'activities.mine',
   'stock_counts.list', 'stock_lots.list', 'supplier_returns.list',
+  'company.cost_basis_switch_lines',
 ]);
 
 /** tx.run options. */

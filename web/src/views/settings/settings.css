@@ -170,6 +170,10 @@
   opacity: 1;
 }
 
+.o-settings__extra {
+  margin-block-start: var(--o-settings-link-gap);
+}
+
 .o-settings__link {
   display: inline-flex;
   align-items: center;

@@ -377,6 +377,8 @@
   "stock": {
     "quantitiesOnly": "Vous voyez les quantités en stock. Le propriétaire peut aussi vous donner accès à leur valeur en DH.",
     "siteScoped": "Totaux de vos chantiers et du dépôt seulement : les stocks des autres chantiers ne sont pas comptés.",
+    "ttcWithVat": "Vos coûts de stock incluent la TVA alors que vous facturez la TVA.",
+    "ttcWithVatLink": "Passer en hors taxe",
     "columns": {
       "product": "Produit",
       "unitCost": "Coût unitaire",
