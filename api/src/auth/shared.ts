@@ -23,7 +23,7 @@ import { newToken, sha256hex } from './session.js';
 export interface FaceTileRow {
   userId: string;
   displayName: string;
-  faceFileId: string;
+  faceFileId: string | null;
 }
 
 /** Inside a fresh transaction: the tiles this shared device may show, or null (not a shared device). */
@@ -37,20 +37,27 @@ async function tilesIn(conn: DbConn, secret: string): Promise<{ companyId: strin
   );
   const d = dev[0];
   if (!d) return null;
-  const rows = await conn.query<{ user_id: string; display_name: string; face_file_id: string }>(
+  const rows = await conn.query<{ user_id: string; display_name: string; face_file_id: string | null }>(
     'SELECT user_id::text AS user_id, display_name, face_file_id::text AS face_file_id FROM auth.face_tiles($1)',
     [hash],
   );
   if (rows.length === 0) return { companyId: d.company_id, tiles: [] };
-  // As the shop account: the 0113 rule (app._face_file_visible) has the last word on every face.
-  await setUserContext(conn, { userId: d.shop_user_id, companyId: d.company_id, deviceId: d.device_id, pinVerifiedAt: null, isShop: true });
-  const visible = await conn.query<{ id: string }>('SELECT x::text AS id FROM unnest($1::uuid[]) x WHERE app._face_file_visible(x)', [
-    rows.map((r) => r.face_file_id),
-  ]);
-  const ok = new Set(visible.map((v) => v.id));
+  // As the shop account: the 0113 rule (app._face_file_visible) has the last word on every face photo;
+  // members without a photo stay on the tile list with faceFileId: null (rendered as initials).
+  const fileIds = rows.map((r) => r.face_file_id).filter((id): id is string => id !== null);
+  let ok = new Set<string>();
+  if (fileIds.length > 0) {
+    await setUserContext(conn, { userId: d.shop_user_id, companyId: d.company_id, deviceId: d.device_id, pinVerifiedAt: null, isShop: true });
+    const visible = await conn.query<{ id: string }>('SELECT x::text AS id FROM unnest($1::uuid[]) x WHERE app._face_file_visible(x)', [fileIds]);
+    ok = new Set(visible.map((v) => v.id));
+  }
   return {
     companyId: d.company_id,
-    tiles: rows.filter((r) => ok.has(r.face_file_id)).map((r) => ({ userId: r.user_id, displayName: r.display_name, faceFileId: r.face_file_id })),
+    tiles: rows.map((r) => ({
+      userId: r.user_id,
+      displayName: r.display_name,
+      faceFileId: r.face_file_id !== null && ok.has(r.face_file_id) ? r.face_file_id : null,
+    })),
   };
 }
 

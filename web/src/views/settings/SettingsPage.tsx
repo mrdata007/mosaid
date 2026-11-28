@@ -61,6 +61,8 @@ export function SettingsPage({ def }: { def: SettingsDef }) {
   // an owner-only box is drawn for everyone, writable for the owner only (the database checks it again)
   const ownerLocked = (b: SettingBox) => b.ownerOnly === true && values.isOwner !== true;
   const sections = def.sections.map((s) => ({ ...s, boxes: s.boxes.filter(shown) })).filter((s) => s.boxes.length > 0);
+  const hasWritableBox = sections.some((s) => s.boxes.some((b) => (b.live !== undefined || b.input !== undefined) && !b.readOnly && !ownerLocked(b)));
+  const canSave = mayEdit && (values.isPending || hasWritableBox);
   const changed = Object.fromEntries(Object.entries(draft).filter(([k, v]) => values.data?.[k] !== v && !values.blocked?.[k]));
   const changedText = Object.fromEntries(Object.entries(draftText).filter(([k, v]) => values.strings?.[k] !== v));
   // a known refusal of save in a plain sentence (SettingsDef.live.errorKeys)
@@ -111,7 +113,7 @@ export function SettingsPage({ def }: { def: SettingsDef }) {
             const block = key !== undefined ? values.blocked?.[key] : undefined;
             const notes = key !== undefined ? (values.notes?.[key] ?? []) : [];
             const extra = key !== undefined ? values.extra?.[key] : undefined;
-            const writable = (b.live !== undefined || b.input !== undefined) && !b.readOnly && !ownerLocked(b) && !block;
+            const writable = mayEdit && (b.live !== undefined || b.input !== undefined) && !b.readOnly && !ownerLocked(b) && !block;
             const checked = b.live !== undefined ? (block ? (values.data?.[b.live] ?? false) : (draft[b.live] ?? values.data?.[b.live] ?? false)) : b.on === true;
             const text = b.text !== undefined ? values.texts?.[b.text] : undefined;
             return (
@@ -194,12 +196,16 @@ export function SettingsPage({ def }: { def: SettingsDef }) {
       <ControlPanel
         start={
           <>
-            <button type="button" className="o-btn o-btn--primary o-settings__save" disabled={busy} onClick={() => void save()}>
-              {t('settings.save')}
-            </button>
-            <button type="button" className="o-btn o-btn--secondary o-settings__discard" disabled={busy} onClick={discard}>
-              {t('settings.discard')}
-            </button>
+            {canSave && (
+              <>
+                <button type="button" className="o-btn o-btn--primary o-settings__save" disabled={busy} onClick={() => void save()}>
+                  {t('settings.save')}
+                </button>
+                <button type="button" className="o-btn o-btn--secondary o-settings__discard" disabled={busy} onClick={discard}>
+                  {t('settings.discard')}
+                </button>
+              </>
+            )}
             <Breadcrumbs crumbs={a.crumbs} />
           </>
         }

@@ -168,8 +168,8 @@ export function registerWebRoutes(app: FastifyInstance, deps: WebDeps): void {
     const token = cookieValue(req, cookies.session);
     const tokenHash = token ? sha256hex(token) : null;
     const negotiated = wantsWelcome(req.query);
-    const [r] = await welcomeAuthTx(pool, negotiated ? 'auth.web_session(text,text)' : undefined, (c, welcome) =>
-      c.query<{ state: string; display_name: string; shared: boolean; company_id: string | null; welcome_role?: string | null }>(
+    const [r] = await welcomeAuthTx(pool, negotiated ? 'auth.web_session(text,text)' : undefined, async (c, welcome) => {
+      const rows = await c.query<{ state: string; display_name: string; shared: boolean; company_id: string | null; welcome_role?: string | null }>(
         welcome
           ? `SELECT state, display_name, shared, company_id::text, welcome_role
                FROM auth.web_session($1, $2)`
@@ -180,11 +180,24 @@ export function registerWebRoutes(app: FastifyInstance, deps: WebDeps): void {
                 END AS company_id
            FROM auth.web_state($1, $2)`,
         welcome ? [secretHash, tokenHash] : [secretHash, tokenHash, negotiated],
-      ),
-    );
+      );
+      const first = rows[0];
+      if (!first) return [];
+      let isOwner: boolean | undefined;
+      if (first.state === 'signed_out') {
+        const own = await c.query<{ is_owner: boolean }>('SELECT auth.web_device_is_owner($1) AS is_owner', [secretHash]);
+        isOwner = own[0]?.is_owner === true;
+      }
+      return [{ ...first, is_owner: isOwner }];
+    });
     if (!r) return { state: 'no_device' };
     // 0193: + needs_setup (a browser made by an access sheet, set-up not done).
-    const answer = WebSessionAnswerWithSetup.parse({ state: r.state, displayName: r.display_name, ...(r.shared ? { shared: true } : {}) });
+    const answer = WebSessionAnswerWithSetup.parse({
+      state: r.state,
+      displayName: r.display_name,
+      ...(r.shared ? { shared: true } : {}),
+      ...(r.is_owner !== undefined ? { isOwner: r.is_owner } : {}),
+    });
     if (tokenHash && r.company_id) reply.header(SESSION_PROOF_HEADER, makeSessionProof(config.pinPepper, tokenHash, r.company_id));
     if (r.welcome_role == null) return answer;
     const role = WelcomeRole.safeParse(r.welcome_role);

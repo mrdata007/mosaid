@@ -7,11 +7,13 @@
 // once with app.has_permission; the rows are under the sales.view RLS policy anyway).
 import {
   checksDecide,
+  checksDecideCompanyLegal,
   checksGet,
   checksWaiting,
   customersCreate,
   customersGet,
   customersList,
+  customersRequestCheck,
   customersUpdate,
   PHOTO_PLACEHOLDER_WEB,
   suppliersCreate,
@@ -224,6 +226,20 @@ export const PARTNERS_ENTRIES = [
     params: (i) => [i.checkId, i.approve, i.note, i.expectedRev ?? null],
     guard: { permission: 'text.check' },
     map: ok,
+  }),
+  registerOp(checksDecideCompanyLegal, {
+    // 0774: step-up PIN required for approving company_legal (switches on official invoicing).
+    sql: `SELECT app.decide_company_legal_check($1, $2, $3, $4) AS done`,
+    params: (i) => [i.checkId, i.approve, i.note, i.expectedRev ?? null],
+    guard: { permission: 'text.check' },
+    map: ok,
+  }),
+  registerOp(customersRequestCheck, {
+    // 0773: opens or returns the current legal_rev check for a customer.
+    sql: `SELECT app.request_customer_check($1)::text AS check_id`,
+    params: (i) => [i.customerId],
+    guard: { anyOf: ['sales.manage', 'partners.edit'] },
+    map: (rows) => ({ checkId: str(col(rows, 'check_id')) }),
   }),
   // 0076 app.text_check_get (text.check): the check, and for a bill the bill as it is now.
   registerOp(checksGet, {

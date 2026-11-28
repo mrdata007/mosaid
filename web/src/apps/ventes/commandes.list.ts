@@ -84,5 +84,6 @@ export const COMMANDES_LIST = defineList({
   selectionActions: [{ id: 'createInvoices', labelKey: 'ventes:commandes.actions.createInvoices', stub: false, dialog: OrdersInvoiceDialog, needs: ['sales.manage'] }],
   actionMenu: [{ id: 'cancel', labelKey: 'ventes:commandes.actions.cancel', stub: true }],
   createStub: false,
+  createNeeds: ['sales.manage'],
   newPath: '/a/ventes/devis/new',
 });

@@ -14,11 +14,19 @@ import { sharedFaceUrl, type FaceTile } from './web-api';
 /** First word of the name: big and short on a tile. */
 const shortName = (name: string) => name.trim().split(/\s+/)[0] ?? name;
 
+/** 1 or 2 initials when the person has no face photo (or the photo failed to load). */
+export function initialsOf(name: string): string {
+  const words = name.trim().split(/\s+/).filter(Boolean);
+  if (words.length === 0) return '?';
+  if (words.length === 1) return words[0]!.slice(0, 1).toUpperCase();
+  return `${words[0]!.slice(0, 1)}${words[words.length - 1]!.slice(0, 1)}`.toUpperCase();
+}
+
 function Face({ tile, size }: { tile: FaceTile; size: 'tile' | 'big' }) {
   const [broken, setBroken] = useState(false);
-  return broken ? (
+  return broken || !tile.faceFileId ? (
     <span className={`mo-face mo-face--${size} mo-face--empty`} aria-hidden="true">
-      {shortName(tile.displayName).slice(0, 1).toUpperCase()}
+      {initialsOf(tile.displayName)}
     </span>
   ) : (
     <img className={`mo-face mo-face--${size}`} src={sharedFaceUrl(tile.faceFileId)} alt={''} onError={() => setBroken(true)} />

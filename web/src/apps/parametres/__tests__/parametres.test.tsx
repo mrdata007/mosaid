@@ -324,13 +324,13 @@ describe('Utilisateurs', () => {
 });
 
 describe('Nouvelle personne', () => {
-  it('checks the phone, the role and the face; then the face upload and people.create', async () => {
+  it('checks the phone and the role; face photo is optional and still uploaded when chosen', async () => {
     const { user, calls, router } = renderAt('/a/parametres/nouvel-utilisateur', { admin: { fresh: true } });
     await user.type(await screen.findByLabelText('Nom'), 'Rachid Nouveau');
     await user.type(screen.getByLabelText('Téléphone'), '06 12');
     await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
     expect(screen.getByText('Numéro de mobile non reconnu (ex. 06 12 34 56 78).')).toBeInTheDocument();
-    expect(screen.getByText('Choisissez la photo du visage.')).toBeInTheDocument();
+    expect(screen.queryByText('Choisissez la photo du visage.')).toBeNull();
     expect(calls('people.create')).toHaveLength(0);
     await user.clear(screen.getByLabelText('Téléphone'));
     await user.type(screen.getByLabelText('Téléphone'), '06 12 34 56 78');
@@ -338,13 +338,25 @@ describe('Nouvelle personne', () => {
     const role = screen.getByRole('combobox', { name: 'Rôle' });
     expect(within(role).queryByRole('option', { name: "Téléphone d'atelier" })).toBeNull();
     await user.selectOptions(role, ROLE.chef);
-    await user.upload(screen.getByLabelText('Photo du visage'), new File([new Uint8Array([1, 2, 3])], 'visage.png', { type: 'image/png' }));
+    await user.upload(screen.getByLabelText('Photo du visage (facultatif)'), new File([new Uint8Array([1, 2, 3])], 'visage.png', { type: 'image/png' }));
     await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
     await waitFor(() => expect(calls('people.create')).toHaveLength(1));
     const upload = calls('POST /v1/files')[0]!.input as { query: string };
     const fileId = new URLSearchParams(upload.query).get('id');
     expect(new URLSearchParams(upload.query).get('kind')).toBe('face');
     expect(calls('people.create')[0]!.input).toEqual({ displayName: 'Rachid Nouveau', phone: '+212612345678', roleId: ROLE.chef, facePhotoPath: `file:${fileId}` });
+    await waitFor(() => expect(router.state.location.pathname).toBe(`/a/parametres/utilisateurs/${uid(101)}`));
+  });
+
+  it('Block B7: creating a person without a face photo succeeds with facePhotoPath: null and no upload', async () => {
+    const { user, calls, router } = renderAt('/a/parametres/nouvel-utilisateur', { admin: { fresh: true } });
+    await user.type(await screen.findByLabelText('Nom'), 'Salma Comptable');
+    await user.type(screen.getByLabelText('Téléphone'), '06 22 33 44 55');
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Rôle' }), ROLE.chef);
+    await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
+    await waitFor(() => expect(calls('people.create')).toHaveLength(1));
+    expect(calls('POST /v1/files')).toHaveLength(0);
+    expect(calls('people.create')[0]!.input).toEqual({ displayName: 'Salma Comptable', phone: '+212622334455', roleId: ROLE.chef, facePhotoPath: null });
     await waitFor(() => expect(router.state.location.pathname).toBe(`/a/parametres/utilisateurs/${uid(101)}`));
   });
 
@@ -367,7 +379,7 @@ describe('Nouvelle personne', () => {
     await user.type(await screen.findByLabelText('Nom'), 'Double');
     await user.type(screen.getByLabelText('Téléphone'), '0612345699');
     await user.selectOptions(screen.getByRole('combobox', { name: 'Rôle' }), ROLE.chef);
-    await user.upload(screen.getByLabelText('Photo du visage'), new File([new Uint8Array([1])], 'v.png', { type: 'image/png' }));
+    await user.upload(screen.getByLabelText('Photo du visage (facultatif)'), new File([new Uint8Array([1])], 'v.png', { type: 'image/png' }));
     await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
     expect(await screen.findByText("Ce numéro est déjà celui d'une autre personne.")).toBeInTheDocument();
   });
@@ -618,7 +630,18 @@ describe('0106 company legal details', () => {
     await user.clear(city);
     await user.type(city, 'Rabat');
     await user.click(screen.getByRole('button', { name: 'Enregistrer manuellement' }));
-    expect(await screen.findByText("L'ICE doit compter exactement 15 chiffres.")).toBeInTheDocument();
+    expect(await screen.findByText("L'ICE doit compter exactement 15 chiffres et ne pas être un chiffre répété.")).toBeInTheDocument();
+  });
+
+  it('Block B6: refuses repeated single-digit ICE (000000000000000) in the legal form', async () => {
+    const { user, calls } = renderAt('/a/parametres/societes', { admin: { fresh: true } });
+    await user.click(await screen.findByText('Atelier Démo'));
+    const ice = await screen.findByRole('textbox', { name: 'ICE' });
+    await user.clear(ice);
+    await user.type(ice, '000000000000000');
+    expect(screen.getByText("L'ICE ne peut pas être composé d'un seul chiffre répété.")).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Enregistrer manuellement' }));
+    expect(calls('company.set_legal_details')).toHaveLength(0);
   });
 });
 

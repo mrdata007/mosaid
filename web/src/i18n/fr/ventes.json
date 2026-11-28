@@ -955,8 +955,24 @@
       "body": "Votre société n'a pas encore activé la facturation officielle : la facture reste un brouillon, sans numéro. Le propriétaire l'active dans les paramètres, une fois les mentions légales vérifiées."
     },
     "checkRequired": {
-      "title": "Le client doit d'abord être vérifié",
-      "body": "C'est la première facture de ce client : le Vérificateur doit relire son nom et son ICE avant la confirmation. Demandez la vérification, puis confirmez la facture quand elle est approuvée."
+      "title": "Vérification requise avant confirmation",
+      "body": "C'est la première facture de ce client : le Vérificateur doit relire son nom et son ICE avant la confirmation. Demandez la vérification, puis confirmez la facture quand elle est approuvée.",
+      "intro": "Cette facture ne peut pas encore être confirmée tant que la vérification suivante n'est pas approuvée :",
+      "loading": "Vérification de ce qui manque…",
+      "companyMissing": "Informations légales de votre société non enregistrées ou non vérifiées.",
+      "companyWaiting": "Informations légales de votre société : déjà en attente de validation dans Vérification.",
+      "companyRejected": "Informations légales de votre société : refusées par le Vérificateur, corrigez-les puis enregistrez.",
+      "openCompany": "Ouvrir la fiche société",
+      "customerMissing": "Fiche client « {{name}} » : non vérifiée.",
+      "customerWaiting": "Fiche client « {{name}} » : déjà en attente de validation dans Vérification.",
+      "customerRejected": "Fiche client « {{name}} » : refusée par le Vérificateur, corrigez-la puis enregistrez.",
+      "openCustomer": "Ouvrir la fiche client",
+      "invoiceMissing": "Première facture de ce client : doit être vérifiée avant confirmation.",
+      "invoiceWaiting": "Première facture de ce client : déjà en attente de validation dans Vérification.",
+      "invoiceRejected": "Première facture de ce client : refusée par le Vérificateur, modifiez le brouillon puis demandez une nouvelle vérification.",
+      "requestCustomer": "Demander la vérification de la fiche client",
+      "requestBoth": "Demander les deux vérifications",
+      "requestError": "La demande de vérification n'a pas pu être envoyée. Réessayez."
     },
     "ribbon": {
       "partial": "PARTIEL",

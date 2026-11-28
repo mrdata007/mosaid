@@ -158,7 +158,7 @@ describe('logic', () => {
 });
 
 describe('À vérifier', () => {
-  it('lists the waiting checks oldest first, with type, bill summary, requester, age; unknown type kept', async () => {
+  it('lists the waiting checks with company_legal and first invoice first, then newest first; unknown type kept', async () => {
     const { calls } = renderAt('/a/verification/attente');
     const rows = await waitingRows();
     // GA-15: queue loads via checks.page, never duplicate checks.waiting
@@ -166,6 +166,7 @@ describe('À vérifier', () => {
     expect(rows).toHaveLength(12);
     expect(rows[0]).toHaveTextContent('Informations légales de la société');
     expect(rows[0]).toHaveTextContent('10 jours');
+    expect(rows[1]).toHaveTextContent("Première facture d'un client");
     const bill = rows.find((r) => r.textContent?.includes('QA-1182'))!;
     expect(bill).toHaveTextContent('Facture fournisseur sans pièce');
     expect(bill).toHaveTextContent('Quincaillerie Atlas · QA-1182');
@@ -543,7 +544,7 @@ describe('review and decide', () => {
     expect(screen.queryByText('Type non pris en charge')).toBeNull();
   });
 
-  it('BUG-008: company legal details are readable in Vérification with Approuver / Refuser buttons', async () => {
+  it('BUG-008 & Block B6: company legal details use step-up op checks.decide_company_legal on approval (PIN only for company_legal)', async () => {
     const { user, calls } = renderAt(at(CK.company));
     expect(await screen.findByRole('heading', { level: 1, name: 'Atelier Démo SARL' })).toBeInTheDocument();
     expect(screen.getByText('001234567000089')).toBeInTheDocument();
@@ -553,8 +554,9 @@ describe('review and decide', () => {
     expect(decidable('company_legal')).toBe(true);
     expect(screen.getByRole('button', { name: 'Refuser' })).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Approuver' }));
-    await waitFor(() => expect(calls('checks.decide')).toHaveLength(1));
-    expect(calls('checks.decide')[0]!.input).toEqual({ checkId: CK.company, approve: true, note: null, expectedRev: 1 });
+    await waitFor(() => expect(calls('checks.decide_company_legal')).toHaveLength(1));
+    expect(calls('checks.decide_company_legal')[0]!.input).toEqual({ checkId: CK.company, approve: true, note: null, expectedRev: 1 });
+    expect(calls('checks.decide')).toHaveLength(0);
   });
 
   it('an unknown id: not found', async () => {
