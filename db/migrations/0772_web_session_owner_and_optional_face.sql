@@ -4,7 +4,7 @@
 --       "Code oublié ? Demandez au propriétaire." to staff.
 --   B7: Make face photo optional on app.create_member (restated from 0421_plan_login_limit.sql:5-52)
 --       and let members without a face photo appear on shared device tiles (with NULL face_file_id ->
---       initials) and sign in on a shared device (restated from 0155_face_login.sql:108-187).
+--       initials) and sign in on a shared device (restated from 0155_face_login.sql:108-187, finish_face_login from 0535, admin exclusion from 0156).
 
 -- ---------------------------------------------------------------------------------------------
 -- 1. B4: owner flag for the remembered personal device on GET /v1/web/session
@@ -113,6 +113,8 @@ CREATE FUNCTION auth._shared_person_eligible(p_company uuid, p_user uuid) RETURN
          AND u.active AND NOT u.is_shop_account
          AND m.active
          AND c.pin_hash IS NOT NULL
+         -- 0156: owners and admins never sign in on a shared device (their own phone or browser only).
+         AND NOT auth._is_admin_anywhere(u.id)
     )
   $$;
 
@@ -179,6 +181,13 @@ CREATE OR REPLACE FUNCTION auth.finish_face_login(p_secret_hash text, p_user uui
     INSERT INTO auth.sessions (token_hash, user_id, company_id, device_id, expires_at, pin_verified_at, shared)
       VALUES (p_token_hash, p_user, d.company_id, d.device_id, now() + interval '30 minutes', now(), true)
       RETURNING id INTO v_id;
+    -- 0535: keep the first-login welcome reservation (fail-open).
+    BEGIN
+      PERFORM auth._reserve_welcome(p_user, v_id);
+    EXCEPTION WHEN OTHERS OR query_canceled THEN
+      -- PostgreSQL excludes query_canceled from OTHERS. Keep the issued session and its history.
+      NULL;
+    END;
     RETURN v_id;
   END
   $$;
