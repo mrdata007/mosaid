@@ -495,6 +495,9 @@ dialog.demo { max-height: calc(100dvh - 24px); overflow-y: auto; }
   .mpanel ul a { display: block; padding: 10px 4px; font-size: 16px; }
   .mpanel > a { display: block; padding: 16px 4px; border-bottom: 1px solid var(--line); font: 600 20px/1.2 var(--head); }
   .mpanel .btn { width: 100%; margin-top: 20px; }
+  .mpanel > a.btn { position: sticky; bottom: 12px; display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 56px; padding: 16px 20px; border: 0; border-radius: 14px; text-align: center; font: 600 18px/1.2 var(--head); box-shadow: 0 10px 24px rgba(59, 43, 245, .28); }
+  .mpanel > a.btn::after { content: "→"; font-size: 20px; line-height: 1; }
+  html[dir="rtl"] .mpanel > a.btn::after { content: "←"; }
   .announce a { font-size: 13px; min-height: 30px; }
   .hide-s { display: none; }
   .hero { padding-top: calc(var(--nav-h) + 50px); }
