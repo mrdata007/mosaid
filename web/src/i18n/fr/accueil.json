@@ -160,6 +160,12 @@
     "saveError": "Le choix n'a pas été enregistré. Réessayez."
   },
   "reviewOverdue": "Voir les factures",
+  "invoicingAuto": {
+    "title": "Facturation officielle activée",
+    "body": "Vos informations légales sont vérifiées : vos factures portent maintenant un numéro officiel et toutes les mentions obligatoires.",
+    "ok": "Compris",
+    "open": "Voir les réglages"
+  },
   "financeWeek": {
     "title": "Cette semaine",
     "in": "Entrées",

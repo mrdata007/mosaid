@@ -34,6 +34,8 @@ export const StockCountRow = z.strictObject({
   locationName: z.string(),
   scope: z.enum(['all', 'chosen']),
   note: z.string().nullable(),
+  /** 0741: the part of the catalogue the sheet was started for (null = its whole stock or chosen items). */
+  area: z.strictObject({ category: z.string().nullable(), codePrefix: z.string().nullable(), search: z.string().nullable() }).nullable().optional(),
   startedAt: Timestamp,
   postedAt: Timestamp.nullable(),
   lineCount: z.number().int(),
@@ -77,35 +79,121 @@ export const StockCountLine = z.strictObject({
   movementId: Id.nullable(),
   /** Value of the posted adjustment (centimes, signed); null without stock_value.view or without a movement. */
   valueCentimes: z.number().int().nullable(),
+  /**
+   * 0741: the item has no stock movement yet (posted sheet: the line opened its stock). Its count opens the stock at
+   * counted quantity x unitCostCentimes (VAT 0) and needs no reason.
+   */
+  firstCount: z.boolean().optional(),
+  /** 0741: unit cost a first-count line opens at (company's cost basis; Odoo import cost pre-filled). costs.view only, else null. */
+  unitCostCentimes: z.number().int().nullable().optional(),
+  /** 0741: "coût à vérifier": counted by someone without costs.view, or no cost found. */
+  costFlagged: z.boolean().optional(),
 });
 
-/** stock.view_movements. null = not found (or a hidden site store). */
+/** 0741: one area of the catalogue (AND-ed): category (exact), reference prefix, search in name or code. */
+export const StockCountArea = z
+  .strictObject({
+    category: z.string().trim().min(1).max(2000).nullable().default(null),
+    codePrefix: z.string().trim().min(1).max(100).nullable().default(null),
+    search: z.string().trim().min(1).max(100).nullable().default(null),
+  })
+  .refine((a) => a.category !== null || a.codePrefix !== null || a.search !== null, { path: ['category'] });
+
+/** 0741: the sheet's counters (all lines, not one page). */
+export const StockCountSummary = z.strictObject({
+  total: z.number().int(),
+  counted: z.number().int(),
+  differences: z.number().int(),
+  left: z.number().int(),
+  /** Counted lines with a difference and no reason ('other' without a note), first-count lines left out. */
+  missingReason: z.number().int(),
+  firstCount: z.number().int(),
+  flagged: z.number().int(),
+  /** Counted first-count lines still "coût à vérifier": validating them needs costs.view (first_count_costs_unchecked). */
+  flaggedCounted: z.number().int().optional(),
+  /** Counted first-count lines with no cost at all: they open at 0 DH (the screen asks to confirm). */
+  zeroCostCounted: z.number().int().optional(),
+});
+
+/**
+ * stock.view_movements. null = not found (or a hidden site store). withLines false (0741) = lines [] and the
+ * summary only: a big sheet reads its lines by page (stock_counts.lines).
+ */
 export const stockCountsGet = defineOp({
   name: 'stock_counts.get',
-  input: z.strictObject({ countId: Id }),
+  input: z.strictObject({ countId: Id, withLines: z.boolean().default(true) }),
   output: StockCountRow.omit({ lineCount: true, countedCount: true, differenceCount: true })
     .extend({
       startedByName: z.string().nullable(),
       postedByName: z.string().nullable(),
       cancelledAt: Timestamp.nullable(),
+      summary: StockCountSummary.optional(),
+      /** 0741: the company's cost basis, the unit cost's label ("Coût unitaire HT" / "TTC"). */
+      costBasis: z.enum(['ht', 'ttc']).optional(),
       lines: z.array(StockCountLine),
     })
     .nullable(),
 });
 
+export const STOCK_COUNT_LINE_FILTERS = ['all', 'todo', 'counted', 'differences', 'flagged'] as const;
+
+/**
+ * stock.view_movements (0741). One page of a sheet's lines, in the sheet's order. search: name / code / lot
+ * contains, or an exact barcode. filter: all | todo (not counted) | counted | differences | flagged (cost to
+ * check). Not found / another company -> not_found.
+ */
+export const stockCountsLines = defineOp({
+  name: 'stock_counts.lines',
+  input: z.strictObject({
+    countId: Id,
+    search: z.string().trim().min(1).max(100).nullable().default(null),
+    filter: z.enum(STOCK_COUNT_LINE_FILTERS).default('all'),
+    offset: z.number().int().min(0).max(1_000_000).default(0),
+    limit: z.number().int().min(1).max(80).default(40),
+  }),
+  output: z.strictObject({ total: z.number().int(), rows: z.array(StockCountLine) }),
+});
+
+/**
+ * stock.post (0741). Before starting one area: how many items it holds now (null without an area), and every
+ * category of the active non-service items with its count (Odoo category when the item has none; 500 at most).
+ */
+export const stockCountsAreaOptions = defineOp({
+  name: 'stock_counts.area_options',
+  input: z.strictObject({ area: StockCountArea.nullable().default(null) }),
+  output: z.strictObject({
+    matching: z.number().int().nullable(),
+    categories: z.array(z.strictObject({ value: z.string(), count: z.number().int() })),
+  }),
+});
+
+/**
+ * stock.view_movements (0741). The first count's progress: active non-service items counted on a posted sheet out
+ * of all of them, and the stock value (stock_value.view, else null).
+ */
+export const stockFirstCountProgress = defineOp({
+  name: 'stock.first_count_progress',
+  input: z.strictObject({}),
+  output: z.strictObject({ countedItems: z.number().int(), totalItems: z.number().int(), valueCentimes: z.number().int().nullable() }),
+});
+
 /**
  * stock.post. One depot (active, not a site store: invalid_movement; another company / hidden: not_found). itemIds
- * null = every item with stock there; else those items (at most 5000). A second open sheet on the location ->
+ * null = every item with stock there; else those items (at most 5000). area (0741, never with itemIds) = the active
+ * non-service items of that area (none: empty_document; over 5000: too_many). A second open sheet on the location ->
  * invalid_transition. Same clientEventId + same content -> the same sheet; other content -> invalid_event.
  */
 export const stockCountsStart = defineOp({
   name: 'stock_counts.start',
-  input: z.strictObject({
-    clientEventId: Id,
-    locationId: Id,
-    itemIds: z.array(Id).min(1).max(5000).nullable().default(null),
-    note: Note.nullable().default(null),
-  }),
+  input: z
+    .strictObject({
+      clientEventId: Id,
+      locationId: Id,
+      itemIds: z.array(Id).min(1).max(5000).nullable().default(null),
+      area: StockCountArea.nullable().default(null),
+      note: Note.nullable().default(null),
+    })
+    .refine((i) => i.itemIds === null || i.area === null, { path: ['area'] }),
   output: z.strictObject({ countId: Id }),
 });
 
@@ -124,6 +212,8 @@ export const StockCountLineChange = z
     reason: StockCountReason.nullable().optional(),
     note: Note.nullable().optional(),
     remove: z.literal(true).optional(),
+    /** 0741: the unit cost of a first-count line (costs.view; else forbidden_role; another line: invalid_event). */
+    unitCostCentimes: z.number().int().min(0).max(1_000_000_000_000).optional(),
   })
   .refine((c) => (c.lineId === undefined) !== (c.itemId === undefined), { path: ['lineId'] })
   .refine((c) => c.lineId !== undefined || c.remove === undefined, { path: ['remove'] })
@@ -155,7 +245,9 @@ export const stockCountsCancel = defineOp({
  * stock.correct, PIN step-up. All or nothing: posted (one adjustment per counted line with a difference) or
  * staleLines (nothing posted; recount those lines). A difference without a reason, or 'other' without a note ->
  * invalid_input; nothing counted -> empty_document; a level that moved during the post itself -> 409 stale (ask
- * again). The same clientEventId after a post -> the same answer.
+ * again). The same clientEventId after a post -> the same answer. 0741: counted first-count lines still flagged "coût
+ * à vérifier" need costs.view (first_count_costs_unchecked, 409); an opening too large to store ->
+ * first_count_value_too_large.
  */
 export const stockCountsPost = defineOp({
   name: 'stock_counts.post',
@@ -216,6 +308,9 @@ export const stockLotsList = defineOp({
 export const STOCK_COUNT_OPS = [
   stockCountsList,
   stockCountsGet,
+  stockCountsLines,
+  stockCountsAreaOptions,
+  stockFirstCountProgress,
   stockCountsStart,
   stockCountsSaveLines,
   stockCountsRefreshLine,
