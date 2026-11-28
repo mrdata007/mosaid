@@ -57,6 +57,8 @@ import { BANK_STATEMENT_ENTRIES } from './bank-statements.js';
 import { ONBOARDING_ENTRIES } from './onboarding.js';
 import { ONBOARDING_WELCOME_ENTRIES } from './onboarding-welcome.js';
 import { COMPANY_ONBOARDING_ENTRIES } from './company-onboarding.js';
+// Finance agent V1 (0706-0710)
+import { FINANCE_ENTRIES } from './finance.js';
 
 export { registerOp, type Guard, type Registry, type RegistryEntry } from '../op-registry.js';
 
@@ -113,6 +115,8 @@ export const REGISTRY: ReadonlyMap<string, RegistryEntry> = toRegistry([
   ...ONBOARDING_ENTRIES,
   ...ONBOARDING_WELCOME_ENTRIES,
   ...COMPANY_ONBOARDING_ENTRIES,
+  // Finance agent V1
+  ...FINANCE_ENTRIES,
 ]);
 
 /** Ops run only by the API's own routes (e.g. enrolment codes made on the server). Never public. */

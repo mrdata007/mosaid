@@ -15,7 +15,7 @@ import { appRoutes } from '../../../router';
 import { ShellConfigProvider } from '../../../shell/context';
 import { companyServer } from '../../fixtures';
 import { COMPTABILITE, visibleMenu } from '../../registry';
-import { canShift, parseYear, partnerPath, rateText, shiftMonth, thisMonth, vatSideCode } from '../rapports';
+import { canShift, filterAndSortAging, overdueCentimes, parseYear, partnerPath, rateText, shiftMonth, sumAging, thisMonth, vatSideCode } from '../rapports';
 
 type Aging = OpOutput<typeof receivablesAging>;
 const ID = { atlas: '11111111-1111-4111-8111-111111111111', nameless: '22222222-2222-4222-8222-222222222222', bois: '33333333-3333-4333-8333-333333333333' } as const;
@@ -117,19 +117,62 @@ describe('S6 report rules', () => {
   });
 });
 
-describe('S6 Balance âgée des clients', () => {
-  it('one row per customer, the amounts as the server sent them, no total line; the name opens the customer', async () => {
+describe('S6 / GA-10 Balance âgée des clients', () => {
+  it('one row per customer, the amounts as the server sent them, totals row in tfoot; name and Relancer open the customer', async () => {
     const { calls } = renderAt('/a/comptabilite/balance-clients');
     const link = await screen.findByRole('link', { name: 'Atlas Négoce' });
     expect(link).toHaveAttribute('href', `/a/comptabilite/clients/${ID.atlas}`);
+    const remind = screen.getByRole('link', { name: 'Relancer Atlas Négoce' });
+    expect(remind).toHaveAttribute('href', `/a/comptabilite/clients/${ID.atlas}`);
     const table = screen.getByRole('table');
     const rows = within(table).getAllByRole('row');
-    expect(rows).toHaveLength(3); // header + two customers, no total row
-    expect(flat(rows[1]!)).toContain(money(1234567));
-    expect(flat(rows[1]!)).toContain(money(4321));
-    expect(flat(rows[2]!)).toContain('Sans nom');
-    expect(within(table).queryByText(/total général/i)).toBeNull();
+    expect(rows).toHaveLength(4); // header + two customers + totals row
+    // Default sort is overdue DESC: Sans nom (300,00 DH overdue) precedes Atlas Négoce (0,00 DH overdue)
+    expect(flat(rows[1]!)).toContain('Sans nom');
+    expect(flat(rows[2]!)).toContain(money(1234567));
+    expect(flat(rows[2]!)).toContain(money(4321));
+    // tfoot totals row sums visible rows in exact integer centimes
+    expect(flat(rows[3]!)).toContain('Total');
+    expect(flat(rows[3]!)).toContain(money(1234567 + 999));
+    expect(flat(rows[3]!)).toContain(money(4321 * 2));
     expect(calls(receivablesAging.name)[0]!.input).toEqual({ asOf: null });
+  });
+
+  it('GA-10: search (accent-insensitive), > 60 / > 90 jours filters, sort by overdue amount and by bucket, and live filtered totals', async () => {
+    const c1 = { ...row(ID.atlas, 'Établissements Atlas Nord', 50000), d1To30Centimes: 5000, d31To60Centimes: 0, d61To90Centimes: 0, d90PlusCentimes: 0 };
+    const c2 = { ...row(ID.nameless, 'Quincaillerie Maghreb', 80000), d1To30Centimes: 0, d31To60Centimes: 10000, d61To90Centimes: 25000, d90PlusCentimes: 0 };
+    const c3 = { ...row(ID.bois, 'Société Sud Négoce', 40000), d1To30Centimes: 0, d31To60Centimes: 0, d61To90Centimes: 0, d90PlusCentimes: 30000 };
+    // pure helpers
+    expect(overdueCentimes(c2)).toBe(35000);
+    expect(filterAndSortAging([c1, c2, c3], { query: '', filter: 'all', sort: { field: 'overdue', dir: 'desc' } }).map((r) => r.partnerId)).toEqual([ID.nameless, ID.bois, ID.atlas]);
+    expect(filterAndSortAging([c1, c2, c3], { query: 'etablissements', filter: 'all', sort: { field: 'overdue', dir: 'desc' } }).map((r) => r.partnerId)).toEqual([ID.atlas]);
+    expect(filterAndSortAging([c1, c2, c3], { query: '', filter: 'gt60', sort: { field: 'd90PlusCentimes', dir: 'desc' } }).map((r) => r.partnerId)).toEqual([ID.bois, ID.nameless]);
+    expect(filterAndSortAging([c1, c2, c3], { query: '', filter: 'gt90', sort: { field: 'totalOpenCentimes', dir: 'desc' } }).map((r) => r.partnerId)).toEqual([ID.bois]);
+    expect(sumAging([c2, c3]).d61To90Centimes).toBe(25000);
+    expect(sumAging([c2, c3]).d90PlusCentimes).toBe(30000);
+
+    // screen interactions
+    const { user } = renderAt('/a/comptabilite/balance-clients', { first: [fixture(receivablesAging, [c1, c2, c3])] });
+    await screen.findByRole('link', { name: 'Établissements Atlas Nord' });
+    // default sort is overdue desc: c2 (35000) -> c3 (30000) -> c1 (5000)
+    const bodyNames = () => [...screen.getByRole('table').querySelectorAll('tbody tr td:first-child')].map((td) => td.textContent?.trim());
+    expect(bodyNames()).toEqual(['Quincaillerie Maghreb', 'Société Sud Négoce', 'Établissements Atlas Nord']);
+
+    // filter > 60 jours keeps c2 and c3
+    await user.click(screen.getByRole('button', { name: '> 60 jours' }));
+    expect(bodyNames()).toEqual(['Quincaillerie Maghreb', 'Société Sud Négoce']);
+    // sort by > 90 jours bucket puts c3 first
+    await user.click(screen.getByRole('button', { name: 'Plus de 90 jours' }));
+    expect(bodyNames()).toEqual(['Société Sud Négoce', 'Quincaillerie Maghreb']);
+    // filter > 90 jours keeps only c3 and updates totals row
+    await user.click(screen.getByRole('button', { name: '> 90 jours' }));
+    expect(bodyNames()).toEqual(['Société Sud Négoce']);
+    const tfoot = screen.getByRole('table').querySelector('tfoot')!;
+    expect(flat(tfoot)).toContain(money(40000));
+    // reset to Tous and search without accents
+    await user.click(screen.getByRole('button', { name: 'Tous' }));
+    await user.type(screen.getByRole('searchbox', { name: 'Rechercher' }), 'etablissements');
+    expect(bodyNames()).toEqual(['Établissements Atlas Nord']);
   });
 
   it('a chosen day is sent as asOf', async () => {

@@ -799,3 +799,37 @@
     color: var(--o-color-text);
   }
 }
+
+.o-list__expand-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--o-facet-gap);
+  max-inline-size: 100%;
+}
+
+.o-list__expand {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--o-color-muted);
+  cursor: pointer;
+}
+
+.o-list__expand:hover {
+  color: var(--o-color-text);
+}
+
+.o-list__expand-cell {
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.o-list__detail > td {
+  padding: var(--o-btn-pad-block) var(--o-search-pad-inline);
+  background: var(--o-color-page);
+}

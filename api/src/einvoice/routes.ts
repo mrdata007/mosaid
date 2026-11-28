@@ -4,6 +4,7 @@ import { enterAsCaller, inTransaction, type ExecDeps } from '../executor.js';
 import { sessionToken, type WebCookies } from '../http.js';
 import { ApiError } from '../errors.js';
 import { EinvoiceError, type EinvoiceInput } from './types.js';
+import { checkVatRounding } from './ubl.js';
 
 /** Export from the issued legal snapshots under the existing invoices.get entitlement. */
 export function registerUbl(app: FastifyInstance, deps: ExecDeps, cookies: WebCookies) {
@@ -31,6 +32,13 @@ export function registerUbl(app: FastifyInstance, deps: ExecDeps, cookies: WebCo
       try {
         const { validatedInvoiceToUbl } = await import('./validate.js');
         const xml = await validatedInvoiceToUbl(source);
+        const vatWarnings = source.vatRounding !== 'rate' ? checkVatRounding(source) : [];
+        if (vatWarnings.length > 0) {
+          reply.header(
+            'X-Vat-Rounding-Warning',
+            vatWarnings.map((w) => `${w.vatRateBp}:${w.diffCentimes > 0 ? '+' : ''}${w.diffCentimes}`).join(','),
+          );
+        }
         return reply
           .header('Cross-Origin-Resource-Policy', 'same-origin')
           .header('X-Content-Type-Options', 'nosniff')

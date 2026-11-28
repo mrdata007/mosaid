@@ -48,6 +48,7 @@ import { registerDemoRequestRoute } from './public/demo-request.js';
 import { registerMailUnsubscribeRoute } from './public/mail-unsubscribe.js';
 import { fakeLiveClient, type LiveClient } from './voice-chat/live.js';
 import { registerVoiceChatRoutes, registerVoiceChatSocketPlugin, voiceChatCaps, VoiceChatHub, withVoiceChatStatus } from './voice-chat/routes.js';
+import { withFinanceAgent } from './registry/finance.js';
 
 export interface ServerDeps {
   db: DbPool;
@@ -101,11 +102,14 @@ export function buildServer(deps: ServerDeps): FastifyInstance {
   const voiceChat = config.voiceChat ?? 'off';
   const voiceCaps = voiceChatCaps(config);
   // voice_chat.status tells the web whether this server can talk at all (VOICE_CHAT not off) and its caps.
-  const registry = withVoiceChatStatus(withVoiceAvailable(deps.registry ?? REGISTRY, speech !== null), {
-    available: voiceChat !== 'off',
-    dayMinutes: voiceCaps.dayMinutes,
-    monthMinutes: voiceCaps.monthMinutes,
-  });
+  const registry = withFinanceAgent(
+    withVoiceChatStatus(withVoiceAvailable(deps.registry ?? REGISTRY, speech !== null), {
+      available: voiceChat !== 'off',
+      dayMinutes: voiceCaps.dayMinutes,
+      monthMinutes: voiceCaps.monthMinutes,
+    }),
+    config.financeAgent ?? 'off',
+  );
   const sessions = deps.sessions ?? dbSessions;
   const now = deps.now ?? (() => new Date());
   const pins = deps.pins ?? makePinHasher(config.pinPepper);

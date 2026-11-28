@@ -22,8 +22,9 @@ import { useOpenable } from '../links';
 import type { LabelKey } from '../registry';
 import { PRODUIT_FORM, type Product, type ProductDraft } from '../ventes/produits.form';
 import { stockSettingsAction } from './lots';
-import { ReorderOrderDialog } from './reassort.dialog';
+import { missingQty, ReorderOrderDialog } from './reassort.dialog';
 import { PICKING_STATE } from './receptions';
+import { StockRowExpand } from './stock-by-store';
 
 const k = (s: string) => `inventaire:stock.${s}` as LabelKey;
 const o = (s: string) => `inventaire:onHand.${s}` as LabelKey;
@@ -147,6 +148,7 @@ export const STOCK_LIST = defineList({
   newPath: '/a/inventaire/produits/new',
   importTarget: 'stock_opening',
   banner: SiteScopeBanner,
+  rowExpand: { labelKey: k('perStore.expand'), render: StockRowExpand },
 });
 
 // ---- Analyse › Emplacements (I-41) ---------------------------------------------------------------------
@@ -280,12 +282,23 @@ export const REASSORT_LIST = defineLocalList<typeof stockReorder, ReorderRow>({
     { id: 'product', labelKey: k('columns.product'), widget: 'text', value: (r: ReorderRow) => `[${r.code}] ${r.name}`, sort: 'name', grow: true },
     { id: 'location', labelKey: o('columns.location'), widget: 'text', value: () => null, width: 150, stub: true },
     { id: 'onHand', labelKey: k('columns.usable'), widget: 'number', value: (r: ReorderRow) => r.qtyBase, sort: 'qty', width: 120 },
+    { id: 'onOrder', labelKey: k('columns.onOrder'), widget: 'number', value: (r: ReorderRow) => r.onOrderQtyBase ?? '0.000', sort: 'onOrder', width: 120 },
     { id: 'forecast', labelKey: k('columns.forecast'), widget: 'number', value: () => null, width: 110, stub: true },
     { id: 'min', labelKey: k('columns.min'), widget: 'number', value: (r: ReorderRow) => r.minQtyBase, width: 120 },
+    { id: 'toOrder', labelKey: k('columns.toOrder'), widget: 'number', value: (r: ReorderRow) => r.suggestedQtyBase ?? missingQty(r).toFixed(3), sort: 'toOrder', width: 120 },
     { id: 'max', labelKey: k('columns.max'), widget: 'number', value: () => null, width: 120, stub: true },
     { id: 'unit', labelKey: k('columns.unit'), widget: 'text', value: (r: ReorderRow) => r.unitCode, width: 80 },
   ],
-  page: (all, query) => localPage(all, query, { search: { name: (r) => `${r.code} ${r.name}` }, sort: { name: (r) => r.name, qty: (r) => Number(r.qtyBase) } }),
+  page: (all, query) =>
+    localPage(all, query, {
+      search: { name: (r) => `${r.code} ${r.name}` },
+      sort: {
+        name: (r) => r.name,
+        qty: (r) => Number(r.qtyBase),
+        onOrder: (r) => Number(r.onOrderQtyBase ?? 0),
+        toOrder: (r) => missingQty(r),
+      },
+    }),
   search: {
     filters: [{ id: 'manual', labelKey: k('filters.manual'), group: 1, stub: true }],
     groupBys: [],
@@ -293,7 +306,7 @@ export const REASSORT_LIST = defineLocalList<typeof stockReorder, ReorderRow>({
     defaultFilters: [],
     maxGroupBys: 1,
   },
-  sortFields: ['name', 'qty'],
+  sortFields: ['name', 'qty', 'onOrder', 'toOrder'],
   defaultSort: { field: 'name', dir: 'asc' },
   pageSize: 80,
   // N5: opens a new Demande de prix already filled in (reassort.dialog.tsx); the buyer types the prices and saves

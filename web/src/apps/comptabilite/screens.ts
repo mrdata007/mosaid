@@ -22,10 +22,16 @@ import { REMISE_FORM, REMISES_LIST } from './remises';
 
 import { BankAccounts } from './bank-accounts';
 import { BankStatements } from './bank-statements';
+import { FinanceAlertsPage } from './finance/FinanceAlertsPage';
+import { FinanceLettersPage } from './finance/FinanceLettersPage';
+import { FinanceSettingsPage } from './finance/FinanceSettingsPage';
 
 export const SCREENS: AppScreens = {
   rapprocher: { page: BankStatements },
   'comptes-bancaires': { page: BankAccounts },
+  'lettres-finance': { page: FinanceLettersPage },
+  'alertes-finance': { page: FinanceAlertsPage },
+  'reglages-finance': { page: FinanceSettingsPage },
   'tableau-de-bord': { page: ComptaDashboard },
   factures: { list: FACTURES_LIST, form: FACTURE_FORM },
   avoirs: { list: AVOIRS_LIST, form: FACTURE_FORM },

@@ -325,3 +325,49 @@ html[data-customer] .o-opcard { margin: 0; padding: 16px; }
   background: var(--o-color-surface);
   align-items: stretch;
 }
+
+/* W3-D (GA-07): per-store stock breakdown table (product sheet tab + Stock list expanded row) */
+.o-store-stock {
+  overflow-x: auto;
+  max-inline-size: 100%;
+}
+
+.o-store-stock__table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+
+.o-store-stock__table th,
+.o-store-stock__table td {
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--o-color-border);
+  text-align: start;
+  white-space: nowrap;
+}
+
+.o-store-stock__table th[data-num],
+.o-store-stock__table td[data-num] {
+  text-align: end;
+}
+
+.o-store-stock__table tr[data-damaged] td {
+  color: var(--o-color-muted);
+}
+
+.o-store-stock__name {
+  font-weight: 500;
+  white-space: normal;
+}
+
+.o-store-stock__empty {
+  margin: 4px 0;
+  color: var(--o-color-muted);
+}
+
+.o-inv-guide__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--mo-s-3);
+}

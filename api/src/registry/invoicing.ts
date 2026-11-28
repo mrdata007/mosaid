@@ -8,6 +8,7 @@ import {
   deliveriesGet,
   deliveriesList,
   deliveriesPost,
+  deliveriesSetLocation,
   invoicesCancelDraft,
   invoicesCreateFromDeliveries,
   invoicesGet,
@@ -147,6 +148,13 @@ export const INVOICING_ENTRIES = [
     params: (i) => [i.clientEventId ?? null, i.customerId, JSON.stringify(i.lines.map((l) => snakeKeys(l))), i.salesOrderId, i.projectId, i.locationId],
     guard: { permission: 'sales.manage' },
     map: idOf,
+  }),
+  registerOp(deliveriesSetLocation, {
+    // 0745 (W3-D): change source store of a draft delivery note (null = active default warehouse).
+    sql: `SELECT app.update_delivery_note_location($1, $2) AS done`,
+    params: (i) => [i.deliveryNoteId, i.locationId],
+    guard: { anyOf: ['sales.manage', 'sales.post'] },
+    map: ok,
   }),
   registerOp(deliveriesPost, {
     sql: `SELECT app.post_delivery_note_once($1::uuid, $2) AS number`,

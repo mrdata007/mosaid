@@ -182,7 +182,12 @@ export function ConsentPage() {
         </div>
         <div className="mo-consent__fact">
           <dt>{t('connect.person')}</dt>
-          <dd>{t('connect.personLine', { name: d.displayName, role: d.roleName })}</dd>
+          <dd>
+            {t('connect.personLine', {
+              name: d.displayName,
+              role: t(`owner.roleNames.${d.roleName.toLowerCase()}`, { ns: 'shell', defaultValue: d.roleName }),
+            })}
+          </dd>
         </div>
       </dl>
 

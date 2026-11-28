@@ -198,7 +198,42 @@ export function accueilServer(granted: readonly string[], o: AccueilOptions = {}
     fixture(activitiesMySummary, o.activities ?? []),
     fixture(attendanceList, signedSheets(o.sheets ?? 0)),
     fixture(siteRequestsList, { rows: [], total: o.requests ?? 0, groups: [], totals: null }),
-    fixture(driveDocumentsList, (i) => ({ rows: [], total: (i.filters ?? []).join() === 'expired' ? (o.papersExpired ?? 0) : (o.papers ?? 0), groups: [], totals: null })),
+    fixture(driveDocumentsList, (i) => {
+      const total = (i.filters ?? []).join() === 'expired' ? (o.papersExpired ?? 0) : (o.papers ?? 0);
+      const expired = (o.papersExpired ?? 0) > 0;
+      const rows: OpOutput<typeof driveDocumentsList>['rows'] =
+        total > 0
+          ? [
+              {
+                id: id(9801),
+                folderId: id(9800),
+                folderName: 'Pièces',
+                name: 'Attestation CNSS.pdf',
+                currentVersion: 1,
+                fileId: id(9802),
+                mime: 'application/pdf',
+                bytes: 1200,
+                ownerId: id(9400),
+                ownerName: 'Samir Démo',
+                linkedType: null,
+                linkedId: null,
+                linkedRecordState: null,
+                deletable: false,
+                source: 'upload',
+                docType: 'cnss',
+                issuedOn: '2026-01-01',
+                expiresOn: expired ? '2026-11-01' : '2026-12-01',
+                expiryState: expired ? 'expired' : 'soon',
+                locked: false,
+                trashedAt: null,
+                createdAt: '2026-01-01T09:00:00.000Z',
+                updatedAt: '2026-01-01T09:00:00.000Z',
+                tagIds: [],
+              },
+            ]
+          : [];
+      return { rows, total, groups: [], totals: null };
+    }),
     fixture(stockLotsList, (i) => ({ rows: [], total: (i.filters ?? []).join() === 'expired' ? (o.lotsExpired ?? 0) : (o.lotsExpiring ?? 0), groups: [], totals: null })),
   ];
 }

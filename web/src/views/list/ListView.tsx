@@ -143,6 +143,14 @@ function ListScreen({ def }: { def: ListViewDef<any> }) {
   const setSelected = (ids: Set<string>) => setSelection({ key: queryKey, ids });
 
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
+  const [expandedRowState, setExpandedRowState] = useState<{ key: string; ids: Set<string> }>({ key: queryKey, ids: new Set() });
+  const expandedRows = expandedRowState.key === queryKey ? expandedRowState.ids : new Set<string>();
+  const toggleRow = (id: string) => {
+    const next = new Set(expandedRows);
+    if (next.has(id)) next.delete(id);
+    else next.add(id);
+    setExpandedRowState({ key: queryKey, ids: next });
+  };
   const granted = usePermissions();
   const openable = useOpenable();
   const navigate = useNavigate();
@@ -382,6 +390,9 @@ function ListScreen({ def }: { def: ListViewDef<any> }) {
             if (to) void navigate(to, { state: { from: `${location.pathname}${location.search}` } });
           }}
           minRows={showStubs() ? def.minRows : undefined}
+          rowExpand={def.rowExpand}
+          expandedRows={expandedRows}
+          onToggleRow={toggleRow}
         />
       </div>
     );

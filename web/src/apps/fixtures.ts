@@ -12,6 +12,7 @@ import {
   companySwitchCostBasis,
   CONSTRUCTION_PACK_CODES,
   devicesList,
+  financeAgentStatus,
   meCompany,
   mePermissions,
   noticesMine,
@@ -371,6 +372,20 @@ export function demoFixtures(
 ): FixtureEntry[] {
   return [
     fixture(mePermissions, DEMO_PERMISSIONS),
+    fixture(financeAgentStatus, {
+      available: false,
+      enabled: false,
+      isOwner: true,
+      paused: false,
+      pausedReason: null,
+      letterWeekday: 1,
+      vatRegime: null,
+      vatPeriod: null,
+      vatDeadlineDay: null,
+      vatConfirmedAt: null,
+      runs: [],
+      mutes: [],
+    }),
     // voice slice 5: the Voix card in Paramètres généraux (owner view: spend shown)
     fixture(voiceStatus, { voice: 'badr', language: 'ary', packVersion: 'v1', names: true, listening: false, consented: false, available: true, spentMicroUsd: 400_000, capMicroUsd: 2_000_000 }),
     ...companyServer({

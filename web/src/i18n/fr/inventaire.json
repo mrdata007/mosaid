@@ -198,7 +198,10 @@
     },
     "lines": {
       "returned": "Retourné"
-    }
+    },
+    "storeAvailable": "Stock disponible dans cet emplacement.",
+    "storeShort_one": "Stock insuffisant dans cet emplacement pour 1 article.",
+    "storeShort_other": "Stock insuffisant dans cet emplacement pour {{count}} articles."
   },
   "returns": {
     "columns": {
@@ -304,8 +307,11 @@
     "fields": {
       "from": "Emplacement d'origine",
       "to": "Emplacement de destination",
-      "batch": "Lot"
+      "batch": "Lot",
+      "note": "Note"
     },
+    "multiItems": "{{count}} articles",
+    "multiTitle": "Transfert ({{count}} lignes)",
     "siteNotAllowed": "Vous ne pouvez pas déplacer du stock vers ce chantier : il faut en être membre ou avoir le droit « voir tous les chantiers »."
   },
   "scrap": {
@@ -377,7 +383,21 @@
       "min": "Quantité min",
       "max": "Quantité max",
       "forecast": "Prévision",
-      "damaged": "Au rebut"
+      "damaged": "Au rebut",
+      "onOrder": "En commande",
+      "toOrder": "À commander"
+    },
+    "perStore": {
+      "tab": "Stock par dépôt",
+      "expand": "Afficher le stock par dépôt",
+      "tableLabel": "Stock par emplacement",
+      "store": "Emplacement",
+      "kind": "Type",
+      "qty": "Quantité",
+      "unitCost": "Coût unitaire",
+      "value": "Valeur totale",
+      "empty": "Aucun stock dans les emplacements.",
+      "none": "—"
     },
     "filters": {
       "inStock": "Produits disponibles",
@@ -507,7 +527,9 @@
       "location": "Emplacement",
       "min": "Quantité min",
       "max": "Quantité max",
-      "unit": "UdM"
+      "unit": "UdM",
+      "guideTitle": "Réapprovisionnement par stock minimum",
+      "guideHelp": "Définissez le stock minimum sur chaque fiche produit, puis consultez Réassort pour voir les articles à commander."
     },
     "modesExpedition": {
       "name": "Mode de livraison",

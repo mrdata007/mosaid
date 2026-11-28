@@ -137,6 +137,7 @@ export const READ_OPS = new Set([
   'purchase_orders.remaining',
   // Inventaire + Fabrication reads
   'stock.on_hand',
+  'stock.by_location',
   'stock.items',
   'stock.reorder',
   'stock.moves',
@@ -334,5 +335,13 @@ export const READ_OPS = new Set([
   'onboarding.status', 'company.onboarding_get',
   // 0329: the saved Art. 193 flag of a money write
   'payments.write_warning',
+  // 0706-0710: Finance agent V1 reads (per-reader projections, never raw facts)
+  'finance_agent.status',
+  'finance_letters.latest',
+  'finance_letters.list',
+  'finance_letters.get',
+  'finance_alerts.list',
+  'finance_alerts.get',
+  'finance_alerts.count',
 ]);
 export const isRead = (name: string) => READ_OPS.has(name) || READ_PREFIXES.some((p) => name.startsWith(p));

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { isNotImportedHeader, normHeader, resolveColumns, type HeaderSpec } from '../../src/imports/headers.js';
+import { ITEMS_IMPORT_META } from '../../src/imports/meta-stock.js';
 
 const PARTNER: readonly HeaderSpec[] = [
   { key: 'name', aliases: ['Nom', 'Raison sociale', 'الاسم', 'اسم الزبون'], required: true },
@@ -84,5 +85,27 @@ describe('BUG-6 dotted abbreviations and columns Mosaid does not keep', () => {
   it('isNotImportedHeader: e-mail, fax, web site; not a known field', () => {
     for (const h of ['Adresse e-mail', 'E-mail', 'Courriel', 'FAX', 'Site web', 'البريد الإلكتروني']) expect(isNotImportedHeader(h), h).toBe(true);
     for (const h of ['Nom', 'Adresse', 'Téléphone', '']) expect(isNotImportedHeader(h), h).toBe(false);
+  });
+});
+
+describe('GA-14: Products CSV import auto-maps Mosaid own product headers', () => {
+  const itemSpecs: readonly HeaderSpec[] = ITEMS_IMPORT_META.fields.map((f) => ({
+    key: f.key,
+    aliases: [f.labelFr, ...(f.labelAr ? [f.labelAr] : []), ...f.aliases],
+    required: f.required ?? false,
+  }));
+
+  it('auto-maps French Mosaid Ventes > Produits headers including Nom du produit', () => {
+    const c = resolveColumns(['Référence interne', 'Nom du produit', 'Unité', 'Prix de vente', 'Coût', 'Quantité minimale', 'Suivi par lots'], itemSpecs);
+    expect(c.missing).toEqual([]);
+    expect(c.unused).toEqual([]);
+    expect(c.index).toEqual({ code: 0, name: 1, unit: 2, salePrice: 3, cost: 4, minQty: 5, tracksBatches: 6 });
+  });
+
+  it('auto-maps Arabic Mosaid product export headers', () => {
+    const c = resolveColumns(['المرجع الداخلي', 'اسم المنتج', 'الوحدة', 'سعر البيع', 'تكلفة الوحدة', 'الكمية الدنيا'], itemSpecs);
+    expect(c.missing).toEqual([]);
+    expect(c.unused).toEqual([]);
+    expect(c.index).toEqual({ code: 0, name: 1, unit: 2, salePrice: 3, cost: 4, minQty: 5 });
   });
 });
