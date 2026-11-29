@@ -6,6 +6,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { planStatus, SHARED_IDLE_MS } from '@erp/contract';
 import { createClient, type AccountCode, type ApiClient } from '../api/client';
 import { ApiFailure } from '../api/errors';
+import { SupportProvider } from '../support/SupportContext';
 import type { Transport } from '../api/transport';
 import { authApi, enrolCodeFromHash, hasEnrolHash, type AuthApi, type WebSession } from './web-api';
 import { forgetNameClips } from '../voice/name';
@@ -277,5 +278,9 @@ export function SessionProvider({ transport, queryClient, children }: { transpor
     [view, displayName, shared, isOwner, confirmed, enrolCode, failure, auth, client, transport, refresh, go, signedIn, logout, stepUpOpen, requestStepUp, finishStepUp, onSignedOut, onAccountRefused],
   );
 
-  return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;
+  return (
+    <SessionContext.Provider value={value}>
+      <SupportProvider transport={transport}>{children}</SupportProvider>
+    </SessionContext.Provider>
+  );
 }

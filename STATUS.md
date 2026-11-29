@@ -1,7 +1,5 @@
 # STATUS
 
-- 2026-11-29: **Support contact channel** on `feat/support-contact` (draft PR, not merged, not deployed; no migrations): `SupportContactAnswer` contract, `SUPPORT_EMAIL/PHONE/WHATSAPP/HOURS` config, `GET /v1/public/support`, `UserMenu` `"Aide et contact"` dialog (`1 500 DH HT` / Arabic RTL), and `"Besoin d'aide ?"` on login/PIN, `ErrorState`, trial/read-only/lock plan screens, and the last step of `Premiers pas`.
-
 - 2026-11-28: **Public website SEO P1 (S1–S5)** on `seo/site-p1` (draft PR, not merged, not deployed): reciprocal FR/AR/EN hreflang group + checker rule, JSON-LD audit/fixes (`Article`, `FAQPage` on tarifs, `demo.html`), 4 new topic pages (`securite-donnees`, `connecteurs` + AR twins) with home links & editorial keywords, clean homepage H1 split (FR/AR), `sitemap.xml` `lastmod`.
 
 - 2026-11-28: **P1-A phone screens and wording** on `fix/p1a-phone-screens` (draft PR, not merged, not deployed; no migrations): A1 Accueil 375 px KPI grid/wrap (`23 663 512,45 DH`, FR+AR), A2 Rapport de taxes stacked phone table, A3 1-column phone forms + visible unfocused input borders (light/dark), A4 shared 12 px stacked phone button gap, A5 non-wrapping Pager with disabled ends, A6 `"Compter une zone"` prefills `scope: 'area'`, A7 built-in role labels FR/AR + 6-form Arabic plurals + `"Enregistrer"` save label + `"Enregistré"` save toasts, A8 active company name in top header, A9 Balance âgée `"Voir le relevé"` → Relevé client, A10 Finance agent unavailable message without link.
