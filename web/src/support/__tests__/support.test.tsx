@@ -207,12 +207,15 @@ describe('"Besoin d\'aide ?" placement in all 5 screens', () => {
     expect(within(strip).getByRole('link', { name: 'contact@mosaid.ma' })).toBeInTheDocument();
     ownerView.unmount();
 
-    // Non-owner read-only strip omits links (keeps plan.test.tsx invariant).
+    // Staff can read the configured support address while the strip keeps its no-link contract.
     const otherView = render(
       <SessionGate
         transport={fixtureTransport(
           [fixture(mePermissions, ['sales.view']), fixture(planStatus, demoPlan({ access: 'read_only', isOwner: false }))],
-          { 'GET /v1/web/session': { status: 200, body: { state: 'signed_in', displayName: 'Samir' } } },
+          {
+            'GET /v1/web/session': { status: 200, body: { state: 'signed_in', displayName: 'Samir' } },
+            'GET /v1/public/support': { status: 200, body: FULL_SUPPORT },
+          },
         )}
         queryClient={createQueryClient()}
       >
@@ -224,6 +227,8 @@ describe('"Besoin d\'aide ?" placement in all 5 screens', () => {
     await waitFor(() => expect(document.querySelector('.o-plan-strip')).not.toBeNull());
     const nonOwnerStrip = document.querySelector('.o-plan-strip') as HTMLElement;
     expect(nonOwnerStrip).toHaveAttribute('data-tone', 'read-only');
+    expect(within(nonOwnerStrip).getByText("Besoin d'aide ?")).toBeInTheDocument();
+    expect(await within(nonOwnerStrip).findByText('aide@mosaid.ma')).toHaveAttribute('dir', 'ltr');
     expect(within(nonOwnerStrip).queryByRole('link')).toBeNull();
     otherView.unmount();
 

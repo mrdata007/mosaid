@@ -4,7 +4,7 @@ import { mailtoHref, telHref, whatsappHref } from './contact';
 import { useSupportContact } from './SupportContext';
 import './support.css';
 
-export function SupportHelpLine({ className }: { className?: string }) {
+export function SupportHelpLine({ className, textOnly = false }: { className?: string; textOnly?: boolean }) {
   const { t } = useTranslation('common');
   const contact = useSupportContact();
   const mail = mailtoHref(contact.email);
@@ -16,17 +16,17 @@ export function SupportHelpLine({ className }: { className?: string }) {
   return (
     <p className={className ? `mo-support-help ${className}` : 'mo-support-help'}>
       <span className="mo-support-help__prefix">{t('support.helpPrefix')}</span>
-      {mail && (
+      {textOnly ? <bdi dir="ltr">{contact.email}</bdi> : mail && (
         <a className="mo-support-help__link" href={mail}>
           <bdi dir="ltr">{contact.email}</bdi>
         </a>
       )}
-      {tel && contact.phone && (
+      {!textOnly && tel && contact.phone && (
         <a className="mo-support-help__link" href={tel}>
           <bdi dir="ltr">{formatPhone(contact.phone)}</bdi>
         </a>
       )}
-      {wa && (
+      {!textOnly && wa && (
         <a className="mo-support-help__link" href={wa} target="_blank" rel="noopener noreferrer">
           {t('support.whatsapp')}
         </a>

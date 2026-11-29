@@ -82,12 +82,8 @@ export function PlanStrip() {
     return (
       <div className="o-plan-strip" data-tone="read-only" role="status">
         <span className="o-plan-strip__text">{t(readOnlyKey(plan))}</span>
-        {plan.isOwner && (
-          <>
-            <Links offers contact={false} />
-            <SupportHelpLine className="o-plan-strip__help" />
-          </>
-        )}
+        {plan.isOwner && <Links offers contact={false} />}
+        <SupportHelpLine className="o-plan-strip__help" textOnly={!plan.isOwner} />
       </div>
     );
   }
