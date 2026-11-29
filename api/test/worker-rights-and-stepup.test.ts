@@ -144,13 +144,13 @@ describe('X1-005 Part A: stale PIN -> 401 pin_required on the rare, high-stakes 
     ['customers.set_price_list', () => ({ customerId: partners.customer, priceListId: null })],
     ['attendance.sheet_validate', () => ({ sheetId: randomUUID() })],
   ];
-  for (const [opName, payload] of routine) {
-    it(`${opName} with a stale PIN -> no pin_required (the op itself answers)`, async () => {
+  describe.each(routine)('%s', (opName, payload) => {
+    it('a routine operation with a stale PIN answers without pin_required', async () => {
       const r = await call(opName, staleOwner(), payload());
       expect([opName, r.body.code]).not.toEqual([opName, 'pin_required']);
       expect(r.status).not.toBe(401);
     });
-  }
+  });
 });
 
 describe('R2-T05-002: stock.post replay safety with clientEventId', () => {
