@@ -38,7 +38,7 @@ afterAll(async () => {
 describe('0850 text chat SQL', () => {
   it('computes worst case for text_chat and grants callable functions to app_user only', async () => {
     const worst = await t.asAdmin((q) => q<{ w: string }>(`SELECT app._ai_worst_case('text_chat', $1)::text AS w`, [MODEL]));
-    expect(Number(worst[0]!.w)).toBe(40_000 * 3 + 4_000 * 15);
+    expect(Number(worst[0]!.w)).toBe(120_000 * 3 + 4_096 * 15);
 
     const fns = await t.asAdmin((q) =>
       q<{ name: string; app_user: boolean; pub: boolean }>(`

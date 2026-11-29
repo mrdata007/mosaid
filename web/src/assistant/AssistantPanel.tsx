@@ -446,7 +446,8 @@ export default function AssistantPanel({
       const history = items
         .filter((m): m is Extract<ThreadItem, { kind: 'text' }> => m.kind === 'text' && !m.isError)
         .slice(-TEXT_CHAT_MAX_HISTORY)
-        .map((m) => ({ role: m.role, text: m.text }));
+        // the server accepts at most 2000 characters per history item; a long reply must not block the next turn
+        .map((m) => ({ role: m.role, text: m.text.slice(0, 2000) }));
       const answer = await request(
         () =>
           session.transport.post('/v1/text-chat/message', {

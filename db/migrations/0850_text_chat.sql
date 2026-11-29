@@ -33,7 +33,7 @@ ALTER TABLE public.ai_usage DROP CONSTRAINT ai_usage_task_check;
 ALTER TABLE public.ai_usage ADD CONSTRAINT ai_usage_task_check
   CHECK (task IN ('tender_read', 'tender_go', 'inbox_read', 'voice_chat', 'text_chat'));
 
--- 0225 + text_chat (worst case of one text turn with tool calls: 40 000 input + 4 000 output tokens).
+-- 0225 + text_chat (worst case of one text turn: up to 4 model rounds, each resending the thread and tool output: 120 000 input + 4 096 output tokens).
 CREATE OR REPLACE FUNCTION app._ai_worst_case(p_task text, p_model text) RETURNS bigint
   LANGUAGE sql IMMUTABLE
   SET search_path = app, public, pg_temp
@@ -41,7 +41,7 @@ CREATE OR REPLACE FUNCTION app._ai_worst_case(p_task text, p_model text) RETURNS
     SELECT CASE p_task WHEN 'tender_read' THEN app._ai_cost_micro(p_model, 400000, 16000, 0, 0)
                        WHEN 'inbox_read' THEN app._ai_cost_micro(p_model, 120000, app._ai_inbox_max_out(p_model), 0, 0)
                        WHEN 'voice_chat' THEN app._ai_live_cost_micro(p_model, 120000, 7500, 2000, 7500)
-                       WHEN 'text_chat' THEN app._ai_cost_micro(p_model, 40000, 4000, 0, 0)
+                       WHEN 'text_chat' THEN app._ai_cost_micro(p_model, 120000, 4096, 0, 0)
                        ELSE app._ai_cost_micro(p_model, 20000, 4000, 0, 0) END
   $$;
 ALTER FUNCTION app._ai_worst_case(text, text) OWNER TO app_owner;
