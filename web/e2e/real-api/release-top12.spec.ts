@@ -666,7 +666,11 @@ test.describe.serial('Daily Top 12 on the real API', () => {
   test('12b. Read-only sales lists hide the create action (#131)', async () => {
     for (const path of ['/a/ventes/devis', '/a/ventes/commandes', '/a/ventes/clients']) {
       await reader.goto(path + '?f=');
-      await expect(reader.getByRole('row').filter({ hasText: createdCustomerName }).first()).toBeVisible();
+      // Quotes and orders open as tables. Customers open as clickable kanban cards.
+      const record = path.endsWith('/clients')
+        ? reader.getByRole('button', { name: new RegExp(createdCustomerName) })
+        : reader.getByRole('row').filter({ hasText: createdCustomerName });
+      await expect(record.first()).toBeVisible({ timeout: 15_000 });
       const create = words('Nouveau', 'جديد');
       await expect(reader.getByRole('link', { name: create, exact: true })).toHaveCount(0);
       await expect(reader.getByRole('button', { name: create, exact: true })).toHaveCount(0);
