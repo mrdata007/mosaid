@@ -1,7 +1,7 @@
 // Release-bar API flow tests: STOCK
 // Covers workflow catalogue gaps for:
 //   - Lot/expiry tracking & FEFO delivery deduction excluding expired lots
-//   - Concurrent zone stock counts & count vs stock movement through HTTP API (PG16)
+//   - Concurrent zone stock counts through HTTP API (PostgreSQL)
 //   - Opening stock & HT vs TTC valuation & usable vs damaged separation
 //   - Open bug marked it.fails with strict assertion: #98
 // Synthetic Moroccan test values only.
@@ -183,7 +183,7 @@ describe('release-stock: lots/FEFO, concurrent zone counts, and HT/TTC valuation
     expect(reorder.find((r) => r.itemId === htItem)).toMatchObject({ qtyBase: '7.000', suggestedQtyBase: '3.000' });
   });
 
-  it.skipIf(!onPg)('zone counts: enforces one open sheet per depot and posts concurrent zone counts across two depots cleanly via HTTP without deadlocks', async () => {
+  it.skipIf(!onPg)('zone counts: disjoint sheets can coexist, overlapping sheets are refused, and concurrent posts update both depots', async () => {
     const owner = tok(HT, 'owner');
     const mkZoneItem = async (code: string, name: string, category: string) => {
       const { id } = await data<{ id: string }>('items.save', owner, { code, name, baseUnitId: HT.cat.piece });
@@ -207,46 +207,65 @@ describe('release-stock: lots/FEFO, concurrent zone counts, and HT/TTC valuation
       )
     )[0]!.id;
 
-    // 1. Start zone count A on main warehouse; a second concurrent draft on the SAME depot must refuse with 409 invalid_transition
+    // Disjoint zones can stay open at the same depot.
     const cA = await data<{ countId: string }>('stock_counts.start', owner, {
       clientEventId: randomUUID(),
       locationId: HT.cat.warehouse,
       area: { category: 'ZoneAlpha' },
     });
-    expect(
-      await op('stock_counts.start', owner, {
-        clientEventId: randomUUID(),
-        locationId: HT.cat.warehouse,
-        area: { category: 'ZoneBeta' },
-      }),
-    ).toMatchObject({ status: 409, body: { code: 'invalid_transition' } });
+    const disjoint = await data<{ countId: string }>('stock_counts.start', owner, {
+      clientEventId: randomUUID(),
+      locationId: HT.cat.warehouse,
+      area: { category: 'ZoneBeta' },
+    });
+    expect(disjoint.countId).not.toBe(cA.countId);
+    const overlap = await op('stock_counts.start', owner, {
+      clientEventId: randomUUID(),
+      locationId: HT.cat.warehouse,
+      area: { category: 'ZoneAlpha' },
+    });
+    expect(overlap).toMatchObject({ status: 409, body: { code: 'stock_count_overlap' } });
 
-    // 2. Start zone count B simultaneously on the second depot, save & post both concurrently over HTTP without deadlocks
+    // The same zone can also be counted concurrently at a separate depot.
     const cB = await data<{ countId: string }>('stock_counts.start', owner, {
       clientEventId: randomUUID(),
       locationId: secondDepot,
       area: { category: 'ZoneBeta' },
     });
 
-    const [linesA, linesB] = await Promise.all([
+    const [linesA, linesB, disjointLines] = await Promise.all([
       data<{ rows: { id: string; itemId: string }[] }>('stock_counts.lines', owner, { countId: cA.countId }),
       data<{ rows: { id: string; itemId: string }[] }>('stock_counts.lines', owner, { countId: cB.countId }),
+      data<{ rows: { id: string; itemId: string }[] }>('stock_counts.lines', owner, { countId: disjoint.countId }),
     ]);
     expect(linesA.rows.map((r) => r.itemId)).toEqual([itemA]);
     expect(linesB.rows.map((r) => r.itemId)).toEqual([itemB]);
+    expect(disjointLines.rows.map((r) => r.itemId)).toEqual([itemB]);
     await Promise.all([
-      data('stock_counts.save_lines', owner, { countId: cA.countId, lines: [{ lineId: linesA.rows[0]!.id, countedQtyBase: 12 }] }),
-      data('stock_counts.save_lines', owner, { countId: cB.countId, lines: [{ lineId: linesB.rows[0]!.id, countedQtyBase: 8 }] }),
+      data('stock_counts.save_lines', owner, { countId: cA.countId, lines: [{ lineId: linesA.rows[0]!.id, countedQtyBase: 12, reason: 'count' }] }),
+      data('stock_counts.save_lines', owner, { countId: cB.countId, lines: [{ lineId: linesB.rows[0]!.id, countedQtyBase: 8, reason: 'count' }] }),
+      data('stock_counts.save_lines', owner, { countId: disjoint.countId, lines: [{ lineId: disjointLines.rows[0]!.id, countedQtyBase: 5, reason: 'count' }] }),
     ]);
 
-    const [postA, postB] = await Promise.all([
+    const [postA, postB, postDisjoint] = await Promise.all([
       data<{ posted: { countId: string; movements: number } }>('stock_counts.post', owner, { clientEventId: randomUUID(), countId: cA.countId }),
       data<{ posted: { countId: string; movements: number } }>('stock_counts.post', owner, { clientEventId: randomUUID(), countId: cB.countId }),
+      data<{ posted: { countId: string; movements: number } }>('stock_counts.post', owner, { clientEventId: randomUUID(), countId: disjoint.countId }),
     ]);
     expect(postA.posted.movements).toBe(1);
     expect(postB.posted.movements).toBe(1);
+    expect(postDisjoint.posted.movements).toBe(1);
     expect(await level(itemA, HT.cat.warehouse)).toBe('12.000');
     expect(await level(itemB, secondDepot)).toBe('8.000');
+    expect(await level(itemB, HT.cat.warehouse)).toBe('5.000');
+    const byStore = await data<{ itemId: string; locationId: string; qtyBase: string }[]>('stock.by_location', owner, {
+      itemIds: [itemA, itemB],
+    });
+    expect(byStore).toEqual(expect.arrayContaining([
+      expect.objectContaining({ itemId: itemA, locationId: HT.cat.warehouse, qtyBase: '12.000' }),
+      expect.objectContaining({ itemId: itemB, locationId: secondDepot, qtyBase: '8.000' }),
+      expect.objectContaining({ itemId: itemB, locationId: HT.cat.warehouse, qtyBase: '5.000' }),
+    ]));
   });
 });
 

@@ -1,5 +1,5 @@
 // Release-bar API flow tests: BUILDING SITES, POINTAGE, MARCHÉS & SERVICES TIMESHEETS
-// Covers workflow catalogue gaps & open release-bar bugs (marked it.fails with strict assertions):
+// Covers the monthly attendance privacy regression (#94) and open workflow issues:
 //   - #109 [S3]: attendance.list must reflect corrected present/halfDay/headCount after attendance.day_correct
 //   - #94  [S1]: attendance.month / without_cnss must enforce site privacy wall and hide CIN/CNSS without employees.view
 //   - #103 [S2]: contracts.dossier must keep released retenue de garantie in outstandingCentimes until paid
@@ -63,7 +63,7 @@ afterAll(async () => {
   await t?.db.close();
 });
 
-describe('release-building-sites: open release-bar bugs (strict assertions)', () => {
+describe('release-building-sites: attendance, contracts and timesheets', () => {
   // GitHub #109 [S3]: attendance.list shows stale present, halfDay, and headCount counts after attendance.day_correct
   it.fails('#109: attendance.list updates present and headCount after attendance.day_correct marks a worker absent', async () => {
     const owner = tok('owner');
@@ -111,7 +111,7 @@ describe('release-building-sites: open release-bar bugs (strict assertions)', ()
   });
 
   // GitHub #94 [S1]: Pointage attendance.month / without_cnss / export bypass site privacy wall and leak CIN/CNSS without employees.view
-  it.fails('#94: attendance.month and without_cnss enforce site privacy wall and hide CIN/CNSS when caller lacks employees.view and sites.view_all', async () => {
+  it('#94: attendance.month and without_cnss enforce site privacy wall and hide CIN/CNSS when caller lacks employees.view and sites.view_all', async () => {
     const owner = tok('owner');
     const { id: siteVisible } = await data<{ id: string }>('chantiers.create', owner, { clientEventId: randomUUID(), name: 'Chantier Visible 94', lots: [] });
     const { id: siteSecret } = await data<{ id: string }>('chantiers.create', owner, { clientEventId: randomUUID(), name: 'Chantier Secret 94', lots: [] });

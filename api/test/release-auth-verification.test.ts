@@ -136,7 +136,7 @@ describe('release-auth-verification: verification queue, self-check refusal, fir
     expect(hist.rows[0]).toMatchObject({ id: ownCheck.id, selfApproved: true });
   });
 
-  it('optional face photo (placeholder:face) works without blocking enrolment/login, and owner/admin stay excluded from shared tiles even with face photos', async () => {
+  it('employee photo is optional, worker PIN login works without a photo, and owner and admin stay off shared tiles', async () => {
     const ownerTok = ownerP.token!;
     // Create worker with placeholder face photo (optional real photo)
     const { id: empId } = await data<{ id: string }>('workers.save', ownerTok, {
@@ -148,7 +148,11 @@ describe('release-auth-verification: verification queue, self-check refusal, fir
     const list = await data<{ id: string; photoMissing?: boolean }[]>('workers.list', ownerTok);
     expect(list.find((w) => w.id === empId)).toMatchObject({ id: empId, photoMissing: true });
 
-    // Upload real face photos for worker, owner, and admin — only worker may appear on shared device tiles
+    await t.asAdmin((q) => q('UPDATE users SET face_photo_path = $2 WHERE id = $1', [co.userIds.worker, PHOTO_PLACEHOLDER_FACE]));
+    const worker = await loginRole('worker', '683924');
+    expect((await op('me.permissions', worker.token!)).status).toBe(200);
+
+    // Upload synthetic face files for the three login accounts. Only the worker should have a shared tile.
     const uploadFace = async (userId: string) => {
       const faceId = randomUUID();
       const up = await app.inject({
@@ -163,7 +167,6 @@ describe('release-auth-verification: verification queue, self-check refusal, fir
     await uploadFace(co.userIds.worker);
     await uploadFace(co.userIds.owner);
     await uploadFace(co.userIds.admin);
-    await loginRole('worker', '683924');
 
     const shopUserId = (
       await t.asAdmin(async (q) => {

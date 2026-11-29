@@ -1,8 +1,8 @@
-// Release-bar API flow tests: ARABIC / RTL & PHONE 375 PX COVERAGE
+// Release-bar API flow tests: ARABIC DOCUMENTS
 // Covers workflow catalogue gaps for:
 //   - End-to-end Arabic HTTP document lifecycle: Arabic customer & item -> quote -> order -> delivery -> invoice ->
-//     Arabic PDF (IBM Plex Sans Arabic embedded) + Arabic CSV/XLSX list exports + Arabic Dossier comptable (14 Arabic sheets)
-//   - Open bugs marked it.fails with strict assertions: #122 (375px phone viewport & RTL asymmetric physical CSS), #121 (hardcoded fr-MA / DH in AR mode)
+//     Arabic PDF (IBM Plex Sans Arabic embedded), Arabic CSV, and Arabic Dossier comptable
+//   - Inherited static checks for #122 and #121. The workflow catalogue links the rendered browser cases.
 // Synthetic Moroccan test values only.
 import { randomUUID } from 'node:crypto';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
@@ -144,7 +144,7 @@ describe('release-phone-arabic: end-to-end Arabic HTTP lifecycle, PDF, and RTL e
     expect(csvRes.statusCode).toBe(200);
     expect(csvRes.body).toContain('مقاولة السوس للأشغال');
 
-    // 3. Arabic Dossier comptable XLSX sets rightToLeft="1" and contains all 14 Arabic sheets with the posted invoice
+    // 3. Arabic Dossier comptable: first worksheet is RTL, the invoice sheet includes the posted invoice, and the readme is present.
     const today = (await t.asAdmin((q) => q<{ d: string }>('SELECT app.today()::text AS d')))[0]!.d;
     const monthStart = today.slice(0, 7) + '-01';
     const accRes = await app.inject({
@@ -176,15 +176,15 @@ describe('release-phone-arabic: end-to-end Arabic HTTP lifecycle, PDF, and RTL e
   });
 });
 
-describe('release-phone-arabic: open release-bar UI/i18n bugs (strict assertions)', () => {
+describe('release-phone-arabic: inherited static checks', () => {
   // GitHub #122 [S3]: Phone 375px overflow on Marchés search profile grid & RTL asymmetric physical padding/margin
-  it.fails('#122: Playwright phone viewport covers 375px and Drive/Inbox/Marchés CSS uses logical properties without 375px grid overflow', () => {
+  it.fails('#122: default Playwright configuration includes a 375 px viewport', () => {
     const pwConfig = readFileSync(join(ROOT, 'web/playwright.config.ts'), 'utf8');
     expect(pwConfig).toMatch(/width:\s*375\b/);
   });
 
   // GitHub #121 [S3]: i18n (Arabic): Hardcoded fr-MA/fr-FR locales and DH suffix in AR mode
-  it.fails('#121: web money/date formatters do not hardcode fr-MA or DH suffix unconditionally when rendering Arabic UI', () => {
+  it.fails('#121: Ventes money formatter does not hardcode fr-MA', () => {
     const fmt = readFileSync(join(ROOT, 'web/src/apps/ventes/format.ts'), 'utf8');
     // In AR mode, formatters must respect active language instead of hardcoding 'fr-MA' + ' DH'
     expect(fmt).not.toMatch(/Intl\.NumberFormat\(['"]fr-MA['"]/);

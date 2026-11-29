@@ -166,3 +166,25 @@ test.describe('M-DO-31, DO-10 / DO-11', () => {
     await expect.poll(() => seen.filter((r) => r.path === '/v1/op/drive_folders.set_access').map((r) => r.body)).toEqual([{ folderId: FOLDERS.societe, rules: [{ roleId: ROLES.rh, level: 'read' }] }]);
   });
 });
+
+test('#122: the Drive workspace panel mirrors its padding in Arabic', async ({ page }) => {
+  await mockApi(page, { permissions: OWNER });
+
+  async function readPadding(lang: 'fr' | 'ar') {
+    await page.goto(`/a/documents/documents?ws=${FOLDERS.societe}&lang=${lang}`);
+    await expect(page.locator('html')).toHaveAttribute('lang', lang);
+    await expect(page.locator('html')).toHaveAttribute('dir', lang === 'fr' ? 'ltr' : 'rtl');
+    const workspace = page.getByRole('navigation', { name: lang === 'fr' ? 'Espace de travail' : 'مساحة العمل' });
+    await expect(workspace.locator('button[data-level][aria-current]')).toBeVisible();
+    await expect(page.getByRole('button', { name: /Attestation fiscale 2026/ })).toBeVisible();
+    return workspace.evaluate((el) => {
+      const css = getComputedStyle(el);
+      return { start: css.paddingInlineStart, end: css.paddingInlineEnd };
+    });
+  }
+
+  const french = await readPadding('fr');
+  const arabic = await readPadding('ar');
+  test.fail(true, '#122: the Drive panel currently uses physical left and right padding');
+  expect(arabic).toEqual(french);
+});

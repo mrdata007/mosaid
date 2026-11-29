@@ -4,7 +4,7 @@
 //   - Partial deliveries & partial payments on one sales order
 //   - Credit note without return (commercial) vs credit note WITH stock return
 //   - Counter / cash sale (direct invoice + immediate cash payment into register)
-//   - Open bugs marked it.fails with strict assertions: #93, #100, #101
+//   - Open bugs marked it.fails with strict assertions: #100, #101
 // Synthetic Moroccan test values only.
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -318,9 +318,8 @@ describe('release-sales: core daily sales workflows', () => {
   });
 });
 
-describe('release-sales: open release-bar bugs (strict assertions)', () => {
-  // GitHub #93 [S1]: Bon de retour allowed on already-invoiced delivery note when another BL exists on same order line
-  it.fails('#93: refuses posting a Bon de retour on an already-invoiced BL even when a second BL exists on the same order line', async () => {
+describe('release-sales: delivery returns and discount limits', () => {
+  it('#93: refuses posting a Bon de retour on an already-invoiced BL even when a second BL exists on the same order line', async () => {
     const ventes = tok(L, 'ventes');
     const { id: qId } = await data<{ id: string }>('quotes.create', ventes, {
       customerId: L.p.customer,
@@ -360,8 +359,11 @@ describe('release-sales: open release-bar bugs (strict assertions)', () => {
       reason: 'erreur',
       lines: [{ deliveryNoteLineId: dn1LineId, qty: 10 }],
     });
+    const beforeReturn = await stockQty(L.cat.wood, L.cat.warehouse);
     const postRes = await op('delivery_returns.post', ventes, { clientEventId: randomUUID(), deliveryReturnId: retId });
     expect(postRes).toMatchObject({ status: 409, body: { code: 'return_invoiced' } });
+    expect(await data('delivery_returns.get', ventes, { deliveryReturnId: retId })).toMatchObject({ status: 'draft' });
+    expect(await stockQty(L.cat.wood, L.cat.warehouse)).toBe(beforeReturn);
   });
 
   // GitHub #100 [S1]: Discount limit bypass in app._check_line_limit after per-line rounding (0716)

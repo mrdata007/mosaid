@@ -1,9 +1,9 @@
 // Release-bar API flow tests: ROLES & RIGHTS
 // Covers workflow catalogue gaps for:
 //   - Every built-in role on origin/main (owner, admin, achats, ventes, finance, rh, magasin, production, checker,
-//     worker, rep, driver, chef_chantier, plus legacy office): positive daily ops + 403 refusals, costs.view wall
+//     worker, rep, driver, chef_chantier, comptable_lecture, plus legacy office): positive daily ops + 403 refusals, costs.view wall
 //     excluding admin, RH/wages privacy wall, rep own-customer scope, and cross-tenant isolation
-//   - Open bug marked it.fails with strict assertion: #111 (Drive RH folder self-grant via drive.manage)
+//   - Drive RH folder access boundary (#111)
 // Synthetic Moroccan test values only.
 import { randomBytes, randomUUID } from 'node:crypto';
 import { mkdtempSync, rmSync } from 'node:fs';
@@ -84,7 +84,7 @@ afterAll(async () => {
   rmSync(dir, { recursive: true, force: true });
 });
 
-describe('release-roles-rights: all 14 built-in roles, costs.view wall, RH privacy, and tenant isolation', () => {
+describe('release-roles-rights: built-in roles and legacy office, costs.view wall, RH privacy, and tenant isolation', () => {
   it('enforces real allow + 403 deny boundaries for every built-in role on origin/main', async () => {
     const quoteBody = { customerId: A.p.customer, lines: [{ description: 'Ligne', qty: 1, unitPriceCentimes: 10000, vatRateBp: 2000 }] };
     const poBody = { clientEventId: randomUUID(), supplierId: A.p.supplier, lines: [{ itemId: A.cat.wood, unitId: A.cat.piece, qty: 2, lineTotalCentimes: 2400, vatCentimes: 400 }] };
@@ -173,15 +173,22 @@ describe('release-roles-rights: all 14 built-in roles, costs.view wall, RH priva
     expect(await op('quotes.margin_analysis', tok(A, 'office'), { rows: 'status' })).toMatchObject({ status: 403, body: { code: 'forbidden_role' } });
     expect(await op('vat.summary', tok(A, 'office'), { year: 2026, month: 1 })).toMatchObject({ status: 403, body: { code: 'forbidden_role' } });
 
+    // Read-only accountants can read accounting reports while common writes and HR remain blocked.
+    const accountant = tok(A, 'comptable_lecture');
+    expect(await data('vat.summary', accountant, { year: 2026, month: 1 }))
+      .toEqual(await data('vat.summary', tok(A, 'owner'), { year: 2026, month: 1 }));
+    expect(await op('quotes.create', accountant, quoteBody)).toMatchObject({ status: 403, body: { code: 'forbidden_role' } });
+    expect(await op('employees.list', accountant)).toMatchObject({ status: 403, body: { code: 'forbidden_role' } });
+
     // Cross-tenant isolation check: Company B owner sees none of Company A's stock, site, or customers
     expect(await data('chantiers.get', tok(B, 'owner'), { projectId: siteA })).toBeNull();
     expect(await data<unknown[]>('stock.by_location', tok(B, 'owner'), { itemIds: [A.cat.wood] })).toEqual([]);
   });
 });
 
-describe('release-roles-rights: open release-bar bugs (strict assertions)', () => {
+describe('release-roles-rights: Drive folder permissions', () => {
   // GitHub #111 [S1]: Drive: non-owner with drive.manage can self-grant access to RH (CIN/PII) and private folders
-  it.fails('#111: refuses non-owner with drive.manage (without employees.edit) from self-granting access to the restricted RH folder', async () => {
+  it('#111: refuses non-owner with drive.manage (without employees.edit) from self-granting access to the restricted RH folder', async () => {
     const owner = tok(A, 'owner');
     const rhFolder = (
       await t.asAdmin((q) =>
