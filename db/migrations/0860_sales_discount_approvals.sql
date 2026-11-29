@@ -65,14 +65,17 @@ CREATE OR REPLACE FUNCTION app._write_quote_lines(p_quote_id uuid, p_include_vat
     v_lines := ARRAY(SELECT x FROM app._quote_edit_lines(p_quote_id, v_customer, p_include_vat, p_lines) x);
     FOREACH ln IN ARRAY v_lines LOOP
       CONTINUE WHEN ln.item_id IS NULL;
+      SELECT * INTO STRICT pricing FROM app._sales_line_pricing(v_customer, p_include_vat, ln);
       -- 0620 resolves each saved ID at most once. A manual price may be kept while changing
       -- quantity or unit, so the original commercial basis must also match.
       CONTINUE WHEN v_same_basis AND ln.extra ? 'kept_price' AND EXISTS (SELECT 1 FROM public.quote_lines l
                              WHERE l.company_id = v_company AND l.quote_id = p_quote_id
                                AND l.id = app._j_uuid(ln.extra, 'quote_line_id') AND l.item_id = ln.item_id
                                AND l.unit_id IS NOT DISTINCT FROM ln.unit_id AND l.qty = ln.qty
-                               AND l.unit_price_centimes = ln.unit_price_centimes);
-      SELECT * INTO pricing FROM app._sales_line_pricing(v_customer, p_include_vat, ln);
+                               AND l.unit_price_centimes = ln.unit_price_centimes
+                               AND l.list_price_centimes IS NOT DISTINCT FROM pricing.list_price_centimes
+                               AND l.discount_bp IS NOT DISTINCT FROM pricing.discount_bp
+                               AND l.price_rule_id IS NOT DISTINCT FROM pricing.price_rule_id AND l.price_source = pricing.price_source);
       PERFORM app._check_line_limit(v_customer, p_include_vat, ln.item_id, ln.unit_id, ln.qty,
                                     ln.unit_price_centimes, pricing.list_price_centimes, pricing.discount_bp);
     END LOOP;
