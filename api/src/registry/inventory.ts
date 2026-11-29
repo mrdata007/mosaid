@@ -76,21 +76,30 @@ const RUNS_READ_PERMS = ['production.manage', 'production.confirm', 'costs.view'
 export const INVENTORY_ENTRIES = [
   registerOp(stockOnHand, {
     sql: `WITH g AS MATERIALIZED (SELECT app.require_any_permission_or_worker(ARRAY['stock.view_movements', 'stock.post', 'stock.correct', 'catalog.edit', 'sales.view', 'sales.own', 'purchases.view', 'production.manage', 'production.confirm', 'sites.manage', 'site_requests.draft']) AS ok),
-          lf AS (SELECT app.require_stock_location($11::uuid) AS ok FROM g),
+          lf AS MATERIALIZED (SELECT app.require_stock_location($11::uuid) AS ok FROM g),
+          -- RLS can estimate only a handful of levels even when a depot contains thousands.
+          -- Read visible dimensions once, then join their keys to the filtered levels.
+          products AS MATERIALIZED (
+            SELECT i.id, i.code, i.name, i.base_unit_id FROM public.items i WHERE i.company_id = app.current_company_id()
+              AND ($3::text IS DISTINCT FROM 'item' OR strpos(lower(i.name), lower($4::text)) > 0 OR strpos(lower(i.code), lower($4::text)) > 0)
+          ),
+          lots AS MATERIALIZED (SELECT b.id, b.batch_number, b.expiry_date FROM public.batches b WHERE b.company_id = app.current_company_id()),
+          places AS MATERIALIZED (SELECT loc.id, loc.name, loc.kind FROM public.locations loc WHERE loc.company_id = app.current_company_id()),
+          units AS MATERIALIZED (SELECT u.id, u.code FROM public.units u WHERE u.company_id = app.current_company_id()),
           base AS (
             SELECT l.item_id, i.code AS item_code, i.name AS item_name, u.code AS unit_code, l.location_id,
                    loc.name AS location_name, loc.kind::text AS location_kind, l.batch_id, b.batch_number, b.expiry_date, l.qty_base
               FROM lf, public.stock_levels l
-              JOIN public.items i ON i.company_id = l.company_id AND i.id = l.item_id
-              JOIN public.units u ON u.company_id = i.company_id AND u.id = i.base_unit_id
-              JOIN public.locations loc ON loc.company_id = l.company_id AND loc.id = l.location_id
-              LEFT JOIN public.batches b ON b.company_id = l.company_id AND b.id = l.batch_id
+              JOIN products i ON i.id = l.item_id
+              JOIN units u ON u.id = i.base_unit_id
+              JOIN places loc ON loc.id = l.location_id
+              LEFT JOIN lots b ON b.id = l.batch_id
              WHERE l.company_id = app.current_company_id()
                AND ($11::uuid IS NULL OR l.location_id = $11::uuid)
                AND (NOT ($1::text[] && ARRAY['warehouse', 'vehicle', 'damaged', 'site']) OR loc.kind::text = ANY ($1::text[]))
                AND (NOT ('in_stock' = ANY ($1::text[])) OR l.qty_base > 0)
                AND ($3::text IS NULL
-                    OR ($3::text = 'item' AND (strpos(lower(i.name), lower($4::text)) > 0 OR strpos(lower(i.code), lower($4::text)) > 0))
+                    OR $3::text = 'item'
                     OR ($3::text = 'location' AND strpos(lower(loc.name), lower($4::text)) > 0)
                     OR ($3::text = 'batch' AND strpos(lower(coalesce(b.batch_number, '')), lower($4::text)) > 0))
                AND (NOT $9::boolean OR ($2::text IS NOT NULL AND (CASE $2::text WHEN 'item' THEN l.item_id::text
@@ -134,37 +143,32 @@ export const INVENTORY_ENTRIES = [
   // null (not 0) for everyone else. unitCostCentimes: see the note above INVENTORY_ENTRIES.
   registerOp(stockItems, {
     sql: `WITH g AS MATERIALIZED (SELECT app.require_any_permission_or_worker(ARRAY['stock.view_movements', 'stock.post', 'stock.correct', 'catalog.edit', 'sales.view', 'sales.own', 'purchases.view', 'production.manage', 'production.confirm', 'sites.manage', 'site_requests.draft']) AS ok),
-          low AS (SELECT s.item_id FROM app.low_stock_items() s),
+          low AS MATERIALIZED (SELECT s.item_id FROM app.low_stock_items() s),
           -- 0721: the typed text folded and cut in words ONCE per call (never per row)
           sq AS MATERIALIZED (SELECT app.search_fold($4::text) AS t, app.search_patterns($4::text) AS p),
+          quantities AS MATERIALIZED (
+            SELECT l.item_id, sum(l.qty_base) AS qty,
+                   sum(l.qty_base) FILTER (WHERE l.location_id IN (
+                     SELECT loc.id FROM public.locations loc WHERE loc.company_id = app.current_company_id() AND loc.kind <> 'damaged'
+                   )) AS usable
+              FROM public.stock_levels l WHERE l.company_id = app.current_company_id() GROUP BY l.item_id
+          ),
           base AS (
             SELECT i.id, i.code, i.name, i.photo_path, i.base_unit_id, u.code AS unit_code, i.active, i.tracks_batches, i.min_qty_base, i.invoice_policy,
-                   coalesce((SELECT sum(l.qty_base) FROM public.stock_levels l
-                              WHERE l.company_id = i.company_id AND l.item_id = i.id), 0)::numeric(14,3) AS qty,
-                   coalesce((SELECT sum(l.qty_base) FROM public.stock_levels l
-                              JOIN public.locations loc ON loc.company_id = l.company_id AND loc.id = l.location_id
-                              WHERE l.company_id = i.company_id AND l.item_id = i.id AND loc.kind <> 'damaged'), 0)::numeric(14,3) AS usable,
-                   EXISTS (SELECT 1 FROM low WHERE low.item_id = i.id) AS below_min,
-                   CASE WHEN (SELECT app.can_see_stock_value())
-                        THEN coalesce((SELECT ic.total_value_centimes FROM public.item_costs ic
-                                        WHERE ic.company_id = i.company_id AND ic.item_id = i.id), 0) END AS value,
+                   coalesce(q.qty, 0)::numeric(14,3) AS qty, coalesce(q.usable, 0)::numeric(14,3) AS usable,
+                   low.item_id IS NOT NULL AS below_min,
+                   CASE WHEN (SELECT app.can_see_stock_value()) THEN coalesce(ic.total_value_centimes, 0) END AS value,
                    CASE WHEN (SELECT app.has_permission('costs.view')) AND (SELECT app.can_see_stock_value())
-                        THEN (SELECT round(ic.total_value_centimes / nullif(ic.total_qty_base, 0))::bigint FROM public.item_costs ic
-                               WHERE ic.company_id = i.company_id AND ic.item_id = i.id) END AS unit_cost,
-                   CASE WHEN (SELECT app.has_permission('sale_prices.view'))
-                        THEN (SELECT app.item_sale_price_now(sp.price_centimes, sp.vat_rate_bp, sp.price_includes_vat)
-                                FROM public.item_sale_prices sp WHERE sp.company_id = i.company_id AND sp.item_id = i.id) END AS sale_price,
-                   CASE WHEN (SELECT app.has_permission('sale_prices.view'))
-                        THEN coalesce((SELECT sp.vat_rate_bp FROM public.item_sale_prices sp
-                               WHERE sp.company_id = i.company_id AND sp.item_id = i.id),
-                             (SELECT v.rate_bp FROM public.item_default_sale_vat v
-                               WHERE v.company_id = i.company_id AND v.item_id = i.id)) END AS sale_rate
+                        THEN round(ic.total_value_centimes / nullif(ic.total_qty_base, 0))::bigint END AS unit_cost
               FROM public.items i
+              LEFT JOIN quantities q ON q.item_id = i.id
+              LEFT JOIN low ON low.item_id = i.id
+              LEFT JOIN public.item_costs ic ON ic.company_id = i.company_id AND ic.item_id = i.id
               JOIN public.units u ON u.company_id = i.company_id AND u.id = i.base_unit_id
              WHERE i.company_id = app.current_company_id()
                AND (NOT ($1::text[] && ARRAY['active', 'archived'])
                     OR ('active' = ANY ($1::text[]) AND i.active) OR ('archived' = ANY ($1::text[]) AND NOT i.active))
-               AND (NOT ('below_min' = ANY ($1::text[])) OR EXISTS (SELECT 1 FROM low WHERE low.item_id = i.id))
+               AND (NOT ('below_min' = ANY ($1::text[])) OR low.item_id IS NOT NULL)
                AND (NOT ('tracks_batches' = ANY ($1::text[])) OR i.tracks_batches)
                -- 0721 GA-05 / GA-06: accents and case ignored, 'all' = every word in the code or name, or a barcode
                AND ($3::text IS NULL
@@ -189,7 +193,8 @@ export const INVENTORY_ENTRIES = [
                      CASE WHEN $5::text = 'value' AND $6::text = 'desc' THEN k.value END DESC,
                      lower(k.code), k.id) AS rn
               FROM kept k
-          )
+          ),
+          page AS MATERIALIZED (SELECT * FROM ranked WHERE rn > $7::int AND rn <= $7::int + $8::int)
           SELECT g.ok IS NULL AS checked,
                  (SELECT count(*)::int FROM kept) AS total,
                  (SELECT json_build_object('count', count(*)::int, 'htCentimes', NULL, 'ttcCentimes', NULL) FROM kept) AS totals,
@@ -198,9 +203,14 @@ export const INVENTORY_ENTRIES = [
                                                     'tracksBatches', r.tracks_batches, 'minQtyBase', r.min_qty_base::text,
                                                     'qtyBase', r.qty::text, 'usableQtyBase', r.usable::text, 'belowMin', r.below_min,
                                                     'valueCentimes', r.value, 'unitCostCentimes', r.unit_cost,
-                                                    'salePriceCentimes', r.sale_price, 'saleVatRateBp', r.sale_rate,
+                                                    'salePriceCentimes', CASE WHEN (SELECT app.has_permission('sale_prices.view'))
+                                                      THEN app.item_sale_price_now(sp.price_centimes, sp.vat_rate_bp, sp.price_includes_vat) END,
+                                                    'saleVatRateBp', CASE WHEN (SELECT app.has_permission('sale_prices.view'))
+                                                      THEN coalesce(sp.vat_rate_bp, v.rate_bp) END,
                                                     'invoicePolicy', r.invoice_policy) ORDER BY r.rn)
-                    FROM ranked r WHERE r.rn > $7::int AND r.rn <= $7::int + $8::int) AS list,
+                    FROM page r
+                    LEFT JOIN public.item_sale_prices sp ON sp.company_id = app.current_company_id() AND sp.item_id = r.id
+                    LEFT JOIN public.item_default_sale_vat v ON v.company_id = app.current_company_id() AND v.item_id = r.id) AS list,
                  (SELECT json_agg(json_build_object('key', x.key, 'label', x.label, 'count', x.n, 'htCentimes', NULL, 'ttcCentimes', NULL)
                                   ORDER BY x.label, x.key)
                     FROM (SELECT k.base_unit_id::text AS key, k.unit_code AS label, count(*)::int AS n
@@ -310,6 +320,8 @@ export const INVENTORY_ENTRIES = [
 
   registerOp(stockReorder, {
     sql: `WITH g AS MATERIALIZED (SELECT app.require_any_permission(ARRAY['stock.view_movements', 'stock.post', 'stock.correct', 'catalog.edit', 'sales.view', 'sales.own', 'purchases.view', 'production.manage', 'production.confirm', 'sites.manage', 'site_requests.draft']) AS ok),
+          co AS MATERIALIZED (SELECT app.current_company_id() AS id),
+          low AS MATERIALIZED (SELECT s.item_id, s.qty_base, s.min_qty_base FROM app.low_stock_items() s),
           oo AS MATERIALIZED (SELECT o.item_id, o.on_order_qty_base FROM app.po_open_on_order() o)
           SELECT g.ok IS NULL AS checked,
                  coalesce((SELECT json_agg(json_build_object(
@@ -317,8 +329,9 @@ export const INVENTORY_ENTRIES = [
                             'qtyBase', s.qty_base::text, 'minQtyBase', s.min_qty_base::text,
                             'onOrderQtyBase', coalesce(oo.on_order_qty_base, 0)::numeric(14,3)::text,
                             'suggestedQtyBase', greatest(s.min_qty_base - (s.qty_base + coalesce(oo.on_order_qty_base, 0)), 0)::numeric(14,3)::text) ORDER BY i.code, i.id)
-                    FROM app.low_stock_items() s
-                    JOIN public.items i ON i.company_id = app.current_company_id() AND i.id = s.item_id
+                    FROM low s
+                    CROSS JOIN co
+                    JOIN public.items i ON i.company_id = co.id AND i.id = s.item_id AND i.active AND i.min_qty_base IS NOT NULL
                     JOIN public.units u ON u.company_id = i.company_id AND u.id = i.base_unit_id
                     LEFT JOIN oo ON oo.item_id = s.item_id), '[]'::json) AS rows
             FROM g`,
