@@ -376,7 +376,9 @@
       "storesFailed": "La liste des emplacements n'a pas pu être lue : seul le dépôt par défaut est proposé.",
       "changed": "Cette facture a changé entre-temps (déjà confirmée ou refusée) : fermez et rechargez la page.",
       "default": "Dépôt par défaut",
-      "confirm": "Confirmer"
+      "confirm": "Confirmer",
+      "alreadyReceived": "Stock déjà reçu : rien ne bouge en stock.",
+      "alreadyReceivedOn": "Stock déjà reçu sur {{docs}} : rien ne bouge en stock."
     },
     "checkRequired": {
       "title": "Vérification nécessaire",

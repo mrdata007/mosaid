@@ -65,6 +65,7 @@
     "firstCount": {
       "title": "Inventaire",
       "value": "Valeur du stock",
+      "damaged": "dont au rebut :",
       "counted_one": "{{count}} produit compté sur {{total}}",
       "counted_other": "{{count}} produits comptés sur {{total}}",
       "start": "Compter une zone"
@@ -366,6 +367,7 @@
     "first_count_costs_unchecked": "Un responsable doit vérifier les coûts avant de valider.",
     "first_count_costs_basis_changed": "La TVA de l'entreprise a changé pendant le comptage : retapez les coûts des lignes « Coût à vérifier ».",
     "first_count_value_too_large": "Quantité x coût trop grand : vérifiez la quantité ou le coût de la ligne.",
+    "stock_count_overlap": "Un ou plusieurs articles sont déjà dans un autre comptage en cours sur cet emplacement.",
     "over_receipt_unconfirmed": "Plus que ce qui reste à recevoir sur la commande : confirmez la quantité avant de valider."
   },
   "locationKind": {
@@ -569,6 +571,8 @@
   },
   "counts": {
     "alreadyOpen": "Un inventaire est déjà en cours sur cet emplacement : ouvrez-le dans la liste des ajustements, ou annulez-le avant d’en commencer un autre.",
+    "overlap": "Un ou plusieurs articles sont déjà dans un autre comptage en cours sur cet emplacement.",
+    "overlapNamed": "Un ou plusieurs articles sont déjà dans le comptage en cours ({{other}}).",
     "title": "Ajustements de stock",
     "columns": {
       "number": "Référence",
@@ -655,7 +659,8 @@
       "range": "{{from}}–{{to}} sur {{total}}",
       "addFind": "Chercher (nom ou référence)",
       "unitCostHt": "Coût unitaire HT",
-      "unitCostTtc": "Coût unitaire TTC"
+      "unitCostTtc": "Coût unitaire TTC",
+      "waitingOwner": "Comptage enregistré. Le propriétaire met les coûts et valide."
     },
     "reason": {
       "count": "Comptage",
@@ -678,6 +683,7 @@
     "cancelled": "Inventaire annulé",
     "area": {
       "choose": "Choisissez une catégorie, un début de référence ou un mot.",
+      "chooseNoCategory": "Indiquez un début de référence ou un mot.",
       "matching_one": "{{count}} article à compter dans cette zone.",
       "matching_other": "{{count}} articles à compter dans cette zone.",
       "tooMany_one": "{{count}} article : trop pour une seule fois (5 000 au plus). Choisissez une zone plus petite.",

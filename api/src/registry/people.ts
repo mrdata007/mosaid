@@ -243,10 +243,10 @@ export const PEOPLE_ENTRIES = [
     map: ok,
   }),
   registerOp(employeesFaces, {
-    sql: `SELECT id::text AS id, display_name, face_photo_path FROM app.list_employee_faces()`,
+    sql: `SELECT f.id::text AS id, f.display_name, f.face_photo_path, (f.id = app.my_employee_id()) AS is_self FROM app.list_employee_faces() f`,
     params: () => [],
     guard: { anyOf: ['employees.view', 'production.manage', 'attendance.draft', 'production.draft', 'tasks.manage', 'timesheets.log'], allowShop: true },
-    map: (rows) => rows.map((r) => ({ id: str(r.id), displayName: str(r.display_name), facePhotoPath: str(r.face_photo_path) })),
+    map: (rows) => rows.map((r) => ({ id: str(r.id), displayName: str(r.display_name), facePhotoPath: str(r.face_photo_path), isSelf: r.is_self === true })),
   }),
   registerOp(employeesList, {
     sql: `SELECT id::text AS id, display_name, face_photo_path, user_id::text AS user_id, active FROM app.list_employees()`,

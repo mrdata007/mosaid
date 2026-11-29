@@ -34,9 +34,9 @@ const KEEPER = ['stock.view_movements', 'stock.post', 'stock.correct', 'purchase
 const OWNER_STOCK = [...KEEPER, 'stock_value.view', 'costs.view'];
 const apps = [...APPS.filter((a) => a.id !== INVENTAIRE.id), INVENTAIRE];
 
-function renderAt(path: string, opts: { permissions?: string[]; first?: FixtureEntry[]; l3?: L3Options; valueView?: boolean } = {}) {
+function renderAt(path: string, opts: { permissions?: string[]; first?: FixtureEntry[]; l3?: L3Options; valueView?: boolean; damagedValueCentimes?: number } = {}) {
   const l3 = l3Server(opts.l3);
-  const transport = fixtureTransport([...(opts.first ?? []), fixture(mePermissions, opts.permissions ?? KEEPER), ...companyServer(), ...l3.entries, ...inventaireServer({ valueView: opts.valueView }).entries, ...chatterServer().entries], {
+  const transport = fixtureTransport([...(opts.first ?? []), fixture(mePermissions, opts.permissions ?? KEEPER), ...companyServer(), ...l3.entries, ...inventaireServer({ valueView: opts.valueView, damagedValueCentimes: opts.damagedValueCentimes }).entries, ...chatterServer().entries], {
     'GET /v1/web/session': { status: 200, body: { state: 'signed_in', displayName: 'Samir' } },
     'POST /v1/auth/step-up': { status: 200, body: { ok: true } },
   });
@@ -247,6 +247,65 @@ describe('Inventaire header', () => {
     expect(within(head).getByText('3 produits comptés sur 4')).toBeInTheDocument();
     expect(within(head).queryByText('Valeur du stock')).toBeNull();
     expect(within(head).queryByRole('link', { name: 'Compter une zone' })).toBeNull();
+  });
+
+  it('C4: shows "dont au rebut : X DH" under Valeur du stock when damagedValueCentimes > 0, and hides it when 0', async () => {
+    renderAt('/a/inventaire/apercu', { permissions: OWNER_STOCK, valueView: true, damagedValueCentimes: 45_000 });
+    const head = await screen.findByRole('region', { name: 'Inventaire' });
+    expect(within(head).getByText('Valeur du stock')).toBeInTheDocument();
+    expect(within(head).getByText('dont au rebut :')).toBeInTheDocument();
+    expect(within(head).getByText(/450,00\s*DH/)).toBeInTheDocument();
+
+    cleanup();
+    renderAt('/a/inventaire/apercu', { permissions: OWNER_STOCK, valueView: true, damagedValueCentimes: 0 });
+    const head2 = await screen.findByRole('region', { name: 'Inventaire' });
+    expect(within(head2).getByText('Valeur du stock')).toBeInTheDocument();
+    expect(within(head2).queryByText('dont au rebut :')).toBeNull();
+  });
+});
+
+describe('Block C count sheets (C1 & C6)', () => {
+  it('C1: Production user (stock.post without stock.correct) sees the waiting-for-owner banner and no hidden dead end', async () => {
+    const r = renderAt('/a/inventaire/ajustements', { permissions: ['stock.view_movements', 'stock.post'] });
+    await startArea(r, async (user) => {
+      await user.selectOptions(await screen.findByRole('combobox', { name: 'Catégorie' }), 'Quincaillerie (20)');
+    });
+    expect(await screen.findByText('Comptage enregistré. Le propriétaire met les coûts et valide.')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Valider l’inventaire' })).toBeNull();
+  });
+
+  it('C1: starting an overlapping zone shows the message naming the other open count; a disjoint zone succeeds', async () => {
+    const r = renderAt('/a/inventaire/ajustements', { permissions: OWNER_STOCK, l3: { costs: true } });
+    // Start zone 1: Quincaillerie
+    await startArea(r, async (user) => {
+      await user.selectOptions(await screen.findByRole('combobox', { name: 'Catégorie' }), 'Quincaillerie (20)');
+    });
+    // Go back and try overlapping zone (search "Charnière" overlaps Quincaillerie)
+    await r.router.navigate('/a/inventaire/ajustements/new');
+    await r.user.selectOptions(await screen.findByRole('combobox', { name: 'Emplacement' }), 'Dépôt principal');
+    await r.user.selectOptions(await screen.findByRole('combobox', { name: 'Articles' }), 'Une zone');
+    await r.user.type(await screen.findByRole('textbox', { name: 'Nom ou référence contient' }), 'Charnière');
+    await r.user.click(screen.getByRole('button', { name: 'Enregistrer' }));
+    expect(await screen.findByText(/déjà dans le comptage en cours \(Quincaillerie\)/)).toBeInTheDocument();
+    // Switch to disjoint zone "Bois" -> succeeds!
+    await r.user.clear(screen.getByRole('textbox', { name: 'Nom ou référence contient' }));
+    await r.user.selectOptions(screen.getByRole('combobox', { name: 'Catégorie' }), 'Bois (30)');
+    await r.user.click(screen.getByRole('button', { name: 'Enregistrer' }));
+    await waitFor(() => expect(r.router.state.location.pathname).toMatch(/\/a\/inventaire\/ajustements\/00000000-0000-4000-8090-000000000003$/));
+  });
+
+  it('C6: hides the Catégorie dropdown in "Une zone" when the company has no categories, while name search keeps working', async () => {
+    const r = renderAt('/a/inventaire/ajustements', { permissions: OWNER_STOCK, l3: { costs: true, noCategories: true } });
+    await r.user.click(await screen.findByRole('link', { name: 'Nouveau' }));
+    await r.user.selectOptions(await screen.findByRole('combobox', { name: 'Emplacement' }), 'Dépôt principal');
+    await r.user.selectOptions(screen.getByRole('combobox', { name: 'Articles' }), 'Une zone');
+    await waitFor(() => expect(r.calls('stock_counts.area_options').length).toBeGreaterThan(0));
+    expect(screen.queryByRole('combobox', { name: 'Catégorie' })).toBeNull();
+    expect(screen.getByText('Indiquez un début de référence ou un mot.')).toBeInTheDocument();
+    await r.user.type(screen.getByRole('textbox', { name: 'Nom ou référence contient' }), 'Planche');
+    expect(await screen.findByText('30 articles à compter dans cette zone.')).toBeInTheDocument();
+    await r.user.click(screen.getByRole('button', { name: 'Enregistrer' }));
+    await waitFor(() => expect(r.router.state.location.pathname).toMatch(/\/a\/inventaire\/ajustements\/00000000-0000-4000-8090-000000000002$/));
   });
 });
 
