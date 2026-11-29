@@ -123,4 +123,30 @@ describe.skipIf(!url)('count sheets and returns under parallel sessions (real Po
     expect(returned).toBe('3.000');
     await expectStockInvariants(t, L.co.companyId);
   }, 120_000);
+
+  it('C1: two concurrent zone starts with overlap -> exactly one wins, other gets stock_count_overlap; disjoint starts both win', async () => {
+    const [a, b] = await Promise.all([
+      run(conns[0]!, 'owner', async () =>
+        (await conns[0]!.query<{ v: string }>('SELECT app.stock_count_start_once($1, $2, $3::uuid[], $4)::text AS v', [randomUUID(), L.cat.warehouse, [first, second], 'Zone A']))[0]!.v),
+      run(conns[1]!, 'owner', async () =>
+        (await conns[1]!.query<{ v: string }>('SELECT app.stock_count_start_once($1, $2, $3::uuid[], $4)::text AS v', [randomUUID(), L.cat.warehouse, [second], 'Zone B']))[0]!.v),
+    ]);
+    for (const x of [a, b]) expect('code' in x! ? x.code : null).not.toBe('40P01');
+    const results = [a!, b!];
+    expect(results.filter((r) => 'ok' in r)).toHaveLength(1);
+    expect(results.find((r) => 'err' in r)).toMatchObject({ err: 'stock_count_overlap' });
+    const winner = (results.find((r) => 'ok' in r) as { ok: string }).ok;
+    await t.asUser(L.as('owner'), (q) => q('SELECT app.stock_count_cancel($1)', [winner]));
+
+    const [d1, d2] = await Promise.all([
+      run(conns[0]!, 'owner', async () =>
+        (await conns[0]!.query<{ v: string }>('SELECT app.stock_count_start_once($1, $2, $3::uuid[], $4)::text AS v', [randomUUID(), L.cat.warehouse, [first], 'Zone 1']))[0]!.v),
+      run(conns[1]!, 'owner', async () =>
+        (await conns[1]!.query<{ v: string }>('SELECT app.stock_count_start_once($1, $2, $3::uuid[], $4)::text AS v', [randomUUID(), L.cat.warehouse, [second], 'Zone 2']))[0]!.v),
+    ]);
+    expect(d1).toHaveProperty('ok');
+    expect(d2).toHaveProperty('ok');
+    await t.asUser(L.as('owner'), (q) => q('SELECT app.stock_count_cancel($1)', [(d1 as { ok: string }).ok]));
+    await t.asUser(L.as('owner'), (q) => q('SELECT app.stock_count_cancel($1)', [(d2 as { ok: string }).ok]));
+  }, 120_000);
 });

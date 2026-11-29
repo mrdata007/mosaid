@@ -13,6 +13,7 @@ export class ApiFailure extends Error {
     readonly status: number,
     readonly code: FailureCode,
     readonly requestId?: string,
+    readonly detail?: string,
   ) {
     super(code);
     this.name = 'ApiFailure';
@@ -27,10 +28,11 @@ function isApiErrorCode(code: unknown): code is ApiErrorCode {
   return typeof code === 'string' && API_ERROR_CODES.includes(code);
 }
 
-/** A non-2xx answer -> ApiFailure. The body is `{ code, requestId? }` (api/src/server.ts). */
+/** A non-2xx answer -> ApiFailure. The body is `{ code, requestId?, detail? }` (api/src/server.ts). */
 export function failureFromAnswer(status: number, body: unknown): ApiFailure {
   const rec = typeof body === 'object' && body !== null ? (body as Record<string, unknown>) : {};
   const code: FailureCode = isApiErrorCode(rec.code) ? rec.code : 'unknown_code';
   const requestId = typeof rec.requestId === 'string' ? rec.requestId : undefined;
-  return new ApiFailure(status, code, requestId);
+  const detail = typeof rec.detail === 'string' ? rec.detail : undefined;
+  return new ApiFailure(status, code, requestId, detail);
 }

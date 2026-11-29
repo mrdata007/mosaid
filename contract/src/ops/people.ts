@@ -297,7 +297,7 @@ export const rolesSetActive = defineOp({
 export const employeesFaces = defineOp({
   name: 'employees.faces',
   input: z.strictObject({}),
-  output: z.array(z.strictObject({ id: Id, displayName: z.string(), facePhotoPath: z.string() })),
+  output: z.array(z.strictObject({ id: Id, displayName: z.string(), facePhotoPath: z.string(), isSelf: z.boolean().optional() })),
   shop: true,
 });
 

@@ -31,6 +31,7 @@ const CONFLICT: readonly DbCode[] = [
   'check_required',
   'first_count_costs_unchecked',
   'first_count_costs_basis_changed',
+  'stock_count_overlap',
   // 0186: customer on manual credit hold (confirm / deliver)
   'credit_hold',
   'code_taken',
@@ -144,6 +145,7 @@ export const DB_ERRORS: Readonly<Record<string, { status: number; code: ApiError
 /** Codes whose database DETAIL contains only check names or record identifiers. */
 const DETAIL_CODES: readonly string[] = [
   'ledger_mismatch',
+  'stock_count_overlap',
   // Ledger L2 activation preflight
   'supplier_discount_activation_blocked',
   'expense_category_account_required',
