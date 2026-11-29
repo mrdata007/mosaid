@@ -377,6 +377,25 @@ describe('lines: list price, discount, rule (G-2) and the discount limit', () =>
     expect(sources.map(l => l.price_source)).toEqual(['rule', 'manual', 'catalog']);
   });
 
+  it('keeps the exact discounted unit for the limit calculation, including fractional centimes', async () => {
+    const rows = await t.asAdmin((q) => q<{ scaled: number }>(`
+      SELECT (app._limit_net(net, list, discount) * 10000)::integer AS scaled
+      FROM (VALUES (1, 6, 7, 900), (2, 7, NULL, NULL), (3, 7, 7, 0), (4, 0, 7, 10000))
+        AS inputs(position, net, list, discount) ORDER BY position
+    `));
+    expect(rows.map((r) => r.scaled)).toEqual([63_700, 70_000, 70_000, 0]);
+  });
+
+  it('keeps both individually approved prices when the editor reorders two existing lines', async () => {
+    const id = await quote([line(6000), line(6500)]);
+    const saved = await t.asAdmin(q => q<{ id: string }>('SELECT id FROM quote_lines WHERE quote_id=$1 ORDER BY position', [id]));
+    const reordered = [line(6500, { quote_line_id: saved[1]!.id }), line(6000, { quote_line_id: saved[0]!.id })];
+    await t.asUser(c.as('ventes'), q => q('SELECT app.update_quote($1, $2::jsonb, NULL)', [id, json(reordered)]));
+    const rows = await t.asAdmin(q => q<{ id: string; price: number }>(
+      'SELECT id, unit_price_centimes::int AS price FROM quote_lines WHERE quote_id=$1 ORDER BY position', [id]));
+    expect(rows).toEqual([{ id: saved[1]!.id, price: 6500 }, { id: saved[0]!.id, price: 6000 }]);
+  });
+
   it('F4: a quote edit does not judge again a line nobody touched; a touched line is judged', async () => {
     const ventes = c.as('ventes');
     // the owner grants 50 % on one line
