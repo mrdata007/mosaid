@@ -5,7 +5,7 @@ import { lists } from './lists/index.js';
 import { choice } from './lists/labels.js';
 import type { Stamp } from './pdf.js';
 import { counted, pages, read, unavailable } from './read.js';
-import { costBasisTtc, pick, reportData, titles, vatRows } from './reports.js';
+import { costBasisTtc, openingVatNotes, pick, reportData, titles, vatFooterRows, vatRows } from './reports.js';
 import type { OpOutput, vatSummary } from '@erp/contract';
 
 export const accountantRights = ['vat.view', 'payments.view', 'supplier_payments.view'] as const;
@@ -30,7 +30,7 @@ const members: readonly {
   { op: 'invoices.list', fr: 'Factures clients', ar: 'فواتير الزبناء', date: 'invoiceDate', filters: ['posted', 'invoices'], keep: (r) => r.kind === 'invoice' },
   { op: 'invoices.list', fr: 'Avoirs clients', ar: 'إشعارات دائنة للزبناء', date: 'invoiceDate', filters: ['posted', 'credit_notes'] },
   { op: 'payments.list', fr: 'Paiements clients', ar: 'أداءات الزبناء', date: 'paidOn', filters: ['recorded', 'deposited', 'cleared'] },
-  { op: 'bills.list', fr: 'Factures fournisseurs', ar: 'فواتير الموردين', date: 'invoiceDate', filters: ['confirmed', 'invoices'] },
+  { op: 'bills.list', fr: 'Factures fournisseurs', ar: 'فواتير الموردين', date: 'invoiceDate', filters: ['confirmed', 'invoices'], keep: (r) => r.kind === 'invoice' },
   { op: 'bills.list', fr: 'Avoirs fournisseurs', ar: 'إشعارات دائنة من الموردين', date: 'invoiceDate', filters: ['confirmed', 'credit_notes'] },
   { op: 'supplier_payments.list', fr: 'Paiements fournisseurs', ar: 'أداءات الموردين', date: 'paidOn', filters: ['recorded', 'deposited', 'cleared'] },
 ];
@@ -69,8 +69,35 @@ async function* openings(tx: BatchTx) {
   }
 }
 
-async function* periodVat(tx: BatchTx, from: string, to: string, lang: Lang) {
+async function collectOpenings(tx: BatchTx, lang: Lang): Promise<{ rows: ExportRow[]; footerRows: ExportRow[] }> {
+  const rows: ExportRow[] = [];
+  for await (const r of openings(tx)) rows.push(r);
+  const totals = lang === 'ar' ? 'المجموع' : 'Total';
+  const sum = (group: ExportRow[], key: string) =>
+    group.reduce((n, row) => n + BigInt(String(row[key] ?? 0)), 0n).toString();
+  const footerRows: ExportRow[] = [];
+  for (const side of ['customer', 'supplier'] as const) {
+    const group = rows.filter((r) => r.side === side);
+    if (!group.length) continue;
+    footerRows.push({
+      side,
+      partner: totals,
+      total: sum(group, 'total'),
+      open: sum(group, 'open'),
+    });
+  }
+  return { rows, footerRows };
+}
+
+async function collectPeriodVat(
+  tx: BatchTx,
+  from: string,
+  to: string,
+  lang: Lang,
+): Promise<{ rows: ExportRow[]; footerRows: ExportRow[] }> {
   const ttc = await costBasisTtc(tx);
+  const rows: ExportRow[] = [];
+  const noteRows: ExportRow[] = [];
   const cursor = new Date(from + 'T00:00:00Z');
   cursor.setUTCDate(1);
   while (cursor.toISOString().slice(0, 10) <= to) {
@@ -83,8 +110,11 @@ async function* periodVat(tx: BatchTx, from: string, to: string, lang: Lang) {
     const params = partial ? { from: from > start ? from : start, to: to < end ? to : end } : { year, month };
     if (!REGISTRY.get('vat.summary')!.op.input.safeParse(params).success) unavailable();
     const v = await read<OpOutput<typeof vatSummary>>(tx, 'vat.summary', params);
-    for (const r of vatRows(v, lang, ttc)) yield { ...r, period: start.slice(0, 7) };
+    const period = start.slice(0, 7);
+    for (const r of vatRows(v, lang, ttc)) rows.push({ ...r, period });
+    for (const note of openingVatNotes(v.openingSettled, lang, partial)) noteRows.push({ period, label: note });
   }
+  return { rows, footerRows: [...vatFooterRows(rows, lang), ...noteRows] };
 }
 
 export async function accountantSheets(
@@ -98,7 +128,12 @@ export async function accountantSheets(
 ): Promise<Sheet[]> {
   const sheets: Sheet[] = [],
     counts = new Map<string, number>();
-  function add(name: string, columns: Column[], rows: Iterable<ExportRow> | AsyncIterable<ExportRow>) {
+  function add(
+    name: string,
+    columns: Column[],
+    rows: Iterable<ExportRow> | AsyncIterable<ExportRow>,
+    opts?: { subtotals?: boolean; footerRows?: readonly ExportRow[] },
+  ) {
     const tracked = async function* () {
       let n = 0;
       for await (const r of counted(rows, count)) {
@@ -106,11 +141,13 @@ export async function accountantSheets(
         yield r;
       }
       counts.set(name, n);
+      if (opts?.footerRows) yield* opts.footerRows;
     };
     sheets.push({
       name,
       columns: columns.filter((col) => col.needs?.every((right) => rights.has(right)) ?? true),
       rows: tracked(),
+      ...(opts?.subtotals === false ? { subtotals: false } : {}),
     });
   }
   for (const { op, fr, ar, date, filters, keep } of members) {
@@ -119,6 +156,8 @@ export async function accountantSheets(
     }
     add(pick(lang, [fr, ar]), lists.get(op)!, periodRows());
   }
+  // D2: customer receivables and supplier payables must never be summed into one SUBTOTAL.
+  const openingData = await collectOpenings(tx, lang);
   add(
     pick(lang, ["Soldes d'ouverture", 'الأرصدة الافتتاحية']),
     [
@@ -131,7 +170,8 @@ export async function accountantSheets(
       c('open', 'Montant dû', 'المبلغ المستحق', 'money'),
       c('id', 'Identifiant', 'المعرف', 'code'),
     ],
-    openings(tx),
+    openingData.rows,
+    { subtotals: false, footerRows: openingData.footerRows },
   );
   add(
     pick(lang, ['Dépenses', 'المصاريف']),
@@ -146,6 +186,9 @@ export async function accountantSheets(
     ],
     expenses(tx, from, to),
   );
+  // D2 + D4: accrual and cash-basis / collected and deductible VAT must never be summed by SUBTOTAL.
+  // Use the same per-side footerRows and opening-balance notes as the standalone tax export.
+  const vatData = await collectPeriodVat(tx, from, to, lang);
   add(
     pick(lang, titles.tax_report),
     [
@@ -157,7 +200,8 @@ export async function accountantSheets(
       c('baseHtCentimes', 'Base HT', 'الأساس دون الضريبة', 'money'),
       c('vatCentimes', 'TVA', 'الضريبة', 'money'),
     ],
-    periodVat(tx, from, to, lang),
+    vatData.rows,
+    { subtotals: false, footerRows: vatData.footerRows },
   );
   for (const report of ['aged_customers', 'aged_suppliers'] as const) {
     const data = await reportData(tx, report, { asOf: to }, lang, stamp.today);

@@ -58,7 +58,7 @@ export const WHOLESALE_ENTRIES = [
   registerOp(itemsPick, {
     sql: `WITH q AS MATERIALIZED (SELECT app.search_fold($1::text) AS t, app.search_patterns($1::text) AS p, lower($1::text) AS raw),
           top AS MATERIALIZED (
-            SELECT i.id, i.code, i.name, i.base_unit_id, i.weight_grams, i.company_id,
+            SELECT i.id, i.code, i.name, i.base_unit_id, i.tracks_batches, i.weight_grams, i.company_id,
                    (lower(i.code) = q.raw) AS k1,
                    starts_with(i.search_code, q.t) AS k2,
                    starts_with(i.search_name, q.t) AS k3,
@@ -70,7 +70,7 @@ export const WHOLESALE_ENTRIES = [
              LIMIT $2::int
           )
           SELECT (SELECT coalesce(json_agg(json_build_object(
-                    'id', t.id, 'code', t.code, 'name', t.name, 'baseUnitId', t.base_unit_id,
+                    'id', t.id, 'code', t.code, 'name', t.name, 'baseUnitId', t.base_unit_id, 'tracksBatches', t.tracks_batches,
                     'packaging', json_build_object(
                       'itemId', t.id, 'baseUnitId', t.base_unit_id, 'baseUnitCode', u.code, 'weightGrams', t.weight_grams,
                       'packagings', coalesce((

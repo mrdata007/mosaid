@@ -477,6 +477,23 @@ describe('Confirmer a bill that brings items: where the stock goes (N7)', () => 
     await user.click(within(dialog).getByRole('button', { name: 'Confirmer' }));
     await within(dialog).findByText(/doit d'abord être vérifiée par le Vérificateur/);
   });
+
+  it('C5: when every item line was already received on a PO, skips the store picker and shows "Stock déjà reçu sur BCF-…"', async () => {
+    const alreadyReceived = {
+      ...withItems,
+      lines: withItems.lines.map((l) => ({ ...l, receiptLineId: '00000000-0000-4000-8099-000000000001', receiptSourceNumber: 'BCF-2026-0041' })),
+    };
+    const first = [1, 2, 3, 4, 5].map(() => fixture(billsGet, alreadyReceived as never));
+    const { user, calls } = renderAt(`/a/comptabilite/factures-fournisseurs/${FORM_BILLS.selfApproved}`, { first });
+    await user.click(await screen.findByRole('button', { name: 'Confirmer' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Confirmer la facture' });
+    expect(within(dialog).queryByRole('combobox', { name: 'Emplacement de réception' })).toBeNull();
+    expect(within(dialog).queryByText(/Le stock n'entre qu'à la confirmation/)).toBeNull();
+    expect(within(dialog).getByText('Stock déjà reçu sur BCF-2026-0041 : rien ne bouge en stock.')).toBeInTheDocument();
+    await user.click(within(dialog).getByRole('button', { name: 'Confirmer' }));
+    await waitFor(() => expect(calls(billsConfirm.name)).toHaveLength(1));
+    expect(calls(billsConfirm.name)[0]!.input).toMatchObject({ billId: FORM_BILLS.selfApproved, receiveLocationId: null });
+  });
 });
 
 it('saves the commercial discount reason from the draft supplier credit form', async () => {

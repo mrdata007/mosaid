@@ -287,6 +287,14 @@ export class BillLinesLockedError extends Error {
 /** The bill holds a line with an item (made from a purchase order or a receipt). */
 export const billHasItemLines = (rec: Bill) => rec.lines.some((l) => l.itemId !== null);
 
+/** C5: true when confirming this bill creates stock movements (at least one item line has no matched receipt). */
+export const billBringsStock = (rec: Bill) => rec.lines.some((l) => l.itemId !== null && (l.receiptLineId ?? null) === null);
+
+/** C5: distinct PO / receipt numbers (BCF-... / BRF-...) that already received this bill's item lines. */
+export const billReceivedSources = (rec: Bill): string[] => [
+  ...new Set(rec.lines.filter((l) => l.itemId !== null && l.receiptLineId).map((l) => l.receiptSourceNumber).filter((s): s is string => Boolean(s))),
+];
+
 /** The lines are what bills.get gave (compared as bills.update would receive them). */
 export function billLinesUnchanged(lines: BillLine[], rec: Bill): boolean {
   return JSON.stringify(billLinesInput(lines)) === JSON.stringify(billLinesInput(billDraft(rec).lines));

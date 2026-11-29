@@ -464,11 +464,11 @@ describe('Particulier invoices (0654)', () => {
     await expect(postInvoice(t, c.as('office'), inv)).rejects.toThrow('missing_mentions');
   });
 
-  it('a business customer still needs its raison sociale and ICE', async () => {
+  it('a business customer still needs its ICE; a blank raison sociale falls back to its name (0782, D5)', async () => {
     const c = await seedInvoicing(t, `Particulier ${++n}`);
     const p = await person(c, { isCompany: true });
     const inv = await createInvoice(t, c.as('office'), p, [rate(2000)], null);
-    expect(await missing(c, inv)).toEqual(['buyer.ice', 'buyer.legal_name']);
+    expect(await missing(c, inv)).toEqual(['buyer.ice']);
   });
 
   it('the seller\'s own missing fields are reported as seller fields', async () => {

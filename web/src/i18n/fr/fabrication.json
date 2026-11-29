@@ -169,6 +169,8 @@
       "direction": "Sens",
       "employee": "Employé",
       "employeePick": "Choisissez l'employé",
+      "noSelfEmployee": "Ajoutez d'abord cette personne dans Employés",
+      "openEmployees": "Ouvrir Employés",
       "required": "Choisissez le composant, l'employé et une quantité plus grande que zéro.",
       "confirm": "Enregistrer",
       "done": "Consommation enregistrée : le stock est à jour",

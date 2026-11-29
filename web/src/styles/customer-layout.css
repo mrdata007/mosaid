@@ -251,6 +251,8 @@ html[data-customer] [data-record-controls] .o-list__select {
 }
 .o-stock-first h2 { flex-basis: 100%; margin: 0; font-size: var(--mo-text-xl); }
 .o-stock-first p { margin: 0; }
+.o-stock-first__values { display: flex; flex-direction: column; gap: var(--mo-s-1); }
 .o-stock-first__value { display: flex; gap: var(--mo-s-2); align-items: baseline; }
 .o-stock-first__value strong { font-size: var(--mo-text-xl); font-variant-numeric: tabular-nums; }
+.o-stock-first__damaged { display: flex; gap: var(--mo-s-1); align-items: baseline; font-size: var(--mo-text-sm); color: var(--design-muted); font-variant-numeric: tabular-nums; }
 .o-stock-first progress { flex: 1 1 10rem; }

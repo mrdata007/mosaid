@@ -416,8 +416,8 @@ export function pointageServer(opts: PointageOptions = {}) {
           displayName: w.name,
           workerKind: w.kind,
           trade: w.trade,
-          idNumber: w.cin,
-          cnssNumber: w.cnss,
+          idNumber: employeesView ? w.cin : null,
+          cnssNumber: employeesView ? w.cnss : null,
           identityStatus: w.cin ? ('approved' as const) : ('waiting' as const),
           fullDays,
           halfDays,
@@ -688,7 +688,7 @@ export function pointageServer(opts: PointageOptions = {}) {
         const i = attendanceWithoutCnss.input.parse(raw);
         return ok(
           monthRows(i.year, i.month, null)
-            .filter((r) => r.cnssNumber === null)
+            .filter((r) => worker(r.employeeId)?.cnss === null)
             .map((r) => ({ employeeId: r.employeeId, displayName: r.displayName, workerKind: r.workerKind, idNumber: r.idNumber, fullDays: r.fullDays, halfDays: r.halfDays, sites: r.sites })),
         );
       },

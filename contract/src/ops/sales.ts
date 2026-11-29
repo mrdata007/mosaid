@@ -274,6 +274,8 @@ export const ordersGet = defineOp({
         deliveredLineQty: Decimal.nullable(),
         invoicedLineQty: Decimal,
         toInvoiceLineQty: Decimal,
+        /** Posted returns (delivery returns + credit notes with return to stock) in the line unit; returned goods are not re-delivered on the same line. */
+        returnedLineQty: Decimal.optional(),
       }),
     ),
     deliveries: z.array(z.strictObject({ id: Id, displayNumber: z.string().nullable(), status: z.enum(['draft', 'posted', 'cancelled']) })),

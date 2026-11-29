@@ -120,10 +120,18 @@ export function FirstCountHeader({ canCount }: { canCount: boolean }) {
     <section className="o-stock-first" aria-labelledby="stock-first-heading">
       <h2 id="stock-first-heading">{label(k('firstCount.title'))}</h2>
       {p.valueCentimes !== null && (
-        <p className="o-stock-first__value">
-          <span>{label(k('firstCount.value'))}</span>
-          <strong><bdi dir="ltr">{formatMoney(p.valueCentimes)}</bdi></strong>
-        </p>
+        <div className="o-stock-first__values">
+          <p className="o-stock-first__value">
+            <span>{label(k('firstCount.value'))}</span>
+            <strong><bdi dir="ltr">{formatMoney(p.valueCentimes)}</bdi></strong>
+          </p>
+          {(p.damagedValueCentimes ?? 0) > 0 && (
+            <p className="o-stock-first__damaged">
+              <span>{label(k('firstCount.damaged'))}</span>
+              <bdi dir="ltr">{formatMoney(p.damagedValueCentimes!)}</bdi>
+            </p>
+          )}
+        </div>
       )}
       <p className="o-stock-first__counted">
         {i18n.t('overview.firstCount.counted', { ns: 'inventaire', count: p.countedItems, total: p.totalItems })}
