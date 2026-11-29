@@ -26,8 +26,12 @@ CREATE FUNCTION app._check_line_limit(p_customer uuid, p_incl boolean, p_item uu
     ELSE
       proposal := app._price_resolve(p_customer, NULL, p_item, p_unit, p_qty, app.today(), p_incl);
     END IF;
+    -- A discounted line is judged on its exact net against the exact proposal; a plain line (catalogue or
+    -- typed price, no discount) against the rounded proposal it can actually be sold at.
     IF app._limit_net(p_net, p_list, p_discount) * 10000 <
-       app._limit_net(proposal.price_centimes, proposal.list_price_centimes, proposal.discount_bp) * (10000 - max_discount) THEN
+       (CASE WHEN p_list IS NOT NULL AND p_discount > 0
+             THEN app._limit_net(proposal.price_centimes, proposal.list_price_centimes, proposal.discount_bp)
+             ELSE proposal.price_centimes::numeric END) * (10000 - max_discount) THEN
       RAISE EXCEPTION 'discount_over_limit';
     END IF;
   END $$;
