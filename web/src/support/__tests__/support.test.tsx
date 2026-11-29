@@ -1,4 +1,4 @@
-import { mePermissions, planStatus } from '@erp/contract';
+import { mePermissions, planStatus, SupportContactAnswer } from '@erp/contract';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
@@ -13,7 +13,7 @@ import { GUIDE_TEST_PROOF, guideServer } from '../../onboarding/fixtures';
 import { appRoutes } from '../../router';
 import { ShellConfigProvider } from '../../shell/context';
 import { ErrorState } from '../../views/states/states';
-import { mailtoHref, telHref, whatsappHref } from '../contact';
+import { DEFAULT_SUPPORT_CONTACT, mailtoHref, parseSupportContact, telHref, whatsappHref } from '../contact';
 
 const FULL_SUPPORT = {
   email: 'aide@mosaid.ma',
@@ -60,6 +60,25 @@ function renderShell(
 afterEach(async () => {
   localStorage.clear();
   await setLanguage('fr');
+});
+
+describe('public support response', () => {
+  it('accepts the same public response shapes as the API contract', () => {
+    const payloads: unknown[] = [
+      DEFAULT_SUPPORT_CONTACT, FULL_SUPPORT, null, [], { email: 'aide@example.test' },
+      { ...FULL_SUPPORT, email: null }, { ...FULL_SUPPORT, phone: 212 },
+      { ...FULL_SUPPORT, whatsapp: false }, { ...FULL_SUPPORT, hours: [] }, { ...FULL_SUPPORT, extra: true },
+    ];
+    for (const payload of payloads) {
+      expect(parseSupportContact(payload) !== null).toBe(SupportContactAnswer.safeParse(payload).success);
+    }
+  });
+
+  it('trims configured values and falls back to the public email when it is blank', () => {
+    expect(parseSupportContact({ email: ' ', phone: ' 123 ', whatsapp: ' ', hours: null })).toEqual({
+      email: DEFAULT_SUPPORT_CONTACT.email, phone: '123', whatsapp: null, hours: null,
+    });
+  });
 });
 
 describe('support link helpers', () => {

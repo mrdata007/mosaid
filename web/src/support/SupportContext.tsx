@@ -1,7 +1,7 @@
-import { SupportContactAnswer, type SupportContact } from '@erp/contract';
+import type { SupportContact } from '@erp/contract';
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 import type { Transport } from '../api/transport';
-import { DEFAULT_SUPPORT_CONTACT } from './contact';
+import { DEFAULT_SUPPORT_CONTACT, parseSupportContact } from './contact';
 
 const SupportContext = createContext<SupportContact>(DEFAULT_SUPPORT_CONTACT);
 
@@ -13,14 +13,8 @@ export function SupportProvider({ transport, children }: { transport: Transport;
     transport.get('/v1/public/support').then(
       (res) => {
         if (!active || res.status !== 200) return;
-        const parsed = SupportContactAnswer.safeParse(res.body);
-        if (!parsed.success) return;
-        setContact({
-          email: parsed.data.email.trim() || DEFAULT_SUPPORT_CONTACT.email,
-          phone: parsed.data.phone?.trim() || null,
-          whatsapp: parsed.data.whatsapp?.trim() || null,
-          hours: parsed.data.hours?.trim() || null,
-        });
+        const contact = parseSupportContact(res.body);
+        if (contact) setContact(contact);
       },
       () => undefined,
     );
