@@ -12,6 +12,7 @@
  *   npx tsx tools/release-load.ts --duration-sec 15 --users 10
  *   npx tsx tools/release-load.ts --duration-sec 600 --users 10 --report ../docs/launch/load-test-report.md
  */
+import { execFileSync } from 'node:child_process';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -217,26 +218,10 @@ async function ensureMigratedDatabase(dbUrl: string, resetDb: boolean): Promise<
       [dbName],
     );
     const exists = existsRes.rows[0]?.exists === true;
-    let needsReset = resetDb;
     if (resetDb && exists) {
-      // Avoid dropping and re-applying 330+ migrations when the database is already migrated and empty.
-      const probe = await openClient(dbUrl);
-      try {
-        const hasCo = await probe.query<{ n: number }>(
-          `SELECT CASE WHEN to_regclass('public.companies') IS NULL THEN -1
-                       ELSE (SELECT count(*)::int FROM public.companies) END AS n`,
-        );
-        if (hasCo.rows[0]?.n === 0) needsReset = false;
-      } catch {
-        needsReset = true;
-      } finally {
-        await probe.end();
-      }
+      throw new Error('The seed requires a new local database. npm run test:release-load supplies a fresh PostgreSQL server.');
     }
-    if (needsReset && exists) {
-      await admin.query(`DROP DATABASE ${dbName} WITH (FORCE)`);
-    }
-    if (needsReset || !exists) {
+    if (!exists) {
       await admin.query(`CREATE DATABASE ${dbName}`);
     }
   } finally {
@@ -1230,14 +1215,13 @@ async function httpPost(baseUrl: string, path: string, payload: unknown, token?:
     body: JSON.stringify(payload ?? {}),
   });
   const rawText = await res.text();
-  const ms = performance.now() - t0;
   let json: Record<string, unknown> | null = null;
   try {
     json = JSON.parse(rawText) as Record<string, unknown>;
   } catch {
     json = null;
   }
-  return { status: res.status, ms, json, rawText };
+  return { status: res.status, ms: performance.now() - t0, json, rawText };
 }
 
 interface EnrolledUser {
@@ -1801,6 +1785,18 @@ async function runExplainForWorstOps(
 
 const fmtMs = (n: number): string => n.toFixed(1);
 
+// #129 has four latency targets. #130 requires an observed, error-free call to every affected inventory read.
+const latencyTargets = ['flow:sign_in', 'flow:invoice_create_and_post', 'flow:accueil_dashboard', 'orders.aggregate'];
+const inventoryReads = ['stock.items', 'items.list', 'stock.on_hand'];
+
+function releaseChecks(ops: OpSummary[], flows: OpSummary[]) {
+  return [...latencyTargets, ...inventoryReads].map((name) => {
+    const result = [...ops, ...flows].find((row) => row.op === name);
+    const timed = latencyTargets.includes(name);
+    return { name, timed, result, passed: !!result && result.count > 0 && result.errors === 0 && (!timed || result.p95Ms <= 3000) };
+  });
+}
+
 function buildMarkdownReport(args: {
   opts: CliOptions;
   countsBefore: DatasetCounts;
@@ -1813,9 +1809,9 @@ function buildMarkdownReport(args: {
   errorSamples: ErrorSample[];
   totalOps: number;
   totalErrors: number;
-  signInP95: number;
-  invoiceP95: number;
-  quoteToInvoiceP95: number;
+  revision: string;
+  postgres: string;
+  fsync: string;
 }): string {
   const {
     opts,
@@ -1829,28 +1825,34 @@ function buildMarkdownReport(args: {
     errorSamples,
     totalOps,
     totalErrors,
-    signInP95,
-    invoiceP95,
-    quoteToInvoiceP95,
+    revision,
+    postgres,
+    fsync,
   } = args;
 
   const lines: string[] = [];
   lines.push('# Mosaid Release Bar — Load Test Report');
   lines.push('');
+  lines.push(`- Tested checkout \`${revision}\` on ${new Date().toISOString()}.`);
+  lines.push('- From a clean checkout with Node 24 and Docker, run `npm run test:release-load`. The command starts a disposable PG16 server, writes this report and exits nonzero if the gate fails.');
   lines.push(`- **Company (synthetic):** \`${COMPANY_NAME}\``);
-  lines.push(`- **Environment:** Local PostgreSQL 16 (standard durability, \`fsync=on\`), local Fastify API (\`buildServer\` + \`pgPool\`, \`dbPoolMax=${opts.dbPoolMax}\`) on \`http://${opts.host}:${opts.port}\`, real production scrypt PIN hashing (\`N=32768\`)`);
+  lines.push(`- **Environment:** Local PostgreSQL ${postgres} (\`fsync=${fsync}\`), local Fastify API (\`buildServer\` + \`pgPool\`, \`dbPoolMax=${opts.dbPoolMax}\`) on \`http://${opts.host}:${opts.port}\`, real production scrypt PIN hashing (\`N=32768\`)`);
   lines.push(`- **Workload:** ${opts.users} concurrent simulated users over **${actualDurationSec.toFixed(1)} s** (target ${opts.durationSec} s)`);
   lines.push(`- **Total HTTP operations:** **${totalOps.toLocaleString('en-US')}** (${(totalOps / Math.max(actualDurationSec, 1)).toFixed(2)} ops/s)`);
   lines.push(`- **Total errors:** **${totalErrors}**`);
   lines.push('');
   lines.push('## Release Bar Targets (`<= 3,000 ms` p95)');
   lines.push('');
-  lines.push('| Metric | Observed p95 | Target | Verdict |');
-  lines.push('| --- | ---: | ---: | --- |');
-  lines.push(`| Sign-in end-to-end (\`auth.login\` + \`me.permissions\` + \`me.company\`) | **${fmtMs(signInP95)} ms** | <= 3,000 ms | ${signInP95 <= 3000 ? 'PASS' : 'FAIL'} |`);
-  lines.push(`| Invoice creation & posting (\`invoices.create\` + \`invoices.post\`) | **${fmtMs(invoiceP95)} ms** | <= 3,000 ms | ${invoiceP95 <= 3000 ? 'PASS' : 'FAIL'} |`);
-  lines.push(`| Full quote -> order -> posted invoice chain | **${fmtMs(quoteToInvoiceP95)} ms** | reference | ${quoteToInvoiceP95 <= 3000 ? 'PASS' : 'SLOW'} |`);
-  lines.push(`| HTTP / API errors | **${totalErrors}** | 0 | ${totalErrors === 0 ? 'PASS' : 'FAIL'} |`);
+  lines.push('| Scenario | Calls | Errors | p95 (ms) | Required | Result |');
+  lines.push('| --- | ---: | ---: | ---: | --- | --- |');
+  for (const { name, timed, result, passed } of releaseChecks(opSummaries, flowSummaries)) {
+    lines.push(`| \`${name}\` | ${result?.count ?? 0} | ${result?.errors ?? '—'} | ${result ? fmtMs(result.p95Ms) : '—'} | ${timed ? '≤ 3,000 ms, zero errors' : 'zero errors'} | ${passed ? 'PASS' : 'FAIL'} |`);
+  }
+  const flowErrors = flowSummaries.reduce((sum, row) => sum + row.errors, 0);
+  lines.push(`| All HTTP operations | ${totalOps} | ${totalErrors} | — | zero errors | ${totalErrors === 0 ? 'PASS' : 'FAIL'} |`);
+  lines.push(`| Composite flow errors | — | ${flowErrors} | — | zero errors | ${flowErrors === 0 ? 'PASS' : 'FAIL'} |`);
+  lines.push('');
+  lines.push('The original 10-user run recorded 94 errors in 3,788 operations. Sign-in p95 was 8,961.9 ms, invoice creation and posting 3,498.4 ms and orders.aggregate 11,720.0 ms. See #129 and #130 for the original profiles.');
   lines.push('');
   lines.push('## Seeded Dataset Counts (Verified from SQL)');
   lines.push('');
@@ -1932,7 +1934,7 @@ async function main(): Promise<void> {
   const opts = parseCli(process.argv.slice(2));
   const baseUrl = `http://${opts.host}:${opts.port}`;
 
-  console.log(`[load] Local DB: ${opts.dbUrl}`);
+  console.log(`[load] Local database: ${new URL(opts.dbUrl).host}`);
   console.log(`[load] Local API: ${baseUrl} | users=${opts.users} | duration=${opts.durationSec}s | dbPoolMax=${opts.dbPoolMax}`);
 
   // 1. Migrate & Seed
@@ -2009,14 +2011,15 @@ async function main(): Promise<void> {
 
     const totalOps = opSummaries.reduce((a, b) => a + b.count, 0);
     const totalErrors = opSummaries.reduce((a, b) => a + b.errors, 0);
-    const signInP95 = flowSummaries.find((f) => f.op === 'flow:sign_in')?.p95Ms ?? 0;
-    const invoiceP95 = flowSummaries.find((f) => f.op === 'flow:invoice_create_and_post')?.p95Ms ?? 0;
-    const quoteToInvoiceP95 = flowSummaries.find((f) => f.op === 'flow:quote_to_posted_invoice')?.p95Ms ?? 0;
-
     // Query post-run SQL counts
     const checkClient = await openClient(opts.dbUrl);
     const countsAfter = await queryDatasetCounts(checkClient, ctx.companyId);
+    const { rows: [server] } = await checkClient.query<{ postgres: string; fsync: string }>(
+      "SELECT current_setting('server_version') AS postgres, current_setting('fsync') AS fsync",
+    );
     await checkClient.end();
+    const { postgres, fsync } = server!;
+    const revision = execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim();
 
     // 5. Run EXPLAIN (ANALYZE, BUFFERS) on worst ops
     let explains: ExplainResult[] = [];
@@ -2050,8 +2053,8 @@ async function main(): Promise<void> {
       console.log(`[load] Report written to ${opts.reportPath}`);
     }
 
-    if (totalErrors > 0) {
-      console.error(`[load] Completed with ${totalErrors} error(s).`);
+    if (totalErrors || flowSummaries.some((row) => row.errors > 0) || releaseChecks(opSummaries, flowSummaries).some((check) => !check.passed)) {
+      console.error('[load] Release thresholds failed. See the scenario table in the report.');
       process.exitCode = 1;
     }
   } finally {
