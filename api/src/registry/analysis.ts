@@ -79,61 +79,61 @@ export const ANALYSIS_ENTRIES = [
   // lowers invoiced only (re-opens for invoicing on both orders and Accueil).
   registerOp(ordersAggregate, {
     sql: `WITH g AS (SELECT app.require_permission('sales.view') AS ok),
-          -- 0077 / 0780: the per-line figures of app.order_line_invoicing (basis by the item invoice policy,
-          -- posted credit notes with return lower delivered and basis, without return lower invoiced only).
-          picked AS (
-            SELECT l.id, l.ht_centimes, o.status = 'closed' AS closed, l.item_id IS NOT NULL AS is_item
-              FROM public.sales_order_lines l
-              JOIN public.sales_orders o ON o.company_id = l.company_id AND o.id = l.sales_order_id
-             WHERE l.company_id = app.current_company_id()
-               AND app._order_list_match(o.status::text, o.created_by, o.year, o.number, NULL, NULL, $3::text[], NULL, NULL, true)
+          customers AS MATERIALIZED (SELECT id, name FROM public.customers WHERE company_id = app.current_company_id()),
+          orders AS MATERIALIZED (
+            SELECT o.id, o.status, o.customer_id, c.name AS customer_name, o.order_date, o.salesperson_user_id,
+                   o.ht_centimes, o.vat_centimes, o.ttc_centimes
+              FROM public.sales_orders o JOIN customers c ON c.id = o.customer_id
+             WHERE o.company_id = app.current_company_id()
                AND ($4::date IS NULL OR o.order_date >= $4::date)
                AND ($5::date IS NULL OR o.order_date <= $5::date)
+               AND app._order_list_match(o.status::text, o.created_by, o.year, o.number, c.name, NULL, $3::text[], $6::text, $7::text, true)
           ),
-          -- posted invoice quantity per order line (base unit, drafts excluded so Accueil Ventes HT + Reste match)
-          posted_inv AS (
-            SELECT x.sales_order_line_id AS id, sum(coalesce(x.qty_base, x.qty)) AS q
-              FROM public.invoice_lines x
-              JOIN public.invoices i ON i.company_id = x.company_id AND i.id = x.invoice_id
-             WHERE x.company_id = app.current_company_id() AND x.sales_order_line_id IN (SELECT p.id FROM picked p)
-               AND i.kind = 'invoice' AND i.status = 'posted'
+          policies AS MATERIALIZED (SELECT id, invoice_policy FROM public.items WHERE company_id = app.current_company_id()),
+          picked AS MATERIALIZED (
+            SELECT l.id, l.sales_order_id, l.ht_centimes, coalesce(l.qty_base, l.qty) AS ordered, o.status = 'closed' AS closed,
+                   l.item_id IS NOT NULL AS is_item, it.invoice_policy
+              FROM public.sales_order_lines l JOIN orders o ON o.id = l.sales_order_id
+              LEFT JOIN policies it ON it.id = l.item_id
+             WHERE l.company_id = app.current_company_id()
+          ),
+          documents AS MATERIALIZED (
+            SELECT id, kind, status FROM public.invoices WHERE company_id = app.current_company_id()
+              AND ((kind = 'invoice' AND status <> 'cancelled') OR (kind = 'credit_note' AND status = 'posted'))
+          ),
+          -- One read supplies the 0780 invoicing basis (including drafts), posted billing and returned credits.
+          billed AS MATERIALIZED (
+            SELECT x.sales_order_line_id AS id,
+                   sum(coalesce(x.qty_base, x.qty)) FILTER (WHERE i.kind = 'invoice') AS invoiced,
+                   sum(coalesce(x.qty_base, x.qty)) FILTER (WHERE i.kind = 'invoice' AND i.status = 'posted') AS posted,
+                   sum(coalesce(x.qty_base, x.qty)) FILTER (WHERE i.kind = 'credit_note') AS credited,
+                   sum(coalesce(x.qty_base, x.qty)) FILTER (WHERE i.kind = 'credit_note' AND x.return_to IS NOT NULL) AS returned
+              FROM public.invoice_lines x JOIN documents i ON i.id = x.invoice_id
+             WHERE x.company_id = app.current_company_id() AND x.sales_order_line_id IN (SELECT id FROM picked)
              GROUP BY x.sales_order_line_id
           ),
-          -- posted credit-note quantity per order line (base unit, as order_line_invoicing's invoiced)
-          credited AS (
-            SELECT x.sales_order_line_id AS id, sum(coalesce(x.qty_base, x.qty)) AS q
-              FROM public.invoice_lines x
-              JOIN public.invoices i ON i.company_id = x.company_id AND i.id = x.invoice_id
-             WHERE x.company_id = app.current_company_id() AND x.sales_order_line_id IN (SELECT p.id FROM picked p)
-               AND i.kind = 'credit_note' AND i.status = 'posted'
-             GROUP BY x.sales_order_line_id
+          deliveries AS MATERIALIZED (
+            SELECT d.id, d.sales_order_line_id, d.qty_base, n.status
+              FROM public.delivery_note_lines d JOIN public.delivery_notes n ON n.company_id = d.company_id AND n.id = d.delivery_note_id
+             WHERE d.company_id = app.current_company_id() AND d.sales_order_line_id IN (SELECT id FROM picked)
           ),
-          -- 0168 + 0780: goods given back on a posted bon de retour OR a posted credit note with return_to
-          returned AS (
-            SELECT r.id, sum(r.q) AS q
-              FROM (
-                SELECT d.sales_order_line_id AS id, rl.qty_base AS q
-                  FROM public.delivery_return_lines rl
-                  JOIN public.delivery_returns r ON r.company_id = rl.company_id AND r.id = rl.delivery_return_id
-                  JOIN public.delivery_note_lines d ON d.company_id = rl.company_id AND d.id = rl.delivery_note_line_id
-                 WHERE rl.company_id = app.current_company_id() AND d.sales_order_line_id IN (SELECT p.id FROM picked p) AND r.status = 'posted'
-                UNION ALL
-                SELECT x.sales_order_line_id AS id, coalesce(x.qty_base, x.qty) AS q
-                  FROM public.invoice_lines x
-                  JOIN public.invoices i ON i.company_id = x.company_id AND i.id = x.invoice_id
-                 WHERE x.company_id = app.current_company_id() AND x.sales_order_line_id IN (SELECT p.id FROM picked p)
-                   AND i.kind = 'credit_note' AND i.status = 'posted' AND x.return_to IS NOT NULL
-              ) r
-             GROUP BY r.id
+          shipped AS (SELECT sales_order_line_id AS id, sum(qty_base) AS qty FROM deliveries WHERE status = 'posted' GROUP BY sales_order_line_id),
+          returns AS (
+            SELECT d.sales_order_line_id AS id, sum(rl.qty_base) AS qty
+              FROM public.delivery_return_lines rl JOIN public.delivery_returns r ON r.company_id = rl.company_id AND r.id = rl.delivery_return_id
+              JOIN deliveries d ON d.id = rl.delivery_note_line_id
+             WHERE rl.company_id = app.current_company_id() AND r.status = 'posted' GROUP BY d.sales_order_line_id
+          ),
+          quantities AS (
+            SELECT p.*, coalesce(d.qty, 0) AS shipped, coalesce(r.qty, 0) + coalesce(b.returned, 0) AS returned,
+                   coalesce(b.invoiced, 0) - coalesce(b.credited, 0) AS invoiced, coalesce(b.posted, 0) AS posted_invoiced,
+                   coalesce(b.credited, 0) AS credited
+              FROM picked p LEFT JOIN billed b ON b.id = p.id LEFT JOIN shipped d ON d.id = p.id LEFT JOIN returns r ON r.id = p.id
           ),
           lines AS (
-            SELECT f.sales_order_id, p.ht_centimes, p.closed, p.is_item, f.ordered, f.delivered, f.basis, f.invoiced,
-                   coalesce(pi.q, 0) AS posted_invoiced, coalesce(c.q, 0) AS credited, coalesce(rt.q, 0) AS returned
-              FROM app.order_line_invoicing(ARRAY(SELECT p.id FROM picked p)) f
-              JOIN picked p ON p.id = f.order_line_id
-              LEFT JOIN posted_inv pi ON pi.id = f.order_line_id
-              LEFT JOIN credited c ON c.id = f.order_line_id
-              LEFT JOIN returned rt ON rt.id = f.order_line_id
+            SELECT q.*, CASE WHEN is_item THEN greatest(shipped - returned, 0) END AS delivered,
+                   greatest((CASE WHEN is_item AND (invoice_policy = 'delivery' OR closed) THEN shipped ELSE ordered END) - returned, 0) AS basis
+              FROM quantities q
           ),
           progress AS (
             SELECT x.sales_order_id,
@@ -151,21 +151,14 @@ export const ANALYSIS_ENTRIES = [
               FROM lines x GROUP BY x.sales_order_id
           ),
           base AS (
-            SELECT o.status::text AS status, o.customer_id::text AS customer_id, c.name AS customer_name, o.order_date AS d,
+            SELECT o.status::text AS status, o.customer_id::text AS customer_id, o.customer_name, o.order_date AS d,
                    o.salesperson_user_id::text AS salesperson_id, u.display_name AS salesperson_name,
                    o.ht_centimes, o.vat_centimes, o.ttc_centimes,
                    CASE WHEN o.status = 'cancelled' THEN 0 ELSE coalesce(p.ht_left, 0) END AS ht_left,
                    CASE WHEN o.status = 'cancelled' THEN 0 ELSE coalesce(p.ht_unbilled, 0) END AS ht_unbilled
-              FROM public.sales_orders o
-              JOIN public.customers c ON c.company_id = o.company_id AND c.id = o.customer_id
-              LEFT JOIN progress p ON p.sales_order_id = o.id
-              -- 0166 (V-14): the order's salesperson
+              FROM orders o LEFT JOIN progress p ON p.sales_order_id = o.id
               LEFT JOIN public.users u ON u.id = o.salesperson_user_id
-             WHERE o.company_id = app.current_company_id()
-               AND app._order_list_match(o.status::text, o.created_by, o.year, o.number, c.name, coalesce(p.any_left, false),
-                                         $3::text[], $6::text, $7::text, true)
-               AND ($4::date IS NULL OR o.order_date >= $4::date)
-               AND ($5::date IS NULL OR o.order_date <= $5::date)
+             WHERE NOT ('to_invoice' = ANY ($3::text[])) OR (o.status <> 'cancelled' AND coalesce(p.any_left, false))
           ),
           keyed AS (
             SELECT CASE $1::text WHEN 'status' THEN b.status WHEN 'customer' THEN b.customer_id WHEN 'salesperson' THEN b.salesperson_id
@@ -208,12 +201,13 @@ export const ANALYSIS_ENTRIES = [
   // negative (sgn); openings left out. $1 rows, $2 cols, $3 filters, $4 from, $5 to, $6 / $7 search.
   registerOp(invoicesAggregate, {
     sql: `WITH g AS (SELECT app.require_permission('sales.view') AS ok),
+          customers AS MATERIALIZED (SELECT id, name FROM public.customers WHERE company_id = app.current_company_id()),
           base AS (
             SELECT i.status::text AS status, i.customer_id::text AS customer_id, c.name AS customer_name,
                    coalesce(i.invoice_date, i.created_at::date) AS d,
                    CASE WHEN i.kind = 'credit_note' THEN -1 ELSE 1 END AS sgn, i.ht_centimes, i.vat_centimes, i.ttc_centimes
               FROM public.invoices i
-              JOIN public.customers c ON c.company_id = i.company_id AND c.id = i.customer_id
+              JOIN customers c ON c.id = i.customer_id
              WHERE i.company_id = app.current_company_id()
                AND i.kind IN ('invoice', 'credit_note')
                AND (NOT ('mine' = ANY ($3::text[])) OR i.created_by = app.current_user_id())
