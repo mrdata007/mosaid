@@ -535,6 +535,7 @@ export const PLAN_READ_OPS: readonly string[] = Object.freeze([
   'tenders.calendar',
   'tenders.get',
   'tenders.list',
+  'text_chat.status',
   'timesheets.aggregate',
   'timesheets.list',
   'transfers.get',

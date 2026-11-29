@@ -18,6 +18,8 @@ export const MAX_TRIES = 5;
 export interface SessionValue {
   view: SessionView;
   displayName?: string;
+  /** 0155: true when signed in on a shared shop/site device. */
+  shared: boolean;
   /** 0772: whether the remembered personal browser belongs to an active owner (undefined when unknown). */
   isOwner?: boolean;
   /** An in-memory identity for the current sign-in; it carries no server identifier. */
@@ -252,6 +254,7 @@ export function SessionProvider({ transport, queryClient, children }: { transpor
     () => ({
       view,
       displayName,
+      shared,
       isOwner,
       identity: confirmed?.identity ?? null,
       sessionProof: confirmed?.sessionProof ?? null,
@@ -271,7 +274,7 @@ export function SessionProvider({ transport, queryClient, children }: { transpor
       onSignedOut,
       onAccountRefused,
     }),
-    [view, displayName, isOwner, confirmed, enrolCode, failure, auth, client, transport, refresh, go, signedIn, logout, stepUpOpen, requestStepUp, finishStepUp, onSignedOut, onAccountRefused],
+    [view, displayName, shared, isOwner, confirmed, enrolCode, failure, auth, client, transport, refresh, go, signedIn, logout, stepUpOpen, requestStepUp, finishStepUp, onSignedOut, onAccountRefused],
   );
 
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;

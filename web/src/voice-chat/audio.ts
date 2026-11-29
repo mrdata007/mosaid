@@ -1,6 +1,7 @@
 // The browser parts of a conversation (plan §3.1): mic capture, playback, the socket and POST /start.
 // Not unit-tested (jsdom has no audio): session.ts drives them through the SessionDeps interfaces, and
 // the tests give it fakes.
+import '../i18n/ns/accueil';
 import { z } from '@erp/contract';
 import type { ApiClient } from '../api/client';
 import { ApiFailure } from '../api/errors';
