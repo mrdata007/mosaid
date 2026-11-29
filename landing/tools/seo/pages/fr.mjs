@@ -14,7 +14,7 @@ const fig = (name, caption) => ({ ...shot[name], caption });
 export default [
   {
     file: 'logiciel-erp-maroc.html', lang: 'fr', updated, crumb: 'ERP pour PME',
-    alternates: { ar: 'ar-erp.html' },
+    alternates: { ar: 'ar-erp.html', en: 'erp-software-morocco.html' },
     title: 'Logiciel ERP au Maroc : système ERP pour PME | Mosaid',
     description: 'ERP Maroc : définition d’un système ERP, prix pour une PME, ERP cloud, critères de choix et ce que Mosaid couvre aujourd’hui. Essai gratuit de 30 jours.',
     h1: 'Logiciel ERP au Maroc : un seul système pour gérer votre PME',
@@ -369,6 +369,85 @@ export default [
       ['Existe-t-il un assistant IA pour PME dans Mosaid ?', 'Pas aujourd’hui. Nous ne vendons pas d’assistant qui répond aux questions. Les fonctions disponibles et celles en pilote sont détaillées sur cette page.'],
       ['Un assistant IA de comptabilité peut-il remplacer le comptable ?', 'Non. L’IA appliquée à la comptabilité peut aider à saisir ou à classer, mais le contrôle, les déclarations et la responsabilité restent humains.'],
       ['Comment choisir une solution IA pour PME ?', 'Partez d’une tâche précise et mesurable, essayez sur vos propres documents, comptez les erreurs et vérifiez le traitement des données avant de généraliser.'],
+    ],
+  },
+  {
+    file: 'securite-donnees.html', lang: 'fr', updated: '2026-11-28', crumb: 'Sécurité et données',
+    alternates: { ar: 'ar-amn-al-bayanat.html' },
+    title: 'Sécurité des données ERP au Maroc : PIN et rôles | Mosaid',
+    description: 'Sécurité des données dans Mosaid : code PIN à 6 chiffres, rôles par utilisateur, journal de validation, sauvegardes nocturnes et transparence sur l’IA.',
+    h1: 'Sécurité et données dans votre ERP : contrôles, rôles et transparence',
+    lead: 'Des contrôles simples avant chaque validation, des droits adaptés à chaque poste et des réponses directes sur le traitement de vos données.',
+    card: ['Sécurité et données', 'Code PIN à 6 chiffres, rôles, sauvegardes nocturnes et transparence sur les données.'],
+    related: ['articles/ia-pme-donnees-personnelles.html', 'articles/choisir-erp-pme.html', 'articles/pointage-ouvriers-chantier.html'],
+    sections: [
+      {
+        id: 'pin', h2: 'Code PIN à 6 chiffres et journal de validation', toc: 'Code PIN et journal',
+        body: `<p>Dans un outil de gestion utilisé par plusieurs personnes, la sécurité des données ERP commence par des règles claires sur qui valide quoi. Dans Mosaid, les opérations sensibles — comme confirmer une facture, enregistrer un paiement, débloquer une commande au-dessus du plafond de crédit ou signer l’appel du jour sur un chantier — demandent un code PIN à 6 chiffres.</p>
+<p>Ce code PIN de validation de paiement et d’opérations sensibles laisse une trace dans le journal de validation : vous retrouvez quelle personne a confirmé l’opération et à quel moment. Les factures validées reçoivent une numérotation continue, sans trou, et ne se modifient pas silencieusement ; une correction passe par un avoir lié à la facture d’origine.</p>`,
+      },
+      {
+        id: 'roles', h2: 'Droits d’accès par rôle et appareils partagés', toc: 'Rôles et accès',
+        body: `<p>Chaque membre de l’équipe n’accède qu’aux écrans et actions prévus pour son poste grâce aux droits d’accès par rôle :</p>
+<ul><li>un commercial ne voit que ses propres clients ;</li><li>les prix d’achat, les marges et la valeur du stock peuvent rester réservés aux personnes autorisées ;</li><li>votre comptable peut consulter les factures, les règlements et le résumé de TVA du mois sans modifier vos saisies ;</li><li>les modifications des informations juridiques d’une fiche (raison sociale, ICE) passent par un contrôle avant validation.</li></ul>
+<p>Sur un téléphone ou une tablette partagés à l’atelier ou sur chantier, chacun choisit sa photo puis saisit son code PIN personnel. Avant de confirmer une facture fournisseur, vous joignez la pièce originale (photo ou PDF) pour vérifier les montants ; aucun mouvement de stock ni aucun paiement ne part sans confirmation humaine.</p>`,
+      },
+      {
+        id: 'sauvegardes', h2: 'Isolement, sauvegardes nocturnes et essai', toc: 'Sauvegardes et essai',
+        body: `<p>Chaque entreprise travaille dans un espace séparé : les données d’une société ne sont jamais visibles par une autre. La sauvegarde des données d’entreprise est effectuée chaque nuit.</p>
+<p>Mosaid s’utilise dans le navigateur, sur ordinateur comme sur téléphone, sans application à installer et sans copies dispersées sur des clés USB ou des fichiers personnels. Sur la <a href="./">page d’accueil</a> et l’ensemble du site public mosaid.ma, nous ne déposons aucun cookie et n’utilisons aucun outil de mesure d’audience. Les coordonnées laissées dans le formulaire d’essai servent uniquement à vous recontacter ; elles sont conservées 12 mois au maximum et supprimées plus tôt sur simple demande à contact@mosaid.ma.</p>
+<p>Pendant les 30 jours d’essai gratuit (sans carte bancaire), vous testez ce circuit complet avec votre équipe. Sans abonnement ensuite, le compte passe 30 jours en lecture seule, puis est verrouillé et vos données restent conservées. Les formules et conditions figurent sur la <a href="tarifs.html">page des tarifs</a>.</p>`,
+      },
+      {
+        id: 'transparence', h2: 'Transparence sur l’hébergement et l’IA', toc: 'Transparence',
+        body: `<p>Nous préférons écrire clairement ce qui est vrai aujourd’hui, sans promesse exagérée :</p>
+<ul><li><strong>Localisation et fonctions IA</strong> : nous n’affirmons pas que les données restent uniquement au Maroc. Certaines fonctions en pilote ou à la demande (comme la lecture de documents par IA ou des traitements externes) font appel à des prestataires situés hors du Maroc. La lecture automatique des factures n’est pas activée par défaut, et les aides IA des marchés publics s’activent uniquement en pilote sur demande.</li></ul>
+<p>Pour le détail des fonctions IA disponibles ou en pilote, consultez <a href="ia-pour-les-entreprises.html">IA pour les entreprises</a>, et pour la reprise de vos fichiers, la page <a href="connecteurs.html">imports et connecteurs</a>.</p>`,
+      },
+    ],
+    faq: [
+      ['Qui peut valider un paiement ou une facture dans Mosaid ?', 'Seules les personnes disposant du rôle autorisé peuvent valider une opération sensible, après saisie de leur code PIN à 6 chiffres. Chaque validation est enregistrée avec le nom de l’utilisateur et l’horodatage.'],
+      ['Les factures sont-elles lues automatiquement par l’IA par défaut ?', 'Non. La lecture automatique des factures fournisseurs et bons de livraison par l’IA est en pilote et n’est pas activée par défaut. Par défaut, vous saisissez la facture à la main et joignez la photo ou le PDF pour vérification.'],
+      ['Que deviennent nos données à la fin des 30 jours d’essai ?', 'Si vous ne vous abonnez pas, votre compte passe en lecture seule pendant 30 jours, puis l’accès est verrouillé et vos données sont conservées.'],
+    ],
+  },
+  {
+    file: 'connecteurs.html', lang: 'fr', updated: '2026-11-28', crumb: 'Imports et connecteurs',
+    alternates: { ar: 'ar-rabt.html' },
+    title: 'Import Excel, Odoo et relevé bancaire dans l’ERP | Mosaid',
+    description: 'Import guidé Excel et CSV, reprise d’export Odoo, relevé bancaire et pièces PDF dans Mosaid : ce qui fonctionne aujourd’hui et les limites actuelles.',
+    h1: 'Importer vos fichiers Excel, Odoo et relevés bancaires dans Mosaid',
+    lead: 'Gardez vos fichiers de départ pour démarrer vite : reprise guidée depuis Excel, CSV ou un export Odoo, import du relevé bancaire et pièces PDF, sans liaison cachée.',
+    card: ['Imports et connecteurs', 'Import Excel, CSV, export Odoo, relevé bancaire et limites actuelles.'],
+    related: ['articles/passer-excel-erp.html', 'articles/choisir-erp-pme.html', 'articles/tva-maroc-preparer-declaration.html'],
+    sections: [
+      {
+        id: 'excel-csv', h2: 'Import guidé Excel et CSV pour démarrer proprement', toc: 'Import Excel et CSV',
+        body: `<p>Changer d’outil ne veut pas dire tout ressaisir à la main. Mosaid intègre un import guidé Excel et un import CSV des clients, articles, fournisseurs, salariés, quantités de stock de départ, factures encore ouvertes, règles de prix et bordereaux des prix pour les marchés publics.</p>
+<p>Chaque fichier est contrôlé ligne par ligne avant validation (dans la limite de 20 000 lignes) et une liste des rejets signale les erreurs à corriger dans votre classeur source. Cet import par vous-même est gratuit et inclus dans toutes les formules. Si vous préférez confier la reprise à notre équipe, la mise en route par Mosaid (import de vos données et formation de votre équipe) est facturée 1 500 DH HT une seule fois — voir la <a href="tarifs.html">page des tarifs</a> et notre guide pour <a href="articles/passer-excel-erp.html">passer d’Excel à un ERP</a>.</p>`,
+      },
+      {
+        id: 'odoo', h2: 'Reprise depuis un export Odoo', toc: 'Export Odoo',
+        body: `<p>Si votre entreprise travaille aujourd’hui sur Odoo ou sur des feuilles de calcul exportées d’un autre outil, la reprise d’export Odoo fonctionne avec le même contrôle avant validation : vous exportez vos clients, vos fournisseurs, votre catalogue d’articles et vos factures clients encore ouvertes, puis vous les importez dans Mosaid.</p>
+<p>Il s’agit d’une reprise par fichier pour basculer proprement, et non d’une synchronisation permanente entre deux logiciels. Avant la bascule, comparez le nombre de fiches et les totaux de créances avec votre ancien fichier pour repartir sur des chiffres justes. Vous retrouvez la vue d’ensemble du produit sur la <a href="./">page d’accueil</a>.</p>`,
+      },
+      {
+        id: 'banque-pieces', h2: 'Import du relevé bancaire, PDF et boîte de réception', toc: 'Relevé bancaire et PDF',
+        body: `<p>Pour contrôler vos encaissements et vos décaissements, Mosaid propose l’import du relevé bancaire au format CSV ou Excel, suivi du rapprochement bancaire avec les règlements enregistrés. Mosaid ne se connecte pas directement à votre banque : vous déposez le relevé exporté depuis votre espace bancaire.</p>
+<ul><li><strong>Boîte de réception et pièces jointes</strong> : rassemblez les photos et PDF des factures fournisseurs et bons de livraison, puis joignez la pièce originale à la facture saisie pour vérifier les montants.</li><li><strong>Sorties PDF</strong> : devis, bons de commande, bons de livraison, factures, avoirs et bordereaux des prix sortent en PDF (intitulés en français).</li><li><strong>Douchette code-barres</strong> : les codes-barres des articles se saisissent avec une douchette classique ; la lecture par l’appareil photo du téléphone n’est pas proposée.</li></ul>
+<p>Pour le détail de la facturation, de la TVA du mois et des impayés, consultez <a href="comptabilite-facturation-maroc.html">facturation et comptabilité</a>.</p>`,
+      },
+      {
+        id: 'limites', h2: 'Connecteurs ERP : ce qui n’est pas relié aujourd’hui', toc: 'Limites actuelles',
+        body: `<p>Beaucoup d’entreprises demandent quels connecteurs ERP fonctionnent en direct. Voici, point par point, ce que Mosaid ne relie pas aujourd’hui :</p>
+<ul><li><strong>Banque en direct</strong> : aucune connexion bancaire directe ; le rapprochement se fait par import de fichier CSV ou Excel.</li><li><strong>WhatsApp</strong> : pas d’intégration WhatsApp aujourd’hui.</li><li><strong>DGI et portail des marchés publics</strong> : pas de télédéclaration de TVA, pas de facturation électronique reliée à la DGI, et pas de dépôt ni de veille automatique sur marchespublics.gov.ma.</li><li><strong>Comptabilité générale</strong> : pas de liaison directe avec le logiciel comptable ; votre comptable consulte vos factures, règlements et le résumé mensuel de TVA.</li><li><strong>Connecteur IA (Claude ou ChatGPT)</strong> : indiqué « Bientôt » sur la page des tarifs, il n’est pas encore proposé. La lecture automatique des factures par IA reste en pilote et désactivée par défaut.</li></ul>
+<p>Pour savoir comment vos validations et vos accès sont encadrés, lisez aussi <a href="securite-donnees.html">sécurité et données</a>.</p>`,
+      },
+    ],
+    faq: [
+      ['Mosaid se connecte-t-il directement à ma banque marocaine ?', 'Non. Mosaid ne se connecte pas directement à votre banque. Vous importez votre relevé bancaire en CSV ou Excel, puis vous effectuez le rapprochement bancaire dans Mosaid.'],
+      ['Puis-je importer mes données depuis Excel ou un export Odoo gratuitement ?', 'Oui. L’import guidé depuis Excel ou CSV (y compris un export Odoo) est inclus gratuitement dans toutes les formules. Si vous souhaitez que notre équipe réalise l’import et forme vos utilisateurs, la mise en route est proposée à 1 500 DH HT une seule fois.'],
+      ['Existe-t-il aujourd’hui une intégration WhatsApp ou un connecteur ChatGPT / Claude ?', 'Non, pas aujourd’hui. Mosaid ne propose pas d’intégration WhatsApp, et le connecteur IA (Claude ou ChatGPT) indiqué sur la page des tarifs n’est pas encore disponible.'],
     ],
   },
 ];

@@ -38,7 +38,8 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
       console.log(`drive backup: ${r.files} files (${r.written} written, ${r.unchanged} unchanged), ${r.missing} missing on disk`);
       if (r.missingTest > 0) console.log(`WARNING: ${r.missingTest} file row(s) of test companies have no blob on disk (listed as missingTest in the manifest); not a failure`);
       if (r.missingPlaceholder > 0) console.log(`WARNING: ${r.missingPlaceholder} silhouette file(s) could not be written to disk (regenerable); not a failure`);
-      if (r.missing > 0) process.exitCode = 2;
+      if (r.mismatch > 0) console.log(`ERROR: ${r.mismatch} file(s) on disk do not match their recorded sha256 (listed as mismatch in the manifest)`);
+      if (r.missing > 0 || r.mismatch > 0) process.exitCode = 2;
     } finally {
       await db.close();
     }

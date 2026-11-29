@@ -341,6 +341,28 @@ export const invoicesRequestCheck = defineOp({
   output: z.strictObject({ checkId: Id }),
 });
 
+const CheckState = z.enum(['none', 'waiting', 'approved', 'rejected', 'superseded']);
+
+/**
+ * sales.view (0773). Which of the three pre-posting checks (company_legal, customer, first invoice)
+ * are still missing for a draft invoice, with each check's current status so the UI can explain
+ * and request the exact missing one(s).
+ */
+export const invoicesMissingChecks = defineOp({
+  name: 'invoices.missing_checks',
+  input: z.strictObject({ invoiceId: Id }),
+  output: z.strictObject({
+    companyLegal: z.boolean(),
+    companyLegalStatus: CheckState,
+    customer: z.boolean(),
+    customerStatus: CheckState,
+    firstInvoice: z.boolean(),
+    firstInvoiceStatus: CheckState,
+    companyId: Id,
+    customerId: Id,
+  }),
+});
+
 /**
  * sales.view (0029 app.invoice_missing_mentions; 0654). The required legal mentions an invoice / credit note still
  * lacks, as rule keys: 'seller.<field>' (our company's legal details), 'buyer.<field>' (the customer's),
@@ -429,6 +451,7 @@ export const SALES_OPS = [
   invoicesCreate,
   invoicesUpdate,
   invoicesRequestCheck,
+  invoicesMissingChecks,
   invoicesMissingMentions,
   invoicesPost,
 ] as const;

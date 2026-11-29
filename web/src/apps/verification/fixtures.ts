@@ -5,7 +5,7 @@
 // (or proposed the bill) -> 403 forbidden_role unless the owner (then flagged selfApproved; 0076, 0080, 0100 F3). A
 // Marchés decision is passed to the Marchés server (the bid / caution approved there too). Times are fixed around
 // VERIF_NOW so the ages and baselines do not move.
-import { checksBulkIds, checksCount, checksDecideMany, checksPage, checksDecide, companyQualificationsList, contractsGet, customersGet, decomptesGet, guaranteesGet, invoicesGet, suppliersGet, tenderLinesList, tenderRequirementsList, tendersGet, workersIdentityCheck, type OpInput, type OpOutput } from '@erp/contract';
+import { checksBulkIds, checksCount, checksDecideCompanyLegal, checksDecideMany, checksPage, checksDecide, companyQualificationsList, contractsGet, customersGet, decomptesGet, guaranteesGet, invoicesGet, suppliersGet, tenderLinesList, tenderRequirementsList, tendersGet, workersIdentityCheck, type OpInput, type OpOutput } from '@erp/contract';
 import { fixture, type Answer, type FixtureEntry } from '../../api/transport';
 import { DEMO_USER_ID } from '../fixtures';
 import { CONTRACT_CODES, contractsServer } from '../marches/contract-fixtures';
@@ -336,9 +336,12 @@ export function verificationServer(opts: VerificationOptions = {}) {
         decidedByName: d.decidedByName, decidedAt: d.decidedAt, note: c.note, batchSize: c.batchSize ?? null, selfApproved: d.selfApproved, partnerName, bill: c.asked,
         subjectLabel: SUBJECT_LABELS[d.subjectType] ?? null });
     }
+    const prioOf = (t: string) => (i.status === 'decided' ? 0 : t === 'company_legal' ? 0 : t === 'invoice' ? 1 : 2);
     return rows.sort((a, b) => {
+      const p = prioOf(a.subjectType) - prioOf(b.subjectType);
+      if (p !== 0) return p;
       const order = (a.decidedAt ?? a.requestedAt).localeCompare(b.decidedAt ?? b.requestedAt);
-      return ((i.sort ?? (i.status === 'decided' ? 'desc' : 'asc')) === 'desc' ? -order : order) || a.id.localeCompare(b.id);
+      return ((i.sort ?? 'desc') === 'desc' ? -order : order) || a.id.localeCompare(b.id);
     });
   };
   const page = (i: OpInput<typeof checksPage>): OpOutput<typeof checksPage> => {
@@ -386,6 +389,7 @@ export function verificationServer(opts: VerificationOptions = {}) {
     fixture(checksWaitingAny, (input) => waiting(input.includePartnerName)),
     fixture(checksGetAny, (i) => checks.get(i.checkId)?.detail ?? null),
     { op: checksDecide, answer: decide },
+    { op: checksDecideCompanyLegal, answer: decide },
     fixture(workersIdentityCheck, (i) => identity(i.checkId)),
     fixture(customersGet, (i) => (i.customerId === SUBJECT.customer ? { ...partner, salesCount: 2, invoiceCount: 1, checkStatus: 'waiting' as const } : null)),
     fixture(suppliersGet, (i) =>

@@ -230,6 +230,25 @@ export const checksDecide = defineOp({
 });
 
 /**
+ * text.check, step-up (0774). Approve or reject a waiting 'company_legal' check: asks for the PIN
+ * because approving legal details switches official invoicing on (0742). Customer / supplier checks
+ * stay on checks.decide without a PIN.
+ */
+export const checksDecideCompanyLegal = defineOp({
+  name: 'checks.decide_company_legal',
+  input: checksDecide.input,
+  output: Ok,
+  stepUp: true,
+});
+
+/** sales.manage or partners.edit (0773). Opens (or returns waiting/approved) text check for a customer's current legal_rev. */
+export const customersRequestCheck = defineOp({
+  name: 'customers.request_check',
+  input: z.strictObject({ customerId: Id }),
+  output: z.strictObject({ checkId: Id }),
+});
+
+/**
  * text.check (0076 app.text_check_get). One check, any status; null for an unknown id or another
  * company's. selfApproved: decided by the person who asked (or, for a bill, who proposed it).
  * bill: subjectType 'supplier_invoice' only, the bill AS IT IS NOW (the Checker's only read of a
@@ -383,8 +402,10 @@ export const PARTNERS_OPS = [
   customersGet,
   customersCreate,
   customersUpdate,
+  customersRequestCheck,
   checksWaiting,
   checksDecide,
+  checksDecideCompanyLegal,
   checksGet,
   suppliersGet,
   suppliersCreate,

@@ -40,7 +40,7 @@ export const peopleList = defineOp({
 
 export const peopleCreate = defineOp({
   name: 'people.create',
-  input: z.strictObject({ displayName: Name, phone: Phone, roleId: Id, facePhotoPath: PhotoPath }),
+  input: z.strictObject({ displayName: Name, phone: Phone, roleId: Id, facePhotoPath: PhotoPath.nullable().optional().default(null) }),
   output: IdAnswer,
   stepUp: true,
 });

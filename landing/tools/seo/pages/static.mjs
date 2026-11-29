@@ -4,8 +4,8 @@ const home = { fr: 'index.html', ar: 'ar.html' };
 const prices = { fr: 'tarifs.html', ar: 'ar-tarifs.html' };
 
 export const STATIC_PAGES = [
-  { file: 'index.html', lang: 'fr', alternates: home, updated: '2026-11-27' },
-  { file: 'ar.html', lang: 'ar', alternates: home, updated: '2026-11-27' },
+  { file: 'index.html', lang: 'fr', alternates: home, updated: '2026-11-28' },
+  { file: 'ar.html', lang: 'ar', alternates: home, updated: '2026-11-28' },
   { file: 'tarifs.html', lang: 'fr', alternates: prices, updated: '2026-11-27' },
   { file: 'ar-tarifs.html', lang: 'ar', alternates: prices, updated: '2026-11-27' },
   { file: 'demo.html', lang: 'fr', updated: '2026-11-27' },

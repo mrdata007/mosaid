@@ -73,15 +73,15 @@ describe('permission catalogue', () => {
 });
 
 describe('template roles', () => {
-  // seedCompany = a company upgraded from before 0036: 12 templates + the legacy office role.
-  it('A has 14 roles (13 templates + legacy office; 0079 chef_chantier), exactly one is_owner; worker and magasin are draft_only', async () => {
+  // seedCompany = a company upgraded from before 0036: 14 templates (0771 + comptable_lecture) + legacy office.
+  it('A has 15 roles (14 templates + legacy office; 0771 comptable_lecture), exactly one is_owner; worker and magasin are draft_only', async () => {
     const rows = await t.asAdmin((q) =>
       q<{ template_key: string; name: string; is_owner: boolean; draft_only: boolean; active: boolean }>(
         'SELECT template_key, name, is_owner, draft_only, active FROM company_roles WHERE company_id = $1',
         [A.companyId],
       ),
     );
-    expect(rows.length).toBe(14);
+    expect(rows.length).toBe(15);
     expect(sorted(rows.map((r) => r.template_key))).toEqual(sorted(ROLES));
     expect(rows.filter((r) => r.is_owner).map((r) => r.template_key)).toEqual(['owner']);
     expect(sorted(rows.filter((r) => r.draft_only).map((r) => r.template_key))).toEqual(sorted(DRAFT_ONLY_TEMPLATES));
@@ -106,7 +106,7 @@ describe('template roles', () => {
     const rows = await t.asAdmin((q) =>
       q<{ user_id: string; role_id: string }>('SELECT user_id::text, role_id::text FROM memberships WHERE company_id = $1', [A.companyId]),
     );
-    expect(rows.length).toBe(14);
+    expect(rows.length).toBe(15);
     for (const role of ROLES) expect(rows.find((r) => r.user_id === A.userIds[role])?.role_id).toBe(A.roleIds[role]);
   });
 
@@ -120,7 +120,7 @@ describe('template roles', () => {
       ),
     );
     const expectedPerms = ROLES.filter((r) => r !== 'owner').reduce((s, r) => s + TEMPLATE_ROLES[r].length, 0);
-    expect(n[0]).toEqual({ roles: 14, perms: expectedPerms });
+    expect(n[0]).toEqual({ roles: 15, perms: expectedPerms });
   });
 });
 
@@ -220,7 +220,7 @@ describe('isolation and write protection', () => {
       (await t.asUser(c, (q) => q<{ n: number }>(`SELECT count(*)::int AS n FROM ${table}`)))[0]!.n;
     expect(await count(ctx(A, 'office'), 'company_roles')).toBe(0);
     expect(await count(ctx(A, 'admin'), 'role_permissions')).toBe(0);
-    expect(await count(ctx(A, 'owner'), 'company_roles')).toBe(14);
+    expect(await count(ctx(A, 'owner'), 'company_roles')).toBe(15);
     expect(await count(ctx(A, 'owner'), 'role_permissions')).toBeGreaterThan(0);
     const fromB = await t.asUser(ctx(B, 'owner'), (q) =>
       q<{ n: number }>(
@@ -229,7 +229,7 @@ describe('isolation and write protection', () => {
       ),
     );
     expect(fromB[0]!.n).toBe(0);
-    expect(await count(ctx(B, 'owner'), 'company_roles')).toBe(14);
+    expect(await count(ctx(B, 'owner'), 'company_roles')).toBe(15);
   });
 
   it("A's owner cannot write roles directly nor call create_template_roles", async () => {

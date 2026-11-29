@@ -75,7 +75,7 @@ export const PEOPLE_ENTRIES = [
   }),
   registerOp(peopleCreate, {
     sql: `SELECT app.create_member($1::text, $2::text, $3::uuid, $4::text)::text AS id`,
-    params: (i) => [i.displayName, i.phone, i.roleId, i.facePhotoPath],
+    params: (i) => [i.displayName, i.phone, i.roleId, i.facePhotoPath ?? null],
     guard: 'users_admin',
     map: idOf,
   }),

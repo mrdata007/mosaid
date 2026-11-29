@@ -31,7 +31,8 @@ export function parseArgs(args: readonly string[]) {
 
 // Use the same visibly fictitious numeric namespace for company and partner legal details.
 export function contact(trade: Trade, serial: number) {
-  const digits = String(1000 * trades.indexOf(trade) + serial).padStart(5, '0');
+  // Start trade namespaces at 1000 so wholesaler serial 0 never produces the repeated-digit ICE 000000000000000 (0774).
+  const digits = String(1000 * (trades.indexOf(trade) + 1) + serial).padStart(5, '0');
   const city = cities[serial % cities.length]!;
   return {
     city, phone: '+2126000' + digits, email: `${trade}-${digits}@example.invalid`,

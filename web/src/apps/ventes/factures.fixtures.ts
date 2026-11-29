@@ -17,6 +17,7 @@ import {
   creditNotesCreate,
   creditNotesReturnLots,
   creditNotesPost,
+  customersRequestCheck,
   deliveriesGet,
   deliveriesList,
   invoicesCancelDraft,
@@ -25,6 +26,7 @@ import {
   invoicesAggregate,
   invoicesGet,
   invoicesList,
+  invoicesMissingChecks,
   invoicesMissingMentions,
   invoicesPost,
   invoicesRequestCheck,
@@ -92,6 +94,8 @@ export interface InvoicingOptions {
   /** W2-A: legal mentions the database would report missing per customer (rule keys seller.* / buyer.* / document.*):
    *  posting that customer's invoice answers missing_mentions, invoices.missing_mentions lists them. */
   missingMentions?: Record<string, string[]>;
+  /** Block B5a: explicit missing checks override per invoiceId (for testing company_legal / customer / firstInvoice). */
+  missingChecks?: Record<string, Partial<OpOutput<typeof invoicesMissingChecks>>>;
 }
 
 const LOCATION = '00000000-0000-4000-8000-000000000071';
@@ -566,6 +570,33 @@ export function invoicingServer(orders: OrdersState, opts: InvoicingOptions = {}
       return { rows: rows.slice(offset, offset + (q.limit ?? 80)), total: rows.length, groups: [], totals: null };
     }),
     { op: invoicesPost, answer: (i) => post(i as OpInput<typeof invoicesPost>) },
+    {
+      op: invoicesMissingChecks,
+      answer: (i) => {
+        const inv = invoices.get((i as OpInput<typeof invoicesMissingChecks>).invoiceId);
+        if (!inv) return fail(404, 'not_found');
+        const custom = opts.missingChecks?.[inv.id];
+        const unchecked = (opts.unchecked ?? []).includes(inv.customerId);
+        return data({
+          companyLegal: custom?.companyLegal ?? false,
+          companyLegalStatus: custom?.companyLegalStatus ?? 'approved',
+          customer: custom?.customer ?? false,
+          customerStatus: custom?.customerStatus ?? 'approved',
+          firstInvoice: custom?.firstInvoice ?? unchecked,
+          firstInvoiceStatus: custom?.firstInvoiceStatus ?? (unchecked ? 'none' : 'approved'),
+          companyId: custom?.companyId ?? '00000000-0000-4000-8000-000000000001',
+          customerId: custom?.customerId ?? inv.customerId,
+        });
+      },
+    },
+    {
+      op: customersRequestCheck,
+      answer: (i) => {
+        const { customerId } = i as OpInput<typeof customersRequestCheck>;
+        checkRequests.push(customerId);
+        return data({ checkId: `00000000-0000-4000-8005-${String(checkRequests.length).padStart(12, '0')}` });
+      },
+    },
     {
       op: invoicesMissingMentions,
       answer: (i) => {

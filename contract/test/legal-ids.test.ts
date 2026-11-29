@@ -35,7 +35,11 @@ describe('hard rule (the server refuses the same)', () => {
     expect(legalIdProblem('ice', '00123456700008')).toBe('too_short');
     expect(legalIdProblem('ice', '0012345670000891')).toBe('too_long');
     expect(legalIdProblem('ice', '00123456700008A')).toBe('not_digits');
+    expect(legalIdProblem('ice', '000000000000000')).toBe('repeated_digit');
+    expect(legalIdProblem('ice', '111111111111111')).toBe('repeated_digit');
+    expect(legalIdProblem('ice', '000 000 000 000 000')).toBe('repeated_digit');
     expect(legalIdError('ice', '123')).toBe("L'ICE doit avoir 15 chiffres.");
+    expect(legalIdError('ice', '000000000000000')).toBe("L'ICE ne peut pas être composé d'un seul chiffre répété.");
   });
 
   it('IF 6-10, RC 1-10, patente 5-12 digits; letters refused; empty = none', () => {

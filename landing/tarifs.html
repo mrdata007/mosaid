@@ -33,7 +33,22 @@
    "@id": "https://mosaid.ma/#organization",
    "name": "Mosaid",
    "url": "https://mosaid.ma/",
-   "logo": "https://mosaid.ma/img/mosaid_horizontal_color.svg"
+   "logo": "https://mosaid.ma/img/mosaid_horizontal_color.svg",
+   "email": "contact@mosaid.ma"
+  },
+  {
+   "@type": "WebSite",
+   "@id": "https://mosaid.ma/#website",
+   "url": "https://mosaid.ma/",
+   "name": "Mosaid",
+   "publisher": {
+    "@id": "https://mosaid.ma/#organization"
+   },
+   "inLanguage": [
+    "fr",
+    "ar",
+    "en"
+   ]
   },
   {
    "@type": "SoftwareApplication",
@@ -106,12 +121,83 @@
      "item": "https://mosaid.ma/tarifs.html"
     }
    ]
+  },
+  {
+   "@type": "FAQPage",
+   "@id": "https://mosaid.ma/tarifs.html#faq",
+   "inLanguage": "fr",
+   "mainEntity": [
+    {
+     "@type": "Question",
+     "name": "Les prix affichés sont-ils hors taxes ?",
+     "acceptedAnswer": {
+      "@type": "Answer",
+      "text": "Oui. Tous les prix de cette page sont en dirhams, hors taxes (HT). TVA en sus, ajoutée sur la facture."
+     }
+    },
+    {
+     "@type": "Question",
+     "name": "Comment se passe l’essai gratuit ?",
+     "acceptedAnswer": {
+      "@type": "Answer",
+      "text": "Vous avez 30 jours d’accès complet, sans carte bancaire. Si vous ne vous abonnez pas, le compte passe en lecture seule pendant 30 jours : vous consultez vos données sans pouvoir en saisir. Ensuite il est verrouillé. Vos données sont conservées."
+     }
+    },
+    {
+     "@type": "Question",
+     "name": "Comment se fait le paiement ?",
+     "acceptedAnswer": {
+      "@type": "Answer",
+      "text": "Par virement bancaire ou par chèque, au trimestre et d’avance. Avec l’abonnement annuel, vous payez 10 mois pour 12."
+     }
+    },
+    {
+     "@type": "Question",
+     "name": "Qu’est-ce qu’un « document lu par l’IA » ?",
+     "acceptedAnswer": {
+      "@type": "Answer",
+      "text": "C’est une facture fournisseur ou un bon de livraison que Mosaid lit à partir d’une photo ou d’un fichier, pour préparer un brouillon. La lecture peut se tromper, surtout sur une photo : vous vérifiez et vous validez chaque brouillon. Cette lecture est en pilote : elle n’est pas activée par défaut."
+     }
+    },
+    {
+     "@type": "Question",
+     "name": "Et si j’ai plus de documents que mon quota ?",
+     "acceptedAnswer": {
+      "@type": "Answer",
+      "text": "Vous ajoutez 100 documents pour 99 DH HT. Écrivez-nous : notre équipe les ajoute à votre compte. L’ajout n’est pas automatique."
+     }
+    },
+    {
+     "@type": "Question",
+     "name": "Que comprend la mise en route ?",
+     "acceptedAnswer": {
+      "@type": "Answer",
+      "text": "Seul, c’est gratuit : un import guidé reprend vos données depuis Excel ou Odoo. Si vous préférez, Mosaid s’en charge pour 1 500 DH HT, payés une seule fois : import de vos données et formation de votre équipe."
+     }
+    },
+    {
+     "@type": "Question",
+     "name": "L’application est-elle en arabe ? Faut-il l’installer sur le téléphone ?",
+     "acceptedAnswer": {
+      "@type": "Answer",
+      "text": "L’application est en français et des écrans sont disponibles en arabe ; les documents PDF gardent des intitulés en français. Il n’y a rien à installer : Mosaid s’utilise sur ordinateur et dans le navigateur de votre téléphone."
+     }
+    },
+    {
+     "@type": "Question",
+     "name": "Que veut dire « pilote » dans la formule Marchés ?",
+     "acceptedAnswer": {
+      "@type": "Answer",
+      "text": "Les recommandations d’appels d’offres et l’avis de l’IA sur un dossier sont en pilote. Vous créez l’appel d’offres à la main et gardez le lien de l’avis."
+     }
+    }
+   ]
   }
  ]
 }
 </script>
 <link rel="preload" href="fonts/archivo-latin-var.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="styles.css?v=cb4434be">
+<link rel="stylesheet" href="styles.css?v=491ad504">
 <link rel="stylesheet" href="tarifs.css?v=04ec96c7">
 <script>document.documentElement.classList.add('js')</script>
 <script src="main.js?v=77c5962e" defer></script>
@@ -455,10 +541,10 @@
 <footer class="foot">
   <div class="wrap">
     <div class="foot__cols">
-      <div><h3>Produit</h3><ul><li><a href="logiciel-erp-maroc.html">Logiciel ERP</a></li><li><a href="comptabilite-facturation-maroc.html">Facturation et TVA</a></li><li><a href="logiciel-gestion-stock-achats.html">Gestion de stock et achats</a></li><li><a href="logiciel-gestion-commerciale-negoce.html">Gestion commerciale</a></li></ul></div>
-      <div><h3>Métiers</h3><ul><li><a href="logiciel-marches-publics-maroc.html">Logiciel marchés publics</a></li><li><a href="logiciel-btp-suivi-chantier.html">Logiciel BTP</a></li><li><a href="logiciel-gestion-production-atelier.html">Gestion de production</a></li></ul></div>
-      <div><h3>IA et guides</h3><ul><li><a href="ia-pour-les-entreprises.html">IA pour les entreprises</a></li><li><a href="guide-marches-publics-maroc.html">Lexique des marchés publics</a></li><li><a href="./#assistant">Boîte de réception</a></li></ul></div>
-      <div><h3>Accès</h3><ul><li><a href="demo.html" data-demo>Demander une démo</a></li><li><a href="tarifs.html" aria-current="page">Tarifs</a></li><li><a href="articles/index.html">Articles</a></li><li><a href="https://app.mosaid.ma/">Se connecter</a></li><li><a href="./#securite">Sécurité</a></li></ul></div>
+      <div><h3>Produit</h3><ul><li><a href="logiciel-erp-maroc.html">Logiciel ERP Maroc</a></li><li><a href="comptabilite-facturation-maroc.html">Facturation et gestion de TVA</a></li><li><a href="logiciel-gestion-stock-achats.html">Gestion de stock et achats</a></li><li><a href="logiciel-gestion-commerciale-negoce.html">Gestion commerciale PME</a></li></ul></div>
+      <div><h3>Métiers</h3><ul><li><a href="logiciel-marches-publics-maroc.html">Logiciel marchés publics Maroc</a></li><li><a href="logiciel-btp-suivi-chantier.html">Logiciel gestion de chantier BTP</a></li><li><a href="logiciel-gestion-production-atelier.html">Logiciel gestion de production</a></li></ul></div>
+      <div><h3>Ressources et guides</h3><ul><li><a href="ia-pour-les-entreprises.html">IA pour les PME</a></li><li><a href="guide-marches-publics-maroc.html">Guide et lexique des marchés publics</a></li><li><a href="./#assistant">Boîte de réception comptable</a></li></ul></div>
+      <div><h3>Accès</h3><ul><li><a href="demo.html" data-demo>Demander une démo</a></li><li><a href="tarifs.html" aria-current="page">Tarifs</a></li><li><a href="articles/index.html">Blog et articles</a></li><li><a href="https://app.mosaid.ma/">Se connecter</a></li><li><a href="./#securite">Sécurité</a></li></ul></div>
       <div><h3>Société</h3><ul><li><a href="demo.html" data-demo>Contact</a></li></ul></div>
       <div><h3>Langue</h3><ul><li><a href="tarifs.html" aria-current="page" lang="fr">Français</a></li><li><a href="ar-tarifs.html" lang="ar" hreflang="ar">العربية</a></li><li><a href="erp-software-morocco.html" lang="en" hreflang="en">English</a></li></ul></div>
     </div>

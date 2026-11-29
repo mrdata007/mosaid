@@ -23,6 +23,7 @@ export const ROLES = [
   'driver',
   'office',
   'chef_chantier',
+  'comptable_lecture',
 ] as const;
 export type Role = (typeof ROLES)[number];
 
@@ -92,13 +93,15 @@ export async function seedCompany(t: TestDb, name: string): Promise<SeededCompan
     const preDepartments = roles.some((r) => r.template_key === 'warehouse');
     // Before 0079 (tests that migrate part-way) there is no chef_chantier template: no role, no user.
     const preChantiers = !roles.some((r) => r.template_key === 'chef_chantier');
+    // Before 0771 (tests that migrate part-way) there is no comptable_lecture template: no role, no user.
+    const preComptableLecture = !roles.some((r) => r.template_key === 'comptable_lecture');
     const present: Role[] = [];
     const roleIds = {} as Record<Role, string>;
     for (const role of ROLES) {
       const key = preDepartments && role === 'magasin' ? 'warehouse' : role;
       const id = roles.find((r) => r.template_key === key)?.id;
       if (!id) {
-        if (preDepartments || (preChantiers && role === 'chef_chantier')) continue;
+        if (preDepartments || (preChantiers && role === 'chef_chantier') || (preComptableLecture && role === 'comptable_lecture')) continue;
         throw new Error(`seed_role_missing:${role}`);
       }
       roleIds[role] = id;

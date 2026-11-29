@@ -67,6 +67,7 @@ describe('ListQuery (quotes.list)', () => {
   it('only the posting ops ask for a fresh PIN', () => {
     const sales = ALL_OPS.filter((o) => /^(quotes|orders|invoices|customers|checks|vat|deliveries)\./.test(o.name));
     expect(sales.filter((o) => o.stepUp).map((o) => o.name).sort()).toEqual([
+      'checks.decide_company_legal',
       'checks.decide_many',
       'customers.set_credit',
       'customers.set_credit_hold',
@@ -74,7 +75,7 @@ describe('ListQuery (quotes.list)', () => {
       'deliveries.post',
       'invoices.post',
       'vat.save_rate',
-    ]); // 0165: credit limit; 0186: credit hold; 0217: VAT rates; L2: bulk check decisions (one PIN per batch run, single checks.decide stays PIN-free)
+    ]); // 0165: credit limit; 0186: credit hold; 0217: VAT rates; L2: bulk check decisions; 0774: company_legal approval (switches on official invoicing; single checks.decide stays PIN-free for customer/supplier)
     expect(sales.some((o) => o.shop)).toBe(false);
   });
 });

@@ -4,6 +4,7 @@ const updated = '2026-11-27';
 export default [
   {
     file: 'erp-software-morocco.html', lang: 'en', updated, crumb: 'ERP software in Morocco',
+    alternates: { fr: 'logiciel-erp-maroc.html', ar: 'ar-erp.html' },
     title: 'ERP software in Morocco for small businesses | Mosaid',
     description: 'ERP Morocco: invoicing and stock from MAD 249 a month, construction from MAD 499, public tenders MAD 899, before tax. App in French.',
     h1: 'ERP software in Morocco for small and mid-sized companies',

@@ -38,7 +38,22 @@
       "@id": "https://mosaid.ma/#organization",
       "name": "Mosaid",
       "url": "https://mosaid.ma/",
-      "logo": "https://mosaid.ma/img/mosaid_horizontal_color.svg"
+      "logo": "https://mosaid.ma/img/mosaid_horizontal_color.svg",
+      "email": "contact@mosaid.ma"
+    },
+    {
+      "@type": "WebSite",
+      "@id": "https://mosaid.ma/#website",
+      "url": "https://mosaid.ma/",
+      "name": "Mosaid",
+      "publisher": {
+        "@id": "https://mosaid.ma/#organization"
+      },
+      "inLanguage": [
+        "fr",
+        "ar",
+        "en"
+      ]
     },
     {
       "@type": "SoftwareApplication",
@@ -100,7 +115,7 @@
 </script>
 <link rel="preload" href="fonts/ibm-plex-sans-arabic-arabic-700-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/ibm-plex-sans-arabic-arabic-400-normal.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="styles.css?v=cb4434be">
+<link rel="stylesheet" href="styles.css?v=491ad504">
 <script>document.documentElement.classList.add('js')</script>
 <script src="main.js?v=77c5962e" defer></script>
 <script src="form.js?v=5daa0e1f" defer></script>
@@ -218,7 +233,7 @@
     <div class="hero__tex" aria-hidden="true"></div>
     <div class="wrap hero__inner">
       <span class="badge"><img src="img/mosaid_symbol_color.svg" alt="" width="22" height="22">صُمّم في المغرب، للمقاولات المغربية</span>
-      <h1 class="hero__h1" id="hero-title"><span class="hero__kicker">برنامج إدارة المقاولات بالمغرب</span> <span class="hero__title">شكون باقي ما خلّص؟</span></h1>
+      <h1 class="hero__h1 hero__title" id="hero-title">برنامج إدارة المقاولات بالمغرب</h1>
       <p class="hero__sub">كشف أشغال ينتظر الفاتورة وشيك ما زال في الدرج. قبل أن تتأثر سيولة مقاولتك، اعرف المبلغ المتبقي والزبون الذي يجب تذكيره والورش المعني، من عرض الأثمان إلى آخر أداء.</p>
       <a class="btn btn--primary btn--lg hero__cta" href="#demo" data-demo>طلب تجربة مجانية</a>
       <p class="trial-note">30 يوماً مجاناً · دون بطاقة بنكية</p>
@@ -396,7 +411,7 @@
       </div>
       <div class="conn__hub"><img src="img/mosaid_app_icon.svg" alt="" width="168" height="168" loading="lazy"></div>
     </div>
-    <div class="conn-cta"><a class="btn btn--dark btn--lg" href="#demo" data-demo>طلب تجربة مجانية</a></div>
+    <div class="conn-cta"><a class="btn btn--dark btn--lg" href="#demo" data-demo>طلب تجربة مجانية</a><a class="link-arrow" href="ar-rabt.html">اقرأ المزيد عن الاستيراد ومعطياتك <svg class="icon arrow-flip" aria-hidden="true"><use href="#i-arrow"/></svg></a></div>
   </section>
 
   <!-- 6. Facts band -->
@@ -406,6 +421,7 @@
       <div class="fact"><b dir="ltr">6</b><span>أرقام في رمز المصادقة على العمليات الحساسة. تعرف من اعتمد العملية ومتى.</span></div>
       <div class="fact"><b dir="ltr">1</b><span>وثيقة أصلية ترفقها وتقارنها قبل اعتماد الفاتورة.</span></div>
       <div class="fact"><b dir="ltr">30</b><span>يوماً لتجرّب مسار المصادقة مع فريقك دون بطاقة بنكية.</span></div>
+      <p class="facts__more"><a class="link-arrow" href="ar-amn-al-bayanat.html">اقرأ المزيد عن أمن المعطيات وحمايتها <svg class="icon arrow-flip" aria-hidden="true"><use href="#i-arrow"/></svg></a></p>
     </div>
   </section>
 
@@ -486,10 +502,10 @@
 <footer class="foot" id="navigation">
   <div class="wrap">
     <div class="foot__cols">
-      <div><h3>المنتج</h3><ul><li><a href="ar-erp.html">برنامج ERP</a></li><li><a href="ar-mouhasaba-fawtara.html">الفوترة والضريبة</a></li><li><a href="ar-mouhasaba-fawtara.html#makhzoun">المخزون</a></li></ul></div>
+      <div><h3>المنتج</h3><ul><li><a href="ar-erp.html">برنامج ERP</a></li><li><a href="ar-mouhasaba-fawtara.html">الفوترة والضريبة</a></li><li><a href="ar-mouhasaba-fawtara.html#makhzoun">المخزون</a></li><li><a href="ar-rabt.html">الاستيراد والربط</a></li></ul></div>
       <div><h3>المهن</h3><ul><li><a href="ar-safaqat-oumoumia.html">الصفقات العمومية</a></li><li><a href="#pointage">الأوراش</a></li><li><a href="#metiers" data-slide="1">التصنيع</a></li><li><a href="#metiers" data-slide="2">التجارة بالجملة</a></li></ul></div>
       <div><h3>الذكاء الاصطناعي</h3><ul><li><a href="ar-erp.html#dhakaa">الذكاء الاصطناعي للمقاولة</a></li><li><a href="#assistant">صندوق الوارد</a></li></ul></div>
-      <div><h3>الولوج</h3><ul><li><a href="#demo" data-demo>طلب تجربة مجانية</a></li><li><a href="ar-tarifs.html">الأسعار</a></li><li><a href="https://app.mosaid.ma/">تسجيل الدخول</a></li><li><a href="#securite">الأمان</a></li></ul></div>
+      <div><h3>الولوج</h3><ul><li><a href="#demo" data-demo>طلب تجربة مجانية</a></li><li><a href="ar-tarifs.html">الأسعار</a></li><li><a href="https://app.mosaid.ma/">تسجيل الدخول</a></li><li><a href="ar-amn-al-bayanat.html">أمن المعطيات</a></li></ul></div>
       <div><h3>الشركة</h3><ul><li><a href="articles/ar.html">مقالات</a></li><li><a href="mailto:contact@mosaid.ma">راسل الفريق</a></li></ul></div>
       <div><h3>اللغة</h3><ul><li><a href="./" lang="fr" hreflang="fr">Français</a></li><li><a href="ar.html" aria-current="page" lang="ar">العربية</a></li><li><a href="erp-software-morocco.html" lang="en" hreflang="en">English</a></li></ul></div>
     </div>
