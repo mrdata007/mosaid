@@ -60,10 +60,15 @@ async function invoicedOrder(qty: number): Promise<{ inv: string; orderId: strin
   await data('invoices.post', owner, { invoiceId: inv });
   return { inv, orderId };
 }
-async function postedCredit(inv: string, qty: number): Promise<string> {
+async function postedCredit(inv: string, qty: number, returnTo?: 'stock' | 'damaged'): Promise<string> {
   const owner = tok(L, 'owner');
   const line = (await data<{ lines: { lineId: string }[] }>('invoices.get', owner, { invoiceId: inv })).lines[0]!.lineId;
-  const { id } = await data<{ id: string }>('credit_notes.create', owner, { clientEventId: randomUUID(), invoiceId: inv, lines: [{ invoiceLineId: line, qty }], date: null });
+  const { id } = await data<{ id: string }>('credit_notes.create', owner, {
+    clientEventId: randomUUID(),
+    invoiceId: inv,
+    lines: [{ invoiceLineId: line, qty, ...(returnTo ? { returnTo } : {}) }],
+    date: null,
+  });
   await data('credit_notes.post', owner, { clientEventId: randomUUID(), creditNoteId: id });
   return id;
 }
@@ -88,19 +93,26 @@ afterAll(async () => {
   await t.db.close();
 });
 
-describe('Accueil sales: Ventes HT net of posted credit notes, Reste à facturer not re-opened', () => {
-  it('2 bottles invoiced (147,27 HT): Ventes 147,27, Reste 0; 1 bottle credited (73,64): Ventes 73,63, Reste still 0', async () => {
+describe('Accueil sales: Ventes HT net of posted credit notes, Reste à facturer follows D3 credit-note rule', () => {
+  it('2 bottles invoiced (147,27 HT): 1 credited WITH return -> both 0; 1 credited WITHOUT return -> 1 to invoice on both', async () => {
     const { inv } = await invoicedOrder(2);
     expect(await salesHt()).toBe(14727);
     expect(await orders()).toMatchObject({ htCentimes: 14727, toInvoiceHtCentimes: 0, notInvoicedHtCentimes: 0 });
 
-    const cn = await postedCredit(inv, 1);
-    expect(await data('invoices.get', tok(L, 'owner'), { invoiceId: cn })).toMatchObject({ status: 'posted', htCentimes: 7364, vatCentimes: 736, ttcCentimes: 8100 });
+    // Credit 1 WITH return to stock: lowers both delivered and invoiced -> neither orders nor Accueil re-opens
+    const cnRet = await postedCredit(inv, 1, 'stock');
+    expect(await data('invoices.get', tok(L, 'owner'), { invoiceId: cnRet })).toMatchObject({ status: 'posted', htCentimes: 7364, vatCentimes: 736, ttcCentimes: 8100 });
     expect(await salesHt()).toBe(14727 - 7364);
-    const after = await orders();
-    // the invoicing ceiling re-opens one bottle (orders.list rule, unchanged); the Accueil measure does not
-    expect(after.toInvoiceHtCentimes).toBe(7364);
-    expect(after.notInvoicedHtCentimes).toBe(0);
+    const afterRet = await orders();
+    expect(afterRet.toInvoiceHtCentimes).toBe(0);
+    expect(afterRet.notInvoicedHtCentimes).toBe(0);
+
+    // Credit 1 WITHOUT return on another order: lowers invoiced only -> both orders and Accueil re-open 1 bottle
+    const { inv: inv2 } = await invoicedOrder(2);
+    await postedCredit(inv2, 1);
+    const afterNoRet = await orders();
+    expect(afterNoRet.toInvoiceHtCentimes).toBe(7364);
+    expect(afterNoRet.notInvoicedHtCentimes).toBe(7364);
   });
 
   it('a delivered order not yet invoiced still counts in Reste à facturer; openings never count in Ventes HT', async () => {

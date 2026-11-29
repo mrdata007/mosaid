@@ -72,14 +72,15 @@ export const ANALYSIS_ENTRIES = [
     map: aggMap,
   }),
 
-  // toInvoiceHtCentimes: same rule as orders.list (registry/sales.ts). notInvoicedHtCentimes (Accueil, BTP-008, GA-15):
-  // open confirmed orders count ordered minus returned (even before delivery or while only a draft invoice exists),
-  // closed orders count net delivered, minus posted invoices (a credit note only offsets up to returned qty, never
-  // re-opening an order whose goods were not returned).
+  // toInvoiceHtCentimes: same rule as orders.list (registry/sales.ts). notInvoicedHtCentimes (Accueil, BTP-008, GA-15, D3 / 0780):
+  // open confirmed orders count ordered minus returned (posted bons de retour + posted credit notes with return to stock),
+  // closed orders count net delivered, minus net posted invoiced (posted invoices minus all posted credit notes):
+  // a credit note with return lowers both returned and invoiced (nothing new to invoice); a credit note without return
+  // lowers invoiced only (re-opens for invoicing on both orders and Accueil).
   registerOp(ordersAggregate, {
     sql: `WITH g AS (SELECT app.require_permission('sales.view') AS ok),
-          -- 0077: the per-line figures of app.order_line_invoicing (basis by the item invoice policy,
-          -- posted credit notes only), the same as the ceiling on invoices.create / update / post.
+          -- 0077 / 0780: the per-line figures of app.order_line_invoicing (basis by the item invoice policy,
+          -- posted credit notes with return lower delivered and basis, without return lower invoiced only).
           picked AS (
             SELECT l.id, l.ht_centimes, o.status = 'closed' AS closed, l.item_id IS NOT NULL AS is_item
               FROM public.sales_order_lines l
@@ -107,14 +108,23 @@ export const ANALYSIS_ENTRIES = [
                AND i.kind = 'credit_note' AND i.status = 'posted'
              GROUP BY x.sales_order_line_id
           ),
-          -- goods given back on a posted bon de retour (0168), per order line: already out of the basis
+          -- 0168 + 0780: goods given back on a posted bon de retour OR a posted credit note with return_to
           returned AS (
-            SELECT d.sales_order_line_id AS id, sum(rl.qty_base) AS q
-              FROM public.delivery_return_lines rl
-              JOIN public.delivery_returns r ON r.company_id = rl.company_id AND r.id = rl.delivery_return_id
-              JOIN public.delivery_note_lines d ON d.company_id = rl.company_id AND d.id = rl.delivery_note_line_id
-             WHERE rl.company_id = app.current_company_id() AND d.sales_order_line_id IN (SELECT p.id FROM picked p) AND r.status = 'posted'
-             GROUP BY d.sales_order_line_id
+            SELECT r.id, sum(r.q) AS q
+              FROM (
+                SELECT d.sales_order_line_id AS id, rl.qty_base AS q
+                  FROM public.delivery_return_lines rl
+                  JOIN public.delivery_returns r ON r.company_id = rl.company_id AND r.id = rl.delivery_return_id
+                  JOIN public.delivery_note_lines d ON d.company_id = rl.company_id AND d.id = rl.delivery_note_line_id
+                 WHERE rl.company_id = app.current_company_id() AND d.sales_order_line_id IN (SELECT p.id FROM picked p) AND r.status = 'posted'
+                UNION ALL
+                SELECT x.sales_order_line_id AS id, coalesce(x.qty_base, x.qty) AS q
+                  FROM public.invoice_lines x
+                  JOIN public.invoices i ON i.company_id = x.company_id AND i.id = x.invoice_id
+                 WHERE x.company_id = app.current_company_id() AND x.sales_order_line_id IN (SELECT p.id FROM picked p)
+                   AND i.kind = 'credit_note' AND i.status = 'posted' AND x.return_to IS NOT NULL
+              ) r
+             GROUP BY r.id
           ),
           lines AS (
             SELECT f.sales_order_id, p.ht_centimes, p.closed, p.is_item, f.ordered, f.delivered, f.basis, f.invoiced,
@@ -128,16 +138,15 @@ export const ANALYSIS_ENTRIES = [
           progress AS (
             SELECT x.sales_order_id,
                    bool_or(greatest(x.basis - x.invoiced, 0) > 0) AS any_left,
-                   bool_and(x.invoiced >= x.ordered) AS all_done,
+                   bool_and(x.invoiced >= greatest(x.ordered - x.returned, 0)) AS all_done,
                    sum(greatest(x.basis - x.invoiced, 0)) AS qty_left,
                    sum(round(x.ht_centimes * greatest(x.basis - x.invoiced, 0) / x.ordered))::bigint AS ht_left,
-                   -- GA-15 + PR #63 S4: open confirmed orders count ordered - returned even before delivery or with a
-                   -- draft invoice only, closed orders count net delivered, and posted credit notes only offset up to
-                   -- returned goods (10 ordered/delivered, 6 posted invoiced, 2 returned + credited -> 4 unbilled)
+                   -- GA-15 + 0780 (D3): same credit-note rule as order_line_invoicing: a credit note with return lowers
+                   -- both returned (and delivered) and invoiced -> 0 new to invoice, without return lowers invoiced only -> re-opens.
                    sum(round(x.ht_centimes * greatest(
                      CASE WHEN x.closed AND x.is_item THEN coalesce(x.delivered, 0)
                           ELSE greatest(x.ordered - x.returned, 0) END
-                     - greatest(x.posted_invoiced - least(x.credited, x.returned), 0),
+                     - greatest(x.posted_invoiced - x.credited, 0),
                      0) / x.ordered))::bigint AS ht_unbilled
               FROM lines x GROUP BY x.sales_order_id
           ),
@@ -290,15 +299,33 @@ export const ANALYSIS_ENTRIES = [
                         AND o.order_date BETWEEN $1::date AND $2::date
                         AND app._order_list_match(o.status::text, o.created_by, o.year, o.number, NULL, NULL, $3::text[], NULL, NULL, false))
           ),
+          returned AS (
+            SELECT r.id, sum(r.q) AS q
+              FROM (
+                SELECT d.sales_order_line_id AS id, rl.qty_base AS q
+                  FROM public.delivery_return_lines rl
+                  JOIN public.delivery_returns dr ON dr.company_id = rl.company_id AND dr.id = rl.delivery_return_id
+                  JOIN public.delivery_note_lines d ON d.company_id = rl.company_id AND d.id = rl.delivery_note_line_id
+                 WHERE rl.company_id = app.current_company_id() AND d.sales_order_line_id IN (SELECT p.id FROM picked p) AND dr.status = 'posted'
+                UNION ALL
+                SELECT x.sales_order_line_id AS id, coalesce(x.qty_base, x.qty) AS q
+                  FROM public.invoice_lines x
+                  JOIN public.invoices i ON i.company_id = x.company_id AND i.id = x.invoice_id
+                 WHERE x.company_id = app.current_company_id() AND x.sales_order_line_id IN (SELECT p.id FROM picked p)
+                   AND i.kind = 'credit_note' AND i.status = 'posted' AND x.return_to IS NOT NULL
+              ) r
+             GROUP BY r.id
+          ),
           lines AS (
-            SELECT f.sales_order_id, p.ht_centimes, f.ordered, f.basis, f.invoiced
+            SELECT f.sales_order_id, p.ht_centimes, f.ordered, f.basis, f.invoiced, coalesce(rt.q, 0) AS returned
               FROM app.order_line_invoicing(ARRAY(SELECT p.id FROM picked p)) f
               JOIN picked p ON p.id = f.order_line_id
+              LEFT JOIN returned rt ON rt.id = f.order_line_id
           ),
           progress AS (
             SELECT x.sales_order_id,
                    bool_or(greatest(x.basis - x.invoiced, 0) > 0) AS any_left,
-                   bool_and(x.invoiced >= x.ordered) AS all_done
+                   bool_and(x.invoiced >= greatest(x.ordered - x.returned, 0)) AS all_done
               FROM lines x GROUP BY x.sales_order_id
           ),
           base AS (

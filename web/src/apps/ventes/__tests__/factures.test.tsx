@@ -572,4 +572,18 @@ describe('V5 screens', () => {
     expect(screen.getByText(/Mosaid vous recommande/)).toBeInTheDocument();
     expect(calls('orders.list')).toHaveLength(0);
   });
+
+  it('D5: draft invoice with blank dates displays today and computed due date "(à la confirmation)" without altering stored null dates', async () => {
+    const { formatDateValue } = await import('../../../views/list/widgets');
+    const { todayIso } = await import('../../comptabilite/money');
+    const { addIsoDays } = await import('../factures.form');
+    const today = todayIso();
+    // FORM_INVOICES.draft belongs to DEMO_CUSTOMERS[0] (paymentTermsDays = 30) and has invoiceDate: null, dueDate: null
+    renderAt(`/a/ventes/factures/${FORM_INVOICES.draft}`, { permissions: [...ALL, 'partners.view'] });
+    expect(await screen.findByText(`le ${formatDateValue(today)} (à la confirmation)`)).toBeInTheDocument();
+    expect(await screen.findByText(`le ${formatDateValue(addIsoDays(today, 30))} (à la confirmation)`)).toBeInTheDocument();
+    // Inputs themselves stay blank (null) so posting behaviour is unchanged
+    expect(screen.getByLabelText('Date de facturation')).toHaveValue('');
+    expect(screen.getByLabelText("Date d'échéance")).toHaveValue('');
+  });
 });
