@@ -142,7 +142,8 @@ export const DB_ERRORS: Readonly<Record<string, { status: number; code: ApiError
   Object.fromEntries(DB_CODES.map((c) => [c, { status: statusOf(c), code: c }])),
 );
 
-/** Codes whose database DETAIL contains only check names or record identifiers. */
+/** Codes whose database DETAIL contains only check names, record identifiers, or (stock_count_overlap) a same-company
+ *  count label: area, note start, or starter name + time, shown only to stock.post users of that company. */
 const DETAIL_CODES: readonly string[] = [
   'ledger_mismatch',
   'stock_count_overlap',

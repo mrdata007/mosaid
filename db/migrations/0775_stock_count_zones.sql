@@ -11,6 +11,10 @@
 --   - Concurrency: companies row (FOR SHARE) first, then a per-(company, location) transaction advisory lock
 --     serialising starts and added lines on that depot; partial unique index stock_counts_one_open_all backs
 --     whole-store exclusivity.
+--   - Lock order differs from stock_count_post_once (0741: sheet row, then companies FOR SHARE). Safe: FOR SHARE
+--     never blocks FOR SHARE, and post uses NOWAIT row locks and never takes the advisory lock. Only a third
+--     session queuing FOR UPDATE on the companies row (e.g. a cost-basis switch) could close a cycle; Postgres
+--     then aborts one side (deadlock_detected, retryable) rather than hanging.
 
 DROP INDEX public.stock_counts_one_open;
 CREATE UNIQUE INDEX stock_counts_one_open_all ON public.stock_counts (company_id, location_id)
