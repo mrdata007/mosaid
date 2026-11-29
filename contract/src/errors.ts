@@ -105,6 +105,8 @@ export const DB_CODES = [
   'first_count_costs_unchecked',
   'first_count_costs_basis_changed',
   'first_count_value_too_large',
+  // 0775: starting or adding an item already in another open count sheet on the same store (409, with DETAIL)
+  'stock_count_overlap',
   'code_taken',
   // 0145: "Nouveau devis" on a CRM card without a customer (409)
   'customer_required',

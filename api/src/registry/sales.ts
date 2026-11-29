@@ -9,6 +9,7 @@
 // page (0057), never one per row.
 import {
   invoicesCreate,
+  invoicesMissingChecks,
   invoicesMissingMentions,
   invoicesPost,
   invoicesRequestCheck,
@@ -496,6 +497,12 @@ export const SALES_ENTRIES = [
     map: (rows) => ({ checkId: str(col(rows, 'check_id')) }),
   }),
   // 0654: the missing legal mentions as rule keys (seller.* / buyer.* / document.*), sales.view inside.
+  registerOp(invoicesMissingChecks, {
+    sql: `SELECT app.invoice_missing_checks($1) AS checks`,
+    params: (i) => [i.invoiceId],
+    guard: { permission: 'sales.view' },
+    map: (rows) => col(rows, 'checks') as never,
+  }),
   registerOp(invoicesMissingMentions, {
     sql: `SELECT to_json(app.invoice_missing_mentions($1)) AS missing`,
     params: (i) => [i.invoiceId],

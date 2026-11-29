@@ -332,7 +332,7 @@ describe('shared shop phone stays draft-only', () => {
 });
 
 describe('list_roles', () => {
-  it('owner sees the 14 seeded roles (13 templates + legacy office) plus created roles, with permissions and member counts', async () => {
+  it('owner sees the 15 seeded roles (14 templates + legacy office) plus created roles, with permissions and member counts', async () => {
     const G = await seedCompany(t, 'Atelier G');
     const owner = ctx(G, 'owner');
     const extra = await createRole(owner, 'Extra', G.roleIds.checker);
@@ -342,7 +342,7 @@ describe('list_roles', () => {
         'SELECT id::text, name, template_key, is_owner, permissions, members FROM app.list_roles()',
       ),
     );
-    expect(rows.length).toBe(15);
+    expect(rows.length).toBe(16);
     const by = Object.fromEntries(rows.map((r) => [r.id, r]));
     expect(by[extra]).toMatchObject({ name: 'Extra', template_key: null, members: 1, permissions: sorted(TEMPLATE_ROLES.checker) });
     expect(by[G.roleIds.driver]).toMatchObject({ members: 0 });

@@ -32,7 +32,7 @@ import { registerPdfRoutes } from './pdf/routes.js';
 import { registerExportRoutes } from './export/routes.js';
 import { diskStore, type FileStore } from './files/store.js';
 import { ApiError, mapDbError } from './errors.js';
-import { inTransaction, runOp, type SessionResolver } from './executor.js';
+import { inTransaction, runOp, verifyOpAccess, type SessionResolver } from './executor.js';
 import { bearerToken, cookieValue, sessionToken, webCookies } from './http.js';
 import type { RegistryEntry } from './op-registry.js';
 import { REGISTRY } from './registry/index.js';
@@ -235,7 +235,10 @@ export function buildServer(deps: ServerDeps): FastifyInstance {
       const token = sessionToken(req, cookies);
       if (!token) return reply.code(401).send({ code: 'no_session' });
       const input = entry.op.input.safeParse(req.body ?? {});
-      if (!input.success) return reply.code(400).send({ code: 'invalid_input' });
+      if (!input.success) {
+        await verifyOpAccess({ pool: deps.db, sessions, now }, entry, token);
+        return reply.code(400).send({ code: 'invalid_input' });
+      }
       // 0221: what this server cannot send refuses the op before its SQL (no SMS: no SMS route).
       const refused = opRefusedByServer(entry.op.name, input.data, deps.recoverySender ?? null);
       if (refused) return reply.code(409).send({ code: refused });

@@ -150,6 +150,10 @@ export const billsGet = defineOp({
         originalLineId: Id.nullable().optional(),
         position: z.number().int(),
         itemId: Id.nullable(),
+        /** C5: matched posted receipt line when goods were already received (null -> confirming creates stock). */
+        receiptLineId: Id.nullable().optional(),
+        /** C5: display number of the purchase order (BCF-...) or receipt (BRF-...) that received this line. */
+        receiptSourceNumber: z.string().nullable().optional(),
         /** A proposal may still miss any of these (needs_check). */
         description: z.string().nullable(),
         qty: z.string().nullable(),

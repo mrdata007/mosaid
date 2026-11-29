@@ -52,7 +52,8 @@ code=$?
 log "$out"
 # Missing blobs of TEST companies are only a warning (listed as missingTest in the manifest).
 if grep -q '^WARNING:' <<<"$out"; then log "warning: drive export found file rows of test companies without a blob on disk (not a failure)"; fi
-if [[ $code -eq 2 ]]; then fail "drive export: files missing on disk"
+if [[ $code -eq 2 ]] && grep -q '^ERROR:.*do not match' <<<"$out"; then fail "drive export: files on disk do not match their recorded sha256 (manifest: mismatch; missing ones are listed too)"
+elif [[ $code -eq 2 ]]; then fail "drive export: files missing on disk"
 elif [[ $code -ne 0 ]]; then fail "drive export (exit $code)"
 fi
 

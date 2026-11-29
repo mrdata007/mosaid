@@ -27,7 +27,7 @@ const attrs = (tag) => Object.fromEntries([...tag.matchAll(/([a-z:-]+)="([^"]*)"
 const tags = (html, name) => [...html.matchAll(new RegExp(`<${name}\\b[^>]*>`, 'gi'))].map((m) => attrs(m[0]));
 
 const folder = (dir) => (existsSync(join(root, dir)) ? readdirSync(join(root, dir)).filter((f) => f.endsWith('.html')).map((f) => `${dir}/${f}`) : []);
-const files = readdirSync(root).filter((f) => f.endsWith('.html')).concat('bot/index.html', folder('articles'));
+const files = readdirSync(root).filter((f) => f.endsWith('.html') && !/^google[0-9a-f]+\.html$/.test(f)).concat('bot/index.html', folder('articles'));
 const pages = new Map();
 for (const file of files) {
   const html = read(join(root, file));
@@ -55,6 +55,16 @@ for (const file of files) {
 const SHORT = new Set(['bot/index.html']);
 const indexable = [...pages.values()].filter((p) => !p.noindex);
 
+const sitemap = read(join(root, 'sitemap.xml'));
+const sitemapBlocks = [...sitemap.matchAll(/<url>([\s\S]*?)<\/url>/g)].map((m) => {
+  const loc = /<loc>([^<]+)<\/loc>/.exec(m[1])?.[1];
+  const links = [...m[1].matchAll(/<xhtml:link\b[^>]*>/g)].map((t) => attrs(t[0])).filter((a) => a.rel === 'alternate' && a.hreflang && a.href).map((a) => [a.hreflang, a.href]);
+  return { loc, links };
+});
+const listed = sitemapBlocks.map((b) => b.loc).filter(Boolean);
+const listedSet = new Set(listed);
+const sitemapByLoc = new Map(sitemapBlocks.map((b) => [b.loc, b.links]));
+
 const seen = { title: new Map(), description: new Map() };
 for (const p of indexable) {
   if (SHORT.has(p.file)) continue;
@@ -75,19 +85,29 @@ for (const p of indexable) {
   const words = p.text.split(' ').length;
   if (words < 300 && p.file !== 'demo.html') fail(p.file, `only ${words} words`);
 
-  // Language alternates must point back to each other.
+  // Language alternates must be in the sitemap and returned reciprocally by every page they point to.
+  if (p.alternates.length && !p.alternates.some(([l, h]) => l === p.lang && h === p.canonical)) {
+    fail(p.file, `hreflang list is missing self-reference for ${p.lang}`);
+  }
   for (const [lang, href] of p.alternates) {
+    if (!listedSet.has(href)) fail(p.file, `hreflang ${lang} points to URL missing from sitemap: ${href}`);
     const target = [...pages.values()].find((q) => urlOf(q.file) === href);
-    if (!target) fail(p.file, `hreflang ${lang} points to unknown page ${href}`);
+    if (!target || target.noindex) fail(p.file, `hreflang ${lang} points to unknown or noindex page ${href}`);
     else if (lang !== 'x-default') {
       if (target.lang !== lang) fail(p.file, `hreflang ${lang} points to a page in ${target.lang}`);
-      if (!target.alternates.some(([, h]) => h === p.canonical)) fail(p.file, `hreflang to ${target.file} is not returned`);
+      if (!target.alternates.some(([l, h]) => l === p.lang && h === p.canonical)) fail(p.file, `hreflang to ${target.file} is not returned`);
+      for (const [otherLang, otherHref] of p.alternates) {
+        if (!target.alternates.some(([l, h]) => l === otherLang && h === otherHref)) {
+          fail(p.file, `hreflang group not reciprocal with ${target.file}: missing ${otherLang} -> ${otherHref}`);
+        }
+      }
     }
   }
 
-  // Structured data: valid JSON, and what it says is on the page.
-  const squash = (s) => s.replace(/[\s  ]+/g, '');
+  // Structured data: valid JSON, required fields, no forbidden types, and what it says is on the page.
+  const squash = (s) => s.replace(/[\s\u00a0\u202f]+/g, '');
   const visible = squash(p.text);
+  const graphTypes = new Set();
   for (const m of p.html.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)) {
     let data;
     try {
@@ -97,6 +117,22 @@ for (const p of indexable) {
       continue;
     }
     for (const node of data['@graph'] ?? [data]) {
+      if (node['@type']) graphTypes.add(node['@type']);
+      if (node['@type'] === 'AggregateRating' || node['@type'] === 'Review' || node.aggregateRating || node.review) {
+        fail(p.file, 'structured data must not contain AggregateRating or Review');
+      }
+      if (node['@type'] === 'Organization') {
+        if (!node.name || !node.url || !node.logo) fail(p.file, 'Organization missing name, url or logo');
+        const logoUrl = typeof node.logo === 'string' ? node.logo : node.logo?.url;
+        if (logoUrl && !(logoUrl.startsWith(`${SITE}/`) && existsSync(join(root, logoUrl.slice(SITE.length + 1))))) {
+          fail(p.file, `Organization logo not found: ${logoUrl}`);
+        }
+      }
+      if (node['@type'] === 'SoftwareApplication') {
+        if (node.applicationCategory !== 'BusinessApplication' || node.operatingSystem !== 'Web') {
+          fail(p.file, 'SoftwareApplication must have applicationCategory BusinessApplication and operatingSystem Web');
+        }
+      }
       for (const q of node['@type'] === 'FAQPage' ? node.mainEntity : []) {
         if (!visible.includes(squash(q.name))) fail(p.file, `FAQ question not on the page: ${q.name}`);
         if (!visible.includes(squash(q.acceptedAnswer.text))) fail(p.file, `FAQ answer differs from the page: ${q.name}`);
@@ -105,6 +141,10 @@ for (const p of indexable) {
         if (!visible.includes(squash(t.name))) fail(p.file, `defined term not on the page: ${t.name}`);
       }
     }
+  }
+  if (p.file.startsWith('articles/') && p.file !== 'articles/index.html' && p.file !== 'articles/ar.html') {
+    if (!graphTypes.has('Article')) fail(p.file, 'article structured data missing Article');
+    if (!graphTypes.has('BreadcrumbList')) fail(p.file, 'article structured data missing BreadcrumbList');
   }
 }
 
@@ -140,10 +180,17 @@ for (const queue = ['index.html']; queue.length; ) {
 }
 for (const p of indexable) if (!reached.has(p.file) && !SHORT.has(p.file)) fail(p.file, 'no link leads here from the home page');
 
-const sitemap = read(join(root, 'sitemap.xml'));
-const listed = [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1]);
-for (const p of indexable) if (!listed.includes(urlOf(p.file))) fail('sitemap.xml', `missing ${p.file}`);
+for (const p of indexable) if (!listedSet.has(urlOf(p.file))) fail('sitemap.xml', `missing ${p.file}`);
 for (const url of listed) if (!indexable.some((p) => urlOf(p.file) === url)) fail('sitemap.xml', `lists a page that does not exist or is noindex: ${url}`);
+for (const { loc, links } of sitemapBlocks) {
+  for (const [lang, href] of links) {
+    if (!listedSet.has(href)) fail('sitemap.xml', `${loc}: hreflang ${lang} points to URL missing from sitemap: ${href}`);
+    else if (lang !== 'x-default') {
+      const targetLinks = sitemapByLoc.get(href) ?? [];
+      if (!targetLinks.some(([, h]) => h === loc)) fail('sitemap.xml', `${loc}: hreflang ${lang} to ${href} is not returned`);
+    }
+  }
+}
 if (!read(join(root, 'robots.txt')).includes(`Sitemap: ${SITE}/sitemap.xml`)) fail('robots.txt', 'no sitemap line');
 
 // ---------- Keywords (docs/seo/keywords.csv) ----------
