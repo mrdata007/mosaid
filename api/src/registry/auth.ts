@@ -8,9 +8,10 @@ const iso = (v: unknown): string | null => (v === null || v === undefined ? null
 
 export const AUTH_ENTRIES = [
   registerOp(devicesList, {
-    sql: `SELECT id::text AS id, label, user_id::text AS user_id, display_name, is_shop, kind, enrolled_at, revoked_at, last_session_at, app_seen_at
+    sql: `SELECT id::text AS id, label, user_id::text AS user_id, display_name, is_shop, kind, enrolled_at, revoked_at, last_session_at, app_seen_at,
+                 $1::boolean AS with_app
             FROM app.list_devices()`,
-    params: () => [],
+    params: (i) => [i.withApp === true],
     guard: 'users_admin',
     map: (rows) =>
       rows.map((r) => ({
@@ -23,7 +24,7 @@ export const AUTH_ENTRIES = [
         enrolledAt: iso(r.enrolled_at) ?? '',
         revokedAt: iso(r.revoked_at),
         lastSessionAt: iso(r.last_session_at),
-        appSeenAt: iso(r.app_seen_at),
+        ...(r.with_app === true ? { appSeenAt: iso(r.app_seen_at) } : {}),
       })),
   }),
   registerOp(devicesRevoke, {

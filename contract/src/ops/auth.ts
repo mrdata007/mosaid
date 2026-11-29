@@ -209,7 +209,7 @@ export const WebSessionAnswerWithSetup = WebSessionAnswer;
 
 export const devicesList = defineOp({
   name: 'devices.list',
-  input: z.strictObject({}),
+  input: z.strictObject({ withApp: z.boolean().optional() }),
   output: z.array(
     z.strictObject({
       id: z.uuid(),
@@ -222,7 +222,7 @@ export const devicesList = defineOp({
       enrolledAt: z.string(),
       revokedAt: z.string().nullable(),
       lastSessionAt: z.string().nullable(),
-      appSeenAt: z.string().nullable(),
+      appSeenAt: z.string().nullable().optional(),
     }),
   ),
 });

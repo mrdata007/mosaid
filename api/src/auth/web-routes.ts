@@ -103,6 +103,15 @@ export function registerWebRoutes(app: FastifyInstance, deps: WebDeps): void {
     if (old) await authTx(pool, (c) => c.query('SELECT auth.revoke_session($1)', [sha256hex(old)]));
   };
 
+  const markInstalledApp = async (req: FastifyRequest, secret: string) => {
+    if (!isStandalone(req)) return;
+    try {
+      await authTx(pool, (c) => c.query('SELECT auth.mark_installed_app($1)', [sha256hex(secret)]));
+    } catch {
+      // This display-only stamp must not prevent an issued session from reaching the browser.
+    }
+  };
+
   // The browser redeems the one-time code from the link; the server makes the device secret.
   app.post('/v1/web/enrol', { config: enrolPerIp }, async (req, reply) => {
     const b = parseBody(WebEnrolBody, req.body);
@@ -134,6 +143,7 @@ export function registerWebRoutes(app: FastifyInstance, deps: WebDeps): void {
   // 0791: the browser/PWA redeems a typed 12-digit enrolment code. Same origin checks and transaction
   // as /v1/web/enrol, plus per-IP (5 / 10 min) and server-wide (60 wrong / 10 min -> 10 min pause).
   app.post('/v1/web/enrol/short', { config: shortEnrolPerIp }, async (req, reply) => {
+    if ((config.pwaMode ?? 'off') !== 'on') return reply.code(401).send({ code: 'invalid_code' });
     if (now().getTime() < shortPausedUntil) return reply.code(429).send({ code: 'short_code_paused' });
     const b = parseBody(WebEnrolShortBody, req.body);
     const secret = newToken();
@@ -193,7 +203,7 @@ export function registerWebRoutes(app: FastifyInstance, deps: WebDeps): void {
     await limitDevice(req);
     const r = await pinLogin(deps, secret, b.pin);
     if (!('token' in r)) return reply.code(r.status).send({ code: r.code });
-    if (isStandalone(req)) await authTx(pool, (c) => c.query('SELECT auth.mark_installed_app($1)', [sha256hex(secret)]));
+    await markInstalledApp(req, secret);
     await revokeSessionCookie(req);
     setSession(reply, r.token);
     setDevice(reply, secret); // renew the 400 days
@@ -220,7 +230,7 @@ export function registerWebRoutes(app: FastifyInstance, deps: WebDeps): void {
     await limitDevice(req);
     const r = await faceLogin(deps, secret, b.userId, b.pin);
     if (!('token' in r)) return reply.code(r.status).send({ code: r.code });
-    if (isStandalone(req)) await authTx(pool, (c) => c.query('SELECT auth.mark_installed_app($1)', [sha256hex(secret)]));
+    await markInstalledApp(req, secret);
     await revokeSessionCookie(req);
     setSession(reply, r.token, SHARED_SESSION_SECONDS);
     return { expiresInSeconds: SHARED_SESSION_SECONDS };
@@ -237,7 +247,7 @@ export function registerWebRoutes(app: FastifyInstance, deps: WebDeps): void {
   app.get('/v1/web/session', { config: readPerIp }, async (req, reply) => {
     const wantsApp = (req.query as { app?: unknown } | undefined)?.app === '1';
     const pwaMode = config.pwaMode ?? 'off';
-    const noDevice = () => (wantsApp ? { state: 'no_device' as const, pwa: pwaMode === 'kill' ? ('kill' as const) : ('off' as const) } : { state: 'no_device' as const });
+    const noDevice = () => ({ state: 'no_device' as const, ...(wantsApp ? { pwa: pwaMode } : {}) });
 
     const secret = cookieValue(req, cookies.device);
     if (!secret) return noDevice();

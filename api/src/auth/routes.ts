@@ -249,7 +249,7 @@ export function registerAuthRoutes(app: FastifyInstance, deps: AuthDeps): void {
     if (!token) return reply.code(401).send({ code: 'no_session' });
     const b = parse(CreateEnrolmentBody, req.body);
     const code = randomBytes(32).toString('base64url');
-    const candidateShortCode = b.withShortCode === true
+    const candidateShortCode = b.withShortCode === true && config.pwaMode === 'on'
       ? randomInt(0, 1_000_000_000_000).toString().padStart(12, '0')
       : undefined;
     // Enforce stepUp and users_admin first via enrolments.create; 0791 stores short_code_hash

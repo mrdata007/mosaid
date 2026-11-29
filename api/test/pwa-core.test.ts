@@ -38,9 +38,9 @@ const keep = <T extends string>(s: T): T => {
   return s;
 };
 
-function makeApp(over: Partial<Config> = {}): FastifyInstance {
+function makeApp(over: Partial<Config> = {}, db = pool): FastifyInstance {
   return buildServer({
-    db: pool,
+    db,
     config: testConfig({ logLevel: 'warn', pinPepper: PEPPER, ...over }),
     pins,
     passwords,
@@ -225,6 +225,108 @@ describe('PWA config and switch ops', () => {
   });
 });
 
+async function expectLoginWithFailedStamp(browser: Browser, url: string, payload: object) {
+  let stampAttempts = 0;
+  const db: DbPool = {
+    async connect() {
+      const conn = await pool.connect();
+      return {
+        ...conn,
+        async query<T>(sql: string, params?: unknown[]) {
+          if (sql === 'SELECT auth.mark_installed_app($1)') {
+            stampAttempts++;
+            throw new Error('test display stamp failure');
+          }
+          return conn.query<T>(sql, params);
+        },
+      };
+    },
+    async end() {},
+  };
+  const app = makeApp({ pwaMode: 'on' }, db);
+  const standalone = new Browser(() => app);
+  standalone.jar = browser.jar;
+  try {
+    const response = await standalone.post(url, payload, { [STANDALONE_HEADER]: 'standalone' });
+    expect.soft(response.status, url).toBe(200);
+    expect.soft(response.cookies, url).toContainEqual(expect.objectContaining({ name: '__Host-mo_sess', value: expect.any(String) }));
+    expect(stampAttempts).toBe(1);
+    expect.soft((await standalone.get('/v1/web/session?app=1')).body, url).toMatchObject({ state: 'signed_in' });
+  } finally {
+    await app.close();
+  }
+}
+
+describe('PWA API compatibility and server mode', () => {
+  it('omits appSeenAt for legacy devices.list callers and explicit false', async () => {
+    for (const input of [{}, { withApp: false }]) {
+      const result = await op(appOn, 'devices.list', ownerA.token!, input);
+      expect(result.status).toBe(200);
+      const devices = result.body.data as Array<Record<string, unknown>>;
+      expect(devices.length).toBeGreaterThan(0);
+      for (const device of devices) expect(device).not.toHaveProperty('appSeenAt');
+    }
+  });
+
+  it.each(['off', 'kill'] as const)('keeps enrolments QR-only while PWA_MODE=%s', async (mode) => {
+    await op(appOn, 'company.set_install_app', ownerA.token!, { on: true });
+    const result = await post(
+      mode === 'off' ? appOff : appKill,
+      '/v1/auth/enrolments',
+      { forUserId: A.userIds.worker, isShop: false, label: 'QR Only', withShortCode: true },
+      ownerA.token!,
+    );
+    expect(result.status).toBe(200);
+    expect(result.body).not.toHaveProperty('shortCode');
+    const rows = await t.asAdmin((q) =>
+      q<{ stored: boolean }>('SELECT short_code_hash IS NOT NULL AS stored FROM auth.enrolments WHERE id = $1', [
+        result.body.enrolmentId,
+      ]),
+    );
+    expect(rows).toEqual([{ stored: false }]);
+  });
+
+  it.each(['off', 'kill'] as const)('refuses typed enrolment before DB access while PWA_MODE=%s', async (mode) => {
+    let connects = 0;
+    const db: DbPool = {
+      async connect() {
+        connects++;
+        return {
+          async query<T>(sql: string) {
+            // A synthetic valid-code response for the database operation.
+            return (sql.includes('auth.redeem_web_enrolment_short') ? [{ needs_pin: true }] : []) as T[];
+          },
+          release() {},
+        };
+      },
+      async end() {},
+    };
+    const app = makeApp({ pwaMode: mode }, db);
+    try {
+      const browser = new Browser(() => app);
+      expect(await browser.post('/v1/web/enrol/short', { code: '123456789012' })).toMatchObject({
+        status: 401,
+        body: { code: 'invalid_code' },
+        cookies: [],
+      });
+      expect(connects).toBe(0);
+    } finally {
+      await app.close();
+    }
+  });
+
+  it.each(['off', 'on', 'kill'] as const)('returns server mode %s only when an unpaired browser requests it', async (mode) => {
+    const app = { off: appOff, on: appOn, kill: appKill }[mode];
+    const browser = new Browser(() => app);
+    expect((await browser.get('/v1/web/session?app=1')).body).toEqual({ state: 'no_device', pwa: mode });
+    expect((await browser.get('/v1/web/session')).body).toEqual({ state: 'no_device' });
+
+    browser.jar.set('__Host-mo_dev', 'U'.repeat(43));
+    expect((await browser.get('/v1/web/session?app=1')).body).toEqual({ state: 'no_device', pwa: mode });
+    expect((await browser.get('/v1/web/session')).body).toEqual({ state: 'no_device' });
+  });
+});
+
 describe('short enrolment codes, standalone stamping, and session pwa flag', () => {
   it('enrolments route returns shortCode only when withShortCode=true and company switch is on', async () => {
     await op(appOn, 'company.set_install_app', ownerA.token!, { on: false });
@@ -293,14 +395,17 @@ describe('short enrolment codes, standalone stamping, and session pwa flag', () 
     expect(await b.post('/v1/web/pin', { pin: '519283' })).toMatchObject({ status: 200 });
     expect(await b.post('/v1/web/login', { pin: '519283' })).toMatchObject({ status: 200 });
 
-    const list1 = (await op(appOn, 'devices.list', ownerA.token!)).body.data as Array<{ label: string; revokedAt: string | null; appSeenAt: string | null }>;
+    const list1 = (await op(appOn, 'devices.list', ownerA.token!, { withApp: true })).body.data as Array<{ label: string; revokedAt: string | null; appSeenAt: string | null }>;
     const firstDev = list1.find((d) => d.label === 'Browser First');
     expect(firstDev?.appSeenAt).toBeNull();
     expect(firstDev?.revokedAt).toBeNull();
 
+    // A display stamp failure leaves the successful PIN login usable.
+    await expectLoginWithFailedStamp(b, '/v1/web/login', { pin: '519283' });
+
     // Login again WITH standalone header -> stamps appSeenAt on existing device
     expect(await b.post('/v1/web/login', { pin: '519283' }, { [STANDALONE_HEADER]: 'standalone' })).toMatchObject({ status: 200 });
-    const list1b = (await op(appOn, 'devices.list', ownerA.token!)).body.data as Array<{ label: string; appSeenAt: string | null }>;
+    const list1b = (await op(appOn, 'devices.list', ownerA.token!, { withApp: true })).body.data as Array<{ label: string; appSeenAt: string | null }>;
     expect(list1b.find((d) => d.label === 'Browser First')?.appSeenAt).not.toBeNull();
 
     // 3. Re-enrol SAME browser via /v1/web/enrol/short WITH standalone header -> revokes old device & session, stamps new device
@@ -325,7 +430,7 @@ describe('short enrolment codes, standalone stamping, and session pwa flag', () 
     expect(await b.post('/v1/web/enrol/short', { code: shortCode2 })).toMatchObject({ status: 401, body: { code: 'invalid_code' } });
     expect(await b.post('/v1/web/enrol', { code: e2.body.code })).toMatchObject({ status: 401, body: { code: 'invalid_code' } });
 
-    const list2 = (await op(appOn, 'devices.list', ownerA.token!)).body.data as Array<{ label: string; revokedAt: string | null; appSeenAt: string | null }>;
+    const list2 = (await op(appOn, 'devices.list', ownerA.token!, { withApp: true })).body.data as Array<{ label: string; revokedAt: string | null; appSeenAt: string | null }>;
     expect(list2.find((d) => d.label === 'Browser First')?.revokedAt).not.toBeNull();
     expect(list2.find((d) => d.label === 'PWA Short')?.appSeenAt).not.toBeNull();
 
@@ -354,12 +459,13 @@ describe('short enrolment codes, standalone stamping, and session pwa flag', () 
     );
     const bShop = new Browser(() => appOn, '198.51.100.4');
     expect(await bShop.post('/v1/web/enrol', { code: eShop.body.code })).toMatchObject({ status: 200, body: { needsPin: false } });
-    const listShopBefore = (await op(appOn, 'devices.list', ownerA.token!)).body.data as Array<{ label: string; appSeenAt: string | null }>;
+    await expectLoginWithFailedStamp(bShop, '/v1/web/shared/login', { userId: newMember, pin: '519283' });
+    const listShopBefore = (await op(appOn, 'devices.list', ownerA.token!, { withApp: true })).body.data as Array<{ label: string; appSeenAt: string | null }>;
     expect(listShopBefore.find((d) => d.label === 'Tablette PWA')?.appSeenAt).toBeNull();
     expect(
       await bShop.post('/v1/web/shared/login', { userId: newMember, pin: '519283' }, { [STANDALONE_HEADER]: 'standalone' }),
     ).toMatchObject({ status: 200 });
-    const listShopAfter = (await op(appOn, 'devices.list', ownerA.token!)).body.data as Array<{ label: string; appSeenAt: string | null }>;
+    const listShopAfter = (await op(appOn, 'devices.list', ownerA.token!, { withApp: true })).body.data as Array<{ label: string; appSeenAt: string | null }>;
     expect(listShopAfter.find((d) => d.label === 'Tablette PWA')?.appSeenAt).not.toBeNull();
 
     // 5. Password login (/v1/web/password/login) stamps standalone header
@@ -372,7 +478,7 @@ describe('short enrolment codes, standalone stamping, and session pwa flag', () 
       { [STANDALONE_HEADER]: 'standalone' },
     );
     expect(pwLogin).toMatchObject({ status: 200, body: { next: 'setup' } });
-    const listPw = (await op(appOn, 'devices.list', ownerA.token!)).body.data as Array<{ userId: string | null; appSeenAt: string | null }>;
+    const listPw = (await op(appOn, 'devices.list', ownerA.token!, { withApp: true })).body.data as Array<{ userId: string | null; appSeenAt: string | null }>;
     const salmaStamped = listPw.filter((d) => d.userId === newMember && d.appSeenAt !== null);
     expect(salmaStamped.length).toBeGreaterThanOrEqual(3);
 
@@ -382,7 +488,7 @@ describe('short enrolment codes, standalone stamping, and session pwa flag', () 
     expect((await b.get('/v1/web/session?welcome=1')).body).not.toHaveProperty('pwa');
     const bFreshOn = new Browser(() => appOn, '198.51.100.6');
     expect((await bFreshOn.get('/v1/web/session')).body).toEqual({ state: 'no_device' });
-    expect((await bFreshOn.get('/v1/web/session?app=1')).body).toEqual({ state: 'no_device', pwa: 'off' });
+    expect((await bFreshOn.get('/v1/web/session?app=1')).body).toEqual({ state: 'no_device', pwa: 'on' });
 
     // Valid device with switch on & PWA_MODE=on -> pwa: 'on'
     expect((await b.get('/v1/web/session?welcome=1&app=1')).body).toMatchObject({ state: 'signed_out', pwa: 'on' });
