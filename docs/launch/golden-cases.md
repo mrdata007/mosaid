@@ -1,5 +1,7 @@
 # Golden Money & VAT Reference Cases (R3 Accountant Sign-Off)
 
+**MONEY - Fable review**
+
 > **Purpose**: Hand-computed arithmetic reference pack for Mosaid's money, VAT, discounting, payment allocation, portfolio, CGI 2026 RAS withholding, and BTP décompte rules. Every single case below is executed verbatim against the real Fastify HTTP API (`/v1/op/...`) and PostgreSQL 16 in [`api/test/release-golden.test.ts`](../../api/test/release-golden.test.ts) and asserted to the **exact centime** (`1 MAD = 100 centimes`).
 >
 > **Synthetic data only**: All companies, customers, suppliers, ICE/IF numbers, and document amounts are synthetic test fixtures.
@@ -15,6 +17,16 @@
 > - Historical documents dated `< 2026-01-01` (with legacy rates enabled) retain `{20%, 14%, 10%, 7%, 0%}` (verified in **G01**).
 
 ---
+
+## Three balances to reconcile
+
+All figures below are in centimes. The Accountant OK column is available for sign-off on the 18 cases.
+
+| Case | Arithmetic for the expected balance | Amount currently returned by the API |
+| --- | --- | --- |
+| G08b · #127 | The invoice has 120 000 − 40 000 = **80 000** open. The advance has 50 000 − 40 000 = **10 000** left to allocate. | Including the released 50 000 allocation a second time gives 120 000 − 40 000 − 50 000 = **30 000** and 50 000 − 40 000 − 50 000 = **−40 000**. |
+| G16b · #95 | Invoice 1 200 000 − bank transfer 1 000 000 − certified withholding 200 000 = **0** due. | The statement deducts only the transfer, leaving **200 000** due. |
+| G17b · #103 | Billed 27 600 000 − paid 8 640 000 − still held 1 476 000 = **17 484 000** outstanding. | The dossier still deducts the released 960 000 and shows 17 484 000 − 960 000 = **16 524 000**. |
 
 ## Summary Table (R3 Accountant Sign-Off)
 

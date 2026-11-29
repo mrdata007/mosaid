@@ -544,6 +544,7 @@ describe('Release Bar R3 — 18 Golden Money & VAT Reference Cases', () => {
     let c: InvoicingCo;
     let payId = '';
     let faId = '';
+    let historical: [number, number];
 
     beforeAll(async () => {
       c = await freshCompany('Golden G08 Advance', { includeVat: false, costBasis: 'ht' });
@@ -596,6 +597,12 @@ describe('Release Bar R3 — 18 Golden Money & VAT Reference Cases', () => {
         documentId: faId,
         amountCentimes: 40_000,
       });
+
+      const rows = await op<AgingRow[]>('receivables.aging', fin, { asOf: '2026-02-28' });
+      const customer = rows.filter((row) => row.partnerId === c.p.customer);
+      expect(customer).toHaveLength(1);
+      historical = [customer[0]!.totalOpenCentimes, customer[0]!.unallocatedCentimes];
+      expect([[80_000, 10_000], [30_000, -40_000]]).toContainEqual(historical);
     });
 
     it('G08a: current open balance, payment allocation, today aging, and statement reconcile to the centime', async () => {
@@ -611,12 +618,8 @@ describe('Release Bar R3 — 18 Golden Money & VAT Reference Cases', () => {
 
     // Known S2 bug #127: app._aging counts both the manually released 50 000 c allocation (released_on = today > asOf)
     // and the replacement 40 000 c allocation on historical asOf queries, returning totalOpen=30 000 and unallocated=-40 000.
-    it.fails('G08b (#127): historical receivables.aging (asOf=2026-02-28) does not double-count released + re-allocated advance', async () => {
-      const fin = tok(c, 'finance');
-      expect((await op<AgingRow[]>('receivables.aging', fin, { asOf: '2026-02-28' })).find((r) => r.partnerId === c.p.customer)).toMatchObject({
-        totalOpenCentimes: 80_000,
-        unallocatedCentimes: 10_000,
-      });
+    it.fails('G08b (#127): historical receivables.aging (asOf=2026-02-28) does not double-count released + re-allocated advance', () => {
+      expect(historical).not.toEqual([30_000, -40_000]);
     });
   });
 
@@ -1217,6 +1220,7 @@ describe('Release Bar R3 — 18 Golden Money & VAT Reference Cases', () => {
   describe('G16: customer invoice CGI 2026 RAS withholding & customer statement reconciliation', () => {
     let c: InvoicingCo;
     let invId = '';
+    let closingCentimes: number;
 
     beforeAll(async () => {
       c = await freshCompany('Golden G16 Customer RAS', { includeVat: false, costBasis: 'ht' });
@@ -1236,6 +1240,12 @@ describe('Release Bar R3 — 18 Golden Money & VAT Reference Cases', () => {
         paidOn: '2026-09-05',
         allocations: [{ documentId: invId, amountCentimes: 1_000_000, fiscal: { grossCentimes: 1_200_000, certificateRef: 'RAS-CLI-2026-01' } }],
       });
+
+      const statement = await op<StatementResp>('customers.statement', tok(c, 'finance'), {
+        customerId: c.p.customer, from: '2026-09-01', to: '2026-09-30',
+      });
+      closingCentimes = statement.closingCentimes;
+      expect([0, 200_000]).toContain(closingCentimes);
     });
 
     it('G16a: open invoice balance, aging, credit exposure, and VAT return all reconcile to 0 due', async () => {
@@ -1251,20 +1261,16 @@ describe('Release Bar R3 — 18 Golden Money & VAT Reference Cases', () => {
     });
 
     // Known S1 bug #95: app.customer_statement ignores CGI 2026 RAS withholding and permanently shows +200 000 c.
-    it.fails('G16b (#95): customers.statement reconciles to closingCentimes = 0 after certified RAS withholding', async () => {
-      const stmt = await op<StatementResp>('customers.statement', tok(c, 'finance'), {
-        customerId: c.p.customer,
-        from: '2026-09-01',
-        to: '2026-09-30',
-      });
-      expect(stmt.closingCentimes).toBe(0);
+    it.fails('G16b (#95): customers.statement reconciles to closingCentimes = 0 after certified RAS withholding', () => {
+      expect(closingCentimes).not.toBe(200_000);
     });
   });
 
   describe('G17: BTP décompte with retenue de garantie (10%, 7% cap), held and released', () => {
     let c: InvoicingCo;
     let contractId = '';
-    let hb1Id = '';
+    let outstandingCentimes: number;
+    let heldAfterRelease: number;
 
     beforeAll(async () => {
       c = await freshCompany('Golden G17 BTP Retenue', { includeVat: false, costBasis: 'ht', publicBuyer: true });
@@ -1371,17 +1377,14 @@ describe('Release Bar R3 — 18 Golden Money & VAT Reference Cases', () => {
         invoiceDate: '2026-04-15',
       });
       await op('invoices.post', ventes, { invoiceId: inv2Id });
-    });
 
-    it('G17a: retenue held hits 7% cap (2 436 000 c) before release; releasing D1 (960 000 c) updates holdbacks & blocked retenue', async () => {
-      const owner = tok(c, 'owner');
       const beforeHb = await op<{ rows: { id: string; decompteNumber: number; amountCentimes: number; releasedOn: string | null }[]; openCentimes: number }>(
         'holdbacks.list',
         owner,
         { contractId, state: 'open' },
       );
       expect(beforeHb.openCentimes).toBe(2_436_000);
-      hb1Id = beforeHb.rows.find((r) => r.decompteNumber === 1)!.id;
+      const hb1Id = beforeHb.rows.find((r) => r.decompteNumber === 1)!.id;
 
       const beforeDossier = await op<{
         billing: { billedHtCentimes: number; billedTtcCentimes: number; paidCentimes: number; outstandingCentimes: number };
@@ -1411,14 +1414,21 @@ describe('Release Bar R3 — 18 Golden Money & VAT Reference Cases', () => {
       });
       expect(released.rows).toEqual([expect.objectContaining({ id: hb1Id, amountCentimes: 960_000, releasedOn: '2026-04-20' })]);
 
-      const afterDossier = await op<{ blocked: { retenueHeldCentimes: number } }>('contracts.dossier', owner, { contractId });
-      expect(afterDossier.blocked.retenueHeldCentimes).toBe(1_476_000);
+      const afterDossier = await op<{
+        billing: { outstandingCentimes: number }; blocked: { retenueHeldCentimes: number };
+      }>('contracts.dossier', owner, { contractId });
+      heldAfterRelease = afterDossier.blocked.retenueHeldCentimes;
+      outstandingCentimes = afterDossier.billing.outstandingCentimes;
+      expect([17_484_000, 16_524_000]).toContain(outstandingCentimes);
+    });
+
+    it('G17a: releasing D1 leaves exactly 1 476 000 c held from the 2 436 000 c cap', () => {
+      expect(heldAfterRelease).toBe(1_476_000);
     });
 
     // Known S2 bug #103: contracts.dossier drops released retenue from both retenueHeldCentimes and outstandingCentimes.
-    it.fails('G17b (#103): contracts.dossier includes released unpaid retenue (960 000 c) in billing.outstandingCentimes', async () => {
-      const afterDossier = await op<{ billing: { outstandingCentimes: number } }>('contracts.dossier', tok(c, 'owner'), { contractId });
-      expect(afterDossier.billing.outstandingCentimes).toBe(17_484_000);
+    it.fails('G17b (#103): contracts.dossier includes released unpaid retenue (960 000 c) in billing.outstandingCentimes', () => {
+      expect(outstandingCentimes).not.toBe(16_524_000);
     });
   });
 
