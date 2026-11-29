@@ -168,20 +168,26 @@ export const stockCountsAreaOptions = defineOp({
 });
 
 /**
- * stock.view_movements (0741). The first count's progress: active non-service items counted on a posted sheet out
- * of all of them, and the stock value (stock_value.view, else null).
+ * stock.view_movements (0741 / 0777). The first count's progress: active non-service items counted on a posted sheet
+ * out of all of them, the usable stock value (stock_value.view, else null), and the damaged/scrap store value.
  */
 export const stockFirstCountProgress = defineOp({
   name: 'stock.first_count_progress',
   input: z.strictObject({}),
-  output: z.strictObject({ countedItems: z.number().int(), totalItems: z.number().int(), valueCentimes: z.number().int().nullable() }),
+  output: z.strictObject({
+    countedItems: z.number().int(),
+    totalItems: z.number().int(),
+    valueCentimes: z.number().int().nullable(),
+    damagedValueCentimes: z.number().int().nullable().optional(),
+  }),
 });
 
 /**
  * stock.post. One depot (active, not a site store: invalid_movement; another company / hidden: not_found). itemIds
  * null = every item with stock there; else those items (at most 5000). area (0741, never with itemIds) = the active
- * non-service items of that area (none: empty_document; over 5000: too_many). A second open sheet on the location ->
- * invalid_transition. Same clientEventId + same content -> the same sheet; other content -> invalid_event.
+ * non-service items of that area (none: empty_document; over 5000: too_many). Whole-store count vs any open count ->
+ * invalid_transition; overlapping zone / chosen counts -> stock_count_overlap (with DETAIL naming the other count).
+ * Same clientEventId + same content -> the same sheet; other content -> invalid_event.
  */
 export const stockCountsStart = defineOp({
   name: 'stock_counts.start',

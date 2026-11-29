@@ -40,7 +40,7 @@ export const peopleList = defineOp({
 
 export const peopleCreate = defineOp({
   name: 'people.create',
-  input: z.strictObject({ displayName: Name, phone: Phone, roleId: Id, facePhotoPath: PhotoPath }),
+  input: z.strictObject({ displayName: Name, phone: Phone, roleId: Id, facePhotoPath: PhotoPath.nullable().optional().default(null) }),
   output: IdAnswer,
   stepUp: true,
 });
@@ -297,7 +297,7 @@ export const rolesSetActive = defineOp({
 export const employeesFaces = defineOp({
   name: 'employees.faces',
   input: z.strictObject({}),
-  output: z.array(z.strictObject({ id: Id, displayName: z.string(), facePhotoPath: z.string() })),
+  output: z.array(z.strictObject({ id: Id, displayName: z.string(), facePhotoPath: z.string(), isSelf: z.boolean().optional() })),
   shop: true,
 });
 

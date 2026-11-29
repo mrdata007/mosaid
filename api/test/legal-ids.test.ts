@@ -69,8 +69,8 @@ describe('one rule, two homes', () => {
     );
     expect(r).toEqual(fromContract);
     expect(ICE_DIGITS).toBe(15);
-    const ice = (await t.asAdmin((q) => q<{ a: boolean; b: boolean }>(`SELECT app.is_valid_ice(repeat('1', 15)) AS a, app.is_valid_ice(repeat('1', 14)) AS b`)))[0]!;
-    expect(ice).toEqual({ a: true, b: false });
+    const ice = (await t.asAdmin((q) => q<{ a: boolean; b: boolean; c: boolean }>(`SELECT app.is_valid_ice('001234567890123') AS a, app.is_valid_ice(repeat('1', 14)) AS b, app.is_valid_ice(repeat('1', 15)) AS c`)))[0]!;
+    expect(ice).toEqual({ a: true, b: false, c: false });
   });
 });
 

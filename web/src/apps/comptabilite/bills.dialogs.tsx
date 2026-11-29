@@ -10,6 +10,7 @@ import { request } from '../../api/client';
 import { ApiFailure } from '../../api/errors';
 import { useApiClient, useOp } from '../../api/query';
 import { useSession } from '../../auth/session';
+import { i18n } from '../../i18n';
 import { Money } from '../../i18n/Money';
 import { useLabel } from '../../shell/context';
 import { Dialog } from '../../views/dialog/Dialog';
@@ -121,16 +122,25 @@ function confirmEventOf(billId: string): MoneyEvent {
   return e;
 }
 
-export function ConfirmBillDialog({ rec, onClose }: { rec: { id: string }; onClose: () => void }) {
+export function ConfirmBillDialog({ rec, onClose }: { rec: { id: string; lines?: Bill['lines'] }; onClose: () => void }) {
   const label = useLabel();
   const client = useApiClient();
   const w = useMoneyWrite(confirmEventOf(rec.id));
   const ids = useId();
-  const locations = useOp(locationsList, {});
+  // C5: ask for a receiving store only when at least one item line has no matched receipt.
+  const bringsStock = !rec.lines || rec.lines.some((l) => l.itemId !== null && (l.receiptLineId ?? null) === null);
+  const sources = rec.lines
+    ? [...new Set(rec.lines.filter((l) => l.itemId !== null && l.receiptLineId).map((l) => l.receiptSourceNumber).filter((s): s is string => Boolean(s)))]
+    : [];
+  const locations = useOp(locationsList, {}, { enabled: bringsStock });
   const stores = (locations.data ?? []).filter((l) => l.active && l.kind !== 'damaged');
   const [choice, setChoice] = useState(DEFAULT_STORE);
   const submit = () =>
-    void w.run((clientEventId) => client.callOp(billsConfirm, { clientEventId, billId: rec.id, receiveLocationId: receiveLocationOf(choice) }), onClose, 'compta:bills.confirmed' as LabelKey);
+    void w.run(
+      (clientEventId) => client.callOp(billsConfirm, { clientEventId, billId: rec.id, receiveLocationId: bringsStock ? receiveLocationOf(choice) : null }),
+      onClose,
+      'compta:bills.confirmed' as LabelKey,
+    );
   return (
     <Dialog
       title={label(c('title'))}
@@ -141,25 +151,33 @@ export function ConfirmBillDialog({ rec, onClose }: { rec: { id: string }; onClo
         { label: label('compta:money.cancel' as LabelKey), onClick: onClose },
       ]}
     >
-      <p className="o-dialog__text">{label(c('body'))}</p>
-      <div className="o-field">
-        <label className="o-field__label" htmlFor={`${ids}-s`}>
-          {label(c('store'))}
-        </label>
-        <div className="o-field__value">
-          <select id={`${ids}-s`} className="o-field__input" value={choice} disabled={w.busy} onChange={(e) => setChoice(e.target.value)}>
-            <option value={DEFAULT_STORE}>{label(c('default'))}</option>
-            {stores.map((l) => (
-              <option key={l.id} value={l.id}>
-                {l.name}
-              </option>
-            ))}
-          </select>
-        </div>
-      </div>
-      {locations.isError && (
-        <p className="o-money__refusal" role="alert">
-          {label(c('storesFailed'))}
+      {bringsStock ? (
+        <>
+          <p className="o-dialog__text">{label(c('body'))}</p>
+          <div className="o-field">
+            <label className="o-field__label" htmlFor={`${ids}-s`}>
+              {label(c('store'))}
+            </label>
+            <div className="o-field__value">
+              <select id={`${ids}-s`} className="o-field__input" value={choice} disabled={w.busy} onChange={(e) => setChoice(e.target.value)}>
+                <option value={DEFAULT_STORE}>{label(c('default'))}</option>
+                {stores.map((l) => (
+                  <option key={l.id} value={l.id}>
+                    {l.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+          {locations.isError && (
+            <p className="o-money__refusal" role="alert">
+              {label(c('storesFailed'))}
+            </p>
+          )}
+        </>
+      ) : (
+        <p className="o-dialog__text">
+          {sources.length > 0 ? i18n.t('bills.confirmStore.alreadyReceivedOn', { ns: 'compta', docs: sources.join(', ') }) : label(c('alreadyReceived'))}
         </p>
       )}
       {w.busy && <p role="status">{label('compta:money.working' as LabelKey)}</p>}

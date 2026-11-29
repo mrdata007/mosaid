@@ -66,7 +66,7 @@ export const ITEMS_PICK_MAX = 50;
 export const itemsPick = defineOp({
   name: 'items.pick',
   input: z.strictObject({ text: z.string().trim().max(100).default(''), limit: z.number().int().min(1).max(ITEMS_PICK_MAX).default(20) }),
-  output: z.array(z.strictObject({ id: Id, code: z.string(), name: z.string(), baseUnitId: Id, packaging: ItemPackagingInfo })),
+  output: z.array(z.strictObject({ id: Id, code: z.string(), name: z.string(), baseUnitId: Id, tracksBatches: z.boolean().default(false), packaging: ItemPackagingInfo })),
   shop: true,
 });
 

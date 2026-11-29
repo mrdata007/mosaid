@@ -150,6 +150,10 @@ export const billsGet = defineOp({
         originalLineId: Id.nullable().optional(),
         position: z.number().int(),
         itemId: Id.nullable(),
+        /** C5: matched posted receipt line when goods were already received (null -> confirming creates stock). */
+        receiptLineId: Id.nullable().optional(),
+        /** C5: display number of the purchase order (BCF-...) or receipt (BRF-...) that received this line. */
+        receiptSourceNumber: z.string().nullable().optional(),
         /** A proposal may still miss any of these (needs_check). */
         description: z.string().nullable(),
         qty: z.string().nullable(),
@@ -200,6 +204,9 @@ export const vatSummary = defineOp({
       z.strictObject({ side: z.string(), source: z.string(), vatRateBp: z.number().int().nullable(), baseHtCentimes: z.number().int(), vatCentimes: z.number().int() }),
     ),
     settled: z.array(z.strictObject({ side: z.string(), vatCentimes: z.number().int() })),
+    openingSettled: z
+      .array(z.strictObject({ side: z.enum(['collected', 'deductible']), count: z.number().int(), totalCentimes: z.number().int() }))
+      .optional(),
   }),
 });
 

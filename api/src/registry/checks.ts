@@ -4,7 +4,7 @@ import { registerOp } from '../op-registry.js';
 const guard = { permission: 'text.check' } as const;
 const filters = (i: OpInput<typeof checksBulkIds>) => [
   i.status ?? 'waiting', i.types ?? null, i.requestedBy ?? null, i.age ?? null, i.decision ?? null, i.decidedBy ?? null,
-  i.from ?? null, i.to ?? null, i.search ?? null, i.sort ?? (i.status === 'decided' ? 'desc' : 'asc'),
+  i.from ?? null, i.to ?? null, i.search ?? null, i.sort ?? 'desc',
 ];
 
 export const CHECKS_ENTRIES = [

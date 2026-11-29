@@ -42,11 +42,11 @@ describe('template roles from template_role_permissions (0019)', () => {
   // partners.edit on office and admin; 0025: purchases.draft on office, the four purchases codes
   // on admin; 0028: the three sales codes on office and admin). 0036: admin = every catalogue code;
   // office is legacy (kept by companies from before 0036, frozen at 23 codes).
-  it('a seeded company: 14 roles (0079 chef_chantier); office = TEMPLATE_ROLES.office (13 + 10), admin = every code but the 5 cost codes (0037), owner 0 rows', async () => {
+  it('a seeded company: 15 roles (0771 comptable_lecture); office = TEMPLATE_ROLES.office (13 + 10), admin = every code but the 5 cost codes (0037), owner 0 rows', async () => {
     const roles = await t.asAdmin((q) =>
       q<{ n: number }>('SELECT count(*)::int AS n FROM company_roles WHERE company_id = $1', [A.companyId]),
     );
-    expect(roles[0]!.n).toBe(14);
+    expect(roles[0]!.n).toBe(15);
     const codes = async (role: Role): Promise<string[]> =>
       (
         await t.asAdmin((q) =>

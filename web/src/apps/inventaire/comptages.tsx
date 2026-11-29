@@ -302,12 +302,25 @@ export function useSettled<T>(value: T, ms = 300): T {
 
 /** 0741: "42 articles à compter" under the area fields (the server's count, before saving). */
 function useAreaHint(d: CountDraft): string | null {
+  const categories = useCategoryOptions();
   const area = useSettled(areaOf(d));
   const q = useOp(stockCountsAreaOptions, { area }, { enabled: d.scope === 'area' && area !== null, keepPrevious: true });
   if (d.scope !== 'area') return null;
-  if (area === null) return i18n.t('counts.area.choose', { ns: 'inventaire' });
+  if (area === null) return i18n.t(categories.length === 0 ? 'counts.area.chooseNoCategory' : 'counts.area.choose', { ns: 'inventaire' });
   if (q.data?.matching === undefined || q.data.matching === null) return null;
   return q.data.matching > 5000 ? i18n.t('counts.area.tooMany', { ns: 'inventaire', count: q.data.matching }) : i18n.t('counts.area.matching', { ns: 'inventaire', count: q.data.matching });
+}
+
+/** C6: hide the Category dropdown in "Une zone" when the company has no categories. */
+function useHideCategory(d: CountDraft): boolean {
+  const categories = useCategoryOptions();
+  return d.scope !== 'area' || categories.length === 0;
+}
+
+/** C1: plain-language refusal when a zone count overlaps another open count on the same store. */
+function overlapText(e: unknown): string | null {
+  if (!(e instanceof ApiFailure) || e.code !== 'stock_count_overlap') return null;
+  return e.detail ? i18n.t('counts.overlapNamed', { ns: 'inventaire', other: e.detail }) : i18n.t('counts.overlap', { ns: 'inventaire' });
 }
 
 // ---- the sheet -----------------------------------------------------------------------------------------
@@ -324,7 +337,7 @@ function useLineSaver(sheet: CountSheet) {
       await client.callOp(stockCountsSaveLines, { countId: sheet.id, lines: changes });
       return true;
     } catch (e) {
-      setError(i18n.t('counts.sheet.saveFailed', { ns: 'inventaire', error: refusalText(e) }));
+      setError(i18n.t('counts.sheet.saveFailed', { ns: 'inventaire', error: overlapText(e) ?? refusalText(e) }));
       return false;
     } finally {
       await queryClient.invalidateQueries();
@@ -434,6 +447,9 @@ export function CountSheetPanel({ rec }: { rec: CountSheet }) {
         </nav>
       )}
       {editable && <AddFound save={saver.save} />}
+      {editable && !granted.has('stock.correct') && (
+        <p className="o-form-banner" data-tone="info" role="status">{label(k('sheet.waitingOwner'))}</p>
+      )}
       {editable && granted.has('stock.correct') && <ValidateCount rec={rec} onShowFlagged={() => setFilter('flagged')} />}
     </div>
   );
@@ -845,8 +861,10 @@ export const COMPTAGE_FORM: FormDef<CountSheet, CountDraft> = {
   validate: (d) => validateCount(d),
   save: startCount,
   // STK-07: the database answers invalid_transition when this place already has an open count sheet
+  saveErrorText: overlapText,
   saveErrorKeys: {
     invalid_transition: 'inventaire:counts.alreadyOpen',
+    stock_count_overlap: 'inventaire:counts.overlap',
     invalid_movement: 'inventaire:errors.invalid_movement',
     invalid_event: 'inventaire:errors.invalid_event',
     empty_document: 'inventaire:counts.area.empty',
@@ -868,7 +886,7 @@ export const COMPTAGE_FORM: FormDef<CountSheet, CountDraft> = {
       set: (d, v) => ({ ...d, scope: v === 'chosen' ? 'chosen' : v === 'area' ? 'area' : 'all' }),
       useOptions: useScopeOptions, readOnly: saved,
     } satisfies CF,
-    { id: 'category', labelKey: k('fields.category'), widget: 'selection', get: (d) => d.category, set: (d, v) => ({ ...d, category: (v as string | null) || null }), useOptions: () => useCategoryOptions(), hidden: saved, useHidden: notArea } satisfies CF,
+    { id: 'category', labelKey: k('fields.category'), widget: 'selection', get: (d) => d.category, set: (d, v) => ({ ...d, category: (v as string | null) || null }), useOptions: () => useCategoryOptions(), hidden: saved, useHidden: useHideCategory } satisfies CF,
     { id: 'codePrefix', labelKey: k('fields.codePrefix'), widget: 'char', get: (d) => d.codePrefix, set: (d, v) => ({ ...d, codePrefix: String(v ?? '') }), hidden: saved, useHidden: notArea } satisfies CF,
     { id: 'areaSearch', labelKey: k('fields.areaSearch'), widget: 'char', get: (d) => d.areaSearch, set: (d, v) => ({ ...d, areaSearch: String(v ?? '') }), hidden: saved, useHidden: notArea, useHint: (d) => useAreaHint(d) } satisfies CF,
     { id: 'items', labelKey: k('fields.items'), widget: 'tags', get: (d) => d.itemIds, set: (d, v) => ({ ...d, itemIds: Array.isArray(v) ? (v as string[]) : [] }), useOptions: () => useItemOptions(), hidden: saved, useHidden: (d) => d.scope !== 'chosen' } satisfies CF,

@@ -21,8 +21,10 @@ export function ViewControlPanel({ search, prefsKey, showNew, pager, newPath, ne
   const { t } = useTranslation('views');
   const a = useAction();
   const granted = usePermissions();
-  // Nouveau opens the form, as on the list (the form itself hides writes without the right)
-  const canCreate = showNew && a.action.form !== undefined && !a.action.list?.noCreate && grants(granted, a.action.list?.createNeeds ?? []);
+  // Nouveau opens the form, as on the list (when createNeeds is omitted, inherit the form's editNeeds for a new record)
+  const formNeeds = typeof a.action.form?.editNeeds === 'function' ? a.action.form.editNeeds(null) : a.action.form?.editNeeds;
+  const createNeeds = a.action.list?.createNeeds ?? formNeeds ?? [];
+  const canCreate = showNew && a.action.form !== undefined && !a.action.list?.noCreate && grants(granted, createNeeds);
   const setSearch = (s: SearchState) => a.setState({ ...a.state, ...s, page: 1 });
   return (
     <ControlPanel

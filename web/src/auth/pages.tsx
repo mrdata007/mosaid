@@ -16,7 +16,22 @@ export function LoginPage() {
   const [pin, setPin] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [otherAccount, setOtherAccount] = useState(false);
+  const [sheet, setSheet] = useState<AccessSheet | null>(null);
   const wrong = useRef(0);
+
+  if (sheet) return <SetupPage sheet={sheet} onRestart={() => { setSheet(null); setOtherAccount(false); }} />;
+  if (otherAccount) {
+    return (
+      <AuthCard title={t('noDevice.title')}>
+        <p className="mo-auth__help">{t('login.otherAccountHelp')}</p>
+        <PasswordLoginForm onPrepare={setSheet} />
+        <button className="mo-auth__secondary" type="button" onClick={() => setOtherAccount(false)}>
+          {t('login.backToPin')}
+        </button>
+      </AuthCard>
+    );
+  }
 
   async function submit(e: FormEvent) {
     e.preventDefault();
@@ -50,7 +65,14 @@ export function LoginPage() {
           {t('pin.submit')}
         </button>
       </form>
-      <RecoverLink />
+      <button className="mo-auth__secondary" type="button" onClick={() => setOtherAccount(true)}>
+        {t('login.otherAccount')}
+      </button>
+      {s.isOwner === false ? (
+        <p className="mo-auth__hint mo-auth__hint--center">{t('login.staffForgotPin')}</p>
+      ) : (
+        <RecoverLink />
+      )}
     </AuthCard>
   );
 }
@@ -220,12 +242,17 @@ export function SessionExpiredPage() {
 
 export function LockedPage() {
   const { t } = useTranslation('auth');
+  const s = useSession();
   return (
     <AuthCard title={t('locked.title')}>
       <p className="mo-auth__help" role="alert">
         {t('locked.help')}
       </p>
-      <RecoverLink />
+      {s.isOwner === false ? (
+        <p className="mo-auth__hint mo-auth__hint--center">{t('login.staffForgotPin')}</p>
+      ) : (
+        <RecoverLink />
+      )}
     </AuthCard>
   );
 }

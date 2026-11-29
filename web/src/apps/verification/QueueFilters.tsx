@@ -14,7 +14,7 @@ export function pageInput(p: URLSearchParams, history: boolean): PageInput {
   const sort = p.get('sort');
   const decision = p.get('decision');
   const input: PageInput = {
-    status: history ? 'decided' : 'waiting', sort: sort === 'asc' || sort === 'desc' ? sort : history ? 'desc' : 'asc',
+    status: history ? 'decided' : 'waiting', sort: sort === 'asc' || sort === 'desc' ? sort : 'desc',
     offset: (pageNumber(p) - 1) * 50, limit: 50,
   };
   const type = p.get('type');
@@ -65,7 +65,7 @@ export function QueueFilters({ params, facets, history, change }: {
     {history && (['from','to'] as const).map(key => <label key={key}><span>{t(`filters.${key}`)}</span>
       <input type="date" className="o-field__input" value={val(key, '')} onChange={e => change(key, e.target.value)} /></label>)}
     {select('sort', t(history ? 'col.decidedAt' : 'col.requestedAt'),
-      (['asc','desc'] as const).map(value => ({ value, label: t(`filters.${value}`) })), history ? 'desc' : 'asc')}
+      (['asc','desc'] as const).map(value => ({ value, label: t(`filters.${value}`) })), 'desc')}
   </div>;
   return <div className="o-verif__tools">
     <label className="o-verif__search"><span>{t('filters.search')}</span>

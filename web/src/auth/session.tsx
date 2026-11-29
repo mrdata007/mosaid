@@ -18,6 +18,8 @@ export const MAX_TRIES = 5;
 export interface SessionValue {
   view: SessionView;
   displayName?: string;
+  /** 0772: whether the remembered personal browser belongs to an active owner (undefined when unknown). */
+  isOwner?: boolean;
   /** An in-memory identity for the current sign-in; it carries no server identifier. */
   identity: object | null;
   sessionProof: string | null;
@@ -85,6 +87,7 @@ export function SessionProvider({ transport, queryClient, children }: { transpor
   const [enrolCode] = useState<string | null>(() => (hasEnrolHash(window.location.hash) ? (enrolCodeFromHash(window.location.hash) ?? '') : null));
   const [view, setView] = useState<SessionView>(enrolCode !== null ? 'enrol' : 'loading');
   const [displayName, setDisplayName] = useState<string | undefined>();
+  const [isOwner, setIsOwner] = useState<boolean | undefined>();
   const [confirmed, setConfirmed] = useState<ConfirmedSession | null>(null);
   const refreshVersion = useRef(0);
   const bootstrapProof = useRef<string | null | undefined>(undefined);
@@ -169,6 +172,7 @@ export function SessionProvider({ transport, queryClient, children }: { transpor
       }
       setFailure(null);
       setDisplayName(s.displayName);
+      setIsOwner(s.isOwner);
       setShared(s.shared === true);
       const next = VIEW_OF_STATE[s.state];
       setView(next === 'choose_pin' && firstPinFlag() ? 'setup_pin' : next);
@@ -248,6 +252,7 @@ export function SessionProvider({ transport, queryClient, children }: { transpor
     () => ({
       view,
       displayName,
+      isOwner,
       identity: confirmed?.identity ?? null,
       sessionProof: confirmed?.sessionProof ?? null,
       welcomeRole: confirmed?.welcomeRole,
@@ -266,7 +271,7 @@ export function SessionProvider({ transport, queryClient, children }: { transpor
       onSignedOut,
       onAccountRefused,
     }),
-    [view, displayName, confirmed, enrolCode, failure, auth, client, transport, refresh, go, signedIn, logout, stepUpOpen, requestStepUp, finishStepUp, onSignedOut, onAccountRefused],
+    [view, displayName, isOwner, confirmed, enrolCode, failure, auth, client, transport, refresh, go, signedIn, logout, stepUpOpen, requestStepUp, finishStepUp, onSignedOut, onAccountRefused],
   );
 
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;

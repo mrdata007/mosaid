@@ -9,6 +9,7 @@
 // page (0057), never one per row.
 import {
   invoicesCreate,
+  invoicesMissingChecks,
   invoicesMissingMentions,
   invoicesPost,
   invoicesRequestCheck,
@@ -228,15 +229,34 @@ export const SALES_ENTRIES = [
                         -- pre-filter (superset): to_invoice and search are applied in base.
                         AND app._order_list_match(o.status::text, o.created_by, o.year, o.number, NULL, NULL, $1::text[], NULL, NULL, false))
           ),
+          -- 0780: goods returned by posted bons de retour or posted credit notes with return to stock
+          returned AS (
+            SELECT r.id, sum(r.q) AS q
+              FROM (
+                SELECT d.sales_order_line_id AS id, rl.qty_base AS q
+                  FROM public.delivery_return_lines rl
+                  JOIN public.delivery_returns dr ON dr.company_id = rl.company_id AND dr.id = rl.delivery_return_id
+                  JOIN public.delivery_note_lines d ON d.company_id = rl.company_id AND d.id = rl.delivery_note_line_id
+                 WHERE rl.company_id = app.current_company_id() AND d.sales_order_line_id IN (SELECT p.id FROM picked p) AND dr.status = 'posted'
+                UNION ALL
+                SELECT x.sales_order_line_id AS id, coalesce(x.qty_base, x.qty) AS q
+                  FROM public.invoice_lines x
+                  JOIN public.invoices i ON i.company_id = x.company_id AND i.id = x.invoice_id
+                 WHERE x.company_id = app.current_company_id() AND x.sales_order_line_id IN (SELECT p.id FROM picked p)
+                   AND i.kind = 'credit_note' AND i.status = 'posted' AND x.return_to IS NOT NULL
+              ) r
+             GROUP BY r.id
+          ),
           lines AS (
-            SELECT f.sales_order_id, p.ht_centimes, f.ordered, f.basis, f.invoiced
+            SELECT f.sales_order_id, p.ht_centimes, f.ordered, f.basis, f.invoiced, coalesce(rt.q, 0) AS returned
               FROM app.order_line_invoicing(ARRAY(SELECT p.id FROM picked p)) f
               JOIN picked p ON p.id = f.order_line_id
+              LEFT JOIN returned rt ON rt.id = f.order_line_id
           ),
           progress AS (
             SELECT x.sales_order_id,
                    bool_or(greatest(x.basis - x.invoiced, 0) > 0) AS any_left,
-                   bool_and(x.invoiced >= x.ordered) AS all_done,
+                   bool_and(x.invoiced >= greatest(x.ordered - x.returned, 0)) AS all_done,
                    sum(greatest(x.basis - x.invoiced, 0)) AS qty_left,
                    sum(round(x.ht_centimes * greatest(x.basis - x.invoiced, 0) / x.ordered))::bigint AS ht_left
               FROM lines x GROUP BY x.sales_order_id
@@ -321,18 +341,41 @@ export const SALES_ENTRIES = [
               JOIN public.customers c ON c.company_id = o.company_id AND c.id = o.customer_id
              WHERE o.company_id = app.current_company_id() AND o.id = $1
           ),
-          -- 0077: app.order_line_invoicing (basis by the item invoice policy, posted credit notes only).
+          -- 0780: goods returned by posted bons de retour or posted credit notes with return to stock
+          returned AS (
+            SELECT r.id, sum(r.q) AS q
+              FROM (
+                SELECT d.sales_order_line_id AS id, rl.qty_base AS q
+                  FROM public.delivery_return_lines rl
+                  JOIN public.delivery_returns dr ON dr.company_id = rl.company_id AND dr.id = rl.delivery_return_id
+                  JOIN public.delivery_note_lines d ON d.company_id = rl.company_id AND d.id = rl.delivery_note_line_id
+                  JOIN public.sales_order_lines sol ON sol.company_id = d.company_id AND sol.id = d.sales_order_line_id
+                  JOIN o ON o.id = sol.sales_order_id
+                 WHERE rl.company_id = app.current_company_id() AND dr.status = 'posted'
+                UNION ALL
+                SELECT x.sales_order_line_id AS id, coalesce(x.qty_base, x.qty) AS q
+                  FROM public.invoice_lines x
+                  JOIN public.invoices i ON i.company_id = x.company_id AND i.id = x.invoice_id
+                  JOIN public.sales_order_lines sol ON sol.company_id = x.company_id AND sol.id = x.sales_order_line_id
+                  JOIN o ON o.id = sol.sales_order_id
+                 WHERE x.company_id = app.current_company_id()
+                   AND i.kind = 'credit_note' AND i.status = 'posted' AND x.return_to IS NOT NULL
+              ) r
+             GROUP BY r.id
+          ),
+          -- 0077 / 0780: app.order_line_invoicing (basis by the item invoice policy, posted credit notes with return lower delivered & basis).
           lines AS (
-            SELECT l.*, f.ordered, f.invoice_policy, f.delivered, f.invoiced, f.basis,
+            SELECT l.*, f.ordered, f.invoice_policy, f.delivered, f.invoiced, f.basis, coalesce(rt.q, 0) AS returned,
                    CASE WHEN l.qty_base IS NULL OR l.qty_base = 0 THEN 1::numeric ELSE l.qty / l.qty_base END AS to_line
               FROM public.sales_order_lines l JOIN o ON o.id = l.sales_order_id
               JOIN app.order_line_invoicing(ARRAY(SELECT x.id FROM public.sales_order_lines x JOIN o ON o.id = x.sales_order_id
                                                    WHERE x.company_id = app.current_company_id())) f ON f.order_line_id = l.id
+              LEFT JOIN returned rt ON rt.id = l.id
              WHERE l.company_id = app.current_company_id()
           ),
           p AS (
             SELECT bool_or(greatest(x.basis - x.invoiced, 0) > 0) AS any_left,
-                   bool_and(x.invoiced >= x.ordered) AS all_done,
+                   bool_and(x.invoiced >= greatest(x.ordered - x.returned, 0)) AS all_done,
                    coalesce(sum(greatest(x.basis - x.invoiced, 0)), 0) AS qty_left,
                    coalesce(sum(round(x.ht_centimes * greatest(x.basis - x.invoiced, 0) / x.ordered)), 0)::bigint AS ht_left
               FROM lines x
@@ -371,7 +414,8 @@ export const SALES_ENTRIES = [
                                       'deliveredLineQty', round(l.delivered * l.to_line, 3)::numeric(14,3)::text,
                                       'invoicedLineQty', round(l.invoiced * l.to_line, 3)::numeric(14,3)::text,
                                       'toInvoiceLineQty',
-                                        round(greatest(l.basis - l.invoiced, 0) * l.to_line, 3)::numeric(14,3)::text)
+                                        round(greatest(l.basis - l.invoiced, 0) * l.to_line, 3)::numeric(14,3)::text,
+                                      'returnedLineQty', round(l.returned * l.to_line, 3)::numeric(14,3)::text)
                                     ORDER BY l.position)
                                FROM lines l), '[]'::json),
                            'deliveries', coalesce((
@@ -453,6 +497,12 @@ export const SALES_ENTRIES = [
     map: (rows) => ({ checkId: str(col(rows, 'check_id')) }),
   }),
   // 0654: the missing legal mentions as rule keys (seller.* / buyer.* / document.*), sales.view inside.
+  registerOp(invoicesMissingChecks, {
+    sql: `SELECT app.invoice_missing_checks($1) AS checks`,
+    params: (i) => [i.invoiceId],
+    guard: { permission: 'sales.view' },
+    map: (rows) => col(rows, 'checks') as never,
+  }),
   registerOp(invoicesMissingMentions, {
     sql: `SELECT to_json(app.invoice_missing_mentions($1)) AS missing`,
     params: (i) => [i.invoiceId],

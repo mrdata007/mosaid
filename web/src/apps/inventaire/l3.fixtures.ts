@@ -67,6 +67,8 @@ export interface L3Options {
   costs?: boolean;
   /** 0741: the company's cost basis (a 'ttc' company: every import cost is to be checked). */
   basis?: 'ht' | 'ttc';
+  /** C6: simulate a company whose products have no categories (Category filter is hidden). */
+  noCategories?: boolean;
 }
 
 /** A count sheet on the main depot with 30 lines (a phone count), and the L3 ops. */
@@ -205,15 +207,26 @@ export function l3Server(opts: L3Options = {}) {
     } },
     { op: stockCountsAreaOptions, answer: (input) => {
       const a = (input as OpInput<typeof stockCountsAreaOptions>).area;
-      const cats = [...new Set(IMPORTED_ITEMS.map((x) => x.category))].sort().map((c) => ({ value: c, count: IMPORTED_ITEMS.filter((x) => x.category === c).length }));
+      const cats = opts.noCategories ? [] : [...new Set(IMPORTED_ITEMS.map((x) => x.category))].sort().map((c) => ({ value: c, count: IMPORTED_ITEMS.filter((x) => x.category === c).length }));
       return data({ matching: a ? inArea(a).length : null, categories: cats });
     } },
     { op: stockCountsStart, answer: (input) => {
       const i = input as OpInput<typeof stockCountsStart>;
       if (events.has(i.clientEventId)) return data(events.get(i.clientEventId));
-      if ([...sheets.values()].some((s) => s.locationId === i.locationId && s.status === 'draft')) return fail(409, 'invalid_transition');
+      const drafts = [...sheets.values()].filter((s) => s.locationId === i.locationId && s.status === 'draft');
       const items = i.area ? inArea(i.area).map((x) => x.id) : i.itemIds ?? INV_ITEMS.map((x) => x.id as string).filter((x) => lvl(x, i.locationId) > 0);
       if (i.area && items.length === 0) return fail(400, 'empty_document');
+      const isAll = !i.itemIds && !i.area;
+      if (isAll && drafts.length > 0) return fail(409, 'invalid_transition');
+      if (!isAll) {
+        if (drafts.some((s) => s.scope === 'all')) return fail(409, 'invalid_transition');
+        const set = new Set(items);
+        const overlap = drafts.find((s) => s.lines.some((l) => set.has(l.itemId)));
+        if (overlap) {
+          const detail = overlap.area ? [overlap.area.category, overlap.area.codePrefix ? `${overlap.area.codePrefix}…` : null, overlap.area.search].filter(Boolean).join(' · ') : (overlap.note ?? overlap.startedByName ?? '');
+          return { status: 409, body: { code: 'stock_count_overlap', detail } };
+        }
+      }
       const s = sheet(i.locationId, items.map((x) => line(x, lvl(x, i.locationId))));
       s.scope = i.itemIds || i.area ? 'chosen' : 'all';
       s.area = i.area ?? null;

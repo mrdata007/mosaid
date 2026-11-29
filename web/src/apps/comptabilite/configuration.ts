@@ -125,7 +125,7 @@ export const PARAMETRES: SettingsDef = {
     { id: 'vendorPayments', labelKey: s('sections.vendorPayments'), boxes: [stub('cheques')] },
   ],
   live: {
-    needs: [],
+    needs: ['company.edit'],
     useValues() {
       const { t } = useTranslation('compta');
       const q = useOp(meCompany, {});

@@ -33,6 +33,8 @@ export const STOCK_NOTHING_WRITTEN: readonly string[] = [
   'supplier_return_link_invalid',
   // 0732: receipts.post beyond the order without the yes (raised before post_receipt, the event rolled back)
   'over_receipt_unconfirmed',
+  // 0775: zone count overlaps another open count on the same store (raised before insert)
+  'stock_count_overlap',
 ];
 
 /** One word for a failure: network (or a 5xx), pin (cancelled / wrong PIN), forbidden (403), else the API code. */
@@ -102,6 +104,7 @@ export const STOCK_CODES = [
   'first_count_costs_unchecked',
   'first_count_costs_basis_changed',
   'first_count_value_too_large',
+  'stock_count_overlap',
   'over_receipt_unconfirmed',
 ] as const;
 export type StockCode = (typeof STOCK_CODES)[number] | 'other';

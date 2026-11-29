@@ -19,6 +19,7 @@ import { INVOICE_PATH, listWith, NEEDS, ORDER_PATH, PROJECT_LIST_PATH, QUOTE_PAT
 export type Customer = NonNullable<OpOutput<typeof customersGet>>;
 
 export interface CustomerDraft {
+  isNew?: boolean;
   kind: 'company' | 'individual';
   name: string;
   legalName: string;
@@ -37,6 +38,7 @@ const NO_ID = '00000000-0000-4000-8000-000000000000';
 
 function toDraft(rec: Customer | null): CustomerDraft {
   return {
+    isNew: rec === null,
     kind: rec && !rec.isCompany ? 'individual' : 'company',
     name: rec?.name ?? '',
     legalName: rec?.legalName ?? '',
@@ -89,15 +91,17 @@ export function legalIdErrors(d: CustomerDraft, rec: SavedLegalIds | null = null
   return e;
 }
 
-/** customers.create input from a new draft: the name, and only the legal / contact keys that were filled. */
+/** customers.create input from a new draft: the name, and only the legal / contact keys that were filled (D5: company legalName defaults to name). */
 export function createInput(d: CustomerDraft) {
+  const name = d.name.trim();
   const legal: Record<string, string | number | boolean | null> = { isCompany: d.kind === 'company' };
   for (const k of [...LEGAL, 'phone'] as const) {
     const v = d[k].trim();
     if (v !== '') legal[k] = v;
   }
+  if (d.kind === 'company' && !legal.legalName && name !== '') legal.legalName = name;
   if (d.paymentTermsDays.trim() !== '') legal.paymentTermsDays = Number(d.paymentTermsDays.trim());
-  return { name: d.name.trim(), legal };
+  return { name, legal };
 }
 
 /** The Checker line above the sheet: waiting / rejected say so; approved and "never checked" say nothing. */
@@ -131,7 +135,10 @@ export function changedFields(d: CustomerDraft, rec: Customer) {
   const out: Record<string, string | number | boolean | null> = {};
   if (d.name.trim() !== before.name) out.name = d.name.trim();
   if (d.kind !== before.kind) out.isCompany = d.kind === 'company';
-  for (const k of [...LEGAL, 'phone'] as const) if ((text(d[k]) ?? '') !== (text(before[k]) ?? '')) out[k] = text(d[k]);
+  for (const k of [...LEGAL, 'phone'] as const) {
+    const next = text(d[k]);
+    if ((next ?? '') !== (text(before[k]) ?? '')) out[k] = next;
+  }
   if (d.paymentTermsDays.trim() !== before.paymentTermsDays) out.paymentTermsDays = days(d.paymentTermsDays);
   return out;
 }
@@ -206,8 +213,31 @@ export const CLIENT_FORM: FormDef<Customer, CustomerDraft> = {
     const hold: FormAction<Customer> = { id: 'creditHold', labelKey: 'ventes:credit.hold.hold', labelAs: CustomerHoldLabel, needs: ['credit.manage'], dialog: CustomerHoldAction };
     return [archive, hold, stub('duplicate'), stub('delete')];
   },
-  topRadio: { id: 'kind', labelKey: 'ventes:clientForm.kind', widget: 'selection', get: (d) => d.kind, set: (d, v) => ({ ...d, kind: v === 'individual' ? 'individual' : 'company' }), useOptions: kindOptions },
-  titleField: { id: 'name', labelKey: 'ventes:clientForm.name', widget: 'char', required: true, placeholderKey: 'ventes:clientForm.namePlaceholder', get: (d) => d.name, set: (d, v) => ({ ...d, name: String(v) }) },
+  topRadio: {
+    id: 'kind',
+    labelKey: 'ventes:clientForm.kind',
+    widget: 'selection',
+    get: (d) => d.kind,
+    set: (d, v) => {
+      const kind = v === 'individual' ? 'individual' : 'company';
+      const fillLegal = Boolean(d.isNew) && kind === 'company' && d.legalName.trim() === '' && d.name.trim() !== '';
+      return { ...d, kind, ...(fillLegal ? { legalName: d.name.trim() } : {}) };
+    },
+    useOptions: kindOptions,
+  },
+  titleField: {
+    id: 'name',
+    labelKey: 'ventes:clientForm.name',
+    widget: 'char',
+    required: true,
+    placeholderKey: 'ventes:clientForm.namePlaceholder',
+    get: (d) => d.name,
+    set: (d, v) => {
+      const name = String(v);
+      const syncLegal = Boolean(d.isNew) && d.kind === 'company' && (d.legalName.trim() === '' || d.legalName === d.name);
+      return { ...d, name, ...(syncLegal ? { legalName: name } : {}) };
+    },
+  },
   picture: (d) => (d.kind === 'company' ? 'company' : 'person'),
   left: [
     char('address', 'ventes:clientForm.address'),

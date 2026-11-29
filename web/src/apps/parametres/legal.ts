@@ -70,6 +70,7 @@ export function toLegalDraft(l: CompanyLegal | null): LegalDraft {
 
 export type LegalProblem =
   | { key: 'digits'; min: number; max: number }
+  | { key: 'iceRepeated' }
   | { key: 'cityRequired' }
   | { key: 'capital' }
   | { key: 'phone' }
@@ -87,7 +88,10 @@ export function legalProblem(d: LegalDraft, field: keyof LegalDraft): LegalProbl
   if (v === '') return null;
   if (field in DIGITS) {
     const [min, max] = DIGITS[field as keyof typeof DIGITS];
-    return new RegExp(`^[0-9]{${min},${max}}$`).test(digitsOf(field, v)) && v.length <= 40 ? null : { key: 'digits', min, max };
+    const digits = digitsOf(field, v);
+    if (!(new RegExp(`^[0-9]{${min},${max}}$`).test(digits) && v.length <= 40)) return { key: 'digits', min, max };
+    if (field === 'ice' && /^([0-9])\1{14}$/.test(digits)) return { key: 'iceRepeated' };
+    return null;
   }
   if (field in MAX_TEXT) {
     const max = MAX_TEXT[field as keyof typeof MAX_TEXT];
