@@ -274,6 +274,8 @@ export const ordersGet = defineOp({
         deliveredLineQty: Decimal.nullable(),
         invoicedLineQty: Decimal,
         toInvoiceLineQty: Decimal,
+        /** Posted returns (delivery returns + credit notes with return to stock) in the line unit; returned goods are not re-delivered on the same line. */
+        returnedLineQty: Decimal.optional(),
       }),
     ),
     deliveries: z.array(z.strictObject({ id: Id, displayNumber: z.string().nullable(), status: z.enum(['draft', 'posted', 'cancelled']) })),
@@ -339,6 +341,28 @@ export const invoicesRequestCheck = defineOp({
   name: 'invoices.request_check',
   input: z.strictObject({ invoiceId: Id }),
   output: z.strictObject({ checkId: Id }),
+});
+
+const CheckState = z.enum(['none', 'waiting', 'approved', 'rejected', 'superseded']);
+
+/**
+ * sales.view (0773). Which of the three pre-posting checks (company_legal, customer, first invoice)
+ * are still missing for a draft invoice, with each check's current status so the UI can explain
+ * and request the exact missing one(s).
+ */
+export const invoicesMissingChecks = defineOp({
+  name: 'invoices.missing_checks',
+  input: z.strictObject({ invoiceId: Id }),
+  output: z.strictObject({
+    companyLegal: z.boolean(),
+    companyLegalStatus: CheckState,
+    customer: z.boolean(),
+    customerStatus: CheckState,
+    firstInvoice: z.boolean(),
+    firstInvoiceStatus: CheckState,
+    companyId: Id,
+    customerId: Id,
+  }),
 });
 
 /**
@@ -429,6 +453,7 @@ export const SALES_OPS = [
   invoicesCreate,
   invoicesUpdate,
   invoicesRequestCheck,
+  invoicesMissingChecks,
   invoicesMissingMentions,
   invoicesPost,
 ] as const;

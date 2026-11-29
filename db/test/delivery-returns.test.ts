@@ -182,6 +182,48 @@ describe('refusals', () => {
     expect(part).toBeTruthy();
   });
 
+  it('issue #93: multi-BL on same order line refuses return on invoiced DN-1, allows return + invoicing of un-invoiced DN-2', async () => {
+    await setPolicy(c.chair, 'delivery');
+    const o = await order(100);
+    const dn1 = await deliver(o, 50);
+    const inv1 = await fromNotes([dn1.dn]); // draft invoice linked to DN-1
+    const dn2 = await deliver(o, 50); // un-invoiced second BL on same order line
+
+    // Returning against DN-1 while INV-1 is draft -> return_invoiced
+    const brDraftInv = await createBr(dn1.dn, [{ delivery_note_line_id: dn1.dnl, qty: 20 }]);
+    await expect(postBr(brDraftInv)).rejects.toThrow('return_invoiced');
+    expect(await brMoves(brDraftInv)).toEqual([]);
+
+    // Post INV-1: returning against DN-1 STILL -> return_invoiced (must not deadlock DN-2 invoicing)
+    await postInvoice(inv1);
+    await expect(postBr(brDraftInv)).rejects.toThrow('return_invoiced');
+    expect(await brMoves(brDraftInv)).toEqual([]);
+    expect((await admin<{ s: string }>('SELECT status::text AS s FROM delivery_returns WHERE id = $1', [brDraftInv]))[0]!.s).toBe('draft');
+    await t.asUser(c.as('ventes'), (q) => q('SELECT app.cancel_delivery_return($1)', [brDraftInv]));
+
+    // Un-invoiced DN-2 can still be returned normally
+    await returnNow(dn2, 20);
+    expect(await figures(o.line)).toEqual({ delivered: '80.000', invoiced: '50.000', basis: '80.000', to_invoice: '30.000' });
+    expect(await notesToInvoice([dn1.dn, dn2.dn])).toEqual([dn2.dn]);
+
+    // And DN-2 remains invoiceable for its remaining 30 (no over_invoiced deadlock)
+    const inv2 = await fromNotes([dn2.dn]);
+    const inv2Lines = await admin<{ qty: string; qty_base: string }>('SELECT qty::text, qty_base::text FROM invoice_lines WHERE invoice_id = $1', [inv2]);
+    expect(inv2Lines).toEqual([{ qty: '30.000', qty_base: '30.000' }]);
+    expect(await figures(o.line)).toEqual({ delivered: '80.000', invoiced: '80.000', basis: '80.000', to_invoice: '0.000' });
+
+    // Cancelling a draft invoice on DN-1 re-allows returning DN-1
+    const o2 = await order(10);
+    const d1 = await deliver(o2, 5);
+    const draftInv = await fromNotes([d1.dn]);
+    await deliver(o2, 5);
+    const brBlocked = await createBr(d1.dn, [{ delivery_note_line_id: d1.dnl, qty: 2 }]);
+    await expect(postBr(brBlocked)).rejects.toThrow('return_invoiced');
+    await t.asUser(c.as('ventes'), (q) => q('SELECT app.cancel_draft_invoice($1)', [draftInv]));
+    await postBr(brBlocked);
+    expect(await figures(o2.line)).toMatchObject({ delivered: '8.000', invoiced: '0.000', to_invoice: '8.000' });
+  });
+
   it('over-return: above the note line at create, two returns together above it at post', async () => {
     const d = await deliver(null, 5);
     await expect(createBr(d.dn, [{ delivery_note_line_id: d.dnl, qty: 6 }])).rejects.toThrow('over_returned');

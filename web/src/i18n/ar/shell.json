@@ -129,5 +129,9 @@
     "dismiss": "فهمت",
     "notActivated": "{{name}}: لم يفعّل المالك حسابه بعد.",
     "notActivatedHelp": "سيسلّمه Mosaid بطاقة الولوج الخاصة به بعد الاتصال به على رقمه."
+  },
+  "assistant": {
+    "open": "فتح مساعد Mosaid",
+    "unread": "تحديث جديد لحالة وثيقة في مساعد Mosaid"
   }
 }

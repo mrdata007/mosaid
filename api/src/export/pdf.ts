@@ -89,6 +89,18 @@ export async function reportPdf(report: Report, name: ReportName, lang: Lang, st
       columns.map((c) => display(c.get(row, lang), c.type)),
       true,
     );
+  if (report.notes?.length) {
+    y += 6;
+    for (const note of report.notes) {
+      doc.font('Helvetica').fontSize(8);
+      const h = heightOf(doc, note, { width, align });
+      if (y + h + 3 > bottom) {
+        doc.addPage();
+        header();
+      }
+      line(note, 8);
+    }
+  }
   const { count } = doc.bufferedPageRange();
   for (let n = 0; n < count; n++) {
     doc.switchToPage(n);

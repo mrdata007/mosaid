@@ -176,7 +176,7 @@ export function fixtureTransport(entries: readonly FixtureEntry[], routes: Route
 
 // ---- items.pick / items.names from an items.list fixture (W3-C) --------------------------------------------
 
-type ListItem = { id: string; code: string; name: string; baseUnitId: string; active: boolean };
+type ListItem = { id: string; code: string; name: string; baseUnitId: string; active: boolean; tracksBatches?: boolean };
 type Queues = ReadonlyMap<string, FixtureEntry[]>;
 
 /** The answer the op's latest fixture gives (the one that repeats), without using up a queued one. */
@@ -222,6 +222,6 @@ function derivedItemsAnswer(queues: Queues, name: string, body: unknown): Answer
     .filter((r) => r.active && searchMatch(`${r.code} ${r.name}`, text))
     .sort(order)
     .slice(0, limit)
-    .map((r) => ({ id: r.id, code: r.code, name: r.name, baseUnitId: r.baseUnitId, packaging: packaging(r) }));
+    .map((r) => ({ id: r.id, code: r.code, name: r.name, baseUnitId: r.baseUnitId, tracksBatches: r.tracksBatches === true, packaging: packaging(r) }));
   return { status: 200, body: { data: hits } };
 }

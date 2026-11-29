@@ -29,10 +29,10 @@ async function count(c: UserCtx, table: string): Promise<number> {
 }
 
 describe('tenancy isolation', () => {
-  it("A's owner sees only A: 1 company, 14 memberships (one per seeded role, 0079 chef_chantier), 1 device", async () => {
+  it("A's owner sees only A: 1 company, 15 memberships (one per seeded role, 0771 comptable_lecture), 1 device", async () => {
     const owner = ctx(A, 'owner');
     expect(await count(owner, 'companies')).toBe(1);
-    expect(await count(owner, 'memberships')).toBe(14);
+    expect(await count(owner, 'memberships')).toBe(15);
     expect(await count(owner, 'enrolled_devices')).toBe(1);
     const rows = await t.asUser(owner, (q) => q<{ id: string; c: string | null }>('SELECT id::text, app.current_company_id()::text AS c FROM companies'));
     expect(rows).toEqual([{ id: A.companyId, c: A.companyId }]);

@@ -81,7 +81,8 @@ export const DOCUMENTS_INTERNAL_ENTRIES = [
           SELECT g.ok IS NULL AS checked,
                  (SELECT c.name FROM public.companies c WHERE c.id = app.current_company_id()) AS company_name,
                  (SELECT jsonb_build_object('legal_name', d.legal_name, 'legal_form', d.legal_form, 'capital', d.capital_text, 'ice', d.ice,
-                                            'if', d.tax_id, 'rc', d.trade_register, 'patente', d.professional_tax, 'cnss', d.cnss_number,
+                                            'if', d.tax_id, 'rc', d.trade_register, 'trade_register_city', d.trade_register_city,
+                                            'patente', d.professional_tax, 'cnss', d.cnss_number,
                                             'address', d.address, 'city', d.city, 'phone', d.phone, 'email', d.email)
                     FROM public.company_legal_details d WHERE d.company_id = app.current_company_id()) AS seller,
                  (SELECT jsonb_build_object('name', x.name, 'legal_name', x.legal_name, 'ice', x.ice, 'if', x.tax_id,
@@ -111,7 +112,8 @@ export const DOCUMENTS_INTERNAL_ENTRIES = [
           SELECT g.ok IS NULL AS checked,
                  (SELECT c.name FROM public.companies c WHERE c.id = app.current_company_id()) AS company_name,
                  (SELECT jsonb_build_object('legal_name', d.legal_name, 'legal_form', d.legal_form, 'capital', d.capital_text, 'ice', d.ice,
-                                            'if', d.tax_id, 'rc', d.trade_register, 'patente', d.professional_tax, 'cnss', d.cnss_number,
+                                            'if', d.tax_id, 'rc', d.trade_register, 'trade_register_city', d.trade_register_city,
+                                            'patente', d.professional_tax, 'cnss', d.cnss_number,
                                             'address', d.address, 'city', d.city, 'phone', d.phone, 'email', d.email)
                     FROM public.company_legal_details d WHERE d.company_id = app.current_company_id()) AS company,
                  (SELECT jsonb_build_object('name', x.name, 'legal_name', x.legal_name, 'ice', x.ice, 'if', x.tax_id,
@@ -151,7 +153,8 @@ export const DOCUMENTS_INTERNAL_ENTRIES = [
           SELECT (SELECT g.ok FROM g) IS NULL AS checked,
                  (SELECT c.name FROM public.companies c WHERE c.id = app.current_company_id()) AS company_name,
                  (SELECT jsonb_build_object('legal_name', d.legal_name, 'legal_form', d.legal_form, 'capital', d.capital_text, 'ice', d.ice,
-                                            'if', d.tax_id, 'rc', d.trade_register, 'patente', d.professional_tax, 'cnss', d.cnss_number,
+                                            'if', d.tax_id, 'rc', d.trade_register, 'trade_register_city', d.trade_register_city,
+                                            'patente', d.professional_tax, 'cnss', d.cnss_number,
                                             'address', d.address, 'city', d.city, 'phone', d.phone, 'email', d.email)
                     FROM public.company_legal_details d WHERE d.company_id = app.current_company_id()) AS company,
                  (SELECT jsonb_build_object('reference', t.reference, 'object', t.object, 'buyerName', t.buyer_name, 'stage', t.stage,

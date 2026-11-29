@@ -455,4 +455,15 @@ describe('M-PT-12 État du mois', () => {
     expect(await screen.findByText('Aucun jour validé ce mois')).toBeInTheDocument();
     expect(PEOPLE.me.name).toBe('Samir Démo');
   });
+
+  it('without employees.view: hides CIN and CNSS columns, never shows false "Sans n° CNSS" on registered workers, keeps accurate banner (#94)', async () => {
+    renderAt('/a/pointage/mois', { permissions: ['attendance.approve', 'sites.view'], server: { employeesView: false } });
+    const table = await screen.findByRole('table');
+    expect(within(table).queryByRole('columnheader', { name: 'CIN' })).toBeNull();
+    expect(within(table).queryByRole('columnheader', { name: 'N° CNSS' })).toBeNull();
+    const ahmed = within(table).getByText('Ahmed Benali').closest('tr') as HTMLElement;
+    expect(ahmed).not.toHaveTextContent('Sans n° CNSS');
+    expect(document.body.textContent).not.toMatch(/BE123456|1234567/);
+    expect(screen.getByText(/2 ouvriers ont travaillé sans n° CNSS : Brahim Ouali, Rachid Fassi./)).toBeInTheDocument();
+  });
 });

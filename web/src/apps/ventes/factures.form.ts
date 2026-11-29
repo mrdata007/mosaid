@@ -17,11 +17,13 @@
 // (openCentimes, paymentState, overdueDays) are null without payments.view: then nothing is drawn, never 0.
 import { SaleFiscalDialog } from '../comptabilite/fiscal-operation';
 import { createElement } from 'react';
-import { creditNotesPost, invoicesCancelDraft, invoicesGet, invoicesPost, invoicesRequestCheck, invoicesUpdate, type OpOutput } from '@erp/contract';
+import { creditNotesPost, customersGet, invoicesCancelDraft, invoicesGet, invoicesPost, invoicesRequestCheck, invoicesUpdate, type OpOutput } from '@erp/contract';
 import { itemPickSource } from '../items-pick';
 import { useOp } from '../../api/query';
 import { i18n } from '../../i18n';
 import { formatNumber2 } from '../../i18n/format';
+import { grants } from '../permissions';
+import { usePermissions } from '../../shell/context';
 import { moneyInput, parseMoney, parseQty, qtyInput } from '../../views/form/parse';
 import type { FormAction, FormDef, Many2OneSource, Option, SmartButton } from '../../views/form/types';
 import { INVOICE_PATH, NEEDS, ORDER_PATH, PAYMENT_PATH, paymentsButton, recordPath } from './links';
@@ -30,10 +32,11 @@ import type { LabelKey } from '../registry';
 import { useCustomerBlock, useItemName, useSalesVatLineOptions, useSalesVatOptions, useUnitOptions } from './devis.form';
 import { salesVatNotice, withVatNotice } from './vat2026';
 import { MissingMentionsDetail } from './mentions';
+import { MissingChecksDetail } from './checks';
 import { CreditNoteDialog } from './factures.avoir';
 import { HistoricInvoiceExemptionDialog, InvoiceExemptionDialog, LegacyVatReviewNotice } from './factures.exemption';
 import { datesInvalid, descriptionAfterItemChange, editableInvoice, linesInput, priceDotAmbiguous, textChanged, typedLinesOf, updateInput, type TypedLine } from './factures.draft';
-import { InvoicePaymentDialog, InvoiceReleaseDialog } from '../comptabilite/money';
+import { InvoicePaymentDialog, InvoiceReleaseDialog, todayIso } from '../comptabilite/money';
 import { netOf, percentText } from './wholesale/pricing';
 
 export type Invoice = NonNullable<OpOutput<typeof invoicesGet>>;
@@ -128,6 +131,36 @@ const shownPrice = (l: InvoiceLine) => {
   return c === null ? l.price : formatNumber2(c / 100);
 };
 
+const NO_ID = '00000000-0000-4000-8000-000000000000';
+
+/** Add integer calendar days to an ISO date (YYYY-MM-DD) in UTC (no DST drift). */
+export function addIsoDays(iso: string, days: number): string {
+  const d = new Date(`${iso}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + days);
+  return d.toISOString().slice(0, 10);
+}
+
+/** D5: display-only date preview on a draft when a date is blank (resolved at posting without changing posting behaviour). */
+export function draftDateHint(date: string | null): string | null {
+  if (!date) return null;
+  return i18n.t('factureForm.dateOnPost', { ns: 'ventes', date: formatDateValue(date) });
+}
+
+function useDraftInvoiceDateHint(d: InvoiceDraft, r: Invoice | null): string | null {
+  if (!r || r.status !== 'draft' || d.invoiceDate) return null;
+  return draftDateHint(todayIso());
+}
+
+function useDraftDueDateHint(d: InvoiceDraft, r: Invoice | null): string | null {
+  const granted = usePermissions();
+  const canReadCustomer = r !== null && r.status === 'draft' && r.kind === 'invoice' && !d.dueDate && grants(granted, ['partners.view']);
+  const cust = useOp(customersGet, { customerId: r?.customerId ?? NO_ID }, { enabled: canReadCustomer });
+  if (!canReadCustomer) return null;
+  const terms = cust.data?.paymentTermsDays ?? null;
+  if (terms === null) return null;
+  return draftDateHint(addIsoDays(d.invoiceDate ?? todayIso(), terms));
+}
+
 /** Under the lines: which lines kept a description typed for their old item (said to everyone, touch and keyboard too). */
 export function KeptDescriptionNote({ draft }: { draft: InvoiceDraft }) {
   const rows = draft.lines.flatMap((l, i) => (l.descriptionKept ? [i + 1] : []));
@@ -204,7 +237,7 @@ export const postAction: FormAction<Invoice> = a('post', {
   reloadOnDecided: true,
   errorDialogs: {
     not_live: { titleKey: k('notLive.title'), bodyKey: k('notLive.body') },
-    check_required: { titleKey: k('checkRequired.title'), bodyKey: k('checkRequired.body'), follow: requestCheckAction },
+    check_required: { titleKey: k('checkRequired.title'), bodyKey: k('checkRequired.intro'), detail: MissingChecksDetail },
     // EPI-002: which mention is missing and whose (our company, the customer, the invoice), read from the database
     missing_mentions: { titleKey: 'ventes:mentions.title', bodyKey: 'ventes:mentions.body', detail: MissingMentionsDetail },
     vat_exemption_required: {
@@ -409,7 +442,15 @@ export const FACTURE_FORM: FormDef<Invoice, InvoiceDraft, InvoiceLine> = {
   ],
   right: [
     // editable on a draft (left empty: the posting day is used); invoices.update sends it only when changed
-    { id: 'invoiceDate', labelKey: k('invoiceDate'), widget: 'date', get: (d) => d.invoiceDate, set: (d, v) => ({ ...d, invoiceDate: (v as string | null) ?? null }) },
+    {
+      id: 'invoiceDate',
+      labelKey: k('invoiceDate'),
+      widget: 'date',
+      get: (d) => d.invoiceDate,
+      set: (d, v) => ({ ...d, invoiceDate: (v as string | null) ?? null }),
+      useHint: useDraftInvoiceDateHint,
+      hintStyle: 'note',
+    },
     { id: 'paymentRef', labelKey: k('paymentRef'), widget: 'char', get: () => null, stub: true },
     // FIN-05.2 (CGI art. 145): the corrected invoice's number and date, on the credit note (and its PDF)
     {
@@ -420,7 +461,15 @@ export const FACTURE_FORM: FormDef<Invoice, InvoiceDraft, InvoiceLine> = {
       readOnly: () => true,
       hidden: (r) => r === null || !r.corrects,
     },
-    { id: 'dueDate', labelKey: k('dueDate'), widget: 'date', get: (d) => d.dueDate, set: (d, v) => ({ ...d, dueDate: (v as string | null) ?? null }) },
+    {
+      id: 'dueDate',
+      labelKey: k('dueDate'),
+      widget: 'date',
+      get: (d) => d.dueDate,
+      set: (d, v) => ({ ...d, dueDate: (v as string | null) ?? null }),
+      useHint: useDraftDueDateHint,
+      hintStyle: 'note',
+    },
     { id: 'journal', labelKey: k('journal'), widget: 'many2one', get: () => null, stub: true },
     // null without payments.view (or on a draft): not drawn
     { id: 'amountDue', labelKey: k('amountDue'), widget: 'money', get: (_d, r) => r?.openCentimes ?? null, readOnly: () => true, hidden: (r) => r === null || r.status !== 'posted' || r.openCentimes === null },

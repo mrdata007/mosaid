@@ -267,6 +267,8 @@ export interface InventaireOptions {
   invoicedNotes?: string[];
   /** W3-D (GA-08): open confirmed PO quantities by itemId for stock.reorder. */
   onOrder?: Record<string, number>;
+  /** C4: value in damaged / scrap stores (shown as "dont au rebut : X DH" when > 0). */
+  damagedValueCentimes?: number;
 }
 
 export function inventaireServer(opts: InventaireOptions = {}) {
@@ -559,8 +561,13 @@ export function inventaireServer(opts: InventaireOptions = {}) {
       const mine = moves.filter((m) => m.itemId === it.id);
       return { ...stockRow(it), movesIn: mine.filter((m) => Number(m.qtyBase) > 0).length, movesOut: mine.filter((m) => Number(m.qtyBase) < 0).length, qtySold: null };
     }),
-    // 0741: the Inventaire header: 3 of the 4 demo items counted on a posted sheet, the value with stock_value.view
-    fixture(stockFirstCountProgress, () => ({ countedItems: 3, totalItems: INV_ITEMS.length, valueCentimes: opts.valueView ? INV_ITEMS.map(stockRow).reduce((a, r) => a + (r.valueCentimes ?? 0), 0) : null })),
+    // 0741 / 0777: the Inventaire header: 3 of the 4 demo items counted on a posted sheet, usable & damaged values with stock_value.view
+    fixture(stockFirstCountProgress, () => ({
+      countedItems: 3,
+      totalItems: INV_ITEMS.length,
+      valueCentimes: opts.valueView ? INV_ITEMS.map(stockRow).reduce((a, r) => a + (r.valueCentimes ?? 0), 0) : null,
+      damagedValueCentimes: opts.valueView ? (opts.damagedValueCentimes ?? 0) : null,
+    })),
     fixture(stockReorder, () =>
       INV_ITEMS.map(stockRow)
         .filter((r) => r.belowMin)

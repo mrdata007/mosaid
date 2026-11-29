@@ -13,6 +13,7 @@ import { FakeDocReader } from './inbox/reader.js';
 import { startInboxWorker } from './inbox/worker.js';
 import { buildServer } from './server.js';
 import { reportServerFlagsSafely, serverFlagsOf } from './server-flags.js';
+import { fakeTextChatClient, realGeminiTextChatClient } from './text-chat/client.js';
 import { fakeLiveClient, realLiveClient } from './voice-chat/live.js';
 
 let config: Config;
@@ -54,7 +55,22 @@ const recoverySender = httpRecoverySender(config.recovery ?? { sms: null, email:
 const voiceChat = config.voiceChat ?? 'off';
 const liveClient = voiceChat === 'gemini' && config.geminiApiKey ? realLiveClient(config.geminiApiKey) : voiceChat === 'fake' ? fakeLiveClient() : null;
 console.log(`voice_chat: ${liveClient ? voiceChat : 'off'}`);
-const app = buildServer({ db, config: liveClient ? config : { ...config, voiceChat: 'off' }, aiClient, recoverySender, liveClient });
+// Mosaid IA text chat (0850): reuses GEMINI_API_KEY; fake refused in production (config.ts).
+const textChat = config.textChat ?? 'off';
+const textChatClient = textChat === 'gemini' && config.geminiApiKey ? realGeminiTextChatClient(config.geminiApiKey) : textChat === 'fake' ? fakeTextChatClient() : null;
+console.log(`text_chat: ${textChatClient ? textChat : 'off'}`);
+const app = buildServer({
+  db,
+  config: {
+    ...config,
+    voiceChat: liveClient ? config.voiceChat : 'off',
+    textChat: textChatClient ? config.textChat : 'off',
+  },
+  aiClient,
+  recoverySender,
+  liveClient,
+  textChatClient,
+});
 // Inbox reader (0115 / 0200): off unless INBOX_READER says otherwise ('off': no worker at all, so no
 // model call); 'fake' is refused in production; 'claude' (paid, per-company budget) needs the key;
 // 'gemini' (0219) = Gemini first, Opus as backup, needs both keys (config.ts). The log says which

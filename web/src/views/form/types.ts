@@ -182,7 +182,7 @@ export interface ErrorDialog<R> {
    * Says more than bodyKey with the record in hand (e.g. W2-A: which legal mention is missing, and whose); drawn under it.
    * `error` = the refusal itself (e.g. 0732: the receipt lines beyond their order it carries).
    */
-  detail?: ComponentType<{ rec: R; error?: unknown }>;
+  detail?: ComponentType<{ rec: R; error?: unknown; onClose?: () => void }>;
   /** The follow-up button (primary unless closePrimary), e.g. "Demander la vérification". */
   follow?: FormAction<R>;
   /** The close button's words instead of "Fermer" (e.g. 0732 "Corriger"). */

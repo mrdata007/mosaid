@@ -84,6 +84,7 @@ describe('legal-id helpers of the partner form', () => {
   it('create / update send RC, city, patente; they are legal keys (Checker)', () => {
     expect(createInput(draft({ tradeRegister: ' 4567 ', tradeRegisterCity: 'Fès', professionalTax: '50123456' })).legal).toEqual({
       isCompany: true,
+      legalName: 'Atlas',
       tradeRegister: '4567',
       tradeRegisterCity: 'Fès',
       professionalTax: '50123456',
