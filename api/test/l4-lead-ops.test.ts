@@ -112,7 +112,7 @@ describe('expenses.list: inclusive range and offset', () => {
   });
 });
 
-type Vat = { lines: { side: string; source: string; vatRateBp: number | null; baseHtCentimes: number; vatCentimes: number }[]; settled: { side: string; vatCentimes: number }[] };
+type Vat = { lines: { side: string; source: string; vatRateBp: number | null; baseHtCentimes: number; vatCentimes: number }[]; settled: { side: string; vatCentimes: number }[]; openingSettled: { side: string; vatCentimes: number }[] };
 
 describe('vat.summary: { year, month } or { from, to }', () => {
   it('a whole month by range = the same month (March and April 2025, an empty month)', async () => {
@@ -124,6 +124,7 @@ describe('vat.summary: { year, month } or { from, to }', () => {
     expect(await data<Vat>('vat.summary', 'admin', { year: 2025, month: 3 })).toEqual({
       lines: [{ side: 'deductible', source: 'expense', vatRateBp: null, baseHtCentimes: 10000 + 5000 + 1000 + 2000, vatCentimes: 3600 }],
       settled: [{ side: 'deductible', vatCentimes: 3600 }],
+      openingSettled: [],
     });
   });
 
@@ -131,8 +132,9 @@ describe('vat.summary: { year, month } or { from, to }', () => {
     expect(await data<Vat>('vat.summary', 'admin', { from: '2025-03-02', to: '2025-03-10' })).toEqual({
       lines: [{ side: 'deductible', source: 'expense', vatRateBp: null, baseHtCentimes: 5000 + 1000, vatCentimes: 1200 }],
       settled: [{ side: 'deductible', vatCentimes: 1200 }],
+      openingSettled: [],
     });
-    expect(await data<Vat>('vat.summary', 'admin', { from: '2025-03-21', to: '2025-04-01' })).toEqual({ lines: [], settled: [] });
+    expect(await data<Vat>('vat.summary', 'admin', { from: '2025-03-21', to: '2025-04-01' })).toEqual({ lines: [], settled: [], openingSettled: [] });
   });
 
   it('refuses a reversed range, mixed shapes and out-of-range years (400); no vat.view -> 403', async () => {

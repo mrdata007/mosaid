@@ -39,6 +39,33 @@ describe('delivery plan (pure)', () => {
     expect(canDeliver({ ...open, lines: [{ ...l1!, itemId: null, deliveredQty: null, deliveredLineQty: null }] })).toBe(false);
     // half delivered: the rest
     expect(deliverableLines({ ...open, lines: [{ ...l2!, deliveredLineQty: '3.000' }] })[0]!.remaining).toBe(5);
+    // F1: deliver 3 of 3, then credit 1 with return (or bon de retour 1) -> net delivered 2, returned 1 -> 0 left to deliver
+    expect(
+      deliverableLines({
+        ...open,
+        lines: [{ ...l1!, qty: '3.000', deliveredLineQty: '2.000', returnedLineQty: '1.000' }],
+      }),
+    ).toEqual([]);
+    expect(
+      canDeliver({
+        ...open,
+        lines: [{ ...l1!, qty: '3.000', deliveredLineQty: '2.000', returnedLineQty: '1.000' }],
+      }),
+    ).toBe(false);
+    // partial delivery (3 of 5) + return 1 -> net delivered 2, returned 1 -> 2 still deliverable (clamped >= 0)
+    expect(
+      deliverableLines({
+        ...open,
+        lines: [{ ...l1!, qty: '5.000', deliveredLineQty: '2.000', returnedLineQty: '1.000' }],
+      })[0]!.remaining,
+    ).toBe(2);
+    // bon de retour + credit note with return exceeding ordered -> clamped at 0
+    expect(
+      canDeliver({
+        ...open,
+        lines: [{ ...l1!, qty: '3.000', deliveredLineQty: '0.000', returnedLineQty: '4.000' }],
+      }),
+    ).toBe(false);
   });
 
   it('names the order line and the unit of each line sent; a blank or 0 skips a line', () => {
@@ -195,5 +222,19 @@ describe('Créer une livraison (dialog)', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Créer le bon de livraison' }));
     await waitFor(() => expect(calls(deliveriesCreate.name)).toHaveLength(1));
     expect(calls(deliveriesCreate.name)[0]).toMatchObject({ locationId: LOC2 });
+  });
+
+  it('F1: after deliver 3 + credit 1 with return (or bon de retour), Créer une livraison is not offered', async () => {
+    const base = demoOrder('open');
+    const returnedOrder = {
+      ...base,
+      lines: [
+        { ...base.lines[0]!, qty: '3.000', orderedQty: '3.000', deliveredQty: '2.000', deliveredLineQty: '2.000', returnedLineQty: '1.000' },
+      ],
+    };
+    const { ordersGet } = await import('@erp/contract');
+    renderOrder(FORM_ORDERS.open, ['sales.view', 'sales.manage'], [fixture(ordersGet, returnedOrder)]);
+    await screen.findByRole('heading', { level: 1, name: 'BC-2026-0087' });
+    expect(screen.queryByRole('button', { name: 'Créer une livraison' })).toBeNull();
   });
 });

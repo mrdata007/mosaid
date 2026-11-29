@@ -165,12 +165,13 @@ export function registerExportRoutes(app: FastifyInstance, deps: Deps) {
           count.rows = data.rows.length;
           if (count.rows > MAX_ROWS) tooLarge();
           if (input.format === 'pdf') return reportPdf(data, input.report, input.lang, stamp);
+          const noteRows = (data.notes ?? []).map((note) => ({ [data.columns[0]!.id]: note }));
           return workbook(
             [
               {
                 name: pick(input.lang, titles[input.report]),
                 columns: data.columns,
-                rows: [...data.rows, ...data.footerRows],
+                rows: [...data.rows, ...data.footerRows, ...noteRows],
                 subtotals: false,
               },
             ],

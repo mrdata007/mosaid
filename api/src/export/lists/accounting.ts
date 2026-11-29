@@ -22,6 +22,11 @@ export const accounting: Record<string, Column[]> = {
     column('dueDate', 'Échéance', 'تاريخ الاستحقاق', 'date'),
     column('reference', 'Référence fournisseur', 'مرجع المورد', 'code', 'supplierRef'),
     choice('file', 'Sans pièce', 'دون وثيقة', 'yesNo', 'withoutFile'),
+    column('ht', 'Montant HT', 'المبلغ دون الضريبة', 'money', (r) =>
+      r.kind === 'opening' || r.totalCentimes == null || r.vatCentimes == null
+        ? null
+        : (BigInt(String(r.totalCentimes)) - BigInt(String(r.vatCentimes))).toString(),
+    ),
     column('vat', 'TVA', 'الضريبة على القيمة المضافة', 'money', 'vatCentimes'),
     column('total', 'Total TTC', 'المجموع مع الضريبة', 'money', 'totalCentimes'),
     column('open', 'Montant dû', 'المبلغ المستحق', 'money', 'openCentimes', ['supplier_payments.view']),

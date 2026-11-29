@@ -439,11 +439,13 @@ export const ACCOUNTING_ENTRIES = [
                                  ORDER BY v.side, v.source, v.vat_rate_bp NULLS LAST)
                     FROM app.vat_summary_range($1::date, $2::date) v) AS lines,
                  (SELECT json_agg(json_build_object('side', s.side, 'vatCentimes', s.vat_centimes) ORDER BY s.side)
-                    FROM app.vat_settled_summary_range($1::date, $2::date) s) AS settled`,
+                    FROM app.vat_settled_summary_range($1::date, $2::date) s) AS settled,
+                 (SELECT json_agg(json_build_object('side', o.side, 'count', o.payment_count, 'totalCentimes', o.total_centimes) ORDER BY o.side)
+                    FROM app.vat_settled_opening_range($1::date, $2::date) o) AS opening_settled`,
     // { year, month } -> its first and last day (0601: the month functions are this same range), { from, to } as sent.
     params: (i) => ('year' in i ? monthDays(i.year, i.month) : [i.from, i.to]),
     guard: { permission: 'vat.view' },
-    map: (rows) => ({ lines: arr(col(rows, 'lines')), settled: arr(col(rows, 'settled')) }) as never,
+    map: (rows) => ({ lines: arr(col(rows, 'lines')), settled: arr(col(rows, 'settled')), openingSettled: arr(col(rows, 'opening_settled')) }) as never,
   }),
 
   registerOp(cashRegisters, {

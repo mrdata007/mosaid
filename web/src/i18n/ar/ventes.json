@@ -883,6 +883,7 @@
     "orderRef": "رقم الطلبية",
     "deliveryRef": "وصل التسليم رقم:",
     "invoiceDate": "تاريخ الفاتورة",
+    "dateOnPost": "يوم {{date}} (عند التأكيد)",
     "paymentRef": "مرجع الأداء",
     "dueDate": "تاريخ الاستحقاق",
     "journal": "اليومية",
