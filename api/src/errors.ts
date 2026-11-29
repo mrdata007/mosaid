@@ -107,6 +107,8 @@ const CONFLICT: readonly DbCode[] = [
   'voice_chat_off',
   'voice_chat_busy',
   'voice_minutes_reached',
+  // 0850 Mosaid IA text chat
+  'text_chat_off',
   // sage-task-1
   'parameter_missing',
   'rate_unverified',

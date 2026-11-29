@@ -306,6 +306,8 @@ export const READ_OPS = new Set([
   'voice.status',
   // Parler à Said (0225)
   'voice_chat.status',
+  // Mosaid IA text chat (0850)
+  'text_chat.status',
   // AI connectors (0098)
   'ai_connectors.settings',
   'ai_connections.list',

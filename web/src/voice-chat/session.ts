@@ -3,6 +3,7 @@
 // then the socket: ticket first, mic frames only after `ready`. Every way out runs `finish` once: mic tracks
 // stopped, playback closed, socket closed. The audio parts and the start call come in as deps (tests fake
 // them; audio.ts has the browser ones).
+import '../i18n/ns/accueil';
 import { MAX_BUFFERED, MicFramer, pcm16ToFloat, resampleLinear, PLAY_RATE, parseServerText, startMessage, STOP_MESSAGE, type ServerMessage } from './protocol';
 import { i18n } from '../i18n';
 import { endReasonMessage, startErrorMessage } from './strings';
@@ -103,7 +104,8 @@ export class VoiceChatSession {
   constructor(
     private readonly deps: SessionDeps,
     private readonly onView: (v: View) => void,
-    private readonly onFinished: () => void = () => {},
+    private readonly onFinished: (message?: string | null) => void = () => {},
+    private readonly onTurnComplete: () => void = () => {},
   ) {}
 
   get active(): boolean {
@@ -237,6 +239,7 @@ export class VoiceChatSession {
         const back = () => {
           this.turnTimer = null;
           if (this.view.phase === 'speaking' || this.view.phase === 'thinking') this.set({ phase: 'listening' });
+          this.onTurnComplete();
         };
         if (left <= 0) back();
         else this.turnTimer = setTimeout(back, left);
@@ -313,6 +316,6 @@ export class VoiceChatSession {
     }
     this.view = { phase: 'idle', secondsLeft: null, weak: false, message };
     this.onView(this.view);
-    this.onFinished();
+    this.onFinished(message);
   }
 }

@@ -683,6 +683,7 @@ export function MonthPage() {
   const client = useApiClient();
   const granted = usePermissions();
   const wages = granted.has('wages.view');
+  const employees = granted.has('employees.view');
   const [params, setParams] = useSearchParams();
   const ym = parseMonth(params.get('m'));
   const current = parseMonth(null);
@@ -726,8 +727,8 @@ export function MonthPage() {
           <thead>
             <tr>
               <th className="o-list__head">{t('col.worker')}</th>
-              <th className="o-list__head">{t('col.cin')}</th>
-              <th className="o-list__head">{t('col.cnss')}</th>
+              {employees && <th className="o-list__head">{t('col.cin')}</th>}
+              {employees && <th className="o-list__head">{t('col.cnss')}</th>}
               <th className="o-list__head o-pt-num">{t('col.days')}</th>
               <th className="o-list__head o-pt-num">{t('col.half')}</th>
               <th className="o-list__head o-pt-num">{t('col.total')}</th>
@@ -745,26 +746,30 @@ export function MonthPage() {
                     <span className="o-pt-muted">{[r.trade, t(`kind.${r.workerKind}`)].filter(Boolean).join(' · ')}</span>
                   </span>
                 </td>
-                <td className="o-list__cell">
-                  {r.idNumber ?? ''}
-                  {r.identityStatus === 'waiting' && (
-                    <span className="o-pt-chip" data-tone="info">
-                      {t('month.identityWaiting')}
-                    </span>
-                  )}
-                  {r.identityStatus === 'rejected' && (
-                    <span className="o-pt-chip" data-tone="danger">
-                      {t('month.identityRejected')}
-                    </span>
-                  )}
-                </td>
-                <td className="o-list__cell">
-                  {r.cnssNumber ?? (
-                    <span className="o-pt-chip" data-tone="danger">
-                      {t('month.noCnss')}
-                    </span>
-                  )}
-                </td>
+                {employees && (
+                  <td className="o-list__cell">
+                    {r.idNumber ?? ''}
+                    {r.identityStatus === 'waiting' && (
+                      <span className="o-pt-chip" data-tone="info">
+                        {t('month.identityWaiting')}
+                      </span>
+                    )}
+                    {r.identityStatus === 'rejected' && (
+                      <span className="o-pt-chip" data-tone="danger">
+                        {t('month.identityRejected')}
+                      </span>
+                    )}
+                  </td>
+                )}
+                {employees && (
+                  <td className="o-list__cell">
+                    {r.cnssNumber ?? (
+                      <span className="o-pt-chip" data-tone="danger">
+                        {t('month.noCnss')}
+                      </span>
+                    )}
+                  </td>
+                )}
                 <td className="o-list__cell o-pt-num">{r.fullDays}</td>
                 <td className="o-list__cell o-pt-num">{r.halfDays}</td>
                 <td className="o-list__cell o-pt-num o-pt-strong">{formatDays(dayTotal(r.fullDays, r.halfDays))}</td>
