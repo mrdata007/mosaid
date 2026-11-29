@@ -18,6 +18,7 @@ export interface ListGroupData {
   count: number;
   htCentimes: number | null;
   ttcCentimes: number | null;
+  openCentimes?: number | null;
 }
 
 export interface ListTableProps<Row> {
@@ -32,7 +33,7 @@ export interface ListTableProps<Row> {
   /** Loads and draws the rows of one open group (the op with groupKey). */
   GroupRows: ((props: { groupKey: string | null; render: (rows: Row[]) => ReactNode }) => ReactNode) | null;
   /** Sums of the whole filtered set, from the server (ListPage.totals); null = no footer row. */
-  totals: { htCentimes: number | null; ttcCentimes: number | null } | null;
+  totals: { htCentimes: number | null; ttcCentimes: number | null; openCentimes?: number | null } | null;
   expanded: ReadonlySet<string>;
   onToggleGroup: (key: string) => void;
   sort: { field: string; dir: 'asc' | 'desc' };

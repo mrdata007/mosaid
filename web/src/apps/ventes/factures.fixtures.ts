@@ -563,7 +563,15 @@ export function invoicingServer(orders: OrdersState, opts: InvoicingOptions = {}
       if (q.search?.field === 'number') rows = rows.filter((r) => r.displayNumber === q.search!.text || r.openingRef === q.search!.text);
       rows.sort((a, b) => (a.createdAt < b.createdAt ? 1 : a.createdAt > b.createdAt ? -1 : b.id.localeCompare(a.id)));
       const offset = q.offset ?? 0;
-      return { rows: rows.slice(offset, offset + (q.limit ?? 80)), total: rows.length, groups: [], totals: null };
+      const posted = rows.filter((r) => r.status === 'posted');
+      const allOpenings = posted.length > 0 && posted.every((r) => r.kind === 'opening');
+      const totals = {
+        count: rows.length,
+        htCentimes: allOpenings ? null : posted.filter((r) => r.kind !== 'opening').reduce((n, r) => n + r.htCentimes, 0),
+        ttcCentimes: posted.reduce((n, r) => n + r.ttcCentimes, 0),
+        openCentimes: opts.paymentsView === false ? null : rows.reduce((n, r) => n + (r.openCentimes ?? 0), 0),
+      };
+      return { rows: rows.slice(offset, offset + (q.limit ?? 80)), total: rows.length, groups: [], totals };
     }),
     { op: invoicesPost, answer: (i) => post(i as OpInput<typeof invoicesPost>) },
     {

@@ -1,6 +1,6 @@
 import type { OpOutput, customersStatement, meCompany, vatSummary } from '@erp/contract';
 import type { BatchTx } from '../executor.js';
-import { column as c, type Column, type ExportRow, type Lang } from './columns.js';
+import { column as c, dirhams, type Column, type ExportRow, type Lang } from './columns.js';
 import { choice } from './lists/labels.js';
 import { read } from './read.js';
 
@@ -24,6 +24,8 @@ export interface Report {
   rows: ExportRow[];
   /** Summary rows supplied by the op or added from integer-centime columns. */
   footerRows: ExportRow[];
+  /** Plain-language notes shown in the PDF and appended as lines in xlsx (e.g. D4 opening-balance payments). */
+  notes?: string[];
 }
 export const disclaimer = { fr: 'Document de travail, pas une déclaration', ar: 'وثيقة عمل، وليست إقراراً ضريبياً' };
 export const pick = (lang: Lang, pair: readonly [string, string]) => pair[lang === 'fr' ? 0 : 1];
@@ -64,6 +66,55 @@ export function vatRows(data: OpOutput<typeof vatSummary>, lang: Lang, ttc = fal
     ...data.settled.map((r) => ({ ...r, side: side(r.side), label: pick(lang, settledLabel) })),
   ];
 }
+/** Per-basis, per-side subtotal rows of the tax report (shared by the standalone export and the accountant workbook). */
+export function vatFooterRows(rows: ExportRow[], lang: Lang): ExportRow[] {
+  const totals = lang === 'ar' ? 'المجموع' : 'Total';
+  const footerRows: ExportRow[] = [];
+  for (const label of [pick(lang, linesLabel), pick(lang, settledLabel)]) {
+    for (const side of new Set(rows.filter((r) => r.label === label).map((r) => r.side))) {
+      const group = rows.filter((r) => r.label === label && r.side === side);
+      footerRows.push({
+        label: totals + ' ' + label,
+        side,
+        baseHtCentimes: label === pick(lang, linesLabel) ? total(group, 'baseHtCentimes') : null,
+        vatCentimes: total(group, 'vatCentimes'),
+      });
+    }
+  }
+  return footerRows;
+}
+function formatDh(centimes: number): string {
+  const raw = dirhams(centimes);
+  const neg = raw.startsWith('-');
+  const [whole, frac] = (neg ? raw.slice(1) : raw).split('.');
+  const grouped = whole!.replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
+  return `${neg ? '-' : ''}${grouped},${frac} DH`;
+}
+/** D4: plain-language notes for cash-basis payments on imported pre-Mosaid opening invoices / supplier bills (0 VAT). */
+export function openingVatNotes(
+  openingSettled: OpOutput<typeof vatSummary>['openingSettled'],
+  lang: Lang,
+): string[] {
+  const notes: string[] = [];
+  for (const o of openingSettled ?? []) {
+    if (!o.totalCentimes) continue;
+    const amount = formatDh(o.totalCentimes);
+    if (o.side === 'collected') {
+      notes.push(
+        lang === 'ar'
+          ? `تم تحصيل ${amount} هذا الشهر عن فواتير ما قبل Mosaid: لا تُحتسب ضريبتها على القيمة المضافة هنا. يُرجى مراجعة محاسبكم.`
+          : `${amount} encaissés ce mois sur des factures d'avant Mosaid : leur TVA n'est pas calculée ici. Voyez avec votre comptable.`,
+      );
+    } else {
+      notes.push(
+        lang === 'ar'
+          ? `تم أداء ${amount} هذا الشهر عن فواتير مورّدين ما قبل Mosaid: لا تُحتسب ضريبتها على القيمة المضافة هنا. يُرجى مراجعة محاسبكم.`
+          : `${amount} réglés ce mois sur des factures fournisseurs d'avant Mosaid : leur TVA n'est pas calculée ici. Voyez avec votre comptable.`,
+      );
+    }
+  }
+  return notes;
+}
 /** The company's cost basis is 'ttc' (me.company, any member). */
 export async function costBasisTtc(tx: BatchTx): Promise<boolean> {
   return (await read<OpOutput<typeof meCompany>>(tx, 'me.company', {})).costBasis === 'ttc';
@@ -81,18 +132,8 @@ export async function reportData(
     const v = await read<OpOutput<typeof vatSummary>>(tx, reportOps[name], params);
     // Accrual and settled VAT describe different bases. Each side has its own subtotal.
     const rows = vatRows(v, lang, await costBasisTtc(tx));
-    const footerRows = [];
-    for (const label of [pick(lang, linesLabel), pick(lang, settledLabel)]) {
-      for (const side of new Set(rows.filter((r) => r.label === label).map((r) => r.side))) {
-        const group = rows.filter((r) => r.label === label && r.side === side);
-        footerRows.push({
-          label: totals + ' ' + label,
-          side,
-          baseHtCentimes: label === pick(lang, linesLabel) ? total(group, 'baseHtCentimes') : null,
-          vatCentimes: total(group, 'vatCentimes'),
-        });
-      }
-    }
+    const footerRows = vatFooterRows(rows, lang);
+    const notes = openingVatNotes(v.openingSettled, lang);
     return {
       title,
       // { year, month } -> 2026-11; an inclusive { from, to } (0601) -> 2026-11-05 – 2026-11-10
@@ -103,6 +144,7 @@ export async function reportData(
       columns: vatColumns,
       rows,
       footerRows,
+      notes,
     };
   }
   if (name === 'customer_statement') {

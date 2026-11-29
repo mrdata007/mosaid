@@ -883,6 +883,7 @@
     "orderRef": "N° de commande",
     "deliveryRef": "Bon de livraison N° :",
     "invoiceDate": "Date de facturation",
+    "dateOnPost": "le {{date}} (à la confirmation)",
     "paymentRef": "Référence du paiement",
     "dueDate": "Date d'échéance",
     "journal": "Journal",

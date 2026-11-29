@@ -205,12 +205,23 @@ describe('Customer form (contacts.md K-10 / K-11)', () => {
     await waitFor(() => expect(server.customers.updates).toEqual([{ customerId: archived.id, fields: { active: true } }]));
     expect(await screen.findByRole('textbox', { name: 'Nom' })).toBeInTheDocument();
   });
+  it('D5: /new for a company customer defaults Raison sociale from Nom as typed and on save', async () => {
+    const { user, server } = renderAt('/a/ventes/clients/new');
+    const name = await screen.findByRole('textbox', { name: 'Nom' });
+    const legalName = screen.getByRole('textbox', { name: 'Raison sociale' });
+    await user.type(name, 'Menuiserie Atlas');
+    expect(legalName).toHaveValue('Menuiserie Atlas');
+    await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
+    expect(await screen.findByText(/Client créé/)).toBeInTheDocument();
+    expect(server.customers.creates).toEqual([{ name: 'Menuiserie Atlas', legal: { isCompany: true, legalName: 'Menuiserie Atlas' } }]);
+  });
 });
 
 describe('customer helpers', () => {
-  it('createInput: isCompany always, other keys only when filled, terms as a number', () => {
+  it('createInput: isCompany always, company legalName defaults from name when blank, individual omits it, terms as a number', () => {
     const d = { kind: 'company' as const, name: ' Atlas ', legalName: '', ice: ' 001122334000055 ', taxId: '', tradeRegister: '', tradeRegisterCity: '', professionalTax: '', address: '', city: '', phone: '', paymentTermsDays: '45' };
-    expect(createInput(d)).toEqual({ name: 'Atlas', legal: { isCompany: true, ice: '001122334000055', paymentTermsDays: 45 } });
+    expect(createInput(d)).toEqual({ name: 'Atlas', legal: { isCompany: true, legalName: 'Atlas', ice: '001122334000055', paymentTermsDays: 45 } });
+    expect(createInput({ ...d, kind: 'individual' })).toEqual({ name: 'Atlas', legal: { isCompany: false, ice: '001122334000055', paymentTermsDays: 45 } });
   });
 
   it('checkBanner: waiting / rejected say so, approved / none say nothing', () => {
@@ -233,10 +244,11 @@ describe('customer helpers', () => {
 });
 
 describe('changedFields', () => {
-  it('sends only changed keys, blanks as null; legal keys are the database list', () => {
+  it('sends only changed keys; company blank legalName falls back to name, individual sends null; legal keys are the database list', () => {
     const base = { kind: 'company' as const, name: FIRST.name, legalName: 'Atelier Atlas SARL', ice: '001122334000055', taxId: '', tradeRegister: '12345', tradeRegisterCity: 'Marrakech', professionalTax: '', address: FIRST.address!, city: 'Marrakech', phone: FIRST.phone ?? '', paymentTermsDays: '30' };
     expect(changedFields(base, FIRST_REC)).toEqual({});
-    expect(changedFields({ ...base, legalName: '  ' }, FIRST_REC)).toEqual({ legalName: null });
+    expect(changedFields({ ...base, legalName: '  ' }, FIRST_REC)).toEqual({ legalName: FIRST.name });
+    expect(changedFields({ ...base, kind: 'individual', legalName: '  ' }, FIRST_REC)).toEqual({ isCompany: false, legalName: null });
     expect(changedFields({ ...base, kind: 'individual', paymentTermsDays: '60' }, FIRST_REC)).toEqual({ isCompany: false, paymentTermsDays: 60 });
     expect(touchesLegal({ phone: '1' })).toBe(false);
     expect(touchesLegal({ isCompany: false })).toBe(true);

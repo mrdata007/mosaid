@@ -200,6 +200,9 @@ export const vatSummary = defineOp({
       z.strictObject({ side: z.string(), source: z.string(), vatRateBp: z.number().int().nullable(), baseHtCentimes: z.number().int(), vatCentimes: z.number().int() }),
     ),
     settled: z.array(z.strictObject({ side: z.string(), vatCentimes: z.number().int() })),
+    openingSettled: z
+      .array(z.strictObject({ side: z.enum(['collected', 'deductible']), count: z.number().int(), totalCentimes: z.number().int() }))
+      .optional(),
   }),
 });
 

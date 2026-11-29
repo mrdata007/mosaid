@@ -13,6 +13,7 @@ import { useId, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { useOp } from '../../api/query';
 import { i18n, LOCALE } from '../../i18n';
+import { formatMoney } from '../../i18n/format';
 import { Money } from '../../i18n/Money';
 import { searchFold } from '../../lib/search-fold';
 import { Breadcrumbs, useAction } from '../../shell/ActionPage';
@@ -482,6 +483,16 @@ function VatTables({ v, ttc }: { v: Vat; ttc: boolean }) {
       </section>
       <section className="o-pf-band" aria-label={label(k('vat.settledTitle'))}>
         <h2 className="o-pf-band__title">{label(k('vat.settledTitle'))}</h2>
+        {(v.openingSettled ?? [])
+          .filter((o) => o.totalCentimes !== 0)
+          .map((o) => (
+            <p key={o.side} className="o-pf-legal o-rp-opening-note" role="note">
+              {i18n.t(o.side === 'collected' ? 'rapports.vat.openingCollected' : 'rapports.vat.openingDeductible', {
+                ns: 'compta',
+                amount: formatMoney(o.totalCentimes),
+              })}
+            </p>
+          ))}
         {v.settled.length === 0 ? (
           <Empty help={label(k('vat.noSettled'))} />
         ) : (

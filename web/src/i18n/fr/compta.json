@@ -1042,7 +1042,9 @@
         "11": "Novembre",
         "12": "Décembre"
       },
-      "ttcNote": "Votre société est en base TTC : la TVA payée sur les achats et les dépenses fait partie de vos coûts. Elle est montrée ici pour information, elle n'est pas à déduire."
+      "ttcNote": "Votre société est en base TTC : la TVA payée sur les achats et les dépenses fait partie de vos coûts. Elle est montrée ici pour information, elle n'est pas à déduire.",
+      "openingCollected": "{{amount}} encaissés ce mois sur des factures d'avant Mosaid : leur TVA n'est pas calculée ici. Voyez avec votre comptable.",
+      "openingDeductible": "{{amount}} réglés ce mois sur des factures fournisseurs d'avant Mosaid : leur TVA n'est pas calculée ici. Voyez avec votre comptable."
     }
   },
   "sage-task-3": {
