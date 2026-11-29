@@ -30,7 +30,7 @@ import {
 import { bankAccountsAdd, bankAccountsDeactivate, bankAccountsEdit, bankAccountsSetDefault } from '@erp/contract';
 import { ApiError, mapDbError } from './errors.js';
 import type { MasterKey } from './files/crypto.js';
-import type { RegistryEntry } from './op-registry.js';
+import type { Guard, RegistryEntry } from './op-registry.js';
 
 export interface Session {
   userId: string;
@@ -270,6 +270,44 @@ export function checkCaller(session: Session, op: GateOp, now: Date): void {
   }
 }
 
+/** Checks the registry entry's declared permission guard in the caller's app_user context. */
+export async function checkGuard(conn: DbConn, guard: Guard): Promise<boolean> {
+  if (guard === 'member' || guard === 'member_no_shop') return true;
+  if (guard === 'owner') {
+    const r = await conn.query<{ ok: boolean }>('SELECT app.is_owner() AS ok');
+    return r[0]?.ok === true;
+  }
+  if (guard === 'users_admin') {
+    const r = await conn.query<{ ok: boolean }>(`SELECT app.is_owner() OR app.has_permission('users.manage') AS ok`);
+    return r[0]?.ok === true;
+  }
+  if ('permission' in guard) {
+    const r = await conn.query<{ ok: boolean }>('SELECT app.has_permission($1) AS ok', [guard.permission]);
+    return r[0]?.ok === true;
+  }
+  const r = await conn.query<{ ok: boolean }>('SELECT EXISTS (SELECT 1 FROM unnest($1::text[]) p WHERE app.has_permission(p)) AS ok', [
+    [...guard.anyOf],
+  ]);
+  return r[0]?.ok === true;
+}
+
+/**
+ * Pre-validation access check (Block B2): called when an op request fails input schema validation
+ * so an unauthenticated caller gets 401 no_session and a caller lacking the op's guard gets
+ * 403 forbidden_role instead of 400 invalid_input. Runs read-only and never leaks schema details.
+ */
+export async function verifyOpAccess(deps: ExecDeps, entry: RegistryEntry, token: string): Promise<void> {
+  await inTransaction(deps.pool, async (conn) => {
+    await conn.query('SET TRANSACTION READ ONLY');
+    const session = await deps.sessions(conn, token);
+    if (!session) throw new ApiError(401, 'no_session');
+    if (entry.op.name === 'onboarding.welcome_once' && !session.customerSessionHash) throw new ApiError(403, 'forbidden_role');
+    if (session.isShop && !entry.op.shop) throw new ApiError(403, 'forbidden_role');
+    await setUserContext(conn, session);
+    if (!(await checkGuard(conn, entry.guard))) throw new ApiError(403, 'forbidden_role');
+  });
+}
+
 /**
  * THE entry sequence, inside the request's transaction: session (401 no_session) -> shop refusal and
  * PIN (checkCaller) -> SET LOCAL ROLE app_user + context -> plan gate -> pack gate -> plan module gate.
@@ -296,6 +334,16 @@ export async function enterAsCaller(
   const access = await applyPlanGate(conn, op.name, opts, input);
   await applyPackGate(conn, op.name, input);
   const lockedRead = (await applyPlanModuleGate(conn, op.name, input)) === 'read';
+  // Block B6: approving company_legal through checks.decide also enforces a fresh PIN so it cannot bypass checks.decide_company_legal.
+  if (op.name === 'checks.decide' && (input as { approve?: unknown } | null)?.approve === true) {
+    const id = (input as { checkId?: unknown } | null)?.checkId;
+    if (typeof id === 'string') {
+      const s = await conn.query<{ subject_type: string }>('SELECT c.subject_type FROM public.text_checks c WHERE c.id = $1', [id]);
+      if (s[0]?.subject_type === 'company_legal' && !stepUpFresh(session, deps.now())) {
+        throw new ApiError(401, 'pin_required');
+      }
+    }
+  }
   if (lockedRead && !opts.allowWriteWhenReadOnly) await conn.query('SET TRANSACTION READ ONLY');
   return { session, access, lockedRead };
 }

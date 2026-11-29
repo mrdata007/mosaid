@@ -15,7 +15,6 @@
 // of a lot-tracked finished item asks the lot number (+ expiry): runs.close outputBatchNumber / outputExpiryDate.
 import {
   employeesFaces,
-  itemsList,
   locationsList,
   productsGet,
   productsList,
@@ -27,13 +26,13 @@ import {
   runsGet,
   runsList,
   runsSetAbnormal,
-  unitsList,
   usagesAdd,
   usagesLots,
   type OpOutput,
 } from '@erp/contract';
 import { useQueryClient } from '@tanstack/react-query';
-import { useId, useState } from 'react';
+import { useId, useMemo, useState } from 'react';
+import { Link } from 'react-router';
 import type { ApiClient } from '../../api/client';
 import { ApiFailure } from '../../api/errors';
 import { useApiClient, useOp } from '../../api/query';
@@ -41,12 +40,14 @@ import { i18n } from '../../i18n';
 import { formatMoney } from '../../i18n/format';
 import { useLabel } from '../../shell/context';
 import { Dialog } from '../../views/dialog/Dialog';
+import { Many2One } from '../../views/form/Many2One';
 import { parseQty, qtyInput } from '../../views/form/parse';
 import type { FieldDef, FormAction, FormDef, Many2OneSource, Option, SmartButton } from '../../views/form/types';
 import { defineKanban } from '../../views/kanban/types';
 import { defineList, type BadgeTone } from '../../views/list/types';
 import { useToast } from '../../views/states/states';
 import type { Status } from '../../mosaid/Shape';
+import { itemPickSource, type PickHit } from '../items-pick';
 import type { LabelKey } from '../registry';
 
 const k = (s: string) => `fabrication:runs.${s}` as LabelKey;
@@ -753,16 +754,26 @@ export function AddUsageDialog({ rec, onClose }: { rec: Run; onClose: () => void
   const qtyId = useId();
   const empId = useId();
   const lotId = useId();
-  const items = useOp(itemsList, {});
-  const units = useOp(unitsList, {});
   const faces = useOp(employeesFaces, {});
+  const picker = useMemo(() => {
+    const hitsById = new Map<string, PickHit>();
+    const source = itemPickSource({
+      option: (h) => ({ value: h.id, label: itemText(h) }),
+      onHits: (hits) => {
+        for (const h of hits) hitsById.set(h.id, h);
+      },
+    });
+    return { hitsById, source };
+  }, []);
   // a lost answer sent again is the same line (usages.add replay); any change of a field makes a new id (the
   // server refuses the same id with other content)
   const [eventId, setEventId] = useState(() => crypto.randomUUID());
-  const [item, setItemRaw] = useState('');
+  const [itemOpt, setItemOpt] = useState<Option | null>(null);
+  const [chosen, setChosen] = useState<PickHit | null>(null);
   const [qty, setQtyRaw] = useState('');
   const [direction, setDirectionRaw] = useState<'used' | 'returned'>('used');
-  const [employee, setEmployeeRaw] = useState('');
+  // null = untouched (defaults to the signed-in user's employee row when present)
+  const [employeeChoice, setEmployeeChoice] = useState<string | null>(null);
   const [lot, setLotRaw] = useState('');
   const changed =
     <T,>(set: (v: T) => void) =>
@@ -770,23 +781,40 @@ export function AddUsageDialog({ rec, onClose }: { rec: Run; onClose: () => void
       set(v);
       setEventId(crypto.randomUUID());
     };
-  const setItem = changed(setItemRaw);
   const setQty = changed(setQtyRaw);
   const setDirection = changed(setDirectionRaw);
-  const setEmployee = changed(setEmployeeRaw);
+  const setEmployee = (v: string) => {
+    setMissingSelfError(false);
+    setEmployeeChoice(v);
+    setEventId(crypto.randomUUID());
+  };
   const setLot = changed(setLotRaw);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
-  const active = (items.data ?? []).filter((i) => i.active).sort((a, b) => a.code.localeCompare(b.code, 'fr'));
-  const chosen = active.find((i) => i.id === item) ?? null;
-  const unit = chosen ? (units.data?.find((u) => u.id === chosen.baseUnitId)?.code ?? '') : '';
+  const [missingSelfError, setMissingSelfError] = useState(false);
+  const selfEmployee = (faces.data ?? []).find((f) => f.isSelf) ?? null;
+  const noSelfEmployee = faces.isSuccess && !selfEmployee;
+  const employee = employeeChoice ?? selfEmployee?.id ?? '';
+  const unit = chosen?.packaging.baseUnitCode ?? '';
 
   async function submit() {
     const q = parseQty(qty);
-    if (!chosen || !employee || q === null || q <= 0) return setMessage(label(k('addUsage.required')));
+    if (!chosen || q === null || q <= 0) {
+      setMissingSelfError(false);
+      return setMessage(label(k('addUsage.required')));
+    }
+    if (!employee) {
+      if (noSelfEmployee) {
+        setMessage(null);
+        return setMissingSelfError(true);
+      }
+      setMissingSelfError(false);
+      return setMessage(label(k('addUsage.required')));
+    }
     if (busy) return;
     setBusy(true);
     setMessage(null);
+    setMissingSelfError(false);
     try {
       const out = await client.callOp(usagesAdd, {
         clientEventId: eventId,
@@ -815,7 +843,7 @@ export function AddUsageDialog({ rec, onClose }: { rec: Run; onClose: () => void
       title={label(k('addUsage.title'))}
       onClose={onClose}
       buttons={[
-        { label: label(k('addUsage.confirm')), primary: true, disabled: busy || items.isPending, onClick: () => void submit() },
+        { label: label(k('addUsage.confirm')), primary: true, disabled: busy, onClick: () => void submit() },
         { label: label(k('dialog.back')), onClick: onClose },
       ]}
     >
@@ -824,22 +852,19 @@ export function AddUsageDialog({ rec, onClose }: { rec: Run; onClose: () => void
         <label className="o-fab-dialog__label" htmlFor={itemId}>
           {label(k('addUsage.item'))}
         </label>
-        <select
+        <Many2One
           id={itemId}
-          className="o-field__input"
-          value={item}
-          onChange={(e) => {
-            setItem(e.target.value);
+          value={itemOpt}
+          onChange={(o) => {
+            setItemOpt(o);
+            setChosen(o ? (picker.hitsById.get(o.value) ?? null) : null);
             setLot('');
+            setEventId(crypto.randomUUID());
           }}
-        >
-          <option value="">{label(k('addUsage.itemPick'))}</option>
-          {active.map((i) => (
-            <option key={i.id} value={i.id}>
-              {itemText(i)}
-            </option>
-          ))}
-        </select>
+          source={picker.source}
+          placeholder={label(k('addUsage.itemPick'))}
+          required
+        />
         <label className="o-fab-dialog__label" htmlFor={qtyId}>
           {unit ? `${label(k('addUsage.qty'))} (${unit})` : label(k('addUsage.qty'))}
         </label>
@@ -873,8 +898,24 @@ export function AddUsageDialog({ rec, onClose }: { rec: Run; onClose: () => void
             </option>
           ))}
         </select>
+        {noSelfEmployee && !employee && !missingSelfError && (
+          <p className="o-fab-dialog__hint">
+            <span>{label(k('addUsage.noSelfEmployee'))}</span>
+            <Link className="o-btn o-btn--link" to="/a/employes/employes" onClick={onClose}>
+              {label(k('addUsage.openEmployees'))}
+            </Link>
+          </p>
+        )}
         {chosen?.tracksBatches && <LotSelect id={lotId} runId={rec.id} itemId={chosen.id} direction={direction} value={lot} required={false} onChange={setLot} />}
       </div>
+      {missingSelfError && (
+        <p className="o-fab-dialog__error" role="alert">
+          <span>{label(k('addUsage.noSelfEmployee'))}</span>
+          <Link className="o-btn o-btn--link" to="/a/employes/employes" onClick={onClose}>
+            {label(k('addUsage.openEmployees'))}
+          </Link>
+        </p>
+      )}
       {message && (
         <p className="o-fab-dialog__error" role="alert">
           {message}

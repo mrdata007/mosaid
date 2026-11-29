@@ -62,8 +62,19 @@ function invoicesListDef(kind: 'invoices' | 'credit_notes') {
     { id: 'ht', labelKey: f('columns.ht'), widget: 'money', value: (r) => (r.kind === 'opening' ? null : r.htCentimes), optional: 'show', groupSum: 'htCentimes', width: 106, info: draftRow },
     { id: 'vat', labelKey: f('columns.vat'), widget: 'money', value: (r) => r.vatCentimes, optional: 'hide', width: 122, info: draftRow },
     { id: 'total', labelKey: f('columns.total'), widget: 'money', value: (r) => r.ttcCentimes, sort: 'total', groupSum: 'ttcCentimes', emphasis: true, optional: 'show', width: 116, info: draftRow },
-    // "Montant dû" (optional, hidden by default as the reference): null without payments.view -> empty cell
-    { id: 'open', labelKey: f('columns.open'), widget: 'money', value: (r) => r.openCentimes, groupSum: 'openCentimes', optional: 'hide', width: 122, needs: ['payments.view'] },
+    // D1: "Montant dû" shown by default on Factures clients (and forced on whenever unpaid / overdue filter is on)
+    // so the footer due sum matches Accueil "On vous doit"; null without payments.view -> hidden.
+    {
+      id: 'open',
+      labelKey: f('columns.open'),
+      widget: 'money',
+      value: (r) => r.openCentimes,
+      groupSum: 'openCentimes',
+      optional: kind === 'invoices' ? 'show' : 'hide',
+      ...(kind === 'invoices' ? { showWhenFilter: ['unpaid', 'overdue'] as const } : {}),
+      width: 122,
+      needs: ['payments.view'],
+    },
     { id: 'payment', labelKey: f('columns.payment'), widget: 'badge', value: (r) => r.paymentState, badge: (r) => (r.paymentState === null ? null : (PAYMENT_PILL[r.paymentState] ?? null)), optional: 'show', width: 158, needs: ['payments.view'] },
     // BTP-007: Paiement / Statut wide enough for "Partiellement réglée" / "Solde d'ouverture" with their shape (no clipped
     // pill); the dates and amounts give the room back, so the row is as wide as before

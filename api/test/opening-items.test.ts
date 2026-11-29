@@ -110,7 +110,12 @@ describe('opening items are an opening balance (Ali Q3)', () => {
     const ventes = tok(L, 'ventes');
     const achats = tok(L, 'achats');
     const owner = tok(L, 'owner');
-    const vat = () => data('vat.summary', fin, { year, month });
+    type VatSummary = {
+      lines: unknown[];
+      settled: unknown[];
+      openingSettled?: { side: 'collected' | 'deductible'; count: number; totalCentimes: number }[];
+    };
+    const vat = () => data<VatSummary>('vat.summary', fin, { year, month });
     const salesAgg = () => data('invoices.aggregate', ventes, { rows: 'month', cols: 'status' });
     const poAgg = () => data('purchase_orders.aggregate', achats, { rows: 'supplier', cols: 'status' });
     const poKpis = () => data('purchase_orders.kpis', achats, {});
@@ -216,7 +221,14 @@ describe('opening items are an opening balance (Ali Q3)', () => {
     expect(d2.sales.unpaid).toEqual({ count: before.dash.sales.unpaid.count + 1, centimes: before.dash.sales.unpaid.centimes + 150_000 });
     expect(await recv()).toBe(before.recv + 150_000);
     expect(await pay()).toBe(before.pay);
-    expect(await vat()).toEqual(vatBeforePay);
+    // D4: VAT lines and settled amounts stay unchanged; openingSettled reports the opening payments for the accountant note.
+    const vatAfterPay = await vat();
+    expect(vatAfterPay.lines).toEqual(vatBeforePay.lines);
+    expect(vatAfterPay.settled).toEqual(vatBeforePay.settled);
+    expect(vatAfterPay.openingSettled).toEqual([
+      { side: 'collected', count: 2, totalCentimes: 170_000 },
+      { side: 'deductible', count: 1, totalCentimes: 180_000 },
+    ]);
     expect(await salesAgg()).toEqual(before.sales);
   });
 });

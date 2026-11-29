@@ -205,12 +205,71 @@ describe('Customer form (contacts.md K-10 / K-11)', () => {
     await waitFor(() => expect(server.customers.updates).toEqual([{ customerId: archived.id, fields: { active: true } }]));
     expect(await screen.findByRole('textbox', { name: 'Nom' })).toBeInTheDocument();
   });
+  it('D5: /new for a company customer defaults Raison sociale from Nom as typed and on save', async () => {
+    const { user, server } = renderAt('/a/ventes/clients/new');
+    const name = await screen.findByRole('textbox', { name: 'Nom' });
+    const legalName = screen.getByRole('textbox', { name: 'Raison sociale' });
+    await user.type(name, 'Menuiserie Atlas');
+    expect(legalName).toHaveValue('Menuiserie Atlas');
+    await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
+    expect(await screen.findByText(/Client créé/)).toBeInTheDocument();
+    expect(server.customers.creates).toEqual([{ name: 'Menuiserie Atlas', legal: { isCompany: true, legalName: 'Menuiserie Atlas' } }]);
+  });
+
+  it('F2: editing phone of an approved company customer with blank legalName does not send legalName or re-open Checker', async () => {
+    const blankLegal = demoCustomers().map((c, i) => (i === 0 ? { ...c, legalName: null } : c));
+    const server = salesServer([], blankLegal);
+    const transport = fixtureTransport([fixture(mePermissions, ALL), ...server.entries, ...chatterServer().entries], {
+      'GET /v1/web/session': { status: 200, body: { state: 'signed_in', displayName: 'Samir' } },
+    });
+    const router = createMemoryRouter(appRoutes(), { initialEntries: [`/a/ventes/clients/${FIRST.id}`] });
+    render(
+      <SessionGate transport={transport} queryClient={createQueryClient()}>
+        <ShellConfigProvider views={VIEWS}>
+          <RouterProvider router={router} />
+        </ShellConfigProvider>
+      </SessionGate>,
+    );
+    const user = userEvent.setup();
+    const phone = await screen.findByRole('textbox', { name: 'Téléphone' });
+    await user.clear(phone);
+    await user.type(phone, '0522 99 88 77');
+    await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
+    await waitFor(() => expect(server.customers.updates).toEqual([{ customerId: FIRST.id, fields: { phone: '0522 99 88 77' } }]));
+    expect(screen.queryByText(/Contrôleur/)).toBeNull();
+  });
+
+  it('F2: renaming an existing company customer whose legalName equals name leaves legalName unchanged', async () => {
+    const sameLegal = demoCustomers().map((c, i) => (i === 0 ? { ...c, legalName: c.name } : c));
+    const server = salesServer([], sameLegal);
+    const transport = fixtureTransport([fixture(mePermissions, ALL), ...server.entries, ...chatterServer().entries], {
+      'GET /v1/web/session': { status: 200, body: { state: 'signed_in', displayName: 'Samir' } },
+    });
+    const router = createMemoryRouter(appRoutes(), { initialEntries: [`/a/ventes/clients/${FIRST.id}`] });
+    render(
+      <SessionGate transport={transport} queryClient={createQueryClient()}>
+        <ShellConfigProvider views={VIEWS}>
+          <RouterProvider router={router} />
+        </ShellConfigProvider>
+      </SessionGate>,
+    );
+    const user = userEvent.setup();
+    const name = await screen.findByRole('textbox', { name: 'Nom' });
+    const legalName = screen.getByRole('textbox', { name: 'Raison sociale' });
+    expect(legalName).toHaveValue(FIRST.name);
+    await user.clear(name);
+    await user.type(name, 'Nouveau Nom Commercial');
+    expect(legalName).toHaveValue(FIRST.name);
+    await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
+    await waitFor(() => expect(server.customers.updates).toEqual([{ customerId: FIRST.id, fields: { name: 'Nouveau Nom Commercial' } }]));
+  });
 });
 
 describe('customer helpers', () => {
-  it('createInput: isCompany always, other keys only when filled, terms as a number', () => {
+  it('createInput: isCompany always, company legalName defaults from name when blank, individual omits it, terms as a number', () => {
     const d = { kind: 'company' as const, name: ' Atlas ', legalName: '', ice: ' 001122334000055 ', taxId: '', tradeRegister: '', tradeRegisterCity: '', professionalTax: '', address: '', city: '', phone: '', paymentTermsDays: '45' };
-    expect(createInput(d)).toEqual({ name: 'Atlas', legal: { isCompany: true, ice: '001122334000055', paymentTermsDays: 45 } });
+    expect(createInput(d)).toEqual({ name: 'Atlas', legal: { isCompany: true, legalName: 'Atlas', ice: '001122334000055', paymentTermsDays: 45 } });
+    expect(createInput({ ...d, kind: 'individual' })).toEqual({ name: 'Atlas', legal: { isCompany: false, ice: '001122334000055', paymentTermsDays: 45 } });
   });
 
   it('checkBanner: waiting / rejected say so, approved / none say nothing', () => {
@@ -233,10 +292,12 @@ describe('customer helpers', () => {
 });
 
 describe('changedFields', () => {
-  it('sends only changed keys, blanks as null; legal keys are the database list', () => {
+  it('sends only changed keys (no silent legalName fill on edit); clearing legalName sends null; legal keys are the database list', () => {
     const base = { kind: 'company' as const, name: FIRST.name, legalName: 'Atelier Atlas SARL', ice: '001122334000055', taxId: '', tradeRegister: '12345', tradeRegisterCity: 'Marrakech', professionalTax: '', address: FIRST.address!, city: 'Marrakech', phone: FIRST.phone ?? '', paymentTermsDays: '30' };
     expect(changedFields(base, FIRST_REC)).toEqual({});
     expect(changedFields({ ...base, legalName: '  ' }, FIRST_REC)).toEqual({ legalName: null });
+    expect(changedFields({ ...base, legalName: '', phone: '0522 11 22 33' }, { ...FIRST_REC, legalName: null })).toEqual({ phone: '0522 11 22 33' });
+    expect(changedFields({ ...base, kind: 'individual', legalName: '  ' }, FIRST_REC)).toEqual({ isCompany: false, legalName: null });
     expect(changedFields({ ...base, kind: 'individual', paymentTermsDays: '60' }, FIRST_REC)).toEqual({ isCompany: false, paymentTermsDays: 60 });
     expect(touchesLegal({ phone: '1' })).toBe(false);
     expect(touchesLegal({ isCompany: false })).toBe(true);

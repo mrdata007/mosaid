@@ -3,7 +3,7 @@
 // number + expiry, a lot-tracked line on Consommations à valider offers its lot (required when the server asked for
 // it), Nouveau on Produits fabriqués (name + picture, then the form), no inline step row, no reversal on a closed
 // run, the polish of Vue d'ensemble (Consommé blank for a rejected line, "< 1 min"); the location kinds (PACK-01).
-import { itemsList, mePermissions, productsSave, runsCancel, runsClose, usagesAdd, usagesConfirm, type OpInput } from '@erp/contract';
+import { itemsList, itemsPick, mePermissions, productsSave, runsCancel, runsClose, usagesAdd, usagesConfirm, type OpInput } from '@erp/contract';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
@@ -216,8 +216,8 @@ describe('W2-E screens', () => {
     const dialog = await screen.findByRole('dialog', { name: 'Saisir une consommation' });
     await user.click(within(dialog).getByRole('button', { name: 'Enregistrer' }));
     expect(within(dialog).getByRole('alert')).toHaveTextContent('Choisissez le composant');
-    await waitFor(() => expect(within(dialog).getAllByRole('option', { name: /IT-0101/ }).length).toBeGreaterThan(0));
-    await user.selectOptions(within(dialog).getByLabelText('Composant'), invItemId(1));
+    await user.type(within(dialog).getByRole('combobox', { name: 'Composant' }), 'IT-0101');
+    await user.click(await within(dialog).findByRole('option', { name: /IT-0101/ }));
     await user.type(within(dialog).getByLabelText(/^Quantité/), '3');
     await user.click(within(dialog).getByRole('radio', { name: 'Retourné' }));
     await waitFor(() => expect(within(dialog).getByRole('option', { name: 'Hamid' })).toBeInTheDocument());
@@ -278,18 +278,61 @@ describe('W2-E screens', () => {
     expect(calls(usagesConfirm.name)[0]!.input).toEqual({ usageId: usageId(1), qtyBase: null, batchId: null });
   });
 
-  async function openAddUsage(user: ReturnType<typeof userEvent.setup>) {
+  async function openAddUsage(user: ReturnType<typeof userEvent.setup>, opts: { pickEmployee?: boolean; query?: string; optionRe?: RegExp } = {}) {
     await user.click(await screen.findByRole('button', { name: 'Saisir une consommation' }));
     const dialog = await screen.findByRole('dialog', { name: 'Saisir une consommation' });
-    await waitFor(() => expect(within(dialog).getAllByRole('option', { name: /IT-0101/ }).length).toBeGreaterThan(0));
-    await user.selectOptions(within(dialog).getByLabelText('Composant'), invItemId(1));
+    const itemBox = within(dialog).getByRole('combobox', { name: 'Composant' });
+    await user.type(itemBox, opts.query ?? 'IT-0101');
+    const opt = await within(dialog).findByRole('option', { name: opts.optionRe ?? /IT-0101/ });
+    await user.click(opt);
     const qty = within(dialog).getByLabelText(/^Quantité/);
     await user.type(qty, '3');
-    await waitFor(() => expect(within(dialog).getByRole('option', { name: 'Hamid' })).toBeInTheDocument());
-    await user.selectOptions(within(dialog).getByLabelText('Employé'), workerId(2));
-    return { qty, save: within(dialog).getByRole('button', { name: 'Enregistrer' }) };
+    if (opts.pickEmployee !== false) {
+      await waitFor(() => expect(within(dialog).getByRole('option', { name: 'Hamid' })).toBeInTheDocument());
+      await user.selectOptions(within(dialog).getByLabelText('Employé'), workerId(2));
+    }
+    return { dialog, qty, save: within(dialog).getByRole('button', { name: 'Enregistrer' }) };
   }
   const eventIds = (calls: (n: string) => { input: unknown }[]) => calls(usagesAdd.name).map((c) => (c.input as OpInput<typeof usagesAdd>).clientEventId);
+
+  it('C2: Saisir une consommation uses searchable items.pick (never items.list), shows unit & lot picker, and defaults Employé to signed-in user', async () => {
+    const lotPick = fixture(itemsPick, [
+      {
+        id: invItemId(4),
+        code: 'IT-0104',
+        name: 'Plinthe chêne',
+        baseUnitId: invUnitId(1),
+        tracksBatches: true,
+        packaging: { itemId: invItemId(4), baseUnitId: invUnitId(1), baseUnitCode: 'm', weightGrams: null, packagings: [], barcodes: [] },
+      },
+    ]);
+    const { user, calls } = renderAt(`/a/fabrication/ordres/${FAB_RUNS.open}`, { first: [lotPick] });
+    const { dialog, save } = await openAddUsage(user, { pickEmployee: false, query: 'IT-0104', optionRe: /IT-0104/ });
+    // items.list was never called by AddUsageDialog; items.pick was used instead
+    expect(calls('items.list')).toHaveLength(0);
+    expect(calls('items.pick').length).toBeGreaterThan(0);
+    // Unit code from picked item appears in Quantité label, and Lot picker appears for lot-tracked item
+    expect(within(dialog).getByLabelText('Quantité (m)')).toBeInTheDocument();
+    expect(await within(dialog).findByLabelText('Lot')).toBeInTheDocument();
+    // Signed-in user's employee (Youssef, workerId(1)) is preselected automatically
+    await waitFor(() => expect(within(dialog).getByLabelText('Employé')).toHaveValue(workerId(1)));
+    await user.click(save);
+    await waitFor(() => expect(calls(usagesAdd.name)).toHaveLength(1));
+    expect(calls(usagesAdd.name)[0]!.input).toMatchObject({ itemId: invItemId(4), employeeId: workerId(1), qty: 3 });
+  });
+
+  it('C2: when signed-in user has no employee row, shows "Ajoutez d\'abord cette personne dans Employés" with link, not generic error', async () => {
+    const { user, calls } = renderAt(`/a/fabrication/ordres/${FAB_RUNS.open}`, { server: { noSelfEmployee: true } });
+    const { dialog, save } = await openAddUsage(user, { pickEmployee: false });
+    expect(within(dialog).getByLabelText('Employé')).toHaveValue('');
+    expect(within(dialog).getByText("Ajoutez d'abord cette personne dans Employés")).toBeInTheDocument();
+    expect(within(dialog).getByRole('link', { name: 'Ouvrir Employés' })).toHaveAttribute('href', '/a/employes/employes');
+    await user.click(save);
+    const alert = within(dialog).getByRole('alert');
+    expect(alert).toHaveTextContent("Ajoutez d'abord cette personne dans Employés");
+    expect(within(alert).getByRole('link', { name: 'Ouvrir Employés' })).toHaveAttribute('href', '/a/employes/employes');
+    expect(calls(usagesAdd.name)).toHaveLength(0);
+  });
 
   it('Saisir une consommation: a retry without change keeps the event id', async () => {
     const { user, calls } = renderAt(`/a/fabrication/ordres/${FAB_RUNS.open}`, { first: [failure(usagesAdd, 400, 'invalid_quantity')] });

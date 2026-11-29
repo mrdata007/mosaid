@@ -541,3 +541,235 @@ describe('month list, red list, export', () => {
     expect(a.labour).toBe('0');
   });
 });
+
+describe('site privacy wall and CIN/CNSS masking (#94)', () => {
+  let salim = '';
+  let nabil = '';
+  let siteAApproverNoEmp = '';
+  let siteAApproverWithEmp = '';
+  let allSitesNoEmp = '';
+
+  const fullMonth = (who: UserCtx, project: string | null = null) =>
+    rows<{
+      employee_id: string;
+      display_name: string;
+      id_number: string | null;
+      cnss_number: string | null;
+      full_days: number;
+      half_days: number;
+      overtime_minutes: number;
+      gross_centimes: string | null;
+      pay_basis: string | null;
+      sites: { projectId: string; name: string; fullDays: number; halfDays: number }[];
+    }>(
+      who,
+      'SELECT employee_id::text, display_name, id_number, cnss_number, full_days, half_days, overtime_minutes, gross_centimes::text, pay_basis, sites FROM app.attendance_month($1, $2, $3::uuid)',
+      [ym().y, ym().m, project],
+    );
+
+  const withoutCnss = (who: UserCtx) =>
+    rows<{
+      employee_id: string;
+      display_name: string;
+      id_number: string | null;
+      full_days: number;
+      half_days: number;
+      sites: { projectId: string; name: string; fullDays: number; halfDays: number }[];
+    }>(
+      who,
+      'SELECT employee_id::text, display_name, id_number, full_days, half_days, sites FROM app.workers_without_cnss($1, $2)',
+      [ym().y, ym().m],
+    );
+
+  beforeAll(async () => {
+    // Two workers validated ONLY on siteB (salim without CNSS, nabil with CNSS) + brahim half-day on siteB today.
+    salim = await saveEmployee(C.as('owner'), {
+      display_name: 'Salim SiteB',
+      face_photo_path: `file:${uuid()}`,
+      worker_kind: 'journalier',
+      pay_basis: 'jour',
+      day_rate_centimes: 10000,
+      id_number: 'ZZ998877',
+    });
+    nabil = await saveEmployee(C.as('owner'), {
+      display_name: 'Nabil SiteB',
+      face_photo_path: `file:${uuid()}`,
+      worker_kind: 'journalier',
+      pay_basis: 'jour',
+      day_rate_centimes: 11000,
+      id_number: 'NN112233',
+      cnss_number: '7778889',
+    });
+    const sheetB = await save(as(chiefB), siteB, today, [
+      { employee_id: brahim, state: 'demi' },
+      { employee_id: salim, state: 'present', overtime_minutes: 90 },
+      { employee_id: nabil, state: 'present' },
+    ]);
+    await sign(as(chiefB), sheetB);
+    await validate(C.as('admin'), sheetB);
+
+    // Grant exact permission sets directly in role_permissions (bypassing set_role_permissions's
+    // requires-closure) to test the DB definer functions' own site privacy wall and PII gates.
+    const grantExact = async (roleId: string, codes: string[]) => {
+      await admin(
+        `INSERT INTO role_permissions (company_id, role_id, permission_code)
+         SELECT $1, $2, c FROM unnest($3::text[]) AS c`,
+        [C.co.companyId, roleId, codes],
+      );
+    };
+
+    const roleNoEmp = await val<string>(C.as('owner'), 'SELECT app.create_role($1)::text AS v', ['Approver SiteA sans RH']);
+    await grantExact(roleNoEmp, ['attendance.approve', 'wages.view']);
+    siteAApproverNoEmp = await val<string>(C.as('owner'), `SELECT app.create_member('Appr A', '+212600000971', $1, $2)::text AS v`, [
+      roleNoEmp,
+      `file:${uuid()}`,
+    ]);
+
+    const roleWithEmp = await val<string>(C.as('owner'), 'SELECT app.create_role($1)::text AS v', ['Approver SiteA avec RH']);
+    await grantExact(roleWithEmp, ['attendance.approve', 'employees.view', 'wages.view']);
+    siteAApproverWithEmp = await val<string>(C.as('owner'), `SELECT app.create_member('Appr A RH', '+212600000972', $1, $2)::text AS v`, [
+      roleWithEmp,
+      `file:${uuid()}`,
+    ]);
+
+    const roleAllNoEmp = await val<string>(C.as('owner'), 'SELECT app.create_role($1)::text AS v', ['Approver Tous sans RH']);
+    await grantExact(roleAllNoEmp, ['attendance.approve', 'sites.view_all']);
+    allSitesNoEmp = await val<string>(C.as('owner'), `SELECT app.create_member('Appr All', '+212600000973', $1, $2)::text AS v`, [
+      roleAllNoEmp,
+      `file:${uuid()}`,
+    ]);
+
+    await setMembers(C.as('admin'), siteA, [
+      { user_id: chiefA, role: 'chef' },
+      { user_id: phone, role: 'lecture' },
+      { user_id: siteAApproverNoEmp, role: 'lecture' },
+      { user_id: siteAApproverWithEmp, role: 'lecture' },
+    ]);
+  });
+
+  it('site-scoped approver without employees.view sees only visible site A and no CIN/CNSS across month, without_cnss, and export', async () => {
+    expect(await val<boolean>(as(siteAApproverNoEmp), `SELECT app.has_permission('sites.view_all') AS v`)).toBe(false);
+    expect(await val<boolean>(as(siteAApproverNoEmp), `SELECT app.has_permission('employees.view') AS v`)).toBe(false);
+    const full = sameMonth() ? 1 : 0;
+    const m = await fullMonth(as(siteAApproverNoEmp));
+    const ids = m.map((r) => r.employee_id);
+    expect(ids).toContain(ahmed);
+    expect(ids).toContain(brahim);
+    expect(ids).not.toContain(salim);
+    expect(ids).not.toContain(nabil);
+    // Brahim worked on both siteA and siteB, but only siteA counts (half_days = 1, not 2; gross excludes siteB).
+    const b = m.find((r) => r.employee_id === brahim)!;
+    expect(b).toMatchObject({
+      id_number: null,
+      cnss_number: null,
+      full_days: full,
+      half_days: 1,
+      gross_centimes: String(12000 * full + 6000),
+    });
+    expect(b.sites).toEqual([expect.objectContaining({ projectId: siteA, fullDays: full, halfDays: 1 })]);
+    // Ahmed has CIN & CNSS in DB, but caller lacks employees.view -> both NULL.
+    const a = m.find((r) => r.employee_id === ahmed)!;
+    expect(a).toMatchObject({ id_number: null, cnss_number: null });
+    expect(JSON.stringify(m)).not.toMatch(/Immeuble Saïss|Salim SiteB|Nabil SiteB|AB123456|1234567|CD777888|ZZ998877|NN112233|7778889/);
+
+    // Explicit hidden projectId -> empty set; explicit visible projectId -> site A rows with masked CIN/CNSS.
+    expect(await fullMonth(as(siteAApproverNoEmp), siteB)).toEqual([]);
+    const onlyA = await fullMonth(as(siteAApproverNoEmp), siteA);
+    expect(onlyA.map((r) => r.employee_id)).toContain(ahmed);
+    expect(onlyA.every((r) => r.id_number === null && r.cnss_number === null)).toBe(true);
+
+    // workers_without_cnss: only visible-site workers who truly lack CNSS (brahim, NOT ahmed who has CNSS, NOT salim on hidden siteB), with id_number NULL.
+    const red = await withoutCnss(as(siteAApproverNoEmp));
+    expect(red.map((r) => r.employee_id)).toContain(brahim);
+    expect(red.map((r) => r.employee_id)).not.toContain(ahmed);
+    expect(red.map((r) => r.employee_id)).not.toContain(salim);
+    expect(red.map((r) => r.employee_id)).not.toContain(nabil);
+    expect(red.find((r) => r.employee_id === brahim)).toMatchObject({ id_number: null, full_days: full, half_days: 1 });
+    expect(red.find((r) => r.employee_id === brahim)!.sites).toEqual([expect.objectContaining({ projectId: siteA })]);
+
+    // CSV export: excludes siteB, siteB-only workers, and all CIN/CNSS values.
+    const csv = await val<string>(as(siteAApproverNoEmp), 'SELECT app.attendance_export_csv($1, $2) AS v', [ym().y, ym().m]);
+    expect(csv).toContain('Villa Benali');
+    expect(csv).toContain('"Ahmed";"";"";');
+    expect(csv).not.toMatch(/Immeuble Saïss|Salim SiteB|Nabil SiteB|AB123456|1234567|CD777888|ZZ998877|NN112233|7778889/);
+  });
+
+  it('site-scoped approver WITH employees.view sees CIN/CNSS on site A but still nothing from hidden site B', async () => {
+    const m = await fullMonth(as(siteAApproverWithEmp));
+    expect(m.map((r) => r.employee_id)).not.toContain(salim);
+    expect(m.map((r) => r.employee_id)).not.toContain(nabil);
+    expect(m.find((r) => r.employee_id === ahmed)).toMatchObject({ id_number: 'AB123456', cnss_number: '1234567' });
+    expect(m.find((r) => r.employee_id === brahim)).toMatchObject({ id_number: 'CD777888', cnss_number: null, half_days: 1 });
+    expect(await fullMonth(as(siteAApproverWithEmp), siteB)).toEqual([]);
+    const red = await withoutCnss(as(siteAApproverWithEmp));
+    expect(red.find((r) => r.employee_id === brahim)).toMatchObject({ id_number: 'CD777888' });
+    expect(red.map((r) => r.employee_id)).not.toContain(salim);
+    expect(red.map((r) => r.employee_id)).not.toContain(ahmed);
+  });
+
+  it('sites.view_all approver without employees.view sees both sites with CIN/CNSS masked and accurate without_cnss', async () => {
+    const m = await fullMonth(as(allSitesNoEmp));
+    expect(m.map((r) => r.employee_id)).toEqual(expect.arrayContaining([ahmed, brahim, salim, nabil]));
+    expect(m.every((r) => r.id_number === null && r.cnss_number === null)).toBe(true);
+    expect(m.find((r) => r.employee_id === brahim)!.sites.map((s) => s.projectId).sort()).toEqual([siteA, siteB].sort());
+
+    const red = await withoutCnss(as(allSitesNoEmp));
+    expect(red.map((r) => r.employee_id)).toEqual(expect.arrayContaining([brahim, salim]));
+    expect(red.map((r) => r.employee_id)).not.toContain(ahmed);
+    expect(red.map((r) => r.employee_id)).not.toContain(nabil);
+    expect(red.every((r) => r.id_number === null)).toBe(true);
+
+    const csv = await val<string>(as(allSitesNoEmp), 'SELECT app.attendance_export_csv($1, $2) AS v', [ym().y, ym().m]);
+    expect(csv).toContain('Villa Benali');
+    expect(csv).toContain('Immeuble Saïss');
+    expect(csv).not.toMatch(/AB123456|1234567|CD777888|ZZ998877|NN112233|7778889/);
+  });
+
+  it('authorized admin/owner with sites.view_all and employees.view still sees both sites, CIN, CNSS, and wages', async () => {
+    const m = await fullMonth(C.as('admin'));
+    expect(m.find((r) => r.employee_id === ahmed)).toMatchObject({ id_number: 'AB123456', cnss_number: '1234567' });
+    expect(m.find((r) => r.employee_id === salim)).toMatchObject({ id_number: 'ZZ998877', cnss_number: null, full_days: 1, overtime_minutes: 90, gross_centimes: '10000' });
+    expect(m.find((r) => r.employee_id === nabil)).toMatchObject({ id_number: 'NN112233', cnss_number: '7778889', full_days: 1 });
+    expect(m.find((r) => r.employee_id === brahim)!.half_days).toBe(2);
+    const red = await withoutCnss(C.as('admin'));
+    expect(red.map((r) => r.employee_id)).toEqual(expect.arrayContaining([brahim, salim]));
+    expect(red.map((r) => r.employee_id)).not.toContain(ahmed);
+    expect(red.map((r) => r.employee_id)).not.toContain(nabil);
+    expect(red.find((r) => r.employee_id === salim)).toMatchObject({ id_number: 'ZZ998877' });
+  });
+
+  it('internal helper _attendance_counted stays non-executable by app_user', async () => {
+    await expect(
+      rows(C.as('owner'), `SELECT * FROM app._attendance_counted($1::date, $1::date, NULL)`, [today]),
+    ).rejects.toThrow(/permission denied/);
+  });
+
+  it('workers_without_cnss enforces attendance.approve and date validation even when no employee lacks CNSS under nested-loop plan', async () => {
+    // Ensure company Z has zero employees with cnss_number IS NULL so a SQL-language inner join could short-circuit.
+    await admin(
+      `UPDATE employees SET cnss_number = '9900001', cnss_state = 'immatricule'
+        WHERE company_id = $1 AND cnss_number IS NULL`,
+      [Z.co.companyId],
+    );
+    const missingInZ = (
+      await admin<{ n: number }>('SELECT count(*)::int AS n FROM employees WHERE company_id = $1 AND cnss_number IS NULL', [Z.co.companyId])
+    )[0]!.n;
+    expect(missingInZ).toBe(0);
+
+    await expect(
+      t.asUser(Z.as('achats'), async (q) => {
+        await q('SET LOCAL enable_hashjoin = off');
+        await q('SET LOCAL enable_mergejoin = off');
+        return q('SELECT * FROM app.workers_without_cnss($1, $2)', [ym().y, ym().m]);
+      }),
+    ).rejects.toThrow(/forbidden_role/);
+
+    await expect(
+      t.asUser(Z.as('owner'), async (q) => {
+        await q('SET LOCAL enable_hashjoin = off');
+        await q('SET LOCAL enable_mergejoin = off');
+        return q('SELECT * FROM app.workers_without_cnss($1, $2)', [ym().y, 13]);
+      }),
+    ).rejects.toThrow(/invalid_event/);
+  });
+});

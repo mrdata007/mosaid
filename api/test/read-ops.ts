@@ -90,6 +90,8 @@ export const READ_OPS = new Set([
   'invoices.get',
   // W2-A (0654): which mention is missing, and whose
   'invoices.missing_mentions',
+  // 0773 (Block B5): which pre-posting check(s) are missing
+  'invoices.missing_checks',
   'quotes.aggregate',
   'orders.aggregate',
   'quotes.calendar',

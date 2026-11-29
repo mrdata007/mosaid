@@ -8,7 +8,7 @@
 // Marchés (W10b): the bid, the caution and the qualification certificate (tender.tsx), the revision asked vs now.
 // MP1b: those three send expectedRev = the check's subjectRev; a 409 stale locks the buttons (reload).
 // Self-approval is the server's: 403 forbidden_role said in plain French; the owner's own approval is flagged.
-import { checksDecide, customersGet, invoicesGet, suppliersGet, workersIdentityCheck, type OpOutput } from '@erp/contract';
+import { checksDecide, checksDecideCompanyLegal, customersGet, invoicesGet, suppliersGet, workersIdentityCheck, type OpOutput } from '@erp/contract';
 import { useQueryClient } from '@tanstack/react-query';
 import { useId, useRef, useState, type ReactNode } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
@@ -31,7 +31,7 @@ type Bill = NonNullable<CheckDetail['bill']>;
 type AskedBill = NonNullable<WaitingRow['bill']>;
 
 /** The decision write: one check, one decision (see logic.ts for the event rule). */
-function useDecide(checkId: string, expectedRev: number | undefined) {
+function useDecide(checkId: string, expectedRev: number | undefined, isCompanyLegal: boolean) {
   const { t } = useTranslation('verification');
   const client = useApiClient();
   const queryClient = useQueryClient();
@@ -48,7 +48,9 @@ function useDecide(checkId: string, expectedRev: number | undefined) {
     setBusy(true);
     setRefusal(null);
     try {
-      await client.callOp(checksDecide, expectedRev === undefined ? { checkId, approve, note } : { checkId, approve, note, expectedRev });
+      const payload = expectedRev === undefined ? { checkId, approve, note } : { checkId, approve, note, expectedRev };
+      // 0774 (Block B6): approving company_legal switches official invoicing on -> step-up PIN op only for that subject.
+      await client.callOp(isCompanyLegal && approve ? checksDecideCompanyLegal : checksDecide, payload);
       toast.success(t(approve ? 'review.approved' : 'review.rejected'));
       await queryClient.invalidateQueries();
       return true;
@@ -451,7 +453,7 @@ export function CheckReview({ checkId, asked }: { checkId: string; asked: Waitin
   const iq = useOp(workersIdentityCheck, { checkId }, { enabled: subject === 'worker_identity' });
   const mp = useMarchesSubject(q.data);
   // Marchés & company_legal subjects: the revision this page shows goes with the decision (expectedRev -> stale)
-  const decide = useDecide(checkId, (mp.active || subject === 'company_legal') && q.data ? q.data.subjectRev : undefined);
+  const decide = useDecide(checkId, (mp.active || subject === 'company_legal') && q.data ? q.data.subjectRev : undefined, subject === 'company_legal');
   const [rejecting, setRejecting] = useState(false);
   // L11: the record behind the check, only when this person may open it (the Checker holds no purchases.view)
   const open = useOpenable();

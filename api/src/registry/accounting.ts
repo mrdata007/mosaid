@@ -386,11 +386,19 @@ export const ACCOUNTING_ENTRIES = [
                            'lines', coalesce((
                              SELECT json_agg(json_build_object(
                                       'id', l.id, 'originalLineId', l.original_line_id, 'position', l.position,
-                                      'itemId', l.item_id, 'description', coalesce(l.description, i.name), 'qty', l.qty::text,
+                                      'itemId', l.item_id, 'receiptLineId', l.receipt_line_id,
+                                      'receiptSourceNumber', CASE WHEN po.year IS NOT NULL AND po.number IS NOT NULL
+                                                                  THEN app._doc_display_number('purchase_order', po.year, po.number)
+                                                                  WHEN rc.year IS NOT NULL AND rc.number IS NOT NULL
+                                                                  THEN app._doc_display_number('receipt', rc.year, rc.number) END,
+                                      'description', coalesce(l.description, i.name), 'qty', l.qty::text,
                                       'lineTotalCentimes', l.line_total_centimes, 'vatCentimes', l.vat_centimes, 'vatRateBp', l.vat_rate_bp)
                                     ORDER BY l.position)
                                FROM public.supplier_invoice_lines l
                                LEFT JOIN public.items i ON i.company_id = l.company_id AND i.id = l.item_id
+                               LEFT JOIN public.receipt_lines rl ON rl.company_id = l.company_id AND rl.id = l.receipt_line_id
+                               LEFT JOIN public.receipts rc ON rc.company_id = rl.company_id AND rc.id = rl.receipt_id
+                               LEFT JOIN public.purchase_orders po ON po.company_id = rc.company_id AND po.id = rc.purchase_order_id
                               WHERE l.company_id = b.company_id AND l.supplier_invoice_id = b.id), '[]'::json))
                     FROM public.supplier_invoices b
                     LEFT JOIN public.suppliers s ON s.company_id = b.company_id AND s.id = b.supplier_id
@@ -431,11 +439,13 @@ export const ACCOUNTING_ENTRIES = [
                                  ORDER BY v.side, v.source, v.vat_rate_bp NULLS LAST)
                     FROM app.vat_summary_range($1::date, $2::date) v) AS lines,
                  (SELECT json_agg(json_build_object('side', s.side, 'vatCentimes', s.vat_centimes) ORDER BY s.side)
-                    FROM app.vat_settled_summary_range($1::date, $2::date) s) AS settled`,
+                    FROM app.vat_settled_summary_range($1::date, $2::date) s) AS settled,
+                 (SELECT json_agg(json_build_object('side', o.side, 'count', o.payment_count, 'totalCentimes', o.total_centimes) ORDER BY o.side)
+                    FROM app.vat_settled_opening_range($1::date, $2::date) o) AS opening_settled`,
     // { year, month } -> its first and last day (0601: the month functions are this same range), { from, to } as sent.
     params: (i) => ('year' in i ? monthDays(i.year, i.month) : [i.from, i.to]),
     guard: { permission: 'vat.view' },
-    map: (rows) => ({ lines: arr(col(rows, 'lines')), settled: arr(col(rows, 'settled')) }) as never,
+    map: (rows) => ({ lines: arr(col(rows, 'lines')), settled: arr(col(rows, 'settled')), openingSettled: arr(col(rows, 'opening_settled')) }) as never,
   }),
 
   registerOp(cashRegisters, {

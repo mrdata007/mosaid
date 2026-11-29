@@ -109,6 +109,12 @@
   font-size: var(--mo-text-sm);
 }
 
+.o-rp-opening-note {
+  margin-block-end: var(--mo-s-3);
+  background: color-mix(in srgb, var(--o-color-badge-warning) 16%, var(--o-color-surface));
+  color: var(--o-color-text);
+}
+
 .o-pf-band {
   margin-block-end: var(--mo-s-7);
 }

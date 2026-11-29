@@ -8,7 +8,7 @@
   "openQuotes": "Voir les devis",
   "salesHt": "Ventes HT (DH)",
   "unbilled": "Reste à facturer (DH)",
-  "salesNote": "Ventes HT : factures validées moins les avoirs validés, par mois de facture. Les soldes d’ouverture importés ne sont pas comptés. Reste à facturer : ce qui est commandé ou livré et pas encore facturé ; un avoir ne le rouvre pas.",
+  "salesNote": "Ventes HT : factures validées moins les avoirs validés, par mois de facture. Les soldes d’ouverture importés ne sont pas comptés. Reste à facturer : ce qui reste à facturer sur vos commandes. Un avoir avec retour en stock ne rouvre pas la commande ; un avoir sans retour (correction de prix ou de montant) permet de refacturer.",
   "months_one": "{{count}} mois",
   "months_other": "{{count}} mois",
   "noSales": "Aucune vente sur cette période. Essayez une période plus longue ou consultez vos commandes.",

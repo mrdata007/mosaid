@@ -33,7 +33,7 @@ interface Page<Row> {
   rows: Row[];
   total: number;
   groups: ListGroupData[];
-  totals: { count: number; htCentimes: number | null; ttcCentimes: number | null } | null;
+  totals: { count: number; htCentimes: number | null; ttcCentimes: number | null; openCentimes?: number | null } | null;
 }
 
 /** Rows of one open group: the same query with groupKey (the server filters; nothing is matched here). */
@@ -160,9 +160,10 @@ function ListScreen({ def }: { def: ListViewDef<any> }) {
   const optional = allowed.filter((c) => c.optional);
   const defaultShown = optional.filter((c) => c.optional === 'show').map((c) => c.id);
   const [shownOptional, setShownOptional] = useState<Set<string>>(() => new Set(readPref(`${def.key}.columns`, defaultShown, isStringArray)));
+  const activeFilterIds = useMemo(() => new Set(activeFilters(def.search, a.state)), [def.search, a.state]);
   const columns = useMemo(
-    () => allowed.filter((c) => !c.optional || shownOptional.has(c.id)),
-    [allowed, shownOptional],
+    () => allowed.filter((c) => !c.optional || shownOptional.has(c.id) || (c.showWhenFilter?.some((f) => activeFilterIds.has(f)) ?? false)),
+    [allowed, shownOptional, activeFilterIds],
   );
 
   const setSearch = (s: SearchState) => a.setState({ ...a.state, ...s, page: 1 });
@@ -200,7 +201,9 @@ function ListScreen({ def }: { def: ListViewDef<any> }) {
   );
   const hasImport = canImport(granted, def.importTarget);
   const phone = useMediaQuery('(width < 48em)');
-  const hasCreate = !def.noCreate && (def.createDialog || !def.createStub ? grants(granted, def.createNeeds ?? []) : showStubs());
+  const formNeeds = typeof a.action.form?.editNeeds === 'function' ? a.action.form.editNeeds(null) : a.action.form?.editNeeds;
+  const createNeeds = def.createNeeds ?? formNeeds ?? [];
+  const hasCreate = !def.noCreate && (def.createDialog || !def.createStub ? grants(granted, createNeeds) : showStubs());
   // On a read-only phone list the pager already has touch-size controls. Keep the title compact.
   const menuWithPager = phone && canExport && !hasCreate && !hasImport && !groupBy && !!page?.total;
   const actionsMenu = canExport || hasImport ? (
