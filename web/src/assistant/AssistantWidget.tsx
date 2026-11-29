@@ -1,0 +1,244 @@
+// Floating Mosaid assistant launcher (mounted once inside Shell <Frame />):
+//   - Visible on every signed-in app page, hidden on auth screens, shop/shared devices, printing,
+//     and whenever the user has none of the 3 rights (voice owner/admin, text owner/admin, inbox.submit).
+//   - Closed state is a tiny round Mosaid logo with gentle idle animation + unread dot on document change.
+//   - Draggable horizontally to snap to the other side (bottom-right in FR, bottom-left in AR by default).
+//   - Open panel (AssistantPanel.tsx) is lazy-loaded on first open so first-load bundle stays lean.
+import { inboxGet, textChatStatus } from '@erp/contract';
+import { lazy, Suspense, useCallback, useEffect, useRef, useState, type PointerEvent } from 'react';
+import { useTranslation } from 'react-i18next';
+import { useMatch } from 'react-router';
+import { useApiClient, useOp } from '../api/query';
+import { useSession } from '../auth/session';
+import { readPref, writePref } from '../lib/prefs';
+import { Mascot, type MascotState } from '../mosaid/Mascot';
+import { usePermissions } from '../shell/context';
+import { useOptionalVoiceChatContext } from '../voice-chat/context';
+import type { Phase } from '../voice-chat/session';
+import type { FloatingSide, ThreadItem } from './types';
+import './fab.css';
+
+const AssistantPanel = lazy(() => import('./AssistantPanel'));
+
+const isBool = (v: unknown): v is boolean => typeof v === 'boolean';
+const POLL_MS = 3000;
+const DRAG_THRESHOLD_PX = 8;
+const SNAP_THRESHOLD_PX = 48;
+
+const VOICE_MASCOT: Record<Phase, MascotState> = {
+  idle: 'idle',
+  connecting: 'working',
+  listening: 'listening',
+  thinking: 'working',
+  speaking: 'speaking',
+  ending: 'idle',
+};
+
+export function AssistantWidget() {
+  const { t } = useTranslation('shell');
+  const session = useSession();
+  const client = useApiClient();
+  const granted = usePermissions();
+  const posteMatch = useMatch('/a/poste/*');
+  const voice = useOptionalVoiceChatContext();
+
+  const hiddenByMode = session.shared || Boolean(posteMatch);
+  const textStatusQuery = useOp(textChatStatus, {}, { enabled: !hiddenByMode, retry: false });
+  const textStatus = textStatusQuery.data;
+
+  const canUploadFile = granted.has('inbox.submit');
+  const canUseVoice = voice?.status?.isOwner === true;
+  const canUseText = textStatus?.allowed === true;
+  const hasAnyRight = canUploadFile || canUseVoice || canUseText;
+
+  const [open, setOpen] = useState(false);
+  const [side, setSide] = useState<FloatingSide>(() => (readPref<boolean>(`assistant.start`, false, isBool) ? 'start' : 'end'));
+  const [conversationId] = useState(() => crypto.randomUUID());
+  const [items, setItems] = useState<ThreadItem[]>([]);
+  const [hasUnread, setHasUnread] = useState(false);
+  const [dragDx, setDragDx] = useState<number | null>(null);
+
+  const fabRef = useRef<HTMLButtonElement>(null);
+  const seenVoiceEventId = useRef(0);
+  const dragRef = useRef<{ id: number; startX: number; moved: boolean } | null>(null);
+  const suppressClickRef = useRef(false);
+  const lastDocStatuses = useRef(new Map<string, string>());
+
+  const swapSide = useCallback(() => {
+    setSide((prev) => {
+      const next: FloatingSide = prev === 'end' ? 'start' : 'end';
+      writePref(`assistant.start`, next === 'start');
+      return next;
+    });
+  }, []);
+
+  const addItem = useCallback((item: ThreadItem) => {
+    setItems((prev) => [...prev, item]);
+  }, []);
+
+  const updateItem = useCallback((id: string, patch: Partial<Extract<ThreadItem, { kind: 'file' }>>) => {
+    setItems((prev) =>
+      prev.map((m) => (m.id === id && m.kind === 'file' ? { ...m, ...patch } : m)),
+    );
+  }, []);
+
+  // Append completed voice turns / ended voice sessions as short lines in the unified thread.
+  useEffect(() => {
+    const events = voice?.events ?? [];
+    for (const ev of events) {
+      if (ev.id <= seenVoiceEventId.current) continue;
+      seenVoiceEventId.current = ev.id;
+      if (ev.message || ev.kind === 'turn') {
+        addItem({ id: `voice-${ev.id}`, kind: 'voice', text: ev.message });
+      }
+    }
+  }, [voice?.events, addItem]);
+
+  // Poll inbox.get for uploaded documents that are not yet settled (when server document reader is on).
+  const pendingFileIds = items
+    .filter(
+      (m): m is Extract<ThreadItem, { kind: 'file' }> =>
+        m.kind === 'file' &&
+        Boolean(m.itemId) &&
+        !m.uploading &&
+        !m.errorCode &&
+        !m.readerOff &&
+        (!m.item || m.item.status === 'received' || m.item.status === 'reading'),
+    )
+    .map((m) => ({ msgId: m.id, itemId: m.itemId! }));
+
+  const pendingKey = pendingFileIds.map((x) => x.itemId).join(',');
+
+  useEffect(() => {
+    if (pendingFileIds.length === 0) return;
+    let cancelled = false;
+    const poll = async () => {
+      for (const entry of pendingFileIds) {
+        if (cancelled) return;
+        try {
+          const snap = await client.callOp(inboxGet, { id: entry.itemId });
+          if (cancelled) return;
+          const prevStatus = lastDocStatuses.current.get(entry.itemId);
+          if (prevStatus !== undefined && prevStatus !== snap.status && !open) {
+            setHasUnread(true);
+          }
+          lastDocStatuses.current.set(entry.itemId, snap.status);
+          updateItem(entry.msgId, { item: snap });
+        } catch {
+          /* ignore transient poll error; next tick retries */
+        }
+      }
+    };
+    void poll();
+    const timer = window.setInterval(() => void poll(), POLL_MS);
+    return () => {
+      cancelled = true;
+      window.clearInterval(timer);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- pendingKey tracks the exact pending ids
+  }, [pendingKey, client, open, updateItem]);
+
+  if (hiddenByMode || !hasAnyRight) return null;
+
+  const openPanel = () => {
+    setHasUnread(false);
+    setOpen(true);
+  };
+
+  const closePanel = () => {
+    setOpen(false);
+    requestAnimationFrame(() => fabRef.current?.focus());
+  };
+
+  // Drag horizontally to snap the floating logo to the opposite side; small movement is a tap.
+  const onPointerDown = (e: PointerEvent<HTMLButtonElement>) => {
+    if (e.button !== 0) return;
+    dragRef.current = { id: e.pointerId, startX: e.clientX, moved: false };
+    e.currentTarget.setPointerCapture?.(e.pointerId);
+  };
+
+  const onPointerMove = (e: PointerEvent<HTMLButtonElement>) => {
+    const d = dragRef.current;
+    if (!d || d.id !== e.pointerId) return;
+    const dx = e.clientX - d.startX;
+    if (!d.moved && Math.abs(dx) >= DRAG_THRESHOLD_PX) d.moved = true;
+    if (d.moved) setDragDx(dx);
+  };
+
+  const finishDrag = (e: PointerEvent<HTMLButtonElement>, cancelled: boolean) => {
+    const d = dragRef.current;
+    if (!d || d.id !== e.pointerId) return;
+    dragRef.current = null;
+    e.currentTarget.releasePointerCapture?.(e.pointerId);
+    const dx = e.clientX - d.startX;
+    setDragDx(null);
+    if (cancelled) return;
+    if (!d.moved) return;
+    suppressClickRef.current = true;
+    const rtl = typeof document !== 'undefined' && document.documentElement.dir === 'rtl';
+    // In LTR: side='end' is right, dragging left (dx < -SNAP) snaps to 'start'.
+    // In RTL: side='end' is left, dragging right (dx > SNAP) snaps to 'start'.
+    const toStart = rtl ? dx > SNAP_THRESHOLD_PX : dx < -SNAP_THRESHOLD_PX;
+    const toEnd = rtl ? dx < -SNAP_THRESHOLD_PX : dx > SNAP_THRESHOLD_PX;
+    if (side === 'end' && toStart) {
+      setSide('start');
+      writePref(`assistant.start`, true);
+    } else if (side === 'start' && toEnd) {
+      setSide('end');
+      writePref(`assistant.start`, false);
+    }
+  };
+
+  const onFabClick = () => {
+    if (suppressClickRef.current) {
+      suppressClickRef.current = false;
+      return;
+    }
+    openPanel();
+  };
+
+  const voicePhase: Phase = voice?.view.phase ?? 'idle';
+  const mascotState: MascotState = VOICE_MASCOT[voicePhase];
+
+  return (
+    <div className="mo-asst-root" data-side={side}>
+      {!open && (
+        <button
+          ref={fabRef}
+          type="button"
+          className="mo-asst-fab"
+          aria-label={hasUnread ? t('assistant.unread') : t('assistant.open')}
+          aria-expanded="false"
+          data-active={voicePhase !== 'idle' ? 'true' : undefined}
+          data-dragging={dragDx !== null ? 'true' : undefined}
+          style={dragDx !== null ? { transform: `translateX(${dragDx}px)` } : undefined}
+          onClick={onFabClick}
+          onPointerDown={onPointerDown}
+          onPointerMove={onPointerMove}
+          onPointerUp={(e) => finishDrag(e, false)}
+          onPointerCancel={(e) => finishDrag(e, true)}
+        >
+          <span className="mo-asst-fab__mascot">
+            <Mascot s={mascotState} size={36} />
+          </span>
+          {hasUnread && <span className="mo-asst-fab__dot" aria-hidden="true" />}
+        </button>
+      )}
+      {open && (
+        <Suspense fallback={null}>
+          <AssistantPanel
+            side={side}
+            onSwapSide={swapSide}
+            onClose={closePanel}
+            conversationId={conversationId}
+            items={items}
+            onAddItem={addItem}
+            onUpdateItem={updateItem}
+            textStatus={textStatus}
+            canUploadFile={canUploadFile}
+          />
+        </Suspense>
+      )}
+    </div>
+  );
+}

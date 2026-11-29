@@ -42,6 +42,7 @@ import { CREDIT_ENTRIES } from './credit.js';
 import { REPS_ENTRIES } from './reps.js';
 import { VOICE_ENTRIES, VOICE_INTERNAL_ENTRIES } from './voice.js';
 import { VOICE_CHAT_ENTRIES, VOICE_CHAT_INTERNAL_ENTRIES } from './voice-chat.js';
+import { TEXT_CHAT_ENTRIES, TEXT_CHAT_INTERNAL_ENTRIES } from './text-chat.js';
 import { MAIL_ENTRIES } from './mail.js';
 // sage-task-1
 import { BANK_ACCOUNTS_ENTRIES } from './bank-accounts.js';
@@ -98,6 +99,7 @@ export const REGISTRY: ReadonlyMap<string, RegistryEntry> = toRegistry([
   ...REPS_ENTRIES,
   ...VOICE_ENTRIES,
   ...VOICE_CHAT_ENTRIES,
+  ...TEXT_CHAT_ENTRIES,
   ...MAIL_ENTRIES,
   ...LEDGER_ENTRIES,
   // Pre-wiring 2026-11-25 (L2, L3)
@@ -131,6 +133,7 @@ export const INTERNAL_REGISTRY: ReadonlyMap<string, RegistryEntry> = toRegistry(
   ...DRIVE_INTERNAL_ENTRIES,
   ...VOICE_INTERNAL_ENTRIES,
   ...VOICE_CHAT_INTERNAL_ENTRIES,
+  ...TEXT_CHAT_INTERNAL_ENTRIES,
   ...CONNECTORS_INTERNAL_ENTRIES,
   ...INBOX_INTERNAL_ENTRIES,
   ...AI_INTERNAL_ENTRIES,

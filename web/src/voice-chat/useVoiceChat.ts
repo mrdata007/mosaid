@@ -1,30 +1,36 @@
-// "Parler à Said" state for a screen (plan §3.6): voice_chat.status decides if the mic button shows; a tap
-// shows the notice once per device, then runs one VoiceChatSession. Tab hidden or page left = stop.
+// "Parler à Said" state for a screen (plan §3.6): when mounted inside <VoiceChatProvider> (the app
+// shell), Accueil's card and the floating assistant panel share the SAME VoiceChatSession (never two
+// at once). When rendered standalone (e.g. unit tests), falls back to a local session.
 import { useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useOp } from '../api/query';
 import { useSession } from '../auth/session';
-import { readPref, writePref } from '../lib/prefs';
 import { browserDeps } from './audio';
-import { showTalkButton, voiceChatStatus, VOICE_CHAT_NOTICE_VERSION } from './ops';
-import { IDLE, VoiceChatSession, type SessionDeps, type View } from './session';
+import { markNoticeSeen, noticeSeen, useOptionalVoiceChatContext, type AudioDeps } from './context';
+import { showTalkButton, voiceChatStatus } from './ops';
+import { IDLE, VoiceChatSession, type View } from './session';
 
-const isString = (v: unknown): v is string => typeof v === 'string';
-
-/** The notice of this version was accepted on this device (storage off = never: shown each time). */
-export function noticeSeen(): boolean {
-  return readPref<string | null>(`voiceChat.noticeSeen`, null, isString) === VOICE_CHAT_NOTICE_VERSION;
-}
-
-export function markNoticeSeen(): void {
-  writePref(`voiceChat.noticeSeen`, VOICE_CHAT_NOTICE_VERSION);
-}
-
-/** Test seam: replaces the browser mic / playback (jsdom has no audio). */
-export type AudioDeps = Partial<Pick<SessionDeps, 'openMic' | 'openPlayback' | 'stopClips'>>;
+export { markNoticeSeen, noticeSeen, type AudioDeps };
 
 export function useVoiceChat(audio?: AudioDeps) {
-  const status = useOp(voiceChatStatus, {});
+  const shared = useOptionalVoiceChatContext();
+  const local = useLocalVoiceChatDisabled(shared !== null, audio);
+  if (shared) {
+    return {
+      shown: shared.shown,
+      status: shared.status,
+      view: shared.view,
+      tap: () => shared.tap(audio),
+      notice: shared.notice,
+      acceptNotice: shared.acceptNotice,
+      refuseNotice: shared.refuseNotice,
+    };
+  }
+  return local;
+}
+
+function useLocalVoiceChatDisabled(disabled: boolean, audio?: AudioDeps) {
+  const status = useOp(voiceChatStatus, {}, { enabled: !disabled });
   const { client, transport } = useSession();
   const qc = useQueryClient();
   const [view, setView] = useState<View>(IDLE);
@@ -36,6 +42,7 @@ export function useVoiceChat(audio?: AudioDeps) {
   });
 
   useEffect(() => {
+    if (disabled) return;
     const onHide = () => {
       if (document.visibilityState === 'hidden') session.current?.stop();
     };
@@ -45,14 +52,14 @@ export function useVoiceChat(audio?: AudioDeps) {
     return () => {
       document.removeEventListener('visibilitychange', onHide);
       window.removeEventListener('pagehide', onLeave);
-      session.current?.stop(); // leaving the screen ends the conversation
+      session.current?.stop();
     };
-  }, []);
+  }, [disabled]);
 
   const go = useCallback(() => {
     const s = new VoiceChatSession(browserDeps(client, transport, audioRef.current), setView, () => {
       if (session.current === s) session.current = null;
-      void qc.invalidateQueries({ queryKey: [voiceChatStatus.name] }); // minutes left changed
+      void qc.invalidateQueries({ queryKey: [voiceChatStatus.name] });
     });
     session.current = s;
     void s.begin();

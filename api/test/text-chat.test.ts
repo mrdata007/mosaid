@@ -1,0 +1,394 @@
+// Mosaid IA text chat tests (0850):
+//   - config validation (TEXT_CHAT=off default, fake refused in prod, gemini requires GEMINI_API_KEY)
+//   - Gemini REST client (fixed host, x-goog-api-key header only, tool calls + usage parsing)
+//   - TEXT_CHAT=off -> refused with 403 { code: 'text_chat_off' }
+//   - TEXT_CHAT=fake -> answers in FR and AR; write requests answer with read-only + screen link
+//   - caller's own rights enforced (user with users.manage but WITHOUT payments.view / cash.view gets no amounts)
+//   - limits (tool VOICE_LIMITS + turn limits) and monthly AI budget (ai_budget_exceeded) stop it
+//   - no write op reachable (draft / write tool name refused before any DB work)
+//   - logs carry counts and tool names only (never user text, reply text, or key)
+import { Writable } from 'node:stream';
+import type { FastifyInstance } from 'fastify';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { TEXT_CHAT_NOTICE_VERSION } from '@erp/contract';
+import { createTestDb, type TestDb } from '../../db/src/testing.js';
+import { seedInvoicing, type InvoicingCo } from '../../db/test/fixtures/invoicing.js';
+import { makePinHasher } from '../src/auth/pin.js';
+import { loadConfig } from '../src/config.js';
+import type { DbPool } from '../src/db.js';
+import { buildServer } from '../src/server.js';
+import {
+  fakeTextChatClient,
+  GEMINI_GENERATE_BASE,
+  geminiTextChatClient,
+  type TextChatFetch,
+} from '../src/text-chat/client.js';
+import { extractLinks, TEXT_CHAT_MESSAGE_PATH } from '../src/text-chat/routes.js';
+import { codeFor, countingHasher, ownerPhone, PEPPER, post, type Phone } from './auth-helpers.js';
+import { poolFor, testConfig } from './helpers.js';
+import { Browser, ORIGIN } from './mcp-helpers.js';
+
+const PIN = '483920';
+const FAKE_KEY = 'AIzaFAKE-text-chat-secret-key-987654321';
+const CONV_1 = '00000000-0000-4000-8000-000000000101';
+const CONV_2 = '00000000-0000-4000-8000-000000000102';
+const CONV_3 = '00000000-0000-4000-8000-000000000103';
+
+// ---- config validation ---------------------------------------------------------------------------
+
+describe('TEXT_CHAT config', () => {
+  const baseEnv = {
+    DATABASE_URL: 'postgres://u:p@localhost:5432/erp',
+    HOST: '127.0.0.1',
+    PIN_PEPPER: 'p'.repeat(32),
+    WEB_ORIGINS: 'http://127.0.0.1:5173',
+    COOKIE_SECURE: 'false',
+    FILES_MASTER_KEY: Buffer.alloc(32, 7).toString('base64'),
+    FILES_MASTER_KEY_ID: 'k1',
+  };
+
+  it('defaults to off; accepts fake on dev loopback; accepts gemini with GEMINI_API_KEY', () => {
+    expect(loadConfig(baseEnv).textChat).toBe('off');
+    expect(loadConfig({ ...baseEnv, TEXT_CHAT: 'fake' }).textChat).toBe('fake');
+    expect(loadConfig({ ...baseEnv, TEXT_CHAT: 'gemini', GEMINI_API_KEY: FAKE_KEY }).textChat).toBe('gemini');
+  });
+
+  it('refuses fake in production / cookieSecure and refuses gemini without GEMINI_API_KEY', () => {
+    expect(() => loadConfig({ ...baseEnv, NODE_ENV: 'production', COOKIE_SECURE: 'true', WEB_ORIGINS: 'https://app.mosaid.ma', TEXT_CHAT: 'fake' })).toThrow(/TEXT_CHAT/);
+    expect(() => loadConfig({ ...baseEnv, TEXT_CHAT: 'gemini' })).toThrow(/GEMINI_API_KEY/);
+  });
+});
+
+// ---- Gemini REST client & link extractor ---------------------------------------------------------
+
+describe('geminiTextChatClient and extractLinks', () => {
+  it('posts to fixed Google host with x-goog-api-key header only and parses text, tool calls and usage', async () => {
+    let seenUrl = '';
+    let seenHeaders: Record<string, string> = {};
+    const fetchFn: TextChatFetch = async (url, init) => {
+      seenUrl = url;
+      seenHeaders = init.headers;
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({
+          candidates: [
+            {
+              content: {
+                parts: [
+                  { text: 'Je vérifie les caisses.' },
+                  { functionCall: { name: 'caisses', args: {} } },
+                ],
+              },
+            },
+          ],
+          usageMetadata: { promptTokenCount: 250, candidatesTokenCount: 35, thoughtsTokenCount: 15 },
+        }),
+      };
+    };
+    const client = geminiTextChatClient(fetchFn, FAKE_KEY);
+    const out = await client.complete(
+      {
+        model: 'gemini-4-neon',
+        systemText: 'sys',
+        messages: [{ role: 'user', parts: [{ kind: 'text', text: 'Solde ?' }] }],
+        tools: [],
+        language: 'fr',
+      },
+      new AbortController().signal,
+    );
+    expect(seenUrl).toBe(`${GEMINI_GENERATE_BASE}gemini-4-neon:generateContent`);
+    expect(seenUrl).not.toContain(FAKE_KEY);
+    expect(seenHeaders['x-goog-api-key']).toBe(FAKE_KEY);
+    expect(out.text).toBe('Je vérifie les caisses.');
+    expect(out.toolCalls).toEqual([{ id: 'call-1', name: 'caisses', args: {} }]);
+    expect(out.usage).toEqual({ inputTokens: 250, outputTokens: 50 });
+  });
+
+  it('extractLinks keeps only internal /a/ paths and never emits external hosts', () => {
+    const res = extractLinks(
+      'Voir [Ouvrir la facture FA-2026-0012](/a/comptabilite/factures/123) et [site externe](https://evil.example/x).',
+      'https://app.test.ma',
+      'fr',
+    );
+    expect(res.links).toEqual([{ label: 'Ouvrir la facture FA-2026-0012', to: '/a/comptabilite/factures/123' }]);
+  });
+});
+
+// ---- real database + Fastify server tests (PGlite) -----------------------------------------------
+
+describe('text chat server & database rules', () => {
+  let t: TestDb;
+  let C: InvoicingCo;
+  let pool: DbPool;
+  let appOff: FastifyInstance;
+  let appFake: FastifyInstance;
+  let owner: Phone;
+  let ownerWeb: Browser;
+  let limitedAdminWeb: Browser;
+  let salesWeb: Browser;
+  const logs: string[] = [];
+  const pins = countingHasher(makePinHasher(PEPPER, { cost: 1024 }));
+  let forcedTool: { name: string; args: Record<string, unknown> } | undefined;
+
+  async function enrolAndLoginWeb(app: FastifyInstance, userId: string): Promise<Browser> {
+    const code = await codeFor(app, owner.token!, userId);
+    const b = new Browser(() => app);
+    expect((await b.post('/v1/web/enrol', { code })).status).toBe(200);
+    expect((await b.post('/v1/web/login', { pin: PIN })).status).toBe(200);
+    expect((await b.post('/v1/auth/step-up', { pin: PIN })).status).toBe(200);
+    return b;
+  }
+
+  beforeAll(async () => {
+    t = await createTestDb();
+    C = await seedInvoicing(t, 'Atlas Négoce');
+    pool = poolFor(t, 8);
+    const logStream = new Writable({
+      write(chunk, _enc, cb) {
+        logs.push(chunk.toString('utf8'));
+        cb();
+      },
+    });
+
+    appOff = buildServer({
+      db: pool,
+      config: testConfig({ logLevel: 'silent', pinPepper: PEPPER, webOrigins: [ORIGIN], textChat: 'off' }),
+      pins,
+    });
+    await appOff.ready();
+
+    appFake = buildServer({
+      db: pool,
+      config: testConfig({ logLevel: 'info', pinPepper: PEPPER, webOrigins: [ORIGIN], textChat: 'fake', inboxReader: 'off' }),
+      pins,
+      logStream,
+      textChatClient: {
+        complete: (req, sig) => fakeTextChatClient(forcedTool ? { forceTool: forcedTool } : {}).complete(req, sig),
+      },
+      textChatLimits: {
+        turnLimits: { perMinute: 6, companyPerDay: 50 },
+        toolLimits: { perMinute: 5, perConversation: 10, companyPerDay: 50 },
+      },
+    });
+    await appFake.ready();
+
+    owner = await ownerPhone(t, appFake, C.co.companyId, C.co.userIds.owner, PIN);
+    expect((await post(appFake, '/v1/auth/step-up', { pin: PIN }, owner.token!)).status).toBe(200);
+
+    // Create a cash register with a known name & balance so cash reads return real data.
+    await t.asUser(C.as('owner'), (q) => q(`SELECT app.create_cash_register('Caisse Principale Atlas')`));
+
+    // Create a custom role with ONLY users.manage (NO payments.view, NO cash.view, NO sales.view)
+    // to verify tools run strictly with the caller's own rights.
+    const roleRows = await t.asUser(C.as('owner'), (q) =>
+      q<{ id: string }>(`SELECT app.create_role('Admin Utilisateurs', NULL, false)::text AS id`),
+    );
+    const roleId = roleRows[0]!.id;
+    await t.asUser(C.as('owner'), (q) =>
+      q(`SELECT app.set_role_permissions($1::uuid, ARRAY['users.manage']::text[])`, [roleId]),
+    );
+    const userRows = await t.asUser(C.as('owner'), (q) =>
+      q<{ id: string }>(
+        `SELECT app.create_member('Nadia Admin', '+212600112233', $1::uuid, 'file:00000000-0000-4000-8000-000000000099')::text AS id`,
+        [roleId],
+      ),
+    );
+    const limitedAdminId = userRows[0]!.id;
+    // Set PIN via enrolment + choose pin flow for limitedAdmin & ventes
+    const enrolWithPin = async (userId: string): Promise<Browser> => {
+      const code = await codeFor(appFake, owner.token!, userId);
+      const b = new Browser(() => appFake);
+      expect((await b.post('/v1/web/enrol', { code })).status).toBe(200);
+      await b.post('/v1/web/pin', { pin: PIN });
+      expect((await b.post('/v1/web/login', { pin: PIN })).status).toBe(200);
+      expect((await b.post('/v1/auth/step-up', { pin: PIN })).status).toBe(200);
+      return b;
+    };
+
+    ownerWeb = await enrolAndLoginWeb(appFake, C.co.userIds.owner);
+    limitedAdminWeb = await enrolWithPin(limitedAdminId);
+    salesWeb = await enrolWithPin(C.co.userIds.ventes);
+  }, 600_000);
+
+  afterAll(async () => {
+    await appOff?.close();
+    await appFake?.close();
+    await pool?.end();
+    await t?.db.close();
+  });
+
+  it('TEXT_CHAT=off refuses POST /v1/text-chat/message with clear code text_chat_off and reports available: false', async () => {
+    const b = new Browser(() => appOff);
+    for (const [k, v] of ownerWeb.jar) b.jar.set(k, v);
+
+    const status = await b.post('/v1/op/text_chat.status', {});
+    expect(status.status).toBe(200);
+    expect(status.body).toEqual({
+      data: { available: false, on: false, allowed: true, budgetBlocked: false, inboxReaderAvailable: false },
+    });
+
+    const msg = await b.post(TEXT_CHAT_MESSAGE_PATH, { conversationId: CONV_1, message: 'Bonjour', language: 'fr' });
+    expect(msg.status).toBe(403);
+    expect(msg.body).toEqual({ code: 'text_chat_off' });
+
+    const enable = await b.post('/v1/op/company.enable_text_chat', { noticeVersion: TEXT_CHAT_NOTICE_VERSION });
+    expect(enable.status).toBe(403);
+    expect(enable.body).toEqual({ code: 'text_chat_off' });
+  });
+
+  it('company switch off refuses text chat with 409 text_chat_off; enabling it lets fake answer in FR and AR', async () => {
+    // Company switch is off initially
+    const refused = await ownerWeb.post(TEXT_CHAT_MESSAGE_PATH, { conversationId: CONV_1, message: 'Bonjour', language: 'fr' });
+    expect(refused.status).toBe(409);
+    expect(refused.body).toEqual({ code: 'text_chat_off' });
+
+    // Non-admin (sales) cannot enable the switch or use text chat
+    const salesEnable = await salesWeb.post('/v1/op/company.enable_text_chat', { noticeVersion: TEXT_CHAT_NOTICE_VERSION });
+    expect(salesEnable.status).toBe(403);
+    expect(salesEnable.body).toEqual({ code: 'forbidden_role' });
+
+    // Owner enables the switch (PIN is fresh from login)
+    const enabled = await ownerWeb.post('/v1/op/company.enable_text_chat', { noticeVersion: TEXT_CHAT_NOTICE_VERSION });
+    expect(enabled.status).toBe(200);
+
+    // Non-admin still refused (owner/admin only rule)
+    const salesMsg = await salesWeb.post(TEXT_CHAT_MESSAGE_PATH, { conversationId: CONV_1, message: 'Bonjour', language: 'fr' });
+    expect(salesMsg.status).toBe(403);
+    expect(salesMsg.body).toEqual({ code: 'forbidden_role' });
+
+    // Owner gets deterministic FR answer + internal link
+    const fr = await ownerWeb.post(TEXT_CHAT_MESSAGE_PATH, { conversationId: CONV_1, message: 'Bonjour Mosaid', language: 'fr' });
+    expect(fr.status).toBe(200);
+    const frBody = fr.body as { reply: string; links: { label: string; to: string }[]; toolCount: number };
+    expect(frBody.reply).toContain('Mosaid IA');
+    expect(frBody.links.some((l) => l.to === '/a/comptabilite/factures')).toBe(true);
+
+    // Arabic answer
+    const ar = await ownerWeb.post(TEXT_CHAT_MESSAGE_PATH, { conversationId: CONV_1, message: 'مرحبا مساعد', language: 'ar' });
+    expect(ar.status).toBe(200);
+    expect((ar.body as { reply: string }).reply).toMatch(/[\u0600-\u06FF]/);
+  });
+
+  it('runs read tools with the caller rights: owner sees cash data, user without payments.view / cash.view gets NO amounts', async () => {
+    const secretUserMessage = 'Quel est le solde de la caisse confidentielle XYZ-991 ?';
+    const ownerAns = await ownerWeb.post(TEXT_CHAT_MESSAGE_PATH, {
+      conversationId: CONV_1,
+      message: secretUserMessage,
+      language: 'fr',
+    });
+    expect(ownerAns.status).toBe(200);
+    const ownerBody = ownerAns.body as { reply: string; toolCount: number };
+    expect(ownerBody.toolCount).toBe(1);
+    expect(ownerBody.reply).toContain('Caisse Principale Atlas');
+
+    // Audit row recorded with vendor = 'mosaid_text' and args_summary = NULL
+    const toolRows = await t.asAdmin((q) =>
+      q<{ tool: string; vendor: string; result: string; args_summary: string | null }>(
+        `SELECT tool, vendor, result, args_summary FROM ai_tool_calls WHERE text_conversation_id = $1 ORDER BY id`,
+        [CONV_1],
+      ),
+    );
+    expect(toolRows).toEqual([{ tool: 'caisses', vendor: 'mosaid_text', result: 'ok', args_summary: null }]);
+
+    // Limited admin (has users.manage, NO payments.view / cash.view): tool runs AS THAT CALLER -> refused, NO amounts!
+    const limitedCash = await limitedAdminWeb.post(TEXT_CHAT_MESSAGE_PATH, {
+      conversationId: CONV_2,
+      message: 'Quel est le solde des caisses ?',
+      language: 'fr',
+    });
+    expect(limitedCash.status).toBe(200);
+    const limitedCashBody = limitedCash.body as { reply: string; toolCount: number };
+    expect(limitedCashBody.toolCount).toBe(1);
+    expect(limitedCashBody.reply).not.toContain('Caisse Principale Atlas');
+    expect(limitedCashBody.reply).not.toMatch(/\d[\d\s]*DH/);
+
+    // Same for accounting dashboard (requires payments.view)
+    const limitedDash = await limitedAdminWeb.post(TEXT_CHAT_MESSAGE_PATH, {
+      conversationId: CONV_2,
+      message: 'Montre-moi les créances clients du tableau de bord',
+      language: 'fr',
+    });
+    expect(limitedDash.status).toBe(200);
+    const limitedDashBody = limitedDash.body as { reply: string; toolCount: number };
+    expect(limitedDashBody.toolCount).toBe(1);
+    expect(limitedDashBody.reply).not.toMatch(/\d[\d\s]*DH/);
+
+    // Logs never contain user message text or secret key
+    const joinedLogs = logs.join('\n');
+    expect(joinedLogs).toContain('text_chat_turn');
+    expect(joinedLogs).not.toContain('XYZ-991');
+    expect(joinedLogs).not.toContain('Caisse Principale Atlas');
+    expect(joinedLogs).not.toContain(FAKE_KEY);
+  });
+
+  it('no write op reachable: write prompts return a screen link, forced write/draft tools are refused before DB work', async () => {
+    const countBefore = (await t.asAdmin((q) => q<{ n: number }>('SELECT count(*)::int AS n FROM customers WHERE company_id = $1', [C.co.companyId])))[0]!.n;
+
+    // 1. User asks to record a payment -> read-only answer + link to payments screen
+    const pay = await ownerWeb.post(TEXT_CHAT_MESSAGE_PATH, {
+      conversationId: CONV_1,
+      message: 'Enregistrer un paiement de 5000 DH maintenant',
+      language: 'fr',
+    });
+    expect(pay.status).toBe(200);
+    const payBody = pay.body as { reply: string; links: { label: string; to: string }[]; toolCount: number };
+    expect(payBody.toolCount).toBe(0);
+    expect(payBody.reply.toLowerCase()).toContain('lecture seule');
+    expect(payBody.links.some((l) => l.to === '/a/comptabilite/paiements')).toBe(true);
+
+    // 2. Model tries to invoke a draft/write tool -> refused by voiceToolSet before any DB work
+    forcedTool = { name: 'creer_devis_brouillon', args: { client: 'Test' } };
+    try {
+      const writeAttempt = await ownerWeb.post(TEXT_CHAT_MESSAGE_PATH, {
+        conversationId: CONV_1,
+        message: 'Test outil écriture',
+        language: 'fr',
+      });
+      expect(writeAttempt.status).toBe(200);
+      expect((writeAttempt.body as { reply: string }).reply).toContain("n'est pas disponible");
+    } finally {
+      forcedTool = undefined;
+    }
+
+    const countAfter = (await t.asAdmin((q) => q<{ n: number }>('SELECT count(*)::int AS n FROM customers WHERE company_id = $1', [C.co.companyId])))[0]!.n;
+    expect(countAfter).toBe(countBefore);
+  });
+
+  it('AI budget stops it (409 ai_budget_exceeded) and rate limits stop excess turns (429 rate_limited)', async () => {
+    // 1. Monthly AI budget exhausted -> refused with ai_budget_exceeded & status shows budgetBlocked
+    await t.asAdmin((q) => q(`SELECT app.admin_set_ai_budget($1::uuid, 0)`, [C.co.companyId]));
+    try {
+      const status = await ownerWeb.post('/v1/op/text_chat.status', {});
+      expect((status.body as { data: { budgetBlocked: boolean } }).data.budgetBlocked).toBe(true);
+
+      const blocked = await ownerWeb.post(TEXT_CHAT_MESSAGE_PATH, {
+        conversationId: CONV_3,
+        message: 'Bonjour',
+        language: 'fr',
+      });
+      expect(blocked.status).toBe(409);
+      expect(blocked.body).toEqual({ code: 'ai_budget_exceeded' });
+    } finally {
+      // Restore generous budget for rate-limit check
+      await t.asAdmin((q) => q(`SELECT app.admin_set_ai_budget($1::uuid, 50000000)`, [C.co.companyId]));
+    }
+
+    // 2. Turn rate limit (configured to 6/min for owner in this test server; owner already ran 5 turns above)
+    let got429 = false;
+    for (let i = 0; i < 8; i++) {
+      const r = await ownerWeb.post(TEXT_CHAT_MESSAGE_PATH, {
+        conversationId: CONV_3,
+        message: `Question ${i}`,
+        language: 'fr',
+      });
+      if (r.status === 429) {
+        expect(r.body).toEqual({ code: 'rate_limited' });
+        got429 = true;
+        break;
+      }
+      expect(r.status).toBe(200);
+    }
+    expect(got429).toBe(true);
+  });
+});

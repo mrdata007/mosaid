@@ -41,6 +41,7 @@ import { CREDIT_OPS } from './ops/credit.js';
 import { REPS_OPS } from './ops/reps.js';
 import { VOICE_OPS } from './ops/voice.js';
 import { VOICE_CHAT_OPS } from './ops/voice-chat.js';
+import { TEXT_CHAT_OPS } from './ops/text-chat.js';
 import { LEDGER_OPS } from './ops/ledger.js';
 // Pre-wiring 2026-11-25 (lanes L2, L3): empty lists, the lane fills them
 import { CHECKS_OPS } from './ops/checks.js';
@@ -90,6 +91,7 @@ export * from './ops/credit.js';
 export * from './ops/reps.js';
 export * from './ops/voice.js';
 export * from './ops/voice-chat.js';
+export * from './ops/text-chat.js';
 export * from './ops/ledger.js';
 export * from './ops/checks.js';
 export * from './ops/stock-count.js';
@@ -135,6 +137,8 @@ export const ALL_OPS: readonly OpDef[] = [...CORE_OPS, ...AUTH_OPS, ...PEOPLE_OP
   companyOnboardingGet, companySetOnboarding,
   // Finance agent V1
   ...FINANCE_OPS,
+  // Mosaid IA text chat (0850)
+  ...TEXT_CHAT_OPS,
 ];
 
 export * from './procurement.js';
