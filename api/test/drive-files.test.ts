@@ -545,3 +545,37 @@ describe('backup copy and restore drill', () => {
     }
   });
 });
+
+describe('0802 folder access guard through HTTP ops (Issue #111)', () => {
+  it('non-owner drive.manage gets 403 forbidden_role on RH, Marchés, and Owner-restricted folders; owner gets 200', async () => {
+    const sysId = async (key: string) =>
+      (await t.asAdmin((q) => q<{ id: string }>('SELECT id::text AS id FROM drive_folders WHERE company_id = $1 AND system_key = $2', [A.companyId, key])))[0]!.id;
+    const rhRoot = await sysId('rh');
+    const marchesRoot = await sysId('marches');
+    const rhSub = (await op<{ id: string }>('drive_folders.save', tok('owner'), { clientEventId: randomUUID(), name: `RH-HTTP-${randomUUID().slice(0, 6)}`, parentId: rhRoot })).data.id;
+    const marchesSub = (await op<{ id: string }>('drive_folders.save', tok('owner'), { clientEventId: randomUUID(), name: `MP-HTTP-${randomUUID().slice(0, 6)}`, parentId: marchesRoot })).data.id;
+    const priv = (await op<{ id: string }>('drive_folders.save', tok('owner'), { clientEventId: randomUUID(), name: `Priv-HTTP-${randomUUID().slice(0, 6)}` })).data.id;
+    const privSub = (await op<{ id: string }>('drive_folders.save', tok('owner'), { clientEventId: randomUUID(), name: 'Secret', parentId: priv })).data.id;
+    expect((await op('drive_folders.set_access', tok('owner'), { folderId: priv, rules: [{ roleId: A.roleIds.rh, level: 'write' }] })).status).toBe(200);
+
+    // Non-owner drive.manage (admin) cannot overwrite ACLs or move out of RH, Marchés, or private folder.
+    for (const f of [rhRoot, rhSub, marchesRoot, marchesSub, priv, privSub]) {
+      expect(await op('drive_folders.set_access', tok('admin'), { folderId: f, rules: [{ roleId: A.roleIds.admin, level: 'write' }] })).toMatchObject({
+        status: 403,
+        code: 'forbidden_role',
+      });
+    }
+    for (const sub of [rhSub, marchesSub, privSub]) {
+      expect(await op('drive_folders.move', tok('admin'), { id: sub, parentId: null })).toMatchObject({ status: 403, code: 'forbidden_role' });
+    }
+    expect(await op('drive_folders.save', tok('admin'), { clientEventId: randomUUID(), name: 'Inject', parentId: priv })).toMatchObject({
+      status: 403,
+      code: 'forbidden_role',
+    });
+    expect(await op('drive_folders.archive', tok('admin'), { id: privSub, archived: true })).toMatchObject({ status: 403, code: 'forbidden_role' });
+
+    // Owner still succeeds.
+    expect((await op('drive_folders.set_access', tok('owner'), { folderId: priv, rules: [] })).status).toBe(200);
+    expect((await op('drive_folders.archive', tok('owner'), { id: privSub, archived: true })).status).toBe(200);
+  });
+});
