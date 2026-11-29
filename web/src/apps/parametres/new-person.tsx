@@ -45,7 +45,6 @@ export function NewPersonPage() {
     name: name.trim() === '' ? t('newPerson.required') : null,
     phone: !shop && e164 === null ? t(phone.trim() ? 'newPerson.badPhone' : 'newPerson.required') : null,
     role: choices.some((r) => r.id === roleId) ? null : t('newPerson.required'),
-    face: !shop && !face ? t('newPerson.faceRequired') : null,
   };
   const ok = Object.values(errors).every((x) => x === null);
 
@@ -58,8 +57,8 @@ export function NewPersonPage() {
       let id: string;
       if (shop) id = (await client.callOp(peopleCreateShop, { label: name.trim(), roleId })).id;
       else {
-        uploaded.current ??= await uploadFace(session.transport, fileId, face!);
-        id = (await client.callOp(peopleCreate, { displayName: name.trim(), phone: e164!, roleId, facePhotoPath: uploaded.current })).id;
+        if (face) uploaded.current ??= await uploadFace(session.transport, fileId, face);
+        id = (await client.callOp(peopleCreate, { displayName: name.trim(), phone: e164!, roleId, facePhotoPath: face ? uploaded.current : null })).id;
       }
       await queryClient.invalidateQueries();
       navigate(`/a/parametres/utilisateurs/${encodeURIComponent(id)}`, { replace: true });
@@ -135,7 +134,7 @@ export function NewPersonPage() {
             {!shop && (
               <div className="o-sheet__group">
                 <FacePicker
-                  label={t('newPerson.face')}
+                  label={t('newPerson.faceOptional')}
                   file={face}
                   disabled={busy}
                   onChange={(f) => {
@@ -144,11 +143,6 @@ export function NewPersonPage() {
                     uploaded.current = null;
                   }}
                 />
-                {show(errors.face) && (
-                  <div className="o-field__error" role="alert">
-                    {errors.face}
-                  </div>
-                )}
               </div>
             )}
           </div>

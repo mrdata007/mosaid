@@ -200,7 +200,9 @@ function ListScreen({ def }: { def: ListViewDef<any> }) {
   );
   const hasImport = canImport(granted, def.importTarget);
   const phone = useMediaQuery('(width < 48em)');
-  const hasCreate = !def.noCreate && (def.createDialog || !def.createStub ? grants(granted, def.createNeeds ?? []) : showStubs());
+  const formNeeds = typeof a.action.form?.editNeeds === 'function' ? a.action.form.editNeeds(null) : a.action.form?.editNeeds;
+  const createNeeds = def.createNeeds ?? formNeeds ?? [];
+  const hasCreate = !def.noCreate && (def.createDialog || !def.createStub ? grants(granted, createNeeds) : showStubs());
   // On a read-only phone list the pager already has touch-size controls. Keep the title compact.
   const menuWithPager = phone && canExport && !hasCreate && !hasImport && !groupBy && !!page?.total;
   const actionsMenu = canExport || hasImport ? (

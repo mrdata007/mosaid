@@ -60,7 +60,7 @@ function pdfText(buf: Buffer): string {
 }
 
 const FAKE = {
-  legalName: 'Atelier Test QA SARL', legalForm: 'SARL', capitalCentimes: 10_000_000, ice: '000000000000000',
+  legalName: 'Atelier Test QA SARL', legalForm: 'SARL', capitalCentimes: 10_000_000, ice: '000000000000001',
   taxId: '12345678', tradeRegister: '12345', tradeRegisterCity: 'Casablanca', professionalTax: '123456789',
   cnssNumber: '1234567', address: '1 rue du Test', city: 'Casablanca',
 };
@@ -188,7 +188,7 @@ describe('3. B2B and Particulier invoices, numbering, PDF', () => {
 
     const text = pdfText(await pdfBytes(tok('ventes'), a.id));
     for (const m of [
-      'Atelier Test QA SARL', 'ICE : 000000000000000', 'IF : 12345678', 'RC : 12345', 'Patente : 123456789', '1 rue du Test',
+      'Atelier Test QA SARL', 'ICE : 000000000000001', 'IF : 12345678', 'RC : 12345', 'Patente : 123456789', '1 rue du Test',
       `Facture ${a.displayNumber}`, 'Date :', 'Client B2B SARL', 'ICE : 000000000000002', '2 rue Client',
       'Table chêne', '99,99', '20 %', '10 %', '0 %', '212,35 DH', '21,23 DH', '233,58 DH', 'Échéance :',
     ]) expect(text, m).toContain(m);
@@ -243,7 +243,7 @@ describe('4. credit note', () => {
     expect(a.corrects.displayNumber).toBe(inv.no);
     const text = pdfText(await pdfBytes(ventes, cn1.id));
     const [y, m, d] = g.invoiceDate.split('-');
-    for (const s of ['Avoir AV-', 'Facture corrigée', `${inv.no} du ${d}/${m}/${y}`, 'Atelier Test QA SARL', 'ICE : 000000000000000', 'IF : 12345678', 'RC : 12345', 'Client B2B SARL', 'ICE : 000000000000002'])
+    for (const s of ['Avoir AV-', 'Facture corrigée', `${inv.no} du ${d}/${m}/${y}`, 'Atelier Test QA SARL', 'ICE : 000000000000001', 'IF : 12345678', 'RC : 12345', 'Client B2B SARL', 'ICE : 000000000000002'])
       expect(text, s).toContain(s);
     // credit note amounts: line 1 = 3 x 3333 HT 9999 + VAT 2000 -> but only 1 of 3 -> 3333 HT, vat round(666.6)=667
     expect([a.htCentimes, a.vatCentimes, a.ttcCentimes]).toEqual([3333, 667, 4000]);

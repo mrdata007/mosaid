@@ -23,6 +23,7 @@
     "Magasin": "Magasin",
     "Production": "Production",
     "Chef de chantier": "Chef de chantier",
+    "Comptable (lecture seule)": "Comptable (lecture seule)",
     "achats": "Achats",
     "ventes": "Ventes",
     "finance": "Finance",
@@ -239,10 +240,11 @@
   "newPerson": {
     "title": "Nouvelle personne",
     "kind": "Type",
-    "help": "Le nom, le numéro de mobile, le rôle et la photo du visage sont obligatoires. Ensuite, ajoutez son téléphone depuis sa fiche : un QR ou un lien, jamais un e-mail.",
+    "help": "Le nom, le numéro de mobile et le rôle sont obligatoires (la photo du visage est facultative). Ensuite, ajoutez son téléphone depuis sa fiche : un QR ou un lien, jamais un e-mail.",
     "helpShop": "Le téléphone partagé de l'atelier : il ne prépare que des brouillons et n'a pas de code PIN.",
     "label": "Nom du téléphone",
     "face": "Photo du visage",
+    "faceOptional": "Photo du visage (facultatif)",
     "save": "Enregistrer",
     "cancel": "Annuler",
     "required": "Obligatoire.",
@@ -452,6 +454,7 @@
     "problems": {
       "digitsExact": "Il faut exactement {{max}} chiffres (les espaces ne comptent pas).",
       "digits": "Il faut de {{min}} à {{max}} chiffres (les espaces ne comptent pas).",
+      "iceRepeated": "L'ICE ne peut pas être composé d'un seul chiffre répété.",
       "cityRequired": "Avec un RC, indiquez la ville du tribunal.",
       "capital": "Montant non reconnu (ex. 100 000).",
       "phone": "Numéro de téléphone non reconnu (ex. 05 22 12 34 56).",
@@ -459,7 +462,7 @@
       "tooLong": "Trop long : {{max}} caractères au plus."
     },
     "errors": {
-      "invalidIce": "L'ICE doit compter exactement 15 chiffres.",
+      "invalidIce": "L'ICE doit compter exactement 15 chiffres et ne pas être un chiffre répété.",
       "invalidAmount": "Le capital n'est pas un montant accepté.",
       "invalidEvent": "Une information n'a pas la forme attendue (par exemple un RC sans la ville du tribunal). Vérifiez les champs.",
       "forbidden": "Vous n'avez pas le droit de modifier la société."

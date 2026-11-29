@@ -247,8 +247,38 @@ describe('V5 screens', () => {
   it('check_required: its dialog asks the Checker (invoices.request_check), then posting works once allowed', async () => {
     const { user, calls } = renderAt(`/a/ventes/factures/${FORM_INVOICES.draft}`, { invoicing: { live: true, unchecked: [demoOrder('invoiced').customerId] } });
     await user.click(await screen.findByRole('button', { name: 'Confirmer' }));
-    const dlg = await screen.findByRole('dialog', { name: "Le client doit d'abord être vérifié" });
-    await user.click(within(dlg).getByRole('button', { name: 'Demander la vérification' }));
+    const dlg = await screen.findByRole('dialog', { name: 'Vérification requise avant confirmation' });
+    await user.click(await within(dlg).findByRole('button', { name: 'Demander la vérification' }));
+    await waitFor(() => expect(calls('invoices.request_check').map((c) => c.input)).toEqual([{ invoiceId: FORM_INVOICES.draft }]));
+    expect(await screen.findByText('Demande envoyée au Vérificateur')).toBeInTheDocument();
+  });
+
+  it('Block B5a: when both customer and first-invoice checks are missing, offers requesting both in one click', async () => {
+    const customerId = demoOrder('invoiced').customerId;
+    const { user, calls } = renderAt(`/a/ventes/factures/${FORM_INVOICES.draft}`, {
+      invoicing: {
+        live: true,
+        unchecked: [customerId],
+        missingChecks: {
+          [FORM_INVOICES.draft]: {
+            companyLegal: false,
+            companyLegalStatus: 'approved',
+            customer: true,
+            customerStatus: 'none',
+            firstInvoice: true,
+            firstInvoiceStatus: 'none',
+            customerId,
+          },
+        },
+      },
+    });
+    await user.click(await screen.findByRole('button', { name: 'Confirmer' }));
+    const dlg = await screen.findByRole('dialog', { name: 'Vérification requise avant confirmation' });
+    const list = await within(dlg).findByTestId('missing-checks');
+    expect(list).toHaveTextContent(/Fiche client/);
+    expect(list).toHaveTextContent(/Première facture/);
+    await user.click(within(dlg).getByRole('button', { name: 'Demander les deux vérifications' }));
+    await waitFor(() => expect(calls('customers.request_check').map((c) => c.input)).toEqual([{ customerId }]));
     await waitFor(() => expect(calls('invoices.request_check').map((c) => c.input)).toEqual([{ invoiceId: FORM_INVOICES.draft }]));
     expect(await screen.findByText('Demande envoyée au Vérificateur')).toBeInTheDocument();
   });

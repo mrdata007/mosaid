@@ -75,4 +75,5 @@ export const DEVIS_LIST = defineList({
     { id: 'markSent', labelKey: 'ventes:devis.actions.markSent', stub: true },
   ],
   createStub: false,
+  createNeeds: ['sales.manage'],
 });

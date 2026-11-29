@@ -79,7 +79,7 @@ describe('app.admin_create_company_with_seats (T11)', () => {
       `SELECT name, (SELECT count(*)::int FROM company_roles r WHERE r.company_id = c.id) AS roles FROM companies c WHERE id = $1`,
       [m.company_id],
     );
-    expect(co[0]).toEqual({ name: 'Menuiserie Deux Places', roles: 13 });
+    expect(co[0]).toEqual({ name: 'Menuiserie Deux Places', roles: 14 });
     // 0217: the company starts with the five Moroccan VAT rates, all active.
     const rates = await sql<{ rate_bp: number; active: boolean }>(
       'SELECT rate_bp, active FROM vat_rates WHERE company_id = $1 ORDER BY rate_bp',

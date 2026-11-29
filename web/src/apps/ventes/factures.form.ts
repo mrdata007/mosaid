@@ -30,6 +30,7 @@ import type { LabelKey } from '../registry';
 import { useCustomerBlock, useItemName, useSalesVatLineOptions, useSalesVatOptions, useUnitOptions } from './devis.form';
 import { salesVatNotice, withVatNotice } from './vat2026';
 import { MissingMentionsDetail } from './mentions';
+import { MissingChecksDetail } from './checks';
 import { CreditNoteDialog } from './factures.avoir';
 import { HistoricInvoiceExemptionDialog, InvoiceExemptionDialog, LegacyVatReviewNotice } from './factures.exemption';
 import { datesInvalid, descriptionAfterItemChange, editableInvoice, linesInput, priceDotAmbiguous, textChanged, typedLinesOf, updateInput, type TypedLine } from './factures.draft';
@@ -204,7 +205,7 @@ export const postAction: FormAction<Invoice> = a('post', {
   reloadOnDecided: true,
   errorDialogs: {
     not_live: { titleKey: k('notLive.title'), bodyKey: k('notLive.body') },
-    check_required: { titleKey: k('checkRequired.title'), bodyKey: k('checkRequired.body'), follow: requestCheckAction },
+    check_required: { titleKey: k('checkRequired.title'), bodyKey: k('checkRequired.intro'), detail: MissingChecksDetail },
     // EPI-002: which mention is missing and whose (our company, the customer, the invoice), read from the database
     missing_mentions: { titleKey: 'ventes:mentions.title', bodyKey: 'ventes:mentions.body', detail: MissingMentionsDetail },
     vat_exemption_required: {

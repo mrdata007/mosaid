@@ -289,7 +289,7 @@ function FormScreen({ def, rec, isNew }: { def: AnyForm; rec: unknown; isNew: bo
       <ControlPanel
         start={
           <>
-            {!def.createStub && !(taskMenu && isNew) && grants(granted, a.action.list?.createNeeds ?? []) ? (
+            {!def.createStub && !(taskMenu && isNew) && grants(granted, a.action.list?.createNeeds ?? (typeof def.editNeeds === 'function' ? def.editNeeds(null) : def.editNeeds) ?? []) ? (
               <Link className={isNew ? 'o-btn o-btn--primary' : 'o-btn o-btn--outline'} to={def.newPath ?? `${listPath}/new`}>
                 {t('new')}
               </Link>
@@ -541,7 +541,7 @@ function FormScreen({ def, rec, isNew }: { def: AnyForm; rec: unknown; isNew: bo
           ]}
         >
           <p className="o-dialog__text">{label(refusal.bodyKey)}</p>
-          {refusal.detail && rec !== null && <refusal.detail rec={rec} error={refusalError} />}
+          {refusal.detail && rec !== null && <refusal.detail rec={rec} error={refusalError} onClose={closeRefusal} />}
         </Dialog>
       )}
       {asking && (

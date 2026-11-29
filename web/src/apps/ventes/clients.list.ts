@@ -48,6 +48,7 @@ export const CLIENTS_LIST = defineList({
   selectionActions: [],
   actionMenu: [],
   createStub: false,
+  createNeeds: ['partners.edit'],
   importTarget: 'customers',
 });
 

@@ -72,6 +72,8 @@ export const WebSessionAnswer = z.strictObject({
   faceFileId: z.uuid().optional(),
   /** 0155: true when signed in on the shared device (the web goes back to the faces when nobody uses it). */
   shared: z.boolean().optional(),
+  /** 0772: whether the remembered personal device belongs to an active owner (hides owner recovery link for staff). */
+  isOwner: z.boolean().optional(),
 });
 
 export const WelcomeRole = z.enum(['owner', 'workshop', 'other']);
