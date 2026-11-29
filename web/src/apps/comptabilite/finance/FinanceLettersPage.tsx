@@ -81,11 +81,19 @@ export function FinanceLettersPage() {
 
   if (status.isPending || (canRead && list.isPending)) return <Loading rows={4} />;
 
-  if (!status.data?.available || !status.data.enabled) {
+  if (!status.data?.available) {
+    return (
+      <div className="mo-fin-page">
+        <Empty title={t('financeAgent.unavailableTitle')} />
+      </div>
+    );
+  }
+
+  if (!status.data.enabled) {
     return (
       <div className="mo-fin-page">
         <Empty title={t('financeAgent.offTitle')} help={t('financeAgent.offHelp')} />
-        {status.data?.isOwner && (
+        {status.data.isOwner && (
           <p>
             <Link className="o-btn o-btn--primary" to="/a/comptabilite/reglages-finance">
               {t('menu.reglages-finance')}

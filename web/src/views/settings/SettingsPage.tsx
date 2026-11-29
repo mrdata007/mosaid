@@ -79,6 +79,7 @@ export function SettingsPage({ def }: { def: SettingsDef }) {
   async function save() {
     if (Object.keys(changed).length === 0 && Object.keys(changedText).length === 0) {
       discard();
+      toast.success(t('form.saved'));
       return;
     }
     setBusy(true);

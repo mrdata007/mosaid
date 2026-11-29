@@ -424,7 +424,7 @@ describe('Nouveau on Factures clients (dialog)', () => {
 });
 
 describe('editing a draft invoice (invoices.update)', () => {
-  const save = () => screen.getByRole('button', { name: 'Enregistrer manuellement' });
+  const save = () => screen.getByRole('button', { name: 'Enregistrer' });
 
   it('a draft: a quantity changed -> every line sent with its order line, the server HT shown after the save', async () => {
     const { user, calls, inv } = renderAt(`/a/ventes/factures/${FORM_INVOICES.draft}`);

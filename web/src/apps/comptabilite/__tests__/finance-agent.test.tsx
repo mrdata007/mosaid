@@ -146,14 +146,14 @@ function renderRoute(path: string, entries: FixtureEntry[], permissions = OWNER_
     'GET /v1/web/session': { status: 200, body: { state: 'signed_in', displayName: 'Salma' } },
   });
   const router = createMemoryRouter(appRoutes(), { initialEntries: [path] });
-  render(
+  const view = render(
     <SessionGate transport={transport} queryClient={createQueryClient()}>
       <ShellConfigProvider>
         <RouterProvider router={router} />
       </ShellConfigProvider>
     </SessionGate>,
   );
-  return { calls: (name: string) => transport.calls.filter((c) => c.name === name) };
+  return { calls: (name: string) => transport.calls.filter((c) => c.name === name), unmount: view.unmount };
 }
 
 describe('Finance agent V1 web screens', () => {
@@ -250,5 +250,26 @@ describe('Finance agent V1 web screens', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Désactiver' }));
     await waitFor(() => expect(calls('company.disable_finance_agent')).toHaveLength(1));
+  });
+
+  it('A10: when finance agent is not available for the company, both Settings and Letters say so with no link', async () => {
+    const unavailable = { ...STATUS_ON, available: false, enabled: false };
+    const first = renderRoute('/a/comptabilite/reglages-finance', [fixture(financeAgentStatus, unavailable)]);
+    expect(await screen.findByText("L'agent financier n'est pas encore ouvert pour votre société.")).toBeTruthy();
+    expect(screen.queryByRole('link', { name: 'Réglages de l’agent financier' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Activer' })).toBeNull();
+    first.unmount();
+
+    renderRoute('/a/comptabilite/lettres-finance', [fixture(financeAgentStatus, unavailable)]);
+    expect(await screen.findByText("L'agent financier n'est pas encore ouvert pour votre société.")).toBeTruthy();
+    expect(screen.queryByRole('link', { name: 'Réglages de l’agent financier' })).toBeNull();
+  });
+
+  it('A10: when available is true but disabled, Letters keeps off text and owner link to settings', async () => {
+    renderRoute('/a/comptabilite/lettres-finance', [
+      fixture(financeAgentStatus, { ...STATUS_ON, available: true, enabled: false, isOwner: true }),
+    ]);
+    expect(await screen.findByText('L’agent financier est désactivé.')).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Réglages' })).toHaveAttribute('href', '/a/comptabilite/reglages-finance');
   });
 });

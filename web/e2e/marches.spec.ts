@@ -281,7 +281,7 @@ test.describe('W10b cautions, Échéances, Pièces à renouveler, Configuration'
     await page.getByLabel('Banque', { exact: true }).fill('Banque Démo');
     await page.getByLabel('Référence', { exact: true }).fill('CP-2026-0077');
     await page.getByLabel("Date d'émission").fill('15/11/2026');
-    await page.getByRole('button', { name: 'Enregistrer manuellement' }).click();
+    await page.getByRole('button', { name: 'Enregistrer' }).click();
     await expect.poll(() => ops(seen, 'guarantees.save').length).toBe(1);
     await page.getByRole('button', { name: 'Activer' }).click();
     await page.getByRole('dialog', { name: 'La banque a remis la caution ?' }).getByRole('button', { name: 'Confirmer' }).click();

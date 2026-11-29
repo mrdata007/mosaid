@@ -285,7 +285,7 @@ describe('credit on screen (fixtures)', () => {
     expect(limit).toHaveValue('1000,00');
     await user.clear(limit);
     await user.type(limit, '1500');
-    await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
+    await user.click(within(screen.getByRole('tabpanel')).getByRole('button', { name: 'Enregistrer' }));
     await waitFor(() => expect(calls('customers.set_credit')).toHaveLength(1));
     expect(calls('customers.set_credit')[0]!.input).toMatchObject({ customerId: DEMO_CUSTOMERS[0]!.id, creditLimitCentimes: 150_000, maxOverdueDays: 60, clientEventId: expect.any(String) });
   });

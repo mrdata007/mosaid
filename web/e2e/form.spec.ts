@@ -23,7 +23,7 @@ test('new quote from the list: Client, a line, save -> the draft opens with serv
   await page.getByRole('combobox', { name: 'Produit 1' }).fill('lampe');
   await page.getByRole('option', { name: 'Lampe en cuivre' }).click();
   await page.getByRole('textbox', { name: 'Prix unitaire 1' }).fill('850');
-  await page.getByRole('button', { name: 'Enregistrer manuellement' }).click();
+  await page.getByRole('button', { name: 'Enregistrer' }).click();
   // the saved draft opens on its own URL; a draft has no number yet, so its title stays "Nouveau" (W10c)
   await expect(page).toHaveURL(/\/a\/ventes\/devis\/[0-9a-f-]{36}$/);
   await expect(page.getByRole('heading', { level: 1, name: 'Nouveau' })).toBeVisible();
@@ -74,7 +74,7 @@ test.describe('date field under an en-US browser (W-D4b §5)', () => {
     await exp.fill('20/12/2026');
     await exp.press('Tab');
     await expect(exp).toHaveValue('20/12/2026');
-    await expect(page.getByRole('button', { name: 'Enregistrer manuellement' })).toBeEnabled();
+    await expect(page.getByRole('button', { name: 'Enregistrer' })).toBeEnabled();
     await exp.fill('31/02/2026');
     await exp.press('Tab');
     await expect(exp).toHaveAttribute('aria-invalid', 'true');
@@ -95,4 +95,28 @@ test('send -> "Marquer comme refusé": Refusé, no Confirmer, no order made (W10
   const ops = seen.filter((r) => r.path.startsWith('/v1/op/')).map((r) => decodeURIComponent(r.path.slice('/v1/op/'.length)));
   expect(ops).toContain('quotes.refuse');
   expect(ops.filter((o) => o === 'quotes.confirm' || o === 'quotes.accept')).toEqual([]);
+});
+
+test('A3: on a 375 px phone fields stack label above input and unfocused inputs have a visible border', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await ready(page, `/a/ventes/devis/${FORM_QUOTES.draft}`, 'Nouveau');
+  const firstField = page.locator('.o-field:has(.o-field__input)').first();
+  const labelBox = (await firstField.locator('.o-field__label').boundingBox())!;
+  const input = firstField.locator('.o-field__input').first();
+  const inputBox = (await input.boundingBox())!;
+  // Label stacked above input (single column) and input gets real width
+  expect(inputBox.y).toBeGreaterThanOrEqual(labelBox.y + labelBox.height - 1);
+  expect(inputBox.width).toBeGreaterThan(220);
+  // Visible 1px border when unfocused (light and dark mode)
+  for (const theme of ['light', 'dark'] as const) {
+    await page.evaluate((t) => document.documentElement.setAttribute('data-theme', t), theme);
+    const style = await input.evaluate((el) => {
+      const s = getComputedStyle(el);
+      return { borderWidth: s.borderTopWidth, borderStyle: s.borderTopStyle, borderColor: s.borderTopColor, bg: s.backgroundColor };
+    });
+    expect(style.borderWidth, theme).toBe('1px');
+    expect(style.borderStyle, theme).toBe('solid');
+    expect(style.borderColor, theme).not.toBe('rgba(0, 0, 0, 0)');
+    expect(style.borderColor, theme).not.toBe(style.bg);
+  }
 });

@@ -72,7 +72,7 @@ test('a draft keeps its focus through search, Escape and a background refresh', 
   await expect(quantity).toHaveValue('3');
   await expect(quantity).toBeFocused();
   expect(await content.evaluate(el => el.scrollTop)).toBe(scrollTop);
-  await page.getByRole('button', { name: 'Enregistrer manuellement' }).click();
+  await page.getByRole('button', { name: 'Enregistrer' }).click();
   await expect(page.locator('.o-toast')).toHaveCSS('animation-name', 'mo-panel-enter');
   expect(await screens()).toEqual(['o-form-view']);
 });

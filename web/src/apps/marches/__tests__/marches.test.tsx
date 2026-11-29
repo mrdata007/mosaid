@@ -632,7 +632,7 @@ describe('M-MP-40 Cautions', () => {
     await user.type(await screen.findByLabelText('Banque'), 'Banque Démo');
     await user.type(screen.getByLabelText('Référence'), 'CP-2026-0077');
     await user.type(screen.getByLabelText("Date d'émission"), '15/11/2026');
-    await user.click(screen.getByRole('button', { name: 'Enregistrer manuellement' }));
+    await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
     await waitFor(() => expect(calls('guarantees.save')).toHaveLength(1));
     expect(calls('guarantees.save')[0]!.input).toEqual({ clientEventId: expect.stringMatching(/^[0-9a-f-]{36}$/), guaranteeId: g.id, fields: { bank: 'Banque Démo', reference: 'CP-2026-0077', issuedOn: '2026-11-15' } });
     await user.click(await screen.findByRole('button', { name: 'Activer' }));

@@ -30,7 +30,7 @@ const CHROME = {
   fr: {
     dir: 'ltr', locale: 'fr_MA', home: './', homeLabel: 'Mosaid, accueil', homeName: 'Accueil',
     skip: 'Aller au contenu', navLabel: 'Navigation principale', openMenu: 'Ouvrir le menu', login: 'Se connecter',
-    cta: 'Demander mon essai', announce: 'Essayez Mosaid gratuitement pendant 30 jours', pricing: ['tarifs.html', 'Tarifs'],
+    cta: 'Essayer Mosaid gratuitement', announce: 'Essayez Mosaid gratuitement pendant 30 jours', pricing: ['tarifs.html', 'Tarifs'],
     crumbs: 'Fil d’Ariane', toc: 'Sur cette page', faq: 'Questions fréquentes', related: 'À lire aussi',
     endTitle: 'Essayez avec vos propres pièces', endText: '30 jours gratuits avec votre équipe, sans carte bancaire.',
     articles: ['articles/index.html', 'Articles'], published: 'Publié le 27 novembre 2026 par l’équipe Mosaid', sources: 'Sources',
@@ -42,6 +42,8 @@ const CHROME = {
         ['logiciel-gestion-stock-achats.html', 'Stock et achats'],
         ['logiciel-gestion-commerciale-negoce.html', 'Ventes et négoce'],
         ['ia-pour-les-entreprises.html', 'IA pour les entreprises'],
+        ['connecteurs.html', 'Imports et connecteurs'],
+        ['securite-donnees.html', 'Sécurité et données'],
       ]],
       ['mega-solutions', 'Métiers', [
         ['logiciel-marches-publics-maroc.html', 'Marchés publics'],
@@ -52,20 +54,21 @@ const CHROME = {
     ],
     footer: [
       ['Solutions', [
-        ['logiciel-erp-maroc.html', 'Logiciel ERP'],
-        ['comptabilite-facturation-maroc.html', 'Facturation et TVA'],
+        ['logiciel-erp-maroc.html', 'Logiciel ERP Maroc'],
+        ['comptabilite-facturation-maroc.html', 'Facturation et gestion de TVA'],
         ['logiciel-gestion-stock-achats.html', 'Gestion de stock et achats'],
-        ['logiciel-gestion-commerciale-negoce.html', 'Gestion commerciale'],
-        ['ia-pour-les-entreprises.html', 'IA pour les entreprises'],
+        ['logiciel-gestion-commerciale-negoce.html', 'Gestion commerciale PME'],
+        ['ia-pour-les-entreprises.html', 'IA pour les PME'],
+        ['connecteurs.html', 'Imports et connecteurs'],
       ]],
       ['Métiers', [
-        ['logiciel-marches-publics-maroc.html', 'Logiciel marchés publics'],
-        ['logiciel-btp-suivi-chantier.html', 'Logiciel BTP'],
-        ['logiciel-gestion-production-atelier.html', 'Gestion de production'],
+        ['logiciel-marches-publics-maroc.html', 'Logiciel marchés publics Maroc'],
+        ['logiciel-btp-suivi-chantier.html', 'Logiciel gestion de chantier BTP'],
+        ['logiciel-gestion-production-atelier.html', 'Logiciel gestion de production'],
       ]],
-      ['Guides', [['guide-marches-publics-maroc.html', 'Lexique des marchés publics']]],
-      ['Accès', [['demo.html', 'Demander mon essai'], ['tarifs.html', 'Tarifs'], ['https://app.mosaid.ma/', 'Se connecter']]],
-      ['Société', [['mailto:contact@mosaid.ma', 'Écrire à l’équipe']]],
+      ['Ressources et guides', [['guide-marches-publics-maroc.html', 'Guide et lexique des marchés publics']]],
+      ['Accès', [['demo.html', 'Essayer Mosaid gratuitement'], ['tarifs.html', 'Tarifs'], ['securite-donnees.html', 'Sécurité et données'], ['https://app.mosaid.ma/', 'Se connecter']]],
+      ['Société', [['articles/index.html', 'Blog et articles'], ['mailto:contact@mosaid.ma', 'Contactez l’équipe']]],
     ],
     langTitle: 'Langue', contact: 'Contact', legal: '© 2026 Mosaid. Ce site n’utilise ni cookie ni outil de mesure.',
   },
@@ -81,6 +84,8 @@ const CHROME = {
       ['mega-produit', 'الحلول', [
         ['ar-erp.html', 'برنامج تسيير المقاولة (ERP)'],
         ['ar-mouhasaba-fawtara.html', 'الفوترة والمخزون'],
+        ['ar-rabt.html', 'الاستيراد والربط'],
+        ['ar-amn-al-bayanat.html', 'أمن المعطيات'],
       ]],
       ['mega-solutions', 'المهن', [
         ['ar-safaqat-oumoumia.html', 'الصفقات العمومية'],
@@ -92,8 +97,9 @@ const CHROME = {
         ['ar-erp.html', 'برنامج ERP'],
         ['ar-mouhasaba-fawtara.html', 'الفوترة والمخزون'],
         ['ar-safaqat-oumoumia.html', 'الصفقات العمومية والأوراش'],
+        ['ar-rabt.html', 'الاستيراد والربط'],
       ]],
-      ['الولوج', [['demo.html', 'طلب تجربة مجانية (بالفرنسية)'], ['ar-tarifs.html', 'الأسعار'], ['https://app.mosaid.ma/', 'تسجيل الدخول']]],
+      ['الولوج', [['demo.html', 'طلب تجربة مجانية (بالفرنسية)'], ['ar-tarifs.html', 'الأسعار'], ['ar-amn-al-bayanat.html', 'أمن المعطيات'], ['https://app.mosaid.ma/', 'تسجيل الدخول']]],
       ['الشركة', [['mailto:contact@mosaid.ma', 'راسل الفريق']]],
     ],
     langTitle: 'اللغة', contact: 'اتصل بنا', legal: '© 2026 Mosaid. لا يستعمل هذا الموقع ملفات تعريف الارتباط ولا أي أداة لقياس الزيارات.',
@@ -122,12 +128,49 @@ const LANG_LINKS = [['fr', './', 'Français'], ['ar', 'ar.html', 'العربية
 
 const link = ([href, label]) => `<li><a href="${href}"${href === 'demo.html' ? ' data-demo' : ''}>${esc(label)}</a></li>`;
 
+// One top bar everywhere (Ali, 2026-11-28): French and Arabic pages reuse the header and the phone menu of
+// their homepage (index.html / ar.html), so clicking a top-bar link never changes the menu. In-page anchors of
+// the homepage become pages (or the homepage section); language links of the page are added to the phone menu.
+import { readFileSync as readHome } from 'node:fs';
+import { fileURLToPath as homePath } from 'node:url';
+const HOME_FILE = { fr: 'index.html', ar: 'ar.html' };
+const HOME_ANCHOR = {
+  fr: { '#connecteurs': 'connecteurs.html', '#securite': 'securite-donnees.html' },
+  ar: { '#connecteurs': 'ar-rabt.html', '#securite': 'ar-amn-al-bayanat.html' },
+};
+function homeChrome(lang) {
+  const file = HOME_FILE[lang];
+  if (!file) return null;
+  const html = readHome(homePath(new URL(`../../${file}`, import.meta.url)), 'utf8');
+  const head = html.match(/<header class="nav" id="nav">[\s\S]*?<\/header>/)?.[0];
+  const panel = html.match(/<div class="mpanel" id="mpanel">[\s\S]*?\r?\n<\/div>/)?.[0];
+  if (!head || !panel) throw new Error(`top bar not found in ${file}`);
+  const fix = (h) => h.replace(/href="(#[a-z][a-z-]*)"/g, (m, a) => (a.startsWith('#i-') || a === '#navigation' ? m : `href="${HOME_ANCHOR[lang][a] ?? `${lang === 'ar' ? 'ar.html' : './'}${a}`}"`));
+  // Icons the homepage menu uses that this template's sprite lacks: copied from the homepage's sprite.
+  const used = new Set([...`${head}${panel}`.matchAll(/href="#i-([a-z-]+)"/g)].map((m) => m[1]).filter((k) => !(k in ICONS)));
+  const symbols = [...used].map((k) => {
+    const sym = html.match(new RegExp(`<symbol id="i-${k}"[\\s\\S]*?</symbol>`))?.[0];
+    if (!sym) throw new Error(`icon i-${k} not found in ${file}`);
+    return sym;
+  });
+  const extra = symbols.length ? `<svg width="0" height="0" style="position:absolute" aria-hidden="true">${symbols.join('')}</svg>` : '';
+  // The homepage's own language link is replaced by the page's language links (header()).
+  const ownLang = /\r?\n {2}<a href="(?:\.\/|ar\.html|erp-software-morocco\.html)"[^>]*>[^<]*<\/a>/g;
+  return { head: fix(head), panel: fix(panel.replace(ownLang, '')), extra };
+}
+
 function header(c, page) {
   const menus = c.menus
     .map(([id, label, items]) => `<li class="nav__item"><button type="button" aria-expanded="false" aria-controls="${id}">${esc(label)} ${icon('chev', 'icon chev')}</button><div class="mega" id="${id}"><div><ul class="mega__list">${items.map(link).join('')}</ul></div></div></li>`)
     .join('');
   const mobile = c.menus.map(([, label, items]) => `<details><summary>${esc(label)} ${icon('chev', 'icon chev')}</summary><ul>${items.map(link).join('')}</ul></details>`).join('');
   const [priceHref, priceLabel] = c.pricing;
+  const home = homeChrome(page.lang);
+  if (home) {
+    const langs = LANG_LINKS.filter(([l]) => l !== page.lang).map(([l, h, label]) => `<a href="${page.alternates?.[l] ?? h}" lang="${l}" hreflang="${l}">${label}</a>`).join('\n  ');
+    const panel = home.panel.replace(/\r?\n {2}<a href="https:\/\/app\.mosaid\.ma\/">/, `\n  ${langs}\n  <a href="https://app.mosaid.ma/">`);
+    return `${home.extra}${home.head.replace(/\r\n/g, '\n')}\n\n${panel.replace(/\r\n/g, '\n')}`;
+  }
   return `<header class="nav" id="nav">
   <div class="announce"><div><a href="demo.html" data-demo><span>${esc(c.announce)}</span> <svg class="icon arrow-flip" width="16" height="16" aria-hidden="true"><use href="#i-arrow"/></svg></a></div></div>
   <div class="nav__row">
@@ -198,7 +241,7 @@ function structuredData(page, c, crumbs) {
   ];
   if (page.article) {
     graph.push({
-      '@type': 'BlogPosting', '@id': `${url}#article`, headline: plain(page.h1), description: page.description, inLanguage: page.lang,
+      '@type': 'Article', '@id': `${url}#article`, headline: plain(page.h1), description: page.description, inLanguage: page.lang,
       datePublished: page.updated, dateModified: page.updated, mainEntityOfPage: { '@id': `${url}#webpage` },
       author: { '@id': `${SITE}/#organization` }, publisher: { '@id': `${SITE}/#organization` }, image: `${SITE}/img/og/mosaid-${page.lang}.png`,
     });

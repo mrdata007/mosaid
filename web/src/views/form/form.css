@@ -209,17 +209,22 @@
   column-gap: var(--o-group-gap);
 }
 
-@media (width < 48em) {
-  .o-sheet__groups {
-    grid-template-columns: 1fr;
-  }
-}
-
 .o-field {
   display: grid;
   grid-template-columns: var(--o-label-col) minmax(0, 1fr);
   align-items: start;
   margin-block-end: var(--o-label-gap);
+}
+
+@media (width < 48em) {
+  .o-sheet__groups {
+    grid-template-columns: 1fr;
+  }
+
+  .o-field {
+    grid-template-columns: 1fr;
+    row-gap: var(--mo-s-1);
+  }
 }
 
 .o-field__label {
@@ -235,26 +240,35 @@
 .o-field__input {
   inline-size: 100%;
   min-block-size: var(--o-field-h);
-  padding: var(--o-field-pad-block) var(--o-field-pad-end) var(--o-field-pad-block) 0;
-  border: 0;
-  border-block-end: var(--o-hairline) solid transparent;
-  background: none;
+  padding: var(--o-field-pad-block) var(--o-field-pad-end) var(--o-field-pad-block) var(--mo-s-2);
+  border: var(--o-hairline) solid var(--o-color-border-strong);
+  border-radius: var(--o-btn-radius);
+  background: var(--o-color-surface);
   color: var(--o-color-text);
   font: inherit;
   outline: none;
 }
 
-.o-field__input:hover {
-  border-block-end-color: var(--o-color-border);
+.o-m2o .o-field__input {
+  padding-inline-end: calc(var(--o-m2o-caret-end) + var(--o-m2o-caret-half-w) * 2 + var(--mo-s-3));
+}
+
+.o-field__input:hover:not(:disabled, :read-only) {
+  border-color: var(--o-color-action);
 }
 
 .o-field__input:focus {
-  border-block-end-color: var(--o-color-action);
+  border-color: var(--o-color-action);
   box-shadow: none;
 }
 
 .o-field__input[aria-invalid="true"] {
-  border-block-end-color: var(--o-color-danger);
+  border-color: var(--o-color-danger);
+}
+
+.o-field__input:disabled,
+.o-field__input:read-only {
+  border-color: var(--o-color-border);
 }
 
 .o-field__textarea {
@@ -603,17 +617,17 @@
 .o-sheet__title-input {
   inline-size: min(100%, var(--o-partner-name-w));
   block-size: var(--o-partner-name-input-h);
-  padding: var(--o-hairline) 0;
-  border: 0;
-  border-block-end: var(--o-hairline) solid transparent;
-  background: none;
+  padding: var(--o-hairline) var(--mo-s-2);
+  border: var(--o-hairline) solid var(--o-color-border-strong);
+  border-radius: var(--o-btn-radius);
+  background: var(--o-color-surface);
   color: inherit;
   font: inherit;
   font-weight: var(--o-font-weight);
 }
 
 .o-sheet__title-input:focus {
-  border-block-end-color: var(--o-color-action);
+  border-color: var(--o-color-action);
   outline: none;
 }
 

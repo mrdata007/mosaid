@@ -2,14 +2,14 @@
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">
   <url>
     <loc>https://mosaid.ma/</loc>
-    <lastmod>2026-11-27</lastmod>
+    <lastmod>2026-11-28</lastmod>
     <xhtml:link rel="alternate" hreflang="ar" href="https://mosaid.ma/ar.html"/>
     <xhtml:link rel="alternate" hreflang="fr" href="https://mosaid.ma/"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://mosaid.ma/"/>
   </url>
   <url>
     <loc>https://mosaid.ma/ar.html</loc>
-    <lastmod>2026-11-27</lastmod>
+    <lastmod>2026-11-28</lastmod>
     <xhtml:link rel="alternate" hreflang="ar" href="https://mosaid.ma/ar.html"/>
     <xhtml:link rel="alternate" hreflang="fr" href="https://mosaid.ma/"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://mosaid.ma/"/>
@@ -40,6 +40,7 @@
     <loc>https://mosaid.ma/logiciel-erp-maroc.html</loc>
     <lastmod>2026-11-27</lastmod>
     <xhtml:link rel="alternate" hreflang="ar" href="https://mosaid.ma/ar-erp.html"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://mosaid.ma/erp-software-morocco.html"/>
     <xhtml:link rel="alternate" hreflang="fr" href="https://mosaid.ma/logiciel-erp-maroc.html"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://mosaid.ma/logiciel-erp-maroc.html"/>
   </url>
@@ -82,9 +83,24 @@
     <lastmod>2026-11-27</lastmod>
   </url>
   <url>
+    <loc>https://mosaid.ma/securite-donnees.html</loc>
+    <lastmod>2026-11-28</lastmod>
+    <xhtml:link rel="alternate" hreflang="ar" href="https://mosaid.ma/ar-amn-al-bayanat.html"/>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://mosaid.ma/securite-donnees.html"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://mosaid.ma/securite-donnees.html"/>
+  </url>
+  <url>
+    <loc>https://mosaid.ma/connecteurs.html</loc>
+    <lastmod>2026-11-28</lastmod>
+    <xhtml:link rel="alternate" hreflang="ar" href="https://mosaid.ma/ar-rabt.html"/>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://mosaid.ma/connecteurs.html"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://mosaid.ma/connecteurs.html"/>
+  </url>
+  <url>
     <loc>https://mosaid.ma/ar-erp.html</loc>
     <lastmod>2026-11-27</lastmod>
     <xhtml:link rel="alternate" hreflang="ar" href="https://mosaid.ma/ar-erp.html"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://mosaid.ma/erp-software-morocco.html"/>
     <xhtml:link rel="alternate" hreflang="fr" href="https://mosaid.ma/logiciel-erp-maroc.html"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://mosaid.ma/logiciel-erp-maroc.html"/>
   </url>
@@ -103,8 +119,26 @@
     <xhtml:link rel="alternate" hreflang="x-default" href="https://mosaid.ma/logiciel-marches-publics-maroc.html"/>
   </url>
   <url>
+    <loc>https://mosaid.ma/ar-amn-al-bayanat.html</loc>
+    <lastmod>2026-11-28</lastmod>
+    <xhtml:link rel="alternate" hreflang="ar" href="https://mosaid.ma/ar-amn-al-bayanat.html"/>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://mosaid.ma/securite-donnees.html"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://mosaid.ma/securite-donnees.html"/>
+  </url>
+  <url>
+    <loc>https://mosaid.ma/ar-rabt.html</loc>
+    <lastmod>2026-11-28</lastmod>
+    <xhtml:link rel="alternate" hreflang="ar" href="https://mosaid.ma/ar-rabt.html"/>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://mosaid.ma/connecteurs.html"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://mosaid.ma/connecteurs.html"/>
+  </url>
+  <url>
     <loc>https://mosaid.ma/erp-software-morocco.html</loc>
     <lastmod>2026-11-27</lastmod>
+    <xhtml:link rel="alternate" hreflang="ar" href="https://mosaid.ma/ar-erp.html"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://mosaid.ma/erp-software-morocco.html"/>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://mosaid.ma/logiciel-erp-maroc.html"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://mosaid.ma/logiciel-erp-maroc.html"/>
   </url>
   <url>
     <loc>https://mosaid.ma/articles/</loc>

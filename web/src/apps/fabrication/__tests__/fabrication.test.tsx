@@ -189,7 +189,7 @@ describe('Ordres de fabrication', () => {
     await user.type(qty, '3');
     await user.click(screen.getByRole('combobox', { name: 'Projet' }));
     await user.click(await screen.findByRole('option', { name: 'Cuisine Villa Anfa' }));
-    await user.click(screen.getByRole('button', { name: 'Enregistrer manuellement' }));
+    await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
     await waitFor(() => expect(router.state.location.pathname).not.toMatch(/\/new$/));
     const sent = calls(runsCreate.name).map((c) => c.input as OpInput<typeof runsCreate>);
     expect(sent).toEqual([{ productId: FAB_PRODUCTS.table, quantity: 3, projectId: '00000000-0000-4000-8075-000000000001', locationId: null }]);
@@ -381,7 +381,7 @@ describe('Produits fabriqués', () => {
     const step = await screen.findByLabelText('Étape 1');
     await user.clear(step);
     await user.type(step, 'Découpe CNC');
-    await user.click(screen.getByRole('button', { name: 'Enregistrer manuellement' }));
+    await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
     await waitFor(() => expect(calls(productsSaveSteps.name)).toHaveLength(1));
     expect(calls(productsSave.name)).toHaveLength(0);
     expect((calls(productsSaveSteps.name)[0]!.input as OpInput<typeof productsSaveSteps>).steps[0]).toEqual({ id: stepId(1), name: 'Découpe CNC' });

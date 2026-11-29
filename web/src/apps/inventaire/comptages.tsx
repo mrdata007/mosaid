@@ -838,6 +838,10 @@ export const COMPTAGE_FORM: FormDef<CountSheet, CountDraft> = {
   recordId: (r) => r.id,
   title: (r) => (r ? countTitle(r) : null),
   toDraft: (r) => (r ? { ...countDraft(() => r.id), locationId: r.locationId, scope: r.area ? 'area' : r.scope, note: r.note ?? '' } : countDraft()),
+  prefill: (state, empty) => {
+    const scope = state && typeof state === 'object' && 'scope' in state ? (state as { scope?: unknown }).scope : null;
+    return scope === 'area' ? { ...empty, scope: 'area' } : null;
+  },
   validate: (d) => validateCount(d),
   save: startCount,
   // STK-07: the database answers invalid_transition when this place already has an open count sheet

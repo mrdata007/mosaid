@@ -115,7 +115,7 @@ test.describe('I-10 / I-11 Réceptions', () => {
     await page.getByRole('combobox', { name: 'Produit 1' }).fill('robinet');
     await page.getByRole('option', { name: 'Robinet mitigeur' }).click();
     await page.getByRole('textbox', { name: 'Quantité 1' }).fill('5');
-    await page.getByRole('button', { name: 'Enregistrer manuellement' }).click();
+    await page.getByRole('button', { name: 'Enregistrer' }).click();
     await expect(page).toHaveURL(/\/a\/inventaire\/receptions\/[0-9a-f-]{36}$/);
     await expect(page.locator('.o-statusbar__step[aria-current="step"]')).toHaveText('Brouillon');
     await expect(page.getByRole('button', { name: 'Valider' })).toBeVisible();
@@ -145,10 +145,10 @@ test.describe('I-16 Interne, I-21 Rebut', () => {
     await page.getByRole('combobox', { name: "Emplacement d'origine" }).selectOption({ label: 'Dépôt principal' });
     await page.getByRole('combobox', { name: 'Emplacement de destination' }).selectOption({ label: 'Camion 1' });
     await page.getByRole('textbox', { name: 'Quantité 1' }).fill('9999');
-    await page.getByRole('button', { name: 'Enregistrer manuellement' }).click();
+    await page.getByRole('button', { name: 'Enregistrer' }).click();
     await expect(page.getByText('Pas assez de stock à cet emplacement pour cette quantité.')).toBeVisible();
     await page.getByRole('textbox', { name: 'Quantité 1' }).fill('25');
-    await page.getByRole('button', { name: 'Enregistrer manuellement' }).click();
+    await page.getByRole('button', { name: 'Enregistrer' }).click();
     await expect(page).toHaveURL(/\/a\/inventaire\/interne\/[0-9a-f-]{36}$/);
     await expect(page.getByRole('heading', { level: 1, name: 'Ciment CPJ 45' })).toBeVisible();
     const ids = seen.filter((r) => r.path === `/v1/op/${stockTransfer.name}`).map((r) => (r.body as { clientEventId: string }).clientEventId);
@@ -166,15 +166,15 @@ test.describe('I-16 Interne, I-21 Rebut', () => {
     await page.getByRole('option', { name: 'Plinthe chêne' }).click();
     await page.getByRole('textbox', { name: 'Quantité' }).fill('2');
     await page.getByRole('combobox', { name: "Emplacement d'origine" }).selectOption({ label: 'Dépôt principal' });
-    await page.getByRole('button', { name: 'Enregistrer manuellement' }).click();
+    await page.getByRole('button', { name: 'Enregistrer' }).click();
     await expect(page.locator('[data-field="reason"] [role="alert"]')).toBeVisible();
     await page.getByRole('textbox', { name: 'Motif' }).fill('Lames fendues');
-    await page.getByRole('button', { name: 'Enregistrer manuellement' }).click();
+    await page.getByRole('button', { name: 'Enregistrer' }).click();
     // Plinthe chêne has 0 in the main depot: refused, nothing moved
     await expect(page.getByText('Pas assez de stock à cet emplacement pour cette quantité.')).toBeVisible();
     await page.getByRole('combobox', { name: 'Produit' }).fill('carreau');
     await page.getByRole('option', { name: 'Carreau 60x60 gris' }).click();
-    await page.getByRole('button', { name: 'Enregistrer manuellement' }).click();
+    await page.getByRole('button', { name: 'Enregistrer' }).click();
     await expect(page).toHaveURL(/\/a\/inventaire\/rebut\/[0-9a-f-]{36}$/);
     await page.goto('/a/inventaire/rebut');
     await expect(page.getByRole('row', { name: /Lames fendues/ })).toBeVisible();
@@ -222,7 +222,7 @@ test.describe('I-51 / I-52 configuration', () => {
     await page.goto('/a/inventaire/entrepots');
     await page.getByRole('row', { name: /Dépôt Ain Sebaâ/ }).click();
     await page.getByRole('textbox', { name: 'Lieu' }).fill('Dépôt Ain Sebaâ 2');
-    await page.getByRole('button', { name: 'Enregistrer manuellement' }).click();
+    await page.getByRole('button', { name: 'Enregistrer' }).click();
     await expect.poll(() => seen.filter((r) => r.path === '/v1/op/locations.save').map((r) => r.body)).toEqual([{ id: expect.any(String), name: 'Dépôt Ain Sebaâ 2' }]);
   });
 });

@@ -190,7 +190,7 @@ describe('Employés screens', () => {
     const cin = await screen.findByRole('textbox', { name: 'N° de CIN' });
     await user.clear(cin);
     await user.type(cin, 'BK998877');
-    await user.click(screen.getByRole('button', { name: 'Enregistrer manuellement' }));
+    await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
     await waitFor(() => expect(calls('workers.save')).toHaveLength(1));
     expect(calls('workers.save')[0]!.input).toEqual({ id: workerId(1), idNumber: 'BK998877', dayRateCentimes: 26_000 });
     expect(await screen.findByText('Enregistré. Le CIN / CNSS part au Vérificateur.')).toBeInTheDocument();

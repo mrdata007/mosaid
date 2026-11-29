@@ -17,8 +17,55 @@
 <meta property="og:image" content="https://mosaid.ma/img/og/mosaid-fr.png">
 <meta property="og:image:alt" content="Mosaid, logiciel de gestion pour les PME au Maroc">
 <meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "Organization",
+      "@id": "https://mosaid.ma/#organization",
+      "name": "Mosaid",
+      "url": "https://mosaid.ma/",
+      "logo": "https://mosaid.ma/img/mosaid_horizontal_color.svg",
+      "email": "contact@mosaid.ma"
+    },
+    {
+      "@type": "WebPage",
+      "@id": "https://mosaid.ma/demo.html#webpage",
+      "url": "https://mosaid.ma/demo.html",
+      "name": "Demandez vos 30 jours d’essai — Mosaid",
+      "description": "Demandez votre essai gratuit de Mosaid pour votre PME au Maroc. Notre équipe vous contacte pour ouvrir votre accès, sans carte bancaire.",
+      "inLanguage": "fr",
+      "isPartOf": {
+        "@id": "https://mosaid.ma/#website"
+      },
+      "breadcrumb": {
+        "@id": "https://mosaid.ma/demo.html#breadcrumb"
+      }
+    },
+    {
+      "@type": "BreadcrumbList",
+      "@id": "https://mosaid.ma/demo.html#breadcrumb",
+      "itemListElement": [
+        {
+          "@type": "ListItem",
+          "position": 1,
+          "name": "Accueil",
+          "item": "https://mosaid.ma/"
+        },
+        {
+          "@type": "ListItem",
+          "position": 2,
+          "name": "Essai gratuit",
+          "item": "https://mosaid.ma/demo.html"
+        }
+      ]
+    }
+  ]
+}
+</script>
 <link rel="icon" href="img/mosaid_favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="styles.css?v=cb4434be">
+<link rel="stylesheet" href="styles.css?v=491ad504">
 <script src="form.js?v=5daa0e1f" defer></script>
 </head>
 <body style="background:var(--paper)">
@@ -37,7 +84,7 @@
     <div class="two"><label class="fld" for="f-role-d"><span class="fld__l">Votre rôle <small>(facultatif)</small></span><input id="f-role-d" name="role" aria-describedby="err-role-d" autocomplete="organization-title" maxlength="120" placeholder="Gérant, comptable, chef de chantier…"><span class="err" id="err-role-d"></span></label><label class="fld" for="f-source-d"><span class="fld__l">Comment nous avez-vous connus ? <small>(facultatif)</small></span><input id="f-source-d" name="source" aria-describedby="err-source-d" maxlength="200" placeholder="Salon, recommandation, recherche…"><span class="err" id="err-source-d"></span></label></div>
     <div class="hp" aria-hidden="true"><label>Ne pas remplir ce champ<input name="site_web" tabindex="-1" autocomplete="off" value=""></label></div>
     <p class="form__msg" role="status" aria-live="polite"></p>
-    <div class="actions"><button class="btn btn--primary btn--lg" type="submit">Demander mon essai</button></div>
+    <div class="actions"><button class="btn btn--primary btn--lg" type="submit">Essayer Mosaid gratuitement</button></div>
     <p class="note">Nous collectons votre nom, votre e-mail professionnel et les informations de votre entreprise uniquement pour vous recontacter au sujet de Mosaid. Elles sont conservées 12 mois (loi 09-08), puis supprimées. Pour les faire supprimer plus tôt : contact@mosaid.ma.</p>
   </form>
 </main>

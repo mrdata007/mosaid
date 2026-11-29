@@ -234,7 +234,7 @@ describe('Product form (V-11)', () => {
     const category = screen.getByRole('textbox', { name: 'Catégorie de produit' });
     await user.clear(category);
     await user.type(category, 'Épicerie');
-    await user.click(screen.getByRole('button', { name: 'Enregistrer manuellement' }));
+    await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
     await waitFor(() => expect(server.saves).toEqual([{ id: rec.id, salePriceCentimes: 1250, saleVatRateBp: 0, costCentimes: 810, itemType: 'stockable', category: 'Épicerie' }]));
   });
 
@@ -249,11 +249,11 @@ describe('Product form (V-11)', () => {
     const price = screen.getByRole('textbox', { name: 'Prix de vente' });
     await user.clear(price);
     await user.type(price, '11,00');
-    await user.click(screen.getByRole('button', { name: 'Enregistrer manuellement' }));
+    await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
     await waitFor(() => expect(document.querySelector('[data-field="saleTaxes"] .o-field__error')).not.toBeNull());
     expect(server.saves).toEqual([]);
     await user.selectOptions(vat, '2000');
-    await user.click(screen.getByRole('button', { name: 'Enregistrer manuellement' }));
+    await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
     await waitFor(() => expect(server.saves).toEqual([{ id: products[0]!.id, salePriceCentimes: 1100, saleVatRateBp: 2000 }]));
   });
 
@@ -266,7 +266,7 @@ describe('Product form (V-11)', () => {
     expect(screen.getByRole('combobox', { name: 'Taxes à la vente' })).toHaveValue('2000');
     await user.click(screen.getByRole('combobox', { name: 'Unité de mesure' }));
     await user.click(within(await screen.findByRole('listbox')).getAllByRole('option')[0]!);
-    await user.click(screen.getByRole('button', { name: 'Enregistrer manuellement' }));
+    await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
     await waitFor(() => expect(server.saves).toHaveLength(1));
     expect(server.saves[0]).toMatchObject({ name: 'Lait UHT 1L', salePriceCentimes: 950, saleVatRateBp: 2000, itemType: 'stockable' });
     expect(server.saves[0]).not.toHaveProperty('costCentimes');
@@ -286,7 +286,7 @@ describe('Product form (V-11)', () => {
     const min = screen.getByRole('textbox', { name: 'Stock minimum' });
     await user.clear(min);
     await user.type(min, '3');
-    await user.click(screen.getByRole('button', { name: 'Enregistrer manuellement' }));
+    await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
     await waitFor(() => expect(server.saves).toEqual([{ id: FIRST.id, name: 'Table basse', minQtyBase: 3 }]));
   });
 
@@ -298,7 +298,7 @@ describe('Product form (V-11)', () => {
     expect(screen.getByText("Vous pouvez les facturer avant qu'ils ne soient livrés.")).toHaveClass('o-field__hint--note');
     await user.selectOptions(policy, 'delivery');
     expect(screen.getByText('Facturez après la livraison, sur la base des quantités livrées et non commandées.')).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Enregistrer manuellement' }));
+    await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
     await waitFor(() => expect(server.saves).toEqual([{ id: FIRST.id, invoicePolicy: 'delivery' }]));
   });
 

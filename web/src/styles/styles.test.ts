@@ -166,4 +166,23 @@ describe('styles', () => {
     expect(list).toMatch(/\.o-badge \.mo-shape \{[^}]*display: none;/);
     expect(list).toMatch(/\[data-mo-layer\] \.o-badge \.mo-shape \{[^}]*display: inline;/);
   });
+
+  it('A1-A4: phone layout guards (Accueil grid/wrap, VAT stacked table, 1-col form + borders, stacked button gap)', () => {
+    const accueil = read('src/apps/accueil/accueil.css').toString('utf8');
+    expect(accueil).toContain('minmax(min(100%, 260px), 1fr)');
+    expect(accueil).toMatch(/\.o-accueil__tile\s*\{[^}]*min-inline-size:\s*0/);
+    expect(accueil).toMatch(/\.o-accueil__big\s*\{[^}]*min-inline-size:\s*0/);
+
+    const portfolio = read('src/apps/comptabilite/portfolio.css').toString('utf8');
+    expect(portfolio).toMatch(/\.o-pf-table\s*\{[^}]*table-layout:\s*auto/);
+    expect(portfolio).toMatch(/@media\s*\(width\s*<\s*48em\)[\s\S]*\.o-pf-table\s+tbody\s+td\[data-label\]:not\(:first-child\)::before/);
+
+    const form = read('src/views/form/form.css').toString('utf8');
+    expect(form).toMatch(/\.o-field__input\s*\{[^}]*border:\s*(?:1px|var\(--o-hairline\)) solid var\(--o-color-border-strong\)/);
+    expect(form).toMatch(/@media\s*\(width\s*<\s*48em\)[\s\S]*\.o-field\s*\{[^}]*grid-template-columns:\s*1fr/);
+
+    const base = read('src/styles/base.css').toString('utf8');
+    expect(base).toContain('.mo-money--wrap-currency');
+    expect(base).toContain('margin-block-start: var(--mo-s-4)');
+  });
 });

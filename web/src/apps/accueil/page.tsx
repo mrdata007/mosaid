@@ -241,7 +241,7 @@ function TileView({ tile }: { tile: Tile }) {
       </span>
       {tile.big && (
         <span className="o-accueil__big" data-danger={tile.danger || undefined}>
-          {tile.big.kind === 'money' ? <Money centimes={tile.big.centimes} /> : tile.big.atLeast ? t('atLeast', { count: tile.big.n }) : <bdi dir="ltr">{formatNumber0(tile.big.n)}</bdi>}
+          {tile.big.kind === 'money' ? <Money centimes={tile.big.centimes} wrapCurrency /> : tile.big.atLeast ? t('atLeast', { count: tile.big.n }) : <bdi dir="ltr">{formatNumber0(tile.big.n)}</bdi>}
         </span>
       )}
       {tile.deadlines &&

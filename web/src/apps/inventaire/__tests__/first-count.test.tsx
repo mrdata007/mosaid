@@ -58,7 +58,7 @@ async function startArea(r: ReturnType<typeof renderAt>, fill: (u: typeof r.user
   await r.user.selectOptions(await screen.findByRole('combobox', { name: 'Emplacement' }), 'Dépôt principal');
   await r.user.selectOptions(screen.getByRole('combobox', { name: 'Articles' }), 'Une zone');
   await fill(r.user);
-  await r.user.click(screen.getByRole('button', { name: 'Enregistrer manuellement' }));
+  await r.user.click(screen.getByRole('button', { name: 'Enregistrer' }));
   await waitFor(() => expect(r.router.state.location.pathname).toMatch(/\/a\/inventaire\/ajustements\/00000000-0000-4000-8090-000000000002$/));
 }
 
@@ -217,18 +217,28 @@ describe('first count screens', () => {
     await r.user.selectOptions(await screen.findByRole('combobox', { name: 'Emplacement' }), 'Dépôt principal');
     await r.user.selectOptions(screen.getByRole('combobox', { name: 'Articles' }), 'Une zone');
     await r.user.type(screen.getByRole('textbox', { name: 'Nom ou référence contient' }), 'zzz');
-    await r.user.click(screen.getByRole('button', { name: 'Enregistrer manuellement' }));
+    await r.user.click(screen.getByRole('button', { name: 'Enregistrer' }));
     expect(await screen.findByText(/Aucun article dans cette zone/)).toBeInTheDocument();
   });
 });
 
 describe('Inventaire header', () => {
   it('stock value (stock_value.view) and "N produits comptés sur M", with "Compter une zone" for stock.post', async () => {
-    renderAt('/a/inventaire/apercu', { permissions: OWNER_STOCK, valueView: true });
+    const r = renderAt('/a/inventaire/apercu', { permissions: OWNER_STOCK, valueView: true });
     const head = await screen.findByRole('region', { name: 'Inventaire' });
     expect(within(head).getByText('3 produits comptés sur 4')).toBeInTheDocument();
     expect(within(head).getByText('Valeur du stock')).toBeInTheDocument();
-    expect(within(head).getByRole('link', { name: 'Compter une zone' })).toHaveAttribute('href', '/a/inventaire/ajustements/new');
+    const areaLink = within(head).getByRole('link', { name: 'Compter une zone' });
+    expect(areaLink).toHaveAttribute('href', '/a/inventaire/ajustements/new');
+    // A6: clicking "Compter une zone" preselects "Une zone" (scope: 'area') on the new count sheet
+    await r.user.click(areaLink);
+    expect(await screen.findByRole('combobox', { name: 'Articles' })).toHaveValue('area');
+  });
+
+  it('A6: plain Nouveau on Inventaires still starts with "Tout le stock" (scope: all)', async () => {
+    const r = renderAt('/a/inventaire/ajustements', { permissions: OWNER_STOCK });
+    await r.user.click(await screen.findByRole('link', { name: 'Nouveau' }));
+    expect(await screen.findByRole('combobox', { name: 'Articles' })).toHaveValue('all');
   });
 
   it('without stock_value.view: no value; without stock.post: no link', async () => {

@@ -91,7 +91,7 @@ test.describe('P-11 / P-12 Utilisateurs', () => {
     await expect(page).toHaveScreenshot('parametres-users-list.png');
     await page.getByText('Karim Exemple').click();
     await page.getByRole('combobox', { name: 'Rôle' }).selectOption(ROLE.magasin);
-    await page.getByRole('button', { name: 'Enregistrer manuellement' }).click();
+    await page.getByRole('button', { name: 'Enregistrer', exact: true }).click();
     await typePin(page);
     await expect.poll(() => bodies(seen, '/v1/op/people.set_role').length).toBe(2);
     expect(bodies(seen, '/v1/op/people.set_role')[1]).toEqual({ userId: PERSON.karim, roleId: ROLE.magasin });
@@ -169,7 +169,7 @@ test.describe('Nouvelle personne', () => {
     await page.getByRole('textbox', { name: 'Téléphone' }).fill('06 12 34 56 78');
     await page.getByRole('combobox', { name: 'Rôle' }).selectOption(ROLE.chef);
     await page.getByLabel('Photo du visage').setInputFiles({ name: 'visage.svg', mimeType: 'image/png', buffer: Buffer.from(drawnAvatarSvg('Rachid Nouveau', 3)) });
-    await page.getByRole('button', { name: 'Enregistrer' }).click();
+    await page.getByRole('button', { name: 'Enregistrer', exact: true }).click();
     await expect(page).toHaveURL(/\/a\/parametres\/utilisateurs\/[0-9a-f-]{36}$/);
     const create = bodies(seen, '/v1/op/people.create')[0] as { phone: string; facePhotoPath: string };
     expect(create.phone).toBe('+212612345678');
@@ -180,14 +180,14 @@ test.describe('Nouvelle personne', () => {
 test.describe('0106 Sociétés: legal details', () => {
   test('a wrong ICE is said in French; a good one asks the PIN and goes to the Checker', async ({ page }) => {
     const seen = await open(page, '/a/parametres/societes');
-    await page.getByText('Atelier Démo', { exact: true }).click();
+    await page.getByRole('main').getByText('Atelier Démo', { exact: true }).click();
     await expect(page.getByText(/Toute modification des informations légales est soumise au Vérificateur/)).toBeVisible();
     const ice = page.getByRole('textbox', { name: 'ICE' });
     await expect(ice).toHaveValue('001234567000089');
     await ice.fill('12345');
     await expect(page.getByText('Il faut exactement 15 chiffres (les espaces ne comptent pas).')).toBeVisible();
     await ice.fill('0012 3456 7000 090');
-    await page.getByRole('button', { name: 'Enregistrer manuellement' }).click();
+    await page.getByRole('button', { name: 'Enregistrer', exact: true }).click();
     await typePin(page);
     await expect(page.getByText('Enregistré. Les informations légales sont soumises au Vérificateur.')).toBeVisible();
     expect(bodies(seen, '/v1/op/company.set_legal_details')).toEqual([{ ice: '001234567000090' }, { ice: '001234567000090' }]);

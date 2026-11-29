@@ -115,7 +115,7 @@ describe('GA-04: a 20-line quote on an 800-product catalogue, every call counted
     const adding = tally(sizes.slice(startLines));
 
     const startSave = sizes.length;
-    await user.click(screen.getByRole('button', { name: 'Enregistrer manuellement' }));
+    await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
     await screen.findByRole('button', { name: 'Confirmer' }, { timeout: 5000 });
     await waitFor(() => expect(sizes.slice(startSave).some((c) => c.name === 'quotes.get')).toBe(true));
     const saving = tally(sizes.slice(startSave));

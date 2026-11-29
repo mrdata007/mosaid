@@ -86,8 +86,8 @@ function StatementTable({ s }: { s: Statement }) {
                 return (
                   <tr key={`${l.documentId}-${i}`} data-kind={l.kind}>
                     <td>{formatDateValue(l.date)}</td>
-                    <td>{to ? <Link className="o-link" to={to}>{words}</Link> : words}</td>
-                    <td>
+                    <td data-label={col('document')}>{to ? <Link className="o-link" to={to}>{words}</Link> : words}</td>
+                    <td data-label={col('payment')}>
                       {paymentText(l)}
                       {status && (
                         <span className="o-badge o-pf-badge" data-tone={status.tone} data-s={status.s}>
@@ -95,10 +95,10 @@ function StatementTable({ s }: { s: Statement }) {
                         </span>
                       )}
                     </td>
-                    <td>{l.dueDate ? formatDateValue(l.dueDate) : ''}</td>
-                    <td data-num>{l.debitCentimes ? <Money centimes={l.debitCentimes} /> : ''}</td>
-                    <td data-num>{l.creditCentimes ? <Money centimes={l.creditCentimes} /> : ''}</td>
-                    <td data-num data-strong>
+                    <td data-label={col('dueDate')}>{l.dueDate ? formatDateValue(l.dueDate) : ''}</td>
+                    <td data-num data-label={col('debit')}>{l.debitCentimes ? <Money centimes={l.debitCentimes} /> : ''}</td>
+                    <td data-num data-label={col('credit')}>{l.creditCentimes ? <Money centimes={l.creditCentimes} /> : ''}</td>
+                    <td data-num data-strong data-label={col('balance')}>
                       <Money centimes={l.balanceCentimes} />
                     </td>
                   </tr>
