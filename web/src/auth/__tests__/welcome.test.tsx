@@ -47,7 +47,7 @@ function setup(options: { session?: object; path?: string; claim?: Promise<Answe
     fixture(onboardingWelcomeOnce, { show: true }),
     fixture(onboardingStatus, guideStatus),
   ], {
-    'GET /v1/web/session?welcome=1': {
+    'GET /v1/web/session?welcome=1&app=1': {
       status: 200,
       body: options.session ?? pending,
       headers: options.sessionProof === null ? undefined : headers,
@@ -118,7 +118,7 @@ describe('first-session welcome', () => {
   it('negotiates bootstrap with an old server and never claims an absent hint', async () => {
     const { transport, claimCalls } = setup({ session: signedIn, sessionProof: null });
     expect(await screen.findByRole('button', { name: 'Application' })).toBeVisible();
-    expect(transport.calls.some(({ name }) => name === 'GET /v1/web/session?welcome=1')).toBe(true);
+    expect(transport.calls.some(({ name }) => name === 'GET /v1/web/session?welcome=1&app=1')).toBe(true);
     expect(claimCalls()).toHaveLength(0);
   });
 

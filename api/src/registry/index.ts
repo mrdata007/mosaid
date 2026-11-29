@@ -59,6 +59,8 @@ import { ONBOARDING_WELCOME_ENTRIES } from './onboarding-welcome.js';
 import { COMPANY_ONBOARDING_ENTRIES } from './company-onboarding.js';
 // Finance agent V1 (0706-0710)
 import { FINANCE_ENTRIES } from './finance.js';
+// Installable web app / PWA (0790)
+import { INSTALL_APP_ENTRIES } from './install-app.js';
 
 export { registerOp, type Guard, type Registry, type RegistryEntry } from '../op-registry.js';
 
@@ -117,6 +119,8 @@ export const REGISTRY: ReadonlyMap<string, RegistryEntry> = toRegistry([
   ...COMPANY_ONBOARDING_ENTRIES,
   // Finance agent V1
   ...FINANCE_ENTRIES,
+  // Installable web app / PWA (0790)
+  ...INSTALL_APP_ENTRIES,
 ]);
 
 /** Ops run only by the API's own routes (e.g. enrolment codes made on the server). Never public. */

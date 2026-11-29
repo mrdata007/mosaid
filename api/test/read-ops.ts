@@ -49,6 +49,8 @@ export const READ_OPS = new Set([
   'company.cost_basis_switch_get',
   'company.cost_basis_switch_lines',
   'enrolments.list',
+  // 0790 (PWA install switch)
+  'install_app.status',
   'roles.list',
   'roles.assignable',
   'employees.faces',

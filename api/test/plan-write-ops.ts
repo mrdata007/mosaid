@@ -64,6 +64,7 @@ export const PLAN_WRITE_OPS: readonly string[] = [
   'company.set_construction_pack',
   'company.set_cost_basis',
   'company.set_credit_warn_pct',
+  'company.set_install_app',
   'company.set_invoice_number_format',
   'company.set_invoicing_live',
   'company.set_late_bill_days',

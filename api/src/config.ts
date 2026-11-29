@@ -135,6 +135,8 @@ const EnvSchema = z.object({
   VOICE_CHAT_MAX_LIVE: z.coerce.number().int().min(1).max(1000).default(20),
   // Finance agent V1 (0706-0710): 'off' (default), 'test' (test companies on rollout list only), 'on'.
   FINANCE_AGENT: z.enum(['off', 'test', 'on']).default('off'),
+  // Installable web app / PWA (0790): 'off' (default), 'on', 'kill' (soft rollback: clients unregister worker).
+  PWA_MODE: z.enum(['off', 'on', 'kill']).default('off'),
 });
 
 const LOOPBACK_HOSTS = new Set(['127.0.0.1', '::1', 'localhost']);
@@ -240,6 +242,8 @@ export interface Config {
   voiceChatMaxLive?: number;
   /** Finance agent V1 (FINANCE_AGENT); absent = off. */
   financeAgent?: 'off' | 'test' | 'on';
+  /** Installable web app / PWA (PWA_MODE); absent = off. */
+  pwaMode?: 'off' | 'on' | 'kill';
 }
 
 /** MCP settings from the environment (null = off). Pushes the names of bad variables onto `bad`. */
@@ -388,6 +392,7 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
     voiceChatMonthMinutes: e.VOICE_CHAT_MONTH_MINUTES,
     voiceChatMaxLive: e.VOICE_CHAT_MAX_LIVE,
     financeAgent: e.FINANCE_AGENT,
+    pwaMode: e.PWA_MODE,
     ...(mailUnsubscribeSecret !== undefined ? { mailUnsubscribeSecret } : {}),
   };
 }
