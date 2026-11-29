@@ -2040,9 +2040,9 @@ async function main(): Promise<void> {
       errorSamples: metrics.errorSamples,
       totalOps,
       totalErrors,
-      signInP95,
-      invoiceP95,
-      quoteToInvoiceP95,
+      revision,
+      postgres,
+      fsync,
     });
 
     console.log('\n' + report);
