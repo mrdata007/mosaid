@@ -23,6 +23,7 @@ const REVIEWED = [
   'receivables.aging',
   'tender_lines.price_from_estimate',
   'tenders.aggregate',
+  'text_chat.finish',
   'voice.status',
   'voice_chat.finish',
 ];

@@ -133,6 +133,9 @@ const EnvSchema = z.object({
   VOICE_CHAT_DAY_MINUTES: z.coerce.number().int().min(1).max(1440).default(20),
   VOICE_CHAT_MONTH_MINUTES: z.coerce.number().int().min(1).max(44640).default(60),
   VOICE_CHAT_MAX_LIVE: z.coerce.number().int().min(1).max(1000).default(20),
+  // Mosaid IA text chat (0850): 'off' (default), 'fake' (dev / tests only; refused in production),
+  // 'gemini' (Gemini generateContent, paid, counted against company monthly AI budget; needs GEMINI_API_KEY).
+  TEXT_CHAT: z.enum(['off', 'fake', 'gemini']).default('off'),
   // Finance agent V1 (0706-0710): 'off' (default), 'test' (test companies on rollout list only), 'on'.
   FINANCE_AGENT: z.enum(['off', 'test', 'on']).default('off'),
 });
@@ -238,6 +241,8 @@ export interface Config {
   voiceChatMonthMinutes?: number;
   /** Conversations live at once on this server; absent = 20. */
   voiceChatMaxLive?: number;
+  /** Mosaid IA text chat (TEXT_CHAT); absent = off. */
+  textChat?: 'off' | 'fake' | 'gemini';
   /** Finance agent V1 (FINANCE_AGENT); absent = off. */
   financeAgent?: 'off' | 'test' | 'on';
 }
@@ -349,6 +354,12 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
   // Same rules for Parler à Said: the fake never on a production server; the paid one needs its key.
   if (e.VOICE_CHAT === 'fake' && (e.NODE_ENV === 'production' || cookieSecure)) bad.push('VOICE_CHAT');
   if (e.VOICE_CHAT === 'gemini' && !e.GEMINI_API_KEY?.trim()) bad.push('VOICE_CHAT', 'GEMINI_API_KEY');
+  // Same rules for Mosaid IA text chat (0850): fake never in production; gemini needs GEMINI_API_KEY.
+  if (e.TEXT_CHAT === 'fake' && (e.NODE_ENV === 'production' || cookieSecure)) bad.push('TEXT_CHAT');
+  if (e.TEXT_CHAT === 'gemini' && !e.GEMINI_API_KEY?.trim()) {
+    bad.push('TEXT_CHAT');
+    if (!bad.includes('GEMINI_API_KEY')) bad.push('GEMINI_API_KEY');
+  }
   const mailUnsubscribeSecret = e.MAIL_UNSUBSCRIBE_SECRET?.trim() ? e.MAIL_UNSUBSCRIBE_SECRET.trim() : undefined;
   if (mailUnsubscribeSecret !== undefined && mailUnsubscribeSecret.length < MIN_SECRET_LENGTH) bad.push('MAIL_UNSUBSCRIBE_SECRET');
   if (bad.length > 0) throw new Error(`config_invalid: ${bad.join(', ')}`);
@@ -387,6 +398,7 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
     voiceChatDayMinutes: e.VOICE_CHAT_DAY_MINUTES,
     voiceChatMonthMinutes: e.VOICE_CHAT_MONTH_MINUTES,
     voiceChatMaxLive: e.VOICE_CHAT_MAX_LIVE,
+    textChat: e.TEXT_CHAT,
     financeAgent: e.FINANCE_AGENT,
     ...(mailUnsubscribeSecret !== undefined ? { mailUnsubscribeSecret } : {}),
   };

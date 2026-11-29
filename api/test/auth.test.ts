@@ -519,7 +519,7 @@ describe('create-company and reset-owner (server commands)', () => {
     // A new company starts on Pro (0420); on Marchés nothing is left out of me.permissions.
     await t.asAdmin((q) => q(`UPDATE companies SET plan_tier = 'marches' WHERE id = $1`, [c.companyId]));
     const roles = await t.asAdmin((q) => q<{ n: number }>('SELECT count(*)::int AS n FROM company_roles WHERE company_id = $1', [c.companyId]));
-    expect(roles[0]!.n).toBe(13); // 0079: + chef_chantier
+    expect(roles[0]!.n).toBe(14); // 0771: + comptable_lecture
     // The last 6 digits of his phone are refused as a PIN.
     const secret = keep(newSecret());
     expect((await post(h.app, '/v1/auth/enrol', { code: c.code, deviceSecret: secret })).status).toBe(200);

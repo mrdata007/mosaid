@@ -31,6 +31,7 @@ const CONFLICT: readonly DbCode[] = [
   'check_required',
   'first_count_costs_unchecked',
   'first_count_costs_basis_changed',
+  'stock_count_overlap',
   // 0186: customer on manual credit hold (confirm / deliver)
   'credit_hold',
   'code_taken',
@@ -106,6 +107,8 @@ const CONFLICT: readonly DbCode[] = [
   'voice_chat_off',
   'voice_chat_busy',
   'voice_minutes_reached',
+  // 0850 Mosaid IA text chat
+  'text_chat_off',
   // sage-task-1
   'parameter_missing',
   'rate_unverified',
@@ -141,9 +144,11 @@ export const DB_ERRORS: Readonly<Record<string, { status: number; code: ApiError
   Object.fromEntries(DB_CODES.map((c) => [c, { status: statusOf(c), code: c }])),
 );
 
-/** Codes whose database DETAIL contains only check names or record identifiers. */
+/** Codes whose database DETAIL contains only check names, record identifiers, or (stock_count_overlap) a same-company
+ *  count label: area, note start, or starter name + time, shown only to stock.post users of that company. */
 const DETAIL_CODES: readonly string[] = [
   'ledger_mismatch',
+  'stock_count_overlap',
   // Ledger L2 activation preflight
   'supplier_discount_activation_blocked',
   'expense_category_account_required',

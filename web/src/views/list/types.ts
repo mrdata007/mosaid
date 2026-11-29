@@ -40,6 +40,8 @@ export interface ColumnDef<Row> {
   sort?: string;
   /** Absent = always shown; 'show' / 'hide' = in the optional-columns menu, shown / hidden by default. */
   optional?: 'show' | 'hide';
+  /** Optional column automatically shown whenever any of these filter ids is active (e.g. "Montant dû" on ?f=unpaid). */
+  showWhenFilter?: readonly string[];
   /** Group rows show this server sum in the column. */
   groupSum?: GroupSum;
   /** The flexible column that takes the remaining width. */

@@ -69,6 +69,8 @@ export const DOCUMENT_WRITE_KEEPS: readonly string[] = Object.freeze([
   'plan.',
   'me.',
   'notices.',
+  'voice_chat.status',
+  'text_chat.status',
   'vat.rates',
   'units.list',
   'locations.list',

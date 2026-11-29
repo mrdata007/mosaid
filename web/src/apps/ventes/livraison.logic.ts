@@ -29,7 +29,7 @@ export function deliverableLines(order: Order): DeliverableLine[] {
   const out: DeliverableLine[] = [];
   for (const l of order.lines) {
     if (!l.itemId || l.deliveredLineQty === null) continue;
-    const remaining = round3(Number(l.qty) - Number(l.deliveredLineQty));
+    const remaining = Math.max(0, round3(Number(l.qty) - Number(l.deliveredLineQty) - Number(l.returnedLineQty ?? 0)));
     if (remaining > 0) out.push({ orderLineId: l.orderLineId, itemId: l.itemId, unitId: l.unitId, description: l.description, remaining });
   }
   return out;

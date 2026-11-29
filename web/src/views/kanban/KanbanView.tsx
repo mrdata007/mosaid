@@ -152,7 +152,9 @@ function KanbanScreen({ def }: { def: AnyKanban }) {
   const a = useAction();
   const list = def.list;
   const granted = usePermissions();
-  const canCreate = !list.noCreate && !list.createStub && grants(granted, list.createNeeds ?? []);
+  const formNeeds = typeof a.action.form?.editNeeds === 'function' ? a.action.form.editNeeds(null) : a.action.form?.editNeeds;
+  const createNeeds = list.createNeeds ?? formNeeds ?? [];
+  const canCreate = !list.noCreate && !list.createStub && grants(granted, createNeeds);
   const query = toListQuery(list.search, a.state, list);
   // a 'local' list (the op answers the whole small set, e.g. workers.list) is cut in the page, as ListView does
   const local = list.source?.kind === 'local' ? list.source : null;

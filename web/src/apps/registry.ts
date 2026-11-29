@@ -373,10 +373,10 @@ export const COMPTABILITE: AppDef = {
     'balance-clients': compta('compta:menu.balance-clients', ['payments.view']),
     'balance-fournisseurs': compta('compta:menu.balance-fournisseurs', ['supplier_payments.view']),
     'rapport-taxes': compta('compta:menu.rapport-taxes', ['vat.view']),
-    // Finance agent V1 (0706-0710): weekly letter, nightly alerts, owner settings
-    'lettres-finance': { titleKey: 'compta:menu.lettres-finance', needs: [], anyOf: ['payments.view', 'purchases.view', 'cash.view', 'sales.view'], views: [] },
-    'alertes-finance': { titleKey: 'compta:menu.alertes-finance', needs: [], anyOf: ['payments.view', 'purchases.view', 'cash.view', 'sales.view', 'expenses.view', 'stock.view_movements', 'supplier_payments.view'], views: [] },
-    'reglages-finance': { titleKey: 'compta:menu.reglages-finance', needs: [], anyOf: ['payments.view', 'purchases.view', 'cash.view', 'sales.view'], views: [] },
+    // Finance agent V1 (0706-0710; tightened in B1): weekly letter, nightly alerts, owner settings
+    'lettres-finance': { titleKey: 'compta:menu.lettres-finance', needs: [], anyOf: ['cash.view', 'ledger.view'], views: [] },
+    'alertes-finance': { titleKey: 'compta:menu.alertes-finance', needs: [], anyOf: ['cash.view', 'ledger.view', 'payments.view', 'supplier_payments.view'], views: [] },
+    'reglages-finance': { titleKey: 'compta:menu.reglages-finance', needs: [], anyOf: ['cash.view', 'ledger.view'], views: [] },
     // C-60: the Comptabilité block of Paramètres (owner switches, VAT rates read only)
     parametres: compta('compta:menu.parametres', ['sales.view']),
     // C-67 on vat.rates: company.edit adds a rate and renames / (de)activates one (vat.save_rate, PIN); read only for the rest

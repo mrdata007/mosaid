@@ -332,6 +332,24 @@ export const TEMPLATE_ROLES: Record<Role, readonly string[]> = {
   // 0079: own login (face + PIN), not draft-only. No price, no cost, no pay.
   // 0080: + attendance.draft (roll call, sign with his PIN, propose a day labourer).
   chef_chantier: ['sites.view', 'site_requests.draft', 'purchases.draft', 'expenses.draft', 'stock.view_movements', 'attendance.draft', 'inbox.submit'],
+  // 0771: outside accountant (read-only). Every accounting/export read code, no writes, no approvals, no HR pay (wages.view).
+  comptable_lecture: [
+    'numbering.view',
+    'partners.view',
+    'sale_prices.view',
+    'purchase_prices.view',
+    'sales.view',
+    'purchases.view',
+    'payments.view',
+    'supplier_payments.view',
+    'cash.view',
+    'bank.view',
+    'expenses.view',
+    'vat.view',
+    'stock.view_movements',
+    'stock_value.view',
+    'drive.view',
+  ],
   // LEGACY (before 0036): sales + invoices + customer payments [DECISIONS 2026-11-17 defaults].
   office: [
     ...OFFICE_BASE,
@@ -363,6 +381,7 @@ export const NEW_COMPANY_TEMPLATES: readonly Role[] = [
   'rep',
   'driver',
   'chef_chantier',
+  'comptable_lecture',
 ];
 
 /** Templates kept only in companies created before 0036. */
@@ -384,6 +403,7 @@ export const TEMPLATE_NAMES: Record<Role, string> = {
   driver: 'driver',
   office: 'office',
   chef_chantier: 'Chef de chantier',
+  comptable_lecture: 'Comptable (lecture seule)',
 };
 
 /** Template roles created with draft_only = true (may be used by a shared shop phone). */

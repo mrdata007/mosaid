@@ -247,8 +247,38 @@ describe('V5 screens', () => {
   it('check_required: its dialog asks the Checker (invoices.request_check), then posting works once allowed', async () => {
     const { user, calls } = renderAt(`/a/ventes/factures/${FORM_INVOICES.draft}`, { invoicing: { live: true, unchecked: [demoOrder('invoiced').customerId] } });
     await user.click(await screen.findByRole('button', { name: 'Confirmer' }));
-    const dlg = await screen.findByRole('dialog', { name: "Le client doit d'abord être vérifié" });
-    await user.click(within(dlg).getByRole('button', { name: 'Demander la vérification' }));
+    const dlg = await screen.findByRole('dialog', { name: 'Vérification requise avant confirmation' });
+    await user.click(await within(dlg).findByRole('button', { name: 'Demander la vérification' }));
+    await waitFor(() => expect(calls('invoices.request_check').map((c) => c.input)).toEqual([{ invoiceId: FORM_INVOICES.draft }]));
+    expect(await screen.findByText('Demande envoyée au Vérificateur')).toBeInTheDocument();
+  });
+
+  it('Block B5a: when both customer and first-invoice checks are missing, offers requesting both in one click', async () => {
+    const customerId = demoOrder('invoiced').customerId;
+    const { user, calls } = renderAt(`/a/ventes/factures/${FORM_INVOICES.draft}`, {
+      invoicing: {
+        live: true,
+        unchecked: [customerId],
+        missingChecks: {
+          [FORM_INVOICES.draft]: {
+            companyLegal: false,
+            companyLegalStatus: 'approved',
+            customer: true,
+            customerStatus: 'none',
+            firstInvoice: true,
+            firstInvoiceStatus: 'none',
+            customerId,
+          },
+        },
+      },
+    });
+    await user.click(await screen.findByRole('button', { name: 'Confirmer' }));
+    const dlg = await screen.findByRole('dialog', { name: 'Vérification requise avant confirmation' });
+    const list = await within(dlg).findByTestId('missing-checks');
+    expect(list).toHaveTextContent(/Fiche client/);
+    expect(list).toHaveTextContent(/Première facture/);
+    await user.click(within(dlg).getByRole('button', { name: 'Demander les deux vérifications' }));
+    await waitFor(() => expect(calls('customers.request_check').map((c) => c.input)).toEqual([{ customerId }]));
     await waitFor(() => expect(calls('invoices.request_check').map((c) => c.input)).toEqual([{ invoiceId: FORM_INVOICES.draft }]));
     expect(await screen.findByText('Demande envoyée au Vérificateur')).toBeInTheDocument();
   });
@@ -541,5 +571,19 @@ describe('V5 screens', () => {
     expect(await screen.findByText('Aucune vente incitative à réaliser.')).toBeInTheDocument();
     expect(screen.getByText(/Mosaid vous recommande/)).toBeInTheDocument();
     expect(calls('orders.list')).toHaveLength(0);
+  });
+
+  it('D5: draft invoice with blank dates displays today and computed due date "(à la confirmation)" without altering stored null dates', async () => {
+    const { formatDateValue } = await import('../../../views/list/widgets');
+    const { todayIso } = await import('../../comptabilite/money');
+    const { addIsoDays } = await import('../factures.form');
+    const today = todayIso();
+    // FORM_INVOICES.draft belongs to DEMO_CUSTOMERS[0] (paymentTermsDays = 30) and has invoiceDate: null, dueDate: null
+    renderAt(`/a/ventes/factures/${FORM_INVOICES.draft}`, { permissions: [...ALL, 'partners.view'] });
+    expect(await screen.findByText(`le ${formatDateValue(today)} (à la confirmation)`)).toBeInTheDocument();
+    expect(await screen.findByText(`le ${formatDateValue(addIsoDays(today, 30))} (à la confirmation)`)).toBeInTheDocument();
+    // Inputs themselves stay blank (null) so posting behaviour is unchanged
+    expect(screen.getByLabelText('Date de facturation')).toHaveValue('');
+    expect(screen.getByLabelText("Date d'échéance")).toHaveValue('');
   });
 });

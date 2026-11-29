@@ -1,5 +1,5 @@
 import { mePermissions } from '@erp/contract';
-import { act, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -108,6 +108,33 @@ describe('home grid and menus', () => {
     // Accueil (every member, first), Ventes and Comptabilité (Factures clients needs sales.view only), Projet (every member, W8),
     // Paramètres (every member: Mes connexions IA, audit S4)
     expect(grid.querySelectorAll('.o-apps > li')).toHaveLength(5);
+  });
+
+  it('Block B1: Production sees no Comptabilité tile and gets NoAccess on finance-agent screens; Ventes gets NoAccess on lettres/reglages; Comptable sees Comptabilité', async () => {
+    const production = ['production.draft', 'production.manage', 'production.confirm', 'stock.post', 'stock.view_movements', 'chatter.post', 'drive.view', 'drive.upload', 'tasks.manage', 'timesheets.log', 'timesheets.approve', 'inbox.submit'];
+    renderShell('/', production);
+    await screen.findByRole('region', { name: 'Applications' });
+    expect(screen.queryByRole('link', { name: 'Comptabilité' })).toBeNull();
+    cleanup();
+    for (const path of ['/a/comptabilite/alertes-finance', '/a/comptabilite/lettres-finance', '/a/comptabilite/reglages-finance']) {
+      renderShell(path, production);
+      expect(await screen.findByText("Vous n'avez pas accès à cet écran.")).toBeInTheDocument();
+      cleanup();
+    }
+
+    const ventes = ['sales.view', 'sales.manage', 'sales.post', 'sale_prices.view', 'partners.view', 'partners.edit', 'stock.post', 'stock.view_movements', 'payments.view', 'payments.record', 'chatter.post', 'drive.view', 'drive.upload', 'inbox.submit', 'inbox.view'];
+    renderShell('/', ventes);
+    expect(await screen.findByRole('link', { name: 'Comptabilité' })).toBeInTheDocument();
+    cleanup();
+    for (const path of ['/a/comptabilite/lettres-finance', '/a/comptabilite/reglages-finance']) {
+      renderShell(path, ventes);
+      expect(await screen.findByText("Vous n'avez pas accès à cet écran.")).toBeInTheDocument();
+      cleanup();
+    }
+
+    // Comptable (lecture seule) DOES see Comptabilité
+    renderShell('/', ['numbering.view', 'partners.view', 'sale_prices.view', 'purchase_prices.view', 'sales.view', 'purchases.view', 'payments.view', 'supplier_payments.view', 'cash.view', 'bank.view', 'expenses.view', 'vat.view', 'stock.view_movements', 'stock_value.view', 'drive.view']);
+    expect(await screen.findByRole('link', { name: 'Comptabilité' })).toBeInTheDocument();
   });
 
   it('with sales.view the Ventes tile opens its first action', async () => {

@@ -8,7 +8,7 @@
   "openQuotes": "Voir les devis",
   "salesHt": "Ventes HT (DH)",
   "unbilled": "Reste à facturer (DH)",
-  "salesNote": "Ventes HT : factures validées moins les avoirs validés, par mois de facture. Les soldes d’ouverture importés ne sont pas comptés. Reste à facturer : ce qui est commandé ou livré et pas encore facturé ; un avoir ne le rouvre pas.",
+  "salesNote": "Ventes HT : factures validées moins les avoirs validés, par mois de facture. Les soldes d’ouverture importés ne sont pas comptés. Reste à facturer : ce qui reste à facturer sur vos commandes. Un avoir avec retour en stock ne rouvre pas la commande ; un avoir sans retour (correction de prix ou de montant) permet de refacturer.",
   "months_one": "{{count}} mois",
   "months_other": "{{count}} mois",
   "noSales": "Aucune vente sur cette période. Essayez une période plus longue ou consultez vos commandes.",
@@ -158,7 +158,14 @@
     "enable": "Activer Parler à Mosaid IA",
     "enableConfirm": "Activer",
     "disable": "Couper Parler à Mosaid IA",
-    "saveError": "Le choix n'a pas été enregistré. Réessayez."
+    "saveError": "Le choix n'a pas été enregistré. Réessayez.",
+    "textTitle": "Écrire à Mosaid IA",
+    "textSettingOn": "Activé. Le bouton Mosaid en bas de l'écran répond à vos questions par écrit (lecture seule).",
+    "textSettingOff": "Coupé. Réservé au propriétaire et aux administrateurs. Mosaid IA répond par écrit avec les chiffres que chacun a le droit de voir.",
+    "textEnable": "Activer Écrire à Mosaid IA",
+    "textDisable": "Couper Écrire à Mosaid IA",
+    "textNoticeTitle": "Écrire à Mosaid IA envoie vos questions à Google.",
+    "textNoticeBody": "Quand vous écrivez à Mosaid IA, votre question et les chiffres qu'il lit pour vous répondre sont envoyés à Google (service Gemini), en dehors du Maroc. Mosaid ne garde pas vos messages sur le serveur ; seuls les compteurs d'usage et les outils consultés sont enregistrés. Mosaid IA ne fait que lire : il ne peut rien payer, valider ni modifier. Vous pouvez couper cette fonction à tout moment dans Réglages."
   },
   "reviewOverdue": "Voir les factures",
   "invoicingAuto": {

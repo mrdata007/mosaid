@@ -66,7 +66,7 @@ export function normalizeLegalId(raw: string): string {
   return raw.replace(/[\s.\-\u00a0\u202f]/g, '');
 }
 
-export type LegalIdProblem = 'not_digits' | 'too_short' | 'too_long';
+export type LegalIdProblem = 'not_digits' | 'too_short' | 'too_long' | 'repeated_digit';
 
 /** The hard rule (the server refuses the same values): null = acceptable. An empty value is not checked here (it means "none"). */
 export function legalIdProblem(kind: LegalIdKind, raw: string): LegalIdProblem | null {
@@ -76,6 +76,7 @@ export function legalIdProblem(kind: LegalIdKind, raw: string): LegalIdProblem |
   const r = LEGAL_ID_RULES[kind];
   if (v.length < r.min) return 'too_short';
   if (v.length > r.max) return 'too_long';
+  if (kind === 'ice' && /^([0-9])\1{14}$/.test(v)) return 'repeated_digit';
   return null;
 }
 
@@ -86,7 +87,11 @@ export function legalIdError(kind: LegalIdKind, raw: string): string | null {
   const p = legalIdProblem(kind, raw);
   if (p === null) return null;
   const r = LEGAL_ID_RULES[kind];
-  if (kind === 'ice') return `L'ICE doit avoir ${ICE_DIGITS} chiffres.`;
+  if (kind === 'ice') {
+    return p === 'repeated_digit'
+      ? `L'ICE ne peut pas être composé d'un seul chiffre répété.`
+      : `L'ICE doit avoir ${ICE_DIGITS} chiffres.`;
+  }
   if (p === 'not_digits') return `${r.label} : uniquement des chiffres (${range(r.min, r.max)}).`;
   return `${r.label} : ${normalizeLegalId(raw).length} chiffres, il en faut ${range(r.min, r.max)}.`;
 }

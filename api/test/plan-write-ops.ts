@@ -52,11 +52,14 @@ export const PLAN_WRITE_OPS: readonly string[] = [
   'chantiers.set_members',
   'chantiers.update',
   'checks.decide',
+  'checks.decide_company_legal', // 0774 (Block B6)
   'checks.decide_many', // L2 verification (2026-11-26)
   'company.ack_invoicing_notice',
   'company.disable_finance_agent',
+  'company.disable_text_chat',
   'company.disable_voice_chat',
   'company.enable_finance_agent',
+  'company.enable_text_chat',
   'company.enable_voice_chat',
   'company.set_ai_connectors',
   'company.set_ai_drafts',
@@ -95,6 +98,7 @@ export const PLAN_WRITE_OPS: readonly string[] = [
   'customer_prices.delete',
   'customer_prices.save',
   'customers.create',
+  'customers.request_check', // 0773 (Block B5a)
   'customers.set_credit',
   'customers.set_credit_hold',
   'customers.set_mail',
@@ -394,6 +398,8 @@ export const PLAN_WRITE_OPS: readonly string[] = [
   'usages.reject',
   'usages.reverse',
   'vat.save_rate',
+  'text_chat.begin',
+  'text_chat.finish',
   'voice.name_begin',
   'voice.name_finish',
   'voice.name_lookup',

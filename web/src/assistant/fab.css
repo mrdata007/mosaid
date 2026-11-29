@@ -1,0 +1,105 @@
+/* Floating Mosaid assistant launcher (first-load CSS — kept tiny).
+   Logical properties only so FR (ltr) places it bottom-right and AR (rtl) places it bottom-left. */
+.mo-asst-root {
+  position: fixed;
+  inset-block-end: 20px;
+  inset-inline-end: 16px;
+  z-index: 250;
+  pointer-events: none;
+}
+
+.mo-asst-root[data-side="start"] {
+  inset-inline-end: auto;
+  inset-inline-start: 16px;
+}
+
+.mo-asst-fab {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  inline-size: 56px;
+  block-size: 56px;
+  padding: 0;
+  border: 2px solid var(--mo-indigo-100, #e0ddff);
+  border-radius: 50%;
+  background: var(--design-sheet, #fff);
+  color: var(--mo-indigo, #4338ca);
+  box-shadow: 0 6px 20px rgb(24 24 48 / 18%);
+  cursor: pointer;
+  pointer-events: auto;
+  touch-action: none;
+  transition: transform 0.16s ease, box-shadow 0.16s ease;
+}
+
+.mo-asst-fab__mascot {
+  display: inline-grid;
+  place-items: center;
+  animation: mo-asst-float 4.2s ease-in-out infinite;
+}
+
+.mo-asst-fab:hover {
+  box-shadow: 0 8px 24px rgb(67 56 202 / 26%);
+}
+
+.mo-asst-fab:focus-visible {
+  outline: none;
+  box-shadow: var(--o-focus, 0 0 0 3px rgb(67 56 202 / 45%));
+}
+
+.mo-asst-fab[data-dragging="true"] {
+  cursor: grabbing;
+}
+
+.mo-asst-fab[data-dragging="true"] .mo-asst-fab__mascot {
+  animation: none;
+}
+
+.mo-asst-fab[data-active="true"] {
+  border-color: var(--mo-indigo, #4338ca);
+  background: var(--mo-indigo-50, #f0eeff);
+}
+
+.mo-asst-fab__dot {
+  position: absolute;
+  inset-block-start: 2px;
+  inset-inline-end: 2px;
+  inline-size: 12px;
+  block-size: 12px;
+  border: 2px solid var(--design-sheet, #fff);
+  border-radius: 50%;
+  background: var(--mo-ok, #16a34a);
+}
+
+@keyframes mo-asst-float {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-4px); }
+}
+
+/* On phone (375 px), lift above bottom status bars, Save buttons and toasts. */
+@media (width < 48em) {
+  .mo-asst-root {
+    inset-block-end: 76px;
+    inset-inline-end: 14px;
+  }
+
+  .mo-asst-root[data-side="start"] {
+    inset-inline-end: auto;
+    inset-inline-start: 14px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mo-asst-fab {
+    transition: none;
+  }
+
+  .mo-asst-fab__mascot {
+    animation: none;
+  }
+}
+
+@media print {
+  .mo-asst-root {
+    display: none !important;
+  }
+}

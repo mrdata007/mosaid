@@ -143,6 +143,50 @@ describe('Factures clients (C-10)', () => {
     expect(await screen.findByText('AV-2026-0001')).toBeInTheDocument();
     expect(screen.queryByText('FA-2026-0005')).toBeNull();
   });
+
+  it('D1: Factures clients (?f=unpaid) shows Montant dû by default with footer total matching open amounts (1000 invoice with 300 paid -> due 700)', async () => {
+    const partialId = '00000000-0000-4000-8012-000000000099';
+    const orders = ordersState();
+    const inv = invoicingServer(orders, { paymentsView: true });
+    inv.invoices.clear();
+    const base = demoInvoice('posted', demoOrder('invoiced'), true);
+    inv.invoices.set(partialId, {
+      ...base,
+      id: partialId,
+      displayNumber: 'FA-2026-0099',
+      htCentimes: 83_333,
+      vatCentimes: 16_667,
+      ttcCentimes: 100_000,
+      openCentimes: 70_000,
+      paymentState: 'partial',
+      overdueDays: null,
+    });
+    // Even if a browser had saved old column prefs without 'open', ?f=unpaid still shows Montant dû.
+    window.localStorage.setItem('mosaid:compta.invoices.list.columns', JSON.stringify(['invoiceDate', 'dueDate', 'ht', 'total', 'payment', 'status']));
+    try {
+      const transport = fixtureTransport(
+        [fixture(mePermissions, ACCOUNTANT), ...companyServer(), ...ordersServer(undefined, orders), ...inv.entries, ...salesServer().entries, ...chatterServer().entries],
+        { 'GET /v1/web/session': { status: 200, body: { state: 'signed_in', displayName: 'Samir' } } },
+      );
+      const router = createMemoryRouter(appRoutes(), { initialEntries: ['/a/comptabilite/factures?f=unpaid'] });
+      render(
+        <SessionGate transport={transport} queryClient={createQueryClient()}>
+          <ShellConfigProvider views={VIEWS}>
+            <RouterProvider router={router} />
+          </ShellConfigProvider>
+        </SessionGate>,
+      );
+      expect(await screen.findByRole('columnheader', { name: 'Montant dû' })).toBeInTheDocument();
+      const row = screen.getByText('FA-2026-0099').closest('tr')!;
+      expect(row.querySelector('td[data-col="total"]')?.textContent?.replace(/\s/g, ' ')).toContain('1 000,00 DH');
+      expect(row.querySelector('td[data-col="open"]')?.textContent?.replace(/\s/g, ' ')).toContain('700,00 DH');
+      const foot = document.querySelector('tfoot')!;
+      expect(foot.querySelector('td[data-col="total"]')?.textContent?.replace(/\s/g, ' ')).toContain('1 000,00 DH');
+      expect(foot.querySelector('td[data-col="open"]')?.textContent?.replace(/\s/g, ' ')).toContain('700,00 DH');
+    } finally {
+      window.localStorage.removeItem('mosaid:compta.invoices.list.columns');
+    }
+  });
 });
 
 describe('payments (C-15)', () => {

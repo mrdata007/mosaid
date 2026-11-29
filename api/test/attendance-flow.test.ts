@@ -336,6 +336,112 @@ describe('office day', () => {
     expect(await call('workers.save', tok(C, 'checker'), { id: brahim, trade: 'Maçon' })).toEqual(err(403, 'forbidden_role'));
     expect(await call('workers.save', chief(), { id: brahim, trade: 'Maçon' })).toEqual(err(403, 'forbidden_role'));
   });
+
+  it('site privacy wall and CIN/CNSS masking across attendance.month, attendance.without_cnss, and attendance.export (#94)', async () => {
+    const owner = C.as('owner');
+    const one = async (sql: string, params: unknown[] = []) => (await t.asUser(owner, (q) => q<{ v: string }>(sql, params)))[0]!.v;
+    const salim = await one(`SELECT app.save_employee($1::jsonb)::text AS v`, [
+      JSON.stringify({
+        display_name: 'Salim SiteB',
+        face_photo_path: `file:${randomUUID()}`,
+        worker_kind: 'journalier',
+        pay_basis: 'jour',
+        day_rate_centimes: 10000,
+        id_number: 'ZZ998877',
+      }),
+    ]);
+    const nabil = await one(`SELECT app.save_employee($1::jsonb)::text AS v`, [
+      JSON.stringify({
+        display_name: 'Nabil SiteB',
+        face_photo_path: `file:${randomUUID()}`,
+        worker_kind: 'journalier',
+        pay_basis: 'jour',
+        day_rate_centimes: 11000,
+        id_number: 'NN112233',
+        cnss_number: '7778889',
+      }),
+    ]);
+    const chiefBToken = tokFor(C, chiefB);
+    const sheetB = (
+      await data<{ id: string }>('attendance.sheet_save', chiefBToken, {
+        clientEventId: randomUUID(),
+        projectId: siteB,
+        workDate: today,
+        days: [
+          { employeeId: brahim, state: 'demi' },
+          { employeeId: salim, state: 'present', overtimeMinutes: 45 },
+          { employeeId: nabil, state: 'present' },
+        ],
+      })
+    ).id;
+    await data('attendance.sheet_sign', chiefBToken, { clientEventId: randomUUID(), sheetId: sheetB });
+    await data('attendance.sheet_validate', tok(C, 'admin'), { sheetId: sheetB });
+
+    const roleId = await one(`SELECT app.create_role('Approver SiteA')::text AS v`);
+    // Grant exact permissions directly (bypassing set_role_permissions requires-closure) to test defense-in-depth gates.
+    await t.asAdmin((q) =>
+      q(
+        `INSERT INTO role_permissions (company_id, role_id, permission_code)
+         SELECT $1, $2, c FROM unnest($3::text[]) AS c`,
+        [C.co.companyId, roleId, ['attendance.approve', 'wages.view']],
+      ),
+    );
+    const scopedUser = await one(`SELECT app.create_member('Appr A', '+212600000975', $1, $2)::text AS v`, [roleId, `file:${randomUUID()}`]);
+    await data('chantiers.set_members', tok(C, 'admin'), {
+      projectId: siteA,
+      members: [
+        { userId: C.co.userIds.chef_chantier, role: 'chef' },
+        { userId: phone, role: 'lecture' },
+        { userId: scopedUser, role: 'lecture' },
+      ],
+    });
+    const scopedTok = tokFor(C, scopedUser);
+    const y = Number(today.slice(0, 4));
+    const m = Number(today.slice(5, 7));
+
+    type FullMonthRow = MonthRow & {
+      displayName: string;
+      idNumber: string | null;
+      cnssNumber: string | null;
+      sites: { projectId: string; name: string; fullDays: number; halfDays: number }[];
+    };
+    const scopedMonth = await data<FullMonthRow[]>('attendance.month', scopedTok, { year: y, month: m });
+    expect(scopedMonth.map((r) => r.employeeId)).toContain(ahmed);
+    expect(scopedMonth.map((r) => r.employeeId)).toContain(brahim);
+    expect(scopedMonth.map((r) => r.employeeId)).not.toContain(salim);
+    expect(scopedMonth.map((r) => r.employeeId)).not.toContain(nabil);
+    expect(scopedMonth.every((r) => r.idNumber === null && r.cnssNumber === null)).toBe(true);
+    // Brahim has 1 half-day on siteA (12500/2 = 6250) and 1 half-day on hidden siteB -> scoped caller only sees siteA.
+    const brahimRow = scopedMonth.find((r) => r.employeeId === brahim)!;
+    expect(brahimRow).toMatchObject({ fullDays: 0, halfDays: 1, grossCentimes: 6250 });
+    expect(brahimRow.sites).toEqual([expect.objectContaining({ projectId: siteA, halfDays: 1 })]);
+    expect(JSON.stringify(scopedMonth)).not.toMatch(/Immeuble Agadir|Salim SiteB|Nabil SiteB|AB123456|1234567|7654321|EE111222|ZZ998877|NN112233|7778889/);
+
+    // Explicit hidden siteB -> empty array.
+    expect(await data('attendance.month', scopedTok, { year: y, month: m, projectId: siteB })).toEqual([]);
+
+    // attendance.without_cnss: Youssef (siteA, no CNSS) with idNumber null; NOT ahmed/brahim (have CNSS); NOT salim (hidden siteB).
+    const scopedRed = await data<{ employeeId: string; displayName: string; idNumber: string | null; sites: { projectId: string }[] }[]>(
+      'attendance.without_cnss',
+      scopedTok,
+      { year: y, month: m },
+    );
+    expect(scopedRed.map((r) => r.displayName)).toEqual(['Youssef']);
+    expect(scopedRed[0]!.idNumber).toBeNull();
+    expect(scopedRed[0]!.sites).toEqual([expect.objectContaining({ projectId: siteA })]);
+
+    // attendance.export: only siteA, zero CIN/CNSS.
+    const scopedCsv = await data<{ filename: string; csv: string }>('attendance.export', scopedTok, { year: y, month: m });
+    expect(scopedCsv.csv).toContain('Villa Tiznit');
+    expect(scopedCsv.csv).toContain('"Ahmed";"";"";');
+    expect(scopedCsv.csv).not.toMatch(/Immeuble Agadir|Salim SiteB|Nabil SiteB|AB123456|1234567|7654321|EE111222|ZZ998877|NN112233|7778889/);
+
+    // Authorized admin still sees both sites, salim/nabil, and real CIN/CNSS.
+    const adminMonth = await data<FullMonthRow[]>('attendance.month', tok(C, 'admin'), { year: y, month: m });
+    expect(adminMonth.find((r) => r.employeeId === ahmed)).toMatchObject({ idNumber: 'AB123456', cnssNumber: '1234567' });
+    expect(adminMonth.find((r) => r.employeeId === salim)).toMatchObject({ idNumber: 'ZZ998877', cnssNumber: null, fullDays: 1 });
+    expect(adminMonth.find((r) => r.employeeId === brahim)).toMatchObject({ halfDays: 2, grossCentimes: 12500 });
+  });
 });
 
 describe('read-only company (trial ended)', () => {

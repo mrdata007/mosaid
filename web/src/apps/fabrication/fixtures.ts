@@ -58,9 +58,9 @@ export const FAB_PRODUCTS = { table: prodId(1), vasque: prodId(2), archived: pro
 export const FAB_PROJECTS = { open: projId(1), closed: projId(2) } as const;
 
 export const FAB_WORKERS = [
-  { id: workerId(1), displayName: 'Youssef', facePhotoPath: photo(91) },
-  { id: workerId(2), displayName: 'Hamid', facePhotoPath: photo(92) },
-  { id: workerId(3), displayName: 'Rachid', facePhotoPath: photo(93) },
+  { id: workerId(1), displayName: 'Youssef', facePhotoPath: photo(91), isSelf: true },
+  { id: workerId(2), displayName: 'Hamid', facePhotoPath: photo(92), isSelf: false },
+  { id: workerId(3), displayName: 'Rachid', facePhotoPath: photo(93), isSelf: false },
 ];
 
 function demoProducts(lotOutput = false): Product[] {
@@ -163,6 +163,8 @@ export interface FabricationOptions {
   costs?: boolean;
   /** costs.view + stock_value.view: output value and line values; else null. */
   values?: boolean;
+  /** C2: simulate a signed-in user with no linked employee row (isSelf false for all). */
+  noSelfEmployee?: boolean;
   /** No run at all (the empty states). */
   empty?: boolean;
   /** Inventaire server options (items, units, locations). */
@@ -586,7 +588,7 @@ export function fabricationServer(opts: FabricationOptions = {}) {
         return data({ stepIds: kept.map((s) => s.id) });
       },
     },
-    fixture(employeesFaces, FAB_WORKERS),
+    fixture(employeesFaces, opts.noSelfEmployee ? FAB_WORKERS.map((w) => ({ ...w, isSelf: false })) : FAB_WORKERS),
     fixture(projectsList, (raw) => {
       const q = raw as ListIn;
       let rows = [...projects.values()].filter((p) => !q.filters.includes('open') || p.status === 'draft' || p.status === 'accepted');
