@@ -186,6 +186,7 @@ export function salesPdfDoc(kind: SalesPdfKind, h: Header, legal: LegalAnswer, n
     seller: partyOf(seller, legal.companyName),
     buyer: partyOf(buyer, h.customerName),
     legacySeller: { name: (seller?.legal_name as string | undefined) ?? legal.companyName, lines: legalLines(seller, { legacy: true }) },
+    legacyBuyer: { name: (buyer?.legal_name as string | undefined) ?? h.customerName, lines: legalLines({ ...(buyer ?? {}), legal_name: null }, { legacy: true }) },
     // Order lines: the ordered quantity in the line unit (qty), not the progress fields.
     lines: h.lines.map((l) => ({
       description: l.description,
@@ -221,6 +222,7 @@ export function invoiceLayoutV1(doc: PdfDoc): PdfDoc {
   return {
     ...doc,
     seller: doc.legacySeller ?? doc.seller,
+    buyer: doc.legacyBuyer ?? doc.buyer,
     vatBreakdown: null,
     dates: doc.dates.filter(([k]) => k !== 'Conditions de paiement'),
     legacyLayout: true,
@@ -229,10 +231,10 @@ export function invoiceLayoutV1(doc: PdfDoc): PdfDoc {
 
 /**
  * The invoice PDF as layout v2 drew it (W3-A1, before D6): VAT per rate and payment terms with the legacy seller
- * header. Used only to recognise a v2 file already stored for a posted invoice (same bytes = served).
+ * and buyer headers. Used only to recognise a v2 file already stored for a posted invoice (same bytes = served).
  */
 export function invoiceLayoutV2(doc: PdfDoc): PdfDoc {
-  return { ...doc, seller: doc.legacySeller ?? doc.seller };
+  return { ...doc, seller: doc.legacySeller ?? doc.seller, buyer: doc.legacyBuyer ?? doc.buyer };
 }
 
 export function registerPdfRoutes(app: FastifyInstance, deps: PdfDeps): void {

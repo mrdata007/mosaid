@@ -171,6 +171,7 @@ export function demoOrder(kind: keyof typeof FORM_ORDERS, row: Row = demoOrders(
       deliveredLineQty: deliveredLine,
       invoicedLineQty: invoicedLine,
       toInvoiceLineQty: toInvoiceLine,
+      returnedLineQty: '0.000',
     };
   };
   const lines = [line(1, DEMO_ITEMS[0]!, '2.000', 450000), line(2, DEMO_ITEMS[1]!, '8.000', 65000)];

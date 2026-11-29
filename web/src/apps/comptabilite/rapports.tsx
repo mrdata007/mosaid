@@ -432,7 +432,7 @@ export function vatSideCode(side: string, ttc: boolean): string {
   return ttc && side === 'deductible' ? 'deductibleTtc' : side;
 }
 
-function VatTables({ v, ttc }: { v: Vat; ttc: boolean }) {
+function VatTables({ v, ttc, isRange = false }: { v: Vat; ttc: boolean; isRange?: boolean }) {
   const label = useLabel();
   const sideText = (side: string) => codeText(label, 'side', vatSideCode(side, ttc));
   const col = (c: string) => label(k(`vat.columns.${c}`));
@@ -484,13 +484,22 @@ function VatTables({ v, ttc }: { v: Vat; ttc: boolean }) {
       <section className="o-pf-band" aria-label={label(k('vat.settledTitle'))}>
         <h2 className="o-pf-band__title">{label(k('vat.settledTitle'))}</h2>
         {(v.openingSettled ?? [])
-          .filter((o) => o.totalCentimes !== 0)
+          .filter((o) => o.totalCentimes > 0)
           .map((o) => (
             <p key={o.side} className="o-pf-legal o-rp-opening-note" role="note">
-              {i18n.t(o.side === 'collected' ? 'rapports.vat.openingCollected' : 'rapports.vat.openingDeductible', {
-                ns: 'compta',
-                amount: formatMoney(o.totalCentimes),
-              })}
+              {i18n.t(
+                o.side === 'collected'
+                  ? isRange
+                    ? 'rapports.vat.openingCollectedRange'
+                    : 'rapports.vat.openingCollected'
+                  : isRange
+                    ? 'rapports.vat.openingDeductibleRange'
+                    : 'rapports.vat.openingDeductible',
+                {
+                  ns: 'compta',
+                  amount: formatMoney(o.totalCentimes),
+                },
+              )}
             </p>
           ))}
         {v.settled.length === 0 ? (

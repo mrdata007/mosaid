@@ -12,8 +12,9 @@ import { createTestDb, type TestDb, type UserCtx } from '../../db/src/testing.js
 import { approveInvoiceText, chairLine, seedInvoicing, type InvoicingCo } from '../../db/test/fixtures/invoicing.js';
 import type { DbPool } from '../src/db.js';
 import { runOp, type Session, type SessionResolver } from '../src/executor.js';
+import { openingVatNotes } from '../src/export/reports.js';
 import { legalLines, nameIncludesForm, partyOf, renderPdf } from '../src/pdf/render.js';
-import { invoiceLayoutV2, postedInvoiceFileId, salesPdfDoc, type Header, type LegalAnswer } from '../src/pdf/routes.js';
+import { invoiceLayoutV1, invoiceLayoutV2, postedInvoiceFileId, salesPdfDoc, type Header, type LegalAnswer } from '../src/pdf/routes.js';
 import { INTERNAL_REGISTRY, REGISTRY } from '../src/registry/index.js';
 import { buildServer } from '../src/server.js';
 import { bearer, poolFor, testConfig } from './helpers.js';
@@ -117,7 +118,7 @@ beforeAll(async () => {
   dir = mkdtempSync(join(tmpdir(), 'erp-p1d-'));
   app = buildServer({ db: pool, config: testConfig({ filesDir: dir }), sessions });
   await app.ready();
-}, 120_000);
+});
 
 afterAll(async () => {
   await app.close();
@@ -244,6 +245,41 @@ describe('D2 + D4: Dossier comptable subtotals, Factures fournisseurs HT, and op
       ['Client', 2500],
       ['Fournisseur', 5000],
     ]);
+
+    // F5: range wording ("sur la période" / "خلال الفترة") on { from, to } standalone + partial Dossier, and <= 0 skipped
+    expect(
+      openingVatNotes(
+        [
+          { side: 'collected', count: 0, totalCentimes: -10000 },
+          { side: 'deductible', count: 0, totalCentimes: 0 },
+        ],
+        'fr',
+      ),
+    ).toEqual([]);
+    expect(openingVatNotes([{ side: 'collected', count: 1, totalCentimes: 120000 }], 'fr', true)).toEqual([
+      "1 200,00 DH encaissés sur la période sur des factures d'avant Mosaid : leur TVA n'est pas calculée ici. Voyez avec votre comptable.",
+    ]);
+    expect(openingVatNotes([{ side: 'deductible', count: 1, totalCentimes: 80000 }], 'ar', true)).toEqual([
+      'تم أداء 800,00 DH خلال الفترة عن فواتير مورّدين ما قبل Mosaid: لا تُحتسب ضريبتها على القيمة المضافة هنا. يُرجى مراجعة محاسبكم.',
+    ]);
+    const rangeXlsxRes = await app.inject({
+      method: 'POST',
+      url: '/v1/export/report',
+      headers: bearer(owner),
+      payload: { report: 'tax_report', params: { from: '2025-03-01', to: '2025-03-25' }, format: 'xlsx', lang: 'fr' },
+    });
+    expect(rangeXlsxRes.statusCode).toBe(200);
+    const rangeRows = (await readSheet(rangeXlsxRes.rawPayload, 'Rapport de taxes')) as (string | number | null)[][];
+    expect(rangeRows.flat().some((v) => typeof v === 'string' && v.includes("1 200,00 DH encaissés sur la période sur des factures d'avant Mosaid"))).toBe(true);
+    const partialDossierRes = await app.inject({
+      method: 'POST',
+      url: '/v1/export/accountant',
+      headers: bearer(owner),
+      payload: { from: '2025-03-01', to: '2025-03-25', lang: 'fr' },
+    });
+    expect(partialDossierRes.statusCode).toBe(200);
+    const partialTaxRows = (await readSheet(partialDossierRes.rawPayload, 'Rapport de taxes')) as (string | number | null)[][];
+    expect(partialTaxRows.flat().some((v) => typeof v === 'string' && v.includes("1 200,00 DH encaissés sur la période sur des factures d'avant Mosaid"))).toBe(true);
   });
 });
 
@@ -340,15 +376,16 @@ describe('D3: one credit-note rule across orders.get, orders.list and Accueil or
     const { orderId, inv } = await deliveredInvoicedOrder(3, 3, 3);
     await postCredit(inv, 1, 'stock');
 
-    const ord = await op<{ invoiceStatus: string; toInvoiceQty: string; toInvoiceHtCentimes: number; lines: { deliveredQty: string; invoicedQty: string; toInvoiceQty: string }[] }>(
-      'orders.get',
-      owner,
-      { orderId },
-    );
+    const ord = await op<{
+      invoiceStatus: string;
+      toInvoiceQty: string;
+      toInvoiceHtCentimes: number;
+      lines: { deliveredQty: string; invoicedQty: string; toInvoiceQty: string; returnedLineQty?: string }[];
+    }>('orders.get', owner, { orderId });
     expect(ord.invoiceStatus).toBe('fully_invoiced');
     expect(ord.toInvoiceQty).toBe('0.000');
     expect(ord.toInvoiceHtCentimes).toBe(0);
-    expect(ord.lines[0]).toMatchObject({ deliveredQty: '2.000', invoicedQty: '2.000', toInvoiceQty: '0.000' });
+    expect(ord.lines[0]).toMatchObject({ deliveredQty: '2.000', invoicedQty: '2.000', toInvoiceQty: '0.000', returnedLineQty: '1.000' });
     expect(await unbilledTotal()).toBe(before);
   });
 
@@ -358,15 +395,16 @@ describe('D3: one credit-note rule across orders.get, orders.list and Accueil or
     const { orderId, inv } = await deliveredInvoicedOrder(3, 3, 3);
     await postCredit(inv, 1);
 
-    const ord = await op<{ invoiceStatus: string; toInvoiceQty: string; toInvoiceHtCentimes: number; lines: { deliveredQty: string; invoicedQty: string; toInvoiceQty: string }[] }>(
-      'orders.get',
-      owner,
-      { orderId },
-    );
+    const ord = await op<{
+      invoiceStatus: string;
+      toInvoiceQty: string;
+      toInvoiceHtCentimes: number;
+      lines: { deliveredQty: string; invoicedQty: string; toInvoiceQty: string; returnedLineQty?: string }[];
+    }>('orders.get', owner, { orderId });
     expect(ord.invoiceStatus).toBe('to_invoice');
     expect(ord.toInvoiceQty).toBe('1.000');
     expect(ord.toInvoiceHtCentimes).toBe(10000);
-    expect(ord.lines[0]).toMatchObject({ deliveredQty: '3.000', invoicedQty: '2.000', toInvoiceQty: '1.000' });
+    expect(ord.lines[0]).toMatchObject({ deliveredQty: '3.000', invoicedQty: '2.000', toInvoiceQty: '1.000', returnedLineQty: '0.000' });
     expect((await unbilledTotal()) - before).toBe(10000);
   });
 
@@ -377,9 +415,10 @@ describe('D3: one credit-note rule across orders.get, orders.list and Accueil or
     await postCredit(inv, 1, 'stock');
     // 2 units undelivered remain unbilled on Accueil; nothing delivered left to invoice on the order
     expect((await unbilledTotal()) - before).toBe(20000);
-    const mid = await op<{ invoiceStatus: string; toInvoiceQty: string }>('orders.get', owner, { orderId });
+    const mid = await op<{ invoiceStatus: string; toInvoiceQty: string; lines: { returnedLineQty?: string }[] }>('orders.get', owner, { orderId });
     expect(mid.invoiceStatus).toBe('nothing_to_invoice');
     expect(mid.toInvoiceQty).toBe('0.000');
+    expect(mid.lines[0]!.returnedLineQty).toBe('1.000');
 
     await postCredit(inv, 1);
     // Now 1 delivered unit can be re-invoiced, and Accueil shows 3 units unbilled (2 undelivered + 1 re-opened)
@@ -388,6 +427,81 @@ describe('D3: one credit-note rule across orders.get, orders.list and Accueil or
     expect(after.toInvoiceQty).toBe('1.000');
     expect(after.toInvoiceHtCentimes).toBe(10000);
     expect((await unbilledTotal()) - before).toBe(30000);
+  });
+
+  it('extra D3: draft and cancelled credit notes have zero effect on orders.get and Accueil notInvoicedHtCentimes', async () => {
+    const owner = tok(L, 'owner');
+    const before = await unbilledTotal();
+    const { orderId, inv } = await deliveredInvoicedOrder(3, 3, 3);
+    const { lines } = await op<{ lines: { lineId: string }[] }>('invoices.get', owner, { invoiceId: inv });
+    const { id: cnDraft } = await op<{ id: string }>('credit_notes.create', owner, {
+      clientEventId: randomUUID(),
+      invoiceId: inv,
+      lines: [{ invoiceLineId: lines[0]!.lineId, qty: 1, returnTo: 'stock' }],
+      date: null,
+    });
+    const ordDraft = await op<{ invoiceStatus: string; toInvoiceQty: string; lines: { deliveredQty: string; returnedLineQty?: string }[] }>('orders.get', owner, { orderId });
+    expect(ordDraft.invoiceStatus).toBe('fully_invoiced');
+    expect(ordDraft.toInvoiceQty).toBe('0.000');
+    expect(ordDraft.lines[0]).toMatchObject({ deliveredQty: '3.000', returnedLineQty: '0.000' });
+    expect(await unbilledTotal()).toBe(before);
+
+    await op('invoices.cancel_draft', owner, { invoiceId: cnDraft });
+    const ordCancel = await op<{ invoiceStatus: string; toInvoiceQty: string; lines: { deliveredQty: string; returnedLineQty?: string }[] }>('orders.get', owner, { orderId });
+    expect(ordCancel.invoiceStatus).toBe('fully_invoiced');
+    expect(ordCancel.toInvoiceQty).toBe('0.000');
+    expect(ordCancel.lines[0]).toMatchObject({ deliveredQty: '3.000', returnedLineQty: '0.000' });
+    expect(await unbilledTotal()).toBe(before);
+  });
+
+  it('extra D3: one invoice covering two orders + posted credit note with return updates each order accurately', async () => {
+    const owner = tok(L, 'owner');
+    const before = await unbilledTotal();
+    const mkOrderAndDeliver = async (qty: number) => {
+      const { id: q } = await op<{ id: string }>('quotes.create', owner, {
+        customerId: L.p.customer,
+        lines: [{ itemId: L.chair, qty, unitPriceCentimes: 10000, vatRateBp: 2000 }],
+      });
+      await op('quotes.send', owner, { quoteId: q });
+      const { orderId } = await op<{ orderId: string }>('quotes.accept', owner, { quoteId: q });
+      const { id: dn } = await op<{ id: string }>('deliveries.create', owner, {
+        customerId: L.p.customer,
+        lines: [{ itemId: L.chair, qty }],
+        salesOrderId: orderId,
+        locationId: L.cat.warehouse,
+      });
+      await op('deliveries.post', owner, { deliveryNoteId: dn });
+      const ord = await op<{ lines: { orderLineId: string }[] }>('orders.get', owner, { orderId });
+      return { orderId, dn, lineId: ord.lines[0]!.orderLineId };
+    };
+    const o1 = await mkOrderAndDeliver(2);
+    const o2 = await mkOrderAndDeliver(3);
+    const inv = await val<string>(L.as('owner'), 'SELECT app.create_invoice_from_delivery_notes(ARRAY[$1::uuid, $2::uuid])::text AS v', [o1.dn, o2.dn]);
+    await op('invoices.post', owner, { invoiceId: inv });
+
+    const { lines } = await op<{ lines: { lineId: string; salesOrderLineId: string | null }[] }>('invoices.get', owner, { invoiceId: inv });
+    const l1 = lines.find((l) => l.salesOrderLineId === o1.lineId)!;
+    const l2 = lines.find((l) => l.salesOrderLineId === o2.lineId)!;
+    const { id: cn } = await op<{ id: string }>('credit_notes.create', owner, {
+      clientEventId: randomUUID(),
+      invoiceId: inv,
+      lines: [
+        { invoiceLineId: l1.lineId, qty: 1, returnTo: 'stock' },
+        { invoiceLineId: l2.lineId, qty: 1 },
+      ],
+      date: null,
+    });
+    await op('credit_notes.post', owner, { clientEventId: randomUUID(), creditNoteId: cn });
+
+    const r1 = await op<{ invoiceStatus: string; toInvoiceQty: string; lines: { deliveredQty: string; invoicedQty: string; returnedLineQty?: string }[] }>('orders.get', owner, { orderId: o1.orderId });
+    const r2 = await op<{ invoiceStatus: string; toInvoiceQty: string; lines: { deliveredQty: string; invoicedQty: string; returnedLineQty?: string }[] }>('orders.get', owner, { orderId: o2.orderId });
+    expect(r1.invoiceStatus).toBe('fully_invoiced');
+    expect(r1.toInvoiceQty).toBe('0.000');
+    expect(r1.lines[0]).toMatchObject({ deliveredQty: '1.000', invoicedQty: '1.000', returnedLineQty: '1.000' });
+    expect(r2.invoiceStatus).toBe('to_invoice');
+    expect(r2.toInvoiceQty).toBe('1.000');
+    expect(r2.lines[0]).toMatchObject({ deliveredQty: '3.000', invoicedQty: '2.000', returnedLineQty: '0.000' });
+    expect((await unbilledTotal()) - before).toBe(10000);
   });
 });
 
@@ -414,6 +528,78 @@ describe('D6: official invoice / credit note PDF header (name once, no duplicate
     expect(legalLines({ legal_name: 'Atlas SARL', legal_form: 'SARL', trade_register: '12345', trade_register_city: 'Casablanca' }, { printedName: 'Atlas SARL' })).toEqual([
       'RC : 12345 Casablanca',
     ]);
+  });
+
+  it('F3 + F4: legacy mode (v1/v2) matches frozen origin/main literal output for seller and buyer (padded & empty legal_name)', () => {
+    // Frozen literal expected output copied from origin/main's legalLines (legal_name — legal_form — capital, RC without city)
+    const fullSeller = {
+      legal_name: 'Atlas Négoce SARL',
+      legal_form: 'SARL',
+      capital_text: '100 000 DH',
+      address: '12 rue Atlas',
+      city: 'Casablanca',
+      ice: '001122334000055',
+      tax_id: '12345678',
+      trade_register: '12345',
+      trade_register_city: 'Casablanca',
+      professional_tax: '50123456',
+      cnss_number: '9876543',
+      phone: '0522001122',
+      email: 'contact@atlas.ma',
+    };
+    expect(legalLines(fullSeller, { legacy: true })).toEqual([
+      'Atlas Négoce SARL — SARL — capital 100 000 DH',
+      '12 rue Atlas, Casablanca',
+      'ICE : 001122334000055',
+      'IF : 12345678',
+      'RC : 12345',
+      'Patente : 50123456',
+      'CNSS : 9876543',
+      '0522001122 — contact@atlas.ma',
+    ]);
+
+    const baseHeader: Header = {
+      status: 'posted',
+      kind: 'invoice',
+      number: 1,
+      year: 2025,
+      displayNumber: 'FA-2025-0001',
+      invoiceDate: '2025-03-05',
+      customerId: '00000000-0000-4000-8000-000000000001',
+      customerName: 'Client Fallback',
+      lines: [{ description: 'Ligne', qty: '1.000', unitPriceCentimes: 10000, vatRateBp: 2000, htCentimes: 10000 }],
+      htCentimes: 10000,
+      vatCentimes: 2000,
+      ttcCentimes: 12000,
+    };
+
+    // Buyer with padded legal_name: legacy preserves exact untrimmed string & omits RC city; v3 trims & appends RC city
+    const paddedLegal: LegalAnswer = {
+      companyName: 'Atlas',
+      seller: fullSeller,
+      buyer: { legal_name: '  Société X  ', trade_register: '555', trade_register_city: 'Rabat', ice: '009988776000011' },
+      sellerSnapshot: fullSeller,
+      buyerSnapshot: { legal_name: '  Société X  ', trade_register: '555', trade_register_city: 'Rabat', ice: '009988776000011' },
+    };
+    const paddedDoc = salesPdfDoc('invoice', baseHeader, paddedLegal, new Date('2025-03-05T00:00:00Z')).doc;
+    expect(paddedDoc.buyer).toEqual({ name: 'Société X', lines: ['ICE : 009988776000011', 'RC : 555 Rabat'] });
+    expect(paddedDoc.legacyBuyer).toEqual({ name: '  Société X  ', lines: ['ICE : 009988776000011', 'RC : 555'] });
+    expect(invoiceLayoutV2(paddedDoc).buyer).toEqual({ name: '  Société X  ', lines: ['ICE : 009988776000011', 'RC : 555'] });
+    expect(invoiceLayoutV1(paddedDoc).buyer).toEqual({ name: '  Société X  ', lines: ['ICE : 009988776000011', 'RC : 555'] });
+
+    // Buyer with empty-string legal_name: legacy used `'' ?? customerName === ''`; v3 falls back to customerName
+    const emptyLegal: LegalAnswer = {
+      companyName: 'Atlas',
+      seller: fullSeller,
+      buyer: { legal_name: '', city: 'Fès' },
+      sellerSnapshot: fullSeller,
+      buyerSnapshot: { legal_name: '', city: 'Fès' },
+    };
+    const emptyDoc = salesPdfDoc('invoice', baseHeader, emptyLegal, new Date('2025-03-05T00:00:00Z')).doc;
+    expect(emptyDoc.buyer).toEqual({ name: 'Client Fallback', lines: ['Fès'] });
+    expect(emptyDoc.legacyBuyer).toEqual({ name: '', lines: ['Fès'] });
+    expect(invoiceLayoutV2(emptyDoc).buyer).toEqual({ name: '', lines: ['Fès'] });
+    expect(invoiceLayoutV1(emptyDoc).buyer).toEqual({ name: '', lines: ['Fès'] });
   });
 
   it('posted invoice and credit note PDFs print seller name once, omit repeated SARL, print RC with city, and keep v2 stored PDFs byte-identical', async () => {

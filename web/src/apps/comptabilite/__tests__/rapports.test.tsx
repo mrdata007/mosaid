@@ -347,4 +347,21 @@ describe('S6 Rapport de taxes', () => {
     expect(flat(notes[0] as HTMLElement)).toBe("1 250,00 DH encaissés ce mois sur des factures d'avant Mosaid : leur TVA n'est pas calculée ici. Voyez avec votre comptable.");
     expect(flat(notes[1] as HTMLElement)).toBe("800,00 DH réglés ce mois sur des factures fournisseurs d'avant Mosaid : leur TVA n'est pas calculée ici. Voyez avec votre comptable.");
   });
+
+  it('F5: hides opening note when totalCentimes is negative or zero', async () => {
+    renderAt('/a/comptabilite/rapport-taxes', {
+      first: [
+        fixture(vatSummary, {
+          lines: [],
+          settled: [],
+          openingSettled: [
+            { side: 'collected', count: 0, totalCentimes: -50_000 },
+            { side: 'deductible', count: 0, totalCentimes: 0 },
+          ],
+        }),
+      ],
+    });
+    const settled = await screen.findByRole('region', { name: 'TVA réglée dans le mois' });
+    expect(settled.querySelectorAll('.o-rp-opening-note')).toHaveLength(0);
+  });
 });

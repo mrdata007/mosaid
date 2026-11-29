@@ -112,7 +112,7 @@ async function collectPeriodVat(
     const v = await read<OpOutput<typeof vatSummary>>(tx, 'vat.summary', params);
     const period = start.slice(0, 7);
     for (const r of vatRows(v, lang, ttc)) rows.push({ ...r, period });
-    for (const note of openingVatNotes(v.openingSettled, lang)) noteRows.push({ period, label: note });
+    for (const note of openingVatNotes(v.openingSettled, lang, partial)) noteRows.push({ period, label: note });
   }
   return { rows, footerRows: [...vatFooterRows(rows, lang), ...noteRows] };
 }

@@ -70,11 +70,11 @@ CREATE OR REPLACE FUNCTION app.order_line_invoicing(p_line_ids uuid[])
     f AS (
       SELECT ol.id, ol.sales_order_id, ol.invoice_policy, ol.ordered,
              CASE WHEN ol.item_id IS NOT NULL
-                  THEN coalesce(dl.q, 0) - coalesce(rt.q, 0) - coalesce(cn_ret.q, 0) END AS delivered,
+                  THEN greatest(coalesce(dl.q, 0) - coalesce(rt.q, 0) - coalesce(cn_ret.q, 0), 0) END AS delivered,
              coalesce(il.q, 0) AS invoiced,
              CASE WHEN ol.item_id IS NOT NULL AND (ol.invoice_policy = 'delivery' OR ol.closed)
-                  THEN coalesce(dl.q, 0) - coalesce(rt.q, 0) - coalesce(cn_ret.q, 0)
-                  ELSE ol.ordered - coalesce(rt.q, 0) - coalesce(cn_ret.q, 0) END AS basis
+                  THEN greatest(coalesce(dl.q, 0) - coalesce(rt.q, 0) - coalesce(cn_ret.q, 0), 0)
+                  ELSE greatest(ol.ordered - coalesce(rt.q, 0) - coalesce(cn_ret.q, 0), 0) END AS basis
         FROM ol
         LEFT JOIN dl ON dl.id = ol.id
         LEFT JOIN rt ON rt.id = ol.id

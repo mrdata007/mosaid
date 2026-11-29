@@ -413,7 +413,8 @@ export const SALES_ENTRIES = [
                                       'deliveredLineQty', round(l.delivered * l.to_line, 3)::numeric(14,3)::text,
                                       'invoicedLineQty', round(l.invoiced * l.to_line, 3)::numeric(14,3)::text,
                                       'toInvoiceLineQty',
-                                        round(greatest(l.basis - l.invoiced, 0) * l.to_line, 3)::numeric(14,3)::text)
+                                        round(greatest(l.basis - l.invoiced, 0) * l.to_line, 3)::numeric(14,3)::text,
+                                      'returnedLineQty', round(l.returned * l.to_line, 3)::numeric(14,3)::text)
                                     ORDER BY l.position)
                                FROM lines l), '[]'::json),
                            'deliveries', coalesce((

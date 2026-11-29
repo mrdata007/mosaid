@@ -215,6 +215,54 @@ describe('Customer form (contacts.md K-10 / K-11)', () => {
     expect(await screen.findByText(/Client créé/)).toBeInTheDocument();
     expect(server.customers.creates).toEqual([{ name: 'Menuiserie Atlas', legal: { isCompany: true, legalName: 'Menuiserie Atlas' } }]);
   });
+
+  it('F2: editing phone of an approved company customer with blank legalName does not send legalName or re-open Checker', async () => {
+    const blankLegal = demoCustomers().map((c, i) => (i === 0 ? { ...c, legalName: null } : c));
+    const server = salesServer([], blankLegal);
+    const transport = fixtureTransport([fixture(mePermissions, ALL), ...server.entries, ...chatterServer().entries], {
+      'GET /v1/web/session': { status: 200, body: { state: 'signed_in', displayName: 'Samir' } },
+    });
+    const router = createMemoryRouter(appRoutes(), { initialEntries: [`/a/ventes/clients/${FIRST.id}`] });
+    render(
+      <SessionGate transport={transport} queryClient={createQueryClient()}>
+        <ShellConfigProvider views={VIEWS}>
+          <RouterProvider router={router} />
+        </ShellConfigProvider>
+      </SessionGate>,
+    );
+    const user = userEvent.setup();
+    const phone = await screen.findByRole('textbox', { name: 'Téléphone' });
+    await user.clear(phone);
+    await user.type(phone, '0522 99 88 77');
+    await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
+    await waitFor(() => expect(server.customers.updates).toEqual([{ customerId: FIRST.id, fields: { phone: '0522 99 88 77' } }]));
+    expect(screen.queryByText(/Contrôleur/)).toBeNull();
+  });
+
+  it('F2: renaming an existing company customer whose legalName equals name leaves legalName unchanged', async () => {
+    const sameLegal = demoCustomers().map((c, i) => (i === 0 ? { ...c, legalName: c.name } : c));
+    const server = salesServer([], sameLegal);
+    const transport = fixtureTransport([fixture(mePermissions, ALL), ...server.entries, ...chatterServer().entries], {
+      'GET /v1/web/session': { status: 200, body: { state: 'signed_in', displayName: 'Samir' } },
+    });
+    const router = createMemoryRouter(appRoutes(), { initialEntries: [`/a/ventes/clients/${FIRST.id}`] });
+    render(
+      <SessionGate transport={transport} queryClient={createQueryClient()}>
+        <ShellConfigProvider views={VIEWS}>
+          <RouterProvider router={router} />
+        </ShellConfigProvider>
+      </SessionGate>,
+    );
+    const user = userEvent.setup();
+    const name = await screen.findByRole('textbox', { name: 'Nom' });
+    const legalName = screen.getByRole('textbox', { name: 'Raison sociale' });
+    expect(legalName).toHaveValue(FIRST.name);
+    await user.clear(name);
+    await user.type(name, 'Nouveau Nom Commercial');
+    expect(legalName).toHaveValue(FIRST.name);
+    await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
+    await waitFor(() => expect(server.customers.updates).toEqual([{ customerId: FIRST.id, fields: { name: 'Nouveau Nom Commercial' } }]));
+  });
 });
 
 describe('customer helpers', () => {
@@ -244,10 +292,11 @@ describe('customer helpers', () => {
 });
 
 describe('changedFields', () => {
-  it('sends only changed keys; company blank legalName falls back to name, individual sends null; legal keys are the database list', () => {
+  it('sends only changed keys (no silent legalName fill on edit); clearing legalName sends null; legal keys are the database list', () => {
     const base = { kind: 'company' as const, name: FIRST.name, legalName: 'Atelier Atlas SARL', ice: '001122334000055', taxId: '', tradeRegister: '12345', tradeRegisterCity: 'Marrakech', professionalTax: '', address: FIRST.address!, city: 'Marrakech', phone: FIRST.phone ?? '', paymentTermsDays: '30' };
     expect(changedFields(base, FIRST_REC)).toEqual({});
-    expect(changedFields({ ...base, legalName: '  ' }, FIRST_REC)).toEqual({ legalName: FIRST.name });
+    expect(changedFields({ ...base, legalName: '  ' }, FIRST_REC)).toEqual({ legalName: null });
+    expect(changedFields({ ...base, legalName: '', phone: '0522 11 22 33' }, { ...FIRST_REC, legalName: null })).toEqual({ phone: '0522 11 22 33' });
     expect(changedFields({ ...base, kind: 'individual', legalName: '  ' }, FIRST_REC)).toEqual({ isCompany: false, legalName: null });
     expect(changedFields({ ...base, kind: 'individual', paymentTermsDays: '60' }, FIRST_REC)).toEqual({ isCompany: false, paymentTermsDays: 60 });
     expect(touchesLegal({ phone: '1' })).toBe(false);

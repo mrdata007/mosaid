@@ -94,22 +94,25 @@ function formatDh(centimes: number): string {
 export function openingVatNotes(
   openingSettled: OpOutput<typeof vatSummary>['openingSettled'],
   lang: Lang,
+  isRange = false,
 ): string[] {
   const notes: string[] = [];
+  const whenFr = isRange ? 'sur la période' : 'ce mois';
+  const whenAr = isRange ? 'خلال الفترة' : 'هذا الشهر';
   for (const o of openingSettled ?? []) {
-    if (!o.totalCentimes) continue;
+    if (o.totalCentimes <= 0) continue;
     const amount = formatDh(o.totalCentimes);
     if (o.side === 'collected') {
       notes.push(
         lang === 'ar'
-          ? `تم تحصيل ${amount} هذا الشهر عن فواتير ما قبل Mosaid: لا تُحتسب ضريبتها على القيمة المضافة هنا. يُرجى مراجعة محاسبكم.`
-          : `${amount} encaissés ce mois sur des factures d'avant Mosaid : leur TVA n'est pas calculée ici. Voyez avec votre comptable.`,
+          ? `تم تحصيل ${amount} ${whenAr} عن فواتير ما قبل Mosaid: لا تُحتسب ضريبتها على القيمة المضافة هنا. يُرجى مراجعة محاسبكم.`
+          : `${amount} encaissés ${whenFr} sur des factures d'avant Mosaid : leur TVA n'est pas calculée ici. Voyez avec votre comptable.`,
       );
     } else {
       notes.push(
         lang === 'ar'
-          ? `تم أداء ${amount} هذا الشهر عن فواتير مورّدين ما قبل Mosaid: لا تُحتسب ضريبتها على القيمة المضافة هنا. يُرجى مراجعة محاسبكم.`
-          : `${amount} réglés ce mois sur des factures fournisseurs d'avant Mosaid : leur TVA n'est pas calculée ici. Voyez avec votre comptable.`,
+          ? `تم أداء ${amount} ${whenAr} عن فواتير مورّدين ما قبل Mosaid: لا تُحتسب ضريبتها على القيمة المضافة هنا. يُرجى مراجعة محاسبكم.`
+          : `${amount} réglés ${whenFr} sur des factures fournisseurs d'avant Mosaid : leur TVA n'est pas calculée ici. Voyez avec votre comptable.`,
       );
     }
   }
@@ -133,7 +136,7 @@ export async function reportData(
     // Accrual and settled VAT describe different bases. Each side has its own subtotal.
     const rows = vatRows(v, lang, await costBasisTtc(tx));
     const footerRows = vatFooterRows(rows, lang);
-    const notes = openingVatNotes(v.openingSettled, lang);
+    const notes = openingVatNotes(v.openingSettled, lang, params.year == null);
     return {
       title,
       // { year, month } -> 2026-11; an inclusive { from, to } (0601) -> 2026-11-05 – 2026-11-10

@@ -45,6 +45,8 @@ export interface PdfDoc {
   legacyLayout?: boolean;
   /** Pre-D6 seller block (v1/v2 layout): used only to recognise already-stored v1/v2 posted invoice PDFs. */
   legacySeller?: PdfParty;
+  /** Pre-D6 buyer block (v1/v2 layout): used only to recognise already-stored v1/v2 posted invoice PDFs. */
+  legacyBuyer?: PdfParty;
 }
 
 /** The currency label printed after every amount (W10c: "DH", as people say it; MAD stays in data exports and code). */

@@ -140,6 +140,86 @@ describe('D3 / 0780: app.order_line_invoicing credit-note return rule', () => {
     await invoiceOrder(o, 3, false);
     expect(await figures(o.line)).toEqual({ delivered: '4.000', invoiced: '4.000', basis: '4.000', to_invoice: '0.000' });
   });
+
+  it('extra D3 (1): draft and cancelled credit notes (with or without return) have zero effect on order_line_invoicing', async () => {
+    await setPolicy('delivery');
+    const o = await createOrder(3);
+    await deliver(o, 3);
+    const inv = await invoiceOrder(o, 3);
+    expect(await figures(o.line)).toEqual({ delivered: '3.000', invoiced: '3.000', basis: '3.000', to_invoice: '0.000' });
+
+    const cnDraftRet = await credit(inv, 1, 'stock', false);
+    const cnDraftNoRet = await credit(inv, 1, null, false);
+    expect(await figures(o.line)).toEqual({ delivered: '3.000', invoiced: '3.000', basis: '3.000', to_invoice: '0.000' });
+
+    await t.asUser(c.as('office'), (q) => q('SELECT app.cancel_draft_invoice($1)', [cnDraftRet]));
+    await t.asUser(c.as('office'), (q) => q('SELECT app.cancel_draft_invoice($1)', [cnDraftNoRet]));
+    expect(await figures(o.line)).toEqual({ delivered: '3.000', invoiced: '3.000', basis: '3.000', to_invoice: '0.000' });
+  });
+
+  it('extra D3 (2): one invoice covering two orders + posted credit note with return reflects each order line accurately', async () => {
+    await setPolicy('delivery');
+    const o1 = await createOrder(3);
+    const o2 = await createOrder(4);
+    const dn1 = await deliver(o1, 3);
+    const dn2 = await deliver(o2, 4);
+    const inv = await val<string>(c.as('office'), 'SELECT app.create_invoice_from_delivery_notes(ARRAY[$1::uuid, $2::uuid])::text AS v', [dn1, dn2]);
+    await t.asUser(c.as('office'), (q) => q('SELECT app.post_invoice($1, NULL)', [inv]));
+
+    const invLines = await admin<{ id: string; sales_order_line_id: string }>(
+      'SELECT id::text, sales_order_line_id::text FROM invoice_lines WHERE invoice_id = $1 ORDER BY position',
+      [inv],
+    );
+    const l1 = invLines.find((l) => l.sales_order_line_id === o1.line)!;
+    const l2 = invLines.find((l) => l.sales_order_line_id === o2.line)!;
+
+    // Credit 1 WITH return on order 1, and 1 WITHOUT return on order 2, in the same credit note
+    const cn = await val<string>(c.as('office'), 'SELECT app.create_credit_note($1, $2::jsonb, NULL)::text AS v', [
+      inv,
+      JSON.stringify([
+        { invoice_line_id: l1.id, qty: 1, return_to: 'stock' },
+        { invoice_line_id: l2.id, qty: 1 },
+      ]),
+    ]);
+    await t.asUser(c.as('office'), (q) => q('SELECT app.post_credit_note($1)', [cn]));
+
+    expect(await figures(o1.line)).toEqual({ delivered: '2.000', invoiced: '2.000', basis: '2.000', to_invoice: '0.000' });
+    expect(await figures(o2.line)).toEqual({ delivered: '4.000', invoiced: '3.000', basis: '4.000', to_invoice: '1.000' });
+  });
+
+  it('extra D3 (3): bon de retour + credit note with return on the same line never drops delivered below 0 and keeps over_credit / over_delivered ceilings', async () => {
+    await setPolicy('delivery');
+    const o = await createOrder(3);
+    const dn = await deliver(o, 3);
+
+    // Bon de retour for 1 unit (before invoicing; returning an already-invoiced delivery raises return_invoiced)
+    const dnl = (await admin<{ id: string }>('SELECT id::text FROM delivery_note_lines WHERE delivery_note_id = $1', [dn]))[0]!.id;
+    const ret = await val<string>(c.as('ventes'), `SELECT app.create_delivery_return($1, $2::jsonb, 'abime')::text AS v`, [
+      dn,
+      JSON.stringify([{ delivery_note_line_id: dnl, qty: 1, return_to: 'stock' }]),
+    ]);
+    await t.asUser(c.as('ventes'), (q) => q('SELECT app.post_delivery_return($1)', [ret]));
+    expect(await figures(o.line)).toEqual({ delivered: '2.000', invoiced: '0.000', basis: '2.000', to_invoice: '2.000' });
+
+    // Invoice the remaining 2 units (trying to invoice 3 hits over_invoiced)
+    await expect(invoiceOrder(o, 3, false)).rejects.toThrow('over_invoiced');
+    const inv = await invoiceOrder(o, 2);
+    expect(await figures(o.line)).toEqual({ delivered: '2.000', invoiced: '2.000', basis: '2.000', to_invoice: '0.000' });
+
+    // Over-credit ceiling: BR (1) + CN return (3) > delivered (3) -> over_credit
+    await expect(credit(inv, 3, 'stock', false)).rejects.toThrow('over_credit');
+
+    // Credit all 2 invoiced units with return -> BR (1) + CN return (2) = 3 -> delivered = 0 (never negative)
+    await credit(inv, 2, 'stock', true);
+    expect(await figures(o.line)).toEqual({ delivered: '0.000', invoiced: '0.000', basis: '0.000', to_invoice: '0.000' });
+
+    // Over-credit ceiling: no invoiced qty left -> over_credit
+    await expect(credit(inv, 1, 'stock', false)).rejects.toThrow('over_credit');
+    // Over-delivery ceiling still holds (gross delivered 3 == ordered 3 -> posting 1 more fails over_delivered)
+    await expect(deliver(o, 1)).rejects.toThrow('over_delivered');
+    // Over-invoice ceiling still holds (basis 0, invoiced 0 -> to_invoice 0)
+    await expect(invoiceOrder(o, 1, false)).rejects.toThrow('over_invoiced');
+  });
 });
 
 describe('D4 / 0781: app.vat_settled_opening_range', () => {

@@ -19,6 +19,7 @@ import { INVOICE_PATH, listWith, NEEDS, ORDER_PATH, PROJECT_LIST_PATH, QUOTE_PAT
 export type Customer = NonNullable<OpOutput<typeof customersGet>>;
 
 export interface CustomerDraft {
+  isNew?: boolean;
   kind: 'company' | 'individual';
   name: string;
   legalName: string;
@@ -37,6 +38,7 @@ const NO_ID = '00000000-0000-4000-8000-000000000000';
 
 function toDraft(rec: Customer | null): CustomerDraft {
   return {
+    isNew: rec === null,
     kind: rec && !rec.isCompany ? 'individual' : 'company',
     name: rec?.name ?? '',
     legalName: rec?.legalName ?? '',
@@ -127,14 +129,14 @@ export function customerSmartButtons(r: Customer): SmartButton[] {
 const text = (s: string): string | null => (s.trim() === '' ? null : s.trim());
 const days = (s: string): number | null => (s.trim() === '' ? null : Number(s.trim()));
 
-/** Only the keys that changed (customers.update: an absent key = unchanged; a legal change opens a check; D5: company legalName defaults to name). */
+/** Only the keys that changed (customers.update: an absent key = unchanged; a legal change opens a check). */
 export function changedFields(d: CustomerDraft, rec: Customer) {
   const before = toDraft(rec);
   const out: Record<string, string | number | boolean | null> = {};
   if (d.name.trim() !== before.name) out.name = d.name.trim();
   if (d.kind !== before.kind) out.isCompany = d.kind === 'company';
   for (const k of [...LEGAL, 'phone'] as const) {
-    const next = k === 'legalName' && d.kind === 'company' ? (text(d.legalName) ?? text(d.name)) : text(d[k]);
+    const next = text(d[k]);
     if ((next ?? '') !== (text(before[k]) ?? '')) out[k] = next;
   }
   if (d.paymentTermsDays.trim() !== before.paymentTermsDays) out.paymentTermsDays = days(d.paymentTermsDays);
@@ -218,7 +220,7 @@ export const CLIENT_FORM: FormDef<Customer, CustomerDraft> = {
     get: (d) => d.kind,
     set: (d, v) => {
       const kind = v === 'individual' ? 'individual' : 'company';
-      const fillLegal = kind === 'company' && d.legalName.trim() === '' && d.name.trim() !== '';
+      const fillLegal = Boolean(d.isNew) && kind === 'company' && d.legalName.trim() === '' && d.name.trim() !== '';
       return { ...d, kind, ...(fillLegal ? { legalName: d.name.trim() } : {}) };
     },
     useOptions: kindOptions,
@@ -232,7 +234,7 @@ export const CLIENT_FORM: FormDef<Customer, CustomerDraft> = {
     get: (d) => d.name,
     set: (d, v) => {
       const name = String(v);
-      const syncLegal = d.kind === 'company' && (d.legalName.trim() === '' || d.legalName === d.name);
+      const syncLegal = Boolean(d.isNew) && d.kind === 'company' && (d.legalName.trim() === '' || d.legalName === d.name);
       return { ...d, name, ...(syncLegal ? { legalName: name } : {}) };
     },
   },
