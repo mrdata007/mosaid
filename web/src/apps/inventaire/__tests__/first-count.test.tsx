@@ -283,8 +283,8 @@ describe('Block C count sheets (C1 & C6)', () => {
     // Go back and try overlapping zone (search "Charnière" overlaps Quincaillerie)
     await r.router.navigate('/a/inventaire/ajustements/new');
     await r.user.selectOptions(await screen.findByRole('combobox', { name: 'Emplacement' }), 'Dépôt principal');
-    await r.user.selectOptions(screen.getByRole('combobox', { name: 'Articles' }), 'Une zone');
-    await r.user.type(screen.getByRole('textbox', { name: 'Nom ou référence contient' }), 'Charnière');
+    await r.user.selectOptions(await screen.findByRole('combobox', { name: 'Articles' }), 'Une zone');
+    await r.user.type(await screen.findByRole('textbox', { name: 'Nom ou référence contient' }), 'Charnière');
     await r.user.click(screen.getByRole('button', { name: 'Enregistrer' }));
     expect(await screen.findByText(/déjà dans le comptage en cours \(Quincaillerie\)/)).toBeInTheDocument();
     // Switch to disjoint zone "Bois" -> succeeds!
