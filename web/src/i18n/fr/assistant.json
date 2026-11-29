@@ -1,0 +1,59 @@
+{
+  "title": "Mosaid",
+  "close": "Fermer l'assistant",
+  "swapSide": "Déplacer de l'autre côté",
+  "modesLabel": "Comment parler à Mosaid",
+  "talk": "Parler",
+  "write": "Écrire",
+  "file": "Fichier",
+  "comingSoon": "Bientôt disponible pour votre société",
+  "noFileRight": "Vous n'avez pas le droit d'envoyer des fichiers.",
+  "budgetReached": "Budget IA du mois atteint.",
+  "welcome": "Posez une question, parlez à Mosaid ou envoyez une photo ou un PDF.",
+  "threadLabel": "Conversation avec Mosaid",
+  "inputPlaceholder": "Écrivez votre question…",
+  "inputLabel": "Message à Mosaid",
+  "send": "Envoyer",
+  "thinking": "Mosaid réfléchit…",
+  "voice": {
+    "turnDone": "Échange vocal terminé.",
+    "ended": "Conversation vocale terminée."
+  },
+  "fileMsg": {
+    "sent": "Fichier envoyé : {{name}}",
+    "uploading": "Envoi de {{name}}…",
+    "received": "Reçu",
+    "reading": "En lecture…",
+    "readerOff": "Reçu dans la Boîte de réception. Un membre de l'équipe le traitera.",
+    "readLabel": "Lu :",
+    "draftReady": "Brouillon prêt — Ouvrir",
+    "open": "Ouvrir",
+    "openInbox": "Ouvrir dans la Boîte de réception",
+    "needsCheck": "À vérifier dans la Boîte de réception",
+    "failed": "Lecture impossible. Vérifiez dans la Boîte de réception.",
+    "done": "Traité dans la Boîte de réception.",
+    "rejected": "Document rejeté.",
+    "uploadError": "L'envoi du fichier a échoué. Réessayez.",
+    "invalidFile": "Seules les photos (JPEG, PNG, WebP) et les PDF sont acceptés.",
+    "tooLarge": "Fichier trop lourd (5 Mo au plus).",
+    "class": {
+      "supplier_invoice": "facture fournisseur",
+      "delivery_slip": "bon de livraison",
+      "payment_proof": "justificatif de paiement",
+      "customer_order": "commande client",
+      "other": "document",
+      "unreadable": "document illisible"
+    }
+  },
+  "error": {
+    "text_chat_off": "Bientôt disponible pour votre société",
+    "forbidden_role": "Bientôt disponible pour votre société",
+    "ai_budget_exceeded": "Budget IA du mois atteint.",
+    "rate_limited": "Trop de questions en peu de temps. Réessayez dans une minute.",
+    "ai_busy": "Mosaid répond déjà à une autre question. Réessayez dans un instant.",
+    "account_read_only": "Votre compte est en lecture seule.",
+    "account_blocked": "Votre compte est bloqué.",
+    "no_session": "Votre session a pris fin. Reconnectez-vous.",
+    "generic": "Mosaid n'a pas pu répondre. Réessayez."
+  }
+}

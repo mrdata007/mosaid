@@ -261,6 +261,8 @@ export const DB_CODES = [
   'voice_chat_off',
   'voice_chat_busy',
   'voice_minutes_reached',
+  // 0850 Mosaid IA text chat: server flag or company switch is off.
+  'text_chat_off',
   // sage-task-1
   'parameter_missing',
   'rate_unverified',

@@ -1,0 +1,123 @@
+// 0850: Mosaid IA text chat database tests (switch, grants, worst case, immutable tool guard,
+// tool limits, turn limits, budget reserve).
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { createHash } from 'node:crypto';
+import { seedCompany, type SeededCompany } from '../src/seed.js';
+import { createTestDb, type TestDb, type UserCtx } from '../src/testing.js';
+
+const MODEL = 'gemini-4-neon';
+const CONV = '00000000-0000-4000-8000-000000000901';
+const sha = (s: string) => createHash('sha256').update(s, 'utf8').digest('hex');
+
+let t: TestDb;
+let A: SeededCompany;
+let tokenHash = '';
+
+const owner = (): UserCtx => ({ companyId: A.companyId, userId: A.userIds.owner, deviceId: A.deviceId });
+const role = (r: keyof SeededCompany['userIds']): UserCtx => ({ companyId: A.companyId, userId: A.userIds[r] });
+
+beforeAll(async () => {
+  t = await createTestDb();
+  A = await seedCompany(t, 'Atlas Text');
+  tokenHash = sha('text-chat-db-test-token');
+  await t.asAdmin(async (q) => {
+    await q(`INSERT INTO auth.credentials (user_id, pin_hash, pin_salt, pin_set_at) VALUES ($1, 'scrypt$h', 's', now()) ON CONFLICT DO NOTHING`, [A.userIds.owner]);
+    await q(`INSERT INTO auth.device_secrets (device_id, secret_hash, is_shop) VALUES ($1, $2, false) ON CONFLICT DO NOTHING`, [A.deviceId, sha('device-secret-text-chat')]);
+    await q(
+      `INSERT INTO auth.sessions (token_hash, user_id, company_id, device_id, expires_at, pin_verified_at)
+       VALUES ($1, $2, $3, $4, now() + interval '1 hour', now())`,
+      [tokenHash, A.userIds.owner, A.companyId, A.deviceId],
+    );
+  });
+}, 600_000);
+
+afterAll(async () => {
+  await t?.db.close();
+});
+
+describe('0850 text chat SQL', () => {
+  it('computes worst case for text_chat and grants callable functions to app_user only', async () => {
+    const worst = await t.asAdmin((q) => q<{ w: string }>(`SELECT app._ai_worst_case('text_chat', $1)::text AS w`, [MODEL]));
+    expect(Number(worst[0]!.w)).toBe(40_000 * 3 + 4_000 * 15);
+
+    const fns = await t.asAdmin((q) =>
+      q<{ name: string; app_user: boolean; pub: boolean }>(`
+        SELECT p.proname AS name, has_function_privilege('app_user', p.oid, 'EXECUTE') AS app_user,
+               EXISTS (SELECT 1 FROM aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) a WHERE a.grantee = 0) AS pub
+          FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+         WHERE n.nspname = 'app' AND p.proname IN ('set_company_text_chat', 'text_chat_status', 'text_chat_begin', 'text_chat_finish')
+         ORDER BY 1`),
+    );
+    expect(fns.map((f) => [f.name, f.app_user, f.pub])).toEqual([
+      ['set_company_text_chat', true, false],
+      ['text_chat_begin', true, false],
+      ['text_chat_finish', true, false],
+      ['text_chat_status', true, false],
+    ]);
+  });
+
+  it('enforces switch, owner/admin role, budget reserve, and books ai_usage rows', async () => {
+    await expect(t.asUser(role('finance'), (q) => q(`SELECT app.set_company_text_chat(true, '2026-11-28')`))).rejects.toThrow(/forbidden_role/);
+    await expect(t.asUser(owner(), (q) => q(`SELECT * FROM app.text_chat_begin($1, 8, 300)`, [MODEL]))).rejects.toThrow(/text_chat_off/);
+
+    await t.asUser(owner(), (q) => q(`SELECT app.set_company_text_chat(true, '2026-11-28')`));
+    const st = (await t.asUser(owner(), (q) => q<{ enabled: boolean; allowed: boolean; budget_blocked: boolean }>(`SELECT * FROM app.text_chat_status($1)`, [MODEL])))[0]!;
+    expect(st).toEqual({ enabled: true, allowed: true, budget_blocked: false });
+
+    const financeSt = (await t.asUser(role('finance'), (q) => q<{ enabled: boolean; allowed: boolean }>(`SELECT enabled, allowed FROM app.text_chat_status($1)`, [MODEL])))[0]!;
+    expect(financeSt).toEqual({ enabled: true, allowed: false });
+
+    const beg = (await t.asUser(owner(), (q) => q<{ company_id: string; limited: string | null }>(`SELECT * FROM app.text_chat_begin($1, 8, 300)`, [MODEL])))[0]!;
+    expect(beg).toEqual({ company_id: A.companyId, limited: null });
+
+    const fin = (await t.asUser(owner(), (q) => q<{ c: string }>(`SELECT app.text_chat_finish($1, 1000, 200, 'ok')::text AS c`, [MODEL])))[0]!;
+    expect(Number(fin.c)).toBe(1000 * 3 + 200 * 15);
+  });
+
+  it('audits text tools in ai_tool_calls, freezes text_conversation_id, and enforces per-minute limit', async () => {
+    const fp = sha('args');
+    const first = (
+      await t.asAdmin((q) =>
+        q<{ call_id: string; limited: string | null }>(
+          `SELECT call_id::text AS call_id, limited FROM auth.text_tool_begin($1, $2::uuid, 'caisses', ARRAY['cash.registers'], $3, 2, 10, 100)`,
+          [tokenHash, CONV, fp],
+        ),
+      )
+    )[0]!;
+    expect(first.limited).toBeNull();
+
+    // Immutable guard freezes text_conversation_id
+    await expect(
+      t.asAdmin((q) =>
+        q(`UPDATE public.ai_tool_calls SET text_conversation_id = gen_random_uuid(), result = 'ok' WHERE id = $1::bigint`, [first.call_id]),
+      ),
+    ).rejects.toThrow(/immutable_row/);
+
+    const okEnd = (
+      await t.asAdmin((q) =>
+        q<{ ok: boolean }>(`SELECT auth.text_tool_end($1, $2::bigint, 'ok', ARRAY['cash.registers'], 1, 80, 12) AS ok`, [tokenHash, first.call_id]),
+      )
+    )[0]!.ok;
+    expect(okEnd).toBe(true);
+
+    // 2nd call succeeds, 3rd call hits per_minute=2 limit
+    const second = (
+      await t.asAdmin((q) =>
+        q<{ call_id: string; limited: string | null }>(
+          `SELECT call_id::text AS call_id, limited FROM auth.text_tool_begin($1, $2::uuid, 'caisses', ARRAY['cash.registers'], $3, 2, 10, 100)`,
+          [tokenHash, CONV, fp],
+        ),
+      )
+    )[0]!;
+    expect(second.limited).toBeNull();
+    const third = (
+      await t.asAdmin((q) =>
+        q<{ call_id: string | null; limited: string | null }>(
+          `SELECT call_id::text AS call_id, limited FROM auth.text_tool_begin($1, $2::uuid, 'caisses', ARRAY['cash.registers'], $3, 2, 10, 100)`,
+          [tokenHash, CONV, fp],
+        ),
+      )
+    )[0]!;
+    expect(third.limited).toBe('rate_limited');
+  });
+});

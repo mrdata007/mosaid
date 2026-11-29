@@ -48,6 +48,9 @@ import { registerDemoRequestRoute } from './public/demo-request.js';
 import { registerMailUnsubscribeRoute } from './public/mail-unsubscribe.js';
 import { fakeLiveClient, type LiveClient } from './voice-chat/live.js';
 import { registerVoiceChatRoutes, registerVoiceChatSocketPlugin, voiceChatCaps, VoiceChatHub, withVoiceChatStatus } from './voice-chat/routes.js';
+import { fakeTextChatClient, type TextChatModelClient } from './text-chat/client.js';
+import { registerTextChatRoutes, withTextChatStatus } from './text-chat/routes.js';
+import type { VoiceLimits } from './voice-chat/tools.js';
 import { withFinanceAgent } from './registry/finance.js';
 
 export interface ServerDeps {
@@ -93,6 +96,13 @@ export interface ServerDeps {
   liveClient?: LiveClient | null;
   /** Tests only: shorter voice-chat waits (ticket, first frame) and a movable clock for the bridges. */
   voiceChatTimings?: { ticketMs?: number; firstFrameMs?: number; clock?: () => number };
+  /**
+   * Mosaid IA text chat (0850): the Gemini text client. main.ts builds the real (paid) one only when
+   * TEXT_CHAT=gemini. Default: the fake when TEXT_CHAT=fake, none otherwise. Tests pass a fake.
+   */
+  textChatClient?: TextChatModelClient | null;
+  /** Tests only: override turn & tool limits for text chat. */
+  textChatLimits?: { turnLimits?: { perMinute: number; companyPerDay: number }; toolLimits?: VoiceLimits };
 }
 
 export function buildServer(deps: ServerDeps): FastifyInstance {
@@ -101,13 +111,21 @@ export function buildServer(deps: ServerDeps): FastifyInstance {
   // voice.status tells the web whether new names can be spoken (spec §6.5: no key -> speaker hidden).
   const voiceChat = config.voiceChat ?? 'off';
   const voiceCaps = voiceChatCaps(config);
-  // voice_chat.status tells the web whether this server can talk at all (VOICE_CHAT not off) and its caps.
+  const textChat = config.textChat ?? 'off';
+  const inboxReaderAvailable = (config.inboxReader ?? 'off') !== 'off';
+  // voice_chat.status & text_chat.status tell the web whether this server has them on and their flags.
   const registry = withFinanceAgent(
-    withVoiceChatStatus(withVoiceAvailable(deps.registry ?? REGISTRY, speech !== null), {
-      available: voiceChat !== 'off',
-      dayMinutes: voiceCaps.dayMinutes,
-      monthMinutes: voiceCaps.monthMinutes,
-    }),
+    withTextChatStatus(
+      withVoiceChatStatus(withVoiceAvailable(deps.registry ?? REGISTRY, speech !== null), {
+        available: voiceChat !== 'off',
+        dayMinutes: voiceCaps.dayMinutes,
+        monthMinutes: voiceCaps.monthMinutes,
+      }),
+      {
+        available: textChat !== 'off',
+        inboxReaderAvailable,
+      },
+    ),
     config.financeAgent ?? 'off',
   );
   const sessions = deps.sessions ?? dbSessions;
@@ -400,6 +418,25 @@ export function buildServer(deps: ServerDeps): FastifyInstance {
       registerVoiceChatRoutes(scope, hub);
     });
   }
+
+  // Mosaid IA text chat (0850): POST /v1/text-chat/message (when TEXT_CHAT=off, refuses with 403 text_chat_off).
+  const textClient =
+    textChat === 'off' ? null : (deps.textChatClient ?? (textChat === 'fake' ? fakeTextChatClient() : null));
+  if (textChat !== 'off' && !textClient) throw new Error('text_chat_no_client');
+  void app.register(async (scope) => {
+    registerTextChatRoutes(scope, {
+      mode: textChat,
+      pool: deps.db,
+      registry,
+      sessions,
+      now,
+      cookies,
+      webOrigins: config.webOrigins,
+      client: textClient,
+      ipMax: config.filesIpMax,
+      ...(deps.textChatLimits ?? {}),
+    });
+  });
 
   // AI connectors (MCP plan M1): only when MCP_PUBLIC_URL is set. The authorization server and /mcp
   // never read cookies; the consent routes take the browser's session cookie only.
