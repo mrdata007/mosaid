@@ -279,20 +279,24 @@ describe('Block C count sheets (C1 & C6)', () => {
     // Start zone 1: Quincaillerie
     await startArea(r, async (user) => {
       await user.selectOptions(await screen.findByRole('combobox', { name: 'Catégorie' }), 'Quincaillerie (20)');
+      // wait for the zone's item count (stock_counts.area_options) before saving, as C6 does
+      expect(await screen.findByText(/à compter dans cette zone/, {}, { timeout: 5000 })).toBeInTheDocument();
     });
     // Go back and try overlapping zone (search "Charnière" overlaps Quincaillerie)
     await r.router.navigate('/a/inventaire/ajustements/new');
     await r.user.selectOptions(await screen.findByRole('combobox', { name: 'Emplacement' }), 'Dépôt principal');
     await r.user.selectOptions(await screen.findByRole('combobox', { name: 'Articles' }), 'Une zone');
     await r.user.type(await screen.findByRole('textbox', { name: 'Nom ou référence contient' }), 'Charnière');
+    expect(await screen.findByText(/à compter dans cette zone/, {}, { timeout: 5000 })).toBeInTheDocument();
     await r.user.click(screen.getByRole('button', { name: 'Enregistrer' }));
-    expect(await screen.findByText(/déjà dans le comptage en cours \(Quincaillerie\)/)).toBeInTheDocument();
+    expect(await screen.findByText(/déjà dans le comptage en cours \(Quincaillerie\)/, {}, { timeout: 5000 })).toBeInTheDocument();
     // Switch to disjoint zone "Bois" -> succeeds!
     await r.user.clear(screen.getByRole('textbox', { name: 'Nom ou référence contient' }));
     await r.user.selectOptions(screen.getByRole('combobox', { name: 'Catégorie' }), 'Bois (30)');
+    expect(await screen.findByText('30 articles à compter dans cette zone.', {}, { timeout: 5000 })).toBeInTheDocument();
     await r.user.click(screen.getByRole('button', { name: 'Enregistrer' }));
-    await waitFor(() => expect(r.router.state.location.pathname).toMatch(/\/a\/inventaire\/ajustements\/00000000-0000-4000-8090-000000000003$/));
-  });
+    await waitFor(() => expect(r.router.state.location.pathname).toMatch(/\/a\/inventaire\/ajustements\/00000000-0000-4000-8090-000000000003$/), { timeout: 5000 });
+  }, 20_000);
 
   it('C6: hides the Catégorie dropdown in "Une zone" when the company has no categories, while name search keeps working', async () => {
     const r = renderAt('/a/inventaire/ajustements', { permissions: OWNER_STOCK, l3: { costs: true, noCategories: true } });
