@@ -23,7 +23,8 @@ export default defineConfig({
       command: 'node ../api/node_modules/tsx/dist/cli.mjs e2e/real-api/server.ts',
       url: 'http://127.0.0.1:8080/healthz',
       reuseExistingServer: false,
-      timeout: 120_000,
+      // The default in-memory database replays every product migration before it serves healthz.
+      timeout: 360_000,
       stdout: 'pipe',
     },
     {
