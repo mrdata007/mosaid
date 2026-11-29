@@ -743,4 +743,33 @@ describe('site privacy wall and CIN/CNSS masking (#94)', () => {
       rows(C.as('owner'), `SELECT * FROM app._attendance_counted($1::date, $1::date, NULL)`, [today]),
     ).rejects.toThrow(/permission denied/);
   });
+
+  it('workers_without_cnss enforces attendance.approve and date validation even when no employee lacks CNSS under nested-loop plan', async () => {
+    // Ensure company Z has zero employees with cnss_number IS NULL so a SQL-language inner join could short-circuit.
+    await admin(
+      `UPDATE employees SET cnss_number = '9900001', cnss_state = 'immatricule'
+        WHERE company_id = $1 AND cnss_number IS NULL`,
+      [Z.co.companyId],
+    );
+    const missingInZ = (
+      await admin<{ n: number }>('SELECT count(*)::int AS n FROM employees WHERE company_id = $1 AND cnss_number IS NULL', [Z.co.companyId])
+    )[0]!.n;
+    expect(missingInZ).toBe(0);
+
+    await expect(
+      t.asUser(Z.as('achats'), async (q) => {
+        await q('SET LOCAL enable_hashjoin = off');
+        await q('SET LOCAL enable_mergejoin = off');
+        return q('SELECT * FROM app.workers_without_cnss($1, $2)', [ym().y, ym().m]);
+      }),
+    ).rejects.toThrow(/forbidden_role/);
+
+    await expect(
+      t.asUser(Z.as('owner'), async (q) => {
+        await q('SET LOCAL enable_hashjoin = off');
+        await q('SET LOCAL enable_mergejoin = off');
+        return q('SELECT * FROM app.workers_without_cnss($1, $2)', [ym().y, 13]);
+      }),
+    ).rejects.toThrow(/invalid_event/);
+  });
 });
