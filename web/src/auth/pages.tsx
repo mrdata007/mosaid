@@ -4,12 +4,10 @@ import { useTranslation } from 'react-i18next';
 import { ApiFailure } from '../api/errors';
 import { AuthCard, AuthError } from './AuthCard';
 import { authErrorKey } from './messages';
-import type { AccessSheet } from './PasswordLoginPage';
 import { PIN_LENGTH, PinField } from './PinField';
 import { MAX_TRIES, useSession } from './session';
 
-const SetupPage = lazy(() => import('./SetupPage').then((m) => ({ default: m.SetupPage })));
-const PasswordLoginForm = lazy(() => import('./PasswordLoginPage').then((m) => ({ default: m.PasswordLoginForm })));
+const PasswordAccountPage = lazy(() => import('./PasswordLoginPage').then((m) => ({ default: m.PasswordAccountPage })));
 
 function RecoverLink() {
   const { t } = useTranslation('auth');
@@ -28,7 +26,6 @@ export function LoginPage() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [otherAccount, setOtherAccount] = useState(false);
-  const [sheet, setSheet] = useState<AccessSheet | null>(null);
   const wrong = useRef(0);
 
   useEffect(() => {
@@ -38,24 +35,15 @@ export function LoginPage() {
     return () => window.clearTimeout(timer);
   }, []);
 
-  if (sheet) {
-    return (
-      <Suspense fallback={<SessionLoading />}>
-        <SetupPage sheet={sheet} onRestart={() => { setSheet(null); setOtherAccount(false); }} />
-      </Suspense>
-    );
-  }
   if (otherAccount) {
     return (
-      <AuthCard title={t('noDevice.title')}>
-        <p className="mo-auth__help">{t('login.otherAccountHelp')}</p>
-        <Suspense fallback={<SessionLoading />}>
-          <PasswordLoginForm onPrepare={setSheet} />
-        </Suspense>
-        <button className="mo-auth__secondary" type="button" onClick={() => setOtherAccount(false)}>
-          {t('login.backToPin')}
-        </button>
-      </AuthCard>
+      <Suspense fallback={<SessionLoading />}>
+        <PasswordAccountPage help={t('login.otherAccountHelp')} onRestart={() => setOtherAccount(false)}>
+          <button className="mo-auth__secondary" type="button" onClick={() => setOtherAccount(false)}>
+            {t('login.backToPin')}
+          </button>
+        </PasswordAccountPage>
+      </Suspense>
     );
   }
 
@@ -240,18 +228,13 @@ export function EnrolPage() {
 
 export function NoDevicePage() {
   const { t } = useTranslation('auth');
-  const [sheet, setSheet] = useState<AccessSheet | null>(null);
-  if (sheet) return <Suspense fallback={<SessionLoading />}><SetupPage sheet={sheet} onRestart={() => setSheet(null)} /></Suspense>;
   return (
-    <AuthCard title={t('noDevice.title')}>
-      <p className="mo-auth__help">{t('noDevice.help')}</p>
-      {/* 0193: the access sheet (first connection) or the person's own password (a new computer) */}
-      <Suspense fallback={null}>
-        <PasswordLoginForm onPrepare={setSheet} />
-      </Suspense>
-      <p className="mo-auth__hint mo-auth__hint--center">{t('noDevice.linkHelp')}</p>
-      <RecoverLink />
-    </AuthCard>
+    <Suspense fallback={<SessionLoading />}>
+      <PasswordAccountPage help={t('noDevice.help')}>
+        <p className="mo-auth__hint mo-auth__hint--center">{t('noDevice.linkHelp')}</p>
+        <RecoverLink />
+      </PasswordAccountPage>
+    </Suspense>
   );
 }
 

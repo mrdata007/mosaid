@@ -26,16 +26,19 @@ export class WeakPasswordFailure extends ApiFailure {
 const SESSION_STATES = new Set(['no_device', 'needs_pin', 'signed_out', 'signed_in', 'shared', 'needs_setup']);
 const WELCOME_ROLES = new Set(['owner', 'workshop', 'other']);
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const SESSION_KEYS = new Set(['state', 'displayName', 'faceFileId', 'shared', 'welcomePending', 'welcomeRole']);
+const SESSION_KEYS = {
+  state: true, displayName: true, faceFileId: true, shared: true, isOwner: true, welcomePending: true, welcomeRole: true,
+} satisfies Record<keyof z.output<typeof WebSessionAnswerWithWelcome>, true>;
 
 function parseSessionPayload(payload: unknown): { success: true; data: z.output<typeof WebSessionAnswerWithWelcome> } | { success: false } {
   if (typeof payload !== 'object' || payload === null || Array.isArray(payload)) return { success: false };
   const r = payload as Record<string, unknown>;
-  for (const key of Object.keys(r)) if (!SESSION_KEYS.has(key)) return { success: false };
+  for (const key of Object.keys(r)) if (!Object.hasOwn(SESSION_KEYS, key)) return { success: false };
   if (typeof r.state !== 'string' || !SESSION_STATES.has(r.state)) return { success: false };
   if (r.displayName !== undefined && typeof r.displayName !== 'string') return { success: false };
   if (r.faceFileId !== undefined && (typeof r.faceFileId !== 'string' || !UUID_RE.test(r.faceFileId))) return { success: false };
   if (r.shared !== undefined && typeof r.shared !== 'boolean') return { success: false };
+  if (r.isOwner !== undefined && typeof r.isOwner !== 'boolean') return { success: false };
   if (r.welcomePending !== undefined && typeof r.welcomePending !== 'boolean') return { success: false };
   if (r.welcomeRole !== undefined && (typeof r.welcomeRole !== 'string' || !WELCOME_ROLES.has(r.welcomeRole))) return { success: false };
   return { success: true, data: r as z.output<typeof WebSessionAnswerWithWelcome> };

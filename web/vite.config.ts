@@ -36,11 +36,7 @@ const pureContractOps = {
   apply: 'build' as const,
   transform(code: string, id: string) {
     if (!/[\\/]contract[\\/]src[\\/]/.test(id)) return null;
-    let next = code;
-    if (/[\\/]contract[\\/]src[\\/]index\.ts$/.test(id)) {
-      next = next.replace(/export const ALL_OPS[\s\S]*?\);/, 'export const ALL_OPS = [];');
-    }
-    const ast = parseAst(next);
+    const ast = parseAst(code);
     const spans: Array<{ start: number; end: number }> = [];
     for (const stmt of ast.body) {
       const vd = stmt.type === 'VariableDeclaration' ? stmt : stmt.type === 'ExportNamedDeclaration' && stmt.declaration?.type === 'VariableDeclaration' ? stmt.declaration : null;
@@ -51,8 +47,9 @@ const pureContractOps = {
         }
       }
     }
-    if (spans.length === 0) return next === code ? null : { code: next, map: null };
+    if (spans.length === 0) return null;
     spans.sort((a, b) => b.start - a.start);
+    let next = code;
     for (const { start, end } of spans) {
       next = `${next.slice(0, start)}/*#__PURE__*/ (() => (${next.slice(start, end)}))()${next.slice(end)}`;
     }

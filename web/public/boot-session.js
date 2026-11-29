@@ -1,6 +1,6 @@
 (function () {
   var h = location.hash || '';
-  if (/[?#&]c=/.test('?' + h.replace(/^#/, '')) || /[?&]preview=1(?:&|$)/.test(location.search)) return;
+  if (window.__mosaidBootClaimed || /[?#&]c=/.test('?' + h.replace(/^#/, '')) || /[?&]preview=1(?:&|$)/.test(location.search)) return;
   try {
     window.__mosaidBootFetch = fetch('/v1/web/session?welcome=1', {
       method: 'GET',

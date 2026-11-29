@@ -193,6 +193,12 @@ describe('choose PIN', () => {
 });
 
 describe('login', () => {
+  it('shows staff PIN help on a remembered personal device', async () => {
+    setup({ 'GET /v1/web/session': { status: 200, body: { state: 'signed_out', displayName: 'Samir', isOwner: false } } });
+    expect(await screen.findByText('Code oublié ? Demandez au propriétaire.')).toBeVisible();
+    expect(screen.getByLabelText(/^Code PIN/)).toBeVisible();
+  });
+
   it('shows the name, the PIN field only accepts 6 digits, then signs in', async () => {
     const { user, transport } = setup({
       'GET /v1/web/session': [session('signed_out', 'Samir'), session('signed_in', 'Samir')],

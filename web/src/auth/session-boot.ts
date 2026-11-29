@@ -6,6 +6,7 @@ import { showStubs } from '../views/replica';
 declare global {
   interface Window {
     __mosaidBootFetch?: Promise<Response>;
+    __mosaidBootClaimed?: boolean;
   }
 }
 
@@ -25,7 +26,10 @@ async function toAnswer(res: Response): Promise<Answer> {
 }
 
 function takeBootFetch(): Promise<Response> | null {
-  if (typeof window === 'undefined' || import.meta.env.VITE_API_BASE || showStubs()) return null;
+  if (typeof window === 'undefined') return null;
+  // The async bootstrap script can arrive after the app has started its own welcome request.
+  window.__mosaidBootClaimed = true;
+  if (import.meta.env.VITE_API_BASE || showStubs()) return null;
   const p = window.__mosaidBootFetch ?? null;
   delete window.__mosaidBootFetch;
   return p;

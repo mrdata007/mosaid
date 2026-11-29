@@ -1,6 +1,6 @@
 // PIN again before an operation that asks for it (posting, payments, people changes): opened by the API
 // client on 401 pin_required; resolves the waiting call with true (retry once) or false (cancelled).
-import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
+import { useLayoutEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ApiFailure } from '../api/errors';
 import { AuthError } from './AuthCard';
@@ -18,7 +18,7 @@ export function StepUpDialog() {
   const input = useRef<HTMLInputElement>(null);
   const before = useRef<Element | null>(null);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     before.current = document.activeElement;
     input.current?.focus();
     return () => {

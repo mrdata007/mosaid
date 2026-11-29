@@ -290,6 +290,8 @@ async function measureScreen(browser, screen, cookies, serverTimings) {
     await context.addCookies(cookieList);
 
     const page = await context.newPage();
+    const pageErrors = [];
+    page.on('pageerror', (error) => pageErrors.push(error.message));
     const cdp = await context.newCDPSession(page);
     await cdp.send('Network.enable');
     await cdp.send('Network.setCacheDisabled', { cacheDisabled: true });
@@ -339,7 +341,12 @@ async function measureScreen(browser, screen, cookies, serverTimings) {
 
     const t0 = performance.now();
     await page.goto(`${WEB_ORIGIN}${screen.path}`, { waitUntil: 'domcontentloaded' });
-    await screen.waitReady(page);
+    try {
+      await screen.waitReady(page);
+    } catch (error) {
+      const headings = await page.locator('h1, [role="alert"]').allTextContents();
+      throw new Error(`${screen.label} failed to render. Headings: ${headings.join(' | ')}. Browser errors: ${pageErrors.join(' | ')}`, { cause: error });
+    }
     const totalMs = Math.round(performance.now() - t0);
     done = true;
 
