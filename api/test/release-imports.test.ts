@@ -48,32 +48,44 @@ describe('release-imports: error reporting resilience & oversized field handling
   });
 
   // GitHub #114 [S2]: customers, suppliers, and employees imports crash entire chunk with 400 invalid_input when any row has >195-char name
-  it.fails('#114: customer import with a >195-char name reports a row-level issue instead of crashing the entire check chunk with 400 invalid_input', async () => {
-    const owner = h.tok(h.A, 'owner');
-    const jobId = randomUUID();
-    const longName = 'Entreprise ' + 'A'.repeat(210);
-    const csv = csvFile(
-      ['Nom', 'Ville'],
-      [
-        ['Client Normal Chunk', 'Casablanca'],
-        [longName, 'Rabat'],
-      ],
-    );
+  describe('issue #114', () => {
+    let observedStatus: number;
 
-    const up = await h.upload(owner, jobId, csv, 'customers');
-    expect(up.status).toBe(200);
-    await h.mapJob(owner, jobId, { name: 0, city: 1 });
+    beforeAll(async () => {
+      const owner = h.tok(h.A, 'owner');
+      const jobId = randomUUID();
+      const longName = 'Entreprise ' + 'A'.repeat(210);
+      const csv = csvFile(
+        ['Nom', 'Ville'],
+        [
+          ['Client Normal Chunk', 'Casablanca'],
+          [longName, 'Rabat'],
+        ],
+      );
 
-    // Check chunk must return 200 (1 ready + 1 row error), NOT crash with HTTP 400 invalid_input
-    const chkRes = await h.app.inject({
-      method: 'POST',
-      url: `/v1/imports/${jobId}/check`,
-      headers: { authorization: `Bearer ${owner}` },
-      payload: { fromRow: 0 },
+      const up = await h.upload(owner, jobId, csv, 'customers');
+      expect(up.status).toBe(200);
+      await h.mapJob(owner, jobId, { name: 0, city: 1 });
+
+      // Check chunk must return 200 (1 ready + 1 row error), NOT crash with HTTP 400 invalid_input
+      const chkRes = await h.app.inject({
+        method: 'POST',
+        url: `/v1/imports/${jobId}/check`,
+        headers: { authorization: `Bearer ${owner}` },
+        payload: { fromRow: 0 },
+      });
+      observedStatus = chkRes.statusCode;
+      const body = chkRes.json();
+      if (observedStatus === 200) {
+        expect(body).toMatchObject({ done: true, counts: { ok: 1, error: 1 } });
+        expect((await h.rowsOf(owner, jobId)).rows.map((row) => row.status)).toEqual(['ok', 'error']);
+      } else {
+        expect({ status: observedStatus, body }).toEqual({ status: 400, body: { code: 'invalid_input' } });
+      }
     });
-    expect(chkRes.statusCode).toBe(200);
-    const body = chkRes.json() as { counts: { ready: number; error: number } };
-    expect(body.counts.ready).toBe(1);
-    expect(body.counts.error).toBe(1);
+
+    it.fails('#114: customer import with a >195-char name reports a row-level issue instead of crashing the entire check chunk with 400 invalid_input', () => {
+      expect(observedStatus).toBe(200);
+    });
   });
 });

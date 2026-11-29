@@ -271,51 +271,65 @@ describe('release-stock: lots/FEFO, concurrent zone counts, and HT/TTC valuation
 
 describe('release-stock: open release-bar bugs (strict assertions)', () => {
   // GitHub #98 [S3]: app.scrap_stock_once (0755) omits can_see_stock_location before _fefo_pick, leaking hidden site store stock levels
-  it.fails('#98: stock.scrap on a hidden building-site store rejects immediately with invalid_movement/not_found instead of insufficient_stock oracle', async () => {
-    const owner = tok(HT, 'owner');
-    const { id: hiddenSite } = await data<{ id: string }>('chantiers.create', owner, {
-      clientEventId: randomUUID(),
-      name: 'Chantier Secret Stock',
-      siteMode: 'suivi',
-      lots: [],
-    });
-    const siteStore = (await data<{ siteLocationId: string }>('chantiers.get', owner, { projectId: hiddenSite })).siteLocationId;
+  describe('issue #98', () => {
+    let rejection: { status: number; code: string | undefined };
 
-    // Lot-tracked item with 5 units in the hidden site store
-    const { id: tracked } = await data<{ id: string }>('items.save', owner, {
-      name: 'Résine Lot Secret',
-      baseUnitId: HT.cat.piece,
-      tracksBatches: true,
-    });
-    const batchId = (
-      await t.asAdmin((q) =>
-        q<{ id: string }>(`INSERT INTO batches (company_id, item_id, batch_number, expiry_date) VALUES ($1, $2, 'LOT-SEC', '2031-01-01') RETURNING id::text AS id`, [
-          HT.co.companyId,
-          tracked,
-        ]),
-      )
-    )[0]!.id;
-    await data('stock.post', owner, { clientEventId: randomUUID(), itemId: tracked, locationId: siteStore, batchId, type: 'opening', qtyBase: 5, totalValueCentimes: 5000 });
+    beforeAll(async () => {
+      const owner = tok(HT, 'owner');
+      const { id: hiddenSite } = await data<{ id: string }>('chantiers.create', owner, {
+        clientEventId: randomUUID(),
+        name: 'Chantier Secret Stock',
+        siteMode: 'suivi',
+        lots: [],
+      });
+      const siteStore = (await data<{ siteLocationId: string }>('chantiers.get', owner, { projectId: hiddenSite })).siteLocationId;
 
-    // Site-scoped user holding stock.post + sites.view (NO sites.view_all, NOT member of hiddenSite)
-    const roleId = (await t.asUser(HT.as('owner'), (q) => q<{ id: string }>(`SELECT app.create_role('Stock site-scoped')::text AS id`)))[0]!.id;
-    await t.asUser(HT.as('owner'), (q) => q(`SELECT app.set_role_permissions($1, ARRAY['stock.post', 'sites.view'])`, [roleId]));
-    const scopedUserId = (
-      await t.asUser(HT.as('owner'), (q) =>
-        q<{ id: string }>(`SELECT app.create_member('Magasinier Chantier A', '+212600088101', $1, $2)::text AS id`, [roleId, `file:${randomUUID()}`]),
-      )
-    )[0]!.id;
+      // Lot-tracked item with 5 units in the hidden site store
+      const { id: tracked } = await data<{ id: string }>('items.save', owner, {
+        name: 'Résine Lot Secret',
+        baseUnitId: HT.cat.piece,
+        tracksBatches: true,
+      });
+      const batchId = (
+        await t.asAdmin((q) =>
+          q<{ id: string }>(`INSERT INTO batches (company_id, item_id, batch_number, expiry_date) VALUES ($1, $2, 'LOT-SEC', '2031-01-01') RETURNING id::text AS id`, [
+            HT.co.companyId,
+            tracked,
+          ]),
+        )
+      )[0]!.id;
+      await data('stock.post', owner, { clientEventId: randomUUID(), itemId: tracked, locationId: siteStore, batchId, type: 'opening', qtyBase: 5, totalValueCentimes: 5000 });
 
-    const res = await op('stock.scrap', tokUser(HT, scopedUserId), {
-      clientEventId: randomUUID(),
-      itemId: tracked,
-      fromLocationId: siteStore,
-      batchId: null,
-      qtyBase: 10,
-      reason: 'probe',
+      // Site-scoped user holding stock.post + sites.view (NO sites.view_all, NOT member of hiddenSite)
+      const roleId = (await t.asUser(HT.as('owner'), (q) => q<{ id: string }>(`SELECT app.create_role('Stock site-scoped')::text AS id`)))[0]!.id;
+      await t.asUser(HT.as('owner'), (q) => q(`SELECT app.set_role_permissions($1, ARRAY['stock.post', 'sites.view'])`, [roleId]));
+      const scopedUserId = (
+        await t.asUser(HT.as('owner'), (q) =>
+          q<{ id: string }>(`SELECT app.create_member('Magasinier Chantier A', '+212600088101', $1, $2)::text AS id`, [roleId, `file:${randomUUID()}`]),
+        )
+      )[0]!.id;
+
+      const res = await op('stock.scrap', tokUser(HT, scopedUserId), {
+        clientEventId: randomUUID(),
+        itemId: tracked,
+        fromLocationId: siteStore,
+        batchId: null,
+        qtyBase: 10,
+        reason: 'probe',
+      });
+      rejection = { status: res.status, code: res.body.code };
+      expect([
+        { status: 409, code: 'insufficient_stock' },
+        { status: 400, code: 'invalid_movement' },
+        { status: 404, code: 'not_found' },
+      ]).toContainEqual(rejection);
     });
-    // Must refuse for location visibility (invalid_movement / not_found), NEVER insufficient_stock (which leaks stock < 10)
-    expect(res.body.code).not.toBe('insufficient_stock');
-    expect(['invalid_movement', 'not_found']).toContain(res.body.code);
+
+    it.fails('#98: stock.scrap on a hidden building-site store rejects immediately with invalid_movement/not_found instead of insufficient_stock oracle', () => {
+      expect([
+        { status: 400, code: 'invalid_movement' },
+        { status: 404, code: 'not_found' },
+      ]).toContainEqual(rejection);
+    });
   });
 });

@@ -236,44 +236,53 @@ describe('release-statement-aging: Relevé client & Balance âgée matching Accu
 
 describe('release-statement-aging: open release-bar bugs (strict assertions)', () => {
   // GitHub #95 [S1]: Relevé client (app.customer_statement) ignores CGI 2026 RAS tax withholding
-  it.fails('#95: customers.statement accounts for CGI 2026 RAS tax withholding so a RAS-settled invoice closes at 0 centimes', async () => {
-    const c = await seedInvoicing(t, 'Société RAS Relevé (test wholesaler)', { live: true });
-    await t.asUser(c.as('owner'), (q) => q('SELECT app.set_company_prices_include_vat(false)'));
-    const ventes = tok(c, 'ventes');
-    const finance = tok(c, 'finance');
+  describe('issue #95', () => {
+    let observed: number;
 
-    // Invoice subject to CGI 2026 Art. 117 VAT RAS: 100 000 HT + 20 000 VAT = 120 000 TTC
-    const { id: invId } = await data<{ id: string }>('invoices.create', ventes, {
-      clientEventId: randomUUID(),
-      customerId: c.p.customer,
-      invoiceDate: today,
-      lines: [{ description: 'Travaux RAS 2026', qty: 1, unitPriceCentimes: 100000, vatRateBp: 2000 }],
+    beforeAll(async () => {
+      const c = await seedInvoicing(t, 'Société RAS Relevé (test wholesaler)', { live: true });
+      await t.asUser(c.as('owner'), (q) => q('SELECT app.set_company_prices_include_vat(false)'));
+      const ventes = tok(c, 'ventes');
+      const finance = tok(c, 'finance');
+
+      // Invoice subject to CGI 2026 Art. 117 VAT RAS: 100 000 HT + 20 000 VAT = 120 000 TTC
+      const { id: invId } = await data<{ id: string }>('invoices.create', ventes, {
+        clientEventId: randomUUID(),
+        customerId: c.p.customer,
+        invoiceDate: today,
+        lines: [{ description: 'Travaux RAS 2026', qty: 1, unitPriceCentimes: 100000, vatRateBp: 2000 }],
+      });
+      await data('fiscal.set_sale_operation', ventes, { id: invId, operation: 'EQUIPMENT_WORKS' });
+      const { checkId } = await data<{ checkId: string }>('invoices.request_check', ventes, { invoiceId: invId });
+      await data('checks.decide', tok(c, 'checker'), { checkId, approve: true });
+      await data('invoices.post', ventes, { invoiceId: invId });
+
+      // Customer pays 100 000 net + 20 000 RAS withheld (gross 120 000) -> invoice is fully settled!
+      await data('payments.record', finance, {
+        clientEventId: randomUUID(),
+        customerId: c.p.customer,
+        method: 'transfer',
+        amountCentimes: 100000,
+        paidOn: today,
+        allocations: [{ documentId: invId, amountCentimes: 100000, fiscal: { grossCentimes: 120000, certificateRef: 'ATT-RAS-2026-01' } }],
+      });
+
+      // Invoice & aging agree customer owes 0
+      expect(await data('invoices.get', finance, { invoiceId: invId })).toMatchObject({ openCentimes: 0, paymentState: 'paid' });
+      expect(await data('receivables.aging', finance, { asOf: today })).toEqual([]);
+
+      // Relevé client MUST also close at 0 (not 20 000 overstated!)
+      const st = await data<{ closingCentimes: number }>('customers.statement', finance, {
+        customerId: c.p.customer,
+        from: today,
+        to: today,
+      });
+      observed = st.closingCentimes;
+      expect([20_000, 0]).toContain(observed);
     });
-    await data('fiscal.set_sale_operation', ventes, { id: invId, operation: 'EQUIPMENT_WORKS' });
-    const { checkId } = await data<{ checkId: string }>('invoices.request_check', ventes, { invoiceId: invId });
-    await data('checks.decide', tok(c, 'checker'), { checkId, approve: true });
-    await data('invoices.post', ventes, { invoiceId: invId });
 
-    // Customer pays 100 000 net + 20 000 RAS withheld (gross 120 000) -> invoice is fully settled!
-    await data('payments.record', finance, {
-      clientEventId: randomUUID(),
-      customerId: c.p.customer,
-      method: 'transfer',
-      amountCentimes: 100000,
-      paidOn: today,
-      allocations: [{ documentId: invId, amountCentimes: 100000, fiscal: { grossCentimes: 120000, certificateRef: 'ATT-RAS-2026-01' } }],
+    it.fails('#95: customers.statement accounts for CGI 2026 RAS tax withholding so a RAS-settled invoice closes at 0 centimes', () => {
+      expect(observed).toBe(0);
     });
-
-    // Invoice & aging agree customer owes 0
-    expect(await data('invoices.get', finance, { invoiceId: invId })).toMatchObject({ openCentimes: 0, paymentState: 'paid' });
-    expect(await data('receivables.aging', finance, { asOf: today })).toEqual([]);
-
-    // Relevé client MUST also close at 0 (not 20 000 overstated!)
-    const st = await data<{ closingCentimes: number }>('customers.statement', finance, {
-      customerId: c.p.customer,
-      from: today,
-      to: today,
-    });
-    expect(st.closingCentimes).toBe(0);
   });
 });

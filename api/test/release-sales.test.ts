@@ -367,60 +367,84 @@ describe('release-sales: delivery returns and discount limits', () => {
   });
 
   // GitHub #100 [S1]: Discount limit bypass in app._check_line_limit after per-line rounding (0716)
-  it.fails('#100: blocks unauthorized discount on low-unit-price catalog items when caller max_discount_bp is 0', async () => {
-    const owner = tok(L, 'owner');
-    const ventes = tok(L, 'ventes');
-    const { id: cheapItem } = await data<{ id: string }>('items.save', owner, {
-      name: 'Rondelle 4mm (test)',
-      baseUnitId: L.cat.piece,
-      salePriceCentimes: 10,
-      saleVatRateBp: 2000,
+  describe('issue #100', () => {
+    let response: Awaited<ReturnType<typeof op>>;
+
+    beforeAll(async () => {
+      const owner = tok(L, 'owner');
+      const ventes = tok(L, 'ventes');
+      const { id: cheapItem } = await data<{ id: string }>('items.save', owner, {
+        name: 'Rondelle 4mm (test)',
+        baseUnitId: L.cat.piece,
+        salePriceCentimes: 10,
+        saleVatRateBp: 2000,
+      });
+      await data('discount_limits.set', owner, { roleId: L.co.roleIds.ventes, maxDiscountBp: 0 });
+      // Caller asks for 40% discount (discountBp = 4000) while sending rounded unitPriceCentimes = 10 or 6
+      const res = await op('quotes.create', ventes, {
+        customerId: L.p.customer,
+        lines: [
+          {
+            itemId: cheapItem,
+            qty: 1000,
+            unitPriceCentimes: 10,
+            listPriceCentimes: 10,
+            discountBp: 4000,
+            priceSource: 'manual',
+            vatRateBp: 2000,
+          },
+        ],
+      });
+      response = res;
+      expect([
+        { status: 200, body: { data: { id: expect.any(String) } } },
+        { status: 400, body: { code: 'discount_over_limit' } },
+      ]).toContainEqual(response);
     });
-    await data('discount_limits.set', owner, { roleId: L.co.roleIds.ventes, maxDiscountBp: 0 });
-    // Caller asks for 40% discount (discountBp = 4000) while sending rounded unitPriceCentimes = 10 or 6
-    const res = await op('quotes.create', ventes, {
-      customerId: L.p.customer,
-      lines: [
-        {
-          itemId: cheapItem,
-          qty: 1000,
-          unitPriceCentimes: 10,
-          listPriceCentimes: 10,
-          discountBp: 4000,
-          priceSource: 'manual',
-          vatRateBp: 2000,
-        },
-      ],
+
+    it.fails('#100: blocks unauthorized discount on low-unit-price catalog items when caller max_discount_bp is 0', () => {
+      expect(response).toEqual({ status: 400, body: { code: 'discount_over_limit' } });
     });
-    expect(res).toMatchObject({ status: 400, body: { code: 'discount_over_limit' } });
   });
 
   // GitHub #101 [S2]: Discount limit bypass by duplicating an existing manager-approved line in app._write_quote_lines
-  it.fails('#101: blocks duplicating an existing manager-approved discounted line when caller max_discount_bp is 0', async () => {
-    const owner = tok(L, 'owner');
-    const ventes = tok(L, 'ventes');
-    await data('discount_limits.set', owner, { roleId: L.co.roleIds.ventes, maxDiscountBp: 0 });
+  describe('issue #101', () => {
+    let response: Awaited<ReturnType<typeof op>>;
 
-    // Owner creates draft quote with 1 deeply discounted line (50% off 20 000 -> 10 000)
-    const deepLine = {
-      itemId: L.cat.wood,
-      qty: 10,
-      unitPriceCentimes: 10000,
-      listPriceCentimes: 20000,
-      discountBp: 5000,
-      priceSource: 'manual' as const,
-      vatRateBp: 2000,
-    };
-    const { id: quoteId } = await data<{ id: string }>('quotes.create', owner, {
-      customerId: L.p.customer,
-      lines: [deepLine],
+    beforeAll(async () => {
+      const owner = tok(L, 'owner');
+      const ventes = tok(L, 'ventes');
+      await data('discount_limits.set', owner, { roleId: L.co.roleIds.ventes, maxDiscountBp: 0 });
+
+      // Owner creates draft quote with 1 deeply discounted line (50% off 20 000 -> 10 000)
+      const deepLine = {
+        itemId: L.cat.wood,
+        qty: 10,
+        unitPriceCentimes: 10000,
+        listPriceCentimes: 20000,
+        discountBp: 5000,
+        priceSource: 'manual' as const,
+        vatRateBp: 2000,
+      };
+      const { id: quoteId } = await data<{ id: string }>('quotes.create', owner, {
+        customerId: L.p.customer,
+        lines: [deepLine],
+      });
+
+      // Ventes (maxDiscountBp = 0) tries to duplicate that approved line twice via quotes.update
+      const res = await op('quotes.update', ventes, {
+        quoteId,
+        lines: [deepLine, deepLine],
+      });
+      response = res;
+      expect([
+        { status: 200, body: { data: { ok: true } } },
+        { status: 400, body: { code: 'discount_over_limit' } },
+      ]).toContainEqual(response);
     });
 
-    // Ventes (maxDiscountBp = 0) tries to duplicate that approved line twice via quotes.update
-    const res = await op('quotes.update', ventes, {
-      quoteId,
-      lines: [deepLine, deepLine],
+    it.fails('#101: blocks duplicating an existing manager-approved discounted line when caller max_discount_bp is 0', () => {
+      expect(response).toEqual({ status: 400, body: { code: 'discount_over_limit' } });
     });
-    expect(res).toMatchObject({ status: 400, body: { code: 'discount_over_limit' } });
   });
 });

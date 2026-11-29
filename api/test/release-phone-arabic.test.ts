@@ -2,13 +2,11 @@
 // Covers workflow catalogue gaps for:
 //   - End-to-end Arabic HTTP document lifecycle: Arabic customer & item -> quote -> order -> delivery -> invoice ->
 //     Arabic PDF (IBM Plex Sans Arabic embedded), Arabic CSV, and Arabic Dossier comptable
-//   - Inherited static checks for #122 and #121. The workflow catalogue links the rendered browser cases.
 // Synthetic Moroccan test values only.
 import { randomUUID } from 'node:crypto';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { inflateRawSync } from 'node:zlib';
 import { readSheet } from 'read-excel-file/node';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -20,7 +18,6 @@ import type { Session, SessionResolver } from '../src/executor.js';
 import { buildServer } from '../src/server.js';
 import { bearer, poolFor, testConfig } from './helpers.js';
 
-const ROOT = fileURLToPath(new URL('../..', import.meta.url));
 const AR_FONT = /\/BaseFont \/[A-Z]{6}\+IBMPlexSansArabic-Regular/;
 
 let t: TestDb;
@@ -173,20 +170,5 @@ describe('release-phone-arabic: end-to-end Arabic HTTP lifecycle, PDF, and RTL e
     expect(JSON.stringify(arInvoices)).toContain('2880'); // 2 x 1200 HT + 20% VAT = 2880 DH TTC
     const arReadme = await readSheet(accRes.rawPayload, 'اقرأني');
     expect(arReadme.length).toBeGreaterThan(5);
-  });
-});
-
-describe('release-phone-arabic: inherited static checks', () => {
-  // GitHub #122 [S3]: Phone 375px overflow on Marchés search profile grid & RTL asymmetric physical padding/margin
-  it.fails('#122: default Playwright configuration includes a 375 px viewport', () => {
-    const pwConfig = readFileSync(join(ROOT, 'web/playwright.config.ts'), 'utf8');
-    expect(pwConfig).toMatch(/width:\s*375\b/);
-  });
-
-  // GitHub #121 [S3]: i18n (Arabic): Hardcoded fr-MA/fr-FR locales and DH suffix in AR mode
-  it.fails('#121: Ventes money formatter does not hardcode fr-MA', () => {
-    const fmt = readFileSync(join(ROOT, 'web/src/apps/ventes/format.ts'), 'utf8');
-    // In AR mode, formatters must respect active language instead of hardcoding 'fr-MA' + ' DH'
-    expect(fmt).not.toMatch(/Intl\.NumberFormat\(['"]fr-MA['"]/);
   });
 });

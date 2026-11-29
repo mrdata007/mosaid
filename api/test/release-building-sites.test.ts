@@ -7,6 +7,7 @@
 //   - #112 [S2]: timesheets.list must not leak hidden chantier timesheets to built-in production role
 // Synthetic Moroccan test values only.
 import { randomUUID } from 'node:crypto';
+import { isConstructionPackCall } from '@erp/contract';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Role } from '../../db/src/seed.js';
 import { createTestDb, type TestDb } from '../../db/src/testing.js';
@@ -65,49 +66,66 @@ afterAll(async () => {
 
 describe('release-building-sites: attendance, contracts and timesheets', () => {
   // GitHub #109 [S3]: attendance.list shows stale present, halfDay, and headCount counts after attendance.day_correct
-  it.fails('#109: attendance.list updates present and headCount after attendance.day_correct marks a worker absent', async () => {
-    const owner = tok('owner');
-    const empId = (
-      await t.asUser(C.as('owner'), (q) =>
-        q<{ id: string }>(`SELECT app.save_employee($1::jsonb)::text AS id`, [
-          JSON.stringify({
-            display_name: 'Ouvrier Correction',
-            face_photo_path: `file:${randomUUID()}`,
-            worker_kind: 'journalier',
-            pay_basis: 'jour',
-            day_rate_centimes: 15000,
-          }),
-        ]),
-      )
-    )[0]!.id;
+  describe('issue #109', () => {
+    let observed: { present: number | undefined; halfDay: number | undefined; headCount: number | undefined };
 
-    const { id: siteId } = await data<{ id: string }>('chantiers.create', owner, {
-      clientEventId: randomUUID(),
-      name: 'Chantier Correction 109',
-      lots: [],
-    });
-    const { id: sheetId } = await data<{ id: string }>('attendance.sheet_save', owner, {
-      clientEventId: randomUUID(),
-      projectId: siteId,
-      workDate: today,
-      days: [{ employeeId: empId, state: 'present' }],
-    });
-    await data('attendance.sheet_sign', owner, { clientEventId: randomUUID(), sheetId });
-    await data('attendance.sheet_validate', owner, { sheetId });
+    beforeAll(async () => {
+      const owner = tok('owner');
+      const empId = (
+        await t.asUser(C.as('owner'), (q) =>
+          q<{ id: string }>(`SELECT app.save_employee($1::jsonb)::text AS id`, [
+            JSON.stringify({
+              display_name: 'Ouvrier Correction',
+              face_photo_path: `file:${randomUUID()}`,
+              worker_kind: 'journalier',
+              pay_basis: 'jour',
+              day_rate_centimes: 15000,
+            }),
+          ]),
+        )
+      )[0]!.id;
 
-    const view = await data<{ days: { id: string }[] }>('attendance.sheet_get', owner, { projectId: siteId, workDate: today });
-    const dayId = view.days[0]!.id;
-    await data('attendance.day_correct', owner, {
-      clientEventId: randomUUID(),
-      dayId,
-      state: 'absent',
-      reason: 'Erreur pointage',
+      const { id: siteId } = await data<{ id: string }>('chantiers.create', owner, {
+        clientEventId: randomUUID(),
+        name: 'Chantier Correction 109',
+        lots: [],
+      });
+      const { id: sheetId } = await data<{ id: string }>('attendance.sheet_save', owner, {
+        clientEventId: randomUUID(),
+        projectId: siteId,
+        workDate: today,
+        days: [{ employeeId: empId, state: 'present' }],
+      });
+      await data('attendance.sheet_sign', owner, { clientEventId: randomUUID(), sheetId });
+      await data('attendance.sheet_validate', owner, { sheetId });
+
+      const view = await data<{ days: { id: string }[] }>('attendance.sheet_get', owner, { projectId: siteId, workDate: today });
+      const dayId = view.days[0]!.id;
+      await data('attendance.day_correct', owner, {
+        clientEventId: randomUUID(),
+        dayId,
+        state: 'absent',
+        reason: 'Erreur pointage',
+      });
+
+      const corrected = await data<{ days: { employeeId: string; entry: string; state: string }[] }>('attendance.sheet_get', owner, {
+        projectId: siteId,
+        workDate: today,
+      });
+      expect(corrected.days).toContainEqual(expect.objectContaining({ employeeId: empId, entry: 'correction', state: 'absent' }));
+      const listed = await data<{ id: string; present: number; halfDay: number; headCount: number }[]>('attendance.list', owner, { projectId: siteId });
+      const row = listed.find((s) => s.id === sheetId);
+      expect(row).toBeDefined();
+      observed = { present: row?.present, halfDay: row?.halfDay, headCount: row?.headCount };
+      expect([
+        { present: 1, halfDay: 0, headCount: 1 },
+        { present: 0, halfDay: 0, headCount: 0 },
+      ]).toContainEqual(observed);
     });
 
-    const listed = await data<{ id: string; present: number; headCount: number }[]>('attendance.list', owner, { projectId: siteId });
-    const row = listed.find((s) => s.id === sheetId)!;
-    expect(row.present).toBe(0);
-    expect(row.headCount).toBe(0);
+    it.fails('#109: attendance.list updates present and headCount after attendance.day_correct marks a worker absent', () => {
+      expect(observed).toEqual({ present: 0, halfDay: 0, headCount: 0 });
+    });
   });
 
   // GitHub #94 [S1]: Pointage attendance.month / without_cnss / export bypass site privacy wall and leak CIN/CNSS without employees.view
@@ -169,114 +187,158 @@ describe('release-building-sites: attendance, contracts and timesheets', () => {
   });
 
   // GitHub #103 [S2]: contracts.dossier loses released retenue de garantie from both retenueHeldCentimes and outstandingCentimes
-  it.fails('#103: contracts.dossier keeps released retenue de garantie in billing.outstandingCentimes until paid', async () => {
-    const owner = tok('owner');
-    const checker = tok('checker');
-    const { id: K } = await data<{ id: string }>('contracts.create', owner, {
-      clientEventId: randomUUID(),
-      number: 'M-RET-103',
-      object: 'Lot retenue garantie',
-      nature: 'travaux',
-      clientKind: 'public',
-      customerId: C.p.customer,
-      approvalNotifiedOn: '2026-01-05',
-      executionDays: 90,
-      lines: [{ kind: 'prix', priceNo: '1', designation: 'Gros oeuvre', unit: 'm3', quantity: 100, unitPriceCentimes: 10000, vatRateBp: 2000 }],
-    });
-    const { checkId: tc } = await data<{ checkId: string }>('contracts.request_terms_check', owner, { contractId: K });
-    await data('checks.decide', checker, { checkId: tc, approve: true });
-    const priceLineId = (await data<{ id: string; kind: string }[]>('contract_lines.list', owner, { contractId: K })).find((l) => l.kind === 'prix')!.id;
+  describe('issue #103', () => {
+    let observed: number;
 
-    // Décompte 1: 100 units -> 1 000 000 HT, 200 000 VAT, 1 200 000 TTC, retenue 7% cap = 84 000, net = 1 116 000
-    const { id: D1 } = await data<{ id: string }>('decomptes.create', owner, { clientEventId: randomUUID(), contractId: K, periodTo: '2026-02-28' });
-    await data('decomptes.save', owner, { decompteId: D1, lines: [{ priceLineId, qtyCumOurs: 100 }] });
-    await data('decomptes.propose', owner, { decompteId: D1 });
-    await data('decomptes.record_approved', owner, { decompteId: D1, approvedOn: '2026-03-01', buyerNetCumCentimes: 1_116_000 });
-    const { checkId: dc } = await data<{ checkId: string }>('decomptes.request_check', owner, { decompteId: D1 });
-    await data('checks.decide', checker, { checkId: dc, approve: true });
-    const { invoiceId } = await data<{ invoiceId: string }>('decomptes.create_invoice', owner, {
-      clientEventId: randomUUID(),
-      decompteId: D1,
-      invoiceDate: '2026-03-05',
-    });
-    const { checkId: ic } = await data<{ checkId: string }>('invoices.request_check', owner, { invoiceId });
-    await data('checks.decide', checker, { checkId: ic, approve: true });
-    await data('invoices.post', owner, { invoiceId });
+    beforeAll(async () => {
+      const owner = tok('owner');
+      const checker = tok('checker');
+      const { id: K } = await data<{ id: string }>('contracts.create', owner, {
+        clientEventId: randomUUID(),
+        number: 'M-RET-103',
+        object: 'Lot retenue garantie',
+        nature: 'travaux',
+        clientKind: 'public',
+        customerId: C.p.customer,
+        approvalNotifiedOn: '2026-01-05',
+        executionDays: 90,
+        lines: [{ kind: 'prix', priceNo: '1', designation: 'Gros oeuvre', unit: 'm3', quantity: 100, unitPriceCentimes: 10000, vatRateBp: 2000 }],
+      });
+      const { checkId: tc } = await data<{ checkId: string }>('contracts.request_terms_check', owner, { contractId: K });
+      await data('checks.decide', checker, { checkId: tc, approve: true });
+      const priceLineId = (await data<{ id: string; kind: string }[]>('contract_lines.list', owner, { contractId: K })).find((l) => l.kind === 'prix')!.id;
 
-    // Customer pays the net (1 116 000); 84 000 remains held as retenue de garantie
-    await data('payments.record', owner, {
-      clientEventId: randomUUID(),
-      customerId: C.p.customer,
-      method: 'transfer',
-      amountCentimes: 1_116_000,
-      paidOn: '2026-03-10',
-      allocations: [{ documentId: invoiceId, amountCentimes: 1_116_000 }],
+      // Décompte 1: 100 units -> 1 000 000 HT, 200 000 VAT, 1 200 000 TTC, retenue 7% cap = 84 000, net = 1 116 000
+      const { id: D1 } = await data<{ id: string }>('decomptes.create', owner, { clientEventId: randomUUID(), contractId: K, periodTo: '2026-02-28' });
+      await data('decomptes.save', owner, { decompteId: D1, lines: [{ priceLineId, qtyCumOurs: 100 }] });
+      await data('decomptes.propose', owner, { decompteId: D1 });
+      await data('decomptes.record_approved', owner, { decompteId: D1, approvedOn: '2026-03-01', buyerNetCumCentimes: 1_116_000 });
+      const { checkId: dc } = await data<{ checkId: string }>('decomptes.request_check', owner, { decompteId: D1 });
+      await data('checks.decide', checker, { checkId: dc, approve: true });
+      const { invoiceId } = await data<{ invoiceId: string }>('decomptes.create_invoice', owner, {
+        clientEventId: randomUUID(),
+        decompteId: D1,
+        invoiceDate: '2026-03-05',
+      });
+      const { checkId: ic } = await data<{ checkId: string }>('invoices.request_check', owner, { invoiceId });
+      await data('checks.decide', checker, { checkId: ic, approve: true });
+      await data('invoices.post', owner, { invoiceId });
+
+      // Customer pays the net (1 116 000); 84 000 remains held as retenue de garantie
+      await data('payments.record', owner, {
+        clientEventId: randomUUID(),
+        customerId: C.p.customer,
+        method: 'transfer',
+        amountCentimes: 1_116_000,
+        paidOn: '2026-03-10',
+        allocations: [{ documentId: invoiceId, amountCentimes: 1_116_000 }],
+      });
+
+      // Release the retenue de garantie (84 000) -> now due and unpaid!
+      const holdbackId = (await data<{ rows: { id: string }[] }>('holdbacks.list', owner, { contractId: K, state: 'open' })).rows[0]!.id;
+      await data('contracts.holdback_release', owner, { clientEventId: randomUUID(), holdbackId, releasedOn: '2026-03-15' });
+
+      const dossier = await data<{ blocked: { retenueHeldCentimes: number }; billing: { outstandingCentimes: number } }>('contracts.dossier', owner, {
+        contractId: K,
+      });
+      expect(dossier.blocked.retenueHeldCentimes).toBe(0);
+      observed = dossier.billing.outstandingCentimes;
+      expect([0, 84_000]).toContain(observed);
     });
 
-    // Release the retenue de garantie (84 000) -> now due and unpaid!
-    const holdbackId = (await data<{ rows: { id: string }[] }>('holdbacks.list', owner, { contractId: K, state: 'open' })).rows[0]!.id;
-    await data('contracts.holdback_release', owner, { clientEventId: randomUUID(), holdbackId, releasedOn: '2026-03-15' });
-
-    const dossier = await data<{ blocked: { retenueHeldCentimes: number }; billing: { outstandingCentimes: number } }>('contracts.dossier', owner, {
-      contractId: K,
+    it.fails('#103: contracts.dossier keeps released retenue de garantie in billing.outstandingCentimes until paid', () => {
+      expect(observed).toBe(84_000);
     });
-    expect(dossier.blocked.retenueHeldCentimes).toBe(0);
-    // Released 84 000 MUST appear in outstandingCentimes until paid!
-    expect(dossier.billing.outstandingCentimes).toBe(84_000);
   });
 
-  // GitHub #113 [S2]: CONSTRUCTION_PACK_RECORD_TYPES omits public_contract and decompte, bypassing 403 pack_off
-  it.fails('#113: turning construction pack off blocks chatter.thread and drive.record_documents on public_contract and decompte with 403 pack_off', async () => {
-    const owner = tok('owner');
-    await data('company.set_construction_pack', owner, { on: false });
-    try {
-      for (const recordType of ['public_contract', 'decompte'] as const) {
-        expect(await op('chatter.thread', owner, { recordType, recordId: randomUUID() }), `chatter:${recordType}`).toMatchObject({
-          status: 403,
-          body: { code: 'pack_off' },
-        });
-        expect(await op('drive.record_documents', owner, { recordType, recordId: randomUUID() }), `drive:${recordType}`).toMatchObject({
-          status: 403,
-          body: { code: 'pack_off' },
-        });
+  // GitHub #113: the HTTP input schema denies these record types before the pack classifier runs.
+  describe('issue #113', () => {
+    const operations = ['chatter.thread', 'drive.record_documents'] as const;
+    const recordTypes = ['public_contract', 'decompte'] as const;
+    const calls = recordTypes.flatMap((recordType) =>
+      operations.map((operation) => ({ operation, recordType, recordId: randomUUID() })),
+    );
+
+    it('#113: HTTP denies public contract and décompte chatter and Drive reads with the construction pack off', async () => {
+      const owner = tok('owner');
+      await data('company.set_construction_pack', owner, { on: false });
+      try {
+        expect(await data('me.company', owner)).toMatchObject({ constructionPack: false });
+        for (const { operation, recordType, recordId } of calls) {
+          expect([
+            { status: 400, body: { code: 'invalid_input' } },
+            { status: 403, body: { code: 'pack_off' } },
+          ], `${operation}:${recordType}`).toContainEqual(await op(operation, owner, { recordType, recordId }));
+        }
+      } finally {
+        await data('company.set_construction_pack', owner, { on: true });
       }
-    } finally {
-      await data('company.set_construction_pack', owner, { on: true });
-    }
+    });
+
+    describe('construction-pack policy', () => {
+      const known = calls.map(({ operation, recordType }) => ({ operation, recordType, gated: false }));
+      const expected = calls.map(({ operation, recordType }) => ({ operation, recordType, gated: true }));
+      let observed: typeof expected;
+
+      beforeAll(() => {
+        observed = calls.map(({ operation, recordType, recordId }) => ({
+          operation,
+          recordType,
+          gated: isConstructionPackCall(operation, { recordType, recordId }),
+        }));
+        expect([known, expected]).toContainEqual(observed);
+      });
+
+      it.fails('#113: construction-pack policy classifies public contract and décompte chatter and Drive reads as gated', () => {
+        expect(observed).toEqual(expected);
+      });
+    });
   });
 
   // GitHub #112 [S2]: timesheet_lines_select RLS omits app.can_see_project(), leaking hidden chantier timesheets to built-in production role
-  it.fails('#112: timesheets.list hides unauthorized chantier timesheets from built-in production role', async () => {
-    const owner = tok('owner');
-    const prodRole = tok('production');
+  describe('issue #112', () => {
+    let visibleRow: { id: string; projectId: string } | undefined;
 
-    // Create a chantier where built-in production role is NOT a member (production lacks sites.view_all)
-    const { id: hiddenSite } = await data<{ id: string }>('chantiers.create', owner, {
-      clientEventId: randomUUID(),
-      name: 'Chantier Privé Timesheet 112',
-      lots: [],
+    beforeAll(async () => {
+      const owner = tok('owner');
+      const prodRole = tok('production');
+
+      // Create a chantier where built-in production role is NOT a member (production lacks sites.view_all)
+      const { id: hiddenSite } = await data<{ id: string }>('chantiers.create', owner, {
+        clientEventId: randomUUID(),
+        name: 'Chantier Privé Timesheet 112',
+        lots: [],
+      });
+      const empId = C.prod.e1;
+
+      // Owner logs a timesheet entry on the hidden chantier
+      const { id: tsId } = await data<{ id: string }>('timesheets.log', owner, {
+        clientEventId: randomUUID(),
+        employeeId: empId,
+        projectId: hiddenSite,
+        workDate: today,
+        minutes: 120,
+        note: 'Confidentiel chantier',
+      });
+
+      // Production can see the project by name. Its detailed view remains private.
+      expect(await data('projects.get', prodRole, { projectId: hiddenSite })).toMatchObject({
+        id: hiddenSite,
+        name: 'Chantier Privé Timesheet 112',
+        allocatedMinutes: null,
+        spentMinutes: 0,
+        canSeeCosts: false,
+      });
+      expect(await t.asUser(C.as('production'), (q) =>
+        q<{ visible: boolean }>('SELECT app.can_see_project($1) AS visible', [hiddenSite]),
+      )).toEqual([{ visible: false }]);
+      const tsPage = await data<{ rows: { id: string; projectId: string }[] }>('timesheets.list', prodRole, {});
+      visibleRow = tsPage.rows.find((r) => r.id === tsId);
+      if (visibleRow) expect(visibleRow).toMatchObject({ id: tsId, projectId: hiddenSite });
     });
-    const empId = (
-      await t.asUser(C.as('owner'), (q) =>
-        q<{ id: string }>(`SELECT app.save_employee($1::jsonb)::text AS id`, [
-          JSON.stringify({ display_name: 'Technicien Privé', face_photo_path: `file:${randomUUID()}`, hourly_cost_centimes: 5000 }),
-        ]),
-      )
-    )[0]!.id;
 
-    // Owner logs a timesheet entry on the hidden chantier
-    const { id: tsId } = await data<{ id: string }>('timesheets.log', owner, {
-      clientEventId: randomUUID(),
-      employeeId: empId,
-      projectId: hiddenSite,
-      workDate: today,
-      minutes: 120,
-      note: 'Confidentiel chantier',
+    it.fails('#112: timesheets.list hides unauthorized chantier timesheets from built-in production role', () => {
+      expect(visibleRow).toBeUndefined();
     });
-
-    // Built-in production role MUST NOT see hiddenSite or its timesheets
-    expect(await data('projects.get', prodRole, { projectId: hiddenSite })).toBeNull();
-    const tsPage = await data<{ rows: { id: string; projectId: string }[] }>('timesheets.list', prodRole, {});
-    expect(tsPage.rows.find((r) => r.id === tsId)).toBeUndefined();
   });
 });

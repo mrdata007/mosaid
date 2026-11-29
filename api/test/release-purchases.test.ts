@@ -301,39 +301,55 @@ describe('release-purchases: end-to-end purchasing flows', () => {
 
 describe('release-purchases: open release-bar bugs (strict assertions)', () => {
   // GitHub #96 [S2]: PO receipt status and app.po_remaining ignore supplier returns — blocking replacement receipts
-  it.fails('#96: supplier return reopens purchase_orders.remaining and receiptStatus so replacement goods can be received cleanly', async () => {
-    const achats = tok(L, 'achats');
+  describe('issue #96', () => {
+    let observed: { remaining: string | undefined; receiptStatus: string };
 
-    // Create & send PO for 60 WOOD
-    const { id: poId } = await data<{ id: string }>('purchase_orders.create', achats, {
-      clientEventId: randomUUID(),
-      supplierId: L.p.supplier,
-      lines: [{ itemId: L.cat.wood, unitId: L.cat.piece, qty: 60, lineTotalCentimes: 720000, vatCentimes: 120000 }],
+    beforeAll(async () => {
+      const achats = tok(L, 'achats');
+
+      // Create & send PO for 60 WOOD
+      const { id: poId } = await data<{ id: string }>('purchase_orders.create', achats, {
+        clientEventId: randomUUID(),
+        supplierId: L.p.supplier,
+        lines: [{ itemId: L.cat.wood, unitId: L.cat.piece, qty: 60, lineTotalCentimes: 720000, vatCentimes: 120000 }],
+      });
+      await data('purchase_orders.send', achats, { clientEventId: randomUUID(), purchaseOrderId: poId });
+      const poLineId = (await data<{ poLineId: string }[]>('purchase_orders.remaining', achats, { purchaseOrderId: poId }))[0]!.poLineId;
+
+      // Receive all 60
+      const { id: rcId } = await data<{ id: string }>('receipts.draft', achats, {
+        clientEventId: randomUUID(),
+        supplierId: L.p.supplier,
+        purchaseOrderId: poId,
+        lines: [{ itemId: L.cat.wood, unitId: L.cat.piece, qty: 60, poLineId }],
+      });
+      await data('receipts.post', achats, { clientEventId: randomUUID(), receiptId: rcId });
+      const rlId = (await t.asAdmin((q) => q<{ id: string }>('SELECT id::text FROM receipt_lines WHERE receipt_id = $1', [rcId])))[0]!.id;
+
+      // Return 10 defective units to supplier
+      const { returnId } = await data<{ returnId: string }>('supplier_returns.create', achats, {
+        clientEventId: randomUUID(),
+        receiptId: rcId,
+        lines: [{ receiptLineId: rlId, qtyBase: 10 }],
+      });
+      await data('supplier_returns.post', achats, { clientEventId: randomUUID(), returnId });
+
+      expect(await data('supplier_returns.get', achats, { returnId })).toMatchObject({
+        id: returnId, status: 'posted', receiptId: rcId,
+        lines: [{ receiptLineId: rlId, qtyBase: '10.000' }],
+      });
+      const [line] = await data<{ poLineId: string; remainingQtyBase: string }[]>('purchase_orders.remaining', achats, { purchaseOrderId: poId });
+      expect(line?.poLineId).toBe(poLineId);
+      const po = await data<{ receiptStatus: string }>('purchase_orders.get', achats, { purchaseOrderId: poId });
+      observed = { remaining: line?.remainingQtyBase, receiptStatus: po.receiptStatus };
+      expect([
+        { remaining: '0.000', receiptStatus: 'full' },
+        { remaining: '10.000', receiptStatus: 'partial' },
+      ]).toContainEqual(observed);
     });
-    await data('purchase_orders.send', achats, { clientEventId: randomUUID(), purchaseOrderId: poId });
-    const poLineId = (await data<{ poLineId: string }[]>('purchase_orders.remaining', achats, { purchaseOrderId: poId }))[0]!.poLineId;
 
-    // Receive all 60
-    const { id: rcId } = await data<{ id: string }>('receipts.draft', achats, {
-      clientEventId: randomUUID(),
-      supplierId: L.p.supplier,
-      purchaseOrderId: poId,
-      lines: [{ itemId: L.cat.wood, unitId: L.cat.piece, qty: 60, poLineId }],
+    it.fails('#96: supplier return reopens purchase_orders.remaining and receiptStatus so replacement goods can be received cleanly', () => {
+      expect(observed).toEqual({ remaining: '10.000', receiptStatus: 'partial' });
     });
-    await data('receipts.post', achats, { clientEventId: randomUUID(), receiptId: rcId });
-    const rlId = (await t.asAdmin((q) => q<{ id: string }>('SELECT id::text FROM receipt_lines WHERE receipt_id = $1', [rcId])))[0]!.id;
-
-    // Return 10 defective units to supplier
-    const { returnId } = await data<{ returnId: string }>('supplier_returns.create', achats, {
-      clientEventId: randomUUID(),
-      receiptId: rcId,
-      lines: [{ receiptLineId: rlId, qtyBase: 10 }],
-    });
-    await data('supplier_returns.post', achats, { clientEventId: randomUUID(), returnId });
-
-    // Expected: PO remaining must show 10 left to receive and receiptStatus must be 'partial' (not 'full')
-    const rem = await data<{ remainingQtyBase: string }[]>('purchase_orders.remaining', achats, { purchaseOrderId: poId });
-    expect(rem[0]!.remainingQtyBase).toBe('10.000');
-    expect(await data('purchase_orders.get', achats, { purchaseOrderId: poId })).toMatchObject({ receiptStatus: 'partial' });
   });
 });
