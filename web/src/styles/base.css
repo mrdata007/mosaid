@@ -6,10 +6,10 @@
 }
 
 html {
-  font-family: var(--o-font);
-  font-size: var(--o-font-size);
-  font-weight: var(--o-font-weight);
-  line-height: var(--o-line-height);
+  font-family: var(--o-font, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Ubuntu, "Noto Sans", sans-serif);
+  font-size: var(--o-font-size, 14px);
+  font-weight: var(--o-font-weight, 400);
+  line-height: var(--o-line-height, 1.5);
   color: var(--o-color-text);
   background: var(--o-color-page);
   -webkit-text-size-adjust: 100%;

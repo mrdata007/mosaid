@@ -13,19 +13,14 @@ import type { SelectionDialogProps } from '../../views/list/types';
 import { useOpenable } from '../links';
 import { PartnerPicker, type Partner } from '../partner-pick';
 import type { LabelKey } from '../registry';
+import { missingQty } from './reassort.math';
 import './inventaire.css';
 
 type ReorderRow = OpOutput<typeof stockReorder>[number];
 const k = (s: string) => `inventaire:reorder.${s}` as LabelKey;
 const round3 = (n: number) => Math.round(n * 1000) / 1000;
 export const NEW_PO_PATH = '/a/achats/demandes/new';
-
-/** What is missing to reach the minimum after counting open confirmed POs ("12,5"); 0 when covered. */
-export function missingQty(r: Pick<ReorderRow, 'qtyBase' | 'minQtyBase' | 'onOrderQtyBase' | 'suggestedQtyBase'>): number {
-  if (r.suggestedQtyBase !== undefined) return Math.max(round3(Number(r.suggestedQtyBase)), 0);
-  const onOrder = r.onOrderQtyBase !== undefined ? Number(r.onOrderQtyBase) : 0;
-  return Math.max(round3(Number(r.minQtyBase) - (Number(r.qtyBase) + onOrder)), 0);
-}
+export { missingQty };
 
 export interface ReorderPlan {
   supplier: Partner;

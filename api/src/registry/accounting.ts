@@ -58,35 +58,38 @@ export const ACCOUNTING_ENTRIES = [
   // posted / confirmed document of the company, today (the same figures as the list fields).
   registerOp(accountingDashboard, {
     sql: `WITH g AS (SELECT app.require_member() AS ok),
+          co AS MATERIALIZED (SELECT app.current_company_id() AS id, app.today() AS today),
+          perms AS MATERIALIZED (SELECT app.my_permissions() AS codes),
           me AS MATERIALIZED (
-            SELECT app.has_permission('sales.view') AND app.has_permission('payments.view') AS sales,
-                   app.has_permission('purchases.view') AS bills,
-                   app.has_permission('purchases.view') AND app.has_permission('supplier_payments.view') AS bill_pay,
-                   app.has_permission('cash.view') AS cash
+            SELECT ('sales.view' = ANY (perms.codes) AND 'payments.view' = ANY (perms.codes)) AS sales,
+                   ('purchases.view' = ANY (perms.codes)) AS bills,
+                   ('purchases.view' = ANY (perms.codes) AND 'supplier_payments.view' = ANY (perms.codes)) AS bill_pay,
+                   ('cash.view' = ANY (perms.codes)) AS cash
+              FROM perms
           )
           SELECT g.ok IS NULL AS checked,
                  CASE WHEN me.sales THEN (
                    SELECT json_build_object(
                             'draft', (SELECT json_build_object('count', count(*)::int, 'centimes', coalesce(sum(i.ttc_centimes), 0)::bigint)
                                         FROM public.invoices i
-                                       WHERE i.company_id = app.current_company_id() AND i.kind = 'invoice' AND i.status = 'draft'),
+                                       WHERE i.company_id = co.id AND i.kind = 'invoice' AND i.status = 'draft'),
                             -- Count and sum on the same rows (open > 0, open_centimes is already
                             -- greatest(open, 0) in 0074, so this changes no figure, it states the rule).
                             'unpaid', json_build_object('count', count(*) FILTER (WHERE o.open_centimes > 0)::int,
                                                         'centimes', coalesce(sum(o.open_centimes) FILTER (WHERE o.open_centimes > 0), 0)::bigint),
                             'overdue', json_build_object('count', count(*) FILTER (WHERE o.overdue_days > 0)::int,
                                                          'centimes', coalesce(sum(o.open_centimes) FILTER (WHERE o.overdue_days > 0), 0)::bigint))
-                     FROM app.document_open('in', NULL, app.today()) o) END AS sales,
+                     FROM app.document_open('in', NULL, co.today) o) END AS sales,
                  CASE WHEN me.bills THEN json_build_object(
                    'toValidate', (SELECT json_build_object('count', count(*)::int, 'centimes', coalesce(sum(b.total_centimes), 0)::bigint)
                                     FROM public.supplier_invoices b
-                                   WHERE b.company_id = app.current_company_id() AND b.status IN ('proposed', 'needs_check')),
+                                   WHERE b.company_id = co.id AND b.status IN ('proposed', 'needs_check')),
                    'unpaid', CASE WHEN me.bill_pay THEN bo.unpaid END,
                    'overdue', CASE WHEN me.bill_pay THEN bo.overdue END) END AS bills,
                  CASE WHEN me.cash THEN (
                    SELECT json_build_object('cashCentimes', c.cash_centimes, 'bankCentimes', c.bank_centimes, 'bankAsOf', c.bank_as_of, 'bankAccounts', c.accounts)
                      FROM app.cash_position_detail() c) END AS cash
-            FROM g, me
+            FROM g, co, me
             -- Bills: ONE document_open('out') for unpaid and overdue (A3c), run only with bill_pay
             -- (the WHERE is a one-time filter on me, so the function is not called otherwise).
             LEFT JOIN LATERAL (
@@ -94,7 +97,7 @@ export const ACCOUNTING_ENTRIES = [
                                        'centimes', coalesce(sum(o.open_centimes) FILTER (WHERE o.open_centimes > 0), 0)::bigint) AS unpaid,
                      json_build_object('count', count(*) FILTER (WHERE o.overdue_days > 0)::int,
                                        'centimes', coalesce(sum(o.open_centimes) FILTER (WHERE o.overdue_days > 0), 0)::bigint) AS overdue
-                FROM app.document_open('out', NULL, app.today()) o
+                FROM app.document_open('out', NULL, co.today) o
                WHERE me.bill_pay
             ) bo ON true`,
     params: () => [],

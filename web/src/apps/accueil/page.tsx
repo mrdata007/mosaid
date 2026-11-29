@@ -344,14 +344,13 @@ export function AccueilPage() {
   const { apps } = useShellConfig();
   const w = wanted(granted);
   const dash = useOp(accountingDashboard, {}, { enabled: w.dashboard });
-  // Give the headline balance a head start over secondary lists. A slow balance cannot hold those lists up.
-  const [startDetails, setStartDetails] = useState(false);
+  const details = !w.dashboard || !dash.isPending;
+  const [chartReady, setChartReady] = useState(false);
   useEffect(() => {
-    if (!w.dashboard || !dash.isPending) return;
-    const timer = window.setTimeout(() => setStartDetails(true), 200);
-    return () => window.clearTimeout(timer);
-  }, [w.dashboard, dash.isPending]);
-  const details = showStubs() || !w.dashboard || !dash.isPending || startDetails;
+    if (!details || chartReady) return;
+    const id = window.requestAnimationFrame(() => setChartReady(true));
+    return () => window.cancelAnimationFrame(id);
+  }, [details, chartReady]);
   const company = useOp(meCompany, {}, { enabled: !showStubs() });
   // W2-E PACK-01: "Chantiers en cours" only with the Construction Pack on (off hides Chantiers everywhere)
   const sitesOn = w.sites && (showStubs() || company.data?.constructionPack === true);
@@ -444,7 +443,7 @@ export function AccueilPage() {
                 <TileView key={tile.id} tile={tile} />
               ))}
             </ul>
-            {granted.has('sales.view') && (
+            {chartReady && granted.has('sales.view') && (
               <Suspense fallback={<Loading rows={3} />}>
                 <SalesPanel />
               </Suspense>

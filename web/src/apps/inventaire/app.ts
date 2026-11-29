@@ -46,6 +46,7 @@ export const INVENTAIRE: AppDef = {
       head('h-livraison', [leaf('modes-expedition', 'modes-expedition', true)]),
     ]),
   ],
+  screenLoaders: { reassort: () => import('./reassort.screen').then((x) => x.REASSORT_SCREEN) },
   loadScreens: () => import('./screens').then((x) => x.SCREENS),
   actions: {
     // I-01: the operation-type cards; one card per document kind the person may see

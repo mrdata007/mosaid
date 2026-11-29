@@ -152,16 +152,16 @@ function ActionBody() {
 }
 
 /** The action with its screens (list / form) from the app's lazy chunk. */
-type ScreenProps = { app: AppDef; actionId: string; action: ActionDef; sub: 'preview' | null };
+type ScreenProps = { app: AppDef; actionId: string; action: ActionDef; sub: 'preview' | null; full: boolean };
 
 function WithScreens(props: ScreenProps) {
-  // The boundary is keyed by app and action. Keep the same reader while its form is mounted.
-  const [readyOnEntry] = useState(() => loadedScreens(props.app, props.actionId));
+  // The boundary is keyed by app, action, and whether a record form is open so forms load full app.loadScreens.
+  const [readyOnEntry] = useState(() => loadedScreens(props.app, props.actionId, props.full));
   return readyOnEntry ? <LoadedAction {...props} screens={readyOnEntry} /> : <AwaitScreens {...props} />;
 }
 
 function AwaitScreens(props: ScreenProps) {
-  const screens = use(screensOf(props.app, props.actionId));
+  const screens = use(screensOf(props.app, props.actionId, props.full));
   return <LoadedAction {...props} screens={screens} />;
 }
 
@@ -182,10 +182,11 @@ export function ActionPage({ sub = null }: { sub?: 'preview' | null }) {
   if (!found) return <Navigate to="/" replace />;
   // B6: an existing screen the person may not open says so (no silent trip home); home stays the way out
   if (!grantsApp(granted, found.app) || !grantsAction(granted, found.action)) return <NoAccess />;
+  const hasRecord = Boolean(params.recordId);
   return (
     <ErrorBoundary key={`${found.app.id}/${params.action}`} fallback={(reset) => <ErrorState error={null} onRetry={reset} />}>
       <Suspense fallback={<Loading rows={6} />}>
-        <WithScreens app={found.app} actionId={params.action ?? ''} action={found.action} sub={sub} />
+        <WithScreens key={hasRecord ? 'record' : 'action'} app={found.app} actionId={params.action ?? ''} action={found.action} sub={sub} full={hasRecord} />
       </Suspense>
     </ErrorBoundary>
   );

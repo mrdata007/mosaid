@@ -1,7 +1,15 @@
 // Signed-in root: the router with the shell (navbar, home grid, actions). The list view of W7 is
 // registered here as the renderer of the "list" view type.
+import './i18n/shell';
+import './styles/fonts.css';
+import { QueryClientContext, QueryClientProvider } from '@tanstack/react-query';
 import { RouterProvider } from 'react-router';
-import { lazy, useState } from 'react';
+import { lazy, useContext, useState } from 'react';
+import { clearAppQueryClient, getAppQueryClient, invalidateAppPlan } from './api/app-query';
+import './styles/odoo-metrics.css';
+import './styles/customer.css';
+import './styles/customer-layout.css';
+import './styles/customer-motion.css';
 import { createAppRouter } from './router';
 import { WelcomeGate } from './auth/welcome/WelcomeGate';
 import { ShellConfigProvider, type ViewRenderers } from './shell/context';
@@ -35,12 +43,19 @@ const VIEWS: ViewRenderers = {
   preview: (p) => <DocumentPreview {...p} />,
 };
 
+export const appCacheHooks = {
+  clear: clearAppQueryClient,
+  invalidatePlan: invalidateAppPlan,
+};
+
 export function App() {
   const [router] = useState(createAppRouter);
-  return (
+  const existingQueryClient = useContext(QueryClientContext);
+  const content = (
     <ShellConfigProvider views={VIEWS}>
       <WelcomeGate router={router} />
       <RouterProvider router={router} />
     </ShellConfigProvider>
   );
+  return existingQueryClient ? content : <QueryClientProvider client={getAppQueryClient()}>{content}</QueryClientProvider>;
 }

@@ -99,12 +99,13 @@ const lazyUsed = (files: Iterable<string>) => {
 };
 
 const MAIN = join(SRC, 'main.tsx');
-const EAGER = closure([MAIN], false);
+const APP_TSX = join(SRC, 'App.tsx');
+// App.tsx is lazy-loaded from main.tsx so phone login stays small, while its static shell closure
+// still obeys the eager shell rules (no lazy app catalogues read without loading them).
+const EAGER = closure([MAIN, APP_TSX], false);
 const isLabelSource = (f: string) => /^apps\/(registry|[^/]+\/app)\.ts$/.test(rel(f));
 // These are independently lazy, including when linked from another lazy screen. Each registers its own catalogue.
 const ISOLATED = ['onboarding/GuideHint.tsx', 'views/import/ImportRoute.tsx'].map((f) => join(SRC, f));
-
-const APP_TSX = join(SRC, 'App.tsx');
 /** The screens entry of each app: the import() of its loadScreens. */
 function screensEntries(): string[] {
   const out = new Set<string>();
@@ -121,7 +122,7 @@ function lazyEntries(): string[] {
 describe('lazy app catalogues', () => {
   it('finds the lazy namespaces and every app screens entry', () => {
     expect(LAZY).toContain('ventes');
-    const entryCount = APPS.reduce((n, app) => n + Number(Boolean(app.loadScreens)) + Object.keys(app.screenLoaders ?? {}).length, 0);
+    const entryCount = new Set(APPS.flatMap((app) => [...(app.loadScreens ? [app.loadScreens] : []), ...Object.values(app.screenLoaders ?? {})])).size;
     expect(screensEntries()).toHaveLength(entryCount);
   });
 

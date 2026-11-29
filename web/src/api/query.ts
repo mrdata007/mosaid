@@ -2,21 +2,11 @@
 // (asking again will not change them); offline and 5xx are retried twice.
 import type { OpDef, OpInput, OpOutput } from '@erp/contract';
 import { keepPreviousData, QueryClient, useMutation, useQuery, type Query, type UseMutationResult, type UseQueryResult } from '@tanstack/react-query';
-import { createContext, createElement, useContext, type ReactNode } from 'react';
-import type { ApiClient } from './client';
+import { opPath, request } from './client';
 import { ApiFailure } from './errors';
-
-const ClientContext = createContext<ApiClient | null>(null);
-
-export function ApiProvider({ client, children }: { client: ApiClient; children: ReactNode }) {
-  return createElement(ClientContext.Provider, { value: client }, children);
-}
-
-export function useApiClient(): ApiClient {
-  const client = useContext(ClientContext);
-  if (!client) throw new Error('useApiClient outside <ApiProvider>');
-  return client;
-}
+import type { Transport } from './transport';
+import { ApiProvider, useApiClient } from './client-context';
+export { ApiProvider, useApiClient };
 
 export function opKey<T extends OpDef>(op: T, input: OpInput<T>): readonly [string, OpInput<T>] {
   return [op.name, input] as const;
@@ -34,6 +24,8 @@ export function shouldRetry(failureCount: number, error: unknown): boolean {
  * A write that changes one of them still refreshes it (refreshAfterWrite 'all', or a scope naming it).
  */
 export const LOOKUP_STALE_MS: Readonly<Record<string, number>> = Object.freeze({
+  'me.permissions': 5 * 60_000,
+  'plan.status': 5 * 60_000,
   'me.company': 10 * 60_000,
   'vat.rates': 30 * 60_000,
   'units.list': 30 * 60_000,
@@ -43,9 +35,30 @@ export const LOOKUP_STALE_MS: Readonly<Record<string, number>> = Object.freeze({
 });
 
 export function createQueryClient(): QueryClient {
-  const client = new QueryClient({ defaultOptions: { queries: { retry: shouldRetry }, mutations: { retry: false } } });
+  const client = new QueryClient({
+    defaultOptions: {
+      queries: { retry: shouldRetry, refetchOnWindowFocus: false },
+      mutations: { retry: false },
+    },
+  });
   for (const [name, staleTime] of Object.entries(LOOKUP_STALE_MS)) client.setQueryDefaults([name], { staleTime });
   return client;
+}
+
+/** Prefetch an op into React Query cache without triggering session hooks on 401; errors are ignored. */
+export function warmOp<T extends OpDef>(queryClient: QueryClient, transport: Transport, op: T, input: OpInput<T>): void {
+  const parsed = op.input.safeParse(input);
+  if (!parsed.success) return;
+  const key = opKey(op, input);
+  if (LOOKUP_STALE_MS[op.name] === undefined && queryClient.getQueryDefaults(key).staleTime === undefined) {
+    queryClient.setQueryDefaults(key, { staleTime: 10_000 });
+  }
+  void queryClient
+    .prefetchQuery({
+      queryKey: key,
+      queryFn: () => request(() => transport.post(opPath(op), parsed.data), op.output, true),
+    })
+    .catch(() => undefined);
 }
 
 /**

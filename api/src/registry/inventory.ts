@@ -310,6 +310,8 @@ export const INVENTORY_ENTRIES = [
 
   registerOp(stockReorder, {
     sql: `WITH g AS MATERIALIZED (SELECT app.require_any_permission(ARRAY['stock.view_movements', 'stock.post', 'stock.correct', 'catalog.edit', 'sales.view', 'sales.own', 'purchases.view', 'production.manage', 'production.confirm', 'sites.manage', 'site_requests.draft']) AS ok),
+          co AS MATERIALIZED (SELECT app.current_company_id() AS id),
+          low AS MATERIALIZED (SELECT s.item_id, s.qty_base, s.min_qty_base FROM app.low_stock_items() s),
           oo AS MATERIALIZED (SELECT o.item_id, o.on_order_qty_base FROM app.po_open_on_order() o)
           SELECT g.ok IS NULL AS checked,
                  coalesce((SELECT json_agg(json_build_object(
@@ -317,8 +319,9 @@ export const INVENTORY_ENTRIES = [
                             'qtyBase', s.qty_base::text, 'minQtyBase', s.min_qty_base::text,
                             'onOrderQtyBase', coalesce(oo.on_order_qty_base, 0)::numeric(14,3)::text,
                             'suggestedQtyBase', greatest(s.min_qty_base - (s.qty_base + coalesce(oo.on_order_qty_base, 0)), 0)::numeric(14,3)::text) ORDER BY i.code, i.id)
-                    FROM app.low_stock_items() s
-                    JOIN public.items i ON i.company_id = app.current_company_id() AND i.id = s.item_id
+                    FROM low s
+                    CROSS JOIN co
+                    JOIN public.items i ON i.company_id = co.id AND i.id = s.item_id AND i.active AND i.min_qty_base IS NOT NULL
                     JOIN public.units u ON u.company_id = i.company_id AND u.id = i.base_unit_id
                     LEFT JOIN oo ON oo.item_id = s.item_id), '[]'::json) AS rows
             FROM g`,

@@ -6,12 +6,16 @@ const resolvedScreens = new WeakMap<() => Promise<AppScreens>, AppScreens>();
 const empty: AppScreens = {};
 const emptyScreens = Promise.resolve(empty);
 
-export function loadedScreens(app: AppDef, actionId: string): AppScreens | undefined {
-  const load = app.screenLoaders?.[actionId] ?? app.loadScreens;
+function loaderFor(app: AppDef, actionId: string, full: boolean): (() => Promise<AppScreens>) | undefined {
+  return full ? (app.loadScreens ?? app.screenLoaders?.[actionId]) : (app.screenLoaders?.[actionId] ?? app.loadScreens);
+}
+
+export function loadedScreens(app: AppDef, actionId: string, full = false): AppScreens | undefined {
+  const load = loaderFor(app, actionId, full);
   return load ? resolvedScreens.get(load) : empty;
 }
-export function screensOf(app: AppDef, actionId: string): Promise<AppScreens> {
-  const load = app.screenLoaders?.[actionId] ?? app.loadScreens;
+export function screensOf(app: AppDef, actionId: string, full = false): Promise<AppScreens> {
+  const load = loaderFor(app, actionId, full);
   if (!load) return emptyScreens;
   let p = screensCache.get(load);
   if (!p) {
