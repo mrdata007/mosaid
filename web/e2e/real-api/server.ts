@@ -108,6 +108,65 @@ createServer((req, res) => {
     );
     return;
   }
+  // Release Top 12: on-demand isolated company with fresh enrolment codes (zero extra boot time, never expires after earlier specs)
+  if (req.method === 'POST' && req.url === '/top12/setup') {
+    (async () => {
+      const top12Co = await seedCompany(t, 'Société Top12 E2E');
+      const top12Partners = await seedPartners(t, top12Co);
+      const top12Catalog = await seedCatalog(t, top12Co.companyId);
+      const top12Extra = await t.asAdmin(async (q) => {
+        await q(
+          `UPDATE company_legal_details
+              SET legal_form = 'SARL', address = '10 Rue Atlas', tax_id = '12345678',
+                  trade_register = '100001', trade_register_city = 'Casablanca', professional_tax = '200001'
+            WHERE company_id = $1`,
+          [top12Co.companyId],
+        );
+        await q('UPDATE companies SET invoicing_live = true WHERE id = $1', [top12Co.companyId]);
+        await q(`UPDATE customers SET address = '20 Rue Client', payment_terms_days = 30 WHERE company_id = $1 AND id = $2`, [top12Co.companyId, top12Partners.customer]);
+        const store2 = (await q<{ id: string }>(`INSERT INTO locations (company_id, kind, name, is_default) VALUES ($1, 'warehouse', 'Dépôt Nord', false) RETURNING id::text AS id`, [top12Co.companyId]))[0]!.id;
+        const ownerPhoneFrUser = (await q<{ id: string }>(`INSERT INTO users (display_name) VALUES ('Patron Phone FR Top12') RETURNING id::text AS id`))[0]!.id;
+        const ownerPhoneArUser = (await q<{ id: string }>(`INSERT INTO users (display_name) VALUES ('Patron Phone AR Top12') RETURNING id::text AS id`))[0]!.id;
+        const ownerDesktopArUser = (await q<{ id: string }>(`INSERT INTO users (display_name) VALUES ('Patron Desktop AR Top12') RETURNING id::text AS id`))[0]!.id;
+        await q(
+          'INSERT INTO memberships (company_id, user_id, role_id) VALUES ($1, $2, $3), ($1, $4, $3), ($1, $5, $3)',
+          [top12Co.companyId, ownerPhoneFrUser, top12Co.roleIds.owner, ownerPhoneArUser, ownerDesktopArUser],
+        );
+        const roRole = (await q<{ id: string }>(`INSERT INTO company_roles (company_id, name) VALUES ($1, 'Lecture seule') RETURNING id::text AS id`, [top12Co.companyId]))[0]!.id;
+        const roPerms = ['sales.view', 'purchases.view', 'partners.view', 'sale_prices.view', 'purchase_prices.view', 'payments.view', 'supplier_payments.view', 'stock.view_movements', 'stock_value.view', 'vat.view', 'cash.view', 'expenses.view', 'employees.view', 'drive.view'];
+        for (const perm of roPerms) await q('INSERT INTO role_permissions (company_id, role_id, permission_code) VALUES ($1, $2, $3)', [top12Co.companyId, roRole, perm]);
+        const roFrUser = (await q<{ id: string }>(`INSERT INTO users (display_name) VALUES ('Lecteur FR Top12') RETURNING id::text AS id`))[0]!.id;
+        const roArUser = (await q<{ id: string }>(`INSERT INTO users (display_name) VALUES ('Lecteur AR Top12') RETURNING id::text AS id`))[0]!.id;
+        await q('INSERT INTO memberships (company_id, user_id, role_id) VALUES ($1, $2, $3), ($1, $4, $3)', [top12Co.companyId, roFrUser, roRole, roArUser]);
+        return { store2, ownerPhoneFrUser, ownerPhoneArUser, ownerDesktopArUser, roFrUser, roArUser };
+      });
+      return {
+        customerId: top12Partners.customer,
+        supplierId: top12Partners.supplier,
+        storeMainId: top12Catalog.warehouse,
+        storeSecondId: top12Extra.store2,
+        codes: {
+          ownerDesktopFr: await adminEnrolment(t.db, { companyId: top12Co.companyId, userId: top12Co.userIds.owner, isShop: false, label: 'top12 owner desktop fr' }),
+          ownerPhoneFr: await adminEnrolment(t.db, { companyId: top12Co.companyId, userId: top12Extra.ownerPhoneFrUser, isShop: false, label: 'top12 owner phone fr' }),
+          ownerPhoneAr: await adminEnrolment(t.db, { companyId: top12Co.companyId, userId: top12Extra.ownerPhoneArUser, isShop: false, label: 'top12 owner phone ar' }),
+          ownerDesktopAr: await adminEnrolment(t.db, { companyId: top12Co.companyId, userId: top12Extra.ownerDesktopArUser, isShop: false, label: 'top12 owner desktop ar' }),
+          checker: await adminEnrolment(t.db, { companyId: top12Co.companyId, userId: top12Co.userIds.checker, isShop: false, label: 'top12 checker' }),
+          readonlyDesktopFr: await adminEnrolment(t.db, { companyId: top12Co.companyId, userId: top12Extra.roFrUser, isShop: false, label: 'top12 readonly desktop fr' }),
+          readonlyPhoneAr: await adminEnrolment(t.db, { companyId: top12Co.companyId, userId: top12Extra.roArUser, isShop: false, label: 'top12 readonly phone ar' }),
+        },
+      };
+    })().then(
+      (payload) => {
+        res.setHeader('Content-Type', 'application/json');
+        res.end(JSON.stringify(payload));
+      },
+      (e: unknown) => {
+        res.statusCode = 500;
+        res.end(String(e));
+      },
+    );
+    return;
+  }
   res.end(String(shiftMs));
 }).listen(CONTROL_PORT, '127.0.0.1');
 
