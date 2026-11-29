@@ -46,6 +46,7 @@ import { registerConsentRoutes } from './oauth/consent.js';
 import { registerOAuthRoutes } from './oauth/routes.js';
 import { registerDemoRequestRoute } from './public/demo-request.js';
 import { registerMailUnsubscribeRoute } from './public/mail-unsubscribe.js';
+import { registerSupportRoute } from './public/support.js';
 import { fakeLiveClient, type LiveClient } from './voice-chat/live.js';
 import { registerVoiceChatRoutes, registerVoiceChatSocketPlugin, voiceChatCaps, VoiceChatHub, withVoiceChatStatus } from './voice-chat/routes.js';
 import { withFinanceAgent } from './registry/finance.js';
@@ -352,6 +353,14 @@ export function buildServer(deps: ServerDeps): FastifyInstance {
     registerPdfRoutes(scope, { pool: deps.db, sessions, now, files, cookies, ipMax: config.filesIpMax, idKey });
     // L4 exports: lists (xlsx / csv), reports (pdf / xlsx), the accountant workbook (PIN).
     registerExportRoutes(scope, { pool: deps.db, sessions, now, cookies, filesMasterKey: config.filesMasterKey ?? null });
+  });
+
+  // Public support contact details (no session, no cookie, no CSRF header).
+  void app.register(async (scope) => {
+    registerSupportRoute(scope, {
+      ...(config.support ? { support: config.support } : {}),
+      ipMax: config.opIpMax,
+    });
   });
 
   // Public site form (mosaid.ma "Parlez à notre équipe"): own scope for its body parser, CORS and

@@ -15,6 +15,7 @@ import { LanguageButtons } from '../i18n/LanguageSwitch';
 import { GuideHint } from './GuideHint';
 import { hideGuide, setGuideLater } from './status';
 import { useGuideStatus } from './useGuideStatus';
+import { SupportHelpLine } from '../support/SupportHelpLine';
 
 const ICONS = {
   company: BuildingIcon,
@@ -41,7 +42,7 @@ function StepList({ status, blocked, busy, setLater }: {
 
   return (
     <ul className="mo-onboarding__steps">
-      {status.steps.map((step: OnboardingStep) => {
+      {status.steps.map((step: OnboardingStep, index: number) => {
         const Icon = ICONS[step.key];
         const laterKey = step.key === 'data' || step.key === 'team' ? step.key : null;
         return (
@@ -74,6 +75,7 @@ function StepList({ status, blocked, busy, setLater }: {
                   </button>
                 )}
               </div>
+              {index === status.steps.length - 1 && <SupportHelpLine className="mo-support-help--step" />}
             </div>
           </li>
         );

@@ -1,6 +1,6 @@
 // Server configuration, read from the environment once at start and validated.
 // An error names the variable, never its value (values may be passwords or keys).
-import { z } from '@erp/contract';
+import { z, type SupportContact } from '@erp/contract';
 import { providerFromEnv, smsNeedsEmail, type RecoveryProviders } from './auth/recovery-http.js';
 import { parseMasterKey, type MasterKey } from './files/crypto.js';
 import { MIN_SECRET_LENGTH } from './mail/unsub.js';
@@ -135,6 +135,11 @@ const EnvSchema = z.object({
   VOICE_CHAT_MAX_LIVE: z.coerce.number().int().min(1).max(1000).default(20),
   // Finance agent V1 (0706-0710): 'off' (default), 'test' (test companies on rollout list only), 'on'.
   FINANCE_AGENT: z.enum(['off', 'test', 'on']).default('off'),
+  // Support channel contact shown on login, error, plan, and guide screens (GET /v1/public/support).
+  SUPPORT_EMAIL: z.string().optional(),
+  SUPPORT_PHONE: z.string().optional(),
+  SUPPORT_WHATSAPP: z.string().optional(),
+  SUPPORT_HOURS: z.string().optional(),
 });
 
 const LOOPBACK_HOSTS = new Set(['127.0.0.1', '::1', 'localhost']);
@@ -240,6 +245,8 @@ export interface Config {
   voiceChatMaxLive?: number;
   /** Finance agent V1 (FINANCE_AGENT); absent = off. */
   financeAgent?: 'off' | 'test' | 'on';
+  /** Support contact details served by GET /v1/public/support; absent in tests -> default email only. */
+  support?: SupportContact;
 }
 
 /** MCP settings from the environment (null = off). Pushes the names of bad variables onto `bad`. */
@@ -388,6 +395,12 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
     voiceChatMonthMinutes: e.VOICE_CHAT_MONTH_MINUTES,
     voiceChatMaxLive: e.VOICE_CHAT_MAX_LIVE,
     financeAgent: e.FINANCE_AGENT,
+    support: {
+      email: e.SUPPORT_EMAIL?.trim() || 'contact@mosaid.ma',
+      phone: e.SUPPORT_PHONE?.trim() || null,
+      whatsapp: e.SUPPORT_WHATSAPP?.trim() || null,
+      hours: e.SUPPORT_HOURS?.trim() || null,
+    },
     ...(mailUnsubscribeSecret !== undefined ? { mailUnsubscribeSecret } : {}),
   };
 }

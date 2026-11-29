@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next';
 import { ApiFailure } from '../api/errors';
 import { AuthLanguageToggle } from '../i18n/LanguageSwitch';
+import { SupportHelpLine } from '../support/SupportHelpLine';
 import { AuthCard, AuthError } from './AuthCard';
 import { authErrorKey } from './messages';
 import { PIN_LENGTH, PinField } from './PinField';
@@ -149,6 +150,7 @@ export function FacePickerPage() {
             </ul>
           </>
         )}
+        <SupportHelpLine className="mo-support-help--card" />
       </section>
     </main>
   );

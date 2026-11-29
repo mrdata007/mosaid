@@ -175,6 +175,11 @@ services:
       # Automatic e-mails (2026-11-20): checks the unsubscribe links the ops job signs. The SAME secret as
       # the ops service; empty = /v1/public/mail-unsubscribe answers 503.
       MAIL_UNSUBSCRIBE_SECRET: ${MAIL_UNSUBSCRIBE_SECRET:-}
+      # Support contact details served by GET /v1/public/support.
+      SUPPORT_EMAIL: ${SUPPORT_EMAIL:-contact@mosaid.ma}
+      SUPPORT_PHONE: ${SUPPORT_PHONE:-}
+      SUPPORT_WHATSAPP: ${SUPPORT_WHATSAPP:-}
+      SUPPORT_HOURS: ${SUPPORT_HOURS:-}
       LOG_LEVEL: ${LOG_LEVEL:-info}
     volumes:
       - files:/data/files

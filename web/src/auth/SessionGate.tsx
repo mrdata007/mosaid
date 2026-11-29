@@ -11,6 +11,7 @@ import { ChoosePinPage, EnrolPage, LoginPage, LockedPage, NoDevicePage, SessionE
 import { SessionProvider, useSession } from './session';
 import { SetupPage } from './SetupPage';
 import { StepUpDialog } from './StepUpDialog';
+import { SupportProvider } from '../support/SupportContext';
 
 function Gate({ children }: { children: ReactNode }) {
   const s = useSession();
@@ -55,9 +56,11 @@ function Gate({ children }: { children: ReactNode }) {
 export function SessionGate({ transport, queryClient, children }: { transport: Transport; queryClient: QueryClient; children: ReactNode }) {
   return (
     <QueryClientProvider client={queryClient}>
-      <SessionProvider transport={transport} queryClient={queryClient}>
-        <Gate>{children}</Gate>
-      </SessionProvider>
+      <SupportProvider transport={transport}>
+        <SessionProvider transport={transport} queryClient={queryClient}>
+          <Gate>{children}</Gate>
+        </SessionProvider>
+      </SupportProvider>
     </QueryClientProvider>
   );
 }

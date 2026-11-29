@@ -621,6 +621,8 @@ describe('review fixes (W4 review)', () => {
       '/v1/invoices/:id/ubl', // immutable issued snapshot, local XML attachment, no submission
       // Automatic e-mails (2026-11-20): public, no session, no cookie read; GET only shows a form and changes nothing.
       '/v1/public/mail-unsubscribe',
+      // Support channel: public, no session, no cookie read; returns only configured support contact info.
+      '/v1/public/support',
       '/v1/shared-faces/:id',
       '/v1/web/session',
       '/v1/web/shared/faces',
