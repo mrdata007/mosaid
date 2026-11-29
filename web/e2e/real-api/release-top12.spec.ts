@@ -665,9 +665,11 @@ test.describe.serial('Daily Top 12 on the real API', () => {
 
   test('12b. Read-only sales lists hide the create action (#131)', async () => {
     for (const path of ['/a/ventes/devis', '/a/ventes/commandes', '/a/ventes/clients']) {
-      await reader.goto(path);
-      await expect(reader.locator('.o-cp')).toBeVisible();
-      await expect(reader.getByRole('link', { name: words('Nouveau', 'جديد') })).toHaveCount(0);
+      await reader.goto(path + '?f=');
+      await expect(reader.getByRole('row').filter({ hasText: createdCustomerName }).first()).toBeVisible();
+      const create = words('Nouveau', 'جديد');
+      await expect(reader.getByRole('link', { name: create, exact: true })).toHaveCount(0);
+      await expect(reader.getByRole('button', { name: create, exact: true })).toHaveCount(0);
     }
   });
 });
