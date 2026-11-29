@@ -129,5 +129,9 @@
     "dismiss": "J'ai compris",
     "notActivated": "{{name}} : le propriétaire n'a pas encore activé son compte.",
     "notActivatedHelp": "Mosaid lui remettra sa fiche d'accès après l'avoir rappelé sur son numéro."
+  },
+  "assistant": {
+    "open": "Ouvrir l'assistant Mosaid",
+    "unread": "Nouveau statut de document dans l'assistant Mosaid"
   }
 }

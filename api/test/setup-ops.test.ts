@@ -1129,6 +1129,10 @@ const BODIES: Record<string, () => Promise<object>> = {
   'voice_chat.status': async () => ({}),
   'company.enable_voice_chat': async () => ({ noticeVersion: '2026-11-21' }),
   'company.disable_voice_chat': async () => ({}),
+  // Mosaid IA text chat (0850)
+  'text_chat.status': async () => ({}),
+  'company.enable_text_chat': async () => ({ noticeVersion: '2026-11-28' }),
+  'company.disable_text_chat': async () => ({}),
   // AI connectors (0098)
   'ai_connectors.settings': async () => ({}),
   'company.set_ai_connectors': async () => ({ allowed: false }),

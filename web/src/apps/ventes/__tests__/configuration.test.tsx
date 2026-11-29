@@ -52,7 +52,7 @@ function renderAt(path: string, opts: { permissions?: string[]; company?: { pric
       </ShellConfigProvider>
     </SessionGate>,
   );
-  const calls = (name?: string) => transport.calls.filter((c) => (name ? c.name === name : !c.name.startsWith('GET ') && !['me.permissions', 'me.company', 'plan.status', 'activities.my_summary', 'notices.mine'].includes(c.name)));
+  const calls = (name?: string) => transport.calls.filter((c) => (name ? c.name === name : !c.name.startsWith('GET ') && !['me.permissions', 'me.company', 'plan.status', 'activities.my_summary', 'notices.mine', 'voice_chat.status', 'text_chat.status'].includes(c.name)));
   return { router, user: userEvent.setup(), units: units.units, calls };
 }
 

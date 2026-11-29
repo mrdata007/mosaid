@@ -12,6 +12,8 @@ import { opKey, useApiClient } from '../api/query';
 import { codeCount, LegacyPermissions, PermissionsProvider, usePermissions, useShellConfig } from './context';
 import { Navbar } from './Navbar';
 import { OwnerNotices } from './OwnerNotices';
+import { AssistantWidget } from '../assistant/AssistantWidget';
+import { VoiceChatProvider } from '../voice-chat/context';
 import { usePlan } from '../plan/context';
 import { LockPage, PlanProvider, PlanStrip, SubscriptionPage } from '../plan/PlanShell';
 import { OPS_COUNT } from './ops-count';
@@ -61,22 +63,28 @@ function RoutedContent() {
 
 function Frame() {
   const granted = usePermissions();
+  const isPoste = Boolean(useMatch('/a/poste/*'));
   return (
-    <div id="app" className="o-webclient" data-ops={OPS_COUNT} data-permissions={codeCount(granted)}>
-      <PlanStrip />
-      <LegacyPermissions>
-        <Navbar />
-        <main className="o-action-manager">
-          {/* 0194: owner / admins only (who holds an admin role; the owner who has not activated his seat) */}
-          <ErrorBoundary fallback={() => null}>
-            <OwnerNotices />
-          </ErrorBoundary>
-          <ErrorBoundary fallback={(reset) => <ErrorState error={null} onRetry={reset} />}>
-            {showStubs() ? <Outlet /> : <RoutedContent />}
-          </ErrorBoundary>
-        </main>
-      </LegacyPermissions>
-    </div>
+    <VoiceChatProvider enabled={!isPoste}>
+      <div id="app" className="o-webclient" data-ops={OPS_COUNT} data-permissions={codeCount(granted)}>
+        <PlanStrip />
+        <LegacyPermissions>
+          <Navbar />
+          <main className="o-action-manager">
+            {/* 0194: owner / admins only (who holds an admin role; the owner who has not activated his seat) */}
+            <ErrorBoundary fallback={() => null}>
+              <OwnerNotices />
+            </ErrorBoundary>
+            <ErrorBoundary fallback={(reset) => <ErrorState error={null} onRetry={reset} />}>
+              {showStubs() ? <Outlet /> : <RoutedContent />}
+            </ErrorBoundary>
+          </main>
+        </LegacyPermissions>
+        <ErrorBoundary fallback={() => null}>
+          <AssistantWidget />
+        </ErrorBoundary>
+      </div>
+    </VoiceChatProvider>
   );
 }
 
