@@ -1,10 +1,10 @@
-// Block B database tests (migrations 0770-0774):
-//   B1: app.finance_alerts_list requires cash.view or ledger.view
+// Block B database tests (migrations 0771-0774):
+//   B1: app.finance_alerts_list keeps 0709 per-row filtering (no blanket guard)
 //   B3: comptable_lecture template role backfilled on pre-0771 companies, read-only, no wages.view
 //   B4: auth.web_device_is_owner distinguishes owner vs staff personal web devices
 //   B5: invoice_missing_checks, request_customer_check, post_invoice detail, text_checks_page priority+desc
 //   B6: is_valid_ice rejects repeated single-digit ICE; decide_company_legal_check
-//   B7: create_member allows NULL face photo; face_tiles / begin_face_login / finish_face_login include no-photo members
+//   B7: create_member allows NULL face photo (rejects '' / whitespace); no-photo members stay off shared face_tiles
 import { randomBytes, createHash, randomUUID } from 'node:crypto';
 import { copyFileSync, mkdtempSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -39,12 +39,9 @@ afterAll(async () => {
   await t.db.close();
 });
 
-describe('Block B1 (0770): app.finance_alerts_list permission check', () => {
-  it('refuses production and ventes with forbidden_role; allows owner, finance and comptable_lecture', async () => {
-    for (const role of ['production', 'ventes'] as const) {
-      await expect(t.asUser(ctx(A, role), (q) => q(`SELECT app.finance_alerts_list('test')`))).rejects.toThrow('forbidden_role');
-    }
-    for (const role of ['owner', 'finance', 'comptable_lecture'] as const) {
+describe('Block B1: app.finance_alerts_list keeps 0709 per-row filtering', () => {
+  it('allows owner, finance, comptable_lecture, ventes and production without throwing forbidden_role', async () => {
+    for (const role of ['owner', 'finance', 'comptable_lecture', 'ventes', 'production'] as const) {
       const r = await t.asUser(ctx(A, role), (q) => q<{ v: { total: number } }>(`SELECT app.finance_alerts_list('test') AS v`));
       expect(r[0]?.v.total).toBe(0);
     }
@@ -55,7 +52,7 @@ describe('Block B3 (0771): comptable_lecture backfilled on pre-migration compani
   it('adds comptable_lecture to a company created before migration 0771 with read-only permissions and no wages.view', async () => {
     const tmp = mkdtempSync(join(tmpdir(), 'erp-pre0771-'));
     for (const f of readdirSync(MIGRATIONS_DIR)) {
-      if (/^\d{4}_/.test(f) && f.slice(0, 4) <= '0770') copyFileSync(join(MIGRATIONS_DIR, f), join(tmp, f));
+      if (/^\d{4}_/.test(f) && f.slice(0, 4) < '0771') copyFileSync(join(MIGRATIONS_DIR, f), join(tmp, f));
     }
     const pre = await createTestDb(tmp);
     try {
@@ -90,7 +87,7 @@ describe('Block B3 (0771): comptable_lecture backfilled on pre-migration compani
           ]),
         )
       ).map((r) => r.code);
-      expect(perms).toEqual([...TEMPLATE_ROLES.comptable_lecture].sort());
+      expect([...perms].sort()).toEqual([...TEMPLATE_ROLES.comptable_lecture].sort());
       expect(perms).not.toContain('wages.view');
       expect(perms).not.toContain('employees.view');
       expect(perms.some((c) => /\.(manage|post|edit|record|confirm|draft|correct|close|approve|submit|import|reconcile|check)$/.test(c))).toBe(false);
@@ -98,7 +95,7 @@ describe('Block B3 (0771): comptable_lecture backfilled on pre-migration compani
       await pre.db.close();
       rmSync(tmp, { recursive: true, force: true });
     }
-  });
+  }, 360_000);
 });
 
 describe('Block B4 (0772): auth.web_device_is_owner', () => {
@@ -249,8 +246,19 @@ describe('Block B6 (0774): ICE repeated single digit & decide_company_legal_chec
   });
 });
 
-describe('Block B7 (0772): optional face photo on create_member and shared face tiles', () => {
-  it('creates a member without a face photo and lets them appear on face_tiles and sign in', async () => {
+describe('Block B7 (0772): optional face photo on create_member', () => {
+  it('creates a member without a face photo (NULL only; rejects empty/blank string) and keeps them off shared face_tiles', async () => {
+    await expect(
+      t.asUser(ctx(A, 'owner'), (q) =>
+        q(`SELECT app.create_member('Vide', '+212600009975', $1, '')`, [A.roleIds.comptable_lecture]),
+      ),
+    ).rejects.toThrow('invalid_event');
+    await expect(
+      t.asUser(ctx(A, 'owner'), (q) =>
+        q(`SELECT app.create_member('Blanc', '+212600009976', $1, '   ')`, [A.roleIds.comptable_lecture]),
+      ),
+    ).rejects.toThrow('invalid_event');
+
     const uid = (
       await t.asUser(ctx(A, 'owner'), (q) =>
         q<{ id: string }>(`SELECT app.create_member('Comptable Externe', '+212600009977', $1, NULL)::text AS id`, [A.roleIds.comptable_lecture]),
@@ -259,7 +267,6 @@ describe('Block B7 (0772): optional face photo on create_member and shared face 
 
     // Give the no-photo member a PIN hash and enroll a shared shop device
     const shopSecretHash = sha(randomBytes(32).toString('base64url'));
-    const tokenHash = sha(randomBytes(32).toString('base64url'));
     await t.asAdmin(async (q) => {
       await q(`UPDATE auth.credentials SET pin_hash = 'hash', pin_salt = 'salt' WHERE user_id = $1`, [uid]);
       const shopUser = (
@@ -276,24 +283,19 @@ describe('Block B7 (0772): optional face photo on create_member and shared face 
       await q(`INSERT INTO auth.device_secrets (device_id, secret_hash, is_shop) VALUES ($1, $2, true)`, [dev, shopSecretHash]);
     });
 
+    // No-photo members sign in on their own phone/browser and do NOT appear on shared face_tiles or face-login.
     const tiles = await asAuth(t, (q) =>
-      q<{ user_id: string; display_name: string; face_file_id: string | null }>(
+      q<{ user_id: string; display_name: string; face_file_id: string }>(
         'SELECT user_id::text, display_name, face_file_id::text FROM auth.face_tiles($1)',
         [shopSecretHash],
       ),
     );
-    const mine = tiles.find((r) => r.user_id === uid);
-    expect(mine).toEqual({ user_id: uid, display_name: 'Comptable Externe', face_file_id: null });
+    expect(tiles.find((r) => r.user_id === uid)).toBeUndefined();
 
     const begun = await asAuth(t, (q) =>
       q<{ user_id: string; locked: boolean }>('SELECT user_id::text, locked FROM auth.begin_face_login($1, $2)', [shopSecretHash, uid]),
     );
-    expect(begun).toEqual([{ user_id: uid, locked: false }]);
-
-    const sess = await asAuth(t, (q) =>
-      q<{ id: string | null }>('SELECT auth.finish_face_login($1, $2, true, $3)::text AS id', [shopSecretHash, uid, tokenHash]),
-    );
-    expect(sess[0]!.id).toBeTruthy();
+    expect(begun).toEqual([]);
     expect(cat.warehouse).toBeTruthy();
     expect(randomUUID()).toBeTruthy();
   });

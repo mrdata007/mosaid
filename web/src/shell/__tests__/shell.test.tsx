@@ -84,18 +84,18 @@ describe('home grid and menus', () => {
       expect(tiles[6]!.textContent).toBe('CRM');
       expect(tiles[32]!.textContent).toBe('Paramètres');
       expect(within(tiles[7] as HTMLElement).getByRole('link', { name: 'Ventes' })).toBeInTheDocument();
-      // 0770 (Block B1): Comptabilité needs an accounting-side right (sales.view alone stays inert)
-      expect(within(tiles[10] as HTMLElement).queryByRole('link', { name: 'Comptabilité' })).toBeNull();
+      // W3: Comptabilité is live for sales.view (Factures clients)
+      expect(within(tiles[10] as HTMLElement).getByRole('link', { name: 'Comptabilité' })).toBeInTheDocument();
       // W8: Projet (tile 13) is live for every member
       expect(within(tiles[12] as HTMLElement).getByRole('link', { name: 'Projet' })).toBeInTheDocument();
       // audit S4: Paramètres (tile 33) is live for every member (Mes connexions IA)
       expect(within(tiles[32] as HTMLElement).getByRole('link', { name: 'Paramètres' })).toBeInTheDocument();
-      expect(grid.querySelectorAll('.o-app[aria-disabled="true"]')).toHaveLength(30);
-      expect(grid.querySelectorAll('a.o-app')).toHaveLength(3);
+      expect(grid.querySelectorAll('.o-app[aria-disabled="true"]')).toHaveLength(29);
+      expect(grid.querySelectorAll('a.o-app')).toHaveLength(4);
       // W10c-5: the live Ventes tile shows our drawn icon; stub tiles keep the one neutral placeholder
       expect(tiles[7]!.querySelector('img.o-app__img')).not.toBeNull();
       // + the live Paramètres tile's own icon (audit S4)
-      expect(grid.querySelectorAll('img.o-app__img')).toHaveLength(2);
+      expect(grid.querySelectorAll('img.o-app__img')).toHaveLength(3);
     } finally {
       vi.unstubAllEnvs();
     }
@@ -104,23 +104,33 @@ describe('home grid and menus', () => {
   it('pilot build: only the apps the person may open (no stub tile)', async () => {
     renderShell('/', ['sales.view']);
     const grid = await screen.findByRole('region', { name: 'Applications' });
-    // Accueil (every member, first), Ventes, Projet (every member, W8), Paramètres (every member, audit S4)
-    expect(grid.querySelectorAll('.o-apps > li')).toHaveLength(4);
-    expect(screen.queryByRole('link', { name: 'Comptabilité' })).toBeNull();
+    // Accueil (every member, first), Ventes and Comptabilité (Factures clients needs sales.view only), Projet (every member, W8),
+    // Paramètres (every member: Mes connexions IA, audit S4)
+    expect(grid.querySelectorAll('.o-apps > li')).toHaveLength(5);
   });
 
-  it('Block B1: Production and Ventes do not see Comptabilité and get NoAccess on /a/comptabilite/alertes-finance', async () => {
+  it('Block B1: Production sees no Comptabilité tile and gets NoAccess on finance-agent screens; Ventes gets NoAccess on lettres/reglages; Comptable sees Comptabilité', async () => {
     const production = ['production.draft', 'production.manage', 'production.confirm', 'stock.post', 'stock.view_movements', 'chatter.post', 'drive.view', 'drive.upload', 'tasks.manage', 'timesheets.log', 'timesheets.approve', 'inbox.submit'];
-    const ventes = ['sales.view', 'sales.manage', 'sales.post', 'sale_prices.view', 'partners.view', 'partners.edit', 'stock.post', 'stock.view_movements', 'payments.view', 'payments.record', 'chatter.post', 'drive.view', 'drive.upload', 'inbox.submit', 'inbox.view'];
-    for (const perms of [production, ventes]) {
-      renderShell('/', perms);
-      await screen.findByRole('region', { name: 'Applications' });
-      expect(screen.queryByRole('link', { name: 'Comptabilité' })).toBeNull();
-      cleanup();
-      renderShell('/a/comptabilite/alertes-finance', perms);
+    renderShell('/', production);
+    await screen.findByRole('region', { name: 'Applications' });
+    expect(screen.queryByRole('link', { name: 'Comptabilité' })).toBeNull();
+    cleanup();
+    for (const path of ['/a/comptabilite/alertes-finance', '/a/comptabilite/lettres-finance', '/a/comptabilite/reglages-finance']) {
+      renderShell(path, production);
       expect(await screen.findByText("Vous n'avez pas accès à cet écran.")).toBeInTheDocument();
       cleanup();
     }
+
+    const ventes = ['sales.view', 'sales.manage', 'sales.post', 'sale_prices.view', 'partners.view', 'partners.edit', 'stock.post', 'stock.view_movements', 'payments.view', 'payments.record', 'chatter.post', 'drive.view', 'drive.upload', 'inbox.submit', 'inbox.view'];
+    renderShell('/', ventes);
+    expect(await screen.findByRole('link', { name: 'Comptabilité' })).toBeInTheDocument();
+    cleanup();
+    for (const path of ['/a/comptabilite/lettres-finance', '/a/comptabilite/reglages-finance']) {
+      renderShell(path, ventes);
+      expect(await screen.findByText("Vous n'avez pas accès à cet écran.")).toBeInTheDocument();
+      cleanup();
+    }
+
     // Comptable (lecture seule) DOES see Comptabilité
     renderShell('/', ['numbering.view', 'partners.view', 'sale_prices.view', 'purchase_prices.view', 'sales.view', 'purchases.view', 'payments.view', 'supplier_payments.view', 'cash.view', 'bank.view', 'expenses.view', 'vat.view', 'stock.view_movements', 'stock_value.view', 'drive.view']);
     expect(await screen.findByRole('link', { name: 'Comptabilité' })).toBeInTheDocument();

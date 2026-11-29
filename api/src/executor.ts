@@ -321,22 +321,11 @@ export async function enterAsCaller(
   input: unknown,
   opts: RunOpOptions = {},
   batch = false,
-  guard?: Guard,
 ): Promise<{ session: Session; access: PlanAccess; lockedRead: boolean }> {
   const session = await deps.sessions(conn, token);
   if (!session) throw new ApiError(401, 'no_session');
   if (batch && planOnboardingWriteAllowed(op.name)) throw new ApiError(403, 'forbidden_role');
-  if (op.name === 'onboarding.welcome_once' && !session.customerSessionHash) throw new ApiError(403, 'forbidden_role');
-  if (session.isShop && !op.shop) throw new ApiError(403, 'forbidden_role');
-  const pinFresh = !op.stepUp || (ACCOUNT_STEP_UP_OPS.has(op.name) ? accountStepUpFresh(session, deps.now()) : stepUpFresh(session, deps.now()));
-  if (!pinFresh) {
-    // Check permission before asking for PIN so read-only callers probing step-up ops get 403 forbidden_role.
-    if (guard) {
-      await setUserContext(conn, session);
-      if (!(await checkGuard(conn, guard))) throw new ApiError(403, 'forbidden_role');
-    }
-    throw new ApiError(401, 'pin_required');
-  }
+  checkCaller(session, op, deps.now());
   // Sliding PIN window: still under the resolver's role (app_auth); rolled back with a failed op.
   // Accepted (PIN review 2026-11-21): a step-up op that SUCCEEDS renews the window even when it changed
   // nothing (a replay of the same clientEventId, a value set to what it already was).
@@ -397,7 +386,7 @@ export async function runOp(deps: ExecDeps, entry: RegistryEntry, token: string,
   let rows: Record<string, unknown>[];
   try {
     rows = await inTransaction(deps.pool, async (conn) => {
-      const { session, access, lockedRead } = await enterAsCaller(conn, deps, token, entry.op, input, opts, false, entry.guard);
+      const { session, access, lockedRead } = await enterAsCaller(conn, deps, token, entry.op, input, opts);
       return runStatement(() => opStatement(deps, conn, session, entry, input), access, lockedRead);
     });
   } catch (err) {

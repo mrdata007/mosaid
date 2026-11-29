@@ -134,7 +134,7 @@ export function financeAgentEntries(mode: FinanceAgentMode): readonly RegistryEn
     registerOp(financeAlertsList, {
       sql: `SELECT app.finance_alerts_list($1, $2, $3, $4::int, $5::int) AS v`,
       params: (i) => [mode, i.rule ?? null, i.status ?? null, i.limit, i.offset],
-      guard: { anyOf: ['cash.view', 'ledger.view'] },
+      guard: 'member_no_shop',
       map: (rows) => {
         const v = (rows[0]?.v ?? { rows: [], total: 0, overflow: [] }) as {
           rows: unknown[];

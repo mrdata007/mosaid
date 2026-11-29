@@ -181,7 +181,7 @@ export function ActionPage({ sub = null }: { sub?: 'preview' | null }) {
   const found = findAction(apps, params.app ?? '', params.action ?? '');
   if (!found) return <Navigate to="/" replace />;
   // B6: an existing screen the person may not open says so (no silent trip home); home stays the way out
-  if ((!found.action.allowDirect && !grantsApp(granted, found.app)) || !grantsAction(granted, found.action)) return <NoAccess />;
+  if (!grantsApp(granted, found.app) || !grantsAction(granted, found.action)) return <NoAccess />;
   return (
     <ErrorBoundary key={`${found.app.id}/${params.action}`} fallback={(reset) => <ErrorState error={null} onRetry={reset} />}>
       <Suspense fallback={<Loading rows={6} />}>

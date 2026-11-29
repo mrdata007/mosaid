@@ -97,8 +97,6 @@ export interface ActionDef {
   initialQuery?: string;
   /** Opening filters for the owner when the URL has no explicit filters. */
   ownerFilters?: string[];
-  /** 0770: action may be opened directly via deep link (e.g. Ventes creating an Avoir) without exposing its app tile. */
-  allowDirect?: boolean;
 }
 
 /** The heavy part of an action (its list / form definitions), per action id. */
@@ -322,7 +320,6 @@ export const COMPTABILITE: AppDef = {
   icon: 'sales',
   hue: 'teal',
   needs: [],
-  anyOf: ['cash.view', 'ledger.view', 'vat.view', 'bank.view', 'supplier_payments.view', 'purchases.view', 'costs.view', 'company.edit'],
   menu: [
     cl('tableau-de-bord'),
     ch('clients-menu', [cl('factures'), cl('avoirs'), cs('montants-a-regler'), cl('paiements'), cl('portefeuille'), cl('remises'), cl('releve-client'), cs('relances'), cs('produits'), cl('clients')]),
@@ -353,7 +350,7 @@ export const COMPTABILITE: AppDef = {
     'tableau-de-bord': { titleKey: 'compta:dashboard.title', needs: [], anyOf: ['payments.view', 'purchases.view', 'cash.view'], views: [] },
     // C-10 / C-13: List · Kanban · Activity in the reference (kanban / activity: not built)
     factures: compta('compta:menu.factures', ['sales.view'], ['list'], ['list', 'kanban', 'activity']),
-    avoirs: { ...compta('compta:menu.avoirs', ['sales.view'], ['list'], ['list', 'kanban', 'activity']), allowDirect: true },
+    avoirs: compta('compta:menu.avoirs', ['sales.view'], ['list'], ['list', 'kanban', 'activity']),
     // C-15 / C-24: List · Kanban · Graphique · Activity in the reference
     paiements: compta('compta:menu.paiements', ['payments.view'], ['list'], ['list', 'kanban', 'graph', 'activity']),
     clients: { titleKey: 'compta:menu.clients', needs: ['partners.view', 'sales.view'], views: ['kanban', 'list'], refViews: ['kanban', 'list'] },
@@ -376,9 +373,9 @@ export const COMPTABILITE: AppDef = {
     'balance-clients': compta('compta:menu.balance-clients', ['payments.view']),
     'balance-fournisseurs': compta('compta:menu.balance-fournisseurs', ['supplier_payments.view']),
     'rapport-taxes': compta('compta:menu.rapport-taxes', ['vat.view']),
-    // Finance agent V1 (0706-0710; tightened in 0770): weekly letter, nightly alerts, owner settings
+    // Finance agent V1 (0706-0710; tightened in B1): weekly letter, nightly alerts, owner settings
     'lettres-finance': { titleKey: 'compta:menu.lettres-finance', needs: [], anyOf: ['cash.view', 'ledger.view'], views: [] },
-    'alertes-finance': { titleKey: 'compta:menu.alertes-finance', needs: [], anyOf: ['cash.view', 'ledger.view'], views: [] },
+    'alertes-finance': { titleKey: 'compta:menu.alertes-finance', needs: [], anyOf: ['cash.view', 'ledger.view', 'payments.view', 'supplier_payments.view'], views: [] },
     'reglages-finance': { titleKey: 'compta:menu.reglages-finance', needs: [], anyOf: ['cash.view', 'ledger.view'], views: [] },
     // C-60: the Comptabilité block of Paramètres (owner switches, VAT rates read only)
     parametres: compta('compta:menu.parametres', ['sales.view']),

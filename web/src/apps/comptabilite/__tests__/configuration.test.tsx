@@ -479,7 +479,7 @@ describe('Comptabilité › Taxes (C-67)', () => {
   });
 
   it('without company.edit: read only (no Nouveau, no Modifier on a selection)', async () => {
-    const { user } = renderAt('/a/comptabilite/taxes', { permissions: ['sales.view', 'vat.view'] });
+    const { user } = renderAt('/a/comptabilite/taxes', { permissions: ['sales.view'] });
     await screen.findByRole('cell', { name: 'TVA 20 %' });
     expect(screen.queryByRole('button', { name: 'Nouveau' })).toBeNull();
     const box = within(rowOf('TVA 14 %')).queryByRole('checkbox');

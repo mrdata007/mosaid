@@ -91,7 +91,7 @@ export const WebSessionAnswerWithWelcome = WebSessionAnswer.extend({
 export const SHARED_SESSION_SECONDS = 30 * 60;
 export const SHARED_IDLE_MS = 2 * 60 * 1000;
 
-export const FaceTile = z.strictObject({ userId: z.uuid(), displayName: z.string(), faceFileId: z.uuid().nullable() });
+export const FaceTile = z.strictObject({ userId: z.uuid(), displayName: z.string(), faceFileId: z.uuid() });
 /** GET /v1/web/shared/faces */
 export const WebFacesAnswer = z.strictObject({ faces: z.array(FaceTile) });
 /** POST /v1/web/shared/login — device cookie (shared device) + the chosen person + his PIN -> session cookie. */

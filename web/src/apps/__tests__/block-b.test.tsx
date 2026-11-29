@@ -3,12 +3,11 @@
 //       and no "Enregistrer" / "Ignorer" buttons on Comptabilité > Paramètres.
 //   B3: "Comptable (lecture seule)" is pickable in Paramètres > Nouvelle personne.
 //   B4: LoginPage "Ce n'est pas moi · Autre compte" opens PasswordLoginForm; non-owner sees staff hint instead of owner recovery.
-//   B7: FacePickerPage renders initials when faceFileId is null.
 import { QueryClient } from '@tanstack/react-query';
 import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import {
   customersList,
   mePermissions,
@@ -174,29 +173,5 @@ describe('Block B4: PIN screen user switch and non-owner forgot-PIN text', () =>
     expect(await screen.findByText('Bonjour Patron')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Propriétaire : code oublié/ })).toBeInTheDocument();
     expect(screen.queryByText('Code oublié ? Demandez au propriétaire.')).toBeNull();
-  });
-});
-
-describe('Block B7: shared FacePickerPage renders initials when faceFileId is null', () => {
-  it('shows initials without an <img> for a member without a photo', async () => {
-    const { user } = renderAuth({ state: 'shared', displayName: 'Atelier' }, (path) =>
-      path === '/v1/web/shared/faces'
-        ? {
-            status: 200,
-            body: {
-              faces: [
-                { userId: '00000000-0000-4000-8000-000000000021', displayName: 'Salma Comptable', faceFileId: null },
-              ],
-            },
-          }
-        : undefined,
-    );
-    const tile = await screen.findByRole('button', { name: 'Salma Comptable' });
-    expect(tile.querySelector('img')).toBeNull();
-    expect(tile).toHaveTextContent('SC');
-    await user.click(tile);
-    expect(await screen.findByText('Bonjour Salma Comptable')).toBeInTheDocument();
-    expect(document.querySelector('img.mo-face')).toBeNull();
-    vi.restoreAllMocks();
   });
 });

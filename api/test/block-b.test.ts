@@ -1,11 +1,11 @@
 // Block B API tests (HTTP + executor + auth + exports):
-//   B1: finance_alerts.list returns 403 forbidden_role for production & ventes, 200 for finance & comptable_lecture
+//   B1: finance_alerts.list keeps 0709 per-row filtering (member_no_shop)
 //   B2: read-only user probing write ops with invalid input gets 403 forbidden_role instead of 400 invalid_input
 //   B3: comptable_lecture downloads Dossier comptable (/v1/export/accountant), opens vat.summary & exports, refused on all writes
 //   B4: GET /v1/web/session reports isOwner: true for owner device, false for staff device when signed_out
 //   B5b: checks.page defaults to company_legal -> invoice -> rest newest first (desc)
 //   B6: repeated single-digit ICE refused; checks.decide_company_legal & checks.decide on company_legal enforce fresh PIN, customer does not
-//   B7: people.create succeeds without facePhotoPath; GET /v1/web/shared/faces returns faceFileId: null for no-photo member
+//   B7: people.create succeeds without facePhotoPath (rejects empty string); no-photo member does NOT appear on /v1/web/shared/faces
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { seedCatalog, seedCompany, type Role, type SeededCompany } from '../../db/src/seed.js';
@@ -68,17 +68,12 @@ afterAll(async () => {
   await t.db.close();
 });
 
-describe('Block B1: finance_alerts.list API permission check', () => {
-  it('returns 403 forbidden_role for production and ventes; 200 for finance and comptable_lecture', async () => {
-    for (const role of ['production', 'ventes'] as const) {
-      expect(await callOp('finance_alerts.list', tok(role), {})).toEqual({
-        status: 403,
-        body: { code: 'forbidden_role' },
-      });
-    }
-    for (const role of ['finance', 'comptable_lecture'] as const) {
+describe('Block B1: finance_alerts.list keeps 0709 per-row filtering', () => {
+  it('returns 200 with filtered rows for members (including finance, comptable_lecture, ventes and production)', async () => {
+    for (const role of ['finance', 'comptable_lecture', 'ventes', 'production'] as const) {
       const r = await callOp('finance_alerts.list', tok(role), {});
       expect(r.status).toBe(200);
+      expect(r.body.data).toEqual({ rows: [], total: 0, overflow: [] });
     }
   });
 });
@@ -249,8 +244,19 @@ describe('Block B5b & B6: repeated-digit ICE refused; company_legal approval enf
   });
 });
 
-describe('Block B7: optional face photo on people.create & shared face tiles', () => {
-  it('creates a member without facePhotoPath and returns them on /v1/web/shared/faces with faceFileId: null', async () => {
+describe('Block B7: optional face photo on people.create & shared face tiles exclusion', () => {
+  it('creates a member without facePhotoPath, rejects empty string, and excludes them from /v1/web/shared/faces', async () => {
+    for (const badPath of ['', '   ']) {
+      expect(
+        await callOp('people.create', tok('owner'), {
+          displayName: 'Bad Photo',
+          phone: '+212600008876',
+          roleId: A.roleIds.comptable_lecture,
+          facePhotoPath: badPath,
+        }),
+      ).toEqual({ status: 400, body: { code: 'invalid_input' } });
+    }
+
     const created = await callOp('people.create', tok('owner'), {
       displayName: 'Nadia Externe',
       phone: '+212600008877',
@@ -283,12 +289,8 @@ describe('Block B7: optional face photo on people.create & shared face tiles', (
       headers: { origin: 'https://app.test.ma', 'x-mosaid-web': '1', cookie: `${webCookies(false).device}=${shopSecret}` },
     });
     expect(faces.statusCode).toBe(200);
-    const body = JSON.parse(faces.body) as { faces: { userId: string; displayName: string; faceFileId: string | null }[] };
-    expect(body.faces.find((f) => f.userId === uid)).toEqual({
-      userId: uid,
-      displayName: 'Nadia Externe',
-      faceFileId: null,
-    });
+    const body = JSON.parse(faces.body) as { faces: { userId: string; displayName: string; faceFileId: string }[] };
+    expect(body.faces.find((f) => f.userId === uid)).toBeUndefined();
     expect(randomUUID()).toBeTruthy();
   });
 });
