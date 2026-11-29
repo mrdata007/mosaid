@@ -1,4 +1,7 @@
-// Floating Mosaid assistant panel (lazy-loaded on first open to keep the first-load bundle tiny).
+// Floating Mosaid assistant window (lazy-loaded on first open to keep the first-load bundle tiny).
+// A small NON-MODAL floating window above the round button: the page behind stays usable. Chat layout in the
+// style of modern AI chats (plain answers with a small mascot mark, soft user bubbles, one rounded composer
+// with the paperclip / microphone / send buttons), in Mosaid's colours, font and mascot.
 // Lazy i18n catalogues MUST be the very first imports (checked by src/i18n/lazy-ns.test.ts).
 import '../i18n/ns/assistant';
 import '../i18n/ns/accueil';
@@ -6,28 +9,46 @@ import '../i18n/ns/views';
 
 import { TextChatMessageAnswer, TEXT_CHAT_MAX_HISTORY, TEXT_CHAT_MAX_MESSAGE, type OpOutput, type textChatStatus } from '@erp/contract';
 import { useQueryClient } from '@tanstack/react-query';
-import { Fragment, useEffect, useId, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from 'react';
+import {
+  Fragment,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type FormEvent,
+  type KeyboardEvent,
+  type ReactNode,
+} from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link } from 'react-router';
+import { Link, useLocation } from 'react-router';
 import { request } from '../api/client';
 import { ApiFailure } from '../api/errors';
 import { useApiClient } from '../api/query';
 import { pageKey, sendItem, UploadEvent } from '../apps/inbox/events';
 import { fileProblem, linkedPath, UPLOAD_ACCEPT } from '../apps/inbox/logic';
 import { useSession } from '../auth/session';
-import { currentLanguage } from '../i18n';
+import { currentLanguage, i18n } from '../i18n';
 import { formatMoney } from '../i18n/format';
 import { Mascot, type MascotState } from '../mosaid/Mascot';
-import { usePermissions } from '../shell/context';
-import { CloseIcon, PaperclipIcon } from '../views/icons';
+import { usePermissions, useShellConfig } from '../shell/context';
+import { ArrowRightIcon, CloseIcon } from '../views/icons';
 import { NoticeDialog } from '../voice-chat/NoticeDialog';
 import { useOptionalVoiceChatContext } from '../voice-chat/context';
 import type { Phase } from '../voice-chat/session';
+import { pageContext } from './page-context';
 import type { AssistantInboxItem, FloatingSide, ThreadItem } from './types';
 import './panel.css';
 
 const SP = ' ';
 const COMMA = ', ';
+/** The composer grows from 1 to about 6 lines, then scrolls. */
+const COMPOSER_MAX_PX = 6 * 24;
+/** A visual viewport shorter than the layout one by more than this = the on-screen keyboard is open. */
+const KEYBOARD_MIN_PX = 80;
+
+export const SUGGESTION_KEYS = ['debts', 'late', 'lowStock', 'monthSales'] as const;
 
 const VOICE_MASCOT: Record<Phase, MascotState> = {
   idle: 'idle',
@@ -38,7 +59,7 @@ const VOICE_MASCOT: Record<Phase, MascotState> = {
   ending: 'idle',
 };
 
-const AMOUNT_RE = /(\d[\d\s\u00a0\u202f]*(?:[.,]\d+)?\s*(?:DH|درهم))/gi;
+const AMOUNT_RE = /(\d[\d\s  ]*(?:[.,]\d+)?\s*(?:DH|درهم))/gi;
 
 /** Isolates dirham amounts in <bdi dir="ltr"> so RTL Arabic lines never scramble figures. */
 function FormattedText({ text }: { text: string }): ReactNode {
@@ -55,49 +76,87 @@ function FormattedText({ text }: { text: string }): ReactNode {
   );
 }
 
+// ---- icons (24 px grid, our own drawings) ----------------------------------------------------------
+
+const ICON = { viewBox: '0 0 24 24', 'aria-hidden': true, focusable: 'false' } as const;
+const LINE = { fill: 'none', stroke: 'currentColor', strokeWidth: 1.9, strokeLinecap: 'round', strokeLinejoin: 'round' } as const;
+
+function ClipIcon() {
+  return (
+    <svg {...ICON} className="mo-asst-ico">
+      <path {...LINE} d="M20 11.2 12.2 19a5 5 0 0 1-7.1-7.1l8.1-8.1a3.3 3.3 0 0 1 4.7 4.7l-8 8a1.7 1.7 0 0 1-2.4-2.4l7.3-7.3" />
+    </svg>
+  );
+}
+
 function MicIcon() {
   return (
-    <svg className="mo-asst-mode__icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-      <rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor" />
-      <path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M8.5 21h7" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+    <svg {...ICON} className="mo-asst-ico">
+      <rect {...LINE} x="9" y="3" width="6" height="11" rx="3" />
+      <path {...LINE} d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21" />
     </svg>
   );
 }
 
-function WriteIcon() {
+function SendIcon() {
   return (
-    <svg className="mo-asst-mode__icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-      <path
-        d="M4 19.5V16L15.5 4.5a2.1 2.1 0 0 1 3 3L7 19H4Zm11-12 2.5 2.5"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.8"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
+    <svg {...ICON} className="mo-asst-ico">
+      <path {...LINE} strokeWidth={2.2} d="M12 19V5M6 11l6-6 6 6" />
     </svg>
   );
 }
 
-function SwapIcon() {
+function StopIcon() {
   return (
-    <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-      <path
-        d="M7 7h10m0 0-3-3m3 3-3 3M17 17H7m0 0 3 3m-3-3 3-3"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.8"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
+    <svg {...ICON} className="mo-asst-ico mo-asst-ico--sm">
+      <rect x="6" y="6" width="12" height="12" rx="2.5" fill="currentColor" />
     </svg>
   );
 }
+
+function NewChatIcon() {
+  return (
+    <svg {...ICON} className="mo-asst-ico">
+      <path {...LINE} d="M12 4H6.5A2.5 2.5 0 0 0 4 6.5v11A2.5 2.5 0 0 0 6.5 20h11a2.5 2.5 0 0 0 2.5-2.5V12" />
+      <path {...LINE} d="M17.6 3.6a1.9 1.9 0 0 1 2.8 2.8L13 13.8l-3.6.8.8-3.6 7.4-7.4Z" />
+    </svg>
+  );
+}
+
+function SideIcon() {
+  return (
+    <svg {...ICON} className="mo-asst-ico">
+      <path {...LINE} d="M7 8h11m0 0-3-3m3 3-3 3M17 16H6m0 0 3 3m-3-3 3-3" />
+    </svg>
+  );
+}
+
+function DocIcon({ image }: { image: boolean }) {
+  return image ? (
+    <svg {...ICON} className="mo-asst-ico">
+      <rect {...LINE} x="3.5" y="4.5" width="17" height="15" rx="2.5" />
+      <path {...LINE} d="m4 16 4.5-4.5 3.5 3.5 2.5-2.5L20 18" />
+      <circle cx="15.5" cy="9" r="1.5" fill="currentColor" />
+    </svg>
+  ) : (
+    <svg {...ICON} className="mo-asst-ico">
+      <path {...LINE} d="M6.5 3h7l5 5v11.5A1.5 1.5 0 0 1 17 21H6.5A1.5 1.5 0 0 1 5 19.5v-15A1.5 1.5 0 0 1 6.5 3Z" />
+      <path {...LINE} d="M13.5 3v5h5M8.5 13h7M8.5 16.5h5" />
+    </svg>
+  );
+}
+
+// ---- props -------------------------------------------------------------------------------------------
 
 export interface AssistantPanelProps {
+  id?: string;
   side: FloatingSide;
+  /** True while the window plays its closing animation (the widget unmounts it right after). */
+  closing?: boolean;
   onSwapSide: () => void;
   onClose: () => void;
+  /** Empties the thread and starts a new conversation id. */
+  onNewConversation: () => void;
   conversationId: string;
   items: readonly ThreadItem[];
   onAddItem: (item: ThreadItem) => void;
@@ -110,6 +169,48 @@ function inboxItemPath(id: string): string {
   return `/a/inbox/boite?item=${encodeURIComponent(id)}`;
 }
 
+const isImageName = (name: string) => /\.(jpe?g|png|webp|heic)$/i.test(name);
+
+// ---- file card (inbox flow), on the user's side -----------------------------------------------------
+
+function FileCardShell({
+  name,
+  error,
+  status,
+  link,
+  onNavigate,
+}: {
+  name: string;
+  error?: boolean;
+  status: ReactNode;
+  link?: { to: string; label: string } | null;
+  onNavigate: () => void;
+}) {
+  return (
+    <div className={error ? 'mo-asst-file-card mo-asst-file-card--error' : 'mo-asst-file-card'}>
+      <span className="mo-asst-file-card__icon">
+        <DocIcon image={isImageName(name)} />
+      </span>
+      <div className="mo-asst-file-card__body">
+        <span className="mo-asst-file-card__name" title={name}>
+          {name}
+        </span>
+        <p className="mo-asst-file-card__status" role={error ? 'alert' : undefined}>
+          {status}
+        </p>
+        {link && (
+          <div className="mo-asst-msg__links">
+            <Link className="mo-asst-link" to={link.to} onClick={onNavigate}>
+              {link.label}
+              <ArrowRightIcon className="mo-asst-link__arrow" />
+            </Link>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
 function FileMessageCard({
   entry,
   granted,
@@ -120,22 +221,12 @@ function FileMessageCard({
   onNavigate: () => void;
 }) {
   const { t } = useTranslation('assistant');
+  const name = entry.fileName;
   if (entry.uploading) {
-    return (
-      <div className="mo-asst-file-card">
-        <span className="mo-asst-file-card__name">{t('fileMsg.uploading', { name: entry.fileName })}</span>
-      </div>
-    );
+    return <FileCardShell name={name} status={t('fileMsg.sending')} onNavigate={onNavigate} />;
   }
   if (entry.errorCode) {
-    return (
-      <div className="mo-asst-file-card">
-        <span className="mo-asst-file-card__name">{entry.fileName}</span>
-        <p className="mo-asst-file-card__status" role="alert">
-          {t(`fileMsg.${entry.errorCode}`)}
-        </p>
-      </div>
-    );
+    return <FileCardShell name={name} error status={t(`fileMsg.${entry.errorCode}`)} onNavigate={onNavigate} />;
   }
 
   const item: AssistantInboxItem | undefined = entry.item;
@@ -144,43 +235,28 @@ function FileMessageCard({
   // Document reader off on server: explicit message + link to inbox item.
   if (entry.readerOff && (!item || item.status === 'received')) {
     return (
-      <div className="mo-asst-file-card">
-        <span className="mo-asst-file-card__name">{t('fileMsg.sent', { name: entry.fileName })}</span>
-        <p className="mo-asst-file-card__status">{t('fileMsg.readerOff')}</p>
-        {itemUrl && (
-          <div className="mo-asst-msg__links">
-            <Link className="mo-asst-link" to={itemUrl} onClick={onNavigate}>
-              {t('fileMsg.openInbox')}
-            </Link>
-          </div>
-        )}
-      </div>
+      <FileCardShell
+        name={name}
+        status={t('fileMsg.readerOff')}
+        link={itemUrl ? { to: itemUrl, label: t('fileMsg.openInbox') } : null}
+        onNavigate={onNavigate}
+      />
     );
   }
 
   if (!item || item.status === 'received') {
     return (
-      <div className="mo-asst-file-card">
-        <span className="mo-asst-file-card__name">{t('fileMsg.sent', { name: entry.fileName })}</span>
-        <p className="mo-asst-file-card__status">{t('fileMsg.received')}</p>
-        {itemUrl && (
-          <div className="mo-asst-msg__links">
-            <Link className="mo-asst-link" to={itemUrl} onClick={onNavigate}>
-              {t('fileMsg.open')}
-            </Link>
-          </div>
-        )}
-      </div>
+      <FileCardShell
+        name={name}
+        status={t('fileMsg.received')}
+        link={itemUrl ? { to: itemUrl, label: t('fileMsg.open') } : null}
+        onNavigate={onNavigate}
+      />
     );
   }
 
   if (item.status === 'reading') {
-    return (
-      <div className="mo-asst-file-card">
-        <span className="mo-asst-file-card__name">{t('fileMsg.sent', { name: entry.fileName })}</span>
-        <p className="mo-asst-file-card__status">{t('fileMsg.reading')}</p>
-      </div>
-    );
+    return <FileCardShell name={name} status={t('fileMsg.reading')} onNavigate={onNavigate} />;
   }
 
   if (item.status === 'drafted') {
@@ -189,16 +265,12 @@ function FileMessageCard({
         ? linkedPath(item.linkedType === 'receipt' ? 'receipt' : 'bill', item.linkedId)
         : itemUrl;
     return (
-      <div className="mo-asst-file-card">
-        <span className="mo-asst-file-card__name">{t('fileMsg.sent', { name: entry.fileName })}</span>
-        {draftUrl && (
-          <div className="mo-asst-msg__links">
-            <Link className="mo-asst-link" to={draftUrl} onClick={onNavigate}>
-              {t('fileMsg.draftReady')}
-            </Link>
-          </div>
-        )}
-      </div>
+      <FileCardShell
+        name={name}
+        status={t('fileMsg.received')}
+        link={draftUrl ? { to: draftUrl, label: t('fileMsg.draftReady') } : null}
+        onNavigate={onNavigate}
+      />
     );
   }
 
@@ -207,10 +279,10 @@ function FileMessageCard({
     const classLabel = item.class ? t(`fileMsg.class.${item.class}`) : null;
     const hasReadDetails = item.full && (classLabel || partner || item.totalCentimes !== null);
     return (
-      <div className="mo-asst-file-card">
-        <span className="mo-asst-file-card__name">{t('fileMsg.sent', { name: entry.fileName })}</span>
-        <p className="mo-asst-file-card__status">
-          {hasReadDetails ? (
+      <FileCardShell
+        name={name}
+        status={
+          hasReadDetails ? (
             <>
               {t('fileMsg.readLabel')}
               {classLabel && (
@@ -234,38 +306,23 @@ function FileMessageCard({
             </>
           ) : (
             t('fileMsg.needsCheck')
-          )}
-        </p>
-        {itemUrl && (
-          <div className="mo-asst-msg__links">
-            <Link className="mo-asst-link" to={itemUrl} onClick={onNavigate}>
-              {t('fileMsg.open')}
-            </Link>
-          </div>
-        )}
-      </div>
+          )
+        }
+        link={itemUrl ? { to: itemUrl, label: t('fileMsg.open') } : null}
+        onNavigate={onNavigate}
+      />
     );
   }
 
   const fallbackKey =
-    item.status === 'done'
-      ? 'fileMsg.done'
-      : item.status === 'rejected'
-        ? 'fileMsg.rejected'
-        : 'fileMsg.failed';
-
+    item.status === 'done' ? 'fileMsg.done' : item.status === 'rejected' ? 'fileMsg.rejected' : 'fileMsg.failed';
   return (
-    <div className="mo-asst-file-card">
-      <span className="mo-asst-file-card__name">{t('fileMsg.sent', { name: entry.fileName })}</span>
-      <p className="mo-asst-file-card__status">{t(fallbackKey)}</p>
-      {itemUrl && (
-        <div className="mo-asst-msg__links">
-          <Link className="mo-asst-link" to={itemUrl} onClick={onNavigate}>
-            {t('fileMsg.open')}
-          </Link>
-        </div>
-      )}
-    </div>
+    <FileCardShell
+      name={name}
+      status={t(fallbackKey)}
+      link={itemUrl ? { to: itemUrl, label: t('fileMsg.open') } : null}
+      onNavigate={onNavigate}
+    />
   );
 }
 
@@ -288,10 +345,45 @@ function textErrorKey(err: unknown): KnownTextError {
   return 'generic';
 }
 
+/** Enter sends on a computer; on a touch phone Enter makes a new line and the round button sends. */
+function enterSends(): boolean {
+  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return true;
+  return !window.matchMedia('(pointer: coarse)').matches;
+}
+
+/** The registry title key in the user's language, or undefined when the catalogue does not have it. */
+function translateKey(key: string): string | undefined {
+  return i18n.exists(key) ? (i18n.t as (k: string) => string)(key) : undefined;
+}
+
+/** Keeps the window above the phone's on-screen keyboard (visualViewport), so the composer stays visible. */
+function useKeyboardInset(): number {
+  const [inset, setInset] = useState(0);
+  useEffect(() => {
+    const vv = typeof window !== 'undefined' ? window.visualViewport : null;
+    if (!vv) return;
+    const update = () => {
+      const gap = window.innerHeight - vv.height - vv.offsetTop;
+      setInset(gap > KEYBOARD_MIN_PX ? Math.round(gap) : 0);
+    };
+    update();
+    vv.addEventListener('resize', update);
+    vv.addEventListener('scroll', update);
+    return () => {
+      vv.removeEventListener('resize', update);
+      vv.removeEventListener('scroll', update);
+    };
+  }, []);
+  return inset;
+}
+
 export default function AssistantPanel({
+  id,
   side,
+  closing = false,
   onSwapSide,
   onClose,
+  onNewConversation,
   conversationId,
   items,
   onAddItem,
@@ -305,12 +397,15 @@ export default function AssistantPanel({
   const client = useApiClient();
   const queryClient = useQueryClient();
   const granted = usePermissions();
+  const { apps } = useShellConfig();
+  const location = useLocation();
   const voice = useOptionalVoiceChatContext();
+  const keyboard = useKeyboardInset();
 
   const titleId = useId();
   const fileInputId = useId();
   const panelRef = useRef<HTMLElement>(null);
-  const inputRef = useRef<HTMLInputElement>(null);
+  const inputRef = useRef<HTMLTextAreaElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const threadRef = useRef<HTMLDivElement>(null);
   const closeBtnRef = useRef<HTMLButtonElement>(null);
@@ -319,14 +414,16 @@ export default function AssistantPanel({
   const [sending, setSending] = useState(false);
   const [disabledHint, setDisabledHint] = useState<string | null>(null);
 
+  const voiceShown = Boolean(voice);
   const voiceEnabled = Boolean(voice && voice.status?.available && voice.status?.on && voice.status?.isOwner);
   const textEnabled = Boolean(textStatus?.available && textStatus?.on && textStatus?.allowed && !textStatus?.budgetBlocked);
   const voicePhase: Phase = voice?.view.phase ?? 'idle';
   const voiceActive = voicePhase !== 'idle';
 
-  const mascotState: MascotState = voiceActive ? VOICE_MASCOT[voicePhase] : sending ? 'working' : 'idle';
+  const whyTextOff = !textEnabled ? (textStatus?.budgetBlocked ? t('budgetReached') : t('comingSoon')) : null;
+  const note = disabledHint ?? whyTextOff;
 
-  // Move focus into panel on open.
+  // Move focus into the composer on open (or onto Close when writing is off).
   useEffect(() => {
     if (textEnabled) inputRef.current?.focus();
     else closeBtnRef.current?.focus();
@@ -338,42 +435,29 @@ export default function AssistantPanel({
     if (el) el.scrollTop = el.scrollHeight;
   }, [items.length, sending]);
 
-  // Close on Escape even when focus moved to body (e.g. after sending disables the Send button).
+  // Auto-grow the composer from 1 to ~6 lines.
+  useLayoutEffect(() => {
+    const el = inputRef.current;
+    if (!el) return;
+    el.style.height = 'auto';
+    el.style.height = `${Math.min(el.scrollHeight, COMPOSER_MAX_PX)}px`;
+  }, [draft, voiceActive]);
+
+  // Escape closes when focus is in the window (or nowhere): the page behind keeps its own Escape.
   useEffect(() => {
     const onWindowKey = (e: globalThis.KeyboardEvent) => {
-      if (e.key !== 'Escape') return;
+      if (e.key !== 'Escape' || e.defaultPrevented) return;
       if (document.querySelector('.o-dialog')) return;
+      const active = document.activeElement;
+      const inside =
+        !active || active === document.body || Boolean(panelRef.current?.contains(active)) || Boolean(active.closest('.mo-asst-root'));
+      if (!inside) return;
       e.preventDefault();
       onClose();
     };
     window.addEventListener('keydown', onWindowKey);
     return () => window.removeEventListener('keydown', onWindowKey);
   }, [onClose]);
-
-  // Trap focus inside open panel and close on Escape (unless a nested modal dialog is open).
-  function onKeyDown(e: KeyboardEvent<HTMLElement>) {
-    if (e.key === 'Escape') {
-      if (document.querySelector('.o-dialog')) return;
-      e.preventDefault();
-      onClose();
-      return;
-    }
-    if (e.key !== 'Tab') return;
-    if (document.querySelector('.o-dialog')) return;
-    const focusables = panelRef.current?.querySelectorAll<HTMLElement>(
-      'a[href], button:not([disabled]), input:not([disabled]):not([tabindex="-1"]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
-    );
-    if (!focusables || focusables.length === 0) return;
-    const first = focusables[0]!;
-    const last = focusables[focusables.length - 1]!;
-    if (e.shiftKey && document.activeElement === first) {
-      e.preventDefault();
-      last.focus();
-    } else if (!e.shiftKey && document.activeElement === last) {
-      e.preventDefault();
-      first.focus();
-    }
-  }
 
   function handleTalkClick() {
     if (!voiceEnabled) {
@@ -382,15 +466,6 @@ export default function AssistantPanel({
     }
     setDisabledHint(null);
     voice?.tap();
-  }
-
-  function handleWriteClick() {
-    if (!textEnabled) {
-      setDisabledHint(textStatus?.budgetBlocked ? t('budgetReached') : t('comingSoon'));
-      return;
-    }
-    setDisabledHint(null);
-    inputRef.current?.focus();
   }
 
   function handleFileClick() {
@@ -425,14 +500,18 @@ export default function AssistantPanel({
       void queryClient.invalidateQueries({ queryKey: ['inbox.list'] });
       void queryClient.invalidateQueries({ queryKey: ['inbox.counts'] });
     } catch (err) {
-      const code = err instanceof ApiFailure && err.code === 'too_large' ? 'tooLarge' : err instanceof ApiFailure && err.code === 'invalid_file' ? 'invalidFile' : 'uploadError';
+      const code =
+        err instanceof ApiFailure && err.code === 'too_large'
+          ? 'tooLarge'
+          : err instanceof ApiFailure && err.code === 'invalid_file'
+            ? 'invalidFile'
+            : 'uploadError';
       onUpdateItem(msgId, { uploading: false, errorCode: code });
     }
   }
 
-  async function handleSendText(e: FormEvent) {
-    e.preventDefault();
-    const message = draft.trim();
+  async function sendMessage(raw: string) {
+    const message = raw.trim().slice(0, TEXT_CHAT_MAX_MESSAGE);
     if (!message || sending) return;
     if (!textEnabled) {
       setDisabledHint(textStatus?.budgetBlocked ? t('budgetReached') : t('comingSoon'));
@@ -448,6 +527,8 @@ export default function AssistantPanel({
         .slice(-TEXT_CHAT_MAX_HISTORY)
         // the server accepts at most 2000 characters per history item; a long reply must not block the next turn
         .map((m) => ({ role: m.role, text: m.text.slice(0, 2000) }));
+      // The screen the user is on: route ids + title only (never page text or field values).
+      const page = pageContext(location.pathname, apps, translateKey);
       const answer = await request(
         () =>
           session.transport.post('/v1/text-chat/message', {
@@ -455,6 +536,7 @@ export default function AssistantPanel({
             message,
             language: currentLanguage(),
             history,
+            ...(page ? { page } : {}),
           }),
         TextChatMessageAnswer,
         false,
@@ -481,124 +563,107 @@ export default function AssistantPanel({
     }
   }
 
+  function handleSubmit(e: FormEvent) {
+    e.preventDefault();
+    void sendMessage(draft);
+  }
+
+  function onComposerKeyDown(e: KeyboardEvent<HTMLTextAreaElement>) {
+    if (e.key !== 'Enter' || e.shiftKey || e.nativeEvent.isComposing) return;
+    if (!enterSends()) return;
+    e.preventDefault();
+    void sendMessage(draft);
+  }
+
+  function handleNewConversation() {
+    if (sending) return;
+    setDraft('');
+    setDisabledHint(null);
+    onNewConversation();
+    requestAnimationFrame(() => (textEnabled ? inputRef.current : closeBtnRef.current)?.focus());
+  }
+
   const handleLinkClick = () => {
-    // On narrow phones, close the full-screen panel when opening a linked record.
+    // On narrow phones, close the window when opening a linked record so the record is fully visible.
     if (typeof window !== 'undefined' && window.matchMedia?.('(width < 48em)').matches) onClose();
   };
 
-  const whyTextOff = !textEnabled
-    ? textStatus?.budgetBlocked
-      ? t('budgetReached')
-      : t('comingSoon')
-    : null;
+  const canSend = textEnabled && !sending && !voiceActive && draft.trim() !== '';
+  const style = keyboard > 0 ? ({ '--mo-asst-kb': `${keyboard}px` } as CSSProperties) : undefined;
 
   return (
     <section
       ref={panelRef}
+      id={id}
       className="mo-asst-panel"
       data-side={side}
+      data-state={closing ? 'closing' : 'open'}
+      data-kb={keyboard > 0 ? 'open' : undefined}
+      style={style}
       role="dialog"
-      aria-modal="true"
+      aria-modal="false"
       aria-labelledby={titleId}
-      onKeyDown={onKeyDown}
     >
-      <header className="mo-asst-panel__head">
-        <div className="mo-asst-panel__brand">
-          <Mascot s={mascotState} size={32} />
-          <h2 id={titleId} className="mo-asst-panel__title">
-            {t('title')}
-          </h2>
-        </div>
-        <div className="mo-asst-panel__head-actions">
+      <header className="mo-asst-head">
+        <h2 id={titleId} className="mo-asst-head__title">
+          {t('title')}
+        </h2>
+        <div className="mo-asst-head__actions">
           <button
             type="button"
-            className="mo-asst-panel__icon-btn"
+            className="mo-asst-icon-btn"
+            aria-label={t('newChat')}
+            title={t('newChat')}
+            disabled={items.length === 0 || sending}
+            onClick={handleNewConversation}
+          >
+            <NewChatIcon />
+          </button>
+          <button
+            type="button"
+            className="mo-asst-icon-btn mo-asst-icon-btn--quiet"
             aria-label={t('swapSide')}
             title={t('swapSide')}
             onClick={onSwapSide}
           >
-            <SwapIcon />
+            <SideIcon />
           </button>
           <button
             ref={closeBtnRef}
             type="button"
-            className="mo-asst-panel__icon-btn"
+            className="mo-asst-icon-btn"
             aria-label={t('close')}
             title={t('close')}
             onClick={onClose}
           >
-            <CloseIcon />
+            <CloseIcon className="mo-asst-ico" />
           </button>
         </div>
       </header>
 
-      <div className="mo-asst-modes" role="group" aria-label={t('modesLabel')}>
-        <button
-          type="button"
-          className="mo-asst-mode"
-          aria-pressed={voiceActive}
-          aria-disabled={!voiceEnabled || undefined}
-          onClick={handleTalkClick}
-        >
-          <MicIcon />
-          <span>{t('talk')}</span>
-        </button>
-        <button
-          type="button"
-          className="mo-asst-mode"
-          aria-disabled={!textEnabled || undefined}
-          onClick={handleWriteClick}
-        >
-          <WriteIcon />
-          <span>{t('write')}</span>
-        </button>
-        <button
-          type="button"
-          className="mo-asst-mode"
-          disabled={!canUploadFile}
-          onClick={handleFileClick}
-        >
-          <PaperclipIcon className="mo-asst-mode__icon" />
-          <span>{t('file')}</span>
-        </button>
-        <input
-          ref={fileInputRef}
-          id={fileInputId}
-          type="file"
-          accept={UPLOAD_ACCEPT}
-          className="mo-asst-sr"
-          tabIndex={-1}
-          aria-label={t('file')}
-          onChange={(e) => {
-            void handleFilePicked(e.target.files);
-            e.target.value = '';
-          }}
-        />
-      </div>
-
-      {(!voiceEnabled || !textEnabled) && (
-        <p className="mo-asst-mode-note" role="status">
-          {disabledHint ?? whyTextOff ?? t('comingSoon')}
-        </p>
-      )}
-
-      {voiceActive && voice && (
-        <div className="mo-asst-voice-bar" role="status" aria-live="polite">
-          <div className="mo-asst-voice-bar__meta">
-            <span>{tVoice(`voice.${voicePhase}`)}</span>
-            {voice.view.secondsLeft !== null && (
-              <span>{tVoice('voice.countdown', { seconds: voice.view.secondsLeft })}</span>
-            )}
-            {voice.view.weak && <span>{tVoice('voice.weak')}</span>}
-          </div>
-          <button type="button" className="o-btn o-btn--secondary" onClick={() => voice.stop()}>
-            {tVoice('voice.stop')}
-          </button>
-        </div>
-      )}
-
       <div ref={threadRef} className="mo-asst-thread" role="log" aria-label={t('threadLabel')} aria-live="polite">
-        {items.length === 0 && <p className="mo-asst-welcome">{t('welcome')}</p>}
+        {items.length === 0 && (
+          <div className="mo-asst-empty">
+            <Mascot s={voiceActive ? VOICE_MASCOT[voicePhase] : 'idle'} size={64} />
+            <p className="mo-asst-empty__greeting">{t('greeting')}</p>
+            <p className="mo-asst-empty__hint">{t('welcome')}</p>
+            {textEnabled && (
+              <div className="mo-asst-suggestions" role="group" aria-label={t('suggestionsLabel')}>
+                {SUGGESTION_KEYS.map((k) => (
+                  <button
+                    key={k}
+                    type="button"
+                    className="mo-asst-suggestion"
+                    disabled={sending}
+                    onClick={() => void sendMessage(t(`suggestions.${k}`))}
+                  >
+                    {t(`suggestions.${k}`)}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
         {items.map((item) => {
           if (item.kind === 'voice') {
             return (
@@ -609,60 +674,149 @@ export default function AssistantPanel({
           }
           if (item.kind === 'file') {
             return (
-              <div
-                key={item.id}
-                className={item.errorCode ? 'mo-asst-msg mo-asst-msg--assistant mo-asst-msg--error' : 'mo-asst-msg mo-asst-msg--assistant'}
-              >
+              <div key={item.id} className="mo-asst-msg mo-asst-msg--file">
                 <FileMessageCard entry={item} granted={granted} onNavigate={handleLinkClick} />
               </div>
             );
           }
-          const cls =
-            item.role === 'user'
-              ? 'mo-asst-msg mo-asst-msg--user'
-              : item.isError
-                ? 'mo-asst-msg mo-asst-msg--assistant mo-asst-msg--error'
-                : 'mo-asst-msg mo-asst-msg--assistant';
+          if (item.role === 'user') {
+            return (
+              <div key={item.id} className="mo-asst-msg mo-asst-msg--user">
+                <p className="mo-asst-msg__text">{item.text}</p>
+              </div>
+            );
+          }
           return (
-            <div key={item.id} className={cls}>
-              <p className="mo-asst-msg__text">
-                <FormattedText text={item.text} />
-              </p>
-              {item.links && item.links.length > 0 && (
-                <div className="mo-asst-msg__links">
-                  {item.links.map((l) => (
-                    <Link key={l.to} className="mo-asst-link" to={l.to} onClick={handleLinkClick}>
-                      {l.label}
-                    </Link>
-                  ))}
-                </div>
-              )}
+            <div
+              key={item.id}
+              className={item.isError ? 'mo-asst-msg mo-asst-msg--assistant mo-asst-msg--error' : 'mo-asst-msg mo-asst-msg--assistant'}
+            >
+              <span className="mo-asst-msg__mark">
+                <Mascot s={item.isError ? 'confused' : 'idle'} size={26} />
+              </span>
+              <div className="mo-asst-msg__body">
+                <p className="mo-asst-msg__text">
+                  <FormattedText text={item.text} />
+                </p>
+                {item.links && item.links.length > 0 && (
+                  <div className="mo-asst-msg__links">
+                    {item.links.map((l) => (
+                      <Link key={l.to} className="mo-asst-link" to={l.to} onClick={handleLinkClick}>
+                        {l.label}
+                        <ArrowRightIcon className="mo-asst-link__arrow" />
+                      </Link>
+                    ))}
+                  </div>
+                )}
+              </div>
             </div>
           );
         })}
         {sending && (
-          <div className="mo-asst-thinking" role="status">
-            <Mascot s="working" size={24} />
-            <span>{t('thinking')}</span>
+          <div className="mo-asst-msg mo-asst-msg--assistant mo-asst-thinking" role="status">
+            <span className="mo-asst-msg__mark">
+              <Mascot s="working" size={26} />
+            </span>
+            <span className="mo-asst-thinking__label">{t('thinking')}</span>
+            <span className="mo-asst-dots" aria-hidden="true">
+              <span />
+              <span />
+              <span />
+            </span>
           </div>
         )}
       </div>
 
-      <form className="mo-asst-form" onSubmit={(e) => void handleSendText(e)}>
-        <input
-          ref={inputRef}
-          type="text"
-          className="mo-asst-input"
-          value={draft}
-          maxLength={TEXT_CHAT_MAX_MESSAGE}
-          disabled={!textEnabled || sending}
-          placeholder={textEnabled ? t('inputPlaceholder') : (whyTextOff ?? t('comingSoon'))}
-          aria-label={t('inputLabel')}
-          onChange={(e) => setDraft(e.target.value)}
-        />
-        <button type="submit" className="o-btn o-btn--primary mo-asst-send" disabled={!textEnabled || sending || draft.trim() === ''}>
-          {t('send')}
-        </button>
+      <form className="mo-asst-dock" onSubmit={handleSubmit}>
+        {note && (
+          <p className="mo-asst-note" role="status">
+            {note}
+          </p>
+        )}
+        <div className="mo-asst-composer" data-voice={voiceActive ? voicePhase : undefined}>
+          {voiceActive && voice ? (
+            <div className="mo-asst-voice" role="status" aria-live="polite">
+              <span className="mo-asst-voice__wave" data-phase={voicePhase} aria-hidden="true">
+                <span />
+                <span />
+                <span />
+                <span />
+              </span>
+              <span className="mo-asst-voice__text">
+                <span className="mo-asst-voice__phase">{tVoice(`voice.${voicePhase}`)}</span>
+                {(voice.view.secondsLeft !== null || voice.view.weak) && (
+                  <span className="mo-asst-voice__meta">
+                    {voice.view.secondsLeft !== null && <span>{tVoice('voice.countdown', { seconds: voice.view.secondsLeft })}</span>}
+                    {voice.view.weak && <span>{tVoice('voice.weak')}</span>}
+                  </span>
+                )}
+              </span>
+            </div>
+          ) : (
+            <textarea
+              ref={inputRef}
+              className="mo-asst-input"
+              rows={1}
+              value={draft}
+              maxLength={TEXT_CHAT_MAX_MESSAGE}
+              disabled={!textEnabled || sending}
+              placeholder={textEnabled ? t('inputPlaceholder') : (whyTextOff ?? t('comingSoon'))}
+              aria-label={t('inputLabel')}
+              onChange={(e) => setDraft(e.target.value)}
+              onKeyDown={onComposerKeyDown}
+            />
+          )}
+          <div className="mo-asst-composer__bar">
+            <div className="mo-asst-composer__tools">
+              <button
+                type="button"
+                className="mo-asst-tool"
+                aria-label={t('file')}
+                title={t('file')}
+                disabled={!canUploadFile}
+                onClick={handleFileClick}
+              >
+                <ClipIcon />
+              </button>
+              {voiceShown && (
+                <button
+                  type="button"
+                  className="mo-asst-tool"
+                  aria-label={t('talk')}
+                  title={t('talk')}
+                  aria-pressed={voiceActive}
+                  aria-disabled={!voiceEnabled || undefined}
+                  onClick={handleTalkClick}
+                >
+                  <MicIcon />
+                </button>
+              )}
+            </div>
+            {voiceActive && voice ? (
+              <button type="button" className="mo-asst-stop" onClick={() => voice.stop()}>
+                <StopIcon />
+                <span>{tVoice('voice.stop')}</span>
+              </button>
+            ) : (
+              <button type="submit" className="mo-asst-send" aria-label={t('send')} title={t('send')} disabled={!canSend}>
+                <SendIcon />
+              </button>
+            )}
+          </div>
+          <input
+            ref={fileInputRef}
+            id={fileInputId}
+            type="file"
+            accept={UPLOAD_ACCEPT}
+            className="mo-asst-sr"
+            tabIndex={-1}
+            aria-label={t('file')}
+            onChange={(e) => {
+              void handleFilePicked(e.target.files);
+              e.target.value = '';
+            }}
+          />
+        </div>
       </form>
 
       {voice?.notice && (

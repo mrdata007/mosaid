@@ -68,11 +68,33 @@ export const TextChatLink = z.strictObject({
   to: z.string().regex(/^\/[a-zA-Z0-9/_?&=%.-]{1,300}$/),
 });
 
+/** An app or action id of the web registry (web/src/apps/registry.ts), e.g. "ventes" / "factures-fournisseurs". */
+const PageSegment = z.string().regex(/^[a-z][a-z0-9-]{0,39}$/);
+
+/**
+ * The screen the user is looking at, so "cette facture" / "ce client" can be answered (optional: old
+ * clients do not send it). Route ids and the screen title only: never page text, DOM or field values.
+ * Untrusted context for the model; the record itself is read with the caller's own rights.
+ */
+export const TextChatPage = z.strictObject({
+  app: PageSegment,
+  action: PageSegment,
+  /** The record uuid when the user is on a record (/a/<app>/<action>/<uuid>). */
+  recordId: z.uuid().optional(),
+  /** The screen title in the user's language ("Factures", "الفواتير"): letters, digits, simple punctuation. */
+  title: z
+    .string()
+    .trim()
+    .regex(/^[\p{L}\p{M}\p{N} '’.,()/&-]{1,80}$/u)
+    .optional(),
+});
+
 export const TextChatMessageBody = z.strictObject({
   conversationId: z.uuid(),
   message: z.string().trim().min(1).max(TEXT_CHAT_MAX_MESSAGE),
   language: z.enum(['fr', 'ar']).default('fr'),
   history: z.array(TextChatHistoryItem).max(TEXT_CHAT_MAX_HISTORY).default([]),
+  page: TextChatPage.optional(),
 });
 
 export const TextChatMessageAnswer = z.strictObject({
