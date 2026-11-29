@@ -9,15 +9,15 @@
 | Metric | Count |
 | --- | ---: |
 | **Total catalogue rows** | **87** |
-| **Distinct file and test-title references** | **93** |
+| **Distinct file and test-title references** | **94** |
 | **Green rows in the inherited 78-row catalogue** | **63** |
 | **Original gaps before the inherited N1 tests** | **38** |
 | **Release-bar API flow suites** | **14** |
-| **Release-bar API workflow cases** (27 ordinary, 10 expected failures) | **37** |
+| **Release-bar API workflow cases** (28 ordinary, 9 expected failures) | **37** |
 | **Catalogue checker cases** (`api/test/release-catalogue.test.ts`) | **4** |
 | **Distinct rendered browser cases added** (one ordinary, two expected failures) | **3** |
-| **Final `green` rows** | **75** |
-| **Final issue-linked expected-failure rows** (10 API, two browser) | **12** |
+| **Final `green` rows** | **76** |
+| **Final issue-linked expected-failure rows** (9 API, two browser) | **11** |
 | **Remaining catalogue rows without a test reference** | **0** |
 
 A green row points to a standard test for the behavior named in its steps. Browser and database references complement the API workflow tests. The linked browser cases render individual behaviors with synthetic server responses. Broader variants of #121 and #122 remain open.
@@ -34,11 +34,10 @@ A green row points to a standard test for the behavior named in its steps. Brows
 
 ### Open release-bar issues and coverage
 
-Twelve rows cite the issue and the test with the expected failure. The merged fixes #93, #94, and #111 are covered by ordinary passing regressions.
+Eleven rows cite the issue and the test with the expected failure. The merged fixes #93, #94, #95, and #111 are covered by ordinary passing regressions.
 
 | Issue | Severity | Area | Summary | Test File |
 | --- | --- | --- | --- | --- |
-| `#95` | **S1** | Customer statement | `customers.statement` ignores CGI 2026 RAS tax withholding, permanently overstating customer balance | `api/test/release-statement-aging.test.ts` |
 | `#100` | **S1** | Sales | Discount limit bypass in `app._check_line_limit` after per-line rounding (`0716`) allows unauthorized discount | `api/test/release-sales.test.ts` |
 | `#96` | **S2** | Purchases | `purchase_orders.remaining` / `receiptStatus` ignore supplier returns, blocking replacement receipts | `api/test/release-purchases.test.ts` |
 | `#101` | **S2** | Sales | Discount limit bypass by duplicating an existing manager-approved discounted line in `app._write_quote_lines` | `api/test/release-sales.test.ts` |
@@ -116,7 +115,7 @@ Twelve rows cite the issue and the test with the expected failure. The merged fi
 | accountant export | Official invoice & credit note PDF CGI art. 145 mentions & VAT-per-rate table | Post consecutive official invoices + credit note -> verify seller legal mentions, B2B ICE / Particulier without ICE, per-rate VAT table, payment terms, and byte-identical v1 reprint | owner, ventes, checker | `api/test/official-invoicing-e2e.test.ts::three invoices post with consecutive numbers 1..3; B2B PDF has every art. 145 mention; totals to the centime` | green |
 | accountant export | Discounted invoice PDF (`Prix catalogue`, `Rem.%`) & layout v2 safety | Render invoice from discounted delivery keeping 6 % discount & per-rate VAT block; serve byte-identical v1 or generate v2 safely | owner, ventes | `api/test/pdf-w3a1.test.ts::GA-09: the invoice made from a delivery keeps the 6 % discount and 15,79 DH before VAT` | green |
 | statement & aging | `Relevé client` running balance, role & tenant walls | Opening balance + posted invoice + credit note + partial payment -> exact opening, chronological lines, running & closing balance; `magasin` 403; other tenant 404 | finance, ventes, magasin | `api/test/release-statement-aging.test.ts::customers.statement shows opening, invoice, credit note, and payment with exact running balance, plus role & tenant walls` | green |
-| statement & aging | `Relevé client` CGI 2026 RAS tax withholding | Invoice settled via payment + CGI 2026 RAS withholding must show 0 closing balance in `customers.statement` | finance, owner | `api/test/release-statement-aging.test.ts::#95: customers.statement accounts for CGI 2026 RAS tax withholding so a RAS-settled invoice closes at 0 centimes` | it.fails #95 |
+| statement & aging | `Relevé client` CGI 2026 RAS tax withholding | Invoice settled via payment + CGI 2026 RAS withholding must show 0 closing balance in `customers.statement` | finance, owner | `api/test/release-statement-aging.test.ts::#95: customers.statement accounts for CGI 2026 RAS tax withholding so a RAS-settled invoice closes at 0 centimes`<br>`api/test/customer-statement-ras.test.ts::the issue: 120 000 DH TTC, 15 000 DH RAS (75 % of the VAT), 105 000 DH cash with certificate -> closes at 0 with a ras line` | green |
 | statement & aging | Customer & supplier `Balance âgée` matching Accueil totals | Post 5 customer invoices (not due, 1–30, 31–60, 61–90, 90+) & 3 supplier bills -> `receivables.aging` & `payables.aging` buckets match `accounting.dashboard` unpaid & overdue centime-for-centime | finance, owner | `api/test/release-statement-aging.test.ts::customer & supplier aging buckets (notDue, 1-30, 31-60, 61-90, 90+) match accounting.dashboard unpaid & overdue centime-for-centime` | green |
 | statement & aging | Accueil receivables match unpaid invoice list | Post a 1,000 DH invoice and collect 300 DH. Confirm the unpaid invoice list footer and Accueil both show 700 DH outstanding | owner | `api/test/p1d-money-accountant.test.ts::invoice 1 000 DH with 300 DH paid -> unpaid footer due = 700 DH, matching accounting.dashboard` | green |
 | roles & rights | Current roles and legacy Office allow/403 deny matrix, `costs.view`, RH privacy, `rep` scope & tenant isolation | Exercise every built-in role (`owner`, `admin`, `achats`, `ventes`, `finance`, `rh`, `magasin`, `production`, `checker`, `worker`, `rep`, `driver`, `chef_chantier`, `comptable_lecture`, `office`) with real allow + `403 forbidden_role` checks, `costs.view` wall, RH wage/CIN privacy, and company B isolation | 14 built-in roles and legacy Office | `api/test/release-roles-rights.test.ts::enforces real allow + 403 deny boundaries for every built-in role on origin/main` | green |
