@@ -161,6 +161,7 @@ CREATE TABLE public.issued_instruments (
 );
 ALTER TABLE public.instrument_leaves ADD FOREIGN KEY (company_id,issued_instrument_id) REFERENCES public.issued_instruments(company_id,id);
 CREATE INDEX issued_instruments_by_book ON public.issued_instruments(company_id,book_id,state);
+CREATE INDEX issued_instruments_by_expense ON public.issued_instruments(company_id,expense_id) WHERE expense_id IS NOT NULL;
 
 CREATE TABLE public.issued_instrument_allocations (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -370,6 +371,7 @@ DECLARE
   c uuid := app.current_company_id();
   ev uuid; h text; result uuid; paper uuid; previous_book uuid; new_book uuid; vendor uuid; expense uuid;
   b public.instrument_books; old_paper public.issued_instruments; leaf public.instrument_leaves;
+  expense_row public.expenses;
   lines jsonb; line jsonb; doc uuid; bill public.supplier_invoices; taken bigint; holder text;
   amount bigint; payee text; lang text; city text; issued date; due date; cause_text text; drawer text; address_text text;
   supplier_name text; supplier_address text;
@@ -433,9 +435,21 @@ BEGIN
   END IF;
   IF expense IS NOT NULL THEN
     PERFORM app.require_permission('expenses.view');
-    IF NOT EXISTS (SELECT 1 FROM public.expenses e WHERE e.company_id=c AND e.id=expense) THEN RAISE EXCEPTION 'not_found'; END IF;
-    IF NOT EXISTS (SELECT 1 FROM public.expenses e WHERE e.company_id=c AND e.id=expense AND e.status='confirmed' AND e.paid_from='bank'
-                    AND e.total_centimes>=amount) THEN RAISE EXCEPTION 'invalid_event'; END IF;
+    -- Different books can cover the same expense. Serialize their claims before summing.
+    SELECT e.* INTO expense_row FROM public.expenses e WHERE e.company_id=c AND e.id=expense FOR NO KEY UPDATE;
+    IF NOT FOUND THEN RAISE EXCEPTION 'not_found'; END IF;
+    IF expense_row.status<>'confirmed' OR expense_row.paid_from IS DISTINCT FROM 'bank' THEN RAISE EXCEPTION 'invalid_event'; END IF;
+    -- Expense papers have no supplier payment row. Given and cashed amounts still cover the expense.
+    SELECT coalesce(sum(i.amount_centimes),0),
+           (array_agg(concat_ws(' ',i.id::text,l.number) ORDER BY i.id))[1] INTO taken,holder
+      FROM public.issued_instruments i
+      LEFT JOIN public.instrument_leaves l ON (l.company_id,l.id)=(i.company_id,i.leaf_id)
+     WHERE i.company_id=c AND i.expense_id=expense AND i.id IS DISTINCT FROM paper
+       AND i.state<>'cancelled' AND (i.outcome IS NULL OR i.outcome='cashed');
+    IF amount > expense_row.total_centimes-taken THEN
+      IF holder IS NOT NULL THEN RAISE EXCEPTION 'over_allocated' USING DETAIL=holder; END IF;
+      RAISE EXCEPTION 'over_allocated';
+    END IF;
   END IF;
   PERFORM d.id FROM public.supplier_invoices d WHERE d.company_id=c AND d.id IN (
     SELECT (x->>'document_id')::uuid FROM jsonb_array_elements(lines) x

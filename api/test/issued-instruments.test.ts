@@ -20,9 +20,10 @@ beforeAll(async () => {
   account = await instrumentAccount(db, a);
   const session = (co: InvoicingCo, role: keyof typeof co.co.userIds) => ({ ...co.as(role), deviceId: co.co.deviceId });
   pool = poolFor(db);
-  // These personal sessions have no fresh PIN. All four B2 writes must work this way.
   app = buildServer({ db: pool, config: testConfig(), sessions: fakeSessions({
     buyer: session(a, 'achats'), reader: session(a, 'comptable_lecture'), office: session(a, 'office'),
+    buyerWithPin: { ...session(a, 'achats'), pinVerifiedAt: new Date() },
+    readerWithPin: { ...session(a, 'comptable_lecture'), pinVerifiedAt: new Date() },
     other: session(b, 'owner'), shop: { ...session(a, 'owner'), isShop: true },
   }) });
   await app.ready();
@@ -76,8 +77,12 @@ it('allows the accountant to read the book, honours issuer and shop restrictions
   expect(first.body.data).toMatchObject({ createdBy: a.co.userIds.achats, createdAt: expect.any(String) });
   const leafId = first.body.data.leaves[0].id as string;
   const voidLeaf = { leafId, state: 'lost', reason: 'Perte déclarée' };
-  expect(await op('leaves.void', 'reader', voidLeaf)).toEqual({ status: 403, body: { code: 'forbidden_role' } });
-  expect(await op('leaves.void', 'buyer', voidLeaf)).toEqual({ status: 200, body: { data: { ok: true } } });
+  expect(await op('leaves.void', 'readerWithPin', voidLeaf)).toEqual({ status: 403, body: { code: 'forbidden_role' } });
+  for (const state of ['spoiled', 'lost']) {
+    expect(await op('leaves.void', 'buyer', { ...voidLeaf, state })).toEqual({ status: 401, body: { code: 'pin_required' } });
+  }
+  expect((await op('instrument_books.get', 'reader', { id })).body.data.leaves[0].state).toBe('free');
+  expect(await op('leaves.void', 'buyerWithPin', voidLeaf)).toEqual({ status: 200, body: { data: { ok: true } } });
   expect((await op('instrument_books.get', 'reader', { id })).body.data.leaves[0]).toMatchObject({
     id: leafId, state: 'lost', spoiledReason: 'Perte déclarée', spoiledBy: a.co.userIds.achats, spoiledAt: expect.any(String),
   });

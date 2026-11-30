@@ -36,10 +36,11 @@ it('uses the existing supplier-payment evidence and admits only integer net cent
   expect(op.input.safeParse({ ...supplier, allocations: [{ ...allocation, grossCentimes: 200000 }] }).success).toBe(false);
 });
 
-it('keeps all B2 operations personal and outside PIN renewal', () => {
+it('keeps all B2 operations personal and requires a fresh PIN only for voiding a leaf', () => {
   for (const name of ['instrument_books.accounts', 'instrument_books.create', 'instrument_books.list', 'instrument_books.get',
-    'issued.save', 'issued.list', 'issued.get', 'issued.cancel', 'leaves.void', 'issued.document_reserved']) {
+    'issued.save', 'issued.list', 'issued.get', 'issued.cancel', 'issued.document_reserved']) {
     expect(definition(name)).toMatchObject({ stepUp: false, shop: false });
   }
+  expect(definition('leaves.void')).toMatchObject({ stepUp: true, shop: false });
   expect(definition('supplier_payments.record').stepUp).toBe(true);
 });

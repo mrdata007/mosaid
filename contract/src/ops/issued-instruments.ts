@@ -76,7 +76,7 @@ export const issuedCancel = defineOp({
 export const leavesVoid = defineOp({
   name: 'leaves.void',
   input: z.strictObject({ leafId: Id, state: z.enum(['spoiled', 'lost']), reason: Text.max(500), photoFileId: Id.optional() }),
-  output: Ok,
+  output: Ok, stepUp: true,
 });
 /** Gross centimes reserved by live papers for a confirmed supplier bill or opening. */
 export const issuedDocumentReserved = defineOp({

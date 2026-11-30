@@ -36,6 +36,15 @@ const getPaper = (id: string) => value<{ id: string; state: string; leafId: stri
   a.as('comptable_lecture'), 'SELECT app.issued_get($1) AS v', [id],
 );
 
+async function bankExpense(totalCentimes: number, vatCentimes = 0) {
+  const finance = a.as('finance');
+  const id = await value<string>(finance, "SELECT app.propose_expense($1,'test/t.jpg',NULL,$2::jsonb) AS v",
+    [randomUUID(), JSON.stringify({ total_centimes: totalCentimes, vat_centimes: vatCentimes })]);
+  await query(finance, 'SELECT app.confirm_expense($1,$2::jsonb)',
+    [id, JSON.stringify({ expense_date: '2026-09-01', paid_from: 'bank' })]);
+  return id;
+}
+
 beforeAll(async () => {
   db = await createTestDb();
   a = await seedInvoicing(db, 'Papiers A');
@@ -262,9 +271,7 @@ it('tracks a bank-paid expense and a supplier opening, and preserves a voided le
   await expect(onOpening(15001)).rejects.toThrow('over_allocated');
   await onOpening(15000);
   expect(await reserved(open)).toBe(15000);
-  const expense = await value<string>(a.as('finance'),
-    "SELECT app.propose_expense($1,'test/t.jpg',NULL,$2::jsonb) AS v", [randomUUID(), JSON.stringify({ total_centimes: 24000, vat_centimes: 4000 })]);
-  await query(a.as('finance'), "SELECT app.confirm_expense($1,'{\"expense_date\":\"2026-09-01\",\"paid_from\":\"bank\"}')", [expense]);
+  const expense = await bankExpense(24000, 4000);
   const tracking = await save(draft(id, { expense_id: expense, amount_centimes: 24000 }), a.as('finance'));
   expect(await getPaper(tracking)).toMatchObject({ expenseId: expense, supplierId: null, paymentId: null, allocations: [] });
   const leaves = (await getBook(id)).leaves;
@@ -279,8 +286,34 @@ it('tracks a bank-paid expense and a supplier opening, and preserves a voided le
   expect((await getBook(id)).leaves[1]).toMatchObject({ state: 'spoiled', photoFileId: ownPhoto });
 });
 
+it('caps live expense papers to the centime and releases room on edits, cancellation and rejection', async () => {
+  const expense = await bankExpense(24000);
+  const bookId = await book();
+  const claim = (amount: number, id?: string) =>
+    save(draft(bookId, { id, expense_id: expense, amount_centimes: amount }), a.as('finance'));
+  const first = await claim(15001);
+  await expect(claim(9000)).rejects.toMatchObject({ message: 'over_allocated', detail: first + ' 0000100' });
+  const second = await claim(8999);
+  await expect(claim(15002, first)).rejects.toThrow('over_allocated');
+  expect((await getPaper(first)).amountCentimes).toBe(15001);
+  await claim(10000, first);
+  await cancel(second);
+  const rest = await claim(14000);
+
+  // These later lifecycle states still cover the expense until the paper fails.
+  for (const state of ['printed', 'given']) {
+    await db.asAdmin((q) => q('UPDATE issued_instruments SET state=$2 WHERE id=$1', [first, state]));
+    await expect(claim(1)).rejects.toThrow('over_allocated');
+  }
+  await db.asAdmin((q) => q("UPDATE issued_instruments SET outcome='cashed',outcome_on=$2 WHERE id=$1", [first, day]));
+  await expect(claim(1)).rejects.toThrow('over_allocated');
+  await db.asAdmin((q) => q("UPDATE issued_instruments SET state='given',outcome='rejected',outcome_on=$2 WHERE id=$1", [rest, day]));
+  await expect(claim(14001)).rejects.toThrow('over_allocated');
+  await claim(14000);
+});
+
 // Each writer uses its own real PostgreSQL connection and transaction.
-async function race(sql: string, bodies: object[]) {
+async function race(sql: string, bodies: object[], role: 'achats' | 'finance' = 'achats') {
   const connections: Db[] = [];
   try {
     for (const _ of bodies) connections.push(await openPg(db.url!));
@@ -288,7 +321,7 @@ async function race(sql: string, bodies: object[]) {
       await conn.exec('BEGIN');
       try {
         await conn.exec('SET LOCAL ROLE app_user');
-        await conn.query("SELECT set_config('app.company_id',$1,true), set_config('app.user_id',$2,true)", [a.co.companyId, a.co.userIds.achats]);
+        await conn.query("SELECT set_config('app.company_id',$1,true), set_config('app.user_id',$2,true)", [a.co.companyId, a.co.userIds[role]]);
         const [result] = await conn.query<{ v: string }>(sql, [JSON.stringify(bodies[i])]);
         await conn.exec('COMMIT');
         return result!.v;
@@ -318,4 +351,15 @@ it.skipIf(!process.env.TEST_DATABASE_URL)('serializes overlapping books, consecu
   expect(claims.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
   expect(claims.find((r) => r.status === 'rejected')).toMatchObject({ reason: { message: 'over_allocated' } });
   expect(await reserved(doc)).toBe(60000);
+});
+
+it.skipIf(!process.env.TEST_DATABASE_URL)('serializes two books claiming the same expense', async () => {
+  const expense = await bankExpense(24000);
+  const left = await book();
+  const right = await book();
+  const amount = { expense_id: expense, amount_centimes: 16000 };
+  const claims = await race(saveSql, [draft(left, amount), draft(right, amount)], 'finance');
+  expect(claims.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
+  expect(claims.find((r) => r.status === 'rejected')).toMatchObject({ reason: { message: 'over_allocated' } });
+  await save(draft(left, { expense_id: expense, amount_centimes: 8000 }), a.as('finance'));
 });

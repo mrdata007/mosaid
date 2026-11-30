@@ -173,7 +173,7 @@ export function mapDbError(err: unknown): { status: number; code: ApiErrorCode; 
   const message = typeof e.message === 'string' ? e.message : '';
   if (sqlstate === 'P0001' && Object.prototype.hasOwnProperty.call(DB_ERRORS, message)) {
     const mapped = DB_ERRORS[message] ?? null;
-    // 0991 identifies the paper holding this bill by UUID and, when reserved, its leaf number.
+    // 0991 identifies the paper covering this bill or expense by UUID and, when reserved, its leaf number.
     if (mapped && message === 'over_allocated' && typeof e.detail === 'string'
       && /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}(?: [0-9]+)?$/.test(e.detail)) {
       return { ...mapped, detail: e.detail.slice(0, DETAIL_MAX) };
