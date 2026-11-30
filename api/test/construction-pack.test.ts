@@ -93,6 +93,8 @@ describe('the pack op list', () => {
     for (const op of ['chatter.thread', 'chatter.summary', 'notes.post', 'activities.for_record', 'activities.plan', 'followers.list', 'followers.follow', 'followers.unfollow', 'followers.add', 'followers.remove', 'drive.record_documents', 'drive_documents.link']) {
       expect(isConstructionPackCall(op, { recordType: 'tender', recordId: randomUUID() }), `${op}:tender`).toBe(true);
       expect(isConstructionPackCall(op, { recordType: 'guarantee', recordId: randomUUID() }), `${op}:guarantee`).toBe(true);
+      expect(isConstructionPackCall(op, { recordType: 'public_contract', recordId: randomUUID() }), `${op}:public_contract`).toBe(true);
+      expect(isConstructionPackCall(op, { recordType: 'decompte', recordId: randomUUID() }), `${op}:decompte`).toBe(true);
       expect(isConstructionPackCall(op, { recordType: 'invoice', recordId: randomUUID() }), `${op}:invoice`).toBe(false);
     }
     for (const op of ['drive_documents.create', 'drive_documents.list']) {
