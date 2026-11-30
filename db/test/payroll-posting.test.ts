@@ -268,7 +268,7 @@ describe('posting the golden month (company a, ledger live)', () => {
   });
 
   it('writes ONE balanced OD entry dated the last day of the month, no name, per-account totals = the golden sums', async () => {
-    const [e] = await entry(a, run, 'post');
+    const e = (await entry(a, run, 'post'))[0]!;
     expect(e).toMatchObject({ journal: 'OD', date: '2026-03-31', origin: 'auto', reverses_id: null, label: 'Paie 03/2026 PAIE-2026-0001' });
     expect(await admin(`SELECT count(*)::int AS n FROM ledger_entries WHERE company_id = $1 AND source_type = 'pay_run'`, [a.companyId])).toEqual([{ n: 1 }]);
     const sum = (f: (x: (typeof GOLDEN)[number]['expected']) => number) => GOLDEN.reduce((s, g) => s + f(g.expected), 0);
@@ -345,8 +345,8 @@ describe('reversing a posted run', () => {
     expect(await get(as(a, 'rh'), run)).toMatchObject({ status: 'annule', reversed_by: a.userIds.owner, reverse_reason: 'Erreur de saisie fictive',
       number: 'PAIE-2026-0001' });
     expect(await admin(`SELECT DISTINCT status FROM payslips WHERE run_id = $1`, [run])).toEqual([{ status: 'annule' }]);
-    const [p] = await entry(a, run, 'post');
-    const [rv] = await entry(a, run, 'reverse');
+    const p = (await entry(a, run, 'post'))[0]!;
+    const rv = (await entry(a, run, 'reverse'))[0]!;
     expect(rv).toMatchObject({ journal: 'OD', date: '2026-03-31', reverses_id: p.id, total: p.total });
     expect((await accounts(rv.id)).map((x) => ({ ...x, dr: x.cr, cr: x.dr }))).toEqual(await accounts(p.id));
     await expectLedgerClean(t, as(a, 'owner'));
@@ -386,7 +386,7 @@ describe('G1 + G7 + G10, per-account totals checked by hand (company c)', () => 
     await compute(rh, runC);
     await check(as(c, 'owner'), runC);
     await post(as(c, 'owner'), runC);
-    const [e] = await entry(c, runC, 'post');
+    const e = (await entry(c, runC, 'post'))[0]!;
     // Gross 3 422,72 + 11 000,00 + 3 637,50 = 18 060,22 (61711).
     // Employer CNSS + AF + AMO + TFP: G1 307,36 + 219,05 + 140,67 + 54,76; G7 538,80 + 704,00 + 452,10 + 176,00;
     //   G10 326,65 + 232,80 + 149,50 + 58,20 = 3 359,89 (61741, TFP on 61741 by default).
@@ -423,6 +423,8 @@ describe('G1 + G7 + G10, per-account totals checked by hand (company c)', () => 
     await expect(post(as(c, 'owner'), feb)).rejects.toThrow('period_locked');
     expect(await status(feb)).toBe('verifie');
     expect(await admin(`SELECT count(*)::int AS n FROM payslips WHERE run_id = $1`, [feb])).toEqual([{ n: 0 }]);
+    // Only a posted run is reversed.
+    await expect(reverse(as(c, 'owner'), feb)).rejects.toThrow('invalid_transition');
   });
 });
 
@@ -452,7 +454,7 @@ describe('ledger off (company b)', () => {
       [b.companyId]))
       .toEqual([{ source_type: 'pay_run', source_event: 'post', d: '2026-03-31' }]);
     await q(as(b, 'owner'), `SELECT app.ledger_activate_once($1, '2026-01-01'::date, true)`, [randomUUID()]);
-    const [e] = await entry(b, runB, 'post');
+    const e = (await entry(b, runB, 'post'))[0]!;
     expect(e).toMatchObject({ journal: 'OD', date: '2026-03-31' });
     const g2 = GOLDEN.find((g) => g.id === 'G2')!.expected;
     expect(await accounts(e.id)).toEqual([
