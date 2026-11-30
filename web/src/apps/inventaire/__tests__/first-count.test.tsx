@@ -3,7 +3,7 @@
 // Inventaire header (stock value, "N produits comptés sur M") and the owner's notice "Facturation officielle activée".
 // Invented data only (l3.fixtures IMPORTED_ITEMS).
 import { mePermissions } from '@erp/contract';
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -283,8 +283,15 @@ describe('Block C count sheets (C1 & C6)', () => {
       expect(await screen.findByText(/à compter dans cette zone/, {}, { timeout: 5000 })).toBeInTheDocument();
     });
     // Go back and try overlapping zone (search "Charnière" overlaps Quincaillerie)
-    await r.router.navigate('/a/inventaire/ajustements/new');
-    await r.user.selectOptions(await screen.findByRole('combobox', { name: 'Emplacement' }), 'Dépôt principal');
+    // The router state changes before React shows it (RouterProvider commits in a transition, late under load). Right after
+    // the save the first form is still on screen, blanked, with an Emplacement select that looks like a fresh form's
+    // and is about to go; filling that one loses the choice (#168). The sheet has no Emplacement select: wait for the
+    // first form to be gone, then open the new one.
+    await waitFor(() => expect(screen.queryByRole('combobox', { name: 'Emplacement' })).toBeNull(), { timeout: 5000 });
+    await act(async () => {
+      await r.router.navigate('/a/inventaire/ajustements/new');
+    });
+    await r.user.selectOptions(await screen.findByRole('combobox', { name: 'Emplacement' }, { timeout: 5000 }), 'Dépôt principal');
     await r.user.selectOptions(await screen.findByRole('combobox', { name: 'Articles' }), 'Une zone');
     await r.user.type(await screen.findByRole('textbox', { name: 'Nom ou référence contient' }), 'Charnière');
     expect(await screen.findByText(/à compter dans cette zone/, {}, { timeout: 5000 })).toBeInTheDocument();

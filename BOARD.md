@@ -9,9 +9,12 @@ Last update: 2026-11-22.
 
 | # | Item | Who | Done when |
 |---|---|---|---|
-| 2 | **Review and merge Codex F1/F2/F3** (F2 first: it unblocks dashboards B1) | Lead + reviewer | Merged, main green |
-| 3 | **Ledger VAT fix** (1 centime moving between rates; 0317 done, Codex STOP on a late-allocation case → 0318 "declared amounts are frozen") | ERPNext session (`claude/ledger-vat-fix`, 0317 + 0318) | READY, lead pushes it, Codex re-reviews: SHIP |
+| 1 | **Release bar R1-R6** (no company gets Mosaid before it passes on a frozen version) | Codex (main + PWA sessions) + Claude builders; lead reviews and merges | R1-R6 green on one frozen commit |
+| 2 | **Payroll (Phase C)** (Ali 2026-11-30: now). Moroccan payslips, CNSS/AMO/IR, Damancom and IR files, salary transfer list, ledger postings. Pay data never goes to any AI model. Fable plan first: docs/superpowers/specs/2026-11-30-payroll-architecture.md; migrations 0950-0979 | Fable plans; builders by block; Fable MONEY review | Plan approved by Ali, then blocks merged with golden payslips green |
+| 3 | **DGI e-invoice** (Ali 2026-11-30: now). Status 30 Nov: no decree and no DGI spec published (only CGI art. 145-IX and announcements: clearance via a DGI platform, UBL XML, e-signature, B2B large firms first). Mosaid already has a UBL 2.1 generator with XSD checks (api/src/einvoice). Build now: archiving, numbering, data completeness, profile switch. Wait: real profile, clearance API, signature, QR. Ali: ask DGI / xHub for pilot access; migrations 0980-0989 | Lead, then builders | Mosaid produces the official format; DGI link live when DGI allows |
+| 4 | **Cheque, effet (LCN) and transfer order printing** (Ali 2026-11-30: a must, it wins clients). Print on blank bank forms with amount in words, own cheque/effet books, ordres de virement, linked to bills and ledger. Competitor: GCE (gce-app.ma, 2,750 DH). Fable plan: docs/superpowers/specs/2026-11-30-cheque-lcn-transfer-printing.md; migrations 0990-0999 | Fable plans; builders by block; MONEY review | Plan approved by Ali, then blocks merged and a real print test on 2-3 banks' blank forms |
 
+Older Now items from 22 Nov (Codex F1/F2/F3, ledger VAT fix): checked and cleared in the next board refresh.
 
 ## Assigned migration ranges
 
@@ -63,8 +66,6 @@ Shared files are lead-only (changed in the pre-wiring PR or by the lead): `db/sr
 
 ## Later (parked, not started)
 
-- Payroll (Phase C): only when a pilot company needs it.
-- Wiring the e-invoice file to the DGI: waits for the official spec.
 - Automatic deploys through GitHub: not now, deploys stay with the lead.
 - Mosaid Test company: stays a trial (locks after 21 Dec).
 
