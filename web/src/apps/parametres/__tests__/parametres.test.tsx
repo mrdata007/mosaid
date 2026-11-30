@@ -147,6 +147,10 @@ describe('admin rules', () => {
     const assignable = demoRoles().map(({ active: _a, members: _m, ...r }) => r);
     expect(roleChoices(assignable, true).map((r) => r.id)).toEqual([ROLE.atelier]);
     expect(roleChoices(assignable, false).map((r) => r.id)).not.toContain(ROLE.atelier);
+    // never the owner seat (live test 2026-11-30), whoever asks
+    expect(assignable.some((r) => r.isOwner)).toBe(true);
+    expect(roleChoices(assignable, false).map((r) => r.id)).not.toContain(ROLE.owner);
+    expect(roleChoices(assignable, true).map((r) => r.id)).not.toContain(ROLE.owner);
   });
 });
 
@@ -337,6 +341,9 @@ describe('Nouvelle personne', () => {
     // the shop phone role is not offered to a person
     const role = screen.getByRole('combobox', { name: 'Rôle' });
     expect(within(role).queryByRole('option', { name: "Téléphone d'atelier" })).toBeNull();
+    // nor the Propriétaire role: the owner seat is never given from this form (live test 2026-11-30)
+    expect(within(role).queryByRole('option', { name: 'Propriétaire' })).toBeNull();
+    expect(within(role).getByRole('option', { name: 'Chef de chantier' })).toBeInTheDocument();
     await user.selectOptions(role, ROLE.chef);
     await user.upload(screen.getByLabelText('Photo du visage (facultatif)'), new File([new Uint8Array([1, 2, 3])], 'visage.png', { type: 'image/png' }));
     await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
