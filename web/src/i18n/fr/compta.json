@@ -927,7 +927,15 @@
       "credit_note": "Note de crédit",
       "payment": "Paiement",
       "payment_bounced": "Paiement rejeté",
-      "payment_cancelled": "Paiement annulé"
+      "payment_cancelled": "Paiement annulé",
+      "ras": "Retenue à la source",
+      "ras_reversed": "Retenue à la source annulée"
+    },
+    "ras": {
+      "ras": "Retenue à la source (certificat {{ref}})",
+      "ras_pending": "Retenue à la source (certificat à recevoir)",
+      "ras_reversed": "Retenue à la source annulée (certificat {{ref}})",
+      "ras_reversed_pending": "Retenue à la source annulée (certificat à recevoir)"
     }
   },
   "horsDelai": {
