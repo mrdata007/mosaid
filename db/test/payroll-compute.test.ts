@@ -534,6 +534,9 @@ describe('law fixes (2026-11-30): D1/E4, D6, D7, E5', () => {
     // Day worker G10 + flagged 382,00: + 2,00 an hour → 8 h × 20,75 × 1,25 = 207,50 (was 187,50).
     const g10 = await compute({ ...GOLDEN[9]!.inputs, variables: [{ ...prime(true), amount_centimes: 38200 }] });
     expect(gain(g10, 'hs_day')).toBe(20750);
+    // A negative flagged line (a correction) never lowers the rate under the base: still 327,23, not 5 000 − 1 000.
+    const neg = await compute(monthly(500000, { overtime_minutes: { day: 600 }, variables: [{ ...prime(true), amount_centimes: -100000 }] }));
+    expect(line(neg, 'hs_day')).toMatchObject({ base_centimes: 2618, gain_centimes: 32723 });
     // The flag must be a JSON boolean.
     await expect(compute(monthly(500000, { variables: [{ ...prime(), in_overtime_base: 'oui' }] }))).rejects.toThrow(/payroll_input_invalid/);
   });

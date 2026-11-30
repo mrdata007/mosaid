@@ -704,9 +704,16 @@ describe('law fixes in a run (2026-11-30): D1 setting, E5, C9', () => {
     const p = person(await get(rh, r5), emp.hourlyFew!);
     expect(p.choices).toMatchObject({ cnss_hours_rounding: 'up' });
     expect(p.totals.days_declared).toBe(15); // 13,07 → 14, + 1
-    // An 11-argument call (before this choice existed) still works and leaves it to the default.
+    // A save that does not send the choice never wipes it: an 11-argument call (before the choice existed) or a NULL keeps
+    // the month's value, and a new month's row inherits the latest earlier value. Sending 'nearest' goes back to it.
+    const list = () => q(rh, 'SELECT valid_from::text, cnss_hours_rounding FROM app.payroll_settings_list()');
     await q(rh, SETTINGS, [randomUUID(), '2026-05-01', null, null, null, null, false, null, null, null, null]);
-    expect(await q(rh, 'SELECT cnss_hours_rounding FROM app.payroll_settings_list()')).toEqual([{ cnss_hours_rounding: null }]);
+    await q(rh, set12, [randomUUID(), '2026-05-01', null]);
+    expect(await list()).toEqual([{ valid_from: '2026-05-01', cnss_hours_rounding: 'up' }]);
+    await q(rh, SETTINGS, [randomUUID(), '2026-07-01', '190', null, null, null, false, null, null, null, null]);
+    expect(await list()).toEqual([{ valid_from: '2026-07-01', cnss_hours_rounding: 'up' }, { valid_from: '2026-05-01', cnss_hours_rounding: 'up' }]);
+    await q(rh, set12, [randomUUID(), '2026-07-01', 'nearest']);
+    expect((await list())[0]).toEqual({ valid_from: '2026-07-01', cnss_hours_rounding: 'nearest' });
   });
 });
 

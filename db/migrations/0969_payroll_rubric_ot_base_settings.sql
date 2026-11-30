@@ -131,7 +131,9 @@ BEGIN
 END $$;
 
 -- One row per month start: the same month again replaces its values (audited); a new month adds a row.
--- The 12th argument has a default, so an 11-argument call still works (and leaves cnss_hours_rounding NULL).
+-- The 12th argument has a default, so an 11-argument call still works. cnss_hours_rounding is never wiped by a save
+-- that does not send it (NULL): the same month keeps its value, and a new month's row inherits the value of the latest
+-- earlier row. To go back to the default, send 'nearest'.
 DROP FUNCTION app.payroll_settings_set_once(uuid, date, numeric, numeric, integer, text, boolean, integer, integer, integer, uuid);
 CREATE FUNCTION app.payroll_settings_set_once(
   p_event uuid, p_valid_from date, p_monthly_hours numeric, p_hours_per_day numeric, p_absence_divisor_days integer,
@@ -144,6 +146,7 @@ DECLARE
   k CONSTANT text := 'payroll_settings_set';
   h text;
   v uuid;
+  v_cnss_hours text;
 BEGIN
   PERFORM app._payroll_guard('payroll.prepare');
   IF p_valid_from IS NULL OR p_valid_from <> date_trunc('month', p_valid_from)::date OR p_amo_solidarity_only IS NULL THEN
@@ -159,19 +162,24 @@ BEGIN
   IF v IS NOT NULL THEN
     RETURN v;
   END IF;
+  -- Not sent: carried from the latest earlier row (a new month); the same month keeps its own (ON CONFLICT below).
+  v_cnss_hours := coalesce(p_cnss_hours_rounding,
+    (SELECT x.cnss_hours_rounding FROM public.payroll_settings x
+      WHERE x.company_id = c AND x.valid_from < p_valid_from ORDER BY x.valid_from DESC LIMIT 1));
   BEGIN
     INSERT INTO public.payroll_settings AS s (company_id, valid_from, monthly_hours, hours_per_day, absence_divisor_days,
       ir_rounding, amo_solidarity_only, cimr_employee_bp, cimr_employer_bp, work_accident_bp, salary_bank_account_id,
       cnss_hours_rounding, created_by)
     VALUES (c, p_valid_from, p_monthly_hours, p_hours_per_day, p_absence_divisor_days, p_ir_rounding, p_amo_solidarity_only,
-      p_cimr_employee_bp, p_cimr_employer_bp, p_work_accident_bp, p_salary_bank_account_id, p_cnss_hours_rounding,
+      p_cimr_employee_bp, p_cimr_employer_bp, p_work_accident_bp, p_salary_bank_account_id, v_cnss_hours,
       app.current_user_id())
     ON CONFLICT (company_id, valid_from) DO UPDATE SET
       monthly_hours = EXCLUDED.monthly_hours, hours_per_day = EXCLUDED.hours_per_day,
       absence_divisor_days = EXCLUDED.absence_divisor_days, ir_rounding = EXCLUDED.ir_rounding,
       amo_solidarity_only = EXCLUDED.amo_solidarity_only, cimr_employee_bp = EXCLUDED.cimr_employee_bp,
       cimr_employer_bp = EXCLUDED.cimr_employer_bp, work_accident_bp = EXCLUDED.work_accident_bp,
-      salary_bank_account_id = EXCLUDED.salary_bank_account_id, cnss_hours_rounding = EXCLUDED.cnss_hours_rounding,
+      salary_bank_account_id = EXCLUDED.salary_bank_account_id,
+      cnss_hours_rounding = coalesce(p_cnss_hours_rounding, s.cnss_hours_rounding),
       updated_at = now()
     RETURNING s.id INTO v;
   EXCEPTION

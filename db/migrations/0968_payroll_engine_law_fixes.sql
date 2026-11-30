@@ -328,9 +328,10 @@ BEGIN
   -- D6 (art. 202): overtime is paid on the salary AND its accessories. The month's variables whose rubric is flagged
   -- in_overtime_base (fixed salary accessories; never family allowances, tips, expense refunds, nor seniority, which
   -- comes after overtime) raise the hourly rate by their amount ÷ monthly hours. Shape errors are raised by the
-  -- variables loop below.
+  -- variables loop below. Never below zero: a negative flagged line (a correction) cannot lower the rate under the
+  -- base (art. 203 punishes paying overtime on less than the salary).
   IF jsonb_typeof(p_inputs -> 'variables') = 'array' THEN
-    SELECT coalesce(sum((e ->> 'amount_centimes')::numeric), 0)::bigint INTO v_ot_acc
+    SELECT greatest(coalesce(sum((e ->> 'amount_centimes')::numeric), 0), 0)::bigint INTO v_ot_acc
       FROM jsonb_array_elements(p_inputs -> 'variables') AS e
      WHERE jsonb_typeof(e) = 'object' AND e -> 'in_overtime_base' = 'true'::jsonb
        AND jsonb_typeof(e -> 'amount_centimes') = 'number';
