@@ -309,7 +309,7 @@ export function FinanceAlertsPage() {
               )}
 
               <div className="mo-fin-btn-group">
-                {alert.status === 'nouveau' && (
+                {alert.status === 'nouveau' && alert.canDecide && (
                   <button type="button" className="o-btn o-btn--secondary" disabled={busy} onClick={() => void decide('vu')}>
                     {t('financeAgent.actions.markSeen')}
                   </button>
