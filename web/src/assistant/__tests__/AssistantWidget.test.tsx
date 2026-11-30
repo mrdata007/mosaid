@@ -412,3 +412,149 @@ describe('Shared voice chat session (Parler in panel + TalkToSaid on Accueil)', 
     expect(sockets).toHaveLength(1);
   });
 });
+
+describe('Claude-style window: small non-modal window, suggestions, composer, page context', () => {
+  const ANSWER = {
+    'POST /v1/text-chat/message': {
+      status: 200,
+      body: { reply: 'Clients qui doivent : 3 200,00 DH.', links: [{ label: 'Ouvrir les factures', to: '/a/comptabilite/factures' }], toolCount: 1 },
+    },
+  };
+
+  function textCalls(transport: { calls: { name: string; input: unknown }[] }) {
+    return transport.calls.filter((c) => c.name === 'POST /v1/text-chat/message');
+  }
+
+  it('is non-modal (aria-modal false), the button stays visible and toggles it, and the old Parler / Écrire / Fichier tabs are gone', async () => {
+    const user = userEvent.setup();
+    renderInShell();
+    const fab = await screen.findByRole('button', { name: "Ouvrir l'assistant Mosaid" });
+    expect(fab).toHaveAttribute('aria-expanded', 'false');
+    await user.click(fab);
+    const dialog = await screen.findByRole('dialog', { name: 'Mosaid' }, { timeout: 10_000 });
+    expect(dialog).toHaveAttribute('aria-modal', 'false');
+    expect(fab).toHaveAttribute('aria-expanded', 'true');
+    // The page behind is still there and usable.
+    expect(screen.getByText('App Page')).toBeInTheDocument();
+    expect(within(dialog).queryByRole('button', { name: 'Écrire' })).not.toBeInTheDocument();
+    expect(dialog.querySelector('.mo-asst-modes')).toBeNull();
+    // Focus goes into the composer on open.
+    await waitFor(() => expect(within(dialog).getByLabelText('Message à Mosaid')).toHaveFocus());
+    // Tapping the button again closes the window and keeps the focus on the button.
+    await user.click(fab);
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    await waitFor(() => expect(fab).toHaveFocus());
+  });
+
+  it('empty state shows the greeting and 4 suggestions; tapping one sends it', async () => {
+    const user = userEvent.setup();
+    const { transport } = renderInShell({ routes: ANSWER });
+    await user.click(await screen.findByRole('button', { name: "Ouvrir l'assistant Mosaid" }));
+    const dialog = await screen.findByRole('dialog', { name: 'Mosaid' }, { timeout: 10_000 });
+    expect(within(dialog).getByText('Comment puis-je vous aider ?')).toBeInTheDocument();
+    const group = within(dialog).getByRole('group', { name: 'Idées de questions' });
+    const chips = within(group).getAllByRole('button');
+    expect(chips.map((c) => c.textContent)).toEqual([
+      "Qui me doit de l'argent ?",
+      'Quelles factures sont en retard ?',
+      'Stock bas',
+      'Ventes de ce mois',
+    ]);
+    await user.click(within(group).getByRole('button', { name: "Qui me doit de l'argent ?" }));
+    expect(await within(dialog).findByText(/Clients qui doivent/)).toBeInTheDocument();
+    expect((textCalls(transport)[0]!.input as { message: string }).message).toBe("Qui me doit de l'argent ?");
+    // The suggestions leave once the conversation started; the link comes back as a chip.
+    expect(within(dialog).queryByRole('group', { name: 'Idées de questions' })).not.toBeInTheDocument();
+    expect(within(dialog).getByRole('link', { name: 'Ouvrir les factures' })).toHaveAttribute('href', '/a/comptabilite/factures');
+  });
+
+  it('composer: send disabled when empty, Shift+Enter makes a new line, Enter sends', async () => {
+    const user = userEvent.setup();
+    const { transport } = renderInShell({ routes: ANSWER });
+    await user.click(await screen.findByRole('button', { name: "Ouvrir l'assistant Mosaid" }));
+    const dialog = await screen.findByRole('dialog', { name: 'Mosaid' }, { timeout: 10_000 });
+    const input = within(dialog).getByLabelText('Message à Mosaid');
+    expect(input.tagName).toBe('TEXTAREA');
+    const send = within(dialog).getByRole('button', { name: 'Envoyer' });
+    expect(send).toBeDisabled();
+
+    await user.type(input, 'Bonjour{Shift>}{Enter}{/Shift}ligne deux');
+    expect(input).toHaveValue('Bonjour\nligne deux');
+    expect(textCalls(transport)).toHaveLength(0);
+    expect(send).toBeEnabled();
+
+    await user.type(input, '{Enter}');
+    await waitFor(() => expect(textCalls(transport)).toHaveLength(1));
+    expect((textCalls(transport)[0]!.input as { message: string }).message).toBe('Bonjour\nligne deux');
+    expect(await within(dialog).findByText(/Clients qui doivent/)).toBeInTheDocument();
+    expect(input).toHaveValue('');
+  });
+
+  it('paperclip (Fichier) and microphone (Parler) live inside the composer; the paperclip opens the file picker', async () => {
+    const user = userEvent.setup();
+    renderInShell();
+    await user.click(await screen.findByRole('button', { name: "Ouvrir l'assistant Mosaid" }));
+    const dialog = await screen.findByRole('dialog', { name: 'Mosaid' }, { timeout: 10_000 });
+    const composer = dialog.querySelector('.mo-asst-composer') as HTMLElement;
+    expect(composer).not.toBeNull();
+    const clip = within(composer).getByRole('button', { name: 'Fichier' });
+    const mic = within(composer).getByRole('button', { name: 'Parler' });
+    expect(mic).toHaveAttribute('aria-pressed', 'false');
+    const picker = composer.querySelector('input[type="file"]') as HTMLInputElement;
+    const pick = vi.spyOn(picker, 'click').mockImplementation(() => {});
+    await user.click(clip);
+    expect(pick).toHaveBeenCalledTimes(1);
+  });
+
+  it('a mic without voice rights explains why instead of starting; a paperclip without inbox.submit is disabled', async () => {
+    const user = userEvent.setup();
+    renderInShell({
+      ops: baseOps({ permissions: ['sales.view'], voice: { available: true, on: false, isOwner: true } }),
+    });
+    await user.click(await screen.findByRole('button', { name: "Ouvrir l'assistant Mosaid" }));
+    const dialog = await screen.findByRole('dialog', { name: 'Mosaid' }, { timeout: 10_000 });
+    const composer = dialog.querySelector('.mo-asst-composer') as HTMLElement;
+    expect(within(composer).getByRole('button', { name: 'Fichier' })).toBeDisabled();
+    const mic = within(composer).getByRole('button', { name: 'Parler' });
+    expect(mic).toHaveAttribute('aria-disabled', 'true');
+    await user.click(mic);
+    expect(within(dialog).getByText('Bientôt disponible pour votre société')).toBeInTheDocument();
+  });
+
+  it('Nouvelle conversation clears the thread and brings the suggestions back', async () => {
+    const user = userEvent.setup();
+    const { transport } = renderInShell({ routes: ANSWER });
+    await user.click(await screen.findByRole('button', { name: "Ouvrir l'assistant Mosaid" }));
+    const dialog = await screen.findByRole('dialog', { name: 'Mosaid' }, { timeout: 10_000 });
+    const newChat = within(dialog).getByRole('button', { name: 'Nouvelle conversation' });
+    expect(newChat).toBeDisabled();
+    await user.type(within(dialog).getByLabelText('Message à Mosaid'), 'Solde ?{Enter}');
+    expect(await within(dialog).findByText(/Clients qui doivent/)).toBeInTheDocument();
+    const firstConversation = (textCalls(transport)[0]!.input as { conversationId: string }).conversationId;
+
+    await user.click(newChat);
+    expect(within(dialog).queryByText(/Clients qui doivent/)).not.toBeInTheDocument();
+    expect(within(dialog).getByRole('group', { name: 'Idées de questions' })).toBeInTheDocument();
+
+    await user.type(within(dialog).getByLabelText('Message à Mosaid'), 'Encore ?{Enter}');
+    await waitFor(() => expect(textCalls(transport)).toHaveLength(2));
+    const second = textCalls(transport)[1]!.input as { conversationId: string; history: unknown[] };
+    expect(second.conversationId).not.toBe(firstConversation);
+    expect(second.history).toEqual([]);
+  });
+
+  it('sends the current page (route ids + record id, no title) with each question, never page text', async () => {
+    const user = userEvent.setup();
+    const recordId = '00000000-0000-4000-8000-0000000000ab';
+    const { transport } = renderInShell({ routes: ANSWER, path: `/a/ventes/devis/${recordId}` });
+    await user.click(await screen.findByRole('button', { name: "Ouvrir l'assistant Mosaid" }));
+    const dialog = await screen.findByRole('dialog', { name: 'Mosaid' }, { timeout: 10_000 });
+    await user.type(within(dialog).getByLabelText('Message à Mosaid'), "C'est quoi ce devis ?{Enter}");
+    await waitFor(() => expect(textCalls(transport)).toHaveLength(1));
+    const body = textCalls(transport)[0]!.input as Record<string, unknown>;
+    expect(Object.keys(body).sort()).toEqual(['conversationId', 'history', 'language', 'message', 'page']);
+    expect(body.page).toEqual({ app: 'ventes', action: 'devis', recordId });
+    // Nothing from the screen itself goes out.
+    expect(JSON.stringify(body)).not.toContain('Record Page');
+  });
+});

@@ -54,6 +54,20 @@
   animation: none;
 }
 
+.mo-asst-fab:active:not([data-dragging="true"]) {
+  transform: scale(0.95);
+}
+
+/* Window open above the button: the button reads as "pressed" and closes it on tap. */
+.mo-asst-fab[data-open="true"] {
+  border-color: var(--mo-indigo, #3b2bf5);
+  box-shadow: 0 0 0 4px var(--mo-indigo-100, #e7e5fe), 0 4px 14px rgb(24 24 48 / 16%);
+}
+
+.mo-asst-fab[data-open="true"] .mo-asst-fab__mascot {
+  animation: none;
+}
+
 .mo-asst-fab[data-active="true"] {
   border-color: var(--mo-indigo, #4338ca);
   background: var(--mo-indigo-50, #f0eeff);
@@ -95,6 +109,10 @@
 
   .mo-asst-fab__mascot {
     animation: none;
+  }
+
+  .mo-asst-fab:active:not([data-dragging="true"]) {
+    transform: none;
   }
 }
 
