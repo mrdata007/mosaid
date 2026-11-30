@@ -515,6 +515,8 @@
     "credit_manage": "Fixer la limite de crédit client",
     "supplier_payments_view": "Voir les paiements fournisseurs",
     "supplier_payments_record": "Enregistrer un paiement fournisseur",
+    "cheques_prepare": "Préparer les chèques et les effets",
+    "cheques_issue": "Émettre les chèques et les effets",
     "cash_view": "Voir les caisses",
     "cash_manage": "Gérer les caisses",
     "ledger_view": "Voir la comptabilité (grand livre, balance, états)",

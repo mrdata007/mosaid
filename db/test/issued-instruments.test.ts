@@ -1,0 +1,321 @@
+import { randomUUID } from 'node:crypto';
+import { afterAll, beforeAll, expect, it } from 'vitest';
+import { openPg, type Db } from '../src/db.js';
+import { ROLES } from '../src/seed.js';
+import { createTestDb, type TestDb, type UserCtx } from '../src/testing.js';
+import { seedInvoicing, type InvoicingCo } from './fixtures/invoicing.js';
+import { instrumentAccount, instrumentBill } from './fixtures/issued-instruments.js';
+
+let db: TestDb;
+let a: InvoicingCo;
+let b: InvoicingCo;
+let account: string;
+let otherAccount: string;
+const day = '2026-09-10';
+const query = <T>(who: UserCtx, sql: string, args: unknown[] = []) => db.asUser(who, (q) => q<T>(sql, args));
+async function value<T>(who: UserCtx, sql: string, args: unknown[] = []) {
+  return (await query<{ v: T }>(who, sql, args))[0]!.v;
+}
+const createBookSql = 'SELECT app.instrument_book_create($1::jsonb) AS v';
+const saveSql = 'SELECT app.issued_save($1::jsonb) AS v';
+const bookInput = (fields: object = {}) => ({
+  client_event_id: randomUUID(), bank_account_id: account, kind: 'cheque', first_number: '0000100', last_number: '0000104',
+  series: randomUUID(), ...fields,
+});
+const book = (fields: object = {}, who = a.as('achats')) => value<string>(who, createBookSql, [JSON.stringify(bookInput(fields))]);
+const draft = (bookId: string, fields: object = {}) => ({
+  client_event_id: randomUUID(), book_id: bookId, payee_name: 'Essai papier', amount_centimes: 100,
+  words_lang: 'fr', place: 'Rabat', issue_date: day, ...fields,
+});
+const save = (input: object, who = a.as('achats')) => value<string>(who, saveSql, [JSON.stringify(input)]);
+const cancel = (id: string) => query(a.as('achats'), "SELECT app.issued_cancel($1,'Papier annulé')", [id]);
+const reserved = (id: string) => value<number>(a.as('comptable_lecture'), 'SELECT app.document_reserved($1)::int AS v', [id]);
+type Leaf = { id: string; number: string; state: string; issuedInstrumentId: string | null };
+const getBook = (id: string) => value<{ status: string; leaves: Leaf[] }>(a.as('comptable_lecture'), 'SELECT app.instrument_book_get($1) AS v', [id]);
+const getPaper = (id: string) => value<{ id: string; state: string; leafId: string | null; leafNumber: string | null; amountCentimes: number; allocations: unknown[] }>(
+  a.as('comptable_lecture'), 'SELECT app.issued_get($1) AS v', [id],
+);
+
+beforeAll(async () => {
+  db = await createTestDb();
+  a = await seedInvoicing(db, 'Papiers A');
+  b = await seedInvoicing(db, 'Papiers B');
+  account = await instrumentAccount(db, a);
+  otherAccount = await instrumentAccount(db, b);
+});
+afterAll(async () => { await db?.db.close(); });
+
+it('defaults preparation to admin, finance and achats; issue follows the existing recording right', async () => {
+  for (const role of ROLES) {
+    const [grants] = await query(a.as(role), `SELECT app.has_permission('cheques.prepare') AS prepare,
+      app.has_permission('cheques.issue') AS issue, app.has_permission('supplier_payments.record') AS record`);
+    const prepare = ['owner', 'admin', 'finance', 'achats'].includes(role);
+    expect(grants, role).toEqual({ prepare, issue: prepare, record: prepare });
+  }
+  expect(await value(a.as('achats'), 'SELECT app.instrument_book_accounts() AS v')).toEqual([
+    { id: account, label: 'Compte essai', bankName: 'Banque essai' },
+  ]);
+  await expect(query(a.as('achats'), 'SELECT * FROM app.bank_accounts_list()')).rejects.toThrow('forbidden_role');
+  await expect(query(a.as('comptable_lecture'), 'SELECT app.instrument_book_accounts()')).rejects.toThrow('forbidden_role');
+  await expect(book({}, a.as('office'))).rejects.toThrow('forbidden_role');
+});
+
+it('preserves leading zeros, rejects overlapping ranges across widths, permits distinct series and counts at most 500 leaves', async () => {
+  const first = bookInput({ series: 'RG', first_number: '0000900', last_number: '0000902' });
+  const id = await value<string>(a.as('achats'), createBookSql, [JSON.stringify(first)]);
+  expect(await value(a.as('achats'), createBookSql, [JSON.stringify(first)])).toBe(id);
+  await expect(value(a.as('achats'), createBookSql, [JSON.stringify({ ...first, last_number: '0000905' })])).rejects.toThrow('invalid_event');
+  expect((await getBook(id)).leaves.map((leaf) => [leaf.number, leaf.state])).toEqual([
+    ['0000900', 'free'], ['0000901', 'free'], ['0000902', 'free'],
+  ]);
+  await expect(book({ series: 'RG', first_number: '0000902', last_number: '0000903' })).rejects.toThrow('number_taken');
+  await expect(book({ series: 'RG', first_number: '0000903', last_number: '0000903' })).resolves.toBeTruthy();
+  await expect(book({ series: 'OTHER', first_number: '0000900', last_number: '0000902' })).resolves.toBeTruthy();
+  await expect(book({ kind: 'lcn', series: 'RG', first_number: '900', last_number: '902' })).resolves.toBeTruthy();
+  await expect(book({ kind: 'lcn', series: 'RG', first_number: '0901', last_number: '0902' })).rejects.toThrow('number_taken');
+  await expect(book({ first_number: '0001000', last_number: '0001500' })).rejects.toThrow();
+  const full = await book({ first_number: '0001000', last_number: '0001499' });
+  expect((await getBook(full)).leaves).toHaveLength(500);
+  await expect(book({ bank_account_id: otherAccount })).rejects.toThrow('not_found');
+});
+
+it('reserves two bills by gross, releases them on cancel and keeps payment and ledger rows untouched', async () => {
+  const id = await book();
+  const ras = await instrumentBill(db, a, 120000, 20000, 'EQUIPMENT_WORKS');
+  const ordinary = await instrumentBill(db, a, 60000, 10000);
+  // 120,000 gross - 20,000 withheld = 100,000 on the cheque. The invoice is fully reserved.
+  const line = { document_id: ras, amount_centimes: 100000, fiscal: { gross_centimes: 120000, certificate_ref: 'RAS-200' } };
+  const input = draft(id, { supplier_id: a.p.supplier, amount_centimes: 100000, allocations: [line] });
+  const beforeMoney = () => db.asAdmin((q) => q(`SELECT
+    (SELECT count(*)::int FROM payments WHERE company_id=$1) AS payments,
+    (SELECT count(*)::int FROM ledger_entries WHERE company_id=$1) AS entries`, [a.co.companyId]));
+  const before = await beforeMoney();
+  const paper = await save(input);
+  expect(await save(input)).toBe(paper);
+  const details = await getPaper(paper);
+  expect(details).toMatchObject({ state: 'prepared', amountCentimes: 100000, wordsText: null, paymentId: null, leafNumber: '0000100',
+    allocations: [{ documentId: ras, amountCentimes: 100000, grossCentimes: 120000, fiscal: { grossCentimes: 120000, certificateRef: 'RAS-200' } }] });
+  expect(await value(a.as('owner'), 'SELECT app.cheque_amount_in_words($1,$2) AS v', [details.amountCentimes, 'fr'])).toBe('mille dirhams');
+  expect(await reserved(ras)).toBe(120000);
+  expect(await value(a.as('finance'), `SELECT (open_centimes - app.document_reserved($1))::int AS v
+    FROM app.document_open('out',ARRAY[$1::uuid],app.today())`, [ras])).toBe(0);
+  await expect(save(draft(id, { supplier_id: a.p.supplier, amount_centimes: 1, allocations: [{ document_id: ras, amount_centimes: 1 }] })))
+    .rejects.toMatchObject({ message: 'over_allocated', detail: paper + ' 0000100' });
+  const edited = draft(id, { id: paper, supplier_id: a.p.supplier, amount_centimes: 160000,
+    allocations: [line, { document_id: ordinary, amount_centimes: 60000 }] });
+  expect(await save(edited)).toBe(paper);
+  expect((await getPaper(paper)).leafId).toBe(details.leafId);
+  expect(await reserved(ordinary)).toBe(60000);
+  await expect(save({ ...edited, client_event_id: randomUUID(), amount_centimes: 160001, allocations: [line, { document_id: ordinary, amount_centimes: 60001 }] }))
+    .rejects.toThrow('over_allocated');
+  expect((await getPaper(paper)).amountCentimes).toBe(160000);
+  await cancel(paper);
+  expect(await reserved(ras)).toBe(0);
+  expect(await reserved(ordinary)).toBe(0);
+  expect((await getPaper(paper)).allocations).toHaveLength(2);
+  expect((await getBook(id)).leaves[0]).toMatchObject({ state: 'free', issuedInstrumentId: null });
+  expect(await beforeMoney()).toEqual(before);
+  // Feed the saved allocation to the existing recorder to check B4's eventual handover input.
+  const payment = await value<string>(a.as('finance'), `SELECT app.record_supplier_payment_once(
+    $1,$2,'cheque',$3,$4::date,$5::jsonb,NULL,$6::jsonb) AS v`, [randomUUID(), a.p.supplier, details.amountCentimes,
+    day, JSON.stringify({ number: details.leafNumber }), JSON.stringify([line])]);
+  const receipt = await db.asAdmin((q) => q(`SELECT p.amount_centimes::int AS cheque,
+    (a.fiscal_evidence->>'gross')::int AS gross, (a.fiscal_evidence->>'ras')::int AS withheld,
+    a.fiscal_evidence->>'certificate_ref' AS certificate FROM payments p JOIN payment_allocations a
+    ON (a.company_id,a.payment_id)=(p.company_id,p.id) WHERE p.id=$1`, [payment]));
+  expect(receipt).toEqual([{ cheque: 100000, gross: 120000, withheld: 20000, certificate: 'RAS-200' }]);
+});
+
+it('refuses unmatched targets, malformed settlement evidence and duplicate bill lines atomically', async () => {
+  const id = await book();
+  const bill = await instrumentBill(db, a, 120000, 20000, 'EQUIPMENT_WORKS');
+  const alien = await instrumentBill(db, b, 120000, 20000);
+  const line = { document_id: bill, amount_centimes: 100000, fiscal: { gross_centimes: 120000, certificate_ref: 'RAS-200' } };
+  for (const fields of [
+    { allocations: [line] }, { supplier_id: b.p.supplier, allocations: [line] },
+    { supplier_id: a.p.supplier, allocations: [{ ...line, document_id: alien }] },
+    { supplier_id: a.p.supplier, allocations: [{ ...line, fiscal: { gross_centimes: 99999 } }] },
+    { supplier_id: a.p.supplier, allocations: [{ ...line, fiscal: { gross_centimes: 120000 } }] },
+    { supplier_id: a.p.supplier, amount_centimes: 200000, allocations: [line, line] },
+  ]) {
+    await expect(save(draft(id, { amount_centimes: 100000, ...fields }))).rejects.toThrow();
+  }
+  expect(await reserved(bill)).toBe(0);
+  expect((await getBook(id)).leaves.every((leaf) => leaf.state === 'free')).toBe(true);
+});
+
+it('requires the LCN due date, tracks a future agreed cheque day, and never reuses lost or spoiled leaves', async () => {
+  const lcn = await book({ kind: 'lcn', first_number: '00050', last_number: '00050' });
+  await expect(save(draft(lcn))).rejects.toThrow();
+  const lcnPaper = await save(draft(lcn, { due_date: '2027-01-03', cause: 'Livraison' }));
+  expect(await getPaper(lcnPaper)).toMatchObject({ kind: 'lcn', leafNumber: '00050', dueDate: '2027-01-03' });
+  expect((await getBook(lcn)).status).toBe('finished');
+  await cancel(lcnPaper);
+  expect((await getBook(lcn)).status).toBe('active');
+  const [supplier] = await db.asAdmin((q) => q<{ name: string; address: string }>(
+    "UPDATE suppliers SET address='Avenue essai' WHERE id=$1 RETURNING name,address", [a.p.supplier]));
+  const supplierLcn = draft(lcn, { supplier_id: a.p.supplier, payee_name: undefined, due_date: '2027-01-03' });
+  const auto = await save(supplierLcn);
+  expect(await getPaper(auto)).toMatchObject({ payeeName: supplier!.name, drawerName: supplier!.name, drawerAddress: supplier!.address });
+  await save({ ...supplierLcn, id: auto, client_event_id: randomUUID(), payee_name: 'Bénéficiaire modifié', drawer_name: 'Tireur modifié', drawer_address: 'Adresse modifiée' });
+  expect(await getPaper(auto)).toMatchObject({ payeeName: 'Bénéficiaire modifié', drawerName: 'Tireur modifié', drawerAddress: 'Adresse modifiée' });
+  const id = await book();
+  await expect(save(draft(id, { issue_date: '2099-01-01' }))).rejects.toThrow('invalid_date');
+  const paper = await save(draft(id, { due_date: '2099-01-01', reserve_leaf: false }));
+  expect(await getPaper(paper)).toMatchObject({ kind: 'cheque', leafId: null, dueDate: '2099-01-01' });
+  const [torn, lost] = (await getBook(id)).leaves;
+  await query(a.as('finance'), "SELECT app.instrument_leaf_void($1,'spoiled','Déchiré',NULL)", [torn!.id]);
+  await query(a.as('finance'), "SELECT app.instrument_leaf_void($1,'lost','Perdu',NULL)", [lost!.id]);
+  await expect(query(a.as('finance'), "SELECT app.instrument_leaf_void($1,'lost','Perdu',NULL)", [torn!.id])).rejects.toThrow();
+  expect((await getPaper(await save(draft(id)))).leafNumber).toBe('0000102');
+});
+
+it('keeps other-company identifiers opaque and denies direct writes, connector and model sessions', async () => {
+  const bookId = await book();
+  const paper = await save(draft(bookId));
+  const leaf = (await getBook(bookId)).leaves[0]!;
+  for (const [sql, params] of [
+    ['SELECT app.instrument_book_get($1)', [bookId]], ['SELECT app.issued_get($1)', [paper]],
+    ["SELECT app.issued_cancel($1,'Essai')", [paper]], ["SELECT app.instrument_leaf_void($1,'spoiled','Essai',NULL)", [leaf.id]],
+  ] as const) await expect(query(b.as('owner'), sql, [...params])).rejects.toThrow('not_found');
+  await expect(save(draft(bookId), b.as('owner'))).rejects.toThrow('not_found');
+  await expect(query(a.as('owner'), 'UPDATE instrument_leaves SET state=state WHERE id=$1', [leaf.id])).rejects.toThrow(/permission denied/);
+  await expect(query(a.as('comptable_lecture'), "SELECT app.issued_cancel($1,'Essai')", [paper])).rejects.toThrow('forbidden_role');
+  const [device] = await db.asAdmin((q) => q<{ id: string }>(
+    "INSERT INTO enrolled_devices (company_id,label,user_id,enrolled_by,kind) VALUES ($1,'Test',$2,$2,'connector') RETURNING id",
+    [a.co.companyId, a.co.userIds.owner],
+  ));
+  const connector = { ...a.as('owner'), deviceId: device!.id };
+  await expect(query(connector, 'SELECT app.issued_get($1)', [paper])).rejects.toThrow('forbidden_role');
+  await expect(save(draft(bookId), connector)).rejects.toThrow('forbidden_role');
+  for (const [sql, input] of [
+    ['SELECT app.issued_get($1)', paper],
+    [saveSql, JSON.stringify(draft(bookId))],
+  ] as const) {
+    await expect(db.asUser(a.as('owner'), async (q) => {
+      await q("SELECT set_config('app.ai_channel', '1', true)");
+      return q(sql, [input]);
+    })).rejects.toThrow('forbidden_role');
+  }
+  const rows = await db.asAdmin((q) => q<{ table_name: string }>(
+    "SELECT DISTINCT table_name FROM audit_log WHERE company_id=$1 AND table_name=ANY($2) ORDER BY table_name",
+    [a.co.companyId, ['instrument_books','instrument_leaves','issued_instruments']],
+  ));
+  expect(rows.map((r) => r.table_name)).toEqual(['instrument_books','instrument_leaves','issued_instruments']);
+  const tables = ['instrument_books','instrument_leaves','issued_instrument_allocations','issued_instruments'];
+  const protections = await db.asAdmin((q) => q(`SELECT c.relname AS name, c.relforcerowsecurity AS forced,
+    pg_get_userbyid(c.relowner) AS owner, p.polroles=ARRAY['app_owner'::regrole::oid] AS owner_only,
+    (has_any_column_privilege('app_user',c.oid,'SELECT,INSERT,UPDATE') OR has_table_privilege('app_user',c.oid,'DELETE,TRUNCATE')) AS direct,
+    r.permission_code AS audit_permission FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
+    JOIN pg_policy p ON p.polrelid=c.oid LEFT JOIN audit_read_rules r ON r.table_name=c.relname::text
+    WHERE n.nspname='public' AND c.relname::text=ANY($1) ORDER BY 1`, [tables]));
+  expect(protections).toEqual(tables.map((name) => ({ name, forced: true, owner: 'app_owner', owner_only: true,
+    direct: false, audit_permission: 'supplier_payments.view' })));
+  // A general auditor can see history for other tables, but needs supplier-payment viewing for these four.
+  const auditor = await value<string>(a.as('owner'), "SELECT app.create_role('Audit papiers',NULL,false) AS v");
+  await query(a.as('owner'), "SELECT app.set_role_permissions($1,ARRAY['audit.view'])", [auditor]);
+  await query(a.as('owner'), 'SELECT app.set_member_role($1,$2)', [a.co.userIds.rep, auditor]);
+  const history = () => value<number>(a.as('rep'), 'SELECT count(*)::int AS v FROM audit_log WHERE table_name=ANY($1)', [tables]);
+  expect(await history()).toBe(0);
+  await query(a.as('owner'), "SELECT app.set_role_permissions($1,ARRAY['audit.view','supplier_payments.view'])", [auditor]);
+  expect(await history()).toBeGreaterThan(0);
+  expect(await value(b.as('comptable_lecture'), 'SELECT app.issued_list() AS v')).toEqual([]);
+});
+
+it('releases a pristine leaf, refuses an unanswered print and permanently spoils a leaf that went to the printer', async () => {
+  const id = await book();
+  const pristine = await save(draft(id));
+  await query(a.as('finance'), 'SELECT app.issued_cancel($1,NULL)', [pristine]);
+  await query(a.as('finance'), 'SELECT app.issued_cancel($1,NULL)', [pristine]);
+  expect((await getBook(id)).leaves[0]!.state).toBe('free');
+  for (const answer of ['printed', 'reserved']) {
+    const paper = await save(draft(id));
+    const leaf = (await getPaper(paper)).leafId;
+    // Exercise the database states shared with B4 before its printer endpoints exist.
+    await db.asAdmin((q) => q("UPDATE instrument_leaves SET state='printing' WHERE id=$1", [leaf]));
+    await expect(cancel(paper)).rejects.toThrow('invalid_transition');
+    await db.asAdmin(async (q) => {
+      await q('UPDATE instrument_leaves SET state=$2 WHERE id=$1', [leaf, answer]);
+      if (answer === 'printed') await q("UPDATE issued_instruments SET state='printed' WHERE id=$1", [paper]);
+    });
+    await expect(save(draft(id, { id: paper, reserve_leaf: false }))).rejects.toThrow('invalid_transition');
+    await expect(query(a.as('finance'), 'SELECT app.issued_cancel($1,NULL)', [paper])).rejects.toThrow();
+    await cancel(paper);
+    const saved = (await getBook(id)).leaves.find((row) => row.id === leaf);
+    expect(saved).toMatchObject({ state: 'spoiled', issuedInstrumentId: paper });
+    await expect(db.asAdmin((q) => q("UPDATE instrument_leaves SET state='free',issued_instrument_id=NULL WHERE id=$1", [leaf]))).rejects.toThrow();
+  }
+  expect((await getPaper(await save(draft(id)))).leafNumber).toBe('0000102');
+});
+
+it('tracks a bank-paid expense and a supplier opening, and preserves a voided leaf’s visible photo', async () => {
+  const id = await book();
+  const open = await value<string>(a.as('admin'), "SELECT app.set_supplier_opening_balance($1,50000,'2025-01-01') AS v", [a.p.supplier]);
+  const paper = await save(draft(id, { supplier_id: a.p.supplier, amount_centimes: 20000,
+    allocations: [{ document_id: open, amount_centimes: 20000 }] }));
+  expect(await reserved(open)).toBe(20000);
+  await cancel(paper);
+  await query(a.as('finance'), `SELECT app.record_supplier_payment_once($1,$2,'transfer',35000,$3::date,'{}',NULL,$4::jsonb)`,
+    [randomUUID(), a.p.supplier, day, JSON.stringify([{ document_id: open, amount_centimes: 35000 }])]);
+  const onOpening = (amount: number) => save(draft(id, { supplier_id: a.p.supplier, amount_centimes: amount,
+    reserve_leaf: false, allocations: [{ document_id: open, amount_centimes: amount }] }));
+  await expect(onOpening(15001)).rejects.toThrow('over_allocated');
+  await onOpening(15000);
+  expect(await reserved(open)).toBe(15000);
+  const expense = await value<string>(a.as('finance'),
+    "SELECT app.propose_expense($1,'test/t.jpg',NULL,$2::jsonb) AS v", [randomUUID(), JSON.stringify({ total_centimes: 24000, vat_centimes: 4000 })]);
+  await query(a.as('finance'), "SELECT app.confirm_expense($1,'{\"expense_date\":\"2026-09-01\",\"paid_from\":\"bank\"}')", [expense]);
+  const tracking = await save(draft(id, { expense_id: expense, amount_centimes: 24000 }), a.as('finance'));
+  expect(await getPaper(tracking)).toMatchObject({ expenseId: expense, supplierId: null, paymentId: null, allocations: [] });
+  const leaves = (await getBook(id)).leaves;
+  const ownPhoto = randomUUID();
+  const foreignPhoto = randomUUID();
+  for (const [who, image] of [[a, ownPhoto], [b, foreignPhoto]] as const) {
+    await query(who.as('admin'), "SELECT app.register_file($1,'document','image/jpeg',40,$2)", [image, 'b'.repeat(64)]);
+  }
+  const voidWithPhoto = (photo: string) => query(a.as('finance'), "SELECT app.instrument_leaf_void($1,'spoiled','Déchiré',$2)", [leaves[1]!.id, photo]);
+  await expect(voidWithPhoto(foreignPhoto)).rejects.toThrow('not_found');
+  await voidWithPhoto(ownPhoto);
+  expect((await getBook(id)).leaves[1]).toMatchObject({ state: 'spoiled', photoFileId: ownPhoto });
+});
+
+// Each writer uses its own real PostgreSQL connection and transaction.
+async function race(sql: string, bodies: object[]) {
+  const connections: Db[] = [];
+  try {
+    for (const _ of bodies) connections.push(await openPg(db.url!));
+    return await Promise.allSettled(connections.map(async (conn, i) => {
+      await conn.exec('BEGIN');
+      try {
+        await conn.exec('SET LOCAL ROLE app_user');
+        await conn.query("SELECT set_config('app.company_id',$1,true), set_config('app.user_id',$2,true)", [a.co.companyId, a.co.userIds.achats]);
+        const [result] = await conn.query<{ v: string }>(sql, [JSON.stringify(bodies[i])]);
+        await conn.exec('COMMIT');
+        return result!.v;
+      } catch (error) {
+        await conn.exec('ROLLBACK');
+        throw error;
+      }
+    }));
+  } finally {
+    await Promise.all(connections.map((conn) => conn.close()));
+  }
+}
+
+it.skipIf(!process.env.TEST_DATABASE_URL)('serializes overlapping books, consecutive leaf claims and two books claiming the same bill', async () => {
+  const range = { series: 'RACE', first_number: '0000001', last_number: '0000002' };
+  const books = await race(createBookSql, [bookInput(range), bookInput(range)]);
+  expect(books.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
+  expect(books.find((r) => r.status === 'rejected')).toMatchObject({ reason: { message: 'number_taken' } });
+  const first = await book();
+  const sameBook = await race(saveSql, [draft(first), draft(first)]);
+  expect(sameBook.every((r) => r.status === 'fulfilled')).toBe(true);
+  expect((await getBook(first)).leaves.filter((leaf) => leaf.state === 'reserved').map((leaf) => leaf.number)).toEqual(['0000100','0000101']);
+  const doc = await instrumentBill(db, a, 60000, 10000);
+  const full = { supplier_id: a.p.supplier, amount_centimes: 60000, allocations: [{ document_id: doc, amount_centimes: 60000 }] };
+  const second = await book();
+  const claims = await race(saveSql, [draft(first, full), draft(second, full)]);
+  expect(claims.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
+  expect(claims.find((r) => r.status === 'rejected')).toMatchObject({ reason: { message: 'over_allocated' } });
+  expect(await reserved(doc)).toBe(60000);
+});

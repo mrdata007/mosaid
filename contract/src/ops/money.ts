@@ -8,12 +8,17 @@ import { Decimal, Id, IdAnswer, Ok, PositiveQty } from './common.js';
 import { IsoDate } from './sales.js';
 import { TaxCertificateChange } from './partners.js';
 
-const SettlementEvidence = z.strictObject({
+export const SettlementEvidence = z.strictObject({
   grossCentimes: z.number().int().positive().max(1_000_000_000_000).optional(),
   certificateRef: z.string().trim().min(1).max(180).optional(),
   cashException: z.enum(['RAW_AGRI','RETURNED_CHECK','DEPOT_BANCAIRE_JUSTIFIE']).optional(),
   exceptionReference: z.string().trim().min(1).max(250).optional(),
   betweenTraders: z.boolean().optional(),
+});
+export const PaymentAllocation = z.strictObject({
+  documentId: Id,
+  amountCentimes: z.number().int().positive().max(1_000_000_000_000),
+  fiscal: SettlementEvidence.optional(),
 });
 const FiscalKind = z.enum(['PRIVATE_ASSUJETTI', 'PUBLIC_ENTITY', 'LARGE_CORP_ASSUJETTI', 'CREDIT_INSTITUTION', 'INSURER', 'INDIVIDUAL_SUPPLIER', 'OTHER']);
 const BuyerTerms = z.strictObject({
@@ -47,7 +52,7 @@ const Payment = {
     })
     .default({}),
   cashRegisterId: Id.nullable().default(null),
-  allocations: z.array(z.strictObject({ documentId: Id, fiscal: SettlementEvidence.optional(), amountCentimes: z.number().int().min(1).max(1_000_000_000_000) })).max(100).default([]),
+  allocations: z.array(PaymentAllocation).max(100).default([]),
 };
 
 export const paymentsRecord = defineOp({

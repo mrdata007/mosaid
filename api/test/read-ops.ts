@@ -298,6 +298,12 @@ export const READ_OPS = new Set([
   'bank_deposits.get',
   'customers.statement',
   'bills.late_list',
+  'instrument_books.accounts',
+  'instrument_books.list',
+  'instrument_books.get',
+  'issued.get',
+  'issued.list',
+  'issued.document_reserved',
   // Wholesale G3 (0165)
   'customers.exposure',
   'customers.credit_check',

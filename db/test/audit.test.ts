@@ -173,6 +173,10 @@ export const AUDITED_TABLES = [
   'payment_clock_suspensions',
   // sage-task-1
   'bank_accounts',
+  'instrument_books',
+  'instrument_leaves',
+  'issued_instruments',
+  'issued_instrument_allocations',
   // plans
   'company_ai_doc_packs',
   'company_plan_tier_events',
