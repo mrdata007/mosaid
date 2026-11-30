@@ -116,6 +116,15 @@ describe('corrections', () => {
   it('recent_ai_corrections: newest first, own company only, limit capped at 50', async () => {
     const who = as(A, 'achats');
     for (let i = 0; i < 55; i++) await save(who, 'attachement', `inbox:r${i}`, `k${i}`, null, 'x');
+    // fixed_at is now() per save; on a coarse clock several saves share one instant and "newest" is a tie
+    // (#193). Give the rows distinct, increasing instants so the order under test is the real one.
+    await t.asAdmin((q) =>
+      q(
+        `UPDATE ai_corrections SET fixed_at = timestamptz '2026-01-01 00:00:00+00' + substring(field_key from 2)::int * interval '1 second'
+          WHERE company_id = $1 AND doc_type = 'attachement'`,
+        [A.companyId],
+      ),
+    );
     const r = await recent(who, 'attachement', 500);
     expect(r).toHaveLength(50);
     expect(r[0]!.field_key).toBe('k54');
