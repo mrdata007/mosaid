@@ -202,12 +202,12 @@ describe('form: leaving with unsaved changes', () => {
     const qty = within(lineRows()[0]!).getByRole('textbox', { name: 'Quantité 1' });
     await user.clear(qty);
     await user.type(qty, '5');
-    await user.click(screen.getByRole('link', { name: 'Devis' }));
+    await user.click(screen.getByRole('link', { name: 'Devis et commandes' }));
     const dialog = await screen.findByRole('dialog', { name: 'Modifications non enregistrées' });
     await user.click(within(dialog).getByRole('button', { name: 'Rester sur la page' }));
     expect(router.state.location.pathname).toBe(path());
     expect(within(lineRows()[0]!).getByRole('textbox', { name: 'Quantité 1' })).toHaveValue('5');
-    await user.click(screen.getByRole('link', { name: 'Devis' }));
+    await user.click(screen.getByRole('link', { name: 'Devis et commandes' }));
     await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Ignorer les modifications' }));
     await waitFor(() => expect(router.state.location.pathname).toBe('/a/ventes/devis'));
   });
@@ -227,7 +227,7 @@ describe('form: leaving with unsaved changes', () => {
   it('no question when nothing changed', async () => {
     const { user, router } = renderForm(path());
     await screen.findByRole('heading', { level: 1, name: 'Nouveau' });
-    await user.click(screen.getByRole('link', { name: 'Devis' }));
+    await user.click(screen.getByRole('link', { name: 'Devis et commandes' }));
     await waitFor(() => expect(router.state.location.pathname).toBe('/a/ventes/devis'));
     expect(screen.queryByRole('dialog')).toBeNull();
   });
