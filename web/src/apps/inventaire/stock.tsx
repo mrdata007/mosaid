@@ -10,21 +10,19 @@
 // Odoo's Virtuellement disponible / Entrant / Sortant / Quantité réservée, the row buttons (Historique, Réassort,
 // Prévisions), the pencil "Ajustement de stock", the left search panel (Entrepôts / Catégorie) are stubs: no
 // forecast, reservation or count op (gaps I-00).
-import { meCompany, stockItems, stockMoves, stockOnHand, stockReorder, type OpOutput } from '@erp/contract';
-import { Link } from 'react-router';
-import { useOp } from '../../api/query';
+import { stockItems, stockMoves, stockOnHand, type OpOutput } from '@erp/contract';
 import { i18n } from '../../i18n';
 import type { FormDef, SmartButton } from '../../views/form/types';
-import { defineList, defineLocalList, localPage } from '../../views/list/types';
-import { useAction } from '../../shell/ActionPage';
-import { usePermissions } from '../../shell/context';
-import { useOpenable } from '../links';
+import { defineList } from '../../views/list/types';
 import type { LabelKey } from '../registry';
 import { PRODUIT_FORM, type Product, type ProductDraft } from '../ventes/produits.form';
 import { stockSettingsAction } from './lots';
-import { missingQty, ReorderOrderDialog } from './reassort.dialog';
 import { PICKING_STATE } from './receptions';
+import { SiteScopeBanner } from './site-scope-banner';
 import { StockRowExpand } from './stock-by-store';
+
+export { SiteScopeBanner, isStockSiteScoped } from './site-scope-banner';
+export { REASSORT_LIST } from './reassort.screen';
 
 const k = (s: string) => `inventaire:stock.${s}` as LabelKey;
 const o = (s: string) => `inventaire:onHand.${s}` as LabelKey;
@@ -32,50 +30,9 @@ const h = (s: string) => `inventaire:moves.${s}` as LabelKey;
 type ItemRow = OpOutput<typeof stockItems>['rows'][number];
 type LevelRow = OpOutput<typeof stockOnHand>['rows'][number];
 type MoveRow = OpOutput<typeof stockMoves>['rows'][number];
-type ReorderRow = OpOutput<typeof stockReorder>[number];
 
 /** A list filtered on one item: the search facet "Produit: <code>" (the op's item search matches code or name). */
 export const itemSearch = (code: string) => `q=${encodeURIComponent(`item:${code}`)}`;
-
-/**
- * 0170 (Ali 2026-11-19): a site person (site codes, no sites.view_all; the server's app.stock_site_scoped
- * from the same codes) reads the stores of its own sites and the depot only, so its totals and "under the
- * minimum" count those stores only: the lists say so. Owner and office roles: no label.
- */
-export function isStockSiteScoped(granted: ReadonlySet<string>): boolean {
-  return !granted.has('sites.view_all') && (granted.has('sites.view') || granted.has('site_requests.draft') || granted.has('attendance.draft'));
-}
-
-export function SiteScopeBanner() {
-  const granted = usePermissions();
-  const isStock = useAction().actionId === 'stock';
-  const company = useOp(meCompany, {}, { enabled: isStock });
-  const open = useOpenable();
-  const scoped = isStockSiteScoped(granted);
-  const quantitiesOnly = isStock && !granted.has('stock_value.view');
-  const ttcWarning = isStock && company.data?.isOwner === true && company.data.costBasis === 'ttc' && company.data.costBasisStatus.vatOnSales;
-  const settingsPath = ttcWarning ? open('/a/comptabilite/parametres') : null;
-  if (!scoped && !quantitiesOnly && !ttcWarning) return null;
-  return (
-    <>
-      {(scoped || quantitiesOnly) && (
-        <p className="o-form-banner o-stock-site-scope" role="status" data-tone="info">
-          {[scoped && i18n.t('stock.siteScoped', { ns: 'inventaire' }), quantitiesOnly && i18n.t('stock.quantitiesOnly', { ns: 'inventaire' })].filter(Boolean).join(' ')}
-        </p>
-      )}
-      {ttcWarning && (
-        <p className="o-form-banner o-stock-ttc-notice" role="status" data-tone="warning">
-          <span>{i18n.t('stock.ttcWithVat', { ns: 'inventaire' })}</span>
-          {settingsPath && (
-            <Link className="o-link" to={settingsPath}>
-              {i18n.t('stock.ttcWithVatLink', { ns: 'inventaire' })}
-            </Link>
-          )}
-        </p>
-      )}
-    </>
-  );
-}
 
 // ---- Analyse › Stock (I-40) ----------------------------------------------------------------------------
 
@@ -265,56 +222,6 @@ export const MOVES_LIST = defineList({
   createStub: true,
   // no movement form (reversals of manual movements: gaps): a row opens its transfer / scrap or its receipt (L10)
   rowPath: movePath,
-});
-
-// ---- Opérations › Réassort (I-22) -----------------------------------------------------------------------
-
-export const REASSORT_LIST = defineLocalList<typeof stockReorder, ReorderRow>({
-  op: stockReorder,
-  key: 'inventaire.reassort.list',
-  emptyHelp: {
-    titleKey: 'inventaire:reorder.emptyTitle',
-    bodyKeys: ['inventaire:reorder.emptyHelp'],
-    link: { to: '/a/inventaire/stock', labelKey: 'inventaire:reorder.openStock' },
-  },
-  rowId: (r: ReorderRow) => r.itemId,
-  columns: [
-    { id: 'product', labelKey: k('columns.product'), widget: 'text', value: (r: ReorderRow) => `[${r.code}] ${r.name}`, sort: 'name', grow: true },
-    { id: 'location', labelKey: o('columns.location'), widget: 'text', value: () => null, width: 150, stub: true },
-    { id: 'onHand', labelKey: k('columns.usable'), widget: 'number', value: (r: ReorderRow) => r.qtyBase, sort: 'qty', width: 120 },
-    { id: 'onOrder', labelKey: k('columns.onOrder'), widget: 'number', value: (r: ReorderRow) => r.onOrderQtyBase ?? '0.000', sort: 'onOrder', width: 120 },
-    { id: 'forecast', labelKey: k('columns.forecast'), widget: 'number', value: () => null, width: 110, stub: true },
-    { id: 'min', labelKey: k('columns.min'), widget: 'number', value: (r: ReorderRow) => r.minQtyBase, width: 120 },
-    { id: 'toOrder', labelKey: k('columns.toOrder'), widget: 'number', value: (r: ReorderRow) => r.suggestedQtyBase ?? missingQty(r).toFixed(3), sort: 'toOrder', width: 120 },
-    { id: 'max', labelKey: k('columns.max'), widget: 'number', value: () => null, width: 120, stub: true },
-    { id: 'unit', labelKey: k('columns.unit'), widget: 'text', value: (r: ReorderRow) => r.unitCode, width: 80 },
-  ],
-  page: (all, query) =>
-    localPage(all, query, {
-      search: { name: (r) => `${r.code} ${r.name}` },
-      sort: {
-        name: (r) => r.name,
-        qty: (r) => Number(r.qtyBase),
-        onOrder: (r) => Number(r.onOrderQtyBase ?? 0),
-        toOrder: (r) => missingQty(r),
-      },
-    }),
-  search: {
-    filters: [{ id: 'manual', labelKey: k('filters.manual'), group: 1, stub: true }],
-    groupBys: [],
-    searchFields: [{ id: 'name', labelKey: k('columns.product') }],
-    defaultFilters: [],
-    maxGroupBys: 1,
-  },
-  sortFields: ['name', 'qty', 'onOrder', 'toOrder'],
-  defaultSort: { field: 'name', dir: 'asc' },
-  pageSize: 80,
-  // N5: opens a new Demande de prix already filled in (reassort.dialog.tsx); the buyer types the prices and saves
-  selectionActions: [{ id: 'orderOnce', labelKey: k('actions.orderOnce'), stub: false, dialog: ReorderOrderDialog, needs: ['purchases.manage'] }],
-  actionMenu: [],
-  noCreate: true,
-  createStub: true,
-  banner: SiteScopeBanner,
 });
 
 // ---- Produits: the Ventes product form with the stock smart buttons (I-31) ------------------------------

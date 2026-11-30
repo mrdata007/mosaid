@@ -5,11 +5,10 @@
 // view engine and each app's screens.ts imports ns/<ns>.ts first (src/i18n/lazy-ns.test.ts checks it).
 import i18next from 'i18next';
 import { initReactI18next } from 'react-i18next';
-import labels from 'virtual:i18n-labels';
 import auth from './fr/auth.json';
 import common from './fr/common.json';
-import plan from './fr/plan.json';
-import shell from './fr/shell.json';
+import type plan from './fr/plan.json';
+import type shell from './fr/shell.json';
 import type views from './fr/views.json';
 import type achats from './fr/achats.json';
 import type chantiers from './fr/chantiers.json';
@@ -64,8 +63,8 @@ type Catalogues = { common: typeof common; auth: typeof auth; shell: typeof shel
 import { applyDirection, saveLanguage, type AppLanguage } from './direction';
 
 export const defaultNS = 'common';
-/** The catalogue as typed for the keys (all of it); at run time an app's part is complete once its screens loaded. */
-export const resources = { fr: { common, auth, shell, plan, ...labels } } as unknown as { readonly fr: Catalogues };
+/** The catalogue as typed for the keys (all of it); at run time shell/plan/labels add on App load and app parts with their screens. */
+export const resources = { fr: { common, auth } } as unknown as { readonly fr: Catalogues };
 export const LOCALE = 'fr-MA';
 export type Namespace = keyof Catalogues;
 

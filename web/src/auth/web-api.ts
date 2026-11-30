@@ -1,42 +1,16 @@
 // The browser login routes (plan W-D3). The device secret and the session token are httpOnly cookies set
 // by the server: nothing here ever sees, keeps or sends one. Bodies carry only the link code or the PIN.
-// Shapes from the contract (W4: contract/src/ops/auth.ts).
-import {
-  EnrolCode,
-  OkAnswer,
-  StepUpBody,
-  WebEnrolAnswer,
-  WebEnrolBody,
-  WebEnrolShortBody,
-  WebFaceLoginBody,
+// Shapes from the contract (W4: contract/src/ops/auth.ts); heavy Zod schemas load lazily for rare auth flows.
+import type {
+  PasswordProblem,
   WebFacesAnswer,
-  WebLoginAnswer,
-  WebLoginBody,
-  WebEmailCheckBody,
-  WebPinBody,
-  WebRecoveryChannelsAnswer,
-  WebRecoveryFinishBody,
-  WebRecoveryStartBody,
-  WebPreparedLoginAnswer,
-  WebActivateBody,
-  WebPasswordLoginBody,
   WebSessionAnswerWithWelcome,
-  WebSetupAnswer,
-  WebSetupBody,
-  WeakPasswordAnswer,
-  WebAccountEmailAnswer,
-  WebAccountEmailBody,
-  WebAccountLanguageBody,
-  WebAccountPasswordBody,
-  WebMailAvailableAnswer,
-  WebPasswordResetFinishBody,
-  WebPasswordResetStartBody,
-  type PasswordProblem,
   z,
 } from '@erp/contract';
 import { request } from '../api/client';
 import { ApiFailure } from '../api/errors';
 import { apiBase, type Answer, type Transport } from '../api/transport';
+import { takeBootSession } from './session-boot';
 
 export const SESSION_PROOF_HEADER = 'x-mosaid-session-proof';
 export type WebSession = z.output<typeof WebSessionAnswerWithWelcome> & { sessionProof: string | null };
@@ -49,12 +23,53 @@ export class WeakPasswordFailure extends ApiFailure {
   }
 }
 
+const SESSION_STATES = new Set(['no_device', 'needs_pin', 'signed_out', 'signed_in', 'shared', 'needs_setup']);
+const WELCOME_ROLES = new Set(['owner', 'workshop', 'other']);
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const SESSION_KEYS = {
+  state: true, displayName: true, faceFileId: true, shared: true, isOwner: true, welcomePending: true, welcomeRole: true, pwa: true,
+} satisfies Record<keyof z.output<typeof WebSessionAnswerWithWelcome>, true>;
+
+function parseSessionPayload(payload: unknown): { success: true; data: z.output<typeof WebSessionAnswerWithWelcome> } | { success: false } {
+  if (typeof payload !== 'object' || payload === null || Array.isArray(payload)) return { success: false };
+  const r = payload as Record<string, unknown>;
+  for (const key of Object.keys(r)) if (!Object.hasOwn(SESSION_KEYS, key)) return { success: false };
+  if (typeof r.state !== 'string' || !SESSION_STATES.has(r.state)) return { success: false };
+  if (r.displayName !== undefined && typeof r.displayName !== 'string') return { success: false };
+  if (r.faceFileId !== undefined && (typeof r.faceFileId !== 'string' || !UUID_RE.test(r.faceFileId))) return { success: false };
+  if (r.pwa !== undefined && r.pwa !== 'on' && r.pwa !== 'off' && r.pwa !== 'kill') return { success: false };
+  if (r.shared !== undefined && typeof r.shared !== 'boolean') return { success: false };
+  if (r.isOwner !== undefined && typeof r.isOwner !== 'boolean') return { success: false };
+  if (r.welcomePending !== undefined && typeof r.welcomePending !== 'boolean') return { success: false };
+  if (r.welcomeRole !== undefined && (typeof r.welcomeRole !== 'string' || !WELCOME_ROLES.has(r.welcomeRole))) return { success: false };
+  return { success: true, data: r as z.output<typeof WebSessionAnswerWithWelcome> };
+}
+
+const PIN_RE = /^[0-9]{6}$/;
+const ENROL_CODE_RE = /^[A-Za-z0-9_-]{43}$/;
+
+const webLoginAnswerValidator = {
+  safeParse(payload: unknown): { success: true; data: { expiresInSeconds: number } } | { success: false } {
+    if (typeof payload !== 'object' || payload === null || Array.isArray(payload)) return { success: false };
+    const r = payload as Record<string, unknown>;
+    const keys = Object.keys(r);
+    if (keys.length !== 1 || keys[0] !== 'expiresInSeconds' || typeof r.expiresInSeconds !== 'number' || !Number.isInteger(r.expiresInSeconds)) {
+      return { success: false };
+    }
+    return { success: true, data: { expiresInSeconds: r.expiresInSeconds } };
+  },
+};
+
+const sessionValidator = { safeParse: parseSessionPayload } as unknown as typeof WebSessionAnswerWithWelcome;
+
 /** Body checked before it leaves the browser (a malformed PIN is never sent). */
 function body<S extends z.ZodType>(schema: S, value: unknown): z.output<S> {
   const r = schema.safeParse(value);
   if (!r.success) throw new ApiFailure(0, 'invalid_input');
   return r.data;
 }
+
+const loadSchemas = () => import('./web-api-schemas');
 
 export interface AuthApi {
   session(): Promise<WebSession>;
@@ -109,87 +124,115 @@ export function authApi(t: Transport): AuthApi {
     session: async () => {
       let sessionProof: string | null = null;
       const session = await request(async () => {
-        const answer = await t.get('/v1/web/session?welcome=1&app=1');
+        const answer = await (takeBootSession(t) ?? t.get('/v1/web/session?welcome=1&app=1'));
         sessionProof = answer.headers?.get(SESSION_PROOF_HEADER) ?? null;
         return answer;
-      }, WebSessionAnswerWithWelcome, false);
+      }, sessionValidator, false);
       return { ...session, sessionProof };
     },
-    enrol: (code) => {
-      const b = body(WebEnrolBody, { code });
-      return request(() => t.post('/v1/web/enrol', b), WebEnrolAnswer, false);
+    enrol: async (code) => {
+      const s = await loadSchemas();
+      const b = body(s.WebEnrolBody, { code });
+      return request(() => t.post('/v1/web/enrol', b), s.WebEnrolAnswer, false);
     },
     enrolShort: async (code) => {
-      const b = body(WebEnrolShortBody, { code: normaliseShortCode(code) });
-      return request(() => t.post('/v1/web/enrol/short', b), WebEnrolAnswer, false);
+      const s = await loadSchemas();
+      const b = body(s.WebEnrolShortBody, { code: normaliseShortCode(code) });
+      return request(() => t.post('/v1/web/enrol/short', b), s.WebEnrolAnswer, false);
     },
     choosePin: async (pin) => {
-      const b = body(WebPinBody, { pin });
-      await request(() => t.post('/v1/web/pin', b), OkAnswer, false);
+      const s = await loadSchemas();
+      const b = body(s.WebPinBody, { pin });
+      await request(() => t.post('/v1/web/pin', b), s.OkAnswer, false);
     },
     login: async (pin) => {
-      const b = body(WebLoginBody, { pin });
-      await request(() => t.post('/v1/web/login', b), WebLoginAnswer, false);
+      if (typeof pin !== 'string' || !PIN_RE.test(pin)) throw new ApiFailure(0, 'invalid_input');
+      await request(() => t.post('/v1/web/login', { pin }), webLoginAnswerValidator as never, false);
     },
     logout: async () => {
-      await request(() => t.post('/v1/web/logout', {}), OkAnswer, false);
+      const s = await loadSchemas();
+      await request(() => t.post('/v1/web/logout', {}), s.OkAnswer, false);
     },
     stepUp: async (pin) => {
-      const b = body(StepUpBody, { pin });
-      await request(() => t.post('/v1/auth/step-up', b), OkAnswer, false);
+      const s = await loadSchemas();
+      const b = body(s.StepUpBody, { pin });
+      await request(() => t.post('/v1/auth/step-up', b), s.OkAnswer, false);
     },
-    faces: async () => (await request(() => t.get('/v1/web/shared/faces'), WebFacesAnswer, false)).faces,
+    faces: async () => {
+      const s = await loadSchemas();
+      return (await request(() => t.get('/v1/web/shared/faces'), s.WebFacesAnswer, false)).faces;
+    },
     faceLogin: async (userId, pin) => {
-      const b = body(WebFaceLoginBody, { userId, pin });
-      await request(() => t.post('/v1/web/shared/login', b), WebLoginAnswer, false);
+      const s = await loadSchemas();
+      const b = body(s.WebFaceLoginBody, { userId, pin });
+      await request(() => t.post('/v1/web/shared/login', b), s.WebLoginAnswer, false);
     },
     recoveryStart: async (contact) => {
-      const b = body(WebRecoveryStartBody, { contact });
-      await request(() => t.post('/v1/web/recovery/start', b), OkAnswer, false);
+      const s = await loadSchemas();
+      const b = body(s.WebRecoveryStartBody, { contact });
+      await request(() => t.post('/v1/web/recovery/start', b), s.OkAnswer, false);
     },
-    recoveryChannels: () => request(() => t.post('/v1/web/recovery/channels', {}), WebRecoveryChannelsAnswer, false),
+    recoveryChannels: async () => {
+      const s = await loadSchemas();
+      return request(() => t.post('/v1/web/recovery/channels', {}), s.WebRecoveryChannelsAnswer, false);
+    },
     recoveryFinish: async (code) => {
-      const b = body(WebRecoveryFinishBody, { code });
-      await request(() => t.post('/v1/web/recovery/finish', b), WebEnrolAnswer, false);
+      const s = await loadSchemas();
+      const b = body(s.WebRecoveryFinishBody, { code });
+      await request(() => t.post('/v1/web/recovery/finish', b), s.WebEnrolAnswer, false);
     },
     emailCheckStart: async () => {
-      await request(() => t.post('/v1/web/recovery/email/start', {}), OkAnswer, false);
+      const s = await loadSchemas();
+      await request(() => t.post('/v1/web/recovery/email/start', {}), s.OkAnswer, false);
     },
     emailCheckFinish: async (code) => {
-      const b = body(WebEmailCheckBody, { code });
-      await request(() => t.post('/v1/web/recovery/email/finish', b), OkAnswer, false);
+      const s = await loadSchemas();
+      const b = body(s.WebEmailCheckBody, { code });
+      await request(() => t.post('/v1/web/recovery/email/finish', b), s.OkAnswer, false);
     },
-    passwordLogin: (login, password) => {
-      const b = body(WebPasswordLoginBody, { login, password });
-      return request(() => t.post('/v1/web/password/login', b, { 'x-mosaid-setup': 'prepare' }), WebPreparedLoginAnswer, false);
+    passwordLogin: async (login, password) => {
+      const s = await loadSchemas();
+      const b = body(s.WebPasswordLoginBody, { login, password });
+      return request(() => t.post('/v1/web/password/login', b, { 'x-mosaid-setup': 'prepare' }), s.WebPreparedLoginAnswer, false);
     },
-    activate: (login, temporary, email, password) => withWeak(t, '/v1/web/password/login',
-      body(WebActivateBody, { login, password: temporary, setup: { email, password } }), WebSetupAnswer, { 'x-mosaid-setup': 'complete' }),
-    setup: (email, password) => withWeak(t, '/v1/web/setup', body(WebSetupBody, { email, password }), WebSetupAnswer),
-    accountEmail: (email) => {
-      const b = body(WebAccountEmailBody, { email });
-      return request(() => t.post('/v1/web/account/email', b), WebAccountEmailAnswer, false);
+    activate: async (login, temporary, email, password) => {
+      const s = await loadSchemas();
+      return withWeak(t, '/v1/web/password/login', body(s.WebActivateBody, { login, password: temporary, setup: { email, password } }), s.WebSetupAnswer, { 'x-mosaid-setup': 'complete' });
+    },
+    setup: async (email, password) => {
+      const s = await loadSchemas();
+      return withWeak(t, '/v1/web/setup', body(s.WebSetupBody, { email, password }), s.WebSetupAnswer);
+    },
+    accountEmail: async (email) => {
+      const s = await loadSchemas();
+      const b = body(s.WebAccountEmailBody, { email });
+      return request(() => t.post('/v1/web/account/email', b), s.WebAccountEmailAnswer, false);
     },
     accountPassword: async (current, next) => {
-      await withWeak(t, '/v1/web/account/password', body(WebAccountPasswordBody, { current, next }), OkAnswer);
+      const s = await loadSchemas();
+      await withWeak(t, '/v1/web/account/password', body(s.WebAccountPasswordBody, { current, next }), s.OkAnswer);
     },
     accountLanguage: async (language) => {
-      const b = body(WebAccountLanguageBody, { language });
-      await request(() => t.post('/v1/web/account/language', b), OkAnswer, false);
+      const s = await loadSchemas();
+      const b = body(s.WebAccountLanguageBody, { language });
+      await request(() => t.post('/v1/web/account/language', b), s.OkAnswer, false);
     },
     mailAvailable: async () => {
       try {
-        return (await request(() => t.post('/v1/web/password/reset/available', {}), WebMailAvailableAnswer, false)).available === true;
+        const s = await loadSchemas();
+        return (await request(() => t.post('/v1/web/password/reset/available', {}), s.WebMailAvailableAnswer, false)).available === true;
       } catch {
         return false; // fail safe: the links stay hidden
       }
     },
     resetStart: async (contact) => {
-      const b = body(WebPasswordResetStartBody, { contact });
-      await request(() => t.post('/v1/web/password/reset/start', b), OkAnswer, false);
+      const s = await loadSchemas();
+      const b = body(s.WebPasswordResetStartBody, { contact });
+      await request(() => t.post('/v1/web/password/reset/start', b), s.OkAnswer, false);
     },
     resetFinish: async (code, password) => {
-      await withWeak(t, '/v1/web/password/reset/finish', body(WebPasswordResetFinishBody, { code, password }), OkAnswer);
+      const s = await loadSchemas();
+      await withWeak(t, '/v1/web/password/reset/finish', body(s.WebPasswordResetFinishBody, { code, password }), s.OkAnswer);
     },
   };
 }
@@ -201,7 +244,8 @@ async function withWeak<S extends z.ZodType>(t: Transport, path: string, b: unkn
     return await request(async () => (last.answer = await t.post(path, b, headers)), answer, false);
   } catch (e) {
     // the broken rule travels beside the code; anything else stays as it is
-    const weak = last.answer?.status === 400 ? WeakPasswordAnswer.safeParse(last.answer.body) : null;
+    const s = await loadSchemas();
+    const weak = last.answer?.status === 400 ? s.WeakPasswordAnswer.safeParse(last.answer.body) : null;
     if (weak?.success) throw new WeakPasswordFailure(weak.data.reason);
     throw e;
   }
@@ -210,7 +254,7 @@ async function withWeak<S extends z.ZodType>(t: Transport, path: string, b: unkn
 /** Reads `#c=<code>` from the link the admin made (the code never reaches a server log or a Referer). */
 export function enrolCodeFromHash(hash: string): string | null {
   const c = new URLSearchParams(hash.replace(/^#/, '')).get('c');
-  return c && EnrolCode.safeParse(c).success ? c : null;
+  return c && ENROL_CODE_RE.test(c) ? c : null;
 }
 
 export function hasEnrolHash(hash: string): boolean {

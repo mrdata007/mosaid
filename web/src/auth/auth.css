@@ -41,6 +41,7 @@
 
 .mo-auth__field {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--mo-s-2);
   margin-block-end: var(--mo-s-4);
 }
@@ -51,6 +52,8 @@
 }
 
 .mo-auth__pin {
+  inline-size: 100%;
+  min-inline-size: 0;
   block-size: var(--mo-tap-min);
   padding-inline: var(--mo-s-4);
   font-size: var(--mo-text-xl);
@@ -58,7 +61,7 @@
   text-align: center;
   direction: ltr;
   border: 1px solid var(--o-color-border-strong);
-  border-radius: var(--o-btn-radius);
+  border-radius: var(--o-btn-radius, 8px);
   background: var(--o-color-surface);
 }
 
@@ -80,10 +83,10 @@
 .mo-auth__secondary {
   inline-size: 100%;
   min-block-size: var(--mo-tap-min);
-  padding-inline: var(--o-btn-pad-inline);
+  padding-inline: var(--o-btn-pad-inline, 10px);
   border: 1px solid transparent;
-  border-radius: var(--o-btn-radius);
-  font-weight: var(--o-btn-font-weight);
+  border-radius: var(--o-btn-radius, 8px);
+  font-weight: var(--o-btn-font-weight, 500);
   cursor: pointer;
 }
 
@@ -214,7 +217,7 @@
   font-size: var(--mo-text-lg);
   direction: ltr;
   border: 1px solid var(--o-color-border-strong);
-  border-radius: var(--o-btn-radius);
+  border-radius: var(--o-btn-radius, 8px);
   background: var(--o-color-surface);
 }
 

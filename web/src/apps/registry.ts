@@ -393,6 +393,8 @@ export const COMPTABILITE: AppDef = {
 const achats = (titleKey: LabelKey, views: ViewType[], refViews?: ViewType[], needs: PermissionCode[] = ['purchases.view']): ActionDef => ({ titleKey, needs, views, ...(refViews ? { refViews } : {}) });
 const PO_VIEWS: ViewType[] = ['list', 'kanban', 'pivot', 'graph', 'calendar', 'activity'];
 
+const loadDemandes = () => import('./achats/demandes.screen').then((m) => m.DEMANDES_SCREENS);
+
 export const ACHATS: AppDef = {
   id: 'achats',
   recordActionMenu: true,
@@ -437,6 +439,10 @@ export const ACHATS: AppDef = {
       ],
     },
   ],
+  screenLoaders: {
+    demandes: loadDemandes,
+    bons: loadDemandes,
+  },
   loadScreens: () => import('./achats/screens').then((m) => m.SCREENS),
   actions: {
     // A-01 / A-02: List · Kanban · Pivot · Graphique · Calendrier · Activity

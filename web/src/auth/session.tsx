@@ -3,12 +3,13 @@
 // The PIN only ever lives in a component's state while it is typed; nothing here stores anything.
 import type { QueryClient } from '@tanstack/react-query';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { planStatus, SHARED_IDLE_MS } from '@erp/contract';
 import { createClient, type AccountCode, type ApiClient } from '../api/client';
 import { ApiFailure } from '../api/errors';
 import type { Transport } from '../api/transport';
 import { authApi, enrolCodeFromHash, hasEnrolHash, type AuthApi, type WebSession } from './web-api';
 import { forgetNameClips } from '../voice/name';
+
+const SHARED_IDLE_MS = 2 * 60 * 1000; // contract/src/ops/auth.ts SHARED_IDLE_MS (avoid pulling Zod into login entry)
 
 export type SessionView = 'loading' | 'enrol' | 'no_device' | 'setup' | 'choose_pin' | 'setup_pin' | 'login' | 'shared' | 'signed_in' | 'expired' | 'locked' | 'error' | 'recover' | 'reset';
 
@@ -90,8 +91,33 @@ function firstPinFlag(set?: boolean): boolean {
   }
 }
 
-export function SessionProvider({ transport, queryClient, children }: { transport: Transport; queryClient: QueryClient; children: ReactNode }) {
-  // The link's code (and ?app=1 flag) are read once, at the first render, then wiped from the address bar (effect below).
+export interface SessionCacheHooks {
+  clear(): void;
+  invalidatePlan(): void;
+}
+
+export function SessionProvider({
+  transport,
+  queryClient,
+  cache,
+  onSignedIn,
+  children,
+}: {
+  transport: Transport;
+  queryClient?: QueryClient;
+  cache?: SessionCacheHooks;
+  onSignedIn?: () => void;
+  children: ReactNode;
+}) {
+  const clearCache = useCallback(() => {
+    if (queryClient) queryClient.clear();
+    else cache?.clear();
+  }, [queryClient, cache]);
+  const invalidatePlan = useCallback(() => {
+    if (queryClient) void queryClient.invalidateQueries({ queryKey: ['plan.status'] });
+    else cache?.invalidatePlan();
+  }, [queryClient, cache]);
+  // The link's code and app flag are read once, at the first render, then wiped from the address bar (effect below).
   const [enrolCode] = useState<string | null>(() => (hasEnrolHash(window.location.hash) ? (enrolCodeFromHash(window.location.hash) ?? '') : null));
   const [enrolApp] = useState<boolean>(() => new URLSearchParams(window.location.search).get('app') === '1');
   const [pwa, setPwa] = useState<'on' | 'off' | 'kill'>('off');
@@ -133,10 +159,10 @@ export function SessionProvider({ transport, queryClient, children }: { transpor
     refreshVersion.current++;
     bootstrapProof.current = undefined;
     setConfirmed(null);
-    queryClient.clear();
+    clearCache();
     finishStepUp(false);
     setView((v) => (v === 'signed_in' ? 'expired' : 'login'));
-  }, [queryClient, finishStepUp]);
+  }, [clearCache, finishStepUp]);
 
   const client = useMemo(
     () =>
@@ -146,11 +172,11 @@ export function SessionProvider({ transport, queryClient, children }: { transpor
         requestStepUp,
         // the plan changed under us (trial over, account locked): read plan.status again, then tell the shell
         onAccountRefused: (code) => {
-          void queryClient.invalidateQueries({ queryKey: [planStatus.name] });
+          invalidatePlan();
           for (const l of accountListeners.current) l(code);
         },
       }),
-    [transport, queryClient, onSignedOut, requestStepUp],
+    [transport, invalidatePlan, onSignedOut, requestStepUp],
   );
 
   const onAccountRefused = useCallback((listener: (code: AccountCode) => void) => {
@@ -166,8 +192,9 @@ export function SessionProvider({ transport, queryClient, children }: { transpor
       const s = await auth.session();
       if (version !== refreshVersion.current) return;
       if (s.state === 'signed_in') {
+        onSignedIn?.();
         if (bootstrapProof.current !== undefined && bootstrapProof.current !== s.sessionProof) {
-          queryClient.clear();
+          clearCache();
           finishStepUp(false);
         }
         bootstrapProof.current = s.sessionProof;
@@ -195,7 +222,7 @@ export function SessionProvider({ transport, queryClient, children }: { transpor
       setFailure(e instanceof ApiFailure ? e : new ApiFailure(0, 'network'));
       setView('error');
     }
-  }, [auth, finishStepUp, queryClient]);
+  }, [auth, clearCache, finishStepUp, onSignedIn]);
 
   useEffect(() => {
     if (enrolCode !== null) {
@@ -220,9 +247,9 @@ export function SessionProvider({ transport, queryClient, children }: { transpor
   const signedIn = useCallback(async () => {
     bootstrapProof.current = undefined;
     setConfirmed(null);
-    queryClient.clear();
+    clearCache();
     await refresh();
-  }, [queryClient, refresh]);
+  }, [clearCache, refresh]);
 
   // After logout: the login screen this browser needs (a shared device goes back to its faces).
   const logout = useCallback(async () => {
@@ -234,7 +261,7 @@ export function SessionProvider({ transport, queryClient, children }: { transpor
       setView('loading');
       bootstrapProof.current = undefined;
       setConfirmed(null);
-      queryClient.clear();
+      clearCache();
       // a shared PC: the next person must not hear this company's names (voice slice 6)
       await forgetNameClips();
       finishStepUp(false);
@@ -242,7 +269,7 @@ export function SessionProvider({ transport, queryClient, children }: { transpor
     } finally {
       loggingOut.current = false;
     }
-  }, [auth, queryClient, finishStepUp, refresh]);
+  }, [auth, clearCache, finishStepUp, refresh]);
 
   // 0155: signed in on the shared device -> back to the faces after SHARED_IDLE_MS without a tap or a key
   // (the next person never finds the previous one signed in). The server's 30 minutes stay the limit.

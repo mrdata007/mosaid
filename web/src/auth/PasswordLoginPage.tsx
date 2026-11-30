@@ -5,11 +5,12 @@
 // a new browser after the password was saved (step 2) but before the PIN: straight to step 3. The password lives
 // in this component's state only while it is typed (cleared after every try); the browser's password manager may
 // keep it (autocomplete).
-import { useId, useRef, useState, type FormEvent } from 'react';
+import { useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { LoginIdentifier } from '@erp/contract';
 import { ApiFailure } from '../api/errors';
-import { AuthError } from './AuthCard';
+import { AuthCard, AuthError } from './AuthCard';
+import { SetupPage } from './SetupPage';
 import { authErrorKey } from './messages';
 import { ForgotPasswordLink } from './PasswordResetPage';
 import { useSession } from './session';
@@ -31,6 +32,20 @@ export function passwordLoginError(e: unknown): string | null {
 }
 
 export interface AccessSheet { login: string; password: string }
+
+/** The password form and its prepared-sheet transition arrive in the same lazy screen. */
+export function PasswordAccountPage({ help, children, onRestart }: { help: string; children: ReactNode; onRestart?: () => void }) {
+  const { t } = useTranslation('auth');
+  const [sheet, setSheet] = useState<AccessSheet | null>(null);
+  if (sheet) return <SetupPage sheet={sheet} onRestart={() => { setSheet(null); onRestart?.(); }} />;
+  return (
+    <AuthCard title={t('noDevice.title')}>
+      <p className="mo-auth__help">{help}</p>
+      <PasswordLoginForm onPrepare={setSheet} />
+      {children}
+    </AuthCard>
+  );
+}
 
 export function PasswordLoginForm({ onPrepare }: { onPrepare: (sheet: AccessSheet) => void }) {
   const { t } = useTranslation('auth');
