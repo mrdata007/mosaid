@@ -178,7 +178,7 @@ describe('choose PIN', () => {
     await typePin(user, /^Code PIN/, PIN);
     await typePin(user, /encore une fois/, '111222');
     await user.click(screen.getByRole('button', { name: 'Enregistrer le code PIN' }));
-    expect(screen.getByRole('alert')).toHaveTextContent('Les deux codes ne sont pas les mêmes');
+    expect(screen.getByRole('alert')).toHaveTextContent('Les deux codes PIN ne correspondent pas');
     expect(transport.calls.map((c) => c.name)).toEqual(['GET /v1/web/session']);
   });
 
@@ -496,7 +496,7 @@ describe('0156 owner recovery', () => {
     await user.click(screen.getByRole('button', { name: 'Recevoir un code' }));
     await user.type(await screen.findByLabelText(/Code reçu/), CODE6);
     await user.click(screen.getByRole('button', { name: 'Valider' }));
-    expect(await screen.findByText(/Code faux ou expiré/)).toBeInTheDocument();
+    expect(await screen.findByText(/Code incorrect ou expiré/)).toBeInTheDocument();
     expect(screen.getByLabelText(/Code reçu/)).toHaveValue('');
     await user.click(screen.getByRole('button', { name: 'Retour' }));
     expect(await screen.findByRole('heading', { name: "Connexion à Mosaid" })).toBeInTheDocument();
@@ -536,6 +536,6 @@ describe('0156 owner recovery', () => {
     await user.click(await screen.findByRole('button', { name: 'Propriétaire : code oublié ou compte bloqué ?' }));
     await user.type(await screen.findByLabelText('Téléphone ou e-mail'), '+212612345678');
     await user.click(screen.getByRole('button', { name: 'Recevoir un code' }));
-    expect(await screen.findByText(/pas encore en service/)).toBeInTheDocument();
+    expect(await screen.findByText(/pas encore disponible/)).toBeInTheDocument();
   });
 });

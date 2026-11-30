@@ -263,7 +263,7 @@ describe('Réglages › Voix › Parler à Mosaid IA', () => {
     await user.click(await screen.findByRole('switch', { name: 'Activer Parler à Mosaid IA' }));
     await user.click(await screen.findByRole('button', { name: 'Activer' }));
     expect(await screen.findByRole('switch', { name: 'Désactiver Parler à Mosaid IA' })).toBeChecked();
-    expect(screen.getByText(/60 min ce mois-ci, 20 min aujourd'hui/)).toBeInTheDocument();
+    expect(screen.getByText(/60 min ce mois-ci et 20 min aujourd'hui/)).toBeInTheDocument();
     expect(calls(companyEnableVoiceChat.name)).toHaveLength(1);
   });
 

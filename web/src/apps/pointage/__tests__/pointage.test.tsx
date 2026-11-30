@@ -247,7 +247,7 @@ describe('M-PT-02 Ajouter un journalier', () => {
     await user.type(within(dialog).getByLabelText('Nom et prénom'), 'Driss');
     await user.type(within(dialog).getByLabelText('N° de CIN'), 'BK556677');
     await user.click(within(dialog).getByRole('button', { name: 'Envoyer au bureau' }));
-    expect(await within(dialog).findByRole('alert')).toHaveTextContent('Seul le chef connecté avec son visage et son code');
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent('Seul le chef de chantier, connecté avec son visage et son code PIN');
     expect(calls('workers.propose')).toHaveLength(1);
   });
 });

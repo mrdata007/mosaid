@@ -156,7 +156,7 @@ describe('count sheet screen', () => {
     await waitFor(() => expect(r.calls('stock_counts.save_lines')).toHaveLength(3));
     await r.user.click(screen.getByRole('button', { name: "Valider l’inventaire" }));
     await waitFor(() => expect(r.calls('stock_counts.post')).toHaveLength(1));
-    await waitFor(() => expect(screen.getAllByRole('alert').map((a) => a.textContent).join('|')).toMatch(/Le stock a bougé sur 1 ligne/));
+    await waitFor(() => expect(screen.getAllByRole('alert').map((a) => a.textContent).join('|')).toMatch(/Le stock a changé sur 1 ligne/));
     expect(await screen.findByText('Le stock a changé : recomptez')).toBeInTheDocument();
     await r.user.click(screen.getByRole('button', { name: 'Rafraîchir' }));
     await waitFor(() => expect(r.calls('stock_counts.refresh_line')).toHaveLength(1));

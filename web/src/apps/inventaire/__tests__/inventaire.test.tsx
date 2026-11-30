@@ -215,7 +215,7 @@ describe('receipts', () => {
     // STK-08: the printed number (BRF-), as Achats and the supplier returns
     const row = await screen.findByRole('row', { name: /BRF-2026-0041/ });
     expect(row).toHaveTextContent('Matériaux Derb Omar');
-    expect(row).toHaveTextContent('Fait');
+    expect(row).toHaveTextContent('Validé');
     expect(screen.getAllByRole('row', { name: /Brouillon/ }).length).toBeGreaterThanOrEqual(2);
   });
 

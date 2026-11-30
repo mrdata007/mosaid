@@ -183,7 +183,7 @@ describe('calendar (W14)', () => {
     const events = await screen.findAllByRole('button', { name: /Céramique Safi/ });
     expect(events.length).toBeGreaterThan(0);
     expect(screen.queryAllByRole('button', { name: /Atelier Atlas/ })).toHaveLength(0);
-    expect(screen.getByRole('note')).toHaveTextContent('Pas appliqué à cette vue : Statut.');
+    expect(screen.getByRole('note')).toHaveTextContent('Non appliqué à cette vue : Statut.');
   });
 
   it('Année: four quarter calls (the op takes at most 92 days)', async () => {

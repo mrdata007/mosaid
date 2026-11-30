@@ -350,7 +350,7 @@ describe('the bin (Corbeille)', () => {
     const { user, calls } = renderAt(`${BASE}?item=${IB.unread}`, { permissions: SENDER });
     await user.click(await screen.findByRole('button', { name: 'Supprimer' }));
     const dialog = await screen.findByRole('dialog');
-    expect(within(dialog).getByText(/dans la corbeille\. Vous pouvez le restaurer pendant 30 jours, puis il est supprimé définitivement bon/)).toBeInTheDocument();
+    expect(within(dialog).getByText(/dans la corbeille\. Vous pouvez le restaurer pendant 30 jours, puis il est supprimé définitivement/)).toBeInTheDocument();
     expect(calls('inbox.bin')).toHaveLength(0);
     await user.click(within(dialog).getByRole('button', { name: 'Supprimer' }));
     // back to the list with the notice; the item is gone from the list

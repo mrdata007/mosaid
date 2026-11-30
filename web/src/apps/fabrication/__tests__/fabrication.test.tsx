@@ -218,7 +218,7 @@ describe('Ordres de fabrication', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Clôturer' }));
     await waitFor(() => expect(calls(runsClose.name)).toHaveLength(1));
     expect(calls(runsClose.name)[0]!.input).toEqual({ runId: FAB_RUNS.open, outputQty: 3, outputLocationId: locId(1) });
-    await waitFor(() => expect(document.querySelector('.o-statusbar__step[aria-current="step"]')).toHaveTextContent('Fait'));
+    await waitFor(() => expect(document.querySelector('.o-statusbar__step[aria-current="step"]')).toHaveTextContent('Terminé'));
   });
 
   it('Marquer anormal sends the reason; the banner says it', async () => {
@@ -342,7 +342,7 @@ describe('Consommations à valider', () => {
     await user.click(within(row).getByRole('button', { name: 'Rejeter' }));
     const dialog = await screen.findByRole('dialog', { name: 'Rejeter la consommation' });
     await user.click(within(dialog).getByRole('button', { name: 'Rejeter' }));
-    expect(await within(dialog).findByRole('alert')).toHaveTextContent('déjà été décidée');
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent('déjà été traitée');
   });
 });
 

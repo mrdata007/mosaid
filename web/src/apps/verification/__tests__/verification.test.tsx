@@ -454,7 +454,7 @@ describe('review and decide', () => {
     expect(await screen.findByText('Version 1 de la demande : c’est la version actuelle.'.replace('’', "'"))).toBeInTheDocument();
     v.marches.tenders[2]!.bidRev = 2;
     await user.click(screen.getByRole('button', { name: 'Approuver' }));
-    expect(await screen.findByText('Ce dossier a changé depuis l’ouverture — rechargez et vérifiez à nouveau.'.replace('’', "'"))).toBeInTheDocument();
+    expect(await screen.findByText('Ce dossier a été modifié depuis son ouverture : rechargez la page et vérifiez à nouveau.')).toBeInTheDocument();
     expect(calls('checks.decide')).toHaveLength(1);
     expect(calls('checks.decide')[0]!.input).toMatchObject({ expectedRev: 1 });
     expect(screen.queryByRole('button', { name: 'Approuver' })).toBeNull();

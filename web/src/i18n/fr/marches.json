@@ -2144,7 +2144,7 @@
   "noticeAi": {
     "title": "Ce que l'IA a lu",
     "pasLu": "Pas encore lu par l'IA.",
-    "ecarte": "Lecture IA écartée : le texte semblait contenir des consignes adressées à l'IA.",
+    "ecarte": "Lecture IA écartée : le texte semblait contenir des consignes.",
     "readAt": "Lu par l'IA le {{at}}. À vérifier sur le dossier.",
     "tronque": "Avis long : l'IA n'en a lu qu'une partie.",
     "source": "Texte de l'avis",

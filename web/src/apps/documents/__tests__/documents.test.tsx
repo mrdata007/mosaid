@@ -341,7 +341,7 @@ describe('DO-01 the W5 flow: upload -> tag -> move -> new version -> restore ver
     const { user, router } = renderAt(`/a/documents/documents?ws=${FOLDERS.societe}&doc=${DOCS.attestation}`, { first: [failure(driveDocumentsLock, 404, 'not_found')] });
     await user.click(await screen.findByRole('button', { name: 'Verrouiller' }));
     await waitFor(() => expect(router.state.location.search).not.toContain('doc='));
-    expect(await screen.findByText(/plus visible pour vous/)).toBeInTheDocument();
+    expect(await screen.findByText(/plus accessible/)).toBeInTheDocument();
   });
 });
 

@@ -91,7 +91,7 @@ describe('notice sheet: "Ce que l\'IA a lu"', () => {
 
   it('écartée', async () => {
     renderAt(`/a/marches/avis/${noticeId(2)}`, { notices: { ai: { status: 'ecarte', readAtLocal: '2026-11-18T05:10', rereadAtLocal: null, items: [], myReports: [] } } });
-    expect(await screen.findByText("Lecture IA écartée : le texte semblait contenir des consignes adressées à l'IA.")).toBeInTheDocument();
+    expect(await screen.findByText("Lecture IA écartée : le texte semblait contenir des consignes.")).toBeInTheDocument();
   });
 
   it('Arabic (RTL): the same block in Arabic, the source still isolated in <bdi>', async () => {

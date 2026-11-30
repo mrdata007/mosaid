@@ -419,7 +419,7 @@ describe('L8 / L9 links from a project', () => {
     });
     await screen.findByRole('heading', { name: 'Cuisine villa Anfa' });
     await open.user.click(screen.getByRole('tab', { name: 'Bilan' }));
-    expect(await screen.findByText('Passé en hors taxe le 27/11/2026')).toBeInTheDocument();
+    expect(await screen.findByText('Passé en hors taxes le 27/11/2026')).toBeInTheDocument();
     const switchCells = await screen.findAllByText('Passage en hors taxes');
     expect(switchCells).toHaveLength(2);
     const matRow = switchCells[0]!.closest('tr')!;

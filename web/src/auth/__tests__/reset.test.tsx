@@ -106,7 +106,7 @@ describe('reset screens', () => {
   it.each([
     [fail(401, 'invalid_code'), 'Code incorrect ou expiré. Après 5 essais, demandez un nouveau code.'],
     [fail(400, 'weak_password', { reason: 'personal' }), /Il ressemble trop à votre nom/],
-    [fail(503, 'recovery_unavailable'), /pas encore en service/],
+    [fail(503, 'recovery_unavailable'), /pas encore disponible/],
   ] as const)('refused (%o) -> the plain sentence, the fields emptied', async (answer, text) => {
     const { user } = setup(routes(answer));
     await toCodeStep(user);

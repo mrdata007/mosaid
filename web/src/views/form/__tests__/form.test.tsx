@@ -261,7 +261,7 @@ describe('form: actions', () => {
       await user.click(send);
       expect(within(dialog).getByText('Devis - brouillon.pdf')).toBeInTheDocument();
       expect(within(dialog).getByTestId('email-subject')).toHaveTextContent('Devis');
-      await user.click(within(dialog).getByRole('button', { name: 'Ignorer' }));
+      await user.click(within(dialog).getByRole('button', { name: 'Annuler' }));
       expect(screen.queryByRole('dialog')).toBeNull();
       expect(calls('quotes.send')).toHaveLength(0);
     } finally {
