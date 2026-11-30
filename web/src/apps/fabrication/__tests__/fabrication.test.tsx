@@ -109,7 +109,7 @@ describe('runs: pure rules', () => {
   });
 
   it('banner: an abnormal run says why; a run with something to check says so; a closed run says nothing', () => {
-    expect(runBanner(run('abnormal'))).toMatchObject({ tone: 'danger', text: 'Ordre marqué anormal : Bois humide, collage à refaire' });
+    expect(runBanner(run('abnormal'))).toMatchObject({ tone: 'danger', text: 'Anomalie signalée sur cet ordre : Bois humide, collage à refaire' });
     expect(runBanner({ ...run('open'), needsCheck: true })).toMatchObject({ tone: 'warning' });
     expect(runBanner(run('closed'))).toBeNull();
   });
@@ -229,7 +229,7 @@ describe('Ordres de fabrication', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Signaler une anomalie' }));
     await waitFor(() => expect(calls(runsSetAbnormal.name)).toHaveLength(1));
     expect(calls(runsSetAbnormal.name)[0]!.input).toEqual({ runId: FAB_RUNS.open, abnormal: true, reason: 'Pièce fendue' });
-    expect(await screen.findByText('Ordre marqué anormal : Pièce fendue')).toBeInTheDocument();
+    expect(await screen.findByText('Anomalie signalée sur cet ordre : Pièce fendue')).toBeInTheDocument();
   });
 });
 

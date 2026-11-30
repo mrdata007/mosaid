@@ -77,7 +77,7 @@ test.describe('CR-10 opportunity form', () => {
     await page.goto('/a/crm/pipeline');
     await page.getByRole('region', { name: 'Nouveau' }).getByRole('link', { name: 'Cuisine sur mesure' }).click();
     await expect(page).toHaveURL(new RegExp(`/a/crm/pipeline/${oppId(1)}$`));
-    await action(page, 'Perdu').click();
+    await action(page, 'Perdue').click();
     const dialog = page.getByRole('dialog', { name: 'Marquer comme perdue' });
     await dialog.getByRole('button', { name: 'Marquer comme perdue' }).click();
     await expect(dialog.getByText('Choisissez un motif de la perte.')).toBeVisible();
@@ -85,10 +85,10 @@ test.describe('CR-10 opportunity form', () => {
     await dialog.getByLabel('Motif de la perte').selectOption({ label: 'Trop cher' });
     await dialog.getByLabel('Note').fill('Devis concurrent');
     await dialog.getByRole('button', { name: 'Marquer comme perdue' }).click();
-    await expect(page.getByText('Perdu : Trop cher')).toBeVisible();
-    await action(page, 'Restaurer').click();
-    await expect(action(page, 'Gagné')).toBeVisible();
-    await expect(page.getByText('Perdu : Trop cher')).toHaveCount(0);
+    await expect(page.getByText('Perdue : Trop cher')).toBeVisible();
+    await action(page, 'Rouvrir').click();
+    await expect(action(page, 'Gagnée')).toBeVisible();
+    await expect(page.getByText('Perdue : Trop cher')).toHaveCount(0);
     expect(ops(seen, 'opportunities.reopen')).toHaveLength(1);
   });
 
@@ -111,7 +111,7 @@ test.describe('CR-02 list', () => {
     await expect(page.getByRole('row').filter({ hasText: 'Cuisine sur mesure' })).toBeVisible();
     await expect(page.getByText('Comptoir magasin')).toHaveCount(0);
     await page.getByRole('button', { name: 'Afficher les options de recherche' }).click();
-    await page.getByRole('menuitemcheckbox', { name: 'Perdu' }).click();
+    await page.getByRole('menuitemcheckbox', { name: 'Perdue' }).click();
     await expect(page.getByRole('row').filter({ hasText: 'Comptoir magasin' })).toBeVisible();
     await expect(page.getByRole('row').filter({ hasText: 'Cuisine sur mesure' })).toHaveCount(0);
     expect((ops(seen, 'opportunities.list').at(-1)!.body as { filters: string[] }).filters).toEqual(expect.arrayContaining(['mine', 'lost']));

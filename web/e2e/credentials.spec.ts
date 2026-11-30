@@ -102,7 +102,7 @@ test('first connection: access sheet -> e-mail -> own password -> PIN -> signed 
   await page.getByRole('button', { name: 'Enregistrer le mot de passe' }).click();
   await expect(page.getByText('Ce mot de passe est trop connu. Choisissez-en un autre.')).toBeVisible();
   await page.getByLabel('Nouveau mot de passe').fill(OWN);
-  await expect(page.getByText('18 caractères (12 au moins)')).toBeVisible();
+  await expect(page.getByText('18 caractères (12 minimum)')).toBeVisible();
   await page.getByLabel('Le même mot de passe, encore une fois').fill(OWN);
   await page.getByRole('button', { name: 'Enregistrer le mot de passe' }).click();
 

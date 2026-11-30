@@ -42,7 +42,7 @@ test('activity: planned for me today -> listed under the record and counted by t
   await page.reload();
   await expect(page.locator('.o-systray-counter')).toHaveText('1');
   await page.locator('.o-navbar').getByRole('button', { name: 'Activités' }).click();
-  await expect(page.getByText('1 Aujourd\'hui')).toBeVisible();
+  await expect(page.getByText('1 aujourd\'hui')).toBeVisible();
 });
 
 test('follow / unfollow toggles the button and the count', async ({ page }) => {

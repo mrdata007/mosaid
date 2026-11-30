@@ -241,7 +241,7 @@ describe('screens', () => {
     const kpis = await screen.findByRole('region', { name: 'Tableau de bord des achats' });
     await waitFor(() => expect(within(kpis).getByRole('button', { name: /Toutes les demandes de prix · À envoyer : 1/ })).toBeInTheDocument());
     expect(within(kpis).getByRole('button', { name: /Toutes les demandes de prix · En retard : 1/ })).toBeInTheDocument();
-    expect(kpis.querySelector('[data-kpi="lead"]')!.textContent).toContain('1,5 Jours');
+    expect(kpis.querySelector('[data-kpi="lead"]')!.textContent).toContain('1,5 jours');
     const late = await screen.findByRole('row', { name: /BCF-2026-0041/ });
     // the activity clock of the row (activityState)
     expect(late.querySelector('.o-activity-clock')).toHaveAttribute('data-state', 'overdue');
@@ -492,7 +492,7 @@ describe('screens', () => {
   it('the request form: Odoo columns, the older typed line read only with its note, totals from the server', async () => {
     renderAt(`/a/achats/demandes/${FORM_POS.draft}`);
     await screen.findByRole('textbox', { name: 'Prix unitaire 1' });
-    for (const h of ['Produit', 'Description', 'Quantité', 'UdM', 'Prix unitaire', 'Taxes', 'Sous-total']) expect(screen.getByRole('columnheader', { name: h })).toBeInTheDocument();
+    for (const h of ['Produit', 'Description', 'Quantité', 'Unité', 'Prix unitaire', 'TVA', 'Sous-total']) expect(screen.getByRole('columnheader', { name: h })).toBeInTheDocument();
     expect(screen.getByRole('textbox', { name: 'Prix unitaire 1' })).toHaveValue('2000,00');
     expect(screen.queryByRole('textbox', { name: 'Prix unitaire 2' })).toBeNull();
     expect(screen.queryByRole('textbox', { name: 'Quantité 2' })).toBeNull();
@@ -547,7 +547,7 @@ describe('screens', () => {
     await user.type(await dialog.findByRole('textbox', { name: /Unité/ }), 'kg');
     await user.click(dialog.getByRole('button', { name: /^Enregistrer/ }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-    await user.selectOptions(screen.getByRole('combobox', { name: 'UdM 1' }), unitId);
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Unité 1' }), unitId);
     await user.type(screen.getByRole('textbox', { name: 'Prix unitaire 1' }), '10');
     await user.click(screen.getByRole('button', { name: /^Enregistrer/ }));
     await waitFor(() => expect(calls(purchaseOrdersCreate.name)[0]?.input).toMatchObject({
@@ -564,7 +564,7 @@ describe('screens', () => {
     await user.click(await screen.findByRole('option', { name: /Lampe/ }));
     await user.clear(screen.getByRole('textbox', { name: 'Quantité 1' }));
     await user.type(screen.getByRole('textbox', { name: 'Quantité 1' }), '3');
-    expect(screen.getByRole('combobox', { name: 'UdM 1' })).toHaveValue(DEMO_UNITS[0]!.id);
+    expect(screen.getByRole('combobox', { name: 'Unité 1' })).toHaveValue(DEMO_UNITS[0]!.id);
     await user.type(screen.getByRole('textbox', { name: 'Prix unitaire 1' }), '600');
     await user.click(screen.getAllByRole('button', { name: /^Enregistrer/ })[0]!);
     await waitFor(() => expect(calls(purchaseOrdersCreate.name)).toHaveLength(1));

@@ -661,7 +661,7 @@
       "active": "Active",
       "yes": "Oui",
       "no": "Non",
-      "retiredRate": "{{rate}} · n'est plus en vigueur depuis 2026",
+      "retiredRate": "{{rate}} · plus en vigueur depuis 2026",
       "actions": {
         "edit": "Modifier"
       },

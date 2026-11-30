@@ -52,9 +52,9 @@ describe('dashboardCards', () => {
   it('links each count to the list with the same filter', () => {
     const sales = dashboardCards(demoDashboard(), new Set()).find((c) => c.id === 'sales')!;
     expect(sales.stats.filter((s) => !s.stub).map((s) => [s.text, s.to])).toEqual([
-      ['3 Factures à valider', '/a/comptabilite/factures?f=draft'],
-      ['7 Factures impayées', '/a/comptabilite/factures?f=unpaid'],
-      ['2 Factures en retard', '/a/comptabilite/factures?f=overdue'],
+      ['3 factures à valider', '/a/comptabilite/factures?f=draft'],
+      ['7 factures impayées', '/a/comptabilite/factures?f=unpaid'],
+      ['2 factures en retard', '/a/comptabilite/factures?f=overdue'],
     ]);
   });
 });
@@ -63,7 +63,7 @@ describe('Tableau de bord screen', () => {
   it('shows the cards with the server figures, and Créer manuellement only with purchases.draft', async () => {
     renderAt('/a/comptabilite/tableau-de-bord', [dashboardFixture()], ['sales.view', 'payments.view', 'purchases.view', 'purchases.draft', 'cash.view']);
     const sales = await screen.findByRole('article', { name: 'Factures clients' });
-    expect(plain(within(sales).getByText('7 Factures impayées').closest('li')!.textContent)).toBe('7 Factures impayées45 175,50 DH');
+    expect(plain(within(sales).getByText('7 factures impayées').closest('li')!.textContent)).toBe('7 factures impayées45 175,50 DH');
     const bills = screen.getByRole('article', { name: 'Factures fournisseurs' });
     expect(within(bills).getByRole('link', { name: 'Créer manuellement' })).toHaveAttribute('href', '/a/comptabilite/factures-fournisseurs/new');
     expect(screen.getByRole('article', { name: 'Espèces' })).toHaveTextContent(/12 500,75/);

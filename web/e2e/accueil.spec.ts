@@ -121,7 +121,7 @@ test.describe('M-AC-01 Accueil by right', () => {
     await expect(page.locator('[data-tile="tenders"] .o-accueil__chip')).toHaveText(["Aujourd'hui", 'J-3', 'J-12']);
     // Marchés recommandés (marches_reco.digest): the week's picks with score and J-n
     await expect(page.locator('[data-tile="reco"] .o-accueil__ref')).toHaveText(['92 / 100', '70 / 100', '64 / 100']);
-    await expect(page.locator('[data-tile="reco"]')).toContainText('2 papiers à renouveler');
+    await expect(page.locator('[data-tile="reco"]')).toContainText('2 pièces à renouveler');
     await settle(page);
     // the pointer off the tiles (it clicked the grid tile here): no hover shadow in the baseline
     await page.mouse.move(1, (page.viewportSize()?.height ?? 600) - 1);

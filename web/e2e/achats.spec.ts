@@ -83,7 +83,7 @@ test.describe('A-03 order form', () => {
     await page.getByRole('combobox', { name: 'Produit 1' }).fill('Lampe');
     await page.getByRole('option', { name: DEMO_ITEMS[2]!.name }).click();
     await page.getByRole('textbox', { name: 'Quantité 1' }).fill('3');
-    await page.getByRole('combobox', { name: 'UdM 1' }).selectOption({ label: 'Unité' });
+    await page.getByRole('combobox', { name: 'Unité 1' }).selectOption({ label: 'Unité' });
     await page.getByRole('textbox', { name: 'Prix unitaire 1' }).fill('600,00');
     await page.getByRole('textbox', { name: 'Référence fournisseur' }).fill('DEV-12');
     await page.getByRole('button', { name: 'Enregistrer' }).first().click();

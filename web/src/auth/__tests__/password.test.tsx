@@ -206,13 +206,13 @@ describe('first connection (needs_setup)', () => {
     const pw = screen.getByLabelText('Nouveau mot de passe');
     expect(pw).toHaveAttribute('autocomplete', 'new-password');
     expect(screen.getByLabelText(/Le même mot de passe/)).toHaveAttribute('autocomplete', 'new-password');
-    expect(screen.getByText('0 caractère (12 au moins)')).toBeInTheDocument();
+    expect(screen.getByText('0 caractère (12 minimum)')).toBeInTheDocument();
     await user.type(pw, 'court');
-    expect(screen.getByText('5 caractères (12 au moins)')).toBeInTheDocument();
+    expect(screen.getByText('5 caractères (12 minimum)')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Enregistrer le mot de passe' })).toBeDisabled();
     await user.clear(pw);
     await user.type(pw, OWN);
-    expect(screen.getByText('18 caractères (12 au moins)')).toBeInTheDocument();
+    expect(screen.getByText('18 caractères (12 minimum)')).toBeInTheDocument();
     await user.type(screen.getByLabelText(/Le même mot de passe/), OWN);
     await user.click(screen.getByRole('button', { name: 'Enregistrer le mot de passe' }));
 

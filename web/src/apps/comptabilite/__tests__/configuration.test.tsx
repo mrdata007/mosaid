@@ -485,8 +485,8 @@ describe('Comptabilité › Taxes (C-67)', () => {
     renderAt('/a/comptabilite/taxes');
     expect(await screen.findByRole('cell', { name: 'TVA 20 %' })).toBeInTheDocument();
     // Atelier Bois FIN-05.4: 7 % and 14 % say they are gone since 2026; 20 % does not
-    expect(within(rowOf('TVA 14 %')).getByRole('cell', { name: '14 % · plus en vigueur en 2026' })).toBeInTheDocument();
-    expect(within(rowOf('TVA 7 %')).getByRole('cell', { name: '7 % · plus en vigueur en 2026' })).toBeInTheDocument();
+    expect(within(rowOf('TVA 14 %')).getByRole('cell', { name: '14 % · plus en vigueur depuis 2026' })).toBeInTheDocument();
+    expect(within(rowOf('TVA 7 %')).getByRole('cell', { name: '7 % · plus en vigueur depuis 2026' })).toBeInTheDocument();
     expect(within(rowOf('TVA 20 %')).getByRole('cell', { name: '20 %' })).toBeInTheDocument();
     expect(screen.getByRole('cell', { name: 'Exonéré (0 %)' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Nouveau' })).toBeInTheDocument();

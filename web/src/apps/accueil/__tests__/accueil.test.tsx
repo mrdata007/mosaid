@@ -242,7 +242,7 @@ describe('Accueil page', () => {
       ['J-4', 'orange'],
     ]);
     expect(reco.textContent).toContain('Réfection de la voirie et des trottoirs du…');
-    expect(reco.textContent).toContain('2 papiers à renouveler');
+    expect(reco.textContent).toContain('2 pièces à renouveler');
     expect(reco.textContent).toContain('2 nouveaux avis dans vos alertes');
     expect(reco.textContent).toContain('1 semaine chargée');
     expect((reco.querySelector('[data-line="cautions"]')?.textContent ?? '').replace(/\s/g, ' ')).toContain('120 000,00 DH / 200 000,00 DH');
