@@ -167,6 +167,9 @@ export function fixtureTransport(entries: readonly FixtureEntry[], routes: Route
     },
     async get(path) {
       const key = `GET ${path}`;
+      if (path === '/v1/public/support' && !routeQueues.has(key)) {
+        return { status: 200, body: { email: 'contact@mosaid.ma', phone: null, whatsapp: null, hours: null } };
+      }
       // A fixture without query parameters also models older servers that ignore capability flags.
       return route(routeQueues.has(key) ? key : key.split('?', 1)[0]!, undefined);
     },

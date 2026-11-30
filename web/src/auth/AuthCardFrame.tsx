@@ -2,6 +2,7 @@
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import logoUrl from '../assets/mosaid-logo.svg';
+import { SupportHelpLine } from '../support/SupportHelpLine';
 import './auth.css';
 
 export function AuthCardFrame({ title, children, languageSwitch }: { title: string; children?: ReactNode; languageSwitch?: ReactNode }) {
@@ -15,6 +16,7 @@ export function AuthCardFrame({ title, children, languageSwitch }: { title: stri
           {title}
         </h1>
         {children}
+        <SupportHelpLine className="mo-support-help--card" />
       </section>
     </main>
   );

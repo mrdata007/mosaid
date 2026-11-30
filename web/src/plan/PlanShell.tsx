@@ -11,6 +11,7 @@ import { useSession } from '../auth/session';
 import { readPref, writePref } from '../lib/prefs';
 import { CloseIcon, LockIcon } from '../views/icons-shell';
 import { Loading, useToast } from '../views/states/states';
+import { SupportHelpLine } from '../support/SupportHelpLine';
 import { contactHref } from './contact';
 import { HIDE_ABOVE_DAYS, PlanContext, readOnlyKey, trialKey, usePlan } from './context';
 
@@ -82,6 +83,7 @@ export function PlanStrip() {
       <div className="o-plan-strip" data-tone="read-only" role="status">
         <span className="o-plan-strip__text">{t(readOnlyKey(plan))}</span>
         {plan.isOwner && <Links offers contact={false} />}
+        <SupportHelpLine className="o-plan-strip__help" textOnly={!plan.isOwner} />
       </div>
     );
   }
@@ -93,6 +95,7 @@ export function PlanStrip() {
     <div className="o-plan-strip" data-tone="trial" role="status">
       <span className="o-plan-strip__text">{t(trial.key, { n: trial.n })}</span>
       <Links offers contact />
+      <SupportHelpLine className="o-plan-strip__help" />
       {mayHide && (
         <button
           type="button"
@@ -140,6 +143,7 @@ export function LockPage({ guideLink }: { guideLink?: ReactNode }) {
             {t('links.logout')}
           </button>
         </div>
+        <SupportHelpLine className="mo-support-help--center" />
       </div>
     </main>
   );

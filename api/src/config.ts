@@ -1,6 +1,6 @@
 // Server configuration, read from the environment once at start and validated.
 // An error names the variable, never its value (values may be passwords or keys).
-import { z } from '@erp/contract';
+import { z, type SupportContact } from '@erp/contract';
 import { providerFromEnv, smsNeedsEmail, type RecoveryProviders } from './auth/recovery-http.js';
 import { parseMasterKey, type MasterKey } from './files/crypto.js';
 import { MIN_SECRET_LENGTH } from './mail/unsub.js';
@@ -138,6 +138,11 @@ const EnvSchema = z.object({
   TEXT_CHAT: z.enum(['off', 'fake', 'gemini']).default('off'),
   // Finance agent V1 (0706-0710): 'off' (default), 'test' (test companies on rollout list only), 'on'.
   FINANCE_AGENT: z.enum(['off', 'test', 'on']).default('off'),
+  // Support channel contact shown on login, error, plan, and guide screens (GET /v1/public/support).
+  SUPPORT_EMAIL: z.string().optional(),
+  SUPPORT_PHONE: z.string().optional(),
+  SUPPORT_WHATSAPP: z.string().optional(),
+  SUPPORT_HOURS: z.string().optional(),
   // Installable web app / PWA (0790): 'off' (default), 'on', 'kill' (soft rollback: clients unregister worker).
   PWA_MODE: z.enum(['off', 'on', 'kill']).default('off'),
 });
@@ -247,6 +252,8 @@ export interface Config {
   textChat?: 'off' | 'fake' | 'gemini';
   /** Finance agent V1 (FINANCE_AGENT); absent = off. */
   financeAgent?: 'off' | 'test' | 'on';
+  /** Support contact details served by GET /v1/public/support; absent in tests -> default email only. */
+  support?: SupportContact;
   /** Installable web app / PWA (PWA_MODE); absent = off. */
   pwaMode?: 'off' | 'on' | 'kill';
 }
@@ -404,6 +411,12 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
     voiceChatMaxLive: e.VOICE_CHAT_MAX_LIVE,
     textChat: e.TEXT_CHAT,
     financeAgent: e.FINANCE_AGENT,
+    support: {
+      email: e.SUPPORT_EMAIL?.trim() || 'contact@mosaid.ma',
+      phone: e.SUPPORT_PHONE?.trim() || null,
+      whatsapp: e.SUPPORT_WHATSAPP?.trim() || null,
+      hours: e.SUPPORT_HOURS?.trim() || null,
+    },
     pwaMode: e.PWA_MODE,
     ...(mailUnsubscribeSecret !== undefined ? { mailUnsubscribeSecret } : {}),
   };

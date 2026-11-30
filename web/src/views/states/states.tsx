@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { ApiFailure } from '../../api/errors';
 import { Shape } from '../../mosaid/Shape';
 import { readOnlyKey, usePlan } from '../../plan/context';
+import { SupportHelpLine } from '../../support/SupportHelpLine';
 import { CloseIcon } from '../icons-shell';
 import './states.css';
 
@@ -66,6 +67,7 @@ export function ErrorState({ error, onRetry, message, shape = 'danger' }: { erro
           {t('states.retry')}
         </button>
       )}
+      <SupportHelpLine className="mo-support-help--center" />
     </div>
   );
 }

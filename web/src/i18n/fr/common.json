@@ -43,5 +43,19 @@
       "rate_unverified": "Le paramètre légal n’a pas été vérifié par l’expert-comptable.",
       "bank_write_online_only": "Modifiez les comptes bancaires un par un, en ligne."
     }
+  },
+  "support": {
+    "menu": "Aide et contact",
+    "title": "Aide et contact",
+    "intro": "Une question ou un problème ? Notre équipe vous répond directement.",
+    "email": "E-mail",
+    "phone": "Téléphone",
+    "whatsapp": "WhatsApp",
+    "hours": "Horaires",
+    "onboardingTitle": "Accompagnement de démarrage",
+    "onboardingOffer": "Mise en route par notre équipe : 1 500 DH HT",
+    "onboardingLink": "Voir les tarifs",
+    "close": "Fermer",
+    "helpPrefix": "Besoin d'aide ?"
   }
 }

@@ -19,6 +19,7 @@ import { LanguageMenuItem } from '../i18n/LanguageSwitch';
 
 // the search dialog (list ops, links) loads on the first click of the magnifier
 const GlobalSearch = lazy(() => import('./GlobalSearch'));
+const SupportDialog = lazy(() => import('../support/SupportDialog'));
 
 const actionIcons: Partial<Record<string, typeof InvoiceIcon>> = {
   devis: InvoiceIcon, commandes: InvoiceIcon, factures: InvoiceIcon, paiements: InvoiceIcon,
@@ -104,7 +105,7 @@ function PhoneMenu({ app }: { app: AppDef }) {
   );
 }
 
-function UserMenu({ onSearch, extended = false }: { onSearch: () => void; extended?: boolean }) {
+function UserMenu({ onSearch, onSupport, extended = false }: { onSearch: () => void; onSupport: () => void; extended?: boolean }) {
   const { t } = useTranslation('shell');
   const s = useSession();
   const initial = (s.displayName ?? '?').trim().charAt(0).toUpperCase() || '?';
@@ -139,6 +140,17 @@ function UserMenu({ onSearch, extended = false }: { onSearch: () => void; extend
           >
             {t('search.menu')}
           </button>
+          <button
+            type="button"
+            role="menuitem"
+            className="o-menu__item"
+            onClick={() => {
+              close();
+              onSupport();
+            }}
+          >
+            {t('support.menu', { ns: 'common' })}
+          </button>
           <LanguageMenuItem onDone={close} />
           <button
             type="button"
@@ -166,6 +178,7 @@ export function Navbar() {
   const app = match ? apps.find((a) => a.id === match.params.app) : undefined;
   const first = app ? firstAction(app, granted) : null;
   const [searching, setSearching] = useState(false);
+  const [supportOpen, setSupportOpen] = useState(false);
   // Ctrl+K / Cmd+K opens the search from any screen
   useEffect(() => {
     const open = (e: KeyboardEvent) => {
@@ -183,8 +196,9 @@ export function Navbar() {
   if (!showStubs()) return <>
     <CustomerNav search={() => setSearching(true)}
       sections={app && app.id !== 'accueil' && <><AppSections app={app} /><PhoneMenu app={app} /></>}
-      utilities={<><ActivityMenu /><NoticeMenu /><UserMenu extended onSearch={() => setSearching(true)} /></>} />
+      utilities={<><ActivityMenu /><NoticeMenu /><UserMenu extended onSearch={() => setSearching(true)} onSupport={() => setSupportOpen(true)} /></>} />
     {searching && <Suspense fallback={null}><GlobalSearch onClose={() => setSearching(false)} /></Suspense>}
+    {supportOpen && <Suspense fallback={null}><SupportDialog onClose={() => setSupportOpen(false)} /></Suspense>}
   </>;
   return (
     <header className="o-navbar">
@@ -213,11 +227,16 @@ export function Navbar() {
         <ActivityMenu />
         {/* 0156: lock-outs and owner recoveries, for the owner and the admins */}
         <NoticeMenu />
-        <UserMenu onSearch={() => setSearching(true)} />
+        <UserMenu onSearch={() => setSearching(true)} onSupport={() => setSupportOpen(true)} />
       </div>
       {searching && (
         <Suspense fallback={null}>
           <GlobalSearch onClose={() => setSearching(false)} />
+        </Suspense>
+      )}
+      {supportOpen && (
+        <Suspense fallback={null}>
+          <SupportDialog onClose={() => setSupportOpen(false)} />
         </Suspense>
       )}
     </header>
