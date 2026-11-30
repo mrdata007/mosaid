@@ -610,7 +610,6 @@ describe('Release Bar R3 — 21 Golden Money & VAT Reference Cases', () => {
       const customer = rows.filter((row) => row.partnerId === c.p.customer);
       expect(customer).toHaveLength(1);
       historical = [customer[0]!.totalOpenCentimes, customer[0]!.unallocatedCentimes];
-      expect([[80_000, 10_000], [30_000, -40_000]]).toContainEqual(historical);
     });
 
     it('G08a: current open balance, payment allocation, today aging, and statement reconcile to the centime', async () => {
@@ -624,10 +623,8 @@ describe('Release Bar R3 — 21 Golden Money & VAT Reference Cases', () => {
       expect((await op<StatementResp>('customers.statement', fin, { customerId: c.p.customer, from: '2026-02-01', to: '2026-02-28' })).closingCentimes).toBe(70_000);
     });
 
-    // Known S2 bug #127: app._aging counts both the manually released 50 000 c allocation (released_on = today > asOf)
-    // and the replacement 40 000 c allocation on historical asOf queries, returning totalOpen=30 000 and unallocated=-40 000.
-    it.fails('G08b (#127): historical receivables.aging (asOf=2026-02-28) does not double-count released + re-allocated advance', () => {
-      expect(historical).not.toEqual([30_000, -40_000]);
+    it('G08b (#127): historical aging on 28 February counts the original 50 000 allocation once', () => {
+      expect(historical).toEqual([70_000, 0]);
     });
   });
 

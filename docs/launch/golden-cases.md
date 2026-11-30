@@ -24,7 +24,7 @@ All figures below are in centimes. The Accountant OK column is available for sig
 
 | Case | Arithmetic for the expected balance | Amount currently returned by the API |
 | --- | --- | --- |
-| G08b · #127 | The invoice has 120 000 − 40 000 = **80 000** open. The advance has 50 000 − 40 000 = **10 000** left to allocate. | Including the released 50 000 allocation a second time gives 120 000 − 40 000 − 50 000 = **30 000** and 50 000 − 40 000 − 50 000 = **−40 000**. |
+| G08b · #127 | On 28 February the original 50 000 was fully allocated. Invoice open = 120 000 − 50 000 = **70 000**. Advance unallocated = 50 000 − 50 000 = **0**. | **70 000 open, 0 unallocated.** Before #187, counting both allocations gave 120 000 − 50 000 − 40 000 = **30 000** and 50 000 − 50 000 − 40 000 = **−40 000**. |
 | G16b · #95 | Invoice 1 200 000 − bank transfer 1 000 000 − certified withholding 200 000 = **0** due. | The statement deducts only the transfer, leaving **200 000** due. |
 | G17b · #103 | Billed 27 600 000 − paid 8 640 000 − still held 1 476 000 = **17 484 000** outstanding. | The dossier still deducts the released 960 000 and shows 17 484 000 − 960 000 = **16 524 000**. |
 
@@ -39,7 +39,7 @@ All figures below are in centimes. The Accountant OK column is available for sig
 | **G05** | Combined line + global discounts | Global `5%` + item `12%` + stacked manual `14,5%` across 20% & 10% rates with `+1 c` per-rate VAT shift | HT `13 149 c` (`131,49 DH`), VAT `1 775 c` (`17,75 DH`), TTC `14 924 c` (`149,24 DH`) | green | |
 | **G06** | HT vs TTC company | Equal gross equivalence, TTC `3×0,03` per-rate `-1 c` shift, TTC discounted `3×4,20 @ 7%` | Equiv: `15 000 / 2 500 / 17 500 c`; `3×0,03`: `7 / 2 / 9 c`; TTC disc: `977 / 195 / 1 172 c` | green | |
 | **G07** | Partial & multi-invoice payments | 2 invoices (`120 000` + `88 000 c`), partial `33 333 c` + split `120 000 c` (`86 667` + `33 333`) | Open `FA-1 = 0 c` (`paid`), `FA-2 = 54 667 c` (`partial`), Aging & Statement = `54 667 c` | green | |
-| **G08** | Customer advance (acompte) | Unallocated `50 000 c` → invoice `120 000 c` → allocate `50 000` → release → re-allocate `40 000` | Final: Open `80 000 c`, Unallocated `10 000 c`, Statement closing `70 000 c` (historical `asOf` aging `it.fails #127`) | green + `it.fails #127` | |
+| **G08** | Customer advance (acompte) | Unallocated `50 000 c` → invoice `120 000 c` → allocate `50 000` → release → re-allocate `40 000` | On 28 February the invoice had `70 000 c` open and the advance had `0 c` unallocated. Today the figures are `80 000 c` and `10 000 c`. The statement closes at `70 000 c`. | green | |
 | **G09** | Credit note WITH stock return | 3 partial CNs (`returnTo: 'stock'`) on `3×10,02 HT @ 20%` (`3 607 c`), cumulative VAT `[200, 201, 200]` | Stock `10 → 7 → 8 → 9 → 10`; Open `0 c` (`credited`); Net VAT `0 c` | green | |
 | **G10** | Credit note WITHOUT stock return | Commercial credit on `1/2` of `2×500,00 HT @ 20%`, no `returnTo` | Stock stays `8`; Open `60 000 c`; Statement `60 000 c`; Net VAT `10 000 c` | green | |
 | **G11** | Opening balances (`kind='opening'`) | Customer opening `250 000 c` + Supplier opening `180 000 c` + partial/full settlement | VAT `0 c` on issue & settlement; Aging `270 000 c` recv / `0 c` pay | green | |
@@ -232,7 +232,7 @@ All figures below are in centimes. The Accountant OK column is available for sig
 5. `payments.allocate`: re-allocate `40 000 c` from `P1` → `FA-1`:
    - `FA-1.open = 80 000 c` (`partial`), `P1.allocated = 40 000 c`, `aging (today)`: `open = 80 000 c, unallocated = 10 000 c`.
    - `customers.statement`: unchanged `closingCentimes = 70 000 c` (`120 000 - 50 000`, independent of internal allocation split).
-   - **Historical `receivables.aging(asOf: '2026-02-28')`**: expected `open = 80 000 c, unallocated = 10 000 c` (known open S2 bug `#127`: `app._aging` double-counts the manually released `50 000 c` allocation and the replacement `40 000 c` allocation on historical `asOf` dates, returning `30 000 c` / `-40 000 c`; marked `it.fails` referencing `#127`).
+   - **Historical aging on 28 February 2026** uses the original allocation of `50 000 c`, which was still effective that day. Invoice open = `120 000 − 50 000 = 70 000 c`. Unallocated advance = `50 000 − 50 000 = 0 c`. After the release, the replacement allocation is `40 000 c`, giving the current balances in step 5. G08b checks the historical pair as an ordinary regression for #127.
 
 ---
 
