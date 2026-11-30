@@ -1,0 +1,333 @@
+{
+  "app": "Paie",
+  "menu": {
+    "mois": "Paies du mois"
+  },
+  "status": {
+    "brouillon": "Brouillon",
+    "verifie": "Vérifiée",
+    "valide": "Validée",
+    "annule": "Annulée"
+  },
+  "basis": {
+    "mois": "Mensuel",
+    "jour": "Journalier",
+    "heure": "Horaire"
+  },
+  "source": {
+    "attendance": "Pointage",
+    "timesheets": "Feuilles de temps",
+    "manual": "Saisie RH"
+  },
+  "method": {
+    "virement": "virement",
+    "especes": "espèces",
+    "cheque": "chèque"
+  },
+  "fmt": {
+    "hours": "{{h}} h",
+    "hoursMinutes": "{{h}} h {{m}}"
+  },
+  "unit": {
+    "day": "{{n}} j",
+    "hour": "{{n}} h",
+    "year": "{{n}} ans"
+  },
+  "line": {
+    "ofBase": "{{detail}} × {{base}}"
+  },
+  "field": {
+    "full_days": "jours travaillés",
+    "worked_minutes": "heures travaillées",
+    "days_declared": "jours déclarés à la CNSS",
+    "absence_days": "absence non payée",
+    "overtime_minutes_day": "heures sup. de jour"
+  },
+  "list": {
+    "title": "Paies",
+    "intro": "Une paie par mois : saisissez le temps et les primes, calculez, puis faites vérifier.",
+    "open": "Ouvrir un mois",
+    "empty": "Aucune paie pour l'instant",
+    "emptyHelp": "Ouvrez le mois pour préparer les bulletins de vos employés.",
+    "emptyHelpView": "Les paies apparaîtront ici dès que les RH auront ouvert un mois.",
+    "people_one": "{{count}} personne payée · {{excluded}} hors paie",
+    "people_other": "{{count}} personnes payées · {{excluded}} hors paie",
+    "complementary": "Complémentaire",
+    "toRecompute": "À recalculer",
+    "notComputed": "Pas encore calculée"
+  },
+  "open": {
+    "title": "Ouvrir la paie d'un mois",
+    "month": "Mois",
+    "help": "Mosaid ajoute chaque employé qui a des conditions de paie pour ce mois et liste à part les personnes hors paie.",
+    "confirm": "Ouvrir",
+    "done": "Mois ouvert.",
+    "badMonth": "Choisissez un mois.",
+    "goExisting": "Voir la paie de ce mois"
+  },
+  "run": {
+    "title": "Paie de {{month}}"
+  },
+  "steps": {
+    "label": "Étapes de la paie",
+    "saisie": "Temps et saisies",
+    "calcul": "Calcul",
+    "controle": "Contrôle"
+  },
+  "saisie": {
+    "intro": "Mosaid lit le pointage et les feuilles de temps validés au moment du calcul. Lancez un premier calcul pour voir ce qui a été lu, puis complétez ce que Mosaid ne peut pas savoir.",
+    "introComputed": "Complétez pour chaque personne ce que Mosaid ne peut pas savoir : jours payés, heures sup., primes, avances. Recalculez ensuite.",
+    "readNow": "Lire le temps et calculer",
+    "people": "Personnes payées ce mois",
+    "empty": "Personne à payer ce mois",
+    "emptyHelp": "Ajoutez des conditions de paie dans la fiche de l'employé (onglet Paie), puis recalculez.",
+    "fill": "Saisir",
+    "fillFor": "Saisir le mois de {{name}}",
+    "typed": "Saisi",
+    "blocking_one": "{{count}} point bloquant",
+    "blocking_other": "{{count}} points bloquants",
+    "notices_one": "{{count}} remarque",
+    "notices_other": "{{count}} remarques"
+  },
+  "read": {
+    "attendance": "Pointage validé : {{days}} jours et {{half}} demi-journées.",
+    "overtime": "Heures sup. pointées : {{hours}}.",
+    "timesheets": "Feuilles de temps validées : {{hours}} sur {{days}} jours.",
+    "timesheetsIgnored": "Mensuel : les feuilles de temps ne changent pas le salaire.",
+    "manual": "Temps saisi par les RH."
+  },
+  "fill": {
+    "title": "Saisie du mois : {{name}}",
+    "save": "Enregistrer",
+    "cancel": "Annuler",
+    "saved": "Saisie enregistrée. Recalculez la paie.",
+    "how": "Payé : {{basis}} · Temps : {{source}}",
+    "backToDraft": "Cette paie est vérifiée : une nouvelle saisie la remet en brouillon. Il faudra recalculer et la faire vérifier à nouveau.",
+    "time": "Temps travaillé",
+    "readLast": "Dernier calcul : {{read}}",
+    "switchManual": "Saisir le temps à la main pour ce mois",
+    "reason": "Pourquoi ?",
+    "reasonHelp": "Obligatoire, gardé dans l'historique (ex. feuille de pointage perdue).",
+    "fullDays": "Jours complets",
+    "halfDays": "Demi-journées",
+    "worked": "Heures travaillées",
+    "hoursHelp": "En heures : 8, 7,5 ou 7:30.",
+    "absenceDays": "Jours d'absence non payée",
+    "halfHelp": "En jours, par demi-journée : 1 ou 1,5.",
+    "daysDeclared": "Jours déclarés à la CNSS (facultatif)",
+    "daysDeclaredHelp": "Laissez vide : Mosaid les déduit du temps saisi.",
+    "monthlyTimesheets": "Mensuel : le salaire ne dépend pas des feuilles de temps. Saisissez seulement les absences et les heures sup.",
+    "paidDays": "Jours payés",
+    "paidLeaveDays": "Congé payé",
+    "paidHolidayDays": "Jour férié payé",
+    "overtime": "Heures supplémentaires",
+    "overtimeHelp": {
+      "attendance": "Le pointage compte toutes les heures sup. à +25 %. Indiquez ici celles qui sont de nuit ou un jour de repos : elles sont prises sur ce total.",
+      "timesheets": "Indiquez la part des heures validées à payer en heures sup., selon leur majoration.",
+      "manual": "Indiquez les heures sup. du mois selon leur majoration."
+    },
+    "bucket": {
+      "day": "Jour (+25 %)",
+      "night": "Nuit (+50 %)",
+      "restDay": "Repos, de jour (+50 %)",
+      "restNight": "Repos, de nuit (+100 %)"
+    },
+    "bonuses": "Primes et remboursements",
+    "bonus": "une prime",
+    "refund": "un remboursement",
+    "advances": "Avances reprises",
+    "advance": "une avance",
+    "advanceRef": "Référence de l'avance",
+    "advancesHelp": "Le montant repris sur ce bulletin.",
+    "addLine": "Ajouter {{label}}",
+    "remove": "Retirer",
+    "removeLine": "Retirer la ligne {{n}}",
+    "lineN": "{{label}}, ligne {{n}}",
+    "rubric": "Rubrique",
+    "pickRubric": "Choisir…",
+    "amountDh": "Montant en DH",
+    "noRubric": "Aucune rubrique de prime active.",
+    "acks": "Confirmations",
+    "cnssMissingAck": "Je sais que cette personne n'a pas encore de n° CNSS : la payer quand même.",
+    "partialMonthAck": "Entrée ou sortie en cours de mois : j'ai saisi les jours non payés.",
+    "noTerms": "Pas de conditions de paie pour ce mois. Ajoutez-les dans la fiche de l'employé (onglet Paie).",
+    "problem": {
+      "reason": "Indiquez pourquoi le temps est saisi à la main.",
+      "fullDays": "Jours complets : un nombre entier de 0 à 31.",
+      "halfDays": "Demi-journées : un nombre entier de 0 à 62.",
+      "worked": "Heures travaillées : écrivez par exemple 191 ou 190:30.",
+      "daysDeclared": "Jours déclarés : un nombre entier de 0 à 31.",
+      "absenceDays": "Absence : en jours, par demi-journée (ex. 1,5).",
+      "paidLeaveDays": "Congé payé : en jours, par demi-journée (ex. 1,5).",
+      "paidHolidayDays": "Jour férié payé : en jours, par demi-journée (ex. 1).",
+      "overtime": "Heures sup. : écrivez par exemple 4 ou 2:30.",
+      "lineRubric": "Choisissez la rubrique de chaque ligne.",
+      "lineAmount": "Montant : entre 0,01 et 1 000 000 DH, par exemple 250,00.",
+      "advanceRef": "Donnez une référence à chaque avance reprise."
+    }
+  },
+  "excluded": {
+    "title_one": "Hors paie ({{count}})",
+    "title_other": "Hors paie ({{count}})",
+    "reason": {
+      "no_pay_terms": "Pas de conditions de paie",
+      "piece_work": "Payé à la tâche (hors paie)",
+      "left_before_month": "Parti avant ce mois",
+      "not_hired_yet": "Pas encore embauché",
+      "inactive": "Inactif"
+    },
+    "help": {
+      "no_pay_terms": "Ajoutez ses conditions de paie dans sa fiche (onglet Paie), puis recalculez.",
+      "piece_work": "Le travail à la tâche n'est pas encore géré par la paie de Mosaid.",
+      "left_before_month": "Sa date de sortie est avant ce mois.",
+      "not_hired_yet": "Sa date d'embauche est après ce mois.",
+      "inactive": "La fiche est inactive. Réactivez-la si la personne doit être payée."
+    },
+    "cardTitle": "Pas dans la paie de ce mois",
+    "ack": "Je sais, continuer",
+    "ackTitle": "Laisser {{name}} hors paie",
+    "ackText": "Cette personne a du temps validé ce mois mais elle n'est pas payée dans cette paie. Confirmez que c'est voulu (par exemple payée à part).",
+    "ackConfirm": "Confirmer"
+  },
+  "calcul": {
+    "run": "Calculer la paie",
+    "again": "Recalculer",
+    "running": "Calcul en cours…",
+    "done": "Paie calculée.",
+    "summary_one": "{{count}} personne calculée, {{excluded}} hors paie, {{blocking}} avec un point bloquant.",
+    "summary_other": "{{count}} personnes calculées, {{excluded}} hors paie, {{blocking}} avec un point bloquant.",
+    "lastRun": "Dernier calcul : {{when}}",
+    "none": "Pas encore calculée",
+    "noneHelp": "Lancez le calcul : Mosaid lit le temps validé et prépare chaque bulletin.",
+    "noneHelpView": "Les RH n'ont pas encore lancé le calcul.",
+    "stale": "Des données ont changé depuis le dernier calcul ({{why}}). Recalculez avant de vérifier.",
+    "totals": "Totaux du mois",
+    "people": "Net à payer par personne"
+  },
+  "stale": {
+    "typed_input": "une saisie RH",
+    "employee_pay_terms": "des conditions de paie",
+    "employee_pay_facts": "la situation familiale ou le mode de paiement",
+    "payroll_settings": "les réglages de paie",
+    "other": "pointage, feuilles de temps ou fiche d'un employé"
+  },
+  "controle": {
+    "points": "Points à régler",
+    "noPoints": "Aucun point bloquant.",
+    "ratesTitle": "Taux non validés par le comptable",
+    "ratesText": "Les taux légaux utilisés ce mois (CNSS, AMO, IR…) n'ont pas encore été validés par le comptable. La paie ne peut pas être vérifiée avant. Contactez le support Mosaid.",
+    "decide": "Vérification",
+    "check": "Marquer comme vérifiée",
+    "checkHelp": "Vous confirmez avoir relu les bulletins. Une nouvelle saisie ou un changement remettra la paie en brouillon.",
+    "checkBlocked": "Impossible tant qu'il reste un point bloquant (voir plus haut).",
+    "noRight": "La vérification est faite par une personne qui a le droit « Vérifier la paie » (le gérant en général).",
+    "done": "Paie vérifiée.",
+    "checked": "Paie vérifiée.",
+    "checkedOn": "Vérifiée le {{when}}.",
+    "checkedSelf": "Vérifiée le {{when}} par le gérant, qui l'a aussi préparée.",
+    "post": "Valider la paie",
+    "postNext": "Bientôt : la validation (avec PIN), les bulletins PDF et l'écriture comptable arrivent avec la prochaine étape de la paie.",
+    "posted": "Paie validée.",
+    "cancelled": "Cette paie a été annulée."
+  },
+  "changes": {
+    "title": "Changements depuis le mois dernier",
+    "first": "Première paie dans Mosaid : rien à comparer.",
+    "notComputed": "Calculez la paie pour comparer avec le mois dernier.",
+    "none": "Rien n'a changé depuis {{month}}.",
+    "since": "Comparé à {{month}} :",
+    "noneForPerson": "Rien n'a changé pour cette personne.",
+    "ribHint": "Un changement de RIB est signalé sur la fiche de la personne.",
+    "new": "Nouveau ce mois",
+    "gone": "Payé le mois dernier, pas ce mois",
+    "amount": "Salaire ou taux changé",
+    "netToPay": "Net à payer",
+    "arrow": "→",
+    "basis": "Mode de paie : {{before}} → {{after}}",
+    "source": "Source du temps : {{before}} → {{after}}",
+    "payMethod": "Paiement : {{before}} → {{after}}",
+    "dependents": "Personnes à charge : {{before}} → {{after}}",
+    "rib": "RIB changé depuis la dernière paie"
+  },
+  "person": {
+    "edit": "Modifier la saisie",
+    "employeeFile": "Fiche de l'employé",
+    "missing": "Cette personne n'est pas dans la paie de ce mois.",
+    "notComputed": "Pas encore calculé",
+    "notComputedHelp": "Le bulletin s'affiche après le calcul de la paie.",
+    "gains": "Gains",
+    "deductions": "Retenues",
+    "refunds": "Remboursements",
+    "employer": "Charges patronales",
+    "daysDeclared": "Jours déclarés à la CNSS",
+    "seniority": "Ancienneté",
+    "years": "{{n}} ans"
+  },
+  "totals": {
+    "gross": "Salaire brut",
+    "net_taxable": "Net imposable",
+    "net": "Net",
+    "net_to_pay": "Net à payer",
+    "employer_total": "Charges patronales"
+  },
+  "cancel": {
+    "open": "Annuler ce brouillon",
+    "title": "Annuler la paie de {{month}} ?",
+    "text": "Le brouillon et ses saisies sont gardés dans l'historique, mais ne servent plus. Vous pourrez rouvrir le mois.",
+    "confirm": "Annuler le brouillon",
+    "keep": "Garder",
+    "done": "Brouillon annulé."
+  },
+  "warn": {
+    "blocking": "Bloquant",
+    "notice": "À savoir",
+    "unknown": "Point à vérifier ({{code}}).",
+    "not_computed": "La paie n'a pas encore été calculée.",
+    "stale": "Des données ont changé depuis le dernier calcul : recalculez.",
+    "rate_unverified": "Taux non validés par le comptable : {{detail}}.",
+    "people_blocked": "Personnes avec un point bloquant : {{detail}}.",
+    "excluded_has_time": "Personnes hors paie qui ont travaillé ce mois : {{detail}}. Confirmez-les ou ajoutez leurs conditions de paie.",
+    "excluded_has_time_person": "A travaillé ce mois ({{days}} jours pointés, {{lines}} lignes de feuilles de temps).",
+    "pay_facts_missing": "Pas de situation familiale ni de mode de paiement : 0 personne à charge, virement.",
+    "time_source_overridden": "Temps saisi à la main ce mois (au lieu de : {{detail}}).",
+    "typed_input_ignored": "Une saisie ne correspond plus à ses conditions de paie : {{detail}}. Modifiez la saisie.",
+    "sheet_unvalidated": "Une feuille de pointage du mois n'est pas validée. Validez-la (Pointage) ou saisissez le temps à la main.",
+    "overtime_moved_exceeds": "Plus d'heures sup. réparties que d'heures pointées ou validées. Corrigez la répartition.",
+    "time_source_unsupported": "Cette source de temps ne convient pas à son mode de paie (ex. journalier sur feuilles de temps). Saisissez son temps à la main pour ce mois.",
+    "attendance_absences": "Le pointage compte {{detail}} jours d'absence : saisissez l'absence non payée si elle doit être retenue.",
+    "timesheet_unvalidated": "Des feuilles de temps du mois ne sont pas validées. Validez-les ou saisissez le temps à la main.",
+    "overtime_not_typed": "Plus d'heures que l'horaire du mois ({{detail}} en plus) : indiquez les heures sup. si elles en sont.",
+    "time_source_ignored": "Mensuel : les feuilles de temps ne changent pas le salaire.",
+    "rubric_unusable": "La rubrique « {{detail}} » n'est plus utilisable. Modifiez la saisie.",
+    "no_cnss_number": "Pas de n° CNSS. Ajoutez-le dans sa fiche, ou confirmez dans la saisie pour le payer quand même.",
+    "entered_in_month": "Entré(e) en cours de mois : saisissez les jours non payés puis confirmez.",
+    "left_in_month": "Parti(e) en cours de mois : saisissez les jours non payés puis confirmez.",
+    "absence_exceeds_month": "L'absence saisie dépasse le mois : la retenue est limitée au salaire de base.",
+    "below_smig": "Le taux est sous le SMIG. Vérifiez ses conditions de paie.",
+    "cimr_rate_missing": "Affilié à la CIMR, mais les taux CIMR de la société ne sont pas saisis (réglages de paie).",
+    "negative_taxable_base": "Le net imposable est négatif : vérifiez la saisie.",
+    "negative_net_to_pay": "Le net à payer est négatif (avances trop fortes ?). Corrigez la saisie.",
+    "declared_days_over": "Plus de jours déclarés à la CNSS que le maximum d'un mois : vérifiez les jours saisis."
+  },
+  "errors": {
+    "parameter_missing": "Les taux légaux de ce mois ne sont pas encore chargés dans Mosaid. Contactez le support, puis recalculez.",
+    "parameter_invalid": "Un taux légal de ce mois est incorrect dans Mosaid. Contactez le support.",
+    "rate_unverified": "Taux non validés par le comptable : la paie ne peut pas être vérifiée avant.",
+    "stale": "Des données ont changé depuis le calcul (pointage, conditions de paie, fiche d'un employé…). Recalculez, puis vérifiez.",
+    "run_exists": "Une paie existe déjà pour ce mois. Ouvrez-la depuis la liste.",
+    "run_blocked": "Il reste des points bloquants. Réglez-les (voir la liste), recalculez puis vérifiez.",
+    "time_source_unsupported": "Cette source de temps ne convient pas à son mode de paie. Saisissez son temps à la main pour ce mois.",
+    "payroll_input_invalid": "La saisie ne correspond pas à la façon dont cette personne est payée (ex. des jours pour un mensuel). Corrigez-la.",
+    "rubric_reserved": "Cette rubrique est calculée par Mosaid : elle ne peut pas être saisie.",
+    "forbidden_role": "Vous n'avez pas le droit de faire cela dans la paie (ou la paie est désactivée pour la société).",
+    "already_decided": "Cette paie a déjà changé d'état (vérifiée, validée ou annulée). L'écran est à jour.",
+    "self_decision": "Vous avez préparé cette paie : une autre personne doit la vérifier (ou le gérant).",
+    "immutable_row": "Cette paie ne peut plus être modifiée.",
+    "not_found": "Introuvable : cette paie ou cette personne n'existe plus.",
+    "invalid_input": "Une valeur n'est pas acceptée. Vérifiez la saisie.",
+    "invalid_event": "Cette demande a déjà été envoyée avec d'autres valeurs. Réessayez.",
+    "pin_required": "Votre code PIN est demandé.",
+    "network": "Pas de connexion au serveur. Réessayez.",
+    "other": "Mosaid n'a pas pu faire cela. Réessayez ; si cela continue, contactez le support."
+  }
+}
