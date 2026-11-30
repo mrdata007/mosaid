@@ -33,7 +33,7 @@ test('new quote from the list: Client, a line, save -> the draft opens with serv
 test('leaving with unsaved changes asks first', async ({ page }) => {
   await ready(page, `/a/ventes/devis/${FORM_QUOTES.draft}`, 'Nouveau');
   await page.getByRole('textbox', { name: 'Quantité 1' }).fill('3');
-  await page.getByRole('link', { name: 'Devis' }).click();
+  await page.getByRole('link', { name: 'Devis et commandes' }).click();
   await expect(page.getByRole('dialog', { name: 'Modifications non enregistrées' })).toBeVisible();
   await page.getByRole('button', { name: 'Rester sur la page' }).click();
   await expect(page.getByRole('textbox', { name: 'Quantité 1' })).toHaveValue('3');

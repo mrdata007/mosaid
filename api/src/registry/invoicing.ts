@@ -171,13 +171,18 @@ export const INVOICING_ENTRIES = [
 
   registerOp(invoicesList, {
     sql: `WITH g AS (SELECT app.require_permission('sales.view') AS ok),
+          -- G8 (ui-review 2026-11-30): the company and the user are read ONCE per call. Written in the WHERE, the
+          -- planner kept "company_id = app.current_company_id()" as a per-row filter on invoices: one SECURITY
+          -- DEFINER call (a memberships + users lookup) per invoice row read. MATERIALIZED so the planner cannot
+          -- fold the call back into the scan. RLS on invoices / customers is unchanged.
+          me AS MATERIALIZED (SELECT app.current_company_id() AS company_id, app.current_user_id() AS user_id),
           cand AS (
             SELECT i.id, i.kind, i.status, i.number, i.year, i.display_number, i.opening_ref, i.invoice_date, i.due_date, i.customer_id,
                    c.name AS customer_name, i.sales_order_id, i.ht_centimes, i.vat_centimes, i.ttc_centimes, i.created_at
-              FROM public.invoices i
+              FROM me
+              JOIN public.invoices i ON i.company_id = me.company_id
               JOIN public.customers c ON c.company_id = i.company_id AND c.id = i.customer_id
-             WHERE i.company_id = app.current_company_id()
-               AND (NOT ('mine' = ANY ($1::text[])) OR i.created_by = app.current_user_id())
+             WHERE (NOT ('mine' = ANY ($1::text[])) OR i.created_by = me.user_id)
                AND (NOT ($1::text[] && ARRAY['draft', 'posted', 'cancelled']) OR i.status::text = ANY ($1::text[]))
                AND (NOT ($1::text[] && ARRAY['invoices', 'credit_notes'])
                     OR ('invoices' = ANY ($1::text[]) AND i.kind IN ('invoice', 'opening'))

@@ -1317,6 +1317,14 @@ describe('Task 4 cases through the API', () => {
     expect(await op('people.create', tok(A, 'rh'), { ...body, phone: newPhone() })).toEqual({ status: 403, body: { code: 'forbidden_role' } });
   });
 
+  it('owner: people.create / people.create_shop / people.set_role with the owner role -> 409 owner_role_not_assignable (0930)', async () => {
+    const body = { displayName: 'Second', phone: newPhone(), roleId: A.roleIds.owner };
+    const refused = { status: 409, body: { code: 'owner_role_not_assignable' } };
+    expect(await op('people.create', tok(A, 'owner'), body)).toEqual(refused);
+    expect(await op('people.create_shop', tok(A, 'owner'), { label: 'Atelier', roleId: A.roleIds.owner })).toEqual(refused);
+    expect(await op('people.set_role', tok(A, 'owner'), { userId: A.userIds.worker, roleId: A.roleIds.owner })).toEqual(refused);
+  });
+
   it('people and role changes need a fresh PIN: 10 minutes old -> 401 pin_required', async () => {
     const body = { displayName: 'X', phone: newPhone(), roleId: A.roleIds.worker, facePhotoPath: fileRef() };
     expect(await op('people.create', tok(A, 'owner', false), body)).toEqual({ status: 401, body: { code: 'pin_required' } });

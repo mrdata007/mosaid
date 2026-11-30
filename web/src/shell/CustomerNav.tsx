@@ -86,7 +86,14 @@ export function CustomerNav({ utilities, sections, search }: { utilities: ReactN
     if (preview) return loc.pathname.slice(0, -'/apercu'.length);
     if (record) return origin ?? base;
     const params = new URLSearchParams(loc.search);
-    const detail = params.has('import') ? 'import' : app?.id === 'verification' && params.has('c') ? 'c' : null;
+    // a detail opened in the address (an import, a Checker case, a Paramètres section): back closes it
+    const detail = params.has('import')
+      ? 'import'
+      : app?.id === 'verification' && params.has('c')
+        ? 'c'
+        : app?.id === 'parametres' && params.has('section')
+          ? 'section'
+          : null;
     if (detail) {
       params.delete(detail);
       return params.size ? base + '?' + params : base;

@@ -290,3 +290,136 @@ html[data-customer] .mo-general .o-settings__app-icon { inline-size: 20px; block
   }
   .o-settings__link { display: inline-flex; align-items: center; }
 }
+
+/* Paramètres généraux navigation (2026-11-30, "the names on the left are crammed"): a sidebar of every section on
+   a computer, a full-width list then one section on a phone. Rows grow with their label (two lines when needed,
+   whole words), never a fixed 40 px line; logical properties only, so Arabic mirrors. */
+.mo-setnav__body {
+  --mo-setnav-w: 16rem;
+  --mo-setnav-min-w: 13rem;
+  --mo-setnav-row: 44px;
+  --mo-setnav-row-phone: 52px;
+  --mo-setnav-bar: 3px;
+  --mo-setnav-icon: 20px;
+}
+
+.mo-setnav {
+  flex: none;
+  box-sizing: border-box;
+  inline-size: var(--mo-setnav-w);
+  min-inline-size: var(--mo-setnav-min-w);
+  overflow-y: auto;
+  padding-block: 8px 16px;
+  border-inline-end: var(--o-hairline) solid var(--o-color-border);
+  background: var(--o-color-page);
+}
+
+.mo-setnav__list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.mo-setnav__item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  box-sizing: border-box;
+  min-block-size: var(--mo-setnav-row);
+  padding-block: 8px;
+  padding-inline: calc(16px - var(--mo-setnav-bar)) 12px;
+  border-inline-start: var(--mo-setnav-bar) solid transparent;
+  color: var(--o-color-text);
+  font-size: 14px;
+  line-height: 1.3;
+  text-decoration: none;
+}
+
+.mo-setnav__item:hover {
+  background: var(--o-color-secondary-bg);
+}
+
+.mo-setnav__item:focus-visible {
+  outline: 2px solid var(--o-color-link);
+  outline-offset: -2px;
+}
+
+.mo-setnav__item[aria-current='page'] {
+  border-inline-start-color: var(--o-color-link);
+  background: var(--o-color-action-bg);
+  color: var(--o-color-text-strong);
+  font-weight: var(--o-font-weight-strong);
+}
+
+.mo-setnav__icon {
+  flex: none;
+  inline-size: var(--mo-setnav-icon);
+  block-size: var(--mo-setnav-icon);
+  color: var(--o-color-link);
+}
+
+.mo-setnav__label {
+  flex: 1;
+  min-inline-size: 0;
+  overflow-wrap: break-word;
+  hyphens: auto;
+}
+
+.mo-setnav__chevron {
+  flex: none;
+  inline-size: 16px;
+  block-size: 16px;
+  color: var(--o-color-muted);
+}
+
+.mo-setnav__group {
+  margin-block: 16px 4px;
+  padding-inline: 16px;
+  color: var(--o-color-muted);
+  font-size: 12px;
+  font-weight: var(--o-font-weight-strong);
+}
+
+/* the section receives the focus on a phone (tabindex -1, not a control): no ring around the whole screen */
+.mo-setnav__body .mo-setnav__main:is(:focus, :focus-visible) {
+  outline: none;
+  box-shadow: none;
+}
+
+.mo-setnav__links {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+
+.mo-setnav__back {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-block-size: 44px;
+  padding-inline: 16px;
+  color: var(--o-color-link);
+  font-weight: var(--o-font-weight-strong);
+  text-decoration: none;
+}
+
+/* the chevron points forward; turned round it points back (and mirrors again in Arabic: mo-mirror) */
+.mo-setnav__back-icon {
+  inline-size: 16px;
+  block-size: 16px;
+  rotate: 180deg;
+}
+
+/* phone, no section chosen: the list fills the screen, taller rows with a separator */
+.mo-setnav__body[data-mode='list'] .mo-setnav {
+  inline-size: 100%;
+  min-inline-size: 0;
+  border-inline-end: none;
+  background: var(--o-color-surface);
+}
+
+.mo-setnav__body[data-mode='list'] .mo-setnav__item {
+  min-block-size: var(--mo-setnav-row-phone);
+  border-block-end: var(--o-hairline) solid var(--o-color-separator);
+  font-size: 15px;
+}

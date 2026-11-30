@@ -50,6 +50,8 @@ export interface ColumnDef<Row> {
   width?: number;
   /** Width of a leading column on the phone layout. */
   phoneWidth?: number;
+  /** Left out of the table on a narrow screen (64em and under, not the phone cards): a less important column, so the list does not scroll sideways. */
+  narrowHide?: boolean;
   /** Whole cell in the strong weight (e.g. the reference column). */
   strong?: boolean;
   /** Extra context underneath the primary cell on a phone. */

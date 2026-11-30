@@ -140,8 +140,10 @@ describe('GA-04: a 20-line quote on an 800-product catalogue, every call counted
     // the lookups once for the screen; packaging came with the pick
     for (const once of ['vat.rates', 'units.list']) expect(sizes.filter((c) => c.name === once).length, once).toBeLessThanOrEqual(1);
     expect(adding.per['items.packaging'] ?? 0).toBe(0);
-    // one search per typed reference (never the empty list: the picker asks from 2 characters), at most 20 hits each
-    expect(adding.per['items.pick'] ?? 0).toBeLessThanOrEqual(LINES);
+    // one search per typed reference, plus the empty field's first list ONCE for the screen (lead ruling 2026-11-30:
+    // an opened empty field lists the first 20 products; that answer is cached, not asked again per line); 20 hits each
+    expect(adding.per['items.pick'] ?? 0).toBeLessThanOrEqual(LINES + 1);
+    expect(sizes.filter((c) => c.name === 'items.pick').length).toBeLessThanOrEqual(LINES + 1);
     expect(Math.max(...sizes.filter((c) => c.name === 'items.pick').map((c) => c.bytes))).toBeLessThan(20 * 1024);
     // one price proposal per line
     expect(adding.per['prices.for_line'] ?? 0).toBeLessThanOrEqual(LINES);

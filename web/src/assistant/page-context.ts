@@ -3,11 +3,35 @@
 // never page text, DOM, field values or a title. The server names the screen itself and reads the record
 // with the caller's own rights.
 import { isTextChatPage } from '@erp/contract';
+import { APPS, type ActionDef } from '../apps/registry';
 
 export interface AssistantPage {
   app: string;
   action: string;
   recordId?: string;
+}
+
+/** A payroll right (payroll.view, payroll.prepare ...): a screen gated by one shows pay. */
+const isPayCode = (code: string) => code.startsWith('payroll.');
+const anyPay = (codes: readonly string[] | undefined) => (codes ?? []).some(isPayCode);
+
+/** The apps whose own rights are payroll rights (every screen of theirs shows pay), from the registry. */
+export const PAY_APPS: ReadonlySet<string> = new Set(APPS.filter((a) => anyPay(a.needs) || anyPay(a.anyOf)).map((a) => a.id));
+
+/**
+ * True when the screen shows or hosts pay (spec 2026-11-30 §5.2: payroll data never goes to an AI model), derived
+ * from the registry: an app gated by a payroll right, an action gated by one, or an action whose record form has a
+ * tab gated by one (ActionDef.tabNeeds, e.g. Employés › Paie). Fail closed: an action the registry does not know,
+ * in an app that hosts any pay screen, counts as pay. Such a screen is never named to the assistant, even if a
+ * later contract change listed it in TEXT_CHAT_PAGES.
+ */
+export function isPayScreen(appId: string, actionId: string): boolean {
+  if (PAY_APPS.has(appId)) return true;
+  const app = APPS.find((a) => a.id === appId);
+  if (!app) return false;
+  const pay = (x: ActionDef) => anyPay(x.needs) || anyPay(x.anyOf) || anyPay(x.tabNeeds);
+  const action = Object.hasOwn(app.actions, actionId) ? app.actions[actionId] : undefined;
+  return action ? pay(action) : Object.values(app.actions).some(pay);
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -18,6 +42,7 @@ export function pageContext(pathname: string): AssistantPage | undefined {
   if (parts[0] !== 'a' || parts.length < 3) return undefined;
   const app = parts[1]!;
   const action = parts[2]!;
+  if (isPayScreen(app, action)) return undefined;
   if (!isTextChatPage(app, action)) return undefined;
   const page: AssistantPage = { app, action };
   const rec = parts[3];

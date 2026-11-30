@@ -91,9 +91,18 @@ export function parseQuotePrefill(state: unknown): QuotePrefill | null {
   }
 }
 
-/** A new quote started from a won tender: its customer and project; the lines are typed by the person. */
+/**
+ * A new quote started from a won tender: its customer and project; the lines are typed by the person. The blank
+ * form's empty starter line is not carried over (lead ruling 2026-11-30: the starter line is only for a quote
+ * started blank; a pre-filled quote keeps only the lines it was given).
+ */
 export function quoteFromPrefill(base: QuoteDraft, p: QuotePrefill): QuoteDraft {
-  return { ...base, customer: p.customer ? { value: p.customer.id, label: p.customer.name } : base.customer, project: p.project ? { value: p.project.id, label: p.project.name } : null };
+  return {
+    ...base,
+    lines: base.lines.filter((l) => !isBlankLine(l)),
+    customer: p.customer ? { value: p.customer.id, label: p.customer.name } : base.customer,
+    project: p.project ? { value: p.project.id, label: p.project.name } : null,
+  };
 }
 
 /** Writes on a quote need sales.manage; without it the buttons are not drawn. */
@@ -101,6 +110,20 @@ const MANAGE = ['sales.manage'] as const;
 
 let seq = 0;
 const newKey = () => `new-${++seq}`;
+
+/** An empty product line (quantity 1, VAT 20 %). */
+export const newQuoteLine = (): LineDraft => ({ key: newKey(), quoteLineId: null, item: null, description: '', qty: '1', unitId: null, price: '', discount: '', priceRuleId: null, vatRateBp: '2000', saved: null, pricedKey: null, priceSource: 'catalog', needsListPrice: false, proposal: null });
+
+/**
+ * Ali 2026-11-30: a new quote opens with one empty line to type in (its key is fixed, 'new-start': the new form's
+ * draft made again keeps the same row, so letters typed in its product field are never lost to a fresh row). A line still untouched (no product, no
+ * description, no price, no Rem.%) is left out when checking and saving, so that starter line never blocks a save.
+ */
+export const isBlankLine = (l: LineDraft): boolean =>
+  !l.quoteLineId && !l.item && !l.description.trim() && !l.price.trim() && !l.discount.trim();
+
+/** The lines a save sends: the untouched empty ones left out. */
+const filledLines = (d: QuoteDraft): QuoteDraft => (d.lines.some(isBlankLine) ? { ...d, lines: d.lines.filter((l) => !isBlankLine(l)) } : d);
 
 // ---- choices --------------------------------------------------------------------------------
 
@@ -173,7 +196,7 @@ export { useItemName };
 // ---- record <-> draft ---------------------------------------------------------------------------
 
 function toDraft(rec: Quote | null): QuoteDraft {
-  if (!rec) return { customer: null, validUntil: null, lines: [], project: null };
+  if (!rec) return { customer: null, validUntil: null, lines: [{ ...newQuoteLine(), key: 'new-start' }], project: null };
   return {
     original: rec,
     pricesIncludeVat: rec.pricesIncludeVat,
@@ -296,7 +319,8 @@ export const DEVIS_FORM: FormDef<Quote, QuoteDraft, LineDraft> = {
     const p = parseQuotePrefill(state);
     return p ? quoteFromPrefill(base, p) : null;
   },
-  validate(d) {
+  validate(draft) {
+    const d = filledLines(draft);
     const e: ReturnType<FormDef<Quote, QuoteDraft>['validate']> = {};
     if (!d.customer) e.customer = 'required';
     if (d.lines.length === 0) e.lines = 'noLines';
@@ -306,7 +330,8 @@ export const DEVIS_FORM: FormDef<Quote, QuoteDraft, LineDraft> = {
     else if (d.lines.some((l) => l.vatRateBp === null || (!l.item && !l.description.trim()))) e.lines = 'required';
     return e;
   },
-  async save(client, d, rec) {
+  async save(client, draft, rec) {
+    const d = filledLines(draft);
     const original = toDraft(d.original ?? rec).lines;
     if (rec && d.lines.length === original.length && d.lines.every((l, i) => {
       const before = original[i]!;
@@ -445,7 +470,8 @@ export const DEVIS_FORM: FormDef<Quote, QuoteDraft, LineDraft> = {
     get: (d) => d.lines,
     set: (d, lines) => ({ ...d, lines }),
     key: (l) => l.key,
-    newLine: () => ({ key: newKey(), quoteLineId: null, item: null, description: '', qty: '1', unitId: null, price: '', discount: '', priceRuleId: null, vatRateBp: '2000', saved: null, pricedKey: null, priceSource: 'catalog', needsListPrice: false, proposal: null }),
+    newLine: newQuoteLine,
+    addButton: true,
     // GW2: the proposal of changed lines, the person's limit, the Remise button (V-49)
     extra: LinePricing,
     stubLinks: ['views:form.addSection', 'views:form.addNote', 'views:form.catalog'],

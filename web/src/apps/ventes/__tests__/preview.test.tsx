@@ -122,7 +122,7 @@ describe('Aperçu (V9, J12)', () => {
 
   it('an unknown record: the empty state with the way back', async () => {
     renderAt('/a/ventes/devis/00000000-0000-4000-8000-000000009999/apercu');
-    expect(await screen.findByRole('link', { name: 'Devis' })).toHaveAttribute('href', '/a/ventes/devis');
+    expect(await screen.findByRole('link', { name: 'Devis et commandes' })).toHaveAttribute('href', '/a/ventes/devis');
     expect(screen.queryByRole('article')).toBeNull();
   });
 

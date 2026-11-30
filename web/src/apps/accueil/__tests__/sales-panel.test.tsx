@@ -4,6 +4,7 @@
 import { invoicesAggregate, ordersAggregate } from '@erp/contract';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { createClient } from '../../../api/client';
 import { ApiProvider, createQueryClient } from '../../../api/query';
@@ -71,5 +72,27 @@ describe('SalesPanel', () => {
       fixture(ordersAggregate, { cells: [], truncated: false, totals }),
     ]);
     expect(await screen.findByRole('button', { name: /Réessayer/ }, { timeout: 10_000 })).toBeTruthy();
+  });
+
+  it('G5: the chart note is one short sentence; the full explanation sits behind a keyboard info button', async () => {
+    renderPanel([
+      fixture(invoicesAggregate, { cells: [cell('2026-11', 10_000)], truncated: false, totals }),
+      fixture(ordersAggregate, { cells: [], truncated: false, totals }),
+    ]);
+    const short = await screen.findByText('Ventes HT = factures validées moins avoirs ; reste à facturer = commandes pas encore facturées.');
+    const note = short.closest('.design-plot-note') as HTMLElement;
+    const button = within(note).getByText((_, el) => el?.tagName === 'SUMMARY');
+    expect(button.getAttribute('aria-label')).toBe('En savoir plus sur ces chiffres');
+    const details = button.closest('details') as HTMLDetailsElement;
+    expect(details.open).toBe(false);
+    expect(details.textContent).toContain('soldes d’ouverture importés ne sont pas comptés');
+    const user = userEvent.setup();
+    // a native <summary>: Tab reaches it, Enter / Space open it in the browser (jsdom: the click it fires)
+    await user.click(button);
+    expect(details.open).toBe(true);
+    button.focus();
+    await user.keyboard('{Escape}');
+    expect(details.open).toBe(false);
+    expect(document.activeElement).toBe(button);
   });
 });

@@ -114,6 +114,8 @@ export interface LinesDef<D, L> {
   stubLinks: LabelKey[];
   /** The add link's words when the lines are not products (e.g. DO-11 "Ajouter une ligne"); default "Ajouter un produit". */
   addKey?: LabelKey;
+  /** The add control drawn as a visible button, not a small link (Ali 2026-11-30, the quote form). */
+  addButton?: boolean;
   /** The rows are given (e.g. GW5: one per delivery note line of a bon de retour): no add link, no trash. A function: per record (e.g. N2: an invoice made from delivery notes). */
   fixed?: boolean | ((draft: D) => boolean);
   /** Rows can be removed but not added here (e.g. W2-E: a product step needs its picture, added by its own dialog). */

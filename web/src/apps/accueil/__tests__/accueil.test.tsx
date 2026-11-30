@@ -1,7 +1,7 @@
 // Accueil (owner home, plan 4b Block 4 L3; Ali decision 19): which figures are asked by right, the tiles made from
 // the server's answers (a null section = no tile, never a 0), the list each tile opens, the next tender dates with
 // their J-n chip, the loading / empty / error states, the first tile of the grid and the "page d'accueil" choice.
-import { accountingDashboard, activitiesMySummary, attendanceList, driveDocumentsList, marchesRecoDigest, mePermissions, projectsList, purchaseOrdersKpis, siteRequestsList, stockReorder, tendersList } from '@erp/contract';
+import { accountingDashboard, receivablesAging, activitiesMySummary, attendanceList, driveDocumentsList, marchesRecoDigest, mePermissions, projectsList, purchaseOrdersKpis, siteRequestsList, stockReorder, tendersList } from '@erp/contract';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { readFileSync } from 'node:fs';
@@ -11,23 +11,24 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createQueryClient } from '../../../api/query';
 import { failure, fixture, fixtureTransport, type FixtureEntry } from '../../../api/transport';
 import { SessionGate } from '../../../auth/SessionGate';
-import '../../../i18n';
+import { setLanguage } from '../../../i18n';
 import { appRoutes } from '../../../router';
 import { ShellConfigProvider } from '../../../shell/context';
 import { companyServer } from '../../fixtures';
 import { APPS, firstAction, visibleApps } from '../../registry';
 import { checksWaitingAny } from '../../verification/logic';
 import { ACCUEIL } from '../app';
-import { accueilServer, type AccueilOptions, CHECKER_ONLY, dashboardFor, DIGEST, DIGEST_NO_PROFILE, KPIS, OWNER, TENDERS, tenderRow, VENTES_ONLY } from '../fixtures';
-import { cutObject, dueActivities, SHEETS_CAP, isOfficeMember, recoTile, SHOP_SAFE_CODES, homeTiles, nextDeadlines, urgentStrip, readHomeStart, resetAccueilSeen, startOnAccueil, TARGETS, targetUrl, wanted, writeHomeStart, markAccueilSeen } from '../logic';
+import { accueilServer, AGING_AT30, AGING_AT7, type AccueilOptions, CHECKER_ONLY, dashboardFor, DIGEST, DIGEST_NO_PROFILE, KPIS, OWNER, TENDERS, tenderRow, VENTES_ONLY } from '../fixtures';
+import { cutObject, dueActivities, upcomingAsOf, upcomingReceipts, SHEETS_CAP, isOfficeMember, recoTile, SHOP_SAFE_CODES, homeTiles, nextDeadlines, urgentStrip, readHomeStart, resetAccueilSeen, startOnAccueil, TARGETS, targetUrl, wanted, writeHomeStart, markAccueilSeen } from '../logic';
 
+import { addDays, todayIso } from '../../pointage/logic';
 import { ordersAggregateFixture } from '../../ventes/commandes.fixtures';
 import { invoicesAggregateFixture } from '../../ventes/factures.fixtures';
 
 const ALL_OPS = [accountingDashboard.name, checksWaitingAny.name, purchaseOrdersKpis.name, tendersList.name, marchesRecoDigest.name, stockReorder.name, projectsList.name];
 
 function renderAt(path: string, permissions: string[], first: FixtureEntry[] = [], o: AccueilOptions = {}) {
-  const transport = fixtureTransport([...first, ordersAggregateFixture([]), invoicesAggregateFixture(() => []), fixture(mePermissions, permissions), ...companyServer({ isOwner: false }), ...accueilServer(permissions, o)], {
+  const transport = fixtureTransport([...first, ordersAggregateFixture([]), invoicesAggregateFixture(() => []), fixture(mePermissions, permissions), ...companyServer({ isOwner: false }), ...accueilServer(permissions, { today: todayIso(), ...o })], {
     'GET /v1/web/session': { status: 200, body: { state: 'signed_in', displayName: 'Samir Démo' } },
   });
   const router = createMemoryRouter(appRoutes(), { initialEntries: [path] });
@@ -214,8 +215,8 @@ describe('Accueil page', () => {
     const owed = tile('owed');
     expect(within(owed).getByText('On vous doit')).toBeInTheDocument();
     expect(owed.textContent).toContain('7 factures');
-    expect(owed.textContent).toContain('2 en retard');
-    expect(owed.querySelector('[data-line="late"][data-danger]')).not.toBeNull();
+    // G5 (lead decision 2026-11-30): the late invoices are said once, by the red strip, not again in this tile
+    expect(owed.querySelector('[data-line="late"]')).toBeNull();
     expect(owed.querySelector('a')?.getAttribute('href')).toBe('/a/comptabilite/factures?f=unpaid');
     expect(tile('check').querySelector('.o-accueil__big')?.textContent).toBe('3');
     expect(document.querySelector('.design-strip[data-urgent] a')?.getAttribute('href')).toBe('/a/comptabilite/factures?f=overdue');
@@ -424,5 +425,124 @@ describe('Marchés recommandés tile (pure)', () => {
     expect(cutObject('Réfection de la voirie et des trottoirs du quartier Hay Riad')).toBe('Réfection de la voirie et des trottoirs du…');
     expect(homeTiles({ tenders: [], reco: DIGEST }, () => null).map((x) => x.id)).toEqual(['tenders', 'reco']);
     expect(targetUrl(APPS, new Set(['tenders.view']), TARGETS.reco)).toBe('/a/marches/recommandes');
+  });
+});
+
+// ---- G5 (UI review 2026-11-30, Ali's live test at ~894 px and on the phone) ----------------------------------
+describe('G5 home: amounts never cut, the late figure once, next receipts', () => {
+  const money = (s: string | null | undefined) => (s ?? '').replace(/\s/g, ' ');
+
+  it('logic: next receipts from two receivables.aging reads (today + 7, today + 30), the late ones left out', () => {
+    expect(addDays('2026-11-30', 7)).toBe('2026-12-07');
+    expect(addDays('2026-12-28', 30)).toBe('2027-01-27');
+    expect(upcomingAsOf('2026-11-18')).toEqual({ week: '2026-11-25', month: '2026-12-18' });
+    // "today" is the Casablanca day, never the machine's (UTC on CI). Morocco moved to permanent UTC+0 on
+    // 2026-09-20 (tzdata after 2025): before that it was UTC+1 in every tzdata version, so 23:30 UTC on a summer
+    // night is already the next day there; a UTC/machine date would say the 15th. A November date would depend on
+    // the machine's tzdata version (old: +01, new: +00), so the boundary is checked on a date both agree on.
+    expect(todayIso(new Date('2026-07-15T23:30:00Z'))).toBe('2026-07-16');
+    expect(todayIso(new Date('2026-07-15T22:30:00Z'))).toBe('2026-07-15');
+    expect(upcomingAsOf(todayIso(new Date('2026-07-15T23:30:00Z')))).toEqual({ week: '2026-07-23', month: '2026-08-15' });
+    expect(upcomingReceipts(AGING_AT7, AGING_AT30)).toEqual({ week: 450_000, month: 1_550_000, later: 2_007_550 });
+    expect(upcomingReceipts([], [])).toEqual({ week: 0, month: 0, later: 0 });
+    // a payment between the two reads never makes the week negative nor larger than the month
+    expect(upcomingReceipts(AGING_AT30.map((r) => ({ ...r, notDueCentimes: r.notDueCentimes + 9_000_000 })), AGING_AT30).week).toBe(0);
+    expect(upcomingReceipts([], AGING_AT30).week).toBe(1_550_000);
+  });
+
+  it('logic: with the strip drawn, "On vous doit" keeps its total and count but not the late line', () => {
+    const none = () => null;
+    const owed = homeTiles({ dashboard: dashboardFor(OWNER) }, none, { lateInStrip: true })[0]!;
+    expect(owed).toMatchObject({ id: 'owed', big: { kind: 'money', centimes: 4_517_550 }, lines: [{ key: 'invoices', count: 7 }] });
+    expect(owed.lines).toHaveLength(1);
+    // the supplier side is not said elsewhere: "Vous devez" keeps its late line
+    const owe = homeTiles({ dashboard: dashboardFor(OWNER) }, none, { lateInStrip: true })[1]!;
+    expect(owe).toMatchObject({ id: 'owe', lines: [{ key: 'bills', count: 5 }, { key: 'late', count: 1, centimes: 250_000, danger: true }] });
+  });
+
+  it('the overdue amount is on the page once (the red strip), not in the tile nor the side card', async () => {
+    renderAt('/a/accueil/accueil', OWNER);
+    await screen.findByText('Prochains encaissements', {}, { timeout: 10_000 });
+    await waitFor(() => expect(document.querySelector('[data-next="month"]')).not.toBeNull());
+    const late = '9 600,00 DH';
+    const text = money(document.querySelector('.o-accueil')?.textContent);
+    expect(text.split(late).length - 1).toBe(1);
+    expect(money(document.querySelector('.design-strip[data-urgent]')?.textContent)).toContain(late);
+    expect(screen.queryByText('Factures clients à encaisser')).toBeNull();
+  });
+
+  it('"Prochains encaissements": next 30 days big, next 7 days and later, opens the unpaid invoices; asked at today + 7 and + 30', async () => {
+    const { inputs } = renderAt('/a/accueil/accueil', OWNER);
+    const card = (await screen.findByText('Prochains encaissements', {}, { timeout: 10_000 })).closest('section') as HTMLElement;
+    await waitFor(() => expect(card.querySelector('[data-next="month"]')).not.toBeNull());
+    expect(money(card.querySelector('[data-next="month"]')?.textContent)).toBe('15 500,00 DH');
+    expect(card.textContent).toContain('À encaisser dans les 30 prochains jours');
+    expect(money(card.querySelector('[data-next="week"]')?.textContent)).toContain('Dans les 7 prochains jours4 500,00 DH');
+    expect(money(card.querySelector('[data-next="later"]')?.textContent)).toContain('Après 30 jours20 075,50 DH');
+    expect(within(card).getByRole('link', { name: 'Voir les factures à encaisser' }).getAttribute('href')).toBe('/a/comptabilite/factures?f=unpaid');
+    expect(inputs(receivablesAging.name).map((i) => i.asOf).sort()).toEqual(Object.values(upcomingAsOf(todayIso())).sort());
+  });
+
+  it('"Prochains encaissements": nothing due says so in one line', async () => {
+    renderAt('/a/accueil/accueil', OWNER, [], { aging: { at7: [], at30: [] } });
+    expect(await screen.findByText('Aucune facture client à encaisser prochainement.', {}, { timeout: 10_000 })).toBeInTheDocument();
+  });
+
+  it('"Prochains encaissements": a failed read is the error state with Réessayer inside the card', async () => {
+    renderAt('/a/accueil/accueil', OWNER, [failure(receivablesAging, 403, 'forbidden')]);
+    const card = (await screen.findByText('Prochains encaissements', {}, { timeout: 10_000 })).closest('section') as HTMLElement;
+    expect(await within(card).findByRole('button', { name: /Réessayer/ }, { timeout: 10_000 })).toBeInTheDocument();
+  });
+
+  it('"Prochains encaissements": without payments.view there is no card and receivables.aging is never asked', async () => {
+    const { inputs } = renderAt('/a/accueil/accueil', CHECKER_ONLY);
+    await tileIds();
+    expect(screen.queryByText('Prochains encaissements')).toBeNull();
+    expect(inputs(receivablesAging.name)).toEqual([]);
+  });
+
+  it('big figures: the full value in the text and the title, with the fit hint; never an ellipsis', async () => {
+    renderAt('/a/accueil/accueil', OWNER, [fixture(accountingDashboard, { ...dashboardFor(OWNER), sales: { draft: { count: 0, centimes: 0 }, unpaid: { count: 812, centimes: 2_366_351_240 }, overdue: { count: 3, centimes: 960_000 } } })]);
+    await waitFor(() => expect(tile('owed')).toBeInTheDocument());
+    const fit = tile('owed').querySelector('.o-accueil__big .o-fit') as HTMLElement;
+    expect(money(fit.textContent)).toBe('23 663 512,40 DH');
+    expect(money(fit.getAttribute('title'))).toBe('23 663 512,40 DH');
+    expect(fit.style.getPropertyValue('--o-fit-chars')).toBe('16');
+    // a break may only come after a thousands group, never inside one
+    expect(fit.querySelectorAll('wbr')).toHaveLength(2);
+    expect(tile('check').querySelector('.o-accueil__big .o-fit')?.textContent).toBe('3');
+  });
+
+  it('Arabic (RTL): the same full amount in Latin digits, isolated left-to-right with the fit hint; the side card in Arabic', async () => {
+    await setLanguage('ar', document, '');
+    try {
+      expect(document.documentElement.dir).toBe('rtl');
+      renderAt('/a/accueil/accueil', OWNER, [fixture(accountingDashboard, { ...dashboardFor(OWNER), sales: { draft: { count: 0, centimes: 0 }, unpaid: { count: 812, centimes: 2_366_351_240 }, overdue: { count: 3, centimes: 960_000 } } })]);
+      await waitFor(() => expect(tile('owed')).toBeInTheDocument());
+      const fit = tile('owed').querySelector('.o-accueil__big .o-fit') as HTMLElement;
+      // the app writes money with Latin digits in both languages (format.ts LOCALE fr-MA): the hint counts those
+      expect(money(fit.textContent)).toBe('23 663 512,40 DH');
+      expect(fit.textContent).toMatch(/^[0-9  ,DH]+$/);
+      expect(fit.getAttribute('dir')).toBe('ltr');
+      expect(money(fit.getAttribute('title'))).toBe('23 663 512,40 DH');
+      expect(fit.style.getPropertyValue('--o-fit-chars')).toBe('16');
+      expect(fit.querySelectorAll('wbr')).toHaveLength(2);
+      const card = (await screen.findByText('التحصيلات القادمة', {}, { timeout: 10_000 })).closest('section') as HTMLElement;
+      await waitFor(() => expect(card.querySelector('[data-next="month"] .o-fit')).not.toBeNull());
+      expect(card.querySelector('[data-next="month"] .o-fit')?.getAttribute('dir')).toBe('ltr');
+      expect(money(card.querySelector('[data-next="month"]')?.textContent)).toBe('15 500,00 DH');
+      expect(card.textContent).toContain('خلال 7 أيام القادمة');
+    } finally {
+      await setLanguage('fr', document, '');
+    }
+  });
+
+  it('big figures CSS: a size container, 14 px minimum, no clipping; the side card amount too', () => {
+    // a Windows checkout has CRLF: compare on LF
+    const css = readFileSync(join(process.cwd(), 'src/apps/accueil/accueil.css'), 'utf8').replace(/\r\n/g, '\n');
+    const box = css.slice(css.indexOf('.o-accueil__big,\n.o-accueil__fitbox {'));
+    expect(box).toMatch(/^\.o-accueil__big,\n\.o-accueil__fitbox \{[^}]*container-type: inline-size;[^}]*text-overflow: clip;/);
+    expect(css).toMatch(/\.o-fit \{[^}]*font-size: max\(var\(--o-fit-min, 14px\), min\(1em, 100cqi \/ \(var\(--o-fit-chars, 1\) \* 0\.56\)\)\);/);
+    expect(css).toMatch(/\.o-fit \.mo-money__num \{\s*white-space: normal;/);
   });
 });

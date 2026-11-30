@@ -36,9 +36,10 @@ export const EMPLOYES: AppDef = {
   loadScreens: () => import('./screens').then((x) => x.SCREENS),
   actions: {
     // E-01 / E-02: Kanban (default) · Liste · Activité · Graphique · Pivot · Hiérarchie (only the first two built)
-    employes: { titleKey: m('employes'), needs: ['employees.view'], views: ['kanban', 'list'], refViews: ['kanban', 'list', 'activity', 'graph', 'pivot'] },
+    // tabNeeds: the record form's Paie tab (payroll.view) says so to the assistant's page context (no pay to a model)
+    employes: { titleKey: m('employes'), needs: ['employees.view'], views: ['kanban', 'list'], refViews: ['kanban', 'list', 'activity', 'graph', 'pivot'], tabNeeds: ['payroll.view'] },
     // 0198: employees still on the silhouette (made by an import); for who may add the photo
-    'photo-manquante': { titleKey: m('photo-manquante'), needs: ['employees.edit'], views: ['list'] },
+    'photo-manquante': { titleKey: m('photo-manquante'), needs: ['employees.edit'], views: ['list'], tabNeeds: ['payroll.view'] },
     nouveau: { titleKey: 'employes:new.title', needs: ['employees.edit'], views: [] },
     departements: stubAction('departements'),
     'config-departements': { ...stubAction('config-departements'), titleKey: m('departements') },

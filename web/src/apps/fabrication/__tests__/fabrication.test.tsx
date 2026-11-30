@@ -3,7 +3,7 @@
 // person holds costs.view), the run's Vue d'ensemble (minutes per step / employee, reverse a confirmed line),
 // Consommations à valider (confirm with or without a corrected quantity, reject, already decided), Atelier en
 // direct (who is on which step), Produits fabriqués (rename / remove steps, a new step needs its picture).
-import { mePermissions, productsSave, productsSaveSteps, runsClose, runsCreate, runsSetAbnormal, usagesConfirm, usagesReject, usagesReverse, type OpInput } from '@erp/contract';
+import { itemsList, locationsList, mePermissions, productsSave, productsSaveSteps, runsClose, runsCreate, runsList, runsSetAbnormal, unitsList, usagesConfirm, usagesReject, usagesReverse, type OpInput } from '@erp/contract';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
@@ -334,6 +334,16 @@ describe('Consommations à valider', () => {
     await user.click(within(await screen.findByRole('dialog', { name: 'Rejeter la consommation' })).getByRole('button', { name: 'Rejeter' }));
     await waitFor(() => expect(calls(usagesReject.name)).toHaveLength(1));
     expect(await screen.findByText('Aucune consommation à valider.')).toBeInTheDocument();
+  });
+
+  it('G8: the lines show from usages.to_confirm alone, never held back by the whole catalogue (items.list)', async () => {
+    // a live company holds 13 000 products: items.list down (or slow) must not keep the page blank
+    const { calls } = renderAt('/a/fabrication/consommations', { first: [failure(itemsList, 500, 'internal')] });
+    const row = await screen.findByRole('row', { name: /IT-0104 Plinthe chêne/ });
+    expect(row).toHaveTextContent('2026/0001');
+    expect(row).toHaveTextContent('m²');
+    expect(screen.queryByRole('alert')).toBeNull();
+    for (const op of [unitsList, locationsList, runsList]) expect(calls(op.name)).toHaveLength(0);
   });
 
   it('a line decided meanwhile: already_decided in plain words, the list is read again', async () => {
