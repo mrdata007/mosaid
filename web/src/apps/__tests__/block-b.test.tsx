@@ -94,7 +94,7 @@ function renderApp(path: string, permissions: string[], isOwner = false) {
 
 describe('Block B2: read-only users see no Nouveau and no Enregistrer/Ignorer', () => {
   it.each([
-    ['/a/ventes/devis', 'Devis'],
+    ['/a/ventes/devis', 'Devis et commandes'],
     ['/a/ventes/commandes', 'Bons de commande'],
     ['/a/ventes/clients', 'Clients'],
     ['/a/contacts/contacts', 'Contacts'],

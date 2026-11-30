@@ -149,7 +149,7 @@ describe('home grid and menus', () => {
     expect(screen.queryByRole('button', { name: 'Configuration' })).toBeNull();
     await user.click(screen.getByRole('button', { name: 'Commandes' }));
     const menu = screen.getByRole('menu');
-    expect(within(menu).getByRole('menuitem', { name: 'Devis' })).toBeInTheDocument();
+    expect(within(menu).getByRole('menuitem', { name: 'Devis et commandes' })).toBeInTheDocument();
     // Clients needs partners.view
     expect(within(menu).queryByRole('menuitem', { name: 'Clients' })).toBeNull();
   });
@@ -204,7 +204,7 @@ describe('home grid and menus', () => {
     const button = await screen.findByRole('button', { name: 'Commandes' });
     button.focus();
     await user.keyboard('{ArrowDown}');
-    expect(screen.getByRole('menuitem', { name: 'Devis' })).toHaveFocus();
+    expect(screen.getByRole('menuitem', { name: 'Devis et commandes' })).toHaveFocus();
     await user.keyboard('{ArrowDown}');
     expect(screen.getByRole('menuitem', { name: 'Commandes' })).toHaveFocus();
     await user.keyboard('{ArrowUp}{ArrowUp}');
@@ -250,14 +250,14 @@ describe('routes and view state', () => {
     const { user, router } = renderShell('/a/ventes/devis?page=2', ['sales.view']);
     await user.click(await screen.findByRole('button', { name: 'open record' }));
     expect(router.state.location.pathname).toBe('/a/ventes/devis/S00012');
-    const crumb = screen.getByRole('link', { name: 'Devis' });
+    const crumb = screen.getByRole('link', { name: 'Devis et commandes' });
     expect(crumb).toHaveAttribute('href', '/a/ventes/devis?page=2');
     expect(screen.getByText('S00012')).toHaveAttribute('aria-current', 'page');
     await act(() => router.navigate(-1));
     expect(state().page).toBe(2);
     // and forward again, then the breadcrumb itself
     await act(() => router.navigate(1));
-    await user.click(screen.getByRole('link', { name: 'Devis' }));
+    await user.click(screen.getByRole('link', { name: 'Devis et commandes' }));
     expect(router.state.location.search).toBe('?page=2');
     expect(state().page).toBe(2);
   });
