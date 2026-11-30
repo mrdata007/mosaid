@@ -104,6 +104,8 @@ beforeAll(async () => {
   contexts.set(SHOP, { ctx: { userId: shopUser, companyId: A.companyId, deviceId: A.deviceId, isShop: true }, fresh: false });
   await asOwner(`SELECT app.post_stock_movement($1, $2, NULL, 'receipt', 100000, 1000000, 'test', NULL)::text AS id`, [cat.wood, cat.warehouse]);
   run = await asOwner('SELECT app.create_production_run($1, 1)::text AS id', [prod.product]);
+  // Payroll C2: the payroll ops answer by their guard only while the company switch is on.
+  await asOwner('SELECT app.set_payroll_enabled(true)::text AS id');
   pool = poolFor(t, 4);
   // Error lines only: a 500 then names its SQLSTATE (errCode) in the read-only test's message.
   app = buildServer({
@@ -379,7 +381,8 @@ const BODIES: Record<string, () => Promise<object>> = {
   'plan.summary': async () => ({}),
   'plan.legacy': async () => ({}),
   'company.set_lock_confirmed_orders': async () => ({ on: false }),
-  'company.set_payroll_enabled': async () => ({ on: false }),
+  // on: payroll stays on for company A, so the payroll ops below are judged by their guard (C2)
+  'company.set_payroll_enabled': async () => ({ on: true }),
   'devices.list': async () => ({}),
   'devices.revoke': async () => {
     const u = await member();
@@ -1215,6 +1218,22 @@ const BODIES: Record<string, () => Promise<object>> = {
   }),
   'bank_accounts.deactivate': async () => ({ clientEventId: randomUUID(), accountId: randomUUID() }),
   'bank_accounts.set_default': async () => ({ clientEventId: randomUUID(), accountId: randomUUID() }),
+  // Payroll C2 (0952-0954): company A has payroll on (beforeAll), invented figures only
+  'payroll.settings_list': async () => ({}),
+  'payroll.settings_set': async () => ({
+    clientEventId: randomUUID(), validFrom: '2026-01-01', monthlyHours: null, hoursPerDay: null, absenceDivisorDays: null,
+    irRounding: null, amoSolidarityOnly: false, cimrEmployeeBp: null, cimrEmployerBp: null, workAccidentBp: null, salaryBankAccountId: null,
+  }),
+  'payroll.rubrics_list': async () => ({}),
+  'payroll.employee_profile': async () => ({ employeeId: prod.e1 }),
+  'payroll.pay_terms_set': async () => ({
+    clientEventId: randomUUID(), employeeId: prod.e1, validFrom: '2026-01-01', payBasis: 'mois', amountCentimes: 500000,
+    timeSource: 'manual', seniorityStart: null, cimrMember: false, contractKind: 'cdi',
+  }),
+  'payroll.pay_facts_set': async () => ({
+    clientEventId: randomUUID(), employeeId: prod.e1, validFrom: '2026-01-01', dependents: 1, maritalStatus: null, address: null, payMethod: 'virement',
+  }),
+  'payroll.rib_set': async () => ({ clientEventId: randomUUID(), employeeId: prod.e1, rib: '0117 8000 0012 3456 7890 1296' }),
   // sage-task-3
   'bank_statements.accountant': async () => ({ clientEventId: randomUUID(), lineId: randomUUID(), flag: true }),
   'bank_statements.window': async () => ({ clientEventId: randomUUID(), days: 7 }),

@@ -93,7 +93,8 @@ const nullFields: Record<string, string[]> = {
   import_refs: ['job_id'],
   inbox_items: ['ai_reserve_id', 'ai_reserved_at', 'ai_reserved_model', 'next_attempt_at'],
 };
-const disabledCompany = ['ai_connectors_allowed', 'ai_drafts_allowed', 'voice_chat', 'voice_listening', 'voice_names'];
+// payroll_enabled (C2): pay data is never copied, so the copy starts with payroll off.
+const disabledCompany = ['ai_connectors_allowed', 'ai_drafts_allowed', 'voice_chat', 'voice_listening', 'voice_names', 'payroll_enabled'];
 const contactText =
   /address|contact|note|description|body|summary|feedback|reason|message|architect|office|officer|label|sender|comment|title|text|name|source_ref/i;
 

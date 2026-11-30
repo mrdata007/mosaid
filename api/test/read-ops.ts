@@ -29,6 +29,10 @@ export const READ_OPS = new Set([
   // 0224 (internal, MCP read tools only)
   'connectors.produced_items',
   'people.list',
+  // Payroll C2 (0952-0954): reads behind the payroll guard
+  'payroll.employee_profile',
+  'payroll.rubrics_list',
+  'payroll.settings_list',
   // 0201 (automatic e-mails)
   'customers.get_mail',
   // 0202
