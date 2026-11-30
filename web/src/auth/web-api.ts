@@ -7,6 +7,7 @@ import {
   StepUpBody,
   WebEnrolAnswer,
   WebEnrolBody,
+  WebEnrolShortBody,
   WebFaceLoginBody,
   WebFacesAnswer,
   WebLoginAnswer,
@@ -58,6 +59,8 @@ function body<S extends z.ZodType>(schema: S, value: unknown): z.output<S> {
 export interface AuthApi {
   session(): Promise<WebSession>;
   enrol(code: string): Promise<{ needsPin: boolean }>;
+  /** 0791: redeem a 12-digit typed enrolment code (Arabic-Indic digits and separators normalised). */
+  enrolShort(code: string): Promise<{ needsPin: boolean }>;
   choosePin(pin: string): Promise<void>;
   login(pin: string): Promise<void>;
   logout(): Promise<void>;
@@ -106,7 +109,7 @@ export function authApi(t: Transport): AuthApi {
     session: async () => {
       let sessionProof: string | null = null;
       const session = await request(async () => {
-        const answer = await t.get('/v1/web/session?welcome=1');
+        const answer = await t.get('/v1/web/session?welcome=1&app=1');
         sessionProof = answer.headers?.get(SESSION_PROOF_HEADER) ?? null;
         return answer;
       }, WebSessionAnswerWithWelcome, false);
@@ -115,6 +118,10 @@ export function authApi(t: Transport): AuthApi {
     enrol: (code) => {
       const b = body(WebEnrolBody, { code });
       return request(() => t.post('/v1/web/enrol', b), WebEnrolAnswer, false);
+    },
+    enrolShort: async (code) => {
+      const b = body(WebEnrolShortBody, { code: normaliseShortCode(code) });
+      return request(() => t.post('/v1/web/enrol/short', b), WebEnrolAnswer, false);
     },
     choosePin: async (pin) => {
       const b = body(WebPinBody, { pin });
@@ -208,4 +215,16 @@ export function enrolCodeFromHash(hash: string): string | null {
 
 export function hasEnrolHash(hash: string): boolean {
   return new URLSearchParams(hash.replace(/^#/, '')).has('c');
+}
+
+/**
+ * Normalises a typed 12-digit enrolment code: converts Arabic-Indic (U+0660–U+0669) and
+ * Extended Arabic-Indic (U+06F0–U+06F9) digits to ASCII 0–9 and strips whitespace, hyphens,
+ * and directional marks.
+ */
+export function normaliseShortCode(raw: string): string {
+  return raw
+    .replace(/[\u0660-\u0669]/g, (d) => String(d.charCodeAt(0) - 0x0660))
+    .replace(/[\u06F0-\u06F9]/g, (d) => String(d.charCodeAt(0) - 0x06f0))
+    .replace(/[\s\-\u200E\u200F\u202A-\u202E\u2066-\u2069]+/g, '');
 }

@@ -302,54 +302,95 @@ describe('release-purchases: end-to-end purchasing flows', () => {
 describe('release-purchases: open release-bar bugs (strict assertions)', () => {
   // GitHub #96 [S2]: PO receipt status and app.po_remaining ignore supplier returns — blocking replacement receipts
   describe('issue #96', () => {
-    let observed: { remaining: string | undefined; receiptStatus: string };
-
-    beforeAll(async () => {
+    it('#96: a supplier return reopens purchase_orders.remaining and receiptStatus, and the replacement receipt is accepted', async () => {
       const achats = tok(L, 'achats');
-
-      // Create & send PO for 60 WOOD
       const { id: poId } = await data<{ id: string }>('purchase_orders.create', achats, {
         clientEventId: randomUUID(),
         supplierId: L.p.supplier,
-        lines: [{ itemId: L.cat.wood, unitId: L.cat.piece, qty: 60, lineTotalCentimes: 720000, vatCentimes: 120000 }],
+        lines: [{ itemId: L.cat.wood, unitId: L.cat.piece, qty: 10, lineTotalCentimes: 120000, vatCentimes: 20000 }],
       });
       await data('purchase_orders.send', achats, { clientEventId: randomUUID(), purchaseOrderId: poId });
       const poLineId = (await data<{ poLineId: string }[]>('purchase_orders.remaining', achats, { purchaseOrderId: poId }))[0]!.poLineId;
-
-      // Receive all 60
-      const { id: rcId } = await data<{ id: string }>('receipts.draft', achats, {
-        clientEventId: randomUUID(),
-        supplierId: L.p.supplier,
-        purchaseOrderId: poId,
-        lines: [{ itemId: L.cat.wood, unitId: L.cat.piece, qty: 60, poLineId }],
-      });
-      await data('receipts.post', achats, { clientEventId: randomUUID(), receiptId: rcId });
+      const receive = async (qty: number) => {
+        const { id } = await data<{ id: string }>('receipts.draft', achats, {
+          clientEventId: randomUUID(), supplierId: L.p.supplier, purchaseOrderId: poId,
+          lines: [{ itemId: L.cat.wood, unitId: L.cat.piece, qty, poLineId }],
+        });
+        await data('receipts.post', achats, { clientEventId: randomUUID(), receiptId: id });
+        return id;
+      };
+      const rcId = await receive(10);
+      expect(await data('purchase_orders.get', achats, { purchaseOrderId: poId })).toMatchObject({ receiptStatus: 'full' });
       const rlId = (await t.asAdmin((q) => q<{ id: string }>('SELECT id::text FROM receipt_lines WHERE receipt_id = $1', [rcId])))[0]!.id;
 
-      // Return 10 defective units to supplier
+      // Return 4 for replacement (no credit note)
       const { returnId } = await data<{ returnId: string }>('supplier_returns.create', achats, {
-        clientEventId: randomUUID(),
-        receiptId: rcId,
-        lines: [{ receiptLineId: rlId, qtyBase: 10 }],
+        clientEventId: randomUUID(), receiptId: rcId, lines: [{ receiptLineId: rlId, qtyBase: 4 }],
       });
       await data('supplier_returns.post', achats, { clientEventId: randomUUID(), returnId });
 
-      expect(await data('supplier_returns.get', achats, { returnId })).toMatchObject({
-        id: returnId, status: 'posted', receiptId: rcId,
-        lines: [{ receiptLineId: rlId, qtyBase: '10.000' }],
-      });
-      const [line] = await data<{ poLineId: string; remainingQtyBase: string }[]>('purchase_orders.remaining', achats, { purchaseOrderId: poId });
-      expect(line?.poLineId).toBe(poLineId);
-      const po = await data<{ receiptStatus: string }>('purchase_orders.get', achats, { purchaseOrderId: poId });
-      observed = { remaining: line?.remainingQtyBase, receiptStatus: po.receiptStatus };
-      expect([
-        { remaining: '0.000', receiptStatus: 'full' },
-        { remaining: '10.000', receiptStatus: 'partial' },
-      ]).toContainEqual(observed);
+      expect(await data('purchase_orders.remaining', achats, { purchaseOrderId: poId })).toMatchObject([
+        { poLineId, receivedQtyBase: '6.000', remainingQtyBase: '4.000', overQtyBase: '0.000' },
+      ]);
+      const reopened = await data<{ receiptStatus: string; lines: { remainingQtyBase: string; overQtyBase: string }[] }>('purchase_orders.get', achats, { purchaseOrderId: poId });
+      expect(reopened.receiptStatus).toBe('partial');
+      expect(reopened.lines[0]).toMatchObject({ remainingQtyBase: '4.000', overQtyBase: '0.000' });
+      const listed = await data<{ rows: { id: string; receiptStatus: string }[] }>('purchase_orders.list', achats, {});
+      expect(listed.rows.find((x) => x.id === poId)?.receiptStatus).toBe('partial');
+
+      // The replacement of 4 is accepted without "over" and closes the order line again
+      await receive(4);
+      expect(await data('purchase_orders.remaining', achats, { purchaseOrderId: poId })).toMatchObject([
+        { receivedQtyBase: '10.000', remainingQtyBase: '0.000', overQtyBase: '0.000' },
+      ]);
+      expect(await data('purchase_orders.get', achats, { purchaseOrderId: poId })).toMatchObject({ receiptStatus: 'full' });
     });
 
-    it.fails('#96: supplier return reopens purchase_orders.remaining and receiptStatus so replacement goods can be received cleanly', () => {
-      expect(observed).toEqual({ remaining: '10.000', receiptStatus: 'partial' });
+    it('#96: once a confirmed credit note covers the return, purchase_orders.get / list show the line closed (full)', async () => {
+      const achats = tok(L, 'achats');
+      const { id: poId } = await data<{ id: string }>('purchase_orders.create', achats, {
+        clientEventId: randomUUID(), supplierId: L.p.supplier,
+        lines: [{ itemId: L.cat.wood, unitId: L.cat.piece, qty: 10, lineTotalCentimes: 120000, vatCentimes: 20000 }],
+      });
+      await data('purchase_orders.send', achats, { clientEventId: randomUUID(), purchaseOrderId: poId });
+      const poLineId = (await data<{ poLineId: string }[]>('purchase_orders.remaining', achats, { purchaseOrderId: poId }))[0]!.poLineId;
+      const { id: rcId } = await data<{ id: string }>('receipts.draft', achats, {
+        clientEventId: randomUUID(), supplierId: L.p.supplier, purchaseOrderId: poId,
+        lines: [{ itemId: L.cat.wood, unitId: L.cat.piece, qty: 10, poLineId }],
+      });
+      await data('receipts.post', achats, { clientEventId: randomUUID(), receiptId: rcId });
+      const rlId = (await t.asAdmin((q) => q<{ id: string }>('SELECT id::text FROM receipt_lines WHERE receipt_id = $1', [rcId])))[0]!.id;
+      const asUser = <R>(role: Role, sql: string, params: unknown[]) =>
+        t.asUser(L.as(role), (q) => q<{ v: R }>(sql, params)).then((r) => r[0]!.v);
+      const inv = await asUser<string>('magasin', `SELECT app.propose_supplier_invoice($1, 'test/f.jpg', NULL, $2::jsonb, $3::jsonb, 'invoice'::app.payable_kind)::text AS v`,
+        [randomUUID(), JSON.stringify({ supplier_id: L.p.supplier, supplier_ref: 'F-96API', invoice_date: today, total_centimes: 12000, vat_centimes: 2000 }),
+          JSON.stringify([{ item_id: L.cat.wood, unit_id: L.cat.piece, qty: 10, line_total_centimes: 12000, vat_centimes: 2000, vat_rate_bp: 2000, receipt_line_id: rlId }])]);
+      await asUser('admin', 'SELECT app.confirm_supplier_invoice($1) AS v', [inv]);
+      const { returnId } = await data<{ returnId: string }>('supplier_returns.create', achats, {
+        clientEventId: randomUUID(), receiptId: rcId, lines: [{ receiptLineId: rlId, qtyBase: 4 }],
+      });
+      await data('supplier_returns.post', achats, { clientEventId: randomUUID(), returnId });
+      const view = async () => ({
+        get: await data<{ receiptStatus: string; lines: { receivedQty: string; remainingQtyBase: string; overQtyBase: string }[] }>('purchase_orders.get', achats, { purchaseOrderId: poId }),
+        list: (await data<{ rows: { id: string; receiptStatus: string }[] }>('purchase_orders.list', achats, {})).rows.find((x) => x.id === poId),
+      });
+      let v = await view();
+      expect(v.get.receiptStatus).toBe('partial');
+      expect(v.get.lines[0]).toMatchObject({ receivedQty: '6.000', remainingQtyBase: '4.000' });
+      expect(v.list?.receiptStatus).toBe('partial');
+
+      const returnLineId = (await t.asAdmin((q) => q<{ id: string }>('SELECT id::text FROM supplier_return_lines WHERE supplier_return_id = $1', [returnId])))[0]!.id;
+      const cn = await asUser<string>('magasin', `SELECT app.propose_supplier_invoice($1, 'test/f.jpg', NULL, $2::jsonb, $3::jsonb, 'credit_note'::app.payable_kind)::text AS v`,
+        [randomUUID(), JSON.stringify({ supplier_id: L.p.supplier, supplier_ref: 'AV-96API', invoice_date: today, total_centimes: 4800, vat_centimes: 800, corrects_id: inv }),
+          JSON.stringify([{ item_id: L.cat.wood, unit_id: L.cat.piece, line_total_centimes: 4800, vat_centimes: 800, vat_rate_bp: 2000, return_qty: 4 }])]);
+      const cnLine = (await t.asAdmin((q) => q<{ id: string }>('SELECT id::text FROM supplier_invoice_lines WHERE supplier_invoice_id = $1', [cn])))[0]!.id;
+      await asUser('achats', 'SELECT app.supplier_return_link_credit_note($1, $2::jsonb) AS v', [cn, JSON.stringify([{ line_id: cnLine, supplier_return_line_id: returnLineId }])]);
+      await asUser('admin', 'SELECT app.confirm_supplier_invoice($1) AS v', [cn]);
+
+      v = await view();
+      expect(v.get.receiptStatus).toBe('full');
+      expect(v.get.lines[0]).toMatchObject({ receivedQty: '10.000', remainingQtyBase: '0.000', overQtyBase: '0.000' });
+      expect(v.list?.receiptStatus).toBe('full');
     });
   });
 });

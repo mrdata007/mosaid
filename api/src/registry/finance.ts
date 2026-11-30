@@ -55,6 +55,11 @@ function withAlertSummary(raw: unknown): FinanceAlert {
   };
 }
 
+/** Every manage right of finance_rule_permissions (0706); the owner holds all. Mirrors app._finance_can_manage_any (0902). */
+const FINANCE_MANAGE_ANY = {
+  anyOf: ['purchases.manage', 'sales.manage', 'expenses.confirm', 'cash.manage', 'stock.correct', 'payments.record', 'supplier_payments.record'],
+} as const;
+
 /** Builds all 15 public finance agent ops bound to the server's FINANCE_AGENT mode (off | test | on). */
 export function financeAgentEntries(mode: FinanceAgentMode): readonly RegistryEntry[] {
   return [
@@ -120,7 +125,7 @@ export function financeAgentEntries(mode: FinanceAgentMode): readonly RegistryEn
     registerOp(financeLettersMarkShared, {
       sql: `SELECT app.finance_letter_mark_shared($1::uuid, $2, $3) AS done`,
       params: (i) => [i.letterId, i.channel, mode],
-      guard: 'member_no_shop',
+      guard: 'owner',
       map: ok,
     }),
 
@@ -169,14 +174,14 @@ export function financeAgentEntries(mode: FinanceAgentMode): readonly RegistryEn
     registerOp(financeAlertsDecide, {
       sql: `SELECT app.finance_alert_decide_once($1::uuid, $2::uuid, $3, $4, $5)::text AS id`,
       params: (i) => [i.clientEventId, i.alertId, i.status, i.reason ?? null, mode],
-      guard: 'member_no_shop',
+      guard: FINANCE_MANAGE_ANY,
       map: idOf,
     }),
 
     registerOp(financeAlertsMute, {
       sql: `SELECT app.finance_alert_mute_once($1::uuid, $2, $3::uuid, $4::uuid, $5, $6)::text AS id`,
       params: (i) => [i.clientEventId, i.rule, i.supplierId ?? null, i.itemId ?? null, i.reason, mode],
-      guard: 'member_no_shop',
+      guard: FINANCE_MANAGE_ANY,
       map: idOf,
     }),
 
