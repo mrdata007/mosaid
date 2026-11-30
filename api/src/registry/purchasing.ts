@@ -51,7 +51,7 @@ const arr = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
 // filter condition (the "b.created_by … b.number::text" block) in list / aggregate / calendar.
 // test/achats-a3c.test.ts checks the copies are identical. Grouped once per statement, per company
 // (never one query per row):
-//   rcv  received base qty per order line on POSTED receipts (app.po_remaining's rule, 0025)
+//   rcv  received base qty per order line on POSTED receipts (app.po_remaining's rule, 0025, net of reopened returns 0907)
 //        + returned / credited back per line (0676 app.receipt_line_backs: billable = received - returned - (billed - credited))
 //   bld  billed base qty per order line on CONFIRMED bills through receipt lines
 //        (app._receipt_line_invoiced_qty's rule, 0030: matched_qty_base, else the receipt line's qty)
@@ -105,7 +105,8 @@ export const PURCHASING_ENTRIES = [
   registerOp(purchaseOrdersList, {
     sql: `WITH g AS (SELECT app.require_permission('purchases.view') AS ok),
   rcv AS (
-    SELECT rl.po_line_id, sum(rl.qty_base) AS qty, sum(k.returned) AS returned, sum(k.credited) AS credited
+    SELECT rl.po_line_id, sum(rl.qty_base) AS qty, sum(k.returned) AS returned, sum(k.credited) AS credited,
+           sum(greatest(k.returned - k.credited, 0)) AS reopened
       FROM public.receipt_lines rl
       JOIN public.receipts rc ON rc.company_id = rl.company_id AND rc.id = rl.receipt_id
       CROSS JOIN LATERAL app.receipt_line_backs(rl.id) k
@@ -123,7 +124,7 @@ export const PURCHASING_ENTRIES = [
   pol AS (
     SELECT l.purchase_order_id AS po_id, l.id, l.item_id, l.line_total_centimes, l.vat_centimes, l.qty_base AS ordered,
            coalesce(r.qty, 0) AS received, coalesce(b.qty, 0) AS billed,
-           coalesce(r.returned, 0) AS returned, coalesce(r.credited, 0) AS credited
+           coalesce(r.returned, 0) AS returned, coalesce(r.credited, 0) AS credited, coalesce(r.reopened, 0) AS reopened
       FROM public.purchase_order_lines l
       LEFT JOIN rcv r ON r.po_line_id = l.id
       LEFT JOIN bld b ON b.po_line_id = l.id
@@ -131,7 +132,7 @@ export const PURCHASING_ENTRIES = [
   ),
   prog AS (
     SELECT po_id, sum(line_total_centimes)::bigint AS total, sum(vat_centimes)::bigint AS vat,
-           bool_or(received > 0) AS any_rcv, bool_and(received >= ordered) AS all_rcv,
+           bool_or(received - reopened > 0) AS any_rcv, bool_and(received - reopened >= ordered) AS all_rcv,
            bool_or(received - returned > billed - credited) AS any_bill
       FROM pol GROUP BY po_id
   ),
@@ -231,7 +232,12 @@ export const PURCHASING_ENTRIES = [
                    coalesce((SELECT sum(k.credited) FROM public.receipt_lines rl
                                JOIN public.receipts rc ON rc.company_id = rl.company_id AND rc.id = rl.receipt_id
                                CROSS JOIN LATERAL app.receipt_line_backs(rl.id) k
-                              WHERE rl.company_id = l.company_id AND rl.po_line_id = l.id AND rc.status = 'posted'), 0) AS credited
+                              WHERE rl.company_id = l.company_id AND rl.po_line_id = l.id AND rc.status = 'posted'), 0) AS credited,
+                   -- 0907: reopened for a replacement = max(returned - credited, 0) per receipt line
+                   coalesce((SELECT sum(greatest(k.returned - k.credited, 0)) FROM public.receipt_lines rl
+                               JOIN public.receipts rc ON rc.company_id = rl.company_id AND rc.id = rl.receipt_id
+                               CROSS JOIN LATERAL app.receipt_line_backs(rl.id) k
+                              WHERE rl.company_id = l.company_id AND rl.po_line_id = l.id AND rc.status = 'posted'), 0) AS reopened
               FROM public.purchase_order_lines l
               JOIN o ON o.id = l.purchase_order_id
               JOIN public.items it ON it.company_id = l.company_id AND it.id = l.item_id
@@ -254,7 +260,7 @@ export const PURCHASING_ENTRIES = [
           ),
           agg AS (
             SELECT coalesce(sum(line_total_centimes), 0)::bigint AS total, coalesce(sum(vat_centimes), 0)::bigint AS vat,
-                   bool_or(received > 0) AS any_rcv, bool_and(received >= qty_base) AS all_rcv,
+                   bool_or(received - reopened > 0) AS any_rcv, bool_and(received - reopened >= qty_base) AS all_rcv,
                    bool_or(received - returned > billed - credited) AS any_bill
               FROM pol
           )
@@ -285,11 +291,11 @@ export const PURCHASING_ENTRIES = [
                                                                'unitPriceCentimes', l.unit_price_centimes, 'vatRateBp', l.vat_rate_bp,
                                                                'htCentimes', l.line_total_centimes - l.vat_centimes,
                                                                'lineTotalCentimes', l.line_total_centimes, 'vatCentimes', l.vat_centimes,
-                                                               'orderedQtyBase', l.qty_base::text, 'receivedQty', l.received::numeric(14,3)::text,
+                                                               'orderedQtyBase', l.qty_base::text, 'receivedQty', (l.received - l.reopened)::numeric(14,3)::text,
                                                                'billedQty', l.billed::numeric(14,3)::text,
                                                                -- 0732 (GA-03): left never below 0, the excess said apart
-                                                               'remainingQtyBase', greatest(l.qty_base - l.received, 0)::numeric(14,3)::text,
-                                                               'overQtyBase', greatest(l.received - l.qty_base, 0)::numeric(14,3)::text)
+                                                               'remainingQtyBase', greatest(l.qty_base - (l.received - l.reopened), 0)::numeric(14,3)::text,
+                                                               'overQtyBase', greatest((l.received - l.reopened) - l.qty_base, 0)::numeric(14,3)::text)
                                              ORDER BY l.position)
                                FROM pol l), '[]'::json))
                     FROM o
@@ -466,7 +472,8 @@ export const PURCHASING_ENTRIES = [
   registerOp(purchaseOrdersKpis, {
     sql: `WITH g AS (SELECT app.require_permission('purchases.view') AS ok),
   rcv AS (
-    SELECT rl.po_line_id, sum(rl.qty_base) AS qty, sum(k.returned) AS returned, sum(k.credited) AS credited
+    SELECT rl.po_line_id, sum(rl.qty_base) AS qty, sum(k.returned) AS returned, sum(k.credited) AS credited,
+           sum(greatest(k.returned - k.credited, 0)) AS reopened
       FROM public.receipt_lines rl
       JOIN public.receipts rc ON rc.company_id = rl.company_id AND rc.id = rl.receipt_id
       CROSS JOIN LATERAL app.receipt_line_backs(rl.id) k
@@ -484,7 +491,7 @@ export const PURCHASING_ENTRIES = [
   pol AS (
     SELECT l.purchase_order_id AS po_id, l.id, l.item_id, l.line_total_centimes, l.vat_centimes, l.qty_base AS ordered,
            coalesce(r.qty, 0) AS received, coalesce(b.qty, 0) AS billed,
-           coalesce(r.returned, 0) AS returned, coalesce(r.credited, 0) AS credited
+           coalesce(r.returned, 0) AS returned, coalesce(r.credited, 0) AS credited, coalesce(r.reopened, 0) AS reopened
       FROM public.purchase_order_lines l
       LEFT JOIN rcv r ON r.po_line_id = l.id
       LEFT JOIN bld b ON b.po_line_id = l.id
@@ -492,7 +499,7 @@ export const PURCHASING_ENTRIES = [
   ),
   prog AS (
     SELECT po_id, sum(line_total_centimes)::bigint AS total, sum(vat_centimes)::bigint AS vat,
-           bool_or(received > 0) AS any_rcv, bool_and(received >= ordered) AS all_rcv,
+           bool_or(received - reopened > 0) AS any_rcv, bool_and(received - reopened >= ordered) AS all_rcv,
            bool_or(received - returned > billed - credited) AS any_bill
       FROM pol GROUP BY po_id
   ),
@@ -541,7 +548,8 @@ export const PURCHASING_ENTRIES = [
   registerOp(purchaseOrdersAggregate, {
     sql: `WITH g AS (SELECT app.require_permission('purchases.view') AS ok),
   rcv AS (
-    SELECT rl.po_line_id, sum(rl.qty_base) AS qty, sum(k.returned) AS returned, sum(k.credited) AS credited
+    SELECT rl.po_line_id, sum(rl.qty_base) AS qty, sum(k.returned) AS returned, sum(k.credited) AS credited,
+           sum(greatest(k.returned - k.credited, 0)) AS reopened
       FROM public.receipt_lines rl
       JOIN public.receipts rc ON rc.company_id = rl.company_id AND rc.id = rl.receipt_id
       CROSS JOIN LATERAL app.receipt_line_backs(rl.id) k
@@ -559,7 +567,7 @@ export const PURCHASING_ENTRIES = [
   pol AS (
     SELECT l.purchase_order_id AS po_id, l.id, l.item_id, l.line_total_centimes, l.vat_centimes, l.qty_base AS ordered,
            coalesce(r.qty, 0) AS received, coalesce(b.qty, 0) AS billed,
-           coalesce(r.returned, 0) AS returned, coalesce(r.credited, 0) AS credited
+           coalesce(r.returned, 0) AS returned, coalesce(r.credited, 0) AS credited, coalesce(r.reopened, 0) AS reopened
       FROM public.purchase_order_lines l
       LEFT JOIN rcv r ON r.po_line_id = l.id
       LEFT JOIN bld b ON b.po_line_id = l.id
@@ -567,7 +575,7 @@ export const PURCHASING_ENTRIES = [
   ),
   prog AS (
     SELECT po_id, sum(line_total_centimes)::bigint AS total, sum(vat_centimes)::bigint AS vat,
-           bool_or(received > 0) AS any_rcv, bool_and(received >= ordered) AS all_rcv,
+           bool_or(received - reopened > 0) AS any_rcv, bool_and(received - reopened >= ordered) AS all_rcv,
            bool_or(received - returned > billed - credited) AS any_bill
       FROM pol GROUP BY po_id
   ),
@@ -651,7 +659,8 @@ export const PURCHASING_ENTRIES = [
   registerOp(purchaseOrdersCalendar, {
     sql: `WITH g AS (SELECT app.require_permission('purchases.view') AS ok),
   rcv AS (
-    SELECT rl.po_line_id, sum(rl.qty_base) AS qty, sum(k.returned) AS returned, sum(k.credited) AS credited
+    SELECT rl.po_line_id, sum(rl.qty_base) AS qty, sum(k.returned) AS returned, sum(k.credited) AS credited,
+           sum(greatest(k.returned - k.credited, 0)) AS reopened
       FROM public.receipt_lines rl
       JOIN public.receipts rc ON rc.company_id = rl.company_id AND rc.id = rl.receipt_id
       CROSS JOIN LATERAL app.receipt_line_backs(rl.id) k
@@ -669,7 +678,7 @@ export const PURCHASING_ENTRIES = [
   pol AS (
     SELECT l.purchase_order_id AS po_id, l.id, l.item_id, l.line_total_centimes, l.vat_centimes, l.qty_base AS ordered,
            coalesce(r.qty, 0) AS received, coalesce(b.qty, 0) AS billed,
-           coalesce(r.returned, 0) AS returned, coalesce(r.credited, 0) AS credited
+           coalesce(r.returned, 0) AS returned, coalesce(r.credited, 0) AS credited, coalesce(r.reopened, 0) AS reopened
       FROM public.purchase_order_lines l
       LEFT JOIN rcv r ON r.po_line_id = l.id
       LEFT JOIN bld b ON b.po_line_id = l.id
@@ -677,7 +686,7 @@ export const PURCHASING_ENTRIES = [
   ),
   prog AS (
     SELECT po_id, sum(line_total_centimes)::bigint AS total, sum(vat_centimes)::bigint AS vat,
-           bool_or(received > 0) AS any_rcv, bool_and(received >= ordered) AS all_rcv,
+           bool_or(received - reopened > 0) AS any_rcv, bool_and(received - reopened >= ordered) AS all_rcv,
            bool_or(received - returned > billed - credited) AS any_bill
       FROM pol GROUP BY po_id
   ),
