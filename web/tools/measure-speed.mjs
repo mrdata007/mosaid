@@ -16,7 +16,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { chromium } from '@playwright/test';
-import { PHONE_READY_TARGET_MS, phoneReadiness } from './phone-readiness.mjs';
+import { PHONE_READY_TARGET_MS, phoneReadiness, purchaseRequestsReady } from './phone-readiness.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const WEB_DIR = resolve(HERE, '..');
@@ -260,23 +260,7 @@ const SCREENS = [
     label: 'Achats > Demandes',
     path: '/a/achats/demandes',
     signedIn: true,
-    waitReady: async (page) => {
-      await page.waitForFunction(
-        () => {
-          const kpis = document.querySelector('.o-po-kpis');
-          const empty = document.querySelector('.o-list-empty');
-          if (!kpis || !empty) return false;
-          const kStyle = getComputedStyle(kpis);
-          const eStyle = getComputedStyle(empty);
-          if (kStyle.display === 'none' || kStyle.visibility === 'hidden' || eStyle.display === 'none' || eStyle.visibility === 'hidden') return false;
-          const nums = [...kpis.querySelectorAll('.o-po-kpis__n, .o-po-kpis__value')];
-          if (nums.length === 0) return false;
-          return nums.every((el) => !el.textContent?.includes('…'));
-        },
-        null,
-        { timeout: 30_000 },
-      );
-    },
+    waitReady: (page) => page.waitForFunction(purchaseRequestsReady, null, { timeout: 30_000 }),
   },
 ];
 
