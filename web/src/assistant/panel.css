@@ -540,9 +540,11 @@ html[data-theme="dark"] .mo-asst-panel {
   opacity: 0.85;
 }
 
-.mo-asst-input:focus,
-.mo-asst-input:focus-visible {
+/* The whole composer shows the focus ring (focus-within), not the bare text box. */
+.mo-asst-panel .mo-asst-input:focus,
+.mo-asst-panel .mo-asst-input:focus-visible {
   outline: none;
+  box-shadow: none;
 }
 
 .mo-asst-input:disabled {
@@ -564,7 +566,9 @@ html[data-theme="dark"] .mo-asst-panel {
   margin-inline-start: -10px;
 }
 
-.mo-asst-tool[aria-pressed="true"] {
+/* Microphone on (voice running): indigo wash, also under the pointer. */
+.mo-asst-composer .mo-asst-tool[aria-pressed="true"],
+.mo-asst-composer .mo-asst-tool[aria-pressed="true"]:hover {
   background: var(--asst-accent-soft);
   color: var(--asst-accent);
 }
@@ -698,12 +702,7 @@ html[data-theme="dark"] .mo-asst-panel {
 }
 
 /* ---- focus, screen-reader-only ---------------------------------------------------------------------- */
-.mo-asst-icon-btn:focus-visible,
-.mo-asst-tool:focus-visible,
-.mo-asst-send:focus-visible,
-.mo-asst-stop:focus-visible,
-.mo-asst-suggestion:focus-visible,
-.mo-asst-link:focus-visible {
+.mo-asst-panel :is(.mo-asst-icon-btn, .mo-asst-tool, .mo-asst-send, .mo-asst-stop, .mo-asst-suggestion, .mo-asst-link):focus-visible {
   outline: none;
   box-shadow: var(--mo-focus, 0 0 0 2px #fff, 0 0 0 4px #3b2bf5);
 }
@@ -736,6 +735,27 @@ html[data-theme="dark"] .mo-asst-panel {
 
   .mo-asst-thread {
     padding-inline: 16px;
+  }
+}
+
+/* Short screens (a laptop at 150 %, a small phone): a lighter empty state so the suggestions stay in view. */
+@media (height < 760px) {
+  .mo-asst-empty .mo-mascot {
+    inline-size: 48px;
+    block-size: auto;
+  }
+
+  .mo-asst-empty__greeting {
+    margin-block-start: 4px;
+    font-size: 18px;
+  }
+
+  .mo-asst-empty__hint {
+    display: none;
+  }
+
+  .mo-asst-suggestions {
+    margin-block-start: 10px;
   }
 }
 

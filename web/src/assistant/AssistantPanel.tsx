@@ -429,11 +429,17 @@ export default function AssistantPanel({
     else closeBtnRef.current?.focus();
   }, [textEnabled]);
 
-  // Keep latest message scrolled into view.
+  // Keep the latest message in view: always on a new message, and when something grows (a file card's
+  // status, the composer) while the reader is already at the bottom.
+  const stickRef = useRef(true);
+  const lastCountRef = useRef(-1);
   useEffect(() => {
     const el = threadRef.current;
-    if (el) el.scrollTop = el.scrollHeight;
-  }, [items.length, sending]);
+    if (!el) return;
+    if (items.length === 0) el.scrollTop = 0; // the empty state reads from its top (mascot, greeting)
+    else if (items.length !== lastCountRef.current || stickRef.current) el.scrollTop = el.scrollHeight;
+    lastCountRef.current = items.length;
+  }, [items, sending, voiceActive, draft]);
 
   // Auto-grow the composer from 1 to ~6 lines.
   useLayoutEffect(() => {
@@ -641,7 +647,17 @@ export default function AssistantPanel({
         </div>
       </header>
 
-      <div ref={threadRef} className="mo-asst-thread" role="log" aria-label={t('threadLabel')} aria-live="polite">
+      <div
+        ref={threadRef}
+        className="mo-asst-thread"
+        role="log"
+        aria-label={t('threadLabel')}
+        aria-live="polite"
+        onScroll={(e) => {
+          const el = e.currentTarget;
+          stickRef.current = el.scrollHeight - el.scrollTop - el.clientHeight < 48;
+        }}
+      >
         {items.length === 0 && (
           <div className="mo-asst-empty">
             <Mascot s={voiceActive ? VOICE_MASCOT[voicePhase] : 'idle'} size={64} />
