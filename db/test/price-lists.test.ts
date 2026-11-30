@@ -377,6 +377,25 @@ describe('lines: list price, discount, rule (G-2) and the discount limit', () =>
     expect(sources.map(l => l.price_source)).toEqual(['rule', 'manual', 'catalog']);
   });
 
+  it('keeps the exact discounted unit for the limit calculation, including fractional centimes', async () => {
+    const rows = await t.asAdmin((q) => q<{ scaled: number }>(`
+      SELECT (app._limit_net(net, list, discount) * 10000)::integer AS scaled
+      FROM (VALUES (1, 6, 7, 900), (2, 7, NULL, NULL), (3, 7, 7, 0), (4, 0, 7, 10000))
+        AS inputs(position, net, list, discount) ORDER BY position
+    `));
+    expect(rows.map((r) => r.scaled)).toEqual([63_700, 70_000, 70_000, 0]);
+  });
+
+  it('keeps both individually approved prices when the editor reorders two existing lines', async () => {
+    const id = await quote([line(6000), line(6500)]);
+    const saved = await t.asAdmin(q => q<{ id: string }>('SELECT id FROM quote_lines WHERE quote_id=$1 ORDER BY position', [id]));
+    const reordered = [line(6500, { quote_line_id: saved[1]!.id }), line(6000, { quote_line_id: saved[0]!.id })];
+    await t.asUser(c.as('ventes'), q => q('SELECT app.update_quote($1, $2::jsonb, NULL)', [id, json(reordered)]));
+    const rows = await t.asAdmin(q => q<{ id: string; price: number }>(
+      'SELECT id, unit_price_centimes::int AS price FROM quote_lines WHERE quote_id=$1 ORDER BY position', [id]));
+    expect(rows).toEqual([{ id: saved[1]!.id, price: 6500 }, { id: saved[0]!.id, price: 6000 }]);
+  });
+
   it('F4: a quote edit does not judge again a line nobody touched; a touched line is judged', async () => {
     const ventes = c.as('ventes');
     // the owner grants 50 % on one line
@@ -512,6 +531,98 @@ describe('lines: list price, discount, rule (G-2) and the discount limit', () =>
     expect(await mine(ventes)).toBe(700);
     const audit = await t.asAdmin((x) => x<{ n: number }>(`SELECT count(*)::int AS n FROM audit_log WHERE table_name = 'discount_limits'`));
     expect(audit[0]!.n).toBeGreaterThan(0);
+  });
+});
+
+// #100 / #101 (0860). These fail on the code before 0860 (the seller gets through) and pass after it.
+describe('discount limit after per-line rounding (#100), on duplicated approved lines (#101), at a rounded proposal (F1)', () => {
+  const ventes = () => c.as('ventes');
+  const newItem = (name: string, price: number) =>
+    val<string>(owner(), 'SELECT app.save_item($1::jsonb)::text AS v', [
+      json({ name, base_unit_id: c.cat.piece, sale_price_centimes: price, sale_vat_rate_bp: 2000 }),
+    ]);
+  const pieceLine = (id: string, qty: number, unitPrice: number, extra: object = {}) =>
+    ({ item_id: id, unit_id: piece(), qty, unit_price_centimes: unitPrice, vat_rate_bp: 2000, ...extra });
+  const quoteAs = (who: UserCtx, customer: string, lines: object[]) =>
+    val<string>(who, 'SELECT app.create_quote($1, $2::jsonb)::text AS v', [customer, json(lines)]);
+  const orderAs = (who: UserCtx, customer: string, lines: object[]) =>
+    val<string>(who, 'SELECT app.create_sales_order($1, $2::jsonb)::text AS v', [customer, json(lines)]);
+  const invoiceAs = (who: UserCtx, customer: string, lines: object[]) =>
+    val<string>(who, 'SELECT app.create_invoice($1, $2::jsonb)::text AS v', [customer, json(lines)]);
+  const quoteHt = async (id: string) =>
+    (await t.asAdmin((x) => x<{ ht: string }>('SELECT ht_centimes::text AS ht FROM quotes WHERE id = $1', [id])))[0]!.ht;
+
+  beforeAll(async () => {
+    // the earlier test leaves ventes at 7 %: back to limit 0
+    await t.asUser(owner(), (x) => x('SELECT app.set_discount_limit($1, NULL, 0)', [c.co.roleIds.ventes]));
+    expect(await val<number>(ventes(), 'SELECT app.my_max_discount_bp() AS v')).toBe(0);
+    await setMode(false);
+  });
+
+  it('#100: a discount that rounds back to the full unit price is refused at limit 0 (10 centimes, 4.99 %)', async () => {
+    const ten = await newItem('Rondelle 10 c', 10);
+    // _discounted(10, 499) = 10 but the line total is 10 000 x 9.501 = 95 010, not 100 000
+    const sneaky = [pieceLine(ten, 10000, 10, { list_price_centimes: 10, discount_bp: 499 })];
+    await expect(orderAs(ventes(), C, sneaky)).rejects.toThrow('discount_over_limit');
+    await expect(quoteAs(ventes(), C, sneaky)).rejects.toThrow('discount_over_limit');
+    // the same line from the owner is stored as discounted: the 4.99 % really comes off the total
+    const q = await quoteAs(owner(), C, sneaky);
+    const stored = await t.asAdmin((x) =>
+      x<{ l: string | null; d: number | null }>('SELECT list_price_centimes::text AS l, discount_bp AS d FROM quote_lines WHERE quote_id = $1', [q]));
+    expect(stored).toEqual([{ l: '10', d: 499 }]);
+    expect(await quoteHt(q)).toBe('95010');
+    // at the full price, ventes passes
+    await quoteAs(ventes(), C, [pieceLine(ten, 10000, 10)]);
+  });
+
+  it('#100: same at 1 centime with 49.99 %', async () => {
+    const one = await newItem('Clou 1 c', 1);
+    // _discounted(1, 4999) = 1 but the line total is 10 000 x 0.5001 = 5 001
+    const sneaky = [pieceLine(one, 10000, 1, { list_price_centimes: 1, discount_bp: 4999 })];
+    await expect(orderAs(ventes(), C, sneaky)).rejects.toThrow('discount_over_limit');
+    await expect(quoteAs(ventes(), C, sneaky)).rejects.toThrow('discount_over_limit');
+    expect(await quoteHt(await quoteAs(owner(), C, sneaky))).toBe('5001');
+    await orderAs(ventes(), C, [pieceLine(one, 10000, 1)]);
+  });
+
+  it('#101: copying a line the owner approved at 50 % is refused; resending it alone with its ID passes; changing its quantity is refused', async () => {
+    const boxLine = (unitPrice: number, extra: object = {}) =>
+      ({ item_id: item, unit_id: box(), qty: 10, unit_price_centimes: unitPrice, vat_rate_bp: 2000, ...extra });
+    // proposal for A, 10 boxes: 10 200 (R2); the owner grants 5 100 = 50 %
+    const q = await quoteAs(owner(), A, [boxLine(5100)]);
+    const id = (await t.asAdmin((x) => x<{ id: string }>('SELECT id::text FROM quote_lines WHERE quote_id = $1', [q])))[0]!.id;
+    const edit = (lines: object[]) => t.asUser(ventes(), (x) => x('SELECT app.update_quote($1, $2::jsonb, NULL)', [q, json(lines)]));
+    await expect(edit([boxLine(5100), boxLine(5100)])).rejects.toThrow('discount_over_limit');
+    await expect(edit([boxLine(5100, { quote_line_id: id }), boxLine(5100)])).rejects.toThrow('discount_over_limit');
+    const lines = () => t.asAdmin((x) =>
+      x<{ id: string; p: string; qty: string }>('SELECT id::text, unit_price_centimes::text AS p, qty::text FROM quote_lines WHERE quote_id = $1', [q]));
+    expect((await lines()).map((l) => l.id)).toEqual([id]);
+    await edit([boxLine(5100, { quote_line_id: id })]);
+    expect((await lines()).map((l) => [l.id, l.p])).toEqual([[id, '5100']]);
+    await expect(edit([boxLine(5100, { quote_line_id: id, qty: 11 })])).rejects.toThrow('discount_over_limit');
+    expect((await lines()).map((l) => Number(l.qty))).toEqual([10]);
+  });
+
+  it('F1: a percentage rule with a fractional net: limit 0 passes at the rounded proposal (direct invoice, manual quote and order line), one centime under is refused', async () => {
+    const tile = await newItem('Plinthe 12,99', 1299);
+    await saveRule({ price_list_id: gros, item_id: tile, discount_bp: 500 });
+    // 1 299 - 5 % = 1 234.05, proposed 1 234
+    const proposal = await t.asUser(owner(), (x) =>
+      x<{ p: string; l: string; d: number }>(
+        `SELECT (a).price_centimes::text AS p, (a).list_price_centimes::text AS l, (a).discount_bp AS d
+           FROM (SELECT app.price_for($1, $2, $3, 1, NULL::date) AS a) s`, [A, tile, piece()]));
+    expect(proposal).toEqual([{ p: '1234', l: '1299', d: 500 }]);
+    // direct invoice (no discount fields are ever stored on it)
+    await invoiceAs(ventes(), A, [pieceLine(tile, 1, 1234)]);
+    await expect(invoiceAs(ventes(), A, [pieceLine(tile, 1, 1233)])).rejects.toThrow('discount_over_limit');
+    // hand-typed quote price: the web sends list = typed price
+    await quoteAs(ventes(), A, [pieceLine(tile, 1, 1234, { list_price_centimes: 1234 })]);
+    await expect(quoteAs(ventes(), A, [pieceLine(tile, 1, 1233, { list_price_centimes: 1233 })])).rejects.toThrow('discount_over_limit');
+    // hand-typed order price
+    await orderAs(ventes(), A, [pieceLine(tile, 1, 1234, { list_price_centimes: 1234 })]);
+    await expect(orderAs(ventes(), A, [pieceLine(tile, 1, 1233, { list_price_centimes: 1233 })])).rejects.toThrow('discount_over_limit');
+    // the rule's own discounted line (exact 1 234.05 against exact 1 234.05) passes too
+    await quoteAs(ventes(), A, [{ item_id: tile, unit_id: piece(), qty: 1, vat_rate_bp: 2000 }]);
   });
 });
 

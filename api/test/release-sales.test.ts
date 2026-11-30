@@ -4,7 +4,7 @@
 //   - Partial deliveries & partial payments on one sales order
 //   - Credit note without return (commercial) vs credit note WITH stock return
 //   - Counter / cash sale (direct invoice + immediate cash payment into register)
-//   - Open bugs marked it.fails with strict assertions: #100, #101
+//   - Discount limit regressions #100, #101 (fixed by migration 0860), strict assertions
 // Synthetic Moroccan test values only.
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -380,29 +380,27 @@ describe('release-sales: delivery returns and discount limits', () => {
         saleVatRateBp: 2000,
       });
       await data('discount_limits.set', owner, { roleId: L.co.roleIds.ventes, maxDiscountBp: 0 });
-      // Caller asks for 40% discount (discountBp = 4000) while sending rounded unitPriceCentimes = 10 or 6
+      // Caller asks for 4.99 % (discountBp = 499): the unit rounds back to 10 (_discounted(10, 499) = 10)
+      // while the line total is 10 000 x 9.501 = 95 010 instead of 100 000
       const res = await op('quotes.create', ventes, {
         customerId: L.p.customer,
         lines: [
           {
             itemId: cheapItem,
-            qty: 1000,
+            qty: 10000,
             unitPriceCentimes: 10,
             listPriceCentimes: 10,
-            discountBp: 4000,
+            discountBp: 499,
             priceSource: 'manual',
             vatRateBp: 2000,
           },
         ],
       });
       response = res;
-      expect([
-        { status: 200, body: { data: { id: expect.any(String) } } },
-        { status: 400, body: { code: 'discount_over_limit' } },
-      ]).toContainEqual(response);
+      expect(response).toEqual({ status: 400, body: { code: 'discount_over_limit' } });
     });
 
-    it.fails('#100: blocks unauthorized discount on low-unit-price catalog items when caller max_discount_bp is 0', () => {
+    it('#100: blocks unauthorized discount on low-unit-price catalog items when caller max_discount_bp is 0', () => {
       expect(response).toEqual({ status: 400, body: { code: 'discount_over_limit' } });
     });
   });
@@ -437,13 +435,10 @@ describe('release-sales: delivery returns and discount limits', () => {
         lines: [deepLine, deepLine],
       });
       response = res;
-      expect([
-        { status: 200, body: { data: { ok: true } } },
-        { status: 400, body: { code: 'discount_over_limit' } },
-      ]).toContainEqual(response);
+      expect(response).toEqual({ status: 400, body: { code: 'discount_over_limit' } });
     });
 
-    it.fails('#101: blocks duplicating an existing manager-approved discounted line when caller max_discount_bp is 0', () => {
+    it('#101: blocks duplicating an existing manager-approved discounted line when caller max_discount_bp is 0', () => {
       expect(response).toEqual({ status: 400, body: { code: 'discount_over_limit' } });
     });
   });
