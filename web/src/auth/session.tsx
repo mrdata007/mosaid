@@ -163,6 +163,8 @@ export function SessionProvider({ transport, queryClient, children }: { transpor
   }, []);
 
   const forgetIdentity = useCallback(() => {
+    // a session read still in flight must not bring the previous name back
+    refreshVersion.current++;
     setDisplayName(undefined);
     setIsOwner(undefined);
   }, []);
