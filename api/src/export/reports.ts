@@ -118,6 +118,22 @@ export function openingVatNotes(
   }
   return notes;
 }
+type StatementLine = OpOutput<typeof customersStatement>['lines'][number];
+const rasWords = {
+  ras: ['Retenue à la source', 'الحجز في المنبع'],
+  ras_reversed: ['Retenue à la source annulée', 'إلغاء الحجز في المنبع'],
+} as const;
+const certificate = ['certificat', 'الشهادة'] as const;
+const certificatePending = ['certificat à recevoir', 'الشهادة في انتظار التوصل بها'] as const;
+/**
+ * One Relevé client line as an export row. A RAS line (0900, #95) is labelled with its certificate reference,
+ * or "Retenue à la source (certificat à recevoir)" when the certificate is not in yet; the screen says the same.
+ */
+export function statementRow(line: StatementLine, lang: Lang): ExportRow {
+  if (line.kind !== 'ras' && line.kind !== 'ras_reversed') return line;
+  const ref = line.number ? `${pick(lang, certificate)} ${line.number}` : pick(lang, certificatePending);
+  return { ...line, label: `${pick(lang, rasWords[line.kind])} (${ref})` };
+}
 /** The company's cost basis is 'ttc' (me.company, any member). */
 export async function costBasisTtc(tx: BatchTx): Promise<boolean> {
   return (await read<OpOutput<typeof meCompany>>(tx, 'me.company', {})).costBasis === 'ttc';
@@ -169,7 +185,7 @@ export async function reportData(
       columns,
       rows: [
         { date: v.from, label: pick(lang, ['Solde initial', 'الرصيد الافتتاحي']), balanceCentimes: v.openingCentimes },
-        ...v.lines,
+        ...v.lines.map((line) => statementRow(line, lang)),
       ],
       footerRows: [
         {

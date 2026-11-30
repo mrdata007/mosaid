@@ -10,7 +10,7 @@ import { ApiFailure } from '../../../api/errors';
 import { createQueryClient } from '../../../api/query';
 import { fixture, fixtureTransport, type FixtureEntry } from '../../../api/transport';
 import { SessionGate } from '../../../auth/SessionGate';
-import '../../../i18n';
+import { i18n } from '../../../i18n';
 import { appRoutes } from '../../../router';
 import { ShellConfigProvider, type ViewRenderers } from '../../../shell/context';
 import { FormView } from '../../../views/form/FormView';
@@ -22,7 +22,7 @@ import { salesServer } from '../../ventes/fixtures';
 import { lateBands, parseThresholds } from '../hors-delai';
 import { boardColumns, portfolioInput, type Instrument } from '../portefeuille';
 import { instrumentId, portfolioServer, slipId } from '../portfolio.fixtures';
-import { linePath, paymentText, yearStart } from '../releve';
+import { lineWords, linePath, paymentText, yearStart } from '../releve';
 import { doneRefusal, saveInput, toSlipDraft, type SlipDraft } from '../remises';
 
 const VIEWS: ViewRenderers = {
@@ -114,6 +114,24 @@ describe('portfolio rules', () => {
     expect(linePath({ ...base, kind: 'opening' })).toBeNull();
     expect(paymentText({ ...base, kind: 'payment', method: 'cheque', instrumentNumber: '5512' })).toBe('Chèque 5512');
     expect(yearStart('2026-11-18')).toBe('2026-01-01');
+  });
+
+  it('a RAS line (#95) names its certificate or says it is still to receive, and opens its payment', async () => {
+    const base = { date: '2026-11-02', documentId: 'p1', method: null, instrumentNumber: null, paymentStatus: null, dueDate: null, debitCentimes: 0, creditCentimes: 1_500_000, balanceCentimes: 0 };
+    const kindLabel = (kind: string) => kind;
+    expect(lineWords({ ...base, kind: 'ras', number: 'RAS-2026-01' }, kindLabel)).toBe('Retenue à la source (certificat RAS-2026-01)');
+    expect(lineWords({ ...base, kind: 'ras', number: null }, kindLabel)).toBe('Retenue à la source (certificat à recevoir)');
+    expect(lineWords({ ...base, kind: 'ras_reversed', number: null }, kindLabel)).toBe('Retenue à la source annulée (certificat à recevoir)');
+    expect(lineWords({ ...base, kind: 'invoice', number: 'FA-2026-0001' }, kindLabel)).toBe('invoice FA-2026-0001');
+    expect(linePath({ ...base, kind: 'ras', number: null })).toBe('/a/comptabilite/paiements/p1');
+    i18n.addResourceBundle('ar', 'compta', (await import('../../../i18n/ar/compta.json')).default, true, true);
+    await i18n.changeLanguage('ar');
+    try {
+      expect(lineWords({ ...base, kind: 'ras', number: 'RAS-2026-01' }, kindLabel)).toBe('الحجز في المنبع (الشهادة RAS-2026-01)');
+      expect(lineWords({ ...base, kind: 'ras', number: null }, kindLabel)).toBe('الحجز في المنبع (الشهادة في انتظار التوصل بها)');
+    } finally {
+      await i18n.changeLanguage('fr');
+    }
   });
 });
 
@@ -239,6 +257,29 @@ describe('M-C-82 Relevé client', () => {
     }));
     renderAt('/a/comptabilite/releve-client?customer=00000000-0000-4000-8000-000000000001&from=2026-01-01&to=2026-11-18', { first: [openingStatement] });
     expect(await screen.findByText("Solde d'ouverture F-2025-0042")).toBeInTheDocument();
+  });
+
+  it('shows the cash payment and the RAS credit line with its certificate, closing at 0 (#95)', async () => {
+    const line = { method: null, instrumentNumber: null, paymentStatus: null, dueDate: null } as const;
+    const payment = '00000000-0000-4000-8013-000000000001';
+    const rasStatement = fixture(customersStatement, (i) => ({
+      customerId: i.customerId,
+      customerName: 'Atelier Atlas',
+      from: i.from,
+      to: i.to,
+      openingCentimes: 0,
+      closingCentimes: 0,
+      lines: [
+        { ...line, date: '2026-11-02', kind: 'invoice' as const, documentId: '00000000-0000-4000-8012-000000000001', number: 'FA-2026-0007', debitCentimes: 12_000_000, creditCentimes: 0, balanceCentimes: 12_000_000 },
+        { ...line, date: '2026-11-03', kind: 'payment' as const, documentId: payment, number: '2026-0003', method: 'transfer' as const, paymentStatus: 'cleared' as const, debitCentimes: 0, creditCentimes: 10_500_000, balanceCentimes: 1_500_000 },
+        { ...line, date: '2026-11-03', kind: 'ras' as const, documentId: payment, number: 'RAS-2026-01', debitCentimes: 0, creditCentimes: 1_500_000, balanceCentimes: 0 },
+      ],
+    }));
+    renderAt('/a/comptabilite/releve-client?customer=00000000-0000-4000-8000-000000000001&from=2026-01-01&to=2026-11-18', { first: [rasStatement] });
+    const link = await screen.findByRole('link', { name: 'Retenue à la source (certificat RAS-2026-01)' });
+    expect(link).toHaveAttribute('href', `/a/comptabilite/paiements/${payment}`);
+    expect(screen.getByRole('row', { name: /Retenue à la source/ })).toHaveTextContent('15 000,00');
+    expect(screen.getByTestId('statement-closing')).toHaveTextContent('0,00');
   });
 });
 

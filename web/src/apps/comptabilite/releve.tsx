@@ -2,6 +2,7 @@
 // only (no PDF route yet). customers.statement (payments.view) gives the opening balance, every line with its
 // running balance and the closing balance: all the server's figures, nothing is summed here. A payment line
 // shows its method, number and today's status (a bounced cheque says Rejeté); its give-back line is a debit.
+// A RAS line (0900, #95) credits the tax the customer withheld, named by its certificate reference.
 import { customersStatement, type OpOutput } from '@erp/contract';
 import { useId, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
@@ -37,6 +38,19 @@ export function linePath(l: Line): string | null {
   if (l.kind === 'invoice' || l.kind === 'credit_note') return `/a/comptabilite/${l.kind === 'invoice' ? 'factures' : 'avoirs'}/${encodeURIComponent(l.documentId)}`;
   if (l.kind === 'opening') return null;
   return `/a/comptabilite/paiements/${encodeURIComponent(l.documentId)}`;
+}
+
+/**
+ * The document cell's words: the kind and its number ("Facture FA-2026-0001"). A RAS line (#95) names its
+ * certificate ("Retenue à la source (certificat RAS-2026-01)") or says the certificate is still to receive.
+ */
+export function lineWords(l: Line, kindLabel: (kind: Line['kind']) => string): string {
+  if (l.kind === 'ras' || l.kind === 'ras_reversed') {
+    return l.number
+      ? i18n.t(`releve.ras.${l.kind}`, { ns: 'compta', ref: l.number })
+      : i18n.t(`releve.ras.${l.kind}_pending`, { ns: 'compta' });
+  }
+  return `${kindLabel(l.kind)}${l.number ? ` ${l.number}` : ''}`;
 }
 
 /** "Chèque 5512" for a payment line; nothing for a document. */
@@ -81,7 +95,7 @@ function StatementTable({ s }: { s: Statement }) {
             <tbody>
               {s.lines.map((l, i) => {
                 const to = linePath(l);
-                const words = `${label(k(`kind.${l.kind}`))}${l.number ? ` ${l.number}` : ''}`;
+                const words = lineWords(l, (kind) => label(k(`kind.${kind}`)));
                 const status = l.paymentStatus && l.kind === 'payment' ? PAYMENT_STATUS[l.paymentStatus] : null;
                 return (
                   <tr key={`${l.documentId}-${i}`} data-kind={l.kind}>
