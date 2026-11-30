@@ -2,7 +2,7 @@
 import { TEXT_CHAT_PAGES } from '@erp/contract';
 import { describe, expect, it } from 'vitest';
 import { APPS, findAction } from '../../apps/registry';
-import { pageContext } from '../page-context';
+import { PAY_APPS, pageContext } from '../page-context';
 
 const REC = '00000000-0000-4000-8000-0000000000AB';
 
@@ -24,6 +24,13 @@ describe('pageContext', () => {
     expect(pageContext('/a/parametres/societe')).toBeUndefined();
     expect(pageContext('/a/inconnu/ecran')).toBeUndefined();
     expect(pageContext('/login')).toBeUndefined();
+  });
+
+  it('never names a pay screen (spec §5.2): /a/paie/* gives nothing, and no known screen is in a pay app', () => {
+    expect(pageContext('/a/paie/mois')).toBeUndefined();
+    expect(pageContext(`/a/paie/mois/${REC}`)).toBeUndefined();
+    expect(pageContext(`/a/paie/mois?run=${REC}&p=${REC}`)).toBeUndefined();
+    for (const where of Object.keys(TEXT_CHAT_PAGES)) expect(PAY_APPS.has(where.split('/')[0]!), where).toBe(false);
   });
 
   it('every known screen of the contract is a real app / action of the registry', () => {

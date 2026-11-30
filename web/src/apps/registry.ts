@@ -23,6 +23,7 @@ import { POINTAGE } from './pointage/app';
 import { CRM } from './crm/app';
 import { INBOX } from './inbox/app';
 import { POSTE } from './poste/app';
+import { PAIE } from './paie/app';
 
 /** A catalogue key with its namespace, e.g. "ventes:menu.devis" (checked against the catalogue by a test). */
 export type LabelKey = `${Namespace}:${string}`;
@@ -97,6 +98,12 @@ export interface ActionDef {
   initialQuery?: string;
   /** Opening filters for the owner when the URL has no explicit filters. */
   ownerFilters?: string[];
+  /**
+   * The rights of the tabs of this action's record form, which load with the screens: first-load code (the
+   * assistant's page context) must know a screen hosts pay without loading it. Kept in step with the forms by
+   * assistant/__tests__/page-context-pay.test.ts.
+   */
+  tabNeeds?: PermissionCode[];
 }
 
 /** The heavy part of an action (its list / form definitions), per action id. */
@@ -505,7 +512,7 @@ export const DOCUMENTS: AppDef = {
 };
 
 /** Built apps only (plan Block 3: the home grid shows only built apps). */
-export const APPS: readonly AppDef[] = [ACCUEIL, VENTES, CRM, COMPTABILITE, ACHATS, INVENTAIRE, FABRICATION, DOCUMENTS, PROJET, MARCHES, VERIFICATION, CHANTIERS, CONTACTS, EMPLOYES, PARAMETRES, POINTAGE, INBOX, POSTE];
+export const APPS: readonly AppDef[] = [ACCUEIL, VENTES, CRM, COMPTABILITE, ACHATS, INVENTAIRE, FABRICATION, DOCUMENTS, PROJET, MARCHES, VERIFICATION, CHANTIERS, CONTACTS, EMPLOYES, PARAMETRES, POINTAGE, INBOX, POSTE, PAIE];
 
 /** The menu without the entries whose action is not granted; empty sections dropped. */
 export function visibleMenu(app: AppDef, granted: ReadonlySet<string>, stubs = false): MenuNode[] {

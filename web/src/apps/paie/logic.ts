@@ -1,0 +1,471 @@
+// Paie (payroll C5): the pure part of the run screens. No pay figure is computed here: every amount on screen is
+// one the database stored (app._payroll_compute through payroll.run_compute; the run totals of payroll.runs_list).
+// This file only reads them, compares stored values with last month's stored values, turns what RH types into
+// the payroll.run_fill object, and says the server's codes in this app's words.
+import type { OpInput, OpOutput, payrollRubricsList, payrollRunFill, payrollRunGet, payrollRunsList } from '@erp/contract';
+import { ApiFailure } from '../../api/errors';
+
+export type Run = OpOutput<typeof payrollRunGet>;
+export type Person = Run['people'][number];
+export type Warning = Person['warnings'][number];
+export type RunRow = OpOutput<typeof payrollRunsList>[number];
+export type Typed = OpInput<typeof payrollRunFill>['typed'];
+export type Rubric = OpOutput<typeof payrollRubricsList>[number];
+export type PayBasis = 'mois' | 'jour' | 'heure';
+export type TimeSource = 'attendance' | 'timesheets' | 'manual';
+
+// ---- months -------------------------------------------------------------------------------------------------
+
+export interface YearMonth {
+  year: number;
+  month: number;
+}
+
+export function previousMonth(ym: YearMonth): YearMonth {
+  return ym.month === 1 ? { year: ym.year - 1, month: 12 } : { year: ym.year, month: ym.month - 1 };
+}
+
+export function nextMonth(ym: YearMonth): YearMonth {
+  return ym.month === 12 ? { year: ym.year + 1, month: 1 } : { year: ym.year, month: ym.month + 1 };
+}
+
+/** "2026-11" from a month input -> { 2026, 11 }; null otherwise. */
+export function parseMonthInput(text: string): YearMonth | null {
+  const m = /^(\d{4})-(\d{2})$/.exec(text.trim());
+  if (!m) return null;
+  const year = Number(m[1]);
+  const month = Number(m[2]);
+  return year >= 2000 && year <= 2200 && month >= 1 && month <= 12 ? { year, month } : null;
+}
+
+export const monthInputOf = (ym: YearMonth): string => `${ym.year}-${String(ym.month).padStart(2, '0')}`;
+
+/** The month a new run most likely is: the one after the latest live run, else the current month. */
+export function suggestedMonth(rows: readonly RunRow[], now: Date): YearMonth {
+  const live = rows.filter((r) => r.status !== 'annule' && r.kind === 'principal');
+  if (live.length === 0) return { year: now.getFullYear(), month: now.getMonth() + 1 };
+  const latest = live.reduce((a, b) => (b.year * 12 + b.month > a.year * 12 + a.month ? b : a));
+  return nextMonth(latest);
+}
+
+/** The principal run of a month that counts (not cancelled): posted first, then checked, then draft. */
+export function runOfMonth(rows: readonly RunRow[], ym: YearMonth): RunRow | null {
+  const order = { valide: 0, verifie: 1, brouillon: 2, annule: 9 } as const;
+  return (
+    rows
+      .filter((r) => r.kind === 'principal' && r.status !== 'annule' && r.year === ym.year && r.month === ym.month)
+      .sort((a, b) => order[a.status] - order[b.status])[0] ?? null
+  );
+}
+
+// ---- the wizard ---------------------------------------------------------------------------------------------
+
+export const STEPS = ['saisie', 'calcul', 'controle'] as const;
+export type Step = (typeof STEPS)[number];
+
+/** The step a run opens on: typed input until a first compute, then the results, the check once checked. */
+export function defaultStep(run: Pick<Run, 'status' | 'computedAt'>): Step {
+  if (run.status !== 'brouillon') return 'controle';
+  return run.computedAt ? 'calcul' : 'saisie';
+}
+
+export const parseStep = (s: string | null): Step | null => (STEPS as readonly string[]).includes(s ?? '') ? (s as Step) : null;
+
+export const blockingOf = (ws: readonly Warning[]): Warning[] => ws.filter((w) => w.blocking);
+
+/** Run warnings that stop the check (the server's live list). */
+export function runBlocked(run: Pick<Run, 'warnings'>): boolean {
+  return run.warnings.some((w) => w.blocking);
+}
+
+// ---- what the run read about a person (source / typed, stored by the server) --------------------------------
+
+type Json = Record<string, unknown>;
+const obj = (v: unknown): Json | null => (v && typeof v === 'object' && !Array.isArray(v) ? (v as Json) : null);
+const num = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) ? v : typeof v === 'string' && v.trim() !== '' && Number.isFinite(Number(v)) ? Number(v) : null);
+
+export interface PersonTerms {
+  payBasis: PayBasis;
+  amountCentimes: number;
+  timeSource: TimeSource;
+}
+
+/** The pay terms the last compute used (source.profile.terms), or null before a compute / without terms. */
+export function sourceTerms(p: Pick<Person, 'source'>): PersonTerms | null {
+  const t = obj(obj(obj(p.source)?.profile)?.terms);
+  if (!t) return null;
+  const basis = t.pay_basis;
+  const src = t.time_source;
+  const amount = num(t.amount_centimes);
+  if ((basis !== 'mois' && basis !== 'jour' && basis !== 'heure') || (src !== 'attendance' && src !== 'timesheets' && src !== 'manual') || amount === null) return null;
+  return { payBasis: basis, amountCentimes: amount, timeSource: src };
+}
+
+export interface PersonFacts {
+  dependents: number;
+  payMethod: string;
+}
+
+export function sourceFacts(p: Pick<Person, 'source'>): PersonFacts | null {
+  const f = obj(obj(obj(p.source)?.profile)?.facts);
+  if (!f) return null;
+  return { dependents: num(f.dependents) ?? 0, payMethod: typeof f.pay_method === 'string' ? f.pay_method : '' };
+}
+
+export type TimeRead =
+  | { kind: 'attendance'; fullDays: number; halfDays: number; overtimeMinutes: number; rows: number }
+  | { kind: 'timesheets'; minutes: number; days: number; rows: number }
+  | { kind: 'timesheets-ignored' }
+  | { kind: 'manual' };
+
+/** What the last compute read from Pointage / the timesheets (source.time). */
+export function timeRead(p: Pick<Person, 'source'>): TimeRead | null {
+  const t = obj(obj(p.source)?.time);
+  if (!t) return null;
+  if (t.kind === 'attendance') {
+    return { kind: 'attendance', fullDays: num(t.full_days) ?? 0, halfDays: num(t.half_days) ?? 0, overtimeMinutes: num(t.overtime_minutes) ?? 0, rows: num(t.rows) ?? 0 };
+  }
+  if (t.kind === 'timesheets') {
+    if (t.minutes === undefined) return { kind: 'timesheets-ignored' };
+    return { kind: 'timesheets', minutes: num(t.minutes) ?? 0, days: num(t.days) ?? 0, rows: num(t.rows) ?? 0 };
+  }
+  return t.kind === 'manual' ? { kind: 'manual' } : null;
+}
+
+export const totalOf = (p: Pick<Person, 'totals'>, key: string): number | null => {
+  const v = p.totals?.[key];
+  return typeof v === 'number' && Number.isSafeInteger(v) ? v : null;
+};
+
+/** The source of time this run uses for the person: RH's switch to typed time first, then the terms. */
+export function effectiveSource(terms: Pick<PersonTerms, 'timeSource'> | null, typed: Typed): TimeSource | null {
+  if (typed.timeSourceOverride === 'manual') return 'manual';
+  return terms?.timeSource ?? null;
+}
+
+// ---- typing ------------------------------------------------------------------------------------------------
+
+/** "8", "8,5", "8.25", "8:30", "8h30", "8 h" -> minutes; null when not hours (or more than a month of minutes). */
+export function parseHours(text: string): number | null {
+  const s = text.replace(/[\s  ]/g, '').toLowerCase();
+  if (s === '') return null;
+  let m = /^(\d{1,3})(?:[h:](\d{1,2}))?h?$/.exec(s);
+  if (m && (m[2] === undefined || Number(m[2]) < 60)) {
+    const minutes = Number(m[1]) * 60 + Number(m[2] ?? 0);
+    return minutes <= 44640 ? minutes : null;
+  }
+  m = /^(\d{1,3})[,.](\d{1,2})h?$/.exec(s);
+  if (!m) return null;
+  // decimal hours: hundredths of an hour to whole minutes, from the digits (8,5 -> 510; 7,25 -> 435)
+  const hundredths = Number(m[1]) * 100 + Number(m[2]!.padEnd(2, '0'));
+  const minutes = (hundredths * 60) / 100;
+  if (!Number.isInteger(minutes)) return null;
+  return minutes <= 44640 ? minutes : null;
+}
+
+/** Minutes -> "8:30" for an input / "8 h 30" style text is the screen's job (formatMinutes). */
+export function hoursInput(minutes: number): string {
+  return `${Math.floor(minutes / 60)}:${String(minutes % 60).padStart(2, '0')}`;
+}
+
+/** Days with halves ("1,5", "2") -> 1.5 / 2; null when not a multiple of a half or out of 0 .. max. */
+export function parseHalfDays(text: string, max = 31): number | null {
+  const s = text.replace(/[\s  ]/g, '').replace(',', '.');
+  if (!/^\d{1,2}(\.(0|5|50))?$/.test(s)) return null;
+  const n = Number(s);
+  return n <= max ? n : null;
+}
+
+/** A whole count 0 .. max ("22") -> 22; null otherwise. */
+export function parseCount(text: string, max: number): number | null {
+  const s = text.trim();
+  if (!/^\d{1,3}$/.test(s)) return null;
+  const n = Number(s);
+  return n <= max ? n : null;
+}
+
+export const halfDaysInput = (n: number): string => String(n).replace('.', ',');
+
+/** The four overtime buckets and their legal premium (Code du travail art. 201: +25 % day, +50 % night; +50 / +100 % on the rest day). */
+export const OVERTIME_BUCKETS = ['day', 'night', 'restDay', 'restNight'] as const;
+export type OvertimeBucket = (typeof OVERTIME_BUCKETS)[number];
+
+/** Which typed fields fit a person (the server refuses the others: payroll_input_invalid, 0957 _payroll_typed_misfits). */
+export interface FillShape {
+  fullDays: boolean;
+  workedMinutes: boolean;
+  daysDeclared: boolean;
+  absenceDays: boolean;
+  /** The buckets RH may type: under Pointage the day bucket is the roll-call remainder (never typed). */
+  overtime: readonly OvertimeBucket[];
+}
+
+export function fillShape(basis: PayBasis, source: TimeSource): FillShape {
+  return {
+    fullDays: source === 'manual' && basis === 'jour',
+    workedMinutes: source === 'manual' && basis === 'heure',
+    daysDeclared: source === 'manual',
+    absenceDays: basis === 'mois',
+    overtime: source === 'attendance' ? ['night', 'restDay', 'restNight'] : OVERTIME_BUCKETS,
+  };
+}
+
+/** What the fill dialog holds: every field as typed text. */
+export interface FillDraft {
+  manual: boolean;
+  reason: string;
+  fullDays: string;
+  halfDays: string;
+  worked: string;
+  daysDeclared: string;
+  absenceDays: string;
+  paidLeaveDays: string;
+  paidHolidayDays: string;
+  overtime: Record<OvertimeBucket, string>;
+  variables: { rubric: string; amount: string }[];
+  refunds: { rubric: string; amount: string }[];
+  advances: { ref: string; amount: string }[];
+  cnssMissingAck: boolean;
+  partialMonthAck: boolean;
+  excludedTimeAck: boolean;
+}
+
+const minutesText = (m: number | undefined): string => (m ? hoursInput(m) : '');
+const countText = (n: number | undefined): string => (n === undefined ? '' : String(n));
+const centsText = (c: number): string => {
+  const abs = String(c).padStart(3, '0');
+  return `${abs.slice(0, -2)},${abs.slice(-2)}`;
+};
+
+/** The dialog's starting text from what RH typed last time. */
+export function draftOf(typed: Typed): FillDraft {
+  const ot = typed.overtimeMinutes ?? {};
+  return {
+    manual: typed.timeSourceOverride === 'manual',
+    reason: typed.overrideReason ?? '',
+    fullDays: countText(typed.fullDays),
+    halfDays: countText(typed.halfDays),
+    worked: minutesText(typed.workedMinutes),
+    daysDeclared: countText(typed.daysDeclared),
+    absenceDays: typed.absenceDays === undefined ? '' : halfDaysInput(typed.absenceDays),
+    paidLeaveDays: typed.paidLeaveDays === undefined ? '' : halfDaysInput(typed.paidLeaveDays),
+    paidHolidayDays: typed.paidHolidayDays === undefined ? '' : halfDaysInput(typed.paidHolidayDays),
+    overtime: { day: minutesText(ot.day), night: minutesText(ot.night), restDay: minutesText(ot.restDay), restNight: minutesText(ot.restNight) },
+    variables: (typed.variables ?? []).map((l) => ({ rubric: l.rubric, amount: centsText(l.amountCentimes) })),
+    refunds: (typed.refunds ?? []).map((l) => ({ rubric: l.rubric, amount: centsText(l.amountCentimes) })),
+    advances: (typed.advances ?? []).map((l) => ({ ref: l.ref, amount: centsText(l.amountCentimes) })),
+    cnssMissingAck: typed.cnssMissingAck === true,
+    partialMonthAck: typed.partialMonthAck === true,
+    excludedTimeAck: typed.excludedTimeAck === true,
+  };
+}
+
+export type FillProblem =
+  | 'reason'
+  | 'fullDays'
+  | 'halfDays'
+  | 'worked'
+  | 'daysDeclared'
+  | 'absenceDays'
+  | 'paidLeaveDays'
+  | 'paidHolidayDays'
+  | 'overtime'
+  | 'lineRubric'
+  | 'lineAmount'
+  | 'advanceRef';
+
+/** A money amount typed by RH: 0,01 .. 1 000 000,00 DH (the contract's ceiling). Never a dot for thousands. */
+function centimesOf(text: string, parse: (t: string) => number | null): number | null {
+  if (/\.\d{3}(?!\d)/.test(text)) return null;
+  const c = parse(text);
+  return c !== null && c >= 1 && c <= 100_000_000 ? c : null;
+}
+
+/**
+ * The payroll.run_fill object from the dialog, keeping only what fits the person (basis + source after RH's
+ * switch), or the first field that is wrong. `parseMoney` is the app's amount reader (views/form/parse).
+ */
+export function typedOf(d: FillDraft, basis: PayBasis, termsSource: TimeSource, parseMoney: (t: string) => number | null): Typed | FillProblem {
+  const out: Typed = {};
+  const manual = termsSource !== 'manual' && d.manual;
+  if (manual) {
+    if (!d.reason.trim()) return 'reason';
+    out.timeSourceOverride = 'manual';
+    out.overrideReason = d.reason.trim().slice(0, 300);
+  }
+  const shape = fillShape(basis, manual ? 'manual' : termsSource);
+  if (shape.fullDays) {
+    if (d.fullDays.trim()) {
+      const n = parseCount(d.fullDays, 31);
+      if (n === null) return 'fullDays';
+      out.fullDays = n;
+    }
+    if (d.halfDays.trim()) {
+      const n = parseCount(d.halfDays, 62);
+      if (n === null) return 'halfDays';
+      out.halfDays = n;
+    }
+  }
+  if (shape.workedMinutes && d.worked.trim()) {
+    const m = parseHours(d.worked);
+    if (m === null) return 'worked';
+    out.workedMinutes = m;
+  }
+  if (shape.daysDeclared && d.daysDeclared.trim()) {
+    const n = parseCount(d.daysDeclared, 31);
+    if (n === null) return 'daysDeclared';
+    out.daysDeclared = n;
+  }
+  if (shape.absenceDays && d.absenceDays.trim()) {
+    const n = parseHalfDays(d.absenceDays);
+    if (n === null) return 'absenceDays';
+    out.absenceDays = n;
+  }
+  for (const k of ['paidLeaveDays', 'paidHolidayDays'] as const) {
+    if (d[k].trim()) {
+      const n = parseHalfDays(d[k]);
+      if (n === null) return k;
+      out[k] = n;
+    }
+  }
+  const ot: NonNullable<Typed['overtimeMinutes']> = {};
+  for (const b of shape.overtime) {
+    if (!d.overtime[b].trim()) continue;
+    const m = parseHours(d.overtime[b]);
+    if (m === null) return 'overtime';
+    if (m > 0) ot[b] = m;
+  }
+  if (Object.keys(ot).length > 0) out.overtimeMinutes = ot;
+  for (const k of ['variables', 'refunds'] as const) {
+    const lines: { rubric: string; amountCentimes: number }[] = [];
+    for (const l of d[k]) {
+      if (!l.rubric && !l.amount.trim()) continue;
+      if (!l.rubric) return 'lineRubric';
+      const c = centimesOf(l.amount, parseMoney);
+      if (c === null) return 'lineAmount';
+      lines.push({ rubric: l.rubric, amountCentimes: c });
+    }
+    if (lines.length > 0) out[k] = lines;
+  }
+  const advances: { ref: string; amountCentimes: number }[] = [];
+  for (const a of d.advances) {
+    if (!a.ref.trim() && !a.amount.trim()) continue;
+    if (!a.ref.trim()) return 'advanceRef';
+    const c = centimesOf(a.amount, parseMoney);
+    if (c === null) return 'lineAmount';
+    advances.push({ ref: a.ref.trim().slice(0, 60), amountCentimes: c });
+  }
+  if (advances.length > 0) out.advances = advances;
+  if (d.cnssMissingAck) out.cnssMissingAck = true;
+  if (d.partialMonthAck) out.partialMonthAck = true;
+  if (d.excludedTimeAck) out.excludedTimeAck = true;
+  return out;
+}
+
+/** The typed rubrics RH may use: an active company gain (or one of the four typed system gains), active refunds. */
+const TYPED_SYSTEM_GAINS = ['prime_imposable', 'indemnite_transport', 'prime_panier', 'indemnite_representation'];
+export function typedRubrics(rubrics: readonly Rubric[]): { gains: Rubric[]; refunds: Rubric[] } {
+  return {
+    gains: rubrics.filter((r) => r.active && r.kind === 'gain' && (!r.system || TYPED_SYSTEM_GAINS.includes(r.code))),
+    refunds: rubrics.filter((r) => r.active && r.kind === 'refund'),
+  };
+}
+
+/** True when RH typed anything for the person (beyond acknowledgements). */
+export function hasTyped(t: Typed): boolean {
+  return Object.keys(t).some((k) => !['cnssMissingAck', 'partialMonthAck', 'excludedTimeAck'].includes(k));
+}
+
+// ---- changed since last month (stored values compared with stored values) ----------------------------------
+
+export type ChangeKind = 'new' | 'gone' | 'basis' | 'amount' | 'source' | 'dependents' | 'payMethod' | 'netToPay';
+
+export interface Change {
+  employeeId: string;
+  name: string;
+  kind: ChangeKind;
+  before?: number | string;
+  after?: number | string;
+}
+
+const paid = (p: Person) => p.excludedReason === null;
+
+/** What differs between last month's run and this one, per person (both are stored previews or posted runs). */
+export function changesSince(prev: Pick<Run, 'people'>, now: Pick<Run, 'people'>): Change[] {
+  const before = new Map(prev.people.filter(paid).map((p) => [p.employeeId, p]));
+  const out: Change[] = [];
+  for (const p of now.people.filter(paid)) {
+    const b = before.get(p.employeeId);
+    const base = { employeeId: p.employeeId, name: p.displayName };
+    if (!b) {
+      out.push({ ...base, kind: 'new' });
+      continue;
+    }
+    before.delete(p.employeeId);
+    const tb = sourceTerms(b);
+    const tn = sourceTerms(p);
+    if (tb && tn) {
+      if (tb.payBasis !== tn.payBasis) out.push({ ...base, kind: 'basis', before: tb.payBasis, after: tn.payBasis });
+      else if (tb.amountCentimes !== tn.amountCentimes) out.push({ ...base, kind: 'amount', before: tb.amountCentimes, after: tn.amountCentimes });
+      if (tb.timeSource !== tn.timeSource) out.push({ ...base, kind: 'source', before: tb.timeSource, after: tn.timeSource });
+    }
+    const fb = sourceFacts(b);
+    const fn = sourceFacts(p);
+    if (fb && fn) {
+      if (fb.dependents !== fn.dependents) out.push({ ...base, kind: 'dependents', before: fb.dependents, after: fn.dependents });
+      if (fb.payMethod !== fn.payMethod) out.push({ ...base, kind: 'payMethod', before: fb.payMethod, after: fn.payMethod });
+    }
+    const nb = totalOf(b, 'net_to_pay_centimes');
+    const nn = totalOf(p, 'net_to_pay_centimes');
+    if (nb !== null && nn !== null && nb !== nn) out.push({ ...base, kind: 'netToPay', before: nb, after: nn });
+  }
+  for (const b of before.values()) out.push({ employeeId: b.employeeId, name: b.displayName, kind: 'gone' });
+  return out;
+}
+
+/** The RIB of the person changed after last month's run was prepared (the server keeps the date, never the RIB). */
+export function ribChangedSince(ribChangedAt: string | null, prev: Pick<RunRow, 'computedAt' | 'checkedAt'> | null): boolean {
+  if (!ribChangedAt || !prev) return false;
+  const since = prev.checkedAt ?? prev.computedAt;
+  return since !== null && ribChangedAt > since;
+}
+
+// ---- warnings and refusals in this app's words --------------------------------------------------------------
+
+/** Every warning code the server writes (0955 engine, 0957 per person, 0958 run level), each with its sentence. */
+export const WARNING_CODES = [
+  // run level (0958)
+  'not_computed', 'stale', 'rate_unverified', 'people_blocked', 'excluded_has_time',
+  // per person (0957)
+  'pay_facts_missing', 'time_source_overridden', 'typed_input_ignored', 'sheet_unvalidated', 'overtime_moved_exceeds',
+  'time_source_unsupported', 'attendance_absences', 'timesheet_unvalidated', 'overtime_not_typed', 'time_source_ignored',
+  'rubric_unusable', 'no_cnss_number', 'entered_in_month', 'left_in_month',
+  // engine (0955)
+  'absence_exceeds_month', 'below_smig', 'cimr_rate_missing', 'negative_taxable_base', 'negative_net_to_pay', 'declared_days_over',
+] as const;
+export type WarningCode = (typeof WARNING_CODES)[number];
+
+export const warningKey = (code: string): `warn.${WarningCode}` | 'warn.unknown' =>
+  (WARNING_CODES as readonly string[]).includes(code) ? (`warn.${code}` as `warn.${WarningCode}`) : 'warn.unknown';
+
+/** Why a run was marked stale (pay_runs.stale_reason), in words. */
+export const STALE_REASONS = ['typed_input', 'employee_pay_terms', 'employee_pay_facts', 'payroll_settings'] as const;
+export const staleKey = (reason: unknown): `stale.${(typeof STALE_REASONS)[number]}` | 'stale.other' =>
+  typeof reason === 'string' && (STALE_REASONS as readonly string[]).includes(reason) ? (`stale.${reason}` as `stale.${(typeof STALE_REASONS)[number]}`) : 'stale.other';
+
+/** Every refusal code of the payroll run ops, said in plain words (errors.<code> in paie.json). */
+export const REFUSAL_CODES = [
+  'parameter_missing', 'parameter_invalid', 'rate_unverified', 'stale', 'run_exists', 'run_blocked', 'time_source_unsupported',
+  'payroll_input_invalid', 'rubric_reserved', 'forbidden_role', 'already_decided', 'self_decision', 'immutable_row',
+  'not_found', 'invalid_input', 'invalid_event', 'pin_required',
+] as const;
+export type RefusalCode = (typeof REFUSAL_CODES)[number] | 'network' | 'other';
+
+export function refusalOf(e: unknown): RefusalCode {
+  if (!(e instanceof ApiFailure)) return 'other';
+  if (e.code === 'network' || e.status >= 500) return 'network';
+  return (REFUSAL_CODES as readonly string[]).includes(e.code) ? (e.code as RefusalCode) : 'other';
+}
+
+/** After these refusals what is on screen is out of date: read the run again. */
+export const RELOAD_AFTER: readonly RefusalCode[] = ['stale', 'run_blocked', 'already_decided', 'immutable_row', 'not_found', 'other'];
