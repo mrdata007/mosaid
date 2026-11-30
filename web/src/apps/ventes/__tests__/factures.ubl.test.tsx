@@ -53,7 +53,7 @@ function renderAt(id: string, route: Answer, opts: { permissions?: string[]; fir
       </ShellConfigProvider>
     </SessionGate>,
   );
-  return { user: userEvent.setup(), calls: transport.calls };
+  return { user: userEvent.setup(), calls: transport.calls, transport, router };
 }
 
 let saved: { name: string; blob: Blob }[];
@@ -67,6 +67,23 @@ beforeEach(() => {
 afterEach(() => vi.restoreAllMocks());
 
 describe('Télécharger XML (UBL 2.1)', () => {
+  it('posted credit note: the button downloads the XML under the credit note number (AV-2026-0001.xml); a draft credit note has none', async () => {
+    const { user, transport, router } = renderAt(FORM_INVOICES.posted, xmlAnswer());
+    const asked: string[] = [];
+    const get = transport.get.bind(transport);
+    transport.get = async (path) => (path.endsWith('/ubl') ? (asked.push(path), xmlAnswer()) : get(path));
+    await user.click(await screen.findByRole('button', { name: 'Avoir' }));
+    await user.dblClick(within(screen.getByRole('dialog', { name: 'Avoir' })).getByRole('button', { name: 'Extourner' }));
+    expect(await screen.findByRole('heading', { level: 1, name: 'Brouillon' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', BUTTON)).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Confirmer' }));
+    expect(await screen.findByRole('heading', { level: 1, name: 'AV-2026-0001' })).toBeInTheDocument();
+    await user.click(await screen.findByRole('button', BUTTON));
+    await waitFor(() => expect(saved).toHaveLength(1));
+    expect(saved[0]!.name).toBe('AV-2026-0001.xml');
+    expect(asked).toEqual([`/v1/invoices/${router.state.location.pathname.split('/').pop()}/ubl`]);
+  }, 25_000);
+
   it('file name = the invoice number; unsafe characters become "-"', () => {
     expect(ublFileName({ displayNumber: 'FA-2026-0001', id: 'x' })).toBe('FA-2026-0001.xml');
     expect(ublFileName({ displayNumber: 'FA/2026 0001', id: 'x' })).toBe('FA-2026-0001.xml');

@@ -304,7 +304,7 @@ export const releaseAction: FormAction<Invoice> = { id: 'release', labelKey: k('
 /** Avoir (posted invoice): the C-11 dialog, then one draft credit note of the whole invoice. */
 export const creditNoteAction: FormAction<Invoice> = a('creditNote', { needs: MANAGE, dialog: CreditNoteDialog });
 
-/** Télécharger XML (UBL 2.1) on a posted invoice: GET /v1/invoices/:id/ubl, saved under the invoice number (factures.ubl.tsx). */
+/** Télécharger XML (UBL 2.1) on a posted invoice or credit note (not an opening balance): GET /v1/invoices/:id/ubl, saved under the invoice number (factures.ubl.tsx). */
 export const ublDownloadAction: FormAction<Invoice> = ublAction(a('ubl'));
 
 /** Annuler (draft only): invoices.cancel_draft; its quantities are to invoice again on the order. */
@@ -415,13 +415,13 @@ export const FACTURE_FORM: FormDef<Invoice, InvoiceDraft, InvoiceLine> = {
     if (r.kind === 'credit_note') {
       // C-13: as the invoice, no Avoir
       if (r.status === 'draft') return [creditPostAction, preview, cancelDraftAction];
-      if (r.status === 'posted') return [a('sendPrint', { primary: true, stub: true }), a('payment', { primary: true, stub: true }), preview];
+      if (r.status === 'posted') return [a('sendPrint', { primary: true, stub: true }), a('payment', { primary: true, stub: true }), preview, ublDownloadAction];
       return [preview];
     }
     if (r.status === 'draft') return [postAction, preview, cancelDraftAction, a('scan', { primary: true, stub: true })];
     if (r.status === 'posted') {
       const owed = r.openCentimes !== null && r.openCentimes > 0;
-      return [a('sendPrint', { primary: true, stub: true }), ...(owed ? [paymentAction] : []), preview, ...(r.kind === 'invoice' ? [ublDownloadAction] : []), creditNoteAction];
+      return [a('sendPrint', { primary: true, stub: true }), ...(owed ? [paymentAction] : []), preview, ublDownloadAction, creditNoteAction];
     }
     return [preview];
   },
