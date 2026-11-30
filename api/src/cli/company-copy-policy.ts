@@ -89,5 +89,8 @@ export const skippedTables = {
     'pay_rubrics',
     'employee_pay_terms',
     'employee_pay_facts',
+    // Payroll C4 (0956): pay runs and their per-person rows (typed input, engine inputs, preview)
+    'pay_runs',
+    'pay_run_employees',
   ],
 } as const;

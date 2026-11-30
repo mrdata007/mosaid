@@ -46,6 +46,11 @@ export const SENSITIVE_COLUMNS: readonly (readonly [table: string, column: strin
   ['employee_pay_facts', 'address'],
   ['employee_pay_facts', 'rib_enc'],
   ['employee_pay_facts', 'rib_last4'],
+  // Payroll C4 (0956): a run's typed input, engine inputs and preview (payroll definer functions only).
+  ['pay_runs', 'params_snapshot'],
+  ['pay_run_employees', 'typed'],
+  ['pay_run_employees', 'inputs'],
+  ['pay_run_employees', 'result'],
 ];
 
 // Global tables: no company term in their policies (permissions = read-only catalogue; users is
