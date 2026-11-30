@@ -901,17 +901,44 @@ describe('W2-C lots on receipts, transfers and the Lots list (EPI-003, EPI-005, 
     expect(i18n.t('errors.batch_required', { ns: 'inventaire' })).not.toMatch(/colonne/);
   });
 
-  it('review B1: no lot chosen -> the one lot of this place when it covers the quantity; two lots or too little -> none (the database asks)', async () => {
+  it('review B1 / #102: no lot chosen -> the one VALID lot when it covers the quantity; an expired lot is never taken', async () => {
     const run = async (rows: ReturnType<typeof lotRow>[], qty: string) => {
       const t = fixtureTransport([fixture(stockOnHand, lotPage(rows)), fixture(stockTransfer, { transferId: '00000000-0000-4000-8000-0000000b0099' })]);
       await saveMove(createClient(t), { ...moveDraft(), item: { value: invItemId(1), label: 'x' }, from: locId(1), to: locId(2), qty }, false);
       return (t.calls.find((c) => c.name === 'stock.transfer')!.input as OpInput<typeof stockTransfer>).batchId;
     };
-    expect(await run([lotRow(1, 'YAO-NOV', '2026-11-29', '8.000')], '5')).toBe(lotRow(1, '', null, '0').batchId);
-    // an expired lot counts as a lot here: two lots -> none
-    expect(await run([lotRow(77, 'OLD', '2020-01-01', '1.000'), lotRow(1, 'YAO-NOV', '2026-11-29', '8.000')], '5')).toBeNull();
-    expect(await run([lotRow(1, 'YAO-NOV', '2026-11-29', '3.000')], '5')).toBeNull();
+    const valid = lotRow(1, 'OK', '2099-01-01', '8.000');
+    expect(await run([valid], '5')).toBe(valid.batchId);
+    // one expired + one valid: the expired one is not taken; the valid one is
+    expect(await run([lotRow(77, 'OLD', '2020-01-01', '9.000'), valid], '5')).toBe(valid.batchId);
+    // two valid lots: none (the database asks / takes FEFO)
+    expect(await run([lotRow(2, 'B', '2099-06-01', '8.000'), valid], '5')).toBeNull();
+    expect(await run([lotRow(1, 'OK', '2099-01-01', '3.000')], '5')).toBeNull();
     expect(await run([], '5')).toBeNull();
+    // only lot is expired: no silent pick, nothing sent, the person is told (expired_only)
+    const t = fixtureTransport([fixture(stockOnHand, lotPage([lotRow(77, 'OLD', '2020-01-01', '9.000')])), fixture(stockTransfer, { transferId: '00000000-0000-4000-8000-0000000b0099' })]);
+    await expect(saveMove(createClient(t), { ...moveDraft(), item: { value: invItemId(1), label: 'x' }, from: locId(1), to: locId(2), qty: '5' }, false)).rejects.toMatchObject({ code: 'expired_only' });
+    expect(t.calls.some((c) => c.name === 'stock.transfer')).toBe(false);
+  });
+
+  it('#102: a retry of the same event sends the identical lines even if another lot arrived meanwhile', async () => {
+    const l1 = lotRow(1, 'L1', '2099-01-01', '8.000');
+    const l2 = lotRow(2, 'L2', '2099-02-01', '8.000');
+    let rows = [l1];
+    const t = fixtureTransport([
+      fixture(stockOnHand, () => lotPage(rows)),
+      failure(stockTransfer, 503, 'internal'),
+      fixture(stockTransfer, { transferId: '00000000-0000-4000-8000-0000000b0099' }),
+    ]);
+    const client = createClient(t);
+    const d = { ...moveDraft(() => 'seed-102'), item: { value: invItemId(1), label: 'x' }, from: locId(1), to: locId(2), qty: '5' };
+    await expect(saveMove(client, d, false)).rejects.toThrow();
+    rows = [l1, l2];
+    await saveMove(client, d, false);
+    const sent = t.calls.filter((c) => c.name === 'stock.transfer').map((c) => c.input);
+    expect(sent).toHaveLength(2);
+    expect(sent[1]).toEqual(sent[0]);
+    expect((sent[0] as { batchId: string }).batchId).toBe(l1.batchId);
   });
 
   it('0728 N7: stock valuation screen warns owner when TTC with VAT on sales and links to Comptabilité > Paramètres; hidden otherwise', async () => {
