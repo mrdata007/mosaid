@@ -303,6 +303,9 @@ beforeAll(async () => {
     await q(`SELECT app.employee_pay_facts_set_once($1, $2, '2026-01-01', 2, 'marie', NULL, 'virement')`, [randomUUID(), source.prod.e1]);
     await q('SELECT app.employee_rib_set_once($1, $2, $3, decode($4, \'hex\'), $5, $6)',
       [randomUUID(), source.prod.e1, kid, employeeRib.toString('hex'), payRib.slice(-4), 'a'.repeat(64)]);
+    // Payroll C4: a computed run of the month (one row per listed person, with the preview).
+    const [run] = await q<{ id: string }>('SELECT app.payroll_run_open_once($1, 2026, 1)::text AS id', [randomUUID()]);
+    await q('SELECT app.payroll_run_compute($1)', [run!.id]);
   });
   expect(await one('SELECT day_rate_centimes::int AS rate FROM employees WHERE id=$1', [source.prod.e1])).toEqual({ rate: 23456 });
   dataKey.fill(0);
