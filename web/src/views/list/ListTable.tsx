@@ -58,15 +58,19 @@ export function ListTable<Row>(p: ListTableProps<Row>) {
   const phone = useMediaQuery('(width < 48em)');
   const compact = useMediaQuery('(width <= 64em)');
   // Keep all selected columns, with the identity, state and total first on a narrow display.
-  const columns = phone && !showStubs() && p.columns.length
+  const ordered = phone && !showStubs() && p.columns.length
     ? [p.columns[0]!, ...p.columns.slice(1).filter(c => c.widget === 'badge' || c.emphasis),
        ...p.columns.slice(1).filter(c => c.widget !== 'badge' && !c.emphasis)]
     : p.columns;
   const cards = phone && !showStubs() && p.phoneCards && !p.groups;
-  const firstColumn = columns[0]?.id;
-  const partner = compact && !cards && !showStubs() && (firstColumn === 'number' || firstColumn === 'date')
-    ? columns.find((column) => column.id === 'customer' || column.id === 'partner')
+  const narrow = compact && !cards && !showStubs();
+  const firstColumn = ordered[0]?.id;
+  const partner = narrow && (firstColumn === 'number' || firstColumn === 'date')
+    ? ordered.find((column) => column.id === 'customer' || column.id === 'partner')
     : undefined;
+  // Ali 2026-11-30: on a narrow screen the client is said once, under the number (its own column is left out),
+  // and the columns marked narrowHide are left out, so the list does not scroll sideways
+  const columns = narrow ? ordered.filter((c) => c !== partner && !(c.narrowHide && c !== ordered[0])) : ordered;
   const ids = p.rows.map(p.rowId);
   const all = ids.length > 0 && ids.every((id) => p.selected.has(id));
   const isNum = (c: ColumnDef<Row>) => c.widget === 'money' || c.widget === 'number';
@@ -75,7 +79,8 @@ export function ListTable<Row>(p: ListTableProps<Row>) {
   const span = firstSum < 0 ? columns.length + 1 : firstSum + 1;
   const rest = firstSum < 0 ? [] : columns.slice(firstSum);
   // the flexible column may be a stub hidden in the pilot build (e.g. V-28 Catégorie): then the last column takes the rest
-  const growId = columns.some((c) => c.grow) ? null : (columns.at(-1)?.id ?? null);
+  // (the client's column left out on a narrow screen: the number, with the client under it, takes the rest)
+  const growId = columns.some((c) => c.grow) ? null : partner ? (columns[0]?.id ?? null) : (columns.at(-1)?.id ?? null);
 
   const rowKey = (e: KeyboardEvent, id: string, r: Row) => {
     if (e.key === 'Enter' && e.target === e.currentTarget) p.onOpen(id, r);
