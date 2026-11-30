@@ -82,7 +82,8 @@ export async function prepareCopy(db: Db, source: string, target: string) {
 
 const nullFields: Record<string, string[]> = {
   companies: ['ai_consent_version', 'ai_consent_by', 'ai_consent_at', 'voice_chat_notice', 'voice_chat_by', 'voice_chat_at'],
-  employees: ['user_id'],
+  // Payroll C2: the day rate is written from the pay terms (real pay); a test copy never carries it.
+  employees: ['user_id', 'day_rate_centimes'],
   customers: ['salesperson_user_id'],
   opportunities: ['salesperson_user_id'],
   projects: ['manager_user_id'],
@@ -108,6 +109,8 @@ function expression(table: string, c: Column): string {
     return `s.tax_certificate_date IS NULL AND app._cgi_arf_was_recorded($1,${party})`;
   }
   if (nullFields[table]?.includes(name)) return 'NULL';
+  // NOT NULL management cost of a person (close to pay): neutral 0 in the copy.
+  if (table === 'employees' && name === 'hourly_cost_centimes') return '0';
   if ((table === 'companies' && disabledCompany.includes(name)) || (table === 'ledger_settings' && name === 'live'))
     return 'false';
   if (table === 'companies' && name === 'ai_vendors') return 'ARRAY[]::text[]';
