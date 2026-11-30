@@ -13,6 +13,9 @@ const modelClientName = /(?:Model|Anthropic|Gemini|OpenAI|TextChat|Live)Client$|
 const modelRoute = /^\/(?!\.well-known\/|admin\/v1\/ai\/usage(?:\/|$))(?:[^/?#]+\/)*(?:ai|assistant|chat|llm|models?|text-chat|voice(?:-chat)?|mcp|inbox-reader|notice-reader|finance-agent)(?:[/?#]|$)/i;
 const registrar = /^register(?:Ai|Model|Assistant|Chat|Voice(?:Chat)?|TextChat|Mcp|InboxReader|NoticeReader|FinanceAgent).*Routes?$/;
 
+/** Executor and channel entry points, also recognised as a member call (deps.runOp, ex.inTransaction). */
+const BOUNDARY = new Set(['runOp', 'runBatch', 'inTransaction', 'verifyOpAccess', 'inAiTransaction', 'aiChannel']);
+
 function name(node?: ESTree.Node | null): string | undefined {
   if (node?.type === 'Identifier') return node.name;
   if (node?.type === 'Literal' && typeof node.value === 'string') return node.value;
@@ -113,8 +116,11 @@ function inspect(file: string, code: string) {
     }
     if (n.type === 'CallExpression' && n.callee.type === 'Identifier' && /^register\w*Routes?$/.test(n.callee.name)) at = n.callee.name;
     if (n.type === 'CallExpression' || n.type === 'NewExpression') {
-      const callee = n.callee.type === 'Identifier' ? n.callee.name : undefined;
-      const fn = callee ? executors.get(callee) : undefined;
+      // A member callee (deps.runOp, ex.inTransaction, globalThis.fetch) is judged by its property name: the
+      // scan cannot see where the object came from, so it treats it as the real entry point (fail closed).
+      const member = n.callee.type === 'MemberExpression' && !n.callee.computed ? name(n.callee.property) : undefined;
+      const callee = n.callee.type === 'Identifier' ? n.callee.name : member;
+      const fn = n.callee.type === 'Identifier' ? executors.get(n.callee.name) : member && BOUNDARY.has(member) ? member : undefined;
       if (fn === 'aiChannel' || fn === 'inAiTransaction') inside = true;
       if (!wrapped && (fn === 'runOp' || fn === 'runBatch' || fn === 'inTransaction' || fn === 'verifyOpAccess')) {
         const marker = property(resolve(n.arguments[fn === 'inTransaction' ? 2 : 0] as ESTree.Node | undefined), 'aiChannel');
@@ -147,6 +153,9 @@ const HUMAN_SITES = [
   'server.ts: inTransaction in registerMailUnsubscribeRoute',
 ];
 
+/** Payroll op namespaces, payroll tables and their functions (C2: pay terms, facts, rubrics, RIB). */
+const PAY_NAMES = /\b(?:payroll|payslips|pay_runs|salary_advances)\.|\b(?:public\.(?:pay_runs|payslips|salary_advances)|app\._?payroll_|employee_pay_|pay_rubrics|employee_rib_|payroll_settings)\w*/;
+
 const DYNAMIC_URLS = [
   'ai/gemini.ts: fetch(url, init)',
   'text-chat/client.ts: fetch(url, init)',
@@ -170,7 +179,7 @@ it('discovers model clients and routes anywhere under api/src and requires a rea
       dynamic.push(...dynamicUrls);
     }
     if (model || marked) {
-      expect(code, file).not.toMatch(/\b(?:payroll|payslips|pay_runs|salary_advances)\.|\b(?:public\.(?:pay_runs|payslips|salary_advances)|app\._?payroll_)\w*/);
+      expect(code, file).not.toMatch(PAY_NAMES);
     }
   }
   expect(modelFiles).toEqual(expect.arrayContaining([
@@ -192,8 +201,21 @@ it('checks each call site: a marked call no longer covers an unmarked one, and a
   expect(inspect(file, head + 'const run = aiChannel(async () => { await runOp({ pool }, e, t, i); await inTransaction(pool, read); });').unmarked).toEqual([]);
   expect(inspect(file, head + 'inAiTransaction(pool, read); inTransaction(pool, write);').unmarked).toEqual([`${file}: inTransaction in module`]);
   expect(inspect(file, head + "api.post('/v1/report', async () => runOp({ pool }, e, t, i));").unmarked).toEqual([`${file}: runOp in POST /v1/report`]);
+  // Member callees count too: an injected executor is still a database entry point.
+  expect(inspect(file, head + 'deps.runOp({ pool }, e, t, i); ex.inTransaction(pool, read); deps.runOp({ pool, aiChannel: true }, e, t, i);').unmarked)
+    .toEqual([`${file}: runOp in module`, `${file}: inTransaction in module`]);
+  expect(inspect(file, head + 'deps.inAiTransaction(pool, read); const go = deps.aiChannel(async () => ex.runBatch({ pool }, t, b, i, run));').unmarked).toEqual([]);
+  expect(inspect(file, head + "inAiTransaction(pool, read); globalThis.fetch(vendorUrl, init);").dynamicUrls).toEqual([`${file}: globalThis.fetch(vendorUrl, init)`]);
   expect(inspect(file, head + "inAiTransaction(pool, read); fetch(vendor + '/v1'); fetch('https://example.org/x'); const u = 'wss://x.test'; new WebSocket(u);").dynamicUrls)
     .toEqual([`${file}: fetch(vendor + '/v1')`]);
+});
+
+it('bans every payroll name in model-facing files, including the C2 tables and functions', () => {
+  for (const text of ['payroll.employee_profile', 'app.employee_pay_profile($1)', 'public.employee_pay_facts', 'app.pay_rubrics_list()',
+    'app.employee_rib_set_once', 'app.payroll_rib_key', 'payroll_settings', 'pay_runs.open', 'app._payroll_wall()']) {
+    expect(text).toMatch(PAY_NAMES);
+  }
+  for (const text of ['payments.list', 'app.record_customer_payment_once', 'employees.pay_basis', 'pay_basis']) expect(text).not.toMatch(PAY_NAMES);
 });
 
 it('rejects new unmarked SDKs, adapters and HTTP routes even when a comment or unused option claims a channel', () => {

@@ -262,21 +262,49 @@ describe('pay terms, pay facts and the sealed RIB', () => {
   });
 });
 
-// Lead rule from C2 on (#203): every app / public function whose body names a payroll table refuses under
-// app.ai_channel = '1' before doing anything. Called with NULL arguments as the migration login, so the
+// Lead rule from C2 on (#203): every app / public function or procedure whose body names a payroll table refuses
+// under app.ai_channel = '1' before doing anything. Called with NULL arguments as the migration login, so the
 // function's own first statement is what is tested (not a grant).
-const PAY_TABLE_RE = '\\m(payroll_settings|pay_rubrics|employee_pay_terms|employee_pay_facts|pay_runs|pay_run_employees|payslips|payslip_lines|salary_advances|pay_adjustments_due|pay_run_payments|pay_declarations|payroll_access_log)\\M';
+// The payroll tables come from the catalog, not from a typed list (fail closed for C4+): every public table whose
+// policy needs a payroll right, plus every table named like pay data, which must then carry that policy and the
+// AI-channel term. A new table is in the scan the moment it exists.
+type Q = TestDb['db']['query'];
+const PAY_NAME = '^(payroll_|pay_|payslip|salary_|employee_pay_|employee_rib)';
 
-async function payrollFunctions(): Promise<{ sig: string; call: string }[]> {
-  return t.asAdmin((x) => x<{ sig: string; call: string }>(
+async function payTables(x: Q): Promise<{ name: string; payroll_policy: boolean; ai_term: boolean }[]> {
+  return x(
+    `WITH pol AS (
+       SELECT p.tablename, string_agg(coalesce(p.qual, '') || ' ' || coalesce(p.with_check, ''), ' ') AS expr
+         FROM pg_policies p WHERE p.schemaname = 'public' GROUP BY p.tablename)
+     SELECT c.relname AS name,
+            coalesce(pol.expr ~ 'payroll[.](view|prepare)', false) AS payroll_policy,
+            coalesce(pol.expr ~ '_payroll_ai_channel', false) AS ai_term
+       FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+       LEFT JOIN pol ON pol.tablename = c.relname
+      WHERE n.nspname = 'public' AND c.relkind IN ('r', 'p')
+        AND (c.relname ~ $1 OR coalesce(pol.expr ~ 'payroll[.](view|prepare)', false))
+      ORDER BY 1`, [PAY_NAME]);
+}
+const bodyPattern = (names: string[]) => `\\m(${names.join('|')})\\M`;
+
+async function payrollRoutines(x: Q, pattern: string): Promise<{ sig: string; call: string }[]> {
+  return x(
     `SELECT p.oid::regprocedure::text AS sig,
-            'SELECT * FROM ' || quote_ident(n.nspname) || '.' || quote_ident(p.proname) || '(' ||
+            CASE WHEN p.prokind = 'p' THEN 'CALL ' ELSE 'SELECT * FROM ' END ||
+            quote_ident(n.nspname) || '.' || quote_ident(p.proname) || '(' ||
               coalesce((SELECT string_agg('NULL::' || format_type(a.t, NULL), ', ' ORDER BY a.i)
                           FROM unnest(p.proargtypes::oid[]) WITH ORDINALITY AS a(t, i)), '') || ')' AS call
        FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
-      WHERE n.nspname IN ('app', 'public') AND p.prokind = 'f'
+      WHERE n.nspname IN ('app', 'public') AND p.prokind IN ('f', 'p')
         AND p.prorettype <> 'trigger'::regtype AND p.prosrc ~ $1
-      ORDER BY 1`, [PAY_TABLE_RE]));
+      ORDER BY 1`, [pattern]);
+}
+
+async function payrollViews(x: Q, pattern: string): Promise<string[]> {
+  const rows = await x<{ name: string }>(
+    `SELECT n.nspname || '.' || c.relname AS name FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+      WHERE n.nspname IN ('app', 'public') AND c.relkind IN ('v', 'm') AND pg_get_viewdef(c.oid) ~ $1 ORDER BY 1`, [pattern]);
+  return rows.map((r) => r.name);
 }
 
 async function refusesUnderAi(call: string): Promise<string> {
@@ -292,8 +320,15 @@ async function refusesUnderAi(call: string): Promise<string> {
   });
 }
 
-it('every app / public function that names a payroll table refuses under app.ai_channel', async () => {
-  const fns = await payrollFunctions();
+it('finds the payroll tables in the catalog: each one carries a payroll-right policy with the AI-channel term', async () => {
+  const tables = await t.asAdmin((x) => payTables(x));
+  expect(tables.map((r) => r.name)).toEqual(expect.arrayContaining(PAY_TABLES));
+  expect(tables.filter((r) => !r.payroll_policy || !r.ai_term).map((r) => r.name)).toEqual([]);
+});
+
+it('every app / public function or procedure that names a payroll table refuses under app.ai_channel; no view reads one', async () => {
+  const pattern = bodyPattern((await t.asAdmin((x) => payTables(x))).map((r) => r.name));
+  const fns = await t.asAdmin((x) => payrollRoutines(x, pattern));
   expect(fns.map((f) => f.sig)).toEqual(expect.arrayContaining([
     'app._payroll_seed_rubrics()', 'app.employee_pay_profile(uuid)', 'app.pay_rubrics_list()', 'app.payroll_settings_list()',
     'app.employee_rib_set_once(uuid,uuid,uuid,bytea,text,text)',
@@ -304,24 +339,32 @@ it('every app / public function that names a payroll table refuses under app.ai_
     if (outcome !== 'forbidden_role') leaks.push(`${f.sig}: ${outcome}`);
   }
   expect(leaks).toEqual([]);
+  expect(await t.asAdmin((x) => payrollViews(x, pattern))).toEqual([]);
 });
 
-it('the scan would catch a new payroll reader that forgets the wall (checked inside a rolled-back transaction)', async () => {
+it('the scan would catch a new pay table without the policy, a reader or procedure without the wall, and a view (rolled back)', async () => {
   const probe = new Error('rollback probe');
-  let found: unknown;
+  let tables: { name: string; payroll_policy: boolean; ai_term: boolean }[] = [];
+  let routines: string[] = [];
+  let views: string[] = [];
   let outcome: unknown;
   await expect(t.asAdmin(async (x) => {
+    await x('CREATE TABLE public.pay_zz_probe (company_id uuid, amount_centimes bigint)');
     await x(`CREATE FUNCTION app.zz_forgot_the_wall() RETURNS bigint LANGUAGE sql SECURITY DEFINER
       AS $$ SELECT count(*) FROM public.employee_pay_terms $$`);
-    found = (await x<{ sig: string }>(
-      `SELECT p.oid::regprocedure::text AS sig FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
-        WHERE n.nspname = 'app' AND p.prorettype <> 'trigger'::regtype AND p.prosrc ~ $1 AND p.proname = 'zz_forgot_the_wall'`,
-      [PAY_TABLE_RE])).map((r) => r.sig);
+    await x(`CREATE PROCEDURE app.zz_forgot_the_wall_too() LANGUAGE sql AS $$ UPDATE public.pay_zz_probe SET amount_centimes = 0 $$`);
+    await x('CREATE VIEW public.zz_pay_view AS SELECT employee_id FROM public.employee_pay_facts');
+    tables = await payTables(x);
+    const pattern = bodyPattern(tables.map((r) => r.name));
+    routines = (await payrollRoutines(x, pattern)).map((r) => r.sig).filter((sig) => sig.includes('zz_'));
+    views = await payrollViews(x, pattern);
     await x("SELECT set_config('app.ai_channel', '1', true)");
     outcome = (await x<{ n: string }>('SELECT app.zz_forgot_the_wall()::text AS n')).length;
     throw probe;
   })).rejects.toBe(probe);
-  expect(found).toEqual(['app.zz_forgot_the_wall()']);
+  expect(tables.find((r) => r.name === 'pay_zz_probe')).toEqual({ name: 'pay_zz_probe', payroll_policy: false, ai_term: false });
+  expect(routines.sort()).toEqual(['app.zz_forgot_the_wall()', 'app.zz_forgot_the_wall_too()']);
+  expect(views).toEqual(['public.zz_pay_view']);
   expect(outcome).toBe(1);
-  expect(await t.asAdmin((x) => x("SELECT 1 FROM pg_proc WHERE proname = 'zz_forgot_the_wall'"))).toEqual([]);
+  expect(await t.asAdmin((x) => x("SELECT 1 FROM pg_class WHERE relname IN ('pay_zz_probe', 'zz_pay_view')"))).toEqual([]);
 });
