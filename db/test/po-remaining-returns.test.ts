@@ -56,23 +56,73 @@ describe('app.po_remaining and supplier returns (#96)', () => {
     expect(await rem(po)).toEqual({ r: '10.000', x: '0.000' });
   });
 
-  it('a return covered by a confirmed credit note stays closed', async () => {
-    const { po, pl } = await order(10);
-    const r = await receive(po, pl, 10);
+  /** Confirmed invoice of the whole receipt line (qty pieces), then the posted return of `ret` pieces. Returns the return line id. */
+  async function billAndReturn(r: { id: string; line: string }, qty: number, ret: number, ref: string) {
     const inv = await val<string>(L.as('magasin'),
       `SELECT app.propose_supplier_invoice($1, 'test/f.jpg', NULL, $2::jsonb, $3::jsonb, 'invoice'::app.payable_kind)::text AS v`,
-      [uuid(), JSON.stringify({ supplier_id: L.p.supplier, supplier_ref: 'F-96', invoice_date: DATE, total_centimes: 12000, vat_centimes: 2000 }),
-        JSON.stringify([{ item_id: L.cat.wood, unit_id: L.cat.piece, qty: 10, line_total_centimes: 12000, vat_centimes: 2000, vat_rate_bp: 2000, receipt_line_id: r.line }])]);
+      [uuid(), JSON.stringify({ supplier_id: L.p.supplier, supplier_ref: ref, invoice_date: DATE, total_centimes: qty * 1200, vat_centimes: qty * 200 }),
+        JSON.stringify([{ item_id: L.cat.wood, unit_id: L.cat.piece, qty, line_total_centimes: qty * 1200, vat_centimes: qty * 200, vat_rate_bp: 2000, receipt_line_id: r.line }])]);
     await val<number>(L.as('admin'), 'SELECT app.confirm_supplier_invoice($1) AS v', [inv]);
-    const rl = await sendBack(r.id, r.line, 4);
-    expect(await rem(po)).toEqual({ r: '6.000', x: '4.000' });
+    return { inv, rl: await sendBack(r.id, r.line, ret) };
+  }
+  /** A credit note of `qty` pieces linked to the return line, confirmed. */
+  async function creditBack(inv: string, rl: string, qty: number, ref: string) {
     const cn = await val<string>(L.as('magasin'),
       `SELECT app.propose_supplier_invoice($1, 'test/f.jpg', NULL, $2::jsonb, $3::jsonb, 'credit_note'::app.payable_kind)::text AS v`,
-      [uuid(), JSON.stringify({ supplier_id: L.p.supplier, supplier_ref: 'AV-96', invoice_date: DATE, total_centimes: 4800, vat_centimes: 800, corrects_id: inv }),
-        JSON.stringify([{ item_id: L.cat.wood, unit_id: L.cat.piece, line_total_centimes: 4800, vat_centimes: 800, vat_rate_bp: 2000, return_qty: 4 }])]);
+      [uuid(), JSON.stringify({ supplier_id: L.p.supplier, supplier_ref: ref, invoice_date: DATE, total_centimes: qty * 1200, vat_centimes: qty * 200, corrects_id: inv }),
+        JSON.stringify([{ item_id: L.cat.wood, unit_id: L.cat.piece, line_total_centimes: qty * 1200, vat_centimes: qty * 200, vat_rate_bp: 2000, return_qty: qty }])]);
     const cnLine = (await admin<{ id: string }>('SELECT id::text FROM supplier_invoice_lines WHERE supplier_invoice_id = $1', [cn]))[0]!.id;
     await t.asUser(L.as('achats'), (q) => q('SELECT app.supplier_return_link_credit_note($1, $2::jsonb)', [cn, JSON.stringify([{ line_id: cnLine, supplier_return_line_id: rl }])]));
     await val<number>(L.as('admin'), 'SELECT app.confirm_supplier_invoice($1) AS v', [cn]);
+  }
+  const post = (receipt: string, yes?: boolean) =>
+    val<number>(L.as('admin'), 'SELECT app.post_receipt_once($1, $2, $3) AS v', [uuid(), receipt, yes ?? false]);
+  const draft = (po: string, pl: string, qty: number) =>
+    val<string>(L.as('admin'), 'SELECT app.draft_receipt($1, $2, NULL, NULL, $3::jsonb, $4)::text AS v',
+      [uuid(), L.p.supplier, JSON.stringify([{ item_id: L.cat.wood, unit_id: L.cat.piece, qty, po_line_id: pl }]), po]);
+
+  it('a return covered by a confirmed credit note stays closed', async () => {
+    const { po, pl } = await order(10);
+    const r = await receive(po, pl, 10);
+    const { inv, rl } = await billAndReturn(r, 10, 4, 'F-96');
+    expect(await rem(po)).toEqual({ r: '6.000', x: '4.000' });
+    await creditBack(inv, rl, 4, 'AV-96');
     expect(await rem(po)).toEqual({ r: '10.000', x: '0.000' });
+  });
+
+  it('(e) intended anomaly: replacement received, then the credit note confirmed -> 4 over ("Reçu en trop")', async () => {
+    const { po, pl } = await order(10);
+    const r = await receive(po, pl, 10);
+    const { inv, rl } = await billAndReturn(r, 10, 4, 'F-96E');
+    await receive(po, pl, 4); // replacement while the credit is pending: 4 reopened, nothing over
+    expect(await rem(po)).toEqual({ r: '10.000', x: '0.000' });
+    await creditBack(inv, rl, 4, 'AV-96E'); // the supplier also credits: user holds 10 but pays for 6
+    expect(await rem(po)).toEqual({ r: '14.000', x: '-4.000' });
+  });
+
+  it('the over-receipt gate uses the same rule: after a credit-covered return a further receipt is an over-receipt', async () => {
+    const { po, pl } = await order(10);
+    const r = await receive(po, pl, 10);
+    const { inv, rl } = await billAndReturn(r, 10, 4, 'F-96G');
+    await creditBack(inv, rl, 4, 'AV-96G');
+    const extra = await draft(po, pl, 1);
+    await expect(post(extra)).rejects.toThrow('over_receipt_unconfirmed'); // nothing open: closed by the credit
+    await post(extra, true);
+    // an uncredited return keeps its replacement open: no question asked
+    const o2 = await order(10);
+    const r2 = await receive(o2.po, o2.pl, 10);
+    await sendBack(r2.id, r2.line, 4);
+    await post(await draft(o2.po, o2.pl, 4));
+    expect(await rem(o2.po)).toEqual({ r: '10.000', x: '0.000' });
+  });
+
+  it('two receipt lines on one order line: one returned and credited, one returned not credited -> only the second reopens', async () => {
+    const { po, pl } = await order(10);
+    const a = await receive(po, pl, 5);
+    const b = await receive(po, pl, 5);
+    const x = await billAndReturn(a, 5, 2, 'F-96A');
+    await creditBack(x.inv, x.rl, 2, 'AV-96A');
+    await sendBack(b.id, b.line, 3);
+    expect(await rem(po)).toEqual({ r: '7.000', x: '3.000' });
   });
 });

@@ -345,5 +345,52 @@ describe('release-purchases: open release-bar bugs (strict assertions)', () => {
       ]);
       expect(await data('purchase_orders.get', achats, { purchaseOrderId: poId })).toMatchObject({ receiptStatus: 'full' });
     });
+
+    it('#96: once a confirmed credit note covers the return, purchase_orders.get / list show the line closed (full)', async () => {
+      const achats = tok(L, 'achats');
+      const { id: poId } = await data<{ id: string }>('purchase_orders.create', achats, {
+        clientEventId: randomUUID(), supplierId: L.p.supplier,
+        lines: [{ itemId: L.cat.wood, unitId: L.cat.piece, qty: 10, lineTotalCentimes: 120000, vatCentimes: 20000 }],
+      });
+      await data('purchase_orders.send', achats, { clientEventId: randomUUID(), purchaseOrderId: poId });
+      const poLineId = (await data<{ poLineId: string }[]>('purchase_orders.remaining', achats, { purchaseOrderId: poId }))[0]!.poLineId;
+      const { id: rcId } = await data<{ id: string }>('receipts.draft', achats, {
+        clientEventId: randomUUID(), supplierId: L.p.supplier, purchaseOrderId: poId,
+        lines: [{ itemId: L.cat.wood, unitId: L.cat.piece, qty: 10, poLineId }],
+      });
+      await data('receipts.post', achats, { clientEventId: randomUUID(), receiptId: rcId });
+      const rlId = (await t.asAdmin((q) => q<{ id: string }>('SELECT id::text FROM receipt_lines WHERE receipt_id = $1', [rcId])))[0]!.id;
+      const asUser = <R>(role: Role, sql: string, params: unknown[]) =>
+        t.asUser(L.as(role), (q) => q<{ v: R }>(sql, params)).then((r) => r[0]!.v);
+      const inv = await asUser<string>('magasin', `SELECT app.propose_supplier_invoice($1, 'test/f.jpg', NULL, $2::jsonb, $3::jsonb, 'invoice'::app.payable_kind)::text AS v`,
+        [randomUUID(), JSON.stringify({ supplier_id: L.p.supplier, supplier_ref: 'F-96API', invoice_date: today, total_centimes: 12000, vat_centimes: 2000 }),
+          JSON.stringify([{ item_id: L.cat.wood, unit_id: L.cat.piece, qty: 10, line_total_centimes: 12000, vat_centimes: 2000, vat_rate_bp: 2000, receipt_line_id: rlId }])]);
+      await asUser('admin', 'SELECT app.confirm_supplier_invoice($1) AS v', [inv]);
+      const { returnId } = await data<{ returnId: string }>('supplier_returns.create', achats, {
+        clientEventId: randomUUID(), receiptId: rcId, lines: [{ receiptLineId: rlId, qtyBase: 4 }],
+      });
+      await data('supplier_returns.post', achats, { clientEventId: randomUUID(), returnId });
+      const view = async () => ({
+        get: await data<{ receiptStatus: string; lines: { receivedQty: string; remainingQtyBase: string; overQtyBase: string }[] }>('purchase_orders.get', achats, { purchaseOrderId: poId }),
+        list: (await data<{ rows: { id: string; receiptStatus: string }[] }>('purchase_orders.list', achats, {})).rows.find((x) => x.id === poId),
+      });
+      let v = await view();
+      expect(v.get.receiptStatus).toBe('partial');
+      expect(v.get.lines[0]).toMatchObject({ receivedQty: '6.000', remainingQtyBase: '4.000' });
+      expect(v.list?.receiptStatus).toBe('partial');
+
+      const returnLineId = (await t.asAdmin((q) => q<{ id: string }>('SELECT id::text FROM supplier_return_lines WHERE supplier_return_id = $1', [returnId])))[0]!.id;
+      const cn = await asUser<string>('magasin', `SELECT app.propose_supplier_invoice($1, 'test/f.jpg', NULL, $2::jsonb, $3::jsonb, 'credit_note'::app.payable_kind)::text AS v`,
+        [randomUUID(), JSON.stringify({ supplier_id: L.p.supplier, supplier_ref: 'AV-96API', invoice_date: today, total_centimes: 4800, vat_centimes: 800, corrects_id: inv }),
+          JSON.stringify([{ item_id: L.cat.wood, unit_id: L.cat.piece, line_total_centimes: 4800, vat_centimes: 800, vat_rate_bp: 2000, return_qty: 4 }])]);
+      const cnLine = (await t.asAdmin((q) => q<{ id: string }>('SELECT id::text FROM supplier_invoice_lines WHERE supplier_invoice_id = $1', [cn])))[0]!.id;
+      await asUser('achats', 'SELECT app.supplier_return_link_credit_note($1, $2::jsonb) AS v', [cn, JSON.stringify([{ line_id: cnLine, supplier_return_line_id: returnLineId }])]);
+      await asUser('admin', 'SELECT app.confirm_supplier_invoice($1) AS v', [cn]);
+
+      v = await view();
+      expect(v.get.receiptStatus).toBe('full');
+      expect(v.get.lines[0]).toMatchObject({ receivedQty: '10.000', remainingQtyBase: '0.000', overQtyBase: '0.000' });
+      expect(v.list?.receiptStatus).toBe('full');
+    });
   });
 });
