@@ -1,0 +1,392 @@
+// Payroll C3: app._payroll_compute against the golden payslips of plan §6 (to the centime), its edge cases, its
+// switches (plan §8 questions), its purity and its grants, plus the accountant's workbook (live formulas only).
+// Invented people only. Parameters are the unsigned 2026 seed of 0951, read once and passed in.
+import { readFileSync } from 'node:fs';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import {
+  BAREME, BAREME_FIRST_ROW, buildWorkbook, CASE_ROWS, CASES_SHEET, caseColumn, caseRow, CHECK_ROWS, evaluate, GOLDEN,
+  PARAM_ROWS, PARAMS_SHEET, SENIORITY, SENIORITY_FIRST_ROW, WORKBOOK_PATH, workbookCells,
+} from '../scripts/payroll-golden.js';
+import { seedCompany, type SeededCompany } from '../src/seed.js';
+import { createTestDb, type TestDb } from '../src/testing.js';
+
+type Json = Record<string, any>;
+interface Line {
+  rubric: string; kind: string; quantity: number | null; unit: string | null; base_centimes: number | null;
+  rate_bp: number | null; gain_centimes: number; deduction_centimes: number; employer_centimes: number; position: number;
+}
+interface Result { lines: Line[]; totals: Record<string, number>; warnings: { code: string; blocking: boolean }[]; params_used: string[]; choices: Json }
+
+let t: TestDb;
+let company: SeededCompany;
+let params2026: Json;
+
+beforeAll(async () => {
+  t = await createTestDb();
+  company = await seedCompany(t, 'Atelier fictif paie');
+  const [row] = await t.asAdmin((q) => q<{ p: Json }>(
+    `SELECT jsonb_object_agg(code, value) AS p FROM legal_parameters
+      WHERE code LIKE 'payroll.%' AND daterange(valid_from, valid_to, '[]') @> DATE '2026-03-31'`,
+  ));
+  params2026 = row!.p;
+}, 240_000);
+afterAll(async () => { await t?.db.close(); });
+
+const compute = async (inputs: Json, params: Json = params2026): Promise<Result> => {
+  const [row] = await t.asAdmin((q) => q<{ r: Result }>('SELECT app._payroll_compute($1::jsonb, $2::jsonb) AS r',
+    [JSON.stringify(inputs), JSON.stringify(params)]));
+  return row!.r;
+};
+const withSettings = (settings: Json) => ({ ...params2026, settings });
+const gain = (r: Result, rubric: string) => r.lines.filter((l) => l.rubric === rubric).reduce((s, l) => s + l.gain_centimes, 0);
+const line = (r: Result, rubric: string) => r.lines.find((l) => l.rubric === rubric);
+const period = { year: 2026, month: 3 };
+const monthly = (base: number, extra: Json = {}) => ({ period, pay_basis: 'mois', base_monthly_centimes: base, ...extra });
+
+function expectConsistent(r: Result) {
+  const sum = (k: 'gain_centimes' | 'deduction_centimes' | 'employer_centimes', kinds: string[]) =>
+    r.lines.filter((l) => kinds.includes(l.kind)).reduce((s, l) => s + l[k], 0);
+  const tt = r.totals;
+  expect(sum('gain_centimes', ['gain'])).toBe(tt.gross_centimes);
+  expect(sum('deduction_centimes', ['deduction'])).toBe(
+    tt.cnss_employee_centimes! + tt.amo_employee_centimes! + tt.cimr_employee_centimes! + tt.ir_centimes! + tt.advances_centimes!);
+  expect(sum('employer_centimes', ['employer'])).toBe(tt.employer_total_centimes);
+  expect(tt.net_centimes).toBe(tt.gross_centimes! - tt.cnss_employee_centimes! - tt.amo_employee_centimes! - tt.cimr_employee_centimes! - tt.ir_centimes!);
+  expect(tt.net_to_pay_centimes).toBe(tt.net_centimes! - tt.advances_centimes! + tt.refunds_centimes!);
+  expect(r.lines.map((l) => l.position)).toEqual(r.lines.map((_, i) => i + 1));
+  for (const l of r.lines) {
+    for (const k of ['gain_centimes', 'deduction_centimes', 'employer_centimes'] as const) expect(Number.isInteger(l[k])).toBe(true);
+  }
+}
+
+describe('golden payslips G1–G12 (plan §6), to the centime', () => {
+  for (const g of GOLDEN) {
+    it(`${g.id} — ${g.title}`, async () => {
+      const r = await compute(g.inputs);
+      const e = g.expected;
+      expect({
+        gross: r.totals.gross_centimes, cnss: r.totals.cnss_employee_centimes, amo: r.totals.amo_employee_centimes,
+        fraisPro: r.totals.frais_pro_centimes, netTaxable: r.totals.net_taxable_centimes, ir: r.totals.ir_centimes,
+        net: r.totals.net_centimes, netToPay: r.totals.net_to_pay_centimes, cnssEmployer: r.totals.cnss_employer_centimes,
+        familyAllowances: r.totals.family_allowances_centimes, amoEmployer: r.totals.amo_employer_centimes,
+        tfp: r.totals.tfp_centimes, employerTotal: r.totals.employer_total_centimes,
+      }).toEqual({
+        gross: e.gross, cnss: e.cnss, amo: e.amo, fraisPro: e.fraisPro, netTaxable: e.netTaxable, ir: e.ir, net: e.net,
+        netToPay: e.netToPay, cnssEmployer: e.cnssEmployer, familyAllowances: e.familyAllowances, amoEmployer: e.amoEmployer,
+        tfp: e.tfp, employerTotal: e.employerTotal,
+      });
+      for (const [rubric, amount] of Object.entries(e.gains)) expect(gain(r, rubric), rubric).toBe(amount);
+      if (e.daysDeclared !== undefined) expect(r.totals.days_declared).toBe(e.daysDeclared);
+      expect(r.warnings).toEqual([]);
+      expectConsistent(r);
+    });
+  }
+
+  it('G4 nets less than G3: the frais-pro threshold of the text, not a smoothed rule', async () => {
+    const [g3, g4] = [await compute(GOLDEN[2]!.inputs), await compute(GOLDEN[3]!.inputs)];
+    expect(g3.totals.frais_pro_rate_bp).toBe(3500);
+    expect(g4.totals.frais_pro_rate_bp).toBe(2500);
+    expect(g4.totals.net_centimes!).toBeLessThan(g3.totals.net_centimes!);
+  });
+
+  it('G8 caps the frais professionnels at 35 000 DH a year and G9 the family reduction at 6 people', async () => {
+    const g8 = await compute(GOLDEN[7]!.inputs);
+    expect(line(g8, 'anciennete')).toMatchObject({ base_centimes: 1500000, rate_bp: 1000, quantity: 6, gain_centimes: 150000 });
+    const g9 = await compute(GOLDEN[8]!.inputs);
+    expect(g9.totals.family_reduction_annual_centimes).toBe(360000);
+  });
+
+  it('G10 and G11 split overtime and seniority into their own lines', async () => {
+    const g10 = await compute(GOLDEN[9]!.inputs);
+    expect(line(g10, 'days')).toMatchObject({ quantity: 23, base_centimes: 15000, gain_centimes: 345000 });
+    expect(line(g10, 'hs_day')).toMatchObject({ quantity: 8, rate_bp: 2500, base_centimes: 1875, gain_centimes: 18750 });
+    expect(line(g10, 'avance')).toMatchObject({ deduction_centimes: 50000, ref: 'avance-test-1' });
+    const g11 = await compute(GOLDEN[10]!.inputs);
+    expect(line(g11, 'anciennete')).toMatchObject({ base_centimes: 419000, rate_bp: 500, gain_centimes: 20950 });
+    expect(line(g11, 'hs_night')).toMatchObject({ quantity: 4, rate_bp: 5000, gain_centimes: 12000 });
+  });
+});
+
+describe('edge cases', () => {
+  it('zero hours: an hourly worker with no time gets an all-zero payslip', async () => {
+    const r = await compute({ period, pay_basis: 'heure', hourly_rate_centimes: 2000, worked_minutes: 0 });
+    for (const k of ['gross_centimes', 'cnss_employee_centimes', 'amo_employee_centimes', 'ir_centimes', 'net_to_pay_centimes',
+      'employer_total_centimes', 'days_declared']) expect(r.totals[k], k).toBe(0);
+    expect(r.warnings).toEqual([]);
+    expectConsistent(r);
+  });
+
+  it('CNSS ceiling: exactly 6 000,00 is the full base; one centime more changes nothing', async () => {
+    const at = await compute(monthly(600000));
+    expect(at.totals.cnss_base_centimes).toBe(600000);
+    expect(at.totals.cnss_employee_centimes).toBe(26880);
+    expect(at.totals.cnss_employer_centimes).toBe(53880);
+    const over = await compute(monthly(600001));
+    expect(over.totals.cnss_base_centimes).toBe(600000);
+    expect(over.totals.cnss_employee_centimes).toBe(26880);
+    expect(over.totals.amo_employee_centimes).toBe(13560); // AMO has no ceiling: 6 000,01 × 2,26 % = 135,600226
+    const under = await compute(monthly(599900));
+    expect(under.totals.cnss_employee_centimes).toBe(26876); // 5 999,00 × 4,48 % = 268,7552
+  });
+
+  it('IR bracket boundaries: each upper limit is inclusive and the barème is continuous', async () => {
+    const bareme = async (annual: number) => {
+      const [row] = await t.asAdmin((q) => q<{ v: string }>('SELECT app._payroll_ir_bareme($1::numeric, $2::jsonb)::text AS v',
+        [annual, JSON.stringify(params2026['payroll.ir_brackets'].bands)]));
+      return Number(row!.v);
+    };
+    expect(await bareme(4000000)).toBe(0);
+    expect(await bareme(4000001)).toBeCloseTo(0.1, 10);
+    expect(await bareme(6000000)).toBe(200000);    // 10 % band: 6 000 000 × 10 % − 400 000
+    expect(await bareme(6000001)).toBeCloseTo(200000.2, 10);
+    expect(await bareme(8000000)).toBe(600000);
+    expect(await bareme(10000000)).toBe(1200000);
+    expect(await bareme(18000000)).toBe(3920000);
+    expect(await bareme(18000001)).toBeCloseTo(3920000.37, 10);
+    expect(await bareme(0)).toBe(0);
+    expect(await bareme(-500)).toBe(0);
+  });
+
+  it('family reduction: 600 DH per person, capped at 6 people / 3 600 DH; never below zero tax', async () => {
+    const fam = async (dependents: number) => (await compute(monthly(4000000, { dependents }))).totals;
+    expect((await fam(5)).family_reduction_annual_centimes).toBe(300000);
+    expect((await fam(6)).family_reduction_annual_centimes).toBe(360000);
+    expect((await fam(7)).family_reduction_annual_centimes).toBe(360000);
+    expect((await fam(12)).ir_centimes).toBe((await fam(6)).ir_centimes);
+    expect((await fam(6)).ir_centimes).toBe(1070356); // = G9
+  });
+
+  it('variable gains follow their rubric flags; refunds and advances stay outside the gross', async () => {
+    const r = await compute(monthly(500000, {
+      variables: [
+        { rubric: 'prime_imposable', amount_centimes: 100000, in_cnss_base: true, in_ir_base: true, in_seniority_base: false },
+        { rubric: 'indemnite_exoneree', amount_centimes: 20000, in_cnss_base: false, in_ir_base: false, in_seniority_base: false },
+      ],
+      refunds: [{ rubric: 'remboursement_frais', amount_centimes: 5000 }],
+      advances: [{ ref: 'a1', amount_centimes: 30000 }, { ref: 'a2', amount_centimes: 10000 }],
+    }));
+    expect(r.totals.gross_centimes).toBe(620000);
+    expect(r.totals.cnss_gross_centimes).toBe(600000);
+    expect(r.totals.gross_taxable_centimes).toBe(600000);
+    expect(r.totals.amo_employee_centimes).toBe(13560);
+    expect(r.totals.advances_centimes).toBe(40000);
+    expect(r.totals.refunds_centimes).toBe(5000);
+    expect(line(r, 'remboursement_frais')).toMatchObject({ kind: 'refund', gain_centimes: 5000 });
+    expectConsistent(r);
+  });
+
+  it('warnings: under the SMIG, more than 26 declared days, negative net to pay (blocking)', async () => {
+    expect((await compute(monthly(300000))).warnings).toEqual([{ code: 'below_smig', blocking: false }]);
+    expect((await compute(monthly(342272))).warnings).toEqual([]); // exactly the SMIG (G1)
+    const days = await compute({ period, pay_basis: 'jour', day_rate_centimes: 15000, full_days: 27 });
+    expect(days.totals.days_declared).toBe(27);
+    expect(days.warnings).toEqual([{ code: 'declared_days_over', blocking: false }]);
+    const neg = await compute(monthly(500000, { advances: [{ ref: 'big', amount_centimes: 500000 }] }));
+    expect(neg.totals.net_to_pay_centimes).toBe(-33700);
+    expect(neg.warnings).toEqual([{ code: 'negative_net_to_pay', blocking: true }]);
+  });
+
+  it('paid days of a day worker add day-rate lines and declared days; monthly staff are unchanged', async () => {
+    const r = await compute({ ...GOLDEN[9]!.inputs, paid_holiday_days: 1, paid_leave_days: 2 });
+    expect(gain(r, 'jour_ferie_paye')).toBe(15000);
+    expect(gain(r, 'conge_paye')).toBe(30000);
+    expect(r.totals.days_declared).toBe(26);
+    const m = await compute(monthly(500000, { paid_leave_days: 3 }));
+    expect(m.totals.gross_centimes).toBe(500000);
+    expect(m.totals.days_declared).toBe(26);
+  });
+
+  it('a whole absent month cannot make the base negative', async () => {
+    const r = await compute(monthly(780000, { absence_days: 27 }));
+    expect(r.totals.gross_centimes).toBe(0);
+    expect(r.warnings).toContainEqual({ code: 'absence_exceeds_month', blocking: false });
+  });
+});
+
+describe('the accountant’s switches (plan §8), defaults as in plan §2.2', () => {
+  it('reports the choices it used', async () => {
+    const r = await compute(GOLDEN[0]!.inputs);
+    expect(r.choices).toEqual({
+      ir_rounding: 'centime', line_rounding: 'half_away_from_zero', declared_half_days: 'round_up',
+      seniority_order: 'overtime_then_seniority', seniority_step: 'anniversary_month', monthly_hours: 191,
+      hours_per_day: 8, absence_divisor_days: 26, amo_solidarity_only: false,
+    });
+  });
+
+  it('ir_rounding art167: annual base to the upper ten dirhams, monthly IR to the upper dirham', async () => {
+    const r = await compute(GOLDEN[2]!.inputs, withSettings({ ir_rounding: 'art167' }));
+    // SNI 3 809,30 × 12 = 45 711,60 → 45 720,00; × 10 % − 4 000 = 572,00; ÷ 12 = 47,666… → 48,00
+    expect(r.totals.ir_annual_base_centimes).toBe(4572000);
+    expect(r.totals.ir_centimes).toBe(4800);
+    expect(r.params_used).toContain('payroll.ir_payment_rounding');
+  });
+
+  it('line_rounding down truncates every line (CNSS 153,337… → 153,33)', async () => {
+    const r = await compute(GOLDEN[0]!.inputs, withSettings({ line_rounding: 'down' }));
+    expect(r.totals.cnss_employee_centimes).toBe(15333);
+    expect(r.totals.cnss_employer_centimes).toBe(30736);
+    const up = await compute(GOLDEN[0]!.inputs, withSettings({ line_rounding: 'up' }));
+    expect(up.totals.amo_employee_centimes).toBe(7736);
+  });
+
+  it('absence_divisor_days 30 and hours_per_day 10 come from the company settings', async () => {
+    const g12 = await compute(GOLDEN[11]!.inputs, withSettings({ absence_divisor_days: 30 }));
+    expect(gain(g12, 'absence')).toBe(-78000);
+    const g10 = await compute(GOLDEN[9]!.inputs, withSettings({ hours_per_day: 10 }));
+    expect(gain(g10, 'hs_day')).toBe(15000);
+  });
+
+  it('seniority_order seniority_then_overtime: overtime on the rate with seniority, seniority on base only', async () => {
+    const r = await compute(GOLDEN[10]!.inputs, withSettings({ seniority_order: 'seniority_then_overtime' }));
+    expect(gain(r, 'hs_day')).toBe(26250);   // 10 h × 20 × 1,25 × 1,05
+    expect(gain(r, 'hs_night')).toBe(12600); // 4 h × 20 × 1,5 × 1,05
+    expect(gain(r, 'anciennete')).toBe(19100); // 3 820 × 5 %
+    expectConsistent(r);
+  });
+
+  it('seniority_step: the step applies in the anniversary month, or the month after', async () => {
+    const inputs = monthly(1000000, { seniority_start: '2024-03-15' });
+    expect((await compute(inputs)).totals.seniority_rate_bp).toBe(500);
+    const after = await compute(inputs, withSettings({ seniority_step: 'month_after' }));
+    expect(after.totals.seniority_rate_bp).toBe(0);
+    expect((await compute({ ...inputs, period: { year: 2026, month: 2 } })).totals.seniority_rate_bp).toBe(0);
+    expect((await compute({ ...inputs, seniority_start: '2027-01-01' })).totals.seniority_years).toBe(0);
+  });
+
+  it('declared_half_days: an odd half-day rounds up by default, down when asked', async () => {
+    const inputs = { ...GOLDEN[9]!.inputs, half_days: 3 };
+    expect((await compute(inputs)).totals.days_declared).toBe(24);
+    expect((await compute(inputs, withSettings({ declared_half_days: 'round_down' }))).totals.days_declared).toBe(23);
+    expect((await compute({ ...inputs, days_declared: 20 })).totals.days_declared).toBe(20);
+  });
+
+  it('amo_solidarity_only: no employee AMO, employer pays the 1,85 % solidarity part only', async () => {
+    const r = await compute(GOLDEN[1]!.inputs, withSettings({ amo_solidarity_only: true }));
+    expect(r.totals.amo_employee_centimes).toBe(0);
+    expect(r.totals.amo_employer_centimes).toBe(9250);
+    expect(line(r, 'amo')).toBeUndefined();
+    expectConsistent(r);
+  });
+
+  it('CIMR: company rates from settings, deductible from the taxable salary; a member without rates blocks', async () => {
+    const r = await compute({ ...GOLDEN[1]!.inputs, cimr_member: true },
+      withSettings({ cimr_employee_bp: 300, cimr_employer_bp: 390 }));
+    expect(r.totals.cimr_employee_centimes).toBe(15000);
+    expect(r.totals.cimr_employer_centimes).toBe(19500);
+    expect(r.totals.net_taxable_centimes).toBe(276300);
+    expect(r.totals.net_centimes).toBe(500000 - 22400 - 11300 - 15000);
+    expectConsistent(r);
+    const missing = await compute({ ...GOLDEN[1]!.inputs, cimr_member: true });
+    expect(missing.warnings).toEqual([{ code: 'cimr_rate_missing', blocking: true }]);
+  });
+});
+
+describe('rates are data, the function is pure and walled', () => {
+  it('a changed rate in the parameters changes the payslip (no rate in the code)', async () => {
+    const params = { ...params2026, 'payroll.cnss_capped': { ...params2026['payroll.cnss_capped'], employee_bp: 500 } };
+    expect((await compute(GOLDEN[1]!.inputs, params)).totals.cnss_employee_centimes).toBe(25000);
+    const smig = { ...params2026, 'payroll.smig': { hourly_centimes: 2000 } };
+    expect((await compute(GOLDEN[0]!.inputs, smig)).warnings).toEqual([{ code: 'below_smig', blocking: false }]);
+  });
+
+  it('lists the parameter rows it used (for params_snapshot)', async () => {
+    const r = await compute(GOLDEN[10]!.inputs);
+    expect(r.params_used).toEqual([
+      'payroll.amo', 'payroll.calculation_defaults', 'payroll.cnss_capped', 'payroll.declared_days_warning',
+      'payroll.deductible_contributions', 'payroll.family_allowances', 'payroll.family_reduction', 'payroll.ir_brackets',
+      'payroll.monthly_hours', 'payroll.overtime', 'payroll.professional_expenses', 'payroll.seniority', 'payroll.smig', 'payroll.tfp',
+    ]);
+    for (const code of r.params_used) expect(params2026[code], code).toBeDefined();
+  });
+
+  it('refuses a missing parameter, bad inputs and piece work', async () => {
+    const { ['payroll.cnss_capped']: _drop, ...noCnss } = params2026;
+    await expect(compute(GOLDEN[0]!.inputs, noCnss)).rejects.toThrow(/parameter_missing/);
+    const { ['payroll.calculation_defaults']: _d, ...noDefaults } = params2026;
+    await expect(compute(GOLDEN[0]!.inputs, noDefaults)).rejects.toThrow(/parameter_missing/);
+    await expect(compute(GOLDEN[0]!.inputs, withSettings({ line_rounding: 'banker' }))).rejects.toThrow(/parameter_invalid/);
+    await expect(compute(monthly(-1))).rejects.toThrow(/payroll_input_invalid/);
+    await expect(compute(monthly(100000.5))).rejects.toThrow(/payroll_input_invalid/);
+    await expect(compute({ pay_basis: 'mois', base_monthly_centimes: 1 })).rejects.toThrow(/payroll_input_invalid/);
+    await expect(compute({ period, pay_basis: 'tache' })).rejects.toThrow(/payroll_basis_unsupported/);
+    await expect(compute(monthly(1, { overtime_minutes: { sunday: 60 } }))).rejects.toThrow(/payroll_input_invalid/);
+    await expect(compute(monthly(1, { variables: [{ rubric: 'x', amount_centimes: 1 }] }))).rejects.toThrow(/payroll_input_invalid/);
+    await expect(compute(monthly(1, { seniority_start: '01/02/2020' }))).rejects.toThrow(/payroll_input_invalid/);
+  });
+
+  it('is IMMUTABLE and STRICT with a pinned search_path, deterministic, and not executable by app_user', async () => {
+    const rows = await t.asAdmin((q) => q<{ name: string; vol: string; strict: boolean; config: string[] | null; user_exec: boolean; owner: string }>(
+      `SELECT p.proname AS name, p.provolatile AS vol, p.proisstrict AS strict, p.proconfig AS config,
+              has_function_privilege('app_user', p.oid, 'EXECUTE') AS user_exec, pg_get_userbyid(p.proowner) AS owner
+         FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+        WHERE n.nspname = 'app' AND p.proname LIKE '\\_payroll\\_%' AND p.proname NOT IN ('_payroll_wall', '_payroll_ai_channel')
+        ORDER BY 1`));
+    expect(rows.map((r) => r.name)).toEqual(['_payroll_compute', '_payroll_in', '_payroll_ir_bareme', '_payroll_line',
+      '_payroll_param', '_payroll_param_num', '_payroll_round', '_payroll_setting', '_payroll_setting_num']);
+    for (const r of rows) {
+      expect(r.vol, r.name).toBe('i');
+      expect(r.user_exec, r.name).toBe(false);
+      expect(r.owner, r.name).toBe('app_owner');
+      expect(r.config, r.name).toEqual(['search_path=app, public, pg_temp']);
+    }
+    expect(rows.find((r) => r.name === '_payroll_compute')!.strict).toBe(true);
+    const [a, b] = [await compute(GOLDEN[7]!.inputs), await compute(GOLDEN[7]!.inputs)];
+    expect(a).toEqual(b);
+    await expect(t.asUser({ userId: company.userIds.owner, companyId: company.companyId }, (q) =>
+      q('SELECT app._payroll_compute($1::jsonb, $2::jsonb)', [JSON.stringify(GOLDEN[0]!.inputs), JSON.stringify(params2026)]),
+    )).rejects.toThrow(/permission denied/);
+  });
+
+  it('reads no table: its body names no relation', async () => {
+    const [row] = await t.asAdmin((q) => q<{ src: string }>(
+      `SELECT string_agg(prosrc, ' ') AS src FROM pg_proc WHERE proname LIKE '\\_payroll\\_%'
+          AND proname NOT IN ('_payroll_wall', '_payroll_ai_channel')`));
+    expect(row!.src).not.toMatch(/\b(public|legal_parameters|employees|companies|now|current_date|clock_timestamp|current_setting)\b/i);
+  });
+});
+
+describe('the golden workbook (docs/payroll/golden-payslips-2026.xlsx)', () => {
+  it('its parameter sheet holds the seeded 2026 values', () => {
+    for (const [label, value, path] of PARAM_ROWS) {
+      const [code, key] = [path.split('.').slice(0, 2).join('.'), path.split('.')[2]!];
+      const seeded = Number(params2026[code][key]);
+      const expected = key.endsWith('_bp') ? seeded / 10000 : key.endsWith('_centimes') ? seeded / 100 : seeded;
+      expect(value, label).toBe(expected);
+    }
+    BAREME.forEach(([upTo, rate, deduction], i) => {
+      const band = params2026['payroll.ir_brackets'].bands[i];
+      expect([upTo, rate, deduction]).toEqual([
+        band.up_to_centimes === null ? null : band.up_to_centimes / 100, band.rate_bp / 10000, band.deduction_centimes / 100]);
+    });
+    expect(SENIORITY).toEqual(params2026['payroll.seniority'].bands.map((b: Json) => [b.years, b.rate_bp / 10000]));
+    expect(BAREME_FIRST_ROW).toBeLessThan(SENIORITY_FIRST_ROW);
+  });
+
+  it('every computed cell is a live formula and reproduces the plan figures of G1–G12', () => {
+    const cells = workbookCells();
+    const keys: [string, keyof (typeof GOLDEN)[number]['expected']][] = [
+      ['gross', 'gross'], ['cnss', 'cnss'], ['amo', 'amo'], ['fraisPro', 'fraisPro'], ['netTaxable', 'netTaxable'], ['ir', 'ir'],
+      ['net', 'net'], ['netToPay', 'netToPay'], ['cnssEmployer', 'cnssEmployer'], ['familyAllowances', 'familyAllowances'],
+      ['amoEmployer', 'amoEmployer'], ['tfp', 'tfp'], ['employerTotal', 'employerTotal'],
+    ];
+    GOLDEN.forEach((g, i) => {
+      const c = caseColumn(i);
+      CASE_ROWS.forEach((row, j) => {
+        const cell = cells.get(`${CASES_SHEET}!${c}${j + 3}`);
+        if (row.input) expect(typeof cell, `${g.id} ${row.key}`).toBe('number');
+        else expect(cell, `${g.id} ${row.key}`).toHaveProperty('f');
+      });
+      for (const [rowKey, exp] of keys) {
+        const got = Math.round(evaluate(cells, CASES_SHEET, `${c}${caseRow(rowKey)}`) * 100);
+        expect(got, `${g.id} ${rowKey}`).toBe(g.expected[exp]);
+      }
+      expect(evaluate(cells, CASES_SHEET, `${c}${CHECK_ROWS.diffNet}`), g.id).toBe(0);
+      expect(evaluate(cells, CASES_SHEET, `${c}${CHECK_ROWS.diffEmployer}`), g.id).toBe(0);
+    });
+    expect(cells.get(`${PARAMS_SHEET}!B2`)).toBe(0.0448);
+  });
+
+  it('the committed file is the generated one (npx tsx scripts/payroll-golden.ts)', () => {
+    expect(readFileSync(WORKBOOK_PATH).equals(buildWorkbook())).toBe(true);
+  });
+});
