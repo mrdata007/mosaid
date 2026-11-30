@@ -5,9 +5,11 @@
 // Perdu (active reason + note), Restaurer, the "Devis N" smart button and tab (the ordered-quote hint never flips the
 // card by itself), Notes internes / Informations complémentaires, the chatter (recordType 'opportunity'). Buttons
 // follow the can* flags of opportunities.get and me.permissions; the server decides and its refusals are shown.
-import { crmLostReasonsList, crmStagesList, customersCreate, opportunitiesArchive, opportunitiesCreate, opportunitiesCreateQuote, opportunitiesGet, opportunitiesList, opportunitiesMarkLost, opportunitiesMarkWon, opportunitiesReopen, opportunitiesSetStage, opportunitiesUpdate, type OpOutput } from '@erp/contract';
+// G10: a refused value (invalid_input, e.g. a wrong e-mail) is said under its field (field-errors.ts); "Créer le
+// client" creates and links the customer and stays on the card (no quote made behind the person's back).
+import { crmLostReasonsList, crmStagesList, customersCreate, opportunitiesArchive, opportunitiesCreate, opportunitiesCreateQuote, opportunitiesGet, opportunitiesList, opportunitiesMarkLost, opportunitiesMarkWon, opportunitiesReopen, opportunitiesSetStage, opportunitiesUpdate, partnerPhoneProblem, type OpOutput } from '@erp/contract';
 import { useQueryClient } from '@tanstack/react-query';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import type { ApiClient } from '../../api/client';
 import { useApiClient, useOp } from '../../api/query';
@@ -22,6 +24,7 @@ import type { SearchDef } from '../../views/search/model';
 import { useToast } from '../../views/states/states';
 import { grants } from '../permissions';
 import { withCrmEvent } from './events';
+import { fieldErrorText, FieldRefusal, fieldRefusalText, fieldsOfRefusal, RefusedValues } from './field-errors';
 import { stageLabel, BASE, bpText, ck, moneyInput, NO_ID, oppButtons, orderedHint, parseBp, parseMoney, quotePath, SOURCES, type OppState } from './logic';
 import { customerSource, memberSource, Refusal, Row, useTagOptions } from './ui';
 
@@ -201,16 +204,43 @@ export function oppFields(d: OppDraft, r: Opportunity | null): Record<string, un
   return f;
 }
 
+/** The values of the CR-10 form the op refused, by record (G10): shown under their fields until changed. */
+export const OPP_REFUSED = new RefusedValues();
+const refusedKey = (r: Opportunity | null) => r?.id ?? 'new';
+
+/** The op's field -> the form's field (the draft key; same name for the plain text fields). */
+const OP_TO_DRAFT: Readonly<Record<string, keyof OppDraft>> = {
+  expectedRevenueCentimes: 'revenue',
+  probabilityBp: 'probability',
+  customerId: 'customer',
+  salespersonUserId: 'salesperson',
+  expectedClose: 'close',
+  tagIds: 'tags',
+};
+const draftKeyOf = (field: string): string => OP_TO_DRAFT[field] ?? field;
+
 export async function saveOpp(client: ApiClient, d: OppDraft, r: Opportunity | null): Promise<string> {
   const fields = oppFields(d, r);
-  if (!r) {
-    const { name: _n, ...rest } = fields;
-    const content = { name: d.name.trim(), ...rest };
-    const { id } = await withCrmEvent('crm.form.new', (clientEventId) => client.callOp(opportunitiesCreate, { clientEventId, stageId: null, ...(content as { name: string }) }));
+  const key = refusedKey(r);
+  try {
+    let id = r?.id ?? '';
+    if (!r) {
+      const { name: _n, ...rest } = fields;
+      const content = { name: d.name.trim(), ...rest };
+      id = (await withCrmEvent('crm.form.new', (clientEventId) => client.callOp(opportunitiesCreate, { clientEventId, stageId: null, ...(content as { name: string }) }))).id;
+    } else if (Object.keys(fields).length > 0) await client.callOp(opportunitiesUpdate, { opportunityId: r.id, fields });
+    OPP_REFUSED.clear(key);
     return id;
+  } catch (e) {
+    // invalid_input: which field, by the op's own schema on what was sent (the client and the server parse the same)
+    const bad = r
+      ? fieldsOfRefusal(e, opportunitiesUpdate.input, { opportunityId: r.id, fields }, ['fields'])
+      : fieldsOfRefusal(e, opportunitiesCreate.input, { clientEventId: NO_ID, stageId: null, ...fields, name: d.name.trim() });
+    if (bad.length === 0) throw e;
+    const keys = bad.map(draftKeyOf);
+    OPP_REFUSED.set(key, Object.fromEntries(keys.map((k) => [k, String(d[k as keyof OppDraft] ?? '')])));
+    throw new FieldRefusal(keys);
   }
-  if (Object.keys(fields).length > 0) await client.callOp(opportunitiesUpdate, { opportunityId: r.id, fields });
-  return r.id;
 }
 
 function usePriorityOptions(): Option[] {
@@ -281,7 +311,18 @@ function QuotesPanel({ rec }: { rec: Opportunity }) {
 }
 
 const readOnlyText = (id: string, labelKey: ReturnType<typeof ck>, get: (r: Opportunity | null) => string | null): OF => ({ id, labelKey, widget: 'char', get: (_d, r) => get(r) ?? '', readOnly: () => true });
-const char = (id: keyof OppDraft & string, key: string, o: Partial<OF> = {}): OF => ({ id, labelKey: ck(`fields.${key}`), widget: 'char', get: (d) => d[id], set: (d, v) => ({ ...d, [id]: String(v ?? '') }), ...o });
+const char = (id: keyof OppDraft & string, key: string, o: Partial<OF> = {}): OF => ({
+  id,
+  labelKey: ck(`fields.${key}`),
+  widget: 'char',
+  get: (d) => d[id],
+  set: (d, v) => ({ ...d, [id]: String(v ?? '') }),
+  // G10: the sentence of a refused value, while the field still holds it
+  useHint: (d, r) => (OPP_REFUSED.useRefused(refusedKey(r), id, String(d[id] ?? '')) ? fieldErrorText(id) : null),
+  ...o,
+});
+/** The label of a form field, for the top line of a refusal. */
+const fieldLabel = (field: string) => i18n.t(`fields.${field}` as 'fields.email', { ns: 'crm' });
 
 export const OPP_FORM: FormDef<Opportunity, OppDraft> = {
   key: 'crm.opportunity.form',
@@ -303,7 +344,8 @@ export const OPP_FORM: FormDef<Opportunity, OppDraft> = {
     return e;
   },
   save: saveOpp,
-  saveErrorKeys: { invalid_event: ck('errors.invalid_event'), not_found: ck('errors.not_found') },
+  saveErrorKeys: { invalid_event: ck('errors.invalid_event'), not_found: ck('errors.not_found'), invalid_input: ck('errors.invalid_input') },
+  saveErrorText: (e) => fieldRefusalText(e, fieldLabel),
   canEdit: (r) => r === null || r.canManage,
   status: (r) => r?.stageId ?? '',
   steps: [],
@@ -369,7 +411,7 @@ export const OPP_FORM: FormDef<Opportunity, OppDraft> = {
 // ---- dialogs ---------------------------------------------------------------------------------------------
 
 /** Runs one write of a dialog: busy guard, the refusal kept for the dialog, everything read again after. */
-function useWrite() {
+function useWrite(doneKey: ReturnType<typeof ck> = ck('done')) {
   const queryClient = useQueryClient();
   const toast = useToast();
   const label = useLabel();
@@ -384,7 +426,7 @@ function useWrite() {
     try {
       const out = await write();
       await queryClient.invalidateQueries();
-      toast.success(label(ck('done')));
+      toast.success(label(doneKey));
       onDone(out);
     } catch (e) {
       setError(e);
@@ -473,43 +515,37 @@ export function NewQuoteDialog({ rec, onClose }: { rec: Opportunity; onClose: ()
 }
 
 /**
- * Créer le client (no customer on the card): customers.create (its Checker check, as in Ventes), the link on the
- * card (opportunities.update customerId), then the draft quote and its form, as "Nouveau devis".
+ * Créer le client (no customer on the card): customers.create (its Checker check, as in Ventes) and the link on the
+ * card (opportunities.update customerId); then back on the card, the customer linked, a toast (G12, Ali 2026-11-30:
+ * no quote is made here; "Nouveau devis" is the next button). The phone follows the contract's partner rule.
  */
 export function CustomerDialog({ rec, onClose }: { rec: Opportunity; onClose: () => void }) {
   const label = useLabel();
   const client = useApiClient();
-  const navigate = useNavigate();
   const granted = usePermissions();
-  const w = useWrite();
+  const w = useWrite(ck('customer.linked'));
   const [name, setName] = useState(rec.partnerName || rec.contactName || rec.name);
   const [phone, setPhone] = useState(rec.phone);
   const [city, setCity] = useState(rec.city);
   const [isCompany, setIsCompany] = useState(rec.partnerName !== '');
   const [missing, setMissing] = useState(false);
+  const [badPhone, setBadPhone] = useState(false);
+  const phoneError = useId();
   // the customer made by an earlier try (a failure after it must not make a second one)
   const made = useRef<string | null>(null);
-  const canQuote = rec.canCreateQuote && grants(granted, ['sales.manage']);
   // customers.create needs partners.edit: without it the dialog says so (the server would refuse)
   const canCreate = grants(granted, ['partners.edit']);
   const submit = () => {
     if (!canCreate) return;
-    if (!name.trim()) {
-      setMissing(true);
-      return;
-    }
-    void w.run(
-      async () => {
-        if (!made.current) made.current = (await client.callOp(customersCreate, { name: name.trim(), legal: { phone: phone.trim() || null, city: city.trim() || null, isCompany } })).id;
-        await client.callOp(opportunitiesUpdate, { opportunityId: rec.id, fields: { customerId: made.current } });
-        if (!canQuote) return null;
-        return (await withCrmEvent(`crm.quote:${rec.id}`, (clientEventId) => client.callOp(opportunitiesCreateQuote, { clientEventId, opportunityId: rec.id }))).id;
-      },
-      (quoteId) => {
-        onClose();
-        if (quoteId) void navigate(quotePath(quoteId));
-      },
-    );
+    const noName = !name.trim();
+    const wrongPhone = partnerPhoneProblem(phone) !== null;
+    setMissing(noName);
+    setBadPhone(wrongPhone);
+    if (noName || wrongPhone) return;
+    void w.run(async () => {
+      if (!made.current) made.current = (await client.callOp(customersCreate, { name: name.trim(), legal: { phone: phone.trim() || null, city: city.trim() || null, isCompany } })).id;
+      await client.callOp(opportunitiesUpdate, { opportunityId: rec.id, fields: { customerId: made.current } });
+    }, onClose);
   };
   return (
     <Dialog
@@ -522,7 +558,18 @@ export function CustomerDialog({ rec, onClose }: { rec: Opportunity; onClose: ()
     >
       <p className="o-crm-muted">{label(ck(canCreate ? 'customer.body' : 'customer.noRight'))}</p>
       <Row labelKey={ck('customer.name')}>{(id) => <input id={id} className="o-field__input" value={name} aria-invalid={missing || undefined} onChange={(e) => (setName(e.target.value), setMissing(false))} />}</Row>
-      <Row labelKey={ck('customer.phone')}>{(id) => <input id={id} className="o-field__input" value={phone} onChange={(e) => setPhone(e.target.value)} />}</Row>
+      <Row labelKey={ck('customer.phone')}>
+        {(id) => (
+          <>
+            <input id={id} type="tel" dir="ltr" className="o-field__input" value={phone} aria-invalid={badPhone || undefined} aria-describedby={badPhone ? phoneError : undefined} onChange={(e) => (setPhone(e.target.value), setBadPhone(false))} />
+            {badPhone && (
+              <p id={phoneError} className="o-field__error" role="alert">
+                {label(ck('fieldErrors.phone'))}
+              </p>
+            )}
+          </>
+        )}
+      </Row>
       <Row labelKey={ck('customer.city')}>{(id) => <input id={id} className="o-field__input" value={city} onChange={(e) => setCity(e.target.value)} />}</Row>
       <Row labelKey={ck('customer.isCompany')}>{(id) => <input id={id} type="checkbox" className="o-check" checked={isCompany} onChange={(e) => setIsCompany(e.target.checked)} />}</Row>
       {missing && (

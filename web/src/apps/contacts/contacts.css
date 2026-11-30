@@ -1,0 +1,4 @@
+/* Contacts (G10): the line under Téléphone only ever says the typed number is refused (form.ts): in red. */
+.o-form-view:is([data-form="ventes.clients.form"], [data-form="compta.fournisseurs.form"]) .o-field[data-field="phone"] .o-field__hint {
+  color: var(--o-color-danger);
+}

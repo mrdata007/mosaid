@@ -183,6 +183,24 @@ describe('vendor bills screens', () => {
     expect(calls('bills.request_check')).toHaveLength(1);
   });
 
+  // G10 (Ali's live test 2026-11-30): a bill without its invoice date went to the Checker and was approved, then
+  // was blocked only at posting. Now the date field says it is needed and the request is refused in words.
+  it('no invoice date: the date field says it is needed; Demander la vérification is refused in words, no check', async () => {
+    const { user, calls } = renderAt(`/a/comptabilite/factures-fournisseurs/${FORM_BILLS.sansPiece}`);
+    const date = await screen.findByRole('textbox', { name: 'Date de facturation' });
+    const field = date.closest('.o-field') as HTMLElement;
+    expect(within(field).queryByText('Obligatoire pour demander la vérification et pour confirmer.')).toBeNull();
+    await user.clear(date);
+    await user.tab();
+    expect(within(field).getByText('Obligatoire pour demander la vérification et pour confirmer.')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Demander la vérification' }));
+    expect(await screen.findByText('La date de la facture manque (ou elle est dans le futur) : saisissez-la avant de demander la vérification ou de confirmer.')).toBeInTheDocument();
+    expect((calls('bills.update')[0]!.input as { header: { invoiceDate?: string | null } }).header.invoiceDate).toBeNull();
+    expect(calls('bills.request_check')).toHaveLength(1);
+    expect(screen.queryByText(/en attente du Vérificateur/)).toBeNull();
+    expect(screen.queryByText('Une erreur est survenue. Réessayez.')).toBeNull();
+  });
+
   it('the owner\'s own approval is shown; Confirmer then confirms (PIN op, one event id)', async () => {
     const { user, calls } = renderAt(`/a/comptabilite/factures-fournisseurs/${FORM_BILLS.selfApproved}`);
     expect(await screen.findByText('Auto-approuvé · sans pièce scannée (Samir Démo).')).toBeInTheDocument();

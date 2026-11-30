@@ -5,9 +5,12 @@ import { defineOp } from '../op.js';
 import { GroupKey, Id, IdAnswer, listPage, listQuery, Name, Ok, PhotoPath, Timestamp } from './common.js';
 import { ActivityState, IsoDate } from './sales.js';
 import { legalIdSchema, RC_CITY_MAX } from '../legal-ids.js';
+import { PartnerPhone } from '../partner-phone.js';
 
 // The legal-id rules (ICE / IF / RC / patente) and the import's header synonyms, exported with the partners.
 export * from '../legal-ids.js';
+// The partner phone rule (G10): digits and separators, 8 to 15 digits; refused text never reaches the database.
+export * from '../partner-phone.js';
 
 /**
  * The photo column of a partner made without a picture (the column stays NOT NULL). One place for
@@ -34,7 +37,7 @@ export const PartnerLegal = z.strictObject({
   professionalTax: legalIdSchema('professionalTax').nullable().optional(),
   address: z.string().trim().min(1).max(300).nullable().optional(),
   city: z.string().trim().min(1).max(100).nullable().optional(),
-  phone: z.string().trim().min(1).max(40).nullable().optional(),
+  phone: PartnerPhone.nullable().optional(),
   isCompany: z.boolean().optional(),
   paymentTermsDays: z.number().int().min(0).max(3650).nullable().optional(),
 });

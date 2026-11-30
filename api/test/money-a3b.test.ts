@@ -220,7 +220,7 @@ describe('suppliers.get / create / update', () => {
     expect(await data('suppliers.get', tok(L, 'achats'), { supplierId: randomUUID() })).toBeNull();
     await data('suppliers.create', tok(L, 'ventes'), { name: 'ICE 1', legal: { ice: '000000000000077' } });
     expect(await op('suppliers.create', tok(L, 'ventes'), { name: 'ICE 2', legal: { ice: '000000000000077' } })).toEqual({ status: 409, body: { code: 'duplicate_partner' } });
-    expect((await op('suppliers.update', tok(B, 'ventes'), { supplierId: L.p.supplier, fields: { phone: '1' } })).status).toBe(404);
+    expect((await op('suppliers.update', tok(B, 'ventes'), { supplierId: L.p.supplier, fields: { phone: '0612345678' } })).status).toBe(404);
   });
 });
 

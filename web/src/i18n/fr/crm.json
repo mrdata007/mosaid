@@ -148,7 +148,8 @@
     "city": "Ville",
     "isCompany": "Société",
     "submit": "Créer et relier",
-    "noRight": "Créer un client demande le droit de modifier les contacts."
+    "noRight": "Créer un client demande le droit de modifier les contacts.",
+    "linked": "Client créé et relié à l'opportunité."
   },
   "quote": {
     "title": "Devis",
@@ -236,5 +237,11 @@
     "invalid_event": "Cet envoi a déjà été reçu avec un autre contenu : rechargez la page et vérifiez.",
     "invalid_input": "Une valeur n'est pas acceptée.",
     "other": "Une erreur est survenue. Réessayez."
+  },
+  "fieldErrors": {
+    "email": "Adresse e-mail invalide (ex. nom@societe.ma).",
+    "phone": "Téléphone invalide : des chiffres, espaces et un + au début, 8 à 15 chiffres (ex. 06 12 34 56 78).",
+    "other": "Valeur refusée : corrigez ce champ.",
+    "summary": "Corrigez le champ signalé : {{fields}}."
   }
 }

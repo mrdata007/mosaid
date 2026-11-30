@@ -178,6 +178,24 @@ describe('the Checker gate', () => {
     await confirm(withFile);
   });
 
+  // G10 (2026-11-30): no invoice date (or a future one) -> refused at "Demander la vérification" with the posting rule's
+  // code, before any check is opened; with the date typed in, it goes to the Checker as before.
+  it('no invoice date or a future one -> invalid_date at request, no check opened; posting refuses it as before', async () => {
+    const id = await propose(c.as('achats'), randomUUID(), null, { ...header('G-nodate'), invoice_date: null }, lines());
+    await expect(requestCheck(id)).rejects.toThrow('invalid_date');
+    await expect(confirm(id)).rejects.toThrow(/invalid_date|check_required/);
+    const checks = () => t.asAdmin((q) => q("SELECT id FROM text_checks WHERE subject_type = 'supplier_invoice' AND subject_id = $1", [id]));
+    expect(await checks()).toEqual([]);
+    const later = new Date(Date.now() + 40 * 86_400_000).toISOString().slice(0, 10);
+    await t.asUser(c.as('achats'), (q) => q('SELECT app.update_supplier_invoice($1, $2::jsonb, NULL)', [id, JSON.stringify({ invoice_date: later })]));
+    await expect(requestCheck(id)).rejects.toThrow('invalid_date');
+    expect(await checks()).toEqual([]);
+    await t.asUser(c.as('achats'), (q) => q('SELECT app.update_supplier_invoice($1, $2::jsonb, NULL)', [id, JSON.stringify({ invoice_date: '2025-05-02' })]));
+    await decide(await requestCheck(id), true);
+    await confirm(id);
+    expect((await bill(id)).status).toBe('confirmed');
+  });
+
   it('roles and companies: magasin (purchases.draft only) cannot ask; another company -> not_found; a confirmed bill -> already_decided', async () => {
     const id = await propose(c.as('magasin'), randomUUID(), null, header('G-6'), lines());
     await expect(requestCheck(id, c.as('magasin'))).rejects.toThrow('forbidden_role');
