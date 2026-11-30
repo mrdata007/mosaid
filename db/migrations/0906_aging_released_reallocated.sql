@@ -19,13 +19,20 @@
 -- bounces / cancellations (the payment status that day already rules); today's figures (released_on <= today).
 --
 -- Restated verbatim from 0328_locked_payment_settlement.sql (the highest definition of both; their helpers are
--- not redefined later); the ONLY change is the `rel` CTE and one NOT EXISTS per function, marked "0906":
+-- not redefined later); the ONLY change is the `rel` and `held` CTEs and one `a.id NOT IN held` per function,
+-- marked "0906":
 --   app._document_open_rows(text, uuid[], date)  (0328:731) -> app.document_open, invoices / bills lists,
 --                                                 app._credit_rows (customers.exposure, at today: unchanged),
 --                                                 supplier due plans (0167)
 --   app._aging(text, date)                        (0328:800) -> app.receivables_aging / app.payables_aging
 -- app._document_open (current open amount: live allocations only) and app.customer_statement (open PR #173) are
 -- not touched: neither dates allocations.
+--
+-- Bodies are not checked at CREATE time (this file's transaction only): the CGI upgrade tests (cgi-arf-history,
+-- cgnc-chart, ras-checkpoint-upgrade, cgi-no-rewrite) apply every file >= 0400 BEFORE 0328, which adds
+-- payment_allocations.fiscal_evidence, and 0328 then restates both functions. Applied in order (every real
+-- database) both bodies are valid; app.receivables_aging / app.document_open still plan them at the first call.
+SET LOCAL check_function_bodies = off;
 
 CREATE OR REPLACE FUNCTION app._document_open_rows(p_direction text, p_ids uuid[], p_as_of date)
   RETURNS TABLE (document_id uuid, partner_id uuid, due_date date, total_centimes bigint, credited_centimes bigint,
@@ -58,10 +65,9 @@ CREATE OR REPLACE FUNCTION app._document_open_rows(p_direction text, p_ids uuid[
          AND s.corrects_id IS NOT NULL AND s.invoice_date <= p_as_of
        GROUP BY 1
     ),
-    -- 0906 (#127): allocations still live on p_as_of (released later) whose payment and document were dated. An
-    -- allocation made after one of them was released, on the same payment or the same document, waits for its release day.
+    -- 0906 (#127): allocations released AFTER p_as_of (so still live that day) whose payment and document were dated...
     rel AS MATERIALIZED (
-      SELECT b.id, b.payment_id, coalesce(b.invoice_id, b.supplier_invoice_id) AS doc, b.released_at
+      SELECT b.company_id, b.id, b.payment_id, coalesce(b.invoice_id, b.supplier_invoice_id) AS doc, b.released_at
         FROM public.payment_allocations b
         CROSS JOIN co
         JOIN public.payments q ON q.company_id = b.company_id AND q.id = b.payment_id
@@ -70,6 +76,18 @@ CREATE OR REPLACE FUNCTION app._document_open_rows(p_direction text, p_ids uuid[
        WHERE b.company_id = co.id AND b.direction = p_direction AND b.released_on > p_as_of
          AND q.paid_on <= p_as_of AND coalesce(i.invoice_date, s.invoice_date) <= p_as_of
     ),
+    -- ...and the allocations made after one of them was released, on the same payment or the same document: they wait
+    -- for its release day (the money or the document was still taken that day).
+    held AS MATERIALIZED (
+      SELECT a.id FROM rel r JOIN public.payment_allocations a ON a.company_id = r.company_id AND a.payment_id = r.payment_id
+       WHERE a.id <> r.id AND a.created_at >= r.released_at
+      UNION
+      SELECT a.id FROM rel r JOIN public.payment_allocations a ON a.company_id = r.company_id AND a.invoice_id = r.doc
+       WHERE a.id <> r.id AND a.created_at >= r.released_at
+      UNION
+      SELECT a.id FROM rel r JOIN public.payment_allocations a ON a.company_id = r.company_id AND a.supplier_invoice_id = r.doc
+       WHERE a.id <> r.id AND a.created_at >= r.released_at
+    ),
     -- Allocations live on p_as_of, on the documents above only.
     al AS MATERIALIZED (
       SELECT d.id AS doc, a.payment_id, coalesce((a.fiscal_evidence->>'gross')::bigint,a.amount_centimes) AS amount_centimes, a.amount_centimes AS net
@@ -77,10 +95,7 @@ CREATE OR REPLACE FUNCTION app._document_open_rows(p_direction text, p_ids uuid[
         CROSS JOIN co
         JOIN docs d ON d.id = coalesce(a.invoice_id, a.supplier_invoice_id)
        WHERE a.company_id = co.id AND (a.released_at IS NULL OR a.released_on > p_as_of)
-         -- 0906 (#127)
-         AND NOT EXISTS (SELECT 1 FROM rel r
-                          WHERE r.id <> a.id AND r.released_at <= a.created_at
-                            AND (r.payment_id = a.payment_id OR r.doc = d.id))
+         AND a.id NOT IN (SELECT h.id FROM held h)  -- 0906 (#127)
     ),
     -- The status of each of those payments on p_as_of: its latest history row that day.
     st AS (
@@ -156,10 +171,9 @@ CREATE OR REPLACE FUNCTION app._aging(p_direction text, p_as_of date)
        WHERE p.company_id = co.id AND p.direction = p_direction AND p.paid_on <= p_as_of
          AND h.status NOT IN ('bounced', 'cancelled')
     ),
-    -- 0906 (#127): allocations still live on p_as_of (released later) whose payment and document were dated. An
-    -- allocation made after one of them was released, on the same payment or the same document, waits for its release day.
+    -- 0906 (#127): allocations released AFTER p_as_of (so still live that day) whose payment and document were dated...
     rel AS MATERIALIZED (
-      SELECT b.id, b.payment_id, coalesce(b.invoice_id, b.supplier_invoice_id) AS doc, b.released_at
+      SELECT b.company_id, b.id, b.payment_id, coalesce(b.invoice_id, b.supplier_invoice_id) AS doc, b.released_at
         FROM public.payment_allocations b
         CROSS JOIN co
         JOIN public.payments q ON q.company_id = b.company_id AND q.id = b.payment_id
@@ -168,6 +182,18 @@ CREATE OR REPLACE FUNCTION app._aging(p_direction text, p_as_of date)
        WHERE b.company_id = co.id AND b.direction = p_direction AND b.released_on > p_as_of
          AND q.paid_on <= p_as_of AND coalesce(i.invoice_date, s.invoice_date) <= p_as_of
     ),
+    -- ...and the allocations made after one of them was released, on the same payment or the same document: they wait
+    -- for its release day (the money or the document was still taken that day).
+    held AS MATERIALIZED (
+      SELECT a.id FROM rel r JOIN public.payment_allocations a ON a.company_id = r.company_id AND a.payment_id = r.payment_id
+       WHERE a.id <> r.id AND a.created_at >= r.released_at
+      UNION
+      SELECT a.id FROM rel r JOIN public.payment_allocations a ON a.company_id = r.company_id AND a.invoice_id = r.doc
+       WHERE a.id <> r.id AND a.created_at >= r.released_at
+      UNION
+      SELECT a.id FROM rel r JOIN public.payment_allocations a ON a.company_id = r.company_id AND a.supplier_invoice_id = r.doc
+       WHERE a.id <> r.id AND a.created_at >= r.released_at
+    ),
     -- Allocations live that day, on a document already dated (fix 1: from max(payment, document date)).
     allocs AS (
       SELECT d.id AS doc, a.payment_id, a.amount_centimes, coalesce((a.fiscal_evidence->>'gross')::bigint,a.amount_centimes) AS gross, p.status, p.partner
@@ -175,10 +201,7 @@ CREATE OR REPLACE FUNCTION app._aging(p_direction text, p_as_of date)
         JOIN pays p ON p.id = a.payment_id
         JOIN docs d ON d.id = coalesce(a.invoice_id, a.supplier_invoice_id)
        WHERE (a.released_at IS NULL OR a.released_on > p_as_of)
-         -- 0906 (#127)
-         AND NOT EXISTS (SELECT 1 FROM rel r
-                          WHERE r.id <> a.id AND r.released_at <= a.created_at
-                            AND (r.payment_id = a.payment_id OR r.doc = d.id))
+         AND a.id NOT IN (SELECT h.id FROM held h)  -- 0906 (#127)
     ),
     open_docs AS (
       SELECT d.partner, d.due,
