@@ -111,8 +111,21 @@ describe('Paramètres généraux › Pack construction', () => {
     const box = await screen.findByRole('checkbox', { name: 'Pack construction' });
     expect(box).toBeChecked();
     expect(box).toBeDisabled();
+    expect(screen.queryByRole('checkbox', { name: 'Activer la paie' })).not.toBeInTheDocument();
     expect(screen.getByText(/Seul le propriétaire peut changer ce réglage/)).toBeInTheDocument();
   });
+});
+
+it('lets the owner turn payroll on and off without requesting a PIN', async () => {
+  const { user, calls } = renderAt('/a/parametres/general');
+  const payroll = await screen.findByRole('checkbox', { name: 'Activer la paie' });
+  expect(payroll).not.toBeChecked();
+  expect(payroll).toHaveAccessibleDescription(/un seul salarié/);
+  await user.click(payroll);
+  await waitFor(() => expect(payroll).toBeChecked());
+  await user.click(payroll);
+  await waitFor(() => expect(payroll).not.toBeChecked());
+  expect(calls('company.set_payroll_enabled').map((c) => c.input)).toEqual([{ on: true }, { on: false }]);
 });
 
 describe('Rôles', () => {

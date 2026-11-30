@@ -10,6 +10,7 @@
 // is never logged or put in an error. No retry (a retried call could be billed twice and counted once).
 // Google documents no EU-only processing for this endpoint.
 import { MODEL_DOCUMENT_MIMES, ModelCallError, NO_USAGE, type ModelAnswer, type ModelClient, type ModelRequest, type ModelUsage } from './client.js';
+import { aiChannel } from './channel.js';
 
 export const GEMINI_URL = 'https://generativelanguage.googleapis.com/v1beta/interactions';
 
@@ -52,7 +53,7 @@ export function buildGeminiBody(req: ModelRequest): Record<string, unknown> {
 
 export function geminiModelClient(fetchFn: GeminiFetch, apiKey: string): ModelClient {
   return {
-    async complete(req: ModelRequest, signal: AbortSignal): Promise<ModelAnswer> {
+    complete: aiChannel(async (req: ModelRequest, signal: AbortSignal): Promise<ModelAnswer> => {
       // Only the document types the interface allows: refused before any call, nothing billed.
       if (req.documents.some((d) => !MODEL_DOCUMENT_MIMES.includes(d.mime))) throw new ModelCallError('model_error', NO_USAGE);
       let res: Awaited<ReturnType<GeminiFetch>>;
@@ -98,7 +99,7 @@ export function geminiModelClient(fetchFn: GeminiFetch, apiKey: string): ModelCl
         model: typeof data.model === 'string' ? data.model : req.model,
         usage,
       };
-    },
+    }),
   };
 }
 

@@ -13,10 +13,12 @@
 // it, and every step of a batch passes the same per-op checks (checkCaller, plan / pack gates) as a
 // single runOp would. Do not copy any of it.
 import type { DbConn, DbPool } from './db.js';
+import { isAiChannel } from './ai/channel.js';
 import {
   CHECK_BY_ID_OPS,
   CONSTRUCTION_PACK_CHECK_SUBJECTS,
   isConstructionPackCall,
+  isPayrollOp,
   isPlanReadOp,
   MARCHES_CHECK_SUBJECTS,
   PLAN_BLOCKED_ALLOW,
@@ -113,19 +115,26 @@ export interface ExecDeps {
   sessions: SessionResolver;
   now: () => Date;
   filesMasterKey?: MasterKey | null;
+  /** Server-only provenance for a model-backed route, including tools using a personal login. */
+  aiChannel?: boolean;
 }
 
 /**
  * One transaction on one connection; rolls back on any error and never leaks the role. `commit: false`
  * ends a successful run with ROLLBACK too (the import's dry run: the same work, nothing kept).
  */
-export async function inTransaction<T>(pool: DbPool, fn: (conn: DbConn) => Promise<T>, opts: { commit?: boolean } = {}): Promise<T> {
+export async function inTransaction<T>(
+  pool: DbPool,
+  fn: (conn: DbConn) => Promise<T>,
+  opts: { commit?: boolean; aiChannel?: boolean; keepStatementTimeout?: boolean } = {},
+): Promise<T> {
   const conn = await pool.connect();
   let broken = false;
   try {
     await conn.query('BEGIN');
     try {
-      await conn.query(`SET LOCAL statement_timeout = '15s'`);
+      if (!opts.keepStatementTimeout) await conn.query(`SET LOCAL statement_timeout = '15s'`);
+      if (opts.aiChannel || isAiChannel()) await conn.query("SET LOCAL app.ai_channel = '1'");
       const out = await fn(conn);
       await conn.query(opts.commit === false ? 'ROLLBACK' : 'COMMIT');
       return out;
@@ -140,6 +149,11 @@ export async function inTransaction<T>(pool: DbPool, fn: (conn: DbConn) => Promi
   } finally {
     conn.release(broken);
   }
+}
+
+/** Background readers and connector bookkeeping use the same transaction-local marker as model tools. */
+export function inAiTransaction<T>(pool: DbPool, fn: (conn: DbConn) => Promise<T>): Promise<T> {
+  return inTransaction(pool, fn, { aiChannel: true });
 }
 
 export async function setUserContext(conn: DbConn, s: Session): Promise<void> {
@@ -304,8 +318,9 @@ export async function verifyOpAccess(deps: ExecDeps, entry: RegistryEntry, token
     if (entry.op.name === 'onboarding.welcome_once' && !session.customerSessionHash) throw new ApiError(403, 'forbidden_role');
     if (session.isShop && !entry.op.shop) throw new ApiError(403, 'forbidden_role');
     await setUserContext(conn, session);
+    if (isPayrollOp(entry.op.name)) await conn.query('SELECT app.require_payroll_enabled()');
     if (!(await checkGuard(conn, entry.guard))) throw new ApiError(403, 'forbidden_role');
-  });
+  }, { aiChannel: deps.aiChannel });
 }
 
 /**
@@ -325,12 +340,20 @@ export async function enterAsCaller(
   const session = await deps.sessions(conn, token);
   if (!session) throw new ApiError(401, 'no_session');
   if (batch && planOnboardingWriteAllowed(op.name)) throw new ApiError(403, 'forbidden_role');
-  checkCaller(session, op, deps.now());
+  const payroll = isPayrollOp(op.name);
+  const now = deps.now();
+  if (!payroll) checkCaller(session, op, now);
   // Sliding PIN window: still under the resolver's role (app_auth); rolled back with a failed op.
   // Accepted (PIN review 2026-11-21): a step-up op that SUCCEEDS renews the window even when it changed
   // nothing (a replay of the same clientEventId, a value set to what it already was).
-  if (op.stepUp && !ACCOUNT_STEP_UP_OPS.has(op.name) && session.renewStepUp) await session.renewStepUp(conn);
+  // Payroll checks the PIN after its privacy wall, so renewal here requires a still-fresh business PIN.
+  if (op.stepUp && !ACCOUNT_STEP_UP_OPS.has(op.name) && session.renewStepUp && stepUpFresh(session, now)) await session.renewStepUp(conn);
   await setUserContext(conn, session);
+  if (payroll) {
+    // An inactive module or AI channel is refused even when the caller's PIN has expired.
+    await conn.query('SELECT app.require_payroll_enabled()');
+    checkCaller(session, op, now);
+  }
   const access = await applyPlanGate(conn, op.name, opts, input);
   await applyPackGate(conn, op.name, input);
   const lockedRead = (await applyPlanModuleGate(conn, op.name, input)) === 'read';
@@ -388,7 +411,7 @@ export async function runOp(deps: ExecDeps, entry: RegistryEntry, token: string,
     rows = await inTransaction(deps.pool, async (conn) => {
       const { session, access, lockedRead } = await enterAsCaller(conn, deps, token, entry.op, input, opts);
       return runStatement(() => opStatement(deps, conn, session, entry, input), access, lockedRead);
-    });
+    }, { aiChannel: deps.aiChannel });
   } catch (err) {
     // query_canceled by the 15 s cut: the activation of a big company (or its dry run) is meant for the server's
     // command line, which has no time limit (api/src/cli/ledger-activate.ts). Nothing was recorded.
@@ -501,6 +524,7 @@ export async function runBatch<T>(
           if (runOptions.exportPage && (batch.name !== EXPORT_BATCH || !EXPORT_PAGED_OPS.has(entry.op.name))) {
             throw new Error(`export_page_refused:${entry.op.name}`);
           }
+          if (isPayrollOp(entry.op.name)) await conn.query('SELECT app.require_payroll_enabled()');
           const parsed = entry.op.input.safeParse(input);
           if (!parsed.success) throw new ApiError(400, 'invalid_input');
           checkCaller(session, entry.op, deps.now());
@@ -554,6 +578,6 @@ export async function runBatch<T>(
       };
       return fn(tx);
     },
-    { commit: opts.commit },
+    { commit: opts.commit, aiChannel: deps.aiChannel },
   );
 }

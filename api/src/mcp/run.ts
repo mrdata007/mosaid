@@ -3,6 +3,7 @@
 // registry ops through runOp. `ops` is the tool's allow-list (an op outside it throws before any
 // database work); the union of every tool's list is TOOL_OPS in tools.ts (pinned by a test).
 import type { AuthInfo, CallToolResult } from '@modelcontextprotocol/server';
+import { isPayrollOp } from '@erp/contract';
 import type { McpConfig } from '../config.js';
 import type { DbPool } from '../db.js';
 import { ApiError, mapDbError } from '../errors.js';
@@ -71,11 +72,11 @@ export async function runReadTool(
   const sessions = deps.host ? deps.host.sessions({ readOnly: true }) : connectorSessions(deps.mcp, { readOnly: true });
   const call: OpCall = async (name, input) => {
     const entry = deps.registry.get(name);
-    if (!ops.includes(name) || !entry || entry.op.stepUp) throw new Error('op_not_mapped');
+    if (isPayrollOp(name) || !ops.includes(name) || !entry || entry.op.stepUp) throw new Error('op_not_mapped');
     const parsed = entry.op.input.safeParse(input);
     if (!parsed.success) throw new ApiError(400, 'invalid_input');
     used.push(name);
-    return runOp({ pool: deps.pool, sessions, now: deps.now }, entry, token, parsed.data);
+    return runOp({ pool: deps.pool, sessions, now: deps.now, aiChannel: true }, entry, token, parsed.data);
   };
 
   let result: CallToolResult;
@@ -249,11 +250,11 @@ export async function runDraftTool(
   const sessions = draftSessions(deps.mcp);
   const call: OpCall = async (name, input) => {
     const entry = deps.registry.get(name);
-    if (!ops.includes(name) || !entry || entry.op.stepUp) throw new Error('op_not_mapped');
+    if (isPayrollOp(name) || !ops.includes(name) || !entry || entry.op.stepUp) throw new Error('op_not_mapped');
     const parsed = entry.op.input.safeParse(input);
     if (!parsed.success) throw new ApiError(400, 'invalid_input');
     used.push(name);
-    return runOp({ pool: deps.pool, sessions, now: deps.now }, entry, token, parsed.data);
+    return runOp({ pool: deps.pool, sessions, now: deps.now, aiChannel: true }, entry, token, parsed.data);
   };
 
   let result: CallToolResult;

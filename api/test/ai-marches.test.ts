@@ -14,6 +14,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { isAiChannel } from '../src/ai/channel.js';
 import { seedCompany, type Role, type SeededCompany } from '../../db/src/seed.js';
 import { createTestDb, type TestDb } from '../../db/src/testing.js';
 import { loadPacksFor, packVersionString } from '../../knowledge/src/load.js';
@@ -41,6 +42,7 @@ const seen: ModelRequest[] = [];
 const answers: (ModelAnswer | ModelCallError)[] = [];
 const fake: ModelClient = {
   async complete(req) {
+    expect(isAiChannel()).toBe(true);
     seen.push(req);
     const a = answers.shift();
     if (!a) throw new Error('no fake answer queued');

@@ -1,4 +1,4 @@
-// Append a reviewed legal figure as the migration login (DATABASE_ADMIN_URL).
+// Append a dated legal figure, or record its accountant sign-off, as the migration login.
 import { pathToFileURL } from 'node:url';
 import type { Db } from '../../../db/src/db.js';
 import { openAdminDb, requireEnv } from './pg-db.js';
@@ -21,6 +21,14 @@ interface SetLegalParameterArgs {
   verifiedDoc: string | null;
 }
 
+interface VerifyLegalParameterArgs {
+  code: string;
+  validFrom: string;
+  verifiedBy: string;
+  verifiedAt: string;
+  verifiedDoc: string;
+}
+
 function isDate(value: string): boolean {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value) || value.startsWith('0000')) return false;
   const parsed = new Date(value);
@@ -32,17 +40,21 @@ function isTimestamp(value: string): boolean {
     && isDate(value.slice(0, 10)) && Number.isFinite(Date.parse(value));
 }
 
-export function parseSetLegalParameterArgs(argv: readonly string[]): SetLegalParameterArgs {
+function readFlags(argv: readonly string[], allowed: readonly Flag[]): Map<Flag, string> {
   const options = new Map<Flag, string>();
   for (let index = 0; index < argv.length; index += 2) {
     const flag = argv[index] as Flag;
     const value = argv[index + 1];
-    if (!FLAGS.includes(flag) || options.has(flag) || !value?.trim() || FLAGS.includes(value as Flag)) {
+    if (!allowed.includes(flag) || options.has(flag) || !value?.trim() || FLAGS.includes(value as Flag)) {
       throw new Error('invalid_input');
     }
     options.set(flag, value);
   }
+  return options;
+}
 
+export function parseSetLegalParameterArgs(argv: readonly string[]): SetLegalParameterArgs {
+  const options = readFlags(argv, FLAGS);
   const code = options.get('--code');
   const validFrom = options.get('--valid-from');
   const validTo = options.get('--valid-to') ?? null;
@@ -71,6 +83,18 @@ export function parseSetLegalParameterArgs(argv: readonly string[]): SetLegalPar
   return { code, validFrom, validTo, valueJson, sourceUrl, sourceDate, verifiedBy, verifiedAt, verifiedDoc };
 }
 
+export function parseVerifyLegalParameterArgs(argv: readonly string[]): VerifyLegalParameterArgs {
+  const options = readFlags(argv, ['--code', '--valid-from', '--verified-by', '--verified-at', '--verified-doc']);
+  const code = options.get('--code');
+  const validFrom = options.get('--valid-from');
+  const verifiedBy = options.get('--verified-by');
+  const verifiedAt = options.get('--verified-at');
+  const verifiedDoc = options.get('--verified-doc');
+  if (!code || code !== code.trim() || !validFrom || !isDate(validFrom) || !verifiedBy || !verifiedDoc
+      || !verifiedAt || !isTimestamp(verifiedAt)) throw new Error('invalid_input');
+  return { code, validFrom, verifiedBy, verifiedAt, verifiedDoc };
+}
+
 export async function setLegalParameter(db: Db, a: SetLegalParameterArgs): Promise<void> {
   try {
     await db.query('SELECT app.admin_set_legal_parameter($1, $2, $3, $4, $5, $6, $7, $8, $9)', [
@@ -85,15 +109,26 @@ export async function setLegalParameter(db: Db, a: SetLegalParameterArgs): Promi
   }
 }
 
+export async function verifyLegalParameter(db: Db, a: VerifyLegalParameterArgs): Promise<void> {
+  await db.query('SELECT app.admin_verify_legal_parameter($1, $2, $3, $4, $5)', [
+    a.code, a.validFrom, a.verifiedBy, a.verifiedAt, a.verifiedDoc,
+  ]);
+}
+
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  let args: SetLegalParameterArgs;
+  const argv = process.argv.slice(2);
+  let command: { kind: 'verify'; args: VerifyLegalParameterArgs } | { kind: 'insert'; args: SetLegalParameterArgs };
   try {
-    args = parseSetLegalParameterArgs(process.argv.slice(2));
+    command = argv[0] === '--verify'
+      ? { kind: 'verify', args: parseVerifyLegalParameterArgs(argv.slice(1)) }
+      : { kind: 'insert', args: parseSetLegalParameterArgs(argv) };
   } catch {
     console.error(
       'usage: set-legal-parameter --code <code> --valid-from YYYY-MM-DD [--valid-to YYYY-MM-DD] --value <json> '
       + '--source-url <url> --source-date YYYY-MM-DD '
-      + '[--verified-by <signer> --verified-at <ISO timestamp> --verified-doc <Drive document reference>]',
+      + '[--verified-by <signer> --verified-at <ISO timestamp> --verified-doc <Drive document reference>]\n'
+      + '   or: set-legal-parameter --verify --code <code> --valid-from YYYY-MM-DD '
+      + '--verified-by <signer> --verified-at <ISO timestamp> --verified-doc <Drive document reference>',
     );
     process.exit(1);
   }
@@ -101,13 +136,19 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   try {
     const db = await openAdminDb(requireEnv('DATABASE_ADMIN_URL'));
     try {
-      await setLegalParameter(db, args);
-      console.log('legal parameter inserted');
+      if (command.kind === 'verify') {
+        await verifyLegalParameter(db, command.args);
+        console.log('legal parameter verified');
+      } else {
+        await setLegalParameter(db, command.args);
+        console.log('legal parameter inserted');
+      }
     } finally {
       await db.close();
     }
   } catch (err) {
-    console.error(err instanceof Error && err.message === 'overlapping_validity' ? 'overlapping_validity' : 'set_legal_parameter_failed');
+    const known = ['overlapping_validity', 'parameter_missing', 'parameter_already_verified'];
+    console.error(err instanceof Error && known.includes(err.message) ? err.message : 'set_legal_parameter_failed');
     process.exitCode = 1;
   }
 }

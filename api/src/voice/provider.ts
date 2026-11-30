@@ -3,6 +3,7 @@
 // (ELEVENLABS_API_KEY) and is only ever put in the request header: never in an error, never logged.
 // Same call as the pack tool (tools/gate-tests/src/voice-pack/provider.ts).
 import type { SpeechLang } from '@erp/contract';
+import { aiChannel } from '../ai/channel.js';
 
 export type VoiceKey = 'badr';
 
@@ -36,7 +37,7 @@ const fail = (what: string): Error => Object.assign(new Error(`elevenlabs_${what
  */
 export function createElevenLabs(apiKey: string, fetchFn: typeof fetch = fetch, waitMs = 400): SpeechProvider {
   return {
-    async synthesize(text, voice, lang) {
+    synthesize: aiChannel(async (text, voice, lang) => {
       const url = `https://api.elevenlabs.io/v1/text-to-speech/${VOICE_IDS[voice]}?output_format=mp3_44100_64`;
       for (let attempt = 1; ; attempt++) {
         const last = attempt >= TRIES;
@@ -62,7 +63,7 @@ export function createElevenLabs(apiKey: string, fetchFn: typeof fetch = fetch, 
         }
         if (waitMs > 0) await new Promise((r) => setTimeout(r, waitMs * 2 ** (attempt - 1)));
       }
-    },
+    }),
   };
 }
 

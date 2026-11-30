@@ -32,8 +32,82 @@ const insert = (parameterCode: string, from: string, to: string | null, signed: 
     ),
   );
 
-it('ships no values and returns the row in force for the requested date', async () => {
-  expect(await t.asAdmin((q) => q('SELECT code FROM public.legal_parameters'))).toEqual([]);
+it('ships exactly the unsigned 2026 payroll parameters from the approved sources', async () => {
+  // Independent figures from payroll §2. Amounts are centimes, contribution rates are basis points.
+  const cleiss = 'https://www.cleiss.fr/docs/cotisations/maroc.html';
+  const cgi = 'https://www.finances.gov.ma/Publication/dgi/2025/CGI-2026-FR.pdf';
+  const circular = 'https://www.finances.gov.ma/Publication/dgi/2026/NC737LF2026.pdf';
+  const labour = 'https://adala.justice.gov.ma/api/uploads/2024/04/30/code%20du%20travail-1714463246806.pdf';
+  const smig = 'https://fr.hespress.com/454613-salaire-minimum-lexecutif-acte-une-hausse-de-5-en-2026-dans-lagricole-et-le-non-agricole.html';
+  const plan = 'https://github.com/mrdata007/mosaid/blob/b04adcafaf5658320350d3a3ac3b0e4b23f9815f/docs/superpowers/specs/2026-11-30-payroll-architecture.md';
+  const cnssDays = 'https://easy-pointages.ma/guide-damancom-cnss';
+  const sourceDates: Record<string, string> = {
+    [cleiss]: '2024-01-01', [cgi]: '2026-01-05', [circular]: '2026-02-27', [labour]: '2011-10-26',
+    [smig]: '2025-12-18', [cnssDays]: '2026-11-30', [plan]: '2026-11-30',
+  };
+  const expected: Record<string, [string, string, object]> = {
+    cnss_short_term: [cleiss, 'secondary', { employee_bp: 52, employer_bp: 105, ipe_employee_bp: 19, ipe_employer_bp: 38 }],
+    cnss_long_term: [cleiss, 'secondary', { employee_bp: 396, employer_bp: 793 }],
+    cnss_capped: [cleiss, 'secondary', { employee_bp: 448, employer_bp: 898, monthly_ceiling_centimes: 600000 }],
+    family_allowances: [cleiss, 'secondary', { employer_bp: 640 }],
+    amo: [cleiss, 'secondary', { employee_bp: 226, employer_bp: 411, employer_base_bp: 226, solidarity_bp: 185 }],
+    tfp: [cleiss, 'secondary', { employer_bp: 160 }],
+    ir_brackets: [cgi, 'confirmed', { bands: [
+      { up_to_centimes: 4000000, rate_bp: 0, deduction_centimes: 0 },
+      { up_to_centimes: 6000000, rate_bp: 1000, deduction_centimes: 400000 },
+      { up_to_centimes: 8000000, rate_bp: 2000, deduction_centimes: 1000000 },
+      { up_to_centimes: 10000000, rate_bp: 3000, deduction_centimes: 1800000 },
+      { up_to_centimes: 18000000, rate_bp: 3400, deduction_centimes: 2200000 },
+      { up_to_centimes: null, rate_bp: 3700, deduction_centimes: 2740000 },
+    ] }],
+    professional_expenses: [cgi, 'confirmed', {
+      annual_threshold_centimes: 7800000, lower_income_bp: 3500, higher_income_bp: 2500, annual_cap_centimes: 3500000,
+    }],
+    deductible_contributions: [cgi, 'confirmed', { employee_cnss: true, employee_amo: true, qualifying_retirement: true }],
+    family_reduction: [cgi, 'confirmed', {
+      annual_per_person_centimes: 60000, annual_cap_centimes: 360000, maximum_people: 6,
+      child_max_age: 27, qualifying_disability_waives_age_limit: true, child_annual_income_limit_centimes: 4000000, effective_months_after_change: 1,
+    }],
+    cimr_deduction: [circular, 'confirmed', { net_taxable_salary_cap_bp: 5000 }],
+    seniority: [labour, 'confirmed', { bands: [
+      { years: 2, rate_bp: 500 }, { years: 5, rate_bp: 1000 }, { years: 12, rate_bp: 1500 },
+      { years: 20, rate_bp: 2000 }, { years: 25, rate_bp: 2500 },
+    ] }],
+    overtime: [labour, 'confirmed', {
+      day_start_hour: 6, night_start_hour: 21, day_bp: 2500, night_bp: 5000, rest_day_bp: 5000, rest_night_bp: 10000,
+    }],
+    working_time: [labour, 'confirmed', { annual_hours: 2288, weekly_hours: 44 }],
+    monthly_hours: [cleiss, 'secondary', { hours: 191 }],
+    smig: [smig, 'secondary', { hourly_centimes: 1792 }],
+    ir_remittance: [cgi, 'confirmed', { months_after_payment: 1 }],
+    annual_declaration: [cgi, 'confirmed', { before_month: 3, before_day: 1 }],
+    ir_payment_rounding: [cgi, 'confirmed', { base_round_up_centimes: 1000, remittance_round_up_centimes: 100, monthly_payslip_application: 'unconfirmed' }],
+    pay_book_retention: [labour, 'confirmed', { minimum_years: 2 }],
+    pay_frequency: [labour, 'confirmed', { workers_min_per_month: 2, workers_max_interval_days: 16, employees_min_per_month: 1 }],
+    declared_days_warning: [cnssDays, 'unconfirmed', { monthly_days: 26 }],
+    calculation_defaults: [plan, 'house_default', {
+      ir_rounding: 'centime', annualize_month: true, line_rounding: 'half_away_from_zero',
+      hours_per_day: 8, absence_divisor_days: 26, declared_half_days: 'round_up',
+    }],
+  };
+  const rows = await t.asAdmin((q) => q<{
+    code: string; value: Record<string, unknown>; source_url: string; source_date: string; valid_from: string; valid_to: string; unsigned: boolean;
+  }>(`SELECT code, value, source_url, source_date::text, valid_from::text, valid_to::text,
+           num_nonnulls(verified_by, verified_at, verified_doc) = 0 AS unsigned
+      FROM public.legal_parameters ORDER BY code`));
+  expect(rows.map((r) => r.code)).toEqual(Object.keys(expected).map((name) => 'payroll.' + name).sort());
+  for (const row of rows) {
+    const [url, sourceStatus, value] = expected[row.code.slice('payroll.'.length)]!;
+    expect(row).toMatchObject({
+      source_url: url, source_date: sourceDates[url], valid_from: '2026-01-01', valid_to: '2026-12-31', unsigned: true,
+    });
+    expect(row.value).toEqual({ ...value, source_status: sourceStatus });
+  }
+  await expect(asApp("SELECT * FROM app.legal_parameter_verified('payroll.ir_brackets', '2026-12-31')")).rejects.toThrow('rate_unverified');
+  await expect(asApp("SELECT * FROM app.legal_parameter('payroll.ir_brackets', '2027-01-01')")).rejects.toThrow('parameter_missing');
+});
+
+it('returns the row in force for the requested date', async () => {
   const laterValue = { test: true, units: 2 };
   await insert(code, '2026-01-01', '2026-06-30', true);
   await insert(code, '2026-07-01', null, false, laterValue);
@@ -71,9 +145,9 @@ it('blocks app writes and blocks even the administrator from changing or removin
   const mutations = [
     "UPDATE public.legal_parameters SET verified_at = now() WHERE code = 'test_legal_immutable'",
     "DELETE FROM public.legal_parameters WHERE code = 'test_legal_immutable'",
-    'TRUNCATE public.legal_parameters',
+    'TRUNCATE public.legal_parameters CASCADE',
   ];
-  for (const sql of [fakeInsert, ...mutations]) {
+  for (const sql of [fakeInsert, 'TRUNCATE public.legal_parameters', ...mutations]) {
     await expect(asApp(sql)).rejects.toMatchObject({ code: '42501' });
   }
   await expect(
@@ -83,4 +157,72 @@ it('blocks app writes and blocks even the administrator from changing or removin
   for (const sql of mutations) {
     await expect(t.asAdmin((q) => q(sql))).rejects.toThrow('immutable_row');
   }
+  // PostgreSQL checks 0951's referencing table before firing the 0260 BEFORE TRUNCATE trigger.
+  await expect(t.asAdmin((q) => q('TRUNCATE public.legal_parameters'))).rejects.toMatchObject({ code: '0A000' });
+});
+
+it('binds a signature to one immutable rate and period, and keeps both lookup functions consistent', async () => {
+  const signoffCode = 'test_signoff_period';
+  await insert(signoffCode, '2026-01-01', '2026-06-30', false);
+  await insert(signoffCode, '2026-07-01', null, false);
+  const sign = (from: string, doc: string) => t.asAdmin((q) => q(
+    "SELECT app.admin_verify_legal_parameter($1, $2, 'Test accountant', '2026-07-15T12:00Z', $3)", [signoffCode, from, doc],
+  ));
+  await expect(sign('2026-03-01', 'test-review')).rejects.toThrow('parameter_missing');
+  await sign('2026-01-01', 'test-review');
+  await sign('2026-01-01', 'test-review');
+  await expect(sign('2026-01-01', 'different-review')).rejects.toThrow('parameter_already_verified');
+  for (const reader of ['legal_parameter', 'legal_parameter_verified']) {
+    await expect(asApp(`SELECT value, verified_by, verified_doc FROM app.${reader}($1, '2026-06-30')`, [signoffCode]))
+      .resolves.toEqual([{ value: fixture.value, verified_by: 'Test accountant', verified_doc: 'test-review' }]);
+  }
+  await expect(asApp("SELECT * FROM app.legal_parameter_verified($1, '2026-07-01')", [signoffCode])).rejects.toThrow('rate_unverified');
+  expect(await t.asAdmin((q) => q('SELECT verified_at FROM public.legal_parameters WHERE code = $1', [signoffCode])))
+    .toEqual([{ verified_at: null }, { verified_at: null }]);
+  expect(await t.asAdmin((q) => q('SELECT count(*)::int AS n FROM public.legal_parameter_signoffs WHERE code = $1', [signoffCode])))
+    .toEqual([{ n: 1 }]);
+});
+
+it('keeps the original signed rate authoritative and its supporting evidence immutable', async () => {
+  const signed = 'test_original_signature';
+  await insert(signed, '2026-01-01', null, true);
+  const sign = (signer: string) => t.asAdmin((q) => q(
+    "SELECT app.admin_verify_legal_parameter($1, '2026-01-01', $2, '2026-01-15T12:00Z', 'test-signed-document')", [signed, signer],
+  ));
+  await sign('Expert-comptable fictif');
+  await expect(sign('Different signer')).rejects.toThrow('parameter_already_verified');
+  expect(await t.asAdmin((q) => q('SELECT code FROM public.legal_parameter_signoffs WHERE code = $1', [signed]))).toEqual([]);
+});
+
+it('allows only the admin entry point to attest and prevents changing or erasing an attestation', async () => {
+  const key = 'test_signoff_protection';
+  await insert(key, '2026-01-01', null, false);
+  const sign = "SELECT app.admin_verify_legal_parameter($1, '2026-01-01', 'Test accountant', '2026-01-02T00:00Z', 'test-doc')";
+  await expect(asApp(sign, [key])).rejects.toMatchObject({ code: '42501' });
+  await expect(t.asAdmin((q) => q("SELECT app.admin_verify_legal_parameter($1, '2026-01-01', ' ', now(), 'test-doc')", [key])))
+    .rejects.toMatchObject({ code: '23514' });
+  await t.asAdmin((q) => q(sign, [key]));
+  const mutations = [
+    "UPDATE public.legal_parameter_signoffs SET verified_doc = 'different' WHERE code = 'test_signoff_protection'",
+    "DELETE FROM public.legal_parameter_signoffs WHERE code = 'test_signoff_protection'",
+    'TRUNCATE public.legal_parameter_signoffs',
+  ];
+  for (const sql of mutations) {
+    await expect(asApp(sql)).rejects.toMatchObject({ code: '42501' });
+    await expect(t.asAdmin((q) => q(sql))).rejects.toThrow('immutable_row');
+  }
+  await expect(asApp('SELECT * FROM public.legal_parameter_signoffs')).rejects.toMatchObject({ code: '42501' });
+  await expect(asApp("INSERT INTO public.legal_parameter_signoffs VALUES ($1, '2026-01-01', 'Person', now(), 'doc')", [key]))
+    .rejects.toMatchObject({ code: '42501' });
+  const protection = await t.asAdmin((q) => q(`
+    SELECT c.relrowsecurity AND c.relforcerowsecurity AS forced, c.relowner = 'app_owner'::regrole AS owned,
+           p.polroles = ARRAY['app_owner'::regrole::oid] AS only_owner_policy
+      FROM pg_class c JOIN pg_policy p ON p.polrelid = c.oid
+     WHERE c.oid = 'public.legal_parameter_signoffs'::regclass`));
+  expect(protection).toEqual([{ forced: true, owned: true, only_owner_policy: true }]);
+  const appGrants = await t.asAdmin((q) => q(`
+    SELECT rolname FROM pg_roles WHERE rolname IN ('app_user', 'app_auth', 'app_staff') AND
+      (has_table_privilege(oid, 'public.legal_parameter_signoffs', 'SELECT,INSERT,UPDATE,DELETE,TRUNCATE') OR
+       has_function_privilege(oid, 'app.admin_verify_legal_parameter(text,date,text,timestamptz,text)', 'EXECUTE'))`));
+  expect(appGrants).toEqual([]);
 });

@@ -16,6 +16,8 @@ import { pathToFileURL } from 'node:url';
 import { fileURLToPath } from 'node:url';
 import { loadNoticeTags } from '../../../knowledge/src/notice-tags.js';
 import { realModelClient } from '../ai/anthropic.js';
+import { singleConnectionPool } from '../db.js';
+import { inTransaction } from '../executor.js';
 import { dbReaderStore } from '../notice-reader/store.js';
 import { runNoticeReader } from '../notice-reader/worker.js';
 import { openAdminDb } from './pg-db.js';
@@ -73,7 +75,8 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   try {
     const store = dbReaderStore(db);
     // the login must really be the reader's (a URL could name a user mapped to another role)
-    const who = (await db.query<{ u: string }>('SELECT session_user::text AS u'))[0]?.u;
+    const who = (await inTransaction(singleConnectionPool(db), conn =>
+      conn.query<{ u: string }>('SELECT session_user::text AS u'), { aiChannel: true, keepStatementTimeout: true }))[0]?.u;
     if (who !== 'erp_notice_reader') {
       console.error('refused: connected as another login than erp_notice_reader');
       process.exit(1);

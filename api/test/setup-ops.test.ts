@@ -379,6 +379,7 @@ const BODIES: Record<string, () => Promise<object>> = {
   'plan.summary': async () => ({}),
   'plan.legacy': async () => ({}),
   'company.set_lock_confirmed_orders': async () => ({ on: false }),
+  'company.set_payroll_enabled': async () => ({ on: false }),
   'devices.list': async () => ({}),
   'devices.revoke': async () => {
     const u = await member();

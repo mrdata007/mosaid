@@ -11,6 +11,7 @@
 // Logs: ids, codes and counts only (never notice text, prompt or answer).
 import { noticeTagsVersion, type NoticeTags } from '../../../knowledge/src/notice-tags.js';
 import { ModelCallError, NO_USAGE, type ModelClient, type ModelUsage } from '../ai/client.js';
+import { aiChannel } from '../ai/channel.js';
 import { buildRequest, parseAnswer, requestTokens, INPUT_MAX_TOKENS } from './prompt.js';
 import { postFilter } from './post-filter.js';
 import { checkItems, tagRules } from './quote-check.js';
@@ -49,7 +50,7 @@ export const CALL_TIMEOUT_MS = 60_000;
 /** Fable review S2: this many failed calls in a row (the provider down, a bad key) stop the run. */
 export const MAX_ERRORS_IN_A_ROW = 5;
 
-export async function runNoticeReader(deps: WorkerDeps): Promise<RunSummary> {
+export const runNoticeReader = aiChannel(async (deps: WorkerDeps): Promise<RunSummary> => {
   const s: RunSummary = { started: false, refused: null, claimed: 0, called: 0, byStatus: {}, dropped: 0, stale: 0, skipped: 0, stoppedFor: null };
   if (!(deps.nodeTz ?? nodeTzOk)()) {
     s.refused = 'tz_node';
@@ -198,4 +199,4 @@ export async function runNoticeReader(deps: WorkerDeps): Promise<RunSummary> {
       `, dropped items ${s.dropped}, stale ${s.stale}, skipped ${s.skipped}${s.stoppedFor ? `, stopped: ${s.stoppedFor}` : ''}${deps.dryRun ? ' (dry run: no call)' : ''}`,
   );
   return s;
-}
+});

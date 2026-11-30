@@ -31,6 +31,12 @@ export const PERMISSIONS: readonly Permission[] = [
   { code: 'employees.edit', requires: ['employees.view'], shopSafe: false, connectorSafe: false },
   { code: 'wages.view', requires: ['employees.view'], shopSafe: false, connectorSafe: false },
   { code: 'wages.edit', requires: ['wages.view'], shopSafe: false, connectorSafe: false },
+  { code: 'payroll.view', requires: ['wages.view'], shopSafe: false, connectorSafe: false },
+  { code: 'payroll.prepare', requires: ['payroll.view', 'employees.edit', 'wages.edit'], shopSafe: false, connectorSafe: false },
+  { code: 'payroll.check', requires: ['payroll.view'], shopSafe: false, connectorSafe: false },
+  { code: 'payroll.post', requires: ['payroll.view'], shopSafe: false, connectorSafe: false },
+  { code: 'payroll.pay', requires: ['payroll.view'], shopSafe: false, connectorSafe: false },
+  { code: 'payroll.declare', requires: ['payroll.view'], shopSafe: false, connectorSafe: false },
   { code: 'production.draft', requires: [], shopSafe: true, connectorSafe: false },
   // Closing a run posts its finished goods (migration 0021).
   { code: 'production.manage', requires: ['stock.post'], shopSafe: false, connectorSafe: false },
@@ -191,12 +197,12 @@ function codesReaching(roots: readonly string[]): Set<string> {
 /**
  * Codes the admin template does NOT get (0037) [Ali 2026-11-17]: stock value and profit, i.e.
  * costs.view, stock_value.view and everything that requires them (today: costs.edit, audit.view,
- * stock.correct). The CEO ticks them on the role if he wants them.
+ * stock.correct). Payroll and its dependent rights are also excluded (0950).
  */
-export const ADMIN_EXCLUDED: ReadonlySet<string> = codesReaching(['costs.view', 'stock_value.view']);
+export const ADMIN_EXCLUDED: ReadonlySet<string> = codesReaching(['costs.view', 'stock_value.view', 'payroll.view']);
 
-/** Codes no template gets, admin included (the owner holds them; the CEO ticks them on a role). 0098. */
-export const OWNER_ONLY_BY_DEFAULT: ReadonlySet<string> = new Set(['connectors.link']);
+/** Codes the owner must explicitly delegate (0098, 0950). */
+export const OWNER_ONLY_BY_DEFAULT: ReadonlySet<string> = new Set(['connectors.link', 'payroll.check', 'payroll.post']);
 
 /**
  * What each template role holds when a company is created (app.create_template_roles).
@@ -204,9 +210,8 @@ export const OWNER_ONLY_BY_DEFAULT: ReadonlySet<string> = new Set(['connectors.l
  * has NO role_permissions rows (so it can never be incomplete).
  *
  * Department templates (0036) [Ali 2026-11-17]: achats, ventes, finance, rh, magasin, production.
- * Admin = every code of the catalogue except ADMIN_EXCLUDED (0037: no stock value or profit by
- * default); what stays the owner's alone is hard-wired to is_owner, not a permission (roles and
- * members, invoicing_live, the invoice number format).
+ * Admin excludes cost and payroll rights and the owner-only defaults. Managing roles and members,
+ * invoicing_live and the invoice number format use the separate is_owner guard.
  * Every list is closed under `requires` (test/permissions.test.ts checks it).
  *
  * `office` is LEGACY: companies created before 0036 keep it unchanged; new companies do not get
@@ -302,7 +307,10 @@ export const TEMPLATE_ROLES: Record<Role, readonly string[]> = {
     // sage-task-3
     'bank.view', 'bank.import', 'bank.reconcile',
   ],
-  rh: ['employees.view', 'employees.edit', 'wages.view', 'wages.edit', 'chatter.post', 'drive.view', 'drive.upload', 'inbox.submit'],
+  rh: [
+    'employees.view', 'employees.edit', 'wages.view', 'wages.edit', 'chatter.post', 'drive.view', 'drive.upload', 'inbox.submit',
+    'payroll.view', 'payroll.prepare', 'payroll.declare', 'payroll.pay',
+  ],
   // The old warehouse template, unchanged (draft_only, shop-safe codes only).
   magasin: ['production.draft', 'stock.view_movements', 'purchases.draft'],
   production: [

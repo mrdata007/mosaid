@@ -5,6 +5,7 @@ import {
   ALL_OPS,
   companyLegalGet,
   companySetLegalDetails,
+  companySetPayrollEnabled,
   enrolmentsCancel,
   enrolmentsList,
   FileUploadQuery,
@@ -16,6 +17,16 @@ import {
 
 const ID = '7d1b2c3e-0000-4000-8000-000000000001';
 const ok = (input: object) => companySetLegalDetails.input.safeParse(input).success;
+
+it('registers the company payroll switch with a strict boolean, personal session and no PIN', () => {
+  expect(ALL_OPS).toContain(companySetPayrollEnabled);
+  expect(companySetPayrollEnabled.shop).toBe(false);
+  expect(companySetPayrollEnabled.stepUp).toBe(false);
+  expect(companySetPayrollEnabled.input.safeParse({ on: true }).success).toBe(true);
+  expect(companySetPayrollEnabled.input.safeParse({ on: false }).success).toBe(true);
+  expect(companySetPayrollEnabled.input.safeParse({ on: 'true' }).success).toBe(false);
+  expect(companySetPayrollEnabled.input.safeParse({ on: true, companyId: ID }).success).toBe(false);
+});
 
 describe('admin ops contract (0106)', () => {
   it('in ALL_OPS; none for the shop phone; PIN asked for every write (set_legal_details, rename, set_face, enrolments.cancel)', () => {

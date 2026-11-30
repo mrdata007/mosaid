@@ -10,6 +10,7 @@
 import { toNodeHandler } from '@modelcontextprotocol/node';
 import { bearerAuthChallengeResponse, createMcpHandler, OAuthError, OAuthErrorCode, verifyBearerToken, type AuthInfo } from '@modelcontextprotocol/server';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
+import { aiChannel } from '../ai/channel.js';
 import type { McpConfig } from '../config.js';
 import type { DbPool } from '../db.js';
 import type { RegistryEntry } from '../op-registry.js';
@@ -88,7 +89,7 @@ export function registerMcpRoute(app: FastifyInstance, deps: McpRouteDeps): void
     method: ['GET', 'POST', 'DELETE'],
     url: '/mcp',
     config: { rateLimit: { max: deps.ipMax, timeWindow: 60_000 } },
-    handler: async (req: FastifyRequest, reply: FastifyReply) => {
+    handler: aiChannel(async (req: FastifyRequest, reply: FastifyReply) => {
       const origin = req.headers.origin;
       if (origin !== undefined) {
         const h = (() => {
@@ -126,6 +127,6 @@ export function registerMcpRoute(app: FastifyInstance, deps: McpRouteDeps): void
       (req.raw as typeof req.raw & { auth?: AuthInfo }).auth = { ...auth, extra: { ...(auth.extra ?? {}), ip: req.ip } };
       await node(req.raw, reply.raw, req.body);
       return reply;
-    },
+    }),
   });
 }

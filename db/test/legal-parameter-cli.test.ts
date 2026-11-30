@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, expect, it } from 'vitest';
-import { parseSetLegalParameterArgs, setLegalParameter } from '../../api/src/cli/set-legal-parameter.js';
+import { parseSetLegalParameterArgs, parseVerifyLegalParameterArgs, setLegalParameter, verifyLegalParameter } from '../../api/src/cli/set-legal-parameter.js';
 import { createTestDb, type TestDb } from '../src/testing.js';
 
 let t: TestDb;
@@ -52,5 +52,33 @@ it('refuses malformed or incomplete input before connecting', () => {
     args.map((arg) => arg === 'https://example.invalid/test-source' ? 'file:///test-source' : arg),
   ]) {
     expect(() => parseSetLegalParameterArgs(invalid)).toThrow('invalid_input');
+  }
+});
+
+const verification = [
+  '--code', 'test_cli_review', '--valid-from', '2026-01-01',
+  '--verified-by', 'Expert-comptable fictif', '--verified-at', '2026-02-12T16:00:00Z', '--verified-doc', 'test-evidence',
+];
+
+it('can sign off an existing row without resubmitting the value or source', async () => {
+  await setLegalParameter(t.db, parseSetLegalParameterArgs(args.map((arg) => arg === 'test_cli_figure' ? 'test_cli_review' : arg)));
+  const review = parseVerifyLegalParameterArgs(verification);
+  await verifyLegalParameter(t.db, review);
+  await verifyLegalParameter(t.db, review);
+  await expect(t.db.query("SELECT verified_doc FROM app.legal_parameter_verified('test_cli_review', '2026-01-01')"))
+    .resolves.toEqual([{ verified_doc: 'test-evidence' }]);
+});
+
+it('requires the exact period, signer, timestamp and evidence and rejects rate edits during sign-off', () => {
+  for (const invalid of [
+    verification.slice(0, -2),
+    [...verification, '--source-url', 'https://example.invalid/other'],
+    [...verification, '--value', '22'],
+    [...verification, '--verified-doc', 'duplicate'],
+    verification.map((arg) => arg === 'test-evidence' ? ' ' : arg),
+    verification.map((arg) => arg === '2026-01-01' ? '2026-02-30' : arg),
+    verification.map((arg) => arg === '2026-02-12T16:00:00Z' ? '2026-02-12' : arg),
+  ]) {
+    expect(() => parseVerifyLegalParameterArgs(invalid)).toThrow('invalid_input');
   }
 });

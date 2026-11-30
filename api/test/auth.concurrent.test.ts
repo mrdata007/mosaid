@@ -1,17 +1,18 @@
-// Task 3, PG 16 ONLY (real pool, real parallel transactions; PGlite has one connection):
+// Task 3: PostgreSQL 16 exercises separate logins and simultaneous transactions.
 //  - 20 parallel wrong logins -> locked, and at most 5 PIN comparisons were made;
 //  - the API's real database login shape: a NOINHERIT login role, member of app_user and app_auth,
 //    holds no privilege by itself and still runs the whole login + an operation.
 import { randomBytes } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { TEMPLATE_ROLES } from '../../db/src/permissions.js';
 import { seedCompany, type SeededCompany } from '../../db/src/seed.js';
 import { createTestDb, type TestDb } from '../../db/src/testing.js';
 import { openPg } from '../../db/src/db.js';
 import { pgPool, type DbPool } from '../src/db.js';
 import { authApp, codeFor, enrolAndLogin, ownerPhone, post, type AuthApp } from './auth-helpers.js';
-import { lastMigrationName, onPg } from './helpers.js';
+import { lastMigrationName, onPg, poolFor } from './helpers.js';
 
-describe.skipIf(!onPg)('login under real concurrency (PG 16)', () => {
+describe('login and effective permissions', () => {
   let t: TestDb;
   let A: SeededCompany;
   let pool: DbPool;
@@ -20,7 +21,7 @@ describe.skipIf(!onPg)('login under real concurrency (PG 16)', () => {
   beforeAll(async () => {
     t = await createTestDb();
     A = await seedCompany(t, 'Atelier A');
-    pool = pgPool(t.url as string, 10);
+    pool = poolFor(t, 10);
     h = await authApp(pool);
   });
   afterAll(async () => {
@@ -29,7 +30,7 @@ describe.skipIf(!onPg)('login under real concurrency (PG 16)', () => {
     await t.db.close();
   });
 
-  it('20 parallel wrong logins -> locked, and at most 5 PIN comparisons were made', async () => {
+  it.skipIf(!onPg)('20 parallel wrong logins -> locked, and at most 5 PIN comparisons were made', async () => {
     const owner = await ownerPhone(t, h.app, A.companyId, A.userIds.owner, '483920');
     const p = await enrolAndLogin(h.app, await codeFor(h.app, owner.token!, A.userIds.ventes), '590417');
     const before = h.pins.verifies;
@@ -45,7 +46,7 @@ describe.skipIf(!onPg)('login under real concurrency (PG 16)', () => {
     expect((await post(h.app, '/v1/auth/login', { deviceSecret: p.secret, pin: '590417' })).status).toBe(401);
   });
 
-  it('a NOINHERIT login in app_user + app_auth: no direct access, full login works', async () => {
+  it.skipIf(!onPg)('a NOINHERIT login in app_user + app_auth: no direct access, full login works', async () => {
     const role = `erp_api_t_${randomBytes(4).toString('hex')}`;
     const pw = randomBytes(12).toString('hex'); // throw-away, local container only
     await t.asAdmin((q) => q(`CREATE ROLE ${role} LOGIN NOINHERIT PASSWORD '${pw}' IN ROLE app_user, app_auth`));
@@ -60,14 +61,16 @@ describe.skipIf(!onPg)('login under real concurrency (PG 16)', () => {
         for (const sql of ['SELECT * FROM public.companies', 'SELECT * FROM auth.credentials', `SELECT * FROM auth.session_context('x')`]) {
           await expect(direct.query(sql), sql).rejects.toThrow(/permission denied/);
         }
+        await direct.exec('SET ROLE app_auth');
+        await expect(direct.query('SELECT app.payroll_enabled()')).rejects.toThrow(/permission denied/);
       } finally {
         await direct.close();
       }
       const health = await api.app.inject({ method: 'GET', url: '/healthz' });
       expect(health.json()).toEqual({ ok: true, migrations: lastMigrationName() });
-      const owner = await ownerPhone(t, api.app, A.companyId, A.userIds.rh, '815204');
-      const perms = await post(api.app, '/v1/op/me.permissions', {}, owner.token);
-      // The role template, not a hard-coded list (it grows as permissions are added, e.g. inbox.submit).
+      const rh = await ownerPhone(t, api.app, A.companyId, A.userIds.rh, '815204');
+      const perms = await post(api.app, '/v1/op/me.permissions', {}, rh.token);
+      // The role keeps its payroll grants while the company's default-off switch hides them from the API.
       const template = await t.asAdmin((q) =>
         q<{ code: string }>(
           `SELECT rp.permission_code AS code FROM role_permissions rp
@@ -79,12 +82,33 @@ describe.skipIf(!onPg)('login under real concurrency (PG 16)', () => {
       const want = template.map((r) => r.code).sort();
       expect(want).toEqual(expect.arrayContaining(['employees.view', 'wages.edit']));
       expect(perms.status).toBe(200);
-      expect([...(perms.body.data as string[])].sort()).toEqual(want);
+      expect([...(perms.body.data as string[])].sort()).toEqual(want.filter(code => !code.startsWith('payroll.')));
     } finally {
       await api.app.close();
       await apiPool.end();
       await t.asAdmin((q) => q(`DROP OWNED BY ${role}`));
       await t.asAdmin((q) => q(`DROP ROLE ${role}`));
+    }
+  });
+
+  it('shows the RH payroll grants only while its owner enables payroll, using the same signed-in session', async () => {
+    const company = await seedCompany(t, 'Essai RH');
+    const owner = await ownerPhone(t, h.app, company.companyId, company.userIds.owner, '738206');
+    const rh = await enrolAndLogin(h.app, await codeFor(h.app, owner.token!, company.userIds.rh), '915780');
+    const granted = [...TEMPLATE_ROLES.rh].sort();
+    const ordinary = granted.filter(code => !code.startsWith('payroll.'));
+    expect(granted.length - ordinary.length).toBe(4);
+    const expectPermissions = async (expected: string[]) => {
+      const result = await post(h.app, '/v1/op/me.permissions', {}, rh.token);
+      expect(result.status).toBe(200);
+      expect([...(result.body.data as string[])].sort()).toEqual(expected);
+    };
+    await expectPermissions(ordinary);
+    for (const on of [true, false]) {
+      expect(await post(h.app, '/v1/op/company.set_payroll_enabled', { on }, owner.token)).toEqual({
+        status: 200, body: { data: { on } },
+      });
+      await expectPermissions(on ? granted : ordinary);
     }
   });
 });

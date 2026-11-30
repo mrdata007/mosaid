@@ -42,7 +42,7 @@ describe('template roles from template_role_permissions (0019)', () => {
   // partners.edit on office and admin; 0025: purchases.draft on office, the four purchases codes
   // on admin; 0028: the three sales codes on office and admin). 0036: admin = every catalogue code;
   // office is legacy (kept by companies from before 0036, frozen at 23 codes).
-  it('a seeded company: 15 roles (0771 comptable_lecture); office = TEMPLATE_ROLES.office (13 + 10), admin = every code but the 5 cost codes (0037), owner 0 rows', async () => {
+  it('seeds 15 roles with legacy office, no owner rows and every admin code except the 5 cost, 4 ledger, connector-link and 6 payroll codes', async () => {
     const roles = await t.asAdmin((q) =>
       q<{ n: number }>('SELECT count(*)::int AS n FROM company_roles WHERE company_id = $1', [A.companyId]),
     );
@@ -59,9 +59,15 @@ describe('template roles from template_role_permissions (0019)', () => {
     const office = await codes('office');
     expect(sorted(office)).toEqual(sorted(TEMPLATE_ROLES.office));
     expect(office.length).toBe(13 + 10);
-    const costCodes = ['audit.view', 'costs.edit', 'costs.view', 'stock.correct', 'stock_value.view', 'ledger.view', 'ledger.post_manual', 'ledger.setup', 'periods.close'];
-    // 0098: connectors.link is in no template (owner only by default).
-    expect(sorted(await codes('admin'))).toEqual(sorted(PERMISSION_CODES.filter((c) => !costCodes.includes(c) && c !== 'connectors.link')));
+    const payrollCodes = PERMISSION_CODES.filter((code) => code.startsWith('payroll.'));
+    expect(payrollCodes).toHaveLength(6);
+    const excluded = new Set([
+      'audit.view', 'costs.edit', 'costs.view', 'stock.correct', 'stock_value.view',
+      'ledger.view', 'ledger.post_manual', 'ledger.setup', 'periods.close', 'connectors.link',
+      ...payrollCodes,
+    ]);
+    const admin = sorted(await codes('admin'));
+    expect(admin).toEqual(sorted(PERMISSION_CODES.filter((code) => !excluded.has(code))));
     // 45 from 0039 (users.manage, in the admin template); 44 from 0041 (devices.manage removed);
     // 45 from 0045 (chatter.post); 48 from 0064 (drive.view, drive.upload, drive.manage); 51 from 0066
     // (tasks.manage, timesheets.log, timesheets.approve); 55 from 0079 (sites.view, sites.view_all,
@@ -69,9 +75,9 @@ describe('template roles from template_role_permissions (0019)', () => {
     // 60 from 0068 (tenders.view, tenders.manage, tenders.submit); 61 from 0089 (pricelists.manage); 62 from 0098 (connectors.link, no template);
     // 65 from 0115 (inbox.submit, inbox.view, inbox.process); 68 from 0130 (contracts.view, contracts.manage, contracts.post); 72 from 0145 (crm.view, crm.view_all, crm.manage, crm.configure);
     // 73 from 0165 (credit.manage); 74 from 0166 (sales.own); 75 from 0195 (data.import, admin template); 79 from 0230 (ledger.view, ledger.post_manual, ledger.setup, periods.close; none in admin).
-    // sage-task-3 adds three bank permissions to the admin template: 82.
-    expect(PERMISSION_CODES.length).toBe(82);
-    expect((await codes('admin')).length).toBe(82 - 9 - 1);
+    // sage-task-3 brought the catalogue to 82. The six 0950 payroll rights are opt-in for admin.
+    expect(PERMISSION_CODES).toHaveLength(82 + payrollCodes.length);
+    expect(admin).toHaveLength(PERMISSION_CODES.length - excluded.size);
     expect(await codes('owner')).toEqual([]);
     for (const role of ROLES.filter((r) => r !== 'owner')) {
       expect([role, sorted(await codes(role))]).toEqual([role, sorted(TEMPLATE_ROLES[role])]);

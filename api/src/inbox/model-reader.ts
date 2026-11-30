@@ -11,6 +11,7 @@
 // fill fields). Nothing from the pages or the answer is logged or put in an error: codes and token
 // counts only. Page titles sent to the model are "page N", never a file name.
 import { InboxReading } from '@erp/contract';
+import { aiChannel } from '../ai/channel.js';
 import { estimateUsage, NO_USAGE, type ModelClient, type ModelDocumentMime, type ModelRequest, type ModelUsage } from '../ai/client.js';
 import { countPdfPages } from '../ai/routes.js';
 import type { DocReader, ReaderBilling, ReaderPage, ReaderResult } from './reader.js';
@@ -254,6 +255,7 @@ export class ModelDocReader implements DocReader {
     private readonly client: ModelClient,
     private readonly opts: ModelDocReaderOptions = {},
   ) {
+    this.read = aiChannel(this.read);
     this.model = opts.model ?? READER_MODEL;
     // A model the database cannot price could never be counted: refused when the server starts.
     if (!PRICED.has(this.model)) throw new Error('reader_model_not_priced');

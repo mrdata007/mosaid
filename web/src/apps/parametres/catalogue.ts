@@ -82,6 +82,12 @@ export const CODE_GROUPS: readonly CodeGroup[] = [
       c('employees.edit', ['employees.view']),
       c('wages.view', ['employees.view']),
       c('wages.edit', ['wages.view']),
+      c('payroll.view', ['wages.view']),
+      c('payroll.prepare', ['payroll.view', 'employees.edit', 'wages.edit']),
+      c('payroll.check', ['payroll.view']),
+      c('payroll.post', ['payroll.view']),
+      c('payroll.pay', ['payroll.view']),
+      c('payroll.declare', ['payroll.view']),
       c('attendance.draft', [], true),
       c('attendance.approve', ['employees.view', 'sites.view_all']),
       // 0230 the ledger (grand livre, règles, périodes)

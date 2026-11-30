@@ -4,7 +4,8 @@ import { registerUbl } from './einvoice/routes.js';
 import { createHmac } from 'node:crypto';
 import cookie from '@fastify/cookie';
 import rateLimit from '@fastify/rate-limit';
-import Fastify, { type FastifyInstance } from 'fastify';
+import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest } from 'fastify';
+import { aiChannel } from './ai/channel.js';
 import type { Writable } from 'node:stream';
 import { makePinHasher, type PinHasher } from './auth/pin.js';
 import { registerAccountRoutes } from './auth/account-routes.js';
@@ -105,6 +106,9 @@ export interface ServerDeps {
   /** Tests only: override turn & tool limits for text chat. */
   textChatLimits?: { turnLimits?: { perMinute: number; companyPerDay: number }; toolLimits?: VoiceLimits };
 }
+
+// The scoped hook enters the channel before Fastify runs any model handler or its async callbacks.
+const modelRequest = aiChannel((_req: FastifyRequest, _reply: FastifyReply, next: () => void) => next());
 
 export function buildServer(deps: ServerDeps): FastifyInstance {
   const { config } = deps;
@@ -360,6 +364,7 @@ export function buildServer(deps: ServerDeps): FastifyInstance {
 
   // Names spoken at run time (voice slice 6): own scope, JSON body of 4 KB at most.
   void app.register(async (scope) => {
+    scope.addHook('onRequest', modelRequest);
     registerVoiceRoutes(scope, {
       pool: deps.db,
       sessions,
@@ -405,6 +410,7 @@ export function buildServer(deps: ServerDeps): FastifyInstance {
 
   // Marchés AI (0140 / 0141): reading of a tender file and go / no-go advice, as proposals only.
   void app.register(async (scope) => {
+    scope.addHook('onRequest', modelRequest);
     registerAiRoutes(scope, {
       pool: deps.db,
       sessions,
@@ -422,6 +428,7 @@ export function buildServer(deps: ServerDeps): FastifyInstance {
   if (voiceHub) {
     const hub = voiceHub;
     void app.register(async (scope) => {
+      scope.addHook('onRequest', modelRequest);
       registerVoiceChatRoutes(scope, hub);
     });
   }
@@ -431,6 +438,7 @@ export function buildServer(deps: ServerDeps): FastifyInstance {
     textChat === 'off' ? null : (deps.textChatClient ?? (textChat === 'fake' ? fakeTextChatClient() : null));
   if (textChat !== 'off' && !textClient) throw new Error('text_chat_no_client');
   void app.register(async (scope) => {
+    scope.addHook('onRequest', modelRequest);
     registerTextChatRoutes(scope, {
       mode: textChat,
       pool: deps.db,

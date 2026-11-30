@@ -124,7 +124,7 @@ const PRICED_MODELS = new Set<string>(PRICED);
 const priced = (answered: string | null, asked: string): string => (answered !== null && PRICED_MODELS.has(answered) ? answered : asked);
 
 export function registerAiRoutes(app: FastifyInstance, deps: AiDeps): void {
-  const exec = { pool: deps.pool, sessions: deps.sessions, now: deps.now };
+  const exec = { pool: deps.pool, sessions: deps.sessions, now: deps.now, aiChannel: true };
   const get = (name: string) => {
     const e = REGISTRY.get(name) ?? INTERNAL_REGISTRY.get(name);
     if (!e) throw new Error(`${name} missing`);

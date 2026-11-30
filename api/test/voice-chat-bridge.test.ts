@@ -4,6 +4,7 @@
 // summed per generation step; no usage -> an estimate, not zero; limits on what the browser may send;
 // the cap timer warns then ends; the real client puts the key in a header only.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { isAiChannel } from '../src/ai/channel.js';
 import { LIMITS, VoiceBridge, type BrowserLink, type EndReason, type FinishInfo } from '../src/voice-chat/bridge.js';
 import { END_OF_SPEECH_MS, fakeLiveClient, liveClient, LIVE_URL, parseUsage, setupMessage, type LiveSetup, type WsLike } from '../src/voice-chat/live.js';
 
@@ -243,7 +244,10 @@ describe('live client', () => {
       {
         onAudio: (b) => events.push(`audio:${b.length}`),
         onInterrupted: () => events.push('interrupted'),
-        onToolCalls: (c) => events.push(`tool:${c[0]!.name}`),
+        onToolCalls: (c) => {
+          expect(isAiChannel()).toBe(true);
+          events.push(`tool:${c[0]!.name}`);
+        },
         onToolCancel: (ids) => events.push(`cancel:${ids.join()}`),
         onUsage: (u) => events.push(`usage:${u.audioOut}`),
         onTurnComplete: () => events.push('turn'),
@@ -259,6 +263,7 @@ describe('live client', () => {
       systemInstruction: { parts: [{ text: SETUP.systemText }] },
     });
     const msg = (o: unknown) => ws.onmessage?.({ data: JSON.stringify(o) });
+    expect(isAiChannel()).toBe(false);
     msg({ setupComplete: {} });
     const session = await p;
     msg({ serverContent: { modelTurn: { parts: [{ inlineData: { data: Buffer.alloc(10).toString('base64') } }] } } });

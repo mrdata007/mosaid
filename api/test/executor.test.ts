@@ -56,10 +56,17 @@ describe('executor', () => {
     expect(res.json()).toEqual({ data: ['production.draft'] });
   });
 
-  it('returns the full permission catalogue for the owner', async () => {
+  it('returns the full owner catalogue after switching on payroll for this company', async () => {
+    const before = (await op('me.permissions', 'tok-owner-a')).json().data as string[];
+    expect(before.sort()).toEqual(PERMISSION_CODES.filter((c) => !c.startsWith('payroll.')).sort());
+    expect((await op('company.set_payroll_enabled', 'tok-worker-a', { on: true })).statusCode).toBe(403);
+    expect((await op('company.set_payroll_enabled', 'tok-owner-a', { on: true })).json()).toEqual({ data: { on: true } });
+    expect((await op('me.company', 'tok-owner-a')).json().data.payrollEnabled).toBe(true);
+    expect((await op('me.company', 'tok-owner-b')).json().data.payrollEnabled).toBe(false);
     const res = await op('me.permissions', 'tok-owner-a');
     const data = (res.json() as { data: string[] }).data;
     expect([...data].sort()).toEqual([...PERMISSION_CODES].sort());
+    expect((await op('company.set_payroll_enabled', 'tok-owner-a', { on: false })).json()).toEqual({ data: { on: false } });
   });
 
   it('me.company answers the session company only', async () => {

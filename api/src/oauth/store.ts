@@ -6,7 +6,7 @@
 // other's routes (dbSessions refuses anything but 43 characters).
 import { createHash, createHmac, randomBytes } from 'node:crypto';
 import type { DbConn, DbPool } from '../db.js';
-import { inTransaction } from '../executor.js';
+import { inAiTransaction } from '../executor.js';
 import { sha256hex } from '../auth/session.js';
 import type { Vendor } from './clients.js';
 
@@ -41,7 +41,7 @@ export function rotatedPair(key: string, refreshToken: string): { access: string
 }
 
 export function authTx<T>(pool: DbPool, fn: (conn: DbConn) => Promise<T>): Promise<T> {
-  return inTransaction(pool, async (conn) => {
+  return inAiTransaction(pool, async (conn) => {
     await conn.query('SET LOCAL ROLE app_auth');
     return fn(conn);
   });
