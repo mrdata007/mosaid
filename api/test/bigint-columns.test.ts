@@ -15,6 +15,7 @@ const REVIEWED = [
   'customers.credit_check',
   'customers.exposure',
   'holdbacks.list',
+  'issued.document_reserved',
   'items.list',
   'payables.aging',
   // Payroll C4 (0958): gross / net to pay / employer totals per run (bigint), mapped with int() = Number().
@@ -39,6 +40,11 @@ afterAll(async () => {
 });
 
 describe('top-level bigint / numeric result columns', () => {
+  it('maps a cheque reservation returned as a PostgreSQL bigint string to exact centimes', () => {
+    const op = REGISTRY.get('issued.document_reserved');
+    expect(op?.map?.([{ reserved: '120000' }])).toEqual({ reservedCentimes: 120000 });
+  });
+
   it('only the reviewed ops return them, and each of those has a map', async () => {
     const found: string[] = [];
     const unprepared: string[] = [];

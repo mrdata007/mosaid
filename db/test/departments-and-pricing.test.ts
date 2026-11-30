@@ -64,6 +64,7 @@ const LATER_CODES = ['chatter.post', 'drive.view', 'drive.upload', 'sites.view',
 // sage-task-3: the upgrade fixture ends at 0036.
 LATER_CODES.push('bank.view', 'bank.import', 'bank.reconcile');
 LATER_CODES.push('payroll.view', 'payroll.prepare', 'payroll.declare', 'payroll.pay');
+LATER_CODES.push('cheques.prepare', 'cheques.issue'); // 0991
 
 describe('templates of a company created after 0036', () => {
   let companyId: string;

@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import type { TestDb } from '../../src/testing.js';
 import type { InvoicingCo } from './invoicing.js';
 
-export async function instrumentAccount(db: TestDb, c: InvoicingCo) {
+export async function instrumentAccount(db: TestDb, c: Pick<InvoicingCo, 'co' | 'as'>) {
   // The book only needs a bank account reference. Use the same synthetic envelope as the bank tests.
   const key = randomUUID();
   await db.asAdmin((q) => q('INSERT INTO company_file_keys(id,company_id,wrapped_key) VALUES ($1,$2,$3)',
@@ -15,8 +15,10 @@ export async function instrumentAccount(db: TestDb, c: InvoicingCo) {
   return id;
 }
 
-export async function instrumentBill(db: TestDb, c: InvoicingCo, gross: number, vat: number, operation = 'GOODS') {
-  const header = { supplier_id: c.p.supplier, supplier_ref: randomUUID(), invoice_date: '2026-09-01', total_centimes: gross, vat_centimes: vat };
+export async function instrumentBill(
+  db: TestDb, c: InvoicingCo, gross: number, vat: number, operation = 'GOODS', supplierRef: string = randomUUID(),
+) {
+  const header = { supplier_id: c.p.supplier, supplier_ref: supplierRef, invoice_date: '2026-09-01', total_centimes: gross, vat_centimes: vat };
   const line = { description: 'Prestation essai', line_total_centimes: gross, vat_centimes: vat, vat_rate_bp: 2000 };
   return db.asUser(c.as('owner'), async (q) => {
     const [bill] = await q<{ id: string }>(

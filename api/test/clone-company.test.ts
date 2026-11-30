@@ -6,7 +6,8 @@ import { Readable } from 'node:stream';
 import { join } from 'node:path';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import { openPg, type Db } from '../../db/src/db.js';
-import { createTestDb, ledgerOn, type TestDb } from '../../db/src/testing.js';
+import { createTestDb, ledgerOn, type TestDb, type UserCtx } from '../../db/src/testing.js';
+import { instrumentBill } from '../../db/test/fixtures/issued-instruments.js';
 import {
   approveInvoiceText,
   createInvoice,
@@ -35,6 +36,8 @@ let root: string;
 let sourceId: string;
 let draft: string;
 let posted: string;
+let reservedBill: string;
+const reservedBillRef = 'B2-COPY-001';
 let driveBytes: Buffer;
 const master = { id: 'test', key: newDataKey() };
 const driveFile = randomUUID();
@@ -54,6 +57,14 @@ async function one<T>(sql: string, params: unknown[] = []): Promise<T> {
   const [row] = await query<T>(sql, params);
   if (!row) throw new Error('Expected a fixture row for ' + sql);
   return row;
+}
+async function billBalance(who: UserCtx, billId: string) {
+  const [balance] = await t.asUser(who, (q) => q(
+    `SELECT o.open_centimes::int AS open, r.reserved::int AS reserved, (o.open_centimes-r.reserved)::int AS available
+       FROM app.document_open('out',ARRAY[$1::uuid],app.today()) o
+       CROSS JOIN (SELECT app.document_reserved($1) AS reserved) r`, [billId],
+  ));
+  return balance;
 }
 async function bytes(iter: AsyncIterable<Buffer>) {
   const chunks: Buffer[] = [];
@@ -175,6 +186,7 @@ beforeAll(async () => {
     if (ref !== 'waiting') await t.asUser(source.as('checker'), (q) => q('SELECT app.decide_text_check($1,true)', [check!.id]));
     if (ref === 'stale') await query("UPDATE supplier_invoices SET supplier_ref='edited' WHERE id=$1", [bill!.id]);
   }
+  reservedBill = await instrumentBill(t, source, 120000, 20000, 'GOODS', reservedBillRef);
   await ledgerOn(t, sourceId);
   await query(
     `INSERT INTO app.vat_posted_dual_classes(company_id,bill_id,rate,account_id,period_end,assets)
@@ -291,6 +303,18 @@ beforeAll(async () => {
     VALUES ($1,$2,'Fixture','Synthetic',$3,decode($4,'hex'),'1234')`,
     [sourceId, account, kid, sealed.toString('hex')],
   );
+  await t.asUser(source.as('achats'), async (q) => {
+    for (const [kind, amount] of [['cheque', 75000], ['lcn', 45000]] as const) {
+      const [book] = await q<{ id: string }>('SELECT app.instrument_book_create($1::jsonb) AS id', [
+        { client_event_id: randomUUID(), bank_account_id: account, kind, first_number: '0000201', last_number: '0000201' },
+      ]);
+      await q('SELECT app.issued_save($1::jsonb)', [{
+        client_event_id: randomUUID(), book_id: book!.id, supplier_id: source.p.supplier, amount_centimes: amount,
+        issue_date: '2026-09-10', due_date: '2026-10-10', place: 'Rabat',
+        allocations: [{ document_id: reservedBill, amount_centimes: amount }],
+      }]);
+    }
+  });
   // Payroll C2: the source has payroll on, pay terms (which write the real day rate into employees), pay facts
   // and a sealed employee RIB, through the real functions as its owner. None of it may reach a test copy.
   const employeeRib = await bytes(encryptStream(Readable.from([Buffer.from(payRib)]), dataKey,
@@ -329,6 +353,16 @@ it('copies the business graph and files, provisions an independent test seat, an
   expect(await identities()).toEqual(globalBefore);
   expect(await fingerprint(sourceId)).toEqual(before);
   const copied = await fingerprint(id);
+  for (const table of ['instrument_books', 'instrument_leaves', 'issued_instruments', 'issued_instrument_allocations']) {
+    expect(before[table]!.rows, table).toBe(2);
+    expect(copied[table]!.rows, table).toBe(0);
+  }
+  expect(await query(
+    `SELECT i.kind, l.number FROM issued_instruments i
+       JOIN instrument_leaves l ON (l.company_id,l.id,l.issued_instrument_id)=(i.company_id,i.leaf_id,i.id)
+      WHERE i.company_id=$1 AND i.state='prepared' AND l.state='reserved' ORDER BY i.kind`, [sourceId],
+  )).toEqual([{ kind: 'cheque', number: '0000201' }, { kind: 'lcn', number: '0000201' }]);
+  expect(await billBalance(source.as('achats'), reservedBill)).toEqual({ open: 120000, reserved: 120000, available: 0 });
   for (const name of copyTables) {
     // The one source face becomes a new neutral silhouette. Its bytes do not count as copied.
     expect(result.rows[name], name).toBe(before[name]!.rows - (name === 'files' ? 1 : 0));
@@ -531,6 +565,9 @@ it('copies the business graph and files, provisions an independent test seat, an
   expect(await runIssueCredentials([...args, '--confirm'], cli), messages.join('\n')).toBe(0);
   expect(await runIssueCredentials([...args, '--confirm'], cli)).toBe(1);
   const { user_id: user } = await one<{ user_id: string }>('SELECT user_id FROM memberships WHERE company_id=$1', [id]);
+  const copyBill = await one<{ id: string }>('SELECT id FROM supplier_invoices WHERE company_id=$1 AND supplier_ref=$2', [id, reservedBillRef]);
+  expect(copyBill.id).not.toBe(reservedBill);
+  expect(await billBalance({ companyId: id, userId: user }, copyBill.id)).toEqual({ open: 120000, reserved: 0, available: 120000 });
   const device = await one<{ id: string }>(
     "INSERT INTO enrolled_devices(company_id,user_id,label,enrolled_by) VALUES ($1,$2,'Fixture',$2) RETURNING id",
     [id, user],
