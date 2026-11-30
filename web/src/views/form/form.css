@@ -880,3 +880,20 @@ a.o-smart {
   .o-form-view[data-action-labels] .o-lines { max-inline-size: 100%; overflow-x: auto; }
   .o-form-view[data-action-labels] .o-form-crumbs__current { white-space: normal; overflow-wrap: anywhere; }
 }
+
+/* G7 (Ali 2026-11-30, ~894 px): the Enregistrer / Ignorer row of a changed record crowded and overlapped the smart
+   buttons and the pager. No column of the control panel gets narrower than what it holds: the smart buttons wrap
+   instead; below 64em they take their own row under Nouveau and the record's name, so the save row has the width. */
+.o-form-view .o-cp {
+  grid-template-columns: minmax(min-content, 1fr) auto minmax(min-content, 1fr);
+}
+.o-form-view .o-cp__start > .o-btn { flex: none; }
+.o-form-view .o-form-crumbs { flex: 0 1 auto; }
+.o-form-view .o-smart-buttons { flex-wrap: wrap; justify-content: center; }
+.o-form-view[data-action-labels] .o-form-dirty__btn { flex: none; white-space: nowrap; }
+@media (width < 64em) {
+  .o-form-view .o-cp { grid-template-columns: minmax(min-content, 1fr) auto; }
+  .o-form-view .o-cp__middle { grid-column: 1 / -1; grid-row: 2; justify-content: flex-start; }
+  .o-form-view .o-cp__middle:empty { display: none; }
+  .o-form-view .o-smart-buttons { justify-content: flex-start; }
+}

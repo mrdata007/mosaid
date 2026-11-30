@@ -536,12 +536,15 @@ describe('screens', () => {
         fixture(unitsList, () => units), fixture(unitsSave, () => { units.push({ id: unitId, code: 'kg', icon: null }); return { id: unitId }; }),
       ],
     });
-    await user.click(await screen.findByRole('button', { name: 'Créer un fournisseur' }));
+    // G7: creating is the picker list's last choice (no button beside the field: it was the next Tab stop)
+    await user.click(await screen.findByRole('combobox', { name: 'Fournisseur' }));
+    await user.click(await screen.findByRole('option', { name: 'Créer un fournisseur' }));
     let dialog = within(await screen.findByRole('dialog'));
     await user.type(dialog.getByRole('textbox', { name: 'Nom' }), 'Fournitures test');
     await user.click(dialog.getByRole('button', { name: /^Enregistrer/ }));
     await user.click(screen.getByRole('button', { name: 'Ajouter un produit' }));
-    await user.click(screen.getByRole('button', { name: 'Créer un produit' }));
+    await user.click(screen.getByRole('combobox', { name: 'Produit 1' }));
+    await user.click(await screen.findByRole('option', { name: 'Créer un produit' }));
     dialog = within(await screen.findByRole('dialog'));
     await user.type(dialog.getByRole('textbox', { name: 'Nom' }), 'Cuivre');
     await user.type(await dialog.findByRole('textbox', { name: /Unité/ }), 'kg');
@@ -553,6 +556,26 @@ describe('screens', () => {
     await waitFor(() => expect(calls(purchaseOrdersCreate.name)[0]?.input).toMatchObject({
       supplierId, lines: [expect.objectContaining({ itemId, unitId, unitPriceCentimes: 1000 })],
     }));
+  });
+
+  it('G7: Tab after the chosen supplier goes to Référence fournisseur; the letters stay there and no "Créer un fournisseur" popup opens', async () => {
+    const { user } = renderAt('/a/achats/demandes/new', { permissions: [...BUYER, 'partners.edit', 'catalog.edit'] });
+    const supplier = await screen.findByRole('combobox', { name: 'Fournisseur' });
+    await waitFor(() => expect(supplier).toHaveFocus());
+    await user.keyboard('Cuiv');
+    await user.click(await screen.findByRole('option', { name: 'Cuivrerie Fès' }));
+    await user.tab();
+    const ref = screen.getByRole('textbox', { name: 'Référence fournisseur' });
+    expect(ref).toHaveFocus();
+    await user.keyboard('REF 12');
+    expect(ref).toHaveValue('REF 12');
+    expect(screen.queryByRole('dialog')).toBeNull();
+    // nothing found: the create choice is the active one, Enter opens it with what was typed
+    await user.clear(supplier);
+    await user.type(supplier, 'Zzz nouveau');
+    expect(await screen.findByRole('option', { name: 'Créer un fournisseur' })).toHaveAttribute('aria-selected', 'true');
+    await user.keyboard('{Enter}');
+    expect(within(await screen.findByRole('dialog')).getByRole('textbox', { name: 'Nom' })).toHaveValue('Zzz nouveau');
   });
 
   it('a new request: a priced line (no amount sent)', async () => {
