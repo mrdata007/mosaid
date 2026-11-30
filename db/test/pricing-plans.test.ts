@@ -64,7 +64,7 @@ afterAll(async () => {
 });
 
 describe('pricing plans catalog & defaults (0420)', () => {
-  it('stores the three tiers as data (5/12/25 logins, 100/300/600 docs, 4/12/24 USD) and defaults new companies to pro', async () => {
+  it('stores the three tiers as data (5/12/25 logins, 100/300/600 docs, 5/12/24 USD) and defaults new companies to pro', async () => {
     const rows = await t.asAdmin((q) =>
       q<{ code: string; max_logins: number; monthly_ai_docs: number; monthly_ai_budget_micro_usd: string; extra_pack_docs: number; extra_pack_budget_micro_usd: string }>(
         `SELECT code, max_logins, monthly_ai_docs, monthly_ai_budget_micro_usd::text, extra_pack_docs, extra_pack_budget_micro_usd::text
@@ -72,7 +72,7 @@ describe('pricing plans catalog & defaults (0420)', () => {
       ),
     );
     expect(rows).toEqual([
-      { code: 'atelier', max_logins: 5, monthly_ai_docs: 100, monthly_ai_budget_micro_usd: '4000000', extra_pack_docs: 100, extra_pack_budget_micro_usd: '4000000' },
+      { code: 'atelier', max_logins: 5, monthly_ai_docs: 100, monthly_ai_budget_micro_usd: '5000000', extra_pack_docs: 100, extra_pack_budget_micro_usd: '4000000' },
       { code: 'pro', max_logins: 12, monthly_ai_docs: 300, monthly_ai_budget_micro_usd: '12000000', extra_pack_docs: 100, extra_pack_budget_micro_usd: '4000000' },
       { code: 'marches', max_logins: 25, monthly_ai_docs: 600, monthly_ai_budget_micro_usd: '24000000', extra_pack_docs: 100, extra_pack_budget_micro_usd: '4000000' },
     ]);
@@ -168,9 +168,9 @@ describe('AI document monthly quota, budget cap, and +100 doc packs (0422)', () 
     const co = await createMinimalCompany('Quota AI SARL');
     await asStaff((q) => q('SELECT staff.set_plan_tier_once($1, $2, $3, $4, $5)', [explToken, randomUUID(), co.companyId, 'atelier', 'client en formule atelier']));
 
-    // Default AI budget cap on atelier = 4 USD (4_000_000 micro-USD).
+    // Default AI budget cap on atelier = 5 USD (5_000_000 micro-USD, raised from 4 USD by 0912).
     const limitBefore = await t.asAdmin((q) => q<{ l: string }>('SELECT app._ai_limit($1)::text AS l', [co.companyId]));
-    expect(limitBefore[0]!.l).toBe('4000000');
+    expect(limitBefore[0]!.l).toBe('5000000');
 
     // Simulate 100 completed inbox_read documents this month + 1 pending inbox item claimed by worker.
     const itemId = await t.asAdmin(async (q) => {
@@ -220,9 +220,9 @@ describe('AI document monthly quota, budget cap, and +100 doc packs (0422)', () 
     )[0]!.r;
     expect(packReplay.extraAiDocs).toBe(100);
 
-    // Budget cap is now 4 + 4 = 8 USD.
+    // Budget cap is now 5 + 4 = 9 USD (plan default after 0912 + one 4 USD pack).
     const limitAfter = await t.asAdmin((q) => q<{ l: string }>('SELECT app._ai_limit($1)::text AS l', [co.companyId]));
-    expect(limitAfter[0]!.l).toBe('8000000');
+    expect(limitAfter[0]!.l).toBe('9000000');
 
     // Re-claiming the item now succeeds in intake.read_reserve!
     await t.asAdmin((q) =>
@@ -234,6 +234,43 @@ describe('AI document monthly quota, budget cap, and +100 doc packs (0422)', () 
       q<{ outcome: string }>(`SELECT outcome FROM intake.read_reserve($1, 'claude-sonnet-5-5', 2)`, [itemId]),
     );
     expect(res2[0]!.outcome).toBe('ok');
+  });
+});
+
+describe('Atelier AI budget is 5 USD (0912)', () => {
+  const limit = (companyId: string) => t.asAdmin((q) => q<{ l: string }>('SELECT app._ai_limit($1)::text AS l', [companyId])).then((r) => r[0]!.l);
+  const setTier = (companyId: string, tier: string) =>
+    asStaff((q) => q('SELECT staff.set_plan_tier_once($1, $2, $3, $4, $5)', [explToken, randomUUID(), companyId, tier, 'test budget 0912']));
+
+  it('gives an Atelier company 5000000 micro-USD, leaves Pro and Marches as they were, and keeps the extra pack at 4 USD', async () => {
+    const at = await createMinimalCompany('Atelier Budget SARL');
+    const pro = await createMinimalCompany('Pro Budget SARL');
+    const ma = await createMinimalCompany('Marches Budget SARL');
+    await setTier(at.companyId, 'atelier');
+    await setTier(ma.companyId, 'marches');
+    expect(await limit(at.companyId)).toBe('5000000');
+    expect(await limit(pro.companyId)).toBe('12000000');
+    expect(await limit(ma.companyId)).toBe('24000000');
+    const tiers = await t.asAdmin((q) =>
+      q<{ code: string; b: string; p: string }>('SELECT code, monthly_ai_budget_micro_usd::text AS b, extra_pack_budget_micro_usd::text AS p FROM public.plan_tiers ORDER BY sort_order'),
+    );
+    expect(tiers).toEqual([
+      { code: 'atelier', b: '5000000', p: '4000000' },
+      { code: 'pro', b: '12000000', p: '4000000' },
+      { code: 'marches', b: '24000000', p: '4000000' },
+    ]);
+  });
+
+  it('never touches a manual per-company budget (ai_budgets row stays as staff set it)', async () => {
+    const co = await createMinimalCompany('Atelier Override SARL');
+    await setTier(co.companyId, 'atelier');
+    await t.asAdmin((q) => q('SELECT app.admin_set_ai_budget($1, 3000000)', [co.companyId]));
+    expect(await limit(co.companyId)).toBe('3000000');
+    const row = await t.asAdmin((q) => q<{ m: string }>('SELECT monthly_limit_micro_usd::text AS m FROM public.ai_budgets WHERE company_id = $1', [co.companyId]));
+    expect(row).toEqual([{ m: '3000000' }]);
+    // Back to the default: the plan's 5 USD applies.
+    await t.asAdmin((q) => q('SELECT app.admin_set_ai_budget($1, NULL)', [co.companyId]));
+    expect(await limit(co.companyId)).toBe('5000000');
   });
 });
 

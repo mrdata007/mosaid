@@ -6,7 +6,7 @@ Implements the decided pricing grid from `docs/business/grille-tarifaire-2026-11
 ## What Is Enforced (SQL + API + Web)
 
 1. **Plan tiers stored as data (`public.plan_tiers` + `companies.plan_tier`)**:
-   - `atelier`: 5 personal logins, 100 AI documents/month, 4 USD (`4_000_000` micro-USD) AI budget cap.
+   - `atelier`: 5 personal logins, 100 AI documents/month, 5 USD (`5_000_000` micro-USD, raised from 4 USD by migration `0912`) AI budget cap.
    - `pro` (default for existing & newly created companies): 12 personal logins, 300 AI documents/month, 12 USD (`12_000_000` micro-USD) AI budget cap.
    - `marches`: 25 personal logins, 600 AI documents/month, 24 USD (`24_000_000` micro-USD) AI budget cap.
    - Existing trial states (`trial` -> `read_only` -> `blocked` / `active` / `locked` from `0060`) remain untouched and orthogonal.
