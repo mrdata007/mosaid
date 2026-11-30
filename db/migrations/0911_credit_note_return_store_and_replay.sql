@@ -6,7 +6,7 @@
 --   note) still looked "delivered": the goods went back there again (phantom stock in that store, the other
 --   store short). Now, per store, what is still out = deliveries (minus their reversals) of the line's
 --   delivery-note lines / counter-sale line, minus the BL returns of those note lines (minus a cancelled
---   return's reversal), minus the customer returns already posted by credit notes of the same original lines
+--   return's reversal; counted against the store the delivery note left from, wherever the return landed), minus the customer returns already posted by credit notes of the same original lines
 --   (minus a cancelled credit note's reversal). Same pool as app._credit_delivered_batches (0666), widened for
 --   credit notes to every original invoice line on the same note lines / the same order line (two order
 --   invoices on one order line share the delivered goods). Only stores with something still out qualify;
@@ -67,15 +67,19 @@ CREATE OR REPLACE FUNCTION app._credit_return_location(
          AND ((m.source_type = 'delivery_note_line' AND m.source_id IN (SELECT id FROM dnl))
               OR (m.source_type = 'invoice_line' AND m.source_id IN (SELECT id FROM il)))
       UNION ALL
-      -- #151: back by a delivery-note return (bon de retour) of those note lines, minus a cancelled return
-      SELECT m.location_id, m.qty_base, m.seq, false
+      -- #151: back by a delivery-note return (bon de retour) of those note lines, minus a cancelled return.
+      -- Counted against the store its DELIVERY NOTE left from (lead decision, Fable review of #192), not the
+      -- store it landed in: a return into the damaged store, or into another store, still closes that delivery.
+      SELECT d.location_id, m.qty_base, m.seq, false
         FROM public.stock_movements m
+        JOIN public.delivery_return_lines rl ON rl.company_id = m.company_id AND rl.id = m.source_id
+        JOIN public.delivery_note_lines dl ON dl.company_id = rl.company_id AND dl.id = rl.delivery_note_line_id
+        JOIN public.delivery_notes d ON d.company_id = dl.company_id AND d.id = dl.delivery_note_id
        WHERE m.company_id = p_company AND m.item_id = p_item_id
          AND m.movement_type IN ('customer_return', 'reversal')
          AND (p_batch_id IS NULL OR m.batch_id = p_batch_id)
          AND m.source_type = 'delivery_return_line'
-         AND m.source_id IN (SELECT rl.id FROM public.delivery_return_lines rl
-                              WHERE rl.company_id = p_company AND rl.delivery_note_line_id IN (SELECT id FROM dnl))
+         AND dl.id IN (SELECT id FROM dnl)
       UNION ALL
       -- #151: back by an earlier credit note of those original lines, minus a cancelled credit note
       SELECT m.location_id, m.qty_base, m.seq, false

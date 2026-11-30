@@ -5,6 +5,8 @@
 //        -> order invoice for the remaining 5 -> credit note returning 5 -> back into A (B untouched).
 //        Scenario B: order 10 -> BL3 5 from A, BL4 5 from B -> order invoice 10 -> CN1 returns 5 (into B, the
 //        latest delivery) -> CN2 returns the other 5 -> into A (never 10 into B).
+//        A bon de retour counts against the store its delivery note left from (lead decision on the Fable review),
+//        even when it lands in the damaged store or another store.
 //   #153 credit_notes.create (app.create_credit_note_once with the lots): the lots are in the replay
 //        fingerprint. Identical replay -> the same id, nothing written; same event id with other lots, without
 //        the lots or with lots added -> invalid_event, the chosen lot untouched.
@@ -127,6 +129,88 @@ describe('#151 credit note return store after BL returns and earlier credit note
     const b = await orderInvoice(order, ol, 5);
     expect(await creditReturn(a.inv, a.line, 5)).toEqual([{ loc: storeB, q: '5.000' }]);
     expect(await creditReturn(b.inv, b.line, 5)).toEqual([{ loc: L.cat.warehouse, q: '5.000' }]);
+    expect(await levels()).toEqual(['10.000', '10.000']);
+    await expectStockInvariants(t, L.co.companyId);
+  });
+
+  /** BL1 5 from the warehouse, BL2 5 from store B, then a bon de retour of all of BL2 (return_to, into `into`). */
+  async function scenarioAReturn(returnTo: 'stock' | 'damaged', into: string) {
+    await freshItem();
+    const { order, ol } = await order10();
+    await deliver5(order, ol, L.cat.warehouse);
+    const dn2 = await deliver5(order, ol, storeB);
+    const br = await val<string>(L.as('ventes'), 'SELECT app.create_delivery_return($1, $2::jsonb, $3, NULL, $4, NULL)::text AS v', [
+      dn2.dn, JSON.stringify([{ delivery_note_line_id: dn2.dnl, qty: 5, return_to: returnTo }]), 'refus', into,
+    ]);
+    await t.asUser(L.as('ventes'), (q) => q('SELECT app.post_delivery_return($1)', [br]));
+    return orderInvoice(order, ol, 5);
+  }
+
+  it('Fable review: BL2 returned into the DAMAGED store still closes BL2 -> the credit note returns into the warehouse, store B unchanged', async () => {
+    const damaged = (await admin<{ id: string }>(
+      `SELECT id::text FROM locations WHERE company_id = $1 AND kind = 'damaged' AND active ORDER BY created_at LIMIT 1`, [L.co.companyId]))[0]!.id;
+    const { inv, line } = await scenarioAReturn('damaged', storeB);
+    expect(await levels()).toEqual(['5.000', '5.000']);
+    expect(await levelOf(t, item, damaged)).toBe('5.000');
+    expect(await creditReturn(inv, line, 5)).toEqual([{ loc: L.cat.warehouse, q: '5.000' }]);
+    expect(await levels()).toEqual(['10.000', '5.000']);
+    await expectStockInvariants(t, L.co.companyId);
+  });
+
+  it('Fable review: BL2 (left from store B) returned INTO the warehouse counts against store B, the store its note left from', async () => {
+    // Lead rule: a bon de retour closes the delivery of the store its delivery note left from, wherever it lands.
+    // So store B has nothing out any more (5 left, 5 back by the return) and the warehouse still has its 5 out:
+    // the credit note returns into the warehouse (which also got BL2's goods: 10 - 5 + 5 + 5 = 15), B stays at 5.
+    const { inv, line } = await scenarioAReturn('stock', L.cat.warehouse);
+    expect(await levels()).toEqual(['10.000', '5.000']);
+    expect(await creditReturn(inv, line, 5)).toEqual([{ loc: L.cat.warehouse, q: '5.000' }]);
+    expect(await levels()).toEqual(['15.000', '5.000']);
+    await expectStockInvariants(t, L.co.companyId);
+  });
+
+  it('lot-tracked: same lot in both stores, BL2 (store B) back by a bon de retour -> the credit note (no lot chosen) returns that lot into the warehouse', async () => {
+    n += 1;
+    item = await makeLotItem(t, L, `COLLE-${n}`);
+    const lot = (await admin<{ id: string }>(
+      `INSERT INTO batches (company_id, item_id, batch_number, expiry_date) VALUES ($1, $2, $3, app.today() + 60) RETURNING id::text AS id`,
+      [L.co.companyId, item, `COL-${n}`]))[0]!.id;
+    for (const loc of [L.cat.warehouse, storeB]) {
+      await t.asUser(owner(), (q) => q(`SELECT app.post_stock_movement($1, $2, $3, 'receipt', 10, 100000, 'test', NULL)`, [item, loc, lot]));
+    }
+    const { order, ol } = await order10();
+    await deliver5(order, ol, L.cat.warehouse);
+    const dn2 = await deliver5(order, ol, storeB);
+    const br = await val<string>(L.as('ventes'), 'SELECT app.create_delivery_return($1, $2::jsonb, $3, NULL, $4, NULL)::text AS v', [
+      dn2.dn, JSON.stringify([{ delivery_note_line_id: dn2.dnl, qty: 5, batch_id: lot }]), 'refus', storeB,
+    ]);
+    await t.asUser(L.as('ventes'), (q) => q('SELECT app.post_delivery_return($1)', [br]));
+    const { inv, line } = await orderInvoice(order, ol, 5);
+    const cn = await val<string>(L.as('office'), 'SELECT app.create_credit_note_once($1, $2, $3::jsonb, NULL, $4::jsonb)::text AS v', [
+      uuid(), inv, JSON.stringify([{ invoice_line_id: line, qty: 5, return_to: 'stock' }]), '[]',
+    ]);
+    await t.asUser(L.as('office'), (q) => q('SELECT app.post_credit_note($1)', [cn]));
+    expect(await admin<{ loc: string; b: string; q: string }>(
+      `SELECT m.location_id::text AS loc, m.batch_id::text AS b, m.qty_base::text AS q FROM stock_movements m JOIN invoice_lines l ON l.id = m.source_id
+        WHERE m.source_type = 'invoice_line' AND m.movement_type = 'customer_return' AND l.invoice_id = $1`, [cn])).toEqual([{ loc: L.cat.warehouse, b: lot, q: '5.000' }]);
+    expect([await levelOf(t, item, L.cat.warehouse, lot), await levelOf(t, item, storeB, lot)]).toEqual(['10.000', '10.000']);
+    await expectStockInvariants(t, L.co.companyId);
+  });
+
+  it('note-based invoice (one line per delivery note): each line returns into its own note store; an earlier credit note on the line leaves the rest there', async () => {
+    await freshItem();
+    const { order, ol } = await order10();
+    const dn1 = await deliver5(order, ol, L.cat.warehouse);
+    const dn2 = await deliver5(order, ol, storeB);
+    const inv = await val<string>(L.as('ventes'), 'SELECT app.create_invoice_from_delivery_notes($1::uuid[])::text AS v', [[dn1.dn, dn2.dn]]);
+    await approveInvoiceText(t, L, inv);
+    await postInvoice(t, L.as('office'), inv);
+    const byNote = new Map((await admin<{ id: string; d: string }>(
+      'SELECT id::text, delivery_note_line_id::text AS d FROM invoice_lines WHERE invoice_id = $1', [inv])).map((r) => [r.d, r.id]));
+    expect(byNote.size).toBe(2);
+    expect(await levels()).toEqual(['5.000', '5.000']);
+    expect(await creditReturn(inv, byNote.get(dn2.dnl)!, 3)).toEqual([{ loc: storeB, q: '3.000' }]);
+    expect(await creditReturn(inv, byNote.get(dn2.dnl)!, 2)).toEqual([{ loc: storeB, q: '2.000' }]);
+    expect(await creditReturn(inv, byNote.get(dn1.dnl)!, 5)).toEqual([{ loc: L.cat.warehouse, q: '5.000' }]);
     expect(await levels()).toEqual(['10.000', '10.000']);
     await expectStockInvariants(t, L.co.companyId);
   });
