@@ -314,14 +314,14 @@ describe('rates are data, the function is pure and walled', () => {
     await expect(compute(monthly(1, { seniority_start: '01/02/2020' }))).rejects.toThrow(/payroll_input_invalid/);
   });
 
-  it('is IMMUTABLE and STRICT with a pinned search_path, deterministic, and not executable by app_user', async () => {
+  it('is IMMUTABLE (not STRICT: NULL must raise) with a pinned search_path, deterministic, and not executable by app_user', async () => {
     const rows = await t.asAdmin((q) => q<{ name: string; vol: string; strict: boolean; config: string[] | null; user_exec: boolean; owner: string }>(
       `SELECT p.proname AS name, p.provolatile AS vol, p.proisstrict AS strict, p.proconfig AS config,
               has_function_privilege('app_user', p.oid, 'EXECUTE') AS user_exec, pg_get_userbyid(p.proowner) AS owner
          FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
         WHERE n.nspname = 'app' AND p.proname LIKE '\\_payroll\\_%' AND p.proname NOT IN ('_payroll_wall', '_payroll_ai_channel')
         ORDER BY 1`));
-    expect(rows.map((r) => r.name)).toEqual(['_payroll_compute', '_payroll_in', '_payroll_ir_bareme', '_payroll_line',
+    expect(rows.map((r) => r.name)).toEqual(['_payroll_bool', '_payroll_compute', '_payroll_in', '_payroll_ir_bareme', '_payroll_line',
       '_payroll_param', '_payroll_param_num', '_payroll_round', '_payroll_setting', '_payroll_setting_num']);
     for (const r of rows) {
       expect(r.vol, r.name).toBe('i');
@@ -329,7 +329,10 @@ describe('rates are data, the function is pure and walled', () => {
       expect(r.owner, r.name).toBe('app_owner');
       expect(r.config, r.name).toEqual(['search_path=app, public, pg_temp']);
     }
-    expect(rows.find((r) => r.name === '_payroll_compute')!.strict).toBe(true);
+    const strict = Object.fromEntries(rows.map((r) => [r.name, r.strict]));
+    expect(strict._payroll_compute).toBe(false);
+    expect(strict._payroll_round).toBe(true);
+    expect(strict._payroll_ir_bareme).toBe(true);
     const [a, b] = [await compute(GOLDEN[7]!.inputs), await compute(GOLDEN[7]!.inputs)];
     expect(a).toEqual(b);
     await expect(t.asUser({ userId: company.userIds.owner, companyId: company.companyId }, (q) =>
@@ -388,5 +391,72 @@ describe('the golden workbook (docs/payroll/golden-payslips-2026.xlsx)', () => {
 
   it('the committed file is the generated one (npx tsx scripts/payroll-golden.ts)', () => {
     expect(readFileSync(WORKBOOK_PATH).equals(buildWorkbook())).toBe(true);
+  });
+});
+
+describe('Fable review fixes (M1, S1–S7)', () => {
+  const raw = async (inputs: string | null, params: string | null) =>
+    t.asAdmin((q) => q<{ r: Result | null }>('SELECT app._payroll_compute($1::jsonb, $2::jsonb) AS r', [inputs, params]));
+
+  it('M1: NULL or empty parameters (month whose rates are not loaded) raise, never a NULL payslip', async () => {
+    const inputs = JSON.stringify(GOLDEN[0]!.inputs);
+    await expect(raw(inputs, null)).rejects.toThrow(/parameter_missing/);
+    await expect(raw(inputs, 'null')).rejects.toThrow(/parameter_missing/);
+    await expect(raw(inputs, '{}')).rejects.toThrow(/parameter_missing/);
+    // what the C4 caller will build for a month with no legal_parameters rows (e.g. January 2027 before LF 2027)
+    const [row] = await t.asAdmin((q) => q<{ p: Json | null }>(
+      `SELECT jsonb_object_agg(code, value) AS p FROM legal_parameters
+        WHERE code LIKE 'payroll.%' AND daterange(valid_from, valid_to, '[]') @> DATE '2027-01-31'`));
+    expect(row!.p).toBeNull();
+    await expect(raw(inputs, null)).rejects.toThrow(/parameter_missing/);
+    await expect(raw(null, JSON.stringify(params2026))).rejects.toThrow(/payroll_input_invalid/);
+    await expect(raw('[]', JSON.stringify(params2026))).rejects.toThrow(/payroll_input_invalid/);
+    await expect(raw(inputs, '[1]')).rejects.toThrow(/parameter_invalid/);
+  });
+
+  it('S1: CIMR rates must be numbers between 0 and 10 000 bp', async () => {
+    const member = { ...GOLDEN[1]!.inputs, cimr_member: true };
+    await expect(compute(member, withSettings({ cimr_employee_bp: -300, cimr_employer_bp: 390 }))).rejects.toThrow(/parameter_invalid/);
+    await expect(compute(member, withSettings({ cimr_employee_bp: 300, cimr_employer_bp: 10001 }))).rejects.toThrow(/parameter_invalid/);
+    await expect(compute(member, withSettings({ cimr_employee_bp: '300', cimr_employer_bp: 390 }))).rejects.toThrow(/parameter_invalid/);
+    expect((await compute(member, withSettings({ cimr_employee_bp: 0, cimr_employer_bp: 10000 }))).totals.cimr_employer_centimes).toBe(500000);
+    expect((await compute(member, withSettings({ cimr_employee_bp: null, cimr_employer_bp: null }))).warnings)
+      .toEqual([{ code: 'cimr_rate_missing', blocking: true }]);
+  });
+
+  it('S2: boolean inputs and settings must be JSON booleans', async () => {
+    for (const v of ['oui', 'yes', 'true', 1]) {
+      await expect(compute({ ...GOLDEN[1]!.inputs, cimr_member: v })).rejects.toThrow(/payroll_input_invalid/);
+      await expect(compute(GOLDEN[1]!.inputs, withSettings({ amo_solidarity_only: v }))).rejects.toThrow(/parameter_invalid/);
+    }
+    const badDeductible = { ...params2026, 'payroll.deductible_contributions': { ...params2026['payroll.deductible_contributions'], employee_cnss: 'yes' } };
+    await expect(compute(GOLDEN[1]!.inputs, badDeductible)).rejects.toThrow(/parameter_invalid/);
+    await expect(compute(GOLDEN[1]!.inputs, withSettings({ annualize_month: 'true' }))).rejects.toThrow(/parameter_invalid/);
+    expect((await compute({ ...GOLDEN[1]!.inputs, cimr_member: false })).totals.net_centimes).toBe(466300);
+  });
+
+  it('S3: art167 with a zero rounding step is parameter_invalid, not a division by zero', async () => {
+    for (const key of ['base_round_up_centimes', 'remittance_round_up_centimes']) {
+      const params = { ...params2026, settings: { ir_rounding: 'art167' },
+        'payroll.ir_payment_rounding': { ...params2026['payroll.ir_payment_rounding'], [key]: 0 } };
+      await expect(compute(GOLDEN[2]!.inputs, params)).rejects.toThrow(/parameter_invalid/);
+    }
+  });
+
+  it('S6: an impossible seniority start date is refused', async () => {
+    for (const d of ['2023-02-31', '2023-13-01', '2023-00-10', '2023-04-31', '2023-02-29', '0000-01-01']) {
+      await expect(compute(monthly(500000, { seniority_start: d })), d).rejects.toThrow(/payroll_input_invalid/);
+    }
+    expect((await compute(monthly(500000, { seniority_start: '2024-02-29' }))).totals.seniority_years).toBe(2);
+  });
+
+  it('S7: a negative taxable gross warns (non-blocking)', async () => {
+    const r = await compute(monthly(100000, { variables: [
+      { rubric: 'trop_percu', amount_centimes: -200000, in_cnss_base: true, in_ir_base: true, in_seniority_base: false }] }));
+    expect(r.totals.gross_taxable_centimes).toBe(-100000);
+    expect(r.totals.ir_centimes).toBe(0);
+    expect(r.totals.frais_pro_centimes).toBe(0);
+    expect(r.warnings).toContainEqual({ code: 'negative_taxable_base', blocking: false });
+    expect(r.warnings.find((w) => w.code === 'negative_taxable_base')!.blocking).toBe(false);
   });
 });

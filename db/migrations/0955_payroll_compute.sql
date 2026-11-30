@@ -113,6 +113,24 @@ BEGIN
   RETURN n;
 END $$;
 
+-- A JSON boolean; absent or JSON null gives p_default (NULL default = required). 'oui', 1, "true" are refused.
+CREATE FUNCTION app._payroll_bool(p_value jsonb, p_default boolean, p_error text, p_what text) RETURNS boolean
+  LANGUAGE plpgsql IMMUTABLE
+  SET search_path = app, public, pg_temp
+  AS $$
+BEGIN
+  IF p_value IS NULL OR p_value = 'null'::jsonb THEN
+    IF p_default IS NULL THEN
+      RAISE EXCEPTION '%', p_error USING DETAIL = p_what;
+    END IF;
+    RETURN p_default;
+  END IF;
+  IF jsonb_typeof(p_value) <> 'boolean' THEN
+    RAISE EXCEPTION '%', p_error USING DETAIL = p_what;
+  END IF;
+  RETURN p_value = 'true'::jsonb;
+END $$;
+
 CREATE FUNCTION app._payroll_line(
   p_rubric text, p_kind text, p_quantity numeric, p_unit text, p_base bigint, p_rate_bp numeric,
   p_gain bigint, p_deduction bigint, p_employer bigint
@@ -155,8 +173,10 @@ BEGIN
   RAISE EXCEPTION 'parameter_invalid' USING DETAIL = 'payroll.ir_brackets.bands';
 END $$;
 
+-- Not STRICT on purpose: jsonb_object_agg over no parameter row (a month whose rates are not loaded yet) is
+-- NULL, and a NULL payslip must never pass silently.
 CREATE FUNCTION app._payroll_compute(p_inputs jsonb, p_params jsonb) RETURNS jsonb
-  LANGUAGE plpgsql IMMUTABLE STRICT
+  LANGUAGE plpgsql IMMUTABLE
   SET search_path = app, public, pg_temp
   AS $$
 DECLARE
@@ -228,8 +248,14 @@ DECLARE
   v_sy int; v_sm int; v_sd int;
   b jsonb;
 BEGIN
-  IF jsonb_typeof(p_inputs) <> 'object' OR jsonb_typeof(p_params) <> 'object' THEN
+  IF p_params IS NULL OR p_params = 'null'::jsonb OR p_params = '{}'::jsonb THEN
+    RAISE EXCEPTION 'parameter_missing' USING DETAIL = 'params';
+  END IF;
+  IF p_inputs IS NULL OR jsonb_typeof(p_inputs) <> 'object' THEN
     RAISE EXCEPTION 'payroll_input_invalid' USING DETAIL = 'inputs';
+  END IF;
+  IF jsonb_typeof(p_params) <> 'object' THEN
+    RAISE EXCEPTION 'parameter_invalid' USING DETAIL = 'params';
   END IF;
 
   -- Period (only used for seniority; the engine has no clock).
@@ -261,7 +287,7 @@ BEGIN
   IF v_sen_step NOT IN ('anniversary_month', 'month_after') THEN
     RAISE EXCEPTION 'parameter_invalid' USING DETAIL = 'seniority_step';
   END IF;
-  IF app._payroll_setting(p_params, 'annualize_month') IS DISTINCT FROM 'true'::jsonb THEN
+  IF NOT app._payroll_bool(app._payroll_setting(p_params, 'annualize_month'), NULL, 'parameter_invalid', 'annualize_month') THEN
     -- Only the monthly method (month × 12, annual tax ÷ 12) is built.
     RAISE EXCEPTION 'parameter_invalid' USING DETAIL = 'annualize_month';
   END IF;
@@ -276,7 +302,14 @@ BEGIN
       RAISE EXCEPTION 'parameter_invalid' USING DETAIL = 'payroll.monthly_hours.hours';
     END IF;
   END IF;
-  v_amo_solidarity := coalesce((p_params -> 'settings' ->> 'amo_solidarity_only')::boolean, false);
+  v_amo_solidarity := app._payroll_bool(p_params -> 'settings' -> 'amo_solidarity_only', false, 'parameter_invalid', 'amo_solidarity_only');
+  -- CIMR rates come from the company's adhesion contract (settings); JSON null = no CIMR.
+  FOREACH v_bucket IN ARRAY ARRAY['cimr_employee_bp', 'cimr_employer_bp'] LOOP
+    v_item := nullif(p_params -> 'settings' -> v_bucket, 'null'::jsonb);
+    IF v_item IS NOT NULL AND (jsonb_typeof(v_item) <> 'number' OR (v_item #>> '{}')::numeric NOT BETWEEN 0 AND 10000) THEN
+      RAISE EXCEPTION 'parameter_invalid' USING DETAIL = v_bucket;
+    END IF;
+  END LOOP;
   v_cimr_employee_bp := (p_params -> 'settings' ->> 'cimr_employee_bp')::numeric;
   v_cimr_employer_bp := (p_params -> 'settings' ->> 'cimr_employer_bp')::numeric;
   v_month_days := app._payroll_param_num(p_params, 'payroll.declared_days_warning', 'monthly_days');
@@ -292,9 +325,11 @@ BEGIN
     v_sy := split_part(v_text, '-', 1)::int;
     v_sm := split_part(v_text, '-', 2)::int;
     v_sd := split_part(v_text, '-', 3)::int;
-    IF v_sm NOT BETWEEN 1 AND 12 OR v_sd NOT BETWEEN 1 AND 31 THEN
+    BEGIN
+      PERFORM make_date(v_sy, v_sm, v_sd);  -- refuses 2023-02-31, 2023-13-01, year 0
+    EXCEPTION WHEN datetime_field_overflow OR invalid_datetime_format OR numeric_value_out_of_range THEN
       RAISE EXCEPTION 'payroll_input_invalid' USING DETAIL = 'seniority_start';
-    END IF;
+    END;
     v_sen_years := v_year - v_sy - CASE
       WHEN v_sen_step = 'anniversary_month' AND v_month < v_sm THEN 1
       WHEN v_sen_step = 'month_after' AND v_month <= v_sm THEN 1
@@ -461,7 +496,7 @@ BEGIN
     v_amo_employee := app._payroll_round(
       greatest(v_cnss_gross, 0) * app._payroll_param_num(p_params, 'payroll.amo', 'employee_bp') / 10000, v_line_mode);
   END IF;
-  IF (p_inputs ->> 'cimr_member')::boolean THEN
+  IF app._payroll_bool(p_inputs -> 'cimr_member', false, 'payroll_input_invalid', 'cimr_member') THEN
     IF v_cimr_employee_bp IS NULL OR v_cimr_employer_bp IS NULL THEN
       v_warnings := v_warnings || jsonb_build_array(jsonb_build_object('code', 'cimr_rate_missing', 'blocking', true));
     ELSE
@@ -480,16 +515,22 @@ BEGIN
           app._payroll_param_num(p_params, 'payroll.professional_expenses', 'annual_cap_centimes')) / 12, v_line_mode), 0);
 
   -- Net taxable salary (CGI art. 59-II, 59-III; CIMR capped at a share of the net taxable salary).
-  v_cnss_deductible := CASE WHEN app._payroll_param(p_params, 'payroll.deductible_contributions', 'employee_cnss') = 'true'::jsonb
+  v_cnss_deductible := CASE WHEN app._payroll_bool(app._payroll_param(p_params, 'payroll.deductible_contributions', 'employee_cnss'), NULL,
+           'parameter_invalid', 'payroll.deductible_contributions.employee_cnss')
                             THEN v_cnss_employee ELSE 0 END;
-  v_amo_deductible := CASE WHEN app._payroll_param(p_params, 'payroll.deductible_contributions', 'employee_amo') = 'true'::jsonb
+  v_amo_deductible := CASE WHEN app._payroll_bool(app._payroll_param(p_params, 'payroll.deductible_contributions', 'employee_amo'), NULL,
+           'parameter_invalid', 'payroll.deductible_contributions.employee_amo')
                            THEN v_amo_employee ELSE 0 END;
   IF v_cimr_employee > 0
-     AND app._payroll_param(p_params, 'payroll.deductible_contributions', 'qualifying_retirement') = 'true'::jsonb THEN
+     AND app._payroll_bool(app._payroll_param(p_params, 'payroll.deductible_contributions', 'qualifying_retirement'), NULL,
+           'parameter_invalid', 'payroll.deductible_contributions.qualifying_retirement') THEN
     v_used := v_used || 'payroll.cimr_deduction'::text;
     v_cimr_deductible := least(v_cimr_employee, greatest(app._payroll_round(
       (v_gross_taxable - v_cnss_deductible - v_amo_deductible - v_frais_pro)
         * app._payroll_param_num(p_params, 'payroll.cimr_deduction', 'net_taxable_salary_cap_bp') / 10000, v_line_mode), 0));
+  END IF;
+  IF v_gross_taxable < 0 THEN
+    v_warnings := v_warnings || jsonb_build_array(jsonb_build_object('code', 'negative_taxable_base', 'blocking', false));
   END IF;
   v_net_taxable := v_gross_taxable - v_cnss_deductible - v_amo_deductible - v_cimr_deductible - v_frais_pro;
 
@@ -498,6 +539,9 @@ BEGIN
   IF v_ir_rounding = 'art167' THEN
     v_used := v_used || 'payroll.ir_payment_rounding'::text;
     v_bp := app._payroll_param_num(p_params, 'payroll.ir_payment_rounding', 'base_round_up_centimes');
+    IF v_bp = 0 THEN
+      RAISE EXCEPTION 'parameter_invalid' USING DETAIL = 'payroll.ir_payment_rounding.base_round_up_centimes';
+    END IF;
     v_annual_base := ceil(v_annual_base / v_bp) * v_bp;
   END IF;
   v_ir_before_family := app._payroll_ir_bareme(v_annual_base, app._payroll_param(p_params, 'payroll.ir_brackets', 'bands'));
@@ -509,6 +553,9 @@ BEGIN
   v_ir_annual := greatest(v_ir_before_family - v_family, 0);
   IF v_ir_rounding = 'art167' THEN
     v_bp := app._payroll_param_num(p_params, 'payroll.ir_payment_rounding', 'remittance_round_up_centimes');
+    IF v_bp = 0 THEN
+      RAISE EXCEPTION 'parameter_invalid' USING DETAIL = 'payroll.ir_payment_rounding.remittance_round_up_centimes';
+    END IF;
     v_ir := (ceil(v_ir_annual / 12 / v_bp) * v_bp)::bigint;
   ELSE
     v_ir := round(v_ir_annual / 12)::bigint;
@@ -589,6 +636,9 @@ BEGIN
     v_warnings := v_warnings || jsonb_build_array(jsonb_build_object('code', 'declared_days_over', 'blocking', false));
   END IF;
 
+  -- Every *_centimes value is a whole number EXCEPT ir_annual_base_centimes, ir_annual_before_family_centimes and
+  -- ir_annual_centimes: annual amounts before the ÷ 12, kept exact (e.g. 135 203,6 centimes). C6 must store them as
+  -- numeric or not at all, never as integers; only ir_centimes is the rounded amount withheld.
   RETURN jsonb_build_object(
     'lines', (SELECT coalesce(jsonb_agg(l || jsonb_build_object('position', n) ORDER BY n), '[]')
                 FROM jsonb_array_elements(v_lines) WITH ORDINALITY AS x(l, n)),
@@ -636,12 +686,13 @@ ALTER FUNCTION app._payroll_param_num(jsonb, text, text) OWNER TO app_owner;
 ALTER FUNCTION app._payroll_setting(jsonb, text) OWNER TO app_owner;
 ALTER FUNCTION app._payroll_setting_num(jsonb, text) OWNER TO app_owner;
 ALTER FUNCTION app._payroll_in(jsonb, text, numeric, boolean) OWNER TO app_owner;
+ALTER FUNCTION app._payroll_bool(jsonb, boolean, text, text) OWNER TO app_owner;
 ALTER FUNCTION app._payroll_line(text, text, numeric, text, bigint, numeric, bigint, bigint, bigint) OWNER TO app_owner;
 ALTER FUNCTION app._payroll_ir_bareme(numeric, jsonb) OWNER TO app_owner;
 ALTER FUNCTION app._payroll_compute(jsonb, jsonb) OWNER TO app_owner;
 REVOKE ALL ON FUNCTION app._payroll_round(numeric, text), app._payroll_param(jsonb, text, text),
   app._payroll_param_num(jsonb, text, text), app._payroll_setting(jsonb, text), app._payroll_setting_num(jsonb, text),
-  app._payroll_in(jsonb, text, numeric, boolean),
+  app._payroll_in(jsonb, text, numeric, boolean), app._payroll_bool(jsonb, boolean, text, text),
   app._payroll_line(text, text, numeric, text, bigint, numeric, bigint, bigint, bigint),
   app._payroll_ir_bareme(numeric, jsonb), app._payroll_compute(jsonb, jsonb)
   FROM PUBLIC, app_user;
