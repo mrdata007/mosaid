@@ -45,6 +45,7 @@ const document = randomUUID();
 const attachment = Buffer.from('synthetic attachment\n'.repeat(5000));
 const photo = Buffer.from('synthetic catalog photo');
 const rib = Buffer.from('000000000000000000001234');
+const payRib = '011780000012345678901296';
 const email = 'fixture@customer.example';
 const phone = '+212699001234';
 const sha = (data: Buffer) => createHash('sha256').update(data).digest('hex');
@@ -290,6 +291,20 @@ beforeAll(async () => {
     VALUES ($1,$2,'Fixture','Synthetic',$3,decode($4,'hex'),'1234')`,
     [sourceId, account, kid, sealed.toString('hex')],
   );
+  // Payroll C2: the source has payroll on, pay terms (which write the real day rate into employees), pay facts
+  // and a sealed employee RIB, through the real functions as its owner. None of it may reach a test copy.
+  const employeeRib = await bytes(encryptStream(Readable.from([Buffer.from(payRib)]), dataKey,
+    'mosaid-employee-rib-v1:' + sourceId + ':' + source.prod.e1));
+  await t.asUser(source.as('owner'), async (q) => {
+    await q('SELECT app.set_payroll_enabled(true)');
+    await q(`SELECT app.payroll_settings_set_once($1, '2026-01-01', NULL, NULL, NULL, NULL, false, 300, 600, NULL, NULL)`, [randomUUID()]);
+    await q(`SELECT app.employee_pay_terms_set_once($1, $2, '2026-01-01', 'jour', 23456, 'attendance', NULL, false, 'chantier')`,
+      [randomUUID(), source.prod.e1]);
+    await q(`SELECT app.employee_pay_facts_set_once($1, $2, '2026-01-01', 2, 'marie', NULL, 'virement')`, [randomUUID(), source.prod.e1]);
+    await q('SELECT app.employee_rib_set_once($1, $2, $3, decode($4, \'hex\'), $5, $6)',
+      [randomUUID(), source.prod.e1, kid, employeeRib.toString('hex'), payRib.slice(-4), 'a'.repeat(64)]);
+  });
+  expect(await one('SELECT day_rate_centimes::int AS rate FROM employees WHERE id=$1', [source.prod.e1])).toEqual({ rate: 23456 });
   dataKey.fill(0);
 });
 
@@ -319,6 +334,39 @@ it('copies the business graph and files, provisions an independent test seat, an
   for (const group of Object.values(skippedTables).slice(0, 3)) {
     for (const name of group) expect(copied[name]!.rows, name).toBe(0);
   }
+  // Payroll C2: the source has pay rows; the copy has none, payroll off, and no rate on its employees.
+  for (const name of skippedTables['Payroll (personal pay data)']) {
+    expect(before[name]!.rows, name).toBeGreaterThan(0);
+    expect(copied[name]!.rows, name).toBe(0);
+  }
+  expect(await one('SELECT payroll_enabled FROM companies WHERE id=$1', [id])).toEqual({ payroll_enabled: false });
+  expect(await one(
+    `SELECT count(*)::int AS employees, count(*) FILTER (WHERE day_rate_centimes IS NOT NULL OR hourly_cost_centimes <> 0)::int AS rated
+       FROM employees WHERE company_id=$1`, [id],
+  )).toEqual({ employees: before.employees!.rows, rated: 0 });
+  // Lead (C2 review of #210): no per-person rate or wage cost anywhere in the copy. Every numeric column of a copied
+  // table named like a wage cost (hourly, day rate, labour, wage, salary) is 0 or NULL there, while the source has some.
+  const wageColumns = await query<{ tbl: string; col: string }>(
+    `SELECT CASE WHEN n.nspname = 'public' THEN c.relname ELSE n.nspname || '.' || c.relname END AS tbl, a.attname AS col
+       FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace JOIN pg_attribute a ON a.attrelid = c.oid
+      WHERE c.relkind IN ('r', 'p') AND a.attnum > 0 AND NOT a.attisdropped
+        AND a.atttypid IN ('bigint'::regtype, 'integer'::regtype, 'numeric'::regtype)
+        AND a.attname ~* '(labou?r|wage|salar|hourly|day_rate)'`);
+  const copiedWageColumns = wageColumns.filter((w) => (copyTables as readonly string[]).includes(w.tbl));
+  expect(copiedWageColumns.map((w) => `${w.tbl}.${w.col}`).sort()).toEqual([
+    'employees.day_rate_centimes', 'employees.hourly_cost_centimes', 'run_step_totals.labour_centimes',
+    'step_events.hourly_cost_centimes', 'timesheet_lines.hourly_cost_centimes',
+  ]);
+  const nonZero = async (company: string) => {
+    const out: string[] = [];
+    for (const { tbl, col } of copiedWageColumns) {
+      const { n } = await one<{ n: number }>(`SELECT count(*)::int AS n FROM ${tbl} WHERE company_id = $1 AND coalesce(${col}, 0) <> 0`, [company]);
+      if (n > 0) out.push(`${tbl}.${col}`);
+    }
+    return out;
+  };
+  expect(await nonZero(sourceId)).toEqual(expect.arrayContaining(['employees.day_rate_centimes', 'employees.hourly_cost_centimes', 'timesheet_lines.hourly_cost_centimes']));
+  expect(await nonZero(id)).toEqual([]);
   for (const name of Object.keys(copied).filter((n) => n.startsWith('auth.') || n.startsWith('staff.')))
     expect(copied[name]!.rows, name).toBe(0);
   expect(await one('SELECT plan_tier,ai_connectors_allowed,voice_chat FROM companies WHERE id=$1', [id])).toEqual({

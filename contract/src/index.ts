@@ -108,6 +108,7 @@ export * from './admin.js';
 
 // sage-task-1
 import { BANK_ACCOUNTS_OPS } from './ops/bank-accounts.js';
+import { PAYROLL_OPS } from './ops/payroll.js';
 export * from './ops/bank-accounts.js';
 // sage-task-3
 import { BANK_STATEMENT_OPS } from './ops/bank-statements.js';
@@ -131,6 +132,8 @@ export const ALL_OPS: readonly OpDef[] = [...CORE_OPS, ...AUTH_OPS, ...PEOPLE_OP
   ...CHECKS_OPS, ...STOCK_COUNT_OPS, ...SUPPLIER_RETURNS_OPS,
   // sage-task-1
   ...BANK_ACCOUNTS_OPS,
+  // Payroll C2 (0952-0954): personal pay data, never a model tool (PAYROLL_OP_PREFIXES)
+  ...PAYROLL_OPS,
   // sage-task-3
   ...BANK_STATEMENT_OPS,
   // Onboarding

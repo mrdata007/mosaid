@@ -82,4 +82,12 @@ export const skippedTables = {
     'finance_alert_overflow',
     'finance_mutes',
   ],
+  // Payroll C2 (0952-0954): personal pay data and the sealed RIB never enter a copy. The copy starts
+  // with payroll off; turning it on seeds the rubrics again.
+  'Payroll (personal pay data)': [
+    'payroll_settings',
+    'pay_rubrics',
+    'employee_pay_terms',
+    'employee_pay_facts',
+  ],
 } as const;

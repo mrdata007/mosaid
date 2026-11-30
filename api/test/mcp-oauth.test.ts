@@ -9,6 +9,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { Writable } from 'node:stream';
 import type { FastifyInstance } from 'fastify';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { isPayrollOp } from '@erp/contract';
 import { seedCompany, seedPartners, type SeededCompany } from '../../db/src/seed.js';
 import { createTestDb, type TestDb } from '../../db/src/testing.js';
 import { purgeOauth } from '../src/cli/purge-oauth.js';
@@ -702,15 +703,25 @@ describe('the connector session in runOp: five locks', () => {
     access = (await link(app, ownerBrowser, { pin: OWNER_PIN })).access;
   });
 
-  it('every stepUp op of the registry -> pin_required (pinVerifiedAt is always null), owner included', async () => {
+  it('every stepUp op of the registry -> pin_required (pinVerifiedAt is always null), owner included; payroll -> forbidden_role first', async () => {
     const deps = { pool, sessions: connectorSessions(MCP, { readOnly: false }), now: () => new Date() };
     let n = 0;
+    const payroll: string[] = [];
     for (const e of REGISTRY.values()) {
       if (!e.op.stepUp) continue;
       n++;
+      // C2: a payroll op meets the AI / connector wall before the PIN is even looked at (stricter, intended).
+      if (isPayrollOp(e.op.name)) {
+        payroll.push(e.op.name);
+        // The database wall raises forbidden_role (P0001; the HTTP layer answers 403), never pin_required.
+        await expect(runOp(deps, e, access, {}), e.op.name).rejects.toMatchObject({ code: 'P0001', message: 'forbidden_role' });
+        continue;
+      }
       await expect(runOp(deps, e, access, {}), e.op.name).rejects.toMatchObject({ status: 401, code: 'pin_required' });
     }
     expect(n).toBeGreaterThan(30);
+    // The payroll branch must not pass silently: today payroll.rib_set is a payroll step-up op.
+    expect(payroll.length).toBeGreaterThan(0);
   });
 
   it('non-connector-safe ops are refused by the database itself, owner included (tool map bypassed)', async () => {

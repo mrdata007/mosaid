@@ -82,7 +82,8 @@ export async function prepareCopy(db: Db, source: string, target: string) {
 
 const nullFields: Record<string, string[]> = {
   companies: ['ai_consent_version', 'ai_consent_by', 'ai_consent_at', 'voice_chat_notice', 'voice_chat_by', 'voice_chat_at'],
-  employees: ['user_id'],
+  // Payroll C2: the day rate is written from the pay terms (real pay); a test copy never carries it.
+  employees: ['user_id', 'day_rate_centimes'],
   customers: ['salesperson_user_id'],
   opportunities: ['salesperson_user_id'],
   projects: ['manager_user_id'],
@@ -93,7 +94,18 @@ const nullFields: Record<string, string[]> = {
   import_refs: ['job_id'],
   inbox_items: ['ai_reserve_id', 'ai_reserved_at', 'ai_reserved_model', 'next_attempt_at'],
 };
-const disabledCompany = ['ai_connectors_allowed', 'ai_drafts_allowed', 'voice_chat', 'voice_listening', 'voice_names'];
+// Per-person wage cost (lead, C2 review of #210): an hourly cost reveals pay, and copies are read by automated
+// test agents. Every copied column holding a person's rate or wage cost is 0, with the per-person amount derived
+// from it (run_step_totals.labour_centimes = minutes x hourly cost). Run-level values already posted (finished
+// goods stock value, ledger) are company totals and stay as they are.
+const zeroFields: Record<string, string[]> = {
+  employees: ['hourly_cost_centimes'],
+  timesheet_lines: ['hourly_cost_centimes'],
+  step_events: ['hourly_cost_centimes'],
+  run_step_totals: ['labour_centimes'],
+};
+// payroll_enabled (C2): pay data is never copied, so the copy starts with payroll off.
+const disabledCompany = ['ai_connectors_allowed', 'ai_drafts_allowed', 'voice_chat', 'voice_listening', 'voice_names', 'payroll_enabled'];
 const contactText =
   /address|contact|note|description|body|summary|feedback|reason|message|architect|office|officer|label|sender|comment|title|text|name|source_ref/i;
 
@@ -107,6 +119,7 @@ function expression(table: string, c: Column): string {
     return `s.tax_certificate_date IS NULL AND app._cgi_arf_was_recorded($1,${party})`;
   }
   if (nullFields[table]?.includes(name)) return 'NULL';
+  if (zeroFields[table]?.includes(name)) return '0';
   if ((table === 'companies' && disabledCompany.includes(name)) || (table === 'ledger_settings' && name === 'live'))
     return 'false';
   if (table === 'companies' && name === 'ai_vendors') return 'ARRAY[]::text[]';

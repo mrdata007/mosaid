@@ -94,7 +94,8 @@
   },
   "tabs": {
     "prive": "Informations privées",
-    "salaire": "Salaire"
+    "salaire": "Salaire",
+    "paie": "Paie"
   },
   "form": {
     "savedToChecker": "Enregistré. Le CIN / CNSS part au Vérificateur.",
@@ -152,5 +153,87 @@
     "forbidden": "Vous n'avez pas le droit de modifier les salaires.",
     "network": "Pas de réponse du serveur. Le montant est gardé : cliquez à nouveau sur Enregistrer.",
     "zeroConfirm": "Coût horaire de 0 DH : les heures de cet employé ne coûteront rien aux projets. Cliquez à nouveau sur Enregistrer pour confirmer."
+  },
+  "pay": {
+    "terms": "Conditions de paie",
+    "facts": "Situation et paiement",
+    "emptyTerms": "Pas encore de conditions de paie pour cet employé.",
+    "emptyFacts": "Pas encore de situation familiale ni de mode de paiement.",
+    "upcoming": "À partir de {{month}} : {{amount}} ({{basis}})",
+    "editTerms": "Modifier les conditions",
+    "editFacts": "Modifier la situation",
+    "changeRib": "Changer le RIB",
+    "save": "Enregistrer",
+    "cancel": "Annuler",
+    "saved": "Enregistré",
+    "termsTitle": "Conditions de paie de {{name}}",
+    "factsTitle": "Situation de {{name}}",
+    "ribTitle": "RIB de {{name}}",
+    "monthHelp": "Le changement compte à partir du premier jour de ce mois.",
+    "dependentsHelp": "Personnes à charge pour l'impôt (conjoint, enfants). Les noms ne sont pas demandés.",
+    "ribHelp": "Les 24 chiffres du RIB, avec ou sans espaces. Le code PIN vous sera demandé. Le nouveau RIB compte à partir de ce mois.",
+    "dh": "DH",
+    "none": "Non renseigné",
+    "noRib": "Aucun RIB",
+    "yes": "Oui",
+    "no": "Non",
+    "fields": {
+      "validFrom": "À partir du mois",
+      "payBasis": "Base de paie",
+      "timeSource": "Temps de travail lu dans",
+      "contractKind": "Contrat",
+      "seniorityStart": "Ancienneté depuis le",
+      "cimrMember": "Adhérent à la CIMR",
+      "dependents": "Personnes à charge",
+      "maritalStatus": "Situation familiale",
+      "address": "Adresse",
+      "payMethod": "Mode de paiement",
+      "rib": "RIB"
+    },
+    "amount": {
+      "mois": "Salaire de base par mois",
+      "jour": "Salaire par jour",
+      "heure": "Salaire par heure"
+    },
+    "basis": {
+      "mois": "Au mois",
+      "jour": "À la journée",
+      "heure": "À l'heure"
+    },
+    "timeSource": {
+      "manual": "Saisie par les RH",
+      "attendance": "Pointage des chantiers",
+      "timesheets": "Feuilles de temps"
+    },
+    "contract": {
+      "cdi": "CDI",
+      "cdd": "CDD",
+      "chantier": "Contrat de chantier",
+      "autre": "Autre"
+    },
+    "marital": {
+      "none": "Non renseignée",
+      "celibataire": "Célibataire",
+      "marie": "Marié(e)",
+      "divorce": "Divorcé(e)",
+      "veuf": "Veuf, veuve"
+    },
+    "method": {
+      "virement": "Virement",
+      "especes": "Espèces",
+      "cheque": "Chèque"
+    },
+    "errors": {
+      "required": "Obligatoire.",
+      "amountInvalid": "Montant non valable : utilisez la virgule pour les centimes (par exemple 3 500,00).",
+      "dependentsInvalid": "Saisissez un nombre entre 0 et 20.",
+      "ribInvalid": "RIB non valable : il faut 24 chiffres avec la bonne clé.",
+      "invalid": "Une valeur n'est pas acceptée. Vérifiez la saisie.",
+      "forbidden": "Vous n'avez pas le droit de voir ou de modifier la paie.",
+      "notFound": "Cet employé n'existe plus.",
+      "pinRequired": "Le code PIN est demandé pour changer le RIB.",
+      "network": "Pas de réponse du serveur. Vos saisies sont gardées : cliquez à nouveau sur Enregistrer.",
+      "other": "Enregistrement refusé. Rechargez la page et réessayez."
+    }
   }
 }

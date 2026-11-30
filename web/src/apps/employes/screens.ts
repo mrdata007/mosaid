@@ -22,6 +22,7 @@ import { employeeBanner, isPhotoMissing, PAY_BASES, toDraft, touchesIdentity, va
 import { NewEmployeePage } from './new';
 import { AddPhotoDialog } from './photo';
 import { HourlyCostAction } from './wage';
+import { PayPanel } from './pay';
 import { DEPARTEMENTS_LIST, EMPLOYES_STUBS } from './stubs';
 
 const k = (s: string) => `employes:${s}` as LabelKey;
@@ -203,6 +204,8 @@ export const EMPLOYE_FORM: FormDef<Employee, EmployeeDraft> = {
       ],
       right: [],
     },
+    // Payroll C2: pay terms, pay facts and the sealed RIB (payroll.view, hidden while the company switch is off)
+    { id: 'paie', labelKey: k('tabs.paie'), needs: ['payroll.view'], panel: PayPanel, when: (w) => w !== null },
   ],
 };
 

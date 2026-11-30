@@ -1,0 +1,205 @@
+// Payroll C2: the "Paie" tab of an employee (payroll.view; changes with payroll.prepare). Invented people, invented
+// RIBs. The tab is not drawn without payroll.view (and me.permissions has no payroll code while the company switch
+// is off); the RIB is never shown back, only its last four digits; a lost answer is sent again with the same event
+// id; French and Arabic (right to left).
+import {
+  mePermissions,
+  payrollEmployeeProfile,
+  payrollPayFactsSet,
+  payrollPayTermsSet,
+  payrollRibSet,
+  type OpOutput,
+} from '@erp/contract';
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { createMemoryRouter, RouterProvider } from 'react-router';
+import { describe, expect, it } from 'vitest';
+import { ApiFailure } from '../../../api/errors';
+import { createQueryClient } from '../../../api/query';
+import { failure, fixture, fixtureTransport, type FixtureEntry } from '../../../api/transport';
+import { SessionGate } from '../../../auth/SessionGate';
+import { setLanguage } from '../../../i18n';
+import { appRoutes } from '../../../router';
+import { ShellConfigProvider, type ViewRenderers } from '../../../shell/context';
+import { FormView } from '../../../views/form/FormView';
+import { companyServer } from '../../fixtures';
+import { workerId, workersServer } from '../fixtures';
+import { factsInput, payRefusalKey, rowInEffect, termsInput, todayIso } from '../pay';
+
+const VIEWS: ViewRenderers = {
+  form: (p) => (p.action.form && p.recordId ? <FormView def={p.action.form} recordId={p.recordId} /> : null),
+};
+const RH = ['employees.view', 'employees.edit', 'wages.view', 'wages.edit'];
+const PAY_VIEW = [...RH, 'payroll.view'];
+const PAY_EDIT = [...PAY_VIEW, 'payroll.prepare'];
+const RIB = '011780000012345678901296';
+const EMP = workerId(1);
+const FORM = `/a/employes/employes/${EMP}`;
+const month = todayIso().slice(0, 7);
+
+type Profile = OpOutput<typeof payrollEmployeeProfile>;
+const PROFILE: Profile = {
+  terms: [{
+    id: '00000000-0000-4000-8000-000000009001', validFrom: '2026-01-01', payBasis: 'mois', amountCentimes: 650_000,
+    timeSource: 'manual', seniorityStart: '2019-05-01', cimrMember: false, contractKind: 'cdi',
+  }],
+  facts: [{
+    id: '00000000-0000-4000-8000-000000009002', validFrom: '2026-01-01', dependents: 2, maritalStatus: 'marie',
+    address: null, payMethod: 'virement', ribLast4: '4321', ribChangedAt: '2026-01-05T09:00:00.000Z',
+  }],
+};
+
+function renderAt(permissions: string[], first: FixtureEntry[] = [], profile: Profile = PROFILE) {
+  const w = workersServer({ permissions });
+  const transport = fixtureTransport([
+    ...first, fixture(mePermissions, permissions), fixture(payrollEmployeeProfile, profile),
+    fixture(payrollPayTermsSet, { id: '00000000-0000-4000-8000-000000009101' }),
+    fixture(payrollPayFactsSet, { id: '00000000-0000-4000-8000-000000009102' }),
+    fixture(payrollRibSet, { id: '00000000-0000-4000-8000-000000009103' }),
+    ...companyServer(), ...w.entries,
+  ], { 'GET /v1/web/session': { status: 200, body: { state: 'signed_in', displayName: 'Samir Démo' } } });
+  const router = createMemoryRouter(appRoutes(), { initialEntries: [FORM] });
+  render(
+    <SessionGate transport={transport} queryClient={createQueryClient()}>
+      <ShellConfigProvider views={VIEWS}>
+        <RouterProvider router={router} />
+      </ShellConfigProvider>
+    </SessionGate>,
+  );
+  return { user: userEvent.setup(), calls: (name: string) => transport.calls.filter((c) => c.name === name) };
+}
+
+async function openTab(user: ReturnType<typeof userEvent.setup>, name = 'Paie') {
+  await user.click(await screen.findByRole('tab', { name }, { timeout: 10_000 }));
+}
+
+describe('pay tab: inputs (pure)', () => {
+  it('sends the typed amount in centimes from the first of the chosen month; refuses garbage and a dot-thousands amount', () => {
+    const d = { month: '2026-03', payBasis: 'mois' as const, amount: '6 500,00', timeSource: 'manual' as const, contractKind: 'cdi' as const, seniorityStart: '', cimrMember: false };
+    expect(termsInput(EMP, d, 'e')).toEqual({
+      clientEventId: 'e', employeeId: EMP, validFrom: '2026-03-01', payBasis: 'mois', amountCentimes: 650_000, timeSource: 'manual',
+      seniorityStart: null, cimrMember: false, contractKind: 'cdi',
+    });
+    expect(termsInput(EMP, { ...d, amount: '6.500' }, 'e')).toBe('pay.errors.amountInvalid');
+    expect(termsInput(EMP, { ...d, amount: '0' }, 'e')).toBe('pay.errors.amountInvalid');
+    expect(termsInput(EMP, { ...d, amount: ' ' }, 'e')).toBe('pay.errors.required');
+    const f = { month: '2026-03', dependents: '3', maritalStatus: null, address: '  ', payMethod: 'especes' as const };
+    expect(factsInput(EMP, f, 'e')).toMatchObject({ validFrom: '2026-03-01', dependents: 3, address: null, payMethod: 'especes' });
+    expect(factsInput(EMP, { ...f, dependents: '21' }, 'e')).toBe('pay.errors.dependentsInvalid');
+    expect(factsInput(EMP, { ...f, dependents: '-1' }, 'e')).toBe('pay.errors.dependentsInvalid');
+  });
+
+  it('picks the row in effect (rows come newest first) and says refusals in this screen\'s words', () => {
+    const rows = [{ validFrom: '2099-01-01' }, { validFrom: '2026-02-01' }, { validFrom: '2026-01-01' }];
+    expect(rowInEffect(rows, '2026-11-30')).toEqual({ validFrom: '2026-02-01' });
+    expect(rowInEffect(rows, '2025-12-31')).toBeNull();
+    expect(payRefusalKey(new ApiFailure(0, 'network'))).toBe('pay.errors.network');
+    expect(payRefusalKey(new ApiFailure(403, 'forbidden_role'))).toBe('pay.errors.forbidden');
+    expect(payRefusalKey(new ApiFailure(401, 'pin_required'))).toBe('pay.errors.pinRequired');
+  });
+});
+
+describe('pay tab', { timeout: 60_000 }, () => {
+  it('is not drawn without payroll.view, and no pay is asked from the server', async () => {
+    const { calls } = renderAt(RH);
+    await screen.findByRole('tab', { name: 'Informations privées' }, { timeout: 10_000 });
+    expect(screen.queryByRole('tab', { name: 'Paie' })).toBeNull();
+    expect(calls('payroll.employee_profile')).toHaveLength(0);
+  });
+
+  it('payroll.view: shows the stored terms and facts, the RIB as its last four digits, and no button to change them', async () => {
+    const { user } = renderAt(PAY_VIEW);
+    await openTab(user);
+    const panel = await screen.findByRole('tabpanel');
+    expect(await within(panel).findByText('Salaire de base par mois')).toBeInTheDocument();
+    expect(within(panel).getByText(/6\s?500,00/)).toBeInTheDocument();
+    expect(within(panel).getByText('•••• 4321')).toBeInTheDocument();
+    expect(within(panel).getByText('Marié(e)')).toBeInTheDocument();
+    expect(within(panel).queryByRole('button', { name: 'Changer le RIB' })).toBeNull();
+    expect(within(panel).queryByRole('button', { name: 'Modifier les conditions' })).toBeNull();
+  });
+
+  it('an employee without pay terms says so; a refused read is said in plain words', async () => {
+    const { user } = renderAt(PAY_EDIT, [], { terms: [], facts: [] });
+    await openTab(user);
+    expect(await screen.findByText('Pas encore de conditions de paie pour cet employé.')).toBeInTheDocument();
+    expect(screen.getByText('Pas encore de situation familiale ni de mode de paiement.')).toBeInTheDocument();
+    cleanup();
+    const again = renderAt(PAY_EDIT, [failure(payrollEmployeeProfile, 403, 'forbidden_role')]);
+    await openTab(again.user);
+    expect(await screen.findByText("Vous n'avez pas le droit de voir ou de modifier la paie.")).toBeInTheDocument();
+  });
+
+  it('payroll.prepare: a lost answer is sent again with the same event id; a changed amount gets a new one', async () => {
+    const { user, calls } = renderAt(PAY_EDIT, [failure(payrollPayTermsSet, 503, 'unavailable'), failure(payrollPayTermsSet, 503, 'unavailable')]);
+    await openTab(user);
+    await user.click(await screen.findByRole('button', { name: 'Modifier les conditions' }));
+    const d = await screen.findByRole('dialog', { name: /^Conditions de paie de / });
+    const amount = within(d).getByLabelText('Salaire de base par mois');
+    await user.clear(amount);
+    await user.type(amount, '7 000');
+    await user.click(within(d).getByRole('button', { name: 'Enregistrer' }));
+    expect(await within(d).findByText(/Vos saisies sont gardées/)).toBeInTheDocument();
+    await user.click(within(d).getByRole('button', { name: 'Enregistrer' }));
+    await waitFor(() => expect(calls('payroll.pay_terms_set')).toHaveLength(2));
+    await user.clear(amount);
+    await user.type(amount, '7 100');
+    await user.click(within(d).getByRole('button', { name: 'Enregistrer' }));
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: /^Conditions de paie de / })).toBeNull());
+    const sent = calls('payroll.pay_terms_set').map((c) => c.input as Record<string, unknown>);
+    expect(sent[0]).toMatchObject({ employeeId: EMP, validFrom: `${month}-01`, payBasis: 'mois', amountCentimes: 700_000, contractKind: 'cdi' });
+    expect(sent[1]!.clientEventId).toBe(sent[0]!.clientEventId);
+    expect(sent[2]).toMatchObject({ amountCentimes: 710_000 });
+    expect(sent[2]!.clientEventId).not.toBe(sent[0]!.clientEventId);
+  });
+
+  it('changing the RIB: a wrong key is refused on the phone, the 24 digits only are sent, never shown back', async () => {
+    const { user, calls } = renderAt(PAY_EDIT);
+    await openTab(user);
+    await user.click(await screen.findByRole('button', { name: 'Changer le RIB' }));
+    const d = await screen.findByRole('dialog', { name: /^RIB de / });
+    const field = within(d).getByLabelText('RIB');
+    await user.type(field, '0117 8000 0012 3456 7890 1297');
+    await user.click(within(d).getByRole('button', { name: 'Enregistrer' }));
+    expect(await within(d).findByText(/RIB non valable/)).toBeInTheDocument();
+    expect(calls('payroll.rib_set')).toHaveLength(0);
+    await user.clear(field);
+    await user.type(field, '0117 8000 0012 3456 7890 1296');
+    await user.click(within(d).getByRole('button', { name: 'Enregistrer' }));
+    await waitFor(() => expect(calls('payroll.rib_set')).toHaveLength(1));
+    expect(calls('payroll.rib_set')[0]!.input).toMatchObject({ employeeId: EMP, rib: RIB });
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: /^RIB de / })).toBeNull());
+    expect(screen.queryByText(RIB)).toBeNull();
+  });
+
+  it('family situation: dependents and pay method from the chosen month, no RIB in that write', async () => {
+    const { user, calls } = renderAt(PAY_EDIT);
+    await openTab(user);
+    await user.click(await screen.findByRole('button', { name: 'Modifier la situation' }));
+    const d = await screen.findByRole('dialog', { name: /^Situation de / });
+    await user.clear(within(d).getByLabelText('Personnes à charge'));
+    await user.type(within(d).getByLabelText('Personnes à charge'), '3');
+    await user.selectOptions(within(d).getByLabelText('Mode de paiement'), 'especes');
+    await user.click(within(d).getByRole('button', { name: 'Enregistrer' }));
+    await waitFor(() => expect(calls('payroll.pay_facts_set')).toHaveLength(1));
+    const input = calls('payroll.pay_facts_set')[0]!.input as Record<string, unknown>;
+    expect(input).toMatchObject({ validFrom: `${month}-01`, dependents: 3, maritalStatus: 'marie', payMethod: 'especes' });
+    expect(Object.keys(input)).not.toContain('rib');
+  });
+
+  it('in Arabic: the tab, the sections and the masked RIB, right to left', async () => {
+    await setLanguage('ar');
+    try {
+      const { user } = renderAt(PAY_EDIT);
+      await openTab(user, 'الأجرة');
+      expect(await screen.findByText('شروط الأجر')).toBeInTheDocument();
+      expect(screen.getByText('الوضعية وطريقة الأداء')).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'تغيير RIB' })).toBeInTheDocument();
+      expect(screen.getByText('•••• 4321')).toHaveAttribute('dir', 'ltr');
+      expect(document.documentElement.dir).toBe('rtl');
+    } finally {
+      cleanup();
+      await setLanguage('fr');
+    }
+  });
+});
