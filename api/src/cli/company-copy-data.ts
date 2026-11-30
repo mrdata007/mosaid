@@ -94,6 +94,16 @@ const nullFields: Record<string, string[]> = {
   import_refs: ['job_id'],
   inbox_items: ['ai_reserve_id', 'ai_reserved_at', 'ai_reserved_model', 'next_attempt_at'],
 };
+// Per-person wage cost (lead, C2 review of #210): an hourly cost reveals pay, and copies are read by automated
+// test agents. Every copied column holding a person's rate or wage cost is 0, with the per-person amount derived
+// from it (run_step_totals.labour_centimes = minutes x hourly cost). Run-level values already posted (finished
+// goods stock value, ledger) are company totals and stay as they are.
+const zeroFields: Record<string, string[]> = {
+  employees: ['hourly_cost_centimes'],
+  timesheet_lines: ['hourly_cost_centimes'],
+  step_events: ['hourly_cost_centimes'],
+  run_step_totals: ['labour_centimes'],
+};
 // payroll_enabled (C2): pay data is never copied, so the copy starts with payroll off.
 const disabledCompany = ['ai_connectors_allowed', 'ai_drafts_allowed', 'voice_chat', 'voice_listening', 'voice_names', 'payroll_enabled'];
 const contactText =
@@ -109,8 +119,7 @@ function expression(table: string, c: Column): string {
     return `s.tax_certificate_date IS NULL AND app._cgi_arf_was_recorded($1,${party})`;
   }
   if (nullFields[table]?.includes(name)) return 'NULL';
-  // NOT NULL management cost of a person (close to pay): neutral 0 in the copy.
-  if (table === 'employees' && name === 'hourly_cost_centimes') return '0';
+  if (zeroFields[table]?.includes(name)) return '0';
   if ((table === 'companies' && disabledCompany.includes(name)) || (table === 'ledger_settings' && name === 'live'))
     return 'false';
   if (table === 'companies' && name === 'ai_vendors') return 'ARRAY[]::text[]';

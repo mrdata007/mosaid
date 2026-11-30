@@ -344,6 +344,29 @@ it('copies the business graph and files, provisions an independent test seat, an
     `SELECT count(*)::int AS employees, count(*) FILTER (WHERE day_rate_centimes IS NOT NULL OR hourly_cost_centimes <> 0)::int AS rated
        FROM employees WHERE company_id=$1`, [id],
   )).toEqual({ employees: before.employees!.rows, rated: 0 });
+  // Lead (C2 review of #210): no per-person rate or wage cost anywhere in the copy. Every numeric column of a copied
+  // table named like a wage cost (hourly, day rate, labour, wage, salary) is 0 or NULL there, while the source has some.
+  const wageColumns = await query<{ tbl: string; col: string }>(
+    `SELECT CASE WHEN n.nspname = 'public' THEN c.relname ELSE n.nspname || '.' || c.relname END AS tbl, a.attname AS col
+       FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace JOIN pg_attribute a ON a.attrelid = c.oid
+      WHERE c.relkind IN ('r', 'p') AND a.attnum > 0 AND NOT a.attisdropped
+        AND a.atttypid IN ('bigint'::regtype, 'integer'::regtype, 'numeric'::regtype)
+        AND a.attname ~* '(labou?r|wage|salar|hourly|day_rate)'`);
+  const copiedWageColumns = wageColumns.filter((w) => (copyTables as readonly string[]).includes(w.tbl));
+  expect(copiedWageColumns.map((w) => `${w.tbl}.${w.col}`).sort()).toEqual([
+    'employees.day_rate_centimes', 'employees.hourly_cost_centimes', 'run_step_totals.labour_centimes',
+    'step_events.hourly_cost_centimes', 'timesheet_lines.hourly_cost_centimes',
+  ]);
+  const nonZero = async (company: string) => {
+    const out: string[] = [];
+    for (const { tbl, col } of copiedWageColumns) {
+      const { n } = await one<{ n: number }>(`SELECT count(*)::int AS n FROM ${tbl} WHERE company_id = $1 AND coalesce(${col}, 0) <> 0`, [company]);
+      if (n > 0) out.push(`${tbl}.${col}`);
+    }
+    return out;
+  };
+  expect(await nonZero(sourceId)).toEqual(expect.arrayContaining(['employees.day_rate_centimes', 'employees.hourly_cost_centimes', 'timesheet_lines.hourly_cost_centimes']));
+  expect(await nonZero(id)).toEqual([]);
   for (const name of Object.keys(copied).filter((n) => n.startsWith('auth.') || n.startsWith('staff.')))
     expect(copied[name]!.rows, name).toBe(0);
   expect(await one('SELECT plan_tier,ai_connectors_allowed,voice_chat FROM companies WHERE id=$1', [id])).toEqual({
