@@ -3,6 +3,7 @@
 // OS keychain; tests and Playwright use `fixtureTransport`. No transport ever stores a token.
 import type { OpDef, OpInput, OpOutput } from '@erp/contract';
 import { searchFold, searchMatch } from '../lib/search-fold';
+import { isStandalone } from '../pwa/platform';
 
 export interface Answer {
   status: number;
@@ -36,20 +37,23 @@ async function readBody(res: Response): Promise<unknown> {
 export function cookieTransport(opts: { base?: string; fetch?: typeof fetch } = {}): Transport {
   const base = opts.base ?? apiBase();
   const doFetch = opts.fetch ?? globalThis.fetch.bind(globalThis);
-  const headers = { Accept: 'application/json', 'X-Mosaid-Web': '1' };
+  const headersFor = (): Record<string, string> =>
+    isStandalone()
+      ? { Accept: 'application/json', 'X-Mosaid-Web': '1', 'X-Mosaid-Display': 'standalone' }
+      : { Accept: 'application/json', 'X-Mosaid-Web': '1' };
   return {
     async post(path, body, requestHeaders) {
       const res = await doFetch(`${base}${path}`, {
         method: 'POST',
         credentials: 'same-origin',
         cache: 'no-store',
-        headers: { ...requestHeaders, ...headers, 'Content-Type': 'application/json' },
+        headers: { ...requestHeaders, ...headersFor(), 'Content-Type': 'application/json' },
         body: JSON.stringify(body),
       });
       return { status: res.status, body: await readBody(res), headers: res.headers };
     },
     async get(path) {
-      const res = await doFetch(`${base}${path}`, { method: 'GET', credentials: 'same-origin', cache: 'no-store', headers });
+      const res = await doFetch(`${base}${path}`, { method: 'GET', credentials: 'same-origin', cache: 'no-store', headers: headersFor() });
       return { status: res.status, body: await readBody(res), headers: res.headers };
     },
     async upload(path, file) {
@@ -58,7 +62,7 @@ export function cookieTransport(opts: { base?: string; fetch?: typeof fetch } = 
         method: 'POST',
         credentials: 'same-origin',
         cache: 'no-store',
-        headers: { ...headers, 'Content-Type': 'application/octet-stream' },
+        headers: { ...headersFor(), 'Content-Type': 'application/octet-stream' },
         body: file,
       });
       return { status: res.status, body: await readBody(res) };

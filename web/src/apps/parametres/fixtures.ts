@@ -83,7 +83,7 @@ export function demoPeople(): Person[] {
 }
 
 export function demoDevices(): Device[] {
-  const d = (id: string, label: string, userId: string, name: string, extra: Partial<Device> = {}): Device => ({ id, label, userId, displayName: name, isShop: false, kind: 'phone', enrolledAt: '2026-10-01T08:00:00Z', revokedAt: null, lastSessionAt: '2026-11-17T09:30:00Z', ...extra });
+  const d = (id: string, label: string, userId: string, name: string, extra: Partial<Device> = {}): Device => ({ id, label, userId, displayName: name, isShop: false, kind: 'phone', enrolledAt: '2026-10-01T08:00:00Z', revokedAt: null, lastSessionAt: '2026-11-17T09:30:00Z', appSeenAt: null, ...extra });
   return [
     d(DEVICE.ownerPc, 'PC bureau', PERSON.owner, 'Samir Démo', { kind: 'web' }),
     d(DEVICE.karimPhone, 'Téléphone de Karim', PERSON.karim, 'Karim Exemple'),

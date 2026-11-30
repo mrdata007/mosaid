@@ -442,6 +442,7 @@ export function demoFixtures(
         enrolledAt: '2026-11-17T08:00:00Z',
         revokedAt: null,
         lastSessionAt: '2026-11-17T09:30:00Z',
+        appSeenAt: null,
       },
     ]),
   ];

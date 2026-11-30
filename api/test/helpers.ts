@@ -28,6 +28,7 @@ export function testConfig(over: Partial<Config> = {}): Config {
     filesDir: './data/test-files-unused',
     webOrigins: ['https://app.test.ma'],
     cookieSecure: true,
+    pwaMode: 'off',
     ...over,
   };
 }

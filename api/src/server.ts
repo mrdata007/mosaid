@@ -52,6 +52,7 @@ import { fakeTextChatClient, type TextChatModelClient } from './text-chat/client
 import { registerTextChatRoutes, withTextChatStatus } from './text-chat/routes.js';
 import type { VoiceLimits } from './voice-chat/tools.js';
 import { withFinanceAgent } from './registry/finance.js';
+import { withInstallApp } from './registry/install-app.js';
 
 export interface ServerDeps {
   db: DbPool;
@@ -114,19 +115,22 @@ export function buildServer(deps: ServerDeps): FastifyInstance {
   const textChat = config.textChat ?? 'off';
   const inboxReaderAvailable = (config.inboxReader ?? 'off') !== 'off';
   // voice_chat.status & text_chat.status tell the web whether this server has them on and their flags.
-  const registry = withFinanceAgent(
-    withTextChatStatus(
-      withVoiceChatStatus(withVoiceAvailable(deps.registry ?? REGISTRY, speech !== null), {
-        available: voiceChat !== 'off',
-        dayMinutes: voiceCaps.dayMinutes,
-        monthMinutes: voiceCaps.monthMinutes,
-      }),
-      {
-        available: textChat !== 'off',
-        inboxReaderAvailable,
-      },
+  const registry = withInstallApp(
+    withFinanceAgent(
+      withTextChatStatus(
+        withVoiceChatStatus(withVoiceAvailable(deps.registry ?? REGISTRY, speech !== null), {
+          available: voiceChat !== 'off',
+          dayMinutes: voiceCaps.dayMinutes,
+          monthMinutes: voiceCaps.monthMinutes,
+        }),
+        {
+          available: textChat !== 'off',
+          inboxReaderAvailable,
+        },
+      ),
+      config.financeAgent ?? 'off',
     ),
-    config.financeAgent ?? 'off',
+    (config.pwaMode ?? 'off') === 'on',
   );
   const sessions = deps.sessions ?? dbSessions;
   const now = deps.now ?? (() => new Date());
@@ -290,7 +294,7 @@ export function buildServer(deps: ServerDeps): FastifyInstance {
   // After the rate-limit plugin has loaded (createRateLimit is its decorator).
   void app.register(async (scope) => {
     registerAuthRoutes(scope, { pool: deps.db, pins, config, sessions, now, cookies });
-    registerWebRoutes(scope, { pool: deps.db, pins, config, cookies });
+    registerWebRoutes(scope, { pool: deps.db, pins, config, cookies, now });
     registerPasswordRoutes(scope, { pool: deps.db, passwords, config, cookies, sessions, now });
     registerRecoveryRoutes(scope, {
       pool: deps.db,

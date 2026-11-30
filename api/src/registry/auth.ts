@@ -8,9 +8,10 @@ const iso = (v: unknown): string | null => (v === null || v === undefined ? null
 
 export const AUTH_ENTRIES = [
   registerOp(devicesList, {
-    sql: `SELECT id::text AS id, label, user_id::text AS user_id, display_name, is_shop, kind, enrolled_at, revoked_at, last_session_at
+    sql: `SELECT id::text AS id, label, user_id::text AS user_id, display_name, is_shop, kind, enrolled_at, revoked_at, last_session_at, app_seen_at,
+                 $1::boolean AS with_app
             FROM app.list_devices()`,
-    params: () => [],
+    params: (i) => [i.withApp === true],
     guard: 'users_admin',
     map: (rows) =>
       rows.map((r) => ({
@@ -23,6 +24,7 @@ export const AUTH_ENTRIES = [
         enrolledAt: iso(r.enrolled_at) ?? '',
         revokedAt: iso(r.revoked_at),
         lastSessionAt: iso(r.last_session_at),
+        ...(r.with_app === true ? { appSeenAt: iso(r.app_seen_at) } : {}),
       })),
   }),
   registerOp(devicesRevoke, {
@@ -68,6 +70,7 @@ export const enrolmentsCreate = defineOp({
     isShop: z.boolean(),
     label: z.string(),
     codeHash: z.string().regex(/^[0-9a-f]{64}$/),
+    shortCodeHash: z.string().regex(/^[0-9a-f]{64}$/).nullable().optional(),
   }),
   output: z.uuid(),
   stepUp: true,
@@ -90,8 +93,8 @@ export const peopleIssueCredentials = defineOp({
 
 export const AUTH_INTERNAL_ENTRIES = [
   registerOp(enrolmentsCreate, {
-    sql: `SELECT app.create_enrolment($1::uuid, $2::boolean, $3::text, $4::text)::text AS id`,
-    params: (i) => [i.forUserId, i.isShop, i.label, i.codeHash],
+    sql: `SELECT app.create_enrolment($1::uuid, $2::boolean, $3::text, $4::text, $5::text)::text AS id`,
+    params: (i) => [i.forUserId, i.isShop, i.label, i.codeHash, i.shortCodeHash ?? null],
     guard: 'users_admin',
     map: (rows) => String(rows[0]?.id),
   }),
