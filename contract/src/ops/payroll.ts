@@ -23,7 +23,7 @@ export const PayTimeSource = z.enum(['attendance', 'timesheets', 'manual']);
 export const PayContractKind = z.enum(['cdi', 'cdd', 'chantier', 'autre']);
 export const PayMethod = z.enum(['virement', 'especes', 'cheque']);
 export const MaritalStatus = z.enum(['celibataire', 'marie', 'divorce', 'veuf']);
-export const PayRubricKind = z.enum(['gain', 'deduction', 'employer', 'info']);
+export const PayRubricKind = z.enum(['gain', 'deduction', 'employer', 'refund', 'info']);
 
 /** RIB marocain: 24 digits (spaces allowed when typed) whose last two are the key 97 - (first 22 × 100 mod 97). */
 export function ribDigits(text: string): string | null {

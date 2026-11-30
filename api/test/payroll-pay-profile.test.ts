@@ -105,7 +105,7 @@ describe('through the executor', () => {
     for (const who of ['owner', 'rh']) {
       await runOp(exec, entry('payroll.pay_terms_set'), who, terms());
       await runOp(exec, entry('payroll.pay_facts_set'), who, facts());
-      expect(await runOp(exec, entry('payroll.rubrics_list'), who, {})).toHaveLength(20);
+      expect(await runOp(exec, entry('payroll.rubrics_list'), who, {})).toHaveLength(25);
     }
     for (const who of ['admin', 'finance']) {
       for (const [name, input] of [['payroll.employee_profile', { employeeId: employee }], ['payroll.pay_terms_set', terms()]] as const) {

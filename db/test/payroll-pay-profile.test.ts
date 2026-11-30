@@ -91,19 +91,37 @@ describe('tables', () => {
   it('turning payroll on seeds the bilingual rubrics once; exempt allowances ship inactive', async () => {
     const rows = await q<{ code: string; label_fr: string; label_ar: string; kind: string; active: boolean; in_ir_base: boolean }>(
       as(a, 'rh'), 'SELECT code, label_fr, label_ar, kind, active, in_ir_base FROM app.pay_rubrics_list()');
+    // Exactly the line codes the C3 engine emits (0955 app._payroll_compute), plus the exempt allowances
+    // and the free taxable bonus. No rate in a code or a label: the payslip prints rate_bp.
     expect(rows.map((r) => r.code)).toEqual([
-      'base', 'days', 'hours', 'hs25', 'hs50', 'hs100', 'conge_paye', 'jour_ferie', 'anciennete', 'prime_imposable',
-      'indemnite_transport', 'prime_panier', 'indemnite_representation', 'cnss', 'amo', 'cimr', 'ir', 'avance',
-      'allocations_familiales', 'tfp',
+      'base', 'absence', 'days', 'hours', 'hs_day', 'hs_night', 'hs_rest_day', 'hs_rest_night', 'conge_paye', 'jour_ferie_paye',
+      'anciennete', 'prime_imposable', 'indemnite_transport', 'prime_panier', 'indemnite_representation',
+      'cnss', 'amo', 'cimr', 'ir', 'avance', 'cnss_employer', 'allocations_familiales', 'amo_employer', 'tfp', 'cimr_employer',
     ]);
+    expect(rows.filter((r) => /[0-9%]/.test(r.code + r.label_fr + r.label_ar)).map((r) => r.code)).toEqual([]);
     expect(rows.every((r) => r.label_fr.length > 0 && /[؀-ۿ]/.test(r.label_ar))).toBe(true);
     expect(rows.filter((r) => !r.active).map((r) => r.code)).toEqual(['indemnite_transport', 'prime_panier', 'indemnite_representation']);
     expect(rows.filter((r) => r.kind !== 'gain').every((r) => !r.in_ir_base)).toBe(true);
     await q(as(a, 'owner'), 'SELECT app.set_payroll_enabled(true)');
-    expect(await q(as(a, 'owner'), 'SELECT * FROM app.pay_rubrics_list()')).toHaveLength(20);
+    expect(await q(as(a, 'owner'), 'SELECT * FROM app.pay_rubrics_list()')).toHaveLength(25);
     // The company that never turned payroll on has no rubric.
     expect(await t.asAdmin((x) => x('SELECT 1 FROM pay_rubrics WHERE company_id = $1', [off.companyId]))).toEqual([]);
   });
+});
+
+it('reserves the system codes: a company rubric can never take an engine code or an engine code family', async () => {
+  const reserved = (code: string) => t.asUser(as(a, 'rh'), (x) => x<{ r: boolean }>('SELECT app.payroll_rubric_code_reserved($1) AS r', [code]))
+    .then(([r]) => r!.r);
+  for (const code of ['cnss', 'ir', 'avance', 'base', 'absence', 'hs_day', 'hs_new_bucket', 'cnss_employer', 'other_employer', 'prime_imposable']) {
+    expect([code, await reserved(code)]).toEqual([code, true]);
+  }
+  for (const code of ['prime_rendement', 'indemnite_chantier', 'treizieme_mois']) expect([code, await reserved(code)]).toEqual([code, false]);
+  const insert = (code: string, system: boolean) => t.asAdmin((x) => x(
+    `INSERT INTO pay_rubrics (company_id, code, label_fr, label_ar, kind, in_cnss_base, in_ir_base, in_seniority_base, system, position)
+     VALUES ($1, $2, 'Prime fictive', 'منحة', 'gain', true, true, false, $3, 500)`, [b.companyId, code, system]));
+  for (const code of ['cnss', 'hs_bonus', 'amo_employer']) await expect(insert(code, false), code).rejects.toThrow(/pay_rubrics_reserved_code/);
+  await expect(insert('prime_rendement', true)).rejects.toThrow(/pay_rubrics_reserved_code/);
+  await insert('prime_rendement', false);
 });
 
 describe('rights, switch and AI wall', () => {

@@ -78,7 +78,8 @@ CREATE TABLE public.pay_rubrics (
   code text NOT NULL CHECK (code ~ '^[a-z][a-z0-9_]{1,39}$'),
   label_fr text NOT NULL CHECK (label_fr = btrim(label_fr) AND char_length(label_fr) BETWEEN 1 AND 80),
   label_ar text NOT NULL CHECK (label_ar = btrim(label_ar) AND char_length(label_ar) BETWEEN 1 AND 80),
-  kind text NOT NULL CHECK (kind IN ('gain', 'deduction', 'employer', 'info')),
+  -- 'refund' = a non-taxable refund paid with the salary, outside the gross (C3 engine line kind).
+  kind text NOT NULL CHECK (kind IN ('gain', 'deduction', 'employer', 'refund', 'info')),
   in_cnss_base boolean NOT NULL,
   in_ir_base boolean NOT NULL,
   in_seniority_base boolean NOT NULL,
@@ -109,38 +110,60 @@ CREATE TRIGGER audit_row AFTER INSERT OR UPDATE OR DELETE ON public.pay_rubrics
   FOR EACH ROW EXECUTE FUNCTION app.audit_row();
 
 -- The v1 seed (§3.2). Taxability is data. Exempt allowances exist but ship inactive until the
--- accountant gives their ceilings (§8). Employer-only lines (allocations familiales, TFP) carry the
--- employer share; CNSS, AMO and CIMR carry both shares on one rubric. Labels and flags only: no rate.
+-- accountant gives their ceilings (§8). The codes are exactly the line codes the C3 engine
+-- (0955 app._payroll_compute) emits: overtime buckets are the legal-parameter keys (day, night,
+-- rest_day, rest_night), never a percentage; the payslip prints the rate from rate_bp, so no label
+-- carries a rate either. Employee and employer shares are separate lines (cnss / cnss_employer ...).
 CREATE FUNCTION app._payroll_rubric_seed()
   RETURNS TABLE (code text, label_fr text, label_ar text, kind text, in_cnss_base boolean, in_ir_base boolean,
                  in_seniority_base boolean, ledger_key text, active boolean, "position" smallint)
   LANGUAGE sql IMMUTABLE SET search_path = app, public, pg_temp AS $$
   SELECT r.code, r.label_fr, r.label_ar, r.kind, r.cnss, r.ir, r.seniority, r.ledger_key, r.active, r.pos::smallint
     FROM (VALUES
-      ('base',                     'Salaire de base',                  'الأجر الأساسي',                     'gain',      true,  true,  true,  'payroll_wages',              true,  10),
-      ('days',                     'Jours travaillés',                 'أيام العمل',                        'gain',      true,  true,  true,  'payroll_wages',              true,  20),
-      ('hours',                    'Heures travaillées',               'ساعات العمل',                       'gain',      true,  true,  true,  'payroll_wages',              true,  30),
-      ('hs25',                     'Heures supplémentaires 25 %',      'ساعات إضافية 25 %',                 'gain',      true,  true,  true,  'payroll_wages',              true,  40),
-      ('hs50',                     'Heures supplémentaires 50 %',      'ساعات إضافية 50 %',                 'gain',      true,  true,  true,  'payroll_wages',              true,  50),
-      ('hs100',                    'Heures supplémentaires 100 %',     'ساعات إضافية 100 %',                'gain',      true,  true,  true,  'payroll_wages',              true,  60),
-      ('conge_paye',               'Congé payé',                       'عطلة مؤدى عنها',                    'gain',      true,  true,  true,  'payroll_wages',              true,  70),
-      ('jour_ferie',               'Jour férié payé',                  'يوم عطلة رسمية مؤدى عنه',           'gain',      true,  true,  true,  'payroll_wages',              true,  80),
-      ('anciennete',               'Prime d''ancienneté',              'منحة الأقدمية',                     'gain',      true,  true,  false, 'payroll_wages',              true,  90),
-      ('prime_imposable',          'Prime imposable',                  'منحة خاضعة للضريبة',                'gain',      true,  true,  false, 'payroll_bonuses',            true, 100),
-      ('indemnite_transport',      'Indemnité de transport',           'تعويض عن التنقل',                   'gain',      false, false, false, 'payroll_allowances',         false, 110),
-      ('prime_panier',             'Prime de panier',                  'منحة السلة',                        'gain',      false, false, false, 'payroll_allowances',         false, 120),
-      ('indemnite_representation', 'Indemnité de représentation',      'تعويض عن التمثيل',                  'gain',      false, false, false, 'payroll_allowances',         false, 130),
-      ('cnss',                     'Cotisation CNSS',                  'اشتراك الضمان الاجتماعي',           'deduction', false, false, false, 'payroll_cnss',               true, 200),
-      ('amo',                      'Cotisation AMO',                   'اشتراك التأمين الإجباري عن المرض',  'deduction', false, false, false, 'payroll_cnss',               true, 210),
-      ('cimr',                     'Cotisation CIMR',                  'اشتراك التقاعد التكميلي',            'deduction', false, false, false, 'payroll_retirement',         true, 220),
-      ('ir',                       'Impôt sur le revenu (IR)',         'الضريبة على الدخل',                 'deduction', false, false, false, 'payroll_ir',                 true, 230),
-      ('avance',                   'Avance sur salaire',               'تسبيق على الأجر',                   'deduction', false, false, false, 'payroll_advances',           true, 240),
-      ('allocations_familiales',   'Allocations familiales',           'التعويضات العائلية',                'employer',  false, false, false, 'payroll_social_employer',    true, 300),
-      ('tfp',                      'Taxe de formation professionnelle','رسم التكوين المهني',                'employer',  false, false, false, 'payroll_tfp',                true, 310)
+      ('base',                     'Salaire de base',                          'الأجر الأساسي',                          'gain',      true,  true,  true,  'payroll_wages',               true,  10),
+      ('absence',                  'Absence non payée',                        'غياب غير مؤدى عنه',                      'gain',      true,  true,  true,  'payroll_wages',               true,  15),
+      ('days',                     'Jours travaillés',                         'أيام العمل',                             'gain',      true,  true,  true,  'payroll_wages',               true,  20),
+      ('hours',                    'Heures travaillées',                       'ساعات العمل',                            'gain',      true,  true,  true,  'payroll_wages',               true,  30),
+      ('hs_day',                   'Heures supplémentaires de jour',           'ساعات إضافية نهارية',                    'gain',      true,  true,  true,  'payroll_wages',               true,  40),
+      ('hs_night',                 'Heures supplémentaires de nuit',           'ساعات إضافية ليلية',                     'gain',      true,  true,  true,  'payroll_wages',               true,  50),
+      ('hs_rest_day',              'Heures supplémentaires, repos, de jour',   'ساعات إضافية يوم الراحة نهارا',          'gain',      true,  true,  true,  'payroll_wages',               true,  60),
+      ('hs_rest_night',            'Heures supplémentaires, repos, de nuit',   'ساعات إضافية يوم الراحة ليلا',           'gain',      true,  true,  true,  'payroll_wages',               true,  65),
+      ('conge_paye',               'Congé payé',                               'عطلة مؤدى عنها',                         'gain',      true,  true,  true,  'payroll_wages',               true,  70),
+      ('jour_ferie_paye',          'Jour férié payé',                          'يوم عطلة رسمية مؤدى عنه',                'gain',      true,  true,  true,  'payroll_wages',               true,  80),
+      ('anciennete',               'Prime d''ancienneté',                      'منحة الأقدمية',                          'gain',      true,  true,  false, 'payroll_wages',               true,  90),
+      ('prime_imposable',          'Prime imposable',                          'منحة خاضعة للضريبة',                     'gain',      true,  true,  false, 'payroll_bonuses',             true, 100),
+      ('indemnite_transport',      'Indemnité de transport',                   'تعويض عن التنقل',                        'gain',      false, false, false, 'payroll_allowances',          false, 110),
+      ('prime_panier',             'Prime de panier',                          'منحة السلة',                             'gain',      false, false, false, 'payroll_allowances',          false, 120),
+      ('indemnite_representation', 'Indemnité de représentation',              'تعويض عن التمثيل',                       'gain',      false, false, false, 'payroll_allowances',          false, 130),
+      ('cnss',                     'Cotisation CNSS',                          'اشتراك الضمان الاجتماعي',                'deduction', false, false, false, 'payroll_cnss',                true, 200),
+      ('amo',                      'Cotisation AMO',                           'اشتراك التأمين الإجباري عن المرض',       'deduction', false, false, false, 'payroll_cnss',                true, 210),
+      ('cimr',                     'Cotisation CIMR',                          'اشتراك التقاعد التكميلي',                 'deduction', false, false, false, 'payroll_retirement',          true, 220),
+      ('ir',                       'Impôt sur le revenu (IR)',                 'الضريبة على الدخل',                      'deduction', false, false, false, 'payroll_ir',                  true, 230),
+      ('avance',                   'Avance sur salaire',                       'تسبيق على الأجر',                        'deduction', false, false, false, 'payroll_advances',            true, 240),
+      ('cnss_employer',            'CNSS part patronale',                      'حصة المشغل في الضمان الاجتماعي',         'employer',  false, false, false, 'payroll_social_employer',     true, 300),
+      ('allocations_familiales',   'Allocations familiales',                   'التعويضات العائلية',                     'employer',  false, false, false, 'payroll_social_employer',     true, 310),
+      ('amo_employer',             'AMO part patronale',                       'حصة المشغل في التأمين الإجباري عن المرض', 'employer',  false, false, false, 'payroll_social_employer',     true, 320),
+      ('tfp',                      'Taxe de formation professionnelle',        'رسم التكوين المهني',                     'employer',  false, false, false, 'payroll_tfp',                 true, 330),
+      ('cimr_employer',            'CIMR part patronale',                      'حصة المشغل في التقاعد التكميلي',          'employer',  false, false, false, 'payroll_retirement_employer', true, 340)
     ) AS r (code, label_fr, label_ar, kind, cnss, ir, seniority, ledger_key, active, pos)
 $$;
 ALTER FUNCTION app._payroll_rubric_seed() OWNER TO app_owner;
 REVOKE ALL ON FUNCTION app._payroll_rubric_seed() FROM PUBLIC;
+
+-- System codes are reserved: a rubric made by a company (a typed variable or refund, C4) can never take
+-- a code the engine emits, nor the engine's code families (hs_*, *_employer). C4 reuses this check for
+-- the variables of a run.
+CREATE FUNCTION app.payroll_rubric_code_reserved(p_code text) RETURNS boolean
+  LANGUAGE sql IMMUTABLE SECURITY DEFINER SET search_path = app, public, pg_temp AS $$
+  SELECT p_code IS NULL
+      OR p_code ~ '^hs_' OR p_code ~ '_employer$'
+      OR EXISTS (SELECT 1 FROM app._payroll_rubric_seed() r WHERE r.code = p_code)
+$$;
+ALTER FUNCTION app.payroll_rubric_code_reserved(text) OWNER TO app_owner;
+REVOKE ALL ON FUNCTION app.payroll_rubric_code_reserved(text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION app.payroll_rubric_code_reserved(text) TO app_user;
+ALTER TABLE public.pay_rubrics
+  ADD CONSTRAINT pay_rubrics_reserved_code CHECK (system = app.payroll_rubric_code_reserved(code));
 
 CREATE FUNCTION app._payroll_seed_rubrics() RETURNS void
   LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = app, public, pg_temp AS $$
