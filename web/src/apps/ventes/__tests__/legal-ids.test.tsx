@@ -66,7 +66,7 @@ describe('legal-id helpers of the partner form', () => {
     expect(legalIdFieldHint(draft({ tradeRegister: 'RC 12' }), 'tradeRegister')).toBe('RC : uniquement des chiffres (1 à 10).');
     expect(legalIdFieldHint(draft({ taxId: '123456789' }), 'taxId')).toMatch(/^IF inhabituel/);
     expect(legalIdFieldHint(draft({ professionalTax: '50123456' }), 'professionalTax')).toBeNull();
-    expect(legalIdFieldHint(draft({ ice: '1234' }), 'ice')).toBe("L'ICE doit avoir 15 chiffres.");
+    expect(legalIdFieldHint(draft({ ice: '1234' }), 'ice')).toBe("L'ICE doit comporter 15 chiffres.");
     expect(legalIdFieldHint(draft({ tradeRegister: '4567' }), 'tradeRegisterCity')).toMatch(/^RC sans ville/);
     expect(legalIdFieldHint(draft({ tradeRegister: '4567', tradeRegisterCity: 'Fès' }), 'tradeRegisterCity')).toBeNull();
   });

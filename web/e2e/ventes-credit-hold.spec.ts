@@ -14,7 +14,7 @@ import { defaultOps, FORM_QUOTES, mockApi, signedIn } from './mock-api';
 const REP = ['sales.own', 'sale_prices.view', 'chatter.post'];
 const OFFICE = ['sales.view', 'sales.manage', 'sale_prices.view', 'partners.view', 'partners.edit', 'payments.view', 'credit.manage', 'pricelists.manage', 'catalog.edit'];
 const ATLAS = DEMO_CUSTOMERS[0]!;
-const REFUSED = 'Client bloqué pour crédit : la commande ne peut pas être confirmée ni livrée. Le gérant ou le responsable crédit peut lever le blocage.';
+const REFUSED = 'Client bloqué pour dépassement de crédit : la commande ne peut être ni confirmée ni livrée. Le gérant ou le responsable crédit peut lever le blocage.';
 
 /** The default op list with the credit server first; quotes.confirm answers 409 credit_hold for a customer on hold. */
 function ops(opts: CreditRepsOptions = {}, extra: FixtureEntry[] = [], permissions: string[] = OFFICE) {

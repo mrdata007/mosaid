@@ -101,7 +101,7 @@ describe('first-day guide', () => {
     const heading = await screen.findByRole('heading', { name: 'Vos données' });
     const data = within(heading.closest('li')!);
     await user.click(data.getByRole('button', { name: 'Faire plus tard' }));
-    expect(await screen.findByText('Le changement n’a pas été enregistré.')).toBeInTheDocument();
+    expect(await screen.findByText('La modification n’a pas été enregistrée.')).toBeInTheDocument();
     expect(data.getByText('À faire')).toBeInTheDocument();
     expect(calls.filter(({ name }) => name === onboardingSetLater.name)).toEqual([
       { name: onboardingSetLater.name, input: { key: 'data', later: true }, headers: { [SESSION_PROOF_HEADER]: GUIDE_TEST_PROOF } },

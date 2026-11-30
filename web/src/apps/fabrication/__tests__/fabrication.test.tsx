@@ -223,10 +223,10 @@ describe('Ordres de fabrication', () => {
 
   it('Marquer anormal sends the reason; the banner says it', async () => {
     const { user, calls } = renderAt(`/a/fabrication/ordres/${FAB_RUNS.open}`);
-    await user.click(await screen.findByRole('button', { name: 'Marquer anormal' }));
-    const dialog = await screen.findByRole('dialog', { name: "Marquer l'ordre anormal" });
-    await user.type(within(dialog).getByLabelText('Raison'), 'Pièce fendue');
-    await user.click(within(dialog).getByRole('button', { name: 'Marquer anormal' }));
+    await user.click(await screen.findByRole('button', { name: 'Signaler une anomalie' }));
+    const dialog = await screen.findByRole('dialog', { name: "Signaler une anomalie sur l'ordre" });
+    await user.type(within(dialog).getByLabelText('Motif'), 'Pièce fendue');
+    await user.click(within(dialog).getByRole('button', { name: 'Signaler une anomalie' }));
     await waitFor(() => expect(calls(runsSetAbnormal.name)).toHaveLength(1));
     expect(calls(runsSetAbnormal.name)[0]!.input).toEqual({ runId: FAB_RUNS.open, abnormal: true, reason: 'Pièce fendue' });
     expect(await screen.findByText('Ordre marqué anormal : Pièce fendue')).toBeInTheDocument();
@@ -254,8 +254,8 @@ describe('the run’s Vue d’ensemble and the shop floor', () => {
     await user.click(await screen.findByRole('button', { name: 'Annuler la consommation' }));
     const dialog = await screen.findByRole('dialog');
     await user.click(within(dialog).getByRole('button', { name: 'Annuler la consommation' }));
-    expect(within(dialog).getByRole('alert')).toHaveTextContent('Indiquez la raison.');
-    await user.type(within(dialog).getByLabelText('Raison'), 'Mauvais article');
+    expect(within(dialog).getByRole('alert')).toHaveTextContent('Indiquez le motif.');
+    await user.type(within(dialog).getByLabelText('Motif'), 'Mauvais article');
     await user.click(within(dialog).getByRole('button', { name: 'Annuler la consommation' }));
     await waitFor(() => expect(calls(usagesReverse.name)).toHaveLength(1));
     expect(calls(usagesReverse.name)[0]!.input).toEqual({ usageId: usageId(2), reason: 'Mauvais article' });
@@ -308,7 +308,7 @@ describe('Consommations à valider', () => {
   it('confirm input: the quantity only when the office changed it', () => {
     expect(confirmInput({ id: 'u', proposedQtyBase: '6.000' }, '6')).toEqual({ usageId: 'u', qtyBase: null });
     expect(confirmInput({ id: 'u', proposedQtyBase: '6.000' }, '5,5')).toEqual({ usageId: 'u', qtyBase: 5.5 });
-    expect(reasonText('insufficient_stock')).toBe('Pas assez de stock à cet emplacement.');
+    expect(reasonText('insufficient_stock')).toBe('Stock insuffisant à cet emplacement.');
     expect(reasonText('something_new')).toBe('something_new');
     expect(reasonText(null)).toBe('');
   });
@@ -320,7 +320,7 @@ describe('Consommations à valider', () => {
     expect(await within(first).findByText('Youssef')).toBeInTheDocument();
     const check = screen.getByRole('row', { name: /IT-0101/ });
     expect(check).toHaveTextContent('À vérifier');
-    expect(check).toHaveTextContent('Pas assez de stock à cet emplacement.');
+    expect(check).toHaveTextContent('Stock insuffisant à cet emplacement.');
     await user.click(within(first).getByRole('button', { name: 'Valider' }));
     const dialog = await screen.findByRole('dialog', { name: 'Valider la consommation' });
     const qty = within(dialog).getByLabelText(/Quantité/);

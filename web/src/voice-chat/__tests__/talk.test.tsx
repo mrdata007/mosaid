@@ -262,7 +262,7 @@ describe('Réglages › Voix › Parler à Mosaid IA', () => {
     ]);
     await user.click(await screen.findByRole('switch', { name: 'Activer Parler à Mosaid IA' }));
     await user.click(await screen.findByRole('button', { name: 'Activer' }));
-    expect(await screen.findByRole('switch', { name: 'Couper Parler à Mosaid IA' })).toBeChecked();
+    expect(await screen.findByRole('switch', { name: 'Désactiver Parler à Mosaid IA' })).toBeChecked();
     expect(screen.getByText(/60 min ce mois-ci, 20 min aujourd'hui/)).toBeInTheDocument();
     expect(calls(companyEnableVoiceChat.name)).toHaveLength(1);
   });
@@ -276,7 +276,7 @@ describe('Réglages › Voix › Parler à Mosaid IA', () => {
         return { ok: true as const };
       }),
     ]);
-    await user.click(await screen.findByRole('switch', { name: 'Couper Parler à Mosaid IA' }));
+    await user.click(await screen.findByRole('switch', { name: 'Désactiver Parler à Mosaid IA' }));
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(await screen.findByRole('switch', { name: 'Activer Parler à Mosaid IA' })).not.toBeChecked();
     expect(calls(companyDisableVoiceChat.name)).toEqual([{ name: companyDisableVoiceChat.name, input: {} }]);

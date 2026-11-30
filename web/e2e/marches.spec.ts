@@ -82,7 +82,7 @@ test.describe('M-MP-01 / 02 / 10 screens', () => {
     await page.mouse.move(from.x + from.width / 2 + 10, from.y + from.height / 2 + 10, { steps: 5 });
     await page.mouse.move(to.x + to.width / 2, to.y + 60, { steps: 15 });
     await page.mouse.up();
-    await expect(page.getByText('Déposé, Gagné et Perdu se font avec les boutons de la fiche, pas en glissant.')).toBeVisible();
+    await expect(page.getByText('Les étapes Déposé, Gagné et Perdu se règlent avec les boutons de la fiche, pas par glisser-déposer.')).toBeVisible();
     await expect(page.getByRole('region', { name: 'Étude' }).getByRole('article', { name: 'AO 18/2026' })).toBeVisible();
     expect(ops(seen, 'tenders.set_stage')).toHaveLength(0);
     // a drop between open stages is sent, then the columns are read again
@@ -171,10 +171,10 @@ test.describe('win path', () => {
     // check asked by the owner, approved by the Checker (server), go, caution set up and checked (server)
     await page.getByRole('tab', { name: 'Résumé' }).click();
     await page.getByRole('button', { name: 'Demander la vérification' }).click();
-    await expect(page.getByText('En attente du vérificateur')).toBeVisible();
+    await expect(page.getByText('En attente du Vérificateur')).toBeVisible();
     mp.approveBid(id);
     await page.getByRole('button', { name: 'Go', exact: true }).click();
-    await page.getByRole('dialog', { name: "On répond à cet appel d'offres ?" }).getByRole('button', { name: 'Confirmer' }).click();
+    await page.getByRole('dialog', { name: "Répondre à cet appel d'offres ?" }).getByRole('button', { name: 'Confirmer' }).click();
     const gate = page.getByRole('list', { name: 'Prêt à déposer ?' });
     await expect(gate.getByText('Décision « Go » prise')).toBeVisible();
     await expect(gate.getByText('1 caution provisoire pas encore active')).toBeVisible();
@@ -189,7 +189,7 @@ test.describe('win path', () => {
     // filed with the PIN
     await page.getByRole('button', { name: 'Marquer déposé' }).click();
     const file = page.getByRole('dialog', { name: "Marquer l'offre déposée" });
-    await expect(file.getByText('Caution vérifiée par le vérificateur')).toBeVisible();
+    await expect(file.getByText('Caution vérifiée par le Vérificateur')).toBeVisible();
     await file.getByRole('button', { name: 'Marquer déposé' }).click();
     await page.getByLabel(/^Code PIN/).fill('482913');
     await page.getByRole('button', { name: 'Valider' }).click();
@@ -208,12 +208,12 @@ test.describe('win path', () => {
     await expect(page.getByText(/La date limite est passée/)).toBeVisible();
     await page.getByRole('button', { name: 'Marquer déposé' }).click();
     const d = page.getByRole('dialog', { name: 'Dépôt déjà fait sur le portail ?' });
-    await expect(d.getByText('Offre vérifiée par le vérificateur')).toBeVisible();
+    await expect(d.getByText('Offre vérifiée par le Vérificateur')).toBeVisible();
     await d.getByRole('button', { name: 'Enregistrer le dépôt' }).click();
     await expect(d.getByText('Joignez le reçu de dépôt du portail.')).toBeVisible();
     expect(ops(seen, 'tenders.mark_submitted')).toHaveLength(0);
     await d.getByLabel('Heure du dépôt sur le portail').fill('20/11/2026 09:50');
-    await d.getByLabel('Pourquoi le dépôt est saisi maintenant').fill('Déposé à 9 h 50 sur le portail, saisi au retour au bureau.');
+    await d.getByLabel('Motif de la saisie tardive').fill('Déposé à 9 h 50 sur le portail, saisi au retour au bureau.');
     await d.getByLabel('Reçu du portail').setInputFiles({ name: 'recu-portail.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4 e2e') });
     await d.getByRole('button', { name: 'Enregistrer le dépôt' }).click();
     await page.getByLabel(/^Code PIN/).fill('482913');
@@ -287,7 +287,7 @@ test.describe('W10b cautions, Échéances, Pièces à renouveler, Configuration'
     await page.getByRole('dialog', { name: 'La banque a remis la caution ?' }).getByRole('button', { name: 'Confirmer' }).click();
     await expect(page.getByText(/Caution pas encore vérifiée/)).toBeVisible();
     await page.getByRole('button', { name: 'Demander la vérification' }).click();
-    await expect(page.getByText('En attente du vérificateur.')).toBeVisible();
+    await expect(page.getByText('En attente du Vérificateur.')).toBeVisible();
     expect(ops(seen, 'guarantees.request_check')[0]!.body).toEqual({ guaranteeId: g.id });
     await settle(page);
     await expect(page).toHaveScreenshot(`mp-40-form-${size()}.png`);

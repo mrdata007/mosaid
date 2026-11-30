@@ -99,12 +99,12 @@ describe('reset screens', () => {
     const { user, calls } = setup(routes(ok));
     await toCodeStep(user);
     await typeCodeAndPassword(user, CODE, NEW, `${NEW}x`);
-    expect(await screen.findByText('Les deux mots de passe ne sont pas les mêmes.')).toBeInTheDocument();
+    expect(await screen.findByText('Les deux mots de passe ne correspondent pas.')).toBeInTheDocument();
     expect(calls('POST /v1/web/password/reset/finish')).toHaveLength(0);
   });
 
   it.each([
-    [fail(401, 'invalid_code'), 'Code faux ou expiré. Après 5 essais, demandez un autre code.'],
+    [fail(401, 'invalid_code'), 'Code incorrect ou expiré. Après 5 essais, demandez un nouveau code.'],
     [fail(400, 'weak_password', { reason: 'personal' }), /Il ressemble trop à votre nom/],
     [fail(503, 'recovery_unavailable'), /pas encore en service/],
   ] as const)('refused (%o) -> the plain sentence, the fields emptied', async (answer, text) => {

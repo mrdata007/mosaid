@@ -57,7 +57,7 @@ function renderAt(path: string, opts: { permissions?: string[]; drive?: DriveOpt
 }
 
 const panel = () => screen.getByRole('navigation', { name: 'Espace de travail' });
-const inspector = () => screen.getByRole('complementary', { name: 'Info & étiquettes' });
+const inspector = () => screen.getByRole('complementary', { name: 'Infos et étiquettes' });
 const pdf = (name: string, size = 1200) => new File([new Uint8Array(size)], name, { type: 'application/pdf', lastModified: 1_700_000_000_000 });
 
 beforeEach(() => resetPending());
@@ -220,17 +220,17 @@ describe('DO-01 Documents by right', () => {
 
   it('Charger: disabled on Tous with the reference tooltip; enabled in a folder the person may write in', async () => {
     const { user } = renderAt('/a/documents/documents');
-    const charger = await screen.findByRole('button', { name: 'Charger' });
+    const charger = await screen.findByRole('button', { name: 'Ajouter un fichier' });
     expect(charger).toHaveAttribute('aria-disabled', 'true');
-    expect(charger).toHaveAttribute('title', 'Vous ne pouvez pas charger de contenu dans cet espace de travail');
+    expect(charger).toHaveAttribute('title', 'Vous ne pouvez pas ajouter de fichiers dans cet espace de travail');
     await user.click(await within(panel()).findByRole('button', { name: /^Société/ }));
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Charger' })).not.toHaveAttribute('aria-disabled'));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Ajouter un fichier' })).not.toHaveAttribute('aria-disabled'));
   });
 
   it('a read-only company: Charger hidden, the inspector keeps download only', async () => {
     const { user } = renderAt(`/a/documents/documents?ws=${FOLDERS.societe}`, { plan: [demoPlan({ access: 'read_only', state: 'locked' })] });
     const card = await screen.findByRole('button', { name: /Attestation fiscale 2026/ });
-    expect(screen.queryByRole('button', { name: 'Charger' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Ajouter un fichier' })).toBeNull();
     await user.click(card);
     expect(await screen.findByRole('button', { name: 'Télécharger' })).toBeInTheDocument();
     expect(within(inspector()).queryByRole('button', { name: /Nouvelle version|Corbeille|Verrouiller/ })).toBeNull();
@@ -243,7 +243,7 @@ describe('DO-01 the W5 flow: upload -> tag -> move -> new version -> restore ver
     const { user, calls, drive } = renderAt(`/a/documents/documents?ws=${FOLDERS.societe}`);
     await screen.findByRole('button', { name: /Attestation fiscale 2026/ });
     // upload: raw bytes with kind=drive, then create with a client event id; the new card is selected
-    await user.upload(screen.getByLabelText('Charger'), pdf('Registre de commerce.pdf'));
+    await user.upload(screen.getByLabelText('Ajouter un fichier'), pdf('Registre de commerce.pdf'));
     await waitFor(() => expect(calls('drive_documents.create')).toHaveLength(1));
     const q = new URLSearchParams((calls('POST /v1/files')[0]!.input as { query: string }).query);
     expect(q.get('kind')).toBe('drive');
@@ -294,7 +294,7 @@ describe('DO-01 the W5 flow: upload -> tag -> move -> new version -> restore ver
     await screen.findByRole('button', { name: /Attestation fiscale 2026/ });
     const big = pdf('Plans.pdf', 10);
     Object.defineProperty(big, 'size', { value: 25 * 1024 * 1024 + 1 });
-    await user.upload(screen.getByLabelText('Charger'), big);
+    await user.upload(screen.getByLabelText('Ajouter un fichier'), big);
     expect(await screen.findByText(/dépasse 25 Mo/)).toBeInTheDocument();
     expect(calls('POST /v1/files')).toHaveLength(0);
     expect(calls('drive_documents.create')).toHaveLength(0);
@@ -303,7 +303,7 @@ describe('DO-01 the W5 flow: upload -> tag -> move -> new version -> restore ver
   it('a network failure keeps the file id and the event id: "Réessayer" sends the same ones', async () => {
     const { user, calls } = renderAt(`/a/documents/documents?ws=${FOLDERS.societe}`, { first: [{ op: driveDocumentsCreate, answer: () => ({ status: 503, body: { code: 'internal' } }) }] });
     await screen.findByRole('button', { name: /Attestation fiscale 2026/ });
-    await user.upload(screen.getByLabelText('Charger'), pdf('Statuts.pdf'));
+    await user.upload(screen.getByLabelText('Ajouter un fichier'), pdf('Statuts.pdf'));
     await user.click(await screen.findByRole('button', { name: 'Réessayer' }));
     await waitFor(() => expect(calls('drive_documents.create')).toHaveLength(2));
     const [a, b] = calls('drive_documents.create').map((c) => c.input as { clientEventId: string; fileId: string });
@@ -317,7 +317,7 @@ describe('DO-01 the W5 flow: upload -> tag -> move -> new version -> restore ver
   it('quota full: its own sentence, no document made', async () => {
     const { user, calls } = renderAt(`/a/documents/documents?ws=${FOLDERS.societe}`, { drive: { bytesUsed: 1024 ** 3 } });
     await screen.findByRole('button', { name: /Attestation fiscale 2026/ });
-    await user.upload(screen.getByLabelText('Charger'), pdf('Statuts.pdf'));
+    await user.upload(screen.getByLabelText('Ajouter un fichier'), pdf('Statuts.pdf'));
     expect(await screen.findByText(/stockage de la société est plein/)).toBeInTheDocument();
     expect(calls('drive_documents.create')).toHaveLength(0);
   });
@@ -328,7 +328,7 @@ describe('DO-01 the W5 flow: upload -> tag -> move -> new version -> restore ver
     await user.click(await screen.findByRole('button', { name: /Devis signé client Démo/ }));
     await user.click(await waitFor(() => within(inspector()).getByRole('button', { name: 'Corbeille' })));
     await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Déplacer vers la corbeille' }));
-    expect(await within(inspector()).findByText(/ne peut pas aller à la corbeille/)).toBeInTheDocument();
+    expect(await within(inspector()).findByText(/ne peut pas être mis à la corbeille/)).toBeInTheDocument();
   });
 
   it('a document the server no longer shows (null) drops the selection', async () => {
@@ -373,7 +373,7 @@ describe('0107 documents of a cancelled record (Ali: kept, shown as cancelled, d
     });
     await user.click(await waitFor(() => within(inspector()).getByRole('button', { name: 'Supprimer définitivement' })));
     const dialog = await screen.findByRole('dialog', { name: 'Supprimer définitivement' });
-    expect(within(dialog).getByText('Supprimé pour toujours — impossible de le récupérer.')).toBeInTheDocument();
+    expect(within(dialog).getByText('Le document sera supprimé définitivement : impossible de le récupérer.')).toBeInTheDocument();
     expect(calls(driveDocumentsDeletePermanently.name)).toHaveLength(0);
     await user.click(within(dialog).getByRole('button', { name: 'Supprimer définitivement' }));
     await user.type(await screen.findByLabelText(/^Code PIN/), '482913');

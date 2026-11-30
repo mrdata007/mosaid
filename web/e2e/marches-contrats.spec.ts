@@ -45,7 +45,7 @@ test.describe('MP3 run path', () => {
 
     // terms checked (the Checker is the server here)
     await page.getByRole('button', { name: 'Demander la vérification' }).click();
-    await expect(page.getByText('Conditions en attente du vérificateur.')).toBeVisible();
+    await expect(page.getByText('Conditions en attente du Vérificateur.')).toBeVisible();
     cs.approveTerms(cid);
 
     // the commencement order: Notifié -> En cours
@@ -99,7 +99,7 @@ test.describe('MP3 run path', () => {
     await expect(page.getByText('Décompte approuvé : demandez la vérification avant de créer la facture.')).toBeVisible();
     expect(ops(seen, 'decomptes.record_approved')[0]!.body).toEqual({ decompteId: did, approvedOn: '2026-03-10', buyerNetCumCentimes: 8_640_000, buyerDocumentId: null, lines: [{ priceLineId: expect.any(String), qtyCumBuyer: 400 }, { priceLineId: expect.any(String), qtyCumBuyer: 50 }] });
     await page.getByRole('button', { name: 'Demander la vérification' }).click();
-    await expect(page.getByText('En attente du vérificateur.')).toBeVisible();
+    await expect(page.getByText('En attente du Vérificateur.')).toBeVisible();
     cs.approveDecompte(did);
     await page.reload();
 

@@ -294,7 +294,7 @@ describe('screens', () => {
     expect(draft.purchaseOrderId).toBe(FORM_POS.late);
     expect(draft.lines).toEqual([expect.objectContaining({ qty: 4, poLineId: achats.pos.get(FORM_POS.late)!.lines[0]!.poLineId })]);
     await waitFor(() => expect(achats.pos.get(FORM_POS.late)!.receiptStatus).toBe('partial'));
-    expect(await screen.findByText('Réception validée : le stock est entré')).toBeInTheDocument();
+    expect(await screen.findByText('Réception validée : le stock est mis à jour')).toBeInTheDocument();
   });
 
   it('a cancelled PIN on the post keeps the draft receipt and says so', async () => {
@@ -386,14 +386,14 @@ describe('screens', () => {
     await user.clear(qty);
     await user.type(qty, '999');
     await user.click(screen.getByRole('button', { name: 'Valider la réception' }));
-    const ask = await screen.findByRole('dialog', { name: 'Plus que la commande' });
+    const ask = await screen.findByRole('dialog', { name: 'Quantité supérieure à la commande' });
     expect(within(ask).getByText('Lampe en cuivre : commandé 6, déjà reçu 0, vous recevez 999 (+993)')).toBeInTheDocument();
     // Corriger is the default (first, primary) and sends nothing
     const buttons = within(ask).getAllByRole('button').filter((x) => x.textContent);
     expect(buttons.map((x) => x.textContent)).toEqual(['Corriger', 'Recevoir quand même']);
     expect(buttons[0]).toHaveClass('o-btn--primary');
     await user.click(within(ask).getByRole('button', { name: 'Corriger' }));
-    expect(screen.queryByRole('dialog', { name: 'Plus que la commande' })).toBeNull();
+    expect(screen.queryByRole('dialog', { name: 'Quantité supérieure à la commande' })).toBeNull();
     expect(screen.getByRole('textbox', { name: /Quantité reçue Lampe en cuivre/ })).toHaveValue('999');
     expect(calls(receiptsDraft.name)).toHaveLength(0);
     expect(calls(receiptsPost.name)).toHaveLength(0);
@@ -415,14 +415,14 @@ describe('screens', () => {
     await user.click(screen.getByRole('button', { name: 'Valider la réception' }));
     await waitFor(() => expect(calls(receiptsPost.name)).toHaveLength(1));
     expect(calls(receiptsPost.name)[0]!.input).toMatchObject({ confirmOver: false });
-    expect(screen.queryByRole('dialog', { name: 'Plus que la commande' })).toBeNull();
+    expect(screen.queryByRole('dialog', { name: 'Quantité supérieure à la commande' })).toBeNull();
   });
 
   it('0732: the server still refuses (a receipt posted meanwhile): asked again with fresh figures, the yes goes on the same event', async () => {
     const { user, calls } = renderAt(`/a/achats/bons/${FORM_POS.late}`, { first: [failure(receiptsPost, 409, 'over_receipt_unconfirmed')] });
     await user.click(await screen.findByRole('button', { name: 'Recevoir les produits' }));
     await user.click(await screen.findByRole('button', { name: 'Valider la réception' }));
-    const ask = await screen.findByRole('dialog', { name: 'Plus que la commande' });
+    const ask = await screen.findByRole('dialog', { name: 'Quantité supérieure à la commande' });
     expect(within(ask).getByText(/Une autre réception a été validée entre-temps/)).toBeInTheDocument();
     await user.click(within(ask).getByRole('button', { name: 'Recevoir quand même' }));
     await waitFor(() => expect(calls(receiptsPost.name)).toHaveLength(2));
@@ -438,7 +438,7 @@ describe('screens', () => {
     const r = achats.receipts.get('00000000-0000-4000-8032-000000000005')!;
     r.lines[0] = { ...r.lines[0]!, qty: '20.000', orderLineQtyBase: '20.000', orderedQtyBase: '10.000', receivedQtyBase: '4.000', overQtyBase: '14.000', itemName: 'Lampe' };
     await user.click(await screen.findByRole('button', { name: 'Valider' }));
-    const ask = await screen.findByRole('dialog', { name: 'Plus que la commande' });
+    const ask = await screen.findByRole('dialog', { name: 'Quantité supérieure à la commande' });
     expect(within(ask).getByText('ligne 1 · Lampe : commandé 10, déjà reçu 4, vous recevez 20 (+14)')).toBeInTheDocument();
     expect(within(ask).getAllByRole('button').filter((x) => x.textContent).map((x) => x.textContent)).toEqual(['Corriger', 'Recevoir quand même']);
     await user.click(within(ask).getByRole('button', { name: 'Corriger' }));
@@ -460,7 +460,7 @@ describe('screens', () => {
       { ...first, position: 2, qty: '4.000', batchNumber: null, itemName: 'Lampe' },
     ];
     await user.click(await screen.findByRole('button', { name: 'Valider' }));
-    const ask = await screen.findByRole('dialog', { name: 'Plus que la commande' });
+    const ask = await screen.findByRole('dialog', { name: 'Quantité supérieure à la commande' });
     expect(within(ask).getAllByRole('listitem').map((x) => x.textContent)).toEqual(['ligne 1 · Lampe : commandé 10, déjà reçu 4, vous recevez 8 (+2)']);
     expect(calls(receiptsPost.name)).toHaveLength(0);
     await user.click(within(ask).getByRole('button', { name: 'Recevoir quand même' }));
@@ -519,7 +519,7 @@ describe('screens', () => {
 
   it('explains the direct new-supplier route to a buyer with read-only contacts', async () => {
     const { calls } = renderAt('/a/achats/fournisseurs/new');
-    expect(await screen.findByText(/Votre rôle permet de consulter/)).toBeVisible();
+    expect(await screen.findByText(/Votre rôle vous permet seulement de consulter/)).toBeVisible();
     expect(screen.queryByRole('button', { name: /^Enregistrer/ })).toBeNull();
     expect(calls(suppliersCreate.name)).toHaveLength(0);
   });
@@ -667,11 +667,11 @@ describe('screens', () => {
     const { user, calls } = renderAt(`/a/achats/bons/${FORM_POS.late}`, { routes: { [rfq]: ok, [order]: ok } });
     await screen.findByRole('button', { name: 'Recevoir les produits' });
     await user.click(screen.getByRole('button', { name: 'Actions' }));
-    await user.click(screen.getByRole('menuitem', { name: 'Imprimer : Demande de prix' }));
+    await user.click(screen.getByRole('menuitem', { name: 'Imprimer la demande de prix' }));
     await waitFor(() => expect(tab.location.href).toBe(`/v1/files/${fileId}`));
     expect(calls(rfq)).toHaveLength(1);
     await user.click(screen.getByRole('button', { name: 'Actions' }));
-    await user.click(screen.getByRole('menuitem', { name: 'Imprimer : Bon de commande' }));
+    await user.click(screen.getByRole('menuitem', { name: 'Imprimer le bon de commande' }));
     await waitFor(() => expect(calls(order)).toHaveLength(1));
     vi.restoreAllMocks();
   });

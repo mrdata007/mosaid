@@ -195,7 +195,7 @@ describe('upload', () => {
   it('sends each page then inbox.upload, in order; one clientEventId kept across Réessayer', async () => {
     const { user, transport } = renderAt(BASE, { first: [failure(inboxUpload, 503, 'internal')] });
     await rowsOf();
-    await user.click(screen.getByRole('button', { name: 'Téléverser' }));
+    await user.click(screen.getByRole('button', { name: 'Envoyer des documents' }));
     const dialog = await screen.findByRole('dialog');
     await user.upload(within(dialog).getByLabelText('Choisir les fichiers'), [png('page1.png'), png('page2.png', 3000)]);
     await user.type(within(dialog).getByLabelText('Note (facultative)'), 'Facture gasoil');
@@ -222,7 +222,7 @@ describe('upload', () => {
   it('type and size are refused before any byte leaves; quota said in French', async () => {
     const { user, calls } = renderAt(BASE, { applyAccept: false, server: { quotaLeft: 0 } });
     await rowsOf();
-    await user.click(screen.getByRole('button', { name: 'Téléverser' }));
+    await user.click(screen.getByRole('button', { name: 'Envoyer des documents' }));
     const dialog = await screen.findByRole('dialog');
     const big = new File([new Uint8Array(10)], 'gros.pdf', { type: 'application/pdf' });
     Object.defineProperty(big, 'size', { value: 6 * 1024 * 1024 });
@@ -292,7 +292,7 @@ describe('item form', () => {
     await user.selectOptions(within(dialog).getByLabelText('Type de document'), 'Bon de livraison');
     await user.click(within(dialog).getByRole('button', { name: 'Reclasser' }));
     await waitFor(() => expect(calls('inbox.reclassify')[0]?.input).toEqual({ id: IB.other, class: 'delivery_slip' }));
-    expect(await screen.findByText('Type changé à la main : vérifiez avant le brouillon.')).toBeInTheDocument();
+    expect(await screen.findByText('Type modifié à la main : vérifiez avant de créer le brouillon.')).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'Rejeter' }));
     dialog = await screen.findByRole('dialog');
@@ -317,7 +317,7 @@ describe('item form', () => {
 
   it('an item that is gone says so', async () => {
     renderAt(`${BASE}?item=00000000-0000-4000-8000-0000000e9999`);
-    expect(await screen.findByText("Ce document n'existe plus ou ne vous est pas visible.")).toBeInTheDocument();
+    expect(await screen.findByText("Ce document n'existe plus ou vous n'y avez pas accès.")).toBeInTheDocument();
   });
 });
 
@@ -350,7 +350,7 @@ describe('the bin (Corbeille)', () => {
     const { user, calls } = renderAt(`${BASE}?item=${IB.unread}`, { permissions: SENDER });
     await user.click(await screen.findByRole('button', { name: 'Supprimer' }));
     const dialog = await screen.findByRole('dialog');
-    expect(within(dialog).getByText(/dans la corbeille\. Vous pouvez le restaurer pendant 30 jours, puis il est effacé pour de bon/)).toBeInTheDocument();
+    expect(within(dialog).getByText(/dans la corbeille\. Vous pouvez le restaurer pendant 30 jours, puis il est supprimé définitivement bon/)).toBeInTheDocument();
     expect(calls('inbox.bin')).toHaveLength(0);
     await user.click(within(dialog).getByRole('button', { name: 'Supprimer' }));
     // back to the list with the notice; the item is gone from the list

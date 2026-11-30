@@ -180,7 +180,7 @@ describe('first count screens', () => {
     await r.user.clear(cost);
     await r.user.type(cost, '3,015');
     await r.user.tab();
-    expect(await screen.findByText('Montant invalide (2 décimales au plus).')).toBeInTheDocument();
+    expect(await screen.findByText('Montant non valide (2 décimales maximum).')).toBeInTheDocument();
     expect(r.calls('stock_counts.save_lines').filter((c) => JSON.stringify(c.input).includes('unitCostCentimes'))).toHaveLength(0);
   });
 
@@ -270,7 +270,7 @@ describe('Block C count sheets (C1 & C6)', () => {
     await startArea(r, async (user) => {
       await user.selectOptions(await screen.findByRole('combobox', { name: 'Catégorie' }), 'Quincaillerie (20)');
     });
-    expect(await screen.findByText('Comptage enregistré. Le propriétaire met les coûts et valide.')).toBeInTheDocument();
+    expect(await screen.findByText('Comptage enregistré. Le propriétaire saisit les coûts et valide.')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Valider l’inventaire' })).toBeNull();
   });
 
@@ -339,7 +339,7 @@ describe('Facturation officielle activée (Accueil)', () => {
   it('the owner sees it once and closes it with Compris', async () => {
     const r = accueil(true);
     expect(await screen.findByText('Facturation officielle activée')).toBeInTheDocument();
-    await r.user.click(screen.getByRole('button', { name: 'Compris' }));
+    await r.user.click(screen.getByRole('button', { name: "J'ai compris" }));
     await waitFor(() => expect(r.calls('company.ack_invoicing_notice')).toHaveLength(1));
     await waitFor(() => expect(screen.queryByText('Facturation officielle activée')).toBeNull());
   });

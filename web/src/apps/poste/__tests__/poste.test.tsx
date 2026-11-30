@@ -199,9 +199,9 @@ describe('the worker day', () => {
     const { user, calls } = renderAt(`${BASE}?w=${ME.id}&run=${PS_RUNS.tente6}`, { first: [failure(stepsRecord, 503, 'internal'), failure(stepsRecord, 409, 'run_closed')] });
     await screen.findByRole('heading', { name: 'Tente structure 6 m × 3 m' });
     await user.click(within(stepRow('Découpe')).getByRole('button', { name: 'Commencer' }));
-    expect(await screen.findByRole('alert')).toHaveTextContent('Pas de réseau. Appuyez encore.');
+    expect(await screen.findByRole('alert')).toHaveTextContent('Pas de réseau. Appuyez à nouveau.');
     await user.click(within(stepRow('Découpe')).getByRole('button', { name: 'Commencer' }));
-    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Ce travail est fermé par le bureau.'));
+    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Ce travail a été clôturé par le bureau.'));
     await user.click(within(stepRow('Découpe')).getByRole('button', { name: 'Commencer' }));
     await waitFor(() => expect(within(stepRow('Découpe')).getByRole('button', { name: 'Pause' })).toBeInTheDocument());
     const [a, b, c] = calls('steps.record').map((x) => x.input as { clientEventId: string; deviceAt: string });
@@ -222,7 +222,7 @@ describe('lost answers (QA 2026-11-19)', () => {
     const { user, calls } = renderAt(`${BASE}?w=${ME.id}&run=${PS_RUNS.tente6}`, { first: lost });
     await screen.findByRole('heading', { name: 'Tente structure 6 m × 3 m' });
     await user.click(within(stepRow('Découpe')).getByRole('button', { name: 'Commencer' }));
-    expect(await screen.findByRole('alert')).toHaveTextContent('Pas de réseau. Appuyez encore.');
+    expect(await screen.findByRole('alert')).toHaveTextContent('Pas de réseau. Appuyez à nouveau.');
     // he taps Commencer again: the fresh board shows him on it (said, not written); then Pause, then Commencer
     await user.click(within(stepRow('Découpe')).getByRole('button', { name: 'Commencer' }));
     expect(await screen.findByText('Vous êtes déjà sur cette étape.')).toBeInTheDocument();

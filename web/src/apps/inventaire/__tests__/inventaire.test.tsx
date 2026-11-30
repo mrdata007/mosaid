@@ -250,7 +250,7 @@ describe('deliveries', () => {
   it('Valider (PIN op): insufficient stock is said in plain words; nothing moved', async () => {
     const { user, inv } = renderAt(`/a/inventaire/livraisons/${INV_DELIVERIES.draft}`, { first: [failure(deliveriesPost, 409, 'insufficient_stock')] });
     await user.click(await screen.findByRole('button', { name: 'Valider' }));
-    expect(await screen.findByText(/Pas assez de stock/)).toBeInTheDocument();
+    expect(await screen.findByText(/Stock insuffisant/)).toBeInTheDocument();
     expect(inv.deliveries.get(INV_DELIVERIES.draft)!.status).toBe('draft');
   });
 
@@ -524,7 +524,7 @@ describe('0170 site-scope label on Réassort / Stock (Ali 2026-11-19)', () => {
 
   it('the site chief sees the label above the Réassort rows; the storekeeper does not', async () => {
     renderAt('/a/inventaire/reassort', { permissions: ['stock.view_movements', 'sites.view'] });
-    expect(await screen.findByText(/Totaux de vos chantiers et du dépôt seulement/)).toBeInTheDocument();
+    expect(await screen.findByText(/Totaux de vos chantiers et de l'entrepôt seulement/)).toBeInTheDocument();
   });
 
   it('no label for the storekeeper', async () => {
@@ -573,8 +573,8 @@ describe('Réassort › Commander une fois (N5)', () => {
     const rows = await screen.findAllByRole('row');
     const row = rows.find((r) => r.classList.contains('o-list__row'))!;
     await user.click(within(row).getByRole('checkbox'));
-    await user.click(screen.getByRole('button', { name: 'Commander une fois' }));
-    const dialog = await screen.findByRole('dialog', { name: 'Commander une fois' });
+    await user.click(screen.getByRole('button', { name: 'Commande ponctuelle' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Commande ponctuelle' });
     const qty = await within(dialog).findByRole('textbox', { name: /Quantité à acheter/ });
     expect(qty).not.toHaveValue('');
     await user.click(within(dialog).getByRole('button', { name: 'Ouvrir la demande de prix' }));
@@ -593,7 +593,7 @@ describe('Réassort › Commander une fois (N5)', () => {
     const rows = await screen.findAllByRole('row');
     const row = rows.find((r) => r.classList.contains('o-list__row'))!;
     await userEvent.setup().click(within(row).getByRole('checkbox'));
-    expect(screen.queryByRole('button', { name: 'Commander une fois' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Commande ponctuelle' })).toBeNull();
   });
 });
 
@@ -662,7 +662,7 @@ describe('Transfert: the batch taken (N6)', () => {
     const select = await screen.findByRole('combobox', { name: 'Lot 1' });
     expect(within(select).getAllByRole('option').map((o) => o.textContent)).toEqual(['', 'LOT-OLD · exp. 01/01/2020 (expiré) · 3', 'LOT-7 · exp. 31/12/2027 · 40']);
     // two lots here: nothing is said as "the only lot"
-    expect(screen.queryByText(/Un seul lot ici/)).toBeNull();
+    expect(screen.queryByText(/Un seul lot disponible ici/)).toBeNull();
     expect(calls(stockOnHand.name).at(-1)!.input).toMatchObject({ locationId: locId(1), groupBy: 'item', groupKey: { value: invItemId(1) }, filters: ['in_stock'] });
     await user.selectOptions(select, 'LOT-7 · exp. 31/12/2027 · 40');
     // a new quantity forgets the batch picked
@@ -755,7 +755,7 @@ describe('Group B: default locations, standalone receipt prices, honest errors (
     const price = screen.getByRole('textbox', { name: 'Montant TTC 1' });
     await user.type(price, '120');
     await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
-    expect(await screen.findByText(/La modification du dépôt ou du prix/)).toBeInTheDocument();
+    expect(await screen.findByText(/La modification de l'emplacement ou du prix/)).toBeInTheDocument();
     expect(depot).toHaveValue(locId(2));
     expect(price).toHaveValue('120');
     expect(router.state.location.pathname).toBe('/a/inventaire/receptions/new');
@@ -844,11 +844,11 @@ describe('W2-C lots on receipts, transfers and the Lots list (EPI-003, EPI-005, 
     const over = { ...draft, lines: draft.lines.map((l, i) => (i === 0 ? { ...l, itemName: 'Carreau 60x60 gris', poLineId: '00000000-0000-4000-8000-00000000c0a1', orderLineQtyBase: '80.000', orderedQtyBase: '60.000', receivedQtyBase: '0.000', overQtyBase: '20.000' } : l)) };
     const { user, calls } = renderAt(`/a/inventaire/receptions/${INV_RECEIPTS.draft}`, { overrides: [fixture(receiptsGet, over)] });
     await user.click(await screen.findByRole('button', { name: 'Valider' }));
-    const ask = await screen.findByRole('dialog', { name: 'Plus que la commande' });
+    const ask = await screen.findByRole('dialog', { name: 'Quantité supérieure à la commande' });
     expect(within(ask).getByText('ligne 1 · Carreau 60x60 gris : commandé 60, déjà reçu 0, vous recevez 80 (+20)')).toBeInTheDocument();
     expect(within(ask).getAllByRole('button').filter((x) => x.textContent).map((x) => x.textContent)).toEqual(['Corriger', 'Recevoir quand même']);
     await user.click(within(ask).getByRole('button', { name: 'Corriger' }));
-    expect(screen.queryByRole('dialog', { name: 'Plus que la commande' })).toBeNull();
+    expect(screen.queryByRole('dialog', { name: 'Quantité supérieure à la commande' })).toBeNull();
     expect(calls('receipts.post')).toHaveLength(0);
     await user.click(screen.getByRole('button', { name: 'Valider' }));
     await user.click(await screen.findByRole('button', { name: 'Recevoir quand même' }));
@@ -859,7 +859,7 @@ describe('W2-C lots on receipts, transfers and the Lots list (EPI-003, EPI-005, 
   it('0732: a receipt within its order posts with confirmOver false; a server refusal (posted meanwhile) asks with the fresh figures', async () => {
     const { user, calls } = renderAt(`/a/inventaire/receptions/${INV_RECEIPTS.draft}`, { first: [failure(receiptsPost, 409, 'over_receipt_unconfirmed')] });
     await user.click(await screen.findByRole('button', { name: 'Valider' }));
-    const ask = await screen.findByRole('dialog', { name: 'Plus que la commande' });
+    const ask = await screen.findByRole('dialog', { name: 'Quantité supérieure à la commande' });
     expect(within(ask).getByText(/Une autre réception a été validée entre-temps/)).toBeInTheDocument();
     expect(calls('receipts.post')[0]!.input).toMatchObject({ confirmOver: false });
     await user.click(within(ask).getByRole('button', { name: 'Recevoir quand même' }));
@@ -947,7 +947,7 @@ describe('W2-C lots on receipts, transfers and the Lots list (EPI-003, EPI-005, 
       company: { isOwner: true, costBasis: 'ttc', costBasisStatus: { locked: true, vatOnSales: true } },
     });
     expect(await screen.findByText('Vos coûts de stock incluent la TVA alors que vous facturez la TVA.')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Passer en hors taxe' })).toHaveAttribute('href', '/a/comptabilite/parametres');
+    expect(screen.getByRole('link', { name: 'Passer en hors taxes' })).toHaveAttribute('href', '/a/comptabilite/parametres');
     cleanup();
 
     // Non-owner does not see it
@@ -1079,7 +1079,7 @@ describe('W3-D: multi-store BL, multi-line transfers, per-store stock, reorder o
       server: { valueView: true, costView: true },
     });
     const row = await screen.findByRole('row', { name: /IT-0101/ });
-    await sFull.user.click(within(row).getByRole('button', { name: 'Afficher le stock par dépôt' }));
+    await sFull.user.click(within(row).getByRole('button', { name: 'Afficher le stock par emplacement' }));
     const table = await screen.findByRole('table', { name: 'Stock par emplacement' });
     expect(within(table).getByText('Dépôt principal')).toBeInTheDocument();
     expect(within(table).getByText('Dépôt Ain Sebaâ')).toBeInTheDocument();
@@ -1092,7 +1092,7 @@ describe('W3-D: multi-store BL, multi-line transfers, per-store stock, reorder o
       permissions: STOREKEEPER,
       server: { valueView: false, costView: false },
     });
-    const tab = await screen.findByRole('tab', { name: 'Stock par dépôt' });
+    const tab = await screen.findByRole('tab', { name: 'Stock par emplacement' });
     await sMag.user.click(tab);
     const pTable = await screen.findByRole('table', { name: 'Stock par emplacement' });
     expect(within(pTable).getByText('Dépôt principal')).toBeInTheDocument();
@@ -1105,7 +1105,7 @@ describe('W3-D: multi-store BL, multi-line transfers, per-store stock, reorder o
       permissions: [...STOREKEEPER, 'stock_value.view'],
       server: { valueView: true, costView: false },
     });
-    await sVal.user.click(await screen.findByRole('tab', { name: 'Stock par dépôt' }));
+    await sVal.user.click(await screen.findByRole('tab', { name: 'Stock par emplacement' }));
     const vTable = await screen.findByRole('table', { name: 'Stock par emplacement' });
     expect(within(vTable).getByRole('columnheader', { name: 'Valeur totale' })).toBeInTheDocument();
     expect(within(vTable).queryByRole('columnheader', { name: 'Coût unitaire' })).toBeNull();

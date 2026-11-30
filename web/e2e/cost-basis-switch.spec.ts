@@ -27,15 +27,15 @@ test.describe('W3-A5: TTC -> HT stock switch (dry run + confirm)', () => {
 
     await page.goto('/a/comptabilite/parametres');
     await expect(page.getByText('Non : stock et coûts TTC')).toBeVisible();
-    await page.getByRole('button', { name: 'Passer en hors taxe' }).click();
+    await page.getByRole('button', { name: 'Passer en hors taxes' }).click();
 
-    const dialog = page.getByRole('dialog', { name: 'Passer le stock en hors taxe' });
+    const dialog = page.getByRole('dialog', { name: 'Passer le stock en hors taxes' });
     await expect(dialog.getByText('BOIS-01 — Panneau chêne').first()).toBeVisible();
     await expect(dialog.getByText(/6588 \(exercices antérieurs clos\)/)).toBeVisible();
     await expect(dialog.getByText(/Changement de méthode d'évaluation des stocks/)).toBeVisible();
 
     // Confirm disabled until the 3455 question is answered
-    const confirmBtn = dialog.getByRole('button', { name: 'Confirmer le passage en hors taxe' });
+    const confirmBtn = dialog.getByRole('button', { name: 'Confirmer le passage en hors taxes' });
     await expect(confirmBtn).toBeDisabled();
 
     // Answer "Non": accountant stamp appears and Confirm unlocks
@@ -57,7 +57,7 @@ test.describe('W3-A5: TTC -> HT stock switch (dry run + confirm)', () => {
     await page.getByLabel(/^Code PIN/).fill('482913');
     await page.getByRole('button', { name: 'Valider' }).click();
 
-    const confirmedDialog = page.getByRole('dialog', { name: 'Rapport de passage en hors taxe' });
+    const confirmedDialog = page.getByRole('dialog', { name: 'Rapport de passage en hors taxes' });
     await expect(confirmedDialog.getByText(/Le stock est passé en hors taxe/)).toBeVisible();
     await expect(confirmedDialog.getByText("TVA non récupérée : régularisation à valider par l'expert-comptable")).toBeVisible();
 
@@ -78,12 +78,12 @@ test.describe('W3-A5: TTC -> HT stock switch (dry run + confirm)', () => {
 
     // Close dialog: page shows HT and the stored report button
     await confirmedDialog.getByRole('button', { name: 'Fermer' }).last().click();
-    await expect(page.getByText('Oui : stock et coûts hors taxe')).toBeVisible();
-    const viewBtn = page.getByRole('button', { name: 'Voir le rapport de passage en hors taxe' });
+    await expect(page.getByText('Oui : stock et coûts hors taxes')).toBeVisible();
+    const viewBtn = page.getByRole('button', { name: 'Voir le rapport de passage en hors taxes' });
     await expect(viewBtn).toBeVisible();
     await viewBtn.click();
 
-    const reportDialog = page.getByRole('dialog', { name: 'Rapport de passage en hors taxe' });
+    const reportDialog = page.getByRole('dialog', { name: 'Rapport de passage en hors taxes' });
     await expect(reportDialog.getByText("TVA non récupérée : régularisation à valider par l'expert-comptable")).toBeVisible();
   });
 
@@ -188,8 +188,8 @@ test.describe('W3-A5: TTC -> HT stock switch (dry run + confirm)', () => {
     });
 
     await page.goto('/a/comptabilite/parametres');
-    await page.getByRole('button', { name: 'Passer en hors taxe' }).click();
-    const dialog = page.getByRole('dialog', { name: 'Passer le stock en hors taxe' });
+    await page.getByRole('button', { name: 'Passer en hors taxes' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Passer le stock en hors taxes' });
     await expect(dialog.getByText(/Part estimée au taux TVA de l'article/)).toBeVisible();
     await expect(dialog.getByText(/Part non couverte \(sans taux de TVA\)/)).toBeVisible();
     await expect(dialog.getByText('Articles non couverts (aucun taux de TVA)')).toBeVisible();

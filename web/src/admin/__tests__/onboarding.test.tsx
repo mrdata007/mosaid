@@ -129,7 +129,7 @@ describe('create a company', () => {
     const dialog = await screen.findByRole('dialog');
     await fill(user, dialog);
     await user.click(within(dialog).getByRole('button', { name: 'Continuer' }));
-    expect(await screen.findByText(/Déjà créé — réimprimer une fiche/)).toBeInTheDocument();
+    expect(await screen.findByText(/Déjà créée. Impossible de réimprimer la fiche/)).toBeInTheDocument();
     expect(screen.queryByTestId('access-sheet')).toBeNull();
     expect(screen.getByRole('button', { name: "Ouvrir l'entreprise" })).toBeInTheDocument();
   });

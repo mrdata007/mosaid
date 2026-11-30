@@ -46,9 +46,9 @@ test.describe('M-MP-07 / 08 / 91 Recommandés pour vous', () => {
     test.setTimeout(150_000);
     const seen = await reco(page, { reco: { noProfile: true, noAlerts: true } });
     await page.goto('/a/marches/recommandes');
-    const setup = page.getByRole('region', { name: 'Réglez votre profil de recherche' });
+    const setup = page.getByRole('region', { name: 'Configurez votre profil de recherche' });
     await expect(setup.getByText('Proposé : Travaux')).toBeVisible();
-    await setup.getByRole('link', { name: 'Régler mon profil' }).click();
+    await setup.getByRole('link', { name: 'Configurer mon profil' }).click();
     await expect(page).toHaveURL(/\/a\/marches\/configuration$/);
 
     // the profile: suggestions in, one trade family, one region, saved whole
@@ -71,7 +71,7 @@ test.describe('M-MP-07 / 08 / 91 Recommandés pour vous', () => {
     // 0505: Pour vous = très bon and à étudier only (the weak notice stays in Avis publiés)
     await expect(cards(page)).toHaveCount(4);
     expect(await cards(page).evaluateAll((els) => els.map((e) => e.getAttribute('aria-label')))).toEqual([RECO_REFS.top, RECO_REFS.second, RECO_REFS.third, RECO_REFS.fourth]);
-    await expect(page.getByRole('article', { name: RECO_REFS.top }).getByText('Très bon match')).toBeVisible();
+    await expect(page.getByRole('article', { name: RECO_REFS.top }).getByText('Très bonne correspondance')).toBeVisible();
     expect(ops(seen, 'marches_reco.seen').length).toBeGreaterThan(0);
 
     // the detail: why + similar (desktop: beside the list; phone: a tap opens it, Retour goes back)
@@ -83,8 +83,8 @@ test.describe('M-MP-07 / 08 / 91 Recommandés pour vous', () => {
 
     // Masquer, with a reason
     await page.getByRole('article', { name: RECO_REFS.second }).getByRole('button', { name: 'Masquer' }).click();
-    const dialog = page.getByRole('dialog', { name: 'Masquer cet avis — pas intéressé ?' });
-    await dialog.getByLabel('Raison (facultatif)').selectOption('trop_loin');
+    const dialog = page.getByRole('dialog', { name: 'Masquer cet avis ?' });
+    await dialog.getByLabel('Motif (facultatif)').selectOption('trop_loin');
     await dialog.getByRole('button', { name: 'Masquer' }).click();
     await expect(page.getByRole('article', { name: RECO_REFS.second })).toHaveCount(0);
     expect(ops(seen, 'marches_reco.mark')[0]!.body).toMatchObject({ mark: 'masque', reason: 'trop_loin' });
@@ -120,7 +120,7 @@ test.describe('M-MP-07 / 08 / 91 Recommandés pour vous', () => {
   test('baselines: M-MP-07 feed, M-MP-08 detail, Mes alertes, M-MP-91 profile', async ({ page }) => {
     await reco(page);
     await page.goto('/a/marches/recommandes');
-    await expect(page.getByRole('article', { name: RECO_REFS.top }).getByText('Très bon match')).toBeVisible();
+    await expect(page.getByRole('article', { name: RECO_REFS.top }).getByText('Très bonne correspondance')).toBeVisible();
     if (!phone()) await expect(why(page).getByText('Indication calculée par Mosaid. La décision reste la vôtre.')).toBeVisible();
     await settle(page);
     await expect(page).toHaveScreenshot(`mp-07-reco-${size()}.png`);

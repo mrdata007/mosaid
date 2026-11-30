@@ -39,7 +39,7 @@ const ATLAS = DEMO_CUSTOMERS[0]!.id;
 const OFFICE = ['sales.view', 'sales.manage', 'sale_prices.view', 'partners.view', 'partners.edit', 'payments.view', 'credit.manage', 'pricelists.manage', 'stock.view_movements', 'stock.post', 'sales.post'];
 const NO_CREDIT = OFFICE.filter((c) => c !== 'credit.manage');
 const REP = ['sales.own', 'sale_prices.view', 'chatter.post'];
-const CREDIT_HOLD_TEXT = 'Client bloqué pour crédit : la commande ne peut pas être confirmée ni livrée. Le gérant ou le responsable crédit peut lever le blocage.';
+const CREDIT_HOLD_TEXT = 'Client bloqué pour dépassement de crédit : la commande ne peut être ni confirmée ni livrée. Le gérant ou le responsable crédit peut lever le blocage.';
 
 function renderAt(path: string, opts: { permissions?: string[]; holds?: Record<string, string>; first?: FixtureEntry[] } = {}) {
   const sales = salesServer([demoQuote('draft', QUOTE)]);

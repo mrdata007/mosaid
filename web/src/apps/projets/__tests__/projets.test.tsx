@@ -236,7 +236,7 @@ describe('project form by role', () => {
     await user.click(screen.getByRole('button', { name: 'Clôturer' }));
     const dialog = await screen.findByRole('dialog', { name: 'Clôturer le projet' });
     await user.click(within(dialog).getByRole('button', { name: 'Clôturer' }));
-    expect(await within(dialog).findByText(/des heures attendent encore la validation/)).toBeInTheDocument();
+    expect(await within(dialog).findByText(/des heures attendent encore d'être validées/)).toBeInTheDocument();
     expect(within(dialog).getByRole('link', { name: 'Voir les heures à valider' })).toHaveAttribute('href', toValidatePath('Cuisine villa Anfa'));
     expect(calls(projectsClose.name)).toHaveLength(1);
     // the drafts validated (as "À valider" would), the close passes
@@ -383,10 +383,10 @@ describe('L8 / L9 links from a project', () => {
     expect(screen.queryByRole('link', { name: /^Chantier/ })).toBeNull();
   });
 
-  it('0730: shows closed TTC and open restated markers and renders "Passage en hors taxe" cost line read-only', async () => {
+  it('0730: shows closed TTC and open restated markers and renders "Passage en hors taxes" cost line read-only', async () => {
     expect(costLinePath({ source: 'cost_basis_switch', docId: 's1' })).toBeNull();
 
-    // Open restated project: marker banner in Bilan + read-only "Passage en hors taxe" cost line
+    // Open restated project: marker banner in Bilan + read-only "Passage en hors taxes" cost line
     const open = renderAt(`/a/projet/projets/${projId(1)}`, {
       server: {
         costBasisMarkers: {
@@ -399,7 +399,7 @@ describe('L8 / L9 links from a project', () => {
             id: costId(99),
             docId: costId(98),
             docDate: '2026-11-27',
-            label: 'Passage en hors taxe',
+            label: 'Passage en hors taxes',
             kind: 'materials',
             kindSet: false,
             amountCentimes: -1000,
@@ -409,7 +409,7 @@ describe('L8 / L9 links from a project', () => {
             id: costId(99),
             docId: costId(98),
             docDate: '2026-11-27',
-            label: 'Passage en hors taxe',
+            label: 'Passage en hors taxes',
             kind: 'other',
             kindSet: false,
             amountCentimes: -2000,
@@ -420,7 +420,7 @@ describe('L8 / L9 links from a project', () => {
     await screen.findByRole('heading', { name: 'Cuisine villa Anfa' });
     await open.user.click(screen.getByRole('tab', { name: 'Bilan' }));
     expect(await screen.findByText('Passé en hors taxe le 27/11/2026')).toBeInTheDocument();
-    const switchCells = await screen.findAllByText('Passage en hors taxe');
+    const switchCells = await screen.findAllByText('Passage en hors taxes');
     expect(switchCells).toHaveLength(2);
     const matRow = switchCells[0]!.closest('tr')!;
     const otherRow = switchCells[1]!.closest('tr')!;

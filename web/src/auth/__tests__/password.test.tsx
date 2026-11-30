@@ -141,7 +141,7 @@ describe('password login on the "no device" screen', () => {
   it('wrong password -> one plain sentence with the 5-try rule; the password field is emptied, the identifier kept', async () => {
     const { user } = setup({ 'GET /v1/web/session': session('no_device'), 'POST /v1/web/password/login': fail(401, 'invalid_login') });
     await signInWith(user, LOGIN, 'pas le bon mot');
-    expect(await screen.findByText('Identifiant ou mot de passe incorrect. Après 5 essais faux, attendez 15 minutes (plus longtemps si cela recommence).')).toBeInTheDocument();
+    expect(await screen.findByText('Identifiant ou mot de passe incorrect. Après 5 essais incorrects, attendez 15 minutes (plus longtemps si cela recommence).')).toBeInTheDocument();
     expect(screen.getByLabelText('Mot de passe')).toHaveValue('');
     expect(screen.getByLabelText('Identifiant')).toHaveValue(LOGIN);
   });
@@ -196,7 +196,7 @@ describe('first connection (needs_setup)', () => {
     await user.type(screen.getByLabelText('E-mail'), EMAIL);
     await user.type(screen.getByLabelText(/Le même e-mail/), 'karim@exemple.test');
     await user.click(screen.getByRole('button', { name: 'Continuer' }));
-    expect(await screen.findByText('Les deux adresses ne sont pas les mêmes.')).toBeInTheDocument();
+    expect(await screen.findByText('Les deux adresses ne correspondent pas.')).toBeInTheDocument();
     expect(screen.getByLabelText(/Le même e-mail/)).toHaveValue('');
     await user.type(screen.getByLabelText(/Le même e-mail/), EMAIL);
     await user.click(screen.getByRole('button', { name: 'Continuer' }));
@@ -243,7 +243,7 @@ describe('first connection (needs_setup)', () => {
     await user.type(screen.getByLabelText('Nouveau mot de passe'), OWN);
     await user.type(screen.getByLabelText(/Le même mot de passe/), `${OWN}!`);
     await user.click(screen.getByRole('button', { name: 'Enregistrer le mot de passe' }));
-    expect(await screen.findByText('Les deux mots de passe ne sont pas les mêmes.')).toBeInTheDocument();
+    expect(await screen.findByText('Les deux mots de passe ne correspondent pas.')).toBeInTheDocument();
     expect(transport.calls.filter((c) => c.name === 'POST /v1/web/setup')).toEqual([]);
   });
 
@@ -252,7 +252,7 @@ describe('first connection (needs_setup)', () => {
     ['personal', /Il ressemble trop à votre nom/],
     ['temporary', "C'est le mot de passe de la fiche d'accès. Choisissez le vôtre."],
     ['sequence', /Une suite trop simple/],
-    ['repeated', /Un même caractère répété/],
+    ['repeated', /Le même caractère est répété/],
   ])('weak_password %s -> said in plain French', async (reason, text) => {
     const { user } = setup(firstRoutes(fail(400, 'weak_password', { reason })));
     await toPasswordStep(user);
@@ -269,7 +269,7 @@ describe('first connection (needs_setup)', () => {
     await user.type(screen.getByLabelText('Nouveau mot de passe'), OWN);
     await user.type(screen.getByLabelText(/Le même mot de passe/), OWN);
     await user.click(screen.getByRole('button', { name: 'Enregistrer le mot de passe' }));
-    expect(await screen.findByText("Cette adresse est déjà celle d'un autre compte. Tapez la vôtre.")).toBeInTheDocument();
+    expect(await screen.findByText("Cette adresse est déjà utilisée par un autre compte. Saisissez la vôtre.")).toBeInTheDocument();
     expect(screen.getByLabelText('E-mail')).toHaveValue(EMAIL);
   });
 
@@ -340,14 +340,14 @@ describe('focus after a refusal (QA)', () => {
     await user.clear(screen.getByLabelText(/Le même e-mail/));
     await user.type(screen.getByLabelText(/Le même e-mail/), 'autre@exemple.test');
     await user.click(screen.getByRole('button', { name: 'Continuer' }));
-    await screen.findByText('Les deux adresses ne sont pas les mêmes.');
+    await screen.findByText('Les deux adresses ne correspondent pas.');
     expect(screen.getByLabelText(/Le même e-mail/)).toHaveFocus();
     await user.type(screen.getByLabelText(/Le même e-mail/), EMAIL);
     await user.click(screen.getByRole('button', { name: 'Continuer' }));
     await user.type(await screen.findByLabelText('Nouveau mot de passe'), OWN);
     await user.type(screen.getByLabelText(/Le même mot de passe/), `${OWN}!`);
     await user.click(screen.getByRole('button', { name: 'Enregistrer le mot de passe' }));
-    await screen.findByText('Les deux mots de passe ne sont pas les mêmes.');
+    await screen.findByText('Les deux mots de passe ne correspondent pas.');
     expect(screen.getByLabelText(/Le même mot de passe/)).toHaveFocus();
     await user.type(screen.getByLabelText(/Le même mot de passe/), OWN);
     await user.click(screen.getByRole('button', { name: 'Enregistrer le mot de passe' }));
@@ -363,7 +363,7 @@ describe('focus after a refusal (QA)', () => {
     await user.type(await screen.findByLabelText('Nouveau mot de passe'), OWN);
     await user.type(screen.getByLabelText(/Le même mot de passe/), OWN);
     await user.click(screen.getByRole('button', { name: 'Enregistrer le mot de passe' }));
-    await screen.findByText("Cette adresse est déjà celle d'un autre compte. Tapez la vôtre.");
+    await screen.findByText("Cette adresse est déjà utilisée par un autre compte. Saisissez la vôtre.");
     await waitFor(() => expect(screen.getByLabelText('E-mail')).toHaveFocus());
     await user.click(screen.getByRole('button', { name: 'Continuer' }));
     // the password typed before is kept; only its copy is emptied

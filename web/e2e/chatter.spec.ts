@@ -21,7 +21,7 @@ async function ready(page: Page) {
 test('note: posted as plain text, shown at the top of the thread', async ({ page }) => {
   await ready(page);
   await page.getByRole('button', { name: 'Note', exact: true }).click();
-  const box = page.getByRole('textbox', { name: 'Enregistrer une note interne...' });
+  const box = page.getByRole('textbox', { name: 'Enregistrer une note interne…' });
   await box.fill('<b>Rappeler</b> le client');
   await page.getByRole('button', { name: 'Publier' }).click();
   await expect(page.locator('.o-chatter__msg').first()).toContainText('<b>Rappeler</b> le client');

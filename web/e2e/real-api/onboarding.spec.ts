@@ -267,7 +267,7 @@ test('a blocked owner can change guide flags and open offers while business writ
   await page.goto(`/a/ventes/devis/new#c=${fixture().lockedOwner}`);
   await createPin(page);
   await page.getByRole('dialog', { name: /Bienvenue/ }).getByRole('button', { name: 'Passer' }).click();
-  await expect(page.getByRole('heading', { name: 'Votre essai est terminé. Vos données sont gardées.' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Votre essai est terminé. Vos données sont conservées.' })).toBeVisible();
   await page.getByRole('link', { name: 'Premiers pas', exact: true }).click();
   await expect(page.getByText('2 sur 5 étapes faites')).toBeVisible();
   await expect(page.getByRole('link', { name: 'Importer des clients' })).toHaveCount(0);

@@ -115,7 +115,7 @@ describe('Comptabilité › Paramètres (C-60)', () => {
     const format = await screen.findByRole('textbox', { name: 'Format du numéro de facture' });
     await user.type(format, 'x');
     await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
-    expect(await screen.findByText(/Le format ne change plus/)).toBeInTheDocument();
+    expect(await screen.findByText(/Le format ne peut plus être modifié/)).toBeInTheDocument();
   });
 
   it('not the owner: both switches disabled with a plain note, nothing to type', async () => {
@@ -123,7 +123,7 @@ describe('Comptabilité › Paramètres (C-60)', () => {
     expect(await screen.findByRole('checkbox', { name: 'Facturation en service' })).toBeDisabled();
     expect(screen.queryByRole('textbox', { name: 'Format du numéro de facture' })).toBeNull();
     expect(screen.getByText('{kind_prefix}-{year}-{number:0000}')).toBeInTheDocument();
-    expect(screen.getAllByText('Seul le propriétaire peut changer ce réglage.')).toHaveLength(3);
+    expect(screen.getAllByText('Seul le propriétaire peut modifier ce réglage.')).toHaveLength(3);
   });
 
   it('BUG-018: blocked while company_legal check is waiting — checkbox stays off & disabled, explains why and links to the Vérification card', async () => {
@@ -178,7 +178,7 @@ describe('Comptabilité › Paramètres (C-60)', () => {
 // 0727 (GA-01 phase 1): "TVA sur les achats", the owner's answer (company.set_cost_basis, PIN), in its four states.
 describe('Comptabilité › Paramètres › TVA sur les achats (0727)', () => {
   const QUESTION = 'Votre société récupère-t-elle la TVA sur ses achats ?';
-  const YES = 'Oui : stock et coûts hors taxe';
+  const YES = 'Oui : stock et coûts hors taxes';
   const NO = 'Non : stock et coûts TTC';
 
   it('unlocked, owner: two choices with the current one ticked; Non is sent alone with a client event id, then reads back', async () => {
@@ -232,14 +232,14 @@ describe('Comptabilité › Paramètres › TVA sur les achats (0727)', () => {
     renderAt('/a/comptabilite/parametres', { costBasisStatus: { ledgerLive: true } });
     expect(await screen.findByText(YES)).toBeInTheDocument();
     expect(screen.queryByRole('radiogroup', { name: QUESTION })).toBeNull();
-    expect(screen.getByText(/la comptabilité générale a été mise en service/)).toBeInTheDocument();
+    expect(screen.getByText(/la comptabilité générale a été activée/)).toBeInTheDocument();
   });
 
   it('ledger_live_basis from the server is said plainly', async () => {
     const { user } = renderAt('/a/comptabilite/parametres', { first: [failure(companySetCostBasis, 409, 'ledger_live_basis')] });
     await user.click(within(await screen.findByRole('radiogroup', { name: QUESTION })).getByRole('radio', { name: NO }));
     await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
-    expect(await screen.findByText(/La base ne change plus : la comptabilité générale a été mise en service/)).toBeInTheDocument();
+    expect(await screen.findByText(/La base ne peut plus être modifiée : la comptabilité générale a été activée/)).toBeInTheDocument();
   });
 
   it('a deduction prorata below 100 % is said under the question', async () => {
@@ -251,7 +251,7 @@ describe('Comptabilité › Paramètres › TVA sur les achats (0727)', () => {
     const { user } = renderAt('/a/comptabilite/parametres', { first: [failure(companySetCostBasis, 409, 'basis_locked')] });
     await user.click(within(await screen.findByRole('radiogroup', { name: QUESTION })).getByRole('radio', { name: NO }));
     await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
-    expect(await screen.findByText(/La base ne change plus : la société a déjà un mouvement de stock/)).toBeInTheDocument();
+    expect(await screen.findByText(/La base ne peut plus être modifiée : la société a déjà un mouvement de stock/)).toBeInTheDocument();
   });
 
   it('A7: saving Comptabilité > Paramètres shows the green "Enregistré" toast (both on change and on confirming the current choice)', async () => {
@@ -273,13 +273,13 @@ describe('Comptabilité › Paramètres › TVA sur les achats (0727)', () => {
 describe('Comptabilité › Paramètres › Passage en hors taxe (0728)', () => {
   it('button shown for owner on locked TTC without live ledger', async () => {
     renderAt('/a/comptabilite/parametres', { costBasis: 'ttc', costBasisStatus: { locked: true, vatOnSales: true } });
-    expect(await screen.findByRole('button', { name: 'Passer en hors taxe' })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Passer en hors taxes' })).toBeInTheDocument();
   });
 
   it('button hidden on locked TTC when general ledger is live', async () => {
     renderAt('/a/comptabilite/parametres', { costBasis: 'ttc', costBasisStatus: { locked: true, ledgerLive: true } });
-    await screen.findByText(/comptabilité générale a été mise en service/);
-    expect(screen.queryByRole('button', { name: 'Passer en hors taxe' })).toBeNull();
+    await screen.findByText(/comptabilité générale a été activée/);
+    expect(screen.queryByRole('button', { name: 'Passer en hors taxes' })).toBeNull();
   });
 
   it('dry-run preview, 3455 question ("Non" stamps for accountant, "Oui" clears stamp), ETIC sentence, confirm switches to HT and stores report', async () => {
@@ -287,8 +287,8 @@ describe('Comptabilité › Paramètres › Passage en hors taxe (0728)', () => 
       costBasis: 'ttc',
       costBasisStatus: { locked: true, vatOnSales: true },
     });
-    await user.click(await screen.findByRole('button', { name: 'Passer en hors taxe' }));
-    const dialog = await screen.findByRole('dialog', { name: 'Passer le stock en hors taxe' });
+    await user.click(await screen.findByRole('button', { name: 'Passer en hors taxes' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Passer le stock en hors taxes' });
 
     // Dry run loads per-item, per-rate, per-year (6588 + 6114/6124), open project & ETIC sentence
     expect((await within(dialog).findAllByText(/BOIS-01 — Panneau chêne/)).length).toBeGreaterThanOrEqual(1);
@@ -299,7 +299,7 @@ describe('Comptabilité › Paramètres › Passage en hors taxe (0728)', () => 
     expect(calls(companyCostBasisSwitchPreview.name).length).toBeGreaterThanOrEqual(1);
 
     // Confirm disabled until 3455 question answered
-    const confirmBtn = within(dialog).getByRole('button', { name: 'Confirmer le passage en hors taxe' });
+    const confirmBtn = within(dialog).getByRole('button', { name: 'Confirmer le passage en hors taxes' });
     expect(confirmBtn).toBeDisabled();
 
     // Pick "Oui": no accountant stamp
@@ -324,9 +324,9 @@ describe('Comptabilité › Paramètres › Passage en hors taxe (0728)', () => 
     expect(within(dialog).getByText(/TVA non récupérée : régularisation à valider par l'expert-comptable/)).toBeInTheDocument();
 
     await user.click(within(dialog).getAllByRole('button', { name: 'Fermer' })[0]!);
-    // Settings page now shows HT and "Voir le rapport de passage en hors taxe"
-    expect(await screen.findByText('Oui : stock et coûts hors taxe')).toBeInTheDocument();
-    expect(await screen.findByRole('button', { name: 'Voir le rapport de passage en hors taxe' })).toBeInTheDocument();
+    // Settings page now shows HT and "Voir le rapport de passage en hors taxes"
+    expect(await screen.findByText('Oui : stock et coûts hors taxes')).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Voir le rapport de passage en hors taxes' })).toBeInTheDocument();
   });
 
   it('stored report is viewable after the switch for a user with costs.view', async () => {
@@ -344,8 +344,8 @@ describe('Comptabilité › Paramètres › Passage en hors taxe (0728)', () => 
       costBasisStatus: { locked: true },
       costBasisSwitchReport: stored,
     });
-    await user.click(await screen.findByRole('button', { name: 'Voir le rapport de passage en hors taxe' }));
-    const dialog = await screen.findByRole('dialog', { name: 'Rapport de passage en hors taxe' });
+    await user.click(await screen.findByRole('button', { name: 'Voir le rapport de passage en hors taxes' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Rapport de passage en hors taxes' });
     expect(within(dialog).getByText(/TVA non récupérée : régularisation à valider par l'expert-comptable/)).toBeInTheDocument();
     expect(within(dialog).getByText('Je ne sais pas')).toBeInTheDocument();
   });
@@ -356,12 +356,12 @@ describe('Comptabilité › Paramètres › Passage en hors taxe (0728)', () => 
       costBasisStatus: { locked: true },
       first: [failure(companySwitchCostBasis, 409, 'ledger_live_basis')],
     });
-    await user.click(await screen.findByRole('button', { name: 'Passer en hors taxe' }));
-    const dialog = await screen.findByRole('dialog', { name: 'Passer le stock en hors taxe' });
+    await user.click(await screen.findByRole('button', { name: 'Passer en hors taxes' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Passer le stock en hors taxes' });
     await within(dialog).findAllByText(/BOIS-01/);
     await user.click(within(dialog).getByRole('radio', { name: 'Oui, déjà récupérée' }));
-    await user.click(within(dialog).getByRole('button', { name: 'Confirmer le passage en hors taxe' }));
-    expect(await within(dialog).findByRole('alert')).toHaveTextContent(/la comptabilité générale a été mise en service/);
+    await user.click(within(dialog).getByRole('button', { name: 'Confirmer le passage en hors taxes' }));
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent(/la comptabilité générale a été activée/);
   });
 
   it('shows estimated and uncovered totals, badges, and uncovered items list before confirming (Blocker 3)', async () => {
@@ -462,8 +462,8 @@ describe('Comptabilité › Paramètres › Passage en hors taxe (0728)', () => 
         ],
       }),
     });
-    await user.click(await screen.findByRole('button', { name: 'Passer en hors taxe' }));
-    const dialog = await screen.findByRole('dialog', { name: 'Passer le stock en hors taxe' });
+    await user.click(await screen.findByRole('button', { name: 'Passer en hors taxes' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Passer le stock en hors taxes' });
     expect(await within(dialog).findByText(/Part estimée au taux TVA de l'article/)).toBeInTheDocument();
     expect(within(dialog).getByText(/Part non couverte \(sans taux de TVA\)/)).toBeInTheDocument();
     expect(within(dialog).getByText(/Articles non couverts \(aucun taux de TVA\)/)).toBeInTheDocument();
@@ -557,7 +557,7 @@ describe('Comptabilité › Taxes (C-67)', () => {
     expect(within(dialog).getByText(/Le taux 20 % est déjà dans la liste/)).toBeInTheDocument();
     await user.type(within(dialog).getByLabelText('Nom (facultatif)'), 'Autre nom');
     await user.click(within(dialog).getByRole('button', { name: 'Enregistrer' }));
-    expect(await within(dialog).findByRole('alert')).toHaveTextContent(/déjà dans la liste : rien n'a été changé/);
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent(/déjà dans la liste : rien n'a été modifié/);
     expect(calls(vatSaveRate.name)).toHaveLength(0);
     expect(screen.getAllByRole('cell', { name: 'TVA 20 %' })).toHaveLength(1);
   });
@@ -621,7 +621,7 @@ describe('Comptabilité › Taxes (C-67)', () => {
     await user.click(within(dialog).getByRole('checkbox', { name: 'Active' }));
     await user.click(within(dialog).getByRole('button', { name: 'Enregistrer' }));
     const ask = await screen.findByRole('dialog', { name: 'Désactiver ce taux ?' });
-    expect(within(ask).getByText(/reste sur les devis et factures déjà faits.*ne pourra plus être choisi sur de nouvelles lignes/)).toBeInTheDocument();
+    expect(within(ask).getByText(/reste sur les devis et factures déjà établis.*ne pourra plus être choisi sur de nouvelles lignes/)).toBeInTheDocument();
     // N4: 7 % is outside 2026: once off it cannot come back
     expect(within(ask).getByText(/une fois désactivé, il ne pourra plus être réactivé/)).toBeInTheDocument();
     expect(calls(vatSaveRate.name)).toHaveLength(0);
@@ -653,7 +653,7 @@ describe('Comptabilité › Taxes (C-67)', () => {
     const dialog = await screen.findByRole('dialog', { name: 'Nouveau taux de TVA' });
     await user.type(within(dialog).getByLabelText('Taux (%)'), '10');
     await user.click(within(dialog).getByRole('button', { name: 'Enregistrer' }));
-    expect(await within(dialog).findByRole('alert')).toHaveTextContent("Vous n'avez pas le droit de changer les taxes.");
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent("Vous n'avez pas le droit de modifier les taxes.");
   });
 });
 

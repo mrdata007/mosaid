@@ -132,7 +132,7 @@ describe('graph (W14)', () => {
     expect(charts.at(-1)).toMatchObject({ type: 'bar', label: 'Total', labels: sums.cells.map((c) => c.rowLabel), values: sums.cells.map((c) => c.ttcCentimes) });
     await user.click(screen.getByRole('button', { name: 'Graphique linéaire' }));
     await waitFor(() => expect(charts.at(-1)!.type).toBe('line'));
-    await user.click(screen.getByRole('button', { name: 'Descendant' }));
+    await user.click(screen.getByRole('button', { name: 'Décroissant' }));
     await waitFor(() => expect(charts.at(-1)!.values).toEqual(sums.cells.map((c) => c.ttcCentimes).sort((a, b) => b - a)));
   });
 

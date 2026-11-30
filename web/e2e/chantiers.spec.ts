@@ -140,7 +140,7 @@ test.describe('M-CW-20 / M-CW-21 the office answers a request', () => {
     await settle(page);
     await expect(page).toHaveScreenshot('M-CW-21-request-form.png');
     await page.getByRole('button', { name: 'Transférer' }).click();
-    const dialog = page.getByRole('dialog', { name: 'Transférer du dépôt au chantier' });
+    const dialog = page.getByRole('dialog', { name: "Transférer de l'entrepôt au chantier" });
     await dialog.getByRole('combobox', { name: 'Article Treillis soudé' }).selectOption({ label: 'Fer à béton HA12' });
     // B2: a free-text line (no item, no unit) has no unit to trust: the office types the quantity
     await dialog.getByRole('textbox', { name: 'Quantité (unité de base) Treillis soudé' }).fill('5');
@@ -151,6 +151,6 @@ test.describe('M-CW-20 / M-CW-21 the office answers a request', () => {
     const sent = ops(seen, 'site_requests.to_transfer').map((r) => r.body as { clientEventId: string });
     expect(sent).toHaveLength(2);
     expect(new Set(sent.map((s) => s.clientEventId)).size).toBe(1);
-    await expect(page.locator('.o-statusbar__step[aria-current="step"]')).toHaveText('Transféré');
+    await expect(page.locator('.o-statusbar__step[aria-current="step"]')).toHaveText('Transférée');
   });
 });

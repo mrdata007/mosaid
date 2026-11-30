@@ -262,11 +262,11 @@ describe('Accueil page', () => {
     expect(inputs('stock_lots.list').map((i) => i.filters).sort()).toEqual([['expired'], ['expiring']]);
   });
 
-  it('reco tile without a profile: one line "Réglez votre profil de recherche", no figure', async () => {
+  it('reco tile without a profile: one line "Configurez votre profil de recherche", no figure', async () => {
     const transport = renderAt('/a/accueil/accueil', OWNER, [fixture(marchesRecoDigest, DIGEST_NO_PROFILE)]);
     await waitFor(() => expect(tile('reco')).toBeInTheDocument());
     const reco = tile('reco');
-    expect(reco.textContent).toContain('Réglez votre profil de recherche');
+    expect(reco.textContent).toContain('Configurez votre profil de recherche');
     expect(reco.querySelector('.o-accueil__big')).toBeNull();
     expect(transport.asked()).toContain(marchesRecoDigest.name);
   });
@@ -326,7 +326,7 @@ describe('Accueil page', () => {
     expect(tile('requests').querySelector('a')?.getAttribute('href')).toBe('/a/chantiers/demandes?f=demande');
     expect(tile('requests').querySelector('.o-accueil__big')?.textContent).toBe('2');
     expect(tile('papers').querySelector('a')?.getAttribute('href')).toBe('/a/documents/pieces?f=expiring,expired');
-    expect(tile('papers').textContent).toContain('pièces expirées ou bientôt');
+    expect(tile('papers').textContent).toContain('pièces expirées ou qui expirent bientôt');
     expect(tile('papers').querySelector('.o-accueil__big[data-danger]')).toBeNull();
     // the counting calls ask exactly what the opened lists show
     expect(input(attendanceList.name)).toMatchObject({ statuses: ['signe'], limit: 200 });

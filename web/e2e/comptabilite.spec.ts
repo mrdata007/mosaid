@@ -177,7 +177,7 @@ test.describe('Configuration (C-60, C-67)', () => {
     const seen = await mockApi(page, { permissions: ACCOUNTANT });
     await page.goto('/a/comptabilite/parametres');
     const group = page.getByRole('radiogroup', { name: 'Votre société récupère-t-elle la TVA sur ses achats ?' });
-    await expect(group.getByRole('radio', { name: 'Oui : stock et coûts hors taxe' })).toBeChecked();
+    await expect(group.getByRole('radio', { name: 'Oui : stock et coûts hors taxes' })).toBeChecked();
     await expect(page.getByText("Modifiable jusqu'au premier mouvement de stock", { exact: false })).toBeVisible();
     await group.getByRole('radio', { name: 'Non : stock et coûts TTC' }).check();
     await page.getByRole('button', { name: 'Enregistrer' }).click();

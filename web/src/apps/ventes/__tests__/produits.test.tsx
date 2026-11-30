@@ -153,7 +153,7 @@ describe('Produits kanban / list (V-10)', () => {
   it('GA-06 / GA-05: Enter on a reference searches name, reference or barcode (one field), accents ignored; the field choice stays', async () => {
     const { user, calls } = renderAt('/a/ventes/produits?view=list');
     await screen.findByRole('cell', { name: FIRST.name });
-    const box = screen.getByRole('combobox', { name: 'Rechercher...' });
+    const box = screen.getByRole('combobox', { name: 'Rechercher…' });
     const lamp = all.find((p) => p.code === 'IT-0003')!;
     await user.type(box, 'IT-0003{Enter}');
     await waitFor(() => expect(calls('stock.items').at(-1)!.input).toMatchObject({ search: { field: 'all', text: 'IT-0003' } }));

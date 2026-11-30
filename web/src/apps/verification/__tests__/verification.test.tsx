@@ -275,7 +275,7 @@ describe('review and decide', () => {
 
   it('bill changed since asked: warning, asked figures and lines shown, Approuver disabled, Refuser possible', async () => {
     renderAt(at(CK.billChanged));
-    expect(await screen.findByText(/La facture a changé depuis la demande de vérification\./)).toBeInTheDocument();
+    expect(await screen.findByText(/La facture a été modifiée depuis la demande de vérification\./)).toBeInTheDocument();
     expect(screen.getByText('Lignes au moment de la demande')).toBeInTheDocument();
     // what was asked under the new total (6 x 320 + 20 % = 2 304,00 DH)
     const total = screen.getByText('Total TTC').closest('.o-field')!;
@@ -331,7 +331,7 @@ describe('review and decide', () => {
   it('already decided by someone else: said, state read again, kept in the history', async () => {
     const { user, calls } = renderAt(at(CK.bill), { first: [failure(checksDecide, 409, 'already_decided')] });
     await user.click(await screen.findByRole('button', { name: 'Approuver' }));
-    expect(await screen.findByText('Cette demande a déjà été décidée. Voici son état actuel.')).toBeInTheDocument();
+    expect(await screen.findByText('Cette demande a déjà été traitée. Voici son état actuel.')).toBeInTheDocument();
     await waitFor(() => expect(calls('checks.get').length).toBeGreaterThan(1));
   });
 
@@ -345,7 +345,7 @@ describe('review and decide', () => {
     expect(cnss).toHaveTextContent('118374629');
     expect(screen.getByRole('img', { name: 'Photo du visage' })).toHaveAttribute('src', `/v1/files/${FACE_FILE}`);
     expect(screen.getByRole('img', { name: "Photo de la pièce d'identité" })).toHaveAttribute('src', `/v1/check-photos/${CK.worker}/id`);
-    expect(screen.getByText("L'identité a changé depuis la demande de vérification.", { exact: false })).toBeInTheDocument();
+    expect(screen.getByText("L'identité a été modifiée depuis la demande de vérification.", { exact: false })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Approuver' })).toBeDisabled();
   });
 
@@ -391,7 +391,7 @@ describe('review and decide', () => {
 
   it('supplier with a 14-digit ICE: the warning', async () => {
     renderAt(at(CK.supplier));
-    expect(await screen.findByText("L'ICE doit avoir 15 chiffres.")).toBeInTheDocument();
+    expect(await screen.findByText("L'ICE doit comporter 15 chiffres.")).toBeInTheDocument();
   });
 
   it('first invoice of a customer: the invoice and its customer card', async () => {
@@ -444,7 +444,7 @@ describe('review and decide', () => {
     const { v } = renderAt(at(CK.tender));
     v.marches.tenders[2]!.bidRev = 2;
     expect(await screen.findByText('Demandé sur la version 1 ; la version actuelle est la 2.')).toBeInTheDocument();
-    expect(screen.getByText(/Le contenu a changé depuis la demande de vérification/)).toBeInTheDocument();
+    expect(screen.getByText(/Le contenu a été modifié depuis la demande de vérification/)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Approuver' })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Refuser' })).toBeEnabled();
   });
@@ -480,7 +480,7 @@ describe('review and decide', () => {
     const { user } = renderAt(at(CK.guarantee));
     expect(await screen.findByRole('heading', { name: 'AO 14/2026 — Banque Démo' })).toBeInTheDocument();
     expect(screen.getByText('CP-2026-0042')).toBeInTheDocument();
-    expect(screen.getByText('Aucun papier joint dans Mosaid.')).toBeInTheDocument();
+    expect(screen.getByText('Aucun document joint dans Mosaid.')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Approuver' }));
     expect(await screen.findByText(/Refusé par le serveur : vous avez vous-même demandé cette vérification/)).toBeInTheDocument();
     expect(screen.getByText('En attente')).toBeInTheDocument();
@@ -527,8 +527,8 @@ describe('review and decide', () => {
 
   it('MP3 décompte approved by the buyer: the décompte read, its revision; listed with its French type', async () => {
     const { v } = renderAt(at(CK.decompte), { server: { mp3: true, only: [CK.terms, CK.decompte] } });
-    expect(await screen.findByText("Comparez les chiffres saisis avec le décompte approuvé reçu du maître d'ouvrage (le papier).")).toBeInTheDocument();
-    expect(screen.getByText('Net cumulé sur le papier')).toBeInTheDocument();
+    expect(await screen.findByText("Comparez les chiffres saisis avec le décompte approuvé reçu du maître d'ouvrage (document papier).")).toBeInTheDocument();
+    expect(screen.getByText('Net cumulé sur le décompte papier')).toBeInTheDocument();
     expect(decidable('decompte_approved')).toBe(true);
     expect(subjectPath('decompte_approved', 'x')).toBe('/a/marches/decomptes/x');
     const d = v.contracts!.decomptes.find((x) => x.id === v.checks.get(CK.decompte)!.detail.subjectId)!;
@@ -561,7 +561,7 @@ describe('review and decide', () => {
 
   it('an unknown id: not found', async () => {
     renderAt(at('00000000-0000-4000-8000-00000000cfff'));
-    expect(await screen.findByText("Cette demande n'existe pas ou n'est plus visible.")).toBeInTheDocument();
+    expect(await screen.findByText("Cette demande n'existe pas ou vous n'y avez plus accès.")).toBeInTheDocument();
   });
 });
 

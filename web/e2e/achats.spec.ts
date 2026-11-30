@@ -163,7 +163,7 @@ test.describe('A-03 order form', () => {
     await dialog.getByRole('textbox', { name: /^Lot / }).fill('LOT-LAMPE-2');
     await dialog.getByRole('textbox', { name: /^Péremption/ }).fill('30/06/2027');
     await dialog.getByRole('button', { name: 'Valider la réception' }).click();
-    const ask = page.getByRole('dialog', { name: 'Plus que la commande' });
+    const ask = page.getByRole('dialog', { name: 'Quantité supérieure à la commande' });
     await expect(ask.getByText('Lampe en cuivre : commandé 6, déjà reçu 0, vous recevez 999 (+993)')).toBeVisible();
     // Corriger is the default button: Enter on it sends nothing and brings the quantities back
     await expect(ask.getByRole('button', { name: 'Corriger' })).toBeFocused();

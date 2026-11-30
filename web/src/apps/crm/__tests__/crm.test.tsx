@@ -182,7 +182,7 @@ describe('CR-01 pipeline board', () => {
     const nouveau = await region('Nouveau');
     expect(await within(nouveau).findByRole('link', { name: 'Cuisine sur mesure' })).toBeInTheDocument();
     expect(nouveau.textContent).toContain(money(4_500_000));
-    // Nadia's card is not in "Mon pipeline" (the default filter)
+    // Nadia's card is not in "Mes opportunités" (the default filter)
     expect(screen.queryByText('Dressing chambre')).toBeNull();
     const gagne = await region('Gagné');
     expect(await within(gagne).findByRole('link', { name: 'Bibliothèque salon' })).toBeInTheDocument();
@@ -253,7 +253,7 @@ describe('CR-01 pipeline board', () => {
     const form = screen.getByRole('form', { name: 'Créer une opportunité' });
     await user.type(within(form).getByLabelText('Opportunité'), 'Salle de bain');
     await user.type(within(form).getByLabelText('Société'), 'Hôtel Démo');
-    await user.type(within(form).getByLabelText('Revenu attendu'), '12000');
+    await user.type(within(form).getByLabelText('Montant estimé'), '12000');
     await user.click(within(form).getByRole('button', { name: 'Ajouter' }));
     expect(await within(nouveau).findByRole('link', { name: 'Salle de bain' })).toBeInTheDocument();
     const sent = calls(opportunitiesCreate.name)[0]!.input as OpInput<typeof opportunitiesCreate>;
@@ -309,15 +309,15 @@ describe('CR-10 form', () => {
   it('Perdu asks for a reason first, then marks lost; Restaurer opens it again', async () => {
     const { user, calls } = renderAt(`/a/crm/pipeline/${oppId(1)}`);
     await user.click(await screen.findByRole('button', { name: 'Perdu' }));
-    const dialog = screen.getByRole('dialog', { name: 'Marquer comme perdu' });
+    const dialog = screen.getByRole('dialog', { name: 'Marquer comme perdue' });
     // the inactive reason is not offered
     expect(within(dialog).queryByRole('option', { name: 'Délai trop long' })).toBeNull();
-    await user.click(within(dialog).getByRole('button', { name: 'Marquer comme perdu' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Marquer comme perdue' }));
     expect(within(dialog).getByText('Choisissez un motif de la perte.')).toBeInTheDocument();
     expect(calls('opportunities.mark_lost')).toHaveLength(0);
     await user.selectOptions(within(dialog).getByLabelText('Motif de la perte'), 'Trop cher');
     await user.type(within(dialog).getByLabelText('Note'), 'Devis concurrent');
-    await user.click(within(dialog).getByRole('button', { name: 'Marquer comme perdu' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Marquer comme perdue' }));
     expect(await screen.findByText('Perdu : Trop cher')).toBeInTheDocument();
     expect(calls('opportunities.mark_lost')[0]!.input).toMatchObject({ opportunityId: oppId(1), note: 'Devis concurrent' });
     await user.click(screen.getByRole('button', { name: 'Restaurer' }));
@@ -360,12 +360,12 @@ describe('CR-10 form', () => {
     const codes = ['crm.view', 'crm.view_all', 'crm.manage', 'sales.view', 'sales.manage'];
     const { user } = renderAt(`/a/crm/pipeline/${oppId(1)}`, { codes });
     await user.click(await screen.findByRole('button', { name: 'Nouveau devis' }));
-    expect(await screen.findByText('Il faut un client pour faire un devis : créez-le d\'abord.')).toBeInTheDocument();
+    expect(await screen.findByText('Un devis nécessite un client : créez-le d\'abord.')).toBeInTheDocument();
   });
 
   it('an ordered quote on an open card: the hint, never a flip; the smart button counts the quotes', async () => {
     const { calls } = renderAt(`/a/crm/pipeline/${oppId(8)}`);
-    expect(await screen.findByText('Le devis est devenu une commande : marquer comme gagné ?')).toBeInTheDocument();
+    expect(await screen.findByText("Le devis a été transformé en commande : marquer l'opportunité comme gagnée ?")).toBeInTheDocument();
     expect(calls('opportunities.mark_won')).toHaveLength(0);
     expect(screen.getByRole('link', { name: /Devis/ })).toHaveAttribute('href', expect.stringContaining('/a/ventes/devis/'));
   });

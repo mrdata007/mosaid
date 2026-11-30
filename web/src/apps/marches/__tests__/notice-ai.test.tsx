@@ -77,7 +77,7 @@ describe('notice sheet: "Ce que l\'IA a lu"', () => {
     const first = block.querySelector('[data-key="trade:voirie:-"]') as HTMLElement;
     await user.click(within(first).getByRole('button', { name: 'Signaler une erreur' }));
     const reasons = within(first).getByRole('group', { name: 'Pourquoi est-ce faux ?' });
-    expect(within(reasons).getAllByRole('button').map((b) => b.textContent)).toEqual(['Mauvais métier', 'Exigence fausse', 'Mauvais lot', 'Autre raison', 'Annuler']);
+    expect(within(reasons).getAllByRole('button').map((b) => b.textContent)).toEqual(['Mauvais métier', 'Exigence fausse', 'Mauvais lot', 'Autre motif', 'Annuler']);
     await user.click(within(reasons).getByRole('button', { name: 'Mauvais métier' }));
     await waitFor(() => expect(calls('notice_ai.report')).toHaveLength(1));
     expect(calls('notice_ai.report')[0]!.input).toEqual({ noticeId: noticeId(2), itemKey: 'trade:voirie:-', reason: 'mauvais_metier' });
@@ -91,7 +91,7 @@ describe('notice sheet: "Ce que l\'IA a lu"', () => {
 
   it('écartée', async () => {
     renderAt(`/a/marches/avis/${noticeId(2)}`, { notices: { ai: { status: 'ecarte', readAtLocal: '2026-11-18T05:10', rereadAtLocal: null, items: [], myReports: [] } } });
-    expect(await screen.findByText('Lecture IA écartée : le texte semblait donner des ordres.')).toBeInTheDocument();
+    expect(await screen.findByText("Lecture IA écartée : le texte semblait contenir des consignes adressées à l'IA.")).toBeInTheDocument();
   });
 
   it('Arabic (RTL): the same block in Arabic, the source still isolated in <bdi>', async () => {

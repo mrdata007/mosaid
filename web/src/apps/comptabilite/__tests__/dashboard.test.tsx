@@ -68,13 +68,13 @@ describe('Tableau de bord screen', () => {
     expect(within(bills).getByRole('link', { name: 'Créer manuellement' })).toHaveAttribute('href', '/a/comptabilite/factures-fournisseurs/new');
     expect(screen.getByRole('article', { name: 'Espèces' })).toHaveTextContent(/12 500,75/);
     // stubs (no op) are not drawn in the pilot build
-    expect(screen.queryByText('Écarts dans la séquence')).toBeNull();
+    expect(screen.queryByText('Trous dans la numérotation')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Nouvelle facture' })).toBeNull();
   });
 
   it('a person with sales rights only: no sales card without payments.view (server null), empty state', async () => {
     renderAt('/a/comptabilite/tableau-de-bord', [dashboardFixture({ sales: null, bills: null, cash: null })], ['sales.view', 'cash.view']);
-    expect(await screen.findByText('Rien à montrer ici avec vos droits.')).toBeInTheDocument();
+    expect(await screen.findByText('Rien à afficher ici avec vos droits.')).toBeInTheDocument();
     expect(screen.queryByRole('article')).toBeNull();
   });
 

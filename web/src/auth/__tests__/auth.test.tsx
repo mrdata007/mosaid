@@ -145,7 +145,7 @@ describe('enrol (link #c=)', () => {
     window.history.replaceState(null, '', '/enrol#c=' + CODE);
     const { user, transport } = setup({ 'GET /v1/web/session': session('signed_out', 'Karim') });
     await screen.findByRole('heading', { name: 'Ce navigateur est déjà enregistré' });
-    await user.click(screen.getByRole('button', { name: 'Garder tel quel' }));
+    await user.click(screen.getByRole('button', { name: 'Ne rien changer' }));
     expect(await screen.findByRole('heading', { name: 'Connexion' })).toBeInTheDocument();
     expect(transport.calls.map((c) => c.name)).not.toContain('POST /v1/web/enrol');
   });
@@ -393,7 +393,7 @@ describe('shared device', () => {
 
   it('nobody on the device -> a plain sentence', async () => {
     setup({ 'GET /v1/web/session': session('shared', 'Tablette'), 'GET /v1/web/shared/faces': { status: 200, body: { faces: [] } } });
-    expect(await screen.findByText(/Personne n'est encore prévu/)).toBeInTheDocument();
+    expect(await screen.findByText(/Aucune personne n'est encore enregistrée/)).toBeInTheDocument();
   });
 
   it('tiles refused (device revoked) -> back to "not registered"', async () => {

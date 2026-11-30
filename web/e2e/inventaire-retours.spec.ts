@@ -41,7 +41,7 @@ test.describe('GW5 bon de retour (I-11 Retourner, M-I-60)', () => {
     await page.getByLabel(/^Code PIN/).fill('482913');
     await page.getByRole('dialog').getByRole('button', { name: 'Valider', exact: true }).click();
     await expect(page.getByRole('heading', { level: 1, name: 'BR-2026-0008' })).toBeVisible();
-    await expect(page.locator('.o-statusbar__step[aria-current="step"]')).toHaveText('Fait');
+    await expect(page.locator('.o-statusbar__step[aria-current="step"]')).toHaveText('Validé');
     const posts = seen.filter((r) => r.path === `/v1/op/${deliveryReturnsPost.name}`).map((r) => (r.body as { clientEventId: string }).clientEventId);
     expect(posts).toHaveLength(2);
     expect(new Set(posts).size).toBe(1);
@@ -59,7 +59,7 @@ test.describe('GW5 bon de retour (I-11 Retourner, M-I-60)', () => {
     await retours(page, [failure(deliveryReturnsPost, 400, 'over_returned')]);
     await page.goto(`/a/inventaire/retours/${INV_RETURNS.draft}`);
     await page.getByRole('button', { name: 'Valider', exact: true }).click();
-    await expect(page.getByText('Plus que ce qui reste à retourner sur ce bon de livraison (livré moins déjà retourné ou déjà passé en avoir).')).toBeVisible();
+    await expect(page.getByText('Quantité supérieure au reste à retourner sur ce bon de livraison (livré moins déjà retourné ou déjà passé en avoir).')).toBeVisible();
     await expect(page.getByRole('heading', { level: 1, name: 'Brouillon' })).toBeVisible();
   });
 

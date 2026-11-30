@@ -67,7 +67,7 @@ test('Analyse › Clients opens grouped by Client, sorted descending; removing t
   await mockApi(page);
   await page.goto('/a/ventes/analyse-clients');
   await expect(page.locator('.o-facet')).toHaveText(['Date de la commande : 365 derniers jours', 'Client']);
-  await expect(page.getByRole('button', { name: 'Descendant' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('button', { name: 'Décroissant' })).toHaveAttribute('aria-pressed', 'true');
   await expect(page.locator('.o-graph canvas')).toBeVisible();
   await page.getByRole('button', { name: 'Supprimer Client' }).click();
   await expect(page.locator('.o-facet')).toHaveText(['Date de la commande : 365 derniers jours']);

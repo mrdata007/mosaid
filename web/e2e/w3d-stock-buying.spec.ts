@@ -1,7 +1,7 @@
 // W3-D (GA-07 & GA-08) E2E coverage in the built app (desktop + phone 390px):
 //   1. BL from a second store (draft BL switches store -> deliveries.set_location -> Valider posts from 2nd store)
 //   2. 20-line internal transfer (single atomic stock.transfer_batch call, saved view shows 20 lines)
-//   3. Per-store stock breakdown (expand row on /a/inventaire/stock + "Stock par dépôt" tab on product sheet + permission hiding)
+//   3. Per-store stock breakdown (expand row on /a/inventaire/stock + "Stock par emplacement" tab on product sheet + permission hiding)
 //   4. Reorder with an open confirmed PO ("En commande" & "À commander" columns, covered item shows 0,00, Commander pre-fills remainder)
 import { expect, test, type Page } from './settled';
 import {
@@ -132,7 +132,7 @@ test.describe('W3-D stock rotation and buying', () => {
     await page.goto('/a/inventaire/stock');
     const row = page.getByRole('row', { name: /IT-0101/ });
     await expect(row).toBeVisible();
-    await row.getByRole('button', { name: 'Afficher le stock par dépôt' }).click();
+    await row.getByRole('button', { name: 'Afficher le stock par emplacement' }).click();
     const detailTable = page.getByRole('table', { name: 'Stock par emplacement' });
     await expect(detailTable).toBeVisible();
     await expect(detailTable.getByText('Dépôt principal')).toBeVisible();
@@ -141,14 +141,14 @@ test.describe('W3-D stock rotation and buying', () => {
     await expect(detailTable.getByRole('columnheader', { name: 'Valeur totale' })).toBeVisible();
     await expectNoHorizontalOverflow(page);
 
-    // Product sheet tab "Stock par dépôt" without costs.view / stock_value.view hides financial columns.
+    // Product sheet tab "Stock par emplacement" without costs.view / stock_value.view hides financial columns.
     await page.unrouteAll();
     await setup(page, {
       permissions: ['stock.view_movements', 'catalog.edit', 'sales.view'],
       server: { valueView: false, costView: false },
     });
     await page.goto(`/a/inventaire/produits/${invItemId(1)}`);
-    await page.getByRole('tab', { name: 'Stock par dépôt' }).click();
+    await page.getByRole('tab', { name: 'Stock par emplacement' }).click();
     const tabTable = page.getByRole('table', { name: 'Stock par emplacement' });
     await expect(tabTable.getByText('Dépôt principal')).toBeVisible();
     await expect(tabTable.getByRole('columnheader', { name: 'Coût unitaire' })).toHaveCount(0);
@@ -200,8 +200,8 @@ test.describe('W3-D stock rotation and buying', () => {
     await expectNoHorizontalOverflow(page);
 
     await partialRow.getByRole('checkbox').click();
-    await page.getByRole('button', { name: 'Commander une fois' }).click();
-    const dialog = page.getByRole('dialog', { name: 'Commander une fois' });
+    await page.getByRole('button', { name: 'Commande ponctuelle' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Commande ponctuelle' });
     await expect(dialog.getByRole('textbox', { name: /Quantité à acheter/ })).toHaveValue('3');
   });
 });
