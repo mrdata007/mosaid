@@ -235,6 +235,18 @@ describe('owner recovery by a code', () => {
     ownerA = { ...ownerA, token: String(again.body.token) };
   });
 
+  it('#144: recovery finished from a browser holding a shared shop device is refused and the tablet keeps working', async () => {
+    const dev = await sharedDevice();
+    expect((await dev.get('/v1/web/shared/faces')).status).toBe(200);
+    sent.length = 0;
+    expect((await dev.post('/v1/web/recovery/start', { contact: await phoneOf(A.userIds.owner) })).status).toBe(200);
+    await new Promise((r) => setTimeout(r, 0));
+    expect(sent).toHaveLength(1);
+    expect(await dev.post('/v1/web/recovery/finish', { code: sent[0]!.code })).toEqual({ status: 403, body: { code: 'shared_device' } });
+    // The tablet is not revoked: its tiles still load.
+    expect((await dev.get('/v1/web/shared/faces')).status).toBe(200);
+  });
+
   it("unknown contact, an admin's phone: same answer, nothing sent; junk -> 400; no header -> 403", async () => {
     const adm = await person('admin', 'Admin Contact');
     await sql(`UPDATE auth.credentials SET phone_e164 = '+212600445566' WHERE user_id = $1`, [adm.id]);

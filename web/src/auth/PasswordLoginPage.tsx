@@ -32,7 +32,7 @@ export function passwordLoginError(e: unknown): string | null {
 
 export interface AccessSheet { login: string; password: string }
 
-export function PasswordLoginForm({ onPrepare }: { onPrepare: (sheet: AccessSheet) => void }) {
+export function PasswordLoginForm({ onPrepare, onDone }: { onPrepare: (sheet: AccessSheet) => void; onDone?: () => void }) {
   const { t } = useTranslation('auth');
   const s = useSession();
   const loginId = useId();
@@ -63,6 +63,7 @@ export function PasswordLoginForm({ onPrepare }: { onPrepare: (sheet: AccessShee
       }
       // needs_setup (an access sheet) or signed_out (type the PIN): the session says which
       await s.refresh();
+      onDone?.();
     } catch (err) {
       const key = passwordLoginError(err);
       setError(key ? t(key as 'password.invalid') : t(authErrorKey(err)));

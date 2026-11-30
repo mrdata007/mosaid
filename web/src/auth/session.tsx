@@ -40,6 +40,8 @@ export interface SessionValue {
   /** For the few non-op routes the screens call (document PDFs). */
   transport: Transport;
   refresh(): Promise<void>;
+  /** #145: "another account" on a remembered browser: drop the previous person's name and owner flag from memory. */
+  forgetIdentity(): void;
   go(view: SessionView): void;
   /** After a PIN was accepted: re-read who is signed in. */
   signedIn(): Promise<void>;
@@ -158,6 +160,11 @@ export function SessionProvider({ transport, queryClient, children }: { transpor
     return () => {
       accountListeners.current.delete(listener);
     };
+  }, []);
+
+  const forgetIdentity = useCallback(() => {
+    setDisplayName(undefined);
+    setIsOwner(undefined);
   }, []);
 
   const refresh = useCallback(async () => {
@@ -280,6 +287,7 @@ export function SessionProvider({ transport, queryClient, children }: { transpor
       client,
       transport,
       refresh,
+      forgetIdentity,
       go,
       signedIn,
       logout,
@@ -289,7 +297,7 @@ export function SessionProvider({ transport, queryClient, children }: { transpor
       onSignedOut,
       onAccountRefused,
     }),
-    [view, displayName, shared, isOwner, confirmed, enrolCode, enrolApp, pwa, failure, auth, client, transport, refresh, go, signedIn, logout, stepUpOpen, requestStepUp, finishStepUp, onSignedOut, onAccountRefused],
+    [view, displayName, shared, isOwner, confirmed, enrolCode, enrolApp, pwa, failure, auth, client, transport, refresh, forgetIdentity, go, signedIn, logout, stepUpOpen, requestStepUp, finishStepUp, onSignedOut, onAccountRefused],
   );
 
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;

@@ -175,3 +175,24 @@ describe('Block B4: PIN screen user switch and non-owner forgot-PIN text', () =>
     expect(screen.queryByText('Code oublié ? Demandez au propriétaire.')).toBeNull();
   });
 });
+
+describe('#145: "Autre compte" never shows the previous name', () => {
+  it('drops the name, reaches the password form, and shows the next person after a password login', async () => {
+    let who = 'Karim';
+    const { user } = renderAuth({ state: 'signed_out', displayName: who, isOwner: false }, (path) =>
+      path.startsWith('/v1/web/session') ? { status: 200, body: { state: 'signed_out', displayName: who, isOwner: false } } : undefined,
+    );
+    expect(await screen.findByText('Bonjour Karim')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: "Ce n'est pas moi · Autre compte" }));
+    expect(await screen.findByLabelText('Identifiant')).toBeInTheDocument();
+    expect(screen.queryByText(/Karim/)).toBeNull();
+
+    who = 'Nadia';
+    await user.type(screen.getByLabelText('Identifiant'), '0612345678');
+    await user.type(screen.getByLabelText('Mot de passe'), 'trois mots faciles');
+    await user.click(screen.getByRole('button', { name: 'Continuer' }));
+    expect(await screen.findByText('Bonjour Nadia')).toBeInTheDocument();
+    expect(screen.queryByLabelText('Identifiant')).toBeNull();
+    expect(screen.queryByText(/Karim/)).toBeNull();
+  });
+});

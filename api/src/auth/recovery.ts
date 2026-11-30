@@ -186,6 +186,12 @@ export function registerRecoveryRoutes(app: FastifyInstance, deps: RecoveryDeps)
     const secret = newToken();
     const old = cookieValue(req, cookies.device);
     const oldSession = cookieValue(req, cookies.session);
+    // #144: as /v1/web/password/login, a shared shop/site device never becomes (or is replaced by) a person's
+    // browser: refused before the code is used, the tablet and its sessions stay as they are.
+    if (old) {
+      const shared = await authTx(pool, (c) => c.query('SELECT 1 FROM auth.shared_device($1)', [sha256hex(old)]));
+      if (shared.length > 0) return reply.code(403).send({ code: 'shared_device' });
+    }
     const rows = await authTx(pool, async (c) => {
       const r = await c.query<{ device_id: string }>('SELECT device_id::text AS device_id FROM auth.finish_owner_recovery($1, $2, $3)', [
         sha256hex(token),
