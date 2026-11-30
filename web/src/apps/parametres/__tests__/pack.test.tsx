@@ -77,7 +77,7 @@ describe('Paramètres généraux › Pack construction', () => {
     expect(tile('Pointage')).toBeInTheDocument();
     expect(tile('Marchés publics')).toBeInTheDocument();
 
-    await router.navigate('/a/parametres/general');
+    await router.navigate('/a/parametres/general?section=metiers');
     const box = await screen.findByRole('checkbox', { name: 'Pack construction' }, { timeout: 8000 });
     expect(box).toBeChecked();
     expect(box).toBeEnabled();
@@ -95,7 +95,7 @@ describe('Paramètres généraux › Pack construction', () => {
     expect(gridTile(offGrid, 'Pointage')).toBeNull();
     expect(gridTile(offGrid, 'Marchés publics')).toBeNull();
 
-    await router.navigate('/a/parametres/general');
+    await router.navigate('/a/parametres/general?section=metiers');
     await user.click(await screen.findByRole('checkbox', { name: 'Pack construction' }, { timeout: 8000 }));
     await waitFor(() => expect(screen.getByRole('checkbox', { name: 'Pack construction' })).toBeChecked(), { timeout: 8000 });
     expect(calls('company.set_construction_pack').map((c) => c.input)).toEqual([{ on: false }, { on: false }, { on: true }]);
@@ -107,7 +107,7 @@ describe('Paramètres généraux › Pack construction', () => {
   });
 
   it('not the owner: the state is shown, the box disabled, with the owner note', async () => {
-    renderAt('/a/parametres/general', { owner: false });
+    renderAt('/a/parametres/general?section=metiers', { owner: false });
     const box = await screen.findByRole('checkbox', { name: 'Pack construction' });
     expect(box).toBeChecked();
     expect(box).toBeDisabled();
@@ -117,7 +117,7 @@ describe('Paramètres généraux › Pack construction', () => {
 });
 
 it('lets the owner turn payroll on and off without requesting a PIN', async () => {
-  const { user, calls } = renderAt('/a/parametres/general');
+  const { user, calls } = renderAt('/a/parametres/general?section=metiers');
   const payroll = await screen.findByRole('checkbox', { name: 'Activer la paie' });
   expect(payroll).not.toBeChecked();
   expect(payroll).toHaveAccessibleDescription(/un seul salarié/);

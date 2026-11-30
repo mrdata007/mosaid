@@ -127,7 +127,18 @@
     "planAiDocs": "{{used}} / {{quota}} documents IA lus ce mois-ci",
     "planAiDocsExtra": "dont +{{extra}} documents en plus ce mois-ci",
     "planChange": "Changer de formule",
-    "planHelp": "La formule et les packs de documents supplémentaires sont réglés par l'équipe Mosaid."
+    "planHelp": "La formule et les packs de documents supplémentaires sont réglés par l'équipe Mosaid.",
+    "nav": {
+      "label": "Sections des paramètres",
+      "back": "Tous les paramètres",
+      "societe": "Société",
+      "metiersPaie": "Métiers et paie",
+      "otherApps": "Autres applications"
+    },
+    "inscriptionsHelp": "Les liens et QR d'inscription encore valables. Annulez ceux qui ne servent plus.",
+    "manageInscriptions": "Voir les codes d'inscription",
+    "aiLinks": "Connexions et journal",
+    "aiLinksHelp": "Les assistants IA reliés au compte et ce qu'ils ont fait."
   },
   "users": {
     "columns": {

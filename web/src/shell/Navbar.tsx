@@ -5,8 +5,8 @@ import { useTranslation } from 'react-i18next';
 import { firstAction, visibleMenu, type AppDef, type MenuNode } from '../apps/registry';
 import { useSession } from '../auth/session';
 import { Dropdown } from '../views/Dropdown';
-import { AppGlyph, ChatIcon, MenuIcon, MosaidMark } from '../views/icons-shell';
-import { BarChartIcon, CalendarViewIcon, GearIcon, InvoiceIcon, PersonIcon, StackIcon, TruckIcon } from '../views/icons';
+import { AppGlyph, ChatIcon, LockIcon, MenuIcon, MosaidMark } from '../views/icons-shell';
+import { BarChartIcon, BuildingIcon, CalendarViewIcon, GearIcon, InOutIcon, InvoiceIcon, ListViewIcon, PersonIcon, PhoneIcon, PlusBoxIcon, SmileIcon, StackIcon, TruckIcon } from '../views/icons';
 import { CheckerBadge } from '../apps/verification/CheckerBadge';
 import { ActivityMenu } from './ActivityMenu';
 import { NoticeMenu } from './NoticeMenu';
@@ -26,6 +26,9 @@ const actionIcons: Partial<Record<string, typeof InvoiceIcon>> = {
   produits: StackIcon, stock: StackIcon, receptions: TruckIcon, livraisons: TruckIcon,
   analyse: BarChartIcon, 'tableau-de-bord': BarChartIcon, echeances: CalendarViewIcon,
   configuration: GearIcon, general: GearIcon,
+  // Paramètres: one icon per entry (design review 2026-11-30: they all showed the app gear)
+  roles: LockIcon, appareils: PhoneIcon, inscriptions: PlusBoxIcon, societes: BuildingIcon,
+  'mes-connexions-ia': SmileIcon, 'connexions-ia': InOutIcon, 'journal-ia': ListViewIcon,
 };
 
 function MenuItems({ app, nodes, close, depth, icons = false }: { app: AppDef; nodes: MenuNode[]; close: () => void; depth: number; icons?: boolean }) {
