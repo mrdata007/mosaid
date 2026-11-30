@@ -159,6 +159,10 @@ services:
       VOICE_CHAT_DAY_MINUTES: ${VOICE_CHAT_DAY_MINUTES:-20}
       VOICE_CHAT_MONTH_MINUTES: ${VOICE_CHAT_MONTH_MINUTES:-60}
       VOICE_CHAT_MAX_LIVE: ${VOICE_CHAT_MAX_LIVE:-20}
+      # Mosaid IA text chat (0850): off | gemini (paid, counted against the company AI budget; needs GEMINI_API_KEY).
+      TEXT_CHAT: ${TEXT_CHAT:-off}
+      # Installable web app / PWA (0790): off | on | kill (kill = clients unregister the service worker).
+      PWA_MODE: ${PWA_MODE:-off}
       # Owner recovery codes (0157): SMS / e-mail providers. Empty URL = that channel off.
       RECOVERY_SMS_URL: ${RECOVERY_SMS_URL:-}
       RECOVERY_SMS_KEY: ${RECOVERY_SMS_KEY:-}
