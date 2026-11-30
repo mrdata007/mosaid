@@ -79,6 +79,8 @@ export const API_ONLY_CODES = [
   // L4 exports (docs/specs/2026-11-25/L4-exports.md): over 50,000 rows (413); the export cannot run now (503)
   'export_too_large',
   'export_unavailable',
+  // PWA (0791): typed 12-digit enrolment codes temporarily paused after 60 server-wide wrong guesses in 10 min (429)
+  'short_code_paused',
 ] as const;
 
 /** Codes raised by the database (RAISE EXCEPTION '<code>' in db/migrations), passed through. */

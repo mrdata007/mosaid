@@ -16,6 +16,18 @@ export const filesRegister = defineOp({
   shop: true,
 });
 
+/** The PDF the server just rendered for a document the caller may read (any member, even read-only): kind document, PDF only. */
+export const filesRegisterRendered = defineOp({
+  name: 'files.register_rendered',
+  input: z.strictObject({
+    id: z.uuid(),
+    bytes: z.number().int(),
+    sha256: z.string().regex(/^[0-9a-f]{64}$/),
+  }),
+  output: z.strictObject({ id: z.uuid(), companyId: z.uuid() }),
+  shop: true,
+});
+
 /** The file row as the caller may see it (RLS); null = not visible (or not there). */
 export const filesGet = defineOp({
   name: 'files.get',
@@ -71,6 +83,13 @@ export const FILES_INTERNAL_ENTRIES = [
     sql: `SELECT app.register_file($1::uuid, $2::text, $3::text, $4::integer, $5::text)::text AS id,
                  app.current_company_id()::text AS company_id`,
     params: (i) => [i.id, i.kind, i.mime, i.bytes, i.sha256],
+    guard: 'member',
+    map: (rows) => ({ id: str(rows[0]?.id), companyId: str(rows[0]?.company_id) }),
+  }),
+  registerOp(filesRegisterRendered, {
+    sql: `SELECT app.register_rendered_pdf($1::uuid, $2::integer, $3::text)::text AS id,
+                 app.current_company_id()::text AS company_id`,
+    params: (i) => [i.id, i.bytes, i.sha256],
     guard: 'member',
     map: (rows) => ({ id: str(rows[0]?.id), companyId: str(rows[0]?.company_id) }),
   }),

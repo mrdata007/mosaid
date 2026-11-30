@@ -9,7 +9,7 @@
 // Plan 4b W4: the session token may also come from the browser's session cookie (sessionToken in
 // http.ts; step-up, logout and enrolments), after the web guard. The PIN steps are shared with the
 // browser routes (web-routes.ts) through choosePin / pinLogin, so both paths count and lock alike.
-import { randomBytes } from 'node:crypto';
+import { randomBytes, randomInt } from 'node:crypto';
 import {
   CreateEnrolmentBody,
   EnrolBody,
@@ -25,7 +25,7 @@ import type { Config } from '../config.js';
 import type { DbConn, DbPool } from '../db.js';
 import { ApiError } from '../errors.js';
 import { inTransaction, runOp, type SessionResolver } from '../executor.js';
-import { INTERNAL_REGISTRY } from '../registry/index.js';
+import { INTERNAL_REGISTRY, REGISTRY } from '../registry/index.js';
 import { bearerToken, cookieValue, sessionToken, type WebCookies } from '../http.js';
 import { isWeakPin, type PinHasher } from './pin.js';
 import { newToken, SESSION_SECONDS, sha256hex } from './session.js';
@@ -238,20 +238,36 @@ export function registerAuthRoutes(app: FastifyInstance, deps: AuthDeps): void {
   });
 
   // Owner / users.manage: a one-time enrolment code for a person's phone or the shop phone
-  // (step-up). QR only: 32 random bytes; the database keeps only its hash.
+  // (step-up). 32 random bytes; optional 12-digit typed code when requested and companies.install_app is on.
+  // The database keeps only their hashes; neither code is ever logged.
   const createEntry = INTERNAL_REGISTRY.get('enrolments.create');
   if (!createEntry) throw new Error('enrolments.create missing');
+  const installAppStatusEntry = REGISTRY.get('install_app.status');
+  if (!installAppStatusEntry) throw new Error('install_app.status missing');
   app.post('/v1/auth/enrolments', async (req, reply) => {
     const token = sessionToken(req, deps.cookies);
     if (!token) return reply.code(401).send({ code: 'no_session' });
     const b = parse(CreateEnrolmentBody, req.body);
     const code = randomBytes(32).toString('base64url');
+    const candidateShortCode = b.withShortCode === true && config.pwaMode === 'on'
+      ? randomInt(0, 1_000_000_000_000).toString().padStart(12, '0')
+      : undefined;
+    // Enforce stepUp and users_admin first via enrolments.create; 0791 stores short_code_hash
+    // only when companies.install_app is true.
     const id = await runOp({ pool, sessions: deps.sessions, now: deps.now }, createEntry, token, {
       forUserId: b.forUserId,
       isShop: b.isShop,
       label: b.label,
       codeHash: sha256hex(code),
+      ...(candidateShortCode !== undefined ? { shortCodeHash: sha256hex(candidateShortCode) } : {}),
     });
-    return { enrolmentId: String(id), code, expiresInSeconds: ENROL_SECONDS };
+    let shortCode: string | undefined;
+    if (candidateShortCode !== undefined) {
+      const status = (await runOp({ pool, sessions: deps.sessions, now: deps.now }, installAppStatusEntry, token, {})) as { on: boolean };
+      if (status.on === true) shortCode = candidateShortCode;
+    }
+    return shortCode !== undefined
+      ? { enrolmentId: String(id), code, expiresInSeconds: ENROL_SECONDS, shortCode }
+      : { enrolmentId: String(id), code, expiresInSeconds: ENROL_SECONDS };
   });
 }

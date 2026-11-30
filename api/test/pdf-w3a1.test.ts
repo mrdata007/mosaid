@@ -153,7 +153,7 @@ describe('W3-A1 invoice PDF', () => {
     expect(text).not.toContain('Conditions de paiement');
   });
 
-  it('GA-09: the invoice made from a delivery keeps the 6 % discount: 4 | 4,20 | 6 % | 15,79', async () => {
+  it('GA-09: the invoice made from a delivery keeps the 6 % discount and 15,79 DH before VAT', async () => {
     const owner = L.as('owner');
     await t.asUser(owner, (q) => q(`SELECT app.post_stock_movement($1, $2, NULL, 'opening', 50, 100000, 'test', NULL)`, [L.chair, L.cat.warehouse]));
     const order = (await t.asUser(owner, (q) =>

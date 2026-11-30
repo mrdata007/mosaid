@@ -28,6 +28,12 @@ export interface SessionValue {
   welcomeRole: WebSession['welcomeRole'];
   /** Code read from `#c=` (already wiped from the address bar), only while view = enrol. */
   enrolCode: string | null;
+  /** True when the initial enrolment URL carried `?app=1` (already cleaned from the address bar). */
+  enrolApp: boolean;
+  /** PWA mode reported by GET /v1/web/session?welcome=1&app=1 (default 'off'). */
+  pwa: 'on' | 'off' | 'kill';
+  /** Redeem a 12-digit typed enrolment code via POST /v1/web/enrol/short. */
+  enrolShort(code: string): Promise<{ needsPin: boolean }>;
   failure: ApiFailure | null;
   auth: AuthApi;
   client: ApiClient;
@@ -85,8 +91,10 @@ function firstPinFlag(set?: boolean): boolean {
 }
 
 export function SessionProvider({ transport, queryClient, children }: { transport: Transport; queryClient: QueryClient; children: ReactNode }) {
-  // The link's code is read once, at the first render, then wiped from the address bar (effect below).
+  // The link's code (and ?app=1 flag) are read once, at the first render, then wiped from the address bar (effect below).
   const [enrolCode] = useState<string | null>(() => (hasEnrolHash(window.location.hash) ? (enrolCodeFromHash(window.location.hash) ?? '') : null));
+  const [enrolApp] = useState<boolean>(() => new URLSearchParams(window.location.search).get('app') === '1');
+  const [pwa, setPwa] = useState<'on' | 'off' | 'kill'>('off');
   const [view, setView] = useState<SessionView>(enrolCode !== null ? 'enrol' : 'loading');
   const [displayName, setDisplayName] = useState<string | undefined>();
   const [isOwner, setIsOwner] = useState<boolean | undefined>();
@@ -176,6 +184,7 @@ export function SessionProvider({ transport, queryClient, children }: { transpor
       setDisplayName(s.displayName);
       setIsOwner(s.isOwner);
       setShared(s.shared === true);
+      setPwa(s.pwa ?? 'off');
       const next = VIEW_OF_STATE[s.state];
       setView(next === 'choose_pin' && firstPinFlag() ? 'setup_pin' : next);
       if (next !== 'choose_pin') firstPinFlag(false);
@@ -190,9 +199,12 @@ export function SessionProvider({ transport, queryClient, children }: { transpor
 
   useEffect(() => {
     if (enrolCode !== null) {
-      // Wipe the code from the address bar and the history entry (plan W-D3).
+      // Wipe the code from the address bar and the history entry (plan W-D3), plus ?app=1 (PWA pairing).
       const path = window.location.pathname.replace(/\/enrol\/?$/, '/');
-      window.history.replaceState(null, '', path + window.location.search);
+      const params = new URLSearchParams(window.location.search);
+      params.delete('app');
+      const qs = params.toString();
+      window.history.replaceState(null, '', path + (qs ? `?${qs}` : ''));
       return;
     }
     // oxlint-disable-next-line react/set-state-in-effect -- refresh() sets state only after the network answer (async)
@@ -260,6 +272,9 @@ export function SessionProvider({ transport, queryClient, children }: { transpor
       sessionProof: confirmed?.sessionProof ?? null,
       welcomeRole: confirmed?.welcomeRole,
       enrolCode,
+      enrolApp,
+      pwa,
+      enrolShort: auth.enrolShort,
       failure,
       auth,
       client,
@@ -274,7 +289,7 @@ export function SessionProvider({ transport, queryClient, children }: { transpor
       onSignedOut,
       onAccountRefused,
     }),
-    [view, displayName, shared, isOwner, confirmed, enrolCode, failure, auth, client, transport, refresh, go, signedIn, logout, stepUpOpen, requestStepUp, finishStepUp, onSignedOut, onAccountRefused],
+    [view, displayName, shared, isOwner, confirmed, enrolCode, enrolApp, pwa, failure, auth, client, transport, refresh, go, signedIn, logout, stepUpOpen, requestStepUp, finishStepUp, onSignedOut, onAccountRefused],
   );
 
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;
