@@ -67,6 +67,7 @@ Shared files are lead-only (changed in the pre-wiring PR or by the lead): `db/sr
 - Wiring the e-invoice file to the DGI: waits for the official spec.
 - Automatic deploys through GitHub: not now, deploys stay with the lead.
 - Mosaid Test company: stays a trial (locks after 21 Dec).
+- Cheque, effet (LCN) and bank transfer order printing (Ali 2026-11-30): print onto blank bank forms with the amount in words, track our own cheque books (issued, paid, cancelled), print ordres de virement. We already track received cheques/effets, remittance slips and 69-21 late alerts. Seen in GCE (gce-app.ma, 2,750 DH one-off, says 500+ Moroccan companies). Medium size; the hard part is each bank's layout. After the release bar.
 
 ## Who does what
 
