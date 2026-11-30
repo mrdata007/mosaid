@@ -131,7 +131,7 @@ export const PURCHASING_ENTRIES = [
   ),
   prog AS (
     SELECT po_id, sum(line_total_centimes)::bigint AS total, sum(vat_centimes)::bigint AS vat,
-           bool_or(received > 0) AS any_rcv, bool_and(received >= ordered) AS all_rcv,
+           bool_or(received - greatest(returned - credited, 0) > 0) AS any_rcv, bool_and(received - greatest(returned - credited, 0) >= ordered) AS all_rcv,
            bool_or(received - returned > billed - credited) AS any_bill
       FROM pol GROUP BY po_id
   ),
@@ -254,7 +254,7 @@ export const PURCHASING_ENTRIES = [
           ),
           agg AS (
             SELECT coalesce(sum(line_total_centimes), 0)::bigint AS total, coalesce(sum(vat_centimes), 0)::bigint AS vat,
-                   bool_or(received > 0) AS any_rcv, bool_and(received >= qty_base) AS all_rcv,
+                   bool_or(received - greatest(returned - credited, 0) > 0) AS any_rcv, bool_and(received - greatest(returned - credited, 0) >= qty_base) AS all_rcv,
                    bool_or(received - returned > billed - credited) AS any_bill
               FROM pol
           )
@@ -285,11 +285,11 @@ export const PURCHASING_ENTRIES = [
                                                                'unitPriceCentimes', l.unit_price_centimes, 'vatRateBp', l.vat_rate_bp,
                                                                'htCentimes', l.line_total_centimes - l.vat_centimes,
                                                                'lineTotalCentimes', l.line_total_centimes, 'vatCentimes', l.vat_centimes,
-                                                               'orderedQtyBase', l.qty_base::text, 'receivedQty', l.received::numeric(14,3)::text,
+                                                               'orderedQtyBase', l.qty_base::text, 'receivedQty', (l.received - greatest(l.returned - l.credited, 0))::numeric(14,3)::text,
                                                                'billedQty', l.billed::numeric(14,3)::text,
                                                                -- 0732 (GA-03): left never below 0, the excess said apart
-                                                               'remainingQtyBase', greatest(l.qty_base - l.received, 0)::numeric(14,3)::text,
-                                                               'overQtyBase', greatest(l.received - l.qty_base, 0)::numeric(14,3)::text)
+                                                               'remainingQtyBase', greatest(l.qty_base - (l.received - greatest(l.returned - l.credited, 0)), 0)::numeric(14,3)::text,
+                                                               'overQtyBase', greatest((l.received - greatest(l.returned - l.credited, 0)) - l.qty_base, 0)::numeric(14,3)::text)
                                              ORDER BY l.position)
                                FROM pol l), '[]'::json))
                     FROM o
@@ -492,7 +492,7 @@ export const PURCHASING_ENTRIES = [
   ),
   prog AS (
     SELECT po_id, sum(line_total_centimes)::bigint AS total, sum(vat_centimes)::bigint AS vat,
-           bool_or(received > 0) AS any_rcv, bool_and(received >= ordered) AS all_rcv,
+           bool_or(received - greatest(returned - credited, 0) > 0) AS any_rcv, bool_and(received - greatest(returned - credited, 0) >= ordered) AS all_rcv,
            bool_or(received - returned > billed - credited) AS any_bill
       FROM pol GROUP BY po_id
   ),
@@ -567,7 +567,7 @@ export const PURCHASING_ENTRIES = [
   ),
   prog AS (
     SELECT po_id, sum(line_total_centimes)::bigint AS total, sum(vat_centimes)::bigint AS vat,
-           bool_or(received > 0) AS any_rcv, bool_and(received >= ordered) AS all_rcv,
+           bool_or(received - greatest(returned - credited, 0) > 0) AS any_rcv, bool_and(received - greatest(returned - credited, 0) >= ordered) AS all_rcv,
            bool_or(received - returned > billed - credited) AS any_bill
       FROM pol GROUP BY po_id
   ),
@@ -677,7 +677,7 @@ export const PURCHASING_ENTRIES = [
   ),
   prog AS (
     SELECT po_id, sum(line_total_centimes)::bigint AS total, sum(vat_centimes)::bigint AS vat,
-           bool_or(received > 0) AS any_rcv, bool_and(received >= ordered) AS all_rcv,
+           bool_or(received - greatest(returned - credited, 0) > 0) AS any_rcv, bool_and(received - greatest(returned - credited, 0) >= ordered) AS all_rcv,
            bool_or(received - returned > billed - credited) AS any_bill
       FROM pol GROUP BY po_id
   ),
