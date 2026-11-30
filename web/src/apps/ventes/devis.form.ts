@@ -91,9 +91,18 @@ export function parseQuotePrefill(state: unknown): QuotePrefill | null {
   }
 }
 
-/** A new quote started from a won tender: its customer and project; the lines are typed by the person. */
+/**
+ * A new quote started from a won tender: its customer and project; the lines are typed by the person. The blank
+ * form's empty starter line is not carried over (lead ruling 2026-11-30: the starter line is only for a quote
+ * started blank; a pre-filled quote keeps only the lines it was given).
+ */
 export function quoteFromPrefill(base: QuoteDraft, p: QuotePrefill): QuoteDraft {
-  return { ...base, customer: p.customer ? { value: p.customer.id, label: p.customer.name } : base.customer, project: p.project ? { value: p.project.id, label: p.project.name } : null };
+  return {
+    ...base,
+    lines: base.lines.filter((l) => !isBlankLine(l)),
+    customer: p.customer ? { value: p.customer.id, label: p.customer.name } : base.customer,
+    project: p.project ? { value: p.project.id, label: p.project.name } : null,
+  };
 }
 
 /** Writes on a quote need sales.manage; without it the buttons are not drawn. */

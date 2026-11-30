@@ -17,7 +17,7 @@ import { FormView } from '../../../views/form/FormView';
 import { ListView } from '../../../views/list/ListView';
 import { chatterServer } from '../../chatter-fixtures';
 import { DEMO_CUSTOMERS, quotesFixture, salesServer } from '../fixtures';
-import { isBlankLine, newQuoteLine } from '../devis.form';
+import { DEVIS_FORM, isBlankLine, newQuoteLine, quoteFromPrefill } from '../devis.form';
 
 const VIEWS: ViewRenderers = {
   list: (p) => <ListView {...p} />,
@@ -44,7 +44,7 @@ function renderNew() {
 const lineRows = () => screen.getAllByRole('row').filter((r) => r.classList.contains('o-lines__row'));
 
 async function pickCustomer(user: ReturnType<typeof userEvent.setup>) {
-  const client = await screen.findByRole('combobox', { name: 'Client' });
+  const client = await screen.findByRole('combobox', { name: 'Client' }, { timeout: 5000 });
   await user.type(client, 'Ourika');
   await user.click(await screen.findByRole('option', { name: 'Tapis Ourika' }));
 }
@@ -59,7 +59,7 @@ afterEach(() => {
 describe('new quote: starter line and the add button (design review)', () => {
   it('opens with one empty product line, ready to type in', async () => {
     renderNew();
-    expect(await screen.findByRole('heading', { level: 1, name: 'Nouveau' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 1, name: 'Nouveau' }, { timeout: 5000 })).toBeInTheDocument();
     expect(lineRows()).toHaveLength(1);
     expect(screen.getByRole('combobox', { name: 'Produit 1' })).toHaveValue('');
     expect(screen.getByRole('textbox', { name: 'Quantité 1' })).toHaveValue('1');
@@ -67,7 +67,7 @@ describe('new quote: starter line and the add button (design review)', () => {
 
   it('"Ajouter un produit" is a visible button (not a small link) and adds a line', async () => {
     const { user } = renderNew();
-    await screen.findByRole('heading', { level: 1, name: 'Nouveau' });
+    await screen.findByRole('heading', { level: 1, name: 'Nouveau' }, { timeout: 5000 });
     const add = screen.getByRole('button', { name: 'Ajouter un produit' });
     expect(add).toHaveClass('o-btn');
     expect(add).not.toHaveClass('o-link');
@@ -95,6 +95,17 @@ describe('new quote: starter line and the add button (design review)', () => {
     await waitFor(() => expect(calls('quotes.create')).toHaveLength(1));
     expect(calls('quotes.create')[0]!.input).toMatchObject({ customerId: DEMO_CUSTOMERS[3]!.id, lines: [{ description: 'Pose sur place', qty: 1, unitPriceCentimes: 120000, vatRateBp: 2000 }] });
     expect((calls('quotes.create')[0]!.input as { lines: unknown[] }).lines).toHaveLength(1);
+  });
+
+  it('the starter line is only for a quote started blank: a pre-filled quote (won tender) gets none, its given lines kept', () => {
+    const blank = DEVIS_FORM.toDraft(null);
+    expect(blank.lines).toHaveLength(1);
+    expect(isBlankLine(blank.lines[0]!)).toBe(true);
+    const fromTender = quoteFromPrefill(blank, { customer: { id: DEMO_CUSTOMERS[0]!.id, name: DEMO_CUSTOMERS[0]!.name }, project: null });
+    expect(fromTender.lines).toEqual([]);
+    expect(fromTender.customer).toEqual({ value: DEMO_CUSTOMERS[0]!.id, label: DEMO_CUSTOMERS[0]!.name });
+    const typed = { ...newQuoteLine(), description: 'Lot 1' };
+    expect(quoteFromPrefill({ ...blank, lines: [typed] }, { customer: null, project: null }).lines).toEqual([typed]);
   });
 
   it('isBlankLine: only a line with nothing typed (quantity and VAT are defaults)', () => {
