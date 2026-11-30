@@ -139,6 +139,21 @@ describe('new quote: the product list is drawn on top of the page (Ali: "the lis
     expect(hide).toHaveBeenCalled();
   });
 
+  it('a click on the empty product field lists products at once, nothing typed (lead ruling 2026-11-30); one letter narrows', async () => {
+    const { user, calls } = renderNew();
+    const product = await screen.findByRole('combobox', { name: 'Produit 1' });
+    await user.click(product);
+    expect(await screen.findByRole('option', { name: 'Lampe en cuivre' }, { timeout: 5000 })).toBeInTheDocument();
+    expect(screen.getAllByRole('option').length).toBeGreaterThan(1);
+    expect(calls('items.pick')[0]!.input).toEqual({ text: '', limit: 20 });
+    // one letter: asked and narrowed (here, the products with an "l")
+    await user.type(product, 'l');
+    await waitFor(() => expect(calls('items.pick').map((c) => (c.input as { text: string }).text)).toContain('l'));
+    expect(await screen.findByRole('option', { name: 'Lampe en cuivre' }, { timeout: 5000 })).toBeInTheDocument();
+    await user.click(screen.getByRole('option', { name: 'Lampe en cuivre' }));
+    expect(product).toHaveValue('Lampe en cuivre');
+  });
+
   it('without popover support (older browser) the list stays under the field as before', async () => {
     const { user } = renderNew();
     const product = await screen.findByRole('combobox', { name: 'Produit 1' });

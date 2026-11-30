@@ -54,6 +54,16 @@ test('new quote in Arabic: the product list is on top of the page', async ({ pag
   await typeAndPick(page, '#product-1', 'lampe', 'Lampe en cuivre');
 });
 
+test('new quote: a tap or click on the empty product field lists products at once, nothing typed (lead ruling 2026-11-30)', async ({ page }) => {
+  await mockApi(page);
+  await page.goto('/a/ventes/devis/new');
+  const product = page.locator('#product-1');
+  if (test.info().project.name === 'phone') await product.tap();
+  else await product.click();
+  expect(await onTop(page, 'Lampe en cuivre')).toBe(true);
+  await expect(product).toHaveValue('');
+});
+
 test('new quote: opens with one empty product line, ready to type in', async ({ page }) => {
   await mockApi(page);
   await page.goto('/a/ventes/devis/new');
