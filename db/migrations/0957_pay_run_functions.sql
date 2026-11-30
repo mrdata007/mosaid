@@ -130,8 +130,9 @@ END $$;
 -- ---------------------------------------------------------------------------------------------
 -- 3. Who the run lists, and what RH may type
 -- ---------------------------------------------------------------------------------------------
--- Active employees, and those who left during the month or the month before (listed: paid for their last days,
--- or shown as gone), hired on or before the end of the month.
+-- Active employees, those who left during the month or the month before (listed: paid for their last days, or shown
+-- as gone), hired on or before the end of the month; and anyone with validated time in the month (an inactive record
+-- still on a roll call or a timesheet is listed, so its time is never left out silently).
 CREATE FUNCTION app._payroll_run_population(p_run uuid) RETURNS SETOF uuid
   LANGUAGE plpgsql STABLE
   SET search_path = app, public, pg_temp
@@ -140,6 +141,7 @@ DECLARE
   c uuid := app.current_company_id();
   r public.pay_runs%ROWTYPE;
   ms date;
+  me date;
 BEGIN
   PERFORM app._payroll_wall();
   SELECT * INTO r FROM public.pay_runs x WHERE x.company_id = c AND x.id = p_run;
@@ -147,11 +149,19 @@ BEGIN
     RAISE EXCEPTION 'not_found';
   END IF;
   ms := make_date(r.year, r.month, 1);
+  me := (ms + interval '1 month' - interval '1 day')::date;
   RETURN QUERY
     SELECT e.id FROM public.employees e
      WHERE e.company_id = c
-       AND (e.active OR e.left_on >= (ms - interval '1 month')::date)
-       AND (e.hired_on IS NULL OR e.hired_on < (ms + interval '1 month')::date)
+       AND (((e.active OR e.left_on >= (ms - interval '1 month')::date)
+             AND (e.hired_on IS NULL OR e.hired_on <= me))
+            OR EXISTS (SELECT 1 FROM public.attendance_days d
+                         JOIN public.attendance_sheets s ON s.company_id = d.company_id AND s.id = d.sheet_id
+                        WHERE d.company_id = c AND d.employee_id = e.id AND s.status = 'valide'
+                          AND d.work_date BETWEEN ms AND me)
+            OR EXISTS (SELECT 1 FROM public.timesheet_lines l
+                        WHERE l.company_id = c AND l.employee_id = e.id AND l.status = 'validated'
+                          AND l.work_date BETWEEN ms AND me))
      ORDER BY e.id;
 END $$;
 
@@ -182,7 +192,7 @@ BEGIN
         IF jsonb_typeof(v) <> 'string' OR btrim(v #>> '{}') = '' OR char_length(v #>> '{}') > 300 THEN
           RAISE EXCEPTION 'invalid_input';
         END IF;
-      WHEN k = 'cnss_missing_ack' THEN
+      WHEN k IN ('cnss_missing_ack', 'excluded_time_ack', 'partial_month_ack') THEN
         IF jsonb_typeof(v) <> 'boolean' THEN RAISE EXCEPTION 'invalid_input'; END IF;
       WHEN k IN ('full_days', 'half_days', 'worked_minutes', 'days_declared') THEN
         IF jsonb_typeof(v) <> 'number' THEN RAISE EXCEPTION 'invalid_input'; END IF;
@@ -247,6 +257,46 @@ BEGIN
   END IF;
 END $$;
 
+-- Typed keys the person's time source or pay basis would ignore (refused at fill, a blocking warning at compute when
+-- the terms changed since): days / half-days only for typed day workers, worked minutes only for typed hourly staff,
+-- declared days only for typed time, unpaid absence only for monthly staff, the 'day' overtime bucket never under
+-- Pointage (it is the roll-call total). A person without pay terms takes only the acknowledgements.
+CREATE FUNCTION app._payroll_typed_misfits(p_typed jsonb, p_terms jsonb) RETURNS text[]
+  LANGUAGE plpgsql STABLE
+  SET search_path = app, public, pg_temp
+  AS $$
+DECLARE
+  v_src text;
+  v_basis text;
+  v text[] := ARRAY[]::text[];
+BEGIN
+  PERFORM app._payroll_wall();
+  p_typed := coalesce(p_typed, '{}'::jsonb);
+  IF p_terms IS NULL OR p_terms = 'null'::jsonb THEN
+    SELECT coalesce(array_agg(x.k ORDER BY x.k), ARRAY[]::text[]) INTO v FROM jsonb_object_keys(p_typed) AS x(k)
+     WHERE x.k NOT IN ('cnss_missing_ack', 'excluded_time_ack', 'partial_month_ack');
+    RETURN v;
+  END IF;
+  v_src := coalesce(p_typed ->> 'time_source_override', p_terms ->> 'time_source');
+  v_basis := p_terms ->> 'pay_basis';
+  IF (p_typed ? 'full_days' OR p_typed ? 'half_days') AND NOT (v_src = 'manual' AND v_basis = 'jour') THEN
+    v := v || ARRAY['full_days'];
+  END IF;
+  IF p_typed ? 'worked_minutes' AND NOT (v_src = 'manual' AND v_basis = 'heure') THEN
+    v := v || ARRAY['worked_minutes'];
+  END IF;
+  IF p_typed ? 'days_declared' AND v_src <> 'manual' THEN
+    v := v || ARRAY['days_declared'];
+  END IF;
+  IF p_typed ? 'absence_days' AND v_basis <> 'mois' THEN
+    v := v || ARRAY['absence_days'];
+  END IF;
+  IF v_src = 'attendance' AND coalesce(p_typed -> 'overtime_minutes', '{}'::jsonb) ? 'day' THEN
+    v := v || ARRAY['overtime_minutes.day'];
+  END IF;
+  RETURN v;
+END $$;
+
 -- ---------------------------------------------------------------------------------------------
 -- 4. Build one person's engine inputs (reads only; the compute and the check both call it)
 -- ---------------------------------------------------------------------------------------------
@@ -282,6 +332,13 @@ DECLARE
   item jsonb;
   rb public.pay_rubrics%ROWTYPE;
   k text;
+  v_excl text;
+  v_abs bigint;
+  v_misfits text[];
+  v_settings jsonb;
+  v_hours numeric;
+  v_half_rule text;
+  v_partial boolean;
 BEGIN
   PERFORM app._payroll_wall();
   SELECT * INTO r FROM public.pay_runs x WHERE x.company_id = c AND x.id = p_run;
@@ -301,17 +358,32 @@ BEGIN
   v_terms := nullif(v_prof -> 'terms', 'null'::jsonb);
 
   -- Left out, and why.
-  IF e.hired_on > me THEN
-    RETURN jsonb_build_object('excluded_reason', 'not_hired_yet', 'source', jsonb_build_object('profile', v_prof), 'warnings', '[]'::jsonb);
-  ELSIF e.left_on < ms THEN
-    RETURN jsonb_build_object('excluded_reason', 'left_before_month', 'source', jsonb_build_object('profile', v_prof), 'warnings', '[]'::jsonb);
-  ELSIF NOT e.active AND e.left_on IS NULL THEN
-    RETURN jsonb_build_object('excluded_reason', 'inactive', 'source', jsonb_build_object('profile', v_prof), 'warnings', '[]'::jsonb);
-  ELSIF v_terms IS NULL THEN
+  v_excl := CASE
+    WHEN e.hired_on > me THEN 'not_hired_yet'
+    WHEN e.left_on < ms THEN 'left_before_month'
+    WHEN NOT e.active AND e.left_on IS NULL THEN 'inactive'
     -- Piece work (tache) is out of v1 and has no pay terms: listed "hors paie".
-    RETURN jsonb_build_object('excluded_reason',
-      CASE WHEN e.pay_basis = 'tache' OR e.worker_kind = 'tacheron' THEN 'piece_work' ELSE 'no_pay_terms' END,
-      'source', jsonb_build_object('profile', v_prof), 'warnings', '[]'::jsonb);
+    WHEN v_terms IS NULL AND (e.pay_basis = 'tache' OR e.worker_kind = 'tacheron') THEN 'piece_work'
+    WHEN v_terms IS NULL THEN 'no_pay_terms' END;
+  IF v_excl IS NOT NULL THEN
+    -- Someone left out without terms (or made inactive) who still worked this month: validated roll-call days (net of
+    -- reversals) or validated timesheet lines. Blocking until the person gets pay terms or RH acknowledges it.
+    IF v_excl IN ('no_pay_terms', 'inactive') THEN
+      SELECT coalesce(sum(CASE WHEN d.entry = 'reversal' THEN -1 ELSE 1 END * CASE d.state WHEN 'present' THEN 1.0 ELSE 0.5 END), 0)
+        INTO v_paid
+        FROM public.attendance_days d
+        JOIN public.attendance_sheets s ON s.company_id = d.company_id AND s.id = d.sheet_id
+       WHERE d.company_id = c AND d.employee_id = p_employee AND s.status = 'valide' AND d.state IN ('present', 'demi')
+         AND d.work_date BETWEEN ms AND me;
+      SELECT count(*) INTO v_rows FROM public.timesheet_lines l
+       WHERE l.company_id = c AND l.employee_id = p_employee AND l.status = 'validated' AND l.work_date BETWEEN ms AND me;
+      IF v_paid <> 0 OR v_rows > 0 THEN
+        v_warn := jsonb_build_array(jsonb_build_object('code', 'excluded_has_time',
+          'blocking', NOT coalesce((v_typed ->> 'excluded_time_ack')::boolean, false),
+          'detail', jsonb_build_object('attendance_days', v_paid, 'timesheet_lines', v_rows)));
+      END IF;
+    END IF;
+    RETURN jsonb_build_object('excluded_reason', v_excl, 'source', jsonb_build_object('profile', v_prof), 'warnings', v_warn);
   END IF;
 
   v_basis := v_terms ->> 'pay_basis';
@@ -333,6 +405,20 @@ BEGIN
     v_warn := v_warn || jsonb_build_array(jsonb_build_object('code', 'time_source_overridden', 'blocking', false,
       'detail', v_terms ->> 'time_source'));
   END IF;
+  -- Typed values that no longer fit the person's terms (changed after the fill) are ignored: never silently.
+  v_misfits := app._payroll_typed_misfits(v_typed, v_terms);
+  IF cardinality(v_misfits) > 0 THEN
+    v_warn := v_warn || jsonb_build_array(jsonb_build_object('code', 'typed_input_ignored', 'blocking', true, 'detail', to_jsonb(v_misfits)));
+  END IF;
+  -- The month's monthly hours and half-day rule, as the engine reads them (company setting first, then the month's
+  -- legal row; a month without legal rows stops the compute on parameter_missing before these are used).
+  v_settings := app._payroll_settings_profile(c, ms);
+  v_hours := coalesce((v_settings ->> 'monthly_hours')::numeric,
+    (SELECT (p.value ->> 'hours')::numeric FROM public.legal_parameters p
+      WHERE p.code = 'payroll.monthly_hours' AND daterange(p.valid_from, p.valid_to, '[]') @> ms));
+  v_half_rule := coalesce(v_settings ->> 'declared_half_days',
+    (SELECT p.value ->> 'declared_half_days' FROM public.legal_parameters p
+      WHERE p.code = 'payroll.calculation_defaults' AND daterange(p.valid_from, p.valid_to, '[]') @> ms));
 
   -- Paid days typed by RH (congé payé, jour férié payé; inside the salary of monthly staff).
   v_paid := coalesce((v_typed ->> 'paid_leave_days')::numeric, 0) + coalesce((v_typed ->> 'paid_holiday_days')::numeric, 0);
@@ -359,8 +445,9 @@ BEGIN
     SELECT coalesce(sum(k2.sign) FILTER (WHERE k2.state = 'present'), 0),
            coalesce(sum(k2.sign) FILTER (WHERE k2.state = 'demi'), 0),
            coalesce(sum(k2.sign * k2.overtime_minutes), 0),
+           coalesce(sum(k2.sign) FILTER (WHERE k2.state = 'absent'), 0),
            count(*), md5(coalesce(string_agg(k2.id::text, ',' ORDER BY k2.id), ''))
-      INTO v_full, v_half, v_minutes, v_rows, v_hash
+      INTO v_full, v_half, v_minutes, v_abs, v_rows, v_hash
       FROM (SELECT d.id, CASE WHEN d.entry = 'reversal' THEN -1 ELSE 1 END AS sign, d.state, d.overtime_minutes
               FROM public.attendance_days d
               JOIN public.attendance_sheets s ON s.company_id = d.company_id AND s.id = d.sheet_id
@@ -384,6 +471,9 @@ BEGIN
       v_inputs := v_inputs || jsonb_build_object('full_days', v_full, 'half_days', v_half);
     ELSIF v_basis = 'heure' THEN
       v_warn := v_warn || jsonb_build_array(jsonb_build_object('code', 'time_source_unsupported', 'blocking', true));
+    ELSIF v_abs > 0 THEN
+      -- Monthly staff on Pointage: the roll call's absences are not read (unpaid absence is typed); say how many.
+      v_warn := v_warn || jsonb_build_array(jsonb_build_object('code', 'attendance_absences', 'blocking', false, 'detail', v_abs));
     END IF;
     v_time := jsonb_build_object('kind', 'attendance', 'rows', v_rows, 'hash', v_hash, 'full_days', v_full,
                                  'half_days', v_half, 'overtime_minutes', v_minutes);
@@ -406,9 +496,16 @@ BEGIN
       ELSE
         v_inputs := v_inputs || jsonb_build_object('worked_minutes', v_minutes - v_moved);
       END IF;
-      v_inputs := v_inputs || jsonb_build_object('days_declared', v_days + ceil(v_paid)::bigint);
+      IF v_moved = 0 AND v_hours IS NOT NULL AND v_minutes > v_hours * 60 THEN
+        v_warn := v_warn || jsonb_build_array(jsonb_build_object('code', 'overtime_not_typed', 'blocking', false,
+          'detail', v_minutes - v_hours * 60));
+      END IF;
+      -- Paid days follow the month's half-day rule, like every other declared day.
+      v_inputs := v_inputs || jsonb_build_object('days_declared',
+        v_days + (CASE WHEN v_half_rule = 'round_down' THEN floor(v_paid) ELSE ceil(v_paid) END)::bigint);
     ELSIF v_basis = 'jour' THEN
-      v_inputs := v_inputs || jsonb_build_object('full_days', v_days, 'half_days', 0);
+      -- A timesheet line is minutes, not a day: a day worker on timesheets is typed (manual, with a reason) for the run.
+      v_warn := v_warn || jsonb_build_array(jsonb_build_object('code', 'time_source_unsupported', 'blocking', true));
     ELSE
       v_warn := v_warn || jsonb_build_array(jsonb_build_object('code', 'time_source_ignored', 'blocking', false));
     END IF;
@@ -448,11 +545,14 @@ BEGIN
     v_warn := v_warn || jsonb_build_array(jsonb_build_object('code', 'no_cnss_number',
       'blocking', NOT coalesce((v_typed ->> 'cnss_missing_ack')::boolean, false)));
   END IF;
+  -- Monthly staff who join after the 1st or leave before the last day would get a whole month: blocking until RH
+  -- types the unpaid days and acknowledges (partial_month_ack). Day and hourly staff are paid for their time anyway.
+  v_partial := v_basis = 'mois' AND NOT coalesce((v_typed ->> 'partial_month_ack')::boolean, false);
   IF e.hired_on BETWEEN ms AND me THEN
-    v_warn := v_warn || jsonb_build_array(jsonb_build_object('code', 'entered_in_month', 'blocking', false));
+    v_warn := v_warn || jsonb_build_array(jsonb_build_object('code', 'entered_in_month', 'blocking', v_partial AND e.hired_on > ms));
   END IF;
   IF e.left_on BETWEEN ms AND me THEN
-    v_warn := v_warn || jsonb_build_array(jsonb_build_object('code', 'left_in_month', 'blocking', false));
+    v_warn := v_warn || jsonb_build_array(jsonb_build_object('code', 'left_in_month', 'blocking', v_partial AND e.left_on < me));
   END IF;
 
   RETURN jsonb_build_object('excluded_reason', NULL, 'inputs', v_inputs,
@@ -542,6 +642,7 @@ DECLARE
   h text;
   v uuid;
   v_status text;
+  v_month date;
 BEGIN
   PERFORM app._payroll_guard('payroll.prepare');
   IF p_run IS NULL OR p_employee IS NULL THEN
@@ -562,6 +663,12 @@ BEGIN
   END IF;
   PERFORM app._payroll_run_touch(p_run, 'typed_input');
   PERFORM app._payroll_run_sync(p_run);
+  -- What the person's time source or pay basis would ignore is refused now, not dropped at compute.
+  SELECT make_date(r.year, r.month, 1) INTO v_month FROM public.pay_runs r WHERE r.company_id = c AND r.id = p_run;
+  IF cardinality(app._payroll_typed_misfits(p_typed,
+       nullif(app._payroll_profile(c, p_employee, v_month) -> 'terms', 'null'::jsonb))) > 0 THEN
+    RAISE EXCEPTION 'payroll_input_invalid';
+  END IF;
   UPDATE public.pay_run_employees pe
      SET typed = p_typed, filled_by = app.current_user_id(), filled_at = now(), updated_at = now()
    WHERE pe.company_id = c AND pe.run_id = p_run AND pe.employee_id = p_employee
@@ -610,7 +717,7 @@ BEGIN
     IF b ->> 'excluded_reason' IS NOT NULL THEN
       UPDATE public.pay_run_employees pe
          SET excluded_reason = b ->> 'excluded_reason', inputs = NULL, result = NULL, params_snapshot = NULL,
-             source = b -> 'source', warnings = '[]', computed_at = now(), updated_at = now()
+             source = b -> 'source', warnings = b -> 'warnings', computed_at = now(), updated_at = now()
        WHERE pe.company_id = c AND pe.id = w.id;
       v_excluded := v_excluded + 1;
     ELSE
@@ -641,6 +748,45 @@ BEGIN
   RETURN jsonb_build_object('included', v_included, 'excluded', v_excluded, 'blocking', v_blocking);
 END $$;
 
+-- ---------------------------------------------------------------------------------------------
+-- 8. Cancel a draft opened by mistake (payroll.prepare, no PIN): brouillon -> annule, audited, frees the month
+-- ---------------------------------------------------------------------------------------------
+CREATE FUNCTION app.payroll_run_cancel_once(p_event uuid, p_run uuid) RETURNS uuid
+  LANGUAGE plpgsql VOLATILE SECURITY DEFINER
+  SET search_path = app, public, pg_temp
+  AS $$
+DECLARE
+  c uuid := app.current_company_id();
+  k CONSTANT text := 'pay_run_cancel';
+  h text;
+  v uuid;
+  v_status text;
+BEGIN
+  PERFORM app._payroll_guard('payroll.prepare');
+  IF p_run IS NULL THEN
+    RAISE EXCEPTION 'invalid_input';
+  END IF;
+  h := encode(sha256(convert_to(jsonb_build_array(p_run)::text, 'UTF8')), 'hex');
+  v := app._event_begin(p_event, k, h);
+  IF v IS NOT NULL THEN
+    RETURN v;
+  END IF;
+  SELECT r.status INTO v_status FROM public.pay_runs r WHERE r.company_id = c AND r.id = p_run FOR UPDATE;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'not_found';
+  END IF;
+  -- Only a draft: a checked run goes back to brouillon first (any new input does it); a posted run is reversed (C6).
+  IF v_status <> 'brouillon' THEN
+    RAISE EXCEPTION 'already_decided';
+  END IF;
+  UPDATE public.pay_runs r SET status = 'annule', updated_at = now() WHERE r.company_id = c AND r.id = p_run;
+  RETURN app._event_end(p_event, k, h, p_run);
+END $$;
+
+ALTER FUNCTION app._payroll_typed_misfits(jsonb, jsonb) OWNER TO app_owner;
+ALTER FUNCTION app.payroll_run_cancel_once(uuid, uuid) OWNER TO app_owner;
+REVOKE ALL ON FUNCTION app._payroll_typed_misfits(jsonb, jsonb), app.payroll_run_cancel_once(uuid, uuid) FROM PUBLIC, app_user;
+GRANT EXECUTE ON FUNCTION app.payroll_run_cancel_once(uuid, uuid) TO app_user;
 ALTER FUNCTION app._payroll_typed_rubric_allowed(text) OWNER TO app_owner;
 ALTER FUNCTION app._payroll_settings_profile(uuid, date) OWNER TO app_owner;
 ALTER FUNCTION app._payroll_profile(uuid, uuid, date) OWNER TO app_owner;

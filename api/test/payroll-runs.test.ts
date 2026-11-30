@@ -56,9 +56,10 @@ afterAll(async () => {
 });
 
 describe('contract', () => {
-  it('registers six pay-run ops in the payroll namespace; none asks for the PIN or is meant for the shop phone', () => {
+  it('registers seven pay-run ops in the payroll namespace; none asks for the PIN or is meant for the shop phone', () => {
     expect(PAY_RUN_OPS.map((op) => op.name)).toEqual([
       'payroll.runs_list', 'payroll.run_get', 'payroll.run_open', 'payroll.run_fill', 'payroll.run_compute', 'payroll.run_check',
+      'payroll.run_cancel',
     ]);
     for (const op of PAY_RUN_OPS) {
       expect(ALL_OPS).toContain(op);
@@ -94,10 +95,12 @@ describe('through the executor', () => {
 
   it('rh opens, fills (camelCase in, snake_case stored) and computes without a PIN; admin and finance get forbidden_role', async () => {
     run = ((await runOp(exec, entry('payroll.run_open'), 'rh', { clientEventId: randomUUID(), year: 2026, month: 2 })) as { id: string }).id;
-    const typed = { absenceDays: 2, variables: [{ rubric: 'prime_imposable', amountCentimes: 30000 }], overtimeMinutes: { restDay: 60 } };
+    const typed = { absenceDays: 2, variables: [{ rubric: 'prime_imposable', amountCentimes: 30000 }], overtimeMinutes: { restDay: 60 },
+      partialMonthAck: true };
     await runOp(exec, entry('payroll.run_fill'), 'rh', { clientEventId: randomUUID(), runId: run, employeeId: employee, typed });
     const [stored] = await t.asAdmin((q) => q<{ typed: object }>('SELECT typed FROM pay_run_employees WHERE run_id = $1 AND employee_id = $2', [run, employee]));
-    expect(stored!.typed).toEqual({ absence_days: 2, variables: [{ rubric: 'prime_imposable', amount_centimes: 30000 }], overtime_minutes: { rest_day: 60 } });
+    expect(stored!.typed).toEqual({ absence_days: 2, variables: [{ rubric: 'prime_imposable', amount_centimes: 30000 }],
+      overtime_minutes: { rest_day: 60 }, partial_month_ack: true });
     expect(await runOp(exec, entry('payroll.run_compute'), 'rh', { runId: run })).toEqual({ included: 1, excluded: 0, blocking: 0 });
     const got = payrollRunGet.output.parse(await runOp(exec, entry('payroll.run_get'), 'rh', { runId: run }));
     expect(got).toMatchObject({ year: 2026, month: 2, status: 'brouillon', fresh: true, warnings: [{ code: 'rate_unverified', blocking: true }] });
@@ -138,5 +141,16 @@ describe('through the executor', () => {
     }))).toEqual({ status: 400, code: 'rubric_reserved' });
     const next = ((await runOp(exec, entry('payroll.run_open'), 'rh', { clientEventId: randomUUID(), year: 2027, month: 1 })) as { id: string }).id;
     expect(await err(runOp(exec, entry('payroll.run_compute'), 'rh', { runId: next }))).toEqual({ status: 409, code: 'parameter_missing' });
+    // Typed time the person's source ignores: refused with payroll_input_invalid (400).
+    expect(await err(runOp(exec, entry('payroll.run_fill'), 'rh', {
+      clientEventId: randomUUID(), runId: next, employeeId: employee, typed: { fullDays: 3 },
+    }))).toEqual({ status: 400, code: 'payroll_input_invalid' });
+    // The draft opened by mistake is cancelled without a PIN; the month opens again; a checked run cannot be cancelled.
+    expect(await runOp(exec, entry('payroll.run_cancel'), 'rh', { clientEventId: randomUUID(), runId: next })).toEqual({ id: next });
+    expect(payrollRunGet.output.parse(await runOp(exec, entry('payroll.run_get'), 'rh', { runId: next })).status).toBe('annule');
+    await runOp(exec, entry('payroll.run_open'), 'rh', { clientEventId: randomUUID(), year: 2027, month: 1 });
+    expect(await err(runOp(exec, entry('payroll.run_cancel'), 'rh', { clientEventId: randomUUID(), runId: run })))
+      .toEqual({ status: 409, code: 'already_decided' });
+    await expect(runOp(exec, entry('payroll.run_cancel'), 'finance', { clientEventId: randomUUID(), runId: run })).rejects.toThrow('forbidden_role');
   });
 });

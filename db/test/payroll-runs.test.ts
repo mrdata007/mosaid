@@ -223,6 +223,10 @@ describe('a month run for the golden payslips', () => {
     await expect(fill(rh, run, gold.get('G12')!, { unknown_key: 1 })).rejects.toThrow('invalid_input');
     await expect(fill(rh, run, gold.get('G12')!, { time_source_override: 'manual' })).rejects.toThrow('invalid_input');
     await expect(fill(rh, run, named.get('hiredLater')!, {})).rejects.toThrow('not_found');
+    // Typed time the person's source would ignore is refused, never kept and dropped.
+    await expect(fill(rh, run, gold.get('G10')!, { full_days: 30 })).rejects.toThrow('payroll_input_invalid');
+    await expect(fill(rh, run, gold.get('G11')!, { days_declared: 30 })).rejects.toThrow('payroll_input_invalid');
+    await expect(fill(rh, run, gold.get('G2')!, { worked_minutes: 600 })).rejects.toThrow('payroll_input_invalid');
   });
 
   it('computes G1–G12 through the run to the centime (plan §6)', async () => {
@@ -317,6 +321,21 @@ describe('a month run for the golden payslips', () => {
     await expect(admin(`DELETE FROM pay_run_employees WHERE run_id = $1`, [run])).rejects.toThrow('immutable_row');
     await expect(admin(`DELETE FROM pay_runs WHERE id = $1`, [run])).rejects.toThrow('immutable_row');
     await expect(admin(`UPDATE pay_runs SET status = 'annule' WHERE id = $1`, [run])).rejects.toThrow('immutable_row');
+    // The move to valide (C6) carries the checked snapshot, compute, check and stale columns as they are.
+    for (const change of [`params_snapshot = params_snapshot || '{"x": 1}'`, 'computed_at = computed_at - interval \'1 day\'',
+      'computed_by = checked_by', 'checked_at = checked_at - interval \'1 day\'', 'checked_by = computed_by', 'self_checked = true']) {
+      await expect(admin(`UPDATE pay_runs SET status = 'valide', ${change} WHERE id = $1`, [run]), change).rejects.toThrow('immutable_row');
+    }
+    // The bare move itself is allowed (rolled back here: C6 owns it).
+    const probe = new Error('rollback probe');
+    let moved = '';
+    await expect(t.asAdmin(async (x) => {
+      const [row] = await x<{ status: string }>(`UPDATE pay_runs SET status = 'valide' WHERE id = $1 RETURNING status`, [run]);
+      moved = row!.status;
+      throw probe;
+    })).rejects.toBe(probe);
+    expect(moved).toBe('valide');
+    expect(await status(run)).toEqual({ status: 'verifie', stale_reason: null });
   });
 
   it('changes that do not touch the month leave a checked run alone', async () => {
@@ -398,27 +417,63 @@ describe('time sources and warnings (company B, April 2026)', () => {
     emp.hourlyAtt = await employee(b, 'Horaire pointé fictif B');
     emp.noCnss = await employee(b, 'Sans CNSS fictif B', { cnss: false });
     emp.switched = await employee(b, 'Passé en saisie fictif B');
+    emp.dayTs = await employee(b, 'Journalier sur feuilles de temps fictif B');
+    emp.joiner = await employee(b, 'Mensuel arrivé le 15 fictif B', { hired_on: '2026-04-15' });
+    emp.monthlyAtt = await employee(b, 'Mensuel pointé fictif B');
+    emp.hourlyBig = await employee(b, 'Horaire 200 h fictif B');
     await terms(rh, emp.day!, '2026-01-01', 'jour', 20000, 'attendance');
     await terms(rh, emp.hourly!, '2026-01-01', 'heure', 2500, 'timesheets');
     await terms(rh, emp.hourlyAtt!, '2026-01-01', 'heure', 2500, 'attendance');
     await terms(rh, emp.noCnss!, '2026-01-01', 'mois', 500000, 'manual');
     await terms(rh, emp.switched!, '2026-01-01', 'jour', 20000, 'attendance');
+    await terms(rh, emp.dayTs!, '2026-01-01', 'jour', 20000, 'timesheets');
+    await terms(rh, emp.joiner!, '2026-04-01', 'mois', 500000, 'manual');
+    await terms(rh, emp.monthlyAtt!, '2026-01-01', 'mois', 500000, 'attendance');
+    await terms(rh, emp.hourlyBig!, '2026-01-01', 'heure', 2500, 'timesheets');
     for (const e of Object.values(emp)) await facts(rh, e, '2026-01-01', 0);
-    await sheet(b, siteB, '2026-04-01', [{ emp: emp.day!, state: 'present', ot: 90 }, { emp: emp.switched!, state: 'present' }]);
-    await sheet(b, siteB, '2026-04-02', [{ emp: emp.day!, state: 'demi' }]);
+    // People left out who worked anyway (the BTP case): no pay terms but on a validated roll call; made inactive but
+    // with validated timesheet lines; and one whose only day was reversed (nothing to flag).
+    emp.noTermsWorker = await employee(b, 'Ouvrier sans conditions fictif B');
+    emp.inactiveTs = await employee(b, 'Inactif avec heures fictif B', { active: false });
+    emp.reversedOnly = await employee(b, 'Jour annulé fictif B');
+    await sheet(b, siteB, '2026-04-01', [{ emp: emp.day!, state: 'present', ot: 90 }, { emp: emp.switched!, state: 'present' },
+      { emp: emp.noTermsWorker!, state: 'present' }, { emp: emp.monthlyAtt!, state: 'absent' }]);
+    const s2 = await sheet(b, siteB, '2026-04-02', [{ emp: emp.day!, state: 'demi' }, { emp: emp.reversedOnly!, state: 'present' },
+      { emp: emp.monthlyAtt!, state: 'present', ot: 60 }]);
+    await admin(`INSERT INTO attendance_days (company_id, sheet_id, project_id, work_date, employee_id, state, entry, reverses_day_id, reason, created_by)
+                 VALUES ($1, $2, $3, '2026-04-02', $4, 'present', 'reversal', $5, 'Pas venu', $6)`,
+      [b.companyId, s2.sheet, siteB, emp.reversedOnly, s2.days[1], b.userIds.owner]);
     draftSheet = (await sheet(b, siteB, '2026-04-03', [{ emp: emp.day!, state: 'present' }, { emp: emp.switched!, state: 'present' }], 'signe')).sheet;
     await timesheet(b, siteB, emp.hourly!, '2026-04-01', 300);
     await timesheet(b, siteB, emp.hourly!, '2026-04-01', 240);
     await timesheet(b, siteB, emp.hourly!, '2026-04-02', 480);
     await timesheet(b, siteB, emp.hourly!, '2026-04-03', 120, false);
+    await timesheet(b, siteB, emp.dayTs!, '2026-04-01', 30);
+    await timesheet(b, siteB, emp.inactiveTs!, '2026-04-02', 240);
+    // 200 h on 10 days, no overtime typed (191 h a month).
+    for (let d = 1; d <= 10; d++) await timesheet(b, siteB, emp.hourlyBig!, `2026-04-${String(d).padStart(2, '0')}`, 1200);
     r4 = await open(rh, 2026, 4);
+  });
+
+  it('refuses at fill what the person\'s source or pay basis would ignore', async () => {
+    const rh = as(b, 'rh');
+    const bad: [string, Json][] = [
+      [emp.day!, { full_days: 3 }], [emp.day!, { days_declared: 3 }], [emp.day!, { absence_days: 1 }],
+      [emp.day!, { overtime_minutes: { day: 10 } }], [emp.dayTs!, { full_days: 1 }], [emp.hourly!, { worked_minutes: 600 }],
+      [emp.noCnss!, { full_days: 2 }], [emp.noCnss!, { worked_minutes: 600 }], [emp.noTermsWorker!, { full_days: 1 }],
+      [emp.noTermsWorker!, { advances: [{ ref: 'a', amount_centimes: 100 }] }],
+    ];
+    for (const [e, typed] of bad) await expect(fill(rh, r4, e, typed), JSON.stringify(typed)).rejects.toThrow('payroll_input_invalid');
+    await fill(rh, r4, emp.noCnss!, { days_declared: 20 });
+    await fill(rh, r4, emp.noCnss!, {});
   });
 
   it('reads each person from their single source and lists what blocks the check', async () => {
     const rh = as(b, 'rh');
     await fill(rh, r4, emp.day!, { overtime_minutes: { night: 30 } });
     await fill(rh, r4, emp.switched!, { time_source_override: 'manual', override_reason: 'Fiche du 3 avril perdue', full_days: 2 });
-    await compute(rh, r4);
+    await fill(rh, r4, emp.hourlyBig!, { paid_leave_days: 1.5 });
+    expect(await compute(rh, r4)).toMatchObject({ blocking: 6 });
     const r = await get(rh, r4);
     const day = person(r, emp.day!);
     // 1 full + 1 half on validated sheets; the signed (not validated) sheet does not count but blocks.
@@ -429,23 +484,48 @@ describe('time sources and warnings (company B, April 2026)', () => {
     expect(hourly.source.time).toMatchObject({ kind: 'timesheets', rows: 3, minutes: 1020, days: 2 });
     expect(hourly.warnings).toContainEqual({ code: 'timesheet_unvalidated', blocking: true });
     expect(person(r, emp.hourlyAtt!).warnings).toContainEqual({ code: 'time_source_unsupported', blocking: true });
+    // A day worker on timesheets is never paid a day per line: blocking, typed for the run instead.
+    const dayTs = person(r, emp.dayTs!);
+    expect(dayTs.warnings).toContainEqual({ code: 'time_source_unsupported', blocking: true });
+    expect(dayTs.inputs.full_days).toBeUndefined();
+    expect(dayTs.totals.gross_centimes).toBe(0);
     expect(person(r, emp.noCnss!).warnings).toContainEqual({ code: 'no_cnss_number', blocking: true });
+    // Monthly staff joining on the 15th would get a whole month: blocking until RH types it and acknowledges.
+    expect(person(r, emp.joiner!).warnings).toContainEqual({ code: 'entered_in_month', blocking: true });
+    // Monthly staff on Pointage: absences are not read, but they are counted for RH.
+    expect(person(r, emp.monthlyAtt!).warnings).toEqual([{ code: 'attendance_absences', blocking: false, detail: 1 }]);
+    expect(person(r, emp.monthlyAtt!).inputs.overtime_minutes).toEqual({ day: 60 });
+    // 200 h validated, no overtime typed: a hint; the paid days follow the half-day rule (1,5 rounds up by default).
+    const big = person(r, emp.hourlyBig!);
+    expect(big.warnings).toEqual([{ code: 'overtime_not_typed', blocking: false, detail: 540 }]);
+    expect(big.inputs).toMatchObject({ worked_minutes: 12000, days_declared: 12 });
     const sw = person(r, emp.switched!);
     expect(sw.source.time).toEqual({ kind: 'manual' });
     expect(sw.inputs).toMatchObject({ full_days: 2, half_days: 0 });
     expect(sw.warnings).toContainEqual({ code: 'time_source_overridden', blocking: false, detail: 'attendance' });
     expect(sw.warnings.some((w: Json) => w.blocking)).toBe(false);
-    expect(r.warnings).toContainEqual({ code: 'people_blocked', blocking: true, detail: 4 });
+    // People left out who worked: flagged, never dropped silently; a reversed day is no work.
+    expect(person(r, emp.noTermsWorker!)).toMatchObject({ excluded_reason: 'no_pay_terms',
+      warnings: [{ code: 'excluded_has_time', blocking: true, detail: { attendance_days: 1, timesheet_lines: 0 } }] });
+    expect(person(r, emp.inactiveTs!)).toMatchObject({ excluded_reason: 'inactive',
+      warnings: [{ code: 'excluded_has_time', blocking: true, detail: { attendance_days: 0, timesheet_lines: 1 } }] });
+    expect(person(r, emp.reversedOnly!)).toMatchObject({ excluded_reason: 'no_pay_terms', warnings: [] });
+    expect(r.warnings).toEqual(expect.arrayContaining([
+      { code: 'people_blocked', blocking: true, detail: 6 }, { code: 'excluded_has_time', blocking: true, detail: 2 }]));
     await expect(check(as(b, 'owner'), r4)).rejects.toThrow('run_blocked');
   });
 
-  it('clears each block the way the plan says: validate, acknowledge, switch to manual', async () => {
+  it('clears each block the way the plan says: validate, acknowledge, switch to manual, give terms', async () => {
     const rh = as(b, 'rh');
     await validateSheet(b, draftSheet);
     await admin(`UPDATE timesheet_lines SET status = 'validated', validated_by = $2, validated_at = now() WHERE company_id = $1 AND status = 'draft'`,
       [b.companyId, b.userIds.owner]);
     await fill(rh, r4, emp.noCnss!, { cnss_missing_ack: true });
     await fill(rh, r4, emp.hourlyAtt!, { time_source_override: 'manual', override_reason: 'Pas de minutes au pointage', worked_minutes: 6000 });
+    await fill(rh, r4, emp.dayTs!, { time_source_override: 'manual', override_reason: 'Une demi-heure saisie, pas un jour', full_days: 0, half_days: 1 });
+    await fill(rh, r4, emp.joiner!, { absence_days: 12, partial_month_ack: true });
+    await fill(rh, r4, emp.inactiveTs!, { excluded_time_ack: true });
+    await terms(rh, emp.noTermsWorker!, '2026-04-01', 'jour', 18000, 'attendance');
     await fill(rh, r4, emp.day!, { overtime_minutes: { night: 200 } });
     await compute(rh, r4);
     let r = await get(rh, r4);
@@ -456,6 +536,10 @@ describe('time sources and warnings (company B, April 2026)', () => {
     expect(person(r, emp.day!).inputs).toMatchObject({ full_days: 2, half_days: 1 });
     expect(person(r, emp.hourly!).inputs).toMatchObject({ worked_minutes: 1140, days_declared: 3 });
     expect(person(r, emp.noCnss!).warnings).toEqual([{ code: 'no_cnss_number', blocking: false }]);
+    expect(person(r, emp.dayTs!).inputs).toMatchObject({ full_days: 0, half_days: 1 });
+    expect(person(r, emp.joiner!).warnings).toEqual([{ code: 'entered_in_month', blocking: false }]);
+    expect(person(r, emp.noTermsWorker!)).toMatchObject({ excluded_reason: null, inputs: { full_days: 1, half_days: 0 } });
+    expect(person(r, emp.inactiveTs!).warnings).toEqual([{ code: 'excluded_has_time', blocking: false, detail: { attendance_days: 0, timesheet_lines: 1 } }]);
     expect(r.warnings).toEqual([]);
     await check(as(b, 'owner'), r4);
   });
@@ -468,6 +552,29 @@ describe('time sources and warnings (company B, April 2026)', () => {
       expect(await get(rh, r)).toMatchObject({ status: 'brouillon', computed_at: null, warnings: [{ code: 'not_computed', blocking: true }] });
       await expect(check(as(b, 'owner'), r)).rejects.toThrow('stale');
     }
+  });
+});
+
+describe('cancelling a draft', () => {
+  const CANCEL = 'SELECT app.payroll_run_cancel_once($1, $2)::text AS id';
+  it('a draft opened by mistake is cancelled (audited) and frees the month; a checked run is not', async () => {
+    const rh = as(a, 'rh');
+    const r = await open(rh, 2026, 8);
+    for (const role of ['admin', 'finance'] as const) await expect(q(as(a, role), CANCEL, [randomUUID(), r]), role).rejects.toThrow('forbidden_role');
+    const event = randomUUID();
+    expect((await one<{ id: string }>(rh, CANCEL, [event, r])).id).toBe(r);
+    expect((await one<{ id: string }>(rh, CANCEL, [event, r])).id).toBe(r);
+    expect(await status(r)).toEqual({ status: 'annule', stale_reason: null });
+    await expect(q(rh, CANCEL, [randomUUID(), r])).rejects.toThrow('already_decided');
+    await expect(compute(rh, r)).rejects.toThrow('immutable_row');
+    await expect(fill(rh, r, gold.get('G1')!, {})).rejects.toThrow('immutable_row');
+    const again = await open(rh, 2026, 8);
+    expect(again).not.toBe(r);
+    expect(await admin(`SELECT action, old_row ->> 'status' AS was, new_row ->> 'status' AS now FROM audit_log
+                         WHERE table_name = 'pay_runs' AND row_id = $1 AND action = 'update'`, [r]))
+      .toEqual([{ action: 'update', was: 'brouillon', now: 'annule' }]);
+    // The golden run is checked: only a draft can be cancelled.
+    await expect(q(rh, CANCEL, [randomUUID(), run])).rejects.toThrow('already_decided');
   });
 });
 

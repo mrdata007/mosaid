@@ -263,6 +263,7 @@ export const PLAN_WRITE_OPS: readonly string[] = [
   'payroll.pay_facts_set',
   'payroll.pay_terms_set',
   'payroll.rib_set',
+  'payroll.run_cancel',
   'payroll.run_check',
   'payroll.run_compute',
   'payroll.run_fill',

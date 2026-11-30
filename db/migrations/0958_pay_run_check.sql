@@ -55,6 +55,9 @@ BEGIN
        OR (b -> 'source') #- '{profile,refs}' IS DISTINCT FROM pe.source #- '{profile,refs}' THEN
       RETURN false;
     END IF;
+    IF pe.excluded_reason IS NOT NULL AND (b -> 'warnings') IS DISTINCT FROM pe.warnings THEN
+      RETURN false;
+    END IF;
     IF pe.excluded_reason IS NULL THEN
       IF (b -> 'inputs') IS DISTINCT FROM pe.inputs OR (b -> 'warnings') || (pe.result -> 'warnings') IS DISTINCT FROM pe.warnings THEN
         RETURN false;
@@ -70,8 +73,9 @@ BEGIN
 END $$;
 
 -- Run-level warnings, live: not_computed / stale (blocking), rate_unverified (blocking: a legal row the run used
--- has no accountant signature, 0260 verified_at or 0951 signoff; detail = the codes), and the people with a
--- blocking warning (people_blocked, detail = how many).
+-- has no accountant signature, 0260 verified_at or 0951 signoff; detail = the codes), the paid people with a
+-- blocking warning (people_blocked, detail = how many), and the people left out who worked this month without an
+-- acknowledgement (excluded_has_time, detail = how many).
 CREATE FUNCTION app._payroll_run_warnings(p_run uuid, p_fresh boolean) RETURNS jsonb
   LANGUAGE plpgsql STABLE
   SET search_path = app, public, pg_temp
@@ -110,6 +114,12 @@ BEGIN
      AND EXISTS (SELECT 1 FROM jsonb_array_elements(pe.warnings) w WHERE (w ->> 'blocking')::boolean);
   IF v_people > 0 THEN
     v := v || jsonb_build_array(jsonb_build_object('code', 'people_blocked', 'blocking', true, 'detail', v_people));
+  END IF;
+  SELECT count(*) INTO v_people FROM public.pay_run_employees pe
+   WHERE pe.company_id = c AND pe.run_id = p_run AND pe.excluded_reason IS NOT NULL
+     AND EXISTS (SELECT 1 FROM jsonb_array_elements(pe.warnings) w WHERE (w ->> 'blocking')::boolean);
+  IF v_people > 0 THEN
+    v := v || jsonb_build_array(jsonb_build_object('code', 'excluded_has_time', 'blocking', true, 'detail', v_people));
   END IF;
   RETURN v;
 END $$;

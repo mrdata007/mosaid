@@ -1241,6 +1241,7 @@ const BODIES: Record<string, () => Promise<object>> = {
   'payroll.run_fill': async () => ({ clientEventId: randomUUID(), runId: randomUUID(), employeeId: prod.e1, typed: {} }),
   'payroll.run_compute': async () => ({ runId: randomUUID() }),
   'payroll.run_check': async () => ({ clientEventId: randomUUID(), runId: randomUUID() }),
+  'payroll.run_cancel': async () => ({ clientEventId: randomUUID(), runId: randomUUID() }),
   // sage-task-3
   'bank_statements.accountant': async () => ({ clientEventId: randomUUID(), lineId: randomUUID(), flag: true }),
   'bank_statements.window': async () => ({ clientEventId: randomUUID(), days: 7 }),

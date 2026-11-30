@@ -50,7 +50,8 @@ CREATE TABLE public.pay_runs (
   CHECK ((stale_at IS NULL) = (stale_reason IS NULL)),
   CHECK ((computed_at IS NULL) = (computed_by IS NULL) AND (computed_at IS NULL) = (params_snapshot IS NULL)),
   CHECK ((checked_at IS NULL) = (checked_by IS NULL)),
-  CHECK (status = 'brouillon' OR (checked_at IS NOT NULL AND computed_at IS NOT NULL AND stale_at IS NULL)),
+  -- Checked, posted or reversed runs carry their check; a draft cancelled by mistake (brouillon -> annule) never had one.
+  CHECK (status IN ('brouillon', 'annule') OR (checked_at IS NOT NULL AND computed_at IS NOT NULL AND stale_at IS NULL)),
   CHECK (status <> 'brouillon' OR (checked_at IS NULL AND NOT self_checked)),
   FOREIGN KEY (company_id, prepared_by) REFERENCES public.memberships (company_id, user_id),
   FOREIGN KEY (company_id, computed_by) REFERENCES public.memberships (company_id, user_id),
@@ -123,9 +124,11 @@ REVOKE ALL ON public.pay_run_employees FROM PUBLIC, app_user;
 -- ---------------------------------------------------------------------------------------------
 -- 3. Guards (every role, app_owner and the migration login included; error immutable_row)
 -- ---------------------------------------------------------------------------------------------
--- pay_runs: never deleted; identity never changes; allowed moves brouillon <-> verifie (C4), verifie -> valide and
--- valide -> annule (C6). A checked run keeps the snapshot that was checked: while verifie nothing of the compute
--- or the check changes (it can only go back to brouillon). valide is frozen except its move to annule; annule for good.
+-- pay_runs: never deleted; identity never changes; allowed moves brouillon <-> verifie and brouillon -> annule (a draft
+-- opened by mistake, C4), verifie -> valide and valide -> annule (C6). A checked run keeps the snapshot that was
+-- checked: while verifie nothing changes (it can only go back to brouillon), and the move to valide carries the
+-- checked snapshot, compute, check and stale columns unchanged. A draft is cancelled as it is. valide is frozen
+-- except its move to annule; annule for good.
 CREATE FUNCTION app.tg_pay_runs_guard() RETURNS trigger
   LANGUAGE plpgsql
   SET search_path = app, public, pg_temp
@@ -136,11 +139,18 @@ BEGIN
   END IF;
   IF (OLD.id, OLD.company_id, OLD.year, OLD.month, OLD.kind, OLD.prepared_by, OLD.client_event_id, OLD.created_at)
      IS DISTINCT FROM (NEW.id, NEW.company_id, NEW.year, NEW.month, NEW.kind, NEW.prepared_by, NEW.client_event_id, NEW.created_at)
-     OR (OLD.status, NEW.status) NOT IN (('brouillon', 'brouillon'), ('brouillon', 'verifie'), ('verifie', 'brouillon'),
-                                         ('verifie', 'verifie'), ('verifie', 'valide'), ('valide', 'annule'))
+     OR (OLD.status, NEW.status) NOT IN (('brouillon', 'brouillon'), ('brouillon', 'verifie'), ('brouillon', 'annule'),
+                                         ('verifie', 'brouillon'), ('verifie', 'verifie'), ('verifie', 'valide'), ('valide', 'annule'))
      OR (OLD.status = 'verifie' AND NEW.status = 'verifie' AND to_jsonb(OLD) - 'updated_at' IS DISTINCT FROM to_jsonb(NEW) - 'updated_at')
      OR (NEW.status = 'verifie' AND (OLD.params_snapshot, OLD.computed_at, OLD.computed_by)
                                     IS DISTINCT FROM (NEW.params_snapshot, NEW.computed_at, NEW.computed_by))
+     OR (OLD.status = 'verifie' AND NEW.status = 'valide'
+         AND (OLD.params_snapshot, OLD.computed_at, OLD.computed_by, OLD.checked_at, OLD.checked_by, OLD.self_checked,
+              OLD.stale_at, OLD.stale_reason)
+             IS DISTINCT FROM (NEW.params_snapshot, NEW.computed_at, NEW.computed_by, NEW.checked_at, NEW.checked_by,
+              NEW.self_checked, NEW.stale_at, NEW.stale_reason))
+     OR (OLD.status = 'brouillon' AND NEW.status = 'annule'
+         AND (to_jsonb(OLD) - 'status' - 'updated_at') IS DISTINCT FROM (to_jsonb(NEW) - 'status' - 'updated_at'))
      OR (OLD.status = 'valide' AND (to_jsonb(OLD) - 'status' - 'updated_at') IS DISTINCT FROM (to_jsonb(NEW) - 'status' - 'updated_at')) THEN
     RAISE EXCEPTION 'immutable_row';
   END IF;

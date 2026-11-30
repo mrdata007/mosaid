@@ -221,6 +221,10 @@ export const PayRunTyped = z.strictObject({
   advances: z.array(z.strictObject({ ref: z.string().trim().min(1).max(60), amountCentimes: Centimes })).max(20).optional(),
   /** RH knows the person has no CNSS number yet and pays anyway (the warning stops blocking). */
   cnssMissingAck: z.boolean().optional(),
+  /** Someone left out of the run (no pay terms, inactive) worked this month and RH knows why (excluded_has_time). */
+  excludedTimeAck: z.boolean().optional(),
+  /** Monthly staff joining or leaving mid-month: RH typed the unpaid days (entered_in_month / left_in_month). */
+  partialMonthAck: z.boolean().optional(),
 }).refine((t) => (t.timeSourceOverride === undefined) === (t.overrideReason === undefined), { message: 'override_reason' });
 
 export const PayRunWarning = z.strictObject({
@@ -337,4 +341,12 @@ export const payrollRunCheck = defineOp({
   output: IdAnswer,
 });
 
-export const PAY_RUN_OPS = [payrollRunsList, payrollRunGet, payrollRunOpen, payrollRunFill, payrollRunCompute, payrollRunCheck] as const;
+/** A draft opened by mistake: brouillon -> annule (audited); the month can be opened again. */
+export const payrollRunCancel = defineOp({
+  name: 'payroll.run_cancel',
+  input: z.strictObject({ clientEventId: Id, runId: Id }),
+  output: IdAnswer,
+});
+
+export const PAY_RUN_OPS = [payrollRunsList, payrollRunGet, payrollRunOpen, payrollRunFill, payrollRunCompute, payrollRunCheck,
+  payrollRunCancel] as const;

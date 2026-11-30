@@ -9,6 +9,7 @@ import {
   payrollPayTermsSet,
   payrollRibSet,
   payrollRubricsList,
+  payrollRunCancel,
   payrollRunCheck,
   payrollRunCompute,
   payrollRunFill,
@@ -251,6 +252,12 @@ export const PAYROLL_ENTRIES = [
   registerOp(payrollRunCheck, {
     guard: { permission: 'payroll.check' },
     sql: 'SELECT app.payroll_run_check_once($1, $2)::text AS id',
+    params: (i) => [i.clientEventId, i.runId],
+    map: idOf,
+  }),
+  registerOp(payrollRunCancel, {
+    guard: prepare,
+    sql: 'SELECT app.payroll_run_cancel_once($1, $2)::text AS id',
     params: (i) => [i.clientEventId, i.runId],
     map: idOf,
   }),
