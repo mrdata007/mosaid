@@ -4,6 +4,9 @@ import { randomUUID } from 'node:crypto';
 import { setTimeout as delay } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 
+const args = process.argv.slice(2);
+if (args.some((arg) => arg !== '--verify-issues')) throw new Error('Usage: npm run test:release-load [-- --verify-issues]');
+
 const name = 'mosaid-release-load-' + randomUUID();
 const api = fileURLToPath(new URL('../', import.meta.url));
 const docker = (...args) => execFileSync('docker', args, { encoding: 'utf8' }).trim();
@@ -21,7 +24,7 @@ try {
   if (!match) throw new Error('Expected a single loopback PostgreSQL port');
   const result = spawnSync(process.execPath, ['node_modules/tsx/dist/cli.mjs', 'tools/release-load.ts',
     '--db-url', 'postgres://postgres:postgres@127.0.0.1:' + match[1] + '/mosaid_load',
-    '--users', '10', '--duration-sec', '600', '--report', '../docs/launch/load-test-report.md'],
+    '--users', '10', '--duration-sec', '600', '--report', '../docs/launch/load-test-report.md', ...args],
     { cwd: api, stdio: 'inherit' });
   if (result.error) throw result.error;
   process.exitCode = result.status ?? 1;

@@ -45,6 +45,7 @@ interface CliOptions {
   reportPath: string | null;
   skipSeed: boolean;
   skipExplain: boolean;
+  verifyIssues: boolean;
 }
 
 function getArg(argv: readonly string[], name: string): string | undefined {
@@ -133,6 +134,7 @@ function parseCli(argv: readonly string[]): CliOptions {
     reportPath: getArg(argv, 'report') ?? null,
     skipSeed: argv.includes('--skip-seed'),
     skipExplain: argv.includes('--skip-explain'),
+    verifyIssues: argv.includes('--verify-issues'),
   };
 }
 
@@ -1785,16 +1787,36 @@ async function runExplainForWorstOps(
 
 const fmtMs = (n: number): string => n.toFixed(1);
 
-// #129 has four latency targets. #130 requires an observed, error-free call to every affected inventory read.
-const latencyTargets = ['flow:sign_in', 'flow:invoice_create_and_post', 'flow:accueil_dashboard', 'orders.aggregate'];
-const inventoryReads = ['stock.items', 'items.list', 'stock.on_hand'];
+type LoadTarget = { name: string; p95Ms?: number; exclusive?: boolean };
 
-function releaseChecks(ops: OpSummary[], flows: OpSummary[]) {
-  return [...latencyTargets, ...inventoryReads].map((name) => {
-    const result = [...ops, ...flows].find((row) => row.op === name);
-    const timed = latencyTargets.includes(name);
-    return { name, timed, result, passed: !!result && result.count > 0 && result.errors === 0 && (!timed || result.p95Ms <= 3000) };
+const releaseTargets: LoadTarget[] = [
+  ...['flow:sign_in', 'flow:invoice_create_and_post', 'flow:accueil_dashboard', 'orders.aggregate'].map((name) => ({ name, p95Ms: 3000 })),
+  ...['stock.items', 'items.list', 'stock.on_hand'].map((name) => ({ name })),
+];
+
+// The profiling table in #129 also sets limits for the individual calls inside sign-in and Accueil.
+const issue129Targets: LoadTarget[] = [
+  ...['auth.login', 'invoices.aggregate', 'stock.reorder'].map((name) => ({ name, p95Ms: 3000 })),
+  ...['me.permissions', 'me.company'].map((name) => ({ name, p95Ms: 200, exclusive: true })),
+];
+
+function checkTargets(targets: LoadTarget[], observed: OpSummary[]) {
+  return targets.map(({ name, p95Ms, exclusive }) => {
+    const result = observed.find((row) => row.op === name);
+    const passed = !!result && result.count > 0 && result.errors === 0 &&
+      (p95Ms === undefined || (exclusive ? result.p95Ms < p95Ms : result.p95Ms <= p95Ms));
+    const required = p95Ms === undefined ? 'zero errors' : `${exclusive ? '<' : '≤'} ${p95Ms.toLocaleString('en-US')} ms, zero errors`;
+    return { name, result, passed, required };
   });
+}
+
+function scenarioTable(checks: ReturnType<typeof checkTargets>): string[] {
+  return [
+    '| Scenario | Calls | Errors | p95 (ms) | Required | Result |',
+    '| --- | ---: | ---: | ---: | --- | --- |',
+    ...checks.map(({ name, result, passed, required }) =>
+      `| \`${name}\` | ${result?.count ?? 0} | ${result?.errors ?? '—'} | ${result ? fmtMs(result.p95Ms) : '—'} | ${required} | ${passed ? 'PASS' : 'FAIL'} |`),
+  ];
 }
 
 function buildMarkdownReport(args: {
@@ -1810,6 +1832,8 @@ function buildMarkdownReport(args: {
   totalOps: number;
   totalErrors: number;
   revision: string;
+  release: ReturnType<typeof checkTargets>;
+  issue129: ReturnType<typeof checkTargets>;
   postgres: string;
   fsync: string;
 }): string {
@@ -1826,6 +1850,8 @@ function buildMarkdownReport(args: {
     totalOps,
     totalErrors,
     revision,
+    release,
+    issue129,
     postgres,
     fsync,
   } = args;
@@ -1843,14 +1869,16 @@ function buildMarkdownReport(args: {
   lines.push('');
   lines.push('## Release Bar Targets (`<= 3,000 ms` p95)');
   lines.push('');
-  lines.push('| Scenario | Calls | Errors | p95 (ms) | Required | Result |');
-  lines.push('| --- | ---: | ---: | ---: | --- | --- |');
-  for (const { name, timed, result, passed } of releaseChecks(opSummaries, flowSummaries)) {
-    lines.push(`| \`${name}\` | ${result?.count ?? 0} | ${result?.errors ?? '—'} | ${result ? fmtMs(result.p95Ms) : '—'} | ${timed ? '≤ 3,000 ms, zero errors' : 'zero errors'} | ${passed ? 'PASS' : 'FAIL'} |`);
-  }
+  lines.push(...scenarioTable(release));
   const flowErrors = flowSummaries.reduce((sum, row) => sum + row.errors, 0);
   lines.push(`| All HTTP operations | ${totalOps} | ${totalErrors} | — | zero errors | ${totalErrors === 0 ? 'PASS' : 'FAIL'} |`);
   lines.push(`| Composite flow errors | — | ${flowErrors} | — | zero errors | ${flowErrors === 0 ? 'PASS' : 'FAIL'} |`);
+  lines.push('');
+  lines.push('## Additional operation targets from #129');
+  lines.push('');
+  lines.push('For a single exit code covering the release bar, every #129 operation target and all #130 inventory reads, run `npm run test:release-load -- --verify-issues`. Each required operation must be observed and error-free.');
+  lines.push('');
+  lines.push(...scenarioTable(issue129));
   lines.push('');
   lines.push('The original 10-user run recorded 94 errors in 3,788 operations. Sign-in p95 was 8,961.9 ms, invoice creation and posting 3,498.4 ms and orders.aggregate 11,720.0 ms. See #129 and #130 for the original profiles.');
   lines.push('');
@@ -2028,7 +2056,12 @@ async function main(): Promise<void> {
       explains = await runExplainForWorstOps(opts.dbUrl, ctx, top10Slowest, today, dateFrom12m);
     }
 
+    const observed = [...opSummaries, ...flowSummaries];
+    const release = checkTargets(releaseTargets, observed);
+    const issue129 = checkTargets(issue129Targets, observed);
     const report = buildMarkdownReport({
+      release,
+      issue129,
       opts,
       countsBefore: ctx.counts,
       countsAfter,
@@ -2053,8 +2086,12 @@ async function main(): Promise<void> {
       console.log(`[load] Report written to ${opts.reportPath}`);
     }
 
-    if (totalErrors || flowSummaries.some((row) => row.errors > 0) || releaseChecks(opSummaries, flowSummaries).some((check) => !check.passed)) {
+    if (totalErrors || flowSummaries.some((row) => row.errors > 0) || release.some((check) => !check.passed)) {
       console.error('[load] Release thresholds failed. See the scenario table in the report.');
+      process.exitCode = 1;
+    }
+    if (opts.verifyIssues && issue129.some((check) => !check.passed)) {
+      console.error('[load] #129 operation targets failed: ' + issue129.filter((check) => !check.passed).map((check) => check.name).join(', '));
       process.exitCode = 1;
     }
   } finally {
