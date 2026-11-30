@@ -140,10 +140,11 @@ and https://www.bkam.ma/content/download/498843/4962771/LC%2041-DOMC-2007.pdf
 - REPO — Standard LCN compulsory at clearing since 17-03-2008 (Le Matin 2008, read through a summary).
 - UNCONFIRMED — Length and structure of the LCN identifier (the text says series + code + key, no digit
   count). Store it as digits text, do not validate a length before real forms are seen.
-- UNCONFIRMED (practice, important) — The book belongs to the **drawee** (the one who pays: our company,
-  zones 12 and 13 pre-printed). When we pay a supplier with an LCN, who is written as drawer (zone 3)? In
-  law the drawer is the creditor (the supplier), who signs zone 14; we sign zones 10 / 17. v1 default:
-  zone 3 = the supplier, zone 4 = the supplier, both editable. To confirm with the accountant and one bank.
+- B3 decision for supplier payments — The supplier is the drawer (tireur). Print the supplier's name and
+  address in small type in zone 3. Zone 4 holds the beneficiary and defaults to the supplier. The drawer
+  details and beneficiary can be edited separately. Leave zone 14 blank for the supplier to sign by hand
+  and stamp if applicable. The client company is the drawee (tiré) and signs by hand in zone 10 for
+  acceptance and in zone 17 for the payment order to its bank (LC 41/DOMC/2007, art. 4).
 
 ### 2.3 Mandatory mentions and amount in words — Commerce Code (law 15-95)
 
@@ -292,6 +293,8 @@ Rules of drawing:
 - Arabic words: through `arabic.ts`, right-aligned, box mirrored (`dir: rtl`).
 - Date: `DD/MM/YYYY`. Place: the company's city by default.
 - Beneficiary: upper case as stored; too long -> shrink, then error `payee_too_long`.
+- On a supplier LCN, draw `drawer_name` and `drawer_address` in zone 3 using the layout's small type.
+  Keep zones 10, 14 and 17 clear of ink on the real form for the signatures described in §2.2.
 
 Where layouts come from:
 - **Global layouts** (no company) shipped by us, one per bank form we have measured ourselves. A layout
@@ -661,6 +664,9 @@ the client — better: **no client implementation at all**, the preview asks the
 - **No operator at all in the bottom 16 mm** of the form, for every shipped layout (loop over all layouts).
 - No image, no line, no rectangle in a real print; a test print has the frame and the word SPÉCIMEN.
 - The cheque number, any RIB of ours, and the signature never appear in a cheque / LCN PDF text.
+- Supplier LCN fixture with distinct supplier, beneficiary and client names: the supplier's name and
+  address print in zone 3 at the drawer font size, and the beneficiary prints in zone 4. Check the
+  rendered bounds after placement and calibration. No printed mark may enter zones 10, 14 or 17.
 - Words on two lines: a 110-character amount wraps at a word boundary; a 200-character one shrinks to
   7 pt then fails `words_too_long`; the filler reaches the end of the box.
 - Arabic words: right-aligned in the box, shaped (through `arabic.ts`), digits untouched.
@@ -752,7 +758,7 @@ each supported bank printed by a non-developer following only the screens.
 
 ### 9.2 For the accountant
 
-1. LCN given to a supplier: who is written as drawer (zone 3)? Does the supplier always sign zone 14?
+1. Resolved for B3. The supplier is the LCN drawer. See §2.2 for the signature zones.
 2. Law 69-21: with an LCN or a post-dated cheque, which day is the payment day for the declaration?
 3. Expense paid by cheque not yet cashed: bank at once (today) or through 51419?
 4. Cheques to non-suppliers (owner, taxes, CNSS, salaries): which account should hold them until booked —
@@ -766,7 +772,7 @@ each supported bank printed by a non-developer following only the screens.
 
 - Field coordinates of every bank form (none exist in any official text).
 - RIB key formula and field order (circular 8/G/92 not found).
-- LCN identifier length; LCN drawer practice.
+- LCN identifier length.
 - Article number for "words win over figures"; day counts for cheque prescription.
 - Pre-printed crossing / non-endorsable mention on business cheque books.
 - pdfkit `PrintScaling` support and how Chrome, Edge, Firefox, Android and iOS treat it.
