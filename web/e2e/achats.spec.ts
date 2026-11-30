@@ -213,3 +213,25 @@ test.describe('Fournisseurs, Produits, Analyse', () => {
     await expect(page.locator('.o-facet').getByText('Bons de commande').first()).toBeVisible();
   });
 });
+
+test('#121: Achats Analyse renders the selected month in Arabic', async ({ page }) => {
+  await page.clock.setFixedTime(new Date('2026-11-29T12:00:00Z'));
+  await mockApi(page, { permissions: BUYER });
+  await page.goto('/a/achats/analyse?lang=ar');
+
+  const html = page.locator('html');
+  await expect(html).toHaveAttribute('lang', 'ar');
+  await expect(html).toHaveAttribute('dir', 'rtl');
+  await expect(page.locator('canvas')).toBeVisible();
+  await expect(page.locator('.o-facet').getByText('أوامر الشراء', { exact: true })).toBeVisible();
+  await page.locator('.o-searchview__toggle').click();
+  await page.getByRole('menuitem', { name: 'تاريخ الطلبية', exact: true }).click();
+  const selectedMonth = page.locator('.o-search-panel__item--option[aria-checked="true"]');
+  await expect(selectedMonth).toBeVisible();
+  const displayed = (await selectedMonth.innerText()).trim();
+  expect(displayed).toMatch(/\S/);
+
+  const november = new Intl.DateTimeFormat('ar-MA', { month: 'long', timeZone: 'UTC' }).format(new Date('2026-11-15T12:00:00Z'));
+  test.fail(true, '#121: the date menu currently uses the French locale');
+  expect(displayed).toBe(november);
+});

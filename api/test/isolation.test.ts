@@ -25,8 +25,8 @@ describe.skipIf(!onPg)('isolation (PG 16)', () => {
     await t.db.close();
   });
 
-  for (const size of [1, 4]) {
-    it(`200 interleaved requests, pool size ${size}: each answer holds only its own company`, async () => {
+  describe.each([1, 4])('pool size %i', (size) => {
+    it('200 interleaved requests: each answer holds only its own company', async () => {
       const pool: DbPool = pgPool(t.url as string, size);
       const registry: Registry = new Map(REGISTRY);
       // Every company row the session can see (RLS decides), plus the context the statement saw.
@@ -67,5 +67,5 @@ describe.skipIf(!onPg)('isolation (PG 16)', () => {
         await pool.end();
       }
     });
-  }
+  });
 });

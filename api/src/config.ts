@@ -143,6 +143,8 @@ const EnvSchema = z.object({
   SUPPORT_PHONE: z.string().optional(),
   SUPPORT_WHATSAPP: z.string().optional(),
   SUPPORT_HOURS: z.string().optional(),
+  // Installable web app / PWA (0790): 'off' (default), 'on', 'kill' (soft rollback: clients unregister worker).
+  PWA_MODE: z.enum(['off', 'on', 'kill']).default('off'),
 });
 
 const LOOPBACK_HOSTS = new Set(['127.0.0.1', '::1', 'localhost']);
@@ -252,6 +254,8 @@ export interface Config {
   financeAgent?: 'off' | 'test' | 'on';
   /** Support contact details served by GET /v1/public/support; absent in tests -> default email only. */
   support?: SupportContact;
+  /** Installable web app / PWA (PWA_MODE); absent = off. */
+  pwaMode?: 'off' | 'on' | 'kill';
 }
 
 /** MCP settings from the environment (null = off). Pushes the names of bad variables onto `bad`. */
@@ -413,6 +417,7 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
       whatsapp: e.SUPPORT_WHATSAPP?.trim() || null,
       hours: e.SUPPORT_HOURS?.trim() || null,
     },
+    pwaMode: e.PWA_MODE,
     ...(mailUnsubscribeSecret !== undefined ? { mailUnsubscribeSecret } : {}),
   };
 }

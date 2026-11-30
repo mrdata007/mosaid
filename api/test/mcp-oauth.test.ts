@@ -1,6 +1,6 @@
 // MCP plan M1, the acceptance list of §5 "M1" (plus the protocol path, as MCP Inspector drives it):
 //   metadata + 401 challenge; /oauth/authorize refusals; codes (single use, 60 s, PKCE, client,
-//   redirect, replay); refresh (rotation, grace, replay kills); approval (web session cookie, fresh
+//   redirect, replay); refresh (rotation, a retry within 30 s = the same pair, replay kills the family); approval (web session cookie, fresh
 //   PIN, connectors.link, company switch, shop account, CSRF guard); tokens never cross routes;
 //   a connection dies at the next call after each of its seven causes; stepUp ops -> pin_required;
 //   READ ONLY transactions; audit row per call, no audit no answer; rate limits.
@@ -101,6 +101,26 @@ const grantLink = (roleId: string) =>
 const dropLink = (roleId: string) => t.asAdmin((q) => q(`DELETE FROM role_permissions WHERE role_id = $1 AND permission_code = 'connectors.link'`, [roleId]));
 
 const call = (token: string, name: string, args: Record<string, unknown> = {}) => modern(app, token, 'tools/call', { name, arguments: args });
+/** #157: the tokens a refresh token rotated into (by kind). */
+const childrenOf = async (refresh: string) => {
+  const rows = await t.asAdmin((q) =>
+    q<{ kind: string; n: number }>(
+      `SELECT c.kind, count(*)::int AS n FROM auth.connector_tokens c JOIN auth.connector_tokens p ON c.parent_id = p.id WHERE p.token_hash = $1 GROUP BY c.kind`,
+      [sha(refresh)],
+    ),
+  );
+  return { access: rows.find((r) => r.kind === 'access')?.n ?? 0, refresh: rows.find((r) => r.kind === 'refresh')?.n ?? 0 };
+};
+/** #157: live (unrevoked) tokens of the connection that owns `token`. */
+const liveTokens = async (token: string) =>
+  (
+    await t.asAdmin((q) =>
+      q<{ n: number }>(
+        `SELECT count(*)::int AS n FROM auth.connector_tokens x WHERE x.revoked_at IS NULL AND x.device_id = (SELECT y.device_id FROM auth.connector_tokens y WHERE y.token_hash = $1)`,
+        [sha(token)],
+      ),
+    )
+  )[0]!.n;
 
 let ownerBrowser: Browser;
 let ventesBrowser: Browser;
@@ -479,30 +499,88 @@ describe('codes and tokens', () => {
     expect(asJson.statusCode).toBe(400);
   });
 
-  it('refresh: rotation; a replay within 30 s gets a new pair (the first revoked); after 30 s it kills the connection', async () => {
+  // #157 (0904): this test used to pin the 0098 grace (a replay within 30 s got a SECOND pair and only
+  // the first pair was revoked), the very behaviour that let two token chains live in parallel. A retry
+  // within 30 s now answers the same pair (one chain); after 30 s it still kills the connection.
+  it('refresh: rotation; a retry within 30 s answers the SAME pair (one chain, nothing revoked); after 30 s it kills the connection', async () => {
     const l = await link(app, ownerBrowser, { pin: OWNER_PIN });
     const r1 = await form(app, '/oauth/token', { grant_type: 'refresh_token', refresh_token: l.refresh, client_id: l.clientId, resource: MCP.resource });
     expect(r1.status).toBe(200);
     const a1 = String(r1.body.access_token);
     expect(r1.body.refresh_token).not.toBe(l.refresh);
+    expect(r1.body.refresh_token).toMatch(/^mcp_rt_[A-Za-z0-9_-]{43}$/);
+    expect(a1).toMatch(/^mcp_at_[A-Za-z0-9_-]{43}$/);
     expect((await call(a1, 'mosaid_contexte')).status).toBe(200);
-    // Lost answer: the same refresh token again within the grace -> a new pair; the pair of r1 is revoked.
+    // Lost answer: the same refresh token again within the grace -> the same pair, still valid.
     const r2 = await form(app, '/oauth/token', { grant_type: 'refresh_token', refresh_token: l.refresh, client_id: l.clientId });
     expect(r2.status).toBe(200);
-    expect((await call(a1, 'mosaid_contexte')).status).toBe(401);
-    expect((await form(app, '/oauth/token', { grant_type: 'refresh_token', refresh_token: String(r1.body.refresh_token), client_id: l.clientId })).body.error).toBe('invalid_grant');
-    const a2 = String(r2.body.access_token);
-    expect((await call(a2, 'mosaid_contexte')).status).toBe(200);
+    expect([r2.body.access_token, r2.body.refresh_token]).toEqual([a1, r1.body.refresh_token]);
+    expect(Number(r2.body.expires_in)).toBeLessThanOrEqual(Number(r1.body.expires_in));
+    expect((await call(a1, 'mosaid_contexte')).status).toBe(200);
+    expect(await childrenOf(l.refresh)).toEqual({ access: 1, refresh: 1 });
     // Wrong client -> invalid_grant (nothing rotated).
-    expect((await form(app, '/oauth/token', { grant_type: 'refresh_token', refresh_token: String(r2.body.refresh_token), client_id: String((await registerClient(app)).body.client_id) })).body).toEqual({
+    expect((await form(app, '/oauth/token', { grant_type: 'refresh_token', refresh_token: String(r1.body.refresh_token), client_id: String((await registerClient(app)).body.client_id) })).body).toEqual({
       error: 'invalid_grant',
     });
     // After the grace: replay -> invalid_grant and the whole connection dies.
     await t.asAdmin((q) => q(`UPDATE auth.connector_tokens SET rotated_at = now() - interval '31 seconds' WHERE token_hash = $1`, [sha(l.refresh)]));
     const r3 = await form(app, '/oauth/token', { grant_type: 'refresh_token', refresh_token: l.refresh, client_id: l.clientId });
     expect(r3).toMatchObject({ status: 400, body: { error: 'invalid_grant' } });
+    expect((await call(a1, 'mosaid_contexte')).status).toBe(401);
+    expect((await form(app, '/oauth/token', { grant_type: 'refresh_token', refresh_token: String(r1.body.refresh_token), client_id: l.clientId })).body.error).toBe('invalid_grant');
+  });
+
+  it('#157: R0 -> R1 -> R2, then R0 again within 30 s -> invalid_grant and the whole family dies (no second chain)', async () => {
+    const l = await link(app, ownerBrowser, { pin: OWNER_PIN });
+    const refresh = (rt: string) => form(app, '/oauth/token', { grant_type: 'refresh_token', refresh_token: rt, client_id: l.clientId });
+    const r1 = await refresh(l.refresh);
+    expect(r1.status).toBe(200);
+    const r2 = await refresh(String(r1.body.refresh_token));
+    expect(r2.status).toBe(200);
+    const a2 = String(r2.body.access_token);
+    expect((await call(a2, 'mosaid_contexte')).status).toBe(200);
+    const r3 = await refresh(l.refresh);
+    expect(r3).toMatchObject({ status: 400, body: { error: 'invalid_grant' } });
     expect((await call(a2, 'mosaid_contexte')).status).toBe(401);
-    expect((await form(app, '/oauth/token', { grant_type: 'refresh_token', refresh_token: String(r2.body.refresh_token), client_id: l.clientId })).body.error).toBe('invalid_grant');
+    expect((await call(String(r1.body.access_token), 'mosaid_contexte')).status).toBe(401);
+    expect((await refresh(String(r2.body.refresh_token))).body.error).toBe('invalid_grant');
+    expect(await liveTokens(l.access)).toBe(0);
+    const dev = await t.asAdmin((q) =>
+      q<{ revoked: boolean }>(
+        `SELECT d.revoked_at IS NOT NULL AS revoked FROM enrolled_devices d JOIN auth.connector_tokens x ON x.device_id = d.id WHERE x.token_hash = $1`,
+        [sha(l.access)],
+      ),
+    );
+    expect(dev[0]?.revoked).toBe(true);
+  });
+
+  it('#157: two parallel refreshes with the same token -> one chain only (the same pair), and that chain goes on', async () => {
+    const l = await link(app, ownerBrowser, { pin: OWNER_PIN });
+    const refresh = (rt: string) => form(app, '/oauth/token', { grant_type: 'refresh_token', refresh_token: rt, client_id: l.clientId });
+    const both = await Promise.all([refresh(l.refresh), refresh(l.refresh)]);
+    const ok = both.filter((r) => r.status === 200);
+    expect(ok.length).toBeGreaterThanOrEqual(1);
+    for (const r of both.filter((x) => x.status !== 200)) expect(r.body.error).toBe('invalid_grant');
+    expect(new Set(ok.map((r) => `${String(r.body.access_token)} ${String(r.body.refresh_token)}`)).size).toBe(1);
+    expect(await childrenOf(l.refresh)).toEqual({ access: 1, refresh: 1 });
+    // Normal refresh still works on the one chain.
+    const next = await refresh(String(ok[0]!.body.refresh_token));
+    expect(next.status).toBe(200);
+    expect((await call(String(next.body.access_token), 'mosaid_contexte')).status).toBe(200);
+  });
+
+  it('#157: a second DISTINCT use of a rotated token within 30 s (other new hashes) is a replay: the family dies', async () => {
+    const l = await link(app, ownerBrowser, { pin: OWNER_PIN });
+    const r1 = await form(app, '/oauth/token', { grant_type: 'refresh_token', refresh_token: l.refresh, client_id: l.clientId });
+    expect(r1.status).toBe(200);
+    const hex = () => sha(randomUUID());
+    const rows = await t.asAdmin(async (q) => {
+      await q('SET LOCAL ROLE app_auth');
+      return q('SELECT * FROM auth.oauth_refresh($1, $2, NULL, $3, $4)', [sha(l.refresh), l.clientId, hex(), hex()]);
+    });
+    expect(rows).toEqual([]);
+    expect((await call(String(r1.body.access_token), 'mosaid_contexte')).status).toBe(401);
+    expect((await form(app, '/oauth/token', { grant_type: 'refresh_token', refresh_token: String(r1.body.refresh_token), client_id: l.clientId })).body.error).toBe('invalid_grant');
   });
 
   it('revoke (RFC 7009): an access token alone; a refresh token ends the connection; unknown -> 200', async () => {

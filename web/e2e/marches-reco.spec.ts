@@ -180,3 +180,31 @@ test.describe('M-MP-07 / 08 / 91 Recommandés pour vous', () => {
     await expect(page.getByRole('button', { name: 'Créer l’appel d’offres' })).toHaveCount(0);
   });
 });
+
+test('#122: Marchés search profile fields fit in a 375 px viewport', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await reco(page);
+  await page.goto('/a/marches/configuration');
+
+  const profile = page.getByRole('region', { name: 'Profil de recherche' });
+  await expect(page.locator('html')).toHaveAttribute('lang', 'fr');
+  await expect(profile.getByRole('checkbox', { name: 'Travaux' })).toBeChecked();
+  const grid = profile.locator('.o-mp-profile__grid');
+  await expect(grid).toBeVisible();
+  await settle(page);
+
+  const geometry = await grid.evaluate((el) => {
+    const bounds = [el, ...el.children].map((child) => child.getBoundingClientRect());
+    return {
+      viewportWidth: document.documentElement.clientWidth,
+      fields: el.children.length,
+      left: Math.min(...bounds.map((rect) => rect.left)),
+      right: Math.max(...bounds.map((rect) => rect.right)),
+      internalOverflow: el.scrollWidth - el.clientWidth,
+    };
+  });
+  await test.info().attach('grid bounds', { body: JSON.stringify(geometry), contentType: 'application/json' });
+  expect(geometry.viewportWidth).toBe(375);
+  expect(geometry.fields).toBeGreaterThan(0);
+  expect(Math.max(-geometry.left, geometry.right - geometry.viewportWidth, geometry.internalOverflow)).toBeLessThanOrEqual(1);
+});

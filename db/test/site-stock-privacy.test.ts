@@ -332,3 +332,33 @@ describe('explicit price rights win (Ali 2026-11-19)', () => {
     expect(ids.some((id) => aTransfers.includes(id))).toBe(false); // no stock_value.view
   });
 });
+
+describe('#150: stock-count reads show money only when app.can_see_stock_value()', () => {
+  it('site-scoped with stock_value.view: first_count_progress, stock_count_sheet and stock_count_lines_page carry no money; owner and a non-scoped stock_value.view user unchanged', async () => {
+    const countId = await val<string>(
+      C.as('owner'),
+      `SELECT app.stock_count_start_once($1, $2, NULL, NULL)::text AS v`, [uuid(), C.cat.warehouse]);
+    type Progress = { valueCentimes: number | null; damagedValueCentimes: number | null };
+    type Sheet = { lines: { valueCentimes: number | null }[] };
+    const progress = (who: UserCtx) => val<Progress>(who, 'SELECT app.first_count_progress() AS v');
+    const sheet = (who: UserCtx) => val<Sheet>(who, 'SELECT app.stock_count_sheet($1, true) AS v', [countId]);
+    const page = (who: UserCtx) => val<{ rows: { valueCentimes: number | null }[] }>(who, 'SELECT app.stock_count_lines_page($1, NULL, $2, 0, 50) AS v', [countId, 'all']);
+
+    expect(await val<boolean>(valuesChief, 'SELECT app.has_permission($1) AS v', ['stock_value.view'])).toBe(true);
+    const sp = await progress(valuesChief);
+    expect(sp.valueCentimes).toBeNull();
+    expect(sp.damagedValueCentimes).toBeNull();
+    expect((await sheet(valuesChief)).lines.every((l) => l.valueCentimes === null)).toBe(true);
+    expect((await page(valuesChief)).rows.every((l) => l.valueCentimes === null)).toBe(true);
+
+    for (const who of [C.as('owner'), memberOnly]) {
+      const p = await progress(who);
+      expect(p.valueCentimes).not.toBeNull();
+      expect(p.damagedValueCentimes).not.toBeNull();
+    }
+    const ownerValue = (await progress(C.as('owner'))).valueCentimes;
+    expect(ownerValue).toBeGreaterThan(0);
+    expect((await progress(memberOnly)).valueCentimes).toBe(ownerValue);
+    await t.asUser(C.as('owner'), (q) => q('SELECT app.stock_count_cancel($1)', [countId]));
+  });
+});

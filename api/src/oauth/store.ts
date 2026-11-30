@@ -1,9 +1,10 @@
 // Database calls of the authorization server and of the MCP endpoint. Every one runs as app_auth
 // (SET LOCAL ROLE app_auth) and calls only the auth.* functions of 0098; only hashes travel.
-// Token shapes: 'mcp_at_' / 'mcp_rt_' + 32 random bytes base64url. A phone / browser session token
+// Token shapes: 'mcp_at_' / 'mcp_rt_' + 32 bytes base64url (random at linking; an HMAC of the presented
+// refresh token at each refresh, see rotatedPair). A phone / browser session token
 // (43 characters, no prefix) never has this shape, and the reverse holds, so neither works on the
 // other's routes (dbSessions refuses anything but 43 characters).
-import { createHash, randomBytes } from 'node:crypto';
+import { createHash, createHmac, randomBytes } from 'node:crypto';
 import type { DbConn, DbPool } from '../db.js';
 import { inTransaction } from '../executor.js';
 import { sha256hex } from '../auth/session.js';
@@ -25,6 +26,19 @@ export const opaque = (): string => randomBytes(32).toString('base64url');
 export const newAccessToken = (): string => ACCESS_PREFIX + opaque();
 export const newRefreshToken = (): string => REFRESH_PREFIX + opaque();
 export const s256 = (verifier: string): string => createHash('sha256').update(verifier, 'ascii').digest('base64url');
+
+/**
+ * Issue #157 (0904): the pair a refresh token rotates into, derived from it with a server key (HMAC-SHA256,
+ * one label per token kind), so a retry of the same refresh token (lost answer, two parallel calls)
+ * presents the same two hashes and auth.oauth_refresh answers the pair already issued instead of minting
+ * a second chain. Same shapes as the random tokens (prefix + 43 base64url characters). Without the key
+ * nobody can compute the child of a stolen token: a late replay still reaches the database and kills the
+ * connection.
+ */
+export function rotatedPair(key: string, refreshToken: string): { access: string; refresh: string } {
+  const mac = (label: string) => createHmac('sha256', key).update(`mosaid/oauth-refresh-rotation/v1\0${label}\0${refreshToken}`, 'utf8').digest('base64url');
+  return { access: ACCESS_PREFIX + mac('access'), refresh: REFRESH_PREFIX + mac('refresh') };
+}
 
 export function authTx<T>(pool: DbPool, fn: (conn: DbConn) => Promise<T>): Promise<T> {
   return inTransaction(pool, async (conn) => {
@@ -110,9 +124,12 @@ export async function exchangeCode(
   return issuedFrom(rows[0], access, refresh, new Date());
 }
 
-export async function refreshTokens(pool: DbPool, x: { refreshToken: string; clientId: string; resource: string | null }): Promise<Issued | null> {
-  const access = newAccessToken();
-  const refresh = newRefreshToken();
+export async function refreshTokens(
+  pool: DbPool,
+  x: { refreshToken: string; clientId: string; resource: string | null },
+  rotationKey: string,
+): Promise<Issued | null> {
+  const { access, refresh } = rotatedPair(rotationKey, x.refreshToken);
   const rows = await authTx(pool, (c) =>
     c.query<{ scopes: string[]; access_expires_at: Date | string }>(
       'SELECT scopes, access_expires_at FROM auth.oauth_refresh($1, $2, $3, $4, $5)',

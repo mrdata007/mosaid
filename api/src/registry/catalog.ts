@@ -28,22 +28,30 @@ export const CATALOG_ENTRIES = [
     map: idOf,
   }),
   registerOp(itemsList, {
-    sql: `SELECT i.id::text AS id, i.code, i.name, i.photo_path, i.base_unit_id::text AS base_unit_id,
+    sql: `WITH usable AS MATERIALIZED (
+            SELECT l.item_id, sum(l.qty_base) AS qty
+              FROM public.stock_levels l
+             WHERE l.company_id = app.current_company_id()
+               AND (SELECT app.has_any_permission_or_worker(ARRAY['stock.view_movements', 'stock.post', 'stock.correct', 'catalog.edit', 'sales.view', 'sales.own', 'purchases.view', 'production.manage', 'production.confirm', 'sites.manage', 'site_requests.draft']))
+               AND l.location_id IN (SELECT loc.id FROM public.locations loc
+                                      WHERE loc.company_id = app.current_company_id() AND loc.kind <> 'damaged')
+             GROUP BY l.item_id
+          ), mode AS MATERIALIZED (SELECT app.company_prices_include_vat() AS incl)
+          SELECT i.id::text AS id, i.code, i.name, i.photo_path, i.base_unit_id::text AS base_unit_id,
                  i.category, i.item_type, c.cost_centimes,
                  i.min_qty_base::text AS min_qty_base, i.tracks_batches, i.active, i.invoice_policy,
                  CASE WHEN (SELECT app.has_any_permission_or_worker(ARRAY['stock.view_movements', 'stock.post', 'stock.correct', 'catalog.edit', 'sales.view', 'sales.own', 'purchases.view', 'production.manage', 'production.confirm', 'sites.manage', 'site_requests.draft']))
                         -- BTP-006: the usable stock, the scrap place (Rebut) left out
-                        THEN coalesce((SELECT sum(l.qty_base) FROM public.stock_levels l
-                                        JOIN public.locations loc ON loc.company_id = l.company_id AND loc.id = l.location_id
-                                        WHERE l.company_id = i.company_id AND l.item_id = i.id AND loc.kind <> 'damaged'), 0)::text END AS qty_base,
+                        THEN coalesce(usable.qty, 0)::text END AS qty_base,
                  -- 0061: sale price in the company's current mode, sale_prices.view (never the shop account's)
                  CASE WHEN (SELECT app.has_permission('sale_prices.view'))
-                        THEN (SELECT app.item_sale_price_now(sp.price_centimes, sp.vat_rate_bp, sp.price_includes_vat)
-                                FROM public.item_sale_prices sp WHERE sp.company_id = i.company_id AND sp.item_id = i.id) END AS sale_price,
+                        THEN CASE WHEN sp.price_includes_vat = mode.incl OR mode.incl IS NULL THEN sp.price_centimes
+                                  ELSE app.item_sale_price_now(sp.price_centimes, sp.vat_rate_bp, sp.price_includes_vat) END END AS sale_price,
                  CASE WHEN (SELECT app.has_permission('sale_prices.view'))
-                        THEN coalesce((SELECT sp.vat_rate_bp FROM public.item_sale_prices sp
-                               WHERE sp.company_id = i.company_id AND sp.item_id = i.id), v.rate_bp) END AS sale_rate
-            FROM public.items i
+                      THEN coalesce(sp.vat_rate_bp, v.rate_bp) END AS sale_rate
+            FROM public.items i CROSS JOIN mode
+            LEFT JOIN usable ON usable.item_id = i.id
+            LEFT JOIN public.item_sale_prices sp ON sp.company_id = i.company_id AND sp.item_id = i.id
             LEFT JOIN public.item_catalog_costs c ON c.company_id = i.company_id AND c.item_id = i.id
             LEFT JOIN public.item_default_sale_vat v ON v.company_id = i.company_id AND v.item_id = i.id
            WHERE i.company_id = app.current_company_id()

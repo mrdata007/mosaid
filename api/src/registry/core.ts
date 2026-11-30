@@ -40,10 +40,15 @@ export const CORE_ENTRIES = [
   registerOp(mePermissions, {
     // 0175 / 0420: construction pack codes (when pack is off) and plan-excluded codes are left out
     // so the web hides gated apps; the database's own permission checks are unchanged.
-    sql: `SELECT ARRAY(SELECT u.c FROM unnest(app.my_permissions()) WITH ORDINALITY AS u(c, n)
-                         WHERE (app.construction_pack_on() OR u.c <> ALL (app.construction_pack_codes()))
-                           AND u.c <> ALL (app.plan_excluded_codes())
-                         ORDER BY u.n) AS codes`,
+    sql: `WITH cfg AS MATERIALIZED (
+            SELECT app.construction_pack_on() AS pack_on,
+                   app.construction_pack_codes() AS pack_codes,
+                   app.plan_excluded_codes() AS plan_excluded
+          )
+          SELECT ARRAY(SELECT u.c FROM unnest(app.my_permissions()) WITH ORDINALITY AS u(c, n), cfg
+                        WHERE (cfg.pack_on OR u.c <> ALL (cfg.pack_codes))
+                          AND u.c <> ALL (cfg.plan_excluded)
+                        ORDER BY u.n) AS codes`,
     params: () => [],
     guard: 'member',
     map: (rows) => (rows[0]?.codes as string[] | undefined) ?? [],
