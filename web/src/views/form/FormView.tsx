@@ -184,9 +184,11 @@ function FormScreen({ def, rec, isNew }: { def: AnyForm; rec: unknown; isNew: bo
           throw e;
         }
       } else if (action.run && rec) {
-        await action.run(client, rec);
+        const result = await action.run(client, rec, session.transport);
         await refreshAfterWrite(queryClient, def.refresh);
-        toast.success(action.doneKey ? label(action.doneKey) : t('form.actionDone'));
+        const done = action.doneKeyFor?.(result);
+        if (done?.warning) toast.warning(label(done.key));
+        else toast.success(done ? label(done.key) : action.doneKey ? label(action.doneKey) : t('form.actionDone'));
       }
     } catch (e) {
       // someone decided the record first (409 already_decided): reload it and show it as it now is
