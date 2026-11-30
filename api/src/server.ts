@@ -446,7 +446,9 @@ export function buildServer(deps: ServerDeps): FastifyInstance {
   const mcp = config.mcp;
   if (mcp) {
     void app.register(async (scope) => {
-      registerOAuthRoutes(scope, { pool: deps.db, mcp, cimdFetch: deps.cimdFetch ?? httpCimdFetcher, ipMax: config.authIpMax });
+      // The rotation key is derived from PIN_PEPPER (a server secret, required at start) under its own label.
+      const rotationKey = createHmac('sha256', config.pinPepper).update('mosaid/oauth-refresh-rotation-key/v1').digest('base64url');
+      registerOAuthRoutes(scope, { pool: deps.db, mcp, cimdFetch: deps.cimdFetch ?? httpCimdFetcher, ipMax: config.authIpMax, rotationKey });
     });
     void app.register(async (scope) => {
       registerConsentRoutes(scope, { pool: deps.db, mcp, sessions, now, cookies, ipMax: config.authIpMax });

@@ -36,6 +36,8 @@ export interface OAuthDeps {
   mcp: McpConfig;
   cimdFetch: CimdFetcher;
   ipMax: number;
+  /** Server key of the refresh rotation (#157: a retried refresh token gets the same pair). Never logged. */
+  rotationKey: string;
 }
 
 const CIMD_CACHE_MS = 60 * 60 * 1000;
@@ -171,7 +173,7 @@ export function registerOAuthRoutes(app: FastifyInstance, deps: OAuthDeps): void
     if (b.grant_type === 'refresh_token') {
       const rt = b.refresh_token ?? '';
       if (!REFRESH_RE.test(rt)) return oauthError(reply, 400, 'invalid_grant');
-      const t = await refreshTokens(deps.pool, { refreshToken: rt, clientId, resource });
+      const t = await refreshTokens(deps.pool, { refreshToken: rt, clientId, resource }, deps.rotationKey);
       if (!t) return oauthError(reply, 400, 'invalid_grant');
       return tokenAnswer(reply, t);
     }
