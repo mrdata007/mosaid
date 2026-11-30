@@ -113,7 +113,10 @@ function parseRow(cells: FieldCells, lookups: EmployeeLookups, options: Employee
   const displayName = text(cells.displayName);
   if (displayName === null) return refuse({ code: 'required_missing', params: { field: L('displayName') } });
 
+  // Reject here: names and matricules become lookup keys capped by imports.refs_find (one bad row must not crash the chunk).
+  if (displayName.length > 80) return refuse({ code: 'invalid_input', params: { field: L('displayName'), length: displayName.length, max: 80 } });
   const matRaw = text(cells.matricule);
+  if (matRaw !== null && matRaw.length > 40) return refuse({ code: 'invalid_input', params: { field: L('matricule'), length: matRaw.length, max: 40 } });
   const matricule = matRaw === null ? null : matRaw.replace(/\s+/g, '').toUpperCase();
 
   let workerKind: Kind = options.workerKind ?? 'permanent';
