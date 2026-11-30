@@ -148,6 +148,12 @@ export function registerRecoveryRoutes(app: FastifyInstance, deps: RecoveryDeps)
     // No SMS provider: only an e-mail can start a recovery. Decided on the typed text alone, before any
     // lookup, so the answer is the same for every phone number (known or not).
     if (!channels.sms && !b.contact.includes('@')) return reply.code(409).send({ code: 'recovery_email_only' });
+    // #144: a shared shop/site device is nobody's own browser: no code is sent from it.
+    const sharedCookie = cookieValue(req, cookies.device);
+    if (sharedCookie) {
+      const shared = await authTx(pool, (c) => c.query('SELECT 1 FROM auth.shared_device($1)', [sha256hex(sharedCookie)]));
+      if (shared.length > 0) return reply.code(403).send({ code: 'shared_device' });
+    }
     const token = newToken();
     const code = String(randomInt(0, 1_000_000)).padStart(6, '0');
     const contact = normaliseContact(b.contact);
@@ -186,6 +192,12 @@ export function registerRecoveryRoutes(app: FastifyInstance, deps: RecoveryDeps)
     const secret = newToken();
     const old = cookieValue(req, cookies.device);
     const oldSession = cookieValue(req, cookies.session);
+    // #144: as /v1/web/password/login, a shared shop/site device never becomes (or is replaced by) a person's
+    // browser: refused before the code is used, the tablet and its sessions stay as they are.
+    if (old) {
+      const shared = await authTx(pool, (c) => c.query('SELECT 1 FROM auth.shared_device($1)', [sha256hex(old)]));
+      if (shared.length > 0) return reply.code(403).send({ code: 'shared_device' });
+    }
     const rows = await authTx(pool, async (c) => {
       const r = await c.query<{ device_id: string }>('SELECT device_id::text AS device_id FROM auth.finish_owner_recovery($1, $2, $3)', [
         sha256hex(token),

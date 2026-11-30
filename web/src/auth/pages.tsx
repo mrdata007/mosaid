@@ -20,13 +20,19 @@ export function LoginPage() {
   const [sheet, setSheet] = useState<AccessSheet | null>(null);
   const wrong = useRef(0);
 
-  if (sheet) return <SetupPage sheet={sheet} onRestart={() => { setSheet(null); setOtherAccount(false); }} />;
+  // #145: the previous person's name is dropped before the next one types anything; going back re-reads it.
+  const backToPin = () => {
+    setOtherAccount(false);
+    void s.refresh();
+  };
+
+  if (sheet) return <SetupPage sheet={sheet} onRestart={() => setSheet(null)} />;
   if (otherAccount) {
     return (
       <AuthCard title={t('noDevice.title')}>
         <p className="mo-auth__help">{t('login.otherAccountHelp')}</p>
-        <PasswordLoginForm onPrepare={setSheet} />
-        <button className="mo-auth__secondary" type="button" onClick={() => setOtherAccount(false)}>
+        <PasswordLoginForm onPrepare={setSheet} onDone={() => setOtherAccount(false)} />
+        <button className="mo-auth__secondary" type="button" onClick={backToPin}>
           {t('login.backToPin')}
         </button>
       </AuthCard>
@@ -65,7 +71,7 @@ export function LoginPage() {
           {t('pin.submit')}
         </button>
       </form>
-      <button className="mo-auth__secondary" type="button" onClick={() => setOtherAccount(true)}>
+      <button className="mo-auth__secondary" type="button" onClick={() => { s.forgetIdentity(); setOtherAccount(true); }}>
         {t('login.otherAccount')}
       </button>
       {s.isOwner === false ? (

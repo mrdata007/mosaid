@@ -39,9 +39,11 @@ export function RecoveryPage() {
     setError(
       err instanceof ApiFailure && err.code === 'recovery_unavailable'
         ? t('recover.unavailable')
-        : err instanceof ApiFailure && err.code === 'recovery_email_only'
-          ? t('recover.emailOnly')
-          : t(authErrorKey(err)),
+        : err instanceof ApiFailure && err.code === 'shared_device'
+          ? t('password.sharedDevice')
+          : err instanceof ApiFailure && err.code === 'recovery_email_only'
+            ? t('recover.emailOnly')
+            : t(authErrorKey(err)),
     );
 
   async function sendCode(e: FormEvent) {
