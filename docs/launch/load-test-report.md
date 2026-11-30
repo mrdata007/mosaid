@@ -544,4 +544,3 @@ Result  (cost=5068.97..5069.23 rows=1 width=69) (actual time=792.267..792.391 ro
   CTE documents
 ... (223 more plan lines omitted)
 ```
-
