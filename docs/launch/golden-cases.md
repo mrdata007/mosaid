@@ -14,13 +14,13 @@
 >
 > **Moroccan VAT 2026 allow-list (DGI Note Circulaire 737 / migrations `0650`–`0653`)**:
 > - Documents dated `>= 2026-01-01` allow `{20%, 10%, 0%}` only (`14%` and `7%` raise `vat_rate_retired`).
-> - Historical documents dated `< 2026-01-01` (with legacy rates enabled) retain `{20%, 14%, 10%, 7%, 0%}` (verified in **G01**).
+> - G01 enables the application’s legacy rates (7% / 14%) to check arithmetic on historical records. Its fixture date selects the historical code path. Actual rates during the 2024–2025 phase-in depended on the goods or services.
 
 ---
 
 ## Three balances to reconcile
 
-All figures below are in centimes. The Accountant OK column is available for sign-off on the 18 cases.
+All figures below are in centimes. The Accountant OK column is available for sign-off on the 21 cases. Fable checked G01–G18 to the centime. G19–G21 extend that worksheet.
 
 | Case | Arithmetic for the expected balance | Amount currently returned by the API |
 | --- | --- | --- |
@@ -32,7 +32,7 @@ All figures below are in centimes. The Accountant OK column is available for sig
 
 | Code | Domain | Scenario Summary | Key Expected Figure(s) (centimes / MAD) | API Test Status | Accountant OK |
 |------|--------|------------------|-----------------------------------------|-----------------|---------------|
-| **G01** | Multi-rate VAT | 5-rate historical invoice (20%, 14%, 10%, 7%, 0% Art. 92), HT mode (`2025-12-15`) | HT `129 350 c` (`1 293,50 DH`), VAT `12 070 c` (`120,70 DH`), TTC `141 420 c` (`1 414,20 DH`) | green | |
+| **G01** | Multi-rate VAT | 5-rate invoice with legacy-rate arithmetic (7% / 14%) alongside 20%, 10% and 0% Art. 92, HT mode (`2025-12-15`) | HT `129 350 c` (`1 293,50 DH`), VAT `12 070 c` (`120,70 DH`), TTC `141 420 c` (`1 414,20 DH`) | green | |
 | **G02** | Half-away-from-zero rounding | Exact `.xx5` ties (`1.5×333`, `2.5×111`, `1005×10%`), per-rate tie-break, odd bp discounts (`3.33%`, `1.25%`) | Part A: HT `4 011 c`, VAT `702 c`, TTC `4 713 c`; Part B: HT `3 098 c`, VAT `600 c`, TTC `3 698 c` | green | |
 | **G03** | Line discounts (GA-09) | Single-round line discounts (`4×4,20`, `2.5×3,33`, `1000×4,20` at `6%`), zero 2,00 DH drift | HT `397 162 c` (`3 971,62 DH`), VAT `79 432 c` (`794,32 DH`), TTC `476 594 c` (`4 765,94 DH`) | green | |
 | **G04** | Document-wide discount | Every-item `10%` price list rule across 20%, 10%, 0% VAT rates | HT `11 230 c` (`112,30 DH`), VAT `1 006 c` (`10,06 DH`), TTC `12 236 c` (`122,36 DH`) | green | |
@@ -46,18 +46,21 @@ All figures below are in centimes. The Accountant OK column is available for sig
 | **G12** | Cheque & LCN portfolio | `CHQ 150 000 c` + `LCN 255 000 c` → deposit slip `405 000 c` → CHQ cleared, LCN bounced (`impayé`) | `FA-1` `paid` (`0 c`), `FA-2` `not_paid` (`255 000 c`), Statement `255 000 c`, Settled VAT `25 000 c` | green | |
 | **G13** | Full-month VAT — DEBIT basis | March 2026 (`vatRegime: 'debit'`): paid + unpaid sales, CN, paid + unpaid bills, cash expense, draft | Ledger return: Collected `31 000 c`, Deductible `16 000 c`, Net VAT due `15 000 c` | green | |
 | **G14** | Full-month VAT — CASH basis | March 2026 (`vatRegime: 'encaissement'`): multi-rate partial payment, unpaid inv, portfolio vs cleared CHQ, partial & unpaid bills | Settled & Ledger: Collected `20 286 c` (`17 429` @ 20% + `2 857` @ 10%), Deductible `10 000 c`, Net due `10 286 c` | green | |
-| **G15** | Supplier RAS & cash cap (CGI 2026) | `EQUIPMENT_WORKS` 100% RAS (`20 000 c`), `LISTED_SERVICE` valid ARF 75% RAS (`75 000 c`), cash `600 000 c` over 5 000 DH cap | Net payments `100 000 c` & `525 000 c`; Cash VAT recovered `83 333 c`, lost `16 667 c` | green | |
+| **G15** | Supplier RAS & cash cap (CGI 2026) | `EQUIPMENT_WORKS` 100% RAS (`20 000 c`), `LISTED_SERVICE` valid ARF 75% RAS (`75 000 c`), cash `600 000 c` over 5 000 DH cap | Net payments `100 000 c` & `525 000 c`, DGI liability `95 000 c`; Cash VAT recovered `83 333 c`, lost `16 667 c` | green | |
 | **G16** | Customer RAS (CGI 2026) & Relevé | `1 200 000 c` TTC invoice (`EQUIPMENT_WORKS`), net `1 000 000 c` + RAS `200 000 c` | Open/Aging/Exposure `0 c`, VAT due `0 c`; Relevé closing `0 c` (`it.fails` `#95`) | green + `it.fails #95` | |
 | **G17** | BTP Décompte & Retenue de Garantie | Public works `M-G17`: D1 (`960 000 c` held) + D2 capped at `7%` (`1 476 000 c` period, `2 436 000 c` cum) + D1 release | Holdbacks open `2 436 000 → 1 476 000 c`; Dossier post-release outstanding `17 484 000 c` (`it.fails` `#103`) | green + `it.fails #103` | |
 | **G18** | Penny-stress multi-line invoices | 30-line HT invoice (`12×20%`, `12×10%`, `6×0%`) + 15-line TTC invoice (`15×0,03 @ 20%`) | HT: `15 282 / 2 531 / 17 813 c` (`+5 c` & `-6 c` shifts); TTC: `37 / 8 / 45 c` (`-7 c` shift) | green | |
+| **G19** | Supplier cash caps | Two bills paid the same day, then 12 days of cash payments in March and an April payment | February deductible/lost `83 333 / 16 667 c`, March `833 333 / 26 667 c`, April `10 000 / 0 c` | green | |
+| **G20** | Credit after payment, cash-basis VAT | January invoice paid in full, one of two units credited in February | Customer credit `60 000 c`, February statement `−60 000 c`, collected VAT January `20 000 c` and February `−10 000 c` | green | |
+| **G21** | Receivables by due date | Five invoices, one partial payment, June 30 and July 1 aging | June buckets `12 000 / 24 000 / 30 000 / 48 000 / 60 000 c`, total `174 000 c` on both dates | green | |
 
 ---
 
 ## Detailed Hand Calculations
 
-### G01 — Five-Rate Historical Invoice (20%, 14%, 10%, 7%, 0%) — HT Mode
+### G01 — Legacy-rate arithmetic (7% / 14%) on a five-rate HT invoice
 
-**Context**: HT company (`prices_include_vat = false`) with legacy rates enabled (`oldRates = true`) for a pre-2026 invoice dated `2025-12-15` (before Finance Law 2026 retirement of 14% and 7%). The 0% line carries Art. 92 CGI export exemption reference `EXP-2025-G01`.
+**Context**: HT company (`prices_include_vat = false`). The fixture enables the two legacy rates (`oldRates = true`) and uses `2025-12-15` to exercise the application’s historical five-rate arithmetic. The 0% line carries Art. 92 CGI export exemption reference `EXP-2025-G01`.
 
 **Line-by-line arithmetic**:
 
@@ -207,7 +210,7 @@ All figures below are in centimes. The Accountant OK column is available for sig
    - `FA-2`: `open = 88 000 - 33 333 = 54 667 c` (`partial`).
    - `P2`: `amountCentimes = 120 000 c`, `allocatedCentimes = 120 000 c`.
 5. **Reconciliation**:
-   - `receivables.aging`: `totalOpenCentimes = 54 667 c`, `unallocatedCentimes = 0 c`.
+   - At February 28, FA-1 (due March 7) is paid. FA-2 (due March 12) has **54 667 c** still to pay. The five buckets in order (not due, 1–30, 31–60, 61–90, over 90 days) are **[54 667, 0, 0, 0, 0] c**. Total open is **54 667 c** and unallocated is **0 c**.
    - `customers.statement` (`2026-02-01`..`2026-02-28`): running balances `120 000 → 208 000 → 174 667 → 54 667 c` (`closingCentimes = 54 667 c`).
 
 ---
@@ -275,7 +278,7 @@ All figures below are in centimes. The Accountant OK column is available for sig
 ### G11 — Opening Customer Invoice & Opening Supplier Bill (`kind = 'opening'`)
 
 **Context**: HT company, `2026-02`.
-1. Real posted invoice `FA-1` (`2026-02-05`): `100 000 HT / 20 000 VAT / 120 000 TTC`.
+1. Real posted invoice `FA-1` (`2026-02-05`, due `2026-03-07`): `100 000 HT / 20 000 VAT / 120 000 TTC`.
 2. Customer opening item (`customer_open_items.add`, `reference = 'OLD-FA-2025-001'`, `250 000 c`, `date = '2026-02-01'`, `dueDate = '2026-02-20'`):
    - `kind = 'opening'`, `vatCentimes = 0 c`, `ttcCentimes = 250 000 c`, `openCentimes = 250 000 c`, `displayNumber = null`, `openingRef = 'OLD-FA-2025-001'`.
 3. Supplier opening item (`supplier_open_items.add`, `reference = 'OLD-FF-2025-001'`, `supplierRef = 'FOURN-OLD-1'`, `180 000 c`, `date = '2026-02-01'`, `dueDate = '2026-02-25'`):
@@ -288,6 +291,8 @@ All figures below are in centimes. The Accountant OK column is available for sig
    - Customer transfer `100 000 c` (`2026-02-15`) allocated to `OLD-FA-2025-001` → `open = 150 000 c` (`partial`), `receivables.aging = 270 000 c`.
    - Supplier transfer `180 000 c` (`2026-02-16`) allocated to `OLD-FF-2025-001` → `open = 0 c` (`paid`), `payables.aging = 0 c`.
    - **`vat.summary(2026, 2).settled` stays `[]`** (0 VAT collected and 0 VAT deductible on opening settlements), while `openingSettled` separately reports `[{ side: 'collected', count: 1, totalCentimes: 100 000 }, { side: 'deductible', count: 1, totalCentimes: 180 000 }]` (migration `0781`).
+   - On February 15 the company owes the supplier 180 000 c, due February 25, so its five buckets are **[180 000, 0, 0, 0, 0] c**. After payment on February 16 the supplier drops out of the February 28 aging report.
+   - On February 28 the current invoice is due March 7, and the opening invoice is 8 days overdue. The receivable buckets are **[120 000, 150 000, 0, 0, 0] c**. Their sum is **270 000 c**.
    - `customers.statement`: `+250 000 (OLD-FA-2025-001) + 120 000 (FA-1) - 100 000 (payment) = 270 000 c`.
 
 ---
@@ -383,13 +388,14 @@ All figures below are in centimes. The Accountant OK column is available for sig
 2. **Bill B — 75% VAT RAS (`LISTED_SERVICE`, `INDIVIDUAL_SUPPLIER` WITH valid ARF)**:
    - Supplier S2 (`INDIVIDUAL_SUPPLIER`, `arfIssuedOn: '2026-06-01'`, valid on `2026-09-01` since expiry is `2026-12-01`), bill `600 000 c TTC` (`500 000 HT / 100 000 VAT @ 20%`, above 5 000 DH small-service threshold).
    - `ras_bp = 7 500` (75%): `RAS = round(100 000 × 7500 / 10000) = 75 000 c`, `net cash transfer = 600 000 - 75 000 = 525 000 c`.
-   - Paying `525 000 c` with `fiscal: { grossCentimes: 600000, certificateRef: 'RAS-SUP-75' }` sets `bills.get.openCentimes = 0` (`paid`).
+   - Submitting the gross `600 000 c` as the net payment is refused with `net_settlement_mismatch`. The bill still has `600 000 c` open. Paying `525 000 c` with `fiscal: { grossCentimes: 600000, certificateRef: 'RAS-SUP-75' }` sets `bills.get.openCentimes = 0` (`paid`).
 3. **Bill C — Cash Deduction Cap (`5 000 DH / day` = `500 000 c`, CGI Art. 106)**:
    - Supplier S1, bill `600 000 c TTC` (`500 000 HT / 100 000 VAT @ 20%`, `GOODS`), paid in full `600 000 c` cash on `2026-09-01`:
    - `eligible = 500 000 c`
    - `recovered VAT = round(100 000 × 500 000 / 600 000) = round(83 333,333…) = 83 333 c`
    - `lost VAT = 100 000 - 83 333 = 16 667 c`
-4. **VAT Return (`2026-09`)**:
+4. **DGI liability**. After Bill A, the posted credit to account **44581** is **20 000 c**. Bill B posts a separate **75 000 c** credit to that account. There are no debits. The September trial balance therefore closes at **20 000 + 75 000 = 95 000 c** credit (**950,00 DH** owed to the DGI).
+5. **VAT Return (`2026-09`)**:
    - Total Deductible = `20 000 + 100 000 + 83 333 = 203 333 c`
    - Total Lost = `16 667 c`
    - `ledger.checks`: zero blocking differences.
@@ -469,3 +475,44 @@ All figures below are in centimes. The Accountant OK column is available for sig
   - Target per-rate VAT = `round(45 × 2000 / 12000) = round(7,5) = 8 c` (`.5` tie)
   - `diff = 8 - 15 = -7 c` → Lines 1–7 get `-1 c` (`vat = 0 c, ht = 3 c, ttc = 3 c`); Lines 8–15 stay `vat = 1 c, ht = 2 c, ttc = 3 c`.
 - **Part B Totals**: `HT = 7×3 + 8×2 = 37 c`, `VAT = 8 c`, `TTC = 45 c`.
+
+---
+
+### G19 — Daily and monthly cash ceilings for one supplier
+
+All bills are goods at 20% VAT, paid in cash to the same supplier. VAT is one sixth of TTC. The daily gross ceiling is **5 000 DH = 500 000 c** and the monthly ceiling is **50 000 DH = 5 000 000 c**. For each payment, take the smallest of its gross amount and the remaining daily and monthly allowances. Deductible VAT is the payment VAT multiplied by eligible gross divided by gross, rounded to the nearest centime.
+
+| Cash paid | Gross paid (c) | Eligible gross (c) | Deductible VAT (c) | Lost VAT (c) |
+| --- | ---: | ---: | ---: | ---: |
+| February 5, first bill | 300 000 | 300 000 | 50 000 | 0 |
+| February 5, second bill | 300 000 | 500 000 − 300 000 = 200 000 | round(50 000 × 200 000 / 300 000) = 33 333 | 50 000 − 33 333 = 16 667 |
+| March 1–10, one bill each day | 10 × 480 000 = 4 800 000 | 4 800 000 | 10 × 80 000 = 800 000 | 0 |
+| March 11 | 300 000 | 5 000 000 − 4 800 000 = 200 000 | round(50 000 × 200 000 / 300 000) = 33 333 | 16 667 |
+| March 12 | 60 000 | 0 | 0 | 10 000 |
+| April 1 | 60 000 | 60 000 | 10 000 | 0 |
+
+February’s cash VAT return shows **83 333 c deductible and 16 667 c lost**. In March, the 5 000 000 c monthly allowance runs out on the 11th. The return shows **800 000 + 33 333 = 833 333 c deductible** and **16 667 + 10 000 = 26 667 c lost**. These add to the **860 000 c** VAT paid in March. The fresh April allowance covers the full **10 000 c** of VAT.
+
+### G20 — Later credit on a paid invoice under the cash VAT regime
+
+| Date | Customer transaction (c) | Customer balance (c) | Collected VAT for the month (c) |
+| --- | --- | ---: | ---: |
+| January 10 | Two units × 50 000 HT = 100 000 HT, plus 20 000 VAT = 120 000 TTC | 120 000 due | 0 before collection |
+| January 15 | Bank transfer of 120 000, allocated in full | 120 000 − 120 000 = 0 | 100 000 × 20% = **20 000** |
+| February 5 | Credit note for one unit, 50 000 HT + 10 000 VAT = 60 000 TTC | 0 − 60 000 = **−60 000** | −50 000 × 20% = **−10 000** |
+
+At February 28, receivables aging shows **0 c open**, **0 c unallocated** and **60 000 c customer credit** available for a refund or future settlement. The February customer statement opens at **0 c** and closes at **−60 000 c**. Reading both months after the credit note leaves January at **20 000 c collected** and records the reversal in February. Across both months, collected VAT is **20 000 − 10 000 = 10 000 c**, the VAT on the one unit retained.
+
+### G21 — Five due-date buckets and a partial payment
+
+All five invoices are dated February 15. On June 20 the customer pays **6 000 c** against invoice C. Age is measured from each invoice’s due date. The due date itself is day zero.
+
+| Invoice | Due in 2026 | HT + 20% VAT = TTC (c) | Open after payment (c) | Days overdue on June 30 | June 30 bucket |
+| --- | --- | ---: | ---: | ---: | --- |
+| A | June 30 | 10 000 + 2 000 = 12 000 | 12 000 | 0 | Not due |
+| B | May 31 | 20 000 + 4 000 = 24 000 | 24 000 | 30 | 1–30 |
+| C | May 1 | 30 000 + 6 000 = 36 000 | 36 000 − 6 000 = **30 000** | 60 | 31–60 |
+| D | April 1 | 40 000 + 8 000 = 48 000 | 48 000 | 90 | 61–90 |
+| E | March 31 | 50 000 + 10 000 = 60 000 | 60 000 | 91 | Over 90 |
+
+The invoices total **180 000 c**. After the payment, **174 000 c** remains. The June 30 buckets sum to **12 000 + 24 000 + 30 000 + 48 000 + 60 000 = 174 000 c**. On July 1 their ages reach 1, 31, 61, 91 and 92 days. In the same bucket order the balances are **0, 12 000, 24 000, 30 000, 108 000 c**. The oldest bucket combines **48 000 + 60 000**, and the total stays **174 000 c**.

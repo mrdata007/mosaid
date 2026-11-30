@@ -1,4 +1,4 @@
-// Release bar R3: 18 hand-computed golden money & VAT reference cases (docs/launch/golden-cases.md).
+// Release bar R3: 21 hand-computed golden money & VAT reference cases (docs/launch/golden-cases.md).
 // Every case runs end-to-end through the real Fastify HTTP API (/v1/op/...) against PostgreSQL 16
 // (createTestDb + poolFor + buildServer) and asserts every line, header total, per-rate VAT breakdown,
 // allocation, open balance, customer statement, and VAT report cell to the exact centime.
@@ -152,6 +152,11 @@ type VatReturnLine = {
 type AgingRow = {
   partnerId: string;
   totalOpenCentimes: number;
+  notDueCentimes: number;
+  d1To30Centimes: number;
+  d31To60Centimes: number;
+  d61To90Centimes: number;
+  d90PlusCentimes: number;
   pendingInstrumentsCentimes: number;
   unallocatedCentimes: number;
   creditCentimes: number;
@@ -186,8 +191,8 @@ afterAll(async () => {
   await t?.db.close();
 });
 
-describe('Release Bar R3 — 18 Golden Money & VAT Reference Cases', () => {
-  it('G01: five-rate historical invoice (20%, 14%, 10%, 7%, 0% Art. 92) on one invoice + 2026 retirement check', async () => {
+describe('Release Bar R3 — 21 Golden Money & VAT Reference Cases', () => {
+  it('G01: legacy-rate arithmetic (7% / 14%) on a five-rate invoice with a 2026 retirement check', async () => {
     const c = await freshCompany('Golden G01 Multi-Rate', { includeVat: false, costBasis: 'ht', oldRates: true });
     const inv = await createAndPostInvoice(
       c,
@@ -532,7 +537,10 @@ describe('Release Bar R3 — 18 Golden Money & VAT Reference Cases', () => {
     expect(await op('payments.get', fin, { paymentId: p2Id })).toMatchObject({ amountCentimes: 120_000, allocatedCentimes: 120_000 });
 
     const aging = await op<AgingRow[]>('receivables.aging', fin, { asOf: '2026-02-28' });
-    expect(aging.find((r) => r.partnerId === c.p.customer)).toMatchObject({ totalOpenCentimes: 54_667, unallocatedCentimes: 0 });
+    expect(aging.find((r) => r.partnerId === c.p.customer)).toMatchObject({
+      totalOpenCentimes: 54_667, unallocatedCentimes: 0,
+      notDueCentimes: 54_667, d1To30Centimes: 0, d31To60Centimes: 0, d61To90Centimes: 0, d90PlusCentimes: 0,
+    });
 
     const stmt = await op<StatementResp>('customers.statement', fin, { customerId: c.p.customer, from: '2026-02-01', to: '2026-02-28' });
     expect(stmt.openingCentimes).toBe(0);
@@ -730,7 +738,9 @@ describe('Release Bar R3 — 18 Golden Money & VAT Reference Cases', () => {
     const achats = tok(c, 'achats');
     const fin = tok(c, 'finance');
 
-    await createAndPostInvoice(c, [{ description: 'Vente réelle', qty: 1, unitPriceCentimes: 100_000, vatRateBp: 2000 }], { invoiceDate: '2026-02-05' });
+    await createAndPostInvoice(c, [{ description: 'Vente réelle', qty: 1, unitPriceCentimes: 100_000, vatRateBp: 2000 }], {
+      invoiceDate: '2026-02-05', dueDate: '2026-03-07',
+    });
 
     const { id: openCust } = await op<{ id: string }>('customer_open_items.add', ventes, {
       clientEventId: randomUUID(),
@@ -776,6 +786,12 @@ describe('Release Bar R3 — 18 Golden Money & VAT Reference Cases', () => {
       totals: { htCentimes: 100_000, ttcCentimes: 120_000 },
     });
 
+    const supplierBefore = await op<AgingRow[]>('payables.aging', fin, { asOf: '2026-02-15' });
+    expect(supplierBefore.find((row) => row.partnerId === c.p.supplier)).toMatchObject({
+      totalOpenCentimes: 180_000,
+      notDueCentimes: 180_000, d1To30Centimes: 0, d31To60Centimes: 0, d61To90Centimes: 0, d90PlusCentimes: 0,
+    });
+
     // Settle customer opening (partial 100 000) and supplier opening (full 180 000).
     await op('payments.record', fin, {
       clientEventId: randomUUID(),
@@ -796,8 +812,13 @@ describe('Release Bar R3 — 18 Golden Money & VAT Reference Cases', () => {
 
     expect(await op<InvoiceDetail>('invoices.get', fin, { invoiceId: openCust })).toMatchObject({ openCentimes: 150_000, paymentState: 'partial' });
     expect(await op('bills.get', fin, { billId: openSupp })).toMatchObject({ openCentimes: 0, paymentState: 'paid' });
-    expect((await op<AgingRow[]>('receivables.aging', fin, { asOf: '2026-02-28' })).find((r) => r.partnerId === c.p.customer)?.totalOpenCentimes).toBe(270_000);
-    expect((await op<AgingRow[]>('payables.aging', fin, { asOf: '2026-02-28' })).find((r) => r.partnerId === c.p.supplier)?.totalOpenCentimes ?? 0).toBe(0);
+    const customerAfter = await op<AgingRow[]>('receivables.aging', fin, { asOf: '2026-02-28' });
+    expect(customerAfter.find((row) => row.partnerId === c.p.customer)).toMatchObject({
+      totalOpenCentimes: 270_000,
+      notDueCentimes: 120_000, d1To30Centimes: 150_000, d31To60Centimes: 0, d61To90Centimes: 0, d90PlusCentimes: 0,
+    });
+    const supplierAfter = await op<AgingRow[]>('payables.aging', fin, { asOf: '2026-02-28' });
+    expect(supplierAfter.filter((row) => row.partnerId === c.p.supplier)).toEqual([]);
     // Settled VAT stays empty (0 VAT on opening settlements), while openingSettled tracks the cleared opening totals (0781).
     expect(await op<VatSummaryResp>('vat.summary', fin, { year: 2026, month: 2 })).toEqual({
       lines: vatBefore.lines,
@@ -1172,6 +1193,15 @@ describe('Release Bar R3 — 18 Golden Money & VAT Reference Cases', () => {
     });
     expect(await op('bills.get', fin, { billId: billA })).toMatchObject({ openCentimes: 0, paymentState: 'paid' });
 
+    const rasAccount = (await op<{ id: string; code: string }[]>('ledger.accounts', fin)).find((account) => account.code === '44581');
+    expect(rasAccount).toBeDefined();
+    const september = { from: '2026-09-01', to: '2026-09-30' };
+    const postedRas = () => op<{ entryId: string; debitCentimes: string; creditCentimes: string }[]>('ledger.account_lines', fin, {
+      accountId: rasAccount!.id, ...september,
+    });
+    const firstPosting = await postedRas();
+    expect(firstPosting).toMatchObject([{ debitCentimes: '0', creditCentimes: '20000' }]);
+
     // Bill B: LISTED_SERVICE from INDIVIDUAL_SUPPLIER with valid ARF -> 75% VAT RAS (75 000), net transfer 525 000.
     const { id: billB } = await op<{ id: string }>('bills.propose', achats, {
       clientEventId: randomUUID(),
@@ -1181,6 +1211,11 @@ describe('Release Bar R3 — 18 Golden Money & VAT Reference Cases', () => {
     });
     await op('fiscal.set_purchase_operation', achats, { id: billB, operation: 'LISTED_SERVICE' });
     await op('bills.confirm', achats, { clientEventId: randomUUID(), billId: billB });
+    expect(await callOp('supplier_payments.record', fin, {
+      clientEventId: randomUUID(), supplierId: s2Id, method: 'transfer', amountCentimes: 600_000, paidOn: '2026-09-01',
+      allocations: [{ documentId: billB, amountCentimes: 600_000, fiscal: { grossCentimes: 600_000, certificateRef: 'RAS-SUP-75' } }],
+    })).toMatchObject({ status: 400, body: { code: 'net_settlement_mismatch' } });
+    expect(await op('bills.get', fin, { billId: billB })).toMatchObject({ openCentimes: 600_000 });
     await op('supplier_payments.record', fin, {
       clientEventId: randomUUID(),
       supplierId: s2Id,
@@ -1190,6 +1225,12 @@ describe('Release Bar R3 — 18 Golden Money & VAT Reference Cases', () => {
       allocations: [{ documentId: billB, amountCentimes: 525_000, fiscal: { grossCentimes: 600_000, certificateRef: 'RAS-SUP-75' } }],
     });
     expect(await op('bills.get', fin, { billId: billB })).toMatchObject({ openCentimes: 0, paymentState: 'paid' });
+
+    const postings = await postedRas();
+    expect(postings).toHaveLength(2);
+    expect(postings.filter((line) => line.entryId !== firstPosting[0]!.entryId)).toMatchObject([{ debitCentimes: '0', creditCentimes: '75000' }]);
+    const trial = await op<{ accountCode: string; closingDebit: string; closingCredit: string }[]>('ledger.trial_balance', fin, september);
+    expect(trial.find((row) => row.accountCode === '44581')).toMatchObject({ closingDebit: '0', closingCredit: '95000' });
 
     // Bill C: GOODS 600 000 TTC paid cash -> exceeds 500 000 c/day cap: recovered 83 333, lost 16 667.
     const { id: billC } = await op<{ id: string }>('bills.propose', achats, {
@@ -1464,5 +1505,120 @@ describe('Release Bar R3 — 18 Golden Money & VAT Reference Cases', () => {
     expect([invTtc.htCentimes, invTtc.vatCentimes, invTtc.ttcCentimes]).toEqual([37, 8, 45]);
     expect(invTtc.lines.map((l) => l.vatCentimes)).toEqual([0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1]);
     expect(invTtc.lines.map((l) => l.htCentimes)).toEqual([3, 3, 3, 3, 3, 3, 3, 2, 2, 2, 2, 2, 2, 2, 2]);
+  });
+
+  it('G19: cash VAT eligibility accumulates per supplier over a day and a month', async () => {
+    const c = await freshCompany('Golden G19 Cash Caps', { includeVat: false, costBasis: 'ht' });
+    const owner = tok(c, 'owner');
+    const achats = tok(c, 'achats');
+    const fin = tok(c, 'finance');
+    await op('ledger.activate', owner, { clientEventId: randomUUID(), booksStart: '2026-01-01', recoversVat: true });
+    const { id: registerId } = await op<{ id: string }>('cash.create_register', owner, { clientEventId: randomUUID(), name: 'Caisse G19' });
+    await op('cash.move', owner, { clientEventId: randomUUID(), registerId, kind: 'opening', amountCentimes: 7_000_000, occurredOn: '2026-01-01' });
+
+    async function payCashBill(ref: string, date: string, gross: number, vat: number) {
+      const { id: billId } = await op<{ id: string }>('bills.propose', achats, {
+        clientEventId: randomUUID(), fileId: await registerDocFile(c),
+        header: { supplierId: c.p.supplier, supplierRef: ref, invoiceDate: date, totalCentimes: gross, vatCentimes: vat },
+        lines: [{ description: 'Marchandises', lineTotalCentimes: gross, vatCentimes: vat, vatRateBp: 2000 }],
+      });
+      await op('bills.confirm', achats, { clientEventId: randomUUID(), billId });
+      await op('supplier_payments.record', fin, {
+        clientEventId: randomUUID(), supplierId: c.p.supplier, method: 'cash', paidOn: date,
+        amountCentimes: gross, cashRegisterId: registerId, allocations: [{ documentId: billId, amountCentimes: gross }],
+      });
+    }
+
+    async function vatTotals(period: number) {
+      const rows = await op<VatReturnLine[]>('ledger.vat_return', fin, { year: 2026, period });
+      return { deductible: vatReturnTotal(rows, 'deductible'), lost: vatReturnTotal(rows, 'lost') };
+    }
+
+    await payCashBill('G19-F1', '2026-02-05', 300_000, 50_000);
+    expect(await vatTotals(2)).toEqual({ deductible: 50_000, lost: 0 });
+    await payCashBill('G19-F2', '2026-02-05', 300_000, 50_000);
+    expect(await vatTotals(2)).toEqual({ deductible: 83_333, lost: 16_667 });
+
+    for (let day = 1; day <= 10; day++) {
+      await payCashBill('G19-M' + day, '2026-03-' + String(day).padStart(2, '0'), 480_000, 80_000);
+    }
+    expect(await vatTotals(3)).toEqual({ deductible: 800_000, lost: 0 });
+    await payCashBill('G19-M11', '2026-03-11', 300_000, 50_000);
+    expect(await vatTotals(3)).toEqual({ deductible: 833_333, lost: 16_667 });
+    await payCashBill('G19-M12', '2026-03-12', 60_000, 10_000);
+    expect(await vatTotals(3)).toEqual({ deductible: 833_333, lost: 26_667 });
+    await payCashBill('G19-A1', '2026-04-01', 60_000, 10_000);
+    expect(await vatTotals(4)).toEqual({ deductible: 10_000, lost: 0 });
+  });
+
+  it('G20: a later credit note on a paid invoice creates customer credit and reverses collected cash-basis VAT', async () => {
+    const c = await freshCompany('Golden G20 Paid Invoice Credit', { includeVat: false, costBasis: 'ht' });
+    const owner = tok(c, 'owner');
+    const fin = tok(c, 'finance');
+    const ventes = tok(c, 'ventes');
+    await op('ledger.activate', owner, { clientEventId: randomUUID(), booksStart: '2026-01-01', recoversVat: true });
+    expect(await op('ledger.settings', fin)).toMatchObject({ vatRegime: 'encaissement', vatPeriod: 'monthly' });
+    const invoice = await createAndPostInvoice(c, [{ description: 'Prestation', qty: 2, unitPriceCentimes: 50_000, vatRateBp: 2000 }], {
+      invoiceDate: '2026-01-10',
+    });
+    expect([invoice.htCentimes, invoice.vatCentimes, invoice.ttcCentimes]).toEqual([100_000, 20_000, 120_000]);
+    const beforePayment = await op<VatReturnLine[]>('ledger.vat_return', fin, { year: 2026, period: 1 });
+    expect(vatReturnTotal(beforePayment, 'collected')).toBe(0);
+    await op('payments.record', fin, {
+      clientEventId: randomUUID(), customerId: c.p.customer, method: 'transfer', paidOn: '2026-01-15',
+      amountCentimes: 120_000, allocations: [{ documentId: invoice.id, amountCentimes: 120_000 }],
+    });
+    expect(await op<InvoiceDetail>('invoices.get', fin, { invoiceId: invoice.id })).toMatchObject({ openCentimes: 0, paymentState: 'paid' });
+
+    const { id: creditNoteId } = await op<{ id: string }>('credit_notes.create', ventes, {
+      clientEventId: randomUUID(), invoiceId: invoice.id, date: '2026-02-05', lines: [{ invoiceLineId: invoice.lines[0]!.lineId, qty: 1 }],
+    });
+    await op('credit_notes.post', ventes, { clientEventId: randomUUID(), creditNoteId });
+    expect(await op<InvoiceDetail>('invoices.get', fin, { invoiceId: creditNoteId })).toMatchObject({
+      kind: 'credit_note', status: 'posted', htCentimes: 50_000, vatCentimes: 10_000, ttcCentimes: 60_000,
+    });
+    const aging = await op<AgingRow[]>('receivables.aging', fin, { asOf: '2026-02-28' });
+    expect(aging.find((row) => row.partnerId === c.p.customer)).toMatchObject({ totalOpenCentimes: 0, unallocatedCentimes: 0, creditCentimes: 60_000 });
+    const statement = await op<StatementResp>('customers.statement', fin, { customerId: c.p.customer, from: '2026-02-01', to: '2026-02-28' });
+    expect(statement).toMatchObject({ openingCentimes: 0, closingCentimes: -60_000, lines: [{ documentId: creditNoteId, creditCentimes: 60_000 }] });
+
+    const jan = await op<VatReturnLine[]>('ledger.vat_return', fin, { year: 2026, period: 1 });
+    const feb = await op<VatReturnLine[]>('ledger.vat_return', fin, { year: 2026, period: 2 });
+    expect(vatReturnTotal(jan, 'collected')).toBe(20_000);
+    const febSummary = await op<VatSummaryResp>('vat.summary', fin, { year: 2026, month: 2 });
+    expect(febSummary.lines).toEqual([{ side: 'collected', source: 'credit_note', vatRateBp: 2000, baseHtCentimes: -50_000, vatCentimes: -10_000 }]);
+    expect(febSummary.settled).toEqual([{ side: 'collected', vatCentimes: -10_000 }]);
+    expect(vatReturnTotal(feb, 'collected')).toBe(-10_000);
+  });
+
+  it('G21: overdue receivables use each due date and only the unpaid balance at every bucket boundary', async () => {
+    const c = await freshCompany('Golden G21 Aging Boundaries', { includeVat: false, costBasis: 'ht' });
+    const fin = tok(c, 'finance');
+    const dueDatesAndPrices = [
+      { dueDate: '2026-06-30', ht: 10_000 }, { dueDate: '2026-05-31', ht: 20_000 }, { dueDate: '2026-05-01', ht: 30_000 },
+      { dueDate: '2026-04-01', ht: 40_000 }, { dueDate: '2026-03-31', ht: 50_000 },
+    ];
+    const invoices: InvoiceDetail[] = [];
+    for (const { dueDate, ht } of dueDatesAndPrices) {
+      invoices.push(await createAndPostInvoice(c, [{ description: 'Prestation', qty: 1, unitPriceCentimes: ht, vatRateBp: 2000 }], {
+        invoiceDate: '2026-02-15', dueDate,
+      }));
+    }
+    expect(invoices.map((invoice) => invoice.ttcCentimes)).toEqual([12_000, 24_000, 36_000, 48_000, 60_000]);
+    const partial = invoices[2]!;
+    await op('payments.record', fin, {
+      clientEventId: randomUUID(), customerId: c.p.customer, method: 'transfer', paidOn: '2026-06-20',
+      amountCentimes: 6_000, allocations: [{ documentId: partial.id, amountCentimes: 6_000 }],
+    });
+    expect(await op<InvoiceDetail>('invoices.get', fin, { invoiceId: partial.id })).toMatchObject({ openCentimes: 30_000, paymentState: 'partial' });
+
+    const june = await op<AgingRow[]>('receivables.aging', fin, { asOf: '2026-06-30' });
+    expect(june.find((row) => row.partnerId === c.p.customer)).toMatchObject({
+      notDueCentimes: 12_000, d1To30Centimes: 24_000, d31To60Centimes: 30_000, d61To90Centimes: 48_000, d90PlusCentimes: 60_000, totalOpenCentimes: 174_000,
+    });
+    const july = await op<AgingRow[]>('receivables.aging', fin, { asOf: '2026-07-01' });
+    expect(july.find((row) => row.partnerId === c.p.customer)).toMatchObject({
+      notDueCentimes: 0, d1To30Centimes: 12_000, d31To60Centimes: 24_000, d61To90Centimes: 30_000, d90PlusCentimes: 108_000, totalOpenCentimes: 174_000,
+    });
   });
 });
