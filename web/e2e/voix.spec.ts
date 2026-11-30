@@ -26,7 +26,7 @@ async function open(page: Page): Promise<{ seen: SeenRequest[]; clips: string[] 
   const seen = await mockApi(page, { ops: [fixture(mePermissions, OWNER), ...voiceServer(), ...companyServer({ isOwner: true }), ...demo, ...s.entries], routes: { ...signedIn, ...s.routes } });
   const clips: string[] = [];
   page.on('response', (r) => { if (r.url().includes('/voice-pack/v1/') && r.url().endsWith('.mp3') && r.ok()) clips.push(new URL(r.url()).pathname); });
-  await page.goto('/a/parametres/general');
+  await page.goto('/a/parametres/general?section=voix');
   return { seen, clips };
 }
 

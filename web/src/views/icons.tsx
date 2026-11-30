@@ -475,3 +475,13 @@ export function CloudUpIcon({ className }: P) {
     </svg>
   );
 }
+
+/** A phone (Paramètres › Appareils: the sidebar and the menu). Our own drawing. */
+export function PhoneIcon({ className }: P) {
+  return (
+    <svg {...base} className={className}>
+      <rect {...stroke} x="4.5" y="1.5" width="7" height="13" rx="1.5" />
+      <path {...stroke} d="M7 12h2" />
+    </svg>
+  );
+}

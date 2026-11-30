@@ -147,6 +147,10 @@ describe('admin rules', () => {
     const assignable = demoRoles().map(({ active: _a, members: _m, ...r }) => r);
     expect(roleChoices(assignable, true).map((r) => r.id)).toEqual([ROLE.atelier]);
     expect(roleChoices(assignable, false).map((r) => r.id)).not.toContain(ROLE.atelier);
+    // never the owner seat (live test 2026-11-30), whoever asks
+    expect(assignable.some((r) => r.isOwner)).toBe(true);
+    expect(roleChoices(assignable, false).map((r) => r.id)).not.toContain(ROLE.owner);
+    expect(roleChoices(assignable, true).map((r) => r.id)).not.toContain(ROLE.owner);
   });
 });
 
@@ -337,6 +341,9 @@ describe('Nouvelle personne', () => {
     // the shop phone role is not offered to a person
     const role = screen.getByRole('combobox', { name: 'Rôle' });
     expect(within(role).queryByRole('option', { name: "Téléphone d'atelier" })).toBeNull();
+    // nor the Propriétaire role: the owner seat is never given from this form (live test 2026-11-30)
+    expect(within(role).queryByRole('option', { name: 'Propriétaire' })).toBeNull();
+    expect(within(role).getByRole('option', { name: 'Chef de chantier' })).toBeInTheDocument();
     await user.selectOptions(role, ROLE.chef);
     await user.upload(screen.getByLabelText('Photo du visage (facultatif)'), new File([new Uint8Array([1, 2, 3])], 'visage.png', { type: 'image/png' }));
     await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
@@ -510,23 +517,30 @@ describe('Appareils', () => {
 });
 
 describe('Paramètres généraux and Sociétés', () => {
+  // 2026-11-30: one section at a time (the sidebar opens each); the same content, visited section by section
   it('the general page: people and devices counts, links, no e-mail invitation, the AI switches disabled', async () => {
-    renderAt('/a/parametres/general');
+    const { user } = renderAt('/a/parametres/general');
+    const nav = await screen.findByRole('navigation', { name: 'Sections des paramètres' });
+    expect(within(nav).getByRole('link', { name: 'Ventes' })).toHaveAttribute('href', '/a/ventes/parametres');
+    expect(within(nav).getByRole('link', { name: 'Comptabilité' })).toHaveAttribute('href', '/a/comptabilite/parametres');
+    expect(await within(screen.getByRole('main')).findByText('Atelier Démo')).toBeInTheDocument();
+    await user.click(within(nav).getByRole('link', { name: 'Utilisateurs' }));
     expect(await screen.findByText('6 utilisateurs actifs')).toBeInTheDocument();
-    expect(screen.getByText('5 appareils actifs')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Gérer les utilisateurs' })).toHaveAttribute('href', '/a/parametres/utilisateurs');
-    expect(screen.getByRole('link', { name: 'Ventes' })).toHaveAttribute('href', '/a/ventes/parametres');
-    expect(screen.getByRole('link', { name: 'Comptabilité' })).toHaveAttribute('href', '/a/comptabilite/parametres');
     expect(screen.queryByRole('button', { name: 'Inviter' })).toBeNull();
+    expect(screen.queryByRole('textbox', { name: /mail/i })).toBeNull();
+    await user.click(within(nav).getByRole('link', { name: 'Appareils' }));
+    expect(await screen.findByText('5 appareils actifs')).toBeInTheDocument();
     // The only e-mail field is the owner's own recovery e-mail (0156), not an invitation.
+    await user.click(within(nav).getByRole('link', { name: 'Récupération du compte' }));
     expect(await screen.findAllByRole('textbox', { name: /mail/i })).toHaveLength(1);
     expect(screen.getByRole('textbox', { name: 'E-mail de récupération' })).toBeInTheDocument();
-    expect(screen.getByRole('checkbox', { name: 'Claude' })).toBeDisabled();
-    expect(await within(screen.getByRole('main')).findByText('Atelier Démo')).toBeInTheDocument();
+    await user.click(within(nav).getByRole('link', { name: 'Assistants IA' }));
+    expect(await screen.findByRole('checkbox', { name: 'Claude' })).toBeDisabled();
   });
 
   it('0157 recovery channel: SMS chosen, with "e-mail is safer"; e-mail locked until verified, then chosen (PIN)', async () => {
-    const { calls } = renderAt('/a/parametres/general');
+    const { calls } = renderAt('/a/parametres/general?section=recuperation');
     const sms = await screen.findByRole('radio', { name: /SMS au téléphone …5678/ });
     expect(sms).toBeChecked();
     expect(screen.getByText("L'e-mail est plus sûr que le SMS.")).toBeInTheDocument();
@@ -536,7 +550,7 @@ describe('Paramètres généraux and Sociétés', () => {
   });
 
   it('0157 recovery channel with a verified e-mail: picking e-mail calls recovery.set_channel', async () => {
-    const { user, calls } = renderAt('/a/parametres/general', { recoveryEmail: 'patron@example.test' });
+    const { user, calls } = renderAt('/a/parametres/general?section=recuperation', { recoveryEmail: 'patron@example.test' });
     const mail = await screen.findByRole('radio', { name: /^E-mail/ });
     expect(mail).toBeEnabled();
     await user.click(mail);
@@ -545,7 +559,7 @@ describe('Paramètres généraux and Sociétés', () => {
   });
 
   it('e-mail only server, no verified e-mail: SMS choice off, no "safer" line, "add and verify an e-mail"', async () => {
-    const { calls } = renderAt('/a/parametres/general', { recoveryChannels: { sms: false, email: true } });
+    const { calls } = renderAt('/a/parametres/general?section=recuperation', { recoveryChannels: { sms: false, email: true } });
     const sms = await screen.findByRole('radio', { name: /SMS \(pas disponible pour le moment\)/ });
     expect(sms).toBeDisabled();
     expect(screen.queryByRole('radio', { name: /SMS au téléphone/ })).toBeNull();
@@ -557,7 +571,7 @@ describe('Paramètres généraux and Sociétés', () => {
   });
 
   it('e-mail only server, verified e-mail but SMS once stored: the e-mail is shown as the route (0221), no set_channel needed', async () => {
-    const { calls } = renderAt('/a/parametres/general', { recoveryEmail: 'patron@example.test', recoveryChannels: { sms: false, email: true } });
+    const { calls } = renderAt('/a/parametres/general?section=recuperation', { recoveryEmail: 'patron@example.test', recoveryChannels: { sms: false, email: true } });
     const mail = await screen.findByRole('radio', { name: /^E-mail/ });
     await waitFor(() => expect(mail).toBeChecked());
     expect(screen.getByRole('radio', { name: /SMS \(pas disponible/ })).toBeDisabled();
@@ -567,7 +581,7 @@ describe('Paramètres généraux and Sociétés', () => {
   });
 
   it('0221: e-mail chosen but the new address not verified yet -> "no code can be sent" until it is', async () => {
-    renderAt('/a/parametres/general', {
+    renderAt('/a/parametres/general?section=recuperation', {
       recoveryChannels: { sms: true, email: true },
       first: [fixture(recoveryGet, { phoneTail: '5678', email: 'neuf@example.test', emailVerified: false, channel: 'email' })],
     });
@@ -576,7 +590,7 @@ describe('Paramètres généraux and Sociétés', () => {
   });
 
   it('a server with both providers: the SMS choice stays as before', async () => {
-    renderAt('/a/parametres/general', { recoveryChannels: { sms: true, email: true } });
+    renderAt('/a/parametres/general?section=recuperation', { recoveryChannels: { sms: true, email: true } });
     expect(await screen.findByRole('radio', { name: /SMS au téléphone …5678/ })).toBeEnabled();
     expect(screen.getByText("L'e-mail est plus sûr que le SMS.")).toBeInTheDocument();
     expect(screen.queryByText(/Ajoutez et vérifiez un e-mail/)).toBeNull();

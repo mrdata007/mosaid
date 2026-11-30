@@ -190,7 +190,7 @@ describe('Paramètres généraux', () => {
   it('holds the Voix section', async () => {
     const admin = adminServer();
     const transport = fixtureTransport([fixture(mePermissions, OWNER_CODES), ...companyServer({ isOwner: true }), ...voiceServer(OWNER_STATUS), ...admin.entries], { ...SESSION, ...admin.routes });
-    const router = createMemoryRouter(appRoutes(), { initialEntries: ['/a/parametres/general'] });
+    const router = createMemoryRouter(appRoutes(), { initialEntries: ['/a/parametres/general?section=voix'] });
     render(
       <SessionGate transport={transport} queryClient={createQueryClient()}>
         <RouterProvider router={router} />
