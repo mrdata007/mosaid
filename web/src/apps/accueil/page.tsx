@@ -28,6 +28,8 @@ import { ProfilePanel } from './ProfilePanel';
 import { CostBasisNotice } from './CostBasisNotice';
 import { AccueilGuideCard } from '../../onboarding/GuideEntry';
 import { FinanceWeekTile } from './FinanceWeekTile';
+import { FitMoney, FitText } from './Fit';
+import { NextReceipts } from './NextReceipts';
 import { showStubs } from '../../views/replica';
 import { useApiClient, useOp } from '../../api/query';
 import { useQueryClient } from '@tanstack/react-query';
@@ -241,7 +243,7 @@ function TileView({ tile }: { tile: Tile }) {
       </span>
       {tile.big && (
         <span className="o-accueil__big" data-danger={tile.danger || undefined}>
-          {tile.big.kind === 'money' ? <Money centimes={tile.big.centimes} wrapCurrency /> : tile.big.atLeast ? t('atLeast', { count: tile.big.n }) : <bdi dir="ltr">{formatNumber0(tile.big.n)}</bdi>}
+          {tile.big.kind === 'money' ? <FitMoney centimes={tile.big.centimes} /> : <FitText text={tile.big.atLeast ? t('atLeast', { count: tile.big.n }) : formatNumber0(tile.big.n)} />}
         </span>
       )}
       {tile.deadlines &&
@@ -414,7 +416,8 @@ export function AccueilPage() {
       lotsExpiring: w.expiry ? lotsExpiring.data?.total : undefined,
       lotsExpired: w.expiry ? lotsExpired.data?.total : undefined,
     };
-    const tiles = homeTiles(s, (id) => targetUrl(apps, granted, TARGETS[id]));
+    // G5: in the Mosaid look the red strip says the late invoices; "On vous doit" does not repeat them
+    const tiles = homeTiles(s, (id) => targetUrl(apps, granted, TARGETS[id]), { lateInStrip: !showStubs() });
     const headlineTiles = tiles.filter((tile) => tile.big).slice(0, 4);
     const retry = () => failed.forEach((q) => void q.refetch());
     const pending = asked.some((q) => q.isPending) || (w.tenders && reco.isPending);
@@ -509,30 +512,8 @@ export function AccueilPage() {
             <aside className="design-work-side" aria-label={shellText('profile')}>
               <ProfilePanel canSeeActivities={w.activities} />
               <TalkToSaid card primary={!w.dashboard || !urgentStrip(dash.data?.sales)} />
-              {w.dashboard && dash.data?.sales && (
-                <section className="design-panel design-summary">
-                  <h2>{t('receivables')}</h2>
-                  <strong>
-                    <Money centimes={dash.data.sales.unpaid.centimes} />
-                  </strong>
-                  <p>{t('line.invoices', { count: dash.data.sales.unpaid.count })}</p>
-                  <div>
-                    {(['overdue', 'current'] as const).map((key) => {
-                      const sales = dash.data!.sales!;
-                      const amount = key === 'overdue' ? sales.overdue.centimes : Math.max(0, sales.unpaid.centimes - sales.overdue.centimes);
-                      return (
-                        <div className="design-track" key={key}>
-                          <label>
-                            <span>{t(key)}</span>
-                            <Money centimes={amount} />
-                            <progress max={Math.max(1, sales.unpaid.centimes)} value={Math.max(0, amount)} />
-                          </label>
-                        </div>
-                      );
-                    })}
-                  </div>
-                </section>
-              )}
+              {/* G5: was "Factures clients à encaisser" (total and late again): now what falls due next */}
+              {w.dashboard && dash.data?.sales && granted.has('payments.view') && <NextReceipts to={targetUrl(apps, granted, TARGETS.owed)} />}
             </aside>
           </div>
         )}

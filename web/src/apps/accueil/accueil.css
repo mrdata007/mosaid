@@ -265,3 +265,100 @@ a.o-accueil__tile:focus-visible {
   flex-wrap: wrap;
   gap: var(--mo-s-3);
 }
+
+/* G5 (UI review 2026-11-30, lead decision "money is never truncated"): a big figure shrinks to fit its card.
+   The box is a size container; the figure (Fit.tsx, --o-fit-chars = its length) takes the card's own size, or the
+   box width shared by its characters (0.56 em each; measured 0.51 em in Archivo and IBM Plex Sans Arabic bold), never under 14 px. Past 14 px "DH" goes under
+   the number, then the number breaks between thousand groups (<wbr>): never an ellipsis, never clipped. */
+.o-accueil__big,
+.o-accueil__fitbox {
+  display: block;
+  container-type: inline-size;
+  overflow: visible;
+  text-overflow: clip;
+}
+
+.o-fit {
+  font-size: 1em;
+  font-size: max(var(--o-fit-min, 14px), min(1em, 100cqi / (var(--o-fit-chars, 1) * 0.56)));
+}
+
+.o-fit .mo-money__num {
+  white-space: normal;
+}
+
+/* G5: "Prochains encaissements" (NextReceipts.tsx): the amount keeps its width, the words wrap beside it */
+.o-accueil__next .design-track label {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
+.o-accueil__next-link {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: 44px;
+  color: var(--o-color-link);
+  font-weight: var(--o-font-weight-strong);
+}
+
+.o-accueil__next-none {
+  margin-block: 16px 0;
+  color: var(--design-muted, var(--o-color-muted));
+}
+
+/* G5: the chart note in one line, the rest behind the info button (SalesPanel.tsx PlotNote) */
+.o-accueil__note {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  align-items: center;
+}
+
+.o-accueil__info > summary {
+  display: inline-grid;
+  place-items: center;
+  inline-size: 32px;
+  block-size: 32px;
+  border-radius: 50%;
+  color: var(--design-muted, var(--o-color-muted));
+  cursor: pointer;
+  list-style: none;
+}
+
+.o-accueil__info > summary::-webkit-details-marker {
+  display: none;
+}
+
+.o-accueil__info > summary:hover,
+.o-accueil__info[open] > summary {
+  background: var(--design-inset, var(--o-color-hover));
+  color: var(--design-ink, var(--o-color-text));
+}
+
+.o-accueil__info > summary:focus-visible {
+  outline: none;
+  box-shadow: var(--o-focus, 0 0 0 3px rgb(67 56 202 / 45%));
+}
+
+.o-accueil__info > p {
+  position: absolute;
+  inset-inline: 0;
+  inset-block-end: calc(100% + 6px);
+  z-index: 3;
+  margin: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--design-rule, var(--o-color-border));
+  border-radius: 10px;
+  background: var(--design-sheet, var(--o-color-surface));
+  color: var(--design-ink, var(--o-color-text));
+  box-shadow: 0 6px 20px rgb(24 24 48 / 16%);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+@media (width < 48em) {
+  .o-accueil__info > summary {
+    inline-size: 44px;
+    block-size: 44px;
+  }
+}

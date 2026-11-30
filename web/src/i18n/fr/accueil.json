@@ -198,5 +198,15 @@
     "text": "Votre stock est valorisé TTC alors que vous facturez la TVA. Si votre société récupère la TVA sur ses achats, vos coûts et vos marges comptent cette TVA en trop. Parlez-en à votre comptable : le passage en hors taxe sera un outil séparé.",
     "open": "Voir le réglage",
     "dismiss": "J'ai compris"
+  },
+  "salesNoteShort": "Ventes HT = factures validées moins avoirs ; reste à facturer = commandes pas encore facturées.",
+  "salesNoteMore": "En savoir plus sur ces chiffres",
+  "nextReceipts": {
+    "title": "Prochains encaissements",
+    "month": "À encaisser dans les 30 prochains jours",
+    "week": "Dans les 7 prochains jours",
+    "later": "Après 30 jours",
+    "none": "Aucune facture client à encaisser prochainement.",
+    "open": "Voir les factures à encaisser"
   }
 }

@@ -35,6 +35,47 @@ export function salesMonths(invoiced: readonly Cell[], ordered: readonly Cell[])
   return [...by.values()].filter((m) => m.salesHt !== 0 || m.unbilledHt !== 0).sort((a, b) => a.month.localeCompare(b.month));
 }
 
+/** A small "i" in a circle (the chart note's info button). */
+function InfoIcon() {
+  return (
+    <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false">
+      <circle cx="8" cy="8" r="6.75" fill="none" stroke="currentColor" strokeWidth="1.5" />
+      <rect x="7.25" y="7" width="1.5" height="4.5" rx="0.75" fill="currentColor" />
+      <circle cx="8" cy="4.9" r="0.95" fill="currentColor" />
+    </svg>
+  );
+}
+
+/**
+ * G5 (UI review 2026-11-30): the chart note in one short sentence; the full explanation behind an info button
+ * (a native disclosure: Tab to reach it, Enter or Space to open, Escape to close and come back to the button).
+ */
+export function PlotNote() {
+  const { t } = useTranslation('accueil');
+  const box = useRef<HTMLDetailsElement>(null);
+  const more = t('salesNoteMore');
+  return (
+    <div className="design-plot-note o-accueil__note">
+      <span>{t('salesNoteShort')}</span>
+      <details
+        ref={box}
+        className="o-accueil__info"
+        onKeyDown={(e) => {
+          if (e.key !== 'Escape' || !box.current?.open) return;
+          e.stopPropagation();
+          box.current.open = false;
+          box.current.querySelector('summary')?.focus();
+        }}
+      >
+        <summary aria-label={more} title={more}>
+          <InfoIcon />
+        </summary>
+        <p role="note">{t('salesNote')}</p>
+      </details>
+    </div>
+  );
+}
+
 export function SalesPanel() {
   const { t, i18n } = useTranslation('accueil');
   const [months, setMonths] = useState(12);
@@ -176,7 +217,7 @@ export function SalesPanel() {
           </table>
         </div>
       )}
-      {!pending && !failed && <p className="design-plot-note">{t('salesNote')}</p>}
+      {!pending && !failed && <PlotNote />}
     </section>
   );
 }
