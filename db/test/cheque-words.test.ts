@@ -35,8 +35,10 @@ const examples: [number | bigint, string, string][] = [
   [200_200, 'deux mille deux dirhams', 'ألفان ودرهمان'],
   [300_000, 'trois mille dirhams', 'ثلاثة آلاف درهم'],
   [1_100_000, 'onze mille dirhams', 'أحد عشر ألف درهم'],
+  [2_150_000, 'vingt et un mille cinq cents dirhams', 'واحد وعشرون ألفا وخمسمائة درهم'],
   [8_000_000, 'quatre-vingt mille dirhams', 'ثمانون ألف درهم'],
   [10_100_000, 'cent un mille dirhams', 'مائة ألف وألف درهم'],
+  [10_200_000, 'cent deux mille dirhams', 'مائة ألف وألفا درهم'],
   [20_000_000, 'deux cent mille dirhams', 'مائتا ألف درهم'],
   [99_999_999, 'neuf cent quatre-vingt-dix-neuf mille neuf cent quatre-vingt-dix-neuf dirhams et quatre-vingt-dix-neuf centimes',
     'تسعمائة وتسعة وتسعون ألفا وتسعمائة وتسعة وتسعون درهما وتسعة وتسعون سنتيما'],
@@ -45,6 +47,7 @@ const examples: [number | bigint, string, string][] = [
   [123_456_789, 'un million deux cent trente-quatre mille cinq cent soixante-sept dirhams et quatre-vingt-neuf centimes',
     'مليون ومائتان وأربعة وثلاثون ألفا وخمسمائة وسبعة وستون درهما وتسعة وثمانون سنتيما'],
   [200_000_000, 'deux millions de dirhams', 'مليونا درهم'],
+  [1_100_000_000, 'onze millions de dirhams', 'أحد عشر مليون درهم'],
   [100_000_000_000, 'un milliard de dirhams', 'مليار درهم'],
   [100_000_000_000_000n, 'mille milliards de dirhams', 'تريليون درهم'],
 ];
@@ -79,19 +82,23 @@ describe('cheque words, before PDF formatting', () => {
     }
   });
 
-  it('returns complete, space-separated words in both languages for 10,000 reproducible amounts', async () => {
+  it('gives 10,000 distinct amounts complete, distinct words in each language', async () => {
+    // Keep the first 10,000 unique inputs across seven magnitudes. Small centime values recur in the sample.
     const rows = await db.asUser(caller, (q) => q(`
-      WITH amounts AS (
-        SELECT 1 + ('x' || left(md5('cheque-B1-' || i::text), 14))::bit(56)::bigint
+      WITH candidates AS (
+        SELECT i, 1 + ('x' || left(md5('cheque-B1-' || i::text), 14))::bit(56)::bigint
                      % (ARRAY[99,9999,999999,99999999,9999999999,99999999999999,99999999999999999]::bigint[])[1 + i % 7] AS c
-        FROM generate_series(1, 10000) AS i
+        FROM generate_series(1, 15000) AS i
+      ), amounts AS (
+        SELECT c FROM candidates GROUP BY c ORDER BY min(i) LIMIT 10000
       ), words AS MATERIALIZED (
         SELECT app.cheque_amount_in_words(c, 'fr') AS fr, app.cheque_amount_in_words(c, 'ar') AS ar FROM amounts
       )
       SELECT count(*)::int AS total,
+             count(DISTINCT fr)::int AS distinct_fr, count(DISTINCT ar)::int AS distinct_ar,
              count(*) FILTER (WHERE fr ~ '^[^[:space:][:digit:]]+( [^[:space:][:digit:]]+)*$'
                                 AND ar ~ '^[ء-ي]+( [ء-ي]+)*$')::int AS spelled FROM words`));
-    expect(rows).toEqual([{ total: 10_000, spelled: 10_000 }]);
+    expect(rows).toEqual([{ total: 10_000, distinct_fr: 10_000, distinct_ar: 10_000, spelled: 10_000 }]);
   }, 120_000);
 });
 
