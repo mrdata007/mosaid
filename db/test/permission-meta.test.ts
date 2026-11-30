@@ -37,6 +37,15 @@ export const SENSITIVE_COLUMNS: readonly (readonly [table: string, column: strin
   ['bank_accounts', 'rib_enc'],
   // sage-task-3
   ['bank_statement_lines', 'label'],
+  // Payroll C2 (0952-0954): pay amounts, family facts and the sealed RIB (payroll definer functions only).
+  ['payroll_settings', 'cimr_employee_bp'],
+  ['employee_pay_terms', 'base_monthly_centimes'],
+  ['employee_pay_terms', 'day_rate_centimes'],
+  ['employee_pay_terms', 'hourly_rate_centimes'],
+  ['employee_pay_facts', 'dependents'],
+  ['employee_pay_facts', 'address'],
+  ['employee_pay_facts', 'rib_enc'],
+  ['employee_pay_facts', 'rib_last4'],
 ];
 
 // Global tables: no company term in their policies (permissions = read-only catalogue; users is

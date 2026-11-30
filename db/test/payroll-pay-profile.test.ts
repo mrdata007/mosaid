@@ -1,0 +1,309 @@
+// Payroll C2 (0952-0954): pay settings, rubrics, pay terms, pay facts and the sealed RIB.
+// Invented people only. The RIB envelope is a fake MSDRV1 shape: the API test seals a real one.
+import { randomUUID } from 'node:crypto';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { seedCompany, type Role, type SeededCompany } from '../src/seed.js';
+import { createTestDb, type TestDb, type UserCtx } from '../src/testing.js';
+
+let t: TestDb;
+let a: SeededCompany;
+let b: SeededCompany;
+let off: SeededCompany;
+let connector: string;
+let keyA: string;
+let empA: string;
+let empA2: string;
+let empB: string;
+let empOff: string;
+
+const PAY_TABLES = ['payroll_settings', 'pay_rubrics', 'employee_pay_terms', 'employee_pay_facts'];
+const wrapped = 'test:' + Buffer.alloc(60, 65).toString('base64');
+const envelope = (fill: number) => Buffer.concat([Buffer.from('MSDRV1\0\0'), Buffer.alloc(56, fill)]);
+const fingerprint = (c: string) => c.repeat(64);
+const thisMonth = () => {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-01`;
+};
+
+const as = (c: SeededCompany, role: Role, deviceId = c.deviceId): UserCtx => ({ companyId: c.companyId, userId: c.userIds[role], deviceId });
+const q = <T>(ctx: UserCtx, sql: string, args: unknown[] = []) => t.asUser(ctx, (x) => x<T>(sql, args));
+const ai = <T>(ctx: UserCtx, sql: string, args: unknown[] = []) => t.asUser(ctx, async (x) => {
+  await x("SELECT set_config('app.ai_channel', '1', true)");
+  return x<T>(sql, args);
+});
+
+const TERMS = 'SELECT app.employee_pay_terms_set_once($1, $2, $3, $4, $5, $6, $7, $8, $9)::text AS id';
+const FACTS = 'SELECT app.employee_pay_facts_set_once($1, $2, $3, $4, $5, $6, $7)::text AS id';
+const RIB = 'SELECT app.employee_rib_set_once($1, $2, $3, $4, $5, $6)::text AS id';
+const SETTINGS = 'SELECT app.payroll_settings_set_once($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)::text AS id';
+const PROFILE = 'SELECT app.employee_pay_profile($1) AS p';
+const terms = (emp: string, from: string, basis: string, amount: number, event = randomUUID()) =>
+  [event, emp, from, basis, amount, basis === 'heure' ? 'timesheets' : basis === 'jour' ? 'attendance' : 'manual', '2020-03-01', false, 'cdi'];
+const facts = (emp: string, from: string, dependents: number, event = randomUUID()) =>
+  [event, emp, from, dependents, 'marie', '12 rue fictive, Agadir', 'virement'];
+const rib = (emp: string, key: string, last4: string, fill: number, event = randomUUID()) =>
+  [event, emp, key, envelope(fill), last4, fingerprint(String(fill % 10))];
+const settings = (from: string, event = randomUUID()) =>
+  [event, from, null, null, null, null, false, 300, 600, null, null];
+
+type Profile = { terms: Record<string, unknown>[]; facts: Record<string, unknown>[] };
+const profile = (ctx: UserCtx, emp: string) => q<{ p: Profile }>(ctx, PROFILE, [emp]).then(([r]) => r!.p);
+
+async function employee(c: SeededCompany, name: string): Promise<string> {
+  const [row] = await t.asAdmin((x) => x<{ id: string }>(
+    `INSERT INTO employees (company_id, display_name, face_photo_path, hourly_cost_centimes, worker_kind)
+     VALUES ($1, $2, 'p/face.jpg', 5000, 'journalier') RETURNING id::text AS id`, [c.companyId, name]));
+  return row!.id;
+}
+
+beforeAll(async () => {
+  t = await createTestDb();
+  a = await seedCompany(t, 'Paie fictive A');
+  b = await seedCompany(t, 'Paie fictive B');
+  off = await seedCompany(t, 'Paie fictive éteinte');
+  empA = await employee(a, 'Ouvrier fictif A');
+  empA2 = await employee(a, 'Employée fictive A2');
+  empB = await employee(b, 'Ouvrier fictif B');
+  empOff = await employee(off, 'Ouvrier fictif hors paie');
+  keyA = randomUUID();
+  await t.asAdmin((x) => x('INSERT INTO company_file_keys (id, company_id, wrapped_key) VALUES ($1, $2, $3)', [keyA, a.companyId, wrapped]));
+  const [device] = await t.asAdmin((x) => x<{ id: string }>(
+    `INSERT INTO enrolled_devices (company_id, label, user_id, enrolled_by, kind)
+     VALUES ($1, 'Connecteur de test', $2, $2, 'connector') RETURNING id::text AS id`, [a.companyId, a.userIds.owner]));
+  connector = device!.id;
+  await q(as(a, 'owner'), 'SELECT app.set_payroll_enabled(true)');
+  await q(as(b, 'owner'), 'SELECT app.set_payroll_enabled(true)');
+}, 240_000);
+
+afterAll(async () => { await t?.db.close(); });
+
+describe('tables', () => {
+  it('grant app_user nothing: every read and write goes through a payroll definer function', async () => {
+    for (const table of PAY_TABLES) {
+      await expect(q(as(a, 'owner'), `SELECT count(*) FROM public.${table}`)).rejects.toMatchObject({ code: '42501' });
+      const rows = await t.asAdmin((x) => x<{ forced: boolean; enabled: boolean; owner: string }>(
+        `SELECT c.relforcerowsecurity AS forced, c.relrowsecurity AS enabled, pg_get_userbyid(c.relowner) AS owner
+           FROM pg_class c WHERE c.oid = $1::regclass`, [`public.${table}`]));
+      expect(rows).toEqual([{ forced: true, enabled: true, owner: 'app_owner' }]);
+    }
+  });
+
+  it('turning payroll on seeds the bilingual rubrics once; exempt allowances ship inactive', async () => {
+    const rows = await q<{ code: string; label_fr: string; label_ar: string; kind: string; active: boolean; in_ir_base: boolean }>(
+      as(a, 'rh'), 'SELECT code, label_fr, label_ar, kind, active, in_ir_base FROM app.pay_rubrics_list()');
+    expect(rows.map((r) => r.code)).toEqual([
+      'base', 'days', 'hours', 'hs25', 'hs50', 'hs100', 'conge_paye', 'jour_ferie', 'anciennete', 'prime_imposable',
+      'indemnite_transport', 'prime_panier', 'indemnite_representation', 'cnss', 'amo', 'cimr', 'ir', 'avance',
+      'allocations_familiales', 'tfp',
+    ]);
+    expect(rows.every((r) => r.label_fr.length > 0 && /[؀-ۿ]/.test(r.label_ar))).toBe(true);
+    expect(rows.filter((r) => !r.active).map((r) => r.code)).toEqual(['indemnite_transport', 'prime_panier', 'indemnite_representation']);
+    expect(rows.filter((r) => r.kind !== 'gain').every((r) => !r.in_ir_base)).toBe(true);
+    await q(as(a, 'owner'), 'SELECT app.set_payroll_enabled(true)');
+    expect(await q(as(a, 'owner'), 'SELECT * FROM app.pay_rubrics_list()')).toHaveLength(20);
+    // The company that never turned payroll on has no rubric.
+    expect(await t.asAdmin((x) => x('SELECT 1 FROM pay_rubrics WHERE company_id = $1', [off.companyId]))).toEqual([]);
+  });
+});
+
+describe('rights, switch and AI wall', () => {
+  const reads = (emp: string): [string, unknown[]][] => [
+    [PROFILE, [emp]], ['SELECT * FROM app.payroll_settings_list()', []], ['SELECT * FROM app.pay_rubrics_list()', []],
+  ];
+  const writes = (emp: string): [string, unknown[]][] => [
+    [TERMS, terms(emp, '2026-01-01', 'mois', 500000)], [FACTS, facts(emp, '2026-01-01', 1)],
+    [RIB, rib(emp, keyA, '1234', 1)], [SETTINGS, settings('2026-01-01')],
+    ['SELECT * FROM app.payroll_rib_key($1, $2)', [randomUUID(), wrapped]],
+  ];
+
+  it('owner and a new rh role read and write; admin, finance, read-only accountant and workers get nothing', async () => {
+    for (const role of ['owner', 'rh'] as const) {
+      for (const [sql, args] of [...writes(empA), ...reads(empA)]) await q(as(a, role), sql, args);
+    }
+    for (const role of ['admin', 'finance', 'comptable_lecture', 'worker'] as const) {
+      for (const [sql, args] of [...reads(empA), ...writes(empA)]) {
+        await expect(q(as(a, role), sql, args), `${role}: ${sql}`).rejects.toThrow('forbidden_role');
+      }
+    }
+  });
+
+  it('the company switch off refuses even the owner, and the data of another company stays out of reach', async () => {
+    for (const [sql, args] of [...reads(empOff), ...writes(empOff)]) {
+      await expect(q(as(off, 'owner'), sql, args), sql).rejects.toThrow('forbidden_role');
+    }
+    await expect(profile(as(b, 'owner'), empA)).rejects.toThrow('not_found');
+    await expect(q(as(b, 'owner'), TERMS, terms(empA, '2026-01-01', 'mois', 500000))).rejects.toThrow('not_found');
+    expect((await profile(as(b, 'owner'), empB)).terms).toEqual([]);
+  });
+
+  it('refuses every read and write under app.ai_channel and on a connector, before any right is looked at', async () => {
+    for (const [sql, args] of [...reads(empA), ...writes(empA)]) {
+      await expect(ai(as(a, 'owner'), sql, args), sql).rejects.toThrow('forbidden_role');
+      await expect(q(as(a, 'owner', connector), sql, args), sql).rejects.toThrow('forbidden_role');
+    }
+  });
+
+  it('the row policy is a second lock: app_owner sees no pay row under an AI channel or with the switch off', async () => {
+    // Always rolled back: the switch is turned off inside the probe only.
+    const count = async (setup: string[]) => {
+      let n = -1;
+      const probe = new Error('rollback probe');
+      await expect(t.asAdmin(async (x) => {
+        await x("SELECT set_config('app.company_id', $1, true), set_config('app.user_id', $2, true), set_config('app.device_id', $3, true)",
+          [a.companyId, a.userIds.owner, a.deviceId]);
+        for (const s of setup) await x(s);
+        await x('SET LOCAL ROLE app_owner');
+        const [r] = await x<{ n: number }>(
+          `SELECT (SELECT count(*) FROM employee_pay_terms) + (SELECT count(*) FROM employee_pay_facts)
+                + (SELECT count(*) FROM pay_rubrics) + (SELECT count(*) FROM payroll_settings) AS n`);
+        n = Number(r!.n);
+        throw probe;
+      })).rejects.toBe(probe);
+      return n;
+    };
+    expect(await count([])).toBeGreaterThan(20);
+    expect(await count(["SELECT set_config('app.ai_channel', '1', true)"])).toBe(0);
+    expect(await count(["UPDATE companies SET payroll_enabled = false WHERE id = current_setting('app.company_id')::uuid"])).toBe(0);
+  });
+});
+
+describe('pay terms, pay facts and the sealed RIB', () => {
+  it('pay terms are dated by month, replay safe, and keep Pointage\'s pay basis and day rate in step', async () => {
+    const owner = as(a, 'owner');
+    const event = randomUUID();
+    const [first] = await q<{ id: string }>(owner, TERMS, terms(empA2, '2025-01-01', 'jour', 15000, event));
+    await expect(q(owner, TERMS, terms(empA2, '2025-01-01', 'jour', 15000, event))).resolves.toEqual([first]);
+    await expect(q(owner, TERMS, terms(empA2, '2025-01-01', 'jour', 16000, event))).rejects.toThrow('invalid_event');
+    await expect(q(owner, TERMS, terms(empA2, '2025-01-15', 'jour', 15000))).rejects.toThrow('invalid_input');
+    await expect(q(owner, TERMS, terms(empA2, '2025-01-01', 'jour', 0))).rejects.toThrow('invalid_amount');
+    await expect(q(owner, TERMS, terms(empA2, '2025-01-01', 'tache', 100))).rejects.toThrow('invalid_input');
+    const pointage = () => t.asAdmin((x) => x('SELECT pay_basis, day_rate_centimes::int AS rate FROM employees WHERE id = $1', [empA2]));
+    expect(await pointage()).toEqual([{ pay_basis: 'jour', rate: 15000 }]);
+    // A later month in the future does not move today's figure; the same month again replaces it.
+    await q(owner, TERMS, terms(empA2, '2099-01-01', 'mois', 900000));
+    expect(await pointage()).toEqual([{ pay_basis: 'jour', rate: 15000 }]);
+    await q(owner, TERMS, terms(empA2, '2025-01-01', 'jour', 17500));
+    expect(await pointage()).toEqual([{ pay_basis: 'jour', rate: 17500 }]);
+    const p = await profile(as(a, 'rh'), empA2);
+    expect(p.terms.map((r) => [r.valid_from, r.pay_basis, r.amount_centimes])).toEqual([
+      ['2099-01-01', 'mois', 900000], ['2025-01-01', 'jour', 17500],
+    ]);
+  });
+
+  it('seals the RIB: only the last four digits come back, never the envelope or its key, and the history is masked', async () => {
+    const rh = as(a, 'rh');
+    await q(rh, FACTS, facts(empA2, '2025-01-01', 2));
+    await q(rh, RIB, rib(empA2, keyA, '4321', 3));
+    const p = await profile(rh, empA2);
+    const now = p.facts.find((f) => f.valid_from === thisMonth())!;
+    expect(now).toMatchObject({ rib_last4: '4321', dependents: 2, pay_method: 'virement' });
+    expect(JSON.stringify(p)).not.toMatch(/rib_enc|rib_key|MSDRV|TVNEUlYx/);
+    // The month before keeps the RIB it had (none), so "changed since the last paid run" stays visible.
+    expect(p.facts.find((f) => f.valid_from === '2025-01-01')).toMatchObject({ rib_last4: null, rib_changed_at: null });
+    const audit = await t.asAdmin((x) => x<{ new_row: Record<string, unknown> }>(
+      "SELECT new_row FROM audit_log WHERE table_name = 'employee_pay_facts' AND row_id = $1", [String(now.id)]));
+    expect(audit.length).toBeGreaterThan(0);
+    for (const r of audit) {
+      expect(r.new_row).toMatchObject({ rib_enc: '[masqué]', rib_last4: '[masqué]', dependents: '[masqué]', address: '[masqué]' });
+    }
+    const termsAudit = await t.asAdmin((x) => x<{ new_row: Record<string, unknown> }>(
+      "SELECT new_row FROM audit_log WHERE table_name = 'employee_pay_terms' AND company_id = $1", [a.companyId]));
+    expect(termsAudit.every((r) => r.new_row.day_rate_centimes === '[masqué]' && r.new_row.base_monthly_centimes === '[masqué]')).toBe(true);
+  });
+
+  it('only the RIB writer changes a RIB: a facts update keeps it and a new month carries it', async () => {
+    const rh = as(a, 'rh');
+    await q(rh, FACTS, facts(empA2, thisMonth(), 4));
+    await q(rh, FACTS, facts(empA2, '2099-02-01', 1));
+    let p = await profile(rh, empA2);
+    expect(p.facts.find((f) => f.valid_from === thisMonth())).toMatchObject({ rib_last4: '4321', dependents: 4 });
+    expect(p.facts.find((f) => f.valid_from === '2099-02-01')).toMatchObject({ rib_last4: '4321', dependents: 1 });
+    // A new RIB reaches this month and the later rows; a bad envelope or a retired key is refused.
+    await q(rh, RIB, rib(empA2, keyA, '8765', 5));
+    p = await profile(rh, empA2);
+    expect(p.facts.filter((f) => f.rib_last4 === '8765').map((f) => f.valid_from)).toEqual(['2099-02-01', thisMonth()]);
+    await expect(q(rh, RIB, [randomUUID(), empA2, keyA, Buffer.from('plain RIB 0123456789'), '6789', fingerprint('a')]))
+      .rejects.toThrow('invalid_input');
+    await expect(q(rh, RIB, rib(empA2, randomUUID(), '1111', 6))).rejects.toThrow('invalid_event');
+    await expect(q(rh, RIB, [randomUUID(), empA2, keyA, envelope(7), '12a4', fingerprint('b')])).rejects.toThrow('invalid_input');
+    const sig = await t.asAdmin((x) => x<{ args: string }>(
+      "SELECT pg_get_function_identity_arguments('app.employee_pay_facts_set_once'::regproc) AS args"));
+    expect(sig[0]!.args).not.toMatch(/bytea|rib/);
+  });
+
+  it('settings are dated by month, need both CIMR shares together, and refuse an unknown bank account', async () => {
+    const rh = as(a, 'rh');
+    await q(rh, SETTINGS, settings('2026-02-01'));
+    await expect(q(rh, SETTINGS, [randomUUID(), '2026-02-01', null, null, null, null, false, 300, null, null, null])).rejects.toThrow('invalid_input');
+    await expect(q(rh, SETTINGS, [randomUUID(), '2026-02-03', null, null, null, null, false, null, null, null, null])).rejects.toThrow('invalid_input');
+    await expect(q(rh, SETTINGS, [randomUUID(), '2026-02-01', null, null, null, 'arrondi', false, null, null, null, null])).rejects.toThrow('invalid_input');
+    await expect(q(rh, SETTINGS, [randomUUID(), '2026-02-01', null, null, null, null, false, null, null, null, randomUUID()])).rejects.toThrow('not_found');
+    const rows = await q<{ valid_from: string; monthly_hours: string | null; cimr_employer_bp: number }>(rh,
+      'SELECT valid_from::text, monthly_hours, cimr_employer_bp FROM app.payroll_settings_list()');
+    expect(rows.find((r) => r.valid_from === '2026-02-01')).toEqual({ valid_from: '2026-02-01', monthly_hours: null, cimr_employer_bp: 600 });
+  });
+});
+
+// Lead rule from C2 on (#203): every app / public function whose body names a payroll table refuses under
+// app.ai_channel = '1' before doing anything. Called with NULL arguments as the migration login, so the
+// function's own first statement is what is tested (not a grant).
+const PAY_TABLE_RE = '\\m(payroll_settings|pay_rubrics|employee_pay_terms|employee_pay_facts|pay_runs|pay_run_employees|payslips|payslip_lines|salary_advances|pay_adjustments_due|pay_run_payments|pay_declarations|payroll_access_log)\\M';
+
+async function payrollFunctions(): Promise<{ sig: string; call: string }[]> {
+  return t.asAdmin((x) => x<{ sig: string; call: string }>(
+    `SELECT p.oid::regprocedure::text AS sig,
+            'SELECT * FROM ' || quote_ident(n.nspname) || '.' || quote_ident(p.proname) || '(' ||
+              coalesce((SELECT string_agg('NULL::' || format_type(a.t, NULL), ', ' ORDER BY a.i)
+                          FROM unnest(p.proargtypes::oid[]) WITH ORDINALITY AS a(t, i)), '') || ')' AS call
+       FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+      WHERE n.nspname IN ('app', 'public') AND p.prokind = 'f'
+        AND p.prorettype <> 'trigger'::regtype AND p.prosrc ~ $1
+      ORDER BY 1`, [PAY_TABLE_RE]));
+}
+
+async function refusesUnderAi(call: string): Promise<string> {
+  return t.asAdmin(async (x) => {
+    await x("SELECT set_config('app.company_id', $1, true), set_config('app.user_id', $2, true), set_config('app.device_id', $3, true), set_config('app.ai_channel', '1', true)",
+      [a.companyId, a.userIds.owner, a.deviceId]);
+    try {
+      await x(call);
+      return 'ran';
+    } catch (e) {
+      return (e as Error).message;
+    }
+  });
+}
+
+it('every app / public function that names a payroll table refuses under app.ai_channel', async () => {
+  const fns = await payrollFunctions();
+  expect(fns.map((f) => f.sig)).toEqual(expect.arrayContaining([
+    'app._payroll_seed_rubrics()', 'app.employee_pay_profile(uuid)', 'app.pay_rubrics_list()', 'app.payroll_settings_list()',
+    'app.employee_rib_set_once(uuid,uuid,uuid,bytea,text,text)',
+  ]));
+  const leaks: string[] = [];
+  for (const f of fns) {
+    const outcome = await refusesUnderAi(f.call);
+    if (outcome !== 'forbidden_role') leaks.push(`${f.sig}: ${outcome}`);
+  }
+  expect(leaks).toEqual([]);
+});
+
+it('the scan would catch a new payroll reader that forgets the wall (checked inside a rolled-back transaction)', async () => {
+  const probe = new Error('rollback probe');
+  let found: unknown;
+  let outcome: unknown;
+  await expect(t.asAdmin(async (x) => {
+    await x(`CREATE FUNCTION app.zz_forgot_the_wall() RETURNS bigint LANGUAGE sql SECURITY DEFINER
+      AS $$ SELECT count(*) FROM public.employee_pay_terms $$`);
+    found = (await x<{ sig: string }>(
+      `SELECT p.oid::regprocedure::text AS sig FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+        WHERE n.nspname = 'app' AND p.prorettype <> 'trigger'::regtype AND p.prosrc ~ $1 AND p.proname = 'zz_forgot_the_wall'`,
+      [PAY_TABLE_RE])).map((r) => r.sig);
+    await x("SELECT set_config('app.ai_channel', '1', true)");
+    outcome = (await x<{ n: string }>('SELECT app.zz_forgot_the_wall()::text AS n')).length;
+    throw probe;
+  })).rejects.toBe(probe);
+  expect(found).toEqual(['app.zz_forgot_the_wall()']);
+  expect(outcome).toBe(1);
+  expect(await t.asAdmin((x) => x("SELECT 1 FROM pg_proc WHERE proname = 'zz_forgot_the_wall'"))).toEqual([]);
+});
