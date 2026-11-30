@@ -4,6 +4,7 @@ export {
   StepUpBody,
   WebEnrolAnswer,
   WebEnrolBody,
+  WebEnrolShortBody,
   WebFaceLoginBody,
   WebFacesAnswer,
   WebLoginAnswer,

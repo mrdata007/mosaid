@@ -23,4 +23,5 @@ it.each(['script first', 'app first'])('requests the welcome reservation once wh
 
   expect(await takeBootSession(transport)).toMatchObject({ status: 200, body });
   expect(read).toHaveBeenCalledTimes(1);
+  expect(read).toHaveBeenCalledWith('/v1/web/session?welcome=1&app=1', expect.anything());
 });

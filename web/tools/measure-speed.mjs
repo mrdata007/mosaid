@@ -6,7 +6,8 @@
 //
 // By default starts local Fastify API on 127.0.0.1:18080 and `vite preview` on 127.0.0.1:14173
 // (proxying /v1 via MOSAID_API_TARGET), enrols the seeded browser device, sets/verifies PIN, and
-// runs 3 cold-cache iterations per screen.
+// runs 3 cold-cache iterations per screen. Each screen is compared with the 2,000 ms target.
+// XFAIL records a known slow screen. An unexpected pass or a new failure exits nonzero; setup and page errors fail normally.
 import { spawn } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -15,6 +16,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { chromium } from '@playwright/test';
+import { PHONE_READY_TARGET_MS, phoneReadiness } from './phone-readiness.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const WEB_DIR = resolve(HERE, '..');
@@ -46,6 +48,7 @@ const API_ORIGIN = `http://127.0.0.1:${API_PORT}`;
 const WEB_ORIGIN = `http://127.0.0.1:${WEB_PORT}`;
 const DB_URL = process.env.DATABASE_URL ?? 'postgres://erp_api:dev@127.0.0.1:55435/erp';
 const ITERATIONS = Number(process.env.MEASURE_ITERS ?? 3);
+if (!Number.isSafeInteger(ITERATIONS) || ITERATIONS < 1) throw new Error('MEASURE_ITERS must be a positive integer');
 
 function median(nums) {
   const s = [...nums].sort((a, b) => a - b);
@@ -219,9 +222,11 @@ async function obtainCookies(enrolCode, pin) {
   return { moDev: loginCookies.mo_dev ?? cookies.mo_dev, moSess: loginCookies.mo_sess };
 }
 
+// #141 tracks these four cold-phone screens. Remove a screen’s marker once its median meets the target.
 const SCREENS = [
   {
     id: 'login',
+    expectedFailure: true,
     label: 'Phone login',
     path: '/',
     signedIn: false,
@@ -231,6 +236,7 @@ const SCREENS = [
   },
   {
     id: 'accueil',
+    expectedFailure: true,
     label: 'Accueil (phone)',
     path: '/a/accueil/accueil',
     signedIn: true,
@@ -240,6 +246,7 @@ const SCREENS = [
   },
   {
     id: 'reassort',
+    expectedFailure: true,
     label: 'Inventaire > Réassort',
     path: '/a/inventaire/reassort',
     signedIn: true,
@@ -249,6 +256,7 @@ const SCREENS = [
   },
   {
     id: 'demandes',
+    expectedFailure: true,
     label: 'Achats > Demandes',
     path: '/a/achats/demandes',
     signedIn: true,
@@ -292,6 +300,14 @@ async function measureScreen(browser, screen, cookies, serverTimings) {
     const page = await context.newPage();
     const pageErrors = [];
     page.on('pageerror', (error) => pageErrors.push(error.message));
+    page.on('response', (res) => {
+      if (res.url().startsWith(WEB_ORIGIN + '/v1/') && res.status() >= 400) {
+        pageErrors.push(res.status() + ' ' + new URL(res.url()).pathname);
+      }
+    });
+    page.on('requestfailed', (req) => {
+      if (req.url().startsWith(WEB_ORIGIN + '/v1/')) pageErrors.push('Request failed: ' + new URL(req.url()).pathname);
+    });
     const cdp = await context.newCDPSession(page);
     await cdp.send('Network.enable');
     await cdp.send('Network.setCacheDisabled', { cacheDisabled: true });
@@ -347,6 +363,7 @@ async function measureScreen(browser, screen, cookies, serverTimings) {
       const headings = await page.locator('h1, [role="alert"]').allTextContents();
       throw new Error(`${screen.label} failed to render. Headings: ${headings.join(' | ')}. Browser errors: ${pageErrors.join(' | ')}`, { cause: error });
     }
+    if (pageErrors.length) throw new Error(screen.label + ' failed during measurement: ' + pageErrors.join(' | '));
     const totalMs = Math.round(performance.now() - t0);
     done = true;
 
@@ -385,6 +402,8 @@ async function main() {
       const results = [];
       for (const s of SCREENS) {
         const r = await measureScreen(browser, s, cookies, serverTimings);
+        r.targetMs = PHONE_READY_TARGET_MS;
+        r.outcome = phoneReadiness(r.medianMs, s.expectedFailure === true);
         results.push(r);
         console.log(`\n=== ${r.label} (${r.path}) ===`);
         console.log(`Median: ${r.medianMs} ms | JS before ready: ${(r.medianJsBytes / 1024).toFixed(1)} kB`);
@@ -396,9 +415,10 @@ async function main() {
         }
       }
 
-      console.log('\n=== SUMMARY (MEDIAN OF 3) ===');
+      console.log(`\n=== PHONE READINESS (median of ${ITERATIONS}, target ≤ ${PHONE_READY_TARGET_MS} ms) ===`);
       for (const r of results) {
-        console.log(`${r.label}: ${r.medianMs} ms (JS ${(r.medianJsBytes / 1024).toFixed(1)} kB)`);
+        console.log(`${r.outcome} ${r.label}: ${r.medianMs} ms (JS ${(r.medianJsBytes / 1024).toFixed(1)} kB)`);
+        if (r.outcome === 'FAIL' || r.outcome === 'XPASS') process.exitCode = 1;
       }
       if (OUT_JSON_PATH) {
         writeFileSync(resolve(ROOT_DIR, OUT_JSON_PATH), JSON.stringify({ measuredAt: new Date().toISOString(), results }, null, 2));
