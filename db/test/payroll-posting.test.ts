@@ -87,6 +87,22 @@ const accounts = (entryId: string) => admin<{ code: string; dr: number; cr: numb
      FROM ledger_lines l JOIN ledger_accounts a ON a.company_id = l.company_id AND a.id = l.account_id
     WHERE l.entry_id = $1 GROUP BY a.code ORDER BY a.code`, [entryId]);
 
+/** One validated roll-call day for one person (written as the migration login). */
+async function rollCall(co: SeededCompany, emp: string, date: string): Promise<void> {
+  const site = (await one<{ id: string }>(as(co, 'owner'),
+    `SELECT app.create_chantier_once($1, NULL, $2, NULL, '{}'::jsonb, 'suivi', ARRAY['Gros œuvre'])::text AS id`,
+    [randomUUID(), `Chantier fictif ${date}`])).id;
+  await t.asAdmin(async (x) => {
+    const [s] = await x<{ id: string }>(
+      `INSERT INTO attendance_sheets (company_id, project_id, work_date, client_event_id, created_by, updated_by)
+       VALUES ($1, $2, $3, gen_random_uuid(), $4, $4) RETURNING id::text AS id`, [co.companyId, site, date, co.userIds.owner]);
+    await x(`INSERT INTO attendance_days (company_id, sheet_id, project_id, work_date, employee_id, state, created_by)
+             VALUES ($1, $2, $3, $4, $5, 'present', $6)`, [co.companyId, s!.id, site, date, emp, co.userIds.owner]);
+    await x(`UPDATE attendance_sheets SET status = 'signe', signed_by = $2, signed_at = now(), head_count = 1 WHERE id = $1`, [s!.id, co.userIds.owner]);
+    await x(`UPDATE attendance_sheets SET status = 'valide', validated_by = $2, validated_at = now() WHERE id = $1`, [s!.id, co.userIds.owner]);
+  });
+}
+
 beforeAll(async () => {
   t = await createTestDb();
   a = await seedCompany(t, 'Paie validation fictive A');
@@ -137,7 +153,8 @@ describe('tables and wall', () => {
     expect(await admin(`SELECT r.key, a.code FROM ledger_account_rules r JOIN ledger_accounts a ON a.id = r.account_id
                          WHERE r.company_id = $1 AND r.key LIKE 'payroll\\_%' ORDER BY r.key`, [a.companyId])).toEqual([
       { key: 'payroll_advances', code: '3431' }, { key: 'payroll_allowances', code: '61713' }, { key: 'payroll_bonuses', code: '61712' },
-      { key: 'payroll_cnss', code: '4441' }, { key: 'payroll_ir', code: '44525' }, { key: 'payroll_net', code: '4432' },
+      { key: 'payroll_cnss', code: '4441' }, { key: 'payroll_family_allowances', code: '61741' }, { key: 'payroll_ir', code: '44525' },
+      { key: 'payroll_net', code: '4432' },
       { key: 'payroll_retirement', code: '4443' }, { key: 'payroll_retirement_employer', code: '61742' },
       { key: 'payroll_social_employer', code: '61741' }, { key: 'payroll_tfp', code: '61741' }, { key: 'payroll_wages', code: '61711' },
     ]);
@@ -226,6 +243,9 @@ describe('posting the golden month (company a, ledger live)', () => {
     expect(r).toMatchObject({ status: 'valide', number: 'PAIE-2026-0001', posted_by: a.userIds.owner });
     expect(r.posted_at).toBeTruthy();
     expect(r.ledger_entry_id).toBeTruthy();
+    // A posted run is frozen: a roll-call day added after the posting never makes it read stale.
+    await rollCall(a, await employee(a, 'Ouvrier tardif sans conditions fictif A'), '2026-03-20');
+    expect(await get(as(a, 'rh'), run)).toMatchObject({ status: 'valide', fresh: true, warnings: [] });
     // Gap-free numbers 1..12, given in name order (the database's own collation).
     const slips = await admin<{ number: number; display_number: string }>(
       `SELECT p.number, p.display_number FROM payslips p JOIN employees e ON e.id = p.employee_id
@@ -364,8 +384,8 @@ describe('reversing a posted run', () => {
       if (Object.keys(typed).length > 0) await fill(rh, again, gold.get(g.id)!, typed);
     }
     await compute(rh, again);
-    await fill(rh, again, (await admin<{ id: string }>(`SELECT id::text FROM employees WHERE company_id = $1 AND display_name = 'Ouvrier sans conditions fictif A'`,
-      [a.companyId]))[0]!.id, { excluded_time_ack: true });
+    for (const w of await admin<{ id: string }>(`SELECT id::text FROM employees WHERE company_id = $1 AND display_name LIKE '%sans conditions fictif A'`,
+      [a.companyId])) await fill(rh, again, w.id, { excluded_time_ack: true });
     await compute(rh, again);
     await check(as(a, 'owner'), again);
     await post(as(a, 'owner'), again);
@@ -401,7 +421,8 @@ describe('G1 + G7 + G10, per-account totals checked by hand (company c)', () => 
     ]);
     expect(e.total).toBe(2142011);
     expect(await admin(`SELECT lines FROM ledger_pay_run_events WHERE run_id = $1 AND event = 'post'`, [runC])).toEqual([{ lines: [
-      { key: 'payroll_social_employer', debit: 307093, credit: 0 }, { key: 'payroll_tfp', debit: 28896, credit: 0 },
+      { key: 'payroll_family_allowances', debit: 115585, credit: 0 }, { key: 'payroll_social_employer', debit: 191508, credit: 0 },
+      { key: 'payroll_tfp', debit: 28896, credit: 0 },
       { key: 'payroll_wages', debit: 1806022, credit: 0 },
       { key: 'payroll_cnss', debit: 0, credit: 435315 }, { key: 'payroll_ir', debit: 0, credit: 81978 },
       { key: 'payroll_net', debit: 0, credit: 1624718 },
@@ -425,6 +446,19 @@ describe('G1 + G7 + G10, per-account totals checked by hand (company c)', () => 
     expect(await admin(`SELECT count(*)::int AS n FROM payslips WHERE run_id = $1`, [feb])).toEqual([{ n: 0 }]);
     // Only a posted run is reversed.
     await expect(reverse(as(c, 'owner'), feb)).rejects.toThrow('invalid_transition');
+    // Paused ledger (live = false): the locked month refuses the posting all the same, and no number is used (a
+    // paused posting would otherwise wait for a resume that can never post it).
+    const counters = () => admin<{ doc_type: string; n: number }>(
+      `SELECT doc_type, last_number AS n FROM document_counters WHERE company_id = $1 AND doc_type IN ('pay_run', 'payslip') ORDER BY doc_type`,
+      [c.companyId]);
+    const before = await counters();
+    await admin(`UPDATE ledger_settings SET live = false WHERE company_id = $1`, [c.companyId]);
+    await expect(post(as(c, 'owner'), feb)).rejects.toThrow('period_locked');
+    await expect(reverse(as(c, 'owner'), runC)).rejects.toThrow('period_locked');
+    await admin(`UPDATE ledger_settings SET live = true WHERE company_id = $1`, [c.companyId]);
+    expect(await counters()).toEqual(before);
+    expect(await status(feb)).toBe('verifie');
+    expect(await admin(`SELECT count(*)::int AS n FROM ledger_pay_run_events WHERE run_id = $1`, [feb])).toEqual([{ n: 0 }]);
   });
 });
 
@@ -479,6 +513,34 @@ describe('ledger off (company b)', () => {
     await admin(`UPDATE ledger_settings SET live = true, books_start = '2026-01-01' WHERE company_id = $1`, [b.companyId]);
     expect(await status(apr)).toBe('verifie');
     expect(await status(runB)).toBe('valide');
+  });
+});
+
+describe('a run posted before the books existed (company e)', () => {
+  it('reverses the payroll side and writes the before_start skip, never period_locked', async () => {
+    const e = await seedCompany(t, 'Paie avant compta fictive E');
+    await q(as(e, 'owner'), 'SELECT app.set_payroll_enabled(true)');
+    await goldenPerson(e, 'G2');
+    const rh = as(e, 'rh');
+    const mar = await open(rh, 2026, 3);
+    await compute(rh, mar);
+    await check(as(e, 'owner'), mar);
+    await post(as(e, 'owner'), mar);
+    // The books start in April: March is carried in (before_start), it has no entry.
+    await q(as(e, 'owner'), `SELECT app.ledger_activate_once($1, '2026-04-01'::date, true)`, [randomUUID()]);
+    expect(await admin(`SELECT source_event, reason, entry_id FROM ledger_source_events WHERE company_id = $1 AND source_type = 'pay_run'`,
+      [e.companyId])).toEqual([{ source_event: 'post', reason: 'before_start', entry_id: null }]);
+    expect(await reverse(as(e, 'owner'), mar)).toBe(mar);
+    expect(await status(mar)).toBe('annule');
+    expect(await admin(`SELECT DISTINCT status FROM payslips WHERE run_id = $1`, [mar])).toEqual([{ status: 'annule' }]);
+    expect(await admin(`SELECT source_event, reason, entry_id FROM ledger_source_events WHERE company_id = $1 AND source_type = 'pay_run'
+                         ORDER BY source_event`, [e.companyId])).toEqual([
+      { source_event: 'post', reason: 'before_start', entry_id: null }, { source_event: 'reverse', reason: 'before_start', entry_id: null }]);
+    expect(await admin(`SELECT count(*)::int AS n FROM ledger_entries WHERE company_id = $1 AND source_type = 'pay_run'`, [e.companyId]))
+      .toEqual([{ n: 0 }]);
+    expect(await admin(`SELECT count(*)::int AS n FROM app._ledger_pending_events($1) WHERE source_type = 'pay_run'`, [e.companyId]))
+      .toEqual([{ n: 0 }]);
+    await expectLedgerClean(t, as(e, 'owner'));
   });
 });
 

@@ -1,7 +1,8 @@
 -- Payroll C6: reads of a posted run, and the payroll row of app.ledger_checks.
 --   * app.payroll_payslips_list(run) (payroll.view): the run's payslips with their lines, as stored at posting.
---   * app.payroll_run_get restated from 0958_pay_run_check.sql:209: one change, + the posting and reversal columns
---     (number, posted_by / at, ledger_entry_id, reversed_by / at, reverse_reason).
+--   * app.payroll_run_get restated from 0958_pay_run_check.sql:209: + the posting and reversal columns (number,
+--     posted_by / at, ledger_entry_id, reversed_by / at, reverse_reason); freshness and the live warnings only for a
+--     run still in brouillon / verifie: a posted or reversed run is frozen (fresh true, no warnings, never stale).
 --   * app._ledger_checks_payroll(as_of) + app.ledger_checks restated from 0313_ledger_checks_union.sql:17 (one more
 --     RETURN QUERY line). Row payroll_net_due (information, not blocking in C6): the balance of the account(s) of rule
 --     key payroll_net (4432 by default) against the net to pay of the runs posted (minus reversed) from books_start.
@@ -65,7 +66,9 @@ BEGIN
   IF NOT FOUND THEN
     RAISE EXCEPTION 'not_found';
   END IF;
-  v_fresh := r.computed_at IS NOT NULL AND r.stale_at IS NULL AND app._payroll_run_fresh(p_run);
+  -- A posted or reversed run is what was posted: no recompute, never stale (C12 handles later corrections).
+  v_fresh := r.status IN ('valide', 'annule')
+             OR (r.computed_at IS NOT NULL AND r.stale_at IS NULL AND app._payroll_run_fresh(p_run));
   RETURN jsonb_build_object(
     'id', r.id, 'year', r.year, 'month', r.month, 'kind', r.kind, 'status', r.status,
     'prepared_by', r.prepared_by, 'computed_by', r.computed_by, 'computed_at', r.computed_at,
@@ -74,7 +77,7 @@ BEGIN
     'number', r.number, 'posted_by', r.posted_by, 'posted_at', r.posted_at, 'ledger_entry_id', r.ledger_entry_id,
     'reversed_by', r.reversed_by, 'reversed_at', r.reversed_at, 'reverse_reason', r.reverse_reason,
     'legal', coalesce(r.params_snapshot -> 'legal', '[]'::jsonb),
-    'warnings', app._payroll_run_warnings(p_run, v_fresh),
+    'warnings', CASE WHEN r.status IN ('valide', 'annule') THEN '[]'::jsonb ELSE app._payroll_run_warnings(p_run, v_fresh) END,
     'people', coalesce((
       SELECT jsonb_agg(jsonb_build_object(
                'id', pe.id, 'employee_id', pe.employee_id, 'display_name', e.display_name,

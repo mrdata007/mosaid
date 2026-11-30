@@ -27,6 +27,7 @@ ALTER TABLE public.pay_runs
   ADD FOREIGN KEY (company_id, reversed_by) REFERENCES public.memberships (company_id, user_id),
   -- Posted together: number, who and when (the ledger entry id stays NULL while the ledger is off).
   ADD CHECK ((posted_at IS NULL) = (posted_by IS NULL) AND (posted_at IS NULL) = (number IS NULL)),
+  ADD CHECK (number IS NULL OR number ~ '^PAIE-[0-9]{4}-[0-9]{4,}$'),
   ADD CHECK (posted_at IS NULL OR status IN ('valide', 'annule')),
   ADD CHECK (ledger_entry_id IS NULL OR posted_at IS NOT NULL),
   ADD CHECK (status <> 'valide' OR (posted_at IS NOT NULL AND reversed_at IS NULL)),

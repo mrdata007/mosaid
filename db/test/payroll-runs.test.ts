@@ -333,7 +333,7 @@ describe('a month run for the golden payslips', () => {
     let moved = '';
     await expect(t.asAdmin(async (x) => {
       const [row] = await x<{ status: string }>(
-        `UPDATE pay_runs SET status = 'valide', number = 'PAIE-TEST', posted_by = checked_by, posted_at = now() WHERE id = $1 RETURNING status`, [run]);
+        `UPDATE pay_runs SET status = 'valide', number = 'PAIE-2026-9999', posted_by = checked_by, posted_at = now() WHERE id = $1 RETURNING status`, [run]);
       moved = row!.status;
       throw probe;
     })).rejects.toBe(probe);

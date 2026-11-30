@@ -49,9 +49,11 @@ BEGIN
     ('payroll_bonuses', '61712', '{617}'),
     ('payroll_allowances', '61713', '{617}'),
     ('payroll_social_employer', '61741', '{6174}'),
+    -- Allocations familiales: with CNSS and AMO by default; the accountant may point it at 61744 (Fable C6 review).
+    ('payroll_family_allowances', '61741', '{6174}'),
     -- UNCONFIRMED in the spec (61741 or 61678): 61741 by default, so every charge collected by the CNSS sits together;
-    -- the accountant may point it at 61678 (both classes allowed).
-    ('payroll_tfp', '61741', '{6174,6167}'),
+    -- the accountant may point it at 61678 or a 6176 account (classes 6174, 6167, 6176 allowed).
+    ('payroll_tfp', '61741', '{6174,6167,6176}'),
     ('payroll_retirement_employer', '61742', '{6174}'),
     ('payroll_net', '4432', '{443}'),
     ('payroll_cnss', '4441', '{444}'),
@@ -77,7 +79,7 @@ BEGIN
       'stock_correction_prior_years',
       'expense_default', 'contract_penalties', 'holdback_other', 'cash_shortage', 'cash_surplus',
       'opening_balance', 'result_profit', 'result_loss',
-      'payroll_wages', 'payroll_bonuses', 'payroll_allowances', 'payroll_social_employer', 'payroll_tfp',
+      'payroll_wages', 'payroll_bonuses', 'payroll_allowances', 'payroll_social_employer', 'payroll_family_allowances', 'payroll_tfp',
       'payroll_retirement_employer', 'payroll_net', 'payroll_cnss', 'payroll_retirement', 'payroll_ir', 'payroll_advances'));
 
   -- Existing companies (new ones are seeded from ledger_rule_defaults by the 0302 company trigger).
@@ -89,6 +91,48 @@ BEGIN
   ON CONFLICT DO NOTHING;
 END
 $key$;
+
+-- The allocations familiales rubric posts to its own key (payroll_family_allowances). Restated from
+-- 0952_payroll_settings_rubrics.sql:117 (app._payroll_rubric_seed): one change, the ledger key of
+-- allocations_familiales. Existing companies' system rubric follows (migration login).
+CREATE OR REPLACE FUNCTION app._payroll_rubric_seed()
+  RETURNS TABLE (code text, label_fr text, label_ar text, kind text, in_cnss_base boolean, in_ir_base boolean,
+                 in_seniority_base boolean, ledger_key text, active boolean, "position" smallint)
+  LANGUAGE sql IMMUTABLE SET search_path = app, public, pg_temp AS $$
+  SELECT r.code, r.label_fr, r.label_ar, r.kind, r.cnss, r.ir, r.seniority, r.ledger_key, r.active, r.pos::smallint
+    FROM (VALUES
+      ('base',                     'Salaire de base',                          'الأجر الأساسي',                          'gain',      true,  true,  true,  'payroll_wages',               true,  10),
+      ('absence',                  'Absence non payée',                        'غياب غير مؤدى عنه',                      'gain',      true,  true,  true,  'payroll_wages',               true,  15),
+      ('days',                     'Jours travaillés',                         'أيام العمل',                             'gain',      true,  true,  true,  'payroll_wages',               true,  20),
+      ('hours',                    'Heures travaillées',                       'ساعات العمل',                            'gain',      true,  true,  true,  'payroll_wages',               true,  30),
+      ('hs_day',                   'Heures supplémentaires de jour',           'ساعات إضافية نهارية',                    'gain',      true,  true,  true,  'payroll_wages',               true,  40),
+      ('hs_night',                 'Heures supplémentaires de nuit',           'ساعات إضافية ليلية',                     'gain',      true,  true,  true,  'payroll_wages',               true,  50),
+      ('hs_rest_day',              'Heures supplémentaires, repos, de jour',   'ساعات إضافية يوم الراحة نهارا',          'gain',      true,  true,  true,  'payroll_wages',               true,  60),
+      ('hs_rest_night',            'Heures supplémentaires, repos, de nuit',   'ساعات إضافية يوم الراحة ليلا',           'gain',      true,  true,  true,  'payroll_wages',               true,  65),
+      ('conge_paye',               'Congé payé',                               'عطلة مؤدى عنها',                         'gain',      true,  true,  true,  'payroll_wages',               true,  70),
+      ('jour_ferie_paye',          'Jour férié payé',                          'يوم عطلة رسمية مؤدى عنه',                'gain',      true,  true,  true,  'payroll_wages',               true,  80),
+      ('anciennete',               'Prime d''ancienneté',                      'منحة الأقدمية',                          'gain',      true,  true,  false, 'payroll_wages',               true,  90),
+      ('prime_imposable',          'Prime imposable',                          'منحة خاضعة للضريبة',                     'gain',      true,  true,  false, 'payroll_bonuses',             true, 100),
+      ('indemnite_transport',      'Indemnité de transport',                   'تعويض عن التنقل',                        'gain',      false, false, false, 'payroll_allowances',          false, 110),
+      ('prime_panier',             'Prime de panier',                          'منحة السلة',                             'gain',      false, false, false, 'payroll_allowances',          false, 120),
+      ('indemnite_representation', 'Indemnité de représentation',              'تعويض عن التمثيل',                       'gain',      false, false, false, 'payroll_allowances',          false, 130),
+      ('cnss',                     'Cotisation CNSS',                          'اشتراك الضمان الاجتماعي',                'deduction', false, false, false, 'payroll_cnss',                true, 200),
+      ('amo',                      'Cotisation AMO',                           'اشتراك التأمين الإجباري عن المرض',       'deduction', false, false, false, 'payroll_cnss',                true, 210),
+      ('cimr',                     'Cotisation CIMR',                          'اشتراك التقاعد التكميلي',                 'deduction', false, false, false, 'payroll_retirement',          true, 220),
+      ('ir',                       'Impôt sur le revenu (IR)',                 'الضريبة على الدخل',                      'deduction', false, false, false, 'payroll_ir',                  true, 230),
+      ('avance',                   'Avance sur salaire',                       'تسبيق على الأجر',                        'deduction', false, false, false, 'payroll_advances',            true, 240),
+      ('cnss_employer',            'CNSS part patronale',                      'حصة المشغل في الضمان الاجتماعي',         'employer',  false, false, false, 'payroll_social_employer',     true, 300),
+      ('allocations_familiales',   'Allocations familiales',                   'التعويضات العائلية',                     'employer',  false, false, false, 'payroll_family_allowances',   true, 310),
+      ('amo_employer',             'AMO part patronale',                       'حصة المشغل في التأمين الإجباري عن المرض', 'employer',  false, false, false, 'payroll_social_employer',     true, 320),
+      ('tfp',                      'Taxe de formation professionnelle',        'رسم التكوين المهني',                     'employer',  false, false, false, 'payroll_tfp',                 true, 330),
+      ('cimr_employer',            'CIMR part patronale',                      'حصة المشغل في التقاعد التكميلي',          'employer',  false, false, false, 'payroll_retirement_employer', true, 340)
+    ) AS r (code, label_fr, label_ar, kind, cnss, ir, seniority, ledger_key, active, pos)
+$$;
+ALTER FUNCTION app._payroll_rubric_seed() OWNER TO app_owner;
+ALTER FUNCTION app._payroll_rubric_seed() OWNER TO app_owner;
+REVOKE ALL ON FUNCTION app._payroll_rubric_seed() FROM PUBLIC;
+UPDATE public.pay_rubrics SET ledger_key = 'payroll_family_allowances'
+ WHERE code = 'allocations_familiales' AND system AND ledger_key = 'payroll_social_employer';
 
 -- ---------------------------------------------------------------------------------------------
 -- 2. The run's aggregated lines by rule key (payroll side, walled)
@@ -118,7 +162,8 @@ BEGIN
            WHEN 'gain' THEN pl.ledger_key IN ('payroll_wages', 'payroll_bonuses', 'payroll_allowances')
            WHEN 'refund' THEN pl.ledger_key IN ('payroll_wages', 'payroll_bonuses', 'payroll_allowances')
            WHEN 'deduction' THEN pl.ledger_key IN ('payroll_cnss', 'payroll_retirement', 'payroll_ir', 'payroll_advances')
-           WHEN 'employer' THEN pl.ledger_key IN ('payroll_social_employer', 'payroll_tfp', 'payroll_retirement_employer')
+           WHEN 'employer' THEN pl.ledger_key IN ('payroll_social_employer', 'payroll_family_allowances', 'payroll_tfp',
+                                                  'payroll_retirement_employer')
          END, false)
    ORDER BY pl.rubric_code LIMIT 1;
   IF v_bad IS NOT NULL THEN
@@ -373,6 +418,8 @@ DECLARE
   v_bad text;
   v_entry uuid;
   v_label text;
+  v_pstatus text;
+  v_ystatus text;
   pe record;
   t jsonb;
 BEGIN
@@ -431,6 +478,16 @@ BEGIN
   v_date := (make_date(r.year, r.month, 1) + interval '1 month' - interval '1 day')::date;
   SELECT * INTO v_set FROM public.ledger_settings s WHERE s.company_id = c FOR SHARE;
   IF v_set.books_start IS NOT NULL AND v_date < v_set.books_start THEN
+    RAISE EXCEPTION 'period_locked';
+  END IF;
+  -- A locked month or a closed year refuses too, live AND paused (Fable C6 review): a paused posting into a locked
+  -- month would wait in ledger_pay_run_events and make every resume fail on period_locked.
+  SELECT p.status, y.status INTO v_pstatus, v_ystatus
+    FROM public.fiscal_periods p JOIN public.fiscal_years y ON y.company_id = p.company_id AND y.id = p.fiscal_year_id
+   WHERE p.company_id = c AND v_date BETWEEN p.start_date AND p.end_date;
+  IF v_ystatus = 'closed' THEN
+    RAISE EXCEPTION 'year_closed';
+  ELSIF v_pstatus IS NOT NULL AND v_pstatus <> 'open' THEN
     RAISE EXCEPTION 'period_locked';
   END IF;
 
@@ -505,6 +562,7 @@ DECLARE
   v_post public.ledger_pay_run_events;
   v_pstatus text;
   v_ystatus text;
+  v_before boolean;
 BEGIN
   PERFORM app._payroll_guard('payroll.post');
   IF NOT app.is_owner() THEN
@@ -538,15 +596,24 @@ BEGIN
     RAISE EXCEPTION 'invalid_event';
   END IF;
 
-  -- The ledger month must be open (live or paused: never into the carried-in past, a locked month or a closed year).
+  -- The ledger month must be open (live or paused: never a locked month or a closed year). A run dated before the
+  -- books start was posted before the ledger existed: its post event was carried in as before_start (no entry), so
+  -- its reversal is the payroll side only with the same skip (Fable C6 review), never period_locked.
   SELECT * INTO v_set FROM public.ledger_settings s WHERE s.company_id = c FOR SHARE;
-  IF v_set.books_start IS NOT NULL AND v_post.event_date < v_set.books_start THEN
+  v_before := v_set.books_start IS NOT NULL AND v_post.event_date < v_set.books_start
+              AND NOT EXISTS (SELECT 1 FROM public.ledger_source_events ev
+                               WHERE ev.company_id = c AND ev.source_type = 'pay_run' AND ev.source_id = p_run
+                                 AND ev.source_event = 'post' AND ev.entry_id IS NOT NULL);
+  -- A post that has an entry in a month now before the books start: the books cannot take its mirror.
+  IF v_set.books_start IS NOT NULL AND v_post.event_date < v_set.books_start AND NOT v_before THEN
     RAISE EXCEPTION 'period_locked';
   END IF;
   SELECT p.status, y.status INTO v_pstatus, v_ystatus
     FROM public.fiscal_periods p JOIN public.fiscal_years y ON y.company_id = p.company_id AND y.id = p.fiscal_year_id
    WHERE p.company_id = c AND v_post.event_date BETWEEN p.start_date AND p.end_date;
-  IF v_ystatus = 'closed' THEN
+  IF v_before THEN
+    NULL;
+  ELSIF v_ystatus = 'closed' THEN
     RAISE EXCEPTION 'year_closed';
   ELSIF v_pstatus IS NOT NULL AND v_pstatus <> 'open' THEN
     RAISE EXCEPTION 'period_locked';
@@ -559,7 +626,9 @@ BEGIN
           (SELECT jsonb_agg(jsonb_build_object('key', x ->> 'key', 'debit', (x ->> 'credit')::bigint, 'credit', (x ->> 'debit')::bigint) ORDER BY n)
              FROM jsonb_array_elements(v_post.lines) WITH ORDINALITY AS l (x, n)),
           v_post.total_centimes);
-  IF coalesce(v_set.live, false) THEN
+  IF v_before THEN
+    PERFORM app._ledger_skip(c, 'pay_run', p_run, 'reverse', 'before_start');
+  ELSIF coalesce(v_set.live, false) THEN
     PERFORM app._ledger_from_pay_run(p_run, 'reverse');
   END IF;
   UPDATE public.pay_runs x
