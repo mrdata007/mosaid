@@ -30,7 +30,8 @@ async function readBody(res: Response): Promise<unknown> {
   try {
     return JSON.parse(text) as unknown;
   } catch {
-    return null;
+    // an XML document (the UBL download) is kept as its text; any other non-JSON answer stays null
+    return /xml/i.test(res.headers?.get('content-type') ?? '') ? text : null;
   }
 }
 

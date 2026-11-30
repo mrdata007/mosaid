@@ -34,6 +34,7 @@ import { salesVatNotice, withVatNotice } from './vat2026';
 import { MissingMentionsDetail } from './mentions';
 import { MissingChecksDetail } from './checks';
 import { CreditNoteDialog } from './factures.avoir';
+import { ublAction } from './factures.ubl';
 import { HistoricInvoiceExemptionDialog, InvoiceExemptionDialog, LegacyVatReviewNotice } from './factures.exemption';
 import { datesInvalid, descriptionAfterItemChange, editableInvoice, linesInput, priceDotAmbiguous, textChanged, typedLinesOf, updateInput, type TypedLine } from './factures.draft';
 import { InvoicePaymentDialog, InvoiceReleaseDialog, todayIso } from '../comptabilite/money';
@@ -303,6 +304,9 @@ export const releaseAction: FormAction<Invoice> = { id: 'release', labelKey: k('
 /** Avoir (posted invoice): the C-11 dialog, then one draft credit note of the whole invoice. */
 export const creditNoteAction: FormAction<Invoice> = a('creditNote', { needs: MANAGE, dialog: CreditNoteDialog });
 
+/** Télécharger XML (UBL 2.1) on a posted invoice: GET /v1/invoices/:id/ubl, saved under the invoice number (factures.ubl.tsx). */
+export const ublDownloadAction: FormAction<Invoice> = ublAction(a('ubl'));
+
 /** Annuler (draft only): invoices.cancel_draft; its quantities are to invoice again on the order. */
 export const cancelDraftAction: FormAction<Invoice> = a('cancel', {
   destructive: true,
@@ -417,7 +421,7 @@ export const FACTURE_FORM: FormDef<Invoice, InvoiceDraft, InvoiceLine> = {
     if (r.status === 'draft') return [postAction, preview, cancelDraftAction, a('scan', { primary: true, stub: true })];
     if (r.status === 'posted') {
       const owed = r.openCentimes !== null && r.openCentimes > 0;
-      return [a('sendPrint', { primary: true, stub: true }), ...(owed ? [paymentAction] : []), preview, creditNoteAction];
+      return [a('sendPrint', { primary: true, stub: true }), ...(owed ? [paymentAction] : []), preview, ...(r.kind === 'invoice' ? [ublDownloadAction] : []), creditNoteAction];
     }
     return [preview];
   },

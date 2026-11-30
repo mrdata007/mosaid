@@ -144,7 +144,7 @@ export interface FormAction<R> {
   confirm?: { titleKey: LabelKey; bodyKey: LabelKey; values?: (rec: R) => Record<string, string>; confirmKey?: LabelKey; backKey?: LabelKey };
   /** Ask `confirm` only when this says so, from the record and the draft on screen (e.g. an expired lot received); absent = always. */
   confirmWhen?: (rec: R, draft: unknown) => boolean;
-  run?: (client: ApiClient, rec: R) => Promise<unknown>;
+  run?: (client: ApiClient, rec: R, transport: Transport) => Promise<unknown>;
   /** Opens a server-made PDF of the record. */
   pdf?: PdfKind;
   /**
@@ -173,6 +173,8 @@ export interface FormAction<R> {
   errorDialogs?: Partial<Record<FailureCode, ErrorDialog<R>>>;
   /** The toast after a successful run (default "Fait"). */
   doneKey?: LabelKey;
+  /** The toast's words made from what `run` returned (e.g. a download that also carries a notice); wins over doneKey. */
+  doneKeyFor?: (result: unknown) => { key: LabelKey; warning?: boolean };
 }
 
 export interface ErrorDialog<R> {
