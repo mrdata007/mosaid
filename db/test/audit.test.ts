@@ -9,6 +9,11 @@ import { seedCatalog, seedCompany, seedProduction, type SeededCatalog, type Seed
 import { createTestDb, type TestDb, type UserCtx } from '../src/testing.js';
 
 export const AUDITED_TABLES = [
+  // Payroll C2 (0952-0954): pay amounts, family facts and the RIB are masked (app.audit_row_masked); rubrics plain.
+  'payroll_settings',
+  'pay_rubrics',
+  'employee_pay_terms',
+  'employee_pay_facts',
   // Ledger (0230): the chart, journals, years, months and company switches (entries / lines are NOT_AUDITED).
   'ledger_accounts',
   'ledger_journals',
