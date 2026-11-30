@@ -117,7 +117,10 @@ test.describe('M-AC-01 Accueil by right', () => {
     await expect(tiles(page)).toHaveCount(9);
     expect(await ids(page)).toEqual(['owed', 'owe', 'cash', 'check', 'tenders', 'reco', 'purchases', 'stock', 'sites']);
     await expect(page.locator('[data-tile="owed"]')).toContainText('7 factures');
-    await expect(page.locator('[data-tile="owed"] [data-line="late"]')).toContainText('2 en retard');
+    // G5 (lead decision 2026-11-30): the late invoices are said once, by the red strip, not again in the tile
+    await expect(page.locator('[data-tile="owed"] [data-line="late"]')).toHaveCount(0);
+    await expect(page.locator('.design-strip[data-urgent]')).toContainText('2 factures en retard');
+    await expect(page.locator('[data-next-receipts] [data-next="month"]')).toHaveText(/15\s500,00\sDH/);
     await expect(page.locator('[data-tile="tenders"] .o-accueil__chip')).toHaveText(["Aujourd'hui", 'J-3', 'J-12']);
     // Marchés recommandés (marches_reco.digest): the week's picks with score and J-n
     await expect(page.locator('[data-tile="reco"] .o-accueil__ref')).toHaveText(['92 / 100', '70 / 100', '64 / 100']);
