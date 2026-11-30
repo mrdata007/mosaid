@@ -2,7 +2,7 @@
 // Covers workflow catalogue gaps for:
 //   - Customer statement (customers.statement) full running balance: opening + invoice + credit note + partial payment
 //   - Customer & supplier Balance âgée (receivables.aging & payables.aging) buckets matching Accueil (accounting.dashboard) unpaid/overdue totals
-//   - Open bug marked it.fails with strict assertion: #95 (CGI 2026 RAS tax withholding in customers.statement)
+//   - #95 (CGI 2026 RAS tax withholding in customers.statement): fixed by 0900, now an ordinary regression
 // Synthetic Moroccan test values only.
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -234,8 +234,8 @@ describe('release-statement-aging: Relevé client & Balance âgée matching Accu
   });
 });
 
-describe('release-statement-aging: open release-bar bugs (strict assertions)', () => {
-  // GitHub #95 [S1]: Relevé client (app.customer_statement) ignores CGI 2026 RAS tax withholding
+describe('release-statement-aging: fixed release-bar bugs (strict assertions)', () => {
+  // GitHub #95 [S1]: Relevé client (app.customer_statement) ignored CGI 2026 RAS tax withholding (fixed by 0900)
   describe('issue #95', () => {
     let observed: number;
 
@@ -281,7 +281,7 @@ describe('release-statement-aging: open release-bar bugs (strict assertions)', (
       expect([20_000, 0]).toContain(observed);
     });
 
-    it.fails('#95: customers.statement accounts for CGI 2026 RAS tax withholding so a RAS-settled invoice closes at 0 centimes', () => {
+    it('#95: customers.statement accounts for CGI 2026 RAS tax withholding so a RAS-settled invoice closes at 0 centimes', () => {
       expect(observed).toBe(0);
     });
   });

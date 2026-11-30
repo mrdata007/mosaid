@@ -925,6 +925,7 @@
       "scan": "Numériser le document",
       "sendPrint": "Envoyer & Imprimer",
       "payment": "Enregistrer un paiement",
+      "ubl": "Télécharger XML (UBL 2.1)",
       "creditNote": "Avoir",
       "requestCheck": "Demander la vérification"
     },
@@ -1452,6 +1453,23 @@
       "professional_tax": "taxe professionnelle",
       "cnss_number": "CNSS",
       "due_date": "date d'échéance"
+    }
+  },
+  "ubl": {
+    "done": "Fichier XML UBL 2.1 téléchargé.",
+    "doneWarning": "Fichier XML UBL 2.1 téléchargé. Attention : un écart d'arrondi de TVA a été relevé sur cette facture, vérifiez les montants avant de l'envoyer.",
+    "missing": {
+      "title": "Le fichier XML ne peut pas être créé",
+      "body": "Des informations de la facture, de votre société ou du client manquent ou sont incorrectes. Complétez-les puis cliquez à nouveau sur « Télécharger XML (UBL 2.1) »."
+    },
+    "noneMissing": "Aucune mention légale ne manque. Vérifiez les lignes, les montants et les dates de la facture, ou contactez le support.",
+    "noList": "La liste des champs manquants n'a pas pu être lue : vérifiez la fiche du client (raison sociale, ICE, adresse) et Paramètres › Société.",
+    "errors": {
+      "notFound": "Facture introuvable : elle a peut-être été supprimée. Rechargez la page.",
+      "notPosted": "Seule une facture confirmée peut être téléchargée en XML.",
+      "holdback": "Cette facture contient une retenue qui ne peut pas être écrite en XML UBL 2.1.",
+      "kind": "Ce type de document ne peut pas être téléchargé en XML UBL 2.1.",
+      "other": "Le fichier XML n'a pas pu être créé pour cette facture. Contactez le support."
     }
   }
 }

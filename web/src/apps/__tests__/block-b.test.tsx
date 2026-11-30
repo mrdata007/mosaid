@@ -175,3 +175,65 @@ describe('Block B4: PIN screen user switch and non-owner forgot-PIN text', () =>
     expect(screen.queryByText('Code oublié ? Demandez au propriétaire.')).toBeNull();
   });
 });
+
+describe('#145: "Autre compte" never shows the previous name', () => {
+  it('drops the name, reaches the password form, and shows the next person after a password login', async () => {
+    let who = 'Karim';
+    const { user } = renderAuth({ state: 'signed_out', displayName: who, isOwner: false }, (path) =>
+      path.startsWith('/v1/web/session') ? { status: 200, body: { state: 'signed_out', displayName: who, isOwner: false } } : undefined,
+    );
+    expect(await screen.findByText('Bonjour Karim')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: "Ce n'est pas moi · Autre compte" }));
+    expect(await screen.findByLabelText('Identifiant')).toBeInTheDocument();
+    expect(screen.queryByText(/Karim/)).toBeNull();
+
+    who = 'Nadia';
+    await user.type(screen.getByLabelText('Identifiant'), '0612345678');
+    await user.type(screen.getByLabelText('Mot de passe'), 'trois mots faciles');
+    await user.click(screen.getByRole('button', { name: 'Continuer' }));
+    expect(await screen.findByText('Bonjour Nadia')).toBeInTheDocument();
+    expect(screen.queryByLabelText('Identifiant')).toBeNull();
+    expect(screen.queryByText(/Karim/)).toBeNull();
+  });
+
+  it('a late session answer after "Revenir au code PIN" does not bring the previous name back', async () => {
+    let calls = 0;
+    let release: () => void = () => undefined;
+    const late = new Promise<void>((r) => { release = r; });
+    const posts: { path: string; body: unknown }[] = [];
+    const transport: Transport = {
+      async get(path): Promise<Answer> {
+        if (path.startsWith('/v1/web/session')) {
+          calls += 1;
+          // 1st: first load; 2nd: the one "Revenir au code PIN" starts, answered late.
+          if (calls === 2) await late;
+          return { status: 200, body: { state: 'signed_out', displayName: 'Karim', isOwner: false } };
+        }
+        if (path === '/v1/web/password/mail-available') return { status: 200, body: { available: false } };
+        return { status: 404, body: { code: 'not_found' } };
+      },
+      async post(path, body): Promise<Answer> {
+        posts.push({ path, body });
+        if (path === '/v1/web/password/login') return { status: 200, body: { next: 'prepare' } };
+        return { status: 200, body: { ok: true } };
+      },
+    };
+    const user = userEvent.setup();
+    render(
+      <SessionGate transport={transport} queryClient={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <div>{'signed-in-app'}</div>
+      </SessionGate>,
+    );
+    expect(await screen.findByText('Bonjour Karim')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: "Ce n'est pas moi · Autre compte" }));
+    await user.click(await screen.findByRole('button', { name: 'Revenir au code PIN' }));
+    await user.click(await screen.findByRole('button', { name: "Ce n'est pas moi · Autre compte" }));
+    await user.type(await screen.findByLabelText('Identifiant'), '0612345678');
+    await user.type(screen.getByLabelText('Mot de passe'), 'K7QM-4HX2-0001');
+    await user.click(screen.getByRole('button', { name: 'Continuer' }));
+    expect(await screen.findByText('Première connexion')).toBeInTheDocument();
+    release();
+    await new Promise((r) => setTimeout(r, 50));
+    expect(screen.queryByText(/Karim/)).toBeNull();
+  });
+});

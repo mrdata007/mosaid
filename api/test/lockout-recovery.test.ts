@@ -235,6 +235,31 @@ describe('owner recovery by a code', () => {
     ownerA = { ...ownerA, token: String(again.body.token) };
   });
 
+  it('#144: a shared shop device gets no code and cannot finish a recovery; the tablet keeps working, the code is not spent', async () => {
+    const dev = await sharedDevice();
+    expect((await dev.get('/v1/web/shared/faces')).status).toBe(200);
+    sent.length = 0;
+    // No code is sent from the tablet.
+    expect(await dev.post('/v1/web/recovery/start', { contact: await phoneOf(A.userIds.owner) })).toEqual({ status: 403, body: { code: 'shared_device' } });
+    await new Promise((r) => setTimeout(r, 0));
+    expect(sent).toEqual([]);
+    // A request made in a personal browser; its cookie then reaches the tablet's browser.
+    const own = new Browser();
+    expect((await own.post('/v1/web/recovery/start', { contact: await phoneOf(A.userIds.owner) })).status).toBe(200);
+    await new Promise((r) => setTimeout(r, 0));
+    const right = sent[0]!.code;
+    const wrong = right === '000000' ? '111111' : '000000';
+    const device = [...dev.jar].find(([k]) => !own.jar.has(k))!;
+    for (const [k, v] of own.jar) dev.jar.set(k, v);
+    // Wrong and right code alike: the same refusal, no hint about the code.
+    expect(await dev.post('/v1/web/recovery/finish', { code: wrong })).toEqual({ status: 403, body: { code: 'shared_device' } });
+    expect(await dev.post('/v1/web/recovery/finish', { code: right })).toEqual({ status: 403, body: { code: 'shared_device' } });
+    expect((await dev.get('/v1/web/shared/faces')).status).toBe(200);
+    // Without the tablet's cookie the same right code still works (not spent, no try counted).
+    dev.jar.delete(device[0]);
+    expect(await dev.post('/v1/web/recovery/finish', { code: right })).toEqual({ status: 200, body: { needsPin: true } });
+  });
+
   it("unknown contact, an admin's phone: same answer, nothing sent; junk -> 400; no header -> 403", async () => {
     const adm = await person('admin', 'Admin Contact');
     await sql(`UPDATE auth.credentials SET phone_e164 = '+212600445566' WHERE user_id = $1`, [adm.id]);

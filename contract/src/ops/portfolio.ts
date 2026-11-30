@@ -170,10 +170,16 @@ export const bankDepositsDone = defineOp({
 
 export const StatementLine = z.strictObject({
   date: IsoDate,
-  /** payment_bounced / payment_cancelled: the earlier payment line given back (a debit) on that day. */
-  kind: z.enum(['invoice', 'opening', 'credit_note', 'payment', 'payment_bounced', 'payment_cancelled']),
+  /**
+   * payment_bounced / payment_cancelled: the earlier payment line given back (a debit) on that day.
+   * ras (0900, #95): CGI 2026 RAS withheld by the customer on one allocation (gross - cash, a credit), dated
+   * greatest(payment day, invoice day); documentId = the payment, number = the certificate reference or null
+   * while the certificate is still to receive. ras_reversed: that RAS given back (a debit) when the allocation is
+   * released (cheque bounced, payment cancelled, manual release).
+   */
+  kind: z.enum(['invoice', 'opening', 'credit_note', 'payment', 'payment_bounced', 'payment_cancelled', 'ras', 'ras_reversed']),
   documentId: Id,
-  /** Printed number of an invoice / credit note; original opening_ref of an imported opening invoice; YYYY-NNNN for a payment; null for a lump opening balance. */
+  /** Printed number of an invoice / credit note; original opening_ref of an imported opening invoice; YYYY-NNNN for a payment; RAS certificate reference (null: to receive) on ras / ras_reversed; null for a lump opening balance. */
   number: z.string().nullable(),
   method: Method.nullable(),
   instrumentNumber: z.string().nullable(),
