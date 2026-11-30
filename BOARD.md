@@ -9,9 +9,11 @@ Last update: 2026-11-22.
 
 | # | Item | Who | Done when |
 |---|---|---|---|
-| 2 | **Review and merge Codex F1/F2/F3** (F2 first: it unblocks dashboards B1) | Lead + reviewer | Merged, main green |
-| 3 | **Ledger VAT fix** (1 centime moving between rates; 0317 done, Codex STOP on a late-allocation case → 0318 "declared amounts are frozen") | ERPNext session (`claude/ledger-vat-fix`, 0317 + 0318) | READY, lead pushes it, Codex re-reviews: SHIP |
+| 1 | **Release bar R1-R6** (no company gets Mosaid before it passes on a frozen version) | Codex (main + PWA sessions) + Claude builders; lead reviews and merges | R1-R6 green on one frozen commit |
+| 2 | **Payroll (Phase C)** (Ali 2026-11-30: now). Moroccan payslips, CNSS/AMO/IR, Damancom and IR files, salary transfer list, ledger postings. Pay data never goes to any AI model. Fable plan first: docs/superpowers/specs/2026-11-30-payroll-architecture.md; migrations 0950-0979 | Fable plans; builders by block; Fable MONEY review | Plan approved by Ali, then blocks merged with golden payslips green |
+| 3 | **DGI e-invoice** (Ali 2026-11-30: now). First check the official status and spec; build what does not depend on the spec now, wire the DGI connection when the spec is out; migrations 0980-0989 | Lead (research), then builders | Mosaid produces the official e-invoice format; DGI link live when DGI allows |
 
+Older Now items from 22 Nov (Codex F1/F2/F3, ledger VAT fix): checked and cleared in the next board refresh.
 
 ## Assigned migration ranges
 
@@ -63,8 +65,6 @@ Shared files are lead-only (changed in the pre-wiring PR or by the lead): `db/sr
 
 ## Later (parked, not started)
 
-- Payroll (Phase C): only when a pilot company needs it.
-- Wiring the e-invoice file to the DGI: waits for the official spec.
 - Automatic deploys through GitHub: not now, deploys stay with the lead.
 - Mosaid Test company: stays a trial (locks after 21 Dec).
 - Cheque, effet (LCN) and bank transfer order printing (Ali 2026-11-30): print onto blank bank forms with the amount in words, track our own cheque books (issued, paid, cancelled), print ordres de virement. We already track received cheques/effets, remittance slips and 69-21 late alerts. Seen in GCE (gce-app.ma, 2,750 DH one-off, says 500+ Moroccan companies). Medium size; the hard part is each bank's layout. After the release bar.
