@@ -86,9 +86,10 @@ export const MONEY_ENTRIES = [
     guard: { permission: 'supplier_payments.record' },
     map: idOf,
   }),
-  // 0666: the chosen lots (batchId) are set in the same statement, after the replay-safe create (one transaction)
+  // 0666 + 0911 (#153): the chosen lots (batchId) are part of the same client event as the create: they are in the
+  // replay fingerprint (a replay with other lots -> invalid_event) and a replay writes nothing
   registerOp(creditNotesCreate, {
-    sql: `SELECT app.set_credit_return_batches(app.create_credit_note_once($1, $2, $3::jsonb, $4::date), $5::jsonb)::text AS id`,
+    sql: `SELECT app.create_credit_note_once($1, $2, $3::jsonb, $4::date, $5::jsonb)::text AS id`,
     params: (i) => [
       i.clientEventId,
       i.invoiceId,
