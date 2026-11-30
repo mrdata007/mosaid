@@ -61,4 +61,14 @@ Nous préparons trois nouveautés dans Mosaid : la paie, l'impression des chèqu
 
 ---
 
+## D. Paie : questions complémentaires (7 questions)
+
+1. Ouvriers payés à l’heure : les jours déclarés à la CNSS sont-ils les jours réellement travaillés, ou les heures ÷ 8 ? Arrondis comment ? 24 jours pour un mois de 191 heures, est-ce normal ?
+2. L’entreprise (ou une entreprise cliente) relève-t-elle encore de l’article 114 (couverture privée au lieu de l’AMO) ? Si oui, comment la cotisation mutuelle du salarié apparaît-elle sur le bulletin, et est-elle déductible pour l’IR ?
+3. CIMR : sur quelle base (salaire brut imposable ou base CNSS) ? Le plafond de 50 % se calcule-t-il sur le salaire net imposable avant la déduction CIMR ?
+4. Remboursements de frais : affichés après le net (notre choix), ou dans le brut comme lignes non imposables ?
+5. Ancienneté atteinte le 31 du mois : le nouveau taux s’applique-t-il à tout le mois anniversaire (notre choix par défaut) ?
+6. Taux horaire des heures supplémentaires d’un mensuel : salaire de base ÷ 191 seulement, ou base + primes fixes (art. 202 « salaire et accessoires ») ?
+7. Si les lignes sont tronquées ou arrondies au supérieur, la ligne IR doit-elle suivre la même règle ?
+
 Merci beaucoup. Vous pouvez répondre dans ce document ou par message, en reprenant les numéros (A1, B3, C12…).
