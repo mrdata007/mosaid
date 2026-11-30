@@ -211,7 +211,7 @@ describe('the accountant’s switches (plan §8), defaults as in plan §2.2', ()
     expect(r.choices).toEqual({
       ir_rounding: 'centime', line_rounding: 'half_away_from_zero', declared_half_days: 'round_up',
       seniority_order: 'overtime_then_seniority', seniority_step: 'anniversary_month', monthly_hours: 191,
-      hours_per_day: 8, absence_divisor_days: 26, amo_solidarity_only: false,
+      hours_per_day: 8, absence_divisor_days: 26, amo_solidarity_only: false, cnss_hours_rounding: 'nearest',
     });
   });
 
@@ -223,10 +223,8 @@ describe('the accountant’s switches (plan §8), defaults as in plan §2.2', ()
     expect(r.params_used).toContain('payroll.ir_payment_rounding');
   });
 
-  it('line_rounding down truncates every line (CNSS 153,337… → 153,33)', async () => {
-    const r = await compute(GOLDEN[0]!.inputs, withSettings({ line_rounding: 'down' }));
-    expect(r.totals.cnss_employee_centimes).toBe(15333);
-    expect(r.totals.cnss_employer_centimes).toBe(30736);
+  // D7 (2026-11-30 research §1): a payslip line is never truncated, so 'down' is gone (see 'law fixes' below).
+  it('line_rounding up rounds every line up (AMO 77,353… → 77,36)', async () => {
     const up = await compute(GOLDEN[0]!.inputs, withSettings({ line_rounding: 'up' }));
     expect(up.totals.amo_employee_centimes).toBe(7736);
   });
@@ -292,9 +290,10 @@ describe('rates are data, the function is pure and walled', () => {
   });
 
   it('lists the parameter rows it used (for params_snapshot)', async () => {
+    // G11 is hourly: its CNSS declared days read the 191 h = 26 days row (D1/E4, 0968).
     const r = await compute(GOLDEN[10]!.inputs);
     expect(r.params_used).toEqual([
-      'payroll.amo', 'payroll.calculation_defaults', 'payroll.cnss_capped', 'payroll.declared_days_warning',
+      'payroll.amo', 'payroll.calculation_defaults', 'payroll.cnss_capped', 'payroll.cnss_hourly_days', 'payroll.declared_days_warning',
       'payroll.deductible_contributions', 'payroll.family_allowances', 'payroll.family_reduction', 'payroll.ir_brackets',
       'payroll.monthly_hours', 'payroll.overtime', 'payroll.professional_expenses', 'payroll.seniority', 'payroll.smig', 'payroll.tfp',
     ]);
@@ -468,5 +467,109 @@ describe('Fable review fixes (M1, S1–S7)', () => {
     expect(r.totals.frais_pro_centimes).toBe(0);
     expect(r.warnings).toContainEqual({ code: 'negative_taxable_base', blocking: false });
     expect(r.warnings.find((w) => w.code === 'negative_taxable_base')!.blocking).toBe(false);
+  });
+});
+
+// docs/reviews/accountant-research-impacts-2026-11-30.md §1 ("law says so"). Each test fails on 0955 (main before 0968).
+describe('law fixes (2026-11-30): D1/E4, D6, D7, E5', () => {
+  const hourly = (minutes: number, extra: Json = {}) => ({ period, pay_basis: 'heure', hourly_rate_centimes: 2000, worked_minutes: minutes, ...extra });
+  const days = async (inputs: Json, params?: Json) => (await compute(inputs, params)).totals.days_declared;
+
+  it('D1/E4: an hourly worker declares min(26, round(normal hours × 26 / 191)) days, never hours ÷ 8', async () => {
+    expect(await days(hourly(191 * 60))).toBe(26);   // was 24 (191 ÷ 8 = 23,9 → 24)
+    expect(await days(hourly(96 * 60))).toBe(13);    // 96 × 26 / 191 = 13,07 → 13 (was 12)
+    expect(await days(hourly(100 * 60))).toBe(14);   // 13,61 → 14 (nearest)
+    expect(await days(hourly(0))).toBe(0);
+    expect(await days(hourly(220 * 60))).toBe(26);   // capped at 26
+    // 'up' (company setting): 13,07 → 14; 191 h stays 26.
+    expect(await days(hourly(96 * 60), withSettings({ cnss_hours_rounding: 'up' }))).toBe(14);
+    expect(await days(hourly(191 * 60), withSettings({ cnss_hours_rounding: 'up' }))).toBe(26);
+    // Overtime minutes never count toward days; paid days typed are added (half-day rule), then capped.
+    expect(await days(hourly(96 * 60, { overtime_minutes: { day: 1200, night: 600 } }))).toBe(13);
+    expect(await days(hourly(96 * 60, { paid_leave_days: 1.5 }))).toBe(15);
+    expect(await days(hourly(191 * 60, { paid_leave_days: 2 }))).toBe(26);
+    // A figure typed by RH (manual time) still wins.
+    expect(await days(hourly(96 * 60, { days_declared: 12 }))).toBe(12);
+    const r = await compute(hourly(96 * 60));
+    expect(r.choices.cnss_hours_rounding).toBe('nearest');
+    expect(r.params_used).toContain('payroll.cnss_hourly_days');
+    expect((await compute(hourly(96 * 60), withSettings({ cnss_hours_rounding: 'up' }))).choices.cnss_hours_rounding).toBe('up');
+    for (const bad of ['down', 'banker', 1]) {
+      await expect(compute(hourly(60), withSettings({ cnss_hours_rounding: bad })), String(bad)).rejects.toThrow(/parameter_invalid/);
+    }
+    // The 191 / 26 are data (payroll.cnss_hourly_days), never constants.
+    const p = { ...params2026, 'payroll.cnss_hourly_days': { monthly_hours: 182, monthly_days: 26 } };
+    expect(await days(hourly(91 * 60), p)).toBe(13);
+    const { ['payroll.cnss_hourly_days']: _x, ...without } = params2026;
+    await expect(compute(hourly(60), without)).rejects.toThrow(/parameter_missing/);
+  });
+
+  it('D1: monthly staff (26 − absence days) and day workers (days + half days) are unchanged', async () => {
+    expect(await days(monthly(500000, { absence_days: 3 }))).toBe(23);
+    expect(await days(monthly(500000))).toBe(26);
+    const g10 = await compute(GOLDEN[9]!.inputs);
+    expect(g10.totals.days_declared).toBe(23);
+    expect(g10.params_used).not.toContain('payroll.cnss_hourly_days');
+  });
+
+  it('D6: overtime is paid on (base + accessories flagged in_overtime_base) ÷ 191 (art. 202)', async () => {
+    const prime = (flag?: boolean) => ({ rubric: 'prime_imposable', amount_centimes: 100000, in_cnss_base: true, in_ir_base: true,
+      in_seniority_base: false, ...(flag === undefined ? {} : { in_overtime_base: flag }) });
+    // Monthly 5 000,00 + flagged prime 1 000,00, 10 h at +25 %: 6 000 ÷ 191 × 1,25 × 10 = 392,670… → 392,67.
+    const r = await compute(monthly(500000, { overtime_minutes: { day: 600 }, variables: [prime(true)] }));
+    expect(line(r, 'hs_day')).toMatchObject({ quantity: 10, rate_bp: 2500, base_centimes: 3141, gain_centimes: 39267 });
+    expect(r.totals.gross_centimes).toBe(500000 + 39267 + 100000);
+    expectConsistent(r);
+    // Not flagged (or flag absent): base only, 5 000 ÷ 191 × 1,25 × 10 = 327,225… → 327,23.
+    for (const v of [prime(false), prime()]) {
+      expect(gain(await compute(monthly(500000, { overtime_minutes: { day: 600 }, variables: [v] })), 'hs_day')).toBe(32723);
+    }
+    // Hourly G11 + a flagged 191,00 prime: + 1,00 an hour. HS25 10 h × 21 × 1,25 = 262,50; HS50 4 h × 21 × 1,5 = 126,00;
+    // seniority 5 % on base + overtime (the prime is not in its base): (3 820 + 262,50 + 126,00) × 5 % = 210,425 → 210,43.
+    const g11 = await compute({ ...GOLDEN[10]!.inputs, variables: [{ ...prime(true), amount_centimes: 19100 }] });
+    expect(gain(g11, 'hs_day')).toBe(26250);
+    expect(gain(g11, 'hs_night')).toBe(12600);
+    expect(gain(g11, 'anciennete')).toBe(21043);
+    expectConsistent(g11);
+    // Day worker G10 + flagged 382,00: + 2,00 an hour → 8 h × 20,75 × 1,25 = 207,50 (was 187,50).
+    const g10 = await compute({ ...GOLDEN[9]!.inputs, variables: [{ ...prime(true), amount_centimes: 38200 }] });
+    expect(gain(g10, 'hs_day')).toBe(20750);
+    // The flag must be a JSON boolean.
+    await expect(compute(monthly(500000, { variables: [{ ...prime(), in_overtime_base: 'oui' }] }))).rejects.toThrow(/payroll_input_invalid/);
+  });
+
+  it('D7: line_rounding down (truncation) is refused; half away from zero stays the default and up stays', async () => {
+    await expect(compute(GOLDEN[0]!.inputs, withSettings({ line_rounding: 'down' }))).rejects.toThrow(/parameter_invalid/);
+    await expect(compute(GOLDEN[0]!.inputs, { ...params2026,
+      'payroll.calculation_defaults': { ...params2026['payroll.calculation_defaults'], line_rounding: 'down' } })).rejects.toThrow(/parameter_invalid/);
+    expect((await compute(GOLDEN[0]!.inputs)).totals.cnss_employee_centimes).toBe(15334);
+    expect((await compute(GOLDEN[0]!.inputs, withSettings({ line_rounding: 'up' }))).totals.cnss_employee_centimes).toBe(15334);
+    expect(params2026['payroll.calculation_defaults'].line_rounding).toBe('half_away_from_zero');
+  });
+
+  it('E5: a worked public holiday adds its +100 % to money only, never a declared CNSS day', async () => {
+    // Day worker G10 (23 declared days) who worked one public holiday among his 22 days: + 150,00, still 23 days.
+    const g10 = await compute({ ...GOLDEN[9]!.inputs, worked_holiday_days: 1 });
+    expect(line(g10, 'jour_ferie_travaille')).toMatchObject({ kind: 'gain', quantity: 1, unit: 'day', base_centimes: 15000,
+      rate_bp: 10000, gain_centimes: 15000 });
+    expect(g10.totals.gross_centimes).toBe(GOLDEN[9]!.expected.gross + 15000);
+    expect(g10.totals.days_declared).toBe(23);
+    expect(g10.params_used).toContain('payroll.public_holidays');
+    expectConsistent(g10);
+    // A paid holiday NOT worked is a declared day (art. 217-220): 24.
+    expect(await days({ ...GOLDEN[9]!.inputs, paid_holiday_days: 1 })).toBe(24);
+    // Hourly 96 h: + 8 h × 20,00 = 160,00, still 13 days.
+    const h = await compute(hourly(96 * 60, { worked_holiday_days: 1 }));
+    expect(gain(h, 'jour_ferie_travaille')).toBe(16000);
+    expect(h.totals.days_declared).toBe(13);
+    // Monthly 7 800,00: + 7 800 ÷ 26 = 300,00, still 26 days; in the seniority base like any pay for work.
+    const m = await compute(monthly(780000, { worked_holiday_days: 1, seniority_start: '2020-01-01' }));
+    expect(gain(m, 'jour_ferie_travaille')).toBe(30000);
+    expect(m.totals.days_declared).toBe(26);
+    expect(line(m, 'anciennete')).toMatchObject({ base_centimes: 810000 });
+    // The +100 % is data (payroll.public_holidays).
+    const p = { ...params2026, 'payroll.public_holidays': { ...params2026['payroll.public_holidays'], worked_majoration_bp: 5000 } };
+    expect(gain(await compute({ ...GOLDEN[9]!.inputs, worked_holiday_days: 2 }, p), 'jour_ferie_travaille')).toBe(15000);
+    await expect(compute({ ...GOLDEN[9]!.inputs, worked_holiday_days: -1 })).rejects.toThrow(/payroll_input_invalid/);
   });
 });
