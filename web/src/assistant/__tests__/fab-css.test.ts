@@ -4,7 +4,8 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
-const css = readFileSync(join(process.cwd(), 'src/assistant/fab.css'), 'utf8');
+// a Windows checkout has CRLF: compare on LF
+const css = readFileSync(join(process.cwd(), 'src/assistant/fab.css'), 'utf8').replace(/\r\n/g, '\n');
 
 describe('assistant button CSS', () => {
   it('reserves room under the last row: button offset + 56 px + air, desktop and phone', () => {

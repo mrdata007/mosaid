@@ -19,15 +19,16 @@ import { APPS, firstAction, visibleApps } from '../../registry';
 import { checksWaitingAny } from '../../verification/logic';
 import { ACCUEIL } from '../app';
 import { accueilServer, AGING_AT30, AGING_AT7, type AccueilOptions, CHECKER_ONLY, dashboardFor, DIGEST, DIGEST_NO_PROFILE, KPIS, OWNER, TENDERS, tenderRow, VENTES_ONLY } from '../fixtures';
-import { addDays, casablancaToday, cutObject, dueActivities, upcomingAsOf, upcomingReceipts, SHEETS_CAP, isOfficeMember, recoTile, SHOP_SAFE_CODES, homeTiles, nextDeadlines, urgentStrip, readHomeStart, resetAccueilSeen, startOnAccueil, TARGETS, targetUrl, wanted, writeHomeStart, markAccueilSeen } from '../logic';
+import { cutObject, dueActivities, upcomingAsOf, upcomingReceipts, SHEETS_CAP, isOfficeMember, recoTile, SHOP_SAFE_CODES, homeTiles, nextDeadlines, urgentStrip, readHomeStart, resetAccueilSeen, startOnAccueil, TARGETS, targetUrl, wanted, writeHomeStart, markAccueilSeen } from '../logic';
 
+import { addDays, todayIso } from '../../pointage/logic';
 import { ordersAggregateFixture } from '../../ventes/commandes.fixtures';
 import { invoicesAggregateFixture } from '../../ventes/factures.fixtures';
 
 const ALL_OPS = [accountingDashboard.name, checksWaitingAny.name, purchaseOrdersKpis.name, tendersList.name, marchesRecoDigest.name, stockReorder.name, projectsList.name];
 
 function renderAt(path: string, permissions: string[], first: FixtureEntry[] = [], o: AccueilOptions = {}) {
-  const transport = fixtureTransport([...first, ordersAggregateFixture([]), invoicesAggregateFixture(() => []), fixture(mePermissions, permissions), ...companyServer({ isOwner: false }), ...accueilServer(permissions, { today: casablancaToday(), ...o })], {
+  const transport = fixtureTransport([...first, ordersAggregateFixture([]), invoicesAggregateFixture(() => []), fixture(mePermissions, permissions), ...companyServer({ isOwner: false }), ...accueilServer(permissions, { today: todayIso(), ...o })], {
     'GET /v1/web/session': { status: 200, body: { state: 'signed_in', displayName: 'Samir Démo' } },
   });
   const router = createMemoryRouter(appRoutes(), { initialEntries: [path] });
@@ -435,7 +436,13 @@ describe('G5 home: amounts never cut, the late figure once, next receipts', () =
     expect(addDays('2026-11-30', 7)).toBe('2026-12-07');
     expect(addDays('2026-12-28', 30)).toBe('2027-01-27');
     expect(upcomingAsOf('2026-11-18')).toEqual({ week: '2026-11-25', month: '2026-12-18' });
-    expect(casablancaToday(new Date('2026-11-30T23:30:00Z'))).toBe('2026-12-01');
+    // "today" is the Casablanca day, never the machine's (UTC on CI). Morocco moved to permanent UTC+0 on
+    // 2026-09-20 (tzdata after 2025): before that it was UTC+1 in every tzdata version, so 23:30 UTC on a summer
+    // night is already the next day there; a UTC/machine date would say the 15th. A November date would depend on
+    // the machine's tzdata version (old: +01, new: +00), so the boundary is checked on a date both agree on.
+    expect(todayIso(new Date('2026-07-15T23:30:00Z'))).toBe('2026-07-16');
+    expect(todayIso(new Date('2026-07-15T22:30:00Z'))).toBe('2026-07-15');
+    expect(upcomingAsOf(todayIso(new Date('2026-07-15T23:30:00Z')))).toEqual({ week: '2026-07-23', month: '2026-08-15' });
     expect(upcomingReceipts(AGING_AT7, AGING_AT30)).toEqual({ week: 450_000, month: 1_550_000, later: 2_007_550 });
     expect(upcomingReceipts([], [])).toEqual({ week: 0, month: 0, later: 0 });
     // a payment between the two reads never makes the week negative nor larger than the month
@@ -473,7 +480,7 @@ describe('G5 home: amounts never cut, the late figure once, next receipts', () =
     expect(money(card.querySelector('[data-next="week"]')?.textContent)).toContain('Dans les 7 prochains jours4 500,00 DH');
     expect(money(card.querySelector('[data-next="later"]')?.textContent)).toContain('Après 30 jours20 075,50 DH');
     expect(within(card).getByRole('link', { name: 'Voir les factures à encaisser' }).getAttribute('href')).toBe('/a/comptabilite/factures?f=unpaid');
-    expect(inputs(receivablesAging.name).map((i) => i.asOf).sort()).toEqual(Object.values(upcomingAsOf(casablancaToday())).sort());
+    expect(inputs(receivablesAging.name).map((i) => i.asOf).sort()).toEqual(Object.values(upcomingAsOf(todayIso())).sort());
   });
 
   it('"Prochains encaissements": nothing due says so in one line', async () => {
@@ -531,7 +538,8 @@ describe('G5 home: amounts never cut, the late figure once, next receipts', () =
   });
 
   it('big figures CSS: a size container, 14 px minimum, no clipping; the side card amount too', () => {
-    const css = readFileSync(join(process.cwd(), 'src/apps/accueil/accueil.css'), 'utf8');
+    // a Windows checkout has CRLF: compare on LF
+    const css = readFileSync(join(process.cwd(), 'src/apps/accueil/accueil.css'), 'utf8').replace(/\r\n/g, '\n');
     const box = css.slice(css.indexOf('.o-accueil__big,\n.o-accueil__fitbox {'));
     expect(box).toMatch(/^\.o-accueil__big,\n\.o-accueil__fitbox \{[^}]*container-type: inline-size;[^}]*text-overflow: clip;/);
     expect(css).toMatch(/\.o-fit \{[^}]*font-size: max\(var\(--o-fit-min, 14px\), min\(1em, 100cqi \/ \(var\(--o-fit-chars, 1\) \* 0\.56\)\)\);/);

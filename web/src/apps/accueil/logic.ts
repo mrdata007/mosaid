@@ -3,6 +3,8 @@
 // a figure not asked = no tile, never a 0), the list each tile opens, and the "page d'accueil" preference.
 import type { accountingDashboard, marchesRecoDigest, OpOutput, purchaseOrdersKpis, receivablesAging, tendersList } from '@erp/contract';
 import { findAction, grantsAction, grantsApp, type AppDef } from '../registry';
+// the app's own Casablanca day and calendar arithmetic (same as Comptabilité money.tsx todayIso), not a new helper
+import { addDays } from '../pointage/logic';
 
 export type Dashboard = OpOutput<typeof accountingDashboard>;
 export type PoKpis = OpOutput<typeof purchaseOrdersKpis>;
@@ -391,18 +393,6 @@ export function recoTile(d: RecoDigest, to: string | null): Tile {
 // ---- G5 "Prochains encaissements" (receivables.aging, no new database function) -----------------------------
 
 export type AgingRows = OpOutput<typeof receivablesAging>;
-
-/** Today in Casablanca as 'YYYY-MM-DD' (the server's day, whatever the browser's zone). */
-export function casablancaToday(now: Date = new Date()): string {
-  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Casablanca', year: 'numeric', month: '2-digit', day: '2-digit' }).format(now);
-}
-
-/** 'YYYY-MM-DD' plus n calendar days. */
-export function addDays(day: string, n: number): string {
-  const d = new Date(`${day}T00:00:00Z`);
-  d.setUTCDate(d.getUTCDate() + n);
-  return d.toISOString().slice(0, 10);
-}
 
 /** The two dates receivables.aging is read at: today + 7 and today + 30 (see upcomingReceipts). */
 export const upcomingAsOf = (today: string) => ({ week: addDays(today, 7), month: addDays(today, 30) });

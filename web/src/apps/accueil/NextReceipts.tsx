@@ -10,11 +10,12 @@ import { useOp } from '../../api/query';
 import { Money } from '../../i18n/Money';
 import { ErrorState, Loading } from '../../views/states/states';
 import { FitMoney } from './Fit';
-import { casablancaToday, upcomingAsOf, upcomingReceipts } from './logic';
+import { todayIso } from '../pointage/logic';
+import { upcomingAsOf, upcomingReceipts } from './logic';
 
 export function NextReceipts({ to }: { to: string | null }) {
   const { t } = useTranslation('accueil');
-  const [asOf] = useState(() => upcomingAsOf(casablancaToday()));
+  const [asOf] = useState(() => upcomingAsOf(todayIso()));
   const at7 = useOp(receivablesAging, { asOf: asOf.week });
   const at30 = useOp(receivablesAging, { asOf: asOf.month });
   const failed = at7.isError ? at7 : at30.isError ? at30 : null;
