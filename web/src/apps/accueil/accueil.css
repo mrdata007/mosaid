@@ -268,7 +268,7 @@ a.o-accueil__tile:focus-visible {
 
 /* G5 (UI review 2026-11-30, lead decision "money is never truncated"): a big figure shrinks to fit its card.
    The box is a size container; the figure (Fit.tsx, --o-fit-chars = its length) takes the card's own size, or the
-   box width shared by its characters (0.64 em each: bold digits, Archivo or IBM Plex Sans Arabic), never under 14 px. Past 14 px "DH" goes under
+   box width shared by its characters (0.56 em each; measured 0.51 em in Archivo and IBM Plex Sans Arabic bold), never under 14 px. Past 14 px "DH" goes under
    the number, then the number breaks between thousand groups (<wbr>): never an ellipsis, never clipped. */
 .o-accueil__big,
 .o-accueil__fitbox {
@@ -280,7 +280,7 @@ a.o-accueil__tile:focus-visible {
 
 .o-fit {
   font-size: 1em;
-  font-size: max(var(--o-fit-min, 14px), min(1em, 100cqi / (var(--o-fit-chars, 1) * 0.64)));
+  font-size: max(var(--o-fit-min, 14px), min(1em, 100cqi / (var(--o-fit-chars, 1) * 0.56)));
 }
 
 .o-fit .mo-money__num {

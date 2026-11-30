@@ -1,6 +1,6 @@
 // G5 (UI review 2026-11-30, lead decision "money is never truncated"): the big figures of Accueil shrink to fit
 // their card. The box (.o-accueil__big / .o-accueil__fitbox) is a CSS size container; the figure's font size is
-// min(the card's size, box width / (characters x 0.64)), never below a readable 14 px (accueil.css .o-fit). Only past
+// min(the card's size, box width / (characters x 0.56)), never below a readable 14 px (accueil.css .o-fit). Only past
 // that minimum does "DH" go under the number, and as a very last resort the number breaks between thousand groups
 // (never inside a group). The full value is always in the text and in the title.
 import { Fragment, type CSSProperties } from 'react';

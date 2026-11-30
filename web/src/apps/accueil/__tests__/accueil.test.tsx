@@ -534,7 +534,7 @@ describe('G5 home: amounts never cut, the late figure once, next receipts', () =
     const css = readFileSync(join(process.cwd(), 'src/apps/accueil/accueil.css'), 'utf8');
     const box = css.slice(css.indexOf('.o-accueil__big,\n.o-accueil__fitbox {'));
     expect(box).toMatch(/^\.o-accueil__big,\n\.o-accueil__fitbox \{[^}]*container-type: inline-size;[^}]*text-overflow: clip;/);
-    expect(css).toMatch(/\.o-fit \{[^}]*font-size: max\(var\(--o-fit-min, 14px\), min\(1em, 100cqi \/ \(var\(--o-fit-chars, 1\) \* 0\.64\)\)\);/);
+    expect(css).toMatch(/\.o-fit \{[^}]*font-size: max\(var\(--o-fit-min, 14px\), min\(1em, 100cqi \/ \(var\(--o-fit-chars, 1\) \* 0\.56\)\)\);/);
     expect(css).toMatch(/\.o-fit \.mo-money__num \{\s*white-space: normal;/);
   });
 });

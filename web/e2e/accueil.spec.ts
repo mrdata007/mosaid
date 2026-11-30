@@ -234,11 +234,13 @@ test('cash and invoices can be read while the stock request is still pending', a
   await expect(page.locator('[data-tile="stock"]')).toBeVisible();
 });
 
-test.describe('A1: 375 px phone KPI cards with 8-digit amounts (FR and AR)', () => {
-  test.use({ viewport: { width: 375, height: 812 } });
+// G5 (UI review 2026-11-30): Ali's ~894 px window too; the amount shrinks to fit, never an ellipsis
+for (const width of [375, 894] as const)
+test.describe(`A1: ${width} px KPI cards with 8-digit amounts (FR and AR)`, () => {
+  test.use({ viewport: { width, height: 812 } });
 
   for (const lang of ['fr', 'ar'] as const) {
-    test(`23 663 512,45 DH and 189 invoices never overflow their column (${lang})`, async ({ page }) => {
+    test(`23 663 512,45 DH and 189 invoices never overflow their column (${lang}, ${width} px)`, async ({ page }) => {
       const dashboard = dashboardFor(OWNER);
       if (dashboard.sales) {
         dashboard.sales.unpaid = { count: 189, centimes: 2_366_351_245 };
@@ -282,6 +284,13 @@ test.describe('A1: 375 px phone KPI cards with 8-digit amounts (FR and AR)', () 
           expect(bigBox.x + bigBox.width, `${lang} tile ${id} big right`).toBeLessThanOrEqual(box.x + box.width + 1);
           const scrollOverflow = await big.evaluate((el) => el.scrollWidth - el.clientWidth);
           expect(scrollOverflow, `${lang} tile ${id} big scrollOverflow`).toBeLessThanOrEqual(1);
+          // G5: the whole figure is drawn (no ellipsis) and never below the 14 px minimum
+          const fit = big.locator('.o-fit');
+          const fitBox = (await fit.boundingBox())!;
+          expect(fitBox.x, `${lang} tile ${id} figure left`).toBeGreaterThanOrEqual(bigBox.x - 1);
+          expect(fitBox.x + fitBox.width, `${lang} tile ${id} figure right`).toBeLessThanOrEqual(bigBox.x + bigBox.width + 1);
+          expect(parseFloat(await fit.evaluate((el) => getComputedStyle(el).fontSize)), `${lang} tile ${id} font`).toBeGreaterThanOrEqual(14);
+          expect(await fit.evaluate((el) => getComputedStyle(el).textOverflow), `${lang} tile ${id} ellipsis`).not.toBe('ellipsis');
         }
       }
       // Sibling cards on the same row must not overlap horizontally
