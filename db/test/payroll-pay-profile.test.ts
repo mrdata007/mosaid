@@ -114,6 +114,12 @@ describe('tables', () => {
 it('flags the overtime base on prime_imposable only, and only a gain may carry the flag', async () => {
   const rows = await q<{ code: string; in_overtime_base: boolean }>(as(a, 'rh'), 'SELECT code, in_overtime_base FROM app.pay_rubrics_list()');
   expect(rows.filter((r) => r.in_overtime_base).map((r) => r.code)).toEqual(['prime_imposable']);
+  // 0969 restates C6's seed (0960): a freshly seeded company keeps allocations familiales on their own ledger key, and
+  // the new worked-holiday line posts as wages.
+  const keys = await q<{ code: string; ledger_key: string }>(as(a, 'rh'),
+    "SELECT code, ledger_key FROM app.pay_rubrics_list() WHERE code IN ('allocations_familiales', 'jour_ferie_travaille') ORDER BY code");
+  expect(keys).toEqual([{ code: 'allocations_familiales', ledger_key: 'payroll_family_allowances' },
+    { code: 'jour_ferie_travaille', ledger_key: 'payroll_wages' }]);
   expect(await t.asUser(as(a, 'rh'), (x) => x<{ r: boolean }>("SELECT app.payroll_rubric_code_reserved('jour_ferie_travaille') AS r")))
     .toEqual([{ r: true }]);
   await expect(t.asAdmin((x) => x(

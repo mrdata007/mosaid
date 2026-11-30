@@ -1,5 +1,6 @@
 -- Payroll law fixes, run side (docs/reviews/accountant-research-impacts-2026-11-30.md §1: D1/E4, D6, E5, C9).
--- Restated from 0957_pay_run_functions.sql (the highest migration defining them; C6's 0959-0961 do not restate them),
+-- Restated from 0957_pay_run_functions.sql, still the highest migration defining these two after C6 (#219, 0959-0961:
+-- C6 restates the rubric seed, payroll_run_get, the stale triggers and tg_pay_runs_guard, none of them here),
 -- changes marked:
 --   app._payroll_typed_check (0957:171)  E5: RH may type worked_holiday_days (halves, 0-31).
 --   app._payroll_run_build   (0957:304)  D1/E4: hourly staff on timesheets no longer get days_declared = distinct

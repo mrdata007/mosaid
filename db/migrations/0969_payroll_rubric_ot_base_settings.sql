@@ -7,7 +7,8 @@
 --       of hourly staff become CNSS declared days (× 26 / 191). The accountant picks.
 --   E5  a new engine line, jour_ferie_travaille (the +100 % of a public holiday worked), seeded like every engine code.
 -- Restated (copied from the highest migration defining each, changes marked):
---   app._payroll_rubric_seed()        0952:117  + in_overtime_base column, + jour_ferie_travaille
+--   app._payroll_rubric_seed()        0960:98 (C6, #219: allocations_familiales -> payroll_family_allowances, kept)
+--                                     + in_overtime_base column, + jour_ferie_travaille
 --   app._payroll_seed_rubrics()       0952:168  + in_overtime_base
 --   app.pay_rubrics_list()            0952:276  + in_overtime_base (new OUT column: dropped and created again)
 --   app.payroll_settings_list()       0952:217  + cnss_hours_rounding (new OUT column: dropped and created again)
@@ -58,7 +59,7 @@ CREATE FUNCTION app._payroll_rubric_seed()
       ('ir',                       'Impôt sur le revenu (IR)',                 'الضريبة على الدخل',                      'deduction', false, false, false, false, 'payroll_ir',                  true, 230),
       ('avance',                   'Avance sur salaire',                       'تسبيق على الأجر',                        'deduction', false, false, false, false, 'payroll_advances',            true, 240),
       ('cnss_employer',            'CNSS part patronale',                      'حصة المشغل في الضمان الاجتماعي',         'employer',  false, false, false, false, 'payroll_social_employer',     true, 300),
-      ('allocations_familiales',   'Allocations familiales',                   'التعويضات العائلية',                     'employer',  false, false, false, false, 'payroll_social_employer',     true, 310),
+      ('allocations_familiales',   'Allocations familiales',                   'التعويضات العائلية',                     'employer',  false, false, false, false, 'payroll_family_allowances',   true, 310),
       ('amo_employer',             'AMO part patronale',                       'حصة المشغل في التأمين الإجباري عن المرض', 'employer',  false, false, false, false, 'payroll_social_employer',     true, 320),
       ('tfp',                      'Taxe de formation professionnelle',        'رسم التكوين المهني',                     'employer',  false, false, false, false, 'payroll_tfp',                 true, 330),
       ('cimr_employer',            'CIMR part patronale',                      'حصة المشغل في التقاعد التكميلي',          'employer',  false, false, false, false, 'payroll_retirement_employer', true, 340)
