@@ -296,7 +296,7 @@ async function payrollRoutines(x: Q, pattern: string): Promise<{ sig: string; ca
                           FROM unnest(p.proargtypes::oid[]) WITH ORDINALITY AS a(t, i)), '') || ')' AS call
        FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
       WHERE n.nspname IN ('app', 'public') AND p.prokind IN ('f', 'p')
-        AND p.prorettype <> 'trigger'::regtype AND p.prosrc ~ $1
+        AND p.prorettype <> 'trigger'::regtype AND regexp_replace(p.prosrc, '^[ \\t]*--[^\\n]*$', '', 'gn') ~ $1
       ORDER BY 1`, [pattern]);
 }
 
@@ -353,6 +353,14 @@ it('the scan would catch a new pay table without the policy, a reader or procedu
     await x(`CREATE FUNCTION app.zz_forgot_the_wall() RETURNS bigint LANGUAGE sql SECURITY DEFINER
       AS $$ SELECT count(*) FROM public.employee_pay_terms $$`);
     await x(`CREATE PROCEDURE app.zz_forgot_the_wall_too() LANGUAGE sql AS $$ UPDATE public.pay_zz_probe SET amount_centimes = 0 $$`);
+    // A comment line is not a read (C4: the pure engine of 0955 mentions pay_rubrics in a comment); a table named on
+    // a line that also holds a comment still counts.
+    await x(`CREATE FUNCTION app.zz_comment_only() RETURNS int LANGUAGE sql AS $$
+      -- reads nothing from public.employee_pay_terms
+      SELECT 1 $$`);
+    await x(`CREATE FUNCTION app.zz_code_then_comment() RETURNS bigint LANGUAGE sql SECURITY DEFINER AS $$
+      SELECT count(*) FROM public.employee_pay_terms -- hidden? no
+    $$`);
     await x('CREATE VIEW public.zz_pay_view AS SELECT employee_id FROM public.employee_pay_facts');
     tables = await payTables(x);
     const pattern = bodyPattern(tables.map((r) => r.name));
@@ -363,7 +371,7 @@ it('the scan would catch a new pay table without the policy, a reader or procedu
     throw probe;
   })).rejects.toBe(probe);
   expect(tables.find((r) => r.name === 'pay_zz_probe')).toEqual({ name: 'pay_zz_probe', payroll_policy: false, ai_term: false });
-  expect(routines.sort()).toEqual(['app.zz_forgot_the_wall()', 'app.zz_forgot_the_wall_too()']);
+  expect(routines.sort()).toEqual(['app.zz_code_then_comment()', 'app.zz_forgot_the_wall()', 'app.zz_forgot_the_wall_too()']);
   expect(views).toEqual(['public.zz_pay_view']);
   expect(outcome).toBe(1);
   expect(await t.asAdmin((x) => x("SELECT 1 FROM pg_class WHERE relname IN ('pay_zz_probe', 'zz_pay_view')"))).toEqual([]);

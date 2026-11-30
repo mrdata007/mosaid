@@ -1,0 +1,551 @@
+// Payroll C4 (0956-0958): pay runs. Open a month, fill what RH types, compute with the C3 engine, check.
+// Invented people only. The golden payslips G1-G12 (plan §6) go through a real run, each from its own time source:
+// monthly staff typed (manual), the day worker from validated Pointage sheets, the hourly worker from validated
+// timesheet lines. Parameters are the unsigned 2026 seed of 0951; the check needs them signed (rate_unverified).
+import { randomUUID } from 'node:crypto';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { GOLDEN } from '../scripts/payroll-golden.js';
+import { seedCompany, type Role, type SeededCompany } from '../src/seed.js';
+import { createTestDb, type TestDb, type UserCtx } from '../src/testing.js';
+
+type Json = Record<string, any>;
+let t: TestDb;
+let a: SeededCompany;
+let b: SeededCompany;
+let off: SeededCompany;
+let connector: string;
+let siteA: string;
+let siteB: string;
+const gold = new Map<string, string>(); // G id -> employee id (company a)
+const named = new Map<string, string>(); // other people
+let run: string; // company a, 2026-03
+
+const as = (c: SeededCompany, role: Role, deviceId = c.deviceId): UserCtx => ({ companyId: c.companyId, userId: c.userIds[role], deviceId });
+const q = <T = Json>(ctx: UserCtx, sql: string, args: unknown[] = []) => t.asUser(ctx, (x) => x<T & Json>(sql, args));
+const one = async <T = Json>(ctx: UserCtx, sql: string, args: unknown[] = []) => (await q<T>(ctx, sql, args))[0]!;
+const admin = <T = Json>(sql: string, args: unknown[] = []) => t.asAdmin((x) => x<T & Json>(sql, args));
+const ai = (ctx: UserCtx, sql: string, args: unknown[] = []) => t.asUser(ctx, async (x) => {
+  await x("SELECT set_config('app.ai_channel', '1', true)");
+  return x(sql, args);
+});
+
+const OPEN = 'SELECT app.payroll_run_open_once($1, $2, $3)::text AS id';
+const FILL = 'SELECT app.payroll_run_fill_once($1, $2, $3, $4::jsonb)::text AS id';
+const COMPUTE = 'SELECT app.payroll_run_compute($1) AS r';
+const CHECK = 'SELECT app.payroll_run_check_once($1, $2)::text AS id';
+const GET = 'SELECT app.payroll_run_get($1) AS r';
+const LIST = 'SELECT * FROM app.payroll_runs_list()';
+const TERMS = 'SELECT app.employee_pay_terms_set_once($1, $2, $3, $4, $5, $6, $7, $8, $9)::text AS id';
+const FACTS = 'SELECT app.employee_pay_facts_set_once($1, $2, $3, $4, $5, $6, $7)::text AS id';
+const SETTINGS = 'SELECT app.payroll_settings_set_once($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)::text AS id';
+
+const open = (ctx: UserCtx, year: number, month: number, event = randomUUID()) => one<{ id: string }>(ctx, OPEN, [event, year, month]).then((r) => r.id);
+const fill = (ctx: UserCtx, runId: string, emp: string, typed: Json, event = randomUUID()) =>
+  one<{ id: string }>(ctx, FILL, [event, runId, emp, JSON.stringify(typed)]).then((r) => r.id);
+const compute = (ctx: UserCtx, runId: string) => one<{ r: Json }>(ctx, COMPUTE, [runId]).then((r) => r.r);
+const check = (ctx: UserCtx, runId: string, event = randomUUID()) => one<{ id: string }>(ctx, CHECK, [event, runId]).then((r) => r.id);
+const get = (ctx: UserCtx, runId: string) => one<{ r: Json }>(ctx, GET, [runId]).then((r) => r.r);
+const person = (r: Json, emp: string) => (r.people as Json[]).find((p) => p.employee_id === emp)!;
+const terms = (ctx: UserCtx, emp: string, from: string, basis: string, amount: number, source: string, seniority: string | null = null) =>
+  q(ctx, TERMS, [randomUUID(), emp, from, basis, amount, source, seniority, false, 'cdi']);
+const facts = (ctx: UserCtx, emp: string, from: string, dependents: number, address: string | null = null) =>
+  q(ctx, FACTS, [randomUUID(), emp, from, dependents, 'marie', address, 'virement']);
+const status = (runId: string) => admin<{ status: string; stale_reason: string | null }>(
+  'SELECT status, stale_reason FROM pay_runs WHERE id = $1', [runId]).then(([r]) => r!);
+
+let cnssSeq = 0;
+async function employee(c: SeededCompany, name: string, extra: Json = {}): Promise<string> {
+  const cnss = extra.cnss === false ? null : `TCNSS${String(++cnssSeq).padStart(4, '0')}`;
+  const [row] = await admin<{ id: string }>(
+    `INSERT INTO employees (company_id, display_name, face_photo_path, hourly_cost_centimes, worker_kind, cnss_number, cnss_state,
+                            hired_on, left_on, active, pay_basis)
+     VALUES ($1, $2, 'p/face.jpg', 0, $3, $4, CASE WHEN $4::text IS NULL THEN 'a_immatriculer' ELSE 'immatricule' END, $5, $6, $7, $8)
+     RETURNING id::text AS id`,
+    [c.companyId, name, extra.worker_kind ?? 'permanent', cnss, extra.hired_on ?? '2015-01-01', extra.left_on ?? null,
+      extra.active ?? true, extra.pay_basis ?? null]);
+  return row!.id;
+}
+
+async function site(c: SeededCompany, name: string): Promise<string> {
+  return (await one<{ id: string }>(as(c, 'owner'),
+    `SELECT app.create_chantier_once($1, NULL, $2, NULL, '{}'::jsonb, 'suivi', ARRAY['Gros œuvre'])::text AS id`, [randomUUID(), name])).id;
+}
+
+type Day = { emp: string; state: 'present' | 'demi' | 'absent'; ot?: number; minutes?: number };
+/** One roll-call sheet, written as the migration login, then signed and validated unless left brouillon. */
+async function sheet(c: SeededCompany, project: string, date: string, days: Day[], to: 'brouillon' | 'signe' | 'valide' = 'valide') {
+  const owner = c.userIds.owner;
+  return t.asAdmin(async (x) => {
+    const [s] = await x<{ id: string }>(
+      `INSERT INTO attendance_sheets (company_id, project_id, work_date, client_event_id, created_by, updated_by)
+       VALUES ($1, $2, $3, gen_random_uuid(), $4, $4) RETURNING id::text AS id`, [c.companyId, project, date, owner]);
+    const ids: string[] = [];
+    for (const d of days) {
+      const [row] = await x<{ id: string }>(
+        `INSERT INTO attendance_days (company_id, sheet_id, project_id, work_date, employee_id, state, minutes, overtime_minutes, created_by)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING id::text AS id`,
+        [c.companyId, s!.id, project, date, d.emp, d.state, d.minutes ?? null, d.ot ?? 0, owner]);
+      ids.push(row!.id);
+    }
+    if (to !== 'brouillon') {
+      await x(`UPDATE attendance_sheets SET status = 'signe', signed_by = $2, signed_at = now(), head_count = $3 WHERE id = $1`, [s!.id, owner, days.length]);
+    }
+    if (to === 'valide') {
+      await x(`UPDATE attendance_sheets SET status = 'valide', validated_by = $2, validated_at = now() WHERE id = $1`, [s!.id, owner]);
+    }
+    return { sheet: s!.id, days: ids };
+  });
+}
+/** A signed sheet validated by the office. */
+async function validateSheet(c: SeededCompany, sheetId: string) {
+  await admin(`UPDATE attendance_sheets SET status = 'valide', validated_by = $2, validated_at = now() WHERE id = $1`, [sheetId, c.userIds.owner]);
+}
+async function timesheet(c: SeededCompany, project: string, emp: string, date: string, minutes: number, validated = true) {
+  const owner = c.userIds.owner;
+  const [row] = await admin<{ id: string }>(
+    `INSERT INTO timesheet_lines (company_id, employee_id, project_id, work_date, minutes, hourly_cost_centimes, status, validated_by, validated_at, created_by)
+     VALUES ($1, $2, $3, $4, $5, 0, $6, $7, $8, $9) RETURNING id::text AS id`,
+    [c.companyId, emp, project, date, minutes, validated ? 'validated' : 'draft', validated ? owner : null, validated ? new Date() : null, owner]);
+  return row!.id;
+}
+const march = (day: number) => `2026-03-${String(day).padStart(2, '0')}`;
+
+beforeAll(async () => {
+  t = await createTestDb();
+  a = await seedCompany(t, 'Paie runs fictive A');
+  b = await seedCompany(t, 'Paie runs fictive B');
+  off = await seedCompany(t, 'Paie runs éteinte');
+  await q(as(a, 'owner'), 'SELECT app.set_payroll_enabled(true)');
+  await q(as(b, 'owner'), 'SELECT app.set_payroll_enabled(true)');
+  const [device] = await admin<{ id: string }>(
+    `INSERT INTO enrolled_devices (company_id, label, user_id, enrolled_by, kind)
+     VALUES ($1, 'Connecteur de test', $2, $2, 'connector') RETURNING id::text AS id`, [a.companyId, a.userIds.owner]);
+  connector = device!.id;
+  siteA = await site(a, 'Chantier fictif paie A');
+  siteB = await site(b, 'Chantier fictif paie B');
+
+  // The twelve golden people, each with pay terms and pay facts from January 2026 (in effect in March).
+  const rh = as(a, 'rh');
+  for (const g of GOLDEN) {
+    const emp = await employee(a, `${g.id} fictif`);
+    gold.set(g.id, emp);
+    const i = g.inputs as Json;
+    const [amount, source] = i.pay_basis === 'mois' ? [i.base_monthly_centimes, 'manual']
+      : i.pay_basis === 'jour' ? [i.day_rate_centimes, 'attendance'] : [i.hourly_rate_centimes, 'timesheets'];
+    await terms(rh, emp, '2026-01-01', i.pay_basis, amount, source, i.seniority_start ?? null);
+    await facts(rh, emp, '2026-01-01', i.dependents ?? 0);
+  }
+  // G10 (BTP day worker): 22 full days, 2 half-days, 8 h overtime on one day, all on validated sheets; one more day
+  // counted then reversed by a correction (the app.attendance_month rule: it does not count).
+  const g10 = gold.get('G10')!;
+  for (let d = 2; d <= 23; d++) await sheet(a, siteA, march(d), [{ emp: g10, state: 'present', ot: d === 5 ? 480 : 0 }]);
+  for (const d of [24, 25]) await sheet(a, siteA, march(d), [{ emp: g10, state: 'demi' }]);
+  const wrong = await sheet(a, siteA, march(26), [{ emp: g10, state: 'present', ot: 120 }]);
+  await admin(`INSERT INTO attendance_days (company_id, sheet_id, project_id, work_date, employee_id, state, overtime_minutes, entry,
+                                            reverses_day_id, reason, created_by)
+               VALUES ($1, $2, $3, $4, $5, 'present', 120, 'reversal', $6, 'Erreur de saisie', $7)`,
+    [a.companyId, wrong.sheet, siteA, march(26), g10, wrong.days[0], a.userIds.owner]);
+  // G11 (hourly): 205 h of validated timesheet lines on 25 distinct days (191 h + the 14 h of overtime RH splits);
+  // a line of another month and a line of February do not count.
+  const g11 = gold.get('G11')!;
+  for (let d = 2; d <= 26; d++) await timesheet(a, siteA, g11, march(d), 492);
+  await timesheet(a, siteA, g11, '2026-02-27', 480);
+  await timesheet(a, siteA, g11, '2026-04-01', 480);
+
+  // People the run lists without paying, and people it never lists.
+  named.set('noTerms', await employee(a, 'Sans conditions fictif'));
+  named.set('tacheron', await employee(a, 'Tâcheron fictif', { worker_kind: 'tacheron', pay_basis: 'tache' }));
+  named.set('leftFeb', await employee(a, 'Parti en février fictif', { left_on: '2026-02-10', active: false }));
+  named.set('leftLong', await employee(a, 'Parti depuis longtemps fictif', { left_on: '2025-06-01', active: false }));
+  named.set('future', await employee(a, 'Conditions futures fictif'));
+  await terms(rh, named.get('future')!, '2026-04-01', 'mois', 900000, 'manual');
+  named.set('hiredLater', await employee(a, 'Embauché en avril fictif', { hired_on: '2026-04-10' }));
+}, 300_000);
+
+afterAll(async () => { await t?.db.close(); });
+
+describe('tables and wall', () => {
+  it('pay_runs and pay_run_employees: forced RLS, owner app_owner, nothing granted, a payroll policy with the AI term', async () => {
+    for (const table of ['pay_runs', 'pay_run_employees']) {
+      await expect(q(as(a, 'owner'), `SELECT count(*) FROM public.${table}`)).rejects.toMatchObject({ code: '42501' });
+      expect(await admin(`SELECT c.relforcerowsecurity AS forced, c.relrowsecurity AS enabled, pg_get_userbyid(c.relowner) AS owner
+                            FROM pg_class c WHERE c.oid = $1::regclass`, [`public.${table}`]))
+        .toEqual([{ forced: true, enabled: true, owner: 'app_owner' }]);
+      const [pol] = await admin<{ expr: string; roles: string }>(
+        `SELECT string_agg(coalesce(qual, '') || ' ' || coalesce(with_check, ''), ' ') AS expr, string_agg(roles::text, ',') AS roles
+           FROM pg_policies WHERE schemaname = 'public' AND tablename = $1`, [table]);
+      expect(pol!.roles).toBe('{app_owner}');
+      expect(pol!.expr).toMatch(/payroll\.view/);
+      expect(pol!.expr).toMatch(/payroll\.prepare/);
+      expect(pol!.expr).toMatch(/_payroll_ai_channel/);
+      expect(pol!.expr).toMatch(/payroll_enabled/);
+    }
+    // app._payroll_compute stays out of app_user's reach; the run functions are the only door.
+    expect(await admin(`SELECT has_function_privilege('app_user', 'app._payroll_compute(jsonb,jsonb)', 'EXECUTE') AS ok`)).toEqual([{ ok: false }]);
+    for (const fn of ['app._payroll_run_build(uuid,uuid)', 'app._payroll_run_params(integer,integer)', 'app._payroll_profile(uuid,uuid,date)',
+      'app._payroll_run_fresh(uuid)', 'app._payroll_run_sync(uuid)']) {
+      expect(await admin(`SELECT has_function_privilege('app_user', $1, 'EXECUTE') AS ok`, [fn]), fn).toEqual([{ ok: false }]);
+    }
+  });
+});
+
+describe('a month run for the golden payslips', () => {
+  it('opens once per month (replay safe), and lists people left out with their reason', async () => {
+    const event = randomUUID();
+    run = await open(as(a, 'rh'), 2026, 3, event);
+    expect(await open(as(a, 'rh'), 2026, 3, event)).toBe(run);
+    await expect(open(as(a, 'owner'), 2026, 3)).rejects.toThrow('run_exists');
+    await expect(open(as(a, 'rh'), 2026, 13)).rejects.toThrow('invalid_input');
+    const r = await get(as(a, 'rh'), run);
+    expect(r).toMatchObject({ year: 2026, month: 3, kind: 'principal', status: 'brouillon', fresh: false,
+      warnings: [{ code: 'not_computed', blocking: true }] });
+    const reasons = Object.fromEntries((r.people as Json[]).map((p) => [p.employee_id, p.excluded_reason]));
+    for (const g of GOLDEN) expect([g.id, reasons[gold.get(g.id)!]]).toEqual([g.id, null]);
+    expect(reasons[named.get('noTerms')!]).toBe('no_pay_terms');
+    expect(reasons[named.get('tacheron')!]).toBe('piece_work');
+    expect(reasons[named.get('leftFeb')!]).toBe('left_before_month');
+    // Terms dated from April never reach March.
+    expect(reasons[named.get('future')!]).toBe('no_pay_terms');
+    expect(named.get('leftLong')! in reasons).toBe(false);
+    expect(named.get('hiredLater')! in reasons).toBe(false);
+  });
+
+  it('fills what RH types for the month; a replay returns the same row', async () => {
+    const rh = as(a, 'rh');
+    const event = randomUUID();
+    const typed = { advances: [{ ref: 'avance-test-1', amount_centimes: 50000 }] };
+    const row = await fill(rh, run, gold.get('G10')!, typed, event);
+    expect(await fill(rh, run, gold.get('G10')!, typed, event)).toBe(row);
+    await expect(fill(rh, run, gold.get('G10')!, { advances: [] }, event)).rejects.toThrow('invalid_event');
+    await fill(rh, run, gold.get('G11')!, { overtime_minutes: { day: 600, night: 240 } });
+    await fill(rh, run, gold.get('G12')!, { absence_days: 3 });
+    await expect(fill(rh, run, gold.get('G12')!, { absence_days: 1.25 })).rejects.toThrow('invalid_input');
+    await expect(fill(rh, run, gold.get('G12')!, { unknown_key: 1 })).rejects.toThrow('invalid_input');
+    await expect(fill(rh, run, gold.get('G12')!, { time_source_override: 'manual' })).rejects.toThrow('invalid_input');
+    await expect(fill(rh, run, named.get('hiredLater')!, {})).rejects.toThrow('not_found');
+  });
+
+  it('computes G1–G12 through the run to the centime (plan §6)', async () => {
+    expect(await compute(as(a, 'rh'), run)).toEqual({ included: 12, excluded: 4, blocking: 0 });
+    const r = await get(as(a, 'rh'), run);
+    expect(r.fresh).toBe(true);
+    for (const g of GOLDEN) {
+      const p = person(r, gold.get(g.id)!);
+      const tt = p.totals as Record<string, number>;
+      const e = g.expected;
+      expect({
+        id: g.id, gross: tt.gross_centimes, cnss: tt.cnss_employee_centimes, amo: tt.amo_employee_centimes, fraisPro: tt.frais_pro_centimes,
+        netTaxable: tt.net_taxable_centimes, ir: tt.ir_centimes, net: tt.net_centimes, netToPay: tt.net_to_pay_centimes,
+        cnssEmployer: tt.cnss_employer_centimes, familyAllowances: tt.family_allowances_centimes, amoEmployer: tt.amo_employer_centimes,
+        tfp: tt.tfp_centimes, employerTotal: tt.employer_total_centimes,
+      }).toEqual({
+        id: g.id, gross: e.gross, cnss: e.cnss, amo: e.amo, fraisPro: e.fraisPro, netTaxable: e.netTaxable, ir: e.ir, net: e.net,
+        netToPay: e.netToPay, cnssEmployer: e.cnssEmployer, familyAllowances: e.familyAllowances, amoEmployer: e.amoEmployer,
+        tfp: e.tfp, employerTotal: e.employerTotal,
+      });
+      for (const [rubric, amount] of Object.entries(e.gains)) {
+        expect([g.id, rubric, (p.lines as Json[]).filter((l) => l.rubric === rubric).reduce((s, l) => s + l.gain_centimes, 0)])
+          .toEqual([g.id, rubric, amount]);
+      }
+      if (e.daysDeclared !== undefined) expect([g.id, tt.days_declared]).toEqual([g.id, e.daysDeclared]);
+      expect([g.id, p.warnings]).toEqual([g.id, []]);
+    }
+    // Each person's time came from their own source.
+    const g10 = person(r, gold.get('G10')!);
+    expect(g10.source.time).toMatchObject({ kind: 'attendance', full_days: 22, half_days: 2, overtime_minutes: 480, rows: 26 });
+    expect(g10.inputs).toMatchObject({ full_days: 22, half_days: 2, overtime_minutes: { day: 480 } });
+    const g11 = person(r, gold.get('G11')!);
+    expect(g11.source.time).toMatchObject({ kind: 'timesheets', minutes: 205 * 60, days: 25, rows: 25 });
+    // Hourly staff: declared days = distinct validated days, never hours / 8 (191 h / 8 = 23,9).
+    expect(g11.inputs).toMatchObject({ worked_minutes: 191 * 60, overtime_minutes: { day: 600, night: 240 }, days_declared: 25 });
+    expect(g11.totals.days_declared).toBe(25);
+    expect(person(r, gold.get('G2')!).source.time).toEqual({ kind: 'manual' });
+    const list = await q(as(a, 'rh'), LIST);
+    expect(list).toHaveLength(1);
+    // bigint: a string from pg, a number from PGlite.
+    expect({ ...list[0], gross_centimes: Number(list[0]!.gross_centimes) }).toMatchObject({ year: 2026, month: 3, status: 'brouillon',
+      stale: false, people: 16, included: 12, gross_centimes: GOLDEN.reduce((s, g) => s + g.expected.gross, 0) });
+  });
+
+  it('stores what the engine used, so the run is reproducible from its snapshot alone', async () => {
+    const [run0] = await admin<{ s: Json }>('SELECT params_snapshot AS s FROM pay_runs WHERE id = $1', [run]);
+    const snap = run0!.s;
+    expect(snap.month).toBe('2026-03');
+    expect(snap.legal.every((l: Json) => l.valid_from === '2026-01-01' && l.valid_to === '2026-12-31' && l.code.startsWith('payroll.'))).toBe(true);
+    expect(Object.keys(snap.p_params)).toContain('payroll.cnss_capped');
+    expect(snap.p_params.settings).toEqual({});
+    const rows = await admin<{ inputs: Json; result: Json; s: Json }>(
+      'SELECT inputs, result, params_snapshot AS s FROM pay_run_employees WHERE run_id = $1 AND excluded_reason IS NULL', [run]);
+    expect(rows).toHaveLength(12);
+    for (const row of rows) {
+      expect(row.s.choices).toEqual({
+        ir_rounding: 'centime', line_rounding: 'half_away_from_zero', declared_half_days: 'round_up',
+        seniority_order: 'overtime_then_seniority', seniority_step: 'anniversary_month', monthly_hours: 191,
+        hours_per_day: 8, absence_divisor_days: 26, amo_solidarity_only: false,
+      });
+      expect(row.s.legal.map((l: Json) => l.code)).toEqual([...row.s.params_used].sort());
+      const [again] = await admin<{ r: Json }>('SELECT app._payroll_compute($1::jsonb, $2::jsonb) AS r',
+        [JSON.stringify(row.inputs), JSON.stringify(snap.p_params)]);
+      expect({ lines: again!.r.lines, totals: again!.r.totals, warnings: again!.r.warnings }).toEqual(row.result);
+    }
+  });
+
+  it('check: payroll.check only, not the preparer unless owner, and never with an unsigned rate', async () => {
+    // rh prepares but does not hold payroll.check (plan §5.1).
+    await expect(check(as(a, 'rh'), run)).rejects.toThrow('forbidden_role');
+    // Every 2026 rate is still unsigned: the check is blocked and says which.
+    await expect(check(as(a, 'owner'), run)).rejects.toThrow('run_blocked');
+    const w = (await get(as(a, 'rh'), run)).warnings as Json[];
+    expect(w.map((x) => x.code)).toEqual(['rate_unverified']);
+    expect(w[0]!.detail).toEqual(expect.arrayContaining(['payroll.cnss_capped', 'payroll.ir_brackets', 'payroll.smig']));
+    await admin(`SELECT app.admin_verify_legal_parameter(code, valid_from, 'Comptable fictif', '2026-11-30T09:00:00Z', 'Lettre fictive')
+                   FROM legal_parameters WHERE code LIKE 'payroll.%' AND valid_from = '2026-01-01'`);
+    expect((await get(as(a, 'rh'), run)).warnings).toEqual([]);
+    // The rh who prepared, now given payroll.check, still may not check their own run.
+    await admin(`INSERT INTO role_permissions (company_id, role_id, permission_code) VALUES ($1, $2, 'payroll.check')`, [a.companyId, a.roleIds.rh]);
+    await expect(check(as(a, 'rh'), run)).rejects.toThrow('self_decision');
+    const event = randomUUID();
+    expect(await check(as(a, 'owner'), run, event)).toBe(run);
+    expect(await check(as(a, 'owner'), run, event)).toBe(run);
+    await expect(check(as(a, 'owner'), run)).rejects.toThrow('already_decided');
+    expect(await get(as(a, 'rh'), run)).toMatchObject({ status: 'verifie', checked_by: a.userIds.owner, self_checked: false, fresh: true });
+  });
+
+  it('a checked run is frozen: its rows and its snapshot cannot change, even for the migration login', async () => {
+    await expect(admin(`UPDATE pay_run_employees SET typed = '{}' WHERE run_id = $1`, [run])).rejects.toThrow('immutable_row');
+    await expect(admin(`UPDATE pay_runs SET params_snapshot = '{}' WHERE id = $1`, [run])).rejects.toThrow('immutable_row');
+    await expect(admin(`DELETE FROM pay_run_employees WHERE run_id = $1`, [run])).rejects.toThrow('immutable_row');
+    await expect(admin(`DELETE FROM pay_runs WHERE id = $1`, [run])).rejects.toThrow('immutable_row');
+    await expect(admin(`UPDATE pay_runs SET status = 'annule' WHERE id = $1`, [run])).rejects.toThrow('immutable_row');
+  });
+
+  it('changes that do not touch the month leave a checked run alone', async () => {
+    const rh = as(a, 'rh');
+    // Pay terms dated after the run month, settings of a later month, a pay-facts update that changes neither the
+    // dependents nor the pay method: no stale flag.
+    await terms(rh, gold.get('G3')!, '2026-04-01', 'mois', 700000, 'manual');
+    await q(rh, SETTINGS, [randomUUID(), '2026-05-01', null, null, null, null, false, 300, 600, null, null]);
+    await facts(rh, gold.get('G2')!, '2026-01-01', 0, '7 rue fictive, Fès');
+    await facts(rh, gold.get('G2')!, '2026-03-01', 0);
+    expect(await status(run)).toEqual({ status: 'verifie', stale_reason: null });
+    expect((await get(rh, run)).fresh).toBe(true);
+  });
+
+  it('a pay terms change of the month after the check flags the run stale and sends it back to brouillon', async () => {
+    const rh = as(a, 'rh');
+    await terms(rh, gold.get('G2')!, '2026-03-01', 'mois', 510000, 'manual');
+    expect(await status(run)).toEqual({ status: 'brouillon', stale_reason: 'employee_pay_terms' });
+    const r = await get(rh, run);
+    expect(r).toMatchObject({ status: 'brouillon', checked_by: null, fresh: false });
+    expect((r.warnings as Json[])[0]).toEqual({ code: 'stale', blocking: true, detail: 'employee_pay_terms' });
+    // The preview is still the checked one: nothing was recomputed silently.
+    expect(person(r, gold.get('G2')!).totals.gross_centimes).toBe(500000);
+    await expect(check(as(a, 'owner'), run)).rejects.toThrow('stale');
+    await compute(rh, run);
+    const after = await get(rh, run);
+    expect(after.fresh).toBe(true);
+    expect(person(after, gold.get('G2')!).totals.gross_centimes).toBe(510000);
+    expect(person(after, gold.get('G3')!).totals.gross_centimes).toBe(650000);
+    await check(as(a, 'owner'), run);
+    expect(await status(run)).toEqual({ status: 'verifie', stale_reason: null });
+  });
+
+  it('dependents and company settings of the month flag the run too; typed input reopens it', async () => {
+    const rh = as(a, 'rh');
+    await facts(rh, gold.get('G6')!, '2026-02-01', 2);
+    expect(await status(run)).toEqual({ status: 'brouillon', stale_reason: 'employee_pay_facts' });
+    await compute(rh, run);
+    await check(as(a, 'owner'), run);
+    await q(rh, SETTINGS, [randomUUID(), '2026-02-01', null, null, 30, null, false, null, null, null, null]);
+    expect(await status(run)).toEqual({ status: 'brouillon', stale_reason: 'payroll_settings' });
+    await compute(rh, run);
+    // G12's three unpaid days now use the company's divisor of 30.
+    const r = await get(rh, run);
+    expect((person(r, gold.get('G12')!).lines as Json[]).find((l) => l.rubric === 'absence')!.gain_centimes).toBe(-78000);
+    await check(as(a, 'owner'), run);
+    await fill(rh, run, gold.get('G12')!, { absence_days: 2 });
+    expect(await status(run)).toEqual({ status: 'brouillon', stale_reason: 'typed_input' });
+    // An attendance correction is not a payroll write: the run is not flagged, but the check sees it.
+    await compute(rh, run);
+    const late = await sheet(a, siteA, march(27), [{ emp: gold.get('G10')!, state: 'present' }]);
+    expect(late.days).toHaveLength(1);
+    expect((await get(rh, run)).fresh).toBe(false);
+    await expect(check(as(a, 'owner'), run)).rejects.toThrow('stale');
+    await compute(rh, run);
+    expect(person(await get(rh, run), gold.get('G10')!).inputs.full_days).toBe(23);
+    await check(as(a, 'owner'), run);
+  });
+
+  it('keeps a masked history of the run rows', async () => {
+    const audit = await admin<{ new_row: Json }>(
+      `SELECT new_row FROM audit_log WHERE table_name = 'pay_run_employees' AND company_id = $1 AND action = 'update' LIMIT 20`, [a.companyId]);
+    expect(audit.length).toBeGreaterThan(0);
+    for (const r of audit) {
+      expect(r.new_row).toMatchObject({ typed: '[masqué]', inputs: '[masqué]', result: '[masqué]', source: '[masqué]', params_snapshot: '[masqué]' });
+    }
+  });
+});
+
+describe('time sources and warnings (company B, April 2026)', () => {
+  let r4: string;
+  const emp: Record<string, string> = {};
+  let draftSheet = '';
+
+  beforeAll(async () => {
+    const rh = as(b, 'rh');
+    emp.day = await employee(b, 'Journalier fictif B');
+    emp.hourly = await employee(b, 'Horaire fictif B');
+    emp.hourlyAtt = await employee(b, 'Horaire pointé fictif B');
+    emp.noCnss = await employee(b, 'Sans CNSS fictif B', { cnss: false });
+    emp.switched = await employee(b, 'Passé en saisie fictif B');
+    await terms(rh, emp.day!, '2026-01-01', 'jour', 20000, 'attendance');
+    await terms(rh, emp.hourly!, '2026-01-01', 'heure', 2500, 'timesheets');
+    await terms(rh, emp.hourlyAtt!, '2026-01-01', 'heure', 2500, 'attendance');
+    await terms(rh, emp.noCnss!, '2026-01-01', 'mois', 500000, 'manual');
+    await terms(rh, emp.switched!, '2026-01-01', 'jour', 20000, 'attendance');
+    for (const e of Object.values(emp)) await facts(rh, e, '2026-01-01', 0);
+    await sheet(b, siteB, '2026-04-01', [{ emp: emp.day!, state: 'present', ot: 90 }, { emp: emp.switched!, state: 'present' }]);
+    await sheet(b, siteB, '2026-04-02', [{ emp: emp.day!, state: 'demi' }]);
+    draftSheet = (await sheet(b, siteB, '2026-04-03', [{ emp: emp.day!, state: 'present' }, { emp: emp.switched!, state: 'present' }], 'signe')).sheet;
+    await timesheet(b, siteB, emp.hourly!, '2026-04-01', 300);
+    await timesheet(b, siteB, emp.hourly!, '2026-04-01', 240);
+    await timesheet(b, siteB, emp.hourly!, '2026-04-02', 480);
+    await timesheet(b, siteB, emp.hourly!, '2026-04-03', 120, false);
+    r4 = await open(rh, 2026, 4);
+  });
+
+  it('reads each person from their single source and lists what blocks the check', async () => {
+    const rh = as(b, 'rh');
+    await fill(rh, r4, emp.day!, { overtime_minutes: { night: 30 } });
+    await fill(rh, r4, emp.switched!, { time_source_override: 'manual', override_reason: 'Fiche du 3 avril perdue', full_days: 2 });
+    await compute(rh, r4);
+    const r = await get(rh, r4);
+    const day = person(r, emp.day!);
+    // 1 full + 1 half on validated sheets; the signed (not validated) sheet does not count but blocks.
+    expect(day.inputs).toMatchObject({ full_days: 1, half_days: 1, overtime_minutes: { day: 60, night: 30 } });
+    expect(day.warnings).toContainEqual({ code: 'sheet_unvalidated', blocking: true });
+    const hourly = person(r, emp.hourly!);
+    expect(hourly.inputs).toMatchObject({ worked_minutes: 1020, days_declared: 2 });
+    expect(hourly.source.time).toMatchObject({ kind: 'timesheets', rows: 3, minutes: 1020, days: 2 });
+    expect(hourly.warnings).toContainEqual({ code: 'timesheet_unvalidated', blocking: true });
+    expect(person(r, emp.hourlyAtt!).warnings).toContainEqual({ code: 'time_source_unsupported', blocking: true });
+    expect(person(r, emp.noCnss!).warnings).toContainEqual({ code: 'no_cnss_number', blocking: true });
+    const sw = person(r, emp.switched!);
+    expect(sw.source.time).toEqual({ kind: 'manual' });
+    expect(sw.inputs).toMatchObject({ full_days: 2, half_days: 0 });
+    expect(sw.warnings).toContainEqual({ code: 'time_source_overridden', blocking: false, detail: 'attendance' });
+    expect(sw.warnings.some((w: Json) => w.blocking)).toBe(false);
+    expect(r.warnings).toContainEqual({ code: 'people_blocked', blocking: true, detail: 4 });
+    await expect(check(as(b, 'owner'), r4)).rejects.toThrow('run_blocked');
+  });
+
+  it('clears each block the way the plan says: validate, acknowledge, switch to manual', async () => {
+    const rh = as(b, 'rh');
+    await validateSheet(b, draftSheet);
+    await admin(`UPDATE timesheet_lines SET status = 'validated', validated_by = $2, validated_at = now() WHERE company_id = $1 AND status = 'draft'`,
+      [b.companyId, b.userIds.owner]);
+    await fill(rh, r4, emp.noCnss!, { cnss_missing_ack: true });
+    await fill(rh, r4, emp.hourlyAtt!, { time_source_override: 'manual', override_reason: 'Pas de minutes au pointage', worked_minutes: 6000 });
+    await fill(rh, r4, emp.day!, { overtime_minutes: { night: 200 } });
+    await compute(rh, r4);
+    let r = await get(rh, r4);
+    expect(person(r, emp.day!).warnings).toEqual([{ code: 'overtime_moved_exceeds', blocking: true }]);
+    await fill(rh, r4, emp.day!, { overtime_minutes: { night: 30 } });
+    await compute(rh, r4);
+    r = await get(rh, r4);
+    expect(person(r, emp.day!).inputs).toMatchObject({ full_days: 2, half_days: 1 });
+    expect(person(r, emp.hourly!).inputs).toMatchObject({ worked_minutes: 1140, days_declared: 3 });
+    expect(person(r, emp.noCnss!).warnings).toEqual([{ code: 'no_cnss_number', blocking: false }]);
+    expect(r.warnings).toEqual([]);
+    await check(as(b, 'owner'), r4);
+  });
+
+  it('a month whose legal rates are not loaded refuses to compute: parameter_missing, never another year', async () => {
+    const rh = as(b, 'rh');
+    for (const [y, m] of [[2027, 1], [2025, 12]] as const) {
+      const r = await open(rh, y, m);
+      await expect(compute(rh, r)).rejects.toThrow('parameter_missing');
+      expect(await get(rh, r)).toMatchObject({ status: 'brouillon', computed_at: null, warnings: [{ code: 'not_computed', blocking: true }] });
+      await expect(check(as(b, 'owner'), r)).rejects.toThrow('stale');
+    }
+  });
+});
+
+describe('typed rubrics', () => {
+  it('a variable line never takes a system code; prime_imposable and company rubrics are typed with their own flags', async () => {
+    const rh = as(a, 'rh');
+    const r = await open(rh, 2026, 6);
+    const emp = gold.get('G2')!;
+    for (const code of ['cnss', 'base', 'hs_day', 'hs_new', 'ir', 'avance', 'amo_employer', 'anciennete', 'conge_paye']) {
+      await expect(fill(rh, r, emp, { variables: [{ rubric: code, amount_centimes: 1000 }] }), code).rejects.toThrow('rubric_reserved');
+      await expect(fill(rh, r, emp, { refunds: [{ rubric: code, amount_centimes: 1000 }] }), code).rejects.toThrow('rubric_reserved');
+    }
+    await expect(fill(rh, r, emp, { variables: [{ rubric: 'prime_inconnue', amount_centimes: 1000 }] })).rejects.toThrow('not_found');
+    await expect(fill(rh, r, emp, { variables: [{ rubric: 'indemnite_transport', amount_centimes: 1000 }] })).rejects.toThrow('invalid_input');
+    await expect(fill(rh, r, emp, { refunds: [{ rubric: 'prime_imposable', amount_centimes: 1000 }] })).rejects.toThrow('invalid_input');
+    await expect(fill(rh, r, emp, { variables: [{ rubric: 'prime_imposable', amount_centimes: 0 }] })).rejects.toThrow('invalid_input');
+    await admin(`INSERT INTO pay_rubrics (company_id, code, label_fr, label_ar, kind, in_cnss_base, in_ir_base, in_seniority_base, system, position)
+                 VALUES ($1, 'prime_chantier_exo', 'Prime fictive exonérée', 'منحة', 'gain', false, false, false, false, 500),
+                        ($1, 'remboursement_frais', 'Remboursement fictif', 'تعويض', 'refund', false, false, false, false, 510)`, [a.companyId]);
+    await fill(rh, r, emp, {
+      variables: [{ rubric: 'prime_imposable', amount_centimes: 100000 }, { rubric: 'prime_chantier_exo', amount_centimes: 20000 }],
+      refunds: [{ rubric: 'remboursement_frais', amount_centimes: 5000 }],
+    });
+    await compute(rh, r);
+    const p = person(await get(rh, r), emp);
+    expect(p.inputs.variables).toEqual([
+      { rubric: 'prime_imposable', amount_centimes: 100000, in_cnss_base: true, in_ir_base: true, in_seniority_base: false },
+      { rubric: 'prime_chantier_exo', amount_centimes: 20000, in_cnss_base: false, in_ir_base: false, in_seniority_base: false },
+    ]);
+    expect(p.totals).toMatchObject({ gross_centimes: 630000, gross_taxable_centimes: 610000, refunds_centimes: 5000 });
+    // A rubric turned off after the fill blocks the person at the next compute instead of being dropped silently.
+    await admin(`UPDATE pay_rubrics SET active = false WHERE company_id = $1 AND code = 'prime_chantier_exo'`, [a.companyId]);
+    await compute(rh, r);
+    expect(person(await get(rh, r), emp).warnings).toContainEqual({ code: 'rubric_unusable', blocking: true, detail: 'prime_chantier_exo' });
+  });
+});
+
+describe('rights, switch and AI wall', () => {
+  const calls = (): [string, unknown[]][] => [
+    [OPEN, [randomUUID(), 2026, 9]], [FILL, [randomUUID(), run, gold.get('G1')!, '{}']], [COMPUTE, [run]],
+    [CHECK, [randomUUID(), run]], [GET, [run]], [LIST, []],
+  ];
+
+  it('admin, finance, the read-only accountant and workers get nothing; another company gets not_found', async () => {
+    for (const role of ['admin', 'finance', 'comptable_lecture', 'worker'] as const) {
+      for (const [sql, args] of calls()) await expect(q(as(a, role), sql, args), `${role}: ${sql}`).rejects.toThrow('forbidden_role');
+    }
+    await expect(get(as(b, 'owner'), run)).rejects.toThrow('not_found');
+    await expect(compute(as(b, 'owner'), run)).rejects.toThrow('not_found');
+    await expect(fill(as(b, 'owner'), run, gold.get('G1')!, {})).rejects.toThrow('not_found');
+    await expect(check(as(b, 'owner'), run)).rejects.toThrow('not_found');
+    expect((await q(as(b, 'owner'), LIST)).map((x) => x.id)).not.toContain(run);
+  });
+
+  it('the switch off refuses even the owner; an AI channel or a connector is refused before any right is read', async () => {
+    for (const [sql, args] of calls()) {
+      await expect(q(as(off, 'owner'), sql, args), sql).rejects.toThrow('forbidden_role');
+      await expect(ai(as(a, 'owner'), sql, args), sql).rejects.toThrow('forbidden_role');
+      await expect(q(as(a, 'owner', connector), sql, args), sql).rejects.toThrow('forbidden_role');
+    }
+  });
+
+  it('the row policy is a second lock: app_owner sees no run row under an AI channel', async () => {
+    const count = async (setup: string[]) => {
+      let n = -1;
+      const probe = new Error('rollback probe');
+      await expect(t.asAdmin(async (x) => {
+        await x("SELECT set_config('app.company_id', $1, true), set_config('app.user_id', $2, true), set_config('app.device_id', $3, true)",
+          [a.companyId, a.userIds.owner, a.deviceId]);
+        for (const s of setup) await x(s);
+        await x('SET LOCAL ROLE app_owner');
+        const [r] = await x<{ n: number }>('SELECT (SELECT count(*) FROM pay_runs) + (SELECT count(*) FROM pay_run_employees) AS n');
+        n = Number(r!.n);
+        throw probe;
+      })).rejects.toBe(probe);
+      return n;
+    };
+    expect(await count([])).toBeGreaterThan(10);
+    expect(await count(["SELECT set_config('app.ai_channel', '1', true)"])).toBe(0);
+  });
+});

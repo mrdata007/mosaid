@@ -41,6 +41,8 @@ const withSettings = (settings: Json) => ({ ...params2026, settings });
 const gain = (r: Result, rubric: string) => r.lines.filter((l) => l.rubric === rubric).reduce((s, l) => s + l.gain_centimes, 0);
 const line = (r: Result, rubric: string) => r.lines.find((l) => l.rubric === rubric);
 const period = { year: 2026, month: 3 };
+/** Body of a company-facing payroll function (C2 on): it calls the AI wall or the payroll guard. */
+const WALLED = 'app\\._payroll_(wall|guard)\\(';
 const monthly = (base: number, extra: Json = {}) => ({ period, pay_basis: 'mois', base_monthly_centimes: base, ...extra });
 
 function expectConsistent(r: Result) {
@@ -320,9 +322,13 @@ describe('rates are data, the function is pure and walled', () => {
               has_function_privilege('app_user', p.oid, 'EXECUTE') AS user_exec, pg_get_userbyid(p.proowner) AS owner
          FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
         WHERE n.nspname = 'app' AND p.proname LIKE '\\_payroll\\_%' AND p.proname NOT IN ('_payroll_wall', '_payroll_ai_channel')
-        ORDER BY 1`));
+          AND p.prosrc !~ $1
+        ORDER BY 1`, [WALLED]));
+    // Every pure app._payroll_* function: the engine and its helpers, plus the two pure rubric-code lists (C2, C4).
+    // The company-facing payroll functions (C2 on) start with the wall, which reads a setting: never part of the engine.
     expect(rows.map((r) => r.name)).toEqual(['_payroll_bool', '_payroll_compute', '_payroll_in', '_payroll_ir_bareme', '_payroll_line',
-      '_payroll_param', '_payroll_param_num', '_payroll_round', '_payroll_setting', '_payroll_setting_num']);
+      '_payroll_param', '_payroll_param_num', '_payroll_round', '_payroll_rubric_seed', '_payroll_setting', '_payroll_setting_num',
+      '_payroll_typed_rubric_allowed']);
     for (const r of rows) {
       expect(r.vol, r.name).toBe('i');
       expect(r.user_exec, r.name).toBe(false);
@@ -341,10 +347,14 @@ describe('rates are data, the function is pure and walled', () => {
   });
 
   it('reads no table: its body names no relation', async () => {
-    const [row] = await t.asAdmin((q) => q<{ src: string }>(
-      `SELECT string_agg(prosrc, ' ') AS src FROM pg_proc WHERE proname LIKE '\\_payroll\\_%'
-          AND proname NOT IN ('_payroll_wall', '_payroll_ai_channel')`));
+    const [row] = await t.asAdmin((q) => q<{ src: string; walled: string[] }>(
+      `SELECT string_agg(prosrc, ' ') FILTER (WHERE prosrc !~ $1) AS src,
+              array_agg(proname::text ORDER BY proname) FILTER (WHERE prosrc ~ $1) AS walled
+         FROM pg_proc WHERE proname LIKE '\\_payroll\\_%' AND proname NOT IN ('_payroll_wall', '_payroll_ai_channel')`, [WALLED]));
     expect(row!.src).not.toMatch(/\b(public|legal_parameters|employees|companies|now|current_date|clock_timestamp|current_setting)\b/i);
+    // The pure functions never call a walled one (it reads a setting and the company's tables).
+    expect(row!.walled.length).toBeGreaterThan(0);
+    for (const name of row!.walled) expect(row!.src, name).not.toMatch(new RegExp(`\\b${name}\\b`));
   });
 });
 
