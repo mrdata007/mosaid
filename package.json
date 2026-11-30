@@ -8,6 +8,7 @@
     "test:api": "npm --prefix api test",
     "typecheck": "npm --prefix db run typecheck && npm --prefix contract run typecheck && npm --prefix api run typecheck && npm --prefix web run typecheck && npm --prefix knowledge run typecheck",
     "test:web": "npm --prefix web test",
+    "test:release-browser": "npm --prefix contract ci --no-audit --no-fund && npm --prefix knowledge ci --no-audit --no-fund && npm --prefix db ci --no-audit --no-fund && npm --prefix api ci --no-audit --no-fund && npm --prefix web ci --no-audit --no-fund && npm --prefix web run e2e:release",
     "test:knowledge": "npm --prefix knowledge test",
     "deploy:localtest": "bash deploy/scripts/localtest.sh",
     "test:procurement": "cd services/procurement-intelligence && python -m pytest",

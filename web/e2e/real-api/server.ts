@@ -108,6 +108,51 @@ createServer((req, res) => {
     );
     return;
   }
+  // Release Top 12: on-demand isolated company with fresh enrolment codes (zero extra boot time, never expires after earlier specs)
+  if (req.method === 'POST' && req.url === '/top12/setup') {
+    (async () => {
+      const top12Co = await seedCompany(t, 'Société Top12 E2E');
+      const top12Partners = await seedPartners(t, top12Co);
+      const top12Catalog = await seedCatalog(t, top12Co.companyId);
+      const top12Extra = await t.asAdmin(async (q) => {
+        await q(
+          `UPDATE company_legal_details
+              SET legal_form = 'SARL', address = '10 Rue Atlas', tax_id = '12345678',
+                  trade_register = '100001', trade_register_city = 'Casablanca', professional_tax = '200001'
+            WHERE company_id = $1`,
+          [top12Co.companyId],
+        );
+        await q('UPDATE companies SET invoicing_live = true WHERE id = $1', [top12Co.companyId]);
+        await q(`UPDATE customers SET address = '20 Rue Client', payment_terms_days = 30 WHERE company_id = $1 AND id = $2`, [top12Co.companyId, top12Partners.customer]);
+        const store2 = (await q<{ id: string }>(`INSERT INTO locations (company_id, kind, name, is_default) VALUES ($1, 'warehouse', 'Dépôt Nord', false) RETURNING id::text AS id`, [top12Co.companyId]))[0]!.id;
+        const roRole = (await q<{ id: string }>(`INSERT INTO company_roles (company_id, name) VALUES ($1, 'Lecture seule') RETURNING id::text AS id`, [top12Co.companyId]))[0]!.id;
+        const roPerms = ['sales.view', 'purchases.view', 'partners.view', 'sale_prices.view', 'purchase_prices.view', 'payments.view', 'supplier_payments.view', 'stock.view_movements', 'stock_value.view', 'vat.view', 'cash.view', 'expenses.view', 'employees.view', 'drive.view'];
+        for (const perm of roPerms) await q('INSERT INTO role_permissions (company_id, role_id, permission_code) VALUES ($1, $2, $3)', [top12Co.companyId, roRole, perm]);
+        const reader = (await q<{ id: string }>(`INSERT INTO users (display_name) VALUES ('Lecteur Top12') RETURNING id::text AS id`))[0]!.id;
+        await q('INSERT INTO memberships (company_id, user_id, role_id) VALUES ($1, $2, $3)', [top12Co.companyId, reader, roRole]);
+        return { store2, reader };
+      });
+      return {
+        storeMainId: top12Catalog.warehouse,
+        storeSecondId: top12Extra.store2,
+        codes: {
+          owner: await adminEnrolment(t.db, { companyId: top12Co.companyId, userId: top12Co.userIds.owner, isShop: false, label: 'top12 owner' }),
+          checker: await adminEnrolment(t.db, { companyId: top12Co.companyId, userId: top12Co.userIds.checker, isShop: false, label: 'top12 checker' }),
+          reader: await adminEnrolment(t.db, { companyId: top12Co.companyId, userId: top12Extra.reader, isShop: false, label: 'top12 reader' }),
+        },
+      };
+    })().then(
+      (payload) => {
+        res.setHeader('Content-Type', 'application/json');
+        res.end(JSON.stringify(payload));
+      },
+      (e: unknown) => {
+        res.statusCode = 500;
+        res.end(String(e));
+      },
+    );
+    return;
+  }
   res.end(String(shiftMs));
 }).listen(CONTROL_PORT, '127.0.0.1');
 
