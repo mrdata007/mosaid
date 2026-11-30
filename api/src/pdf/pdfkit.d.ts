@@ -6,6 +6,7 @@ declare module 'pdfkit' {
     align?: 'left' | 'center' | 'right' | 'justify';
     continued?: boolean;
     lineBreak?: boolean;
+    horizontalScaling?: number;
     /** Number: the baseline sits this many points ABOVE y (negative = below); default 'top' (pdfkit.org/docs/text). */
     baseline?: number | 'top' | 'alphabetic' | 'middle' | 'bottom';
   }
