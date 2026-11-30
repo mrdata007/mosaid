@@ -135,6 +135,9 @@ const CONFLICT: readonly DbCode[] = [
   'run_exists',
   'run_blocked',
   'parameter_invalid',
+  // Payroll C6 (0959-0961)
+  'run_empty',
+  'advances_unsupported',
 ];
 
 function statusOf(code: DbCode): number {
