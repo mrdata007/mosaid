@@ -255,7 +255,7 @@ export function registerPdfRoutes(app: FastifyInstance, deps: PdfDeps): void {
     legalPurchase: get('documents.legal_purchase'),
     bordereau: get('documents.tender_bordereau'),
     fileGet: get('files.get'),
-    fileRegister: get('files.register'),
+    fileRegister: get('files.register_rendered'),
   };
 
   app.post('/v1/documents/:kind/:id/pdf', { config: { rateLimit: { max: deps.ipMax, timeWindow: 60_000 } } }, async (req, reply) => {
@@ -413,7 +413,7 @@ export function registerPdfRoutes(app: FastifyInstance, deps: PdfDeps): void {
           exec,
           ops.fileRegister,
           token,
-          { id: fileId, kind: 'document', mime: 'application/pdf', bytes: bytes.length, sha256 },
+          { id: fileId, bytes: bytes.length, sha256 },
           { allowWriteWhenReadOnly: true },
         )) as { companyId: string },
       // A fixed id's blob is never removed: its bytes are the same for every request (id fixed by the

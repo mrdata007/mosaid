@@ -27,7 +27,7 @@ const SESSION_STATES = new Set(['no_device', 'needs_pin', 'signed_out', 'signed_
 const WELCOME_ROLES = new Set(['owner', 'workshop', 'other']);
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const SESSION_KEYS = {
-  state: true, displayName: true, faceFileId: true, shared: true, isOwner: true, welcomePending: true, welcomeRole: true,
+  state: true, displayName: true, faceFileId: true, shared: true, isOwner: true, welcomePending: true, welcomeRole: true, pwa: true,
 } satisfies Record<keyof z.output<typeof WebSessionAnswerWithWelcome>, true>;
 
 function parseSessionPayload(payload: unknown): { success: true; data: z.output<typeof WebSessionAnswerWithWelcome> } | { success: false } {
@@ -37,6 +37,7 @@ function parseSessionPayload(payload: unknown): { success: true; data: z.output<
   if (typeof r.state !== 'string' || !SESSION_STATES.has(r.state)) return { success: false };
   if (r.displayName !== undefined && typeof r.displayName !== 'string') return { success: false };
   if (r.faceFileId !== undefined && (typeof r.faceFileId !== 'string' || !UUID_RE.test(r.faceFileId))) return { success: false };
+  if (r.pwa !== undefined && r.pwa !== 'on' && r.pwa !== 'off' && r.pwa !== 'kill') return { success: false };
   if (r.shared !== undefined && typeof r.shared !== 'boolean') return { success: false };
   if (r.isOwner !== undefined && typeof r.isOwner !== 'boolean') return { success: false };
   if (r.welcomePending !== undefined && typeof r.welcomePending !== 'boolean') return { success: false };
@@ -73,6 +74,8 @@ const loadSchemas = () => import('./web-api-schemas');
 export interface AuthApi {
   session(): Promise<WebSession>;
   enrol(code: string): Promise<{ needsPin: boolean }>;
+  /** 0791: redeem a 12-digit typed enrolment code (Arabic-Indic digits and separators normalised). */
+  enrolShort(code: string): Promise<{ needsPin: boolean }>;
   choosePin(pin: string): Promise<void>;
   login(pin: string): Promise<void>;
   logout(): Promise<void>;
@@ -121,7 +124,7 @@ export function authApi(t: Transport): AuthApi {
     session: async () => {
       let sessionProof: string | null = null;
       const session = await request(async () => {
-        const answer = await (takeBootSession(t) ?? t.get('/v1/web/session?welcome=1'));
+        const answer = await (takeBootSession(t) ?? t.get('/v1/web/session?welcome=1&app=1'));
         sessionProof = answer.headers?.get(SESSION_PROOF_HEADER) ?? null;
         return answer;
       }, sessionValidator, false);
@@ -131,6 +134,11 @@ export function authApi(t: Transport): AuthApi {
       const s = await loadSchemas();
       const b = body(s.WebEnrolBody, { code });
       return request(() => t.post('/v1/web/enrol', b), s.WebEnrolAnswer, false);
+    },
+    enrolShort: async (code) => {
+      const s = await loadSchemas();
+      const b = body(s.WebEnrolShortBody, { code: normaliseShortCode(code) });
+      return request(() => t.post('/v1/web/enrol/short', b), s.WebEnrolAnswer, false);
     },
     choosePin: async (pin) => {
       const s = await loadSchemas();
@@ -251,4 +259,16 @@ export function enrolCodeFromHash(hash: string): string | null {
 
 export function hasEnrolHash(hash: string): boolean {
   return new URLSearchParams(hash.replace(/^#/, '')).has('c');
+}
+
+/**
+ * Normalises a typed 12-digit enrolment code: converts Arabic-Indic (U+0660–U+0669) and
+ * Extended Arabic-Indic (U+06F0–U+06F9) digits to ASCII 0–9 and strips whitespace, hyphens,
+ * and directional marks.
+ */
+export function normaliseShortCode(raw: string): string {
+  return raw
+    .replace(/[\u0660-\u0669]/g, (d) => String(d.charCodeAt(0) - 0x0660))
+    .replace(/[\u06F0-\u06F9]/g, (d) => String(d.charCodeAt(0) - 0x06f0))
+    .replace(/[\s\-\u200E\u200F\u202A-\u202E\u2066-\u2069]+/g, '');
 }

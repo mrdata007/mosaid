@@ -11,7 +11,19 @@
 // Cookies: HttpOnly; SameSite=Strict; Path=/; no Domain; `__Host-` names + Secure unless the dev
 // mode of config.ts (COOKIE_SECURE=false, loopback only). Device cookie: 400 days (the longest a
 // browser keeps a cookie under RFC 6265bis), renewed at each login. Session cookie: 12 hours.
-import { SHARED_SESSION_SECONDS, WebEnrolBody, WebFaceLoginBody, WebFacesAnswer, WebLoginBody, WebPinBody, WebSessionAnswerWithSetup, WebSessionAnswerWithWelcome, WelcomeRole } from '@erp/contract';
+import {
+  SHARED_SESSION_SECONDS,
+  STANDALONE_HEADER,
+  WebEnrolBody,
+  WebEnrolShortBody,
+  WebFaceLoginBody,
+  WebFacesAnswer,
+  WebLoginBody,
+  WebPinBody,
+  WebSessionAnswerWithSetup,
+  WebSessionAnswerWithWelcome,
+  WelcomeRole,
+} from '@erp/contract';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { Config } from '../config.js';
 import type { DbConn, DbPool } from '../db.js';
@@ -30,7 +42,14 @@ export interface WebDeps {
   pins: PinHasher;
   config: Config;
   cookies: WebCookies;
+  now?: () => Date;
 }
+
+const SHORT_ENROL_WINDOW_MS = 10 * 60_000;
+const SHORT_BREAKER_THRESHOLD = 60;
+const SHORT_BREAKER_PAUSE_MS = 10 * 60_000;
+
+const isStandalone = (req: FastifyRequest): boolean => req.headers[STANDALONE_HEADER] === 'standalone';
 
 /** 400 days: browsers cap cookie lifetimes there (RFC 6265bis); each login renews it. */
 export const DEVICE_COOKIE_SECONDS = 400 * 24 * 60 * 60;
@@ -50,9 +69,16 @@ function parseBody<T>(schema: { safeParse(v: unknown): { success: true; data: T 
 
 export function registerWebRoutes(app: FastifyInstance, deps: WebDeps): void {
   const { pool, config, cookies } = deps;
+  const now = deps.now ?? (() => new Date());
   const perIp = { rateLimit: { max: config.authIpMax, timeWindow: 60_000 } };
   const enrolPerIp = { rateLimit: { max: config.enrolIpMax, timeWindow: 60_000 } };
+  const shortEnrolPerIp = { rateLimit: { max: 5, timeWindow: SHORT_ENROL_WINDOW_MS } };
   const readPerIp = { rateLimit: { max: config.opIpMax, timeWindow: 60_000 } };
+
+  // Server-wide circuit breaker for typed 12-digit enrolment codes (0791): 60 wrong codes within
+  // 10 minutes pauses typed codes for 10 minutes. QR and password routes stay unaffected.
+  const wrongShortCodes: number[] = [];
+  let shortPausedUntil = 0;
 
   const base = { httpOnly: true, secure: cookies.secure, sameSite: 'strict' as const, path: '/' };
   const setDevice = (reply: FastifyReply, secret: string) => reply.setCookie(cookies.device, secret, { ...base, maxAge: DEVICE_COOKIE_SECONDS });
@@ -77,25 +103,80 @@ export function registerWebRoutes(app: FastifyInstance, deps: WebDeps): void {
     if (old) await authTx(pool, (c) => c.query('SELECT auth.revoke_session($1)', [sha256hex(old)]));
   };
 
+  const markInstalledApp = async (req: FastifyRequest, secret: string) => {
+    if (!isStandalone(req)) return;
+    try {
+      await authTx(pool, (c) => c.query('SELECT auth.mark_installed_app($1)', [sha256hex(secret)]));
+    } catch {
+      // This display-only stamp must not prevent an issued session from reaching the browser.
+    }
+  };
+
   // The browser redeems the one-time code from the link; the server makes the device secret.
   app.post('/v1/web/enrol', { config: enrolPerIp }, async (req, reply) => {
     const b = parseBody(WebEnrolBody, req.body);
     const secret = newToken();
+    const secretHash = sha256hex(secret);
     const old = cookieValue(req, cookies.device);
+    const standalone = isStandalone(req);
     // Redeem, and in the same transaction revoke the device this browser held before (0044), so a
     // re-enrolled browser leaves no live device behind. Only after a valid code: a junk code
     // revokes nothing.
     const rows = await authTx(pool, async (c) => {
       const r = await c.query<{ needs_pin: boolean }>('SELECT needs_pin FROM auth.redeem_web_enrolment($1, $2)', [
         sha256hex(b.code),
-        sha256hex(secret),
+        secretHash,
       ]);
       if (r[0] && old) await c.query('SELECT auth.revoke_web_device($1)', [sha256hex(old)]);
+      if (r[0] && standalone) await c.query('SELECT auth.mark_installed_app($1)', [secretHash]);
       return r;
     });
     const r = rows[0];
     if (!r) return reply.code(401).send({ code: 'invalid_code' });
     // A session of whoever used this browser before ends here.
+    await revokeSessionCookie(req);
+    setDevice(reply, secret);
+    clearSession(reply);
+    return { needsPin: r.needs_pin };
+  });
+
+  // 0791: the browser/PWA redeems a typed 12-digit enrolment code. Same origin checks and transaction
+  // as /v1/web/enrol, plus per-IP (5 / 10 min) and server-wide (60 wrong / 10 min -> 10 min pause).
+  app.post('/v1/web/enrol/short', { config: shortEnrolPerIp }, async (req, reply) => {
+    if ((config.pwaMode ?? 'off') !== 'on') return reply.code(401).send({ code: 'invalid_code' });
+    if (now().getTime() < shortPausedUntil) return reply.code(429).send({ code: 'short_code_paused' });
+    const b = parseBody(WebEnrolShortBody, req.body);
+    const secret = newToken();
+    const secretHash = sha256hex(secret);
+    const old = cookieValue(req, cookies.device);
+    const standalone = isStandalone(req);
+    const rows = await authTx(pool, async (c) => {
+      const r = await c.query<{ needs_pin: boolean }>('SELECT needs_pin FROM auth.redeem_web_enrolment_short($1, $2)', [
+        sha256hex(b.code),
+        secretHash,
+      ]);
+      if (r[0] && old) await c.query('SELECT auth.revoke_web_device($1)', [sha256hex(old)]);
+      if (r[0] && standalone) await c.query('SELECT auth.mark_installed_app($1)', [secretHash]);
+      return r;
+    });
+    const r = rows[0];
+    if (!r) {
+      const t = now().getTime();
+      const cutoff = t - SHORT_ENROL_WINDOW_MS;
+      while (wrongShortCodes.length > 0 && wrongShortCodes[0]! <= cutoff) {
+        wrongShortCodes.shift();
+      }
+      wrongShortCodes.push(t);
+      if (wrongShortCodes.length >= SHORT_BREAKER_THRESHOLD) {
+        shortPausedUntil = t + SHORT_BREAKER_PAUSE_MS;
+        wrongShortCodes.length = 0;
+        req.log.warn(
+          { failures: SHORT_BREAKER_THRESHOLD, windowMs: SHORT_ENROL_WINDOW_MS, pauseMs: SHORT_BREAKER_PAUSE_MS },
+          'short_code_enrolment_paused',
+        );
+      }
+      return reply.code(401).send({ code: 'invalid_code' });
+    }
     await revokeSessionCookie(req);
     setDevice(reply, secret);
     clearSession(reply);
@@ -122,6 +203,7 @@ export function registerWebRoutes(app: FastifyInstance, deps: WebDeps): void {
     await limitDevice(req);
     const r = await pinLogin(deps, secret, b.pin);
     if (!('token' in r)) return reply.code(r.status).send({ code: r.code });
+    await markInstalledApp(req, secret);
     await revokeSessionCookie(req);
     setSession(reply, r.token);
     setDevice(reply, secret); // renew the 400 days
@@ -148,6 +230,7 @@ export function registerWebRoutes(app: FastifyInstance, deps: WebDeps): void {
     await limitDevice(req);
     const r = await faceLogin(deps, secret, b.userId, b.pin);
     if (!('token' in r)) return reply.code(r.status).send({ code: r.code });
+    await markInstalledApp(req, secret);
     await revokeSessionCookie(req);
     setSession(reply, r.token, SHARED_SESSION_SECONDS);
     return { expiresInSeconds: SHARED_SESSION_SECONDS };
@@ -162,13 +245,17 @@ export function registerWebRoutes(app: FastifyInstance, deps: WebDeps): void {
   });
 
   app.get('/v1/web/session', { config: readPerIp }, async (req, reply) => {
+    const wantsApp = (req.query as { app?: unknown } | undefined)?.app === '1';
+    const pwaMode = config.pwaMode ?? 'off';
+    const noDevice = () => ({ state: 'no_device' as const, ...(wantsApp ? { pwa: pwaMode } : {}) });
+
     const secret = cookieValue(req, cookies.device);
-    if (!secret) return { state: 'no_device' };
+    if (!secret) return noDevice();
     const secretHash = sha256hex(secret);
     const token = cookieValue(req, cookies.session);
     const tokenHash = token ? sha256hex(token) : null;
     const negotiated = wantsWelcome(req.query);
-    const [r] = await welcomeAuthTx(pool, negotiated ? 'auth.web_session(text,text)' : undefined, async (c, welcome) => {
+    const { row: r, deviceInstallApp } = await welcomeAuthTx(pool, negotiated ? 'auth.web_session(text,text)' : undefined, async (c, welcome) => {
       const rows = await c.query<{ state: string; display_name: string; shared: boolean; company_id: string | null; welcome_role?: string | null }>(
         welcome
           ? `SELECT state, display_name, shared, company_id::text, welcome_role
@@ -182,15 +269,20 @@ export function registerWebRoutes(app: FastifyInstance, deps: WebDeps): void {
         welcome ? [secretHash, tokenHash] : [secretHash, tokenHash, negotiated],
       );
       const first = rows[0];
-      if (!first) return [];
+      if (!first) return { row: undefined, deviceInstallApp: false };
       let isOwner: boolean | undefined;
       if (first.state === 'signed_out') {
         const own = await c.query<{ is_owner: boolean }>('SELECT auth.web_device_is_owner($1) AS is_owner', [secretHash]);
         isOwner = own[0]?.is_owner === true;
       }
-      return [{ ...first, is_owner: isOwner }];
+      let installApp = false;
+      if (wantsApp && pwaMode === 'on') {
+        const [flag] = await c.query<{ on: boolean }>('SELECT auth.device_install_app($1) AS on', [secretHash]);
+        installApp = flag?.on === true;
+      }
+      return { row: { ...first, is_owner: isOwner }, deviceInstallApp: installApp };
     });
-    if (!r) return { state: 'no_device' };
+    if (!r) return noDevice();
     // 0193: + needs_setup (a browser made by an access sheet, set-up not done).
     const answer = WebSessionAnswerWithSetup.parse({
       state: r.state,
@@ -199,8 +291,15 @@ export function registerWebRoutes(app: FastifyInstance, deps: WebDeps): void {
       ...(r.is_owner !== undefined ? { isOwner: r.is_owner } : {}),
     });
     if (tokenHash && r.company_id) reply.header(SESSION_PROOF_HEADER, makeSessionProof(config.pinPepper, tokenHash, r.company_id));
-    if (r.welcome_role == null) return answer;
-    const role = WelcomeRole.safeParse(r.welcome_role);
-    return role.success ? WebSessionAnswerWithWelcome.parse({ ...answer, welcomePending: true, welcomeRole: role.data }) : answer;
+    const role = r.welcome_role != null ? WelcomeRole.safeParse(r.welcome_role) : null;
+    const pwa: 'on' | 'off' | 'kill' | undefined = wantsApp
+      ? (pwaMode === 'kill' ? 'kill' : pwaMode === 'on' && deviceInstallApp ? 'on' : 'off')
+      : undefined;
+    if (!role?.success && pwa === undefined) return answer;
+    return WebSessionAnswerWithWelcome.parse({
+      ...answer,
+      ...(role?.success ? { welcomePending: true, welcomeRole: role.data } : {}),
+      ...(pwa !== undefined ? { pwa } : {}),
+    });
   });
 }

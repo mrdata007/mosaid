@@ -7,6 +7,8 @@ export const Secret = z.string().regex(/^[A-Za-z0-9_-]{43}$/);
 export const Pin = z.string().regex(/^[0-9]{6}$/);
 /** QR code payload (43 characters). QR only for the pilot (DECISIONS 2026-11-17): typed 8-digit codes are refused. */
 export const EnrolCode = z.string().regex(/^[A-Za-z0-9_-]{43}$/);
+/** 0791: optional 12-digit typed enrolment code (PWA pairing). */
+export const ShortEnrolCode = z.string().regex(/^[0-9]{12}$/);
 
 // ---- route bodies and answers --------------------------------------------------------------
 
@@ -34,11 +36,13 @@ export const CreateEnrolmentBody = z.strictObject({
   forUserId: z.uuid(),
   isShop: z.boolean(),
   label: z.string().trim().min(1).max(60),
+  withShortCode: z.boolean().optional(),
 });
 export const CreateEnrolmentAnswer = z.strictObject({
   enrolmentId: z.uuid(),
   code: EnrolCode,
   expiresInSeconds: z.number().int(),
+  shortCode: ShortEnrolCode.optional(),
 });
 
 export const OkAnswer = z.strictObject({ ok: z.literal(true) });
@@ -50,9 +54,13 @@ export const OkAnswer = z.strictObject({ ok: z.literal(true) });
 
 /** Header every browser request sends (lower case, as Node sees it). */
 export const WEB_HEADER = 'x-mosaid-web';
+/** 0792: self-declared display mode header sent by standalone PWA clients (display only, never a security decision). */
+export const STANDALONE_HEADER = 'x-mosaid-display';
 
 /** POST /v1/web/enrol — the browser redeems the one-time code read from the link's #c= fragment. */
 export const WebEnrolBody = z.strictObject({ code: EnrolCode });
+/** 0791: POST /v1/web/enrol/short — the browser/PWA redeems a typed 12-digit enrolment code. */
+export const WebEnrolShortBody = z.strictObject({ code: ShortEnrolCode });
 export const WebEnrolAnswer = z.strictObject({ needsPin: z.boolean() });
 
 /** POST /v1/web/pin — choose the PIN (device from the cookie). */
@@ -77,10 +85,12 @@ export const WebSessionAnswer = z.strictObject({
 });
 
 export const WelcomeRole = z.enum(['owner', 'workshop', 'other']);
-/** Successful opted-in bootstrap. Older servers omit both optional fields. */
+export const PwaMode = z.enum(['on', 'off', 'kill']);
+/** Successful opted-in bootstrap. Older servers omit optional fields. */
 export const WebSessionAnswerWithWelcome = WebSessionAnswer.extend({
   welcomePending: z.boolean().optional(),
   welcomeRole: WelcomeRole.optional(),
+  pwa: PwaMode.optional(),
 });
 
 // ---- shared device: face tiles + the person's own PIN (0155) -----------------------------------
@@ -199,7 +209,7 @@ export const WebSessionAnswerWithSetup = WebSessionAnswer;
 
 export const devicesList = defineOp({
   name: 'devices.list',
-  input: z.strictObject({}),
+  input: z.strictObject({ withApp: z.boolean().optional() }),
   output: z.array(
     z.strictObject({
       id: z.uuid(),
@@ -212,6 +222,7 @@ export const devicesList = defineOp({
       enrolledAt: z.string(),
       revokedAt: z.string().nullable(),
       lastSessionAt: z.string().nullable(),
+      appSeenAt: z.string().nullable().optional(),
     }),
   ),
 });
@@ -257,7 +268,22 @@ export const enrolmentsCancel = defineOp({
   stepUp: true,
 });
 
-export const AUTH_OPS = [devicesList, devicesRevoke, enrolmentsList, enrolmentsCancel] as const;
+/** 0790: installable web app (PWA) company switch status. Any member, shop device included. */
+export const installAppStatus = defineOp({
+  name: 'install_app.status',
+  input: z.strictObject({}),
+  output: z.strictObject({ available: z.boolean(), on: z.boolean(), isOwner: z.boolean() }),
+  shop: true,
+});
+
+/** 0790: owner-only toggle for the company's installable web app switch (no step-up PIN). */
+export const companySetInstallApp = defineOp({
+  name: 'company.set_install_app',
+  input: z.strictObject({ on: z.boolean() }),
+  output: OkAnswer,
+});
+
+export const AUTH_OPS = [devicesList, devicesRevoke, enrolmentsList, enrolmentsCancel, installAppStatus, companySetInstallApp] as const;
 
 // F1: save the signed-in person's language for automatic business emails.
 export const WebAccountLanguageBody = z.strictObject({ language: z.enum(['fr', 'ar']) });

@@ -1,4 +1,4 @@
-// Initial /v1/web/session?welcome=1 prefetch keyed by Transport instance so browser boot
+// Initial /v1/web/session?welcome=1&app=1 prefetch keyed by Transport instance so browser boot
 // consumes the response started by public/boot-session.js without affecting test fixtures.
 import type { Answer, Transport } from '../api/transport';
 import { showStubs } from '../views/replica';
@@ -38,7 +38,7 @@ function takeBootFetch(): Promise<Response> | null {
 export function primeBootSession(transport: Transport): void {
   if (pending.has(transport)) return;
   const raw = takeBootFetch();
-  const promise = (raw ? raw.then(toAnswer) : transport.get('/v1/web/session?welcome=1')).catch((err) => {
+  const promise = (raw ? raw.then(toAnswer) : transport.get('/v1/web/session?welcome=1&app=1')).catch((err) => {
     pending.delete(transport);
     throw err;
   });
