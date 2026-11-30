@@ -307,3 +307,27 @@ describe('PDFs', () => {
     expect((await download(tok(L, 'owner'), made.fileId)).statusCode).toBe(404);
   });
 });
+
+describe('PDFs: a read-only accountant prints but does not upload (#143)', () => {
+  it('comptable_lecture prints a draft quote and a not-yet-printed posted invoice (200) but is refused POST /v1/files kind document', async () => {
+    const ventes = tok(L, 'ventes');
+    const acct = tok(L, 'comptable_lecture');
+    const quote = await op<{ id: string }>('quotes.create', ventes, { customerId: L.p.customer, lines: [line(1, 1000)] });
+    expect((await pdf(acct, 'quote', quote.id)).statusCode).toBe(200);
+
+    const { id } = await op<{ id: string }>('invoices.create', ventes, { clientEventId: randomUUID(), customerId: L.p.customer, lines: [line(1, 150000)] });
+    const { checkId } = await op<{ checkId: string }>('invoices.request_check', ventes, { invoiceId: id });
+    await op('checks.decide', tok(L, 'checker'), { checkId, approve: true });
+    await op('invoices.post', ventes, { invoiceId: id });
+    expect((await pdf(acct, 'invoice', id)).statusCode).toBe(200);
+
+    const up = await app.inject({
+      method: 'POST',
+      url: `/v1/files?id=${randomUUID()}&kind=document`,
+      headers: { ...bearer(acct), 'content-type': 'application/octet-stream' },
+      payload: Buffer.from('%PDF-1.4\n%%EOF'),
+    });
+    expect(up.statusCode).toBe(403);
+    expect((up.json() as { code: string }).code).toBe('forbidden_role');
+  });
+});
