@@ -15,6 +15,7 @@ import {
   payrollRunGet,
   payrollRunOpen,
   payrollRunsList,
+  type OpInput,
   type OpOutput,
 } from '@erp/contract';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
@@ -30,6 +31,7 @@ import { ShellConfigProvider } from '../../../shell/context';
 import { companyServer } from '../../fixtures';
 import { visibleApps } from '../../registry';
 import { PAIE } from '../app';
+import { invalidatePayroll } from '../fill';
 
 type Run = OpOutput<typeof payrollRunGet>;
 type Person = Run['people'][number];
@@ -120,26 +122,69 @@ const RUBRICS: OpOutput<typeof payrollRubricsList> = [
 }));
 
 const profile = (employeeId: string): OpOutput<typeof payrollEmployeeProfile> => ({
-  terms: [{ id: '00000000-0000-4000-8000-00000000f001', validFrom: '2026-01-01', payBasis: employeeId === E(2) ? 'jour' : 'mois', amountCentimes: employeeId === E(2) ? 15_000 : 650_000,
+  terms: employeeId === E(3) ? [] : [{ id: '00000000-0000-4000-8000-00000000f001', validFrom: '2026-01-01', payBasis: employeeId === E(2) ? 'jour' : 'mois', amountCentimes: employeeId === E(2) ? 15_000 : 650_000,
     timeSource: employeeId === E(2) ? 'attendance' : 'manual', seniorityStart: null, cimrMember: false, contractKind: 'cdi' }],
   facts: [{ id: '00000000-0000-4000-8000-00000000f002', validFrom: '2026-01-01', dependents: 2, maritalStatus: null, address: null, payMethod: 'virement', ribLast4: '1234',
     ribChangedAt: employeeId === E(1) ? '2026-11-05T10:00:00.000Z' : null }],
 });
 
+/** What the fake server refused that the real one would refuse too: a body off the contract, or a misfit fill. */
+const drift: string[] = [];
+
+type Typed = OpInput<typeof payrollRunFill>['typed'];
+/** The database's rule (0957 app._payroll_typed_misfits) over the invented pay terms of profile(). */
+function misfits(employeeId: string, t: Typed): string[] {
+  const terms = profile(employeeId).terms[0];
+  if (!terms) return Object.keys(t).filter((k) => !['cnssMissingAck', 'excludedTimeAck', 'partialMonthAck'].includes(k));
+  const src = t.timeSourceOverride ?? terms.timeSource;
+  const basis = terms.payBasis;
+  const out: string[] = [];
+  if ((t.fullDays !== undefined || t.halfDays !== undefined) && !(src === 'manual' && basis === 'jour')) out.push('full_days');
+  if (t.workedMinutes !== undefined && !(src === 'manual' && basis === 'heure')) out.push('worked_minutes');
+  if (t.daysDeclared !== undefined && src !== 'manual') out.push('days_declared');
+  if (t.absenceDays !== undefined && basis !== 'mois') out.push('absence_days');
+  if (src === 'attendance' && t.overtimeMinutes?.day !== undefined) out.push('overtime_minutes.day');
+  return out;
+}
+
+/** Every payroll op of the fake server first reads the body with the contract's input schema (and run_fill the misfit rule). */
+function strict(e: FixtureEntry): FixtureEntry {
+  if (!e.op.name.startsWith('payroll.')) return e;
+  return {
+    op: e.op,
+    answer: (input) => {
+      const parsed = e.op.input.safeParse(input);
+      if (!parsed.success) {
+        drift.push(`${e.op.name}: ${parsed.error.message}`);
+        return { status: 400, body: { code: 'invalid_input' } };
+      }
+      if (e.op.name === payrollRunFill.name) {
+        const fill = parsed.data as OpInput<typeof payrollRunFill>;
+        const m = misfits(fill.employeeId, fill.typed);
+        if (m.length > 0) {
+          drift.push(`${e.op.name}: misfit ${m.join(', ')}`);
+          return { status: 400, body: { code: 'payroll_input_invalid' } };
+        }
+      }
+      return e.answer(input);
+    },
+  };
+}
+
 function renderAt(path: string, o: { permissions?: string[]; first?: FixtureEntry[]; get?: (id: string) => Run } = {}) {
   const get = o.get ?? ((id: string) => (id === PREV ? prevRun() : run()));
   const transport = fixtureTransport([
-    ...(o.first ?? []),
+    ...(o.first ?? []).map(strict),
     fixture(mePermissions, o.permissions ?? OWNER),
-    fixture(payrollRunsList, ROWS),
-    fixture(payrollRunGet, (i) => get(i.runId)),
-    fixture(payrollRubricsList, RUBRICS),
-    fixture(payrollEmployeeProfile, (i) => profile(i.employeeId)),
-    fixture(payrollRunOpen, { id: NEW_RUN }),
-    fixture(payrollRunFill, { id: '00000000-0000-4000-8000-00000000c009' }),
-    fixture(payrollRunCompute, { included: 2, excluded: 1, blocking: 1 }),
-    fixture(payrollRunCheck, { id: RUN }),
-    fixture(payrollRunCancel, { id: RUN }),
+    strict(fixture(payrollRunsList, ROWS)),
+    strict(fixture(payrollRunGet, (i) => get(i.runId))),
+    strict(fixture(payrollRubricsList, RUBRICS)),
+    strict(fixture(payrollEmployeeProfile, (i) => profile(i.employeeId))),
+    strict(fixture(payrollRunOpen, { id: NEW_RUN })),
+    strict(fixture(payrollRunFill, { id: '00000000-0000-4000-8000-00000000c009' })),
+    strict(fixture(payrollRunCompute, { included: 2, excluded: 1, blocking: 1 })),
+    strict(fixture(payrollRunCheck, { id: RUN })),
+    ...[fixture(payrollRunCancel, { id: RUN })].map(strict),
     ...companyServer({ isOwner: true }),
   ], { 'GET /v1/web/session': { status: 200, body: { state: 'signed_in', displayName: 'Samir Démo' } } });
   const router = createMemoryRouter(appRoutes(), { initialEntries: [path] });
@@ -162,12 +207,37 @@ const T = { timeout: 10_000 };
 afterEach(async () => {
   cleanup();
   await setLanguage('fr');
+  const seen = drift.splice(0);
+  expect(seen, 'the screens sent a body the contract or the database refuses').toEqual([]);
 });
 
 describe('Paie by right', () => {
   it('no payroll.view (RH without it, admin with wages.*): no tile; with it, the tile', () => {
     expect(visibleApps([PAIE], new Set(['employees.view', 'employees.edit', 'wages.view', 'wages.edit']))).toEqual([]);
     expect(visibleApps([PAIE], new Set(VIEW)).map((a) => a.id)).toEqual(['paie']);
+  });
+});
+
+describe('the fake server and the cache', () => {
+  it("refuses what the database would: a typed day count under Pointage, a day bucket under Pointage, a person without terms typing time", () => {
+    expect(misfits(E(2), { fullDays: 3 })).toEqual(['full_days']);
+    expect(misfits(E(2), { overtimeMinutes: { day: 60 } })).toEqual(['overtime_minutes.day']);
+    expect(misfits(E(2), { timeSourceOverride: 'manual', overrideReason: 'r', fullDays: 3, overtimeMinutes: { day: 60 } })).toEqual([]);
+    expect(misfits(E(1), { absenceDays: 1, daysDeclared: 20 })).toEqual([]);
+    expect(misfits(E(3), { excludedTimeAck: true })).toEqual([]);
+    expect(misfits(E(3), { paidLeaveDays: 1 })).toEqual(['paidLeaveDays']);
+    expect(payrollRunFill.input.safeParse({ clientEventId: RUN, runId: RUN, employeeId: E(1), typed: { fullDays: 1.5 } }).success).toBe(false);
+  });
+
+  it('a payroll write reads again only the payroll queries', async () => {
+    const qc = createQueryClient();
+    qc.setQueryData(['payroll.run_get', { runId: RUN }], {});
+    qc.setQueryData(['payroll.employee_profile', { employeeId: E(1) }], {});
+    qc.setQueryData(['orders.list', {}], []);
+    await invalidatePayroll(qc);
+    expect(qc.getQueryState(['payroll.run_get', { runId: RUN }])?.isInvalidated).toBe(true);
+    expect(qc.getQueryState(['payroll.employee_profile', { employeeId: E(1) }])?.isInvalidated).toBe(true);
+    expect(qc.getQueryState(['orders.list', {}])?.isInvalidated).toBe(false);
   });
 });
 

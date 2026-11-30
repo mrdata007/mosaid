@@ -98,6 +98,12 @@ export interface ActionDef {
   initialQuery?: string;
   /** Opening filters for the owner when the URL has no explicit filters. */
   ownerFilters?: string[];
+  /**
+   * The rights of the tabs of this action's record form, which load with the screens: first-load code (the
+   * assistant's page context) must know a screen hosts pay without loading it. Kept in step with the forms by
+   * assistant/__tests__/page-context-pay.test.ts.
+   */
+  tabNeeds?: PermissionCode[];
 }
 
 /** The heavy part of an action (its list / form definitions), per action id. */

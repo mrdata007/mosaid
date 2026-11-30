@@ -4,8 +4,8 @@
 // for this month (a reason is required and logged), split overtime by premium, type paid days, bonuses, refunds
 // and advances taken back, and acknowledge the warnings that need it. A fill replaces the whole object, so what
 // the dialog sends is everything RH means for the person. Nothing is computed here: Calculer does it.
-import { payrollEmployeeProfile, payrollRubricsList, payrollRunFill } from '@erp/contract';
-import { useQueryClient } from '@tanstack/react-query';
+import { isPayrollOp, payrollEmployeeProfile, payrollRubricsList, payrollRunFill } from '@erp/contract';
+import { useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { useId, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useApiClient, useOp } from '../../api/query';
@@ -45,6 +45,14 @@ export function useEventFor() {
   };
 }
 
+/**
+ * Reads again only what a payroll write can change: the payroll.* queries (runs, the run, the person's pay profile,
+ * the rubrics), never the rest of the cache.
+ */
+export function invalidatePayroll(queryClient: QueryClient): Promise<void> {
+  return queryClient.invalidateQueries({ predicate: (q) => typeof q.queryKey[0] === 'string' && isPayrollOp(q.queryKey[0]) });
+}
+
 /** A write of this app: busy guard, refusal kept on screen, toast and reload on success. */
 export function useWrite() {
   const queryClient = useQueryClient();
@@ -59,13 +67,13 @@ export function useWrite() {
     setRefusal(null);
     try {
       await write();
-      await queryClient.invalidateQueries();
+      await invalidatePayroll(queryClient);
       if (done) toast.success(done);
       onDone();
     } catch (e) {
       const r = refusalOf(e);
       setRefusal(r);
-      if (RELOAD_AFTER.includes(r)) await queryClient.invalidateQueries();
+      if (RELOAD_AFTER.includes(r)) await invalidatePayroll(queryClient);
     } finally {
       sending.current = false;
       setBusy(false);
