@@ -109,7 +109,7 @@ export const CONSTRUCTION_PACK_CHECK_SUBJECTS: readonly string[] = Object.freeze
 export const CHECK_BY_ID_OPS: readonly string[] = Object.freeze(['checks.get', 'checks.decide']);
 
 /** Record types of the pack: any call naming one (`recordType` or `linked.recordType`) is refused while the pack is off. */
-export const CONSTRUCTION_PACK_RECORD_TYPES: readonly string[] = Object.freeze(['tender', 'guarantee']);
+export const CONSTRUCTION_PACK_RECORD_TYPES: readonly string[] = Object.freeze(['tender', 'guarantee', 'public_contract', 'decompte']);
 
 /**
  * Import targets of the pack (0195, plan 2026-11-19 D7): an imports.* call whose input names one of
