@@ -44,6 +44,10 @@ let app: ReturnType<typeof buildServer>;
 const matrixMasterKey = { id: 'test-matrix', key: Buffer.alloc(32, 42) };
 
 // token -> context. 'fresh' tokens had their PIN checked just now; 'stale' ones 10 minutes ago.
+/** The PIN as a whole run of digits. A plain substring check failed by chance on "responseTime":8.591736... (#171). */
+function containsPin(text: string, pin: string): boolean {
+  return new RegExp(`(?<![0-9])${pin}(?![0-9])`).test(text);
+}
 const contexts = new Map<string, { ctx: Omit<Session, 'pinVerifiedAt'>; fresh: boolean }>();
 const sessions: SessionResolver = async (_conn, token) => {
   const c = contexts.get(token);
@@ -1447,9 +1451,23 @@ describe('delegated admin round trip with real logins', () => {
     expect((await call('me.permissions', {}, owner.token)).status).toBe(200);
     // No PIN, secret or token in any log line.
     const logs = h.logs.join('\n');
-    for (const s of [owner.secret, owner.token!, admin.secret, admin.token!, nadia.secret, nadia2.secret, '591736', '820461', '702418', '374015']) {
+    for (const s of [owner.secret, owner.token!, admin.secret, admin.token!, nadia.secret, nadia2.secret]) {
       expect(logs).not.toContain(s);
     }
+    // A PIN is 6 digits: match it as a whole number, not inside a longer one ("responseTime":8.591736000002 is not a PIN).
+    for (const pin of ['591736', '820461', '702418', '374015']) {
+      expect(containsPin(logs, pin)).toBe(false);
+    }
+  });
+});
+
+describe('containsPin (log check)', () => {
+  it('finds a PIN written in a log message, even next to text, but not inside a longer number', () => {
+    expect(containsPin('{"msg":"login failed for pin 591736"}', '591736')).toBe(true);
+    expect(containsPin('pin=591736,', '591736')).toBe(true);
+    expect(containsPin('591736', '591736')).toBe(true);
+    expect(containsPin('"responseTime":8.591736000002129', '591736')).toBe(false);
+    expect(containsPin('id 12591736', '591736')).toBe(false);
   });
 });
 
