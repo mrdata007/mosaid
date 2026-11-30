@@ -48,6 +48,9 @@ import { ChangeText, PersonCard } from './person';
 import { AmountRow, BigMoney, Chip, RefusalLine, StatusBadge, useMonthName, useWarningText, useWhen, WarningList } from './ui';
 import './paie.css';
 
+/** A query key that never matches a real run (the previous month's read is off when there is none). */
+const NO_RUN = '00000000-0000-4000-8000-000000000000';
+
 const runPath = (base: string, runId: string, extra: Record<string, string> = {}) => {
   const q = new URLSearchParams({ run: runId, ...extra });
   return `${base}?${q.toString()}`;
@@ -273,7 +276,8 @@ function ExcludedList({ run, people, personTo, canAck, onAck }: { run: Run; peop
               {worked && (
                 <span className="o-pa-excluded__worked">
                   <Chip tone={worked.blocking ? 'danger' : 'neutral'}>{text(worked, 'person')}</Chip>
-                  {worked.blocking && canAck && run.status !== 'valide' && run.status !== 'annule' && (
+                  {p.typed.excludedTimeAck === true && worked.blocking && <Chip tone="success">{t('excluded.acked')}</Chip>}
+                  {worked.blocking && !p.typed.excludedTimeAck && canAck && run.status !== 'valide' && run.status !== 'annule' && (
                     <button type="button" className="o-btn o-btn--secondary" onClick={() => onAck(p)}>
                       {t('excluded.ack')}
                     </button>
@@ -376,7 +380,8 @@ function SaisieStep({ run, editable, personTo, onFill, onAck }: { run: Run; edit
   return (
     <div className="o-pa-step-body">
       <p className="o-pa-help">{t(run.computedAt ? 'saisie.introComputed' : 'saisie.intro')}</p>
-      {editable && !run.computedAt && <ComputeButton run={run} label={t('saisie.readNow')} />}
+      <StaleNote run={run} />
+      {editable && <ComputeButton run={run} label={t(run.computedAt ? 'calcul.again' : 'saisie.readNow')} />}
       {paid.length === 0 ? (
         <Empty title={t('saisie.empty')} help={t('saisie.emptyHelp')} />
       ) : (
@@ -553,7 +558,7 @@ function RunPage({ runId }: { runId: string }) {
   const base = `/a/${a.app.id}/${a.actionId}`;
   const run = q.data;
   const prevRow = run && rows.data ? runOfMonth(rows.data, previousMonth(run)) : null;
-  const prev = useOp(payrollRunGet, { runId: prevRow?.id ?? runId }, { enabled: prevRow !== null });
+  const prev = useOp(payrollRunGet, { runId: prevRow?.id ?? NO_RUN }, { enabled: prevRow !== null });
   const title = label(a.action.titleKey);
 
   if (q.isPending) {

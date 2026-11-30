@@ -187,7 +187,8 @@
     "ack": "Je sais, continuer",
     "ackTitle": "Laisser {{name}} hors paie",
     "ackText": "Cette personne a du temps validé ce mois mais elle n'est pas payée dans cette paie. Confirmez que c'est voulu (par exemple payée à part).",
-    "ackConfirm": "Confirmer"
+    "ackConfirm": "Confirmer",
+    "acked": "Confirmé : recalculez pour en tenir compte."
   },
   "calcul": {
     "run": "Calculer la paie",
