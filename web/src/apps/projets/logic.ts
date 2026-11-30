@@ -42,6 +42,16 @@ export function lineErrors(d: { workDate: string | null; hours: string }, today:
   return out;
 }
 
+/**
+ * G12: while a line is being corrected, an error already shown goes as soon as its value is valid (it may change, e.g.
+ * "required" -> "invalidNumber"); an error not shown yet waits for the next "Ajouter" (no red while typing).
+ */
+export function remainingErrors<E extends string>(shown: Record<string, E>, now: Record<string, E>): Record<string, E> {
+  const out: Record<string, E> = {};
+  for (const k of Object.keys(shown)) if (now[k]) out[k] = now[k];
+  return out;
+}
+
 export type ProjectStatus = 'draft' | 'accepted' | 'closed' | 'cancelled';
 export type Health = 'on_track' | 'at_risk' | 'off_track' | 'on_hold' | 'done';
 export type TaskStateId = 'in_progress' | 'changes_requested' | 'approved' | 'done' | 'cancelled';
@@ -61,6 +71,11 @@ export const TASK_STATES: readonly TaskStateId[] = ['in_progress', 'changes_requ
 export const healthKey = (h: Health) => p(`health.${h}`);
 export const statusKey = (s: ProjectStatus) => p(`status.${s}`);
 export const stateKey = (s: TaskStateId) => p(`taskState.${s}`);
+
+/** G12: a task's one status as words: its board column, with "Annulé" beside it for a cancelled task. */
+export function stageText(r: { stageName: string; state: TaskStateId }): string {
+  return r.state === 'cancelled' ? `${r.stageName} · ${i18n.t('taskState.cancelled', { ns: 'projet' })}` : r.stageName;
+}
 
 /** A closed or cancelled project is read-only (the server answers project_closed). */
 export const isFrozen = (status: ProjectStatus) => status === 'closed' || status === 'cancelled';

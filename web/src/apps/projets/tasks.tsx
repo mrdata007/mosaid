@@ -1,9 +1,11 @@
 // Projets › Tâches (catalogue projet.md PR-20 list, PR-21 kanban, PR-23 calendar, PR-30 / PR-31 task form; Verdict
 // PJ1 W8a). Every member reads; tasks.manage writes (the server's canEdit says it per task: a closed or cancelled
-// project is read-only, 409 project_closed). The state is a pill of its own (tasks.set_state); assignees are
-// employees with their faces (rule 5). Sub-tasks: one level, added from the parent's tab. "Lancer" (the timer),
+// project is read-only, 409 project_closed). G12: ONE status, the board column (the project's stage). The form's
+// "Étape" lists the project's columns and moves the task there (tasks.set_stage, as a drag would), the list and the
+// cards show it; the server's state only follows the column (a closing column = done) and keeps "Annulé", shown
+// only then. Assignees are employees with their faces (rule 5). Sub-tasks: one level, added from the parent's tab. "Lancer" (the timer),
 // the favourite star and the Gantt are stubs (replica build only).
-import { projectsList, tasksCalendar, tasksCreate, tasksGet, tasksList, tasksSetState, tasksUpdate, type OpOutput } from '@erp/contract';
+import { projectsList, taskStagesList, tasksCalendar, tasksCreate, tasksGet, tasksList, tasksSetStage, tasksUpdate, type OpOutput } from '@erp/contract';
 import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Link } from 'react-router';
@@ -14,8 +16,9 @@ import type { FieldDef, FormDef, Many2OneSource, Option } from '../../views/form
 import { defineKanban } from '../../views/kanban/types';
 import { defineList, type ColumnDef, type RowOf } from '../../views/list/types';
 import { Empty, ErrorState, Loading } from '../../views/states/states';
+import { TasksEmpty } from './empty';
 import { withProjectEvent } from './events';
-import { formatMinutes, parseHours, stateKey, TASK_STATES, type TaskStateId } from './logic';
+import { formatMinutes, parseHours, stageText, type TaskStateId } from './logic';
 import { useTagOptions } from './projects';
 import { TaskLinesPanel } from './timesheets';
 import { pk, Refusal, StateDot, useEmployeeOptions } from './ui';
@@ -31,7 +34,6 @@ const STATE_BADGE: Record<TaskStateId, { tone: 'neutral' | 'warning' | 'success'
   done: { tone: 'success', s: 'ok' },
   cancelled: { tone: 'danger', s: 'danger' },
 };
-const stateBadge = (s: TaskStateId) => ({ ...STATE_BADGE[s], labelKey: stateKey(s) });
 
 export const TASK_SEARCH = {
   filters: [
@@ -47,7 +49,6 @@ export const TASK_SEARCH = {
     { id: 'assignees', labelKey: pk('groupBy.assignees'), stub: true as const },
     { id: 'stage', labelKey: pk('groupBy.stage') },
     { id: 'project', labelKey: pk('groupBy.project') },
-    { id: 'state', labelKey: pk('groupBy.state') },
     { id: 'priority', labelKey: pk('groupBy.priority') },
   ],
   searchFields: [
@@ -66,8 +67,8 @@ const taskColumns: ColumnDef<TaskRow>[] = [
   { id: 'spent', labelKey: pk('columns.spent'), widget: 'text', value: (r) => formatMinutes(r.spentMinutes), width: 110 },
   { id: 'planned', labelKey: pk('columns.planned'), widget: 'text', value: (r) => formatMinutes(r.plannedMinutes), width: 110, optional: 'hide' },
   { id: 'deadline', labelKey: pk('columns.deadline'), widget: 'date', value: (r) => r.deadline, sort: 'deadline', width: 110, optional: 'show' },
-  { id: 'stage', labelKey: pk('columns.stage'), widget: 'text', value: (r) => r.stageName, width: 130 },
-  { id: 'state', labelKey: pk('columns.state'), widget: 'badge', value: (r) => r.state, badge: (r) => stateBadge(r.state), width: 160 },
+  // G12: the one status of a task is its column (stage); "Annulé" is said beside it, the only state it does not say
+  { id: 'stage', labelKey: pk('columns.stage'), widget: 'text', value: (r) => stageText(r), width: 160 },
 ];
 
 const taskList = (key: string, defaultFilters: string[]) =>
@@ -84,6 +85,7 @@ const taskList = (key: string, defaultFilters: string[]) =>
     actionMenu: [],
     createStub: false,
     createNeeds: ['tasks.manage'],
+    empty: TasksEmpty,
   });
 
 /** PR-20 Toutes les tâches (default facet "Tâches ouvertes"). */
@@ -95,9 +97,8 @@ const kanbanOf = (list: typeof TACHES_LIST) =>
   defineKanban({
     list,
     title: (r) => r.title,
-    subtitle: (r) => [r.projectName, r.deadline ? r.deadline.split('-').reverse().join('/') : ''].filter(Boolean).join(' · '),
-    badge: (r) => stateBadge(r.state),
-    groupLabelKey: (g, key) => (key !== null && g === 'state' ? stateKey(key as TaskStateId) : g === 'priority' ? pk(`priority.${key ?? '0'}`) : null),
+    subtitle: (r) => [r.projectName, stageText(r), r.deadline ? r.deadline.split('-').reverse().join('/') : ''].filter(Boolean).join(' · '),
+    groupLabelKey: (g, key) => (g === 'priority' ? pk(`priority.${key ?? '0'}`) : null),
   });
 /** PR-21 (all tasks as cards; the board of one project by stage is board.tsx). */
 export const TACHES_KANBAN = kanbanOf(TACHES_LIST);
@@ -130,7 +131,8 @@ export interface TaskDraft {
   planned: string;
   priority: boolean;
   description: string;
-  state: TaskStateId;
+  /** G12: the task's column on its project's board (null for a new task = the project's first column). */
+  stageId: string | null;
 }
 
 export function taskDraft(r: Task | null): TaskDraft {
@@ -143,7 +145,7 @@ export function taskDraft(r: Task | null): TaskDraft {
     planned: formatMinutes(r?.plannedMinutes ?? null),
     priority: (r?.priority ?? 0) === 1,
     description: r?.description ?? '',
-    state: r?.state ?? 'in_progress',
+    stageId: r?.stageId ?? null,
   };
 }
 
@@ -168,9 +170,11 @@ const projectSource: Many2OneSource = {
     return { options: (q.data?.rows ?? []).map((p) => ({ value: p.id, label: p.name })), loading: q.isPending };
   },
 };
-function useStateOptions(): Option[] {
-  const label = useLabel();
-  return TASK_STATES.map((s) => ({ value: s, label: label(stateKey(s)) }));
+/** G12: the columns of the task's project board, in their order (task_stages.list: every member reads them). */
+function useStageOptions(d: TaskDraft): Option[] {
+  const projectId = d.project?.value ?? '';
+  const q = useOp(taskStagesList, { projectId: projectId || NO_ID }, { enabled: projectId !== '' });
+  return (q.data ?? []).map((s) => ({ value: s.id, label: s.name }));
 }
 
 type TF = FieldDef<TaskDraft, Task>;
@@ -209,17 +213,18 @@ export const TASK_FORM: FormDef<Task, TaskDraft> = {
         priority: (d.priority ? 1 : 0) as 0 | 1,
         description: d.description,
       };
-      const { id } = await withProjectEvent('task.form.new', (clientEventId) => client.callOp(tasksCreate, { clientEventId, ...content }));
-      if (d.state !== 'in_progress') await client.callOp(tasksSetState, { taskId: id, state: d.state });
+      const { id } = await withProjectEvent('task.form.new', (clientEventId) => client.callOp(tasksCreate, { clientEventId, ...content, stageId: d.stageId }));
       return id;
     }
     const fields = taskFields(d, r);
     if (Object.keys(fields).length > 0) await client.callOp(tasksUpdate, { taskId: r.id, fields });
-    if (d.state !== r.state) await client.callOp(tasksSetState, { taskId: r.id, state: d.state });
+    // the board's own move: top of the chosen column, the server's positions and done / in progress
+    if (d.stageId !== null && d.stageId !== r.stageId) await client.callOp(tasksSetStage, { taskId: r.id, stageId: d.stageId, afterTaskId: null });
     return r.id;
   },
   saveErrorKeys: { project_closed: pk('errors.project_closed'), invalid_event: pk('errors.invalid_event') },
   canEdit: (r) => r === null || r.canEdit,
+  banner: (r) => (r.state === 'cancelled' ? { tone: 'warning', labelKey: pk('banner.taskCancelled') } : null),
   status: () => '',
   steps: [],
   extraSteps: [],
@@ -227,13 +232,13 @@ export const TASK_FORM: FormDef<Task, TaskDraft> = {
   actions: (r) => (r ? [{ id: 'start', labelKey: pk('actions.start'), primary: true, stub: true }] : []),
   gear: (r) => (r ? [{ id: 'archive', labelKey: pk('actions.archive'), stub: true }, { id: 'duplicate', labelKey: pk('actions.duplicate'), stub: true }] : []),
   left: [
-    { id: 'project', labelKey: pk('fields.project'), widget: 'many2one', opens: 'project', required: true, source: projectSource, get: (d) => d.project, set: (d, v) => ({ ...d, project: (v as Option | null) ?? null }), readOnly: (r) => r !== null } satisfies TF,
+    { id: 'project', labelKey: pk('fields.project'), widget: 'many2one', opens: 'project', required: true, source: projectSource, get: (d) => d.project, set: (d, v) => ({ ...d, project: (v as Option | null) ?? null, stageId: null }), readOnly: (r) => r !== null } satisfies TF,
     { id: 'parent', labelKey: pk('fields.parent'), widget: 'char', get: (_d, r) => r?.parentTitle ?? null, readOnly: () => true, hidden: (r) => !r?.parentTitle } satisfies TF,
     { id: 'assignees', labelKey: pk('fields.assignees'), widget: 'tags', useOptions: useEmployeeOptions, get: (d) => d.assignees, set: (d, v) => ({ ...d, assignees: v as string[] }) } satisfies TF,
     { id: 'tags', labelKey: pk('fields.tags'), widget: 'tags', useOptions: useTagOptions, get: (d) => d.tags, set: (d, v) => ({ ...d, tags: v as string[] }) } satisfies TF,
   ],
   right: [
-    { id: 'state', labelKey: pk('fields.state'), widget: 'selection', useOptions: useStateOptions, get: (d) => d.state, set: (d, v) => ({ ...d, state: ((v as string | null) ?? 'in_progress') as TaskStateId }) } satisfies TF,
+    { id: 'stage', labelKey: pk('fields.stage'), widget: 'selection', useOptions: useStageOptions, useHidden: (d) => d.project === null, get: (d) => d.stageId, set: (d, v) => ({ ...d, stageId: (v as string | null) ?? null }) } satisfies TF,
     { id: 'planned', labelKey: pk('fields.planned'), widget: 'char', placeholderKey: pk('fields.hoursPlaceholder'), get: (d) => d.planned, set: (d, v) => ({ ...d, planned: String(v ?? '') }) } satisfies TF,
     { id: 'spent', labelKey: pk('fields.spent'), widget: 'char', get: (_d, r) => formatMinutes(r?.spentMinutes ?? null), readOnly: () => true, hidden: (r) => r === null } satisfies TF,
     { id: 'deadline', labelKey: pk('fields.deadline'), widget: 'date', get: (d) => d.deadline, set: (d, v) => ({ ...d, deadline: (v as string | null) ?? null }) } satisfies TF,
@@ -287,7 +292,7 @@ export function SubtasksPanel({ rec }: { rec: Task }) {
         <ul className="o-pj-subtasks">
           {q.data.rows.map((s) => (
             <li key={s.id}>
-              <StateDot state={s.state} />
+              {s.state === 'cancelled' && <StateDot state={s.state} />}
               <Link to={`/a/projet/taches/${s.id}`}>{s.title}</Link>
               <span className="o-pj-muted">{s.stageName}</span>
             </li>
