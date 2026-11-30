@@ -2,6 +2,7 @@
   "title": "Mosaid",
   "close": "Fermer l'assistant",
   "swapSide": "Déplacer de l'autre côté",
+  "newChat": "Nouvelle conversation",
   "modesLabel": "Comment parler à Mosaid",
   "talk": "Parler",
   "write": "Écrire",
@@ -10,6 +11,14 @@
   "noFileRight": "Vous n'avez pas le droit d'envoyer des fichiers.",
   "budgetReached": "Budget IA du mois atteint.",
   "welcome": "Posez une question, parlez à Mosaid ou envoyez une photo ou un PDF.",
+  "greeting": "Comment puis-je vous aider ?",
+  "suggestionsLabel": "Idées de questions",
+  "suggestions": {
+    "debts": "Qui me doit de l'argent ?",
+    "late": "Quelles factures sont en retard ?",
+    "lowStock": "Stock bas",
+    "monthSales": "Ventes de ce mois"
+  },
   "threadLabel": "Conversation avec Mosaid",
   "inputPlaceholder": "Écrivez votre question…",
   "inputLabel": "Message à Mosaid",
@@ -22,6 +31,7 @@
   "fileMsg": {
     "sent": "Fichier envoyé : {{name}}",
     "uploading": "Envoi de {{name}}…",
+    "sending": "Envoi en cours…",
     "received": "Reçu",
     "reading": "En lecture…",
     "readerOff": "Reçu dans la Boîte de réception. Un membre de l'équipe le traitera.",

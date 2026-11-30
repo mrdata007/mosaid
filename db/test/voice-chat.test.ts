@@ -465,6 +465,18 @@ describe('the voice tool log (ai_tool_calls, vendor mosaid_voice)', () => {
     });
   /** Moves every call of the conversation 2 minutes back (out of the per-minute window). */
   const age = (voice: string) => unguarded(`UPDATE ai_tool_calls SET at = at - interval '2 minutes' WHERE voice_session_id = $1`, [voice]);
+  /**
+   * Same, but never before the start of the current Casablanca day: the per-company daily limit counts
+   * calls of today only, so a plain 2 minutes back would fall on yesterday when the run crosses 00:00
+   * Africa/Casablanca (#175). Clamped calls sit exactly on the day start and still count as today.
+   */
+  const ageWithinToday = (voice: string) =>
+    unguarded(
+      `UPDATE ai_tool_calls
+          SET at = greatest(at - interval '2 minutes', date_trunc('day', now() AT TIME ZONE 'Africa/Casablanca') AT TIME ZONE 'Africa/Casablanca')
+        WHERE voice_session_id = $1`,
+      [voice],
+    );
 
   beforeAll(async () => {
     ownerToken = await session(A.userIds.owner, A.deviceId);
@@ -537,7 +549,7 @@ describe('the voice tool log (ai_tool_calls, vendor mosaid_voice)', () => {
   it('per conversation, and per company per Casablanca day', async () => {
     const s = await begin();
     for (let i = 0; i < 3; i++) expect((await toolBegin(ownerToken, s.session_id, [8, 3, 300]))[0]!.limited).toBeNull();
-    await age(s.session_id);
+    await ageWithinToday(s.session_id);
     expect((await toolBegin(ownerToken, s.session_id, [8, 3, 300]))[0]!.limited).toBe('rate_limited');
     // 3 accepted voice calls today for the company: a limit of 3 refuses the next one, even in a new conversation.
     await finish(s.session_id, 10, [1, 1, 1, 1]);

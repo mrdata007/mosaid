@@ -237,7 +237,8 @@ export function registerTextChatRoutes(app: FastifyInstance, deps: TextChatRoute
       })),
       { role: 'user', parts: [{ kind: 'text', text: input.message }] },
     ];
-    const systemText = textSystemPrompt({ company: co.name, language: input.language, now: deps.now() });
+    // The page (route ids + title) is untrusted context: validated by TextChatPage, re-checked in the prompt.
+    const systemText = textSystemPrompt({ company: co.name, language: input.language, now: deps.now(), page: input.page });
 
     let totalIn = 0;
     let totalOut = 0;

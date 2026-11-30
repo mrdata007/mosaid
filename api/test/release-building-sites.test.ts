@@ -289,7 +289,7 @@ describe('release-building-sites: attendance, contracts and timesheets', () => {
         expect([known, expected]).toContainEqual(observed);
       });
 
-      it.fails('#113: construction-pack policy classifies public contract and décompte chatter and Drive reads as gated', () => {
+      it('#113: construction-pack policy classifies public contract and décompte chatter and Drive reads as gated', () => {
         expect(observed).toEqual(expected);
       });
     });
@@ -337,7 +337,7 @@ describe('release-building-sites: attendance, contracts and timesheets', () => {
       if (visibleRow) expect(visibleRow).toMatchObject({ id: tsId, projectId: hiddenSite });
     });
 
-    it.fails('#112: timesheets.list hides unauthorized chantier timesheets from built-in production role', () => {
+    it('#112: timesheets.list hides unauthorized chantier timesheets from built-in production role', () => {
       expect(visibleRow).toBeUndefined();
     });
   });

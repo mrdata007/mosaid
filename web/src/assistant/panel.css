@@ -1,234 +1,278 @@
-/* Floating Mosaid assistant panel (loaded lazily on open). Logical properties only for RTL. */
+/* Floating Mosaid assistant window (loaded lazily on open). Logical properties only for RTL.
+   A small non-modal floating window above the round button: calm warm background, plain answers with a
+   mascot mark, soft user bubbles, one raised rounded composer. Mosaid indigo / Outfit / mascot. */
 .mo-asst-panel {
+  --asst-bg: #faf9f7;
+  --asst-surface: #fff;
+  --asst-ink: var(--design-ink, #14172b);
+  --asst-muted: var(--design-muted, #5a5c6e);
+  --asst-rule: rgb(24 22 48 / 8%);
+  --asst-rule-strong: rgb(24 22 48 / 13%);
+  --asst-user: #efeeea;
+  --asst-hover: rgb(24 22 48 / 5%);
+  --asst-press: rgb(24 22 48 / 9%);
+  --asst-accent: var(--mo-indigo, #3b2bf5);
+  --asst-accent-hover: var(--mo-indigo-hover, #2d1fd0);
+  --asst-accent-soft: var(--mo-indigo-50, #f3f2ff);
+  --asst-on-accent: #fff;
+  --asst-ring: rgb(59 43 245 / 14%);
+  --asst-highlight: rgb(255 255 255 / 90%);
+  --asst-shadow-rgb: 18 16 40;
+  --asst-lift: 88px; /* the floating button (56 px) + its 20 px margin + a 12 px gap */
+
   position: fixed;
-  inset-block-end: 20px;
+  inset-block-end: var(--asst-lift);
   inset-inline-end: 16px;
   z-index: 260;
   display: flex;
   flex-direction: column;
-  inline-size: min(380px, calc(100vw - 32px));
-  block-size: min(600px, calc(100dvh - 48px));
-  max-block-size: calc(100dvh - 32px);
-  border: 1px solid var(--design-rule, #e2e5ef);
-  border-radius: 18px;
-  background: var(--design-sheet, #fff);
-  color: var(--design-ink, #14172b);
-  box-shadow: 0 14px 40px rgb(20 23 43 / 22%);
+  inline-size: min(380px, calc(100vw - 24px));
+  block-size: min(560px, 70vh);
+  max-block-size: calc(100dvh - var(--asst-lift) - 16px);
+  border: 1px solid var(--asst-rule);
+  border-radius: 20px;
+  background: var(--asst-bg);
+  color: var(--asst-ink);
+  box-shadow:
+    inset 0 1px 0 var(--asst-highlight),
+    0 1px 2px rgb(var(--asst-shadow-rgb) / 6%),
+    0 6px 16px -4px rgb(var(--asst-shadow-rgb) / 10%),
+    0 28px 56px -16px rgb(var(--asst-shadow-rgb) / 28%);
   overflow: hidden;
   pointer-events: auto;
+  transform-origin: right bottom;
+  animation: mo-asst-in 0.18s cubic-bezier(0.2, 0.8, 0.2, 1) both;
 }
 
 .mo-asst-panel[data-side="start"] {
   inset-inline-end: auto;
   inset-inline-start: 16px;
+  transform-origin: left bottom;
 }
 
-.mo-asst-panel__head {
+html[dir="rtl"] .mo-asst-panel {
+  transform-origin: left bottom;
+}
+
+html[dir="rtl"] .mo-asst-panel[data-side="start"] {
+  transform-origin: right bottom;
+}
+
+.mo-asst-panel[data-state="closing"] {
+  animation: mo-asst-out 0.16s ease-in both;
+  pointer-events: none;
+}
+
+html[data-theme="dark"] .mo-asst-panel {
+  --asst-bg: #1b1a24;
+  --asst-surface: #25242f;
+  --asst-rule: rgb(255 255 255 / 9%);
+  --asst-rule-strong: rgb(255 255 255 / 14%);
+  --asst-user: #2f2e3b;
+  --asst-hover: rgb(255 255 255 / 6%);
+  --asst-press: rgb(255 255 255 / 11%);
+  --asst-accent: var(--design-accent, #a49dfb);
+  --asst-accent-hover: #bab4fc;
+  --asst-accent-soft: rgb(164 157 251 / 14%);
+  --asst-on-accent: #0e0e14;
+  --asst-ring: rgb(164 157 251 / 22%);
+  --asst-highlight: rgb(255 255 255 / 7%);
+  --asst-shadow-rgb: 0 0 0;
+}
+
+@keyframes mo-asst-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.96);
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes mo-asst-out {
+  from {
+    opacity: 1;
+    transform: none;
+  }
+
+  to {
+    opacity: 0;
+    transform: translateY(8px) scale(0.97);
+  }
+}
+
+/* ---- header: "Mosaid", new conversation, move side (quiet), close ---------------------------------- */
+.mo-asst-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
+  gap: 8px;
   flex: none;
-  padding: 12px 14px;
-  border-block-end: 1px solid var(--design-rule, #e2e5ef);
-  background: var(--mo-indigo-50, #f4f2ff);
+  padding-block: 6px;
+  padding-inline: 18px 6px;
+  border-block-end: 1px solid var(--asst-rule);
 }
 
-.mo-asst-panel__brand {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-inline-size: 0;
-}
-
-.mo-asst-panel__title {
+.mo-asst-head__title {
   margin: 0;
-  font-size: 18px;
+  font-family: var(--mo-font-display, Outfit, system-ui, sans-serif);
+  font-size: 17px;
   font-weight: 700;
-  color: var(--design-ink, #14172b);
+  letter-spacing: -0.01em;
+  color: var(--asst-ink);
 }
 
-.mo-asst-panel__head-actions {
+.mo-asst-head__actions {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: 2px;
 }
 
-.mo-asst-panel__icon-btn {
-  display: inline-grid;
-  place-items: center;
-  min-inline-size: 44px;
-  min-block-size: 44px;
-  padding: 0;
-  border: 0;
-  border-radius: 10px;
-  background: transparent;
-  color: var(--design-ink, #14172b);
-  cursor: pointer;
-}
-
-.mo-asst-panel__icon-btn svg {
+.mo-asst-ico {
   inline-size: 20px;
   block-size: 20px;
-}
-
-.mo-asst-panel__icon-btn:hover {
-  background: var(--design-inset, #eceefa);
-}
-
-.mo-asst-panel__icon-btn:focus-visible {
-  outline: none;
-  box-shadow: var(--o-focus, 0 0 0 3px rgb(67 56 202 / 45%));
-}
-
-/* Three big mode buttons above the thread */
-.mo-asst-modes {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 8px;
   flex: none;
-  padding: 10px 12px;
-  border-block-end: 1px solid var(--design-rule, #e2e5ef);
-  background: var(--design-sheet, #fff);
 }
 
-.mo-asst-mode {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 4px;
-  min-block-size: 56px;
-  padding: 8px 6px;
-  border: 1.5px solid var(--design-rule, #d8dcec);
+.mo-asst-ico--sm {
+  inline-size: 16px;
+  block-size: 16px;
+}
+
+.mo-asst-icon-btn,
+.mo-asst-tool {
+  display: inline-grid;
+  place-items: center;
+  inline-size: 44px;
+  block-size: 44px;
+  padding: 0;
+  border: 0;
   border-radius: 12px;
-  background: var(--design-inset, #f7f8fc);
-  color: var(--design-ink, #14172b);
-  font: inherit;
-  font-size: 14px;
-  font-weight: 600;
+  background: transparent;
+  color: var(--asst-muted);
   cursor: pointer;
-  text-align: center;
+  transition: background-color 0.12s ease, color 0.12s ease, transform 0.08s ease;
 }
 
-.mo-asst-mode:hover:not(:disabled) {
-  border-color: var(--mo-indigo, #4338ca);
-  background: var(--mo-indigo-50, #f0eeff);
+.mo-asst-icon-btn--quiet {
+  opacity: 0.7;
 }
 
-.mo-asst-mode[aria-pressed="true"] {
-  border-color: var(--mo-indigo, #4338ca);
-  background: var(--mo-indigo, #4338ca);
-  color: #fff;
+.mo-asst-icon-btn:hover:not(:disabled),
+.mo-asst-tool:hover:not(:disabled, [aria-disabled="true"]) {
+  background: var(--asst-hover);
+  color: var(--asst-ink);
+  opacity: 1;
 }
 
-.mo-asst-mode:disabled {
-  opacity: 0.65;
-  cursor: not-allowed;
+.mo-asst-icon-btn:active:not(:disabled),
+.mo-asst-tool:active:not(:disabled, [aria-disabled="true"]) {
+  background: var(--asst-press);
+  transform: scale(0.94);
 }
 
-.mo-asst-mode:focus-visible {
-  outline: none;
-  box-shadow: var(--o-focus, 0 0 0 3px rgb(67 56 202 / 45%));
+.mo-asst-icon-btn:disabled,
+.mo-asst-tool:disabled,
+.mo-asst-tool[aria-disabled="true"] {
+  opacity: 0.38;
+  cursor: default;
 }
 
-.mo-asst-mode__icon {
-  inline-size: 22px;
-  block-size: 22px;
-  flex: none;
-}
-
-.mo-asst-mode-note {
-  margin: 0;
-  padding: 6px 12px;
-  border-block-end: 1px solid var(--design-rule, #e2e5ef);
-  background: var(--design-inset, #f7f8fc);
-  color: var(--design-muted, #575f78);
-  font-size: 13px;
-  line-height: 1.35;
-}
-
-.mo-asst-voice-bar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  padding: 8px 12px;
-  border-block-end: 1px solid var(--design-rule, #e2e5ef);
-  background: var(--mo-indigo-50, #f0eeff);
-  font-size: 14px;
-  font-weight: 600;
-}
-
-.mo-asst-voice-bar__meta {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-}
-
-/* Unified conversation thread */
+/* ---- thread ----------------------------------------------------------------------------------------- */
 .mo-asst-thread {
   flex: 1;
   min-block-size: 0;
   overflow-y: auto;
+  overscroll-behavior: contain;
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  padding: 12px;
-  background: var(--design-page, #f6f7fb);
+  gap: 20px;
+  padding-block: 18px 10px;
+  padding-inline: 18px;
+  scrollbar-width: thin;
 }
 
-.mo-asst-welcome {
+.mo-asst-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  margin-block: auto;
+  padding-block: 8px;
+  text-align: center;
+}
+
+.mo-asst-empty__greeting {
+  margin: 8px 0 0;
+  font-family: var(--mo-font-display, Outfit, system-ui, sans-serif);
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1.3;
+  color: var(--asst-ink);
+}
+
+.mo-asst-empty__hint {
   margin: 0;
-  padding: 12px 14px;
-  border-radius: 14px;
-  background: var(--design-sheet, #fff);
-  border: 1px solid var(--design-rule, #e2e5ef);
-  color: var(--design-ink, #14172b);
-  font-size: 15px;
-  line-height: 1.45;
+  max-inline-size: 30ch;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--asst-muted);
+}
+
+.mo-asst-suggestions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  margin-block-start: 14px;
+}
+
+.mo-asst-suggestion {
+  min-block-size: 40px;
+  padding-block: 8px;
+  padding-inline: 14px;
+  border: 1px solid var(--asst-rule-strong);
+  border-radius: 999px;
+  background: var(--asst-surface);
+  color: var(--asst-ink);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.3;
+  box-shadow: 0 1px 2px rgb(var(--asst-shadow-rgb) / 5%);
+  cursor: pointer;
+  transition: background-color 0.12s ease, border-color 0.12s ease, transform 0.08s ease;
+}
+
+.mo-asst-suggestion:hover:not(:disabled) {
+  border-color: var(--asst-accent);
+  background: var(--asst-accent-soft);
+}
+
+.mo-asst-suggestion:active:not(:disabled) {
+  transform: scale(0.97);
 }
 
 .mo-asst-msg {
-  max-inline-size: 90%;
-  padding: 10px 14px;
-  border-radius: 14px;
-  font-size: 15px;
-  line-height: 1.45;
+  font-size: 15.5px;
+  line-height: 1.6;
   overflow-wrap: anywhere;
+  animation: mo-asst-msg-in 0.22s ease-out both;
 }
 
-.mo-asst-msg--user {
-  align-self: flex-end;
-  background: var(--mo-indigo, #4338ca);
-  color: #fff;
-  border-end-end-radius: 4px;
-}
+@keyframes mo-asst-msg-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
 
-.mo-asst-msg--assistant {
-  align-self: flex-start;
-  background: var(--design-sheet, #fff);
-  border: 1px solid var(--design-rule, #e2e5ef);
-  color: var(--design-ink, #14172b);
-  border-end-start-radius: 4px;
-}
-
-.mo-asst-msg--voice {
-  align-self: center;
-  max-inline-size: 95%;
-  padding: 6px 12px;
-  border-radius: 999px;
-  background: var(--design-inset, #e9ecf5);
-  color: var(--design-muted, #47506a);
-  font-size: 13px;
-}
-
-.mo-asst-msg--error {
-  border-color: var(--mo-danger-ink, #b91c1c);
-  background: var(--mo-danger-bg, #fef2f2);
-  color: var(--mo-danger-ink, #991b1b);
+  to {
+    opacity: 1;
+    transform: none;
+  }
 }
 
 .mo-asst-msg__text {
@@ -236,94 +280,431 @@
   white-space: pre-line;
 }
 
+/* The user's words: a soft neutral bubble on the end side (right in FR, left in AR). */
+.mo-asst-msg--user {
+  align-self: flex-end;
+  max-inline-size: 85%;
+  padding-block: 8px;
+  padding-inline: 14px;
+  border-radius: 18px;
+  border-end-end-radius: 6px;
+  background: var(--asst-user);
+}
+
+/* Mosaid's answer: plain text on the window, a small mascot mark at the start of the first line. */
+.mo-asst-msg--assistant {
+  display: grid;
+  grid-template-columns: 26px minmax(0, 1fr);
+  column-gap: 10px;
+  align-items: start;
+}
+
+.mo-asst-msg__mark {
+  display: inline-grid;
+  place-items: center;
+  margin-block-start: 3px;
+}
+
+.mo-asst-msg--error .mo-asst-msg__text {
+  color: var(--mo-danger-ink, #9e1029);
+}
+
+.mo-asst-msg--voice {
+  align-self: center;
+  max-inline-size: 95%;
+  padding-block: 4px;
+  padding-inline: 12px;
+  border-radius: 999px;
+  background: var(--asst-hover);
+  color: var(--asst-muted);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.mo-asst-msg--file {
+  align-self: flex-end;
+  inline-size: min(100%, 300px);
+}
+
 .mo-asst-msg__links {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
-  margin-block-start: 8px;
+  margin-block-start: 10px;
 }
 
 .mo-asst-link {
   display: inline-flex;
   align-items: center;
+  gap: 6px;
   min-block-size: 38px;
-  padding: 6px 12px;
-  border-radius: 10px;
-  background: var(--mo-indigo-50, #eeecff);
-  color: var(--mo-indigo, #3730a3);
+  padding-block: 6px;
+  padding-inline: 14px 12px;
+  border: 1px solid var(--asst-rule-strong);
+  border-radius: 999px;
+  background: var(--asst-surface);
+  color: var(--asst-accent);
   font-size: 14px;
   font-weight: 600;
+  line-height: 1.25;
   text-decoration: none;
+  box-shadow: 0 1px 2px rgb(var(--asst-shadow-rgb) / 5%);
+  transition: background-color 0.12s ease, border-color 0.12s ease, transform 0.08s ease;
 }
 
 .mo-asst-link:hover {
-  text-decoration: underline;
+  border-color: var(--asst-accent);
+  background: var(--asst-accent-soft);
 }
 
+.mo-asst-link:active {
+  transform: scale(0.97);
+}
+
+.mo-asst-link__arrow {
+  inline-size: 14px;
+  block-size: 14px;
+  flex: none;
+}
+
+/* File sent to the inbox: compact attachment card on the user's side. */
 .mo-asst-file-card {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr);
+  gap: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--asst-rule-strong);
+  border-radius: 16px;
+  background: var(--asst-surface);
+  box-shadow: 0 1px 2px rgb(var(--asst-shadow-rgb) / 5%), 0 4px 12px -6px rgb(var(--asst-shadow-rgb) / 12%);
+}
+
+.mo-asst-file-card__icon {
+  display: grid;
+  place-items: center;
+  inline-size: 40px;
+  block-size: 40px;
+  border-radius: 10px;
+  background: var(--asst-accent-soft);
+  color: var(--asst-accent);
+}
+
+.mo-asst-file-card__body {
+  min-inline-size: 0;
 }
 
 .mo-asst-file-card__name {
-  font-weight: 600;
+  display: block;
+  overflow: hidden;
   font-size: 14px;
+  font-weight: 600;
+  line-height: 1.4;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .mo-asst-file-card__status {
-  margin: 0;
-  font-size: 14px;
+  margin: 2px 0 0;
+  color: var(--asst-muted);
+  font-size: 13px;
+  line-height: 1.45;
 }
 
+.mo-asst-file-card .mo-asst-msg__links {
+  margin-block-start: 8px;
+}
+
+.mo-asst-file-card--error {
+  border-color: var(--mo-danger, #c81e3a);
+}
+
+.mo-asst-file-card--error .mo-asst-file-card__icon {
+  background: var(--mo-danger-bg, #fde6ea);
+  color: var(--mo-danger, #c81e3a);
+}
+
+.mo-asst-file-card--error .mo-asst-file-card__status {
+  color: var(--mo-danger-ink, #9e1029);
+}
+
+/* "Mosaid réfléchit…" with three soft dots. */
 .mo-asst-thinking {
-  display: flex;
+  grid-template-columns: 26px auto auto;
+  justify-content: start;
   align-items: center;
-  gap: 8px;
-  align-self: flex-start;
-  padding: 8px 12px;
-  border-radius: 14px;
-  background: var(--design-sheet, #fff);
-  border: 1px solid var(--design-rule, #e2e5ef);
-  color: var(--design-muted, #575f78);
+  color: var(--asst-muted);
   font-size: 14px;
 }
 
-/* Bottom input bar */
-.mo-asst-form {
+.mo-asst-thinking .mo-asst-msg__mark {
+  margin-block-start: 0;
+}
+
+.mo-asst-dots {
+  display: inline-flex;
+  gap: 4px;
+  margin-inline-start: 6px;
+}
+
+.mo-asst-dots span {
+  inline-size: 5px;
+  block-size: 5px;
+  border-radius: 50%;
+  background: currentColor;
+  opacity: 0.35;
+  animation: mo-asst-dot 1.2s ease-in-out infinite;
+}
+
+.mo-asst-dots span:nth-child(2) {
+  animation-delay: 0.15s;
+}
+
+.mo-asst-dots span:nth-child(3) {
+  animation-delay: 0.3s;
+}
+
+@keyframes mo-asst-dot {
+  0%, 80%, 100% {
+    opacity: 0.25;
+    transform: translateY(0);
+  }
+
+  40% {
+    opacity: 0.9;
+    transform: translateY(-2px);
+  }
+}
+
+/* ---- composer: one raised rounded box ------------------------------------------------------------- */
+.mo-asst-dock {
   display: flex;
-  align-items: center;
-  gap: 8px;
+  flex-direction: column;
+  gap: 6px;
   flex: none;
-  padding: 10px 12px;
-  border-block-start: 1px solid var(--design-rule, #e2e5ef);
-  background: var(--design-sheet, #fff);
+  padding-block: 6px 12px;
+  padding-inline: 12px;
+}
+
+.mo-asst-note {
+  margin: 0;
+  padding-inline: 8px;
+  color: var(--asst-muted);
+  font-size: 13px;
+  line-height: 1.4;
+  text-align: center;
+}
+
+.mo-asst-composer {
+  position: relative;
+  padding-block: 8px 6px;
+  padding-inline: 14px 8px;
+  border: 1px solid var(--asst-rule-strong);
+  border-radius: 20px;
+  background: var(--asst-surface);
+  box-shadow:
+    inset 0 1px 0 var(--asst-highlight),
+    0 1px 2px rgb(var(--asst-shadow-rgb) / 5%),
+    0 6px 18px -8px rgb(var(--asst-shadow-rgb) / 18%);
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.mo-asst-composer:focus-within,
+.mo-asst-composer[data-voice] {
+  border-color: color-mix(in srgb, var(--asst-accent) 45%, transparent);
+  box-shadow:
+    0 0 0 3px var(--asst-ring),
+    0 1px 2px rgb(var(--asst-shadow-rgb) / 5%),
+    0 6px 18px -8px rgb(var(--asst-shadow-rgb) / 18%);
 }
 
 .mo-asst-input {
-  flex: 1;
-  min-inline-size: 0;
-  min-block-size: 44px;
-  padding: 8px 12px;
-  border: 1.5px solid var(--design-rule, #cfd5e6);
-  border-radius: 12px;
-  background: var(--design-page, #f9faff);
-  color: var(--design-ink, #14172b);
+  display: block;
+  inline-size: 100%;
+  min-block-size: 32px;
+  max-block-size: 144px;
+  margin: 0;
+  padding-block: 4px;
+  padding-inline: 0 6px;
+  border: 0;
+  background: transparent;
+  color: var(--asst-ink);
   font: inherit;
-  font-size: 15px;
+  font-size: 16px;
+  line-height: 24px;
+  resize: none;
+  overflow-y: auto;
 }
 
-.mo-asst-input:focus-visible {
+.mo-asst-input::placeholder {
+  color: var(--asst-muted);
+  opacity: 0.85;
+}
+
+/* The whole composer shows the focus ring (focus-within), not the bare text box. */
+.mo-asst-panel .mo-asst-input:focus,
+.mo-asst-panel .mo-asst-input:focus-visible {
   outline: none;
-  border-color: var(--mo-indigo, #4338ca);
-  box-shadow: var(--o-focus, 0 0 0 3px rgb(67 56 202 / 25%));
+  box-shadow: none;
+}
+
+.mo-asst-input:disabled {
+  cursor: not-allowed;
+}
+
+.mo-asst-composer__bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-block-start: 2px;
+}
+
+.mo-asst-composer__tools {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  margin-inline-start: -10px;
+}
+
+/* Microphone on (voice running): indigo wash, also under the pointer. */
+.mo-asst-composer .mo-asst-tool[aria-pressed="true"],
+.mo-asst-composer .mo-asst-tool[aria-pressed="true"]:hover {
+  background: var(--asst-accent-soft);
+  color: var(--asst-accent);
 }
 
 .mo-asst-send {
-  min-inline-size: 44px;
+  display: inline-grid;
+  place-items: center;
+  inline-size: 44px;
+  block-size: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--asst-accent);
+  color: var(--asst-on-accent);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 22%), 0 2px 6px -1px rgb(59 43 245 / 40%);
+  cursor: pointer;
+  transition: background-color 0.12s ease, transform 0.08s ease, box-shadow 0.12s ease;
+}
+
+.mo-asst-send:hover:not(:disabled) {
+  background: var(--asst-accent-hover);
+}
+
+.mo-asst-send:active:not(:disabled) {
+  transform: scale(0.92);
+  box-shadow: inset 0 1px 2px rgb(0 0 0 / 20%);
+}
+
+.mo-asst-send:disabled {
+  background: var(--asst-press);
+  color: var(--asst-muted);
+  box-shadow: none;
+  cursor: default;
+}
+
+.mo-asst-stop {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
   min-block-size: 44px;
-  padding-inline: 14px;
-  border-radius: 12px;
+  padding-inline: 14px 16px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--asst-ink);
+  color: var(--asst-bg);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: transform 0.08s ease;
+}
+
+.mo-asst-stop:active {
+  transform: scale(0.96);
+}
+
+/* Voice active inside the composer: a small live wave + "Mosaid IA vous écoute" / "parle". */
+.mo-asst-voice {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-block-size: 32px;
+  padding-block: 4px;
+}
+
+.mo-asst-voice__wave {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  block-size: 24px;
+  flex: none;
+}
+
+.mo-asst-voice__wave span {
+  inline-size: 4px;
+  block-size: 100%;
+  border-radius: 2px;
+  background: var(--asst-accent);
+  transform: scaleY(0.35);
+  animation: mo-asst-wave 1s ease-in-out infinite;
+}
+
+.mo-asst-voice__wave span:nth-child(2) {
+  animation-delay: 0.15s;
+}
+
+.mo-asst-voice__wave span:nth-child(3) {
+  animation-delay: 0.3s;
+}
+
+.mo-asst-voice__wave span:nth-child(4) {
+  animation-delay: 0.45s;
+}
+
+.mo-asst-voice__wave[data-phase="speaking"] span {
+  animation-duration: 0.6s;
+}
+
+.mo-asst-voice__wave:is([data-phase="connecting"], [data-phase="thinking"], [data-phase="ending"]) span {
+  animation-name: mo-asst-dot;
+}
+
+@keyframes mo-asst-wave {
+  0%, 100% {
+    transform: scaleY(0.35);
+  }
+
+  50% {
+    transform: scaleY(1);
+  }
+}
+
+.mo-asst-voice__text {
+  display: flex;
+  flex-direction: column;
+  min-inline-size: 0;
+}
+
+.mo-asst-voice__phase {
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.mo-asst-voice__meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  color: var(--asst-muted);
+  font-size: 13px;
+}
+
+/* ---- focus, screen-reader-only ---------------------------------------------------------------------- */
+.mo-asst-panel :is(.mo-asst-icon-btn, .mo-asst-tool, .mo-asst-send, .mo-asst-stop, .mo-asst-suggestion, .mo-asst-link):focus-visible {
+  outline: none;
+  box-shadow: var(--mo-focus, 0 0 0 2px #fff, 0 0 0 4px #3b2bf5);
 }
 
 .mo-asst-sr {
@@ -334,25 +715,76 @@
   clip-path: inset(50%);
 }
 
-/* Full screen on a 375 px phone (and any narrow viewport < 48em) */
+/* ---- phone (375 px): a floating window above the button, the page stays visible above it -------- */
 @media (width < 48em) {
   .mo-asst-panel,
   .mo-asst-panel[data-side="start"] {
-    inset: 0;
-    inline-size: 100%;
-    block-size: 100dvh;
-    max-block-size: 100dvh;
-    border: 0;
-    border-radius: 0;
-    box-shadow: none;
+    --asst-lift: 142px; /* the button sits 76 px up on phones (fab.css) + 56 px + a 10 px gap */
+
+    inset-inline: 12px;
+    inline-size: auto;
+    block-size: clamp(420px, 60dvh, 75dvh);
+    max-block-size: calc(100dvh - var(--asst-lift) - 12px);
   }
 
-  .mo-asst-panel__head {
-    padding-block-start: max(12px, env(safe-area-inset-top));
+  /* On-screen keyboard open (visualViewport): sit just above it so the composer stays visible. */
+  .mo-asst-panel[data-kb] {
+    inset-block-end: calc(var(--mo-asst-kb, 0px) + 8px);
+    max-block-size: calc(100dvh - var(--mo-asst-kb, 0px) - 20px);
   }
 
-  .mo-asst-form {
-    padding-block-end: max(10px, env(safe-area-inset-bottom));
+  .mo-asst-thread {
+    padding-inline: 16px;
+  }
+}
+
+/* Short screens (a laptop at 150 %, a small phone): a lighter empty state so the suggestions stay in view. */
+@media (height < 760px) {
+  .mo-asst-empty .mo-mascot {
+    inline-size: 48px;
+    block-size: auto;
+  }
+
+  .mo-asst-empty__greeting {
+    margin-block-start: 4px;
+    font-size: 18px;
+  }
+
+  .mo-asst-empty__hint {
+    display: none;
+  }
+
+  .mo-asst-suggestions {
+    margin-block-start: 10px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mo-asst-panel,
+  .mo-asst-panel[data-state="closing"],
+  .mo-asst-msg,
+  .mo-asst-dots span,
+  .mo-asst-voice__wave span {
+    animation: none;
+  }
+
+  .mo-asst-icon-btn,
+  .mo-asst-tool,
+  .mo-asst-send,
+  .mo-asst-stop,
+  .mo-asst-suggestion,
+  .mo-asst-link,
+  .mo-asst-composer {
+    transition: none;
+  }
+
+  .mo-asst-icon-btn:active,
+  .mo-asst-tool:active,
+  .mo-asst-send:active,
+  .mo-asst-stop:active,
+  .mo-asst-suggestion:active,
+  .mo-asst-link:active {
+    transform: none;
   }
 }
 
