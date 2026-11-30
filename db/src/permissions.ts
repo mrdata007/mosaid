@@ -332,6 +332,7 @@ export const TEMPLATE_ROLES: Record<Role, readonly string[]> = {
   // 0079: own login (face + PIN), not draft-only. No price, no cost, no pay.
   // 0080: + attendance.draft (roll call, sign with his PIN, propose a day labourer).
   chef_chantier: ['sites.view', 'site_requests.draft', 'purchases.draft', 'expenses.draft', 'stock.view_movements', 'attendance.draft', 'inbox.submit'],
+  // 0902 app.require_write_member() treats codes ending .view / .view_all / .view_movements as read codes: a new read code must follow that naming, or this role would count as a writer.
   // 0771: outside accountant (read-only). Every accounting/export read code, no writes, no approvals, no HR pay (wages.view).
   comptable_lecture: [
     'numbering.view',

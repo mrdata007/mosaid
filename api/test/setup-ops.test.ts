@@ -1125,6 +1125,9 @@ const BODIES: Record<string, () => Promise<object>> = {
   'voice.status': async () => ({}),
   'company.set_voice': async () => ({ voice: 'badr' }),
   'voice.set_language': async () => ({ language: 'ary' }),
+  // Installable web app / PWA (0790)
+  'install_app.status': async () => ({}),
+  'company.set_install_app': async () => ({ on: false }),
   // Parler à Said (0225)
   'voice_chat.status': async () => ({}),
   'company.enable_voice_chat': async () => ({ noticeVersion: '2026-11-21' }),

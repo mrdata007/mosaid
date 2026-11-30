@@ -28,6 +28,7 @@
 // Nothing secret is logged: Fastify logs no bodies; these handlers log no values.
 import {
   IssueCredentialsBody,
+  STANDALONE_HEADER,
   TEMP_PASSWORD_DAYS,
   WebPasswordLoginBody,
   WebActivateBody,
@@ -166,6 +167,13 @@ export function registerPasswordRoutes(app: FastifyInstance, deps: PasswordDeps)
       // As /v1/web/enrol: the device and session this browser held before end (only after a right password).
       if (d[0]?.device_id && old) await c.query('SELECT auth.revoke_web_device($1)', [sha256hex(old)]);
       if (d[0]?.device_id && oldSession) await c.query('SELECT auth.revoke_session($1)', [sha256hex(oldSession)]);
+      if (
+        d[0]?.device_id &&
+        (d[0].next_step === 'setup' || d[0].next_step === 'pin' || d[0].next_step === 'setup_pin') &&
+        req.headers[STANDALONE_HEADER] === 'standalone'
+      ) {
+        await c.query('SELECT auth.mark_installed_app($1)', [sha256hex(secret)]);
+      }
       return d[0] ? { ...d[0], needsPin } : undefined;
     });
     if (!ok || !done) return invalidLogin(reply);

@@ -145,15 +145,18 @@ export async function saveMove(client: ApiClient, d: MoveDraft, scrap: boolean, 
     pv = parsed.data;
   }
   // EPI-014: no lot chosen and ONE lot holds the whole quantity here -> that lot (else the database asks for it)
-  if (base.batchId === null) base.batchId = await onlyLot(client, base.itemId, base.fromLocationId, base.qtyBase);
+  // #102: the lot is picked ONCE per event id (a retry sends the same payload, never a re-pick)
+  if (base.batchId === null) base.batchId = await pickedLot(client, event.current, 0, base.itemId, base.fromLocationId, base.qtyBase);
   try {
     const out = scrap
       ? await client.callOp(stockScrap, { ...base, reason, ...(pv ? { kind: 'destruction' as const, pv } : {}) })
       : await client.callOp(stockTransfer, { ...base, toLocationId: d.to! });
     events.delete(d.seed);
+    forgetPicks(base.clientEventId);
     return out.transferId;
   } catch (e) {
     event.afterFailure(stockRefusal(e));
+    if (event.current !== base.clientEventId) forgetPicks(base.clientEventId);
     // BUG-004: the site wall (0079) answers not_found for a site store the person is not allowed to move stock into;
     // said as a refusal of the right, never as "not found".
     if (e instanceof ApiFailure && e.code === 'not_found' && !scrap && d.to) {
@@ -169,14 +172,30 @@ const lotsHereInput = (itemId: string, locationId: string) =>
   ({ filters: ['in_stock' as const], groupBy: 'item' as const, groupKey: { value: itemId }, search: null, sort: { field: 'expiry' as const, dir: 'asc' as const }, offset: 0, limit: 50, locationId });
 
 /**
- * Review B1: the lot taken when none is chosen: ONLY when this place holds exactly one lot of the item (expired ones
- * counted) and it covers the quantity; otherwise null and the database asks (batch_required).
+ * Review B1 / #102: the lot taken when none is chosen: ONLY when this place holds exactly one NOT expired lot of the
+ * item and it covers the quantity; otherwise null and the database asks (batch_required) or takes FEFO (0755, which
+ * skips expired lots). An expired lot is never taken silently: when every lot here is expired the answer is the
+ * refusal expired_only (nothing written; a scrap names the expired lot in the Lot field).
  */
-export async function onlyLot(client: ApiClient, itemId: string, locationId: string, qtyBase: number): Promise<string | null> {
+export async function onlyLot(client: ApiClient, itemId: string, locationId: string, qtyBase: number, today = todayMorocco()): Promise<string | null> {
   const page = await client.callOp(stockOnHand, lotsHereInput(itemId, locationId)).catch(() => null);
   const lots = (page?.rows ?? []).filter((r) => r.batchId !== null);
-  return lots.length === 1 && Number(lots[0]!.qtyBase) >= qtyBase ? lots[0]!.batchId : null;
+  const valid = lots.filter((r) => r.expiryDate === null || r.expiryDate >= today);
+  if (lots.length > 0 && valid.length === 0) throw new ApiFailure(409, 'expired_only');
+  return valid.length === 1 && Number(valid[0]!.qtyBase) >= qtyBase ? valid[0]!.batchId : null;
 }
+
+/** #102: the lots picked for an event id, kept while that id lives (a retry of the same event sends the same lines). */
+const picks = new Map<string, Map<number, string | null>>();
+async function pickedLot(client: ApiClient, eventId: string, line: number, itemId: string, locationId: string, qtyBase: number): Promise<string | null> {
+  let m = picks.get(eventId);
+  if (!m) picks.set(eventId, (m = new Map()));
+  if (m.has(line)) return m.get(line)!;
+  const lot = await onlyLot(client, itemId, locationId, qtyBase);
+  m.set(line, lot);
+  return lot;
+}
+const forgetPicks = (eventId: string) => void picks.delete(eventId);
 
 /**
  * BUG-004 (retest 2026-11-26): a site store takes stock only from a person who may see its chantier (0079 site wall:
@@ -313,7 +332,9 @@ function moveForm(scrap: boolean): FormDef<Transfer, MoveDraft> {
     useOptions: (d) => useLotsHere(d).map((b) => ({ value: b.batchId, label: batchLabel(b) })),
     useHint: (d, r) => {
       const lots = useLotsHere(d);
-      return r === null && d.batch === null && lots.length === 1 ? i18n.t('transfers.onlyLot', { ns: 'inventaire', lot: lots[0]!.batchNumber }) : null;
+      const today = todayMorocco();
+      const valid = lots.filter((b) => !b.expired && (b.expiryDate === null || b.expiryDate >= today));
+      return r === null && d.batch === null && valid.length === 1 ? i18n.t('transfers.onlyLot', { ns: 'inventaire', lot: valid[0]!.batchNumber }) : null;
     },
     useHidden: (d, r) => {
       const found = useLotsHere(d);
@@ -486,9 +507,10 @@ export async function saveBatchTransfer(client: ApiClient, d: BatchTransferDraft
   const note = d.note.trim() || null;
   const filled = d.lines.filter((l) => l.item !== null || l.qty.trim() !== '');
   const resolved: { itemId: string; batchId: string | null; qtyBase: number }[] = [];
-  for (const l of filled) {
+  const eventId = event.current;
+  for (const [i, l] of filled.entries()) {
     const qtyBase = parseQty(l.qty)!;
-    const batchId = l.batch ?? (await onlyLot(client, l.item!.value, from, qtyBase));
+    const batchId = l.batch ?? (await pickedLot(client, eventId, i, l.item!.value, from, qtyBase));
     resolved.push({ itemId: l.item!.value, batchId, qtyBase });
   }
   try {
@@ -510,9 +532,11 @@ export async function saveBatchTransfer(client: ApiClient, d: BatchTransferDraft
             note,
           });
     events.delete(d.seed);
+    forgetPicks(eventId);
     return out.transferId;
   } catch (e) {
     event.afterFailure(stockRefusal(e));
+    if (event.current !== eventId) forgetPicks(eventId);
     if (e instanceof ApiFailure && e.code === 'not_found' && to) {
       const target = (await client.callOp(locationsList, {}).catch(() => [])).find((l) => l.id === to);
       if (target?.kind === 'site') throw new ApiFailure(403, 'forbidden_role');
