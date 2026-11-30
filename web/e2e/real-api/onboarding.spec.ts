@@ -148,7 +148,7 @@ test('first sign-in claims welcome and opens the company guide, later sign-ins n
   await page.goto('/a/accueil/accueil');
   expect(await (await op(page, 'onboarding.status', {})).json()).toMatchObject({ data: { hidden: true } });
   await expect(card).toHaveCount(0);
-  await page.goto('/a/parametres/general');
+  await page.goto('/a/parametres/general?section=societe');
   await page.getByRole('link', { name: 'Ouvrir le guide' }).click();
   await expect(page).toHaveURL(/\/premiers-pas$/);
   await expect(page.getByText('3 étapes terminées sur 5')).toBeVisible();
@@ -251,7 +251,7 @@ test('only the owner observing all five completed steps permanently dismisses th
 
   // Archiving the only customer takes live data progress back to 4/5.
   expect((await op(page, 'customers.update', { customerId, fields: { active: false } })).ok()).toBe(true);
-  await page.goto('/a/parametres/general');
+  await page.goto('/a/parametres/general?section=societe');
   await page.getByRole('link', { name: 'Ouvrir le guide' }).click();
   await expect(page.getByText('4 étapes terminées sur 5')).toBeVisible();
   const dataStep = page.getByRole('listitem').filter({ has: page.getByRole('heading', { name: 'Vos données' }) });

@@ -1,10 +1,10 @@
 // Invented answers of the Accueil figures (unit tests and e2e): accounting.dashboard with its sections null as
 // the server does for a person without the right, checks.waiting, purchase_orders.kpis, tenders.list,
 // stock.reorder, projects.list. Each fixture is parsed by its op's output schema (api/transport fixture), so it cannot drift.
-import { accountingDashboard, activitiesMine, checksCount, activitiesMySummary, attendanceList, driveDocumentsList, employeesMissingPhoto, marchesRecoDigest, projectsList, purchaseOrdersKpis, siteRequestsList, stockLotsList, stockReorder, tendersList, type OpOutput } from '@erp/contract';
+import { accountingDashboard, activitiesMine, checksCount, activitiesMySummary, attendanceList, driveDocumentsList, employeesMissingPhoto, marchesRecoDigest, projectsList, purchaseOrdersKpis, receivablesAging, siteRequestsList, stockLotsList, stockReorder, tendersList, type OpOutput } from '@erp/contract';
 import { fixture, type FixtureEntry } from '../../api/transport';
 import { checksWaitingAny } from '../verification/logic';
-import type { RecoDigest, TenderRow } from './logic';
+import type { AgingRows, RecoDigest, TenderRow } from './logic';
 
 /** Marchés recommandés (marches_reco.digest): four picks this week (three shown), two papers, one busy week, cautions. */
 export const DIGEST: RecoDigest = {
@@ -155,7 +155,35 @@ export interface AccueilOptions {
   /** EPI-005: lots expiring within 30 days / already expired (stock_lots.list totals; default 0 = no tile). */
   lotsExpiring?: number;
   lotsExpired?: number;
+  /** G5: the day the page thinks is today ('YYYY-MM-DD'; default the day of ACCUEIL_NOW): receivables.aging at today + 7 / + 30. */
+  today?: string;
+  /** G5: receivables.aging rows at today + 7 and today + 30 (default AGING_AT7 / AGING_AT30). */
+  aging?: { at7: AgingRows; at30: AgingRows };
 }
+
+/** 'YYYY-MM-DD' + n days (logic.addDays; not imported: e2e loads this file without the app's registry). */
+const plusDays = (day: string, n: number) => new Date(Date.parse(`${day}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
+
+const agingRow = (n: number, name: string, notDue: number, d1To30: number): AgingRows[number] => ({
+  partnerId: id(n),
+  partnerName: name,
+  totalOpenCentimes: notDue + d1To30,
+  notDueCentimes: notDue,
+  d1To30Centimes: d1To30,
+  d31To60Centimes: 0,
+  d61To90Centimes: 0,
+  d90PlusCentimes: 0,
+  pendingInstrumentsCentimes: 0,
+  unallocatedCentimes: 0,
+  creditCentimes: 0,
+});
+/**
+ * G5 "Prochains encaissements": read at today + 30, 15 500,00 DH falls due in the next 30 days and 20 075,50 DH later
+ * (the not-late part of "On vous doit": 45 175,50 - 9 600,00 = 35 575,50); read at today + 7, 31 075,50 DH is due from
+ * today + 7, so 4 500,00 DH falls due this week. (The late 9 600,00 sit in d31To60 / d1To30 at those days: left out here.)
+ */
+export const AGING_AT30: AgingRows = [agingRow(9901, 'Client Atlas', 2_007_550, 1_250_000), agingRow(9902, 'Client Souss', 0, 300_000)];
+export const AGING_AT7: AgingRows = [agingRow(9901, 'Client Atlas', 2_007_550 + 1_100_000, 0), agingRow(9902, 'Client Souss', 0, 0)];
 
 function signedSheets(n: number): OpOutput<typeof attendanceList> {
   return Array.from({ length: n }, (_, i) => ({
@@ -235,5 +263,10 @@ export function accueilServer(granted: readonly string[], o: AccueilOptions = {}
       return { rows, total, groups: [], totals: null };
     }),
     fixture(stockLotsList, (i) => ({ rows: [], total: (i.filters ?? []).join() === 'expired' ? (o.lotsExpired ?? 0) : (o.lotsExpiring ?? 0), groups: [], totals: null })),
+    fixture(receivablesAging, (i) => {
+      const week = plusDays(o.today ?? ACCUEIL_NOW.slice(0, 10), 7);
+      const a = o.aging ?? { at7: AGING_AT7, at30: AGING_AT30 };
+      return i.asOf !== null && i.asOf <= week ? a.at7 : a.at30;
+    }),
   ];
 }

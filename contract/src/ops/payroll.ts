@@ -180,3 +180,173 @@ export const PAYROLL_OPS = [
   payrollPayFactsSet,
   payrollRibSet,
 ] as const;
+
+// ---- C4 pay runs (0956-0958) ---------------------------------------------------------------------
+// Open a month, fill what RH types, compute (the database engine; the API and the web never compute a pay
+// figure), check (payroll.check, not the preparer unless owner). No PIN: posting (C6) asks for it.
+
+export const PayRunStatus = z.enum(['brouillon', 'verifie', 'valide', 'annule']);
+export const PayRunExcludedReason = z.enum(['no_pay_terms', 'piece_work', 'left_before_month', 'not_hired_yet', 'inactive']);
+const Minutes = z.number().int().min(0).max(44640);
+const HalfDays = z.number().min(0).max(31).multipleOf(0.5);
+const TypedLine = z.strictObject({
+  rubric: z.string().regex(/^[a-z][a-z0-9_]{1,39}$/),
+  amountCentimes: Centimes,
+});
+
+/** What RH types for one person and month. Every key is optional; a fill replaces the whole object. */
+export const PayRunTyped = z.strictObject({
+  /** Switch the person to typed time for this run only; the reason is required and logged. */
+  timeSourceOverride: z.literal('manual').optional(),
+  overrideReason: z.string().trim().min(1).max(300).optional(),
+  /** Manual time: day workers. */
+  fullDays: z.number().int().min(0).max(31).optional(),
+  halfDays: z.number().int().min(0).max(62).optional(),
+  /** Manual time: hourly workers. */
+  workedMinutes: Minutes.optional(),
+  /** Manual time only: the CNSS declared days, when RH knows better than the derived figure. */
+  daysDeclared: z.number().int().min(0).max(31).optional(),
+  /** Monthly staff: unpaid absence. */
+  absenceDays: HalfDays.optional(),
+  paidLeaveDays: HalfDays.optional(),
+  paidHolidayDays: HalfDays.optional(),
+  /** Manual: minutes by bucket. Pointage: minutes moved out of the roll-call total (which is all 'day').
+   *  Timesheets (hourly): minutes of the validated total paid as overtime. */
+  overtimeMinutes: z.strictObject({ day: Minutes.optional(), night: Minutes.optional(), restDay: Minutes.optional(), restNight: Minutes.optional() }).optional(),
+  /** Taxable / exempt gains: a company rubric or a typed system rubric (prime_imposable ...), never an engine code. */
+  variables: z.array(TypedLine).max(50).optional(),
+  /** Non-taxable refunds paid with the salary (a company rubric of kind refund). */
+  refunds: z.array(TypedLine).max(50).optional(),
+  /** Advances taken back on this payslip. */
+  advances: z.array(z.strictObject({ ref: z.string().trim().min(1).max(60), amountCentimes: Centimes })).max(20).optional(),
+  /** RH knows the person has no CNSS number yet and pays anyway (the warning stops blocking). */
+  cnssMissingAck: z.boolean().optional(),
+  /** Someone left out of the run (no pay terms, inactive) worked this month and RH knows why (excluded_has_time). */
+  excludedTimeAck: z.boolean().optional(),
+  /** Monthly staff joining or leaving mid-month: RH typed the unpaid days (entered_in_month / left_in_month). */
+  partialMonthAck: z.boolean().optional(),
+}).refine((t) => (t.timeSourceOverride === undefined) === (t.overrideReason === undefined), { message: 'override_reason' });
+
+export const PayRunWarning = z.strictObject({
+  code: z.string(),
+  blocking: z.boolean(),
+  detail: z.unknown().optional(),
+});
+
+export const PayRunLine = z.object({
+  rubric: z.string(),
+  kind: z.string(),
+  quantity: z.number().nullable(),
+  unit: z.string().nullable(),
+  baseCentimes: z.number().int().nullable(),
+  rateBp: z.number().nullable(),
+  gainCentimes: z.number().int(),
+  deductionCentimes: z.number().int(),
+  employerCentimes: z.number().int(),
+  position: z.number().int(),
+});
+
+export const PayRunPerson = z.strictObject({
+  id: Id,
+  employeeId: Id,
+  displayName: z.string(),
+  excludedReason: PayRunExcludedReason.nullable(),
+  typed: PayRunTyped,
+  /** What the engine received (app._payroll_compute p_inputs, its own snake_case keys). */
+  inputs: z.record(z.string(), z.unknown()).nullable(),
+  /** What the run read: pay terms / facts in effect, time source rows (count, hash, totals). */
+  source: z.record(z.string(), z.unknown()).nullable(),
+  warnings: z.array(PayRunWarning),
+  lines: z.array(PayRunLine),
+  /** Engine totals (integer centimes, except the three annual IR amounts, which are exact). */
+  totals: z.record(z.string(), z.number()).nullable(),
+  /** The engine's calculation choices (rounding, seniority order and step, hours ...). */
+  choices: z.record(z.string(), z.unknown()).nullable(),
+  computedAt: z.string().nullable(),
+  filledAt: z.string().nullable(),
+});
+
+export const PayRun = z.strictObject({
+  id: Id,
+  year: z.number().int(),
+  month: z.number().int(),
+  kind: z.enum(['principal', 'complementaire']),
+  status: PayRunStatus,
+  preparedBy: Id,
+  computedBy: Id.nullable(),
+  computedAt: z.string().nullable(),
+  checkedBy: Id.nullable(),
+  checkedAt: z.string().nullable(),
+  selfChecked: z.boolean(),
+  staleAt: z.string().nullable(),
+  staleReason: z.string().nullable(),
+  /** The stored preview is exactly what a compute would write now. */
+  fresh: z.boolean(),
+  /** The dated legal rows of the last compute. */
+  legal: z.array(z.strictObject({ code: z.string(), validFrom: z.string(), validTo: z.string().nullable(), sourceUrl: z.string(), sourceDate: z.string() })),
+  warnings: z.array(PayRunWarning),
+  people: z.array(PayRunPerson),
+});
+
+export const PayRunRow = z.strictObject({
+  id: Id,
+  year: z.number().int(),
+  month: z.number().int(),
+  kind: z.enum(['principal', 'complementaire']),
+  status: PayRunStatus,
+  computedAt: z.string().nullable(),
+  checkedAt: z.string().nullable(),
+  stale: z.boolean(),
+  people: z.number().int(),
+  included: z.number().int(),
+  grossCentimes: z.number().int(),
+  netToPayCentimes: z.number().int(),
+  employerTotalCentimes: z.number().int(),
+});
+
+export const payrollRunsList = defineOp({
+  name: 'payroll.runs_list',
+  input: z.strictObject({}),
+  output: z.array(PayRunRow),
+});
+
+export const payrollRunGet = defineOp({
+  name: 'payroll.run_get',
+  input: z.strictObject({ runId: Id }),
+  output: PayRun,
+});
+
+export const payrollRunOpen = defineOp({
+  name: 'payroll.run_open',
+  input: z.strictObject({ clientEventId: Id, year: z.number().int().min(2000).max(2200), month: z.number().int().min(1).max(12) }),
+  output: IdAnswer,
+});
+
+export const payrollRunFill = defineOp({
+  name: 'payroll.run_fill',
+  input: z.strictObject({ clientEventId: Id, runId: Id, employeeId: Id, typed: PayRunTyped }),
+  output: IdAnswer,
+});
+
+/** Recomputes every listed person from what is in effect now. A month whose legal rates are not loaded answers parameter_missing. */
+export const payrollRunCompute = defineOp({
+  name: 'payroll.run_compute',
+  input: z.strictObject({ runId: Id }),
+  output: z.strictObject({ included: z.number().int(), excluded: z.number().int(), blocking: z.number().int() }),
+});
+
+export const payrollRunCheck = defineOp({
+  name: 'payroll.run_check',
+  input: z.strictObject({ clientEventId: Id, runId: Id }),
+  output: IdAnswer,
+});
+
+/** A draft opened by mistake: brouillon -> annule (audited); the month can be opened again. */
+export const payrollRunCancel = defineOp({
+  name: 'payroll.run_cancel',
+  input: z.strictObject({ clientEventId: Id, runId: Id }),
+  output: IdAnswer,
+});
+
+export const PAY_RUN_OPS = [payrollRunsList, payrollRunGet, payrollRunOpen, payrollRunFill, payrollRunCompute, payrollRunCheck,
+  payrollRunCancel] as const;

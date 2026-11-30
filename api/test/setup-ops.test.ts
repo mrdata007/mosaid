@@ -1234,6 +1234,14 @@ const BODIES: Record<string, () => Promise<object>> = {
     clientEventId: randomUUID(), employeeId: prod.e1, validFrom: '2026-01-01', dependents: 1, maritalStatus: null, address: null, payMethod: 'virement',
   }),
   'payroll.rib_set': async () => ({ clientEventId: randomUUID(), employeeId: prod.e1, rib: '0117 8000 0012 3456 7890 1296' }),
+  // Payroll C4 (0956-0958): an unknown run answers not_found to every role holding the right
+  'payroll.runs_list': async () => ({}),
+  'payroll.run_get': async () => ({ runId: randomUUID() }),
+  'payroll.run_open': async () => ({ clientEventId: randomUUID(), year: 2026, month: 1 + Math.floor(Math.random() * 12) }),
+  'payroll.run_fill': async () => ({ clientEventId: randomUUID(), runId: randomUUID(), employeeId: prod.e1, typed: {} }),
+  'payroll.run_compute': async () => ({ runId: randomUUID() }),
+  'payroll.run_check': async () => ({ clientEventId: randomUUID(), runId: randomUUID() }),
+  'payroll.run_cancel': async () => ({ clientEventId: randomUUID(), runId: randomUUID() }),
   // sage-task-3
   'bank_statements.accountant': async () => ({ clientEventId: randomUUID(), lineId: randomUUID(), flag: true }),
   'bank_statements.window': async () => ({ clientEventId: randomUUID(), days: 7 }),
@@ -1307,6 +1315,14 @@ describe('Task 4 cases through the API', () => {
     });
     expect(await op('people.create', tok(A, 'owner'), body)).toEqual({ status: 409, body: { code: 'phone_taken' } });
     expect(await op('people.create', tok(A, 'rh'), { ...body, phone: newPhone() })).toEqual({ status: 403, body: { code: 'forbidden_role' } });
+  });
+
+  it('owner: people.create / people.create_shop / people.set_role with the owner role -> 409 owner_role_not_assignable (0930)', async () => {
+    const body = { displayName: 'Second', phone: newPhone(), roleId: A.roleIds.owner };
+    const refused = { status: 409, body: { code: 'owner_role_not_assignable' } };
+    expect(await op('people.create', tok(A, 'owner'), body)).toEqual(refused);
+    expect(await op('people.create_shop', tok(A, 'owner'), { label: 'Atelier', roleId: A.roleIds.owner })).toEqual(refused);
+    expect(await op('people.set_role', tok(A, 'owner'), { userId: A.userIds.worker, roleId: A.roleIds.owner })).toEqual(refused);
   });
 
   it('people and role changes need a fresh PIN: 10 minutes old -> 401 pin_required', async () => {

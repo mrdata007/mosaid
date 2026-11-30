@@ -30,7 +30,7 @@ import {
   type OpOutput,
 } from '@erp/contract';
 import { fixture, type Answer, type FixtureEntry } from '../../api/transport';
-import { INV_ITEMS, INV_LOCATIONS, INV_UNITS, invItemId, inventaireServer, locId, onlyMissing, type InventaireOptions } from '../inventaire/fixtures';
+import { INV_ITEMS, INV_LOCATIONS, INV_UNITS, invItemId, invUnitId, inventaireServer, locId, onlyMissing, type InventaireOptions } from '../inventaire/fixtures';
 
 const id = (block: string, n: number) => `00000000-0000-4000-${block}-${String(n).padStart(12, '0')}`;
 export const runId = (n: number) => id('8070', n);
@@ -429,27 +429,31 @@ export function fabricationServer(opts: FabricationOptions = {}) {
       [...runs.values()].flatMap((d) =>
         d.run.usages
           .filter((u) => u.status === 'proposed' || u.status === 'needs_check')
-          .map((u) => ({
-            id: u.id,
-            runId: d.run.id,
-            itemId: u.itemId,
-            locationId: u.locationId,
-            direction: u.direction,
-            proposedQtyBase: u.proposedQtyBase,
-            source: u.source,
-            status: u.status as 'proposed' | 'needs_check',
-            checkReason: u.checkReason,
-            photoPath: null,
-            employeeId: u.employeeId,
-            createdAt: u.createdAt,
-            runNumber: d.run.number,
-            runYear: d.run.year,
-            itemCode: u.itemId.slice(0, 8),
-            itemName: products.get(d.run.productId)?.name ?? 'Article',
-            unitCode: 'Unité',
-            locationName: 'Stock',
-            batchId: u.batchId,
-          })),
+          .map((u) => {
+            // the names the server joins (0102): the item's code / name / base unit, the place
+            const it = INV_ITEMS.find((x) => x.id === u.itemId);
+            return {
+              id: u.id,
+              runId: d.run.id,
+              itemId: u.itemId,
+              locationId: u.locationId,
+              direction: u.direction,
+              proposedQtyBase: u.proposedQtyBase,
+              source: u.source,
+              status: u.status as 'proposed' | 'needs_check',
+              checkReason: u.checkReason,
+              photoPath: null,
+              employeeId: u.employeeId,
+              createdAt: u.createdAt,
+              runNumber: d.run.number,
+              runYear: d.run.year,
+              itemCode: it?.code ?? u.itemId.slice(0, 8),
+              itemName: it?.name ?? products.get(d.run.productId)?.name ?? 'Article',
+              unitCode: INV_UNITS.find((x) => it && x.id === invUnitId(it.unit))?.code ?? 'Unité',
+              locationName: INV_LOCATIONS.find((x) => x.id === u.locationId)?.name ?? 'Stock',
+              batchId: u.batchId,
+            };
+          }),
       ),
     ),
     {

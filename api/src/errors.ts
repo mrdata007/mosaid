@@ -79,6 +79,7 @@ const CONFLICT: readonly DbCode[] = [
   'not_live',
   'notice_unreadable',
   'owner_role_locked',
+  'owner_role_not_assignable',
   'phone_taken',
   'project_closed',
   'project_not_closable',
@@ -131,6 +132,10 @@ const CONFLICT: readonly DbCode[] = [
   'over_receipt_unconfirmed',
   // 0706-0710 Finance agent V1
   'finance_agent_off',
+  // Payroll C4 (0956-0958)
+  'run_exists',
+  'run_blocked',
+  'parameter_invalid',
 ];
 
 function statusOf(code: DbCode): number {

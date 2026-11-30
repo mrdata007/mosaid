@@ -192,8 +192,12 @@ export function withoutPackRoles<T extends { templateKey: string | null }>(rows:
   return packOn ? [...rows] : rows.filter((r) => r.templateKey === null || !PACK_ROLE_TEMPLATES.includes(r.templateKey));
 }
 
+/**
+ * The roles offered on Nouvelle personne: draft-only ones for a shop phone, the others for a person. Never the
+ * Propriétaire role (live test 2026-11-30): the owner seat is not given from this form, even by the owner.
+ */
 export function roleChoices(roles: readonly AssignableRole[], shopAccount: boolean): AssignableRole[] {
-  return roles.filter((r) => r.draftOnly === shopAccount);
+  return roles.filter((r) => !r.isOwner && r.draftOnly === shopAccount);
 }
 
 // ---- Types d'activités (activity_types.save, audit S5) ---------------------------------------------------------

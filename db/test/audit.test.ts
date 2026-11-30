@@ -14,6 +14,9 @@ export const AUDITED_TABLES = [
   'pay_rubrics',
   'employee_pay_terms',
   'employee_pay_facts',
+  // Payroll C4 (0956): runs and their rows; every pay figure, typed input and snapshot masked.
+  'pay_runs',
+  'pay_run_employees',
   // Ledger (0230): the chart, journals, years, months and company switches (entries / lines are NOT_AUDITED).
   'ledger_accounts',
   'ledger_journals',

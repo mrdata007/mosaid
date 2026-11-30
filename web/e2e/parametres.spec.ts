@@ -43,9 +43,16 @@ test.describe('P-01 Paramètres généraux', () => {
     await open(page, '/');
     await page.getByRole('link', { name: 'Paramètres', exact: true }).click();
     await expect(page).toHaveURL(/\/a\/parametres\/general$/);
+    // one section at a time (2026-11-30): the sidebar (computer) or the list (phone) opens each
+    const sections = page.getByRole('navigation', { name: 'Sections des paramètres' });
+    await sections.getByRole('link', { name: 'Utilisateurs', exact: true }).click();
+    await expect(page).toHaveURL(/\?section=utilisateurs$/);
     await expect(page.getByText('6 utilisateurs actifs')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Inviter' })).toHaveCount(0);
+    await page.goto('/a/parametres/general?section=ia');
     await expect(page.getByRole('checkbox', { name: 'Claude' })).toBeDisabled();
+    await page.goto('/a/parametres/general');
+    await expect(sections.getByRole('link', { name: 'Société', exact: true })).toBeVisible();
     await settle(page);
     await expect(page).toHaveScreenshot('parametres-general.png');
   });
@@ -64,7 +71,7 @@ test.describe('0175 Pack construction', () => {
     await page.goto('/');
     const grid = page.getByRole('main');
     for (const name of ['Chantiers', 'Pointage', 'Marchés publics']) await expect(grid.getByRole('link', { name, exact: true })).toBeVisible();
-    await page.goto('/a/parametres/general');
+    await page.goto('/a/parametres/general?section=metiers');
     const box = page.getByRole('checkbox', { name: 'Pack construction' });
     await expect(box).toBeChecked();
     await box.click();
@@ -75,7 +82,7 @@ test.describe('0175 Pack construction', () => {
     await page.goto('/');
     await expect(grid.getByRole('link', { name: 'Paramètres', exact: true })).toBeVisible();
     for (const name of ['Chantiers', 'Pointage', 'Marchés publics']) await expect(grid.getByRole('link', { name, exact: true })).toHaveCount(0);
-    await page.goto('/a/parametres/general');
+    await page.goto('/a/parametres/general?section=metiers');
     await page.getByRole('checkbox', { name: 'Pack construction' }).click();
     await expect(page.getByRole('checkbox', { name: 'Pack construction' })).toBeChecked();
     await page.goto('/');

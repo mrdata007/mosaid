@@ -218,6 +218,8 @@ export const DB_CODES = [
   // 0732 (GA-03): receipts.post above what is still open on an order line without confirmOver (409)
   'over_receipt_unconfirmed',
   'owner_role_locked',
+  // 0930: no op gives the owner role to anyone (409)
+  'owner_role_not_assignable',
   'partner_mismatch',
   'phone_taken',
   'price_required',
@@ -292,6 +294,14 @@ export const DB_CODES = [
   'finance_agent_off',
   'self_decision',
   'reason_required',
+  // Payroll C4 (0956-0958): a principal run of the month already exists (409); the check found a blocking warning (409,
+  // payroll.run_get lists them); a typed line on an engine rubric code (400); the engine refused a legal parameter (409)
+  // or a person's inputs (400).
+  'run_exists',
+  'run_blocked',
+  'rubric_reserved',
+  'parameter_invalid',
+  'payroll_input_invalid',
 ] as const;
 
 export const API_ERROR_CODES: readonly string[] = [...new Set<string>([...API_ONLY_CODES, ...DB_CODES])];

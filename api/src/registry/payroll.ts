@@ -9,13 +9,22 @@ import {
   payrollPayTermsSet,
   payrollRibSet,
   payrollRubricsList,
+  payrollRunCancel,
+  payrollRunCheck,
+  payrollRunCompute,
+  payrollRunFill,
+  payrollRunGet,
+  payrollRunOpen,
+  payrollRunsList,
   payrollSettingsList,
   payrollSettingsSet,
+  type PayRunTyped,
+  type z,
 } from '@erp/contract';
 import { ApiError } from '../errors.js';
 import { encryptStream, newDataKey, unwrapKey, wrapKey } from '../files/crypto.js';
 import { registerOp, type OpPreparation } from '../op-registry.js';
-import { bool, idOf, int, iso, str, strOrNull } from '../rows.js';
+import { bool, idOf, int, iso, isoOrNull, snakeKeys, str, strOrNull } from '../rows.js';
 
 const view = { permission: 'payroll.view' } as const;
 const prepare = { permission: 'payroll.prepare' } as const;
@@ -71,6 +80,57 @@ async function sealEmployeeRib(
 
 type Json = Record<string, unknown>;
 const list = (v: unknown): Json[] => (Array.isArray(v) ? (v as Json[]) : []);
+
+// ---- C4 pay runs: typed input camelCase <-> the snake_case object the database stores ----
+type Typed = z.output<typeof PayRunTyped>;
+const camel = (k: string) => k.replace(/_([a-z])/g, (_, c: string) => c.toUpperCase());
+const lineToDb = (l: { amountCentimes: number } & Json) => snakeKeys(l);
+
+function typedToDb(t: Typed): Json {
+  const out = snakeKeys({ ...t, overtimeMinutes: undefined, variables: undefined, refunds: undefined, advances: undefined });
+  if (t.overtimeMinutes) out.overtime_minutes = snakeKeys(t.overtimeMinutes);
+  for (const k of ['variables', 'refunds', 'advances'] as const) if (t[k]) out[k] = t[k]!.map((l) => lineToDb(l));
+  return out;
+}
+
+function camelKeys(o: Json): Json {
+  return Object.fromEntries(Object.entries(o).map(([k, v]) => [camel(k), v]));
+}
+
+function typedFromDb(o: unknown): Typed {
+  const t = camelKeys((o ?? {}) as Json);
+  if (t.overtimeMinutes) t.overtimeMinutes = camelKeys(t.overtimeMinutes as Json);
+  for (const k of ['variables', 'refunds', 'advances']) if (Array.isArray(t[k])) t[k] = (t[k] as Json[]).map(camelKeys);
+  return t as Typed;
+}
+
+const lineOf = (l: Json) => ({
+  rubric: str(l.rubric), kind: str(l.kind), quantity: l.quantity === null || l.quantity === undefined ? null : Number(l.quantity),
+  unit: strOrNull(l.unit), baseCentimes: l.base_centimes === null || l.base_centimes === undefined ? null : int(l.base_centimes),
+  rateBp: l.rate_bp === null || l.rate_bp === undefined ? null : Number(l.rate_bp), gainCentimes: int(l.gain_centimes),
+  deductionCentimes: int(l.deduction_centimes), employerCentimes: int(l.employer_centimes), position: int(l.position),
+});
+const warningOf = (w: Json) => ({ code: str(w.code), blocking: bool(w.blocking), ...(w.detail === undefined ? {} : { detail: w.detail }) });
+const objOrNull = (v: unknown): Json | null => (v && typeof v === 'object' ? (v as Json) : null);
+
+function runOf(r: Json) {
+  return {
+    id: str(r.id), year: int(r.year), month: int(r.month), kind: str(r.kind) as never, status: str(r.status) as never,
+    preparedBy: str(r.prepared_by), computedBy: strOrNull(r.computed_by), computedAt: isoOrNull(r.computed_at),
+    checkedBy: strOrNull(r.checked_by), checkedAt: isoOrNull(r.checked_at), selfChecked: bool(r.self_checked),
+    staleAt: isoOrNull(r.stale_at), staleReason: strOrNull(r.stale_reason), fresh: bool(r.fresh),
+    legal: list(r.legal).map((l) => ({ code: str(l.code), validFrom: day(l.valid_from), validTo: dayOrNull(l.valid_to),
+      sourceUrl: str(l.source_url), sourceDate: day(l.source_date) })),
+    warnings: list(r.warnings).map(warningOf),
+    people: list(r.people).map((p) => ({
+      id: str(p.id), employeeId: str(p.employee_id), displayName: str(p.display_name),
+      excludedReason: strOrNull(p.excluded_reason) as never, typed: typedFromDb(p.typed),
+      inputs: objOrNull(p.inputs), source: objOrNull(p.source), warnings: list(p.warnings).map(warningOf),
+      lines: list(p.lines).map(lineOf), totals: objOrNull(p.totals) as Record<string, number> | null,
+      choices: objOrNull(p.choices), computedAt: isoOrNull(p.computed_at), filledAt: isoOrNull(p.filled_at),
+    })),
+  };
+}
 
 export const PAYROLL_ENTRIES = [
   registerOp(payrollSettingsList, {
@@ -145,6 +205,60 @@ export const PAYROLL_ENTRIES = [
       const sealed = await sealEmployeeRib(ctx, input.employeeId, input.clientEventId, input.rib);
       return [input.clientEventId, input.employeeId, ...sealed];
     },
+    map: idOf,
+  }),
+
+  // Payroll C4 (0956-0958): pay runs. The database computes every figure; these entries only shape JSON.
+  registerOp(payrollRunsList, {
+    guard: view,
+    sql: `SELECT id::text, year, month, kind, status, computed_at, checked_at, stale, people, included,
+                 gross_centimes, net_to_pay_centimes, employer_total_centimes
+            FROM app.payroll_runs_list()`,
+    params: () => [],
+    map: (rs) => rs.map((r) => ({
+      id: str(r.id), year: int(r.year), month: int(r.month), kind: str(r.kind) as never, status: str(r.status) as never,
+      computedAt: isoOrNull(r.computed_at), checkedAt: isoOrNull(r.checked_at), stale: bool(r.stale), people: int(r.people),
+      included: int(r.included), grossCentimes: int(r.gross_centimes), netToPayCentimes: int(r.net_to_pay_centimes),
+      employerTotalCentimes: int(r.employer_total_centimes),
+    })),
+  }),
+  registerOp(payrollRunGet, {
+    guard: view,
+    sql: 'SELECT app.payroll_run_get($1) AS run',
+    params: (i) => [i.runId],
+    map: (rs) => runOf((rs[0]?.run ?? {}) as Json),
+  }),
+  registerOp(payrollRunOpen, {
+    guard: prepare,
+    sql: 'SELECT app.payroll_run_open_once($1, $2, $3)::text AS id',
+    params: (i) => [i.clientEventId, i.year, i.month],
+    map: idOf,
+  }),
+  registerOp(payrollRunFill, {
+    guard: prepare,
+    sql: 'SELECT app.payroll_run_fill_once($1, $2, $3, $4::jsonb)::text AS id',
+    params: (i) => [i.clientEventId, i.runId, i.employeeId, JSON.stringify(typedToDb(i.typed))],
+    map: idOf,
+  }),
+  registerOp(payrollRunCompute, {
+    guard: prepare,
+    sql: 'SELECT app.payroll_run_compute($1) AS summary',
+    params: (i) => [i.runId],
+    map: (rs) => {
+      const r = (rs[0]?.summary ?? {}) as Json;
+      return { included: int(r.included), excluded: int(r.excluded), blocking: int(r.blocking) };
+    },
+  }),
+  registerOp(payrollRunCheck, {
+    guard: { permission: 'payroll.check' },
+    sql: 'SELECT app.payroll_run_check_once($1, $2)::text AS id',
+    params: (i) => [i.clientEventId, i.runId],
+    map: idOf,
+  }),
+  registerOp(payrollRunCancel, {
+    guard: prepare,
+    sql: 'SELECT app.payroll_run_cancel_once($1, $2)::text AS id',
+    params: (i) => [i.clientEventId, i.runId],
     map: idOf,
   }),
 ] as const;

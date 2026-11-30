@@ -17,6 +17,8 @@ const REVIEWED = [
   'holdbacks.list',
   'items.list',
   'payables.aging',
+  // Payroll C4 (0958): gross / net to pay / employer totals per run (bigint), mapped with int() = Number().
+  'payroll.runs_list',
   'price_lists.preview',
   'projects.cost_lines',
   'projects.journal',

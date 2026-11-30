@@ -150,6 +150,8 @@ describe('RLS meta', () => {
   OWNER_POLICY.add('legal_parameter_signoffs');
   // Payroll C2 (0952-0954): pay data, forced RLS, definer functions behind app._payroll_guard only.
   for (const name of ['payroll_settings', 'pay_rubrics', 'employee_pay_terms', 'employee_pay_facts']) OWNER_POLICY.add(name);
+  // Payroll C4 (0956): pay runs, same rules.
+  for (const name of ['pay_runs', 'pay_run_employees']) OWNER_POLICY.add(name);
   // sage-task-3
   OWNER_POLICY.add('bank_statements');
   OWNER_POLICY.add('bank_statement_lines');
