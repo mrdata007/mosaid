@@ -104,6 +104,26 @@ it('masks employee labels and RIBs in SQL and audit, including for a custom bank
   expect(audit.every(r => r.label === '[masqué]')).toBe(true);
 });
 
+it('keeps personal labels masked until payroll is on and withholds raw statements and running balances from AI', async () => {
+  const f = await fixture();
+  await db.asAdmin(q => q("INSERT INTO employees(company_id,display_name,face_photo_path,hourly_cost_centimes) VALUES ($1,'Collèguefictif','test',0)", [f.company.companyId]));
+  const personal = rows.map(row => row.slice());
+  personal[3]![1] = 'VIR Collèguefictif';
+  const id = await stage(f, personal);
+  expect((await linesOf(f, id))[3]?.label).toBe('Virement — masqué');
+  const readAsAi = (source: Fixture, statement: string) => db.asUser(owner(source.company), async q => {
+    await q("SELECT set_config('app.ai_channel', '1', true)");
+    return q('SELECT line_no FROM app.bank_lines($1)', [statement]);
+  });
+  await expect(readAsAi(f, id)).rejects.toThrow('forbidden_role');
+  await call(f, 'SELECT app.set_payroll_enabled(true)');
+  expect((await linesOf(f, id))[3]?.label).toBe('VIR Collèguefictif');
+  await expect(readAsAi(f, id)).rejects.toThrow('forbidden_role');
+  const plain = await fixture();
+  const plainId = await stage(plain);
+  await expect(readAsAi(plain, plainId)).rejects.toThrow('forbidden_role');
+});
+
 it('blocks proposals and confirm on a 180 DH discrepancy, then permits void and corrected import', async () => {
   const f = await fixture();
   const id = await stage(f, rows, '17753000');

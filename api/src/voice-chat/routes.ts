@@ -23,7 +23,7 @@ import type { RawData, WebSocket } from 'ws';
 import type { Config } from '../config.js';
 import type { DbPool } from '../db.js';
 import { ApiError, mapDbError } from '../errors.js';
-import { inTransaction, runOp, type SessionResolver } from '../executor.js';
+import { runOp, type SessionResolver } from '../executor.js';
 import { bearerToken, cookieValue, type WebCookies } from '../http.js';
 import { sha256hex } from '../auth/session.js';
 import { authTx } from '../oauth/store.js';
@@ -286,7 +286,7 @@ export function registerVoiceChatRoutes(app: FastifyInstance, hub: VoiceChatHub)
   const company = d.registry.get('me.company');
   const voiceStatus = d.registry.get('voice.status');
   if (!beginEntry || !company || !voiceStatus) throw new Error('voice_chat ops missing');
-  const exec = { pool: d.pool, sessions: d.sessions, now: d.now };
+  const exec = { pool: d.pool, sessions: d.sessions, now: d.now, aiChannel: true };
   const origins = new Set(d.webOrigins);
   const webBase = d.webOrigins[0] ?? '';
   const perIp = { rateLimit: { max: d.ipMax, timeWindow: 60_000 } };

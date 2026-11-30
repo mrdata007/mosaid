@@ -63,6 +63,7 @@ async function fresh(live = true): Promise<InvoicingCo> {
 const LATER_CODES = ['chatter.post', 'drive.view', 'drive.upload', 'sites.view', 'sites.view_all', 'tasks.manage', 'timesheets.log', 'timesheets.approve', 'tenders.view', 'tenders.manage', 'inbox.submit', 'inbox.view', 'inbox.process', 'contracts.view', 'contracts.manage', 'crm.view', 'crm.manage', 'credit.manage', 'stock_value.view', 'ledger.view', 'ledger.post_manual', 'ledger.setup'];
 // sage-task-3: the upgrade fixture ends at 0036.
 LATER_CODES.push('bank.view', 'bank.import', 'bank.reconcile');
+LATER_CODES.push('payroll.view', 'payroll.prepare', 'payroll.declare', 'payroll.pay');
 
 describe('templates of a company created after 0036', () => {
   let companyId: string;
@@ -104,8 +105,10 @@ describe('templates of a company created after 0036', () => {
     expect(TEMPLATE_ROLES.finance).toEqual(
       expect.arrayContaining(['cash.manage', 'payments.record', 'supplier_payments.record', 'expenses.confirm', 'vat.view', 'costs.view']),
     );
-    // 0115: + inbox.submit.
-    expect(sorted(TEMPLATE_ROLES.rh)).toEqual(['chatter.post', 'drive.upload', 'drive.view', 'employees.edit', 'employees.view', 'inbox.submit', 'wages.edit', 'wages.view']);
+    expect(sorted(TEMPLATE_ROLES.rh)).toEqual([
+      'chatter.post', 'drive.upload', 'drive.view', 'employees.edit', 'employees.view', 'inbox.submit',
+      'payroll.declare', 'payroll.pay', 'payroll.prepare', 'payroll.view', 'wages.edit', 'wages.view',
+    ]);
     expect(sorted(TEMPLATE_ROLES.production)).toEqual(
       sorted(['production.draft', 'production.manage', 'production.confirm', 'stock.post', 'stock.view_movements', 'chatter.post', 'drive.view', 'drive.upload',
              'tasks.manage', 'timesheets.log', 'timesheets.approve', 'inbox.submit']),

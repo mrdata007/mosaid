@@ -16,7 +16,7 @@ import { VOICE_MONTHLY_CAP_MICRO_USD, VOICE_PACK_VERSION, VoiceNameBody, parseVo
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { DbPool } from '../db.js';
 import { ApiError } from '../errors.js';
-import { inTransaction, runOp, type SessionResolver } from '../executor.js';
+import { inAiTransaction, runOp, type SessionResolver } from '../executor.js';
 import { sessionToken, type WebCookies } from '../http.js';
 import type { RegistryEntry } from '../op-registry.js';
 import { INTERNAL_REGISTRY } from '../registry/index.js';
@@ -64,7 +64,7 @@ export function registerVoiceRoutes(app: FastifyInstance, deps: VoiceDeps): void
   const beginEntry = INTERNAL_REGISTRY.get('voice.name_begin');
   const finishEntry = INTERNAL_REGISTRY.get('voice.name_finish');
   if (!lookupEntry || !beginEntry || !finishEntry) throw new Error('voice ops missing');
-  const exec = { pool: deps.pool, sessions: deps.sessions, now: deps.now };
+  const exec = { pool: deps.pool, sessions: deps.sessions, now: deps.now, aiChannel: true };
   /** company|hash -> the clip being made. */
   const making = new Map<string, Promise<Buffer>>();
 
@@ -163,7 +163,7 @@ export function registerVoiceRoutes(app: FastifyInstance, deps: VoiceDeps): void
       // After the rate limit (onRequest), before the body parser: no session -> 401, body unread.
       preParsing: async (req, reply, payload) => {
         const token = sessionToken(req, deps.cookies);
-        const session = token ? await inTransaction(deps.pool, (conn) => deps.sessions(conn, token)) : null;
+        const session = token ? await inAiTransaction(deps.pool, (conn) => deps.sessions(conn, token)) : null;
         if (!session) return reply.code(401).send({ code: 'no_session' });
         return payload;
       },

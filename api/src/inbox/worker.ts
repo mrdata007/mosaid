@@ -14,7 +14,7 @@
 import { createHash } from 'node:crypto';
 import { InboxReading } from '@erp/contract';
 import type { DbPool } from '../db.js';
-import { inTransaction } from '../executor.js';
+import { inAiTransaction } from '../executor.js';
 import { decryptStream, unwrapKey, type MasterKey } from '../files/crypto.js';
 import type { FileStore } from '../files/store.js';
 import type { ModelUsage } from '../ai/client.js';
@@ -44,7 +44,7 @@ interface PageRow {
 }
 
 const asAuth = <T>(pool: DbPool, sql: string, params: unknown[]): Promise<T[]> =>
-  inTransaction(pool, async (conn) => {
+  inAiTransaction(pool, async (conn) => {
     await conn.query('SET LOCAL ROLE app_auth');
     return conn.query<T>(sql, params);
   });

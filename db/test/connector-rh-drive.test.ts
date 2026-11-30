@@ -70,6 +70,28 @@ afterAll(async () => {
 });
 
 describe('#156 RH Drive wall through an AI connector', () => {
+  it('withholds RH metadata and the file key from AI using a personal owner or RH session', async () => {
+    const versions = await t.asAdmin((q) =>
+      q<{ file_id: string }>('SELECT file_id::text FROM drive_document_versions WHERE document_id = $1', [contract]));
+    expect(versions).toHaveLength(1);
+    const file = versions[0]!.file_id;
+    const other = await systemFolder('ventes');
+    for (const role of ['owner', 'rh'] as const) {
+      await t.asUser(web(role), async (q) => {
+        await q("SET LOCAL app.ai_channel = '1'");
+        expect(await q('SELECT app.drive_level($1) AS level, app.drive_can_read($2) AS visible', [sub, contract]))
+          .toEqual([{ level: 'none', visible: false }]);
+        expect(await q('SELECT id FROM drive_documents WHERE id = $1', [contract])).toEqual([]);
+        if (role === 'owner') expect(await q('SELECT app.drive_level($1) AS level', [other])).toEqual([{ level: 'write' }]);
+      });
+      await expect(t.asUser(web(role), async (q) => {
+        await q("SET LOCAL app.ai_channel = '1'");
+        return q('SELECT document_id FROM app.drive_open_file($1)', [file]);
+      })).rejects.toThrow('not_found');
+      expect(await one<string>(web(role), 'SELECT document_id::text AS v FROM app.drive_open_file($1)', [file])).toBe(contract);
+    }
+  });
+
   it('no rule: the connector sees nothing of RH (as before); the web keeps 0101', async () => {
     for (const r of VIA) {
       expect([r, await level(ai(r), rh), await level(ai(r), sub), await canRead(ai(r), cin), await seesDoc(ai(r), cin), await seesFolder(ai(r), rh)]).toEqual([r, 'none', 'none', false, 0, 0]);

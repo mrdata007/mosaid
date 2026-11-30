@@ -9,6 +9,7 @@ import {
   companySetInvoiceNumberFormat,
   companySetInvoicingLive,
   companySetConstructionPack,
+  companySetPayrollEnabled,
   companySetLockConfirmedOrders,
   companySetCostBasis,
   companySwitchCostBasis,
@@ -38,15 +39,16 @@ function costBasisOf(v: unknown) {
 
 export const CORE_ENTRIES = [
   registerOp(mePermissions, {
-    // 0175 / 0420: construction pack codes (when pack is off) and plan-excluded codes are left out
-    // so the web hides gated apps; the database's own permission checks are unchanged.
+    // The web shows only the codes available with this plan and the company's enabled modules.
     sql: `WITH cfg AS MATERIALIZED (
             SELECT app.construction_pack_on() AS pack_on,
+                   (app.payroll_enabled() AND NOT app._payroll_ai_channel()) AS payroll_on,
                    app.construction_pack_codes() AS pack_codes,
                    app.plan_excluded_codes() AS plan_excluded
           )
           SELECT ARRAY(SELECT u.c FROM unnest(app.my_permissions()) WITH ORDINALITY AS u(c, n), cfg
                         WHERE (cfg.pack_on OR u.c <> ALL (cfg.pack_codes))
+                          AND (cfg.payroll_on OR u.c NOT LIKE 'payroll.%')
                           AND u.c <> ALL (cfg.plan_excluded)
                         ORDER BY u.n) AS codes`,
     params: () => [],
@@ -55,7 +57,7 @@ export const CORE_ENTRIES = [
   }),
   registerOp(meCompany, {
     sql: `SELECT c.id::text AS id, c.name, c.invoicing_live, c.lock_confirmed_orders, app.company_prices_include_vat() AS prices_include_vat,
-                 c.invoice_number_format, app.is_owner() AS is_owner, c.construction_pack,
+                 c.invoice_number_format, app.is_owner() AS is_owner, c.construction_pack, c.payroll_enabled,
                  app.company_invoicing_status() AS invoicing_status, app.invoicing_auto_notice() AS invoicing_auto_notice, app.company_cost_basis_status() AS cost_basis_status
             FROM public.companies c
            WHERE c.id = app.current_company_id()`,
@@ -73,6 +75,7 @@ export const CORE_ENTRIES = [
         invoiceNumberFormat: String(r.invoice_number_format),
         isOwner: r.is_owner === true,
         constructionPack: r.construction_pack === true,
+        payrollEnabled: r.payroll_enabled === true,
         invoicingStatus: r.invoicing_status as never,
         invoicingAutoNotice: r.invoicing_auto_notice === true,
         // 0727: one jsonb from app.company_cost_basis_status() (any member)
@@ -95,6 +98,13 @@ export const CORE_ENTRIES = [
     params: (i) => [i.on],
     guard: 'owner',
     map: (rows) => ({ on: rows[0]?.pack_on === true }),
+  }),
+  // The owner opts in through an ordinary personal session, including while payroll is off.
+  registerOp(companySetPayrollEnabled, {
+    sql: `SELECT app.set_payroll_enabled($1) AS enabled`,
+    params: (i) => [i.on],
+    guard: 'owner',
+    map: (rows) => ({ on: rows[0]?.enabled === true }),
   }),
   registerOp(companySetInvoicingLive, {
     sql: `SELECT app.set_invoicing_live($1) AS done`,

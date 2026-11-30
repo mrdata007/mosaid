@@ -3,7 +3,7 @@
 // Connects via DATABASE_URL and switches to app_auth for every finance.* call.
 import { pathToFileURL } from 'node:url';
 import { pgPool } from '../db.js';
-import { inTransaction } from '../executor.js';
+import { inAiTransaction } from '../executor.js';
 import { runFinanceWorker, type FinanceAgentMode } from '../finance/worker.js';
 
 export function parseFinanceWorkerArgs(argv: readonly string[]): { kind: 'letter' | 'alerts' | 'both'; status: boolean; limit: number } {
@@ -51,7 +51,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   const pool = pgPool(dbUrl, 2);
   try {
     if (args.status) {
-      const rows = await inTransaction(pool, async (c) => {
+      const rows = await inAiTransaction(pool, async (c) => {
         await c.query('SET LOCAL ROLE app_auth');
         return c.query<{ v: unknown }>('SELECT finance.worker_status($1) AS v', [mode]);
       });

@@ -32,6 +32,8 @@ const ALLOWLIST = new Set(['users', 'schema_migrations', 'permissions', 'templat
 // one policy TO app_owner, no privilege for PUBLIC / app_user / app_auth / app_staff).
 // sage-task-1: global legal figures, RLS on, read through definer functions.
 ALLOWLIST.add('legal_parameters');
+// C1: immutable evidence against one dated global parameter, written only through the admin command.
+ALLOWLIST.add('legal_parameter_signoffs');
 // sage-task-1: global audit rules, RLS on, read through the policy's definer function.
 ALLOWLIST.add('audit_read_rules');
 // plans: global pricing tiers catalog, RLS on, read-only for app_user.
@@ -145,6 +147,7 @@ describe('RLS meta', () => {
   const OWNER_POLICY = new Set(['record_notes', 'activity_types', 'record_activities', 'record_followers', 'client_events', 'company_file_keys', 'worker_proposal_ids', 'demo_requests']);
   // sage-task-1: bank accounts use forced RLS and definer-only access.
   OWNER_POLICY.add('bank_accounts');
+  OWNER_POLICY.add('legal_parameter_signoffs');
   // sage-task-3
   OWNER_POLICY.add('bank_statements');
   OWNER_POLICY.add('bank_statement_lines');

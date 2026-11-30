@@ -37,6 +37,8 @@ const LEDGER = ['ledger.post_manual', 'ledger.setup', 'ledger.view', 'periods.cl
 const ADDED_AFTER_0037 = ['users.manage', 'chatter.post', 'drive.view', 'drive.upload', 'drive.manage', 'sites.view', 'sites.view_all', 'sites.manage', 'site_requests.draft', 'tasks.manage', 'timesheets.log', 'timesheets.approve', 'attendance.draft', 'attendance.approve', 'tenders.view', 'tenders.manage', 'tenders.submit', 'pricelists.manage', 'connectors.link', 'inbox.submit', 'inbox.view', 'inbox.process', 'crm.view', 'crm.view_all', 'crm.manage', 'crm.configure', 'contracts.view', 'contracts.manage', 'contracts.post', 'credit.manage', 'sales.own', 'data.import', ...LEDGER];
 // sage-task-3
 ADDED_AFTER_0037.push('bank.view', 'bank.import', 'bank.reconcile');
+const PAYROLL = ['payroll.view', 'payroll.prepare', 'payroll.check', 'payroll.post', 'payroll.pay', 'payroll.declare'];
+ADDED_AFTER_0037.push(...PAYROLL);
 // Codes removed after 0037 (0041: devices.manage), still in a database migrated only up to 0037.
 // Only used with the full catalogue and the admin template, which both held them.
 const REMOVED_AFTER_0037 = ['devices.manage'];
@@ -44,11 +46,12 @@ const at0037 = (codes: readonly string[]): string[] =>
   sorted([...codes.filter((c) => !ADDED_AFTER_0037.includes(c)), ...REMOVED_AFTER_0037]);
 
 describe('admin template (src/permissions.ts)', () => {
-  it('= every code except costs.view, stock_value.view and every code requiring them (5 removed)', () => {
+  it('excludes the cost, ledger, connector and payroll codes from the admin template', () => {
     expect(sorted(reaching(['costs.view', 'stock_value.view']))).toEqual(sorted([...REMOVED, ...LEDGER]));
     // 0098: connectors.link is in no template (owner only by default).
-    expect(sorted(TEMPLATE_ROLES.admin)).toEqual(sorted(PERMISSION_CODES.filter((c) => !REMOVED.includes(c) && !LEDGER.includes(c) && c !== 'connectors.link')));
-    expect(TEMPLATE_ROLES.admin.length).toBe(PERMISSION_CODES.length - 10);
+    const excluded = [...REMOVED, ...LEDGER, 'connectors.link', ...PAYROLL];
+    expect(sorted(TEMPLATE_ROLES.admin)).toEqual(sorted(PERMISSION_CODES.filter((c) => !excluded.includes(c))));
+    expect(TEMPLATE_ROLES.admin.length).toBe(PERMISSION_CODES.length - excluded.length);
   });
 
   it('owner and finance unchanged: owner every code, finance keeps costs.view', () => {

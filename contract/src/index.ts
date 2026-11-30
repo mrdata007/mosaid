@@ -73,6 +73,7 @@ export * from './ops/purchasing.js';
 export * from './ops/inventory.js';
 export * from './ops/plan.js';
 export * from './ops/pack.js';
+export * from './ops/payroll.js';
 export * from './ops/drive.js';
 export * from './ops/sites.js';
 export * from './ops/projects.js';

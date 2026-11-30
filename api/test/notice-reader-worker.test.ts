@@ -24,16 +24,11 @@ function readerDb(db: Db): Db {
   return {
     exec: (sql) => db.exec(sql),
     async query<T>(sql: string, params?: unknown[]) {
-      await db.exec('BEGIN');
-      try {
-        await db.query('SET LOCAL ROLE erp_notice_reader');
-        const r = await db.query<T>(sql, params);
-        await db.exec('COMMIT');
-        return r;
-      } catch (e) {
-        await db.exec('ROLLBACK');
-        throw e;
+      if (sql === 'BEGIN') {
+        await db.exec('BEGIN');
+        return db.query<T>('SET LOCAL ROLE erp_notice_reader');
       }
+      return db.query<T>(sql, params);
     },
     close: async () => {},
   };

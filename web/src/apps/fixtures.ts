@@ -6,6 +6,7 @@ import {
   companyCostBasisSwitchLines,
   companyCostBasisSwitchPreview,
   companySetConstructionPack,
+  companySetPayrollEnabled,
   companySetCostBasis,
   companySetInvoiceNumberFormat,
   companySetInvoicingLive,
@@ -217,6 +218,7 @@ export function companyServer(
     invoicingAutoNotice?: boolean;
     isOwner?: boolean;
     constructionPack?: boolean;
+    payrollEnabled?: boolean;
     permissions?: string[];
     recoveryEmail?: string | null;
     /** 0727: 'ht' unless said (the default of a new company). */
@@ -233,6 +235,7 @@ export function companyServer(
     invoicingLive: init.invoicingLive ?? false,
     format: '{kind_prefix}-{year}-{number:0000}',
     constructionPack: init.constructionPack ?? true,
+    payrollEnabled: init.payrollEnabled ?? false,
     recoveryEmail: init.recoveryEmail ?? null,
     recoveryChannel: 'sms' as 'sms' | 'email',
     switchReport: (init.costBasisSwitchReport ?? null) as DemoSwitchReport | null,
@@ -274,6 +277,7 @@ export function companyServer(
       invoiceNumberFormat: state.format,
       isOwner,
       constructionPack: state.constructionPack,
+      payrollEnabled: state.payrollEnabled,
       ...(init.invoicingStatus ? { invoicingStatus: init.invoicingStatus } : {}),
       invoicingAutoNotice: isOwner && state.invoicingAutoNotice,
       costBasis: state.costBasis,
@@ -376,8 +380,18 @@ export function companyServer(
         return { status: 200, body: { data: { on: state.constructionPack } } };
       },
     },
+    {
+      op: companySetPayrollEnabled,
+      answer: (raw) => {
+        if (!isOwner) return fail(403, 'forbidden_role');
+        state.payrollEnabled = (raw as { on: boolean }).on;
+        return { status: 200, body: { data: { on: state.payrollEnabled } } };
+      },
+    },
     ...(init.permissions
-      ? [fixture(mePermissions, () => (state.constructionPack ? [...init.permissions!] : init.permissions!.filter((c) => !CONSTRUCTION_PACK_CODES.includes(c))))]
+      ? [fixture(mePermissions, () => init.permissions!.filter((code) =>
+          (state.constructionPack || !CONSTRUCTION_PACK_CODES.includes(code)) && (state.payrollEnabled || !code.startsWith('payroll.')),
+        ))]
       : []),
     {
       op: companySetInvoiceNumberFormat,

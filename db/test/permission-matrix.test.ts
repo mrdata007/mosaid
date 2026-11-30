@@ -354,6 +354,10 @@ export const MATRIX: readonly Probe[] = [
   { code: 'ledger.post_manual', deny: 'forbidden_role', kind: 'call', run: (q) => q(`SELECT app.require_permission('ledger.post_manual')`) },
   { code: 'ledger.setup', deny: 'forbidden_role', kind: 'call', run: (q) => q(`SELECT app.require_permission('ledger.setup')`) },
   { code: 'periods.close', deny: 'forbidden_role', kind: 'call', run: (q) => q(`SELECT app.require_permission('periods.close')`) },
+  // The payroll operations follow the foundation. Probe their real DB permission guard now.
+  ...['payroll.view', 'payroll.prepare', 'payroll.check', 'payroll.post', 'payroll.pay', 'payroll.declare'].map((code): Probe => ({
+    code, deny: 'forbidden_role', kind: 'call', run: (q) => q('SELECT app.require_permission($1)', [code]),
+  })),
   // 0195: the pre-upload check (a new job id: limits only)
   { code: 'data.import', deny: 'forbidden_role', kind: 'call', run: (q) => q(`SELECT app.import_upload_check(gen_random_uuid(), 'customers')`) },
   // sage-task-3

@@ -9,7 +9,7 @@ import '../../i18n/ns/onboarding';
 import '../../i18n/ns/accueil';
 import '../../i18n/ns/views';
 import './parametres.css';
-import { companySetConstructionPack, devicesList, meCompany, mePermissions, peopleList, planSummary } from '@erp/contract';
+import { companySetConstructionPack, companySetPayrollEnabled, devicesList, meCompany, mePermissions, peopleList, planSummary } from '@erp/contract';
 import { useQueryClient } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { Link } from 'react-router';
@@ -143,22 +143,17 @@ export function PackSection() {
   const toast = useToast();
   const company = useOp(meCompany, {});
   const set = useOpMutation(companySetConstructionPack);
+  const payroll = useOpMutation(companySetPayrollEnabled);
   const qc = useQueryClient();
   if (company.isPending) return <Loading rows={1} />;
   if (company.error) return <ErrorState error={company.error} onRetry={() => void company.refetch()} />;
   const owner = company.data.isOwner;
   const on = company.data.constructionPack;
-  const toggle = () =>
-    set.mutate(
-      { on: !on },
-      {
-        onSuccess: () => {
-          void qc.invalidateQueries({ queryKey: opKey(meCompany, {}) });
-          void qc.invalidateQueries({ queryKey: opKey(mePermissions, {}) });
-          toast.success(tv('form.saved'));
-        },
-      },
-    );
+  const onSuccess = () => {
+    void qc.invalidateQueries({ queryKey: opKey(meCompany, {}) });
+    void qc.invalidateQueries({ queryKey: opKey(mePermissions, {}) });
+    toast.success(tv('form.saved'));
+  };
   return (
     <Section id="packs" title={t('general.packs')}>
       <div className="o-settings__box">
@@ -172,7 +167,7 @@ export function PackSection() {
             aria-disabled={set.isPending || undefined}
             onChange={() => {
               // Keep keyboard focus on the initiating control while the PIN request is pending.
-              if (!set.isPending) toggle();
+              if (!set.isPending) set.mutate({ on: !on }, { onSuccess });
             }}
           />
         </div>
@@ -189,6 +184,26 @@ export function PackSection() {
           )}
         </div>
       </div>
+      {owner && (
+        <div className="o-settings__box">
+          <div className="o-settings__left">
+            <input
+              id="payroll-enabled"
+              type="checkbox"
+              className="o-check o-settings__check"
+              checked={company.data.payrollEnabled ?? false}
+              disabled={payroll.isPending}
+              aria-describedby="payroll-ledger-note"
+              onChange={(e) => payroll.mutate({ on: e.currentTarget.checked }, { onSuccess })}
+            />
+          </div>
+          <div className="o-settings__right">
+            <label className="o-settings__title" htmlFor="payroll-enabled">{t('general.payrollEnabled')}</label>
+            <div className="o-settings__desc" id="payroll-ledger-note">{t('general.payrollLedgerNote')}</div>
+            {payroll.isError && <div className="o-field__error" role="alert">{t('general.payrollError')}</div>}
+          </div>
+        </div>
+      )}
     </Section>
   );
 }

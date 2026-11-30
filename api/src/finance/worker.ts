@@ -4,7 +4,7 @@
 // Refuses to start (error 'tz_stale') if Node OR PostgreSQL does not report Africa/Casablanca as UTC+0.
 
 import type { DbPool } from '../db.js';
-import { inTransaction } from '../executor.js';
+import { inAiTransaction } from '../executor.js';
 import { nodeTzOk } from '../notice-reader/tz.js';
 
 export type FinanceAgentMode = 'off' | 'test' | 'on';
@@ -31,7 +31,7 @@ export interface FinanceWorkerDeps {
 /** Verifies BOTH Node and PostgreSQL agree that Africa/Casablanca is UTC+0 (since 2026-09-20). */
 export async function checkFinanceTz(pool: DbPool, checkNodeTz: () => boolean = nodeTzOk): Promise<boolean> {
   if (!checkNodeTz()) return false;
-  const rows = await inTransaction(pool, async (conn) => {
+  const rows = await inAiTransaction(pool, async (conn) => {
     await conn.query('SET LOCAL ROLE app_auth');
     return conn.query<{ ok: boolean }>('SELECT finance.tz_ok() AS ok');
   });
@@ -63,7 +63,7 @@ export async function runFinanceWorker(deps: FinanceWorkerDeps): Promise<Finance
   const limit = deps.limit ?? 50;
 
   for (const k of kinds) {
-    const due = await inTransaction(deps.pool, async (conn) => {
+    const due = await inAiTransaction(deps.pool, async (conn) => {
       await conn.query('SET LOCAL ROLE app_auth');
       return conn.query<{ company_id: string; period_key: string }>(
         'SELECT company_id::text AS company_id, period_key FROM finance.next_runs($1, $2, $3::int)',
@@ -73,7 +73,7 @@ export async function runFinanceWorker(deps: FinanceWorkerDeps): Promise<Finance
 
     for (const row of due) {
       summary.processed++;
-      const res = await inTransaction(deps.pool, async (conn) => {
+      const res = await inAiTransaction(deps.pool, async (conn) => {
         await conn.query('SET LOCAL ROLE app_auth');
         if (k === 'letter') {
           const out = await conn.query<{ r: { status?: string } }>('SELECT finance.run_letter($1::uuid) AS r', [row.company_id]);

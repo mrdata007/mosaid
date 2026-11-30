@@ -183,7 +183,7 @@ export function registerTextChatRoutes(app: FastifyInstance, deps: TextChatRoute
   const beginEntry = INTERNAL_REGISTRY.get('text_chat.begin');
   const companyEntry = deps.registry.get('me.company');
   if (!beginEntry || !companyEntry) throw new Error('text_chat ops missing');
-  const exec = { pool: deps.pool, sessions: deps.sessions, now: deps.now };
+  const exec = { pool: deps.pool, sessions: deps.sessions, now: deps.now, aiChannel: true };
   const origins = new Set(deps.webOrigins);
   const webBase = deps.webOrigins[0] ?? '';
   const perIp = { rateLimit: { max: deps.ipMax, timeWindow: 60_000 } };

@@ -53,6 +53,8 @@ export const meCompany = defineOp({
     isOwner: z.boolean(),
     /** 0175: the construction pack (Chantiers, Pointage, site stores, Marchés) is on. */
     constructionPack: z.boolean(),
+    /** Absent on servers that predate payroll. The company switch starts off. */
+    payrollEnabled: z.boolean().optional(),
     /** 0563: why official invoicing is blocked (legal verification waiting/missing, or unverified mention rules). */
     invoicingStatus: CompanyInvoicingStatus.optional(),
     /**
@@ -228,6 +230,13 @@ export const companySetLockConfirmedOrders = defineOp({
   output: Ok,
 });
 
+/** Owner-only company setting, available while payroll is off. */
+export const companySetPayrollEnabled = defineOp({
+  name: 'company.set_payroll_enabled',
+  input: z.strictObject({ on: z.boolean() }),
+  output: z.strictObject({ on: z.boolean() }),
+});
+
 /**
  * OWNER ONLY (the database refuses anyone else: forbidden_role), fresh PIN. The go-live switch
  * (0035): on starts legal invoice numbering; refused while a required invoice mention is not verified
@@ -375,6 +384,7 @@ export const CORE_OPS = [
   mePermissions,
   meCompany,
   companySetLockConfirmedOrders,
+  companySetPayrollEnabled,
   companySetInvoicingLive,
   companyAckInvoicingNotice,
   companySetInvoiceNumberFormat,
