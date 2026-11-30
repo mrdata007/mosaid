@@ -5,7 +5,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import type { Role } from '../../db/src/seed.js';
 import { createTestDb, type TestDb } from '../../db/src/testing.js';
-import { seedInvoicing, type InvoicingCo } from '../../db/test/fixtures/invoicing.js';
+import { approveInvoiceText, createInvoice, postInvoice, seedInvoicing, type InvoicingCo } from '../../db/test/fixtures/invoicing.js';
 import type { DbPool } from '../src/db.js';
 import type { Session, SessionResolver } from '../src/executor.js';
 import { buildServer } from '../src/server.js';
@@ -337,4 +337,30 @@ it('reads the original warning after a 503 on a committed MAD 24,000 bill withou
   } finally {
     await server.close();
   }
+});
+
+// 0911 (#153): the lots are part of the credit_notes.create event; a replay with other lots never re-writes them.
+it('credit_notes.create: identical replay -> same id; the same clientEventId with another lot -> 400 invalid_event, the lot untouched', async () => {
+  const c = await seedInvoicing(t, 'Lots 153');
+  const admin = <T extends Record<string, unknown>>(sql: string, p: unknown[]) => t.asAdmin((q) => q<T>(sql, p));
+  const oil = (await admin<{ id: string }>(
+    `INSERT INTO items (company_id, code, name, photo_path, base_unit_id, tracks_batches) VALUES ($1, 'HUILE', 'Huile', 'test/lot.jpg', $2, true) RETURNING id::text AS id`,
+    [c.co.companyId, c.cat.piece]))[0]!.id;
+  const lot = async (n: string) => (await admin<{ id: string }>(
+    `INSERT INTO batches (company_id, item_id, batch_number) VALUES ($1, $2, $3) RETURNING id::text AS id`, [c.co.companyId, oil, n]))[0]!.id;
+  const lotA = await lot('A');
+  const lotB = await lot('B');
+  await t.asUser(c.as('owner'), (q) => q(`SELECT app.post_stock_movement($1, $2, $3, 'receipt', 5, 5000, 'test', NULL)`, [oil, c.cat.warehouse, lotA]));
+  const sale = await createInvoice(t, c.as('office'), c.p.customer, [{ item_id: oil, qty: 2, unit_price_centimes: 6000, vat_rate_bp: 2000 }]);
+  await approveInvoiceText(t, c, sale);
+  await postInvoice(t, c.as('office'), sale, c.cat.warehouse);
+  const line = (await admin<{ id: string }>('SELECT id::text AS id FROM invoice_lines WHERE invoice_id = $1', [sale]))[0]!.id;
+  const body = (batchId: string) => ({ clientEventId: ev, invoiceId: sale, lines: [{ invoiceLineId: line, qty: 1, returnTo: 'stock', batchId }] });
+  const ev = randomUUID();
+  const a = await op('credit_notes.create', tok(c, 'ventes'), body(lotA));
+  expect(a.status).toBe(200);
+  expect((await op('credit_notes.create', tok(c, 'ventes'), body(lotA))).body.data!.id).toBe(a.body.data!.id);
+  expect(await op('credit_notes.create', tok(c, 'ventes'), body(lotB))).toMatchObject({ status: 400, body: { code: 'invalid_event' } });
+  expect(await admin<{ b: string }>('SELECT return_batch_id::text AS b FROM invoice_lines WHERE invoice_id = $1', [a.body.data!.id])).toEqual([{ b: lotA }]);
+  expect(await count(`SELECT count(*)::int AS n FROM invoices WHERE kind = 'credit_note' AND company_id = $1`, [c.co.companyId])).toBe(1);
 });
