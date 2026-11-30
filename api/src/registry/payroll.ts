@@ -136,7 +136,8 @@ export const PAYROLL_ENTRIES = [
   registerOp(payrollSettingsList, {
     guard: view,
     sql: `SELECT id::text, valid_from::text, monthly_hours::text, hours_per_day::text, absence_divisor_days, ir_rounding,
-                 amo_solidarity_only, cimr_employee_bp, cimr_employer_bp, work_accident_bp, salary_bank_account_id::text, updated_at
+                 amo_solidarity_only, cimr_employee_bp, cimr_employer_bp, work_accident_bp, salary_bank_account_id::text,
+                 cnss_hours_rounding, updated_at
             FROM app.payroll_settings_list()`,
     params: () => [],
     map: (rs) => rs.map((r) => ({
@@ -144,25 +145,27 @@ export const PAYROLL_ENTRIES = [
       absenceDivisorDays: intOrNull(r.absence_divisor_days), irRounding: strOrNull(r.ir_rounding) as never,
       amoSolidarityOnly: bool(r.amo_solidarity_only), cimrEmployeeBp: intOrNull(r.cimr_employee_bp),
       cimrEmployerBp: intOrNull(r.cimr_employer_bp), workAccidentBp: intOrNull(r.work_accident_bp),
-      salaryBankAccountId: strOrNull(r.salary_bank_account_id), updatedAt: iso(r.updated_at),
+      salaryBankAccountId: strOrNull(r.salary_bank_account_id), cnssHoursRounding: strOrNull(r.cnss_hours_rounding) as never,
+      updatedAt: iso(r.updated_at),
     })),
   }),
   registerOp(payrollSettingsSet, {
     guard: prepare,
-    sql: 'SELECT app.payroll_settings_set_once($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)::text AS id',
+    sql: 'SELECT app.payroll_settings_set_once($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)::text AS id',
     params: (i) => [i.clientEventId, i.validFrom, i.monthlyHours, i.hoursPerDay, i.absenceDivisorDays, i.irRounding,
-      i.amoSolidarityOnly, i.cimrEmployeeBp, i.cimrEmployerBp, i.workAccidentBp, i.salaryBankAccountId],
+      i.amoSolidarityOnly, i.cimrEmployeeBp, i.cimrEmployerBp, i.workAccidentBp, i.salaryBankAccountId, i.cnssHoursRounding ?? null],
     map: idOf,
   }),
   registerOp(payrollRubricsList, {
     guard: view,
-    sql: `SELECT id::text, code, label_fr, label_ar, kind, in_cnss_base, in_ir_base, in_seniority_base, ledger_key, system, active
+    sql: `SELECT id::text, code, label_fr, label_ar, kind, in_cnss_base, in_ir_base, in_seniority_base, in_overtime_base, ledger_key,
+                 system, active
             FROM app.pay_rubrics_list()`,
     params: () => [],
     map: (rs) => rs.map((r) => ({
       id: str(r.id), code: str(r.code), labelFr: str(r.label_fr), labelAr: str(r.label_ar), kind: str(r.kind) as never,
       inCnssBase: bool(r.in_cnss_base), inIrBase: bool(r.in_ir_base), inSeniorityBase: bool(r.in_seniority_base),
-      ledgerKey: strOrNull(r.ledger_key), system: bool(r.system), active: bool(r.active),
+      inOvertimeBase: bool(r.in_overtime_base), ledgerKey: strOrNull(r.ledger_key), system: bool(r.system), active: bool(r.active),
     })),
   }),
   registerOp(payrollEmployeeProfile, {
