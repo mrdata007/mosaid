@@ -159,6 +159,7 @@ export const PLAN_WRITE_OPS: readonly string[] = [
   'files.register_drive',
   'files.register_face',
   'files.register_inbox',
+  'files.register_rendered',
   'finance_agent.settings_save',
   'finance_alerts.decide',
   'finance_alerts.mute',

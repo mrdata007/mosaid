@@ -259,6 +259,9 @@ CREATE OR REPLACE FUNCTION app.finance_letter_mark_shared(p_letter_id uuid, p_ch
   END
   $$;
 
+-- NOTE: this 5-argument entry is THE gate for catalog / material / document uploads. The 7-argument
+-- app.register_file (0064) only checks membership for those kinds; its single caller (registry drive.ts)
+-- hardcodes kind 'drive' (drive.upload). Never call the 7-argument form with another kind.
 CREATE OR REPLACE FUNCTION app.register_file(p_id uuid, p_kind text, p_mime text, p_bytes integer, p_sha256 text)
   RETURNS uuid
   LANGUAGE plpgsql VOLATILE SECURITY DEFINER
@@ -290,3 +293,18 @@ REVOKE EXECUTE ON FUNCTION app.finance_letter_mark_shared(uuid,text,text) FROM P
 GRANT EXECUTE ON FUNCTION app.finance_letter_mark_shared(uuid,text,text) TO app_user;
 REVOKE EXECUTE ON FUNCTION app.register_file(uuid, text, text, integer, text) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION app.register_file(uuid, text, text, integer, text) TO app_user;
+
+-- The server-rendered PDF of a document the caller may read (POST /v1/documents/:kind/:id/pdf): any
+-- member, read-only included, but only kind 'document' / application/pdf.
+CREATE FUNCTION app.register_rendered_pdf(p_id uuid, p_bytes integer, p_sha256 text) RETURNS uuid
+  LANGUAGE plpgsql VOLATILE SECURITY DEFINER
+  SET search_path = app, public, pg_temp
+  AS $$
+  BEGIN
+    PERFORM app.require_member();
+    RETURN app.register_file(p_id, 'document', 'application/pdf', p_bytes, p_sha256, 'none', NULL);
+  END
+  $$;
+ALTER FUNCTION app.register_rendered_pdf(uuid, integer, text) OWNER TO app_owner;
+REVOKE EXECUTE ON FUNCTION app.register_rendered_pdf(uuid, integer, text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION app.register_rendered_pdf(uuid, integer, text) TO app_user;

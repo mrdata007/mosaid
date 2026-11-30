@@ -147,6 +147,15 @@ describe('#142 finance alert writes', () => {
   });
 });
 
+describe('#142 agent off: unmute and mark_shared', () => {
+  it('owner unmute and mark_shared are refused finance_agent_off while the agent is off; non-owner mark_shared is forbidden_role', async () => {
+    // the previous describe left the agent disabled
+    expect((await op('finance_alerts.unmute', 'owner', { clientEventId: randomUUID(), muteId: randomUUID() })).code).toBe('finance_agent_off');
+    expect((await op('finance_letters.mark_shared', 'owner', { letterId: randomUUID(), channel: 'copy' })).code).toBe('finance_agent_off');
+    expect((await op('finance_letters.mark_shared', 'finance', { letterId: randomUUID(), channel: 'copy' })).code).toBe('forbidden_role');
+  });
+});
+
 describe('#143 file uploads', () => {
   it('comptable_lecture cannot upload document, catalog or material (403 forbidden_role), no row is written', async () => {
     for (const kind of ['document', 'catalog', 'material']) {

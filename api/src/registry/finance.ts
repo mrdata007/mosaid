@@ -55,12 +55,12 @@ function withAlertSummary(raw: unknown): FinanceAlert {
   };
 }
 
-/** Builds all 15 public finance agent ops bound to the server's FINANCE_AGENT mode (off | test | on). */
 /** Every manage right of finance_rule_permissions (0706); the owner holds all. Mirrors app._finance_can_manage_any (0902). */
 const FINANCE_MANAGE_ANY = {
   anyOf: ['purchases.manage', 'sales.manage', 'expenses.confirm', 'cash.manage', 'stock.correct', 'payments.record', 'supplier_payments.record'],
 } as const;
 
+/** Builds all 15 public finance agent ops bound to the server's FINANCE_AGENT mode (off | test | on). */
 export function financeAgentEntries(mode: FinanceAgentMode): readonly RegistryEntry[] {
   return [
     registerOp(financeAgentStatus, {
