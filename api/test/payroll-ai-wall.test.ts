@@ -1,16 +1,20 @@
-import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import * as contract from '@erp/contract';
 import { seedCompany, type SeededCompany } from '../../db/src/seed.js';
 import { createTestDb, type TestDb } from '../../db/src/testing.js';
 import type { Db } from '../../db/src/db.js';
+import { loadNoticeTags } from '../../knowledge/src/notice-tags.js';
+import { NO_USAGE } from '../src/ai/client.js';
 import { singleConnectionPool, type DbPool } from '../src/db.js';
 import { runBatch, runOp, type ExecDeps } from '../src/executor.js';
 import { runFinanceWorker } from '../src/finance/worker.js';
 import { runInboxOnce } from '../src/inbox/worker.js';
 import { FakeDocReader } from '../src/inbox/reader.js';
+import { ModelDocReader } from '../src/inbox/model-reader.js';
 import { diskStore } from '../src/files/store.js';
 import { dbReaderStore } from '../src/notice-reader/store.js';
+import { runNoticeReader } from '../src/notice-reader/worker.js';
 import { runReadTool, type ToolDeps } from '../src/mcp/run.js';
 import { DRAFT_TOOL_OPS, MCP_INTERNAL_OPS, READ_TOOL_OPS, TOOL_OPS } from '../src/mcp/tools.js';
 import { registerOp, REGISTRY } from '../src/registry/index.js';
@@ -19,7 +23,6 @@ import { fakeSessions, poolFor } from './helpers.js';
 import { MCP } from './mcp-helpers.js';
 
 const prefixes = ['payroll.', 'payslips.', 'pay_runs.', 'salary_advances.'];
-const source = (file: string) => readFileSync(new URL('../src/' + file, import.meta.url), 'utf8');
 const privateOps = (names: readonly string[]) => names.filter((name) => prefixes.some((prefix) => name.startsWith(prefix)));
 
 it('pins the payroll namespaces and excludes them from every model-facing operation list', () => {
@@ -28,12 +31,6 @@ it('pins the payroll namespaces and excludes them from every model-facing operat
     expect(privateOps([...Object.keys(mapping), ...Object.values(mapping).flat()])).toEqual([]);
   }
   expect(privateOps([...MCP_INTERNAL_OPS, ...VOICE_TOOLS, ...VOICE_TOOLS.flatMap((tool) => [...READ_TOOL_OPS[tool]])])).toEqual([]);
-  // Text chat registers the same voiceToolSet. The workers use their own fixed SQL, outside the tool map.
-  for (const file of ['text-chat/routes.ts', 'ai/routes.ts', 'finance/worker.ts', 'inbox/worker.ts', 'notice-reader/store.ts']) {
-    const code = source(file);
-    for (const prefix of prefixes) expect(code, file).not.toContain(prefix);
-    expect(code, file).not.toMatch(/\b(?:public\.(?:pay_runs|payslips|salary_advances)|app\._?payroll_)\w*/);
-  }
 });
 
 const schema = contract.z.strictObject({});
@@ -118,6 +115,30 @@ describe('AI database transactions and the company payroll switch', () => {
       });
     expect(result.structuredContent).toEqual({ marked: true });
     expect(await runOp(exec, channel, 'owner', {})).toBe(false);
+  });
+
+  it('inherits the marker inside inbox and notice callbacks while a concurrent personal read stays unmarked', async () => {
+    // Neither injected callback opts in. Both use the same one-connection pool as the personal read.
+    const read = () => runOp({ ...exec, aiChannel: false }, channel, 'owner', {});
+    const inbox = new ModelDocReader({
+      async complete(req) {
+        expect(await read()).toBe(true);
+        return { model: req.model, stopReason: 'end_turn', usage: NO_USAGE, text: '{"doc_type":"other"}' };
+      },
+    });
+    const [receipt, notice, personal] = await Promise.all([
+      inbox.read([{ mime: 'image/png', bytes: Buffer.from('synthetic page'), sha256: '1'.repeat(64) }]),
+      runNoticeReader({
+        store: { ...dbReaderStore(t.db), tzOk: async () => (await read()) === true, claim: async () => [] },
+        tags: loadNoticeTags(fileURLToPath(new URL('../../knowledge/', import.meta.url))),
+        client: null, dryRun: true, limit: 1, nodeTz: () => true, log() {}, alert() {},
+      }),
+      read(),
+    ]);
+    expect(receipt.reading.class).toBe('other');
+    expect(notice.started).toBe(true);
+    expect(personal).toBe(false);
+    expect(await read()).toBe(false);
   });
 
   it('checks the switch before each payroll operation, including reads inside another batch', async () => {

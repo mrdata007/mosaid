@@ -6,6 +6,7 @@
 // the user turn the PDFs, this company's part and the instruction. No tool, no web access, no
 // fallback to another model (a model the database has no price for could not be counted).
 import Anthropic from '@anthropic-ai/sdk';
+import { aiChannel } from './channel.js';
 import { MODEL_DOCUMENT_MIMES, ModelCallError, NO_USAGE, type ModelAnswer, type ModelClient, type ModelRequest } from './client.js';
 
 /** The part of the SDK client used here (tests pass a fake). */
@@ -41,7 +42,7 @@ export function buildRequest(req: ModelRequest): Anthropic.MessageStreamParams {
 
 export function anthropicModelClient(api: MessagesApi): ModelClient {
   return {
-    async complete(req: ModelRequest, signal: AbortSignal): Promise<ModelAnswer> {
+    complete: aiChannel(async (req: ModelRequest, signal: AbortSignal): Promise<ModelAnswer> => {
       // Only the document types the interface allows (a caller outside TypeScript's checks): refused
       // before any call, so nothing is billed.
       if (req.documents.some((d) => !MODEL_DOCUMENT_MIMES.includes(d.mime))) throw new ModelCallError('model_error', NO_USAGE);
@@ -86,7 +87,7 @@ export function anthropicModelClient(api: MessagesApi): ModelClient {
           cacheReadTokens: u.cache_read_input_tokens ?? 0,
         },
       };
-    },
+    }),
   };
 }
 

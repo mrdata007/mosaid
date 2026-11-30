@@ -14,6 +14,8 @@
 // by id); `usageMetadata` arrives once per generation step and each one is billed (the prompt is read
 // again at every step), so the bridge SUMS them.
 
+import { aiChannel } from '../ai/channel.js';
+
 export const LIVE_URL = 'wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent';
 export const LIVE_MODEL = 'gemini-3.8-live';
 
@@ -147,7 +149,7 @@ async function textOf(data: unknown): Promise<string | null> {
 
 export function liveClient(factory: WsFactory, apiKey: string, setupTimeoutMs = 10_000): LiveClient {
   return {
-    open(setup, h, signal) {
+    open: aiChannel((setup, h, signal) => {
       return new Promise<LiveSession>((resolve, reject) => {
         let ready = false;
         let closed = false;
@@ -185,7 +187,7 @@ export function liveClient(factory: WsFactory, apiKey: string, setupTimeoutMs = 
         // One queue, in arrival order (security review 2026-11-21): a Blob message is read asynchronously,
         // so handling each on its own promise could play audio chunks out of order.
         let queue: Promise<void> = Promise.resolve();
-        ws.onmessage = (ev) => {
+        ws.onmessage = aiChannel((ev) => {
           queue = queue.then(() => textOf(ev.data)).catch(() => null).then((raw) => {
             if (raw === null || closed) return;
             let m: Record<string, any>;
@@ -218,9 +220,9 @@ export function liveClient(factory: WsFactory, apiKey: string, setupTimeoutMs = 
             }
             if (m.goAway) closeOnce('upstream_goaway');
           }).catch(() => {}); // a throwing handler must not stop the queue
-        };
+        });
       });
-    },
+    }),
   };
 }
 

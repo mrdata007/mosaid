@@ -4,6 +4,7 @@
 // Fixed host: no environment variable can redirect the key. The key goes ONLY in x-goog-api-key,
 // never in a URL, log or error. No retry (a retry could bill twice).
 import type { FunctionDeclaration } from '../voice-chat/live.js';
+import { aiChannel } from '../ai/channel.js';
 import type { TextLanguage } from './prompt.js';
 
 export const GEMINI_GENERATE_BASE = 'https://generativelanguage.googleapis.com/v1beta/models/';
@@ -86,7 +87,7 @@ interface GenerateContentResponse {
 
 export function geminiTextChatClient(fetchFn: TextChatFetch, apiKey: string): TextChatModelClient {
   return {
-    async complete(req: TextChatModelRequest, signal: AbortSignal): Promise<TextChatModelAnswer> {
+    complete: aiChannel(async (req: TextChatModelRequest, signal: AbortSignal): Promise<TextChatModelAnswer> => {
       const model = req.model.replace(/[^a-zA-Z0-9._-]/g, '');
       const url = `${GEMINI_GENERATE_BASE}${model}:generateContent`;
       const body = {
@@ -131,7 +132,7 @@ export function geminiTextChatClient(fetchFn: TextChatFetch, apiKey: string): Te
         outputTokens: n(data.usageMetadata?.candidatesTokenCount) + n(data.usageMetadata?.thoughtsTokenCount),
       };
       return { text: texts.join('\n').trim(), toolCalls, usage };
-    },
+    }),
   };
 }
 

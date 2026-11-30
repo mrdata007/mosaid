@@ -9,6 +9,7 @@
 //
 // Logs: ids, codes, seconds and token counts only. Never audio, text, tool answers or the key.
 import { addUsage, NO_LIVE_USAGE, type LiveClient, type LiveSession, type LiveSetup, type LiveToolCall, type LiveUsage } from './live.js';
+import { aiChannel } from '../ai/channel.js';
 
 export interface BrowserLink {
   sendAudio(pcm24k: Buffer): void;
@@ -119,7 +120,7 @@ export class VoiceBridge {
       this.session = await this.deps.live.open(this.deps.setup, {
         onAudio: (pcm) => this.fromGoogleAudio(pcm),
         onInterrupted: () => this.browser.sendJson({ type: 'interrupted' }),
-        onToolCalls: (calls) => void this.tools(calls),
+        onToolCalls: aiChannel((calls) => void this.tools(calls)),
         onToolCancel: (ids) => ids.forEach((id) => this.cancelled.add(id)),
         onUsage: (u) => {
           this.usage = addUsage(this.usage, u);
@@ -129,7 +130,7 @@ export class VoiceBridge {
           this.lastActivity = this.now();
           this.browser.sendJson({ type: 'turn_complete' });
         },
-        onClosed: (reason) => void this.end(reason),
+        onClosed: aiChannel((reason) => void this.end(reason)),
       }, this.abort.signal);
     } catch {
       await this.end('setup_failed');

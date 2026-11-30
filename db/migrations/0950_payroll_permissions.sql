@@ -11,8 +11,8 @@ INSERT INTO public.permissions (code, requires, shop_safe, connector_safe) VALUE
   ('payroll.pay',     '{payroll.view}', false, false),
   ('payroll.declare', '{payroll.view}', false, false);
 
--- app.create_template_roles (0771) copies these rows only when it creates a role.
--- The owner holds every catalogue code by role flag, including for existing companies.
+-- app.create_template_roles (0771) applies these defaults when it creates a new rh role.
+-- In existing companies only owners receive payroll rights. They grant rights to their existing rh role manually.
 INSERT INTO public.template_role_permissions (template_key, permission_code) VALUES
   ('rh', 'payroll.view'), ('rh', 'payroll.prepare'), ('rh', 'payroll.declare'), ('rh', 'payroll.pay');
 

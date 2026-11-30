@@ -13,6 +13,7 @@
 // it, and every step of a batch passes the same per-op checks (checkCaller, plan / pack gates) as a
 // single runOp would. Do not copy any of it.
 import type { DbConn, DbPool } from './db.js';
+import { isAiChannel } from './ai/channel.js';
 import {
   CHECK_BY_ID_OPS,
   CONSTRUCTION_PACK_CHECK_SUBJECTS,
@@ -133,7 +134,7 @@ export async function inTransaction<T>(
     await conn.query('BEGIN');
     try {
       if (!opts.keepStatementTimeout) await conn.query(`SET LOCAL statement_timeout = '15s'`);
-      if (opts.aiChannel) await conn.query("SET LOCAL app.ai_channel = '1'");
+      if (opts.aiChannel || isAiChannel()) await conn.query("SET LOCAL app.ai_channel = '1'");
       const out = await fn(conn);
       await conn.query(opts.commit === false ? 'ROLLBACK' : 'COMMIT');
       return out;
@@ -345,6 +346,7 @@ export async function enterAsCaller(
   // Sliding PIN window: still under the resolver's role (app_auth); rolled back with a failed op.
   // Accepted (PIN review 2026-11-21): a step-up op that SUCCEEDS renews the window even when it changed
   // nothing (a replay of the same clientEventId, a value set to what it already was).
+  // Payroll checks the PIN after its privacy wall, so renewal here requires a still-fresh business PIN.
   if (op.stepUp && !ACCOUNT_STEP_UP_OPS.has(op.name) && session.renewStepUp && stepUpFresh(session, now)) await session.renewStepUp(conn);
   await setUserContext(conn, session);
   if (payroll) {

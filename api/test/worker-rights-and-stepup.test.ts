@@ -11,7 +11,7 @@
 //   - tasks.list/get shows only the worker's own assigned task; shopfloor.board, usages.propose and shop
 //     employees.faces still work.
 import { randomUUID } from 'node:crypto';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import {
   seedCatalog,
   seedCompany,
@@ -131,6 +131,28 @@ describe('X1-005 Part A: stale PIN -> 401 pin_required on the rare, high-stakes 
       expect(r).toEqual({ status: 401, body: { code: 'pin_required' } });
     });
   }
+
+  it('discount_limits.set refuses an expired business PIN without attempting to renew it', async () => {
+    const token = 'discount-limit-owner';
+    const renewStepUp = vi.fn(async () => undefined);
+    const ctx = {
+      userId: A.userIds.owner,
+      companyId: A.companyId,
+      deviceId: A.deviceId,
+      isShop: false,
+      stepUpRenewedAt: new Date(Date.now() - 61 * 60_000),
+      renewStepUp,
+    };
+    const payload = { roleId: A.roleIds.rep, userId: null, maxDiscountBp: 500 };
+
+    contexts.set(token, { ctx, fresh: false });
+    expect(await call('discount_limits.set', token, payload)).toEqual({ status: 401, body: { code: 'pin_required' } });
+    expect(renewStepUp).not.toHaveBeenCalled();
+
+    contexts.set(token, { ctx, fresh: true });
+    expect((await call('discount_limits.set', token, payload)).status).toBe(200);
+    expect(renewStepUp).toHaveBeenCalledTimes(1);
+  });
 
   // Ali 2026-11-21: routine ops never ask the PIN (their permission and the audit trail protect them).
   const routine: [string, () => object][] = [

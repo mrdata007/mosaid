@@ -2,6 +2,7 @@
 import { loadConfig, type Config } from './config.js';
 import { pgPool } from './db.js';
 import { realModelClient } from './ai/anthropic.js';
+import { aiChannel } from './ai/channel.js';
 import { realGeminiClient } from './ai/gemini.js';
 import { checkMasterKey } from './files/keycheck.js';
 import { assertPasswordHashingWorks } from './auth/password.js';
@@ -92,7 +93,7 @@ console.log(`inbox_reader: ${inboxReader ? config.inboxReader : 'off'}`);
 // flag is the reader actually running ('claude' without a key runs no reader -> 'off').
 void reportServerFlagsSafely(db, serverFlagsOf({ recovery: config.recovery, aiClient, inboxReader: inboxReader ? config.inboxReader : 'off' }), (m) => app.log.warn(m));
 const stopInbox = inboxReader
-  ? startInboxWorker(
+  ? aiChannel(startInboxWorker)(
       { pool: db, files: diskStore(config.filesDir), masterKey: config.filesMasterKey ?? null, reader: inboxReader, log: app.log },
       config.inboxPollMs ?? 5000,
     )
