@@ -16,7 +16,16 @@
 -- double count seen from the invoice (a second payment on an invoice freed by a release made it "paid twice" on
 -- earlier days). Unchanged: an allocation that never followed a release (still dated back as before); a release
 -- without released_on (pre-CGI manual release, "allocated by mistake": absent from every day, as before);
--- bounces / cancellations (the payment status that day already rules); today's figures (released_on <= today).
+-- today's figures (released_on <= today). Bounce / cancel releases (released_on = bounce day) hold later
+-- allocations on the same document the same way.
+--
+-- Accepted limits (lead decision, review of PR #187), never a double count:
+--   * Over-hold: a held allocation waits for the release day even when the payment had other free money that day
+--     (payment 100, 30 on A released in March, 40 on B dated February allocated in April -> end of February shows B
+--     open and 70 unallocated instead of 40 on B and 30 unallocated). Net open - unallocated is unchanged and
+--     unallocated is never negative; only the split between "open" and "on account" differs on those days.
+--   * Chains across payments and documents (A released, re-allocated, released again, ...) are checked one level
+--     deep, so an allocation may be held to a later release day than strictly needed.
 --
 -- Restated verbatim from 0328_locked_payment_settlement.sql (the highest definition of both; their helpers are
 -- not redefined later); the ONLY change is the `rel` and `held` CTEs and one `a.id NOT IN held` per function,

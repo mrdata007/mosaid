@@ -89,6 +89,19 @@ async function release(c: InvoicingCo, dir: Dir, allocation: string): Promise<st
   return row!.d!;
 }
 
+/** Stand-in for a release made `days` ago (a manual release day is otherwise always the real day). */
+async function backdateRelease(allocation: string, days: number): Promise<void> {
+  await db.asAdmin(async (q) => {
+    await q('ALTER TABLE public.payment_allocations DISABLE TRIGGER USER');
+    await q(
+      `UPDATE public.payment_allocations SET released_at = released_at - make_interval(days => $2::int), released_on = released_on - $2::int
+        WHERE id = $1`,
+      [allocation, days],
+    );
+    await q('ALTER TABLE public.payment_allocations ENABLE TRIGGER USER');
+  });
+}
+
 const allocationOf = async (payment: string) =>
   (await admin<{ id: string }>('SELECT id FROM payment_allocations WHERE payment_id = $1 AND released_at IS NULL', [payment]))[0]!.id;
 
@@ -237,15 +250,7 @@ describe('#127: historical aging counts a released and re-allocated payment once
     const p = await pay(c, 'in', 50_000, day(-25), [{ document_id: a, amount_centimes: 50_000 }]);
     const first = await allocationOf(p);
     await release(c, 'in', first);
-    // Stand-in for a release made 5 days ago (the release day is otherwise always the real day).
-    await db.asAdmin(async (q) => {
-      await q('ALTER TABLE public.payment_allocations DISABLE TRIGGER USER');
-      await q(
-        `UPDATE public.payment_allocations SET released_at = released_at - interval '5 days', released_on = released_on - 5 WHERE id = $1`,
-        [first],
-      );
-      await q('ALTER TABLE public.payment_allocations ENABLE TRIGGER USER');
-    });
+    await backdateRelease(first, 5);
     await allocate(c, 'in', p, b, 40_000);
 
     expect(await aging(c, 'in', day(-6))).toMatchObject({ total: 130_000, unallocated: 0 });
@@ -263,5 +268,60 @@ describe('#127: historical aging counts a released and re-allocated payment once
     expect(await aging(c, 'in', day(-35))).toMatchObject({ total: 0, unallocated: 50_000 });
     expect(await aging(c, 'in', day(-30))).toMatchObject({ total: 70_000, unallocated: 0 });
     expect(await aging(c, 'in', day(-20))).toMatchObject({ total: 70_000, unallocated: 0 });
+  });
+
+  it('bounce: a second payment dated before the bounce day, allocated to the invoice after it, settles it from the bounce day', async () => {
+    const c = await company();
+    const a = await invoice(c, 50_000, day(-40)); // 60 000
+    const [chq] = await owner<{ id: string }>(
+      c,
+      "SELECT app.record_customer_payment_once($1, $2, 'cheque', 60000, $3, $4::jsonb, NULL, $5::jsonb) AS id",
+      [
+        randomUUID(),
+        c.p.customer,
+        day(-35),
+        JSON.stringify({ number: 'CH-127', bank_name: 'Banque Test' }),
+        JSON.stringify([{ document_id: a, amount_centimes: 60_000 }]),
+      ],
+    );
+    await owner(c, "SELECT app.set_payment_status_once($1, $2, 'in', 'cleared', $3)", [randomUUID(), chq!.id, day(-33)]);
+    const second = await pay(c, 'in', 60_000, day(-20));
+    await owner(c, "SELECT app.set_payment_status_once($1, $2, 'in', 'bounced', $3)", [randomUUID(), chq!.id, day(-10)]);
+    expect(await admin<{ d: string }>('SELECT released_on::text AS d FROM payment_allocations WHERE payment_id = $1', [chq!.id])).toEqual([
+      { d: day(-10) },
+    ]);
+    await allocate(c, 'in', second, a, 60_000);
+
+    // Before the bounce day: A settled by the cheque, the second payment on account, no "paid twice" credit.
+    expect(await open(c, 'in', [a], day(-15))).toEqual([0]);
+    expect(await aging(c, 'in', day(-15))).toMatchObject({ total: 0, unallocated: 60_000, credit: 0 });
+    // From the bounce day: the cheque is out, A settled by the second payment.
+    expect(await aging(c, 'in', day(-10))).toMatchObject({ total: 0, unallocated: 0, credit: 0 });
+    expect(await aging(c, 'in', today)).toMatchObject({ total: 0, unallocated: 0, credit: 0 });
+    for (const d of [day(-30), day(-15), day(-10), today]) await reconciles(c, 'in', [a], d);
+  });
+
+  it('over-hold (known behaviour): a held allocation waits for the release day even when the payment had free money', async () => {
+    const c = await company();
+    const a = await invoice(c, 100_000, day(-60)); // 120 000
+    const b = await invoice(c, 50_000, day(-55)); // 60 000 ("February")
+    const p = await pay(c, 'in', 100_000, day(-58));
+    const first = await allocate(c, 'in', p, a, 30_000);
+    await release(c, 'in', first);
+    await backdateRelease(first, 30); // released "in March"
+    await allocate(c, 'in', p, b, 40_000); // allocated "in April"
+
+    // Documented limit: net open - unallocated unchanged, never negative. End of "February" shows B fully open and
+    // 70 000 on account (ideal split: 40 000 on B, 30 000 on account; same net 80 000 = 180 000 - 100 000).
+    const feb = await aging(c, 'in', day(-45));
+    expect(await open(c, 'in', [a, b], day(-45))).toEqual([90_000, 60_000]);
+    expect(feb).toMatchObject({ total: 150_000, unallocated: 70_000, credit: 0 });
+    expect(feb.total - feb.unallocated).toBe(180_000 - 100_000);
+    // From the release day the 40 000 counts on B.
+    const now = await aging(c, 'in', today);
+    expect(await open(c, 'in', [a, b], day(-30))).toEqual([120_000, 20_000]);
+    expect(now).toMatchObject({ total: 140_000, unallocated: 60_000, credit: 0 });
+    expect(now.total - now.unallocated).toBe(180_000 - 100_000);
+    for (const d of [day(-45), day(-30), today]) await reconciles(c, 'in', [a, b], d);
   });
 });
