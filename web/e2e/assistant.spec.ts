@@ -5,7 +5,7 @@
 //     behind stays visible and clickable
 //   - States captured (FR + AR phone, FR desktop): closed button, empty state, a question + answer with an
 //     amount and a link chip, a file card, voice active in the composer (fake mic + socket)
-//   - Each question carries the page (route ids + title), never page text
+//   - Each question carries the page (route ids of a known screen), never a title or page text
 //   - RTL placement (bottom-left in Arabic, bottom-right in French)
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
@@ -281,9 +281,9 @@ test('375 px phone: closed logo clear of the form bar; small floating window ove
   await expect(page).toHaveScreenshot('assistant-empty-phone-fr.png');
 
   await walkStates(page, panel, 'phone-fr', FR);
-  // The question carried the page (route ids + title), nothing else from the screen.
+  // The question carried the page (route ids only), nothing else from the screen.
   const sent = messageBodies(seen)[0]!;
-  expect(sent.page).toEqual({ app: 'ventes', action: 'devis', title: 'Devis' });
+  expect(sent.page).toEqual({ app: 'ventes', action: 'devis' });
   expect(Object.keys(sent).sort()).toEqual(['conversationId', 'history', 'language', 'message', 'page']);
 
   // Baseline: the conversation (answer + file card + voice line), composer back to text.

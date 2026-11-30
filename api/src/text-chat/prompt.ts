@@ -1,5 +1,6 @@
 // System prompt for Mosaid IA text chat: reuses the voice assistant's safety, figures and read-only
 // rules (api/src/voice-chat/prompt.ts), adapted for written answers with in-app screen links.
+import { isTextChatPage, TEXT_CHAT_PAGES } from '@erp/contract';
 import { GET_TYPES, KINDS, LIST_TYPES } from '../mcp/tools-read.js';
 import { casablancaDate } from '../voice-chat/prompt.js';
 
@@ -12,7 +13,7 @@ export interface TextPromptInput {
   language: TextLanguage;
   /** Now; the prompt carries today's date in Casablanca. */
   now: Date;
-  /** The screen the user is looking at (route ids + title, validated by TextChatPage). Untrusted context. */
+  /** The screen the user is looking at (route ids, validated by TextChatPage). Untrusted context. */
   page?: TextPromptPage | undefined;
 }
 
@@ -20,6 +21,7 @@ export interface TextPromptPage {
   app: string;
   action: string;
   recordId?: string | undefined;
+  /** Sent by the browser and IGNORED here: the server names the screen itself (TEXT_CHAT_PAGES). */
   title?: string | undefined;
 }
 
@@ -38,23 +40,18 @@ export const PAGE_RECORD_TYPES: ReadonlyMap<string, (typeof GET_TYPES)[number]> 
   return m;
 })();
 
-const SAFE_SEGMENT = /^[a-z][a-z0-9-]{0,39}$/;
 const SAFE_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-function pageTitle(raw: string | undefined, fallback: string): string {
-  const t = (raw ?? '').replace(/[^\p{L}\p{M}\p{N} '’.,()/&-]+/gu, ' ').replace(/\s+/g, ' ').trim().slice(0, 80);
-  return t === '' ? fallback : t;
-}
-
 /**
- * One line telling the model which screen "ce / cette / ceci" means. Only route ids and the screen title
- * (re-checked here even though the route validated them); the record is read with the caller's own rights
- * through `consulter`, never sent by the browser. Null when there is no usable page.
+ * One line telling the model which screen "ce / cette / ceci" means. Only a KNOWN screen (TEXT_CHAT_PAGES,
+ * re-checked here even though the route validated it), named by the server in the interface language: the
+ * client's free text never reaches the prompt. The record is read with the caller's own rights through
+ * `consulter`, never sent by the browser. Null when there is no known page.
  */
-export function pagePromptLine(page: TextPromptPage | undefined): string | null {
-  if (!page || !SAFE_SEGMENT.test(page.app) || !SAFE_SEGMENT.test(page.action)) return null;
+export function pagePromptLine(page: TextPromptPage | undefined, language: TextLanguage = 'fr'): string | null {
+  if (!page || !isTextChatPage(page.app, page.action)) return null;
   const where = `${page.app}/${page.action}`;
-  const title = pageTitle(page.title, where);
+  const title = TEXT_CHAT_PAGES[where]![language];
   const id = page.recordId && SAFE_UUID.test(page.recordId) ? page.recordId.toLowerCase() : null;
   const type = PAGE_RECORD_TYPES.get(where);
   const head = `L'utilisateur regarde l'écran « ${title} » (${where})${id ? `, fiche ${id}` : ''}. « Ce », « cette », « ceci » et « cette page » désignent cet écran${id ? ' ou cette fiche' : ''}.`;
@@ -88,9 +85,9 @@ const SCREEN_LINKS = [
 export function textSystemPrompt(i: TextPromptInput): string {
   const langLine =
     i.language === 'ar'
-      ? "La langue de l'interface est l'arabe. Réponds dans la langue du message de l'utilisateur (arabe, darija marocaine ou français) ; en cas de doute, réponds en arabe."
+      ? "La langue de l'interface est l'arabe. Réponds dans la langue du message de l'utilisateur (arabe, darija marocaine ou français) ; en cas de doute, réponds en arabe. En arabe, pas de point après un montant (le montant termine la phrase sans point)."
       : "La langue de l'interface est le français. Réponds dans la langue du message de l'utilisateur (français, arabe ou darija marocaine) ; en cas de doute, réponds en français.";
-  const line = pagePromptLine(i.page);
+  const line = pagePromptLine(i.page, i.language);
   return [
     `Tu es Mosaid IA, l'assistant écrit en lecture seule de Mosaid pour la société « ${oneLine(i.company)} ». Nous sommes le ${casablancaDate(i.now)} (heure de Casablanca).`,
     'Réponses courtes, claires et simples (quelques lignes au plus), pensées pour être lues sur téléphone.',

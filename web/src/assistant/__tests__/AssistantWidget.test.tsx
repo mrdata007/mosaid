@@ -543,7 +543,7 @@ describe('Claude-style window: small non-modal window, suggestions, composer, pa
     expect(second.history).toEqual([]);
   });
 
-  it('sends the current page (route ids + title + record id) with each question, never page text', async () => {
+  it('sends the current page (route ids + record id, no title) with each question, never page text', async () => {
     const user = userEvent.setup();
     const recordId = '00000000-0000-4000-8000-0000000000ab';
     const { transport } = renderInShell({ routes: ANSWER, path: `/a/ventes/devis/${recordId}` });
@@ -553,7 +553,7 @@ describe('Claude-style window: small non-modal window, suggestions, composer, pa
     await waitFor(() => expect(textCalls(transport)).toHaveLength(1));
     const body = textCalls(transport)[0]!.input as Record<string, unknown>;
     expect(Object.keys(body).sort()).toEqual(['conversationId', 'history', 'language', 'message', 'page']);
-    expect(body.page).toEqual({ app: 'ventes', action: 'devis', recordId, title: 'Devis' });
+    expect(body.page).toEqual({ app: 'ventes', action: 'devis', recordId });
     // Nothing from the screen itself goes out.
     expect(JSON.stringify(body)).not.toContain('Record Page');
   });

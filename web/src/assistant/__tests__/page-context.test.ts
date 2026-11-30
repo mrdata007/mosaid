@@ -1,36 +1,35 @@
-// The page context sent with text-chat questions: route ids + registry title only.
+// The page context sent with text-chat questions: route ids of a known screen only (no title, no text).
+import { TEXT_CHAT_PAGES } from '@erp/contract';
 import { describe, expect, it } from 'vitest';
-import { APPS } from '../../apps/registry';
-import { pageContext, safeTitle } from '../page-context';
+import { APPS, findAction } from '../../apps/registry';
+import { pageContext } from '../page-context';
 
-const titles: Record<string, string> = { 'ventes:menu.devis': 'Devis' };
-const tr = (k: string) => titles[k];
 const REC = '00000000-0000-4000-8000-0000000000AB';
 
 describe('pageContext', () => {
-  it('reads app / action / record uuid from /a/<app>/<action>/<id> and the title from the registry', () => {
-    expect(pageContext('/a/ventes/devis', APPS, tr)).toEqual({ app: 'ventes', action: 'devis', title: 'Devis' });
-    expect(pageContext(`/a/ventes/devis/${REC}`, APPS, tr)).toEqual({ app: 'ventes', action: 'devis', recordId: REC.toLowerCase(), title: 'Devis' });
+  it('reads app / action / record uuid from /a/<app>/<action>/<id> of a known screen', () => {
+    expect(pageContext('/a/ventes/devis')).toEqual({ app: 'ventes', action: 'devis' });
+    expect(pageContext(`/a/ventes/devis/${REC}`)).toEqual({ app: 'ventes', action: 'devis', recordId: REC.toLowerCase() });
+    expect(pageContext('/a/comptabilite/factures?filtre=1')).toEqual({ app: 'comptabilite', action: 'factures' });
   });
 
-  it('leaves out a record segment that is not a uuid and a title that is unknown', () => {
-    expect(pageContext('/a/ventes/devis/nouveau', APPS, tr)).toEqual({ app: 'ventes', action: 'devis', title: 'Devis' });
-    expect(pageContext('/a/inconnu/ecran', APPS, tr)).toEqual({ app: 'inconnu', action: 'ecran' });
+  it('leaves out a record segment that is not a uuid', () => {
+    expect(pageContext('/a/ventes/devis/nouveau')).toEqual({ app: 'ventes', action: 'devis' });
   });
 
-  it('gives nothing outside app pages or for odd segments', () => {
-    expect(pageContext('/', APPS, tr)).toBeUndefined();
-    expect(pageContext('/a/ventes', APPS, tr)).toBeUndefined();
-    expect(pageContext('/a/Ventes/devis', APPS, tr)).toBeUndefined();
-    expect(pageContext('/login', APPS, tr)).toBeUndefined();
+  it('gives nothing outside the known screens', () => {
+    expect(pageContext('/')).toBeUndefined();
+    expect(pageContext('/a/ventes')).toBeUndefined();
+    expect(pageContext('/a/Ventes/devis')).toBeUndefined();
+    expect(pageContext('/a/parametres/societe')).toBeUndefined();
+    expect(pageContext('/a/inconnu/ecran')).toBeUndefined();
+    expect(pageContext('/login')).toBeUndefined();
   });
 
-  it('safeTitle keeps plain words (FR / AR) and drops markup, new lines and over-long text', () => {
-    expect(safeTitle('Factures fournisseurs')).toBe('Factures fournisseurs');
-    expect(safeTitle('الفواتير')).toBe('الفواتير');
-    expect(safeTitle('Devis\n<b>x</b>')).toBe('Devis b x /b');
-    expect(safeTitle('x'.repeat(200))).toHaveLength(80);
-    expect(safeTitle('<>')).toBeUndefined();
-    expect(safeTitle(undefined)).toBeUndefined();
+  it('every known screen of the contract is a real app / action of the registry', () => {
+    for (const where of Object.keys(TEXT_CHAT_PAGES)) {
+      const [app, action] = where.split('/') as [string, string];
+      expect(findAction(APPS, app, action, true), where).not.toBeNull();
+    }
   });
 });

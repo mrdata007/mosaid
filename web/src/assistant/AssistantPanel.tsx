@@ -29,10 +29,10 @@ import { useApiClient } from '../api/query';
 import { pageKey, sendItem, UploadEvent } from '../apps/inbox/events';
 import { fileProblem, linkedPath, UPLOAD_ACCEPT } from '../apps/inbox/logic';
 import { useSession } from '../auth/session';
-import { currentLanguage, i18n } from '../i18n';
+import { currentLanguage } from '../i18n';
 import { formatMoney } from '../i18n/format';
 import { Mascot, type MascotState } from '../mosaid/Mascot';
-import { usePermissions, useShellConfig } from '../shell/context';
+import { usePermissions } from '../shell/context';
 import { ArrowRightIcon, CloseIcon } from '../views/icons';
 import { NoticeDialog } from '../voice-chat/NoticeDialog';
 import { useOptionalVoiceChatContext } from '../voice-chat/context';
@@ -59,11 +59,16 @@ const VOICE_MASCOT: Record<Phase, MascotState> = {
   ending: 'idle',
 };
 
-const AMOUNT_RE = /(\d[\d\s  ]*(?:[.,]\d+)?\s*(?:DH|درهم))/gi;
+const AMOUNT_RE = /(\d[\d\s\u00a0\u202f]*(?:[.,]\d+)?\s*(?:DH|درهم))/gi;
+/**
+ * Arabic: an amount that ends a sentence also takes the sentence's period, which is then dropped. In a
+ * right-to-left line that period would otherwise sit against the figures (".24 500,00 DH").
+ */
+const AMOUNT_RE_AR = /(\d[\d\s\u00a0\u202f]*(?:[.,]\d+)?\s*(?:DH|درهم))\.?(?=\s|$)/gi;
 
 /** Isolates dirham amounts in <bdi dir="ltr"> so RTL Arabic lines never scramble figures. */
-function FormattedText({ text }: { text: string }): ReactNode {
-  const parts = text.split(AMOUNT_RE);
+export function FormattedText({ text, rtl = false }: { text: string; rtl?: boolean }): ReactNode {
+  const parts = text.split(rtl ? AMOUNT_RE_AR : AMOUNT_RE);
   if (parts.length === 1) return text;
   return parts.map((part, idx) =>
     idx % 2 === 1 ? (
@@ -351,11 +356,6 @@ function enterSends(): boolean {
   return !window.matchMedia('(pointer: coarse)').matches;
 }
 
-/** The registry title key in the user's language, or undefined when the catalogue does not have it. */
-function translateKey(key: string): string | undefined {
-  return i18n.exists(key) ? (i18n.t as (k: string) => string)(key) : undefined;
-}
-
 /** Keeps the window above the phone's on-screen keyboard (visualViewport), so the composer stays visible. */
 function useKeyboardInset(): number {
   const [inset, setInset] = useState(0);
@@ -397,7 +397,6 @@ export default function AssistantPanel({
   const client = useApiClient();
   const queryClient = useQueryClient();
   const granted = usePermissions();
-  const { apps } = useShellConfig();
   const location = useLocation();
   const voice = useOptionalVoiceChatContext();
   const keyboard = useKeyboardInset();
@@ -533,8 +532,8 @@ export default function AssistantPanel({
         .slice(-TEXT_CHAT_MAX_HISTORY)
         // the server accepts at most 2000 characters per history item; a long reply must not block the next turn
         .map((m) => ({ role: m.role, text: m.text.slice(0, 2000) }));
-      // The screen the user is on: route ids + title only (never page text or field values).
-      const page = pageContext(location.pathname, apps, translateKey);
+      // The screen the user is on: route ids of a known screen only (never a title, page text or field values).
+      const page = pageContext(location.pathname);
       const answer = await request(
         () =>
           session.transport.post('/v1/text-chat/message', {
@@ -712,7 +711,7 @@ export default function AssistantPanel({
               </span>
               <div className="mo-asst-msg__body">
                 <p className="mo-asst-msg__text">
-                  <FormattedText text={item.text} />
+                  <FormattedText text={item.text} rtl={currentLanguage() === 'ar'} />
                 </p>
                 {item.links && item.links.length > 0 && (
                   <div className="mo-asst-msg__links">
