@@ -13,11 +13,11 @@
 | **Green rows in the inherited 78-row catalogue** | **63** |
 | **Original gaps before the inherited N1 tests** | **38** |
 | **Release-bar API flow suites** | **14** |
-| **Release-bar API workflow cases** (28 ordinary, 9 expected failures) | **37** |
+| **Release-bar API workflow cases** (31 ordinary, 8 expected failures) | **39** |
 | **Catalogue checker cases** (`api/test/release-catalogue.test.ts`) | **4** |
 | **Distinct rendered browser cases added** (one ordinary, two expected failures) | **3** |
-| **Final `green` rows** | **76** |
-| **Final issue-linked expected-failure rows** (9 API, two browser) | **11** |
+| **Final `green` rows** | **77** |
+| **Final issue-linked expected-failure rows** (8 API, two browser) | **10** |
 | **Remaining catalogue rows without a test reference** | **0** |
 
 A green row points to a standard test for the behavior named in its steps. Browser and database references complement the API workflow tests. The linked browser cases render individual behaviors with synthetic server responses. Broader variants of #121 and #122 remain open.
@@ -34,7 +34,7 @@ A green row points to a standard test for the behavior named in its steps. Brows
 
 ### Open release-bar issues and coverage
 
-Nine rows cite the issue and the test with the expected failure. The merged fixes #93, #94, #95, #100, #101, and #111 are covered by ordinary passing regressions.
+Eight rows cite the issue and the test with the expected failure. The merged fixes #93, #94, #95, #100, #101, #111, and #114 are covered by ordinary passing regressions.
 
 | Issue | Severity | Area | Summary | Test File |
 | --- | --- | --- | --- | --- |
@@ -42,7 +42,6 @@ Nine rows cite the issue and the test with the expected failure. The merged fixe
 | `#103` | **S2** | Building sites | `contracts.dossier` drops released `retenue de garantie` from both `retenueHeldCentimes` and `outstandingCentimes` | `api/test/release-building-sites.test.ts` |
 | `#112` | **S2** | Building sites | `timesheet_lines_select` RLS omits `app.can_see_project()`, leaking hidden chantier timesheets to `production` | `api/test/release-building-sites.test.ts` |
 | `#113` | **S2** | Building sites | The pack classifier omits `public_contract` and `decompte`. The public HTTP schemas currently reject both types with `400 invalid_input` | `api/test/release-building-sites.test.ts` |
-| `#114` | **S2** | Excel/Odoo import | `customers` / `suppliers` / `employees` imports crash entire chunk with `400 invalid_input` on >195-char name | `api/test/release-imports.test.ts` |
 | `#98` | **S3** | Stock | `stock.scrap` (`0755`) omits `can_see_stock_location` before `_fefo_pick`, leaking hidden site store stock oracle | `api/test/release-stock.test.ts` |
 | `#109` | **S3** | Building sites | `attendance.list` shows stale `present`, `halfDay`, and `headCount` after `attendance.day_correct` | `api/test/release-building-sites.test.ts` |
 | `#121` | **S3** | Phone & Arabic | Purchase analysis shows a French month in Arabic mode | `web/e2e/achats.spec.ts` |
@@ -133,7 +132,7 @@ Nine rows cite the issue and the test with the expected failure. The merged fixe
 | Excel/Odoo import | Synthetic Odoo products and opening invoices | Map Odoo product columns and preserve attributes and distinct codes. Check the opening-invoice total and post only eligible invoices | owner | `api/test/imports-items.test.ts::maps Odoo columns, stores catalog attributes, and imports the same name under distinct codes`<br>`api/test/imports-openings.test.ts::checks the eligible total, reports a mismatch on the summary, and posts only accepted invoices` | green |
 | Excel/Odoo import | Odoo CLI opening balances | Run synthetic Odoo CSV fixtures through dry run and load. Compare posted open items and aging with the dry-run totals, and verify replay creates zero additional rows | owner | `tools/odoo-import/test/load.test.ts::loads every valid row; open items equal the dry-run totals; nothing numbered by us`<br>`tools/odoo-import/test/load.test.ts::the app aging shows the same totals the report gave`<br>`tools/odoo-import/test/load.test.ts::the same CSV files again -> 0 new rows, every record "already imported"` | green |
 | Excel/Odoo import | Mixed valid/invalid CSV row-level error reporting | Upload mixed valid & invalid customer CSV -> `check` reports exact `ok`/`error` row counts & statuses -> `run` imports valid row cleanly | owner | `api/test/release-imports.test.ts::valid & invalid mixed CSV reports row-level issues cleanly during check and imports valid rows cleanly` | green |
-| Excel/Odoo import | Oversized >195-char partner/employee name chunk resilience | Uploading a customer CSV containing one >195-char name must report a row-level error instead of crashing the entire `/check` chunk with `400 invalid_input` | owner | `api/test/release-imports.test.ts::#114: customer import with a >195-char name reports a row-level issue instead of crashing the entire check chunk with 400 invalid_input` | it.fails #114 |
+| Excel/Odoo import | Oversized >195-char partner/employee name chunk resilience | Uploading a customer CSV containing one >195-char name must report a row-level error instead of crashing the entire `/check` chunk with `400 invalid_input` | owner | `api/test/release-imports.test.ts::#114: customers import with an oversized value reports a row issue, imports the valid rows, and a retried chunk adds nothing` | green |
 | phone 375 px & Arabic | End-to-end Arabic HTTP lifecycle, Arabic PDF & RTL Dossier comptable | Create Arabic customer & product -> quote -> order -> BL -> invoice -> PDF embeds `IBMPlexSansArabic` -> Arabic CSV export -> the first workbook worksheet is RTL, and the Arabic invoice sheet contains the posted invoice | owner, ventes, finance, checker | `api/test/release-phone-arabic.test.ts::runs Arabic customer & item -> quote -> order -> delivery -> invoice -> Arabic PDF & Arabic Dossier comptable` | green |
 | phone 375 px & Arabic | Arabic bidi/shaping PDF rendering across document kinds | Verify Arabic word order, mixed AR/FR bidi runs, lam-alef ligature shaping, and `IBM Plex Sans Arabic` font embedding | owner, ventes | `api/test/pdf-arabic.test.ts::mixed Arabic + French + a number: French and Western digits stay Latin runs, in bidi order` | green |
 | phone 375 px & Arabic | Web UI Arabic mode (`dir="rtl"`, `lang="ar"`) | Switch language via UserMenu -> confirm `<html dir="rtl" lang="ar">` and Arabic screen rendering | owner | `web/e2e/arabic.spec.ts::switches to Arabic via UserMenu, sets dir="rtl" and lang="ar", and renders Arabic UI` | green |

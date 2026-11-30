@@ -1,7 +1,7 @@
 // Release-bar API flow tests: EXCEL/ODOO IMPORTS
 // Covers workflow catalogue gaps for:
 //   - Multi-row error reporting resilience (valid rows succeed while bad rows report row-level errors)
-//   - Open bug marked it.fails with strict assertion: #114 (oversized >195-char partner/employee name crashes chunk with 400 invalid_input)
+//   - #114: an oversized partner/employee name or matricule is a row issue, not a crashed chunk
 // Synthetic Moroccan test values only.
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -47,45 +47,54 @@ describe('release-imports: error reporting resilience & oversized field handling
     expect((listed.body.data as { total: number }).total).toBe(1);
   });
 
-  // GitHub #114 [S2]: customers, suppliers, and employees imports crash entire chunk with 400 invalid_input when any row has >195-char name
+  // GitHub #114 [S2]: an oversized name / matricule is a row issue, never a crashed chunk
   describe('issue #114', () => {
-    let observedStatus: number;
+    const longName = 'Entreprise ' + 'A'.repeat(210);
 
-    beforeAll(async () => {
-      const owner = h.tok(h.A, 'owner');
-      const jobId = randomUUID();
-      const longName = 'Entreprise ' + 'A'.repeat(210);
-      const csv = csvFile(
-        ['Nom', 'Ville'],
-        [
-          ['Client Normal Chunk', 'Casablanca'],
-          [longName, 'Rabat'],
-        ],
-      );
-
-      const up = await h.upload(owner, jobId, csv, 'customers');
-      expect(up.status).toBe(200);
-      await h.mapJob(owner, jobId, { name: 0, city: 1 });
-
-      // Check chunk must return 200 (1 ready + 1 row error), NOT crash with HTTP 400 invalid_input
-      const chkRes = await h.app.inject({
-        method: 'POST',
-        url: `/v1/imports/${jobId}/check`,
-        headers: { authorization: `Bearer ${owner}` },
-        payload: { fromRow: 0 },
-      });
-      observedStatus = chkRes.statusCode;
-      const body = chkRes.json();
-      if (observedStatus === 200) {
-        expect(body).toMatchObject({ done: true, counts: { ok: 1, error: 1 } });
-        expect((await h.rowsOf(owner, jobId)).rows.map((row) => row.status)).toEqual(['ok', 'error']);
-      } else {
-        expect({ status: observedStatus, body }).toEqual({ status: 400, body: { code: 'invalid_input' } });
+    async function listed(op: string, owner: string, text: string): Promise<number> {
+      if (op === 'employees.list') {
+        const r = await h.op(op, owner, {});
+        return (r.body.data as { displayName: string }[]).filter((e) => e.displayName === text).length;
       }
-    });
+      const r = await h.op(op, owner, { search: { field: 'name', text: text.slice(0, 60) } });
+      expect(r.status).toBe(200);
+      return (r.body.data as { total: number }).total;
+    }
 
-    it.fails('#114: customer import with a >195-char name reports a row-level issue instead of crashing the entire check chunk with 400 invalid_input', () => {
-      expect(observedStatus).toBe(200);
-    });
+    const cases = [
+      { target: 'customers', op: 'customers.list', header: ['Nom', 'Ville'], map: { name: 0, city: 1 }, good: 'Client Chunk Valide 114', rows: [['Client Chunk Valide 114', 'Fès'], [longName, 'Rabat'], ['Autre Client Valide 114', 'Agadir']] },
+      { target: 'suppliers', op: 'suppliers.list', header: ['Nom', 'Ville'], map: { name: 0, city: 1 }, good: 'Fournisseur Chunk Valide 114', rows: [['Fournisseur Chunk Valide 114', 'Fès'], [longName, 'Rabat'], ['Autre Fournisseur Valide 114', 'Agadir']] },
+      { target: 'employees', op: 'employees.list', header: ['Nom', 'Matricule'], map: { displayName: 0, matricule: 1 }, good: 'Karim Chunk Valide', rows: [['Karim Chunk Valide', 'M114'], ['Salma Matricule Longue', 'M' + '9'.repeat(200)], ['Autre Employe Valide', 'M115']] },
+    ];
+
+    async function check(c: (typeof cases)[number]): Promise<void> {
+      {
+        const owner = h.tok(h.A, 'owner');
+        const jobId = randomUUID();
+        const csv = csvFile(c.header, c.rows);
+        const up = await h.upload(owner, jobId, csv, c.target);
+        expect(up.status).toBe(200);
+        const hash = await h.mapJob(owner, jobId, c.map);
+
+        const chk = await h.post(`/v1/imports/${jobId}/check`, owner, { fromRow: 0 });
+        expect(chk.status, JSON.stringify(chk.body)).toBe(200);
+        expect(chk.body).toMatchObject({ done: true, counts: { ok: 2, error: 1 } });
+        const rows = (await h.rowsOf(owner, jobId)).rows;
+        expect(rows.map((r) => r.status)).toEqual(['ok', 'error', 'ok']);
+        expect(rows[1]!.code).toBe('invalid_input');
+
+        const run = await h.runAll(owner, jobId, hash);
+        expect(run.counts).toMatchObject({ created: 2, error: 1 });
+        // the same chunk sent again: nothing is created twice
+        const again = await h.post(`/v1/imports/${jobId}/run`, owner, { fromRow: 0, mappingHash: hash });
+        expect(again.status, JSON.stringify(again.body)).toBe(200);
+        expect(await listed(c.op, owner, c.good)).toBe(1);
+        expect(await listed(c.op, owner, c.rows[1]![0]!)).toBe(0);
+      }
+    }
+
+    it('#114: customers import with an oversized value reports a row issue, imports the valid rows, and a retried chunk adds nothing', () => check(cases[0]!));
+    it('#114: suppliers import with an oversized value reports a row issue, imports the valid rows, and a retried chunk adds nothing', () => check(cases[1]!));
+    it('#114: employees import with an oversized value reports a row issue, imports the valid rows, and a retried chunk adds nothing', () => check(cases[2]!));
   });
 });

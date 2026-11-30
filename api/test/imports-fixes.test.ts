@@ -237,11 +237,21 @@ describe('S2-2: "Montant TTC" taken for the open amount beside a paid column', (
 
 describe('BUG-8: "valeur refusée" names the column', () => {
   it('inputIssue: the op schema refusal mapped to the file column, with the value and the limit', () => {
-    const p = customersTarget.parseRow({ name: 'N'.repeat(121) }, { byIce: new Map(), byName: new Map() }, {});
+    // The name's 120 limit is now checked at parse time (#114: a row issue); a delay of 5000 days still passes parseRow and is refused by the op schema.
+    const lookups = { byIce: new Map(), byName: new Map() };
+    const cells = { name: 'Délai Long', paymentTermsDays: '5000' };
+    const p = customersTarget.parseRow(cells, lookups, {});
     if (!p.ok) throw new Error('parse');
-    const issue = inputIssue({ registry: REGISTRY }, customersTarget, { name: 'N'.repeat(121) }, customersTarget.steps(p.record, { byIce: new Map(), byName: new Map() }, {}));
-    expect(issue).toEqual({ code: 'invalid_input', params: { field: 'Nom', value: `${'N'.repeat(57)}…`, reason: '121 caractères, 120 au plus' } });
-    expect(importMessage(issue!.code, issue!.params)).toBe(`Nom : valeur refusée (${'N'.repeat(57)}…) — 121 caractères, 120 au plus`);
+    const issue = inputIssue({ registry: REGISTRY }, customersTarget, cells, customersTarget.steps(p.record, lookups, {}));
+    expect(issue).toEqual({ code: 'invalid_input', params: { field: 'Délai de paiement (jours)', value: '5000', reason: '3650 au plus' } });
+    expect(importMessage(issue!.code, issue!.params)).toBe('Délai de paiement (jours) : valeur refusée (5000) — 3650 au plus');
+  });
+
+  it('an oversized name is refused at parse time (#114), naming the column, the length and the limit', () => {
+    const p = customersTarget.parseRow({ name: 'N'.repeat(121) }, { byIce: new Map(), byName: new Map() }, {});
+    expect(p.ok).toBe(false);
+    if (p.ok) return;
+    expect(p.issues[0]).toEqual({ code: 'invalid_input', params: { field: 'Nom', length: 121, max: 120 } });
   });
 
   it('through the API: the form code stays (invalid_input), the line names the column', async () => {
@@ -252,9 +262,9 @@ describe('BUG-8: "valeur refusée" names the column', () => {
     await h.mapJob(owner, id, { name: 0, paymentTermsDays: 1 });
     await h.checkAll(owner, id);
     const rows = await h.rowsOf(owner, id);
-    expect(rows.rows.map((r) => [r.code, r.params?.field, r.params?.reason])).toEqual([
-      ['invalid_input', 'Nom', '121 caractères, 120 au plus'],
-      ['invalid_input', 'Délai de paiement (jours)', '3650 au plus'],
+    expect(rows.rows.map((r) => [r.code, r.params?.field, r.params?.reason ?? `${r.params?.length}/${r.params?.max}`])).toEqual([
+      ['invalid_input', 'Nom', '121/120'], // refused at parse time (#114): column, length, limit
+      ['invalid_input', 'Délai de paiement (jours)', '3650 au plus'], // refused by the op schema: column, value, limit
     ]);
     await h.op('imports.cancel', owner, { jobId: id });
   });

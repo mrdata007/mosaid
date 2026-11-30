@@ -122,6 +122,8 @@ export function partnerTarget(cfg: {
 
     const name = text(cells.name);
     if (name === null) return refuse({ code: 'required_missing', params: { field: L('name') } });
+    // Reject here: the folded name becomes a lookup key capped by imports.refs_find (one bad row must not crash the chunk).
+    if (name.length > 120) return refuse({ code: 'invalid_input', params: { field: L('name'), length: name.length, max: 120 } });
 
     const isCompany = parseIsCompany(cells.isCompany);
     if (isCompany === 'bad') return refuse({ code: 'invalid_value', params: { field: L('isCompany'), value: text(cells.isCompany), reason: 'Société ou Particulier' } });
