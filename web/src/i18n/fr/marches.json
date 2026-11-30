@@ -15,7 +15,7 @@
     "submit": "Vérifier le PV",
     "verified": "PV enregistré. L’attributaire correspond au calcul.",
     "review": "PV enregistré. Vérifiez le résultat du rapprochement.",
-    "size": "Utilisez un fichier de 1 octet à 12 Mio.",
+    "size": "Utilisez un fichier de 12 Mo maximum.",
     "invalid": "Le PV est illisible ou incomplet. Vérifiez le lot et les données du document.",
     "unavailable": "Import indisponible. Vous pouvez réessayer avec le même fichier."
   },
@@ -81,9 +81,9 @@
   },
   "checkState": {
     "none": "Pas encore demandée",
-    "waiting": "En attente du vérificateur",
+    "waiting": "En attente du Vérificateur",
     "approved": "Approuvée",
-    "rejected": "Refusée — à refaire",
+    "rejected": "Refusée : à refaire",
     "redo": "Vérification à refaire (modifiée depuis l'approbation)"
   },
   "guaranteeStatus": {
@@ -166,7 +166,7 @@
   },
   "create": {
     "title": "Nouvel appel d'offres",
-    "help": "Collez le lien de l'avis sur le portail officiel, puis saisissez ce que dit l'avis. Le lien est gardé, jamais ouvert par Mosaid.",
+    "help": "Collez le lien de l'avis sur le portail officiel, puis saisissez ce que dit l'avis. Le lien est enregistré, mais jamais ouvert par Mosaid.",
     "urlPlaceholder": "https://www.marchespublics.gov.ma/…",
     "urlHint": "Seulement le portail marchespublics.gov.ma.",
     "urlInvalid": "Ce lien n'est pas un lien du portail marchespublics.gov.ma.",
@@ -230,27 +230,27 @@
     "createQuote": "Créer le devis"
   },
   "go": {
-    "title": "On répond à cet appel d'offres ?",
+    "title": "Répondre à cet appel d'offres ?",
     "body": "« Go » passe l'appel d'offres en préparation. Rien n'est envoyé à l'acheteur."
   },
   "nogo": {
-    "title": "On ne répond pas ?",
+    "title": "Ne pas répondre ?",
     "body": "L'appel d'offres est annulé et ses cautions provisoires sont libérées.",
     "note": "Pourquoi (facultatif)"
   },
   "cancel": {
     "title": "Annuler l'appel d'offres",
-    "reason": "Raison"
+    "reason": "Motif"
   },
   "won": {
     "title": "Marché gagné ?",
-    "body": "Le montant retenu est notre offre TTC, sauf si vous écrivez le montant corrigé par la commission.",
+    "body": "Le montant retenu est notre offre TTC, sauf si vous saisissez le montant corrigé par la commission.",
     "bodyLots": "Cochez les lots gagnés ; les autres lots de notre offre passent en « perdu ».",
     "lots": "Lots gagnés",
     "amount": "Montant corrigé par la commission (TTC)",
-    "amountHint": "Vide = notre offre TTC sur les lots gagnés.",
+    "amountHint": "Si vide : notre offre TTC sur les lots gagnés.",
     "noLot": "Cochez au moins un lot gagné (sinon, utilisez « Perdu »).",
-    "badAmount": "Montant refusé : écrivez un montant en DH, par exemple 1 250 000,00."
+    "badAmount": "Montant refusé : saisissez un montant en DH, par exemple 1 250 000,00."
   },
   "lost": {
     "title": "Marché perdu",
@@ -258,7 +258,7 @@
     "winner": "Attributaire",
     "amount": "Montant retenu",
     "rank": "Notre rang",
-    "reason": "Raison",
+    "reason": "Motif",
     "invalid": "Vérifiez le montant (en DH) et le rang (un nombre de 1 à 1000).",
     "amountHint": "Montant TTC"
   },
@@ -268,9 +268,9 @@
   "banner": {
     "late": "Dépôt saisi après la date limite : {{note}}",
     "cancelled": "Annulé : {{reason}}",
-    "rejected": "Le vérificateur a refusé cette version de l'offre : corrigez puis redemandez la vérification.",
+    "rejected": "Le Vérificateur a refusé cette version de l'offre : corrigez puis redemandez la vérification.",
     "filed": "Offre déposée : elle ne peut plus être modifiée.",
-    "redo": "L'offre a changé depuis son approbation : vérification à refaire avant le dépôt."
+    "redo": "L'offre a été modifiée depuis son approbation : vérification à refaire avant le dépôt."
   },
   "summary": {
     "noDeadline": "Pas encore de date limite",
@@ -311,14 +311,14 @@
       "ko_other": "{{count}} cautions provisoires pas encore actives"
     },
     "cautionChecked": {
-      "ok": "Caution vérifiée par le vérificateur",
+      "ok": "Caution vérifiée par le Vérificateur",
       "ko_one": "{{count}} caution pas encore vérifiée",
       "ko_other": "{{count}} cautions pas encore vérifiées",
       "redo_one": "{{count}} caution modifiée depuis son approbation : vérification à refaire",
       "redo_other": "{{count}} cautions modifiées depuis leur approbation : vérification à refaire"
     },
     "bidChecked": {
-      "ok": "Offre vérifiée par le vérificateur",
+      "ok": "Offre vérifiée par le Vérificateur",
       "ko": "Offre pas encore vérifiée",
       "redo": "Offre modifiée depuis son approbation : vérification à refaire"
     }
@@ -330,18 +330,18 @@
     "lateBody": "La date limite ({{deadline}}) est passée. Si l'offre a été déposée à temps, notez l'heure du dépôt, la raison de cette saisie tardive et joignez le reçu du portail.",
     "notReady": "Tant qu'une ligne est rouge, l'offre ne peut pas être marquée déposée.",
     "at": "Heure du dépôt (facultatif)",
-    "atHint": "Vide = maintenant. Heure de Casablanca.",
+    "atHint": "Si vide : maintenant. Heure de Casablanca.",
     "atLate": "Heure du dépôt sur le portail",
     "atLateHint": "Heure de Casablanca, avant la date limite.",
     "atRequired": "Saisissez l'heure du dépôt ainsi : 16/12/2026 09:50.",
     "note": "Note (facultatif)",
-    "noteLate": "Pourquoi le dépôt est saisi maintenant",
+    "noteLate": "Motif de la saisie tardive",
     "noteCount": "{{n}} / 500 caractères (au moins 10)",
-    "noteRule": "La note doit faire de 10 à 500 caractères.",
+    "noteRule": "La note doit contenir de 10 à 500 caractères.",
     "receipt": "Reçu du portail",
     "receiptRequired": "Joignez le reçu de dépôt du portail.",
     "receiptOptional": "Reçu du portail (facultatif)",
-    "noUpload": "Vous ne pouvez pas ajouter de document ici : demandez à quelqu'un qui peut déposer des documents.",
+    "noUpload": "Vous ne pouvez pas ajouter de document ici : demandez à une personne autorisée à ajouter des documents.",
     "pin": "Votre code PIN sera demandé.",
     "submit": "Marquer déposé",
     "lateSubmit": "Enregistrer le dépôt",
@@ -356,7 +356,7 @@
     "no_": "Non",
     "add": "Ajouter un lot",
     "edit": "Modifier le lot",
-    "invalid": "Un numéro de 1 à 999 et un objet sont demandés ; les montants en DH.",
+    "invalid": "Indiquez un numéro de 1 à 999 et un objet ; les montants sont en DH.",
     "result": "Résultat",
     "result_gagne": "Gagné",
     "result_perdu": "Perdu",
@@ -392,7 +392,7 @@
     "templateAdded_one": "{{count}} pièce ajoutée.",
     "templateAdded_other": "{{count}} pièces ajoutées.",
     "docType": "Type de pièce",
-    "docTypeHint": "Avec un type, la pièce de Documents est retrouvée toute seule."
+    "docTypeHint": "Avec un type, la pièce est retrouvée automatiquement dans Documents."
   },
   "lines": {
     "htOnly": "Prix unitaires hors taxes. La TVA est calculée sur le total de chaque lot, par taux.",
@@ -421,15 +421,15 @@
     "editOne": "Modifier : {{name}}",
     "deleteOne": "Supprimer : {{name}}",
     "product": "Produit (pour l'estimation)",
-    "ownerOnly": "Réservé au patron : coûts et estimation",
+    "ownerOnly": "Réservé au propriétaire : coûts et estimation",
     "marginPct": "Marge (%)",
     "fromEstimate": "Prix depuis l'estimation",
-    "invalid": "Une désignation est demandée ; la quantité, le prix et le coût doivent être des nombres."
+    "invalid": "Indiquez une désignation ; la quantité, le prix et le coût doivent être des nombres."
   },
   "paste": {
     "open": "Coller depuis un tableur",
     "title": "Coller des lignes",
-    "help": "Copiez les lignes dans le tableur (N° prix, Désignation, Unité, Quantité, Prix unitaire HT, TVA %) et collez-les ici. Une ligne avec seulement une désignation devient une section. Tout est ajouté, ou rien.",
+    "help": "Copiez les lignes depuis le tableur (N° prix, Désignation, Unité, Quantité, Prix unitaire HT, TVA %) et collez-les ici. Une ligne avec seulement une désignation devient une section. Tout est ajouté, ou rien.",
     "area": "Lignes collées",
     "defaultRate": "TVA des lignes sans taux",
     "preview": "Aperçu",
@@ -454,8 +454,8 @@
     "winner": "Attributaire",
     "amount": "Montant retenu",
     "rank": "Notre rang",
-    "reason": "Raison",
-    "cancelReason": "Raison de l'annulation",
+    "reason": "Motif",
+    "cancelReason": "Motif de l'annulation",
     "receipt": "Reçu du portail",
     "openReceipt": "Ouvrir dans Documents",
     "notOpenedAt": "Les plis ne sont pas encore ouverts (ouverture le {{opening}}). Corrigez la date d'ouverture si elle a changé.",
@@ -474,7 +474,7 @@
     "form": "Forme",
     "lotNo": "Lot {{no}}",
     "rule": "Montant demandé par l'avis",
-    "amountReason": "Raison d'un autre montant",
+    "amountReason": "Motif d'un autre montant",
     "issuedOn": "Date d'émission",
     "expectedReleaseOn": "Mainlevée prévue"
   },
@@ -485,15 +485,15 @@
   "errors": {
     "network": "Pas de réponse du serveur. Vérifiez la connexion puis réessayez.",
     "pin": "Code PIN non confirmé : rien n'a été enregistré.",
-    "forbidden": "Vous n'avez pas le droit de faire cela.",
-    "forbidden_role": "Vous n'avez pas le droit de faire cela. Celui qui a demandé une vérification ne peut pas l'approuver lui-même.",
-    "tender_not_ready": "L'offre n'est pas prête : voyez la liste « Prêt à déposer ? ».",
+    "forbidden": "Vous n'avez pas l'autorisation pour cette action.",
+    "forbidden_role": "Vous n'avez pas l'autorisation pour cette action. La personne qui a demandé une vérification ne peut pas l'approuver elle-même.",
+    "tender_not_ready": "L'offre n'est pas prête : consultez la liste « Prêt à déposer ? ».",
     "check_not_ready": "Pour demander la vérification, il faut une date limite et un prix sur chaque ligne du bordereau.",
-    "check_required": "Il manque une vérification : celle de l'offre ou celle de la caution (voyez « Prêt à déposer ? »).",
-    "deadline_passed": "La date limite est passée : notez l'heure du dépôt (avant la date limite), une raison et le reçu du portail.",
+    "check_required": "Il manque une vérification : celle de l'offre ou celle de la caution (consultez « Prêt à déposer ? »).",
+    "deadline_passed": "La date limite est passée : notez l'heure du dépôt (avant la date limite), un motif et le reçu du portail.",
     "already_decided": "Cet appel d'offres a déjà été déposé ou clos : il ne peut plus être modifié.",
     "invalid_transition": "Ce changement d'étape n'est pas possible.",
-    "closed_stage": "Déposé, Gagné et Perdu se font avec les boutons de la fiche, pas en glissant.",
+    "closed_stage": "Les étapes Déposé, Gagné et Perdu se règlent avec les boutons de la fiche, pas par glisser-déposer.",
     "duplicate_document": "Cet avis est déjà suivi (même lien du portail).",
     "code_taken": "Ce numéro est déjà pris.",
     "document_linked": "Ce lot a des lignes, des pièces ou une caution : il ne peut pas être supprimé.",
@@ -502,18 +502,18 @@
     "vat_rate_retired": "Depuis le 1er janvier 2026, seuls les taux de TVA de 20 %, 10 % et 0 % s'appliquent.",
     "decompteVatRetired": "Ce marché porte un taux de TVA qui n'est plus en vigueur depuis le 1er janvier 2026 (seuls 20 %, 10 % et 0 %) : le décompte et sa facture seraient refusés. Si c'est le taux de TVA de la révision, changez-le dans l'onglet Conditions. Si c'est une ligne du bordereau du marché, elle ne peut pas être modifiée dans Mosaid : contactez le support Mosaid.",
     "invalid_amount": "Montant refusé.",
-    "invalid_event": "Demande refusée : une information manque ou n'est pas valable. Vérifiez les champs (si vous aviez déjà envoyé, rechargez la page).",
+    "invalid_event": "Demande refusée : une information manque ou n'est pas valide. Vérifiez les champs (si vous aviez déjà envoyé, rechargez la page).",
     "no_estimate": "Pas d'historique de coût pour ce produit.",
-    "not_found": "Introuvable (ou pas visible pour vous).",
-    "too_large": "Fichier trop gros (25 Mo au plus).",
+    "not_found": "Introuvable (ou vous n'y avez pas accès).",
+    "too_large": "Fichier trop volumineux (25 Mo maximum).",
     "other": "Une erreur est survenue. Réessayez.",
     "activate_missing": "Pour activer : la banque, la référence et la date d'émission doivent être enregistrées.",
-    "invalid_amount_caution": "Le montant n'est pas celui demandé par l'avis : écrivez la raison.",
+    "invalid_amount_caution": "Le montant n'est pas celui demandé par l'avis : indiquez le motif.",
     "guarantee_decided": "Cette caution ne peut plus être modifiée.",
     "terms_incomplete": "Les conditions du marché ne sont pas toutes remplies (onglet Conditions).",
     "revision_rate_missing": "Ce marché n'a pas de « TVA de la révision » : renseignez-la dans l'onglet Conditions avant de saisir une révision des prix. Rien n'a été enregistré.",
-    "cumulative_decrease": "Une quantité cumulée est plus petite que celle du décompte précédent.",
-    "totals_mismatch": "Le net saisi ne correspond pas aux chiffres du maître d'ouvrage saisis : rien n'a été enregistré. Vérifiez le papier et les quantités.",
+    "cumulative_decrease": "Une quantité cumulée est inférieure à celle du décompte précédent.",
+    "totals_mismatch": "Le net saisi ne correspond pas aux chiffres du maître d'ouvrage saisis : rien n'a été enregistré. Vérifiez le décompte papier et les quantités.",
     "negative_instalment": "Le montant de la période est négatif à un taux de TVA : la facture ne peut pas être créée (il faut un avoir).",
     "contract_number_taken": "Ce numéro de marché est déjà pris.",
     "invalid_date_contract": "Date refusée.",
@@ -522,10 +522,10 @@
     "ai_budget_exceeded": "Budget IA du mois atteint : la lecture n'a pas été lancée.",
     "ai_busy": "Une tâche IA est déjà en cours sur cet appel d'offres. Attendez qu'elle se termine.",
     "ai_lines_exist": "Le bordereau a déjà des lignes : videz-le ou décochez les lignes.",
-    "too_many": "20 alertes au maximum — supprimez-en une.",
+    "too_many": "20 alertes maximum : supprimez-en une.",
     "invalid_event_contract": "Demande refusée : choisissez le client acheteur (maître d'ouvrage) et vérifiez les champs.",
     "invalid_date_issued": "La date d'émission ne peut pas être dans le futur.",
-    "buyer_decided": "Le marché est déjà créé : son client ne change plus ici.",
+    "buyer_decided": "Le marché est déjà créé : son client ne peut plus être modifié ici.",
     "buyer_not_found": "Ce client est introuvable ou archivé."
   },
   "guaranteeForm": {
@@ -545,18 +545,18 @@
     "requestRelease": "Demander la mainlevée",
     "released": "Marquer libérée",
     "called": "Saisie par l'acheteur",
-    "attachPaper": "Joindre le papier de la banque",
-    "replacePaper": "Remplacer le papier de la banque"
+    "attachPaper": "Joindre le document de la banque",
+    "replacePaper": "Remplacer le document de la banque"
   },
   "gPaper": {
-    "title": "Papier de la banque",
-    "body": "Le papier est rangé dans le dossier Documents de l'appel d'offres et rattaché à cette caution. Le vérificateur le compare avec le montant, la banque et la référence.",
+    "title": "Document de la banque",
+    "body": "Le document est rangé dans le dossier Documents de l'appel d'offres et rattaché à cette caution. Le Vérificateur le compare avec le montant, la banque et la référence.",
     "file": "Fichier (PDF ou photo)",
-    "required": "Choisissez le fichier du papier de la banque.",
-    "noFolder": "Cet appel d'offres n'a pas de dossier Documents : le papier ne peut pas être joint ici.",
+    "required": "Choisissez le fichier du document de la banque.",
+    "noFolder": "Cet appel d'offres n'a pas de dossier Documents : le document ne peut pas être joint ici.",
     "submit": "Joindre",
-    "done": "Papier de la banque joint.",
-    "open": "Papier de la banque"
+    "done": "Document de la banque joint.",
+    "open": "Document de la banque"
   },
   "gActivate": {
     "title": "La banque a remis la caution ?",
@@ -575,11 +575,11 @@
     "body": "L'acheteur a gardé l'argent de la caution. Cela ne peut pas être annulé ici."
   },
   "gBanner": {
-    "approved": "Caution vérifiée par le vérificateur (cette version).",
-    "waiting": "En attente du vérificateur.",
-    "rejected": "Le vérificateur a refusé cette caution : corrigez puis redemandez la vérification.",
+    "approved": "Caution vérifiée par le Vérificateur (cette version).",
+    "waiting": "En attente du Vérificateur.",
+    "rejected": "Le Vérificateur a refusé cette caution : corrigez puis redemandez la vérification.",
     "none": "Caution pas encore vérifiée : demandez la vérification avant le dépôt.",
-    "redo": "La caution a changé depuis son approbation : vérification à refaire avant le dépôt."
+    "redo": "La caution a été modifiée depuis son approbation : vérification à refaire avant le dépôt."
   },
   "calendarKind": {
     "submission_deadline": "Date limite de dépôt",
@@ -640,7 +640,7 @@
   },
   "qualifications": {
     "title": "Qualifications de la société",
-    "help": "Ce qu'imprime le certificat de qualification et de classification. Le vérificateur le compare au certificat.",
+    "help": "Ce qu'imprime le certificat de qualification et de classification. Le Vérificateur le compare au certificat.",
     "sector": "Secteur",
     "qualification": "Qualification",
     "class": "Classe",
@@ -659,7 +659,7 @@
     "sectorLabel": "Nom du secteur",
     "qualificationCode": "Code de la qualification",
     "qualificationLabel": "Nom de la qualification",
-    "invalid": "Le code du secteur est demandé ; les dates s'écrivent ainsi : 31/12/2027.",
+    "invalid": "Indiquez le code du secteur ; les dates s'écrivent ainsi : 31/12/2027.",
     "empty": "Aucune qualification",
     "emptyHelp": "Ajoutez les lignes de votre certificat de qualification.",
     "deleteTitle": "Supprimer cette qualification ?",
@@ -682,8 +682,8 @@
     "mark": "Modèle"
   },
   "dates": {
-    "hint": "Tapez la date ainsi : 15/03/2026.",
-    "invalid": "Tapez une date valide ainsi : 15/03/2026.",
+    "hint": "Saisissez la date ainsi : 15/03/2026.",
+    "invalid": "Saisissez une date valide ainsi : 15/03/2026.",
     "placeholder": "jj/mm/aaaa"
   },
   "save": "Enregistrer",
@@ -777,7 +777,7 @@
     "noStart": "Pas encore d'ordre de commencement",
     "filterLate": "En retard",
     "emptyTitle": "Aucun marché",
-    "emptyHelp": "Un marché naît d'un appel d'offres gagné : ouvrez-le et cliquez « Créer le marché »."
+    "emptyHelp": "Un marché se crée depuis un appel d'offres gagné : ouvrez-le et cliquez sur « Créer le marché »."
   },
   "createContract": {
     "title": "Créer le marché",
@@ -817,8 +817,8 @@
   "cBanner": {
     "none": "Conditions du marché pas encore vérifiées : demandez la vérification avant la première facture.",
     "redo": "Conditions modifiées depuis la vérification : demandez-la à nouveau.",
-    "waiting": "Conditions en attente du vérificateur.",
-    "rejected": "Conditions refusées par le vérificateur : corrigez-les puis redemandez.",
+    "waiting": "Conditions en attente du Vérificateur.",
+    "rejected": "Conditions refusées par le Vérificateur : corrigez-les puis redemandez.",
     "late_one": "Délai dépassé de {{count}} jour.",
     "late_other": "Délai dépassé de {{count}} jours.",
     "resilie": "Marché résilié : {{note}}"
@@ -829,8 +829,8 @@
   },
   "cResilie": {
     "title": "Résilier le marché",
-    "body": "Le marché s'arrête. Écrivez la raison (décision de résiliation).",
-    "note": "Raison"
+    "body": "Le marché s'arrête. Indiquez le motif (décision de résiliation).",
+    "note": "Motif"
   },
   "terms": {
     "cautionDefinitiveBp": "Caution définitive",
@@ -880,7 +880,7 @@
     "kind": "Type",
     "notifiedOn": "Notifié le",
     "effectiveOn": "Prend effet le",
-    "effectiveHint": "Vide = le jour de la notification.",
+    "effectiveHint": "Si vide : le jour de la notification.",
     "days": "Jours",
     "note": "Note"
   },
@@ -936,7 +936,7 @@
     "attachement": "Attachement",
     "attachementHint": "Les quantités partent de l'attachement accepté.",
     "noAttachement": "Aucun (quantités du décompte précédent)",
-    "periodFromAttachement": "Vide = la fin de l'attachement.",
+    "periodFromAttachement": "Si vide : la fin de l'attachement.",
     "openFirst": "Le décompte n° {{no}} n'est pas encore facturé : terminez-le d'abord (chiffres approuvés, vérification, facture).",
     "openFirstPrivate": "La situation n° {{no}} n'est pas encore facturée : terminez-la d'abord (chiffres approuvés, vérification, facture).",
     "openIt": "Ouvrir",
@@ -959,10 +959,10 @@
     "period": "Période",
     "capReached": "plafond atteint",
     "penaltyDays": "Jours de retard retenus",
-    "penaltyDaysHint": "Suit le délai du marché (arrêts, prolongations, réception provisoire) tant que vous ne le changez pas.",
+    "penaltyDaysHint": "Suit le délai du marché (arrêts, prolongations, réception provisoire) tant que vous ne le modifiez pas.",
     "saveQty": "Enregistrer les quantités",
-    "badQty": "Tapez des quantités positives (3 décimales au plus) et un nombre de jours.",
-    "editHelp": "Tapez nos quantités cumulées. Celles du {{party}} se saisissent avec « Saisir les chiffres approuvés ».",
+    "badQty": "Saisissez des quantités positives (3 décimales maximum) et un nombre de jours.",
+    "editHelp": "Saisissez nos quantités cumulées. Celles du {{party}} se saisissent avec « Saisir les chiffres approuvés ».",
     "noBuyer": "Chiffres du {{party}} pas encore saisis.",
     "adjustments": "Autres retenues et ajouts",
     "adjustment": "Ligne",
@@ -1004,8 +1004,8 @@
     "terms": "Les conditions du marché ne sont pas toutes remplies : le décompte ne peut pas être proposé.",
     "none": "Décompte approuvé : demandez la vérification avant de créer la facture.",
     "redo": "Décompte modifié depuis la vérification : demandez-la à nouveau.",
-    "waiting": "En attente du vérificateur.",
-    "rejected": "Refusé par le vérificateur.",
+    "waiting": "En attente du Vérificateur.",
+    "rejected": "Refusé par le Vérificateur.",
     "approved": "Vérifié : la facture peut être créée."
   },
   "dApproved": {
@@ -1013,7 +1013,7 @@
     "body": "Recopiez les quantités cumulées, la date et le net cumulé imprimés sur le décompte approuvé par le {{party}}. Le serveur calcule ses chiffres et compare le net.",
     "on": "Approuvé le",
     "net": "Net cumulé imprimé",
-    "netHint": "Le net à payer cumulé, tel qu'il est écrit sur le papier.",
+    "netHint": "Le net à payer cumulé, tel qu'il figure sur le décompte papier.",
     "submit": "Enregistrer",
     "done": "Chiffres approuvés enregistrés.",
     "linesTitle": "Chiffres du {{party}}",
@@ -1025,7 +1025,7 @@
     "body": "Une facture brouillon est créée avec ces montants de la période (une ligne par taux de TVA). La retenue est notée à part.",
     "figures": "Montants de la période",
     "date": "Date de la facture",
-    "dateHint": "Vide = aujourd'hui.",
+    "dateHint": "Si vide : aujourd'hui.",
     "pin": "Votre code PIN vous sera demandé.",
     "done": "Facture brouillon créée."
   },
@@ -1034,7 +1034,7 @@
     "body": "Le délai de paiement court à partir du service fait (31e jour après le dépôt s'il n'est pas noté).",
     "filedOn": "Déposé le",
     "serviceFaitOn": "Service fait le",
-    "serviceFaitHint": "Vide = 31e jour après le dépôt."
+    "serviceFaitHint": "Si vide : 31e jour après le dépôt."
   },
   "cg": {
     "add": "Ajouter une caution",
@@ -1121,8 +1121,8 @@
     "neverRun": "Aucun avis importé pour l’instant.",
     "stopped": "Import arrêté",
     "stoppedSince": "Dernière mise à jour complète le {{at}}.",
-    "stopReasonLine": "Raison : {{reason}}.",
-    "halted": "Trois nuits refusées de suite : quelqu’un doit regarder avant la reprise.",
+    "stopReasonLine": "Motif : {{reason}}.",
+    "halted": "Trois nuits de suite refusées : une vérification est nécessaire avant la reprise.",
     "statusError": "État de l’import indisponible.",
     "stopReason": {
       "robots_unreadable": "les règles du portail sont illisibles",
@@ -1139,7 +1139,7 @@
       "estMin": "Estimation min (DH)",
       "estMax": "Estimation max (DH)",
       "cautMax": "Caution max (DH)",
-      "invalid": "Montant non compris : écrivez par exemple 1 404 000,00"
+      "invalid": "Montant illisible : saisissez par exemple 1 404 000,00"
     },
     "filters": {
       "dueWeek": "Clôture sous 7 jours",
@@ -1259,7 +1259,7 @@
     },
     "failure": {
       "pack_changed": "la configuration de l'IA a changé, elle doit être revérifiée par Mosaid.",
-      "too_large": "les fichiers sont trop gros (20 Mo au plus en tout).",
+      "too_large": "les fichiers sont trop volumineux (20 Mo maximum au total).",
       "document_unreadable": "un fichier n'a pas pu être lu.",
       "model_timeout": "l'IA n'a pas répondu à temps.",
       "model_error": "l'IA n'a pas pu être jointe.",
@@ -1328,7 +1328,7 @@
       "apply": "Appliquer la sélection",
       "reject": "Rejeter",
       "rejectTitle": "Rejeter la proposition",
-      "rejectReason": "Raison (facultatif)",
+      "rejectReason": "Motif (facultatif)",
       "applied": "Sélection appliquée à l'appel d'offres.",
       "rejected": "Proposition rejetée.",
       "readOnly": "Proposition en lecture seule.",
@@ -1336,7 +1336,7 @@
       "nothing": "Rien n'est coché : il n'y a rien à appliquer.",
       "by": "Proposée le {{date}} par {{who}}",
       "decided": "{{status}} le {{date}} par {{who}}",
-      "reason": "Raison : {{reason}}",
+      "reason": "Motif : {{reason}}",
       "model": "Modèle : {{model}}",
       "someone": "—",
       "back": "Retour à l'appel d'offres",
@@ -1364,7 +1364,7 @@
         "value": "Valeur lue"
       },
       "checkResult": {
-        "pass": "Juste",
+        "pass": "Correct",
         "fail": "Écart",
         "missing": "Manquant"
       },
@@ -1458,7 +1458,7 @@
     },
     "blocked": {
       "title": "Argent bloqué",
-      "retenue": "Retenue de garantie retenue",
+      "retenue": "Retenue de garantie prélevée",
       "cautions": "Cautions en banque",
       "total": "Total bloqué",
       "releaseOn": " — libération prévue le {{date}}"
@@ -1558,7 +1558,7 @@
       "taille": "Taille",
       "charge": "Charge de travail",
       "caution": "Caution",
-      "papiers": "Papiers",
+      "papiers": "Pièces",
       "historique": "Vos résultats",
       "retours": "Vos retours"
     },
@@ -1632,13 +1632,13 @@
       "tender": "{{ref}} ({{chip}})",
       "cautions": "Cautions bloquées",
       "cautionsLine": "{{blocked}} sur un plafond de {{ceiling}} TTC",
-      "cautionsNoCeiling": "{{blocked}} TTC — plafond non réglé dans votre profil",
+      "cautionsNoCeiling": "{{blocked}} TTC — plafond non défini dans votre profil",
       "toSetUp": "dont {{amount}} à constituer",
       "headroom": "Marge : {{amount}}",
       "error": "Les alertes n’ont pas pu être chargées."
     },
     "setup": {
-      "title": "Réglez votre profil de recherche",
+      "title": "Configurez votre profil de recherche",
       "help": "Mosaid classe les avis publiés pour votre entreprise. Quatre réglages, environ cinq minutes.",
       "step1": "Vos natures",
       "step1Hint": "Proposé : {{natures}}",
@@ -1650,8 +1650,8 @@
       "step3Hint": "Les mots de vos domaines, les mots à éviter, les régions où vous travaillez",
       "step4": "Vos limites",
       "step4Hint": "Plafond de vos cautions à la banque, jours de préparation, dates limites par semaine",
-      "start": "Régler mon profil",
-      "askManager": "Demandez à un responsable des marchés de régler le profil de recherche."
+      "start": "Configurer mon profil",
+      "askManager": "Demandez à un responsable des marchés de configurer le profil de recherche."
     },
     "panel": {
       "title": "Pourquoi cet avis vous est recommandé",
@@ -1669,7 +1669,7 @@
     },
     "unknown": {
       "avis": "Non lu sur l’avis — à vérifier sur le portail",
-      "profil": "Pas réglé dans votre profil — à compléter",
+      "profil": "Non défini dans votre profil — à compléter",
       "historique": "Pas assez de résultats ({{decided}} sur {{needed}})",
       "retours": "Pas encore de retours sur des avis similaires"
     },
@@ -1678,7 +1678,7 @@
       "both": "{{min}} à {{max}}",
       "min": "à partir de {{min}}",
       "max": "jusqu’à {{max}}",
-      "none": "non réglée"
+      "none": "non définie"
     },
     "band": {
       "b0": "moins de 500 000 DH",
@@ -1737,7 +1737,7 @@
       "charge_other": "{{count}} autres dates limites à 3 jours près (votre maximum : {{max}} par semaine).",
       "caution_pour": "Caution {{caution}} — reste {{headroom}} sous votre plafond de {{ceiling}} (bloquées {{blocked}}, à constituer {{toSetUp}}).",
       "caution_contre": "Caution {{caution}} — dépasse votre marge de {{headroom}} (plafond {{ceiling}}, bloquées {{blocked}}, à constituer {{toSetUp}}).",
-      "papiers": "{{valid}} papiers sur {{total}} valides à la date limite.",
+      "papiers": "{{valid}} pièces sur {{total}} valides à la date limite.",
       "papiers_missing": "Manquent : {{missing}}.",
       "historique": "Vous avez gagné {{won}} sur {{decided}} ({{segment}}).",
       "retours_liked_one": "Vous avez suivi un avis similaire ({{count}})",
@@ -1745,7 +1745,7 @@
       "retours_hidden_one": "Vous avez masqué un avis similaire ({{count}})",
       "retours_hidden_other": "Vous avez masqué des avis similaires ({{count}})",
       "retours_example": "par exemple « {{example}} »",
-      "retours_reasons": "raison : {{reasons}}",
+      "retours_reasons": "motif : {{reasons}}",
       "mots_ia": "Aucun de vos mots, mais l'IA a lu votre métier : {{trades}}. À vérifier."
     },
     "profile": {
@@ -1792,23 +1792,23 @@
       "goQualifications": "Voir mes qualifications",
       "save": "Enregistrer le profil",
       "saved": "Profil enregistré.",
-      "stale": "Le profil a changé — rechargez.",
+      "stale": "Le profil a été modifié : rechargez la page.",
       "reload": "Recharger",
       "incomplete": "Profil incomplet : ajoutez des mots, des zones ou une taille pour que les avis soient classés.",
       "readOnly": "Seul un responsable des marchés peut modifier ce profil.",
       "suggested": "Valeurs proposées d’après votre entreprise : vérifiez puis enregistrez.",
       "error": {
         "natures": "Cochez au moins une nature.",
-        "estMin": "Montant minimum non compris.",
-        "estMax": "Montant maximum non compris.",
+        "estMin": "Montant minimum illisible.",
+        "estMax": "Montant maximum illisible.",
         "range": "Le minimum dépasse le maximum.",
-        "ceiling": "Plafond non compris.",
+        "ceiling": "Plafond illisible.",
         "minDays": "Jours de préparation : entre 0 et 60.",
         "maxSameWeek": "Dates limites par semaine : entre 1 et 20.",
-        "label": "Donnez un nom à chaque domaine et à chaque zone.",
-        "words": "Chaque domaine et chaque zone a besoin d’au moins un mot.",
+        "label": "Indiquez un nom pour chaque domaine et chaque zone.",
+        "words": "Chaque domaine et chaque zone doit contenir au moins un mot.",
         "duplicate": "Deux domaines ou deux zones portent le même nom.",
-        "tooMany": "Trop de mots dans une liste (40 au plus)."
+        "tooMany": "Trop de mots dans une liste (40 maximum)."
       },
       "trades": "Vos métiers",
       "tradesHelp": "Touchez vos métiers. L'IA s'en sert pour trouver les avis écrits autrement."
@@ -1827,9 +1827,9 @@
       "ia": "Lu par l'IA"
     },
     "match": {
-      "tres_bon": "Très bon match",
-      "a_etudier": "Bon match",
-      "faible": "Match faible"
+      "tres_bon": "Très bonne correspondance",
+      "a_etudier": "Bonne correspondance",
+      "faible": "Correspondance faible"
     },
     "matchLine": "{{match}} critères sur {{count}} correspondent",
     "tradeLine": "{{families}} : {{words}}",
@@ -1846,10 +1846,10 @@
     "count_one": "{{count}} avis",
     "count_other": "{{count}} avis",
     "hide": {
-      "title": "Masquer cet avis — pas intéressé ?",
-      "body": "L’avis passe sous « Masqués ». Dites pourquoi si vous voulez : Mosaid en tiendra compte pour les avis similaires.",
-      "reason": "Raison (facultatif)",
-      "none": "Sans raison",
+      "title": "Masquer cet avis ?",
+      "body": "L’avis passe sous « Masqués ». Indiquez pourquoi si vous le souhaitez : Mosaid en tiendra compte pour les avis similaires.",
+      "reason": "Motif (facultatif)",
+      "none": "Sans motif",
       "note": "Note (facultatif)",
       "confirm": "Masquer"
     },
@@ -1866,11 +1866,11 @@
       "next": "Prochaine étape : {{step}}",
       "step": {
         "natures": "cochez vos natures",
-        "taille": "donnez votre taille habituelle",
+        "taille": "indiquez votre taille habituelle",
         "domaines": "ajoutez les mots de vos métiers",
         "zones": "choisissez vos zones",
         "qualifications": "ajoutez vos qualifications",
-        "caution": "donnez le plafond de vos cautions",
+        "caution": "indiquez le plafond de vos cautions",
         "exclusions": "ajoutez des mots à éviter"
       },
       "edit": "Compléter mon profil"
@@ -1904,11 +1904,11 @@
       "filtering": "Alerte : {{name}}",
       "clear": "Voir tous les avis",
       "error": {
-        "label": "Donnez un nom à l’alerte.",
+        "label": "Indiquez un nom pour l’alerte.",
         "empty": "Choisissez au moins un critère : mots, région, nature ou taille.",
         "words": "Mot refusé (3 à 60 lettres) : {{words}}",
-        "min": "Montant minimum non compris.",
-        "max": "Montant maximum non compris.",
+        "min": "Montant minimum illisible.",
+        "max": "Montant maximum illisible.",
         "range": "Le minimum dépasse le maximum."
       },
       "badge_one": "{{count}} nouvel avis dans vos alertes",
@@ -2045,11 +2045,11 @@
       },
       "error": {
         "decidedOn": "Date du résultat : jj/mm/aaaa.",
-        "buyerName": "Donnez l’acheteur public.",
-        "object": "Donnez l’objet.",
-        "estimate": "Estimation : montant non compris.",
-        "ours": "Votre montant : montant non compris.",
-        "winner": "Montant de l’attributaire : montant non compris.",
+        "buyerName": "Indiquez l’acheteur public.",
+        "object": "Indiquez l’objet.",
+        "estimate": "Estimation : montant illisible.",
+        "ours": "Votre montant : montant illisible.",
+        "winner": "Montant de l’attributaire : montant illisible.",
         "rank": "Rang : un nombre de 1 à 999 (1 ou vide pour un marché gagné)."
       }
     },
@@ -2068,7 +2068,7 @@
         "nature": "Ligne {{row}} : la nature doit être travaux, fournitures ou services.",
         "buyer": "Ligne {{row}} : l’acheteur manque.",
         "object": "Ligne {{row}} : l’objet manque.",
-        "amount": "Ligne {{row}} : un montant n’est pas compris.",
+        "amount": "Ligne {{row}} : un montant est illisible.",
         "basis": "Ligne {{row}} : la base doit être HT ou TTC.",
         "tooMany": "Plus de 500 lignes : collez-les en plusieurs fois."
       },
@@ -2080,7 +2080,7 @@
     "noRight": "Vous ne pouvez pas voir les clients : demandez à un responsable de lier le client acheteur.",
     "search": "Chercher un client",
     "searchHint": "Nom du client",
-    "hint": "Le maître d'ouvrage avec qui le marché sera fait.",
+    "hint": "Le maître d'ouvrage avec qui le marché sera conclu.",
     "none": "— Aucun client lié —",
     "public": "Acheteurs publics",
     "others": "Autres clients",
@@ -2111,7 +2111,7 @@
     "pickFirst": "Choisissez un client.",
     "type": "Type d'acheteur",
     "ice": "ICE",
-    "dialogHelp": "Le client reste le même ; seule sa marque d'acheteur public change.",
+    "dialogHelp": "Le client reste le même ; seul son statut d'acheteur public change.",
     "empty": "Aucun acheteur public",
     "emptyHelp": "Ajoutez les communes, offices et ministères qui publient vos appels d'offres.",
     "editOne": "Modifier : {{name}}",
@@ -2144,7 +2144,7 @@
   "noticeAi": {
     "title": "Ce que l'IA a lu",
     "pasLu": "Pas encore lu par l'IA.",
-    "ecarte": "Lecture IA écartée : le texte semblait donner des ordres.",
+    "ecarte": "Lecture IA écartée : le texte semblait contenir des consignes adressées à l'IA.",
     "readAt": "Lu par l'IA le {{at}}. À vérifier sur le dossier.",
     "tronque": "Avis long : l'IA n'en a lu qu'une partie.",
     "source": "Texte de l'avis",
@@ -2159,7 +2159,7 @@
       "mauvais_metier": "Mauvais métier",
       "exigence_fausse": "Exigence fausse",
       "mauvais_lot": "Mauvais lot",
-      "autre": "Autre raison"
+      "autre": "Autre motif"
     },
     "req": {
       "visite_obligatoire": "Visite des lieux obligatoire",

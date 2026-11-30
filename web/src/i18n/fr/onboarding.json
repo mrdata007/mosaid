@@ -1,7 +1,7 @@
 {
   "title": "Premiers pas",
   "description": "Préparez votre entreprise pour travailler dans Mosaid.",
-  "progress": "{{done}} sur {{total}} étapes faites",
+  "progress": "{{done}} étapes terminées sur {{total}}",
   "reopen": "Ouvrir le guide",
   "back": "Retour",
   "hide": "Masquer",
@@ -10,7 +10,7 @@
   "resume": "Reprendre",
   "assistant": "Mosaid IA",
   "error": "Le guide n’a pas pu être chargé.",
-  "saveError": "Le changement n’a pas été enregistré.",
+  "saveError": "La modification n’a pas été enregistrée.",
   "forbidden": "Ce guide est réservé aux personnes qui gèrent l’entreprise ou son équipe.",
   "empty": "Aucune étape disponible avec vos droits actuels.",
   "businessLocked": "Votre formule permet de consulter le guide. Les actions de configuration sont indisponibles pour le moment.",
@@ -18,7 +18,7 @@
   "step": {
     "company": { "title": "Votre société", "hint": "Recopiez les informations de votre société depuis vos documents." },
     "data": { "title": "Vos données", "hint": "Commencez par un seul fichier Excel." },
-    "team": { "title": "Votre équipe", "hint": "Choisissez son rôle puis remettez-lui sa fiche d’accès." },
+    "team": { "title": "Votre équipe", "hint": "Ajoutez une personne, choisissez son rôle, puis remettez-lui sa fiche d’accès." },
     "document": { "title": "Premier devis ou première facture", "hint": "Choisissez un client, puis ajoutez le premier article." },
     "phone": { "title": "Votre téléphone", "hint": "Ouvrez le lien d’inscription sur l’appareil à connecter." }
   },

@@ -24,24 +24,24 @@
     "tacheron": "Tâcheron"
   },
   "refusal": {
-    "network": "Pas de réseau. Rien n'est perdu : appuyez encore, le même envoi repart.",
+    "network": "Pas de réseau. Rien n'est perdu : appuyez à nouveau pour renvoyer.",
     "pin": "Code PIN non confirmé : rien n'a été signé.",
-    "self": "Vous l'avez fait vous-même : une autre personne du bureau doit décider.",
-    "forbidden": "Vous n'avez pas le droit de faire cela.",
+    "self": "Vous en êtes l'auteur : une autre personne du bureau doit décider.",
+    "forbidden": "Vous n'avez pas l'autorisation pour cette action.",
     "not_found": "Introuvable : il a peut-être été supprimé, ou vous n'y avez plus accès.",
-    "invalid_transition": "Cette feuille a déjà changé. Elle vient d'être rechargée.",
+    "invalid_transition": "Cette feuille a été modifiée entre-temps. Elle vient d'être rechargée.",
     "invalid_date": "Ce jour est trop ancien : l'appel se fait le jour même ou dans les 7 jours.",
     "worker_busy": "Un ouvrier est déjà compté une journée entière sur un autre chantier ce jour-là.",
     "proposal_pending": "Un nouveau journalier de cette feuille attend encore une décision : acceptez-le ou refusez-le d'abord.",
     "duplicate_id_number": "Ce n° de CIN existe déjà pour un autre ouvrier.",
-    "already_decided": "Déjà décidé. La liste vient d'être rechargée.",
-    "project_closed": "Ce chantier est fermé.",
-    "invalid_event": "Cet envoi a déjà servi pour autre chose. Rechargez la page et vérifiez.",
+    "already_decided": "Déjà traité. La liste vient d'être rechargée.",
+    "project_closed": "Ce chantier est clôturé.",
+    "invalid_event": "Cette action a déjà été envoyée avec d'autres valeurs. Rechargez la page et vérifiez.",
     "too_large": "Photo trop lourde.",
     "invalid_file": "Ce fichier n'est pas une photo (JPEG, PNG ou WebP).",
     "quota_exceeded": "Trop de photos envoyées aujourd'hui. Réessayez demain.",
-    "invalid_input": "Une valeur n'est pas valable.",
-    "other": "Ça n'a pas marché. Rechargez la page et vérifiez.",
+    "invalid_input": "Une valeur n'est pas valide.",
+    "other": "Une erreur est survenue. Rechargez la page et vérifiez.",
     "already_reversed": "Cette journée a déjà été corrigée."
   },
   "roll": {
@@ -73,7 +73,7 @@
     "save": "Enregistrer",
     "sign": "Signer",
     "signing": "Signature…",
-    "signForbidden": "Signer demande le chef connecté avec son visage et son code.",
+    "signForbidden": "Pour signer, le chef de chantier doit être connecté avec son visage et son code PIN.",
     "saved": "Appel enregistré",
     "signed": "Feuille signée : le bureau va la valider",
     "signedNote": "Signée par {{name}}. Le bureau va la valider.",
@@ -83,7 +83,7 @@
   },
   "add": {
     "title": "Ajouter un journalier",
-    "help": "Deux photos sur place : son visage, puis sa carte d'identité. La carte part au bureau, elle ne s'affiche pas ici. Le bureau recopie le n° de CIN depuis la carte.",
+    "help": "Deux photos sur place : son visage, puis sa carte d'identité. La photo de la carte est envoyée au bureau et ne s'affiche pas ici. Le bureau recopie le n° de CIN depuis la carte.",
     "face": "Photo du visage",
     "faceTaken": "Visage pris",
     "card": "Photo de la carte (CIN)",
@@ -101,11 +101,11 @@
     "sending": "Envoi…",
     "cancel": "Annuler",
     "done": "{{name}} est envoyé au bureau",
-    "forbidden": "Seul le chef connecté avec son visage et son code peut ajouter un journalier.",
-    "photoUsed": "Une de ces photos a déjà servi pour un autre journalier. Rien n'a été envoyé : appuyez encore sur « Envoyer au bureau », les photos repartent comme nouvelles.",
+    "forbidden": "Seul le chef de chantier, connecté avec son visage et son code PIN, peut ajouter un journalier.",
+    "photoUsed": "Une de ces photos a déjà servi pour un autre journalier. Rien n'a été envoyé : appuyez à nouveau sur « Envoyer au bureau » pour renvoyer les photos.",
     "required": {
       "name": "Le nom est obligatoire.",
-      "cin": "N° de CIN non valable (1 ou 2 lettres puis des chiffres, ex. BK123456).",
+      "cin": "N° de CIN non valide (1 ou 2 lettres puis des chiffres, ex. BK123456).",
       "face": "La photo du visage est obligatoire.",
       "id": "La photo de la carte est obligatoire."
     }
@@ -135,7 +135,7 @@
     "waitingWorkers_one": "{{count}} nouveau journalier attend une décision (Nouveaux journaliers) avant la validation.",
     "waitingWorkers_other": "{{count}} nouveaux journaliers attendent une décision (Nouveaux journaliers) avant la validation.",
     "toDecide": "À décider",
-    "refusedWorker": "Refusé : ne compte pas",
+    "refusedWorker": "Refusé : non compté",
     "headCount_one": "{{count}} ouvrier compté",
     "headCount_other": "{{count}} ouvriers comptés",
     "validate": "Valider",
@@ -167,26 +167,26 @@
     "close": "Fermer",
     "accept": "Accepter",
     "acceptTitle": "Accepter {{name}}",
-    "acceptHelp": "Recopiez le nom et le n° de CIN depuis la photo de la carte. Le vérificateur les contrôlera.",
+    "acceptHelp": "Recopiez le nom et le n° de CIN depuis la photo de la carte. Le Vérificateur les contrôlera.",
     "accepted": "{{name}} est accepté",
     "cnss": "N° CNSS",
     "kind": "Type",
     "rate": "Taux journalier",
     "acceptErrors": {
       "name": "Le nom est obligatoire.",
-      "cin": "N° de CIN non valable (1 ou 2 lettres puis des chiffres, ex. BK123456).",
-      "cnss": "N° CNSS non valable (4 à 20 lettres ou chiffres).",
-      "rate": "Montant non valable."
+      "cin": "N° de CIN non valide (1 ou 2 lettres puis des chiffres, ex. BK123456).",
+      "cnss": "N° CNSS non valide (4 à 20 lettres ou chiffres).",
+      "rate": "Montant non valide."
     },
     "refuseWorker": "Refuser {{name}}",
-    "refuseWorkerHelp": "Ses photos partent à la corbeille. Il ne comptera sur aucune feuille.",
+    "refuseWorkerHelp": "Ses photos sont mises à la corbeille. Il ne sera compté sur aucune feuille.",
     "refusedDone": "Journalier refusé",
     "cinChoice": "N° de CIN saisi sur le chantier",
     "keepCin": "Garder la CIN",
     "deleteCin": "Supprimer la CIN",
-    "deleteCinForever": "Si vous la supprimez, elle est supprimée pour toujours : impossible de la récupérer.",
+    "deleteCinForever": "Une fois supprimée, la CIN ne pourra pas être récupérée.",
     "deleteCinTitle": "Supprimer la CIN de {{name}}",
-    "deleteCinConfirm": "Supprimer pour toujours",
+    "deleteCinConfirm": "Supprimer définitivement",
     "cinDeleted": "CIN supprimée"
   },
   "month": {
@@ -207,7 +207,7 @@
     "siteDaysHalf": "{{name}} : {{days}} j + {{half}} demi",
     "noCnssBanner_one": "{{count}} ouvrier a travaillé sans n° CNSS : {{names}}.",
     "noCnssBanner_other": "{{count}} ouvriers ont travaillé sans n° CNSS : {{names}}.",
-    "foot": "Jours comptés sur les feuilles validées. Mosaid compte les jours ; la paie et les cotisations se font à part.",
+    "foot": "Jours comptés sur les feuilles validées. Mosaid compte les jours ; la paie et les cotisations sont calculées à part.",
     "footWages": "Brut = taux journalier × jours (demi-journée = ½). Aucune cotisation n'est calculée ici."
   },
   "col": {
@@ -240,6 +240,6 @@
     "done": "Journée corrigée",
     "chip": "Correction",
     "reversed": "Corrigée",
-    "unchanged": "Rien n'a changé : choisissez une autre présence ou d'autres heures sup."
+    "unchanged": "Aucun changement : choisissez une autre présence ou d'autres heures sup."
   }
 }
