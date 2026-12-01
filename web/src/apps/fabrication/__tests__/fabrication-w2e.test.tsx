@@ -166,7 +166,8 @@ describe('W2-E screens', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Clôturer' }));
     expect(within(dialog).getByRole('alert')).toHaveTextContent('Indiquez le numéro de lot des produits finis.');
     await user.type(lot, 'LOT-TB-01');
-    await user.type(within(dialog).getByLabelText('Date de péremption (facultatif)'), '2027-06-30');
+    // G2: typed jj/mm/aaaa (our DateInput; the browser's box showed mm/dd/yyyy), sent ISO below
+    await user.type(within(dialog).getByLabelText('Date de péremption (facultatif)'), '30/06/2027');
     await user.click(within(dialog).getByRole('button', { name: 'Clôturer' }));
     await waitFor(() => expect(calls(runsClose.name)).toHaveLength(1));
     expect(calls(runsClose.name)[0]!.input).toEqual({ runId: FAB_RUNS.open, outputQty: 4, outputLocationId: locId(1), outputBatchNumber: 'LOT-TB-01', outputExpiryDate: '2027-06-30' });

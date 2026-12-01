@@ -15,6 +15,7 @@ import type { ApiClient } from '../../api/client';
 import { useApiClient, useOp } from '../../api/query';
 import { useSession } from '../../auth/session';
 import { Dialog } from '../../views/dialog/Dialog';
+import { FilePicker } from '../../views/form/FilePicker';
 import { Money } from '../../i18n/Money';
 import { useLabel } from '../../shell/context';
 import type { FieldDef, FormAction, FormDef, Option } from '../../views/form/types';
@@ -285,7 +286,7 @@ function PaperDialog({ rec, onClose }: { rec: Guarantee; onClose: () => void }) 
         <p className="o-mp-warn">{label(mk('gPaper.noFolder'))}</p>
       ) : (
         <Row labelKey={mk('gPaper.file')}>
-          {(id) => <input id={id} type="file" className="o-field__input" accept="application/pdf,image/*" aria-invalid={missing || undefined} onChange={(e) => (setFile(e.target.files?.[0] ?? null), (made.current = null), setMissing(false))} />}
+          {(id) => <FilePicker id={id} accept="application/pdf,image/*" invalid={missing} onChange={(e) => (setFile(e.target.files?.[0] ?? null), (made.current = null), setMissing(false))} />}
         </Row>
       )}
       {missing && (

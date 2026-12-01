@@ -6,6 +6,7 @@ import { useApiClient, useOp } from '../../api/query';
 import { apiBase } from '../../api/transport';
 import { useSession } from '../../auth/session';
 import { usePlan } from '../../plan/context';
+import { FilePicker } from '../../views/form/FilePicker';
 import { ErrorState } from '../../views/states/states';
 import { Field } from './ui';
 
@@ -89,11 +90,11 @@ export function CompanyMetadata() {
       <legend>{t('title')}</legend>
       <Field label={t('logo')} htmlFor={logoId} error={logoTooLarge ? t('tooLarge') : undefined}>
         {logoFileId && logoDraft !== null && <img src={`${apiBase()}/v1/files/${logoFileId}`} alt={t('logo')} />}
-        <input
-          ref={picker}
+        <FilePicker
+          inputRef={picker}
           id={logoId}
-          type="file"
           accept="image/jpeg,image/png,image/webp"
+          fileName={logoDraft?.file.name ?? null}
           onChange={(event) => {
             const file = event.currentTarget.files?.[0];
             setLogoDraft(file ? { id: crypto.randomUUID(), file } : undefined);

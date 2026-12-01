@@ -1,8 +1,10 @@
 import { checksPage, type OpInput, type OpOutput } from '@erp/contract';
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useMediaQuery } from '../../styles/useMediaQuery';
 import { Dialog } from '../../views/dialog/Dialog';
+import { DateInput } from '../../views/form/DateInput';
+import '../../views/form/formbar.css';
 import { AGE_FILTERS, KNOWN_SUBJECTS, personName, subjectOf } from './logic';
 
 type Params = (key: string, value: string) => void;
@@ -43,16 +45,19 @@ export function QueueFilters({ params, facets, history, change }: {
   const { t } = useTranslation('verification');
   const phone = useMediaQuery('(width < 48em)');
   const [sheet, setSheet] = useState(false);
+  const ids = useId();
   const val = (key: string, fallback = 'all') => params.get(key) || fallback;
   const people = history ? facets?.deciders : facets?.requesters;
   const who = history ? 'decidedBy' : 'by';
   const types = new Set<string>([...KNOWN_SUBJECTS, ...(facets?.types ?? []).map(x => x.type)]);
   const chosen = val('type');
   if (chosen !== 'all') types.add(chosen);
+  // G2: the app's bar (label above, every box the button height, dates typed jj/mm/aaaa and sent ISO)
   const select = (key: string, label: string, items: { value: string; label: string }[], fallback?: string) =>
-    <label><span>{label}</span><select className="o-field__input" aria-label={label} value={val(key, fallback)}
-      onChange={e => change(key, e.target.value)}>{items.map(o => <option key={o.value} value={o.value} dir="auto">{o.label}</option>)}</select></label>;
-  const filters = <div className="o-verif__filters" role="group" aria-label={t('filters.label')}>
+    <div className="o-field" data-size="list"><label className="o-field__label" htmlFor={`${ids}-${key}`}>{label}</label>
+      <select id={`${ids}-${key}`} className="o-field__input" value={val(key, fallback)}
+        onChange={e => change(key, e.target.value)}>{items.map(o => <option key={o.value} value={o.value} dir="auto">{o.label}</option>)}</select></div>;
+  const filters = <div className="o-verif__filters o-formbar" role="group" aria-label={t('filters.label')}>
     {select('type', t('filters.type'), [{ value: 'all', label: t('filters.allTypes') }, ...[...types].map(type => ({ value: type, label: t(`subject.${subjectOf(type)}`) }))])}
     {!history && select('age', t('filters.age'), AGE_FILTERS.map(value => ({ value, label: t(`filters.ages.${value}`) })))}
     {select(who, t(history ? 'col.decidedBy' : 'filters.requester'), [
@@ -62,14 +67,15 @@ export function QueueFilters({ params, facets, history, change }: {
     ])}
     {history && select('decision', t('col.status'), [{ value: 'all', label: t('filters.allDecisions') },
       ...(['approved','rejected'] as const).map(value => ({ value, label: t(`status.${value}`) }))])}
-    {history && (['from','to'] as const).map(key => <label key={key}><span>{t(`filters.${key}`)}</span>
-      <input type="date" className="o-field__input" value={val(key, '')} onChange={e => change(key, e.target.value)} /></label>)}
+    {history && (['from','to'] as const).map(key => <div key={key} className="o-field" data-size="date">
+      <label className="o-field__label" htmlFor={`${ids}-${key}`}>{t(`filters.${key}`)}</label>
+      <DateInput id={`${ids}-${key}`} value={val(key, '') || null} placeholder="hint" onChange={iso => change(key, iso ?? '')} /></div>)}
     {select('sort', t(history ? 'col.decidedAt' : 'col.requestedAt'),
       (['asc','desc'] as const).map(value => ({ value, label: t(`filters.${value}`) })), 'desc')}
   </div>;
-  return <div className="o-verif__tools">
-    <label className="o-verif__search"><span>{t('filters.search')}</span>
-      <input type="search" className="o-field__input" maxLength={100} value={val('q','')} onChange={e => change('q', e.target.value)} /></label>
+  return <div className="o-verif__tools o-formbar">
+    <div className="o-field o-verif__search" data-size="wide"><label className="o-field__label" htmlFor={`${ids}-q`}>{t('filters.search')}</label>
+      <input id={`${ids}-q`} type="search" className="o-field__input" maxLength={100} value={val('q','')} onChange={e => change('q', e.target.value)} /></div>
     {phone ? <><button type="button" className="o-btn o-btn--secondary" onClick={() => setSheet(true)}>{t('filters.label')}</button>
       {sheet && <Dialog title={t('filters.label')} onClose={() => setSheet(false)} buttons={[
         { label: t('filters.show'), primary: true, onClick: () => setSheet(false) },

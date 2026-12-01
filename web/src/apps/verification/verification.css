@@ -11,20 +11,10 @@
   min-block-size: 0;
 }
 
-.o-verif__filters {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--o-verif-gap);
-  align-items: center;
-}
-
-.o-verif__filters .o-field__input {
-  inline-size: auto;
-}
-
-.o-verif__filters select.o-field__input {
-  max-inline-size: 100%;
-  min-block-size: 44px;
+/* the filters: the shared bar (views/form/formbar.css, G2) inside the tools bar */
+.o-verif__tools .o-verif__filters {
+  flex: 1 1 100%;
+  margin-block-end: 0;
 }
 
 .o-verif__waiting {
@@ -251,7 +241,6 @@
   padding: var(--o-sheet-pad);
 }
 
-.o-verif__tools,
 .o-verif__bulk {
   display: flex;
   flex-wrap: wrap;
@@ -260,26 +249,6 @@
   margin-block-end: 12px;
 }
 
-.o-verif__tools label,
-.o-verif__filters label {
-  display: grid;
-  gap: 4px;
-  min-inline-size: 0;
-  color: var(--o-color-muted);
-}
-
-.o-verif__search {
-  flex: 1 1 240px;
-}
-
-.o-verif__search input {
-  inline-size: 100%;
-  min-block-size: 44px;
-  padding-inline: 12px;
-  border: 1px solid var(--o-color-border);
-  border-radius: var(--o-sheet-radius);
-  background: var(--o-color-surface);
-}
 
 .o-verif__list thead .o-verif__check {
   inline-size: 56px;
@@ -345,10 +314,9 @@
 @media (max-width: 767px) {
   .o-verif__content { padding: 8px; }
   .o-verif__content:has(.o-verif__bulk) { padding-block-end: 136px; }
-  .o-verif__tools { align-items: end; }
-  .o-verif__search { flex-basis: 165px; }
-  .o-verif__filters { align-items: stretch; }
-  .o-verif__filters label { flex: 1 1 100%; }
+  /* the search and the Filtres button share the row; in the sheet, one filter per row */
+  .o-verif__tools .o-verif__search[data-size="wide"] { flex: 1 1 165px; }
+  .o-verif__filters.o-formbar .o-field { flex: 1 1 100%; }
   .o-verif__tools .o-dialog-backdrop { align-items: end; }
   .o-verif__tools .o-dialog { inline-size: 100%; }
   .o-verif__waiting { overflow-x: visible; }

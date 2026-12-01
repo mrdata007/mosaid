@@ -23,6 +23,7 @@ import { useApiClient, useOp } from '../../api/query';
 import { formatMoney } from '../../i18n/format';
 import { usePermissions } from '../../shell/context';
 import { Dialog } from '../../views/dialog/Dialog';
+import { DateInput } from '../../views/form/DateInput';
 import { moneyInput, parseMoney } from '../../views/form/parse';
 import { Empty, ErrorState, Loading, useToast } from '../../views/states/states';
 import type { Employee } from './logic';
@@ -248,7 +249,7 @@ function TermsDialog({ rec, current, onClose }: { rec: Employee; current: Terms 
           </select>
         </Field>
         <Field id={`${id}-y`} label={t('pay.fields.seniorityStart')}>
-          <input id={`${id}-y`} className="o-field__input" type="date" dir="ltr" value={d.seniorityStart} onChange={(e) => set({ seniorityStart: e.target.value })} />
+          <DateInput id={`${id}-y`} value={d.seniorityStart || null} placeholder="hint" onChange={(iso) => set({ seniorityStart: iso ?? '' })} />
         </Field>
         <label className="o-pay__check">
           <input type="checkbox" checked={d.cimrMember} onChange={(e) => set({ cimrMember: e.target.checked })} />

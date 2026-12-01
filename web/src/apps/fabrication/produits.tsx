@@ -20,6 +20,7 @@ import { useSession } from '../../auth/session';
 import { i18n } from '../../i18n';
 import { useLabel } from '../../shell/context';
 import { Dialog } from '../../views/dialog/Dialog';
+import { FilePicker } from '../../views/form/FilePicker';
 import type { FieldDef, FormAction, FormDef, Option, SmartButton } from '../../views/form/types';
 import { defineLocalList, localPage } from '../../views/list/types';
 import type { ListQueryLike } from '../../views/search/model';
@@ -277,7 +278,7 @@ export function NewProductDialog({ onClose }: { onClose: () => void }) {
         <label className="o-fab-dialog__label" htmlFor={fileInput}>
           {label(k('addStep.picture'))}
         </label>
-        <input id={fileInput} type="file" accept="image/jpeg,image/png,image/webp" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
+        <FilePicker id={fileInput} accept="image/jpeg,image/png,image/webp" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
       </div>
       {refusal && (
         <p className="o-fab-dialog__error" role="alert">
@@ -362,7 +363,7 @@ export function AddStepDialog({ rec, onClose }: { rec: Product; onClose: () => v
         <label className="o-fab-dialog__label" htmlFor={fileInput}>
           {label(k('addStep.picture'))}
         </label>
-        <input id={fileInput} type="file" accept="image/jpeg,image/png,image/webp" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
+        <FilePicker id={fileInput} accept="image/jpeg,image/png,image/webp" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
       </div>
       {refusal && (
         <p className="o-fab-dialog__error" role="alert">
