@@ -82,7 +82,7 @@ function Card({ def, row, onOpen: openRecord }: { def: AnyKanban; row: never; on
     return (
       <article className="o-kanban__card o-kanban__card--picture" role="button" tabIndex={0} onClick={onOpen} onKeyDown={keys}>
         <div className="o-kanban__picture" aria-hidden="true">
-          {def.picture(row) === 'company' ? <BuildingIcon /> : <PersonIcon />}
+          {def.initials ? <span className="o-kanban__initials">{initialsOf(def.title(row))}</span> : def.picture(row) === 'company' ? <BuildingIcon /> : <PersonIcon />}
         </div>
         <div className="o-kanban__details">
           <span className="o-kanban__title">{def.title(row)}</span>
@@ -139,6 +139,14 @@ function Card({ def, row, onOpen: openRecord }: { def: AnyKanban; row: never; on
       </div>
     </article>
   );
+}
+
+/** "Atelier Bois du Souss" -> "AB"; one word -> its first two letters; nothing usable -> "?". */
+export function initialsOf(name: string): string {
+  const words = name.trim().split(/\s+/).filter((w) => /[\p{L}\p{N}]/u.test(w));
+  const first = (w: string) => Array.from(w.replace(/^[^\p{L}\p{N}]+/u, ''))[0] ?? '';
+  const out = words.length >= 2 ? first(words[0]!) + first(words[1]!) : Array.from(words[0] ?? '').filter((c) => /[\p{L}\p{N}]/u.test(c)).slice(0, 2).join('');
+  return out === '' ? '?' : out.toLocaleUpperCase();
 }
 
 /** A record's photo; a file that cannot be read falls back to the drawn placeholder (no broken image). */

@@ -315,6 +315,15 @@
   .o-crm-col__btn, .o-crm-iconbtn { min-inline-size: 44px; min-block-size: 44px; }
 }
 
+/* G6: on a tablet the stages share the width (4 stages side by side at 894 px) instead of 3 cut at 300 px each. */
+@media (48em <= width < 75rem) {
+  .o-crm-board-content .o-dragboard__column:not([data-folded]) {
+    flex: 1 1 10rem;
+    min-inline-size: 10rem;
+    inline-size: auto;
+  }
+}
+
 @media (min-width: 75rem) {
   .o-crm-board-content .o-dragboard__column:not([data-folded]) {
     flex: 1 0 13rem;
@@ -325,4 +334,12 @@
 /* G10: on the opportunity form a line under a field is only ever a refused value (field-errors.ts): said in red. */
 .o-form-view[data-form="crm.opportunity.form"] .o-field__hint {
   color: var(--o-color-danger);
+}
+
+/* G6: one short line over the board telling a card can be dragged. */
+.o-crm-hint {
+  margin: 0;
+  padding: 8px 16px 0;
+  color: var(--o-color-muted);
+  font-size: 0.875rem;
 }
