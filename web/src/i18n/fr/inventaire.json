@@ -21,7 +21,7 @@
     "stock": "Stock",
     "emplacements": "Emplacements",
     "historique": "Historique des déplacements",
-    "vieillissement": "Vieillissement de l'inventaire",
+    "vieillissement": "Ancienneté du stock",
     "performance": "Performance",
     "configuration-menu": "Configuration",
     "parametres": "Paramètres",
@@ -75,8 +75,8 @@
     "emptyTitle": "Aucun produit à réapprovisionner",
     "emptyHelp": "Les produits apparaissent ici lorsque leur stock disponible passe sous le minimum prévu.",
     "openStock": "Voir les niveaux de stock",
-    "title": "Commander une fois",
-    "intro": "Choisissez le fournisseur et les quantités à acheter : une demande de prix s'ouvre, déjà remplie. Vous tapez les prix puis vous l'enregistrez.",
+    "title": "Commande ponctuelle",
+    "intro": "Choisissez le fournisseur et les quantités à acheter : une demande de prix s'ouvre, déjà remplie. Saisissez ensuite les prix, puis enregistrez-la.",
     "supplier": "Fournisseur",
     "search": "Tapez au moins 2 lettres du nom…",
     "loading": "Chargement…",
@@ -88,8 +88,8 @@
     "cancel": "Annuler",
     "refusal": {
       "supplier": "Choisissez d'abord le fournisseur.",
-      "nothing": "Aucune quantité à acheter : tapez une quantité sur au moins une ligne.",
-      "invalid": "Une quantité n'est pas valable.",
+      "nothing": "Aucune quantité à acheter : saisissez une quantité sur au moins une ligne.",
+      "invalid": "Une quantité n'est pas valide.",
       "forbidden": "Vous n'avez pas le droit de préparer une demande de prix."
     }
   },
@@ -97,7 +97,7 @@
     "status": {
       "draft": "Brouillon",
       "waiting": "En attente",
-      "done": "Fait",
+      "done": "Validé",
       "cancelled": "Annulé"
     },
     "columns": {
@@ -106,7 +106,7 @@
       "from": "De",
       "to": "Vers",
       "contact": "Contact",
-      "scheduled": "Date planifiée",
+      "scheduled": "Date prévue",
       "origin": "Document d'origine",
       "status": "Statut"
     },
@@ -124,12 +124,12 @@
       "unreserve": "Annuler la réservation",
       "checkAvailability": "Vérifier la disponibilité",
       "duplicate": "Dupliquer",
-      "scrap": "Rebut"
+      "scrap": "Mettre au rebut"
     },
     "cancel": {
       "title": "Annuler le transfert",
       "reason": "Motif",
-      "reasonRequired": "Écrivez le motif de l'annulation.",
+      "reasonRequired": "Indiquez le motif de l'annulation.",
       "confirm": "Annuler le transfert",
       "back": "Retour",
       "done": "Transfert annulé"
@@ -139,7 +139,7 @@
     },
     "fields": {
       "type": "Type d'opération",
-      "scheduled": "Date planifiée",
+      "scheduled": "Date prévue",
       "effective": "Date effective"
     },
     "tabs": {
@@ -158,7 +158,7 @@
     }
   },
   "receipts": {
-    "draftRefused": "Enregistrement refusé. La modification du dépôt ou du prix nécessite le droit de gérer les achats. Votre saisie est conservée.",
+    "draftRefused": "Enregistrement refusé. La modification de l'emplacement ou du prix nécessite le droit de gérer les achats. Votre saisie est conservée.",
     "columns": {
       "supplierRef": "Référence fournisseur"
     },
@@ -175,7 +175,7 @@
     },
     "posted": "Réception validée : les produits sont en stock",
     "banner": {
-      "over": "Plus que ce qui reste à recevoir sur la commande : vérifiez les quantités avant de valider.",
+      "over": "Quantité supérieure au reste à recevoir sur la commande : vérifiez les quantités avant de valider.",
       "needsCheck": "À vérifier : cette réception a été saisie depuis un téléphone ou une photo."
     },
     "smart": {
@@ -249,13 +249,13 @@
     },
     "dialog": {
       "title": "Retourner des produits",
-      "body": "Indiquez ce que le client rend. Le bon de retour est créé en brouillon : rien n'entre en stock avant Valider.",
+      "body": "Indiquez ce que le client rend. Le bon de retour est créé en brouillon : rien n'entre en stock avant la validation.",
       "save": "Créer le retour",
       "back": "Annuler",
       "noLine": "Indiquez au moins une quantité à retourner.",
-      "badQty": "Quantité invalide : un nombre au-dessus de 0.",
+      "badQty": "Quantité non valide : saisissez un nombre supérieur à 0.",
       "inDrafts": "{{qty}} déjà sur un retour en brouillon",
-      "today": "Vide = aujourd'hui"
+      "today": "Si vide : aujourd'hui"
     },
     "created": "Bon de retour créé (brouillon)",
     "posted": "Retour validé : les produits sont revenus en stock",
@@ -272,11 +272,11 @@
   },
   "receiptLots": {
     "datePlaceholder": "jj/mm/aaaa",
-    "storeNotSet": "La réception est gardée en brouillon et son emplacement n’est pas encore enregistré : cliquez encore pour réessayer.",
+    "storeNotSet": "La réception est conservée en brouillon, mais son emplacement n’est pas encore enregistré : cliquez à nouveau pour réessayer.",
     "expiredTitle": "Lot déjà périmé",
-    "expiredBody": "Un lot de cette réception a une date de péremption déjà passée. Il entrera dans le stock (et sera signalé Expiré dans Lots). Corrigez la date si c’est une erreur, ou mettez-le ensuite au Rebut.",
+    "expiredBody": "Un lot de cette réception a une date de péremption déjà passée. Il entrera dans le stock (et sera signalé Expiré dans Lots). Corrigez la date si c’est une erreur, ou mettez-le ensuite au rebut.",
     "expiredConfirm": "Recevoir quand même",
-    "expiredAgain": "Un lot a une date de péremption déjà passée. Corrigez-la, ou cliquez encore sur « Valider la réception » pour le recevoir quand même.",
+    "expiredAgain": "Un lot a une date de péremption déjà passée. Corrigez-la, ou cliquez à nouveau sur « Valider la réception » pour le recevoir quand même.",
     "line": "ligne {{n}} · {{name}}",
     "noSupplier": "Choisissez le fournisseur de la réception avant de la valider.",
     "batchMissing": "Indiquez le lot (colonne Lot) de : {{lines}}.",
@@ -288,7 +288,7 @@
     "location": "Emplacement de destination",
     "lotsMissing": "Indiquez le lot de : {{names}}.",
     "badExpiry": "Une date de péremption n'est pas au format jj/mm/aaaa : {{names}}.",
-    "overTitle": "Plus que la commande",
+    "overTitle": "Quantité supérieure à la commande",
     "overBody": "Vous recevez plus que ce qui reste à recevoir sur la commande. Vérifiez les quantités avant de valider :",
     "overLine": "{{name}} : commandé {{ordered}}, déjà reçu {{received}}, vous recevez {{qty}} (+{{over}})",
     "overLineShort": "{{name}} : +{{over}} au-delà de la commande",
@@ -297,11 +297,11 @@
     "overStale": "Une autre réception a été validée entre-temps : voici les chiffres à jour."
   },
   "transfers": {
-    "onlyLot": "Un seul lot ici : {{lot}}, pris si vous n’en choisissez pas.",
+    "onlyLot": "Un seul lot disponible ici : {{lot}}. Il est utilisé si vous n’en choisissez pas.",
     "batchRequired": "Ce produit est suivi par lots : choisissez son lot dans le champ « Lot ».",
     "title": "Transferts internes",
     "subtitle": "Transfert interne",
-    "done": "Transfert fait : le stock a été déplacé",
+    "done": "Transfert validé : le stock a été déplacé",
     "columns": {
       "date": "Date",
       "product": "Produit",
@@ -340,47 +340,47 @@
     "title": "Analyse d'entrepôt"
   },
   "errors": {
-    "network": "Pas de réponse du serveur. Réessayez : rien ne sera fait deux fois.",
+    "network": "Pas de réponse du serveur. Réessayez : rien ne sera enregistré deux fois.",
     "pin": "Code PIN annulé ou refusé : rien n'a été fait.",
     "forbidden": "Vous n'avez pas le droit de faire ce mouvement de stock.",
-    "insufficient_stock": "Pas assez de stock à cet emplacement pour cette quantité.",
+    "insufficient_stock": "Stock insuffisant à cet emplacement pour cette quantité.",
     "invalid_movement": "Mouvement impossible : vérifiez les emplacements (pas deux fois le même) et le lot.",
     "batch_required": "Ce produit est suivi par lots : indiquez ou choisissez son lot.",
     "expired_only": "Il ne reste que des lots périmés pour ce produit.",
-    "not_found": "Introuvable : l'enregistrement ou l'emplacement n'existe plus ou ne vous est pas visible.",
-    "invalid_event": "Ce mouvement a peut-être déjà été enregistré — rechargez la page et vérifiez avant de recommencer.",
+    "not_found": "Introuvable : l'enregistrement ou l'emplacement n'existe plus, ou vous n'y avez pas accès.",
+    "invalid_event": "Ce mouvement a peut-être déjà été enregistré : rechargez la page et vérifiez avant de recommencer.",
     "already_decided": "Ce document a déjà été validé ou annulé par quelqu'un d'autre : voici son état actuel.",
     "document_linked": "Impossible : un document validé (facture ou bon de retour) est lié à celui-ci.",
     "empty_document": "Ce document n'a aucune ligne.",
-    "over_delivered": "Plus que la quantité commandée : vérifiez le bon de livraison.",
+    "over_delivered": "Quantité supérieure à la commande : vérifiez le bon de livraison.",
     "invalid_transition": "Ce document n'est plus dans un état qui permet cette action.",
     "invalid_input": "Vérifiez les champs saisis.",
-    "over_returned": "Plus que ce qui reste à retourner sur ce bon de livraison (livré moins déjà retourné ou déjà passé en avoir).",
+    "over_returned": "Quantité supérieure au reste à retourner sur ce bon de livraison (livré moins déjà retourné ou déjà passé en avoir).",
     "return_invoiced": "Cette livraison est reprise sur une facture. Si la facture est encore un brouillon, annulez ce brouillon puis validez le retour ; si elle est validée, faites un avoir.",
-    "invalid_date": "Date impossible : ni dans le futur, ni avant la date du bon de livraison.",
+    "invalid_date": "Date impossible : elle ne peut être ni dans le futur, ni avant la date du bon de livraison.",
     "no_default_location": "Aucun entrepôt par défaut actif : choisissez un emplacement ou activez un entrepôt par défaut dans Inventaire › Configuration › Entrepôts.",
-    "price_required": "Indiquez le montant TTC sur chaque ligne sans commande d'achat, enregistrez, puis validez.",
+    "price_required": "Indiquez le montant TTC sur chaque ligne sans bon de commande, enregistrez, puis validez.",
     "other": "Le serveur a refusé ce mouvement. Rechargez la page et vérifiez.",
-    "stale": "Le stock a bougé pendant la validation : validez à nouveau.",
+    "stale": "Le stock a changé pendant la validation : validez à nouveau.",
     "supplier_return_link_invalid": "Ce retour ne correspond pas à cet avoir (fournisseur, article ou quantité).",
     "supplier_return_link_required": "Plusieurs retours fournisseur peuvent correspondre : choisissez le retour lié (Retours liés) avant de confirmer.",
     "first_count_costs_unchecked": "Un responsable doit vérifier les coûts avant de valider.",
-    "first_count_costs_basis_changed": "La TVA de l'entreprise a changé pendant le comptage : retapez les coûts des lignes « Coût à vérifier ».",
-    "first_count_value_too_large": "Quantité x coût trop grand : vérifiez la quantité ou le coût de la ligne.",
+    "first_count_costs_basis_changed": "La TVA de l'entreprise a changé pendant le comptage : ressaisissez les coûts des lignes « Coût à vérifier ».",
+    "first_count_value_too_large": "Quantité × coût trop élevé : vérifiez la quantité ou le coût de la ligne.",
     "stock_count_overlap": "Un ou plusieurs articles sont déjà dans un autre comptage en cours sur cet emplacement.",
-    "over_receipt_unconfirmed": "Plus que ce qui reste à recevoir sur la commande : confirmez la quantité avant de valider."
+    "over_receipt_unconfirmed": "Quantité supérieure au reste à recevoir sur la commande : confirmez-la avant de valider."
   },
   "locationKind": {
-    "warehouse": "Dépôt",
+    "warehouse": "Entrepôt",
     "vehicle": "Véhicule",
     "damaged": "Rebut",
     "site": "Chantier"
   },
   "stock": {
     "quantitiesOnly": "Vous voyez les quantités en stock. Le propriétaire peut aussi vous donner accès à leur valeur en DH.",
-    "siteScoped": "Totaux de vos chantiers et du dépôt seulement : les stocks des autres chantiers ne sont pas comptés.",
+    "siteScoped": "Totaux de vos chantiers et de l'entrepôt seulement : les stocks des autres chantiers ne sont pas comptés.",
     "ttcWithVat": "Vos coûts de stock incluent la TVA alors que vous facturez la TVA.",
-    "ttcWithVatLink": "Passer en hors taxe",
+    "ttcWithVatLink": "Passer en hors taxes",
     "columns": {
       "product": "Produit",
       "unitCost": "Coût unitaire",
@@ -388,7 +388,7 @@
       "onHand": "Disponible",
       "adjust": " ",
       "usable": "Utilisable",
-      "virtual": "Virtuellement disponible",
+      "virtual": "Disponible prévu",
       "incoming": "Entrant",
       "outgoing": "Sortant",
       "unit": "Unité",
@@ -400,8 +400,8 @@
       "toOrder": "À commander"
     },
     "perStore": {
-      "tab": "Stock par dépôt",
-      "expand": "Afficher le stock par dépôt",
+      "tab": "Stock par emplacement",
+      "expand": "Afficher le stock par emplacement",
       "tableLabel": "Stock par emplacement",
       "store": "Emplacement",
       "kind": "Type",
@@ -427,7 +427,7 @@
       "code": "Référence interne"
     },
     "actions": {
-      "orderOnce": "Commander une fois"
+      "orderOnce": "Commande ponctuelle"
     }
   },
   "onHand": {
@@ -456,9 +456,9 @@
       "reason": "Motif"
     },
     "filters": {
-      "receipts": "Réception",
-      "deliveries": "Sortants",
-      "transfers": "Interne",
+      "receipts": "Réceptions",
+      "deliveries": "Livraisons",
+      "transfers": "Transferts internes",
       "production": "Fabrication",
       "corrections": "Inventaire",
       "incoming": "Entrées",
@@ -495,7 +495,7 @@
       "archived": "Archivé"
     },
     "columns": {
-      "handle": "Séquence",
+      "handle": "Ordre",
       "name": "Lieu",
       "warehouse": "Entrepôt",
       "stockLocation": "Emplacement de stock",
@@ -509,11 +509,11 @@
     },
     "fields": {
       "parent": "Emplacement parent",
-      "isDefault": "Dépôt par défaut",
-      "scrap": "Est un emplacement de rebut ?",
+      "isDefault": "Entrepôt par défaut",
+      "scrap": "Emplacement de rebut",
       "barcode": "Code-barres",
       "active": "Actif",
-      "frequency": "Fréquence de l'inventaire (Jours)",
+      "frequency": "Fréquence de l'inventaire (jours)",
       "lastCount": "Dernier inventaire effectif"
     },
     "typesOperations": {
@@ -524,7 +524,7 @@
       "from": "Quand le produit arrive dans",
       "product": "Produit",
       "category": "Catégorie de produit",
-      "to": "Ranger dans la sous-location de"
+      "to": "Ranger dans le sous-emplacement de"
     },
     "conditionnements": {
       "product": "Produit",
@@ -539,7 +539,7 @@
       "location": "Emplacement",
       "min": "Quantité min",
       "max": "Quantité max",
-      "unit": "UdM",
+      "unit": "Unité",
       "guideTitle": "Réapprovisionnement par stock minimum",
       "guideHelp": "Définissez le stock minimum sur chaque fiche produit, puis consultez Réassort pour voir les articles à commander."
     },
@@ -551,10 +551,10 @@
       "location": "Emplacement",
       "product": "Produit",
       "onHand": "Quantité disponible",
-      "unit": "UdM",
+      "unit": "Unité",
       "counted": "Quantité comptée",
       "difference": "Différence",
-      "date": "Date planifiée",
+      "date": "Date prévue",
       "user": "Utilisateur"
     }
   },
@@ -566,8 +566,8 @@
     "pvDate": "Date du PV",
     "pvScan": "Scan du PV",
     "invalidFile": "Joignez le PV au format PDF, JPEG, PNG ou WebP.",
-    "fileTooLarge": "Le scan du PV doit faire 5 Mo au maximum.",
-    "quotaExceeded": "La limite quotidienne de téléversement est atteinte."
+    "fileTooLarge": "Le scan du PV ne doit pas dépasser 5 Mo.",
+    "quotaExceeded": "La limite quotidienne d'envoi de fichiers est atteinte."
   },
   "counts": {
     "alreadyOpen": "Un inventaire est déjà en cours sur cet emplacement : ouvrez-le dans la liste des ajustements, ou annulez-le avant d’en commencer un autre.",
@@ -628,8 +628,8 @@
       "summaryDifferences_other": "{{count}} écarts",
       "summaryLeft_one": "{{count}} non compté",
       "summaryLeft_other": "{{count}} non comptés",
-      "noneCounted": "Aucune ligne n’est encore comptée : tapez au moins une quantité dans « Compté » avant de valider l’inventaire.",
-      "stale": "Le stock a bougé, recompter",
+      "noneCounted": "Aucune ligne n’est encore comptée : saisissez au moins une quantité dans « Compté » avant de valider l’inventaire.",
+      "stale": "Le stock a changé : recomptez",
       "refresh": "Rafraîchir",
       "plus": "Ajouter 1",
       "minus": "Retirer 1",
@@ -641,18 +641,18 @@
       "remove": "Retirer la ligne",
       "validate": "Valider l’inventaire",
       "posted": "Inventaire validé : {{number}}",
-      "staleFound": "Le stock a bougé sur {{count}} ligne(s) depuis le début : recomptez ou rafraîchissez-les, puis validez.",
+      "staleFound": "Le stock a changé sur {{count}} ligne(s) depuis le début : recomptez ou rafraîchissez-les, puis validez.",
       "reasonMissing": "Choisissez un motif pour chaque écart (une note pour « Autre »).",
       "unsaved": "Pas encore enregistré : nouvel essai dans un instant.",
       "saveFailed": "Ligne non enregistrée : {{error}}",
       "empty": "Aucune ligne : ajoutez un article trouvé.",
       "noMatch": "Aucune ligne ne correspond.",
-      "readOnly": "Inventaire validé : il ne change plus. Une erreur se corrige par un nouvel inventaire.",
-      "cancelledNote": "Inventaire annulé : rien n’a bougé dans le stock.",
-      "qtyInvalid": "Quantité invalide (0 ou plus, 3 décimales au plus).",
+      "readOnly": "Inventaire validé : il ne peut plus être modifié. Une erreur se corrige par un nouvel inventaire.",
+      "cancelledNote": "Inventaire annulé : le stock n’a pas changé.",
+      "qtyInvalid": "Quantité non valide (0 ou plus, 3 décimales maximum).",
       "loading": "Chargement des lignes…",
       "retry": "Réessayer",
-      "filter": "Lignes à montrer",
+      "filter": "Lignes à afficher",
       "pages": "Pages de lignes",
       "previous": "Précédentes",
       "next": "Suivantes",
@@ -660,7 +660,7 @@
       "addFind": "Chercher (nom ou référence)",
       "unitCostHt": "Coût unitaire HT",
       "unitCostTtc": "Coût unitaire TTC",
-      "waitingOwner": "Comptage enregistré. Le propriétaire met les coûts et valide."
+      "waitingOwner": "Comptage enregistré. Le propriétaire saisit les coûts et valide."
     },
     "reason": {
       "count": "Comptage",
@@ -686,10 +686,10 @@
       "chooseNoCategory": "Indiquez un début de référence ou un mot.",
       "matching_one": "{{count}} article à compter dans cette zone.",
       "matching_other": "{{count}} articles à compter dans cette zone.",
-      "tooMany_one": "{{count}} article : trop pour une seule fois (5 000 au plus). Choisissez une zone plus petite.",
-      "tooMany_other": "{{count}} articles : trop pour une seule fois (5 000 au plus). Choisissez une zone plus petite.",
+      "tooMany_one": "{{count}} article : trop pour une seule fois (5 000 maximum). Choisissez une zone plus petite.",
+      "tooMany_other": "{{count}} articles : trop pour une seule fois (5 000 maximum). Choisissez une zone plus petite.",
       "empty": "Aucun article dans cette zone : changez la catégorie, la référence ou le mot.",
-      "tooManyRefused": "Trop d’articles dans cette zone (5 000 au plus) : choisissez une zone plus petite.",
+      "tooManyRefused": "Trop d’articles dans cette zone (5 000 maximum) : choisissez une zone plus petite.",
       "title": "Zone : {{area}}",
       "prefixShort": "réf. {{prefix}}…",
       "searchShort": "« {{search}} »"
@@ -703,11 +703,11 @@
     },
     "first": {
       "tag": "Premier comptage",
-      "help": "Premier comptage : comptez ce qui est là et tapez le nombre. Ce qui n’est pas compté reste à 0.",
+      "help": "Premier comptage : comptez ce qui est là et saisissez le nombre. Ce qui n’est pas compté reste à 0.",
       "helpCosts": "Premier comptage : le stock de ces articles commence ici, au coût unitaire indiqué (le coût importé de votre ancien logiciel). Vérifiez les coûts marqués « Coût à vérifier » avant de valider.",
       "flagged": "Coût à vérifier",
       "noCost": "Coût inconnu (0)",
-      "costInvalid": "Montant invalide (2 décimales au plus).",
+      "costInvalid": "Montant non valide (2 décimales maximum).",
       "flaggedCount_one": "{{count}} ligne : coût à vérifier (comptée sans voir le coût, ou coût inconnu).",
       "flaggedCount_other": "{{count}} lignes : coût à vérifier (comptées sans voir le coût, ou coût inconnu).",
       "showFlagged": "Voir ces lignes",
@@ -759,7 +759,7 @@
     },
     "cancel": {
       "title": "Annuler ce retour ?",
-      "body": "Un retour validé annulé remet la marchandise en stock.",
+      "body": "Annuler un retour validé remet la marchandise en stock.",
       "reason": "Motif",
       "confirm": "Annuler le retour",
       "back": "Retour"
@@ -768,10 +768,10 @@
     "cancelled": "Retour annulé.",
     "pickReceipt": "Choisissez une réception validée : ses lignes s’affichent ensuite.",
     "noLines": "Indiquez au moins une quantité à retourner.",
-    "overMax": "Plus que le maximum sur une ligne.",
+    "overMax": "Une ligne dépasse le maximum.",
     "suggested": "suggéré (FEFO)",
     "receiptLot": "lot reçu",
-    "customerHint": "Un retour client naît sur son bon de livraison : ouvrez le bon de livraison validé puis « Retourner ».",
+    "customerHint": "Un retour client se crée depuis son bon de livraison : ouvrez le bon de livraison validé puis cliquez sur « Retourner ».",
     "smart": {
       "receipt": "Réception"
     }
@@ -807,13 +807,13 @@
     "action": "Réglages de stock",
     "title": "Réglages de stock",
     "min": "Stock minimum",
-    "minHelp": "Vide = pas de minimum (Réassort).",
+    "minHelp": "Si vide : pas de minimum (Réassort).",
     "tracks": "Suivi par lot",
-    "tracksHelp": "Se change seulement quand l’article n’a plus de stock nulle part.",
+    "tracksHelp": "Modifiable seulement quand l’article n’a plus de stock nulle part.",
     "save": "Enregistrer",
     "back": "Annuler",
     "saved": "Réglages de stock enregistrés",
     "hasStock": "L’article a encore du stock : videz-le partout avant de changer le suivi par lot.",
-    "invalidMin": "Quantité invalide (0 ou plus, 3 décimales au plus)."
+    "invalidMin": "Quantité non valide (0 ou plus, 3 décimales maximum)."
   }
 }

@@ -341,7 +341,8 @@ async function refusesUnderAi(call: string): Promise<string> {
 
 it('finds the payroll tables in the catalog: each one carries a payroll-right policy with the AI-channel term', async () => {
   const tables = await t.asAdmin((x) => payTables(x));
-  expect(tables.map((r) => r.name)).toEqual(expect.arrayContaining(PAY_TABLES));
+  // C4 / C6 tables are found by the scan itself (name or policy), never by a list.
+  expect(tables.map((r) => r.name)).toEqual(expect.arrayContaining([...PAY_TABLES, 'pay_runs', 'pay_run_employees', 'payslips', 'payslip_lines']));
   expect(tables.filter((r) => !r.payroll_policy || !r.ai_term).map((r) => r.name)).toEqual([]);
 });
 
@@ -351,6 +352,9 @@ it('every app / public function or procedure that names a payroll table refuses 
   expect(fns.map((f) => f.sig)).toEqual(expect.arrayContaining([
     'app._payroll_seed_rubrics()', 'app.employee_pay_profile(uuid)', 'app.pay_rubrics_list()', 'app.payroll_settings_list()',
     'app.employee_rib_set_once(uuid,uuid,uuid,bytea,text,text)',
+    // C6 (0960-0961): post, reverse, the payslip list and the run's ledger lines name the payslip tables.
+    'app.payroll_run_post_once(uuid,uuid)', 'app.payroll_run_reverse_once(uuid,uuid,text)', 'app.payroll_payslips_list(uuid)',
+    'app._payroll_run_ledger_lines(uuid)',
   ]));
   const leaks: string[] = [];
   for (const f of fns) {

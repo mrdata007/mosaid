@@ -79,6 +79,7 @@ const CONFLICT: readonly DbCode[] = [
   'not_live',
   'notice_unreadable',
   'owner_role_locked',
+  'owner_role_not_assignable',
   'phone_taken',
   'project_closed',
   'project_not_closable',
@@ -94,6 +95,8 @@ const CONFLICT: readonly DbCode[] = [
   'run_has_usage',
   'batch_expiry_conflict',
   'run_not_closable',
+  // G11 0931
+  'run_no_cost',
   'stale',
   'stock_moved_after',
   'tender_not_ready',
@@ -135,6 +138,9 @@ const CONFLICT: readonly DbCode[] = [
   'run_exists',
   'run_blocked',
   'parameter_invalid',
+  // Payroll C6 (0959-0961)
+  'run_empty',
+  'advances_unsupported',
 ];
 
 function statusOf(code: DbCode): number {

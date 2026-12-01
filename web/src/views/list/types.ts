@@ -50,6 +50,8 @@ export interface ColumnDef<Row> {
   width?: number;
   /** Width of a leading column on the phone layout. */
   phoneWidth?: number;
+  /** Left out of the table on a narrow screen (64em and under, not the phone cards): a less important column, so the list does not scroll sideways. */
+  narrowHide?: boolean;
   /** Whole cell in the strong weight (e.g. the reference column). */
   strong?: boolean;
   /** Extra context underneath the primary cell on a phone. */
@@ -147,6 +149,12 @@ export interface ListViewDef<T extends OpDef = OpDef> {
    * A-01: the purchase KPI header; never on pivot / graph / calendar / activity).
    */
   banner?: ComponentType;
+  /**
+   * G12: the app's own empty state for the list and the kanban of this definition (why it is empty, e.g. a default
+   * filter that hides everything with a one-click way to clear it, else one next step). Default: the generic one.
+   * Not in the replica build (the reference draws its own).
+   */
+  empty?: ComponentType;
   /**
    * Excel / CSV import (plan 2026-11-19 §6): the gear shows "Importer" and "Imports récents" when the caller holds
    * data.import and the target's codes (contract IMPORT_TARGET_METAS; views/import). A key of IMPORT_TARGET_KEYS.

@@ -319,7 +319,7 @@ describe('Ventes › Configuration › Paramètres (V-20)', () => {
     expect(tick).toBeChecked();
     await user.click(tick);
     expect(tick).not.toBeChecked();
-    await user.click(screen.getByRole('button', { name: 'Ignorer' }));
+    await user.click(screen.getByRole('button', { name: 'Annuler' }));
     expect(tick).toBeChecked();
     await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
     expect(calls('company.set_lock_confirmed_orders')).toHaveLength(0);

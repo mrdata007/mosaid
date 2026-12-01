@@ -27,10 +27,10 @@
   "health": {
     "none": "Définir le statut",
     "on_track": "En bonne voie",
-    "at_risk": "En danger",
+    "at_risk": "À risque",
     "off_track": "En retard",
     "on_hold": "En attente",
-    "done": "Fait"
+    "done": "Terminé"
   },
   "taskState": {
     "in_progress": "En cours",
@@ -59,7 +59,7 @@
     "openTasks": "Tâches ouvertes",
     "closedTasks": "Tâches clôturées",
     "myLines": "Mes feuilles de temps",
-    "overlap": "Chevauchent des étapes"
+    "overlap": "Chevauchement avec des étapes"
   },
   "groupBy": {
     "manager": "Chef de projet",
@@ -124,13 +124,13 @@
     "title": "Créer un projet",
     "placeholder": "par ex. Cuisine villa",
     "submit": "Créer un projet",
-    "discard": "Ignorer",
+    "discard": "Annuler",
     "timesheets": "Feuilles de temps",
-    "timesheetsHelp": "Encodez des feuilles de temps sur les tâches",
+    "timesheetsHelp": "Saisissez le temps passé sur les tâches",
     "billable": "Facturable",
-    "billableHelp": "Facturez votre temps et matériel à vos clients",
+    "billableHelp": "Facturez votre temps et votre matériel à vos clients",
     "alias": "Créez des tâches en envoyant un e-mail à",
-    "aliasPlaceholder": "par ex. cuisine-villa @ par ex. domain.com"
+    "aliasPlaceholder": "par ex. cuisine-villa@votre-domaine.ma"
   },
   "fields": {
     "name": "Nom",
@@ -139,13 +139,13 @@
     "customer": "Client",
     "tags": "Étiquettes",
     "manager": "Chef de projet",
-    "dates": "Date planifiée",
+    "dates": "Dates prévues",
     "allocated": "Heures allouées",
     "hoursPlaceholder": "h:mm",
     "health": "Avancement",
-    "descriptionPlaceholder": "Description du projet...",
+    "descriptionPlaceholder": "Description du projet…",
     "title": "Titre de la tâche",
-    "titlePlaceholder": "Titre de la tâche...",
+    "titlePlaceholder": "Titre de la tâche…",
     "project": "Projet",
     "parent": "Tâche parente",
     "assignees": "Assignés",
@@ -154,14 +154,15 @@
     "spent": "Heures passées",
     "deadline": "Date limite",
     "priority": "Prioritaire",
-    "taskDescriptionPlaceholder": "Ajouter des détails sur cette tâche...",
+    "taskDescriptionPlaceholder": "Ajouter des détails sur cette tâche…",
     "workDate": "Date",
     "employee": "Employé",
     "employeeMe": "Moi",
     "task": "Tâche",
     "hours": "Heures passées",
     "note": "Description",
-    "validatedBy": "Validé par"
+    "validatedBy": "Validé par",
+    "stage": "Étape"
   },
   "tabs": {
     "description": "Description",
@@ -198,7 +199,8 @@
   },
   "banner": {
     "cancelled": "Projet annulé : {{reason}}",
-    "closed": "Projet clôturé : lecture seule. Rouvrir pour le modifier."
+    "closed": "Projet clôturé : lecture seule. Rouvrez-le pour le modifier.",
+    "taskCancelled": "Tâche annulée : elle ne compte plus dans les tâches ouvertes."
   },
   "accept": {
     "title": "Accepter le projet",
@@ -223,15 +225,15 @@
   "done": "Fait",
   "errors": {
     "network": "Pas de connexion. Réessayez : rien ne sera enregistré deux fois.",
-    "forbidden": "Votre rôle ne permet pas cette action.",
+    "forbidden": "Vous n'avez pas l'autorisation pour cette action.",
     "project_closed": "Ce projet est clôturé ou annulé : il est en lecture seule.",
-    "project_not_closable": "Impossible de clôturer : une fabrication est encore ouverte ou des heures attendent encore la validation.",
+    "project_not_closable": "Impossible de clôturer : une fabrication est encore ouverte ou des heures attendent encore d'être validées.",
     "immutable_row": "Cette ligne est validée : elle ne peut plus être modifiée.",
     "invalid_date": "La date ne peut pas être dans le futur.",
     "invalid_quantity": "Durée invalide (entre 0:01 et 24:00).",
     "code_taken": "Ce nom existe déjà.",
     "not_found": "Introuvable : il a peut-être été supprimé.",
-    "invalid_event": "Déjà envoyé avec un autre contenu. Rechargez la page et vérifiez.",
+    "invalid_event": "Cette action a déjà été envoyée avec d'autres valeurs. Rechargez la page et vérifiez.",
     "already_decided": "Déjà fait par quelqu'un d'autre : la page est à jour.",
     "invalid_transition": "Ce changement n'est plus possible : la page est à jour.",
     "other": "Une erreur est survenue. Réessayez.",
@@ -247,7 +249,7 @@
   },
   "flags": {
     "overlap": "Étapes le même jour",
-    "overlapLong": "Cet employé a aussi pointé des étapes ce jour-là : vérifiez qu'il n'y a pas de double compte.",
+    "overlapLong": "Cet employé a aussi pointé des étapes ce jour-là : vérifiez qu'il n'y a pas de double comptage.",
     "noCost": "Coût horaire non renseigné",
     "costPending": "Coût horaire à définir",
     "noCostLong": "Coût horaire non renseigné : cette ligne compte pour 0 dans le coût du projet."
@@ -268,7 +270,7 @@
     "actual": "Réel",
     "rows": {
       "materials": "Matières",
-      "labour": "Main d'œuvre",
+      "labour": "Main-d'œuvre",
       "overhead": "Frais généraux",
       "other": "Autres coûts",
       "total": "Coût total"
@@ -296,11 +298,11 @@
   "sources": {
     "supplier_invoice_line": "Facture fournisseur",
     "expense": "Dépense",
-    "cost_basis_switch": "Passage en hors taxe"
+    "cost_basis_switch": "Passage en hors taxes"
   },
   "costBasis": {
     "ttcBefore": "Valorisé TTC (avant le {{date}})",
-    "restated": "Passé en hors taxe le {{date}}"
+    "restated": "Passé en hors taxes le {{date}}"
   },
   "journal": {
     "project_created": "Projet créé",
@@ -329,11 +331,11 @@
     "moveRefused": "Déplacement refusé : la carte reste à sa place.",
     "newStage": "+ Étape",
     "noProject": "Projet introuvable.",
-    "noStage": "Aucune étape pour l'instant. Créons-en une !",
+    "noStage": "Aucune étape pour l'instant. Créez-en une.",
     "quickCreate": "Créer une tâche",
     "quickPlaceholder": "par ex. Découper les panneaux",
     "readOnly": "Projet clôturé ou annulé : le tableau est en lecture seule.",
-    "stagePlaceholder": "Étape...",
+    "stagePlaceholder": "Étape…",
     "stageSettings": "Paramètres de l'étape {{stage}}",
     "quickIn": "Créer une tâche dans {{stage}}",
     "subtasks_one": "{{count}} sous-tâche",
@@ -345,7 +347,7 @@
     "name": "Nom de l'étape",
     "folded": "Repliée dans le tableau",
     "closed": "Étape de clôture",
-    "closedNote": "Une tâche déposée ici devient terminée, une tâche qui en sort redevient en cours. Les tâches déjà dans l'étape ne changent pas."
+    "closedNote": "Une tâche déposée ici passe à « Terminé » ; une tâche qui en sort repasse « En cours ». Les tâches déjà dans l'étape ne changent pas."
   },
   "subtasks": {
     "empty": "Aucune sous-tâche.",
@@ -362,7 +364,7 @@
     "color": "Couleur",
     "new": "Nouvelle étiquette",
     "edit": "Modifier l'étiquette",
-    "emptyTitle": "Aucune étiquette trouvée. Créons-en une !",
+    "emptyTitle": "Aucune étiquette. Créez-en une.",
     "emptyHelp": "Utilisez les étiquettes pour catégoriser vos tâches."
   },
   "colors": {
@@ -372,11 +374,25 @@
     "3": "Jaune",
     "4": "Cyan",
     "5": "Violet",
-    "6": "Amande",
-    "7": "Sarcelle",
+    "6": "Saumon",
+    "7": "Turquoise",
     "8": "Bleu",
     "9": "Framboise",
     "10": "Vert",
-    "11": "Mauve"
+    "11": "Lilas"
+  },
+  "emptyState": {
+    "filterActive": "Filtre actif : {{names}}",
+    "searchText": "« {{text}} »",
+    "tasksFiltered": "Aucune tâche ne correspond à ce filtre. D'autres tâches existent peut-être : retirez le filtre pour les voir.",
+    "projectsFiltered": "Aucun projet ne correspond à ce filtre. Retirez-le pour voir tous les projets.",
+    "clear": "Retirer le filtre",
+    "tasksTitle": "Aucune tâche pour l'instant.",
+    "tasksCreate": "Ouvrez un projet et ajoutez une tâche dans une colonne de son tableau, ou choisissez « Nouveau ».",
+    "tasksAsk": "Les tâches apparaissent ici dès qu'un responsable les crée sur un projet.",
+    "openProjects": "Voir les projets",
+    "projectsTitle": "Aucun projet pour l'instant.",
+    "projectsCreate": "Choisissez « Nouveau » pour créer le premier projet.",
+    "projectsAsk": "Les projets apparaissent ici dès qu'un responsable les crée."
   }
 }

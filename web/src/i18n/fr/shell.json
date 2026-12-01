@@ -41,18 +41,18 @@
     "notices": "Alertes des comptes"
   },
   "notices": {
-    "lockedFor_one": "{{name}} est bloqué {{count}} minute (5 codes PIN faux)",
-    "lockedFor_other": "{{name}} est bloqué {{count}} minutes (5 codes PIN faux)",
-    "lockedUntilUnlocked": "{{name}} est bloqué jusqu'au déblocage (5 codes PIN faux)",
+    "lockedFor_one": "{{name}} est bloqué {{count}} minute (5 codes PIN incorrects)",
+    "lockedFor_other": "{{name}} est bloqué {{count}} minutes (5 codes PIN incorrects)",
+    "lockedUntilUnlocked": "{{name}} est bloqué jusqu'au déblocage (5 codes PIN incorrects)",
     "recovered": "{{name}} a récupéré son compte avec un code",
     "emailSet": "{{name}} a changé son e-mail de récupération",
     "channelSet": "{{name}} a changé l'envoi de son code de récupération (SMS / e-mail)",
     "activated": "{{name}} a activé son compte (fiche d'accès)",
     "newBrowser": "Nouveau navigateur pour {{name}} (mot de passe et code PIN)",
     "pinSetupResumed": "{{name}} a repris sa première connexion sur un nouveau navigateur (mot de passe, code PIN à choisir)",
-    "passwordLockedFor_one": "{{name}} est bloqué {{count}} minute (5 mots de passe faux)",
-    "passwordLockedFor_other": "{{name}} est bloqué {{count}} minutes (5 mots de passe faux)",
-    "passwordLockedUntilUnlocked": "{{name}} est bloqué jusqu'au déblocage (mots de passe faux)",
+    "passwordLockedFor_one": "{{name}} est bloqué {{count}} minute (5 mots de passe incorrects)",
+    "passwordLockedFor_other": "{{name}} est bloqué {{count}} minutes (5 mots de passe incorrects)",
+    "passwordLockedUntilUnlocked": "{{name}} est bloqué jusqu'au déblocage (mots de passe incorrects)",
     "passwordChanged": "{{name}} a changé son mot de passe",
     "emailCleared": "Votre adresse e-mail a été confirmée par un autre compte : choisissez-en une autre dans Mon profil"
   },
@@ -133,5 +133,10 @@
   "assistant": {
     "open": "Ouvrir l'assistant Mosaid",
     "unread": "Nouveau statut de document dans l'assistant Mosaid"
+  },
+  "notFound": {
+    "title": "Page introuvable",
+    "help": "Cette adresse ne mène à aucun écran de Mosaid. Elle a peut-être changé ou contient une faute de frappe.",
+    "openApp": "Aller à {{name}}"
   }
 }

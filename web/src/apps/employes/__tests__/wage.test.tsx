@@ -113,7 +113,7 @@ describe('hourly cost: dialog', { timeout: 60_000 }, () => {
     await user.clear(within(d).getByLabelText('Coût horaire'));
     await user.type(within(d).getByLabelText('Coût horaire'), '10 001');
     await user.click(within(d).getByRole('button', { name: 'Enregistrer' }));
-    expect(await within(d).findByText(/au plus 10 000 DH par heure/)).toBeInTheDocument();
+    expect(await within(d).findByText(/10 000 DH par heure maximum/)).toBeInTheDocument();
     expect(calls('employees.set_wage')).toHaveLength(0);
   });
 

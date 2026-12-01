@@ -468,8 +468,8 @@ describe('screens', () => {
 
   it('applies the pending proposal to its line when a preceding line is removed', async () => {
     const { user, transport } = renderAt('/a/ventes/devis/new');
-    await user.click(await screen.findByRole('button', { name: 'Ajouter un produit' }));
-    await user.type(screen.getByRole('combobox', { name: 'Produit 1' }), `${TABLE_UNIT_CODE}{Enter}`);
+    // line 1 is the new quote's empty starter line (Ali 2026-11-30): no click on "Ajouter un produit" for it
+    await user.type(await screen.findByRole('combobox', { name: 'Produit 1' }), `${TABLE_UNIT_CODE}{Enter}`);
     await waitFor(() => expect(screen.getByRole('textbox', { name: 'Prix unitaire 1' })).toHaveValue('100,00'));
     const delayed = delayPriceResponse(transport);
     await user.click(screen.getByRole('button', { name: 'Ajouter un produit' }));
@@ -491,7 +491,7 @@ describe('screens', () => {
     const product = screen.getByRole('combobox', { name: 'Produit 1' });
     // the open list says where a barcode goes (this very cell, then Enter)
     await user.click(product);
-    expect(screen.getByText('Code-barres : scannez-le ou tapez-le puis Entrée')).toBeInTheDocument();
+    expect(screen.getByText('Code-barres : scannez-le ou saisissez-le, puis appuyez sur Entrée')).toBeInTheDocument();
     await user.type(product, `${TABLE_CARTON_CODE}{Enter}`);
     await waitFor(() => expect(screen.getByRole('combobox', { name: 'Produit 1' })).toHaveValue(TABLE.name));
     expect(screen.getByRole('combobox', { name: 'UdM 1' })).toHaveValue(CARTON.id);

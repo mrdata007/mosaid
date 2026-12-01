@@ -13,6 +13,10 @@
 // output there by default); Annuler l'ordre = runs.cancel (with a reason; refused while a line is confirmed);
 // Saisir une consommation = usages.add (production.confirm: the office enters a line, confirmed at once); the close
 // of a lot-tracked finished item asks the lot number (+ expiry): runs.close outputBatchNumber / outputExpiryDate.
+// G11 (0931): a run whose product goes into stock with nothing recorded against it (no confirmed material line, no
+// minutes) is refused by the server (run_no_cost) instead of entering stock at 0 DH: the sheet warns before the close
+// and the close asks the total cost ("valuer au coût saisi", runs.close declaredCostCentimes); a basis the caller
+// can see worth 0 is warned, and the cost may be typed there too.
 import {
   employeesFaces,
   locationsList,
@@ -41,7 +45,7 @@ import { formatMoney } from '../../i18n/format';
 import { useLabel } from '../../shell/context';
 import { Dialog } from '../../views/dialog/Dialog';
 import { Many2One } from '../../views/form/Many2One';
-import { parseQty, qtyInput } from '../../views/form/parse';
+import { parseMoney, parseQty, qtyInput } from '../../views/form/parse';
 import type { FieldDef, FormAction, FormDef, Many2OneSource, Option, SmartButton } from '../../views/form/types';
 import { defineKanban } from '../../views/kanban/types';
 import { defineList, type BadgeTone } from '../../views/list/types';
@@ -258,7 +262,22 @@ export function useRun(id: string | null) {
   return { data, isPending: q.isPending, error: q.error, refetch: () => void q.refetch() };
 }
 
-/** The line above the sheet: an abnormal run first, else a run with something to check. */
+/**
+ * G11: what an open run that puts its product into stock has recorded against it, as the close will value it.
+ * 'none' = no confirmed material line and no minutes: the server refuses the close (run_no_cost) unless a total cost
+ * is typed. 'zero' = recorded, and every figure the caller can see is 0 (labour and line values sent): it would enter
+ * stock at 0 DH (warned, not refused). 'ok' = anything else, a run that is not open or puts nothing into stock.
+ */
+export function runCostState(r: Pick<RunDetail, 'status' | 'unitCode' | 'minutes' | 'labourCentimes' | 'usages'>): 'none' | 'zero' | 'ok' {
+  if (r.status !== 'open' || r.unitCode === null) return 'ok';
+  const lines = r.usages.filter((u) => u.status === 'confirmed');
+  if (lines.length === 0 && r.minutes <= 0) return 'none';
+  if (r.labourCentimes === 0 && lines.every((u) => u.valueCentimes === 0)) return 'zero';
+  return 'ok';
+}
+const costKey = (s: string) => `fabrication:runCost.${s}` as LabelKey;
+
+/** The line above the sheet: an abnormal run first, else a run with something to check, else a run with no cost (G11). */
 export function runBanner(r: Run): { tone: 'warning' | 'danger'; labelKey: LabelKey; text?: string } | null {
   if (r.status === 'cancelled') {
     const why = r.cancelReason ? tf('runs.banner.cancelledWhy', { reason: r.cancelReason }) : tf('runs.banner.cancelled');
@@ -268,6 +287,8 @@ export function runBanner(r: Run): { tone: 'warning' | 'danger'; labelKey: Label
   }
   if (r.isAbnormal) return { tone: 'danger', labelKey: k('banner.abnormal'), text: r.abnormalReason ? tf('runs.banner.abnormalWhy', { reason: r.abnormalReason }) : tf('runs.banner.abnormal') };
   if (r.needsCheck && r.status === 'open') return { tone: 'warning', labelKey: k('banner.needsCheck') };
+  const cost = runCostState(r);
+  if (cost !== 'ok') return { tone: 'warning', labelKey: costKey(`banner.${cost}`) };
   return null;
 }
 
@@ -437,6 +458,8 @@ export const RUN_CODES = [
   'invalid_transition',
   'run_has_usage',
   'batch_expiry_conflict',
+  // G11 (0931): a close with nothing recorded against the run and no typed cost
+  'run_no_cost',
 ] as const;
 export type RunCode = (typeof RUN_CODES)[number] | 'other';
 
@@ -446,21 +469,38 @@ export function runCode(e: unknown): RunCode {
   if (e.status === 403) return 'forbidden';
   return (RUN_CODES as readonly string[]).includes(e.code) ? (e.code as RunCode) : 'other';
 }
-export const runRefusalText = (e: unknown) => tf(`errors.${runCode(e)}`);
+export const runRefusalText = (e: unknown) => {
+  const c = runCode(e);
+  // G11: its sentence lives with the other run-cost keys (added at the end of the fabrication files)
+  return c === 'run_no_cost' ? tf('runCost.errors.run_no_cost') : tf(`errors.${c}`);
+};
 /** A material line's decision refused: a stock move that cannot happen says so (not the run-close sentence). */
 export const usageRefusalText = (e: unknown) => (runCode(e) === 'invalid_movement' ? tf('usages.errors.invalid_movement') : runRefusalText(e));
 
 /**
  * runs.close input: the quantity made and the depot only when the product goes into stock (else nothing moves);
- * a lot-tracked finished item also gets its lot number (+ expiry, W2-E).
+ * a lot-tracked finished item also gets its lot number (+ expiry, W2-E); a typed total cost in centimes (G11) only
+ * when one was typed.
  */
-export function closeInput(runId: string, goesToStock: boolean, qty: string, locationId: string | null, lot: { number: string; expiry: string } | null = null) {
+export function closeInput(
+  runId: string,
+  goesToStock: boolean,
+  qty: string,
+  locationId: string | null,
+  lot: { number: string; expiry: string } | null = null,
+  declaredCostCentimes: number | null = null,
+) {
   if (!goesToStock) return { runId };
-  const out: { runId: string; outputQty: number | null; outputLocationId: string | null; outputBatchNumber?: string; outputExpiryDate?: string | null } = { runId, outputQty: parseQty(qty), outputLocationId: locationId };
+  const out: { runId: string; outputQty: number | null; outputLocationId: string | null; outputBatchNumber?: string; outputExpiryDate?: string | null; declaredCostCentimes?: number } = {
+    runId,
+    outputQty: parseQty(qty),
+    outputLocationId: locationId,
+  };
   if (lot) {
     out.outputBatchNumber = lot.number.trim();
     out.outputExpiryDate = lot.expiry || null;
   }
+  if (declaredCostCentimes !== null) out.declaredCostCentimes = declaredCostCentimes;
   return out;
 }
 
@@ -479,6 +519,7 @@ export function CloseRunDialog({ rec, onClose }: { rec: Run; onClose: () => void
   const locId = useId();
   const lotId = useId();
   const expiryId = useId();
+  const costId = useId();
   const product = useOp(productsGet, { productId: rec.productId });
   const locations = useOp(locationsList, {});
   const places = runPlaces(locations.data ?? []);
@@ -486,10 +527,13 @@ export function CloseRunDialog({ rec, onClose }: { rec: Run; onClose: () => void
   const [place, setPlace] = useState<string | null>(null);
   const [lot, setLot] = useState(() => `OF-${rec.year}-${String(rec.number).padStart(4, '0')}`);
   const [expiry, setExpiry] = useState('');
+  const [costText, setCostText] = useState('');
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const stockItem = product.data?.stockItem ?? null;
   const tracksLots = stockItem?.tracksBatches === true;
+  // G11: nothing recorded -> the total cost is required; recorded but worth 0 -> it may be typed
+  const cost = stockItem ? runCostState(rec) : 'ok';
   // the run's store first (W2-E), else the default warehouse
   const chosen = place ?? places.find((l) => l.id === rec.locationId)?.id ?? places.find((l) => l.isDefault)?.id ?? places[0]?.id ?? null;
   const loading = product.isPending || locations.isPending;
@@ -501,17 +545,24 @@ export function CloseRunDialog({ rec, onClose }: { rec: Run; onClose: () => void
       if (q === null || q <= 0) return setMessage(label(k('close.qtyInvalid')));
       if (tracksLots && !lot.trim()) return setMessage(label(k('close.lotRequired')));
     }
+    let declared: number | null = null;
+    if (cost === 'none' || (cost === 'zero' && costText.trim() !== '')) {
+      declared = parseMoney(costText);
+      if (declared === null || declared <= 0) return setMessage(label(costKey('close.costInvalid')));
+    }
     setBusy(true);
     setMessage(null);
     try {
-      await client.callOp(runsClose, closeInput(rec.id, stockItem !== null, qty, chosen, tracksLots ? { number: lot, expiry } : null));
+      await client.callOp(runsClose, closeInput(rec.id, stockItem !== null, qty, chosen, tracksLots ? { number: lot, expiry } : null, declared));
       await queryClient.invalidateQueries();
       toast.success(label(k('close.done')));
       onClose();
     } catch (e) {
       setMessage(runRefusalText(e));
-      // the run may have changed meanwhile (closed by someone else, a step still running): read it again
-      if (runCode(e) === 'run_not_closable') await queryClient.invalidateQueries();
+      // the run may have changed meanwhile (closed by someone else, a step still running; G11: a line reversed or
+      // added, so the cost is now missing or no longer typed by hand): read it again
+      const code = runCode(e);
+      if (code === 'run_not_closable' || code === 'run_no_cost' || (declared !== null && code === 'invalid_event')) await queryClient.invalidateQueries();
     } finally {
       setBusy(false);
     }
@@ -562,6 +613,18 @@ export function CloseRunDialog({ rec, onClose }: { rec: Run; onClose: () => void
             </>
           )}
           <p className="o-fab-dialog__hint">{tf('runs.close.item', { item: `${stockItem.code} ${stockItem.name}` })}</p>
+          {cost !== 'ok' && (
+            <>
+              <p className="o-fab-dialog__hint" data-tone="warning" role="status">
+                {label(costKey(`close.${cost}`))}
+              </p>
+              <label className="o-fab-dialog__label" htmlFor={costId}>
+                {label(costKey(cost === 'none' ? 'close.cost' : 'close.costOptional'))}
+              </label>
+              <input id={costId} className="o-field__input" inputMode="decimal" dir="ltr" value={costText} onChange={(e) => setCostText(e.target.value)} />
+              <p className="o-fab-dialog__hint">{label(costKey('close.costHint'))}</p>
+            </>
+          )}
         </div>
       )}
       {message && (

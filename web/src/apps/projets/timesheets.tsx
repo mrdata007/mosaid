@@ -20,7 +20,7 @@ import { formatDateValue } from '../../views/list/widgets';
 import { Empty, ErrorState, Loading, useToast } from '../../views/states/states';
 import { grants } from '../permissions';
 import { withProjectEvent } from './events';
-import { formatMinutes, isFrozen, lineErrors, missingCost, parseHours, todayCasablanca, toValidatePath } from './logic';
+import { formatMinutes, isFrozen, lineErrors, missingCost, parseHours, remainingErrors, todayCasablanca, toValidatePath } from './logic';
 import type { Project } from './projects';
 import { employeeSource, pk, Refusal, Row, useEmployeeOptions } from './ui';
 
@@ -381,6 +381,12 @@ export function TaskLinesPanel({ rec }: { rec: { id: string; projectId: string; 
   const [eventKey, setEventKey] = useState(() => `timesheet.task:${crypto.randomUUID()}`);
   const canLog = grants(granted, ['timesheets.log']) && rec.projectStatus !== 'closed' && rec.projectStatus !== 'cancelled';
   const canOthers = grants(granted, ['tasks.manage']);
+  // G12: a corrected value clears its message (and an old refusal) at once, not only at the next "Ajouter"
+  const edit = (next: typeof draft) => {
+    setDraft(next);
+    setError(null);
+    if (Object.keys(errors).length) setErrors(remainingErrors(errors, lineErrors(next, today)));
+  };
 
   const log = async () => {
     const errs = lineErrors(draft, today);
@@ -424,11 +430,11 @@ export function TaskLinesPanel({ rec }: { rec: { id: string; projectId: string; 
             void log();
           }}
         >
-          <Row labelKey={pk('fields.workDate')}>{(id) => <DateInput id={id} value={draft.workDate} invalid={!!errors.workDate} onChange={(v) => setDraft({ ...draft, workDate: v })} />}</Row>
+          <Row labelKey={pk('fields.workDate')}>{(id) => <DateInput id={id} value={draft.workDate} invalid={!!errors.workDate} onChange={(v) => edit({ ...draft, workDate: v })} />}</Row>
           {canOthers && (
             <Row labelKey={pk('fields.employee')}>
               {(id) => (
-                <select id={id} className="o-field__input" value={draft.employee} onChange={(e) => setDraft({ ...draft, employee: e.target.value })}>
+                <select id={id} className="o-field__input" value={draft.employee} onChange={(e) => edit({ ...draft, employee: e.target.value })}>
                   <option value="">{label(pk('fields.employeeMe'))}</option>
                   {employees.map((o) => (
                     <option key={o.value} value={o.value}>
@@ -440,9 +446,9 @@ export function TaskLinesPanel({ rec }: { rec: { id: string; projectId: string; 
             </Row>
           )}
           <Row labelKey={pk('fields.hours')}>
-            {(id) => <input id={id} className="o-field__input" inputMode="numeric" placeholder={label(pk('fields.hoursPlaceholder'))} aria-invalid={!!errors.hours || undefined} value={draft.hours} onChange={(e) => setDraft({ ...draft, hours: e.target.value })} />}
+            {(id) => <input id={id} className="o-field__input" inputMode="numeric" placeholder={label(pk('fields.hoursPlaceholder'))} aria-invalid={!!errors.hours || undefined} value={draft.hours} onChange={(e) => edit({ ...draft, hours: e.target.value })} />}
           </Row>
-          <Row labelKey={pk('fields.note')}>{(id) => <input id={id} className="o-field__input" value={draft.note} onChange={(e) => setDraft({ ...draft, note: e.target.value })} />}</Row>
+          <Row labelKey={pk('fields.note')}>{(id) => <input id={id} className="o-field__input" value={draft.note} onChange={(e) => edit({ ...draft, note: e.target.value })} />}</Row>
           {(errors.workDate || errors.hours) && (
             <p className="o-field__error" role="alert">
               {label(errors.workDate === 'invalidNumber' ? pk('errors.future') : errors.hours === 'invalidNumber' ? pk('errors.hours') : 'views:form.required')}

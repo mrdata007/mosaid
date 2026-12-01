@@ -165,7 +165,7 @@ function KanbanScreen({ def }: { def: AnyKanban }) {
   let body;
   if (q.isPending) body = <Loading rows={4} />;
   else if (q.isError) body = <ErrorState error={q.error} onRetry={() => void q.refetch()} />;
-  else if (!page || page.total === 0) body = <Empty />;
+  else if (!page || page.total === 0) body = list.empty && !showStubs() ? <list.empty /> : <Empty />;
   else if (query.groupBy)
     body = (
       <div className="o-kanban o-kanban--grouped" aria-busy={q.isPlaceholderData || undefined}>

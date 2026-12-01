@@ -33,9 +33,9 @@ test('Recommandés: profile -> ranked feed -> Masquer -> Masqués -> Suivre -> S
 
   // no profile yet: the set-up card, then the profile saved whole
   await page.goto('/a/marches/recommandes');
-  const setup = page.getByRole('region', { name: 'Réglez votre profil de recherche' });
+  const setup = page.getByRole('region', { name: 'Configurez votre profil de recherche' });
   await expect(setup).toBeVisible();
-  await setup.getByRole('link', { name: 'Régler mon profil' }).click();
+  await setup.getByRole('link', { name: 'Configurer mon profil' }).click();
   const profile = page.getByRole('region', { name: 'Profil de recherche' });
   const travaux = profile.getByRole('checkbox', { name: 'Travaux' });
   if (!(await travaux.isChecked())) await travaux.check();
@@ -57,14 +57,14 @@ test('Recommandés: profile -> ranked feed -> Masquer -> Masqués -> Suivre -> S
   const other = page.getByRole('article', { name: 'AO 90/2026' });
   await expect(top).toBeVisible();
   await expect(other).toBeVisible();
-  await expect(top.getByText(/match/i).first()).toBeVisible();
+  await expect(top.getByText(/correspondance/i).first()).toBeVisible();
   await expect(top.getByText(/critères sur \d+ correspondent/)).toBeVisible();
   await expect(page.getByRole('region', { name: 'Pourquoi cet avis vous est recommandé' }).getByText(/^Score \d+ \/ 100/)).toBeVisible();
 
   // Masquer with a reason -> Masqués
   await other.getByRole('button', { name: 'Masquer' }).click();
-  const hide = page.getByRole('dialog', { name: 'Masquer cet avis — pas intéressé ?' });
-  await hide.getByLabel('Raison (facultatif)').selectOption('trop_loin');
+  const hide = page.getByRole('dialog', { name: 'Masquer cet avis ?' });
+  await hide.getByLabel('Motif (facultatif)').selectOption('trop_loin');
   await hide.getByRole('button', { name: 'Masquer' }).click();
   await expect(page.getByRole('article', { name: 'AO 90/2026' })).toHaveCount(0);
   await tab(page, 'Masqués').click();

@@ -587,3 +587,12 @@
   font-size: inherit;
   font-weight: var(--o-font-weight-strong);
 }
+
+/* G12: "Page introuvable" — the app the address seemed to belong to and the way home, side by side (wrap at 375 px) */
+.o-not-found__links {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: var(--mo-s-2);
+}

@@ -112,7 +112,7 @@ test.describe('M-PT-10 / 11 / 12 office day', () => {
     await expect(page).toHaveScreenshot('pointage-sheets.png');
     await page.locator(`tr[data-sheet="${SHEETS.riadMine}"]`).click();
     await page.getByRole('button', { name: 'Valider' }).click();
-    await expect(page.getByRole('alert')).toHaveText("Vous l'avez fait vous-même : une autre personne du bureau doit décider.");
+    await expect(page.getByRole('alert')).toHaveText("Vous en êtes l'auteur : une autre personne du bureau doit décider.");
     await settle(page);
     await expect(page).toHaveScreenshot('pointage-self-refused.png');
     await page.goBack();

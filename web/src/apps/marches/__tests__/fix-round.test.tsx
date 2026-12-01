@@ -269,7 +269,7 @@ describe('S2-11 notice fields', () => {
 describe('S2-5 refusals in plain words', () => {
   it('invalid_event: no more "déjà été enregistrée"; a dialog may say its own sentence', () => {
     const { unmount } = render(<Refusal error={new ApiFailure(400, 'invalid_event')} />);
-    expect(screen.getByRole('alert')).toHaveTextContent("Demande refusée : une information manque ou n'est pas valable.");
+    expect(screen.getByRole('alert')).toHaveTextContent("Demande refusée : une information manque ou n'est pas valide.");
     expect(screen.getByRole('alert').textContent).not.toMatch(/déjà été enregistrée/);
     unmount();
     render(<Refusal error={new ApiFailure(400, 'invalid_event')} keys={{ invalid_event: 'marches:errors.invalid_event_contract' }} />);

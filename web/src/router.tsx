@@ -1,5 +1,6 @@
 // Routes (plan W6): / home grid, /a/:app/:action, /a/:app/:action/:recordId, /profil (0194: own e-mail and password), /abonnement (plan 4b: the
-// offers page, also open to a blocked company), /connecteurs/autoriser (MCP: AI connector consent); anything else -> home.
+// offers page, also open to a blocked company), /connecteurs/autoriser (MCP: AI connector consent); a wrong address under /a/…
+// -> "Page introuvable" (G12, shell/NotFound.tsx); anything else -> home.
 // React Router 8, data mode, client only. View state is in the query string (views/url-state.ts).
 import { lazy, Suspense } from 'react';
 import { createBrowserRouter, Navigate, type RouteObject } from 'react-router';
@@ -8,6 +9,7 @@ import { Loading } from './views/states/states';
 import { HomeGrid } from './shell/HomeGrid';
 import { HomeStart } from './apps/accueil/start';
 import { RouteError, Shell } from './shell/Shell';
+import { NotFound } from './shell/NotFound';
 import { SubscriptionPage } from './plan/PlanShell';
 import { CONSENT_PATH } from './connect/ConsentNoDevice';
 
@@ -48,6 +50,8 @@ export function appRoutes(): RouteObject[] {
         { path: 'a/:app/:action/:recordId', element: <ActionRoute /> },
         // J12: the document as the customer would see it, inside the app only (no public link)
         { path: 'a/:app/:action/:recordId/apercu', element: <ActionRoute sub="preview" /> },
+        // G12: /a, /a/ventes, /a/ventes/devis/x/y…: an address under /a/ that no screen answers says so (no silent trip home)
+        { path: 'a/*', element: <NotFound /> },
         { path: 'premiers-pas', element: <Suspense fallback={<SessionLoading />}><GuidePage /></Suspense> },
         { path: 'abonnement', element: <SubscriptionPage /> },
         {

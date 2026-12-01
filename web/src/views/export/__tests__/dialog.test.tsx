@@ -55,7 +55,7 @@ it('shows the localized 413 and keeps the dialog open', async () => {
   try {
     render(<ExportDialog op="invoices.list" query={query} columns={['total']} total={30} onClose={() => {}} />);
     fireEvent.click(screen.getByRole('button', { name: 'Exporter' }));
-    expect(await screen.findByRole('alert')).toHaveTextContent(/filtrez davantage/i);
+    expect(await screen.findByRole('alert')).toHaveTextContent(/affinez vos filtres/i);
   } finally {
     fetch.mockRestore();
   }

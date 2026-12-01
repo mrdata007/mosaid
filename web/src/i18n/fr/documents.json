@@ -38,7 +38,7 @@
     "sheet": "Feuille de calcul",
     "image": "Image/Vidéo",
     "url": "URL",
-    "locked": "Bloqué",
+    "locked": "Verrouillé",
     "requested": "Demandé",
     "expiring": "Expire bientôt",
     "expired": "Expiré",
@@ -69,24 +69,24 @@
   "moved": "Document déplacé",
   "restored": "Document restauré",
   "working": "En cours…",
-  "uploaded": "Document chargé",
+  "uploaded": "Document ajouté",
   "refusal": {
-    "too_large": "Ce fichier dépasse 25 Mo : il n'a pas été envoyé. Réduisez-le ou coupez-le en plusieurs fichiers.",
+    "too_large": "Ce fichier dépasse 25 Mo : il n'a pas été envoyé. Réduisez-le ou divisez-le en plusieurs fichiers.",
     "invalid_file": "Ce type de fichier n'est pas accepté. Fichiers acceptés : PDF, images (JPEG, PNG, WebP), Word (.docx), Excel (.xlsx), texte et CSV.",
     "quota_exceeded": "L'espace de stockage de la société est plein : rien n'a été enregistré.",
-    "document_linked": "Ce document est lié à une pièce comptable ou à un marché : il ne peut pas aller à la corbeille.",
+    "document_linked": "Ce document est lié à une pièce comptable ou à un marché : il ne peut pas être mis à la corbeille.",
     "invalid_transition": "Ce document est verrouillé ou dans la corbeille, ou il a changé entre-temps : rechargez la page.",
     "code_taken": "Ce nom est déjà pris à cet endroit.",
-    "not_found": "Ce document n'est plus visible pour vous (déplacé, supprimé ou droits changés).",
-    "forbidden": "Vous pouvez lire ici, mais pas modifier.",
-    "read_only": "Le compte de la société est en lecture seule : vous pouvez consulter et télécharger, pas modifier.",
+    "not_found": "Ce document n'est plus accessible (déplacé, supprimé ou droits modifiés).",
+    "forbidden": "Vous pouvez consulter ici, mais pas modifier.",
+    "read_only": "Le compte de la société est en lecture seule : vous pouvez consulter et télécharger, mais pas modifier.",
     "network": "Pas de réponse du serveur. Rien n'est perdu : réessayez.",
     "invalid_event": "Cette action a peut-être déjà été enregistrée : rechargez la page et vérifiez avant de recommencer.",
     "unsupported": "Cet appareil ne peut pas envoyer de fichier.",
     "other": "L'action n'a pas abouti. Rechargez la page et vérifiez."
   },
   "inspector": {
-    "title": "Info & étiquettes",
+    "title": "Infos et étiquettes",
     "documents": "Documents",
     "size": "Taille",
     "none": "Aucun document sélectionné",
@@ -95,14 +95,14 @@
     "inTrash": "Dans la corbeille",
     "cancelled": "Annulé",
     "folder": "Espace de travail",
-    "owner": "Détenteur",
+    "owner": "Propriétaire",
     "tags": "Étiquettes",
     "removeTag": "Retirer l'étiquette {{tag}}",
     "addTags": "Ajouter des étiquettes…",
     "noTags": "Aucune étiquette",
     "linked": "Lié à",
     "unlink": "Délier",
-    "notLinked": "Aucun modèle lié",
+    "notLinked": "Aucune fiche liée",
     "sizeParen": "({{size}})"
   },
   "recordType": {
@@ -137,7 +137,7 @@
     "deleteForever": "Supprimer définitivement"
   },
   "chatter": {
-    "send": "Envoyer message",
+    "send": "Envoyer un message",
     "note": "Note",
     "activity": "Activité"
   },
@@ -147,29 +147,29 @@
     "attach": "Joindre un fichier",
     "folder": "Espace de travail",
     "noFolder": "Vous ne pouvez écrire dans aucun espace de travail : demandez l'accès à votre administrateur.",
-    "hint": "PDF, images, Word, Excel, texte — 25 Mo au plus.",
+    "hint": "PDF, images, Word, Excel, texte : 25 Mo maximum.",
     "added": "Document joint",
     "more": "{{shown}} documents affichés sur {{count}} : les autres sont dans Documents.",
     "downloadNamed": "Télécharger {{name}}",
     "refusal": {
-      "not_found": "Cette fiche n'est plus visible pour vous (supprimée ou droits changés) : rien n'a été joint.",
+      "not_found": "Cette fiche n'est plus accessible (supprimée ou droits modifiés) : rien n'a été joint.",
       "invalid_transition": "Cette fiche est fermée ou a changé entre-temps : rechargez la page, rien n'a été joint."
     }
   },
   "forever": {
     "title": "Supprimer définitivement",
-    "body": "Supprimé pour toujours — impossible de le récupérer.",
+    "body": "Le document sera supprimé définitivement : impossible de le récupérer.",
     "why": "La pièce liée est annulée : le document est gardé tant que vous ne le supprimez pas.",
     "confirm": "Supprimer définitivement",
-    "cancel": "Ignorer",
+    "cancel": "Annuler",
     "done": "Document supprimé définitivement"
   },
   "bin": {
     "title": "Déplacer vers la corbeille",
     "confirm": "Déplacer vers la corbeille",
-    "cancel": "Ignorer",
-    "body": "Le document quitte son espace de travail. Il reste dans la Corbeille, d'où il peut être restauré.",
-    "noSpace": "Pour l'instant la corbeille ne libère pas d'espace de stockage.",
+    "cancel": "Annuler",
+    "body": "Le document quitte son espace de travail et passe dans la corbeille, d'où il peut être restauré.",
+    "noSpace": "Pour l'instant, la corbeille ne libère pas d'espace de stockage.",
     "done": "Document mis à la corbeille"
   },
   "paper": {
@@ -195,11 +195,11 @@
   },
   "log": {
     "title": "Journal",
-    "empty": "Rien d'enregistré.",
+    "empty": "Aucune action enregistrée.",
     "action": {
       "view": "Consulté",
       "download": "Téléchargé",
-      "upload": "Chargé",
+      "upload": "Ajouté",
       "new_version": "Nouvelle version",
       "version_restore": "Version restaurée",
       "rename": "Renommé",
@@ -222,9 +222,9 @@
     }
   },
   "upload": {
-    "button": "Charger",
-    "folderRead": "Vous pouvez lire cet espace de travail, mais pas y charger de contenu",
-    "notHere": "Vous ne pouvez pas charger de contenu dans cet espace de travail",
+    "button": "Ajouter un fichier",
+    "folderRead": "Vous pouvez consulter cet espace de travail, mais pas y ajouter de fichiers",
+    "notHere": "Vous ne pouvez pas ajouter de fichiers dans cet espace de travail",
     "list": "Fichiers envoyés",
     "sending": "Envoi…",
     "retry": "Réessayer",
@@ -232,19 +232,19 @@
   },
   "empty": {
     "title": "Aucun document ici",
-    "help": "Cliquez sur Charger pour ajouter un fichier (25 Mo au plus).",
-    "helpPick": "Choisissez un espace de travail à gauche pour y charger des fichiers.",
+    "help": "Cliquez sur « Ajouter un fichier » pour importer un document (25 Mo maximum).",
+    "helpPick": "Choisissez un espace de travail à gauche pour y ajouter des fichiers.",
     "trashTitle": "La corbeille est vide",
     "trashHelp": "Les documents mis à la corbeille apparaissent ici et peuvent être restaurés."
   },
   "panel": {
     "title": "Espace de travail",
     "all": "Tous",
-    "toggle": "Afficher ou cacher les espaces sous {{name}}",
+    "toggle": "Afficher ou masquer les espaces sous {{name}}",
     "trash": "Corbeille",
-    "attached": "Attaché à",
-    "linked": "Attaché",
-    "unlinked": "Pas attaché"
+    "attached": "Lié à",
+    "linked": "Lié",
+    "unlinked": "Non lié"
   },
   "meter": {
     "title": "Stockage",
@@ -273,9 +273,9 @@
       "handle": "Ordre",
       "name": "Espace de travail",
       "active": "Actif",
-      "categories": "Catégories d'étiquette",
+      "categories": "Catégories d'étiquettes",
       "write": "Groupes en écriture",
-      "read": "Groupes de lecture"
+      "read": "Groupes en lecture"
     },
     "empty": "Aucun espace de travail",
     "fields": {
@@ -283,18 +283,18 @@
       "namePlaceholder": "par ex. Finance",
       "parent": "Espace de travail parent",
       "write": "Groupes en écriture",
-      "read": "Groupes de lecture",
+      "read": "Groupes en lecture",
       "description": "Description"
     },
     "access": {
       "inherit": "Aucune règle ici : les droits de l'espace parent s'appliquent.",
       "rh": "Aucune règle : seuls le propriétaire et les personnes avec le droit RH voient cet espace.",
-      "open": "Aucune règle : toute personne qui ouvre Documents lit cet espace ; celles qui peuvent charger y écrivent."
+      "open": "Aucune règle : toute personne qui ouvre Documents peut consulter cet espace ; celles qui peuvent ajouter des fichiers peuvent y écrire."
     },
     "errors": {
-      "transition": "Impossible : un espace système ne se déplace pas, un espace ne va pas sous lui-même, et une catégorie d'étiquettes ne se supprime pas ici.",
+      "transition": "Action impossible : un espace système ne peut pas être déplacé, un espace ne peut pas être placé sous lui-même, et une catégorie d'étiquettes ne peut pas être supprimée ici.",
       "codeTaken": "Un espace ou une catégorie porte déjà ce nom à cet endroit.",
-      "invalidEvent": "Cet enregistrement a peut-être déjà eu lieu : rechargez la page et vérifiez."
+      "invalidEvent": "Cette action a peut-être déjà été enregistrée : rechargez la page et vérifiez."
     },
     "smart": {
       "actions": "Actions",
@@ -337,7 +337,7 @@
       "created": "Créé le",
       "name": "Nom",
       "shareType": "Type de partage",
-      "allows": "Autorise à",
+      "allows": "Autorisations",
       "createdBy": "Créé par",
       "status": "Statut",
       "file": "Fichier de feuille de calcul"
@@ -346,15 +346,15 @@
   "parametres": {
     "section": "Centralisation des fichiers",
     "retention": "Délai de suppression (jours)",
-    "retentionDesc": "Le nombre de jours qu'un document reste dans la corbeille avant d'être supprimé pour de bon (de 7 à 3650 jours).",
+    "retentionDesc": "Nombre de jours pendant lesquels un document reste dans la corbeille avant d'être supprimé définitivement (de 7 à 3650 jours).",
     "errors": {
-      "range": "Rien n'a été changé : tapez un nombre entier de jours, de 7 à 3650.",
-      "forbidden_role": "Seul le propriétaire peut changer ce réglage.",
-      "pin_required": "Code PIN non saisi : rien n'a été changé."
+      "range": "Rien n'a été modifié : saisissez un nombre entier de jours, de 7 à 3650.",
+      "forbidden_role": "Seul le propriétaire peut modifier ce réglage.",
+      "pin_required": "Code PIN non saisi : rien n'a été modifié."
     },
     "sheets": "Feuilles de calcul",
-    "sheetsDesc": "Centralisez vos feuilles de calcul",
-    "sign": "Signer",
+    "sheetsDesc": "Centraliser vos feuilles de calcul",
+    "sign": "Signature",
     "signDesc": "Chaque modèle de document peut être configuré pour centraliser des documents signés dans un espace de travail spécifique.",
     "signLink": "Aller aux Modèles de documents à signer",
     "hr": "Ressources humaines",

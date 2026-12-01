@@ -69,7 +69,7 @@ test('phone: the app sections are in one menu button', async ({ page, isMobile }
   await ready(page, '/a/ventes/commandes');
   await expect(page.getByRole('button', { name: 'Commandes' })).toBeHidden();
   await page.getByRole('button', { name: "Menus de l'application" }).click();
-  await expect(page.getByRole('menuitem', { name: 'Devis' })).toBeVisible();
+  await expect(page.getByRole('menuitem', { name: 'Devis et commandes' })).toBeVisible();
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   expect(overflow).toBeLessThanOrEqual(0);
 });

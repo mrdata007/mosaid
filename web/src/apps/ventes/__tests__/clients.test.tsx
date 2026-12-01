@@ -90,7 +90,7 @@ describe('Clients kanban / list (V-07)', () => {
 describe('W3-C: search and group-by on 300-customer lists (GA-05 / GA-06 / GA-11)', () => {
   it('GA-06: Enter searches name, phone, ICE or city; a phone written +212 finds the 06 number; the field choice still works', async () => {
     const { user, calls } = renderAt('/a/ventes/clients?view=list');
-    const box = await screen.findByRole('combobox', { name: 'Rechercher...' });
+    const box = await screen.findByRole('combobox', { name: 'Rechercher…' });
     await user.type(box, '+212612341000');
     // the first proposal is the default of Enter
     expect(screen.getAllByRole('option')[0]).toHaveTextContent('Rechercher Nom, téléphone, ICE ou ville pour : +212612341000');

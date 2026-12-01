@@ -108,8 +108,8 @@ describe('BUG-004: Bank account creation in Rapprocher and Comptes bancaires', (
     ];
     const { user, calls } = renderApp('/a/comptabilite/comptes-bancaires', entries, ['cash.view', 'cash.manage']);
     await screen.findByText('Compte 1');
-    await user.click(screen.getByRole('button', { name: 'Par défaut' }));
-    const defDialog = await screen.findByRole('dialog', { name: 'Par défaut' });
+    await user.click(screen.getByRole('button', { name: 'Définir par défaut' }));
+    const defDialog = await screen.findByRole('dialog', { name: 'Définir par défaut' });
     await user.click(within(defDialog).getByRole('button', { name: 'Enregistrer' }));
     await waitFor(() => expect(calls('bank_accounts.set_default')).toHaveLength(1));
   });

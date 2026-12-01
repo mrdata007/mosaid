@@ -209,10 +209,11 @@ describe('owner role is locked', () => {
 });
 
 describe('last owner', () => {
-  it('the only owner cannot be moved; with a second owner first it works; then the remaining one is protected', async () => {
+  it('the only owner cannot be moved; with a second owner first (set up by the superuser) it works; then the remaining one is protected', async () => {
     const C = await seedCompany(t, 'Atelier C');
     await expect(setMemberRole(ctx(C, 'owner'), C.userIds.owner, C.roleIds.office)).rejects.toThrow('last_owner');
-    await setMemberRole(ctx(C, 'owner'), C.userIds.admin, C.roleIds.owner);
+    // 0930: no op gives the owner role any more; the second owner is set up by the superuser here.
+    await t.asAdmin((q) => q('UPDATE memberships SET role_id = $1 WHERE company_id = $2 AND user_id = $3', [C.roleIds.owner, C.companyId, C.userIds.admin]));
     await setMemberRole(ctx(C, 'owner'), C.userIds.owner, C.roleIds.office);
     await expect(setMemberRole(ctx(C, 'admin'), C.userIds.admin, C.roleIds.office)).rejects.toThrow('last_owner');
     // The demoted first owner is no longer allowed to manage people.

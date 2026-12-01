@@ -109,15 +109,15 @@ describe('gold trial strip (owner, trial, full access)', () => {
 describe('red read-only strip (everyone)', () => {
   it('owner: the owner sentence + Voir les offres; no day count', async () => {
     renderAt('/', [demoPlan({ access: 'read_only', daysLeft: -3 })]);
-    expect(await screen.findByText('Essai terminé. Vous pouvez voir et imprimer vos documents, mais plus rien ajouter.')).toBeInTheDocument();
+    expect(await screen.findByText('Essai terminé. Vous pouvez consulter et imprimer vos documents, mais vous ne pouvez plus rien ajouter.')).toBeInTheDocument();
     expect(strip()).toHaveAttribute('data-tone', 'read-only');
     expect(within(strip() as HTMLElement).getByRole('link', { name: 'Voir les offres' })).toBeInTheDocument();
     expect(strip()!.textContent).not.toMatch(/\d/);
   });
 
-  it('others: "Compte en lecture seule. Parlez-en au patron." and no link', async () => {
+  it('others: "Compte en lecture seule. Parlez-en au propriétaire." and no link', async () => {
     renderAt('/', [demoPlan({ access: 'read_only', isOwner: false })]);
-    expect(await screen.findByText('Compte en lecture seule. Parlez-en au patron.')).toBeInTheDocument();
+    expect(await screen.findByText('Compte en lecture seule. Parlez-en au propriétaire.')).toBeInTheDocument();
     expect(within(strip() as HTMLElement).queryByRole('link')).toBeNull();
   });
 });
@@ -143,7 +143,7 @@ describe('account_* refusals, handled in one place', () => {
     await user.click(screen.getByRole('button', { name: 'Actions' }));
     await user.click(screen.getByRole('menuitem', { name: 'Annuler' }));
     await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Annuler la commande' }));
-    const sentence = 'Essai terminé. Vous pouvez voir et imprimer vos documents, mais plus rien ajouter.';
+    const sentence = 'Essai terminé. Vous pouvez consulter et imprimer vos documents, mais vous ne pouvez plus rien ajouter.';
     await waitFor(() => expect(document.querySelector('.o-toast[data-tone="danger"]')).toHaveTextContent(sentence));
     await waitFor(() => expect(calls('plan.status').length).toBe(2));
     await waitFor(() => expect(strip()).toHaveAttribute('data-tone', 'read-only'));
@@ -160,7 +160,7 @@ describe('account_* refusals, handled in one place', () => {
     await user.click(screen.getByRole('button', { name: 'Actions' }));
     await user.click(screen.getByRole('menuitem', { name: 'Annuler' }));
     await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Annuler la commande' }));
-    expect(await screen.findByRole('heading', { level: 1, name: 'Votre essai est terminé. Vos données sont gardées.' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 1, name: 'Votre essai est terminé. Vos données sont conservées.' })).toBeInTheDocument();
     expect(calls('plan.status')).toHaveLength(2);
     expect(document.querySelector('.o-navbar')).toBeNull();
   });
@@ -169,7 +169,7 @@ describe('account_* refusals, handled in one place', () => {
 describe('lock page (blocked)', () => {
   it('owner: sentence, Voir les offres, Se déconnecter (contact hidden: not configured); sign-out works', async () => {
     const { user, calls } = renderAt('/a/ventes/devis', [demoPlan({ access: 'blocked' })]);
-    expect(await screen.findByRole('heading', { level: 1, name: 'Votre essai est terminé. Vos données sont gardées.' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 1, name: 'Votre essai est terminé. Vos données sont conservées.' })).toBeInTheDocument();
     expect(document.querySelector('.o-navbar')).toBeNull();
     expect(screen.getByRole('link', { name: 'Voir les offres' })).toHaveAttribute('href', '/abonnement');
     expect(screen.queryByRole('link', { name: 'Nous contacter' })).toBeNull();
@@ -180,9 +180,9 @@ describe('lock page (blocked)', () => {
     expect(await screen.findByLabelText(/code/i)).toBeInTheDocument();
   });
 
-  it('others: "Voyez le patron." and Se déconnecter only', async () => {
+  it('others: "Adressez-vous au propriétaire." and Se déconnecter only', async () => {
     renderAt('/', [demoPlan({ access: 'blocked', isOwner: false })]);
-    expect(await screen.findByText('Voyez le patron.')).toBeInTheDocument();
+    expect(await screen.findByText('Adressez-vous au propriétaire.')).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Voir les offres' })).toBeNull();
     expect(screen.getByRole('button', { name: 'Se déconnecter' })).toBeInTheDocument();
   });

@@ -107,7 +107,7 @@ test('real API: enrol, PIN, op, step-up, logout, replace prompt, login', async (
   // 5. the link again: this browser is already set up -> asked before replacing; keep -> login
   await page.goto(`/enrol#c=${webCode}`);
   await expect(page.getByRole('heading', { name: 'Ce navigateur est déjà enregistré' })).toBeVisible();
-  await page.getByRole('button', { name: 'Garder tel quel' }).click();
+  await page.getByRole('button', { name: 'Ne rien changer' }).click();
   await expect(page.getByRole('heading', { name: 'Connexion' })).toBeVisible();
 
   // 6. daily login with the PIN

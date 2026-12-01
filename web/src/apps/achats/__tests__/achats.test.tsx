@@ -241,7 +241,7 @@ describe('screens', () => {
     const kpis = await screen.findByRole('region', { name: 'Tableau de bord des achats' });
     await waitFor(() => expect(within(kpis).getByRole('button', { name: /Toutes les demandes de prix · À envoyer : 1/ })).toBeInTheDocument());
     expect(within(kpis).getByRole('button', { name: /Toutes les demandes de prix · En retard : 1/ })).toBeInTheDocument();
-    expect(kpis.querySelector('[data-kpi="lead"]')!.textContent).toContain('1,5 Jours');
+    expect(kpis.querySelector('[data-kpi="lead"]')!.textContent).toContain('1,5 jours');
     const late = await screen.findByRole('row', { name: /BCF-2026-0041/ });
     // the activity clock of the row (activityState)
     expect(late.querySelector('.o-activity-clock')).toHaveAttribute('data-state', 'overdue');
@@ -294,7 +294,7 @@ describe('screens', () => {
     expect(draft.purchaseOrderId).toBe(FORM_POS.late);
     expect(draft.lines).toEqual([expect.objectContaining({ qty: 4, poLineId: achats.pos.get(FORM_POS.late)!.lines[0]!.poLineId })]);
     await waitFor(() => expect(achats.pos.get(FORM_POS.late)!.receiptStatus).toBe('partial'));
-    expect(await screen.findByText('Réception validée : le stock est entré')).toBeInTheDocument();
+    expect(await screen.findByText('Réception validée : le stock est mis à jour')).toBeInTheDocument();
   });
 
   it('a cancelled PIN on the post keeps the draft receipt and says so', async () => {
@@ -386,14 +386,14 @@ describe('screens', () => {
     await user.clear(qty);
     await user.type(qty, '999');
     await user.click(screen.getByRole('button', { name: 'Valider la réception' }));
-    const ask = await screen.findByRole('dialog', { name: 'Plus que la commande' });
+    const ask = await screen.findByRole('dialog', { name: 'Quantité supérieure à la commande' });
     expect(within(ask).getByText('Lampe en cuivre : commandé 6, déjà reçu 0, vous recevez 999 (+993)')).toBeInTheDocument();
     // Corriger is the default (first, primary) and sends nothing
     const buttons = within(ask).getAllByRole('button').filter((x) => x.textContent);
     expect(buttons.map((x) => x.textContent)).toEqual(['Corriger', 'Recevoir quand même']);
     expect(buttons[0]).toHaveClass('o-btn--primary');
     await user.click(within(ask).getByRole('button', { name: 'Corriger' }));
-    expect(screen.queryByRole('dialog', { name: 'Plus que la commande' })).toBeNull();
+    expect(screen.queryByRole('dialog', { name: 'Quantité supérieure à la commande' })).toBeNull();
     expect(screen.getByRole('textbox', { name: /Quantité reçue Lampe en cuivre/ })).toHaveValue('999');
     expect(calls(receiptsDraft.name)).toHaveLength(0);
     expect(calls(receiptsPost.name)).toHaveLength(0);
@@ -415,14 +415,14 @@ describe('screens', () => {
     await user.click(screen.getByRole('button', { name: 'Valider la réception' }));
     await waitFor(() => expect(calls(receiptsPost.name)).toHaveLength(1));
     expect(calls(receiptsPost.name)[0]!.input).toMatchObject({ confirmOver: false });
-    expect(screen.queryByRole('dialog', { name: 'Plus que la commande' })).toBeNull();
+    expect(screen.queryByRole('dialog', { name: 'Quantité supérieure à la commande' })).toBeNull();
   });
 
   it('0732: the server still refuses (a receipt posted meanwhile): asked again with fresh figures, the yes goes on the same event', async () => {
     const { user, calls } = renderAt(`/a/achats/bons/${FORM_POS.late}`, { first: [failure(receiptsPost, 409, 'over_receipt_unconfirmed')] });
     await user.click(await screen.findByRole('button', { name: 'Recevoir les produits' }));
     await user.click(await screen.findByRole('button', { name: 'Valider la réception' }));
-    const ask = await screen.findByRole('dialog', { name: 'Plus que la commande' });
+    const ask = await screen.findByRole('dialog', { name: 'Quantité supérieure à la commande' });
     expect(within(ask).getByText(/Une autre réception a été validée entre-temps/)).toBeInTheDocument();
     await user.click(within(ask).getByRole('button', { name: 'Recevoir quand même' }));
     await waitFor(() => expect(calls(receiptsPost.name)).toHaveLength(2));
@@ -438,7 +438,7 @@ describe('screens', () => {
     const r = achats.receipts.get('00000000-0000-4000-8032-000000000005')!;
     r.lines[0] = { ...r.lines[0]!, qty: '20.000', orderLineQtyBase: '20.000', orderedQtyBase: '10.000', receivedQtyBase: '4.000', overQtyBase: '14.000', itemName: 'Lampe' };
     await user.click(await screen.findByRole('button', { name: 'Valider' }));
-    const ask = await screen.findByRole('dialog', { name: 'Plus que la commande' });
+    const ask = await screen.findByRole('dialog', { name: 'Quantité supérieure à la commande' });
     expect(within(ask).getByText('ligne 1 · Lampe : commandé 10, déjà reçu 4, vous recevez 20 (+14)')).toBeInTheDocument();
     expect(within(ask).getAllByRole('button').filter((x) => x.textContent).map((x) => x.textContent)).toEqual(['Corriger', 'Recevoir quand même']);
     await user.click(within(ask).getByRole('button', { name: 'Corriger' }));
@@ -460,7 +460,7 @@ describe('screens', () => {
       { ...first, position: 2, qty: '4.000', batchNumber: null, itemName: 'Lampe' },
     ];
     await user.click(await screen.findByRole('button', { name: 'Valider' }));
-    const ask = await screen.findByRole('dialog', { name: 'Plus que la commande' });
+    const ask = await screen.findByRole('dialog', { name: 'Quantité supérieure à la commande' });
     expect(within(ask).getAllByRole('listitem').map((x) => x.textContent)).toEqual(['ligne 1 · Lampe : commandé 10, déjà reçu 4, vous recevez 8 (+2)']);
     expect(calls(receiptsPost.name)).toHaveLength(0);
     await user.click(within(ask).getByRole('button', { name: 'Recevoir quand même' }));
@@ -492,7 +492,7 @@ describe('screens', () => {
   it('the request form: Odoo columns, the older typed line read only with its note, totals from the server', async () => {
     renderAt(`/a/achats/demandes/${FORM_POS.draft}`);
     await screen.findByRole('textbox', { name: 'Prix unitaire 1' });
-    for (const h of ['Produit', 'Description', 'Quantité', 'UdM', 'Prix unitaire', 'Taxes', 'Sous-total']) expect(screen.getByRole('columnheader', { name: h })).toBeInTheDocument();
+    for (const h of ['Produit', 'Description', 'Quantité', 'Unité', 'Prix unitaire', 'TVA', 'Sous-total']) expect(screen.getByRole('columnheader', { name: h })).toBeInTheDocument();
     expect(screen.getByRole('textbox', { name: 'Prix unitaire 1' })).toHaveValue('2000,00');
     expect(screen.queryByRole('textbox', { name: 'Prix unitaire 2' })).toBeNull();
     expect(screen.queryByRole('textbox', { name: 'Quantité 2' })).toBeNull();
@@ -519,7 +519,7 @@ describe('screens', () => {
 
   it('explains the direct new-supplier route to a buyer with read-only contacts', async () => {
     const { calls } = renderAt('/a/achats/fournisseurs/new');
-    expect(await screen.findByText(/Votre rôle permet de consulter/)).toBeVisible();
+    expect(await screen.findByText(/Votre rôle vous permet seulement de consulter/)).toBeVisible();
     expect(screen.queryByRole('button', { name: /^Enregistrer/ })).toBeNull();
     expect(calls(suppliersCreate.name)).toHaveLength(0);
   });
@@ -536,23 +536,46 @@ describe('screens', () => {
         fixture(unitsList, () => units), fixture(unitsSave, () => { units.push({ id: unitId, code: 'kg', icon: null }); return { id: unitId }; }),
       ],
     });
-    await user.click(await screen.findByRole('button', { name: 'Créer un fournisseur' }));
+    // G7: creating is the picker list's last choice (no button beside the field: it was the next Tab stop)
+    await user.click(await screen.findByRole('combobox', { name: 'Fournisseur' }));
+    await user.click(await screen.findByRole('option', { name: 'Créer un fournisseur' }));
     let dialog = within(await screen.findByRole('dialog'));
     await user.type(dialog.getByRole('textbox', { name: 'Nom' }), 'Fournitures test');
     await user.click(dialog.getByRole('button', { name: /^Enregistrer/ }));
     await user.click(screen.getByRole('button', { name: 'Ajouter un produit' }));
-    await user.click(screen.getByRole('button', { name: 'Créer un produit' }));
+    await user.click(screen.getByRole('combobox', { name: 'Produit 1' }));
+    await user.click(await screen.findByRole('option', { name: 'Créer un produit' }));
     dialog = within(await screen.findByRole('dialog'));
     await user.type(dialog.getByRole('textbox', { name: 'Nom' }), 'Cuivre');
     await user.type(await dialog.findByRole('textbox', { name: /Unité/ }), 'kg');
     await user.click(dialog.getByRole('button', { name: /^Enregistrer/ }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-    await user.selectOptions(screen.getByRole('combobox', { name: 'UdM 1' }), unitId);
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Unité 1' }), unitId);
     await user.type(screen.getByRole('textbox', { name: 'Prix unitaire 1' }), '10');
     await user.click(screen.getByRole('button', { name: /^Enregistrer/ }));
     await waitFor(() => expect(calls(purchaseOrdersCreate.name)[0]?.input).toMatchObject({
       supplierId, lines: [expect.objectContaining({ itemId, unitId, unitPriceCentimes: 1000 })],
     }));
+  });
+
+  it('G7: Tab after the chosen supplier goes to Référence fournisseur; the letters stay there and no "Créer un fournisseur" popup opens', async () => {
+    const { user } = renderAt('/a/achats/demandes/new', { permissions: [...BUYER, 'partners.edit', 'catalog.edit'] });
+    const supplier = await screen.findByRole('combobox', { name: 'Fournisseur' });
+    await waitFor(() => expect(supplier).toHaveFocus());
+    await user.keyboard('Cuiv');
+    await user.click(await screen.findByRole('option', { name: 'Cuivrerie Fès' }));
+    await user.tab();
+    const ref = screen.getByRole('textbox', { name: 'Référence fournisseur' });
+    expect(ref).toHaveFocus();
+    await user.keyboard('REF 12');
+    expect(ref).toHaveValue('REF 12');
+    expect(screen.queryByRole('dialog')).toBeNull();
+    // nothing found: the create choice is the active one, Enter opens it with what was typed
+    await user.clear(supplier);
+    await user.type(supplier, 'Zzz nouveau');
+    expect(await screen.findByRole('option', { name: 'Créer un fournisseur' })).toHaveAttribute('aria-selected', 'true');
+    await user.keyboard('{Enter}');
+    expect(within(await screen.findByRole('dialog')).getByRole('textbox', { name: 'Nom' })).toHaveValue('Zzz nouveau');
   });
 
   it('a new request: a priced line (no amount sent)', async () => {
@@ -564,7 +587,7 @@ describe('screens', () => {
     await user.click(await screen.findByRole('option', { name: /Lampe/ }));
     await user.clear(screen.getByRole('textbox', { name: 'Quantité 1' }));
     await user.type(screen.getByRole('textbox', { name: 'Quantité 1' }), '3');
-    expect(screen.getByRole('combobox', { name: 'UdM 1' })).toHaveValue(DEMO_UNITS[0]!.id);
+    expect(screen.getByRole('combobox', { name: 'Unité 1' })).toHaveValue(DEMO_UNITS[0]!.id);
     await user.type(screen.getByRole('textbox', { name: 'Prix unitaire 1' }), '600');
     await user.click(screen.getAllByRole('button', { name: /^Enregistrer/ })[0]!);
     await waitFor(() => expect(calls(purchaseOrdersCreate.name)).toHaveLength(1));
@@ -667,11 +690,11 @@ describe('screens', () => {
     const { user, calls } = renderAt(`/a/achats/bons/${FORM_POS.late}`, { routes: { [rfq]: ok, [order]: ok } });
     await screen.findByRole('button', { name: 'Recevoir les produits' });
     await user.click(screen.getByRole('button', { name: 'Actions' }));
-    await user.click(screen.getByRole('menuitem', { name: 'Imprimer : Demande de prix' }));
+    await user.click(screen.getByRole('menuitem', { name: 'Imprimer la demande de prix' }));
     await waitFor(() => expect(tab.location.href).toBe(`/v1/files/${fileId}`));
     expect(calls(rfq)).toHaveLength(1);
     await user.click(screen.getByRole('button', { name: 'Actions' }));
-    await user.click(screen.getByRole('menuitem', { name: 'Imprimer : Bon de commande' }));
+    await user.click(screen.getByRole('menuitem', { name: 'Imprimer le bon de commande' }));
     await waitFor(() => expect(calls(order)).toHaveLength(1));
     vi.restoreAllMocks();
   });
