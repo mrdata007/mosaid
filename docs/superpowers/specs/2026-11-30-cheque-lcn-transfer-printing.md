@@ -506,6 +506,10 @@ in `due_date`. A cheque's agreed cashing day is tracked separately and never sub
   sent) is **reserved** for that amount. Its open amount shown to the payer = open (as today) - reserved.
 - A second paper for more than the rest -> `over_allocated` (same code as today) with the name of the
   paper that holds it. Dropping or cancelling the first frees it.
+- While a cheque or LCN holds any part of a bill, the ordinary money-out recorder refuses allocations to
+  that bill with `over_allocated`, including allocations added to an existing payment. A handover settles
+  its own saved lines through the payment linked to the paper. Cancelling the last reservation reopens the bill
+  to ordinary payments.
 - Bills and the supplier screen show a small badge "Chèque préparé / imprimé" or "Virement en cours".
 - Reservation is a read (`app.document_reserved(document_id)`) over the two allocation tables; the
   existing open-amount functions are not restated — the new prepare / issue functions add the check.

@@ -55,6 +55,14 @@ describe('kanban view (W13)', () => {
     expect(first.querySelector('.o-kanban__activity')).toHaveAttribute('role', 'img');
   });
 
+  it('a card title shows its full text as a tooltip when the card cuts it (FW4)', async () => {
+    renderKanban();
+    await screen.findByText('1-80 / 95');
+    const titles = Array.from(document.querySelectorAll<HTMLElement>('.o-kanban__title'));
+    expect(titles.length).toBeGreaterThan(0);
+    for (const el of titles) expect(el).toHaveAttribute('title', el.textContent ?? '');
+  });
+
   it('the view switcher keeps the search: list -> kanban -> list with the same facets', async () => {
     const { user, router } = renderKanban('/a/ventes/devis?f=mine,draft');
     await screen.findByText(/\/ 19$/);

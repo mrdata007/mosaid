@@ -173,6 +173,21 @@ html[data-customer] [data-record-controls] .o-list__select {
   min-inline-size: 44px;
   min-block-size: 44px;
 }
+/* G1: the optional-columns column is as wide as its 44 px button (with the cell's padding), so the button never
+   pushes the list 17 px past the page edge (the page scrolled sideways at 894 px) */
+html[data-customer] [data-record-controls] .o-list__col-opt {
+  inline-size: calc(44px + 2 * var(--o-list-cell-pad-inline));
+}
+/* on a phone the two 44 px tap columns keep no padding of their own (customer.css meant it; list.css won):
+   the room goes to the data */
+@media (width < 48em) {
+  html[data-customer] .o-list__col-opt {
+    inline-size: 44px;
+  }
+  html[data-customer] .o-list :is(.o-list__check, .o-list__opt) {
+    padding-inline: 0;
+  }
+}
 
 /* On a phone each sales record keeps its customer, total and full status together.
    Sorting, selection and every chosen extra column remain available. */

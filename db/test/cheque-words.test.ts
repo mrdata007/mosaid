@@ -75,6 +75,22 @@ describe('cheque words, before PDF formatting', () => {
     expect(rows).toEqual([{ tender: 'zéro dirham', proposed: 'صفر درهم', fr_null: null, ar_null: null, last_centime: true }]);
   });
 
+  it.each<[number, string]>([
+    [80_000, 'ثمانمائة درهم'],
+    [200_100, 'ألفان ودرهم واحد'],
+    [200_001, 'ألفا درهم وسنتيم واحد'],
+    [10_200_000, 'مائة ألف وألفا درهم'],
+    [10_150_000, 'مائة ألف وألف وخمسمائة درهم'],
+    [1_100_050, 'أحد عشر ألف درهم وخمسون سنتيما'],
+    [200_000_100, 'مليونان ودرهم واحد'],
+    [200_000_000_000, 'مليارا درهم'],
+  ])('spells %i centimes with the reviewed Arabic wording', async (centimes, expected) => {
+    const rows = await db.asUser(caller, q => q<{ words: string }>(
+      "SELECT app.cheque_amount_in_words($1::bigint, 'ar') AS words", [centimes],
+    ));
+    expect(rows).toEqual([{ words: expected }]);
+  });
+
   it('rejects an unsupported or missing words language', async () => {
     for (const lang of ['en', null]) {
       await expect(db.asUser(caller, (q) => q('SELECT app.cheque_amount_in_words(100, $1)', [lang])))

@@ -391,6 +391,16 @@
       "body": "La facture est refusée : elle ne sera ni confirmée ni payée.",
       "confirm": "Annuler la facture"
     },
+    "duplicate": {
+      "title": "Numéro de facture déjà comptabilisé",
+      "body": "Ce fournisseur a déjà une facture comptabilisée avec ce numéro : cette facture ne peut pas être confirmée une deuxième fois. Rien n'a été enregistré.",
+      "notice": "Ce numéro existe déjà pour ce fournisseur : facture {{bill}}, comptabilisée.",
+      "way": "Ouvrez la facture existante pour vérifier. S'il s'agit d'une autre facture, corrigez le numéro ; sinon, annulez ce brouillon (bouton « Annuler »).",
+      "open": "Ouvrir la facture existante",
+      "dated": "du {{date}}",
+      "postedHint": "Numéro déjà utilisé pour ce fournisseur : facture {{bill}}, comptabilisée. Cette facture ne pourra pas être confirmée avec ce numéro.",
+      "draftHint": "Un autre brouillon de ce fournisseur porte déjà ce numéro ({{bill}}) : vérifiez qu'il ne s'agit pas de la même facture."
+    },
     "errors": {
       "invalid_transition": "Cette facture ne peut pas être confirmée dans cet état.",
       "invalid_event": "La facture a été modifiée : rechargez la page puis confirmez.",
@@ -595,7 +605,8 @@
       "invalid_input": "Saisie refusée avant l'envoi : vérifiez les champs.",
       "supplier_discount_original_required": "Associez cet avoir à sa facture d’origine et indiquez la ligne concernée.",
       "supplier_discount_account_unavailable": "Vérifiez le compte de la ligne d’origine et le compte de remise avec votre comptable. Le compte de remise doit être actif et accepter les écritures.",
-      "supplier_discount_stock_return": "Retirez les quantités retournées pour enregistrer une remise. S’il y a un retour physique, choisissez le motif « Retour »."
+      "supplier_discount_stock_return": "Retirez les quantités retournées pour enregistrer une remise. S’il y a un retour physique, choisissez le motif « Retour ».",
+      "duplicate_document": "Ce numéro de facture est déjà comptabilisé pour ce fournisseur : rien n'a été enregistré. Ouvrez la facture existante, ou corrigez le numéro de ce brouillon."
     }
   },
   "attach": {
@@ -658,6 +669,16 @@
       "mentionsUnverified": "Bloqué : les mentions obligatoires de facturation ne sont pas encore vérifiées sur ce compte.",
       "openCheck": "Ouvrir la fiche dans Vérification",
       "openCompany": "Ouvrir la fiche de la société"
+    },
+    "invoicingConfirm": {
+      "title": "Activer la facturation officielle ?",
+      "body": "C'est un choix définitif. À partir de maintenant, chaque facture confirmée reçoit son numéro légal :",
+      "numbers": "les numéros donnés ne pourront jamais être repris ni changés ;",
+      "format": "le format des numéros ne pourra plus être modifié ;",
+      "correct": "une facture confirmée ne se corrigera plus que par un avoir ;",
+      "pin": "votre code PIN vous sera demandé pour valider.",
+      "confirm": "Oui, activer la facturation",
+      "back": "Retour"
     },
     "taxes": {
       "name": "Nom de la taxe",

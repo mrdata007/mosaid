@@ -54,7 +54,7 @@ test('identifies the customer in the queue and the open review in both languages
 test.describe('M-CH-01 À vérifier', () => {
   test('the tile opens the waiting list, oldest first; the systray counts them', async ({ page, isMobile }) => {
     await open(page, '/');
-    await expect(page.getByRole('link', { name: '12 vérifications en attente' })).toBeVisible();
+    await expect(page.getByRole('link', { name: /^12 À vérifier/ })).toBeVisible();
     await page.getByRole('link', { name: 'Vérification', exact: true }).click();
     await expect(page).toHaveURL(/\/a\/verification\/attente$/);
     const rows = page.locator('.o-verif__list tbody tr');

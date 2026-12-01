@@ -264,3 +264,17 @@
     border-block-end: 1px solid var(--o-color-border);
   }
 }
+
+/* FW2 (MOS-UX-009): the automatic reader's state (upload dialog line, item banner with its next step) */
+.o-inbox-reader {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--o-label-gap, 8px);
+  align-items: center;
+  margin: 0;
+}
+
+.o-inbox-reader > span {
+  flex: 1 1 16em;
+  min-inline-size: 0;
+}

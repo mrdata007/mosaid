@@ -23,6 +23,7 @@ export function FieldRow<D, R>({
   rec,
   editable,
   error,
+  blocked = false,
   onChange,
   focusOnArrival = false,
 }: {
@@ -31,6 +32,11 @@ export function FieldRow<D, R>({
   rec: R | null;
   editable: boolean;
   error?: string | undefined;
+  /**
+   * The save is blocked on this field but its own line says why (a key "<id>!" in the form's errors, e.g. the legal ids
+   * of a partner): the field is marked invalid and that line is drawn as the error (FW4, MOS-UI-003).
+   */
+  blocked?: boolean;
   onChange: (d: D) => void;
   /** Focus the field once when the screen opens (many2one only today: the first field of a new record). */
   focusOnArrival?: boolean;
@@ -46,6 +52,12 @@ export function FieldRow<D, R>({
   const gone = def.useHidden?.(draft, rec) ?? false;
   const suffix = def.suffix?.(draft, rec) ?? null;
   const name = label(def.labelKey);
+  // FW4 (MOS-UI-003): an invalid field says so to assistive tech (aria-invalid) and its messages are linked to it
+  const invalid = Boolean(error) || blocked;
+  const hintId = `${id}-hint`;
+  const errorId = `${id}-error`;
+  const hintIsError = blocked && !error && Boolean(hint);
+  const describedBy = [hint ? hintId : null, error ? errorId : null].filter(Boolean).join(' ') || undefined;
 
   if (gone) return null;
   return (
@@ -54,11 +66,15 @@ export function FieldRow<D, R>({
         {name}
       </label>
       <div className="o-field__value">
-        <Widget def={def} draft={draft} rec={rec} id={id} name={name} value={value} readOnly={readOnly} locked={!editable} invalid={Boolean(error)} onChange={set} focusOnArrival={focusOnArrival && !readOnly} />
+        <Widget def={def} draft={draft} rec={rec} id={id} name={name} value={value} readOnly={readOnly} locked={!editable} invalid={invalid} describedBy={describedBy} onChange={set} focusOnArrival={focusOnArrival && !readOnly} />
         {suffix && <span className="o-field__suffix">{suffix}</span>}
-        {hint && <div className={def.hintStyle === 'note' ? 'o-field__hint o-field__hint--note' : 'o-field__hint'}>{hint}</div>}
+        {hint && (
+          <div id={hintId} className={hintIsError ? 'o-field__error' : def.hintStyle === 'note' ? 'o-field__hint o-field__hint--note' : 'o-field__hint'} role={hintIsError ? 'alert' : undefined}>
+            {hint}
+          </div>
+        )}
         {error && (
-          <div className="o-field__error" role="alert">
+          <div id={errorId} className="o-field__error" role="alert">
             {t(`form.${error}` as 'form.required')}
           </div>
         )}
@@ -77,6 +93,7 @@ function Widget<D, R>({
   readOnly,
   locked,
   invalid,
+  describedBy,
   onChange,
   focusOnArrival,
 }: {
@@ -90,6 +107,7 @@ function Widget<D, R>({
   /** The whole record is read-only (V-03-cancelled: many2one values then read as teal links). */
   locked: boolean;
   invalid: boolean;
+  describedBy: string | undefined;
   onChange: (v: unknown) => void;
   focusOnArrival: boolean;
 }) {
@@ -97,15 +115,16 @@ function Widget<D, R>({
   const { t } = useTranslation('views');
   const options = def.useOptions?.(draft) ?? [];
   const placeholder = def.placeholderKey ? label(def.placeholderKey) : undefined;
-  const common = { id, 'aria-invalid': invalid || undefined, 'aria-required': def.required || undefined };
+  const common = { id, 'aria-invalid': invalid || undefined, 'aria-required': def.required || undefined, 'aria-describedby': describedBy };
+  const typing = { inputMode: def.inputMode, maxLength: def.maxLength };
 
   switch (def.widget) {
     case 'many2one':
-      return <Many2OneField def={def} rec={rec} id={id} name={name} value={(value as Option | null) ?? null} readOnly={readOnly} locked={locked} invalid={invalid} onChange={onChange} placeholder={placeholder} focusOnArrival={focusOnArrival} />;
+      return <Many2OneField def={def} rec={rec} id={id} name={name} value={(value as Option | null) ?? null} readOnly={readOnly} locked={locked} invalid={invalid} describedBy={describedBy} onChange={onChange} placeholder={placeholder} focusOnArrival={focusOnArrival} />;
     case 'date': {
       const v = typeof value === 'string' ? value : '';
       if (readOnly) return <span className="o-field__text" id={id} dir="ltr">{v ? formatDateValue(v) : '—'}</span>;
-      return <DateInput id={id} value={v || null} onChange={onChange} invalid={invalid} required={def.required} />;
+      return <DateInput id={id} value={v || null} onChange={onChange} invalid={invalid} required={def.required} describedBy={describedBy} />;
     }
     case 'file':
       if (readOnly) {
@@ -185,7 +204,7 @@ function Widget<D, R>({
         ? <bdi className="o-field__text" dir="ltr" id={id}>{v}</bdi>
         : <input {...common} type="tel" dir="ltr" className="o-field__input" value={v} placeholder={placeholder} onChange={(e) => onChange(e.target.value)} />;
       if (readOnly) return <span className="o-field__text" id={id}>{v}</span>;
-      return <input {...common} className="o-field__input" value={v} placeholder={placeholder} onChange={(e) => onChange(e.target.value)} />;
+      return <input {...common} {...typing} className="o-field__input" value={v} placeholder={placeholder} onChange={(e) => onChange(e.target.value)} />;
     }
   }
 }
@@ -210,6 +229,7 @@ function Many2OneField<D, R>({
   readOnly,
   locked,
   invalid,
+  describedBy,
   onChange,
   placeholder,
   focusOnArrival,
@@ -222,6 +242,7 @@ function Many2OneField<D, R>({
   readOnly: boolean;
   locked: boolean;
   invalid: boolean;
+  describedBy: string | undefined;
   onChange: (v: unknown) => void;
   placeholder: string | undefined;
   focusOnArrival: boolean;
@@ -243,7 +264,7 @@ function Many2OneField<D, R>({
   }
   return (
     <div className="o-m2o-row">
-      <Many2One id={id} label={name} value={value} onChange={onChange} source={def.source} placeholder={placeholder} invalid={invalid} required={def.required} focusOnArrival={focusOnArrival} />
+      <Many2One id={id} label={name} value={value} onChange={onChange} source={def.source} placeholder={placeholder} invalid={invalid} describedBy={describedBy} required={def.required} focusOnArrival={focusOnArrival} />
       {/* G7: not a Tab stop (as the reference's internal link): Tab goes from the picker to the next field */}
       {to && (
         <Link className="o-m2o__open" to={to} tabIndex={-1} aria-label={t('form.openRecord', { name: value?.label ?? '' })} title={t('form.openRecord', { name: value?.label ?? '' })}>

@@ -32,8 +32,10 @@ import type { LabelKey } from '../registry';
 import { useCustomerBlock, useItemName, useSalesVatLineOptions, useSalesVatOptions, useUnitOptions } from './devis.form';
 import { salesVatNotice, withVatNotice } from './vat2026';
 import { MissingMentionsDetail } from './mentions';
+import { DeliverAndPostDialog, UndeliveredDetail } from './factures.deliver';
 import { MissingChecksDetail } from './checks';
 import { CreditNoteDialog } from './factures.avoir';
+import { NotLiveDetail, PostConfirmDetail } from './factures.post-confirm';
 import { ublAction } from './factures.ubl';
 import { HistoricInvoiceExemptionDialog, InvoiceExemptionDialog, LegacyVatReviewNotice } from './factures.exemption';
 import { datesInvalid, descriptionAfterItemChange, editableInvoice, linesInput, priceDotAmbiguous, textChanged, typedLinesOf, updateInput, type TypedLine } from './factures.draft';
@@ -220,6 +222,9 @@ const exemptionAction: FormAction<Invoice> = {
   needs: MANAGE,
 };
 
+/** FW2 (MOS-UX-006): "Créer la livraison et confirmer", the follow-up of a delivery_required refusal (its own dialog: the store, then the PIN). */
+const deliverAndPostAction: FormAction<Invoice> = { id: 'deliverPost', labelKey: 'ventes:deliverPost.follow', needs: ['sales.post'], dialog: DeliverAndPostDialog };
+
 /** Demander la vérification: the first invoice of a customer waits for the Checker (text.check). */
 export const requestCheckAction: FormAction<Invoice> = a('requestCheck', {
   needs: MANAGE,
@@ -229,15 +234,17 @@ export const requestCheckAction: FormAction<Invoice> = a('requestCheck', {
   run: (c, r) => c.callOp(invoicesRequestCheck, { invoiceId: r.id }),
 });
 
-/** Confirmer: numbers and posts the draft (PIN). */
+/** Confirmer: numbers and posts the draft (PIN). FW1 (MOS-UX-004): one confirmation sheet first (number, totals, consequence). */
 export const postAction: FormAction<Invoice> = a('post', {
   primary: true,
   needs: ['sales.post'],
   doneKey: k('posted'),
+  confirm: { titleKey: 'ventes:postConfirm.title', bodyKey: 'ventes:postConfirm.body', confirmKey: 'ventes:postConfirm.confirm', backKey: k('back'), values: (r) => ({ customer: r.customerName }), detail: PostConfirmDetail },
   // posted by someone else meanwhile: show it as it now is
   reloadOnDecided: true,
   errorDialogs: {
-    not_live: { titleKey: k('notLive.title'), bodyKey: k('notLive.body') },
+    // FW1 (MOS-UX-018): the owner gets a link to the switch
+    not_live: { titleKey: k('notLive.title'), bodyKey: k('notLive.body'), detail: NotLiveDetail },
     check_required: { titleKey: k('checkRequired.title'), bodyKey: k('checkRequired.intro'), detail: MissingChecksDetail },
     // EPI-002: which mention is missing and whose (our company, the customer, the invoice), read from the database
     missing_mentions: { titleKey: 'ventes:mentions.title', bodyKey: 'ventes:mentions.body', detail: MissingMentionsDetail },
@@ -246,6 +253,8 @@ export const postAction: FormAction<Invoice> = a('post', {
       bodyKey: 'ventes:factureExemption.body',
       follow: exemptionAction,
     },
+    // FW2 (MOS-UX-006): which lines are not delivered, and the way forward (deliver them with this confirmation)
+    delivery_required: { titleKey: 'ventes:deliverPost.refusedTitle', bodyKey: 'ventes:deliverPost.refusedBody', detail: UndeliveredDetail, follow: deliverAndPostAction },
   },
   errorKeys: {
     vat_rate_retired: k('errors.vat_rate_retired'),
@@ -268,14 +277,15 @@ const creditPostEvent = (id: string) => {
   return e;
 };
 
-/** Confirmer on a draft credit note: credit_notes.post (PIN). */
+/** Confirmer on a draft credit note: credit_notes.post (PIN). FW1 (MOS-UX-004): the same confirmation sheet first. */
 export const creditPostAction: FormAction<Invoice> = a('post', {
   primary: true,
   needs: ['sales.post'],
   doneKey: k('creditPosted'),
+  confirm: { titleKey: 'ventes:creditPostConfirm.title', bodyKey: 'ventes:creditPostConfirm.body', confirmKey: 'ventes:creditPostConfirm.confirm', backKey: k('back'), values: (r) => ({ customer: r.customerName }), detail: PostConfirmDetail },
   reloadOnDecided: true,
   errorDialogs: {
-    not_live: { titleKey: k('notLive.title'), bodyKey: k('notLive.body') },
+    not_live: { titleKey: k('notLive.title'), bodyKey: k('notLive.body'), detail: NotLiveDetail },
     missing_mentions: { titleKey: 'ventes:mentions.title', bodyKey: 'ventes:mentions.body', detail: MissingMentionsDetail },
   },
   errorKeys: {

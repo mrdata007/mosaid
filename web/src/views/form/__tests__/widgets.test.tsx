@@ -188,3 +188,40 @@ describe('widgets: required and invalid', () => {
     expect(input).toHaveAttribute('aria-invalid', 'true');
   });
 });
+
+// FW4 (MOS-UI-003): errors are tied to their fields
+describe('widgets: errors tied to the field (FW4)', () => {
+  it('an error sets aria-invalid and aria-describedby on the input, pointing at the message', () => {
+    render(<Harness field={def('char')} initial="" error="required" />);
+    const input = screen.getByLabelText('Client');
+    expect(input).toHaveAttribute('aria-invalid', 'true');
+    const message = screen.getByRole('alert');
+    expect(message).toHaveTextContent('Ce champ est obligatoire');
+    expect(input.getAttribute('aria-describedby')?.split(' ')).toContain(message.id);
+  });
+
+  it('a hint is linked to its input; a blocked field draws its hint as the error and marks the input invalid', () => {
+    const useHint = () => "L'ICE doit avoir 15 chiffres.";
+    const { rerender } = render(<FieldRow def={def('char', { useHint })} draft={{ v: '' }} rec={null} editable error={undefined} onChange={() => undefined} />);
+    let input = screen.getByLabelText('Client');
+    expect(input).not.toHaveAttribute('aria-invalid');
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(document.getElementById(input.getAttribute('aria-describedby')!)).toHaveTextContent("L'ICE doit avoir 15 chiffres.");
+    rerender(<FieldRow def={def('char', { useHint })} draft={{ v: '' }} rec={null} editable blocked onChange={() => undefined} />);
+    input = screen.getByLabelText('Client');
+    expect(input).toHaveAttribute('aria-invalid', 'true');
+    const alert = screen.getByRole('alert');
+    expect(alert).toHaveTextContent("L'ICE doit avoir 15 chiffres.");
+    expect(alert).toHaveClass('o-field__error');
+    expect(input.getAttribute('aria-describedby')?.split(' ')).toContain(alert.id);
+  });
+
+  it('inputMode and maxLength of the field definition reach the input (ICE: numeric, 15)', async () => {
+    render(<Harness field={def('char', { inputMode: 'numeric', maxLength: 15 })} initial="" />);
+    const input = screen.getByLabelText('Client');
+    expect(input).toHaveAttribute('inputmode', 'numeric');
+    expect(input).toHaveAttribute('maxlength', '15');
+    await userEvent.type(input, '1234567890123456789');
+    expect(value()).toBe('123456789012345');
+  });
+});

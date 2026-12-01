@@ -50,7 +50,7 @@ describe('NoticeMenu (0156)', () => {
       { id: '00000000-0000-4000-8000-000000000202', kind: 'member_locked', subjectUserId: SAMIR, subjectName: 'Leila Admin', lockMinutes: null, createdAt: ago(60), read: true },
       { id: '00000000-0000-4000-8000-000000000203', kind: 'owner_recovered', subjectUserId: SAMIR, subjectName: 'Samir Démo', lockMinutes: null, createdAt: ago(120), read: true },
     ]);
-    const bell = await screen.findByRole('button', { name: 'Alertes des comptes' });
+    const bell = await screen.findByRole('button', { name: 'Alertes des comptes : 1' });
     expect(bell).toHaveTextContent('1');
     read = true;
     await user.click(bell);

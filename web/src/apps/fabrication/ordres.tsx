@@ -356,6 +356,7 @@ export const ORDRE_FORM: FormDef<Run, RunDraft, UsageLine> = {
   ],
   extraSteps: [{ id: 'cancelled', labelKey: k('status.cancelled') }],
   banner: (r) => runBanner(r),
+  sheetBadge: (r) => (r.status === 'closed' && r.costDeclared ? { labelKey: costKey('declaredBadge'), tone: 'warning' } : null),
   smartButtons: runSmartButtons,
   actions: (r) => runActions(r),
   gear: (r) => (r ? [ra('duplicate', { stub: true }), ra('delete', { stub: true }), ra('split', { stub: true })] : []),

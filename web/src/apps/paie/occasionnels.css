@@ -1,0 +1,144 @@
+/* W4-4 Paiements occasionnels: phone width first (375 px, one column), the Paie look (paie.css), logical properties only
+   (Arabic is right to left). Amounts never wrap inside (AmountRow, BigMoney); names and addresses wrap. */
+.o-pa-occ-years {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.o-pa-occ-years .o-btn {
+  min-block-size: var(--o-pa-touch);
+  min-inline-size: var(--o-pa-touch);
+}
+
+.o-pa-occ-years__now {
+  min-inline-size: 4rem;
+  font-size: 1.25rem;
+  font-weight: var(--o-font-weight-bold);
+  text-align: center;
+}
+
+.o-pa-occ-rate {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin: 0;
+  font-size: 0.9375rem;
+}
+
+.o-pa-occ-card .o-pa-run__month {
+  text-transform: none;
+  overflow-wrap: anywhere;
+}
+
+.o-pa-occ-form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.o-pa-occ-method {
+  margin: 0;
+  font-weight: var(--o-font-weight-bold);
+}
+
+.o-pa-occ-preview {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.o-pa-occ-detail {
+  display: flex;
+  flex-direction: column;
+  gap: var(--o-pa-gap);
+}
+
+.o-pa-occ-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.o-pa-occ-number {
+  font-weight: var(--o-font-weight-bold);
+}
+
+.o-pa-occ-date {
+  color: var(--o-color-muted);
+}
+
+.o-pa-occ-facts {
+  display: grid;
+  grid-template-columns: minmax(7rem, max-content) 1fr;
+  gap: 6px 12px;
+  margin: 0;
+}
+
+.o-pa-occ-facts dt {
+  color: var(--o-color-muted);
+}
+
+.o-pa-occ-facts dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.o-pa-occ-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.o-pa-occ-actions .o-btn {
+  min-block-size: var(--o-pa-touch);
+}
+
+.o-pa-occ-h2 {
+  margin: 0;
+  font-size: 1.0625rem;
+}
+
+.o-pa-occ-yearbox {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.o-pa-occ-year {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.o-pa-occ-year__row {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding-block-end: 8px;
+  border-block-end: 1px solid var(--o-color-border);
+}
+
+.o-pa-occ-year__who {
+  font-weight: var(--o-font-weight-bold);
+  overflow-wrap: anywhere;
+}
+
+.o-pa-back {
+  align-self: flex-start;
+}
+
+@media (max-width: 400px) {
+  .o-pa-occ-facts {
+    grid-template-columns: 1fr;
+  }
+
+  .o-pa-occ-facts dd {
+    margin-block-end: 6px;
+  }
+}

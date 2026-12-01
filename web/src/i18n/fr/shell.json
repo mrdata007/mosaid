@@ -11,12 +11,14 @@
   "openApp": "Ouvrir {{name}}",
   "subscription": "Abonnement",
   "home": "Menu d'accueil",
+  "homeNamed": "Menu d'accueil : Applications",
   "apps": "Applications",
   "legacy": {
     "title": "Données de votre ancienne formule",
     "help": "Lecture et export seulement : ces modules ne sont plus compris dans votre formule. Rien n'a été supprimé."
   },
   "userMenu": "Menu utilisateur",
+  "userMenuNamed": "Menu utilisateur : {{name}}",
   "logout": "Se déconnecter",
   "notBuilt": "Cet écran arrive bientôt.",
   "backHome": "Retour à l'accueil",
@@ -38,7 +40,8 @@
     "activities": "Activités",
     "moreRecords": "{{count}} de plus",
     "messages": "Messages",
-    "notices": "Alertes des comptes"
+    "notices": "Alertes des comptes",
+    "noticesN": "Alertes des comptes : {{n}}"
   },
   "notices": {
     "issuedPaperRejected": "Un chèque ou une LCN émis a été rejeté. Consultez le portefeuille.",
@@ -68,6 +71,7 @@
   },
   "sectionMenuShort": "Menu",
   "sections": "Menus de l'application",
+  "sectionsNamed": "Menu : menus de l'application",
   "catalogueApps": {
     "discussion": "Discussion",
     "calendrier": "Calendrier",

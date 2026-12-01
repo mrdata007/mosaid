@@ -475,6 +475,88 @@
   color: var(--o-color-text-strong);
 }
 
+/* G1 (UI review 2026-11-30): a header wraps on two lines rather than being cut */
+.o-list thead th:has(> .o-list__label, > .o-list__sort) {
+  white-space: normal;
+}
+
+.o-list__label {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: normal;
+}
+
+/* G1, lead decision "money is never truncated": an amount, a quantity, a date or a phone is drawn whole; the
+   column is fitted to it (fit.ts), so it never needs an ellipsis */
+.o-list .o-list__cell[data-whole] {
+  overflow: visible;
+  text-overflow: clip;
+}
+
+/* a date with its time: the time may go under the date, each part whole */
+.o-list .o-list__cell[data-whole] .o-cell__date {
+  white-space: normal;
+}
+
+.o-cell__part {
+  white-space: nowrap;
+}
+
+/* G1: names, words and status labels wrap, two lines at most (the whole text is the cell's title) */
+.o-list .o-list__cell[data-wrap] {
+  white-space: normal;
+  overflow-wrap: break-word;
+}
+
+.o-list__cell[data-wrap] > :is(span, a):first-child:not(.o-badge, .o-cell__avatar, .o-list__expand-wrap),
+.o-list__cell[data-wrap] .o-list__expand-cell {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  white-space: normal;
+}
+
+/* G1: the values of the columns that went for lack of room, under the record (first column): a status as its
+   pill, the others after their column's name; an amount or a date is never broken */
+.o-list__under {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--mo-s-1) var(--mo-s-3);
+  margin-block-start: var(--mo-s-1);
+  font-size: var(--mo-text-sm);
+  font-weight: var(--o-font-weight);
+  color: var(--o-color-text);
+  white-space: normal;
+}
+
+.o-list__under-item {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 var(--mo-s-2);
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  overflow-wrap: break-word;
+}
+
+.o-list__under-item[data-whole] > :last-child {
+  white-space: nowrap;
+}
+
+.o-list__under-label {
+  color: var(--o-color-muted);
+}
+
+.o-list__cell[data-wrap] .o-badge {
+  white-space: normal;
+  text-align: start;
+  overflow-wrap: normal;
+}
+
 .o-list__row {
   block-size: var(--o-list-row-h);
   cursor: pointer;
