@@ -7,7 +7,7 @@ import { mePermissions, tendersCalendar, type OpOutput } from '@erp/contract';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createQueryClient } from '../../../api/query';
 import { failure, fixture, fixtureTransport, type FixtureEntry } from '../../../api/transport';
 import { SessionGate } from '../../../auth/SessionGate';
@@ -85,17 +85,14 @@ describe('G9 month grid (pure)', () => {
       }
   });
 
-  it('urgency in whole days with the server thresholds; passed is grey; words always go with the colour', () => {
-    const today = '2026-12-10';
-    expect(urgency('2026-12-09', today)).toEqual({ tone: 'grey', key: 'passed', n: 1 });
-    expect(urgency('2026-12-10', today)).toEqual({ tone: 'red', key: 'today', n: 0 });
-    expect(urgency('2026-12-12', today)).toEqual({ tone: 'red', key: 'days', n: 2 });
-    expect(urgency('2026-12-13', today).tone).toBe('orange');
-    expect(urgency('2026-12-17', today).tone).toBe('orange');
-    expect(urgency('2026-12-18', today).tone).toBe('neutral');
-    expect(urgency('2026-12-24', today).tone).toBe('neutral');
-    expect(urgency('2026-12-25', today)).toEqual({ tone: 'green', key: 'days', n: 15 });
-    expect(urgency('2027-01-01', '2026-12-31')).toEqual({ tone: 'red', key: 'days', n: 1 });
+  it("urgency is the server's daysLeft and chip, only put into words (grey = passed, also earlier today)", () => {
+    expect(urgency({ daysLeft: -1, chip: 'grey' })).toEqual({ tone: 'grey', key: 'passed', n: 1 });
+    expect(urgency({ daysLeft: 0, chip: 'grey' })).toEqual({ tone: 'grey', key: 'passed', n: 0 });
+    expect(urgency({ daysLeft: 0, chip: 'red' })).toEqual({ tone: 'red', key: 'today', n: 0 });
+    expect(urgency({ daysLeft: 2, chip: 'red' })).toEqual({ tone: 'red', key: 'days', n: 2 });
+    expect(urgency({ daysLeft: 6, chip: 'orange' })).toEqual({ tone: 'orange', key: 'days', n: 6 });
+    expect(urgency({ daysLeft: 9, chip: 'neutral' })).toEqual({ tone: 'neutral', key: 'days', n: 9 });
+    expect(urgency({ daysLeft: 15, chip: 'green' })).toEqual({ tone: 'green', key: 'days', n: 15 });
   });
 
   it('arrow keys: right / left one day (mirrored in RTL), up / down one week, Home / End the week, PageUp / PageDown a month (kept in the month)', () => {
@@ -140,7 +137,8 @@ function renderAt(path: string, first: FixtureEntry[] = []) {
   return { router, view, user: userEvent.setup(), calls: (name: string) => transport.calls.filter((c) => c.name === name) };
 }
 
-const row = (n: number, kind: Row['kind'], day: string, local: string | null = null): Row => ({
+/** A row as the server sends it; daysLeft / chip are the server's (today = Thursday 10 December 2026). */
+const row = (n: number, kind: Row['kind'], day: string, local: string | null, daysLeft: number, chip: Row['chip']): Row => ({
   kind,
   tenderId: tenderId(n),
   guaranteeId: kind === 'guarantee_release' ? guaranteeId(1) : null,
@@ -150,23 +148,34 @@ const row = (n: number, kind: Row['kind'], day: string, local: string | null = n
   day,
   at: null,
   local,
+  daysLeft,
+  chip,
 });
 
 /** Five deadlines on Friday 18 December (more than a cell holds), one on the 11th, a past one on the 2nd. */
 const BUSY: Row[] = [
-  row(1, 'questions_deadline', '2026-12-02'),
-  row(2, 'site_visit', '2026-12-11', '2026-12-11T09:00'),
-  row(3, 'submission_deadline', '2026-12-18', '2026-12-18T10:00'),
-  row(4, 'opening', '2026-12-18', '2026-12-18T10:30'),
-  row(5, 'site_visit', '2026-12-18'),
-  row(6, 'questions_deadline', '2026-12-18'),
-  row(7, 'guarantee_release', '2026-12-18'),
+  row(1, 'questions_deadline', '2026-12-02', null, -8, 'grey'),
+  row(2, 'site_visit', '2026-12-11', '2026-12-11T09:00', 1, 'red'),
+  row(3, 'submission_deadline', '2026-12-18', '2026-12-18T10:00', 8, 'neutral'),
+  row(4, 'opening', '2026-12-18', '2026-12-18T10:30', 8, 'neutral'),
+  row(5, 'site_visit', '2026-12-18', null, 8, 'neutral'),
+  row(6, 'questions_deadline', '2026-12-18', null, 8, 'neutral'),
+  row(7, 'guarantee_release', '2026-12-18', null, 8, 'neutral'),
+  // the server's word wins over the browser clock: closed (grey) although the day is ahead
+  row(8, 'opening', '2026-12-22', '2026-12-22T10:00', 12, 'grey'),
 ];
 const busy = () => fixture(tendersCalendar, (q) => BUSY.filter((r) => r.day >= q.from && r.day <= q.to));
+
+/** The Marchés screens load as their own chunk: the first find waits longer than the default second. */
+const LOAD = { timeout: 15_000 };
 
 const cell = (day: string) => document.querySelector<HTMLElement>(`[role="gridcell"][data-day="${day}"]`)!;
 
 describe('G9 Échéances screen', () => {
+  // the Marchés screens are their own lazy chunk: load (transform) it once here, not inside the first test's time
+  beforeAll(async () => {
+    await import('../screens');
+  }, 120_000);
   beforeEach(() => {
     localStorage.clear();
     vi.useFakeTimers({ toFake: ['Date'] });
@@ -179,10 +188,10 @@ describe('G9 Échéances screen', () => {
 
   it('the list stays the default; Calendrier reads the same op input, is kept in this browser and comes back first', async () => {
     const first = renderAt('/a/marches/echeances?m=2026-12');
-    expect(await screen.findByRole('region', { name: '16/12/2026' })).toBeInTheDocument();
+    expect(await screen.findByRole('region', { name: '16/12/2026' }, LOAD)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Liste' })).toHaveAttribute('aria-pressed', 'true');
     await first.user.click(screen.getByRole('button', { name: 'Calendrier' }));
-    const grid = await screen.findByRole('grid', { name: 'Échéances de décembre 2026' });
+    const grid = await screen.findByRole('grid', { name: 'Échéances de décembre 2026' }, LOAD);
     expect(screen.getByRole('button', { name: 'Calendrier' })).toHaveAttribute('aria-pressed', 'true');
     expect(localStorage.getItem(`mosaid.v1.${VIEW_PREF_KEY}`)).toBe('"calendar"');
     // the SAME input as the list: one month, no other op
@@ -190,27 +199,28 @@ describe('G9 Échéances screen', () => {
     // Monday first, French names from the format helper
     const heads = within(grid).getAllByRole('columnheader');
     expect(heads.map((h) => h.getAttribute('aria-label'))).toEqual(['lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi', 'dimanche']);
-    // the fixture's 16 December: a deadline and an opening, 6 days ahead = orange, with its words
+    // the fixture's 16 December: a deadline and an opening; the fixture server's today is 18 November, so its
+    // daysLeft (28) and chip (green) are drawn, not anything counted from the browser's clock (10 December)
     const d16 = cell('2026-12-16');
     expect(d16).toHaveAttribute('aria-label', 'mercredi 16 décembre 2026, 2 échéances');
     const links = within(d16).getAllByRole('link');
     expect(links[0]).toHaveAttribute('href', `/a/marches/appels-offres/${tenderId(1)}`);
     expect(links[0]).toHaveTextContent('AO 21/2026');
     expect(links[0]).toHaveTextContent('Dépôt');
-    expect(links[0]).toHaveTextContent('Dans 6 jours');
-    expect(links[0]).toHaveAttribute('data-tone', 'orange');
+    expect(links[0]).toHaveTextContent('Dans 28 jours');
+    expect(links[0]).toHaveAttribute('data-tone', 'green');
     expect(cell('2026-12-10')).toHaveAttribute('aria-current', 'date');
     first.view.unmount();
 
     renderAt('/a/marches/echeances?m=2026-12');
-    expect(await screen.findByRole('grid', { name: 'Échéances de décembre 2026' })).toBeInTheDocument();
+    expect(await screen.findByRole('grid', { name: 'Échéances de décembre 2026' }, LOAD)).toBeInTheDocument();
     expect(document.body.textContent ?? '').not.toMatch(/marches:/);
   });
 
   it('a full day shows two deadlines and "+3"; +N and Enter open the day list; links open the same page as the list', async () => {
     localStorage.setItem(`mosaid.v1.${VIEW_PREF_KEY}`, '"calendar"');
     const { user } = renderAt('/a/marches/echeances?m=2026-12', [busy()]);
-    await screen.findByRole('grid');
+    await screen.findByRole('grid', {}, LOAD);
     const d18 = cell('2026-12-18');
     await waitFor(() => expect(within(d18).getAllByRole('link')).toHaveLength(2));
     // one Tab stop in the grid: today (in this month)
@@ -221,6 +231,9 @@ describe('G9 Échéances screen', () => {
     // a past deadline is grey with its word, never colour alone
     expect(within(cell('2026-12-02')).getByRole('link')).toHaveAttribute('data-tone', 'grey');
     expect(within(cell('2026-12-02')).getByRole('link')).toHaveTextContent('Passé');
+    // the server's grey wins over the day ahead (nothing is counted in the browser)
+    expect(within(cell('2026-12-22')).getByRole('link')).toHaveAttribute('data-tone', 'grey');
+    expect(within(cell('2026-12-22')).getByRole('link')).toHaveTextContent('Passé');
     await user.click(more);
     let dialog = await screen.findByRole('dialog', { name: 'vendredi 18 décembre 2026' });
     expect(within(dialog).getAllByRole('listitem')).toHaveLength(5);
@@ -253,7 +266,7 @@ describe('G9 Échéances screen', () => {
   it('an arrow past the month edge opens the next month (same op, next range) and keeps the focus on the new day', async () => {
     localStorage.setItem(`mosaid.v1.${VIEW_PREF_KEY}`, '"calendar"');
     const { user, router, calls } = renderAt('/a/marches/echeances?m=2026-12');
-    await screen.findByRole('grid', { name: 'Échéances de décembre 2026' });
+    await screen.findByRole('grid', { name: 'Échéances de décembre 2026' }, LOAD);
     act(() => cell('2026-12-10').focus());
     await user.keyboard('{PageDown}');
     await screen.findByRole('grid', { name: 'Échéances de janvier 2027' });
@@ -275,7 +288,7 @@ describe('G9 Échéances screen', () => {
     try {
       localStorage.setItem(`mosaid.v1.${VIEW_PREF_KEY}`, '"calendar"');
       renderAt('/a/marches/echeances?m=2026-12', [busy()]);
-      const grid = await screen.findByRole('grid', { name: 'مواعيد دجنبر 2026' });
+      const grid = await screen.findByRole('grid', { name: 'مواعيد دجنبر 2026' }, LOAD);
       expect(document.documentElement.dir).toBe('rtl');
       const monday = new Intl.DateTimeFormat('ar-MA', { weekday: 'long', timeZone: 'UTC' }).format(new Date('2026-12-14T12:00:00Z'));
       expect(within(grid).getAllByRole('columnheader')[0]).toHaveAttribute('aria-label', monday);
@@ -296,10 +309,10 @@ describe('G9 Échéances screen', () => {
     try {
       localStorage.setItem(`mosaid.v1.${VIEW_PREF_KEY}`, '"calendar"');
       renderAt('/a/marches/echeances?m=2026-12', [busy()]);
-      const agenda = await screen.findByRole('list', { name: 'Échéances de décembre 2026' });
+      const agenda = await screen.findByRole('list', { name: 'Échéances de décembre 2026' }, LOAD);
       expect(screen.queryByRole('grid')).toBeNull();
       const days = within(agenda).getAllByRole('heading', { level: 2 });
-      expect(days.map((h) => h.textContent)).toEqual(['mercredi 2 décembre 2026', 'vendredi 11 décembre 2026', 'vendredi 18 décembre 2026']);
+      expect(days.map((h) => h.textContent)).toEqual(['mercredi 2 décembre 2026', 'vendredi 11 décembre 2026', 'vendredi 18 décembre 2026', 'mardi 22 décembre 2026']);
       expect(within(agenda).getByRole('link', { name: 'AO 2/2026' })).toHaveAttribute('href', `/a/marches/appels-offres/${tenderId(2)}`);
       expect(agenda).toHaveTextContent('Dans un jour');
     } finally {
@@ -310,12 +323,12 @@ describe('G9 Échéances screen', () => {
   it('an error says so with Réessayer; an empty month keeps the grid and says so', async () => {
     localStorage.setItem(`mosaid.v1.${VIEW_PREF_KEY}`, '"calendar"');
     const failed = renderAt('/a/marches/echeances?m=2026-12', [failure(tendersCalendar, 403, 'forbidden')]);
-    expect(await screen.findByRole('alert')).toBeInTheDocument();
+    expect(await screen.findByRole('alert', {}, LOAD)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Réessayer' })).toBeInTheDocument();
     expect(screen.queryByRole('grid')).toBeNull();
     failed.view.unmount();
     renderAt('/a/marches/echeances?m=2027-06');
-    expect(await screen.findByRole('grid', { name: 'Échéances de juin 2027' })).toBeInTheDocument();
+    expect(await screen.findByRole('grid', { name: 'Échéances de juin 2027' }, LOAD)).toBeInTheDocument();
     expect(screen.getByText('Aucune échéance ce mois-ci')).toBeInTheDocument();
   });
 });

@@ -33,9 +33,9 @@ export function dayName(day: string, lang: string): string {
   });
 }
 
-/** The urgency in words, in its colour (never colour alone). */
-export function UrgencyChip({ day, today }: { day: string; today: string }) {
-  const u = urgency(day, today);
+/** The server's urgency in words, in its colour (never colour alone). */
+export function UrgencyChip({ e }: { e: CalendarEvent }) {
+  const u = urgency(e);
   const words = u.key === 'passed' ? mt('echeances.passed') : u.key === 'today' ? mt('chip.today') : mt('chip.days', { count: u.n });
   return (
     <span className="o-mp-chip o-mp-cal__urgency" data-tone={u.tone}>
@@ -55,12 +55,12 @@ function KindChip({ e }: { e: CalendarEvent }) {
 const eventKey = (e: CalendarEvent, i: number) => `${e.kind}-${e.tenderId}-${e.guaranteeId ?? ''}-${i}`;
 
 /** One deadline in full (the day's list and the agenda): type, urgency, hour, reference (opens the same page as the list), buyer, stage. */
-function EventItem({ e, today }: { e: CalendarEvent; today: string }) {
+function EventItem({ e }: { e: CalendarEvent }) {
   return (
     <li className="o-mp-cal-item" data-kind={e.kind}>
       <div className="o-mp-cal-item__top">
         <span className="o-mp-cal-item__kind">{mt(`calendarKind.${e.kind}`)}</span>
-        <UrgencyChip day={e.day} today={today} />
+        <UrgencyChip e={e} />
         {e.local && (
           <span className="o-mp-cal-item__time" dir="ltr">
             {localText(e.local).slice(11)}
@@ -119,7 +119,7 @@ function Agenda({ year, month, events, today, busy }: { year: number; month: num
           </h2>
           <ul className="o-mp-cal-list">
             {d.rows.map((e, i) => (
-              <EventItem key={eventKey(e, i)} e={e} today={today} />
+              <EventItem key={eventKey(e, i)} e={e} />
             ))}
           </ul>
         </li>
@@ -231,7 +231,7 @@ function MonthGrid({
                         <li key={eventKey(e, i)}>
                           <Link
                             className="o-mp-cal__ev"
-                            data-tone={urgency(e.day, today).tone}
+                            data-tone={e.chip}
                             to={eventLink(e)}
                             tabIndex={-1}
                             title={`${mt(`calendarKind.${e.kind}`)} · ${e.buyerName}${e.local ? ` · ${localText(e.local).slice(11)}` : ''}`}
@@ -239,7 +239,7 @@ function MonthGrid({
                             <span className="o-mp-cal__ref">{e.reference}</span>
                             <span className="o-mp-cal__meta">
                               <KindChip e={e} />
-                              <UrgencyChip day={e.day} today={today} />
+                              <UrgencyChip e={e} />
                             </span>
                           </Link>
                         </li>
@@ -261,7 +261,7 @@ function MonthGrid({
         <Dialog title={dayName(open, lang)} onClose={() => setOpen(null)} buttons={[{ label: label('views:dialog.close' as LabelKey), onClick: () => setOpen(null) }]}>
           <ul className="o-mp-cal-list" aria-label={dayName(open, lang)}>
             {(days.get(open) ?? []).map((e, i) => (
-              <EventItem key={eventKey(e, i)} e={e} today={today} />
+              <EventItem key={eventKey(e, i)} e={e} />
             ))}
           </ul>
         </Dialog>

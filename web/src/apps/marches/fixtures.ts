@@ -283,6 +283,12 @@ export function marchesServer(opts: MarchesOptions = {}) {
     if (t.submissionDeadlineLocal <= nowLocal || !open(t)) return { daysLeft: d, deadlineChip: 'grey' };
     return { daysLeft: d, deadlineChip: d > 14 ? 'green' : d >= 8 ? 'neutral' : d >= 3 ? 'orange' : 'red' };
   };
+  // G9: tenders.calendar's daysLeft / chip (app.deadline_chip on the event; a date-only one counts until its day ends)
+  const calendarChip = (day: string, local: string | null): { daysLeft: number; chip: NonNullable<Row['deadlineChip']> } => {
+    const d = dayDiff(day, nowLocal.slice(0, 10));
+    if ((local ?? `${day}T23:59`) <= nowLocal) return { daysLeft: d, chip: 'grey' };
+    return { daysLeft: d, chip: d > 14 ? 'green' : d >= 8 ? 'neutral' : d >= 3 ? 'orange' : 'red' };
+  };
   const reqState = (r: Req): 'pret' | 'expire' | 'manquant' | 'sans_objet' => (r.notApplicable ? 'sans_objet' : r.documentId === expiringDoc.id ? 'expire' : r.markedReady || r.documentId ? 'pret' : r.state);
   const bidLotIds = (tid: string) => new Set(lotsOf(tid).filter((l) => l.weBid).map((l) => l.id));
   const gatePapers = (tid: string) => {
@@ -868,7 +874,7 @@ export function marchesServer(opts: MarchesOptions = {}) {
     entry(tendersCalendar, (q: OpInput<typeof tendersCalendar>) => {
       const out: OpOutput<typeof tendersCalendar> = [];
       const push = (t: T, kind: OpOutput<typeof tendersCalendar>[number]['kind'], local: string | null, day: string | null = local?.slice(0, 10) ?? null, guaranteeId: string | null = null) => {
-        if (day && day >= q.from && day <= q.to) out.push({ kind, tenderId: t.id, guaranteeId, reference: t.reference, buyerName: t.buyerName, stage: t.stage, day, at: local ? iso(local) : null, local });
+        if (day && day >= q.from && day <= q.to) out.push({ kind, tenderId: t.id, guaranteeId, reference: t.reference, buyerName: t.buyerName, stage: t.stage, day, at: local ? iso(local) : null, local, ...calendarChip(day, local) });
       };
       for (const t of tenders) {
         // 0216: an open tender's dates, a filed one's opening; dead tenders drop out (their cautions' releases stay)

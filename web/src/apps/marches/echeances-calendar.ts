@@ -1,9 +1,9 @@
 // G9 (UI review 2026-11-30): the pure rules of the Échéances month calendar. Days are plain yyyy-mm-dd text (the
-// server's Casablanca day, and today's Casablanca day): only whole days are counted, no hour or time zone is
-// converted (the date arithmetic is views/calendar/dates.ts, UTC noon). Weeks start on Monday.
+// server's Casablanca day): the grid only lays days out (views/calendar/dates.ts, UTC noon), no hour or time zone is
+// converted. Weeks start on Monday. The urgency (days left, colour) is the server's, only put into words here.
 import type { OpOutput, tendersCalendar } from '@erp/contract';
 import { addDays, daysBetween, startOfWeek, weekday } from '../../views/calendar/dates';
-import { monthRange, shiftMonth } from './logic';
+import { monthRange, shiftMonth, type Chip } from './logic';
 
 export type CalendarEvent = OpOutput<typeof tendersCalendar>[number];
 
@@ -37,24 +37,22 @@ export function monthWeeks(year: number, month: number): GridDay[][] {
   );
 }
 
-export type UrgencyTone = 'red' | 'orange' | 'neutral' | 'green' | 'grey';
 export interface Urgency {
-  tone: UrgencyTone;
-  /** passed = the day is behind us; today; days = n days ahead. */
+  tone: Chip;
+  /** passed = the server's grey (the moment is behind us); today; days = n days ahead. */
   key: 'passed' | 'today' | 'days';
   n: number;
 }
 
 /**
- * How near a deadline is, in whole Casablanca days from today, with the server's thresholds (app.deadline_chip,
- * 0068): red under 3 days (today included), orange 3 to 7, neutral 8 to 14, green after; grey once the day passed.
- * The colour is always drawn with its words (never colour alone).
+ * The words of a deadline's urgency, from the server's daysLeft and chip (tenders.calendar, app.deadline_chip:
+ * whole Casablanca days, red under 3, orange 3 to 7, neutral 8 to 14, green after, grey once passed). Nothing is
+ * counted here (ruling 5); the colour is always drawn with these words (never colour alone).
  */
-export function urgency(day: string, today: string): Urgency {
-  const n = daysBetween(today, day);
-  if (n < 0) return { tone: 'grey', key: 'passed', n: -n };
-  if (n === 0) return { tone: 'red', key: 'today', n: 0 };
-  return { tone: n > 14 ? 'green' : n >= 8 ? 'neutral' : n >= 3 ? 'orange' : 'red', key: 'days', n };
+export function urgency(e: Pick<CalendarEvent, 'daysLeft' | 'chip'>): Urgency {
+  if (e.chip === 'grey') return { tone: 'grey', key: 'passed', n: Math.abs(e.daysLeft) };
+  if (e.daysLeft === 0) return { tone: e.chip, key: 'today', n: 0 };
+  return { tone: e.chip, key: 'days', n: e.daysLeft };
 }
 
 /**

@@ -3,7 +3,7 @@
 // stays the default; Calendrier is kept in this browser; the grid reads the same tenders.calendar input as the list;
 // Monday first, mirrored in RTL; urgency words in their colour; "+N" opens the day's list; arrows move, Enter
 // opens; at 375 px the grid becomes an agenda with no sideways scroll. Baselines of these screens only.
-import { expect, test, type Page } from './settled';
+import { expect, test, type Locator, type Page } from './settled';
 import { mePermissions, tendersCalendar, type OpOutput } from '@erp/contract';
 import { fixture } from '../src/api/transport';
 import { companyServer, planFixtures } from '../src/apps/fixtures';
@@ -12,7 +12,8 @@ import { mockApi, signedIn, type SeenRequest } from './mock-api';
 
 type Row = OpOutput<typeof tendersCalendar>[number];
 
-const row = (n: number, kind: Row['kind'], day: string, local: string | null = null, reference = `AO ${n}/2026`): Row => ({
+/** A row as the server sends it; daysLeft / chip are the server's (its today: Thursday 10 December 2026). */
+const row = (n: number, kind: Row['kind'], day: string, local: string | null, [daysLeft, chip]: [number, Row['chip']], reference = `AO ${n}/2026`): Row => ({
   kind,
   tenderId: tenderId(n),
   guaranteeId: kind === 'guarantee_release' ? guaranteeId(1) : null,
@@ -22,19 +23,21 @@ const row = (n: number, kind: Row['kind'], day: string, local: string | null = n
   day,
   at: null,
   local,
+  daysLeft,
+  chip,
 });
 
 /** December 2026 around "today" (Thursday 10): one passed, one tomorrow, one next week, five on Friday 18, one far. */
 const DECEMBER: Row[] = [
-  row(1, 'questions_deadline', '2026-12-02', '2026-12-02T12:00'),
-  row(2, 'site_visit', '2026-12-11', '2026-12-11T09:00'),
-  row(3, 'submission_deadline', '2026-12-15', '2026-12-15T10:00'),
-  row(1, 'submission_deadline', '2026-12-18', '2026-12-18T10:00', 'AO 21/2026'),
-  row(1, 'opening', '2026-12-18', '2026-12-18T10:30', 'AO 21/2026'),
-  row(4, 'site_visit', '2026-12-18', '2026-12-18T11:00'),
-  row(5, 'questions_deadline', '2026-12-18'),
-  row(6, 'guarantee_release', '2026-12-18'),
-  row(7, 'opening', '2026-12-29', '2026-12-29T15:00'),
+  row(1, 'questions_deadline', '2026-12-02', '2026-12-02T12:00', [-8, 'grey']),
+  row(2, 'site_visit', '2026-12-11', '2026-12-11T09:00', [1, 'red']),
+  row(3, 'submission_deadline', '2026-12-15', '2026-12-15T10:00', [5, 'orange']),
+  row(1, 'submission_deadline', '2026-12-18', '2026-12-18T10:00', [8, 'neutral'], 'AO 21/2026'),
+  row(1, 'opening', '2026-12-18', '2026-12-18T10:30', [8, 'neutral'], 'AO 21/2026'),
+  row(4, 'site_visit', '2026-12-18', '2026-12-18T11:00', [8, 'neutral']),
+  row(5, 'questions_deadline', '2026-12-18', null, [8, 'neutral']),
+  row(6, 'guarantee_release', '2026-12-18', null, [8, 'neutral']),
+  row(7, 'opening', '2026-12-29', '2026-12-29T15:00', [19, 'green']),
 ];
 
 async function open(page: Page, lang: 'fr' | 'ar'): Promise<SeenRequest[]> {
@@ -72,6 +75,33 @@ async function noSidewaysScroll(page: Page) {
   });
   expect(out.scroll).toBeLessThanOrEqual(out.w);
   expect(out.bad).toEqual([]);
+}
+
+/** WCAG contrast ratio of an element's text colour on its own background (both as the browser computed them). */
+async function contrast(el: Locator): Promise<number> {
+  return el.evaluate((node) => {
+    const rgb = (css: string): [number, number, number] => {
+      // getComputedStyle answers rgb(…) or color(srgb r g b) for color-mix(); draw it on a canvas to read sRGB bytes
+      const c = document.createElement('canvas').getContext('2d')!;
+      c.fillStyle = '#fff';
+      c.fillRect(0, 0, 1, 1);
+      c.fillStyle = css;
+      c.fillRect(0, 0, 1, 1);
+      const d = c.getImageData(0, 0, 1, 1).data;
+      return [d[0]!, d[1]!, d[2]!];
+    };
+    const lum = ([r, g, b]: [number, number, number]) => {
+      const f = (v: number) => {
+        const x = v / 255;
+        return x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4;
+      };
+      return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b);
+    };
+    const cs = getComputedStyle(node);
+    const a = lum(rgb(cs.color));
+    const b = lum(rgb(cs.backgroundColor));
+    return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+  });
 }
 
 const T = {
@@ -125,6 +155,14 @@ for (const lang of ['fr', 'ar'] as const) {
       await expect(d02).toHaveAttribute('data-tone', 'grey');
       await expect(d02).toContainText(t.passed);
       await expect(grid.locator('[data-day="2026-12-11"] .o-mp-cal__ev')).toContainText(t.tomorrow);
+      // the orange urgency words: text contrast on the chip, measured and reported (shared colour tokens, not changed
+      // here). Measured 3.73:1 on 2026-12-01, under WCAG AA 4.5:1: the lead decides the token change.
+      const orange = grid.locator('[data-day="2026-12-15"] .o-mp-cal__urgency');
+      await expect(orange).toHaveAttribute('data-tone', 'orange');
+      const ratio = await contrast(orange);
+      test.info().annotations.push({ type: 'orange chip contrast', description: ratio.toFixed(2) });
+      console.log(`G9 orange chip contrast (${lang}): ${ratio.toFixed(2)}:1`);
+      expect(ratio).toBeGreaterThan(1);
       // a full day: two deadlines and "+3"
       const d18 = grid.locator('[data-day="2026-12-18"]');
       await expect(d18.locator('.o-mp-cal__ev')).toHaveCount(2);

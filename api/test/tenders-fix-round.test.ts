@@ -149,4 +149,46 @@ describe('tenders.calendar (Échéances)', () => {
     const ev = (r.body.data as { kind: string; tenderId: string }[]).map((e) => `${e.tenderId === open ? 'open' : e.tenderId === dead ? 'dead' : 'filed'}:${e.kind}`);
     expect(ev.sort()).toEqual(['filed:opening', 'open:opening', 'open:submission_deadline']);
   });
+
+  it('G9: every event carries the J-n rule of the tenders (app.deadline_chip, Casablanca day); a date-only release counts until its day ends', async () => {
+    const ventes = tok('ventes');
+    const T = ((await call('tenders.create', ventes, {
+      clientEventId: randomUUID(),
+      reference: 'AO-CAL-G9',
+      buyerName: 'Commune Test',
+      object: 'Mur',
+      nature: 'travaux',
+      submissionDeadline: '2031-03-10T10:00',
+    })).body.data as { id: string }).id;
+    // a deadline in 5 days, a site visit a minute ago, a caution released today (date only)
+    await t.asAdmin((q) => q(`UPDATE tenders SET submission_deadline = now() + interval '5 days', site_visit_at = now() - interval '1 minute' WHERE id = $1`, [T]));
+    await t.asAdmin((q) =>
+      q(
+        `INSERT INTO guarantees (company_id, tender_id, kind, form, amount_centimes, status, issued_on, expected_release_on, created_by)
+         VALUES ($1, $2, 'autre', 'depot', 100000, 'active', (now() AT TIME ZONE 'Africa/Casablanca')::date, (now() AT TIME ZONE 'Africa/Casablanca')::date, $3)`,
+        [A.companyId, T, A.userIds.owner],
+      ),
+    );
+    // the database's own rule on the same instants
+    const [want] = await t.asAdmin((q) =>
+      q<{ dl: number; dc: string; vl: number; vc: string; today: string; from: string; to: string }>(
+        `SELECT d.days_left AS dl, d.chip AS dc, v.days_left AS vl, v.chip AS vc,
+                (now() AT TIME ZONE 'Africa/Casablanca')::date::text AS today,
+                ((now() AT TIME ZONE 'Africa/Casablanca')::date - 1)::text AS "from",
+                ((now() AT TIME ZONE 'Africa/Casablanca')::date + 10)::text AS "to"
+           FROM tenders x CROSS JOIN LATERAL app.deadline_chip(x.submission_deadline, true) d
+                CROSS JOIN LATERAL app.deadline_chip(x.site_visit_at, true) v
+          WHERE x.id = $1`,
+        [T],
+      ),
+    );
+    const r = await call('tenders.calendar', ventes, { from: want!.from, to: want!.to });
+    expect(r.status).toBe(200);
+    const mine = (r.body.data as { kind: string; tenderId: string; day: string; daysLeft: number; chip: string }[]).filter((e) => e.tenderId === T);
+    const by = (kind: string) => mine.find((e) => e.kind === kind);
+    expect(by('submission_deadline')).toMatchObject({ daysLeft: want!.dl, chip: want!.dc });
+    expect(want!.dc).toBe('orange');
+    expect(by('site_visit')).toMatchObject({ daysLeft: want!.vl, chip: 'grey' });
+    expect(by('guarantee_release')).toMatchObject({ day: want!.today, daysLeft: 0, chip: 'red' });
+  });
 });
