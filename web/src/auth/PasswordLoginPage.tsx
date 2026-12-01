@@ -9,7 +9,7 @@ import { useId, useRef, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { LoginIdentifier } from '@erp/contract';
 import { ApiFailure } from '../api/errors';
-import { BoxIcon, ColumnsIcon, EyeIcon, EyeOffIcon, GearIcon, HelmetIcon, LedgerIcon, LockIcon, MosaidMark, PhoneIcon, TableIcon } from '../views/icons-shell';
+import { BoxIcon, ColumnsIcon, EyeIcon, EyeOffIcon, GearIcon, HelmetIcon, LedgerIcon, LockIcon, MosaidMark, TableIcon } from '../views/icons-shell';
 import { AuthError } from './AuthCard';
 import { authErrorKey } from './messages';
 import { ForgotPasswordLink } from './PasswordResetPage';
@@ -97,7 +97,9 @@ export function PasswordLoginForm({ onPrepare, onDone }: { onPrepare: (sheet: Ac
           inputMode="email"
           autoComplete="username"
           autoCapitalize="none"
+          autoCorrect="off"
           spellCheck={false}
+          enterKeyHint="next"
           maxLength={254}
           value={login}
           onChange={(e) => {
@@ -106,6 +108,13 @@ export function PasswordLoginForm({ onPrepare, onDone }: { onPrepare: (sheet: Ac
             if (loginHelpError && LoginIdentifier.safeParse(e.target.value).success) setLoginHelpError(false);
           }}
           onBlur={() => setLoginHelpError(login.trim() !== '' && !loginValid)}
+          // the keyboard's "next" key: on to the password while it is still empty (the form cannot be sent yet)
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' && password === '') {
+              e.preventDefault();
+              passwordRef.current?.focus();
+            }
+          }}
           aria-invalid={loginInvalid}
           aria-describedby={`${loginId}-help`}
         />
@@ -122,6 +131,7 @@ export function PasswordLoginForm({ onPrepare, onDone }: { onPrepare: (sheet: Ac
             className="mo-auth__input"
             type={showPassword ? 'text' : 'password'}
             autoComplete="current-password"
+            enterKeyHint="go"
             maxLength={512}
             value={password}
             onChange={(e) => {
@@ -160,7 +170,8 @@ const APPS = [
 
 /**
  * The other half of the split sign-in screen, in the mosaid.ma style (Ali, 2026-12-01): the badge with the mark, a wide
- * uppercase headline, the modules as white tiles, the deep indigo band. True facts only, no certification claim.
+ * uppercase headline and one plain line, the modules as white tiles, the deep indigo band with the one security fact.
+ * True facts only, no certification claim.
  */
 export function SignInAside() {
   const { t } = useTranslation('auth');
@@ -174,6 +185,7 @@ export function SignInAside() {
         <h2 id="mo-auth-pitch" className="mo-auth__pitch-title">
           {t('noDevice.pitchTitle')}
         </h2>
+        <p className="mo-auth__pitch-lead">{t('noDevice.langs')}</p>
         <ul className="mo-auth__apps">
           {APPS.map(([key, Icon]) => (
             <li key={key} className="mo-auth__app">
@@ -188,10 +200,6 @@ export function SignInAside() {
           <p className="mo-auth__trust-line">
             <LockIcon className="mo-auth__trust-icon" />
             {t('noDevice.trust')}
-          </p>
-          <p className="mo-auth__trust-line">
-            <PhoneIcon className="mo-auth__trust-icon" />
-            {t('noDevice.langs')}
           </p>
         </div>
         <p className="mo-auth__publisher">{t('noDevice.publisher')}</p>

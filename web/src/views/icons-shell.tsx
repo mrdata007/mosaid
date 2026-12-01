@@ -192,15 +192,6 @@ export function GearIcon({ className }: P) {
   );
 }
 
-export function PhoneIcon({ className }: P) {
-  return (
-    <svg {...line24} className={className}>
-      <rect {...lineStroke} x="7" y="2.5" width="10" height="19" rx="2.5" />
-      <path {...lineStroke} d="M11 18.5h2" />
-    </svg>
-  );
-}
-
 export function ChatIcon({ className }: P) {
   return (
     <svg {...base} className={className}>

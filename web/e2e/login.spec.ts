@@ -38,6 +38,21 @@ test('keyboard order: language, identifier, password, show password, Continuer, 
   }
 });
 
+test('Enter (the phone keyboard\'s "next") on the identifier goes on to the empty password, and sends nothing', async ({ page }) => {
+  await open(page);
+  const sent: string[] = [];
+  page.on('request', (r) => {
+    if (r.url().includes('/v1/web/password/login')) sent.push(r.url());
+  });
+  const id = page.getByLabel('Identifiant');
+  await expect(id).toHaveAttribute('enterkeyhint', 'next');
+  await id.fill(LOGIN);
+  await id.press('Enter');
+  await expect(page.getByLabel('Mot de passe', { exact: true })).toBeFocused();
+  await expect(page.getByLabel('Mot de passe', { exact: true })).toHaveAttribute('enterkeyhint', 'go');
+  expect(sent).toHaveLength(0);
+});
+
 test('show password: one name, its state in aria-pressed, the field switches type and keeps its value', async ({ page }) => {
   await open(page);
   const field = page.getByLabel('Mot de passe', { exact: true });

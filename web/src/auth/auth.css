@@ -92,8 +92,11 @@
   color: var(--o-color-on-primary);
 }
 
-.mo-auth__submit:hover:not(:disabled) {
-  background: var(--o-color-primary-hover);
+/* a mouse only: on a touch screen a tapped button would keep its hover colour */
+@media (hover: hover) and (pointer: fine) {
+  .mo-auth__submit:hover:not(:disabled) {
+    background: var(--o-color-primary-hover);
+  }
 }
 
 .mo-auth__submit:disabled {
@@ -288,6 +291,19 @@
   align-content: start;
   padding: 0;
   background: var(--o-color-surface);
+  /* no grey flash on a tapped control: each one below has its own pressed state */
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* controls answer the tap at once (no double-tap-zoom wait) and a long press does not select their words */
+.mo-auth--split button {
+  touch-action: manipulation;
+  user-select: none;
+}
+
+/* the wordmark is dark ink: white on the dark theme, as the app's own header does */
+[data-theme="dark"] .mo-auth--split .mo-auth__logo {
+  filter: brightness(0) invert(1);
 }
 
 .mo-auth__pane {
@@ -424,12 +440,24 @@
   cursor: pointer;
 }
 
-.mo-auth__eye:hover {
+@media (hover: hover) and (pointer: fine) {
+  .mo-auth__eye:hover {
+    color: var(--o-color-text-strong);
+  }
+}
+
+.mo-auth__eye:active {
   color: var(--o-color-text-strong);
+  background: var(--o-color-page);
 }
 
 .mo-auth__eye[aria-pressed="true"] {
   color: var(--o-color-primary);
+}
+
+/* the ring sits inside the field, not across its border */
+[data-customer] .mo-auth--split .mo-auth__eye:focus-visible {
+  outline-offset: calc(-1 * var(--mo-s-2));
 }
 
 .mo-auth__eye-icon {
@@ -463,10 +491,29 @@
   opacity: 1;
 }
 
+/* the dark theme's light tint is a deep violet: the label takes the strong ink to stay readable */
+[data-customer][data-theme="dark"] .mo-auth--split .mo-auth__submit:disabled {
+  color: var(--o-color-text-strong);
+}
+
 [data-customer] .mo-auth--split .mo-auth__submit[aria-busy="true"] {
   background: var(--o-color-primary);
   color: var(--o-color-on-primary);
   cursor: progress;
+}
+
+/* pressed: a small give under the finger or the mouse (--mo-fast is 0 ms with reduced motion) */
+[data-customer] .mo-auth--split .mo-auth__submit {
+  transition:
+    transform var(--mo-fast) var(--mo-ease),
+    background-color var(--mo-fast) var(--mo-ease),
+    color var(--mo-fast) var(--mo-ease);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .mo-auth--split .mo-auth__submit:active:not(:disabled) {
+    transform: scale(0.98);
+  }
 }
 
 .mo-auth__spinner {
@@ -508,8 +555,14 @@
   cursor: pointer;
 }
 
-.mo-auth__textlink:hover {
-  text-decoration-thickness: 2px;
+@media (hover: hover) and (pointer: fine) {
+  .mo-auth__textlink:hover {
+    text-decoration-thickness: 2px;
+  }
+}
+
+.mo-auth__textlink:active {
+  color: var(--o-color-muted);
 }
 
 .mo-auth__forgot {
@@ -568,10 +621,11 @@
   color: var(--o-color-primary);
 }
 
+/* one step under the form's H1, so the sign-in title stays the strongest words on the screen */
 .mo-auth__pitch-title {
-  margin: 0 0 var(--mo-s-7);
+  margin: 0 0 var(--mo-s-3);
   font-family: var(--mo-font-display);
-  font-size: var(--mo-text-2xl);
+  font-size: var(--mo-text-xl);
   font-stretch: 125%;
   font-weight: var(--mo-weight-wordmark);
   line-height: 1.05;
@@ -586,6 +640,13 @@
   line-height: 1.35;
   letter-spacing: 0;
   text-transform: none;
+}
+
+.mo-auth__pitch-lead {
+  margin: 0 0 var(--mo-s-7);
+  font-size: var(--mo-text-md);
+  line-height: 1.5;
+  color: var(--o-color-muted);
 }
 
 .mo-auth__apps {
@@ -632,14 +693,15 @@
   margin-inline: auto;
 }
 
-/* the deep band of mosaid.ma: fixed indigo tokens, so it stays the same in the dark theme */
+/* on a phone the band sits under the form: a neutral surface, so the main button stays the one indigo block */
 .mo-auth__band {
   display: grid;
   gap: var(--mo-s-4);
-  padding: var(--mo-s-5) var(--mo-s-6);
+  padding: var(--mo-s-4) var(--mo-s-5);
+  border: 1px solid var(--o-color-border);
   border-radius: var(--design-radius, var(--mo-r-xl));
-  background: var(--mo-indigo-press);
-  color: var(--mo-indigo-50);
+  background: var(--o-color-page);
+  color: var(--o-color-text);
 }
 
 .mo-auth__trust-line {
@@ -655,7 +717,7 @@
   flex: none;
   inline-size: var(--mo-s-6);
   block-size: var(--mo-s-6);
-  color: var(--mo-indigo-300);
+  color: var(--o-color-muted);
 }
 
 .mo-auth__publisher {
@@ -701,5 +763,17 @@
     max-inline-size: 480px;
     margin-block-start: auto;
     margin-inline: 0;
+  }
+
+  /* the deep band of mosaid.ma (Ali, 2026-12-01), on the brand half only: fixed indigo tokens, the same in the dark theme */
+  .mo-auth__band {
+    padding: var(--mo-s-5) var(--mo-s-6);
+    border-color: transparent;
+    background: var(--mo-indigo-press);
+    color: var(--mo-indigo-50);
+  }
+
+  .mo-auth__band .mo-auth__trust-icon {
+    color: var(--mo-indigo-300);
   }
 }
