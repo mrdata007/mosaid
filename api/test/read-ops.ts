@@ -44,6 +44,8 @@ export const READ_OPS = new Set([
   'payroll.occasional_payees_list',
   'payroll.occasional_rate',
   'payroll.occasional_year',
+  // 1120: CNSS e-BDS
+  'payroll.cnss_month',
   // 0201 (automatic e-mails)
   'customers.get_mail',
   // 0202
