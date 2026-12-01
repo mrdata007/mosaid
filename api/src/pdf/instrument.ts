@@ -141,7 +141,7 @@ function specimen(doc: Doc, layout: InstrumentLayout, mode: Mode, lang: PrintPap
     }
   }
   doc.font('Helvetica').fontSize(8);
-  text(doc, lang === 'ar' ? 'SPÉCIMEN — نموذج' : 'SPÉCIMEN', pt(40), pt(8), { lineBreak: false });
+  text(doc, lang === 'ar' ? 'SPÉCIMEN — نموذج' : 'SPÉCIMEN', pt(40), pt(28), { lineBreak: false });
   doc.lineWidth(0.5);
   if (mode === 'scale') {
     const x = pt(80), y = pt(290);
