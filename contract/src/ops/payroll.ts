@@ -25,6 +25,8 @@ export const PayMethod = z.enum(['virement', 'especes', 'cheque']);
 export const MaritalStatus = z.enum(['celibataire', 'marie', 'divorce', 'veuf']);
 export const PayRubricKind = z.enum(['gain', 'deduction', 'employer', 'refund', 'info']);
 export const CimrProduct = z.enum(['al_kamil', 'al_mounassib']);
+/** W4-2 (C23): the gérant is paid in the same payroll on a confidential profile (owner-only, posted to 61715). */
+export const PayProfile = z.enum(['salarie', 'gerant']);
 export const PayRubricBehaviour = z.enum(['exempt_allowance', 'health_insurance']);
 
 /** RIB marocain: 24 digits (spaces allowed when typed) whose last two are the key 97 - (first 22 × 100 mod 97). */
@@ -129,9 +131,13 @@ export const PayTermsRow = z.strictObject({
   /** Monthly base, day rate or hourly rate, following payBasis. */
   amountCentimes: z.number().int(),
   timeSource: PayTimeSource,
+  /** "Date de référence ancienneté" (C11 / D5): separate from the hire date; null = no seniority bonus. */
   seniorityStart: z.iso.date().nullable(),
   cimrMember: z.boolean(),
   contractKind: PayContractKind,
+  payProfile: PayProfile,
+  /** "Assujetti CNSS": always true for a salaried row; a gérant may be outside the CNSS. */
+  cnssSubject: z.boolean(),
 });
 
 export const PayFactsRow = z.strictObject({
@@ -164,6 +170,11 @@ export const payrollPayTermsSet = defineOp({
     seniorityStart: z.iso.date().nullable(),
     cimrMember: z.boolean(),
     contractKind: PayContractKind,
+    /** W4-2 (C23): absent = kept as it was (the same month, else the latest earlier month; first row 'salarie'). A
+     *  gérant's terms are written by the owner only (the server refuses forbidden_role). */
+    payProfile: PayProfile.optional(),
+    /** Absent = kept. false only with a gérant profile (invalid_input otherwise). */
+    cnssSubject: z.boolean().optional(),
   }),
   output: IdAnswer,
 });
