@@ -119,7 +119,9 @@ function Line({ line }: { line: TileLine }) {
   const text = (() => {
     switch (line.key) {
       case 'bank':
-        return t('line.bank', { date: line.date ? formatDateValue(line.date) : '' });
+        return t('line.bank');
+      case 'bankAsOf':
+        return t('line.bankAsOf', { date: line.date ? formatDateValue(line.date) : '' });
       case 'cashRegisters':
         return t('line.cashRegisters');
       case 'cautions':

@@ -11,6 +11,7 @@ import { Dialog } from '../../views/dialog/Dialog';
 import { useToast } from '../../views/states/states';
 import { PagesFailed, pageKey, sendItem, UploadEvent, type ChosenPage, type PageState } from './events';
 import { fileProblem, inboxCode, INBOX_CODES, tooManyPages, UPLOAD_ACCEPT, type InboxCode } from './logic';
+import { sentKey, UploadReaderStatus, useReaderAvailable } from './reader-status';
 
 const ERR = new Set<string>(INBOX_CODES);
 
@@ -30,6 +31,8 @@ export function UploadDialog({ onClose, onSent }: { onClose: () => void; onSent:
   const input = useRef<HTMLInputElement>(null);
   const noteId = useId();
   const inputId = useId();
+  // FW2 (MOS-UX-009): "it will be read" only when the server's reader is on
+  const readerOn = useReaderAvailable();
 
   function add(files: FileList | null) {
     if (!files?.length) return;
@@ -66,7 +69,7 @@ export function UploadDialog({ onClose, onSent }: { onClose: () => void; onSent:
     try {
       const itemId = await sendItem(session.transport, client, pages, note, event, (key, s) => setStates((x) => ({ ...x, [key]: s })));
       await queryClient.invalidateQueries();
-      toast.success(t('upload.sent'));
+      toast.success(t(sentKey(readerOn)));
       onSent(itemId);
     } catch (e) {
       if (!(e instanceof PagesFailed)) setError(inboxCode(e));
@@ -98,6 +101,7 @@ export function UploadDialog({ onClose, onSent }: { onClose: () => void; onSent:
     >
       <div className="o-inbox-upload">
         <p className="o-dialog__text">{t('upload.help')}</p>
+        <UploadReaderStatus />
         <div className="o-inbox-upload__pick">
           <button type="button" className="o-btn o-btn--secondary" disabled={busy} onClick={() => input.current?.click()}>
             {t('upload.choose')}

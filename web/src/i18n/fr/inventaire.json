@@ -373,6 +373,16 @@
     "stock_count_overlap": "Un ou plusieurs articles sont déjà dans un autre comptage en cours sur cet emplacement.",
     "over_receipt_unconfirmed": "Quantité supérieure au reste à recevoir sur la commande : confirmez-la avant de valider."
   },
+  "shortStock": {
+    "title": "Stock insuffisant pour livrer",
+    "body": "Rien n'a été livré : l'entrepôt choisi ne contient pas assez de stock pour ces articles. Choisissez un autre entrepôt sur ce bon, ou corrigez le stock par un ajustement d'inventaire s'il est faux.",
+    "line": "{{item}} : {{asked}} {{unit}} demandés, {{available}} en stock à {{store}}.",
+    "none": "Une des lignes n'est pas couverte par le stock de {{store}} au moment de valider. Vérifiez les quantités ou rechargez la page.",
+    "thisStore": "cet entrepôt",
+    "loading": "Recherche des lignes sans stock…",
+    "failed": "Le détail du stock n'a pas pu être chargé : vérifiez le stock de chaque article dans Inventaire.",
+    "change": "Choisir un autre entrepôt"
+  },
   "locationKind": {
     "warehouse": "Entrepôt",
     "vehicle": "Véhicule",

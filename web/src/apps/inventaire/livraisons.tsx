@@ -30,6 +30,7 @@ import { stockCode } from './events';
 import { PICKING_STATE, refusalText, useItemName, useLocationOptions, useUnitCode } from './receptions';
 import { noteReturnsButton, ReturnDialog } from './retours';
 import { deliveryStoreHintText, useDeliveryStores } from './stock-by-store';
+import { ShortStockDetail } from './short-stock';
 
 const k = (s: string) => `inventaire:deliveries.${s}` as LabelKey;
 const p = (s: string) => `inventaire:picking.${s}` as LabelKey;
@@ -171,6 +172,9 @@ export const validateDeliveryAction = da('validate', {
   needs: ['sales.post'],
   reloadOnDecided: true,
   doneKey: k('posted'),
+  // FW2 (MOS-UX-015): which product, how many asked, how many in that store; the way out is another store (the
+  // "Entrepôt" field of the draft) or a stock count
+  errorDialogs: { insufficient_stock: { titleKey: 'inventaire:shortStock.title', bodyKey: 'inventaire:shortStock.body', detail: ShortStockDetail, closeKey: 'inventaire:shortStock.change' } },
   errorKeys: { insufficient_stock: 'inventaire:errors.insufficient_stock', over_delivered: 'inventaire:errors.over_delivered', empty_document: 'inventaire:errors.empty_document' },
   run: (c, r) => c.callOp(deliveriesPost, { deliveryNoteId: r.id }),
 });

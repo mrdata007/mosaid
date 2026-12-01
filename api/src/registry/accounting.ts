@@ -283,7 +283,8 @@ export const ACCOUNTING_ENTRIES = [
                     OR ('invoices' = ANY ($1::text[]) AND b.kind IN ('invoice', 'opening')) OR ('credit_notes' = ANY ($1::text[]) AND b.kind = 'credit_note'))
                AND ($3::text IS NULL
                     OR ($3::text = 'supplier' AND strpos(lower(coalesce(s.name, '')), lower($4::text)) > 0)
-                    OR ($3::text = 'reference' AND b.supplier_ref = $4::text))
+                    -- FW2: the reference as duplicate_document compares it (0026 index: lower(btrim(supplier_ref)))
+                    OR ($3::text = 'reference' AND lower(btrim(b.supplier_ref)) = lower(btrim($4::text))))
                AND (NOT $9::boolean OR ($2::text IS NOT NULL AND (CASE $2::text WHEN 'supplier' THEN b.supplier_id::text
                     ELSE b.status::text END) IS NOT DISTINCT FROM $10::text))
           ),

@@ -20,7 +20,8 @@ export interface Option {
 
 /** Where a many2one looks for its choices (typing filters them on the server or in a small list). */
 export interface Many2OneSource {
-  create?: { permission: PermissionCode; label: LabelKey; help: LabelKey };
+  /** `labelNamed` (FW2): the create choice once a name is typed, e.g. "Créer « {{name}} »" (the typed text as `name`). */
+  create?: { permission: PermissionCode; label: LabelKey; help: LabelKey; labelNamed?: LabelKey };
   /** `open`: the list is shown (a source asking the server may wait until then); absent = treat as open. */
   useOptions: (text: string, onCreated: (option: Option) => void, open?: boolean) => {
     options: Option[];

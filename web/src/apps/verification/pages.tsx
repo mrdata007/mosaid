@@ -1,4 +1,5 @@
 import '../../i18n/ns/verification';
+import '../../i18n/ns/compta';
 import '../../i18n/ns/marches';
 import '../../i18n/ns/views';
 import { checksBulkIds, checksCount, checksPage, type OpOutput } from '@erp/contract';

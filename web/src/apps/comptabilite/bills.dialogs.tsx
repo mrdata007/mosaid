@@ -19,6 +19,7 @@ import { useToast } from '../../views/states/states';
 import type { LabelKey } from '../registry';
 import type { Bill } from './fournisseurs';
 import { MoneyEvent, RefusalLine, useMoneyWrite } from './money';
+import { DuplicateBillDetail } from './bill-duplicate';
 
 const k = (s: string) => `compta:attach.${s}` as LabelKey;
 
@@ -123,7 +124,10 @@ function confirmEventOf(billId: string): MoneyEvent {
   return e;
 }
 
-export function ConfirmBillDialog({ rec, onClose }: { rec: { id: string; lines?: Bill['lines'] }; onClose: () => void }) {
+/** FW2: the bill's supplier, number and kind (a Bill) let a duplicate_document refusal name the bill already posted. */
+type ConfirmRec = { id: string; lines?: Bill['lines']; kind?: Bill['kind']; supplierId?: string | null; supplierRef?: string | null };
+
+export function ConfirmBillDialog({ rec, onClose }: { rec: ConfirmRec; onClose: () => void }) {
   const label = useLabel();
   const client = useApiClient();
   const w = useMoneyWrite(confirmEventOf(rec.id));
@@ -188,6 +192,10 @@ export function ConfirmBillDialog({ rec, onClose }: { rec: { id: string; lines?:
         </p>
       ) : (
         <RefusalLine refusal={w.refusal} />
+      )}
+      {/* FW2 (MOS-UX-007): the bill already posted with this number, and a link to it */}
+      {w.refusal === 'duplicate_document' && rec.supplierId !== undefined && (
+        <DuplicateBillDetail rec={{ id: rec.id, kind: rec.kind ?? 'invoice', supplierId: rec.supplierId, supplierRef: rec.supplierRef ?? null }} onClose={onClose} />
       )}
     </Dialog>
   );
