@@ -2,6 +2,7 @@
 import {
   mePermissions,
   ownerTransferGet,
+  ownerTransferRequest,
   peopleCreate,
   peopleSetRole,
 } from '@erp/contract';
@@ -153,5 +154,36 @@ describe('W4-9 OwnerTransferBox & single-owner rule', () => {
     expect(
       await screen.findByText('Un seul propriétaire est autorisé : utilisez le transfert de propriété.'),
     ).toBeInTheDocument();
+  });
+
+  it('shows nominee_no_pin and nominee_pin_reset errors in FR and AR when proposing transfer', async () => {
+    const { user } = renderAt('/a/parametres/general?section=utilisateurs', {
+      fresh: true,
+      first: [
+        { op: ownerTransferRequest, answer: () => ({ status: 409, body: { code: 'nominee_no_pin' } }) },
+      ],
+    });
+    expect(await screen.findByText('Transfert de propriété', {}, { timeout: 8000 })).toBeInTheDocument();
+
+    await user.selectOptions(screen.getByLabelText('Nouveau propriétaire'), PERSON.karim);
+    await user.selectOptions(screen.getByLabelText('Votre futur rôle'), ROLE.admin);
+    await user.click(screen.getByRole('button', { name: 'Proposer le transfert' }));
+
+    const dlg = await screen.findByRole('dialog', { name: 'Transférer la propriété ?' });
+    await user.click(within(dlg).getByRole('button', { name: "Confirmer l'envoi" }));
+
+    expect(
+      await screen.findByText("Cette personne n'a pas encore de code PIN : elle doit d'abord activer son compte."),
+    ).toBeInTheDocument();
+
+    expect(i18n.getFixedT('fr', 'parametres')('ownerTransfer.errors.nominee_pin_reset')).toBe(
+      'Le code PIN de cette personne a été réinitialisé il y a moins de 7 jours. Attendez 7 jours avant un transfert.',
+    );
+    expect(i18n.getFixedT('ar', 'parametres')('ownerTransfer.errors.nominee_no_pin')).toBe(
+      'لا يملك هذا الشخص رمز PIN بعد: يجب أن يفعّل حسابه أولاً.',
+    );
+    expect(i18n.getFixedT('ar', 'parametres')('ownerTransfer.errors.nominee_pin_reset')).toBe(
+      'أُعيد ضبط رمز PIN لهذا الشخص منذ أقل من 7 أيام. انتظر 7 أيام قبل نقل الملكية.',
+    );
   });
 });

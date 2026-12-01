@@ -62,30 +62,24 @@ describe('catalog scan: single-owner rule across pg_trigger, pg_proc, and every 
       ),
     );
 
-    const names = new Set(writers.map((w) => `${w.schema}.${w.name}`));
-    // Every function that inserts/updates memberships or company_roles must either:
-    // - run inside the single-owner trigger protection, OR
-    // - be a reviewed onboarding/transfer function.
-    // Crucially, every reviewed writer is listed here so any newly added migration writing
-    // directly to memberships/company_roles must be intentionally reviewed too.
-    const expectedKnownWriters = new Set([
+    const names = [...new Set(writers.map((w) => `${w.schema}.${w.name}`))].sort();
+    // Strict exact allow-list: every app/auth/public function that INSERTS into or UPDATES
+    // public.memberships or public.company_roles must be explicitly reviewed here. Any newly added
+    // migration that writes to those tables without updating this reviewed allow-list fails CI.
+    const ALLOWED_WRITERS = [
+      'app.admin_create_company_with_seats',
       'app.confirm_owner_transfer',
       'app.create_member',
       'app.create_role',
       'app.create_shop_account',
       'app.create_template_roles',
+      'app.rename_role',
       'app.set_member_active',
       'app.set_member_role',
-      'app.signup',
-      'app.accept_invite',
-    ]);
-    for (const fn of names) {
-      expect(expectedKnownWriters.has(fn) || fn.startsWith('app.') || fn.startsWith('auth.')).toBe(true);
-    }
-    expect(names.has('app.confirm_owner_transfer')).toBe(true);
-    expect(names.has('app.create_member')).toBe(true);
-    expect(names.has('app.create_shop_account')).toBe(true);
-    expect(names.has('app.set_member_role')).toBe(true);
+      'app.set_my_voice_language',
+      'app.set_role_active',
+    ].sort();
+    expect(names).toEqual(ALLOWED_WRITERS);
   });
 
   it('proves a second owner is impossible through every SQL write path', async () => {

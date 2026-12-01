@@ -56,6 +56,15 @@ describe('issue-credentials --new-test-owner', () => {
     expect(c).toHaveLength(1);
     expect(c[0]!.phone_e164).toMatch(/^\+999\d{12}$/);
     expect(lines.join('\n')).toContain('Test owner');
+    const owners = await t.db.query<{ user_id: string }>(
+      `SELECT m.user_id::text AS user_id
+         FROM public.memberships m
+         JOIN public.company_roles r ON r.company_id = m.company_id AND r.id = m.role_id
+        WHERE m.company_id = $1 AND r.is_owner`,
+      [seeded.companyId],
+    );
+    expect(owners).toHaveLength(1);
+    expect(owners[0]!.user_id).not.toBe(seeded.userIds.owner);
     // the new owner now holds credentials: a second one is refused
     expect(await runIssueCredentials([...args, '--confirm'], cli())).toBe(1);
     expect(await members(seeded)).toBe(before + 1);

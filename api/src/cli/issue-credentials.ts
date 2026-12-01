@@ -109,8 +109,31 @@ export async function runIssueCredentials(argv: readonly string[], deps: CliDeps
         if (i >= 50) throw new Error('no free test phone number');
       }
       const [user] = await db.query<{ id: string }>('INSERT INTO public.users(display_name) VALUES ($1) RETURNING id', [name]);
-      await db.query(`INSERT INTO public.memberships(company_id, user_id, role_id)
-        SELECT company_id, $2, id FROM public.company_roles WHERE company_id=$1 AND is_owner`, [companyId, user!.id]);
+      // Insert on an active non-owner role first, then swap the existing synthetic owner to that
+      // non-owner role and the new user to owner in ONE SQL statement (satisfying 0013 + 1085).
+      const [roles] = await db.query<{ owner_role: string | null; demote_role: string | null }>(
+        `SELECT
+           (SELECT id FROM public.company_roles WHERE company_id = $1 AND is_owner LIMIT 1) AS owner_role,
+           (SELECT id FROM public.company_roles
+             WHERE company_id = $1 AND NOT is_owner AND active
+             ORDER BY draft_only ASC, (template_key = 'office') DESC, name
+             LIMIT 1) AS demote_role`,
+        [companyId],
+      );
+      if (!roles?.owner_role || !roles?.demote_role) {
+        throw new Error('test owner requires both an owner role and an active non-owner role');
+      }
+      await db.query('INSERT INTO public.memberships(company_id, user_id, role_id) VALUES ($1, $2, $3)', [
+        companyId,
+        user!.id,
+        roles.demote_role,
+      ]);
+      await db.query(
+        `UPDATE public.memberships
+            SET role_id = CASE WHEN user_id = $2 THEN $3::uuid ELSE $4::uuid END
+          WHERE company_id = $1 AND (user_id = $2 OR role_id = $3::uuid)`,
+        [companyId, user!.id, roles.owner_role, roles.demote_role],
+      );
       await db.query('INSERT INTO auth.credentials(user_id, phone_e164) VALUES ($1,$2)', [user!.id, phone]);
       const sheet = await issueStaffSheet(db, await deps.hasher(), { companyId, userId: user!.id });
       await db.exec('COMMIT');

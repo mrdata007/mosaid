@@ -216,7 +216,15 @@ describe('last owner', () => {
     await expect(
       t.asAdmin((q) => q('UPDATE memberships SET role_id = $1 WHERE company_id = $2 AND user_id = $3', [C.roleIds.owner, C.companyId, C.userIds.admin])),
     ).rejects.toThrow('owner_role_not_assignable');
-    // Transfer ownership cleanly via request + confirm.
+    // Transfer ownership cleanly via request + confirm (nominee must hold a PIN).
+    await t.asAdmin((q) =>
+      q(
+        `INSERT INTO auth.credentials (user_id, phone_e164, pin_hash, pin_salt, pin_set_at)
+         VALUES ($1, '+212600112299', 'scrypt$h', 's', now())
+         ON CONFLICT (user_id) DO UPDATE SET pin_hash = 'scrypt$h', pin_salt = 's', pin_set_at = now()`,
+        [C.userIds.admin],
+      ),
+    );
     const [req] = await t.asUser(ctx(C, 'owner'), (q) =>
       q<{ id: string }>('SELECT app.request_owner_transfer($1, $2)::text AS id', [C.userIds.admin, C.roleIds.office]),
     );

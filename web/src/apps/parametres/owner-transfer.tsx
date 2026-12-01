@@ -22,7 +22,7 @@ import { formatDateValue } from '../../views/list/widgets';
 import { ErrorState, Loading, useToast } from '../../views/states/states';
 import { maskedPhone, roleLabel } from './logic';
 
-type TransferErrorCode = 'owner_transfer_pending' | 'owner_transfer_expired' | 'forbidden_role';
+type TransferErrorCode = 'owner_transfer_pending' | 'owner_transfer_expired' | 'nominee_no_pin' | 'nominee_pin_reset' | 'forbidden_role';
 
 function transferErrorText(t: TFunction<'parametres'>, err: unknown): string {
   if (err instanceof ApiFailure) {
@@ -31,6 +31,10 @@ function transferErrorText(t: TFunction<'parametres'>, err: unknown): string {
         return t('ownerTransfer.errors.owner_transfer_pending');
       case 'owner_transfer_expired':
         return t('ownerTransfer.errors.owner_transfer_expired');
+      case 'nominee_no_pin':
+        return t('ownerTransfer.errors.nominee_no_pin');
+      case 'nominee_pin_reset':
+        return t('ownerTransfer.errors.nominee_pin_reset');
       case 'forbidden_role':
         return t('ownerTransfer.errors.forbidden_role');
     }

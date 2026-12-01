@@ -39,7 +39,8 @@ ALTER TABLE public.owner_transfers ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.owner_transfers FORCE ROW LEVEL SECURITY;
 REVOKE ALL ON public.owner_transfers FROM PUBLIC;
 REVOKE ALL ON public.owner_transfers FROM app_user;
-CREATE POLICY owner_transfers_owner ON public.owner_transfers TO app_owner USING (true) WITH CHECK (true);
+CREATE POLICY owner_transfers_company ON public.owner_transfers FOR ALL TO app_owner
+  USING (company_id = (SELECT app.current_company_id())) WITH CHECK (company_id = (SELECT app.current_company_id()));
 
 CREATE TRIGGER audit_row AFTER INSERT OR UPDATE OR DELETE ON public.owner_transfers
   FOR EACH ROW EXECUTE FUNCTION app.audit_row();
@@ -66,7 +67,7 @@ ALTER TABLE auth.account_notices ADD CONSTRAINT account_notices_kind_check
   CHECK (kind IN ('member_locked', 'owner_recovered', 'recovery_email_set', 'recovery_channel_set',
                   'account_activated', 'new_browser', 'password_locked', 'password_changed',
                   'email_cleared', 'pin_setup_resumed',
-                  'owner_transfer_requested', 'owner_transfer_cancelled', 'owner_transferred'));
+                  'owner_transfer_initiated', 'owner_transfer_requested', 'owner_transfer_cancelled', 'owner_transferred'));
 
 -- ---------------------------------------------------------------------------------------------
 -- 3. Protect pending nominee from admin account/role takeover while transfer is pending
@@ -181,7 +182,7 @@ CREATE OR REPLACE FUNCTION app.my_notices()
        AND n.user_id = app.current_user_id()
        AND (auth._is_admin(n.company_id, n.user_id)
             OR n.subject_user_id = n.user_id
-            OR n.kind IN ('owner_transfer_requested', 'owner_transfer_cancelled', 'owner_transferred'))
+            OR n.kind IN ('owner_transfer_initiated', 'owner_transfer_requested', 'owner_transfer_cancelled', 'owner_transferred'))
        AND n.created_at > now() - interval '60 days'
      ORDER BY n.created_at DESC, n.id
      LIMIT 30
@@ -247,6 +248,53 @@ CREATE FUNCTION app.get_owner_transfer()
   END
   $$;
 
+CREATE FUNCTION app._check_owner_transfer_nominee(p_company uuid, p_to_user_id uuid) RETURNS void
+  LANGUAGE plpgsql VOLATILE SECURITY DEFINER
+  SET search_path = app, public, pg_temp
+  AS $$
+  DECLARE
+    v_to_m_active boolean;
+    v_to_u_active boolean;
+    v_to_shop boolean;
+    v_to_has_pin boolean;
+  BEGIN
+    SELECT m.active, u.active, u.is_shop_account, (c.pin_hash IS NOT NULL)
+      INTO v_to_m_active, v_to_u_active, v_to_shop, v_to_has_pin
+      FROM public.memberships m
+      JOIN public.users u ON u.id = m.user_id
+      LEFT JOIN auth.credentials c ON c.user_id = m.user_id
+     WHERE m.company_id = p_company AND m.user_id = p_to_user_id
+       FOR UPDATE OF m;
+    IF NOT FOUND THEN
+      RAISE EXCEPTION 'not_found';
+    END IF;
+    IF NOT v_to_m_active OR NOT v_to_u_active OR v_to_shop THEN
+      RAISE EXCEPTION 'invalid_event';
+    END IF;
+    IF NOT coalesce(v_to_has_pin, false) THEN
+      RAISE EXCEPTION 'nominee_no_pin';
+    END IF;
+    -- Refuse if someone else reset the nominee's PIN or issued a credential sheet within the last 7 days
+    -- (self PIN setup/change records kind = 'pin_set' and does not trigger this guard).
+    IF EXISTS (
+      SELECT 1
+        FROM auth.events e
+       WHERE e.company_id = p_company
+         AND e.user_id = p_to_user_id
+         AND e.at > now() - interval '7 days'
+         AND (
+           (e.kind = 'pin_reset' AND e.by_user_id IS DISTINCT FROM p_to_user_id)
+           OR (e.kind = 'credentials_issued' AND e.by_user_id IS DISTINCT FROM p_to_user_id)
+         )
+    ) THEN
+      RAISE EXCEPTION 'nominee_pin_reset';
+    END IF;
+  END
+  $$;
+
+ALTER FUNCTION app._check_owner_transfer_nominee(uuid, uuid) OWNER TO app_owner;
+REVOKE ALL ON FUNCTION app._check_owner_transfer_nominee(uuid, uuid) FROM PUBLIC;
+
 CREATE FUNCTION app.request_owner_transfer(p_to_user_id uuid, p_demote_role_id uuid) RETURNS uuid
   LANGUAGE plpgsql VOLATILE SECURITY DEFINER
   SET search_path = app, public, pg_temp
@@ -254,9 +302,6 @@ CREATE FUNCTION app.request_owner_transfer(p_to_user_id uuid, p_demote_role_id u
   DECLARE
     v_company uuid := app.require_owner();
     v_owner uuid := app.current_user_id();
-    v_to_m_active boolean;
-    v_to_u_active boolean;
-    v_to_shop boolean;
     v_demote_owner boolean;
     v_demote_draft boolean;
     v_demote_active boolean;
@@ -289,18 +334,7 @@ CREATE FUNCTION app.request_owner_transfer(p_to_user_id uuid, p_demote_role_id u
       RAISE EXCEPTION 'invalid_event';
     END IF;
 
-    SELECT m.active, u.active, u.is_shop_account
-      INTO v_to_m_active, v_to_u_active, v_to_shop
-      FROM public.memberships m
-      JOIN public.users u ON u.id = m.user_id
-     WHERE m.company_id = v_company AND m.user_id = p_to_user_id
-       FOR UPDATE OF m;
-    IF NOT FOUND THEN
-      RAISE EXCEPTION 'not_found';
-    END IF;
-    IF NOT v_to_m_active OR NOT v_to_u_active OR v_to_shop THEN
-      RAISE EXCEPTION 'invalid_event';
-    END IF;
+    PERFORM app._check_owner_transfer_nominee(v_company, p_to_user_id);
 
     SELECT r.is_owner, r.draft_only, r.active
       INTO v_demote_owner, v_demote_draft, v_demote_active
@@ -324,8 +358,11 @@ CREATE FUNCTION app.request_owner_transfer(p_to_user_id uuid, p_demote_role_id u
       RETURNING id INTO v_id;
 
     PERFORM auth._event_by(v_company, p_to_user_id, NULL, 'owner_transfer_requested', p_demote_role_id);
+    -- Notify nominee to confirm, and notify the current owner immediately as a tamper alarm.
     INSERT INTO auth.account_notices (company_id, user_id, kind, subject_user_id)
-      VALUES (v_company, p_to_user_id, 'owner_transfer_requested', v_owner);
+      VALUES
+        (v_company, p_to_user_id, 'owner_transfer_requested', v_owner),
+        (v_company, v_owner,      'owner_transfer_initiated', p_to_user_id);
 
     RETURN v_id;
   END
@@ -385,9 +422,6 @@ CREATE FUNCTION app.confirm_owner_transfer(p_transfer_id uuid) RETURNS void
     v_from_role uuid;
     v_from_active boolean;
     v_from_user_active boolean;
-    v_to_active boolean;
-    v_to_user_active boolean;
-    v_to_shop boolean;
     v_demote_owner boolean;
     v_demote_draft boolean;
     v_demote_active boolean;
@@ -440,14 +474,7 @@ CREATE FUNCTION app.confirm_owner_transfer(p_transfer_id uuid) RETURNS void
       RAISE EXCEPTION 'invalid_transition';
     END IF;
 
-    SELECT m.active, u.active, u.is_shop_account
-      INTO v_to_active, v_to_user_active, v_to_shop
-      FROM public.memberships m
-      JOIN public.users u ON u.id = m.user_id
-     WHERE m.company_id = v_company AND m.user_id = v_t.to_user_id;
-    IF NOT FOUND OR NOT v_to_active OR NOT v_to_user_active OR v_to_shop THEN
-      RAISE EXCEPTION 'invalid_event';
-    END IF;
+    PERFORM app._check_owner_transfer_nominee(v_company, v_t.to_user_id);
 
     SELECT r.is_owner, r.draft_only, r.active
       INTO v_demote_owner, v_demote_draft, v_demote_active

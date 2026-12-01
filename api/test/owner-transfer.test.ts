@@ -33,6 +33,16 @@ async function call(name: string, token: string, payload: object = {}) {
 beforeAll(async () => {
   t = await createTestDb();
   A = await seedCompany(t, 'API Owner Transfer Co');
+  await t.asAdmin(async (q) => {
+    for (const [idx, uid] of [A.userIds.owner, A.userIds.office, A.userIds.admin].entries()) {
+      await q(
+        `INSERT INTO auth.credentials (user_id, phone_e164, pin_hash, pin_salt, pin_set_at)
+         VALUES ($1, $2, 'scrypt$h', 's', now())
+         ON CONFLICT (user_id) DO UPDATE SET pin_hash = 'scrypt$h', pin_salt = 's', pin_set_at = now()`,
+        [uid, `+21269300000${idx + 1}`],
+      );
+    }
+  });
   pool = poolFor(t, 2);
   app = buildServer({ db: pool, config: testConfig(), sessions });
   await app.ready();
@@ -120,9 +130,11 @@ describe('API owner transfer + single-owner rule', () => {
     expect(oldReverse.status).toBe(403);
     expect(oldReverse.body.code).toBe('forbidden_role');
 
-    // Notices recorded for the other admins / demoted previous owner
+    // Notices recorded for the owner (tamper alarm on request) and previous owner (on transfer)
     const notices = await call('notices.mine', tok('owner', 0));
-    expect((notices.body.data as Array<{ kind: string }>).some((n) => n.kind === 'owner_transferred')).toBe(true);
+    const noticeKinds = (notices.body.data as Array<{ kind: string }>).map((n) => n.kind);
+    expect(noticeKinds).toContain('owner_transfer_initiated');
+    expect(noticeKinds).toContain('owner_transferred');
 
     // New owner reverses ownership back to original owner
     const revReq = await call('company.owner_transfer_request', tok(nomineeRole, 0), {
@@ -153,5 +165,96 @@ describe('API owner transfer + single-owner rule', () => {
     const afterGet = await call('company.owner_transfer_get', tok('office', 0));
     expect(afterGet.status).toBe(200);
     expect(afterGet.body.data).toBeNull();
+  });
+
+  it('refuses nominee without PIN (409 nominee_no_pin), recently reset PIN (409 nominee_pin_reset), and cross-company confirm (404)', async () => {
+    // A.userIds.ventes has no credentials seeded
+    const noPin = await call('company.owner_transfer_request', tok('owner', 0), {
+      toUserId: A.userIds.ventes,
+      demoteRoleId: A.roleIds.office,
+    });
+    expect(noPin.status).toBe(409);
+    expect(noPin.body.code).toBe('nominee_no_pin');
+
+    // Recently reset PIN by someone else -> 409 nominee_pin_reset (use dedicated company G since auth.events is append-only)
+    const G = await seedCompany(t, 'API Pin Reset Co');
+    await t.asAdmin((q) =>
+      q(
+        `INSERT INTO auth.credentials (user_id, phone_e164, pin_hash, pin_salt, pin_set_at)
+         VALUES ($1, '+212693000099', 'scrypt$h', 's', now())
+         ON CONFLICT (user_id) DO UPDATE SET pin_hash = 'scrypt$h', pin_salt = 's', pin_set_at = now()`,
+        [G.userIds.office],
+      ),
+    );
+    await t.asAdmin((q) =>
+      q(
+        `INSERT INTO auth.events (company_id, user_id, kind, by_user_id, at)
+         VALUES ($1, $2, 'pin_reset', $3, now())`,
+        [G.companyId, G.userIds.office, G.userIds.owner],
+      ),
+    );
+    const tokenGOwner = `${G.companyId}.owner.0`;
+    contexts.set(tokenGOwner, { ctx: { userId: G.userIds.owner, companyId: G.companyId, deviceId: G.deviceId, isShop: false }, ageMinutes: 0 });
+    const pinReset = await call('company.owner_transfer_request', tokenGOwner, {
+      toUserId: G.userIds.office,
+      demoteRoleId: G.roleIds.office,
+    });
+    expect(pinReset.status).toBe(409);
+    expect(pinReset.body.code).toBe('nominee_pin_reset');
+
+    // Cross-company confirm returns 404 not_found
+    const B = await seedCompany(t, 'API Cross Company');
+    const reqA = await call('company.owner_transfer_request', tok('owner', 0), {
+      toUserId: A.userIds.office,
+      demoteRoleId: A.roleIds.office,
+    });
+    expect(reqA.status).toBe(200);
+    const tid = (reqA.body.data as { id: string }).id;
+
+    const tokenB = `${B.companyId}.office.0`;
+    contexts.set(tokenB, { ctx: { userId: B.userIds.office, companyId: B.companyId, deviceId: B.deviceId, isShop: false }, ageMinutes: 0 });
+    const crossConfirm = await call('company.owner_transfer_confirm', tokenB, { transferId: tid });
+    expect(crossConfirm.status).toBe(404);
+    expect(crossConfirm.body.code).toBe('not_found');
+
+    // Concurrent API confirm vs people.set_role / people.set_active / people.create keep 1 owner
+    const [cRes, rRes] = await Promise.all([
+      call('company.owner_transfer_confirm', tok('office', 0), { transferId: tid }),
+      call('people.set_role', tok('owner', 0), { userId: A.userIds.office, roleId: A.roleIds.worker }),
+    ]);
+    expect([cRes.status, rRes.status]).toContain(200);
+    expect([cRes.status, rRes.status].some((s) => s === 403 || s === 409)).toBe(true);
+
+    // Restore original owner if confirm succeeded
+    const offMe = await call('me.company', tok('office', 0));
+    if ((offMe.body.data as { isOwner: boolean }).isOwner) {
+      const rev = await call('company.owner_transfer_request', tok('office', 0), {
+        toUserId: A.userIds.owner,
+        demoteRoleId: A.roleIds.office,
+      });
+      expect(rev.status).toBe(200);
+      expect((await call('company.owner_transfer_confirm', tok('owner', 0), { transferId: (rev.body.data as { id: string }).id })).status).toBe(200);
+    } else {
+      await call('company.owner_transfer_cancel', tok('owner', 0), { transferId: tid });
+    }
+
+    const req2 = await call('company.owner_transfer_request', tok('owner', 0), {
+      toUserId: A.userIds.admin,
+      demoteRoleId: A.roleIds.office,
+    });
+    expect(req2.status).toBe(200);
+    const tid2 = (req2.body.data as { id: string }).id;
+    const [c2, createOwner] = await Promise.all([
+      call('company.owner_transfer_confirm', tok('admin', 0), { transferId: tid2 }),
+      call('people.create', tok('owner', 0), { displayName: 'Race API', phone: '0699887766', roleId: A.roleIds.owner, voiceLang: 'fr' }),
+    ]);
+    expect(c2.status).toBe(200);
+    expect([403, 409]).toContain(createOwner.status);
+    expect(['forbidden_role', 'owner_role_not_assignable']).toContain(createOwner.body.code);
+
+    const [cnt] = await t.asAdmin((q) =>
+      q<{ c: number }>('SELECT count(*)::int AS c FROM public.memberships m JOIN public.company_roles r ON r.id = m.role_id WHERE m.company_id = $1 AND m.active AND r.is_owner', [A.companyId]),
+    );
+    expect(cnt?.c).toBe(1);
   });
 });

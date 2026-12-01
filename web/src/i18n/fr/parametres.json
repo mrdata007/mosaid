@@ -95,6 +95,8 @@
     "errors": {
       "owner_transfer_pending": "Un transfert de propriété est déjà en attente.",
       "owner_transfer_expired": "Cette demande de transfert a expiré.",
+      "nominee_no_pin": "Cette personne n'a pas encore de code PIN : elle doit d'abord activer son compte.",
+      "nominee_pin_reset": "Le code PIN de cette personne a été réinitialisé il y a moins de 7 jours. Attendez 7 jours avant un transfert.",
       "forbidden_role": "Seul le propriétaire peut lancer ou annuler un transfert.",
       "generic": "Le transfert n'a pas pu être enregistré. Réessayez."
     }

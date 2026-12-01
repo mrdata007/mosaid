@@ -22,11 +22,13 @@ afterEach(async () => {
 describe('W4-9 shell notices + /profil owner transfer confirmation', () => {
   it('renders owner transfer notice texts in FR and AR', async () => {
     const tFr = i18n.getFixedT('fr', 'shell');
+    expect(noticeText(tFr, { kind: 'owner_transfer_initiated', subjectName: 'Karim', lockMinutes: null })).toContain('Karim');
     expect(noticeText(tFr, { kind: 'owner_transfer_requested', subjectName: 'Samir', lockMinutes: null })).toContain('Samir');
     expect(noticeText(tFr, { kind: 'owner_transfer_cancelled', subjectName: 'Samir', lockMinutes: null })).toContain('Samir');
     expect(noticeText(tFr, { kind: 'owner_transferred', subjectName: 'Karim', lockMinutes: null })).toContain('Karim');
 
     const tAr = i18n.getFixedT('ar', 'shell');
+    expect(noticeText(tAr, { kind: 'owner_transfer_initiated', subjectName: 'كريم', lockMinutes: null })).toContain('كريم');
     expect(noticeText(tAr, { kind: 'owner_transfer_requested', subjectName: 'سمير', lockMinutes: null })).toContain('سمير');
     expect(noticeText(tAr, { kind: 'owner_transfer_cancelled', subjectName: 'سمير', lockMinutes: null })).toContain('سمير');
     expect(noticeText(tAr, { kind: 'owner_transferred', subjectName: 'كريم', lockMinutes: null })).toContain('كريم');

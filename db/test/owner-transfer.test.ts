@@ -41,6 +41,22 @@ const ownerCount = async (companyId: string): Promise<number> => {
   return rows[0]!.n;
 };
 
+let phoneSeq = 0;
+const seedPin = async (userIds: string[]) => {
+  await t.asAdmin(async (q) => {
+    for (const id of userIds) {
+      phoneSeq += 1;
+      const phone = `+212691${String(phoneSeq).padStart(6, '0')}`;
+      await q(
+        `INSERT INTO auth.credentials (user_id, phone_e164, pin_hash, pin_salt, pin_set_at)
+         VALUES ($1, $2, 'scrypt$h', 's', now())
+         ON CONFLICT (user_id) DO UPDATE SET pin_hash = 'scrypt$h', pin_salt = 's', pin_set_at = now()`,
+        [id, phone],
+      );
+    }
+  });
+};
+
 describe('1085 membership single-owner trigger (impossible by any path)', () => {
   it('blocks direct INSERT / UPDATE as app_owner or owner creating a second owner', async () => {
     expect(await ownerCount(A.companyId)).toBe(1);
@@ -141,6 +157,7 @@ describe('1085 membership single-owner trigger (impossible by any path)', () => 
 describe('1086 owner transfer (request, confirm, cancel, audit, reversible only by new owner)', () => {
   it('owner requests transfer -> nominee confirms -> atomic single owner swap, audited, reversible only by new owner', async () => {
     const C = await seedCompany(t, 'Atelier Transfer');
+    await seedPin([C.userIds.owner, C.userIds.office, C.userIds.admin, C.userIds.ventes]);
     const oldOwner = ctx(C, 'owner');
     const office = ctx(C, 'office');
     const admin = ctx(C, 'admin');
@@ -182,6 +199,22 @@ describe('1086 owner transfer (request, confirm, cancel, audit, reversible only 
     const transferId = reqRow!.id;
     expect(transferId).toMatch(/^[0-9a-f-]{36}$/);
     expect(await ownerCount(C.companyId)).toBe(1);
+
+    // Tamper alarm notice sent immediately to oldOwner AND confirmation notice to nominee
+    const ownerNotices = await as<{ kind: string; subject_user_id: string }>(
+      oldOwner,
+      'SELECT kind, subject_user_id::text FROM app.my_notices()',
+    );
+    expect(ownerNotices).toEqual(
+      expect.arrayContaining([{ kind: 'owner_transfer_initiated', subject_user_id: C.userIds.office }]),
+    );
+    const nomineeNotices = await as<{ kind: string; subject_user_id: string }>(
+      office,
+      'SELECT kind, subject_user_id::text FROM app.my_notices()',
+    );
+    expect(nomineeNotices).toEqual(
+      expect.arrayContaining([{ kind: 'owner_transfer_requested', subject_user_id: C.userIds.owner }]),
+    );
 
     // Second concurrent/duplicate request while pending is refused
     await expect(
@@ -269,6 +302,7 @@ describe('1086 owner transfer (request, confirm, cancel, audit, reversible only 
 
   it('owner can cancel a pending transfer; nominee then gets already_decided', async () => {
     const D = await seedCompany(t, 'Atelier Cancel');
+    await seedPin([D.userIds.office]);
     const [reqRow] = await as<{ id: string }>(
       ctx(D, 'owner'),
       'SELECT app.request_owner_transfer($1, $2)::text AS id',
@@ -279,5 +313,106 @@ describe('1086 owner transfer (request, confirm, cancel, audit, reversible only 
     await as(ctx(D, 'owner'), 'SELECT app.cancel_owner_transfer($1)', [transferId]);
     await expect(as(ctx(D, 'office'), 'SELECT app.confirm_owner_transfer($1)', [transferId])).rejects.toThrow('already_decided');
     expect(await as<{ o: boolean }>(ctx(D, 'owner'), 'SELECT app.is_owner() AS o')).toEqual([{ o: true }]);
+  });
+
+  it('enforces nominee PIN present & not recently reset by someone else (at both request and confirm)', async () => {
+    const E = await seedCompany(t, 'Atelier PinGuard');
+    // No PIN yet -> nominee_no_pin on request
+    await expect(
+      as(ctx(E, 'owner'), 'SELECT app.request_owner_transfer($1, $2)', [E.userIds.office, E.roleIds.admin]),
+    ).rejects.toThrow('nominee_no_pin');
+
+    await seedPin([E.userIds.office, E.userIds.admin]);
+
+    // Self PIN change ('pin_set') does NOT block transfer
+    await t.asAdmin((q) =>
+      q(`SELECT auth._event($1, $2, NULL, 'pin_set', NULL)`, [E.companyId, E.userIds.office]),
+    );
+    const [reqOk] = await as<{ id: string }>(
+      ctx(E, 'owner'),
+      'SELECT app.request_owner_transfer($1, $2)::text AS id',
+      [E.userIds.office, E.roleIds.admin],
+    );
+    await as(ctx(E, 'owner'), 'SELECT app.cancel_owner_transfer($1)', [reqOk!.id]);
+
+    // Reset > 7 days ago does NOT block
+    await t.asAdmin((q) =>
+      q(
+        `INSERT INTO auth.events (company_id, user_id, kind, by_user_id, at)
+         VALUES ($1, $2, 'pin_reset', $3, now() - interval '8 days')`,
+        [E.companyId, E.userIds.office, E.userIds.owner],
+      ),
+    );
+    const [reqAfter8d] = await as<{ id: string }>(
+      ctx(E, 'owner'),
+      'SELECT app.request_owner_transfer($1, $2)::text AS id',
+      [E.userIds.office, E.roleIds.admin],
+    );
+
+    // If someone resets/reissues nominee credentials OR clears pin_hash while pending -> refused at confirm
+    await t.asAdmin((q) =>
+      q(
+        `INSERT INTO auth.events (company_id, user_id, kind, by_user_id, at)
+         VALUES ($1, $2, 'credentials_issued', $3, now())`,
+        [E.companyId, E.userIds.office, E.userIds.owner],
+      ),
+    );
+    await expect(
+      as(ctx(E, 'office'), 'SELECT app.confirm_owner_transfer($1)', [reqAfter8d!.id]),
+    ).rejects.toThrow('nominee_pin_reset');
+    await as(ctx(E, 'owner'), 'SELECT app.cancel_owner_transfer($1)', [reqAfter8d!.id]);
+
+    // Also refused at request when pin_reset happened within 7 days
+    await expect(
+      as(ctx(E, 'owner'), 'SELECT app.request_owner_transfer($1, $2)', [E.userIds.office, E.roleIds.admin]),
+    ).rejects.toThrow('nominee_pin_reset');
+
+    // Nominee loses PIN while pending -> nominee_no_pin at confirm
+    const [reqAdmin] = await as<{ id: string }>(
+      ctx(E, 'owner'),
+      'SELECT app.request_owner_transfer($1, $2)::text AS id',
+      [E.userIds.admin, E.roleIds.office],
+    );
+    await t.asAdmin((q) =>
+      q('UPDATE auth.credentials SET pin_hash = NULL, pin_salt = NULL, pin_set_at = NULL WHERE user_id = $1', [E.userIds.admin]),
+    );
+    await expect(
+      as(ctx(E, 'admin'), 'SELECT app.confirm_owner_transfer($1)', [reqAdmin!.id]),
+    ).rejects.toThrow('nominee_no_pin');
+  });
+
+  it('expires pending transfer after 7 days and blocks cross-company confirm', async () => {
+    const F = await seedCompany(t, 'Atelier Expiry');
+    await seedPin([F.userIds.office, F.userIds.admin]);
+    const [reqRow] = await as<{ id: string }>(
+      ctx(F, 'owner'),
+      'SELECT app.request_owner_transfer($1, $2)::text AS id',
+      [F.userIds.office, F.roleIds.admin],
+    );
+    const tid = reqRow!.id;
+
+    // Cross-company confirm fails with not_found
+    await expect(
+      as(ctx(A, 'office'), 'SELECT app.confirm_owner_transfer($1)', [tid]),
+    ).rejects.toThrow('not_found');
+
+    // Fast-forward expires_at into the past
+    await t.asAdmin((q) =>
+      q(`UPDATE public.owner_transfers SET expires_at = now() - interval '1 minute' WHERE id = $1`, [tid]),
+    );
+
+    expect(await as(ctx(F, 'owner'), 'SELECT * FROM app.get_owner_transfer()')).toEqual([]);
+    await expect(as(ctx(F, 'office'), 'SELECT app.confirm_owner_transfer($1)', [tid])).rejects.toThrow('owner_transfer_expired');
+    await expect(as(ctx(F, 'owner'), 'SELECT app.cancel_owner_transfer($1)', [tid])).rejects.toThrow('owner_transfer_expired');
+
+    // A new request expires the stale row and creates a fresh pending row
+    const [req2] = await as<{ id: string }>(
+      ctx(F, 'owner'),
+      'SELECT app.request_owner_transfer($1, $2)::text AS id',
+      [F.userIds.admin, F.roleIds.office],
+    );
+    expect(req2!.id).not.toBe(tid);
+    const [oldRow] = await t.asAdmin((q) => q<{ status: string }>('SELECT status FROM public.owner_transfers WHERE id = $1', [tid]));
+    expect(oldRow?.status).toBe('expired');
   });
 });

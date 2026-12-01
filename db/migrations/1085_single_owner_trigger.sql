@@ -1,10 +1,75 @@
 -- 1085: database-level single-owner membership rule (defence in depth beyond 0930).
 -- 0930 refused is_owner = true in app.create_member, app.create_shop_account and app.set_member_role,
 -- leaving direct writes to public.memberships (and any future SQL path) unchecked.
+-- Before installing the triggers, clean up credential-less synthetic duplicate owners in companies
+-- listed in app.test_companies, and fail deployment loudly if any duplicate owner remains anywhere.
 -- These AFTER INSERT / AFTER UPDATE statement triggers (with transition table) guarantee at most
 -- one owner membership row per company after every statement completes, active and backed by an
 -- active non-shop user. Single-statement atomic swaps (old owner -> demoted role, new owner ->
 -- owner role) satisfy both this rule and the 0013/0014 last_owner rule regardless of row scan order.
+
+DO $$
+DECLARE
+  v_demoted record;
+  v_dup record;
+BEGIN
+  -- Demote credential-less synthetic duplicate owners in registered test companies only,
+  -- keeping the credentialed test owner (or the newest active row if all lack credentials).
+  FOR v_demoted IN
+    WITH ranked AS (
+      SELECT m.company_id,
+             m.user_id,
+             (c.user_id IS NOT NULL) AS has_cred,
+             row_number() OVER (
+               PARTITION BY m.company_id
+               ORDER BY (c.user_id IS NOT NULL) DESC, m.active DESC, m.created_at DESC, m.user_id ASC
+             ) AS rn,
+             count(*) OVER (PARTITION BY m.company_id) AS n_owners
+        FROM public.memberships m
+        JOIN public.company_roles r ON r.company_id = m.company_id AND r.id = m.role_id
+        LEFT JOIN auth.credentials c ON c.user_id = m.user_id
+       WHERE r.is_owner
+    )
+    SELECT rk.company_id,
+           rk.user_id,
+           (
+             SELECT dr.id
+               FROM public.company_roles dr
+              WHERE dr.company_id = rk.company_id
+                AND NOT dr.is_owner
+                AND dr.active
+              ORDER BY dr.draft_only ASC, (dr.template_key = 'office') DESC, dr.name
+              LIMIT 1
+           ) AS demote_role_id
+      FROM ranked rk
+      JOIN app.test_companies tc ON tc.company_id = rk.company_id
+     WHERE rk.n_owners > 1
+       AND rk.rn > 1
+       AND NOT rk.has_cred
+  LOOP
+    IF v_demoted.demote_role_id IS NULL THEN
+      RAISE EXCEPTION 'duplicate_owner_no_demote_role: company %', v_demoted.company_id;
+    END IF;
+    UPDATE public.memberships
+       SET role_id = v_demoted.demote_role_id
+     WHERE company_id = v_demoted.company_id
+       AND user_id = v_demoted.user_id;
+  END LOOP;
+
+  -- Fail loudly if any company still has >1 owner row (non-test companies or multiple credentialed owners).
+  SELECT m.company_id, count(*) AS n
+    INTO v_dup
+    FROM public.memberships m
+    JOIN public.company_roles r ON r.company_id = m.company_id AND r.id = m.role_id
+   WHERE r.is_owner
+   GROUP BY m.company_id
+  HAVING count(*) > 1
+   LIMIT 1;
+  IF FOUND THEN
+    RAISE EXCEPTION 'duplicate_owner_exists: company % has % owners', v_dup.company_id, v_dup.n;
+  END IF;
+END
+$$;
 
 CREATE FUNCTION app.tg_memberships_single_owner() RETURNS trigger
   LANGUAGE plpgsql SECURITY DEFINER

@@ -296,6 +296,10 @@ function OwnerTransferConfirmSection() {
       if (err instanceof ApiFailure && err.code === 'owner_transfer_expired') {
         setErrMsg(t('profile.transferExpired'));
         await refreshAfterWrite(qc, { only: [ownerTransferGet.name, noticesMine.name] });
+      } else if (err instanceof ApiFailure && err.code === 'nominee_no_pin') {
+        setErrMsg(t('profile.transferNoPin'));
+      } else if (err instanceof ApiFailure && err.code === 'nominee_pin_reset') {
+        setErrMsg(t('profile.transferPinReset'));
       } else if (err instanceof ApiFailure && (err.code === 'forbidden_role' || err.code === 'not_found')) {
         setErrMsg(t('profile.transferDecided'));
         await refreshAfterWrite(qc, { only: [ownerTransferGet.name, noticesMine.name] });
