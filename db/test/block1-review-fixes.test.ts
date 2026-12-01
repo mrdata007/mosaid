@@ -433,7 +433,8 @@ describe('fix 5: finished goods never go to the damaged location', () => {
       )[0]!;
     expect(await state()).toEqual({ status: 'open', out: null });
     expect(await countMoves(s)).toBe(0);
-    await call(s.as('office'), 'SELECT app.close_production_run($1, NULL, $2)', [run, s.cat.warehouse]);
+    // G11 (0931): nothing is recorded against this run, so the close needs a typed cost (else run_no_cost)
+    await call(s.as('office'), 'SELECT app.close_production_run($1, NULL, $2, NULL, 1000)', [run, s.cat.warehouse]);
     expect((await state()).status).toBe('closed');
     const out = await t.asAdmin((q) =>
       q<{ loc: string; item: string }>(

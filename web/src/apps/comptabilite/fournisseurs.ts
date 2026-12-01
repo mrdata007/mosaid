@@ -361,7 +361,20 @@ export function billBanner(r: Bill): { tone: 'info' | 'success' | 'warning' | 'd
 const a = (id: string, extra: Partial<FormAction<Bill>> = {}): FormAction<Bill> => ({ id, labelKey: b(`actions.${id}`), ...extra });
 const MANAGE = ['purchases.manage'] as const;
 
-export const requestCheckAction = a('requestCheck', { needs: MANAGE, doneKey: b('checkRequested'), reloadOnDecided: true, run: (c, r) => c.callOp(billsRequestCheck, { billId: r.id }) });
+// G10: no invoice date (or a future one) is refused here with the posting rule (0935 invalid_date), said in words
+export const requestCheckAction = a('requestCheck', {
+  needs: MANAGE,
+  doneKey: b('checkRequested'),
+  reloadOnDecided: true,
+  errorKeys: { invalid_date: b('errors.invoiceDate') },
+  run: (c, r) => c.callOp(billsRequestCheck, { billId: r.id }),
+});
+
+/** G10: the line under "Date de facturation" of an open bill without one (verification and confirmation need it). */
+export function invoiceDateHint(d: Pick<BillDraft, 'invoiceDate'>, r: Pick<Bill, 'status'> | null): string | null {
+  if (r === null || (r.status !== 'proposed' && r.status !== 'needs_check') || d.invoiceDate) return null;
+  return i18n.t('bills.fields.invoiceDateNeeded', { ns: 'compta' });
+}
 
 /** Confirmer (bills.confirm, purchases.post, PIN): stock in at the default location when the bill brings items. */
 export const confirmBillAction = a('confirm', {
@@ -374,6 +387,7 @@ export const confirmBillAction = a('confirm', {
     invalid_transition: b('errors.invalid_transition'),
     invalid_event: b('errors.invalid_event'),
     empty_document: b('errors.empty_document'),
+    invalid_date: b('errors.invoiceDate'),
     supplier_return_link_required: b('returnLinks.required'),
     supplier_return_link_invalid: b('returnLinks.invalid'),
     supplier_return_posting_unavailable: b('returnLinks.unavailable'),
@@ -517,7 +531,7 @@ function billForm(kind: 'invoice' | 'credit_note'): FormDef<Bill, BillDraft, Bil
       },
     ],
     right: [
-      field('invoiceDate', b('fields.invoiceDate'), 'date'),
+      { ...field('invoiceDate', b('fields.invoiceDate'), 'date'), useHint: invoiceDateHint },
       field('dueDate', b('fields.dueDate'), 'date'),
       field('total', b('fields.total'), 'money'),
       { ...field('vat', b('fields.vat'), 'money'), useHint: (_d, r) => r ? null : i18n.t('bills.fields.printedVat', { ns: 'compta' }) },

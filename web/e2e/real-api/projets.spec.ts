@@ -138,7 +138,7 @@ test('real API Projets: create -> board, drag (a failed drag goes back) -> accep
   await expect(table).toBeVisible();
   const sheet = (await op<Sheet>(owner, 'projects.sheet', { projectId })).data;
   expect(sheet.actual.timesheetLabourCentimes).toBe(Math.round((210 * 6000) / 60));
-  expect(flat(await table.getByRole('row', { name: /Main d'œuvre/ }).textContent())).toContain(flat(money(sheet.actual.labourCentimes)));
+  expect(flat(await table.getByRole('row', { name: /Main-d'œuvre/ }).textContent())).toContain(flat(money(sheet.actual.labourCentimes)));
   expect(flat(await table.getByRole('row', { name: /Coût total/ }).textContent())).toContain(flat(money(sheet.actual.totalCostCentimes)));
   expect(flat(await table.getByRole('row', { name: /Matières/ }).textContent())).toContain(flat(money(sheet.actual.materialsCentimes)));
   if (sheet.actual.grossMarginCentimes !== null) expect(flat(await owner.locator('[data-row="margin"]').textContent())).toContain(flat(money(sheet.actual.grossMarginCentimes)));
@@ -147,7 +147,7 @@ test('real API Projets: create -> board, drag (a failed drag goes back) -> accep
   await owner.getByRole('button', { name: 'Clôturer' }).click();
   const close = owner.getByRole('dialog', { name: 'Clôturer le projet' });
   await close.getByRole('button', { name: 'Clôturer' }).click();
-  await expect(close.getByText(/des heures attendent encore la validation/)).toBeVisible();
+  await expect(close.getByText(/des heures attendent encore d'être validées/)).toBeVisible();
   await close.getByRole('button', { name: 'Annuler' }).click();
   const draft = lines.data.rows.find((l) => l.note === 'Rangement')!;
   expect((await op(owner, 'timesheets.validate', { lineIds: [draft.id] })).status).toBe(200);

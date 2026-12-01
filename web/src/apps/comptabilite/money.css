@@ -42,3 +42,8 @@
   border: 1px solid var(--o-color-badge-warning, #f59e0b);
   border-radius: 6px;
 }
+
+/* G10: an open supplier bill without its invoice date (verification and confirmation need it), said in red. */
+.o-form-view[data-form^="compta.bills."] .o-field[data-field="invoiceDate"] .o-field__hint {
+  color: var(--o-color-danger);
+}

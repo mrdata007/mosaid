@@ -25,10 +25,10 @@ export const DEVIS_LIST = defineList({
   rowId: (r) => r.id,
   columns: [
     { id: 'number', labelKey: 'ventes:devis.columns.number', widget: 'text', value: listNumber, sort: 'number', strong: true, phoneWidth: 103, width: 110 }, // reference 73 fits S00974; DV-2026-0211 needs 110 (W10c, gaps)
-    { id: 'createdAt', labelKey: 'ventes:devis.columns.createdAt', widget: 'date', value: (r) => r.createdAt, optional: 'show', width: 136 },
+    { id: 'createdAt', labelKey: 'ventes:devis.columns.createdAt', widget: 'date', value: (r) => r.createdAt, optional: 'show', width: 136, narrowHide: true },
     { id: 'quoteDate', labelKey: 'ventes:devis.columns.quoteDate', widget: 'date', value: (r) => r.quoteDate, sort: 'date', optional: 'hide', width: 110 },
     { id: 'customer', labelKey: 'ventes:devis.columns.customer', widget: 'text', value: (r) => r.customerName, sort: 'customer', grow: true },
-    { id: 'activity', labelKey: 'ventes:devis.columns.activity', widget: 'activity', value: (r) => r.activityState, optional: 'show', width: 63 },
+    { id: 'activity', labelKey: 'ventes:devis.columns.activity', widget: 'activity', value: (r) => r.activityState, optional: 'show', width: 63, narrowHide: true },
     { id: 'ht', labelKey: 'ventes:devis.columns.ht', widget: 'money', value: (r) => r.htCentimes, optional: 'hide', groupSum: 'htCentimes', width: 122 },
     { id: 'vat', labelKey: 'ventes:devis.columns.vat', widget: 'money', value: (r) => r.vatCentimes, optional: 'hide', width: 122 },
     { id: 'total', labelKey: 'ventes:devis.columns.total', widget: 'money', value: (r) => r.ttcCentimes, sort: 'total', optional: 'show', groupSum: 'ttcCentimes', emphasis: true, phoneWidth: 90, info: (r) => r.status === 'accepted', width: 122 },
@@ -40,7 +40,8 @@ export const DEVIS_LIST = defineList({
       badge: (r) => DEVIS_STATUS[r.status] ?? { tone: 'neutral', s: 'draft', labelKey: 'ventes:devis.status.draft' },
       sort: 'status',
       optional: 'show',
-      width: 131, phoneWidth: 102,
+      // Ali 2026-11-30: 131 cut "Bon de commande" (the pill with its shape is about 140 wide): the whole label
+      width: 160, phoneWidth: 102,
     },
     { id: 'validUntil', labelKey: 'ventes:devis.columns.validUntil', widget: 'date', value: (r) => r.validUntil, optional: 'hide', width: 110 },
   ],

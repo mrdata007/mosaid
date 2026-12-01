@@ -128,7 +128,7 @@ test('first sign-in claims welcome and opens the company guide, later sign-ins n
   const card = page.getByRole('link', { name: /Premiers pas/ });
   await expect(card).toBeVisible();
   await card.click();
-  await expect(page.getByText('2 sur 5 étapes faites')).toBeVisible();
+  await expect(page.getByText('2 étapes terminées sur 5')).toBeVisible();
   const dataStep = page.getByRole('listitem').filter({ has: page.getByRole('heading', { name: 'Vos données' }) });
   const later = dataStep.getByRole('button', { name: 'Faire plus tard' });
   await later.click();
@@ -140,7 +140,7 @@ test('first sign-in claims welcome and opens the company guide, later sign-ins n
   const customer = await op(page, 'customers.create', { name: 'Client nouveau E2E' });
   expect(customer.ok()).toBe(true);
   await page.goto('/a/accueil/accueil');
-  await expect(card).toContainText('3 sur 5 étapes faites');
+  await expect(card).toContainText('3 étapes terminées sur 5');
   await card.click();
   const hide = page.getByRole('button', { name: 'Masquer', exact: true });
   await hide.click();
@@ -151,7 +151,7 @@ test('first sign-in claims welcome and opens the company guide, later sign-ins n
   await page.goto('/a/parametres/general?section=societe');
   await page.getByRole('link', { name: 'Ouvrir le guide' }).click();
   await expect(page).toHaveURL(/\/premiers-pas$/);
-  await expect(page.getByText('3 sur 5 étapes faites')).toBeVisible();
+  await expect(page.getByText('3 étapes terminées sur 5')).toBeVisible();
 
   const repeatRequests = watchWelcome(page);
   await signOut(page);
@@ -220,7 +220,7 @@ test('only the owner observing all five completed steps permanently dismisses th
   page.on('request', (request) => { if (new URL(request.url()).pathname === hidePath) hides.push(request.method()); });
   const card = page.getByRole('link', { name: /Premiers pas/ });
   await page.goto('/a/accueil/accueil');
-  await expect(card).toContainText('4 sur 5 étapes faites');
+  await expect(card).toContainText('4 étapes terminées sur 5');
 
   // The draft is saved while the owner is away from Accueil and the guide.
   await page.goto('/apps');
@@ -253,7 +253,7 @@ test('only the owner observing all five completed steps permanently dismisses th
   expect((await op(page, 'customers.update', { customerId, fields: { active: false } })).ok()).toBe(true);
   await page.goto('/a/parametres/general?section=societe');
   await page.getByRole('link', { name: 'Ouvrir le guide' }).click();
-  await expect(page.getByText('4 sur 5 étapes faites')).toBeVisible();
+  await expect(page.getByText('4 étapes terminées sur 5')).toBeVisible();
   const dataStep = page.getByRole('listitem').filter({ has: page.getByRole('heading', { name: 'Vos données' }) });
   await expect(dataStep.getByText('À faire', { exact: true })).toBeVisible();
   expect(await status()).toMatchObject({ data: { done: 4, hidden: true } });
@@ -267,9 +267,9 @@ test('a blocked owner can change guide flags and open offers while business writ
   await page.goto(`/a/ventes/devis/new#c=${fixture().lockedOwner}`);
   await createPin(page);
   await page.getByRole('dialog', { name: /Bienvenue/ }).getByRole('button', { name: 'Passer' }).click();
-  await expect(page.getByRole('heading', { name: 'Votre essai est terminé. Vos données sont gardées.' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Votre essai est terminé. Vos données sont conservées.' })).toBeVisible();
   await page.getByRole('link', { name: 'Premiers pas', exact: true }).click();
-  await expect(page.getByText('2 sur 5 étapes faites')).toBeVisible();
+  await expect(page.getByText('2 étapes terminées sur 5')).toBeVisible();
   await expect(page.getByRole('link', { name: 'Importer des clients' })).toHaveCount(0);
   const dataStep = page.getByRole('listitem').filter({ has: page.getByRole('heading', { name: 'Vos données' }) });
   await dataStep.getByRole('button', { name: 'Faire plus tard' }).click();

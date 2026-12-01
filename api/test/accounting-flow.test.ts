@@ -9,6 +9,7 @@ import type { DbPool } from '../src/db.js';
 import type { Session, SessionResolver } from '../src/executor.js';
 import { buildServer } from '../src/server.js';
 import { bearer, poolFor, testConfig } from './helpers.js';
+import { dbYearMonth } from '../../db/test/fixtures/db-day.js';
 
 let t: TestDb;
 let L: InvoicingCo;
@@ -147,9 +148,7 @@ describe('Comptabilité reads', () => {
   });
 
   it('vat.summary = app.vat_summary / vat_settled_summary of this month', async () => {
-    const now = new Date();
-    const y = now.getUTCFullYear();
-    const m = now.getUTCMonth() + 1;
+    const { y, m } = await dbYearMonth(t);
     const sql = await t.asUser(L.as('finance'), (q) => q<{ vat_centimes: string }>('SELECT * FROM app.vat_summary($1, $2)', [y, m]));
     const api = await data<{ lines: { vatCentimes: number }[]; settled: unknown[] }>('vat.summary', tok(L, 'finance'), { year: y, month: m });
     expect(api.lines.map((l) => l.vatCentimes).sort()).toEqual(sql.map((r) => Number(r.vat_centimes)).sort());

@@ -24,7 +24,7 @@ import { APPS, visibleApps, visibleMenu } from '../../registry';
 import { CHANTIERS } from '../app';
 import { cardSubtitle, chantierDraft, chantierFields, createInput, type Chantier } from '../chantiers';
 import { SiteEvent, siteCode, withSiteEvent } from '../events';
-import { chantiersServer, itemId, locId, lotId, receiptId, reqId, ROLE_CODES, siteId, unitId, type ChantiersOptions } from '../fixtures';
+import { chantiersServer, itemId, locId, lotId, OWNER_CODES, receiptId, reqId, ROLE_CODES, siteId, unitId, type ChantiersOptions } from '../fixtures';
 import { barPercent, canCancelDirect, directRows, formatBp, newRequestLine, officeLineErrors, parsePercent, requestButtons, requestErrors, requestLinesInput, transferQtyFor } from '../logic';
 import { requestSmartButtons, transferItemChange, transferLinesOf, transferPath, type SiteRequest } from '../requests';
 import { canSetProgress, withMember, withoutMember } from '../panels';
@@ -226,7 +226,7 @@ describe('chantiers kanban, list and create', () => {
     const { user, router, calls } = renderAt('/a/chantiers/chantiers?new=1');
     const dialog = await screen.findByRole('dialog', { name: 'Nouveau chantier' });
     await user.click(within(dialog).getByRole('button', { name: 'Créer le chantier' }));
-    expect(within(dialog).getByRole('alert')).toHaveTextContent('Choisissez un projet ou donnez un nom.');
+    expect(within(dialog).getByRole('alert')).toHaveTextContent('Choisissez un projet ou saisissez un nom.');
     await user.type(within(dialog).getByLabelText('Nom du chantier'), 'Villa Dar Bouazza');
     await user.type(within(dialog).getByLabelText('Ville'), 'Dar Bouazza');
     await user.click(within(dialog).getByLabelText('VRD'));
@@ -238,6 +238,32 @@ describe('chantiers kanban, list and create', () => {
     expect(sent.lots).not.toContain('VRD');
     expect(sent.clientEventId).toMatch(/^[0-9a-f-]{36}$/);
     await waitFor(() => expect(router.state.location.pathname).toMatch(/^\/a\/chantiers\/chantiers\/0{8}-0000-4000-8090-/));
+  });
+
+  // G10 (Ali's live test 2026-11-30): the name turned red with no message in view (the reason sat at the dialog's foot)
+  it('Nouveau with nothing chosen: the reason is under the red name field, tied to it', async () => {
+    const { user, calls } = renderAt('/a/chantiers/chantiers?new=1');
+    const dialog = await screen.findByRole('dialog', { name: 'Nouveau chantier' });
+    await user.click(within(dialog).getByRole('button', { name: 'Créer le chantier' }));
+    const name = within(dialog).getByLabelText('Nom du chantier');
+    expect(name).toHaveAttribute('aria-invalid', 'true');
+    expect(name).toHaveAccessibleDescription('Choisissez un projet ou saisissez un nom.');
+    expect(within(name.closest('.o-field') as HTMLElement).getByRole('alert')).toHaveTextContent('Choisissez un projet ou saisissez un nom.');
+    expect(within(dialog).getAllByRole('alert')).toHaveLength(1);
+    await user.type(name, 'V');
+    expect(within(dialog).queryByRole('alert')).toBeNull();
+    expect(calls(chantiersCreate.name)).toHaveLength(0);
+  });
+
+  it('Nouveau without projects.manage (no name field): the reason is under the project picker', async () => {
+    const { user, calls } = renderAt('/a/chantiers/chantiers?new=1', { server: { codes: OWNER_CODES.filter((c) => c !== 'projects.manage') } });
+    const dialog = await screen.findByRole('dialog', { name: 'Nouveau chantier' });
+    expect(within(dialog).queryByLabelText('Nom du chantier')).toBeNull();
+    await user.click(within(dialog).getByRole('button', { name: 'Créer le chantier' }));
+    const project = within(dialog).getByRole('combobox', { name: 'Projet' });
+    expect(project).toHaveAttribute('aria-invalid', 'true');
+    expect(project).toHaveAccessibleDescription('Choisissez un projet ou saisissez un nom.');
+    expect(calls(chantiersCreate.name)).toHaveLength(0);
   });
 });
 
@@ -355,7 +381,7 @@ describe('chantier form', () => {
     const dialog = await screen.findByRole('dialog', { name: /Utilisé/ });
     await user.type(within(dialog).getByLabelText('Quantité utilisée'), '999');
     await user.click(within(dialog).getByRole('button', { name: 'Utilisé' }));
-    expect(await within(dialog).findByText('Pas assez de stock pour cela.')).toBeInTheDocument();
+    expect(await within(dialog).findByText('Stock insuffisant.')).toBeInTheDocument();
   });
 
   it('direct mode: the received-and-used rows; the chief (no stock.post) gets no Utilisé button', async () => {
@@ -384,9 +410,9 @@ describe('Annuler la réception (direct mode)', () => {
     await user.click(within(direct).getByRole('button', { name: 'Annuler la réception Sable de rivière' }));
     const dialog = await screen.findByRole('dialog', { name: /Annuler la réception de Sable/ });
     await user.click(within(dialog).getByRole('button', { name: 'Annuler la réception' }));
-    expect(await within(dialog).findByText('Dites pourquoi.')).toBeInTheDocument();
+    expect(await within(dialog).findByText('Indiquez le motif.')).toBeInTheDocument();
     expect(calls(siteStockCancelDirectReceipt.name)).toHaveLength(0);
-    await user.type(within(dialog).getByLabelText("Raison de l'annulation"), ' Livré au mauvais chantier ');
+    await user.type(within(dialog).getByLabelText("Motif de l'annulation"), ' Livré au mauvais chantier ');
     await user.click(within(dialog).getByRole('button', { name: 'Annuler la réception' }));
     await waitFor(() => expect(calls(siteStockCancelDirectReceipt.name)).toHaveLength(1));
     const sent = calls(siteStockCancelDirectReceipt.name)[0]!.input as OpInput<typeof siteStockCancelDirectReceipt>;
@@ -400,9 +426,9 @@ describe('Annuler la réception (direct mode)', () => {
     const { user, direct } = await open();
     await user.click(within(direct).getByRole('button', { name: 'Annuler la réception Ciment CPJ45 50 kg' }));
     const dialog = await screen.findByRole('dialog', { name: /Annuler la réception de Ciment/ });
-    await user.type(within(dialog).getByLabelText("Raison de l'annulation"), 'erreur');
+    await user.type(within(dialog).getByLabelText("Motif de l'annulation"), 'erreur');
     await user.click(within(dialog).getByRole('button', { name: 'Annuler la réception' }));
-    expect(await within(dialog).findByText('Ce matériel a déjà été utilisé, compté ou transféré après la réception — annulation impossible.')).toBeInTheDocument();
+    expect(await within(dialog).findByText('Ce matériel a déjà été utilisé, compté ou transféré après la réception : annulation impossible.')).toBeInTheDocument();
   });
 
   it('no button without both rights (stock.correct and purchases.post)', async () => {
@@ -499,7 +525,7 @@ describe('material requests', () => {
     const { user, calls } = renderAt(`/a/chantiers/demandes/${reqId(1)}`);
     await screen.findByRole('heading', { name: 'DM-2026-0001' });
     await user.click(screen.getByRole('button', { name: 'Transférer' }));
-    const dialog = await screen.findByRole('dialog', { name: 'Transférer du dépôt au chantier' });
+    const dialog = await screen.findByRole('dialog', { name: "Transférer de l'entrepôt au chantier" });
     await user.click(within(dialog).getByRole('button', { name: 'Transférer' }));
     expect(within(dialog).getByRole('alert')).toBeInTheDocument();
     expect(calls(siteRequestsToTransfer.name)).toHaveLength(0);
@@ -522,7 +548,7 @@ describe('material requests', () => {
     const { user, calls } = renderAt(`/a/chantiers/demandes/${reqId(1)}`);
     await screen.findByRole('heading', { name: 'DM-2026-0001' });
     await user.click(screen.getByRole('button', { name: 'Transférer' }));
-    const dialog = await screen.findByRole('dialog', { name: 'Transférer du dépôt au chantier' });
+    const dialog = await screen.findByRole('dialog', { name: "Transférer de l'entrepôt au chantier" });
     // what the site asked stays in view; line 1 is asked in sacs = the cement's base unit: copied
     expect(await within(dialog).findByTestId('asked-1')).toHaveTextContent(/^20.*sac$/);
     expect(within(dialog).getByTestId('base-unit-1')).toHaveTextContent('sac');
@@ -551,7 +577,7 @@ describe('material requests', () => {
     const { user } = renderAt(`/a/chantiers/demandes/${reqId(1)}`);
     await screen.findByRole('heading', { name: 'DM-2026-0001' });
     await user.click(screen.getByRole('button', { name: 'Transférer' }));
-    const dialog = await screen.findByRole('dialog', { name: 'Transférer du dépôt au chantier' });
+    const dialog = await screen.findByRole('dialog', { name: "Transférer de l'entrepôt au chantier" });
     await user.selectOptions(await within(dialog).findByRole('combobox', { name: 'Article Treillis soudé' }), 'Fer à béton HA12');
     await user.type(within(dialog).getByRole('textbox', { name: 'Quantité (unité de base) Treillis soudé' }), '5');
     await user.click(within(dialog).getByRole('button', { name: 'Transférer' }));

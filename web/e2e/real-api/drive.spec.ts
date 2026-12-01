@@ -47,7 +47,7 @@ const fileGet = (page: Page, fileId: string) =>
     return { status: r.status, type: r.headers.get('content-type'), csp: r.headers.get('content-security-policy'), disposition: r.headers.get('content-disposition'), text: r.status === 200 ? await r.text() : '' };
   }, fileId);
 
-const inspector = (page: Page) => page.getByRole('complementary', { name: 'Info & étiquettes' });
+const inspector = (page: Page) => page.getByRole('complementary', { name: 'Infos et étiquettes' });
 const panel = (page: Page) => page.getByRole('navigation', { name: 'Espace de travail' });
 type Doc = { id: string; name: string; fileId: string; folderName: string | null; currentVersion: number };
 
@@ -58,7 +58,7 @@ test('real API Drive: upload -> move -> new version -> restore version -> downlo
   // 1. upload in Société through the page (file picker), the new document selected
   await owner.goto('/a/documents/documents');
   await panel(owner).getByRole('button', { name: /^Société/ }).click();
-  await owner.getByLabel('Charger', { exact: true }).setInputFiles(pdf('Registre e2e.pdf', 'version one'));
+  await owner.getByLabel('Ajouter un fichier', { exact: true }).setInputFiles(pdf('Registre e2e.pdf', 'version one'));
   await expect(inspector(owner).getByLabel('Nom du document')).toHaveValue('Registre e2e.pdf');
   const listed = await op<{ rows: Doc[] }>(owner, 'drive_documents.list', { search: { field: 'name', text: 'Registre e2e' } });
   expect(listed.data.rows).toHaveLength(1);
@@ -110,7 +110,7 @@ test('real API Drive: upload -> move -> new version -> restore version -> downlo
 
   // 7. a paper in RH (owner)
   await panel(owner).getByRole('button', { name: /^RH/ }).click();
-  await owner.getByLabel('Charger', { exact: true }).setInputFiles(pdf('Contrat e2e.pdf', 'rh paper'));
+  await owner.getByLabel('Ajouter un fichier', { exact: true }).setInputFiles(pdf('Contrat e2e.pdf', 'rh paper'));
   await expect(inspector(owner).getByLabel('Nom du document')).toHaveValue('Contrat e2e.pdf');
   const rh = (await op<{ rows: Doc[] }>(owner, 'drive_documents.list', { search: { field: 'name', text: 'Contrat e2e' } })).data.rows[0]!;
 

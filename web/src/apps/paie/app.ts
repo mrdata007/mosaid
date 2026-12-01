@@ -1,0 +1,18 @@
+// Paie (payroll C5, spec docs/superpowers/specs/2026-11-30-payroll-architecture.md §7): the month's pay runs, phone
+// width first. Only with payroll.view (owner and RH; me.permissions drops every payroll code while the company
+// switch is off, so the tile goes with it). One screen, its own lazy chunk: the month list, a run's three steps,
+// a person's card. Pay data is never sent to the assistant (assistant/page-context.ts).
+import type { AppDef } from '../registry';
+
+export const PAIE: AppDef = {
+  id: 'paie',
+  nameKey: 'paie:app',
+  icon: 'documents',
+  hue: 'violet',
+  needs: ['payroll.view'],
+  menu: [{ id: 'mois', labelKey: 'paie:menu.mois', action: 'mois' }],
+  loadScreens: () => import('./screens').then((x) => x.SCREENS),
+  actions: {
+    mois: { titleKey: 'paie:menu.mois', needs: ['payroll.view'], views: [] },
+  },
+};

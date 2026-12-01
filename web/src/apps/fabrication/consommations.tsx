@@ -4,11 +4,13 @@
 // database), Rejeter = usages.reject. Neither takes a clientEventId: the line's state stops a replay (a second
 // decision answers already_decided: the list is read again and says the line was already decided). A line whose
 // run was closed meanwhile comes back "À vérifier" (run_closed): the server's answer, shown as it is.
-// Names: items.list (code, name, base unit), units.list, locations.list, employees.faces; the run's reference from
-// runs.list (the newest 80 runs; an older run shows its link only, gaps F-00: usages.to_confirm + runNumber).
+// Names: the line itself (usages.to_confirm: run number, item code / name, base unit, place, 0102) and
+// employees.faces. G8 (ui-review 2026-11-30): the lines no longer wait for items.list (the whole catalogue, 13 000
+// products on a live company: the page stayed blank for seconds); items.list only says, in the Valider dialog,
+// whether the item keeps lots, and loads beside the lines.
 // W2-E (FAB-01): a lot-tracked item's line offers its lot (usages.lots, the run's lots first): automatic by default
 // (used: FEFO; returned: the lot the run took it from), required when the server asked for it (batch_required).
-import { itemsList, locationsList, runsList, unitsList, usagesConfirm, usagesReject, usagesToConfirm, type OpOutput } from '@erp/contract';
+import { itemsList, usagesConfirm, usagesReject, usagesToConfirm, type OpOutput } from '@erp/contract';
 import { useQueryClient } from '@tanstack/react-query';
 import { useId, useState } from 'react';
 import { Link } from 'react-router';
@@ -153,38 +155,16 @@ export function ConsommationsPage() {
   const a = useAction();
   const label = useLabel();
   const usages = useOp(usagesToConfirm, {});
-  const items = useOp(itemsList, {});
-  const units = useOp(unitsList, {});
-  const locations = useOp(locationsList, {});
-  const runs = useOp(runsList, { filters: [], groupBy: null, search: null, sort: { field: 'date', dir: 'desc' }, offset: 0, limit: 80, groupKey: null });
+  // only for "does this item keep lots" in the Valider dialog: never holds the lines back (G8)
+  const items = useOp(itemsList, {}, { enabled: (usages.data?.length ?? 0) > 0 });
   const nameOf = useEmployeeNames();
   const [deciding, setDeciding] = useState<{ usage: Usage; kind: 'confirm' | 'reject' } | null>(null);
-  const item = new Map((items.data ?? []).map((i) => [i.id, i]));
-  const unit = new Map((units.data ?? []).map((u) => [u.id, u.code]));
-  const place = new Map((locations.data ?? []).map((l) => [l.id, l.name]));
-  const run = new Map((runs.data?.rows ?? []).map((r) => [r.id, r]));
-  const itemText = (id: string) => {
-    const i = item.get(id);
-    return i ? `${i.code} ${i.name}` : '';
-  };
-  const unitText = (id: string) => {
-    const i = item.get(id);
-    return i ? (unit.get(i.baseUnitId) ?? '') : '';
-  };
+  const lots = new Set((items.data ?? []).filter((i) => i.tracksBatches).map((i) => i.id));
+  const itemText = (u: Usage) => `${u.itemCode} ${u.itemName}`;
 
   const body = () => {
-    if (usages.isPending || items.isPending) return <Loading rows={5} />;
-    const failed = usages.error ?? items.error;
-    if (failed)
-      return (
-        <ErrorState
-          error={failed}
-          onRetry={() => {
-            void usages.refetch();
-            void items.refetch();
-          }}
-        />
-      );
+    if (usages.isPending) return <Loading rows={5} />;
+    if (usages.error) return <ErrorState error={usages.error} onRetry={() => void usages.refetch()} />;
     const rows = usages.data ?? [];
     if (rows.length === 0) return <Empty help={label(k('empty'))} />;
     return (
@@ -206,18 +186,17 @@ export function ConsommationsPage() {
         </thead>
         <tbody>
           {rows.map((u) => {
-            const r = run.get(u.runId);
             return (
               <tr key={u.id} data-check={u.status === 'needs_check' || undefined}>
                 <td>{formatDateValue(u.createdAt.slice(0, 10))}</td>
                 <td>
-                  <Link to={`/a/fabrication/ordres/${encodeURIComponent(u.runId)}`}>{r ? runRef(r) : label(k('openRun'))}</Link>
+                  <Link to={`/a/fabrication/ordres/${encodeURIComponent(u.runId)}`}>{runRef({ number: u.runNumber, year: u.runYear })}</Link>
                 </td>
-                <td>{itemText(u.itemId)}</td>
+                <td>{itemText(u)}</td>
                 <td>{tf(`usage.direction.${u.direction}`)}</td>
                 <td data-num>{qtyInput(u.proposedQtyBase)}</td>
-                <td>{unitText(u.itemId)}</td>
-                <td>{place.get(u.locationId) ?? ''}</td>
+                <td>{u.unitCode}</td>
+                <td>{u.locationName}</td>
                 <td>{nameOf(u.employeeId)}</td>
                 <td>{tf(`usages.source.${u.source}`)}</td>
                 <td>
@@ -247,9 +226,9 @@ export function ConsommationsPage() {
       <ControlPanel start={<Breadcrumbs crumbs={a.crumbs} />} />
       <div className="o-content o-fab-content">{body()}</div>
       {deciding?.kind === 'confirm' && (
-        <ConfirmDialog usage={deciding.usage} item={itemText(deciding.usage.itemId)} unit={unitText(deciding.usage.itemId)} tracksLots={item.get(deciding.usage.itemId)?.tracksBatches === true} onClose={() => setDeciding(null)} />
+        <ConfirmDialog usage={deciding.usage} item={itemText(deciding.usage)} unit={deciding.usage.unitCode} tracksLots={lots.has(deciding.usage.itemId)} onClose={() => setDeciding(null)} />
       )}
-      {deciding?.kind === 'reject' && <RejectDialog usage={deciding.usage} item={itemText(deciding.usage.itemId)} onClose={() => setDeciding(null)} />}
+      {deciding?.kind === 'reject' && <RejectDialog usage={deciding.usage} item={itemText(deciding.usage)} onClose={() => setDeciding(null)} />}
     </div>
   );
 }

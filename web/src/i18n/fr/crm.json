@@ -8,14 +8,14 @@
   "app": "CRM",
   "menu": {
     "ventes-menu": "Ventes",
-    "pipeline": "Mon pipeline",
+    "pipeline": "Mes opportunités",
     "mes-activites": "Mes activités",
     "mes-devis": "Mes devis",
     "equipes": "Équipes",
     "clients": "Clients",
     "analyse-menu": "Analyse",
-    "prevision": "Prévision",
-    "analyse": "Pipeline",
+    "prevision": "Prévisions",
+    "analyse": "Opportunités",
     "configuration-menu": "Configuration",
     "parametres": "Paramètres",
     "etapes": "Étapes",
@@ -24,8 +24,8 @@
   },
   "state": {
     "open": "En cours",
-    "won": "Gagné",
-    "lost": "Perdu"
+    "won": "Gagnée",
+    "lost": "Perdue"
   },
   "source": {
     "walk_in": "Visite au magasin",
@@ -42,12 +42,12 @@
     "3": "Excellente"
   },
   "filters": {
-    "mine": "Mon pipeline",
-    "unassigned": "Non assigné",
+    "mine": "Mes opportunités",
+    "unassigned": "Sans vendeur",
     "open": "En cours",
-    "won": "Gagné",
-    "lost": "Perdu",
-    "archived": "Archivé",
+    "won": "Gagnée",
+    "lost": "Perdue",
+    "archived": "Archivée",
     "myActivities": "Mes activités",
     "overdue": "Activités en retard"
   },
@@ -73,7 +73,7 @@
     "city": "Ville",
     "salesperson": "Vendeur",
     "stage": "Étape",
-    "revenue": "Revenu attendu",
+    "revenue": "Montant estimé",
     "close": "Clôture prévue",
     "activity": "Activités",
     "nextActivity": "Prochaine activité",
@@ -84,7 +84,7 @@
   "fields": {
     "name": "Opportunité",
     "namePlaceholder": "par ex. Cuisine sur mesure",
-    "revenue": "Revenu attendu",
+    "revenue": "Montant estimé",
     "probability": "Probabilité",
     "customer": "Client",
     "contactName": "Contact",
@@ -112,9 +112,9 @@
   "actions": {
     "newQuote": "Nouveau devis",
     "createCustomer": "Créer le client",
-    "won": "Gagné",
-    "lost": "Perdu",
-    "reopen": "Restaurer",
+    "won": "Gagnée",
+    "lost": "Perdue",
+    "reopen": "Rouvrir",
     "archive": "Archiver",
     "unarchive": "Désarchiver"
   },
@@ -122,33 +122,34 @@
     "quotes": "Devis"
   },
   "ribbon": {
-    "won": "Gagné"
+    "won": "Gagnée"
   },
   "banner": {
-    "lost": "Perdu",
-    "lostReason": "Perdu : {{reason}}",
+    "lost": "Perdue",
+    "lostReason": "Perdue : {{reason}}",
     "archived": "Cette opportunité est archivée.",
-    "ordered": "Le devis est devenu une commande : marquer comme gagné ?",
-    "noCustomer": "Pour faire un devis, il faut d'abord un client : utilisez « Créer le client »."
+    "ordered": "Le devis a été transformé en commande : marquer l'opportunité comme gagnée ?",
+    "noCustomer": "Pour établir un devis, créez d'abord le client avec « Créer le client »."
   },
   "lost": {
-    "title": "Marquer comme perdu",
+    "title": "Marquer comme perdue",
     "reason": "Motif de la perte",
     "note": "Note",
     "notePlaceholder": "Pourquoi l'avons-nous perdue ?",
-    "submit": "Marquer comme perdu",
+    "submit": "Marquer comme perdue",
     "needReason": "Choisissez un motif de la perte.",
     "noReason": "Aucun motif actif : ajoutez-en un dans Configuration › Motifs de la perte."
   },
   "customer": {
     "title": "Créer le client",
-    "body": "Le client est créé dans Ventes et passe au contrôle, puis il est relié à cette opportunité.",
+    "body": "Le client est créé dans Ventes, soumis à vérification, puis relié à cette opportunité.",
     "name": "Nom du client",
     "phone": "Téléphone",
     "city": "Ville",
     "isCompany": "Société",
     "submit": "Créer et relier",
-    "noRight": "Créer un client demande le droit de modifier les contacts."
+    "noRight": "Pour créer un client, il faut le droit de modifier les contacts.",
+    "linked": "Client créé et relié à l'opportunité."
   },
   "quote": {
     "title": "Devis",
@@ -179,14 +180,14 @@
     "name": "Nom de l'étape",
     "folded": "Repliée",
     "isWon": "Étape gagnée",
-    "isWonHelp": "Une carte déposée ici est gagnée ; sortie d'ici, elle repart en cours.",
+    "isWonHelp": "Une opportunité déposée ici est marquée gagnée ; si elle en sort, elle repasse en cours.",
     "edit": "Modifier l'étape",
     "new": "Nouvelle étape",
     "up": "Monter {{name}}",
     "down": "Descendre {{name}}",
     "yes": "Oui",
     "emptyTitle": "Aucune étape",
-    "emptyHelp": "Ajoutez les étapes de votre pipeline.",
+    "emptyHelp": "Ajoutez les étapes de votre suivi commercial.",
     "upGlyph": "↑",
     "downGlyph": "↓"
   },
@@ -226,15 +227,21 @@
   "done": "Fait",
   "redirect": "Ouverture dans Ventes…",
   "errors": {
-    "network": "Le serveur ne répond pas. Réessayez : rien n'est envoyé deux fois.",
-    "forbidden": "Vous n'avez pas le droit de faire cela.",
-    "not_found": "Cette opportunité n'existe plus ou ne vous est pas visible.",
+    "network": "Le serveur ne répond pas. Réessayez : rien ne sera enregistré deux fois.",
+    "forbidden": "Vous n'avez pas l'autorisation pour cette action.",
+    "not_found": "Cette opportunité n'existe plus ou vous n'y avez pas accès.",
     "invalid_transition": "Impossible dans cet état : une opportunité perdue doit d'abord être restaurée.",
     "already_decided": "Cette opportunité a déjà été marquée gagnée ou perdue.",
-    "customer_required": "Il faut un client pour faire un devis : créez-le d'abord.",
+    "customer_required": "Un devis nécessite un client : créez-le d'abord.",
     "code_taken": "Ce nom existe déjà.",
-    "invalid_event": "Cet envoi a déjà été reçu avec un autre contenu : rechargez la page et vérifiez.",
-    "invalid_input": "Une valeur n'est pas acceptée.",
+    "invalid_event": "Cette action a déjà été envoyée avec d'autres valeurs : rechargez la page et vérifiez.",
+    "invalid_input": "Une valeur n'est pas valide.",
     "other": "Une erreur est survenue. Réessayez."
+  },
+  "fieldErrors": {
+    "email": "Adresse e-mail invalide (ex. nom@societe.ma).",
+    "phone": "Téléphone invalide : des chiffres, espaces et un + au début, 8 à 15 chiffres (ex. 06 12 34 56 78).",
+    "other": "Valeur refusée : corrigez ce champ.",
+    "summary": "Corrigez le champ signalé : {{fields}}."
   }
 }

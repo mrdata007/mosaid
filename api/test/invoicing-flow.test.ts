@@ -14,6 +14,7 @@ import type { DbPool } from '../src/db.js';
 import type { Session, SessionResolver } from '../src/executor.js';
 import { buildServer } from '../src/server.js';
 import { bearer, poolFor, testConfig } from './helpers.js';
+import { dbToday } from '../../db/test/fixtures/db-day.js';
 
 let t: TestDb;
 let A: InvoicingCo; // not live
@@ -263,7 +264,7 @@ describe('aggregates equal the SQL totals', () => {
   });
 
   it('quotes.calendar: the quotes of the period = SQL; more than 92 days or reversed -> 400', async () => {
-    const today = new Date().toISOString().slice(0, 10);
+    const today = await dbToday(t);
     const cal = await data<{ rows: { id: string }[]; truncated: boolean }>('quotes.calendar', tok(A, 'ventes'), { dateFrom: today, dateTo: today });
     const sql = await t.asAdmin((q) =>
       q<{ n: number }>(`SELECT count(*)::int AS n FROM quotes WHERE company_id = $1 AND coalesce(quote_date, created_at::date) = $2::date`, [A.co.companyId, today]),

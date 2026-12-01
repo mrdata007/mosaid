@@ -55,6 +55,8 @@ export const PayrollSettingsRow = z.strictObject({
   cimrEmployerBp: Bp.nullable(),
   workAccidentBp: Bp.nullable(),
   salaryBankAccountId: Id.nullable(),
+  /** How an hourly worker's normal hours become CNSS declared days (× 26 / 191); null = the default 'nearest'. */
+  cnssHoursRounding: z.enum(['nearest', 'up']).nullable(),
   updatedAt: z.string(),
 });
 
@@ -79,6 +81,8 @@ export const payrollSettingsSet = defineOp({
     cimrEmployerBp: Bp.nullable(),
     workAccidentBp: Bp.nullable(),
     salaryBankAccountId: Id.nullable(),
+    /** Absent or null = the default 'nearest'. */
+    cnssHoursRounding: z.enum(['nearest', 'up']).nullable().optional(),
   }),
   output: IdAnswer,
 });
@@ -92,6 +96,9 @@ export const PayRubric = z.strictObject({
   inCnssBase: z.boolean(),
   inIrBase: z.boolean(),
   inSeniorityBase: z.boolean(),
+  /** "Inclus base HS" (Code du travail art. 202): the amount raises the overtime hourly rate. The API always sends it;
+   *  optional only so screens and fixtures written before it keep parsing. */
+  inOvertimeBase: z.boolean().optional(),
   ledgerKey: z.string().nullable(),
   system: z.boolean(),
   active: z.boolean(),
@@ -210,6 +217,8 @@ export const PayRunTyped = z.strictObject({
   absenceDays: HalfDays.optional(),
   paidLeaveDays: HalfDays.optional(),
   paidHolidayDays: HalfDays.optional(),
+  /** Public holidays worked: their +100 % (money only; the day itself is in the time worked). */
+  workedHolidayDays: HalfDays.optional(),
   /** Manual: minutes by bucket. Pointage: minutes moved out of the roll-call total (which is all 'day').
    *  Timesheets (hourly): minutes of the validated total paid as overtime. */
   overtimeMinutes: z.strictObject({ day: Minutes.optional(), night: Minutes.optional(), restDay: Minutes.optional(), restNight: Minutes.optional() }).optional(),
@@ -286,6 +295,15 @@ export const PayRun = z.strictObject({
   legal: z.array(z.strictObject({ code: z.string(), validFrom: z.string(), validTo: z.string().nullable(), sourceUrl: z.string(), sourceDate: z.string() })),
   warnings: z.array(PayRunWarning),
   people: z.array(PayRunPerson),
+  /** C6: given at posting (PAIE-YYYY-NNNN); null before. Optional for answers from servers before C6. */
+  number: z.string().nullable().optional(),
+  postedBy: Id.nullable().optional(),
+  postedAt: z.string().nullable().optional(),
+  /** The run's OD entry; null while the ledger is off (the activation writes it later). */
+  ledgerEntryId: Id.nullable().optional(),
+  reversedBy: Id.nullable().optional(),
+  reversedAt: z.string().nullable().optional(),
+  reverseReason: z.string().nullable().optional(),
 });
 
 export const PayRunRow = z.strictObject({
@@ -350,3 +368,72 @@ export const payrollRunCancel = defineOp({
 
 export const PAY_RUN_OPS = [payrollRunsList, payrollRunGet, payrollRunOpen, payrollRunFill, payrollRunCompute, payrollRunCheck,
   payrollRunCancel] as const;
+
+// ---- C6 posting (0959-0961) ----------------------------------------------------------------------
+// Post a checked run (payroll.post, PIN): payslips numbered from the stored preview, one OD entry. Reverse a posted
+// run (owner only, PIN, a reason): payslips annule (numbers kept), the mirror entry, the month free again. These are
+// the only two payroll ops with the PIN besides payroll.rib_set.
+
+export const payrollRunPost = defineOp({
+  name: 'payroll.run_post',
+  stepUp: true,
+  input: z.strictObject({ clientEventId: Id, runId: Id }),
+  output: IdAnswer,
+});
+
+export const payrollRunReverse = defineOp({
+  name: 'payroll.run_reverse',
+  stepUp: true,
+  input: z.strictObject({ clientEventId: Id, runId: Id, reason: z.string().trim().min(1).max(300) }),
+  output: IdAnswer,
+});
+
+export const PayslipLine = z.strictObject({
+  position: z.number().int(),
+  rubric: z.string(),
+  kind: PayRubricKind,
+  /** Copied from the company's rubric at posting. */
+  labelFr: z.string(),
+  labelAr: z.string(),
+  quantity: z.number().nullable(),
+  unit: z.string().nullable(),
+  baseCentimes: z.number().int().nullable(),
+  rateBp: z.number().nullable(),
+  gainCentimes: z.number().int(),
+  deductionCentimes: z.number().int(),
+  employerCentimes: z.number().int(),
+});
+
+export const Payslip = z.strictObject({
+  id: Id,
+  employeeId: Id,
+  displayName: z.string(),
+  year: z.number().int(),
+  month: z.number().int(),
+  /** BP-YYYY-NNNN, gap-free per company and year. */
+  number: z.string(),
+  status: z.enum(['valide', 'annule']),
+  cancelledAt: z.string().nullable(),
+  payBasis: PayrollPayBasis,
+  payMethod: PayMethod.nullable(),
+  dependents: z.number().int(),
+  daysDeclared: z.number().int(),
+  grossCentimes: z.number().int(),
+  netTaxableCentimes: z.number().int(),
+  irCentimes: z.number().int(),
+  netCentimes: z.number().int(),
+  netToPayCentimes: z.number().int(),
+  employerTotalCentimes: z.number().int(),
+  /** Every engine total as stored (integer centimes, except the three annual IR amounts, which are exact). */
+  totals: z.record(z.string(), z.number()),
+  fileId: Id.nullable(),
+  lines: z.array(PayslipLine),
+});
+
+export const payrollPayslipsList = defineOp({
+  name: 'payroll.payslips_list',
+  input: z.strictObject({ runId: Id }),
+  output: z.array(Payslip),
+});
+
+export const PAYSLIP_OPS = [payrollRunPost, payrollRunReverse, payrollPayslipsList] as const;

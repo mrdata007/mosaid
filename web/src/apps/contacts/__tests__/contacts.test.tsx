@@ -1,7 +1,8 @@
 // W12 Contacts: one Odoo-look app over the two partner kinds (customers.* and suppliers.*), the same screens as
 // Ventes / Comptabilité (no copy), Fournisseurs only with purchases.view, the Configuration lists replica-only.
 import { mePermissions } from '@erp/contract';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { describe, expect, it } from 'vitest';
 import { createQueryClient } from '../../../api/query';
@@ -17,6 +18,7 @@ import { chatterServer } from '../../chatter-fixtures';
 import { comptaServer } from '../../comptabilite/fixtures';
 import { companyServer } from '../../fixtures';
 import { APPS, visibleApps, visibleMenu } from '../../registry';
+import { demoCustomers } from '../../ventes/clients.fixtures';
 import { salesServer } from '../../ventes/fixtures';
 import { CONTACTS } from '../app';
 import { SCREENS } from '../screens';
@@ -29,7 +31,8 @@ const VIEWS: ViewRenderers = {
 };
 
 function renderAt(path: string, permissions: string[]) {
-  const transport = fixtureTransport([fixture(mePermissions, permissions), ...companyServer(), ...salesServer().entries, ...comptaServer().entries, ...chatterServer().entries], {
+  const sales = salesServer();
+  const transport = fixtureTransport([fixture(mePermissions, permissions), ...companyServer(), ...sales.entries, ...comptaServer().entries, ...chatterServer().entries], {
     'GET /v1/web/session': { status: 200, body: { state: 'signed_in', displayName: 'Samir Démo' } },
   });
   render(
@@ -39,7 +42,7 @@ function renderAt(path: string, permissions: string[]) {
       </ShellConfigProvider>
     </SessionGate>,
   );
-  return { calls: (name: string) => transport.calls.filter((c) => c.name === name) };
+  return { sales, user: userEvent.setup(), calls: (name: string) => transport.calls.filter((c) => c.name === name) };
 }
 
 describe('Contacts app', () => {
@@ -52,7 +55,14 @@ describe('Contacts app', () => {
 
   it('the same customer screens as Ventes (one definition, no copy)', () => {
     expect(SCREENS.contacts!.list).toBe(VENTES_SCREENS.clients!.list);
-    expect(SCREENS.contacts!.form).toBe(VENTES_SCREENS.clients!.form);
+    // G10: the Ventes form itself (same key, record, save, fields), with the field messages of contacts/form.ts around it
+    const form = SCREENS.contacts!.form!;
+    const ventes = VENTES_SCREENS.clients!.form!;
+    expect(form.key).toBe(ventes.key);
+    expect(form.useRecord).toBe(ventes.useRecord);
+    expect(form.save).toBe(ventes.save);
+    expect(form.left.map((f) => f.id)).toEqual(ventes.left.map((f) => f.id));
+    expect(form.right.map((f) => f.id)).toEqual(ventes.right.map((f) => f.id));
     expect(SCREENS.etiquettes!.list!.source).toEqual({ kind: 'none' });
   });
 
@@ -72,5 +82,39 @@ describe('Contacts app', () => {
     const { calls } = renderAt('/a/contacts/pays', ['partners.view']);
     expect(await screen.findByText('Cet écran arrive bientôt.')).toBeInTheDocument();
     expect(calls('web.no_data')).toHaveLength(0);
+  });
+});
+
+// G10 (Ali's live test 2026-11-30): the phone took "abc"; a wrong ICE showed two errors.
+describe('Contacts form: field messages', () => {
+  const EDIT = ['partners.view', 'partners.edit', 'sales.view'];
+  const FIRST = demoCustomers()[0]!;
+  const fieldOf = (input: HTMLElement) => input.closest('.o-field') as HTMLElement;
+
+  it('the phone refuses "abc" under the field and sends nothing; a real number is then saved', async () => {
+    const { user, sales, calls } = renderAt(`/a/contacts/contacts/${FIRST.id}`, EDIT);
+    const phone = await screen.findByRole('textbox', { name: 'Téléphone' }, { timeout: 15000 });
+    await user.clear(phone);
+    await user.type(phone, 'abc');
+    expect(within(fieldOf(phone)).getByText(/Téléphone invalide/)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
+    expect(calls('customers.update')).toHaveLength(0);
+    expect(screen.queryByText('Nombre invalide')).toBeNull();
+    await user.clear(phone);
+    await user.type(phone, '06 12 34 56 78');
+    expect(within(fieldOf(phone)).queryByText(/Téléphone invalide/)).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
+    await waitFor(() => expect(sales.customers.updates).toEqual([{ customerId: FIRST.id, fields: { phone: '06 12 34 56 78' } }]));
+  });
+
+  it('a wrong ICE says one clear thing under the field (no second "Nombre invalide") and is not sent', async () => {
+    const { user, calls } = renderAt(`/a/contacts/contacts/${FIRST.id}`, EDIT);
+    const ice = await screen.findByRole('textbox', { name: 'ICE' }, { timeout: 15000 });
+    await user.clear(ice);
+    await user.type(ice, '123');
+    await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
+    expect(within(fieldOf(ice)).getByText("L'ICE doit avoir 15 chiffres.")).toBeInTheDocument();
+    expect(screen.queryByText('Nombre invalide')).toBeNull();
+    expect(calls('customers.update')).toHaveLength(0);
   });
 });

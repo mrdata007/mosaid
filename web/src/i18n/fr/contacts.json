@@ -9,22 +9,26 @@
     "secteurs": "Secteurs d'activité",
     "h-localisation": "Localisation",
     "pays": "Pays",
-    "etats": "États fédéraux",
-    "groupes-pays": "Groupe de pays",
+    "etats": "États / Régions",
+    "groupes-pays": "Groupes de pays",
     "h-comptes": "Comptes bancaires",
     "banques": "Banques",
     "comptes-bancaires": "Comptes bancaires"
   },
   "config": {
     "archived": "Archivé",
-    "handle": "Séquence",
-    "etiquettes": { "name": "Nom d'affichage", "color": "Couleur" },
+    "handle": "Ordre",
+    "etiquettes": { "name": "Nom", "color": "Couleur" },
     "civilites": { "title": "Titre", "short": "Abréviation" },
     "secteurs": { "name": "Nom", "fullName": "Nom complet" },
     "pays": { "name": "Nom du pays", "code": "Code du pays" },
     "etats": { "name": "Nom de l'État", "code": "Code de l'État", "country": "Pays" },
     "groupesPays": { "name": "Nom" },
-    "banques": { "name": "Nom", "bic": "Code d'identification bancaire", "country": "Pays" },
-    "comptes": { "number": "Numéro de compte", "bank": "Banque", "holder": "Titulaire de compte", "send": "Envoyer de l'argent" }
+    "banques": { "name": "Nom", "bic": "Code BIC (SWIFT)", "country": "Pays" },
+    "comptes": { "number": "Numéro de compte", "bank": "Banque", "holder": "Titulaire du compte", "send": "Envoyer de l'argent" }
+  },
+  "fieldErrors": {
+    "phone": "Téléphone invalide : des chiffres, espaces et un + au début, 8 à 15 chiffres (ex. 06 12 34 56 78 ou +212 6 12 34 56 78).",
+    "invalidInput": "Une valeur n'est pas acceptée : vérifiez les champs signalés."
   }
 }

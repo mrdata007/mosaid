@@ -4,7 +4,7 @@
 // drop put back with its sentence, quick create), the list and its filters, a rep who sees only his own cards, the
 // form (Perdu needs a reason, Restaurer, Gagné, Nouveau devis with and without a customer, the server's
 // customer_required said in plain words, the ordered-quote hint) and the configuration pages.
-import { mePermissions, opportunitiesCreate, opportunitiesCreateQuote, opportunitiesList, opportunitiesSetStage, type OpInput } from '@erp/contract';
+import { mePermissions, opportunitiesCreate, opportunitiesCreateQuote, opportunitiesList, opportunitiesSetStage, opportunitiesUpdate, type OpInput } from '@erp/contract';
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ReactNode } from 'react';
@@ -28,6 +28,7 @@ import { demoQuote, salesServer } from '../../ventes/fixtures';
 import { CRM } from '../app';
 import { CrmEvent } from '../events';
 import { CRM_ROLE_CODES, crmServer, crmStageId, oppId, type CrmOptions } from '../fixtures';
+import { refusedFields, RefusedValues } from '../field-errors';
 import { activityBar, bpText, columnInput, monthLabel, oppButtons, parseBp } from '../logic';
 
 // The drag itself (pointer / keyboard through @dnd-kit) is checked in Playwright (e2e/crm.spec.ts); here the board's
@@ -155,6 +156,20 @@ describe('pure helpers', () => {
     expect(e.current).toBe('id-2');
   });
 
+  it('G10: the refused fields come from the op\'s own schema; a refused value is kept until it changes', () => {
+    const id = '00000000-0000-4000-8000-000000000001';
+    expect(refusedFields(opportunitiesUpdate.input, { opportunityId: id, fields: { email: 'pas-un-email', city: 'Fès' } }, ['fields'])).toEqual(['email']);
+    expect(refusedFields(opportunitiesUpdate.input, { opportunityId: id, fields: { email: 'a@b.ma' } }, ['fields'])).toEqual([]);
+    expect(refusedFields(opportunitiesCreate.input, { clientEventId: id, stageId: null, name: 'X', contactName: 'x'.repeat(121) })).toEqual(['contactName']);
+    const store = new RefusedValues();
+    store.set('r1', { email: ' pas-un-email ' });
+    expect(store.isRefused('r1', 'email', 'pas-un-email')).toBe(true);
+    expect(store.isRefused('r1', 'email', 'pas-un-email.ma')).toBe(false);
+    expect(store.isRefused('r2', 'email', 'pas-un-email')).toBe(false);
+    store.clear('r1');
+    expect(store.isRefused('r1', 'email', 'pas-un-email')).toBe(false);
+  });
+
   it('the stand-in server keeps the database rules', () => {
     const s = crmServer();
     const call = (name: string, input: unknown) => s.entries.find((e) => e.op.name === name)!.answer(input);
@@ -182,11 +197,11 @@ describe('CR-01 pipeline board', () => {
     const nouveau = await region('Nouveau');
     expect(await within(nouveau).findByRole('link', { name: 'Cuisine sur mesure' })).toBeInTheDocument();
     expect(nouveau.textContent).toContain(money(4_500_000));
-    // Nadia's card is not in "Mon pipeline" (the default filter)
+    // Nadia's card is not in "Mes opportunités" (the default filter)
     expect(screen.queryByText('Dressing chambre')).toBeNull();
     const gagne = await region('Gagné');
     expect(await within(gagne).findByRole('link', { name: 'Bibliothèque salon' })).toBeInTheDocument();
-    expect(within(within(gagne).getByRole('article', { name: 'Bibliothèque salon' })).getByText('Gagné')).toBeInTheDocument();
+    expect(within(within(gagne).getByRole('article', { name: 'Bibliothèque salon' })).getByText('Gagnée')).toBeInTheDocument();
     expect(screen.queryByText('Comptoir magasin')).toBeNull();
     // the activity bar of "Nouveau": one overdue card
     expect(within(nouveau).getByRole('img', { name: /1 en retard, 0 aujourd'hui, 0 prévues/ })).toBeInTheDocument();
@@ -253,7 +268,7 @@ describe('CR-01 pipeline board', () => {
     const form = screen.getByRole('form', { name: 'Créer une opportunité' });
     await user.type(within(form).getByLabelText('Opportunité'), 'Salle de bain');
     await user.type(within(form).getByLabelText('Société'), 'Hôtel Démo');
-    await user.type(within(form).getByLabelText('Revenu attendu'), '12000');
+    await user.type(within(form).getByLabelText('Montant estimé'), '12000');
     await user.click(within(form).getByRole('button', { name: 'Ajouter' }));
     expect(await within(nouveau).findByRole('link', { name: 'Salle de bain' })).toBeInTheDocument();
     const sent = calls(opportunitiesCreate.name)[0]!.input as OpInput<typeof opportunitiesCreate>;
@@ -308,29 +323,29 @@ describe('CR-02 list and filters, CR-04 Mes activités', () => {
 describe('CR-10 form', () => {
   it('Perdu asks for a reason first, then marks lost; Restaurer opens it again', async () => {
     const { user, calls } = renderAt(`/a/crm/pipeline/${oppId(1)}`);
-    await user.click(await screen.findByRole('button', { name: 'Perdu' }));
-    const dialog = screen.getByRole('dialog', { name: 'Marquer comme perdu' });
+    await user.click(await screen.findByRole('button', { name: 'Perdue' }));
+    const dialog = screen.getByRole('dialog', { name: 'Marquer comme perdue' });
     // the inactive reason is not offered
     expect(within(dialog).queryByRole('option', { name: 'Délai trop long' })).toBeNull();
-    await user.click(within(dialog).getByRole('button', { name: 'Marquer comme perdu' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Marquer comme perdue' }));
     expect(within(dialog).getByText('Choisissez un motif de la perte.')).toBeInTheDocument();
     expect(calls('opportunities.mark_lost')).toHaveLength(0);
     await user.selectOptions(within(dialog).getByLabelText('Motif de la perte'), 'Trop cher');
     await user.type(within(dialog).getByLabelText('Note'), 'Devis concurrent');
-    await user.click(within(dialog).getByRole('button', { name: 'Marquer comme perdu' }));
-    expect(await screen.findByText('Perdu : Trop cher')).toBeInTheDocument();
+    await user.click(within(dialog).getByRole('button', { name: 'Marquer comme perdue' }));
+    expect(await screen.findByText('Perdue : Trop cher')).toBeInTheDocument();
     expect(calls('opportunities.mark_lost')[0]!.input).toMatchObject({ opportunityId: oppId(1), note: 'Devis concurrent' });
-    await user.click(screen.getByRole('button', { name: 'Restaurer' }));
-    expect(await action('Gagné')).toBeInTheDocument();
-    expect(screen.queryByText('Perdu : Trop cher')).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Rouvrir' }));
+    expect(await action('Gagnée')).toBeInTheDocument();
+    expect(screen.queryByText('Perdue : Trop cher')).toBeNull();
   });
 
   it('Gagné moves the card to the won stage and shows the ribbon; a stage click sends set_stage', async () => {
     const { user, calls } = renderAt(`/a/crm/pipeline/${oppId(3)}`);
     await user.click(await screen.findByRole('button', { name: 'Proposition' }));
     await waitFor(() => expect(calls(opportunitiesSetStage.name)[0]?.input).toEqual({ opportunityId: oppId(3), stageId: crmStageId(3), afterId: null }));
-    await user.click(await action('Gagné'));
-    await waitFor(() => expect(document.querySelector('.o-ribbon')?.textContent).toBe('Gagné'));
+    await user.click(await action('Gagnée'));
+    await waitFor(() => expect(document.querySelector('.o-ribbon')?.textContent).toBe('Gagnée'));
   });
 
   it('Nouveau devis with a customer: the draft quote of that customer opens in Ventes', async () => {
@@ -342,30 +357,72 @@ describe('CR-10 form', () => {
     expect((calls(opportunitiesCreateQuote.name)[0]!.input as { clientEventId: string }).clientEventId).toMatch(/^[0-9a-f-]{36}$/);
   });
 
-  it('without a customer: "Créer le client" creates it, links it, then opens the quote', async () => {
+  // G12 (Ali's live test 2026-11-30): it used to make a quote and open it (a blank quote in Ventes); now it stays on
+  // the card with the customer linked and says so; "Nouveau devis" is the next button.
+  it('without a customer: "Créer le client" creates it, links it, and stays on the card with a toast (no quote)', async () => {
     const { user, router, calls } = renderAt(`/a/crm/pipeline/${oppId(1)}`);
-    await action('Gagné');
+    await action('Gagnée');
     expect(noAction('Nouveau devis')).toBeNull();
     await user.click(screen.getByRole('button', { name: 'Créer le client' }));
     const dialog = screen.getByRole('dialog', { name: 'Créer le client' });
     expect(within(dialog).getByLabelText('Nom du client')).toHaveValue('Villa Démo Anfa');
     await user.click(within(dialog).getByRole('button', { name: 'Créer et relier' }));
-    await waitFor(() => expect(router.state.location.pathname).toMatch(/^\/a\/ventes\/devis\//));
+    expect(await screen.findByText("Client créé et relié à l'opportunité.")).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Créer le client' })).toBeNull());
+    expect(router.state.location.pathname).toBe(`/a/crm/pipeline/${oppId(1)}`);
     const made = calls('customers.create')[0]!.input as { name: string };
     expect(made.name).toBe('Villa Démo Anfa');
     expect((calls('opportunities.update')[0]!.input as { fields: { customerId: string } }).fields.customerId).toMatch(/^0{8}-/);
+    expect(calls(opportunitiesCreateQuote.name)).toHaveLength(0);
+    expect(await action('Nouveau devis')).toBeInTheDocument();
+  });
+
+  it('"Créer le client" refuses a phone that is not one, under the phone field, and sends nothing', async () => {
+    const { user, calls } = renderAt(`/a/crm/pipeline/${oppId(1)}`);
+    await action('Gagnée');
+    await user.click(screen.getByRole('button', { name: 'Créer le client' }));
+    const dialog = screen.getByRole('dialog', { name: 'Créer le client' });
+    const phone = within(dialog).getByLabelText('Téléphone');
+    await user.clear(phone);
+    await user.type(phone, 'abc');
+    await user.click(within(dialog).getByRole('button', { name: 'Créer et relier' }));
+    expect(within(phone.closest('.o-field') as HTMLElement).getByRole('alert')).toHaveTextContent('Téléphone invalide');
+    expect(phone).toHaveAttribute('aria-invalid', 'true');
+    expect(calls('customers.create')).toHaveLength(0);
+  });
+
+  // G10 (Ali's live test 2026-11-30): a wrong e-mail said only "Une erreur est survenue. Réessayez."
+  it('a wrong e-mail is said under the e-mail field (not the generic sentence); corrected, the line goes and it saves', async () => {
+    const { user, calls } = renderAt(`/a/crm/pipeline/${oppId(3)}`);
+    const email = await screen.findByRole('textbox', { name: 'E-mail' }, { timeout: 8000 });
+    // the field's row stays; its input is drawn again while the save runs (read only while busy)
+    const field = email.closest('.o-field') as HTMLElement;
+    await user.clear(email);
+    await user.type(email, 'karim-exemple.ma');
+    await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
+    expect(await within(field).findByText('Adresse e-mail invalide (ex. nom@societe.ma).')).toBeInTheDocument();
+    expect(screen.getByText('Corrigez le champ signalé : E-mail.')).toBeInTheDocument();
+    expect(screen.queryByText('Une erreur est survenue. Réessayez.')).toBeNull();
+    expect(calls('opportunities.update')).toHaveLength(0);
+    const again = within(field).getByRole('textbox', { name: 'E-mail' });
+    await user.clear(again);
+    await user.type(again, 'karim@exemple.ma');
+    expect(within(field).queryByText('Adresse e-mail invalide (ex. nom@societe.ma).')).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
+    await waitFor(() => expect(calls('opportunities.update')).toHaveLength(1));
+    expect((calls('opportunities.update')[0]!.input as { fields: { email: string } }).fields.email).toBe('karim@exemple.ma');
   });
 
   it('the server is the judge: customer_required is said in plain words', async () => {
     const codes = ['crm.view', 'crm.view_all', 'crm.manage', 'sales.view', 'sales.manage'];
     const { user } = renderAt(`/a/crm/pipeline/${oppId(1)}`, { codes });
     await user.click(await screen.findByRole('button', { name: 'Nouveau devis' }));
-    expect(await screen.findByText('Il faut un client pour faire un devis : créez-le d\'abord.')).toBeInTheDocument();
+    expect(await screen.findByText('Un devis nécessite un client : créez-le d\'abord.')).toBeInTheDocument();
   });
 
   it('an ordered quote on an open card: the hint, never a flip; the smart button counts the quotes', async () => {
     const { calls } = renderAt(`/a/crm/pipeline/${oppId(8)}`);
-    expect(await screen.findByText('Le devis est devenu une commande : marquer comme gagné ?')).toBeInTheDocument();
+    expect(await screen.findByText("Le devis a été transformé en commande : marquer l'opportunité comme gagnée ?")).toBeInTheDocument();
     expect(calls('opportunities.mark_won')).toHaveLength(0);
     expect(screen.getByRole('link', { name: /Devis/ })).toHaveAttribute('href', expect.stringContaining('/a/ventes/devis/'));
   });
@@ -373,15 +430,15 @@ describe('CR-10 form', () => {
   it('read only without crm.manage; a rep has no quote button', async () => {
     renderAt(`/a/crm/pipeline/${oppId(1)}`, { codes: CRM_ROLE_CODES.reader });
     await screen.findByRole('heading', { name: 'Cuisine sur mesure' });
-    expect(noAction('Gagné')).toBeNull();
-    expect(noAction('Perdu')).toBeNull();
+    expect(noAction('Gagnée')).toBeNull();
+    expect(noAction('Perdue')).toBeNull();
     // the stages are not buttons either
     expect(screen.queryByRole('button', { name: 'Proposition' })).toBeNull();
   });
 
   it('a rep: Gagné / Perdu but no Nouveau devis (no sales.manage)', async () => {
     renderAt(`/a/crm/pipeline/${oppId(1)}`, { codes: CRM_ROLE_CODES.rep });
-    expect(await action('Gagné')).toBeInTheDocument();
+    expect(await action('Gagnée')).toBeInTheDocument();
     expect(noAction('Nouveau devis')).toBeNull();
     expect(noAction('Créer le client')).toBeNull();
   });

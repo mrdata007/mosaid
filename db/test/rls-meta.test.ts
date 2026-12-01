@@ -156,6 +156,8 @@ describe('RLS meta', () => {
   for (const name of ['instrument_books', 'instrument_leaves', 'issued_instruments', 'issued_instrument_allocations']) {
     OWNER_POLICY.add(name);
   }
+  // Payroll C6 (0959): payslips and their lines, same rules.
+  for (const name of ['payslips', 'payslip_lines']) OWNER_POLICY.add(name);
   // sage-task-3
   OWNER_POLICY.add('bank_statements');
   OWNER_POLICY.add('bank_statement_lines');

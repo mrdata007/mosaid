@@ -272,6 +272,8 @@ export const PLAN_WRITE_OPS: readonly string[] = [
   'payroll.run_compute',
   'payroll.run_fill',
   'payroll.run_open',
+  'payroll.run_post',
+  'payroll.run_reverse',
   'payroll.settings_set',
   'people.create',
   'people.create_shop',

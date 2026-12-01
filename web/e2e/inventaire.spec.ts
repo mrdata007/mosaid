@@ -97,7 +97,7 @@ test.describe('I-10 / I-11 Réceptions', () => {
     await dialog.getByRole('textbox', { name: 'Motif' }).fill('Erreur de saisie');
     await dialog.getByRole('button', { name: 'Annuler le transfert' }).click();
     // 500 received, 480 left in the depot: the mirror would go below zero
-    await expect(dialog.getByRole('alert')).toHaveText('Pas assez de stock à cet emplacement pour cette quantité.');
+    await expect(dialog.getByRole('alert')).toHaveText('Stock insuffisant à cet emplacement pour cette quantité.');
     await dialog.getByRole('button', { name: 'Retour' }).click();
     await page.goto(`/a/inventaire/receptions/${invReceiptId(5)}`);
     await page.getByRole('button', { name: 'Actions', exact: true }).click();
@@ -146,7 +146,7 @@ test.describe('I-16 Interne, I-21 Rebut', () => {
     await page.getByRole('combobox', { name: 'Emplacement de destination' }).selectOption({ label: 'Camion 1' });
     await page.getByRole('textbox', { name: 'Quantité 1' }).fill('9999');
     await page.getByRole('button', { name: 'Enregistrer' }).click();
-    await expect(page.getByText('Pas assez de stock à cet emplacement pour cette quantité.')).toBeVisible();
+    await expect(page.getByText('Stock insuffisant à cet emplacement pour cette quantité.')).toBeVisible();
     await page.getByRole('textbox', { name: 'Quantité 1' }).fill('25');
     await page.getByRole('button', { name: 'Enregistrer' }).click();
     await expect(page).toHaveURL(/\/a\/inventaire\/interne\/[0-9a-f-]{36}$/);
@@ -171,7 +171,7 @@ test.describe('I-16 Interne, I-21 Rebut', () => {
     await page.getByRole('textbox', { name: 'Motif' }).fill('Lames fendues');
     await page.getByRole('button', { name: 'Enregistrer' }).click();
     // Plinthe chêne has 0 in the main depot: refused, nothing moved
-    await expect(page.getByText('Pas assez de stock à cet emplacement pour cette quantité.')).toBeVisible();
+    await expect(page.getByText('Stock insuffisant à cet emplacement pour cette quantité.')).toBeVisible();
     await page.getByRole('combobox', { name: 'Produit' }).fill('carreau');
     await page.getByRole('option', { name: 'Carreau 60x60 gris' }).click();
     await page.getByRole('button', { name: 'Enregistrer' }).click();

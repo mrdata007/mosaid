@@ -48,7 +48,7 @@ describe('first-day guide', () => {
     const steps = guideSteps();
     steps[0]!.state = 'done';
     renderGuide('/a/accueil/accueil', { entries: guideServer({ steps }) });
-    const workspace = await screen.findByText('1 sur 5 étapes faites');
+    const workspace = await screen.findByText('1 étapes terminées sur 5');
     expect(workspace.closest('.design-work-main')).toBeTruthy();
     expect(screen.getByRole('link', { name: /Premiers pas/ })).toHaveAttribute('href', '/premiers-pas');
   });
@@ -101,7 +101,7 @@ describe('first-day guide', () => {
     const heading = await screen.findByRole('heading', { name: 'Vos données' });
     const data = within(heading.closest('li')!);
     await user.click(data.getByRole('button', { name: 'Faire plus tard' }));
-    expect(await screen.findByText('Le changement n’a pas été enregistré.')).toBeInTheDocument();
+    expect(await screen.findByText('La modification n’a pas été enregistrée.')).toBeInTheDocument();
     expect(data.getByText('À faire')).toBeInTheDocument();
     expect(calls.filter(({ name }) => name === onboardingSetLater.name)).toEqual([
       { name: onboardingSetLater.name, input: { key: 'data', later: true }, headers: { [SESSION_PROOF_HEADER]: GUIDE_TEST_PROOF } },
@@ -113,7 +113,7 @@ describe('first-day guide', () => {
     const link = await screen.findByRole('link', { name: 'Premiers pas' });
     expect(calls.filter(({ name }) => name.startsWith('onboarding.')).map(({ name }) => name)).toEqual([onboardingStatus.name]);
     await user.click(link);
-    expect(await screen.findByText('5 sur 5 étapes faites')).toBeInTheDocument();
+    expect(await screen.findByText('5 étapes terminées sur 5')).toBeInTheDocument();
     expect(calls.filter(({ name }) => name === onboardingHide.name)).toHaveLength(1);
   });
 

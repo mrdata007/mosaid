@@ -1,5 +1,5 @@
 // Boîte de réception (WhatsApp inbox slice S1, upload path; Mosaid only, no Odoo reference) in the built app, every op
-// answered by the invented inbox server: the tile opens the list, "Téléverser" sends a page (POST /v1/files?kind=inbox)
+// answered by the invented inbox server: the tile opens the list, "Envoyer des documents" sends a page (POST /v1/files?kind=inbox)
 // then inbox.upload, the new item is on top, its form shows the page; an item read as a supplier invoice becomes a
 // draft bill with a chosen supplier ("Créer le brouillon" -> "Ouvrir la facture"). A sender sees no amount.
 import { expect, test, type Page } from '@playwright/test';
@@ -31,7 +31,7 @@ test('the tile opens the inbox; upload a page; the new item opens with its page'
   const rows = page.locator('.o-inbox__list tbody tr');
   await expect(rows).toHaveCount(10);
 
-  await page.getByRole('button', { name: 'Téléverser' }).click();
+  await page.getByRole('button', { name: 'Envoyer des documents' }).click();
   const dialog = page.getByRole('dialog');
   await dialog.getByLabel('Choisir les fichiers').setInputFiles({ name: 'facture.png', mimeType: 'image/png', buffer: PNG });
   await dialog.getByLabel('Note (facultative)').fill('Facture du gasoil');

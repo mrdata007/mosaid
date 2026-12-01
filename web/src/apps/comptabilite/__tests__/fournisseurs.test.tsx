@@ -183,6 +183,24 @@ describe('vendor bills screens', () => {
     expect(calls('bills.request_check')).toHaveLength(1);
   });
 
+  // G10 (Ali's live test 2026-11-30): a bill without its invoice date went to the Checker and was approved, then
+  // was blocked only at posting. Now the date field says it is needed and the request is refused in words.
+  it('no invoice date: the date field says it is needed; Demander la vérification is refused in words, no check', async () => {
+    const { user, calls } = renderAt(`/a/comptabilite/factures-fournisseurs/${FORM_BILLS.sansPiece}`);
+    const date = await screen.findByRole('textbox', { name: 'Date de facturation' });
+    const field = date.closest('.o-field') as HTMLElement;
+    expect(within(field).queryByText('Obligatoire pour demander la vérification et pour confirmer.')).toBeNull();
+    await user.clear(date);
+    await user.tab();
+    expect(within(field).getByText('Obligatoire pour demander la vérification et pour confirmer.')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Demander la vérification' }));
+    expect(await screen.findByText('La date de la facture manque (ou elle est dans le futur) : saisissez-la avant de demander la vérification ou de confirmer.')).toBeInTheDocument();
+    expect((calls('bills.update')[0]!.input as { header: { invoiceDate?: string | null } }).header.invoiceDate).toBeNull();
+    expect(calls('bills.request_check')).toHaveLength(1);
+    expect(screen.queryByText(/en attente du Vérificateur/)).toBeNull();
+    expect(screen.queryByText('Une erreur est survenue. Réessayez.')).toBeNull();
+  });
+
   it('the owner\'s own approval is shown; Confirmer then confirms (PIN op, one event id)', async () => {
     const { user, calls } = renderAt(`/a/comptabilite/factures-fournisseurs/${FORM_BILLS.selfApproved}`);
     expect(await screen.findByText('Auto-approuvé · sans pièce scannée (Samir Démo).')).toBeInTheDocument();
@@ -268,7 +286,7 @@ describe('vendor bills screens', () => {
     await user.selectOptions(within(form).getByLabelText('Mode de paiement'), 'cash');
     const till = await within(form).findByRole<HTMLOptionElement>('option', { name: 'Caisse atelier' });
     await user.click(within(form).getByText('Retenue de TVA ou justificatif espèces'));
-    await user.type(within(form).getByLabelText(/TTC éteint/), '2400');
+    await user.type(within(form).getByLabelText(/TTC réglé/), '2400');
     await user.click(within(form).getByRole('button', { name: 'Créer un paiement' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('Opération enregistrée. La vérification');
     unavailable = false;
@@ -302,13 +320,13 @@ describe('vendor bills screens', () => {
     await user.click(screen.getByRole('button', { name: 'Ajouter un produit' }));
     await user.type(screen.getByLabelText('Libellé 1'), 'Contreplaqué');
     await user.type(screen.getByLabelText('Hors taxes 1'), '1000');
-    await user.selectOptions(screen.getByLabelText('Taxes 1'), '2000');
+    await user.selectOptions(screen.getByLabelText('Taux de TVA 1'), '2000');
     expect(screen.getByLabelText('TVA 1')).toHaveValue('200,00');
 
     await user.click(screen.getByRole('button', { name: 'Ajouter un produit' }));
     await user.type(screen.getByLabelText('Libellé 2'), 'Transport');
     await user.type(screen.getByLabelText('Hors taxes 2'), '500');
-    await user.selectOptions(screen.getByLabelText('Taxes 2'), '1400');
+    await user.selectOptions(screen.getByLabelText('Taux de TVA 2'), '1400');
     expect(screen.getByLabelText('TVA 2')).toHaveValue('70,00');
 
     // Live footer summary shows HT 1 500,00 DH, TVA 270,00 DH, Total 1 770,00 DH
@@ -488,8 +506,8 @@ describe('Confirmer a bill that brings items: where the stock goes (N7)', () => 
     await user.click(await screen.findByRole('button', { name: 'Confirmer' }));
     const dialog = await screen.findByRole('dialog', { name: 'Confirmer la facture' });
     expect(within(dialog).queryByRole('combobox', { name: 'Emplacement de réception' })).toBeNull();
-    expect(within(dialog).queryByText(/Le stock n'entre qu'à la confirmation/)).toBeNull();
-    expect(within(dialog).getByText('Stock déjà reçu sur BCF-2026-0041 : rien ne bouge en stock.')).toBeInTheDocument();
+    expect(within(dialog).queryByText(/Le stock n'est mis à jour qu'à la confirmation/)).toBeNull();
+    expect(within(dialog).getByText('Stock déjà reçu sur BCF-2026-0041 : le stock ne change pas.')).toBeInTheDocument();
     await user.click(within(dialog).getByRole('button', { name: 'Confirmer' }));
     await waitFor(() => expect(calls(billsConfirm.name)).toHaveLength(1));
     expect(calls(billsConfirm.name)[0]!.input).toMatchObject({ billId: FORM_BILLS.selfApproved, receiveLocationId: null });

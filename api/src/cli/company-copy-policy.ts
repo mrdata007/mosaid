@@ -99,5 +99,10 @@ export const skippedTables = {
     // Payroll C4 (0956): pay runs and their per-person rows (typed input, engine inputs, preview)
     'pay_runs',
     'pay_run_employees',
+    // Payroll C6 (0959): payslips, their lines, and the run's aggregated ledger lines (the copy's ledger keeps the
+    // entries already written; nothing is pending for it)
+    'payslips',
+    'payslip_lines',
+    'ledger_pay_run_events',
   ],
 } as const;

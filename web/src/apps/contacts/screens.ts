@@ -10,9 +10,15 @@ import { FOURNISSEURS_KANBAN, FOURNISSEURS_LIST, supplierFormDef } from '../comp
 import { CLIENT_FORM } from '../ventes/clients.form';
 import { CLIENTS_KANBAN, CLIENTS_LIST } from '../ventes/clients.list';
 import { CONFIG_LISTS } from './config';
+import { withPartnerFieldMessages } from './form';
+import './contacts.css';
+
+// G10: the same forms, with the field messages of form.ts (phone rule, one message per legal id).
+const CONTACT_FORM = withPartnerFieldMessages(CLIENT_FORM);
+const SUPPLIER_FORM = withPartnerFieldMessages(supplierFormDef(CLIENT_FORM as never));
 
 export const SCREENS: AppScreens = {
-  contacts: { list: CLIENTS_LIST, kanban: CLIENTS_KANBAN, form: CLIENT_FORM },
-  fournisseurs: { list: FOURNISSEURS_LIST, kanban: FOURNISSEURS_KANBAN, form: supplierFormDef(CLIENT_FORM as never) },
+  contacts: { list: CLIENTS_LIST, kanban: CLIENTS_KANBAN, form: CONTACT_FORM },
+  fournisseurs: { list: FOURNISSEURS_LIST, kanban: FOURNISSEURS_KANBAN, form: SUPPLIER_FORM },
   ...Object.fromEntries(Object.entries(CONFIG_LISTS).map(([id, list]) => [id, { list }])),
 };

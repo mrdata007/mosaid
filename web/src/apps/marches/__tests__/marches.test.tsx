@@ -432,7 +432,7 @@ describe('M-MP-10 form', () => {
     const { user, calls } = renderAt(`/a/marches/appels-offres/${tenderId(3)}`, { mp, first: [failure(tendersMarkSubmitted, 401, 'pin_required')] });
     await user.click(await screen.findByRole('button', { name: 'Marquer déposé' }));
     const dialog = await screen.findByRole('dialog', { name: "Marquer l'offre déposée" });
-    await within(dialog).findByText('Caution vérifiée par le vérificateur');
+    await within(dialog).findByText('Caution vérifiée par le Vérificateur');
     await user.click(within(dialog).getByRole('button', { name: 'Marquer déposé' }));
     await user.type(await screen.findByLabelText(/^Code PIN/), '482913');
     await user.click(screen.getByRole('button', { name: 'Valider' }));
@@ -453,7 +453,7 @@ describe('M-MP-10 form', () => {
     const { user, calls } = renderAt(`/a/marches/appels-offres/${tenderId(3)}`, { mp, first: [failure(tendersMarkSubmitted, 503, 'unavailable')] });
     await user.click(await screen.findByRole('button', { name: 'Marquer déposé' }));
     const dialog = await screen.findByRole('dialog', { name: "Marquer l'offre déposée" });
-    await within(dialog).findByText('Caution vérifiée par le vérificateur');
+    await within(dialog).findByText('Caution vérifiée par le Vérificateur');
     await user.click(within(dialog).getByRole('button', { name: 'Marquer déposé' }));
     await waitFor(() => expect(calls(tendersMarkSubmitted.name)).toHaveLength(1));
     await user.click(within(dialog).getByRole('button', { name: 'Marquer déposé' }));
@@ -471,14 +471,14 @@ describe('M-MP-10 form', () => {
     await screen.findByText(/La date limite est passée/);
     await user.click(screen.getByRole('button', { name: 'Marquer déposé' }));
     const dialog = await screen.findByRole('dialog', { name: 'Dépôt déjà fait sur le portail ?' });
-    await within(dialog).findByText('Offre vérifiée par le vérificateur');
+    await within(dialog).findByText('Offre vérifiée par le Vérificateur');
     await user.click(within(dialog).getByRole('button', { name: 'Enregistrer le dépôt' }));
     expect(within(dialog).getByText(/Saisissez l'heure du dépôt/)).toBeInTheDocument();
-    expect(within(dialog).getByText('La note doit faire de 10 à 500 caractères.')).toBeInTheDocument();
+    expect(within(dialog).getByText('La note doit contenir de 10 à 500 caractères.')).toBeInTheDocument();
     expect(within(dialog).getByText('Joignez le reçu de dépôt du portail.')).toBeInTheDocument();
     expect(calls(tendersMarkSubmitted.name)).toHaveLength(0);
     await user.type(within(dialog).getByLabelText('Heure du dépôt sur le portail'), '20/11/2026 09:50');
-    await user.type(within(dialog).getByLabelText('Pourquoi le dépôt est saisi maintenant'), 'Déposé le matin, saisi au bureau.');
+    await user.type(within(dialog).getByLabelText('Motif de la saisie tardive'), 'Déposé le matin, saisi au bureau.');
     await user.upload(within(dialog).getByLabelText('Reçu du portail'), new File(['%PDF'], 'recu.pdf', { type: 'application/pdf' }));
     await user.click(within(dialog).getByRole('button', { name: 'Enregistrer le dépôt' }));
     await user.type(await screen.findByLabelText(/^Code PIN/), '482913');
@@ -500,7 +500,7 @@ describe('M-MP-10 form', () => {
     const { user, calls } = renderAt(`/a/marches/appels-offres/${tenderId(3)}`, { mp });
     await user.click(await screen.findByRole('button', { name: 'Marquer déposé' }));
     const dialog = await screen.findByRole('dialog', { name: "Marquer l'offre déposée" });
-    await within(dialog).findByText('Offre vérifiée par le vérificateur');
+    await within(dialog).findByText('Offre vérifiée par le Vérificateur');
     await user.upload(within(dialog).getByLabelText('Reçu du portail (facultatif)'), new File(['%PDF'], 'recu.pdf', { type: 'application/pdf' }));
     await user.click(within(dialog).getByRole('button', { name: 'Marquer déposé' }));
     await screen.findByText('Offre déposée : elle ne peut plus être modifiée.');
@@ -529,7 +529,7 @@ describe('M-MP-10 form', () => {
     const gate = await screen.findByRole('list', { name: 'Prêt à déposer ?' });
     expect(within(gate).getByText('Offre modifiée depuis son approbation : vérification à refaire')).toBeInTheDocument();
     expect(screen.getByText("Vérification à refaire (modifiée depuis l'approbation)")).toBeInTheDocument();
-    expect(screen.getByText(/L'offre a changé depuis son approbation/)).toBeInTheDocument();
+    expect(screen.getByText(/L'offre a été modifiée depuis son approbation/)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Demander la vérification' })).toBeInTheDocument();
   });
 
@@ -644,7 +644,7 @@ describe('M-MP-40 Cautions', () => {
     expect(await screen.findByText(/Caution pas encore vérifiée/)).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Demander la vérification' }));
     await waitFor(() => expect(calls('guarantees.request_check')).toHaveLength(1));
-    expect(await screen.findByText('En attente du vérificateur.')).toBeInTheDocument();
+    expect(await screen.findByText('En attente du Vérificateur.')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Demander la vérification' })).toBeNull();
     noRawKeys();
   });
@@ -653,10 +653,10 @@ describe('M-MP-40 Cautions', () => {
     const mp = marchesServer();
     const g = mp.guarantees.find((x) => x.lotId === lotId(1))!;
     const { user, calls } = renderAt(`/a/marches/cautions/${g.id}`, { mp });
-    await user.click(await screen.findByRole('button', { name: 'Joindre le papier de la banque' }));
-    const dialog = await screen.findByRole('dialog', { name: 'Papier de la banque' });
+    await user.click(await screen.findByRole('button', { name: 'Joindre le document de la banque' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Document de la banque' });
     await user.click(await within(dialog).findByRole('button', { name: 'Joindre' }));
-    expect(within(dialog).getByText('Choisissez le fichier du papier de la banque.')).toBeInTheDocument();
+    expect(within(dialog).getByText('Choisissez le fichier du document de la banque.')).toBeInTheDocument();
     await user.upload(within(dialog).getByLabelText('Fichier (PDF ou photo)'), new File(['%PDF'], 'caution.pdf', { type: 'application/pdf' }));
     await user.click(within(dialog).getByRole('button', { name: 'Joindre' }));
     await waitFor(() => expect(calls('guarantees.save')).toHaveLength(1));
@@ -664,8 +664,8 @@ describe('M-MP-40 Cautions', () => {
     expect(calls('drive_documents.create')[0]!.input).toMatchObject({ folderId: folder, name: 'caution.pdf', linked: { recordType: 'guarantee', recordId: g.id } });
     const docId = g.documentId!;
     expect(calls('guarantees.save')[0]!.input).toEqual({ clientEventId: expect.stringMatching(/^[0-9a-f-]{36}$/), guaranteeId: g.id, fields: { documentId: docId } });
-    expect(await screen.findByRole('link', { name: /Papier de la banque/ })).toHaveAttribute('href', `/a/documents/documents?doc=${docId}`);
-    expect(screen.getByRole('button', { name: 'Remplacer le papier de la banque' })).toBeInTheDocument();
+    expect(await screen.findByRole('link', { name: /Document de la banque/ })).toHaveAttribute('href', `/a/documents/documents?doc=${docId}`);
+    expect(screen.getByRole('button', { name: 'Remplacer le document de la banque' })).toBeInTheDocument();
   });
 
   it('an approved caution edited since: "vérification à refaire" on the banner (0103 checkRedo)', async () => {
@@ -674,7 +674,7 @@ describe('M-MP-40 Cautions', () => {
     mp.approveCaution(g.id);
     mp.editCaution(g.id, g.amountCentimes);
     renderAt(`/a/marches/cautions/${g.id}`, { mp });
-    expect(await screen.findByText(/La caution a changé depuis son approbation/)).toBeInTheDocument();
+    expect(await screen.findByText(/La caution a été modifiée depuis son approbation/)).toBeInTheDocument();
   });
 
   it('the Checker reads a caution and writes nothing', async () => {
@@ -683,7 +683,7 @@ describe('M-MP-40 Cautions', () => {
     expect(await screen.findByText('CP-2026-0042')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Demander la vérification' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Demander la mainlevée' })).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Joindre le papier de la banque' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Joindre le document de la banque' })).toBeNull();
   });
 });
 

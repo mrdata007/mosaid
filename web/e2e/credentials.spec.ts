@@ -102,7 +102,7 @@ test('first connection: access sheet -> e-mail -> own password -> PIN -> signed 
   await page.getByRole('button', { name: 'Enregistrer le mot de passe' }).click();
   await expect(page.getByText('Ce mot de passe est trop connu. Choisissez-en un autre.')).toBeVisible();
   await page.getByLabel('Nouveau mot de passe').fill(OWN);
-  await expect(page.getByText('18 caractères (12 au moins)')).toBeVisible();
+  await expect(page.getByText('18 caractères (12 minimum)')).toBeVisible();
   await page.getByLabel('Le même mot de passe, encore une fois').fill(OWN);
   await page.getByRole('button', { name: 'Enregistrer le mot de passe' }).click();
 
@@ -172,7 +172,7 @@ test('wrong sheet: one plain sentence, the password field emptied, still on the 
   await mockApi(page, { routes: server.routes });
   await page.goto('/');
   await passwordLogin(page, LOGIN, 'K7QM-4HX2-9999');
-  await expect(page.getByText('Identifiant ou mot de passe incorrect. Après 5 essais faux, attendez 15 minutes (plus longtemps si cela recommence).')).toBeVisible();
+  await expect(page.getByText('Identifiant ou mot de passe incorrect. Après 5 essais incorrects, attendez 15 minutes (plus longtemps si cela recommence).')).toBeVisible();
   await expect(page.getByLabel('Mot de passe')).toHaveValue('');
   await expect(page.getByLabel('Identifiant')).toHaveValue(LOGIN);
   await expect(page.getByRole('heading', { name: "Connexion à Mosaid" })).toBeVisible();

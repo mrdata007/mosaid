@@ -223,7 +223,7 @@ describe('Paramètres › Facturation (V8, read-only)', () => {
     const live = screen.getByRole('checkbox', { name: 'Facturation en service' });
     expect(live).not.toBeChecked();
     expect(live).toBeDisabled();
-    expect(screen.getAllByText('Ne se change pas encore depuis cette page.')).toHaveLength(2);
+    expect(screen.getAllByText('Ne peut pas encore être modifié depuis cette page.')).toHaveLength(2);
     expect(screen.getByText('Taux de TVA')).toBeInTheDocument();
     expect(screen.getByText('20 %, 14 % (plus en vigueur en 2026), Exonéré (0 %)')).toBeInTheDocument();
     expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual(['Devis & Commandes', 'Facturation']);

@@ -53,8 +53,17 @@ export const PRODUCTION_ENTRIES = [
   }),
   registerOp(runsClose, {
     // W2-E 0682: a lot number (+ expiry) makes the finished item's lot; the run's store by default.
-    sql: `SELECT app.close_production_run_lot($1::uuid, $2::numeric, $3::uuid, $4::uuid, $5::text, $6::date)`,
-    params: (i) => [i.runId, i.outputQty ?? null, i.outputLocationId ?? null, i.outputBatchId ?? null, i.outputBatchNumber ?? null, i.outputExpiryDate ?? null],
+    // G11 0931: + the typed total cost (only where the recorded costs say 0; none recorded -> run_no_cost).
+    sql: `SELECT app.close_production_run_lot($1::uuid, $2::numeric, $3::uuid, $4::uuid, $5::text, $6::date, $7::bigint)`,
+    params: (i) => [
+      i.runId,
+      i.outputQty ?? null,
+      i.outputLocationId ?? null,
+      i.outputBatchId ?? null,
+      i.outputBatchNumber ?? null,
+      i.outputExpiryDate ?? null,
+      i.declaredCostCentimes ?? null,
+    ],
     guard: { permission: 'production.manage' },
     map: ok,
   }),

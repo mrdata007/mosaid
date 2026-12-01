@@ -110,7 +110,7 @@ export * from './admin.js';
 
 // sage-task-1
 import { BANK_ACCOUNTS_OPS } from './ops/bank-accounts.js';
-import { PAY_RUN_OPS, PAYROLL_OPS } from './ops/payroll.js';
+import { PAY_RUN_OPS, PAYROLL_OPS, PAYSLIP_OPS } from './ops/payroll.js';
 export * from './ops/bank-accounts.js';
 // sage-task-3
 import { BANK_STATEMENT_OPS } from './ops/bank-statements.js';
@@ -139,6 +139,8 @@ export const ALL_OPS: readonly OpDef[] = [...CORE_OPS, ...AUTH_OPS, ...PEOPLE_OP
   // Payroll C4 (0956-0958): pay runs
   ...PAY_RUN_OPS,
   ...ISSUED_INSTRUMENT_OPS,
+  // Payroll C6 (0959-0961): post (PIN), reverse (owner, PIN), payslips
+  ...PAYSLIP_OPS,
   // sage-task-3
   ...BANK_STATEMENT_OPS,
   // Onboarding

@@ -1,8 +1,10 @@
 // Accueil (owner home, plan 4b Block 4 L3, Ali decision 19 "just make it simple"): the pure part. Which figures
 // to ask for (by right only, so no call is refused), the tiles made from the server's answers (a null section or
 // a figure not asked = no tile, never a 0), the list each tile opens, and the "page d'accueil" preference.
-import type { accountingDashboard, marchesRecoDigest, OpOutput, purchaseOrdersKpis, tendersList } from '@erp/contract';
+import type { accountingDashboard, marchesRecoDigest, OpOutput, purchaseOrdersKpis, receivablesAging, tendersList } from '@erp/contract';
 import { findAction, grantsAction, grantsApp, type AppDef } from '../registry';
+// the app's own Casablanca day and calendar arithmetic (same as Comptabilité money.tsx todayIso), not a new helper
+import { addDays } from '../pointage/logic';
 
 export type Dashboard = OpOutput<typeof accountingDashboard>;
 export type PoKpis = OpOutput<typeof purchaseOrdersKpis>;
@@ -252,8 +254,17 @@ export function nextDeadlines(rows: readonly TenderRow[], max = 3): Deadline[] {
     .map((r) => ({ id: r.id, reference: r.reference, buyerName: r.buyerName, daysLeft: r.daysLeft, chip: r.deadlineChip }));
 }
 
+/** How the page shows the tiles. */
+export interface HomeTileOptions {
+  /**
+   * G5 (UI review 2026-11-30, lead decision): the overdue customer invoices are said once, by the red strip on top.
+   * When the strip is drawn, "On vous doit" keeps its total and invoice count but not the late line again.
+   */
+  lateInStrip?: boolean;
+}
+
 /** The tiles of the figures the server sent, in a fixed order. Pure: every number is the server's. */
-export function homeTiles(s: Sources, to: (id: TileId) => string | null): Tile[] {
+export function homeTiles(s: Sources, to: (id: TileId) => string | null, opts: HomeTileOptions = {}): Tile[] {
   const tiles: Tile[] = [];
   const d = s.dashboard;
   if (d?.sales) {
@@ -261,7 +272,7 @@ export function homeTiles(s: Sources, to: (id: TileId) => string | null): Tile[]
     tiles.push({
       id: 'owed',
       big: { kind: 'money', centimes: unpaid.centimes },
-      lines: [{ key: 'invoices', count: unpaid.count }, ...(overdue.count > 0 ? [{ key: 'late' as const, count: overdue.count, centimes: overdue.centimes, danger: true }] : [])],
+      lines: [{ key: 'invoices', count: unpaid.count }, ...(overdue.count > 0 && !opts.lateInStrip ? [{ key: 'late' as const, count: overdue.count, centimes: overdue.centimes, danger: true }] : [])],
       to: to('owed'),
     });
   }
@@ -377,6 +388,39 @@ export function recoTile(d: RecoDigest, to: string | null): Tile {
     ...(p.readAtLocal !== undefined ? { readAtLocal: p.readAtLocal, rereadAtLocal: p.rereadAtLocal ?? null } : {}),
   }));
   return { id: 'reco', big: { kind: 'count', n: d.picks.length + d.morePicks }, lines, picks, to };
+}
+
+// ---- G5 "Prochains encaissements" (receivables.aging, no new database function) -----------------------------
+
+export type AgingRows = OpOutput<typeof receivablesAging>;
+
+/** The two dates receivables.aging is read at: today + 7 and today + 30 (see upcomingReceipts). */
+export const upcomingAsOf = (today: string) => ({ week: addDays(today, 7), month: addDays(today, 30) });
+
+/** What customers still owe and is not late yet, by when it falls due (centimes, never negative). */
+export interface UpcomingReceipts {
+  /** Due today .. today + 6 (the next 7 days). */
+  week: number;
+  /** Due today .. today + 29 (the next 30 days, the week included). */
+  month: number;
+  /** Due today + 30 or later. */
+  later: number;
+}
+
+const sum = (rows: AgingRows, pick: (r: AgingRows[number]) => number) => rows.reduce((a, r) => a + pick(r), 0);
+
+/**
+ * receivables.aging read at a future day ages today's open invoices against that day (app._aging: notDue = due >= asOf,
+ * d1To30 = due in [asOf - 30, asOf - 1]). Read at today + 30: d1To30 = due in the next 30 days, notDue = later.
+ * Read at today + 7: notDue = due from today + 7, so the next 7 days = (next 30 days + later) - that.
+ * The late invoices (due before today) are left out: the strip on top says them.
+ */
+export function upcomingReceipts(at7: AgingRows, at30: AgingRows): UpcomingReceipts {
+  const month = Math.max(0, sum(at30, (r) => r.d1To30Centimes));
+  const later = Math.max(0, sum(at30, (r) => r.notDueCentimes));
+  // two reads: a payment landing between them must not make the week negative nor larger than the month
+  const week = Math.min(month, Math.max(0, month + later - sum(at7, (r) => r.notDueCentimes)));
+  return { week, month, later };
 }
 
 // ---- "page d'accueil": start-pref.ts (first load: the home route reads it) ----------------------------------

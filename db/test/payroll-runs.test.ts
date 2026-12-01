@@ -260,9 +260,11 @@ describe('a month run for the golden payslips', () => {
     expect(g10.inputs).toMatchObject({ full_days: 22, half_days: 2, overtime_minutes: { day: 480 } });
     const g11 = person(r, gold.get('G11')!);
     expect(g11.source.time).toMatchObject({ kind: 'timesheets', minutes: 205 * 60, days: 25, rows: 25 });
-    // Hourly staff: declared days = distinct validated days, never hours / 8 (191 h / 8 = 23,9).
-    expect(g11.inputs).toMatchObject({ worked_minutes: 191 * 60, overtime_minutes: { day: 600, night: 240 }, days_declared: 25 });
-    expect(g11.totals.days_declared).toBe(25);
+    // Hourly staff (D1/E4, 0970): declared days = normal hours × 26 / 191 (art. 238), never hours / 8 (23,9) nor the
+    // 25 distinct dates: the run passes no days_declared, the engine derives 191 h → 26.
+    expect(g11.inputs).toMatchObject({ worked_minutes: 191 * 60, overtime_minutes: { day: 600, night: 240 } });
+    expect(g11.inputs.days_declared).toBeUndefined();
+    expect(g11.totals.days_declared).toBe(26);
     expect(person(r, gold.get('G2')!).source.time).toEqual({ kind: 'manual' });
     const list = await q(as(a, 'rh'), LIST);
     expect(list).toHaveLength(1);
@@ -285,7 +287,7 @@ describe('a month run for the golden payslips', () => {
       expect(row.s.choices).toEqual({
         ir_rounding: 'centime', line_rounding: 'half_away_from_zero', declared_half_days: 'round_up',
         seniority_order: 'overtime_then_seniority', seniority_step: 'anniversary_month', monthly_hours: 191,
-        hours_per_day: 8, absence_divisor_days: 26, amo_solidarity_only: false,
+        hours_per_day: 8, absence_divisor_days: 26, amo_solidarity_only: false, cnss_hours_rounding: 'nearest',
       });
       expect(row.s.legal.map((l: Json) => l.code)).toEqual([...row.s.params_used].sort());
       const [again] = await admin<{ r: Json }>('SELECT app._payroll_compute($1::jsonb, $2::jsonb) AS r',
@@ -326,11 +328,14 @@ describe('a month run for the golden payslips', () => {
       'computed_by = checked_by', 'checked_at = checked_at - interval \'1 day\'', 'checked_by = computed_by', 'self_checked = true']) {
       await expect(admin(`UPDATE pay_runs SET status = 'valide', ${change} WHERE id = $1`, [run]), change).rejects.toThrow('immutable_row');
     }
-    // The bare move itself is allowed (rolled back here: C6 owns it).
+    // C6 (0959): the move carries the posting columns (number, posted_by, posted_at), never the bare status.
+    await expect(admin(`UPDATE pay_runs SET status = 'valide' WHERE id = $1`, [run])).rejects.toThrow('immutable_row');
+    // The move with them is allowed (rolled back here: C6 owns it).
     const probe = new Error('rollback probe');
     let moved = '';
     await expect(t.asAdmin(async (x) => {
-      const [row] = await x<{ status: string }>(`UPDATE pay_runs SET status = 'valide' WHERE id = $1 RETURNING status`, [run]);
+      const [row] = await x<{ status: string }>(
+        `UPDATE pay_runs SET status = 'valide', number = 'PAIE-2026-9999', posted_by = checked_by, posted_at = now() WHERE id = $1 RETURNING status`, [run]);
       moved = row!.status;
       throw probe;
     })).rejects.toBe(probe);
@@ -480,7 +485,10 @@ describe('time sources and warnings (company B, April 2026)', () => {
     expect(day.inputs).toMatchObject({ full_days: 1, half_days: 1, overtime_minutes: { day: 60, night: 30 } });
     expect(day.warnings).toContainEqual({ code: 'sheet_unvalidated', blocking: true });
     const hourly = person(r, emp.hourly!);
-    expect(hourly.inputs).toMatchObject({ worked_minutes: 1020, days_declared: 2 });
+    // D1/E4: 17 h × 26 / 191 = 2,31 → 2 declared days, from the engine (no days_declared in the inputs).
+    expect(hourly.inputs).toMatchObject({ worked_minutes: 1020 });
+    expect(hourly.inputs.days_declared).toBeUndefined();
+    expect(hourly.totals.days_declared).toBe(2);
     expect(hourly.source.time).toMatchObject({ kind: 'timesheets', rows: 3, minutes: 1020, days: 2 });
     expect(hourly.warnings).toContainEqual({ code: 'timesheet_unvalidated', blocking: true });
     expect(person(r, emp.hourlyAtt!).warnings).toContainEqual({ code: 'time_source_unsupported', blocking: true });
@@ -496,9 +504,11 @@ describe('time sources and warnings (company B, April 2026)', () => {
     expect(person(r, emp.monthlyAtt!).warnings).toEqual([{ code: 'attendance_absences', blocking: false, detail: 1 }]);
     expect(person(r, emp.monthlyAtt!).inputs.overtime_minutes).toEqual({ day: 60 });
     // 200 h validated, no overtime typed: a hint; the paid days follow the half-day rule (1,5 rounds up by default).
+    // D1/E4: 200 h × 26 / 191 = 27,2 → 27, + 2 paid days, capped at 26 (was 10 dates + 2 = 12).
     const big = person(r, emp.hourlyBig!);
     expect(big.warnings).toEqual([{ code: 'overtime_not_typed', blocking: false, detail: 540 }]);
-    expect(big.inputs).toMatchObject({ worked_minutes: 12000, days_declared: 12 });
+    expect(big.inputs).toMatchObject({ worked_minutes: 12000 });
+    expect(big.totals.days_declared).toBe(26);
     const sw = person(r, emp.switched!);
     expect(sw.source.time).toEqual({ kind: 'manual' });
     expect(sw.inputs).toMatchObject({ full_days: 2, half_days: 0 });
@@ -534,7 +544,9 @@ describe('time sources and warnings (company B, April 2026)', () => {
     await compute(rh, r4);
     r = await get(rh, r4);
     expect(person(r, emp.day!).inputs).toMatchObject({ full_days: 2, half_days: 1 });
-    expect(person(r, emp.hourly!).inputs).toMatchObject({ worked_minutes: 1140, days_declared: 3 });
+    // D1/E4: 19 h × 26 / 191 = 2,59 → 3.
+    expect(person(r, emp.hourly!).inputs).toMatchObject({ worked_minutes: 1140 });
+    expect(person(r, emp.hourly!).totals.days_declared).toBe(3);
     expect(person(r, emp.noCnss!).warnings).toEqual([{ code: 'no_cnss_number', blocking: false }]);
     expect(person(r, emp.dayTs!).inputs).toMatchObject({ full_days: 0, half_days: 1 });
     expect(person(r, emp.joiner!).warnings).toEqual([{ code: 'entered_in_month', blocking: false }]);
@@ -600,9 +612,10 @@ describe('typed rubrics', () => {
     });
     await compute(rh, r);
     const p = person(await get(rh, r), emp);
+    // D6 (0969/0970): the overtime-base flag comes from the rubric too (prime_imposable seeded true).
     expect(p.inputs.variables).toEqual([
-      { rubric: 'prime_imposable', amount_centimes: 100000, in_cnss_base: true, in_ir_base: true, in_seniority_base: false },
-      { rubric: 'prime_chantier_exo', amount_centimes: 20000, in_cnss_base: false, in_ir_base: false, in_seniority_base: false },
+      { rubric: 'prime_imposable', amount_centimes: 100000, in_cnss_base: true, in_ir_base: true, in_seniority_base: false, in_overtime_base: true },
+      { rubric: 'prime_chantier_exo', amount_centimes: 20000, in_cnss_base: false, in_ir_base: false, in_seniority_base: false, in_overtime_base: false },
     ]);
     expect(p.totals).toMatchObject({ gross_centimes: 630000, gross_taxable_centimes: 610000, refunds_centimes: 5000 });
     // A rubric turned off after the fill blocks the person at the next compute instead of being dropped silently.
@@ -611,6 +624,102 @@ describe('typed rubrics', () => {
     expect(person(await get(rh, r), emp).warnings).toContainEqual({ code: 'rubric_unusable', blocking: true, detail: 'prime_chantier_exo' });
   });
 });
+
+// docs/reviews/accountant-research-impacts-2026-11-30.md §1 through a real run (0968-0970). Company H, May 2026.
+describe('law fixes in a run (2026-11-30): D1 setting, E5, C9', () => {
+  let h: SeededCompany;
+  let siteH: string;
+  let r5: string;
+  const emp: Record<string, string> = {};
+  const may = (d: number) => `2026-05-${String(d).padStart(2, '0')}`;
+  const april = (d: number) => `2026-04-${String(d).padStart(2, '0')}`;
+  const codes = (p: Json) => (p.warnings as Json[]).map((w) => w.code);
+
+  beforeAll(async () => {
+    h = await seedCompany(t, 'Paie lois fictive H');
+    await q(as(h, 'owner'), 'SELECT app.set_payroll_enabled(true)');
+    siteH = await site(h, 'Chantier fictif paie H');
+    const rh = as(h, 'rh');
+    emp.dayFew = await employee(h, 'Journalier 5 jours en avril fictif H');
+    emp.dayMany = await employee(h, 'Journalier 13 jours en avril fictif H');
+    emp.hourlyFew = await employee(h, 'Horaire 3 jours en avril fictif H');
+    emp.manualDay = await employee(h, 'Journalier saisi fictif H');
+    emp.monthly = await employee(h, 'Mensuel fictif H');
+    await terms(rh, emp.dayFew!, '2026-01-01', 'jour', 20000, 'attendance');
+    await terms(rh, emp.dayMany!, '2026-01-01', 'jour', 20000, 'attendance');
+    await terms(rh, emp.hourlyFew!, '2026-01-01', 'heure', 2000, 'timesheets');
+    await terms(rh, emp.manualDay!, '2026-01-01', 'jour', 20000, 'manual');
+    await terms(rh, emp.monthly!, '2026-01-01', 'mois', 600000, 'manual');
+    for (const e of Object.values(emp)) await facts(rh, e, '2026-01-01', 0);
+    // April (the month before): 13 validated days for dayMany, 5 for dayFew; 3 timesheet dates for hourlyFew.
+    for (let d = 1; d <= 13; d++) {
+      await sheet(h, siteH, april(d), [{ emp: emp.dayMany!, state: 'present' }, ...(d <= 5 ? [{ emp: emp.dayFew!, state: 'present' as const }] : [])]);
+    }
+    for (const d of [6, 7, 8]) await timesheet(h, siteH, emp.hourlyFew!, april(d), 480);
+    // May: 2 days each on the roll call; 96 h of timesheets (12 dates × 8 h) for hourlyFew.
+    for (const d of [4, 5]) await sheet(h, siteH, may(d), [{ emp: emp.dayMany!, state: 'present' }, { emp: emp.dayFew!, state: 'present' }]);
+    for (let d = 4; d <= 15; d++) await timesheet(h, siteH, emp.hourlyFew!, may(d), 480);
+    r5 = await open(rh, 2026, 5);
+  });
+
+  it('E5: RH types worked holiday days (halves only); their +100 % is money, never a declared day', async () => {
+    const rh = as(h, 'rh');
+    await expect(fill(rh, r5, emp.dayMany!, { worked_holiday_days: 1.25 })).rejects.toThrow('invalid_input');
+    await expect(fill(rh, r5, emp.dayMany!, { worked_holiday_days: 32 })).rejects.toThrow('invalid_input');
+    await fill(rh, r5, emp.dayMany!, { worked_holiday_days: 1 });
+    await compute(rh, r5);
+    const p = person(await get(rh, r5), emp.dayMany!);
+    expect(p.inputs).toMatchObject({ full_days: 2, worked_holiday_days: 1 });
+    expect((p.lines as Json[]).find((l) => l.rubric === 'jour_ferie_travaille')).toMatchObject({ gain_centimes: 20000, rate_bp: 10000 });
+    expect(p.totals).toMatchObject({ gross_centimes: 60000, days_declared: 2 });
+    expect(codes(p)).not.toContain('holiday_pay_eligibility');
+  });
+
+  it('C9: paid holiday days for a day / hourly worker with fewer than 13 days last month: a non-blocking hint', async () => {
+    const rh = as(h, 'rh');
+    for (const e of [emp.dayFew!, emp.dayMany!, emp.hourlyFew!, emp.manualDay!, emp.monthly!]) {
+      await fill(rh, r5, e, e === emp.manualDay ? { full_days: 20, paid_holiday_days: 1 } : { paid_holiday_days: 1 });
+    }
+    await compute(rh, r5);
+    const r = await get(rh, r5);
+    expect(person(r, emp.dayFew!).warnings).toEqual([{ code: 'holiday_pay_eligibility', blocking: false,
+      detail: { previous_month_days: 5, minimum_days: 13 } }]);
+    expect(person(r, emp.hourlyFew!).warnings).toEqual([{ code: 'holiday_pay_eligibility', blocking: false,
+      detail: { previous_month_days: 3, minimum_days: 13 } }]);
+    // 13 days last month: eligible. Typed time has no dates (no hint). Monthly staff: the holiday is in the salary.
+    for (const e of [emp.dayMany!, emp.manualDay!, emp.monthly!]) expect(codes(person(r, e))).not.toContain('holiday_pay_eligibility');
+    // Never blocking: the run's warnings stay empty.
+    expect(r.warnings).toEqual([]);
+    // D1/E4 in the run: 96 h × 26 / 191 = 13,07 → 13, + 1 paid holiday = 14 (the 12 dates would have given 13).
+    expect(person(r, emp.hourlyFew!).totals.days_declared).toBe(14);
+  });
+
+  it('D1: the company picks the rounding of hours into days (cnss_hours_rounding), stored in its settings', async () => {
+    const rh = as(h, 'rh');
+    const set12 = 'SELECT app.payroll_settings_set_once($1, $2, NULL, NULL, NULL, NULL, false, NULL, NULL, NULL, NULL, $3)::text AS id';
+    await expect(q(rh, set12, [randomUUID(), '2026-05-01', 'down'])).rejects.toThrow('invalid_input');
+    await q(rh, set12, [randomUUID(), '2026-05-01', 'up']);
+    expect(await q(rh, 'SELECT valid_from::text, cnss_hours_rounding FROM app.payroll_settings_list()'))
+      .toEqual([{ valid_from: '2026-05-01', cnss_hours_rounding: 'up' }]);
+    // The settings change flags the computed run (0958 / 0960 stale trigger compares the settings profile).
+    expect(await status(r5)).toMatchObject({ stale_reason: 'payroll_settings' });
+    await compute(rh, r5);
+    const p = person(await get(rh, r5), emp.hourlyFew!);
+    expect(p.choices).toMatchObject({ cnss_hours_rounding: 'up' });
+    expect(p.totals.days_declared).toBe(15); // 13,07 → 14, + 1
+    // A save that does not send the choice never wipes it: an 11-argument call (before the choice existed) or a NULL keeps
+    // the month's value, and a new month's row inherits the latest earlier value. Sending 'nearest' goes back to it.
+    const list = () => q(rh, 'SELECT valid_from::text, cnss_hours_rounding FROM app.payroll_settings_list()');
+    await q(rh, SETTINGS, [randomUUID(), '2026-05-01', null, null, null, null, false, null, null, null, null]);
+    await q(rh, set12, [randomUUID(), '2026-05-01', null]);
+    expect(await list()).toEqual([{ valid_from: '2026-05-01', cnss_hours_rounding: 'up' }]);
+    await q(rh, SETTINGS, [randomUUID(), '2026-07-01', '190', null, null, null, false, null, null, null, null]);
+    expect(await list()).toEqual([{ valid_from: '2026-07-01', cnss_hours_rounding: 'up' }, { valid_from: '2026-05-01', cnss_hours_rounding: 'up' }]);
+    await q(rh, set12, [randomUUID(), '2026-07-01', 'nearest']);
+    expect((await list())[0]).toEqual({ valid_from: '2026-07-01', cnss_hours_rounding: 'nearest' });
+  });
+});
+
 
 describe('rights, switch and AI wall', () => {
   const calls = (): [string, unknown[]][] => [

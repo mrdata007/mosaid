@@ -14,7 +14,7 @@
     "analyse": "Achats",
     "configuration": "Configuration",
     "parametres": "Paramètres",
-    "listesPrix": "Listes de prix du fournisseur",
+    "listesPrix": "Tarifs fournisseurs",
     "configProduits": "Produits",
     "attributs": "Attributs de produits",
     "categoriesProduits": "Catégories de produits",
@@ -45,7 +45,7 @@
     "closed": "Verrouillé",
     "cancelled": "Annulé",
     "toReceive": "À recevoir",
-    "toBill": "Factures en attente",
+    "toBill": "À facturer",
     "waiting": "En attente",
     "late": "En retard"
   },
@@ -80,15 +80,15 @@
     "ht": "Montant hors taxes",
     "billCount": "Nombre de factures",
     "rate": "Taux de change",
-    "vat": "Taxes",
+    "vat": "TVA",
     "total": "Total",
     "count": "Nombre"
   },
   "dimensions": {
     "supplier": "Fournisseur",
     "status": "Statut",
-    "month": "Date de la commande : Mois",
-    "year": "Date de la commande : Année",
+    "month": "Mois de la commande",
+    "year": "Année de la commande",
     "item": "Produit"
   },
   "kpis": {
@@ -98,11 +98,11 @@
     "toSend": "À envoyer",
     "waiting": "En attente",
     "late": "En retard",
-    "avg": "Valeur moyenne de la commande",
-    "bought7d": "Acheté ces 7 derniers jours",
-    "lead": "Délai pour les achats",
-    "sent7d": "Demandes de prix envoyées les 7 derniers jours",
-    "days": "{{n}} Jours"
+    "avg": "Valeur moyenne d'une commande",
+    "bought7d": "Achats des 7 derniers jours",
+    "lead": "Délai d'approvisionnement",
+    "sent7d": "Demandes de prix envoyées ces 7 derniers jours",
+    "days": "{{n}} jours"
   },
   "form": {
     "none": "—",
@@ -123,7 +123,7 @@
       "receiptStatus": "Statut de la réception",
       "billingStatus": "Statut de facturation",
       "paymentTerms": "Conditions de paiement",
-      "fiscalPosition": "Position fiscale",
+      "fiscalPosition": "Régime fiscal",
       "pricesIncludeVat": "Prix unitaires"
     },
     "tabs": {
@@ -136,9 +136,9 @@
       "qty": "Quantité",
       "received": "Reçu",
       "billed": "Facturé",
-      "unit": "UdM",
+      "unit": "Unité",
       "price": "Prix unitaire",
-      "taxes": "Taxes",
+      "taxes": "TVA",
       "subtotal": "Sous-total",
       "typedNote": "Ancienne ligne, montant saisi tel qu'imprimé (non modifiable)",
       "over": "Reçu en trop +{{qty}}"
@@ -146,18 +146,18 @@
     "totals": {
       "ht": "Montant hors taxes :",
       "vat": "TVA :",
-      "ttc": "Total :"
+      "ttc": "Total TTC :"
     },
     "steps": {
       "draft": "Demande de prix",
-      "sentRfq": "Envoyé",
+      "sentRfq": "Envoyée",
       "purchase": "Bon de commande",
       "done": "Verrouillé",
       "cancel": "Annulé"
     },
     "actions": {
       "email": "Envoyer par e-mail",
-      "printRfq": "Imprimer des demandes de prix",
+      "printRfq": "Imprimer la demande de prix",
       "confirm": "Confirmer la commande",
       "cancel": "Annuler",
       "emailPo": "Envoyer le bon de commande par e-mail",
@@ -165,11 +165,11 @@
       "lock": "Verrouiller",
       "receive": "Recevoir les produits",
       "gear": {
-        "print": "Imprimer : Bon de commande",
+        "print": "Imprimer le bon de commande",
         "duplicate": "Dupliquer",
         "delete": "Supprimer",
         "share": "Partager",
-        "printRfq": "Imprimer : Demande de prix",
+        "printRfq": "Imprimer la demande de prix",
         "supplierRef": "Référence fournisseur"
       },
       "preview": "Aperçu"
@@ -183,21 +183,21 @@
       "notDraft": "La commande n'est plus une demande de prix : elle ne peut plus être modifiée. Rechargez la page.",
       "invalid_rate": "Ce taux de TVA n'est pas actif dans la liste de la société : choisissez-en un autre.",
       "vat_rate_retired": "Depuis le 1er janvier 2026, seuls les taux de TVA de 20 %, 10 % et 0 % (exonéré) s'appliquent : choisissez-en un pour chaque ligne. Rien n'a été changé.",
-      "invalid_amount": "Un montant est trop grand (prix unitaire × quantité)."
+      "invalid_amount": "Un montant est trop élevé (prix unitaire × quantité)."
     },
     "cancelConfirm": {
       "title": "Annuler la commande",
-      "body": "Annuler la commande {{number}} de {{supplier}} ? Les réceptions déjà validées restent.",
+      "body": "Annuler la commande {{number}} de {{supplier}} ? Les réceptions déjà validées sont conservées.",
       "confirm": "Annuler la commande",
       "back": "Retour"
     },
     "lockConfirm": {
       "title": "Verrouiller la commande",
-      "body": "Plus rien ne sera attendu sur cette commande. Cela ne peut pas être défait.",
+      "body": "Plus rien ne sera attendu sur cette commande. Cette action est définitive.",
       "confirm": "Verrouiller"
     },
     "smart": {
-      "receipts": "Reçu",
+      "receipts": "Réceptions",
       "bills": "Factures fournisseurs"
     },
     "pricesTtc": "TTC (taxes comprises)",
@@ -207,13 +207,13 @@
     },
     "bill": {
       "title": "Créer une facture",
-      "body": "Créer la facture fournisseur de la commande {{number}} ({{supplier}}) pour ce qui est reçu et pas encore facturé ? Les lignes et les montants viennent de la commande.",
+      "body": "Créer la facture fournisseur de la commande {{number}} ({{supplier}}) pour ce qui a été reçu et pas encore facturé ? Les lignes et les montants sont repris de la commande.",
       "noFile": "La facture est créée sans pièce : joignez la facture du fournisseur dans Comptabilité avant de la confirmer.",
       "confirm": "Créer la facture",
       "done": "Facture fournisseur créée"
     },
     "billErrors": {
-      "empty_document": "Rien à facturer : tout ce qui est reçu est déjà sur une facture.",
+      "empty_document": "Rien à facturer : tout ce qui a été reçu est déjà facturé.",
       "invalid_transition": "La commande n'est pas confirmée : elle ne peut pas encore être facturée. Rechargez la page.",
       "invalid_event": "Cette action a peut-être déjà été enregistrée — rechargez la page et vérifiez avant de recommencer.",
       "not_found": "Commande introuvable. Rechargez la page."
@@ -224,7 +224,7 @@
       "done": "Référence fournisseur enregistrée"
     },
     "refErrors": {
-      "tooLong": "100 caractères au plus.",
+      "tooLong": "100 caractères maximum.",
       "empty_document": "Rien à enregistrer.",
       "invalid_transition": "La commande est verrouillée ou annulée : sa référence ne change plus. Rechargez la page.",
       "invalid_event": "Cette action a peut-être déjà été enregistrée — rechargez la page et vérifiez avant de recommencer.",
@@ -237,7 +237,7 @@
     "subtitle": "Réception",
     "status": {
       "draft": "Brouillon",
-      "posted": "Fait",
+      "posted": "Validé",
       "cancelled": "Annulé"
     },
     "filters": {
@@ -251,7 +251,7 @@
       "status": "Statut"
     },
     "tabs": {
-      "lines": "Opérations"
+      "lines": "Lignes"
     },
     "smart": {
       "po": "Bon de commande"
@@ -265,18 +265,18 @@
       "cancel": "Annuler"
     },
     "errors": {
-      "insufficient_stock": "Le stock n'a plus ces quantités : la réception ne peut pas être annulée.",
+      "insufficient_stock": "Ces quantités ne sont plus en stock : la réception ne peut pas être annulée.",
       "document_linked": "Une facture fournisseur confirmée utilise cette réception : elle ne peut pas être annulée.",
       "already_decided": "La réception a déjà été validée ou annulée. Rechargez la page.",
       "invalid_event": "Cette action a peut-être déjà été enregistrée — rechargez la page et vérifiez avant de recommencer.",
       "empty_document": "La réception n'a aucune ligne.",
       "no_default_location": "Aucun entrepôt par défaut actif : choisissez un emplacement ou activez un entrepôt par défaut dans Inventaire.",
-      "price_required": "Indiquez le montant sur chaque ligne sans commande d'achat avant de valider.",
-      "over_receipt_unconfirmed": "Plus que ce qui reste à recevoir sur la commande : confirmez la quantité avant de valider."
+      "price_required": "Indiquez le montant de chaque ligne sans bon de commande avant de valider.",
+      "over_receipt_unconfirmed": "Quantité supérieure au reste à recevoir sur la commande : confirmez-la avant de valider."
     },
     "receive": {
       "title": "Recevoir les produits",
-      "intro": "Commande {{number}} · {{supplier}}. Mettez la quantité arrivée (moins que le reste = réception partielle).",
+      "intro": "Commande {{number}} · {{supplier}}. Saisissez la quantité arrivée (si elle est inférieure au reste, la réception est partielle).",
       "item": "Produit",
       "left": "Reste à recevoir",
       "qty": "Quantité reçue",
@@ -285,18 +285,18 @@
       "open": "Ouvrir la réception",
       "cancel": "Fermer",
       "invalidQty": "Une quantité n'est pas un nombre.",
-      "nothing": "Mettez au moins une quantité.",
+      "nothing": "Saisissez au moins une quantité.",
       "keptDraft": "La réception est gardée en brouillon : validez-la depuis son écran.",
-      "posted": "Réception validée : le stock est entré",
+      "posted": "Réception validée : le stock est mis à jour",
       "drafted": "Réception enregistrée en brouillon",
       "allReceived": "Tout est déjà reçu sur cette commande."
     },
     "cancel": {
       "title": "Annuler la réception",
-      "bodyPosted": "Le stock entré par cette réception va ressortir.",
+      "bodyPosted": "Les quantités entrées en stock par cette réception en seront retirées.",
       "bodyDraft": "La réception en brouillon sera annulée.",
-      "reason": "Raison",
-      "reasonRequired": "La raison est obligatoire.",
+      "reason": "Motif",
+      "reasonRequired": "Le motif est obligatoire.",
       "confirm": "Annuler la réception",
       "done": "Réception annulée"
     },
@@ -314,14 +314,14 @@
     "groupBy": {
       "supplier": "Fournisseur",
       "country": "Pays du fournisseur",
-      "buyer": "Responsable des achats",
+      "buyer": "Acheteur",
       "item": "Produit",
       "category": "Catégorie de produits",
       "status": "Statut",
-      "month": "Date de la commande"
+      "month": "Mois de la commande"
     },
     "measures": {
-      "lines": "# de lignes",
+      "lines": "Nombre de lignes",
       "avgCost": "Coût moyen",
       "daysToConfirm": "Jours pour confirmer",
       "daysToReceive": "Jours pour recevoir",

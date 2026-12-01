@@ -72,7 +72,7 @@ describe('the gear of an importable list', () => {
     expect(await screen.findByRole('heading', { name: 'Importer : Clients' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Télécharger le modèle' })).toBeInTheDocument();
     expect(calls('imports.get')).toHaveLength(0);
-    expect(screen.getByText(/5 Mo au plus, 5 000 lignes au plus/)).toBeInTheDocument();
+    expect(screen.getByText(/5 Mo et 5 000 lignes maximum/)).toBeInTheDocument();
     // the breadcrumb goes back to the list with its view
     await user.click(within(document.querySelector('.o-breadcrumbs') as HTMLElement).getAllByRole('link')[0]!);
     await waitFor(() => expect(router.state.location.search).toBe('?view=list'));

@@ -135,9 +135,9 @@ describe('Employés screens', () => {
     renderAt(`/a/employes/employes/${workerId(1)}`);
     expect(await screen.findByText('Chantier Démo Nord')).toBeInTheDocument();
     expect(screen.getByText('Selon le pointage du 10/11/2026.')).toBeInTheDocument();
-    expect(siteHint({ siteName: null, siteLastDay: null })).toBe('Pas de pointage sur un chantier que vous voyez.');
+    expect(siteHint({ siteName: null, siteLastDay: null })).toBe('Aucun pointage sur un chantier auquel vous avez accès.');
     // a server before 0106 sends no site keys at all
-    expect(siteHint({})).toBe('Pas de pointage sur un chantier que vous voyez.');
+    expect(siteHint({})).toBe('Aucun pointage sur un chantier auquel vous avez accès.');
   });
 
   it('S3: the employee form has its chatter (record type employee, the employee id)', async () => {
@@ -193,7 +193,7 @@ describe('Employés screens', () => {
     await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
     await waitFor(() => expect(calls('workers.save')).toHaveLength(1));
     expect(calls('workers.save')[0]!.input).toEqual({ id: workerId(1), idNumber: 'BK998877', dayRateCentimes: 26_000 });
-    expect(await screen.findByText('Enregistré. Le CIN / CNSS part au Vérificateur.')).toBeInTheDocument();
+    expect(await screen.findByText('Enregistré. La CIN et le n° CNSS sont envoyés au Vérificateur.')).toBeInTheDocument();
     expect(await screen.findByText('Identité (CIN / CNSS) en attente du Vérificateur.')).toBeInTheDocument();
   });
 

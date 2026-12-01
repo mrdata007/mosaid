@@ -64,10 +64,10 @@
     "lecture": "Lecture seule"
   },
   "requestStatus": {
-    "demande": "Demandé",
-    "commande": "Commandé",
-    "transfere": "Transféré",
-    "refuse": "Refusé"
+    "demande": "Demandée",
+    "commande": "Commandée",
+    "transfere": "Transférée",
+    "refuse": "Refusée"
   },
   "progress": {
     "label": "Avancement",
@@ -81,7 +81,7 @@
     "name": "Nom du chantier",
     "namePlaceholder": "par ex. Villa Bouskoura",
     "lots": "Lots",
-    "missing": "Choisissez un projet ou donnez un nom."
+    "missing": "Choisissez un projet ou saisissez un nom."
   },
   "form": {
     "titleLabel": "Chantier"
@@ -134,15 +134,15 @@
     "setProgress": "Avancement",
     "progressTitle": "Avancement du lot",
     "progressPct": "Avancement (%)",
-    "progressInvalid": "Un pourcentage entre 0 et 100.",
+    "progressInvalid": "Saisissez un pourcentage entre 0 et 100.",
     "add": "Ajouter un lot",
     "addTitle": "Nouveau lot",
-    "amountInvalid": "Ce montant n'est pas valable.",
+    "amountInvalid": "Ce montant n'est pas valide.",
     "emptyTitle": "Aucun lot",
     "emptyHelp": "Ajoutez les lots du chantier (gros œuvre, électricité…) pour suivre l'avancement."
   },
   "team": {
-    "help": "Les membres voient ce chantier. Les autres ne le voient pas.",
+    "help": "Seuls les membres de l'équipe voient ce chantier.",
     "person": "Personne",
     "role": "Rôle",
     "remove": "Retirer",
@@ -150,7 +150,7 @@
     "add": "Ajouter",
     "save": "Enregistrer l'équipe",
     "unknown": "Membre",
-    "emptyTitle": "Personne dans l'équipe",
+    "emptyTitle": "Aucun membre dans l'équipe",
     "emptyHelp": "Ajoutez le chef de chantier pour qu'il voie ce chantier sur son téléphone."
   },
   "store": {
@@ -164,7 +164,7 @@
     "countTitle": "Compter :",
     "qtyUsed": "Quantité utilisée",
     "qtyCounted": "Quantité comptée",
-    "qtyInvalid": "Une quantité plus grande que 0.",
+    "qtyInvalid": "Saisissez une quantité supérieure à 0.",
     "inStore": "Au chantier : {{qty}} {{unit}}",
     "pinHelp": "Votre code PIN sera demandé.",
     "countSame": "Même quantité : rien à corriger.",
@@ -172,15 +172,15 @@
     "noStoreHelp": "Ce chantier n'a pas encore de stock.",
     "emptyTitle": "Rien en stock au chantier",
     "emptyHelp": "Le matériel transféré ou reçu au chantier apparaît ici.",
-    "emptyHelpDirect": "Ce chantier compte le matériel reçu comme utilisé : il ne reste en stock que ce qui est transféré du dépôt.",
+    "emptyHelpDirect": "Ce chantier compte le matériel reçu comme utilisé : seul ce qui est transféré depuis l'entrepôt reste en stock.",
     "directTitle": "Reçu et utilisé",
     "directEmpty": "Aucune réception au chantier.",
     "cancelDirect": "Annuler la réception",
     "cancelDirectTitle": "Annuler la réception de",
     "cancelDirectConfirm": "Cette réception a été comptée comme utilisée au chantier. L'annuler remet le coût du chantier à ce qu'il était et annule la réception.",
-    "cancelDirectReason": "Raison de l'annulation",
-    "cancelDirectReasonNeeded": "Dites pourquoi.",
-    "cancelDirectKeep": "Garder"
+    "cancelDirectReason": "Motif de l'annulation",
+    "cancelDirectReasonNeeded": "Indiquez le motif.",
+    "cancelDirectKeep": "Ne pas annuler"
   },
   "requests": {
     "number": "N°",
@@ -231,8 +231,8 @@
       "photoAdd": "Photo",
       "photoBusy": "Envoi…",
       "photoRemove": "Enlever la photo",
-      "photo_too_large": "Photo trop lourde (5 Mo au plus).",
-      "photo_failed": "La photo n'est pas partie. Réessayez.",
+      "photo_too_large": "Photo trop lourde (5 Mo maximum).",
+      "photo_failed": "La photo n'a pas été envoyée. Réessayez.",
       "remove": "Enlever"
     },
     "actions": {
@@ -264,7 +264,7 @@
     "invalid": "Chaque ligne requiert un article, une unité, une quantité, un prix et un fournisseur."
   },
   "transfer": {
-    "title": "Transférer du dépôt au chantier",
+    "title": "Transférer de l'entrepôt au chantier",
     "submit": "Transférer",
     "from": "Depuis",
     "qty": "Quantité (unité de base)",
@@ -287,23 +287,23 @@
     "stock": "Stock"
   },
   "errors": {
-    "network": "Pas de réseau. Réessayez : rien ne sera fait deux fois.",
+    "network": "Pas de réseau. Réessayez : l'action ne sera pas enregistrée deux fois.",
     "pin": "Le code PIN n'a pas été confirmé. Rien n'a été fait.",
-    "forbidden": "Vous n'avez pas le droit de faire ceci.",
+    "forbidden": "Vous n'avez pas l'autorisation pour cette action.",
     "project_closed": "Ce chantier est clôturé, annulé ou archivé.",
     "invalid_transition": "Cette demande a déjà été traitée. Rechargez la page.",
     "code_taken": "Ce nom est déjà pris.",
-    "not_found": "Introuvable, ou vous ne voyez pas ce chantier.",
+    "not_found": "Introuvable, ou vous n'avez pas accès à ce chantier.",
     "invalid_event": "Cette action a peut-être déjà été enregistrée. Rechargez la page et vérifiez.",
-    "insufficient_stock": "Pas assez de stock pour cela.",
-    "invalid_quantity": "Cette quantité n'est pas valable.",
+    "insufficient_stock": "Stock insuffisant.",
+    "invalid_quantity": "Cette quantité n'est pas valide.",
     "batch_required": "Choisissez le lot de l'article.",
     "invalid_rate": "Ce taux de TVA n'est pas actif.",
     "vat_rate_retired": "Depuis le 1er janvier 2026, seuls les taux de TVA de 20 %, 10 % et 0 % s'appliquent : choisissez-en un pour chaque ligne.",
-    "invalid_date": "Cette date n'est pas valable.",
-    "stock_moved_after": "Ce matériel a déjà été utilisé, compté ou transféré après la réception — annulation impossible.",
+    "invalid_date": "Cette date n'est pas valide.",
+    "stock_moved_after": "Ce matériel a déjà été utilisé, compté ou transféré après la réception : annulation impossible.",
     "already_decided": "Cette réception est déjà annulée. Rechargez la page.",
     "document_linked": "Cette réception est liée à une facture fournisseur confirmée : annulation impossible.",
-    "other": "Cela n'a pas fonctionné. Réessayez."
+    "other": "Une erreur est survenue. Réessayez."
   }
 }
