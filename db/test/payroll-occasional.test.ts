@@ -4,7 +4,7 @@
 // yearly list, and the AI wall (functions refuse; the ledger entry is hidden whole; the bank row of the checks too).
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { seedCompany, type Role, type SeededCompany } from '../src/seed.js';
+import { seedCompany, seedPartners, type Role, type SeededCompany } from '../src/seed.js';
 import { createTestDb, expectLedgerClean, ledgerOn, type TestDb, type UserCtx } from '../src/testing.js';
 
 type Json = Record<string, any>;
@@ -254,7 +254,7 @@ describe('later migrations keep the branches', () => {
 });
 
 describe('bank lines naming a payee are personal (1032)', () => {
-  it('masked for a bank reader without payroll.view, shown to a payroll.view holder; the tokens are not readable', async () => {
+  it('per payee, outflows only: a receipt or a supplier line sharing one name stays unflagged and keeps its proposals', async () => {
     const co = await seedCompany(t, 'Occasionnels fictifs banque');
     await q(as(co, 'owner'), 'SELECT app.set_payroll_enabled(true)');
     const account = randomUUID();
@@ -262,18 +262,32 @@ describe('bank lines naming a payee are personal (1032)', () => {
     await admin('INSERT INTO company_file_keys(id,company_id,wrapped_key) VALUES ($1,$2,$3)', [key, co.companyId, 'test:' + Buffer.alloc(60).toString('base64')]);
     await admin(`INSERT INTO bank_accounts(company_id,id,label,bank_name,rib_key_id,rib_enc,rib_last4)
       VALUES ($1,$2,'Compte fictif','Banque fictive',$3,$4,'0000')`, [co.companyId, account, key, Buffer.concat([Buffer.from('MSDRV1\0\0'), Buffer.alloc(56)])]);
-    await payee(co, 'Zoubairfictif Élbaz', 'ZF100001');
+    await payee(co, 'Mohamedfictif Âlamifictif', 'ZF100001');
+    await payee(co, 'Zorrofictif', 'ZF100002');
+    const { customer } = await seedPartners(t, co);
+    const receipt = (await one<{ id: string }>(as(co, 'owner'), "SELECT app.record_customer_payment($1,'transfer',500000,'2026-11-02') AS id", [customer])).id;
     const lines = [
-      ['2026-11-02', 'VIR ZOUBAIRFICTIF ELBAZ', '-70000', '11930000'],
-      ['2026-11-03', 'FRAIS TENUE', '-1000', '11929000'],
+      ['2026-11-02', 'VIR RECU MOHAMEDFICTIF CLIENT', '500000', '12500000'], // receipt, one shared first name: no
+      ['2026-11-03', 'VIR MOHAMEDFICTIF ALAMIFICTIF', '-70000', '12430000'], // outflow, both tokens of one payee: yes
+      ['2026-11-04', 'ALAMIFICTIF TRANS', '-1000', '12429000'], // outflow, one token of a two-word payee: no
+      ['2026-11-05', 'VIR ZORROFICTIF', '-2000', '12427000'], // outflow, the only token of a one-word payee: yes
+      ['2026-11-06', 'VERSEMENT ZORROFICTIF', '3000', '12430000'], // receipt naming the one-word payee: no
+      ['2026-11-07', 'VIR MOHAMEDFICTIF ZORROFICTIF', '-4000', '12426000'], // one token each of two payees: the one-word one: yes
     ];
-    const statement = (await one<{ id: string }>(as(co, 'owner'), "SELECT app.bank_statement_grid_once($1,$2,'2026-11-01','2026-11-30',12000000,11929000,$3) AS id",
+    const statement = (await one<{ id: string }>(as(co, 'owner'), "SELECT app.bank_statement_grid_once($1,$2,'2026-11-01','2026-11-30',12000000,12426000,$3) AS id",
       [randomUUID(), account, JSON.stringify(lines)])).id;
     const labels = async (role: Role) => (await q<{ label: string }>(as(co, role), 'SELECT label FROM app.bank_lines($1) ORDER BY line_no', [statement])).map((r) => r.label);
-    expect(await labels('finance')).toEqual(['Virement — masqué', 'FRAIS TENUE']);
-    expect(await labels('owner')).toEqual(['VIR ZOUBAIRFICTIF ELBAZ', 'FRAIS TENUE']);
+    const M = 'Virement — masqué';
+    expect(await labels('finance')).toEqual(['VIR RECU MOHAMEDFICTIF CLIENT', M, 'ALAMIFICTIF TRANS', M, 'VERSEMENT ZORROFICTIF', M]);
+    expect(await labels('owner')).toEqual(lines.map((l) => l[1]));
+    expect((await admin<{ personal: boolean }>('SELECT personal FROM bank_statement_lines WHERE statement_id = $1 ORDER BY line_no', [statement]))
+      .map((r) => r.personal)).toEqual([false, true, false, true, false, true]);
+    // The customer receipt still gets its match proposal (a personal line would get none, 0269).
+    const [first] = await q<{ id: string }>(as(co, 'owner'), 'SELECT id FROM app.bank_lines($1) ORDER BY line_no LIMIT 1', [statement]);
+    expect((await q<{ target_id: string }>(as(co, 'owner'), 'SELECT target_id FROM app.bank_line_choices($1)', [first!.id])).map((r) => r.target_id))
+      .toContain(receipt);
     expect(await admin('SELECT token FROM occasional_payee_name_tokens WHERE company_id = $1 ORDER BY token', [co.companyId]))
-      .toEqual([{ token: 'elbaz' }, { token: 'zoubairfictif' }]);
+      .toEqual([{ token: 'alamifictif' }, { token: 'mohamedfictif' }, { token: 'zorrofictif' }]);
     await expect(q(as(co, 'owner'), 'SELECT count(*) FROM occasional_payee_name_tokens')).rejects.toMatchObject({ code: '42501' });
   });
 });

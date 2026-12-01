@@ -355,7 +355,7 @@
     "other": "Mosaid n'a pas pu faire cela. Réessayez ; si cela continue, contactez le support."
   },
   "occ": {
-    "intro": "Pour un particulier qui ne fait pas partie du personnel, payé pour un travail ponctuel. Mosaid retient l’IR à la source (30 % du brut) et l’inscrit à payer à la DGI. Pas pour : un professionnel inscrit (patente, ICE), un auto-entrepreneur, un médecin ou un enseignant (autre taux), un artiste (cachets).",
+    "intro": "Pour un particulier qui ne fait pas partie du personnel, payé pour un travail ponctuel. Mosaid retient l’IR à la source et l’inscrit à payer à la DGI. Pas pour : un professionnel inscrit (patente, ICE), un auto-entrepreneur, un médecin ou un enseignant (autre taux), un artiste (cachets).",
     "new": "Nouveau paiement",
     "year": "Année",
     "yearPrev": "Année précédente",

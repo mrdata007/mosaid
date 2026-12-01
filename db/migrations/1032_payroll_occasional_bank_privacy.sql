@@ -4,7 +4,10 @@
 -- The payee table is behind the payroll wall (forced RLS, payroll.view), so the bank import (bank.manage) cannot read
 -- it. Its name TOKENS are kept apart for this flag only: occasional_payee_name_tokens, written by a trigger on
 -- occasional_payees, read only by the definer import function (RLS on, a payroll.view policy, NO grant to app_user).
--- Tokens are lower-case, unaccented, 3 characters or more (fewer false flags; a bank label has no accents).
+-- Tokens are lower-case, unaccented, 3 characters or more (a bank label has no accents). A line is flagged only when it
+-- is an OUTFLOW and ONE payee has at least two of its tokens in it (its only token for a one-word name), matched per
+-- payee: a receipt or a supplier line sharing one first name stays unflagged (the flag is one-way, and a personal line
+-- gets no match proposals (0269) and no bounce detection (0270)).
 --
 -- Restated: app.bank_statement_grid_once from 0268_bank_statements.sql:104 (its only definition). One change: + the
 -- payee tokens in the personal flag. OWNER / REVOKE / GRANT restated.
@@ -62,7 +65,7 @@ DECLARE
   private_line boolean;
   keyword_flag boolean;
   employee_tokens text[];
-  payee_tokens text[];
+  label_tokens text[];
 BEGIN
   PERFORM app.require_permission('bank.import');
   v := app._event_begin(p_event,'bank_statement_grid',h);
@@ -91,8 +94,6 @@ BEGIN
   SELECT array_agg(DISTINCT token) INTO employee_tokens FROM public.employees e
     CROSS JOIN LATERAL regexp_split_to_table(lower(e.display_name),'[^[:alnum:]]+') token
     WHERE e.company_id=c AND token<>'';
-  -- W4-4 (1032): the names of occasional payees too (unaccented tokens, kept outside the payroll wall for this flag only).
-  SELECT array_agg(DISTINCT t.token) INTO payee_tokens FROM public.occasional_payee_name_tokens t WHERE t.company_id=c;
   FOR line IN SELECT value FROM jsonb_array_elements(p_rows) LOOP
     pos := pos+1;
     IF jsonb_typeof(line) IS DISTINCT FROM 'array' THEN RAISE EXCEPTION 'invalid_input'; END IF;
@@ -119,8 +120,18 @@ BEGIN
       OR normalized_label ~* '\m(compte|rib|iban)\M[[:space:]#:.-]*(n[°º][[:space:]]*)?[0-9]([ .-]?[0-9]){9,}'
       OR normalized_label ~ '[0-9]([^[:alnum:]]*[0-9]){23}';
     IF private_line THEN description := 'Virement — masqué'; END IF;
-    private_line := private_line OR description LIKE '%Virement — masqué%' OR coalesce(employee_tokens && regexp_split_to_array(lower(description),'[^[:alnum:]]+'),false)
-      OR coalesce(payee_tokens && regexp_split_to_array(translate(lower(description),'àâäéèêëîïôöùûüç','aaaeeeeiioouuuc'),'[^[:alnum:]]+'),false);
+    private_line := private_line OR description LIKE '%Virement — masqué%' OR coalesce(employee_tokens && regexp_split_to_array(lower(description),'[^[:alnum:]]+'),false);
+    -- W4-4 (1032): an OUTFLOW naming one occasional payee: at least two of that payee's tokens in the label (its only
+    -- token for a one-word name). Per payee, never a pooled list: a receipt or a supplier line sharing one first name
+    -- keeps its match proposals and bounce detection (Fable re-check).
+    IF NOT private_line AND amount < 0 THEN
+      label_tokens := regexp_split_to_array(translate(lower(description),'àâäéèêëîïôöùûüç','aaaeeeeiioouuuc'),'[^[:alnum:]]+');
+      private_line := EXISTS (
+        SELECT 1 FROM public.occasional_payee_name_tokens t
+         WHERE t.company_id=c
+         GROUP BY t.payee_id
+        HAVING count(*) FILTER (WHERE t.token = ANY (label_tokens)) >= least(2, count(*)));
+    END IF;
     INSERT INTO public.bank_statement_lines(company_id,statement_id,line_no,booked_on,label,amount_centimes,printed_centimes,personal,keyword_flag,accountant_review,line_hash)
       VALUES(c,v,pos,day,description,amount,printed,private_line,keyword_flag,keyword_flag,digest);
     balance := balance+amount;
