@@ -114,6 +114,10 @@ import { PAY_RUN_OPS, PAYROLL_OPS, PAYSLIP_DOCUMENT_OPS, PAYSLIP_OPS } from './o
 // W4-4 (1030-1031): occasional outside workers, flat IR withholding
 import { OCCASIONAL_OPS } from './ops/payroll-occasional.js';
 export * from './ops/payroll-occasional.js';
+// 1120: CNSS e-BDS (the month's préétabli, the BDS file)
+import { CNSS_OPS } from './ops/payroll-cnss.js';
+export * from './ops/payroll-cnss.js';
+export * from './cnss-ebds.js';
 export * from './ops/bank-accounts.js';
 // sage-task-3
 import { BANK_STATEMENT_OPS } from './ops/bank-statements.js';
@@ -148,6 +152,8 @@ export const ALL_OPS: readonly OpDef[] = [...CORE_OPS, ...AUTH_OPS, ...PEOPLE_OP
   ...PAYSLIP_DOCUMENT_OPS,
   // W4-4 (1030-1031): occasional outside workers (payroll.occasional_*)
   ...OCCASIONAL_OPS,
+  // 1120: CNSS e-BDS (payroll.cnss_*)
+  ...CNSS_OPS,
   // sage-task-3
   ...BANK_STATEMENT_OPS,
   // Onboarding
