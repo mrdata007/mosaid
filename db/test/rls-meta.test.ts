@@ -152,6 +152,10 @@ describe('RLS meta', () => {
   for (const name of ['payroll_settings', 'pay_rubrics', 'employee_pay_terms', 'employee_pay_facts']) OWNER_POLICY.add(name);
   // Payroll C4 (0956): pay runs, same rules.
   for (const name of ['pay_runs', 'pay_run_employees']) OWNER_POLICY.add(name);
+  // 0991: cheque books and drafts also use forced RLS with definer-only reads and writes.
+  for (const name of ['instrument_books', 'instrument_leaves', 'issued_instruments', 'issued_instrument_allocations']) {
+    OWNER_POLICY.add(name);
+  }
   // Payroll C6 (0959): payslips and their lines, same rules.
   for (const name of ['payslips', 'payslip_lines']) OWNER_POLICY.add(name);
   // sage-task-3

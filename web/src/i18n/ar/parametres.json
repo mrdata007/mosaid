@@ -515,6 +515,8 @@
     "credit_manage": "تحديد سقف ائتمان الزبون",
     "supplier_payments_view": "عرض أداءات المورّدين",
     "supplier_payments_record": "تسجيل أداء مورّد",
+    "cheques_prepare": "إعداد الشيكات والكمبيالات",
+    "cheques_issue": "إصدار الشيكات والكمبيالات",
     "cash_view": "عرض الصناديق",
     "cash_manage": "إدارة الصناديق",
     "expenses_draft": "تصوير مصروف (مسودة)",

@@ -129,6 +129,39 @@ test.describe('P-11 / P-12 Utilisateurs', () => {
   });
 });
 
+test.describe('Cheque permissions on a 375 px phone', () => {
+  test.use({ viewport: { width: 375, height: 812 } });
+  const labels = {
+    fr: { tab: "Droits d'accès", prepare: 'Préparer les chèques et les effets', issue: 'Émettre les chèques et les effets', record: 'Enregistrer un paiement fournisseur', dir: 'ltr' },
+    ar: { tab: 'صلاحيات الولوج', prepare: 'إعداد الشيكات والكمبيالات', issue: 'إصدار الشيكات والكمبيالات', record: 'تسجيل أداء مورّد', dir: 'rtl' },
+  } as const;
+  for (const lang of ['fr', 'ar'] as const) {
+    test(lang, async ({ page }) => {
+      const text = labels[lang];
+      await open(page, '/a/parametres/roles/' + ROLE.magasin + '?lang=' + lang, { fresh: true });
+      await page.getByRole('tab', { name: text.tab }).click();
+      await expect(page.locator('html')).toHaveAttribute('dir', text.dir);
+      const prepare = page.getByRole('checkbox', { name: text.prepare });
+      const issue = page.getByRole('checkbox', { name: text.issue });
+      const record = page.getByRole('checkbox', { name: text.record });
+      await prepare.check();
+      await expect(record).not.toBeChecked();
+      await issue.check();
+      await expect(record).toBeChecked();
+      for (const box of [prepare, issue]) {
+        const bounds = await box.evaluate((el) => {
+          const label = (el as HTMLInputElement).labels?.[0];
+          if (!label) throw new Error('Missing permission label');
+          const { left, right } = label.getBoundingClientRect();
+          return { left, right };
+        });
+        expect(bounds.left).toBeGreaterThanOrEqual(0);
+        expect(bounds.right).toBeLessThanOrEqual(375);
+      }
+    });
+  }
+});
+
 test.describe('Rôles', () => {
   test('ticks: a code brings what it requires; the shop role takes draft codes only', async ({ page }) => {
     const seen = await open(page, `/a/parametres/roles/${ROLE.magasin}`, { fresh: true });

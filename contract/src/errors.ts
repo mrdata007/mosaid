@@ -203,6 +203,7 @@ export const DB_CODES = [
   // 0135: tenders.create_from_notice on a notice the importer could not read (409)
   'notice_unreadable',
   'not_member',
+  'number_taken',
   'other_company',
   'over_allocated',
   'seller_cash_art_193',

@@ -75,8 +75,9 @@ describe('template roles from template_role_permissions (0019)', () => {
     // 60 from 0068 (tenders.view, tenders.manage, tenders.submit); 61 from 0089 (pricelists.manage); 62 from 0098 (connectors.link, no template);
     // 65 from 0115 (inbox.submit, inbox.view, inbox.process); 68 from 0130 (contracts.view, contracts.manage, contracts.post); 72 from 0145 (crm.view, crm.view_all, crm.manage, crm.configure);
     // 73 from 0165 (credit.manage); 74 from 0166 (sales.own); 75 from 0195 (data.import, admin template); 79 from 0230 (ledger.view, ledger.post_manual, ledger.setup, periods.close; none in admin).
-    // sage-task-3 brought the catalogue to 82. The six 0950 payroll rights are opt-in for admin.
-    expect(PERMISSION_CODES).toHaveLength(82 + payrollCodes.length);
+    // sage-task-3 brought the catalogue to 82. The six 0950 payroll rights are opt-in
+    // for admin. Migration 0991 adds two rights to the supplier-payment templates.
+    expect(PERMISSION_CODES).toHaveLength(82 + payrollCodes.length + 2);
     expect(admin).toHaveLength(PERMISSION_CODES.length - excluded.size);
     expect(await codes('owner')).toEqual([]);
     for (const role of ROLES.filter((r) => r !== 'owner')) {

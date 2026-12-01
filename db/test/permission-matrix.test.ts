@@ -9,6 +9,7 @@ import type { Db } from '../src/db.js';
 import { PERMISSION_CODES, TEMPLATE_ROLES } from '../src/permissions.js';
 import { ROLES, seedCatalog, seedCompany, seedPartners, seedProduction, type Role, type SeededCatalog, type SeededCompany, type SeededProduction } from '../src/seed.js';
 import { createTestDb, type TestDb, type UserCtx } from '../src/testing.js';
+import { instrumentAccount } from './fixtures/issued-instruments.js';
 
 type Q = Db['query'];
 type Deny = 'forbidden_role' | 'zero_rows' | 'permission_denied';
@@ -21,6 +22,7 @@ interface Fixture {
   usage: string;
   project: string;
   supplier: string;
+  chequeBook: string;
   receipt: string;
   customer: string;
   deliveryNote: string;
@@ -191,6 +193,14 @@ export const MATRIX: readonly Probe[] = [
     kind: 'call',
     run: (q, f) => q(`SELECT app.record_supplier_payment($1, 'transfer', 100, '2026-01-02')`, [f.supplier]),
   },
+  {
+    code: 'cheques.prepare', deny: 'forbidden_role', kind: 'call',
+    run: (q, f) => q('SELECT app.issued_save($1::jsonb)', [JSON.stringify({
+      client_event_id: crypto.randomUUID(), book_id: f.chequeBook, payee_name: 'Essai', amount_centimes: 100,
+      issue_date: '2026-01-02', place: 'Rabat',
+    })]),
+  },
+  { code: 'cheques.issue', deny: 'forbidden_role', kind: 'call', run: (q) => q('SELECT app.instrument_book_accounts()') },
   {
     code: 'expenses.draft',
     deny: 'forbidden_role',
@@ -389,6 +399,10 @@ beforeAll(async () => {
   const partners = await seedPartners(t, A);
   const owner = ctx(A, 'owner');
   const worker = ctx(A, 'worker');
+  const account = await instrumentAccount(t, { co: A, as: (role) => ctx(A, role) });
+  const [book] = await t.asUser(owner, (q) => q<{ id: string }>('SELECT app.instrument_book_create($1::jsonb) AS id', [
+    JSON.stringify({ client_event_id: crypto.randomUUID(), bank_account_id: account, kind: 'cheque', first_number: '0000001', last_number: '0000001' }),
+  ]));
   await t.asUser(owner, (q) => q(`SELECT app.post_stock_movement($1, $2, NULL, 'receipt', 10, 120000, 'test', NULL)`, [cat.wood, cat.warehouse]));
   const project = (await t.asUser(owner, (q) => q<{ id: string }>(`SELECT app.create_project('Cuisine', 'test/c.jpg')::text AS id`)))[0]!.id;
   const run = (await t.asUser(owner, (q) => q<{ id: string }>('SELECT app.create_production_run($1, 1)::text AS id', [prod.product])))[0]!.id;
@@ -464,7 +478,7 @@ beforeAll(async () => {
   const opp = (
     await t.asUser(owner, (q) => q<{ id: string }>(`SELECT app.opportunity_create_once(gen_random_uuid(), 'Probe card', NULL, '{}'::jsonb)::text AS id`))
   )[0]!.id;
-  fx = { cat, prod, run, usage, project, supplier: partners.supplier, receipt, customer: partners.customer, deliveryNote, register, expense, site, siteHidden, opp };
+  fx = { cat, prod, run, usage, project, supplier: partners.supplier, chequeBook: book!.id, receipt, customer: partners.customer, deliveryNote, register, expense, site, siteHidden, opp };
 });
 
 afterAll(async () => {
