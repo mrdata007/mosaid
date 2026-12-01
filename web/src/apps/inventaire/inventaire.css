@@ -163,6 +163,16 @@
   }
 }
 
+/* G6 Réassort › Commander: the count and the button over the list, wrapping on a phone. */
+.o-reorder-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--mo-s-2);
+  margin-block-end: var(--mo-s-2);
+}
+
 /* N5 Réassort › Commander une fois: one row per item (name, quantity to buy, unit). */
 .o-reorder-lines {
   display: grid;

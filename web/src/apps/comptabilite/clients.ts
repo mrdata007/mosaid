@@ -50,6 +50,16 @@ export function dueCell(r: { dueDate: string | null; overdueDays: number | null 
 }
 const late = (r: { overdueDays: number | null }) => r.overdueDays !== null && r.overdueDays > 0;
 
+/**
+ * G6 Avoirs: the server's payment state (app.document_open) only covers invoices and openings, so a credit note always
+ * came back null and the Paiement column was empty. A posted credit note is applied the moment it is posted (it is
+ * subtracted from the invoice it corrects, app._document_open_rows "credits"): the pill says so. Draft / cancelled: none.
+ */
+export const paymentValue = (r: { kind: string; status: string; paymentState: string | null }): string | null => (r.kind === 'credit_note' ? (r.status === 'posted' ? 'applied' : null) : r.paymentState);
+const APPLIED_PILL: Badge = { tone: 'success', s: 'ok', labelKey: f('paymentState.applied') };
+export const paymentBadge = (r: { kind: string; status: string; paymentState: string | null }): Badge | null =>
+  r.kind === 'credit_note' ? (r.status === 'posted' ? APPLIED_PILL : null) : r.paymentState === null ? null : (PAYMENT_PILL[r.paymentState] ?? null);
+
 function invoicesListDef(kind: 'invoices' | 'credit_notes') {
   const draftRow = (r: InvoiceRow) => r.status === 'draft';
   const columns: ColumnDef<InvoiceRow>[] = [
@@ -75,7 +85,7 @@ function invoicesListDef(kind: 'invoices' | 'credit_notes') {
       width: 122,
       needs: ['payments.view'],
     },
-    { id: 'payment', labelKey: f('columns.payment'), widget: 'badge', value: (r) => r.paymentState, badge: (r) => (r.paymentState === null ? null : (PAYMENT_PILL[r.paymentState] ?? null)), optional: 'show', width: 158, needs: ['payments.view'] },
+    { id: 'payment', labelKey: f('columns.payment'), widget: 'badge', value: paymentValue, badge: paymentBadge, optional: 'show', width: 158, needs: ['payments.view'] },
     // BTP-007: Paiement / Statut wide enough for "Partiellement réglée" / "Solde d'ouverture" with their shape (no clipped
     // pill); the dates and amounts give the room back, so the row is as wide as before
     { id: 'status', labelKey: f('columns.status'), widget: 'badge', value: (r) => (r.kind === 'opening' ? 'opening' : r.status), badge: (r) => (r.kind === 'opening' ? INVOICE_STATUS.opening : INVOICE_STATUS[r.status]) ?? null, sort: 'status', optional: 'show', phoneWidth: 104, width: 150 },

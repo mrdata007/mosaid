@@ -1,5 +1,6 @@
 // Search box with facets (catalogue G-10): facets, a text input that proposes "Rechercher <champ> pour : …",
 // and the toggler that opens the panel. Backspace in an empty box removes the last facet.
+import './search.css';
 import { useState, type KeyboardEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { readPref, writePref } from '../../lib/prefs';
@@ -69,7 +70,7 @@ export function SearchBar({ def, prefsKey, state, onChange, title }: { def: Sear
   };
 
   return (
-    <div className="o-searchview">
+    <div className="o-searchview" data-wrap-facets={def.wrapFacets || undefined}>
       <div className="o-searchview__box">
         <SearchIcon className="o-searchview__icon" />
         <ul className="o-searchview__facets">

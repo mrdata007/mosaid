@@ -37,6 +37,7 @@ export function analyseSearch(today: Date): SearchDef {
     ],
     defaultFilters: ['orders', `date:${options[0]!.id}`],
     maxGroupBys: 1,
+    wrapFacets: true,
   };
 }
 

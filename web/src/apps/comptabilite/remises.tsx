@@ -72,6 +72,8 @@ export const REMISES_LIST = defineLocalList<typeof bankDepositsList, SlipRow>({
   actionMenu: [],
   createStub: false,
   createNeeds: ['payments.record'],
+  // G6: say why it is empty, not "Cliquez sur Nouveau" (the button is on the screen)
+  emptyHelp: { titleKey: k('emptyTitle'), bodyKeys: [k('emptyHelp')] },
   page: (all, q) => {
     const states = q.filters.filter((f): f is SlipStatus => f in SLIP_STATUS);
     const rows = states.length ? all.filter((r) => states.includes(r.status)) : all;

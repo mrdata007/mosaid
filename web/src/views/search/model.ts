@@ -50,6 +50,8 @@ export interface SearchDef {
   implicitFilters?: { id: string; unless: string[] }[];
   /** How many group-by levels the op accepts (the S1 list ops: 1). Adding one more replaces the last. */
   maxGroupBys: number;
+  /** G6: the box grows downward and the facets wrap on a second line (analysis screens), instead of scrolling inside the box. */
+  wrapFacets?: boolean;
 }
 
 export type SearchState = Pick<ViewState, 'filters' | 'groupBy' | 'search'>;
