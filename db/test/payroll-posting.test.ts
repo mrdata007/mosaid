@@ -110,6 +110,8 @@ beforeAll(async () => {
   c = await seedCompany(t, 'Paie validation fictive C');
   off = await seedCompany(t, 'Paie validation éteinte');
   for (const co of [a, b, c]) await q(as(co, 'owner'), 'SELECT app.set_payroll_enabled(true)');
+  // 0972: a Marches company has payroll from its plan; its owner switches it off (was: off until switched on).
+  await q(as(off, 'owner'), 'SELECT app.set_payroll_enabled(false)');
   await ledgerOn(t, a.companyId, '2026-01-01');
   await ledgerOn(t, c.companyId, '2026-01-01');
   const [device] = await admin<{ id: string }>(

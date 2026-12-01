@@ -5,6 +5,8 @@
 //     three tiles are gone; ticked again they are back. A non-owner sees the box disabled.
 //   - Rôles: the Chef de chantier role is not listed while the pack is off (still there once it is on again)
 //   - a pack_off refusal is said in plain words (nothing deleted)
+//   - 0972 payroll by plan: on Atelier the owner sees "Disponible avec Pro" instead of a switch; a refusal
+//     plan_upgrade_required is said in plain words
 import { CONSTRUCTION_PACK_CODES, companySetConstructionPack, mePermissions } from '@erp/contract';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -15,6 +17,8 @@ import { createQueryClient } from '../../../api/query';
 import { failure, fixtureTransport, type FixtureEntry } from '../../../api/transport';
 import { SessionGate } from '../../../auth/SessionGate';
 import { i18n } from '../../../i18n';
+import arCommon from '../../../i18n/ar/common.json';
+import arParametres from '../../../i18n/ar/parametres.json';
 import { appRoutes } from '../../../router';
 import { ShellConfigProvider, type ViewRenderers } from '../../../shell/context';
 import { ListView } from '../../../views/list/ListView';
@@ -27,12 +31,15 @@ const VIEWS: ViewRenderers = { list: (p) => <ListView {...p} /> };
 const PACK_APPS = ['chantiers', 'pointage', 'marches'];
 const OWNER = ['users.manage', 'company.edit', 'employees.view', 'sales.view', 'sales.manage', 'partners.view', ...CONSTRUCTION_PACK_CODES];
 
-function renderAt(path: string, opts: { owner?: boolean; pack?: boolean; first?: FixtureEntry[] } = {}) {
+function renderAt(path: string, opts: { owner?: boolean; pack?: boolean; first?: FixtureEntry[]; payrollAvailable?: boolean } = {}) {
   const admin = adminServer({ owner: opts.owner ?? true });
   const transport = fixtureTransport(
     [
       ...(opts.first ?? []),
-      ...companyServer({ isOwner: opts.owner ?? true, constructionPack: opts.pack ?? true, permissions: OWNER }),
+      ...companyServer({
+        isOwner: opts.owner ?? true, constructionPack: opts.pack ?? true, permissions: OWNER,
+        ...(opts.payrollAvailable === undefined ? {} : { payrollAvailable: opts.payrollAvailable }),
+      }),
       ...admin.entries.filter((e) => e.op !== mePermissions && e.op !== companySetConstructionPack && e.op.name !== 'me.company'),
     ],
     { 'GET /v1/web/session': { status: 200, body: { state: 'signed_in', displayName: 'Samir Démo' } }, ...admin.routes },
@@ -126,6 +133,30 @@ it('lets the owner turn payroll on and off without requesting a PIN', async () =
   await user.click(payroll);
   await waitFor(() => expect(payroll).not.toBeChecked());
   expect(calls('company.set_payroll_enabled').map((c) => c.input)).toEqual([{ on: true }, { on: false }]);
+});
+
+describe('payroll by plan (0972)', () => {
+  it('Atelier: no payroll switch, the box says the plan that has it', async () => {
+    renderAt('/a/parametres/general?section=metiers', { payrollAvailable: false });
+    expect(await screen.findByText('Disponible avec Pro')).toBeInTheDocument();
+    expect(screen.getByText('La paie est comprise dans les formules Pro et Marchés.')).toBeInTheDocument();
+    expect(screen.queryByRole('checkbox', { name: 'Activer la paie' })).not.toBeInTheDocument();
+    expect(screen.getByRole('checkbox', { name: 'Pack construction' })).toBeInTheDocument();
+  });
+
+  it('Pro / Marchés: the switch is drawn as before', async () => {
+    renderAt('/a/parametres/general?section=metiers', { payrollAvailable: true });
+    expect(await screen.findByRole('checkbox', { name: 'Activer la paie' })).toBeInTheDocument();
+    expect(screen.queryByText('Disponible avec Pro')).not.toBeInTheDocument();
+  });
+
+  it('a plan_upgrade_required refusal is said in plain words, in French and Arabic', async () => {
+    const key = errorKey(new ApiFailure(403, 'plan_upgrade_required'));
+    expect(key).toBe('errors.planUpgrade');
+    expect(i18n.t(key)).toMatch(/Disponible avec les formules Pro et Marchés/);
+    expect(arCommon.errors.planUpgrade).toMatch(/برو والصفقات/);
+    expect(arParametres.general.payrollPlanOnly).toMatch(/برو/);
+  });
 });
 
 describe('Rôles', () => {

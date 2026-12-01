@@ -57,7 +57,8 @@ export const CORE_ENTRIES = [
   }),
   registerOp(meCompany, {
     sql: `SELECT c.id::text AS id, c.name, c.invoicing_live, c.lock_confirmed_orders, app.company_prices_include_vat() AS prices_include_vat,
-                 c.invoice_number_format, app.is_owner() AS is_owner, c.construction_pack, c.payroll_enabled,
+                 c.invoice_number_format, app.is_owner() AS is_owner, c.construction_pack,
+                 app.payroll_enabled() AS payroll_enabled, app.payroll_in_plan() AS payroll_available,
                  app.company_invoicing_status() AS invoicing_status, app.invoicing_auto_notice() AS invoicing_auto_notice, app.company_cost_basis_status() AS cost_basis_status
             FROM public.companies c
            WHERE c.id = app.current_company_id()`,
@@ -76,6 +77,7 @@ export const CORE_ENTRIES = [
         isOwner: r.is_owner === true,
         constructionPack: r.construction_pack === true,
         payrollEnabled: r.payroll_enabled === true,
+        payrollAvailable: r.payroll_available === true,
         invoicingStatus: r.invoicing_status as never,
         invoicingAutoNotice: r.invoicing_auto_notice === true,
         // 0727: one jsonb from app.company_cost_basis_status() (any member)
@@ -99,7 +101,8 @@ export const CORE_ENTRIES = [
     guard: 'owner',
     map: (rows) => ({ on: rows[0]?.pack_on === true }),
   }),
-  // The owner opts in through an ordinary personal session, including while payroll is off.
+  // The owner switches payroll off / back on through an ordinary personal session, including while payroll is off.
+  // 0972: on is refused on a plan without payroll (403 plan_upgrade_required).
   registerOp(companySetPayrollEnabled, {
     sql: `SELECT app.set_payroll_enabled($1) AS enabled`,
     params: (i) => [i.on],

@@ -132,11 +132,12 @@ export function RecoveryPage() {
 }
 
 /** The link to it, under the login, "no device" and "locked" screens. Only an owner can use it. */
-export function RecoverLink() {
+/** 'link': a quiet text link (the split password sign-in); default: the outlined button of the PIN screens. */
+export function RecoverLink({ variant = 'button' }: { variant?: 'button' | 'link' }) {
   const { t } = useTranslation('auth');
   const s = useSession();
   return (
-    <button className="mo-auth__secondary" type="button" onClick={() => s.go('recover')}>
+    <button className={variant === 'link' ? 'mo-auth__textlink' : 'mo-auth__secondary'} type="button" onClick={() => s.go('recover')}>
       {t('recover.link')}
     </button>
   );

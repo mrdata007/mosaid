@@ -73,6 +73,8 @@ beforeAll(async () => {
   connector = device!.id;
   await q(as(a, 'owner'), 'SELECT app.set_payroll_enabled(true)');
   await q(as(b, 'owner'), 'SELECT app.set_payroll_enabled(true)');
+  // 0972: a Marches company has payroll from its plan; its owner switches it off (was: off until switched on).
+  await q(as(off, 'owner'), 'SELECT app.set_payroll_enabled(false)');
 }, 240_000);
 
 afterAll(async () => { await t?.db.close(); });
@@ -202,7 +204,9 @@ describe('rights, switch and AI wall', () => {
     };
     expect(await count([])).toBeGreaterThan(20);
     expect(await count(["SELECT set_config('app.ai_channel', '1', true)"])).toBe(0);
-    expect(await count(["UPDATE companies SET payroll_enabled = false WHERE id = current_setting('app.company_id')::uuid"])).toBe(0);
+    // 0972: the switch off is the owner's opt-out (the retired payroll_enabled is no longer read), or a plan without payroll.
+    expect(await count(["UPDATE companies SET payroll_opt_out = true WHERE id = current_setting('app.company_id')::uuid"])).toBe(0);
+    expect(await count(["UPDATE companies SET plan_tier = 'atelier' WHERE id = current_setting('app.company_id')::uuid"])).toBe(0);
   });
 });
 
