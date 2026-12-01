@@ -105,8 +105,17 @@ describe('through the executor', () => {
     for (const who of ['owner', 'rh']) {
       await runOp(exec, entry('payroll.pay_terms_set'), who, terms());
       await runOp(exec, entry('payroll.pay_facts_set'), who, facts());
-      expect(await runOp(exec, entry('payroll.rubrics_list'), who, {})).toHaveLength(25);
+      expect(await runOp(exec, entry('payroll.rubrics_list'), who, {})).toHaveLength(26);
     }
+    // D6 / D1 (0969): the overtime-base flag and the hours-to-days rounding go through the contract both ways.
+    const rubrics = payrollRubricsList.output.parse(await runOp(exec, entry('payroll.rubrics_list'), 'rh', {}));
+    expect(rubrics.filter((r) => r.inOvertimeBase).map((r) => r.code)).toEqual(['prime_imposable']);
+    const setting = { clientEventId: randomUUID(), validFrom: '2026-03-01', monthlyHours: null, hoursPerDay: null, absenceDivisorDays: null,
+      irRounding: null, amoSolidarityOnly: false, cimrEmployeeBp: null, cimrEmployerBp: null, workAccidentBp: null, salaryBankAccountId: null };
+    await runOp(exec, entry('payroll.settings_set'), 'rh', payrollSettingsSet.input.parse({ ...setting, cnssHoursRounding: 'up' }));
+    expect(payrollSettingsSet.input.safeParse({ ...setting, cnssHoursRounding: 'down' }).success).toBe(false);
+    const settings = payrollSettingsList.output.parse(await runOp(exec, entry('payroll.settings_list'), 'rh', {}));
+    expect(settings.find((r) => r.validFrom === '2026-03-01')).toMatchObject({ cnssHoursRounding: 'up' });
     for (const who of ['admin', 'finance']) {
       for (const [name, input] of [['payroll.employee_profile', { employeeId: employee }], ['payroll.pay_terms_set', terms()]] as const) {
         await expect(runOp(exec, entry(name), who, input), `${who} ${name}`).rejects.toThrow('forbidden_role');

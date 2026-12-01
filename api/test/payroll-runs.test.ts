@@ -79,6 +79,9 @@ describe('contract', () => {
     expect(parse({ variables: [{ rubric: 'prime_imposable', amountCentimes: 10.5 }] }).success).toBe(false);
     expect(parse({ variables: [{ rubric: 'Prime 10%', amountCentimes: 1000 }] }).success).toBe(false);
     expect(parse({ overtimeMinutes: { sunday: 60 } }).success).toBe(false);
+    // E5 (0970): public holidays worked, in halves.
+    expect(parse({ workedHolidayDays: 1.5 }).success).toBe(true);
+    expect(parse({ workedHolidayDays: 1.25 }).success).toBe(false);
   });
 });
 
@@ -106,8 +109,10 @@ describe('through the executor', () => {
     expect(got).toMatchObject({ year: 2026, month: 2, status: 'brouillon', fresh: true, warnings: [{ code: 'rate_unverified', blocking: true }] });
     const p = got.people[0]!;
     expect(p.typed).toEqual(typed);
-    // 5 000,00 - 2 days / 26 + 300,00 taxable bonus + 1 h on the rest day at +50 % of 5 000 / 191 h, + 10 % seniority (7 years).
+    // 5 000,00 - 2 days / 26 + 300,00 taxable bonus + 1 h on the rest day at +50 % of (5 000 + the 300,00 bonus, flagged
+    // in_overtime_base: art. 202, 0969) / 191 h = 41,623… → 41,62, + 10 % seniority (7 years).
     expect(p.lines.map((l) => l.rubric)).toEqual(expect.arrayContaining(['base', 'absence', 'hs_rest_day', 'anciennete', 'prime_imposable', 'cnss', 'ir']));
+    expect(p.lines.find((l) => l.rubric === 'hs_rest_day')).toMatchObject({ baseCentimes: 2775, rateBp: 5000, gainCentimes: 4162 });
     expect(p.totals!.gross_centimes).toBe(p.lines.filter((l) => l.kind === 'gain').reduce((s, l) => s + l.gainCentimes, 0));
     expect(got.legal.every((l) => l.validFrom === '2026-01-01')).toBe(true);
     const list = payrollRunsList.output.parse(await runOp(exec, entry('payroll.runs_list'), 'rh', {}));

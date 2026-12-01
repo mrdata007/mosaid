@@ -55,6 +55,8 @@ export const PayrollSettingsRow = z.strictObject({
   cimrEmployerBp: Bp.nullable(),
   workAccidentBp: Bp.nullable(),
   salaryBankAccountId: Id.nullable(),
+  /** How an hourly worker's normal hours become CNSS declared days (× 26 / 191); null = the default 'nearest'. */
+  cnssHoursRounding: z.enum(['nearest', 'up']).nullable(),
   updatedAt: z.string(),
 });
 
@@ -79,6 +81,8 @@ export const payrollSettingsSet = defineOp({
     cimrEmployerBp: Bp.nullable(),
     workAccidentBp: Bp.nullable(),
     salaryBankAccountId: Id.nullable(),
+    /** Absent or null = the default 'nearest'. */
+    cnssHoursRounding: z.enum(['nearest', 'up']).nullable().optional(),
   }),
   output: IdAnswer,
 });
@@ -92,6 +96,9 @@ export const PayRubric = z.strictObject({
   inCnssBase: z.boolean(),
   inIrBase: z.boolean(),
   inSeniorityBase: z.boolean(),
+  /** "Inclus base HS" (Code du travail art. 202): the amount raises the overtime hourly rate. The API always sends it;
+   *  optional only so screens and fixtures written before it keep parsing. */
+  inOvertimeBase: z.boolean().optional(),
   ledgerKey: z.string().nullable(),
   system: z.boolean(),
   active: z.boolean(),
@@ -210,6 +217,8 @@ export const PayRunTyped = z.strictObject({
   absenceDays: HalfDays.optional(),
   paidLeaveDays: HalfDays.optional(),
   paidHolidayDays: HalfDays.optional(),
+  /** Public holidays worked: their +100 % (money only; the day itself is in the time worked). */
+  workedHolidayDays: HalfDays.optional(),
   /** Manual: minutes by bucket. Pointage: minutes moved out of the roll-call total (which is all 'day').
    *  Timesheets (hourly): minutes of the validated total paid as overtime. */
   overtimeMinutes: z.strictObject({ day: Minutes.optional(), night: Minutes.optional(), restDay: Minutes.optional(), restNight: Minutes.optional() }).optional(),
