@@ -48,7 +48,7 @@ test.describe('G6 Stock and Réassort', () => {
     await inventaire(page, [fixture(stockReorder, () => UNDER_MIN.slice(1))]);
     await page.goto('/a/inventaire/reassort?lang=ar');
     await expect(page.getByRole('button', { name: 'طلب الشراء', exact: true })).toBeVisible();
-    await expect(page.getByText('منتج واحد تحت الحد الأدنى')).toBeVisible();
+    await expect(page.getByText('1 منتج تحت الحد الأدنى')).toBeVisible();
     await noSideScroll(page);
   });
 });
