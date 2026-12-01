@@ -6,7 +6,8 @@ import { DEFAULT_PRINT_PROFILE, instrumentBooksGet, instrumentBooksList, issuedL
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import { webcrypto } from 'node:crypto';
 import { ApiFailure } from '../../../api/errors';
 import { createQueryClient } from '../../../api/query';
 import { fixture, fixtureTransport, type FixtureEntry, type RouteFixtures } from '../../../api/transport';
@@ -53,14 +54,14 @@ function renderAt(path: string, opts: { permissions?: string[]; first?: FixtureE
     },
   );
   const router = createMemoryRouter(appRoutes(), { initialEntries: [path] });
-  render(
+  const { unmount } = render(
     <SessionGate transport={transport} queryClient={createQueryClient()}>
       <ShellConfigProvider views={VIEWS}>
         <RouterProvider router={router} />
       </ShellConfigProvider>
     </SessionGate>,
   );
-  return { router, pf, user: userEvent.setup(), calls: (name: string) => transport.calls.filter((c) => c.name === name) };
+  return { router, pf, unmount, user: userEvent.setup(), calls: (name: string) => transport.calls.filter((c) => c.name === name) };
 }
 
 describe('the cheque issue date', () => {
@@ -156,6 +157,61 @@ it('offers only a reasoned retirement after a missing live PDF, in French and Ar
     expect(await form.findByText(/لم تصل نسخة PDF/)).toBeVisible();
     expect(form.queryByRole('button',{name:'تمت الطباعة بنجاح'})).toBeNull();
   } finally { await i18n.changeLanguage('fr'); }
+});
+
+it('recovers a print receipt when the register reopens and keeps it within the original sign-in', async ({ onTestFinished }) => {
+  onTestFinished(() => { vi.unstubAllGlobals(); });
+  vi.stubGlobal('crypto', webcrypto);
+  vi.stubGlobal('URL', class extends URL {
+    static override createObjectURL() { return 'blob:cheque-test'; }
+    static override revokeObjectURL() {}
+  });
+  const id = crypto.randomUUID(), leaf = crypto.randomUUID(), jobId = crypto.randomUUID(), number = '0000001';
+  const paper = { id, bookId:chequeBook.id, leafId:leaf, leafNumber:number, bankAccountId:chequeBook.bankAccountId,
+    kind:'cheque' as const, supplierId:null, expenseId:null, payeeName:'Essai', amountCentimes:10000, wordsLang:'fr' as const,
+    place:'Rabat', issueDate:'2025-01-01', dueDate:null, state:'prepared' as const, handwritten:false, outcome:null, outcomeOn:null };
+  let delivered = false;
+  const mount = () => renderAt('/a/comptabilite/portefeuille', { permissions:[...ACCOUNTANT,'cheques.prepare','cheques.issue'],
+    first:[fixture(instrumentBooksList,[chequeBook]), fixture(issuedList,[paper]), fixture(instrumentBooksGet,{...chequeBook,
+      createdBy:id, createdAt:'2025-01-01T10:00:00Z', leaves:[{id:leaf,number,state:'reserved',issuedInstrumentId:id,
+        spoiledReason:null,spoiledBy:null,spoiledAt:null,photoFileId:null}]})],
+    routes:{
+      'POST /v1/instrument-print/profile': {status:200,body:{id,layoutId:id,version:1,bankCode:'007',bankFamily:'Attijariwafa',
+        layout:{kind:'cheque',fields:{},protectedZones:{}},settings:DEFAULT_PRINT_PROFILE,generic:true,scaleOk:true,calibrated:true}},
+      'POST /v1/instrument-print/live': () => {
+        delivered = true;
+        const bytes = Uint8Array.of(97,98,99);
+        return {status:200,body:Object.assign(new Blob([bytes]),{arrayBuffer:async () => bytes.buffer})};
+      },
+      'POST /v1/instrument-print/history': () => ({status:200,body:delivered ? [{jobId,number,state:'printing',
+        answer:null,reason:null,photoFileId:null,reprintReason:null,current:true}] : []}),
+      'POST /v1/instrument-print/answer': {status:503,body:{code:'unavailable'}},
+    }});
+  async function openRegister(user: ReturnType<typeof userEvent.setup>) {
+    await user.click(await screen.findByRole('button',{name:'Nouveau'}));
+    const form = within(await screen.findByRole('dialog',{name:'Préparer un chèque'}));
+    await user.click(await form.findByText('Imprimer ou suivre un papier enregistré'));
+    return form;
+  }
+  const first = mount();
+  const form = await openRegister(first.user);
+  await first.user.click(form.getByText('Régler une imprimante'));
+  await first.user.type(form.getByLabelText('Nom de l’imprimante'),'Bureau');
+  await first.user.click(form.getByRole('button',{name:'Ouvrir le réglage'}));
+  await form.findByText('Imprimante calibrée pour ce carnet.');
+  await first.user.click(form.getByRole('checkbox',{name:/J’ai vérifié le numéro/}));
+  await first.user.click(form.getByRole('button',{name:'Imprimer en taille réelle (100 %)'}));
+  await form.findByRole('button',{name:'Bien imprimé'});
+  await first.user.click(form.getByRole('button',{name:'Annuler'}));
+  const reopened = await openRegister(first.user);
+  await first.user.click(await reopened.findByRole('button',{name:'Bien imprimé'}));
+  expect(first.calls('POST /v1/instrument-print/answer').map(c => c.input)).toEqual([{
+    jobId, answer:'ok', receivedHash:'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad',
+  }]);
+  first.unmount();
+  const fresh = await openRegister(mount().user);
+  expect(await fresh.findByText(/Le PDF n’a pas été reçu/)).toBeVisible();
+  expect(fresh.queryByRole('button',{name:'Bien imprimé'})).toBeNull();
 });
 
 describe('portfolio rules', () => {

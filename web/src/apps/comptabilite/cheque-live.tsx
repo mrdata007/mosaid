@@ -17,8 +17,11 @@ const labelKey = (name: string) => ('compta:issuedCheque.' + name) as LabelKey;
 const prefix = '/v1/instrument-print/';
 const Answered = z.strictObject({ ok: z.literal(true) });
 type Profile = z.output<typeof PrinterStatus>;
-type Attempt = z.output<typeof PrintHistory>[number];
 type Failure = 'spoiled' | 'lost' | 'nothing_out';
+
+// Keep outstanding receipts across register remounts within the same tab and sign-in.
+const printReceipts = new WeakMap<object, Map<string, string>>();
+const receiptKey = (paperId: string, number: string) => paperId + '.' + number;
 
 export function LiveChequePrint({ bookId, kind, profile }: { bookId: string; kind: 'cheque' | 'lcn'; profile: Profile | null }) {
   const label = useLabel(), session = useSession(), client = useApiClient(), queries = useQueryClient();
@@ -31,6 +34,8 @@ export function LiveChequePrint({ bookId, kind, profile }: { bookId: string; kin
   const history = useQuery({ queryKey: ['issued.print-history', paper?.id], enabled: open && !!paper, retry: false,
     queryFn: () => client.route(() => session.transport.post(prefix + 'history', { id: paper!.id }), PrintHistory) });
   const current = history.data?.find(j => j.current);
+  const receipts = session.identity ? printReceipts.get(session.identity) : undefined;
+  const receipt = paper && current ? receipts?.get(receiptKey(paper.id, current.number)) : undefined;
   const detail = useOp(issuedGet, {id:paper?.id ?? ''}, {enabled:open && paper?.outcome==='rejected'});
   const nextFree = book.data?.leaves.find(l => l.state === 'free')?.number;
   const [replacePrinted, setReplacePrinted] = useState(false), [reportPrinted, setReportPrinted] = useState(false);
@@ -42,7 +47,7 @@ export function LiveChequePrint({ bookId, kind, profile }: { bookId: string; kin
   const [photo, setPhoto] = useState<{ id: string; file: File } | null>(null);
   const [error, setError] = useState<unknown>(null), [busy, setBusy] = useState(false);
   const running = useRef(false);
-  const [pdf, setPdf] = useState<{ url: string; paperId: string; number: string; hash: string } | null>(null);
+  const [pdf, setPdf] = useState<{ url: string; paperId: string; number: string } | null>(null);
   const [outcome,setOutcome] = useState<'cashed'|'rejected'|'cancelled'>('cashed');
   const [noticeOn, setNoticeOn] = useState(''), [outcomeDay, setOutcomeDay] = useState(todayIso);
   const rejected = paper?.outcome === 'rejected';
@@ -54,11 +59,6 @@ export function LiveChequePrint({ bookId, kind, profile }: { bookId: string; kin
     return event.current.id;
   }
   useEffect(() => () => { if (pdf) URL.revokeObjectURL(pdf.url); }, [pdf]);
-  const proofKey = (n: string) => 'issued.print.receipt.' + paper!.id + '.' + n;
-  function proof(job: Attempt) {
-    if (pdf?.paperId === paper?.id && pdf?.number === job.number) return pdf?.hash;
-    try { return sessionStorage.getItem(proofKey(job.number)); } catch { return null; }
-  }
   function reset() {
     setChecked(''); setReason(''); setReplacePrinted(false); setReportPrinted(false);
     setPhoto(null); setPdf(null); setError(null); setNoticeOn(''); setOutcome('cashed'); setOutcomeDay(todayIso());
@@ -74,18 +74,20 @@ export function LiveChequePrint({ bookId, kind, profile }: { bookId: string; kin
     }
   }
   async function livePrint() {
-    if (!paper || !number || checked !== number || !profile?.id || !profile.calibrated) return;
+    if (!session.identity || !paper || !number || checked !== number || !profile?.id || !profile.calibrated) return;
     const item = { paperId: paper.id, number, ...(replacing && current ? { previousJobId:current.jobId, reprintReason:reason.trim() } : {}) };
     const blob = await withStepUp(session, () => client.route(() => session.transport.post(prefix + 'live',
       { profileId:profile.id, papers:[item] }), z.instanceof(Blob)));
     const bytes = await crypto.subtle.digest('SHA-256', await blob.arrayBuffer());
     const hash = Array.from(new Uint8Array(bytes), b => b.toString(16).padStart(2,'0')).join('');
-    try { sessionStorage.setItem(proofKey(number),hash); } catch { /* The current tab still has the proof. */ }
-    setPdf({ url:URL.createObjectURL(blob), paperId:paper.id, number, hash });
+    const outstanding = printReceipts.get(session.identity) ?? new Map<string, string>();
+    outstanding.set(receiptKey(paper.id, number), hash);
+    printReceipts.set(session.identity, outstanding);
+    setPdf({ url:URL.createObjectURL(blob), paperId:paper.id, number });
     setChecked(''); setReason(''); setReplacePrinted(false);
   }
   async function answer(ok: boolean) {
-    if (!current) return;
+    if (!paper || !current || (ok && !receipt)) return;
     let photoFileId: string | undefined;
     if (!ok && photo) {
       const upload = session.transport.upload?.bind(session.transport);
@@ -93,9 +95,10 @@ export function LiveChequePrint({ bookId, kind, profile }: { bookId: string; kin
       await client.route(() => upload('/v1/files?id=' + photo.id + '&kind=document',photo.file),FileUploadAnswer);
       photoFileId=photo.id;
     }
-    const payload = ok ? { jobId:current.jobId, answer:'ok',receivedHash:proof(current) } :
+    const payload = ok ? { jobId:current.jobId, answer:'ok',receivedHash:receipt } :
       { jobId:current.jobId, answer:failure, reason:reason.trim(), photoFileId };
     await withStepUp(session, () => client.route(() => session.transport.post(prefix+'answer',payload),Answered));
+    receipts?.delete(receiptKey(paper.id, current.number));
     reset();
   }
   async function give(handwritten: boolean) {
@@ -152,7 +155,7 @@ export function LiveChequePrint({ bookId, kind, profile }: { bookId: string; kin
               onLoad={e => { try { e.currentTarget.contentWindow?.print(); } catch { /* A PDF viewer can require a tap. */ } }}/>
             <a href={pdf.url} target="_blank" rel="noreferrer">{label(labelKey('actualSize'))}</a>
           </>}
-          {proof(current) ? <button type="button" onClick={() => void run(() => answer(true))}>{label(labelKey('printOk'))}</button> :
+          {receipt ? <button type="button" onClick={() => void run(() => answer(true))}>{label(labelKey('printOk'))}</button> :
             <p role="alert">{label(labelKey('lostDownload'))}</p>}
         </>}
         {(current?.state === 'printing' || (current?.state === 'printed' && reportPrinted)) && <>
