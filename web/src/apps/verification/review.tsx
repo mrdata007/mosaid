@@ -278,7 +278,7 @@ function BillBody({ bill, asked, billId }: { bill: Bill; asked: AskedBill | null
   return (
     <>
       <BillDuplicateWarning billId={billId} />
-      <div className="o-sheet__groups o-verif__bill">
+      <div className="o-sheet__groups o-verif__bill-groups">
         <div className="o-sheet__group">
           <Compared label={t('bill.supplier')} now={bill.supplierName} asked={a?.supplierName} />
           <Compared label={t('bill.ref')} now={bill.supplierRef} asked={a?.supplierRef} />

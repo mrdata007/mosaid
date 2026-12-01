@@ -36,7 +36,7 @@ export function UploadReaderStatus() {
   return (
     <p className="o-inbox-reader" role="status" data-reader={state}>
       <Shape s={state === 'on' ? 'info' : 'warn'} />
-      {t(`reader.upload.${state === 'on' || state === 'off' ? state : 'unknown'}`)}
+      <span>{t(`reader.upload.${state === 'on' || state === 'off' ? state : 'unknown'}`)}</span>
     </p>
   );
 }

@@ -380,12 +380,19 @@
   object-fit: contain;
 }
 
-.o-verif__bill:has(> .o-verif__doc) {
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(200px, 1fr);
+/* under the two groups of fields by default (tablet, phone); a third column beside them on a wide screen */
+.o-verif__bill-groups > .o-verif__doc {
+  grid-column: 1 / -1;
+  margin-block-start: var(--o-verif-gap);
 }
 
-@media (width < 48em) {
-  .o-verif__bill:has(> .o-verif__doc) {
-    grid-template-columns: 1fr;
+@media (width >= 75em) {
+  .o-sheet__groups.o-verif__bill-groups:has(> .o-verif__doc) {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(240px, 1fr);
+  }
+
+  .o-verif__bill-groups > .o-verif__doc {
+    grid-column: auto;
+    margin-block-start: 0;
   }
 }
