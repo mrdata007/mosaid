@@ -24,7 +24,9 @@
 --   app._payroll_typed_misfits(jsonb,jsonb) 0957:264  + time_mode only for a day worker on timesheets; no typed 'day'
 --                                                       overtime under it
 --   app._payroll_run_build(uuid,uuid)      0974:1269 C8/E3 proration, E2 daily presence, C12/E1 cap (0973's year to
---                                                       date untouched: a prorated month is an ordinary posted month)
+--                                                       date untouched: a prorated month is an ordinary posted month);
+--                                                       for W4-2 (#252): terms.cnss_subject = false is passed to the
+--                                                       engine and no_cnss_number does not block for that person
 
 -- Restated from 0974_payroll_cimr_exempt_insurance.sql:226 (W4-3 E2: + time_mode).
 CREATE OR REPLACE FUNCTION app._payroll_typed_check(p_typed jsonb) RETURNS void
@@ -281,6 +283,11 @@ BEGIN
   IF v_terms ->> 'seniority_start' IS NOT NULL THEN
     v_inputs := v_inputs || jsonb_build_object('seniority_start', v_terms ->> 'seniority_start');
   END IF;
+  -- W4-3 for W4-2 (#252, C23): a person not subject to CNSS (the gérant's "assujetti CNSS" switch in the pay terms)
+  -- says so to the engine. Absent before #252: nothing changes.
+  IF v_terms -> 'cnss_subject' = 'false'::jsonb THEN
+    v_inputs := v_inputs || jsonb_build_object('cnss_subject', false);
+  END IF;
   -- C7: the year to date from the posted payslips (stored totals, never recomputed), and the leaving month.
   SELECT jsonb_build_object(
            'months', count(DISTINCT p.month) FILTER (WHERE p.month < r.month),
@@ -531,8 +538,10 @@ BEGIN
 
   -- Person checks (§2.2, §3.4).
   IF e.cnss_number IS NULL THEN
+    -- W4-3 for W4-2 (#252): never blocking for a person not subject to CNSS (said, nothing to declare).
     v_warn := v_warn || jsonb_build_array(jsonb_build_object('code', 'no_cnss_number',
-      'blocking', NOT coalesce((v_typed ->> 'cnss_missing_ack')::boolean, false)));
+      'blocking', NOT coalesce((v_typed ->> 'cnss_missing_ack')::boolean, false)
+                  AND v_terms -> 'cnss_subject' IS DISTINCT FROM 'false'::jsonb));
   END IF;
   -- Joining or leaving in the month: said, never blocking any more (W4-3 C8/E3: monthly staff are prorated above, or
   -- RH counted the month by hand with partial_month_ack; when the proration cannot apply, partial_month_divisor

@@ -349,3 +349,49 @@ describe('the year to date stays right with a prorated first month (joining in A
     await expectLedgerClean(t, as(y, 'owner'));
   });
 });
+
+// For W4-2 (#252, C23): the gérant's "assujetti CNSS" switch lives in the pay terms (#252's column). The run passes
+// cnss_subject = false to the engine and never blocks on a missing CNSS number for that person. Before #252 the terms
+// carry no such key, so this test puts it there by wrapping app._payroll_profile in this test database only (restored
+// after). Fails on main: no cnss_subject input, no_cnss_number blocks.
+describe('W4-2 hook: a person not subject to CNSS', () => {
+  it('gets cnss_subject = false in the inputs and no blocking no_cnss_number; anyone else still blocks', async () => {
+    const insert = async (name: string) => (await admin<{ id: string }>(
+      `INSERT INTO employees (company_id, display_name, face_photo_path, hourly_cost_centimes, worker_kind, cnss_number, cnss_state, hired_on, active)
+       VALUES ($1, $2, 'p/face.jpg', 0, 'permanent', NULL, 'a_immatriculer', '2015-01-01', true) RETURNING id::text AS id`, [z.companyId, name]))[0]!.id;
+    const gerant = await insert('Gérant non assujetti fictif Z');
+    const other = await insert('Salarié sans n° CNSS fictif Z');
+    for (const e of [gerant, other]) {
+      await terms(z, e, 'mois', 2000000, 'manual');
+      await facts(z, e, 0);
+    }
+    const [orig] = await admin<{ def: string }>(`SELECT pg_get_functiondef('app._payroll_profile(uuid,uuid,date)'::regprocedure) AS def`);
+    await admin(orig!.def.replace(/FUNCTION app\._payroll_profile\(/, 'FUNCTION app._payroll_profile_w43(').replace(/^CREATE OR REPLACE/, 'CREATE'));
+    await admin(`CREATE OR REPLACE FUNCTION app._payroll_profile(p_company uuid, p_employee uuid, p_month date) RETURNS jsonb
+                   LANGUAGE plpgsql STABLE SET search_path = app, public, pg_temp AS $f$
+                 DECLARE v jsonb := app._payroll_profile_w43(p_company, p_employee, p_month);
+                 BEGIN
+                   PERFORM app._payroll_wall();
+                   IF p_employee = '${gerant}'::uuid AND v -> 'terms' <> 'null'::jsonb THEN
+                     v := jsonb_set(v, '{terms,cnss_subject}', 'false'::jsonb);
+                   END IF;
+                   RETURN v;
+                 END $f$`);
+    try {
+      const rh = as(z, 'rh');
+      const run = (await admin<{ id: string }>(`SELECT id::text FROM pay_runs WHERE company_id = $1 AND year = 2026 AND month = 4 AND status <> 'annule'`,
+        [z.companyId]))[0]?.id ?? await open(rh, 2026, 4);
+      await compute(rh, run);
+      const r = await get(rh, run);
+      const g = person(r, gerant);
+      expect(g.inputs.cnss_subject).toBe(false);
+      expect(g.warnings).toEqual([{ code: 'no_cnss_number', blocking: false }]);
+      const o = person(r, other);
+      expect(o.inputs.cnss_subject).toBeUndefined();
+      expect(o.warnings).toEqual([{ code: 'no_cnss_number', blocking: true }]);
+    } finally {
+      await admin(orig!.def);
+      await admin('DROP FUNCTION app._payroll_profile_w43(uuid, uuid, date)');
+    }
+  });
+});
