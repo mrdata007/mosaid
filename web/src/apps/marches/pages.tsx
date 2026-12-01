@@ -15,7 +15,7 @@ import { dayKey } from '../../views/chatter/time';
 import { dateText } from '../../views/form/parse';
 import { Empty, ErrorState, Loading } from '../../views/states/states';
 import { ViewSwitcher } from '../../views/ViewSwitcher';
-import { eventLink, isEcheancesView, monthOf, VIEW_PREF_KEY, type EcheancesView } from './echeances-calendar';
+import { eventLink, isEcheancesView, monthOf, type EcheancesView } from './echeances-calendar';
 import { EcheancesCalendar } from './echeances-view';
 import { byDay, localText, monthRange, parseMonth, shiftMonth, vaultTone } from './logic';
 import { mk, mt } from './ui';
@@ -39,10 +39,10 @@ export function EcheancesPage() {
     p.set('m', `${next.year}-${String(next.month).padStart(2, '0')}`);
     setParams(p, { replace: true });
   };
-  const [view, setViewState] = useState<EcheancesView>(() => readPref(VIEW_PREF_KEY, 'list', isEcheancesView));
+  const [view, setViewState] = useState<EcheancesView>(() => readPref(`marches.echeances.start`, 'list', isEcheancesView));
   const setView = (v: EcheancesView) => {
     setViewState(v);
-    writePref(VIEW_PREF_KEY, v);
+    writePref(`marches.echeances.start`, v);
   };
   const range = monthRange(ym.year, ym.month);
   // the same op and input as the list; the calendar keeps the last month on screen while the next one loads

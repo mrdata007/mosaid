@@ -13,7 +13,8 @@ export function eventLink(e: Pick<CalendarEvent, 'kind' | 'tenderId' | 'guarante
 }
 
 export type EcheancesView = 'list' | 'calendar';
-export const VIEW_PREF_KEY = 'marches.echeances.view';
+/** The view Échéances starts on, kept in this browser (lib/prefs: a screen preference, `.start` like home.start). pages.tsx writes the same key as a literal (the storage test reads it). */
+export const VIEW_PREF_KEY = 'marches.echeances.start';
 export const isEcheancesView = (v: unknown): v is EcheancesView => v === 'list' || v === 'calendar';
 
 export interface GridDay {
