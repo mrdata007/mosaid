@@ -23,6 +23,7 @@ import type { LabelKey } from '../registry';
 import { PAYMENT_STATUS } from './clients';
 import { todayIso } from './money';
 import '../../views/form/form.css';
+import '../../views/form/formbar.css';
 import '../../views/list/list.css';
 import './portfolio.css';
 
@@ -169,8 +170,8 @@ export function ReleveClient() {
     <div className="o-pf-view">
       <ControlPanel start={<Breadcrumbs crumbs={a.crumbs} />} />
       <div className="o-content o-pf-content">
-        <div className="o-pf-bar">
-          <div className="o-field o-pf-bar__customer">
+        <div className="o-formbar">
+          <div className="o-field" data-size="wide">
             <label className="o-field__label" htmlFor={`${ids}-c`}>
               {label(k('customer'))}
             </label>
@@ -181,23 +182,25 @@ export function ReleveClient() {
               }} source={customers} />
             </div>
           </div>
-          <div className="o-field">
+          <div className="o-field" data-size="date">
             <label className="o-field__label" htmlFor={`${ids}-f`}>
               {label(k('from'))}
             </label>
             <div className="o-field__value">
-              <DateInput id={`${ids}-f`} value={from} onChange={(value) => updateFilter('from', value ?? '')} invalid={!from || badRange} required />
+              <DateInput id={`${ids}-f`} value={from} onChange={(value) => updateFilter('from', value ?? '')} invalid={!from || badRange} required placeholder="hint" />
             </div>
           </div>
-          <div className="o-field">
+          <div className="o-field" data-size="date">
             <label className="o-field__label" htmlFor={`${ids}-t`}>
               {label(k('to'))}
             </label>
             <div className="o-field__value">
-              <DateInput id={`${ids}-t`} value={to} onChange={(value) => updateFilter('to', value ?? '')} invalid={!to || badRange} required />
+              <DateInput id={`${ids}-t`} value={to} onChange={(value) => updateFilter('to', value ?? '')} invalid={!to || badRange} required placeholder="hint" />
             </div>
           </div>
-          <ReportButtons report="customer_statement" params={{customerId,from,to}} disabled={!ready} />
+          <div className="o-formbar__actions">
+            <ReportButtons report="customer_statement" params={{customerId,from,to}} disabled={!ready} />
+          </div>
         </div>
         {body}
       </div>

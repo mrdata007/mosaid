@@ -1,6 +1,10 @@
 /* Rapprocher › Saisir un relevé (EPI-011): a stacked form — each label above its field, the dates and balances on
-   one row that wraps on a phone, the file picker drawn in French (the native "Choose File" is hidden but stays the
-   labelled input), the help line above the box, the line errors in a list. */
+   one row that wraps on a phone, the file picker drawn in French (views/form/FilePicker, G2), the help line above
+   the box, the line errors in a list. G2: a labelled button opens it (it was a bare disclosure arrow). */
+.o-bank-entry__toggle {
+  margin-block: 4px 8px;
+}
+
 .o-bank-entry {
   display: grid;
   gap: 14px;
@@ -50,36 +54,6 @@
 }
 .o-bank-entry .o-field__input[aria-invalid="true"] {
   border-color: var(--o-color-danger, #b91c1c);
-}
-.o-bank-entry__picker {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 12px;
-  position: relative;
-  cursor: pointer;
-}
-.o-bank-entry__picker .o-bank-entry__label {
-  flex-basis: 100%;
-}
-/* the real input: invisible but focusable and clickable through its label (and found by its label in tests) */
-.o-bank-entry__file-input {
-  position: absolute;
-  inline-size: 1px;
-  block-size: 1px;
-  opacity: 0;
-  overflow: hidden;
-}
-.o-bank-entry__file-input:focus-visible + .o-bank-entry__choose {
-  outline: 2px solid var(--o-color-action, #2563eb);
-  outline-offset: 2px;
-}
-.o-bank-entry__file-input:disabled + .o-bank-entry__choose {
-  opacity: 0.6;
-}
-.o-bank-entry__file-name {
-  color: var(--o-color-text-muted, #6b7280);
-  overflow-wrap: anywhere;
 }
 .o-bank-entry__issues {
   padding: 10px 12px;

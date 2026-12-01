@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { usePermissions } from '../../shell/context';
 import { DateInput } from '../form/DateInput';
 import { useExport } from './download';
+import '../form/formbar.css';
 import './export.css';
 
 type Report = 'aged_customers' | 'aged_suppliers' | 'tax_report' | 'customer_statement';
@@ -47,29 +48,29 @@ export function AccountantCard({ year, month }: { year: number; month: number })
   return (
     <section className="o-pf-band">
       <h2 className="o-pf-band__title">{t('exportFile.accountant')}</h2>
-      <div className="o-pf-bar">
-        <label>
-          {t('exportFile.from')}
-          <DateInput
-            id={id + '-from'}
-            invalid={!from || (!!to && from > to)}
-            value={from}
-            onChange={setFrom}
-            required
-          />
-        </label>
-        <label>
-          {t('exportFile.to')}
-          <DateInput id={id + '-to'} invalid={!to || (!!from && from > to)} value={to} onChange={setTo} required />
-        </label>
-        <button
-          type="button"
-          className="o-btn o-btn--primary"
-          disabled={busy || !from || !to || from > to}
-          onClick={() => void start('accountant', { from, to })}
-        >
-          {t('exportFile.download')}
-        </button>
+      <div className="o-formbar">
+        <div className="o-field" data-size="date">
+          <label className="o-field__label" htmlFor={id + '-from'}>
+            {t('exportFile.from')}
+          </label>
+          <DateInput id={id + '-from'} invalid={!from || (!!to && from > to)} value={from} onChange={setFrom} required placeholder="hint" />
+        </div>
+        <div className="o-field" data-size="date">
+          <label className="o-field__label" htmlFor={id + '-to'}>
+            {t('exportFile.to')}
+          </label>
+          <DateInput id={id + '-to'} invalid={!to || (!!from && from > to)} value={to} onChange={setTo} required placeholder="hint" />
+        </div>
+        <div className="o-formbar__actions">
+          <button
+            type="button"
+            className="o-btn o-btn--primary"
+            disabled={busy || !from || !to || from > to}
+            onClick={() => void start('accountant', { from, to })}
+          >
+            {t('exportFile.download')}
+          </button>
+        </div>
       </div>
       {busy && <span role="status">{t('exportFile.preparing')}</span>}
       {message && <p role="alert">{message}</p>}

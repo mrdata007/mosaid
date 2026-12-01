@@ -20,6 +20,7 @@ import { Empty, ErrorState, Loading, useToast } from '../../views/states/states'
 import type { LabelKey } from '../registry';
 import { billNumber } from './money';
 import '../../views/form/form.css';
+import '../../views/form/formbar.css';
 import '../../views/list/list.css';
 import './portfolio.css';
 
@@ -70,34 +71,36 @@ function Thresholds({ firstDays, secondDays }: { firstDays: number; secondDays: 
   }
   return (
     <form
-      className="o-pf-bar o-pf-settings"
+      className="o-formbar"
       aria-label={label(k('settings.title'))}
       onSubmit={(e) => {
         e.preventDefault();
         void save();
       }}
     >
-      <div className="o-field">
+      <div className="o-field" data-size="short">
         <label className="o-field__label" htmlFor={`${ids}-a`}>
           {label(k('settings.first'))}
         </label>
         <div className="o-field__value">
-          <input id={`${ids}-a`} className="o-field__input o-pf-days" inputMode="numeric" value={first} onChange={(e) => setFirst(e.target.value)} />
+          <input id={`${ids}-a`} className="o-field__input" inputMode="numeric" dir="ltr" value={first} onChange={(e) => setFirst(e.target.value)} />
         </div>
       </div>
-      <div className="o-field">
+      <div className="o-field" data-size="short">
         <label className="o-field__label" htmlFor={`${ids}-b`}>
           {label(k('settings.second'))}
         </label>
         <div className="o-field__value">
-          <input id={`${ids}-b`} className="o-field__input o-pf-days" inputMode="numeric" value={second} onChange={(e) => setSecond(e.target.value)} />
+          <input id={`${ids}-b`} className="o-field__input" inputMode="numeric" dir="ltr" value={second} onChange={(e) => setSecond(e.target.value)} />
         </div>
       </div>
-      <button type="submit" className="o-btn o-btn--secondary" disabled={busy}>
-        {label(k('settings.save'))}
-      </button>
+      <div className="o-formbar__actions">
+        <button type="submit" className="o-btn o-btn--secondary" disabled={busy}>
+          {label(k('settings.save'))}
+        </button>
+      </div>
       {refused && (
-        <p className="o-money__refusal" role="alert">
+        <p className="o-money__refusal o-formbar__line" role="alert">
           {label(refused)}
         </p>
       )}
@@ -195,13 +198,13 @@ export function FacturesHorsDelai() {
         <p className="o-pf-legal" role="note">
           {label(k('note'))}
         </p>
-        <div className="o-pf-bar">
-          <div className="o-field">
+        <div className="o-formbar">
+          <div className="o-field" data-size="date">
             <label className="o-field__label" htmlFor={`${ids}-d`}>
               {label(k('asOf'))}
             </label>
             <div className="o-field__value">
-              <DateInput id={`${ids}-d`} value={asOf ?? q.data?.asOf ?? null} onChange={setAsOf} invalid={false} />
+              <DateInput id={`${ids}-d`} value={asOf ?? q.data?.asOf ?? null} onChange={setAsOf} placeholder="hint" />
             </div>
           </div>
         </div>

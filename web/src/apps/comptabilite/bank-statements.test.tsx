@@ -48,8 +48,9 @@ it('previews a file and saves its edited facts and fingerprint only on confirmat
   await user.upload(screen.getByLabelText(/Fichier CSV ou Excel/), new File(['fictif'],'test.csv',{type:'text/csv'}));
   expect(await screen.findByDisplayValue(/Essai; fictif/)).toHaveValue('sep=;\n2026-11-03;"Essai; fictif";-0.01;');
   expect(transport.calls.some(c=>c.name==='bank_statements.grid')).toBe(false);
-  await user.type(screen.getByLabelText('Du'), '2026-11-01');
-  await user.type(screen.getByLabelText('Au'), '2026-11-30');
+  // G2: the dates are typed jj/mm/aaaa (our DateInput; the browser's date box showed mm/dd/yyyy); sent ISO
+  await user.type(screen.getByLabelText('Du'), '01/11/2026');
+  await user.type(screen.getByLabelText('Au'), '30/11/2026');
   await user.type(screen.getByLabelText('Solde initial'), '1,00');
   await user.type(screen.getByLabelText('Solde final'), '0,99');
   await user.click(screen.getByRole('button',{name:'Vérifier et enregistrer'}));
@@ -102,12 +103,17 @@ it('BTP-005 / EPI-011: names each wrong line, sends nothing; then +200.00 typed 
   const router = createMemoryRouter(appRoutes(), {initialEntries:['/a/comptabilite/rapprocher']});
   render(<SessionGate transport={transport} queryClient={createQueryClient()}><ShellConfigProvider><RouterProvider router={router}/></ShellConfigProvider></SessionGate>);
   const user = userEvent.setup();
-  await user.click(await screen.findByText('Saisir un relevé', {}, { timeout: 10_000 }));
+  // G2: a labelled button (it was a bare disclosure arrow) that says whether the entry is open
+  const toggle = await screen.findByRole('button', { name: 'Saisir un relevé' }, { timeout: 10_000 });
+  expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  await user.click(toggle);
+  expect(toggle).toHaveAttribute('aria-expanded', 'true');
   // the file picker speaks French (the native input stays, hidden, under its label)
   expect(screen.getByText('Choisir un fichier')).toBeInTheDocument();
   expect(screen.getByText('Aucun fichier choisi')).toBeInTheDocument();
-  await user.type(screen.getByLabelText('Du'), '2026-11-01');
-  await user.type(screen.getByLabelText('Au'), '2026-11-30');
+  // G2: the dates are typed jj/mm/aaaa (our DateInput; the browser's date box showed mm/dd/yyyy); sent ISO
+  await user.type(screen.getByLabelText('Du'), '01/11/2026');
+  await user.type(screen.getByLabelText('Au'), '30/11/2026');
   await user.type(screen.getByLabelText('Solde initial'), '123500');
   await user.type(screen.getByLabelText('Solde final'), '123700');
   const box = screen.getByRole('textbox', { name: /Une opération par ligne/ });

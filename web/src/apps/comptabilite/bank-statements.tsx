@@ -4,7 +4,7 @@ import {
   statementAccounts, paymentsList, supplierPaymentsList, bankDepositsGet, paymentsGet, supplierPaymentsGet, type OpOutput, type OpInput,
 } from '@erp/contract';
 import { useQueryClient } from '@tanstack/react-query';
-import { useRef, useState, type FormEvent } from 'react';
+import { useId, useRef, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useApiClient, useOp } from '../../api/query';
 import { useSession } from '../../auth/session';
@@ -12,6 +12,8 @@ import { ApiFailure } from '../../api/errors';
 import { Breadcrumbs, useAction } from '../../shell/ActionPage';
 import { usePermissions } from '../../shell/context';
 import { Dialog } from '../../views/dialog/Dialog';
+import { DateInput } from '../../views/form/DateInput';
+import { FilePicker } from '../../views/form/FilePicker';
 import { ControlPanel } from '../../views/ControlPanel';
 import { Empty, ErrorState, Loading } from '../../views/states/states';
 
@@ -80,6 +82,11 @@ function EntryGrid({ accounts, onSaved, canManageAccounts }: { accounts: { id: s
   const [uploadError, setUploadError] = useState<unknown>();
   const [selectedAccount, setSelectedAccount] = useState('');
   const [addingAccount, setAddingAccount] = useState(false);
+  // G2: a labelled button opens the entry (it was a bare disclosure arrow); the dates are typed jj/mm/aaaa
+  const [open, setOpen] = useState(false);
+  const [start, setStart] = useState<string | null>(null);
+  const [end, setEnd] = useState<string | null>(null);
+  const ids = useId();
   const accountValue = selectedAccount && accounts.some((a) => a.id === selectedAccount) ? selectedAccount : (accounts[0]?.id ?? '');
   async function preview(file: File) {
     setLoading(true);
@@ -135,7 +142,10 @@ function EntryGrid({ accounts, onSaved, canManageAccounts }: { accounts: { id: s
     });
   }
   return <>
-    <details><summary>{t('enter')}</summary>
+    <button type="button" className="o-btn o-btn--secondary o-bank-entry__toggle" aria-expanded={open} aria-controls={`${ids}-entry`} onClick={() => setOpen((o) => !o)}>
+      {t('enter')}
+    </button>
+    {open && <div id={`${ids}-entry`}>
       {accounts.length === 0 && (
         <div role="status" style={{ marginBottom: '0.75rem' }}>
           <p>{t('noAccounts')}</p>
@@ -162,14 +172,14 @@ function EntryGrid({ accounts, onSaved, canManageAccounts }: { accounts: { id: s
           )}
         </div>
         <div className="o-bank-entry__row">
-          <label className="o-bank-entry__field">
-            <span className="o-bank-entry__label">{t('start')}</span>
-            <input className="o-field__input" name="start" type="date" required aria-invalid={headerIssues.includes('start') || headerIssues.includes('period') || undefined} />
-          </label>
-          <label className="o-bank-entry__field">
-            <span className="o-bank-entry__label">{t('end')}</span>
-            <input className="o-field__input" name="end" type="date" required aria-invalid={headerIssues.includes('end') || headerIssues.includes('period') || undefined} />
-          </label>
+          <div className="o-bank-entry__field">
+            <label className="o-bank-entry__label" htmlFor={`${ids}-start`}>{t('start')}</label>
+            <DateInput id={`${ids}-start`} name="start" value={start} onChange={setStart} required placeholder="hint" invalid={headerIssues.includes('start') || headerIssues.includes('period')} />
+          </div>
+          <div className="o-bank-entry__field">
+            <label className="o-bank-entry__label" htmlFor={`${ids}-end`}>{t('end')}</label>
+            <DateInput id={`${ids}-end`} name="end" value={end} onChange={setEnd} required placeholder="hint" invalid={headerIssues.includes('end') || headerIssues.includes('period')} />
+          </div>
           <label className="o-bank-entry__field">
             <span className="o-bank-entry__label">{t('opening')}</span>
             <input className="o-field__input" name="opening" inputMode="decimal" required aria-invalid={headerIssues.includes('opening') || undefined} />
@@ -179,13 +189,11 @@ function EntryGrid({ accounts, onSaved, canManageAccounts }: { accounts: { id: s
             <input className="o-field__input" name="closing" inputMode="decimal" required aria-invalid={headerIssues.includes('closing') || undefined} />
           </label>
         </div>
-        <label className="o-bank-entry__picker">
-          <span className="o-bank-entry__label">{t('file')}</span>
-          <input className="o-bank-entry__file-input" type="file" accept=".csv,.xlsx" disabled={loading || write.busy}
+        <div className="o-bank-entry__field">
+          <label className="o-bank-entry__label" htmlFor={`${ids}-file`}>{t('file')}</label>
+          <FilePicker id={`${ids}-file`} accept=".csv,.xlsx" disabled={loading || write.busy} fileName={loading ? t('reading') : fileName || null}
             onChange={e => { const file = e.target.files?.[0]; e.target.value = ''; if (file) { setFileName(file.name); void preview(file); } }} />
-          <span className="o-btn o-btn--secondary o-bank-entry__choose" aria-hidden="true">{t('chooseFile')}</span>
-          <span className="o-bank-entry__file-name">{loading ? t('reading') : fileName || t('noFile')}</span>
-        </label>
+        </div>
         {uploadError != null && <ErrorState error={uploadError} />}
         <label className="o-bank-entry__field o-bank-entry__grid">
           <span className="o-bank-entry__label">{t('grid')}</span>
@@ -208,7 +216,7 @@ function EntryGrid({ accounts, onSaved, canManageAccounts }: { accounts: { id: s
           <button className="o-btn o-btn--primary" disabled={write.busy || loading || accounts.length === 0}>{t('check')}</button>
         </div>
       </form>
-    </details>
+    </div>}
     {addingAccount && <BankAccountDialog onClose={() => setAddingAccount(false)} onSaved={(newId) => setSelectedAccount(newId)} />}
   </>;
 }
