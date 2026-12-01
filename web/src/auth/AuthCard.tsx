@@ -4,6 +4,10 @@ import { AuthCardFrame } from './AuthCardFrame';
 
 export { AuthError } from './AuthCardFrame';
 
-export function AuthCard({ title, children, languageSwitch = true }: { title: string; children?: ReactNode; languageSwitch?: boolean }) {
-  return <AuthCardFrame title={title} languageSwitch={languageSwitch ? <AuthLanguageToggle /> : undefined}>{children}</AuthCardFrame>;
+export function AuthCard({ title, children, languageSwitch = true, aside }: { title: string; children?: ReactNode; languageSwitch?: boolean; aside?: ReactNode }) {
+  return (
+    <AuthCardFrame title={title} languageSwitch={languageSwitch ? <AuthLanguageToggle /> : undefined} aside={aside}>
+      {children}
+    </AuthCardFrame>
+  );
 }

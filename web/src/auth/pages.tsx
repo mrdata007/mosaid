@@ -5,7 +5,7 @@ import { ApiFailure } from '../api/errors';
 import { AuthCard, AuthError } from './AuthCard';
 import { authErrorKey } from './messages';
 import { SetupPage } from './SetupPage';
-import { PasswordLoginForm, type AccessSheet } from './PasswordLoginPage';
+import { PasswordLoginForm, SignInAside, type AccessSheet } from './PasswordLoginPage';
 import { PIN_LENGTH, PinField } from './PinField';
 import { RecoverLink } from './RecoveryPage';
 import { MAX_TRIES, useSession } from './session';
@@ -29,12 +29,14 @@ export function LoginPage() {
   if (sheet) return <SetupPage sheet={sheet} onRestart={() => setSheet(null)} />;
   if (otherAccount) {
     return (
-      <AuthCard title={t('noDevice.title')}>
+      <AuthCard title={t('noDevice.title')} aside={<SignInAside />}>
         <p className="mo-auth__help">{t('login.otherAccountHelp')}</p>
         <PasswordLoginForm onPrepare={setSheet} onDone={() => setOtherAccount(false)} />
-        <button className="mo-auth__secondary" type="button" onClick={backToPin}>
-          {t('login.backToPin')}
-        </button>
+        <div className="mo-auth__more">
+          <button className="mo-auth__textlink" type="button" onClick={backToPin}>
+            {t('login.backToPin')}
+          </button>
+        </div>
       </AuthCard>
     );
   }
@@ -223,12 +225,14 @@ export function NoDevicePage() {
   const [sheet, setSheet] = useState<AccessSheet | null>(null);
   if (sheet) return <SetupPage sheet={sheet} onRestart={() => setSheet(null)} />;
   return (
-    <AuthCard title={t('noDevice.title')}>
+    <AuthCard title={t('noDevice.title')} aside={<SignInAside />}>
       <p className="mo-auth__help">{t('noDevice.help')}</p>
       {/* 0193: the access sheet (first connection) or the person's own password (a new computer) */}
       <PasswordLoginForm onPrepare={setSheet} />
-      <p className="mo-auth__hint mo-auth__hint--center">{t('noDevice.linkHelp')}</p>
-      <RecoverLink />
+      <div className="mo-auth__more">
+        <p className="mo-auth__hint">{t('noDevice.linkHelp')}</p>
+        <RecoverLink variant="link" />
+      </div>
     </AuthCard>
   );
 }

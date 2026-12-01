@@ -277,3 +277,429 @@
   color: var(--o-color-text);
   opacity: 1;
 }
+
+/* Password sign-in (no_device, "Autre compte"): split screen on desktop, one column on a phone. Neutral surfaces;
+   the indigo accent only on the main button and the pressed show-password eye. Everything below is scoped to
+   .mo-auth--split so the PIN, set-up and recovery cards keep their look. */
+.mo-auth--split {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  place-items: stretch;
+  align-content: start;
+  padding: 0;
+  background: var(--o-color-surface);
+}
+
+.mo-auth__pane {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mo-s-8);
+  padding: var(--mo-s-5) var(--mo-s-5) var(--mo-s-7);
+  background: var(--o-color-surface);
+}
+
+.mo-auth__bar {
+  display: flex;
+  inline-size: 100%;
+  max-inline-size: 400px;
+  margin-inline: auto;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--mo-s-4);
+}
+
+.mo-auth--split .mo-auth__logo {
+  inline-size: 120px;
+  margin: 0;
+}
+
+.mo-auth--split .mo-lang__auth {
+  margin: 0;
+}
+
+/* a quiet text switch; its padding hangs outside so the word lines up with the field edge (the tap area stays 44 px) */
+.mo-auth--split .mo-lang__link {
+  margin-inline-end: calc(-1 * var(--mo-s-4));
+  border-color: transparent;
+  color: var(--o-color-text-strong);
+  font-weight: var(--mo-weight-medium);
+}
+
+.mo-auth__body {
+  inline-size: 100%;
+  max-inline-size: 400px;
+  margin-inline: auto;
+}
+
+/* the wide Archivo of the mosaid.ma headings (Arabic keeps its normal width) */
+.mo-auth--split .mo-auth__title {
+  margin: 0 0 var(--mo-s-3);
+  font-family: var(--mo-font-display);
+  font-size: var(--mo-text-2xl);
+  font-stretch: 125%;
+  font-weight: var(--mo-weight-wordmark);
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+  text-align: start;
+}
+
+[dir="rtl"] .mo-auth--split .mo-auth__title {
+  font-stretch: 100%;
+  letter-spacing: 0;
+}
+
+.mo-auth--split .mo-auth__help {
+  margin: 0 0 var(--mo-s-7);
+  font-size: var(--mo-text-md);
+  line-height: 1.5;
+  text-align: start;
+}
+
+.mo-auth--split .mo-auth__form {
+  margin: 0;
+}
+
+.mo-auth--split .mo-auth__field {
+  margin-block-end: var(--mo-s-5);
+}
+
+.mo-auth--split .mo-auth__field label {
+  font-size: var(--mo-text-md);
+}
+
+.mo-auth--split .mo-auth__input {
+  inline-size: 100%;
+  block-size: var(--mo-s-10);
+  color: var(--o-color-text-strong);
+  border-color: var(--o-color-border-strong);
+}
+
+.mo-auth--split .mo-auth__input:focus-visible {
+  border-color: var(--o-color-primary);
+}
+
+.mo-auth--split .mo-auth__input[aria-invalid="true"] {
+  border-color: var(--mo-danger-ink);
+}
+
+/* a refused field keeps its red when focused: the ring takes the danger colour instead of the indigo */
+[data-customer] .mo-auth--split .mo-auth__input[aria-invalid="true"]:focus-visible {
+  outline-color: var(--mo-danger-ink);
+}
+
+.mo-auth--split .mo-auth__hint {
+  font-size: var(--mo-text-md);
+}
+
+.mo-auth__hint--error {
+  color: var(--mo-danger-ink);
+}
+
+/* the show-password eye sits inside the field, at its end */
+.mo-auth__control {
+  position: relative;
+}
+
+/* the field itself is left-to-right (phone numbers, passwords): in Arabic the eye sits on its left, so the room moves there */
+.mo-auth__control .mo-auth__input {
+  padding-inline-end: var(--mo-s-10);
+}
+
+[dir="rtl"] .mo-auth__control .mo-auth__input {
+  padding-inline: var(--mo-s-10) var(--mo-s-4);
+}
+
+.mo-auth__eye {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-end: 0;
+  display: grid;
+  place-items: center;
+  inline-size: var(--mo-s-10);
+  padding: 0;
+  background: transparent;
+  border: 0;
+  border-radius: var(--o-btn-radius);
+  color: var(--o-color-muted);
+  cursor: pointer;
+}
+
+.mo-auth__eye:hover {
+  color: var(--o-color-text-strong);
+}
+
+.mo-auth__eye[aria-pressed="true"] {
+  color: var(--o-color-primary);
+}
+
+.mo-auth__eye-icon {
+  inline-size: var(--mo-s-6);
+  block-size: var(--mo-s-6);
+}
+
+.mo-auth--split .mo-auth__error:not(:empty) {
+  margin: 0 0 var(--mo-s-5);
+  padding: var(--mo-s-3) var(--mo-s-4);
+  border-radius: var(--o-btn-radius);
+  background: var(--mo-danger-bg);
+  font-size: var(--mo-text-md);
+  line-height: 1.45;
+  text-wrap: pretty;
+}
+
+.mo-auth--split .mo-auth__submit {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--mo-s-3);
+  min-block-size: var(--mo-s-10);
+  font-size: var(--mo-text-lg);
+}
+
+/* not ready yet: still the indigo button, in its light tint with dark indigo text (readable); while signing in it keeps its full colour */
+[data-customer] .mo-auth--split .mo-auth__submit:disabled {
+  background: var(--o-color-primary-light);
+  color: var(--o-color-selection-text);
+  opacity: 1;
+}
+
+[data-customer] .mo-auth--split .mo-auth__submit[aria-busy="true"] {
+  background: var(--o-color-primary);
+  color: var(--o-color-on-primary);
+  cursor: progress;
+}
+
+.mo-auth__spinner {
+  inline-size: var(--mo-s-5);
+  block-size: var(--mo-s-5);
+  border: 2px solid currentcolor;
+  border-block-start-color: transparent;
+  border-radius: var(--mo-r-full);
+  animation: mo-auth-spin 0.8s linear infinite;
+}
+
+@keyframes mo-auth-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mo-auth__spinner {
+    animation-duration: 2.4s;
+  }
+}
+
+/* quiet text links (Mot de passe oublié, owner recovery, back to the PIN): ink, underlined, a full tap height */
+.mo-auth__textlink {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: var(--mo-tap-min);
+  padding: 0;
+  background: none;
+  border: 0;
+  color: var(--o-color-text-strong);
+  font: inherit;
+  text-align: start;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-decoration-skip-ink: none;
+  text-underline-offset: 0.2em;
+  cursor: pointer;
+}
+
+.mo-auth__textlink:hover {
+  text-decoration-thickness: 2px;
+}
+
+.mo-auth__forgot {
+  margin-block-start: var(--mo-s-4);
+}
+
+.mo-auth__more {
+  display: grid;
+  justify-items: start;
+  gap: var(--mo-s-2);
+  margin-block-start: var(--mo-s-6);
+  padding-block-start: var(--mo-s-5);
+  border-block-start: 1px solid var(--o-color-border);
+}
+
+.mo-auth--split .mo-auth__more .mo-auth__hint {
+  line-height: 1.5;
+}
+
+/* the other half, in the mosaid.ma style (Ali, 2026-12-01): the grey-lilac ground, the badge with the mark, a wide
+   uppercase Archivo headline, the modules as white tiles with the indigo line drawings, the deep indigo band.
+   On a phone only the band and the publisher stay, under the form. */
+.mo-auth__aside {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mo-s-5);
+  padding: 0 var(--mo-s-5) var(--mo-s-8);
+  background: var(--o-color-surface);
+}
+
+.mo-auth__badge,
+.mo-auth__pitch {
+  display: none;
+}
+
+.mo-auth__badge {
+  align-items: center;
+  align-self: flex-start;
+  gap: var(--mo-s-3);
+  min-block-size: var(--mo-tap-min);
+  margin: 0;
+  padding-block: var(--mo-s-2);
+  padding-inline: var(--mo-s-3) var(--mo-s-5);
+  border: 1px solid var(--o-color-border);
+  border-radius: var(--mo-r-full);
+  background: var(--o-color-surface);
+  font-size: var(--mo-text-md);
+  font-weight: var(--mo-weight-medium);
+  color: var(--o-color-text-strong);
+}
+
+.mo-auth__badge-mark {
+  flex: none;
+  inline-size: var(--mo-s-7);
+  block-size: auto;
+  color: var(--o-color-primary);
+}
+
+.mo-auth__pitch-title {
+  margin: 0 0 var(--mo-s-7);
+  font-family: var(--mo-font-display);
+  font-size: var(--mo-text-2xl);
+  font-stretch: 125%;
+  font-weight: var(--mo-weight-wordmark);
+  line-height: 1.05;
+  letter-spacing: -0.02em;
+  text-transform: uppercase;
+  color: var(--o-color-text-strong);
+  text-wrap: balance;
+}
+
+[dir="rtl"] .mo-auth__pitch-title {
+  font-stretch: 100%;
+  line-height: 1.35;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.mo-auth__apps {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--mo-s-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.mo-auth__app {
+  display: flex;
+  align-items: center;
+  gap: var(--mo-s-4);
+  min-block-size: var(--mo-s-11);
+  padding: var(--mo-s-4) var(--mo-s-5);
+  border: 1px solid var(--o-color-border);
+  border-radius: var(--design-radius, var(--mo-r-xl));
+  background: var(--o-color-surface);
+  font-size: var(--mo-text-md);
+  font-stretch: 110%;
+  font-weight: var(--mo-weight-bold);
+  line-height: 1.25;
+  color: var(--o-color-text-strong);
+}
+
+[dir="rtl"] .mo-auth__app {
+  font-stretch: 100%;
+}
+
+.mo-auth__app-icon {
+  flex: none;
+  inline-size: var(--mo-s-7);
+  block-size: var(--mo-s-7);
+  color: var(--o-color-primary);
+}
+
+.mo-auth__trust {
+  display: grid;
+  gap: var(--mo-s-4);
+  inline-size: 100%;
+  max-inline-size: 400px;
+  margin-inline: auto;
+}
+
+/* the deep band of mosaid.ma: fixed indigo tokens, so it stays the same in the dark theme */
+.mo-auth__band {
+  display: grid;
+  gap: var(--mo-s-4);
+  padding: var(--mo-s-5) var(--mo-s-6);
+  border-radius: var(--design-radius, var(--mo-r-xl));
+  background: var(--mo-indigo-press);
+  color: var(--mo-indigo-50);
+}
+
+.mo-auth__trust-line {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--mo-s-4);
+  margin: 0;
+  font-size: var(--mo-text-md);
+  line-height: 1.45;
+}
+
+.mo-auth__trust-icon {
+  flex: none;
+  inline-size: var(--mo-s-6);
+  block-size: var(--mo-s-6);
+  color: var(--mo-indigo-300);
+}
+
+.mo-auth__publisher {
+  margin: 0;
+  font-size: var(--mo-text-md);
+  color: var(--o-color-muted);
+}
+
+@media (width >= 60em) {
+  .mo-auth--split {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-content: stretch;
+  }
+
+  .mo-auth__pane {
+    padding: var(--mo-s-8) var(--mo-s-10);
+  }
+
+  /* top-aligned, not centred: a new error line must not move the title */
+  .mo-auth__body {
+    margin-block: var(--mo-s-5) 0;
+  }
+
+  .mo-auth__aside {
+    gap: var(--mo-s-8);
+    padding: var(--mo-s-8) var(--mo-s-10);
+    background: var(--o-color-page);
+    border-inline-start: 1px solid var(--o-color-border);
+  }
+
+  .mo-auth__badge {
+    display: inline-flex;
+  }
+
+  /* the headline on the same line as the form title: badge and bar are one tap high, then the same gap and margin */
+  .mo-auth__pitch {
+    display: block;
+    max-inline-size: 480px;
+    margin-block-start: var(--mo-s-5);
+  }
+
+  .mo-auth__trust {
+    max-inline-size: 480px;
+    margin-block-start: auto;
+    margin-inline: 0;
+  }
+}
