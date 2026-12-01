@@ -52,7 +52,7 @@ function PreviewScreen({ form, recordId }: { form: AnyForm; recordId: string }) 
   else body = <PreviewBody form={form} rec={q.data} formPath={`${listPath}/${encodeURIComponent(recordId)}`} />;
   return (
     <div className="o-form-view o-preview-view">
-      <ControlPanel start={<Breadcrumbs crumbs={crumbs} />} />
+      <ControlPanel start={<Breadcrumbs crumbs={crumbs} heading={q.isPending || Boolean(q.error) || !q.data || Boolean(unavailable)} />} />
       <div className="o-content">{body}</div>
     </div>
   );

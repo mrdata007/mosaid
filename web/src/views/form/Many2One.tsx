@@ -79,6 +79,7 @@ export function Many2One({
   source,
   placeholder,
   invalid,
+  describedBy,
   required,
   label,
   focusOnArrival = false,
@@ -90,6 +91,8 @@ export function Many2One({
   source: Many2OneSource;
   placeholder?: string;
   invalid?: boolean;
+  /** Ids of the messages about this field (hint, error). */
+  describedBy?: string | undefined;
   required?: boolean;
   label?: string;
   focusOnArrival?: boolean;
@@ -193,6 +196,7 @@ export function Many2One({
         aria-controls={listId}
         aria-autocomplete="list"
         aria-invalid={invalid || undefined}
+        aria-describedby={describedBy}
         aria-required={required || undefined}
         aria-activedescendant={open && (options[active] || onCreate) ? `${listId}-${active}` : undefined}
         autoComplete="off"

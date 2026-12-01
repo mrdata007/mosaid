@@ -163,6 +163,9 @@ const char = (id: keyof CustomerDraft, labelKey: FieldDef<CustomerDraft, Custome
 const legalId = (id: LegalIdKind | 'tradeRegisterCity', labelKey: FieldDef<CustomerDraft, Customer>['labelKey']): FieldDef<CustomerDraft, Customer> => ({
   ...char(id, labelKey),
   useHint: (d, rec) => legalIdFieldHint(d, id, rec),
+  // FW4 (MOS-UI-003): digits keyboard on a phone; an ICE is exactly 15 digits, so nothing longer can be typed
+  ...(id === 'tradeRegisterCity' ? {} : { inputMode: 'numeric' as const }),
+  ...(id === 'ice' ? { maxLength: 15 } : {}),
 });
 
 const EDIT = ['partners.edit'] as const;

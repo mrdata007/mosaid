@@ -101,6 +101,9 @@ const field = (id: keyof LegalDraft, extra: Partial<F> = {}): F => ({
     if (p) return problemText(p);
     return (LEGAL_ID_KINDS as readonly string[]).includes(id) ? legalIdWarning(id as LegalIdKind, d[id]) : null;
   },
+  // FW4 (MOS-UI-003): the numbers are typed on a digits keyboard. No maxLength here: this sheet says "les espaces ne
+  // comptent pas" (an ICE typed in groups of digits is accepted), and a limit of 15 would cut it silently.
+  ...((LEGAL_ID_KINDS as readonly string[]).includes(id) || id === 'cnssNumber' ? { inputMode: 'numeric' as const } : {}),
   ...extra,
 });
 

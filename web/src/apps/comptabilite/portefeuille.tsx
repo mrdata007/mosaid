@@ -131,7 +131,7 @@ function Card({ r }: { r: Instrument }) {
   return (
     <article className="o-kanban__card" role="button" tabIndex={0} onClick={open} onKeyDown={keys} aria-label={`${r.partnerName} ${r.instrumentNumber ?? ''}`}>
       <div className="o-kanban__line">
-        <span className="o-kanban__title">{r.partnerName}</span>
+        <span className="o-kanban__title" title={r.partnerName}>{r.partnerName}</span>
         <span className="o-kanban__amount">
           <Money centimes={r.amountCentimes} />
         </span>
