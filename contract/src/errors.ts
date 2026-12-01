@@ -316,6 +316,9 @@ export const DB_CODES = [
   // Payroll C6 (0959-0961): posting a run with nobody paid (409); a run that takes advances back before C8 (409).
   'run_empty',
   'advances_unsupported',
+  // 0973 (Fable review): reversing a month whose people have a later regularisation payslip posted (December or the
+  // leaving month): that later run must be reversed first (409).
+  'later_regularisation_posted',
   // Payroll C7 (0976): a mandatory payslip mention is missing at the first print (409, detail = the mention codes).
   'payslip_incomplete',
   // 0972: payroll comes with the Pro and Marchés plans; the owner of an Atelier company cannot switch it on (403).

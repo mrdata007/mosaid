@@ -127,6 +127,75 @@ export function planNewInvoice(customerId: string | null, dates: { invoiceDate: 
   return { input: { customerId, lines: built.lines, invoiceDate: dates.invoiceDate, dueDate: dates.dueDate, salesOrderId: null } };
 }
 
+// ---- FW1 (UX audit MOS-UX-008 / 013): every problem at once, on its own line and field ------------------------
+
+/** The typed fields of a line that can be wrong (the item and the unit are picked from lists). */
+export type LineField = 'description' | 'qty' | 'price' | 'vat';
+/** What is wrong with one field: the LineProblem codes, plus a negative price and a too-long description said apart. */
+export type FieldProblem = Exclude<LineProblem, 'noLines' | 'tooMany'> | 'priceNegative' | 'descriptionLong';
+
+/**
+ * A line the person never touched: no item, no description, no price (the quantity 1 and the VAT 20 % are the
+ * defaults). As on the quote form (devis.form.ts isBlankLine), it is left out instead of blocking the creation.
+ */
+export const untouchedLine = (l: TypedLine): boolean => !l.itemId && !l.description.trim() && !l.price.trim();
+
+/** Every problem of one typed line, by field (empty = the line is valid); the same rules as lineInput. */
+export function lineFieldProblems(l: TypedLine): Partial<Record<LineField, FieldProblem>> {
+  const out: Partial<Record<LineField, FieldProblem>> = {};
+  const description = l.description.trim();
+  if (!l.itemId && !description) out.description = 'description';
+  else if (description.length > MAX_DESCRIPTION) out.description = 'descriptionLong';
+  if (qtyOf(l.qty) === null) out.qty = 'qty';
+  if (priceDotAmbiguous(l.price)) out.price = 'priceDot';
+  else if (parseMoney(l.price) === null) out.price = /^\s*[-−]/.test(l.price) ? 'priceNegative' : 'price';
+  if (l.vatRateBp === null || !/^\d+$/.test(l.vatRateBp) || Number(l.vatRateBp) > 10000) out.vat = 'vat';
+  return out;
+}
+
+/** Everything wrong in the "Nouvelle facture" dialog, said at once (nothing is sent while one is there). */
+export interface NewInvoiceCheck {
+  customer: boolean;
+  dates: boolean;
+  /** Over the whole list: no line left once the untouched ones are out, or more than MAX_LINES. */
+  list: 'noLines' | 'tooMany' | null;
+  /** By line key: the fields that are wrong. Untouched lines are never listed. */
+  lines: Record<string, Partial<Record<LineField, FieldProblem>>>;
+  /** How many fields are wrong in all (the summary line says it). */
+  count: number;
+}
+
+export function checkNewInvoice(customerId: string | null, dates: { invoiceDate: string | null; dueDate: string | null }, lines: readonly (TypedLine & { key: string })[]): NewInvoiceCheck {
+  const kept = linesToSend(lines);
+  const byLine: NewInvoiceCheck['lines'] = {};
+  let count = 0;
+  for (const l of kept) {
+    const p = lineFieldProblems(l);
+    const n = Object.keys(p).length;
+    if (n > 0) {
+      byLine[l.key] = p;
+      count += n;
+    }
+  }
+  const list = kept.length === 0 ? 'noLines' : kept.length > MAX_LINES ? 'tooMany' : null;
+  const customer = !customerId;
+  const badDates = datesInvalid(dates.invoiceDate, dates.dueDate);
+  count += (customer ? 1 : 0) + (badDates ? 1 : 0) + (list ? 1 : 0);
+  return { customer, dates: badDates, list, lines: byLine, count };
+}
+
+/** The lines the dialog sends: the untouched ones left out. */
+export function linesToSend<L extends TypedLine>(lines: readonly L[]): L[] {
+  return lines.filter((l) => !untouchedLine(l));
+}
+
+/** ISO day + n days (the due date the customer's payment terms give; display only, the database resolves its own). */
+export function addDays(iso: string, days: number): string {
+  const d = new Date(`${iso}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + days);
+  return d.toISOString().slice(0, 10);
+}
+
 // ---- refusals of invoices.create ----------------------------------------------------------------
 
 /** The refusals the dialog says in plain French (catalogue ventes:newInvoice.refusal.*); anything else is 'other'. */

@@ -13,7 +13,9 @@ import { useApiClient } from '../../api/query';
 import { grants } from '../../apps/permissions';
 import { Breadcrumbs, useAction } from '../../shell/ActionPage';
 import { useLabel, usePermissions } from '../../shell/context';
+import { i18n } from '../../i18n';
 import { ControlPanel } from '../ControlPanel';
+import { Dialog } from '../dialog/Dialog';
 import { ArrowRightIcon, SearchIcon, StubAppIcon } from '../icons';
 import { showStubs } from '../replica';
 import { Empty, ErrorState, Loading, useToast } from '../states/states';
@@ -53,6 +55,8 @@ export function SettingsPage({ def }: { def: SettingsDef }) {
   const [draftText, setDraftText] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<unknown>(null);
+  // FW1 (MOS-UX-003): the box being switched on whose consequence is asked first (SettingBox.confirmOn)
+  const [asking, setAsking] = useState<SettingBox | null>(null);
   const mayEdit = grants(granted, def.live.needs);
   const stubs = showStubs();
 
@@ -76,10 +80,17 @@ export function SettingsPage({ def }: { def: SettingsDef }) {
     setDraftText({});
   };
 
-  async function save() {
+  // a box switched ON that asks first (its sheet says what becomes final); nothing is sent before the answer
+  const askFirst = sections.flatMap((s) => s.boxes).find((b) => b.confirmOn && b.live !== undefined && changed[b.live] === true) ?? null;
+
+  async function save(confirmed = false) {
     if (Object.keys(changed).length === 0 && Object.keys(changedText).length === 0) {
       discard();
       toast.success(t('form.saved'));
+      return;
+    }
+    if (askFirst && !confirmed) {
+      setAsking(askFirst);
       return;
     }
     setBusy(true);
@@ -180,6 +191,12 @@ export function SettingsPage({ def }: { def: SettingsDef }) {
                     </div>
                   ))}
                   {extra && <div className="o-settings__extra">{extra}</div>}
+                  {key !== undefined && values.links?.[key] && (
+                    <Link className="o-settings__link" to={values.links[key]!.to}>
+                      <ArrowRightIcon className="o-settings__link-icon" />
+                      {values.links[key]!.label}
+                    </Link>
+                  )}
                   {b.linkKey && (
                     <span className="o-settings__link" aria-disabled="true">
                       <ArrowRightIcon className="o-settings__link-icon" />
@@ -238,6 +255,37 @@ export function SettingsPage({ def }: { def: SettingsDef }) {
           {body()}
         </div>
       </div>
+      {asking?.confirmOn && (
+        <Dialog
+          title={label(asking.confirmOn.titleKey)}
+          onClose={() => setAsking(null)}
+          buttons={[
+            // the safe answer first: it has the focus, so Enter never switches it on by mistake
+            { label: label(asking.confirmOn.backKey), primary: true, onClick: () => setAsking(null) },
+            {
+              label: label(asking.confirmOn.confirmKey),
+              onClick: () => {
+                setAsking(null);
+                void save(true);
+              },
+            },
+          ]}
+        >
+          <div className="o-settings__confirm" data-testid="settings-confirm">
+            <p className="o-dialog__text">{fill(asking.confirmOn.bodyKey, values.strings)}</p>
+            <ul className="o-settings__confirm-points">
+              {asking.confirmOn.pointKeys.map((p) => (
+                <li key={p}>{fill(p, values.strings)}</li>
+              ))}
+            </ul>
+          </div>
+        </Dialog>
+      )}
     </div>
   );
+}
+
+/** A catalogue text with the page's string values put in (e.g. {{numberFormat}}). */
+function fill(key: SettingBox['labelKey'], strings: Record<string, string> | undefined): string {
+  return (i18n.t as unknown as (k: string, v: Record<string, string>) => string)(key, strings ?? {});
 }
