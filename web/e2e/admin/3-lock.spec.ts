@@ -9,7 +9,7 @@ test('3. lock a company -> the customer app shows the blocked screen -> unlock',
   const s = state();
   // the company's owner works in the customer app
   const customer = await customerFromLink(browser, s.codes.lock, PIN);
-  await expect(customer.page.getByRole('heading', { name: 'Votre essai est terminé. Vos données sont gardées.' })).toHaveCount(0);
+  await expect(customer.page.getByRole('heading', { name: 'Votre essai est terminé. Vos données sont conservées.' })).toHaveCount(0);
 
   await staffLogin(page, s.staff.admin);
   await openCompany(page, 'Atelier Verrou E2E');
@@ -23,7 +23,7 @@ test('3. lock a company -> the customer app shows the blocked screen -> unlock',
 
   // The setup guide remains available during a lock. Open the signed-in home to check the protected shell.
   await customer.page.goto('/a/accueil/accueil');
-  await expect(customer.page.getByRole('heading', { name: 'Votre essai est terminé. Vos données sont gardées.' })).toBeVisible();
+  await expect(customer.page.getByRole('heading', { name: 'Votre essai est terminé. Vos données sont conservées.' })).toBeVisible();
   await expect(customer.page.locator('#app')).toHaveCount(0);
 
   // lift the lock (admin): active plan, the app opens again
@@ -33,6 +33,6 @@ test('3. lock a company -> the customer app shows the blocked screen -> unlock',
 
   await customer.page.reload();
   await expect(customer.page.locator('#app')).toHaveAttribute('data-permissions', /^[1-9][0-9]*$/);
-  await expect(customer.page.getByRole('heading', { name: 'Votre essai est terminé. Vos données sont gardées.' })).toHaveCount(0);
+  await expect(customer.page.getByRole('heading', { name: 'Votre essai est terminé. Vos données sont conservées.' })).toHaveCount(0);
   await customer.context.close();
 });

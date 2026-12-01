@@ -65,12 +65,12 @@
     "gone": "Ce travail n'est plus ouvert."
   },
   "refusal": {
-    "network": "Pas de réseau. Appuyez encore.",
-    "forbidden": "Ce téléphone n'a pas le droit de faire ça.",
+    "network": "Pas de réseau. Appuyez à nouveau.",
+    "forbidden": "Ce téléphone n'a pas l'autorisation pour cette action.",
     "not_found": "Ce travail n'existe plus.",
-    "run_closed": "Ce travail est fermé par le bureau.",
+    "run_closed": "Ce travail a été clôturé par le bureau.",
     "invalid_input": "Quantité refusée. Vérifiez le nombre.",
-    "invalid_event": "Déjà envoyé autrement. Rechargez la page.",
-    "other": "Ça n'a pas marché. Réessayez."
+    "invalid_event": "Déjà envoyé avec d'autres valeurs. Rechargez la page.",
+    "other": "Une erreur est survenue. Réessayez."
   }
 }

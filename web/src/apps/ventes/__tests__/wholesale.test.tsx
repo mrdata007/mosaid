@@ -491,7 +491,7 @@ describe('screens', () => {
     const product = screen.getByRole('combobox', { name: 'Produit 1' });
     // the open list says where a barcode goes (this very cell, then Enter)
     await user.click(product);
-    expect(screen.getByText('Code-barres : scannez-le ou tapez-le puis Entrée')).toBeInTheDocument();
+    expect(screen.getByText('Code-barres : scannez-le ou saisissez-le, puis appuyez sur Entrée')).toBeInTheDocument();
     await user.type(product, `${TABLE_CARTON_CODE}{Enter}`);
     await waitFor(() => expect(screen.getByRole('combobox', { name: 'Produit 1' })).toHaveValue(TABLE.name));
     expect(screen.getByRole('combobox', { name: 'UdM 1' })).toHaveValue(CARTON.id);

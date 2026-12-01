@@ -52,7 +52,7 @@ test.describe('L3 count sheet on a phone (375)', () => {
     const posts = seen.filter((r) => r.path === `/v1/op/${stockCountsPost.name}`).map((r) => (r.body as { clientEventId: string }).clientEventId);
     expect(posts).toHaveLength(2);
     expect(new Set(posts).size).toBe(1);
-    await expect(page.getByText(/Inventaire validé : il ne change plus/)).toBeVisible();
+    await expect(page.getByText(/Inventaire validé : il ne peut plus être modifié/)).toBeVisible();
   });
 
   test('the sheet in Arabic, right to left', async ({ page }, info) => {

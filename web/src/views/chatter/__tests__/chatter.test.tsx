@@ -121,7 +121,7 @@ describe('chatter: writing', () => {
     const note = screen.getByRole('button', { name: 'Note' });
     await user.click(note);
     expect(note).toHaveClass('o-btn--light-primary');
-    const box = screen.getByRole('textbox', { name: 'Enregistrer une note interne...' });
+    const box = screen.getByRole('textbox', { name: 'Enregistrer une note interne…' });
     expect(box).toHaveFocus();
     const publish = screen.getByRole('button', { name: 'Publier' });
     expect(publish).toBeDisabled();
@@ -144,7 +144,7 @@ describe('chatter: writing', () => {
     const { user } = renderChatter([failure(s.entries.find((e) => e.op.name === 'notes.post')!.op, 403, 'forbidden_role'), ...s.entries.filter((e) => e.op.name !== 'notes.post')]);
     await screen.findByText('16 novembre 2026');
     await user.click(screen.getByRole('button', { name: 'Note' }));
-    const box = screen.getByRole('textbox', { name: 'Enregistrer une note interne...' });
+    const box = screen.getByRole('textbox', { name: 'Enregistrer une note interne…' });
     await user.type(box, 'Rappeler le client');
     await user.click(screen.getByRole('button', { name: 'Publier' }));
     expect(await screen.findByRole('alert')).toBeInTheDocument();
@@ -171,7 +171,7 @@ describe('chatter: writing', () => {
     expect(screen.getByText('Appeler', { selector: 'strong' })).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Marquer comme fait' }));
     await waitFor(() => expect(screen.queryByText('Activités planifiées')).toBeNull());
-    expect(await screen.findByText('Activité faite')).toBeInTheDocument();
+    expect(await screen.findByText('Activité terminée')).toBeInTheDocument();
   });
 
   it('Planifier & Marquer comme fait: plans then completes; Fait & Planifier suivant keeps the dialog open', async () => {
@@ -180,10 +180,10 @@ describe('chatter: writing', () => {
     await screen.findByText('16 novembre 2026');
     await user.click(screen.getByRole('button', { name: 'Activités' }));
     let dialog = await screen.findByRole('dialog');
-    await user.click(within(dialog).getByRole('button', { name: 'Fait & Planifier suivant' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Terminer et planifier la suivante' }));
     await waitFor(() => expect(calls('activities.done')).toHaveLength(1));
     dialog = screen.getByRole('dialog');
-    await user.click(within(dialog).getByRole('button', { name: 'Planifier & Marquer comme fait' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Planifier et marquer comme fait' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(calls('activities.plan')).toHaveLength(2);
     // two different events: the second is a new activity, not a replay

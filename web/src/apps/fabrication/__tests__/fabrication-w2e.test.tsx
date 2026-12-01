@@ -193,8 +193,8 @@ describe('W2-E screens', () => {
     await user.click(await screen.findByRole('button', { name: "Annuler l'ordre" }));
     const dialog = await screen.findByRole('dialog', { name: "Annuler l'ordre de fabrication" });
     await user.click(within(dialog).getByRole('button', { name: "Annuler l'ordre" }));
-    expect(within(dialog).getByRole('alert')).toHaveTextContent('Indiquez la raison.');
-    await user.type(within(dialog).getByLabelText('Raison'), 'Créé par erreur');
+    expect(within(dialog).getByRole('alert')).toHaveTextContent('Indiquez le motif.');
+    await user.type(within(dialog).getByLabelText('Motif'), 'Créé par erreur');
     await user.click(within(dialog).getByRole('button', { name: "Annuler l'ordre" }));
     expect(await within(dialog).findByRole('alert')).toHaveTextContent('consommations validées');
     expect(calls(runsCancel.name)[0]!.input).toEqual({ runId: FAB_RUNS.open, reason: 'Créé par erreur' });
@@ -204,7 +204,7 @@ describe('W2-E screens', () => {
     const { user, fab } = renderAt(`/a/fabrication/ordres/${FAB_RUNS.abnormal}`);
     await user.click(await screen.findByRole('button', { name: "Annuler l'ordre" }));
     const dialog = await screen.findByRole('dialog', { name: "Annuler l'ordre de fabrication" });
-    await user.type(within(dialog).getByLabelText('Raison'), 'Doublon');
+    await user.type(within(dialog).getByLabelText('Motif'), 'Doublon');
     await user.click(within(dialog).getByRole('button', { name: "Annuler l'ordre" }));
     expect(await screen.findByText('Ordre annulé : Doublon')).toBeInTheDocument();
     expect(fab.runs.get(FAB_RUNS.abnormal)!.run.status).toBe('cancelled');

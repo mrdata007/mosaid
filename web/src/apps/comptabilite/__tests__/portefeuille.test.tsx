@@ -288,12 +288,12 @@ describe('M-C-83 Factures fournisseurs hors délai', () => {
     const { user, calls } = renderAt('/a/comptabilite/factures-hors-delai', { permissions: [...ACCOUNTANT, 'company.edit'] });
     expect(await screen.findByRole('region', { name: 'Plus de 120 jours' })).toHaveTextContent('CF-0912');
     expect(screen.getByRole('region', { name: 'De 61 à 120 jours' })).toHaveTextContent('F-221');
-    expect(screen.getByRole('note')).toHaveTextContent('aucune pénalité calculée, voir le comptable');
+    expect(screen.getByRole('note')).toHaveTextContent("aucune pénalité n'est calculée ici");
     const first = screen.getByRole('textbox', { name: 'Premier seuil (jours)' });
     await user.clear(first);
     await user.type(first, '200');
     await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
-    expect(await screen.findByRole('alert')).toHaveTextContent('plus petit que le second');
+    expect(await screen.findByRole('alert')).toHaveTextContent('inférieur au second');
     expect(calls(companySetLateBillDays.name)).toHaveLength(0);
     await user.clear(first);
     await user.type(first, '90');

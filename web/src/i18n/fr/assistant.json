@@ -45,7 +45,7 @@
     "rejected": "Document rejeté.",
     "uploadError": "L'envoi du fichier a échoué. Réessayez.",
     "invalidFile": "Seules les photos (JPEG, PNG, WebP) et les PDF sont acceptés.",
-    "tooLarge": "Fichier trop lourd (5 Mo au plus).",
+    "tooLarge": "Fichier trop lourd (5 Mo maximum).",
     "class": {
       "supplier_invoice": "facture fournisseur",
       "delivery_slip": "bon de livraison",

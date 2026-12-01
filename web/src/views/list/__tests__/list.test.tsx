@@ -124,10 +124,10 @@ describe('selection', () => {
     await screen.findByText('1-80 / 95');
     await user.click(screen.getByRole('checkbox', { name: 'Tout sélectionner sur la page' }));
     expect(screen.getByRole('region', { name: '80 sélectionné(s)' })).toBeInTheDocument();
-    expect(screen.queryByRole('combobox', { name: 'Rechercher...' })).toBeNull();
+    expect(screen.queryByRole('combobox', { name: 'Rechercher…' })).toBeNull();
     expect(dataRows().every((r) => r.getAttribute('aria-selected') === 'true')).toBe(true);
     await user.click(screen.getByRole('button', { name: 'Désélectionner' }));
-    expect(screen.getByRole('combobox', { name: 'Rechercher...' })).toBeInTheDocument();
+    expect(screen.getByRole('combobox', { name: 'Rechercher…' })).toBeInTheDocument();
   });
 
   it('one row ticked -> header box stays unchecked (no partly state, as the reference); pill: bold count + label', async () => {
@@ -154,7 +154,7 @@ describe('search', () => {
   it('typing proposes "Rechercher Client pour : …"; Enter adds the facet and searches', async () => {
     const { user, lastQuery } = renderList();
     await screen.findByText('1-80 / 95');
-    await user.type(screen.getByRole('combobox', { name: 'Rechercher...' }), 'Atlas');
+    await user.type(screen.getByRole('combobox', { name: 'Rechercher…' }), 'Atlas');
     expect(screen.getByRole('option', { name: 'Rechercher Client pour : Atlas' })).toHaveAttribute('aria-selected', 'true');
     await user.keyboard('{Enter}');
     await waitFor(() => expect(lastQuery().search).toEqual({ field: 'customer', text: 'Atlas' }));
@@ -168,7 +168,7 @@ describe('search', () => {
     await user.click(screen.getByRole('button', { name: 'Supprimer Mes devis' }));
     await waitFor(() => expect(lastQuery().filters).toEqual([]));
     expect(router.state.location.search).toBe('?f=');
-    await user.type(screen.getByRole('combobox', { name: 'Rechercher...' }), 'Safi{Enter}');
+    await user.type(screen.getByRole('combobox', { name: 'Rechercher…' }), 'Safi{Enter}');
     await screen.findByText('Client : Safi');
     await user.keyboard('{Backspace}');
     await waitFor(() => expect(screen.queryByText('Client : Safi')).toBeNull());
@@ -177,7 +177,7 @@ describe('search', () => {
   it('an empty search offers permitted sibling screens and a return to the unfiltered records', async () => {
     const { user, lastQuery } = renderList();
     await screen.findByText('1-80 / 95');
-    await user.type(screen.getByRole('combobox', { name: 'Rechercher...' }), 'Personne{Enter}');
+    await user.type(screen.getByRole('combobox', { name: 'Rechercher…' }), 'Personne{Enter}');
     expect(await screen.findByText('Aucun enregistrement trouvé')).toBeInTheDocument();
     expect(screen.getByText('Client : Personne')).toBeInTheDocument();
     const related = screen.getByRole('navigation', { name: 'Autres écrans · Ventes' });

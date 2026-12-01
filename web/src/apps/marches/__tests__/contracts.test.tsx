@@ -199,7 +199,7 @@ describe('M-MP-20 / 21 contracts', () => {
     const { user, calls } = renderAt(`/a/marches/contrats/${contractId(1)}`, { mp, cs });
     await screen.findByText(/Conditions du marché pas encore vérifiées/, undefined, { timeout: 15_000 });
     await user.click(screen.getByRole('button', { name: 'Demander la vérification' }));
-    await screen.findByText('Conditions en attente du vérificateur.');
+    await screen.findByText('Conditions en attente du Vérificateur.');
     expect(calls('contracts.request_terms_check')[0]!.input).toEqual({ contractId: contractId(1) });
   });
 
@@ -357,7 +357,7 @@ describe('M-MP-31 décompte', () => {
     await user.clear(ours);
     await user.type(ours, '40');
     await user.click(screen.getByRole('button', { name: 'Enregistrer les quantités' }));
-    await screen.findByText('Une quantité cumulée est plus petite que celle du décompte précédent.');
+    await screen.findByText('Une quantité cumulée est inférieure à celle du décompte précédent.');
     await user.clear(screen.getByLabelText('Notre quantité cumulée — Béton'));
     await user.type(screen.getByLabelText('Notre quantité cumulée — Béton'), '160');
     expect(screen.queryByLabelText("Quantité cumulée (Maître d'ouvrage) — Béton")).toBeNull();

@@ -164,7 +164,7 @@ describe('Proposition IA (review)', () => {
     const { user, calls } = renderAt(REVIEW);
     await user.click(await screen.findByRole('button', { name: 'Rejeter' }));
     const dialog = await screen.findByRole('dialog', { name: 'Rejeter la proposition' });
-    await user.type(within(dialog).getByLabelText('Raison (facultatif)'), 'Mauvais dossier');
+    await user.type(within(dialog).getByLabelText('Motif (facultatif)'), 'Mauvais dossier');
     await user.click(within(dialog).getByRole('button', { name: 'Rejeter' }));
     await waitFor(() => expect(calls('ai_proposals.reject')).toHaveLength(1));
     expect(calls('ai_proposals.reject')[0]!.input).toEqual({ proposalId: proposalId(1), reason: 'Mauvais dossier' });

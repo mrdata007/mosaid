@@ -23,18 +23,18 @@ test('4. AI usage numbers, switch a document type on, set a budget', async ({ pa
   // the detail, then the company page (switches and budget are set there)
   await row.getByRole('link', { name: 'IA Gamma E2E' }).click();
   await expect(page.getByRole('cell', { name: 'claude-sonnet-5-5' }).first()).toBeVisible();
-  await page.getByRole('link', { name: /Régler l'IA de l'entreprise/ }).click();
+  await page.getByRole('link', { name: /Configurer l'IA de l'entreprise/ }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'IA Gamma E2E' })).toBeVisible();
 
   const toolbar = page.getByRole('toolbar', { name: "Actions sur l'entreprise" });
-  await toolbar.getByRole('button', { name: "Régler la lecture IA" }).click();
-  const ai = page.getByRole('dialog', { name: "Régler la lecture IA d'un type de document" });
+  await toolbar.getByRole('button', { name: "Configurer la lecture IA" }).click();
+  const ai = page.getByRole('dialog', { name: "Configurer la lecture IA d'un type de document" });
   await ai.getByLabel('Type de document', { exact: true }).fill('facture');
   await expect(ai.getByLabel('Lecture IA activée')).toBeChecked();
   // a new document type switched on needs its model and pack version (app.set_ai_doc_switch)
   await ai.getByLabel('Modèle', { exact: true }).fill('claude-haiku-5-5');
   await ai.getByLabel('Version du pack', { exact: true }).fill('2026.11-e2e');
-  await confirmWithReason(page, "Régler la lecture IA d'un type de document", 'Le client veut tester la lecture des factures fournisseurs');
+  await confirmWithReason(page, "Configurer la lecture IA d'un type de document", 'Le client veut tester la lecture des factures fournisseurs');
   const sw = page.getByRole('row').filter({ hasText: 'facture' });
   await expect(sw).toContainText('Activé');
   await expect(sw).toContainText('claude-haiku-5-5');

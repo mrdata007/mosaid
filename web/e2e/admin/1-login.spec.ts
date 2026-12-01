@@ -32,7 +32,7 @@ test('1. login with the temporary password -> forced change -> shell', async ({ 
   await page.getByLabel('Nouveau mot de passe', { exact: true }).fill('court');
   await page.getByLabel('Nouveau mot de passe, encore une fois').fill('court');
   await page.getByRole('button', { name: 'Enregistrer' }).click();
-  await expect(page.getByText('Le nouveau mot de passe doit faire au moins 12 caractères.')).toBeVisible();
+  await expect(page.getByText('Le nouveau mot de passe doit contenir au moins 12 caractères.')).toBeVisible();
   await page.getByLabel('Nouveau mot de passe', { exact: true }).fill(NEW_PASSWORD);
   await page.getByLabel('Nouveau mot de passe, encore une fois').fill(NEW_PASSWORD);
   await page.getByRole('button', { name: 'Enregistrer' }).click();

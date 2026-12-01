@@ -130,7 +130,7 @@ describe('M-PT-01 Appel du jour', () => {
     await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
     await screen.findByText('Brouillon');
     await user.click(screen.getByRole('button', { name: 'Signer' }));
-    expect(await screen.findByRole('alert')).toHaveTextContent('Signer demande le chef connecté avec son visage et son code.');
+    expect(await screen.findByRole('alert')).toHaveTextContent('Pour signer, le chef de chantier doit être connecté avec son visage et son code PIN.');
   });
 
   it('a full day on another site the same day: refused in words', async () => {
@@ -177,7 +177,7 @@ describe('M-PT-02 Ajouter un journalier', () => {
     await user.upload(within(dialog).getByLabelText('Photo de la carte (CIN)'), jpeg('carte.jpg'));
     expect(within(dialog).getByText('Carte prise')).toBeInTheDocument();
     await user.click(within(dialog).getByRole('button', { name: 'Envoyer au bureau' }));
-    expect(within(dialog).getByRole('alert')).toHaveTextContent('N° de CIN non valable');
+    expect(within(dialog).getByRole('alert')).toHaveTextContent('N° de CIN non valide');
     await user.clear(within(dialog).getByLabelText('N° de CIN'));
     await user.type(within(dialog).getByLabelText('N° de CIN'), 'bk 556-677');
     expect(within(dialog).queryAllByRole('img')).toHaveLength(0);
@@ -247,7 +247,7 @@ describe('M-PT-02 Ajouter un journalier', () => {
     await user.type(within(dialog).getByLabelText('Nom et prénom'), 'Driss');
     await user.type(within(dialog).getByLabelText('N° de CIN'), 'BK556677');
     await user.click(within(dialog).getByRole('button', { name: 'Envoyer au bureau' }));
-    expect(await within(dialog).findByRole('alert')).toHaveTextContent('Seul le chef connecté avec son visage et son code');
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent('Seul le chef de chantier, connecté avec son visage et son code PIN');
     expect(calls('workers.propose')).toHaveLength(1);
   });
 });
@@ -270,7 +270,7 @@ describe('M-PT-10 Feuilles à valider', () => {
   it('my own sheet: "une autre personne du bureau doit décider"; a waiting new worker blocks too', async () => {
     const { user, router } = renderAt(`/a/pointage/a-valider?s=${SHEETS.riadMine}&p=${SITES.riad.id}&d=2026-11-16`, { permissions: OFFICE });
     await user.click(await screen.findByRole('button', { name: 'Valider' }));
-    expect(await screen.findByRole('alert')).toHaveTextContent('Vous l\'avez fait vous-même : une autre personne du bureau doit décider.');
+    expect(await screen.findByRole('alert')).toHaveTextContent('Vous en êtes l\'auteur : une autre personne du bureau doit décider.');
     await router.navigate(`/a/pointage/a-valider?s=${SHEETS.anfaWaiting}&p=${SITES.anfa.id}&d=2026-11-15`);
     expect(await screen.findByText(/1 nouveau journalier attend une décision/)).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Valider' }));
@@ -331,7 +331,7 @@ describe('M-PT-11 Nouveaux journaliers', () => {
     await user.clear(within(dialog).getByLabelText('N° de CIN'));
     await user.type(within(dialog).getByLabelText('N° de CIN'), 'bb 33=4455');
     await user.click(within(dialog).getByRole('button', { name: 'Accepter' }));
-    expect(within(dialog).getByRole('alert')).toHaveTextContent('N° de CIN non valable');
+    expect(within(dialog).getByRole('alert')).toHaveTextContent('N° de CIN non valide');
     await user.clear(within(dialog).getByLabelText('N° de CIN'));
     await user.type(within(dialog).getByLabelText('N° de CIN'), 'bb-334.455');
     await user.click(within(dialog).getByRole('button', { name: 'Accepter' }));
@@ -361,7 +361,7 @@ describe('M-PT-11 Nouveaux journaliers', () => {
     await user.click(within(omar).getByRole('button', { name: 'Refuser' }));
     const dialog = screen.getByRole('dialog', { name: 'Refuser Omar Nouri' });
     expect(within(dialog).getByRole('radio', { name: 'Garder la CIN' })).toBeChecked();
-    expect(within(dialog).getByText(/supprimée pour toujours : impossible de la récupérer/)).toBeInTheDocument();
+    expect(within(dialog).getByText(/Une fois supprimée, la CIN ne pourra pas être récupérée/)).toBeInTheDocument();
     await user.type(within(dialog).getByLabelText('Motif'), 'Pas venu.');
     await user.click(within(dialog).getByRole('button', { name: 'Refuser' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
@@ -372,8 +372,8 @@ describe('M-PT-11 Nouveaux journaliers', () => {
     expect(within(refused).getByText('CIN : BB334455')).toBeInTheDocument();
     await user.click(within(refused).getByRole('button', { name: 'Supprimer la CIN' }));
     const confirm = screen.getByRole('dialog', { name: 'Supprimer la CIN de Omar Nouri' });
-    expect(confirm).toHaveTextContent('impossible de la récupérer');
-    await user.click(within(confirm).getByRole('button', { name: 'Supprimer pour toujours' }));
+    expect(confirm).toHaveTextContent('ne pourra pas être récupérée');
+    await user.click(within(confirm).getByRole('button', { name: 'Supprimer définitivement' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(calls('workers.delete_id_number')[0]!.input).toEqual({ proposalId: PROPOSALS.omar });
     expect(within((await screen.findByRole('heading', { name: 'Omar Nouri' })).closest('li') as HTMLElement).queryByText(/CIN :/)).toBeNull();

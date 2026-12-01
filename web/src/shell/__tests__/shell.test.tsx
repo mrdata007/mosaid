@@ -392,7 +392,7 @@ describe('states', () => {
     [new ApiFailure(0, 'network'), 'Pas de connexion'],
     [new ApiFailure(403, 'forbidden_role'), "Vous n'avez pas l'autorisation"],
     [new ApiFailure(404, 'not_found'), "n'existe pas"],
-    [new ApiFailure(429, 'rate_limited'), 'Le serveur est occupé ou trop sollicité'],
+    [new ApiFailure(429, 'rate_limited'), 'Le serveur est très sollicité'],
     [new Error('x'), 'Une erreur est survenue'],
     [new ApiFailure(500, 'internal', 'req-9'), 'Référence : req-9'],
   ])('error %#', (error, text) => {

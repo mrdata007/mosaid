@@ -8,7 +8,7 @@ import { demoPlan } from '../src/apps/fixtures';
 import { FORM_ORDERS } from '../src/apps/ventes/commandes.fixtures';
 import { mockApi, signedIn } from './mock-api';
 
-const READ_ONLY = 'Essai terminé. Vous pouvez voir et imprimer vos documents, mais plus rien ajouter.';
+const READ_ONLY = 'Essai terminé. Vous pouvez consulter et imprimer vos documents, mais vous ne pouvez plus rien ajouter.';
 
 test('trial home: the gold strip above the navbar with the days left and the offers link', async ({ page }) => {
   await mockApi(page, { plan: [demoPlan({ daysLeft: 12 })] });
@@ -64,7 +64,7 @@ test('expired (read-only): the red strip; the order PDF still opens; a new custo
 test('blocked: the lock page instead of the app; /abonnement reachable; sign-out', async ({ page }) => {
   const seen = await mockApi(page, { plan: [demoPlan({ access: 'blocked' })] });
   await page.goto('/a/ventes/devis');
-  await expect(page.getByRole('heading', { level: 1, name: 'Votre essai est terminé. Vos données sont gardées.' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Votre essai est terminé. Vos données sont conservées.' })).toBeVisible();
   await expect(page.locator('.o-navbar')).toHaveCount(0);
   expect(seen.filter((r) => r.path === '/v1/op/quotes.list')).toHaveLength(0);
   await page.getByRole('link', { name: 'Voir les offres' }).click();

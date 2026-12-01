@@ -167,7 +167,7 @@ describe('form: editing', () => {
     const qty = within(lineRows()[0]!).getByRole('textbox', { name: 'Quantité 1' });
     await user.clear(qty);
     await user.type(qty, '7');
-    await user.click(screen.getByRole('button', { name: 'Ignorer les changements' }));
+    await user.click(screen.getByRole('button', { name: 'Annuler les modifications' }));
     expect(within(lineRows()[0]!).getByRole('textbox', { name: 'Quantité 1' })).toHaveValue('2');
   });
 
@@ -208,7 +208,7 @@ describe('form: leaving with unsaved changes', () => {
     expect(router.state.location.pathname).toBe(path());
     expect(within(lineRows()[0]!).getByRole('textbox', { name: 'Quantité 1' })).toHaveValue('5');
     await user.click(screen.getByRole('link', { name: 'Devis et commandes' }));
-    await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Ignorer les modifications' }));
+    await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Ne pas enregistrer' }));
     await waitFor(() => expect(router.state.location.pathname).toBe('/a/ventes/devis'));
   });
 
@@ -261,7 +261,7 @@ describe('form: actions', () => {
       await user.click(send);
       expect(within(dialog).getByText('Devis - brouillon.pdf')).toBeInTheDocument();
       expect(within(dialog).getByTestId('email-subject')).toHaveTextContent('Devis');
-      await user.click(within(dialog).getByRole('button', { name: 'Ignorer' }));
+      await user.click(within(dialog).getByRole('button', { name: 'Annuler' }));
       expect(screen.queryByRole('dialog')).toBeNull();
       expect(calls('quotes.send')).toHaveLength(0);
     } finally {

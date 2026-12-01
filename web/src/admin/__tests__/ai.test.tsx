@@ -93,7 +93,7 @@ describe('one company', () => {
     expect(within(tm).getByText('Avis go / no-go').closest('tr')).toHaveTextContent('claude-haiku-5-5');
     const days = screen.getByRole('heading', { name: 'Par jour' }).closest('section') as HTMLElement;
     expect(within(days).getByText('19/11/2026')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /Régler l'IA de l'entreprise/ })).toHaveAttribute('href', `/entreprises/${COMPANY_ID}`);
+    expect(screen.getByRole('link', { name: /Configurer l'IA de l'entreprise/ })).toHaveAttribute('href', `/entreprises/${COMPANY_ID}`);
   });
 
   it('the month from the link is asked; lecture sees a plain link; not found is said', async () => {

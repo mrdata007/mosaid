@@ -211,7 +211,7 @@ test.describe.serial('Daily Top 12 on the real API', () => {
 
     await owner.getByRole('button', { name: words('Valider', 'مصادقة'), exact: true }).click();
     await pinIfAsked(owner);
-    await expect(owner.locator('.o-statusbar__step[aria-current="step"]')).toHaveText(words('Fait', 'مكتمل'), { timeout: 15_000 });
+    await expect(owner.locator('.o-statusbar__step[aria-current="step"]')).toHaveText(words('Validé', 'مكتمل'), { timeout: 15_000 });
     await expect(owner.locator('.o-form-crumbs__current')).toContainText(/BRF-/);
 
     // Verify stock on hand shows exactly 20 Planche bois at Dépôt
@@ -233,7 +233,7 @@ test.describe.serial('Daily Top 12 on the real API', () => {
 
     await owner.getByRole('button', { name: words('Valider', 'مصادقة'), exact: true }).click();
     await pinIfAsked(owner);
-    await expect(owner.locator('.o-statusbar__step[aria-current="step"]')).toHaveText(words('Fait', 'مكتمل'), { timeout: 15_000 });
+    await expect(owner.locator('.o-statusbar__step[aria-current="step"]')).toHaveText(words('Validé', 'مكتمل'), { timeout: 15_000 });
     await expect(owner.locator('.o-form-crumbs__current')).toContainText(/BRF-/);
 
     await owner.goto('/a/inventaire/emplacements');
@@ -280,7 +280,7 @@ test.describe.serial('Daily Top 12 on the real API', () => {
     await expect(owner).toHaveURL(/\/a\/inventaire\/livraisons\/[0-9a-f-]{36}$/, { timeout: 15_000 });
     await owner.getByRole('button', { name: words('Valider', 'مصادقة'), exact: true }).click();
     await pinIfAsked(owner);
-    await expect(owner.locator('.o-statusbar__step[aria-current="step"]')).toHaveText(words('Fait', 'مكتمل'), { timeout: 15_000 });
+    await expect(owner.locator('.o-statusbar__step[aria-current="step"]')).toHaveText(words('Validé', 'مكتمل'), { timeout: 15_000 });
     await expect(owner.locator('.o-form-crumbs__current')).toContainText(/BL-/);
 
     // 3d. Create invoice from posted delivery note -> post invoice
@@ -396,7 +396,7 @@ test.describe.serial('Daily Top 12 on the real API', () => {
     await owner.getByRole('button', { name: words('Enregistrer', 'حفظ'), exact: true }).click();
     await pinIfAsked(owner);
     await expect(owner).toHaveURL(/\/a\/inventaire\/interne\/[0-9a-f-]{36}$/, { timeout: 15_000 });
-    await expect(owner.locator('.o-statusbar__step[aria-current="step"]')).toHaveText(words('Fait', 'مكتمل'));
+    await expect(owner.locator('.o-statusbar__step[aria-current="step"]')).toHaveText(words('Validé', 'مكتمل'));
 
     await owner.goto('/a/inventaire/emplacements');
     await expect(owner.getByRole('row', { name: /Dépôt\b(?! Nord).*Planche bois/ }).locator('[data-col="qty"]')).toHaveText('11,00', { timeout: 15_000 });
@@ -412,7 +412,7 @@ test.describe.serial('Daily Top 12 on the real API', () => {
     await owner.getByRole('button', { name: words('Enregistrer', 'حفظ'), exact: true }).click();
     await pinIfAsked(owner);
     await expect(owner).toHaveURL(/\/a\/inventaire\/interne\/[0-9a-f-]{36}$/, { timeout: 15_000 });
-    await expect(owner.locator('.o-statusbar__step[aria-current="step"]')).toHaveText(words('Fait', 'مكتمل'));
+    await expect(owner.locator('.o-statusbar__step[aria-current="step"]')).toHaveText(words('Validé', 'مكتمل'));
 
     await owner.goto('/a/inventaire/emplacements');
     await expect(owner.getByRole('row', { name: /Dépôt\b(?! Nord).*Planche bois/ }).locator('[data-col="qty"]')).toHaveText('12,00', { timeout: 15_000 });
@@ -633,7 +633,7 @@ test.describe.serial('Daily Top 12 on the real API', () => {
     await reader.goto('/a/ventes/clients');
     await expect(reader.getByText(createdCustomerName).first()).toBeVisible({ timeout: 15_000 });
     await reader.goto('/a/ventes/clients/new');
-    await expect(reader.getByText(words('Votre rôle permet de consulter cette liste.', 'يمكنك الاطّلاع على هذه القائمة حسب صلاحياتك.'))).toBeVisible({ timeout: 15_000 });
+    await expect(reader.getByText(words('Votre rôle vous permet seulement de consulter cette liste.', 'يمكنك الاطّلاع على هذه القائمة حسب صلاحياتك.'))).toBeVisible({ timeout: 15_000 });
     await expect(reader.getByRole('button', { name: words('Enregistrer', 'حفظ') })).toHaveCount(0);
     const deniedWrite = await op(reader, 'customers.create', { name: 'Should Fail RO', legal: { isCompany: true } });
     expect(deniedWrite.status).toBe(403);

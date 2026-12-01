@@ -344,8 +344,8 @@ describe('S6 Rapport de taxes', () => {
     const settled = await screen.findByRole('region', { name: 'TVA réglée dans le mois' });
     const notes = settled.querySelectorAll('.o-rp-opening-note');
     expect(notes).toHaveLength(2);
-    expect(flat(notes[0] as HTMLElement)).toBe("1 250,00 DH encaissés ce mois sur des factures d'avant Mosaid : leur TVA n'est pas calculée ici. Voyez avec votre comptable.");
-    expect(flat(notes[1] as HTMLElement)).toBe("800,00 DH réglés ce mois sur des factures fournisseurs d'avant Mosaid : leur TVA n'est pas calculée ici. Voyez avec votre comptable.");
+    expect(flat(notes[0] as HTMLElement)).toBe("1 250,00 DH encaissés ce mois sur des factures d'avant Mosaid : leur TVA n'est pas calculée ici. Vérifiez avec votre comptable.");
+    expect(flat(notes[1] as HTMLElement)).toBe("800,00 DH réglés ce mois sur des factures fournisseurs d'avant Mosaid : leur TVA n'est pas calculée ici. Vérifiez avec votre comptable.");
   });
 
   it('F5: hides opening note when totalCentimes is negative or zero', async () => {

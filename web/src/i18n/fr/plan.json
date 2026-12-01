@@ -6,12 +6,12 @@
     "hide": "Masquer pour aujourd'hui"
   },
   "readOnly": {
-    "owner": "Essai terminé. Vous pouvez voir et imprimer vos documents, mais plus rien ajouter.",
-    "other": "Compte en lecture seule. Parlez-en au patron."
+    "owner": "Essai terminé. Vous pouvez consulter et imprimer vos documents, mais vous ne pouvez plus rien ajouter.",
+    "other": "Compte en lecture seule. Parlez-en au propriétaire."
   },
   "blocked": {
-    "title": "Votre essai est terminé. Vos données sont gardées.",
-    "other": "Voyez le patron."
+    "title": "Votre essai est terminé. Vos données sont conservées.",
+    "other": "Adressez-vous au propriétaire."
   },
   "links": {
     "offers": "Voir les offres",

@@ -72,7 +72,7 @@ describe('Documents › Paramètres › Délai de suppression (B3)', () => {
     await user.clear(input);
     await user.type(input, '3');
     await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
-    expect(await screen.findByText("Rien n'a été changé : tapez un nombre entier de jours, de 7 à 3650.")).toBeInTheDocument();
+    expect(await screen.findByText("Rien n'a été modifié : saisissez un nombre entier de jours, de 7 à 3650.")).toBeInTheDocument();
     expect(calls('drive.set_retention')).toEqual([]);
   });
 

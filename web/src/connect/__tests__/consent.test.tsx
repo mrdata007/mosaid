@@ -137,7 +137,7 @@ describe('consent page states', () => {
     expect(read).toBeDisabled();
     expect(draftsBox()).not.toBeChecked();
     expect(draftsBox()).toBeEnabled();
-    expect(screen.getByText(/Enregistrer des paiements, bouger le stock, valider ou comptabiliser, envoyer/)).toBeInTheDocument();
+    expect(screen.getByText(/Enregistrer des paiements, modifier le stock, valider ou comptabiliser, envoyer/)).toBeInTheDocument();
     expect(screen.getByText("N'acceptez que si vous venez vous-même de cliquer sur Connecter dans Claude / ChatGPT.")).toBeInTheDocument();
     expect(screen.getByText(/envoyé à ses serveurs, hors du Maroc/)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Autoriser' })).toBeEnabled();

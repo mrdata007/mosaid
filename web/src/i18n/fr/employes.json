@@ -11,14 +11,14 @@
     "h-employe": "Employé",
     "config-departements": "Départements",
     "lieux": "Lieux de travail",
-    "raisons-depart": "Raisons du départ",
+    "raisons-depart": "Motifs de départ",
     "h-recrutement": "Recrutement",
     "postes": "Postes de travail",
     "types-emploi": "Types d'emploi",
     "h-contrats": "Contrats",
     "horaires": "Horaires de travail",
     "h-planning": "Planning d'activités",
-    "plans": "Plans d'intégration/de gestion des départs",
+    "plans": "Plans d'intégration et de départ",
     "h-defis": "Défis",
     "badges": "Badges"
   },
@@ -98,9 +98,9 @@
     "paie": "Paie"
   },
   "form": {
-    "savedToChecker": "Enregistré. Le CIN / CNSS part au Vérificateur.",
+    "savedToChecker": "Enregistré. La CIN et le n° CNSS sont envoyés au Vérificateur.",
     "siteFrom": "Selon le pointage du {{date}}.",
-    "noSite": "Pas de pointage sur un chantier que vous voyez."
+    "noSite": "Aucun pointage sur un chantier auquel vous avez accès."
   },
   "actions": {
     "print": "Imprimer",
@@ -113,7 +113,7 @@
   },
   "new": {
     "title": "Nouvel employé",
-    "help": "Le nom et la photo du visage sont obligatoires : c'est le visage que l'équipe touche sur le téléphone du chantier. Le CIN, la CNSS et le taux s'ajoutent ensuite sur la fiche.",
+    "help": "Le nom et la photo du visage sont obligatoires : c'est le visage que l'équipe touche sur le téléphone du chantier. La CIN, le n° CNSS et le taux s'ajoutent ensuite sur la fiche.",
     "save": "Enregistrer",
     "cancel": "Annuler",
     "required": "Obligatoire.",
@@ -129,11 +129,11 @@
       "company": "Société",
       "workLocation": "Lieu de travail",
       "address": "Adresse professionnelle",
-      "reason": "Raison",
+      "reason": "Motif",
       "job": "Poste",
       "employmentType": "Type d'emploi",
       "schedule": "Horaire de travail",
-      "hoursPerWeek": "Heures de travail moyennes",
+      "hoursPerWeek": "Heures par semaine (moyenne)",
       "plan": "Plan",
       "badge": "Badge",
       "description": "Description"
@@ -148,10 +148,10 @@
     "save": "Enregistrer",
     "saved": "Coût horaire enregistré",
     "required": "Saisissez un montant.",
-    "invalid": "Montant non valable : utilisez la virgule pour les centimes (par exemple 85,50), sans point ; au plus 10 000 DH par heure.",
+    "invalid": "Montant non valide : utilisez la virgule pour les centimes (par exemple 85,50), sans point ; 10 000 DH par heure maximum.",
     "notFound": "Cet employé n'existe plus.",
     "forbidden": "Vous n'avez pas le droit de modifier les salaires.",
-    "network": "Pas de réponse du serveur. Le montant est gardé : cliquez à nouveau sur Enregistrer.",
+    "network": "Pas de réponse du serveur. Le montant est conservé : cliquez à nouveau sur Enregistrer.",
     "zeroConfirm": "Coût horaire de 0 DH : les heures de cet employé ne coûteront rien aux projets. Cliquez à nouveau sur Enregistrer pour confirmer."
   },
   "pay": {
@@ -169,9 +169,9 @@
     "termsTitle": "Conditions de paie de {{name}}",
     "factsTitle": "Situation de {{name}}",
     "ribTitle": "RIB de {{name}}",
-    "monthHelp": "Le changement compte à partir du premier jour de ce mois.",
+    "monthHelp": "La modification s'applique à partir du premier jour de ce mois.",
     "dependentsHelp": "Personnes à charge pour l'impôt (conjoint, enfants). Les noms ne sont pas demandés.",
-    "ribHelp": "Les 24 chiffres du RIB, avec ou sans espaces. Le code PIN vous sera demandé. Le nouveau RIB compte à partir de ce mois.",
+    "ribHelp": "Les 24 chiffres du RIB, avec ou sans espaces. Le code PIN vous sera demandé. Le nouveau RIB s'applique à partir de ce mois.",
     "dh": "DH",
     "none": "Non renseigné",
     "noRib": "Aucun RIB",
@@ -180,7 +180,7 @@
     "fields": {
       "validFrom": "À partir du mois",
       "payBasis": "Base de paie",
-      "timeSource": "Temps de travail lu dans",
+      "timeSource": "Source du temps de travail",
       "contractKind": "Contrat",
       "seniorityStart": "Ancienneté depuis le",
       "cimrMember": "Adhérent à la CIMR",
@@ -216,7 +216,7 @@
       "celibataire": "Célibataire",
       "marie": "Marié(e)",
       "divorce": "Divorcé(e)",
-      "veuf": "Veuf, veuve"
+      "veuf": "Veuf(ve)"
     },
     "method": {
       "virement": "Virement",
@@ -225,14 +225,14 @@
     },
     "errors": {
       "required": "Obligatoire.",
-      "amountInvalid": "Montant non valable : utilisez la virgule pour les centimes (par exemple 3 500,00).",
+      "amountInvalid": "Montant non valide : utilisez la virgule pour les centimes (par exemple 3 500,00).",
       "dependentsInvalid": "Saisissez un nombre entre 0 et 20.",
-      "ribInvalid": "RIB non valable : il faut 24 chiffres avec la bonne clé.",
-      "invalid": "Une valeur n'est pas acceptée. Vérifiez la saisie.",
+      "ribInvalid": "RIB non valide : il faut 24 chiffres avec la bonne clé.",
+      "invalid": "Une valeur n'est pas valide. Vérifiez la saisie.",
       "forbidden": "Vous n'avez pas le droit de voir ou de modifier la paie.",
       "notFound": "Cet employé n'existe plus.",
-      "pinRequired": "Le code PIN est demandé pour changer le RIB.",
-      "network": "Pas de réponse du serveur. Vos saisies sont gardées : cliquez à nouveau sur Enregistrer.",
+      "pinRequired": "Le code PIN est nécessaire pour changer le RIB.",
+      "network": "Pas de réponse du serveur. Vos saisies sont conservées : cliquez à nouveau sur Enregistrer.",
       "other": "Enregistrement refusé. Rechargez la page et réessayez."
     }
   }

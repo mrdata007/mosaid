@@ -22,12 +22,12 @@ test.describe('C-01 Tableau de bord', () => {
     await page.getByRole('link', { name: 'Comptabilité', exact: true }).click();
     await expect(page).toHaveURL(/\/a\/comptabilite\/tableau-de-bord$/);
     const sales = page.getByRole('article', { name: 'Factures clients' });
-    await expect(sales.locator('[data-stat="unpaid"]')).toContainText('7 Factures impayées');
+    await expect(sales.locator('[data-stat="unpaid"]')).toContainText('7 factures impayées');
     await expect(sales.locator('[data-stat="unpaid"]')).toContainText('45 175,50');
     await expect(page.getByRole('article', { name: 'Espèces' })).toContainText('12 500,75');
     await settle(page);
     await expect(page).toHaveScreenshot('dashboard.png');
-    await sales.getByRole('link', { name: '2 Factures en retard' }).click();
+    await sales.getByRole('link', { name: '2 factures en retard' }).click();
     await expect(page).toHaveURL(/\/a\/comptabilite\/factures\?f=overdue$/);
   });
 
@@ -177,7 +177,7 @@ test.describe('Configuration (C-60, C-67)', () => {
     const seen = await mockApi(page, { permissions: ACCOUNTANT });
     await page.goto('/a/comptabilite/parametres');
     const group = page.getByRole('radiogroup', { name: 'Votre société récupère-t-elle la TVA sur ses achats ?' });
-    await expect(group.getByRole('radio', { name: 'Oui : stock et coûts hors taxe' })).toBeChecked();
+    await expect(group.getByRole('radio', { name: 'Oui : stock et coûts hors taxes' })).toBeChecked();
     await expect(page.getByText("Modifiable jusqu'au premier mouvement de stock", { exact: false })).toBeVisible();
     await group.getByRole('radio', { name: 'Non : stock et coûts TTC' }).check();
     await page.getByRole('button', { name: 'Enregistrer' }).click();

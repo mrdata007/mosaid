@@ -139,7 +139,7 @@ describe('pay tab', { timeout: 60_000 }, () => {
     await user.clear(amount);
     await user.type(amount, '7 000');
     await user.click(within(d).getByRole('button', { name: 'Enregistrer' }));
-    expect(await within(d).findByText(/Vos saisies sont gardées/)).toBeInTheDocument();
+    expect(await within(d).findByText(/Vos saisies sont conservées/)).toBeInTheDocument();
     await user.click(within(d).getByRole('button', { name: 'Enregistrer' }));
     await waitFor(() => expect(calls('payroll.pay_terms_set')).toHaveLength(2));
     await user.clear(amount);
@@ -161,7 +161,7 @@ describe('pay tab', { timeout: 60_000 }, () => {
     const field = within(d).getByLabelText('RIB');
     await user.type(field, '0117 8000 0012 3456 7890 1297');
     await user.click(within(d).getByRole('button', { name: 'Enregistrer' }));
-    expect(await within(d).findByText(/RIB non valable/)).toBeInTheDocument();
+    expect(await within(d).findByText(/RIB non valide/)).toBeInTheDocument();
     expect(calls('payroll.rib_set')).toHaveLength(0);
     await user.clear(field);
     await user.type(field, '0117 8000 0012 3456 7890 1296');

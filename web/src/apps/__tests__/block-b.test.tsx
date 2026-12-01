@@ -1,6 +1,6 @@
 // Block B web unit tests:
 //   B2: Read-only users (*.view only) see no "Nouveau" button on Devis, Commandes, Clients, Contacts
-//       and no "Enregistrer" / "Ignorer" buttons on Comptabilité > Paramètres.
+//       and no "Enregistrer" / "Annuler" buttons on Comptabilité > Paramètres.
 //   B3: "Comptable (lecture seule)" is pickable in Paramètres > Nouvelle personne.
 //   B4: LoginPage "Ce n'est pas moi · Autre compte" opens PasswordLoginForm; non-owner sees staff hint instead of owner recovery.
 import { QueryClient } from '@tanstack/react-query';
@@ -109,12 +109,12 @@ describe('Block B2: read-only users see no Nouveau and no Enregistrer/Ignorer', 
     renderApp('/a/comptabilite/parametres', READ_ONLY_ACCOUNTANT, false);
     expect(await screen.findByText(/20 %/)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Enregistrer' })).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Ignorer' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Annuler' })).toBeNull();
     cleanup();
 
     renderApp('/a/comptabilite/parametres', [...READ_ONLY_ACCOUNTANT, 'company.edit'], true);
     expect(await screen.findByRole('button', { name: 'Enregistrer' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Ignorer' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Annuler' })).toBeInTheDocument();
   });
 });
 
@@ -157,7 +157,7 @@ describe('Block B4: PIN screen user switch and non-owner forgot-PIN text', () =>
     const { user } = renderAuth({ state: 'signed_out', displayName: 'Karim', isOwner: false });
     expect(await screen.findByText('Bonjour Karim')).toBeInTheDocument();
     // Staff: plain hint instead of owner recovery link
-    expect(screen.getByText('Code oublié ? Demandez au propriétaire.')).toBeInTheDocument();
+    expect(screen.getByText('Code PIN oublié ? Demandez au propriétaire.')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Propriétaire : code oublié/ })).toBeNull();
 
     await user.click(screen.getByRole('button', { name: "Ce n'est pas moi · Autre compte" }));
@@ -172,7 +172,7 @@ describe('Block B4: PIN screen user switch and non-owner forgot-PIN text', () =>
     renderAuth({ state: 'signed_out', displayName: 'Patron', isOwner: true });
     expect(await screen.findByText('Bonjour Patron')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Propriétaire : code oublié/ })).toBeInTheDocument();
-    expect(screen.queryByText('Code oublié ? Demandez au propriétaire.')).toBeNull();
+    expect(screen.queryByText('Code PIN oublié ? Demandez au propriétaire.')).toBeNull();
   });
 });
 
