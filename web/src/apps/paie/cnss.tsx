@@ -5,19 +5,20 @@
 // What blocks is the contract's planBds over payroll.cnss_month, the same function the server runs before it writes the
 // file. Pay data never goes to the assistant (assistant/page-context.ts drops /a/paie/*); the file is streamed, never
 // stored.
-import { payrollCnssMonth, payrollCnssPreetabliImport, planBds, type BdsRefusal, type OpOutput, type PreetabliError } from '@erp/contract';
+import { payrollCnssMonth, planBds, type BdsRefusal, type OpOutput, type PreetabliError } from '@erp/contract';
 import { useId, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSearchParams } from 'react-router';
 import { ApiFailure, failureFromAnswer } from '../../api/errors';
-import { useApiClient, useOp } from '../../api/query';
+import { useOp } from '../../api/query';
 import { apiBase } from '../../api/transport';
+import { Money } from '../../i18n/Money';
 import { Breadcrumbs, useAction } from '../../shell/ActionPage';
 import { useLabel, usePermissions } from '../../shell/context';
 import { ControlPanel } from '../../views/ControlPanel';
 import { Empty, ErrorState, Loading } from '../../views/states/states';
 import {
-  bdsFileNameOf, cnssMonthOf, cnssMonthParam, cnssRefusalOf, isoOfCnssDate, preetabliMonthOk, readPreetabli, shiftMonth, type CnssRefusal,
+  bdsFileNameOf, cnssMonthOf, cnssMonthParam, cnssRefusalOf, isoOfCnssDate, preetabliMonthOk, preetabliTooLarge, readPreetabli, shiftMonth, type CnssRefusal,
   type YearMonth,
 } from './cnss-logic';
 import { useEventFor, useWrite } from './fill';
@@ -36,13 +37,13 @@ function Note({ tone, children, alert }: { tone: 'danger' | 'warning' | 'info'; 
 }
 
 /** Downloads the BDS (POST, the server writes it from the same data and refuses the same way; nothing is stored). */
-async function downloadBds(ym: YearMonth): Promise<void> {
+async function downloadBds(ym: YearMonth, afConfirmed: boolean): Promise<void> {
   const res = await fetch(`${apiBase()}/v1/payroll/cnss/bds`, {
     method: 'POST',
     credentials: 'same-origin',
     cache: 'no-store',
     headers: { 'X-Mosaid-Web': '1', 'Content-Type': 'application/json' },
-    body: JSON.stringify(ym),
+    body: JSON.stringify({ year: ym.year, month: ym.month, afConfirmed }),
   });
   if (!res.ok) throw failureFromAnswer(res.status, await res.json().catch(() => null));
   const name = bdsFileNameOf(res.headers.get('Content-Disposition'));
@@ -60,13 +61,25 @@ async function downloadBds(ym: YearMonth): Promise<void> {
   }
 }
 
+/** Sends the file's own bytes to the upload route (1 MiB; the server reads, hashes and checks them again). */
+async function uploadPreetabli(ym: YearMonth, file: File, event: string): Promise<void> {
+  const q = new URLSearchParams({ year: String(ym.year), month: String(ym.month), event, name: file.name.slice(0, 200) || 'preetabli.txt' });
+  const res = await fetch(`${apiBase()}/v1/payroll/cnss/preetabli?${q.toString()}`, {
+    method: 'POST',
+    credentials: 'same-origin',
+    cache: 'no-store',
+    headers: { 'X-Mosaid-Web': '1', 'Content-Type': 'application/octet-stream' },
+    body: file,
+  });
+  if (!res.ok) throw failureFromAnswer(res.status, await res.json().catch(() => null));
+}
+
 function Upload({ ym, replacing }: { ym: YearMonth; replacing: boolean }) {
   const { t } = useTranslation('paie');
   const id = useId();
-  const client = useApiClient();
   const event = useEventFor();
   const write = useWrite();
-  const [parseError, setParseError] = useState<{ error: PreetabliError | 'other_month'; line: number | null } | null>(null);
+  const [parseError, setParseError] = useState<{ error: PreetabliError | 'other_month' | 'too_large'; line: number | null } | null>(null);
   const [refusal, setRefusal] = useState<CnssRefusal | null>(null);
   const monthName = useMonthName();
 
@@ -74,13 +87,14 @@ function Upload({ ym, replacing }: { ym: YearMonth; replacing: boolean }) {
     if (!file) return;
     setParseError(null);
     setRefusal(null);
+    if (preetabliTooLarge(file)) return setParseError({ error: 'too_large', line: null });
     const parsed = await readPreetabli(file);
     if (!parsed.ok) return setParseError({ error: parsed.error, line: parsed.line });
     if (!preetabliMonthOk(parsed, ym)) return setParseError({ error: 'other_month', line: null });
-    const body = { year: ym.year, month: ym.month, fileName: file.name.slice(0, 200) || 'preetabli.txt', lines: parsed.value.lines };
+    const key = { year: ym.year, month: ym.month, name: file.name, size: file.size, modified: file.lastModified };
     await write.run(async () => {
       try {
-        return await client.callOp(payrollCnssPreetabliImport, { ...body, clientEventId: event(body) });
+        return await uploadPreetabli(ym, file, event(key));
       } catch (e) {
         setRefusal(cnssRefusalOf(e));
         throw e;
@@ -134,7 +148,11 @@ function MonthView({ data, ym }: { data: Month; ym: YearMonth }) {
   const granted = usePermissions();
   const when = useWhen();
   const canPrepare = granted.has('payroll.prepare');
-  const plan = planBds(data);
+  const [afConfirmed, setAfConfirmed] = useState(false);
+  const plan = planBds({ ...data, afConfirmed });
+  const afTotal = plan.rows.reduce((s, r) => s + r.afReverseCentimes, 0);
+  // The AF confirmation is asked by its own box below, not in the list of what blocks.
+  const blocking = plan.refusals.filter((r) => r.code !== 'af_unconfirmed');
   const [busy, setBusy] = useState(false);
   const [dlError, setDlError] = useState<CnssRefusal | null>(null);
   const due = data.preetabli ? isoOfCnssDate(data.preetabli.dueDate) : null;
@@ -148,7 +166,7 @@ function MonthView({ data, ym }: { data: Month; ym: YearMonth }) {
     setBusy(true);
     setDlError(null);
     try {
-      await downloadBds(ym);
+      await downloadBds(ym, afConfirmed);
     } catch (e) {
       setDlError(cnssRefusalOf(e));
     } finally {
@@ -214,11 +232,11 @@ function MonthView({ data, ym }: { data: Month; ym: YearMonth }) {
         <h2 id="cnss-file-title" className="o-pa-occ-h2">
           {t('cnss.file')}
         </h2>
-        {plan.refusals.length > 0 ? (
+        {blocking.length > 0 ? (
           <>
-            <Note tone="danger">{t('cnss.blocked', { n: plan.refusals.length })}</Note>
+            <Note tone="danger">{t('cnss.blocked', { n: blocking.length })}</Note>
             <ul className="o-pa-cnss-refusals" aria-label={t('cnss.blockedList')}>
-              {plan.refusals.map((r, i) => (
+              {blocking.map((r, i) => (
                 <RefusalItem key={`${r.code}-${r.number ?? ''}-${i}`} r={r} />
               ))}
             </ul>
@@ -229,6 +247,16 @@ function MonthView({ data, ym }: { data: Month; ym: YearMonth }) {
             <AmountRow label={t('cnss.real')} centimes={plan.totals.realCentimes} />
             <AmountRow label={t('cnss.capped')} centimes={plan.totals.cappedCentimes} strong />
             <AmountRow label={t('cnss.afReverse')} centimes={plan.totals.afReverseCentimes} />
+          </>
+        )}
+        {afTotal > 0 && (
+          <>
+            <Note tone="warning">
+              {t('cnss.afWarning')} <Money centimes={afTotal} />
+            </Note>
+            <label className="o-pa-help">
+              <input type="checkbox" checked={afConfirmed} onChange={(e) => setAfConfirmed(e.target.checked)} /> {t('cnss.afConfirm')}
+            </label>
           </>
         )}
         <div className="o-pa-occ-actions">

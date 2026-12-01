@@ -2,6 +2,8 @@
 // (docs/superpowers/specs/2026-12-01-cnss-ebds-edi.md §5). Invented people and figures only.
 import { describe, expect, it } from 'vitest';
 import {
+  ALL_OPS,
+  CNSS_INTERNAL_OPS,
   CNSS_OPS,
   cnssAffiliateOf,
   cnssAffiliateValid,
@@ -11,7 +13,9 @@ import {
   isPayrollOp,
   latin1Of,
   parsePreetabli,
+  bdsFileName,
   planBds,
+  preetabliTextOf,
   readBds,
   type BdsInput,
   type BdsPersonInput,
@@ -41,6 +45,7 @@ function example(o: Partial<BdsInput> = {}): BdsInput {
       cappedCentimes: paid.reduce((s, p) => s + p.cappedCentimes, 0),
     },
     ceilingCentimes: 600_000,
+    afConfirmed: true,
     ...o,
   };
 }
@@ -239,6 +244,44 @@ describe('BDS: named refusals', () => {
   });
 });
 
+describe('Fable review (#259)', () => {
+  it('family allowances handed back are never a silent default: without the tick, a named refusal with the amount', () => {
+    const plan = planBds(example({ afConfirmed: false }));
+    expect(plan.refusals).toEqual([{ code: 'af_unconfirmed', amountCentimes: 30_000 }]);
+    expect(plan.content).toBeNull();
+    expect(plan.totals.afReverseCentimes).toBe(30_000);
+    expect(planBds(example({ afConfirmed: true })).content).not.toBeNull();
+    // Nothing handed back: nothing to confirm.
+    const noAf = preetabliLines({ people: [{ number: '123456785', name: 'ALAMI ZAKARIA', children: 0, afToPay: 0, afToDeduct: 0 },
+      { number: '150077249', name: 'BENNANI FATIMA', children: 0, afToPay: 0, afToDeduct: 0 }] });
+    expect(planBds(example({ afConfirmed: false, preetabli: { fileName: 'x', lines: noAf } })).refusals).toEqual([]);
+  });
+
+  it('ceiling: none for the month is refused; capped must be min(real, ceiling) exactly (portal 1522)', () => {
+    expect(planBds(example({ ceilingCentimes: null })).refusals).toEqual([{ code: 'ceiling_missing' }]);
+    const p0 = example().people[0]!;
+    const p1 = example().people[1]!;
+    const i = example({ people: [p0, { ...p1, cappedCentimes: 599_999 }] });
+    expect(planBds({ ...i, posted: { ...i.posted, cappedCentimes: 1_049_999 } }).refusals)
+      .toEqual([{ code: 'capped_not_min', name: 'Fatima Bennani', number: '150077249' }]);
+  });
+
+  it('the BDS name takes the period order of the AFFEBDS name (MMAAAA in the cahier p.15), else AAAAMM', () => {
+    expect(bdsFileName('2468107', '202611', 'AFFEBDS_2468107_112026.txt')).toBe('DS_2468107_112026.txt');
+    expect(bdsFileName('2468107', '202611', 'AFFEBDS_2468107_202611.txt')).toBe('DS_2468107_202611.txt');
+    expect(bdsFileName('2468107', '202611', 'mon fichier.txt')).toBe('DS_2468107_202611.txt');
+    expect(planBds(example({ preetabli: { fileName: 'AFFEBDS_2468107_112026.txt', lines: preetabliLines() } })).fileName).toBe('DS_2468107_112026.txt');
+  });
+
+  it('a UTF-8 BOM is dropped at the byte level; U+FEFF is not stripped from text', () => {
+    const bytes = Uint8Array.from(preetabliText(), (ch) => ch.charCodeAt(0));
+    const withBom = new Uint8Array([0xef, 0xbb, 0xbf, ...bytes]);
+    const r = parsePreetabli(preetabliTextOf(withBom));
+    expect(r.ok && r.value.lines).toEqual(preetabliLines());
+    expect(preetabliTextOf(new Uint8Array([0xef, 0xbb, 0x41]))).toBe('ï»A');
+  });
+});
+
 describe('read back', () => {
   it('catches a broken file: a total, a control sum, a length, a CR, the order', () => {
     const good = planBds(example()).content!;
@@ -253,7 +296,8 @@ describe('read back', () => {
   });
 });
 
-it('the two ops are payroll ops, neither for the shop phone; the read needs no PIN', () => {
-  expect(CNSS_OPS.map((op) => [op.name, op.stepUp, op.shop, isPayrollOp(op.name)])).toEqual([
-    ['payroll.cnss_preetabli_import', false, false, true], ['payroll.cnss_month', false, false, true]]);
+it('the ops are payroll ops, none for the shop phone, no PIN; the import and the download record are internal (not in ALL_OPS)', () => {
+  expect([...CNSS_OPS, ...CNSS_INTERNAL_OPS].map((op) => [op.name, op.stepUp, op.shop, isPayrollOp(op.name)])).toEqual([
+    ['payroll.cnss_month', false, false, true], ['payroll.cnss_preetabli_import', false, false, true], ['payroll.cnss_bds_record', false, false, true]]);
+  expect(ALL_OPS.map((op) => op.name).filter((n) => n.startsWith('payroll.cnss_'))).toEqual(['payroll.cnss_month']);
 });

@@ -2,7 +2,7 @@
 // fictitious préétabli). The helpers; a ready month (counts, totals, the download from the server); a month with no
 // préétabli (upload: read byte for byte, checked, sent with the contract body; another month's file refused before
 // anything is sent); what blocks, named with the person; view only; Arabic right to left. Only payroll.cnss_* ops.
-import { mePermissions, payrollCnssMonth, payrollCnssPreetabliImport, type OpOutput } from '@erp/contract';
+import { CNSS_PREETABLI_MAX_BYTES, mePermissions, payrollCnssMonth, type OpOutput } from '@erp/contract';
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
@@ -10,7 +10,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { preetabliLines, preetabliText } from '../../../../../contract/test/cnss-fixture';
 import { ApiFailure } from '../../../api/errors';
 import { createQueryClient } from '../../../api/query';
-import { failure, fixture, fixtureTransport, type FixtureEntry } from '../../../api/transport';
+import { fixture, fixtureTransport, type FixtureEntry } from '../../../api/transport';
 import { SessionGate } from '../../../auth/SessionGate';
 import { setLanguage } from '../../../i18n';
 import { appRoutes } from '../../../router';
@@ -61,7 +61,6 @@ function renderAt(path: string, o: { permissions?: string[]; month?: Month; firs
     fixture(mePermissions, o.permissions ?? RH),
     ...[
       fixture(payrollCnssMonth, () => o.month ?? ready()),
-      fixture(payrollCnssPreetabliImport, { id: PRE }),
     ].map(strict),
     ...companyServer({ isOwner: false, payrollEnabled: true }),
   ], { 'GET /v1/web/session': { status: 200, body: { state: 'signed_in', displayName: 'Samir Démo' } } });
@@ -114,7 +113,7 @@ describe('helpers', () => {
 });
 
 describe('Déclaration CNSS', { timeout: 60_000 }, () => {
-  it('a ready month: the préétabli, everyone matched, the counts and totals, the verify-first label; download from the server', async () => {
+  it('a ready month: the préétabli, everyone matched, totals; the AF handed back named with its amount and ticked before the download', async () => {
     const fetchMock = vi.fn(async () => new Response(new Blob(['B00']), {
       status: 200, headers: { 'Content-Disposition': 'attachment; filename="DS_2468107_202611.txt"' },
     }));
@@ -129,13 +128,27 @@ describe('Déclaration CNSS', { timeout: 60_000 }, () => {
     expect(screen.getByText('Assurés du préétabli : 2 · Nouveaux entrants : 0 · Jours déclarés : 48')).toBeInTheDocument();
     expect(screen.getByText(/12\s?500,00/)).toBeInTheDocument();
     expect(screen.getByText(/10\s?500,00/)).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Télécharger le fichier BDS' }));
+    // MUST 1 (Fable #259): never a silent default.
+    expect(screen.getByText(/Allocations familiales reversées à la CNSS :/)).toHaveTextContent(/Allocations familiales reversées à la CNSS : 300,00\sDH/);
+    const download = screen.getByRole('button', { name: 'Télécharger le fichier BDS' });
+    expect(download).toBeDisabled();
+    await user.click(screen.getByRole('checkbox', { name: /Je confirme ce montant/ }));
+    expect(download).toBeEnabled();
+    await user.click(download);
     await waitFor(() => expect(fetchMock).toHaveBeenCalled(), T);
     const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
     expect(url).toMatch(/\/v1\/payroll\/cnss\/bds$/);
-    expect(JSON.parse(String(init.body))).toEqual({ year: 2026, month: 11 });
+    expect(JSON.parse(String(init.body))).toEqual({ year: 2026, month: 11, afConfirmed: true });
     expect(created).toHaveBeenCalled();
     expect(opNames().every((n) => n.startsWith('payroll.cnss_'))).toBe(true);
+  });
+
+  it('no AF handed back: no box to tick, the download is on', async () => {
+    const lines = preetabliLines({ people: [{ number: '123456785', name: 'ALAMI ZAKARIA', children: 0, afToPay: 0, afToDeduct: 0 },
+      { number: '150077249', name: 'BENNANI FATIMA', children: 0, afToPay: 0, afToDeduct: 0 }] });
+    renderAt('/a/paie/cnss?m=2026-11', { month: ready({ preetabli: { ...ready().preetabli!, lines } }) });
+    expect(await screen.findByRole('button', { name: 'Télécharger le fichier BDS' }, T)).toBeEnabled();
+    expect(screen.queryByRole('checkbox')).toBeNull();
   });
 
   it('what blocks is named, with the person; the download is off; unmatched listed both ways', async () => {
@@ -150,22 +163,35 @@ describe('Déclaration CNSS', { timeout: 60_000 }, () => {
     expect(within(screen.getByRole('list', { name: 'Payés ce mois, absents du préétabli (nouveaux entrants)' })).getByText('Sans numéro CNSS')).toBeInTheDocument();
   });
 
-  it('no préétabli: the upload reads the file and sends the 260-character lines; another month is refused on the phone', async () => {
-    const { user, calls } = renderAt('/a/paie/cnss?m=2026-11', { month: ready({ preetabli: null }) });
+  it('no préétabli: the file\'s own bytes go to the upload route; another month, a broken file, a too big file are refused on the phone', async () => {
+    const fetchMock = vi.fn(async (..._args: unknown[]) => new Response(JSON.stringify({ data: { id: PRE } }), { status: 200, headers: { 'Content-Type': 'application/json' } }));
+    vi.stubGlobal('fetch', fetchMock);
+    const { user, opNames } = renderAt('/a/paie/cnss?m=2026-11', { month: ready({ preetabli: null }) });
     expect(await screen.findByText('Aucun préétabli pour ce mois', {}, T)).toBeInTheDocument();
     const input = screen.getByLabelText('Charger le préétabli');
     await user.upload(input, fileOf(preetabliText({ period: '202610' })));
     expect(await screen.findByText(/Ce préétabli est celui d’un autre mois/, {}, T)).toBeInTheDocument();
-    expect(calls('payroll.cnss_preetabli_import')).toHaveLength(0);
     await user.upload(input, fileOf(preetabliText({ badRecap: true })));
     expect(await screen.findByText(/Ligne 5 : le récapitulatif \(A03\)/, {}, T)).toBeInTheDocument();
-    await user.upload(input, fileOf(preetabliText({ eol: '\r\n' })));
-    await waitFor(() => expect(calls('payroll.cnss_preetabli_import')).toHaveLength(1), T);
-    expect(calls('payroll.cnss_preetabli_import')[0]!.input).toMatchObject({ year: 2026, month: 11, fileName: 'AFFEBDS_2468107_202611.txt', lines: preetabliLines() });
+    await user.upload(input, new File([new Uint8Array(CNSS_PREETABLI_MAX_BYTES + 1)], 'gros.txt'));
+    expect(await screen.findByText('Le fichier est trop gros pour un préétabli (1 Mo au plus).', {}, T)).toBeInTheDocument();
+    expect(fetchMock).not.toHaveBeenCalled();
+    const file = fileOf(preetabliText({ eol: '\r\n' }));
+    await user.upload(input, file);
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1), T);
+    const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
+    const q = new URL(url, 'http://x').searchParams;
+    expect(new URL(url, 'http://x').pathname).toMatch(/\/v1\/payroll\/cnss\/preetabli$/);
+    expect([q.get('year'), q.get('month'), q.get('name')]).toEqual(['2026', '11', 'AFFEBDS_2468107_202611.txt']);
+    expect(q.get('event')).toMatch(/^[0-9a-f-]{36}$/);
+    expect((init.headers as Record<string, string>)['Content-Type']).toBe('application/octet-stream');
+    expect(init.body).toBe(file);
+    expect(opNames().some((n) => n === 'payroll.cnss_preetabli_import')).toBe(false);
   });
 
   it('a server refusal of the upload is said in words', async () => {
-    const { user } = renderAt('/a/paie/cnss?m=2026-11', { month: ready({ preetabli: null }), first: [failure(payrollCnssPreetabliImport, 409, 'cnss_preetabli_other_affiliate')] });
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ code: 'cnss_preetabli_other_affiliate' }), { status: 409, headers: { 'Content-Type': 'application/json' } })));
+    const { user } = renderAt('/a/paie/cnss?m=2026-11', { month: ready({ preetabli: null }) });
     await user.upload(await screen.findByLabelText('Charger le préétabli', {}, T), fileOf(preetabliText()));
     expect(await screen.findByText('Ce préétabli est celui d’un autre numéro d’affiliation que celui de la société.', {}, T)).toBeInTheDocument();
   });

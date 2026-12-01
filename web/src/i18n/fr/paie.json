@@ -533,7 +533,8 @@
       "mixed_header": "le numéro d’affiliation ou la période change dans le fichier.",
       "unsorted": "les assurés ne sont pas dans l’ordre de leur numéro CNSS (ou un numéro est en double).",
       "recap_mismatch": "le récapitulatif (A03) ne correspond pas aux lignes des assurés.",
-      "other_month": "Ce préétabli est celui d’un autre mois : choisissez le bon mois ou le bon fichier."
+      "other_month": "Ce préétabli est celui d’un autre mois : choisissez le bon mois ou le bon fichier.",
+      "too_large": "Le fichier est trop gros pour un préétabli (1 Mo au plus)."
     },
     "matching": "Correspondance avec les salariés",
     "matched": "Assurés du préétabli reconnus : {{n}}",
@@ -548,6 +549,8 @@
     "real": "Salaire réel total",
     "capped": "Salaire plafonné total",
     "afReverse": "Allocations familiales reversées",
+    "afWarning": "Allocations familiales reversées à la CNSS :",
+    "afConfirm": "Je confirme ce montant d’allocations familiales reversé à la CNSS (non payé aux salariés).",
     "download": "Télécharger le fichier BDS",
     "downloading": "Préparation…",
     "refusal": {
@@ -569,7 +572,10 @@
       "capped_over_ceiling": "Salaire plafonné supérieur au plafond CNSS du mois :",
       "entrant_name_invalid": "Nom impossible à écrire en lettres latines pour la CNSS :",
       "field_overflow": "Un montant est trop grand pour le format du fichier CNSS.",
-      "totals_mismatch": "Les totaux du fichier ne correspondent pas aux paies validées : contactez le support."
+      "totals_mismatch": "Les totaux du fichier ne correspondent pas aux paies validées : contactez le support.",
+      "ceiling_missing": "Le plafond CNSS du mois n’est pas dans Mosaid : les salaires plafonnés ne peuvent pas être vérifiés. Contactez le support.",
+      "capped_not_min": "Salaire plafonné différent du salaire réel limité au plafond du mois :",
+      "af_unconfirmed": "Confirmez le montant des allocations familiales reversées à la CNSS."
     },
     "errors": {
       "cnss_preetabli_invalid": "Ce fichier n’est pas un préétabli CNSS valide.",

@@ -1,12 +1,16 @@
-// CNSS e-BDS (1120) through the API: both ops are payroll ops (switch + AI wall, never a model tool, no PIN); the
-// préétabli goes in through the import op (contract input schema), the BDS file comes out of POST /v1/payroll/cnss/bds,
-// read as the caller, written by planBds: latin1 bytes, 260 characters + LF per record, totals equal to the posted
-// payslips; refusals answer 409 cnss_bds_refused. Invented people only.
-import { randomUUID } from 'node:crypto';
+// CNSS e-BDS (1120) through the API: the ops are payroll ops (switch + AI wall, never a model tool, no PIN); the
+// préétabli goes in through POST /v1/payroll/cnss/preetabli (raw bytes, 1 MiB: CNSS_PREETABLI_MAX_LINES lines fit; the
+// import op is internal), the BDS file comes out of POST /v1/payroll/cnss/bds, read as the caller, written by planBds:
+// latin1 bytes, 260 characters + LF per record, totals equal to the posted payslips; the family allowances handed back
+// need an explicit tick; each file handed out is recorded in pay_declarations; refusals answer 409 cnss_bds_refused.
+// Invented people only.
+import { createHash, randomUUID } from 'node:crypto';
 import Fastify from 'fastify';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { ALL_OPS, CNSS_OPS, isPayrollOp, payrollCnssMonth, payrollCnssPreetabliImport, readBds } from '@erp/contract';
-import { preetabliLines } from '../../contract/test/cnss-fixture.js';
+import {
+  ALL_OPS, CNSS_INTERNAL_OPS, CNSS_OPS, CNSS_PREETABLI_MAX_BYTES, CNSS_PREETABLI_MAX_LINES, isPayrollOp, payrollCnssMonth, readBds,
+} from '@erp/contract';
+import { preetabliLines, preetabliText, type FixturePerson } from '../../contract/test/cnss-fixture.js';
 import { seedCompany, type SeededCompany } from '../../db/src/seed.js';
 import { createTestDb, type TestDb } from '../../db/src/testing.js';
 import type { DbPool } from '../src/db.js';
@@ -15,7 +19,7 @@ import { runOp, type ExecDeps } from '../src/executor.js';
 import { webCookies } from '../src/http.js';
 import { DRAFT_TOOL_OPS, MCP_INTERNAL_OPS, READ_TOOL_OPS, TOOL_OPS } from '../src/mcp/tools.js';
 import { bdsBytes, registerCnssRoutes } from '../src/payroll/cnss-routes.js';
-import { REGISTRY } from '../src/registry/index.js';
+import { INTERNAL_REGISTRY, REGISTRY } from '../src/registry/index.js';
 import { VOICE_TOOLS } from '../src/voice-chat/tools.js';
 import { bearer, fakeSessions, poolFor } from './helpers.js';
 
@@ -28,9 +32,17 @@ let exec: ExecDeps;
 const app = Fastify();
 const entry = (name: string) => REGISTRY.get(name)!;
 const err = (p: Promise<unknown>) => p.then(() => null, (e: unknown) => mapDbError(e));
-const importInput = (o: { lines?: string[]; month?: number } = {}) => payrollCnssPreetabliImport.input.parse({
-  clientEventId: randomUUID(), year: 2026, month: o.month ?? 11, fileName: 'AFFEBDS_2468107_202611.txt', lines: o.lines ?? preetabliLines(),
-});
+const bytesOf = (text: string) => Buffer.from(text, 'latin1');
+const sha = (b: Buffer) => createHash('sha256').update(b).digest('hex');
+
+function upload(body: Buffer, o: { token?: string; month?: number; name?: string; event?: string } = {}) {
+  const q = new URLSearchParams({ year: '2026', month: String(o.month ?? 11), event: o.event ?? randomUUID(), name: o.name ?? 'AFFEBDS_2468107_202611.txt' });
+  return app.inject({
+    method: 'POST', url: `/v1/payroll/cnss/preetabli?${q.toString()}`, payload: body,
+    headers: { ...bearer(o.token ?? 'rh'), 'content-type': 'application/octet-stream' },
+  });
+}
+const bds = (payload: object, token = 'rh') => app.inject({ method: 'POST', url: '/v1/payroll/cnss/bds', payload, headers: bearer(token) });
 
 beforeAll(async () => {
   t = await createTestDb();
@@ -66,10 +78,12 @@ beforeAll(async () => {
   await t.asUser(as(c, 'owner'), (q) => q('SELECT app.payroll_run_check_once($1, $2)', [randomUUID(), r!.id]));
   await t.asUser(as(c, 'owner'), (q) => q('SELECT app.payroll_run_post_once($1, $2)', [randomUUID(), r!.id]));
   app.setErrorHandler((e, _req, reply) => {
+    const status = (e as { statusCode?: number }).statusCode;
+    if (status === 413) return reply.code(413).send({ code: 'too_large' });
     const mapped = mapDbError(e);
     return reply.code(mapped?.status ?? 500).send({ code: mapped?.code ?? 'internal', ...(mapped?.detail ? { detail: mapped.detail } : {}) });
   });
-  registerCnssRoutes(app, { pool, sessions, now: () => now, cookies: webCookies(false), ipMax: 100 });
+  registerCnssRoutes(app, { pool, sessions, now: () => now, cookies: webCookies(false), ipMax: 1000 });
   await app.ready();
 }, 300_000);
 
@@ -80,42 +94,68 @@ afterAll(async () => {
 });
 
 describe('contract and registry', () => {
-  it('two payroll ops, registered, never for the shop phone, never a model tool, no PIN', () => {
+  it('payroll ops, never for the shop phone, never a model tool, no PIN; the import and the record are internal only', () => {
     const tools = new Set<string>([...Object.keys(TOOL_OPS), ...Object.values(TOOL_OPS).flat(), ...Object.keys(READ_TOOL_OPS),
       ...Object.values(READ_TOOL_OPS).flat(), ...Object.keys(DRAFT_TOOL_OPS), ...Object.values(DRAFT_TOOL_OPS).flat(),
       ...MCP_INTERNAL_OPS, ...VOICE_TOOLS].map(String));
-    for (const op of CNSS_OPS) {
-      expect(ALL_OPS).toContain(op);
+    for (const op of [...CNSS_OPS, ...CNSS_INTERNAL_OPS]) {
       expect([op.name, isPayrollOp(op.name), op.shop, op.stepUp, tools.has(op.name)]).toEqual([op.name, true, false, false, false]);
-      expect(REGISTRY.get(op.name)?.op).toBe(op);
     }
-    expect(REGISTRY.get('payroll.cnss_preetabli_import')!.guard).toEqual({ permission: 'payroll.prepare' });
+    expect(ALL_OPS).toContain(CNSS_OPS[0]);
     expect(REGISTRY.get('payroll.cnss_month')!.guard).toEqual({ permission: 'payroll.view' });
-  });
-
-  it('the import input: 260 characters per line, at least A00 + A01 + A03', () => {
-    expect(payrollCnssPreetabliImport.input.safeParse({ ...importInput(), lines: preetabliLines().map((l) => l.trimEnd()) }).success).toBe(false);
-    expect(payrollCnssPreetabliImport.input.safeParse({ ...importInput(), lines: preetabliLines().slice(0, 2) }).success).toBe(false);
+    expect(REGISTRY.has('payroll.cnss_preetabli_import')).toBe(false);
+    expect(REGISTRY.has('payroll.cnss_bds_record')).toBe(false);
+    expect(INTERNAL_REGISTRY.get('payroll.cnss_preetabli_import')!.guard).toEqual({ permission: 'payroll.prepare' });
+    expect(INTERNAL_REGISTRY.get('payroll.cnss_bds_record')!.guard).toEqual({ permission: 'payroll.view' });
   });
 });
 
-describe('through the executor', () => {
-  it('the import: rh may, admin may not, an AI channel never; named refusals (409 / 400 with the line)', async () => {
-    expect(await err(runOp(exec, entry('payroll.cnss_preetabli_import'), 'admin', importInput()))).toEqual({ status: 403, code: 'forbidden_role' });
-    expect(await err(runOp({ ...exec, aiChannel: true }, entry('payroll.cnss_preetabli_import'), 'rh', importInput())))
-      .toEqual({ status: 403, code: 'forbidden_role' });
-    expect(await err(runOp(exec, entry('payroll.cnss_preetabli_import'), 'rh', importInput({ month: 10 }))))
-      .toEqual({ status: 409, code: 'cnss_preetabli_other_month' });
-    expect(await err(runOp(exec, entry('payroll.cnss_preetabli_import'), 'rh', importInput({ lines: preetabliLines({ affiliate: '1234567' }) }))))
-      .toEqual({ status: 409, code: 'cnss_preetabli_other_affiliate' });
-    expect(await err(runOp(exec, entry('payroll.cnss_preetabli_import'), 'rh', importInput({ lines: preetabliLines({ badRecap: true }) }))))
-      .toEqual({ status: 400, code: 'cnss_preetabli_invalid', detail: 'line 5' });
-    expect(await err(runOp(exec, entry('payroll.cnss_preetabli_import'), 'otherOwner', importInput())))
-      .toEqual({ status: 409, code: 'cnss_company_number_missing' });
-    expect(await runOp(exec, entry('payroll.cnss_preetabli_import'), 'rh', importInput())).toEqual({ id: expect.any(String) });
+describe('the upload route', () => {
+  it('rights: admin 403, an AI channel never (executor), no session 401, bad query 400, not a préétabli 400', async () => {
+    expect((await upload(bytesOf(preetabliText()), { token: 'admin' })).json()).toEqual({ code: 'forbidden_role' });
+    expect(await err(runOp({ ...exec, aiChannel: true }, INTERNAL_REGISTRY.get('payroll.cnss_preetabli_import')!, 'rh', {
+      clientEventId: randomUUID(), year: 2026, month: 11, fileName: 'x.txt', fileSha256: 'a'.repeat(64), lines: preetabliLines(),
+    }))).toEqual({ status: 403, code: 'forbidden_role' });
+    const noSession = await app.inject({ method: 'POST', url: `/v1/payroll/cnss/preetabli?year=2026&month=11&event=${randomUUID()}&name=x`,
+      payload: bytesOf(preetabliText()), headers: { 'content-type': 'application/octet-stream' } });
+    expect(noSession.statusCode).toBe(401);
+    expect((await upload(bytesOf(preetabliText()), { event: 'nope' })).statusCode).toBe(400);
+    expect([(await upload(bytesOf('bonjour'))).statusCode, (await upload(bytesOf('bonjour'))).json()]).toEqual([400, { code: 'cnss_preetabli_invalid' }]);
   });
 
-  it('the month read, as the op answers it', async () => {
+  it('named refusals from the database: another month, another affiliate, the company without a number', async () => {
+    expect((await upload(bytesOf(preetabliText()), { month: 10 })).json()).toEqual({ code: 'cnss_preetabli_other_month' });
+    expect((await upload(bytesOf(preetabliText({ affiliate: '1234567' })))).json()).toEqual({ code: 'cnss_preetabli_other_affiliate' });
+    expect((await upload(bytesOf(preetabliText()), { token: 'otherOwner' })).json()).toEqual({ code: 'cnss_company_number_missing' });
+  });
+
+  it('the stored sha256 is the one of the original bytes (a UTF-8 BOM and CRLF included); the BOM is dropped before reading', async () => {
+    const body = Buffer.concat([Buffer.from([0xef, 0xbb, 0xbf]), bytesOf(preetabliText({ eol: '\r\n' }))]);
+    const res = await upload(body);
+    expect(res.statusCode, res.body).toBe(200);
+    const id = (res.json() as { data: { id: string } }).data.id;
+    expect(await t.asAdmin((q) => q('SELECT sha256, persons FROM cnss_preetablis WHERE id = $1', [id]))).toEqual([{ sha256: sha(body), persons: 2 }]);
+  });
+
+  it('at the limit: 3 000 lines (2 997 people, about 783 KB) go in; more than 1 MiB answers 413', async () => {
+    const people: FixturePerson[] = Array.from({ length: CNSS_PREETABLI_MAX_LINES - 3 }, (_, i) => ({
+      number: String(100_000_001 + i), name: `PERSONNE FICTIVE ${i + 1}`, children: 0, afToPay: 0, afToDeduct: 0 }));
+    const body = bytesOf(preetabliText({ people }));
+    expect(body.length).toBeGreaterThan(64 * 1024);
+    expect(body.length).toBeLessThanOrEqual(CNSS_PREETABLI_MAX_BYTES);
+    const res = await upload(body, { name: 'AFFEBDS_2468107_202611_grand.txt' });
+    expect(res.statusCode, res.body).toBe(200);
+    const id = (res.json() as { data: { id: string } }).data.id;
+    expect(await t.asAdmin((q) => q('SELECT persons FROM cnss_preetablis WHERE id = $1', [id]))).toEqual([{ persons: 2997 }]);
+    const big = await upload(Buffer.alloc(CNSS_PREETABLI_MAX_BYTES + 1, 0x20));
+    expect([big.statusCode, big.json()]).toEqual([413, { code: 'too_large' }]);
+    // The month goes back to the two-person préétabli for the BDS tests below.
+    expect((await upload(bytesOf(preetabliText()))).statusCode).toBe(200);
+  }, 120_000);
+});
+
+describe('the month read', () => {
+  it('as the op answers it; never under an AI channel', async () => {
     const m = payrollCnssMonth.output.parse(await runOp(exec, entry('payroll.cnss_month'), 'rh', { year: 2026, month: 11 }));
     expect(m).toMatchObject({ companyAffiliate: '2468107', postedRuns: 1, openRuns: 0, ceilingCentimes: 600_000 });
     expect(m.preetabli).toMatchObject({ transferId: '20261115000001', dueDate: '20261210', lines: preetabliLines() });
@@ -127,10 +167,14 @@ describe('through the executor', () => {
 });
 
 describe('the BDS route', () => {
-  const post = (payload: object, token = 'rh') => app.inject({ method: 'POST', url: '/v1/payroll/cnss/bds', payload, headers: bearer(token) });
+  it('family allowances handed back (300,00 DH here) need the tick: without it 409, nothing recorded', async () => {
+    expect([(await bds({ year: 2026, month: 11 })).statusCode, (await bds({ year: 2026, month: 11, afConfirmed: false })).json()])
+      .toEqual([409, { code: 'cnss_bds_refused' }]);
+    expect(await t.asAdmin((q) => q('SELECT count(*)::int AS n FROM pay_declarations'))).toEqual([{ n: 0 }]);
+  });
 
-  it('streams the file: latin1, 8 records of 260 + LF, totals = posted payslips, not stored, not cached', async () => {
-    const res = await post({ year: 2026, month: 11 });
+  it('with the tick: latin1, 8 records of 260 + LF, totals = posted payslips, recorded with the sha256 of the bytes, not cached', async () => {
+    const res = await bds({ year: 2026, month: 11, afConfirmed: true });
     expect(res.statusCode, res.body).toBe(200);
     expect(res.headers['content-type']).toBe('text/plain; charset=iso-8859-1');
     expect(res.headers['cache-control']).toBe('private, no-store');
@@ -145,17 +189,28 @@ describe('the BDS route', () => {
       cappedCentimes: m.posted.cappedCentimes, afReverseCentimes: 30_000 } });
     expect(m.posted.realCentimes).toBe(1_250_000);
     expect(m.posted.cappedCentimes).toBe(1_050_000);
+    expect(await t.asAdmin((q) => q(`SELECT kind, year, month, file_name, sha256, bytes, created_by::text AS by, preetabli_id::text AS pre
+                                        FROM pay_declarations`))).toEqual([{ kind: 'cnss_bds', year: 2026, month: 11,
+      file_name: 'DS_2468107_202611.txt', sha256: sha(bytes), bytes: 2088, by: c.userIds.rh, pre: m.preetabli!.id }]);
   });
 
-  it('refusals: a month with nothing posted and no préétabli, another company with no number: 409 cnss_bds_refused', async () => {
-    expect([(await post({ year: 2026, month: 10 })).statusCode, (await post({ year: 2026, month: 10 })).json()]).toEqual([409, { code: 'cnss_bds_refused' }]);
-    expect((await post({ year: 2026, month: 11 }, 'otherOwner')).json()).toEqual({ code: 'cnss_bds_refused' });
+  it('the file name follows the AFFEBDS name\'s period order (MMAAAA)', async () => {
+    expect((await upload(bytesOf(preetabliText()), { name: 'AFFEBDS_2468107_112026.txt' })).statusCode).toBe(200);
+    const res = await bds({ year: 2026, month: 11, afConfirmed: true });
+    expect(res.headers['content-disposition']).toBe('attachment; filename="DS_2468107_112026.txt"');
+  });
+
+  it('refusals: nothing posted and no préétabli, another company with no number: 409 cnss_bds_refused', async () => {
+    expect([(await bds({ year: 2026, month: 10, afConfirmed: true })).statusCode, (await bds({ year: 2026, month: 10 })).json()])
+      .toEqual([409, { code: 'cnss_bds_refused' }]);
+    expect((await bds({ year: 2026, month: 11, afConfirmed: true }, 'otherOwner')).json()).toEqual({ code: 'cnss_bds_refused' });
   });
 
   it('rights from the op: admin 403, no session 401, bad body 400', async () => {
-    expect((await post({ year: 2026, month: 11 }, 'admin')).json()).toEqual({ code: 'forbidden_role' });
+    expect((await bds({ year: 2026, month: 11, afConfirmed: true }, 'admin')).json()).toEqual({ code: 'forbidden_role' });
     expect((await app.inject({ method: 'POST', url: '/v1/payroll/cnss/bds', payload: { year: 2026, month: 11 } })).statusCode).toBe(401);
-    expect((await post({ year: 2026, month: 13 })).statusCode).toBe(400);
+    expect((await bds({ year: 2026, month: 13 })).statusCode).toBe(400);
+    expect((await bds({ year: 2026, month: 11, afConfirmed: 'oui' })).statusCode).toBe(400);
   });
 
   it('one byte per character on the way out', () => {

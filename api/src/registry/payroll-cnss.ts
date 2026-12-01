@@ -1,8 +1,9 @@
-// CNSS e-BDS (1120): the month's préétabli (import, payroll.prepare) and what the BDS file is built from (read,
-// payroll.view). Payroll ops (prefix "payroll."): the executor calls app.require_payroll_enabled() (AI wall + company
-// switch) before the statement and both database functions start with app._payroll_guard. Never a model tool
-// (api/test/payroll-ai-wall.test.ts). The read answers one jsonb value (no top-level bigint column).
-import { payrollCnssMonth, payrollCnssPreetabliImport } from '@erp/contract';
+// CNSS e-BDS (1120): what the BDS file is built from (public read, payroll.view); the préétabli import (payroll.prepare)
+// and the record of each file handed out (payroll.view) are INTERNAL: only the upload route (1 MiB body, the sha256 of
+// the original bytes) and the download route call them. Payroll ops (prefix "payroll."): the executor calls
+// app.require_payroll_enabled() (AI wall + company switch) before the statement and every database function starts
+// with app._payroll_guard. Never a model tool (api/test/payroll-ai-wall.test.ts). The read answers one jsonb value.
+import { payrollCnssBdsRecord, payrollCnssMonth, payrollCnssPreetabliImport } from '@erp/contract';
 import { registerOp } from '../op-registry.js';
 import { idOf, int, isoOrNull, str, strOrNull } from '../rows.js';
 
@@ -10,12 +11,6 @@ type Json = Record<string, unknown>;
 const list = (v: unknown): Json[] => (Array.isArray(v) ? (v as Json[]) : []);
 
 export const PAYROLL_CNSS_ENTRIES = [
-  registerOp(payrollCnssPreetabliImport, {
-    guard: { permission: 'payroll.prepare' },
-    sql: 'SELECT app.payroll_cnss_preetabli_import_once($1, $2, $3, $4, $5::text[])::text AS id',
-    params: (i) => [i.clientEventId, i.year, i.month, i.fileName, i.lines],
-    map: idOf,
-  }),
   registerOp(payrollCnssMonth, {
     guard: { permission: 'payroll.view' },
     sql: 'SELECT app.payroll_cnss_month($1, $2) AS month',
@@ -46,5 +41,20 @@ export const PAYROLL_CNSS_ENTRIES = [
         ceilingCentimes: m.ceiling_centimes === null || m.ceiling_centimes === undefined ? null : int(m.ceiling_centimes),
       };
     },
+  }),
+] as const;
+
+export const PAYROLL_CNSS_INTERNAL_ENTRIES = [
+  registerOp(payrollCnssPreetabliImport, {
+    guard: { permission: 'payroll.prepare' },
+    sql: 'SELECT app.payroll_cnss_preetabli_import_once($1, $2, $3, $4, $5, $6::text[])::text AS id',
+    params: (i) => [i.clientEventId, i.year, i.month, i.fileName, i.fileSha256, i.lines],
+    map: idOf,
+  }),
+  registerOp(payrollCnssBdsRecord, {
+    guard: { permission: 'payroll.view' },
+    sql: 'SELECT app.payroll_cnss_bds_record($1, $2, $3, $4, $5, $6)::text AS id',
+    params: (i) => [i.year, i.month, i.preetabliId, i.fileName, i.fileSha256, i.bytes],
+    map: idOf,
   }),
 ] as const;

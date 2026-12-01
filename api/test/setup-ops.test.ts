@@ -1276,11 +1276,8 @@ const BODIES: Record<string, () => Promise<object>> = {
   'payroll.occasional_confirm': async () => ({ clientEventId: randomUUID(), paymentId: randomUUID() }),
   'payroll.occasional_reverse': async () => ({ clientEventId: randomUUID(), paymentId: randomUUID(), reason: 'Erreur fictive' }),
   'payroll.occasional_year': async () => ({ year: 2026 }),
-  // 1120: CNSS e-BDS (a préétabli line set the database refuses after the guard: the matrix only reads the right)
+  // 1120: CNSS e-BDS (the import and the download record are internal ops, called by their routes only)
   'payroll.cnss_month': async () => ({ year: 2026, month: 11 }),
-  'payroll.cnss_preetabli_import': async () => ({
-    clientEventId: randomUUID(), year: 2026, month: 11, fileName: 'AFFEBDS_fictif.txt', lines: ['A00', 'A01', 'A03'].map((t) => t.padEnd(260, ' ')),
-  }),
   // sage-task-3
   'bank_statements.accountant': async () => ({ clientEventId: randomUUID(), lineId: randomUUID(), flag: true }),
   'bank_statements.window': async () => ({ clientEventId: randomUUID(), days: 7 }),

@@ -50,7 +50,7 @@ import { BANK_ACCOUNTS_ENTRIES } from './bank-accounts.js';
 // Payroll C2 (0952-0954)
 import { PAYROLL_ENTRIES } from './payroll.js';
 import { PAYROLL_OCCASIONAL_ENTRIES } from './payroll-occasional.js';
-import { PAYROLL_CNSS_ENTRIES } from './payroll-cnss.js';
+import { PAYROLL_CNSS_ENTRIES, PAYROLL_CNSS_INTERNAL_ENTRIES } from './payroll-cnss.js';
 import { LEDGER_ENTRIES } from './ledger.js';
 // Pre-wiring 2026-11-25 (lanes L2, L3): empty lists, the lane fills them
 import { CHECKS_ENTRIES } from './checks.js';
@@ -149,4 +149,6 @@ export const INTERNAL_REGISTRY: ReadonlyMap<string, RegistryEntry> = toRegistry(
   ...INBOX_INTERNAL_ENTRIES,
   ...AI_INTERNAL_ENTRIES,
   ...IMPORTS_INTERNAL_ENTRIES,
+  // 1120: CNSS préétabli import and BDS record (routes only)
+  ...PAYROLL_CNSS_INTERNAL_ENTRIES,
 ]);

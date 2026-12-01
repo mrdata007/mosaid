@@ -1,6 +1,6 @@
 // CNSS e-BDS (1120): the pure helpers of the Déclaration CNSS screen (no React). The file rules themselves are the
 // contract's (parsePreetabli, planBds): the screen runs the same function as the server's download.
-import { cnssPeriod, latin1Of, parsePreetabli, type PreetabliParse } from '@erp/contract';
+import { CNSS_PREETABLI_MAX_BYTES, cnssPeriod, parsePreetabli, preetabliTextOf, type PreetabliParse } from '@erp/contract';
 import { ApiFailure } from '../../api/errors';
 import { casablancaToday } from './occasional-logic';
 
@@ -43,9 +43,14 @@ export function shiftMonth(ym: YearMonth, by: -1 | 1): YearMonth {
   return { year: Math.floor(i / 12), month: (i % 12) + 1 };
 }
 
-/** The file chosen on the phone, read byte for byte (latin1), then checked like the server will. */
+/** A file the server would refuse by its size alone (checked before reading it on the phone). */
+export function preetabliTooLarge(file: Blob): boolean {
+  return file.size > CNSS_PREETABLI_MAX_BYTES;
+}
+
+/** The file chosen on the phone, read byte for byte (a UTF-8 BOM dropped, latin1), then checked like the server will. */
 export async function readPreetabli(file: Blob): Promise<PreetabliParse> {
-  return parsePreetabli(latin1Of(new Uint8Array(await file.arrayBuffer())));
+  return parsePreetabli(preetabliTextOf(new Uint8Array(await file.arrayBuffer())));
 }
 
 /** A parsed préétabli of another month than the one on screen: said before anything is sent. */

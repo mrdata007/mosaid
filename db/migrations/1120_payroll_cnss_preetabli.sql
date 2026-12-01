@@ -14,14 +14,16 @@
 --     received, file name, sha256, who and when). A newer upload of the same month is the one the BDS uses; older
 --     ones stay (history).
 --   * cnss_preetabli_lines: its A02 lines, in file order, with the 9-digit CNSS number they carry (the match key).
+--   * pay_declarations (architecture §3.2): one row per BDS file handed out (kind cnss_bds, sha256 of the bytes, who,
+--     when). The stored préétabli sha256 is the hash of the ORIGINAL file bytes (the upload route computes it).
 --
--- RIGHTS (reused, no new permission code): import payroll.prepare; read payroll.view.
+-- RIGHTS (reused, no new permission code): import payroll.prepare; read and record a download payroll.view.
 --
 -- MATCHING: an employee is the préétabli person whose number equals app._cnss_insured_of(employees.cnss_number) (digits
 -- only, left-padded to 9: the same rule as contract cnssInsuredOf).
 --
 -- New functions only (nothing restated): app._cnss_insured_of, app._cnss_affiliate_of,
--- app.payroll_cnss_preetabli_import_once, app.payroll_cnss_month.
+-- app.payroll_cnss_preetabli_import_once, app.payroll_cnss_month, app.payroll_cnss_bds_record.
 
 -- ---------------------------------------------------------------------------------------------
 -- 1. Tables
@@ -125,7 +127,7 @@ REVOKE ALL ON FUNCTION app._cnss_insured_of(text), app._cnss_affiliate_of(text) 
 --   cnss_company_number_missing: the company has no CNSS number (Paramètres, legal details).
 --   cnss_preetabli_other_affiliate: A01's affiliation number is not the company's.
 CREATE FUNCTION app.payroll_cnss_preetabli_import_once(
-  p_event uuid, p_year integer, p_month integer, p_file_name text, p_lines text[]
+  p_event uuid, p_year integer, p_month integer, p_file_name text, p_sha256 text, p_lines text[]
 ) RETURNS uuid
   LANGUAGE plpgsql VOLATILE SECURITY DEFINER
   SET search_path = app, public, pg_temp
@@ -153,7 +155,8 @@ DECLARE
 BEGIN
   PERFORM app._payroll_guard('payroll.prepare');
   IF p_event IS NULL OR p_year IS NULL OR p_year < 2000 OR p_year > 2100 OR p_month IS NULL OR p_month < 1 OR p_month > 12
-     OR v_name IS NULL OR v_name = '' OR char_length(v_name) > 200 OR n < 3 OR n > 3000 OR array_ndims(p_lines) <> 1 THEN
+     OR v_name IS NULL OR v_name = '' OR char_length(v_name) > 200 OR n < 3 OR n > 3000 OR array_ndims(p_lines) <> 1
+     OR p_sha256 IS NULL OR p_sha256 !~ '^[0-9a-f]{64}$' THEN
     RAISE EXCEPTION 'invalid_input';
   END IF;
   FOR i IN 1 .. n LOOP
@@ -202,7 +205,7 @@ BEGIN
   IF app._cnss_affiliate_of(v_company) IS DISTINCT FROM v_aff THEN
     RAISE EXCEPTION 'cnss_preetabli_other_affiliate';
   END IF;
-  h := encode(sha256(convert_to(jsonb_build_array(p_year, p_month, v_name, to_jsonb(p_lines))::text, 'UTF8')), 'hex');
+  h := encode(sha256(convert_to(jsonb_build_array(p_year, p_month, v_name, p_sha256, to_jsonb(p_lines))::text, 'UTF8')), 'hex');
   v := app._event_begin(p_event, k, h);
   IF v IS NOT NULL THEN
     RETURN v;
@@ -210,7 +213,7 @@ BEGIN
   INSERT INTO public.cnss_preetablis (company_id, year, month, affiliate, transfer_id, file_name, a00, a01, a03, persons, sha256,
                                       uploaded_by)
   VALUES (c, p_year, p_month, v_aff, substr(v_a00, 4, 14), v_name, v_a00, v_a01, v_a03, n - 3,
-          encode(sha256(convert_to(array_to_string(p_lines, E'\n'), 'UTF8')), 'hex'), app.current_user_id())
+          p_sha256, app.current_user_id())
   RETURNING id INTO v;
   INSERT INTO public.cnss_preetabli_lines (company_id, preetabli_id, position, cnss_number, line)
   SELECT c, v, x.pos::integer - 2, substr(x.line, 17, 9), x.line
@@ -314,11 +317,80 @@ BEGIN
 END $$;
 
 -- ---------------------------------------------------------------------------------------------
+-- 4b. Declarations handed out (architecture §3.2 pay_declarations; C9 adds its kinds to the CHECK)
+-- ---------------------------------------------------------------------------------------------
+-- One row per BDS file the API wrote for the caller (POST /v1/payroll/cnss/bds): the sha256 and size of the bytes, the
+-- préétabli used, who and when. Same payroll table rules; written with payroll.view (the right that downloads).
+CREATE TABLE public.pay_declarations (
+  company_id uuid NOT NULL REFERENCES public.companies (id),
+  id uuid NOT NULL DEFAULT gen_random_uuid(),
+  kind text NOT NULL CHECK (kind IN ('cnss_bds')),
+  year smallint NOT NULL CHECK (year BETWEEN 2000 AND 2200),
+  month smallint NOT NULL CHECK (month BETWEEN 1 AND 12),
+  preetabli_id uuid,
+  file_name text NOT NULL CHECK (file_name ~ '^DS_[0-9]{7}_[0-9]{6}\.txt$'),
+  sha256 text NOT NULL CHECK (sha256 ~ '^[0-9a-f]{64}$'),
+  bytes integer NOT NULL CHECK (bytes >= 1),
+  created_by uuid NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (company_id, id),
+  FOREIGN KEY (company_id, preetabli_id) REFERENCES public.cnss_preetablis (company_id, id),
+  FOREIGN KEY (company_id, created_by) REFERENCES public.memberships (company_id, user_id),
+  CHECK (kind <> 'cnss_bds' OR preetabli_id IS NOT NULL)
+);
+CREATE INDEX pay_declarations_month ON public.pay_declarations (company_id, kind, year, month, created_at DESC);
+ALTER TABLE public.pay_declarations OWNER TO app_owner;
+ALTER TABLE public.pay_declarations ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.pay_declarations FORCE ROW LEVEL SECURITY;
+CREATE POLICY pay_declarations_company ON public.pay_declarations FOR ALL TO app_owner
+  USING (company_id = (SELECT app.current_company_id()) AND (SELECT app.has_permission('payroll.view'))
+         AND (SELECT app.payroll_enabled()) AND NOT (SELECT app._payroll_ai_channel()))
+  WITH CHECK (company_id = (SELECT app.current_company_id()) AND (SELECT app.has_permission('payroll.view'))
+         AND (SELECT app.payroll_enabled()) AND NOT (SELECT app._payroll_ai_channel()));
+REVOKE ALL ON public.pay_declarations FROM PUBLIC, app_user;
+CREATE TRIGGER pay_declarations_immutable BEFORE UPDATE OR DELETE ON public.pay_declarations
+  FOR EACH ROW EXECUTE FUNCTION app.tg_audit_log_immutable();
+CREATE TRIGGER pay_declarations_no_truncate BEFORE TRUNCATE ON public.pay_declarations
+  FOR EACH STATEMENT EXECUTE FUNCTION app.tg_audit_log_immutable();
+CREATE TRIGGER audit_row AFTER INSERT OR UPDATE OR DELETE ON public.pay_declarations
+  FOR EACH ROW EXECUTE FUNCTION app.audit_row_masked('sha256');
+INSERT INTO public.audit_read_rules (table_name, permission_code) VALUES ('pay_declarations', 'payroll.view');
+
+CREATE FUNCTION app.payroll_cnss_bds_record(
+  p_year integer, p_month integer, p_preetabli uuid, p_file_name text, p_sha256 text, p_bytes integer
+) RETURNS uuid
+  LANGUAGE plpgsql VOLATILE SECURITY DEFINER
+  SET search_path = app, public, pg_temp
+  AS $$
+DECLARE
+  c uuid := app.current_company_id();
+  v uuid;
+BEGIN
+  PERFORM app._payroll_guard('payroll.view');
+  IF p_year IS NULL OR p_year < 2000 OR p_year > 2100 OR p_month IS NULL OR p_month < 1 OR p_month > 12 OR p_preetabli IS NULL
+     OR p_file_name IS NULL OR p_file_name !~ '^DS_[0-9]{7}_[0-9]{6}\.txt$' OR p_sha256 IS NULL OR p_sha256 !~ '^[0-9a-f]{64}$'
+     OR p_bytes IS NULL OR p_bytes < 1 THEN
+    RAISE EXCEPTION 'invalid_input';
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM public.cnss_preetablis x
+                  WHERE x.company_id = c AND x.id = p_preetabli AND x.year = p_year AND x.month = p_month) THEN
+    RAISE EXCEPTION 'not_found';
+  END IF;
+  INSERT INTO public.pay_declarations (company_id, kind, year, month, preetabli_id, file_name, sha256, bytes, created_by)
+  VALUES (c, 'cnss_bds', p_year, p_month, p_preetabli, p_file_name, p_sha256, p_bytes, app.current_user_id())
+  RETURNING id INTO v;
+  RETURN v;
+END $$;
+ALTER FUNCTION app.payroll_cnss_bds_record(integer, integer, uuid, text, text, integer) OWNER TO app_owner;
+REVOKE ALL ON FUNCTION app.payroll_cnss_bds_record(integer, integer, uuid, text, text, integer) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION app.payroll_cnss_bds_record(integer, integer, uuid, text, text, integer) TO app_user;
+
+-- ---------------------------------------------------------------------------------------------
 -- 5. Owners and grants
 -- ---------------------------------------------------------------------------------------------
-ALTER FUNCTION app.payroll_cnss_preetabli_import_once(uuid, integer, integer, text, text[]) OWNER TO app_owner;
+ALTER FUNCTION app.payroll_cnss_preetabli_import_once(uuid, integer, integer, text, text, text[]) OWNER TO app_owner;
 ALTER FUNCTION app.payroll_cnss_month(integer, integer) OWNER TO app_owner;
-REVOKE ALL ON FUNCTION app.payroll_cnss_preetabli_import_once(uuid, integer, integer, text, text[]),
+REVOKE ALL ON FUNCTION app.payroll_cnss_preetabli_import_once(uuid, integer, integer, text, text, text[]),
   app.payroll_cnss_month(integer, integer) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION app.payroll_cnss_preetabli_import_once(uuid, integer, integer, text, text[]),
+GRANT EXECUTE ON FUNCTION app.payroll_cnss_preetabli_import_once(uuid, integer, integer, text, text, text[]),
   app.payroll_cnss_month(integer, integer) TO app_user;

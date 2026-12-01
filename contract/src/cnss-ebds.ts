@@ -13,8 +13,9 @@
 // itself is plain ASCII (A-Z, 0-9, space).
 //
 // ASSUMED until a real préétabli and an accepted BDS arrive (spec §6): numbers right-aligned with zeros, text
-// left-aligned with spaces; LF after every record; the file name with the period as AAAAMM; the net AF handed back in
-// full (Mosaid pays no CNSS family allowance on the payslip); a person on the préétabli with no posted payslip who left
+// left-aligned with spaces; LF after every record; the file name's period token in the order of the AFFEBDS name
+// (AAAAMM when it cannot be read); the net AF handed back in full (Mosaid pays no CNSS family allowance on the payslip),
+// never silently: the person confirms the amount (af_unconfirmed otherwise); a person on the préétabli with no posted payslip who left
 // by the end of the month is declared SO with zero days and salary; an entrant is declared with his CNSS number (never
 // 000000000, never the CIN: a missing number is refused). The screen says "à vérifier sur Damancom avant le premier
 // dépôt".
@@ -22,6 +23,8 @@
 export const CNSS_RECORD_LENGTH = 260;
 /** At most this many lines in a préétabli (A00 + A01 + A03 + people): about 1 MB of JSON on the way in. */
 export const CNSS_PREETABLI_MAX_LINES = 3000;
+/** The largest préétabli file accepted (3000 lines of 260 characters + CRLF fit): 1 MiB. */
+export const CNSS_PREETABLI_MAX_BYTES = 1024 * 1024;
 /** Declared days are at most 26 (spec §3.1). */
 export const CNSS_MAX_DAYS = 26;
 
@@ -106,6 +109,15 @@ export function latin1Of(bytes: Uint8Array): string {
   return s;
 }
 
+/**
+ * The text of a préétabli file: a UTF-8 byte order mark (bytes EF BB BF) is dropped at the byte level, then every byte
+ * is one character (latin1).
+ */
+export function preetabliTextOf(bytes: Uint8Array): string {
+  const bom = bytes.length >= 3 && bytes[0] === 0xef && bytes[1] === 0xbb && bytes[2] === 0xbf;
+  return latin1Of(bom ? bytes.subarray(3) : bytes);
+}
+
 /** "202611" for November 2026. */
 export function cnssPeriod(year: number, month: number): string {
   return `${String(year).padStart(4, '0')}${String(month).padStart(2, '0')}`;
@@ -165,7 +177,7 @@ function parsePerson(line: string): PreetabliPerson | null {
  */
 export function parsePreetabli(content: string): PreetabliParse {
   const fail = (error: PreetabliError, line: number | null): PreetabliParse => ({ ok: false, error, line });
-  const raw = content.replace(/^﻿/, '').split(/\r?\n/);
+  const raw = content.split(/\r?\n/);
   while (raw.length > 0 && raw[raw.length - 1]!.trim() === '') raw.pop();
   if (raw.length === 0) return fail('empty', null);
   if (raw.length > CNSS_PREETABLI_MAX_LINES) return fail('too_many_lines', null);
@@ -251,13 +263,15 @@ export interface BdsInput {
   posted: { payslips: number; days: number; realCentimes: number; cappedCentimes: number };
   /** payroll.cnss_capped of the month (null: no legal row). */
   ceilingCentimes: number | null;
+  /** The person downloading confirmed the family allowances handed back to the CNSS (asked when their total is > 0). */
+  afConfirmed?: boolean;
 }
 
 export const BDS_REFUSALS = [
   'company_cnss_missing', 'preetabli_missing', 'preetabli_invalid', 'preetabli_other_month', 'preetabli_other_affiliate',
   'run_not_posted', 'no_posted_run', 'employee_cnss_missing', 'employee_cnss_invalid', 'employee_cnss_duplicate',
   'preetabli_person_unknown', 'preetabli_person_unpaid', 'days_over_26', 'days_missing', 'capped_over_real', 'capped_over_ceiling',
-  'entrant_name_invalid', 'field_overflow', 'totals_mismatch',
+  'entrant_name_invalid', 'field_overflow', 'totals_mismatch', 'ceiling_missing', 'capped_not_min', 'af_unconfirmed',
 ] as const;
 export type BdsRefusalCode = (typeof BDS_REFUSALS)[number];
 export interface BdsRefusal {
@@ -265,6 +279,8 @@ export interface BdsRefusal {
   /** The person concerned, when there is one (a name as Mosaid or the préétabli has it, the CNSS number). */
   name?: string;
   number?: string;
+  /** af_unconfirmed: the total handed back, in centimes. */
+  amountCentimes?: number;
 }
 
 export type BdsSituation = '' | 'SO';
@@ -410,7 +426,12 @@ export function planBds(input: BdsInput): BdsPlan {
     else if (p.days < 1 || p.realCentimes <= 0) refusals.push({ code: 'days_missing', ...who });
     if (p.cappedCentimes > p.realCentimes) refusals.push({ code: 'capped_over_real', ...who });
     if (input.ceilingCentimes !== null && p.cappedCentimes > input.ceilingCentimes) refusals.push({ code: 'capped_over_ceiling', ...who });
+    // Portal error 1522: the capped salary is the real salary up to the month's ceiling, exactly.
+    else if (input.ceilingCentimes !== null && p.cappedCentimes <= p.realCentimes
+      && p.cappedCentimes !== Math.min(p.realCentimes, input.ceilingCentimes)) refusals.push({ code: 'capped_not_min', ...who });
   };
+  // No ceiling for the month (no payroll.cnss_capped row): the capped salaries cannot be checked, never guessed.
+  if (input.ceilingCentimes === null) refusals.push({ code: 'ceiling_missing' });
 
   const onPreetabli = new Set<string>();
   for (const a of pre.persons) {
@@ -467,6 +488,9 @@ export function planBds(input: BdsInput): BdsPlan {
     || own.real !== input.posted.realCentimes || own.capped !== input.posted.cappedCentimes)) {
     refusals.push({ code: 'totals_mismatch' });
   }
+  // The family allowances handed back are never sent by a silent default: the person confirms the amount.
+  const afTotal = rows.reduce((s, r) => s + r.afReverseCentimes, 0);
+  if (afTotal > 0 && input.afConfirmed !== true) refusals.push({ code: 'af_unconfirmed', amountCentimes: afTotal });
   if (refusals.length > 0) return answer(null, null);
 
   let content: string;
@@ -483,7 +507,18 @@ export function planBds(input: BdsInput): BdsPlan {
     refusals.push({ code: 'totals_mismatch' });
     return answer(null, null);
   }
-  return answer(content, `DS_${pre.affiliate}_${pre.period}.txt`);
+  return answer(content, bdsFileName(pre.affiliate, pre.period, input.preetabli.fileName));
+}
+
+/**
+ * DS_<affiliate>_<period>.txt with the period token written as in the préétabli's own name (AFFEBDS_<affiliate>_<token>):
+ * the cahier (p.15) writes MMAAAA, the records AAAAMM; whichever order the CNSS used for its file is used back. Any
+ * other name: AAAAMM.
+ */
+export function bdsFileName(affiliate: string, period: string, preetabliName: string): string {
+  const mmaaaa = `${period.slice(4)}${period.slice(0, 4)}`;
+  const token = /AFFEBDS_[0-9]{7}_([0-9]{6})/i.exec(preetabliName)?.[1];
+  return `DS_${affiliate}_${token === mmaaaa ? mmaaaa : period}.txt`;
 }
 
 // ---- reading a BDS back (the round trip, and the last check before a download) -----------------------------------
