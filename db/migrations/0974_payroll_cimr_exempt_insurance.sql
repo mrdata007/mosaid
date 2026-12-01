@@ -674,7 +674,8 @@ BEGIN
 
   -- C7: the year to date. 'ytd' = the sums of this person's earlier posted payslips of the same calendar year at this
   -- company (months before this one, and an earlier payslip of this same month); absent = none (first payslip of
-  -- the year). 'months' counts the distinct earlier months only, so it is at most month − 1.
+  -- the year). 'months' counts the distinct earlier months only, so it is at most month − 1, and
+  -- 'family_annual_sum_centimes' holds one annual reduction per earlier month (this month's is added below, once).
   v_ytd := nullif(p_inputs -> 'ytd', 'null'::jsonb);
   IF v_ytd IS NOT NULL THEN
     IF jsonb_typeof(v_ytd) <> 'object' THEN
@@ -1261,8 +1262,10 @@ END $$;
 --     another run (a complementary run): its amounts count, its month does not ('months' = distinct earlier months).
 --     Always given, zeros included, so the engine's input says what it was told.
 --   * 'leaving' = true when employees.left_on falls in the month: the IR regularisation month.
---   * a payslip of a LATER month of the year already posted (a month paid out of order): non-blocking warning
---     'ytd_later_month_posted'; that later payslip did not count this month, the next run's year to date will.
+--   * a payslip of a LATER month of the year already posted (a month paid out of order): warning
+--     'ytd_later_month_posted'; that later payslip did not count this month, the next run's year to date will. Blocking
+--     when that later payslip is a regularisation (December or the leaving month): reverse that run first (Fable review).
+--   * 'family_annual_sum_centimes' counts each earlier month's annual family reduction once (Fable review).
 CREATE OR REPLACE FUNCTION app._payroll_run_build(p_run uuid, p_employee uuid) RETURNS jsonb
   LANGUAGE plpgsql STABLE
   SET search_path = app, public, pg_temp
@@ -1304,6 +1307,7 @@ DECLARE
   v_min_days numeric;       -- C9
   v_ytd jsonb;              -- C7
   v_later smallint;         -- C7
+  v_later_regul boolean;    -- C7 (Fable review)
 BEGIN
   PERFORM app._payroll_wall();
   SELECT * INTO r FROM public.pay_runs x WHERE x.company_id = c AND x.id = p_run;
@@ -1369,7 +1373,15 @@ BEGIN
            'gross_taxable_centimes', coalesce(sum((p.totals ->> 'gross_taxable_centimes')::bigint), 0)::bigint,
            'frais_pro_centimes', coalesce(sum((p.totals ->> 'frais_pro_centimes')::bigint), 0)::bigint,
            'net_taxable_centimes', coalesce(sum(p.net_taxable_centimes), 0)::bigint,
-           'family_annual_sum_centimes', coalesce(sum((p.totals ->> 'family_reduction_annual_centimes')::numeric), 0),
+           -- Fable review: one annual family reduction per EARLIER month (the engine adds this month's once), never one
+           -- per payslip: a complementary payslip of a month carries the same reduction again.
+           'family_annual_sum_centimes', coalesce((
+             SELECT sum(m.f) FROM (
+               SELECT max((q.totals ->> 'family_reduction_annual_centimes')::numeric) AS f
+                 FROM public.payslips q
+                WHERE q.company_id = c AND q.employee_id = p_employee AND q.year = r.year AND q.status = 'valide'
+                  AND q.month < r.month
+                GROUP BY q.month) m), 0),
            'ir_centimes', coalesce(sum(p.ir_centimes), 0)::bigint,
            'days_declared', coalesce(sum(p.days_declared), 0)::bigint)
     INTO v_ytd
@@ -1380,10 +1392,14 @@ BEGIN
   IF e.left_on BETWEEN ms AND me THEN
     v_inputs := v_inputs || jsonb_build_object('leaving', true);
   END IF;
-  SELECT max(p.month) INTO v_later FROM public.payslips p
+  -- Fable review (lead decision): when that later payslip is a regularisation (December or the leaving month,
+  -- totals.ir_regularisation = 1) the year is closed on it: blocking, its run must be reversed first.
+  SELECT max(p.month), coalesce(bool_or(p.totals ->> 'ir_regularisation' = '1'), false) INTO v_later, v_later_regul
+    FROM public.payslips p
    WHERE p.company_id = c AND p.employee_id = p_employee AND p.year = r.year AND p.status = 'valide' AND p.month > r.month;
   IF v_later IS NOT NULL THEN
-    v_warn := v_warn || jsonb_build_array(jsonb_build_object('code', 'ytd_later_month_posted', 'blocking', false, 'detail', v_later));
+    v_warn := v_warn || jsonb_build_array(jsonb_build_object('code', 'ytd_later_month_posted', 'blocking', v_later_regul,
+      'detail', v_later));
   END IF;
   IF nullif(v_prof -> 'facts', 'null'::jsonb) IS NULL THEN
     v_warn := v_warn || jsonb_build_array(jsonb_build_object('code', 'pay_facts_missing', 'blocking', false));

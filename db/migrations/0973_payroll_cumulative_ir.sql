@@ -3,6 +3,9 @@
 -- Restated (copied from the highest migration defining each; no helper they call was redefined after it):
 --   app._payroll_compute    from 0968_payroll_engine_law_fixes.sql:56   (changes marked C7)
 --   app._payroll_run_build  from 0970_pay_run_law_fixes.sql:102         (changes marked C7)
+--   app.payroll_run_post_once, app.payroll_run_reverse_once  from 0960_payroll_post.sql:427 and :578 (their only
+--                           definition; 0961-0972 do not restate them): a company-and-year advisory lock before the run
+--                           lock; the reversal refuses later_regularisation_posted (Fable review, marked C7)
 --
 -- The method (the engine stays pure: what earlier payslips of the year hold comes in as input 'ytd', read by the run
 -- code from POSTED payslips; the engine reads no table):
@@ -185,7 +188,8 @@ BEGIN
 
   -- C7: the year to date. 'ytd' = the sums of this person's earlier posted payslips of the same calendar year at this
   -- company (months before this one, and an earlier payslip of this same month); absent = none (first payslip of
-  -- the year). 'months' counts the distinct earlier months only, so it is at most month − 1.
+  -- the year). 'months' counts the distinct earlier months only, so it is at most month − 1, and
+  -- 'family_annual_sum_centimes' holds one annual reduction per earlier month (this month's is added below, once).
   v_ytd := nullif(p_inputs -> 'ytd', 'null'::jsonb);
   IF v_ytd IS NOT NULL THEN
     IF jsonb_typeof(v_ytd) <> 'object' THEN
@@ -699,8 +703,10 @@ END $$;
 --     another run (a complementary run): its amounts count, its month does not ('months' = distinct earlier months).
 --     Always given, zeros included, so the engine's input says what it was told.
 --   * 'leaving' = true when employees.left_on falls in the month: the IR regularisation month.
---   * a payslip of a LATER month of the year already posted (a month paid out of order): non-blocking warning
---     'ytd_later_month_posted'; that later payslip did not count this month, the next run's year to date will.
+--   * a payslip of a LATER month of the year already posted (a month paid out of order): warning
+--     'ytd_later_month_posted'; that later payslip did not count this month, the next run's year to date will. Blocking
+--     when that later payslip is a regularisation (December or the leaving month): reverse that run first (Fable review).
+--   * 'family_annual_sum_centimes' counts each earlier month's annual family reduction once (Fable review).
 CREATE OR REPLACE FUNCTION app._payroll_run_build(p_run uuid, p_employee uuid) RETURNS jsonb
   LANGUAGE plpgsql STABLE
   SET search_path = app, public, pg_temp
@@ -742,6 +748,7 @@ DECLARE
   v_min_days numeric;       -- C9
   v_ytd jsonb;              -- C7
   v_later smallint;         -- C7
+  v_later_regul boolean;    -- C7 (Fable review)
 BEGIN
   PERFORM app._payroll_wall();
   SELECT * INTO r FROM public.pay_runs x WHERE x.company_id = c AND x.id = p_run;
@@ -807,7 +814,15 @@ BEGIN
            'gross_taxable_centimes', coalesce(sum((p.totals ->> 'gross_taxable_centimes')::bigint), 0)::bigint,
            'frais_pro_centimes', coalesce(sum((p.totals ->> 'frais_pro_centimes')::bigint), 0)::bigint,
            'net_taxable_centimes', coalesce(sum(p.net_taxable_centimes), 0)::bigint,
-           'family_annual_sum_centimes', coalesce(sum((p.totals ->> 'family_reduction_annual_centimes')::numeric), 0),
+           -- Fable review: one annual family reduction per EARLIER month (the engine adds this month's once), never one
+           -- per payslip: a complementary payslip of a month carries the same reduction again.
+           'family_annual_sum_centimes', coalesce((
+             SELECT sum(m.f) FROM (
+               SELECT max((q.totals ->> 'family_reduction_annual_centimes')::numeric) AS f
+                 FROM public.payslips q
+                WHERE q.company_id = c AND q.employee_id = p_employee AND q.year = r.year AND q.status = 'valide'
+                  AND q.month < r.month
+                GROUP BY q.month) m), 0),
            'ir_centimes', coalesce(sum(p.ir_centimes), 0)::bigint,
            'days_declared', coalesce(sum(p.days_declared), 0)::bigint)
     INTO v_ytd
@@ -818,10 +833,14 @@ BEGIN
   IF e.left_on BETWEEN ms AND me THEN
     v_inputs := v_inputs || jsonb_build_object('leaving', true);
   END IF;
-  SELECT max(p.month) INTO v_later FROM public.payslips p
+  -- Fable review (lead decision): when that later payslip is a regularisation (December or the leaving month,
+  -- totals.ir_regularisation = 1) the year is closed on it: blocking, its run must be reversed first.
+  SELECT max(p.month), coalesce(bool_or(p.totals ->> 'ir_regularisation' = '1'), false) INTO v_later, v_later_regul
+    FROM public.payslips p
    WHERE p.company_id = c AND p.employee_id = p_employee AND p.year = r.year AND p.status = 'valide' AND p.month > r.month;
   IF v_later IS NOT NULL THEN
-    v_warn := v_warn || jsonb_build_array(jsonb_build_object('code', 'ytd_later_month_posted', 'blocking', false, 'detail', v_later));
+    v_warn := v_warn || jsonb_build_array(jsonb_build_object('code', 'ytd_later_month_posted', 'blocking', v_later_regul,
+      'detail', v_later));
   END IF;
   IF nullif(v_prof -> 'facts', 'null'::jsonb) IS NULL THEN
     v_warn := v_warn || jsonb_build_array(jsonb_build_object('code', 'pay_facts_missing', 'blocking', false));
@@ -1013,3 +1032,273 @@ END $$;
 ALTER FUNCTION app._payroll_compute(jsonb, jsonb) OWNER TO app_owner;
 ALTER FUNCTION app._payroll_run_build(uuid, uuid) OWNER TO app_owner;
 REVOKE ALL ON FUNCTION app._payroll_compute(jsonb, jsonb), app._payroll_run_build(uuid, uuid) FROM PUBLIC, app_user;
+
+-- ---------------------------------------------------------------------------------------------
+-- Fable review of #236: post and reverse under one company-and-year lock; no reversal under a later regularisation
+-- ---------------------------------------------------------------------------------------------
+-- Restated from 0960_payroll_post.sql:427 (changes marked C7).
+CREATE OR REPLACE FUNCTION app.payroll_run_post_once(p_event uuid, p_run uuid) RETURNS uuid
+  LANGUAGE plpgsql VOLATILE SECURITY DEFINER
+  SET search_path = app, public, pg_temp
+  AS $$
+DECLARE
+  c uuid := app.current_company_id();
+  k CONSTANT text := 'pay_run_post';
+  h text;
+  v uuid;
+  r public.pay_runs%ROWTYPE;
+  v_set public.ledger_settings;
+  v_date date;
+  v_run_no integer;
+  v_no integer;
+  v_slip uuid;
+  v_lines jsonb;
+  v_bad text;
+  v_entry uuid;
+  v_label text;
+  v_pstatus text;
+  v_ystatus text;
+  pe record;
+  t jsonb;
+  v_year integer;  -- C7
+BEGIN
+  PERFORM app._payroll_guard('payroll.post');
+  IF NOT app._ledger_pay_run_wired() THEN
+    RAISE EXCEPTION 'invalid_event' USING DETAIL = 'ledger_upgrade_pending';
+  END IF;
+  IF p_run IS NULL THEN
+    RAISE EXCEPTION 'invalid_input';
+  END IF;
+  h := encode(sha256(convert_to(jsonb_build_array(p_run)::text, 'UTF8')), 'hex');
+  v := app._event_begin(p_event, k, h);
+  IF v IS NOT NULL THEN
+    RETURN v;
+  END IF;
+
+  -- C7 (Fable review): one posting or reversal at a time per company and year, before the run lock and the freshness
+  -- check: the year to date a run was computed on cannot change under it (a posting that waited finds its preview stale).
+  SELECT x.year INTO v_year FROM public.pay_runs x WHERE x.company_id = c AND x.id = p_run;
+  IF FOUND THEN
+    PERFORM pg_advisory_xact_lock(hashtext('payroll_year:' || c::text), v_year);
+  END IF;
+
+  -- 1. The month's run lock.
+  SELECT * INTO r FROM public.pay_runs x WHERE x.company_id = c AND x.id = p_run FOR UPDATE;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'not_found';
+  END IF;
+  IF r.status IN ('valide', 'annule') THEN
+    RAISE EXCEPTION 'already_decided';
+  ELSIF r.status <> 'verifie' THEN
+    RAISE EXCEPTION 'invalid_transition';
+  END IF;
+
+  -- 2. Under the lock: the checked preview is still exactly what a compute would write, and nothing blocks.
+  IF NOT app._payroll_run_fresh(p_run) THEN
+    RAISE EXCEPTION 'stale';
+  END IF;
+  IF EXISTS (SELECT 1 FROM jsonb_array_elements(app._payroll_run_warnings(p_run, true)) w WHERE (w ->> 'blocking')::boolean) THEN
+    RAISE EXCEPTION 'run_blocked';
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM public.pay_run_employees pe2
+                  WHERE pe2.company_id = c AND pe2.run_id = p_run AND pe2.excluded_reason IS NULL) THEN
+    RAISE EXCEPTION 'run_empty';
+  END IF;
+  -- Advances taken back need C8 (the advances themselves, their balance, the 3431 check): refused until then.
+  IF EXISTS (SELECT 1 FROM public.pay_run_employees pe2
+              WHERE pe2.company_id = c AND pe2.run_id = p_run
+                AND (jsonb_array_length(coalesce(pe2.typed -> 'advances', '[]'::jsonb)) > 0
+                     OR jsonb_array_length(coalesce(pe2.inputs -> 'advances', '[]'::jsonb)) > 0
+                     OR coalesce((pe2.result -> 'totals' ->> 'advances_centimes')::bigint, 0) <> 0)) THEN
+    RAISE EXCEPTION 'advances_unsupported';
+  END IF;
+  -- Every line of the preview names a rubric of the company (labels and ledger key come from it).
+  SELECT l ->> 'rubric' INTO v_bad
+    FROM public.pay_run_employees pe2
+    CROSS JOIN LATERAL jsonb_array_elements(pe2.result -> 'lines') l
+   WHERE pe2.company_id = c AND pe2.run_id = p_run AND pe2.excluded_reason IS NULL
+     AND NOT EXISTS (SELECT 1 FROM public.pay_rubrics rb WHERE rb.company_id = c AND rb.code = l ->> 'rubric')
+   LIMIT 1;
+  IF v_bad IS NOT NULL THEN
+    RAISE EXCEPTION 'rule_missing' USING DETAIL = v_bad;
+  END IF;
+
+  -- The entry date; a month before the books start is closed to postings (live or paused).
+  v_date := (make_date(r.year, r.month, 1) + interval '1 month' - interval '1 day')::date;
+  SELECT * INTO v_set FROM public.ledger_settings s WHERE s.company_id = c FOR SHARE;
+  IF v_set.books_start IS NOT NULL AND v_date < v_set.books_start THEN
+    RAISE EXCEPTION 'period_locked';
+  END IF;
+  -- A locked month or a closed year refuses too, live AND paused (Fable C6 review): a paused posting into a locked
+  -- month would wait in ledger_pay_run_events and make every resume fail on period_locked.
+  SELECT p.status, y.status INTO v_pstatus, v_ystatus
+    FROM public.fiscal_periods p JOIN public.fiscal_years y ON y.company_id = p.company_id AND y.id = p.fiscal_year_id
+   WHERE p.company_id = c AND v_date BETWEEN p.start_date AND p.end_date;
+  IF v_ystatus = 'closed' THEN
+    RAISE EXCEPTION 'year_closed';
+  ELSIF v_pstatus IS NOT NULL AND v_pstatus <> 'open' THEN
+    RAISE EXCEPTION 'period_locked';
+  END IF;
+
+  -- 3-4. Numbers, then the payslips from the stored preview (ordered by name, so the book reads in order).
+  v_run_no := app.next_document_number(c, 'pay_run', r.year);
+  FOR pe IN SELECT y.employee_id, y.inputs, y.source, y.result, y.params_snapshot
+              FROM public.pay_run_employees y
+              JOIN public.employees e ON e.company_id = y.company_id AND e.id = y.employee_id
+             WHERE y.company_id = c AND y.run_id = p_run AND y.excluded_reason IS NULL
+             ORDER BY lower(e.display_name), y.employee_id LOOP
+    t := pe.result -> 'totals';
+    v_no := app.next_document_number(c, 'payslip', r.year);
+    INSERT INTO public.payslips (company_id, run_id, employee_id, year, month, number, display_number, pay_basis, pay_method,
+                                 dependents, days_declared, totals, gross_centimes, cnss_base_centimes, net_taxable_centimes,
+                                 ir_centimes, net_centimes, net_to_pay_centimes, employer_total_centimes, ir_annual_base_centimes,
+                                 ir_annual_before_family_centimes, ir_annual_centimes, choices, params_snapshot)
+    VALUES (c, p_run, pe.employee_id, r.year, r.month, v_no,
+            'BP-' || r.year::text || '-' || lpad(v_no::text, greatest(4, length(v_no::text)), '0'),
+            pe.inputs ->> 'pay_basis', pe.source -> 'profile' -> 'facts' ->> 'pay_method',
+            coalesce((pe.inputs ->> 'dependents')::int, 0), (t ->> 'days_declared')::numeric::int, t,
+            (t ->> 'gross_centimes')::bigint, (t ->> 'cnss_base_centimes')::bigint, (t ->> 'net_taxable_centimes')::bigint,
+            (t ->> 'ir_centimes')::bigint, (t ->> 'net_centimes')::bigint, (t ->> 'net_to_pay_centimes')::bigint,
+            (t ->> 'employer_total_centimes')::bigint, (t ->> 'ir_annual_base_centimes')::numeric,
+            (t ->> 'ir_annual_before_family_centimes')::numeric, (t ->> 'ir_annual_centimes')::numeric,
+            coalesce(pe.params_snapshot -> 'choices', '{}'::jsonb), pe.params_snapshot)
+    RETURNING id INTO v_slip;
+    INSERT INTO public.payslip_lines (company_id, payslip_id, position, rubric_code, kind, label_fr, label_ar, ledger_key, quantity,
+                                      unit, base_centimes, rate_bp, gain_centimes, deduction_centimes, employer_centimes, ref)
+    SELECT c, v_slip, (l ->> 'position')::smallint, l ->> 'rubric', l ->> 'kind', rb.label_fr, rb.label_ar, rb.ledger_key,
+           (l ->> 'quantity')::numeric, l ->> 'unit', (l ->> 'base_centimes')::bigint, (l ->> 'rate_bp')::numeric,
+           (l ->> 'gain_centimes')::bigint, (l ->> 'deduction_centimes')::bigint, (l ->> 'employer_centimes')::bigint, l ->> 'ref'
+      FROM jsonb_array_elements(pe.result -> 'lines') l
+      JOIN public.pay_rubrics rb ON rb.company_id = c AND rb.code = l ->> 'rubric';
+  END LOOP;
+
+  -- 5. The aggregated entry: kept on the ledger side, written now when the ledger is live (else at the replay).
+  v_lines := app._payroll_run_ledger_lines(p_run);
+  v_label := 'Paie ' || lpad(r.month::text, 2, '0') || '/' || r.year::text || ' PAIE-' || r.year::text || '-'
+             || lpad(v_run_no::text, greatest(4, length(v_run_no::text)), '0');
+  INSERT INTO public.ledger_pay_run_events (company_id, run_id, event, event_date, label, lines, total_centimes)
+  VALUES (c, p_run, 'post', v_date, v_label, v_lines,
+          (SELECT coalesce(sum((x ->> 'debit')::bigint), 0) FROM jsonb_array_elements(v_lines) x));
+  IF coalesce(v_set.live, false) THEN
+    v_entry := app._ledger_from_pay_run(p_run, 'post');
+  END IF;
+
+  UPDATE public.pay_runs x
+     SET status = 'valide', number = 'PAIE-' || r.year::text || '-' || lpad(v_run_no::text, greatest(4, length(v_run_no::text)), '0'),
+         posted_by = app.current_user_id(), posted_at = now(), ledger_entry_id = v_entry, updated_at = now()
+   WHERE x.company_id = c AND x.id = p_run;
+  RETURN app._event_end(p_event, k, h, p_run);
+END $$;
+
+-- Restated from 0960_payroll_post.sql:578 (changes marked C7).
+CREATE OR REPLACE FUNCTION app.payroll_run_reverse_once(p_event uuid, p_run uuid, p_reason text) RETURNS uuid
+  LANGUAGE plpgsql VOLATILE SECURITY DEFINER
+  SET search_path = app, public, pg_temp
+  AS $$
+DECLARE
+  c uuid := app.current_company_id();
+  k CONSTANT text := 'pay_run_reverse';
+  h text;
+  v uuid;
+  r public.pay_runs%ROWTYPE;
+  v_reason text := btrim(p_reason);
+  v_set public.ledger_settings;
+  v_post public.ledger_pay_run_events;
+  v_pstatus text;
+  v_ystatus text;
+  v_before boolean;
+  v_year integer;  -- C7
+BEGIN
+  PERFORM app._payroll_guard('payroll.post');
+  IF NOT app.is_owner() THEN
+    RAISE EXCEPTION 'forbidden_role';
+  END IF;
+  IF NOT app._ledger_pay_run_wired() THEN
+    RAISE EXCEPTION 'invalid_event' USING DETAIL = 'ledger_upgrade_pending';
+  END IF;
+  IF p_run IS NULL THEN
+    RAISE EXCEPTION 'invalid_input';
+  END IF;
+  IF v_reason IS NULL OR v_reason = '' THEN
+    RAISE EXCEPTION 'reason_required';
+  END IF;
+  IF char_length(v_reason) > 300 THEN
+    RAISE EXCEPTION 'invalid_input';
+  END IF;
+  h := encode(sha256(convert_to(jsonb_build_array(p_run, v_reason)::text, 'UTF8')), 'hex');
+  v := app._event_begin(p_event, k, h);
+  IF v IS NOT NULL THEN
+    RETURN v;
+  END IF;
+  -- C7 (Fable review): the same company-and-year lock as the posting, before the run lock.
+  SELECT x.year INTO v_year FROM public.pay_runs x WHERE x.company_id = c AND x.id = p_run;
+  IF FOUND THEN
+    PERFORM pg_advisory_xact_lock(hashtext('payroll_year:' || c::text), v_year);
+  END IF;
+  SELECT * INTO r FROM public.pay_runs x WHERE x.company_id = c AND x.id = p_run FOR UPDATE;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'not_found';
+  END IF;
+  IF r.status = 'annule' THEN
+    RAISE EXCEPTION 'already_decided';
+  ELSIF r.status <> 'valide' THEN
+    RAISE EXCEPTION 'invalid_transition';
+  END IF;
+  -- C7 (Fable review): a later month's regularisation payslip (December or a leaving month) of one of this run's
+  -- people closed the year on these payslips: reverse that later run first.
+  IF EXISTS (SELECT 1 FROM public.payslips m
+               JOIN public.payslips l ON l.company_id = m.company_id AND l.employee_id = m.employee_id
+              WHERE m.company_id = c AND m.run_id = p_run AND l.year = r.year AND l.month > r.month AND l.status = 'valide'
+                AND l.totals ->> 'ir_regularisation' = '1') THEN
+    RAISE EXCEPTION 'later_regularisation_posted';
+  END IF;
+  SELECT * INTO v_post FROM public.ledger_pay_run_events x WHERE x.company_id = c AND x.run_id = p_run AND x.event = 'post';
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'invalid_event';
+  END IF;
+
+  -- The ledger month must be open (live or paused: never a locked month or a closed year). A run dated before the
+  -- books start was posted before the ledger existed: its post event was carried in as before_start (no entry), so
+  -- its reversal is the payroll side only with the same skip (Fable C6 review), never period_locked.
+  SELECT * INTO v_set FROM public.ledger_settings s WHERE s.company_id = c FOR SHARE;
+  v_before := v_set.books_start IS NOT NULL AND v_post.event_date < v_set.books_start
+              AND NOT EXISTS (SELECT 1 FROM public.ledger_source_events ev
+                               WHERE ev.company_id = c AND ev.source_type = 'pay_run' AND ev.source_id = p_run
+                                 AND ev.source_event = 'post' AND ev.entry_id IS NOT NULL);
+  -- A post that has an entry in a month now before the books start: the books cannot take its mirror.
+  IF v_set.books_start IS NOT NULL AND v_post.event_date < v_set.books_start AND NOT v_before THEN
+    RAISE EXCEPTION 'period_locked';
+  END IF;
+  SELECT p.status, y.status INTO v_pstatus, v_ystatus
+    FROM public.fiscal_periods p JOIN public.fiscal_years y ON y.company_id = p.company_id AND y.id = p.fiscal_year_id
+   WHERE p.company_id = c AND v_post.event_date BETWEEN p.start_date AND p.end_date;
+  IF v_before THEN
+    NULL;
+  ELSIF v_ystatus = 'closed' THEN
+    RAISE EXCEPTION 'year_closed';
+  ELSIF v_pstatus IS NOT NULL AND v_pstatus <> 'open' THEN
+    RAISE EXCEPTION 'period_locked';
+  END IF;
+
+  UPDATE public.payslips p SET status = 'annule', cancelled_at = now()
+   WHERE p.company_id = c AND p.run_id = p_run AND p.status = 'valide';
+  INSERT INTO public.ledger_pay_run_events (company_id, run_id, event, event_date, label, lines, total_centimes)
+  VALUES (c, p_run, 'reverse', v_post.event_date, left('Annulation ' || v_post.label, 200),
+          (SELECT jsonb_agg(jsonb_build_object('key', x ->> 'key', 'debit', (x ->> 'credit')::bigint, 'credit', (x ->> 'debit')::bigint) ORDER BY n)
+             FROM jsonb_array_elements(v_post.lines) WITH ORDINALITY AS l (x, n)),
+          v_post.total_centimes);
+  IF v_before THEN
+    PERFORM app._ledger_skip(c, 'pay_run', p_run, 'reverse', 'before_start');
+  ELSIF coalesce(v_set.live, false) THEN
+    PERFORM app._ledger_from_pay_run(p_run, 'reverse');
+  END IF;
+  UPDATE public.pay_runs x
+     SET status = 'annule', reversed_by = app.current_user_id(), reversed_at = now(), reverse_reason = v_reason, updated_at = now()
+   WHERE x.company_id = c AND x.id = p_run;
+  RETURN app._event_end(p_event, k, h, p_run);
+END $$;
+
+ALTER FUNCTION app.payroll_run_post_once(uuid, uuid) OWNER TO app_owner;
+ALTER FUNCTION app.payroll_run_reverse_once(uuid, uuid, text) OWNER TO app_owner;
+REVOKE ALL ON FUNCTION app.payroll_run_post_once(uuid, uuid), app.payroll_run_reverse_once(uuid, uuid, text) FROM PUBLIC, app_user;
+GRANT EXECUTE ON FUNCTION app.payroll_run_post_once(uuid, uuid), app.payroll_run_reverse_once(uuid, uuid, text) TO app_user;

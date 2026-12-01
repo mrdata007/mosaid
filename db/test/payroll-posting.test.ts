@@ -653,6 +653,78 @@ describe('C7: the year to date comes from the posted payslips (company d)', () =
     expect(m.totals).toMatchObject({ gross_centimes: 550000, frais_pro_centimes: 137500, net_taxable_centimes: 375430,
       ir_centimes: -18907, ir_regularisation: 1, ytd_months: 2 });
   });
+
+  // Fable review of #236 (MUST 1, MUST 2, SHOULD 4).
+  it('posts the leaving month with a negative IR: 44525 debited 189,07, balanced; it closes the year until it is reversed', async () => {
+    const rh = as(d, 'rh');
+    const mar = (await admin<{ id: string }>(`SELECT id::text FROM pay_runs WHERE company_id = $1 AND year = 2026 AND month = 3
+                                                AND status = 'brouillon'`, [d.companyId]))[0]!.id;
+    await check(as(d, 'owner'), mar);
+    await post(as(d, 'owner'), mar);
+    const slip = (await admin<{ ir: number; ntp: number }>(
+      `SELECT ir_centimes::int AS ir, net_to_pay_centimes::int AS ntp FROM payslips WHERE run_id = $1 AND employee_id = $2`, [mar, emp]))[0]!;
+    // Net = 5 500,00 − 246,40 − 124,30 + 189,07 = 5 318,37 (the IR paid back is added).
+    expect(slip).toEqual({ ir: -18907, ntp: 531837 });
+    const e = (await entry(d, mar, 'post'))[0]!;
+    const acc = await accounts(e.id);
+    expect(acc.find((x) => x.code === '44525')).toEqual({ code: '44525', dr: 18907, cr: 0 });
+    expect(acc.find((x) => x.code === '4432')).toEqual({ code: '4432', dr: 0, cr: 531837 });
+    expect(acc.reduce((s, x) => s + x.dr, 0)).toBe(acc.reduce((s, x) => s + x.cr, 0));
+    await expectLedgerClean(t, as(d, 'owner'));
+
+    // February sits under this regularisation: reversing it is refused; a new January run is blocked (reverse March first).
+    const feb = (await admin<{ id: string }>(`SELECT id::text FROM pay_runs WHERE company_id = $1 AND year = 2026 AND month = 2
+                                                AND status = 'valide'`, [d.companyId]))[0]!.id;
+    await expect(reverse(as(d, 'owner'), feb)).rejects.toThrow('later_regularisation_posted');
+    expect(await status(feb)).toBe('valide');
+    const jan = await open(rh, 2026, 1);
+    await compute(rh, jan);
+    expect(person(await get(rh, jan)).warnings).toContainEqual({ code: 'ytd_later_month_posted', blocking: true, detail: 3 });
+    await q(rh, 'SELECT app.payroll_run_cancel_once($1, $2)', [randomUUID(), jan]);
+
+    // March reversed: the mirror entry (sides swapped), then February may be reversed.
+    await reverse(as(d, 'owner'), mar);
+    const rv = (await entry(d, mar, 'reverse'))[0]!;
+    expect((await accounts(rv.id)).map((x) => ({ ...x, dr: x.cr, cr: x.dr }))).toEqual(acc);
+    expect(rv).toMatchObject({ reverses_id: e.id, total: e.total });
+    await expectLedgerClean(t, as(d, 'owner'));
+    expect(await reverse(as(d, 'owner'), feb)).toBe(feb);
+  });
+});
+
+// Fable review of #236 (SHOULD 5): a second payslip in a month (a complementary run) never counts the family reduction
+// twice in the year to date. Company g: G6, 8 000,00 with 3 dependents (1 800,00 a year).
+describe('the family reduction counts once per month (company g)', () => {
+  it('a complementary run of February and the March run each see one reduction per earlier month', async () => {
+    const g = await seedCompany(t, 'Paie famille fictive G');
+    await q(as(g, 'owner'), 'SELECT app.set_payroll_enabled(true)');
+    await ledgerOn(t, g.companyId, '2026-01-01');
+    const emp = await goldenPerson(g, 'G6');
+    const rh = as(g, 'rh');
+    const person = (r: Json) => (r.people as Json[]).find((x) => x.employee_id === emp)!;
+    const postRun = async (id: string) => {
+      await compute(rh, id);
+      await check(as(g, 'owner'), id);
+      await post(as(g, 'owner'), id);
+    };
+    await postRun(await open(rh, 2026, 1));
+    await postRun(await open(rh, 2026, 2));
+    // A complementary run of February (C12 opens them; written here as the migration login).
+    const [comp] = await admin<{ id: string }>(
+      `INSERT INTO pay_runs (company_id, year, month, kind, prepared_by, client_event_id)
+       VALUES ($1, 2026, 2, 'complementaire', $2, gen_random_uuid()) RETURNING id::text AS id`, [g.companyId, g.userIds.rh]);
+    await compute(rh, comp!.id);
+    // Its year to date: January's reduction once (February's own is added by the engine), February's principal amounts.
+    expect(person(await get(rh, comp!.id)).inputs.ytd).toMatchObject({ months: 1, family_annual_sum_centimes: 180000,
+      gross_taxable_centimes: 1600000 });
+    await check(as(g, 'owner'), comp!.id);
+    await post(as(g, 'owner'), comp!.id);
+    // March: three payslips before it in two months, two reductions (not three).
+    const mar = await open(rh, 2026, 3);
+    await compute(rh, mar);
+    expect(person(await get(rh, mar)).inputs.ytd).toMatchObject({ months: 2, family_annual_sum_centimes: 360000,
+      gross_taxable_centimes: 2400000 });
+  });
 });
 
 // Decisions D3 / D2 / D4 through a run (0974): the company's CIMR product, a typed health insurance share and an
