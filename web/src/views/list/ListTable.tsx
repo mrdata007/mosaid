@@ -96,9 +96,11 @@ export function ListTable<Row>(p: ListTableProps<Row>) {
     : undefined;
   // Ali 2026-11-30: on a narrow screen the client is said once, under the number (its own column is left out),
   // and the columns marked narrowHide are left out, so the list does not scroll sideways
-  // what is said under the record when its column goes: an amount, a status, a quantity, the main name (priority 2 or
-  // less); dates, other words, people and icons simply go (the row stays a few lines high: UI audit MOS-UI-001)
-  const said = (c: ColumnDef<Row>, i: number) => i > 0 && columnPriority(c, i) <= 2 && c.widget !== 'star' && c.widget !== 'handle' && c.widget !== 'activity';
+  // what is said under the record when its column goes: on a wider screen an amount, a status, a quantity, the main
+  // name (priority 2 or less; dates, other words, people and icons simply go, so a row stays a few lines high: UI
+  // audit MOS-UI-001); on a phone, where the row is the card, also dates, other words and the activity clock
+  const said = (c: ColumnDef<Row>, i: number) =>
+    i > 0 && c.widget !== 'star' && c.widget !== 'handle' && (phone ? columnPriority(c, i) <= 3 || c.widget === 'activity' : columnPriority(c, i) <= 2 && c.widget !== 'activity');
   const candidates = narrow ? ordered.filter((c) => c !== partner && !(c.narrowHide && c !== ordered[0])) : ordered;
   // G1: the columns that fit the room the table really has (views/list/fit.ts); money, the status and the name
   // stay longest. Not on the phone cards (one card per record) nor in the replica build (the reference's widths).
@@ -274,9 +276,9 @@ export function ListTable<Row>(p: ListTableProps<Row>) {
             {c === columns[0] && under.length > 0 && (
               <span className="o-list__under">
                 {under.map((h) =>
-                  cellText(h, r, label) === '' ? null : (
+                  h.widget !== 'activity' && cellText(h, r, label) === '' ? null : (
                     <span key={h.id} className="o-list__under-item" data-col={h.id} data-whole={keepsWhole(h.widget) || undefined} data-info={h.info?.(r) || undefined} data-danger={h.danger?.(r) || undefined}>
-                      {h.widget !== 'badge' && <span className="o-list__under-label">{label(h.labelKey)}</span>}
+                      {h.widget !== 'badge' && h.widget !== 'activity' && <span className="o-list__under-label">{label(h.labelKey)}</span>}
                       <Cell col={h} row={r} />
                     </span>
                   ),
