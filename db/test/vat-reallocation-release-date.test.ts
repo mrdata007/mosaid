@@ -540,4 +540,56 @@ describe('#188 (A1 Option 2): regularise payment reallocation at release date af
     expect(await openDocs(c, 'in', [invA, invB, invC], today)).toEqual([120_000, 110_000, 120_000]);
     await expectLedgerClean(db, c.as('owner'));
   });
+
+  it('set_opening_vat_once allows a reallocated uncleared cheque (hold_day <= declared_through) and refuses once cleared <= declared_through', async () => {
+    const m1 = monthWindow(today, -2);
+    const m2 = monthWindow(today, -1);
+    const c = await company(m1.start);
+
+    const [open1] = await owner<{ id: string }>(
+      c,
+      "SELECT app.add_customer_open_item($1, 'OP-CHQ-1', 60000, $2::date, $2::date)::text AS id",
+      [c.p.customer, m1.day(2)],
+    );
+    const [open2] = await owner<{ id: string }>(
+      c,
+      "SELECT app.add_customer_open_item($1, 'OP-CHQ-2', 60000, $2::date, $2::date)::text AS id",
+      [c.p.customer, m1.day(3)],
+    );
+
+    const chq = await pay(c, 'in', 60_000, m1.day(10), [{ document_id: open1!.id, amount_centimes: 60_000 }], 'cheque', null, {
+      number: 'CHQ-OPEN-1',
+      bank_name: 'ATW',
+      due_date: m1.day(20),
+    });
+    const alloc1 = await liveAlloc(chq);
+    await release(c, 'in', alloc1);
+    // Simulate that the release occurred inside m2 before m2 was filed (so hold_day <= m2.end = v_decl).
+    await db.asAdmin(async (q) => {
+      await q('ALTER TABLE public.payment_allocations DISABLE TRIGGER USER');
+      await q(
+        "UPDATE public.payment_allocations SET released_at = ($2 || 'T12:00:00Z')::timestamptz, released_on = $2::date WHERE id = $1",
+        [alloc1, m2.day(15)],
+      );
+      await q('ALTER TABLE public.payment_allocations ENABLE TRIGGER USER');
+    });
+    await allocate(c, 'in', chq, open2!.id, 60_000);
+
+    await declareVat(c, m1);
+    await declareVat(c, m2);
+
+    // chq is still uncleared (d.peff IS NULL), so even with hold_day = m2.day(15) <= v_decl = m2.end, open2 is NOT linked to a declared return.
+    await owner(c, "SELECT app.set_opening_vat_once($1, 'invoice', $2, 10000, 2000)", [randomUUID(), open2!.id]);
+
+    // Once chq clears inside m2 (m2.day(20) <= m2.end), greatest(m2.day(20), m2.day(15)) <= v_decl -> refused with document_linked.
+    await owner(c, "SELECT app.set_payment_status_once($1, $2, 'in', 'cleared'::app.payment_status, $3::date)", [
+      randomUUID(),
+      chq,
+      m2.day(20),
+    ]);
+    await expect(
+      owner(c, "SELECT app.set_opening_vat_once($1, 'invoice', $2, 10000, 2000)", [randomUUID(), open2!.id]),
+    ).rejects.toThrow(/document_linked/);
+    await expectLedgerClean(db, c.as('owner'));
+  });
 });

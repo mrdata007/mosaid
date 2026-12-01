@@ -560,7 +560,7 @@ CREATE OR REPLACE FUNCTION app.set_opening_vat_once(p_event uuid, p_kind text, p
                    app._alloc_hold_day(al.company_id, al.id, al.payment_id, al.invoice_id, al.supplier_invoice_id, al.created_at) AS hday
           ) d
           WHERE al.company_id = v_company AND (al.invoice_id = p_document_id OR al.supplier_invoice_id = p_document_id)
-            AND greatest(d.peff, coalesce(d.hday, d.peff)) <= v_decl) THEN  -- 1050 (#188)
+            AND d.peff IS NOT NULL AND greatest(d.peff, coalesce(d.hday, d.peff)) <= v_decl) THEN  -- 1050 (#188)
       RAISE EXCEPTION 'document_linked';
     END IF;
     IF p_kind = 'invoice' THEN
