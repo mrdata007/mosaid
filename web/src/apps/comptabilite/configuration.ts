@@ -10,6 +10,8 @@
 // Editable until the first stock movement; then drawn read only with a line saying a later switch is a separate
 // tool. Warnings under it: a 'ttc' company that charges VAT on its sales (owner only), a deduction prorata below
 // 100 % (its non-recoverable part is not in the stock cost yet).
+// FW1 (UX audit MOS-UX-003): switching "Facturation en service" on asks first (what becomes final), then the PIN
+// (company.set_invoicing_live needs a PIN typed in the last 5 minutes, never the 60-minute business window).
 // Every other box of C-60 is a stub of the replica build (no such setting in the database).
 import { companySetCostBasis, companySetInvoiceNumberFormat, companySetInvoicingLive, meCompany, vatRates, type OpOutput } from '@erp/contract';
 import { createElement } from 'react';
@@ -97,7 +99,22 @@ export const PARAMETRES: SettingsDef = {
       id: 'invoices',
       labelKey: s('sections.invoices'),
       boxes: [
-        { id: 'invoicingLive', labelKey: s('boxes.invoicingLive'), descKey: s('desc.invoicingLive'), live: 'invoicingLive', ownerOnly: true },
+        {
+          id: 'invoicingLive',
+          labelKey: s('boxes.invoicingLive'),
+          descKey: s('desc.invoicingLive'),
+          live: 'invoicingLive',
+          ownerOnly: true,
+          // FW1 (MOS-UX-003): switching it on is said to be final before anything is sent; then the PIN (a fresh one,
+          // api/src/executor.ts ACCOUNT_STEP_UP_OPS)
+          confirmOn: {
+            titleKey: s('invoicingConfirm.title'),
+            bodyKey: s('invoicingConfirm.body'),
+            pointKeys: [s('invoicingConfirm.numbers'), s('invoicingConfirm.format'), s('invoicingConfirm.correct'), s('invoicingConfirm.pin')],
+            confirmKey: s('invoicingConfirm.confirm'),
+            backKey: s('invoicingConfirm.back'),
+          },
+        },
         { id: 'numberFormat', labelKey: s('boxes.numberFormat'), descKey: s('desc.numberFormat'), input: 'numberFormat', checkbox: false, ownerOnly: true },
         stub('postal', true),
         stub('warnings', true),

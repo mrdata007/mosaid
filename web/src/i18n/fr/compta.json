@@ -659,6 +659,16 @@
       "openCheck": "Ouvrir la fiche dans Vérification",
       "openCompany": "Ouvrir la fiche de la société"
     },
+    "invoicingConfirm": {
+      "title": "Activer la facturation officielle ?",
+      "body": "C'est un choix définitif. À partir de maintenant, chaque facture confirmée reçoit son numéro légal :",
+      "numbers": "les numéros donnés ne pourront jamais être repris ni changés ;",
+      "format": "le format des numéros ne pourra plus être modifié ;",
+      "correct": "une facture confirmée ne se corrigera plus que par un avoir ;",
+      "pin": "votre code PIN vous sera demandé pour valider.",
+      "confirm": "Oui, activer la facturation",
+      "back": "Retour"
+    },
     "taxes": {
       "name": "Nom de la taxe",
       "rate": "Taux",

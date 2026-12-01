@@ -71,6 +71,8 @@ const DEFAULTS: Record<string, string> = {
   payroll_cnss: '4441', payroll_retirement: '4443', payroll_ir: '44525', payroll_advances: '3431',
   // 0974 (D2): the employee share of a private health insurance, owed to the insurer (class 444, 4445 Mutuelles)
   payroll_insurance: '4445',
+  // W4-4 (1031): occasional outside workers, 61351 Rémunérations du personnel occasionnel
+  occasional_pay: '61351',
 };
 
 beforeAll(async () => {

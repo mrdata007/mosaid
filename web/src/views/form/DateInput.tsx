@@ -37,6 +37,7 @@ export function DateInput({
   /** The accessible name when no <label for> names the box. */
   ariaLabel?: string | undefined;
   onDraftChange?: (value: ReturnType<typeof parseDateText>) => void;
+  /** The id of the caller's own message about this field (aria-describedby; FW1). */
   describedBy?: string | undefined;
 }) {
   const { t } = useTranslation('views');
@@ -70,7 +71,7 @@ export function DateInput({
         aria-label={ariaLabel}
         aria-invalid={invalid || bad || undefined}
         aria-required={required || undefined}
-        aria-describedby={bad ? `${id}-bad` : describedBy}
+        aria-describedby={[bad ? `${id}-bad` : undefined, describedBy].filter(Boolean).join(' ') || undefined}
         value={shown}
         onChange={(e) => {
           setText(e.target.value);

@@ -346,6 +346,7 @@
       "attributes": "Attributs",
       "uom": "Unités de mesure"
     },
+    "invoicingLiveLink": "Activer la facturation dans Comptabilité › Paramètres",
     "noVatRate": "Aucun taux actif",
     "retiredRate": "{{rate}} (plus en vigueur en 2026)"
   },
@@ -683,7 +684,8 @@
     "change": "Changer",
     "invoiceDate": "Date de facturation",
     "dueDate": "Date d'échéance",
-    "datesHint": "Dates facultatives : sans date de facturation, le jour de la confirmation est pris.",
+    "datesHint": "Dates proposées : aujourd'hui et le délai de paiement du client. Si vous n'y touchez pas, la facture prend le jour de sa confirmation.",
+    "termsHint": "Échéance proposée selon le délai de paiement du client : {{days}} jours.",
     "lines": "Lignes",
     "head": {
       "item": "Article",
@@ -722,6 +724,18 @@
       "dates": "L'échéance est avant la date de facturation.",
       "priceDot": "Un prix comme « 12.500 » est ambigu : tapez une virgule pour les centimes (12,50), ou le montant sans point (12500)."
     },
+    "fieldError": {
+      "description": "Ligne {{line}} : écrivez un libellé, ou choisissez un article.",
+      "descriptionLong": "Ligne {{line}} : le libellé dépasse 300 caractères.",
+      "qty": "Ligne {{line}} : la quantité doit être un nombre plus grand que 0 (3 décimales au plus).",
+      "price": "Ligne {{line}} : prix manquant ou non valable (ex. 1 250,50).",
+      "priceNegative": "Ligne {{line}} : le prix ne peut pas être négatif. Pour corriger une facture confirmée, faites un avoir.",
+      "priceDot": "Ligne {{line}} : « 12.500 » est ambigu : tapez une virgule pour les centimes (12,50), ou le montant sans point (12500).",
+      "vat": "Ligne {{line}} : choisissez le taux de TVA."
+    },
+    "fix": {
+      "summary": "À corriger avant de créer la facture : {{count}} (en rouge ci-dessus)."
+    },
     "refusal": {
       "network": "Pas de réponse du serveur : réessayez (aucune facture ne sera faite en double).",
       "forbidden": "Vous n'avez pas le droit de créer des factures. Rien n'a été créé.",
@@ -738,7 +752,14 @@
       "vat_rate_retired": "Depuis le 1er janvier 2026, seuls les taux de 20 % et 10 % (et 0 % exonéré) s'appliquent."
     },
     "closeToList": "Fermer et revoir la liste",
-    "descriptionKept": "L'article a changé mais le libellé tapé est resté : vérifiez-le."
+    "descriptionKept": "L'article a changé mais le libellé tapé est resté : vérifiez-le.",
+    "leave": {
+      "title": "Facture pas encore créée",
+      "body": "Cette facture n'est pas encore créée : si vous quittez, le client et les lignes tapées seront perdus.",
+      "save": "Enregistrer le brouillon",
+      "discard": "Ne pas enregistrer",
+      "stay": "Rester"
+    }
   },
   "invoiceDialog": {
     "title": "Créer les factures",
@@ -1017,6 +1038,33 @@
     "descriptionKeptLines_other": "Lignes {{lines}} : l'article a changé mais le libellé tapé est resté. Vérifiez-les avant d'enregistrer.",
     "corrects": "Facture corrigée",
     "correctsOf": "{{number}} du {{date}}"
+  },
+  "postConfirm": {
+    "title": "Confirmer cette facture ?",
+    "body": "Elle devient une facture officielle pour {{customer}}.",
+    "number": "Numéro qu'elle recevra",
+    "numberLoading": "Lecture du numéro…",
+    "numberUnknown": "Donné à la confirmation",
+    "numberNote": "C'est le numéro suivant de la série, sauf si une autre facture est confirmée avant.",
+    "customer": "Client",
+    "ht": "Montant hors taxes",
+    "vat": "TVA",
+    "ttc": "Total TTC",
+    "locked": "Une fois confirmée, elle ne peut plus être modifiée ni supprimée.",
+    "correct": "Pour la corriger ensuite, créez un avoir (bouton « Avoir » sur la facture).",
+    "dirty": "Vos modifications seront d'abord enregistrées ; les montants ci-dessus sont ceux du dernier enregistrement.",
+    "confirm": "Confirmer la facture"
+  },
+  "creditPostConfirm": {
+    "title": "Confirmer cet avoir ?",
+    "body": "Il devient un avoir officiel pour {{customer}} et réduit ce que le client doit.",
+    "number": "Numéro qu'il recevra",
+    "locked": "Une fois confirmé, il ne peut plus être modifié ni supprimé.",
+    "correct": "Pour le corriger ensuite, établissez une nouvelle facture.",
+    "confirm": "Confirmer l'avoir"
+  },
+  "notLiveLink": {
+    "open": "Activer la facturation officielle"
   },
   "wholesale": {
     "line": {
