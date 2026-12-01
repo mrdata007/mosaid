@@ -25,6 +25,7 @@ import { registerOp, REGISTRY, type Registry } from '../src/registry/index.js';
 import { buildServer } from '../src/server.js';
 import { bearer, poolFor, testConfig } from './helpers.js';
 import { isRead } from './read-ops.js';
+import { dbYearMonth } from '../../db/test/fixtures/db-day.js';
 
 let t: TestDb;
 let L: InvoicingCo; // ledger on since 2025-01-01
@@ -367,7 +368,7 @@ describe('periods: lock, replay, period_locked as a clear 409', () => {
     // The server stamps a stock movement with now(); with the books starting next year every movement is "in the carried-in past":
     // the database refuses it (period_locked) and no retry can ever work, so the answer is a plain 409 the screen shows once.
     const S = await seedInvoicing(t, 'Atelier LO-S', { live: true });
-    const nextYear = `${new Date().getFullYear() + 1}-01-01`;
+    const nextYear = `${(await dbYearMonth(t)).y + 1}-01-01`;
     await ledgerOn(t, S.co.companyId, nextYear);
     const body = { itemId: S.cat.wood, locationId: S.cat.warehouse, type: 'opening', qtyBase: 3, totalValueCentimes: 300 };
     const before = await n('SELECT count(*)::int AS n FROM stock_movements WHERE company_id = $1', [S.co.companyId]);

@@ -18,6 +18,7 @@ import type { DbPool } from '../src/db.js';
 import type { Session, SessionResolver } from '../src/executor.js';
 import { buildServer } from '../src/server.js';
 import { bearer, poolFor, testConfig } from './helpers.js';
+import { dbToday } from '../../db/test/fixtures/db-day.js';
 
 let t: TestDb;
 let L: InvoicingCo;
@@ -400,7 +401,7 @@ describe('accounting.dashboard and the open sums of the lists', () => {
 
   it('owner: every section; the figures equal invoices.list totals', async () => {
     const d = await data<Dash>('accounting.dashboard', tok(D, 'owner'));
-    const today = new Date().toISOString().slice(0, 10);
+    const today = await dbToday(t);
     const late = today > '2026-01-31';
     expect(d.sales).toEqual({
       draft: { count: 1, centimes: 120000 },

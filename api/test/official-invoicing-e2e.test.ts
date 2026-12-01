@@ -14,6 +14,7 @@ import type { DbPool } from '../src/db.js';
 import type { Session, SessionResolver } from '../src/executor.js';
 import { buildServer } from '../src/server.js';
 import { bearer, poolFor, testConfig } from './helpers.js';
+import { dbToday, dbYearMonth } from '../../db/test/fixtures/db-day.js';
 
 let t: TestDb;
 let co: SeededCompany;
@@ -171,11 +172,11 @@ describe('3. B2B and Particulier invoices, numbering, PDF', () => {
   it('three invoices post with consecutive numbers 1..3; B2B PDF has every art. 145 mention; totals to the centime', async () => {
     const lines = [line('Table chêne', 3, 3333, 2000), line('Livraison', 1, 1234, 1000), line('Export test', 2, 5001, 0)];
     const a = await post(b2b, lines, 'REF-QA-TEST');
-    const p = await post(part, [line('Chaise', 1, 9999, 2000)], undefined, new Date().toISOString().slice(0, 10));
+    const p = await post(part, [line('Chaise', 1, 9999, 2000)], undefined, await dbToday(t));
     const c = await post(b2b, [line('Service', 7, 1111, 1000)]);
     const nums = issued.map((i) => Number(/(\d+)$/.exec(i.no)![1]));
     expect(nums).toEqual([1, 2, 3]);
-    const yr = String(new Date().getFullYear());
+    const yr = String((await dbYearMonth(t)).y);
     expect(a.displayNumber).toMatch(new RegExp(`^FA-${yr}-0001$`));
 
     // totals by hand: HT 9999 + 1234 + 10002 = 21235; VAT 2000 (1999.8) + 123 (123.4) + 0 = 2123; TTC 23358.
@@ -238,7 +239,7 @@ describe('4. credit note', () => {
     await op('credit_notes.post', ventes, { clientEventId: randomUUID(), creditNoteId: cn2.id });
     const a = await op<any>('invoices.get', ventes, { invoiceId: cn1.id });
     const b = await op<any>('invoices.get', ventes, { invoiceId: cn2.id });
-    const yr = String(new Date().getFullYear());
+    const yr = String((await dbYearMonth(t)).y);
     expect([a.displayNumber, b.displayNumber]).toEqual([`AV-${yr}-0001`, `AV-${yr}-0002`]);
     expect(a.corrects.displayNumber).toBe(inv.no);
     const text = pdfText(await pdfBytes(ventes, cn1.id));

@@ -9,6 +9,7 @@ import type { DbPool } from '../src/db.js';
 import type { Session, SessionResolver } from '../src/executor.js';
 import { buildServer } from '../src/server.js';
 import { bearer, poolFor, testConfig } from './helpers.js';
+import { dbToday, dbYearMonth } from '../../db/test/fixtures/db-day.js';
 
 let t: TestDb;
 let L: InvoicingCo;
@@ -33,7 +34,7 @@ async function op<T = Record<string, unknown>>(name: string, payload: object = {
 }
 type Page = { rows: { id: string; number: number | null; displayNumber: string | null }[] };
 const LINE = { description: 'Pose', qty: 1, unitPriceCentimes: 1000, vatRateBp: 2000 };
-const year = new Date().getFullYear();
+let year = 0; // the database's year (set in beforeAll), not the machine clock's
 
 let draft = '';
 let sent = '';
@@ -42,6 +43,7 @@ let order = '';
 
 beforeAll(async () => {
   t = await createTestDb();
+  year = (await dbYearMonth(t)).y;
   L = await seedInvoicing(t, 'Atelier D');
   pool = poolFor(t, 4);
   app = buildServer({ db: pool, config: testConfig(), sessions });
@@ -69,7 +71,7 @@ describe('displayNumber', () => {
     const list = await op<Page>('quotes.list', {});
     expect(list.rows.find((r) => r.id === sent)?.displayNumber).toBe(dv);
     expect(list.rows.find((r) => r.id === draft)?.displayNumber).toBeNull();
-    const today = new Date().toISOString().slice(0, 10);
+    const today = await dbToday(t);
     const cal = await op<{ rows: { id: string; displayNumber: string | null }[] }>('quotes.calendar', { dateFrom: today, dateTo: today });
     expect(cal.rows.find((r) => r.id === sent)?.displayNumber).toBe(dv);
   });

@@ -10,6 +10,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createTestDb, type TestDb, type UserCtx } from '../src/testing.js';
 import { approveInvoiceText, seedInvoicing, type InvoicingCo } from './fixtures/invoicing.js';
+import { dbYearMonth } from './fixtures/db-day.js';
 
 let t: TestDb;
 let c: InvoicingCo;
@@ -439,7 +440,8 @@ describe('lifecycle, numbers, reads', () => {
     const r = await row();
     expect(r.s).toBe('posted');
     expect(r.loc).toBe(c.cat.vehicle);
-    expect(r.p).toBe(`BR-${new Date().getFullYear()}-${String(n).padStart(4, '0')}`);
+    const year = (await dbYearMonth(t)).y; // the database's year, not the machine clock's
+    expect(r.p).toBe(`BR-${year}-${String(n).padStart(4, '0')}`);
     expect(await val<boolean>(c.as('ventes'), 'SELECT app._dr_number_matches(year, number, $2) AS v FROM delivery_returns WHERE id = $1', [br, r.p!.toLowerCase()])).toBe(true);
     expect(await val<boolean>(c.as('ventes'), 'SELECT app._dr_number_matches(year, number, $2) AS v FROM delivery_returns WHERE id = $1', [br, `BL-${r.p!.slice(3)}`])).toBe(false);
     await expect(

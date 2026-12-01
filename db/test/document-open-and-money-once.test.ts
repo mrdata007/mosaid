@@ -19,6 +19,7 @@ import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createTestDb, type TestDb, type UserCtx } from '../src/testing.js';
 import { approveInvoiceText, chairLine, seedInvoicing, serviceLine, type InvoicingCo } from './fixtures/invoicing.js';
+import { dbTodayAwayFromMidnight } from './fixtures/db-day.js';
 
 let t: TestDb;
 
@@ -340,7 +341,7 @@ describe('allocate_payment_once / release_allocation_once', () => {
   let c: InvoicingCo;
   let inv = '';
   let pay = '';
-  const today = new Date().toISOString().slice(0, 10);
+  let today = ''; // the database's day (app.today()), read in beforeAll: never the machine clock
   const allocate = (who: UserCtx, ev: string, dir: string, payment: string, doc: string, amount: number) =>
     val<string>(who, 'SELECT app.allocate_payment_once($1, $2, $3, $4, $5)::text AS v', [ev, dir, payment, doc, amount]);
   const release = (who: UserCtx, ev: string, dir: string, alloc: string) =>
@@ -350,6 +351,7 @@ describe('allocate_payment_once / release_allocation_once', () => {
     (await t.asAdmin((q) => q<{ n: number }>('SELECT count(*)::int AS n FROM payment_allocations WHERE payment_id = $1 AND released_at IS NULL', [pay])))[0]!.n;
 
   beforeAll(async () => {
+    today = await dbTodayAwayFromMidnight(t);
     c = await fresh();
     inv = await invoice(c, [serviceLine(100000)], today, today, true);
     pay = await payIn(c, 'transfer', 70000, today, []);

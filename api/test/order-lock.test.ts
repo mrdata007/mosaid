@@ -14,6 +14,7 @@ import type { DbPool } from '../src/db.js';
 import type { Session, SessionResolver } from '../src/executor.js';
 import { buildServer } from '../src/server.js';
 import { bearer, poolFor, testConfig } from './helpers.js';
+import { shiftDay, dbTodayAwayFromMidnight } from '../../db/test/fixtures/db-day.js';
 
 let t: TestDb;
 let L: InvoicingCo;
@@ -40,7 +41,8 @@ async function data<T>(name: string, token: string, payload: object = {}): Promi
   if (r.status !== 200) throw new Error(`${name} ${r.status} ${JSON.stringify(r.body)}`);
   return r.body.data as T;
 }
-const day = (offset: number) => new Date(Date.now() + offset * 86_400_000).toISOString().slice(0, 10);
+let todayDay = ''; // the database's day (set in beforeAll), not the machine clock's
+const day = (offset: number) => shiftDay(todayDay, offset);
 const OK = { status: 200, body: { data: { ok: true } } };
 const err = (status: number, code: string) => ({ status, body: { code } });
 
@@ -72,6 +74,7 @@ const locked = async (c: InvoicingCo, orderId: string) => (await data<{ locked: 
 
 beforeAll(async () => {
   t = await createTestDb();
+  todayDay = await dbTodayAwayFromMidnight(t);
   L = await seedInvoicing(t, 'Atelier Lock');
   B = await seedInvoicing(t, 'Atelier Lock B');
   for (const c of [L, B]) {
