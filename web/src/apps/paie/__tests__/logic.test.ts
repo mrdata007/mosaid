@@ -211,6 +211,8 @@ describe('changes since last month (stored values compared)', () => {
 
 describe('codes in words', () => {
   it('every warning, stale reason and refusal code has a sentence in French and in Arabic', () => {
+    // 0973 (Fable review): the blocking form of ytd_later_month_posted has its own sentence.
+    for (const cat of [fr, ar]) expect(at(cat, 'warn.ytd_later_month_posted_blocking'), 'blocking sentence').toEqual(expect.any(String));
     for (const code of WARNING_CODES) {
       expect(typeof at(fr, warningKey(code)), code).toBe('string');
       expect(typeof at(ar, warningKey(code)), code).toBe('string');

@@ -460,6 +460,8 @@ export const WARNING_CODES = [
   'pay_facts_missing', 'time_source_overridden', 'typed_input_ignored', 'sheet_unvalidated', 'overtime_moved_exceeds',
   'time_source_unsupported', 'attendance_absences', 'timesheet_unvalidated', 'overtime_not_typed', 'time_source_ignored',
   'rubric_unusable', 'no_cnss_number', 'entered_in_month', 'left_in_month',
+  // 0973 (C7): a later month of the year is already posted; blocking when it is December or a leaving month
+  'ytd_later_month_posted',
   // engine (0955)
   'absence_exceeds_month', 'below_smig', 'cimr_rate_missing', 'negative_taxable_base', 'negative_net_to_pay', 'declared_days_over',
 ] as const;
@@ -478,6 +480,8 @@ export const REFUSAL_CODES = [
   'parameter_missing', 'parameter_invalid', 'rate_unverified', 'stale', 'run_exists', 'run_blocked', 'time_source_unsupported',
   'payroll_input_invalid', 'rubric_reserved', 'forbidden_role', 'already_decided', 'self_decision', 'immutable_row',
   'not_found', 'invalid_input', 'invalid_event', 'pin_required',
+  // 0973 (C7): a later regularisation payslip (December or a leaving month) must be reversed first
+  'later_regularisation_posted',
 ] as const;
 export type RefusalCode = (typeof REFUSAL_CODES)[number] | 'network' | 'other';
 

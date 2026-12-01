@@ -96,6 +96,9 @@ function CimrCard({ rows }: { rows: SettingsRow[] }) {
             ))}
           </div>
           <p className="o-pa-help">{t('reglages.ratesHelp')}</p>
+          <p className="o-pa-note" data-tone="info">
+            {t('reglages.laterRowsNote')}
+          </p>
           <fieldset className="o-pa-fieldset">
             <legend className="o-pa-fieldset__title">{t('reglages.productTitle')}</legend>
             {PRODUCTS.map((p) => (

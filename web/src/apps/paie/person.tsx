@@ -30,12 +30,15 @@ function useLineDetail() {
 }
 
 function LineRows({ lines, pick }: { lines: Line[]; pick: (l: Line) => number }) {
+  const { t } = useTranslation('paie');
   const label = useRubricLabel();
   const detail = useLineDetail();
+  // 0973 (C7): an IR line below zero is the year's IR paid back (December or the leaving month).
+  const name = (l: Line) => (l.rubric === 'ir' && l.deductionCentimes < 0 ? t('line.irRegularisation') : label(l.rubric));
   return (
     <div className="o-pa-rows">
       {lines.map((l) => (
-        <AmountRow key={`${l.position}-${l.rubric}`} label={label(l.rubric)} detail={detail(l) || undefined} centimes={pick(l)} />
+        <AmountRow key={`${l.position}-${l.rubric}`} label={name(l)} detail={detail(l) || undefined} centimes={pick(l)} />
       ))}
     </div>
   );

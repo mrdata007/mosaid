@@ -471,6 +471,7 @@ describe('Paie 0974: no typed field lost, the insurance share, the CIMR contract
     expect(within(rubrics).getByText(/Indemnité exonérée jusqu'au plafond légal \(transport\)/)).toBeInTheDocument();
     expect(within(rubrics).getByText(/Assurance maladie, déduite du revenu imposable/)).toBeInTheDocument();
     expect(within(rubrics).getAllByText(/Inactive/)).toHaveLength(1);
+    expect(screen.getByText("Un changement à partir d'un mois ne modifie pas les paramètres déjà enregistrés pour des mois plus tard.")).toBeInTheDocument();
     fireEvent.change(screen.getByLabelText('À partir du mois'), { target: { value: '2026-09' } });
     await user.clear(screen.getByLabelText('Part patronale (%)'));
     await user.click(screen.getByRole('button', { name: 'Enregistrer le contrat' }));
@@ -481,6 +482,16 @@ describe('Paie 0974: no typed field lost, the insurance share, the CIMR contract
     await waitFor(() => expect(calls('payroll.settings_set')).toHaveLength(1));
     expect(calls('payroll.settings_set')[0]!.input).toMatchObject({ validFrom: '2026-09-01', cimrEmployeeBp: 600, cimrEmployerBp: 780,
       cimrProduct: 'al_mounassib', monthlyHours: '191.00', absenceDivisorDays: 26, irRounding: 'centime', amoSolidarityOnly: false });
+  });
+
+  // Fable review of #236: the IR paid back is named, and a run under a later regularisation says what to do.
+  it('a negative IR line reads "Régularisation IR"; a later December run blocks, said in words', async () => {
+    const back = amina({ warnings: [{ code: 'ytd_later_month_posted', blocking: true, detail: 12 }] });
+    back.lines = back.lines.map((l) => (l.rubric === 'ir' ? { ...l, deductionCentimes: -18_907 } : l));
+    renderAt(at('calcul', `&p=${E(1)}`), { get: () => run({ people: [back, brahim(), chaimae()] }) });
+    expect(await screen.findByText('Régularisation IR', {}, T)).toBeInTheDocument();
+    expect(screen.getByText(/La paie de décembre \(décembre ou mois de départ\) a déjà régularisé l'IR de l'année : annulez d'abord cette paie/))
+      .toBeInTheDocument();
   });
 
   it('Paramètres paie read-only without payroll.prepare; in Arabic, right to left', async () => {

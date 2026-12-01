@@ -35,7 +35,8 @@
     "year": "{{n}} ans"
   },
   "line": {
-    "ofBase": "{{detail}} × {{base}}"
+    "ofBase": "{{detail}} × {{base}}",
+    "irRegularisation": "Régularisation IR"
   },
   "field": {
     "full_days": "jours travaillés",
@@ -314,7 +315,9 @@
     "cimr_rate_missing": "Affilié à la CIMR, mais les taux CIMR de la société ne sont pas saisis (réglages de paie).",
     "negative_taxable_base": "Le net imposable est négatif : vérifiez la saisie.",
     "negative_net_to_pay": "Le net à payer est négatif (avances trop fortes ?). Corrigez la saisie.",
-    "declared_days_over": "Plus de jours déclarés à la CNSS que le maximum d'un mois : vérifiez les jours saisis."
+    "declared_days_over": "Plus de jours déclarés à la CNSS que le maximum d'un mois : vérifiez les jours saisis.",
+    "ytd_later_month_posted": "La paie de {{detail}} est déjà validée : cet IR ne la compte pas, la paie suivante régularisera le cumul de l'année.",
+    "ytd_later_month_posted_blocking": "La paie de {{detail}} (décembre ou mois de départ) a déjà régularisé l'IR de l'année : annulez d'abord cette paie, puis recalculez."
   },
   "errors": {
     "parameter_missing": "Les taux légaux de ce mois ne sont pas encore chargés dans Mosaid. Contactez le support, puis recalculez.",
@@ -335,7 +338,8 @@
     "invalid_event": "Cette demande a déjà été envoyée avec d'autres valeurs. Réessayez.",
     "pin_required": "Votre code PIN est demandé.",
     "network": "Pas de connexion au serveur. Réessayez.",
-    "other": "Mosaid n'a pas pu faire cela. Réessayez ; si cela continue, contactez le support."
+    "other": "Mosaid n'a pas pu faire cela. Réessayez ; si cela continue, contactez le support.",
+    "later_regularisation_posted": "Une paie plus tardive (décembre ou mois de départ) a régularisé l'IR de l'année sur cette paie : annulez-la d'abord."
   },
   "reglages": {
     "intro": "Le contrat CIMR de l'entreprise et les rubriques de paie.",
@@ -376,6 +380,7 @@
       "exempt_allowance": "Indemnité exonérée jusqu'au plafond légal ({{code}})",
       "health_insurance": "Assurance maladie, déduite du revenu imposable"
     },
-    "inactive": "Inactive"
+    "inactive": "Inactive",
+    "laterRowsNote": "Un changement à partir d'un mois ne modifie pas les paramètres déjà enregistrés pour des mois plus tard."
   }
 }
