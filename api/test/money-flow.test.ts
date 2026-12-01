@@ -10,6 +10,7 @@ import type { DbPool } from '../src/db.js';
 import type { Session, SessionResolver } from '../src/executor.js';
 import { buildServer } from '../src/server.js';
 import { bearer, poolFor, testConfig } from './helpers.js';
+import { dbTodayAwayFromMidnight } from '../../db/test/fixtures/db-day.js';
 
 let t: TestDb;
 let L: InvoicingCo;
@@ -45,6 +46,7 @@ async function postedInvoice(c: InvoicingCo, price: number): Promise<string> {
 
 beforeAll(async () => {
   t = await createTestDb();
+  today = await dbTodayAwayFromMidnight(t);
   L = await seedInvoicing(t, 'Atelier L', { live: true });
   B = await seedInvoicing(t, 'Atelier B', { live: true });
   for (const c of [L, B]) await t.asUser(c.as('owner'), (q) => q('SELECT app.set_company_prices_include_vat(false)'));
@@ -59,18 +61,18 @@ afterAll(async () => {
   await t.db.close();
 });
 
+let today = ''; // the database's day (set in beforeAll), not the machine clock's
 const pay = (ev: string, amount = 60000, alloc = inv) => ({
   clientEventId: ev,
   customerId: L.p.customer,
   method: 'transfer',
   amountCentimes: amount,
-  paidOn: new Date().toISOString().slice(0, 10),
+  paidOn: today,
   allocations: [{ documentId: alloc, amountCentimes: amount }],
 });
 
 describe('money writes', () => {
   it('cheque (number), LCN (number + due date) and cash (register; a supplier cash payment above the balance -> insufficient_cash)', async () => {
-    const today = new Date().toISOString().slice(0, 10);
     const base = { customerId: L.p.customer, amountCentimes: 100, paidOn: today };
     const fin = tok(L, 'finance');
     expect(await op('payments.record', fin, { ...base, clientEventId: randomUUID(), method: 'cheque' })).toMatchObject({ status: 400, body: { code: 'invalid_event' } });

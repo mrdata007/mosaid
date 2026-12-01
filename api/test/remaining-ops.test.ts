@@ -12,6 +12,7 @@ import type { DbPool } from '../src/db.js';
 import type { Session, SessionResolver } from '../src/executor.js';
 import { buildServer } from '../src/server.js';
 import { bearer, poolFor, testConfig } from './helpers.js';
+import { dbTodayAwayFromMidnight } from '../../db/test/fixtures/db-day.js';
 
 let t: TestDb;
 let L: InvoicingCo;
@@ -36,7 +37,8 @@ async function op(name: string, token: string, payload: object = {}): Promise<Re
 }
 const code = (r: Res) => [r.status, r.body.code];
 const sql = <T>(text: string, params: unknown[] = []) => t.asAdmin((q) => q<T & Record<string, unknown>>(text, params));
-const today = () => new Date().toISOString().slice(0, 10);
+let todayDay = ''; // the database's day (set in beforeAll), not the machine clock's
+const today = () => todayDay;
 
 async function postedInvoice(c: InvoicingCo, price: number): Promise<string> {
   const ventes = tok(c, 'ventes');
@@ -66,6 +68,7 @@ const proposedBill = async (c: InvoicingCo) =>
 
 beforeAll(async () => {
   t = await createTestDb();
+  todayDay = await dbTodayAwayFromMidnight(t);
   L = await seedInvoicing(t, 'Atelier L', { live: true });
   B = await seedInvoicing(t, 'Atelier B', { live: true });
   for (const c of [L, B]) await t.asUser(c.as('owner'), (q) => q('SELECT app.set_company_prices_include_vat(false)'));

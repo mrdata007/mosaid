@@ -20,6 +20,7 @@ import type { DbPool } from '../src/db.js';
 import type { Session, SessionResolver } from '../src/executor.js';
 import { buildServer } from '../src/server.js';
 import { bearer, poolFor, testConfig } from './helpers.js';
+import { dbToday } from '../../db/test/fixtures/db-day.js';
 
 let t: TestDb;
 let L: InvoicingCo;
@@ -250,7 +251,7 @@ describe('list: activityState, waiting / late = the KPI counts; calendar and rec
     const s = await data<RP>('receipts.list', tok(L, 'achats'), { search: { field: 'number', text: posted } });
     expect(s.rows.map((r) => r.id)).toEqual([r1]);
     expect((await data<RP>('receipts.list', tok(B, 'achats'), { purchaseOrderId: po })).total).toBe(0);
-    const d = new Date().toISOString().slice(0, 10);
+    const d = await dbToday(t);
     const cal = await data<{ rows: { id: string; displayNumber: string | null }[] }>('purchase_orders.calendar', tok(L, 'achats'), { dateFrom: d, dateTo: d });
     expect(cal.rows.find((r) => r.id === po)!.displayNumber).toBe((await getPo(L, po)).displayNumber);
   });

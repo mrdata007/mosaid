@@ -6,18 +6,24 @@
 // same capacity reused on the document side (a second payment on an invoice freed by a release), and checks the
 // aging total = sum of the documents' open amounts and unallocated = payments - net allocated on each day.
 import { randomUUID } from 'node:crypto';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { createTestDb, type TestDb } from '../src/testing.js';
+import { dbTodayAwayFromMidnight, shiftDay } from './fixtures/db-day.js';
 import { approveInvoiceText, createInvoice, postInvoice, seedInvoicing, serviceLine, type InvoicingCo } from './fixtures/invoicing.js';
 
 let db: TestDb;
 let today = '';
-const day = (delta: number) => new Date(Date.parse(`${today}T00:00:00Z`) + delta * 86_400_000).toISOString().slice(0, 10);
+const day = (delta: number) => shiftDay(today, delta);
 
 beforeAll(async () => {
   db = await createTestDb();
-  today = (await db.asAdmin((q) => q<{ d: string }>('SELECT app.today()::text AS d')))[0]!.d;
+  today = await dbTodayAwayFromMidnight(db);
 }, 300_000);
+// The release day is the database's real day when the release runs. Take the reference day again for every test,
+// and never start one in the last minute of the day, so the day cannot roll over in the middle of a test (#127 CI, 00:05 UTC).
+beforeEach(async () => {
+  today = await dbTodayAwayFromMidnight(db);
+});
 afterAll(async () => {
   await db?.db.close();
 });

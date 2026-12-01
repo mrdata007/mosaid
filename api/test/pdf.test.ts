@@ -14,6 +14,7 @@ import { money, qtyFr } from '../src/pdf/render.js';
 import { postedInvoiceFileId } from '../src/pdf/routes.js';
 import { buildServer } from '../src/server.js';
 import { bearer, poolFor, testConfig } from './helpers.js';
+import { dbYearMonth } from '../../db/test/fixtures/db-day.js';
 
 let t: TestDb;
 let A: InvoicingCo; // not live
@@ -137,7 +138,7 @@ describe('PDFs', () => {
     const t2 = await textOf(s);
     expect(t2).toContain('ANNULÉ');
     expect(t2).not.toContain('BROUILLON');
-    const year = new Date().getFullYear();
+    const year = (await dbYearMonth(t)).y;
     expect(t2).toContain(`Devis DV-${year}-${String(number).padStart(4, '0')}`);
   });
 
