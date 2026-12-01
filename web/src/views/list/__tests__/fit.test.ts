@@ -244,3 +244,13 @@ describe('no-break spaces', () => {
     expect(n.piece).toBe(n.min);
   });
 });
+
+describe("the record's own column (UI audit MOS-UI-001)", () => {
+  it('never goes under ~7 em, even with a short reference and a narrow reference width', () => {
+    const opts = { fontPx: 14, pad: 10, grow: false };
+    const sample = { header: 'Réf.', sorted: false, texts: ['F-221'] };
+    expect(columnNeeds(col('number', 'text', { width: 70 }), sample, { ...opts, identity: true }).min).toBeGreaterThanOrEqual(96);
+    // another short column may be narrower
+    expect(columnNeeds(col('ref', 'text', { width: 70 }), sample, opts).min).toBeLessThan(96);
+  });
+});

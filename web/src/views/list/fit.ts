@@ -110,7 +110,7 @@ export interface FitColumn {
 export function columnNeeds<Row>(
   c: ColumnDef<Row>,
   sample: ColumnSample,
-  opts: { fontPx: number; pad: number; grow: boolean; measured?: number | undefined; measure?: Measure | undefined },
+  opts: { fontPx: number; pad: number; grow: boolean; measured?: number | undefined; measure?: Measure | undefined; identity?: boolean },
 ): { min: number; pref: number; piece: number } {
   const { fontPx, pad } = opts;
   const m = opts.measure ?? estimate;
@@ -152,11 +152,13 @@ export function columnNeeds<Row>(
   const longest = widest(sample.texts, fp, bold);
   // on two lines at most (the cell clamps a third one)
   const two = sample.texts.reduce((w, t) => Math.max(w, twoLines(t, fp, bold)), 0);
-  const floor = (opts.grow ? MIN_GROW : MIN_TEXT) * scale;
+  // the grow column and the record's own column (number, client, supplier, product) never go under ~7 em
+  // (UI audit 2026-12-01 MOS-UI-001: they collapsed to 0 px)
+  const floor = (opts.grow || opts.identity ? MIN_GROW : MIN_TEXT) * scale;
   let min = Math.min(MAX_TEXT_FLOOR * scale, Math.max(floor, two + extra + pad));
   // a column with its own width wraps inside it rather than asking for more; its header still fits, and a badge's
   // longest word too (a pill never breaks inside a word: "Brouillon" in the 78 px Statut of Réceptions)
-  if (c.width !== undefined) min = Math.min(min, c.width);
+  if (c.width !== undefined && !opts.identity) min = Math.min(min, c.width);
   // never under its longest word (an amount written in a text, a code); a very long word (an e-mail) may break
   const word = widest(words(sample.texts), fp, bold) + extra + pad;
   min = Math.max(min, headMin, badge ? word : Math.min(word, MAX_TEXT_FLOOR * scale));

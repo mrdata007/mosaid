@@ -132,7 +132,7 @@ export function ListTable<Row>(p: ListTableProps<Row>) {
   const fit = fitting
     ? fitColumns(
         candidates.map((c, i): FitColumn => {
-          const needs = columnNeeds(c, samples[i]!, { fontPx: FONT_PX, pad, grow: c.grow === true, measured: fixes.measured[c.id], measure });
+          const needs = columnNeeds(c, samples[i]!, { fontPx: FONT_PX, pad, grow: c.grow === true, measured: fixes.measured[c.id], measure, identity: i === 0 });
           return { id: c.id, priority: columnPriority(c, i), min: needs.min, pref: needs.pref, defined: c.grow ? undefined : c.width, whole: keepsWhole(c.widget), order: p.columns.indexOf(c), piece: said(c, i) ? needs.piece : 0 };
         }),
         room,
@@ -345,11 +345,11 @@ export function ListTable<Row>(p: ListTableProps<Row>) {
               >
                 {c.sort ? (
                   <button type="button" className="o-list__sort" onClick={() => p.onSort(c.sort!)}>
-                    <span className="o-list__label">{label(c.labelKey)}</span>
+                    <span className="o-list__label" title={label(c.labelKey)}>{label(c.labelKey)}</span>
                     {sorted && <CaretDownIcon className={sorted === 'asc' ? 'o-list__arrow o-list__arrow--up' : 'o-list__arrow'} />}
                   </button>
                 ) : (
-                  <span className="o-list__label">{label(c.labelKey)}</span>
+                  <span className="o-list__label" title={label(c.labelKey)}>{label(c.labelKey)}</span>
                 )}
               </th>
             );
