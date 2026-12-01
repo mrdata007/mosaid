@@ -35,7 +35,7 @@
 --   app._payroll_run_build(uuid,uuid)      0974:1269 C8/E3 proration, E2 daily presence, C12/E1 cap (0973's year to
 --                                                       date untouched: a prorated month is an ordinary posted month);
 --                                                       for W4-2 (#252): terms.cnss_subject = false is passed to the
---                                                       engine and no_cnss_number does not block for that person
+--                                                       engine and that person never gets no_cnss_number
 
 -- Restated from 0974_payroll_cimr_exempt_insurance.sql:226 (W4-3 E2: + time_mode).
 CREATE OR REPLACE FUNCTION app._payroll_typed_check(p_typed jsonb) RETURNS void
@@ -559,11 +559,11 @@ BEGIN
   END IF;
 
   -- Person checks (§2.2, §3.4).
-  IF e.cnss_number IS NULL THEN
-    -- W4-3 for W4-2 (#252): never blocking for a person not subject to CNSS (said, nothing to declare).
+  -- W4-3 for W4-2 (#252, lead): a person not subject to CNSS has nothing to declare: no no_cnss_number at all (not even
+  -- a notice every month); everyone else as before.
+  IF e.cnss_number IS NULL AND v_terms -> 'cnss_subject' IS DISTINCT FROM 'false'::jsonb THEN
     v_warn := v_warn || jsonb_build_array(jsonb_build_object('code', 'no_cnss_number',
-      'blocking', NOT coalesce((v_typed ->> 'cnss_missing_ack')::boolean, false)
-                  AND v_terms -> 'cnss_subject' IS DISTINCT FROM 'false'::jsonb));
+      'blocking', NOT coalesce((v_typed ->> 'cnss_missing_ack')::boolean, false)));
   END IF;
   -- Joining or leaving in the month: said, never blocking any more (W4-3 C8/E3: monthly staff are prorated above, or
   -- RH counted the month by hand with partial_month_ack; when the proration cannot apply, partial_month_divisor

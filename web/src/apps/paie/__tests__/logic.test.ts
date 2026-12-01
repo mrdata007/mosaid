@@ -297,3 +297,14 @@ describe('W4-3: daily presence and partial months', () => {
     expect(warningKey('declared_days_capped')).toBe('warn.declared_days_capped');
   });
 });
+
+// W4-3 for W4-2 (#252): posting refused for a person outside the CNSS is said in words, never the raw detail.
+describe('W4-3: run_blocked for a person outside the CNSS', () => {
+  it('maps run_blocked with the cnss_subject detail to its own sentence; any other run_blocked stays run_blocked', () => {
+    expect(refusalOf(new ApiFailure(409, 'run_blocked', undefined, 'cnss_subject'))).toBe('run_blocked_cnss_subject');
+    expect(refusalOf(new ApiFailure(409, 'run_blocked'))).toBe('run_blocked');
+    expect(fr.errors.run_blocked_cnss_subject).toMatch(/non assujettie à la CNSS/);
+    expect(ar.errors.run_blocked_cnss_subject).toMatch(/غير خاضع للضمان الاجتماعي/);
+    expect(fr.errors.run_blocked_cnss_subject).not.toMatch(/cnss_subject/);
+  });
+});

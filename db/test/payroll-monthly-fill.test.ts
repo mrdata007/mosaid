@@ -351,11 +351,12 @@ describe('the year to date stays right with a prorated first month (joining in A
 });
 
 // For W4-2 (#252, C23): the gérant's "assujetti CNSS" switch lives in the pay terms (#252's column). The run passes
-// cnss_subject = false to the engine and never blocks on a missing CNSS number for that person. Before #252 the terms
+// cnss_subject = false to the engine and never warns about a missing CNSS number for that person (lead: not even a
+// notice every month). Before #252 the terms
 // carry no such key, so this test puts it there by wrapping app._payroll_profile in this test database only (restored
 // after). Fails on main: no cnss_subject input, no_cnss_number blocks.
 describe('W4-2 hook: a person not subject to CNSS', () => {
-  it('gets cnss_subject = false in the inputs and no blocking no_cnss_number; anyone else still blocks', async () => {
+  it('gets cnss_subject = false in the inputs and no no_cnss_number at all; anyone else still blocks', async () => {
     const insert = async (name: string) => (await admin<{ id: string }>(
       `INSERT INTO employees (company_id, display_name, face_photo_path, hourly_cost_centimes, worker_kind, cnss_number, cnss_state, hired_on, active)
        VALUES ($1, $2, 'p/face.jpg', 0, 'permanent', NULL, 'a_immatriculer', '2015-01-01', true) RETURNING id::text AS id`, [z.companyId, name]))[0]!.id;
@@ -385,7 +386,7 @@ describe('W4-2 hook: a person not subject to CNSS', () => {
       const r = await get(rh, run);
       const g = person(r, gerant);
       expect(g.inputs.cnss_subject).toBe(false);
-      expect(g.warnings).toEqual([{ code: 'no_cnss_number', blocking: false }]);
+      expect(g.warnings).toEqual([]);
       const o = person(r, other);
       expect(o.inputs.cnss_subject).toBeUndefined();
       expect(o.warnings).toEqual([{ code: 'no_cnss_number', blocking: true }]);

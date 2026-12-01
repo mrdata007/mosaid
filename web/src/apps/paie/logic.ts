@@ -534,12 +534,16 @@ export const REFUSAL_CODES = [
   'later_regularisation_posted',
   // C7 (0976): a payslip mention missing at the first print
   'payslip_incomplete',
+  // W4-3 for W4-2 (#252): posting refused (run_blocked, detail cnss_subject) for a person outside the CNSS whose
+  // preview still has CNSS lines (computed before the switch reached the run): a sentence, never the raw detail
+  'run_blocked_cnss_subject',
 ] as const;
 export type RefusalCode = (typeof REFUSAL_CODES)[number] | 'network' | 'other';
 
 export function refusalOf(e: unknown): RefusalCode {
   if (!(e instanceof ApiFailure)) return 'other';
   if (e.code === 'network' || e.status >= 500) return 'network';
+  if (e.code === 'run_blocked' && e.detail?.startsWith('cnss_subject')) return 'run_blocked_cnss_subject';
   return (REFUSAL_CODES as readonly string[]).includes(e.code) ? (e.code as RefusalCode) : 'other';
 }
 

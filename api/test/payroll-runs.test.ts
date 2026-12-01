@@ -197,3 +197,14 @@ describe('W4-3: daily presence through the executor', () => {
     expect(p.lines.find((l) => l.rubric === 'days')).toMatchObject({ quantity: 1.5, gainCentimes: 22500 });
   });
 });
+
+// W4-3 for W4-2 (#252): a posting refused because a person outside the CNSS still has CNSS lines (run_blocked, DETAIL
+// 'cnss_subject:<people>') answers the reason only, never who; any other run_blocked keeps no detail.
+describe('W4-3: run_blocked cnss_subject detail', () => {
+  it('passes the reason, never the people', () => {
+    const pg = (detail?: string) => Object.assign(new Error('run_blocked'), { code: 'P0001', detail });
+    expect(mapDbError(pg('cnss_subject:Gérant fictif'))).toEqual({ status: 409, code: 'run_blocked', detail: 'cnss_subject' });
+    expect(mapDbError(pg('autre'))).toEqual({ status: 409, code: 'run_blocked' });
+    expect(mapDbError(pg())).toEqual({ status: 409, code: 'run_blocked' });
+  });
+});

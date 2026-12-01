@@ -359,6 +359,7 @@
     "stale": "Des données ont changé depuis le calcul (pointage, conditions de paie, fiche d'un employé…). Recalculez, puis vérifiez.",
     "run_exists": "Une paie existe déjà pour ce mois. Ouvrez-la depuis la liste.",
     "run_blocked": "Il reste des points bloquants. Réglez-les (voir la liste), recalculez puis vérifiez.",
+    "run_blocked_cnss_subject": "Validation refusée : une personne non assujettie à la CNSS (gérant) a encore des cotisations CNSS dans le calcul. Recalculez la paie, vérifiez-la, puis validez à nouveau.",
     "time_source_unsupported": "Cette source de temps ne convient pas à son mode de paie. Saisissez son temps à la main pour ce mois.",
     "payroll_input_invalid": "La saisie ne correspond pas à la façon dont cette personne est payée (ex. des jours pour un mensuel). Corrigez-la.",
     "rubric_reserved": "Cette rubrique est calculée par Mosaid : elle ne peut pas être saisie.",
