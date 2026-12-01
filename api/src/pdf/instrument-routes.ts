@@ -141,7 +141,7 @@ export function registerInstrumentPrintRoutes(app: FastifyInstance, deps: Deps) 
         [p.jobId, p.answer, 'reason' in p ? p.reason : null, 'photoFileId' in p ? p.photoFileId : null,
           'receivedHash' in p ? p.receivedHash : null]);
       return { ok: true };
-    }, 'issued.print_answer');
+    }, 'issued.print_answer', p.answer !== 'ok');
   });
   app.post('/v1/instrument-print/give', options, req => {
     const p = input(InstrumentGive, req.body);

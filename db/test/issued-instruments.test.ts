@@ -41,6 +41,22 @@ const getPaper = (id: string) => value<{ id: string; state: string; leafId: stri
   a.as('comptable_lecture'), 'SELECT app.issued_get($1) AS v', [id],
 );
 
+// Reproduce an outstanding conflict created before the recorder began protecting reserved bills.
+// On those installations the ordinary payment really could consume the bill after preparation/printing.
+async function recordHistoricalConflict(who: UserCtx, paper: string, sql: string, args: unknown[]) {
+  const upgraded = await db.db.query("SELECT 1 FROM schema_migrations WHERE version='1100'");
+  if (!upgraded.length) return query(who, sql, args);
+  const lines = await db.asAdmin(q => q<{ id: string }>(`UPDATE issued_instrument_allocations SET released=true
+    WHERE company_id=$1 AND issued_instrument_id=$2 AND NOT released RETURNING id`, [who.companyId, paper]));
+  expect(lines.length).toBeGreaterThan(0);
+  try {
+    await query(who, sql, args);
+  } finally {
+    await db.asAdmin(q => q('UPDATE issued_instrument_allocations SET released=false WHERE company_id=$1 AND id=ANY($2::uuid[])',
+      [who.companyId, lines.map(line => line.id)]));
+  }
+}
+
 async function bankExpense(totalCentimes: number, vatCentimes = 0) {
   const finance = a.as('finance');
   const id = await value<string>(finance, "SELECT app.propose_expense($1,'test/t.jpg',NULL,$2::jsonb) AS v",
@@ -319,7 +335,7 @@ it('validates withheld tax before print and gives exactly 100,000 for a 120,000 
   expect((await getBook(id)).leaves[1]?.state).toBe('reserved');
   await cancel(mismatched);
   const drafted = await save(draft(id,{ supplier_id:a.p.supplier,amount_centimes:100000,allocations:[line] }));
-  await query(a.as('achats'),"SELECT app.record_supplier_payment_once($1,$2,'cheque',100000,app.today(),$3,NULL,$4)",
+  await recordHistoricalConflict(a.as('achats'),drafted,"SELECT app.record_supplier_payment_once($1,$2,'cheque',100000,app.today(),$3,NULL,$4)",
     [randomUUID(),a.p.supplier,{ number:'ext-essai' },JSON.stringify([line])]);
   await expect(begin(drafted,'0000101')).rejects.toThrow('over_allocated');
   expect((await getBook(id)).leaves[1]?.state).toBe('reserved');
@@ -338,9 +354,9 @@ it('declares a handwritten LCN on the confirmed number exactly once, without a p
   expect(await db.asAdmin(q => q("SELECT id FROM print_jobs WHERE issued_instrument_id=$1",[paper]))).toHaveLength(0);
 });
 
-it('posts a cheque and LCN only on handover and leaves a confirmed cheque intact when the period closes', async () => {
+async function ledgerIssuer() {
   const c=await seedInvoicing(db,'Registre comptable essai');
-  const co=c.co.companyId, who={...c.as('owner'),deviceId:c.co.deviceId}, hash='8'.repeat(64);
+  const co=c.co.companyId, who={...c.as('owner'),deviceId:c.co.deviceId}, hash=randomUUID().replaceAll('-','').repeat(2);
   const bank=await instrumentAccount(db,c);
   await ledgerOn(db,co);
   await db.asAdmin(q => q(`INSERT INTO auth.sessions(token_hash,company_id,user_id,device_id,expires_at,pin_verified_at)
@@ -350,14 +366,14 @@ it('posts a cheque and LCN only on handover and leaves a confirmed cheque intact
     await q("SELECT set_config('app.cheque_session_hash',$1,true)",[hash]); return q<T>(sql,args);
   });
   const count=async()=>(await db.asAdmin(q=>q<{n:number}>('SELECT count(*)::int AS n FROM ledger_entries WHERE company_id=$1',[co])))[0]!.n;
-  async function confirmed(kind:'cheque'|'lcn', amount:number) {
-    const bookId=await book({bank_account_id:bank,kind},who);
-    const paper=await save(draft(bookId,{supplier_id:c.p.supplier,amount_centimes:amount,...(kind==='lcn' && {due_date:today})}),who);
+  async function confirmed(kind:'cheque'|'lcn', amount:number, fields: object = {}, bookBank = bank) {
+    const bookId=await book({bank_account_id:bookBank,kind},who);
+    const paper=await save(draft(bookId,{supplier_id:c.p.supplier,amount_centimes:amount,...(kind==='lcn' && {due_date:today}),...fields}),who);
     const [profile]=await db.asAdmin(q=>q<{id:string}>(`INSERT INTO printer_profiles
       (company_id,kind,bank_scope,printer,layout_id,settings,accounts,scale_ok_at,position_leaf_ok_at)
       SELECT a.company_id,l.kind,'007',$2,l.id,'{}',jsonb_build_object(a.id::text,encode(sha256(a.rib_enc),'hex')),now(),now()
       FROM bank_accounts a CROSS JOIN instrument_layouts l WHERE a.id=$1 AND l.kind=$3 AND l.company_id IS NULL RETURNING id`,
-      [bank,randomUUID(),kind]));
+      [bookBank,randomUUID(),kind]));
     const [job]=await protectedQuery<{id:string}>("SELECT app.instrument_live_begin($1,$2,'0000100',NULL,NULL) AS id",[paper,profile!.id]);
     const receipt='7'.repeat(64);
     await protectedQuery('SELECT app.instrument_print_delivered($1,$2)',[job!.id,receipt]);
@@ -365,18 +381,27 @@ it('posts a cheque and LCN only on handover and leaves a confirmed cheque intact
     return paper;
   }
   const give=(id:string)=>protectedQuery("SELECT app.instrument_give($1,$2,'0000100',false,NULL,NULL)",[randomUUID(),id]);
+  return { c, co, who, today, protectedQuery, count, confirmed, give };
+}
+
+async function ledgerLines(paper: string) {
+  return db.asAdmin(q => q<{ code: string; debit: number; credit: number }>(`SELECT a.code,
+    l.debit_centimes::int AS debit, l.credit_centimes::int AS credit
+    FROM issued_instruments i JOIN ledger_entries e ON e.source_type='payment' AND e.source_id=i.payment_id
+    JOIN ledger_lines l ON l.entry_id=e.id JOIN ledger_accounts a ON a.id=l.account_id
+    WHERE i.id=$1 ORDER BY substr(e.source_event,8)::bigint,a.code`, [paper]));
+}
+
+it('posts a cheque and LCN only on handover and leaves a confirmed cheque intact when the period closes', async () => {
+  const { co, who, today, protectedQuery, count, confirmed, give } = await ledgerIssuer();
   for (const [kind,holding,amount] of [['cheque','51419',10000],['lcn','4415',25000]] as const) {
     const before=await count();
     const paper=await confirmed(kind,amount);
     expect(await count()).toBe(before);
     await give(paper);
-    const amounts=async()=>db.asAdmin(q=>q<{code:string;debit:number;credit:number}>(`SELECT a.code,l.debit_centimes::int AS debit,
-      l.credit_centimes::int AS credit FROM issued_instruments i JOIN ledger_entries e ON e.source_type='payment' AND e.source_id=i.payment_id
-      JOIN ledger_lines l ON l.entry_id=e.id JOIN ledger_accounts a ON a.id=l.account_id WHERE i.id=$1
-      ORDER BY substr(e.source_event,8)::bigint,a.code`,[paper]));
-    expect(await amounts()).toEqual([{code:'4411',debit:amount,credit:0},{code:holding,debit:0,credit:amount}]);
+    expect(await ledgerLines(paper)).toEqual([{code:'4411',debit:amount,credit:0},{code:holding,debit:0,credit:amount}]);
     await protectedQuery("SELECT app.instrument_outcome($1,$2,'cashed',$3,NULL,NULL)",[randomUUID(),paper,today]);
-    const posted=await amounts();
+    const posted=await ledgerLines(paper);
     expect(posted).toHaveLength(4);
     expect(posted.slice(2)).toEqual(expect.arrayContaining([{code:holding,debit:amount,credit:0},{code:'5141',debit:0,credit:amount}]));
   }
@@ -386,6 +411,82 @@ it('posts a cheque and LCN only on handover and leaves a confirmed cheque intact
   await expect(give(paper)).rejects.toThrow('period_locked');
   expect(await count()).toBe(before);
   expect(await value(who,'SELECT app.issued_get($1) AS v',[paper])).toMatchObject({state:'printed',paymentId:null});
+});
+
+it.each(['bounced', 'cancelled'] as const)('reverses a given cheque to Dr 51419 / Cr 4411 when %s', async outcome => {
+  const { c, who, today, confirmed, give, protectedQuery } = await ledgerIssuer();
+  const otherBank = randomUUID();
+  const [key] = await db.asAdmin(q => q<{ id: string }>('SELECT id FROM company_file_keys WHERE company_id=$1', [who.companyId]));
+  await query(who, "SELECT app.bank_account_add_once($1,$2,'Second compte','Banque essai',$3,$4,'7890',$5)",
+    [randomUUID(), otherBank, key!.id, Buffer.concat([Buffer.from('MSDRV1\0\0'),Buffer.alloc(56,71)]), 'e'.repeat(64)]);
+  const paper = await confirmed('cheque', 12345, {}, otherBank);
+  await give(paper);
+  const { paymentId } = await value<{ paymentId: string }>(who, 'SELECT app.issued_get($1) AS v', [paper]);
+  const [bank] = await db.asAdmin(q => q<{ per_bank: boolean; chosen: string | null }>(
+    "SELECT to_jsonb(p) ? 'bank_account_id' AS per_bank,to_jsonb(p)->>'bank_account_id' AS chosen FROM payments p WHERE id=$1", [paymentId]));
+  if (bank!.per_bank) expect(bank!.chosen).toBe(otherBank);
+  if (outcome === 'bounced') {
+    await query(c.as('finance'), "SELECT app.set_payment_status($1,'bounced',$2)", [paymentId, today]);
+    const notices = await db.asAdmin(q => q(`SELECT user_id,subject_user_id FROM auth.account_notices
+      WHERE instrument_id=$1 AND kind='issued_paper_rejected'`, [paper]));
+    expect(notices).toEqual([{ user_id: who.userId, subject_user_id: c.as('finance').userId }]);
+  } else {
+    await protectedQuery("SELECT app.instrument_outcome($1,$2,'cancelled',$3,$4,NULL)",
+      [randomUUID(), paper, today, 'Annulation après remise']);
+    expect(await value(who,'SELECT app.issued_get($1) AS v',[paper])).toMatchObject({ rejectReason: null });
+  }
+  expect(await ledgerLines(paper)).toEqual([
+    { code: '4411', debit: 12345, credit: 0 }, { code: '51419', debit: 0, credit: 12345 },
+    { code: '4411', debit: 0, credit: 12345 }, { code: '51419', debit: 12345, credit: 0 }
+  ]);
+});
+
+it('keeps a free-payee clearance comment out of the rejection reason', async () => {
+  const { who, today, confirmed, give, protectedQuery } = await ledgerIssuer();
+  const paper = await confirmed('cheque', 7800, { supplier_id: null });
+  await give(paper);
+  await protectedQuery("SELECT app.instrument_outcome($1,$2,'cashed',$3,$4,NULL)",
+    [randomUUID(), paper, today, 'Commentaire de confirmation']);
+  expect(await value(who,'SELECT app.issued_get($1) AS v',[paper])).toMatchObject({ outcome: 'cashed', rejectReason: null });
+});
+
+it.each(['paper','payment'] as const)('uses the handover actor and skips inactive owners for a background %s rejection', async source => {
+  const { c, who, confirmed, give } = await ledgerIssuer();
+  const paper = await confirmed('cheque', 7800, source === 'paper' ? { supplier_id: null } : {});
+  await give(paper);
+  const { paymentId } = await value<{ paymentId: string | null }>(who, 'SELECT app.issued_get($1) AS v', [paper]);
+  await db.asAdmin(async q => {
+    const inactive = c.as('finance').userId;
+    await q('UPDATE users SET active=false WHERE id=$1', [inactive]);
+    await q(`UPDATE memberships SET role_id=(SELECT role_id FROM memberships WHERE company_id=$1 AND user_id=$2)
+      WHERE company_id=$1 AND user_id=$3`, [who.companyId, who.userId, inactive]);
+    // A payment's status history retains the former membership as a foreign key.
+    const formerMember = c.as('achats').userId;
+    await q('UPDATE memberships SET active=false WHERE company_id=$1 AND user_id=$2', [who.companyId, formerMember]);
+    await q("SELECT set_config('app.company_id',$1,true),set_config('app.user_id',$2,true)",
+      [who.companyId, paymentId ? formerMember : b.co.userIds.owner]);
+    if (paymentId) {
+      await q("UPDATE payments SET status='bounced',status_changed_on=app.today() WHERE id=$1", [paymentId]);
+    } else {
+      await q("UPDATE issued_instruments SET outcome='rejected',outcome_on=app.today() WHERE id=$1", [paper]);
+    }
+  });
+  const notices = await db.asAdmin(q => q('SELECT user_id,subject_user_id FROM auth.account_notices WHERE instrument_id=$1', [paper]));
+  expect(notices).toEqual([{ user_id: who.userId, subject_user_id: who.userId }]);
+});
+
+it('refuses handover when an ordinary payment consumed the bill after printing', async () => {
+  const { c, who, confirmed, give, count } = await ledgerIssuer();
+  const bill = await instrumentBill(db, c, 18000, 0);
+  const lines = [{ document_id: bill, amount_centimes: 18000 }];
+  const paper = await confirmed('cheque', 18000, { allocations: lines });
+  await recordHistoricalConflict(c.as('finance'), paper, "SELECT app.record_supplier_payment_once($1,$2,'transfer',18000,app.today(),'{}',NULL,$3)",
+    [randomUUID(), c.p.supplier, JSON.stringify(lines)]);
+  const before = await count();
+  await expect(give(paper)).rejects.toThrow('over_allocated');
+  expect(await count()).toBe(before);
+  expect(await value(who,'SELECT app.issued_get($1) AS v',[paper])).toMatchObject({ state: 'printed', paymentId: null });
+  expect(await ledgerLines(paper)).toEqual([]);
 });
 
 it('tracks a bank-paid expense and a supplier opening, and preserves a voided leaf’s visible photo', async () => {

@@ -378,6 +378,7 @@ leaf has one live job. A replacement uses the next free leaf and stores its own 
    - **"Raté sur le chèque"** or **"perdu"** -> mark the leaf `spoiled` or `lost`, record the reason and
      optional photo. Keep a spoiled leaf marked « ANNULÉ ». Report a lost leaf to the bank. The issuer
      confirms the new number and records a reprint reason before receiving a replacement PDF.
+   Retiring a printing or printed leaf requires the issuer’s current 60-minute PIN window. An OK receipt can be confirmed without a PIN.
    No answer (page closed) -> the leaf stays `printing`; nothing else can use it until someone answers.
 
 ### 3.6 Batch printing

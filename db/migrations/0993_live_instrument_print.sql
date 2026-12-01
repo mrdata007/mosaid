@@ -62,7 +62,7 @@ END $$;
 
 CREATE FUNCTION app._cheque_supplier_payment(i public.issued_instruments,p_number text,p_day date) RETURNS uuid
 LANGUAGE plpgsql VOLATILE SET search_path=pg_catalog,app,public,pg_temp AS $$
-DECLARE lines jsonb; a public.issued_instrument_allocations; bank text;
+DECLARE a public.issued_instrument_allocations; bank text; instrument jsonb; payment uuid;
 BEGIN
   -- Take the same fiscal-month/document locks as the recorder before checking other papers' gross reservations.
   PERFORM app._cgi_lock_document_months(i.company_id,i.supplier_id,'out',p_day,ARRAY(
@@ -73,13 +73,22 @@ BEGIN
     IF a.gross_centimes>app._document_open('out',a.document_id)-coalesce((SELECT sum(r.gross_centimes)
       FROM app._instrument_reservations(a.document_id) r WHERE r.holder_id<>i.id),0) THEN RAISE EXCEPTION 'over_allocated'; END IF;
   END LOOP;
-  SELECT coalesce(jsonb_agg(jsonb_build_object('document_id',document_id,'amount_centimes',amount_centimes,'fiscal',fiscal)
-    ORDER BY document_id),'[]'::jsonb) INTO lines FROM public.issued_instrument_allocations
-    WHERE company_id=i.company_id AND issued_instrument_id=i.id AND NOT released;
   SELECT bank_name INTO STRICT bank FROM public.bank_accounts WHERE (company_id,id)=(i.company_id,i.bank_account_id);
-  RETURN app.record_supplier_payment(i.supplier_id,i.kind::app.payment_method,i.amount_centimes,p_day,
-    jsonb_strip_nulls(jsonb_build_object('number',p_number,'bank_name',bank,'drawer_name',i.drawer_name,
-      'due_date',i.due_date)),NULL,lines,NULL,NULL);
+  instrument:=jsonb_strip_nulls(jsonb_build_object('number',p_number,'bank_name',bank,'drawer_name',i.drawer_name,'due_date',i.due_date));
+  IF to_regprocedure('app.record_supplier_payment(uuid,app.payment_method,bigint,date,jsonb,uuid,jsonb,text,uuid,uuid)') IS NOT NULL THEN
+    payment:=app.record_supplier_payment(i.supplier_id,i.kind::app.payment_method,i.amount_centimes,p_day,
+      instrument,p_bank_account_id=>i.bank_account_id);
+  ELSE
+    payment:=app.record_supplier_payment(i.supplier_id,i.kind::app.payment_method,i.amount_centimes,p_day,instrument);
+  END IF;
+  -- Bind the recorder's payment to its paper before allocating. This tenant FK identifies the
+  -- reservation being fulfilled, including during the print validation savepoint.
+  UPDATE public.issued_instruments SET payment_id=payment WHERE (company_id,id)=(i.company_id,i.id);
+  FOR a IN SELECT * FROM public.issued_instrument_allocations WHERE company_id=i.company_id AND issued_instrument_id=i.id
+    AND NOT released ORDER BY document_id LOOP
+    PERFORM app._allocate(payment,a.document_id,a.amount_centimes,a.fiscal);
+  END LOOP;
+  RETURN payment;
 END $$;
 
 CREATE FUNCTION app._cheque_retire(i public.issued_instruments,p_answer text,p_reason text,p_photo uuid) RETURNS void
@@ -107,6 +116,7 @@ BEGIN
   i:=app._cheque_lock_paper(p_id);
   PERFORM app._cheque_check_book(i);
   IF i.state NOT IN ('prepared','printed') OR i.handwritten THEN RAISE EXCEPTION 'invalid_transition'; END IF;
+  IF i.kind='cheque' AND i.issue_date>app.today() THEN RAISE EXCEPTION 'cheque_future_date'; END IF;
   IF i.leaf_id IS NOT NULL THEN
     SELECT * INTO STRICT leaf FROM public.instrument_leaves WHERE (company_id,id)=(i.company_id,i.leaf_id);
     SELECT id INTO old_job FROM public.print_jobs WHERE (company_id,leaf_id)=(i.company_id,i.leaf_id);
@@ -154,6 +164,7 @@ BEGIN
   PERFORM app._cheque_require('cheques.issue');
   SELECT * INTO j FROM public.print_jobs WHERE company_id=app.current_company_id() AND id=p_job AND leaf_id IS NOT NULL;
   IF NOT FOUND THEN RAISE EXCEPTION 'not_found'; END IF;
+  IF p_answer IN ('nothing_out','spoiled','lost') THEN PERFORM app._cheque_pin(); END IF;
   i:=app._cheque_lock_paper(j.issued_instrument_id);
   SELECT * INTO STRICT l FROM public.instrument_leaves WHERE (company_id,id)=(j.company_id,j.leaf_id);
   -- The history exposes the job ID, never the delivery proof. Only a client that received the PDF can answer OK.
@@ -167,10 +178,7 @@ BEGIN
     UPDATE public.instrument_leaves SET state='printed',print_answer='ok',print_answered_by=app.current_user_id(),print_answered_at=now() WHERE id=l.id;
     UPDATE public.issued_instruments SET state='printed',printed_at=now(),printed_by=app.current_user_id() WHERE id=i.id;
   ELSIF p_answer IN ('nothing_out','spoiled','lost') THEN
-    IF l.state='printed' THEN
-      IF p_answer='nothing_out' THEN RAISE EXCEPTION 'invalid_transition'; END IF;
-      PERFORM app._cheque_pin();
-    END IF;
+    IF l.state='printed' AND p_answer='nothing_out' THEN RAISE EXCEPTION 'invalid_transition'; END IF;
     PERFORM app._cheque_retire(i,p_answer,p_reason,p_photo);
   ELSE RAISE EXCEPTION 'invalid_event';
   END IF;
@@ -399,6 +407,7 @@ CREATE FUNCTION app.instrument_outcome(p_event uuid,p_paper uuid,p_outcome text,
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=pg_catalog,app,public,pg_temp AS $$
 DECLARE i public.issued_instruments; prior uuid; current_status app.payment_status; status_day date; target app.payment_status;
   h text:=md5(jsonb_build_array(p_paper,p_outcome,p_day,p_reason,p_notice)::text);
+  rejection text:=CASE WHEN p_outcome='rejected' THEN nullif(btrim(p_reason),'') END;
 BEGIN
   PERFORM app._cheque_require('cheques.issue');
   prior:=app._event_begin(p_event,'instrument_outcome',h);
@@ -413,7 +422,7 @@ BEGIN
   IF i.payment_id IS NULL THEN
     IF i.outcome IS NOT NULL AND NOT (i.outcome='rejected' AND p_outcome=i.outcome AND p_day=i.outcome_on
         AND i.reject_reason=btrim(p_reason) AND i.notice_received_on IS NULL AND p_notice IS NOT NULL) THEN RAISE EXCEPTION 'already_decided'; END IF;
-    UPDATE public.issued_instruments SET outcome=p_outcome,outcome_on=p_day,reject_reason=nullif(btrim(p_reason),''),
+    UPDATE public.issued_instruments SET outcome=p_outcome,outcome_on=p_day,reject_reason=rejection,
       notice_received_on=p_notice WHERE id=i.id;
   ELSE
     target:=CASE p_outcome WHEN 'cashed' THEN 'cleared' WHEN 'rejected' THEN 'bounced' ELSE 'cancelled' END;
@@ -423,7 +432,7 @@ BEGIN
       PERFORM app.set_payment_status(i.payment_id,target,p_day);
     ELSIF p_outcome<>'rejected' OR p_day<>status_day OR (i.reject_reason IS NOT NULL AND
         (i.reject_reason IS DISTINCT FROM btrim(p_reason) OR i.notice_received_on IS NOT NULL OR p_notice IS NULL)) THEN RAISE EXCEPTION 'already_decided'; END IF;
-    UPDATE public.issued_instruments SET reject_reason=nullif(btrim(p_reason),''),notice_received_on=p_notice WHERE id=i.id;
+    UPDATE public.issued_instruments SET reject_reason=rejection,notice_received_on=p_notice WHERE id=i.id;
   END IF;
   RETURN app._event_end(p_event,'instrument_outcome',h,i.id);
 END $$;
@@ -465,18 +474,23 @@ ALTER TABLE auth.account_notices ADD CONSTRAINT account_notices_kind_check
     'account_activated','new_browser','password_locked','password_changed','email_cleared','pin_setup_resumed','issued_paper_rejected'));
 CREATE UNIQUE INDEX account_notices_rejected_paper ON auth.account_notices(company_id,user_id,instrument_id)
   WHERE kind='issued_paper_rejected';
+-- A trusted bank worker keeps its row visibility when its recorded actor has since left.
+-- App writes enter through the payment/issue definers, which already run as app_owner.
 CREATE FUNCTION app._cheque_rejection_notice() RETURNS trigger
-LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,app,public,pg_temp AS $$
-DECLARE i public.issued_instruments;
+LANGUAGE plpgsql SECURITY INVOKER SET search_path=pg_catalog,app,public,pg_temp AS $$
+DECLARE i public.issued_instruments; actor uuid;
 BEGIN
   IF TG_TABLE_NAME='payments' THEN
     SELECT * INTO i FROM public.issued_instruments WHERE (company_id,payment_id)=(NEW.company_id,NEW.id);
     IF NOT FOUND THEN RETURN NEW; END IF;
   ELSE i:=NEW; END IF;
+  SELECT m.user_id INTO actor FROM public.memberships m JOIN public.users u ON u.id=m.user_id
+    WHERE (m.company_id,m.user_id)=(i.company_id,app.current_user_id()) AND m.active AND u.active;
   INSERT INTO auth.account_notices(company_id,user_id,kind,subject_user_id,instrument_id)
-    SELECT m.company_id,m.user_id,'issued_paper_rejected',coalesce(app.current_user_id(),i.given_by),i.id
+    SELECT m.company_id,m.user_id,'issued_paper_rejected',coalesce(actor,i.given_by),i.id
     FROM public.memberships m JOIN public.company_roles r ON (r.company_id,r.id)=(m.company_id,m.role_id)
-    WHERE m.company_id=i.company_id AND m.active AND r.active AND r.is_owner
+    JOIN public.users u ON u.id=m.user_id
+    WHERE m.company_id=i.company_id AND m.active AND r.active AND r.is_owner AND u.active AND NOT u.is_shop_account
     ON CONFLICT (company_id,user_id,instrument_id) WHERE kind='issued_paper_rejected' DO NOTHING;
   RETURN NEW;
 END $$;
