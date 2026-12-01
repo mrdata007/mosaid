@@ -25,6 +25,8 @@ import { boardColumns, portfolioInput, type Instrument } from '../portefeuille';
 import { instrumentId, portfolioServer, slipId } from '../portfolio.fixtures';
 import { lineWords, linePath, paymentText, yearStart } from '../releve';
 import { doneRefusal, saveInput, toSlipDraft, type SlipDraft } from '../remises';
+// Load the real accounting screens before timing user interactions with the portfolio.
+import '../screens';
 
 const VIEWS: ViewRenderers = {
   list: (p) => <ListView {...p} />,
