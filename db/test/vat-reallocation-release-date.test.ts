@@ -1,8 +1,20 @@
 // #188 (A1 Option 2, MONEY - Fable review): moving a payment from invoice A to invoice B after a VAT return
 // has been filed for A's period regularises the change at the release date in the open period; the closed period
 // stays frozen (byte-identical) and A and B are never both settled by the same money at the same time.
+//
 // Also aligns late_supplier_bills.settled_on (0167:511) with app._document_open_rows (0906) so a held
 // allocation's payment date is never leaked onto a past day.
+//
+// Rule (1050, aligned with 0906):
+//   An allocation made after a release on the same payment OR the same document never counts before that
+//   release day, whether or not the released money has been re-used yet.
+// Accepted limits (matching 0906:23-29, never a double count):
+//   * Over-hold: a held allocation waits for the release day even when the payment had other free money that day
+//     (payment 100, 30 on A released in March, 40 on B dated February allocated in April -> end of February shows B
+//     open and 70 unallocated instead of 40 on B and 30 unallocated; net open - unallocated is unchanged and
+//     unallocated is never negative; only the split between "open" and "on account" differs on those days).
+//   * Chains across payments and documents (A released, re-allocated, released again, ...) take the latest prior
+//     release day on the same payment or document, so an allocation may be held to a later release day than strictly needed.
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { createTestDb, expectLedgerClean, ledgerOn, lockPeriodForTest, type TestDb } from '../src/testing.js';
@@ -128,6 +140,17 @@ async function release(c: InvoicingCo, dir: Dir, allocation: string): Promise<vo
   await owner(c, 'SELECT app.release_allocation_once($1, $2, $3)', [randomUUID(), dir, allocation]);
 }
 
+async function backdateReleaseTo(allocation: string, day: string): Promise<void> {
+  await db.asAdmin(async (q) => {
+    await q('ALTER TABLE public.payment_allocations DISABLE TRIGGER USER');
+    await q(
+      "UPDATE public.payment_allocations SET released_at = ($2 || 'T12:00:00Z')::timestamptz, released_on = $2::date WHERE id = $1",
+      [allocation, day],
+    );
+    await q('ALTER TABLE public.payment_allocations ENABLE TRIGGER USER');
+  });
+}
+
 const liveAlloc = async (payment: string) =>
   (await admin<{ id: string }>('SELECT id FROM payment_allocations WHERE payment_id = $1 AND released_at IS NULL', [payment]))[0]!.id;
 
@@ -208,9 +231,10 @@ const supplierRas = async (companyId: string, asOf: string): Promise<number> => 
 
 describe('#188 (A1 Option 2): regularise payment reallocation at release date after filed VAT return', { timeout: 180_000 }, () => {
   it('customer A -> B after filed VAT return: filed period frozen, intermediate period 0, regularised in release period, never both paid', async () => {
-    const m1 = monthWindow(today, -2);
-    const m2 = monthWindow(today, -1);
-    const m3 = monthWindow(today, 0);
+    // Use three completed months (m1, m2, m3) so m2 and m3 can both be declared after the move (v_end <= app.today()).
+    const m1 = monthWindow(today, -3);
+    const m2 = monthWindow(today, -2);
+    const m3 = monthWindow(today, -1);
     const c = await company(m1.start);
 
     // Invoice A (20%: 100k HT + 20k VAT = 120k TTC), Invoice B (10%: 110k HT + 11k VAT = 121k TTC)
@@ -223,8 +247,10 @@ describe('#188 (A1 Option 2): regularise payment reallocation at release date af
     const frozenM1 = await filedSnapshot(c.co.companyId);
     expect(await settledSummary(c, m1.start, m1.end)).toEqual({ collected: 20_000 });
 
-    // In open period m3 (today), release A and allocate 121k to B (leaving 79k advance).
-    await release(c, 'in', await liveAlloc(p));
+    // In m3 (day 15), release A and allocate 121k to B (leaving 79k advance).
+    const allocA = await liveAlloc(p);
+    await release(c, 'in', allocA);
+    await backdateReleaseTo(allocA, m3.day(15));
     await allocate(c, 'in', p, invB, 121_000);
 
     // 1. Filed period m1 stays byte-identical, and vat_settled_summary_range for m1 still counts ONLY A (20k), never A + B.
@@ -249,9 +275,8 @@ describe('#188 (A1 Option 2): regularise payment reallocation at release date af
     expect(await openDocs(c, 'in', [invA, invB], m2.end)).toEqual([0, 121_000]);
     expect(await aging(c, 'in', m2.end)).toEqual({ total: 121_000, unallocated: 80_000 });
 
-    // 3. Release period m3 (today): A reversed (-20k), B collected (+11k), advance 79k - 80k -> -1k (-166 VAT).
-    expect(await settledSummary(c, m3.start, m3.end)).toEqual({ collected: -9_000 });
-    expect(await ledgerVat(c, m3)).toEqual([
+    // 3. Release period m3: A reversed (-20k), B collected (+11k), advance 79k - 80k -> -1k (-166 VAT).
+    const expectedM3 = [
       { side: 'collected', line: 'advance', rate: 2000, base: '-834', vat: '-166' },
       { side: 'collected', line: 'sales', rate: 1000, base: '110000', vat: '11000' },
       { side: 'collected', line: 'sales', rate: 2000, base: '-100000', vat: '-20000' },
@@ -262,7 +287,50 @@ describe('#188 (A1 Option 2): regularise payment reallocation at release date af
       { side: 'total', line: 'due', rate: 0, base: '0', vat: '0' },
       { side: 'total', line: 'lost', rate: 0, base: '0', vat: '0' },
       { side: 'total', line: 'withheld', rate: 0, base: '0', vat: '0' },
+    ];
+    expect(await settledSummary(c, m3.start, m3.end)).toEqual({ collected: -9_000 });
+    expect(await ledgerVat(c, m3)).toEqual(expectedM3);
+
+    // Declare m2 and m3 in order, then verify stored vat_returns rows and cumulative totals (m1 + m2 + m3).
+    await declareVat(c, m2);
+    await declareVat(c, m3);
+    expect((await filedSnapshot(c.co.companyId))[0]).toEqual(frozenM1[0]);
+    expect(await ledgerVat(c, m3)).toEqual(expectedM3);
+
+    const storedReturns = await admin<{
+      period_end: string;
+      collected_centimes: string;
+      due_centimes: string;
+      credit_centimes: string;
+      lines: { side: string; line: string; vat_rate_bp: number; base_centimes: number; vat_centimes: number }[];
+    }>(
+      `SELECT period_end::text, collected_centimes::text, due_centimes::text, credit_centimes::text, lines
+         FROM vat_returns WHERE company_id = $1 ORDER BY period_end`,
+      [c.co.companyId],
+    );
+    expect(storedReturns.map((r) => ({ period: r.period_end, collected: r.collected_centimes, due: r.due_centimes, credit: r.credit_centimes }))).toEqual([
+      { period: m1.end, collected: '33333', due: '33333', credit: '0' },
+      { period: m2.end, collected: '0', due: '0', credit: '0' },
+      { period: m3.end, collected: '-9166', due: '0', credit: '9166' },
     ]);
+    expect(storedReturns[2]!.lines).toEqual([
+      { side: 'collected', line: 'advance', vat_rate_bp: 2000, base_centimes: -834, vat_centimes: -166, flag: 'advance_rate_unconfirmed' },
+      { side: 'collected', line: 'sales', vat_rate_bp: 1000, base_centimes: 110000, vat_centimes: 11000, flag: null },
+      { side: 'collected', line: 'sales', vat_rate_bp: 2000, base_centimes: -100000, vat_centimes: -20000, flag: null },
+    ]);
+    // True cumulative total across (m1 + m2 + m3): 11k VAT on B + 13_167 VAT on 79k unallocated advance = 24_167; invA (20%) nets to 0.
+    const sumByKey = new Map<string, number>();
+    for (const ret of storedReturns) {
+      for (const l of ret.lines) {
+        const k = `${l.line}@${l.vat_rate_bp}`;
+        sumByKey.set(k, (sumByKey.get(k) ?? 0) + l.vat_centimes);
+      }
+    }
+    expect(Object.fromEntries(sumByKey)).toEqual({ 'sales@2000': 0, 'sales@1000': 11000, 'advance@2000': 13167 });
+    expect(storedReturns.reduce((s, r) => s + Number(r.collected_centimes), 0)).toBe(24_167);
+
+    expect(await openDocs(c, 'in', [invA, invB], m3.end)).toEqual([120_000, 0]);
+    expect(await aging(c, 'in', m3.end)).toEqual({ total: 120_000, unallocated: 79_000 });
     expect(await openDocs(c, 'in', [invA, invB], today)).toEqual([120_000, 0]);
     expect(await aging(c, 'in', today)).toEqual({ total: 120_000, unallocated: 79_000 });
     await expectLedgerClean(db, c.as('owner'));
@@ -339,11 +407,26 @@ describe('#188 (A1 Option 2): regularise payment reallocation at release date af
     expect(await ledgerDed(c, m2)).toEqual([]);
     expect(await ledgerVat(c, m2)).toEqual(zeroTotals);
 
-    const m3Ded = await ledgerDed(c, m3);
-    expect(m3Ded).toHaveLength(2);
-    expect(m3Ded.map((d) => ({ rate: d.rate, vat: d.vat, paid: d.payment_date }))).toEqual([
-      { rate: 1000, vat: '10909', paid: today },
-      { rate: 2000, vat: '-20000', paid: m3.end },
+    // Re-read the relevé via ledger_vat_deductions for full Simpl-TVA reversal fields:
+    // Note (0311_ledger_vat.sql:1051): app._ledger_vat_ded_period uses coalesce(c.eff, p_end). Because a released
+    // allocation disappears from `cum`, the -20 000 reversal row prints payment_date = m3.end (period end), matching
+    // cheque bounces and cancelled expenses in 0311, rather than the release day (`today`) or original payment date.
+    const m3Rel = await owner<{
+      status: string;
+      kind: string;
+      vat: string;
+      rate: number;
+      payment_date: string | null;
+      flag: string | null;
+    }>(
+      c,
+      `SELECT d.status, d.kind, d.vat_centimes::text AS vat, d.vat_rate_bp AS rate, d.payment_date::text, d.flag
+         FROM app.ledger_vat_deductions($1, $2) d ORDER BY d.order_no`,
+      [m3.y, m3.m],
+    );
+    expect(m3Rel).toEqual([
+      { status: 'deducted', kind: 'bill', rate: 1000, vat: '10909', payment_date: today, flag: null },
+      { status: 'deducted', kind: 'bill', rate: 2000, vat: '-20000', payment_date: m3.end, flag: null },
     ]);
     expect(await openDocs(c, 'out', [bA, bB], m2.end)).toEqual([0, 121_000]);
     expect(await openDocs(c, 'out', [bA, bB], today)).toEqual([120_000, 1_000]);
@@ -565,14 +648,7 @@ describe('#188 (A1 Option 2): regularise payment reallocation at release date af
     const alloc1 = await liveAlloc(chq);
     await release(c, 'in', alloc1);
     // Simulate that the release occurred inside m2 before m2 was filed (so hold_day <= m2.end = v_decl).
-    await db.asAdmin(async (q) => {
-      await q('ALTER TABLE public.payment_allocations DISABLE TRIGGER USER');
-      await q(
-        "UPDATE public.payment_allocations SET released_at = ($2 || 'T12:00:00Z')::timestamptz, released_on = $2::date WHERE id = $1",
-        [alloc1, m2.day(15)],
-      );
-      await q('ALTER TABLE public.payment_allocations ENABLE TRIGGER USER');
-    });
+    await backdateReleaseTo(alloc1, m2.day(15));
     await allocate(c, 'in', chq, open2!.id, 60_000);
 
     await declareVat(c, m1);
