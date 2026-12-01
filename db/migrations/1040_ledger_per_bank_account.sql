@@ -185,7 +185,7 @@ CREATE FUNCTION app._ledger_ensure_bank_accounts(p_company uuid) RETURNS void
         )
         VALUES (
           p_company, v_a_code, left('Banque — ' || b.label, 200), v_parent.id,
-          false, false, false, b.active, v_parent.partner_kind
+          false, false, false, true, v_parent.partner_kind
         )
         RETURNING id INTO v_acc_id;
 
@@ -204,16 +204,17 @@ CREATE FUNCTION app.tg_bank_account_ledger_sync() RETURNS trigger
   AS $$
   BEGIN
     PERFORM app._ledger_ensure_bank_accounts(NEW.company_id);
-    IF TG_OP = 'UPDATE' AND (NEW.label IS DISTINCT FROM OLD.label OR NEW.active IS DISTINCT FROM OLD.active) THEN
+    IF TG_OP = 'UPDATE' AND NEW.label IS DISTINCT FROM OLD.label THEN
       UPDATE public.ledger_journals j
          SET name = CASE WHEN j.name = left('Banque — ' || OLD.label, 100)
                          THEN left('Banque — ' || NEW.label, 100) ELSE j.name END
        WHERE j.company_id = NEW.company_id AND j.bank_account_id = NEW.id;
 
+      -- Keep 5141x active so prior cleared cheques / confirmed expenses can still reverse after bank deactivation;
+      -- _resolve_bank_account blocks new documents on inactive bank accounts.
       UPDATE public.ledger_accounts a
          SET name = CASE WHEN a.name = left('Banque — ' || OLD.label, 200)
-                         THEN left('Banque — ' || NEW.label, 200) ELSE a.name END,
-             active = NEW.active
+                         THEN left('Banque — ' || NEW.label, 200) ELSE a.name END
         FROM public.ledger_account_rules r
        WHERE r.company_id = NEW.company_id AND r.key = 'bank'
          AND r.scope_type = 'bank_account' AND r.scope_id = NEW.id
@@ -2020,8 +2021,7 @@ GRANT EXECUTE ON FUNCTION app.save_bank_deposit(jsonb) TO app_user;
 REVOKE ALL ON FUNCTION app.bank_deposit_get(uuid) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION app.bank_deposit_get(uuid) TO app_user;
 
-REVOKE ALL ON FUNCTION app.bank_proposals(uuid) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION app.bank_proposals(uuid) TO app_user;
+REVOKE ALL ON FUNCTION app.bank_proposals(uuid) FROM PUBLIC, app_user;
 
 REVOKE ALL ON FUNCTION app.bank_confirm_once(uuid, uuid, jsonb) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION app.bank_confirm_once(uuid, uuid, jsonb) TO app_user;

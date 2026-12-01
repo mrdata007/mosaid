@@ -242,9 +242,10 @@ describe('W4-5 per-bank-account ledger sub-accounts and journals', () => {
     const linesB2 = await t.asAdmin((q) =>
       q<{ id: string; line_no: number }>(`SELECT id::text, line_no FROM public.bank_statement_lines WHERE statement_id = $1 ORDER BY line_no`, [stmtB2]),
     );
+    await expect(qUser(multiCo, `SELECT app.bank_proposals($1)`, [linesB2[2]!.id])).rejects.toThrow();
     const propsB2Remise = await qUser<{ target_kind: string; target_id: string }>(
       multiCo,
-      `SELECT target_kind, target_id::text FROM app.bank_proposals($1)`,
+      `SELECT target_kind, target_id::text FROM app.bank_line_choices($1)`,
       [linesB2[2]!.id],
     );
     expect(propsB2Remise.some((p) => p.target_kind === 'deposit' && p.target_id === slip)).toBe(true);
@@ -461,6 +462,32 @@ describe('W4-5 per-bank-account ledger sub-accounts and journals', () => {
     await qUser(multiCo, `SELECT app.save_ledger_rule('bank', 'bank_account', $1, NULL, $2, true)`, [bank1, customSubId]);
     // Restore back to 51411.
     await qUser(multiCo, `SELECT app.save_ledger_rule('bank', 'bank_account', $1, NULL, $2, true)`, [bank1, bank1AccId]);
+
+    // Confirm an expense on bank2, deactivate bank2 -> new postings to bank2 fail,
+    // while 51412 stays active and cancelling the confirmed expense still reverses onto 51412 / BQ2.
+    const expB2 = (
+      await qUser<{ id: string }>(multiCo, `SELECT app.propose_expense($1, 'ticket-b2.jpg', NULL, '{"total_centimes": 4000}'::jsonb)::text AS id`, [randomUUID()], 'driver')
+    )[0]!.id;
+    await qUser(multiCo, `SELECT app.confirm_expense_once($1, $2, $3::jsonb)`, [
+      randomUUID(),
+      expB2,
+      JSON.stringify({ total_centimes: 4000, vat_centimes: 0, expense_date: '2026-02-13', paid_from: 'bank', bank_account_id: bank2, category_id: catId }),
+    ]);
+    await qUser(multiCo, `SELECT app.bank_account_deactivate_once($1, $2)`, [randomUUID(), bank2]);
+    await expect(
+      qUser(
+        multiCo,
+        `SELECT app.record_customer_payment_once($1, $2, 'transfer'::app.payment_method, 1000, '2026-02-14'::date, '{}'::jsonb, NULL, '[]'::jsonb, $3)`,
+        [randomUUID(), multiCo.p.customer, bank2],
+      ),
+    ).rejects.toThrow();
+    await qUser(multiCo, `SELECT app.cancel_expense_once($1, $2, 'Annulation après clôture compte')`, [randomUUID(), expB2]);
+    expect((await entrySummary(multiCo, 'expense', expB2)).map((l) => `${l.event} ${l.journal} ${l.side} ${l.code} ${l.amount}`)).toEqual([
+      'confirm BQ2 Dr 6145 4000',
+      'confirm BQ2 Cr 51412 4000',
+      'cancel BQ2 Cr 6145 4000',
+      'cancel BQ2 Dr 51412 4000',
+    ]);
 
     // Provisioning 9th+ accounts never overwrites technical 51419.
     for (let i = 3; i <= 10; i++) {
