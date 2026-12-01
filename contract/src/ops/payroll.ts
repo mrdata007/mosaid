@@ -25,6 +25,7 @@ export const PayMethod = z.enum(['virement', 'especes', 'cheque']);
 export const MaritalStatus = z.enum(['celibataire', 'marie', 'divorce', 'veuf']);
 export const PayRubricKind = z.enum(['gain', 'deduction', 'employer', 'refund', 'info']);
 export const CimrProduct = z.enum(['al_kamil', 'al_mounassib']);
+export const PayRubricBehaviour = z.enum(['exempt_allowance', 'health_insurance']);
 
 /** RIB marocain: 24 digits (spaces allowed when typed) whose last two are the key 97 - (first 22 × 100 mod 97). */
 export function ribDigits(text: string): string | null {
@@ -108,6 +109,11 @@ export const PayRubric = z.strictObject({
   ledgerKey: z.string().nullable(),
   system: z.boolean(),
   active: z.boolean(),
+  /** 0974: what the rubric does beyond its flags (read-only). exempt_allowance: exempt up to the legal ceilings of
+   *  its exemptCode (payroll.exempt_allowances); health_insurance: the employee share of a private health insurance,
+   *  typed in `deductions`. Optional only so fixtures written before 0974 keep parsing. */
+  behaviour: PayRubricBehaviour.nullable().optional(),
+  exemptCode: z.string().nullable().optional(),
 });
 
 export const payrollRubricsList = defineOp({

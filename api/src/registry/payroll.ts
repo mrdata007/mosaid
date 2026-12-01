@@ -188,13 +188,14 @@ export const PAYROLL_ENTRIES = [
   registerOp(payrollRubricsList, {
     guard: view,
     sql: `SELECT id::text, code, label_fr, label_ar, kind, in_cnss_base, in_ir_base, in_seniority_base, in_overtime_base, ledger_key,
-                 system, active
+                 system, active, behaviour, exempt_code
             FROM app.pay_rubrics_list()`,
     params: () => [],
     map: (rs) => rs.map((r) => ({
       id: str(r.id), code: str(r.code), labelFr: str(r.label_fr), labelAr: str(r.label_ar), kind: str(r.kind) as never,
       inCnssBase: bool(r.in_cnss_base), inIrBase: bool(r.in_ir_base), inSeniorityBase: bool(r.in_seniority_base),
       inOvertimeBase: bool(r.in_overtime_base), ledgerKey: strOrNull(r.ledger_key), system: bool(r.system), active: bool(r.active),
+      behaviour: strOrNull(r.behaviour) as never, exemptCode: strOrNull(r.exempt_code),
     })),
   }),
   registerOp(payrollEmployeeProfile, {

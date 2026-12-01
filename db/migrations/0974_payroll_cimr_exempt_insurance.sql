@@ -25,6 +25,7 @@
 -- Restated (copied from the highest migration defining each; changes marked D2 / D3 / D4):
 --   app._payroll_rubric_seed()          0969:34   + behaviour, exempt_code; + assurance_sante, remboursement_frais
 --   app._payroll_seed_rubrics()         0969:71   + behaviour, exempt_code
+--   app.pay_rubrics_list()              0969:99   + behaviour, exempt_code (new OUT columns: dropped and created again)
 --   app._payroll_typed_rubric_allowed() 0957:31   + assurance_sante, remboursement_frais
 --   app._payroll_typed_check()          0970:13   + 'deductions'
 --   app.payroll_settings_list()         0969:118  + cimr_product (new OUT column: dropped and created again)
@@ -165,6 +166,7 @@ END $$;
 ALTER FUNCTION app._payroll_seed_rubrics() OWNER TO app_owner;
 REVOKE ALL ON FUNCTION app._payroll_seed_rubrics() FROM PUBLIC;
 
+-- 0974 data step (begin): idempotent, a rerun changes nothing (db/test/payroll-0974-upgrade.test.ts runs it twice).
 -- Companies whose rubrics are already seeded (migration login, BYPASSRLS): the behaviours of their seeded system rubrics
 -- (an exempt allowance only while it is still outside every base, as seeded), and the two new rubrics. "Already
 -- seeded" (a system rubric exists), not companies.payroll_enabled: 0972 (payroll by plan) retires that switch; any
@@ -181,6 +183,28 @@ SELECT c.id, r.code, r.label_fr, r.label_ar, r.kind, r.in_cnss_base, r.in_ir_bas
  WHERE r.code IN ('assurance_sante', 'remboursement_frais')
    AND EXISTS (SELECT 1 FROM public.pay_rubrics x WHERE x.company_id = c.id AND x.system)
 ON CONFLICT (company_id, code) DO NOTHING;
+-- 0974 data step (end)
+
+-- Restated from 0969_payroll_rubric_ot_base_settings.sql:99 (+ behaviour, exempt_code, read-only on the web). The
+-- return type changes: drop and create.
+DROP FUNCTION app.pay_rubrics_list();
+CREATE FUNCTION app.pay_rubrics_list()
+  RETURNS TABLE (id uuid, code text, label_fr text, label_ar text, kind text, in_cnss_base boolean, in_ir_base boolean,
+                 in_seniority_base boolean, in_overtime_base boolean, ledger_key text, system boolean, active boolean,
+                 "position" smallint, behaviour text, exempt_code text)
+  LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = app, public, pg_temp AS $$
+BEGIN
+  PERFORM app._payroll_guard('payroll.view');
+  RETURN QUERY
+    SELECT r.id, r.code, r.label_fr, r.label_ar, r.kind, r.in_cnss_base, r.in_ir_base, r.in_seniority_base,
+           r.in_overtime_base, r.ledger_key, r.system, r.active, r.position, r.behaviour, r.exempt_code
+      FROM public.pay_rubrics r
+     WHERE r.company_id = app.current_company_id()
+     ORDER BY r.position, r.code;
+END $$;
+ALTER FUNCTION app.pay_rubrics_list() OWNER TO app_owner;
+REVOKE ALL ON FUNCTION app.pay_rubrics_list() FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION app.pay_rubrics_list() TO app_user;
 
 -- ---------------------------------------------------------------------------------------------
 -- 4. What RH may type: the two new rubrics, and health insurance shares ('deductions')
