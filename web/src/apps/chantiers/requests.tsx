@@ -599,27 +599,43 @@ export function useMySites() {
 /** One site chosen by ?p=, else the list of the caller's sites (one tap each). */
 export function SitePicker({ basePath }: { basePath: string }) {
   const label = useLabel();
+  const granted = usePermissions();
   const q = useMySites();
   if (q.isPending) return <Loading rows={3} />;
   if (q.isError) return <ErrorState error={q.error} onRetry={() => void q.refetch()} />;
-  if (q.data.rows.length === 0) return <Empty title={label(ck('terrain.noSiteTitle'))} help={label(ck('terrain.noSiteHelp'))} />;
-  return (
-    <ul className="o-cw-sites" aria-label={label(ck('terrain.pick'))}>
-      {q.data.rows.map((s) => (
-        <li key={s.projectId}>
-          <Link className="o-cw-site" to={`${basePath}?p=${s.projectId}`}>
-            <span className="o-cw-site__name">{s.name}</span>
-            <span className="o-cw-muted">{s.city}</span>
+  // G3: no site = the empty state alone (why + one next step), never "Choisissez le chantier" above it
+  if (q.data.rows.length === 0) {
+    const canCreate = grants(granted, ['sites.manage']);
+    return (
+      <div className="o-list-empty">
+        <Empty title={label(ck('terrain.noSiteTitle'))} help={label(ck(canCreate ? 'terrain.noSiteCreate' : 'terrain.noSiteHelp'))} />
+        {canCreate && (
+          <Link className="o-btn o-btn--primary" to="/a/chantiers/chantiers?new=1">
+            {label(ck('terrain.createSite'))}
           </Link>
-        </li>
-      ))}
-    </ul>
+        )}
+      </div>
+    );
+  }
+  return (
+    <>
+      <p className="o-cw-lead">{label(ck('terrain.pickHelp'))}</p>
+      <ul className="o-cw-sites" aria-label={label(ck('terrain.pick'))}>
+        {q.data.rows.map((s) => (
+          <li key={s.projectId}>
+            <Link className="o-cw-site" to={`${basePath}?p=${s.projectId}`}>
+              <span className="o-cw-site__name">{s.name}</span>
+              <span className="o-cw-muted">{s.city}</span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </>
   );
 }
 
 export function RequestPage() {
   const a = useAction();
-  const label = useLabel();
   const [params] = useSearchParams();
   const projectId = params.get('p');
   return (
@@ -629,10 +645,7 @@ export function RequestPage() {
         {projectId ? (
           <RequestForm key={projectId} projectId={projectId} />
         ) : (
-          <>
-            <p className="o-cw-lead">{label(ck('terrain.pickHelp'))}</p>
-            <SitePicker basePath="/a/chantiers/demande" />
-          </>
+          <SitePicker basePath="/a/chantiers/demande" />
         )}
       </div>
     </div>

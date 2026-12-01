@@ -114,6 +114,84 @@ export function LockIcon({ className }: P) {
   );
 }
 
+/** An eye (sign-in: show the password). */
+export function EyeIcon({ className }: P) {
+  return (
+    <svg {...base} className={className}>
+      <path {...stroke} d="M1.5 8s2.4-4.5 6.5-4.5S14.5 8 14.5 8 12.1 12.5 8 12.5 1.5 8 1.5 8z" />
+      <circle {...stroke} cx="8" cy="8" r="2" />
+    </svg>
+  );
+}
+
+/** The same eye struck through (sign-in: the password is shown, press to hide it). */
+export function EyeOffIcon({ className }: P) {
+  return (
+    <svg {...base} className={className}>
+      <path {...stroke} d="M1.5 8s2.4-4.5 6.5-4.5S14.5 8 14.5 8 12.1 12.5 8 12.5 1.5 8 1.5 8z" />
+      <circle {...stroke} cx="8" cy="8" r="2" />
+      <path {...stroke} d="M2.5 2.5l11 11" />
+    </svg>
+  );
+}
+
+// Sign-in side panel: the module drawings of mosaid.ma (landing/index.html symbols), same 24 grid and round line.
+const line24 = { viewBox: '0 0 24 24', 'aria-hidden': true, focusable: false } as const;
+const lineStroke = { ...stroke, strokeWidth: 1.8 } as const;
+
+export function LedgerIcon({ className }: P) {
+  return (
+    <svg {...line24} className={className}>
+      <path {...lineStroke} d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z" />
+      <path {...lineStroke} d="M4 19V5M8 7h7M8 11h7" />
+    </svg>
+  );
+}
+
+export function BoxIcon({ className }: P) {
+  return (
+    <svg {...line24} className={className}>
+      <path {...lineStroke} d="M3 7.5 12 3l9 4.5v9L12 21l-9-4.5z" />
+      <path {...lineStroke} d="M3 7.5 12 12l9-4.5M12 12v9" />
+    </svg>
+  );
+}
+
+export function TableIcon({ className }: P) {
+  return (
+    <svg {...line24} className={className}>
+      <rect {...lineStroke} x="3.5" y="4.5" width="17" height="15" rx="2" />
+      <path {...lineStroke} d="M3.5 9.5h17M3.5 14.5h17M9.5 4.5v15" />
+    </svg>
+  );
+}
+
+export function ColumnsIcon({ className }: P) {
+  return (
+    <svg {...line24} className={className}>
+      <path {...lineStroke} d="M3 9 12 4l9 5M5 9v8M9.5 9v8M14.5 9v8M19 9v8M3 20h18" />
+    </svg>
+  );
+}
+
+export function HelmetIcon({ className }: P) {
+  return (
+    <svg {...line24} className={className}>
+      <path {...lineStroke} d="M4 16a8 8 0 0 1 16 0" />
+      <path {...lineStroke} d="M2.5 16h19v2.5h-19zM10 8.5V6h4v2.5" />
+    </svg>
+  );
+}
+
+export function GearIcon({ className }: P) {
+  return (
+    <svg {...line24} className={className}>
+      <circle {...lineStroke} cx="12" cy="12" r="3.2" />
+      <path {...lineStroke} d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1" />
+    </svg>
+  );
+}
+
 export function ChatIcon({ className }: P) {
   return (
     <svg {...base} className={className}>

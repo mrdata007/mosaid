@@ -46,6 +46,7 @@ import { moneyInput, parseMoney, qtyInput, parseQty } from '../../views/form/par
 import type { FieldDef, FormAction, FormDef, Option } from '../../views/form/types';
 import { defineList } from '../../views/list/types';
 import { Dialog } from '../../views/dialog/Dialog';
+import { DateInput } from '../../views/form/DateInput';
 import { useToast } from '../../views/states/states';
 import type { LabelKey } from '../registry';
 import { StockEvent, stockRefusal, withStockEvent } from './events';
@@ -732,7 +733,7 @@ function AddFound({ save }: { save: (c: LineChange[]) => Promise<boolean> }) {
             <label htmlFor={`${fid}-lot`}>{label(k('sheet.lotNumber'))}</label>
             <input id={`${fid}-lot`} className="o-field__input" maxLength={100} value={lot} onChange={(e) => setLot(e.target.value)} />
             <label htmlFor={`${fid}-exp`}>{label(k('sheet.expiry'))}</label>
-            <input id={`${fid}-exp`} className="o-field__input" type="date" value={expiry} onChange={(e) => setExpiry(e.target.value)} />
+            <DateInput id={`${fid}-exp`} value={expiry || null} formatHint onChange={(iso) => setExpiry(iso ?? '')} />
           </>
         )}
         <button type="button" className="o-btn o-btn--outline" disabled={!ready} onClick={() => void add()}>{label(k('sheet.addButton'))}</button>

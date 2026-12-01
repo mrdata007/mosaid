@@ -1,0 +1,157 @@
+// G2 (2026-12-01): our date box and our file picker replace the browser's <input type="date"> (mm/dd/yyyy on an
+// English Windows) and <input type="file"> ("Choose File / No file chosen"): jj/mm/aaaa shown and typed, the ISO
+// value sent, French and Arabic words, the field's own label still naming the real input.
+import { fireEvent, render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { useState } from 'react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { setLanguage } from '../../../i18n';
+import { DateInput } from '../DateInput';
+import { FilePicker } from '../FilePicker';
+
+afterEach(async () => {
+  await setLanguage('fr', document, '');
+});
+
+function DateHarness({ initial = null, onIso, name }: { initial?: string | null; onIso?: (v: string | null) => void; name?: string }) {
+  const [v, setV] = useState<string | null>(initial);
+  return (
+    <form data-testid="form">
+      <label htmlFor="d">Du</label>
+      <DateInput
+        id="d"
+        value={v}
+        name={name}
+        formatHint
+        onChange={(iso) => {
+          setV(iso);
+          onIso?.(iso);
+        }}
+      />
+      <output data-testid="iso">{v ?? ''}</output>
+    </form>
+  );
+}
+
+describe('DateInput: jj/mm/aaaa on screen, ISO in the value', () => {
+  it('shows an ISO value as jj/mm/aaaa (never mm/dd/yyyy) and hints jj/mm/aaaa when empty', () => {
+    const { unmount } = render(<DateHarness initial="2026-03-05" />);
+    const box = screen.getByLabelText('Du');
+    expect(box).toHaveValue('05/03/2026');
+    expect(box).toHaveAttribute('type', 'text');
+    expect(box).toHaveAttribute('dir', 'ltr');
+    unmount();
+    render(<DateHarness />);
+    expect(screen.getByLabelText('Du')).toHaveValue('');
+    expect(screen.getByLabelText('Du')).toHaveAttribute('placeholder', 'jj/mm/aaaa');
+  });
+
+  it('typed 05/03/2026 is sent as 2026-03-05 (on leaving the box and on Enter)', async () => {
+    const user = userEvent.setup();
+    const onIso = vi.fn();
+    render(<DateHarness onIso={onIso} />);
+    await user.type(screen.getByLabelText('Du'), '05/03/2026');
+    expect(onIso).not.toHaveBeenCalled(); // nothing is sent while typing
+    await user.tab();
+    expect(onIso).toHaveBeenLastCalledWith('2026-03-05');
+    expect(screen.getByTestId('iso')).toHaveTextContent('2026-03-05');
+    expect(screen.getByLabelText('Du')).toHaveValue('05/03/2026');
+    await user.clear(screen.getByLabelText('Du'));
+    await user.type(screen.getByLabelText('Du'), '1/4/26{Enter}');
+    expect(onIso).toHaveBeenLastCalledWith('2026-04-01');
+    expect(screen.getByLabelText('Du')).toHaveValue('01/04/2026');
+  });
+
+  it('a day that does not exist is refused in French and nothing is sent', async () => {
+    const user = userEvent.setup();
+    const onIso = vi.fn();
+    render(<DateHarness onIso={onIso} />);
+    await user.type(screen.getByLabelText('Du'), '31/02/2026{Enter}');
+    expect(screen.getByRole('alert')).toHaveTextContent('Date invalide (jj/mm/aaaa)');
+    expect(screen.getByLabelText('Du')).toHaveAttribute('aria-invalid', 'true');
+    expect(onIso).not.toHaveBeenCalled();
+  });
+
+  it('with a name, a <form> read by FormData carries the ISO value ("" when empty)', async () => {
+    const user = userEvent.setup();
+    render(<DateHarness name="start" />);
+    const form = () => new FormData(screen.getByTestId('form') as HTMLFormElement);
+    expect(form().get('start')).toBe('');
+    await user.type(screen.getByLabelText('Du'), '30/11/2026');
+    await user.tab();
+    expect(form().get('start')).toBe('2026-11-30');
+    expect(form().getAll('start')).toHaveLength(1); // the visible box has no name: one value only
+  });
+
+  it('in Arabic: the hint and the refusal are Arabic, the date still reads jj/mm/aaaa left to right, Arabic digits are read', async () => {
+    await setLanguage('ar', document, '');
+    const user = userEvent.setup();
+    const onIso = vi.fn();
+    render(<DateHarness onIso={onIso} />);
+    const box = screen.getByLabelText('Du');
+    expect(box).toHaveAttribute('placeholder', 'يوم/شهر/سنة');
+    expect(box).toHaveAttribute('dir', 'ltr');
+    await user.type(box, '٠٥/٠٣/٢٠٢٦{Enter}');
+    expect(onIso).toHaveBeenLastCalledWith('2026-03-05');
+    expect(box).toHaveValue('05/03/2026');
+    await user.clear(box);
+    await user.type(box, '31/02/2026{Enter}');
+    expect(screen.getByRole('alert').textContent).toMatch(/[؀-ۿ]/);
+  });
+});
+
+function FileHarness({ onFile, disabled }: { onFile?: (f: File | null) => void; disabled?: boolean }) {
+  return (
+    <>
+      <label htmlFor="f">Photo du visage</label>
+      <FilePicker id="f" accept="image/png" disabled={disabled} onChange={(e) => onFile?.(e.target.files?.[0] ?? null)} />
+    </>
+  );
+}
+
+describe('FilePicker: our words, the real input under the field label', () => {
+  it('says "Choisir un fichier" / "Aucun fichier choisi", then the picked file name', async () => {
+    const user = userEvent.setup();
+    const onFile = vi.fn();
+    render(<FileHarness onFile={onFile} />);
+    expect(screen.getByText('Choisir un fichier')).toBeInTheDocument();
+    expect(screen.getByText('Aucun fichier choisi')).toBeInTheDocument();
+    const input = screen.getByLabelText('Photo du visage');
+    expect(input).toHaveAttribute('type', 'file');
+    expect(input).toHaveAttribute('accept', 'image/png');
+    const face = new File(['png'], 'visage.png', { type: 'image/png' });
+    await user.upload(input, face);
+    expect(onFile).toHaveBeenCalledWith(face);
+    expect(screen.getByText('visage.png')).toBeInTheDocument();
+    expect(screen.queryByText('Aucun fichier choisi')).toBeNull();
+    // the name is read with the box (aria-describedby)
+    expect(input).toHaveAccessibleDescription('visage.png');
+  });
+
+  it('the visible button opens the real input; disabled disables both', () => {
+    const { unmount } = render(<FileHarness />);
+    const input = screen.getByLabelText('Photo du visage');
+    const click = vi.spyOn(input, 'click');
+    fireEvent.click(screen.getByText('Choisir un fichier'));
+    expect(click).toHaveBeenCalledTimes(1);
+    unmount();
+    render(<FileHarness disabled />);
+    expect(screen.getByLabelText('Photo du visage')).toBeDisabled();
+    expect(screen.getByText('Choisir un fichier').closest('button')).toBeDisabled();
+  });
+
+  it('a name given by the screen wins (null -> no file), e.g. after "Supprimer le logo"', () => {
+    const { rerender } = render(<FilePicker id="f" fileName="logo.png" onChange={() => undefined} />);
+    expect(screen.getByText('logo.png')).toBeInTheDocument();
+    rerender(<FilePicker id="f" fileName={null} onChange={() => undefined} />);
+    expect(screen.getByText('Aucun fichier choisi')).toBeInTheDocument();
+  });
+
+  it('in Arabic: the button and the empty state are Arabic (never the browser English)', async () => {
+    await setLanguage('ar', document, '');
+    render(<FileHarness />);
+    expect(screen.getByText('اختيار ملف')).toBeInTheDocument();
+    expect(screen.getByText('لم يتم اختيار أي ملف')).toBeInTheDocument();
+    expect(screen.queryByText(/Choose File|No file chosen/)).toBeNull();
+  });
+});

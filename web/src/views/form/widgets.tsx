@@ -11,6 +11,7 @@ import { useLabel, usePermissions, useShellConfig } from '../../shell/context';
 import { ArrowRightIcon, CloseIcon } from '../icons';
 import { formatDateValue } from '../list/widgets';
 import { DateInput } from './DateInput';
+import { FilePicker } from './FilePicker';
 import { parseMoney } from './parse';
 import { Many2One } from './Many2One';
 import type { FieldDef, Option } from './types';
@@ -113,12 +114,8 @@ function Widget<D, R>({
         }
         return <span id={id} className="o-field__text">{value instanceof File ? value.name : ''}</span>;
       }
-      return (
-        <>
-          <input {...common} className="o-field__input" type="file" accept={def.accept} onChange={(e) => onChange(e.target.files?.[0] ?? null)} />
-          {value instanceof File && <span className="o-field__hint">{value.name}</span>}
-        </>
-      );
+      // G2: our French / Arabic picker (the browser's said "Choose File / No file chosen"); the name shows beside it
+      return <FilePicker id={id} accept={def.accept} invalid={invalid} required={def.required} fileName={value instanceof File ? value.name : null} onChange={(e) => onChange(e.target.files?.[0] ?? null)} />;
     case 'money': {
       if (readOnly) {
         // a number from the record, or the draft's typed text (a field editable for others, read-only here)

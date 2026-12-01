@@ -218,13 +218,14 @@ describe('DO-01 Documents by right', () => {
     expect(within(inspector()).queryByRole('region', { name: 'Journal' })).toBeNull();
   });
 
-  it('Charger: disabled on Tous with the reference tooltip; enabled in a folder the person may write in', async () => {
+  it('Charger: hidden (with the sentence kept) where the person cannot add files; shown in a folder the person may write in', async () => {
+    // G3: it used to sit disabled next to "Vous ne pouvez pas ajouter de fichiers dans cet espace de travail"
     const { user } = renderAt('/a/documents/documents');
-    const charger = await screen.findByRole('button', { name: 'Ajouter un fichier' });
-    expect(charger).toHaveAttribute('aria-disabled', 'true');
-    expect(charger).toHaveAttribute('title', 'Vous ne pouvez pas ajouter de fichiers dans cet espace de travail');
+    expect(await screen.findByText('Vous ne pouvez pas ajouter de fichiers dans cet espace de travail')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Ajouter un fichier' })).toBeNull();
     await user.click(await within(panel()).findByRole('button', { name: /^Société/ }));
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Ajouter un fichier' })).not.toHaveAttribute('aria-disabled'));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Ajouter un fichier' })).toBeEnabled());
+    expect(screen.queryByText('Vous ne pouvez pas ajouter de fichiers dans cet espace de travail')).toBeNull();
   });
 
   it('a read-only company: Charger hidden, the inspector keeps download only', async () => {

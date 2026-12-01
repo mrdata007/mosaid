@@ -56,17 +56,22 @@ describe('executor', () => {
     expect(res.json()).toEqual({ data: ['production.draft'] });
   });
 
+  // 0972: the seeded companies are on Marches, so payroll is on from the plan; the owner switches it off first (was:
+  // off until the owner opted in). The switch still acts on the caller's company only.
   it('returns the full owner catalogue after switching on payroll for this company', async () => {
+    expect((await op('company.set_payroll_enabled', 'tok-owner-a', { on: false })).json()).toEqual({ data: { on: false } });
     const before = (await op('me.permissions', 'tok-owner-a')).json().data as string[];
     expect(before.sort()).toEqual(PERMISSION_CODES.filter((c) => !c.startsWith('payroll.')).sort());
+    expect((await op('me.company', 'tok-owner-a')).json().data.payrollEnabled).toBe(false);
+    expect((await op('me.company', 'tok-owner-b')).json().data.payrollEnabled).toBe(true);
     expect((await op('company.set_payroll_enabled', 'tok-worker-a', { on: true })).statusCode).toBe(403);
     expect((await op('company.set_payroll_enabled', 'tok-owner-a', { on: true })).json()).toEqual({ data: { on: true } });
     expect((await op('me.company', 'tok-owner-a')).json().data.payrollEnabled).toBe(true);
-    expect((await op('me.company', 'tok-owner-b')).json().data.payrollEnabled).toBe(false);
     const res = await op('me.permissions', 'tok-owner-a');
     const data = (res.json() as { data: string[] }).data;
     expect([...data].sort()).toEqual([...PERMISSION_CODES].sort());
     expect((await op('company.set_payroll_enabled', 'tok-owner-a', { on: false })).json()).toEqual({ data: { on: false } });
+    expect((await op('me.company', 'tok-owner-b')).json().data.payrollEnabled).toBe(true);
   });
 
   it('me.company answers the session company only', async () => {

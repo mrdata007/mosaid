@@ -14,7 +14,8 @@ export class ApiError extends Error {
 
 type DbCode = (typeof DB_CODES)[number];
 
-const FORBIDDEN: readonly DbCode[] = ['forbidden_role', 'not_member', 'other_company', 'self_decision'];
+// plan_upgrade_required (0972): the company's plan does not include the thing asked for (payroll on Atelier).
+const FORBIDDEN: readonly DbCode[] = ['forbidden_role', 'not_member', 'other_company', 'self_decision', 'plan_upgrade_required'];
 const NOT_FOUND: readonly DbCode[] = ['not_found'];
 // State codes: the request was well formed but the thing is not in a state that allows it.
 const CONFLICT: readonly DbCode[] = [
@@ -142,6 +143,8 @@ const CONFLICT: readonly DbCode[] = [
   // Payroll C6 (0959-0961)
   'run_empty',
   'advances_unsupported',
+  // Payroll C7 (0976)
+  'payslip_incomplete',
 ];
 
 function statusOf(code: DbCode): number {
@@ -165,6 +168,8 @@ const DETAIL_CODES: readonly string[] = [
   'expense_category_account_required',
   'vat_exemption_activation_required',
   'vat_exemption_activation_out_of_scope',
+  // Payroll C7 (0976): the missing mention codes only (PAYSLIP_MENTION_CODES), never a value.
+  'payslip_incomplete',
 ];
 const DETAIL_MAX = 500;
 

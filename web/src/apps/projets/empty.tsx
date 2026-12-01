@@ -7,6 +7,7 @@ import { i18n } from '../../i18n';
 import { useAction } from '../../shell/ActionPage';
 import { useLabel, usePermissions } from '../../shell/context';
 import { activeFilters, type SearchDef, type SearchState } from '../../views/search/model';
+import { FilterEmpty } from '../../views/states/FilterEmpty';
 import { Empty } from '../../views/states/states';
 import { grants } from '../permissions';
 import type { LabelKey } from '../registry';
@@ -29,12 +30,11 @@ function ProjetEmpty({ kind }: { kind: 'tasks' | 'projects' }) {
   const names = search ? activeFilterNames(search, a.state, label) : [];
   if (names.length > 0) {
     return (
-      <div className="o-list-empty" data-filter-active="">
-        <Empty title={i18n.t('emptyState.filterActive', { ns: 'projet', names: names.join(', ') })} help={label(pk(`emptyState.${kind}Filtered`))} />
-        <button type="button" className="o-btn o-btn--secondary" onClick={() => a.setState({ ...a.state, filters: [], search: [], groupBy: [], page: 1 })}>
-          {label(pk('emptyState.clear'))}
-        </button>
-      </div>
+      <FilterEmpty
+        names={names}
+        help={label(pk(`emptyState.${kind}Filtered`))}
+        onShowAll={() => a.setState({ ...a.state, filters: [], search: [], groupBy: [], page: 1 })}
+      />
     );
   }
   const canCreate = grants(granted, kind === 'tasks' ? ['tasks.manage'] : ['projects.manage']);

@@ -12,6 +12,7 @@ import { useApiClient } from '../../api/query';
 import { useSession } from '../../auth/session';
 import { useLabel, usePermissions } from '../../shell/context';
 import { Dialog } from '../../views/dialog/Dialog';
+import { FilePicker } from '../../views/form/FilePicker';
 import { parseMoney } from '../../views/form/parse';
 import { Loading, ErrorState } from '../../views/states/states';
 import { uploadKey, uploadThen } from '../documents/events';
@@ -93,7 +94,7 @@ export function FileDialog({ rec, onClose }: { rec: Tender; onClose: () => void 
       {(late || canUpload) && (
         <>
           <Row labelKey={mk(late ? 'file.receipt' : 'file.receiptOptional')}>
-            {(id) => <input id={id} type="file" className="o-field__input" accept="application/pdf,image/*" aria-invalid={bad.file || undefined} disabled={!canUpload} onChange={(e) => (setFile(e.target.files?.[0] ?? null), (receiptId.current = null), setBad((x) => ({ ...x, file: undefined })))} />}
+            {(id) => <FilePicker id={id} accept="application/pdf,image/*" invalid={bad.file} disabled={!canUpload} onChange={(e) => (setFile(e.target.files?.[0] ?? null), (receiptId.current = null), setBad((x) => ({ ...x, file: undefined })))} />}
           </Row>
           {late && !canUpload && <p className="o-mp-warn">{label(mk('file.noUpload'))}</p>}
           {bad.file && (

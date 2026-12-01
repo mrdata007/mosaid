@@ -1251,6 +1251,7 @@
     "allRules": "Toutes les règles",
     "allStatuses": "Tous les statuts",
     "noAlerts": "Aucune alerte à afficher.",
+    "alertsAgentOff": "L’agent financier est désactivé : les alertes déjà reçues restent lisibles, mais on ne peut ni les classer ni les mettre en sourdine.",
     "overflowNote": "et {{count}} autres non affichées (plafond de 10 par nuit)",
     "selectAlert": "Sélectionnez une alerte pour voir le détail.",
     "alertNotFound": "Cette alerte est introuvable ou vous n’y avez pas accès.",

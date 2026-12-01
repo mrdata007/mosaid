@@ -62,6 +62,11 @@
     "emptyFiltered": "Essayez une recherche plus large ou retirez les filtres.",
     "emptyCreate": "Cliquez sur « Nouveau » pour ajouter le premier enregistrement.",
     "clearSearch": "Effacer la recherche et les filtres",
+    "filterActive": "Filtre actif : {{names}}",
+    "filterActiveHelp": "Ce filtre cache peut-être des lignes : affichez tout pour les voir.",
+    "showAll": "Tout afficher",
+    "searchText": "« {{text}} »",
+    "emptyAsk": "Les enregistrements apparaîtront ici dès qu'un responsable les crée.",
     "selectAll": "Tout sélectionner sur la page",
     "selectRow": "Sélectionner la ligne",
     "selected": "{{count}} sélectionné(s)",
@@ -117,7 +122,10 @@
     "more": "Plus",
     "removeTag": "Retirer {{tag}}",
     "addTag": "Ajouter",
-    "invalidDate": "Date invalide (jj/mm/aaaa)"
+    "invalidDate": "Date invalide (jj/mm/aaaa)",
+    "datePlaceholder": "jj/mm/aaaa",
+    "chooseFile": "Choisir un fichier",
+    "noFile": "Aucun fichier choisi"
   },
   "leave": {
     "title": "Modifications non enregistrées",

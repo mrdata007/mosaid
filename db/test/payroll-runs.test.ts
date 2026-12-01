@@ -117,6 +117,8 @@ beforeAll(async () => {
   off = await seedCompany(t, 'Paie runs éteinte');
   await q(as(a, 'owner'), 'SELECT app.set_payroll_enabled(true)');
   await q(as(b, 'owner'), 'SELECT app.set_payroll_enabled(true)');
+  // 0972: a Marches company has payroll from its plan; its owner switches it off (was: off until switched on).
+  await q(as(off, 'owner'), 'SELECT app.set_payroll_enabled(false)');
   const [device] = await admin<{ id: string }>(
     `INSERT INTO enrolled_devices (company_id, label, user_id, enrolled_by, kind)
      VALUES ($1, 'Connecteur de test', $2, $2, 'connector') RETURNING id::text AS id`, [a.companyId, a.userIds.owner]);

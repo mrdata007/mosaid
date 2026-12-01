@@ -1,6 +1,8 @@
 /* Finance agent V1 screens (phone-first 375px, desktop 2-column, full Arabic RTL via logical properties). */
 
 .mo-fin-page {
+  box-sizing: border-box;
+  inline-size: 100%; /* G2: the page takes the screen's width (it shrank to its content, centred) */
   padding: 16px;
   max-width: 1120px;
   margin-inline: auto;
@@ -151,19 +153,7 @@
   gap: 10px;
 }
 
-.mo-fin-filters {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-  margin-bottom: 14px;
-}
-
-.mo-fin-filters label {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  font-size: 0.85rem;
-}
+/* the filters: the shared bar (views/form/formbar.css, G2) */
 
 .mo-fin-alert-list {
   list-style: none;

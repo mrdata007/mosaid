@@ -47,11 +47,12 @@ export function dateText(iso: string | null): string {
 
 /**
  * What a person typed in a date field -> ISO "yyyy-mm-dd". Accepts dd/mm/yyyy, d/m/yy, d-m-yyyy, d.m.yyyy,
- * ddmmyyyy and ddmmyy (two-digit years are 20yy). '' -> null (empty). A day that does not exist
+ * ddmmyyyy and ddmmyy (two-digit years are 20yy), in Western or Arabic-Indic digits. '' -> null (empty). A day that does not exist
  * (31/02/2026) or anything else -> 'invalid'.
  */
 export function parseDateText(text: string): string | null | 'invalid' {
-  const s = text.trim();
+  // Arabic-Indic (٠-٩) and Persian (۰-۹) digits read as 0-9: an Arabic keyboard may type them (G2)
+  const s = text.trim().replace(/[٠-٩۰-۹]/g, (c) => String(c.charCodeAt(0) & 0xf));
   if (s === '') return null;
   let m = /^(\d{1,2})[/.-](\d{1,2})[/.-](\d{2}|\d{4})$/.exec(s);
   if (!m) m = /^(\d{2})(\d{2})(\d{4}|\d{2})$/.exec(s);

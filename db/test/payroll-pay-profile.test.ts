@@ -73,6 +73,8 @@ beforeAll(async () => {
   connector = device!.id;
   await q(as(a, 'owner'), 'SELECT app.set_payroll_enabled(true)');
   await q(as(b, 'owner'), 'SELECT app.set_payroll_enabled(true)');
+  // 0972: a Marches company has payroll from its plan; its owner switches it off (was: off until switched on).
+  await q(as(off, 'owner'), 'SELECT app.set_payroll_enabled(false)');
 }, 240_000);
 
 afterAll(async () => { await t?.db.close(); });
@@ -200,7 +202,9 @@ describe('rights, switch and AI wall', () => {
     };
     expect(await count([])).toBeGreaterThan(20);
     expect(await count(["SELECT set_config('app.ai_channel', '1', true)"])).toBe(0);
-    expect(await count(["UPDATE companies SET payroll_enabled = false WHERE id = current_setting('app.company_id')::uuid"])).toBe(0);
+    // 0972: the switch off is the owner's opt-out (the retired payroll_enabled is no longer read), or a plan without payroll.
+    expect(await count(["UPDATE companies SET payroll_opt_out = true WHERE id = current_setting('app.company_id')::uuid"])).toBe(0);
+    expect(await count(["UPDATE companies SET plan_tier = 'atelier' WHERE id = current_setting('app.company_id')::uuid"])).toBe(0);
   });
 });
 
@@ -342,7 +346,8 @@ async function refusesUnderAi(call: string): Promise<string> {
 it('finds the payroll tables in the catalog: each one carries a payroll-right policy with the AI-channel term', async () => {
   const tables = await t.asAdmin((x) => payTables(x));
   // C4 / C6 tables are found by the scan itself (name or policy), never by a list.
-  expect(tables.map((r) => r.name)).toEqual(expect.arrayContaining([...PAY_TABLES, 'pay_runs', 'pay_run_employees', 'payslips', 'payslip_lines']));
+  expect(tables.map((r) => r.name)).toEqual(expect.arrayContaining([...PAY_TABLES, 'pay_runs', 'pay_run_employees', 'payslips', 'payslip_lines',
+    'payslip_mentions']));
   expect(tables.filter((r) => !r.payroll_policy || !r.ai_term).map((r) => r.name)).toEqual([]);
 });
 
@@ -355,6 +360,8 @@ it('every app / public function or procedure that names a payroll table refuses 
     // C6 (0960-0961): post, reverse, the payslip list and the run's ledger lines name the payslip tables.
     'app.payroll_run_post_once(uuid,uuid)', 'app.payroll_run_reverse_once(uuid,uuid,text)', 'app.payroll_payslips_list(uuid)',
     'app._payroll_run_ledger_lines(uuid)',
+    // C7 (0976): the payslip to print names payslips, payslip_lines and payslip_mentions.
+    'app.payroll_payslip_print(uuid,date,text)',
   ]));
   const leaks: string[] = [];
   for (const f of fns) {

@@ -150,13 +150,16 @@ export function SettingsPage({ def }: { def: SettingsDef }) {
                     (writable ? (
                       <input
                         className="o-field__input o-settings__input"
+                        dir="ltr"
                         aria-label={label(b.labelKey)}
                         value={draftText[b.input] ?? values.strings?.[b.input] ?? ''}
                         disabled={busy}
                         onChange={(e) => setDraftText({ ...draftText, [b.input!]: e.target.value })}
                       />
                     ) : (
-                      <div className="o-settings__desc o-settings__value">{values.strings?.[b.input] ?? ''}</div>
+                      <div className="o-settings__desc o-settings__value">
+                        <bdi dir="ltr">{values.strings?.[b.input] ?? ''}</bdi>
+                      </div>
                     ))}
                   {b.readOnly && <div className="o-settings__desc o-settings__note">{t('settings.readOnly')}</div>}
                   {!b.readOnly && ownerLocked(b) && <div className="o-settings__desc o-settings__note">{t('settings.ownerOnly')}</div>}

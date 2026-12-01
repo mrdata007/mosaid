@@ -54,6 +54,9 @@ describe('dates (dd/mm/yyyy shown, ISO kept)', () => {
     ['16122026', '2026-12-16'],
     ['161226', '2026-12-16'],
     ['29/02/2028', '2028-02-29'],
+    // G2: an Arabic keyboard's digits (Arabic-Indic and Persian) read as 0-9
+    ['١٦/١٢/٢٠٢٦', '2026-12-16'],
+    ['۱۶/۱۲/۲۰۲۶', '2026-12-16'],
     ['', null],
     ['  ', null],
   ])('%j -> %j', (text, iso) => {

@@ -27,6 +27,7 @@ import { useOpenable } from '../links';
 import type { LabelKey } from '../registry';
 import { todayIso } from './money';
 import '../../views/form/form.css';
+import '../../views/form/formbar.css';
 import '../../views/list/list.css';
 import './portfolio.css';
 
@@ -556,7 +557,7 @@ function YearInput({ id, year, onChange }: { id: string; year: number; onChange:
     <>
       <input
         id={id}
-        className="o-field__input o-pf-days"
+        className="o-field__input"
         type="text"
         inputMode="numeric"
         autoComplete="off"
@@ -618,11 +619,8 @@ export function RapportTaxes() {
             {label(k('vat.ttcNote'))}
           </p>
         )}
-        <div className="o-pf-bar">
-          <button type="button" className="o-btn o-btn--secondary" disabled={!canShift(period, -1)} onClick={() => setPeriod((p) => shiftMonth(p, -1))}>
-            {label(k('vat.previous'))}
-          </button>
-          <div className="o-field">
+        <div className="o-formbar">
+          <div className="o-field" data-size="list">
             <label className="o-field__label" htmlFor={`${ids}-m`}>
               {label(k('vat.month'))}
             </label>
@@ -636,7 +634,7 @@ export function RapportTaxes() {
               </select>
             </div>
           </div>
-          <div className="o-field">
+          <div className="o-field" data-size="short">
             <label className="o-field__label" htmlFor={`${ids}-y`}>
               {label(k('vat.year'))}
             </label>
@@ -644,10 +642,18 @@ export function RapportTaxes() {
               <YearInput key={period.year} id={`${ids}-y`} year={period.year} onChange={(y) => setPeriod((p) => ({ ...p, year: y }))} />
             </div>
           </div>
-          <button type="button" className="o-btn o-btn--secondary" disabled={!canShift(period, 1)} onClick={() => setPeriod((p) => shiftMonth(p, 1))}>
-            {label(k('vat.next'))}
-          </button>
-          <ReportButtons report="tax_report" params={period} />
+          {/* G2: the month and the year first, then the steps and the files (on a phone: one row each) */}
+          <div className="o-formbar__actions">
+            <button type="button" className="o-btn o-btn--secondary" disabled={!canShift(period, -1)} onClick={() => setPeriod((p) => shiftMonth(p, -1))}>
+              {label(k('vat.previous'))}
+            </button>
+            <button type="button" className="o-btn o-btn--secondary" disabled={!canShift(period, 1)} onClick={() => setPeriod((p) => shiftMonth(p, 1))}>
+              {label(k('vat.next'))}
+            </button>
+          </div>
+          <div className="o-formbar__actions">
+            <ReportButtons report="tax_report" params={period} />
+          </div>
         </div>
         <Refreshing on={q.isFetching && !q.isPending} />
         <div className="o-rp-body" aria-busy={q.isFetching || undefined}>

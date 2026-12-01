@@ -5,6 +5,7 @@ import {
   billsRequestCheck,
   FINANCE_ALERT_RULES,
   FINANCE_ALERT_STATUSES,
+  financeAgentStatus,
   financeAlertsDecide,
   financeAlertsGet,
   financeAlertsList,
@@ -21,6 +22,8 @@ import { refreshAfterWrite, useApiClient, useOp } from '../../../api/query';
 import { Money } from '../../../i18n/Money';
 import { formatDateValue } from '../../../views/list/widgets';
 import { Empty, Loading } from '../../../views/states/states';
+import '../../../views/form/form.css';
+import '../../../views/form/formbar.css';
 import './finance.css';
 
 function linkUrl(type: string, id: string, parentId: string | null): string | null {
@@ -76,6 +79,9 @@ export function FinanceAlertsPage() {
   const [feedback, setFeedback] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
+  // G3: while the agent is off its actions (decide, mute) are refused by the server: they are not drawn
+  const agent = useOp(financeAgentStatus, {}, { retry: false });
+  const agentOff = agent.data !== undefined && !agent.data.enabled;
   const list = useOp(financeAlertsList, {
     rule: ruleFilter || null,
     status: statusFilter || null,
@@ -169,10 +175,12 @@ export function FinanceAlertsPage() {
         <h1>{t('financeAgent.alertsTitle')}</h1>
       </header>
 
-      <div className="mo-fin-filters">
-        <label>
-          <span>{t('financeAgent.filterRule')}</span>
-          <select value={ruleFilter} onChange={(e) => setRuleFilter(e.target.value as FinanceAlertRule | '')}>
+      <div className="mo-fin-filters o-formbar">
+        <div className="o-field" data-size="list">
+          <label className="o-field__label" htmlFor="fin-filter-rule">
+            {t('financeAgent.filterRule')}
+          </label>
+          <select id="fin-filter-rule" className="o-field__input" value={ruleFilter} onChange={(e) => setRuleFilter(e.target.value as FinanceAlertRule | '')}>
             <option value="">{t('financeAgent.allRules')}</option>
             {FINANCE_ALERT_RULES.map((r) => (
               <option key={r} value={r}>
@@ -180,11 +188,13 @@ export function FinanceAlertsPage() {
               </option>
             ))}
           </select>
-        </label>
+        </div>
 
-        <label>
-          <span>{t('financeAgent.filterStatus')}</span>
-          <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value as FinanceAlertStatus | '')}>
+        <div className="o-field" data-size="list">
+          <label className="o-field__label" htmlFor="fin-filter-status">
+            {t('financeAgent.filterStatus')}
+          </label>
+          <select id="fin-filter-status" className="o-field__input" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value as FinanceAlertStatus | '')}>
             <option value="">{t('financeAgent.allStatuses')}</option>
             {FINANCE_ALERT_STATUSES.map((st) => (
               <option key={st} value={st}>
@@ -192,7 +202,7 @@ export function FinanceAlertsPage() {
               </option>
             ))}
           </select>
-        </label>
+        </div>
       </div>
 
       {overflow.length > 0 && (
@@ -291,16 +301,23 @@ export function FinanceAlertsPage() {
                 </p>
               )}
 
+              {agentOff ? (
+                <p className="mo-fin-asof" role="status" data-agent-off="">
+                  {t('financeAgent.alertsAgentOff')}
+                </p>
+              ) : (
               <div className="mo-fin-field">
                 <label htmlFor="fin-alert-reason">{t('financeAgent.reasonLabel')}</label>
                 <textarea
                   id="fin-alert-reason"
+                  className="o-field__input o-field__textarea"
                   rows={2}
                   value={reason}
                   placeholder={t('financeAgent.reasonPlaceholder')}
                   onChange={(e) => setReason(e.target.value)}
                 />
               </div>
+              )}
 
               {feedback && (
                 <p className="mo-fin-asof" role="alert">
@@ -308,6 +325,7 @@ export function FinanceAlertsPage() {
                 </p>
               )}
 
+              {!agentOff && (
               <div className="mo-fin-btn-group">
                 {alert.status === 'nouveau' && alert.canDecide && (
                   <button type="button" className="o-btn o-btn--secondary" disabled={busy} onClick={() => void decide('vu')}>
@@ -335,9 +353,10 @@ export function FinanceAlertsPage() {
                   </>
                 )}
               </div>
+              )}
 
               <div className="mo-fin-btn-group">
-                {(alert.canMute ?? alert.canDecide) && alert.supplierId && (
+                {!agentOff && (alert.canMute ?? alert.canDecide) && alert.supplierId && (
                   <button
                     type="button"
                     className="o-btn o-btn--secondary"
@@ -347,7 +366,7 @@ export function FinanceAlertsPage() {
                     {t('financeAgent.actions.muteSupplier')}
                   </button>
                 )}
-                {(alert.canMute ?? alert.canDecide) && alert.itemId && (
+                {!agentOff && (alert.canMute ?? alert.canDecide) && alert.itemId && (
                   <button
                     type="button"
                     className="o-btn o-btn--secondary"
