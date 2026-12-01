@@ -1,0 +1,255 @@
+/* G9 Échéances month calendar: logical properties only (the grid mirrors in RTL with the page's direction);
+   colours from marches.css (--o-mp-*) and brand-map. Under 48em the page draws the agenda instead (no grid). */
+.o-mp-cal {
+  display: grid;
+  inline-size: 100%;
+  max-inline-size: 1200px;
+  border-block-start: 1px solid var(--o-color-border);
+  border-inline-start: 1px solid var(--o-color-border);
+  background: var(--o-color-surface);
+}
+
+.o-mp-cal__row {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+}
+
+.o-mp-cal__wd {
+  padding: 6px 4px;
+  border-block-end: 1px solid var(--o-color-border);
+  border-inline-end: 1px solid var(--o-color-border);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--o-color-muted);
+  text-align: center;
+  text-transform: uppercase;
+}
+
+.o-mp-cal__cell {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-inline-size: 0;
+  min-block-size: 112px;
+  padding: 4px;
+  border-block-end: 1px solid var(--o-color-border);
+  border-inline-end: 1px solid var(--o-color-border);
+  cursor: default;
+}
+
+.o-mp-cal__cell[data-out] {
+  background: var(--o-mp-grey-bg);
+}
+
+.o-mp-cal__cell[data-out] .o-mp-cal__no {
+  color: var(--o-color-muted);
+  font-weight: 400;
+}
+
+/* the keyboard's day: a ring inside the cell (neighbours never cover it) */
+.o-mp-cal__cell:focus-visible {
+  outline: 2px solid var(--o-color-primary);
+  outline-offset: -2px;
+  box-shadow: none;
+}
+
+.o-mp-cal__no {
+  display: inline-grid;
+  place-items: center;
+  align-self: flex-start;
+  min-inline-size: 24px;
+  block-size: 24px;
+  padding-inline: 4px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--o-color-text-strong);
+}
+
+.o-mp-cal__cell[data-today] .o-mp-cal__no {
+  background: var(--o-color-primary);
+  color: var(--o-color-surface);
+}
+
+.o-mp-cal__events {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.o-mp-cal__ev {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 2px 4px;
+  border-inline-start: 3px solid var(--o-mp-grey-line);
+  border-radius: 2px;
+  background: var(--o-mp-grey-bg);
+  color: var(--o-color-text);
+  text-decoration: none;
+}
+
+.o-mp-cal__ev:hover .o-mp-cal__ref {
+  text-decoration: underline;
+}
+
+.o-mp-cal__ev[data-tone="red"] {
+  border-inline-start-color: var(--o-mp-red-line);
+}
+
+.o-mp-cal__ev[data-tone="orange"] {
+  border-inline-start-color: var(--o-mp-orange-line);
+}
+
+.o-mp-cal__ev[data-tone="green"] {
+  border-inline-start-color: var(--o-mp-green-line);
+}
+
+.o-mp-cal__ev[data-tone="neutral"] {
+  border-inline-start-color: var(--o-color-border);
+}
+
+.o-mp-cal__ref {
+  overflow: hidden;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--o-color-link);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.o-mp-cal__meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 4px;
+  min-inline-size: 0;
+}
+
+.o-mp-cal__kind {
+  overflow: hidden;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--o-color-text);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.o-mp-cal__kind[data-kind="submission_deadline"] {
+  color: var(--o-mp-red);
+}
+
+.o-mp-cal .o-mp-cal__urgency {
+  padding: 0 6px;
+  font-size: 11px;
+}
+
+.o-mp-cal__more {
+  align-self: flex-start;
+  padding: 0 6px;
+  border: 1px solid var(--o-color-border);
+  border-radius: 999px;
+  background: var(--o-color-surface);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--o-color-link);
+  cursor: pointer;
+}
+
+.o-mp-cal__empty {
+  margin: 0 0 8px;
+}
+
+.o-mp-cal__hidden {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* the day's list (dialog) and the phone agenda */
+.o-mp-cal-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.o-mp-cal-item {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 0;
+}
+
+.o-mp-cal-item + .o-mp-cal-item {
+  border-block-start: 1px solid var(--o-color-border);
+}
+
+.o-mp-cal-item__top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+}
+
+.o-mp-cal-item__kind {
+  font-weight: 600;
+}
+
+.o-mp-cal-item[data-kind="submission_deadline"] .o-mp-cal-item__kind {
+  color: var(--o-mp-red);
+}
+
+.o-mp-cal-item__time {
+  font-size: 13px;
+  color: var(--o-color-muted);
+}
+
+.o-mp-cal-item__sub {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 12px;
+}
+
+.o-mp-agenda {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.o-mp-agenda__day {
+  padding: 4px 12px;
+  border: 1px solid var(--o-color-border);
+  border-radius: 4px;
+  background: var(--o-color-surface);
+}
+
+.o-mp-agenda__day[data-today] {
+  border-inline-start: 4px solid var(--o-color-primary);
+}
+
+.o-mp-agenda__title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 4px 0;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--o-color-text-strong);
+}
+
+.o-mp-agenda__today {
+  padding: 0 8px;
+  border-radius: 999px;
+  background: var(--o-color-primary);
+  font-size: 12px;
+  color: var(--o-color-surface);
+}
