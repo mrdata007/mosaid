@@ -22,7 +22,6 @@ import { ck, formatBp, modeKey, type SiteMode } from './logic';
 import { LotsPanel, RequestsPanel, TeamPanel } from './panels';
 import { StorePanel } from './store';
 import { Refusal, Row } from './ui';
-import { listEmpty } from '../../views/states/FilterEmpty';
 import { importActions } from '../../views/import/ImportGear';
 
 export type Chantier = NonNullable<OpOutput<typeof chantiersGet>>;
@@ -86,7 +85,6 @@ export const CHANTIERS_LIST = defineList({
   createStub: false,
   newPath: '/a/chantiers/chantiers?new=1',
   createNeeds: ['sites.manage'],
-  empty: listEmpty(['sites.manage']),
   banner: NewChantierHost,
 });
 

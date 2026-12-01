@@ -4,7 +4,6 @@ import { quotesList } from '@erp/contract';
 import type { LabelKey } from '../registry';
 import type { Status } from '../../mosaid/Shape';
 import { listNumber } from './display-number';
-import { listEmpty } from '../../views/states/FilterEmpty';
 import { defineList, type BadgeTone } from '../../views/list/types';
 
 // tone = the reference pill (ventes.md V-01: Devis info, Bon de commande success, Annulé neutral; Devis envoyé
@@ -78,5 +77,4 @@ export const DEVIS_LIST = defineList({
   ],
   createStub: false,
   createNeeds: ['sales.manage'],
-  empty: listEmpty(['sales.manage']),
 });
