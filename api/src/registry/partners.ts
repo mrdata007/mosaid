@@ -180,7 +180,8 @@ export const PARTNERS_ENTRIES = [
                    'lines', coalesce((SELECT json_agg(json_build_object(
                                         'description', l ->> 'description', 'qty', l ->> 'qty',
                                         'unitPriceCentimes', (l ->> 'unit_price_centimes')::bigint, 'vatCentimes', (l ->> 'vat_centimes')::bigint,
-                                        'vatRateBp', (l ->> 'vat_rate_bp')::int, 'lineTotalCentimes', (l ->> 'line_total_centimes')::bigint)
+                                        'vatRateBp', (l ->> 'vat_rate_bp')::int, 'lineTotalCentimes', (l ->> 'line_total_centimes')::bigint,
+                                        'htCentimes', (l ->> 'line_total_centimes')::bigint - (l ->> 'vat_centimes')::bigint)
                                       ORDER BY n)
                                         FROM jsonb_array_elements(c.snapshot -> 'lines') WITH ORDINALITY AS e (l, n)), '[]'::json))::jsonb
                    || CASE WHEN c.snapshot ->> 'kind' = 'credit_note' AND c.snapshot ->> 'credit_note_reason' IS NOT NULL
@@ -242,8 +243,16 @@ export const PARTNERS_ENTRIES = [
     map: (rows) => ({ checkId: str(col(rows, 'check_id')) }),
   }),
   // 0076 app.text_check_get (text.check): the check, and for a bill the bill as it is now.
+  // FW2 (MOS-UX-012): each bill line also carries its HT (its TTC total minus its VAT, both as stored), computed here so
+  // the Checker's screen never does money arithmetic. Any other subject (no bill lines) is returned as it is.
   registerOp(checksGet, {
-    sql: `SELECT app.text_check_get($1) AS c`,
+    sql: `SELECT CASE WHEN jsonb_typeof(x.c -> 'bill' -> 'lines') = 'array'
+                      THEN jsonb_set(x.c, '{bill,lines}', (
+                             SELECT coalesce(jsonb_agg(l || jsonb_build_object('htCentimes',
+                                      (l ->> 'lineTotalCentimes')::bigint - (l ->> 'vatCentimes')::bigint) ORDER BY n), '[]'::jsonb)
+                               FROM jsonb_array_elements(x.c -> 'bill' -> 'lines') WITH ORDINALITY AS e (l, n)))
+                      ELSE x.c END AS c
+            FROM (SELECT app.text_check_get($1) AS c) x`,
     params: (i) => [i.checkId],
     guard: { permission: 'text.check' },
     map: (rows) => col(rows, 'c') as never,

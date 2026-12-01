@@ -202,6 +202,8 @@ export const checksWaiting = defineOp({
               vatCentimes: z.number().int().nullable(),
               vatRateBp: z.number().int().nullable(),
               lineTotalCentimes: z.number().int().nullable(),
+              /** FW2: the line's HT = its TTC total minus its VAT, computed by the server (null when either is missing). */
+              htCentimes: z.number().int().nullable().optional(),
             }),
           ),
         })
@@ -301,6 +303,8 @@ export const checksGet = defineOp({
               vatCentimes: z.number().int().nullable(),
               vatRateBp: z.number().int().nullable(),
               lineTotalCentimes: z.number().int().nullable(),
+              /** FW2: the line's HT = its TTC total minus its VAT, computed by the server (null when either is missing). */
+              htCentimes: z.number().int().nullable().optional(),
             }),
           ),
         })

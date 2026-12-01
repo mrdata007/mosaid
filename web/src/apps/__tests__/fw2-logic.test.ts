@@ -38,11 +38,11 @@ describe('MOS-UX-007 / 016: duplicate supplier numbers (the server rule: supplie
   });
 });
 
-describe('MOS-UX-012: HT of a line, shown only', () => {
-  it('a sales line sends its HT; a bill line is TTC minus its VAT; unknown stays empty', () => {
-    expect(lineHt({ description: null, qty: '1', unitPriceCentimes: 120_000, vatCentimes: 20_000, vatRateBp: 2000, lineTotalCentimes: 120_000 })).toBe(100_000);
-    expect(lineHt({ description: null, qty: '1', unitPriceCentimes: 100_000, vatCentimes: 20_000, vatRateBp: 2000, lineTotalCentimes: 120_000, htCentimes: 100_000 })).toBe(100_000);
-    expect(lineHt({ description: null, qty: '1', unitPriceCentimes: null, vatCentimes: null, vatRateBp: null, lineTotalCentimes: 120_000 })).toBeNull();
+describe('MOS-UX-012: HT of a line, shown only, as the server sends it', () => {
+  it('the server htCentimes, never TTC minus VAT computed here; absent = empty', () => {
+    expect(lineHt({ description: null, qty: '1', unitPriceCentimes: 120_000, vatCentimes: 20_000, vatRateBp: 2000, lineTotalCentimes: 120_000, htCentimes: 100_000 })).toBe(100_000);
+    expect(lineHt({ description: null, qty: '1', unitPriceCentimes: 120_000, vatCentimes: 20_000, vatRateBp: 2000, lineTotalCentimes: 120_000 })).toBeNull();
+    expect(lineHt({ description: null, qty: '1', unitPriceCentimes: null, vatCentimes: null, vatRateBp: null, lineTotalCentimes: 120_000, htCentimes: null })).toBeNull();
   });
 });
 

@@ -65,7 +65,7 @@ const line = (position: number, description: string, qty: string, unit: number, 
   const ht = Math.round(Number(qty) * unit);
   const vat = Math.round((ht * rateBp) / 10_000);
   // FW2 (MOS-UX-012): as checks.get sends it (0935), the unit price of a bill line is its TTC total over its quantity
-  return { position, description, qty, unitPriceCentimes: Math.round((ht + vat) / Number(qty)), vatCentimes: vat, vatRateBp: rateBp, lineTotalCentimes: ht + vat };
+  return { position, description, qty, unitPriceCentimes: Math.round((ht + vat) / Number(qty)), vatCentimes: vat, vatRateBp: rateBp, lineTotalCentimes: ht + vat, htCentimes: ht };
 };
 
 interface BillSpec {

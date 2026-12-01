@@ -583,7 +583,8 @@ export function comptaServer(opts: ComptaOptions = {}) {
         );
       if (q.filters.includes('without_file')) rows = rows.filter((r) => r.withoutFile);
       if (q.search?.field === 'supplier') rows = rows.filter((r) => (r.supplierName ?? '').toLowerCase().includes(q.search!.text.toLowerCase()));
-      if (q.search?.field === 'reference') rows = rows.filter((r) => r.supplierRef === q.search!.text);
+      // FW2: as the server (duplicate_document's comparison): case and outer spaces ignored
+      if (q.search?.field === 'reference') rows = rows.filter((r) => (r.supplierRef ?? '').trim().toLowerCase() === q.search!.text.trim().toLowerCase());
       rows.sort((a, b) => ((a.invoiceDate ?? '') < (b.invoiceDate ?? '') ? 1 : (a.invoiceDate ?? '') > (b.invoiceDate ?? '') ? -1 : b.id.localeCompare(a.id)));
       return page(rows.map(billRow), q);
     }),

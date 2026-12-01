@@ -96,7 +96,8 @@ export const BillRow = z.strictObject({
  * purchases.view. Vendor bills (Fournisseurs › Factures, C-20). Filters: status values OR-ed, AND
  * 'invoices' / 'credit_notes' OR-ed, AND payment filters OR-ed ('unpaid', 'paid', 'overdue': as
  * invoices.list, nothing without supplier_payments.view), AND 'without_file' (sans pièce). Search:
- * supplier (contains) or the supplier's reference (exact). Totals: HT (total - VAT) and TTC (total).
+ * supplier (contains) or the supplier's reference (exact, case and outer spaces ignored: the duplicate_document
+ * comparison, FW2). Totals: HT (total - VAT) and TTC (total).
  */
 export const BillsQuery = listQuery({
   filters: ['proposed', 'needs_check', 'confirmed', 'rejected', 'cancelled', 'invoices', 'credit_notes', 'unpaid', 'paid', 'overdue', 'without_file'],

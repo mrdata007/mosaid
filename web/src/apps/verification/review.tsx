@@ -146,14 +146,13 @@ function Compared({ label, now, asked, render }: { label: string; now: string | 
 const money = (v: string | number) => <Money centimes={Number(v)} />;
 const date = (v: string | number) => <span dir="ltr">{formatDateValue(String(v))}</span>;
 
-type ShownLine = AskedBill['lines'][number] & { htCentimes?: number | null };
+type ShownLine = AskedBill['lines'][number];
 
 /**
- * FW2 (MOS-UX-012): the line's HT total as the document has it. A sales invoice line sends it; a supplier bill line
- * sends its TTC total and its VAT (as typed from the bill), so HT = TTC - VAT there. Shown only, never sent.
+ * FW2 (MOS-UX-012): the line's HT as the server sends it (invoices.get htCentimes; checks.get / checks.waiting compute
+ * a bill line's HT in SQL). Never computed here (no money arithmetic on the web): absent = an empty cell.
  */
-export const lineHt = (l: ShownLine): number | null =>
-  l.htCentimes !== undefined && l.htCentimes !== null ? l.htCentimes : l.lineTotalCentimes !== null && l.vatCentimes !== null ? l.lineTotalCentimes - l.vatCentimes : null;
+export const lineHt = (l: ShownLine): number | null => l.htCentimes ?? null;
 
 /**
  * The lines of a bill or an invoice. FW2 (MOS-UX-012): every money column says HT or TTC. `priceBasis` = what the

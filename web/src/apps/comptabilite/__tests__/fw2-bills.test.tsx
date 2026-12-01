@@ -79,6 +79,15 @@ describe('FW2 MOS-UX-007: a duplicate supplier number', () => {
     expect(calls('bills.update')).toHaveLength(0);
   });
 
+  it('the number typed in another case and with spaces is the same number (as the server compares it)', async () => {
+    const { user } = renderAt(`${BILLS}/${DUPLICATE_BILLS.draft}`);
+    const ref = await screen.findByRole('textbox', { name: 'Référence de la facture' });
+    const field = ref.closest('.o-field') as HTMLElement;
+    await user.clear(ref);
+    await user.type(ref, '  f-227 ');
+    expect(await within(field).findByText(/Numéro déjà utilisé pour ce fournisseur : facture 2026\/0002/, {}, { timeout: 3000 })).toBeInTheDocument();
+  });
+
   it('Confirmer refused 409 duplicate_document: its own dialog names the posted bill, offers to open it or cancel this draft', async () => {
     const { user, calls } = renderAt(`${BILLS}/${DUPLICATE_BILLS.draft}`);
     await user.click(await screen.findByRole('button', { name: 'Confirmer' }));
