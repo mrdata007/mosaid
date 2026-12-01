@@ -173,6 +173,16 @@ html[data-customer] [data-record-controls] .o-list__select {
   min-inline-size: 44px;
   min-block-size: 44px;
 }
+/* G1: the optional-columns column is as wide as its 44 px button (with the cell's padding), so the button never
+   pushes the list 17 px past the page edge (the page scrolled sideways at 894 px) */
+html[data-customer] [data-record-controls] .o-list__col-opt {
+  inline-size: calc(44px + 2 * var(--o-list-cell-pad-inline));
+}
+@media (width < 48em) {
+  html[data-customer] .o-list__col-opt {
+    inline-size: calc(44px + 2 * var(--o-list-cell-pad-inline));
+  }
+}
 
 /* On a phone each sales record keeps its customer, total and full status together.
    Sorting, selection and every chosen extra column remain available. */

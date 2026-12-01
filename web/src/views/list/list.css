@@ -475,6 +475,47 @@
   color: var(--o-color-text-strong);
 }
 
+/* G1 (UI review 2026-11-30): a header wraps on two lines rather than being cut */
+.o-list thead th:has(> .o-list__label, > .o-list__sort) {
+  white-space: normal;
+}
+
+.o-list__label {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: normal;
+}
+
+/* G1, lead decision "money is never truncated": an amount, a quantity, a date or a phone is drawn whole; the
+   column is fitted to it (fit.ts), so it never needs an ellipsis */
+.o-list .o-list__cell[data-whole] {
+  overflow: visible;
+  text-overflow: clip;
+}
+
+/* G1: names, words and status labels wrap, two lines at most (the whole text is the cell's title) */
+.o-list .o-list__cell[data-wrap] {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.o-list__cell[data-wrap] > :is(span, a):first-child:not(.o-badge, .o-cell__avatar, .o-list__expand-wrap),
+.o-list__cell[data-wrap] .o-list__expand-cell {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  white-space: normal;
+}
+
+.o-list__cell[data-wrap] .o-badge {
+  white-space: normal;
+  text-align: start;
+  overflow-wrap: normal;
+}
+
 .o-list__row {
   block-size: var(--o-list-row-h);
   cursor: pointer;

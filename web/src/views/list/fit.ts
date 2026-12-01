@@ -1,0 +1,196 @@
+// G1 (UI review 2026-11-30; lead decision "money is never truncated, columns hide before money does"): which columns
+// of a list fit the width the table really has, and how wide each one is drawn. Pure: ListTable measures the room and
+// the texts, this decides. A column's priority says what goes first when the room is short (the highest number);
+// money, the status and the record's own name stay longest, the first column never goes. Amounts, quantities and
+// dates are never cut: their column is at least as wide as the longest value. Names and status labels wrap on two
+// lines instead of an ellipsis, so they may be narrower than their reference width.
+import type { ColumnDef } from './types';
+
+/** Average glyph width of the list font in em (IBM Plex: measured 0.51 em on figures and names; G5 uses 0.56). */
+export const CHAR_EM = 0.56;
+/** A strong (bold) text is about this much wider. */
+const STRONG = 1.08;
+/** The column gives way no further than this (px at 14 px), even when the text is short. */
+const MIN_TEXT = 64;
+const MIN_GROW = 96;
+/** A wrapping column is never drawn wider than this as its floor (a long name wraps instead). */
+const MAX_TEXT_FLOOR = 220;
+/** The badge's own inline padding (2 x 0.5 em) and the Mosaid shape beside the label. */
+const BADGE_EXTRA = 28;
+/** --o-badge-font / --o-list-font. */
+const BADGE_FONT = 12 / 14;
+/** The sort arrow beside the header of the sorted column. */
+const SORT_ARROW = 20;
+
+/** 0 = never hidden ... 5 = hidden first. */
+export type Priority = 0 | 1 | 2 | 3 | 4 | 5;
+
+/**
+ * The column's priority: its own `priority` when the screen sets one, else from what it shows. The first column is
+ * the record itself (never hidden); money is the last to go (lead decision); then the status, a quantity and the
+ * main name; then dates and other words; people and phones; small icons and `narrowHide` columns go first.
+ */
+export function columnPriority<Row>(c: ColumnDef<Row>, index: number): Priority {
+  if (index === 0) return 0;
+  if (c.priority !== undefined) return c.priority;
+  if (c.narrowHide) return 5;
+  switch (c.widget) {
+    case 'money':
+      return 1;
+    case 'badge':
+    case 'number':
+      return 2;
+    case 'text':
+      return c.grow || c.strong ? 2 : 3;
+    case 'date':
+      return 3;
+    case 'avatar':
+    case 'phone':
+      return 4;
+    case 'activity':
+    case 'star':
+    case 'handle':
+      return 5;
+  }
+}
+
+/** Widgets whose text is never wrapped nor cut (the whole value is always drawn on one line). */
+export function keepsWhole(widget: ColumnDef<unknown>['widget']): boolean {
+  return widget === 'money' || widget === 'number' || widget === 'date' || widget === 'phone';
+}
+
+/** Estimated drawn width of a text in px. */
+export function textWidth(text: string, fontPx: number, strong = false): number {
+  return Math.ceil(text.length * CHAR_EM * fontPx * (strong ? STRONG : 1));
+}
+
+/** Drawn width of a text in px (the browser's canvas when there is one, else the estimate). */
+export type Measure = (text: string, fontPx: number, strong: boolean) => number;
+export const estimate: Measure = (text, fontPx, strong) => textWidth(text, fontPx, strong);
+
+export interface ColumnSample {
+  /** The header label (wraps on two lines at most). */
+  header: string;
+  /** The list is sorted on this column: its header shows the arrow. */
+  sorted: boolean;
+  /** The texts the column shows on this page (cells, group and footer sums). */
+  texts: readonly string[];
+}
+
+export interface FitColumn {
+  id: string;
+  priority: Priority;
+  /** Narrowest width (px) at which nothing is cut. */
+  min: number;
+  /** Width wanted when there is room (px). */
+  pref: number;
+  /** The width the screen defines (its reference width); undefined = shares the rest. */
+  defined: number | undefined;
+  /** Kept whole (money, quantity, date): never drawn narrower than `min`. */
+  whole: boolean;
+}
+
+/**
+ * The floor and the wanted width of one column from its texts (px, padding included). `measured` = the widest
+ * value the browser really drew in this column (kept-whole columns), used instead of the estimate.
+ */
+export function columnNeeds<Row>(
+  c: ColumnDef<Row>,
+  sample: ColumnSample,
+  opts: { fontPx: number; pad: number; grow: boolean; measured?: number | undefined; measure?: Measure | undefined },
+): { min: number; pref: number } {
+  const { fontPx, pad } = opts;
+  const m = opts.measure ?? estimate;
+  const scale = fontPx / 14;
+  const strong = c.strong === true || c.emphasis === true;
+  const widest = (texts: readonly string[], px: number, bold: boolean) => texts.reduce((w, t) => Math.max(w, t ? m(t, px, bold) : 0), 0);
+  // a line may break at a space or after a hyphen (BCF-2026-0044), as the browser does
+  const words = (texts: readonly string[]) => texts.flatMap((t) => t.split(/\s+|(?<=-)/));
+  // the header may wrap on two lines, never inside a word
+  const head = Math.max(widest(words([sample.header]), fontPx, true), Math.ceil(m(sample.header, fontPx, true) / 2));
+  const headMin = Math.ceil(head + pad + (sample.sorted ? SORT_ARROW * scale : 0));
+  if (keepsWhole(c.widget)) {
+    const whole = opts.measured ?? Math.ceil(widest(sample.texts, fontPx, strong) + pad);
+    const min = Math.max(whole, headMin);
+    return { min, pref: Math.max(min, c.width ?? 0) };
+  }
+  if (c.widget === 'activity' || c.widget === 'star' || c.widget === 'handle') {
+    const w = Math.max(c.width ?? 0, Math.ceil(2 * fontPx) + pad);
+    return { min: w, pref: w };
+  }
+  const badge = c.widget === 'badge';
+  // a badge's label is in the smaller badge font (--o-badge-font, 12 px beside the list's 14), always strong
+  const fp = badge ? fontPx * BADGE_FONT : fontPx;
+  const bold = strong || badge;
+  const extra = badge ? BADGE_EXTRA * scale : c.widget === 'avatar' ? 2 * fontPx : 0;
+  const longest = widest(sample.texts, fp, bold);
+  // wraps on two lines: half the longest text, never less than its longest word
+  const two = Math.max(Math.ceil(longest / 2), widest(words(sample.texts), fp, bold));
+  const floor = (opts.grow ? MIN_GROW : MIN_TEXT) * scale;
+  let min = Math.min(MAX_TEXT_FLOOR * scale, Math.max(floor, two + extra + pad));
+  // a column with its own width wraps inside it rather than asking for more; its header still fits
+  if (c.width !== undefined) min = Math.min(min, c.width);
+  min = Math.max(min, headMin);
+  const whole = longest + extra + pad;
+  const pref = Math.max(min, c.width ?? Math.min(whole, 2 * MAX_TEXT_FLOOR * scale));
+  return { min: Math.ceil(min), pref: Math.ceil(pref) };
+}
+
+export interface Fit {
+  /** Ids of the columns drawn, in the given order. */
+  shown: string[];
+  /** Width of each drawn column (px); undefined = the column that takes the remaining room. */
+  widths: Record<string, number | undefined>;
+}
+
+/**
+ * Columns that fit `available` px. While the floors do not fit, the column with the highest priority number goes
+ * (the rightmost of equals); `extraHidden` more go after that (the browser found the table still too wide).
+ * Widths: when the screen's own widths leave every column its floor, they are kept (a defined width grows only to
+ * its floor; `pinned` kept-whole columns get their floor even without one) and `restId` (else the last column)
+ * takes the rest, as before G1. When they do not, each column gets a share between its floor and its wanted width.
+ * available <= 0 = unknown (not measured yet, tests): every column, as defined.
+ */
+export function fitColumns(
+  cols: readonly FitColumn[],
+  available: number,
+  opts: { restId?: string | undefined; extraHidden?: number; pinned?: ReadonlySet<string> } = {},
+): Fit {
+  const shown = [...cols];
+  const sum = (list: readonly FitColumn[], k: 'min' | 'pref') => list.reduce((s, c) => s + c[k], 0);
+  if (available > 0) {
+    let more = opts.extraHidden ?? 0;
+    for (;;) {
+      const over = sum(shown, 'min') > available;
+      if (!over && more <= 0) break;
+      let drop = -1;
+      for (let i = shown.length - 1; i >= 0; i--) {
+        const p = shown[i]!.priority;
+        if (p > 0 && (drop < 0 || p > shown[drop]!.priority)) drop = i;
+      }
+      if (drop < 0) break;
+      shown.splice(drop, 1);
+      if (!over) more--;
+    }
+  }
+  const restId = shown.some((c) => c.id === opts.restId) ? opts.restId : shown.at(-1)?.id;
+  const widths: Record<string, number | undefined> = {};
+  // as before G1: each column at the width its screen defines, the others share the rest; a defined width grows
+  // only when the value (kept whole) or the header would not fit in it; a pinned kept-whole column gets its floor
+  const pinned = (c: FitColumn) => available > 0 && c.whole && opts.pinned?.has(c.id) === true;
+  const asDefined = (c: FitColumn): number | undefined =>
+    pinned(c) ? Math.max(c.defined ?? 0, c.min) : c.id === restId || c.defined === undefined ? undefined : Math.max(c.defined, available > 0 ? c.min : 0);
+  const fixedSum = shown.reduce((s, c) => s + (asDefined(c) ?? 0), 0);
+  const free = shown.filter((c) => asDefined(c) === undefined);
+  const each = free.length ? (available - fixedSum) / free.length : 0;
+  if (available <= 0 || (fixedSum <= available && free.every((c) => c.min <= each))) {
+    for (const c of shown) widths[c.id] = asDefined(c);
+    return { shown: shown.map((c) => c.id), widths };
+  }
+  const prefSum = sum(shown, 'pref');
+  const minSum = sum(shown, 'min');
+  // 0 = every column at its floor, 1 = every column as wanted
+  const share = prefSum === minSum ? 0 : Math.min(1, Math.max(0, (available - minSum) / (prefSum - minSum)));
+  for (const c of shown) widths[c.id] = c.id === restId ? undefined : Math.floor(c.min + (c.pref - c.min) * share);
+  return { shown: shown.map((c) => c.id), widths };
+}

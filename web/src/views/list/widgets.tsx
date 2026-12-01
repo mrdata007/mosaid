@@ -4,12 +4,14 @@ import { Fragment } from 'react';
 import { Link } from 'react-router';
 import { grantedRecordPath } from '../../apps/record-links';
 import { formatPhone } from '../../i18n/format';
+import { formatMoney } from '../../i18n/format';
 import { Money } from '../../i18n/Money';
 import { LOCALE } from '../../i18n';
 import { Shape } from '../../mosaid/Shape';
 import { useLabel, usePermissions, useShellConfig } from '../../shell/context';
 import { StarIcon } from '../icons';
 import { ActivityClock } from './ActivityClock';
+import type { LabelKey } from '../../apps/registry';
 import type { CellLink, ColumnDef } from './types';
 
 const TZ = 'Africa/Casablanca';
@@ -58,6 +60,31 @@ function CellLinks({ links }: { links: readonly CellLink[] }) {
       })}
     </span>
   );
+}
+
+/** G1: the words a cell shows, as plain text (the fit of the columns measures them; the title of a wrapped cell). */
+export function cellText<Row>(col: ColumnDef<Row>, row: Row, label: (key: LabelKey) => string): string {
+  if (col.links) return col.links(row).map((l) => l.text).join(LINK_SEP);
+  const v = col.value(row);
+  switch (col.widget) {
+    case 'money':
+      return typeof v === 'number' ? formatMoney(v) : '';
+    case 'number':
+      return v === null ? '' : formatQty(v);
+    case 'date':
+      return typeof v === 'string' ? formatDateValue(v) : '';
+    case 'phone':
+      return typeof v === 'string' ? formatPhone(v) : '';
+    case 'badge': {
+      const b = col.badge?.(row);
+      return b ? (b.text ?? label(b.labelKey)) : '';
+    }
+    case 'text':
+    case 'avatar':
+      return v === null ? '' : String(v);
+    default:
+      return '';
+  }
 }
 
 export function Cell<Row>({ col, row }: { col: ColumnDef<Row>; row: Row }) {

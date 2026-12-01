@@ -1,7 +1,8 @@
 // The table (catalogue G-15): select-all, sortable headers, rows, group rows with count and server sums,
 // optional-columns menu in the last header cell. No total is computed here: group sums are the server's.
-import type { ComponentType, KeyboardEvent, ReactNode } from 'react';
+import { useLayoutEffect, useMemo, useRef, useState, type ComponentType, type KeyboardEvent, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
+import { formatMoney } from '../../i18n/format';
 import { useMediaQuery } from '../../styles/useMediaQuery';
 import { Money } from '../../i18n/Money';
 import { useLabel } from '../../shell/context';
@@ -9,8 +10,9 @@ import { Dropdown } from '../Dropdown';
 import { CaretDownIcon, ChevronIcon, SlidersIcon } from '../icons';
 import { showStubs } from '../replica';
 import type { LabelKey } from '../../apps/registry';
+import { columnNeeds, columnPriority, fitColumns, keepsWhole, type FitColumn, type Measure } from './fit';
 import type { ColumnDef, GroupSum } from './types';
-import { Cell } from './widgets';
+import { Cell, cellText } from './widgets';
 
 export interface ListGroupData {
   key: string | null;
@@ -52,6 +54,28 @@ export interface ListTableProps<Row> {
 
 const groupId = (key: string | null) => key ?? '\u0000none';
 
+/** --o-list-font and twice --o-list-cell-pad-inline (odoo-metrics.css), for the estimate before the browser measures. */
+const FONT_PX = 14;
+const PAD_PX = 10;
+
+/** Texts measured on a canvas in the list's font (px); undefined where there is no canvas (tests). */
+function canvasMeasure(family: string, strong: string): Measure | undefined {
+  const ctx = document.createElement('canvas').getContext('2d');
+  if (!ctx) return undefined;
+  const cache = new Map<string, number>();
+  return (text, px, bold) => {
+    const font = `${bold ? strong : 'normal'} ${px}px ${family}`;
+    const key = `${font}|${text}`;
+    let w = cache.get(key);
+    if (w === undefined) {
+      ctx.font = font;
+      w = Math.ceil(ctx.measureText(text).width);
+      cache.set(key, w);
+    }
+    return w;
+  };
+}
+
 export function ListTable<Row>(p: ListTableProps<Row>) {
   const { t } = useTranslation('views');
   const label = useLabel();
@@ -70,7 +94,111 @@ export function ListTable<Row>(p: ListTableProps<Row>) {
     : undefined;
   // Ali 2026-11-30: on a narrow screen the client is said once, under the number (its own column is left out),
   // and the columns marked narrowHide are left out, so the list does not scroll sideways
-  const columns = narrow ? ordered.filter((c) => c !== partner && !(c.narrowHide && c !== ordered[0])) : ordered;
+  const candidates = narrow ? ordered.filter((c) => c !== partner && !(c.narrowHide && c !== ordered[0])) : ordered;
+  // G1: the columns that fit the room the table really has (views/list/fit.ts); money, the status and the name
+  // stay longest. Not on the phone cards (one card per record) nor in the replica build (the reference's widths).
+  const fitting = !cards && !showStubs();
+  const tableRef = useRef<HTMLTableElement>(null);
+  const [room, setRoom] = useState(0);
+  // the list's own font, to measure texts as the browser draws them (known once laid out and the fonts loaded)
+  const [font, setFont] = useState<{ family: string; strong: string } | null>(null);
+  const measure = useMemo(() => (font ? canvasMeasure(font.family, font.strong) : undefined), [font]);
+  const groupsAndTotals = [...(p.groups ?? []), ...(p.totals ? [p.totals] : [])];
+  const samples = useMemo(
+    () =>
+      fitting
+        ? candidates.map((c) => {
+            const texts = p.rows.map((r) => cellText(c, r, label));
+            if (c.groupSum) for (const g of groupsAndTotals) {
+              const v = g[c.groupSum];
+              if (typeof v === 'number') texts.push(formatMoney(v));
+            }
+            return { header: label(c.labelKey), sorted: c.sort !== undefined && p.sort.field === c.sort, texts };
+          })
+        : [],
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- recomputed when the rows, columns or sums change
+    [fitting, candidates.map((c) => c.id).join(), p.rows, p.groups, p.totals, label, p.sort.field],
+  );
+  // what this page and room are: the browser's corrections below hold for one basis only
+  const basis = `${room}|${candidates.map((c) => c.id).join()}|${p.rows.map(p.rowId).join()}|${p.groups?.length ?? 0}`;
+  const [seen, setSeen] = useState<{ basis: string; measured: Record<string, number>; pinned: string[]; extra: number }>({ basis: '', measured: {}, pinned: [], extra: 0 });
+  const fixes = seen.basis === basis ? seen : { basis, measured: {}, pinned: [], extra: 0 };
+  const pad = PAD_PX;
+  const fit = fitting
+    ? fitColumns(
+        candidates.map((c, i): FitColumn => {
+          const needs = columnNeeds(c, samples[i]!, { fontPx: FONT_PX, pad, grow: c.grow === true, measured: fixes.measured[c.id], measure });
+          return { id: c.id, priority: columnPriority(c, i), min: needs.min, pref: needs.pref, defined: c.grow ? undefined : c.width, whole: keepsWhole(c.widget) };
+        }),
+        room,
+        { restId: candidates.find((c) => c.grow)?.id ?? (partner ? candidates[0]?.id : undefined), extraHidden: fixes.extra, pinned: new Set(fixes.pinned) },
+      )
+    : null;
+  const columns = fit ? candidates.filter((c) => fit.shown.includes(c.id)) : candidates;
+  const drawn = `${basis}|${fit ? fit.shown.map((id) => `${id}:${fit.widths[id] ?? ''}`).join() : ''}`;
+
+  // the room for the data columns: the table's box less the checkbox and optional-columns cells
+  useLayoutEffect(() => {
+    const table = tableRef.current;
+    const box = table?.parentElement;
+    if (!fitting || !table || !box) return;
+    const measureRoom = () => {
+      const fixed = [...table.querySelectorAll<HTMLElement>(':scope > thead > tr > :is(.o-list__check, .o-list__opt)')].reduce((s, el) => s + el.offsetWidth, 0);
+      const next = box.clientWidth > 0 ? Math.floor(box.clientWidth - fixed) : 0;
+      setRoom((r) => (Math.abs(r - next) < 1 ? r : next));
+    };
+    measureRoom();
+    const readFont = () => {
+      const head = table.querySelector<HTMLElement>(':scope > thead > tr > th');
+      if (box.clientWidth > 0 && head) setFont({ family: getComputedStyle(table).fontFamily, strong: getComputedStyle(head).fontWeight });
+    };
+    readFont();
+    let live = true;
+    void document.fonts?.ready.then(() => live && readFont());
+    if (typeof ResizeObserver === 'undefined') return () => void (live = false);
+    const ro = new ResizeObserver(measureRoom);
+    ro.observe(box);
+    return () => {
+      live = false;
+      ro.disconnect();
+    };
+  }, [fitting]);
+
+  // what the browser really drew: a kept-whole value wider than the estimate (its true width wins), a column drawn
+  // narrower than its value (given its floor), a table still wider than its box (one more column goes)
+  useLayoutEffect(() => {
+    const table = tableRef.current;
+    const box = table?.parentElement;
+    if (!fitting || !table || !box || room <= 0) return;
+    const measured = { ...fixes.measured };
+    const pinned = new Set(fixes.pinned);
+    let changed = false;
+    for (const c of columns) {
+      if (!keepsWhole(c.widget)) continue;
+      let widest = 0;
+      let drawn = Infinity;
+      for (const td of table.querySelectorAll<HTMLElement>(`:scope > :is(tbody, tfoot) > tr > td[data-col="${CSS.escape(c.id)}"]`)) {
+        const value = td.firstElementChild as HTMLElement | null;
+        if (!value) continue;
+        const cs = getComputedStyle(td);
+        widest = Math.max(widest, Math.ceil(value.getBoundingClientRect().width + parseFloat(cs.paddingInlineStart) + parseFloat(cs.paddingInlineEnd)) + 1);
+        drawn = Math.min(drawn, td.clientWidth);
+      }
+      if (widest > 0 && Math.abs((measured[c.id] ?? 0) - widest) > 1) {
+        measured[c.id] = widest;
+        changed = true;
+      }
+      if (widest > 0 && drawn + 1 < widest && !pinned.has(c.id)) {
+        pinned.add(c.id);
+        changed = true;
+      }
+    }
+    const tooWide = table.offsetWidth > box.clientWidth + 1 && columns.some((c, i) => columnPriority(c, i) > 0);
+    if (changed || tooWide || seen.basis !== basis) {
+      setSeen({ basis, measured, pinned: [...pinned], extra: fixes.extra + (tooWide && !changed ? 1 : 0) });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- runs again whenever what is drawn changes (drawn)
+  }, [drawn, seen]);
   const ids = p.rows.map(p.rowId);
   const all = ids.length > 0 && ids.every((id) => p.selected.has(id));
   const isNum = (c: ColumnDef<Row>) => c.widget === 'money' || c.widget === 'number';
@@ -81,6 +209,9 @@ export function ListTable<Row>(p: ListTableProps<Row>) {
   // the flexible column may be a stub hidden in the pilot build (e.g. V-28 Catégorie): then the last column takes the rest
   // (the client's column left out on a narrow screen: the number, with the client under it, takes the rest)
   const growId = columns.some((c) => c.grow) ? null : partner ? (columns[0]?.id ?? null) : (columns.at(-1)?.id ?? null);
+
+  // G1: names, words and status labels wrap (two lines at most) instead of an ellipsis; the whole text is the title
+  const wraps = (c: ColumnDef<Row>) => c.widget === 'text' || c.widget === 'badge' || c.widget === 'avatar' || c.links !== undefined;
 
   const rowKey = (e: KeyboardEvent, id: string, r: Row) => {
     if (e.key === 'Enter' && e.target === e.currentTarget) p.onOpen(id, r);
@@ -98,7 +229,7 @@ export function ListTable<Row>(p: ListTableProps<Row>) {
           <label className="o-list__select"><input type="checkbox" className="o-check" aria-label={t('list.selectRow')} checked={sel} onChange={() => p.onSelect(id)} /></label>
         </td>
         {columns.map((c) => (
-          <td key={c.id} className="o-list__cell" data-col={c.id} data-phone-label={cards ? label(c.labelKey) : undefined} data-num={isNum(c) || undefined} data-strong={c.strong || undefined} data-emphasis={c.emphasis || undefined} data-info={c.info?.(r) || undefined} data-danger={c.danger?.(r) || undefined}>
+          <td key={c.id} className="o-list__cell" data-col={c.id} data-phone-label={cards ? label(c.labelKey) : undefined} data-num={isNum(c) || undefined} data-whole={keepsWhole(c.widget) || undefined} data-wrap={wraps(c) || undefined} title={wraps(c) ? cellText(c, r, label) || undefined : undefined} data-strong={c.strong || undefined} data-emphasis={c.emphasis || undefined} data-info={c.info?.(r) || undefined} data-danger={c.danger?.(r) || undefined}>
             {expand && c === columns[0] ? (
               <span className="o-list__expand-wrap">
                 <button
@@ -144,11 +275,11 @@ export function ListTable<Row>(p: ListTableProps<Row>) {
   };
 
   return (
-    <table className="o-list" data-phone-cards={cards || undefined}>
+    <table ref={tableRef} className="o-list" data-phone-cards={cards || undefined}>
       <colgroup>
         <col className="o-list__col-check" />
         {columns.map((c) => {
-          const fixed = c.grow || c.id === growId ? undefined : c.width;
+          const fixed = fit ? fit.widths[c.id] : c.grow || c.id === growId ? undefined : c.width;
           const width = phone && !showStubs() ? c.phoneWidth ?? fixed : fixed;
           return <col key={c.id} style={{ width }} />;
         })}
@@ -178,11 +309,11 @@ export function ListTable<Row>(p: ListTableProps<Row>) {
               >
                 {c.sort ? (
                   <button type="button" className="o-list__sort" onClick={() => p.onSort(c.sort!)}>
-                    {label(c.labelKey)}
+                    <span className="o-list__label">{label(c.labelKey)}</span>
                     {sorted && <CaretDownIcon className={sorted === 'asc' ? 'o-list__arrow o-list__arrow--up' : 'o-list__arrow'} />}
                   </button>
                 ) : (
-                  label(c.labelKey)
+                  <span className="o-list__label">{label(c.labelKey)}</span>
                 )}
               </th>
             );
@@ -231,7 +362,7 @@ export function ListTable<Row>(p: ListTableProps<Row>) {
                     </button>
                   </th>
                   {rest.map((c) => (
-                    <td key={c.id} className="o-list__cell" data-num={isNum(c) || undefined}>
+                    <td key={c.id} className="o-list__cell" data-col={c.id} data-num={isNum(c) || undefined} data-whole={keepsWhole(c.widget) || undefined}>
                       {sum(g, c.groupSum)}
                     </td>
                   ))}
@@ -254,7 +385,7 @@ export function ListTable<Row>(p: ListTableProps<Row>) {
           <tr>
             <td colSpan={span} />
             {rest.map((c) => (
-              <td key={c.id} className="o-list__cell" data-col={c.id} data-num={isNum(c) || undefined}>
+              <td key={c.id} className="o-list__cell" data-col={c.id} data-num={isNum(c) || undefined} data-whole={keepsWhole(c.widget) || undefined}>
                 {sum(p.totals!, c.groupSum)}
               </td>
             ))}
