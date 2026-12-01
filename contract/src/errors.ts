@@ -4,6 +4,10 @@
 /** Codes made by the API itself. */
 export const API_ONLY_CODES = [
   'invalid_input',
+  'invalid_layout',
+  'words_too_long',
+  'payee_too_long',
+  'print_field_too_long',
   'unknown_op',
   'no_session',
   'pin_required',
@@ -175,6 +179,9 @@ export const DB_CODES = [
   'instrument_unavailable',
   'invalid_amount',
   'invalid_date',
+  'cheque_future_date',
+  'profile_uncalibrated',
+  'arabic_words_unconfirmed',
   // 0186: a customer on manual credit hold: confirming an order / posting a delivery note (409)
   'credit_hold',
   'invalid_event',

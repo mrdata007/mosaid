@@ -2,7 +2,8 @@
 // (M-C-83). Pure rules (op input of the filters, board columns, slip save input, refusals of "Valider", bands,
 // thresholds) and the screens over the invented portfolio server: nothing is summed in the web.
 import { bankDepositsDone, bankDepositsSave, billsLateList, companySetLateBillDays, customersStatement, instrumentsList, mePermissions } from '@erp/contract';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { instrumentBooksList, issuedSave } from '@erp/contract';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { describe, expect, it } from 'vitest';
@@ -49,6 +50,37 @@ function renderAt(path: string, opts: { permissions?: string[]; first?: FixtureE
   );
   return { router, pf, user: userEvent.setup(), calls: (name: string) => transport.calls.filter((c) => c.name === name) };
 }
+
+describe('the cheque issue date', () => {
+  it('refuses tomorrow before a save, shows both translations and attaches a server refusal to the field', async () => {
+    const book = { id: '10000000-0000-4000-8000-000000000001', bankAccountId: '10000000-0000-4000-8000-000000000002',
+      kind: 'cheque' as const, series: 'Essai', firstNumber: '0000001', lastNumber: '0000003', receivedOn: '2025-01-01', status: 'active' as const, note: null };
+    const { user, calls } = renderAt('/a/comptabilite/portefeuille', { permissions: [...ACCOUNTANT, 'cheques.prepare'], first: [
+      fixture(instrumentBooksList, [book]), { op: issuedSave, answer: () => ({ status: 400, body: { code: 'cheque_future_date' } }) },
+    ] });
+    await user.click(await screen.findByRole('button', { name: 'Nouveau' }));
+    const form = within(await screen.findByRole('dialog', {name: 'Préparer un chèque'}));
+    await form.findByRole('option', {name: /0000001/});
+    fireEvent.change(form.getByLabelText('Bénéficiaire'), {target:{value:'Essai'}});
+    fireEvent.change(form.getByLabelText('Montant (DH)'), {target:{value:'1,25'}});
+    fireEvent.change(form.getByLabelText('Lieu d’émission'), {target:{value:'Rabat'}});
+    const date = form.getByLabelText('Date d’émission');
+    fireEvent.change(date, { target: { value: '31/12/2099' } });
+    expect(date).toHaveAccessibleDescription('Un chèque est payable à vue : sa date ne peut pas être dans le futur. Pour payer plus tard, choisissez une LCN avec une échéance.');
+    expect(form.getByRole('button', {name:'Enregistrer'})).toBeDisabled();
+    expect(calls(issuedSave.name)).toHaveLength(0);
+    i18n.addResourceBundle('ar', 'compta', (await import('../../../i18n/ar/compta.json')).default, true, true);
+    try {
+      await i18n.changeLanguage('ar');
+      await waitFor(()=>expect(date).toHaveAccessibleDescription('الشيك مستحق الأداء عند الاطلاع: لا يمكن أن يكون تاريخه في المستقبل. للأداء لاحقاً، اختر كمبيالة (LCN) بتاريخ استحقاق.'));
+    } finally { await i18n.changeLanguage('fr'); }
+    fireEvent.change(date, { target: { value: '02/01/2025' } });
+    await user.click(form.getByRole('button', {name:'Enregistrer'}));
+    await waitFor(()=>expect(calls(issuedSave.name)).toHaveLength(1));
+    expect(calls(issuedSave.name)[0]?.input).toMatchObject({issueDate:'2025-01-02',amountCentimes:125});
+    await waitFor(()=>expect(date).toHaveAccessibleDescription('Un chèque est payable à vue : sa date ne peut pas être dans le futur. Pour payer plus tard, choisissez une LCN avec une échéance.'));
+  });
+});
 
 describe('portfolio rules', () => {
   it('the filters give one due value and the direction; Fournisseurs only with supplier_payments.view', () => {

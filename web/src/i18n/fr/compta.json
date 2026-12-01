@@ -583,6 +583,7 @@
       "partner_mismatch": "Ce paiement et ce document ne concernent pas le même client ou fournisseur.",
       "invalid_transition": "Ce paiement ne peut plus être modifié ainsi (son statut a déjà changé).",
       "invalid_date": "Date refusée : elle ne peut être ni dans le futur, ni avant la dernière modification.",
+      "cheque_future_date": "Un chèque est payable à vue : sa date ne peut pas être dans le futur. Pour payer plus tard, choisissez une LCN avec une échéance.",
       "invalid_event": "Cette opération a peut-être déjà été enregistrée : rechargez la page et vérifiez avant de recommencer.",
       "already_decided": "Déjà fait : la page affiche l'état actuel.",
       "not_found": "Document introuvable.",
@@ -801,6 +802,39 @@
         "other": "Le passage en hors taxes a échoué. Rechargez la page et réessayez."
       }
     }
+  },
+  "issuedCheque": {
+    "calibration": "Régler une imprimante",
+    "formBook": "Carnet à calibrer",
+    "cheque": "Chèque",
+    "lcn": "LCN",
+    "printer": "Nom de l’imprimante",
+    "loadProfile": "Ouvrir le réglage",
+    "calibrated": "Imprimante calibrée pour ce carnet.",
+    "sheet": "Papier",
+    "a4": "Feuille porteuse A4",
+    "exact": "Format exact du formulaire",
+    "dx": "Décalage horizontal en mm (+ droite, − gauche)",
+    "dy": "Décalage vertical en mm (+ bas, − haut)",
+    "scale": "Imprimer la grille de 100 mm",
+    "position": "Imprimer le spécimen de position",
+    "actualSize": "Ouvrir le PDF · Taille réelle / 100 %",
+    "confirmScale": "La ligne mesure 100 mm",
+    "confirmPosition": "Les champs sont alignés par transparence",
+    "title": "Préparer un chèque",
+    "book": "Chéquier",
+    "payee": "Bénéficiaire",
+    "place": "Lieu d’émission",
+    "amount": "Montant (DH)",
+    "issueDate": "Date d’émission",
+    "language": "Langue du chèque",
+    "fr": "Français",
+    "ar": "Arabe",
+    "save": "Enregistrer",
+    "noBooks": "Aucun chéquier actif.",
+    "saved": "Chèque enregistré.",
+
+    "uncalibrated": "Imprimante non calibrée. Imprimez sur papier ordinaire en taille réelle (100 %), puis confirmez le test de position par transparence."
   },
   "portefeuille": {
     "columns": {

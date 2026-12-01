@@ -297,7 +297,9 @@ Rules of drawing:
 - Arabic words: through `arabic.ts`, right-aligned, box mirrored (`dir: rtl`).
 - Use the selected French or Arabic language across one paper, including the payee, place and issue
   date (`DD/MM/YYYY`). Preserve the spelling of supplied names. The place defaults to the company's
-  city. A future cheque issue date displays « un chèque est payable à vue ». See §4.2 for the save rule.
+  city. Reject a future cheque issue date inline before saving. French: « Un chèque est payable à vue : sa date ne peut pas être dans le futur. Pour payer plus tard, choisissez une LCN avec une échéance. »
+  Arabic: « الشيك مستحق الأداء عند الاطلاع: لا يمكن أن يكون تاريخه في المستقبل. للأداء لاحقاً، اختر كمبيالة (LCN) بتاريخ استحقاق. »
+  The server enforces the same rejection. Only a saved paper may enter the live printing flow.
 - Beneficiary: upper case as stored; too long -> shrink, then error `payee_too_long`.
 - On a supplier LCN, draw `drawer_name` and `drawer_address` in zone 3 using the layout's small type.
   Keep zones 10, 14 and 17 clear of ink on the real form for the signatures described in §2.2.
@@ -329,9 +331,8 @@ limited to +/- 20 mm), `scale_ok_at` (when the 100 mm check passed), `last_test_
   at printing. The calibration sheet verifies the actual output from the viewer and driver.
 - `sheet = exact`: the PDF page is exactly the form (175 x 80 or 200 x 105). For printers with a real
   custom-size setting. Offered, not default.
-- The PDF sets `ViewerPreferences / PrintScaling = None` so viewers propose "actual size".
-  UNCONFIRMED: pdfkit 0.20 has no documented option for it (to set through the catalog object), and
-  browsers honour it differently. **We do not rely on it**: the calibration proves the scale.
+- The PDF catalog sets `ViewerPreferences / PrintScaling = None`. The print action asks for
+  « Taille réelle / 100 % ». Confirm the measured 100 mm line on plain paper for this printer and feed.
 
 Calibration, three steps, all on plain paper or on a photocopy, never on a real leaf:
 1. **Scale sheet**: a line marked 100 mm and a 10 mm grid. The user measures the line with a ruler and
@@ -356,7 +357,9 @@ A profile is tied to a printer AND a way of feeding. A new printer, a new driver
 2. The user taps "Le numéro est bon" (a tick on the number). Wrong number -> pick the leaf really on top
    (the skipped leaves must be explained: spoiled, written by hand, or lost — section 4.4).
 3. API builds the PDF from the **frozen snapshot** of the print job and streams it (`Cache-Control:
-   no-store`, never saved in Drive / files, no file id). The browser opens the print dialog.
+   no-store`, never saved in Drive / files, no file id). In B4, render the snapshot with
+   `renderInstrumentJobs` inside the begin transaction before committing. A fit error rolls back the
+   attempt and leaves the leaf reserved. The browser opens the print dialog after successful delivery.
 4. The screen then asks one question with three big answers:
    - **"Bien imprimé"** -> leaf `printed`.
    - **"Rien n'est sorti / mauvais papier"** (the leaf is untouched) -> same leaf may be printed again;
@@ -478,9 +481,8 @@ The single source of truth for "cashed / rejected / cancelled" is the **payment*
 `outcome` column only when there is none. A view / read function hides that difference from the screens.
 
 `payments.paid_on` cannot be in the future (0033): at "given" it is the day the paper is handed over. The
-date printed on the paper is `issue_date`. A printed date after today is allowed only for an LCN creation
-date equal to today and never for a cheque in v1 (a cheque is payable on sight, 2.3); the agreed cashing
-day lives in `due_date` as today ("date d'encaissement convenue"). Question 3 in section 9.
+date printed on the paper is `issue_date`. B2 rejects future issue dates. An LCN can have a later maturity
+in `due_date`. A cheque's agreed cashing day is tracked separately and never substitutes for its issue date.
 
 ### 4.3 No double payment
 
@@ -769,8 +771,7 @@ each supported bank printed by a non-developer following only the screens.
    supported bank costs measuring and a field test; "all banks" on day one is not honest.
 2. **Phone printing**: accept "prepare and follow on the phone, print from the office PC" for v1? Phone
    printing only after that phone passes the test sheet.
-3. **Post-dated cheques**: clients will ask to print a future date. v1 plan: the printed date is today;
-   the agreed cashing day is tracked, not printed. Keep it, or allow a future date with a warning?
+3. **Post-dated cheques**: resolved on 1 December 2026. A future issue date blocks saving (§3.3 and §4.2).
 4. **Who may issue**: admin only (as supplier payments today), or also a trusted office role?
 5. **Word export**: needed, or is Excel + PDF enough?
 6. Selling claim: "works with every bank" must wait for field tests; until then "banques testées : …".

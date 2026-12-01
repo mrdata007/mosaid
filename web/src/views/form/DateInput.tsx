@@ -21,6 +21,8 @@ export function DateInput({
   formatHint = false,
   disabled,
   ariaLabel,
+  onDraftChange,
+  describedBy,
 }: {
   id: string;
   value: string | null;
@@ -34,6 +36,8 @@ export function DateInput({
   disabled?: boolean | undefined;
   /** The accessible name when no <label for> names the box. */
   ariaLabel?: string | undefined;
+  onDraftChange?: (value: ReturnType<typeof parseDateText>) => void;
+  describedBy?: string | undefined;
 }) {
   const { t } = useTranslation('views');
   const [text, setText] = useState<string | null>(null); // null = not being typed: show the value
@@ -66,10 +70,11 @@ export function DateInput({
         aria-label={ariaLabel}
         aria-invalid={invalid || bad || undefined}
         aria-required={required || undefined}
-        aria-describedby={bad ? `${id}-bad` : undefined}
+        aria-describedby={bad ? `${id}-bad` : describedBy}
         value={shown}
         onChange={(e) => {
           setText(e.target.value);
+          onDraftChange?.(parseDateText(e.target.value));
           setBad(false);
         }}
         onBlur={commit}
