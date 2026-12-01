@@ -146,7 +146,8 @@ function Compared({ label, now, asked, render }: { label: string; now: string | 
 const money = (v: string | number) => <Money centimes={Number(v)} />;
 const date = (v: string | number) => <span dir="ltr">{formatDateValue(String(v))}</span>;
 
-type ShownLine = AskedBill['lines'][number];
+/** A line as asked (no HT: checks.waiting keeps its shape) or as it is now (checks.get / invoices.get send the HT). */
+type ShownLine = AskedBill['lines'][number] & { htCentimes?: number | null };
 
 /**
  * FW2 (MOS-UX-012): the line's HT as the server sends it (invoices.get htCentimes; checks.get / checks.waiting compute

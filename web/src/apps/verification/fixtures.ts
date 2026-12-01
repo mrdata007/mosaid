@@ -89,7 +89,7 @@ const askedBill = (b: BillSpec): NonNullable<WaitingRow['bill']> => ({
   invoiceDate: b.invoiceDate,
   ...totals(b.lines),
   fileAttached: false,
-  lines: b.lines.map(({ position: _p, ...l }) => l),
+  lines: b.lines.map(({ position: _p, htCentimes: _h, ...l }) => l),
 });
 
 const currentBill = (b: BillSpec, changed: boolean): NonNullable<CheckDetail['bill']> => ({
