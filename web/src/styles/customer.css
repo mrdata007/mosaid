@@ -113,6 +113,15 @@ html[data-customer] {
 html[data-customer] {
   color-scheme: light;
 }
+/* FW4: the Marchés chips (marches.css) take the status ink / fill pairs, 4.5:1 or better; the dark pairs follow data-theme */
+html[data-customer] {
+  --o-mp-green: var(--mo-ok-ink);
+  --o-mp-green-bg: var(--mo-ok-bg);
+  --o-mp-orange: var(--mo-warn-ink);
+  --o-mp-orange-bg: var(--mo-warn-bg);
+  --o-mp-red: var(--mo-danger-ink);
+  --o-mp-red-bg: var(--mo-danger-bg);
+}
 html[data-customer][data-theme='dark'] {
   color-scheme: dark;
   --design-ink: #f6f5fb;

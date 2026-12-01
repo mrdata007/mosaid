@@ -3,17 +3,17 @@
    text and backgrounds (the Mosaid-only status pairs stay off, styles test); logical properties only. */
 :root {
   --o-mp-green-line: var(--o-color-badge-success);
-  /* FW4 (MOS-UI contrast): chip text and fill are the status ink / fill pairs of tokens.css (4.5:1 or better, light and
-     dark: customer.css redefines them under data-theme=dark). The orange chip was a mix of the pill colour with black
+  /* FW4 (MOS-UI contrast): chip text and fill are the status ink / fill pairs of tokens.css (4.5:1 or better; the customer build
+     takes them from customer.css, light and dark). The orange chip was a mix of the pill colour with black
      on a tint of white: 3.73:1. */
-  --o-mp-green: var(--mo-ok-ink);
-  --o-mp-green-bg: var(--mo-ok-bg);
+  --o-mp-green: color-mix(in srgb, var(--o-color-badge-success) 60%, black);
+  --o-mp-green-bg: color-mix(in srgb, var(--o-color-badge-success) 14%, white);
   --o-mp-orange-line: var(--o-color-badge-warning);
-  --o-mp-orange: var(--mo-warn-ink);
-  --o-mp-orange-bg: var(--mo-warn-bg);
+  --o-mp-orange: color-mix(in srgb, var(--o-color-badge-warning) 35%, black);
+  --o-mp-orange-bg: color-mix(in srgb, var(--o-color-badge-warning) 16%, white);
   --o-mp-red-line: var(--o-color-badge-danger);
-  --o-mp-red: var(--mo-danger-ink);
-  --o-mp-red-bg: var(--mo-danger-bg);
+  --o-mp-red: color-mix(in srgb, var(--o-color-badge-danger) 75%, black);
+  --o-mp-red-bg: color-mix(in srgb, var(--o-color-badge-danger) 12%, white);
   --o-mp-grey-line: var(--o-color-muted);
   --o-mp-grey: var(--o-color-text);
   --o-mp-grey-bg: var(--o-color-hover);
