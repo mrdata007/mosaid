@@ -19,6 +19,7 @@ import { formatMoney } from '../../i18n/format';
 import { Money } from '../../i18n/Money';
 import { usePermissions } from '../../shell/context';
 import { Dialog } from '../../views/dialog/Dialog';
+import { DateInput } from '../../views/form/DateInput';
 import { parseMoney } from '../../views/form/parse';
 import { useToast } from '../../views/states/states';
 import { invalidatePayroll, useEventFor, useWrite } from './fill';
@@ -181,7 +182,7 @@ export function TransferFileDialog({ runId, onClose }: { runId: string; onClose:
         <div className="o-pa-grid-2">
           <div className="o-pa-field">
             <label className="o-field__label" htmlFor={`${id}-date`}>{t('transfer.executionDate')}</label>
-            <input id={`${id}-date`} type="date" dir="ltr" className="o-field__input" value={chosenDate} onChange={(e) => setExecDate(e.target.value)} />
+            <DateInput id={`${id}-date`} value={chosenDate || null} onChange={(iso) => setExecDate(iso ?? '')} required formatHint />
           </div>
           <div className="o-pa-field">
             <label className="o-field__label" htmlFor={`${id}-fmt`}>{t('transfer.format')}</label>
@@ -309,6 +310,10 @@ export function RecordPaymentDialog({
       setProblem(t('payments.missingCash'));
       return;
     }
+    if (!chosenDate) {
+      setProblem(t('errors.invalid_date'));
+      return;
+    }
     const body = {
       runId,
       kind,
@@ -363,7 +368,7 @@ export function RecordPaymentDialog({
           </div>
           <div className="o-pa-field">
             <label className="o-field__label" htmlFor={`${id}-date`}>{t('payments.paidOn')}</label>
-            <input id={`${id}-date`} type="date" dir="ltr" className="o-field__input" value={chosenDate} onChange={(e) => setPaidOn(e.target.value)} />
+            <DateInput id={`${id}-date`} value={chosenDate || null} onChange={(iso) => setPaidOn(iso ?? '')} required formatHint />
           </div>
         </div>
 
@@ -562,6 +567,10 @@ export function GiveAdvanceDialog({
       setProblem(t('advances.missingCash'));
       return;
     }
+    if (!chosenDate) {
+      setProblem(t('errors.invalid_date'));
+      return;
+    }
     const body = {
       employeeId,
       amountCentimes: centimes,
@@ -597,7 +606,7 @@ export function GiveAdvanceDialog({
           </div>
           <div className="o-pa-field">
             <label className="o-field__label" htmlFor={`${id}-date`}>{t('advances.givenOn')}</label>
-            <input id={`${id}-date`} type="date" dir="ltr" className="o-field__input" value={chosenDate} onChange={(e) => setGivenOn(e.target.value)} />
+            <DateInput id={`${id}-date`} value={chosenDate || null} onChange={(iso) => setGivenOn(iso ?? '')} required formatHint />
           </div>
         </div>
 

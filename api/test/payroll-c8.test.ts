@@ -1,6 +1,7 @@
 // Payroll C8 API tests: golden bytes for SIMT type 34 & configurable CSV, refusal on missing/bad RIB
 // naming the person, advance receipt PDF, run payments & AI wall through HTTP/executor.
 import { createHash, randomUUID } from 'node:crypto';
+import { Readable } from 'node:stream';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { isPayrollOp, PAYROLL_C8_OPS } from '@erp/contract';
 import { seedCompany, type SeededCompany } from '../../db/src/seed.js';
@@ -8,7 +9,7 @@ import { createTestDb, type TestDb } from '../../db/src/testing.js';
 import type { DbPool } from '../src/db.js';
 import { ApiError } from '../src/errors.js';
 import { runOp, type ExecDeps } from '../src/executor.js';
-import type { MasterKey } from '../src/files/crypto.js';
+import { encryptStream, newDataKey, wrapKey, type MasterKey } from '../src/files/crypto.js';
 import {
   buildSalaryCsvFile,
   buildSimt34File,
@@ -144,7 +145,7 @@ describe('golden SIMT type 34 & configurable CSV byte generators (unit)', () => 
     expect(outCentimes.content.equals(Buffer.from(expectedNoHead, 'utf8'))).toBe(true);
   });
 
-  it('refuses when any virement beneficiary RIB is missing, naming the person', async () => {
+  it('refuses when emitter or any virement beneficiary RIB is missing or invalid, naming the account or person', async () => {
     await expect(validateAndUnsealTransferData({
       company_id: '00000000-0000-4000-8000-0000000000c1',
       company_name: 'Atlas',
@@ -155,6 +156,51 @@ describe('golden SIMT type 34 & configurable CSV byte generators (unit)', () => 
       },
       beneficiaries: [],
     }, MASTER)).rejects.toMatchObject({ code: 'rib_missing', detail: 'Compte' });
+
+    const cId = '00000000-0000-4000-8000-0000000000c1';
+    const sealTestRib = async (scope: 'bank' | 'employee', targetId: string, plain: string) => {
+      const keyId = randomUUID();
+      const dk = newDataKey();
+      const context = scope === 'employee'
+        ? ['mosaid-employee-rib-v1', cId, targetId].join(':')
+        : ['mosaid-bank-rib-v1', cId, targetId].join(':');
+      const parts: Buffer[] = [];
+      for await (const chunk of encryptStream(Readable.from([Buffer.from(plain, 'utf8')]), dk, context)) parts.push(chunk);
+      const wrappedKey = wrapKey(MASTER, cId, keyId, dk);
+      dk.fill(0);
+      return { keyId, encB64: Buffer.concat(parts).toString('base64'), wrappedKey };
+    };
+    const emitter = await sealTestRib('bank', 'b1', VALID_RIB_BANK);
+    await expect(validateAndUnsealTransferData({
+      company_id: cId,
+      company_name: 'Atlas',
+      execution_date: '2026-03-31',
+      run: { id: 'r1', year: 2026, month: 3, number: 'PAIE-2026-0001' },
+      bank_account: {
+        id: 'b1', label: 'Compte', bank_name: 'BMCE', rib_last4: '1296',
+        rib_key_id: emitter.keyId, rib_enc_b64: emitter.encB64, wrapped_key: emitter.wrappedKey,
+      },
+      beneficiaries: [{
+        employee_id: 'e1', display_name: 'Amina Fictive', payslip_number: 'BP-2026-0001',
+        net_to_pay_centimes: 500_000, rib_last4: null, rib_key_id: null, rib_enc_b64: null, wrapped_key: null,
+      }],
+    }, MASTER)).rejects.toMatchObject({ code: 'rib_missing', detail: 'Amina Fictive' });
+
+    const badEmp = await sealTestRib('employee', 'e2', BAD_MOD97_RIB);
+    await expect(validateAndUnsealTransferData({
+      company_id: cId,
+      company_name: 'Atlas',
+      execution_date: '2026-03-31',
+      run: { id: 'r1', year: 2026, month: 3, number: 'PAIE-2026-0001' },
+      bank_account: {
+        id: 'b1', label: 'Compte', bank_name: 'BMCE', rib_last4: '1296',
+        rib_key_id: emitter.keyId, rib_enc_b64: emitter.encB64, wrapped_key: emitter.wrappedKey,
+      },
+      beneficiaries: [{
+        employee_id: 'e2', display_name: 'Karim Fictive', payslip_number: 'BP-2026-0002',
+        net_to_pay_centimes: 400_000, rib_last4: '8700', rib_key_id: badEmp.keyId, rib_enc_b64: badEmp.encB64, wrapped_key: badEmp.wrappedKey,
+      }],
+    }, MASTER)).rejects.toMatchObject({ code: 'rib_invalid', detail: 'Karim Fictive' });
   });
 });
 

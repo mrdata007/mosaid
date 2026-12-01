@@ -105,13 +105,14 @@ export function renderAdvanceReceiptPdf(a: AdvanceReceiptData): Promise<Buffer> 
     y += 18;
 
     // Employee box
-    doc.font('Helvetica-Bold').fontSize(10).fillColor('#111827').text('Bénéficiaire / المستفيد(ة)', left, y);
+    doc.font('Helvetica-Bold').fontSize(10).fillColor('#111827');
+    arText(doc, 'Bénéficiaire / المستفيد(ة)', left, y, { width: contentW });
     y += 16;
     doc.font('Helvetica').fontSize(10);
     arText(doc, `Nom complet / الاسم الكامل : ${a.employee.displayName}`, left, y, { width: contentW });
     y += 16;
     if (a.employee.idNumber) {
-      doc.text(`CIN / ر.ب.و : ${a.employee.idNumber}`, left, y);
+      arText(doc, `CIN / ر.ب.و : ${a.employee.idNumber}`, left, y, { width: contentW });
       y += 15;
     }
     if (a.employee.cnssNumber) {
