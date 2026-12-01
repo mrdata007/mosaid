@@ -3,7 +3,9 @@
 -- future -> invalid_date). "Demander la vérification" (bills.request_check) now refuses it with that same rule and
 -- code, before any check is opened. Posting keeps its own check unchanged.
 --
--- app.request_supplier_invoice_check: copied from 0564_supplier_bill_fixes.sql (its highest definition); its helpers
+-- app.request_supplier_invoice_check: copied from 0329_settlement_journals_and_vat.sql, the body the database really
+-- runs: db/src/migrate.ts applies 0329 AFTER 0563 / 0564 (0329 combines the supplier credit review, its
+-- credit_note_reason snapshot, with Wave 1's PO attachment rule), so 0329's body supersedes 0564's. Its helpers
 -- (_supplier_invoice_content_hash 0328, _open_text_check) are not redefined here. Only the invoice-date lines are new.
 -- Order of refusals kept: not_found, already_decided, invalid_event (no check needed), then invalid_date.
 
@@ -54,6 +56,9 @@ CREATE OR REPLACE FUNCTION app.request_supplier_invoice_check(p_id uuid) RETURNS
     RETURN app._open_text_check('supplier_invoice', s.id, v_rev,
       jsonb_build_object(
         'hash', v_hash, 'kind', s.kind, 'supplier_id', s.supplier_id,
+        'credit_note_reason', CASE WHEN s.kind = 'credit_note' THEN coalesce((
+          SELECT o.credit_note_reason FROM public.ledger_document_options o
+           WHERE o.company_id = v_company AND o.target_type = 'supplier_invoice' AND o.target_id = s.id), 'return') END,
         'supplier_name', (SELECT x.name FROM public.suppliers x WHERE x.company_id = v_company AND x.id = s.supplier_id),
         'supplier_ref', s.supplier_ref, 'invoice_date', s.invoice_date, 'due_date', s.due_date,
         'total_centimes', s.total_centimes, 'vat_centimes', s.vat_centimes, 'file_attached', s.photo_path IS NOT NULL,
