@@ -16,6 +16,19 @@ const LANGS = [
   { lang: 'fr', q: '' },
   { lang: 'ar', q: 'lang=ar' },
 ] as const;
+/** The two widths of this group, set by the spec itself so it runs under the repo's normal config (desktop project only). */
+const WIDTHS = [
+  { name: 'w894', w: 894, h: 700, phone: false },
+  { name: 'w375', w: 375, h: 812, phone: true },
+] as const;
+
+function useWidth(W: (typeof WIDTHS)[number]) {
+  test.use({ viewport: { width: W.w, height: W.h }, deviceScaleFactor: 1, isMobile: W.phone, hasTouch: W.phone });
+  test.beforeEach(({}, info) => {
+    test.skip(info.project.name !== 'desktop', 'the widths are set here: one project is enough');
+  });
+}
+
 const url = (path: string, q: string) => (q ? `${path}${path.includes('?') ? '&' : '?'}${q}` : path);
 
 const CHIEF = ['attendance.draft', 'sites.view'];
@@ -52,9 +65,11 @@ async function hits(page: Page, selector: string): Promise<boolean[]> {
 
 const box = async (page: Page, sel: string) => page.locator(sel).first().boundingBox();
 
+for (const W of WIDTHS)
 for (const { lang, q } of LANGS) {
-  test.describe(`FW3 Pointage bar (${lang})`, () => {
-    test('nothing covers Présent / ½ journée / Absent; the bar and the assistant button keep apart', async ({ page }, info) => {
+  test.describe(`FW3 ${W.name} Pointage bar (${lang})`, () => {
+    useWidth(W);
+    test('nothing covers Présent / ½ journée / Absent; the bar and the assistant button keep apart', async ({ page }) => {
       await openPointage(page, q);
       // the first face needs no scrolling
       const first = await page.evaluate(() => {
@@ -77,7 +92,7 @@ for (const { lang, q } of LANGS) {
       expect(lastBtn.y + lastBtn.height).toBeLessThanOrEqual(bar.y + 1);
       // the bar keeps the phone's home-bar room (the value is 12 px here: no inset in the test browser)
       expect(await page.locator('.o-pt-bar').evaluate((el) => parseFloat(getComputedStyle(el).paddingBlockEnd))).toBeGreaterThanOrEqual(12);
-      if (info.project.name === 'w375') {
+      if (W.phone) {
         await expect(page.locator('.mo-asst-fab')).toBeVisible();
         const fab = await box(page, '.mo-asst-fab');
         if (fab) {
@@ -85,11 +100,12 @@ for (const { lang, q } of LANGS) {
           expect(overlap).toBe(false);
         }
       }
-      await expect(page).toHaveScreenshot(`pointage-bar-${lang}.png`);
+      await expect(page).toHaveScreenshot(`pointage-bar-${W.name}-${lang}.png`);
     });
   });
 
-  test.describe(`FW3 offline roll call (${lang})`, () => {
+  test.describe(`FW3 ${W.name} offline roll call (${lang})`, () => {
+    useWidth(W);
     test('a tap made with no network survives a reload and is sent once, with the same event id', async ({ page }) => {
       await openPointage(page, q);
       const attempts: { clientEventId: string; aborted: boolean }[] = [];
@@ -135,13 +151,14 @@ for (const { lang, q } of LANGS) {
     });
   });
 
-  test.describe(`FW3 header and trial strip (${lang})`, () => {
-    test('the strip is one thin line and header + strip stay under about 20 % of the height', async ({ page }, info) => {
+  test.describe(`FW3 ${W.name} header and trial strip (${lang})`, () => {
+    useWidth(W);
+    test('the strip is one thin line and header + strip stay under about 20 % of the height', async ({ page }) => {
       await openPointage(page, q, true);
       const strip = (await box(page, '.o-plan-strip'))!;
       const nav = (await box(page, '.design-path'))!; // the header is the title row + the path row
       const vh = page.viewportSize()!.height;
-      if (info.project.name === 'w375') {
+      if (W.phone) {
         expect(strip.height).toBeLessThanOrEqual(36);
         // its link and its cross keep a 44 px tap area even though the line is thin
         for (const b of await page.locator('.o-plan-strip a, .o-plan-strip button').all()) {
@@ -155,11 +172,12 @@ for (const { lang, q } of LANGS) {
       } else {
         expect(strip.height).toBeLessThanOrEqual(64); // tablet: the strip keeps its desktop look
       }
-      await expect(page).toHaveScreenshot(`header-strip-${lang}.png`, { clip: { x: 0, y: 0, width: page.viewportSize()!.width, height: 260 } });
+      await expect(page).toHaveScreenshot(`header-strip-${W.name}-${lang}.png`, { clip: { x: 0, y: 0, width: page.viewportSize()!.width, height: 260 } });
     });
   });
 
-  test.describe(`FW3 Sur le chantier, no dead end (${lang})`, () => {
+  test.describe(`FW3 ${W.name} Sur le chantier, no dead end (${lang})`, () => {
+    useWidth(W);
     for (const path of ['/a/chantiers/terrain', '/a/chantiers/demande']) {
       test(`${path}: the owner in no team picks a site`, async ({ page }) => {
         const codes = ROLE_CODES.owner;
@@ -184,16 +202,18 @@ for (const { lang, q } of LANGS) {
   });
 }
 
-test.describe('FW3 tap targets and the assistant button', () => {
-  test('list checkboxes have a 44 px tap area; the assistant button never sits on the last row', async ({ page }, info) => {
+for (const W of WIDTHS)
+test.describe(`FW3 ${W.name} tap targets and the assistant button`, () => {
+  useWidth(W);
+  test('list checkboxes have a 44 px tap area; the assistant button never sits on the last row', async ({ page }) => {
     await mockApi(page, { first: ASSISTANT_ON() });
     await page.goto('/a/comptabilite/factures');
     await expect(page.locator('input.o-check').first()).toBeVisible();
     const selects = await page.locator('.o-list__select').evaluateAll((els) => els.map((e) => ({ w: e.getBoundingClientRect().width, h: e.getBoundingClientRect().height })));
     expect(selects.length).toBeGreaterThan(2);
-    if (info.project.name === 'w375') for (const s of selects) expect(Math.min(s.w, s.h)).toBeGreaterThanOrEqual(44);
+    if (W.phone) for (const s of selects) expect(Math.min(s.w, s.h)).toBeGreaterThanOrEqual(44);
     // the tap area is the whole 44 px label: a tap at its far corner ticks the 14 px box
-    if (info.project.name === 'w375') {
+    if (W.phone) {
       const label = page.locator('tbody .o-list__select').first();
       const r = (await label.boundingBox())!;
       await page.touchscreen.tap(r.x + 3, r.y + 3);
