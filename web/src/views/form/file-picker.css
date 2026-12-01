@@ -1,0 +1,45 @@
+/* G2: our own file picker (FilePicker.tsx). The real input stays focusable and clickable through its label but is
+   not drawn; the app's secondary button and the file name (or "Aucun fichier choisi") are drawn instead. Logical
+   properties only: in Arabic the button sits on the right and the name on its left. */
+.o-file {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--mo-s-2) var(--mo-s-4);
+  position: relative;
+  max-inline-size: 100%;
+}
+
+.o-file__input {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-start: 0;
+  inline-size: var(--o-hairline);
+  block-size: var(--o-hairline);
+  opacity: 0;
+  overflow: hidden;
+}
+
+/* the phone's 44 px touch rule (customer.css) must not grow the invisible input: the button is the target */
+.o-file .o-file__input[type="file"] {
+  min-block-size: 0;
+  min-inline-size: 0;
+}
+
+.o-file__input:focus-visible + .o-file__button {
+  box-shadow: var(--o-focus);
+}
+
+.o-file__input[aria-invalid="true"] + .o-file__button {
+  border-color: var(--o-color-danger);
+}
+
+.o-file__name {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+  color: var(--o-color-text);
+}
+
+.o-file__name[data-empty] {
+  color: var(--o-color-muted);
+}

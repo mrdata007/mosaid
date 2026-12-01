@@ -117,7 +117,10 @@
     "more": "Plus",
     "removeTag": "Retirer {{tag}}",
     "addTag": "Ajouter",
-    "invalidDate": "Date invalide (jj/mm/aaaa)"
+    "invalidDate": "Date invalide (jj/mm/aaaa)",
+    "datePlaceholder": "jj/mm/aaaa",
+    "chooseFile": "Choisir un fichier",
+    "noFile": "Aucun fichier choisi"
   },
   "leave": {
     "title": "Modifications non enregistrées",

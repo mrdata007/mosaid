@@ -2,6 +2,9 @@
 // browser is set to; strict parsing on blur / Enter (also d/m/yy and ddmmyyyy); the value stays ISO
 // yyyy-mm-dd. An invalid date is refused (the value is not changed, the field says why). The calendar
 // popover comes when the cataloguer has measured the reference one; until then typing only.
+// G2 (2026-12-01): it also replaces every browser <input type="date"> (those showed mm/dd/yyyy on an English
+// Windows): `name` adds a hidden input carrying the ISO value for a <form> read with FormData, `placeholder`
+// shows "jj/mm/aaaa" where an empty box would say nothing.
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { dateText, parseDateText } from './parse';
@@ -12,14 +15,25 @@ export function DateInput({
   id,
   value,
   onChange,
-  invalid,
+  invalid = false,
   required,
+  name,
+  placeholder,
+  disabled,
+  ariaLabel,
 }: {
   id: string;
   value: string | null;
   onChange: (iso: string | null) => void;
-  invalid: boolean;
+  invalid?: boolean | undefined;
   required?: boolean | undefined;
+  /** The form field name: a hidden input sends the ISO value (yyyy-mm-dd, '' when empty). */
+  name?: string | undefined;
+  /** 'hint' -> "jj/mm/aaaa" in the screen's language; default '—'. */
+  placeholder?: 'hint' | undefined;
+  disabled?: boolean | undefined;
+  /** The accessible name when no <label for> names the box. */
+  ariaLabel?: string | undefined;
 }) {
   const { t } = useTranslation('views');
   const [text, setText] = useState<string | null>(null); // null = not being typed: show the value
@@ -47,7 +61,9 @@ export function DateInput({
         inputMode="numeric"
         autoComplete="off"
         dir="ltr"
-        placeholder={EMPTY}
+        placeholder={placeholder === 'hint' ? t('form.datePlaceholder') : EMPTY}
+        disabled={disabled}
+        aria-label={ariaLabel}
         aria-invalid={invalid || bad || undefined}
         aria-required={required || undefined}
         aria-describedby={bad ? `${id}-bad` : undefined}
@@ -64,6 +80,7 @@ export function DateInput({
           }
         }}
       />
+      {name !== undefined && <input type="hidden" name={name} value={value ?? ''} />}
       {bad && (
         <div className="o-field__error" id={`${id}-bad`} role="alert">
           {t('form.invalidDate')}

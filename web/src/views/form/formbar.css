@@ -1,0 +1,125 @@
+/* G2 (2026-12-01): one look for the bars of fields and buttons above a report or a list (Relevé client, Factures
+   hors délai, Rapport de TVA, Alertes financières, Vérification, Saisir un relevé). Each label sits above its box;
+   every box, list and button in the bar is the button height, so their bottoms line up; a date box is as wide as
+   jj/mm/aaaa, a number box as a few digits. On a phone the bar
+   stacks: fields share the row two by two, wide fields take the whole row. Logical properties only (Arabic). */
+.o-formbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--mo-s-4) var(--mo-s-5);
+  margin-block-end: var(--mo-s-5);
+}
+
+/* a bar drawn as a <fieldset>: no browser frame, its legend a heading above the fields */
+fieldset.o-formbar {
+  min-inline-size: 0;
+  padding: 0;
+  border: 0;
+}
+
+fieldset.o-formbar > legend {
+  margin-block-end: var(--mo-s-3);
+  padding: 0;
+  font-weight: var(--o-font-weight-strong);
+  color: var(--o-color-text-strong);
+}
+
+/* a field of the bar: the form engine's .o-field (a label column) becomes label-above */
+.o-formbar .o-field,
+.o-formbar__field {
+  display: flex;
+  flex: 0 1 auto;
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--mo-s-2);
+  min-inline-size: 0;
+  margin: 0;
+}
+
+.o-formbar .o-field__label,
+.o-formbar__label {
+  justify-self: auto;
+  font-weight: var(--o-font-weight-strong);
+  color: var(--o-color-text-strong);
+}
+
+.o-formbar .o-field__input,
+.o-formbar .o-btn {
+  box-sizing: border-box;
+  min-block-size: var(--o-btn-h);
+}
+
+/* a box fills its field; the field is as wide as its size below or its label, whichever is wider (width 0 +
+   min-width 100%: the box's own browser width does not count) */
+.o-formbar .o-field__input {
+  inline-size: 0;
+  min-inline-size: 100%;
+}
+
+/* sizes: a date (jj/mm/aaaa), a short number (days, a year), a list (as wide as its longest choice), a wide
+   field (customer, search) */
+.o-formbar [data-size="date"] {
+  min-inline-size: 10rem;
+}
+
+.o-formbar [data-size="short"] {
+  min-inline-size: 7rem;
+}
+
+.o-formbar [data-size="list"] {
+  min-inline-size: 12rem;
+}
+
+.o-formbar [data-size="list"] select.o-field__input {
+  inline-size: auto;
+}
+
+.o-formbar [data-size="wide"] {
+  flex: 1 1 16rem;
+  max-inline-size: 28rem;
+}
+
+/* the buttons of the bar (PDF / Excel, Enregistrer, Mois suivant) */
+.o-formbar__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--mo-s-3);
+}
+
+/* a whole-row line inside the bar (a note, a refusal) */
+.o-formbar__line {
+  flex-basis: 100%;
+  margin: 0;
+}
+
+@media (width < 48em) {
+  .o-formbar {
+    gap: var(--mo-s-4);
+  }
+
+  .o-formbar .o-field,
+  .o-formbar__field {
+    flex: 1 1 calc(50% - var(--mo-s-4));
+  }
+
+  .o-formbar [data-size="date"],
+  .o-formbar [data-size="short"],
+  .o-formbar [data-size="list"] {
+    min-inline-size: 0;
+  }
+
+  .o-formbar [data-size="list"] select.o-field__input {
+    inline-size: 0;
+  }
+
+  .o-formbar [data-size="wide"] {
+    flex-basis: 100%;
+    max-inline-size: none;
+  }
+
+  .o-formbar__actions {
+    flex-basis: 100%;
+  }
+}
