@@ -1,0 +1,277 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`French + Arabic on one page > snapshot of the text layer (layout v1) 1`] = `
+"BULLETIN DE PAIE
+الأداء
+ 
+ورقة
+N° BP-2026-0007 — Période : mars 2026 (du 01/03/2026 au 31/03/2026)
+2026 
+مارس
+ : 
+الأداء
+ 
+فترة
+Employeur
+المشغل
+Salarié
+الأجير
+Atelier Fictif SARL
+Salma Fictive
+12 rue des Essais, Casablanca
+N° CNSS : 123456789
+الاجتماعي
+ 
+الضمان
+ 
+في
+ 
+التسجيل
+ 
+رقم
+N° d'affiliation CNSS : 7654321
+الاجتماعي
+ 
+الضمان
+ 
+في
+ 
+الانخراط
+ 
+رقم
+CIN : ZZ123456
+الوطنية
+ 
+البطاقة
+ 
+رقم
+ICE : 001122334000055
+للمقاولة
+ 
+الموحد
+ 
+التعريف
+Emploi / catégorie : Menuisière
+المهنية
+ 
+الفئة
+ / 
+الشغل
+IF : 40404040
+الضريبي
+ 
+التعريف
+Date d'embauche : 01/02/2019
+التشغيل
+ 
+تاريخ
+Personnes à charge : 2
+بهم
+ 
+المتكفل
+ 
+الأشخاص
+Jours payés : 26 j
+عنها
+ 
+المؤدى
+ 
+الأيام
+Paie : mensuelle
+شهري
+ : 
+الأجر
+ 
+نمط
+Heures supplémentaires : 8 h à +25 % (taux horaire 34,03 DH)
+الإضافية
+ 
+الساعات
+Rubrique
+البند
+Base
+الأساس
+Taux
+النسبة
+Nombre
+العدد
+Gains
+المستحقات
+Retenues
+الاقتطاعات
+Salaire et heures
+والساعات
+ 
+الأجر
+Salaire de base
+الأساسي
+ 
+الأجر
+6 500,00
+Heures supplémentaires de jour
+نهارية
+ 
+إضافية
+ 
+ساعات
+34,03
++25 %
+8 h
+340,32
+Primes et indemnités
+والتعويضات
+ 
+المنح
+Prime d'ancienneté
+الأقدمية
+ 
+منحة
+6 500,00
+5 %
+325,00
+Prime imposable
+للضريبة
+ 
+خاضعة
+ 
+منحة
+500,00
+Avantages en nature
+العينية
+ 
+الامتيازات
+néant
+شيء
+ 
+لا
+Salaire brut
+الإجمالي
+ 
+الأجر
+7 665,32 DH
+Retenues
+الاقتطاعات
+Cotisation CNSS
+الاجتماعي
+ 
+الضمان
+ 
+اشتراك
+6 000,00
+4,48 %
+268,80
+Cotisation AMO
+المرض
+ 
+عن
+ 
+الإجباري
+ 
+التأمين
+ 
+اشتراك
+7 665,32
+2,26 %
+173,24
+Impôt sur le revenu (IR)
+الدخل
+ 
+على
+ 
+الضريبة
+5 900,00
+612,34
+Salaire net imposable
+للضريبة
+ 
+الخاضع
+ 
+الصافي
+ 
+الأجر
+5 900,00 DH
+Salaire net
+الصافي
+ 
+الأجر
+6 610,94 DH
+NET À PAYER
+أداؤه
+ 
+الواجب
+ 
+الصافي
+6 610,94 DH
+Charges patronales (pour information)
+(
+للإعلام
+) 
+المشغل
+ 
+مساهمات
+CNSS part patronale
+الاجتماعي
+ 
+الضمان
+ 
+في
+ 
+المشغل
+ 
+حصة
+6 000,00
+8,98 %
+538,80
+Allocations familiales
+العائلية
+ 
+التعويضات
+7 665,32
+6,4 %
+490,58
+AMO part patronale
+المرض
+ 
+عن
+ 
+الإجباري
+ 
+التأمين
+ 
+في
+ 
+المشغل
+ 
+حصة
+7 665,32
+4,11 %
+315,04
+Taxe de formation professionnelle
+المهني
+ 
+التكوين
+ 
+رسم
+7 665,32
+1,6 %
+122,65
+Total charges patronales
+المشغل
+ 
+مساهمات
+ 
+مجموع
+1 467,07 DH
+Payé le : 31/03/2026 — par virement
+بنكي
+ 
+تحويل
+ — 
+الأداء
+ 
+تاريخ
+Délivré le : 02/04/2026 — paie PAIE-2026-0003
+التسليم
+ 
+تاريخ"
+`;
