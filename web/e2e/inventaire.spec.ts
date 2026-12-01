@@ -156,7 +156,8 @@ test.describe('I-16 Interne, I-21 Rebut', () => {
     expect(ids).toHaveLength(2);
     expect(ids[1]).not.toBe(ids[0]);
     await page.goto('/a/inventaire/interne');
-    await expect(page.getByRole('row', { name: /Ciment CPJ 45.*Camion 1/ })).toBeVisible();
+    // G1: on a phone the destination is said under the date (its column goes), so the two words may come in either order
+    await expect(page.getByRole('row').filter({ hasText: 'Ciment CPJ 45' }).filter({ hasText: 'Camion 1' })).toBeVisible();
   });
 
   test('a scrap needs a reason and lands in Rebut', async ({ page }) => {
