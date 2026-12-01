@@ -12,6 +12,7 @@ import { usePermissions } from '../../shell/context';
 import { Empty } from '../../views/states/states';
 import { FillDialog, useTimeReadText } from './fill';
 import { ribChangedSince, sourceTerms, totalOf, type Change, type Person, type Run, type RunRow } from './logic';
+import { PersonPayslip } from './payslip';
 import { AmountRow, BigMoney, Chip, formatQty, formatRate, useRubricLabel, WarningList } from './ui';
 
 type Line = Person['lines'][number];
@@ -30,12 +31,15 @@ function useLineDetail() {
 }
 
 function LineRows({ lines, pick }: { lines: Line[]; pick: (l: Line) => number }) {
+  const { t } = useTranslation('paie');
   const label = useRubricLabel();
   const detail = useLineDetail();
+  // 0973 (C7): an IR line below zero is the year's IR paid back (December or the leaving month).
+  const name = (l: Line) => (l.rubric === 'ir' && l.deductionCentimes < 0 ? t('line.irRegularisation') : label(l.rubric));
   return (
     <div className="o-pa-rows">
       {lines.map((l) => (
-        <AmountRow key={`${l.position}-${l.rubric}`} label={label(l.rubric)} detail={detail(l) || undefined} centimes={pick(l)} />
+        <AmountRow key={`${l.position}-${l.rubric}`} label={name(l)} detail={detail(l) || undefined} centimes={pick(l)} />
       ))}
     </div>
   );
@@ -128,6 +132,8 @@ export function PersonCard({ run, person, changes, prev }: { run: Run; person: P
               {t('person.employeeFile')}
             </Link>
           )}
+          {/* C7: the person's payslip of a posted run. */}
+          {(run.status === 'valide' || Boolean(run.postedAt)) && !person.excludedReason && <PersonPayslip run={run} employeeId={person.employeeId} />}
         </div>
       </header>
 

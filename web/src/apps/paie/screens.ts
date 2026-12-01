@@ -3,8 +3,10 @@
 import '../../i18n/ns/paie';
 import '../../i18n/ns/views';
 import type { AppScreens } from '../registry';
+import { PaieSettingsPage } from './reglages';
 import { PaiePage } from './runs';
 
 export const SCREENS: AppScreens = {
   mois: { page: PaiePage },
+  reglages: { page: PaieSettingsPage },
 };

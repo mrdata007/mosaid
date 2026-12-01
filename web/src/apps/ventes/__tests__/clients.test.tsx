@@ -1,6 +1,7 @@
 // V4b + verdict V4 Brief B: Ventes › Commandes › Clients — kanban / list (customers.list: clock, counters)
 // and the customer form (customers.get, customers.update, customers.create without a picture; legal changes
 // and creates go to the Checker, opened by the database).
+import { initialsOf } from '../../../views/kanban/KanbanView';
 import { mePermissions } from '@erp/contract';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -50,14 +51,16 @@ const FIRST_REC: Customer = { ...FIRST, checkStatus: 'approved' };
 const PERSON = demoCustomers().find((c) => !c.isCompany && c.active)!;
 
 describe('Clients kanban / list (V-07)', () => {
-  it('kanban by default: archived left out without a facet, drawn pictures (never a photo), Archivé shows only them', async () => {
+  it('kanban by default: archived left out without a facet, initials (never a photo, no grey placeholder), Archivé shows only them', async () => {
     const { user, calls } = renderAt('/a/ventes/clients');
     expect(await screen.findByText(`1-${active.length} / ${active.length}`)).toBeInTheDocument();
     expect(calls('customers.list')[0]!.input).toMatchObject({ filters: ['active'], sort: { field: 'name', dir: 'asc' } });
     expect(document.querySelectorAll('.o-facet')).toHaveLength(0);
     const card = screen.getByText(FIRST.name).closest('article')!;
     expect(within(card).getByText('Marrakech')).toBeInTheDocument();
-    expect(card.querySelector('.o-kanban__picture svg')).not.toBeNull();
+    // G6: the initials of the name, no grey placeholder drawing
+    expect(card.querySelector('.o-kanban__picture svg')).toBeNull();
+    expect(card.querySelector('.o-kanban__initials')?.textContent).toBe(initialsOf(FIRST.name));
     expect(document.querySelector('.o-kanban img')).toBeNull();
     // clock from activityState, counters from salesCount / invoiceCount (verdict V4 Brief B)
     expect(card.querySelector('.o-kanban__activity')).not.toBeNull();

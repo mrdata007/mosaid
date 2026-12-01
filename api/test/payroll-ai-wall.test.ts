@@ -103,7 +103,7 @@ describe('AI database transactions and the company payroll switch', () => {
          FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
         WHERE n.nspname IN ('finance', 'intake', 'notice_reader') AND p.prokind = 'f'`));
     expect(new Set(functions.map(({ name }) => name.split('.')[0]))).toEqual(new Set(['finance', 'intake', 'notice_reader']));
-    const payTables = /\b(?:employee_pay_(?:terms|facts)|salary_advances|pay_runs|pay_run_(?:employees|payments)|payslips|payslip_lines|pay_adjustments_due|pay_declarations|payroll_access_log)\b/i;
+    const payTables = /\b(?:employee_pay_(?:terms|facts)|salary_advances|pay_runs|pay_run_(?:employees|payments)|payslips|payslip_lines|payslip_mentions|pay_adjustments_due|pay_declarations|payroll_access_log)\b/i;
     for (const { name, body } of functions) expect(body, name).not.toMatch(payTables);
   });
 

@@ -21,6 +21,7 @@ export function DateInput({
   formatHint = false,
   disabled,
   ariaLabel,
+  onDraftChange,
   describedBy,
 }: {
   id: string;
@@ -35,6 +36,7 @@ export function DateInput({
   disabled?: boolean | undefined;
   /** The accessible name when no <label for> names the box. */
   ariaLabel?: string | undefined;
+  onDraftChange?: (value: ReturnType<typeof parseDateText>) => void;
   /** The id of the caller's own message about this field (aria-describedby; FW1). */
   describedBy?: string | undefined;
 }) {
@@ -73,6 +75,7 @@ export function DateInput({
         value={shown}
         onChange={(e) => {
           setText(e.target.value);
+          onDraftChange?.(parseDateText(e.target.value));
           setBad(false);
         }}
         onBlur={commit}

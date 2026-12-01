@@ -1,7 +1,8 @@
 {
   "app": "Paie",
   "menu": {
-    "mois": "Paies du mois"
+    "mois": "Paies du mois",
+    "reglages": "Paramètres paie"
   },
   "status": {
     "brouillon": "Brouillon",
@@ -34,7 +35,8 @@
     "year": "{{n}} ans"
   },
   "line": {
-    "ofBase": "{{detail}} × {{base}}"
+    "ofBase": "{{detail}} × {{base}}",
+    "irRegularisation": "Régularisation IR"
   },
   "field": {
     "full_days": "jours travaillés",
@@ -164,7 +166,12 @@
       "lineRubric": "Choisissez la rubrique de chaque ligne.",
       "lineAmount": "Montant : entre 0,01 et 1 000 000 DH, par exemple 250,00.",
       "advanceRef": "Donnez une référence à chaque avance reprise."
-    }
+    },
+    "insurance": "Assurance maladie (part salariale)",
+    "insuranceLine": "une part d'assurance",
+    "insuranceHelp": "Retenue sur le net et déduite du revenu imposable.",
+    "refundHelp": "Frais remboursés sur justificatifs : versés avec la paie, hors IR et CNSS.",
+    "exemptTag": "{{name}} (exonérée jusqu'au plafond légal)"
   },
   "excluded": {
     "title_one": "Hors paie ({{count}})",
@@ -308,7 +315,30 @@
     "cimr_rate_missing": "Affilié à la CIMR, mais les taux CIMR de la société ne sont pas saisis (réglages de paie).",
     "negative_taxable_base": "Le net imposable est négatif : vérifiez la saisie.",
     "negative_net_to_pay": "Le net à payer est négatif (avances trop fortes ?). Corrigez la saisie.",
-    "declared_days_over": "Plus de jours déclarés à la CNSS que le maximum d'un mois : vérifiez les jours saisis."
+    "declared_days_over": "Plus de jours déclarés à la CNSS que le maximum d'un mois : vérifiez les jours saisis.",
+    "ytd_later_month_posted": "La paie de {{detail}} est déjà validée : cet IR ne la compte pas, la paie suivante régularisera le cumul de l'année.",
+    "ytd_later_month_posted_blocking": "La paie de {{detail}} (décembre ou mois de départ) a déjà régularisé l'IR de l'année : annulez d'abord cette paie, puis recalculez."
+  },
+  "payslip": {
+    "title": "Bulletins de paie",
+    "pdf": "Bulletin de paie (PDF)",
+    "none": "Aucun bulletin pour cette paie.",
+    "cancelled": "Annulé",
+    "paidOnTitle": "Date de paiement",
+    "paidOnLabel": "Payé le",
+    "paidOnHelp": "Imprimée sur le bulletin. Elle est fixée au premier tirage et ne change plus.",
+    "print": "Imprimer le bulletin",
+    "cancel": "Annuler",
+    "missingTitle": "Le bulletin ne peut pas être fait. Il manque :",
+    "missingHelp": "Complétez la fiche de l'employé ou de la société, puis réessayez.",
+    "field": {
+      "employer_address": "l'adresse de la société",
+      "employer_cnss": "le n° d'affiliation CNSS de la société",
+      "employee_cnss": "le n° CNSS de l'employé",
+      "employee_job": "l'emploi (métier) de l'employé",
+      "employee_hired_on": "la date d'embauche de l'employé",
+      "paid_on": "la date de paiement"
+    }
   },
   "errors": {
     "parameter_missing": "Les taux légaux de ce mois ne sont pas encore chargés dans Mosaid. Contactez le support, puis recalculez.",
@@ -328,7 +358,51 @@
     "invalid_input": "Une valeur n'est pas acceptée. Vérifiez la saisie.",
     "invalid_event": "Cette demande a déjà été envoyée avec d'autres valeurs. Réessayez.",
     "pin_required": "Votre code PIN est demandé.",
+    "payslip_incomplete": "Une mention obligatoire manque sur le bulletin. Complétez la fiche, puis réessayez.",
     "network": "Pas de connexion au serveur. Réessayez.",
-    "other": "Mosaid n'a pas pu faire cela. Réessayez ; si cela continue, contactez le support."
+    "other": "Mosaid n'a pas pu faire cela. Réessayez ; si cela continue, contactez le support.",
+    "later_regularisation_posted": "Une paie plus tardive (décembre ou mois de départ) a régularisé l'IR de l'année sur cette paie : annulez-la d'abord."
+  },
+  "reglages": {
+    "intro": "Le contrat CIMR de l'entreprise et les rubriques de paie.",
+    "cimr": "Contrat CIMR",
+    "current": "En vigueur depuis {{month}} : {{product}}, part salariale {{employee}} %, part patronale {{employer}} %.",
+    "none": "Pas de contrat CIMR : aucune cotisation CIMR n'est calculée.",
+    "from": "À partir du mois",
+    "employee": "Part salariale (%)",
+    "employer": "Part patronale (%)",
+    "ratesHelp": "Les taux du contrat d'adhésion, par exemple 6 et 7,8. Laissez les deux vides s'il n'y a pas de contrat.",
+    "productTitle": "Produit CIMR",
+    "product": {
+      "al_kamil": "Al Kamil",
+      "al_mounassib": "Al Mounassib"
+    },
+    "productHelp": {
+      "al_kamil": " : cotisation sur tout le salaire imposable.",
+      "al_mounassib": " : cotisation sur la part du salaire au-dessus du plafond CNSS."
+    },
+    "problem": {
+      "month": "Choisissez le mois à partir duquel le contrat compte.",
+      "employee": "Part salariale : un taux de 0 à 100, par exemple 6 ou 7,8.",
+      "employer": "Part patronale : un taux de 0 à 100, par exemple 6 ou 7,8.",
+      "pair": "Indiquez les deux taux, ou aucun."
+    },
+    "save": "Enregistrer le contrat",
+    "saved": "Contrat CIMR enregistré. Recalculez les paies ouvertes.",
+    "rubrics": "Rubriques de paie",
+    "rubricsHelp": "Lecture seule : ce que fait chaque rubrique.",
+    "kind": {
+      "gain": "Gain",
+      "deduction": "Retenue",
+      "employer": "Charge patronale",
+      "refund": "Remboursement",
+      "info": "Information"
+    },
+    "behaviour": {
+      "exempt_allowance": "Indemnité exonérée jusqu'au plafond légal ({{code}})",
+      "health_insurance": "Assurance maladie, déduite du revenu imposable"
+    },
+    "inactive": "Inactive",
+    "laterRowsNote": "Un changement à partir d'un mois ne modifie pas les paramètres déjà enregistrés pour des mois plus tard."
   }
 }

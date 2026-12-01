@@ -7,6 +7,9 @@
 import {
   mePermissions,
   payrollEmployeeProfile,
+  payrollSettingsList,
+  payrollSettingsSet,
+  payrollPayslipsList,
   payrollRubricsList,
   payrollRunCancel,
   payrollRunCheck,
@@ -21,9 +24,9 @@ import {
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createQueryClient } from '../../../api/query';
-import { failure, fixture, fixtureTransport, type FixtureEntry } from '../../../api/transport';
+import { failure, fixture, fixtureTransport, type Answer, type FixtureEntry } from '../../../api/transport';
 import { SessionGate } from '../../../auth/SessionGate';
 import { setLanguage } from '../../../i18n';
 import { appRoutes } from '../../../router';
@@ -46,7 +49,10 @@ const USER = '00000000-0000-4000-8000-00000000b001';
 const VIEW = ['employees.view', 'wages.view', 'payroll.view'];
 const RH = [...VIEW, 'employees.edit', 'wages.edit', 'payroll.prepare'];
 const OWNER = [...RH, 'payroll.check', 'payroll.post'];
-const PAYROLL_OPS = new Set(['payroll.runs_list', 'payroll.run_get', 'payroll.run_open', 'payroll.run_fill', 'payroll.run_compute', 'payroll.run_check', 'payroll.run_cancel', 'payroll.rubrics_list', 'payroll.employee_profile']);
+const PAYROLL_OPS = new Set(['payroll.runs_list', 'payroll.run_get', 'payroll.run_open', 'payroll.run_fill', 'payroll.run_compute', 'payroll.run_check', 'payroll.run_cancel', 'payroll.rubrics_list', 'payroll.employee_profile',
+  'payroll.settings_list', 'payroll.settings_set',
+  // C7: a posted run lists its payslips
+  'payroll.payslips_list']);
 
 const line = (rubric: string, kind: string, position: number, o: Partial<Person['lines'][number]> = {}): Person['lines'][number] => ({
   rubric, kind, quantity: null, unit: null, baseCentimes: null, rateBp: null, gainCentimes: 0, deductionCentimes: 0, employerCentimes: 0, position, ...o,
@@ -120,6 +126,23 @@ const RUBRICS: OpOutput<typeof payrollRubricsList> = [
   id: `00000000-0000-4000-8000-0000000d00${String(i).padStart(2, '0')}`, code: code as string, labelFr: labelFr as string, labelAr: labelAr as string,
   kind: kind as 'gain', inCnssBase: true, inIrBase: true, inSeniorityBase: false, ledgerKey: null, system: system as boolean, active: true,
 }));
+// 0974: the seeded behaviours (an exempt allowance, inactive until its legal ceilings are loaded; the health insurance
+// share; the expense refund).
+RUBRICS.push(
+  { id: '00000000-0000-4000-8000-0000000d0101', code: 'indemnite_transport', labelFr: 'Indemnité de transport', labelAr: 'تعويض عن التنقل', kind: 'gain', inCnssBase: false,
+    inIrBase: false, inSeniorityBase: false, ledgerKey: 'payroll_allowances', system: true, active: false, behaviour: 'exempt_allowance', exemptCode: 'transport' },
+  { id: '00000000-0000-4000-8000-0000000d0102', code: 'assurance_sante', labelFr: 'Assurance maladie, part salariale', labelAr: 'التأمين الصحي، حصة الأجير', kind: 'deduction',
+    inCnssBase: false, inIrBase: false, inSeniorityBase: false, ledgerKey: 'payroll_insurance', system: true, active: true, behaviour: 'health_insurance', exemptCode: null },
+  { id: '00000000-0000-4000-8000-0000000d0103', code: 'remboursement_frais', labelFr: 'Remboursement de frais justifiés', labelAr: 'استرجاع مصاريف مثبتة', kind: 'refund',
+    inCnssBase: false, inIrBase: false, inSeniorityBase: false, ledgerKey: 'payroll_allowances', system: true, active: true, behaviour: null, exemptCode: null },
+);
+
+type SettingsRow = OpOutput<typeof payrollSettingsList>[number];
+const SETTINGS: SettingsRow[] = [{
+  id: '00000000-0000-4000-8000-00000000e501', validFrom: '2026-01-01', monthlyHours: '191.00', hoursPerDay: null, absenceDivisorDays: 26, irRounding: 'centime',
+  amoSolidarityOnly: false, cimrEmployeeBp: 600, cimrEmployerBp: 780, workAccidentBp: null, salaryBankAccountId: null, cnssHoursRounding: null,
+  updatedAt: '2026-01-02T09:00:00.000Z', cimrProduct: 'al_kamil',
+}];
 
 const profile = (employeeId: string): OpOutput<typeof payrollEmployeeProfile> => ({
   terms: employeeId === E(3) ? [] : [{ id: '00000000-0000-4000-8000-00000000f001', validFrom: '2026-01-01', payBasis: employeeId === E(2) ? 'jour' : 'mois', amountCentimes: employeeId === E(2) ? 15_000 : 650_000,
@@ -171,7 +194,9 @@ function strict(e: FixtureEntry): FixtureEntry {
   };
 }
 
-function renderAt(path: string, o: { permissions?: string[]; first?: FixtureEntry[]; get?: (id: string) => Run } = {}) {
+type Routes = Record<string, Answer | Answer[] | ((body: unknown) => Answer)>;
+
+function renderAt(path: string, o: { permissions?: string[]; first?: FixtureEntry[]; get?: (id: string) => Run; routes?: Routes } = {}) {
   const get = o.get ?? ((id: string) => (id === PREV ? prevRun() : run()));
   const transport = fixtureTransport([
     ...(o.first ?? []).map(strict),
@@ -185,8 +210,10 @@ function renderAt(path: string, o: { permissions?: string[]; first?: FixtureEntr
     strict(fixture(payrollRunCompute, { included: 2, excluded: 1, blocking: 1 })),
     strict(fixture(payrollRunCheck, { id: RUN })),
     ...[fixture(payrollRunCancel, { id: RUN })].map(strict),
+    strict(fixture(payrollSettingsList, SETTINGS)),
+    strict(fixture(payrollSettingsSet, { id: '00000000-0000-4000-8000-00000000e502' })),
     ...companyServer({ isOwner: true }),
-  ], { 'GET /v1/web/session': { status: 200, body: { state: 'signed_in', displayName: 'Samir Démo' } } });
+  ], { 'GET /v1/web/session': { status: 200, body: { state: 'signed_in', displayName: 'Samir Démo' } }, ...o.routes });
   const router = createMemoryRouter(appRoutes(), { initialEntries: [path] });
   render(
     <SessionGate transport={transport} queryClient={createQueryClient()}>
@@ -408,5 +435,191 @@ describe('Paie screens', { timeout: 60_000 }, () => {
     expect(await screen.findByText('الأجر الأساسي', {}, T)).toBeInTheDocument();
     expect(screen.getAllByText('الصافي الواجب أداؤه').length).toBeGreaterThan(0);
     expect(document.body.textContent).not.toMatch(/\b(warn|errors|fill|totals|person|changes)\.[a-z]/);
+  });
+});
+
+// Lead MUST-FIX on #236 and decisions D2 / D3 / D4 (0974) on the screens.
+describe('Paie 0974: no typed field lost, the insurance share, the CIMR contract', { timeout: 60_000 }, () => {
+  it('re-saving a person keeps the insurance share and the fields the dialog does not show', async () => {
+    const typed = { deductions: [{ rubric: 'assurance_sante', amountCentimes: 20_000 }], workedHolidayDays: 1,
+      refunds: [{ rubric: 'remboursement_frais', amountCentimes: 35_000 }] };
+    const { user, calls } = renderAt(at('saisie'), { get: () => run({ people: [{ ...amina(), typed }, brahim(), chaimae()] }) });
+    const people = await screen.findByRole('list', { name: 'Personnes payées ce mois' }, T);
+    await user.click(within(people).getByRole('button', { name: 'Saisir le mois de Amina Démo' }));
+    const dialog = await screen.findByRole('dialog', {}, T);
+    const insurance = await within(dialog).findByRole('group', { name: 'Assurance maladie (part salariale)' }, T);
+    expect(within(insurance).getByText('Retenue sur le net et déduite du revenu imposable.')).toBeInTheDocument();
+    expect(within(dialog).getByText('Frais remboursés sur justificatifs : versés avec la paie, hors IR et CNSS.')).toBeInTheDocument();
+    await user.click(within(dialog).getByRole('button', { name: 'Enregistrer' }));
+    await waitFor(() => expect(calls('payroll.run_fill')).toHaveLength(1));
+    expect(calls('payroll.run_fill')[0]!.input).toMatchObject({ employeeId: E(1), typed });
+  });
+
+  it('types an insurance share for a person: sent as deductions', async () => {
+    const { user, calls } = renderAt(at('saisie'));
+    const people = await screen.findByRole('list', { name: 'Personnes payées ce mois' }, T);
+    await user.click(within(people).getByRole('button', { name: 'Saisir le mois de Amina Démo' }));
+    const dialog = await screen.findByRole('dialog', {}, T);
+    const insurance = await within(dialog).findByRole('group', { name: 'Assurance maladie (part salariale)' }, T);
+    await user.click(within(insurance).getByRole('button', { name: "Ajouter une part d'assurance" }));
+    await user.selectOptions(within(insurance).getByLabelText('Rubrique'), 'assurance_sante');
+    await user.type(within(insurance).getByLabelText('Montant en DH'), '200');
+    await user.click(within(dialog).getByRole('button', { name: 'Enregistrer' }));
+    await waitFor(() => expect(calls('payroll.run_fill')).toHaveLength(1));
+    expect(calls('payroll.run_fill')[0]!.input).toMatchObject({ typed: { deductions: [{ rubric: 'assurance_sante', amountCentimes: 20_000 }] } });
+  });
+
+  it('Paramètres paie: the contract in force, Al Mounassib from a month on, the rubrics read-only', async () => {
+    const { user, calls } = renderAt('/a/paie/reglages');
+    expect(await screen.findByText(/Al Kamil, part salariale 6 %, part patronale 7,8 %/, {}, T)).toBeInTheDocument();
+    const rubrics = screen.getByRole('list', { name: 'Rubriques de paie' });
+    expect(within(rubrics).getByText(/Indemnité exonérée jusqu'au plafond légal \(transport\)/)).toBeInTheDocument();
+    expect(within(rubrics).getByText(/Assurance maladie, déduite du revenu imposable/)).toBeInTheDocument();
+    expect(within(rubrics).getAllByText(/Inactive/)).toHaveLength(1);
+    expect(screen.getByText("Un changement à partir d'un mois ne modifie pas les paramètres déjà enregistrés pour des mois plus tard.")).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText('À partir du mois'), { target: { value: '2026-09' } });
+    await user.clear(screen.getByLabelText('Part patronale (%)'));
+    await user.click(screen.getByRole('button', { name: 'Enregistrer le contrat' }));
+    expect(screen.getByRole('alert')).toHaveTextContent('Indiquez les deux taux, ou aucun.');
+    await user.type(screen.getByLabelText('Part patronale (%)'), '7,8');
+    await user.click(screen.getByRole('radio', { name: /Al Mounassib/ }));
+    await user.click(screen.getByRole('button', { name: 'Enregistrer le contrat' }));
+    await waitFor(() => expect(calls('payroll.settings_set')).toHaveLength(1));
+    expect(calls('payroll.settings_set')[0]!.input).toMatchObject({ validFrom: '2026-09-01', cimrEmployeeBp: 600, cimrEmployerBp: 780,
+      cimrProduct: 'al_mounassib', monthlyHours: '191.00', absenceDivisorDays: 26, irRounding: 'centime', amoSolidarityOnly: false });
+  });
+
+  // Fable review of #236: the IR paid back is named, and a run under a later regularisation says what to do.
+  it('a negative IR line reads "Régularisation IR"; a later December run blocks, said in words', async () => {
+    const back = amina({ warnings: [{ code: 'ytd_later_month_posted', blocking: true, detail: 12 }] });
+    back.lines = back.lines.map((l) => (l.rubric === 'ir' ? { ...l, deductionCentimes: -18_907 } : l));
+    renderAt(at('calcul', `&p=${E(1)}`), { get: () => run({ people: [back, brahim(), chaimae()] }) });
+    expect(await screen.findByText('Régularisation IR', {}, T)).toBeInTheDocument();
+    expect(screen.getByText(/La paie de décembre \(décembre ou mois de départ\) a déjà régularisé l'IR de l'année : annulez d'abord cette paie/))
+      .toBeInTheDocument();
+  });
+
+  it('Paramètres paie read-only without payroll.prepare; in Arabic, right to left', async () => {
+    await setLanguage('ar');
+    const { calls } = renderAt('/a/paie/reglages', { permissions: VIEW });
+    expect(await screen.findByRole('heading', { name: 'عقد الصندوق المهني المغربي للتقاعد' }, T)).toBeInTheDocument();
+    expect(document.documentElement.dir).toBe('rtl');
+    expect(screen.getByText(/الكامل/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'حفظ العقد' })).toBeNull();
+    expect(screen.getByText(/تعويض معفى إلى غاية السقف القانوني \(transport\)/)).toBeInTheDocument();
+    expect(document.body.textContent).not.toMatch(/\breglages\.[a-z]/);
+    expect(calls('payroll.settings_set')).toHaveLength(0);
+  });
+});
+
+// ---- C7: the payslip PDF on a posted run and on a person's card -------------------------------------------------
+
+const SLIP = '00000000-0000-4000-8000-00000000d001';
+const SLIP_KARIM = '00000000-0000-4000-8000-00000000d002';
+const PDF_PATH = (id: string) => `POST /v1/payroll/payslips/${id}/pdf`;
+const posted = (): Run =>
+  run({ status: 'valide', checkedAt: '2026-11-29T10:00:00.000Z', postedAt: '2026-11-30T10:00:00.000Z', number: 'PAIE-2026-0011', warnings: [], people: [amina()] });
+type Slip = OpOutput<typeof payrollPayslipsList>[number];
+const slip = (o: Partial<Slip>): Slip => ({
+  id: SLIP, employeeId: E(1), displayName: 'Amina Démo', year: 2026, month: 11, number: 'BP-2026-0021', status: 'valide', cancelledAt: null,
+  payBasis: 'mois', payMethod: 'virement', dependents: 2, daysDeclared: 26, grossCentimes: 650_000, netTaxableCentimes: 380_930, irCentimes: 0,
+  netCentimes: 608_430, netToPayCentimes: 608_430, employerTotalCentimes: 132_595, totals: { net_to_pay_centimes: 608_430 }, fileId: null, lines: [], ...o,
+});
+const SLIPS = [slip({}), slip({ id: SLIP_KARIM, employeeId: E(2), displayName: 'Karim Démo', number: 'BP-2026-0022', netToPayCentimes: 320_000 })];
+const PDF_OK: Answer = { status: 200, body: { fileName: 'Bulletin de paie - BP-2026-0021.pdf', pdfBase64: 'JVBERi0xLjM=', bytes: 8 } };
+
+describe('Paie C7: Bulletin de paie (PDF)', { timeout: 60_000 }, () => {
+  const saved: string[] = [];
+  const stubDownloads = () => {
+    saved.length = 0;
+    URL.createObjectURL = vi.fn(() => 'blob:payslip');
+    URL.revokeObjectURL = vi.fn();
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) {
+      saved.push(this.download);
+    });
+  };
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('a posted run lists its payslips; the first print asks the payment date, then the PDF is saved', async () => {
+    stubDownloads();
+    const bodies: unknown[] = [];
+    const { user, calls } = renderAt(at('controle'), {
+      permissions: [...VIEW],
+      get: () => posted(),
+      first: [fixture(payrollPayslipsList, SLIPS)],
+      routes: {
+        [PDF_PATH(SLIP)]: (body) => {
+          bodies.push(body);
+          return (body as { paidOn?: string }).paidOn ? PDF_OK : { status: 409, body: { code: 'payslip_incomplete', detail: 'paid_on' } };
+        },
+      },
+    });
+    const list = await screen.findByRole('list', { name: 'Bulletins de paie' }, T);
+    const rows = within(list).getAllByRole('listitem');
+    expect(rows).toHaveLength(2);
+    expect(within(rows[0]!).getByText('BP-2026-0021')).toBeInTheDocument();
+    expect(within(rows[0]!).getByText(/6\s?084,30/)).toBeInTheDocument();
+    await user.click(within(rows[0]!).getByRole('button', { name: 'Bulletin de paie (PDF)' }));
+    const dialog = await screen.findByRole('dialog', {}, T);
+    expect(within(dialog).getByText('Date de paiement')).toBeInTheDocument();
+    const box = within(dialog).getByLabelText('Payé le');
+    await user.clear(box);
+    await user.type(box, '30/11/2026{Enter}');
+    await user.click(within(dialog).getByRole('button', { name: 'Imprimer le bulletin' }));
+    await waitFor(() => expect(saved).toEqual(['Bulletin de paie - BP-2026-0021.pdf']));
+    expect(bodies).toEqual([{}, { paidOn: '2026-11-30' }]);
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(calls(PDF_PATH(SLIP_KARIM))).toHaveLength(0);
+  });
+
+  it('a mention missing on a card is said by name, never a half-empty payslip', async () => {
+    stubDownloads();
+    const { user } = renderAt(at('controle'), {
+      permissions: [...VIEW],
+      get: () => posted(),
+      first: [fixture(payrollPayslipsList, SLIPS)],
+      routes: { [PDF_PATH(SLIP_KARIM)]: { status: 409, body: { code: 'payslip_incomplete', detail: 'employee_cnss,employer_cnss,paid_on' } } },
+    });
+    const list = await screen.findByRole('list', { name: 'Bulletins de paie' }, T);
+    await user.click(within(within(list).getAllByRole('listitem')[1]!).getByRole('button', { name: 'Bulletin de paie (PDF)' }));
+    const alert = await screen.findByRole('alert', {}, T);
+    expect(within(alert).getByText(/Le bulletin ne peut pas être fait/)).toBeInTheDocument();
+    expect(within(alert).getByText("le n° CNSS de l'employé")).toBeInTheDocument();
+    expect(within(alert).getByText("le n° d'affiliation CNSS de la société")).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(saved).toEqual([]);
+  });
+
+  it("a person's card of a posted run: its payslip and the PDF (already printed: no question)", async () => {
+    stubDownloads();
+    const { user, calls } = renderAt(at('controle', `&p=${E(1)}`), {
+      permissions: [...VIEW],
+      get: () => posted(),
+      first: [fixture(payrollPayslipsList, SLIPS)],
+      routes: { [PDF_PATH(SLIP)]: PDF_OK },
+    });
+    expect(await screen.findByRole('heading', { name: 'Amina Démo' }, T)).toBeInTheDocument();
+    await user.click(await screen.findByRole('button', { name: 'Bulletin de paie (PDF)' }, T));
+    await waitFor(() => expect(saved).toEqual(['Bulletin de paie - BP-2026-0021.pdf']));
+    expect(calls(PDF_PATH(SLIP))).toHaveLength(1);
+  });
+
+  it('no payslip list before posting; a failing list is said, with a retry', async () => {
+    renderAt(at('controle'), { get: () => run({ status: 'verifie', checkedAt: '2026-11-29T10:00:00.000Z', warnings: [], people: [amina()] }) });
+    expect(await screen.findByRole('button', { name: 'Valider la paie' }, T)).toBeDisabled();
+    expect(screen.queryByRole('region', { name: 'Bulletins de paie' })).toBeNull();
+    cleanup();
+    renderAt(at('controle'), { get: () => posted(), first: [failure(payrollPayslipsList, 500, 'internal')] });
+    const card = await screen.findByRole('region', { name: 'Bulletins de paie' }, T);
+    expect(await within(card).findByRole('button', { name: /Réessayer/ }, T)).toBeInTheDocument();
+  });
+
+  it('Arabic: the payslip list and its buttons in Arabic', async () => {
+    await setLanguage('ar');
+    renderAt(at('controle'), { get: () => posted(), first: [fixture(payrollPayslipsList, SLIPS)] });
+    expect(await screen.findByRole('list', { name: 'أوراق الأداء' }, T)).toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: 'ورقة الأداء (PDF)' })).toHaveLength(2);
   });
 });
