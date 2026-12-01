@@ -43,6 +43,12 @@ export async function withEvent<T>(key: string, write: (eventId: string, stamp: 
   }
 }
 
+/** FW3: after a reload, the pending event of a roll call kept in the outbox (same content = same id and clock). */
+export function adoptEvent(key: string, id: string, stamp: string): void {
+  if (!pending.has(key)) pending.set(key, id);
+  if (!stamps.has(key)) stamps.set(key, stamp);
+}
+
 /** The same chosen file (role, name, size, date) = the same pending upload id. */
 export function fileKey(role: 'face' | 'id', f: { name: string; size: number; lastModified: number }): string {
   return `${role}|${f.name}|${f.size}|${f.lastModified}`;

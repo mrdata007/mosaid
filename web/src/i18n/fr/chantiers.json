@@ -278,6 +278,7 @@
   "terrain": {
     "pick": "Mes chantiers",
     "pickHelp": "Choisissez le chantier.",
+    "pickOffice": "Vous n'êtes dans l'équipe d'aucun chantier : vous les voyez en tant que responsable. Choisissez le chantier.",
     "noSiteTitle": "Aucun chantier",
     "noSiteHelp": "Le bureau doit vous ajouter à l'équipe d'un chantier.",
     "noSiteCreate": "Créez un chantier pour que les équipes puissent l'ouvrir ici.",

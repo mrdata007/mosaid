@@ -5,7 +5,7 @@
 // proposal_pending, refuse with a reason), the new workers (accept with / without wages.edit, self-decision
 // refused, ID card on demand), the month (gross only with wages.view, "Sans n° CNSS", CSV export).
 import { attendanceSheetSave, mePermissions, workersPropose, workersReject } from '@erp/contract';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -19,6 +19,7 @@ import { companyServer } from '../../fixtures';
 import { APPS, firstAction, visibleApps, visibleMenu } from '../../registry';
 import { POINTAGE } from '../app';
 import { resetPending } from '../events';
+import { outboxEntries, resetOutbox } from '../outbox';
 import { ID_DOCS, PEOPLE, photoUploadRoute, pointageServer, POINTAGE_NOW, PROPOSALS, SHEETS, SITES, TODAY, W, type PointageOptions } from '../fixtures';
 
 const CHIEF = ['attendance.draft', 'sites.view'];
@@ -49,6 +50,8 @@ beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date'] });
   vi.setSystemTime(new Date(POINTAGE_NOW));
   resetPending();
+  localStorage.clear();
+  resetOutbox(true);
 });
 afterEach(() => vi.useRealTimers());
 
@@ -118,6 +121,32 @@ describe('M-PT-01 Appel du jour', () => {
     const [a, b] = calls('attendance.sheet_save').map((c) => c.input as { clientEventId: string; deviceAt: string });
     expect(a!.clientEventId).toBe(b!.clientEventId);
     expect(a!.deviceAt).toBe(b!.deviceAt);
+  });
+
+  it('FW3: the tap made with no network is kept on the phone, says so truthfully, survives a reload and goes once with the first event id', async () => {
+    const down = failure(attendanceSheetSave, 503, 'internal');
+    const first = renderAt(`/a/pointage/appel?site=${SITES.anfa.id}`, { first: [down] });
+    await screen.findByRole('list', { name: 'Ouvriers' });
+    await first.user.click(within(card('Ahmed Benali')).getByRole('button', { name: 'Présent' }));
+    await first.user.click(screen.getByRole('button', { name: 'Enregistrer' }));
+    // the message is only the promise that is kept: "gardé sur ce téléphone", not the old "Rien n'est perdu"
+    expect(await screen.findByRole('alert')).toHaveTextContent("L'appel est gardé sur ce téléphone");
+    expect(screen.queryByText(/Rien n'est perdu/)).toBeNull();
+    expect(screen.getByText("1 appel en attente d'envoi (il partira au retour du réseau).")).toBeInTheDocument();
+    expect(outboxEntries()).toHaveLength(1);
+    const keptId = (first.calls('attendance.sheet_save')[0]!.input as { clientEventId: string }).clientEventId;
+    expect(first.calls('attendance.sheet_save')).toHaveLength(1);
+    // a reload: the page is rebuilt, the in-memory ids are gone, the browser storage stays
+    cleanup();
+    resetPending();
+    resetOutbox();
+    const second = renderAt(`/a/pointage/appel?site=${SITES.anfa.id}`);
+    await screen.findByRole('list', { name: 'Ouvriers' });
+    // network back: it is sent by itself on opening, once, with the first event id
+    await waitFor(() => expect(second.calls('attendance.sheet_save')).toHaveLength(1));
+    expect((second.calls('attendance.sheet_save')[0]!.input as { clientEventId: string }).clientEventId).toBe(keptId);
+    await waitFor(() => expect(outboxEntries()).toHaveLength(0));
+    expect(screen.queryByText(/en attente d'envoi/)).toBeNull();
   });
 
   it('the shared site phone (no sites.view) drafts the roll call but cannot sign it: said in words', async () => {

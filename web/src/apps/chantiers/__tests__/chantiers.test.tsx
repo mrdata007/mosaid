@@ -638,3 +638,22 @@ describe('G3 Sur le chantier: no site is one empty state, never a stray "Choisis
     expect(screen.queryByText('Choisissez le chantier.')).toBeNull();
   });
 });
+
+describe('FW3 (MOS-UX-014) the owner in no team is not stopped on the phone', () => {
+  it('Sur le chantier: the owner sees the sites as office and can open one', async () => {
+    renderAt('/a/chantiers/terrain', { server: { noTeam: true } });
+    expect(await screen.findByText(/vous les voyez en tant que responsable/)).toBeInTheDocument();
+    expect(screen.queryByText("Le bureau doit vous ajouter à l'équipe d'un chantier.")).toBeNull();
+    expect(screen.getByRole('link', { name: /Villa Bouskoura/ })).toHaveAttribute('href', `/a/chantiers/terrain?p=${siteId(1)}`);
+  });
+
+  it('Demander du matériel: same list, each site leads to the request form', async () => {
+    renderAt('/a/chantiers/demande', { server: { noTeam: true } });
+    expect(await screen.findByRole('link', { name: /Immeuble Maarif/ })).toHaveAttribute('href', `/a/chantiers/demande?p=${siteId(2)}`);
+  });
+
+  it('a chief in no team still gets the sentence that says who adds him (no invented right)', async () => {
+    renderAt('/a/chantiers/demande', { role: 'chef', server: { noTeam: true } });
+    expect(await screen.findByText("Le bureau doit vous ajouter à l'équipe d'un chantier.")).toBeInTheDocument();
+  });
+});
