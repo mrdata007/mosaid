@@ -12,7 +12,7 @@
 --   * The run's profile (app._payroll_profile) carries pay_profile / cnss_subject for a gérant only, so the terms of
 --     everyone else (and every run source stored before this migration) keep their exact shape, and a change of the
 --     switch makes a computed run stale (0958/0960 triggers compare the terms).
---   * Ledger: new rule key payroll_management, default 61715 "Rémunérations des administrateurs, gérants et
+--   * Ledger (the key itself is created by 1034): rule key payroll_management, default 61715 "Rémunérations des administrateurs, gérants et
 --     associés" (CGNC; account numbers are data, allowed class 6171). The run's aggregated entry debits a gérant's
 --     gains there instead of 61711 / 61712 / 61713 (the payslip lines keep their rubric's key: what kind of pay it
 --     is). Employer contributions stay on their keys (61741 ...).
@@ -27,7 +27,7 @@
 --                                               created again; a 9-argument call still works), owner-only rule
 --   app.employee_pay_profile         0953:103  + pay_profile, cnss_subject
 --   app._payroll_profile             0957:67   + pay_profile, cnss_subject in 'terms' for a gérant only
---   ledger_account_rules_key_check   0974:68   + payroll_management
+--   (ledger_account_rules_key_check + payroll_management: moved to 1034, copied from 1031)
 --   app._payroll_run_ledger_lines    0974:442  gains of a gérant -> payroll_management; the CNSS switch check; every
 --                                               key resolves (Fable review)
 
@@ -213,46 +213,8 @@ ALTER FUNCTION app._payroll_profile(uuid, uuid, date) OWNER TO app_owner;
 REVOKE ALL ON FUNCTION app._payroll_profile(uuid, uuid, date) FROM PUBLIC, app_user;
 
 -- ---------------------------------------------------------------------------------------------
--- 4. Ledger key of the gérant's pay (account numbers are data; [Verify] with the accountant)
+-- 4. Ledger key of the gérant's pay: in 1034 (after W4-4's 1031, which restates the same CHECK; lead on #252)
 -- ---------------------------------------------------------------------------------------------
--- Same guard as 0730 / 0960 / 0974: only once 0329 is installed (0329 restates the CHECK without later keys).
-DO $key$
-BEGIN
-  IF NOT EXISTS (SELECT 1 FROM public.schema_migrations WHERE version = '0329') THEN RETURN; END IF;
-  INSERT INTO public.ledger_rule_defaults (key, code, allowed_prefixes) VALUES
-    ('payroll_management', '61715', '{6171}')
-  ON CONFLICT (key) DO NOTHING;
-
-  -- Restated from 0974_payroll_cimr_exempt_insurance.sql:68 (+ payroll_management).
-  ALTER TABLE public.ledger_account_rules
-    DROP CONSTRAINT ledger_account_rules_key_check,
-    ADD CONSTRAINT ledger_account_rules_key_check CHECK (key IN (
-      'customers', 'customer_notes', 'customer_holdbacks', 'suppliers', 'supplier_notes', 'supplier_accruals',
-      'customer_advances', 'supplier_advances',
-      'vat_collected', 'vat_deductible', 'vat_deductible_assets', 'vat_due', 'vat_credit', 'vat_withheld', 'vat_on_advances',
-      'vat_withholding_payable', 'vat_lost_charge',
-      'bank', 'cash', 'cheques_in_hand', 'cheques_deposited', 'notes_deposited', 'cheques_issued',
-      'sales_goods', 'sales_finished', 'sales_no_item', 'sales_discount_goods', 'sales_discount_other',
-      'purchase_discount_goods', 'purchase_discount_materials', 'purchase_goods', 'purchase_raw', 'purchase_consumable',
-      'purchase_packaging', 'purchase_no_item',
-      'stock_goods', 'stock_raw', 'stock_consumable', 'stock_packaging', 'stock_finished',
-      'var_goods', 'var_raw', 'var_consumable', 'var_packaging', 'var_finished',
-      'stock_correction_prior_years',
-      'expense_default', 'contract_penalties', 'holdback_other', 'cash_shortage', 'cash_surplus',
-      'opening_balance', 'result_profit', 'result_loss',
-      'payroll_wages', 'payroll_bonuses', 'payroll_allowances', 'payroll_social_employer', 'payroll_family_allowances', 'payroll_tfp',
-      'payroll_retirement_employer', 'payroll_net', 'payroll_cnss', 'payroll_retirement', 'payroll_ir', 'payroll_advances',
-      'payroll_insurance', 'payroll_management'));
-
-  -- Existing companies (new ones are seeded from ledger_rule_defaults by the 0302 company trigger).
-  INSERT INTO public.ledger_account_rules (company_id, key, account_id, from_seed)
-  SELECT a.company_id, d.key, a.id, true
-    FROM public.ledger_rule_defaults d
-    JOIN public.ledger_accounts a ON a.code = d.code AND a.active AND NOT a.is_group
-   WHERE d.key = 'payroll_management'
-  ON CONFLICT DO NOTHING;
-END
-$key$;
 
 -- ---------------------------------------------------------------------------------------------
 -- 5. The run's ledger lines: a gérant's gains on payroll_management; the CNSS switch checked
