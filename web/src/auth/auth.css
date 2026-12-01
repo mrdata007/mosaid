@@ -301,9 +301,14 @@
   user-select: none;
 }
 
-/* the wordmark is dark ink: white on the dark theme, as the app's own header does */
-[data-theme="dark"] .mo-auth--split .mo-auth__logo {
-  filter: brightness(0) invert(1);
+/* the wordmark is dark ink: the dark theme shows the copy with the white word and the indigo m */
+.mo-auth--split .mo-auth__logo--dark,
+[data-theme="dark"] .mo-auth--split .mo-auth__logo--light {
+  display: none;
+}
+
+[data-theme="dark"] .mo-auth--split .mo-auth__logo--dark {
+  display: block;
 }
 
 .mo-auth__pane {

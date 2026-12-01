@@ -53,6 +53,15 @@ test('Enter (the phone keyboard\'s "next") on the identifier goes on to the empt
   expect(sent).toHaveLength(0);
 });
 
+test('dark theme: the logo with the white word (indigo m) replaces the dark-ink one', async ({ page }) => {
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await open(page);
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+  await expect(page.locator('.mo-auth__logo--dark')).toBeVisible();
+  await expect(page.locator('.mo-auth__logo--light')).toBeHidden();
+  await expect(page.getByRole('img', { name: 'Mosaid' })).toHaveCount(1);
+});
+
 test('show password: one name, its state in aria-pressed, the field switches type and keeps its value', async ({ page }) => {
   await open(page);
   const field = page.getByLabel('Mot de passe', { exact: true });
