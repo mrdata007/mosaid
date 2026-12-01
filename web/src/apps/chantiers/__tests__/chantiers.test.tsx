@@ -247,8 +247,8 @@ describe('chantiers kanban, list and create', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Créer le chantier' }));
     const name = within(dialog).getByLabelText('Nom du chantier');
     expect(name).toHaveAttribute('aria-invalid', 'true');
-    expect(name).toHaveAccessibleDescription('Choisissez un projet ou donnez un nom.');
-    expect(within(name.closest('.o-field') as HTMLElement).getByRole('alert')).toHaveTextContent('Choisissez un projet ou donnez un nom.');
+    expect(name).toHaveAccessibleDescription('Choisissez un projet ou saisissez un nom.');
+    expect(within(name.closest('.o-field') as HTMLElement).getByRole('alert')).toHaveTextContent('Choisissez un projet ou saisissez un nom.');
     expect(within(dialog).getAllByRole('alert')).toHaveLength(1);
     await user.type(name, 'V');
     expect(within(dialog).queryByRole('alert')).toBeNull();
@@ -262,7 +262,7 @@ describe('chantiers kanban, list and create', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Créer le chantier' }));
     const project = within(dialog).getByRole('combobox', { name: 'Projet' });
     expect(project).toHaveAttribute('aria-invalid', 'true');
-    expect(project).toHaveAccessibleDescription('Choisissez un projet ou donnez un nom.');
+    expect(project).toHaveAccessibleDescription('Choisissez un projet ou saisissez un nom.');
     expect(calls(chantiersCreate.name)).toHaveLength(0);
   });
 });

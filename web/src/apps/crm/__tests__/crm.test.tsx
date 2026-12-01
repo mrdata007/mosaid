@@ -379,7 +379,7 @@ describe('CR-10 form', () => {
 
   it('"Créer le client" refuses a phone that is not one, under the phone field, and sends nothing', async () => {
     const { user, calls } = renderAt(`/a/crm/pipeline/${oppId(1)}`);
-    await action('Gagné');
+    await action('Gagnée');
     await user.click(screen.getByRole('button', { name: 'Créer le client' }));
     const dialog = screen.getByRole('dialog', { name: 'Créer le client' });
     const phone = within(dialog).getByLabelText('Téléphone');
