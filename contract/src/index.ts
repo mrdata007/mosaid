@@ -110,7 +110,7 @@ export * from './admin.js';
 
 // sage-task-1
 import { BANK_ACCOUNTS_OPS } from './ops/bank-accounts.js';
-import { PAY_RUN_OPS, PAYROLL_OPS, PAYSLIP_DOCUMENT_OPS, PAYSLIP_OPS } from './ops/payroll.js';
+import { PAY_RUN_OPS, PAYROLL_C8_OPS, PAYROLL_OPS, PAYSLIP_DOCUMENT_OPS, PAYSLIP_OPS } from './ops/payroll.js';
 export * from './ops/bank-accounts.js';
 // sage-task-3
 import { BANK_STATEMENT_OPS } from './ops/bank-statements.js';
@@ -143,6 +143,8 @@ export const ALL_OPS: readonly OpDef[] = [...CORE_OPS, ...AUTH_OPS, ...PEOPLE_OP
   ...PAYSLIP_OPS,
   // Payroll C7 (0976): the payslip document
   ...PAYSLIP_DOCUMENT_OPS,
+  // Payroll C8 (1000-1003): salary bank files, payments, advances
+  ...PAYROLL_C8_OPS,
   // sage-task-3
   ...BANK_STATEMENT_OPS,
   // Onboarding

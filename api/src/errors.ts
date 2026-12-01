@@ -7,6 +7,7 @@ export class ApiError extends Error {
   constructor(
     readonly status: number,
     readonly code: ApiErrorCode,
+    readonly detail?: string,
   ) {
     super(code);
   }
@@ -145,6 +146,11 @@ const CONFLICT: readonly DbCode[] = [
   'advances_unsupported',
   // Payroll C7 (0976)
   'payslip_incomplete',
+  // Payroll C8 (1000-1003)
+  'advance_exceeded',
+  'payments_exist',
+  'rib_missing',
+  'rib_invalid',
 ];
 
 function statusOf(code: DbCode): number {
@@ -170,6 +176,9 @@ const DETAIL_CODES: readonly string[] = [
   'vat_exemption_activation_out_of_scope',
   // Payroll C7 (0976): the missing mention codes only (PAYSLIP_MENTION_CODES), never a value.
   'payslip_incomplete',
+  // Payroll C8 (1003): names the person/account with a missing or invalid RIB
+  'rib_missing',
+  'rib_invalid',
 ];
 const DETAIL_MAX = 500;
 
@@ -178,7 +187,7 @@ export const EXPORT_ERROR_STATUS = { export_too_large: 413, export_unavailable: 
 
 /** Maps an error thrown by a query. null = unknown (answer 500 internal). `detail` only for DETAIL_CODES. */
 export function mapDbError(err: unknown): { status: number; code: ApiErrorCode; detail?: string } | null {
-  if (err instanceof ApiError) return { status: err.status, code: err.code };
+  if (err instanceof ApiError) return err.detail ? { status: err.status, code: err.code, detail: err.detail } : { status: err.status, code: err.code };
   const e = err as { code?: unknown; message?: unknown; detail?: unknown };
   const sqlstate = typeof e.code === 'string' ? e.code : '';
   const message = typeof e.message === 'string' ? e.message : '';

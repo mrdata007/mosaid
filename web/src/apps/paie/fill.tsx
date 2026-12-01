@@ -4,11 +4,12 @@
 // for this month (a reason is required and logged), split overtime by premium, type paid days, bonuses, refunds
 // and advances taken back, and acknowledge the warnings that need it. A fill replaces the whole object, so what
 // the dialog sends is everything RH means for the person. Nothing is computed here: Calculer does it.
-import { isPayrollOp, payrollEmployeeProfile, payrollRubricsList, payrollRunFill } from '@erp/contract';
+import { isPayrollOp, payrollAdvancesList, payrollEmployeeProfile, payrollRubricsList, payrollRunFill } from '@erp/contract';
 import { useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { useId, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useApiClient, useOp } from '../../api/query';
+import { formatMoney } from '../../i18n/format';
 import { Dialog } from '../../views/dialog/Dialog';
 import { parseMoney } from '../../views/form/parse';
 import { ErrorState, Loading, useToast } from '../../views/states/states';
@@ -175,6 +176,8 @@ function FillForm({ run, person, basis, termsSource, onClose }: { run: Run; pers
   const eventFor = useEventFor();
   const write = useWrite();
   const rubricsQ = useOp(payrollRubricsList, {});
+  const advancesQ = useOp(payrollAdvancesList, { employeeId: person.employeeId });
+  const openAdvances = (advancesQ.data ?? []).filter((a) => a.status === 'active' && a.remainingCentimes > 0);
   const readText = useTimeReadText();
   const [d, setD] = useState<FillDraft>(() => draftOf(person.typed));
   const [problem, setProblem] = useState<FillProblem | null>(null);
@@ -291,6 +294,30 @@ function FillForm({ run, person, basis, termsSource, onClose }: { run: Run; pers
         </Section>
 
         <Section title={t('fill.advances')}>
+          {openAdvances.length > 0 && (
+            <div className="o-pa-chips">
+              <span className="o-pa-help">{t('advances.pickOpen')}</span>
+              {openAdvances.map((adv) => {
+                const suggested = adv.recoverMode === 'fixed' && adv.recoverCentimes
+                  ? Math.min(adv.remainingCentimes, adv.recoverCentimes)
+                  : adv.remainingCentimes;
+                const amtStr = `${Math.floor(suggested / 100)},${String(suggested % 100).padStart(2, '0')}`;
+                const picked = d.advances.some((x) => x.ref === adv.displayNumber);
+                const btnLabel = `${adv.displayNumber} (${formatMoney(suggested)})`;
+                return (
+                  <button
+                    key={adv.id}
+                    type="button"
+                    className="o-btn o-btn--secondary"
+                    disabled={picked}
+                    onClick={() => set({ advances: [...d.advances, { ref: adv.displayNumber, amount: amtStr }] })}
+                  >
+                    {btnLabel}
+                  </button>
+                );
+              })}
+            </div>
+          )}
           <div className="o-pa-lines">
             {d.advances.map((a, i) => (
               <div key={i} className="o-pa-lines__row" role="group" aria-label={t('fill.lineN', { label: t('fill.advance'), n: i + 1 })}>

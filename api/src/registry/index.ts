@@ -47,8 +47,8 @@ import { TEXT_CHAT_ENTRIES, TEXT_CHAT_INTERNAL_ENTRIES } from './text-chat.js';
 import { MAIL_ENTRIES } from './mail.js';
 // sage-task-1
 import { BANK_ACCOUNTS_ENTRIES } from './bank-accounts.js';
-// Payroll C2 (0952-0954)
-import { PAYROLL_ENTRIES } from './payroll.js';
+// Payroll C2 (0952-0954) + C8 (1000-1003)
+import { PAYROLL_ENTRIES, PAYROLL_INTERNAL_ENTRIES } from './payroll.js';
 import { LEDGER_ENTRIES } from './ledger.js';
 // Pre-wiring 2026-11-25 (lanes L2, L3): empty lists, the lane fills them
 import { CHECKS_ENTRIES } from './checks.js';
@@ -143,4 +143,5 @@ export const INTERNAL_REGISTRY: ReadonlyMap<string, RegistryEntry> = toRegistry(
   ...INBOX_INTERNAL_ENTRIES,
   ...AI_INTERNAL_ENTRIES,
   ...IMPORTS_INTERNAL_ENTRIES,
+  ...PAYROLL_INTERNAL_ENTRIES,
 ]);

@@ -1,0 +1,376 @@
+// Payroll C8 API tests: golden bytes for SIMT type 34 & configurable CSV, refusal on missing/bad RIB
+// naming the person, advance receipt PDF, run payments & AI wall through HTTP/executor.
+import { createHash, randomUUID } from 'node:crypto';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { isPayrollOp, PAYROLL_C8_OPS } from '@erp/contract';
+import { seedCompany, type SeededCompany } from '../../db/src/seed.js';
+import { createTestDb, type TestDb } from '../../db/src/testing.js';
+import type { DbPool } from '../src/db.js';
+import { ApiError } from '../src/errors.js';
+import { runOp, type ExecDeps } from '../src/executor.js';
+import type { MasterKey } from '../src/files/crypto.js';
+import {
+  buildSalaryCsvFile,
+  buildSimt34File,
+  type ValidatedTransferData,
+  validateAndUnsealTransferData,
+} from '../src/payroll/bank-file.js';
+import { REGISTRY } from '../src/registry/index.js';
+import { buildServer } from '../src/server.js';
+import { fakeSessions, poolFor, testConfig } from './helpers.js';
+
+const MASTER_HEX = '00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff';
+const MASTER: MasterKey = { id: 'test-c8', key: Buffer.from(MASTER_HEX, 'hex') };
+const NOW = new Date('2026-03-31T14:25:36Z');
+
+const VALID_RIB_BANK = '011780000012345678901296';
+const VALID_RIB_EMP1 = '007780000123456789012396';
+const VALID_RIB_E2 = '022780000987654321098786';
+const BAD_MOD97_RIB = '022780000987654321098700';
+
+describe('golden SIMT type 34 & configurable CSV byte generators (unit)', () => {
+  const sample: ValidatedTransferData = {
+    companyName: 'Atlas Bâtiment S.A.R.L',
+    emitterRib: VALID_RIB_BANK,
+    emitterBankAccountId: '00000000-0000-4000-8000-0000000000a1',
+    executionDate: '2026-03-31',
+    run: { id: '00000000-0000-4000-8000-0000000000r1', year: 2026, month: 3, number: 'PAIE-2026-0001' },
+    beneficiaries: [
+      {
+        employeeId: '00000000-0000-4000-8000-0000000000e1',
+        displayName: 'Salma El Idrissi',
+        payslipNumber: 'BP-2026-0001',
+        netToPayCentimes: 650_025,
+        rib: VALID_RIB_EMP1,
+      },
+      {
+        employeeId: '00000000-0000-4000-8000-0000000000e2',
+        displayName: 'Karim Benali',
+        payslipNumber: 'BP-2026-0002',
+        netToPayCentimes: 1_234_500,
+        rib: VALID_RIB_E2,
+      },
+    ],
+    totalCentimes: 1_884_525,
+  };
+
+  it('produces exact golden 500-byte CRLF SIMT virement type 34 bytes', () => {
+    const out = buildSimt34File(sample, NOW);
+    const expectedHeader =
+      '10' +
+      '011' +
+      '780' +
+      '011780' +
+      '20260331' +
+      '142536' +
+      '000001' +
+      'MAD' +
+      '2' +
+      '34' +
+      VALID_RIB_BANK +
+      'ATLAS BATIMENT S.A.R.L                  ' +
+      '20260331' +
+      'PAIE-2026-0001      ' +
+      ' '.repeat(368);
+    const expectedLine1 =
+      '04' +
+      '34' +
+      '000001' +
+      VALID_RIB_BANK +
+      VALID_RIB_EMP1 +
+      '000000000650025' +
+      'SALMA EL IDRISSI                        ' +
+      'BP-2026-0001        ' +
+      'SALAIRE 03/2026                                   ' +
+      '20260331' +
+      ' '.repeat(309);
+    const expectedLine2 =
+      '04' +
+      '34' +
+      '000002' +
+      VALID_RIB_BANK +
+      VALID_RIB_E2 +
+      '000000001234500' +
+      'KARIM BENALI                            ' +
+      'BP-2026-0002        ' +
+      'SALAIRE 03/2026                                   ' +
+      '20260331' +
+      ' '.repeat(309);
+    const expectedTrailer =
+      '11' +
+      '34' +
+      '00000002' +
+      '000000000001884525' +
+      ' '.repeat(470);
+
+    const expectedStr = [expectedHeader, expectedLine1, expectedLine2, expectedTrailer].join('\r\n') + '\r\n';
+    expect(expectedHeader).toHaveLength(500);
+    expect(expectedLine1).toHaveLength(500);
+    expect(expectedLine2).toHaveLength(500);
+    expect(expectedTrailer).toHaveLength(500);
+    expect(out.fileName).toBe('virement-paie-2026-0001-simt34.txt');
+    expect(out.content.equals(Buffer.from(expectedStr, 'ascii'))).toBe(true);
+    expect(out.content.byteLength).toBe(4 * 502);
+    expect(out.sha256).toBe(createHash('sha256').update(out.content).digest('hex'));
+  });
+
+  it('produces exact golden configurable CSV bytes (columns, separator, date format, amount format)', () => {
+    const out = buildSalaryCsvFile(sample, {
+      separator: ',',
+      dateFormat: 'YYYY-MM-DD',
+      amountFormat: 'decimal_comma',
+      includeHeader: true,
+      columns: ['payslip_number', 'employee_name', 'rib', 'amount', 'execution_date'],
+    });
+    const expectedCsv = [
+      'Bulletin,Beneficiaire,RIB,Montant,Date execution',
+      `BP-2026-0001,Salma El Idrissi,${VALID_RIB_EMP1},"6500,25",2026-03-31`,
+      `BP-2026-0002,Karim Benali,${VALID_RIB_E2},"12345,00",2026-03-31`,
+    ].join('\r\n') + '\r\n';
+    expect(out.fileName).toBe('virement-paie-2026-0001.csv');
+    expect(out.content.equals(Buffer.from(expectedCsv, 'utf8'))).toBe(true);
+
+    const outCentimes = buildSalaryCsvFile(sample, {
+      separator: '\t',
+      dateFormat: 'YYYYMMDD',
+      amountFormat: 'centimes',
+      includeHeader: false,
+      columns: ['rib', 'amount', 'execution_date'],
+    });
+    const expectedNoHead = [
+      `${VALID_RIB_EMP1}\t650025\t20260331`,
+      `${VALID_RIB_E2}\t1234500\t20260331`,
+    ].join('\r\n') + '\r\n';
+    expect(outCentimes.content.equals(Buffer.from(expectedNoHead, 'utf8'))).toBe(true);
+  });
+
+  it('refuses when any virement beneficiary RIB is missing, naming the person', async () => {
+    await expect(validateAndUnsealTransferData({
+      company_id: '00000000-0000-4000-8000-0000000000c1',
+      company_name: 'Atlas',
+      execution_date: '2026-03-31',
+      run: { id: 'r1', year: 2026, month: 3, number: 'PAIE-2026-0001' },
+      bank_account: {
+        id: 'b1', label: 'Compte', bank_name: 'BMCE', rib_last4: null, rib_key_id: null, rib_enc_b64: null, wrapped_key: null,
+      },
+      beneficiaries: [],
+    }, MASTER)).rejects.toMatchObject({ code: 'rib_missing', detail: 'Compte' });
+  });
+});
+
+describe('C8 HTTP endpoints and executor integration', () => {
+  let t: TestDb;
+  let c: SeededCompany;
+  let pool: DbPool;
+  let exec: ExecDeps;
+  let empVirementValid: string;
+  let empVirementNoRib: string;
+  let empCashNoRib: string;
+  let bankId: string;
+  let runId: string;
+  const tokens = { owner: 'tok-owner', rh: 'tok-rh', admin: 'tok-admin', finance: 'tok-finance' };
+
+  beforeAll(async () => {
+    t = await createTestDb();
+    c = await seedCompany(t, 'API C8 Societe Fictive');
+    pool = poolFor(t, 2);
+    const stale = new Date(NOW.getTime() - 2 * 60 * 60 * 1000);
+    const ctx = (role: 'owner' | 'rh' | 'admin' | 'finance', pinAt = NOW) => ({
+      userId: c.userIds[role], companyId: c.companyId, deviceId: c.deviceId, pinVerifiedAt: pinAt,
+    });
+    exec = {
+      pool,
+      now: () => NOW,
+      filesMasterKey: MASTER,
+      sessions: fakeSessions({
+        [tokens.owner]: ctx('owner'),
+        [tokens.rh]: ctx('rh', stale),
+        [tokens.admin]: ctx('admin'),
+        [tokens.finance]: ctx('finance'),
+      }),
+    };
+
+    await t.asUser({ companyId: c.companyId, userId: c.userIds.owner, deviceId: c.deviceId }, async (x) => {
+      await x('SELECT app.set_payroll_enabled(true)');
+    });
+    await t.asAdmin(async (x) => {
+      await x(`SELECT app.admin_verify_legal_parameter(code, valid_from, 'Comptable API C8', '2026-11-30T09:00:00Z', 'Décision API C8')
+                 FROM legal_parameters WHERE code LIKE 'payroll.%' AND valid_from = '2026-01-01'`);
+    });
+    await runOp(exec, REGISTRY.get('ledger.activate')!, tokens.owner, { clientEventId: randomUUID(), booksStart: '2026-01-01', recoversVat: true });
+
+    // Create company bank account with sealed VALID_RIB_BANK via bank_accounts.add.
+    const bankAdded = await runOp(exec, REGISTRY.get('bank_accounts.add')!, tokens.owner, {
+      clientEventId: randomUUID(), label: 'Compte Paie', bankName: 'Banque Fictive', rib: VALID_RIB_BANK,
+    }) as { id: string };
+    bankId = bankAdded.id;
+
+    // Create 3 employees: 1 virement with RIB, 1 cash without RIB, 1 virement without RIB (added for refusal test).
+    const mkEmp = async (name: string, cnss: string, method: 'virement' | 'especes', rib?: string) => {
+      const [row] = await t.asAdmin((x) => x<{ id: string }>(
+        `INSERT INTO employees (company_id, display_name, face_photo_path, hourly_cost_centimes, worker_kind, cnss_number, cnss_state, hired_on)
+         VALUES ($1, $2, 'p/f.jpg', 0, 'permanent', $3, 'immatricule', '2020-01-01') RETURNING id::text AS id`,
+        [c.companyId, name, cnss],
+      ));
+      const eid = row!.id;
+      await runOp(exec, REGISTRY.get('payroll.pay_terms_set')!, tokens.rh, {
+        clientEventId: randomUUID(), employeeId: eid, validFrom: '2026-01-01', payBasis: 'mois', amountCentimes: 600_000,
+        timeSource: 'manual', seniorityStart: null, cimrMember: false, contractKind: 'cdi',
+      });
+      await runOp(exec, REGISTRY.get('payroll.pay_facts_set')!, tokens.rh, {
+        clientEventId: randomUUID(), employeeId: eid, validFrom: '2026-01-01', dependents: 0, maritalStatus: 'celibataire',
+        address: null, payMethod: method,
+      });
+      if (rib) {
+        await runOp(exec, REGISTRY.get('payroll.rib_set')!, tokens.owner, {
+          clientEventId: randomUUID(), employeeId: eid, rib,
+        });
+      }
+      return eid;
+    };
+
+    empVirementValid = await mkEmp('Salma RIB Valide', 'C8API01', 'virement', VALID_RIB_EMP1);
+    empCashNoRib = await mkEmp('Hassan Especes', 'C8API02', 'especes');
+    empVirementNoRib = await mkEmp('Rachid Sans Rib', 'C8API03', 'virement');
+
+    // Open & post March 2026 run while Rachid is virement without RIB.
+    const opened = await runOp(exec, REGISTRY.get('payroll.run_open')!, tokens.rh, {
+      clientEventId: randomUUID(), year: 2026, month: 3,
+    }) as { id: string };
+    runId = opened.id;
+    await runOp(exec, REGISTRY.get('payroll.run_compute')!, tokens.rh, { runId });
+    await runOp(exec, REGISTRY.get('payroll.run_check')!, tokens.owner, { clientEventId: randomUUID(), runId });
+    await runOp(exec, REGISTRY.get('payroll.run_post')!, tokens.owner, { clientEventId: randomUUID(), runId });
+  }, 240_000);
+
+  afterAll(async () => {
+    await pool?.end();
+    await t?.db.close();
+  });
+
+  it('registers all C8 ops in the payroll.* wall namespace', () => {
+    expect(PAYROLL_C8_OPS.length).toBe(7);
+    for (const op of PAYROLL_C8_OPS) {
+      expect(isPayrollOp(op.name)).toBe(true);
+      expect(REGISTRY.get(op.name)?.op).toBe(op);
+    }
+  });
+
+  it('HTTP transfer-file refuses missing beneficiary RIB naming the person, then succeeds once RIB is set', async () => {
+    const app = buildServer({ db: pool, config: testConfig({ filesMasterKey: MASTER }), sessions: exec.sessions, now: exec.now });
+    try {
+      const badRes = await app.inject({
+        method: 'POST',
+        url: `/v1/payroll/runs/${runId}/transfer-file`,
+        headers: { 'x-mosaid-web': '1', authorization: `Bearer ${tokens.rh}` },
+        payload: { format: 'simt34', bankAccountId: bankId, executionDate: '2026-03-31' },
+      });
+      expect(badRes.statusCode).toBe(409);
+      expect(badRes.json()).toEqual({ code: 'rib_missing', detail: 'Rachid Sans Rib' });
+
+      // A sealed RIB that fails Moroccan mod-97 check is also refused, naming the person.
+      await runOp(exec, REGISTRY.get('payroll.rib_set')!, tokens.owner, {
+        clientEventId: randomUUID(), employeeId: empVirementNoRib, rib: BAD_MOD97_RIB,
+      });
+      const invRes = await app.inject({
+        method: 'POST',
+        url: `/v1/payroll/runs/${runId}/transfer-file`,
+        headers: { 'x-mosaid-web': '1', authorization: `Bearer ${tokens.rh}` },
+        payload: { format: 'simt34', bankAccountId: bankId, executionDate: '2026-03-31' },
+      });
+      expect(invRes.statusCode).toBe(409);
+      expect(invRes.json()).toEqual({ code: 'rib_invalid', detail: 'Rachid Sans Rib' });
+
+      // Set Rachid's valid mod-97 RIB, then generate BOTH SIMT 34 and CSV! (Hassan Especes is excluded from bank file automatically.)
+      await runOp(exec, REGISTRY.get('payroll.rib_set')!, tokens.owner, {
+        clientEventId: randomUUID(), employeeId: empVirementNoRib, rib: VALID_RIB_E2,
+      });
+
+      const simtRes = await app.inject({
+        method: 'POST',
+        url: `/v1/payroll/runs/${runId}/transfer-file`,
+        headers: { 'x-mosaid-web': '1', authorization: `Bearer ${tokens.rh}` },
+        payload: { format: 'simt34', bankAccountId: bankId, executionDate: '2026-03-31' },
+      });
+      expect(simtRes.statusCode, simtRes.body).toBe(200);
+      expect(simtRes.headers['content-type']).toContain('text/plain');
+      const simtLines = simtRes.rawPayload.toString('ascii').split('\r\n').filter(Boolean);
+      expect(simtLines).toHaveLength(4); // header + 2 virement employees (not Hassan Especes) + trailer
+      expect(simtLines[0]!.slice(38, 40)).toBe('34');
+      expect(simtLines[1]).toContain(VALID_RIB_E2);
+      expect(simtLines[2]).toContain(VALID_RIB_EMP1);
+
+      const csvRes = await app.inject({
+        method: 'POST',
+        url: `/v1/payroll/runs/${runId}/transfer-file`,
+        headers: { 'x-mosaid-web': '1', authorization: `Bearer ${tokens.rh}` },
+        payload: {
+          format: 'csv',
+          bankAccountId: bankId,
+          executionDate: '2026-03-31',
+          csv: { separator: ',', dateFormat: 'YYYY-MM-DD', amountFormat: 'decimal_dot', includeHeader: true, columns: ['employee_name', 'rib', 'amount'] },
+        },
+      });
+      expect(csvRes.statusCode).toBe(200);
+      expect(csvRes.body).toContain('Beneficiaire,RIB,Montant');
+      expect(csvRes.body).toContain('Salma RIB Valide');
+      expect(csvRes.body).toContain('Rachid Sans Rib');
+      expect(csvRes.body).not.toContain('Hassan Especes');
+
+      const batches = await runOp(exec, REGISTRY.get('payroll.transfer_batches_list')!, tokens.rh, { runId }) as unknown[];
+      expect(batches).toHaveLength(2);
+    } finally {
+      await app.close();
+    }
+  });
+
+  it('gives an advance via payroll.advance_give and streams a bilingual PDF receipt', async () => {
+    const app = buildServer({ db: pool, config: testConfig({ filesMasterKey: MASTER }), sessions: exec.sessions, now: exec.now });
+    try {
+      const adv = await runOp(exec, REGISTRY.get('payroll.advance_give')!, tokens.rh, {
+        clientEventId: randomUUID(),
+        employeeId: empVirementValid,
+        amountCentimes: 50_000,
+        givenOn: '2026-03-15',
+        method: 'virement',
+        bankAccountId: bankId,
+        cashRegisterId: null,
+        recoverMode: 'next',
+        recoverCentimes: null,
+        note: 'Avance test PDF',
+      }) as { id: string };
+
+      const pdfRes = await app.inject({
+        method: 'POST',
+        url: `/v1/payroll/advances/${adv.id}/pdf`,
+        headers: { 'x-mosaid-web': '1', authorization: `Bearer ${tokens.rh}` },
+      });
+      expect(pdfRes.statusCode).toBe(200);
+      expect(pdfRes.headers['content-type']).toBe('application/pdf');
+      expect(pdfRes.rawPayload.subarray(0, 5).toString('ascii')).toBe('%PDF-');
+      const win = new Map([[0x97, '—'], [0x96, '–'], [0x92, '’'], [0x80, '€']]);
+      const pieces: string[] = [];
+      for (const m of pdfRes.rawPayload.toString('latin1').matchAll(/\[((?:<[0-9a-fA-F]*>\s*-?[\d.]*\s*)+)\]\s*TJ/g)) {
+        let piece = '';
+        for (const h of m[1]!.matchAll(/<([0-9a-fA-F]*)>/g)) {
+          for (const b of Buffer.from(h[1]!, 'hex')) piece += win.get(b) ?? String.fromCharCode(b);
+        }
+        pieces.push(piece);
+      }
+      const rawText = pieces.join('\n');
+      expect(rawText).toContain('AV-2026-0001');
+      expect(rawText).toContain('500,00 DH');
+      expect(rawText).not.toMatch(/CNDP|certifi/i);
+
+      // Finance/admin cannot access payroll advance PDF.
+      const forbidRes = await app.inject({
+        method: 'POST',
+        url: `/v1/payroll/advances/${adv.id}/pdf`,
+        headers: { 'x-mosaid-web': '1', authorization: `Bearer ${tokens.finance}` },
+      });
+      expect(forbidRes.statusCode).toBe(403);
+    } finally {
+      await app.close();
+    }
+  });
+});

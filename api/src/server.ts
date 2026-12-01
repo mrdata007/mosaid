@@ -31,6 +31,7 @@ import { registerAiRoutes } from './ai/routes.js';
 import type { ModelClient } from './ai/client.js';
 import { registerPdfRoutes } from './pdf/routes.js';
 import { registerExportRoutes } from './export/routes.js';
+import { registerPayrollRoutes } from './payroll/routes.js';
 import { diskStore, type FileStore } from './files/store.js';
 import { ApiError, mapDbError } from './errors.js';
 import { inTransaction, runOp, verifyOpAccess, type SessionResolver } from './executor.js';
@@ -226,7 +227,9 @@ export function buildServer(deps: ServerDeps): FastifyInstance {
   app.setNotFoundHandler(async (_req, reply) => reply.code(404).send({ code: 'not_found' }));
 
   app.setErrorHandler(async (err: unknown, req, reply) => {
-    if (err instanceof ApiError) return reply.code(err.status).send({ code: err.code });
+    if (err instanceof ApiError) {
+      return reply.code(err.status).send(err.detail ? { code: err.code, detail: err.detail } : { code: err.code });
+    }
     const e = err as { statusCode?: number; code?: string };
     const status = typeof e.statusCode === 'number' ? e.statusCode : 500;
     if (status === 429) return reply.code(429).send({ code: 'rate_limited' });
@@ -382,6 +385,8 @@ export function buildServer(deps: ServerDeps): FastifyInstance {
     registerPdfRoutes(scope, { pool: deps.db, sessions, now, files, cookies, ipMax: config.filesIpMax, idKey });
     // L4 exports: lists (xlsx / csv), reports (pdf / xlsx), the accountant workbook (PIN).
     registerExportRoutes(scope, { pool: deps.db, sessions, now, cookies, filesMasterKey: config.filesMasterKey ?? null });
+    // Payroll C8: salary bank files (SIMT 34, CSV) and advance receipt PDF (non-AI scope).
+    registerPayrollRoutes(scope, { pool: deps.db, sessions, now, cookies, filesMasterKey: config.filesMasterKey ?? null, ipMax: config.filesIpMax });
   });
 
   // Public site form (mosaid.ma "Parlez à notre équipe"): own scope for its body parser, CORS and

@@ -160,6 +160,10 @@ describe('RLS meta', () => {
   for (const name of ['payslips', 'payslip_lines']) OWNER_POLICY.add(name);
   // Payroll C7 (0976): the payslip mentions frozen at the first print, same rules.
   OWNER_POLICY.add('payslip_mentions');
+  // Payroll C8 (1000-1003): advances, recoveries, pay run payments, transfer batches, same rules.
+  for (const name of ['salary_advances', 'salary_advance_recoveries', 'pay_run_payments', 'payroll_transfer_batches']) {
+    OWNER_POLICY.add(name);
+  }
   // sage-task-3
   OWNER_POLICY.add('bank_statements');
   OWNER_POLICY.add('bank_statement_lines');

@@ -460,6 +460,8 @@ export const REFUSAL_CODES = [
   'not_found', 'invalid_input', 'invalid_event', 'pin_required',
   // C7 (0976): a payslip mention missing at the first print
   'payslip_incomplete',
+  'advance_exceeded', 'payments_exist', 'over_allocated', 'insufficient_cash', 'rib_missing', 'rib_invalid',
+  'run_empty', 'invalid_amount', 'invalid_date', 'period_locked', 'year_closed',
 ] as const;
 export type RefusalCode = (typeof REFUSAL_CODES)[number] | 'network' | 'other';
 
@@ -467,6 +469,10 @@ export function refusalOf(e: unknown): RefusalCode {
   if (!(e instanceof ApiFailure)) return 'other';
   if (e.code === 'network' || e.status >= 500) return 'network';
   return (REFUSAL_CODES as readonly string[]).includes(e.code) ? (e.code as RefusalCode) : 'other';
+}
+
+export function refusalDetailOf(e: unknown): string | undefined {
+  return e instanceof ApiFailure ? e.detail : undefined;
 }
 
 /** After these refusals what is on screen is out of date: read the run again. */

@@ -6,7 +6,10 @@
 // draft; Arabic right to left. No op outside the C2 / C4 payroll ops is ever called.
 import {
   mePermissions,
+  payrollAdvanceGive,
+  payrollAdvancesList,
   payrollEmployeeProfile,
+  payrollPaymentSources,
   payrollPayslipsList,
   payrollRubricsList,
   payrollRunCancel,
@@ -15,7 +18,10 @@ import {
   payrollRunFill,
   payrollRunGet,
   payrollRunOpen,
+  payrollRunPay,
+  payrollRunPaymentsList,
   payrollRunsList,
+  payrollTransferBatchesList,
   type OpInput,
   type OpOutput,
 } from '@erp/contract';
@@ -46,7 +52,7 @@ const USER = '00000000-0000-4000-8000-00000000b001';
 
 const VIEW = ['employees.view', 'wages.view', 'payroll.view'];
 const RH = [...VIEW, 'employees.edit', 'wages.edit', 'payroll.prepare'];
-const OWNER = [...RH, 'payroll.check', 'payroll.post'];
+const OWNER = [...RH, 'payroll.check', 'payroll.post', 'payroll.pay'];
 const PAYROLL_OPS = new Set(['payroll.runs_list', 'payroll.run_get', 'payroll.run_open', 'payroll.run_fill', 'payroll.run_compute', 'payroll.run_check', 'payroll.run_cancel', 'payroll.rubrics_list', 'payroll.employee_profile',
   // C7: a posted run lists its payslips
   'payroll.payslips_list']);
@@ -176,6 +182,29 @@ function strict(e: FixtureEntry): FixtureEntry {
 
 type Routes = Record<string, Answer | Answer[] | ((body: unknown) => Answer)>;
 
+const BANK_ID = '00000000-0000-4000-8000-00000000ba01';
+const CASH_ID = '00000000-0000-4000-8000-00000000ca01';
+
+const SOURCES: OpOutput<typeof payrollPaymentSources> = {
+  bankAccounts: [{ id: BANK_ID, label: 'Compte Principal', bankName: 'BMCE', ribLast4: '1296', isDefault: true }],
+  cashRegisters: [{ id: CASH_ID, name: 'Caisse Siège' }],
+  defaultBankAccountId: BANK_ID,
+  today: '2026-11-30',
+};
+
+const PAYMENTS_EMPTY: OpOutput<typeof payrollRunPaymentsList> = {
+  runId: RUN,
+  number: 'PAIE-2026-0001',
+  status: 'valide',
+  totals: {
+    wages: { dueCentimes: 608_430, paidCentimes: 0, remainingCentimes: 608_430 },
+    cnss: { dueCentimes: 95_450, paidCentimes: 0, remainingCentimes: 95_450 },
+    ir: { dueCentimes: 12_000, paidCentimes: 0, remainingCentimes: 12_000 },
+    cimr: { dueCentimes: 0, paidCentimes: 0, remainingCentimes: 0 },
+  },
+  payments: [],
+};
+
 function renderAt(path: string, o: { permissions?: string[]; first?: FixtureEntry[]; get?: (id: string) => Run; routes?: Routes } = {}) {
   const get = o.get ?? ((id: string) => (id === PREV ? prevRun() : run()));
   const transport = fixtureTransport([
@@ -189,7 +218,13 @@ function renderAt(path: string, o: { permissions?: string[]; first?: FixtureEntr
     strict(fixture(payrollRunFill, { id: '00000000-0000-4000-8000-00000000c009' })),
     strict(fixture(payrollRunCompute, { included: 2, excluded: 1, blocking: 1 })),
     strict(fixture(payrollRunCheck, { id: RUN })),
-    ...[fixture(payrollRunCancel, { id: RUN })].map(strict),
+    strict(fixture(payrollRunCancel, { id: RUN })),
+    strict(fixture(payrollPaymentSources, SOURCES)),
+    strict(fixture(payrollAdvancesList, [])),
+    strict(fixture(payrollAdvanceGive, { id: '00000000-0000-4000-8000-00000000ad01' })),
+    strict(fixture(payrollRunPaymentsList, PAYMENTS_EMPTY)),
+    strict(fixture(payrollRunPay, { id: '00000000-0000-4000-8000-00000000fa01' })),
+    strict(fixture(payrollTransferBatchesList, [])),
     ...companyServer({ isOwner: true }),
   ], { 'GET /v1/web/session': { status: 200, body: { state: 'signed_in', displayName: 'Samir Démo' } }, ...o.routes });
   const router = createMemoryRouter(appRoutes(), { initialEntries: [path] });
@@ -413,6 +448,76 @@ describe('Paie screens', { timeout: 60_000 }, () => {
     expect(await screen.findByText('الأجر الأساسي', {}, T)).toBeInTheDocument();
     expect(screen.getAllByText('الصافي الواجب أداؤه').length).toBeGreaterThan(0);
     expect(document.body.textContent).not.toMatch(/\b(warn|errors|fill|totals|person|changes)\.[a-z]/);
+  });
+
+  it('posted run (C8): shows Fichier de virement (SIMT / CSV) and Enregistrer le paiement and records a payment', async () => {
+    const postedRun = () => run({ status: 'valide', checkedAt: '2026-11-29T10:00:00.000Z', warnings: [], people: [amina()] });
+    const { user, calls } = renderAt(at('controle'), { get: (id) => (id === PREV ? prevRun() : postedRun()) });
+    const transferBtn = await screen.findByRole('button', { name: 'Fichier de virement' }, T);
+    const payBtn = screen.getByRole('button', { name: 'Enregistrer le paiement' });
+    expect(transferBtn).toBeEnabled();
+    expect(payBtn).toBeEnabled();
+
+    await user.click(transferBtn);
+    const tDialog = await screen.findByRole('dialog', { name: 'Fichier de virement des salaires' });
+    await user.selectOptions(within(tDialog).getByLabelText('Format du fichier'), 'csv');
+    expect(within(tDialog).getByLabelText('Séparateur')).toBeInTheDocument();
+    await user.click(within(tDialog).getAllByRole('button', { name: 'Fermer' })[1]!);
+
+    await user.click(payBtn);
+    const pDialog = await screen.findByRole('dialog', { name: 'Enregistrer un paiement' });
+    await user.click(within(pDialog).getByRole('button', { name: 'Enregistrer' }));
+    await waitFor(() => expect(calls('payroll.run_pay')).toHaveLength(1));
+    expect(calls('payroll.run_pay')[0]!.input).toMatchObject({
+      runId: RUN, kind: 'wages', method: 'virement', amountCentimes: 608_430, bankAccountId: BANK_ID,
+    });
+  });
+
+  it('person card (C8): gives a mid-month advance on 3431 and displays open advances with Reçu PDF', async () => {
+    const advances: OpOutput<typeof payrollAdvancesList> = [{
+      id: '00000000-0000-4000-8000-00000000ad10',
+      employeeId: E(1),
+      employeeName: 'Amina Démo',
+      displayNumber: 'AV-2026-0001',
+      givenOn: '2026-11-15',
+      amountCentimes: 50_000,
+      recoveredCentimes: 0,
+      remainingCentimes: 50_000,
+      method: 'especes',
+      bankAccountId: null,
+      bankAccountLabel: null,
+      cashRegisterId: CASH_ID,
+      cashRegisterName: 'Caisse Siège',
+      recoverMode: 'next',
+      recoverCentimes: null,
+      status: 'active',
+      note: null,
+      ledgerEntryId: null,
+      createdAt: '2026-11-15T10:00:00.000Z',
+    }];
+    const { user, calls } = renderAt(at('calcul', `&p=${E(1)}`), { first: [fixture(payrollAdvancesList, advances)] });
+    const sec = await screen.findByRole('region', { name: 'Avances sur salaire' }, T);
+    expect(await within(sec).findByText('AV-2026-0001', {}, T)).toBeInTheDocument();
+    expect(within(sec).getByRole('button', { name: 'Reçu PDF' })).toBeInTheDocument();
+
+    await user.click(within(sec).getByRole('button', { name: 'Donner une avance' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Avance sur salaire — Amina Démo' });
+    await user.type(within(dialog).getByLabelText('Montant (DH)'), '400');
+    await user.click(within(dialog).getByRole('button', { name: "Enregistrer l'avance" }));
+    await waitFor(() => expect(calls('payroll.advance_give')).toHaveLength(1));
+    expect(calls('payroll.advance_give')[0]!.input).toMatchObject({
+      employeeId: E(1), amountCentimes: 40_000, method: 'especes', cashRegisterId: CASH_ID, recoverMode: 'next',
+    });
+  });
+
+  it('Arabic C8: posted run and advances render RTL with zero raw keys', async () => {
+    await setLanguage('ar');
+    const postedRun = () => run({ status: 'valide', checkedAt: '2026-11-29T10:00:00.000Z', warnings: [], people: [amina()] });
+    renderAt(at('controle'), { get: (id) => (id === PREV ? prevRun() : postedRun()) });
+    expect(await screen.findByRole('button', { name: 'ملف التحويل البنكي' }, T)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'تسجيل الأداء' })).toBeInTheDocument();
+    expect(document.documentElement.dir).toBe('rtl');
+    expect(document.body.textContent).not.toMatch(/\b(warn|errors|fill|totals|person|changes|payments|transfer|advances)\.[a-z]/);
   });
 });
 

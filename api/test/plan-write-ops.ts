@@ -264,6 +264,7 @@ export const PLAN_WRITE_OPS: readonly string[] = [
   'payments.record',
   'payments.release_allocation',
   'payments.set_status',
+  'payroll.advance_give',
   'payroll.pay_facts_set',
   'payroll.pay_terms_set',
   // Payroll C7 (0976): the first print freezes the payslip's mentions
@@ -274,6 +275,7 @@ export const PLAN_WRITE_OPS: readonly string[] = [
   'payroll.run_compute',
   'payroll.run_fill',
   'payroll.run_open',
+  'payroll.run_pay',
   'payroll.run_post',
   'payroll.run_reverse',
   'payroll.settings_set',

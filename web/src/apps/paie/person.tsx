@@ -11,6 +11,7 @@ import { Money } from '../../i18n/Money';
 import { usePermissions } from '../../shell/context';
 import { Empty } from '../../views/states/states';
 import { FillDialog, useTimeReadText } from './fill';
+import { EmployeeAdvancesSection } from './payments';
 import { ribChangedSince, sourceTerms, totalOf, type Change, type Person, type Run, type RunRow } from './logic';
 import { PersonPayslip } from './payslip';
 import { AmountRow, BigMoney, Chip, formatQty, formatRate, useRubricLabel, WarningList } from './ui';
@@ -213,6 +214,7 @@ export function PersonCard({ run, person, changes, prev }: { run: Run; person: P
         </>
       )}
       {filling && <FillDialog run={run} person={person} onClose={() => setFilling(false)} />}
+      <EmployeeAdvancesSection employeeId={person.employeeId} employeeName={person.displayName} />
     </article>
   );
 }

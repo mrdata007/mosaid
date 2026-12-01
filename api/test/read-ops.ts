@@ -38,6 +38,12 @@ export const READ_OPS = new Set([
   'payroll.runs_list',
   // Payroll C6 (0959-0961)
   'payroll.payslips_list',
+  // Payroll C8 (1000-1003)
+  'payroll.payment_sources',
+  'payroll.advances_list',
+  'payroll.advance_get',
+  'payroll.run_payments_list',
+  'payroll.transfer_batches_list',
   // 0201 (automatic e-mails)
   'customers.get_mail',
   // 0202
