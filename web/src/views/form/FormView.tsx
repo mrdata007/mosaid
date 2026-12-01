@@ -411,8 +411,8 @@ function FormScreen({ def, rec, isNew }: { def: AnyForm; rec: unknown; isNew: bo
             </div>
           )}
           {sheetBadge && (
-            <span className="o-sheet__badge">
-              <LockIcon className="o-sheet__badge-icon" />
+            <span className={sheetBadge.tone ? 'o-sheet__badge o-badge' : 'o-sheet__badge'} data-tone={sheetBadge.tone}>
+              {sheetBadge.icon === 'lock' && <LockIcon className="o-sheet__badge-icon" />}
               {label(sheetBadge.labelKey)}
             </span>
           )}

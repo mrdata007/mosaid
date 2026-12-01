@@ -19,6 +19,7 @@ import { Breadcrumbs, useAction, type Crumb } from '../../shell/ActionPage';
 import { useLabel, usePermissions } from '../../shell/context';
 import { ControlPanel } from '../../views/ControlPanel';
 import { Dialog } from '../../views/dialog/Dialog';
+import { MonthInput } from '../../views/form/MonthInput';
 import { Empty, ErrorState, Loading } from '../../views/states/states';
 import { AckExcludedDialog, FillDialog, useEventFor, useTimeReadText, useWrite } from './fill';
 import {
@@ -131,7 +132,7 @@ function OpenMonthDialog({ rows, onClose, onOpened }: { rows: RunRow[]; onClose:
             {t('open.month')}
           </label>
           <div className="o-field__value">
-            <input id="pa-open-month" className="o-field__input" type="month" dir="ltr" aria-invalid={bad || undefined} value={text} onChange={(e) => (setText(e.target.value), setBad(false), write.clear())} />
+            <MonthInput id="pa-open-month" invalid={bad} value={text} onChange={(v) => (setText(v), setBad(false), write.clear())} />
           </div>
           <p className="o-pa-help">{t('open.help')}</p>
         </div>

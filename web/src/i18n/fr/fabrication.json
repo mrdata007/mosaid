@@ -91,8 +91,8 @@
       "start": "Date de début",
       "end": "Fin",
       "minutes": "Temps passé",
-      "labour": "Main-d'œuvre",
-      "value": "Valeur produite",
+      "labour": "Main-d'œuvre (HT)",
+      "value": "Valeur produite (HT)",
       "responsible": "Responsable",
       "delivery": "Date de livraison",
       "store": "Entrepôt des matières",
@@ -210,7 +210,7 @@
     "employee": "Employé",
     "components": "Composants",
     "noComponents": "Aucune consommation pour cet ordre.",
-    "value": "Valeur",
+    "value": "Valeur (HT)",
     "reverse": "Annuler la consommation",
     "reverseTitle": "Annuler une consommation validée",
     "reverseBody": "Les quantités retournent en stock et la ligne est annulée. Le motif reste dans l'historique.",
@@ -379,6 +379,7 @@
     }
   },
   "runCost": {
+    "declaredBadge": "Coût saisi",
     "banner": {
       "none": "Aucun coût enregistré sur cet ordre (ni consommation validée, ni temps passé). Saisissez les consommations, ou indiquez le coût total à la clôture : le produit n'entre pas en stock à 0 DH.",
       "zero": "Les coûts enregistrés sur cet ordre valent 0 DH : à la clôture, le produit entrerait en stock à 0 DH. Vérifiez les consommations, ou indiquez le coût total à la clôture."
@@ -386,8 +387,8 @@
     "close": {
       "none": "Aucun coût enregistré : indiquez le coût total de cette production (matières et main-d'œuvre), ou revenez en arrière et saisissez d'abord les consommations.",
       "zero": "Les coûts enregistrés valent 0 DH. Vous pouvez indiquer le coût total de cette production ; sinon, elle entre en stock à 0 DH.",
-      "cost": "Coût total de la production (DH)",
-      "costOptional": "Coût total de la production (DH, facultatif)",
+      "cost": "Coût total de la production (DH HT)",
+      "costOptional": "Coût total de la production (DH HT, facultatif)",
       "costHint": "Valeur de toute la quantité produite. Elle est enregistrée avec votre nom.",
       "costInvalid": "Indiquez un coût total plus grand que zéro, par exemple 1 250,00."
     },

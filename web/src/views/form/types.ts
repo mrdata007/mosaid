@@ -279,8 +279,8 @@ export interface FormDef<R, D, L = unknown> {
   refresh?: RefreshScope;
   /** The buttons depend on me.company (e.g. "Verrouiller" only with "Verrouiller les ventes confirmées" on). */
   usesCompany?: boolean;
-  /** A grey pill at the sheet's top end (catalogue: Odoo's "Verrouillé" badge with a padlock), or null. */
-  sheetBadge?: (rec: R) => { labelKey: LabelKey; icon: 'lock' } | null;
+  /** A pill at the sheet's top end (e.g. Odoo's "Verrouillé" padlock, or G11 "Coût saisi"), or null. */
+  sheetBadge?: (rec: R) => { labelKey: LabelKey; icon?: 'lock'; tone?: 'warning' | 'info' | 'neutral' } | null;
   /** No create op the web can call yet: "Nouveau" is a stub (replica build only) and /new shows nothing. */
   createStub?: boolean;
   /** Permissions needed to edit the fields (me.permissions); without them the record is read-only. */
