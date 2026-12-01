@@ -2,19 +2,28 @@
 -- MONEY. Everything here is in the run fill: the engine (app._payroll_compute, last restated in 0974) is NOT touched;
 -- what changes is what the run gives it.
 --   C8/E3   Partial month. Monthly staff who join or leave during the month are paid base × min(26, working days)
---           / 26 (working days = Monday to Saturday of the contract inside the month). The run adds the days outside
---           the contract, 26 − min(26, working days), to the unpaid absence the engine receives: the engine's absence
---           line (base × days / absence divisor) and its declared days (26 − absence) do the rest. Unpaid absence typed
---           by RH stays on 26 days (the engine's divisor, 26 by default). A company that set another absence divisor
---           gets a blocking 'partial_month_divisor' (RH counts that month by hand). partial_month_ack keeps the 0957
---           way (RH typed the unpaid days, no proration). entered_in_month / left_in_month no longer block.
---           What the proration used is in source.partial_month (from, to, working_days, paid_days, month_days,
---           absence_days).
+--           / 26 (working days = Monday to Saturday of the contract inside the month; Sunday is the weekly rest), never
+--           losing more days than they missed (Fable review, lead decision): the days taken off are
+--           least(26 − min(26, working days), missed days), missed days = the Monday-Saturday days of the month outside
+--           the contract. No missed day = no proration (hired Monday 2 November 2026 or 2 February 2026, whose 1st is a
+--           Sunday: whole month). The run adds those days to the unpaid absence the engine receives: the engine's
+--           absence line (base × days / absence divisor) and its declared days (26 − absence) do the rest. Unpaid
+--           absence typed by RH stays on 26 days (the engine's divisor, 26 by default); typed absence AND a proration
+--           in the same month block ('partial_month_and_absence', detail prorated / typed / total) until RH confirms
+--           with partial_month_ack that the typed days are the whole deduction. A company that set another absence
+--           divisor gets a blocking 'partial_month_divisor' (RH counts that month by hand). partial_month_ack keeps the
+--           0957 way (RH typed the unpaid days, no proration). entered_in_month / left_in_month no longer block. Declared
+--           days typed by RH for a prorated person win, with a notice ('declared_days_override', detail typed /
+--           computed). What the proration used is in source.partial_month (from, to, working_days, missed_days,
+--           paid_days, month_days, absence_days).
 --   E2      Daily presence: RH's switch (typed time_mode = 'daily_presence') for a day worker on timesheets, who was
 --           refused before (time_source_unsupported, still the answer without the switch). One validated date = one
---           day: full when its validated minutes are above half a working day (hours_per_day), a half day up to that;
---           minutes above a working day are overtime in the 'day' bucket (RH may move them to night / rest buckets).
---   C12/E1  CNSS declared days: two half days = one day (an odd half per declared_half_days, up by default), or hours
+--           day: full when its validated minutes are above half a working day (hours_per_day), a half day when they are
+--           at most half (exactly half = a half day); a date without validated minutes counts nothing (a timesheet line
+--           has 1 minute at least). Minutes above a working day are overtime in the 'day' bucket (RH may move them to
+--           night / rest buckets).
+--   C12/E1  CNSS declared days: two half days = one day (an odd half per declared_half_days: UP by default, the 0951
+--           seed; at most half a day over-declared, no money effect: pay counts the half day as a half), or hours
 --           × 26 / 191 for hourly staff (engine, 0968), capped at 26: the run caps the day workers' count and RH's typed
 --           figure (non-blocking 'declared_days_capped', detail = the figure before the cap).
 --   D1/E4   unchanged (engine 0968 + run 0970): hourly staff's declared days = normal hours × 26 / 191, capped at 26.
@@ -224,6 +233,8 @@ DECLARE
   v_part_info jsonb;        -- W4-3: what the proration used, shown to RH (source.partial_month)
   v_dp_ot bigint;           -- W4-3 E2: minutes above a working day
   v_raw numeric;            -- W4-3 C12/E1: declared days before the cap
+  v_missed bigint;          -- W4-3 C8/E3 (Fable review): Monday-Saturday days of the month outside the contract
+  v_typed_abs numeric;      -- W4-3 C8/E3 (Fable review): unpaid absence typed by RH
 BEGIN
   PERFORM app._payroll_wall();
   SELECT * INTO r FROM public.pay_runs x WHERE x.company_id = c AND x.id = p_run;
@@ -383,13 +394,24 @@ BEGIN
       v_warn := v_warn || jsonb_build_array(jsonb_build_object('code', 'partial_month_divisor', 'blocking', true,
         'detail', jsonb_build_object('absence_divisor_days', v_divisor, 'month_days', v_month_days)));
     ELSE
-      SELECT count(*) INTO v_work FROM generate_series(v_from, v_to, interval '1 day') AS g(d)
+      SELECT count(*) FILTER (WHERE g.d::date BETWEEN v_from AND v_to),
+             count(*) FILTER (WHERE g.d::date NOT BETWEEN v_from AND v_to)
+        INTO v_work, v_missed
+        FROM generate_series(ms, me, interval '1 day') AS g(d)
        WHERE extract(isodow FROM g.d) <> 7;
-      v_part := v_month_days - least(v_month_days, v_work);
-      v_part_info := jsonb_build_object('from', v_from, 'to', v_to, 'working_days', v_work,
-        'paid_days', least(v_month_days, v_work), 'month_days', v_month_days, 'absence_days', v_part);
+      -- Fable review (lead decision): never more days taken off than were missed.
+      v_part := least(v_month_days - least(v_month_days, v_work), v_missed);
+      v_part_info := jsonb_build_object('from', v_from, 'to', v_to, 'working_days', v_work, 'missed_days', v_missed,
+        'paid_days', v_month_days - v_part, 'month_days', v_month_days, 'absence_days', v_part);
       IF v_part > 0 THEN
-        v_inputs := v_inputs || jsonb_build_object('absence_days', coalesce((v_typed ->> 'absence_days')::numeric, 0) + v_part);
+        v_typed_abs := coalesce((v_typed ->> 'absence_days')::numeric, 0);
+        v_inputs := v_inputs || jsonb_build_object('absence_days', v_typed_abs + v_part);
+        -- Fable review: typed absence on top of a proration may count the same days twice. Blocking until RH confirms
+        -- (partial_month_ack: the typed days are the whole deduction, no proration).
+        IF v_typed_abs > 0 THEN
+          v_warn := v_warn || jsonb_build_array(jsonb_build_object('code', 'partial_month_and_absence', 'blocking', true,
+            'detail', jsonb_build_object('prorated', v_part, 'typed', v_typed_abs, 'total', v_typed_abs + v_part)));
+        END IF;
       END IF;
     END IF;
   END IF;
@@ -567,6 +589,13 @@ BEGIN
       v_inputs := v_inputs || jsonb_build_object('days_declared', v_month_days);
       v_warn := v_warn || jsonb_build_array(jsonb_build_object('code', 'declared_days_capped', 'blocking', false,
         'detail', v_raw));
+    END IF;
+    -- Fable review (SHOULD): declared days typed by RH for a prorated monthly person replace the prorated count: said.
+    IF v_part_info IS NOT NULL AND v_typed ? 'days_declared' THEN
+      v_raw := greatest(v_month_days - coalesce((v_inputs ->> 'absence_days')::numeric, 0), 0);
+      v_warn := v_warn || jsonb_build_array(jsonb_build_object('code', 'declared_days_override', 'blocking', false,
+        'detail', jsonb_build_object('typed', (v_inputs ->> 'days_declared')::numeric,
+          'computed', CASE WHEN v_half_rule = 'round_down' THEN floor(v_raw) ELSE ceil(v_raw) END)));
     END IF;
   END IF;
   -- C9 (art. 219): a day / hourly worker is paid a public holiday not worked when he worked the day before it OR at least

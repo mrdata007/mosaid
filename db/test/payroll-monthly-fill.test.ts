@@ -153,8 +153,8 @@ describe('goldens: joining on the 10th, leaving on the 20th, 21,5 days present, 
     // 5 066,72 / 12 = 422,226… → 422,23. Net = 9 000 − 268,80 − 203,40 − 422,23 = 8 105,57.
     // Employer: 538,80 + 576,00 + 369,90 + 144,00 = 1 628,70. Declared days 26 − 8 = 18.
     expect(p.inputs.absence_days).toBe(8);
-    expect(p.source.partial_month).toEqual({ from: '2026-04-10', to: '2026-04-30', working_days: 18, paid_days: 18, month_days: 26,
-      absence_days: 8 });
+    expect(p.source.partial_month).toEqual({ from: '2026-04-10', to: '2026-04-30', working_days: 18, missed_days: 8, paid_days: 18,
+      month_days: 26, absence_days: 8 });
     expect(figures(p)).toEqual({ gross: 900000, cnss: 26880, amo: 20340, fraisPro: 225000, netTaxable: 627780, ir: 42223,
       net: 810557, employerTotal: 162870, days: 18 });
     expect(gain(p, 'base')).toBe(1300000);
@@ -170,8 +170,8 @@ describe('goldens: joining on the 10th, leaving on the 20th, 21,5 days present, 
     // − 600 (1 dependent) = 7 142,448; / 12 = 595,204 → 595,20 (first payslip of the year here: nothing to put right).
     // Net = 10 200 − 268,80 − 230,52 − 595,20 = 9 105,48. Employer: 538,80 + 652,80 + 419,22 + 163,20 = 1 774,02.
     expect(p.inputs).toMatchObject({ absence_days: 9, leaving: true });
-    expect(p.source.partial_month).toEqual({ from: '2026-04-01', to: '2026-04-20', working_days: 17, paid_days: 17, month_days: 26,
-      absence_days: 9 });
+    expect(p.source.partial_month).toEqual({ from: '2026-04-01', to: '2026-04-20', working_days: 17, missed_days: 9, paid_days: 17,
+      month_days: 26, absence_days: 9 });
     expect(figures(p)).toEqual({ gross: 1020000, cnss: 26880, amo: 23052, fraisPro: 255000, netTaxable: 715068, ir: 59520,
       net: 910548, employerTotal: 177402, days: 17 });
     expect(p.totals.ir_regularisation).toBe(1);
@@ -393,5 +393,90 @@ describe('W4-2 hook: a person not subject to CNSS', () => {
       await admin(orig!.def);
       await admin('DROP FUNCTION app._payroll_profile_w43(uuid, uuid, date)');
     }
+  });
+});
+
+// Fable review of #253 (MUST 1, MUST 2, SHOULD), company f, 13 000,00 a month, 0 dependents, manual time.
+// November 2026 and February 2026 both start on a Sunday: 25 and 24 working days (Monday to Saturday).
+describe('Fable review: never more days taken off than missed; typed absence on top of a proration', () => {
+  let f: SeededCompany;
+  const who: Record<string, string> = {};
+  let feb: string;
+  let nov: string;
+
+  beforeAll(async () => {
+    f = await seedCompany(t, 'Paie mois partiel revue fictive F');
+    await q(as(f, 'owner'), 'SELECT app.set_payroll_enabled(true)');
+    who.nov2 = await paid(f, 'Mensuelle entrée lundi 2 novembre fictive', 'mois', 1300000, 'manual', { hiredOn: '2026-11-02' });
+    who.feb2 = await paid(f, 'Mensuel entré lundi 2 février fictif', 'mois', 1300000, 'manual', { hiredOn: '2026-02-02' });
+    who.feb10 = await paid(f, 'Mensuelle entrée le 10 février fictive', 'mois', 1300000, 'manual', { hiredOn: '2026-02-10' });
+    who.typedAbs = await paid(f, 'Mensuel entré le 10 février, absence saisie fictif', 'mois', 1300000, 'manual', { hiredOn: '2026-02-10' });
+    who.typedDays = await paid(f, 'Mensuelle entrée le 10 février, jours saisis fictive', 'mois', 1300000, 'manual', { hiredOn: '2026-02-10' });
+    feb = await open(as(f, 'rh'), 2026, 2);
+    nov = await open(as(f, 'rh'), 2026, 11);
+    await fill(as(f, 'rh'), feb, who.typedAbs!, { absence_days: 2 });
+    await fill(as(f, 'rh'), feb, who.typedDays!, { days_declared: 15 });
+    await compute(as(f, 'rh'), feb);
+    await compute(as(f, 'rh'), nov);
+  });
+
+  // A whole month of 13 000,00, first payslip of the year: CNSS 268,80; AMO 293,80; FP 25 % (156 000 > 78 000):
+  // 39 000 capped at 35 000 / 12 = 2 916,666… → 2 916,67; SNI = 13 000 − 268,80 − 293,80 − 2 916,67 = 9 520,73;
+  // × 12 = 114 248,76 → 34 %: 38 844,5784 − 22 000 = 16 844,5784 / 12 = 1 403,714… → 1 403,71.
+  // Net = 13 000 − 268,80 − 293,80 − 1 403,71 = 11 033,69. Employer: 538,80 + 832,00 + 534,30 + 208,00 = 2 113,10.
+  const whole = { gross: 1300000, cnss: 26880, amo: 29380, fraisPro: 291667, netTaxable: 952073, ir: 140371, net: 1103369,
+    employerTotal: 211310, days: 26 };
+
+  it('hired Monday 2 November 2026: 25 working days, none missed, paid the whole month (was 25/26)', async () => {
+    const p = person(await get(as(f, 'rh'), nov), who.nov2!);
+    expect(p.inputs.absence_days).toBeUndefined();
+    expect(p.source.partial_month).toEqual({ from: '2026-11-02', to: '2026-11-30', working_days: 25, missed_days: 0, paid_days: 26,
+      month_days: 26, absence_days: 0 });
+    expect(figures(p)).toEqual(whole);
+    expect(p.warnings).toEqual([{ code: 'entered_in_month', blocking: false }]);
+  });
+
+  it('hired Monday 2 February 2026: 24 working days, none missed, paid the whole month (was 24/26)', async () => {
+    const p = person(await get(as(f, 'rh'), feb), who.feb2!);
+    expect(p.inputs.absence_days).toBeUndefined();
+    expect(p.source.partial_month).toMatchObject({ working_days: 24, missed_days: 0, paid_days: 26, absence_days: 0 });
+    expect(figures(p)).toEqual(whole);
+  });
+
+  it('joined Tuesday 10 February 2026: 7 days missed (2-7 and 9 February), 7/26 taken off, not 26 − 17 = 9', async () => {
+    const p = person(await get(as(f, 'rh'), feb), who.feb10!);
+    // 13 000 × 7 / 26 = 3 500,00 → gross 9 500,00. CNSS 268,80. AMO 9 500 × 2,26 % = 214,70. FP 25 % (114 000 > 78 000):
+    // 28 500 / 12 = 2 375,00. SNI = 9 500 − 268,80 − 214,70 − 2 375 = 6 641,50; × 12 = 79 698,00 → 20 %: 15 939,60 −
+    // 10 000 = 5 939,60 / 12 = 494,966… → 494,97. Net = 9 500 − 268,80 − 214,70 − 494,97 = 8 521,53.
+    // Employer: 538,80 + 608,00 + 390,45 + 152,00 = 1 689,25. Declared days 26 − 7 = 19.
+    expect(p.inputs.absence_days).toBe(7);
+    expect(p.source.partial_month).toEqual({ from: '2026-02-10', to: '2026-02-28', working_days: 17, missed_days: 7, paid_days: 19,
+      month_days: 26, absence_days: 7 });
+    expect(figures(p)).toEqual({ gross: 950000, cnss: 26880, amo: 21470, fraisPro: 237500, netTaxable: 664150, ir: 49497,
+      net: 852153, employerTotal: 168925, days: 19 });
+    expect(gain(p, 'absence')).toBe(-350000);
+  });
+
+  it('typed absence on top of a proration blocks until RH confirms the typed days are the whole deduction', async () => {
+    const rh = as(f, 'rh');
+    let p = person(await get(rh, feb), who.typedAbs!);
+    expect(p.inputs.absence_days).toBe(9);
+    expect(p.warnings).toEqual([
+      { code: 'partial_month_and_absence', blocking: true, detail: { prorated: 7, typed: 2, total: 9 } },
+      { code: 'entered_in_month', blocking: false }]);
+    await fill(rh, feb, who.typedAbs!, { absence_days: 2, partial_month_ack: true });
+    await compute(rh, feb);
+    p = person(await get(rh, feb), who.typedAbs!);
+    expect(p.inputs.absence_days).toBe(2);
+    expect(p.source.partial_month).toBeUndefined();
+    expect(p.warnings).toEqual([{ code: 'entered_in_month', blocking: false }]);
+  });
+
+  it('declared days typed for a prorated person win, with a notice saying what the proration counted', async () => {
+    const p = person(await get(as(f, 'rh'), feb), who.typedDays!);
+    expect(p.inputs).toMatchObject({ absence_days: 7, days_declared: 15 });
+    expect(p.totals.days_declared).toBe(15);
+    expect(p.warnings).toEqual([{ code: 'entered_in_month', blocking: false },
+      { code: 'declared_days_override', blocking: false, detail: { typed: 15, computed: 19 } }]);
   });
 });

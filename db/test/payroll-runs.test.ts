@@ -507,7 +507,7 @@ describe('time sources and warnings (company B, April 2026)', () => {
     const joiner = person(r, emp.joiner!);
     expect(joiner.warnings).toEqual([{ code: 'entered_in_month', blocking: false }]);
     expect(joiner.inputs.absence_days).toBe(12);
-    expect(joiner.source.partial_month).toEqual({ from: '2026-04-15', to: '2026-04-30', working_days: 14, paid_days: 14,
+    expect(joiner.source.partial_month).toEqual({ from: '2026-04-15', to: '2026-04-30', working_days: 14, missed_days: 12, paid_days: 14,
       month_days: 26, absence_days: 12 });
     expect(joiner.totals).toMatchObject({ gross_centimes: 269231, days_declared: 14 });
     // Monthly staff on Pointage: absences are not read, but they are counted for RH.
