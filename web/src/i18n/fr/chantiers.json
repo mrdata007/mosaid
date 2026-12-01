@@ -280,6 +280,8 @@
     "pickHelp": "Choisissez le chantier.",
     "noSiteTitle": "Aucun chantier",
     "noSiteHelp": "Le bureau doit vous ajouter à l'équipe d'un chantier.",
+    "noSiteCreate": "Créez un chantier pour que les équipes puissent l'ouvrir ici.",
+    "createSite": "Créer un chantier",
     "notFoundTitle": "Chantier introuvable",
     "notFoundHelp": "Ce chantier n'existe pas ou vous n'êtes pas dans son équipe.",
     "ask": "Demander",

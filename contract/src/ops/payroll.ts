@@ -452,3 +452,83 @@ export const payrollPayslipsList = defineOp({
 });
 
 export const PAYSLIP_OPS = [payrollRunPost, payrollRunReverse, payrollPayslipsList] as const;
+
+// ---- C7 the payslip document (0976) --------------------------------------------------------------
+// The bulletin de paie of a posted payslip (payroll.view, no PIN: spec §5.4). The pay figures are the ones C6 froze
+// at posting; the identity mentions of arrêté 346-05 and the payment date are frozen at the FIRST print
+// (payslip_mentions) and every later print reads them. A mandatory mention missing at the first print is refused with
+// payslip_incomplete, detail = the missing codes below (comma separated). The PDF itself is made by
+// POST /v1/payroll/payslips/:id/pdf (api/src/pdf/payslip-route.ts) and is never a stored file.
+
+/**
+ * Payslip PDF layouts the server can draw, by version. A payslip keeps the layout of its first print
+ * (payslip_mentions.layout_version): a new layout is a new version added here, never a change to an old one.
+ */
+export const PAYSLIP_PDF_LAYOUTS = ['v1'] as const;
+export type PayslipPdfLayout = (typeof PAYSLIP_PDF_LAYOUTS)[number];
+/** The layout a FIRST print freezes. */
+export const PAYSLIP_PDF_LAYOUT: PayslipPdfLayout = 'v1';
+
+/** Mentions the first print needs (payslip_incomplete detail). Employer / employee names always exist. */
+export const PAYSLIP_MENTION_CODES = ['employer_address', 'employer_cnss', 'employee_cnss', 'employee_job', 'employee_hired_on', 'paid_on'] as const;
+export type PayslipMentionCode = (typeof PAYSLIP_MENTION_CODES)[number];
+
+/** The missing mention codes of a payslip_incomplete refusal (unknown codes dropped). */
+export function payslipMissing(detail: string | null | undefined): PayslipMentionCode[] {
+  if (!detail) return [];
+  return detail.split(',').map((s) => s.trim()).filter((s): s is PayslipMentionCode => (PAYSLIP_MENTION_CODES as readonly string[]).includes(s));
+}
+
+export const PayslipMentions = z.strictObject({
+  employerName: z.string(),
+  employerAddress: z.string(),
+  employerCnss: z.string(),
+  employerIce: z.string().nullable(),
+  employerTaxId: z.string().nullable(),
+  employeeName: z.string(),
+  employeeCin: z.string().nullable(),
+  employeeCnss: z.string(),
+  employeeJob: z.string(),
+  employeeHiredOn: z.iso.date(),
+  paidOn: z.iso.date(),
+  /** The PDF layout frozen at the first print. */
+  layoutVersion: z.string().regex(/^v[0-9]{1,3}$/),
+  printedAt: z.string(),
+});
+
+export const PayslipDocumentLine = PayslipLine.extend({ ledgerKey: z.string().nullable() });
+
+export const PayslipDocument = z.strictObject({
+  id: Id,
+  employeeId: Id,
+  year: z.number().int(),
+  month: z.number().int(),
+  number: z.string(),
+  status: z.enum(['valide', 'annule']),
+  cancelledAt: z.string().nullable(),
+  /** PAIE-YYYY-NNNN of the run, and when it was posted. */
+  runNumber: z.string(),
+  postedAt: z.string(),
+  payBasis: PayrollPayBasis,
+  payMethod: PayMethod.nullable(),
+  dependents: z.number().int(),
+  daysDeclared: z.number().int(),
+  totals: z.record(z.string(), z.number()),
+  lines: z.array(PayslipDocumentLine),
+  mentions: PayslipMentions,
+});
+export type PayslipDocument = z.output<typeof PayslipDocument>;
+
+export const payrollPayslipPrint = defineOp({
+  name: 'payroll.payslip_print',
+  /** paidOn: asked at the first print only (frozen then); ignored afterwards. */
+  input: z.strictObject({ payslipId: Id, paidOn: z.iso.date().nullable() }),
+  output: PayslipDocument,
+});
+
+export const PAYSLIP_DOCUMENT_OPS = [payrollPayslipPrint] as const;
+
+/** POST /v1/payroll/payslips/:id/pdf: the PDF bytes in base64 (never a stored file). */
+export const PayslipPdfParams = z.strictObject({ id: z.uuid() });
+export const PayslipPdfBody = z.strictObject({ paidOn: z.iso.date().nullable().optional() });
+export const PayslipPdfAnswer = z.strictObject({ fileName: z.string(), pdfBase64: z.string(), bytes: z.number().int() });

@@ -482,6 +482,8 @@ export const REFUSAL_CODES = [
   'not_found', 'invalid_input', 'invalid_event', 'pin_required',
   // 0973 (C7): a later regularisation payslip (December or a leaving month) must be reversed first
   'later_regularisation_posted',
+  // C7 (0976): a payslip mention missing at the first print
+  'payslip_incomplete',
 ] as const;
 export type RefusalCode = (typeof REFUSAL_CODES)[number] | 'network' | 'other';
 

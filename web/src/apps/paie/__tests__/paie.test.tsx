@@ -9,6 +9,7 @@ import {
   payrollEmployeeProfile,
   payrollSettingsList,
   payrollSettingsSet,
+  payrollPayslipsList,
   payrollRubricsList,
   payrollRunCancel,
   payrollRunCheck,
@@ -23,9 +24,9 @@ import {
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createQueryClient } from '../../../api/query';
-import { failure, fixture, fixtureTransport, type FixtureEntry } from '../../../api/transport';
+import { failure, fixture, fixtureTransport, type Answer, type FixtureEntry } from '../../../api/transport';
 import { SessionGate } from '../../../auth/SessionGate';
 import { setLanguage } from '../../../i18n';
 import { appRoutes } from '../../../router';
@@ -49,7 +50,9 @@ const VIEW = ['employees.view', 'wages.view', 'payroll.view'];
 const RH = [...VIEW, 'employees.edit', 'wages.edit', 'payroll.prepare'];
 const OWNER = [...RH, 'payroll.check', 'payroll.post'];
 const PAYROLL_OPS = new Set(['payroll.runs_list', 'payroll.run_get', 'payroll.run_open', 'payroll.run_fill', 'payroll.run_compute', 'payroll.run_check', 'payroll.run_cancel', 'payroll.rubrics_list', 'payroll.employee_profile',
-  'payroll.settings_list', 'payroll.settings_set']);
+  'payroll.settings_list', 'payroll.settings_set',
+  // C7: a posted run lists its payslips
+  'payroll.payslips_list']);
 
 const line = (rubric: string, kind: string, position: number, o: Partial<Person['lines'][number]> = {}): Person['lines'][number] => ({
   rubric, kind, quantity: null, unit: null, baseCentimes: null, rateBp: null, gainCentimes: 0, deductionCentimes: 0, employerCentimes: 0, position, ...o,
@@ -191,7 +194,9 @@ function strict(e: FixtureEntry): FixtureEntry {
   };
 }
 
-function renderAt(path: string, o: { permissions?: string[]; first?: FixtureEntry[]; get?: (id: string) => Run } = {}) {
+type Routes = Record<string, Answer | Answer[] | ((body: unknown) => Answer)>;
+
+function renderAt(path: string, o: { permissions?: string[]; first?: FixtureEntry[]; get?: (id: string) => Run; routes?: Routes } = {}) {
   const get = o.get ?? ((id: string) => (id === PREV ? prevRun() : run()));
   const transport = fixtureTransport([
     ...(o.first ?? []).map(strict),
@@ -208,7 +213,7 @@ function renderAt(path: string, o: { permissions?: string[]; first?: FixtureEntr
     strict(fixture(payrollSettingsList, SETTINGS)),
     strict(fixture(payrollSettingsSet, { id: '00000000-0000-4000-8000-00000000e502' })),
     ...companyServer({ isOwner: true }),
-  ], { 'GET /v1/web/session': { status: 200, body: { state: 'signed_in', displayName: 'Samir Démo' } } });
+  ], { 'GET /v1/web/session': { status: 200, body: { state: 'signed_in', displayName: 'Samir Démo' } }, ...o.routes });
   const router = createMemoryRouter(appRoutes(), { initialEntries: [path] });
   render(
     <SessionGate transport={transport} queryClient={createQueryClient()}>
@@ -504,5 +509,117 @@ describe('Paie 0974: no typed field lost, the insurance share, the CIMR contract
     expect(screen.getByText(/تعويض معفى إلى غاية السقف القانوني \(transport\)/)).toBeInTheDocument();
     expect(document.body.textContent).not.toMatch(/\breglages\.[a-z]/);
     expect(calls('payroll.settings_set')).toHaveLength(0);
+  });
+});
+
+// ---- C7: the payslip PDF on a posted run and on a person's card -------------------------------------------------
+
+const SLIP = '00000000-0000-4000-8000-00000000d001';
+const SLIP_KARIM = '00000000-0000-4000-8000-00000000d002';
+const PDF_PATH = (id: string) => `POST /v1/payroll/payslips/${id}/pdf`;
+const posted = (): Run =>
+  run({ status: 'valide', checkedAt: '2026-11-29T10:00:00.000Z', postedAt: '2026-11-30T10:00:00.000Z', number: 'PAIE-2026-0011', warnings: [], people: [amina()] });
+type Slip = OpOutput<typeof payrollPayslipsList>[number];
+const slip = (o: Partial<Slip>): Slip => ({
+  id: SLIP, employeeId: E(1), displayName: 'Amina Démo', year: 2026, month: 11, number: 'BP-2026-0021', status: 'valide', cancelledAt: null,
+  payBasis: 'mois', payMethod: 'virement', dependents: 2, daysDeclared: 26, grossCentimes: 650_000, netTaxableCentimes: 380_930, irCentimes: 0,
+  netCentimes: 608_430, netToPayCentimes: 608_430, employerTotalCentimes: 132_595, totals: { net_to_pay_centimes: 608_430 }, fileId: null, lines: [], ...o,
+});
+const SLIPS = [slip({}), slip({ id: SLIP_KARIM, employeeId: E(2), displayName: 'Karim Démo', number: 'BP-2026-0022', netToPayCentimes: 320_000 })];
+const PDF_OK: Answer = { status: 200, body: { fileName: 'Bulletin de paie - BP-2026-0021.pdf', pdfBase64: 'JVBERi0xLjM=', bytes: 8 } };
+
+describe('Paie C7: Bulletin de paie (PDF)', { timeout: 60_000 }, () => {
+  const saved: string[] = [];
+  const stubDownloads = () => {
+    saved.length = 0;
+    URL.createObjectURL = vi.fn(() => 'blob:payslip');
+    URL.revokeObjectURL = vi.fn();
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) {
+      saved.push(this.download);
+    });
+  };
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('a posted run lists its payslips; the first print asks the payment date, then the PDF is saved', async () => {
+    stubDownloads();
+    const bodies: unknown[] = [];
+    const { user, calls } = renderAt(at('controle'), {
+      permissions: [...VIEW],
+      get: () => posted(),
+      first: [fixture(payrollPayslipsList, SLIPS)],
+      routes: {
+        [PDF_PATH(SLIP)]: (body) => {
+          bodies.push(body);
+          return (body as { paidOn?: string }).paidOn ? PDF_OK : { status: 409, body: { code: 'payslip_incomplete', detail: 'paid_on' } };
+        },
+      },
+    });
+    const list = await screen.findByRole('list', { name: 'Bulletins de paie' }, T);
+    const rows = within(list).getAllByRole('listitem');
+    expect(rows).toHaveLength(2);
+    expect(within(rows[0]!).getByText('BP-2026-0021')).toBeInTheDocument();
+    expect(within(rows[0]!).getByText(/6\s?084,30/)).toBeInTheDocument();
+    await user.click(within(rows[0]!).getByRole('button', { name: 'Bulletin de paie (PDF)' }));
+    const dialog = await screen.findByRole('dialog', {}, T);
+    expect(within(dialog).getByText('Date de paiement')).toBeInTheDocument();
+    const box = within(dialog).getByLabelText('Payé le');
+    await user.clear(box);
+    await user.type(box, '30/11/2026{Enter}');
+    await user.click(within(dialog).getByRole('button', { name: 'Imprimer le bulletin' }));
+    await waitFor(() => expect(saved).toEqual(['Bulletin de paie - BP-2026-0021.pdf']));
+    expect(bodies).toEqual([{}, { paidOn: '2026-11-30' }]);
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(calls(PDF_PATH(SLIP_KARIM))).toHaveLength(0);
+  });
+
+  it('a mention missing on a card is said by name, never a half-empty payslip', async () => {
+    stubDownloads();
+    const { user } = renderAt(at('controle'), {
+      permissions: [...VIEW],
+      get: () => posted(),
+      first: [fixture(payrollPayslipsList, SLIPS)],
+      routes: { [PDF_PATH(SLIP_KARIM)]: { status: 409, body: { code: 'payslip_incomplete', detail: 'employee_cnss,employer_cnss,paid_on' } } },
+    });
+    const list = await screen.findByRole('list', { name: 'Bulletins de paie' }, T);
+    await user.click(within(within(list).getAllByRole('listitem')[1]!).getByRole('button', { name: 'Bulletin de paie (PDF)' }));
+    const alert = await screen.findByRole('alert', {}, T);
+    expect(within(alert).getByText(/Le bulletin ne peut pas être fait/)).toBeInTheDocument();
+    expect(within(alert).getByText("le n° CNSS de l'employé")).toBeInTheDocument();
+    expect(within(alert).getByText("le n° d'affiliation CNSS de la société")).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(saved).toEqual([]);
+  });
+
+  it("a person's card of a posted run: its payslip and the PDF (already printed: no question)", async () => {
+    stubDownloads();
+    const { user, calls } = renderAt(at('controle', `&p=${E(1)}`), {
+      permissions: [...VIEW],
+      get: () => posted(),
+      first: [fixture(payrollPayslipsList, SLIPS)],
+      routes: { [PDF_PATH(SLIP)]: PDF_OK },
+    });
+    expect(await screen.findByRole('heading', { name: 'Amina Démo' }, T)).toBeInTheDocument();
+    await user.click(await screen.findByRole('button', { name: 'Bulletin de paie (PDF)' }, T));
+    await waitFor(() => expect(saved).toEqual(['Bulletin de paie - BP-2026-0021.pdf']));
+    expect(calls(PDF_PATH(SLIP))).toHaveLength(1);
+  });
+
+  it('no payslip list before posting; a failing list is said, with a retry', async () => {
+    renderAt(at('controle'), { get: () => run({ status: 'verifie', checkedAt: '2026-11-29T10:00:00.000Z', warnings: [], people: [amina()] }) });
+    expect(await screen.findByRole('button', { name: 'Valider la paie' }, T)).toBeDisabled();
+    expect(screen.queryByRole('region', { name: 'Bulletins de paie' })).toBeNull();
+    cleanup();
+    renderAt(at('controle'), { get: () => posted(), first: [failure(payrollPayslipsList, 500, 'internal')] });
+    const card = await screen.findByRole('region', { name: 'Bulletins de paie' }, T);
+    expect(await within(card).findByRole('button', { name: /Réessayer/ }, T)).toBeInTheDocument();
+  });
+
+  it('Arabic: the payslip list and its buttons in Arabic', async () => {
+    await setLanguage('ar');
+    renderAt(at('controle'), { get: () => posted(), first: [fixture(payrollPayslipsList, SLIPS)] });
+    expect(await screen.findByRole('list', { name: 'أوراق الأداء' }, T)).toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: 'ورقة الأداء (PDF)' })).toHaveLength(2);
   });
 });

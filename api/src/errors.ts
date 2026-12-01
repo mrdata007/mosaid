@@ -144,6 +144,8 @@ const CONFLICT: readonly DbCode[] = [
   'run_empty',
   'advances_unsupported',
   'later_regularisation_posted',
+  // Payroll C7 (0976)
+  'payslip_incomplete',
 ];
 
 function statusOf(code: DbCode): number {
@@ -167,6 +169,8 @@ const DETAIL_CODES: readonly string[] = [
   'expense_category_account_required',
   'vat_exemption_activation_required',
   'vat_exemption_activation_out_of_scope',
+  // Payroll C7 (0976): the missing mention codes only (PAYSLIP_MENTION_CODES), never a value.
+  'payslip_incomplete',
 ];
 const DETAIL_MAX = 500;
 
