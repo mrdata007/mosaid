@@ -242,6 +242,7 @@ export function PipelineBoard() {
         {failed && <ErrorState error={failed.error} onRetry={() => columns.forEach((c) => void c.refetch())} />}
         <Refusal error={refusal} />
         {empty && !failed && quick === null && <Empty title={label(ck('board.emptyTitle'))} help={label(ck('board.emptyHelp'))} />}
+        {canWrite && !empty && !pending && <p className="o-crm-hint">{label(ck('board.dragHint'))}</p>}
         {pending ? <Loading rows={4} /> : <DragBoard columns={cols} idOf={(o) => o.id} card={(o) => <OppCard o={o} />} columnLabel={(id) => stageLabel(stages.data.find((s) => s.id === id)?.name ?? '')} canDrag={canWrite} onMove={move} after={canConfigure ? <NewStageButton onClick={() => setStageEdit('new')} /> : undefined} />}
         {stageEdit && <StageDialog stage={stageEdit === 'new' ? null : stageEdit} onClose={() => setStageEdit(null)} />}
       </>

@@ -1,0 +1,36 @@
+/* G6: an analysis search whose facets wrap on a second line (SearchDef.wrapFacets) instead of scrolling inside the box. */
+.o-searchview[data-wrap-facets] {
+  flex: 1;
+}
+
+.o-searchview[data-wrap-facets] .o-searchview__box {
+  flex-wrap: wrap;
+  inline-size: 100%;
+  block-size: auto;
+  min-block-size: var(--o-btn-h);
+  row-gap: var(--o-facet-gap);
+}
+
+.o-searchview[data-wrap-facets] .o-searchview__facets {
+  /* the chips join the icon and the text input in one flowing row of the box */
+  display: contents;
+}
+
+.o-searchview[data-wrap-facets] .o-searchview__input {
+  flex: 1 1 8em;
+}
+
+/* a long chip (a month name, a customer) breaks inside its own width instead of running out of the box */
+.o-searchview[data-wrap-facets] .o-facet {
+  flex: 0 1 auto;
+  align-self: center;
+  max-inline-size: 100%;
+  block-size: auto;
+  min-block-size: var(--o-facet-h);
+}
+
+.o-searchview[data-wrap-facets] .o-facet__values {
+  min-inline-size: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}

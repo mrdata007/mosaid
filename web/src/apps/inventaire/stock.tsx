@@ -11,6 +11,7 @@
 // Prévisions), the pencil "Ajustement de stock", the left search panel (Entrepôts / Catégorie) are stubs: no
 // forecast, reservation or count op (gaps I-00).
 import { meCompany, stockItems, stockMoves, stockOnHand, stockReorder, type OpOutput } from '@erp/contract';
+import { useState } from 'react';
 import { Link } from 'react-router';
 import { useOp } from '../../api/query';
 import { i18n } from '../../i18n';
@@ -133,7 +134,8 @@ export const STOCK_LIST = defineList({
       { id: 'name', labelKey: k('columns.product') },
       { id: 'code', labelKey: k('search.code') },
     ],
-    defaultFilters: [],
+    // G6: the list opens on what is in stock (the filter chip can be removed to see every product)
+    defaultFilters: ['in_stock'],
     implicitFilters: [{ id: 'active', unless: ['archived'] }],
     maxGroupBys: 1,
   },
@@ -150,6 +152,38 @@ export const STOCK_LIST = defineList({
   banner: SiteScopeBanner,
   rowExpand: { labelKey: k('perStore.expand'), render: StockRowExpand },
 });
+
+/**
+ * G6: Réassort › "Commander" without selecting rows first: one button over the list that opens the same dialog
+ * (supplier + quantities, then a pre-filled Demande de prix) for every product that still has something to order.
+ * No new write: the request is saved from the Achats form as before.
+ */
+export function ReorderBanner() {
+  const granted = usePermissions();
+  const [open, setOpen] = useState(false);
+  const allowed = granted.has('purchases.manage');
+  const reorder = useOp(stockReorder, {}, { enabled: allowed });
+  const todo = (reorder.data ?? []).filter((r) => missingQty(r) > 0);
+  if (!allowed || todo.length === 0) return null;
+  return (
+    <div className="o-reorder-bar" role="status">
+      <span className="o-reorder-bar__count">{i18n.t('reorder.commanderCount', { ns: 'inventaire', count: todo.length })}</span>
+      <button type="button" className="o-btn o-btn--primary" onClick={() => setOpen(true)}>
+        {i18n.t('reorder.commander', { ns: 'inventaire' })}
+      </button>
+      {open && <ReorderOrderDialog ids={todo.map((r) => r.itemId)} onClose={() => setOpen(false)} />}
+    </div>
+  );
+}
+
+function ReassortBanner() {
+  return (
+    <>
+      <SiteScopeBanner />
+      <ReorderBanner />
+    </>
+  );
+}
 
 // ---- Analyse › Emplacements (I-41) ---------------------------------------------------------------------
 
@@ -314,7 +348,7 @@ export const REASSORT_LIST = defineLocalList<typeof stockReorder, ReorderRow>({
   actionMenu: [],
   noCreate: true,
   createStub: true,
-  banner: SiteScopeBanner,
+  banner: ReassortBanner,
 });
 
 // ---- Produits: the Ventes product form with the stock smart buttons (I-31) ------------------------------

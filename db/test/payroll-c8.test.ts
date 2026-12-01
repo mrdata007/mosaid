@@ -267,4 +267,49 @@ describe('run payments (4432 / 4441 / 44525) posted under pay_run and AI wall', 
     await q(as(b, 'owner'), 'SELECT app.set_payroll_enabled(false)');
     await expect(q(as(b, 'owner'), LIST_PAY, [run1])).rejects.toThrow('forbidden_role');
   });
+
+  it('AI wall proof: app._ledger_ai_hidden_entries hides wages, CNSS, IR, advances AND W4-4 occasional_payment entries; SIMT emitter code round-trips in payroll_settings', async () => {
+    // Seed an occasional worker payment (W4-4 1030-1031) alongside C8 wage/CNSS/IR/advance entries on company A.
+    const payeeId = (await one<{ id: string }>(as(a, 'rh'),
+      `SELECT app.payroll_occasional_payee_save_once($1, NULL, 'Prestataire Wall C8', 'CD998877', 'Casablanca')::text AS id`, [randomUUID()])).id;
+    const occId = (await one<{ id: string }>(as(a, 'rh'),
+      `SELECT app.payroll_occasional_create_once($1, $2, '2026-03-20', 100000, 'Mission test C8', 'virement')::text AS id`, [randomUUID(), payeeId])).id;
+    await q(as(a, 'owner'), `SELECT app.payroll_occasional_confirm_once($1, $2)`, [randomUUID(), occId]);
+    const [occRow] = await admin<{ ledger_entry_id: string }>(`SELECT ledger_entry_id::text FROM occasional_payments WHERE id = $1`, [occId]);
+    expect(occRow?.ledger_entry_id).toBeTruthy();
+
+    const payEntryRows = await admin<{ source_type: string; ledger_entry_id: string }>(
+      `SELECT e.source_type, p.ledger_entry_id::text
+         FROM pay_run_payments p
+         JOIN ledger_entries e ON e.company_id = p.company_id AND e.id = p.ledger_entry_id
+        WHERE p.company_id = $1 AND p.run_id = $2`,
+      [a.companyId, run1],
+    );
+    expect(payEntryRows.length).toBeGreaterThanOrEqual(4);
+    const hiddenUnderAi = (await ai(as(a, 'owner'), `SELECT unnest(app._ledger_ai_hidden_entries($1))::text AS id`, [a.companyId])) as { id: string }[];
+    const hiddenSet = new Set(hiddenUnderAi.map((x) => x.id));
+    for (const row of payEntryRows) expect(hiddenSet.has(row.ledger_entry_id)).toBe(true);
+    expect(hiddenSet.has(occRow!.ledger_entry_id)).toBe(true);
+    const visibleHuman = (await q<{ ids: string[] }>(as(a, 'owner'), `SELECT app._ledger_ai_hidden_entries($1)::text[] AS ids`, [a.companyId]))[0]!.ids;
+    expect(visibleHuman).toEqual([]);
+
+    // Dedicated SIMT emitter code (1036): rejects bad format, stores valid code, preserves on NULL update, clears with ''.
+    await expect(q(as(a, 'rh'),
+      `SELECT app.payroll_settings_set_once($1, '2026-03-01', 191, NULL, 26, 'centime', false, NULL, NULL, NULL, NULL, NULL, NULL, 'BAD')`,
+      [randomUUID()])).rejects.toThrow('invalid_input');
+    await q(as(a, 'rh'),
+      `SELECT app.payroll_settings_set_once($1, '2026-03-01', 191, NULL, 26, 'centime', false, NULL, NULL, NULL, NULL, NULL, NULL, 'em1234')`,
+      [randomUUID()]);
+    const settings1 = await q<{ valid_from: string; simt_emitter_code: string | null }>(as(a, 'rh'), `SELECT valid_from::text, simt_emitter_code FROM app.payroll_settings_list()`);
+    expect(settings1.find((s) => s.valid_from === '2026-03-01')?.simt_emitter_code).toBe('EM1234');
+    // Omitting p_simt_emitter_code preserves 'EM1234'.
+    await q(as(a, 'rh'),
+      `SELECT app.payroll_settings_set_once($1, '2026-03-01', 191, NULL, 26, 'centime', false, NULL, NULL, NULL, NULL)`,
+      [randomUUID()]);
+    const settings2 = await q<{ valid_from: string; simt_emitter_code: string | null }>(as(a, 'rh'), `SELECT valid_from::text, simt_emitter_code FROM app.payroll_settings_list()`);
+    expect(settings2.find((s) => s.valid_from === '2026-03-01')?.simt_emitter_code).toBe('EM1234');
+    // Transfer data exposes simt_emitter_code.
+    const tdata = (await one<{ d: Json }>(as(a, 'rh'), `SELECT app._payroll_run_transfer_data($1, NULL) AS d`, [run1])).d;
+    expect(tdata.simt_emitter_code).toBe('EM1234');
+  });
 });

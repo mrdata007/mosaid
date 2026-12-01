@@ -118,7 +118,7 @@ export function TransferFileDialog({ runId, onClose }: { runId: string; onClose:
 
   const [bankId, setBankId] = useState('');
   const [execDate, setExecDate] = useState('');
-  const [format, setFormat] = useState<'simt34' | 'csv'>('simt34');
+  const [format, setFormat] = useState<'simt34' | 'csv'>('csv');
   const [sep, setSep] = useState<CsvSep>(';');
   const [dateFmt, setDateFmt] = useState<CsvDateFmt>('DD/MM/YYYY');
   const [amtFmt, setAmtFmt] = useState<CsvAmtFmt>('decimal_dot');
@@ -187,11 +187,17 @@ export function TransferFileDialog({ runId, onClose }: { runId: string; onClose:
           <div className="o-pa-field">
             <label className="o-field__label" htmlFor={`${id}-fmt`}>{t('transfer.format')}</label>
             <select id={`${id}-fmt`} className="o-field__input" value={format} onChange={(e) => setFormat(e.target.value as 'simt34' | 'csv')}>
-              <option value="simt34">{t('transfer.formats.simt34')}</option>
               <option value="csv">{t('transfer.formats.csv')}</option>
+              <option value="simt34">{t('transfer.formats.simt34')}</option>
             </select>
           </div>
         </div>
+
+        {format === 'simt34' && (
+          <p className="o-pa-note" data-tone="warning" role="status">
+            {t('transfer.simtWarning')}
+          </p>
+        )}
 
         {format === 'csv' && (
           <div className="o-pa-card">

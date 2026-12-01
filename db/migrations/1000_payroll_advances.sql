@@ -1,114 +1,10 @@
--- Payroll C8 (1/4): mid-month salary advances (account 3431, signed receipt, recovered once on payslip),
--- ledger-side settlement events table (no employee id/name, hidden from AI via source_type 'pay_run'),
--- and cash_movements kinds ('payroll_advance', 'payroll_wage') skipped from cash_movement entries so
--- payments and advances post with source_type = 'pay_run' (0971 AI ledger wall).
+-- Payroll C8 (1/4): mid-month salary advances (account 3431, signed receipt, recovered once on payslip)
+-- and ledger-side settlement events table (no employee id/name, hidden from AI via source_type 'pay_run').
+-- Shared hooks (cash_movements constraints, _ledger_lines_cash_movement, bank_accounts_company policy)
+-- live in 1035_payroll_c8_shared_hooks.sql.
 
 -- ---------------------------------------------------------------------------------------------
--- 1. Cash register movement kinds for payroll (covered_by_pay_run)
--- ---------------------------------------------------------------------------------------------
-DO $cash$
-DECLARE
-  r record;
-BEGIN
-  FOR r IN
-    SELECT c.conname
-      FROM pg_constraint c
-     WHERE c.conrelid = 'public.cash_movements'::regclass
-       AND c.contype = 'c'
-       AND (pg_get_constraintdef(c.oid) LIKE '%to_bank%' OR pg_get_constraintdef(c.oid) LIKE '%payment_out%')
-  LOOP
-    EXECUTE 'ALTER TABLE public.cash_movements DROP CONSTRAINT ' || quote_ident(r.conname);
-  END LOOP;
-  ALTER TABLE public.cash_movements
-    ADD CONSTRAINT cash_movements_kind_check CHECK (kind IN (
-      'opening', 'payment_in', 'payment_out', 'expense', 'to_bank', 'from_bank',
-      'count_adjustment', 'reversal', 'payroll_advance', 'payroll_wage'
-    )),
-    ADD CONSTRAINT cash_movements_direction_check CHECK (CASE kind
-      WHEN 'opening' THEN amount_centimes > 0
-      WHEN 'payment_in' THEN amount_centimes > 0
-      WHEN 'from_bank' THEN amount_centimes > 0
-      WHEN 'payment_out' THEN amount_centimes < 0
-      WHEN 'expense' THEN amount_centimes < 0
-      WHEN 'to_bank' THEN amount_centimes < 0
-      WHEN 'payroll_advance' THEN amount_centimes < 0
-      WHEN 'payroll_wage' THEN amount_centimes < 0
-      ELSE true
-    END);
-END $cash$;
-
--- Restated from 0305_ledger_post_treasury.sql:244 (app._ledger_lines_cash_movement).
--- One change: payroll_advance and payroll_wage movements return {'skip': 'covered_by_pay_run'} because their
--- accounting entries are posted under source_type = 'pay_run' (hidden from AI channels by 0971).
-CREATE OR REPLACE FUNCTION app._ledger_lines_cash_movement(p_id uuid) RETURNS jsonb
-  LANGUAGE plpgsql VOLATILE SECURITY DEFINER
-  SET search_path = app, public, pg_temp
-  AS $$
-  DECLARE
-    m        public.cash_movements;
-    v_cash   uuid;
-    v_other  uuid;
-    v_amount bigint;
-    v_label  text;
-    v_dr     jsonb;
-    v_cr     jsonb;
-    v_origin text := 'auto';
-  BEGIN
-    SELECT * INTO m FROM public.cash_movements x WHERE x.id = p_id;
-    IF NOT FOUND THEN
-      RAISE EXCEPTION 'not_found';
-    END IF;
-    IF m.kind IN ('payment_in', 'payment_out') OR (m.kind = 'reversal' AND m.source_type = 'payment') THEN
-      RETURN jsonb_build_object('skip', 'covered_by_payment');
-    END IF;
-    IF m.kind IN ('expense', 'reversal') THEN
-      RETURN jsonb_build_object('skip', 'covered_by_expense');
-    END IF;
-    IF m.kind IN ('payroll_advance', 'payroll_wage') THEN
-      RETURN jsonb_build_object('skip', 'covered_by_pay_run');
-    END IF;
-    v_cash := (app._ledger_rule(m.company_id, 'cash', 'cash_register', m.register_id)).account_id;
-    v_amount := abs(m.amount_centimes);
-    IF m.kind = 'opening' THEN
-      v_label := 'Ouverture de caisse';
-      v_origin := 'opening';
-      v_other := (app._ledger_rule(m.company_id, 'opening_balance')).account_id;
-      v_dr := jsonb_build_object('account_id', v_cash, 'debit', v_amount, 'cash_register_id', m.register_id, 'label', v_label);
-      v_cr := jsonb_build_object('account_id', v_other, 'credit', v_amount, 'label', v_label);
-    ELSIF m.kind = 'to_bank' THEN
-      v_label := 'Versement de la caisse en banque';
-      v_other := (app._ledger_rule(m.company_id, 'bank')).account_id;
-      v_dr := jsonb_build_object('account_id', v_other, 'debit', v_amount, 'label', v_label);
-      v_cr := jsonb_build_object('account_id', v_cash, 'credit', v_amount, 'cash_register_id', m.register_id, 'label', v_label);
-    ELSIF m.kind = 'from_bank' THEN
-      v_label := 'Retrait de banque en caisse';
-      v_other := (app._ledger_rule(m.company_id, 'bank')).account_id;
-      v_dr := jsonb_build_object('account_id', v_cash, 'debit', v_amount, 'cash_register_id', m.register_id, 'label', v_label);
-      v_cr := jsonb_build_object('account_id', v_other, 'credit', v_amount, 'label', v_label);
-    ELSIF m.kind = 'count_adjustment' THEN
-      IF m.amount_centimes < 0 THEN
-        v_label := 'Écart de caisse en moins';
-        v_other := (app._ledger_rule(m.company_id, 'cash_shortage')).account_id;
-        v_dr := jsonb_build_object('account_id', v_other, 'debit', v_amount, 'label', v_label);
-        v_cr := jsonb_build_object('account_id', v_cash, 'credit', v_amount, 'cash_register_id', m.register_id, 'label', v_label);
-      ELSE
-        v_label := 'Écart de caisse en plus';
-        v_other := (app._ledger_rule(m.company_id, 'cash_surplus')).account_id;
-        v_dr := jsonb_build_object('account_id', v_cash, 'debit', v_amount, 'cash_register_id', m.register_id, 'label', v_label);
-        v_cr := jsonb_build_object('account_id', v_other, 'credit', v_amount, 'label', v_label);
-      END IF;
-    ELSE
-      RETURN jsonb_build_object('skip', 'skipped_kind');
-    END IF;
-    RETURN jsonb_build_object('journal', 'CS', 'date', m.occurred_on, 'doc_date', m.occurred_on, 'origin', v_origin, 'late', 'refuse',
-                              'label', v_label, 'lines', jsonb_build_array(v_dr, v_cr));
-  END
-  $$;
-ALTER FUNCTION app._ledger_lines_cash_movement(uuid) OWNER TO app_owner;
-REVOKE ALL ON FUNCTION app._ledger_lines_cash_movement(uuid) FROM PUBLIC, app_user;
-
--- ---------------------------------------------------------------------------------------------
--- 2. ledger_payroll_settlement_events: ledger-side events for pay payments and advances
+-- 1. ledger_payroll_settlement_events: ledger-side events for pay payments and advances
 -- ---------------------------------------------------------------------------------------------
 -- Same isolation pattern as ledger_pay_run_events (0959): no employee_id, no person name in label,
 -- append-only, RLS ledger.view, NO grant to app_user (read only by ledger definer functions).
@@ -180,8 +76,10 @@ ALTER TABLE public.salary_advances OWNER TO app_owner;
 ALTER TABLE public.salary_advances ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.salary_advances FORCE ROW LEVEL SECURITY;
 CREATE POLICY salary_advances_company ON public.salary_advances FOR ALL TO app_owner
-  USING (company_id = (SELECT app.current_company_id()) AND app.payroll_enabled() AND NOT app._payroll_ai_channel())
-  WITH CHECK (company_id = (SELECT app.current_company_id()) AND app.payroll_enabled() AND NOT app._payroll_ai_channel());
+  USING (company_id = (SELECT app.current_company_id()) AND app.payroll_enabled() AND NOT app._payroll_ai_channel()
+         AND (SELECT app.has_permission('payroll.view')))
+  WITH CHECK (company_id = (SELECT app.current_company_id()) AND app.payroll_enabled() AND NOT app._payroll_ai_channel()
+              AND (SELECT app.has_permission('payroll.view')));
 REVOKE ALL ON public.salary_advances FROM PUBLIC, app_user;
 
 CREATE TABLE public.salary_advance_recoveries (
@@ -205,8 +103,10 @@ ALTER TABLE public.salary_advance_recoveries OWNER TO app_owner;
 ALTER TABLE public.salary_advance_recoveries ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.salary_advance_recoveries FORCE ROW LEVEL SECURITY;
 CREATE POLICY salary_advance_recoveries_company ON public.salary_advance_recoveries FOR ALL TO app_owner
-  USING (company_id = (SELECT app.current_company_id()) AND app.payroll_enabled() AND NOT app._payroll_ai_channel())
-  WITH CHECK (company_id = (SELECT app.current_company_id()) AND app.payroll_enabled() AND NOT app._payroll_ai_channel());
+  USING (company_id = (SELECT app.current_company_id()) AND app.payroll_enabled() AND NOT app._payroll_ai_channel()
+         AND (SELECT app.has_permission('payroll.view')))
+  WITH CHECK (company_id = (SELECT app.current_company_id()) AND app.payroll_enabled() AND NOT app._payroll_ai_channel()
+              AND (SELECT app.has_permission('payroll.view')));
 REVOKE ALL ON public.salary_advance_recoveries FROM PUBLIC, app_user;
 
 CREATE FUNCTION app.tg_salary_advances_guard() RETURNS trigger
@@ -527,16 +427,3 @@ REVOKE ALL ON FUNCTION app.salary_advance_give_once(uuid, uuid, bigint, date, te
   app.salary_advances_list(uuid), app.salary_advance_get(uuid) FROM PUBLIC, app_user;
 GRANT EXECUTE ON FUNCTION app.salary_advance_give_once(uuid, uuid, bigint, date, text, uuid, uuid, text, bigint, text),
   app.salary_advances_list(uuid), app.salary_advance_get(uuid) TO app_user;
-
--- Restated from 0262_bank_accounts.sql:24 (FORCE RLS on bank_accounts): allow payroll definer functions
--- (callable by rh holding payroll.view / payroll.pay, not cash.manage) to read bank accounts for payroll
--- payments and transfer files while keeping cash.manage mandatory for all writes (WITH CHECK).
-ALTER POLICY bank_accounts_company ON public.bank_accounts
-  USING (
-    company_id = (SELECT app.current_company_id())
-    AND (
-      (SELECT app.has_permission('cash.manage'))
-      OR (app.payroll_enabled() AND NOT app._payroll_ai_channel() AND (SELECT app.has_permission('payroll.view')))
-    )
-  )
-  WITH CHECK (company_id = (SELECT app.current_company_id()) AND (SELECT app.has_permission('cash.manage')));

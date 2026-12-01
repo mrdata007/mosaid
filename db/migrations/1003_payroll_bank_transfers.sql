@@ -24,8 +24,10 @@ ALTER TABLE public.payroll_transfer_batches OWNER TO app_owner;
 ALTER TABLE public.payroll_transfer_batches ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.payroll_transfer_batches FORCE ROW LEVEL SECURITY;
 CREATE POLICY payroll_transfer_batches_company ON public.payroll_transfer_batches FOR ALL TO app_owner
-  USING (company_id = (SELECT app.current_company_id()) AND app.payroll_enabled() AND NOT app._payroll_ai_channel())
-  WITH CHECK (company_id = (SELECT app.current_company_id()) AND app.payroll_enabled() AND NOT app._payroll_ai_channel());
+  USING (company_id = (SELECT app.current_company_id()) AND app.payroll_enabled() AND NOT app._payroll_ai_channel()
+         AND (SELECT app.has_permission('payroll.view')))
+  WITH CHECK (company_id = (SELECT app.current_company_id()) AND app.payroll_enabled() AND NOT app._payroll_ai_channel()
+              AND (SELECT app.has_permission('payroll.view')));
 REVOKE ALL ON public.payroll_transfer_batches FROM PUBLIC, app_user;
 
 CREATE TRIGGER payroll_transfer_batches_immutable BEFORE UPDATE OR DELETE ON public.payroll_transfer_batches

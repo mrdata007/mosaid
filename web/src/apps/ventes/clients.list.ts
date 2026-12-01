@@ -57,6 +57,7 @@ export const CLIENTS_KANBAN = defineKanban({
   title: (r) => r.name,
   subtitle: (r) => (r.city ? i18n.t('clients.kanbanSub', { ns: 'ventes', city: r.city }) : ''),
   picture: (r) => (r.isCompany ? 'company' : 'person'),
+  initials: true,
   activity: (r) => r.activityState,
   // GA-11: grouped by city, the cities come folded (one request, no 300 cards at once)
   foldedGroups: true,

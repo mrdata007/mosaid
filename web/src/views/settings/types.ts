@@ -41,6 +41,12 @@ export interface SettingBox {
    * opens the page sees it disabled with a plain note. The op asks the PIN (step-up) when saved.
    */
   ownerOnly?: true;
+  /**
+   * FW1 (UX audit MOS-UX-003): switching this `live` box ON asks first, on Enregistrer, with a sheet that says what
+   * becomes final (`pointKeys`, one line each). The texts may name the page's `strings` values (e.g. {{numberFormat}}).
+   * The safe answer (`backKey`) is the default one. Switching it off asks nothing.
+   */
+  confirmOn?: { titleKey: LabelKey; bodyKey: LabelKey; pointKeys: readonly LabelKey[]; confirmKey: LabelKey; backKey: LabelKey };
 }
 
 export interface SettingSection {
@@ -80,6 +86,11 @@ export interface SettingsDef {
       notes?: Record<string, readonly string[] | undefined>;
       /** Extra action / control drawn under a box (by its `live` or `input` key), e.g. 0728 TTC -> HT switch tool. */
       extra?: Record<string, ReactNode | undefined>;
+      /**
+       * A way to the screen where this box is really changed (by its `live` or `input` key; the path already checked
+       * with useOpenable), e.g. FW1 (MOS-UX-018): Ventes' read-only "Facturation en service" -> Comptabilité's switch.
+       */
+      links?: Record<string, { to: string; label: string } | undefined>;
       /** The caller is the owner (ownerOnly boxes are writable). */
       isOwner?: boolean;
       isPending: boolean;

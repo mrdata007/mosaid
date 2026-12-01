@@ -69,6 +69,10 @@ const DEFAULTS: Record<string, string> = {
   payroll_wages: '61711', payroll_bonuses: '61712', payroll_allowances: '61713', payroll_social_employer: '61741',
   payroll_family_allowances: '61741', payroll_tfp: '61741', payroll_retirement_employer: '61742', payroll_net: '4432',
   payroll_cnss: '4441', payroll_retirement: '4443', payroll_ir: '44525', payroll_advances: '3431',
+  // 0974 (D2): the employee share of a private health insurance, owed to the insurer (class 444, 4445 Mutuelles)
+  payroll_insurance: '4445',
+  // W4-4 (1031): occasional outside workers, 61351 Rémunérations du personnel occasionnel
+  occasional_pay: '61351',
 };
 
 beforeAll(async () => {

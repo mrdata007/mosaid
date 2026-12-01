@@ -111,6 +111,9 @@ export * from './admin.js';
 // sage-task-1
 import { BANK_ACCOUNTS_OPS } from './ops/bank-accounts.js';
 import { PAY_RUN_OPS, PAYROLL_C8_OPS, PAYROLL_OPS, PAYSLIP_DOCUMENT_OPS, PAYSLIP_OPS } from './ops/payroll.js';
+// W4-4 (1030-1031): occasional outside workers, flat IR withholding
+import { OCCASIONAL_OPS } from './ops/payroll-occasional.js';
+export * from './ops/payroll-occasional.js';
 export * from './ops/bank-accounts.js';
 // sage-task-3
 import { BANK_STATEMENT_OPS } from './ops/bank-statements.js';
@@ -145,6 +148,8 @@ export const ALL_OPS: readonly OpDef[] = [...CORE_OPS, ...AUTH_OPS, ...PEOPLE_OP
   ...PAYSLIP_DOCUMENT_OPS,
   // Payroll C8 (1000-1003): salary bank files, payments, advances
   ...PAYROLL_C8_OPS,
+  // W4-4 (1030-1031): occasional outside workers (payroll.occasional_*)
+  ...OCCASIONAL_OPS,
   // sage-task-3
   ...BANK_STATEMENT_OPS,
   // Onboarding
@@ -157,3 +162,4 @@ export const ALL_OPS: readonly OpDef[] = [...CORE_OPS, ...AUTH_OPS, ...PEOPLE_OP
 ];
 
 export * from './procurement.js';
+export * from './instrument-print.js';

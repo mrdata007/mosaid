@@ -605,9 +605,9 @@ describe('typed rubrics', () => {
     await expect(fill(rh, r, emp, { variables: [{ rubric: 'indemnite_transport', amount_centimes: 1000 }] })).rejects.toThrow('invalid_input');
     await expect(fill(rh, r, emp, { refunds: [{ rubric: 'prime_imposable', amount_centimes: 1000 }] })).rejects.toThrow('invalid_input');
     await expect(fill(rh, r, emp, { variables: [{ rubric: 'prime_imposable', amount_centimes: 0 }] })).rejects.toThrow('invalid_input');
+    // 0974 seeds remboursement_frais as a system refund rubric (typeable, active): only the company gain is added here.
     await admin(`INSERT INTO pay_rubrics (company_id, code, label_fr, label_ar, kind, in_cnss_base, in_ir_base, in_seniority_base, system, position)
-                 VALUES ($1, 'prime_chantier_exo', 'Prime fictive exonérée', 'منحة', 'gain', false, false, false, false, 500),
-                        ($1, 'remboursement_frais', 'Remboursement fictif', 'تعويض', 'refund', false, false, false, false, 510)`, [a.companyId]);
+                 VALUES ($1, 'prime_chantier_exo', 'Prime fictive exonérée', 'منحة', 'gain', false, false, false, false, 500)`, [a.companyId]);
     await fill(rh, r, emp, {
       variables: [{ rubric: 'prime_imposable', amount_centimes: 100000 }, { rubric: 'prime_chantier_exo', amount_centimes: 20000 }],
       refunds: [{ rubric: 'remboursement_frais', amount_centimes: 5000 }],

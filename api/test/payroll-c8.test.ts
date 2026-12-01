@@ -32,6 +32,7 @@ const BAD_MOD97_RIB = '022780000987654321098700';
 describe('golden SIMT type 34 & configurable CSV byte generators (unit)', () => {
   const sample: ValidatedTransferData = {
     companyName: 'Atlas Bâtiment S.A.R.L',
+    simtEmitterCode: '011780',
     emitterRib: VALID_RIB_BANK,
     emitterBankAccountId: '00000000-0000-4000-8000-0000000000a1',
     executionDate: '2026-03-31',
@@ -143,6 +144,18 @@ describe('golden SIMT type 34 & configurable CSV byte generators (unit)', () => 
       `${VALID_RIB_E2}\t1234500\t20260331`,
     ].join('\r\n') + '\r\n';
     expect(outCentimes.content.equals(Buffer.from(expectedNoHead, 'utf8'))).toBe(true);
+  });
+
+  it('uses dedicated simtEmitterCode from payroll_settings and refuses simt_emitter_code_missing when absent', () => {
+    const withDedicated = buildSimt34File({ ...sample, simtEmitterCode: 'EM9988' }, NOW);
+    const headerLine = withDedicated.content.toString('ascii').split('\r\n')[0]!;
+    expect(headerLine.slice(8, 14)).toBe('EM9988');
+    expect(() => buildSimt34File({ ...sample, simtEmitterCode: null }, NOW)).toThrow(ApiError);
+    try {
+      buildSimt34File({ ...sample, simtEmitterCode: null }, NOW);
+    } catch (e) {
+      expect(e).toMatchObject({ status: 409, code: 'simt_emitter_code_missing' });
+    }
   });
 
   it('refuses when emitter or any virement beneficiary RIB is missing or invalid, naming the account or person', async () => {
@@ -327,24 +340,19 @@ describe('C8 HTTP endpoints and executor integration', () => {
       expect(invRes.statusCode).toBe(409);
       expect(invRes.json()).toEqual({ code: 'rib_invalid', detail: 'Rachid Sans Rib' });
 
-      // Set Rachid's valid mod-97 RIB, then generate BOTH SIMT 34 and CSV! (Hassan Especes is excluded from bank file automatically.)
+      // Set Rachid's valid mod-97 RIB. CSV succeeds even without simtEmitterCode; SIMT 34 requires simtEmitterCode first!
       await runOp(exec, REGISTRY.get('payroll.rib_set')!, tokens.owner, {
         clientEventId: randomUUID(), employeeId: empVirementNoRib, rib: VALID_RIB_E2,
       });
 
-      const simtRes = await app.inject({
+      const noCodeSimt = await app.inject({
         method: 'POST',
         url: `/v1/payroll/runs/${runId}/transfer-file`,
         headers: { 'x-mosaid-web': '1', authorization: `Bearer ${tokens.rh}` },
         payload: { format: 'simt34', bankAccountId: bankId, executionDate: '2026-03-31' },
       });
-      expect(simtRes.statusCode, simtRes.body).toBe(200);
-      expect(simtRes.headers['content-type']).toContain('text/plain');
-      const simtLines = simtRes.rawPayload.toString('ascii').split('\r\n').filter(Boolean);
-      expect(simtLines).toHaveLength(4); // header + 2 virement employees (not Hassan Especes) + trailer
-      expect(simtLines[0]!.slice(38, 40)).toBe('34');
-      expect(simtLines[1]).toContain(VALID_RIB_E2);
-      expect(simtLines[2]).toContain(VALID_RIB_EMP1);
+      expect(noCodeSimt.statusCode).toBe(409);
+      expect(noCodeSimt.json()).toEqual({ code: 'simt_emitter_code_missing' });
 
       const csvRes = await app.inject({
         method: 'POST',
@@ -362,6 +370,37 @@ describe('C8 HTTP endpoints and executor integration', () => {
       expect(csvRes.body).toContain('Salma RIB Valide');
       expect(csvRes.body).toContain('Rachid Sans Rib');
       expect(csvRes.body).not.toContain('Hassan Especes');
+
+      // Configure dedicated SIMT emitter code in payroll_settings, then SIMT 34 succeeds using 'SM4242'.
+      await runOp(exec, REGISTRY.get('payroll.settings_set')!, tokens.rh, {
+        clientEventId: randomUUID(),
+        validFrom: '2026-03-01',
+        monthlyHours: '191.00',
+        hoursPerDay: null,
+        absenceDivisorDays: 26,
+        irRounding: 'centime',
+        amoSolidarityOnly: false,
+        cimrEmployeeBp: null,
+        cimrEmployerBp: null,
+        workAccidentBp: null,
+        salaryBankAccountId: bankId,
+        simtEmitterCode: 'sm4242',
+      });
+
+      const simtRes = await app.inject({
+        method: 'POST',
+        url: `/v1/payroll/runs/${runId}/transfer-file`,
+        headers: { 'x-mosaid-web': '1', authorization: `Bearer ${tokens.rh}` },
+        payload: { format: 'simt34', bankAccountId: bankId, executionDate: '2026-03-31' },
+      });
+      expect(simtRes.statusCode, simtRes.body).toBe(200);
+      expect(simtRes.headers['content-type']).toContain('text/plain');
+      const simtLines = simtRes.rawPayload.toString('ascii').split('\r\n').filter(Boolean);
+      expect(simtLines).toHaveLength(4); // header + 2 virement employees (not Hassan Especes) + trailer
+      expect(simtLines[0]!.slice(8, 14)).toBe('SM4242');
+      expect(simtLines[0]!.slice(38, 40)).toBe('34');
+      expect(simtLines[1]).toContain(VALID_RIB_E2);
+      expect(simtLines[2]).toContain(VALID_RIB_EMP1);
 
       const batches = await runOp(exec, REGISTRY.get('payroll.transfer_batches_list')!, tokens.rh, { runId }) as unknown[];
       expect(batches).toHaveLength(2);

@@ -330,6 +330,10 @@ beforeAll(async () => {
     // Payroll C4: a computed run of the month (one row per listed person, with the preview).
     const [run] = await q<{ id: string }>('SELECT app.payroll_run_open_once($1, 2026, 1)::text AS id', [randomUUID()]);
     await q('SELECT app.payroll_run_compute($1)', [run!.id]);
+    // W4-4 (1030-1032): an occasional payee (its name tokens) and a draft payment, never copied.
+    const [payee] = await q<{ id: string }>(
+      "SELECT app.payroll_occasional_payee_save_once($1, NULL, 'Prestataire Synthétique', 'ZS123456', 'Adresse synthétique')::text AS id", [randomUUID()]);
+    await q("SELECT app.payroll_occasional_create_once($1, $2, '2026-01-15', 150000, 'Travail synthétique', 'virement')", [randomUUID(), payee!.id]);
   });
   expect(await one('SELECT day_rate_centimes::int AS rate FROM employees WHERE id=$1', [source.prod.e1])).toEqual({ rate: 23456 });
   dataKey.fill(0);
@@ -374,7 +378,11 @@ it('copies the business graph and files, provisions an independent test seat, an
   // Payroll C2: the source has pay rows; the copy has none, payroll off, and no rate on its employees.
   // C6 (0959): the source run is computed, not posted (no payslip, no ledger_pay_run_events row in the fixture): those
   // tables are skipped like the others, so the copy has none either.
-  const notPosted = ['payslips', 'payslip_lines', 'ledger_pay_run_events', 'payslip_mentions'];
+  // W4-4: the occasional payment is a draft (not confirmed), so it has no ledger-side lines either.
+  const notPosted = [
+    'payslips', 'payslip_lines', 'ledger_pay_run_events', 'payslip_mentions', 'ledger_occasional_payment_events',
+    'salary_advances', 'salary_advance_recoveries', 'pay_run_payments', 'payroll_transfer_batches', 'ledger_payroll_settlement_events',
+  ];
   for (const name of skippedTables['Payroll (personal pay data)']) {
     if (!notPosted.includes(name)) expect(before[name]!.rows, name).toBeGreaterThan(0);
     expect(copied[name]!.rows, name).toBe(0);

@@ -2,8 +2,9 @@
 // the person is paid in the run month (payroll.employee_profile: the pay terms in effect on the 1st) and where the
 // run reads the time: Pointage, the validated timesheets, or typed here. RH may switch one person to typed time
 // for this month (a reason is required and logged), split overtime by premium, type paid days, bonuses, refunds
-// and advances taken back, and acknowledge the warnings that need it. A fill replaces the whole object, so what
-// the dialog sends is everything RH means for the person. Nothing is computed here: Calculer does it.
+// and advances taken back, the employee share of a health insurance (0974), and acknowledge the warnings that need
+// it. A fill replaces the whole object: what the dialog sends is everything RH means for the person, plus every typed
+// field it does not show, sent back as it was (FillDraft.kept). Nothing is computed here: Calculer does it.
 import { isPayrollOp, payrollAdvancesList, payrollEmployeeProfile, payrollRubricsList, payrollRunFill } from '@erp/contract';
 import { useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { useId, useRef, useState, type ReactNode } from 'react';
@@ -27,6 +28,7 @@ import {
   type PayBasis,
   type Person,
   type RefusalCode,
+  type Rubric,
   type Run,
   type TimeSource,
   type Typed,
@@ -185,7 +187,9 @@ function FillForm({ run, person, basis, termsSource, onClose }: { run: Run; pers
   const source = d.manual && termsSource !== 'manual' ? 'manual' : termsSource;
   const shape = fillShape(basis, source);
   const label = (r: { labelFr: string; labelAr: string }) => (i18n.language === 'ar' && r.labelAr ? r.labelAr : r.labelFr);
-  const { gains, refunds } = typedRubrics(rubricsQ.data ?? []);
+  // 0974: an exempt allowance says so beside its name (read-only; its ceilings are legal parameters).
+  const gainLabel = (r: Rubric) => (r.behaviour === 'exempt_allowance' ? t('fill.exemptTag', { name: label(r) }) : label(r));
+  const { gains, refunds, deductions } = typedRubrics(rubricsQ.data ?? []);
   const codes = person.warnings.map((w) => w.code);
   const showCnssAck = codes.includes('no_cnss_number') || d.cnssMissingAck;
   const showPartialAck = basis === 'mois' && (codes.includes('entered_in_month') || codes.includes('left_in_month') || d.partialMonthAck);
@@ -287,11 +291,19 @@ function FillForm({ run, person, basis, termsSource, onClose }: { run: Run; pers
         </Section>
 
         <Section title={t('fill.bonuses')}>
-          <Lines id={`${id}-var`} label={t('fill.bonus')} rubrics={gains.map((r) => ({ code: r.code, label: label(r) }))} lines={d.variables} bad={bad('lines')} onChange={(variables) => set({ variables })} />
+          <Lines id={`${id}-var`} label={t('fill.bonus')} rubrics={gains.map((r) => ({ code: r.code, label: gainLabel(r) }))} lines={d.variables} bad={bad('lines')} onChange={(variables) => set({ variables })} />
           {refunds.length > 0 && (
             <Lines id={`${id}-ref`} label={t('fill.refund')} rubrics={refunds.map((r) => ({ code: r.code, label: label(r) }))} lines={d.refunds} bad={bad('lines')} onChange={(r) => set({ refunds: r })} />
           )}
+          {refunds.length > 0 && <p className="o-pa-help">{t('fill.refundHelp')}</p>}
         </Section>
+
+        {(deductions.length > 0 || d.deductions.length > 0) && (
+          <Section title={t('fill.insurance')}>
+            <Lines id={`${id}-ins`} label={t('fill.insuranceLine')} rubrics={deductions.map((r) => ({ code: r.code, label: label(r) }))} lines={d.deductions} bad={bad('lines')} onChange={(x) => set({ deductions: x })} />
+            <p className="o-pa-help">{t('fill.insuranceHelp')}</p>
+          </Section>
+        )}
 
         <Section title={t('fill.advances')}>
           {openAdvances.length > 0 && (

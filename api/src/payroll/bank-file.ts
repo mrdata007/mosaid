@@ -9,6 +9,7 @@ export type TransferRequest = z.output<typeof PayTransferFileRequest>;
 export interface RawTransferData {
   company_id: string;
   company_name: string;
+  simt_emitter_code?: string | null;
   execution_date: string;
   run: { id: string; year: number; month: number; number: string | null };
   bank_account: {
@@ -42,6 +43,7 @@ export interface ValidatedBeneficiary {
 
 export interface ValidatedTransferData {
   companyName: string;
+  simtEmitterCode?: string | null;
   emitterRib: string;
   emitterBankAccountId: string;
   executionDate: string;
@@ -188,6 +190,7 @@ export async function validateAndUnsealTransferData(
 
   return {
     companyName: raw.company_name,
+    simtEmitterCode: raw.simt_emitter_code ?? null,
     emitterRib,
     emitterBankAccountId: bank.id,
     executionDate: (overrideExecutionDate ?? raw.execution_date).slice(0, 10),
@@ -213,7 +216,10 @@ export function buildSimt34File(data: ValidatedTransferData, now: Date): Generat
 
   const bankCode = data.emitterRib.slice(0, 3);
   const locCode = data.emitterRib.slice(3, 6);
-  const subscriberCode = data.emitterRib.slice(0, 6);
+  const subscriberCode = (data.simtEmitterCode ?? '').trim().toUpperCase();
+  if (!/^[A-Z0-9]{6}$/.test(subscriberCode)) {
+    throw new ApiError(409, 'simt_emitter_code_missing');
+  }
 
   const lines: string[] = [];
 

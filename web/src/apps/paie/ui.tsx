@@ -95,7 +95,7 @@ export function warningParams(w: Warning): Record<string, string | number> {
 }
 
 export function useWarningText() {
-  const { t } = useTranslation('paie');
+  const { t, i18n } = useTranslation('paie');
   const hours = useHours();
   const rubric = useRubricLabel();
   return (w: Warning, scope: 'run' | 'person' = 'person') => {
@@ -106,6 +106,10 @@ export function useWarningText() {
       params.detail = w.detail.map((f) => t(`field.${String(f).replace('.', '_') as 'full_days'}`, { defaultValue: String(f) })).join(', ');
     }
     if (w.code === 'time_source_overridden' && typeof w.detail === 'string') params.detail = t(`source.${w.detail as 'manual'}`, { defaultValue: w.detail });
+    if (w.code === 'ytd_later_month_posted' && typeof w.detail === 'number') {
+      params.detail = new Intl.DateTimeFormat(i18n.language === 'ar' ? 'ar-MA' : 'fr-MA', { month: 'long' }).format(new Date(2026, w.detail - 1, 1));
+      if (w.blocking) return t('warn.ytd_later_month_posted_blocking', params);
+    }
     if (w.code === 'excluded_has_time' && scope === 'person') return t('warn.excluded_has_time_person', params);
     if (w.code === 'stale' && scope === 'run') return t('warn.stale', params);
     return t(warningKey(w.code), { ...params, code: w.code });

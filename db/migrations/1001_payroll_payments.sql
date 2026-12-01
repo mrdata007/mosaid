@@ -36,8 +36,10 @@ ALTER TABLE public.pay_run_payments OWNER TO app_owner;
 ALTER TABLE public.pay_run_payments ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.pay_run_payments FORCE ROW LEVEL SECURITY;
 CREATE POLICY pay_run_payments_company ON public.pay_run_payments FOR ALL TO app_owner
-  USING (company_id = (SELECT app.current_company_id()) AND app.payroll_enabled() AND NOT app._payroll_ai_channel())
-  WITH CHECK (company_id = (SELECT app.current_company_id()) AND app.payroll_enabled() AND NOT app._payroll_ai_channel());
+  USING (company_id = (SELECT app.current_company_id()) AND app.payroll_enabled() AND NOT app._payroll_ai_channel()
+         AND (SELECT app.has_permission('payroll.view')))
+  WITH CHECK (company_id = (SELECT app.current_company_id()) AND app.payroll_enabled() AND NOT app._payroll_ai_channel()
+              AND (SELECT app.has_permission('payroll.view')));
 REVOKE ALL ON public.pay_run_payments FROM PUBLIC, app_user;
 
 CREATE FUNCTION app.tg_pay_run_payments_guard() RETURNS trigger

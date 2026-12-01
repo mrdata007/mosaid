@@ -1,18 +1,135 @@
--- Payroll C8 (3/4): ledger replay and posting/reversal/checks for advances and pay run payments.
+-- Payroll C8 shared hooks: all restatements of shared functions, constraints and policies,
+-- copied from their APPLIED LAST definitions on origin/main and running AFTER 0973, 0974, 0976, 0990-0992, 1030-1032.
 --
--- Restated functions (from highest existing migration, changes noted at each function):
---   * app._ledger_from_pay_run     (0960_payroll_post.sql:233)          + pay / advance settlement events
---   * app._ledger_pending_events   (0960_payroll_post.sql:318)          + ledger_payroll_settlement_events
---   * app._ledger_event_post       (0960_payroll_post.sql:374)          unchanged routing via pay_run
---   * app.payroll_run_post_once    (0960_payroll_post.sql:427)          lift advances_unsupported; recover advances once
---   * app.payroll_run_reverse_once (0960_payroll_post.sql:578)          refuse if payments_exist; restore advances
---   * app._ledger_checks_payroll   (0971_ledger_ai_payroll_wall.sql:223) keep AI wall check; net_due minus wages paid;
---                                                                       + payroll_advances_open (3431)
+-- Restated objects (and exact source migration):
+--   * cash_movements_kind_check / direction_check   <- 0032_cash.sql (+ 'payroll_advance', 'payroll_wage')
+--   * app._ledger_lines_cash_movement(uuid)         <- 0305_ledger_post_treasury.sql:244 (+ covered_by_pay_run skip)
+--   * bank_accounts_company policy                  <- 0262_bank_accounts.sql:24 (+ payroll.view non-AI SELECT)
+--   * app._ledger_from_pay_run(uuid, text)          <- 0960_payroll_post.sql:233 (+ pay / advance settlement events)
+--   * app._ledger_pending_events(uuid)              <- 1031_payroll_occasional_ledger.sql:210 (keeps occasional_payment + settlement events)
+--   * app._ledger_event_post(text, uuid, text)      <- 1031_payroll_occasional_ledger.sql:270 (keeps occasional_payment)
+--   * app._ledger_ai_hidden_entries(uuid)           <- 1031_payroll_occasional_ledger.sql:519 (keeps occasional_payment + pay_run, excludes bank/cash from pay_run year-close account list)
+--   * app._ledger_checks_treasury(date)             <- 1031_payroll_occasional_ledger.sql:571 (hides bank_vs_typed under AI when occasional or payroll settlements exist)
+--   * app.payroll_run_post_once(uuid, uuid)         <- 0973_payroll_cumulative_ir.sql:1040 (preserves year lock + cumulative IR; replaces advances_unsupported with C8 recovery)
+--   * app.payroll_run_reverse_once(uuid, uuid, text)<- 0973_payroll_cumulative_ir.sql:1194 (preserves year lock + later_regularisation_posted; blocks if payments_exist + restores advances)
+--   * app._ledger_checks_payroll(date)              <- 0971_ledger_ai_payroll_wall.sql:223 (keeps AI wall early return; subtracts wage payments; adds payroll_advances_open)
 
 -- ---------------------------------------------------------------------------------------------
--- 1. Ledger builder/poster for pay_run events (runs, reversals, payments, advances)
+-- 1. Cash register movement kinds for payroll (covered_by_pay_run)
 -- ---------------------------------------------------------------------------------------------
--- Restated from 0960_payroll_post.sql:233 (+ 'pay' and 'advance' settlement branches reading ledger_payroll_settlement_events).
+DO $cash$
+DECLARE
+  r record;
+BEGIN
+  FOR r IN
+    SELECT c.conname
+      FROM pg_constraint c
+     WHERE c.conrelid = 'public.cash_movements'::regclass
+       AND c.contype = 'c'
+       AND (pg_get_constraintdef(c.oid) LIKE '%to_bank%' OR pg_get_constraintdef(c.oid) LIKE '%payment_out%')
+  LOOP
+    EXECUTE 'ALTER TABLE public.cash_movements DROP CONSTRAINT ' || quote_ident(r.conname);
+  END LOOP;
+  ALTER TABLE public.cash_movements
+    ADD CONSTRAINT cash_movements_kind_check CHECK (kind IN (
+      'opening', 'payment_in', 'payment_out', 'expense', 'to_bank', 'from_bank',
+      'count_adjustment', 'reversal', 'payroll_advance', 'payroll_wage'
+    )),
+    ADD CONSTRAINT cash_movements_direction_check CHECK (CASE kind
+      WHEN 'opening' THEN amount_centimes > 0
+      WHEN 'payment_in' THEN amount_centimes > 0
+      WHEN 'from_bank' THEN amount_centimes > 0
+      WHEN 'payment_out' THEN amount_centimes < 0
+      WHEN 'expense' THEN amount_centimes < 0
+      WHEN 'to_bank' THEN amount_centimes < 0
+      WHEN 'payroll_advance' THEN amount_centimes < 0
+      WHEN 'payroll_wage' THEN amount_centimes < 0
+      ELSE true
+    END);
+END $cash$;
+
+-- Restated from 0305_ledger_post_treasury.sql:244.
+CREATE OR REPLACE FUNCTION app._ledger_lines_cash_movement(p_id uuid) RETURNS jsonb
+  LANGUAGE plpgsql VOLATILE SECURITY DEFINER
+  SET search_path = app, public, pg_temp
+  AS $$
+  DECLARE
+    m        public.cash_movements;
+    v_cash   uuid;
+    v_other  uuid;
+    v_amount bigint;
+    v_label  text;
+    v_dr     jsonb;
+    v_cr     jsonb;
+    v_origin text := 'auto';
+  BEGIN
+    SELECT * INTO m FROM public.cash_movements x WHERE x.id = p_id;
+    IF NOT FOUND THEN
+      RAISE EXCEPTION 'not_found';
+    END IF;
+    IF m.kind IN ('payment_in', 'payment_out') OR (m.kind = 'reversal' AND m.source_type = 'payment') THEN
+      RETURN jsonb_build_object('skip', 'covered_by_payment');
+    END IF;
+    IF m.kind IN ('expense', 'reversal') THEN
+      RETURN jsonb_build_object('skip', 'covered_by_expense');
+    END IF;
+    IF m.kind IN ('payroll_advance', 'payroll_wage') THEN
+      RETURN jsonb_build_object('skip', 'covered_by_pay_run');
+    END IF;
+    v_cash := (app._ledger_rule(m.company_id, 'cash', 'cash_register', m.register_id)).account_id;
+    v_amount := abs(m.amount_centimes);
+    IF m.kind = 'opening' THEN
+      v_label := 'Ouverture de caisse';
+      v_origin := 'opening';
+      v_other := (app._ledger_rule(m.company_id, 'opening_balance')).account_id;
+      v_dr := jsonb_build_object('account_id', v_cash, 'debit', v_amount, 'cash_register_id', m.register_id, 'label', v_label);
+      v_cr := jsonb_build_object('account_id', v_other, 'credit', v_amount, 'label', v_label);
+    ELSIF m.kind = 'to_bank' THEN
+      v_label := 'Versement de la caisse en banque';
+      v_other := (app._ledger_rule(m.company_id, 'bank')).account_id;
+      v_dr := jsonb_build_object('account_id', v_other, 'debit', v_amount, 'label', v_label);
+      v_cr := jsonb_build_object('account_id', v_cash, 'credit', v_amount, 'cash_register_id', m.register_id, 'label', v_label);
+    ELSIF m.kind = 'from_bank' THEN
+      v_label := 'Retrait de banque en caisse';
+      v_other := (app._ledger_rule(m.company_id, 'bank')).account_id;
+      v_dr := jsonb_build_object('account_id', v_cash, 'debit', v_amount, 'cash_register_id', m.register_id, 'label', v_label);
+      v_cr := jsonb_build_object('account_id', v_other, 'credit', v_amount, 'label', v_label);
+    ELSIF m.kind = 'count_adjustment' THEN
+      IF m.amount_centimes < 0 THEN
+        v_label := 'Écart de caisse en moins';
+        v_other := (app._ledger_rule(m.company_id, 'cash_shortage')).account_id;
+        v_dr := jsonb_build_object('account_id', v_other, 'debit', v_amount, 'label', v_label);
+        v_cr := jsonb_build_object('account_id', v_cash, 'credit', v_amount, 'cash_register_id', m.register_id, 'label', v_label);
+      ELSE
+        v_label := 'Écart de caisse en plus';
+        v_other := (app._ledger_rule(m.company_id, 'cash_surplus')).account_id;
+        v_dr := jsonb_build_object('account_id', v_cash, 'debit', v_amount, 'cash_register_id', m.register_id, 'label', v_label);
+        v_cr := jsonb_build_object('account_id', v_other, 'credit', v_amount, 'label', v_label);
+      END IF;
+    ELSE
+      RETURN jsonb_build_object('skip', 'skipped_kind');
+    END IF;
+    RETURN jsonb_build_object('journal', 'CS', 'date', m.occurred_on, 'doc_date', m.occurred_on, 'origin', v_origin, 'late', 'refuse',
+                              'label', v_label, 'lines', jsonb_build_array(v_dr, v_cr));
+  END
+  $$;
+ALTER FUNCTION app._ledger_lines_cash_movement(uuid) OWNER TO app_owner;
+REVOKE ALL ON FUNCTION app._ledger_lines_cash_movement(uuid) FROM PUBLIC, app_user;
+
+-- Definer-lookup policy on public.bank_accounts (same pattern as 0991_issued_instruments.sql:49):
+-- leaves bank_accounts_company (0262) untouched and lets payroll definer functions owned by
+-- app_owner read bank accounts when the non-AI caller holds payroll.pay.
+CREATE POLICY payroll_bank_account_lookup ON public.bank_accounts FOR SELECT TO app_owner
+  USING (
+    company_id = (SELECT app.current_company_id())
+    AND app.payroll_enabled()
+    AND NOT app._payroll_ai_channel()
+    AND (SELECT app.has_permission('payroll.pay'))
+  );
+
+-- ---------------------------------------------------------------------------------------------
+-- 2. Ledger builder/poster for pay_run events (restated from 0960_payroll_post.sql:233)
+-- ---------------------------------------------------------------------------------------------
 CREATE OR REPLACE FUNCTION app._ledger_from_pay_run(p_run uuid, p_event text) RETURNS uuid
   LANGUAGE plpgsql VOLATILE SECURITY DEFINER
   SET search_path = app, public, pg_temp
@@ -76,7 +193,6 @@ BEGIN
   IF NOT FOUND THEN
     RAISE EXCEPTION 'invalid_event';
   END IF;
-  -- The same source event again: the first answer stands.
   IF EXISTS (SELECT 1 FROM public.ledger_source_events ev WHERE ev.company_id = e.company_id AND ev.source_type = 'pay_run'
                 AND ev.source_id = p_run AND ev.source_event = 'reverse') THEN
     RETURN (SELECT ev.entry_id FROM public.ledger_source_events ev WHERE ev.company_id = e.company_id AND ev.source_type = 'pay_run'
@@ -100,11 +216,9 @@ BEGIN
     RETURN app._ledger_reverse_entry(e.company_id, v_orig, 'pay_run', p_run, 'reverse', e.label, false);
   END IF;
   IF coalesce(v_found, false) THEN
-    -- The post wrote no entry (zero lines): nothing to mirror.
     PERFORM app._ledger_skip(e.company_id, 'pay_run', p_run, 'reverse', 'zero');
     RETURN NULL;
   END IF;
-  -- No post row at all (cannot happen in a replay, which posts the post first): post the stored mirror lines.
   v := app._ledger_lines_pay_run(p_run, 'reverse');
   RETURN app._ledger_post(e.company_id, v ->> 'journal', (v ->> 'date')::date, (v ->> 'doc_date')::date, v ->> 'origin',
                           'pay_run', p_run, 'reverse', v ->> 'label', v -> 'lines', v ->> 'late');
@@ -113,7 +227,7 @@ ALTER FUNCTION app._ledger_from_pay_run(uuid, text) OWNER TO app_owner;
 REVOKE ALL ON FUNCTION app._ledger_from_pay_run(uuid, text) FROM PUBLIC, app_user;
 
 -- ---------------------------------------------------------------------------------------------
--- 2. Replay: include pay_run payments and advances (restated from 0960_payroll_post.sql:318)
+-- 3. Replay: restated from 1031_payroll_occasional_ledger.sql:210, 270 (keeps occasional_payment)
 -- ---------------------------------------------------------------------------------------------
 DO $replay$
 BEGIN
@@ -169,9 +283,13 @@ CREATE OR REPLACE FUNCTION app._ledger_pending_events(p_company uuid)
         SELECT 'pay_run', pr.run_id, pr.event, pr.event_date, CASE pr.event WHEN 'post' THEN 0 ELSE 1 END, pr.created_at, 0
           FROM public.ledger_pay_run_events pr WHERE pr.company_id = p_company
         UNION ALL
-        -- C8 (1002): pay run payments and mid-month salary advances (lines kept in ledger_payroll_settlement_events).
+        -- C8 (1000/1035): pay run payments and mid-month salary advances (lines kept in ledger_payroll_settlement_events).
         SELECT 'pay_run', pe.source_id, pe.source_event, pe.event_date, 2, pe.created_at, 0
           FROM public.ledger_payroll_settlement_events pe WHERE pe.company_id = p_company
+        UNION ALL
+        -- W4-4 (1031): a confirmed occasional payment and its reversal (lines kept in ledger_occasional_payment_events).
+        SELECT 'occasional_payment', op.payment_id, op.event, op.event_date, CASE op.event WHEN 'post' THEN 0 ELSE 1 END, op.created_at, 0
+          FROM public.ledger_occasional_payment_events op WHERE op.company_id = p_company
       ) x
      WHERE NOT EXISTS (SELECT 1 FROM public.ledger_source_events ev
                         WHERE ev.company_id = p_company AND ev.source_type = x.source_type AND ev.source_id = x.source_id
@@ -204,6 +322,8 @@ CREATE OR REPLACE FUNCTION app._ledger_event_post(p_type text, p_id uuid, p_even
       PERFORM app._ledger_from_vat_withholding(p_id, p_event);
     ELSIF p_type = 'pay_run' THEN
       PERFORM app._ledger_from_pay_run(p_id, p_event);
+    ELSIF p_type = 'occasional_payment' THEN
+      PERFORM app._ledger_from_occasional_payment(p_id, p_event);
     ELSE
       RAISE EXCEPTION 'invalid_event';
     END IF;
@@ -218,7 +338,146 @@ END
 $replay$;
 
 -- ---------------------------------------------------------------------------------------------
--- 3. Post a pay run (restated from 0960_payroll_post.sql:427): support advance recovery once
+-- 4. AI wall & Treasury checks: restated from 1031_payroll_occasional_ledger.sql:519, 571
+-- ---------------------------------------------------------------------------------------------
+-- Preserves occasional_payment & pay_run hiding; excludes bank/cash from the pay_run year-close account list
+-- so settlement credits to bank (5141) or cash (5161) never hide normal year-close/carry-forward entries.
+CREATE OR REPLACE FUNCTION app._ledger_ai_hidden_entries(p_company uuid) RETURNS uuid[]
+  LANGUAGE plpgsql STABLE SECURITY DEFINER
+  SET search_path = app, public, pg_temp
+  AS $$
+  DECLARE
+    c uuid := app.current_company_id();
+  BEGIN
+    IF NOT app._payroll_ai_channel() OR c IS NULL OR p_company IS DISTINCT FROM c THEN
+      RETURN '{}'::uuid[];
+    END IF;
+    RETURN coalesce((
+      SELECT array_agg(DISTINCT h.id)
+        FROM (
+          SELECT e.id FROM public.ledger_entries e
+           WHERE e.company_id = c AND e.source_type IN ('pay_run', 'occasional_payment')
+          UNION ALL
+          SELECT r.id FROM public.ledger_entries o
+            JOIN public.ledger_entries r ON r.company_id = o.company_id AND r.reverses_id = o.id
+           WHERE o.company_id = c AND o.source_type IN ('pay_run', 'occasional_payment')
+          UNION ALL
+          SELECT e.id FROM public.ledger_entries e
+            LEFT JOIN public.ledger_entries o ON o.company_id = e.company_id AND o.id = e.reverses_id
+           WHERE e.company_id = c
+             AND (e.origin IN ('closing', 'carry_forward') OR e.source_type = 'year_close' OR o.source_type = 'year_close')
+             AND EXISTS (SELECT 1 FROM public.ledger_lines l
+                          WHERE l.company_id = e.company_id AND l.entry_id = e.id
+                            AND l.account_id IN (SELECT k.account_id FROM public.ledger_account_rules k
+                                                  WHERE k.company_id = c AND (k.key LIKE 'payroll\_%' OR k.key = 'occasional_pay')
+                                                 UNION
+                                                 SELECT pl.account_id FROM public.ledger_entries pe
+                                                   JOIN public.ledger_lines pl ON pl.company_id = pe.company_id AND pl.entry_id = pe.id
+                                                  WHERE pe.company_id = c AND pe.source_type = 'pay_run'
+                                                    AND pl.account_id NOT IN (SELECT b.account_id FROM public.ledger_account_rules b
+                                                                               WHERE b.company_id = c AND b.key IN ('bank', 'cash'))
+                                                 UNION
+                                                 SELECT pl.account_id FROM public.ledger_entries pe
+                                                   JOIN public.ledger_lines pl ON pl.company_id = pe.company_id AND pl.entry_id = pe.id
+                                                  WHERE pe.company_id = c AND pe.source_type = 'occasional_payment'
+                                                    AND pl.account_id NOT IN (SELECT b.account_id FROM public.ledger_account_rules b
+                                                                               WHERE b.company_id = c AND b.key = 'bank')))
+        ) h), '{}'::uuid[]);
+  END
+  $$;
+ALTER FUNCTION app._ledger_ai_hidden_entries(uuid) OWNER TO app_owner;
+REVOKE ALL ON FUNCTION app._ledger_ai_hidden_entries(uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION app._ledger_ai_hidden_entries(uuid) TO app_user;
+
+-- Restated from 1031_payroll_occasional_ledger.sql:571 (+ suppress bank_vs_typed under AI when settlement events exist).
+CREATE OR REPLACE FUNCTION app._ledger_checks_treasury(p_as_of date DEFAULT NULL)
+  RETURNS TABLE (code text, label text, expected_centimes bigint, actual_centimes bigint, diff_centimes bigint, blocking boolean)
+  LANGUAGE plpgsql STABLE SECURITY DEFINER
+  SET search_path = app, public, pg_temp
+  AS $$
+  #variable_conflict use_column
+  DECLARE
+    v_company uuid := app.current_company_id();
+    v_zero    uuid[] := app._ledger_zeroing_ids(app.current_company_id(), p_as_of);
+    v_set     public.ledger_settings;
+    v_start   date;
+    v_exp     bigint;
+    v_act     bigint;
+    r         record;
+    b         record;
+  BEGIN
+    PERFORM app.require_permission('ledger.view');
+    SELECT * INTO v_set FROM public.ledger_settings s WHERE s.company_id = v_company;
+    IF NOT FOUND OR NOT v_set.live THEN
+      RETURN;
+    END IF;
+    v_start := coalesce(v_set.books_start, date '0001-01-01');
+
+    -- Cash boxes.
+    FOR r IN SELECT x.id, x.name FROM public.cash_registers x WHERE x.company_id = v_company ORDER BY x.created_at, x.id LOOP
+      SELECT coalesce(sum(m.amount_centimes), 0) INTO v_exp
+        FROM public.cash_movements m
+       WHERE m.company_id = v_company AND m.register_id = r.id AND (p_as_of IS NULL OR greatest(m.occurred_on, v_start) <= p_as_of);
+      SELECT coalesce(sum(l.debit_centimes - l.credit_centimes), 0) INTO v_act
+        FROM public.ledger_lines l
+       WHERE l.company_id = v_company AND l.cash_register_id = r.id AND (p_as_of IS NULL OR (l.entry_date <= p_as_of AND l.entry_id <> ALL (v_zero)));
+      RETURN QUERY SELECT ('cash:' || r.id::text)::text, ('Caisse ' || r.name || ' : écritures = mouvements')::text, v_exp, v_act, v_act - v_exp, true;
+    END LOOP;
+
+    -- Instruments: (code, label, rule key, direction, method, statuses, sign of the balance).
+    FOR b IN
+      SELECT * FROM (VALUES
+        ('cheques_in_hand',   'Chèques en portefeuille',        'cheques_in_hand', 'in',  'cheque', ARRAY['recorded']::text[],               1),
+        ('cheques_deposited', 'Chèques à l''encaissement',      'cheques_deposited', 'in', 'cheque', ARRAY['deposited']::text[],             1),
+        ('notes',             'Effets à recevoir en portefeuille', 'customer_notes', 'in', 'lcn',   ARRAY['recorded']::text[],               1),
+        ('notes_deposited',   'Effets à l''encaissement',       'notes_deposited', 'in',  'lcn',    ARRAY['deposited']::text[],              1),
+        ('cheques_issued',    'Chèques émis non débités',       'cheques_issued',  'out', 'cheque', ARRAY['recorded', 'deposited']::text[], -1),
+        ('notes_issued',      'Effets à payer',                 'supplier_notes',  'out', 'lcn',    ARRAY['recorded', 'deposited']::text[], -1)
+      ) AS q (code, label, key, direction, method, statuses, sign)
+    LOOP
+      IF b.key = 'cheques_issued' AND EXISTS (
+           SELECT 1 FROM public.ledger_account_rules x
+             JOIN public.ledger_account_rules y ON y.company_id = x.company_id AND y.account_id = x.account_id AND y.key = 'bank'
+            WHERE x.company_id = v_company AND x.key = 'cheques_issued') THEN
+        CONTINUE;
+      END IF;
+      SELECT coalesce(sum(p.amount_centimes), 0) INTO v_exp
+        FROM (SELECT DISTINCT ON (hh.payment_id) hh.payment_id, hh.status
+                FROM public.payment_status_history hh
+               WHERE hh.company_id = v_company AND (p_as_of IS NULL OR hh.on_day <= p_as_of)
+               ORDER BY hh.payment_id, hh.seq DESC) lst
+        JOIN public.payments p ON p.company_id = v_company AND p.id = lst.payment_id
+       WHERE p.direction = b.direction AND p.method::text = b.method AND lst.status::text = ANY (b.statuses);
+      SELECT coalesce(sum(l.debit_centimes - l.credit_centimes), 0) * b.sign INTO v_act
+        FROM public.ledger_lines l
+       WHERE l.company_id = v_company AND (p_as_of IS NULL OR (l.entry_date <= p_as_of AND l.entry_id <> ALL (v_zero)))
+         AND l.account_id IN (SELECT x.account_id FROM public.ledger_account_rules x WHERE x.company_id = v_company AND x.key = b.key);
+      RETURN QUERY SELECT b.code::text, b.label::text, v_exp, v_act, v_act - v_exp, true;
+    END LOOP;
+
+    SELECT e.as_of, e.amount_centimes INTO r
+      FROM public.bank_balance_entries e
+     WHERE e.company_id = v_company AND e.as_of <= coalesce(p_as_of, app.today())
+     ORDER BY e.as_of DESC, e.entered_at DESC LIMIT 1;
+    IF FOUND AND NOT (app._payroll_ai_channel()
+                      AND (EXISTS (SELECT 1 FROM public.ledger_occasional_payment_events oe WHERE oe.company_id = v_company)
+                           OR EXISTS (SELECT 1 FROM public.ledger_payroll_settlement_events se WHERE se.company_id = v_company))) THEN
+      SELECT coalesce(sum(l.debit_centimes - l.credit_centimes), 0) INTO v_act
+        FROM public.ledger_lines l
+       WHERE l.company_id = v_company AND l.entry_date <= r.as_of
+         AND l.account_id IN (SELECT x.account_id FROM public.ledger_account_rules x WHERE x.company_id = v_company AND x.key = 'bank');
+      RETURN QUERY SELECT 'bank_vs_typed'::text, 'Banque : écritures vs solde saisi (information)'::text,
+                          r.amount_centimes::bigint, v_act, v_act - r.amount_centimes::bigint, false;
+    END IF;
+  END
+  $$;
+ALTER FUNCTION app._ledger_checks_treasury(date) OWNER TO app_owner;
+REVOKE EXECUTE ON FUNCTION app._ledger_checks_treasury(date) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION app._ledger_checks_treasury(date) TO app_user;
+
+-- ---------------------------------------------------------------------------------------------
+-- 5. Post & reverse a pay run: restated from 0973_payroll_cumulative_ir.sql:1040, 1194
+--    (preserves C7 company+year advisory lock & later_regularisation_posted refusal)
 -- ---------------------------------------------------------------------------------------------
 CREATE OR REPLACE FUNCTION app.payroll_run_post_once(p_event uuid, p_run uuid) RETURNS uuid
   LANGUAGE plpgsql VOLATILE SECURITY DEFINER
@@ -245,6 +504,7 @@ DECLARE
   adv record;
   v_sa public.salary_advances%ROWTYPE;
   t jsonb;
+  v_year integer;
 BEGIN
   PERFORM app._payroll_guard('payroll.post');
   IF NOT app._ledger_pay_run_wired() THEN
@@ -257,6 +517,12 @@ BEGIN
   v := app._event_begin(p_event, k, h);
   IF v IS NOT NULL THEN
     RETURN v;
+  END IF;
+
+  -- C7 (0973): one posting or reversal at a time per company and year, before the run lock and freshness check.
+  SELECT x.year INTO v_year FROM public.pay_runs x WHERE x.company_id = c AND x.id = p_run;
+  IF FOUND THEN
+    PERFORM pg_advisory_xact_lock(hashtext('payroll_year:' || c::text), v_year);
   END IF;
 
   -- 1. The month's run lock.
@@ -330,7 +596,6 @@ BEGIN
     RAISE EXCEPTION 'rule_missing' USING DETAIL = v_bad;
   END IF;
 
-  -- The entry date; a month before the books start is closed to postings (live or paused).
   v_date := (make_date(r.year, r.month, 1) + interval '1 month' - interval '1 day')::date;
   SELECT * INTO v_set FROM public.ledger_settings s WHERE s.company_id = c FOR SHARE;
   IF v_set.books_start IS NOT NULL AND v_date < v_set.books_start THEN
@@ -418,9 +683,6 @@ BEGIN
   RETURN app._event_end(p_event, k, h, p_run);
 END $$;
 
--- ---------------------------------------------------------------------------------------------
--- 4. Reverse a posted run (restated from 0960_payroll_post.sql:578): refuse payments, restore advances
--- ---------------------------------------------------------------------------------------------
 CREATE OR REPLACE FUNCTION app.payroll_run_reverse_once(p_event uuid, p_run uuid, p_reason text) RETURNS uuid
   LANGUAGE plpgsql VOLATILE SECURITY DEFINER
   SET search_path = app, public, pg_temp
@@ -437,6 +699,7 @@ DECLARE
   v_pstatus text;
   v_ystatus text;
   v_before boolean;
+  v_year integer;
 BEGIN
   PERFORM app._payroll_guard('payroll.post');
   IF NOT app.is_owner() THEN
@@ -459,6 +722,11 @@ BEGIN
   IF v IS NOT NULL THEN
     RETURN v;
   END IF;
+  -- C7 (0973): the same company-and-year lock as the posting, before the run lock.
+  SELECT x.year INTO v_year FROM public.pay_runs x WHERE x.company_id = c AND x.id = p_run;
+  IF FOUND THEN
+    PERFORM pg_advisory_xact_lock(hashtext('payroll_year:' || c::text), v_year);
+  END IF;
   SELECT * INTO r FROM public.pay_runs x WHERE x.company_id = c AND x.id = p_run FOR UPDATE;
   IF NOT FOUND THEN
     RAISE EXCEPTION 'not_found';
@@ -468,6 +736,14 @@ BEGIN
   ELSIF r.status <> 'valide' THEN
     RAISE EXCEPTION 'invalid_transition';
   END IF;
+  -- C7 (0973): a later month's regularisation payslip closed the year on these payslips: reverse that later run first.
+  IF EXISTS (SELECT 1 FROM public.payslips m
+               JOIN public.payslips l ON l.company_id = m.company_id AND l.employee_id = m.employee_id
+              WHERE m.company_id = c AND m.run_id = p_run AND l.year = r.year AND l.month > r.month AND l.status = 'valide'
+                AND l.totals ->> 'ir_regularisation' = '1') THEN
+    RAISE EXCEPTION 'later_regularisation_posted';
+  END IF;
+  -- C8: cannot reverse a pay run that already has recorded payments.
   IF EXISTS (SELECT 1 FROM public.pay_run_payments p WHERE p.company_id = c AND p.run_id = p_run) THEN
     RAISE EXCEPTION 'payments_exist';
   END IF;
@@ -540,7 +816,7 @@ REVOKE ALL ON FUNCTION app.payroll_run_post_once(uuid, uuid), app.payroll_run_re
 GRANT EXECUTE ON FUNCTION app.payroll_run_post_once(uuid, uuid), app.payroll_run_reverse_once(uuid, uuid, text) TO app_user;
 
 -- ---------------------------------------------------------------------------------------------
--- 5. Ledger checks (restated from 0971_ledger_ai_payroll_wall.sql:223): keep AI wall check
+-- 6. Ledger checks (restated from 0971_ledger_ai_payroll_wall.sql:223): keep AI wall check
 -- ---------------------------------------------------------------------------------------------
 CREATE OR REPLACE FUNCTION app._ledger_checks_payroll(p_as_of date DEFAULT NULL)
   RETURNS TABLE (code text, label text, expected_centimes bigint, actual_centimes bigint, diff_centimes bigint, blocking boolean)

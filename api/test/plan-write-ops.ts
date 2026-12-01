@@ -265,6 +265,12 @@ export const PLAN_WRITE_OPS: readonly string[] = [
   'payments.release_allocation',
   'payments.set_status',
   'payroll.advance_give',
+  'payroll.occasional_confirm',
+  'payroll.occasional_create',
+  'payroll.occasional_discard',
+  'payroll.occasional_payee_rib_set',
+  'payroll.occasional_payee_save',
+  'payroll.occasional_reverse',
   'payroll.pay_facts_set',
   'payroll.pay_terms_set',
   // Payroll C7 (0976): the first print freezes the payslip's mentions

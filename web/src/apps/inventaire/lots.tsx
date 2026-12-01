@@ -49,12 +49,12 @@ export const LOTS_LIST = defineList({
   rowId: (r: LotRow) => r.id,
   columns: [
     { id: 'item', labelKey: k('columns.item'), widget: 'text', value: (r) => `${r.itemCode} ${r.itemName}`, sort: 'item', grow: true, strong: true },
-    { id: 'lot', labelKey: k('columns.lot'), widget: 'text', value: (r) => r.batchNumber, sort: 'batch', width: 130 },
+    { id: 'lot', labelKey: k('columns.lot'), widget: 'text', value: (r) => r.batchNumber, sort: 'batch', width: 130, priority: 2 },
     { id: 'expiry', labelKey: k('columns.expiry'), widget: 'date', value: (r) => r.expiryDate, sort: 'expiry', width: 120 },
     { id: 'state', labelKey: k('columns.state'), widget: 'badge', value: (r) => (r.expired ? 'expired' : 'valid'), badge: lotBadge, width: 130 },
-    { id: 'location', labelKey: k('columns.location'), widget: 'text', value: (r) => r.locationName, sort: 'location', width: 170 },
+    { id: 'location', labelKey: k('columns.location'), widget: 'text', value: (r) => r.locationName, sort: 'location', width: 170, priority: 4 },
     { id: 'qty', labelKey: k('columns.qty'), widget: 'number', value: (r) => r.qtyBase, sort: 'qty', width: 110 },
-    { id: 'unit', labelKey: k('columns.unit'), widget: 'text', value: (r) => r.unitCode, width: 80 },
+    { id: 'unit', labelKey: k('columns.unit'), widget: 'text', value: (r) => r.unitCode, width: 80, priority: 2 },
   ],
   search: {
     filters: [

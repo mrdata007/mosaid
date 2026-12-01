@@ -2,7 +2,7 @@
 // one the database stored (app._payroll_compute through payroll.run_compute; the run totals of payroll.runs_list).
 // This file only reads them, compares stored values with last month's stored values, turns what RH types into
 // the payroll.run_fill object, and says the server's codes in this app's words.
-import type { OpInput, OpOutput, payrollRubricsList, payrollRunFill, payrollRunGet, payrollRunsList } from '@erp/contract';
+import type { OpInput, OpOutput, payrollRubricsList, payrollRunFill, payrollRunGet, payrollRunsList, payrollSettingsList, payrollSettingsSet } from '@erp/contract';
 import { ApiFailure } from '../../api/errors';
 
 export type Run = OpOutput<typeof payrollRunGet>;
@@ -224,11 +224,24 @@ export interface FillDraft {
   overtime: Record<OvertimeBucket, string>;
   variables: { rubric: string; amount: string }[];
   refunds: { rubric: string; amount: string }[];
+  /** The employee share of a private health insurance (0974, rubrics with behaviour health_insurance). */
+  deductions: { rubric: string; amount: string }[];
   advances: { ref: string; amount: string }[];
   cnssMissingAck: boolean;
   partialMonthAck: boolean;
   excludedTimeAck: boolean;
+  /**
+   * What RH typed earlier that this dialog does not show (a field added on the server after this screen, e.g. the
+   * worked public holidays): sent back as it was. A fill replaces the whole object, so dropping it here would erase it.
+   */
+  kept: Typed;
 }
+
+/** The typed keys the fill dialog shows and edits; every other key is kept as it was (FillDraft.kept). */
+const DIALOG_KEYS: readonly string[] = [
+  'timeSourceOverride', 'overrideReason', 'fullDays', 'halfDays', 'workedMinutes', 'daysDeclared', 'absenceDays', 'paidLeaveDays',
+  'paidHolidayDays', 'overtimeMinutes', 'variables', 'refunds', 'deductions', 'advances', 'cnssMissingAck', 'partialMonthAck', 'excludedTimeAck',
+];
 
 const minutesText = (m: number | undefined): string => (m ? hoursInput(m) : '');
 const countText = (n: number | undefined): string => (n === undefined ? '' : String(n));
@@ -253,10 +266,12 @@ export function draftOf(typed: Typed): FillDraft {
     overtime: { day: minutesText(ot.day), night: minutesText(ot.night), restDay: minutesText(ot.restDay), restNight: minutesText(ot.restNight) },
     variables: (typed.variables ?? []).map((l) => ({ rubric: l.rubric, amount: centsText(l.amountCentimes) })),
     refunds: (typed.refunds ?? []).map((l) => ({ rubric: l.rubric, amount: centsText(l.amountCentimes) })),
+    deductions: (typed.deductions ?? []).map((l) => ({ rubric: l.rubric, amount: centsText(l.amountCentimes) })),
     advances: (typed.advances ?? []).map((l) => ({ ref: l.ref, amount: centsText(l.amountCentimes) })),
     cnssMissingAck: typed.cnssMissingAck === true,
     partialMonthAck: typed.partialMonthAck === true,
     excludedTimeAck: typed.excludedTimeAck === true,
+    kept: Object.fromEntries(Object.entries(typed).filter(([k]) => !DIALOG_KEYS.includes(k))) as Typed,
   };
 }
 
@@ -286,7 +301,8 @@ function centimesOf(text: string, parse: (t: string) => number | null): number |
  * switch), or the first field that is wrong. `parseMoney` is the app's amount reader (views/form/parse).
  */
 export function typedOf(d: FillDraft, basis: PayBasis, termsSource: TimeSource, parseMoney: (t: string) => number | null): Typed | FillProblem {
-  const out: Typed = {};
+  // What the dialog does not show goes back as it was (a fill replaces the whole object).
+  const out: Typed = { ...d.kept };
   const manual = termsSource !== 'manual' && d.manual;
   if (manual) {
     if (!d.reason.trim()) return 'reason';
@@ -336,7 +352,7 @@ export function typedOf(d: FillDraft, basis: PayBasis, termsSource: TimeSource, 
     if (m > 0) ot[b] = m;
   }
   if (Object.keys(ot).length > 0) out.overtimeMinutes = ot;
-  for (const k of ['variables', 'refunds'] as const) {
+  for (const k of ['variables', 'refunds', 'deductions'] as const) {
     const lines: { rubric: string; amountCentimes: number }[] = [];
     for (const l of d[k]) {
       if (!l.rubric && !l.amount.trim()) continue;
@@ -362,12 +378,16 @@ export function typedOf(d: FillDraft, basis: PayBasis, termsSource: TimeSource, 
   return out;
 }
 
-/** The typed rubrics RH may use: an active company gain (or one of the four typed system gains), active refunds. */
+/**
+ * The typed rubrics RH may use: an active company gain (or one of the four typed system gains), active refunds, and
+ * (0974) the active health insurance shares.
+ */
 const TYPED_SYSTEM_GAINS = ['prime_imposable', 'indemnite_transport', 'prime_panier', 'indemnite_representation'];
-export function typedRubrics(rubrics: readonly Rubric[]): { gains: Rubric[]; refunds: Rubric[] } {
+export function typedRubrics(rubrics: readonly Rubric[]): { gains: Rubric[]; refunds: Rubric[]; deductions: Rubric[] } {
   return {
     gains: rubrics.filter((r) => r.active && r.kind === 'gain' && (!r.system || TYPED_SYSTEM_GAINS.includes(r.code))),
     refunds: rubrics.filter((r) => r.active && r.kind === 'refund'),
+    deductions: rubrics.filter((r) => r.active && r.kind === 'deduction' && r.behaviour === 'health_insurance'),
   };
 }
 
@@ -440,6 +460,8 @@ export const WARNING_CODES = [
   'pay_facts_missing', 'time_source_overridden', 'typed_input_ignored', 'sheet_unvalidated', 'overtime_moved_exceeds',
   'time_source_unsupported', 'attendance_absences', 'timesheet_unvalidated', 'overtime_not_typed', 'time_source_ignored',
   'rubric_unusable', 'no_cnss_number', 'entered_in_month', 'left_in_month',
+  // 0973 (C7): a later month of the year is already posted; blocking when it is December or a leaving month
+  'ytd_later_month_posted',
   // engine (0955)
   'absence_exceeds_month', 'below_smig', 'cimr_rate_missing', 'negative_taxable_base', 'negative_net_to_pay', 'declared_days_over',
 ] as const;
@@ -458,10 +480,12 @@ export const REFUSAL_CODES = [
   'parameter_missing', 'parameter_invalid', 'rate_unverified', 'stale', 'run_exists', 'run_blocked', 'time_source_unsupported',
   'payroll_input_invalid', 'rubric_reserved', 'forbidden_role', 'already_decided', 'self_decision', 'immutable_row',
   'not_found', 'invalid_input', 'invalid_event', 'pin_required',
+  // 0973 (C7): a later regularisation payslip (December or a leaving month) must be reversed first
+  'later_regularisation_posted',
   // C7 (0976): a payslip mention missing at the first print
   'payslip_incomplete',
   'advance_exceeded', 'payments_exist', 'over_allocated', 'insufficient_cash', 'rib_missing', 'rib_invalid',
-  'run_empty', 'invalid_amount', 'invalid_date', 'period_locked', 'year_closed',
+  'simt_emitter_code_missing', 'run_empty', 'invalid_amount', 'invalid_date', 'period_locked', 'year_closed',
 ] as const;
 export type RefusalCode = (typeof REFUSAL_CODES)[number] | 'network' | 'other';
 
@@ -477,3 +501,95 @@ export function refusalDetailOf(e: unknown): string | undefined {
 
 /** After these refusals what is on screen is out of date: read the run again. */
 export const RELOAD_AFTER: readonly RefusalCode[] = ['stale', 'run_blocked', 'already_decided', 'immutable_row', 'not_found', 'other'];
+
+// ---- Paramètres paie: the CIMR contract (0974) ----------------------------------------------------------------
+
+export type SettingsRow = OpOutput<typeof payrollSettingsList>[number];
+export type SettingsInput = OpInput<typeof payrollSettingsSet>;
+export type CimrProductCode = 'al_kamil' | 'al_mounassib';
+
+/** The company settings in effect on the first of a month (the rows come newest first; any order is accepted). */
+export function settingsInEffect(rows: readonly SettingsRow[], ym: YearMonth): SettingsRow | null {
+  const first = `${monthInputOf(ym)}-01`;
+  return [...rows].filter((r) => r.validFrom <= first).sort((a, b) => (a.validFrom < b.validFrom ? 1 : -1))[0] ?? null;
+}
+
+/** A rate typed in percent ("6", "7,8", "12.5") as basis points 0..10 000; '' = none; null = not a rate. */
+export function parseRatePercent(text: string): number | null | '' {
+  const s = text.trim().replace(',', '.');
+  if (s === '') return '';
+  if (!/^\d{1,3}(\.\d{1,2})?$/.test(s)) return null;
+  const bp = Math.round(Number(s) * 100);
+  return bp <= 10_000 ? bp : null;
+}
+
+export const ratePercentText = (bp: number | null | undefined): string => (bp === null || bp === undefined ? '' : String(bp / 100).replace('.', ','));
+
+export interface CimrDraft {
+  month: string;
+  employee: string;
+  employer: string;
+  product: CimrProductCode;
+}
+
+export type CimrProblem = 'month' | 'employee' | 'employer' | 'pair';
+
+/**
+ * The payroll.settings_set body that changes only the CIMR contract from a month on: every other value is the one in
+ * effect that month (a save replaces the month's row), the product is always sent (the server keeps it for later months).
+ */
+export function cimrSettingsBody(rows: readonly SettingsRow[], d: CimrDraft): Omit<SettingsInput, 'clientEventId'> | CimrProblem {
+  const ym = parseMonthInput(d.month);
+  if (!ym) return 'month';
+  const employee = parseRatePercent(d.employee);
+  if (employee === null) return 'employee';
+  const employer = parseRatePercent(d.employer);
+  if (employer === null) return 'employer';
+  if ((employee === '') !== (employer === '')) return 'pair';
+  const base = settingsInEffect(rows, ym);
+  return {
+    validFrom: `${monthInputOf(ym)}-01`,
+    monthlyHours: base?.monthlyHours ?? null,
+    hoursPerDay: base?.hoursPerDay ?? null,
+    absenceDivisorDays: base?.absenceDivisorDays ?? null,
+    irRounding: base?.irRounding ?? null,
+    amoSolidarityOnly: base?.amoSolidarityOnly ?? false,
+    cimrEmployeeBp: employee === '' ? null : employee,
+    cimrEmployerBp: employer === '' ? null : employer,
+    workAccidentBp: base?.workAccidentBp ?? null,
+    salaryBankAccountId: base?.salaryBankAccountId ?? null,
+    cnssHoursRounding: base?.cnssHoursRounding ?? null,
+    cimrProduct: d.product,
+  };
+}
+
+/** Saves the dedicated 6-character SIMT emitter code in payroll_settings without altering the CIMR contract. */
+export function simtSettingsBody(rows: readonly SettingsRow[], rawCode: string, now: Date): Omit<SettingsInput, 'clientEventId'> | 'simt_code' {
+  const trimmed = rawCode.trim().toUpperCase();
+  if (trimmed !== '' && !/^[A-Z0-9]{6}$/.test(trimmed)) return 'simt_code';
+  const ym = { year: now.getFullYear(), month: now.getMonth() + 1 };
+  const base = settingsInEffect(rows, ym);
+  return {
+    validFrom: `${monthInputOf(ym)}-01`,
+    monthlyHours: base?.monthlyHours ?? null,
+    hoursPerDay: base?.hoursPerDay ?? null,
+    absenceDivisorDays: base?.absenceDivisorDays ?? null,
+    irRounding: base?.irRounding ?? null,
+    amoSolidarityOnly: base?.amoSolidarityOnly ?? false,
+    cimrEmployeeBp: base?.cimrEmployeeBp ?? null,
+    cimrEmployerBp: base?.cimrEmployerBp ?? null,
+    workAccidentBp: base?.workAccidentBp ?? null,
+    salaryBankAccountId: base?.salaryBankAccountId ?? null,
+    cnssHoursRounding: base?.cnssHoursRounding ?? null,
+    cimrProduct: base?.cimrProduct ?? null,
+    simtEmitterCode: trimmed,
+  };
+}
+
+/** The dialog's starting values: the contract in effect this month. */
+export function cimrDraftOf(rows: readonly SettingsRow[], now: Date): CimrDraft {
+  const ym = { year: now.getFullYear(), month: now.getMonth() + 1 };
+  const cur = settingsInEffect(rows, ym);
+  return { month: monthInputOf(ym), employee: ratePercentText(cur?.cimrEmployeeBp), employer: ratePercentText(cur?.cimrEmployerBp),
+    product: cur?.cimrProduct ?? 'al_kamil' };
+}
