@@ -604,7 +604,7 @@ describe('C7: cumulative month-to-date IR, regularised in December and on leavin
   };
   const at = (base: number, extra: Json = {}) => (month: number): Month => ({ month, inputs: monthly(base, extra) });
   const range = (from: number, to: number) => Array.from({ length: to - from + 1 }, (_, i) => from + i);
-  const irs = (rs: Result[]) => rs.map((r) => r.totals.ir_centimes);
+  const irs = (rs: Result[]) => rs.map((r) => r.totals.ir_centimes!);
   /** The totals of the 0968 monthly method (no ytd input, i.e. N = 1), C7 keys left out. */
   const monthOnly = (r: Result) => Object.fromEntries(Object.entries(r.totals).filter(([k]) => !k.startsWith('ytd_') && k !== 'ir_regularisation'));
 
@@ -718,5 +718,139 @@ describe('C7: cumulative month-to-date IR, regularised in December and on leavin
     await expect(compute(monthly(500000, { leaving: 'oui' }))).rejects.toThrow(/payroll_input_invalid/);
     // Below-zero taxable sums are allowed (a correction), whole centimes.
     expect((await m({ ...ytd, gross_taxable_centimes: -100, net_taxable_centimes: -100 })).totals.ytd_months).toBe(2);
+  });
+});
+
+// Decisions D3 / D4 / D2 (docs/reviews/accountant-research-impacts-2026-11-30.md §2) in the engine (0974). Each case
+// fails on main (no CIMR product, no exempt ceilings, no insurance line). Fictitious people; the CIMR rates are a
+// fictitious adhesion contract (each company types its own); the exempt-allowance ceilings below are TEST VALUES, not
+// the law: the real ones (arrêté 1314-25) are not loaded, which the last case shows (parameter_missing).
+describe('D3 / D4 / D2: CIMR products, exempt allowances, health insurance, refunds (0974)', () => {
+  const g7 = (extra: Json = {}) => monthly(1100000, extra); // 11 000,00: CNSS 268,80, AMO 248,60, FP 25 % = 2 750,00
+  const cimr = (product: string | null, employeeBp: number, employerBp: number) =>
+    withSettings({ cimr_employee_bp: employeeBp, cimr_employer_bp: employerBp, ...(product ? { cimr_product: product } : {}) });
+  const deductionsAdd = (r: Result) => {
+    const tt = r.totals;
+    expect(r.lines.filter((l) => l.kind === 'deduction').reduce((s, l) => s + l.deduction_centimes, 0)).toBe(
+      tt.cnss_employee_centimes! + tt.amo_employee_centimes! + tt.insurance_employee_centimes! + tt.cimr_employee_centimes!
+      + tt.ir_centimes! + tt.advances_centimes!);
+    expect(tt.net_centimes).toBe(tt.gross_centimes! - tt.cnss_employee_centimes! - tt.amo_employee_centimes!
+      - tt.insurance_employee_centimes! - tt.cimr_employee_centimes! - tt.ir_centimes!);
+    expect(tt.net_to_pay_centimes).toBe(tt.net_centimes! - tt.advances_centimes! + tt.refunds_centimes!);
+  };
+
+  it('B1 CIMR Al Kamil, 6 % / 7,8 %, on the whole taxable gross', async () => {
+    // Base 11 000,00: employee 660,00, employer 858,00. Cap: (11 000 − 268,80 − 248,60 − 2 750) × 50 % = 3 866,30 >
+    // 660,00, so all of it is deductible. SNI = 11 000 − 268,80 − 248,60 − 660,00 − 2 750,00 = 7 072,60 → 84 871,20 a
+    // year; 30 %: 25 461,36 − 18 000 = 7 461,36 ÷ 12 = 621,78. Net = 11 000 − 268,80 − 248,60 − 660,00 − 621,78 = 9 200,82.
+    const r = await compute(g7({ cimr_member: true }), cimr('al_kamil', 600, 780));
+    expect(r.totals).toMatchObject({ cimr_employee_centimes: 66000, cimr_employer_centimes: 85800, cimr_deductible_centimes: 66000,
+      net_taxable_centimes: 707260, ir_centimes: 62178, net_centimes: 920082 });
+    expect(line(r, 'cimr')).toMatchObject({ base_centimes: 1100000, rate_bp: 600, deduction_centimes: 66000 });
+    expect(r.choices.cimr_product).toBe('al_kamil');
+    // Not set = Al Kamil (the base before 0974).
+    expect((await compute(g7({ cimr_member: true }), cimr(null, 600, 780))).totals.cimr_employee_centimes).toBe(66000);
+    deductionsAdd(r);
+  });
+
+  it('B2 CIMR Al Mounassib above 6 000,00: only the part above the CNSS ceiling', async () => {
+    // Base 11 000 − 6 000 = 5 000,00: employee 300,00, employer 390,00. SNI = 11 000 − 268,80 − 248,60 − 300,00 − 2 750,00
+    // = 7 432,60 → 89 191,20; 30 %: 26 757,36 − 18 000 = 8 757,36 ÷ 12 = 729,78. Net = 11 000 − 517,40 − 300,00 − 729,78
+    // = 9 452,82.
+    const r = await compute(g7({ cimr_member: true }), cimr('al_mounassib', 600, 780));
+    expect(r.totals).toMatchObject({ cimr_employee_centimes: 30000, cimr_employer_centimes: 39000, cimr_deductible_centimes: 30000,
+      net_taxable_centimes: 743260, ir_centimes: 72978, net_centimes: 945282 });
+    expect(line(r, 'cimr')).toMatchObject({ base_centimes: 500000, deduction_centimes: 30000 });
+    expect(line(r, 'cimr_employer')).toMatchObject({ base_centimes: 500000, employer_centimes: 39000 });
+    expect(r.choices.cimr_product).toBe('al_mounassib');
+    // The threshold is the CNSS ceiling row, never a second figure: a ceiling of 8 000 gives a base of 3 000,00.
+    const p = { ...cimr('al_mounassib', 600, 780), 'payroll.cnss_capped': { ...params2026['payroll.cnss_capped'], monthly_ceiling_centimes: 800000 } };
+    expect((await compute(g7({ cimr_member: true }), p)).totals.cimr_employee_centimes).toBe(18000);
+    deductionsAdd(r);
+  });
+
+  it('B3 CIMR Al Mounassib at or below 6 000,00: nothing to contribute', async () => {
+    // G2, 5 000,00: base max(5 000 − 6 000, 0) = 0 → no CIMR line, the payslip is G2's (net 4 663,00). 6 000,00: base 0.
+    // 6 000,01: base 0,01 × 6 % = 0,0006 → 0,00.
+    const r = await compute({ ...GOLDEN[1]!.inputs, cimr_member: true }, cimr('al_mounassib', 600, 780));
+    expect(r.totals).toMatchObject({ cimr_employee_centimes: 0, cimr_employer_centimes: 0, net_centimes: 466300, ir_centimes: 0 });
+    expect(line(r, 'cimr')).toBeUndefined();
+    expect(r.choices.cimr_product).toBe('al_mounassib');
+    expect(r.warnings).toEqual([]);
+    for (const base of [600000, 600001]) {
+      expect((await compute(monthly(base, { cimr_member: true }), cimr('al_mounassib', 600, 780))).totals.cimr_employee_centimes).toBe(0);
+    }
+    await expect(compute(g7({ cimr_member: true }), cimr('mounassib', 600, 780))).rejects.toThrow(/parameter_invalid/);
+    await expect(compute(g7({ cimr_member: true }), withSettings({ cimr_employee_bp: 600, cimr_employer_bp: 780, cimr_product: 1 })))
+      .rejects.toThrow(/parameter_invalid/);
+  });
+
+  it('B4 the 50 % cap bites: a 40 % contract (fictitious) on 11 000,00', async () => {
+    // CIMR employee 4 400,00 (withheld in full). Net taxable before CIMR = 11 000 − 268,80 − 248,60 − 2 750,00 =
+    // 7 732,60; 50 % = 3 866,30 deductible, not 4 400,00. SNI = 7 732,60 − 3 866,30 = 3 866,30 → 46 395,60; 10 %:
+    // 4 639,56 − 4 000 = 639,56 ÷ 12 = 53,2967 → 53,30 (without the cap: SNI 3 332,60 → 39 991,20 → IR 0).
+    // Net = 11 000 − 268,80 − 248,60 − 4 400,00 − 53,30 = 6 029,30.
+    const r = await compute(g7({ cimr_member: true }), cimr('al_kamil', 4000, 4000));
+    expect(r.totals).toMatchObject({ cimr_employee_centimes: 440000, cimr_deductible_centimes: 386630, net_taxable_centimes: 386630,
+      ir_centimes: 5330, net_centimes: 602930, cimr_employer_centimes: 440000 });
+    expect(r.params_used).toContain('payroll.cimr_deduction');
+    deductionsAdd(r);
+  });
+
+  it('B5 a flat exempt allowance above its ceilings: the excess enters the IR and CNSS bases', async () => {
+    // TEST ceilings (not the law): transport IR 500,00 a month, CNSS 300,00 a month. 11 000,00 + transport 800,00:
+    // gross 11 800,00; IR-exempt 500,00 → taxable gross 11 300,00; CNSS-exempt 300,00 → CNSS gross 11 500,00.
+    // CNSS 268,80 (ceiling); AMO 11 500 × 2,26 % = 259,90; FP 11 300 × 12 = 135 600 > 78 000 → 25 % = 2 825,00.
+    // SNI = 11 300 − 268,80 − 259,90 − 2 825,00 = 7 946,30 → 95 355,60; 30 %: 28 606,68 − 18 000 = 10 606,68 ÷ 12 =
+    // 883,89. Net = 11 800 − 268,80 − 259,90 − 883,89 = 10 387,41.
+    // Employer: CNSS 538,80; AF 11 500 × 6,40 % = 736,00; AMO 11 500 × 4,11 % = 472,65; TFP 11 500 × 1,60 % = 184,00
+    // = 1 931,45.
+    const p = { ...params2026, 'payroll.exempt_allowances': { transport: { ir_monthly_ceiling_centimes: 50000, cnss_monthly_ceiling_centimes: 30000 } } };
+    const transport = (amount: number) => ({ rubric: 'indemnite_transport', amount_centimes: amount, in_cnss_base: false, in_ir_base: false,
+      in_seniority_base: false, in_overtime_base: false, exempt_code: 'transport' });
+    const r = await compute(g7({ variables: [transport(80000)] }), p);
+    expect(r.totals).toMatchObject({ gross_centimes: 1180000, gross_taxable_centimes: 1130000, cnss_gross_centimes: 1150000,
+      cnss_employee_centimes: 26880, amo_employee_centimes: 25990, frais_pro_centimes: 282500, net_taxable_centimes: 794630,
+      ir_centimes: 88389, net_centimes: 1038741, employer_total_centimes: 193145, ir_exempt_centimes: 50000, cnss_exempt_centimes: 30000 });
+    expect(line(r, 'indemnite_transport')).toMatchObject({ kind: 'gain', gain_centimes: 80000, exempt_code: 'transport',
+      ir_exempt_centimes: 50000, cnss_exempt_centimes: 30000 });
+    expect(r.params_used).toContain('payroll.exempt_allowances');
+    expectConsistent(r);
+    // Under the ceilings: fully exempt, the bases are G7's. Two lines in a month share one monthly ceiling.
+    const under = await compute(g7({ variables: [transport(20000)] }), p);
+    expect(under.totals).toMatchObject({ gross_taxable_centimes: 1100000, cnss_gross_centimes: 1100000, ir_exempt_centimes: 20000, cnss_exempt_centimes: 20000 });
+    const two = await compute(g7({ variables: [transport(40000), transport(40000)] }), p);
+    expect(two.totals).toMatchObject({ gross_taxable_centimes: 1130000, cnss_gross_centimes: 1150000, ir_exempt_centimes: 50000 });
+    // An exempt allowance is outside every base by its rubric; a flagged one is refused.
+    await expect(compute(g7({ variables: [{ ...transport(100), in_ir_base: true }] }), p)).rejects.toThrow(/payroll_input_invalid/);
+    await expect(compute(g7({ variables: [{ ...transport(100), exempt_code: 'Transport!' }] }), p)).rejects.toThrow(/payroll_input_invalid/);
+  });
+
+  it('B5 the real ceilings are not loaded (arrêté 1314-25 not read from an official text): parameter_missing', async () => {
+    expect(params2026['payroll.exempt_allowances']).toBeUndefined();
+    await expect(compute(g7({ variables: [{ rubric: 'indemnite_transport', amount_centimes: 80000, in_cnss_base: false, in_ir_base: false,
+      in_seniority_base: false, exempt_code: 'transport' }] }))).rejects.toThrow(/parameter_missing/);
+    const [row] = await t.asAdmin((q) => q<{ n: number }>(`SELECT count(*)::int AS n FROM legal_parameters WHERE code = 'payroll.exempt_allowances'`));
+    expect(row!.n).toBe(0);
+  });
+
+  it('B6 health insurance share deductible, an expense refund after the net', async () => {
+    // 11 000,00, insurance 200,00, refund 350,00. SNI = 11 000 − 268,80 − 248,60 − 200,00 − 2 750,00 = 7 532,60 →
+    // 90 391,20; 30 %: 27 117,36 − 18 000 = 9 117,36 ÷ 12 = 759,78. Net = 11 000 − 268,80 − 248,60 − 200,00 − 759,78
+    // = 9 522,82; to pay + 350,00 = 9 872,82. The refund is in no base (gross, CNSS and taxable stay 11 000,00).
+    const r = await compute(g7({ insurance: [{ rubric: 'assurance_sante', amount_centimes: 20000 }],
+      refunds: [{ rubric: 'remboursement_frais', amount_centimes: 35000 }] }));
+    expect(r.totals).toMatchObject({ gross_centimes: 1100000, cnss_gross_centimes: 1100000, gross_taxable_centimes: 1100000,
+      insurance_employee_centimes: 20000, insurance_deductible_centimes: 20000, net_taxable_centimes: 753260, ir_centimes: 75978,
+      net_centimes: 952282, refunds_centimes: 35000, net_to_pay_centimes: 987282 });
+    expect(line(r, 'assurance_sante')).toMatchObject({ kind: 'deduction', deduction_centimes: 20000 });
+    expect(line(r, 'remboursement_frais')).toMatchObject({ kind: 'refund', gain_centimes: 35000 });
+    deductionsAdd(r);
+    // With CIMR, the 50 % cap is taken on the net taxable after the insurance share: (7 732,60 − 200) × 50 % = 3 766,30.
+    const c = await compute(g7({ cimr_member: true, insurance: [{ rubric: 'assurance_sante', amount_centimes: 20000 }] }),
+      cimr('al_kamil', 4000, 4000));
+    expect(c.totals.cimr_deductible_centimes).toBe(376630);
+    await expect(compute(g7({ insurance: [{ rubric: 'assurance_sante', amount_centimes: -1 }] }))).rejects.toThrow(/payroll_input_invalid/);
+    await expect(compute(g7({ insurance: { rubric: 'x' } }))).rejects.toThrow(/payroll_input_invalid/);
   });
 });

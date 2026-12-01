@@ -24,6 +24,7 @@ export const PayContractKind = z.enum(['cdi', 'cdd', 'chantier', 'autre']);
 export const PayMethod = z.enum(['virement', 'especes', 'cheque']);
 export const MaritalStatus = z.enum(['celibataire', 'marie', 'divorce', 'veuf']);
 export const PayRubricKind = z.enum(['gain', 'deduction', 'employer', 'refund', 'info']);
+export const CimrProduct = z.enum(['al_kamil', 'al_mounassib']);
 
 /** RIB marocain: 24 digits (spaces allowed when typed) whose last two are the key 97 - (first 22 × 100 mod 97). */
 export function ribDigits(text: string): string | null {
@@ -58,6 +59,9 @@ export const PayrollSettingsRow = z.strictObject({
   /** How an hourly worker's normal hours become CNSS declared days (× 26 / 191); null = the default 'nearest'. */
   cnssHoursRounding: z.enum(['nearest', 'up']).nullable(),
   updatedAt: z.string(),
+  /** The CIMR product of the adhesion contract (0974): Al Kamil on the taxable gross, Al Mounassib on the part above the
+   *  CNSS ceiling; null = Al Kamil. The API always sends it; optional only so fixtures written before it keep parsing. */
+  cimrProduct: CimrProduct.nullable().optional(),
 });
 
 export const payrollSettingsList = defineOp({
@@ -83,6 +87,8 @@ export const payrollSettingsSet = defineOp({
     salaryBankAccountId: Id.nullable(),
     /** Absent or null = the default 'nearest'. */
     cnssHoursRounding: z.enum(['nearest', 'up']).nullable().optional(),
+    /** Absent or null = keep the product in force (a new month inherits it); none at all = Al Kamil. */
+    cimrProduct: CimrProduct.nullable().optional(),
   }),
   output: IdAnswer,
 });
@@ -224,8 +230,11 @@ export const PayRunTyped = z.strictObject({
   overtimeMinutes: z.strictObject({ day: Minutes.optional(), night: Minutes.optional(), restDay: Minutes.optional(), restNight: Minutes.optional() }).optional(),
   /** Taxable / exempt gains: a company rubric or a typed system rubric (prime_imposable ...), never an engine code. */
   variables: z.array(TypedLine).max(50).optional(),
-  /** Non-taxable refunds paid with the salary (a company rubric of kind refund). */
+  /** Non-taxable refunds paid with the salary (a company rubric of kind refund, e.g. remboursement_frais). */
   refunds: z.array(TypedLine).max(50).optional(),
+  /** The employee share of a private health insurance (a deduction rubric with behaviour health_insurance, e.g.
+   *  assurance_sante): withheld from the net, deductible from the taxable salary (0974). */
+  deductions: z.array(TypedLine).max(50).optional(),
   /** Advances taken back on this payslip. */
   advances: z.array(z.strictObject({ ref: z.string().trim().min(1).max(60), amountCentimes: Centimes })).max(20).optional(),
   /** RH knows the person has no CNSS number yet and pays anyway (the warning stops blocking). */

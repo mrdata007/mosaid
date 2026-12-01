@@ -153,7 +153,9 @@ describe('tables and wall', () => {
     expect(await admin(`SELECT r.key, a.code FROM ledger_account_rules r JOIN ledger_accounts a ON a.id = r.account_id
                          WHERE r.company_id = $1 AND r.key LIKE 'payroll\\_%' ORDER BY r.key`, [a.companyId])).toEqual([
       { key: 'payroll_advances', code: '3431' }, { key: 'payroll_allowances', code: '61713' }, { key: 'payroll_bonuses', code: '61712' },
-      { key: 'payroll_cnss', code: '4441' }, { key: 'payroll_family_allowances', code: '61741' }, { key: 'payroll_ir', code: '44525' },
+      { key: 'payroll_cnss', code: '4441' }, { key: 'payroll_family_allowances', code: '61741' },
+      // 0974 (D2): the health insurance employee share, owed to the insurer.
+      { key: 'payroll_insurance', code: '4445' }, { key: 'payroll_ir', code: '44525' },
       { key: 'payroll_net', code: '4432' },
       { key: 'payroll_retirement', code: '4443' }, { key: 'payroll_retirement_employer', code: '61742' },
       { key: 'payroll_social_employer', code: '61741' }, { key: 'payroll_tfp', code: '61741' }, { key: 'payroll_wages', code: '61711' },
@@ -648,5 +650,69 @@ describe('C7: the year to date comes from the posted payslips (company d)', () =
     // → 630,71; IR = 630,71 − 819,78 = −189,07, paid back (leaving month).
     expect(m.totals).toMatchObject({ gross_centimes: 550000, frais_pro_centimes: 137500, net_taxable_centimes: 375430,
       ir_centimes: -18907, ir_regularisation: 1, ytd_months: 2 });
+  });
+});
+
+// Decisions D3 / D2 / D4 through a run (0974): the company's CIMR product, a typed health insurance share and an
+// expense refund, posted. Fails on main (no cimr_product, no 'deductions', no assurance_sante / remboursement_frais
+// rubrics, no payroll_insurance key).
+describe('D3 / D2 / D4: CIMR product, health insurance and refund through a posted run (company f)', () => {
+  it('posts 11 000,00 under Al Mounassib with a 200,00 insurance share and a 350,00 refund', async () => {
+    const f = await seedCompany(t, 'Paie CIMR fictive F');
+    await q(as(f, 'owner'), 'SELECT app.set_payroll_enabled(true)');
+    await ledgerOn(t, f.companyId, '2026-01-01');
+    const rh = as(f, 'rh');
+    // The seeded behaviours: exempt allowances (inactive, ceilings not loaded), the insurance share, the refund.
+    expect(await admin(`SELECT code, kind, behaviour, exempt_code, active, ledger_key FROM pay_rubrics
+                         WHERE company_id = $1 AND (behaviour IS NOT NULL OR code = 'remboursement_frais') ORDER BY position`, [f.companyId]))
+      .toEqual([
+        { code: 'indemnite_transport', kind: 'gain', behaviour: 'exempt_allowance', exempt_code: 'transport', active: false, ledger_key: 'payroll_allowances' },
+        { code: 'prime_panier', kind: 'gain', behaviour: 'exempt_allowance', exempt_code: 'panier', active: false, ledger_key: 'payroll_allowances' },
+        { code: 'indemnite_representation', kind: 'gain', behaviour: 'exempt_allowance', exempt_code: 'representation', active: false,
+          ledger_key: 'payroll_allowances' },
+        { code: 'assurance_sante', kind: 'deduction', behaviour: 'health_insurance', exempt_code: null, active: true, ledger_key: 'payroll_insurance' },
+        { code: 'remboursement_frais', kind: 'refund', behaviour: null, exempt_code: null, active: true, ledger_key: 'payroll_allowances' },
+      ]);
+    // The CIMR contract: 6 % / 7,8 % (fictitious), Al Mounassib; a later save without the product keeps it.
+    const SET13 = 'SELECT app.payroll_settings_set_once($1, $2, NULL, NULL, NULL, NULL, false, 600, 780, NULL, NULL, NULL, $3)::text AS id';
+    await q(rh, SET13, [randomUUID(), '2026-01-01', 'al_mounassib']);
+    await q(rh, SET13, [randomUUID(), '2026-02-01', null]);
+    expect(await q(rh, 'SELECT valid_from::text, cimr_product FROM app.payroll_settings_list() ORDER BY valid_from'))
+      .toEqual([{ valid_from: '2026-01-01', cimr_product: 'al_mounassib' }, { valid_from: '2026-02-01', cimr_product: 'al_mounassib' }]);
+    await expect(q(rh, SET13, [randomUUID(), '2026-02-01', 'mounassib'])).rejects.toThrow('invalid_input');
+    const emp = await employee(f, 'Cadre CIMR fictif');
+    await q(rh, TERMS, [randomUUID(), emp, '2026-01-01', 'mois', 1100000, 'manual', null, true, 'cdi']);
+    await q(rh, FACTS, [randomUUID(), emp, '2026-01-01', 0, 'celibataire', null, 'virement']);
+    const mar = await open(rh, 2026, 3);
+    // Typed deductions are health insurance shares only; an exempt allowance whose rubric is inactive is refused.
+    for (const [typed, err] of [
+      [{ deductions: [{ rubric: 'cnss', amount_centimes: 100 }] }, 'rubric_reserved'],
+      [{ deductions: [{ rubric: 'prime_imposable', amount_centimes: 100 }] }, 'invalid_input'],
+      [{ variables: [{ rubric: 'indemnite_transport', amount_centimes: 100 }] }, 'invalid_input'],
+    ] as const) await expect(fill(rh, mar, emp, typed), JSON.stringify(typed)).rejects.toThrow(err);
+    await fill(rh, mar, emp, { deductions: [{ rubric: 'assurance_sante', amount_centimes: 20000 }],
+      refunds: [{ rubric: 'remboursement_frais', amount_centimes: 35000 }] });
+    await compute(rh, mar);
+    const p = (await get(rh, mar)).people.find((x: Json) => x.employee_id === emp);
+    expect(p.inputs).toMatchObject({ cimr_member: true, insurance: [{ rubric: 'assurance_sante', amount_centimes: 20000 }],
+      refunds: [{ rubric: 'remboursement_frais', amount_centimes: 35000 }] });
+    expect(p.choices.cimr_product).toBe('al_mounassib');
+    // CIMR on 11 000 − 6 000 = 5 000,00: 300,00 / 390,00. Cap (11 000 − 268,80 − 248,60 − 200,00 − 2 750,00) × 50 % =
+    // 3 766,30 > 300,00. SNI = 7 532,60 − 300,00 = 7 232,60 → 86 791,20; 30 %: 26 037,36 − 18 000 = 8 037,36 ÷ 12 =
+    // 669,78. Net = 11 000 − 268,80 − 248,60 − 200,00 − 300,00 − 669,78 = 9 312,82; to pay + 350,00 = 9 662,82.
+    expect(p.totals).toMatchObject({ cimr_employee_centimes: 30000, cimr_employer_centimes: 39000, insurance_employee_centimes: 20000,
+      net_taxable_centimes: 723260, ir_centimes: 66978, net_centimes: 931282, net_to_pay_centimes: 966282 });
+    await check(as(f, 'owner'), mar);
+    await post(as(f, 'owner'), mar);
+    // The entry: the insurance share owed to the insurer on 4445 (payroll_insurance), CIMR both shares on 4443, the
+    // refund with the allowances (61713), IR 669,78, net to pay 9 662,82.
+    const e = (await entry(f, mar, 'post'))[0]!;
+    const acc = await accounts(e.id);
+    expect(acc.filter((x) => ['4432', '4443', '4445', '44525', '61713'].includes(x.code))).toEqual([
+      { code: '4432', dr: 0, cr: 966282 }, { code: '4443', dr: 0, cr: 69000 }, { code: '4445', dr: 0, cr: 20000 },
+      { code: '44525', dr: 0, cr: 66978 }, { code: '61713', dr: 35000, cr: 0 },
+    ]);
+    expect(acc.reduce((s, x) => s + x.dr, 0)).toBe(acc.reduce((s, x) => s + x.cr, 0));
+    await expectLedgerClean(t, as(f, 'owner'));
   });
 });

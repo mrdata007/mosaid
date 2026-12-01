@@ -105,7 +105,7 @@ describe('through the executor', () => {
     for (const who of ['owner', 'rh']) {
       await runOp(exec, entry('payroll.pay_terms_set'), who, terms());
       await runOp(exec, entry('payroll.pay_facts_set'), who, facts());
-      expect(await runOp(exec, entry('payroll.rubrics_list'), who, {})).toHaveLength(26);
+      expect(await runOp(exec, entry('payroll.rubrics_list'), who, {})).toHaveLength(28); // 26 before 0974 (D2 / D4 rubrics)
     }
     // D6 / D1 (0969): the overtime-base flag and the hours-to-days rounding go through the contract both ways.
     const rubrics = payrollRubricsList.output.parse(await runOp(exec, entry('payroll.rubrics_list'), 'rh', {}));
@@ -116,6 +116,15 @@ describe('through the executor', () => {
     expect(payrollSettingsSet.input.safeParse({ ...setting, cnssHoursRounding: 'down' }).success).toBe(false);
     const settings = payrollSettingsList.output.parse(await runOp(exec, entry('payroll.settings_list'), 'rh', {}));
     expect(settings.find((r) => r.validFrom === '2026-03-01')).toMatchObject({ cnssHoursRounding: 'up' });
+    // D3 (0974): the CIMR product goes through the contract both ways; a new month inherits what it does not send.
+    await runOp(exec, entry('payroll.settings_set'), 'rh', payrollSettingsSet.input.parse({ ...setting, clientEventId: randomUUID(),
+      validFrom: '2026-04-01', cimrEmployeeBp: 600, cimrEmployerBp: 780, cimrProduct: 'al_mounassib' }));
+    await runOp(exec, entry('payroll.settings_set'), 'rh', payrollSettingsSet.input.parse({ ...setting, clientEventId: randomUUID(),
+      validFrom: '2026-05-01', cimrEmployeeBp: 600, cimrEmployerBp: 780 }));
+    expect(payrollSettingsSet.input.safeParse({ ...setting, cimrProduct: 'mounassib' }).success).toBe(false);
+    const withCimr = payrollSettingsList.output.parse(await runOp(exec, entry('payroll.settings_list'), 'rh', {}));
+    expect(withCimr.filter((r) => r.validFrom >= '2026-03-01').map((r) => [r.validFrom, r.cimrProduct, r.cnssHoursRounding]))
+      .toEqual([['2026-05-01', 'al_mounassib', 'up'], ['2026-04-01', 'al_mounassib', 'up'], ['2026-03-01', null, 'up']]);
     for (const who of ['admin', 'finance']) {
       for (const [name, input] of [['payroll.employee_profile', { employeeId: employee }], ['payroll.pay_terms_set', terms()]] as const) {
         await expect(runOp(exec, entry(name), who, input), `${who} ${name}`).rejects.toThrow('forbidden_role');
