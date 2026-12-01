@@ -149,7 +149,7 @@ describe('home grid and menus', () => {
     expect(screen.queryByRole('button', { name: 'Configuration' })).toBeNull();
     await user.click(screen.getByRole('button', { name: 'Commandes' }));
     const menu = screen.getByRole('menu');
-    expect(within(menu).getByRole('menuitem', { name: 'Devis' })).toBeInTheDocument();
+    expect(within(menu).getByRole('menuitem', { name: 'Devis et commandes' })).toBeInTheDocument();
     // Clients needs partners.view
     expect(within(menu).queryByRole('menuitem', { name: 'Clients' })).toBeNull();
   });
@@ -204,7 +204,7 @@ describe('home grid and menus', () => {
     const button = await screen.findByRole('button', { name: 'Commandes' });
     button.focus();
     await user.keyboard('{ArrowDown}');
-    expect(screen.getByRole('menuitem', { name: 'Devis' })).toHaveFocus();
+    expect(screen.getByRole('menuitem', { name: 'Devis et commandes' })).toHaveFocus();
     await user.keyboard('{ArrowDown}');
     expect(screen.getByRole('menuitem', { name: 'Commandes' })).toHaveFocus();
     await user.keyboard('{ArrowUp}{ArrowUp}');
@@ -250,14 +250,14 @@ describe('routes and view state', () => {
     const { user, router } = renderShell('/a/ventes/devis?page=2', ['sales.view']);
     await user.click(await screen.findByRole('button', { name: 'open record' }));
     expect(router.state.location.pathname).toBe('/a/ventes/devis/S00012');
-    const crumb = screen.getByRole('link', { name: 'Devis' });
+    const crumb = screen.getByRole('link', { name: 'Devis et commandes' });
     expect(crumb).toHaveAttribute('href', '/a/ventes/devis?page=2');
     expect(screen.getByText('S00012')).toHaveAttribute('aria-current', 'page');
     await act(() => router.navigate(-1));
     expect(state().page).toBe(2);
     // and forward again, then the breadcrumb itself
     await act(() => router.navigate(1));
-    await user.click(screen.getByRole('link', { name: 'Devis' }));
+    await user.click(screen.getByRole('link', { name: 'Devis et commandes' }));
     expect(router.state.location.search).toBe('?page=2');
     expect(state().page).toBe(2);
   });
@@ -270,9 +270,39 @@ describe('routes and view state', () => {
     expect(state().page).toBe(1);
   });
 
-  it.each(['/nope', '/a/ventes/nope', '/a/nope/devis'])('%s -> home', async (path) => {
+  // G12: only an address outside /a/ still goes home; under /a/ a wrong address says "Page introuvable" (below)
+  it.each(['/nope'])('%s -> home', async (path) => {
     const { router } = renderShell(path, ['sales.view']);
     await waitFor(() => expect(router.state.location.pathname).toBe('/'));
+  });
+
+  it.each([
+    ['/a/ventes/nope', 'Ventes'],
+    ['/a/ventes', 'Ventes'],
+    ['/a/ventes/devis/S00012/extra', 'Ventes'],
+    ['/a/nope/devis', null],
+    ['/a', null],
+  ])('G12: %s says "Page introuvable" (no silent trip home), with the way home and to its app', async (path, app) => {
+    const { router, user } = renderShell(path, ['sales.view']);
+    expect(await screen.findByText('Page introuvable')).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe(path);
+    if (app) expect(screen.getByRole('link', { name: `Aller à ${app}` })).toHaveAttribute('href', '/a/ventes/devis');
+    else expect(screen.queryByRole('link', { name: /^Aller à / })).toBeNull();
+    await user.click(screen.getByRole('link', { name: "Retour à l'accueil" }));
+    await waitFor(() => expect(router.state.location.pathname).toBe('/'));
+  });
+
+  it('G12: the app link is left out when the person may not open that app', async () => {
+    renderShell('/a/achats/nope', ['sales.view']);
+    expect(await screen.findByText('Page introuvable')).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /^Aller à / })).toBeNull();
+    expect(screen.getByRole('link', { name: "Retour à l'accueil" })).toBeInTheDocument();
+  });
+
+  it('G12: a real deep link still opens its screen', async () => {
+    renderShell('/a/ventes/devis?view=list', ['sales.view']);
+    expect(await screen.findByTestId('state')).toBeInTheDocument();
+    expect(screen.queryByText('Page introuvable')).toBeNull();
   });
 
   it.each(['/a/ventes/parametres', '/a/inventaire/livraisons', '/a/achats/bons'])('B6: %s without its right says so, with the way home (no silent redirect)', async (path) => {

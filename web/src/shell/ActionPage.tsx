@@ -11,6 +11,7 @@ import { parseViewState, serializeViewState, type ViewState } from '../views/url
 import { useLabel, usePermissions, useShellConfig } from './context';
 import { usePlan } from '../plan/context';
 import { loadedScreens, screensOf } from './app-screens';
+import { NotFound } from './NotFound';
 
 export interface Crumb {
   label: string;
@@ -179,7 +180,13 @@ export function ActionPage({ sub = null }: { sub?: 'preview' | null }) {
   const { apps } = useShellConfig();
   const granted = usePermissions();
   const found = findAction(apps, params.app ?? '', params.action ?? '');
-  if (!found) return <Navigate to="/" replace />;
+  if (!found) {
+    // A screen kept out of this build on purpose (replicaOnly, e.g. the ledger screens in the pilot) still goes home,
+    // as before; any other unknown app or screen says "Page introuvable" (G12).
+    const app = apps.find((x) => x.id === params.app);
+    if (app && Object.hasOwn(app.actions, params.action ?? '')) return <Navigate to="/" replace />;
+    return <NotFound />;
+  }
   // B6: an existing screen the person may not open says so (no silent trip home); home stays the way out
   if (!grantsApp(granted, found.app) || !grantsAction(granted, found.action)) return <NoAccess />;
   return (

@@ -4,7 +4,7 @@
 // projects.manage), the Bilan = projects.sheet, close refused while hours wait (decision 13) and allowed after
 // validation, "À valider" (flags, tick several -> timesheets.validate), the task's timesheet tab (log h:mm, no
 // future day, lock on validated lines) and the journal's next page.
-import { chantiersGet, mePermissions, projectsClose, projectsJournal, projectsSheet, tasksCreate, tasksList, timesheetsLog, timesheetsValidate, type OpInput } from '@erp/contract';
+import { chantiersGet, mePermissions, projectsClose, projectsJournal, projectsSheet, tasksCreate, tasksList, tasksSetStage, tasksSetState, timesheetsLog, timesheetsValidate, type OpInput } from '@erp/contract';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
@@ -13,7 +13,7 @@ import { ApiFailure } from '../../../api/errors';
 import { createQueryClient } from '../../../api/query';
 import { fixture, fixtureTransport, type FixtureEntry } from '../../../api/transport';
 import { SessionGate } from '../../../auth/SessionGate';
-import '../../../i18n';
+import { i18n } from '../../../i18n';
 import { formatMoney } from '../../../i18n/format';
 import { appRoutes } from '../../../router';
 import { ShellConfigProvider, type ViewRenderers } from '../../../shell/context';
@@ -30,7 +30,9 @@ import { bilanRows, costLinePath, journalPath } from '../bilan';
 import { chantiersServer, siteId, OWNER_CODES as SITE_OWNER_CODES } from '../../chantiers/fixtures';
 import { ProjectEvent, withProjectEvent } from '../events';
 import { costId, lineId, projId, projetsServer, ROLE_CODES, stageId, taskId, type ProjetsOptions } from '../fixtures';
-import { formatMinutes, lifecycleButtons, lineErrors, nextBefore, parseHours, toValidatePath } from '../logic';
+import { activeFilterNames } from '../empty';
+import { formatMinutes, lifecycleButtons, lineErrors, nextBefore, parseHours, remainingErrors, stageText, toValidatePath } from '../logic';
+import { TASK_SEARCH } from '../tasks';
 
 const VIEWS: ViewRenderers = {
   list: (p) => <ListView {...p} />,
@@ -311,6 +313,30 @@ describe('timesheets', () => {
     expect(calls(timesheetsLog.name)).toHaveLength(1);
   });
 
+  it('G12: the message goes as soon as the value is corrected (no new "Ajouter" needed)', async () => {
+    const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Casablanca' }).format(new Date());
+    const { user, calls } = renderAt(`/a/projet/taches/${taskId(2)}`, { server: { today } });
+    await screen.findByRole('heading', { name: 'Découpe des panneaux' });
+    await user.click(screen.getByRole('tab', { name: 'Feuilles de temps' }));
+    const form = await screen.findByRole('form', { name: 'Ajouter une ligne' });
+    const hours = within(form).getByLabelText('Heures passées');
+    await user.type(hours, '25:00');
+    await user.click(within(form).getByRole('button', { name: 'Ajouter une ligne' }));
+    expect(await within(form).findByText(/entre 0:01 et 24:00/)).toBeInTheDocument();
+    expect(hours).toHaveAttribute('aria-invalid', 'true');
+    await user.clear(hours);
+    await user.type(hours, '2:00');
+    expect(within(form).queryByRole('alert')).toBeNull();
+    expect(hours).not.toHaveAttribute('aria-invalid');
+    expect(calls(timesheetsLog.name)).toHaveLength(0);
+  });
+
+  it('G12 pure: a shown error stays while still wrong (its kind may change), goes once valid; an unseen one waits', () => {
+    expect(remainingErrors({ hours: 'invalidNumber' }, {})).toEqual({});
+    expect(remainingErrors({ hours: 'invalidNumber' }, { hours: 'required' })).toEqual({ hours: 'required' });
+    expect(remainingErrors({ hours: 'required' }, { hours: 'required', workDate: 'required' })).toEqual({ hours: 'required' });
+  });
+
   it('project tab: the validated line has its lock and no delete', async () => {
     const { user } = renderAt(`/a/projet/projets/${projId(1)}`);
     await screen.findByRole('heading', { name: 'Cuisine villa Anfa' });
@@ -320,6 +346,74 @@ describe('timesheets', () => {
     const tr = validated.closest('tr')!;
     expect(within(tr).getByRole('img', { name: 'Validé' })).toBeInTheDocument();
     expect(within(tr).queryByRole('button')).toBeNull();
+  });
+});
+
+describe('G12: one status for a task (its board column)', () => {
+  it('pure: the status words are the column, with Annulé beside it only for a cancelled task', () => {
+    expect(stageText({ stageName: 'À faire', state: 'in_progress' })).toBe('À faire');
+    expect(stageText({ stageName: 'Terminé', state: 'done' })).toBe('Terminé');
+    expect(stageText({ stageName: 'En cours', state: 'cancelled' })).toBe('En cours · Annulé');
+  });
+
+  it('the form shows the column the board shows ("À faire", no second "État"); choosing "En cours" moves the card (tasks.set_stage only)', async () => {
+    const { user, pj, calls } = renderAt(`/a/projet/taches/${taskId(3)}`);
+    await screen.findByRole('heading', { name: 'Montage caissons' });
+    const field = await screen.findByRole('combobox', { name: 'Étape' });
+    await waitFor(() => expect(within(field).getByRole('option', { name: 'À faire' })).toBeInTheDocument());
+    expect(field).toHaveValue(stageId(1));
+    expect(within(field).getAllByRole('option').map((o) => o.textContent)).toEqual(['', 'À faire', 'En cours', 'Terminé']);
+    expect(screen.queryByLabelText('État')).toBeNull();
+    await user.selectOptions(field, 'En cours');
+    await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
+    await waitFor(() => expect(calls(tasksSetStage.name)).toHaveLength(1));
+    expect(calls(tasksSetStage.name)[0]!.input).toEqual({ taskId: taskId(3), stageId: stageId(2), afterTaskId: null });
+    expect(calls(tasksSetState.name)).toHaveLength(0);
+    expect(pj.tasks.find((t) => t.id === taskId(3))!.stageId).toBe(stageId(2));
+  });
+
+  it('Toutes les tâches: one status column (Étape) that says the column; no "État" badge saying another status', async () => {
+    renderAt('/a/projet/taches');
+    const row = await screen.findByRole('row', { name: /Montage caissons/ });
+    expect(screen.getByRole('columnheader', { name: 'Étape' })).toBeInTheDocument();
+    expect(screen.queryByRole('columnheader', { name: 'État' })).toBeNull();
+    expect(within(row).getByText('À faire')).toBeInTheDocument();
+    expect(within(row).queryByText('En cours')).toBeNull();
+  });
+});
+
+describe('G12: Projet empty screens say why', () => {
+  it('pure: the active filter names, then the searched words', () => {
+    const label = (k: string) => i18n.t(k as 'app.name');
+    expect(activeFilterNames(TASK_SEARCH, { filters: ['mine', 'open'], groupBy: [], search: [] }, label)).toEqual(['Mes tâches', 'Tâches ouvertes']);
+    expect(activeFilterNames(TASK_SEARCH, { filters: [], groupBy: [], search: [{ field: 'title', text: 'vis' }] }, label)).toEqual(['« vis »']);
+    expect(activeFilterNames(TASK_SEARCH, { filters: [], groupBy: [], search: [] }, label)).toEqual([]);
+  });
+
+  it('Mes tâches: the default filter hides everything -> "Filtre actif" with a one-click clear that shows the tasks', async () => {
+    const { user } = renderAt('/a/projet/mes-taches');
+    expect(await screen.findByText('Filtre actif : Mes tâches, Tâches ouvertes')).toBeInTheDocument();
+    expect(screen.queryByText('Aucun enregistrement trouvé')).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Retirer le filtre' }));
+    expect(await screen.findByText('Prise de mesures')).toBeInTheDocument();
+    expect(screen.queryByText(/Filtre actif/)).toBeNull();
+  });
+
+  it('Projets with none yet: why and the next step (Nouveau), or who creates them for a reader', async () => {
+    const owner = renderAt('/a/projet/projets', { server: { empty: true } });
+    expect(await screen.findByText("Aucun projet pour l'instant.")).toBeInTheDocument();
+    expect(screen.getByText('Choisissez « Nouveau » pour créer le premier projet.')).toBeInTheDocument();
+    expect(screen.queryByText('Aucun enregistrement trouvé')).toBeNull();
+    owner.router.dispose();
+    document.body.innerHTML = '';
+    renderAt('/a/projet/projets', { role: 'ventes', server: { empty: true } });
+    expect(await screen.findByText("Les projets apparaissent ici dès qu'un responsable les crée.")).toBeInTheDocument();
+  });
+
+  it('Toutes les tâches with none at all and no filter: the way to the projects', async () => {
+    renderAt('/a/projet/taches?f=', { server: { empty: true } });
+    expect(await screen.findByText("Aucune tâche pour l'instant.")).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Voir les projets' })).toHaveAttribute('href', '/a/projet/projets');
   });
 });
 

@@ -161,7 +161,8 @@
     "task": "Tâche",
     "hours": "Heures passées",
     "note": "Description",
-    "validatedBy": "Validé par"
+    "validatedBy": "Validé par",
+    "stage": "Étape"
   },
   "tabs": {
     "description": "Description",
@@ -198,7 +199,8 @@
   },
   "banner": {
     "cancelled": "Projet annulé : {{reason}}",
-    "closed": "Projet clôturé : lecture seule. Rouvrez-le pour le modifier."
+    "closed": "Projet clôturé : lecture seule. Rouvrez-le pour le modifier.",
+    "taskCancelled": "Tâche annulée : elle ne compte plus dans les tâches ouvertes."
   },
   "accept": {
     "title": "Accepter le projet",
@@ -378,5 +380,19 @@
     "9": "Framboise",
     "10": "Vert",
     "11": "Lilas"
+  },
+  "emptyState": {
+    "filterActive": "Filtre actif : {{names}}",
+    "searchText": "« {{text}} »",
+    "tasksFiltered": "Aucune tâche ne correspond à ce filtre. D'autres tâches existent peut-être : retirez le filtre pour les voir.",
+    "projectsFiltered": "Aucun projet ne correspond à ce filtre. Retirez-le pour voir tous les projets.",
+    "clear": "Retirer le filtre",
+    "tasksTitle": "Aucune tâche pour l'instant.",
+    "tasksCreate": "Ouvrez un projet et ajoutez une tâche dans une colonne de son tableau, ou choisissez « Nouveau ».",
+    "tasksAsk": "Les tâches apparaissent ici dès qu'un responsable les crée sur un projet.",
+    "openProjects": "Voir les projets",
+    "projectsTitle": "Aucun projet pour l'instant.",
+    "projectsCreate": "Choisissez « Nouveau » pour créer le premier projet.",
+    "projectsAsk": "Les projets apparaissent ici dès qu'un responsable les crée."
   }
 }

@@ -102,7 +102,7 @@ describe('list view: loading, rows, pager', () => {
     await screen.findByText('81-95 / 95');
     await user.click(dataRows()[0]!);
     expect(router.state.location.pathname).toMatch(/^\/a\/ventes\/devis\/0{8}-/);
-    expect(screen.getByRole('link', { name: 'Devis' })).toHaveAttribute('href', '/a/ventes/devis?page=2');
+    expect(screen.getByRole('link', { name: 'Devis et commandes' })).toHaveAttribute('href', '/a/ventes/devis?page=2');
   });
 });
 

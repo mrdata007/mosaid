@@ -22,7 +22,7 @@ test('Devis list: 80 rows, sort by Total, next page, open a row', async ({ page 
   await expect(page.getByText('81-95 / 95')).toBeVisible();
   await page.locator('tr.o-list__row').first().click();
   await expect(page).toHaveURL(/\/a\/ventes\/devis\/0{8}-/);
-  await page.getByRole('link', { name: 'Devis' }).click();
+  await page.getByRole('link', { name: 'Devis et commandes' }).click();
   await expect(page.getByText('81-95 / 95')).toBeVisible();
 });
 

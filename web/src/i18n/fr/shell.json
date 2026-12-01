@@ -133,5 +133,10 @@
   "assistant": {
     "open": "Ouvrir l'assistant Mosaid",
     "unread": "Nouveau statut de document dans l'assistant Mosaid"
+  },
+  "notFound": {
+    "title": "Page introuvable",
+    "help": "Cette adresse ne mène à aucun écran de Mosaid. Elle a peut-être changé ou contient une faute de frappe.",
+    "openApp": "Aller à {{name}}"
   }
 }

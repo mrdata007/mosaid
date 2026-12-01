@@ -4,7 +4,7 @@
 // server's, never computed here; a refusal puts the card back and says why (rule 1). Quick create (PR-T06) at the
 // top of a column (tasks.create, one event per box), "+ Étape" after the last column (task_stages.save), the stage
 // dialog with "Étape de clôture" (it acts on cards moved from now on: ruling 2, rule 4). Read-only without
-// tasks.manage or when the project is closed / cancelled.
+// tasks.manage or when the project is closed / cancelled. G12: the column IS the task's status (one status).
 import { projectsGet, taskStagesList, taskStagesSave, tasksCreate, tasksList, tasksSetStage, type OpInput, type OpOutput } from '@erp/contract';
 import { useQueries, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
@@ -53,7 +53,8 @@ function TaskCard({ t }: { t: Card }) {
         {t.subtaskCount > 0 && <span className="o-pj-card__muted">{i18n.t('board.subtasks', { ns: 'projet', count: t.subtaskCount })}</span>}
         <span className="o-pj-card__end">
           <Faces people={t.assignees.map((a) => ({ name: a.name, facePhotoPath: a.facePhotoPath }))} />
-          <StateDot state={t.state} />
+          {/* G12: the column says the status; the dot only adds what the column cannot (Annulé) */}
+          {t.state === 'cancelled' && <StateDot state={t.state} />}
         </span>
       </div>
     </article>
