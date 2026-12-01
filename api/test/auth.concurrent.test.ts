@@ -70,7 +70,8 @@ describe('login and effective permissions', () => {
       expect(health.json()).toEqual({ ok: true, migrations: lastMigrationName() });
       const rh = await ownerPhone(t, api.app, A.companyId, A.userIds.rh, '815204');
       const perms = await post(api.app, '/v1/op/me.permissions', {}, rh.token);
-      // The role keeps its payroll grants while the company's default-off switch hides them from the API.
+      // 0972: A is on Marches, so payroll is on from the plan and RH sees its whole template, payroll grants included
+      // (was: the default-off switch hid them; the next test switches it off and on).
       const template = await t.asAdmin((q) =>
         q<{ code: string }>(
           `SELECT rp.permission_code AS code FROM role_permissions rp
@@ -82,7 +83,8 @@ describe('login and effective permissions', () => {
       const want = template.map((r) => r.code).sort();
       expect(want).toEqual(expect.arrayContaining(['employees.view', 'wages.edit']));
       expect(perms.status).toBe(200);
-      expect([...(perms.body.data as string[])].sort()).toEqual(want.filter(code => !code.startsWith('payroll.')));
+      expect(want.filter(code => code.startsWith('payroll.')).length).toBe(4);
+      expect([...(perms.body.data as string[])].sort()).toEqual(want);
     } finally {
       await api.app.close();
       await apiPool.end();
@@ -91,6 +93,7 @@ describe('login and effective permissions', () => {
     }
   });
 
+  // 0972: the company is on Marches, so payroll starts on; the owner switches it off, then on again.
   it('shows the RH payroll grants only while its owner enables payroll, using the same signed-in session', async () => {
     const company = await seedCompany(t, 'Essai RH');
     const owner = await ownerPhone(t, h.app, company.companyId, company.userIds.owner, '738206');
@@ -103,8 +106,8 @@ describe('login and effective permissions', () => {
       expect(result.status).toBe(200);
       expect([...(result.body.data as string[])].sort()).toEqual(expected);
     };
-    await expectPermissions(ordinary);
-    for (const on of [true, false]) {
+    await expectPermissions(granted);
+    for (const on of [false, true]) {
       expect(await post(h.app, '/v1/op/company.set_payroll_enabled', { on }, owner.token)).toEqual({
         status: 200, body: { data: { on } },
       });

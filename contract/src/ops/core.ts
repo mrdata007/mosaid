@@ -53,8 +53,13 @@ export const meCompany = defineOp({
     isOwner: z.boolean(),
     /** 0175: the construction pack (Chantiers, Pointage, site stores, Marchés) is on. */
     constructionPack: z.boolean(),
-    /** Absent on servers that predate payroll. The company switch starts off. */
+    /**
+     * Absent on servers that predate payroll. 0972: payroll is on (app.payroll_enabled()) when the plan includes it
+     * and the owner has not switched it off.
+     */
     payrollEnabled: z.boolean().optional(),
+    /** 0972: the company's plan includes payroll (Pro, Marchés; not Atelier). Absent on servers before 0972. */
+    payrollAvailable: z.boolean().optional(),
     /** 0563: why official invoicing is blocked (legal verification waiting/missing, or unverified mention rules). */
     invoicingStatus: CompanyInvoicingStatus.optional(),
     /**
@@ -230,7 +235,11 @@ export const companySetLockConfirmedOrders = defineOp({
   output: Ok,
 });
 
-/** Owner-only company setting, available while payroll is off. */
+/**
+ * Owner-only company setting, available while payroll is off. 0972: payroll comes on with the Pro and Marchés plans;
+ * this switch only records the owner's choice to switch it off (or back on). On is refused on a plan without payroll
+ * (Atelier): 403 plan_upgrade_required.
+ */
 export const companySetPayrollEnabled = defineOp({
   name: 'company.set_payroll_enabled',
   input: z.strictObject({ on: z.boolean() }),
