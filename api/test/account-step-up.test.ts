@@ -43,7 +43,7 @@ describe('step-up windows', () => {
   });
 
   it('the admin rights ops are account security too (PIN review ruling)', () => {
-    for (const name of ['people.set_role', 'roles.set_permissions', 'roles.create', 'roles.set_active', 'people.create', 'people.create_shop', 'people.set_active', 'devices.revoke', 'enrolments.cancel', 'company.set_ai_connectors', 'people.issue_credentials']) {
+    for (const name of ['people.set_role', 'roles.set_permissions', 'roles.create', 'roles.set_active', 'people.create', 'people.create_shop', 'people.set_active', 'devices.revoke', 'enrolments.cancel', 'company.set_ai_connectors', 'people.issue_credentials', 'company.owner_transfer_request', 'company.owner_transfer_confirm', 'company.owner_transfer_cancel']) {
       expect([name, ACCOUNT_STEP_UP_OPS.has(name)]).toEqual([name, true]);
     }
   });

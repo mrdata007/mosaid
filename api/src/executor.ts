@@ -104,6 +104,9 @@ export const ACCOUNT_STEP_UP_OPS: ReadonlySet<string> = new Set([
   'roles.set_active',
   'devices.revoke',
   'enrolments.cancel',
+  'company.owner_transfer_request',
+  'company.owner_transfer_confirm',
+  'company.owner_transfer_cancel',
 ]);
 
 const ONLINE_ONLY_BANK_WRITES = new Set([

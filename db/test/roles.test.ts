@@ -209,12 +209,20 @@ describe('owner role is locked', () => {
 });
 
 describe('last owner', () => {
-  it('the only owner cannot be moved; with a second owner first (set up by the superuser) it works; then the remaining one is protected', async () => {
+  it('the only owner cannot be moved; even superuser cannot create a second owner; after transfer, the new owner is protected', async () => {
     const C = await seedCompany(t, 'Atelier C');
     await expect(setMemberRole(ctx(C, 'owner'), C.userIds.owner, C.roleIds.office)).rejects.toThrow('last_owner');
-    // 0930: no op gives the owner role any more; the second owner is set up by the superuser here.
-    await t.asAdmin((q) => q('UPDATE memberships SET role_id = $1 WHERE company_id = $2 AND user_id = $3', [C.roleIds.owner, C.companyId, C.userIds.admin]));
-    await setMemberRole(ctx(C, 'owner'), C.userIds.owner, C.roleIds.office);
+    // 1085: even superuser cannot assign a second owner.
+    await expect(
+      t.asAdmin((q) => q('UPDATE memberships SET role_id = $1 WHERE company_id = $2 AND user_id = $3', [C.roleIds.owner, C.companyId, C.userIds.admin])),
+    ).rejects.toThrow('owner_role_not_assignable');
+    // Transfer ownership cleanly via request + confirm.
+    const [req] = await t.asUser(ctx(C, 'owner'), (q) =>
+      q<{ id: string }>('SELECT app.request_owner_transfer($1, $2)::text AS id', [C.userIds.admin, C.roleIds.office]),
+    );
+    await t.asUser(ctx(C, 'admin'), (q) =>
+      q('SELECT app.confirm_owner_transfer($1)', [req!.id]),
+    );
     await expect(setMemberRole(ctx(C, 'admin'), C.userIds.admin, C.roleIds.office)).rejects.toThrow('last_owner');
     // The demoted first owner is no longer allowed to manage people.
     await expect(setMemberRole(ctx(C, 'owner'), C.userIds.worker, C.roleIds.rep)).rejects.toThrow('forbidden_role');

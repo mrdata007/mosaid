@@ -39,6 +39,7 @@ export const AUDITED_TABLES = [
   'opportunities',
   'companies',
   'memberships',
+  'owner_transfers',
   'enrolled_devices',
   'document_counters',
   'employees',

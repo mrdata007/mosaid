@@ -107,10 +107,12 @@ function usePerson(id: string | null) {
  */
 function useRoleOptions(): Option[] {
   const q = useOp(rolesAssignable, {});
-  return (q.data ?? []).map((r) => ({
-    value: r.id,
-    label: r.draftOnly ? i18n.t('users.shopRole', { ns: 'parametres', name: roleLabel(r.name) }) : roleLabel(r.name),
-  }));
+  return (q.data ?? [])
+    .filter((r) => !r.isOwner)
+    .map((r) => ({
+      value: r.id,
+      label: r.draftOnly ? i18n.t('users.shopRole', { ns: 'parametres', name: roleLabel(r.name) }) : roleLabel(r.name),
+    }));
 }
 
 /** The role is changed only on a person the caller may manage (never an owner, never archived). */
@@ -166,7 +168,7 @@ export const USER_FORM: FormDef<Person, PersonDraft> = {
     if (d.roleId !== rec.roleId) await client.callOp(peopleSetRole, { userId: rec.userId, roleId: d.roleId });
     return rec.userId;
   },
-  saveErrorKeys: { forbidden_role: k('errors.forbidden'), draft_only_role: k('errors.draftOnly'), last_owner: k('errors.lastOwner'), role_inactive: k('errors.roleInactive') },
+  saveErrorKeys: { forbidden_role: k('errors.forbidden'), owner_role_not_assignable: k('errors.owner_role_not_assignable'), draft_only_role: k('errors.draftOnly'), last_owner: k('errors.lastOwner'), role_inactive: k('errors.roleInactive') },
   canEdit: (p) => p === null || (p.manageable && p.active && !p.isOwner),
   status: () => '',
   steps: [],

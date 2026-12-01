@@ -80,12 +80,19 @@ describe('last active owner guard', () => {
     );
   });
 
-  it('with a second active owner, the first may step down; then the second is protected', async () => {
-    await t.asUser(ctx(B, 'owner'), (q) =>
-      q('UPDATE memberships SET role_id = $3 WHERE company_id = $1 AND user_id = $2', [B.companyId, B.userIds.office, B.roleIds.owner]),
-    );
-    await t.asUser(ctx(B, 'owner'), (q) =>
-      q('UPDATE memberships SET role_id = $3 WHERE company_id = $1 AND user_id = $2', [B.companyId, B.userIds.owner, B.roleIds.office]),
+  it('second owner is blocked by trigger; atomic swap transfers last_owner protection', async () => {
+    await expect(
+      t.asUser(ctx(B, 'owner'), (q) =>
+        q('UPDATE memberships SET role_id = $3 WHERE company_id = $1 AND user_id = $2', [B.companyId, B.userIds.office, B.roleIds.owner]),
+      ),
+    ).rejects.toThrow('owner_role_not_assignable');
+    await t.asAdmin((q) =>
+      q(
+        `UPDATE memberships
+            SET role_id = CASE WHEN user_id = $2 THEN $4::uuid ELSE $3::uuid END
+          WHERE company_id = $1 AND user_id IN ($2, $5)`,
+        [B.companyId, B.userIds.office, B.roleIds.office, B.roleIds.owner, B.userIds.owner],
+      ),
     );
     await expect(
       t.asUser({ userId: B.userIds.office, companyId: B.companyId }, (q) =>
@@ -94,11 +101,13 @@ describe('last active owner guard', () => {
     ).rejects.toThrow('last_owner');
   });
 
-  it('an owner whose user is inactive does not count as the other owner', async () => {
+  it('an owner whose user is inactive cannot hold or add an owner seat', async () => {
     const u = await t.asAdmin((q) =>
       q<{ id: string }>(`INSERT INTO users (display_name, active) VALUES ('Dormant', false) RETURNING id::text`),
     );
-    await t.asAdmin((q) => q('INSERT INTO memberships (company_id, user_id, role_id) VALUES ($1, $2, $3)', [A.companyId, u[0]!.id, A.roleIds.owner]));
+    await expect(
+      t.asAdmin((q) => q('INSERT INTO memberships (company_id, user_id, role_id) VALUES ($1, $2, $3)', [A.companyId, u[0]!.id, A.roleIds.owner])),
+    ).rejects.toThrow('owner_role_not_assignable');
     await expect(
       t.asUser(ctx(A, 'owner'), (q) =>
         q('UPDATE memberships SET role_id = $3 WHERE company_id = $1 AND user_id = $2', [A.companyId, A.userIds.owner, A.roleIds.office]),

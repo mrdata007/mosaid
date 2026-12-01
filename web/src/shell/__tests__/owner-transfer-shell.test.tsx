@@ -1,0 +1,95 @@
+// W4-9: Shell notice sentences + /profil nominee confirmation flow (with PIN step-up).
+import { accountGet, ownerTransferConfirm, ownerTransferGet } from '@erp/contract';
+import { QueryClientProvider } from '@tanstack/react-query';
+import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { MemoryRouter } from 'react-router';
+import { afterEach, describe, expect, it } from 'vitest';
+import { createClient } from '../../api/client';
+import { ApiProvider, createQueryClient } from '../../api/query';
+import { fixture, fixtureTransport } from '../../api/transport';
+import { SessionProvider } from '../../auth/session';
+import '../../i18n';
+import { i18n, setLanguage } from '../../i18n';
+import { noticeText } from '../NoticeMenu';
+import { ProfilePage } from '../ProfilePage';
+
+afterEach(async () => {
+  cleanup();
+  await setLanguage('fr');
+});
+
+describe('W4-9 shell notices + /profil owner transfer confirmation', () => {
+  it('renders owner transfer notice texts in FR and AR', async () => {
+    const tFr = i18n.getFixedT('fr', 'shell');
+    expect(noticeText(tFr, { kind: 'owner_transfer_requested', subjectName: 'Samir', lockMinutes: null })).toContain('Samir');
+    expect(noticeText(tFr, { kind: 'owner_transfer_cancelled', subjectName: 'Samir', lockMinutes: null })).toContain('Samir');
+    expect(noticeText(tFr, { kind: 'owner_transferred', subjectName: 'Karim', lockMinutes: null })).toContain('Karim');
+
+    const tAr = i18n.getFixedT('ar', 'shell');
+    expect(noticeText(tAr, { kind: 'owner_transfer_requested', subjectName: 'سمير', lockMinutes: null })).toContain('سمير');
+    expect(noticeText(tAr, { kind: 'owner_transfer_cancelled', subjectName: 'سمير', lockMinutes: null })).toContain('سمير');
+    expect(noticeText(tAr, { kind: 'owner_transferred', subjectName: 'كريم', lockMinutes: null })).toContain('كريم');
+  });
+
+  it('shows pending transfer card for nominee on /profil and confirms with PIN step-up', async () => {
+    let pinAsked = false;
+    const transfer = {
+      id: '00000000-0000-4000-8000-000000000901',
+      fromUserId: '00000000-0000-4000-8000-000000000011',
+      fromName: 'Samir Démo',
+      toUserId: '00000000-0000-4000-8000-000000000012',
+      toName: 'Karim Exemple',
+      demoteRoleId: '00000000-0000-4000-8000-000000000002',
+      demoteRoleName: 'Administration',
+      createdAt: '2026-11-18T10:00:00Z',
+      expiresAt: '2026-12-02T10:00:00Z',
+      canConfirm: true,
+      canCancel: false,
+    };
+    const transport = fixtureTransport(
+      [
+        fixture(accountGet, { email: 'karim@exemple.test', emailVerified: true, emailClaim: null, hasPassword: true }),
+        { op: ownerTransferGet, answer: () => ({ status: 200, body: { data: pinAsked ? null : transfer } }) },
+        {
+          op: ownerTransferConfirm,
+          answer: () => (pinAsked ? { status: 200, body: { data: { ok: true } } } : { status: 401, body: { code: 'pin_required' } }),
+        },
+      ],
+      {
+        'GET /v1/web/session': { status: 200, body: { state: 'signed_in', displayName: 'Karim Exemple' } },
+        'POST /v1/auth/step-up': () => {
+          pinAsked = true;
+          return { status: 200, body: { ok: true } };
+        },
+      },
+    );
+    const qc = createQueryClient();
+    const client = createClient(transport, {
+      requestStepUp: async () => {
+        pinAsked = true;
+        return true;
+      },
+    });
+
+    render(
+      <MemoryRouter>
+        <QueryClientProvider client={qc}>
+          <SessionProvider transport={transport} queryClient={qc}>
+            <ApiProvider client={client}>
+              <ProfilePage />
+            </ApiProvider>
+          </SessionProvider>
+        </QueryClientProvider>
+      </MemoryRouter>,
+    );
+
+    const user = userEvent.setup();
+    expect(await screen.findByText('Transfert de propriété')).toBeInTheDocument();
+    expect(screen.getByText(/Samir Démo vous propose de devenir propriétaire/)).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Accepter la propriété' }));
+    await waitFor(() => expect(screen.getByText('Vous êtes maintenant propriétaire de la société.')).toBeInTheDocument());
+    expect(transport.calls.filter((c) => c.name === 'company.owner_transfer_confirm')).toHaveLength(2);
+  });
+});
