@@ -124,6 +124,16 @@ export function Many2One({
 
   // the list's openness too: a source that asks the server (items.pick) asks nothing while closed (GA-04)
   const { options, loading, hint, openCreate, dialog } = source.useOptions(open ? query : '', pick, open);
+  // G7: "Créer un fournisseur" is the list's last choice, never a button beside the field: as a button it was the
+  // next Tab stop, so the letters meant for the next field were lost and a Space or Enter opened the popup
+  const mayCreate = Boolean(create && openCreate && granted.has(create.permission));
+  const count = options.length + (mayCreate ? 1 : 0);
+  // the create choice is the active one (arrows, or nothing found); never while the typed text is still being asked
+  const onCreate = mayCreate && !loading && active === options.length;
+  const startCreate = () => {
+    openCreate?.(query.trim());
+    setOpen(false);
+  };
   // Enter while the server is still answering the typed text: decided once the answer is in (the first choice, or
   // the typed code for onEnterText, e.g. a scanned barcode), never on the previous text's choices
   const [enterFor, setEnterFor] = useState<string | null>(null);
@@ -145,10 +155,10 @@ export function Many2One({
     if (e.key === 'ArrowDown') {
       e.preventDefault();
       if (!open) setOpen(true);
-      else setActive((active + 1) % Math.max(1, options.length));
+      else setActive((active + 1) % Math.max(1, count));
     } else if (e.key === 'ArrowUp' && open) {
       e.preventDefault();
-      setActive((active - 1 + options.length) % Math.max(1, options.length));
+      setActive((active - 1 + count) % Math.max(1, count));
     } else if (e.key === 'Enter' && open && loading && query.trim() !== '') {
       e.preventDefault();
       setEnterFor(query);
@@ -156,6 +166,9 @@ export function Many2One({
       e.preventDefault();
       setOpen(false);
       onEnterText(query.trim());
+    } else if (e.key === 'Enter' && open && onCreate) {
+      e.preventDefault();
+      startCreate();
     } else if (e.key === 'Enter' && open) {
       e.preventDefault();
       const o = options[active];
@@ -180,7 +193,7 @@ export function Many2One({
         aria-autocomplete="list"
         aria-invalid={invalid || undefined}
         aria-required={required || undefined}
-        aria-activedescendant={open && options[active] ? `${listId}-${active}` : undefined}
+        aria-activedescendant={open && (options[active] || onCreate) ? `${listId}-${active}` : undefined}
         autoComplete="off"
         placeholder={placeholder}
         value={text ?? value?.label ?? ''}
@@ -201,10 +214,6 @@ export function Many2One({
       />
       {/* V-04: a small teal triangle at the end of the underline (drawn with borders, as the reference) */}
       <span className="o-m2o__caret" aria-hidden="true" />
-      {create && openCreate && granted.has(create.permission) && (
-        <button type="button" className="o-btn o-btn--secondary" onMouseDown={(e) => e.preventDefault()}
-          onClick={() => { openCreate(query.trim()); setOpen(false); }}>{translate(create.label)}</button>
-      )}
       {create && granted.has(create.permission) && dialog}
       {open && (
         <ul ref={list} id={listId} role="listbox" className="o-m2o__list" popover={floating ? 'manual' : undefined}>
@@ -227,6 +236,19 @@ export function Many2One({
           {!loading && options.length === 0 && <li className="o-m2o__empty">{hint ?? (create && !granted.has(create.permission) ? translate(create.help) : t('form.noResult'))}</li>}
           {/* a cell that takes a scanned code (onEnterText): one line says a barcode goes there, then Enter */}
           {onEnterText && <li className="o-m2o__empty o-m2o__hint">{t('form.scanHint')}</li>}
+          {mayCreate && create && (
+            // oxlint-disable-next-line jsx-a11y/click-events-have-key-events -- keyboard is on the input (combobox)
+            <li
+              id={`${listId}-${options.length}`}
+              role="option"
+              aria-selected={onCreate}
+              className="o-m2o__option o-m2o__create"
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={startCreate}
+            >
+              {translate(create.label)}
+            </li>
+          )}
         </ul>
       )}
     </div>
