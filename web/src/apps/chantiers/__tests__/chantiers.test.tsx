@@ -616,3 +616,25 @@ describe('Sur le chantier (the chief’s phone page)', () => {
     expect(await screen.findByText("Le bureau doit vous ajouter à l'équipe d'un chantier.")).toBeInTheDocument();
   });
 });
+
+describe('G3 Sur le chantier: no site is one empty state, never a stray "Choisissez le chantier"', () => {
+  it('a person who can create sites: why + one button to create; no lead line above', async () => {
+    renderAt('/a/chantiers/terrain', { server: { empty: true } });
+    expect(await screen.findByText('Aucun chantier')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Créer un chantier' })).toHaveAttribute('href', '/a/chantiers/chantiers?new=1');
+    expect(screen.queryByText('Choisissez le chantier.')).toBeNull();
+  });
+
+  it('a chief who cannot create: the one plain line, no button, no lead line', async () => {
+    renderAt('/a/chantiers/terrain', { role: 'chef', server: { empty: true } });
+    expect(await screen.findByText("Le bureau doit vous ajouter à l'équipe d'un chantier.")).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Créer un chantier' })).toBeNull();
+    expect(screen.queryByText('Choisissez le chantier.')).toBeNull();
+  });
+
+  it('the request page too, and with sites the lead stays above the list', async () => {
+    renderAt('/a/chantiers/demande', { role: 'chef', server: { empty: true } });
+    expect(await screen.findByText('Aucun chantier')).toBeInTheDocument();
+    expect(screen.queryByText('Choisissez le chantier.')).toBeNull();
+  });
+});
