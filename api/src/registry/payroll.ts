@@ -92,9 +92,10 @@ const camel = (k: string) => k.replace(/_([a-z])/g, (_, c: string) => c.toUpperC
 const lineToDb = (l: { amountCentimes: number } & Json) => snakeKeys(l);
 
 function typedToDb(t: Typed): Json {
-  const out = snakeKeys({ ...t, overtimeMinutes: undefined, variables: undefined, refunds: undefined, advances: undefined });
+  const out = snakeKeys({ ...t, overtimeMinutes: undefined, variables: undefined, refunds: undefined, deductions: undefined,
+    advances: undefined });
   if (t.overtimeMinutes) out.overtime_minutes = snakeKeys(t.overtimeMinutes);
-  for (const k of ['variables', 'refunds', 'advances'] as const) if (t[k]) out[k] = t[k]!.map((l) => lineToDb(l));
+  for (const k of ['variables', 'refunds', 'deductions', 'advances'] as const) if (t[k]) out[k] = t[k]!.map((l) => lineToDb(l));
   return out;
 }
 
@@ -105,7 +106,7 @@ function camelKeys(o: Json): Json {
 function typedFromDb(o: unknown): Typed {
   const t = camelKeys((o ?? {}) as Json);
   if (t.overtimeMinutes) t.overtimeMinutes = camelKeys(t.overtimeMinutes as Json);
-  for (const k of ['variables', 'refunds', 'advances']) if (Array.isArray(t[k])) t[k] = (t[k] as Json[]).map(camelKeys);
+  for (const k of ['variables', 'refunds', 'deductions', 'advances']) if (Array.isArray(t[k])) t[k] = (t[k] as Json[]).map(camelKeys);
   return t as Typed;
 }
 
@@ -190,7 +191,7 @@ export const PAYROLL_ENTRIES = [
     guard: view,
     sql: `SELECT id::text, valid_from::text, monthly_hours::text, hours_per_day::text, absence_divisor_days, ir_rounding,
                  amo_solidarity_only, cimr_employee_bp, cimr_employer_bp, work_accident_bp, salary_bank_account_id::text,
-                 cnss_hours_rounding, updated_at
+                 cnss_hours_rounding, updated_at, cimr_product
             FROM app.payroll_settings_list()`,
     params: () => [],
     map: (rs) => rs.map((r) => ({
@@ -199,26 +200,28 @@ export const PAYROLL_ENTRIES = [
       amoSolidarityOnly: bool(r.amo_solidarity_only), cimrEmployeeBp: intOrNull(r.cimr_employee_bp),
       cimrEmployerBp: intOrNull(r.cimr_employer_bp), workAccidentBp: intOrNull(r.work_accident_bp),
       salaryBankAccountId: strOrNull(r.salary_bank_account_id), cnssHoursRounding: strOrNull(r.cnss_hours_rounding) as never,
-      updatedAt: iso(r.updated_at),
+      updatedAt: iso(r.updated_at), cimrProduct: strOrNull(r.cimr_product) as never,
     })),
   }),
   registerOp(payrollSettingsSet, {
     guard: prepare,
-    sql: 'SELECT app.payroll_settings_set_once($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)::text AS id',
+    sql: 'SELECT app.payroll_settings_set_once($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)::text AS id',
     params: (i) => [i.clientEventId, i.validFrom, i.monthlyHours, i.hoursPerDay, i.absenceDivisorDays, i.irRounding,
-      i.amoSolidarityOnly, i.cimrEmployeeBp, i.cimrEmployerBp, i.workAccidentBp, i.salaryBankAccountId, i.cnssHoursRounding ?? null],
+      i.amoSolidarityOnly, i.cimrEmployeeBp, i.cimrEmployerBp, i.workAccidentBp, i.salaryBankAccountId, i.cnssHoursRounding ?? null,
+      i.cimrProduct ?? null],
     map: idOf,
   }),
   registerOp(payrollRubricsList, {
     guard: view,
     sql: `SELECT id::text, code, label_fr, label_ar, kind, in_cnss_base, in_ir_base, in_seniority_base, in_overtime_base, ledger_key,
-                 system, active
+                 system, active, behaviour, exempt_code
             FROM app.pay_rubrics_list()`,
     params: () => [],
     map: (rs) => rs.map((r) => ({
       id: str(r.id), code: str(r.code), labelFr: str(r.label_fr), labelAr: str(r.label_ar), kind: str(r.kind) as never,
       inCnssBase: bool(r.in_cnss_base), inIrBase: bool(r.in_ir_base), inSeniorityBase: bool(r.in_seniority_base),
       inOvertimeBase: bool(r.in_overtime_base), ledgerKey: strOrNull(r.ledger_key), system: bool(r.system), active: bool(r.active),
+      behaviour: strOrNull(r.behaviour) as never, exemptCode: strOrNull(r.exempt_code),
     })),
   }),
   registerOp(payrollEmployeeProfile, {

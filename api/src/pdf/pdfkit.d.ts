@@ -11,6 +11,7 @@ declare module 'pdfkit' {
     baseline?: number | 'top' | 'alphabetic' | 'middle' | 'bottom';
   }
   interface DocumentOptions {
+    autoFirstPage?: boolean;
     size?: string | [number, number];
     margin?: number;
     compress?: boolean;
@@ -40,12 +41,16 @@ declare module 'pdfkit' {
     moveDown(lines?: number): this;
     /** Height in points of the text wrapped at options.width (pdfkit.org/docs/text, "heightOfString"). */
     heightOfString(text: string, options?: TextOptions): number;
-    addPage(): this;
+    addPage(options?: DocumentOptions): this;
     /** With bufferPages: the pages kept, then go back to one of them (pdfkit.org/docs, "Switching to previous pages"). */
     bufferedPageRange(): { start: number; count: number };
     switchToPage(n: number): this;
     save(): this;
     restore(): this;
+    transform(a: number, b: number, c: number, d: number, e: number, f: number): this;
+    rect(x: number, y: number, width: number, height: number): this;
+    clip(rule?: 'even-odd' | 'non-zero'): this;
+    lineWidth(width: number): this;
     rotate(angle: number, options?: { origin?: [number, number] }): this;
     moveTo(x: number, y: number): this;
     lineTo(x: number, y: number): this;
