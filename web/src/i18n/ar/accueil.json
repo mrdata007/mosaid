@@ -43,7 +43,7 @@
   "tile": {
     "owed": "مستحقاتك لدى الزبناء",
     "owe": "مستحقات المورّدين",
-    "cash": "رصيد الصناديق",
+    "cash": "الخزينة",
     "check": "للمراجعة",
     "activities": "أنشطتي",
     "attendance": "الحضور للمصادقة",
@@ -73,7 +73,7 @@
     "late_one": "{{count}} متأخرة",
     "late_other": "{{count}} متأخرة",
     "cashRegisters": "الصندوق",
-    "bank": "البنك بتاريخ {{date}}",
+    "bank": "البنك (كشف الحساب بتاريخ {{date}})",
     "checks_one": "{{count}} طلب",
     "checks_other": "{{count}} طلبات",
     "orders_one": "أمر بالشراء قيد الاستلام",

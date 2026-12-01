@@ -311,7 +311,7 @@
   display: none;
 }
 
-@media (max-width: 767px) {
+@media (width < 48em) {
   .o-verif__content { padding: 8px; }
   .o-verif__content:has(.o-verif__bulk) { padding-block-end: 136px; }
   /* the search and the Filtres button share the row; in the sheet, one filter per row */
@@ -350,4 +350,42 @@
   }
   .o-verif__bulk button { min-block-size: 44px; white-space: normal; }
   .o-verif__tender { grid-template-columns: 1fr; }
+}
+
+/* FW2 (MOS-UX-012): the bill's document beside its figures (a third column; under them on a phone) */
+.o-verif__doc {
+  display: flex;
+  flex: 1 1 240px;
+  flex-direction: column;
+  gap: var(--o-label-gap);
+  align-items: flex-start;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  margin: 0;
+  color: var(--o-color-muted);
+}
+
+.o-verif__doc .o-verif__noimg {
+  inline-size: 100%;
+  max-inline-size: var(--o-verif-photo);
+}
+
+.o-verif__doc-img {
+  display: block;
+  inline-size: 100%;
+  max-inline-size: 420px;
+  max-block-size: 520px;
+  border: var(--o-hairline) solid var(--o-color-border);
+  border-radius: var(--o-sheet-radius);
+  object-fit: contain;
+}
+
+.o-verif__bill:has(> .o-verif__doc) {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(200px, 1fr);
+}
+
+@media (width < 48em) {
+  .o-verif__bill:has(> .o-verif__doc) {
+    grid-template-columns: 1fr;
+  }
 }

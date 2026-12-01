@@ -1441,6 +1441,9 @@
     "loading": "Recherche des mentions manquantes…",
     "none": "Plus rien ne manque : cliquez à nouveau sur « Confirmer ».",
     "failed": "La liste des mentions manquantes n'a pas pu être lue : vérifiez la fiche du client (raison sociale, ICE, adresse) et Paramètres › Société.",
+    "openCustomer": "Compléter la fiche du client",
+    "openCustomerAddress": "Compléter l'adresse du client",
+    "openCompany": "Compléter la fiche société",
     "fields": {
       "legal_name": "raison sociale",
       "legal_form": "forme juridique",
@@ -1453,6 +1456,47 @@
       "professional_tax": "taxe professionnelle",
       "cnss_number": "CNSS",
       "due_date": "date d'échéance"
+    }
+  },
+  "deliverPost": {
+    "refusedTitle": "Articles pas encore livrés",
+    "refusedBody": "Rien n'a été confirmé : ces articles en stock ne viennent ni d'une commande ni d'un bon de livraison. Créez leur livraison avec cette confirmation : le stock sort de l'entrepôt choisi.",
+    "line": "{{item}} : {{qty}} {{unit}}",
+    "follow": "Créer la livraison et confirmer",
+    "title": "Créer la livraison et confirmer",
+    "body": "Un bon de livraison de ces articles est créé et validé en même temps que la facture : le stock sort de l'entrepôt choisi. Si quelque chose bloque, rien n'est enregistré.",
+    "from": "Livrer depuis",
+    "pick": "Choisir un entrepôt",
+    "confirm": "Livrer et confirmer",
+    "cancel": "Annuler",
+    "working": "Livraison et confirmation en cours…",
+    "done": "Facture confirmée et livraison enregistrée.",
+    "refusal": {
+      "insufficient_stock": "Stock insuffisant dans cet entrepôt : rien n'a été enregistré. Choisissez un autre entrepôt.",
+      "already_decided": "Cette facture n'est plus un brouillon (déjà confirmée ou annulée) : fermez pour voir son état.",
+      "other": "La facture n'a pas été confirmée. Fermez et cliquez à nouveau sur « Confirmer » pour voir la raison."
+    }
+  },
+  "quickClient": {
+    "create": "Créer un client",
+    "createNamed": "Créer « {{name}} »",
+    "ask": "Demandez au responsable d'ajouter ce client.",
+    "title": "Nouveau client",
+    "intro": "Le client est créé puis choisi dans ce document. Ses informations légales partent au Contrôleur, comme depuis la fiche client.",
+    "save": "Créer et choisir",
+    "cancel": "Annuler",
+    "saving": "Création du client…",
+    "nameRequired": "Le nom est obligatoire.",
+    "termsInvalid": "Un nombre de jours (ex. 30).",
+    "needed": {
+      "address": "Nécessaire pour confirmer une facture.",
+      "ice": "Nécessaire pour confirmer une facture à une société."
+    },
+    "refusal": {
+      "duplicate_partner": "Ce client existe déjà (même ICE ou même nom) : cherchez-le dans la liste.",
+      "forbidden_role": "Votre rôle ne permet pas de créer un client.",
+      "network": "Pas de réponse du serveur : cherchez d'abord le client dans la liste (il a peut-être été créé), puis réessayez.",
+      "other": "Le client n'a pas été créé. Vérifiez les champs puis réessayez."
     }
   },
   "ubl": {

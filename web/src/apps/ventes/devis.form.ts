@@ -26,6 +26,7 @@ import { moneyInput, parseMoney, parseQty, qtyInput } from '../../views/form/par
 import { titleNumber } from './display-number';
 import type { FormAction, FormDef, Many2OneSource, Option, SmartButton } from '../../views/form/types';
 import { NEEDS, ORDER_PATH, recordPath } from './links';
+import { withCustomerCreate } from './customer-quick-create';
 import { LinePricing } from './wholesale/LinePricing';
 import { overLimit, overLimitText, packagingCellOf, scanInto, useUnderMark, lineUnitsFor } from './wholesale/lines';
 import { applyProposal, fetchQuotePrices, lineMoney, liveLineAmounts, liveQuoteTotals, parsePercentBp, percentInput, pricingKey, type PricedLine } from './wholesale/pricing';
@@ -143,6 +144,9 @@ export const customers: Many2OneSource = {
     return { options: (q.data?.rows ?? []).map((c) => ({ value: c.id, label: c.name })), loading: q.isPending };
   },
 };
+
+/** FW2 (MOS-UX-005): the quote's customer field, with "Créer « Nom »" for who may create a customer (partners.edit). */
+const quoteCustomers: Many2OneSource = withCustomerCreate(customers);
 
 /** GA-04: the catalogue's active items, asked from the server as typed (items.pick: code or name, accents ignored). */
 const items: Many2OneSource = itemPickSource();
@@ -439,7 +443,8 @@ export const DEVIS_FORM: FormDef<Quote, QuoteDraft, LineDraft> = {
       set: (d, v) => ({ ...d, customer: (v as Option | null) ?? null }),
       // the database keeps the customer of a saved quote (quotes.update has no customer)
       readOnly: (r) => r !== null,
-      source: customers,
+      // FW2 (MOS-UX-005): a new name offers "Créer « Nom »" (the short client card), then the new customer is picked here
+      source: quoteCustomers,
       useHint: (d) => useCustomerBlock(d.customer),
     },
     // C1b: the project of a quote made from a won tender (read-only; shown on the new quote only, quotes.get gives no name)

@@ -8,7 +8,7 @@
 // Marchés (W10b): the bid, the caution and the qualification certificate (tender.tsx), the revision asked vs now.
 // MP1b: those three send expectedRev = the check's subjectRev; a 409 stale locks the buttons (reload).
 // Self-approval is the server's: 403 forbidden_role said in plain French; the owner's own approval is flagged.
-import { checksDecide, checksDecideCompanyLegal, customersGet, invoicesGet, suppliersGet, workersIdentityCheck, type OpOutput } from '@erp/contract';
+import { billsGet, checksDecide, checksDecideCompanyLegal, customersGet, invoicesGet, suppliersGet, workersIdentityCheck, type OpOutput } from '@erp/contract';
 import { useQueryClient } from '@tanstack/react-query';
 import { useId, useRef, useState, type ReactNode } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
@@ -16,9 +16,11 @@ import { Link } from 'react-router';
 import { useApiClient, useOp } from '../../api/query';
 import { Money } from '../../i18n/Money';
 import { Shape } from '../../mosaid/Shape';
+import { usePermissions } from '../../shell/context';
 import { Dialog } from '../../views/dialog/Dialog';
 import { formatDateValue, formatQty } from '../../views/list/widgets';
 import { Empty, ErrorState, Loading, useToast } from '../../views/states/states';
+import { billLabel, useBillDuplicates } from '../comptabilite/bill-duplicate';
 import { useOpenable } from '../links';
 import { photoUrl } from '../ventes/produits.values';
 import { StatusBadge } from './StatusBadge';
@@ -144,7 +146,21 @@ function Compared({ label, now, asked, render }: { label: string; now: string | 
 const money = (v: string | number) => <Money centimes={Number(v)} />;
 const date = (v: string | number) => <span dir="ltr">{formatDateValue(String(v))}</span>;
 
-function BillLines({ lines, caption }: { lines: AskedBill['lines'] | Bill['lines']; caption: string }) {
+type ShownLine = AskedBill['lines'][number] & { htCentimes?: number | null };
+
+/**
+ * FW2 (MOS-UX-012): the line's HT total as the document has it. A sales invoice line sends it; a supplier bill line
+ * sends its TTC total and its VAT (as typed from the bill), so HT = TTC - VAT there. Shown only, never sent.
+ */
+export const lineHt = (l: ShownLine): number | null =>
+  l.htCentimes !== undefined && l.htCentimes !== null ? l.htCentimes : l.lineTotalCentimes !== null && l.vatCentimes !== null ? l.lineTotalCentimes - l.vatCentimes : null;
+
+/**
+ * The lines of a bill or an invoice. FW2 (MOS-UX-012): every money column says HT or TTC. `priceBasis` = what the
+ * unit price is: a supplier bill's is its TTC line total divided by the quantity (checks.get / 0935), a sales
+ * invoice's is HT, or TTC when the invoice is priced TTC (pricesIncludeVat).
+ */
+function BillLines({ lines, caption, priceBasis }: { lines: readonly ShownLine[]; caption: string; priceBasis: 'ht' | 'ttc' }) {
   const { t } = useTranslation('verification');
   return (
     <table className="o-list o-verif__lines">
@@ -156,13 +172,16 @@ function BillLines({ lines, caption }: { lines: AskedBill['lines'] | Bill['lines
             {t('bill.qty')}
           </th>
           <th className="o-list__head" data-num="">
-            {t('bill.unitPrice')}
+            {t(priceBasis === 'ttc' ? 'bill.unitPriceTtc' : 'bill.unitPriceHt')}
           </th>
           <th className="o-list__head" data-num="">
             {t('bill.vatRate')}
           </th>
           <th className="o-list__head" data-num="">
-            {t('bill.lineTotal')}
+            {t('bill.lineHt')}
+          </th>
+          <th className="o-list__head" data-num="">
+            {t('bill.lineTtc')}
           </th>
         </tr>
       </thead>
@@ -180,6 +199,9 @@ function BillLines({ lines, caption }: { lines: AskedBill['lines'] | Bill['lines
               {l.vatRateBp === null ? '' : `${formatQty(l.vatRateBp / 100).replace(/,00$/, '')} %`}
             </td>
             <td className="o-list__cell" data-num="">
+              {lineHt(l) === null ? '' : <Money centimes={lineHt(l)!} />}
+            </td>
+            <td className="o-list__cell" data-num="">
               {l.lineTotalCentimes === null ? '' : <Money centimes={l.lineTotalCentimes} />}
             </td>
           </tr>
@@ -193,13 +215,70 @@ const lineKey = (l: AskedBill['lines'][number]) => [l.description, l.qty, l.unit
 /** The lines asked are the lines now (same order, same figures). */
 export const sameLines = (asked: AskedBill['lines'], now: Bill['lines']) => asked.length === now.length && asked.every((l, i) => lineKey(l) === lineKey(now[i]!));
 
-function BillBody({ bill, asked }: { bill: Bill; asked: AskedBill | null }) {
+/**
+ * FW2 (MOS-UX-012): the bill's document next to its figures. The file is served by GET /v1/files/<id> to who may read
+ * the bill (purchases.view: files_select); a Checker without that right is told so in words (no empty frame). An image
+ * is drawn; a PDF (no image) keeps its "Ouvrir la pièce" link, opened in a new tab.
+ */
+function BillDocument({ billId, fileAttached }: { billId: string; fileAttached: boolean }) {
+  const { t } = useTranslation('verification');
+  const canRead = usePermissions().has('purchases.view');
+  const q = useOp(billsGet, { billId }, { enabled: canRead && fileAttached });
+  const [notImage, setNotImage] = useState(false);
+  if (!fileAttached) return null;
+  let inner: ReactNode;
+  if (!canRead) inner = <div className="o-verif__noimg">{t('bill.fileNoRight')}</div>;
+  else if (q.isPending) inner = <div className="o-verif__noimg" role="status">{t('bill.fileLoading')}</div>;
+  else if (q.isError) inner = <div className="o-verif__noimg" role="alert">{t('bill.fileFailed')}</div>;
+  else {
+    const url = photoUrl(q.data?.photoPath);
+    inner = url ? (
+      <>
+        {!notImage && <img src={url} alt={t('bill.document')} className="o-verif__doc-img" data-testid="bill-document" onError={() => setNotImage(true)} />}
+        <a className="o-btn o-btn--secondary" href={url} target="_blank" rel="noopener noreferrer">
+          {t('bill.openFile')}
+        </a>
+      </>
+    ) : (
+      <div className="o-verif__noimg">{t('bill.fileMissing')}</div>
+    );
+  }
+  return (
+    <figure className="o-verif__doc" data-testid="bill-document-panel">
+      <figcaption>{t('bill.document')}</figcaption>
+      {inner}
+    </figure>
+  );
+}
+
+/**
+ * FW2 (MOS-UX-012 / MOS-UX-016): a bill whose number is already posted for its supplier can never be confirmed, so an
+ * approval would be wasted: the card says so, with the bill that carries the number (read with purchases.view only).
+ */
+function BillDuplicateWarning({ billId }: { billId: string }) {
+  const { t } = useTranslation('verification');
+  const canRead = usePermissions().has('purchases.view');
+  const q = useOp(billsGet, { billId }, { enabled: canRead });
+  const b = q.data;
+  const found = useBillDuplicates({ id: b?.id ?? null, supplierId: b ? b.supplierId : null, supplierRef: b?.supplierRef ?? '', kind: b?.kind ?? 'invoice' });
+  const first = found?.posted[0];
+  if (!b || (!first && b.checkReason !== 'duplicate_document')) return null;
+  return (
+    <p className="o-form-banner o-verif__banner" role="alert" data-tone="danger" data-testid="verif-duplicate">
+      <Shape s="danger" />
+      {first ? t('bill.duplicateOf', { bill: billLabel(first) }) : t('bill.duplicate')}
+    </p>
+  );
+}
+
+function BillBody({ bill, asked, billId }: { bill: Bill; asked: AskedBill | null; billId: string }) {
   const { t } = useTranslation('verification');
   const a = asked ?? undefined;
   const reason = (value: string | number) => t(value === 'discount' ? 'bill.discountReason' : 'bill.returnReason');
   return (
     <>
-      <div className="o-sheet__groups">
+      <BillDuplicateWarning billId={billId} />
+      <div className="o-sheet__groups o-verif__bill">
         <div className="o-sheet__group">
           <Compared label={t('bill.supplier')} now={bill.supplierName} asked={a?.supplierName} />
           <Compared label={t('bill.ref')} now={bill.supplierRef} asked={a?.supplierRef} />
@@ -219,9 +298,10 @@ function BillBody({ bill, asked }: { bill: Bill; asked: AskedBill | null }) {
             </span>
           </Field>
         </div>
+        <BillDocument billId={billId} fileAttached={bill.fileAttached} />
       </div>
-      <BillLines lines={bill.lines} caption={t('bill.lines')} />
-      {asked && !sameLines(asked.lines, bill.lines) && <BillLines lines={asked.lines} caption={t('bill.askedLines')} />}
+      <BillLines lines={bill.lines} caption={t('bill.lines')} priceBasis="ttc" />
+      {asked && !sameLines(asked.lines, bill.lines) && <BillLines lines={asked.lines} caption={t('bill.askedLines')} priceBasis="ttc" />}
     </>
   );
 }
@@ -370,7 +450,8 @@ function InvoiceBody({ id }: { id: string }) {
           </div>
           <BillLines
             caption={t('bill.lines')}
-            lines={inv.lines.map((l) => ({ description: l.description, qty: l.qty, unitPriceCentimes: l.unitPriceCentimes, vatCentimes: l.vatCentimes, vatRateBp: l.vatRateBp, lineTotalCentimes: l.ttcCentimes }))}
+            priceBasis={inv.pricesIncludeVat ? 'ttc' : 'ht'}
+            lines={inv.lines.map((l) => ({ description: l.description, qty: l.qty, unitPriceCentimes: l.unitPriceCentimes, vatCentimes: l.vatCentimes, vatRateBp: l.vatRateBp, lineTotalCentimes: l.ttcCentimes, htCentimes: l.htCentimes }))}
           />
           {inv.lines.some((line) => line.vatExemptionArticle || line.vatOutOfScope) && (
             <ul aria-label={t('invoice.exemptionTitle')}>
@@ -494,7 +575,7 @@ export function CheckReview({ checkId, asked }: { checkId: string; asked: Waitin
     );
   else if (s === 'company_legal')
     body = c.companyLegal ? <CompanyLegalBody legal={c.companyLegal} /> : <Banner tone="warning">{t('review.notReadable')}</Banner>;
-  else if (s === 'supplier_invoice') body = c.bill ? <BillBody bill={c.bill} asked={waiting ? (asked?.bill ?? null) : null} /> : <Empty title={t('review.notFound')} />;
+  else if (s === 'supplier_invoice') body = c.bill ? <BillBody bill={c.bill} asked={waiting ? (asked?.bill ?? null) : null} billId={c.subjectId} /> : <Empty title={t('review.notFound')} />;
   else if (s === 'worker_identity') body = <Loaded q={iq}>{(d) => <WorkerBody identity={d} />}</Loaded>;
   else if (mp.active) body = mp.body;
   else if (s === 'customer') body = <CustomerBody id={c.subjectId} />;

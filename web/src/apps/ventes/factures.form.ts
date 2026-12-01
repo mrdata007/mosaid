@@ -32,6 +32,7 @@ import type { LabelKey } from '../registry';
 import { useCustomerBlock, useItemName, useSalesVatLineOptions, useSalesVatOptions, useUnitOptions } from './devis.form';
 import { salesVatNotice, withVatNotice } from './vat2026';
 import { MissingMentionsDetail } from './mentions';
+import { DeliverAndPostDialog, UndeliveredDetail } from './factures.deliver';
 import { MissingChecksDetail } from './checks';
 import { CreditNoteDialog } from './factures.avoir';
 import { ublAction } from './factures.ubl';
@@ -220,6 +221,9 @@ const exemptionAction: FormAction<Invoice> = {
   needs: MANAGE,
 };
 
+/** FW2 (MOS-UX-006): "Créer la livraison et confirmer", the follow-up of a delivery_required refusal (its own dialog: the store, then the PIN). */
+const deliverAndPostAction: FormAction<Invoice> = { id: 'deliverPost', labelKey: 'ventes:deliverPost.follow', needs: ['sales.post'], dialog: DeliverAndPostDialog };
+
 /** Demander la vérification: the first invoice of a customer waits for the Checker (text.check). */
 export const requestCheckAction: FormAction<Invoice> = a('requestCheck', {
   needs: MANAGE,
@@ -246,6 +250,8 @@ export const postAction: FormAction<Invoice> = a('post', {
       bodyKey: 'ventes:factureExemption.body',
       follow: exemptionAction,
     },
+    // FW2 (MOS-UX-006): which lines are not delivered, and the way forward (deliver them with this confirmation)
+    delivery_required: { titleKey: 'ventes:deliverPost.refusedTitle', bodyKey: 'ventes:deliverPost.refusedBody', detail: UndeliveredDetail, follow: deliverAndPostAction },
   },
   errorKeys: {
     vat_rate_retired: k('errors.vat_rate_retired'),
