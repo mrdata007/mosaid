@@ -1,6 +1,6 @@
-// 0945: every ledger read an AI channel can reach applies the payroll rule (app._ledger_ai_hidden_entries), or is
-// listed below with the reason it shows no pay figure. The scan reads the installed functions (pg_proc, so the
-// migration order of db/src/migrate.ts counts) and walks, from each root op's SQL, every function it calls, down to the
+// 0971: every ledger read an AI channel can reach applies the payroll rule (app._ledger_ai_hidden_entries), or is
+// listed below with the reason it shows no pay figure. The scan reads the installed functions (pg_proc, after the real
+// migrations) and walks, from each root op's SQL, every function it calls, down to the
 // ones that read ledger_lines / ledger_entries / ledger_unbalanced. Roots: the model-facing ops (MCP, voice and text
 // chat tools), the finance agent's functions, AND every ledger read op (a ledger op added to a model tool later is
 // already covered).

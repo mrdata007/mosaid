@@ -3,8 +3,6 @@
 -- C6 (0959-0961) posts ONE aggregated OD per pay run (source pay_run). In a one-employee company that entry is the
 -- person's pay, and the ledger reads (lists, balances, checks) showed it to any caller holding ledger.view. The payroll
 -- wall (app._payroll_ai_channel, 0950: app.ai_channel = '1' or a connector device) now covers the ledger too.
--- ORDER: this file needs 0950 and restates two functions of 0961, so db/src/migrate.ts runs it right after 0961 on a
--- fresh install (the 0331 pattern); a database that already has 0961 simply applies it next.
 --
 -- ONE rule, one function: app._ledger_ai_hidden_entries(company) -> the ids of the entries an AI caller never sees
 -- ('{}' for a person: humans see everything as before, at the cost of one call that answers at once). Hidden, whole:

@@ -1,4 +1,4 @@
-// 0945: an AI channel (app.ai_channel = '1') or a connector never sees a payroll ledger entry: not in the lists, not in
+// 0971: an AI channel (app.ai_channel = '1') or a connector never sees a payroll ledger entry: not in the lists, not in
 // one entry, not in any balance or total, not in the checks (the payroll_net_due row), not by a direct table read.
 // A person sees everything as before. Invented people only: the golden payslip G1 (C6 helpers), March 2026.
 // The strongest form: what the AI reads AFTER the pay run is posted equals what a person read BEFORE it.

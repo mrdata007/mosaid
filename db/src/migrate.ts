@@ -88,18 +88,6 @@ export async function migrate(db: Db, dir: string): Promise<string[]> {
     }
   }
 
-  // 0945 (the AI wall on payroll ledger entries) uses the payroll wall of 0950 and restates app.ledger_checks and
-  // app._ledger_checks_payroll from 0961: on a fresh install it runs right after 0961 (0961 would otherwise replace them).
-  const aiLedgerWall = files.findIndex(f => f.version === '0945' && f.name === 'ledger_ai_payroll_wall');
-  if (aiLedgerWall !== -1) {
-    const payrollChecks = files.findIndex(f => f.version === '0961' && f.name === 'payroll_post_reads_checks');
-    if (payrollChecks === -1 && !applied.has('0961')) throw new Error('0945 requires 0961_payroll_post_reads_checks');
-    if (payrollChecks > aiLedgerWall) {
-      const [file] = files.splice(aiLedgerWall, 1);
-      files.splice(payrollChecks, 0, file!);
-    }
-  }
-
   // Each published preview may advance only to the reviewed file for that version.
   // Validate the entire set before any SQL runs. Unknown changes remain fatal.
   const previews: Record<string, { name: string; current: string; previous: string[] }> = {
