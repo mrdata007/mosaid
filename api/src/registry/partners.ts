@@ -180,8 +180,7 @@ export const PARTNERS_ENTRIES = [
                    'lines', coalesce((SELECT json_agg(json_build_object(
                                         'description', l ->> 'description', 'qty', l ->> 'qty',
                                         'unitPriceCentimes', (l ->> 'unit_price_centimes')::bigint, 'vatCentimes', (l ->> 'vat_centimes')::bigint,
-                                        'vatRateBp', (l ->> 'vat_rate_bp')::int, 'lineTotalCentimes', (l ->> 'line_total_centimes')::bigint,
-                                        'htCentimes', (l ->> 'line_total_centimes')::bigint - (l ->> 'vat_centimes')::bigint)
+                                        'vatRateBp', (l ->> 'vat_rate_bp')::int, 'lineTotalCentimes', (l ->> 'line_total_centimes')::bigint)
                                       ORDER BY n)
                                         FROM jsonb_array_elements(c.snapshot -> 'lines') WITH ORDINALITY AS e (l, n)), '[]'::json))::jsonb
                    || CASE WHEN c.snapshot ->> 'kind' = 'credit_note' AND c.snapshot ->> 'credit_note_reason' IS NOT NULL
