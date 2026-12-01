@@ -22,6 +22,9 @@ const BADGE_FONT = 12 / 14;
 /** The sort arrow beside the header of the sorted column. */
 const SORT_ARROW = 20;
 
+/** Where a line may break: a plain space, a tab, a new line (not the no-break spaces inside an amount). */
+const BREAK = /[ \t\r\n]+/;
+
 /** 0 = never hidden ... 5 = hidden first. */
 export type Priority = 0 | 1 | 2 | 3 | 4 | 5;
 
@@ -112,12 +115,13 @@ export function columnNeeds<Row>(
   const scale = fontPx / 14;
   const strong = c.strong === true || c.emphasis === true;
   const widest = (texts: readonly string[], px: number, bold: boolean) => texts.reduce((w, t) => Math.max(w, t ? m(t, px, bold) : 0), 0);
-  // a line breaks at a space (a code such as BCF-2026-0044 is kept on one line)
-  const words = (texts: readonly string[]) => texts.flatMap((t) => t.split(/\s+/).filter(Boolean));
+  // a line breaks at a plain space only: a code (BCF-2026-0044) and an amount written with no-break spaces
+  // (6 000,00 DH) stay on one line
+  const words = (texts: readonly string[]) => texts.flatMap((t) => t.split(BREAK).filter(Boolean));
   // the narrowest width that holds a text on two lines: the best place to cut it in two (greedy wrapping then
   // never needs a third line); a single word is its own width
   const twoLines = (t: string, px: number, bold: boolean) => {
-    const w = t.split(/\s+/).filter(Boolean);
+    const w = t.split(BREAK).filter(Boolean);
     if (w.length < 2) return t ? m(t, px, bold) : 0;
     let best = Infinity;
     for (let k = 1; k < w.length; k++) best = Math.min(best, Math.max(m(w.slice(0, k).join(' '), px, bold), m(w.slice(k).join(' '), px, bold)));
@@ -151,11 +155,13 @@ export function columnNeeds<Row>(
   // a column with its own width wraps inside it rather than asking for more; its header still fits, and a badge's
   // longest word too (a pill never breaks inside a word: "Brouillon" in the 78 px Statut of Réceptions)
   if (c.width !== undefined) min = Math.min(min, c.width);
-  min = Math.max(min, headMin, badge ? widest(words(sample.texts), fp, bold) + extra + pad : 0);
+  // never under its longest word (an amount written in a text, a code); a very long word (an e-mail) may break
+  const word = widest(words(sample.texts), fp, bold) + extra + pad;
+  min = Math.max(min, headMin, badge ? word : Math.min(word, MAX_TEXT_FLOOR * scale));
   const whole = longest + extra + pad;
   const pref = Math.max(min, c.width ?? Math.min(whole, 2 * MAX_TEXT_FLOOR * scale));
-  // under the record a name may break anywhere; a badge keeps its longest word
-  const piece = badge ? Math.ceil(widest(words(sample.texts), fp, bold) + extra + pad) : 0;
+  // said under the record, the longest word still fits (a very long one may break)
+  const piece = Math.ceil(badge ? word : Math.min(word, MAX_TEXT_FLOOR * scale));
   return { min: Math.ceil(min), pref: Math.ceil(pref), piece };
 }
 
@@ -171,7 +177,9 @@ export interface Fit {
 /**
  * Columns that fit `available` px. While the floors do not fit, the column with the highest priority number goes
  * (of equals, the later in the screen's definition: the phone draws the status second, it still goes before the name);
- * then the columns that went and would fit again come back, the most important first; `extraHidden` more go after that (the browser found the table still too wide).
+ * then the columns that went and would fit again come back, the most important first; `extraHidden` more go after
+ * that (the browser found the table still too wide). The first column is at least as wide as the widest `piece` of
+ * the columns that went (ListTable says their values under the record).
  * Widths: when the screen's own widths leave every column its floor, they are kept (a defined width grows only to
  * its floor; `pinned` kept-whole columns get their floor even without one) and `restId` (else the last column)
  * takes the rest, as before G1. When they do not, each column gets a share between its floor and its wanted width.
@@ -195,8 +203,8 @@ export function fitColumns(
     return drop;
   };
   if (available > 0) {
-    // the first column says the values of the columns that went (Fit.under): it is at least as wide as their widest
-    // piece; that may send more columns away, so this settles in a few rounds (the first column only ever widens)
+    // the first column says the values of the columns that went: it is at least as wide as their widest piece; that
+    // may send more columns away, so this settles in a few rounds (the first column only ever widens)
     const first = cols[0];
     if (first && !opts.noCarry) {
       let floor = first.min;

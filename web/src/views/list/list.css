@@ -507,7 +507,7 @@
 /* G1: names, words and status labels wrap, two lines at most (the whole text is the cell's title) */
 .o-list .o-list__cell[data-wrap] {
   white-space: normal;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 
 .o-list__cell[data-wrap] > :is(span, a):first-child:not(.o-badge, .o-cell__avatar, .o-list__expand-wrap),
@@ -540,7 +540,7 @@
   gap: 0 var(--mo-s-2);
   min-inline-size: 0;
   max-inline-size: 100%;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 
 .o-list__under-item[data-whole] > :last-child {
