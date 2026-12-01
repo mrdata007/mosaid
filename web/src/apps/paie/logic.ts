@@ -510,6 +510,8 @@ export const WARNING_CODES = [
   'ytd_later_month_posted',
   // W4-3 (1020): a partial month the automatic proration cannot count (absence divisor not 26); declared days capped at 26
   'partial_month_divisor', 'declared_days_capped',
+  // W4-3 Fable review: typed absence on top of a proration (blocking); declared days typed for a prorated person
+  'partial_month_and_absence', 'declared_days_override',
   // engine (0955)
   'absence_exceeds_month', 'below_smig', 'cimr_rate_missing', 'negative_taxable_base', 'negative_net_to_pay', 'declared_days_over',
 ] as const;

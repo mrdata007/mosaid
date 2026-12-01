@@ -91,6 +91,10 @@ export function warningParams(w: Warning): Record<string, string | number> {
     const o = d as Record<string, unknown>;
     // W4-3 (1020): partial_month_divisor says the company's absence divisor.
     if (o.absence_divisor_days !== undefined) return { detail: '', divisor: Number(o.absence_divisor_days), month: Number(o.month_days ?? 26) };
+    // W4-3 Fable review: partial_month_and_absence { prorated, typed, total }; declared_days_override { typed, computed }.
+    const qty = (v: unknown) => String(Number(v ?? 0)).replace('.', ',');
+    if (o.prorated !== undefined) return { detail: '', prorated: qty(o.prorated), typed: qty(o.typed), total: qty(o.total) };
+    if (o.computed !== undefined) return { detail: '', typed: qty(o.typed), computed: qty(o.computed) };
     return { detail: '', days: String(o.attendance_days ?? 0).replace('.', ','), lines: Number(o.timesheet_lines ?? 0) };
   }
   return { detail: '' };

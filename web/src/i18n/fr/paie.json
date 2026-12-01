@@ -319,6 +319,7 @@
     "entered_in_month": "Entré(e) en cours de mois : mensuel payé au prorata des jours ouvrables (sur 26) ; journalier ou horaire payé pour son temps.",
     "left_in_month": "Parti(e) en cours de mois : mensuel payé au prorata des jours ouvrables (sur 26) ; journalier ou horaire payé pour son temps.",
     "partial_month_divisor": "Entrée ou sortie en cours de mois, mais le diviseur d'absence de la société est de {{divisor}} jours : le prorata sur {{month}} jours ne s'applique pas. Saisissez les jours non payés et confirmez le comptage à la main.",
+    "partial_month_and_absence": "Entrée ou sortie en cours de mois : des jours non payés sont déjà saisis ({{typed}}) ; la proration ajouterait {{prorated}} jours, soit {{total}} retirés. Vérifiez puis confirmez dans la saisie (« je compte ce mois à la main ») si les jours saisis sont toute la retenue.",
     "absence_exceeds_month": "L'absence saisie dépasse le mois : la retenue est limitée au salaire de base.",
     "below_smig": "Le taux est sous le SMIG. Vérifiez ses conditions de paie.",
     "cimr_rate_missing": "Affilié à la CIMR, mais les taux CIMR de la société ne sont pas saisis (réglages de paie).",
@@ -326,6 +327,7 @@
     "negative_net_to_pay": "Le net à payer est négatif (avances trop fortes ?). Corrigez la saisie.",
     "declared_days_over": "Plus de jours déclarés à la CNSS que le maximum d'un mois : vérifiez les jours saisis.",
     "declared_days_capped": "{{detail}} jours comptés : la CNSS en reçoit 26 au plus ce mois.",
+    "declared_days_override": "Jours déclarés à la CNSS saisis ({{typed}}) au lieu des {{computed}} du prorata.",
     "ytd_later_month_posted": "La paie de {{detail}} est déjà validée : cet IR ne la compte pas, la paie suivante régularisera le cumul de l'année.",
     "ytd_later_month_posted_blocking": "La paie de {{detail}} (décembre ou mois de départ) a déjà régularisé l'IR de l'année : annulez d'abord cette paie, puis recalculez."
   },

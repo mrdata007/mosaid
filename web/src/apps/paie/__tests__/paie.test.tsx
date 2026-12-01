@@ -730,6 +730,15 @@ describe('Paie W4-3: daily presence and partial months', { timeout: 60_000 }, ()
     expect(await screen.findByText(/le diviseur d'absence de la société est de 30 jours : le prorata sur 26 jours ne s'applique pas/, {}, T)).toBeInTheDocument();
   });
 
+  it('Fable review: typed absence on top of a proration (blocking) and typed declared days, said with their figures', async () => {
+    const both: Person = { ...fatima({ absenceDays: 2 }), warnings: [
+      { code: 'partial_month_and_absence', blocking: true, detail: { prorated: 7, typed: 2, total: 9 } },
+      { code: 'declared_days_override', blocking: false, detail: { typed: 15, computed: 19 } }] };
+    renderAt(at('calcul', `&p=${E(5)}`), { get: () => run({ people: [both, amina()] }) });
+    expect(await screen.findByText(/des jours non payés sont déjà saisis \(2\) ; la proration ajouterait 7 jours, soit 9 retirés/, {}, T)).toBeInTheDocument();
+    expect(screen.getByText('Jours déclarés à la CNSS saisis (15) au lieu des 19 du prorata.')).toBeInTheDocument();
+  });
+
   it('Arabic: what daily presence counted, the proration and the switch, right to left', async () => {
     await setLanguage('ar');
     const { user } = renderAt(at('saisie'), { get: () => run({ people: [djamal(), fatima(), amina()] }) });

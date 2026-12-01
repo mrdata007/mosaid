@@ -288,7 +288,8 @@ describe('W4-3: daily presence and partial months', () => {
   it('every new sentence exists in French and Arabic', () => {
     const at = (o: unknown, path: string) => path.split('.').reduce<unknown>((x, k) => (x as Record<string, unknown> | undefined)?.[k], o);
     for (const key of ['source.presence', 'read.presence', 'read.presenceOvertime', 'read.partialMonth', 'fill.dailyPresence', 'fill.dailyPresenceHelp',
-      'fill.overtimeHelp.presence', 'field.time_mode', 'warn.partial_month_divisor', 'warn.declared_days_capped']) {
+      'fill.overtimeHelp.presence', 'field.time_mode', 'warn.partial_month_divisor', 'warn.declared_days_capped',
+      'warn.partial_month_and_absence', 'warn.declared_days_override']) {
       expect(typeof at(fr, key), `fr ${key}`).toBe('string');
       expect(typeof at(ar, key), `ar ${key}`).toBe('string');
     }
