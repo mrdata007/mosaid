@@ -11,6 +11,8 @@ import {
   ledgerActivate,
   ledgerActivateCheck,
   ledgerBalanceSheet,
+  ledgerBankLines,
+  ledgerBankReconciliation,
   ledgerBillLineAccountSet,
   ledgerChecks,
   ledgerCloseChecklist,
@@ -75,7 +77,11 @@ export const LEDGER_ENTRIES = [
   }),
   registerOp(ledgerJournals, {
     sql: `WITH g AS MATERIALIZED (SELECT app.require_permission('ledger.view') AS ok)
-          SELECT coalesce(jsonb_agg(jsonb_build_object('id', j.id, 'code', j.code, 'name', j.name) ORDER BY array_position(ARRAY['VT', 'AC', 'BQ', 'CS', 'ST', 'OD', 'AN'], j.code)), '[]'::jsonb) AS rows
+          SELECT coalesce(jsonb_agg(jsonb_build_object('id', j.id, 'code', j.code, 'name', j.name, 'bankAccountId', j.bank_account_id)
+                 ORDER BY CASE WHEN j.code LIKE 'BQ%' THEN 3
+                               ELSE array_position(ARRAY['VT', 'AC', 'BQ', 'CS', 'ST', 'OD', 'AN'], j.code) END,
+                          coalesce(nullif(substring(j.code FROM '^BQ([0-9]+)$'), '')::integer, 0),
+                          j.code), '[]'::jsonb) AS rows
             FROM public.ledger_journals j
            WHERE j.company_id = app.current_company_id() AND EXISTS (SELECT 1 FROM g)`,
     params: () => [],
@@ -117,6 +123,53 @@ export const LEDGER_ENTRIES = [
                                                        'running_centimes', x.running_centimes::text, 'customer_id', x.customer_id, 'supplier_id', x.supplier_id)), '[]'::jsonb) AS rows
             FROM app.ledger_account_lines($1::uuid, $2::date, $3::date, $4::text, $5::integer) x`,
     params: (i) => [i.accountId, i.from, i.to, i.after, i.limit],
+    guard: { permission: 'ledger.view' },
+    map: rowsOf,
+  }),
+  registerOp(ledgerBankReconciliation, {
+    sql: `SELECT app.ledger_bank_reconciliation($1::date) AS r`,
+    params: (i) => [i.asOf],
+    guard: { permission: 'ledger.view' },
+    map: (rows) => {
+      const r = rows[0]?.r as Record<string, unknown>;
+      const accounts = Array.isArray(r?.accounts)
+        ? (r.accounts as Record<string, unknown>[]).map((a) => ({
+            ...a,
+            ledgerBalanceCentimes: String(a.ledgerBalanceCentimes ?? 0),
+            statementBalanceCentimes: a.statementBalanceCentimes === null || a.statementBalanceCentimes === undefined ? null : String(a.statementBalanceCentimes),
+            unreconciledStatementNetCentimes: String(a.unreconciledStatementNetCentimes ?? 0),
+            typedBalanceCentimes: a.typedBalanceCentimes === null || a.typedBalanceCentimes === undefined ? null : String(a.typedBalanceCentimes),
+            varianceCentimes: a.varianceCentimes === null || a.varianceCentimes === undefined ? null : String(a.varianceCentimes),
+          }))
+        : [];
+      const t = (r?.total ?? {}) as Record<string, unknown>;
+      return {
+        asOf: r?.asOf,
+        live: Boolean(r?.live),
+        accounts,
+        total: {
+          ledgerBalanceCentimes: String(t.ledgerBalanceCentimes ?? 0),
+          statementBalanceCentimes: t.statementBalanceCentimes === null || t.statementBalanceCentimes === undefined ? null : String(t.statementBalanceCentimes),
+          unreconciledStatementLinesCount: Number(t.unreconciledStatementLinesCount ?? 0),
+          unreconciledStatementNetCentimes: String(t.unreconciledStatementNetCentimes ?? 0),
+          typedBalanceCentimes: t.typedBalanceCentimes === null || t.typedBalanceCentimes === undefined ? null : String(t.typedBalanceCentimes),
+          varianceCentimes: t.varianceCentimes === null || t.varianceCentimes === undefined ? null : String(t.varianceCentimes),
+        },
+      } as never;
+    },
+  }),
+  registerOp(ledgerBankLines, {
+    sql: `SELECT coalesce(jsonb_agg(jsonb_build_object('cursor', x.row_cursor, 'entry_id', x.entry_id, 'entry_date', x.entry_date, 'doc_date', x.doc_date,
+                                                       'journal', x.journal, 'entry_number', x.entry_number, 'account_id', x.account_id,
+                                                       'account_code', x.account_code, 'bank_account_id', x.bank_account_id, 'bank_label', x.bank_label,
+                                                       'entry_label', x.entry_label, 'line_label', x.line_label,
+                                                       'debit_centimes', x.debit_centimes::text, 'credit_centimes', x.credit_centimes::text,
+                                                       'running_balance_centimes', x.running_balance_centimes::text,
+                                                       'opening_balance_centimes', x.opening_balance_centimes::text,
+                                                       'closing_balance_centimes', x.closing_balance_centimes::text,
+                                                       'source_type', x.source_type, 'source_id', x.source_id)), '[]'::jsonb) AS rows
+            FROM app.ledger_bank_lines($1::uuid, $2::date, $3::date, $4::text, $5::integer) x`,
+    params: (i) => [i.bankAccountId, i.from, i.to, i.after, i.limit],
     guard: { permission: 'ledger.view' },
     map: rowsOf,
   }),
