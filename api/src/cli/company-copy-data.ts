@@ -80,8 +80,19 @@ export async function prepareCopy(db: Db, source: string, target: string) {
   }
 }
 
-const nullFields: Record<string, string[]> = {
-  companies: ['ai_consent_version', 'ai_consent_by', 'ai_consent_at', 'voice_chat_notice', 'voice_chat_by', 'voice_chat_at'],
+export const nullFields: Record<string, string[]> = {
+  companies: [
+    'ai_consent_version',
+    'ai_consent_by',
+    'ai_consent_at',
+    'voice_chat_notice',
+    'voice_chat_by',
+    'voice_chat_at',
+    // text chat (0850): a real user's switch; the copy starts with it off (text_chat below)
+    'text_chat_notice',
+    'text_chat_by',
+    'text_chat_at',
+  ],
   // Payroll C2: the day rate is written from the pay terms (real pay); a test copy never carries it.
   employees: ['user_id', 'day_rate_centimes'],
   customers: ['salesperson_user_id'],
@@ -98,14 +109,14 @@ const nullFields: Record<string, string[]> = {
 // test agents. Every copied column holding a person's rate or wage cost is 0, with the per-person amount derived
 // from it (run_step_totals.labour_centimes = minutes x hourly cost). Run-level values already posted (finished
 // goods stock value, ledger) are company totals and stay as they are.
-const zeroFields: Record<string, string[]> = {
+export const zeroFields: Record<string, string[]> = {
   employees: ['hourly_cost_centimes'],
   timesheet_lines: ['hourly_cost_centimes'],
   step_events: ['hourly_cost_centimes'],
   run_step_totals: ['labour_centimes'],
 };
 // payroll_enabled (C2): pay data is never copied, so the copy starts with payroll off.
-const disabledCompany = ['ai_connectors_allowed', 'ai_drafts_allowed', 'voice_chat', 'voice_listening', 'voice_names', 'payroll_enabled'];
+const disabledCompany = ['ai_connectors_allowed', 'ai_drafts_allowed', 'voice_chat', 'voice_listening', 'voice_names', 'payroll_enabled', 'text_chat'];
 const contactText =
   /address|contact|note|description|body|summary|feedback|reason|message|architect|office|officer|label|sender|comment|title|text|name|source_ref/i;
 
@@ -118,6 +129,12 @@ function expression(table: string, c: Column): string {
     const party = table === 'companies' ? 'NULL::uuid' : 's.id';
     return `s.tax_certificate_date IS NULL AND app._cgi_arf_was_recorded($1,${party})`;
   }
+  // inbox_items_check5: received / reading rows need next_attempt_at, which a copy never keeps (the reader must not
+  // run on a test company). Such a row becomes failed with a reason, so it is visible and retried only by hand.
+  if (table === 'inbox_items' && name === 'status')
+    return `CASE WHEN ${value} IN ('received','reading') THEN 'failed' ELSE ${value} END`;
+  if (table === 'inbox_items' && name === 'check_reason')
+    return `CASE WHEN s.status IN ('received','reading') THEN 'copied_not_read' ELSE ${value} END`;
   if (nullFields[table]?.includes(name)) return 'NULL';
   if (zeroFields[table]?.includes(name)) return '0';
   if ((table === 'companies' && disabledCompany.includes(name)) || (table === 'ledger_settings' && name === 'live'))
