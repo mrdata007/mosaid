@@ -175,8 +175,11 @@ traditional spelling, "vingt et un", "quatre-vingts" / "quatre-vingt-un", "deux 
 Moroccan text fixing this spelling for cheques; it is the acte d'engagement practice. Additions for cheques
 (formatting only, in the PDF): first letter capital, filler after the last word.
 
-Arabic — **to build, UNCONFIRMED until a native Arabic-reading accountant signs the golden list** (section
-7). No official text found. Proposed rule set (Modern Standard Arabic, nominative, no vowel marks):
+Arabic spelling is available for review. Ali checks the generated sample in §7.2. Until the
+global sign-off `cheque_words_ar_confirmed` is recorded, the form offers French only and displays
+« arabe bientôt », including when the interface is Arabic. The database refuses an Arabic paper or
+specimen and the private live-job constructor checks the approval before freezing the words.
+The proposed spelling uses Modern Standard Arabic, nominative, without vowel marks.
 - units before tens joined by و: "أربعة وثلاثون"; hundreds "مائة، مائتان، ثلاثمائة"; thousands "ألف، ألفان،
   ثلاثة آلاف ... عشرة آلاف، أحد عشر ألفا"; "مليون، مليونان، ثلاثة ملايين";
 - the counted noun: 1 "درهم واحد", 2 "درهمان", 3-10 "دراهم", 11-99 "درهما", round hundreds / thousands /
@@ -324,7 +327,7 @@ Where layouts come from:
 Table `printer_profiles` (per company, named: "Imprimante bureau"):
 `sheet` (a4 | exact), `feed_edge` and `feed_align` (where the form sits on the A4 sheet path: left, centre,
 right; form fed short edge or long edge first), `rotate` (0 | 90 | 180 | 270), `dx`, `dy` (offset, 0.1 mm,
-limited to +/- 20 mm), `scale_ok_at` (when the 100 mm check passed), `last_test_at`.
+limited to +/- 20 mm), `scale_ok_at` (100 mm ruler check) and `position_leaf_ok_at` (a delivered position specimen checked against the real leaf).
 
 - `sheet = a4` (default): the PDF page is A4. Anchor the form at a fixed registration corner for the
   chosen feed configuration. Apply translation and rotation at unit scale. Show « Taille réelle / 100 % »
@@ -344,13 +347,21 @@ Calibration, three steps, all on plain paper or on a photocopy, never on a real 
    printed at the corners. Reprint until it sits right.
 3. **Confirm**: save the horizontal and vertical correction in 0.5 mm steps for this printer, bank and
    form kind. Apply it uniformly to every field, then apply any individual field nudge. Show the
-   « non calibré » warning until a test print is confirmed. A changed calibration requires a new test.
-   A profile awaiting confirmation can only test-print.
+   warning « Modèle générique, vérifiez sur un vrai chèque » until the issuer explicitly confirms
+   that the delivered position specimen aligns against an actual bank leaf. For an LCN, compare it
+   to an actual LCN. A scale confirmation alone cannot authorize live printing. A change of layout,
+   feed or RIB invalidates the calibration. A field or global nudge requires a fresh position specimen.
+   Reading a profile never changes its RIB fingerprint. Saving a changed RIB starts both checks again.
 
 A profile is tied to a printer AND a way of feeding. A new printer, a new driver or a new PC = a new test
 (the screen asks "même imprimante que la dernière fois ?" when the device changed).
 
 ### 3.5 Printing one paper
+
+B3 HTTP routes generate and deliver scale and position specimens only. They cannot call
+`app._instrument_live_job` or deliver a live job, even with its UUID. The following lifecycle belongs
+to B4. B4 checks the PIN at live print, requires and stores `reprint_reason` for a confirmed-leaf
+reprint, records spoiled leaves and owns the print answers.
 
 1. Screen shows, big: the picture of the form, "Mettez le chèque n° 4471203 dans l'imprimante", and how to
    place it (picture from the profile: which edge first, face up or down).
@@ -382,8 +393,8 @@ A profile is tied to a printer AND a way of feeding. A new printer, a new driver
 
 | Leaf state | Print again? |
 |---|---|
-| reserved, never sent to the printer | yes, freely |
-| printing / answered "rien n'est sorti" | yes, counted (`attempts`), audited |
+| reserved, never sent to the printer | B4 first live print requires the issuer’s PIN |
+| printing / answered "rien n'est sorti" | B4 live print requires a valid PIN, counts the attempt and audits it |
 | printed (confirmed) and not given | only `cheques.issue` + **PIN** + reason; same snapshot, same leaf; audited |
 | used (given) | never. Lost paper = opposition at the bank, then a new cheque on a new leaf |
 | spoiled | never |
@@ -467,7 +478,7 @@ cheque book, not a transfer order.
 | Step | Function (plan name) | Permission | PIN | Effect |
 |---|---|---|---|---|
 | Prepare | `issued.save` | `cheques.prepare` | no | row `prepared`; bills reserved (4.3); a leaf may be reserved now or at print |
-| Print | `issued.print_begin` -> PDF -> `issued.print_answer` | `cheques.issue` | no | leaf reserved -> printing -> printed / reserved / spoiled; snapshot frozen; `words_text` frozen |
+| Print | `issued.print_begin` -> PDF -> `issued.print_answer` | `cheques.issue` | **yes at live begin** | leaf reserved -> printing -> printed / reserved / spoiled; snapshot frozen; `words_text` frozen |
 | Reprint a confirmed leaf | `issued.reprint` | `cheques.issue` | **yes** | new print job, same leaf, reason kept |
 | Give | `issued.give_once` (clientEventId) | `cheques.issue` + `supplier_payments.record` | **yes** | supplier target: calls the existing recorder (`app._record_payment` path: method cheque / lcn, instrument number = the leaf number, bank name = the account's bank, due date, allocations) -> payment `recorded` -> ledger posts (0305). Leaf -> `used`. Expense / free target: no payment, state `given` |
 | Cashed | existing `supplier_payments.set_status(cleared)` or bank match `clear` (0270) | as today | as today | payment `cleared`; ledger Dr 51419 / Cr bank. No-payment papers: `issued.set_outcome(cashed)` |
@@ -522,9 +533,9 @@ Audit: every table audited; `print_jobs` is append-only except its answer; RIB n
 audit row (who, which order).
 
 **PIN** (the rule: rare, high-stakes, one PIN lasts 60 min sliding — a batch of 20 cheques is one PIN):
-give / issue (it creates the payment), reprint of a confirmed leaf, cancel a printed leaf, void / lose a
-leaf, add or change a payee's RIB, transfer order `issued` and `executed`. **No PIN**: prepare, first
-print, test print, calibration, create a book, exports, reads.
+B4 live print, give / issue (it creates the payment), reprint of a confirmed leaf, cancel a printed leaf,
+void / lose a leaf, add or change a payee's RIB, transfer order `issued` and `executed`. Preparation,
+specimen printing, calibration, book creation, exports and reads do not request a PIN.
 
 ---
 
@@ -646,7 +657,16 @@ Digits stay Western (as on Moroccan cheques).
 These follow the rules already tested for 0103; the builder runs them against `app.amount_in_words` first
 and reports any that differ before writing code.
 
-### 7.2 Amount in words — Arabic (PROPOSED; becomes golden only after the reviewer signs, section 9)
+### 7.2 Amount in words — Arabic (proposed pending sign-off)
+
+Ali checks the [sample of 64 amounts](../../reviews/cheque-mots-arabe-echantillon.md). It includes the
+zero cheque rejection. After acceptance, the lead records the signer, date and signed document using
+the existing migration-login CLI. The evidence applies to all companies. An identical retry is safe.
+Company owners can read the resulting availability but cannot sign.
+
+```text
+npm --prefix api run set-legal-parameter -- --verify --code cheque_words_ar_confirmed --valid-from 2026-12-01 --verified-by "<signer>" --verified-at "<ISO timestamp with timezone>" --verified-doc "<signed document reference>"
+```
 
 | Centimes | Proposed |
 |---|---|
@@ -742,8 +762,8 @@ B1-B3 can run in parallel; never two builders on the same file.
 | B0 | **Paper first**: collect and scan forms, measure 2 banks, sign the Arabic golden list, confirm the open facts. No code. | — | M (people time) | Ali + accountant |
 | B1 | Arabic amount in words (`app.amount_in_words_ar`), cheque word formatting, RIB 24-digit and key functions (pure), golden tests FR + AR | 0990 | M | **MONEY** |
 | B2 | Books, leaves, `issued_instruments`, allocations, permissions, prepare / cancel / void, reservation read, contract ops | 0991 | L | **MONEY** |
-| B3 | Print engine: `instrument_layouts`, `printer_profiles`, `print_jobs`; `api/src/pdf/instrument.ts`; test sheets; position tests; route that streams without storing | 0992 | L | normal + security look at the route |
-| B4 | Print begin / answer / reprint, give (-> existing payment recorder), handwritten, outcomes; idempotency; lifecycle tests | 0993 | L | **MONEY** |
+| B3 | Print engine, global Arabic sign-off and real-leaf calibration. HTTP streams scale and position specimens only. | 0992 | L | normal + security look at the route |
+| B4 | PIN-checked live print, answers, reprint with recorded `reprint_reason`, spoil, give via the payment recorder, handwritten papers, outcomes and lifecycle tests | 0993 | L | **MONEY** |
 | B5 | Web: Chèques et effets (home, prepare, cheque drawing, print wizard, give, book strip), FR + AR, 375 px, Portefeuille columns | — | L | QA + visual baselines |
 | B6 | Web: printer calibration and layout nudge (desktop) | — | M | QA |
 | B7 | Payees with sealed RIB (API sealing as bank accounts), RIB change guard, bank account 24-digit rule | 0994 | M | **MONEY** (security) |

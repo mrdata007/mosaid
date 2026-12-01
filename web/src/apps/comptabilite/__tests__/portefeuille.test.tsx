@@ -2,14 +2,14 @@
 // (M-C-83). Pure rules (op input of the filters, board columns, slip save input, refusals of "Valider", bands,
 // thresholds) and the screens over the invented portfolio server: nothing is summed in the web.
 import { bankDepositsDone, bankDepositsSave, billsLateList, companySetLateBillDays, customersStatement, instrumentsList, mePermissions } from '@erp/contract';
-import { instrumentBooksList, issuedSave } from '@erp/contract';
+import { DEFAULT_PRINT_PROFILE, instrumentBooksList, issuedSave } from '@erp/contract';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { describe, expect, it } from 'vitest';
 import { ApiFailure } from '../../../api/errors';
 import { createQueryClient } from '../../../api/query';
-import { fixture, fixtureTransport, type FixtureEntry } from '../../../api/transport';
+import { fixture, fixtureTransport, type FixtureEntry, type RouteFixtures } from '../../../api/transport';
 import { SessionGate } from '../../../auth/SessionGate';
 import { i18n } from '../../../i18n';
 import { appRoutes } from '../../../router';
@@ -36,11 +36,21 @@ const VIEWS: ViewRenderers = {
 
 const ACCOUNTANT = ['sales.view', 'partners.view', 'payments.view', 'payments.record', 'supplier_payments.view'];
 
-function renderAt(path: string, opts: { permissions?: string[]; first?: FixtureEntry[] } = {}) {
+const chequeBook = {
+  id: '10000000-0000-4000-8000-000000000001', bankAccountId: '10000000-0000-4000-8000-000000000002',
+  kind: 'cheque' as const, series: 'Essai', firstNumber: '0000001', lastNumber: '0000003',
+  receivedOn: '2025-01-01', status: 'active' as const, note: null,
+};
+
+function renderAt(path: string, opts: { permissions?: string[]; first?: FixtureEntry[]; arabicConfirmed?: boolean; routes?: RouteFixtures } = {}) {
   const pf = portfolioServer();
   const transport = fixtureTransport(
     [...(opts.first ?? []), fixture(mePermissions, opts.permissions ?? ACCOUNTANT), ...companyServer(), ...pf.entries, ...salesServer().entries, ...chatterServer().entries],
-    { 'GET /v1/web/session': { status: 200, body: { state: 'signed_in', displayName: 'Samir' } } },
+    {
+      'GET /v1/web/session': { status: 200, body: { state: 'signed_in', displayName: 'Samir' } },
+      'POST /v1/instrument-print/issue-place': { status: 200, body: { city: 'Rabat', arabicWordsConfirmed: opts.arabicConfirmed ?? false } },
+      ...opts.routes,
+    },
   );
   const router = createMemoryRouter(appRoutes(), { initialEntries: [path] });
   render(
@@ -55,14 +65,14 @@ function renderAt(path: string, opts: { permissions?: string[]; first?: FixtureE
 
 describe('the cheque issue date', () => {
   it('refuses tomorrow before a save, shows both translations and attaches a server refusal to the field', async () => {
-    const book = { id: '10000000-0000-4000-8000-000000000001', bankAccountId: '10000000-0000-4000-8000-000000000002',
-      kind: 'cheque' as const, series: 'Essai', firstNumber: '0000001', lastNumber: '0000003', receivedOn: '2025-01-01', status: 'active' as const, note: null };
     const { user, calls } = renderAt('/a/comptabilite/portefeuille', { permissions: [...ACCOUNTANT, 'cheques.prepare'], first: [
-      fixture(instrumentBooksList, [book]), { op: issuedSave, answer: () => ({ status: 400, body: { code: 'cheque_future_date' } }) },
+      fixture(instrumentBooksList, [chequeBook]), { op: issuedSave, answer: () => ({ status: 400, body: { code: 'cheque_future_date' } }) },
     ] });
     await user.click(await screen.findByRole('button', { name: 'Nouveau' }));
     const form = within(await screen.findByRole('dialog', {name: 'Préparer un chèque'}));
     await form.findByRole('option', {name: /0000001/});
+    expect(form.queryByRole('option', { name: 'Arabe' })).toBeNull();
+    expect(form.getByText('arabe bientôt')).toBeVisible();
     fireEvent.change(form.getByLabelText('Bénéficiaire'), {target:{value:'Essai'}});
     fireEvent.change(form.getByLabelText('Montant (DH)'), {target:{value:'1,25'}});
     fireEvent.change(form.getByLabelText('Lieu d’émission'), {target:{value:'Rabat'}});
@@ -75,13 +85,49 @@ describe('the cheque issue date', () => {
     try {
       await i18n.changeLanguage('ar');
       await waitFor(()=>expect(date).toHaveAccessibleDescription('الشيك مستحق الأداء عند الاطلاع: لا يمكن أن يكون تاريخه في المستقبل. للأداء لاحقاً، اختر كمبيالة (LCN) بتاريخ استحقاق.'));
+      expect(form.queryByRole('option', { name: 'العربية' })).toBeNull();
+      expect(form.getByText('العربية قريباً')).toBeVisible();
     } finally { await i18n.changeLanguage('fr'); }
     fireEvent.change(date, { target: { value: '02/01/2025' } });
     await user.click(form.getByRole('button', {name:'Enregistrer'}));
     await waitFor(()=>expect(calls(issuedSave.name)).toHaveLength(1));
-    expect(calls(issuedSave.name)[0]?.input).toMatchObject({issueDate:'2025-01-02',amountCentimes:125});
+    expect(calls(issuedSave.name)[0]?.input).toMatchObject({issueDate:'2025-01-02',amountCentimes:125,wordsLang:'fr'});
     await waitFor(()=>expect(date).toHaveAccessibleDescription('Un chèque est payable à vue : sa date ne peut pas être dans le futur. Pour payer plus tard, choisissez une LCN avec une échéance.'));
   });
+});
+
+it('offers Arabic amount words after the server reports global sign-off', async () => {
+  const { user } = renderAt('/a/comptabilite/portefeuille', {
+    permissions: [...ACCOUNTANT, 'cheques.prepare'], first: [fixture(instrumentBooksList, [])], arabicConfirmed: true,
+  });
+  await user.click(await screen.findByRole('button', { name: 'Nouveau' }));
+  const form = within(await screen.findByRole('dialog', { name: 'Préparer un chèque' }));
+  const arabic = await form.findByRole('option', { name: 'Arabe' });
+  await user.selectOptions(form.getByLabelText('Langue du chèque'), arabic);
+  expect(arabic).toHaveProperty('selected', true);
+  expect(form.queryByText('arabe bientôt')).toBeNull();
+});
+
+it('keeps the generic-cheque warning after scale confirmation and clears it after the real-leaf check', async () => {
+  const profile = {
+    id: chequeBook.id, layoutId: chequeBook.id, version: 1, bankCode: '007', bankFamily: 'Attijariwafa',
+    layout: { kind: 'cheque', fields: {}, protectedZones: {} }, settings: DEFAULT_PRINT_PROFILE, generic: true, scaleOk: true,
+  };
+  const { user } = renderAt('/a/comptabilite/portefeuille', {
+    permissions: [...ACCOUNTANT, 'cheques.prepare', 'cheques.issue'], first: [fixture(instrumentBooksList, [chequeBook])],
+    routes: { 'POST /v1/instrument-print/profile': [false, true].map(calibrated => ({ status: 200, body: { ...profile, calibrated } })) },
+  });
+  await user.click(await screen.findByRole('button', { name: 'Nouveau' }));
+  const form = within(await screen.findByRole('dialog', { name: 'Préparer un chèque' }));
+  await user.click(await form.findByText('Régler une imprimante'));
+  await user.type(form.getByLabelText('Nom de l’imprimante'), 'Bureau');
+  const load = form.getByRole('button', { name: 'Ouvrir le réglage' });
+  await user.click(load);
+  const warning = 'Modèle générique, vérifiez sur un vrai chèque';
+  expect(await form.findByText(warning)).toBeVisible();
+  await user.click(load);
+  expect(await form.findByText('Imprimante calibrée pour ce carnet.')).toBeVisible();
+  expect(form.queryByText(warning)).toBeNull();
 });
 
 describe('portfolio rules', () => {

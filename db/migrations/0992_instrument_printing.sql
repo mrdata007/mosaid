@@ -1,4 +1,28 @@
 -- B3: no PDF bytes or clear RIB are stored. Coordinates are tenths of a millimetre.
+-- The existing migration-login CLI records the immutable signer, timestamp and document (0951).
+INSERT INTO public.legal_parameters(code,valid_from,value,source_url,source_date)
+VALUES ('cheque_words_ar_confirmed',DATE '2026-12-01','{"speller":"0990"}',
+  'https://github.com/mrdata007/mosaid/blob/main/docs/reviews/cheque-mots-arabe-echantillon.md',DATE '2026-12-01');
+
+CREATE FUNCTION app.cheque_words_ar_confirmed() RETURNS boolean
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog,app,public,pg_temp AS $$
+  SELECT EXISTS (SELECT FROM public.legal_parameter_signoffs
+    WHERE code='cheque_words_ar_confirmed' AND valid_from=DATE '2026-12-01' AND verified_at<=statement_timestamp())
+$$;
+ALTER FUNCTION app.cheque_words_ar_confirmed() OWNER TO app_owner;
+REVOKE ALL ON FUNCTION app.cheque_words_ar_confirmed() FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION app.cheque_words_ar_confirmed() TO app_user;
+
+-- All preparation paths, including callers of the original 0991 function, use this gate.
+CREATE FUNCTION app._issued_words_guard() RETURNS trigger
+LANGUAGE plpgsql SET search_path=pg_catalog,app,public,pg_temp AS $$
+BEGIN
+  IF NEW.words_lang='ar' AND NOT app.cheque_words_ar_confirmed() THEN RAISE EXCEPTION 'arabic_words_unconfirmed'; END IF;
+  RETURN NEW;
+END $$;
+CREATE TRIGGER issued_words_approval BEFORE INSERT OR UPDATE OF words_lang ON public.issued_instruments
+  FOR EACH ROW EXECUTE FUNCTION app._issued_words_guard();
+
 CREATE TABLE public.instrument_layouts (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   company_id uuid REFERENCES public.companies(id),
@@ -39,8 +63,8 @@ CREATE TABLE public.printer_profiles (
   bank_scope text NOT NULL, printer text NOT NULL CHECK (length(btrim(printer)) BETWEEN 1 AND 80),
   layout_id uuid NOT NULL REFERENCES public.instrument_layouts(id),
   settings jsonb NOT NULL, accounts jsonb NOT NULL DEFAULT '{}', revision integer NOT NULL DEFAULT 1,
-  scale_ok_at timestamptz, last_test_at timestamptz,
-  CHECK (last_test_at IS NULL OR scale_ok_at IS NOT NULL),
+  scale_ok_at timestamptz, position_leaf_ok_at timestamptz,
+  CHECK (position_leaf_ok_at IS NULL OR scale_ok_at IS NOT NULL),
   UNIQUE(company_id,id), UNIQUE(company_id,kind,bank_scope,printer)
 );
 CREATE TABLE public.print_jobs (
@@ -88,6 +112,18 @@ BEGIN
     EXECUTE format('REVOKE ALL ON public.%I FROM PUBLIC,app_user',t);
   END LOOP;
 END $$;
+
+-- A bank edit waits for in-flight profile users and invalidates even outstanding specimen confirmations.
+-- Keep the old fingerprint until the issuer explicitly saves the new binding.
+CREATE FUNCTION app._instrument_rib_changed() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,app,public,pg_temp AS $$
+BEGIN
+  UPDATE public.printer_profiles SET revision=revision+1, scale_ok_at=NULL, position_leaf_ok_at=NULL
+    WHERE company_id=NEW.company_id AND accounts ? NEW.id::text;
+  RETURN NEW;
+END $$;
+CREATE TRIGGER invalidate_instrument_calibration AFTER UPDATE OF rib_enc ON public.bank_accounts
+  FOR EACH ROW WHEN (OLD.rib_enc IS DISTINCT FROM NEW.rib_enc) EXECUTE FUNCTION app._instrument_rib_changed();
 
 -- Classify only 0991's cheque date rejection; validation, idempotency and money stay in 0991.
 CREATE FUNCTION app.issued_save_for_api(p jsonb) RETURNS uuid
@@ -157,23 +193,24 @@ BEGIN
     INSERT INTO public.printer_profiles AS old(company_id,kind,bank_scope,printer,layout_id,settings,accounts)
       VALUES(c,b.kind,scope,btrim(p_printer),l.id,p_settings,fingerprint)
       ON CONFLICT(company_id,kind,bank_scope,printer) DO UPDATE SET
-        revision=old.revision+((old.layout_id,old.settings) IS DISTINCT FROM (excluded.layout_id,excluded.settings))::int,
-        scale_ok_at=CASE WHEN old.layout_id=excluded.layout_id
+        revision=old.revision+((old.layout_id,old.settings) IS DISTINCT FROM (excluded.layout_id,excluded.settings)
+          OR NOT old.accounts @> excluded.accounts)::int,
+        scale_ok_at=CASE WHEN old.accounts @> excluded.accounts AND old.layout_id=excluded.layout_id
           AND (old.settings-ARRAY['dx','dy','nudges','nonEndossable'])=(excluded.settings-ARRAY['dx','dy','nudges','nonEndossable'])
           THEN old.scale_ok_at END,
-        last_test_at=CASE WHEN old.layout_id=excluded.layout_id AND old.settings=excluded.settings THEN old.last_test_at END,
+        position_leaf_ok_at=CASE WHEN old.accounts @> excluded.accounts AND old.layout_id=excluded.layout_id
+          AND old.settings=excluded.settings THEN old.position_leaf_ok_at END,
         accounts=old.accounts||excluded.accounts, settings=excluded.settings, layout_id=excluded.layout_id
       RETURNING * INTO p;
   ELSE
     SELECT * INTO p FROM public.printer_profiles WHERE company_id=c AND kind=b.kind AND bank_scope=scope AND printer=btrim(p_printer);
-    IF p.id IS NOT NULL AND NOT p.accounts @> fingerprint THEN
-      UPDATE public.printer_profiles SET accounts=accounts||fingerprint WHERE company_id=c AND id=p.id;
-    END IF;
+    -- A lookup never acknowledges a new RIB. Only an explicit save can bind it for fresh specimens.
   END IF;
   RETURN jsonb_build_object('id',p.id,'layoutId',l.id,'version',l.version,'layout',l.layout,'bankCode',p_code,'bankFamily',family,
     'settings',CASE WHEN p.layout_id=l.id THEN p.settings ELSE p_default END,
-    'scaleOk',p.layout_id IS NOT DISTINCT FROM l.id AND p.scale_ok_at IS NOT NULL,
-    'calibrated',p.layout_id IS NOT DISTINCT FROM l.id AND p.last_test_at IS NOT NULL);
+    'generic',l.bank_code IS NULL,
+    'scaleOk',p.scale_ok_at IS NOT NULL AND p.layout_id=l.id AND p.accounts @> fingerprint,
+    'calibrated',p.position_leaf_ok_at IS NOT NULL AND p.layout_id=l.id AND p.accounts @> fingerprint);
 END $$;
 
 CREATE FUNCTION app.instrument_specimen(p_profile uuid,p_mode text,p_lang text) RETURNS uuid
@@ -182,11 +219,13 @@ DECLARE c uuid:=app.current_company_id(); p public.printer_profiles; l public.in
 BEGIN
   PERFORM app._cheque_require('cheques.issue');
   IF p_mode NOT IN ('scale','position') OR p_lang NOT IN ('fr','ar') THEN RAISE EXCEPTION 'invalid_input'; END IF;
+  IF p_lang='ar' AND NOT app.cheque_words_ar_confirmed() THEN RAISE EXCEPTION 'arabic_words_unconfirmed'; END IF;
   SELECT * INTO p FROM public.printer_profiles WHERE company_id=c AND id=p_profile FOR SHARE;
   IF NOT FOUND THEN RAISE EXCEPTION 'not_found'; END IF;
   IF p_mode='position' AND p.scale_ok_at IS NULL THEN RAISE EXCEPTION 'profile_uncalibrated'; END IF;
   SELECT * INTO STRICT l FROM public.instrument_layouts WHERE id=p.layout_id;
   paper:=jsonb_build_object('kind',p.kind,'lang',p_lang,'amountCentimes',123456,'words',app.cheque_amount_in_words(123456,p_lang),
+    'arabicWordsConfirmed',p_lang='ar' AND app.cheque_words_ar_confirmed(),
     'payee',CASE p_lang WHEN 'ar' THEN 'نموذج' ELSE 'SPÉCIMEN' END,'place',CASE p_lang WHEN 'ar' THEN 'الرباط' ELSE 'Rabat' END,
     'issueDate',app.today(),'dueDate',app.today()+30,'drawerName',CASE p_lang WHEN 'ar' THEN 'نموذج' ELSE 'SPÉCIMEN' END,
     'drawerAddress',CASE p_lang WHEN 'ar' THEN 'عنوان تجريبي' ELSE 'Rue exemple' END,
@@ -213,15 +252,17 @@ BEGIN
   IF i.state<>'prepared' OR i.handwritten OR NOT EXISTS (SELECT 1 FROM public.instrument_leaves
       WHERE company_id=c AND book_id=i.book_id AND id=i.leaf_id AND issued_instrument_id=i.id AND state='printing' FOR UPDATE)
     THEN RAISE EXCEPTION 'invalid_transition'; END IF;
-  IF i.words_lang='ar' THEN RAISE EXCEPTION 'arabic_words_unconfirmed'; END IF;
+  IF i.words_lang='ar' AND NOT app.cheque_words_ar_confirmed() THEN RAISE EXCEPTION 'arabic_words_unconfirmed'; END IF;
   SELECT pp.* INTO p FROM public.printer_profiles pp JOIN public.bank_accounts a ON a.company_id=pp.company_id
     AND a.id=i.bank_account_id AND a.active
-    WHERE pp.company_id=c AND pp.id=p_profile AND pp.kind=i.kind AND pp.last_test_at IS NOT NULL
+    WHERE pp.company_id=c AND pp.id=p_profile AND pp.kind=i.kind
+      AND pp.scale_ok_at IS NOT NULL AND pp.position_leaf_ok_at IS NOT NULL
       AND pp.accounts->>a.id::text=encode(sha256(a.rib_enc),'hex') FOR SHARE OF pp;
   IF NOT FOUND THEN RAISE EXCEPTION 'profile_uncalibrated'; END IF;
   l:=app._instrument_layout(i.kind,p.bank_scope);
   IF l.id IS DISTINCT FROM p.layout_id THEN RAISE EXCEPTION 'profile_uncalibrated'; END IF;
   paper:=jsonb_build_object('kind',i.kind,'lang',i.words_lang,'amountCentimes',i.amount_centimes,
+    'arabicWordsConfirmed',i.words_lang='ar' AND app.cheque_words_ar_confirmed(),
     'words',app.cheque_amount_in_words(i.amount_centimes,i.words_lang),'payee',i.payee_name,'place',i.place,
     'issueDate',i.issue_date,'dueDate',i.due_date,'drawerName',i.drawer_name,'drawerAddress',i.drawer_address,'cause',i.cause);
   INSERT INTO public.print_jobs(company_id,issued_instrument_id,leaf_id,book_id,layout_id,layout_version,printer_profile_id,
@@ -241,6 +282,7 @@ BEGIN
   SELECT * INTO j FROM public.print_jobs WHERE company_id=c AND id=p_job AND requested_by=app.current_user_id() FOR UPDATE;
   IF NOT FOUND THEN RAISE EXCEPTION 'not_found'; END IF;
   IF j.result NOT IN ('pending','test') OR j.sha256 IS NOT NULL THEN RAISE EXCEPTION 'invalid_transition'; END IF;
+  IF j.snapshot#>>'{paper,lang}'='ar' AND NOT app.cheque_words_ar_confirmed() THEN RAISE EXCEPTION 'arabic_words_unconfirmed'; END IF;
   IF j.result='pending' THEN
     SELECT f.number INTO n FROM public.instrument_leaves f JOIN public.issued_instruments i
       ON (i.company_id,i.id,i.leaf_id)=(f.company_id,f.issued_instrument_id,f.id)
@@ -260,7 +302,7 @@ BEGIN
   PERFORM app.instrument_print_open(p_job);
   UPDATE public.print_jobs SET sha256=p_hash WHERE company_id=app.current_company_id() AND id=p_job;
 END $$;
-CREATE FUNCTION app.instrument_specimen_confirm(p_job uuid) RETURNS void
+CREATE FUNCTION app.instrument_specimen_confirm(p_job uuid,p_real_leaf boolean DEFAULT false) RETURNS void
 LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,app,public,pg_temp AS $$
 DECLARE c uuid:=app.current_company_id(); j public.print_jobs; p public.printer_profiles;
 BEGIN
@@ -269,11 +311,12 @@ BEGIN
   IF NOT FOUND THEN RAISE EXCEPTION 'not_found'; END IF;
   SELECT * INTO STRICT p FROM public.printer_profiles WHERE company_id=c AND id=j.printer_profile_id FOR UPDATE;
   IF j.sha256 IS NULL OR p.revision<>j.profile_revision THEN RAISE EXCEPTION 'invalid_transition'; END IF;
+  IF j.snapshot->>'mode'='position' AND p_real_leaf IS NOT TRUE THEN RAISE EXCEPTION 'profile_uncalibrated'; END IF;
   IF j.answered_at IS NOT NULL THEN RETURN; END IF;
   IF j.snapshot->>'mode'='scale' THEN
     UPDATE public.printer_profiles SET scale_ok_at=now() WHERE id=p.id;
   ELSIF p.scale_ok_at IS NOT NULL AND j.snapshot->>'mode'='position' THEN
-    UPDATE public.printer_profiles SET last_test_at=now() WHERE id=p.id;
+    UPDATE public.printer_profiles SET position_leaf_ok_at=now() WHERE id=p.id;
   ELSE RAISE EXCEPTION 'profile_uncalibrated'; END IF;
   UPDATE public.print_jobs SET answered_by=app.current_user_id(),answered_at=now() WHERE id=j.id;
 END $$;
@@ -304,7 +347,7 @@ BEGIN
     INSERT INTO public.audit_read_rules(table_name,permission_code) VALUES(t,'cheques.issue');
   END LOOP;
   FOREACH signature IN ARRAY ARRAY['app._instrument_layout(text,text)'::regprocedure,'app._instrument_live_job(uuid,uuid)'::regprocedure,
-    'app._print_job_immutable()'::regprocedure] LOOP
+    'app._print_job_immutable()'::regprocedure,'app._issued_words_guard()'::regprocedure,'app._instrument_rib_changed()'::regprocedure] LOOP
     EXECUTE format('ALTER FUNCTION %s OWNER TO app_owner',signature);
     EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC,app_user',signature);
   END LOOP;
@@ -312,7 +355,7 @@ BEGIN
     'app.instrument_issue_place()'::regprocedure,'app.instrument_print_profile(uuid,text,text,text,jsonb,jsonb)'::regprocedure,
     'app.instrument_specimen(uuid,text,text)'::regprocedure,
     'app.instrument_print_open(uuid)'::regprocedure,'app.instrument_print_delivered(uuid,text)'::regprocedure,
-    'app.instrument_specimen_confirm(uuid)'::regprocedure] LOOP
+    'app.instrument_specimen_confirm(uuid,boolean)'::regprocedure] LOOP
     EXECUTE format('ALTER FUNCTION %s OWNER TO app_owner',signature);
     EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC',signature);
     EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO app_user',signature);

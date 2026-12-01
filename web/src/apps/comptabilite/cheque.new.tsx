@@ -27,14 +27,17 @@ export function NewChequeDialog({ onClose }: { onClose: () => void }) {
   const bookId = selected || active[0]?.id || '';
   const [payee, setPayee] = useState('');
   const { transport } = useSession();
-  const defaultPlace = useQuery({
+  const preparation = useQuery({
     queryKey: ['issued.issue-place'], retry: false,
-    queryFn: () => client.route(() => transport.post('/v1/instrument-print/issue-place', {}), z.strictObject({ city: z.string().nullable() }))
+    queryFn: () => client.route(() => transport.post('/v1/instrument-print/issue-place', {}),
+      z.strictObject({ city: z.string().nullable(), arabicWordsConfirmed: z.boolean() }))
   });
   const [enteredPlace, setPlace] = useState<string | null>(null);
-  const place = enteredPlace ?? defaultPlace.data?.city ?? '';
+  const place = enteredPlace ?? preparation.data?.city ?? '';
   const [amount, setAmount] = useState('');
-  const [lang, setLang] = useState<'fr' | 'ar'>(() => i18n.language.startsWith('ar') ? 'ar' : 'fr');
+  const [selectedLanguage, setLanguage] = useState<'fr' | 'ar' | null>(null);
+  const arabicConfirmed = preparation.data?.arabicWordsConfirmed === true;
+  const lang = arabicConfirmed ? (selectedLanguage ?? (i18n.language.startsWith('ar') ? 'ar' : 'fr')) : 'fr';
   const [issueDate, setIssueDate] = useState<string | null>(todayIso);
   const [draftDate, setDraftDate] = useState<string | null>(issueDate);
   const [rejected, setRejected] = useState<string | null>(null);
@@ -81,11 +84,13 @@ export function NewChequeDialog({ onClose }: { onClose: () => void }) {
         {future && <p className="o-field__error" id={id + '-future'} role="alert">{label('compta:money.refusal.cheque_future_date')}</p>}
       </div>
       <label className="o-field o-money__row">{label(key('language'))}
-        <select className="o-field__input" value={lang} onChange={e => setLang(e.target.value === 'ar' ? 'ar' : 'fr')}>
-          <option value="fr">{label(key('fr'))}</option><option value="ar">{label(key('ar'))}</option>
+        <select className="o-field__input" value={lang} onChange={e => setLanguage(e.target.value === 'ar' ? 'ar' : 'fr')}>
+          <option value="fr">{label(key('fr'))}</option>
+          {arabicConfirmed && <option value="ar">{label(key('ar'))}</option>}
         </select>
       </label>
+      {!arabicConfirmed && <p role="status">{label(key('arabicSoon'))}</p>}
       {write.refusal !== 'cheque_future_date' && <RefusalLine refusal={write.refusal} />}
-      {permissions.has('cheques.issue') && books.data && <ChequeCalibration books={books.data.filter(b => b.status !== 'closed')} />}
+      {permissions.has('cheques.issue') && books.data && <ChequeCalibration books={books.data.filter(b => b.status !== 'closed')} lang={lang} />}
     </div></Dialog>;
 }

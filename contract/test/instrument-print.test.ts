@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { DEFAULT_PRINT_PROFILE, PrinterSave, PrintProfileSchema, SpecimenRequest } from '../src/instrument-print.js';
+import { DEFAULT_PRINT_PROFILE, PrinterSave, PrintProfileSchema, SpecimenConfirmation, SpecimenRequest } from '../src/instrument-print.js';
 
 const id = '10000000-0000-4000-8000-000000000001';
 
@@ -17,7 +17,10 @@ it('accepts only half-millimetre printer and field corrections within twenty mil
 it('accepts only sample job requests and derives the bank and layout from the saved book', () => {
   const sample = { profileId: id, mode: 'position', lang: 'ar' };
   expect(SpecimenRequest.parse(sample)).toEqual(sample);
-  for (const extra of [{ mode: 'live' }, { words: 'libre' }, { issuedInstrumentId: id }, { leafId: id }]) {
+  expect(SpecimenConfirmation.parse({}).checkedAgainstRealLeaf).toBe(false);
+  expect(SpecimenConfirmation.parse({ checkedAgainstRealLeaf: true }).checkedAgainstRealLeaf).toBe(true);
+  expect(SpecimenConfirmation.safeParse({ checkedAgainstRealLeaf: 'yes' }).success).toBe(false);
+  for (const extra of [{ mode: 'live' }, { words: 'libre' }, { issuedInstrumentId: id }, { leafId: id }, { arabicWordsConfirmed: true }]) {
     expect(SpecimenRequest.safeParse({ ...sample, ...extra }).success).toBe(false);
   }
   for (const extra of [{ bankCode: '007' }, { layoutId: id }, { calibrated: true }]) {

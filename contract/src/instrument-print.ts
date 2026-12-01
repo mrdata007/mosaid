@@ -24,7 +24,7 @@ export const PrintProfileSchema = z.strictObject({
   dx: offset, dy: offset, nudges: z.partialRecord(PrintFieldKey, z.tuple([offset, offset])), nonEndossable: z.boolean()
 });
 export const PrintPaperSchema = z.strictObject({
-  kind: InstrumentKind, lang: PrintLanguage,
+  kind: InstrumentKind, lang: PrintLanguage, arabicWordsConfirmed: z.boolean().optional(),
   amountCentimes: integer.min(1).max(1_000_000_000_000), words: z.string().min(1).max(1000), payee: z.string().min(1).max(200),
   place: z.string().min(1).max(120), issueDate: IsoDate, dueDate: IsoDate.nullable(), drawerName: z.string().nullable(),
   drawerAddress: z.string().nullable(), cause: z.string().nullable(), draweeName: z.string().optional(),
@@ -36,10 +36,11 @@ export const PrinterLookup = z.strictObject({ bookId: Id, printer: z.string().tr
 export const PrinterSave = PrinterLookup.extend({ settings: PrintProfileSchema });
 export const SpecimenRequest = z.strictObject({ profileId: Id, mode: z.enum(['scale', 'position']), lang: PrintLanguage });
 export const PrintJobId = z.strictObject({ id: Id });
+export const SpecimenConfirmation = z.strictObject({ checkedAgainstRealLeaf: z.boolean().default(false) });
 export const PrinterStatus = z.strictObject({
   id: Id.nullable(), layoutId: Id, layout: InstrumentLayoutSchema,
   version: integer.positive(), bankCode: z.string().regex(/^\d{3}$/).nullable(), bankFamily: z.string().nullable(),
-  settings: PrintProfileSchema, scaleOk: z.boolean(), calibrated: z.boolean()
+  settings: PrintProfileSchema, generic: z.boolean(), scaleOk: z.boolean(), calibrated: z.boolean()
 });
 export const DEFAULT_PRINT_PROFILE: z.output<typeof PrintProfileSchema> = {
   sheet: 'a4', feedEdge: 'long', align: 'left', rotate: 0, dx: 0, dy: 0, nudges: {}, nonEndossable: false,

@@ -113,7 +113,11 @@ describe('BAM PDF at actual size', () => {
     }
     const ar = { ...paper, lang: 'ar' as const, words: 'ألف درهم', payee: 'شركة الأطلس' };
     await expect(renderInstrument(l, profile, ar, 'live')).rejects.toThrow('arabic_words_unconfirmed');
-    expect((await renderInstrument(l, profile, ar, 'position')).toString('latin1')).toContain('/FontFile2');
+    const approved = { ...ar, arabicWordsConfirmed: true };
+    expect((await renderInstrument(l, profile, approved, 'live')).toString('latin1')).toContain('/FontFile2');
+    await expect(renderInstrument(l, profile, { ...approved, lang: 'fr' }, 'live')).rejects.toThrow('arabic_words_unconfirmed');
+    await expect(renderInstrument(l, profile, ar, 'position')).rejects.toThrow('arabic_words_unconfirmed');
+    expect((await renderInstrument(l, profile, approved, 'position')).toString('latin1')).toContain('/FontFile2');
     expect(pdfText(await renderInstrument(l, profile, paper, 'scale'))).toContain('100 mm');
   });
 });

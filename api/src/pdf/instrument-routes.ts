@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { DEFAULT_PRINT_PROFILE, PrinterLookup, PrinterSave, PrinterStatus, PrintJobId, PrintSnapshot, SpecimenRequest, z } from '@erp/contract';
+import { DEFAULT_PRINT_PROFILE, PrinterLookup, PrinterSave, PrinterStatus, PrintJobId, PrintSnapshot, SpecimenConfirmation, SpecimenRequest, z } from '@erp/contract';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import type { DbConn } from '../db.js';
 import { ApiError } from '../errors.js';
@@ -40,13 +40,15 @@ function layoutError(err: unknown): never {
   throw err;
 }
 /** B4 also calls this in its begin transaction, so a fit error rolls the leaf back to reserved. */
-export async function renderInstrumentJobs(conn: Pick<DbConn, 'query'>, ids: string[]): Promise<Buffer> {
+export async function renderInstrumentJobs(conn: Pick<DbConn, 'query'>, ids: string[], scope: 'specimen' | 'live'): Promise<Buffer> {
   if (!batch.safeParse({ ids }).success) throw new ApiError(400, 'invalid_input');
   const jobs = [];
   // Acquire row locks in a stable order even for overlapping batches.
   for (const id of [...ids].sort()) {
     const [row] = await conn.query<{ v: unknown }>('SELECT app.instrument_print_open($1) AS v', [id]);
-    jobs.push(delivery.parse(row?.v));
+    const job = delivery.parse(row?.v);
+    if ((job.snapshot.mode === 'live') !== (scope === 'live')) throw new ApiError(409, 'invalid_transition');
+    jobs.push(job);
   }
   const first = jobs[0]!;
   if (jobs.length > 1 && (!first.bookId || jobs.some(job =>
@@ -90,7 +92,8 @@ export function registerInstrumentPrintRoutes(app: FastifyInstance, deps: Deps) 
     });
   }
   app.post('/v1/instrument-print/issue-place', options, req =>
-    asIssuer(req, async conn => (await conn.query<{ city: string | null }>('SELECT app.instrument_issue_place() AS city'))[0]!));
+    asIssuer(req, async conn => (await conn.query<{ city: string | null; arabicWordsConfirmed: boolean }>(
+      'SELECT app.instrument_issue_place() AS city, app.cheque_words_ar_confirmed() AS "arabicWordsConfirmed"'))[0]!));
   app.post('/v1/instrument-print/profile', options, req => profile(req, false));
   app.post('/v1/instrument-print/profile/save', options, req => profile(req, true));
   app.post('/v1/instrument-print/specimen', options, req => {
@@ -99,11 +102,15 @@ export function registerInstrumentPrintRoutes(app: FastifyInstance, deps: Deps) 
   });
   app.post('/v1/instrument-print/:id/confirm', options, req => {
     const { id } = input(PrintJobId, req.params);
-    return asIssuer(req, async conn => { await conn.query('SELECT app.instrument_specimen_confirm($1)', [id]); return { ok: true }; });
+    const { checkedAgainstRealLeaf } = input(SpecimenConfirmation, req.body);
+    return asIssuer(req, async conn => {
+      await conn.query('SELECT app.instrument_specimen_confirm($1,$2)', [id, checkedAgainstRealLeaf]);
+      return { ok: true };
+    });
   });
   async function pdf(req: FastifyRequest, ids: string[]) {
     return asIssuer(req, async conn => {
-      const bytes = await renderInstrumentJobs(conn, ids);
+      const bytes = await renderInstrumentJobs(conn, ids, 'specimen');
       const hash = createHash('sha256').update(bytes).digest('hex');
       for (const id of ids) await conn.query('SELECT app.instrument_print_delivered($1,$2)', [id, hash]);
       return bytes;

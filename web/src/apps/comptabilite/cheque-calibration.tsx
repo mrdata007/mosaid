@@ -2,7 +2,7 @@ import { PrintJobId, PrinterStatus, z, type instrumentBooksList, type OpOutput }
 import { useEffect, useState } from 'react';
 import { useApiClient } from '../../api/query';
 import { useSession } from '../../auth/session';
-import { i18n } from '../../i18n';
+
 import { useLabel } from '../../shell/context';
 import { ErrorState } from '../../views/states/states';
 import type { LabelKey } from '../registry';
@@ -12,7 +12,7 @@ type Books = OpOutput<typeof instrumentBooksList>;
 const key = (name: string) => ('compta:issuedCheque.' + name) as LabelKey;
 const base = '/v1/instrument-print/';
 
-export function ChequeCalibration({ books }: { books: Books }) {
+export function ChequeCalibration({ books, lang }: { books: Books; lang: 'fr' | 'ar' }) {
   const label = useLabel(), client = useApiClient(), { transport } = useSession();
   const [selected, setSelected] = useState('');
   const bookId = selected || books[0]?.id || '';
@@ -40,13 +40,13 @@ export function ChequeCalibration({ books }: { books: Books }) {
     const settings = { ...status.settings, dx: offsets[0]!, dy: offsets[1]!, sheet };
     const saved = await client.route(() => transport.post(base + 'profile/save', { bookId, printer, settings }), PrinterStatus);
     setStatus(saved);
-    const job = await client.route(() => transport.post(base + 'specimen', { profileId: saved.id, mode, lang: i18n.language.startsWith('ar') ? 'ar' : 'fr' }), PrintJobId);
+    const job = await client.route(() => transport.post(base + 'specimen', { profileId: saved.id, mode, lang }), PrintJobId);
     const blob = await client.route(() => transport.post(base + job.id + '/pdf', {}), z.instanceof(Blob));
     setPreview({ url: URL.createObjectURL(blob), id: job.id, mode });
   }
   async function confirm() {
     if (!preview) return;
-    await client.route(() => transport.post(base + preview.id + '/confirm', {}), z.strictObject({ ok: z.literal(true) }));
+    await client.route(() => transport.post(base + preview.id + '/confirm', { checkedAgainstRealLeaf: preview.mode === 'position' }), z.strictObject({ ok: z.literal(true) }));
     setPreview(null); await lookup();
   }
   const changed = !!status && (offsets[0] !== status.settings.dx || offsets[1] !== status.settings.dy || sheet !== status.settings.sheet);
@@ -60,6 +60,7 @@ export function ChequeCalibration({ books }: { books: Books }) {
       <button type="button" disabled={!bookId || !printer.trim()} onClick={() => void run(lookup)}>{label(key('loadProfile'))}</button>
       {status && <>
         <p role="status">{label(key(status.calibrated && !changed ? 'calibrated' : 'uncalibrated'))}</p>
+        {status.generic && (!status.calibrated || changed) && <p role="status">{label(key(status.layout.kind === 'lcn' ? 'genericLcn' : 'genericCheque'))}</p>}
         <label className="o-field">{label(key('sheet'))}<select className="o-field__input" value={sheet}
           onChange={e => { setSheet(e.target.value === 'exact' ? 'exact' : 'a4'); setPreview(null); }}>
           <option value="a4">{label(key('a4'))}</option><option value="exact">{label(key('exact'))}</option>

@@ -83,8 +83,8 @@ function pageSetup(doc: Doc, kind: PrintPaper['kind'], p: PrintProfile) {
   }
 }
 function date(iso: string) { return iso.split('-').reverse().join('/'); }
-function values(p: PrintPaper, mode: Mode): Partial<Record<Key, string>> {
-  const words = mode === 'live' || p.lang === 'fr' ? printableChequeWords(p.words, p.lang) : p.words;
+function values(p: PrintPaper): Partial<Record<Key, string>> {
+  const words = printableChequeWords(p.words, p.lang, p.arabicWordsConfirmed);
   const units = Math.floor(p.amountCentimes / 100).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
   return {
     amount_digits: units + ',' + String(p.amountCentimes % 100).padStart(2, '0'), amount_words: words,
@@ -177,7 +177,7 @@ export async function renderInstrumentPages(pages: InstrumentPage[]): Promise<Bu
     pageSetup(doc, paper.kind, profile);
     if (mode !== 'live') specimen(doc, layout, mode, paper.lang);
     if (mode === 'scale') continue;
-    const data = values(paper, mode);
+    const data = values(paper);
     for (const f of fields) {
       if (f.key === 'non_endossable' && !profile.nonEndossable) continue;
       const v = data[f.key];
