@@ -116,8 +116,11 @@ Source: https://www.bkam.ma/content/download/498838/4962761/Circulaire%2012G06%2
 - OK — The stub (talon) layout is left to each bank and is never on the bottom or right edge (art. 7).
 - UNCONFIRMED — Whether any later BAM text changed the size or the band (none listed on the BAM page on
   2026-11-30).
-- UNCONFIRMED — Pre-crossed / "non endossable" cheques: we assume the bank pre-prints the crossing on the
-  books it delivers. v1 prints no crossing. To confirm on the collected forms.
+- Under Commerce Code art. 310 as amended by law 71-24, effective 29 January 2026, banks issue
+  pre-crossed or non-endorsable cheques by default. Crossing bars are bank printing. Mosaid may print
+  the words « non endossable » only when enabled on a cheque layout with a dedicated box. The option
+  defaults to off. [Bulletin officiel 7478](https://www.sgg.gov.ma/BO/AR/3111/2026/BO_7478_Ar.pdf#page=57)
+- The bank owns the counterfoil (talon). B3 prints only on the detached leaf area.
 
 ### 2.2 LCN form — BAM decision 20/G/2007 of 27 Feb 2007 and lettre circulaire 41/DOMC/07 of 20 March 2007 (read 2026-11-30)
 
@@ -154,10 +157,9 @@ and https://www.bkam.ma/content/download/498843/4962771/LC%2041-DOMC-2007.pdf
   Secondary source read 2026-11-30: https://upsilon-consulting.com/cheque-maroc/ (updated 2026).
   The pre-printed form carries most of them; **we add: amount, beneficiary, place, date. The signature is
   always by hand.**
-- UNCONFIRMED article number — When figures and words differ, the words win. Reported by secondary sources
-  for the Moroccan cheque without a readable article number (thought to be art. 247). Consequence for us
-  whatever the number: **the words are the amount**; they are computed by the server from the same integer
-  centimes as the figures, never typed.
+- Under Commerce Code art. 247, the amount in words prevails when it differs from the figures on a
+  cheque. Both must come from the same stored integer centimes. Only B1's server speller supplies the
+  words printed in zone 3. [Ministry of Justice, Code de commerce, art. 247](https://adala.justice.gov.ma/api/uploads/2024/03/01/Code%20de%20commerce_compressed-1709282723074.pdf#page=88)
 - REPO — Bill of exchange mentions, art. 159; presentation on the due day or within 5 working days, art.
   184; protest within 5 working days, art. 197.
 - REPO — A cheque is payable on sight (art. 267); presentation within 20 days when issued and payable in
@@ -279,19 +281,23 @@ real form, which day, who).
 `fields` = one entry per key: `x`, `y`, `w`, `h` (box), `font_size`, `min_font_size`, `align`, `max_lines`,
 `line_gap`, `dir` (ltr | rtl), `filler`. Keys:
 - cheque: `amount_digits`, `amount_words` (2 lines: the second line may start further left, so it takes
-  `line2_x`), `payee`, `place`, `date`.
+  `line2_x`), `payee`, `place`, `date`, and an optional `non_endossable` text box as specified in §2.1.
 - lcn: `drawer_name`, `drawer_address`, `payee`, `place_date`, `due_date`, `amount_digits`,
   `amount_words`, `cause`, and optional `drawee_name`, `drawee_address`, `drawee_account`,
   `drawee_branch` (only if the bank left zones 12 / 13 blank).
 
 Rules of drawing:
-- Amount in figures: `#1 234,56#`, fixed-width digits, non-breaking thin spaces, filler both sides.
+- Start the amount in figures flush with the left edge of its writing box (cheque zone 2), including on
+  Arabic papers. The first digit cannot be preceded by whitespace that could take another digit.
+  Use the same integer centimes for both the figures and B1's `app.cheque_amount_in_words`.
 - Amount in words: first letter capital; wrapped on word boundaries over `max_lines`; if it does not fit,
   the font shrinks by 0.5 pt steps to `min_font_size` (7 pt); still too long -> error `words_too_long`, the
   user writes that one by hand (the leaf stays reserved). After the last word: a filler line of `—` to
   the end of the box, so nothing can be added.
 - Arabic words: through `arabic.ts`, right-aligned, box mirrored (`dir: rtl`).
-- Date: `DD/MM/YYYY`. Place: the company's city by default.
+- Use the selected French or Arabic language across one paper, including the payee, place and issue
+  date (`DD/MM/YYYY`). Preserve the spelling of supplied names. The place defaults to the company's
+  city. A future cheque issue date displays « un chèque est payable à vue ». See §4.2 for the save rule.
 - Beneficiary: upper case as stored; too long -> shrink, then error `payee_too_long`.
 - On a supplier LCN, draw `drawer_name` and `drawer_address` in zone 3 using the layout's small type.
   Keep zones 10, 14 and 17 clear of ink on the real form for the signatures described in §2.2.
@@ -302,8 +308,14 @@ Where layouts come from:
   is ever written from memory or from another country's form.
 - **Company copy**: a company may copy a global layout and nudge each field (arrows, 0.5 mm steps) after a
   test print. The copy belongs to the company; the global one is untouched.
-- Unknown bank: start from "Modèle BAM générique" (built from the first forms collected, status `draft`),
-  and the screen says clearly "à régler avec une feuille de test".
+- Ship a generic BAM template for each form kind as the fallback for every bank. Derive its boxes from
+  the proportions of the cheque circular's annex (p. 9) or the LCN circular's annex (p. 6), and mark
+  it `draft`. Record the source page and the form boundary used. Bank measurements can replace the
+  generic template for that bank and form kind.
+- Select a bank template by the first three digits of the account's RIB. Preserve leading zeroes.
+  The printing flow needs only that prefix. The initial mappings are 007 Attijariwafa, 011 Bank of
+  Africa, 013 BMCI, 021 Crédit du Maroc, 022 SGMB, 101–197 Banque Populaire, 225 CAM, 230 CIH,
+  350 Al Barid and 360–366 participative banks. An unknown prefix also selects the generic template.
 
 ### 3.4 Printer profile and calibration
 
@@ -312,9 +324,9 @@ Table `printer_profiles` (per company, named: "Imprimante bureau"):
 right; form fed short edge or long edge first), `rotate` (0 | 90 | 180 | 270), `dx`, `dy` (offset, 0.1 mm,
 limited to +/- 20 mm), `scale_ok_at` (when the 100 mm check passed), `last_test_at`.
 
-- `sheet = a4` (default): the PDF page is A4; the form is drawn at the place where this printer's manual
-  feed takes a small paper (the three usual places: left edge, centred, right edge). The user prints "at
-  100 %". This is the most reliable way with office printers because the driver believes it prints A4.
+- `sheet = a4` (default): the PDF page is A4. Anchor the form at a fixed registration corner for the
+  chosen feed configuration. Apply translation and rotation at unit scale. Show « Taille réelle / 100 % »
+  at printing. The calibration sheet verifies the actual output from the viewer and driver.
 - `sheet = exact`: the PDF page is exactly the form (175 x 80 or 200 x 105). For printers with a real
   custom-size setting. Offered, not default.
 - The PDF sets `ViewerPreferences / PrintScaling = None` so viewers propose "actual size".
@@ -329,7 +341,10 @@ Calibration, three steps, all on plain paper or on a photocopy, never on a real 
    sheet cut to the form size or on a photocopy of the cheque. The user holds it against a real cheque at
    a window, and moves the print with four arrows (0.5 mm) or types the gap read on the ruler marks
    printed at the corners. Reprint until it sits right.
-3. **Confirm**: "C'est bon" stores `dx`, `dy`, `last_test_at`. A profile not confirmed can only test-print.
+3. **Confirm**: save the horizontal and vertical correction in 0.5 mm steps for this printer, bank and
+   form kind. Apply it uniformly to every field, then apply any individual field nudge. Show the
+   « non calibré » warning until a test print is confirmed. A changed calibration requires a new test.
+   A profile awaiting confirmation can only test-print.
 
 A profile is tied to a printer AND a way of feeding. A new printer, a new driver or a new PC = a new test
 (the screen asks "même imprimante que la dernière fois ?" when the device changed).
@@ -661,8 +676,12 @@ the client — better: **no client implementation at all**, the preview asks the
 - For a fixture layout (test values, not a real bank): each field's text origin within 0.05 mm of
   (`x + dx`, `y + dy`) after the profile's placement and rotation — one test per `feed_align` and `rotate`.
 - Offset: `dx = +1.5 mm`, `dy = -0.5 mm` moves every operator by exactly 4.25 pt and -1.42 pt.
-- **No operator at all in the bottom 16 mm** of the form, for every shipped layout (loop over all layouts).
-- No image, no line, no rectangle in a real print; a test print has the frame and the word SPÉCIMEN.
+- For every shipped layout, verify the complete calibrated and nudged boxes fit inside the form, above
+  the bottom 16 mm (plus the 1 mm design margin). Test the physical bounds on the exact sheet and A4
+  carrier. Keep marks off the stub and the magnetic band, including on calibration sheets.
+- No image, line, rectangle or crossing bars in a real print. A test print has registration marks and
+  the word SPÉCIMEN inside the printable area. Verify that cheque figures start flush left and that
+  « non endossable » appears only for an enabled box.
 - The cheque number, any RIB of ours, and the signature never appear in a cheque / LCN PDF text.
 - Supplier LCN fixture with distinct supplier, beneficiary and client names: the supplier's name and
   address print in zone 3 at the drawer font size, and the beneficiary prints in zone 4. Check the
@@ -773,8 +792,7 @@ each supported bank printed by a non-developer following only the screens.
 - Field coordinates of every bank form (none exist in any official text).
 - RIB key formula and field order (circular 8/G/92 not found).
 - LCN identifier length.
-- Article number for "words win over figures"; day counts for cheque prescription.
-- Pre-printed crossing / non-endorsable mention on business cheque books.
+- Day counts for cheque prescription.
 - pdfkit `PrintScaling` support and how Chrome, Edge, Firefox, Android and iOS treat it.
 - CGI art. 193 / 11-II wording for 2026; any 69-21 circular after 2023.
 - Transfer order content and whether banks take a free letter; all international transfer rules.
