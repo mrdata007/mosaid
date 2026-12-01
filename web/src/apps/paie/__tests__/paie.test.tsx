@@ -545,7 +545,7 @@ describe('Paie W4-2: worked public holidays and the art. 219 hint', { timeout: 6
   });
 
   it('a day worker with a paid holiday gets the art. 219 hint and can still save; monthly staff never see it', async () => {
-    const hint = /Jour férié non travaillé \(art\. 219\) : un journalier ou un horaire y a droit s'il a travaillé la veille, ou au moins 13 jours/;
+    const hint = /Jour férié non travaillé \(art\. 219\) : un journalier ou un horaire y a droit s'il a travaillé la veille, ou le nombre minimum de jours fixé par la loi/;
     const { user, calls } = renderAt(at('saisie'));
     let dialog = await openFill(user, 'Brahim Démo');
     expect(within(dialog).queryByText(hint)).toBeNull();

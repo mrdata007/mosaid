@@ -178,6 +178,8 @@ describe('W4-2: worked public holidays in the fill, the art. 219 warning', () =>
       for (const k of ['fill.workedHolidayDays', 'fill.workedHolidayHelp', 'fill.holidayEligibility', 'fill.problem.workedHolidayDays']) {
         expect(typeof at(cat, k), k).toBe('string');
       }
+      // Lead on #252: no legal figure typed in the note; the minimum is the dated legal row's (server warning only).
+      expect(String(at(cat, 'fill.holidayEligibility')).replace('219', '')).not.toMatch(/\d/);
     }
   });
 });

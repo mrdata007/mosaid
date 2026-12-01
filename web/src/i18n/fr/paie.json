@@ -122,7 +122,7 @@
     "paidDays": "Jours payés",
     "paidLeaveDays": "Congé payé",
     "paidHolidayDays": "Jour férié payé",
-    "holidayEligibility": "Jour férié non travaillé (art. 219) : un journalier ou un horaire y a droit s'il a travaillé la veille, ou au moins 13 jours le mois précédent. Vérifiez-le : ce n'est qu'un rappel.",
+    "holidayEligibility": "Jour férié non travaillé (art. 219) : un journalier ou un horaire y a droit s'il a travaillé la veille, ou le nombre minimum de jours fixé par la loi le mois précédent. Vérifiez-le : ce n'est qu'un rappel.",
     "workedHolidayDays": "Jour férié travaillé",
     "workedHolidayHelp": "Ajoute +100 % du salaire du jour. Le jour lui-même est déjà compté dans le temps travaillé : il n'ajoute aucun jour déclaré à la CNSS.",
     "overtime": "Heures supplémentaires",
