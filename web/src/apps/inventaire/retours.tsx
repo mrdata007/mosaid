@@ -457,10 +457,11 @@ export const RETOUR_FORM: FormDef<DeliveryReturn, ReturnDraft, ReturnLineDraft> 
   right: [
     { id: 'returnDate', labelKey: k('fields.date'), widget: 'date', required: true, get: (d) => d.returnDate, set: (d, v) => ({ ...d, returnDate: (v as string | null) ?? null }) } satisfies RF,
     { id: 'location', labelKey: k('fields.location'), widget: 'selection', get: (d) => d.locationId, set: (d, v) => ({ ...d, locationId: (v as string | null) ?? '' }), useOptions: useReturnLocations } satisfies RF,
+    // G6: the note is on the sheet itself (it was behind a "Note" tab nobody opened)
+    { id: 'note', labelKey: k('fields.comment'), widget: 'text', get: (d) => d.note, set: (d, v) => ({ ...d, note: String(v ?? '') }) } satisfies RF,
   ],
   tabs: [
     { id: 'operations', labelKey: p('tabs.operations') },
-    { id: 'note', labelKey: p('tabs.note'), left: [{ id: 'note', labelKey: k('fields.comment'), widget: 'text', get: (d) => d.note, set: (d, v) => ({ ...d, note: String(v ?? '') }) } satisfies RF], right: [] },
   ],
   lines: {
     get: (d) => d.lines,

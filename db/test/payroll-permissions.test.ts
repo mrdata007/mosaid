@@ -69,25 +69,31 @@ it('preserves installed roles during upgrade and gives only new RH templates fou
   }
 });
 
-it('starts off for every company and only the owner may change the current company switch', async () => {
+// 0972 (Ali, 2026-12-01): payroll follows the plan. Both seeded companies are on Marches, so payroll starts ON for
+// each of them (was: off until the owner opted in); the owner's switch now records an opt-out, still per company.
+it('starts on for every Marches company and only the owner may change the current company switch', async () => {
   const owner = as(existing, 'owner');
   const enabled = (company: SeededCompany) =>
     t.asUser(as(company, 'owner'), (q) => q('SELECT app.payroll_enabled() AS enabled'));
-  expect(await enabled(existing)).toEqual([{ enabled: false }]);
-  expect(await enabled(fresh)).toEqual([{ enabled: false }]);
-  await expect(t.asUser(owner, (q) => q('SELECT app.require_payroll_enabled()'))).rejects.toThrow('forbidden_role');
+  expect(await enabled(existing)).toEqual([{ enabled: true }]);
+  expect(await enabled(fresh)).toEqual([{ enabled: true }]);
+  await t.asUser(owner, (q) => q('SELECT app.require_payroll_enabled()'));
   for (const role of ['admin', 'rh', 'worker'] as const) {
+    await expect(t.asUser(as(existing, role), (q) => q('SELECT app.set_payroll_enabled(false)'))).rejects.toThrow('forbidden_role');
     await expect(t.asUser(as(existing, role), (q) => q('SELECT app.set_payroll_enabled(true)'))).rejects.toThrow('forbidden_role');
   }
   await expect(t.asUser(owner, (q) => q('SELECT app.set_payroll_enabled(NULL)'))).rejects.toThrow('invalid_event');
-  await expect(t.asUser(owner, (q) => q('UPDATE companies SET payroll_enabled = true WHERE id = $1', [existing.companyId])))
-    .rejects.toMatchObject({ code: '42501' });
+  for (const column of ['payroll_enabled', 'payroll_opt_out']) {
+    await expect(t.asUser(owner, (q) => q(`UPDATE companies SET ${column} = true WHERE id = $1`, [existing.companyId])))
+      .rejects.toMatchObject({ code: '42501' });
+  }
+  await t.asUser(owner, (q) => q('SELECT app.set_payroll_enabled(false)'));
+  expect(await enabled(existing)).toEqual([{ enabled: false }]);
+  expect(await enabled(fresh)).toEqual([{ enabled: true }]);
+  await expect(t.asUser(owner, (q) => q('SELECT app.require_payroll_enabled()'))).rejects.toThrow('forbidden_role');
   await t.asUser(owner, (q) => q('SELECT app.set_payroll_enabled(true)'));
   expect(await enabled(existing)).toEqual([{ enabled: true }]);
-  expect(await enabled(fresh)).toEqual([{ enabled: false }]);
   await t.asUser(owner, (q) => q('SELECT app.require_payroll_enabled()'));
-  await t.asUser(owner, (q) => q('SELECT app.set_payroll_enabled(false)'));
-  await expect(t.asUser(owner, (q) => q('SELECT app.require_payroll_enabled()'))).rejects.toThrow('forbidden_role');
 });
 
 it('blocks a connector owner and an AI call on the owner web session, independent of the company switch', async () => {

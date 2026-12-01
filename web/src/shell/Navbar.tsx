@@ -7,6 +7,7 @@ import { useSession } from '../auth/session';
 import { Dropdown } from '../views/Dropdown';
 import { AppGlyph, ChatIcon, LockIcon, MenuIcon, MosaidMark } from '../views/icons-shell';
 import { BarChartIcon, BuildingIcon, CalendarViewIcon, GearIcon, InOutIcon, InvoiceIcon, ListViewIcon, PersonIcon, PhoneIcon, PlusBoxIcon, SmileIcon, StackIcon, TruckIcon } from '../views/icons';
+import { useHiddenActions } from '../apps/comptabilite/finance/agent-menu';
 import { CheckerBadge } from '../apps/verification/CheckerBadge';
 import { ActivityMenu } from './ActivityMenu';
 import { NoticeMenu } from './NoticeMenu';
@@ -69,10 +70,11 @@ function MenuItems({ app, nodes, close, depth, icons = false }: { app: AppDef; n
 
 function AppSections({ app }: { app: AppDef }) {
   const granted = usePermissions();
+  const hidden = useHiddenActions(app.id);
   const label = useLabel();
   return (
     <ul className="o-navbar__sections">
-      {visibleMenu(app, granted, showStubs()).map((section) => (
+      {visibleMenu(app, granted, showStubs(), hidden).map((section) => (
         <li key={section.id}>
           {section.action ? (
             <Link className="o-navbar__item" to={`/a/${app.id}/${section.action}`}>
@@ -94,7 +96,8 @@ function AppSections({ app }: { app: AppDef }) {
 function PhoneMenu({ app }: { app: AppDef }) {
   const { t } = useTranslation('shell');
   const granted = usePermissions();
-  const menu = visibleMenu(app, granted);
+  const hidden = useHiddenActions(app.id);
+  const menu = visibleMenu(app, granted, false, hidden);
   return (
     <div className="o-navbar__burger">
       <Dropdown label={t('sections')} button={<><MenuIcon />{t('sectionMenuShort')}</>} buttonClassName="o-navbar__item o-navbar__icon" menuClassName="o-menu">

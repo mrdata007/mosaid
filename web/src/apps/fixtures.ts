@@ -220,6 +220,8 @@ export function companyServer(
     isOwner?: boolean;
     constructionPack?: boolean;
     payrollEnabled?: boolean;
+    /** 0972: the plan includes payroll (Pro, Marchés). true unless said; false = Atelier. */
+    payrollAvailable?: boolean;
     permissions?: string[];
     recoveryEmail?: string | null;
     /** 0727: 'ht' unless said (the default of a new company). */
@@ -280,6 +282,7 @@ export function companyServer(
       isOwner,
       constructionPack: state.constructionPack,
       payrollEnabled: state.payrollEnabled,
+      payrollAvailable: init.payrollAvailable ?? true,
       ...(init.invoicingStatus ? { invoicingStatus: init.invoicingStatus } : {}),
       invoicingAutoNotice: isOwner && state.invoicingAutoNotice,
       costBasis: state.costBasis,
@@ -386,6 +389,7 @@ export function companyServer(
       op: companySetPayrollEnabled,
       answer: (raw) => {
         if (!isOwner) return fail(403, 'forbidden_role');
+        if ((raw as { on: boolean }).on && init.payrollAvailable === false) return fail(403, 'plan_upgrade_required');
         state.payrollEnabled = (raw as { on: boolean }).on;
         return { status: 200, body: { data: { on: state.payrollEnabled } } };
       },

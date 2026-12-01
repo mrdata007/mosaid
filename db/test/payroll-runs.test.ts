@@ -117,6 +117,8 @@ beforeAll(async () => {
   off = await seedCompany(t, 'Paie runs éteinte');
   await q(as(a, 'owner'), 'SELECT app.set_payroll_enabled(true)');
   await q(as(b, 'owner'), 'SELECT app.set_payroll_enabled(true)');
+  // 0972: a Marches company has payroll from its plan; its owner switches it off (was: off until switched on).
+  await q(as(off, 'owner'), 'SELECT app.set_payroll_enabled(false)');
   const [device] = await admin<{ id: string }>(
     `INSERT INTO enrolled_devices (company_id, label, user_id, enrolled_by, kind)
      VALUES ($1, 'Connecteur de test', $2, $2, 'connector') RETURNING id::text AS id`, [a.companyId, a.userIds.owner]);
@@ -603,9 +605,9 @@ describe('typed rubrics', () => {
     await expect(fill(rh, r, emp, { variables: [{ rubric: 'indemnite_transport', amount_centimes: 1000 }] })).rejects.toThrow('invalid_input');
     await expect(fill(rh, r, emp, { refunds: [{ rubric: 'prime_imposable', amount_centimes: 1000 }] })).rejects.toThrow('invalid_input');
     await expect(fill(rh, r, emp, { variables: [{ rubric: 'prime_imposable', amount_centimes: 0 }] })).rejects.toThrow('invalid_input');
+    // 0974 seeds remboursement_frais as a system refund rubric (typeable, active): only the company gain is added here.
     await admin(`INSERT INTO pay_rubrics (company_id, code, label_fr, label_ar, kind, in_cnss_base, in_ir_base, in_seniority_base, system, position)
-                 VALUES ($1, 'prime_chantier_exo', 'Prime fictive exonérée', 'منحة', 'gain', false, false, false, false, 500),
-                        ($1, 'remboursement_frais', 'Remboursement fictif', 'تعويض', 'refund', false, false, false, false, 510)`, [a.companyId]);
+                 VALUES ($1, 'prime_chantier_exo', 'Prime fictive exonérée', 'منحة', 'gain', false, false, false, false, 500)`, [a.companyId]);
     await fill(rh, r, emp, {
       variables: [{ rubric: 'prime_imposable', amount_centimes: 100000 }, { rubric: 'prime_chantier_exo', amount_centimes: 20000 }],
       refunds: [{ rubric: 'remboursement_frais', amount_centimes: 5000 }],

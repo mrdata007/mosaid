@@ -5,6 +5,7 @@ import {
   billsRequestCheck,
   FINANCE_ALERT_RULES,
   FINANCE_ALERT_STATUSES,
+  financeAgentStatus,
   financeAlertsDecide,
   financeAlertsGet,
   financeAlertsList,
@@ -78,6 +79,9 @@ export function FinanceAlertsPage() {
   const [feedback, setFeedback] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
+  // G3: while the agent is off its actions (decide, mute) are refused by the server: they are not drawn
+  const agent = useOp(financeAgentStatus, {}, { retry: false });
+  const agentOff = agent.data !== undefined && !agent.data.enabled;
   const list = useOp(financeAlertsList, {
     rule: ruleFilter || null,
     status: statusFilter || null,
@@ -297,6 +301,11 @@ export function FinanceAlertsPage() {
                 </p>
               )}
 
+              {agentOff ? (
+                <p className="mo-fin-asof" role="status" data-agent-off="">
+                  {t('financeAgent.alertsAgentOff')}
+                </p>
+              ) : (
               <div className="mo-fin-field">
                 <label htmlFor="fin-alert-reason">{t('financeAgent.reasonLabel')}</label>
                 <textarea
@@ -308,6 +317,7 @@ export function FinanceAlertsPage() {
                   onChange={(e) => setReason(e.target.value)}
                 />
               </div>
+              )}
 
               {feedback && (
                 <p className="mo-fin-asof" role="alert">
@@ -315,6 +325,7 @@ export function FinanceAlertsPage() {
                 </p>
               )}
 
+              {!agentOff && (
               <div className="mo-fin-btn-group">
                 {alert.status === 'nouveau' && alert.canDecide && (
                   <button type="button" className="o-btn o-btn--secondary" disabled={busy} onClick={() => void decide('vu')}>
@@ -342,9 +353,10 @@ export function FinanceAlertsPage() {
                   </>
                 )}
               </div>
+              )}
 
               <div className="mo-fin-btn-group">
-                {(alert.canMute ?? alert.canDecide) && alert.supplierId && (
+                {!agentOff && (alert.canMute ?? alert.canDecide) && alert.supplierId && (
                   <button
                     type="button"
                     className="o-btn o-btn--secondary"
@@ -354,7 +366,7 @@ export function FinanceAlertsPage() {
                     {t('financeAgent.actions.muteSupplier')}
                   </button>
                 )}
-                {(alert.canMute ?? alert.canDecide) && alert.itemId && (
+                {!agentOff && (alert.canMute ?? alert.canDecide) && alert.itemId && (
                   <button
                     type="button"
                     className="o-btn o-btn--secondary"
