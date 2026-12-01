@@ -145,6 +145,8 @@ const CONFLICT: readonly DbCode[] = [
   'advances_unsupported',
   // Payroll C7 (0976)
   'payslip_incomplete',
+  // W4-4 (1030)
+  'occasional_cheque_unsupported',
 ];
 
 function statusOf(code: DbCode): number {

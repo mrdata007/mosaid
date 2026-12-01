@@ -135,6 +135,7 @@ describe('helpers', () => {
     expect(fileNameOf('attachment; filename="mosaid-OCC-2026-0001-fr.pdf"')).toBe('mosaid-OCC-2026-0001-fr.pdf');
     expect(fileNameOf('attachment; filename="../evil.pdf"')).toBeNull();
     expect(occRefusalOf(new ApiFailure(409, 'parameter_missing'))).toBe('parameter_missing');
+    expect(occRefusalOf(new ApiFailure(409, 'occasional_cheque_unsupported'))).toBe('occasional_cheque_unsupported');
     expect(occRefusalOf(new ApiFailure(409, 'phone_taken'))).toBe('other');
     expect(occRefusalOf(new ApiFailure(502, 'internal'))).toBe('network');
   });
@@ -183,11 +184,13 @@ describe('Paiements occasionnels', { timeout: 60_000 }, () => {
     await user.type(within(dialog).getByLabelText('Montant brut (DH)'), '1 000');
     expect(await within(dialog).findByText(/300,00/, {}, T)).toBeInTheDocument();
     expect(within(dialog).getByText(/700,00/)).toBeInTheDocument();
-    await user.click(within(dialog).getByRole('radio', { name: 'Chèque' }));
+    // Virement only for now: no way to pick a cheque, and the form says so.
+    expect(within(dialog).queryByRole('radio')).toBeNull();
+    expect(within(dialog).getByText('Chèque et espèces : bientôt. Pour l’instant, payez par virement.')).toBeInTheDocument();
     await user.click(within(dialog).getByRole('button', { name: 'Préparer' }));
     await waitFor(() => expect(calls('payroll.occasional_create')).toHaveLength(1), T);
     expect(calls('payroll.occasional_payee_save')[0]!.input).toMatchObject({ payeeId: null, fullName: 'Hassan Démo', cin: 'BK654321', address: '3 rue fictive, Rabat' });
-    expect(calls('payroll.occasional_create')[0]!.input).toMatchObject({ payeeId: NEW_PAYEE, paidOn: '2026-11-20', grossCentimes: 100_000, description: 'Plomberie fictive', method: 'cheque' });
+    expect(calls('payroll.occasional_create')[0]!.input).toMatchObject({ payeeId: NEW_PAYEE, paidOn: '2026-11-20', grossCentimes: 100_000, description: 'Plomberie fictive', method: 'virement' });
     await waitFor(() => expect(router.state.location.search).toContain(`p=${NEW}`), T);
   });
 

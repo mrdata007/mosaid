@@ -118,6 +118,9 @@ describe('data and the legal row', () => {
     await expect(q(as(a, 'rh'), SAVE, [randomUUID(), null, 'Autre nom', 'za 100002', 'Rabat'])).rejects.toThrow('duplicate_id_number');
     await expect(q(as(a, 'rh'), CREATE, [randomUUID(), who, '2099-01-01', 1000, 'x', 'virement'])).rejects.toThrow('invalid_date');
     await expect(q(as(a, 'rh'), CREATE, [randomUUID(), who, '2026-03-10', 1000, 'x', 'especes'])).rejects.toThrow('invalid_input');
+    // Virement only for now (Fable review): a cheque is refused in words, and the table holds no cheque either.
+    await expect(q(as(a, 'rh'), CREATE, [randomUUID(), who, '2026-03-10', 1000, 'x', 'cheque'])).rejects.toThrow('occasional_cheque_unsupported');
+    await expect(admin(`UPDATE occasional_payments SET method = 'cheque' WHERE id = $1`, [id])).rejects.toThrow(/check/i);
     await expect(admin(`UPDATE occasional_payments SET net_centimes = net_centimes + 1 WHERE id = $1`, [id])).rejects.toThrow(/check/i);
     // The same event again answers the first result; a discarded draft is never numbered.
     expect((await one(as(a, 'rh'), DISCARD, [randomUUID(), id])).id).toBe(id);
@@ -133,7 +136,7 @@ describe('confirm, posting and reversal (ledger live)', () => {
   beforeAll(async () => {
     who = await payee(a, 'Électricien fictif', 'ZA100003');
     pay1 = await draft(a, who, '2026-04-20', 100000);
-    pay2 = await draft(a, who, '2026-05-05', 123457, 'cheque');
+    pay2 = await draft(a, who, '2026-05-05', 123457);
   });
 
   it('confirming refuses an unsigned rate (rate_unverified); signed: numbered, posted, balanced, ledger clean', async () => {
@@ -194,6 +197,16 @@ describe('confirm, posting and reversal (ledger live)', () => {
     expect((await one(as(a, 'rh'), GET, [pay3])).p.number).toBe('OCC-2026-0003');
   });
 
+  it('confirm checks the three accounts exist now, ledger live or not (rule_missing)', async () => {
+    const co = await seedCompany(t, 'Occasionnels fictifs sans règle');
+    await q(as(co, 'owner'), 'SELECT app.set_payroll_enabled(true)');
+    const w = await payee(co, 'Vitrier fictif', 'ZE100001');
+    const id = await draft(co, w, '2026-02-03', 10000);
+    await admin("DELETE FROM ledger_account_rules WHERE company_id = $1 AND key = 'occasional_pay'", [co.companyId]);
+    await expect(q(as(co, 'rh'), CONFIRM, [randomUUID(), id])).rejects.toThrow('rule_missing');
+    expect((await one(as(co, 'rh'), GET, [id])).p).toMatchObject({ status: 'brouillon', number: null });
+  });
+
   it('ledger off: confirming posts nothing now; the lines wait for the replay (pending events)', async () => {
     const w = await payee(off, 'Plombier fictif', 'ZB100001');
     const id = await draft(off, w, '2026-02-02', 50000);
@@ -222,6 +235,46 @@ describe('rights and the payroll switch', () => {
     await q(as(co, 'owner'), 'SELECT app.set_payroll_enabled(false)');
     await expect(q(as(co, 'owner'), 'SELECT app.payroll_occasional_payees_list() AS l')).rejects.toThrow('forbidden_role');
     await expect(q(as(co, 'owner'), SAVE, [randomUUID(), null, 'X', 'ZD100001', 'Y'])).rejects.toThrow('forbidden_role');
+  });
+});
+
+describe('later migrations keep the branches', () => {
+  it('the replay, the AI ledger wall, the treasury check and the bank flag still carry occasional payments', async () => {
+    const def = async (sig: string) => (await admin<{ d: string }>('SELECT pg_get_functiondef($1::regprocedure) AS d', [sig]))[0]!.d;
+    expect(await def('app._ledger_pending_events(uuid)')).toContain("'occasional_payment'");
+    expect(await def('app._ledger_event_post(text,uuid,text)')).toContain('app._ledger_from_occasional_payment');
+    const wall = await def('app._ledger_ai_hidden_entries(uuid)');
+    expect(wall).toContain("e.source_type IN ('pay_run', 'occasional_payment')");
+    expect(wall).toContain("o.source_type IN ('pay_run', 'occasional_payment')");
+    expect(wall).toContain("k.key = 'occasional_pay'");
+    expect(await def('app._ledger_checks_treasury(date)')).toContain('ledger_occasional_payment_events');
+    expect(await def('app.bank_statement_grid_once(uuid,uuid,date,date,bigint,bigint,jsonb,text)')).toContain('occasional_payee_name_tokens');
+    expect(await admin('SELECT app._ledger_occasional_wired() AS w')).toEqual([{ w: true }]);
+  });
+});
+
+describe('bank lines naming a payee are personal (1032)', () => {
+  it('masked for a bank reader without payroll.view, shown to a payroll.view holder; the tokens are not readable', async () => {
+    const co = await seedCompany(t, 'Occasionnels fictifs banque');
+    await q(as(co, 'owner'), 'SELECT app.set_payroll_enabled(true)');
+    const account = randomUUID();
+    const key = randomUUID();
+    await admin('INSERT INTO company_file_keys(id,company_id,wrapped_key) VALUES ($1,$2,$3)', [key, co.companyId, 'test:' + Buffer.alloc(60).toString('base64')]);
+    await admin(`INSERT INTO bank_accounts(company_id,id,label,bank_name,rib_key_id,rib_enc,rib_last4)
+      VALUES ($1,$2,'Compte fictif','Banque fictive',$3,$4,'0000')`, [co.companyId, account, key, Buffer.concat([Buffer.from('MSDRV1\0\0'), Buffer.alloc(56)])]);
+    await payee(co, 'Zoubairfictif Élbaz', 'ZF100001');
+    const lines = [
+      ['2026-11-02', 'VIR ZOUBAIRFICTIF ELBAZ', '-70000', '11930000'],
+      ['2026-11-03', 'FRAIS TENUE', '-1000', '11929000'],
+    ];
+    const statement = (await one<{ id: string }>(as(co, 'owner'), "SELECT app.bank_statement_grid_once($1,$2,'2026-11-01','2026-11-30',12000000,11929000,$3) AS id",
+      [randomUUID(), account, JSON.stringify(lines)])).id;
+    const labels = async (role: Role) => (await q<{ label: string }>(as(co, role), 'SELECT label FROM app.bank_lines($1) ORDER BY line_no', [statement])).map((r) => r.label);
+    expect(await labels('finance')).toEqual(['Virement — masqué', 'FRAIS TENUE']);
+    expect(await labels('owner')).toEqual(['VIR ZOUBAIRFICTIF ELBAZ', 'FRAIS TENUE']);
+    expect(await admin('SELECT token FROM occasional_payee_name_tokens WHERE company_id = $1 ORDER BY token', [co.companyId]))
+      .toEqual([{ token: 'elbaz' }, { token: 'zoubairfictif' }]);
+    await expect(q(as(co, 'owner'), 'SELECT count(*) FROM occasional_payee_name_tokens')).rejects.toMatchObject({ code: '42501' });
   });
 });
 

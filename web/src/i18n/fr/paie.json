@@ -355,7 +355,7 @@
     "other": "Mosaid n'a pas pu faire cela. Réessayez ; si cela continue, contactez le support."
   },
   "occ": {
-    "intro": "Pour une personne qui ne fait pas partie du personnel, payée pour un travail ponctuel. Mosaid retient l’IR à la source sur le montant brut et l’inscrit à payer à la DGI.",
+    "intro": "Pour un particulier qui ne fait pas partie du personnel, payé pour un travail ponctuel. Mosaid retient l’IR à la source (30 % du brut) et l’inscrit à payer à la DGI. Pas pour : un professionnel inscrit (patente, ICE), un auto-entrepreneur, un médecin ou un enseignant (autre taux), un artiste (cachets).",
     "new": "Nouveau paiement",
     "year": "Année",
     "yearPrev": "Année précédente",
@@ -386,7 +386,7 @@
       "cheque": "Chèque"
     },
     "methodLabel": "Mode de paiement",
-    "cashNote": "Le paiement en espèces n’est pas encore possible ici.",
+    "cashNote": "Chèque et espèces : bientôt. Pour l’instant, payez par virement.",
     "payee": "Bénéficiaire",
     "choosePayee": "Choisir un bénéficiaire",
     "newPayee": "Nouveau bénéficiaire",
@@ -432,6 +432,7 @@
       "rate_unverified": "Le taux n’est pas encore validé par le comptable : le paiement peut être préparé, pas confirmé.",
       "invalid_date": "La date du paiement ne peut pas être après aujourd’hui.",
       "duplicate_id_number": "Ce CIN est déjà enregistré pour un autre bénéficiaire. Choisissez-le dans la liste.",
+      "occasional_cheque_unsupported": "Le paiement par chèque arrive bientôt : passez par un virement.",
       "already_decided": "Ce paiement a déjà changé d’état. L’écran est à jour.",
       "invalid_transition": "Ce paiement n’est pas dans un état qui permet cela.",
       "period_locked": "Ce mois est clôturé dans la comptabilité : rouvrez-le ou choisissez une autre date.",

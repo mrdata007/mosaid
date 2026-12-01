@@ -22,6 +22,10 @@
 --   * occasional_payments: date, gross, description, method, the rate used and the two amounts, status
 --     brouillon -> valide (confirm, 1031) -> annule (reverse, 1031), or brouillon -> annule (discard). Never deleted.
 --
+-- SCOPE (Fable W4-4 review): art. 58-II-C covers salary-type income paid to people who are not staff. NOT this flow:
+-- fees to independents / registered professionals / auto-entrepreneurs (art. 45 bis and their own regimes), doctors
+-- in clinics and teachers (73-II-G-2°), artists' cachets (73-II-G-4°). The screen says so.
+--
 -- RIGHTS (reused, no new permission code): read payroll.view; payees, drafts, discard, RIB payroll.prepare;
 -- confirm payroll.pay (1031); reverse: owner (1031).
 --
@@ -92,8 +96,9 @@ CREATE TABLE public.occasional_payments (
   payee_id uuid NOT NULL,
   paid_on date NOT NULL CHECK (paid_on >= DATE '2000-01-01'),
   description text NOT NULL CHECK (description = btrim(description) AND char_length(description) BETWEEN 1 AND 300),
-  -- Cash is a control account (app._ledger_is_control): a cash payment needs the cash-movement writer, not in v1.
-  method text NOT NULL CHECK (method IN ('virement', 'cheque')),
+  -- Virement only in v1 (Fable W4-4 review): a cheque must go through the cheque register (0991) or bank matching
+  -- could book it twice; cash is a control account (app._ledger_is_control) and needs the cash-movement writer.
+  method text NOT NULL CHECK (method = 'virement'),
   gross_centimes bigint NOT NULL CHECK (gross_centimes BETWEEN 1 AND 100000000),
   rate_bp integer NOT NULL CHECK (rate_bp BETWEEN 0 AND 10000),
   withholding_centimes bigint NOT NULL CHECK (withholding_centimes >= 0),
@@ -347,6 +352,10 @@ BEGIN
   IF p_payee IS NULL OR p_paid_on IS NULL OR p_gross IS NULL OR p_gross < 1 OR p_gross > 100000000
      OR v_desc IS NULL OR v_desc = '' OR char_length(v_desc) > 300 OR p_method IS NULL OR p_method NOT IN ('virement', 'cheque') THEN
     RAISE EXCEPTION 'invalid_input';
+  END IF;
+  -- A cheque is a known method, refused in words until the cheque register (0991) carries it.
+  IF p_method = 'cheque' THEN
+    RAISE EXCEPTION 'occasional_cheque_unsupported';
   END IF;
   IF p_paid_on > app.today() OR p_paid_on < DATE '2000-01-01' THEN
     RAISE EXCEPTION 'invalid_date';

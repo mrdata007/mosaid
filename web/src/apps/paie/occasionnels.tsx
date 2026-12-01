@@ -167,7 +167,7 @@ function NewPaymentDialog({ onClose, onCreated }: { onClose: () => void; onCreat
   const [paidOn, setPaidOn] = useState(() => casablancaToday());
   const [amount, setAmount] = useState('');
   const [description, setDescription] = useState('');
-  const [method, setMethod] = useState<Method>('virement');
+  const method: Method = 'virement';
   const [tried, setTried] = useState(false);
   const isNew = payeeId === 'new' || (payees.data !== undefined && payees.data.length === 0);
   const gross = parseMoney(amount);
@@ -255,14 +255,8 @@ function NewPaymentDialog({ onClose, onCreated }: { onClose: () => void; onCreat
         </Field>
         <fieldset className="o-pa-fieldset">
           <legend className="o-pa-fieldset__title">{t('occ.methodLabel')}</legend>
-          <div className="o-pa-occ-methods">
-            {(['virement', 'cheque'] as const).map((m) => (
-              <label key={m} className="o-pa-occ-method">
-                <input type="radio" name={`${id}-method`} value={m} checked={method === m} onChange={() => setMethod(m)} />
-                {t(`occ.method.${m}`)}
-              </label>
-            ))}
-          </div>
+          {/* Virement only for now (Fable W4-4 review): a cheque must go through the cheque register first. */}
+          <p className="o-pa-occ-method">{t('occ.method.virement')}</p>
           <p className="o-pa-help">{t('occ.cashNote')}</p>
         </fieldset>
         <div className="o-pa-occ-preview" aria-live="polite">

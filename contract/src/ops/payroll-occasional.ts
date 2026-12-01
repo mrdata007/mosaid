@@ -45,6 +45,8 @@ const Rib = z.string().max(40).transform((s, ctx) => {
 const Text = (max: number) => z.string().trim().min(1).max(max);
 /** Up to 1 000 000 DH per payment. */
 const Gross = z.number().int().min(1).max(100_000_000);
+/** 'cheque' is a known method the database refuses (occasional_cheque_unsupported, 409) until the cheque register (0991)
+ *  carries it; virement only for now (Fable W4-4 review). Cash is not a method here (control account). */
 export const OccasionalMethod = z.enum(['virement', 'cheque']);
 export const OccasionalStatus = z.enum(['brouillon', 'valide', 'annule']);
 const Year = z.number().int().min(2000).max(2100);

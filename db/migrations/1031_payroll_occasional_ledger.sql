@@ -2,12 +2,12 @@
 --
 -- POSTING (one entry per confirmed payment, no name: label "Paiement occasionnel OCC-YYYY-NNNN"):
 --   Dr occasional_pay  gross     NEW rule key, default 61351 "Rémunérations du personnel occasionnel" (CGNC, class 6135
---                                "Rémunérations du personnel extérieur à l'entreprise"; db/data/cgnc.csv). Allowed
---                                classes 6135 / 6136: the accountant may point it at 61365 "Honoraires" (6136). [Verify]
+--                                "Rémunérations du personnel extérieur à l'entreprise"; db/data/cgnc.csv). Allowed class
+--                                6135 only: art. 58-II-C pay is salary-type income, never fees (6136 Honoraires belong to
+--                                independents, art. 45 bis, not this flow; Fable W4-4 review). [Verify]
 --   Cr payroll_ir      withheld  the existing key (0960), 44525 "Etat, PTS et PSN": the IR withheld, owed to the DGI.
---   Cr bank            net       the existing key, 5141 (virement or cheque, both paid from the bank). Bank payments post
---                                directly and are matched to statements later (payroll spec §4.5). Cash is refused at
---                                the data level (1030): 5161 is a control account.
+--   Cr bank            net       the existing key, 5141 (virement only, 1030). Bank payments post directly and are matched
+--                                to statements later (payroll spec §4.5). Cheque and cash are refused (1030).
 --   Journal BQ (a bank payment), origin auto, source type occasional_payment, events post / reverse, dated the payment
 --   date, late = refuse (a locked month refuses; never slides). A rate of 0 % leaves the 44525 line out.
 --   Ledger off or paused: nothing posts; the lines wait in ledger_occasional_payment_events (by rule key, no person, the
@@ -45,7 +45,7 @@
 DO $key$
 BEGIN
   IF NOT EXISTS (SELECT 1 FROM public.schema_migrations WHERE version = '0329') THEN RETURN; END IF;
-  INSERT INTO public.ledger_rule_defaults (key, code, allowed_prefixes) VALUES ('occasional_pay', '61351', '{6135,6136}')
+  INSERT INTO public.ledger_rule_defaults (key, code, allowed_prefixes) VALUES ('occasional_pay', '61351', '{6135}')
   ON CONFLICT (key) DO NOTHING;
 
   -- Restated from 0960_payroll_post.sql:66 (applied last; + the key occasional_pay).
@@ -368,6 +368,11 @@ BEGIN
   v_rate := app._payroll_occasional_rate(p.paid_on, true);
   v_bp := (v_rate.value ->> 'rate_bp')::integer;
   SELECT x.withholding, x.net INTO a FROM app._payroll_occasional_amounts(p.gross_centimes, v_bp) x;
+
+  -- The three accounts exist now (rule_missing), live or not: a ledger resumed later never meets a missing rule.
+  PERFORM app._ledger_rule(c, 'occasional_pay');
+  PERFORM app._ledger_rule(c, 'payroll_ir');
+  PERFORM app._ledger_rule(c, 'bank');
 
   -- The ledger month: never before the books start, never a locked month or a closed year (live or paused).
   SELECT * INTO v_set FROM public.ledger_settings s WHERE s.company_id = c FOR SHARE;

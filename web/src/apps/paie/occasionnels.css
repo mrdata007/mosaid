@@ -38,17 +38,9 @@
   gap: 10px;
 }
 
-.o-pa-occ-methods {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px 16px;
-}
-
 .o-pa-occ-method {
-  display: inline-flex;
-  gap: 8px;
-  align-items: center;
-  min-block-size: var(--o-pa-touch);
+  margin: 0;
+  font-weight: var(--o-font-weight-bold);
 }
 
 .o-pa-occ-preview {

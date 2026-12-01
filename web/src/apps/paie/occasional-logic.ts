@@ -6,7 +6,7 @@ import { ApiFailure } from '../../api/errors';
 
 /** The refusals the screen says in words (paie:occ.errors.*); anything else is "other" (or "network"). */
 export const OCC_REFUSALS = [
-  'parameter_missing', 'parameter_invalid', 'rate_unverified', 'invalid_date', 'duplicate_id_number', 'already_decided',
+  'parameter_missing', 'parameter_invalid', 'rate_unverified', 'invalid_date', 'duplicate_id_number', 'occasional_cheque_unsupported', 'already_decided',
   'invalid_transition', 'period_locked', 'year_closed', 'reason_required', 'rule_missing', 'forbidden_role', 'not_found',
   'invalid_input', 'invalid_event', 'pin_required',
 ] as const;

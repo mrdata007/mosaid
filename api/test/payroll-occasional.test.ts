@@ -4,7 +4,7 @@
 import { randomUUID } from 'node:crypto';
 import Fastify from 'fastify';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { ALL_OPS, isPayrollOp, OCCASIONAL_OPS, occasionalWithholding, payrollOccasionalPayeeRibSet } from '@erp/contract';
+import { ALL_OPS, isPayrollOp, OCCASIONAL_OPS, occasionalWithholding, payrollOccasionalCreate, payrollOccasionalPayeeRibSet } from '@erp/contract';
 import { seedCompany, type SeededCompany } from '../../db/src/seed.js';
 import { createTestDb, type TestDb } from '../../db/src/testing.js';
 import type { DbPool } from '../src/db.js';
@@ -112,6 +112,10 @@ describe('through the executor', () => {
     expect(await err(runOp({ ...exec, aiChannel: true }, entry('payroll.occasional_list'), 'owner', { year: 2026 })))
       .toEqual({ status: 403, code: 'forbidden_role' });
     expect(await err(runOp(exec, entry('payroll.occasional_rate'), 'rh', { on: '2025-06-01' }))).toEqual({ status: 409, code: 'parameter_missing' });
+    // Virement only for now: a cheque answers its own code (409), said in words on the screen.
+    expect(await err(runOp(exec, entry('payroll.occasional_create'), 'rh', payrollOccasionalCreate.input.parse({
+      clientEventId: randomUUID(), payeeId: payee, paidOn: '2026-10-15', grossCentimes: 1000, description: 'Travail fictif', method: 'cheque',
+    })))).toEqual({ status: 409, code: 'occasional_cheque_unsupported' });
   });
 
   it('the RIB is checked, sealed and asks for the PIN; only the last four digits come back', async () => {
