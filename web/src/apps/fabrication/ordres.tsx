@@ -604,7 +604,7 @@ export function CloseRunDialog({ rec, onClose }: { rec: Run; onClose: () => void
               <label className="o-fab-dialog__label" htmlFor={expiryId}>
                 {label(k('close.expiry'))}
               </label>
-              <DateInput id={expiryId} value={expiry || null} placeholder="hint" onChange={(iso) => setExpiry(iso ?? '')} />
+              <DateInput id={expiryId} value={expiry || null} formatHint onChange={(iso) => setExpiry(iso ?? '')} />
               {expiryPast(expiry) && (
                 <p className="o-fab-dialog__hint" data-tone="warning" role="status">
                   {label(k('close.expiryPast'))}

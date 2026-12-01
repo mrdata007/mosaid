@@ -249,7 +249,7 @@ function TermsDialog({ rec, current, onClose }: { rec: Employee; current: Terms 
           </select>
         </Field>
         <Field id={`${id}-y`} label={t('pay.fields.seniorityStart')}>
-          <DateInput id={`${id}-y`} value={d.seniorityStart || null} placeholder="hint" onChange={(iso) => set({ seniorityStart: iso ?? '' })} />
+          <DateInput id={`${id}-y`} value={d.seniorityStart || null} formatHint onChange={(iso) => set({ seniorityStart: iso ?? '' })} />
         </Field>
         <label className="o-pay__check">
           <input type="checkbox" checked={d.cimrMember} onChange={(e) => set({ cimrMember: e.target.checked })} />

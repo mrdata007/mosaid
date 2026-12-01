@@ -22,7 +22,7 @@ function DateHarness({ initial = null, onIso, name }: { initial?: string | null;
         id="d"
         value={v}
         name={name}
-        placeholder="hint"
+        formatHint
         onChange={(iso) => {
           setV(iso);
           onIso?.(iso);

@@ -3,7 +3,7 @@
 // yyyy-mm-dd. An invalid date is refused (the value is not changed, the field says why). The calendar
 // popover comes when the cataloguer has measured the reference one; until then typing only.
 // G2 (2026-12-01): it also replaces every browser <input type="date"> (those showed mm/dd/yyyy on an English
-// Windows): `name` adds a hidden input carrying the ISO value for a <form> read with FormData, `placeholder`
+// Windows): `name` adds a hidden input carrying the ISO value for a <form> read with FormData, `formatHint`
 // shows "jj/mm/aaaa" where an empty box would say nothing.
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -18,7 +18,7 @@ export function DateInput({
   invalid = false,
   required,
   name,
-  placeholder,
+  formatHint = false,
   disabled,
   ariaLabel,
 }: {
@@ -29,8 +29,8 @@ export function DateInput({
   required?: boolean | undefined;
   /** The form field name: a hidden input sends the ISO value (yyyy-mm-dd, '' when empty). */
   name?: string | undefined;
-  /** 'hint' -> "jj/mm/aaaa" in the screen's language; default '—'. */
-  placeholder?: 'hint' | undefined;
+  /** Shows the expected format ("jj/mm/aaaa", i18n views:form.datePlaceholder) in the empty box; default '—'. */
+  formatHint?: boolean | undefined;
   disabled?: boolean | undefined;
   /** The accessible name when no <label for> names the box. */
   ariaLabel?: string | undefined;
@@ -61,7 +61,7 @@ export function DateInput({
         inputMode="numeric"
         autoComplete="off"
         dir="ltr"
-        placeholder={placeholder === 'hint' ? t('form.datePlaceholder') : EMPTY}
+        placeholder={formatHint ? t('form.datePlaceholder') : EMPTY}
         disabled={disabled}
         aria-label={ariaLabel}
         aria-invalid={invalid || bad || undefined}

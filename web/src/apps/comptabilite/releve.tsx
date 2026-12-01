@@ -187,7 +187,7 @@ export function ReleveClient() {
               {label(k('from'))}
             </label>
             <div className="o-field__value">
-              <DateInput id={`${ids}-f`} value={from} onChange={(value) => updateFilter('from', value ?? '')} invalid={!from || badRange} required placeholder="hint" />
+              <DateInput id={`${ids}-f`} value={from} onChange={(value) => updateFilter('from', value ?? '')} invalid={!from || badRange} required formatHint />
             </div>
           </div>
           <div className="o-field" data-size="date">
@@ -195,7 +195,7 @@ export function ReleveClient() {
               {label(k('to'))}
             </label>
             <div className="o-field__value">
-              <DateInput id={`${ids}-t`} value={to} onChange={(value) => updateFilter('to', value ?? '')} invalid={!to || badRange} required placeholder="hint" />
+              <DateInput id={`${ids}-t`} value={to} onChange={(value) => updateFilter('to', value ?? '')} invalid={!to || badRange} required formatHint />
             </div>
           </div>
           <div className="o-formbar__actions">

@@ -134,7 +134,7 @@ function UploadForm({ notice }: { notice: Notice }) {
           <label className="o-field__label" htmlFor={`${ids}-date`}>
             {t('pv.date')}
           </label>
-          <DateInput id={`${ids}-date`} value={date || null} placeholder="hint" onChange={(iso) => setDate(iso ?? '')} />
+          <DateInput id={`${ids}-date`} value={date || null} formatHint onChange={(iso) => setDate(iso ?? '')} />
         </div>
         <div className="o-field" data-size="list">
           <label className="o-field__label" htmlFor={`${ids}-region`}>

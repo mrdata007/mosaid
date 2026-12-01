@@ -69,7 +69,7 @@ export function QueueFilters({ params, facets, history, change }: {
       ...(['approved','rejected'] as const).map(value => ({ value, label: t(`status.${value}`) }))])}
     {history && (['from','to'] as const).map(key => <div key={key} className="o-field" data-size="date">
       <label className="o-field__label" htmlFor={`${ids}-${key}`}>{t(`filters.${key}`)}</label>
-      <DateInput id={`${ids}-${key}`} value={val(key, '') || null} placeholder="hint" onChange={iso => change(key, iso ?? '')} /></div>)}
+      <DateInput id={`${ids}-${key}`} value={val(key, '') || null} formatHint onChange={iso => change(key, iso ?? '')} /></div>)}
     {select('sort', t(history ? 'col.decidedAt' : 'col.requestedAt'),
       (['asc','desc'] as const).map(value => ({ value, label: t(`filters.${value}`) })), 'desc')}
   </div>;

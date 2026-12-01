@@ -53,13 +53,13 @@ export function AccountantCard({ year, month }: { year: number; month: number })
           <label className="o-field__label" htmlFor={id + '-from'}>
             {t('exportFile.from')}
           </label>
-          <DateInput id={id + '-from'} invalid={!from || (!!to && from > to)} value={from} onChange={setFrom} required placeholder="hint" />
+          <DateInput id={id + '-from'} invalid={!from || (!!to && from > to)} value={from} onChange={setFrom} required formatHint />
         </div>
         <div className="o-field" data-size="date">
           <label className="o-field__label" htmlFor={id + '-to'}>
             {t('exportFile.to')}
           </label>
-          <DateInput id={id + '-to'} invalid={!to || (!!from && from > to)} value={to} onChange={setTo} required placeholder="hint" />
+          <DateInput id={id + '-to'} invalid={!to || (!!from && from > to)} value={to} onChange={setTo} required formatHint />
         </div>
         <div className="o-formbar__actions">
           <button

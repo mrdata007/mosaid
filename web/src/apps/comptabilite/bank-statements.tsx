@@ -174,11 +174,11 @@ function EntryGrid({ accounts, onSaved, canManageAccounts }: { accounts: { id: s
         <div className="o-bank-entry__row">
           <div className="o-bank-entry__field">
             <label className="o-bank-entry__label" htmlFor={`${ids}-start`}>{t('start')}</label>
-            <DateInput id={`${ids}-start`} name="start" value={start} onChange={setStart} required placeholder="hint" invalid={headerIssues.includes('start') || headerIssues.includes('period')} />
+            <DateInput id={`${ids}-start`} name="start" value={start} onChange={setStart} required formatHint invalid={headerIssues.includes('start') || headerIssues.includes('period')} />
           </div>
           <div className="o-bank-entry__field">
             <label className="o-bank-entry__label" htmlFor={`${ids}-end`}>{t('end')}</label>
-            <DateInput id={`${ids}-end`} name="end" value={end} onChange={setEnd} required placeholder="hint" invalid={headerIssues.includes('end') || headerIssues.includes('period')} />
+            <DateInput id={`${ids}-end`} name="end" value={end} onChange={setEnd} required formatHint invalid={headerIssues.includes('end') || headerIssues.includes('period')} />
           </div>
           <label className="o-bank-entry__field">
             <span className="o-bank-entry__label">{t('opening')}</span>
