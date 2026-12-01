@@ -391,6 +391,7 @@ export const PLAN_READ_OPS: readonly string[] = Object.freeze([
   'invoices.list',
   'invoices.missing_checks',
   'invoices.missing_mentions',
+  'invoices.next_number',
   'items.find_by_code',
   'items.get',
   'items.list',
