@@ -96,8 +96,9 @@ export function ListTable<Row>(p: ListTableProps<Row>) {
     : undefined;
   // Ali 2026-11-30: on a narrow screen the client is said once, under the number (its own column is left out),
   // and the columns marked narrowHide are left out, so the list does not scroll sideways
-  // a value that means something under the record (the activity clock does; a drag handle or a star does not)
-  const said = (c: ColumnDef<Row>) => c.widget !== 'star' && c.widget !== 'handle';
+  // what is said under the record when its column goes: an amount, a status, a quantity, the main name (priority 2 or
+  // less); dates, other words, people and icons simply go (the row stays a few lines high: UI audit MOS-UI-001)
+  const said = (c: ColumnDef<Row>, i: number) => i > 0 && columnPriority(c, i) <= 2 && c.widget !== 'star' && c.widget !== 'handle' && c.widget !== 'activity';
   const candidates = narrow ? ordered.filter((c) => c !== partner && !(c.narrowHide && c !== ordered[0])) : ordered;
   // G1: the columns that fit the room the table really has (views/list/fit.ts); money, the status and the name
   // stay longest. Not on the phone cards (one card per record) nor in the replica build (the reference's widths).
@@ -132,7 +133,7 @@ export function ListTable<Row>(p: ListTableProps<Row>) {
     ? fitColumns(
         candidates.map((c, i): FitColumn => {
           const needs = columnNeeds(c, samples[i]!, { fontPx: FONT_PX, pad, grow: c.grow === true, measured: fixes.measured[c.id], measure });
-          return { id: c.id, priority: columnPriority(c, i), min: needs.min, pref: needs.pref, defined: c.grow ? undefined : c.width, whole: keepsWhole(c.widget), order: p.columns.indexOf(c), piece: said(c) ? needs.piece : 0 };
+          return { id: c.id, priority: columnPriority(c, i), min: needs.min, pref: needs.pref, defined: c.grow ? undefined : c.width, whole: keepsWhole(c.widget), order: p.columns.indexOf(c), piece: said(c, i) ? needs.piece : 0 };
         }),
         room,
         { restId: candidates.find((c) => c.grow)?.id ?? (partner ? candidates[0]?.id : undefined), extraHidden: fixes.extra, pinned: new Set(fixes.pinned) },
@@ -140,7 +141,7 @@ export function ListTable<Row>(p: ListTableProps<Row>) {
     : null;
   const columns = fit ? candidates.filter((c) => fit.shown.includes(c.id)) : candidates;
   // the columns that went are not lost: their values are said under the record, in the first column
-  const under = fit ? candidates.filter((c) => !fit.shown.includes(c.id) && said(c)) : [];
+  const under = fit ? candidates.filter((c, i) => !fit.shown.includes(c.id) && said(c, i)) : [];
   const drawn = `${basis}|${fit ? fit.shown.map((id) => `${id}:${fit.widths[id] ?? ''}`).join() : ''}`;
 
   // the room for the data columns: the table's box less the checkbox and optional-columns cells
@@ -273,9 +274,9 @@ export function ListTable<Row>(p: ListTableProps<Row>) {
             {c === columns[0] && under.length > 0 && (
               <span className="o-list__under">
                 {under.map((h) =>
-                  h.widget !== 'activity' && cellText(h, r, label) === '' ? null : (
+                  cellText(h, r, label) === '' ? null : (
                     <span key={h.id} className="o-list__under-item" data-col={h.id} data-whole={keepsWhole(h.widget) || undefined} data-info={h.info?.(r) || undefined} data-danger={h.danger?.(r) || undefined}>
-                      {h.widget !== 'badge' && h.widget !== 'activity' && <span className="o-list__under-label">{label(h.labelKey)}</span>}
+                      {h.widget !== 'badge' && <span className="o-list__under-label">{label(h.labelKey)}</span>}
                       <Cell col={h} row={r} />
                     </span>
                   ),

@@ -7,6 +7,7 @@ import { payablesAging, receivablesAging } from '@erp/contract';
 import { fixture, type FixtureEntry } from '../src/api/transport';
 import { PERMISSION_CODES } from '../src/apps/permissions';
 import { crmServer } from '../src/apps/crm/fixtures';
+import { marchesServer } from '../src/apps/marches/fixtures';
 import { inventaireServer } from '../src/apps/inventaire/fixtures';
 import { l3Server } from '../src/apps/inventaire/l3.fixtures';
 import { CHAR_EM } from '../src/views/list/fit';
@@ -154,6 +155,60 @@ for (const width of [894, 375] as const) {
         // the scroll hint is gone: there is nothing to scroll
         await expect(page.locator('.o-pf-aging-help')).toBeHidden();
       });
+    }
+  });
+}
+
+// UI audit 2026-12-01 MOS-UI-001 / 002 (measured on main): at 1280 the Client / Fournisseur / Acheteur header was 0 px
+// wide, at 768 also the Numéro / Fournisseur / Produit one, rows 350-701 px tall. The column that names the record keeps
+// its floor, no header collapses, a row stays a few lines high, and a name that wraps keeps its full text as title.
+const AUDIT = [
+  { name: 'Factures clients (Comptabilité)', path: '/a/comptabilite/factures', mine: () => [] as FixtureEntry[] },
+  { name: 'Factures fournisseurs', path: '/a/comptabilite/factures-fournisseurs', mine: () => [] as FixtureEntry[] },
+  { name: 'Factures clients (Ventes)', path: '/a/ventes/factures', mine: () => [] as FixtureEntry[] },
+  { name: 'Bons de commande', path: '/a/achats/bons?view=list', mine: () => [] as FixtureEntry[] },
+  { name: 'Demandes de prix', path: '/a/achats/demandes?view=list', mine: () => [] as FixtureEntry[] },
+  { name: 'Historique', path: '/a/inventaire/historique', mine: () => [...l3Server().entries, ...inventaireServer().entries] },
+  { name: 'Cautions', path: '/a/marches/cautions?view=list', mine: () => marchesServer().entries },
+] as const;
+
+for (const width of [1280, 768] as const) {
+  test.describe(`G1 lists at ${width} px (UI audit MOS-UI-001)`, () => {
+    test.use({ viewport: { width, height: 800 } });
+    test.beforeEach(({ isMobile }) => test.skip(isMobile, 'desktop frame only'));
+
+    for (const lang of ['fr', 'ar'] as const) {
+      for (const c of AUDIT) {
+        test(`${c.name}: the record's column keeps its floor, no header collapses, rows stay short (${lang})`, async ({ page }) => {
+          await open(page, c.path, lang, c.mine());
+          await expect(page.locator('tr.o-list__row').first()).toBeVisible();
+          await noSidewaysScroll(page, `${c.name} ${lang}`);
+          await labelsWhole(page, `${c.name} ${lang}`);
+          const heads = await page.locator('table.o-list thead th[data-col]').evaluateAll((els) =>
+            els.map((el) => ({ col: el.getAttribute('data-col'), width: el.getBoundingClientRect().width, cut: el.scrollWidth > el.clientWidth + 1 })),
+          );
+          expect(heads.length, `${c.name}: columns drawn`).toBeGreaterThan(1);
+          for (const h of heads) {
+            expect(h.width, `${c.name} ${lang}: ${h.col} header width`).toBeGreaterThanOrEqual(40);
+            expect(h.cut, `${c.name} ${lang}: ${h.col} header cut`).toBe(false);
+          }
+          // the first column names the record: at least 6 em, its text whole on at most two lines, the rest in its title
+          const first = page.locator('tr.o-list__row > td:nth-child(2)');
+          const minFirst = await first.evaluateAll((els) => Math.min(...els.map((el) => el.getBoundingClientRect().width)));
+          expect(minFirst, `${c.name} ${lang}: first column width`).toBeGreaterThanOrEqual(6 * 14);
+          for (const cell of (await first.all()).slice(0, 5)) {
+            const name = cell.locator(':scope > :first-child');
+            const box = await name.evaluate((el) => ({ h: el.scrollHeight - el.clientHeight, w: el.scrollWidth - el.clientWidth }));
+            expect(box.h, `${c.name} ${lang}: name has no hidden line`).toBeLessThanOrEqual(1);
+            expect(box.w, `${c.name} ${lang}: name not cut sideways`).toBeLessThanOrEqual(1);
+          }
+          // a row stays a few lines high (the audit measured 350-701 px): the name on two lines at most, and what the
+          // columns that went say under it
+          const tallest = await page.locator('tr.o-list__row').evaluateAll((els) => Math.max(...els.map((el) => el.getBoundingClientRect().height)));
+          expect(tallest, `${c.name} ${lang}: tallest row`).toBeLessThanOrEqual(130);
+          if ((await page.locator('.o-list .mo-money').count()) > 0) await moneyWhole(page, `${c.name} ${lang}`);
+        });
+      }
     }
   });
 }

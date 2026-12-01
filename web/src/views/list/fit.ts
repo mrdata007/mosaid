@@ -17,6 +17,8 @@ const MIN_GROW = 96;
 const MAX_TEXT_FLOOR = 220;
 /** The badge's own inline padding (2 x 9.84 px), its border and the Mosaid shape (1 em) with its gap beside the label. */
 const BADGE_EXTRA = 38;
+/** The avatar circle and its gap before the name. */
+const AVATAR_EXTRA = 36;
 /** --o-badge-font / --o-list-font. */
 const BADGE_FONT = 12 / 14;
 /** The sort arrow beside the header of the sorted column. */
@@ -146,7 +148,7 @@ export function columnNeeds<Row>(
   // a badge's label is in the smaller badge font (--o-badge-font, 12 px beside the list's 14), always strong
   const fp = badge ? fontPx * BADGE_FONT : fontPx;
   const bold = strong || badge;
-  const extra = badge ? BADGE_EXTRA * scale : c.widget === 'avatar' ? 2 * fontPx : 0;
+  const extra = badge ? BADGE_EXTRA * scale : c.widget === 'avatar' ? AVATAR_EXTRA * scale : 0;
   const longest = widest(sample.texts, fp, bold);
   // on two lines at most (the cell clamps a third one)
   const two = sample.texts.reduce((w, t) => Math.max(w, twoLines(t, fp, bold)), 0);
