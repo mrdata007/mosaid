@@ -57,7 +57,7 @@ test('Recommandés: profile -> ranked feed -> Masquer -> Masqués -> Suivre -> S
   const other = page.getByRole('article', { name: 'AO 90/2026' });
   await expect(top).toBeVisible();
   await expect(other).toBeVisible();
-  await expect(top.getByText(/match/i).first()).toBeVisible();
+  await expect(top.getByText(/correspondance/i).first()).toBeVisible();
   await expect(top.getByText(/critères sur \d+ correspondent/)).toBeVisible();
   await expect(page.getByRole('region', { name: 'Pourquoi cet avis vous est recommandé' }).getByText(/^Score \d+ \/ 100/)).toBeVisible();
 
