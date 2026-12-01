@@ -270,9 +270,39 @@ describe('routes and view state', () => {
     expect(state().page).toBe(1);
   });
 
-  it.each(['/nope', '/a/ventes/nope', '/a/nope/devis'])('%s -> home', async (path) => {
+  // G12: only an address outside /a/ still goes home; under /a/ a wrong address says "Page introuvable" (below)
+  it.each(['/nope'])('%s -> home', async (path) => {
     const { router } = renderShell(path, ['sales.view']);
     await waitFor(() => expect(router.state.location.pathname).toBe('/'));
+  });
+
+  it.each([
+    ['/a/ventes/nope', 'Ventes'],
+    ['/a/ventes', 'Ventes'],
+    ['/a/ventes/devis/S00012/extra', 'Ventes'],
+    ['/a/nope/devis', null],
+    ['/a', null],
+  ])('G12: %s says "Page introuvable" (no silent trip home), with the way home and to its app', async (path, app) => {
+    const { router, user } = renderShell(path, ['sales.view']);
+    expect(await screen.findByText('Page introuvable')).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe(path);
+    if (app) expect(screen.getByRole('link', { name: `Aller à ${app}` })).toHaveAttribute('href', '/a/ventes/devis');
+    else expect(screen.queryByRole('link', { name: /^Aller à / })).toBeNull();
+    await user.click(screen.getByRole('link', { name: "Retour à l'accueil" }));
+    await waitFor(() => expect(router.state.location.pathname).toBe('/'));
+  });
+
+  it('G12: the app link is left out when the person may not open that app', async () => {
+    renderShell('/a/achats/nope', ['sales.view']);
+    expect(await screen.findByText('Page introuvable')).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /^Aller à / })).toBeNull();
+    expect(screen.getByRole('link', { name: "Retour à l'accueil" })).toBeInTheDocument();
+  });
+
+  it('G12: a real deep link still opens its screen', async () => {
+    renderShell('/a/ventes/devis?view=list', ['sales.view']);
+    expect(await screen.findByTestId('state')).toBeInTheDocument();
+    expect(screen.queryByText('Page introuvable')).toBeNull();
   });
 
   it.each(['/a/ventes/parametres', '/a/inventaire/livraisons', '/a/achats/bons'])('B6: %s without its right says so, with the way home (no silent redirect)', async (path) => {

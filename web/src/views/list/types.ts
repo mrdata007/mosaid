@@ -150,6 +150,12 @@ export interface ListViewDef<T extends OpDef = OpDef> {
    */
   banner?: ComponentType;
   /**
+   * G12: the app's own empty state for the list and the kanban of this definition (why it is empty, e.g. a default
+   * filter that hides everything with a one-click way to clear it, else one next step). Default: the generic one.
+   * Not in the replica build (the reference draws its own).
+   */
+  empty?: ComponentType;
+  /**
    * Excel / CSV import (plan 2026-11-19 §6): the gear shows "Importer" and "Imports récents" when the caller holds
    * data.import and the target's codes (contract IMPORT_TARGET_METAS; views/import). A key of IMPORT_TARGET_KEYS.
    */

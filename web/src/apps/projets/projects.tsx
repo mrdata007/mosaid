@@ -21,6 +21,7 @@ import { defineList, type ColumnDef, type RowOf } from '../../views/list/types';
 import { showStubs } from '../../views/replica';
 import { useToast } from '../../views/states/states';
 import { BilanPanel, JournalPanel } from './bilan';
+import { ProjectsEmpty } from './empty';
 import { withProjectEvent } from './events';
 import { boardPath, costBasisMarkerText, formatMinutes, HEALTH_TONE, HEALTHS, healthKey, isFrozen, lifecycleButtons, parseHours, statusKey, toValidatePath, type Health, type ProjectStatus } from './logic';
 import { ProjectLinesPanel } from './timesheets';
@@ -101,6 +102,7 @@ export const PROJETS_LIST = defineList({
   newPath: '/a/projet/projets?new=1',
   createNeeds: ['projects.manage'],
   banner: NewProjectHost,
+  empty: ProjectsEmpty,
 });
 
 /** PR-01: one card per project; it opens the board of its tasks. */

@@ -332,7 +332,7 @@ function ListScreen({ def }: { def: ListViewDef<any> }) {
     const canCreate = !def.noCreate && !def.createStub && grants(granted, def.createNeeds ?? []);
     const guidance = filtered ? undefined : def.emptyHelp;
     const related = guidance?.link;
-    body = showStubs() ? <Empty /> : (
+    body = showStubs() ? <Empty /> : def.empty ? <def.empty /> : (
       <div className="o-list-empty">
         <Empty
           title={guidance && label(guidance.titleKey)}
