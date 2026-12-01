@@ -2,7 +2,7 @@
 // (M-C-83). Pure rules (op input of the filters, board columns, slip save input, refusals of "Valider", bands,
 // thresholds) and the screens over the invented portfolio server: nothing is summed in the web.
 import { bankDepositsDone, bankDepositsSave, billsLateList, companySetLateBillDays, customersStatement, instrumentsList, mePermissions } from '@erp/contract';
-import { DEFAULT_PRINT_PROFILE, instrumentBooksList, issuedSave } from '@erp/contract';
+import { DEFAULT_PRINT_PROFILE, instrumentBooksGet, instrumentBooksList, issuedList, issuedSave } from '@erp/contract';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
@@ -128,6 +128,34 @@ it('keeps the generic-cheque warning after scale confirmation and clears it afte
   await user.click(load);
   expect(await form.findByText('Imprimante calibrée pour ce carnet.')).toBeVisible();
   expect(form.queryByText(warning)).toBeNull();
+});
+
+it('offers only a reasoned retirement after a missing live PDF, in French and Arabic', async () => {
+  const id='10000000-0000-4000-8000-000000000011', job='10000000-0000-4000-8000-000000000012';
+  const leaf='10000000-0000-4000-8000-000000000013';
+  const row={id,kind:'cheque' as const,bookId:chequeBook.id,leafId:leaf,leafNumber:'0000001',
+    bankAccountId:chequeBook.bankAccountId,supplierId:null,expenseId:null,payeeName:'Essai papier',
+    amountCentimes:10000,wordsLang:'fr' as const,place:'Rabat',issueDate:'2025-01-01',dueDate:null,state:'prepared' as const,
+    handwritten:false,outcome:null,outcomeOn:null};
+  const {user}=renderAt('/a/comptabilite/portefeuille',{permissions:[...ACCOUNTANT,'cheques.prepare','cheques.issue'],
+    first:[fixture(instrumentBooksList,[chequeBook]),fixture(issuedList,[row]),fixture(instrumentBooksGet,{...chequeBook,createdBy:id,
+      createdAt:'2025-01-01T10:00:00Z',leaves:[{id:leaf,number:'0000001',state:'printing',issuedInstrumentId:id,spoiledReason:null,spoiledBy:null,spoiledAt:null,photoFileId:null}]})],
+    routes:{'POST /v1/instrument-print/history':{status:200,body:[
+      {jobId:job,number:'0000001',state:'printing',answer:null,reason:null,photoFileId:null,reprintReason:null,current:true}]}}});
+  await user.click(await screen.findByRole('button',{name:'Nouveau'}));
+  const form=within(await screen.findByRole('dialog',{name:'Préparer un chèque'}));
+  await user.click(await form.findByText('Imprimer ou suivre un papier enregistré'));
+  expect(await form.findByText(/Le PDF n’a pas été reçu/)).toBeVisible();
+  expect(form.queryByRole('button',{name:'Bien imprimé'})).toBeNull();
+  expect(form.getByRole('button',{name:'Retirer cette formule du carnet'})).toBeDisabled();
+  fireEvent.change(form.getByLabelText('Motif'),{target:{value:'Feuille restée dans le bac'}});
+  expect(form.getByRole('button',{name:'Retirer cette formule du carnet'})).toBeEnabled();
+  i18n.addResourceBundle('ar','compta',(await import('../../../i18n/ar/compta.json')).default,true,true);
+  try {
+    await i18n.changeLanguage('ar');
+    expect(await form.findByText(/لم تصل نسخة PDF/)).toBeVisible();
+    expect(form.queryByRole('button',{name:'تمت الطباعة بنجاح'})).toBeNull();
+  } finally { await i18n.changeLanguage('fr'); }
 });
 
 describe('portfolio rules', () => {

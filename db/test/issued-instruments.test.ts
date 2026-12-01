@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import { openPg, type Db } from '../src/db.js';
 import { ROLES } from '../src/seed.js';
-import { createTestDb, type TestDb, type UserCtx } from '../src/testing.js';
+import { createTestDb, ledgerOn, lockPeriodForTest, type TestDb, type UserCtx } from '../src/testing.js';
 import { seedInvoicing, type InvoicingCo } from './fixtures/invoicing.js';
 import { instrumentAccount, instrumentBill } from './fixtures/issued-instruments.js';
 
@@ -29,6 +29,11 @@ const draft = (bookId: string, fields: object = {}) => ({
 });
 const save = (input: object, who = a.as('achats')) => value<string>(who, saveSql, [JSON.stringify(input)]);
 const cancel = (id: string) => query(a.as('achats'), "SELECT app.issued_cancel($1,'Papier annulé')", [id]);
+const pinHash = '9'.repeat(64);
+const withPin = <T>(sql: string, args: unknown[]) => db.asUser({ ...a.as('achats'), deviceId: a.co.deviceId }, async q => {
+  await q("SELECT set_config('app.cheque_session_hash',$1,true)", [pinHash]);
+  return q<T>(sql,args);
+});
 const reserved = (id: string) => value<number>(a.as('comptable_lecture'), 'SELECT app.document_reserved($1)::int AS v', [id]);
 type Leaf = { id: string; number: string; state: string; issuedInstrumentId: string | null };
 const getBook = (id: string) => value<{ status: string; leaves: Leaf[] }>(a.as('comptable_lecture'), 'SELECT app.instrument_book_get($1) AS v', [id]);
@@ -49,6 +54,8 @@ beforeAll(async () => {
   db = await createTestDb();
   a = await seedInvoicing(db, 'Papiers A');
   b = await seedInvoicing(db, 'Papiers B');
+  await db.asAdmin(q => q(`INSERT INTO auth.sessions(token_hash,company_id,user_id,device_id,expires_at,pin_verified_at)
+    VALUES ($1,$2,$3,$4,now()+interval '1 hour',now())`, [pinHash,a.co.companyId,a.co.userIds.achats,a.co.deviceId]));
   account = await instrumentAccount(db, a);
   otherAccount = await instrumentAccount(db, b);
 });
@@ -237,24 +244,148 @@ it('releases a pristine leaf, refuses an unanswered print and permanently spoils
   await query(a.as('finance'), 'SELECT app.issued_cancel($1,NULL)', [pristine]);
   await query(a.as('finance'), 'SELECT app.issued_cancel($1,NULL)', [pristine]);
   expect((await getBook(id)).leaves[0]!.state).toBe('free');
-  for (const answer of ['printed', 'reserved']) {
+  for (const answer of ['printed', 'nothing_out']) {
     const paper = await save(draft(id));
     const leaf = (await getPaper(paper)).leafId;
     // Exercise the database states shared with B4 before its printer endpoints exist.
     await db.asAdmin((q) => q("UPDATE instrument_leaves SET state='printing' WHERE id=$1", [leaf]));
     await expect(cancel(paper)).rejects.toThrow('invalid_transition');
-    await db.asAdmin(async (q) => {
-      await q('UPDATE instrument_leaves SET state=$2 WHERE id=$1', [leaf, answer]);
-      if (answer === 'printed') await q("UPDATE issued_instruments SET state='printed' WHERE id=$1", [paper]);
-    });
+    if (answer === 'printed') {
+      await db.asAdmin(async q => {
+        await q("UPDATE instrument_leaves SET state='printed' WHERE id=$1", [leaf]);
+        await q("UPDATE issued_instruments SET state='printed' WHERE id=$1", [paper]);
+      });
+    } else {
+      await expect(db.asAdmin(q => q("UPDATE instrument_leaves SET state='reserved' WHERE id=$1",[leaf]))).rejects.toThrow('invalid_transition');
+    }
+    if (answer === 'nothing_out') {
+      await db.asAdmin(q => q(`UPDATE instrument_leaves SET state='spoiled',spoiled_reason='Rien sorti',spoiled_by=$2,
+        spoiled_at=now() WHERE id=$1`, [leaf, a.co.userIds.achats]));
+    }
     await expect(save(draft(id, { id: paper, reserve_leaf: false }))).rejects.toThrow('invalid_transition');
     await expect(query(a.as('finance'), 'SELECT app.issued_cancel($1,NULL)', [paper])).rejects.toThrow();
-    await cancel(paper);
+    await expect(cancel(paper)).rejects.toThrow('pin_required');
+    await withPin("SELECT app.issued_cancel($1,'Papier annulé')",[paper]);
     const saved = (await getBook(id)).leaves.find((row) => row.id === leaf);
     expect(saved).toMatchObject({ state: 'spoiled', issuedInstrumentId: paper });
     await expect(db.asAdmin((q) => q("UPDATE instrument_leaves SET state='free',issued_instrument_id=NULL WHERE id=$1", [leaf]))).rejects.toThrow();
   }
   expect((await getPaper(await save(draft(id)))).leafNumber).toBe('0000102');
+});
+
+it('validates withheld tax before print and gives exactly 100,000 for a 120,000 gross reservation', async () => {
+  const id = await book();
+  const bill = await instrumentBill(db,a,120000,20000,'EQUIPMENT_WORKS');
+  const line = { document_id:bill,amount_centimes:100000,fiscal:{ gross_centimes:120000,certificate_ref:'RAS-B4' } };
+  const p = await save(draft(id,{ supplier_id:a.p.supplier,amount_centimes:100000,allocations:[line] }));
+  const [dbProfile] = await db.asAdmin(q => q<{ id: string }>(`INSERT INTO printer_profiles
+    (company_id,kind,bank_scope,printer,layout_id,settings,accounts,scale_ok_at,position_leaf_ok_at)
+    SELECT a.company_id,'cheque','007','Essai B4',l.id,'{}',jsonb_build_object(a.id::text,encode(sha256(a.rib_enc),'hex')),now(),now()
+    FROM bank_accounts a CROSS JOIN instrument_layouts l WHERE a.id=$1 AND l.kind='cheque' AND l.company_id IS NULL RETURNING id`,[account]));
+  const begin = (pid: string, number: string) => withPin<{ id:string }>(
+    'SELECT app.instrument_live_begin($1,$2,$3,NULL,NULL) AS id',[pid,dbProfile!.id,number]);
+  const count = async () => (await db.asAdmin(q => q<{ payments:number;entries:number }>(
+    'SELECT (SELECT count(*)::int FROM payments WHERE company_id=$1) AS payments,(SELECT count(*)::int FROM ledger_entries WHERE company_id=$1) AS entries',[a.co.companyId])))[0]!;
+  const before = await count();
+  const [job] = await begin(p,'0000100');
+  expect(await count()).toEqual(before);
+  expect(await reserved(bill)).toBe(120000);
+  const hash = 'f'.repeat(64);
+  await withPin('SELECT app.instrument_print_delivered($1,$2)',[job!.id,hash]);
+  await withPin("SELECT app.instrument_print_answer($1,'ok',NULL,NULL,$2)",[job!.id,hash]);
+  const ev=randomUUID();
+  const give = () => withPin("SELECT app.instrument_give($1,$2,'0000100',false,NULL,NULL)",[ev,p]);
+  await give(); await give();
+  expect((await count()).payments).toBe(before.payments+1);
+  expect(await reserved(bill)).toBe(0);
+  const [recorded] = await db.asAdmin(q => q(`SELECT pay.method,pay.status,pay.instrument_number,pay.amount_centimes::int AS net,
+    (a.fiscal_evidence->>'gross')::int AS gross,(a.fiscal_evidence->>'ras')::int AS ras,i.words_text AS words
+    FROM issued_instruments i JOIN payments pay ON pay.id=i.payment_id
+    JOIN payment_allocations a ON a.payment_id=pay.id WHERE i.id=$1`,[p]));
+  expect(recorded).toEqual({ method:'cheque',status:'recorded',instrument_number:'0000100',net:100000,gross:120000,ras:20000,words:'mille dirhams' });
+  const bounced = randomUUID();
+  await withPin("SELECT app.instrument_outcome($1,$2,'rejected',app.today(),'Provision insuffisante',NULL)",[bounced,p]);
+  expect((await getPaper(p))).toMatchObject({ outcome:'rejected',rejectReason:'Provision insuffisante' });
+  expect(await db.asAdmin(q => q('SELECT id FROM auth.account_notices WHERE instrument_id=$1',[p]))).toHaveLength(1);
+  await withPin("SELECT app.instrument_outcome($1,$2,'rejected',app.today(),'Provision insuffisante',app.today())",[randomUUID(),p]);
+  const [dayRow]=await db.db.query<{ today:string }>('SELECT app.today()::text AS today');
+  expect(await getPaper(p)).toMatchObject({ noticeReceivedOn:dayRow!.today });
+  await expect(withPin("SELECT app.instrument_outcome($1,$2,'rejected',app.today(),'Autre motif',app.today())",[randomUUID(),p])).rejects.toThrow('already_decided');
+  expect(await db.asAdmin(q => q('SELECT id FROM payment_allocations WHERE supplier_invoice_id=$1 AND released_at IS NULL',[bill]))).toHaveLength(0);
+
+  const mismatched = await save(draft(id,{ supplier_id:a.p.supplier,amount_centimes:119999,
+    allocations:[{ ...line,amount_centimes:119999 }] }));
+  await expect(begin(mismatched,'0000101')).rejects.toThrow('net_settlement_mismatch');
+  expect((await getBook(id)).leaves[1]?.state).toBe('reserved');
+  await cancel(mismatched);
+  const drafted = await save(draft(id,{ supplier_id:a.p.supplier,amount_centimes:100000,allocations:[line] }));
+  await query(a.as('achats'),"SELECT app.record_supplier_payment_once($1,$2,'cheque',100000,app.today(),$3,NULL,$4)",
+    [randomUUID(),a.p.supplier,{ number:'ext-essai' },JSON.stringify([line])]);
+  await expect(begin(drafted,'0000101')).rejects.toThrow('over_allocated');
+  expect((await getBook(id)).leaves[1]?.state).toBe('reserved');
+});
+
+it('declares a handwritten LCN on the confirmed number exactly once, without a print job', async () => {
+  const id = await book({ kind:'lcn' });
+  const paper = await save(draft(id,{ supplier_id:a.p.supplier,due_date:'2099-07-01' }));
+  const ev = randomUUID();
+  const sql = "SELECT app.instrument_give($1,$2,'0000100',true,NULL,NULL)";
+  await expect(query(a.as('achats'),sql,[ev,paper])).rejects.toThrow('pin_required');
+  await withPin(sql,[ev,paper]); await withPin(sql,[ev,paper]);
+  expect((await getPaper(paper))).toMatchObject({ state:'given',handwritten:true,paymentId:expect.any(String) });
+  expect(await db.asAdmin(q => q(`SELECT method,status,instrument_number FROM payments WHERE id=
+    (SELECT payment_id FROM issued_instruments WHERE id=$1)`,[paper]))).toEqual([{method:'lcn',status:'recorded',instrument_number:'0000100'}]);
+  expect(await db.asAdmin(q => q("SELECT id FROM print_jobs WHERE issued_instrument_id=$1",[paper]))).toHaveLength(0);
+});
+
+it('posts a cheque and LCN only on handover and leaves a confirmed cheque intact when the period closes', async () => {
+  const c=await seedInvoicing(db,'Registre comptable essai');
+  const co=c.co.companyId, who={...c.as('owner'),deviceId:c.co.deviceId}, hash='8'.repeat(64);
+  const bank=await instrumentAccount(db,c);
+  await ledgerOn(db,co);
+  await db.asAdmin(q => q(`INSERT INTO auth.sessions(token_hash,company_id,user_id,device_id,expires_at,pin_verified_at)
+    VALUES ($1,$2,$3,$4,now()+interval '1 hour',now())`,[hash,co,who.userId,who.deviceId]));
+  const today=(await db.db.query<{d:string}>('SELECT app.today()::text AS d'))[0]!.d;
+  const protectedQuery=<T>(sql:string,args:unknown[])=>db.asUser(who,async q=>{
+    await q("SELECT set_config('app.cheque_session_hash',$1,true)",[hash]); return q<T>(sql,args);
+  });
+  const count=async()=>(await db.asAdmin(q=>q<{n:number}>('SELECT count(*)::int AS n FROM ledger_entries WHERE company_id=$1',[co])))[0]!.n;
+  async function confirmed(kind:'cheque'|'lcn', amount:number) {
+    const bookId=await book({bank_account_id:bank,kind},who);
+    const paper=await save(draft(bookId,{supplier_id:c.p.supplier,amount_centimes:amount,...(kind==='lcn' && {due_date:today})}),who);
+    const [profile]=await db.asAdmin(q=>q<{id:string}>(`INSERT INTO printer_profiles
+      (company_id,kind,bank_scope,printer,layout_id,settings,accounts,scale_ok_at,position_leaf_ok_at)
+      SELECT a.company_id,l.kind,'007',$2,l.id,'{}',jsonb_build_object(a.id::text,encode(sha256(a.rib_enc),'hex')),now(),now()
+      FROM bank_accounts a CROSS JOIN instrument_layouts l WHERE a.id=$1 AND l.kind=$3 AND l.company_id IS NULL RETURNING id`,
+      [bank,randomUUID(),kind]));
+    const [job]=await protectedQuery<{id:string}>("SELECT app.instrument_live_begin($1,$2,'0000100',NULL,NULL) AS id",[paper,profile!.id]);
+    const receipt='7'.repeat(64);
+    await protectedQuery('SELECT app.instrument_print_delivered($1,$2)',[job!.id,receipt]);
+    await protectedQuery("SELECT app.instrument_print_answer($1,'ok',NULL,NULL,$2)",[job!.id,receipt]);
+    return paper;
+  }
+  const give=(id:string)=>protectedQuery("SELECT app.instrument_give($1,$2,'0000100',false,NULL,NULL)",[randomUUID(),id]);
+  for (const [kind,holding,amount] of [['cheque','51419',10000],['lcn','4415',25000]] as const) {
+    const before=await count();
+    const paper=await confirmed(kind,amount);
+    expect(await count()).toBe(before);
+    await give(paper);
+    const amounts=async()=>db.asAdmin(q=>q<{code:string;debit:number;credit:number}>(`SELECT a.code,l.debit_centimes::int AS debit,
+      l.credit_centimes::int AS credit FROM issued_instruments i JOIN ledger_entries e ON e.source_type='payment' AND e.source_id=i.payment_id
+      JOIN ledger_lines l ON l.entry_id=e.id JOIN ledger_accounts a ON a.id=l.account_id WHERE i.id=$1
+      ORDER BY substr(e.source_event,8)::bigint,a.code`,[paper]));
+    expect(await amounts()).toEqual([{code:'4411',debit:amount,credit:0},{code:holding,debit:0,credit:amount}]);
+    await protectedQuery("SELECT app.instrument_outcome($1,$2,'cashed',$3,NULL,NULL)",[randomUUID(),paper,today]);
+    const posted=await amounts();
+    expect(posted).toHaveLength(4);
+    expect(posted.slice(2)).toEqual(expect.arrayContaining([{code:holding,debit:amount,credit:0},{code:'5141',debit:0,credit:amount}]));
+  }
+  const paper=await confirmed('cheque',1000);
+  await lockPeriodForTest(db,co,Number(today.slice(0,4)),Number(today.slice(5,7)));
+  const before=await count();
+  await expect(give(paper)).rejects.toThrow('period_locked');
+  expect(await count()).toBe(before);
+  expect(await value(who,'SELECT app.issued_get($1) AS v',[paper])).toMatchObject({state:'printed',paymentId:null});
 });
 
 it('tracks a bank-paid expense and a supplier opening, and preserves a voided leaf’s visible photo', async () => {
@@ -307,7 +438,9 @@ it('caps live expense papers to the centime and releases room on edits, cancella
   }
   await db.asAdmin((q) => q("UPDATE issued_instruments SET outcome='cashed',outcome_on=$2 WHERE id=$1", [first, day]));
   await expect(claim(1)).rejects.toThrow('over_allocated');
-  await db.asAdmin((q) => q("UPDATE issued_instruments SET state='given',outcome='rejected',outcome_on=$2 WHERE id=$1", [rest, day]));
+  const number = (await getPaper(rest)).leafNumber;
+  await withPin('SELECT app.instrument_give($1,$2,$3,true,NULL,NULL)',[randomUUID(),rest,number]);
+  await withPin("SELECT app.instrument_outcome($1,$2,'rejected',app.today(),'Rejet essai',NULL)",[randomUUID(),rest]);
   await expect(claim(14001)).rejects.toThrow('over_allocated');
   await claim(14000);
 });

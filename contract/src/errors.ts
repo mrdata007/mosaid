@@ -181,6 +181,7 @@ export const DB_CODES = [
   'invalid_date',
   'cheque_future_date',
   'profile_uncalibrated',
+  'reprint_reason_required',
   'arabic_words_unconfirmed',
   // 0186: a customer on manual credit hold: confirming an order / posting a delivery note (409)
   'credit_hold',

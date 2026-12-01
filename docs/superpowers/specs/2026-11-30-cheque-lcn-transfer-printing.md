@@ -360,8 +360,8 @@ A profile is tied to a printer AND a way of feeding. A new printer, a new driver
 
 B3 HTTP routes generate and deliver scale and position specimens only. They cannot call
 `app._instrument_live_job` or deliver a live job, even with its UUID. The following lifecycle belongs
-to B4. B4 checks the PIN at live print, requires and stores `reprint_reason` for a confirmed-leaf
-reprint, records spoiled leaves and owns the print answers.
+to B4. B4 verifies the issuer’s sliding PIN at every live print, including every replacement. Each physical
+leaf has one live job. A replacement uses the next free leaf and stores its own `reprint_reason`.
 
 1. Screen shows, big: the picture of the form, "Mettez le chèque n° 4471203 dans l'imprimante", and how to
    place it (picture from the profile: which edge first, face up or down).
@@ -372,11 +372,12 @@ reprint, records spoiled leaves and owns the print answers.
    `renderInstrumentJobs` inside the begin transaction before committing. A fit error rolls back the
    attempt and leaves the leaf reserved. The browser opens the print dialog after successful delivery.
 4. The screen then asks one question with three big answers:
-   - **"Bien imprimé"** -> leaf `printed`.
-   - **"Rien n'est sorti / mauvais papier"** (the leaf is untouched) -> same leaf may be printed again;
-     the attempt is counted and audited.
-   - **"Raté sur le chèque"** (ink on the leaf, wrong place) -> leaf `spoiled` with the reason; the paper
-     takes the next free leaf; the user is told to write "ANNULÉ" across the leaf and keep it in the book.
+   - **"Bien imprimé"** -> leaf `printed`. The client submits the SHA-256 of the PDF it received.
+   - **"Rien n'est sorti / mauvais papier"** -> retire the leaf as `spoiled` with the answer `nothing_out`.
+     A lost PDF response follows this flow. The register identifies the attempt after the screen reopens.
+   - **"Raté sur le chèque"** or **"perdu"** -> mark the leaf `spoiled` or `lost`, record the reason and
+     optional photo. Keep a spoiled leaf marked « ANNULÉ ». Report a lost leaf to the bank. The issuer
+     confirms the new number and records a reprint reason before receiving a replacement PDF.
    No answer (page closed) -> the leaf stays `printing`; nothing else can use it until someone answers.
 
 ### 3.6 Batch printing
@@ -394,10 +395,11 @@ reprint, records spoiled leaves and owns the print answers.
 | Leaf state | Print again? |
 |---|---|
 | reserved, never sent to the printer | B4 first live print requires the issuer’s PIN |
-| printing / answered "rien n'est sorti" | B4 live print requires a valid PIN, counts the attempt and audits it |
-| printed (confirmed) and not given | only `cheques.issue` + **PIN** + reason; same snapshot, same leaf; audited |
+| printing | answer the outstanding job. A lost delivery requires retiring the leaf with a reason |
+| answered "rien n'est sorti", spoiled or lost | replace on a fresh leaf with `cheques.issue`, **PIN**, the original job ID and a recorded reason |
+| printed (confirmed) and not given | the same replacement retires the confirmed leaf, preserves the frozen paper and records both leaf numbers |
 | used (given) | never. Lost paper = opposition at the bank, then a new cheque on a new leaf |
-| spoiled | never |
+| retired physical number | never reused |
 
 A leaf number can never be attached to a second paper: unique index on the leaf, and the leaf row is the
 lock (`FOR UPDATE`) of every print and issue.
@@ -425,8 +427,8 @@ Refused: a range that overlaps another book of the same bank account, kind and s
 `photo_file_id` (optional photo of the voided leaf).
 Unique (`company_id`, `book_id`, `number`). Allowed moves only:
 free -> reserved -> printing -> printed -> used; reserved -> free (draft dropped, never sent to a
-printer); printing -> reserved ("rien n'est sorti"); printing | printed -> spoiled; free | reserved ->
-spoiled | lost; free -> used (declared handwritten). Nothing ever returns to `free` from printing or later.
+printer). Printing or printed can move to spoiled or lost. Nothing out counts as spoiled.
+Free or reserved can move to spoiled or lost, or to used for a handwritten handover.
 
 **`issued_instruments`** — the paper we write.
 `id`, `kind`, `book_id`, `leaf_id` (unique when not null), `bank_account_id`,
@@ -447,7 +449,9 @@ allocations at given, then kept as history.
 **`print_jobs`** — every attempt: `issued_instrument_id` (null for a test), `leaf_id`, `layout_id`,
 `layout_version`, `printer_profile_id`, `snapshot` jsonb (every field exactly as drawn, offsets used),
 `sha256` of the PDF, `result` (pending | ok | nothing_out | spoiled | test), `requested_by / at`,
-`answered_by / at`, `reprint_reason`.
+`answered_by / at`, `reprint_reason`. A delivered live job is immutable. The leaf stores its first print
+answer, signer and time. A later loss or spoil keeps the original answer and adds its own disposition
+and evidence. Specimens keep the existing confirmation fields on their jobs.
 
 **`instrument_layouts`**, **`printer_profiles`** — section 3. Global layouts have `company_id` NULL and are
 readable by every member, writable by nobody from the app (shipped by migration / admin CLI).
@@ -478,8 +482,8 @@ cheque book, not a transfer order.
 | Step | Function (plan name) | Permission | PIN | Effect |
 |---|---|---|---|---|
 | Prepare | `issued.save` | `cheques.prepare` | no | row `prepared`; bills reserved (4.3); a leaf may be reserved now or at print |
-| Print | `issued.print_begin` -> PDF -> `issued.print_answer` | `cheques.issue` | **yes at live begin** | leaf reserved -> printing -> printed / reserved / spoiled; snapshot frozen; `words_text` frozen |
-| Reprint a confirmed leaf | `issued.reprint` | `cheques.issue` | **yes** | new print job, same leaf, reason kept |
+| Print | live begin → PDF → print answer | `cheques.issue` | **yes at live begin** | reserved → printing → printed, spoiled or lost. Snapshot and words frozen |
+| Replace a leaf before handover | live begin with previous job ID, new number and reason | `cheques.issue` | **yes** | one new job on a fresh leaf. Original number and disposition kept |
 | Give | `issued.give_once` (clientEventId) | `cheques.issue` + `supplier_payments.record` | **yes** | supplier target: calls the existing recorder (`app._record_payment` path: method cheque / lcn, instrument number = the leaf number, bank name = the account's bank, due date, allocations) -> payment `recorded` -> ledger posts (0305). Leaf -> `used`. Expense / free target: no payment, state `given` |
 | Cashed | existing `supplier_payments.set_status(cleared)` or bank match `clear` (0270) | as today | as today | payment `cleared`; ledger Dr 51419 / Cr bank. No-payment papers: `issued.set_outcome(cashed)` |
 | Rejected | existing `set_status(bounced)` / bank match `bounce` | as today | as today | payment `bounced`, allocations released, bill owed again; alarm to the owner; reason kept on the instrument |
@@ -711,7 +715,8 @@ the client — better: **no client implementation at all**, the preview asks the
 - Words on two lines: a 110-character amount wraps at a word boundary; a 200-character one shrinks to
   7 pt then fails `words_too_long`; the filler reaches the end of the box.
 - Arabic words: right-aligned in the box, shaped (through `arabic.ts`), digits untouched.
-- Same snapshot -> same bytes (fixed creation date), so `sha256` in `print_jobs` is stable.
+- Identical snapshots render identical bytes. Each live attempt freezes a random delivery ID in its
+  PDF metadata. A previous PDF for the same amount and payee cannot confirm a replacement leaf.
 - Layout validator: a box entering the bottom 17 mm, a box outside the form, a font under 6 pt -> refused.
 
 ### 7.4 Number reuse and leaves
@@ -720,9 +725,10 @@ the client — better: **no client implementation at all**, the preview asks the
 - Two prepared papers race for the same leaf (two connections) -> one wins, the other gets the next leaf.
 - Leaf printed then "raté" -> `spoiled`; the same paper takes the next leaf; the spoiled number can never
   be reserved again (attempt -> `instrument_unavailable`).
-- "Rien n'est sorti" -> same leaf printable again; attempts = 2; audit has both.
-- Reprint of a confirmed leaf without a fresh PIN -> `pin_required`; with it -> a second `print_jobs` row
-  with the reason; after "given" -> `invalid_transition`.
+- After « Rien n’est sorti » or a lost response, the old number is retired. A replacement has its own
+  number and job, and the register retains both reasons. The original PDF cannot be downloaded again.
+- Replacing a confirmed leaf requires its previous job ID, a reason and a fresh PIN. A handed-over paper
+  refuses replacement with `invalid_transition`.
 - Print with the page closed (no answer) -> leaf `printing`; preparing another paper skips it; the list
   "à confirmer" shows it.
 - Skipping a leaf forces the three-way answer; handwritten declaration creates a payment once

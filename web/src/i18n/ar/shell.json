@@ -41,6 +41,7 @@
     "notices": "تنبيهات الحسابات"
   },
   "notices": {
+    "issuedPaperRejected": "رُفض شيك أو كمبيالة صادرة. راجع محفظة الأوراق التجارية.",
     "lockedFor_one": "تم حظر {{name}} لمدة {{count}} دقيقة (5 رموز PIN خاطئة)",
     "lockedFor_other": "تم حظر {{name}} لمدة {{count}} دقيقة (5 رموز PIN خاطئة)",
     "lockedUntilUnlocked": "تم حظر {{name}} إلى حين رفع الحظر (5 رموز PIN خاطئة)",

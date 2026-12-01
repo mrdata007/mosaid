@@ -64,10 +64,13 @@ beforeAll(async () => {
   db = await createTestDb(); company = await seedCompany(db, 'Papier essai A');
   const other = await seedCompany(db, 'Papier essai B'); pool = poolFor(db);
   const ctx = (c: SeededCompany, role: keyof SeededCompany['userIds']) => ({ companyId: c.companyId, userId: c.userIds[role], deviceId: c.deviceId });
+  const ownerHash = createHash('sha256').update('synthetic-issuer-session').digest('hex');
+  await db.asAdmin(q => q(`INSERT INTO auth.sessions (token_hash,company_id,user_id,device_id,expires_at,pin_verified_at)
+      VALUES ($1,$2,$3,$4,now()+interval '1 hour',now())`, [ownerHash,company.companyId,company.userIds.owner,company.deviceId]));
   app = buildServer({
     db: pool, config: testConfig({ filesMasterKey: { id: 'specimen', key: Buffer.alloc(32, 8) } }),
     sessions: fakeSessions({
-      owner: { ...ctx(company, 'owner'), pinVerifiedAt: new Date() }, buyer: ctx(company, 'achats'),
+      owner: { ...ctx(company, 'owner'), pinVerifiedAt: new Date(), customerSessionHash: ownerHash }, buyer: ctx(company, 'achats'),
       reader: ctx(company, 'comptable_lecture'), other: ctx(other, 'owner'), shop: { ...ctx(company, 'owner'), isShop: true }
     })
   });
@@ -93,6 +96,97 @@ it('maps only a cheque future issue date to the agreed field error in both langu
   }
   expect((await op('issued.save', { ...paper(lcn, '2099-01-01'), dueDate: '2099-02-01' })).json()).toEqual({ code: 'invalid_date' });
   expect((await op('issued.save', paper(cheque))).statusCode).toBe(200);
+});
+
+it('requires a PIN and real-leaf alignment before it delivers a live PDF exactly once', async () => {
+  const added = await op('instrument_books.create', { clientEventId: randomUUID(), bankAccountId: bankId,
+    kind: 'cheque', firstNumber: '0000800', lastNumber: '0000809' });
+  const bookId = added.json().data.id;
+  const id = (await op('issued.save', paper(bookId))).json().data.id;
+  const profileId = await profile('Live review');
+  const payload = { profileId, papers: [{ paperId: id, number: '0000800' }] };
+  expect((await print('live', payload)).json().code).toBe('pin_required');
+  const scale = await specimen(profileId, 'scale');
+  await print(scale + '/pdf');
+  await print(scale + '/confirm');
+  expect((await print('live', payload, 'owner')).json().code).toBe('profile_uncalibrated');
+  const position = await specimen(profileId, 'position');
+  await print(position + '/pdf');
+  await print(position + '/confirm', { checkedAgainstRealLeaf: true });
+  const delivered = await print('live', payload, 'owner');
+  expect(delivered.statusCode, delivered.rawPayload.subarray(0, 80).toString()).toBe(200);
+  expect(delivered.rawPayload.subarray(0, 5).toString()).toBe('%PDF-');
+  expect(delivered.headers['cache-control']).toContain('no-store');
+  expect((await print('live', payload, 'owner')).json().code).toBe('invalid_transition');
+  const [job] = await db.asAdmin(q => q<{ id: string; sha256: string }>(
+    'SELECT id,sha256 FROM print_jobs WHERE issued_instrument_id=$1', [id]));
+  expect(job?.sha256).toBe(createHash('sha256').update(delivered.rawPayload).digest('hex'));
+  await expect(db.asAdmin(q => q("UPDATE print_jobs SET result='ok' WHERE id=$1", [job!.id]))).rejects.toThrow('immutable_row');
+  await expect(db.asAdmin(q => q('DELETE FROM print_jobs WHERE id=$1', [job!.id]))).rejects.toThrow('immutable_row');
+});
+
+it('recovers a lost response only on another numbered leaf, retains both reasons and gives a confirmed paper once', async () => {
+  const bookId = (await op('instrument_books.create', { clientEventId: randomUUID(), bankAccountId: bankId,
+    kind: 'cheque', firstNumber: '0000850', lastNumber: '0000854' })).json().data.id;
+  const id = (await op('issued.save', paper(bookId))).json().data.id;
+  const profileId = await profile('Reprise papier'); await calibrate(profileId);
+  const live = (number: string, extra: object = {}, who = 'owner') =>
+    print('live', { profileId, papers: [{ paperId: id, number, ...extra }] }, who);
+  const history = async () => (await print('history', { id })).json();
+  const pdf = await live('0000850');
+  expect(pdf.statusCode).toBe(200);
+  const [original] = await history();
+  expect(original).toMatchObject({ number:'0000850', state:'printing', answer:null });
+  expect(original).not.toHaveProperty('sha256');
+  expect((await print('answer', { jobId:original.jobId, answer:'ok', receivedHash:'0'.repeat(64) })).json().code).toBe('invalid_transition');
+  expect((await live('0000851', { previousJobId: original.jobId, reprintReason:'Réponse perdue' })).json().code).toBe('invalid_transition');
+  expect((await print('answer', { jobId:original.jobId, answer:'nothing_out', reason:'Réponse perdue' })).statusCode).toBe(200);
+  expect((await live('0000851', { previousJobId:original.jobId })).json().code).toBe('reprint_reason_required');
+  const replace = { previousJobId:original.jobId, reprintReason:'Remplacement du papier resté sans PDF' };
+  expect((await live('0000850',replace)).json().code).toBe('instrument_unavailable');
+  expect((await live('0000851',replace,'buyer')).json().code).toBe('pin_required');
+  const replacement = await live('0000851',replace);
+  expect(replacement.statusCode, replacement.rawPayload.subarray(0,60).toString()).toBe(200);
+  const [,second] = await history();
+  expect(second).toMatchObject({ number:'0000851', reprintReason:replace.reprintReason, current:true });
+  expect((await history())[0]).toMatchObject({ number:'0000850', state:'spoiled', answer:'nothing_out', current:false, reason:'Réponse perdue' });
+  const answer = (jobId: string, bytes: Buffer) => print('answer', { jobId, answer:'ok', receivedHash:createHash('sha256').update(bytes).digest('hex') });
+  expect((await answer(second.jobId,pdf.rawPayload)).json().code).toBe('invalid_transition');
+  expect((await answer(second.jobId,replacement.rawPayload)).statusCode).toBe(200);
+  const again = await live('0000852', { previousJobId:second.jobId, reprintReason:'Encre illisible' });
+  expect(again.statusCode).toBe(200);
+  const entries = await history();
+  expect(entries[1]).toMatchObject({ state:'spoiled',answer:'ok',reason:'Encre illisible' });
+  expect((await answer(entries[2].jobId,again.rawPayload)).statusCode).toBe(200);
+  const handover = { clientEventId:randomUUID(),paperId:id,number:'0000852' };
+  expect((await print('give',handover)).json().code).toBe('pin_required');
+  expect((await print('give',handover,'owner')).json()).toEqual({ id });
+  expect((await print('give',handover,'owner')).json()).toEqual({ id });
+  expect((await print('give',{ ...handover,clientEventId:randomUUID() },'owner')).json().code).toBe('already_decided');
+  expect((await live('0000853',{ previousJobId:entries[2].jobId,reprintReason:'Après remise' })).json().code).toBe('invalid_transition');
+  expect((await history())[2].state).toBe('used');
+});
+
+it('rolls back an entire live batch on a fit error and retires a lost leaf only with a visible photo or no photo', async () => {
+  const bookId=(await op('instrument_books.create',{clientEventId:randomUUID(),bankAccountId:bankId,kind:'cheque',
+    firstNumber:'0000880',lastNumber:'0000882'})).json().data.id;
+  const profileId=await profile('Lot vérifié'); await calibrate(profileId);
+  const a=(await op('issued.save',paper(bookId))).json().data.id;
+  const b=(await op('issued.save',{...paper(bookId),payeeName:'W'.repeat(200)})).json().data.id;
+  const batch={profileId,papers:[{paperId:b,number:'0000881'},{paperId:a,number:'0000880'}]};
+  expect((await print('live',batch,'owner')).json().code).toBe('payee_too_long');
+  for (const id of [a,b]) expect((await print('history',{id})).json()).toEqual([]);
+  expect((await op('issued.save',{...paper(bookId),id:b,payeeName:'Essai lot'})).statusCode).toBe(200);
+  const delivered=await print('live',batch,'owner');
+  expect(delivered.statusCode,delivered.rawPayload.subarray(0,50).toString()).toBe(200);
+  expect(delivered.rawPayload.toString('latin1')).toMatch(/\/Count\s+2\b/);
+  const [row]=(await print('history',{id:a})).json();
+  const lost={jobId:row.jobId,answer:'lost',reason:'Perdue avant remise'};
+  expect((await print('answer',{...lost,photoFileId:randomUUID()})).statusCode).toBe(404);
+  expect((await print('answer',lost,'other')).statusCode).toBe(404);
+  expect((await print('answer',lost,'reader')).statusCode).toBe(403);
+  expect((await print('answer',lost)).statusCode).toBe(200);
+  expect((await print('history',{id:a})).json()[0]).toMatchObject({state:'lost',answer:'lost',reason:lost.reason});
 });
 
 it('resolves a sealed RIB to only its bank code, and restricts profiles to an authorized issuer', async () => {
@@ -267,8 +361,17 @@ it('reproduces the Arabic review sheet from 0990 and reports the cheque rejectio
   expect(words.map(r => r.words)).toEqual(rows.slice(1).map(row => row[2]));
 });
 
-it.skipIf(!process.env.TEST_DATABASE_URL)('serializes concurrent print_open on two PostgreSQL connections and consumes exactly one delivery', async () => {
-  const id = await specimen(await profile('Concurrent'), 'scale');
+it.skipIf(!process.env.TEST_DATABASE_URL).each(['specimen','live'] as const)(
+  'serializes two concurrent print_open calls for a %s job and consumes exactly one delivery', async mode => {
+  const profileId = await profile('Concurrent ' + mode);
+  let id: string;
+  if (mode === 'live') {
+    await calibrate(profileId);
+    const bookId = (await op('instrument_books.create', { clientEventId:randomUUID(),bankAccountId:bankId,
+      kind:'cheque',firstNumber:'0000890',lastNumber:'0000891' })).json().data.id;
+    const saved = await op('issued.save',paper(bookId));
+    id = await begin(saved.json().data.id,profileId);
+  } else id = await specimen(profileId,'scale');
   const first = await openPg(db.url!);
   const second = await openPg(db.url!);
   const hash = '1'.repeat(64);

@@ -354,6 +354,9 @@ export async function enterAsCaller(
     await conn.query('SELECT app.require_payroll_enabled()');
     checkCaller(session, op, now);
   }
+  if (['issued.cancel', 'issued.print_live', 'issued.print_answer', 'issued.give', 'issued.outcome'].includes(op.name)) {
+    await conn.query("SELECT set_config('app.cheque_session_hash', $1, true)", [session.customerSessionHash ?? '']);
+  }
   const access = await applyPlanGate(conn, op.name, opts, input);
   await applyPackGate(conn, op.name, input);
   const lockedRead = (await applyPlanModuleGate(conn, op.name, input)) === 'read';

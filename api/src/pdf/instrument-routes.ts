@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
-import { DEFAULT_PRINT_PROFILE, PrinterLookup, PrinterSave, PrinterStatus, PrintJobId, PrintSnapshot, SpecimenConfirmation, SpecimenRequest, z } from '@erp/contract';
+import { DEFAULT_PRINT_PROFILE, InstrumentGive, InstrumentOutcome, LivePrint, PrintAnswer, PrintHistory, PrinterLookup, PrinterSave,
+  PrinterStatus, PrintJobId, PrintSnapshot, SpecimenConfirmation, SpecimenRequest, z } from '@erp/contract';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import type { DbConn } from '../db.js';
 import { ApiError } from '../errors.js';
@@ -66,11 +67,11 @@ export async function renderInstrumentJobs(conn: Pick<DbConn, 'query'>, ids: str
 
 export function registerInstrumentPrintRoutes(app: FastifyInstance, deps: Deps) {
   const options = { config: { rateLimit: { max: deps.ipMax, timeWindow: 60_000 } } };
-  function asIssuer<T>(req: FastifyRequest, work: (conn: DbConn, companyId: string) => Promise<T>) {
+  function asIssuer<T>(req: FastifyRequest, work: (conn: DbConn, companyId: string) => Promise<T>, name = 'issued.print', stepUp = false) {
     const token = sessionToken(req, deps.cookies);
     if (!token) throw new ApiError(401, 'no_session');
     return inTransaction(deps.pool, async conn => {
-      const { session } = await enterAsCaller(conn, deps, token, { name: 'issued.print', shop: false, stepUp: false }, {}, { requireFullPlan: true });
+      const { session } = await enterAsCaller(conn, deps, token, { name, shop: false, stepUp }, {}, { requireFullPlan: true });
       return work(conn, session.companyId);
     });
   }
@@ -108,13 +109,58 @@ export function registerInstrumentPrintRoutes(app: FastifyInstance, deps: Deps) 
       return { ok: true };
     });
   });
-  async function pdf(req: FastifyRequest, ids: string[]) {
+  app.post('/v1/instrument-print/live', options, async (req, reply) => {
+    const p = input(LivePrint, req.body);
+    const bytes = await asIssuer(req, async conn => {
+      await conn.query('SELECT app.instrument_live_lock_batch($1::uuid[])',[p.papers.map(paper => paper.paperId)]);
+      const jobs: string[] = [];
+      // All live pages use one book. Number order also assigns unreserved leaves in the order fed.
+      for (const paper of [...p.papers].sort((a,b) => a.number.localeCompare(b.number, 'en', { numeric: true }))) {
+        const [job] = await conn.query<{ id: string }>('SELECT app.instrument_live_begin($1,$2,$3,$4,$5) AS id',
+          [paper.paperId, p.profileId, paper.number, paper.previousJobId ?? null, paper.reprintReason ?? null]);
+        jobs.push(job!.id);
+      }
+      return deliveredPdf(conn, jobs, 'live');
+    }, 'issued.print_live', true);
+    return reply.header('Cache-Control', 'private, no-store').header('X-Content-Type-Options', 'nosniff')
+      .header('Content-Disposition', 'inline; filename="instrument.pdf"').type('application/pdf').send(bytes);
+  });
+  app.post('/v1/instrument-print/reservations', options, req => {
+    const { id } = input(PrintJobId, req.body);
+    return asIssuer(req, async conn => (await conn.query<{ ids: string[] }>('SELECT app.instrument_supplier_reservations($1) AS ids',[id]))[0]!.ids);
+  });
+  app.post('/v1/instrument-print/history', options, req => {
+    const { id } = input(PrintJobId, req.body);
+    return asIssuer(req, async conn => PrintHistory.parse((await conn.query<{ v: unknown }>(
+      'SELECT app.instrument_print_history($1) AS v', [id]))[0]!.v));
+  });
+  app.post('/v1/instrument-print/answer', options, req => {
+    const p = input(PrintAnswer, req.body);
     return asIssuer(req, async conn => {
-      const bytes = await renderInstrumentJobs(conn, ids, 'specimen');
-      const hash = createHash('sha256').update(bytes).digest('hex');
-      for (const id of ids) await conn.query('SELECT app.instrument_print_delivered($1,$2)', [id, hash]);
-      return bytes;
-    });
+      await conn.query('SELECT app.instrument_print_answer($1,$2,$3,$4,$5)',
+        [p.jobId, p.answer, 'reason' in p ? p.reason : null, 'photoFileId' in p ? p.photoFileId : null,
+          'receivedHash' in p ? p.receivedHash : null]);
+      return { ok: true };
+    }, 'issued.print_answer');
+  });
+  app.post('/v1/instrument-print/give', options, req => {
+    const p = input(InstrumentGive, req.body);
+    return asIssuer(req, async conn => (await conn.query<{ id: string }>('SELECT app.instrument_give($1,$2,$3,$4,$5,$6) AS id',
+      [p.clientEventId,p.paperId,p.number,p.handwritten,p.givenTo ?? null,p.receiptFileId ?? null]))[0]!, 'issued.give', !p.handwritten);
+  });
+  app.post('/v1/instrument-print/outcome', options, req => {
+    const p = input(InstrumentOutcome, req.body);
+    return asIssuer(req, async conn => (await conn.query<{ id: string }>('SELECT app.instrument_outcome($1,$2,$3,$4,$5,$6) AS id',
+      [p.clientEventId,p.paperId,p.outcome,p.on,p.reason ?? null,p.noticeReceivedOn ?? null]))[0]!, 'issued.outcome');
+  });
+  async function deliveredPdf(conn: DbConn, ids: string[], scope: 'specimen' | 'live') {
+    const bytes = await renderInstrumentJobs(conn, ids, scope);
+    const hash = createHash('sha256').update(bytes).digest('hex');
+    for (const id of ids) await conn.query('SELECT app.instrument_print_delivered($1,$2)', [id, hash]);
+    return bytes;
+  }
+  async function pdf(req: FastifyRequest, ids: string[]) {
+    return asIssuer(req, conn => deliveredPdf(conn, ids, 'specimen'));
   }
   for (const route of ['/:id/pdf', '/batch/pdf']) {
     app.post('/v1/instrument-print' + route, options, async (req, reply) => {

@@ -187,6 +187,7 @@ export function mapDbError(err: unknown, language = 'fr'): { status: number; cod
   const e = err as { code?: unknown; message?: unknown; detail?: unknown };
   const sqlstate = typeof e.code === 'string' ? e.code : '';
   const message = typeof e.message === 'string' ? e.message : '';
+  if (sqlstate === 'P0001' && message === 'pin_required') return { status: 401, code: 'pin_required' };
   if (sqlstate === 'P0001' && Object.prototype.hasOwnProperty.call(DB_ERRORS, message)) {
     const mapped = DB_ERRORS[message] ?? null;
     if (mapped && message === 'cheque_future_date') {
