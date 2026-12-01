@@ -113,7 +113,7 @@ test.describe('F-03 Vue d’ensemble and the shop floor', () => {
     const steps = page.getByRole('table', { name: 'Étapes' });
     await expect(steps.getByRole('row', { name: /2\. Assemblage/ })).toContainText('4 h 00');
     await expect(page.getByRole('table', { name: 'Temps par employé' }).getByRole('row', { name: /Hamid/ })).toBeVisible();
-    await expect(page.getByText("Main-d'œuvre")).toHaveCount(0);
+    await expect(page.getByText(/Main-d'œuvre/)).toHaveCount(0);
     await settle(page);
     if (isDesktop()) await expect(page).toHaveScreenshot('vue-ensemble.png');
     await page.getByRole('link', { name: 'Retour', exact: true }).click();
@@ -123,7 +123,7 @@ test.describe('F-03 Vue d’ensemble and the shop floor', () => {
   test('with costs.view the labour shows', async ({ page }) => {
     await fabrication(page, { permissions: [...MANAGER, 'costs.view'], server: { costs: true } });
     await page.goto(`/a/fabrication/vue-ensemble?run=${FAB_RUNS.closed}`);
-    await expect(page.getByRole('table', { name: 'Étapes' }).getByText("Main-d'œuvre")).toBeVisible();
+    await expect(page.getByRole('table', { name: 'Étapes' }).getByText("Main-d'œuvre (HT)")).toBeVisible();
   });
 
   test('Atelier en direct: who is on which step now', async ({ page }) => {

@@ -98,6 +98,69 @@ describe('DateInput: jj/mm/aaaa on screen, ISO in the value', () => {
     await user.type(box, '31/02/2026{Enter}');
     expect(screen.getByRole('alert').textContent).toMatch(/[؀-ۿ]/);
   });
+
+  it('calendar pop-up: Monday first, picks a day as jj/mm/aaaa (ISO out), keyboard and RTL work', async () => {
+    const user = userEvent.setup();
+    const onIso = vi.fn();
+    render(<DateHarness initial="2026-03-05" onIso={onIso} />);
+    const box = screen.getByLabelText('Du');
+    const toggle = screen.getByRole('button', { name: 'Choisir une date' });
+    await user.click(toggle);
+    const cal = screen.getByRole('dialog', { name: 'Calendrier' });
+    // Monday first: headers start with Monday (lundi) and end with Sunday (dimanche)
+    const headers = [...cal.querySelectorAll('[role="columnheader"]')].map((el) => el.getAttribute('aria-label') ?? el.textContent);
+    expect(headers).toHaveLength(7);
+    expect(headers[0]?.toLowerCase()).toMatch(/^l/);
+    expect(headers[6]?.toLowerCase()).toMatch(/^d/);
+    // Navigate keyboard: focused day starts on 5 mars 2026; ArrowRight -> 6, ArrowDown -> 13, Enter picks 2026-03-13
+    const d5 = cal.querySelector('button[data-day="2026-03-05"]') as HTMLButtonElement;
+    expect(d5).toHaveFocus();
+    await user.keyboard('{ArrowRight}{ArrowDown}{Enter}');
+    expect(onIso).toHaveBeenLastCalledWith('2026-03-13');
+    expect(box).toHaveValue('13/03/2026');
+    expect(screen.queryByRole('dialog', { name: 'Calendrier' })).toBeNull();
+    expect(box).toHaveFocus();
+
+    // Escape closes without changing
+    await user.click(toggle);
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('dialog', { name: 'Calendrier' })).toBeNull();
+    expect(box).toHaveValue('13/03/2026');
+
+    // Arabic RTL: ArrowLeft advances one day (+1), ArrowRight goes back (-1)
+    await setLanguage('ar', document, '');
+    await user.click(screen.getByRole('button', { name: 'اختيار تاريخ' }));
+    const arCal = screen.getByRole('dialog', { name: 'التقويم' });
+    expect(arCal.querySelector('button[data-day="2026-03-13"]')).toHaveFocus();
+    await user.keyboard('{ArrowLeft}{Enter}');
+    expect(onIso).toHaveBeenLastCalledWith('2026-03-14');
+    expect(box).toHaveValue('14/03/2026');
+  });
+
+  it('onDraftChange fires while typing and on a calendar pick; aria-describedby lists the bad-date id and the caller id', async () => {
+    const user = userEvent.setup();
+    const onDraft = vi.fn();
+    render(
+      <>
+        <DateInput id="dd" value={null} onChange={() => undefined} onDraftChange={onDraft} describedBy="why" ariaLabel="Date" />
+        <p id="why">aide</p>
+      </>,
+    );
+    const box = screen.getByLabelText('Date');
+    expect(box).toHaveAttribute('aria-describedby', 'why');
+    await user.type(box, '05/03/2026');
+    expect(onDraft).toHaveBeenLastCalledWith('2026-03-05');
+    await user.clear(box);
+    await user.type(box, '31/02/2026');
+    expect(onDraft).toHaveBeenLastCalledWith('invalid');
+    await user.tab();
+    expect(box).toHaveAttribute('aria-describedby', 'dd-bad why');
+    await user.click(screen.getByRole('button', { name: 'Choisir une date' }));
+    const cal = screen.getByRole('dialog', { name: 'Calendrier' });
+    const day = cal.querySelector('button[data-day][tabindex="0"]') as HTMLButtonElement;
+    await user.click(day);
+    expect(onDraft).toHaveBeenLastCalledWith(day.dataset.day);
+  });
 });
 
 function FileHarness({ onFile, disabled }: { onFile?: (f: File | null) => void; disabled?: boolean }) {

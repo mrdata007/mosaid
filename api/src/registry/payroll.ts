@@ -234,7 +234,7 @@ export const PAYROLL_ENTRIES = [
         terms: list(p.terms).map((t) => ({
           id: str(t.id), validFrom: day(t.valid_from), payBasis: str(t.pay_basis) as never, amountCentimes: int(t.amount_centimes),
           timeSource: str(t.time_source) as never, seniorityStart: dayOrNull(t.seniority_start), cimrMember: bool(t.cimr_member),
-          contractKind: str(t.contract_kind) as never,
+          contractKind: str(t.contract_kind) as never, payProfile: str(t.pay_profile) as never, cnssSubject: bool(t.cnss_subject),
         })),
         facts: list(p.facts).map((f) => ({
           id: str(f.id), validFrom: day(f.valid_from), dependents: int(f.dependents), maritalStatus: strOrNull(f.marital_status) as never,
@@ -246,9 +246,10 @@ export const PAYROLL_ENTRIES = [
   }),
   registerOp(payrollPayTermsSet, {
     guard: prepare,
-    sql: 'SELECT app.employee_pay_terms_set_once($1, $2, $3, $4, $5, $6, $7, $8, $9)::text AS id',
+    // W4-2 (C23): profile and CNSS switch; NULL = kept by the server (1010).
+    sql: 'SELECT app.employee_pay_terms_set_once($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)::text AS id',
     params: (i) => [i.clientEventId, i.employeeId, i.validFrom, i.payBasis, i.amountCentimes, i.timeSource, i.seniorityStart,
-      i.cimrMember, i.contractKind],
+      i.cimrMember, i.contractKind, i.payProfile ?? null, i.cnssSubject ?? null],
     map: idOf,
   }),
   registerOp(payrollPayFactsSet, {

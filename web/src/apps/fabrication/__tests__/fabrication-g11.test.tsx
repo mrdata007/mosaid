@@ -33,9 +33,9 @@ const VIEWS: ViewRenderers = {
 const MANAGER = ['production.manage', 'production.confirm', 'production.draft', 'catalog.edit', 'stock.view_movements', 'stock.post'];
 const apps = [...APPS.filter((a) => a.id !== FABRICATION.id), FABRICATION];
 
-function renderAt(path: string, opts: { first?: FixtureEntry[]; server?: FabricationOptions } = {}) {
+function renderAt(path: string, opts: { permissions?: string[]; first?: FixtureEntry[]; server?: FabricationOptions } = {}) {
   const fab = fabricationServer(opts.server);
-  const transport = fixtureTransport([...(opts.first ?? []), fixture(mePermissions, MANAGER), ...companyServer(), ...fab.entries, ...chatterServer().entries], {
+  const transport = fixtureTransport([...(opts.first ?? []), fixture(mePermissions, opts.permissions ?? MANAGER), ...companyServer(), ...fab.entries, ...chatterServer().entries], {
     'GET /v1/web/session': { status: 200, body: { state: 'signed_in', displayName: 'Samir' } },
   });
   const router = createMemoryRouter(appRoutes(), { initialEntries: [path] });
@@ -110,7 +110,7 @@ describe('G11 screens', () => {
     expect(await screen.findByText(new RegExp(NONE_FR))).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Clôturer' }));
     const dialog = await screen.findByRole('dialog', { name: "Clôturer l'ordre de fabrication" });
-    const cost = await within(dialog).findByLabelText('Coût total de la production (DH)');
+    const cost = await within(dialog).findByLabelText('Coût total de la production (DH HT)');
     await user.click(within(dialog).getByRole('button', { name: 'Clôturer' }));
     expect(within(dialog).getByRole('alert')).toHaveTextContent('Indiquez un coût total plus grand que zéro');
     expect(calls(runsClose.name)).toHaveLength(0);
@@ -161,9 +161,40 @@ describe('G11 screens', () => {
     expect(await screen.findByText(/Les coûts enregistrés sur cet ordre valent 0 DH/)).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Clôturer' }));
     const dialog = await screen.findByRole('dialog', { name: "Clôturer l'ordre de fabrication" });
-    await within(dialog).findByLabelText('Coût total de la production (DH, facultatif)');
+    await within(dialog).findByLabelText('Coût total de la production (DH HT, facultatif)');
     await user.click(within(dialog).getByRole('button', { name: 'Clôturer' }));
     await waitFor(() => expect(calls(runsClose.name)).toHaveLength(1));
     expect(calls(runsClose.name)[0]!.input).toEqual({ runId: FAB_RUNS.open, outputQty: 4, outputLocationId: locId(1) });
+  });
+
+  it('G11 follow-up: cost labels show HT and a run closed with a declared cost shows the "Coût saisi" badge', async () => {
+    const { user, fab } = renderAt(`/a/fabrication/ordres/${FAB_RUNS.open}`, {
+      permissions: [...MANAGER, 'costs.view', 'stock_value.view'],
+      server: { costs: true, values: true },
+    });
+    strip(fab);
+    expect(await screen.findByText("Main-d'œuvre (HT)", {}, { timeout: 10_000 })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Clôturer' }));
+    const dialog = await screen.findByRole('dialog', { name: "Clôturer l'ordre de fabrication" });
+    const cost = await within(dialog).findByLabelText('Coût total de la production (DH HT)');
+    await user.type(cost, '450,00');
+    await user.click(within(dialog).getByRole('button', { name: 'Clôturer' }));
+    await waitFor(() => expect(fab.runs.get(FAB_RUNS.open)!.run.status).toBe('closed'));
+    expect(await screen.findByText('Valeur produite (HT)', {}, { timeout: 10_000 })).toBeInTheDocument();
+    expect(screen.getByText('Coût saisi')).toBeInTheDocument();
+
+    // Vue d'ensemble also shows HT labels and the "Coût saisi" badge
+    await user.click(screen.getByRole('link', { name: /Vue d'ensemble/ }));
+    expect(await screen.findByText('Coût saisi')).toBeInTheDocument();
+    expect(screen.getByText('Valeur produite (HT)')).toBeInTheDocument();
+  });
+
+  it('G11 follow-up: a run closed with recorded costs does NOT show the "Coût saisi" badge', async () => {
+    renderAt(`/a/fabrication/ordres/${FAB_RUNS.closed}`, {
+      permissions: [...MANAGER, 'costs.view', 'stock_value.view'],
+      server: { costs: true, values: true },
+    });
+    expect(await screen.findByText('Valeur produite (HT)', {}, { timeout: 10_000 })).toBeInTheDocument();
+    expect(screen.queryByText('Coût saisi')).toBeNull();
   });
 });

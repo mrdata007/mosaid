@@ -116,6 +116,12 @@ export function useWarningText() {
       params.detail = new Intl.DateTimeFormat(i18n.language === 'ar' ? 'ar-MA' : 'fr-MA', { month: 'long' }).format(new Date(2026, w.detail - 1, 1));
       if (w.blocking) return t('warn.ytd_later_month_posted_blocking', params);
     }
+    // C9 (art. 219): the dated days of the previous month against the minimum (13 in 2026, payroll.public_holidays).
+    if (w.code === 'holiday_pay_eligibility' && w.detail && typeof w.detail === 'object') {
+      const o = w.detail as Record<string, unknown>;
+      params.days = String(o.previous_month_days ?? 0).replace('.', ',');
+      params.min = String(o.minimum_days ?? '').replace('.', ',');
+    }
     if (w.code === 'excluded_has_time' && scope === 'person') return t('warn.excluded_has_time_person', params);
     if (w.code === 'stale' && scope === 'run') return t('warn.stale', params);
     return t(warningKey(w.code), { ...params, code: w.code });

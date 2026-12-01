@@ -34,6 +34,8 @@ test('order -> Créer une facture -> double click makes ONE draft -> Confirmer -
   expect(new Set(creates.map((c) => c.clientEventId)).size).toBe(1);
   // Confirmer: numbered, Comptabilisé, Montant dû from the server
   await page.getByRole('button', { name: 'Confirmer', exact: true }).click();
+  // FW1 (MOS-UX-004): Confirmer asks once first (number, totals, consequence)
+  await page.getByRole('dialog', { name: 'Confirmer cette facture ?' }).getByRole('button', { name: 'Confirmer la facture' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'FA-2026-0012' })).toBeVisible();
   await expect(page.locator('.o-statusbar__step[aria-current="step"]')).toHaveText('Comptabilisé');
   await expect(page.locator('.o-totals__row[data-due]')).toContainText('17 040,00');
@@ -56,6 +58,8 @@ test("mixed order (service + 'order' item + 'delivery' item not delivered): one 
   const creates = seen.filter((r) => r.path === '/v1/op/invoices.create').map((r) => r.body as { lines: { qty: number }[] });
   expect(creates.map((c) => c.lines.map((l) => l.qty))).toEqual([[1, 8]]);
   await page.getByRole('button', { name: 'Confirmer', exact: true }).click();
+  // FW1 (MOS-UX-004): Confirmer asks once first (number, totals, consequence)
+  await page.getByRole('dialog', { name: 'Confirmer cette facture ?' }).getByRole('button', { name: 'Confirmer la facture' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'FA-2026-0012' })).toBeVisible();
   expect(seen.filter((r) => r.path === '/v1/op/invoices.post').map((r) => (r.body as { deliverLocationId: unknown }).deliverLocationId)).toEqual([null]);
 });
@@ -85,6 +89,8 @@ test('Avoir on a posted invoice: Extourner makes one draft credit note (Note de 
   expect(new Set(creates.map((c) => c.clientEventId)).size).toBe(1);
   expect(creates[0]!.lines).toHaveLength(2);
   await page.getByRole('button', { name: 'Confirmer', exact: true }).click();
+  // FW1 (MOS-UX-004): Confirmer asks once first (number, totals, consequence)
+  await page.getByRole('dialog', { name: 'Confirmer cet avoir ?' }).getByRole('button', { name: "Confirmer l'avoir" }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'AV-2026-0001' })).toBeVisible();
 });
 
@@ -93,6 +99,8 @@ test('Confirmer while invoicing is not live: banner on the draft, then the not_l
   await page.goto(`/a/ventes/factures/${FORM_INVOICES.draft}`);
   await expect(page.getByText("La facturation n'est pas encore active pour votre société")).toBeVisible();
   await page.getByRole('button', { name: 'Confirmer', exact: true }).click();
+  // FW1 (MOS-UX-004): Confirmer asks once first (number, totals, consequence)
+  await page.getByRole('dialog', { name: 'Confirmer cette facture ?' }).getByRole('button', { name: 'Confirmer la facture' }).click();
   const dlg = page.getByRole('dialog', { name: "La facturation n'est pas encore active" });
   await expect(dlg).toContainText('la facture reste un brouillon, sans numéro');
   await dlg.locator('.o-dialog__footer').getByRole('button', { name: 'Fermer' }).click();
@@ -104,6 +112,8 @@ test('Confirmer for a customer not checked yet: the check_required dialog asks t
   const seen = await mockApi(page, { invoicingLive: true, invoicing: { unchecked: [DEMO_CUSTOMERS[0]!.id] } });
   await page.goto(`/a/ventes/factures/${FORM_INVOICES.draft}`);
   await page.getByRole('button', { name: 'Confirmer', exact: true }).click();
+  // FW1 (MOS-UX-004): Confirmer asks once first (number, totals, consequence)
+  await page.getByRole('dialog', { name: 'Confirmer cette facture ?' }).getByRole('button', { name: 'Confirmer la facture' }).click();
   const dlg = page.getByRole('dialog', { name: 'Vérification requise avant confirmation' });
   await expect(dlg).toContainText('Première facture de ce client : doit être vérifiée');
   await dlg.getByRole('button', { name: 'Demander la vérification' }).click();
@@ -196,6 +206,8 @@ test.describe('gate 3: V5 screens', () => {
 
   // N2: "Nouveau" on Factures clients: the free-form draft dialog, one line, nothing sideways on a phone
   test('Nouvelle facture dialog', async ({ page }) => {
+    // FW1 (MOS-UX-013): the dialog now shows today's date by default: a fixed day keeps the picture stable
+    await page.clock.setFixedTime(new Date('2026-12-01T10:00:00Z'));
     await mockApi(page);
     await page.goto('/a/ventes/factures');
     await settle(page);

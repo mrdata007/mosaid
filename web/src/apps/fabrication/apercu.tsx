@@ -66,8 +66,15 @@ function RunOverview({ run }: { run: Run }) {
         <Figure label={label('fabrication:runs.fields.product')}>{run.productName}</Figure>
         <Figure label={label('fabrication:runs.fields.qty')}>{qtyInput(run.quantity)}</Figure>
         <Figure label={label('fabrication:runs.columns.status')}>
-          <span className="o-badge" data-tone={state.tone}>
-            {label(state.labelKey)}
+          <span className="o-fab-badges">
+            <span className="o-badge" data-tone={state.tone}>
+              {label(state.labelKey)}
+            </span>
+            {run.status === 'closed' && run.costDeclared && (
+              <span className="o-badge" data-tone="warning">
+                {label('fabrication:runCost.declaredBadge')}
+              </span>
+            )}
           </span>
         </Figure>
         <Figure label={label(k('totalMinutes'))}>{minutesText(run.minutes)}</Figure>

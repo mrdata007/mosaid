@@ -148,7 +148,8 @@ const SETTINGS: SettingsRow[] = [{
 const profile = (employeeId: string): OpOutput<typeof payrollEmployeeProfile> => ({
   terms: employeeId === E(3) ? [] : [{ id: '00000000-0000-4000-8000-00000000f001', validFrom: '2026-01-01', payBasis: employeeId === E(2) || employeeId === E(4) ? 'jour' : 'mois',
     amountCentimes: employeeId === E(2) || employeeId === E(4) ? 15_000 : 650_000,
-    timeSource: employeeId === E(2) ? 'attendance' : employeeId === E(4) ? 'timesheets' : 'manual', seniorityStart: null, cimrMember: false, contractKind: 'cdi' }],
+    timeSource: employeeId === E(2) ? 'attendance' : employeeId === E(4) ? 'timesheets' : 'manual', seniorityStart: null, cimrMember: false, contractKind: 'cdi',
+    payProfile: 'salarie', cnssSubject: true }],
   facts: [{ id: '00000000-0000-4000-8000-00000000f002', validFrom: '2026-01-01', dependents: 2, maritalStatus: null, address: null, payMethod: 'virement', ribLast4: '1234',
     ribChangedAt: employeeId === E(1) ? '2026-11-05T10:00:00.000Z' : null }],
 });
@@ -290,7 +291,8 @@ describe('Paie screens', { timeout: 60_000 }, () => {
   it('opens the month after the latest run, then shows it; a month that exists is said in words', async () => {
     const { user, calls } = renderAt(LIST, { get: (id) => (id === NEW_RUN ? run({ id: NEW_RUN, month: 12, computedAt: null, warnings: [{ code: 'not_computed', blocking: true }], people: [brahim(false)] }) : run()) });
     await user.click(await screen.findByRole('button', { name: 'Ouvrir un mois' }, T));
-    expect(screen.getByLabelText('Mois')).toHaveValue('2026-12');
+    expect(screen.getByLabelText('Mois')).toHaveValue('12');
+    expect(screen.getByLabelText('Année')).toHaveValue('2026');
     await user.click(screen.getByRole('button', { name: 'Ouvrir' }));
     await waitFor(() => expect(calls('payroll.run_open')).toHaveLength(1));
     expect(calls('payroll.run_open')[0]!.input).toMatchObject({ year: 2026, month: 12 });
@@ -302,7 +304,7 @@ describe('Paie screens', { timeout: 60_000 }, () => {
   it('run_exists in plain words, with a way to the existing run', async () => {
     const { user } = renderAt(LIST, { first: [failure(payrollRunOpen, 409, 'run_exists')] });
     await user.click(await screen.findByRole('button', { name: 'Ouvrir un mois' }, T));
-    fireEvent.change(screen.getByLabelText('Mois'), { target: { value: '2026-11' } });
+    await user.selectOptions(screen.getByLabelText('Mois'), '11');
     expect(screen.getByRole('button', { name: 'Voir la paie de ce mois' })).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Ouvrir' }));
     expect(await screen.findByText('Une paie existe déjà pour ce mois. Ouvrez-la depuis la liste.')).toBeInTheDocument();
@@ -441,6 +443,15 @@ describe('Paie screens', { timeout: 60_000 }, () => {
     expect(screen.getAllByText('الصافي الواجب أداؤه').length).toBeGreaterThan(0);
     expect(document.body.textContent).not.toMatch(/\b(warn|errors|fill|totals|person|changes)\.[a-z]/);
   });
+
+  it('OpenMonthDialog uses the app month picker (FR + AR), never the browser <input type="month">', async () => {
+    const { user } = renderAt(LIST);
+    await user.click(await screen.findByRole('button', { name: 'Ouvrir un mois' }, T));
+    const dialog = await screen.findByRole('dialog', { name: 'Ouvrir la paie d\'un mois' });
+    expect(dialog.querySelector('input[type="month"]')).toBeNull();
+    expect(within(dialog).getByLabelText('Mois')).toHaveValue('12');
+    expect(within(dialog).getByLabelText('Année')).toHaveValue('2026');
+  });
 });
 
 // Lead MUST-FIX on #236 and decisions D2 / D3 / D4 (0974) on the screens.
@@ -514,6 +525,73 @@ describe('Paie 0974: no typed field lost, the insurance share, the CIMR contract
     expect(screen.getByText(/تعويض معفى إلى غاية السقف القانوني \(transport\)/)).toBeInTheDocument();
     expect(document.body.textContent).not.toMatch(/\breglages\.[a-z]/);
     expect(calls('payroll.settings_set')).toHaveLength(0);
+  });
+});
+
+// W4-2 (E5 / C9): the worked public holiday is a field of the month fill; the art. 219 hint is a warning, never a block.
+describe('Paie W4-2: worked public holidays and the art. 219 hint', { timeout: 60_000 }, () => {
+  async function openFill(user: ReturnType<typeof userEvent.setup>, name: string) {
+    const people = await screen.findByRole('list', { name: 'Personnes payées ce mois' }, T);
+    await user.click(within(people).getByRole('button', { name: `Saisir le mois de ${name}` }));
+    return screen.findByRole('dialog', {}, T);
+  }
+
+  it('the worked holiday is shown with what it does, starts from what was typed and is sent from the field', async () => {
+    const { user, calls } = renderAt(at('saisie'), { get: () => run({ people: [{ ...amina(), typed: { workedHolidayDays: 1.5 } }, brahim(), chaimae()] }) });
+    const dialog = await openFill(user, 'Amina Démo');
+    const field = within(dialog).getByLabelText('Jour férié travaillé');
+    expect(field).toHaveValue('1,5');
+    expect(within(dialog).getByText(/n'ajoute aucun jour déclaré à la CNSS/)).toBeInTheDocument();
+    await user.clear(field);
+    await user.type(field, '2');
+    await user.click(within(dialog).getByRole('button', { name: 'Enregistrer' }));
+    await waitFor(() => expect(calls('payroll.run_fill')).toHaveLength(1));
+    expect(calls('payroll.run_fill')[0]!.input).toMatchObject({ employeeId: E(1), typed: { workedHolidayDays: 2 } });
+  });
+
+  it('a quarter day is refused on the phone, the field marked', async () => {
+    const { user, calls } = renderAt(at('saisie'));
+    const dialog = await openFill(user, 'Amina Démo');
+    await user.type(within(dialog).getByLabelText('Jour férié travaillé'), '1,25');
+    await user.click(within(dialog).getByRole('button', { name: 'Enregistrer' }));
+    expect(await within(dialog).findByText('Jour férié travaillé : en jours, par demi-journée (ex. 1).')).toBeInTheDocument();
+    expect(within(dialog).getByLabelText('Jour férié travaillé')).toHaveAttribute('aria-invalid', 'true');
+    expect(calls('payroll.run_fill')).toHaveLength(0);
+  });
+
+  it('a day worker with a paid holiday gets the art. 219 hint and can still save; monthly staff never see it', async () => {
+    const hint = /Jour férié non travaillé \(art\. 219\) : un journalier ou un horaire y a droit s'il a travaillé la veille, ou le nombre minimum de jours fixé par la loi/;
+    const { user, calls } = renderAt(at('saisie'));
+    let dialog = await openFill(user, 'Brahim Démo');
+    expect(within(dialog).queryByText(hint)).toBeNull();
+    await user.type(within(dialog).getByLabelText('Jour férié payé'), '1');
+    expect(within(dialog).getByText(hint)).toBeInTheDocument();
+    await user.click(within(dialog).getByRole('button', { name: 'Enregistrer' }));
+    await waitFor(() => expect(calls('payroll.run_fill')).toHaveLength(1));
+    expect(calls('payroll.run_fill')[0]!.input).toMatchObject({ employeeId: E(2), typed: { paidHolidayDays: 1 } });
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    dialog = await openFill(user, 'Amina Démo');
+    await user.type(within(dialog).getByLabelText('Jour férié payé'), '1');
+    expect(within(dialog).queryByText(hint)).toBeNull();
+  });
+
+  it("the server's hint (holiday_pay_eligibility) is said with the days and the minimum, as a notice", async () => {
+    const p = { ...brahim(), warnings: [{ code: 'holiday_pay_eligibility', blocking: false, detail: { previous_month_days: 9.5, minimum_days: 13 } }] };
+    renderAt(at('calcul', `&p=${E(2)}`), { get: () => run({ people: [amina(), p, chaimae()] }) });
+    const text = await screen.findByText(/Jour férié payé : 9,5 jours travaillés le mois précédent \(minimum 13\)/, {}, T);
+    expect(text.closest('li')).not.toHaveAttribute('data-blocking');
+  });
+
+  it('in Arabic: the worked holiday field and the hint, never a raw key', async () => {
+    await setLanguage('ar');
+    const { user } = renderAt(at('saisie'));
+    const people = await screen.findByRole('list', { name: 'الأشخاص المؤدى لهم هذا الشهر' }, T);
+    await user.click(within(people).getByRole('button', { name: 'إدخال شهر Brahim Démo' }));
+    const dialog = await screen.findByRole('dialog', {}, T);
+    expect(within(dialog).getByLabelText('يوم عطلة رسمية معمول فيه')).toBeInTheDocument();
+    await user.type(within(dialog).getByLabelText('يوم عطلة رسمية مؤدى عنه'), '1');
+    expect(within(dialog).getByText(/المادة 219/)).toBeInTheDocument();
+    expect(document.body.textContent).not.toMatch(/\bfill\.[a-z]/);
   });
 });
 

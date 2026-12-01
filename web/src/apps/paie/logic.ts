@@ -261,6 +261,8 @@ export interface FillDraft {
   absenceDays: string;
   paidLeaveDays: string;
   paidHolidayDays: string;
+  /** W4-2 (E5): public holidays WORKED this month: +100 % money only, the day itself is in the time worked. */
+  workedHolidayDays: string;
   overtime: Record<OvertimeBucket, string>;
   variables: { rubric: string; amount: string }[];
   refunds: { rubric: string; amount: string }[];
@@ -273,8 +275,8 @@ export interface FillDraft {
   /** W4-3 (1020, E2): read the validated timesheets of a day worker as daily presence. */
   dailyPresence: boolean;
   /**
-   * What RH typed earlier that this dialog does not show (a field added on the server after this screen, e.g. the
-   * worked public holidays): sent back as it was. A fill replaces the whole object, so dropping it here would erase it.
+   * What RH typed earlier that this dialog does not show (a field added on the server after this screen): sent back
+   * as it was. A fill replaces the whole object, so dropping it here would erase it.
    */
   kept: Typed;
 }
@@ -282,7 +284,7 @@ export interface FillDraft {
 /** The typed keys the fill dialog shows and edits; every other key is kept as it was (FillDraft.kept). */
 const DIALOG_KEYS: readonly string[] = [
   'timeSourceOverride', 'overrideReason', 'fullDays', 'halfDays', 'workedMinutes', 'daysDeclared', 'absenceDays', 'paidLeaveDays',
-  'paidHolidayDays', 'overtimeMinutes', 'variables', 'refunds', 'deductions', 'advances', 'cnssMissingAck', 'partialMonthAck', 'excludedTimeAck',
+  'paidHolidayDays', 'workedHolidayDays', 'overtimeMinutes', 'variables', 'refunds', 'deductions', 'advances', 'cnssMissingAck', 'partialMonthAck', 'excludedTimeAck',
   'timeMode',
 ];
 
@@ -306,6 +308,7 @@ export function draftOf(typed: Typed): FillDraft {
     absenceDays: typed.absenceDays === undefined ? '' : halfDaysInput(typed.absenceDays),
     paidLeaveDays: typed.paidLeaveDays === undefined ? '' : halfDaysInput(typed.paidLeaveDays),
     paidHolidayDays: typed.paidHolidayDays === undefined ? '' : halfDaysInput(typed.paidHolidayDays),
+    workedHolidayDays: typed.workedHolidayDays === undefined ? '' : halfDaysInput(typed.workedHolidayDays),
     overtime: { day: minutesText(ot.day), night: minutesText(ot.night), restDay: minutesText(ot.restDay), restNight: minutesText(ot.restNight) },
     variables: (typed.variables ?? []).map((l) => ({ rubric: l.rubric, amount: centsText(l.amountCentimes) })),
     refunds: (typed.refunds ?? []).map((l) => ({ rubric: l.rubric, amount: centsText(l.amountCentimes) })),
@@ -328,6 +331,7 @@ export type FillProblem =
   | 'absenceDays'
   | 'paidLeaveDays'
   | 'paidHolidayDays'
+  | 'workedHolidayDays'
   | 'overtime'
   | 'lineRubric'
   | 'lineAmount'
@@ -383,7 +387,7 @@ export function typedOf(d: FillDraft, basis: PayBasis, termsSource: TimeSource, 
     if (n === null) return 'absenceDays';
     out.absenceDays = n;
   }
-  for (const k of ['paidLeaveDays', 'paidHolidayDays'] as const) {
+  for (const k of ['paidLeaveDays', 'paidHolidayDays', 'workedHolidayDays'] as const) {
     if (d[k].trim()) {
       const n = parseHalfDays(d[k]);
       if (n === null) return k;
@@ -506,6 +510,8 @@ export const WARNING_CODES = [
   'pay_facts_missing', 'time_source_overridden', 'typed_input_ignored', 'sheet_unvalidated', 'overtime_moved_exceeds',
   'time_source_unsupported', 'attendance_absences', 'timesheet_unvalidated', 'overtime_not_typed', 'time_source_ignored',
   'rubric_unusable', 'no_cnss_number', 'entered_in_month', 'left_in_month',
+  // 0970 (C9, art. 219): paid holiday typed, but fewer dated days last month than the minimum (a hint, never a block)
+  'holiday_pay_eligibility',
   // 0973 (C7): a later month of the year is already posted; blocking when it is December or a leaving month
   'ytd_later_month_posted',
   // W4-3 (1020): a partial month the automatic proration cannot count (absence divisor not 26); declared days capped at 26

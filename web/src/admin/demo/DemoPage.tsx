@@ -10,6 +10,7 @@ import { DEMO_STATUSES, type AdminDemoAnswer, type z } from '@erp/contract';
 import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Pager } from '../../views/Pager';
+import { DateInput } from '../../views/form/DateInput';
 import { Empty, ErrorState, Loading, useToast } from '../../views/states/states';
 import { AdminFailure, adminErrorKey } from '../api';
 import { formatCount } from '../format';
@@ -240,7 +241,7 @@ export function DemoPage() {
           <p className="mo-adm-reason__help">{t('demo.exportHelp')}</p>
           <div className="mo-auth__field">
             <label htmlFor={sinceId}>{t('demo.since')}</label>
-            <input id={sinceId} className="mo-adm-input" type="date" value={since} onChange={(e) => setSince(e.target.value)} />
+            <DateInput id={sinceId} value={since || null} formatHint onChange={(iso) => setSince(iso ?? '')} />
           </div>
         </ReasonDialog>
       )}

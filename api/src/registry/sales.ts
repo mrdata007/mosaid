@@ -11,6 +11,7 @@ import {
   invoicesCreate,
   invoicesMissingChecks,
   invoicesMissingMentions,
+  invoicesNextNumber,
   invoicesPost,
   invoicesRequestCheck,
   invoicesUpdate,
@@ -508,6 +509,16 @@ export const SALES_ENTRIES = [
     params: (i) => [i.invoiceId],
     guard: { permission: 'sales.view' },
     map: (rows) => ({ missing: Array.isArray(col(rows, 'missing')) ? (col(rows, 'missing') as string[]) : [] }),
+  }),
+  // 0946 (FW1): the printed number a draft would get if confirmed now (a read: no lock), sales.post inside.
+  registerOp(invoicesNextNumber, {
+    sql: `SELECT app.invoice_next_number($1) AS display_number`,
+    params: (i) => [i.invoiceId],
+    guard: { permission: 'sales.post' },
+    map: (rows) => {
+      const n = col(rows, 'display_number');
+      return { displayNumber: typeof n === 'string' ? n : null };
+    },
   }),
   registerOp(invoicesPost, {
     sql: `SELECT app.post_invoice($1, $2, $3::jsonb) AS number`,

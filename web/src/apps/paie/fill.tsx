@@ -185,7 +185,7 @@ export function usePartialMonthText() {
 
 const PROBLEM_FIELD: Record<FillProblem, string> = {
   reason: 'reason', fullDays: 'fullDays', halfDays: 'halfDays', worked: 'worked', daysDeclared: 'daysDeclared', absenceDays: 'absenceDays',
-  paidLeaveDays: 'paidLeaveDays', paidHolidayDays: 'paidHolidayDays', overtime: 'overtime', lineRubric: 'lines', lineAmount: 'lines', advanceRef: 'advances',
+  paidLeaveDays: 'paidLeaveDays', paidHolidayDays: 'paidHolidayDays', workedHolidayDays: 'workedHolidayDays', overtime: 'overtime', lineRubric: 'lines', lineAmount: 'lines', advanceRef: 'advances',
 };
 
 function FillForm({ run, person, basis, termsSource, onClose }: { run: Run; person: Person; basis: PayBasis; termsSource: TimeSource; onClose: () => void }) {
@@ -213,6 +213,8 @@ function FillForm({ run, person, basis, termsSource, onClose }: { run: Run; pers
   const partial = basis === 'mois' ? partialText(person) : null;
   const bad = (f: string) => problem !== null && PROBLEM_FIELD[problem] === f;
   const verified = run.status === 'verifie';
+  // C9 (art. 219): a day or hourly worker is paid a public holiday not worked only on a condition; said, never blocked.
+  const holidayHint = basis !== 'mois' && d.paidHolidayDays.trim() !== '' && !/^0+([.,]0*)?$/.test(d.paidHolidayDays.trim());
 
   function submit() {
     const typed = typedOf(d, basis, termsSource, parseMoney);
@@ -302,6 +304,14 @@ function FillForm({ run, person, basis, termsSource, onClose }: { run: Run; pers
               <NumberInput id={`${id}-ph`} value={d.paidHolidayDays} bad={bad('paidHolidayDays')} onChange={(v) => set({ paidHolidayDays: v })} />
             </Field>
           </div>
+          {holidayHint && (
+            <p className="o-pa-note" data-tone="warning" role="note">
+              {t('fill.holidayEligibility')}
+            </p>
+          )}
+          <Field id={`${id}-wh`} label={t('fill.workedHolidayDays')} help={t('fill.workedHolidayHelp')} bad={bad('workedHolidayDays')}>
+            <NumberInput id={`${id}-wh`} value={d.workedHolidayDays} bad={bad('workedHolidayDays')} onChange={(v) => set({ workedHolidayDays: v })} />
+          </Field>
           <p className="o-pa-help">{t('fill.halfHelp')}</p>
         </Section>
 

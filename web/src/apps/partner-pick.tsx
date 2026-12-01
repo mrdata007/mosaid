@@ -30,7 +30,24 @@ export interface PartnerPickerLabels {
   failed: string;
 }
 
-export function PartnerPicker({ side, text, onText, onPick, labels }: { side: PartnerSide; text: string; onText: (v: string) => void; onPick: (p: Partner) => void; labels: PartnerPickerLabels }) {
+/** invalid / describedBy (FW1): the field in error, tied to the caller's message (aria-invalid, aria-describedby). */
+export function PartnerPicker({
+  side,
+  text,
+  onText,
+  onPick,
+  labels,
+  invalid = false,
+  describedBy,
+}: {
+  side: PartnerSide;
+  text: string;
+  onText: (v: string) => void;
+  onPick: (p: Partner) => void;
+  labels: PartnerPickerLabels;
+  invalid?: boolean;
+  describedBy?: string | undefined;
+}) {
   const id = useId();
   const search = usePartnerSearch(side, text);
   return (
@@ -39,7 +56,7 @@ export function PartnerPicker({ side, text, onText, onPick, labels }: { side: Pa
         {labels.field}
       </label>
       <div className="o-field__value">
-        <input id={id} className="o-field__input" type="search" value={text} placeholder={labels.placeholder} onChange={(e) => onText(e.target.value)} />
+        <input id={id} className="o-field__input" type="search" value={text} placeholder={labels.placeholder} aria-invalid={invalid || undefined} aria-describedby={describedBy} onChange={(e) => onText(e.target.value)} />
         {search.pending && <p role="status">{labels.loading}</p>}
         {search.error && <p role="alert">{labels.failed}</p>}
         {search.on && !search.pending && !search.error && search.rows.length === 0 && <p className="o-dialog__text">{labels.none}</p>}

@@ -5,6 +5,7 @@ import type { PermissionCode, PermissionNeeds } from '../../apps/permissions';
 import type { RecordKind } from '../../apps/record-links';
 import type { LabelKey } from '../../apps/registry';
 import type { Status } from '../../mosaid/Shape';
+import type { Priority } from './fit';
 import type { ListQueryLike, SearchDef } from '../search/model';
 
 /** Fill of the reference's status pill (W-D4b: solid, measured colours in brand-map.css). */
@@ -52,6 +53,11 @@ export interface ColumnDef<Row> {
   phoneWidth?: number;
   /** Left out of the table on a narrow screen (64em and under, not the phone cards): a less important column, so the list does not scroll sideways. */
   narrowHide?: boolean;
+  /**
+   * G1: which columns go first when the table has not the room for all (views/list/fit.ts): 0 never ... 5 first.
+   * Absent = from the widget (money last, then status / quantity / main name, dates, people, icons).
+   */
+  priority?: Priority;
   /** Whole cell in the strong weight (e.g. the reference column). */
   strong?: boolean;
   /** Extra context underneath the primary cell on a phone. */

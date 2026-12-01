@@ -248,11 +248,20 @@ function FormScreen({ def, rec, isNew }: { def: AnyForm; rec: unknown; isNew: bo
   const actions = taskMenu ? permitted.filter((x) => !x.destructive) : permitted;
   const gear = (def.gear?.(rec) ?? []).filter(allowed);
   if (taskMenu) gear.push(...permitted.filter((x) => x.destructive));
-  const savingForm = taskMenu && (isNew || dirty);
+  // the save button is the primary one while a record is being written: always on a new record (UI audit MOS-UI-004,
+  // FW1: before, a new Contacts / Factures fournisseurs form drew "Nouveau" filled and "Enregistrer" as a link), and
+  // on a changed one in the apps with the task menu (as the Devis form). Not in the replica build (its own reference).
+  const savingForm = taskMenu ? isNew || dirty : isNew && !showStubs();
   const primary = savingForm ? null : actions.find((x) => x.primary) ?? actions[0];
   const title = def.title(rec) ?? t('form.newTitle');
   const banner = rec && def.banner ? def.banner(rec, ctx) : null;
   const ribbon = rec && def.ribbon ? def.ribbon(rec) : null;
+  // the question answered yes: run the action asked about
+  const answerYes = () => {
+    const x = asking;
+    setAsking(null);
+    if (x) void run(x);
+  };
   // the click on a button: its own dialog, a question first, or run it
   const press = (x: FormAction<unknown>) => (x.dialog ? setDialogFor(x) : x.confirm && (!x.confirmWhen || (rec !== null && x.confirmWhen(rec, current))) ? setAsking(x) : void run(x));
   const sheetBadge = rec && def.sheetBadge ? def.sheetBadge(rec) : null;
@@ -292,7 +301,7 @@ function FormScreen({ def, rec, isNew }: { def: AnyForm; rec: unknown; isNew: bo
         start={
           <>
             {!def.createStub && !(taskMenu && isNew) && grants(granted, a.action.list?.createNeeds ?? (typeof def.editNeeds === 'function' ? def.editNeeds(null) : def.editNeeds) ?? []) ? (
-              <Link className={isNew ? 'o-btn o-btn--primary' : 'o-btn o-btn--outline'} to={def.newPath ?? `${listPath}/new`}>
+              <Link className={isNew && !savingForm ? 'o-btn o-btn--primary' : 'o-btn o-btn--outline'} to={def.newPath ?? `${listPath}/new`}>
                 {t('new')}
               </Link>
             ) : (
@@ -411,8 +420,8 @@ function FormScreen({ def, rec, isNew }: { def: AnyForm; rec: unknown; isNew: bo
             </div>
           )}
           {sheetBadge && (
-            <span className="o-sheet__badge">
-              <LockIcon className="o-sheet__badge-icon" />
+            <span className={sheetBadge.tone ? 'o-sheet__badge o-badge' : 'o-sheet__badge'} data-tone={sheetBadge.tone}>
+              {sheetBadge.icon === 'lock' && <LockIcon className="o-sheet__badge-icon" />}
               {label(sheetBadge.labelKey)}
             </span>
           )}
@@ -550,20 +559,25 @@ function FormScreen({ def, rec, isNew }: { def: AnyForm; rec: unknown; isNew: bo
         <Dialog
           title={ask(asking.confirm!.titleKey)}
           onClose={() => setAsking(null)}
-          buttons={[
-            {
-              label: asking.confirm!.confirmKey ? label(asking.confirm!.confirmKey) : t('dialog.confirm'),
-              primary: true,
-              onClick: () => {
-                const x = asking;
-                setAsking(null);
-                void run(x);
-              },
-            },
-            { label: asking.confirm!.backKey ? label(asking.confirm!.backKey) : t('dialog.cancel'), onClick: () => setAsking(null) },
-          ]}
+          // a destructive question (UI audit MOS-UI-009, FW1): the safe answer first, primary and focused, so Enter
+          // never destroys; the action second, in the danger style. Otherwise the action is the default one.
+          buttons={
+            asking.destructive
+              ? [
+                  { label: asking.confirm!.backKey ? label(asking.confirm!.backKey) : t('dialog.cancel'), primary: true, onClick: () => setAsking(null) },
+                  { label: asking.confirm!.confirmKey ? label(asking.confirm!.confirmKey) : t('dialog.confirm'), destructive: true, onClick: () => answerYes() },
+                ]
+              : [
+                  { label: asking.confirm!.confirmKey ? label(asking.confirm!.confirmKey) : t('dialog.confirm'), primary: true, onClick: () => answerYes() },
+                  { label: asking.confirm!.backKey ? label(asking.confirm!.backKey) : t('dialog.cancel'), onClick: () => setAsking(null) },
+                ]
+          }
         >
           <p>{ask(asking.confirm!.bodyKey)}</p>
+          {(() => {
+            const Detail = asking.confirm!.detail;
+            return Detail && rec !== null ? <Detail rec={rec} dirty={dirty} /> : null;
+          })()}
         </Dialog>
       )}
       {blocker.state === 'blocked' && (
