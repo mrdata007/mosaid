@@ -253,3 +253,20 @@
   font-size: 12px;
   color: var(--o-color-surface);
 }
+
+/* the bar on a phone: the month and Aujourd'hui on one row, List / Calendrier under it (no sideways scroll) */
+@media (width < 48em) {
+  .o-mp-echeances .o-cp__end {
+    flex-wrap: wrap;
+    row-gap: 8px;
+  }
+
+  .o-mp-echeances .o-mp-month {
+    flex-wrap: wrap;
+    min-inline-size: 0;
+  }
+
+  .o-mp-echeances .o-mp-month__name {
+    min-inline-size: 0;
+  }
+}

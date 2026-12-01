@@ -80,25 +80,28 @@ export function EcheancesPage() {
       </div>
     );
   return (
-    <div className="o-list-view o-mp-page">
+    <div className="o-list-view o-mp-page o-mp-echeances">
       <ControlPanel
         start={<Breadcrumbs crumbs={[{ label: title }]} />}
         end={
-          <div className="o-mp-month" role="group" aria-label={label(mk('echeances.month'))}>
-            <button type="button" className="o-btn o-btn--secondary" aria-label={label(mk('echeances.prev'))} onClick={() => setYm(shiftMonth(ym.year, ym.month, -1))}>
-              {label(mk('echeances.prevSign'))}
-            </button>
-            <span className="o-mp-month__name" role="status">
-              {mt('echeances.monthName', { month: mt(`echeances.months.${ym.month}`), year: ym.year })}
-            </span>
-            <button type="button" className="o-btn o-btn--secondary" aria-label={label(mk('echeances.next'))} onClick={() => setYm(shiftMonth(ym.year, ym.month, 1))}>
-              {label(mk('echeances.nextSign'))}
-            </button>
-            <button type="button" className="o-btn o-btn--secondary" onClick={() => setYm(monthOf(today))}>
-              {label(mk('echeances.today'))}
-            </button>
+          <>
+            <div className="o-mp-month" role="group" aria-label={label(mk('echeances.month'))}>
+              <button type="button" className="o-btn o-btn--secondary" aria-label={label(mk('echeances.prev'))} onClick={() => setYm(shiftMonth(ym.year, ym.month, -1))}>
+                {label(mk('echeances.prevSign'))}
+              </button>
+              <span className="o-mp-month__name" role="status">
+                {mt('echeances.monthName', { month: mt(`echeances.months.${ym.month}`), year: ym.year })}
+              </span>
+              <button type="button" className="o-btn o-btn--secondary" aria-label={label(mk('echeances.next'))} onClick={() => setYm(shiftMonth(ym.year, ym.month, 1))}>
+                {label(mk('echeances.nextSign'))}
+              </button>
+              <button type="button" className="o-btn o-btn--secondary" onClick={() => setYm(monthOf(today))}>
+                {label(mk('echeances.today'))}
+              </button>
+            </div>
+            {/* List / Calendrier after the month (their own row on a phone) */}
             <ViewSwitcher views={['list', 'calendar']} order={['list', 'calendar']} active={view} onChange={(v) => setView(v === 'calendar' ? 'calendar' : 'list')} />
-          </div>
+          </>
         }
       />
       <div className="o-content">{body}</div>
