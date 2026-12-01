@@ -29,7 +29,7 @@ const ai = (ctx: UserCtx, sql: string, args: unknown[] = []) => t.asUser(ctx, as
   return x(sql, args);
 });
 
-const PRINT = 'SELECT app.payroll_payslip_print($1, $2::date) AS d';
+const PRINT = "SELECT app.payroll_payslip_print($1, $2::date, 'v1') AS d";
 const print = (ctx: UserCtx, slip: string, paidOn: string | null) => one<{ d: Json }>(ctx, PRINT, [slip, paidOn]).then((r) => r.d);
 /** The error a call raises: its message and DETAIL. */
 const refusal = (p: Promise<unknown>) => p.then(() => null, (e: { message?: string; detail?: string }) => ({ message: e.message, detail: e.detail ?? null }));
@@ -111,7 +111,7 @@ describe('app.payroll_payslip_print', () => {
     expect(d.mentions).toMatchObject({
       employer_name: 'Atelier Fictif SARL', employer_address: '12 rue des Essais, Casablanca', employer_cnss: '7654321',
       employer_ice: '001122334000055', employer_tax_id: '40404040', employee_name: 'Salma Fictive', employee_cnss: 'TSLIP0001',
-      employee_job: 'Menuisière', employee_hired_on: '2019-02-01', paid_on: '2026-03-31',
+      employee_job: 'Menuisière', employee_hired_on: '2019-02-01', paid_on: '2026-03-31', layout_version: 'v1',
     });
     expect(d).toMatchObject({ number: 'BP-2026-0002', status: 'valide', run_number: 'PAIE-2026-0001', month: 3, year: 2026, pay_basis: 'mois',
       pay_method: 'virement', days_declared: 26 });
@@ -125,6 +125,10 @@ describe('app.payroll_payslip_print', () => {
     await admin(`UPDATE company_legal_details SET address = '99 avenue Nouvelle' WHERE company_id = $1`, [a.companyId]);
     const again = await print(as('owner'), slipSalma, '2026-04-05');
     expect(again.mentions).toEqual(d.mentions);
+    // A later layout never changes a payslip already printed: the frozen version is answered.
+    const later = await one<{ d: Json }>(as('rh'), "SELECT app.payroll_payslip_print($1, NULL, 'v2') AS d", [slipSalma]);
+    expect(later.d.mentions.layout_version).toBe('v1');
+    expect((await refusal(one(as('rh'), "SELECT app.payroll_payslip_print($1, NULL, 'latest') AS d", [slipSalma])))?.message).toBe('invalid_input');
     expect(await admin('SELECT count(*)::int AS n FROM payslip_mentions')).toEqual([{ n: 1 }]);
   });
 

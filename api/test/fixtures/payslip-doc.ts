@@ -61,6 +61,7 @@ export function payslipDoc(o: Partial<PayslipDocument> = {}, mentions: Partial<P
       employeeJob: 'Menuisière',
       employeeHiredOn: '2019-02-01',
       paidOn: '2026-03-31',
+      layoutVersion: 'v1',
       printedAt: '2026-04-02T10:15:00.000Z',
       ...mentions,
     },

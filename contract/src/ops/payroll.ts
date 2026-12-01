@@ -445,6 +445,15 @@ export const PAYSLIP_OPS = [payrollRunPost, payrollRunReverse, payrollPayslipsLi
 // payslip_incomplete, detail = the missing codes below (comma separated). The PDF itself is made by
 // POST /v1/payroll/payslips/:id/pdf (api/src/pdf/payslip-route.ts) and is never a stored file.
 
+/**
+ * Payslip PDF layouts the server can draw, by version. A payslip keeps the layout of its first print
+ * (payslip_mentions.layout_version): a new layout is a new version added here, never a change to an old one.
+ */
+export const PAYSLIP_PDF_LAYOUTS = ['v1'] as const;
+export type PayslipPdfLayout = (typeof PAYSLIP_PDF_LAYOUTS)[number];
+/** The layout a FIRST print freezes. */
+export const PAYSLIP_PDF_LAYOUT: PayslipPdfLayout = 'v1';
+
 /** Mentions the first print needs (payslip_incomplete detail). Employer / employee names always exist. */
 export const PAYSLIP_MENTION_CODES = ['employer_address', 'employer_cnss', 'employee_cnss', 'employee_job', 'employee_hired_on', 'paid_on'] as const;
 export type PayslipMentionCode = (typeof PAYSLIP_MENTION_CODES)[number];
@@ -467,6 +476,8 @@ export const PayslipMentions = z.strictObject({
   employeeJob: z.string(),
   employeeHiredOn: z.iso.date(),
   paidOn: z.iso.date(),
+  /** The PDF layout frozen at the first print. */
+  layoutVersion: z.string().regex(/^v[0-9]{1,3}$/),
   printedAt: z.string(),
 });
 

@@ -21,14 +21,16 @@
 // Helvetica (WinAnsi) for French and Western digits, IBM Plex Sans Arabic for every Arabic run (arabic.ts). Streams
 // are not compressed (the text layer stays readable by the tests). Same input -> same bytes (creation date = the
 // first print, frozen): a re-print is the same document.
+// Layouts by version (PAYSLIP_RENDERERS): a payslip is always drawn with the layout frozen at its first print
+// (mentions.layoutVersion). A new layout is a new entry (v2 ...); an existing entry is never changed.
 // [Docs: pdfkit.org/docs (Text, Vector graphics), pdfkit 0.20.2]
-import { CANCELLED_MARK, type PayslipDocument } from '@erp/contract';
+import { CANCELLED_MARK, PAYSLIP_PDF_LAYOUT, type PayslipDocument } from '@erp/contract';
 import PDFDocument from 'pdfkit';
 import { text as arText } from './arabic.js';
 import { CURRENCY_LABEL, money } from './render.js';
 
-/** Layout version of the payslip PDF (a change of layout changes the bytes of a re-print: bump it). */
-export const PAYSLIP_PDF_LAYOUT = 'v1';
+/** The layout a first print freezes (contract PAYSLIP_PDF_LAYOUTS). */
+export { PAYSLIP_PDF_LAYOUT };
 
 type Line = PayslipDocument['lines'][number];
 
@@ -115,9 +117,29 @@ const lastDay = (year: number, month: number): string => {
 const NIL_FR = 'néant';
 const NIL_AR = 'لا شيء';
 
-export function renderPayslip(d: PayslipDocument): Promise<Buffer> {
+export type PayslipRenderer = (d: PayslipDocument) => Promise<Buffer>;
+
+/** A layout version the server does not have (a payslip frozen by a newer server, or a bad row). */
+export class PayslipLayoutUnknown extends Error {
+  constructor(readonly version: string) {
+    super('payslip_layout_unknown');
+  }
+}
+
+/**
+ * Draws a payslip with the layout of its first print. `renderers` is every layout by version (tests pass a stub v2);
+ * never a half-empty payslip: a missing mandatory mention is refused first.
+ */
+export function renderPayslip(d: PayslipDocument, renderers: Readonly<Record<string, PayslipRenderer>> = PAYSLIP_RENDERERS): Promise<Buffer> {
   const gaps = payslipGaps(d);
   if (gaps.length > 0) return Promise.reject(new PayslipIncomplete(gaps));
+  const draw = Object.prototype.hasOwnProperty.call(renderers, d.mentions.layoutVersion) ? renderers[d.mentions.layoutVersion] : undefined;
+  if (!draw) return Promise.reject(new PayslipLayoutUnknown(d.mentions.layoutVersion));
+  return draw(d);
+}
+
+/** Layout v1 (C7, 2026-12-01). Never changed once a payslip is printed with it: a new layout is a new version. */
+function renderPayslipV1(d: PayslipDocument): Promise<Buffer> {
   const m = d.mentions;
   const cancelled = d.status === 'annule';
   return new Promise((resolve, reject) => {
@@ -327,3 +349,6 @@ export function renderPayslip(d: PayslipDocument): Promise<Buffer> {
     doc.end();
   });
 }
+
+/** Every payslip layout by version (PAYSLIP_PDF_LAYOUTS in the contract lists the same keys). */
+export const PAYSLIP_RENDERERS: Readonly<Record<string, PayslipRenderer>> = Object.freeze({ v1: renderPayslipV1 });

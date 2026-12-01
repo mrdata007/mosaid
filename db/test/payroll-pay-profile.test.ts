@@ -357,7 +357,7 @@ it('every app / public function or procedure that names a payroll table refuses 
     'app.payroll_run_post_once(uuid,uuid)', 'app.payroll_run_reverse_once(uuid,uuid,text)', 'app.payroll_payslips_list(uuid)',
     'app._payroll_run_ledger_lines(uuid)',
     // C7 (0976): the payslip to print names payslips, payslip_lines and payslip_mentions.
-    'app.payroll_payslip_print(uuid,date)',
+    'app.payroll_payslip_print(uuid,date,text)',
   ]));
   const leaks: string[] = [];
   for (const f of fns) {

@@ -4,12 +4,16 @@
 //   * French and Arabic on ONE page, both fonts embedded, every Arabic label present, a snapshot of the text layer;
 //   * the same document gives the same bytes (a re-print is the same payslip);
 //   * an incomplete payslip is refused, never printed half-empty.
+import { PAYSLIP_PDF_LAYOUTS } from '@erp/contract';
 import { describe, expect, it } from 'vitest';
 import { mapDbError } from '../src/errors.js';
 import {
   MONTHS_AR,
   PAYSLIP_PDF_LAYOUT,
+  PAYSLIP_RENDERERS,
   PayslipIncomplete,
+  PayslipLayoutUnknown,
+  type PayslipRenderer,
   payslipFileName,
   payslipGaps,
   renderPayslip,
@@ -205,6 +209,30 @@ describe('a re-print is the same document', () => {
     const [a, b] = await Promise.all([renderPayslip(payslipDoc()), renderPayslip(payslipDoc())]);
     expect(a.equals(b)).toBe(true);
     expect(payslipFileName(payslipDoc())).toBe('Bulletin de paie - BP-2026-0007.pdf');
+  });
+});
+
+describe('the layout of the first print, for good', () => {
+  // A stub v2: another layout the server could ship later (here: the same payslip with a different title).
+  const v2: PayslipRenderer = async (d) => Buffer.from(`%PDF-stub v2 ${d.number}`);
+  const withV2 = { ...PAYSLIP_RENDERERS, v2 };
+
+  it('every layout the contract lists has a renderer; the first print freezes the current one', () => {
+    expect(Object.keys(PAYSLIP_RENDERERS).sort()).toEqual([...PAYSLIP_PDF_LAYOUTS].sort());
+    expect(PAYSLIP_PDF_LAYOUTS).toContain(PAYSLIP_PDF_LAYOUT);
+  });
+
+  it("a payslip frozen with 'v1' reprints byte-identical when a 'v2' exists", async () => {
+    const before = await renderPayslip(payslipDoc());
+    const after = await renderPayslip(payslipDoc(), withV2);
+    expect(after.equals(before)).toBe(true);
+    expect(pdfPieces(after)).toContain('BULLETIN DE PAIE');
+    // A payslip frozen with v2 is drawn by v2.
+    expect((await renderPayslip(payslipDoc({}, { layoutVersion: 'v2' }), withV2)).toString()).toBe('%PDF-stub v2 BP-2026-0007');
+  });
+
+  it('a layout the server does not have is refused, never drawn with another one', async () => {
+    await expect(renderPayslip(payslipDoc({}, { layoutVersion: 'v9' }))).rejects.toBeInstanceOf(PayslipLayoutUnknown);
   });
 });
 

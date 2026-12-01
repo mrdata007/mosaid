@@ -6,13 +6,15 @@
 --     role, the migration login included). Every later print reads this row, so the document never changes. The pay
 --     figures stay where C6 froze them (payslips / payslip_lines, written from the stored preview at posting): nothing
 --     here or in the renderer computes a figure.
---   * app.payroll_payslip_print(payslip, paid_on) (payroll.view, the AI wall first): the payslip as stored + its
+--   * layout_version: the PDF layout the first print used (api/src/pdf/payslip.ts keeps every layout by version), so a
+--     later layout never changes an old payslip's reprint.
+--   * app.payroll_payslip_print(payslip, paid_on, layout) (payroll.view, the AI wall first): the payslip as stored + its
 --     mentions. First print: the mentions are read from the employee card and the company's legal card; a mandatory
 --     one missing is refused with payslip_incomplete, DETAIL = the missing field codes (comma separated, no value),
 --     and nothing is frozen: the user completes the card and prints again. paid_on is asked at the first print only
 --     (no wage payment exists before C8): later prints answer the frozen date.
 --   * Retention (loi 9-88 art. 22, CGI art. 211: at least 10 years): payslips, payslip_lines (0959) and payslip_mentions
---     are never deleted. The PDF is rendered on demand from these rows (api/src/pdf/payslip.ts, same bytes every time)
+--     are never deleted. The PDF is rendered on demand from these rows, in their frozen layout (same bytes every time)
 --     and is never a stored file: tg_payslips_guard (restated from 0959) now refuses any file_id, so no payslip PDF can
 --     sit in Drive (where the RH tree is open to admin, who has no payroll right) nor be removed by app.purge_drive.
 -- No PIN (spec §5.4: no PIN on PDFs). Same table rules as 0959: owner app_owner, RLS ENABLED and FORCED, nothing
@@ -38,6 +40,8 @@ CREATE TABLE public.payslip_mentions (
   employee_job text NOT NULL CHECK (char_length(btrim(employee_job)) BETWEEN 1 AND 60),
   employee_hired_on date NOT NULL,
   paid_on date NOT NULL,
+  -- The PDF layout of the first print ('v1', 'v2', ...): every reprint uses it.
+  layout_version text NOT NULL CHECK (layout_version ~ '^v[0-9]{1,3}$'),
   printed_by uuid NOT NULL,
   printed_at timestamptz NOT NULL DEFAULT now(),
   PRIMARY KEY (company_id, payslip_id),
@@ -117,7 +121,7 @@ REVOKE ALL ON FUNCTION app.tg_payslips_guard() FROM PUBLIC;
 -- ---------------------------------------------------------------------------------------------
 -- Mandatory mention codes (payslip_incomplete DETAIL): employer_address, employer_cnss, employee_cnss, employee_job,
 -- employee_hired_on, paid_on. The employer and employee names always exist (companies.name, employees.display_name).
-CREATE FUNCTION app.payroll_payslip_print(p_payslip uuid, p_paid_on date) RETURNS jsonb
+CREATE FUNCTION app.payroll_payslip_print(p_payslip uuid, p_paid_on date, p_layout text) RETURNS jsonb
   LANGUAGE plpgsql VOLATILE SECURITY DEFINER
   SET search_path = app, public, pg_temp
   AS $$
@@ -132,7 +136,7 @@ DECLARE
   v_missing text[] := '{}'::text[];
 BEGIN
   PERFORM app._payroll_guard('payroll.view');
-  IF p_payslip IS NULL THEN
+  IF p_payslip IS NULL OR p_layout IS NULL OR p_layout !~ '^v[0-9]{1,3}$' THEN
     RAISE EXCEPTION 'invalid_input';
   END IF;
   SELECT * INTO p FROM public.payslips x WHERE x.company_id = c AND x.id = p_payslip;
@@ -177,11 +181,11 @@ BEGIN
     END IF;
     INSERT INTO public.payslip_mentions (company_id, payslip_id, employer_name, employer_address, employer_cnss, employer_ice,
                                          employer_tax_id, employee_name, employee_cin, employee_cnss, employee_job,
-                                         employee_hired_on, paid_on, printed_by)
+                                         employee_hired_on, paid_on, layout_version, printed_by)
     VALUES (c, p.id, left(coalesce(nullif(btrim(l.legal_name), ''), btrim(v_company)), 200),
             left(concat_ws(', ', btrim(l.address), nullif(btrim(l.city), '')), 400), left(btrim(l.cnss_number), 40),
             left(nullif(btrim(l.ice), ''), 40), left(nullif(btrim(l.tax_id), ''), 40), left(btrim(e.display_name), 200),
-            e.id_number, btrim(e.cnss_number), btrim(e.trade), e.hired_on, p_paid_on, app.current_user_id())
+            e.id_number, btrim(e.cnss_number), btrim(e.trade), e.hired_on, p_paid_on, p_layout, app.current_user_id())
     ON CONFLICT (company_id, payslip_id) DO NOTHING;
     -- Two first prints at once: the first one's row wins, both answer it.
     SELECT * INTO m FROM public.payslip_mentions x WHERE x.company_id = c AND x.payslip_id = p.id;
@@ -202,8 +206,8 @@ BEGIN
       'employer_name', m.employer_name, 'employer_address', m.employer_address, 'employer_cnss', m.employer_cnss,
       'employer_ice', m.employer_ice, 'employer_tax_id', m.employer_tax_id, 'employee_name', m.employee_name,
       'employee_cin', m.employee_cin, 'employee_cnss', m.employee_cnss, 'employee_job', m.employee_job,
-      'employee_hired_on', m.employee_hired_on, 'paid_on', m.paid_on, 'printed_at', m.printed_at));
+      'employee_hired_on', m.employee_hired_on, 'paid_on', m.paid_on, 'layout_version', m.layout_version, 'printed_at', m.printed_at));
 END $$;
-ALTER FUNCTION app.payroll_payslip_print(uuid, date) OWNER TO app_owner;
-REVOKE ALL ON FUNCTION app.payroll_payslip_print(uuid, date) FROM PUBLIC, app_user;
-GRANT EXECUTE ON FUNCTION app.payroll_payslip_print(uuid, date) TO app_user;
+ALTER FUNCTION app.payroll_payslip_print(uuid, date, text) OWNER TO app_owner;
+REVOKE ALL ON FUNCTION app.payroll_payslip_print(uuid, date, text) FROM PUBLIC, app_user;
+GRANT EXECUTE ON FUNCTION app.payroll_payslip_print(uuid, date, text) TO app_user;

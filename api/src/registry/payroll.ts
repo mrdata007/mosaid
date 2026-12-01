@@ -6,6 +6,7 @@ import { createHmac, hkdfSync, randomUUID } from 'node:crypto';
 import {
   payrollEmployeeProfile,
   payrollPayFactsSet,
+  PAYSLIP_PDF_LAYOUT,
   payrollPayslipPrint,
   payrollPayslipsList,
   payrollPayTermsSet,
@@ -156,7 +157,8 @@ function payslipDocumentOf(p: Json) {
       employerName: str(m.employer_name), employerAddress: str(m.employer_address), employerCnss: str(m.employer_cnss),
       employerIce: strOrNull(m.employer_ice), employerTaxId: strOrNull(m.employer_tax_id), employeeName: str(m.employee_name),
       employeeCin: strOrNull(m.employee_cin), employeeCnss: str(m.employee_cnss), employeeJob: str(m.employee_job),
-      employeeHiredOn: day(m.employee_hired_on), paidOn: day(m.paid_on), printedAt: iso(m.printed_at),
+      employeeHiredOn: day(m.employee_hired_on), paidOn: day(m.paid_on), layoutVersion: str(m.layout_version),
+      printedAt: iso(m.printed_at),
     },
   };
 }
@@ -340,8 +342,9 @@ export const PAYROLL_ENTRIES = [
   // PDF route (pdf/payslip-route.ts) renders it and never stores a file.
   registerOp(payrollPayslipPrint, {
     guard: view,
-    sql: 'SELECT app.payroll_payslip_print($1, $2) AS doc',
-    params: (i) => [i.payslipId, i.paidOn],
+    // The layout a first print freezes is the server's current one; a reprint keeps the stored one.
+    sql: 'SELECT app.payroll_payslip_print($1, $2, $3) AS doc',
+    params: (i) => [i.payslipId, i.paidOn, PAYSLIP_PDF_LAYOUT],
     map: (rs) => payslipDocumentOf((rs[0]?.doc ?? {}) as Json),
   }),
 ] as const;
