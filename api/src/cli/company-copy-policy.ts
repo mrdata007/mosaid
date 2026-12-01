@@ -115,5 +115,9 @@ export const skippedTables = {
     'ledger_occasional_payment_events',
     // 1032: the payees' name tokens that flag a bank line as personal
     'occasional_payee_name_tokens',
+    // Payroll C11 (1110): the declarant of the salary declaration, the employees' declaration identity, the IR payments
+    'payroll_dts_declarants',
+    'employee_pay_identities',
+    'payroll_ir_remittances',
   ],
 } as const;

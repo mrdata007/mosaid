@@ -264,6 +264,11 @@ export const PLAN_WRITE_OPS: readonly string[] = [
   'payments.record',
   'payments.release_allocation',
   'payments.set_status',
+  // Payroll C11 (1110-1111): the annual salary declaration's data
+  'payroll.dts_declarant_set',
+  'payroll.dts_identity_set',
+  'payroll.ir_remittance_add',
+  'payroll.ir_remittance_cancel',
   'payroll.occasional_confirm',
   'payroll.occasional_create',
   'payroll.occasional_discard',
