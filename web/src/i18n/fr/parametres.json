@@ -116,6 +116,9 @@
     "payrollEnabled": "Activer la paie",
     "payrollLedgerNote": "Les personnes ayant accès au grand livre voient le total des salaires. Si votre entreprise compte un seul salarié, ce total révèle son salaire.",
     "payrollError": "Le réglage de la paie n’a pas pu être enregistré.",
+    "payrollTitle": "Paie",
+    "payrollPlanOnly": "Disponible avec Pro",
+    "payrollPlanHelp": "La paie est comprise dans les formules Pro et Marchés.",
     "planSection": "Formule et limites",
     "planCurrent": "Formule {{tier}}",
     "planTier": {
