@@ -110,6 +110,8 @@ it('keeps personal labels masked until payroll is on and withholds raw statement
   const personal = rows.map(row => row.slice());
   personal[3]![1] = 'VIR Collèguefictif';
   const id = await stage(f, personal);
+  // 0972: a Marches company has payroll from its plan; the owner switches it off to start from "off" (was the default).
+  await call(f, 'SELECT app.set_payroll_enabled(false)');
   expect((await linesOf(f, id))[3]?.label).toBe('Virement — masqué');
   const readAsAi = (source: Fixture, statement: string) => db.asUser(owner(source.company), async q => {
     await q("SELECT set_config('app.ai_channel', '1', true)");
@@ -122,6 +124,51 @@ it('keeps personal labels masked until payroll is on and withholds raw statement
   const plain = await fixture();
   const plainId = await stage(plain);
   await expect(readAsAi(plain, plainId)).rejects.toThrow('forbidden_role');
+});
+
+// 0972: payroll is on by default for Pro / Marches, so the company switch alone must never unmask a salary label. Who
+// reads it (app.bank_lines, 0950): payroll on AND the caller holds payroll.view; an AI or connector session never
+// (the payroll wall refuses the whole read); everyone else with bank.view sees 'Virement — masqué'.
+it('payroll on unmasks a personal label only for a payroll.view holder, never for AI, and not when payroll is off', async () => {
+  const f = await fixture();
+  await db.asAdmin(q => q("INSERT INTO employees(company_id,display_name,face_photo_path,hourly_cost_centimes) VALUES ($1,'Salariéfictif','test',0)", [f.company.companyId]));
+  const personal = rows.map(row => row.slice());
+  personal[3]![1] = 'VIR Salariéfictif';
+  const id = await stage(f, personal);
+  const finance = { companyId: f.company.companyId, userId: f.company.userIds.finance };
+  const rights = (ctx: typeof finance) => db.asUser(ctx, q => q<{ bank: boolean; pay: boolean }>(
+    "SELECT app.has_permission('bank.view') AS bank, app.has_permission('payroll.view') AS pay"));
+  const labelAs = async (ctx: typeof finance) =>
+    (await db.asUser(ctx, q => q<{ label: string }>('SELECT label FROM app.bank_lines($1) ORDER BY line_no', [id])))[3]?.label;
+  const asAi = (ctx: typeof finance) => db.asUser(ctx, async q => {
+    await q("SELECT set_config('app.ai_channel', '1', true)");
+    return q('SELECT label FROM app.bank_lines($1)', [id]);
+  });
+
+  // Payroll on (plan), a bank reader without payroll rights: masked.
+  expect(await rights(finance)).toEqual([{ bank: true, pay: false }]);
+  expect(await call<{ on: boolean }>(f, 'SELECT app.payroll_enabled() AS on')).toEqual([{ on: true }]);
+  expect(await labelAs(finance)).toBe('Virement — masqué');
+  // Payroll on, a payroll.view holder (the owner): shown.
+  expect(await labelAs(owner(f.company))).toBe('VIR Salariéfictif');
+  // The same bank reader once given payroll.view (and its prerequisite wages.view): shown. The right decides.
+  await db.asAdmin(q => q(`INSERT INTO role_permissions (company_id, role_id, permission_code)
+    SELECT $1, $2, c FROM unnest(ARRAY['wages.view', 'payroll.view']) c ON CONFLICT DO NOTHING`,
+  [f.company.companyId, f.company.roleIds.finance]));
+  expect(await rights(finance)).toEqual([{ bank: true, pay: true }]);
+  expect(await labelAs(finance)).toBe('VIR Salariéfictif');
+  // AI channel: the read is refused whole, payroll right or not.
+  await expect(asAi(owner(f.company))).rejects.toThrow('forbidden_role');
+  await expect(asAi(finance)).rejects.toThrow('forbidden_role');
+  // Payroll off (owner's opt-out): masked even for payroll.view holders.
+  await call(f, 'SELECT app.set_payroll_enabled(false)');
+  expect(await labelAs(owner(f.company))).toBe('Virement — masqué');
+  expect(await labelAs(finance)).toBe('Virement — masqué');
+  // Payroll off by plan (Atelier): masked too.
+  await call(f, 'SELECT app.set_payroll_enabled(true)');
+  await db.asAdmin(q => q(`SELECT app.admin_set_plan_tier($1, 'atelier', 'test 0972')`, [f.company.companyId]));
+  expect(await labelAs(owner(f.company))).toBe('Virement — masqué');
+  await expect(asAi(owner(f.company))).rejects.toThrow('forbidden_role');
 });
 
 it('blocks proposals and confirm on a 180 DH discrepancy, then permits void and corrected import', async () => {
