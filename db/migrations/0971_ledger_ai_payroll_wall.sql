@@ -5,13 +5,15 @@
 -- wall (app._payroll_ai_channel, 0950: app.ai_channel = '1' or a connector device) now covers the ledger too.
 --
 -- ONE rule, one function: app._ledger_ai_hidden_entries(company) -> the ids of the entries an AI caller never sees
--- ('{}' for a person: humans see everything as before, at the cost of one call that answers at once). Hidden, whole:
+-- ('{}' for a person: humans see everything as before, at the cost of one call that answers at once; '{}' too for any
+-- company but the caller's own, so no caller learns another company's entry ids). Hidden, whole:
 --   (a) every entry whose source is a pay run (source_type 'pay_run': the posting and its reversal);
 --   (b) every entry that reverses such an entry (any other reversal path, now or later);
---   (c) the year-close entries (origin 'closing' / 'carry_forward', their reopen mirrors keep the origin) that carry a
---       line on a payroll account: the closing line of 61711 is the year's gross pay, the a-nouveaux line of 4432 the
---       net pay still due. Payroll accounts = the accounts of the payroll_* rules now, and every account a pay-run
---       entry ever used (a rule moved later still hides the old account's closing line).
+--   (c) the year-close entries that carry a line on a payroll account: origin 'closing' / 'carry_forward', every
+--       entry of source year_close (the next year's a-nouveaux opening has origin 'opening'), and their reopen
+--       mirrors: the closing line of 61711 is the year's gross pay, the a-nouveaux line of 4432 the net pay still due.
+--       Payroll accounts = the accounts of the payroll_* rules now, and every account a pay-run entry ever used (a rule
+--       moved later still hides the old account's closing line).
 -- Whole entries, never single lines: each hidden entry is balanced, so every balance an AI caller reads stays
 -- internally consistent (debits = credits, bilan = CPC result) and no total can be subtracted to find the pay.
 -- Hiding a closing entry changes nothing else: the reports already compute the result of a year without a closing
@@ -41,30 +43,35 @@ CREATE FUNCTION app._ledger_ai_hidden_entries(p_company uuid) RETURNS uuid[]
   LANGUAGE plpgsql STABLE SECURITY DEFINER
   SET search_path = app, public, pg_temp
   AS $$
+  DECLARE
+    -- Only the caller's own company: the argument is checked, never trusted (a definer function granted to app_user).
+    c uuid := app.current_company_id();
   BEGIN
-    IF NOT app._payroll_ai_channel() THEN
+    IF NOT app._payroll_ai_channel() OR c IS NULL OR p_company IS DISTINCT FROM c THEN
       RETURN '{}'::uuid[];
     END IF;
     RETURN coalesce((
       SELECT array_agg(DISTINCT h.id)
         FROM (
           SELECT e.id FROM public.ledger_entries e
-           WHERE e.company_id = p_company AND e.source_type = 'pay_run'
+           WHERE e.company_id = c AND e.source_type = 'pay_run'
           UNION ALL
           SELECT r.id FROM public.ledger_entries o
             JOIN public.ledger_entries r ON r.company_id = o.company_id AND r.reverses_id = o.id
-           WHERE o.company_id = p_company AND o.source_type = 'pay_run'
+           WHERE o.company_id = c AND o.source_type = 'pay_run'
           UNION ALL
           SELECT e.id FROM public.ledger_entries e
-           WHERE e.company_id = p_company AND e.origin IN ('closing', 'carry_forward')
+            LEFT JOIN public.ledger_entries o ON o.company_id = e.company_id AND o.id = e.reverses_id
+           WHERE e.company_id = c
+             AND (e.origin IN ('closing', 'carry_forward') OR e.source_type = 'year_close' OR o.source_type = 'year_close')
              AND EXISTS (SELECT 1 FROM public.ledger_lines l
                           WHERE l.company_id = e.company_id AND l.entry_id = e.id
                             AND l.account_id IN (SELECT k.account_id FROM public.ledger_account_rules k
-                                                  WHERE k.company_id = p_company AND k.key LIKE 'payroll\_%'
+                                                  WHERE k.company_id = c AND k.key LIKE 'payroll\_%'
                                                  UNION
                                                  SELECT pl.account_id FROM public.ledger_entries pe
                                                    JOIN public.ledger_lines pl ON pl.company_id = pe.company_id AND pl.entry_id = pe.id
-                                                  WHERE pe.company_id = p_company AND pe.source_type = 'pay_run'))
+                                                  WHERE pe.company_id = c AND pe.source_type = 'pay_run'))
         ) h), '{}'::uuid[]);
   END
   $$;
