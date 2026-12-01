@@ -446,6 +446,7 @@ export const PLAN_READ_OPS: readonly string[] = Object.freeze([
   'payments.list',
   'payments.write_warning',
   'payroll.employee_profile',
+  'payroll.payslips_list',
   'payroll.rubrics_list',
   'payroll.run_get',
   'payroll.runs_list',

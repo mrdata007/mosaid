@@ -305,6 +305,9 @@ export const DB_CODES = [
   'rubric_reserved',
   'parameter_invalid',
   'payroll_input_invalid',
+  // Payroll C6 (0959-0961): posting a run with nobody paid (409); a run that takes advances back before C8 (409).
+  'run_empty',
+  'advances_unsupported',
 ] as const;
 
 export const API_ERROR_CODES: readonly string[] = [...new Set<string>([...API_ONLY_CODES, ...DB_CODES])];

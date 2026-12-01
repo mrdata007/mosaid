@@ -326,11 +326,14 @@ describe('a month run for the golden payslips', () => {
       'computed_by = checked_by', 'checked_at = checked_at - interval \'1 day\'', 'checked_by = computed_by', 'self_checked = true']) {
       await expect(admin(`UPDATE pay_runs SET status = 'valide', ${change} WHERE id = $1`, [run]), change).rejects.toThrow('immutable_row');
     }
-    // The bare move itself is allowed (rolled back here: C6 owns it).
+    // C6 (0959): the move carries the posting columns (number, posted_by, posted_at), never the bare status.
+    await expect(admin(`UPDATE pay_runs SET status = 'valide' WHERE id = $1`, [run])).rejects.toThrow('immutable_row');
+    // The move with them is allowed (rolled back here: C6 owns it).
     const probe = new Error('rollback probe');
     let moved = '';
     await expect(t.asAdmin(async (x) => {
-      const [row] = await x<{ status: string }>(`UPDATE pay_runs SET status = 'valide' WHERE id = $1 RETURNING status`, [run]);
+      const [row] = await x<{ status: string }>(
+        `UPDATE pay_runs SET status = 'valide', number = 'PAIE-2026-9999', posted_by = checked_by, posted_at = now() WHERE id = $1 RETURNING status`, [run]);
       moved = row!.status;
       throw probe;
     })).rejects.toBe(probe);

@@ -65,6 +65,10 @@ const DEFAULTS: Record<string, string> = {
   stock_correction_prior_years: '6588',
   expense_default: '61251', contract_penalties: '6581', holdback_other: '3497', cash_shortage: '3497', cash_surplus: '4497',
   opening_balance: '8900', result_profit: '1191', result_loss: '1199',
+  // Payroll C6 (0960)
+  payroll_wages: '61711', payroll_bonuses: '61712', payroll_allowances: '61713', payroll_social_employer: '61741',
+  payroll_family_allowances: '61741', payroll_tfp: '61741', payroll_retirement_employer: '61742', payroll_net: '4432',
+  payroll_cnss: '4441', payroll_retirement: '4443', payroll_ir: '44525', payroll_advances: '3431',
 };
 
 beforeAll(async () => {
