@@ -44,7 +44,7 @@ test('Wholesale: scan into a quote line, the rule applies, under the limit refus
   await newQuoteWithScan(page);
   // 14 % under the list price (4 % under the proposal): refused while the sales office has 0 %
   await page.getByRole('textbox', { name: 'Rem.% 1' }).fill('14');
-  await expect(page.locator('td[data-col="discount"]')).toHaveAttribute('data-mark', 'warning');
+  await expect(page.locator('td[data-col="discount"]').first()).toHaveAttribute('data-mark', 'warning');
   await page.getByRole('button', { name: 'Enregistrer' }).click();
   await expect(page.getByText(/Remise refusée : une ligne est sous le prix proposé/)).toBeVisible();
   expect(seen.filter((r) => r.path === '/v1/op/quotes.create')).toHaveLength(1);

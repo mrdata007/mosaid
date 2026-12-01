@@ -126,7 +126,7 @@ test.describe('M-C-83 Factures fournisseurs hors délai', () => {
     await page.goto('/a/comptabilite/factures-hors-delai');
     await expect(page.getByRole('region', { name: 'Plus de 120 jours' })).toContainText('CF-0912');
     await expect(page.getByRole('region', { name: 'De 61 à 120 jours' })).toContainText('F-221');
-    await expect(page.getByRole('note')).toContainText('voir le comptable');
+    await expect(page.getByRole('note')).toContainText("aucune pénalité n'est calculée");
     await settle(page);
     await expect(page).toHaveScreenshot('factures-hors-delai.png');
   });

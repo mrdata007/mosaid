@@ -55,7 +55,7 @@ test.describe('I-01 Vue d’ensemble', () => {
 });
 
 test.describe('I-10 / I-11 Réceptions', () => {
-  test('list, then Valider on a draft (PIN op, one event id): the receipt shows Fait', async ({ page }) => {
+  test('list, then Valider on a draft (PIN op, one event id): the receipt shows Validé', async ({ page }) => {
     const seen = await inventaire(page);
     await page.goto('/a/inventaire/receptions');
     await expect(page.getByRole('row', { name: /BRF-2026-0041/ })).toBeVisible();
@@ -64,7 +64,7 @@ test.describe('I-10 / I-11 Réceptions', () => {
     await page.goto(`/a/inventaire/receptions/${INV_RECEIPTS.draft}`);
     await page.getByRole('button', { name: 'Valider' }).click();
     await expect(page.getByText('Réception validée : les produits sont en stock')).toBeVisible();
-    await expect(page.locator('.o-statusbar__step[aria-current="step"]')).toHaveText('Fait');
+    await expect(page.locator('.o-statusbar__step[aria-current="step"]')).toHaveText('Validé');
     const posts = seen.filter((r) => r.path === `/v1/op/${receiptsPost.name}`);
     expect(posts).toHaveLength(1);
     expect((posts[0]!.body as { clientEventId: string }).clientEventId).toMatch(/^[0-9a-f-]{36}$/);
@@ -76,16 +76,16 @@ test.describe('I-10 / I-11 Réceptions', () => {
     await page.getByRole('button', { name: 'Valider' }).click();
     await expect.poll(() => seen.filter((r) => r.path === `/v1/op/${receiptsPost.name}`).length).toBe(1);
     await page.getByRole('button', { name: 'Valider' }).click();
-    await expect(page.locator('.o-statusbar__step[aria-current="step"]')).toHaveText('Fait');
+    await expect(page.locator('.o-statusbar__step[aria-current="step"]')).toHaveText('Validé');
     const ids = seen.filter((r) => r.path === `/v1/op/${receiptsPost.name}`).map((r) => (r.body as { clientEventId: string }).clientEventId);
     expect(ids).toHaveLength(2);
     expect(ids[1]).toBe(ids[0]);
   });
 
-  test('a posted receipt (Fait): its order, Annuler with a reason; refused when the goods already left', async ({ page }) => {
+  test('a posted receipt (Validé): its order, Annuler with a reason; refused when the goods already left', async ({ page }) => {
     await inventaire(page);
     await page.goto(`/a/inventaire/receptions/${INV_RECEIPTS.posted}`);
-    await expect(page.locator('.o-statusbar__step[aria-current="step"]')).toHaveText('Fait');
+    await expect(page.locator('.o-statusbar__step[aria-current="step"]')).toHaveText('Validé');
     await expect(page.getByRole('link', { name: /Bon de commande/ })).toBeVisible();
     await settle(page);
     if (isDesktop()) await expect(page).toHaveScreenshot('reception-faite.png');

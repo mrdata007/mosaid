@@ -244,7 +244,7 @@ test.describe('Finance agent V1', () => {
 
   test('permission re-check by id: hidden alert id returns not_found and leaks no facts', async ({ page }) => {
     await mockApi(page, {
-      permissions: ['purchases.view'],
+      permissions: ['payments.view'],
       first: [
         fixture(financeAgentStatus, { ...STATUS_ON, isOwner: false }),
         fixture(financeAlertsList, { rows: [], total: 0, overflow: [] }),

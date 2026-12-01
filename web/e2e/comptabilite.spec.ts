@@ -160,7 +160,7 @@ test.describe('Fournisseurs: factures sans pièce, fournisseurs (C-18, C-20, C-2
 
 test.describe('Configuration (C-60, C-67)', () => {
   test('Paramètres: the owner sets the number format (PIN op); VAT rates read only', async ({ page }) => {
-    const seen = await mockApi(page, { permissions: ACCOUNTANT });
+    const seen = await mockApi(page, { permissions: [...ACCOUNTANT, 'company.edit'] });
     await page.goto('/a/comptabilite/parametres');
     const format = page.getByRole('textbox', { name: 'Format du numéro de facture' });
     await expect(format).toHaveValue('{kind_prefix}-{year}-{number:0000}');
@@ -174,7 +174,7 @@ test.describe('Configuration (C-60, C-67)', () => {
 
   // 0727 (GA-01 phase 1): the owner question, sent alone with its own op (PIN), the answer reads back.
   test('Paramètres: the owner answers "récupère la TVA sur ses achats ?" Non, the answer reads back', async ({ page }) => {
-    const seen = await mockApi(page, { permissions: ACCOUNTANT });
+    const seen = await mockApi(page, { permissions: [...ACCOUNTANT, 'company.edit'] });
     await page.goto('/a/comptabilite/parametres');
     const group = page.getByRole('radiogroup', { name: 'Votre société récupère-t-elle la TVA sur ses achats ?' });
     await expect(group.getByRole('radio', { name: 'Oui : stock et coûts hors taxes' })).toBeChecked();

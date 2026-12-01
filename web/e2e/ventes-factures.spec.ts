@@ -104,8 +104,8 @@ test('Confirmer for a customer not checked yet: the check_required dialog asks t
   const seen = await mockApi(page, { invoicingLive: true, invoicing: { unchecked: [DEMO_CUSTOMERS[0]!.id] } });
   await page.goto(`/a/ventes/factures/${FORM_INVOICES.draft}`);
   await page.getByRole('button', { name: 'Confirmer', exact: true }).click();
-  const dlg = page.getByRole('dialog', { name: "Le client doit d'abord être vérifié" });
-  await expect(dlg).toContainText('le Vérificateur doit relire son nom et son ICE');
+  const dlg = page.getByRole('dialog', { name: 'Vérification requise avant confirmation' });
+  await expect(dlg).toContainText('Première facture de ce client : doit être vérifiée');
   await dlg.getByRole('button', { name: 'Demander la vérification' }).click();
   await expect(page.getByText('Demande envoyée au Vérificateur')).toBeVisible();
   expect(seen.filter((r) => r.path === '/v1/op/invoices.request_check').map((r) => r.body)).toEqual([{ invoiceId: FORM_INVOICES.draft }]);
