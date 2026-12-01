@@ -19,6 +19,8 @@ export const SUPPLIER_PAYMENT_PATH = '/a/comptabilite/paiements-fournisseurs';
 export const CUSTOMER_PATH = '/a/comptabilite/clients';
 export const SUPPLIER_PATH = '/a/comptabilite/fournisseurs';
 export const BILL_PATH = '/a/comptabilite/factures-fournisseurs';
+/** FW1 (MOS-UX-018): where the owner switches official invoicing on (Comptabilité › Configuration › Paramètres). */
+export const INVOICING_SWITCH_PATH = '/a/comptabilite/parametres';
 /** Achats › Demandes de prix: every purchase order whatever its state (Bons de commande hides drafts). */
 export const PURCHASE_ORDER_LIST_PATH = '/a/achats/demandes';
 export const PROJECT_LIST_PATH = '/a/projet/projets';
