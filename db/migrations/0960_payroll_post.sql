@@ -304,6 +304,17 @@ REVOKE ALL ON FUNCTION app._payroll_run_ledger_lines(uuid), app._ledger_lines_pa
 -- ---------------------------------------------------------------------------------------------
 -- Restated from 0329_settlement_journals_and_vat.sql:281 (app._ledger_pending_events). One change: + the pay_run events
 -- of ledger_pay_run_events (post rank 0, reverse rank 1, dated the last day of the pay month).
+-- Restated from 0329_settlement_journals_and_vat.sql:362 (app._ledger_event_post). One change: + the pay_run branch.
+-- Upgrade paths (db/src/migrate.ts installs a published preview of 0325-0329 AFTER later files on some test
+-- databases): both bodies need 0327-0329 (payment_allocations.fiscal_evidence, the CGI posters), so they are installed
+-- only once 0329 is (the 0730 guard). If 0329 is ever applied after this file, it restores its own bodies without
+-- the pay_run branch: app._ledger_pay_run_wired() then answers false and posting / reversing a run refuses
+-- (invalid_event, detail ledger_upgrade_pending) instead of leaving a run the replay can never write. A later
+-- migration that restates either function must keep the pay_run branch.
+DO $replay$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM public.schema_migrations WHERE version = '0329') THEN RETURN; END IF;
+  EXECUTE $ddl$
 CREATE OR REPLACE FUNCTION app._ledger_pending_events(p_company uuid)
   RETURNS TABLE (source_type text, source_id uuid, source_event text, event_date date, rnk integer, ord1 timestamptz, ord2 bigint)
   LANGUAGE sql STABLE SECURITY DEFINER
@@ -357,9 +368,9 @@ CREATE OR REPLACE FUNCTION app._ledger_pending_events(p_company uuid)
      WHERE NOT EXISTS (SELECT 1 FROM public.ledger_source_events ev
                         WHERE ev.company_id = p_company AND ev.source_type = x.source_type AND ev.source_id = x.source_id
                           AND ev.source_event = x.source_event)
-  $$;
-
--- Restated from 0329_settlement_journals_and_vat.sql:362 (app._ledger_event_post). One change: + the pay_run branch.
+  $$
+  $ddl$;
+  EXECUTE $ddl$
 CREATE OR REPLACE FUNCTION app._ledger_event_post(p_type text, p_id uuid, p_event text) RETURNS void
   LANGUAGE plpgsql VOLATILE SECURITY DEFINER
   SET search_path = app, public, pg_temp
@@ -389,12 +400,26 @@ CREATE OR REPLACE FUNCTION app._ledger_event_post(p_type text, p_id uuid, p_even
       RAISE EXCEPTION 'invalid_event';
     END IF;
   END
-  $$;
+  $$
+  $ddl$;
+  EXECUTE 'ALTER FUNCTION app._ledger_pending_events(uuid) OWNER TO app_owner';
+  EXECUTE 'ALTER FUNCTION app._ledger_event_post(text, uuid, text) OWNER TO app_owner';
+  EXECUTE 'REVOKE EXECUTE ON FUNCTION app._ledger_pending_events(uuid) FROM PUBLIC';
+  EXECUTE 'REVOKE EXECUTE ON FUNCTION app._ledger_event_post(text, uuid, text) FROM PUBLIC';
+END
+$replay$;
 
-ALTER FUNCTION app._ledger_pending_events(uuid) OWNER TO app_owner;
-ALTER FUNCTION app._ledger_event_post(text, uuid, text) OWNER TO app_owner;
-REVOKE EXECUTE ON FUNCTION app._ledger_pending_events(uuid) FROM PUBLIC;
-REVOKE EXECUTE ON FUNCTION app._ledger_event_post(text, uuid, text) FROM PUBLIC;
+-- True when the replay knows pay runs (both functions carry the pay_run branch of this file).
+CREATE FUNCTION app._ledger_pay_run_wired() RETURNS boolean
+  LANGUAGE plpgsql STABLE
+  SET search_path = app, public, pg_temp
+  AS $$
+BEGIN
+  RETURN position('''pay_run''' IN pg_get_functiondef('app._ledger_pending_events(uuid)'::regprocedure)) > 0
+     AND position('''pay_run''' IN pg_get_functiondef('app._ledger_event_post(text,uuid,text)'::regprocedure)) > 0;
+END $$;
+ALTER FUNCTION app._ledger_pay_run_wired() OWNER TO app_owner;
+REVOKE ALL ON FUNCTION app._ledger_pay_run_wired() FROM PUBLIC, app_user;
 
 -- ---------------------------------------------------------------------------------------------
 -- 5. Post (payroll.post; PIN at the API)
@@ -424,6 +449,9 @@ DECLARE
   t jsonb;
 BEGIN
   PERFORM app._payroll_guard('payroll.post');
+  IF NOT app._ledger_pay_run_wired() THEN
+    RAISE EXCEPTION 'invalid_event' USING DETAIL = 'ledger_upgrade_pending';
+  END IF;
   IF p_run IS NULL THEN
     RAISE EXCEPTION 'invalid_input';
   END IF;
@@ -567,6 +595,9 @@ BEGIN
   PERFORM app._payroll_guard('payroll.post');
   IF NOT app.is_owner() THEN
     RAISE EXCEPTION 'forbidden_role';
+  END IF;
+  IF NOT app._ledger_pay_run_wired() THEN
+    RAISE EXCEPTION 'invalid_event' USING DETAIL = 'ledger_upgrade_pending';
   END IF;
   IF p_run IS NULL THEN
     RAISE EXCEPTION 'invalid_input';

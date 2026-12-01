@@ -17,6 +17,9 @@ export const AUDITED_TABLES = [
   // Payroll C4 (0956): runs and their rows; every pay figure, typed input and snapshot masked.
   'pay_runs',
   'pay_run_employees',
+  // Payroll C6 (0959): payslips and their lines, every pay figure masked.
+  'payslips',
+  'payslip_lines',
   // Ledger (0230): the chart, journals, years, months and company switches (entries / lines are NOT_AUDITED).
   'ledger_accounts',
   'ledger_journals',
@@ -191,6 +194,7 @@ const NOT_AUDITED: Record<string, string> = {
   ledger_entries: 'append-only; the source document is audited',
   ledger_lines: 'append-only; the source document is audited',
   ledger_source_events: 'append-only; the source document is audited',
+  ledger_pay_run_events: 'append-only (0959): the aggregated ledger lines of a pay run; the run (pay_runs) and its payslips are audited',
   ledger_source_line_postings: 'append-only (0315); each source line\'s posting, the source document is audited',
   item_costs: 'derived running totals; every change is a stock_movements row, which is audited',
   step_events: 'already an append-only log (no update, no delete)',
