@@ -77,6 +77,7 @@ for (const { lang, q } of LANGS) {
       await page.goto(url('/a/accueil/accueil', q));
       const tile = page.locator('[data-tile="cash"]');
       await expect(tile).toContainText('150 200,00');
+      await expect(tile.locator('[data-line="bankAsOf"]')).toContainText('26/11/2026');
       await expect(tile.locator('[data-line="bank"]')).toContainText('150 000,00');
       await expect(tile.locator('[data-line="cashRegisters"]')).toContainText('200,00');
       await fits(page);

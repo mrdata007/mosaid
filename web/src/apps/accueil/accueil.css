@@ -363,16 +363,14 @@ a.o-accueil__tile:focus-visible {
   }
 }
 
-/* FW2 (MOS-UX-010): the Trésorerie tile shows its detail, the bank (statement) and the cash boxes, under its figure and
-   without a hover: neither line is the corner pill nor the hover card of the other figures (the :is() outweighs both) */
-[data-customer] .design-metrics [data-tile="cash"] .o-accueil__line:is(:first-child, :not(:first-child)) {
+/* FW2 (MOS-UX-010): the Trésorerie tile shows its detail, the bank and the cash boxes, under its figure and without a
+   hover (the corner note keeps the statement's date); never the hover card of the other figures */
+[data-customer] .design-metrics [data-tile="cash"] .o-accueil__line.o-accueil__line:not(:first-child) {
   position: static;
   z-index: auto;
   visibility: visible;
-  max-inline-size: none;
   padding: 0;
   border: 0;
   border-radius: 0;
-  color: var(--o-color-muted);
   background: none;
 }

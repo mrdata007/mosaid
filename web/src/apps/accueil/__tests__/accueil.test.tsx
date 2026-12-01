@@ -102,7 +102,9 @@ describe('logic', () => {
     expect(owner.map((t) => t.id)).toEqual(['owed', 'owe', 'cash', 'check', 'tenders', 'purchases', 'sites']);
     // the server's own figures, untouched
     expect(owner[0]).toMatchObject({ big: { kind: 'money', centimes: 4_517_550 }, lines: [{ key: 'invoices', count: 7 }, { key: 'late', count: 2, centimes: 960_000, danger: true }] });
-    expect(owner[2]!.lines).toContainEqual({ key: 'bank', centimes: 18_640_000, date: '2026-11-17' });
+    // FW2 (MOS-UX-010): the statement's date is its own line (the tile's corner note), the bank line carries the amount
+    expect(owner[2]!.lines).toContainEqual({ key: 'bank', centimes: 18_640_000 });
+    expect(owner[2]!.lines).toContainEqual({ key: 'bankAsOf', date: '2026-11-17' });
     // a real 0 from the server stays a 0
     expect(owner[3]).toMatchObject({ big: { kind: 'count', n: 0 } });
     expect(owner[5]).toMatchObject({ big: { kind: 'count', n: 5 }, danger: true });

@@ -50,7 +50,7 @@ describe('MOS-UX-010: Trésorerie = bank + cash boxes', () => {
   it('the headline adds the two server figures; both are shown, the bank with its statement date', () => {
     expect(treasury({ cashCentimes: 20_000, bankCentimes: 15_000_000, bankAsOf: '2026-11-26' })).toEqual({
       big: { kind: 'money', centimes: 15_020_000 },
-      lines: [{ key: 'bank', centimes: 15_000_000, date: '2026-11-26' }, { key: 'cashRegisters', centimes: 20_000 }],
+      lines: [{ key: 'bankAsOf', date: '2026-11-26' }, { key: 'bank', centimes: 15_000_000 }, { key: 'cashRegisters', centimes: 20_000 }],
     });
   });
 

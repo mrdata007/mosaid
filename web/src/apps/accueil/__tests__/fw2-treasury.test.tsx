@@ -55,8 +55,9 @@ describe('FW2 MOS-UX-010: Trésorerie = banks + cash boxes', () => {
     const t = await tile();
     expect(within(t).getByText('Trésorerie')).toBeInTheDocument();
     expect(t).toHaveTextContent(/150\s200,00/);
+    expect(t.querySelector('[data-line="bankAsOf"]')).toHaveTextContent('Relevé du 26/11/2026');
     const bank = t.querySelector('[data-line="bank"]') as HTMLElement;
-    expect(bank).toHaveTextContent('Banque (relevé du 26/11/2026)');
+    expect(bank).toHaveTextContent('Banque');
     expect(bank).toHaveTextContent(/150\s000,00/);
     const box = t.querySelector('[data-line="cashRegisters"]') as HTMLElement;
     expect(box).toHaveTextContent('Caisse');
@@ -77,6 +78,7 @@ describe('FW2 MOS-UX-010: Trésorerie = banks + cash boxes', () => {
     renderHome({ cashCentimes: 20_000, bankCentimes: 15_000_000, bankAsOf: '2026-11-26' });
     const t = await tile();
     expect(within(t).getByText('الخزينة')).toBeInTheDocument();
-    expect(t.querySelector('[data-line="bank"]')).toHaveTextContent('البنك (كشف الحساب بتاريخ 26/11/2026)');
+    expect(t.querySelector('[data-line="bankAsOf"]')).toHaveTextContent('كشف الحساب بتاريخ 26/11/2026');
+    expect(t.querySelector('[data-line="bank"]')).toHaveTextContent('البنك');
   });
 });

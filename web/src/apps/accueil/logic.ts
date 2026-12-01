@@ -43,6 +43,7 @@ export interface TileLine {
     | 'cashRegisters'
     | 'bankMissing'
     | 'bank'
+    | 'bankAsOf'
     | 'checks'
     | 'orders'
     | 'lowStock'
@@ -270,10 +271,11 @@ export interface HomeTileOptions {
  * then the headline is the cash boxes alone.
  */
 export function treasury(c: { cashCentimes: number; bankCentimes: number | null; bankAsOf: string | null }): { big: Tile['big']; lines: TileLine[] } {
-  const bank: TileLine = c.bankCentimes !== null ? { key: 'bank', centimes: c.bankCentimes, date: c.bankAsOf ?? '' } : { key: 'bankMissing' };
+  // the first line is the tile's corner note: the statement's date, or the bank still to enter
+  const bank: TileLine[] = c.bankCentimes !== null ? [{ key: 'bankAsOf', date: c.bankAsOf ?? '' }, { key: 'bank', centimes: c.bankCentimes }] : [{ key: 'bankMissing' }];
   return {
     big: { kind: 'money', centimes: c.cashCentimes + (c.bankCentimes ?? 0) },
-    lines: [bank, { key: 'cashRegisters', centimes: c.cashCentimes }],
+    lines: [...bank, { key: 'cashRegisters', centimes: c.cashCentimes }],
   };
 }
 
