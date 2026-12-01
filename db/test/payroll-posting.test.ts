@@ -582,3 +582,71 @@ describe('rights, switch and AI wall', () => {
     expect(await count(["SELECT set_config('app.ai_channel', '1', true)"])).toBe(0);
   });
 });
+
+// Decision C7 (0973): the run gives the engine the year to date read from POSTED payslips (never a draft, never a
+// reversed one), and says when the person leaves. Fails on main (0970: no 'ytd' input, no 'leaving').
+describe('C7: the year to date comes from the posted payslips (company d)', () => {
+  let d: SeededCompany;
+  let emp: string;
+  const person = (r: Json) => (r.people as Json[]).find((p) => p.employee_id === emp)!;
+  const postedMonth = async (month: number) => {
+    const rh = as(d, 'rh');
+    const id = await open(rh, 2026, month);
+    await compute(rh, id);
+    await check(as(d, 'owner'), id);
+    await post(as(d, 'owner'), id);
+    return id;
+  };
+
+  it('February reads January\'s posted payslip; a reversed one stops counting; a later posted month warns', async () => {
+    d = await seedCompany(t, 'Paie cumul fictive D');
+    await q(as(d, 'owner'), 'SELECT app.set_payroll_enabled(true)');
+    await ledgerOn(t, d.companyId, '2026-01-01');
+    emp = await goldenPerson(d, 'G7'); // 11 000,00 a month, no dependent, typed (manual) time
+    const rh = as(d, 'rh');
+    const jan = await postedMonth(1);
+    // January: nothing before it. IR 819,78 (G7).
+    const janTotals = (await admin<{ t: Json }>(`SELECT totals AS t FROM payslips WHERE run_id = $1`, [jan]))[0]!.t;
+    expect(janTotals).toMatchObject({ ir_centimes: 81978, ytd_months: 1, ytd_ir_centimes: 81978 });
+
+    // February: January's stored totals, summed. IR_due = 9 837,36 × 2 / 12 = 1 639,56; − 819,78 = 819,78.
+    const feb = await open(rh, 2026, 2);
+    await compute(rh, feb);
+    const p = person(await get(rh, feb));
+    expect(p.inputs.ytd).toEqual({ months: 1, gross_taxable_centimes: 1100000, frais_pro_centimes: 275000,
+      net_taxable_centimes: 773260, family_annual_sum_centimes: 0, ir_centimes: 81978, days_declared: 26 });
+    expect(p.inputs.leaving).toBeUndefined();
+    expect(p.totals).toMatchObject({ ir_centimes: 81978, ytd_months: 2, ytd_ir_centimes: 163956, ir_regularisation: 0 });
+    await check(as(d, 'owner'), feb);
+    await post(as(d, 'owner'), feb);
+
+    // January reversed: its payslip is annule and leaves the year to date. A new January run sees February posted
+    // (a month paid out of order): non-blocking warning, and January's own year to date is empty.
+    await reverse(as(d, 'owner'), jan);
+    const jan2 = await open(rh, 2026, 1);
+    await compute(rh, jan2);
+    const j = person(await get(rh, jan2));
+    expect(j.inputs.ytd).toMatchObject({ months: 0, ir_centimes: 0, gross_taxable_centimes: 0 });
+    expect(j.warnings).toContainEqual({ code: 'ytd_later_month_posted', blocking: false, detail: 2 });
+    await q(rh, 'SELECT app.payroll_run_cancel_once($1, $2)', [randomUUID(), jan2]);
+
+    // March: only February counts now (one month, 819,78 withheld). The person leaves on 15 March: the leaving month
+    // is a regularisation month.
+    const mar = await open(rh, 2026, 3);
+    await compute(rh, mar);
+    expect(person(await get(rh, mar)).inputs.ytd).toMatchObject({ months: 1, ir_centimes: 81978, net_taxable_centimes: 773260 });
+    await admin(`UPDATE employees SET left_on = '2026-03-15' WHERE id = $1`, [emp]);
+    // The person row changed after the compute: the stored preview is no longer what a compute would write.
+    expect((await get(rh, mar)).fresh).toBe(false);
+    await fill(rh, mar, emp, { absence_days: 13, partial_month_ack: true });
+    await compute(rh, mar);
+    const m = person(await get(rh, mar));
+    expect(m.inputs).toMatchObject({ leaving: true, absence_days: 13 });
+    // March: 11 000 − 13 / 26 = 5 500,00; CNSS 246,40; AMO 124,30. FP: G_cum = 16 500 (× 12 / 2 = 99 000 > 78 000 →
+    // 25 %) = 4 125,00 − 2 750,00 = 1 375,00. SNI = 5 500 − 246,40 − 124,30 − 1 375,00 = 3 754,30; S_cum = 7 732,60 +
+    // 3 754,30 = 11 486,90; A = × 12 / 2 = 68 921,40; 20 %: 13 784,28 − 10 000 = 3 784,28; due = × 2 / 12 = 630,7133
+    // → 630,71; IR = 630,71 − 819,78 = −189,07, paid back (leaving month).
+    expect(m.totals).toMatchObject({ gross_centimes: 550000, frais_pro_centimes: 137500, net_taxable_centimes: 375430,
+      ir_centimes: -18907, ir_regularisation: 1, ytd_months: 2 });
+  });
+});

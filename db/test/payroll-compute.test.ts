@@ -576,3 +576,147 @@ describe('law fixes (2026-11-30): D1/E4, D6, D7, E5', () => {
     await expect(compute({ ...GOLDEN[9]!.inputs, worked_holiday_days: -1 })).rejects.toThrow(/payroll_input_invalid/);
   });
 });
+
+// Decision C7 (docs/reviews/accountant-research-impacts-2026-11-30.md §2): cumulative month-to-date IR with automatic
+// regularisation in December and in the leaving month (0973). Each case fails on main (0968: no year to date, no
+// regularisation). Every figure below is hand-computed (centimes in the code, DH in the comments; 2026 seed rates:
+// CNSS 4,48 % capped 6 000, AMO 2,26 %, frais pro 35 % / 25 % at 78 000 a year, cap 35 000, barème art. 73-I).
+// 'ytd' is built here exactly as the run builds it (0973 app._payroll_run_build): the sums of the earlier payslips'
+// stored totals.
+describe('C7: cumulative month-to-date IR, regularised in December and on leaving (0973)', () => {
+  type Month = { month: number; inputs: Json };
+  const ytdOf = (done: Result[]): Json => ({
+    months: done.length,
+    gross_taxable_centimes: done.reduce((s, r) => s + r.totals.gross_taxable_centimes!, 0),
+    frais_pro_centimes: done.reduce((s, r) => s + r.totals.frais_pro_centimes!, 0),
+    net_taxable_centimes: done.reduce((s, r) => s + r.totals.net_taxable_centimes!, 0),
+    family_annual_sum_centimes: done.reduce((s, r) => s + r.totals.family_reduction_annual_centimes!, 0),
+    ir_centimes: done.reduce((s, r) => s + r.totals.ir_centimes!, 0),
+    days_declared: done.reduce((s, r) => s + r.totals.days_declared!, 0),
+  });
+  /** One person's year: each month gets the year to date of the months before it. */
+  const year = async (months: Month[], params?: Json): Promise<Result[]> => {
+    const done: Result[] = [];
+    for (const m of months) {
+      done.push(await compute({ ...m.inputs, period: { year: 2026, month: m.month }, ytd: ytdOf(done) }, params));
+    }
+    return done;
+  };
+  const at = (base: number, extra: Json = {}) => (month: number): Month => ({ month, inputs: monthly(base, extra) });
+  const range = (from: number, to: number) => Array.from({ length: to - from + 1 }, (_, i) => from + i);
+  const irs = (rs: Result[]) => rs.map((r) => r.totals.ir_centimes);
+  /** The totals of the 0968 monthly method (no ytd input, i.e. N = 1), C7 keys left out. */
+  const monthOnly = (r: Result) => Object.fromEntries(Object.entries(r.totals).filter(([k]) => !k.startsWith('ytd_') && k !== 'ir_regularisation'));
+
+  it('A1 steady 11 000,00 for 12 months (G7): every payslip equals the monthly method, December = the annual tax', async () => {
+    // G7: CNSS 268,80, AMO 248,60, FP 25 % = 2 750,00, SNI 7 732,60 → 92 791,20 a year; barème 30 %: 27 837,36 − 18 000
+    // = 9 837,36 a year, ÷ 12 = 819,78 exactly. Month N: S_cum = N × 7 732,60, A = S_cum × 12 / N = 92 791,20 every
+    // month, IR_due = 9 837,36 × N / 12 = N × 819,78, so each month withholds 819,78: no regression.
+    const rs = await year(range(1, 12).map(at(1100000)));
+    expect(irs(rs)).toEqual(Array(12).fill(81978));
+    const old = await compute({ ...monthly(1100000), period: { year: 2026, month: 3 } });
+    for (const r of rs) {
+      expect(monthOnly(r)).toEqual(monthOnly(old));
+      expect(r.lines).toEqual(old.lines);
+      expectConsistent(r);
+    }
+    const dec = rs[11]!.totals;
+    expect(dec).toMatchObject({ ytd_months: 12, ytd_gross_taxable_centimes: 13200000, ytd_frais_pro_centimes: 3300000,
+      ytd_net_taxable_centimes: 9279120, ytd_ir_due_centimes: 983736, ytd_ir_centimes: 983736, ytd_days_declared: 312,
+      ir_regularisation: 1, ir_annual_base_centimes: 9279120, ir_annual_centimes: 983736 });
+    expect(rs[10]!.totals.ir_regularisation).toBe(0);
+  });
+
+  it('A2 steady 8 000,00, 3 dependents (G6): centimes spread so the year adds up to the annual tax exactly', async () => {
+    // G6: SNI 5 550,40 → 66 604,80 a year; 20 %: 13 320,96 − 10 000 = 3 320,96; − 3 × 600 = 1 520,96 a year
+    // (÷ 12 = 126,7466…). Monthly method: 126,75 × 12 = 1 521,00 (4 centimes too much). Cumulative: month N withholds
+    // round(1 520,96 × N / 12) − what was withheld: 126,75 (126,7467), 126,74 (253,4933 → 253,49), 126,75 (380,24),
+    // 126,75 (506,9867 → 506,99), 126,74 (633,7333 → 633,73), 126,75 (760,48), and again: total 1 520,96.
+    const rs = await year(range(1, 12).map(at(800000, { dependents: 3 })));
+    expect(irs(rs)).toEqual([12675, 12674, 12675, 12675, 12674, 12675, 12675, 12674, 12675, 12675, 12674, 12675]);
+    expect(irs(rs).reduce((s, x) => s + x, 0)).toBe(152096);
+    // The family reduction counts month by month: 12 × 1 800,00 a year.
+    expect(rs[11]!.totals.ytd_family_annual_sum_centimes).toBe(12 * 180000);
+    expect(rs[0]!.totals.ir_centimes).toBe((await compute(GOLDEN[5]!.inputs)).totals.ir_centimes); // month 1 = G6
+  });
+
+  it('A3 mid-year raise 8 000,00 → 11 000,00 in July: July catches the year up, December lands on the annual tax', async () => {
+    // Jan–Jun 8 000,00, no dependent: SNI 5 550,40, annual tax 13 320,96 − 10 000 = 3 320,96 → 276,7466… a month:
+    // 276,75 / 276,74 / 276,75 / 276,75 / 276,74 / 276,75 = 1 660,48 withheld.
+    // July 11 000,00: FP rate: G_cum = 48 000 + 11 000 = 59 000 × 12 / 7 = 101 142,86 > 78 000 → 25 %, FP_cum =
+    // 14 750,00, July FP 2 750,00; SNI 7 732,60; S_cum = 6 × 5 550,40 + 7 732,60 = 41 035,00; A = 41 035 × 12 / 7 =
+    // 70 345,7143; barème 20 %: 14 069,1429 − 10 000 = 4 069,1429; due = × 7 / 12 = 2 373,6667 → 2 373,67;
+    // July IR = 2 373,67 − 1 660,48 = 713,19 (the monthly method would say 819,78).
+    // December: S_cum = 6 × 5 550,40 + 6 × 7 732,60 = 79 698,00 = A; 20 %: 15 939,60 − 10 000 = 5 939,60 for the year,
+    // withheld to November 5 226,41 → December 713,19; the year = 5 939,60 exactly.
+    const rs = await year([...range(1, 6).map(at(800000)), ...range(7, 12).map(at(1100000))]);
+    expect(irs(rs)).toEqual([27675, 27674, 27675, 27675, 27674, 27675, 71319, 71318, 71319, 71319, 71318, 71319]);
+    expect(rs[6]!.totals).toMatchObject({ ytd_months: 7, frais_pro_rate_bp: 2500, frais_pro_centimes: 275000,
+      ytd_net_taxable_centimes: 4103500, ir_regularisation: 0 });
+    expect(rs[11]!.totals).toMatchObject({ ytd_net_taxable_centimes: 7969800, ir_annual_base_centimes: 7969800,
+      ytd_ir_due_centimes: 593960, ytd_ir_centimes: 593960 });
+    expect((await compute({ ...monthly(1100000), period: { year: 2026, month: 7 } })).totals.ir_centimes).toBe(81978);
+  });
+
+  it('A4 December regularisation: pay falls to 5 000,00 in July; the over-withheld IR is carried, then paid back', async () => {
+    // Jan–Jun 11 000,00: 6 × 819,78 = 4 918,68 withheld. Jul–Dec 5 000,00 (G2): SNI 3 413,00 (FP 25 %: the year to
+    // date stays above 78 000 annualised, e.g. July 71 000 × 12 / 7 = 121 714,29).
+    // July: S_cum = 46 395,60 + 3 413,00 = 49 808,60; A = × 12 / 7 = 85 386,1714; 30 %: 25 615,8514 − 18 000 =
+    // 7 615,8514 × 7 / 12 = 4 442,58 due < 4 918,68 withheld → −476,10, an ordinary month: 0, carried.
+    // November: S_cum = 46 395,60 + 5 × 3 413,00 = 63 460,60; A = × 12 / 11 = 69 229,7455; 20 %: 13 845,9491 − 10 000
+    // = 3 845,9491 × 11 / 12 = 3 525,45 due → −1 393,23 → 0.
+    // December: S_cum = 46 395,60 + 6 × 3 413,00 = 66 873,60 = A; 20 %: 13 374,72 − 10 000 = 3 374,72 due for the
+    // year; IR = 3 374,72 − 4 918,68 = −1 543,96, paid back: net = 5 000 − 224,00 − 113,00 + 1 543,96 = 6 206,96.
+    const rs = await year([...range(1, 6).map(at(1100000)), ...range(7, 12).map(at(500000))]);
+    expect(irs(rs)).toEqual([...Array(6).fill(81978), 0, 0, 0, 0, 0, -154396]);
+    const dec = rs[11]!;
+    expect(dec.totals).toMatchObject({ ir_regularisation: 1, net_centimes: 620696, ytd_ir_due_centimes: 337472,
+      ytd_ir_centimes: 337472, ytd_net_taxable_centimes: 6687360 });
+    expect(line(dec, 'ir')).toMatchObject({ kind: 'deduction', deduction_centimes: -154396 });
+    expect(rs[10]!.totals).toMatchObject({ ir_centimes: 0, ir_regularisation: 0, ytd_ir_centimes: 491868 });
+    expectConsistent(dec);
+  });
+
+  it('A5 leaving in July after 10 days: the leaving month pays back what the year to date no longer owes', async () => {
+    // Jan–Jun 11 000,00 (819,78 × 6 = 4 918,68 withheld). July: 16 days unpaid (divisor 26): 11 000 × 16 / 26 =
+    // 6 769,2308 → 6 769,23; gross 4 230,77; CNSS 189,5385 → 189,54; AMO 95,6154 → 95,62.
+    // FP: G_cum = 66 000 + 4 230,77 = 70 230,77 (× 12 / 7 = 120 395,61 > 78 000 → 25 %); FP_cum = min(17 557,6925,
+    // 35 000 × 7 / 12 = 20 416,67) → 17 557,69; July FP = 17 557,69 − 16 500,00 = 1 057,69.
+    // SNI = 4 230,77 − 189,54 − 95,62 − 1 057,69 = 2 887,92; S_cum = 46 395,60 + 2 887,92 = 49 283,52; A = × 12 / 7 =
+    // 84 486,0343; 30 %: 25 345,8103 − 18 000 = 7 345,8103; due = × 7 / 12 = 4 285,0560 → 4 285,06.
+    // Leaving: IR = 4 285,06 − 4 918,68 = −633,62 (paid back). The same month without leaving withholds 0.
+    const months = [...range(1, 6).map(at(1100000)), { month: 7, inputs: monthly(1100000, { absence_days: 16, leaving: true }) }];
+    const rs = await year(months);
+    const jul = rs[6]!;
+    expect(jul.totals).toMatchObject({ gross_centimes: 423077, cnss_employee_centimes: 18954, amo_employee_centimes: 9562,
+      frais_pro_centimes: 105769, net_taxable_centimes: 288792, ytd_ir_due_centimes: 428505.6, ir_centimes: -63362,
+      ir_regularisation: 1, net_centimes: 423077 - 18954 - 9562 + 63362 });
+    expectConsistent(jul);
+    const stay = await year([...range(1, 6).map(at(1100000)), { month: 7, inputs: monthly(1100000, { absence_days: 16 }) }]);
+    expect(stay[6]!.totals).toMatchObject({ ir_centimes: 0, ir_regularisation: 0 });
+  });
+
+  it('art. 167 rounding on the year to date: the upper dirham of what this payslip withholds', async () => {
+    // G6 with art167. Month 1: A = 66 604,80 → 66 610,00; 20 %: 13 322 − 10 000 = 3 322 − 1 800 = 1 522 a year;
+    // ÷ 12 = 126,8333 → 127,00. Month 2: same A; due = 1 522 × 2 / 12 = 253,6667; − 127,00 = 126,6667 → 127,00.
+    const p = withSettings({ ir_rounding: 'art167' });
+    const rs = await year(range(1, 2).map(at(800000, { dependents: 3 })), p);
+    expect(irs(rs)).toEqual([12700, 12700]);
+    expect(rs[1]!.totals).toMatchObject({ ir_annual_base_centimes: 6661000, ir_annual_centimes: 152200, ytd_ir_centimes: 25400 });
+  });
+
+  it('refuses a year to date that does not fit: wrong shape, a fraction, more months than the year has had', async () => {
+    const ytd = { months: 1, gross_taxable_centimes: 1, frais_pro_centimes: 0, net_taxable_centimes: 0,
+      family_annual_sum_centimes: 0, ir_centimes: 0, days_declared: 0 };
+    const m = (y: unknown, month = 2) => compute({ ...monthly(500000), period: { year: 2026, month }, ytd: y });
+    for (const bad of [[], 'x', { ...ytd, months: 2 }, { ...ytd, months: -1 }, { ...ytd, ir_centimes: 1.5 },
+      { ...ytd, gross_taxable_centimes: '1' }, { ...ytd, net_taxable_centimes: 0.5 }, { ...ytd, extra: 1 },
+      { ...ytd, ir_centimes: undefined }]) {
+      await expect(m(bad), JSON.stringify(bad)).rejects.toThrow(/payroll_input_invalid/);
+    }
+    await expect(m(ytd, 1)).rejects.toThrow(/payroll_input_invalid/);
+    await expect(compute(monthly(500000, { leaving: 'oui' }))).rejects.toThrow(/payroll_input_invalid/);
+    // Below-zero taxable sums are allowed (a correction), whole centimes.
+    expect((await m({ ...ytd, gross_taxable_centimes: -100, net_taxable_centimes: -100 })).totals.ytd_months).toBe(2);
+  });
+});
