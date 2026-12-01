@@ -44,6 +44,7 @@ import { i18n } from '../../i18n';
 import { formatMoney } from '../../i18n/format';
 import { useLabel } from '../../shell/context';
 import { Dialog } from '../../views/dialog/Dialog';
+import { DateInput } from '../../views/form/DateInput';
 import { Many2One } from '../../views/form/Many2One';
 import { parseMoney, parseQty, qtyInput } from '../../views/form/parse';
 import type { FieldDef, FormAction, FormDef, Many2OneSource, Option, SmartButton } from '../../views/form/types';
@@ -603,7 +604,7 @@ export function CloseRunDialog({ rec, onClose }: { rec: Run; onClose: () => void
               <label className="o-fab-dialog__label" htmlFor={expiryId}>
                 {label(k('close.expiry'))}
               </label>
-              <input id={expiryId} className="o-field__input" type="date" dir="ltr" value={expiry} onChange={(e) => setExpiry(e.target.value)} />
+              <DateInput id={expiryId} value={expiry || null} formatHint onChange={(iso) => setExpiry(iso ?? '')} />
               {expiryPast(expiry) && (
                 <p className="o-fab-dialog__hint" data-tone="warning" role="status">
                   {label(k('close.expiryPast'))}

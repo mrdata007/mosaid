@@ -101,6 +101,19 @@
   padding-inline: var(--o-settings-box-pad-inline);
 }
 
+/* G2: a box with a typed value (the invoice number format) takes the whole row, so its box is wide enough for
+   "{kind_prefix}-{year}-{number:0000}" at every width (beside another box it was cut) */
+.o-settings__box:has(.o-settings__input) {
+  grid-column: 1 / -1;
+  inline-size: auto;
+}
+
+.o-settings__input {
+  box-sizing: border-box;
+  max-inline-size: 32rem;
+  margin-block-start: var(--mo-s-2);
+}
+
 .o-settings__left {
   flex: none;
   inline-size: var(--o-settings-left-w);

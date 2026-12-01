@@ -6,6 +6,7 @@ import { FILE_MAX_BYTES, FileUploadAnswer, filePath } from '@erp/contract';
 import { useId, useState, type ReactNode } from 'react';
 import { request } from '../../api/client';
 import type { Transport } from '../../api/transport';
+import { FilePicker } from '../../views/form/FilePicker';
 
 /** One label + control row, as the form engine draws its fields. */
 export function Field({ label, children, error, htmlFor }: { label: string; children: ReactNode; error?: string | null; htmlFor: string }) {
@@ -47,12 +48,11 @@ export function FacePicker({ label, file, onChange, disabled }: { label: string;
   const [url, setUrl] = useState<string | null>(null);
   return (
     <Field label={label} htmlFor={id}>
-      <input
+      <FilePicker
         id={id}
-        type="file"
         accept="image/jpeg,image/png,image/webp"
-        className="o-field__input"
         disabled={disabled}
+        fileName={file?.name ?? null}
         onChange={(e) => {
           const f = e.target.files?.[0] ?? null;
           onChange(f);

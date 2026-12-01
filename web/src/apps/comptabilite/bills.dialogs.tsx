@@ -14,6 +14,7 @@ import { i18n } from '../../i18n';
 import { Money } from '../../i18n/Money';
 import { useLabel } from '../../shell/context';
 import { Dialog } from '../../views/dialog/Dialog';
+import { FilePicker } from '../../views/form/FilePicker';
 import { useToast } from '../../views/states/states';
 import type { LabelKey } from '../registry';
 import type { Bill } from './fournisseurs';
@@ -89,7 +90,7 @@ export function AttachFileDialog({ rec, onClose }: { rec: { id: string }; onClos
             {label(k('file'))}
           </label>
           <div className="o-field__value">
-            <input id={inputId} type="file" accept="application/pdf,image/jpeg,image/png,image/webp" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
+            <FilePicker id={inputId} accept="application/pdf,image/jpeg,image/png,image/webp" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
           </div>
         </div>
         {busy && <p role="status">{label('compta:money.working')}</p>}

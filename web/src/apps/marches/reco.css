@@ -232,8 +232,22 @@
 .o-mp-profile__grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(360px, 1fr));
-  gap: 4px 24px;
+  gap: 16px 24px;
   max-inline-size: 1100px;
+}
+
+/* G2: each label above its box, as in the app's bars (beside it, the narrow label column broke "Taille
+   habituelle : minimum" over two lines and pushed the boxes out of line); the boxes are the button height */
+.o-mp-profile__grid .o-field {
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start; /* a hint under one box never pushes its neighbours' labels down */
+  row-gap: 4px;
+  margin-block-end: 0;
+}
+
+.o-mp-profile__grid .o-field__input {
+  box-sizing: border-box;
+  min-block-size: var(--o-btn-h);
 }
 
 .o-mp-profile__natures {

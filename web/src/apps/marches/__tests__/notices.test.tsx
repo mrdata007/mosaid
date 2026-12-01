@@ -305,6 +305,8 @@ describe('M-MP-06 notice sheet', () => {
     expect(input).toHaveAttribute('accept', expect.stringContaining('.docx'));
     await user.upload(input, file);
     await user.type(screen.getByLabelText('Région'), 'Rabat');
+    // G2: the award date is typed jj/mm/aaaa (our DateInput, not the browser's mm/dd/yyyy box) and sent ISO
+    await user.type(screen.getByLabelText('Date du PV si absente du fichier'), '01/03/2026{Enter}');
     await user.click(send);
     expect(await screen.findByText(/Import indisponible/)).toBeInTheDocument();
     await user.click(send);
@@ -315,6 +317,7 @@ describe('M-MP-06 notice sheet', () => {
     expect(first.url.pathname).toBe('/tenders/ingest-pv-file');
     expect(first.url.searchParams.get('noticeId')).toBe(noticeId(1));
     expect(first.url.searchParams.get('region')).toBe('Rabat');
+    expect(first.url.searchParams.get('award_date')).toBe('2026-03-01');
     expect(first.url.searchParams.get('clientEventId')).toMatch(/^[0-9a-f-]{36}$/);
     expect(requests[1]!.url.search).toBe(first.url.search);
   });
