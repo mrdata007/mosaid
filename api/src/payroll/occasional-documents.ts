@@ -33,7 +33,8 @@ const T = {
   cheque: ['Chèque', 'شيك'],
   law: [
     'Retenue à la source au titre de l’IR sur le montant brut, sans déduction (CGI, art. 58-II-C et 73-II-G-1°), versée au Trésor par le payeur. Elle ne dispense pas le bénéficiaire de la déclaration annuelle (art. 82).',
-    'اقتطاع من المنبع برسم الضريبة على الدخل من المبلغ الإجمالي دون أي خصم (المدونة العامة للضرائب، المادتان 58-II-C و73-II-G-1°)، يدفعه المؤدي إلى الخزينة. ولا يعفي المستفيد من الإقرار السنوي (المادة 82).',
+    // Article numbers only: Latin letters inside an Arabic line reorder badly ("58-II-C"); the French voucher has them.
+    'اقتطاع من المنبع برسم الضريبة على الدخل من المبلغ الإجمالي دون أي خصم (المدونة العامة للضرائب، المادتان 58 و73)، يدفعه المؤدي إلى الخزينة. ولا يعفي المستفيد من الإقرار السنوي (المادة 82).',
   ],
   payer: ['Pour l’entreprise', 'عن المقاولة'],
   received: ['Le bénéficiaire (lu et reçu)', 'المستفيد (قرأ وتسلم)'],
@@ -91,7 +92,7 @@ export function voucherPdf(p: Payment, lang: Lang, creationDate: Date): Promise<
   // A label and its value on one row (label on the reading side).
   const pair = (label: string, value: string, bold = false) => {
     doc.font('Helvetica').fontSize(10);
-    const lw = 170;
+    const lw = 215;
     const vw = W - lw - 10;
     const hv = (() => { doc.font(bold ? 'Helvetica-Bold' : 'Helvetica'); return heightOf(doc, value, { width: vw, align }); })();
     doc.font('Helvetica');

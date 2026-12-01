@@ -10,9 +10,14 @@ export const PAIE: AppDef = {
   icon: 'documents',
   hue: 'violet',
   needs: ['payroll.view'],
-  menu: [{ id: 'mois', labelKey: 'paie:menu.mois', action: 'mois' }],
+  menu: [
+    { id: 'mois', labelKey: 'paie:menu.mois', action: 'mois' },
+    // W4-4: people who are not staff, paid once (flat IR withholding)
+    { id: 'occasionnels', labelKey: 'paie:menu.occasionnels', action: 'occasionnels' },
+  ],
   loadScreens: () => import('./screens').then((x) => x.SCREENS),
   actions: {
     mois: { titleKey: 'paie:menu.mois', needs: ['payroll.view'], views: [] },
+    occasionnels: { titleKey: 'paie:menu.occasionnels', needs: ['payroll.view'], views: [] },
   },
 };
