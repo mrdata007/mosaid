@@ -309,6 +309,8 @@ export const DB_CODES = [
   // Payroll C6 (0959-0961): posting a run with nobody paid (409); a run that takes advances back before C8 (409).
   'run_empty',
   'advances_unsupported',
+  // Payroll C7 (0976): a mandatory payslip mention is missing at the first print (409, detail = the mention codes).
+  'payslip_incomplete',
 ] as const;
 
 export const API_ERROR_CODES: readonly string[] = [...new Set<string>([...API_ONLY_CODES, ...DB_CODES])];

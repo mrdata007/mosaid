@@ -6,6 +6,7 @@ import { createHmac, hkdfSync, randomUUID } from 'node:crypto';
 import {
   payrollEmployeeProfile,
   payrollPayFactsSet,
+  payrollPayslipPrint,
   payrollPayslipsList,
   payrollPayTermsSet,
   payrollRibSet,
@@ -134,6 +135,29 @@ function payslipOf(p: Json) {
       rateBp: numOrNull(l.rate_bp), gainCentimes: int(l.gain_centimes), deductionCentimes: int(l.deduction_centimes),
       employerCentimes: int(l.employer_centimes),
     })),
+  };
+}
+
+/** app.payroll_payslip_print (0976): the payslip as stored at posting + its mentions frozen at the first print. */
+function payslipDocumentOf(p: Json) {
+  const m = (p.mentions ?? {}) as Json;
+  return {
+    id: str(p.id), employeeId: str(p.employee_id), year: int(p.year), month: int(p.month), number: str(p.number),
+    status: str(p.status) as never, cancelledAt: isoOrNull(p.cancelled_at), runNumber: str(p.run_number), postedAt: iso(p.posted_at),
+    payBasis: str(p.pay_basis) as never, payMethod: strOrNull(p.pay_method) as never, dependents: int(p.dependents),
+    daysDeclared: int(p.days_declared), totals: numbers(p.totals),
+    lines: list(p.lines).map((l) => ({
+      position: int(l.position), rubric: str(l.rubric), kind: str(l.kind) as never, labelFr: str(l.label_fr), labelAr: str(l.label_ar),
+      ledgerKey: strOrNull(l.ledger_key), quantity: numOrNull(l.quantity), unit: strOrNull(l.unit),
+      baseCentimes: l.base_centimes === null || l.base_centimes === undefined ? null : int(l.base_centimes), rateBp: numOrNull(l.rate_bp),
+      gainCentimes: int(l.gain_centimes), deductionCentimes: int(l.deduction_centimes), employerCentimes: int(l.employer_centimes),
+    })),
+    mentions: {
+      employerName: str(m.employer_name), employerAddress: str(m.employer_address), employerCnss: str(m.employer_cnss),
+      employerIce: strOrNull(m.employer_ice), employerTaxId: strOrNull(m.employer_tax_id), employeeName: str(m.employee_name),
+      employeeCin: strOrNull(m.employee_cin), employeeCnss: str(m.employee_cnss), employeeJob: str(m.employee_job),
+      employeeHiredOn: day(m.employee_hired_on), paidOn: day(m.paid_on), printedAt: iso(m.printed_at),
+    },
   };
 }
 
@@ -310,5 +334,14 @@ export const PAYROLL_ENTRIES = [
     sql: 'SELECT app.payroll_payslips_list($1) AS list',
     params: (i) => [i.runId],
     map: (rs) => list(rs[0]?.list).map(payslipOf),
+  }),
+
+  // Payroll C7 (0976): the payslip to print. A write only at the first print (the mentions are frozen then); the
+  // PDF route (pdf/payslip-route.ts) renders it and never stores a file.
+  registerOp(payrollPayslipPrint, {
+    guard: view,
+    sql: 'SELECT app.payroll_payslip_print($1, $2) AS doc',
+    params: (i) => [i.payslipId, i.paidOn],
+    map: (rs) => payslipDocumentOf((rs[0]?.doc ?? {}) as Json),
   }),
 ] as const;

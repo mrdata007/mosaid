@@ -20,6 +20,8 @@ export const AUDITED_TABLES = [
   // Payroll C6 (0959): payslips and their lines, every pay figure masked.
   'payslips',
   'payslip_lines',
+  // Payroll C7 (0976): the mentions frozen at the first print (CIN, CNSS number, payment date masked).
+  'payslip_mentions',
   // Ledger (0230): the chart, journals, years, months and company switches (entries / lines are NOT_AUDITED).
   'ledger_accounts',
   'ledger_journals',

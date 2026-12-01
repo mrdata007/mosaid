@@ -153,8 +153,11 @@ const HUMAN_SITES = [
   'server.ts: inTransaction in registerMailUnsubscribeRoute',
 ];
 
-/** Payroll op namespaces, payroll tables and their functions (C2: pay terms, facts, rubrics, RIB). */
-const PAY_NAMES = /\b(?:payroll|payslips|pay_runs|salary_advances)\.|\b(?:public\.(?:pay_runs|payslips|salary_advances)|app\._?payroll_|employee_pay_|pay_rubrics|employee_rib_|payroll_settings)\w*/;
+/**
+ * Payroll op namespaces, payroll tables and their functions (C2: pay terms, facts, rubrics, RIB). C7 (0976): the
+ * payslip tables (payslip_mentions), the payslip PDF route and its renderer.
+ */
+const PAY_NAMES = /\b(?:payroll|payslips|pay_runs|salary_advances)\.|\b(?:public\.(?:pay_runs|payslips|payslip_\w+|salary_advances)|app\._?payroll_|employee_pay_|pay_rubrics|employee_rib_|payroll_settings|payslip_mentions|renderPayslip)\w*|\/v1\/payroll\//;
 
 const DYNAMIC_URLS = [
   'ai/gemini.ts: fetch(url, init)',
@@ -216,6 +219,16 @@ it('bans every payroll name in model-facing files, including the C2 tables and f
     expect(text).toMatch(PAY_NAMES);
   }
   for (const text of ['payments.list', 'app.record_customer_payment_once', 'employees.pay_basis', 'pay_basis']) expect(text).not.toMatch(PAY_NAMES);
+});
+
+it('C7: the payslip op, table, function, PDF route and renderer are payroll names; the payslip PDF files are no model file', () => {
+  for (const text of ['payroll.payslip_print', 'app.payroll_payslip_print($1, $2)', 'public.payslip_mentions', 'FROM payslip_mentions',
+    "'/v1/payroll/payslips/:id/pdf'", 'renderPayslip(doc)']) {
+    expect(text).toMatch(PAY_NAMES);
+  }
+  for (const file of ['pdf/payslip-route.ts', 'pdf/payslip.ts', 'pdf/routes.ts']) {
+    expect(inspect(file, readFileSync(new URL(file, src), 'utf8')), file).toMatchObject({ model: false, marked: false });
+  }
 });
 
 it('rejects new unmarked SDKs, adapters and HTTP routes even when a comment or unused option claims a channel', () => {

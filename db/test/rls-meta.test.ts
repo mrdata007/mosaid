@@ -158,6 +158,8 @@ describe('RLS meta', () => {
   }
   // Payroll C6 (0959): payslips and their lines, same rules.
   for (const name of ['payslips', 'payslip_lines']) OWNER_POLICY.add(name);
+  // Payroll C7 (0976): the payslip mentions frozen at the first print, same rules.
+  OWNER_POLICY.add('payslip_mentions');
   // sage-task-3
   OWNER_POLICY.add('bank_statements');
   OWNER_POLICY.add('bank_statement_lines');

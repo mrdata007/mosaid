@@ -374,7 +374,7 @@ it('copies the business graph and files, provisions an independent test seat, an
   // Payroll C2: the source has pay rows; the copy has none, payroll off, and no rate on its employees.
   // C6 (0959): the source run is computed, not posted (no payslip, no ledger_pay_run_events row in the fixture): those
   // tables are skipped like the others, so the copy has none either.
-  const notPosted = ['payslips', 'payslip_lines', 'ledger_pay_run_events'];
+  const notPosted = ['payslips', 'payslip_lines', 'ledger_pay_run_events', 'payslip_mentions'];
   for (const name of skippedTables['Payroll (personal pay data)']) {
     if (!notPosted.includes(name)) expect(before[name]!.rows, name).toBeGreaterThan(0);
     expect(copied[name]!.rows, name).toBe(0);
