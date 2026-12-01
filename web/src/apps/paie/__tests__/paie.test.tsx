@@ -7,6 +7,8 @@
 import {
   mePermissions,
   payrollEmployeeProfile,
+  payrollSettingsList,
+  payrollSettingsSet,
   payrollRubricsList,
   payrollRunCancel,
   payrollRunCheck,
@@ -46,7 +48,8 @@ const USER = '00000000-0000-4000-8000-00000000b001';
 const VIEW = ['employees.view', 'wages.view', 'payroll.view'];
 const RH = [...VIEW, 'employees.edit', 'wages.edit', 'payroll.prepare'];
 const OWNER = [...RH, 'payroll.check', 'payroll.post'];
-const PAYROLL_OPS = new Set(['payroll.runs_list', 'payroll.run_get', 'payroll.run_open', 'payroll.run_fill', 'payroll.run_compute', 'payroll.run_check', 'payroll.run_cancel', 'payroll.rubrics_list', 'payroll.employee_profile']);
+const PAYROLL_OPS = new Set(['payroll.runs_list', 'payroll.run_get', 'payroll.run_open', 'payroll.run_fill', 'payroll.run_compute', 'payroll.run_check', 'payroll.run_cancel', 'payroll.rubrics_list', 'payroll.employee_profile',
+  'payroll.settings_list', 'payroll.settings_set']);
 
 const line = (rubric: string, kind: string, position: number, o: Partial<Person['lines'][number]> = {}): Person['lines'][number] => ({
   rubric, kind, quantity: null, unit: null, baseCentimes: null, rateBp: null, gainCentimes: 0, deductionCentimes: 0, employerCentimes: 0, position, ...o,
@@ -120,6 +123,23 @@ const RUBRICS: OpOutput<typeof payrollRubricsList> = [
   id: `00000000-0000-4000-8000-0000000d00${String(i).padStart(2, '0')}`, code: code as string, labelFr: labelFr as string, labelAr: labelAr as string,
   kind: kind as 'gain', inCnssBase: true, inIrBase: true, inSeniorityBase: false, ledgerKey: null, system: system as boolean, active: true,
 }));
+// 0974: the seeded behaviours (an exempt allowance, inactive until its legal ceilings are loaded; the health insurance
+// share; the expense refund).
+RUBRICS.push(
+  { id: '00000000-0000-4000-8000-0000000d0101', code: 'indemnite_transport', labelFr: 'Indemnité de transport', labelAr: 'تعويض عن التنقل', kind: 'gain', inCnssBase: false,
+    inIrBase: false, inSeniorityBase: false, ledgerKey: 'payroll_allowances', system: true, active: false, behaviour: 'exempt_allowance', exemptCode: 'transport' },
+  { id: '00000000-0000-4000-8000-0000000d0102', code: 'assurance_sante', labelFr: 'Assurance maladie, part salariale', labelAr: 'التأمين الصحي، حصة الأجير', kind: 'deduction',
+    inCnssBase: false, inIrBase: false, inSeniorityBase: false, ledgerKey: 'payroll_insurance', system: true, active: true, behaviour: 'health_insurance', exemptCode: null },
+  { id: '00000000-0000-4000-8000-0000000d0103', code: 'remboursement_frais', labelFr: 'Remboursement de frais justifiés', labelAr: 'استرجاع مصاريف مثبتة', kind: 'refund',
+    inCnssBase: false, inIrBase: false, inSeniorityBase: false, ledgerKey: 'payroll_allowances', system: true, active: true, behaviour: null, exemptCode: null },
+);
+
+type SettingsRow = OpOutput<typeof payrollSettingsList>[number];
+const SETTINGS: SettingsRow[] = [{
+  id: '00000000-0000-4000-8000-00000000e501', validFrom: '2026-01-01', monthlyHours: '191.00', hoursPerDay: null, absenceDivisorDays: 26, irRounding: 'centime',
+  amoSolidarityOnly: false, cimrEmployeeBp: 600, cimrEmployerBp: 780, workAccidentBp: null, salaryBankAccountId: null, cnssHoursRounding: null,
+  updatedAt: '2026-01-02T09:00:00.000Z', cimrProduct: 'al_kamil',
+}];
 
 const profile = (employeeId: string): OpOutput<typeof payrollEmployeeProfile> => ({
   terms: employeeId === E(3) ? [] : [{ id: '00000000-0000-4000-8000-00000000f001', validFrom: '2026-01-01', payBasis: employeeId === E(2) ? 'jour' : 'mois', amountCentimes: employeeId === E(2) ? 15_000 : 650_000,
@@ -185,6 +205,8 @@ function renderAt(path: string, o: { permissions?: string[]; first?: FixtureEntr
     strict(fixture(payrollRunCompute, { included: 2, excluded: 1, blocking: 1 })),
     strict(fixture(payrollRunCheck, { id: RUN })),
     ...[fixture(payrollRunCancel, { id: RUN })].map(strict),
+    strict(fixture(payrollSettingsList, SETTINGS)),
+    strict(fixture(payrollSettingsSet, { id: '00000000-0000-4000-8000-00000000e502' })),
     ...companyServer({ isOwner: true }),
   ], { 'GET /v1/web/session': { status: 200, body: { state: 'signed_in', displayName: 'Samir Démo' } } });
   const router = createMemoryRouter(appRoutes(), { initialEntries: [path] });
@@ -408,5 +430,68 @@ describe('Paie screens', { timeout: 60_000 }, () => {
     expect(await screen.findByText('الأجر الأساسي', {}, T)).toBeInTheDocument();
     expect(screen.getAllByText('الصافي الواجب أداؤه').length).toBeGreaterThan(0);
     expect(document.body.textContent).not.toMatch(/\b(warn|errors|fill|totals|person|changes)\.[a-z]/);
+  });
+});
+
+// Lead MUST-FIX on #236 and decisions D2 / D3 / D4 (0974) on the screens.
+describe('Paie 0974: no typed field lost, the insurance share, the CIMR contract', { timeout: 60_000 }, () => {
+  it('re-saving a person keeps the insurance share and the fields the dialog does not show', async () => {
+    const typed = { deductions: [{ rubric: 'assurance_sante', amountCentimes: 20_000 }], workedHolidayDays: 1,
+      refunds: [{ rubric: 'remboursement_frais', amountCentimes: 35_000 }] };
+    const { user, calls } = renderAt(at('saisie'), { get: () => run({ people: [{ ...amina(), typed }, brahim(), chaimae()] }) });
+    const people = await screen.findByRole('list', { name: 'Personnes payées ce mois' }, T);
+    await user.click(within(people).getByRole('button', { name: 'Saisir le mois de Amina Démo' }));
+    const dialog = await screen.findByRole('dialog', {}, T);
+    const insurance = await within(dialog).findByRole('group', { name: 'Assurance maladie (part salariale)' }, T);
+    expect(within(insurance).getByText('Retenue sur le net et déduite du revenu imposable.')).toBeInTheDocument();
+    expect(within(dialog).getByText('Frais remboursés sur justificatifs : versés avec la paie, hors IR et CNSS.')).toBeInTheDocument();
+    await user.click(within(dialog).getByRole('button', { name: 'Enregistrer' }));
+    await waitFor(() => expect(calls('payroll.run_fill')).toHaveLength(1));
+    expect(calls('payroll.run_fill')[0]!.input).toMatchObject({ employeeId: E(1), typed });
+  });
+
+  it('types an insurance share for a person: sent as deductions', async () => {
+    const { user, calls } = renderAt(at('saisie'));
+    const people = await screen.findByRole('list', { name: 'Personnes payées ce mois' }, T);
+    await user.click(within(people).getByRole('button', { name: 'Saisir le mois de Amina Démo' }));
+    const dialog = await screen.findByRole('dialog', {}, T);
+    const insurance = await within(dialog).findByRole('group', { name: 'Assurance maladie (part salariale)' }, T);
+    await user.click(within(insurance).getByRole('button', { name: "Ajouter une part d'assurance" }));
+    await user.selectOptions(within(insurance).getByLabelText('Rubrique'), 'assurance_sante');
+    await user.type(within(insurance).getByLabelText('Montant en DH'), '200');
+    await user.click(within(dialog).getByRole('button', { name: 'Enregistrer' }));
+    await waitFor(() => expect(calls('payroll.run_fill')).toHaveLength(1));
+    expect(calls('payroll.run_fill')[0]!.input).toMatchObject({ typed: { deductions: [{ rubric: 'assurance_sante', amountCentimes: 20_000 }] } });
+  });
+
+  it('Paramètres paie: the contract in force, Al Mounassib from a month on, the rubrics read-only', async () => {
+    const { user, calls } = renderAt('/a/paie/reglages');
+    expect(await screen.findByText(/Al Kamil, part salariale 6 %, part patronale 7,8 %/, {}, T)).toBeInTheDocument();
+    const rubrics = screen.getByRole('list', { name: 'Rubriques de paie' });
+    expect(within(rubrics).getByText(/Indemnité exonérée jusqu'au plafond légal \(transport\)/)).toBeInTheDocument();
+    expect(within(rubrics).getByText(/Assurance maladie, déduite du revenu imposable/)).toBeInTheDocument();
+    expect(within(rubrics).getAllByText(/Inactive/)).toHaveLength(1);
+    fireEvent.change(screen.getByLabelText('À partir du mois'), { target: { value: '2026-09' } });
+    await user.clear(screen.getByLabelText('Part patronale (%)'));
+    await user.click(screen.getByRole('button', { name: 'Enregistrer le contrat' }));
+    expect(screen.getByRole('alert')).toHaveTextContent('Indiquez les deux taux, ou aucun.');
+    await user.type(screen.getByLabelText('Part patronale (%)'), '7,8');
+    await user.click(screen.getByRole('radio', { name: /Al Mounassib/ }));
+    await user.click(screen.getByRole('button', { name: 'Enregistrer le contrat' }));
+    await waitFor(() => expect(calls('payroll.settings_set')).toHaveLength(1));
+    expect(calls('payroll.settings_set')[0]!.input).toMatchObject({ validFrom: '2026-09-01', cimrEmployeeBp: 600, cimrEmployerBp: 780,
+      cimrProduct: 'al_mounassib', monthlyHours: '191.00', absenceDivisorDays: 26, irRounding: 'centime', amoSolidarityOnly: false });
+  });
+
+  it('Paramètres paie read-only without payroll.prepare; in Arabic, right to left', async () => {
+    await setLanguage('ar');
+    const { calls } = renderAt('/a/paie/reglages', { permissions: VIEW });
+    expect(await screen.findByRole('heading', { name: 'عقد الصندوق المهني المغربي للتقاعد' }, T)).toBeInTheDocument();
+    expect(document.documentElement.dir).toBe('rtl');
+    expect(screen.getByText(/الكامل/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'حفظ العقد' })).toBeNull();
+    expect(screen.getByText(/تعويض معفى إلى غاية السقف القانوني \(transport\)/)).toBeInTheDocument();
+    expect(document.body.textContent).not.toMatch(/\breglages\.[a-z]/);
+    expect(calls('payroll.settings_set')).toHaveLength(0);
   });
 });

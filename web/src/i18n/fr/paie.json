@@ -1,7 +1,8 @@
 {
   "app": "Paie",
   "menu": {
-    "mois": "Paies du mois"
+    "mois": "Paies du mois",
+    "reglages": "Paramètres paie"
   },
   "status": {
     "brouillon": "Brouillon",
@@ -164,7 +165,12 @@
       "lineRubric": "Choisissez la rubrique de chaque ligne.",
       "lineAmount": "Montant : entre 0,01 et 1 000 000 DH, par exemple 250,00.",
       "advanceRef": "Donnez une référence à chaque avance reprise."
-    }
+    },
+    "insurance": "Assurance maladie (part salariale)",
+    "insuranceLine": "une part d'assurance",
+    "insuranceHelp": "Retenue sur le net et déduite du revenu imposable.",
+    "refundHelp": "Frais remboursés sur justificatifs : versés avec la paie, hors IR et CNSS.",
+    "exemptTag": "{{name}} (exonérée jusqu'au plafond légal)"
   },
   "excluded": {
     "title_one": "Hors paie ({{count}})",
@@ -330,5 +336,46 @@
     "pin_required": "Votre code PIN est demandé.",
     "network": "Pas de connexion au serveur. Réessayez.",
     "other": "Mosaid n'a pas pu faire cela. Réessayez ; si cela continue, contactez le support."
+  },
+  "reglages": {
+    "intro": "Le contrat CIMR de l'entreprise et les rubriques de paie.",
+    "cimr": "Contrat CIMR",
+    "current": "En vigueur depuis {{month}} : {{product}}, part salariale {{employee}} %, part patronale {{employer}} %.",
+    "none": "Pas de contrat CIMR : aucune cotisation CIMR n'est calculée.",
+    "from": "À partir du mois",
+    "employee": "Part salariale (%)",
+    "employer": "Part patronale (%)",
+    "ratesHelp": "Les taux du contrat d'adhésion, par exemple 6 et 7,8. Laissez les deux vides s'il n'y a pas de contrat.",
+    "productTitle": "Produit CIMR",
+    "product": {
+      "al_kamil": "Al Kamil",
+      "al_mounassib": "Al Mounassib"
+    },
+    "productHelp": {
+      "al_kamil": " : cotisation sur tout le salaire imposable.",
+      "al_mounassib": " : cotisation sur la part du salaire au-dessus du plafond CNSS."
+    },
+    "problem": {
+      "month": "Choisissez le mois à partir duquel le contrat compte.",
+      "employee": "Part salariale : un taux de 0 à 100, par exemple 6 ou 7,8.",
+      "employer": "Part patronale : un taux de 0 à 100, par exemple 6 ou 7,8.",
+      "pair": "Indiquez les deux taux, ou aucun."
+    },
+    "save": "Enregistrer le contrat",
+    "saved": "Contrat CIMR enregistré. Recalculez les paies ouvertes.",
+    "rubrics": "Rubriques de paie",
+    "rubricsHelp": "Lecture seule : ce que fait chaque rubrique.",
+    "kind": {
+      "gain": "Gain",
+      "deduction": "Retenue",
+      "employer": "Charge patronale",
+      "refund": "Remboursement",
+      "info": "Information"
+    },
+    "behaviour": {
+      "exempt_allowance": "Indemnité exonérée jusqu'au plafond légal ({{code}})",
+      "health_insurance": "Assurance maladie, déduite du revenu imposable"
+    },
+    "inactive": "Inactive"
   }
 }

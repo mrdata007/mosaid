@@ -10,9 +10,14 @@ export const PAIE: AppDef = {
   icon: 'documents',
   hue: 'violet',
   needs: ['payroll.view'],
-  menu: [{ id: 'mois', labelKey: 'paie:menu.mois', action: 'mois' }],
+  menu: [
+    { id: 'mois', labelKey: 'paie:menu.mois', action: 'mois' },
+    { id: 'reglages', labelKey: 'paie:menu.reglages', action: 'reglages' },
+  ],
   loadScreens: () => import('./screens').then((x) => x.SCREENS),
   actions: {
     mois: { titleKey: 'paie:menu.mois', needs: ['payroll.view'], views: [] },
+    // 0974: the CIMR contract (product and rates) and the rubrics read-only; the save needs payroll.prepare.
+    reglages: { titleKey: 'paie:menu.reglages', needs: ['payroll.view'], views: [] },
   },
 };
