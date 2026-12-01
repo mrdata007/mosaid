@@ -66,7 +66,13 @@
   cursor: pointer;
 }
 
-.o-navbar__item:hover,
+@media (hover: hover) and (pointer: fine) {
+  .o-navbar__item:hover {
+    background: var(--o-color-navbar-hover);
+  }
+}
+
+.o-navbar__item:active,
 .o-navbar__item[aria-expanded="true"] {
   background: var(--o-color-navbar-hover);
 }
@@ -219,7 +225,13 @@
   padding-inline-start: var(--o-menu-item-indent);
 }
 
-.o-menu__item:hover,
+@media (hover: hover) and (pointer: fine) {
+  .o-menu__item:hover {
+    background: var(--o-color-hover);
+  }
+}
+
+.o-menu__item:active,
 .o-menu__item:focus-visible {
   background: var(--o-color-hover);
 }
@@ -335,8 +347,17 @@
   cursor: default;
 }
 
-.o-app:not([data-stub]):hover .o-app__icon {
-  box-shadow: var(--o-shadow-app-icon), var(--o-shadow-dropdown);
+@media (hover: hover) and (pointer: fine) {
+  .o-app:not([data-stub]):hover .o-app__icon {
+    box-shadow: var(--o-shadow-app-icon), var(--o-shadow-dropdown);
+  }
+}
+
+/* pressed on a touch screen: the app icon gives a little (no transition: the app keeps motion for the desktop) */
+@media (pointer: coarse) and (prefers-reduced-motion: no-preference) {
+  .o-app:not([data-stub]):active .o-app__icon {
+    scale: 0.96;
+  }
 }
 
 @media (width < 48em) {

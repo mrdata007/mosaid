@@ -48,9 +48,20 @@
   text-decoration: none;
 }
 
-a.o-accueil__tile:hover {
-  border-color: var(--o-color-border-strong);
-  box-shadow: var(--o-shadow-dropdown);
+/* a mouse only: a tapped tile would keep its hover shadow (the press below is for every pointer) */
+@media (hover: hover) and (pointer: fine) {
+  a.o-accueil__tile:hover {
+    border-color: var(--o-color-border-strong);
+    box-shadow: var(--o-shadow-dropdown);
+  }
+}
+
+/* pressed on a touch screen: the tile gives a little under the finger (a desktop mouse has customer-motion.css's
+   1 px press). No transition: the app keeps motion for the desktop; none with reduced motion. */
+@media (pointer: coarse) and (prefers-reduced-motion: no-preference) {
+  a.o-accueil__tile:active {
+    scale: 0.98;
+  }
 }
 
 a.o-accueil__tile:focus-visible {
@@ -329,7 +340,14 @@ a.o-accueil__tile:focus-visible {
   display: none;
 }
 
-.o-accueil__info > summary:hover,
+@media (hover: hover) and (pointer: fine) {
+  .o-accueil__info > summary:hover {
+    background: var(--design-inset, var(--o-color-hover));
+    color: var(--design-ink, var(--o-color-text));
+  }
+}
+
+.o-accueil__info > summary:active,
 .o-accueil__info[open] > summary {
   background: var(--design-inset, var(--o-color-hover));
   color: var(--design-ink, var(--o-color-text));

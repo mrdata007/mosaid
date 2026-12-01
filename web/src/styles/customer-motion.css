@@ -15,7 +15,7 @@
 
   /* Each route/view mounts its own content. An edit or query refresh leaves that surface in place. */
   [data-customer] .mo-route-content[data-enter] > :not([aria-busy='true'], .o-dialog-backdrop),
-  [data-customer] :is(.mo-auth__card, .o-plan-lock__card),
+  [data-customer] :is(.mo-auth__card, .mo-auth__pane, .o-plan-lock__card),
   [data-customer] #root > .o-offers {
     animation: mo-screen-enter var(--mo-slow) var(--mo-ease);
   }
