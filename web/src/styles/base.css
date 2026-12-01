@@ -42,6 +42,16 @@ textarea {
   color: inherit;
 }
 
+/* iPhone / iPad (WebKit on iOS, the only engine with -webkit-touch-callout): Safari zooms into a field whose text is
+   under 16 px and stays zoomed; office text is 14 px (--o-font-size). A 16 px floor for typed fields there only, so
+   Chrome, Android and the desktop keep their sizes. 1em is the size the field inherits (a 33 px title input stays
+   33 px); the three fields with their own size above 16 px are left out (audit 2026-12-01). */
+@supports (-webkit-touch-callout: none) {
+  :root :is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"], [type="color"]), select, textarea):not(.mo-auth__pin, .o-cw-stepper__input, .o-ps-search .o-field__input) {
+    font-size: max(16px, 1em);
+  }
+}
+
 /* Links as the reference: the link colour, never the browser's underline (each screen styles its own hover). */
 a {
   color: var(--o-color-link);
