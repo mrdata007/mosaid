@@ -220,7 +220,7 @@ it('bans every payroll name in model-facing files, including the C2 tables and f
     expect(text).toMatch(PAY_NAMES);
   }
   // W4-4: occasional outside workers (ops, functions, tables, the ledger-side events).
-  for (const text of ['payroll.occasional_get', 'app.payroll_occasional_confirm_once($1, $2)', 'app._payroll_occasional_rate',
+  for (const text of ['payroll.occasional_get', 'app.payroll_occasional_confirm_once($1, $2)', 'public.occasional_payee_name_tokens',
     'public.occasional_payees', 'FROM occasional_payments', 'public.ledger_occasional_payment_events']) {
     expect(text).toMatch(PAY_NAMES);
   }

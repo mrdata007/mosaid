@@ -32,7 +32,7 @@
 -- ARITHMETIC (golden, the same as contract occasionalWithholding): withholding = round(gross * rate_bp / 10000) with
 -- numeric round() = half away from zero, to the centime; net = gross - withholding. Integer centimes.
 --
--- New functions only (nothing restated here): app._payroll_occasional_rate, app._payroll_occasional_amounts,
+-- New functions only (nothing restated here): app._occasional_rate, app._occasional_amounts,
 -- app.payroll_occasional_rate, app.payroll_occasional_payees_list, app.payroll_occasional_payee_save_once,
 -- app.payroll_occasional_payee_rib_set_once, app.payroll_occasional_create_once, app.payroll_occasional_discard_once,
 -- app.payroll_occasional_list, app.payroll_occasional_get, app.payroll_occasional_year.
@@ -163,7 +163,7 @@ INSERT INTO public.audit_read_rules (table_name, permission_code) VALUES
 -- ---------------------------------------------------------------------------------------------
 -- The legal row for a payment date: parameter_missing when none; with p_signed, rate_unverified when not signed.
 -- A rate outside 0..10000 basis points (or not a whole number) is parameter_invalid: never guessed.
-CREATE FUNCTION app._payroll_occasional_rate(p_on date, p_signed boolean) RETURNS public.legal_parameters
+CREATE FUNCTION app._occasional_rate(p_on date, p_signed boolean) RETURNS public.legal_parameters
   LANGUAGE plpgsql STABLE
   SET search_path = app, public, pg_temp
   AS $$
@@ -190,7 +190,7 @@ BEGIN
 END $$;
 
 -- (withholding, net) of a gross at a rate: round() of numeric is half away from zero.
-CREATE FUNCTION app._payroll_occasional_amounts(p_gross bigint, p_rate_bp integer, OUT withholding bigint, OUT net bigint)
+CREATE FUNCTION app._occasional_amounts(p_gross bigint, p_rate_bp integer, OUT withholding bigint, OUT net bigint)
   LANGUAGE plpgsql IMMUTABLE
   SET search_path = app, public, pg_temp
   AS $$
@@ -202,9 +202,9 @@ BEGIN
   net := p_gross - withholding;
 END $$;
 
-ALTER FUNCTION app._payroll_occasional_rate(date, boolean) OWNER TO app_owner;
-ALTER FUNCTION app._payroll_occasional_amounts(bigint, integer) OWNER TO app_owner;
-REVOKE ALL ON FUNCTION app._payroll_occasional_rate(date, boolean), app._payroll_occasional_amounts(bigint, integer)
+ALTER FUNCTION app._occasional_rate(date, boolean) OWNER TO app_owner;
+ALTER FUNCTION app._occasional_amounts(bigint, integer) OWNER TO app_owner;
+REVOKE ALL ON FUNCTION app._occasional_rate(date, boolean), app._occasional_amounts(bigint, integer)
   FROM PUBLIC, app_user;
 
 -- The screen's preview of the rate for a date (payroll.view): the row, its source, signed or not.
@@ -216,7 +216,7 @@ DECLARE
   v public.legal_parameters;
 BEGIN
   PERFORM app._payroll_guard('payroll.view');
-  v := app._payroll_occasional_rate(p_on, false);
+  v := app._occasional_rate(p_on, false);
   RETURN jsonb_build_object('code', v.code, 'rate_bp', (v.value ->> 'rate_bp')::integer, 'valid_from', v.valid_from,
                             'valid_to', v.valid_to, 'source_url', v.source_url, 'source_date', v.source_date,
                             'verified', v.verified_at IS NOT NULL);
@@ -368,9 +368,9 @@ BEGIN
   IF NOT EXISTS (SELECT 1 FROM public.occasional_payees x WHERE x.company_id = c AND x.id = p_payee) THEN
     RAISE EXCEPTION 'not_found';
   END IF;
-  v_rate := app._payroll_occasional_rate(p_paid_on, false);
+  v_rate := app._occasional_rate(p_paid_on, false);
   v_bp := (v_rate.value ->> 'rate_bp')::integer;
-  SELECT x.withholding, x.net INTO a FROM app._payroll_occasional_amounts(p_gross, v_bp) x;
+  SELECT x.withholding, x.net INTO a FROM app._occasional_amounts(p_gross, v_bp) x;
   INSERT INTO public.occasional_payments (company_id, payee_id, paid_on, description, method, gross_centimes, rate_bp,
                                           withholding_centimes, net_centimes, rate_valid_from, created_by)
   VALUES (c, p_payee, p_paid_on, v_desc, p_method, p_gross, v_bp, a.withholding, a.net, v_rate.valid_from, app.current_user_id())
@@ -415,7 +415,7 @@ END $$;
 -- ---------------------------------------------------------------------------------------------
 -- 7. Reads: the year's payments, one payment (voucher), the yearly list per payee
 -- ---------------------------------------------------------------------------------------------
-CREATE FUNCTION app._payroll_occasional_row(p public.occasional_payments, p_name text) RETURNS jsonb
+CREATE FUNCTION app._occasional_row(p public.occasional_payments, p_name text) RETURNS jsonb
   LANGUAGE sql IMMUTABLE
   SET search_path = app, public, pg_temp
   AS $$
@@ -424,8 +424,8 @@ CREATE FUNCTION app._payroll_occasional_row(p public.occasional_payments, p_name
                             'rate_bp', p.rate_bp, 'withholding_centimes', p.withholding_centimes, 'net_centimes', p.net_centimes,
                             'status', p.status, 'number', p.number, 'confirmed_at', p.confirmed_at, 'cancelled_at', p.cancelled_at)
 $$;
-ALTER FUNCTION app._payroll_occasional_row(public.occasional_payments, text) OWNER TO app_owner;
-REVOKE ALL ON FUNCTION app._payroll_occasional_row(public.occasional_payments, text) FROM PUBLIC, app_user;
+ALTER FUNCTION app._occasional_row(public.occasional_payments, text) OWNER TO app_owner;
+REVOKE ALL ON FUNCTION app._occasional_row(public.occasional_payments, text) FROM PUBLIC, app_user;
 
 CREATE FUNCTION app.payroll_occasional_list(p_year integer) RETURNS jsonb
   LANGUAGE plpgsql STABLE SECURITY DEFINER
@@ -437,7 +437,7 @@ BEGIN
     RAISE EXCEPTION 'invalid_input';
   END IF;
   RETURN coalesce((
-    SELECT jsonb_agg(app._payroll_occasional_row(p, e.full_name) ORDER BY p.paid_on DESC, p.created_at DESC, p.id)
+    SELECT jsonb_agg(app._occasional_row(p, e.full_name) ORDER BY p.paid_on DESC, p.created_at DESC, p.id)
       FROM public.occasional_payments p
       JOIN public.occasional_payees e ON e.company_id = p.company_id AND e.id = p.payee_id
      WHERE p.company_id = app.current_company_id()
@@ -445,7 +445,7 @@ BEGIN
 END $$;
 
 -- The payer's masthead printed on the voucher and the yearly list (the company's legal details, 0024).
-CREATE FUNCTION app._payroll_occasional_company() RETURNS jsonb
+CREATE FUNCTION app._occasional_company() RETURNS jsonb
   LANGUAGE sql STABLE
   SET search_path = app, public, pg_temp
   AS $$
@@ -454,8 +454,8 @@ CREATE FUNCTION app._payroll_occasional_company() RETURNS jsonb
     FROM public.companies co LEFT JOIN public.company_legal_details d ON d.company_id = co.id
    WHERE co.id = app.current_company_id()
 $$;
-ALTER FUNCTION app._payroll_occasional_company() OWNER TO app_owner;
-REVOKE ALL ON FUNCTION app._payroll_occasional_company() FROM PUBLIC, app_user;
+ALTER FUNCTION app._occasional_company() OWNER TO app_owner;
+REVOKE ALL ON FUNCTION app._occasional_company() FROM PUBLIC, app_user;
 
 CREATE FUNCTION app.payroll_occasional_get(p_payment uuid) RETURNS jsonb
   LANGUAGE plpgsql STABLE SECURITY DEFINER
@@ -474,9 +474,9 @@ BEGIN
   END IF;
   SELECT * INTO STRICT e FROM public.occasional_payees x WHERE x.company_id = c AND x.id = p.payee_id;
   SELECT * INTO STRICT r FROM public.legal_parameters x WHERE x.code = 'payroll.occasional_withholding' AND x.valid_from = p.rate_valid_from;
-  RETURN app._payroll_occasional_row(p, e.full_name) || jsonb_build_object(
+  RETURN app._occasional_row(p, e.full_name) || jsonb_build_object(
     'payee', jsonb_build_object('full_name', e.full_name, 'cin', e.cin, 'address', e.address, 'rib_last4', e.rib_last4),
-    'company', app._payroll_occasional_company(),
+    'company', app._occasional_company(),
     'rate', jsonb_build_object('code', r.code, 'valid_from', r.valid_from, 'source_url', r.source_url, 'source_date', r.source_date),
     'net_words_fr', app.amount_in_words(p.net_centimes),
     'created_at', p.created_at,
@@ -494,7 +494,7 @@ BEGIN
   IF p_year IS NULL OR p_year < 2000 OR p_year > 2100 THEN
     RAISE EXCEPTION 'invalid_input';
   END IF;
-  RETURN jsonb_build_object('company', app._payroll_occasional_company(), 'rows', coalesce((
+  RETURN jsonb_build_object('company', app._occasional_company(), 'rows', coalesce((
     SELECT jsonb_agg(jsonb_build_object('payee_id', s.payee_id, 'full_name', e.full_name, 'cin', e.cin, 'address', e.address,
                                         'payments', s.n, 'gross_centimes', s.gross, 'withholding_centimes', s.withholding,
                                         'net_centimes', s.net)

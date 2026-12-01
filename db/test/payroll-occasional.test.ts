@@ -99,12 +99,12 @@ describe('data and the legal row', () => {
 
   it('golden arithmetic: gross × rate, half away from zero to the centime; net = gross − withholding', async () => {
     for (const [gross, bp, withholding, net] of GOLDEN) {
-      expect([gross, bp, await admin('SELECT withholding::int AS w, net::int AS n FROM app._payroll_occasional_amounts($1, $2)', [gross, bp])])
+      expect([gross, bp, await admin('SELECT withholding::int AS w, net::int AS n FROM app._occasional_amounts($1, $2)', [gross, bp])])
         .toEqual([gross, bp, [{ w: withholding, n: net }]]);
     }
-    await expect(admin('SELECT * FROM app._payroll_occasional_amounts(0, 3000)')).rejects.toThrow('invalid_input');
+    await expect(admin('SELECT * FROM app._occasional_amounts(0, 3000)')).rejects.toThrow('invalid_input');
     // app_user cannot call the helpers directly.
-    await expect(q(as(a, 'owner'), 'SELECT * FROM app._payroll_occasional_amounts(100, 3000)')).rejects.toMatchObject({ code: '42501' });
+    await expect(q(as(a, 'owner'), 'SELECT * FROM app._occasional_amounts(100, 3000)')).rejects.toMatchObject({ code: '42501' });
   });
 
   it('a draft stores the amounts of the row (the CHECK holds them); CIN unique; no future date; no cash', async () => {

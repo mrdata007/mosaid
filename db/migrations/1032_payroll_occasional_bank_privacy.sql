@@ -3,14 +3,15 @@
 --
 -- The payee table is behind the payroll wall (forced RLS, payroll.view), so the bank import (bank.manage) cannot read
 -- it. Its name TOKENS are kept apart for this flag only: occasional_payee_name_tokens, written by a trigger on
--- occasional_payees, read only by the definer import function (RLS on, a payroll.view policy, NO grant to app_user).
+-- occasional_payees, read only by the definer import function (RLS on, the payroll policy shape: payroll.view, the
+-- company switch and the AI-channel term; NO grant to app_user). The import starts with app._payroll_wall().
 -- Tokens are lower-case, unaccented, 3 characters or more (a bank label has no accents). A line is flagged only when it
 -- is an OUTFLOW and ONE payee has at least two of its tokens in it (its only token for a one-word name), matched per
 -- payee: a receipt or a supplier line sharing one first name stays unflagged (the flag is one-way, and a personal line
 -- gets no match proposals (0269) and no bounce detection (0270)).
 --
--- Restated: app.bank_statement_grid_once from 0268_bank_statements.sql:104 (its only definition). One change: + the
--- payee tokens in the personal flag. OWNER / REVOKE / GRANT restated.
+-- Restated: app.bank_statement_grid_once from 0268_bank_statements.sql:104 (its only definition). Two changes: the payroll
+-- wall first (it now reads payroll data), + the payee tokens in the personal flag. OWNER / REVOKE / GRANT restated.
 
 CREATE TABLE public.occasional_payee_name_tokens (
   company_id uuid NOT NULL REFERENCES public.companies (id),
@@ -23,7 +24,8 @@ CREATE INDEX occasional_payee_name_tokens_company ON public.occasional_payee_nam
 ALTER TABLE public.occasional_payee_name_tokens OWNER TO app_owner;
 ALTER TABLE public.occasional_payee_name_tokens ENABLE ROW LEVEL SECURITY;
 CREATE POLICY occasional_payee_name_tokens_select ON public.occasional_payee_name_tokens FOR SELECT TO app_user
-  USING (company_id = (SELECT app.current_company_id()) AND (SELECT app.has_permission('payroll.view')));
+  USING (company_id = (SELECT app.current_company_id()) AND (SELECT app.has_permission('payroll.view'))
+         AND (SELECT app.payroll_enabled()) AND NOT (SELECT app._payroll_ai_channel()));
 REVOKE ALL ON public.occasional_payee_name_tokens FROM PUBLIC, app_user;
 
 -- The payee's name -> its tokens (replaced on each name change; a payee is never deleted).
@@ -67,6 +69,9 @@ DECLARE
   employee_tokens text[];
   label_tokens text[];
 BEGIN
+  -- W4-4 (1032): this import now reads the payees' name tokens (payroll data): never on an AI channel or a connector
+  -- (app._payroll_wall, 0950), like app.bank_lines. A bank import is never an AI action (no model tool runs it).
+  PERFORM app._payroll_wall();
   PERFORM app.require_permission('bank.import');
   v := app._event_begin(p_event,'bank_statement_grid',h);
   IF v IS NOT NULL THEN RETURN v; END IF;

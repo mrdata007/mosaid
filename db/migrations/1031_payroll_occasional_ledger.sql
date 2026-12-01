@@ -366,9 +366,9 @@ BEGIN
   END IF;
 
   -- The signed legal row of the payment date, and the amounts from it.
-  v_rate := app._payroll_occasional_rate(p.paid_on, true);
+  v_rate := app._occasional_rate(p.paid_on, true);
   v_bp := (v_rate.value ->> 'rate_bp')::integer;
-  SELECT x.withholding, x.net INTO a FROM app._payroll_occasional_amounts(p.gross_centimes, v_bp) x;
+  SELECT x.withholding, x.net INTO a FROM app._occasional_amounts(p.gross_centimes, v_bp) x;
 
   -- The three accounts exist now (rule_missing), live or not: a ledger resumed later never meets a missing rule.
   PERFORM app._ledger_rule(c, 'occasional_pay');

@@ -14,7 +14,7 @@ import { ribDigits } from './payroll.js';
 export const OCCASIONAL_WITHHOLDING_CODE = 'payroll.occasional_withholding';
 
 /**
- * The golden arithmetic (the database computes the same in app._payroll_occasional_amounts):
+ * The golden arithmetic (the database computes the same in app._occasional_amounts):
  * withholding = gross × rate_bp / 10 000, rounded half away from zero to the centime; net = gross − withholding.
  * Integer centimes only (BigInt: no float rounding). Throws on a non-positive gross or a rate outside 0..10 000.
  */
