@@ -495,6 +495,15 @@
   text-overflow: clip;
 }
 
+/* a date with its time: the time may go under the date, each part whole */
+.o-list .o-list__cell[data-whole] .o-cell__date {
+  white-space: normal;
+}
+
+.o-cell__part {
+  white-space: nowrap;
+}
+
 /* G1: names, words and status labels wrap, two lines at most (the whole text is the cell's title) */
 .o-list .o-list__cell[data-wrap] {
   white-space: normal;

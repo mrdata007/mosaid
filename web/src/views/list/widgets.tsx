@@ -101,8 +101,21 @@ export function Cell<Row>({ col, row }: { col: ColumnDef<Row>; row: Row }) {
     case 'star':
       // the reference's favourite star (no favourites in the database: drawn inert, replica build only)
       return <StarIcon className="o-cell__star" />;
-    case 'date':
-      return typeof v === 'string' ? <span className="o-cell__date" dir="ltr">{formatDateValue(v)}</span> : null;
+    case 'date': {
+      if (typeof v !== 'string') return null;
+      // G1: a date with its time may put the time under the date on a narrow screen, each part whole
+      const parts = formatDateValue(v).split(' ');
+      return (
+        <span className="o-cell__date" dir="ltr">
+          {parts.map((part, i) => (
+            <Fragment key={i}>
+              {i > 0 && ' '}
+              <span className="o-cell__part">{part}</span>
+            </Fragment>
+          ))}
+        </span>
+      );
+    }
     case 'badge': {
       const b = col.badge?.(row);
       return b ? (
@@ -126,6 +139,7 @@ export function Cell<Row>({ col, row }: { col: ColumnDef<Row>; row: Row }) {
     case 'handle':
       return <span className="o-cell__handle" aria-hidden="true" />;
     case 'text':
-      return v === null ? null : col.id === 'phone' ? <bdi dir="ltr">{String(v)}</bdi> : <span>{String(v)}</span>;
+      // G1: isolated, so a code that wraps (BCF-2026-0044) keeps its order on an Arabic screen
+      return v === null ? null : col.id === 'phone' ? <bdi dir="ltr">{String(v)}</bdi> : <span><bdi>{String(v)}</bdi></span>;
   }
 }

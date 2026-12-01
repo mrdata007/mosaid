@@ -57,6 +57,8 @@ const groupId = (key: string | null) => key ?? '\u0000none';
 /** --o-list-font and twice --o-list-cell-pad-inline (odoo-metrics.css), for the estimate before the browser measures. */
 const FONT_PX = 14;
 const PAD_PX = 10;
+/** Browser corrections per page and room (ListTable's second layout effect). */
+const MAX_STEPS = 12;
 
 /** Texts measured on a canvas in the list's font (px); undefined where there is no canvas (tests). */
 function canvasMeasure(family: string, strong: string): Measure | undefined {
@@ -121,8 +123,8 @@ export function ListTable<Row>(p: ListTableProps<Row>) {
   );
   // what this page and room are: the browser's corrections below hold for one basis only
   const basis = `${room}|${candidates.map((c) => c.id).join()}|${p.rows.map(p.rowId).join()}|${p.groups?.length ?? 0}`;
-  const [seen, setSeen] = useState<{ basis: string; measured: Record<string, number>; pinned: string[]; extra: number }>({ basis: '', measured: {}, pinned: [], extra: 0 });
-  const fixes = seen.basis === basis ? seen : { basis, measured: {}, pinned: [], extra: 0 };
+  const [seen, setSeen] = useState<{ basis: string; measured: Record<string, number>; pinned: string[]; extra: number; steps: number }>({ basis: '', measured: {}, pinned: [], extra: 0, steps: 0 });
+  const fixes = seen.basis === basis ? seen : { basis, measured: {}, pinned: [], extra: 0, steps: 0 };
   const pad = PAD_PX;
   const fit = fitting
     ? fitColumns(
@@ -169,7 +171,8 @@ export function ListTable<Row>(p: ListTableProps<Row>) {
   useLayoutEffect(() => {
     const table = tableRef.current;
     const box = table?.parentElement;
-    if (!fitting || !table || !box || room <= 0) return;
+    // a few corrections per page and room at most (each one only ever widens or hides): never a render loop
+    if (!fitting || !table || !box || room <= 0 || (seen.basis === basis && seen.steps >= MAX_STEPS)) return;
     const measured = { ...fixes.measured };
     const pinned = new Set(fixes.pinned);
     let changed = false;
@@ -180,8 +183,12 @@ export function ListTable<Row>(p: ListTableProps<Row>) {
       for (const td of table.querySelectorAll<HTMLElement>(`:scope > :is(tbody, tfoot) > tr > td[data-col="${CSS.escape(c.id)}"]`)) {
         const value = td.firstElementChild as HTMLElement | null;
         if (!value) continue;
+        // the widest piece that never breaks: the whole amount, or each part of a date with its time (the same
+        // however the cell is drawn, so the fit cannot swing between two layouts)
+        const pieces = value.querySelectorAll<HTMLElement>('.o-cell__part');
+        const w = pieces.length ? Math.max(...[...pieces].map((el) => el.getBoundingClientRect().width)) : value.getBoundingClientRect().width;
         const cs = getComputedStyle(td);
-        widest = Math.max(widest, Math.ceil(value.getBoundingClientRect().width + parseFloat(cs.paddingInlineStart) + parseFloat(cs.paddingInlineEnd)) + 1);
+        widest = Math.max(widest, Math.ceil(w + parseFloat(cs.paddingInlineStart) + parseFloat(cs.paddingInlineEnd)) + 1);
         drawn = Math.min(drawn, td.clientWidth);
       }
       if (widest > 0 && Math.abs((measured[c.id] ?? 0) - widest) > 1) {
@@ -195,7 +202,7 @@ export function ListTable<Row>(p: ListTableProps<Row>) {
     }
     const tooWide = table.offsetWidth > box.clientWidth + 1 && columns.some((c, i) => columnPriority(c, i) > 0);
     if (changed || tooWide || seen.basis !== basis) {
-      setSeen({ basis, measured, pinned: [...pinned], extra: fixes.extra + (tooWide && !changed ? 1 : 0) });
+      setSeen({ basis, measured, pinned: [...pinned], extra: fixes.extra + (tooWide && !changed ? 1 : 0), steps: fixes.steps + 1 });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- runs again whenever what is drawn changes (drawn)
   }, [drawn, seen]);
@@ -280,7 +287,9 @@ export function ListTable<Row>(p: ListTableProps<Row>) {
         <col className="o-list__col-check" />
         {columns.map((c) => {
           const fixed = fit ? fit.widths[c.id] : c.grow || c.id === growId ? undefined : c.width;
-          const width = phone && !showStubs() ? c.phoneWidth ?? fixed : fixed;
+          // the phone's table lays itself out from the content: each column asks for its floor only (never cut, and
+          // no reference desktop width that would push the next column off the screen)
+          const width = phone && !showStubs() ? c.phoneWidth ?? (fit && room > 0 ? fit.floors[c.id] : fixed) : fixed;
           return <col key={c.id} style={{ width }} />;
         })}
         <col className="o-list__col-opt" />

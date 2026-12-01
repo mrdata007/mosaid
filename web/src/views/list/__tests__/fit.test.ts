@@ -25,7 +25,9 @@ const fc = (id: string, priority: FitColumn['priority'], min: number, pref = min
 describe('column priority', () => {
   it('never hides the first column, hides money last and icons first', () => {
     expect(columnPriority(col('number', 'text'), 0)).toBe(0);
-    expect(columnPriority(col('total', 'money'), 3)).toBe(1);
+    expect(columnPriority(col('total', 'money', { emphasis: true }), 3)).toBe(1);
+    // another amount beside the total (HT beside TTC, even summed) goes with the status, before any other column
+    expect(columnPriority(col('ht', 'money', { groupSum: 'htCentimes' }), 2)).toBe(2);
     expect(columnPriority(col('status', 'badge'), 2)).toBe(2);
     expect(columnPriority(col('qty', 'number'), 2)).toBe(2);
     expect(columnPriority(col('name', 'text', { grow: true }), 1)).toBe(2);
@@ -40,6 +42,12 @@ describe('column priority', () => {
     expect(columnPriority(col('unit', 'text', { priority: 5 }), 4)).toBe(5);
     expect(columnPriority(col('total', 'money', { priority: 4 }), 4)).toBe(4);
     expect(columnPriority(col('number', 'text', { priority: 5 }), 0)).toBe(0);
+  });
+
+  it('a date with its time may wrap between the two; each part stays whole', () => {
+    const n = columnNeeds(col('date', 'date', { width: 146 }), { header: 'Date', sorted: false, texts: ['18/11/2026 09:09'] }, { fontPx: 14, pad: 10, grow: false });
+    expect(n.min).toBe(textWidth('18/11/2026', 14) + 10);
+    expect(n.pref).toBe(146);
   });
 
   it('keeps money, quantities, dates and phones whole; words wrap', () => {
@@ -165,5 +173,29 @@ describe('ties', () => {
     // the phone draws the status second; the product (defined before it) stays
     const drawn = [fc('date', 0, 120), fc('status', 2, 80, 80, { order: 8 }), fc('product', 2, 100, 100, { order: 2 })];
     expect(fitColumns(drawn, 230).shown).toEqual(['date', 'product']);
+  });
+});
+
+describe('two lines at most', () => {
+  /** Greedy wrapping as the browser does, with the estimate's widths: how many lines a text takes at `width`. */
+  const lines = (text: string, width: number) => {
+    let n = 1;
+    let line = '';
+    for (const word of text.split(' ')) {
+      const next = line ? `${line} ${word}` : word;
+      if (line && textWidth(next, 14, true) > width) {
+        n++;
+        line = word;
+      } else line = next;
+    }
+    return n;
+  };
+
+  it('a name drawn at its floor never takes a third line', () => {
+    const names = ['IT-0101 Carreau 60x60 gris', 'Établissements Ben Salah et Fils Import Export', 'Quincaillerie Derb Omar', 'Cuisine sur mesure pour la villa Anfa'];
+    for (const name of names) {
+      const n = columnNeeds(col('item', 'text', { grow: true, strong: true }), { header: 'Article', sorted: false, texts: [name] }, { fontPx: 14, pad: 10, grow: true });
+      expect(lines(name, n.min - 10), name).toBeLessThanOrEqual(2);
+    }
   });
 });

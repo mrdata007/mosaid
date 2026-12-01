@@ -36,7 +36,8 @@ export function columnPriority<Row>(c: ColumnDef<Row>, index: number): Priority 
   if (c.narrowHide) return 5;
   switch (c.widget) {
     case 'money':
-      return 1;
+      // the total (emphasis) stays longest; another amount (HT, Montant dû beside the TTC total) goes with the status
+      return c.emphasis ? 1 : 2;
     case 'badge':
     case 'number':
       return 2;
@@ -106,18 +107,21 @@ export function columnNeeds<Row>(
   const scale = fontPx / 14;
   const strong = c.strong === true || c.emphasis === true;
   const widest = (texts: readonly string[], px: number, bold: boolean) => texts.reduce((w, t) => Math.max(w, t ? m(t, px, bold) : 0), 0);
-  // a line may break at a space or after a hyphen (BCF-2026-0044), as the browser does
-  const words = (texts: readonly string[]) => texts.flatMap((t) => t.split(/\s+|(?<=-)/));
+  // a line may break at a space or after a hyphen (BCF-2026-0044), as the browser does (not inside a date)
+  const words = (texts: readonly string[]) => texts.flatMap((t) => t.split(c.widget === 'date' ? /\s+/ : /\s+|(?<=-)/));
   // the header may wrap on two lines, never inside a word
   const head = Math.max(widest(words([sample.header]), fontPx, true), Math.ceil(m(sample.header, fontPx, true) / 2));
   const headMin = Math.ceil(head + pad + (sample.sorted ? SORT_ARROW * scale : 0));
   if (keepsWhole(c.widget)) {
-    const whole = opts.measured ?? Math.ceil(widest(sample.texts, fontPx, strong) + pad);
+    // a date with its time may put the time under the date (each part whole), the rest stays on one line
+    const parts = c.widget === 'date' ? words(sample.texts) : sample.texts;
+    const whole = opts.measured ?? Math.ceil(widest(parts, fontPx, strong) + pad);
     const min = Math.max(whole, headMin);
-    return { min, pref: Math.max(min, c.width ?? 0) };
+    return { min, pref: Math.max(min, c.width ?? Math.ceil(widest(sample.texts, fontPx, strong) + pad)) };
   }
   if (c.widget === 'activity' || c.widget === 'star' || c.widget === 'handle') {
-    const w = Math.max(c.width ?? 0, Math.ceil(2 * fontPx) + pad);
+    // an icon, but its header still fits ("Activités" above the clock)
+    const w = Math.max(c.width ?? 0, Math.ceil(2 * fontPx) + pad, headMin);
     return { min: w, pref: w };
   }
   const badge = c.widget === 'badge';
@@ -126,8 +130,13 @@ export function columnNeeds<Row>(
   const bold = strong || badge;
   const extra = badge ? BADGE_EXTRA * scale : c.widget === 'avatar' ? 2 * fontPx : 0;
   const longest = widest(sample.texts, fp, bold);
-  // wraps on two lines: half the longest text, never less than its longest word
-  const two = Math.max(Math.ceil(longest / 2), widest(words(sample.texts), fp, bold));
+  // on two lines at most: a line of half the text plus its longest word always holds the rest on a second one
+  // (greedy wrapping); never wider than the whole text on one line
+  const twoLines = (t: string) => {
+    const whole = m(t, fp, bold);
+    return Math.min(whole, Math.ceil(whole / 2) + widest(words([t]), fp, bold) + m(' ', fp, bold));
+  };
+  const two = sample.texts.reduce((w, t) => Math.max(w, t ? twoLines(t) : 0), 0);
   const floor = (opts.grow ? MIN_GROW : MIN_TEXT) * scale;
   let min = Math.min(MAX_TEXT_FLOOR * scale, Math.max(floor, two + extra + pad));
   // a column with its own width wraps inside it rather than asking for more; its header still fits, and a badge's
@@ -144,6 +153,8 @@ export interface Fit {
   shown: string[];
   /** Width of each drawn column (px); undefined = the column that takes the remaining room. */
   widths: Record<string, number | undefined>;
+  /** Floor of each drawn column (px): the phone's automatic table layout takes these as its minimum widths. */
+  floors: Record<string, number>;
 }
 
 /**
@@ -179,6 +190,7 @@ export function fitColumns(
   }
   const restId = shown.some((c) => c.id === opts.restId) ? opts.restId : shown.at(-1)?.id;
   const widths: Record<string, number | undefined> = {};
+  const floors = Object.fromEntries(shown.map((c) => [c.id, c.min]));
   // as before G1: each column at the width its screen defines, the others share the rest; a defined width grows
   // only when the value (kept whole) or the header would not fit in it; a pinned kept-whole column gets its floor
   const pinned = (c: FitColumn) => available > 0 && c.whole && opts.pinned?.has(c.id) === true;
@@ -189,12 +201,12 @@ export function fitColumns(
   const each = free.length ? (available - fixedSum) / free.length : 0;
   if (available <= 0 || (fixedSum <= available && free.every((c) => c.min <= each))) {
     for (const c of shown) widths[c.id] = asDefined(c);
-    return { shown: shown.map((c) => c.id), widths };
+    return { shown: shown.map((c) => c.id), widths, floors };
   }
   const prefSum = sum(shown, 'pref');
   const minSum = sum(shown, 'min');
   // 0 = every column at its floor, 1 = every column as wanted
   const share = prefSum === minSum ? 0 : Math.min(1, Math.max(0, (available - minSum) / (prefSum - minSum)));
   for (const c of shown) widths[c.id] = c.id === restId ? undefined : Math.floor(c.min + (c.pref - c.min) * share);
-  return { shown: shown.map((c) => c.id), widths };
+  return { shown: shown.map((c) => c.id), widths, floors };
 }
