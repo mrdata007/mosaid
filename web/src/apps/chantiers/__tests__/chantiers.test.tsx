@@ -24,7 +24,7 @@ import { APPS, visibleApps, visibleMenu } from '../../registry';
 import { CHANTIERS } from '../app';
 import { cardSubtitle, chantierDraft, chantierFields, createInput, type Chantier } from '../chantiers';
 import { SiteEvent, siteCode, withSiteEvent } from '../events';
-import { chantiersServer, itemId, locId, lotId, receiptId, reqId, ROLE_CODES, siteId, unitId, type ChantiersOptions } from '../fixtures';
+import { chantiersServer, itemId, locId, lotId, OWNER_CODES, receiptId, reqId, ROLE_CODES, siteId, unitId, type ChantiersOptions } from '../fixtures';
 import { barPercent, canCancelDirect, directRows, formatBp, newRequestLine, officeLineErrors, parsePercent, requestButtons, requestErrors, requestLinesInput, transferQtyFor } from '../logic';
 import { requestSmartButtons, transferItemChange, transferLinesOf, transferPath, type SiteRequest } from '../requests';
 import { canSetProgress, withMember, withoutMember } from '../panels';
@@ -238,6 +238,32 @@ describe('chantiers kanban, list and create', () => {
     expect(sent.lots).not.toContain('VRD');
     expect(sent.clientEventId).toMatch(/^[0-9a-f-]{36}$/);
     await waitFor(() => expect(router.state.location.pathname).toMatch(/^\/a\/chantiers\/chantiers\/0{8}-0000-4000-8090-/));
+  });
+
+  // G10 (Ali's live test 2026-11-30): the name turned red with no message in view (the reason sat at the dialog's foot)
+  it('Nouveau with nothing chosen: the reason is under the red name field, tied to it', async () => {
+    const { user, calls } = renderAt('/a/chantiers/chantiers?new=1');
+    const dialog = await screen.findByRole('dialog', { name: 'Nouveau chantier' });
+    await user.click(within(dialog).getByRole('button', { name: 'Créer le chantier' }));
+    const name = within(dialog).getByLabelText('Nom du chantier');
+    expect(name).toHaveAttribute('aria-invalid', 'true');
+    expect(name).toHaveAccessibleDescription('Choisissez un projet ou saisissez un nom.');
+    expect(within(name.closest('.o-field') as HTMLElement).getByRole('alert')).toHaveTextContent('Choisissez un projet ou saisissez un nom.');
+    expect(within(dialog).getAllByRole('alert')).toHaveLength(1);
+    await user.type(name, 'V');
+    expect(within(dialog).queryByRole('alert')).toBeNull();
+    expect(calls(chantiersCreate.name)).toHaveLength(0);
+  });
+
+  it('Nouveau without projects.manage (no name field): the reason is under the project picker', async () => {
+    const { user, calls } = renderAt('/a/chantiers/chantiers?new=1', { server: { codes: OWNER_CODES.filter((c) => c !== 'projects.manage') } });
+    const dialog = await screen.findByRole('dialog', { name: 'Nouveau chantier' });
+    expect(within(dialog).queryByLabelText('Nom du chantier')).toBeNull();
+    await user.click(within(dialog).getByRole('button', { name: 'Créer le chantier' }));
+    const project = within(dialog).getByRole('combobox', { name: 'Projet' });
+    expect(project).toHaveAttribute('aria-invalid', 'true');
+    expect(project).toHaveAccessibleDescription('Choisissez un projet ou saisissez un nom.');
+    expect(calls(chantiersCreate.name)).toHaveLength(0);
   });
 });
 

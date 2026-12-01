@@ -26,5 +26,9 @@
     "groupesPays": { "name": "Nom" },
     "banques": { "name": "Nom", "bic": "Code BIC (SWIFT)", "country": "Pays" },
     "comptes": { "number": "Numéro de compte", "bank": "Banque", "holder": "Titulaire du compte", "send": "Envoyer de l'argent" }
+  },
+  "fieldErrors": {
+    "phone": "Téléphone invalide : des chiffres, espaces et un + au début, 8 à 15 chiffres (ex. 06 12 34 56 78 ou +212 6 12 34 56 78).",
+    "invalidInput": "Une valeur n'est pas acceptée : vérifiez les champs signalés."
   }
 }

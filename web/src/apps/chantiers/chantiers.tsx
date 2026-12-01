@@ -151,6 +151,8 @@ export function NewChantierDialog({ onClose }: { onClose: () => void }) {
   const sending = useRef(false);
   const [eventKey] = useState(() => `chantier.new:${crypto.randomUUID()}`);
   const nameId = useId();
+  // G10: the reason sits under the field that turned red (it was at the dialog's foot, out of view on a phone)
+  const missingId = useId();
   // a new project needs projects.manage too (chantiers.create); without it, only an existing project
   const canNewProject = grants(granted, ['projects.manage']);
   const projects = useOp(projectsList, { filters: ['open'], groupBy: null, search: null, sort: { field: 'created', dir: 'desc' }, offset: 0, limit: 80, tagId: null, groupKey: null });
@@ -189,7 +191,14 @@ export function NewChantierDialog({ onClose }: { onClose: () => void }) {
       <div className="o-cw-create">
         <Row labelKey={ck('create.project')}>
           {(id) => (
-            <select id={id} className="o-field__input" value={projectId} onChange={(e) => (setProjectId(e.target.value), setMissing(false))}>
+            <select
+              id={id}
+              className="o-field__input"
+              value={projectId}
+              aria-invalid={(missing && !canNewProject) || undefined}
+              aria-describedby={missing && !canNewProject ? missingId : undefined}
+              onChange={(e) => (setProjectId(e.target.value), setMissing(false))}
+            >
               <option value="">{canNewProject ? label(ck('create.newProject')) : ''}</option>
               {(projects.data?.rows ?? []).map((p) => (
                 <option key={p.id} value={p.id}>
@@ -199,13 +208,23 @@ export function NewChantierDialog({ onClose }: { onClose: () => void }) {
             </select>
           )}
         </Row>
+        {missing && !canNewProject && <MissingLine id={missingId} />}
         {!projectId && canNewProject && (
           <div className="o-field">
             <label className="o-field__label" htmlFor={nameId}>
               {label(ck('create.name'))}
             </label>
             <div className="o-field__value">
-              <input id={nameId} className="o-field__input" value={name} placeholder={label(ck('create.namePlaceholder'))} aria-invalid={missing || undefined} onChange={(e) => (setName(e.target.value), setMissing(false))} />
+              <input
+                id={nameId}
+                className="o-field__input"
+                value={name}
+                placeholder={label(ck('create.namePlaceholder'))}
+                aria-invalid={missing || undefined}
+                aria-describedby={missing ? missingId : undefined}
+                onChange={(e) => (setName(e.target.value), setMissing(false))}
+              />
+              {missing && <MissingLine id={missingId} />}
             </div>
           </div>
         )}
@@ -232,14 +251,19 @@ export function NewChantierDialog({ onClose }: { onClose: () => void }) {
             </label>
           ))}
         </fieldset>
-        {missing && (
-          <p className="o-field__error" role="alert">
-            {label(ck('create.missing'))}
-          </p>
-        )}
         <Refusal error={error} />
       </div>
     </Dialog>
+  );
+}
+
+/** "Choisissez un projet ou donnez un nom.", under the field it is about. */
+function MissingLine({ id }: { id: string }) {
+  const label = useLabel();
+  return (
+    <p id={id} className="o-field__error" role="alert">
+      {label(ck('create.missing'))}
+    </p>
   );
 }
 

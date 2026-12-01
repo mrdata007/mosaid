@@ -656,6 +656,8 @@ export function comptaServer(opts: ComptaOptions = {}) {
         if (!b) return fail(404, 'not_found');
         if (!b.withoutFile && (!b.madeWithoutFile || b.fromPurchaseOrder)) return fail(400, 'invalid_event');
         if (b.status !== 'proposed' && b.status !== 'needs_check') return fail(409, 'already_decided');
+        // 0935 (G10): the posting rule on the invoice date, before any check is opened
+        if (!b.invoiceDate || b.invoiceDate > new Date().toISOString().slice(0, 10)) return fail(400, 'invalid_date');
         if (b.fileCheck?.status === 'waiting' && b.fileCheck.matchesCurrent) return data({ checkId: b.fileCheck.checkId });
         b.fileCheck = { ...check('waiting'), checkId: id('8017', 10 + ++seq) };
         approvedHash.delete(b.id);

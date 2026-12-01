@@ -321,3 +321,8 @@
     min-inline-size: 0;
   }
 }
+
+/* G10: on the opportunity form a line under a field is only ever a refused value (field-errors.ts): said in red. */
+.o-form-view[data-form="crm.opportunity.form"] .o-field__hint {
+  color: var(--o-color-danger);
+}

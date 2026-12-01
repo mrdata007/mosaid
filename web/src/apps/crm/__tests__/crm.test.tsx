@@ -4,7 +4,7 @@
 // drop put back with its sentence, quick create), the list and its filters, a rep who sees only his own cards, the
 // form (Perdu needs a reason, Restaurer, Gagné, Nouveau devis with and without a customer, the server's
 // customer_required said in plain words, the ordered-quote hint) and the configuration pages.
-import { mePermissions, opportunitiesCreate, opportunitiesCreateQuote, opportunitiesList, opportunitiesSetStage, type OpInput } from '@erp/contract';
+import { mePermissions, opportunitiesCreate, opportunitiesCreateQuote, opportunitiesList, opportunitiesSetStage, opportunitiesUpdate, type OpInput } from '@erp/contract';
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ReactNode } from 'react';
@@ -28,6 +28,7 @@ import { demoQuote, salesServer } from '../../ventes/fixtures';
 import { CRM } from '../app';
 import { CrmEvent } from '../events';
 import { CRM_ROLE_CODES, crmServer, crmStageId, oppId, type CrmOptions } from '../fixtures';
+import { refusedFields, RefusedValues } from '../field-errors';
 import { activityBar, bpText, columnInput, monthLabel, oppButtons, parseBp } from '../logic';
 
 // The drag itself (pointer / keyboard through @dnd-kit) is checked in Playwright (e2e/crm.spec.ts); here the board's
@@ -153,6 +154,20 @@ describe('pure helpers', () => {
     expect(e.current).toBe('id-1');
     e.afterFailure('customer_required');
     expect(e.current).toBe('id-2');
+  });
+
+  it('G10: the refused fields come from the op\'s own schema; a refused value is kept until it changes', () => {
+    const id = '00000000-0000-4000-8000-000000000001';
+    expect(refusedFields(opportunitiesUpdate.input, { opportunityId: id, fields: { email: 'pas-un-email', city: 'Fès' } }, ['fields'])).toEqual(['email']);
+    expect(refusedFields(opportunitiesUpdate.input, { opportunityId: id, fields: { email: 'a@b.ma' } }, ['fields'])).toEqual([]);
+    expect(refusedFields(opportunitiesCreate.input, { clientEventId: id, stageId: null, name: 'X', contactName: 'x'.repeat(121) })).toEqual(['contactName']);
+    const store = new RefusedValues();
+    store.set('r1', { email: ' pas-un-email ' });
+    expect(store.isRefused('r1', 'email', 'pas-un-email')).toBe(true);
+    expect(store.isRefused('r1', 'email', 'pas-un-email.ma')).toBe(false);
+    expect(store.isRefused('r2', 'email', 'pas-un-email')).toBe(false);
+    store.clear('r1');
+    expect(store.isRefused('r1', 'email', 'pas-un-email')).toBe(false);
   });
 
   it('the stand-in server keeps the database rules', () => {
@@ -342,7 +357,9 @@ describe('CR-10 form', () => {
     expect((calls(opportunitiesCreateQuote.name)[0]!.input as { clientEventId: string }).clientEventId).toMatch(/^[0-9a-f-]{36}$/);
   });
 
-  it('without a customer: "Créer le client" creates it, links it, then opens the quote', async () => {
+  // G12 (Ali's live test 2026-11-30): it used to make a quote and open it (a blank quote in Ventes); now it stays on
+  // the card with the customer linked and says so; "Nouveau devis" is the next button.
+  it('without a customer: "Créer le client" creates it, links it, and stays on the card with a toast (no quote)', async () => {
     const { user, router, calls } = renderAt(`/a/crm/pipeline/${oppId(1)}`);
     await action('Gagnée');
     expect(noAction('Nouveau devis')).toBeNull();
@@ -350,10 +367,50 @@ describe('CR-10 form', () => {
     const dialog = screen.getByRole('dialog', { name: 'Créer le client' });
     expect(within(dialog).getByLabelText('Nom du client')).toHaveValue('Villa Démo Anfa');
     await user.click(within(dialog).getByRole('button', { name: 'Créer et relier' }));
-    await waitFor(() => expect(router.state.location.pathname).toMatch(/^\/a\/ventes\/devis\//));
+    expect(await screen.findByText("Client créé et relié à l'opportunité.")).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Créer le client' })).toBeNull());
+    expect(router.state.location.pathname).toBe(`/a/crm/pipeline/${oppId(1)}`);
     const made = calls('customers.create')[0]!.input as { name: string };
     expect(made.name).toBe('Villa Démo Anfa');
     expect((calls('opportunities.update')[0]!.input as { fields: { customerId: string } }).fields.customerId).toMatch(/^0{8}-/);
+    expect(calls(opportunitiesCreateQuote.name)).toHaveLength(0);
+    expect(await action('Nouveau devis')).toBeInTheDocument();
+  });
+
+  it('"Créer le client" refuses a phone that is not one, under the phone field, and sends nothing', async () => {
+    const { user, calls } = renderAt(`/a/crm/pipeline/${oppId(1)}`);
+    await action('Gagnée');
+    await user.click(screen.getByRole('button', { name: 'Créer le client' }));
+    const dialog = screen.getByRole('dialog', { name: 'Créer le client' });
+    const phone = within(dialog).getByLabelText('Téléphone');
+    await user.clear(phone);
+    await user.type(phone, 'abc');
+    await user.click(within(dialog).getByRole('button', { name: 'Créer et relier' }));
+    expect(within(phone.closest('.o-field') as HTMLElement).getByRole('alert')).toHaveTextContent('Téléphone invalide');
+    expect(phone).toHaveAttribute('aria-invalid', 'true');
+    expect(calls('customers.create')).toHaveLength(0);
+  });
+
+  // G10 (Ali's live test 2026-11-30): a wrong e-mail said only "Une erreur est survenue. Réessayez."
+  it('a wrong e-mail is said under the e-mail field (not the generic sentence); corrected, the line goes and it saves', async () => {
+    const { user, calls } = renderAt(`/a/crm/pipeline/${oppId(3)}`);
+    const email = await screen.findByRole('textbox', { name: 'E-mail' }, { timeout: 8000 });
+    // the field's row stays; its input is drawn again while the save runs (read only while busy)
+    const field = email.closest('.o-field') as HTMLElement;
+    await user.clear(email);
+    await user.type(email, 'karim-exemple.ma');
+    await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
+    expect(await within(field).findByText('Adresse e-mail invalide (ex. nom@societe.ma).')).toBeInTheDocument();
+    expect(screen.getByText('Corrigez le champ signalé : E-mail.')).toBeInTheDocument();
+    expect(screen.queryByText('Une erreur est survenue. Réessayez.')).toBeNull();
+    expect(calls('opportunities.update')).toHaveLength(0);
+    const again = within(field).getByRole('textbox', { name: 'E-mail' });
+    await user.clear(again);
+    await user.type(again, 'karim@exemple.ma');
+    expect(within(field).queryByText('Adresse e-mail invalide (ex. nom@societe.ma).')).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
+    await waitFor(() => expect(calls('opportunities.update')).toHaveLength(1));
+    expect((calls('opportunities.update')[0]!.input as { fields: { email: string } }).fields.email).toBe('karim@exemple.ma');
   });
 
   it('the server is the judge: customer_required is said in plain words', async () => {
