@@ -122,7 +122,7 @@ describe('Aperçu (V9, J12)', () => {
 
   it('an unknown record: the empty state with the way back', async () => {
     renderAt('/a/ventes/devis/00000000-0000-4000-8000-000000009999/apercu');
-    expect(await screen.findByRole('link', { name: 'Devis' })).toHaveAttribute('href', '/a/ventes/devis');
+    expect(await screen.findByRole('link', { name: 'Devis et commandes' })).toHaveAttribute('href', '/a/ventes/devis');
     expect(screen.queryByRole('article')).toBeNull();
   });
 
@@ -159,7 +159,7 @@ describe('e-mail composer preview (V-03-email): nothing is ever sent', () => {
     await screen.findByRole('heading', { level: 1, name: 'DV-2026-1042' });
     await user.click(screen.getByRole('button', { name: 'Envoyer par e-mail' }));
     const dialog = await screen.findByRole('dialog', { name: 'Mosaid' });
-    await waitFor(() => expect(within(dialog).getByTestId('email-subject')).toHaveTextContent('Atelier Démo Devis (Réf DV-2026-1042)'));
+    await waitFor(() => expect(within(dialog).getByTestId('email-subject')).toHaveTextContent('Atelier Démo Devis (Réf. DV-2026-1042)'));
     expect(within(dialog).getByTestId('email-body')).toHaveTextContent(`Votre devis DV-2026-1042 d'un montant de ${money(demoQuote('sent').ttcCentimes)} attend votre validation.`);
     expect(within(dialog).getByTestId('email-body')).toHaveTextContent('Samir Démo');
     const writes = calls.length;

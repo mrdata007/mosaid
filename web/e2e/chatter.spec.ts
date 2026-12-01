@@ -21,7 +21,7 @@ async function ready(page: Page) {
 test('note: posted as plain text, shown at the top of the thread', async ({ page }) => {
   await ready(page);
   await page.getByRole('button', { name: 'Note', exact: true }).click();
-  const box = page.getByRole('textbox', { name: 'Enregistrer une note interne...' });
+  const box = page.getByRole('textbox', { name: 'Enregistrer une note interne…' });
   await box.fill('<b>Rappeler</b> le client');
   await page.getByRole('button', { name: 'Publier' }).click();
   await expect(page.locator('.o-chatter__msg').first()).toContainText('<b>Rappeler</b> le client');
@@ -42,7 +42,7 @@ test('activity: planned for me today -> listed under the record and counted by t
   await page.reload();
   await expect(page.locator('.o-systray-counter')).toHaveText('1');
   await page.locator('.o-navbar').getByRole('button', { name: 'Activités' }).click();
-  await expect(page.getByText('1 Aujourd\'hui')).toBeVisible();
+  await expect(page.getByText('1 aujourd\'hui')).toBeVisible();
 });
 
 test('follow / unfollow toggles the button and the count', async ({ page }) => {

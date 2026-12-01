@@ -16,7 +16,7 @@ async function settle(page: Page) {
 }
 
 const pdf = (name: string, size = 1500) => ({ name, mimeType: 'application/pdf', buffer: Buffer.alloc(size, 37) });
-const inspector = (page: Page) => page.getByRole('complementary', { name: 'Info & étiquettes' });
+const inspector = (page: Page) => page.getByRole('complementary', { name: 'Infos et étiquettes' });
 const panel = (page: Page) => page.getByRole('navigation', { name: 'Espace de travail' });
 
 test.describe('DO-01 / DO-02 Documents', () => {
@@ -41,7 +41,7 @@ test.describe('DO-01 / DO-02 Documents', () => {
     const seen = await mockApi(page, { permissions: OWNER });
     await page.goto(`/a/documents/documents?ws=${FOLDERS.societe}`);
     await expect(page.getByRole('button', { name: /Attestation fiscale 2026/ })).toBeVisible();
-    await page.getByLabel('Charger', { exact: true }).setInputFiles(pdf('Registre de commerce.pdf'));
+    await page.getByLabel('Ajouter un fichier', { exact: true }).setInputFiles(pdf('Registre de commerce.pdf'));
     await expect(inspector(page).getByLabel('Nom du document')).toHaveValue('Registre de commerce.pdf');
     const upload = seen.find((r) => r.method === 'POST' && r.path === '/v1/files')!;
     const q = new URLSearchParams((upload.body as { query: string }).query);
@@ -96,7 +96,7 @@ test.describe('DO-01 / DO-02 Documents', () => {
     const seen = await mockApi(page, { permissions: OWNER });
     await page.goto(`/a/documents/documents?ws=${FOLDERS.societe}`);
     await expect(page.getByRole('button', { name: /Attestation fiscale 2026/ })).toBeVisible();
-    await page.getByLabel('Charger', { exact: true }).setInputFiles(pdf('Plans scannés.pdf', 25 * 1024 * 1024 + 1));
+    await page.getByLabel('Ajouter un fichier', { exact: true }).setInputFiles(pdf('Plans scannés.pdf', 25 * 1024 * 1024 + 1));
     await expect(page.getByText(/dépasse 25 Mo/)).toBeVisible();
     expect(seen.filter((r) => r.path === '/v1/files')).toHaveLength(0);
   });
@@ -133,7 +133,7 @@ test.describe('0107 cancelled records (Ali: kept, shown, deleted only by choice)
     await expect(inspector(page)).toHaveAttribute('data-doc', CANCELLED_DOCS.cancelledDraft);
     await inspector(page).getByRole('button', { name: 'Supprimer définitivement' }).click();
     const dialog = page.getByRole('dialog', { name: 'Supprimer définitivement' });
-    await expect(dialog.getByText('Supprimé pour toujours — impossible de le récupérer.')).toBeVisible();
+    await expect(dialog.getByText('Le document sera supprimé définitivement : impossible de le récupérer.')).toBeVisible();
     await dialog.getByRole('button', { name: 'Supprimer définitivement' }).click();
     await expect(draft).toHaveCount(0);
     const sent = seen.filter((r) => r.path === '/v1/op/drive_documents.delete_permanently');

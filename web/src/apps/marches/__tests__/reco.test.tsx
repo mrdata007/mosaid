@@ -109,7 +109,7 @@ describe('reasons -> French sentences (pure)', () => {
     expect(reasonSentence(SAMPLE_REASONS.certificat_expire_avant)).toContain('expire le 01/12/2026, avant la date limite');
     expect(reasonSentence(SAMPLE_REASONS.delai_trop_court)).toBe('Il reste 3 jours (22/11/2026 10:00) : moins que vos 5 jours de préparation.');
     expect(reasonSentence({ ...SAMPLE_REASONS.delai_trop_court, data: { daysLeft: -1, minDays: 5, deadlineLocal: null } } as Reason)).toBe('La date limite est passée.');
-    expect(reasonSentence(SAMPLE_REASONS.papiers)).toBe('3 papiers sur 6 valides à la date limite. Manquent : Attestation fiscale.');
+    expect(reasonSentence(SAMPLE_REASONS.papiers)).toBe('3 pièces sur 6 valides à la date limite. Manquent : Attestation fiscale.');
     expect(reasonSentence(SAMPLE_REASONS.historique)).toBe('Vous avez gagné 3 sur 10 (même nature, 500 000 à 2 M DH).');
     expect(reasonSentence({ ...SAMPLE_REASONS.charge, data: { sameWeek: 0, maxSameWeek: 2 } } as Reason)).toBe('Aucune autre date limite à 3 jours près.');
     expect(flat(reasonSentence(SAMPLE_REASONS.caution))).toContain('reste 65 000,00 DH sous votre plafond de 200 000,00 DH');
@@ -118,7 +118,7 @@ describe('reasons -> French sentences (pure)', () => {
   it('retours: followed / hidden similar notices, inconnu when there is no feedback yet', () => {
     expect(reasonSentence(SAMPLE_REASONS.retours)).toBe('Vous avez suivi des avis similaires (3) — par exemple « Aménagement de la voirie du centre ».');
     const hidden = { ...SAMPLE_REASONS.retours, state: 'contre', data: { liked: 0, hidden: 2, hiddenReasons: ['trop_loin'], example: null } } as Reason;
-    expect(reasonSentence(hidden)).toBe('Vous avez masqué des avis similaires (2), raison : Trop loin.');
+    expect(reasonSentence(hidden)).toBe('Vous avez masqué des avis similaires (2), motif : Trop loin.');
     expect(reasonSentence({ ...SAMPLE_REASONS.retours, data: { liked: 1, hidden: 0, hiddenReasons: [], example: null } } as Reason)).toBe('Vous avez suivi un avis similaire (1).');
     expect(reasonSentence({ ...SAMPLE_REASONS.retours, state: 'inconnu', points: null, unknownBecause: 'historique', data: { liked: 0, hidden: 0, hiddenReasons: [], example: null } } as Reason)).toBe(
       'Pas encore de retours sur des avis similaires',
@@ -128,7 +128,7 @@ describe('reasons -> French sentences (pure)', () => {
   it('inconnu: grey wording by cause (notice, profile, history), never a penalty sentence', () => {
     const un = (r: Reason, because: 'avis' | 'profil' | 'historique') => reasonSentence({ ...r, state: 'inconnu', points: null, unknownBecause: because } as Reason);
     expect(un(SAMPLE_REASONS.taille, 'avis')).toBe('Non lu sur l’avis — à vérifier sur le portail');
-    expect(un(SAMPLE_REASONS.zone, 'profil')).toBe('Pas réglé dans votre profil — à compléter');
+    expect(un(SAMPLE_REASONS.zone, 'profil')).toBe('Non défini dans votre profil — à compléter');
     expect(un({ ...SAMPLE_REASONS.historique, data: { segment: null, band: null, won: 1, decided: 3, needed: 5 } } as Reason, 'historique')).toBe('Pas assez de résultats (3 sur 5)');
     expect(pointsText({ ...SAMPLE_REASONS.taille, state: 'inconnu', points: null, unknownBecause: 'avis' } as Reason)).toBeNull();
   });
@@ -139,7 +139,7 @@ describe('reasons -> French sentences (pure)', () => {
     expect(pointsText(SAMPLE_REASONS.hors_taille)).toBeNull();
     expect(footText({ score: 78, confidence: 'moyenne', status: 'classe', unknownCount: 2 })).toBe('Score 78 / 100 · confiance moyenne · 2 critères inconnus');
     expect(footText({ score: null, confidence: null, status: 'profil_incomplet', unknownCount: 6 })).toBe('Pas de score · Profil à compléter · 6 critères inconnus');
-    expect([matchWord('tres_bon'), matchWord('a_etudier'), matchWord('faible'), matchWord(null)]).toEqual(['Très bon match', 'Bon match', 'Match faible', null]);
+    expect([matchWord('tres_bon'), matchWord('a_etudier'), matchWord('faible'), matchWord(null)]).toEqual(['Très bonne correspondance', 'Bonne correspondance', 'Correspondance faible', null]);
     expect(matchLine({ matchCount: 6, criteriaCount: 8 })).toBe('6 critères sur 8 correspondent');
     expect(matchLine({ matchCount: 0, criteriaCount: 0 })).toBeNull();
     expect(completenessText({ completenessPct: 60, nextStep: 'zones' })).toEqual({ label: 'Profil complété à 60\u00a0%', next: 'Prochaine étape : choisissez vos zones' });
@@ -182,7 +182,7 @@ describe('reasons -> French sentences (pure)', () => {
 
   it('an alert refused past 20 is said in plain words (too_many)', () => {
     expect(tenderCode(new ApiFailure(409, 'too_many'))).toBe('too_many');
-    expect(i18n.t('errors.too_many' as never, { ns: 'marches' })).toBe('20 alertes au maximum — supprimez-en une.');
+    expect(i18n.t('errors.too_many' as never, { ns: 'marches' })).toBe('20 alertes maximum : supprimez-en une.');
   });
 
   it('set-up steps use the server suggestions', () => {
@@ -275,13 +275,13 @@ describe('test report 2026-11-21 §5: card words and buyer names (pure)', () => 
     expect(m(motsData([{ family: 'Bâtiment', words: ['construction'] }], 'domaines_portail'))).toBe('Mots de votre métier dans l’objet : Bâtiment : construction. Le métier figure aussi dans les domaines d’activité du portail.');
     expect(m(motsData([{ family: 'Espaces verts', words: ['espace vert'] }], 'expression'))).toContain('Expression complète trouvée.');
     expect(m(motsData([{ family: 'Bâtiment', words: ['extension'] }], 'seul_mot', [], 'a_etudier'), 10, 'a_verifier')).toBe(
-      'Mots de votre métier dans l’objet : Bâtiment : extension. Un seul mot — compté à moitié. Classement plafonné à « Bon match » : un seul mot métier.',
+      'Mots de votre métier dans l’objet : Bâtiment : extension. Un seul mot — compté à moitié. Classement plafonné à « Bonne correspondance » : un seul mot métier.',
     );
     expect(m(motsData([{ family: 'Bâtiment', words: ['extension'] }], 'contexte', ['licence'], 'a_etudier'), 0, 'contre')).toBe(
-      'Mots de votre métier dans l’objet : Bâtiment : extension. Mot de contexte : licence — non compté. Classement plafonné à « Bon match » : mot de contexte.',
+      'Mots de votre métier dans l’objet : Bâtiment : extension. Mot de contexte : licence — non compté. Classement plafonné à « Bonne correspondance » : mot de contexte.',
     );
     expect(m(motsData([{ family: 'Bâtiment', words: ['extension', 'construction'] }], 'contexte', ['licence', 'logiciel']), 10, 'a_verifier')).toContain('Mots de contexte : licence, logiciel — comptés à moitié.');
-    expect(m(motsData([], null, [], 'faible'), 0, 'contre')).toBe('Aucun mot de vos domaines dans l’objet. Classement plafonné à « Match faible » : aucun mot de votre métier.');
+    expect(m(motsData([], null, [], 'faible'), 0, 'contre')).toBe('Aucun mot de vos domaines dans l’objet. Classement plafonné à « Correspondance faible » : aucun mot de votre métier.');
     // the class: same or different, never higher / lower
     const q = (askedClass: string | null, ourClass: string | null, classSame: boolean | null) => reasonSentence({ ...S.qualification, data: { ...(S.qualification.data as object), askedClass, ourClass, classSame } } as Reason);
     expect(q('4', '4', true)).toContain('Classe demandée 4 · la vôtre 4 — même classe.');
@@ -344,17 +344,17 @@ describe('M-MP-07 Recommandés pour vous', () => {
 
   it('no profile: the 4-step set-up card with the suggestions and a link to the profile', async () => {
     renderAt('/a/marches/recommandes', { reco: { noProfile: true } });
-    const setup = await screen.findByRole('region', { name: 'Réglez votre profil de recherche' });
+    const setup = await screen.findByRole('region', { name: 'Configurez votre profil de recherche' });
     expect(within(setup).getAllByRole('listitem')).toHaveLength(4);
     expect(within(setup).getByText('Proposé : Travaux')).toBeInTheDocument();
-    expect(within(setup).getByRole('link', { name: 'Régler mon profil' })).toHaveAttribute('href', '/a/marches/configuration');
+    expect(within(setup).getByRole('link', { name: 'Configurer mon profil' })).toHaveAttribute('href', '/a/marches/configuration');
     expect(screen.queryByRole('article')).toBeNull();
     noRawKeys();
   });
 
   it('no profile and no tenders.manage: the card asks a manager, no link', async () => {
     renderAt('/a/marches/recommandes', { role: 'checker', reco: { noProfile: true } });
-    const setup = await screen.findByRole('region', { name: 'Réglez votre profil de recherche' });
+    const setup = await screen.findByRole('region', { name: 'Configurez votre profil de recherche' });
     expect(within(setup).queryByRole('link')).toBeNull();
     expect(within(setup).getByText(/Demandez à un responsable/)).toBeInTheDocument();
   });
@@ -364,13 +364,13 @@ describe('M-MP-07 Recommandés pour vous', () => {
     const first = await screen.findByRole('article', { name: RECO_REFS.top });
     // 0505: Pour vous = très bon and à étudier only (the weak notice stays in Avis publiés)
     expect(cardRefs()).toEqual([RECO_REFS.top, RECO_REFS.second, RECO_REFS.third, RECO_REFS.fourth]);
-    expect(within(first).getByText('Très bon match')).toHaveAttribute('data-tone', 'green');
+    expect(within(first).getByText('Très bonne correspondance')).toHaveAttribute('data-tone', 'green');
     expect(within(first).getByText('Nouveau')).toBeInTheDocument();
     expect(within(first).getByText('7 critères sur 8 correspondent')).toBeInTheDocument();
     expect(within(first).getByText('Commune de Rabat')).toBeInTheDocument();
     expect(within(first).getByText('Dans 13 jours')).toBeInTheDocument();
     expect(flat(first.textContent)).toContain('1 404 000,00 DH TTC');
-    expect(within(card(RECO_REFS.second)).getByText('Bon match')).toHaveAttribute('data-tone', 'orange');
+    expect(within(card(RECO_REFS.second)).getByText('Bonne correspondance')).toHaveAttribute('data-tone', 'orange');
     expect(within(card(RECO_REFS.third)).queryByText('Nouveau')).toBeNull();
     // R2: the trade words that matched, per family, on the card; matchedWords when mots is not among the reasons shown
     expect(within(first).getByText('✓ Voirie : voirie, trottoirs')).toHaveAttribute('title', 'Mots de votre métier trouvés dans l’objet');
@@ -437,8 +437,8 @@ describe('M-MP-07 Recommandés pour vous', () => {
   it('Masquer (reason optional) moves it under Masqués; "Afficher à nouveau" brings it back', async () => {
     const { user, calls } = renderAt('/a/marches/recommandes');
     await user.click(within(await screen.findByRole('article', { name: RECO_REFS.second })).getByRole('button', { name: 'Masquer' }));
-    const dialog = await screen.findByRole('dialog', { name: 'Masquer cet avis — pas intéressé ?' });
-    await user.selectOptions(within(dialog).getByLabelText('Raison (facultatif)'), 'trop_loin');
+    const dialog = await screen.findByRole('dialog', { name: 'Masquer cet avis ?' });
+    await user.selectOptions(within(dialog).getByLabelText('Motif (facultatif)'), 'trop_loin');
     await user.click(within(dialog).getByRole('button', { name: 'Masquer' }));
     await waitFor(() => expect(cardRefs()).not.toContain(RECO_REFS.second));
     expect(calls('marches_reco.mark')[0]!.input).toEqual({ noticeId: recoNoticeId(12), mark: 'masque', reason: 'trop_loin', note: null });
@@ -544,7 +544,7 @@ describe('M-MP-08 in the notice sheet', () => {
     const { user } = renderAt(`/a/marches/avis/${recoNoticeId(12)}`);
     await user.click(await screen.findByRole('tab', { name: 'Recommandation' }));
     expect(await screen.findByText('Score 70 / 100 · confiance élevée · 3 critères inconnus')).toBeInTheDocument();
-    expect(screen.getByText('Bon match')).toBeInTheDocument();
+    expect(screen.getByText('Bonne correspondance')).toBeInTheDocument();
     expect(screen.getAllByText('Non lu sur l’avis — à vérifier sur le portail').length).toBeGreaterThan(0);
     noRawKeys();
   });
@@ -595,11 +595,11 @@ describe('M-MP-91 Profil de recherche', () => {
     await user.clear(days);
     await user.type(days, '7');
     await user.click(within(section).getByRole('button', { name: 'Enregistrer le profil' }));
-    expect(await within(section).findByText('Le profil a changé — rechargez.')).toBeInTheDocument();
+    expect(await within(section).findByText('Le profil a été modifié : rechargez la page.')).toBeInTheDocument();
     expect((within(section).getByLabelText('Jours minimum pour préparer') as HTMLInputElement).value).toBe('7');
     expect((calls('marches_reco.profile_save')[0]!.input as { expectedRev: number }).expectedRev).toBe(3);
     await user.click(within(section).getByRole('button', { name: 'Recharger' }));
     await waitFor(() => expect((within(section).getByLabelText('Jours minimum pour préparer') as HTMLInputElement).value).toBe('5'));
-    expect(within(section).queryByText('Le profil a changé — rechargez.')).toBeNull();
+    expect(within(section).queryByText('Le profil a été modifié : rechargez la page.')).toBeNull();
   });
 });

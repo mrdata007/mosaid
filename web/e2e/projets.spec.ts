@@ -123,7 +123,7 @@ test.describe('Feuilles de temps and the close', () => {
     await page.getByRole('button', { name: 'Clôturer' }).click();
     const dialog = page.getByRole('dialog', { name: 'Clôturer le projet' });
     await dialog.getByRole('button', { name: 'Clôturer' }).click();
-    await expect(dialog.getByText(/des heures attendent encore la validation/)).toBeVisible();
+    await expect(dialog.getByText(/des heures attendent encore d'être validées/)).toBeVisible();
     await dialog.getByRole('link', { name: 'Voir les heures à valider' }).click();
     await expect(page).toHaveURL(/\/a\/projet\/a-valider\?f=draft&q=project/);
     await expect(page.getByRole('row', { name: /Hamid Tazi/ }).getByText('Coût horaire non renseigné')).toBeVisible();

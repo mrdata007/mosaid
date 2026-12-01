@@ -178,7 +178,7 @@ test('real API Marchés: create -> lot -> lines (14,17) -> papers -> check (vent
 
   // 5. ventes asks the check; the Checker cannot edit and approves it
   await ventes.getByRole('button', { name: 'Demander la vérification' }).click();
-  await expect(ventes.getByText('En attente du vérificateur')).toBeVisible();
+  await expect(ventes.getByText('En attente du Vérificateur')).toBeVisible();
   await checker.goto(`/a/marches/appels-offres/${id}`);
   await expect(checker.getByRole('list', { name: 'Prêt à déposer ?' })).toBeVisible();
   for (const b of ['Demander la vérification', 'Marquer déposé', 'Go']) await expect(checker.getByRole('button', { name: b, exact: true })).toHaveCount(0);
@@ -188,7 +188,7 @@ test('real API Marchés: create -> lot -> lines (14,17) -> papers -> check (vent
   await owner.goto(`/a/marches/appels-offres/${id}`);
   await expect(owner.getByText('Approuvée', { exact: true })).toBeVisible();
   await owner.getByRole('button', { name: 'Go', exact: true }).click();
-  await owner.getByRole('dialog', { name: "On répond à cet appel d'offres ?" }).getByRole('button', { name: 'Confirmer' }).click();
+  await owner.getByRole('dialog', { name: "Répondre à cet appel d'offres ?" }).getByRole('button', { name: 'Confirmer' }).click();
   const gate = owner.getByRole('list', { name: 'Prêt à déposer ?' });
   await expect(gate.getByText('Décision « Go » prise')).toBeVisible();
   await expect(gate.getByText('1 caution provisoire pas encore active')).toBeVisible();
@@ -206,7 +206,7 @@ test('real API Marchés: create -> lot -> lines (14,17) -> papers -> check (vent
   await ventes.getByRole('button', { name: 'Activer' }).click();
   await ventes.getByRole('dialog', { name: 'La banque a remis la caution ?' }).getByRole('button', { name: 'Confirmer' }).click();
   await ventes.getByRole('button', { name: 'Demander la vérification' }).click();
-  await expect(ventes.getByText('En attente du vérificateur.')).toBeVisible();
+  await expect(ventes.getByText('En attente du Vérificateur.')).toBeVisible();
   await approveOnScreen(checker, gid, /AO E2E-1 — Banque E2E/);
   // "Argent bloqué en banque" = tenders.aggregate, to the centime
   const agg = await ok(op<{ blockedCentimes: number }>(owner, 'tenders.aggregate', {}));
@@ -218,7 +218,7 @@ test('real API Marchés: create -> lot -> lines (14,17) -> papers -> check (vent
   // 8. filed with the PIN, then won
   await owner.getByRole('button', { name: 'Marquer déposé' }).click();
   const file = owner.getByRole('dialog', { name: "Marquer l'offre déposée" });
-  await expect(file.getByText('Caution vérifiée par le vérificateur')).toBeVisible();
+  await expect(file.getByText('Caution vérifiée par le Vérificateur')).toBeVisible();
   await file.getByRole('button', { name: 'Marquer déposé' }).click();
   await pinIfAsked(owner);
   await expect(owner.getByText('Offre déposée : elle ne peut plus être modifiée.')).toBeVisible();
@@ -256,9 +256,9 @@ test('real API Marchés: create -> lot -> lines (14,17) -> papers -> check (vent
   await expect(owner.getByText(/La date limite est passée/)).toBeVisible();
   await owner.getByRole('button', { name: 'Marquer déposé' }).click();
   const late = owner.getByRole('dialog', { name: 'Dépôt déjà fait sur le portail ?' });
-  await expect(late.getByText('Offre vérifiée par le vérificateur')).toBeVisible();
+  await expect(late.getByText('Offre vérifiée par le Vérificateur')).toBeVisible();
   await late.getByLabel('Heure du dépôt sur le portail').fill(before);
-  await late.getByLabel('Pourquoi le dépôt est saisi maintenant').fill('Déposé à temps sur le portail, saisi le lendemain au bureau.');
+  await late.getByLabel('Motif de la saisie tardive').fill('Déposé à temps sur le portail, saisi le lendemain au bureau.');
   await late.getByLabel('Reçu du portail').setInputFiles({ name: 'recu-portail-e2e.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4\n% e2e receipt\n') });
   await late.getByRole('button', { name: 'Enregistrer le dépôt' }).click();
   await pinIfAsked(owner);

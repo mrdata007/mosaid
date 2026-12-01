@@ -1,0 +1,195 @@
+// Paie C5, the pure part: months, the step a run opens on, what the fill dialog sends for each way of paying
+// (never a field the server would refuse as payroll_input_invalid), hours and half-days as typed, the changes
+// since last month (stored values only), and every warning / refusal code said in words (FR and AR).
+import { describe, expect, it } from 'vitest';
+import ar from '../../../i18n/ar/paie.json';
+import fr from '../../../i18n/fr/paie.json';
+import { ApiFailure } from '../../../api/errors';
+import { parseMoney } from '../../../views/form/parse';
+import {
+  changesSince,
+  defaultStep,
+  draftOf,
+  fillShape,
+  parseHalfDays,
+  parseHours,
+  parseMonthInput,
+  previousMonth,
+  REFUSAL_CODES,
+  refusalOf,
+  ribChangedSince,
+  runOfMonth,
+  STALE_REASONS,
+  staleKey,
+  suggestedMonth,
+  typedOf,
+  WARNING_CODES,
+  warningKey,
+  type FillDraft,
+  type Person,
+  type RunRow,
+} from '../logic';
+
+const at = (o: unknown, path: string) => path.split('.').reduce<unknown>((n, k) => (n && typeof n === 'object' ? (n as Record<string, unknown>)[k] : undefined), o);
+
+function row(id: string, year: number, month: number, status: RunRow['status'], extra: Partial<RunRow> = {}): RunRow {
+  return { id, year, month, kind: 'principal', status, computedAt: null, checkedAt: null, stale: true, people: 0, included: 0, grossCentimes: 0, netToPayCentimes: 0, employerTotalCentimes: 0, ...extra };
+}
+
+function person(employeeId: string, name: string, o: { basis?: string; amount?: number; source?: string; dependents?: number; method?: string; net?: number; excluded?: Person['excludedReason'] } = {}): Person {
+  return {
+    id: `pe-${employeeId}`, employeeId, displayName: name, excludedReason: o.excluded ?? null, typed: {}, inputs: null,
+    source: o.basis ? { profile: { terms: { pay_basis: o.basis, amount_centimes: o.amount ?? 500_000, time_source: o.source ?? 'manual' }, facts: { dependents: o.dependents ?? 0, pay_method: o.method ?? 'virement' } } } : null,
+    warnings: [], lines: [], totals: o.net === undefined ? null : { net_to_pay_centimes: o.net }, choices: null, computedAt: null, filledAt: null,
+  };
+}
+
+const blank = (): FillDraft => draftOf({});
+
+describe('months and steps', () => {
+  it('reads a month input, steps back over a year, suggests the month after the latest live run', () => {
+    expect(parseMonthInput('2026-11')).toEqual({ year: 2026, month: 11 });
+    expect(parseMonthInput('2026-13')).toBeNull();
+    expect(parseMonthInput('')).toBeNull();
+    expect(previousMonth({ year: 2027, month: 1 })).toEqual({ year: 2026, month: 12 });
+    const rows = [row('a', 2026, 10, 'valide'), row('b', 2026, 11, 'annule'), row('c', 2026, 9, 'brouillon')];
+    expect(suggestedMonth(rows, new Date(2026, 5, 1))).toEqual({ year: 2026, month: 11 });
+    expect(suggestedMonth([], new Date(2026, 5, 15))).toEqual({ year: 2026, month: 6 });
+    expect(suggestedMonth([row('d', 2026, 12, 'brouillon')], new Date())).toEqual({ year: 2027, month: 1 });
+  });
+
+  it("finds last month's run that counts (never a cancelled one)", () => {
+    const rows = [row('x', 2026, 10, 'annule'), row('y', 2026, 10, 'brouillon'), row('z', 2026, 10, 'valide')];
+    expect(runOfMonth(rows, { year: 2026, month: 10 })?.id).toBe('z');
+    expect(runOfMonth([row('x', 2026, 10, 'annule')], { year: 2026, month: 10 })).toBeNull();
+  });
+
+  it('opens a draft on the typed input until a first compute, then on the results; a checked run on the check', () => {
+    expect(defaultStep({ status: 'brouillon', computedAt: null })).toBe('saisie');
+    expect(defaultStep({ status: 'brouillon', computedAt: '2026-11-30T10:00:00Z' })).toBe('calcul');
+    expect(defaultStep({ status: 'verifie', computedAt: '2026-11-30T10:00:00Z' })).toBe('controle');
+  });
+});
+
+describe('typing', () => {
+  it('hours as people write them, to whole minutes', () => {
+    expect(parseHours('8')).toBe(480);
+    expect(parseHours('7,5')).toBe(450);
+    expect(parseHours('7.25')).toBe(435);
+    expect(parseHours('7:30')).toBe(450);
+    expect(parseHours('7h30')).toBe(450);
+    expect(parseHours('191 h')).toBe(11460);
+    expect(parseHours('7:75')).toBeNull();
+    expect(parseHours('abc')).toBeNull();
+    expect(parseHours('8,33')).toBeNull();
+    expect(parseHours('745')).toBeNull();
+  });
+
+  it('days by halves', () => {
+    expect(parseHalfDays('1,5')).toBe(1.5);
+    expect(parseHalfDays('2')).toBe(2);
+    expect(parseHalfDays('1,25')).toBeNull();
+    expect(parseHalfDays('32')).toBeNull();
+  });
+
+  it('a day worker on Pointage: no day count, no CNSS days, overtime only moved out of the roll-call total', () => {
+    expect(fillShape('jour', 'attendance')).toEqual({ fullDays: false, workedMinutes: false, daysDeclared: false, absenceDays: false, overtime: ['night', 'restDay', 'restNight'] });
+    const d = { ...blank(), fullDays: '20', overtime: { day: '3', night: '2', restDay: '', restNight: '' }, paidHolidayDays: '1' };
+    // what does not fit is left out (the server would refuse it), what fits is sent
+    expect(typedOf(d, 'jour', 'attendance', parseMoney)).toEqual({ paidHolidayDays: 1, overtimeMinutes: { night: 120 } });
+  });
+
+  it('switching a day worker to typed time needs a reason; then days, halves and the day bucket are sent', () => {
+    const d = { ...blank(), manual: true, fullDays: '20', halfDays: '2', overtime: { day: '4', night: '', restDay: '', restNight: '' } };
+    expect(typedOf(d, 'jour', 'attendance', parseMoney)).toBe('reason');
+    expect(typedOf({ ...d, reason: ' feuille perdue ' }, 'jour', 'attendance', parseMoney)).toEqual({
+      timeSourceOverride: 'manual', overrideReason: 'feuille perdue', fullDays: 20, halfDays: 2, overtimeMinutes: { day: 240 },
+    });
+  });
+
+  it('monthly staff: unpaid absence by halves, no worked days; hourly typed: worked hours and CNSS days', () => {
+    expect(typedOf({ ...blank(), absenceDays: '1,5', fullDays: '3' }, 'mois', 'manual', parseMoney)).toEqual({ absenceDays: 1.5 });
+    expect(typedOf({ ...blank(), absenceDays: '1,25' }, 'mois', 'manual', parseMoney)).toBe('absenceDays');
+    expect(typedOf({ ...blank(), worked: '190:30', daysDeclared: '24', absenceDays: '1' }, 'heure', 'manual', parseMoney)).toEqual({ workedMinutes: 11430, daysDeclared: 24 });
+    expect(typedOf({ ...blank(), worked: 'beaucoup' }, 'heure', 'manual', parseMoney)).toBe('worked');
+  });
+
+  it('bonuses, refunds and advances in centimes; a dot-thousands amount or a missing rubric is refused; acks are kept', () => {
+    const d = {
+      ...blank(),
+      variables: [{ rubric: 'prime_imposable', amount: '250,00' }, { rubric: '', amount: '' }],
+      refunds: [{ rubric: 'frais_route', amount: '80' }],
+      advances: [{ ref: 'AV-1', amount: '500' }],
+      cnssMissingAck: true,
+    };
+    expect(typedOf(d, 'mois', 'manual', parseMoney)).toEqual({
+      variables: [{ rubric: 'prime_imposable', amountCentimes: 25_000 }], refunds: [{ rubric: 'frais_route', amountCentimes: 8_000 }],
+      advances: [{ ref: 'AV-1', amountCentimes: 50_000 }], cnssMissingAck: true,
+    });
+    expect(typedOf({ ...d, variables: [{ rubric: 'prime_imposable', amount: '1.250' }] }, 'mois', 'manual', parseMoney)).toBe('lineAmount');
+    expect(typedOf({ ...d, variables: [{ rubric: '', amount: '10' }] }, 'mois', 'manual', parseMoney)).toBe('lineRubric');
+    expect(typedOf({ ...d, advances: [{ ref: ' ', amount: '10' }] }, 'mois', 'manual', parseMoney)).toBe('advanceRef');
+  });
+
+  it('the dialog starts from what was typed and sends it back unchanged', () => {
+    const typed = { timeSourceOverride: 'manual' as const, overrideReason: 'r', fullDays: 21, halfDays: 1, paidLeaveDays: 1.5, overtimeMinutes: { night: 90, day: 60 }, advances: [{ ref: 'A', amountCentimes: 12_345 }], partialMonthAck: true };
+    expect(typedOf(draftOf(typed), 'jour', 'attendance', parseMoney)).toEqual(typed);
+  });
+});
+
+describe('changes since last month (stored values compared)', () => {
+  it('new, gone, pay, source, family, payment and net to pay', () => {
+    const prev = { people: [
+      person('a', 'Amina', { basis: 'mois', amount: 700_000, net: 600_000 }),
+      person('b', 'Brahim', { basis: 'jour', amount: 15_000, source: 'attendance', net: 300_000 }),
+      person('g', 'Ghita', { basis: 'mois', net: 400_000 }),
+      person('x', 'Excl', { excluded: 'no_pay_terms' }),
+    ] };
+    const now = { people: [
+      person('a', 'Amina', { basis: 'mois', amount: 750_000, dependents: 2, method: 'especes', net: 640_000 }),
+      person('b', 'Brahim', { basis: 'jour', amount: 15_000, source: 'manual', net: 300_000 }),
+      person('n', 'Nadia', { basis: 'heure', net: 100_000 }),
+      person('x', 'Excl', { basis: 'mois', net: 1 }),
+    ] };
+    const kinds = changesSince(prev, now).map((c) => `${c.name}:${c.kind}:${c.before ?? ''}>${c.after ?? ''}`);
+    expect(kinds).toEqual([
+      'Amina:amount:700000>750000', 'Amina:dependents:0>2', 'Amina:payMethod:virement>especes', 'Amina:netToPay:600000>640000',
+      'Brahim:source:attendance>manual', 'Nadia:new:>', 'Excl:new:>', 'Ghita:gone:>',
+    ]);
+  });
+
+  it("a RIB changed after last month's run was prepared is flagged; no previous run, no flag", () => {
+    const prev = row('p', 2026, 10, 'verifie', { computedAt: '2026-10-28T10:00:00.000Z', checkedAt: '2026-10-29T10:00:00.000Z' });
+    expect(ribChangedSince('2026-11-02T08:00:00.000Z', prev)).toBe(true);
+    expect(ribChangedSince('2026-10-28T12:00:00.000Z', prev)).toBe(false);
+    expect(ribChangedSince('2026-11-02T08:00:00.000Z', null)).toBe(false);
+    expect(ribChangedSince(null, prev)).toBe(false);
+  });
+});
+
+describe('codes in words', () => {
+  it('every warning, stale reason and refusal code has a sentence in French and in Arabic', () => {
+    for (const code of WARNING_CODES) {
+      expect(typeof at(fr, warningKey(code)), code).toBe('string');
+      expect(typeof at(ar, warningKey(code)), code).toBe('string');
+    }
+    expect(warningKey('brand_new_code')).toBe('warn.unknown');
+    for (const r of STALE_REASONS) expect(typeof at(fr, staleKey(r))).toBe('string');
+    expect(staleKey(null)).toBe('stale.other');
+    for (const code of [...REFUSAL_CODES, 'network', 'other']) {
+      expect(typeof at(fr, `errors.${code}`), code).toBe('string');
+      expect(typeof at(ar, `errors.${code}`), code).toBe('string');
+    }
+  });
+
+  it('maps the payroll refusals the brief lists, the network and the unknown', () => {
+    for (const code of ['parameter_missing', 'rate_unverified', 'stale', 'run_exists', 'run_blocked', 'time_source_unsupported', 'payroll_input_invalid', 'rubric_reserved', 'forbidden_role', 'already_decided', 'self_decision']) {
+      expect(refusalOf(new ApiFailure(409, code as never))).toBe(code);
+    }
+    expect(refusalOf(new ApiFailure(0, 'network'))).toBe('network');
+    expect(refusalOf(new ApiFailure(503, 'internal' as never))).toBe('network');
+    expect(refusalOf(new ApiFailure(409, 'something_new' as never))).toBe('other');
+    expect(refusalOf(new Error('x'))).toBe('other');
+    expect(fr.controle.ratesTitle).toBe('Taux non validés par le comptable');
+  });
+});

@@ -19,13 +19,13 @@
     "tableau-de-bord": "Tableau de bord",
     "clients-menu": "Clients",
     "factures": "Factures clients",
-    "avoirs": "Notes de crédit",
+    "avoirs": "Avoirs",
     "montants-a-regler": "Montants à régler",
     "paiements": "Paiements",
     "portefeuille": "Portefeuille",
     "remises": "Remises en banque",
     "releve-client": "Relevé client",
-    "relances": "Rapports de relance",
+    "relances": "Relances",
     "produits": "Produits",
     "clients": "Clients",
     "fournisseurs-menu": "Fournisseurs",
@@ -34,7 +34,7 @@
     "montants-fournisseurs": "Montants à régler",
     "paiements-fournisseurs": "Paiements",
     "factures-hors-delai": "Factures hors délai",
-    "notes-de-frais": "Notes de frais de l'employé",
+    "notes-de-frais": "Notes de frais",
     "comptes-bancaires": "Comptes bancaires",
     "produits-fournisseurs": "Produits",
     "fournisseurs": "Fournisseurs",
@@ -50,17 +50,17 @@
     "rapprocher": "Rapprocher",
     "verrouillage": "Dates de verrouillage",
     "analyse-menu": "Analyse",
-    "h-releve": "Rapports de relevé",
+    "h-releve": "États financiers",
     "bilan": "Bilan",
     "compte-resultat": "Compte de résultat",
     "flux-tresorerie": "Flux de trésorerie",
     "resume-general": "Résumé général",
-    "rapport-taxes": "Rapport de taxes",
+    "rapport-taxes": "Rapport de TVA",
     "h-audit": "Rapports d'audit",
     "grand-livre": "Grand livre",
     "balance-generale": "Balance générale",
     "rapport-journal": "Rapport du journal",
-    "h-partenaires": "Rapports de partenaires",
+    "h-partenaires": "Rapports des tiers",
     "livre-tiers": "Livre des tiers",
     "balance-clients": "Balance âgée des clients",
     "balance-fournisseurs": "Balance âgée des fournisseurs",
@@ -82,20 +82,20 @@
     "incoterms": "Incoterms",
     "h-banques": "Banques",
     "ajouter-banque": "Ajouter un compte bancaire",
-    "modeles-reconciliation": "Modèles de réconciliation",
+    "modeles-reconciliation": "Modèles de rapprochement",
     "synchronisation": "Synchronisation en ligne",
     "h-comptabilite": "Comptabilité",
     "plan-comptable": "Plan comptable",
     "taxes": "Taxes",
     "journaux": "Journaux",
     "devises": "Devises",
-    "positions-fiscales": "Positions fiscales",
+    "positions-fiscales": "Régimes fiscaux",
     "groupes-journaux": "Groupes de journaux",
     "unites-fiscales": "Unités fiscales",
     "h-paiements": "Paiements",
     "fournisseurs-paiement": "Fournisseurs de paiement",
     "h-config-gestion": "Gestion",
-    "modeles-actif": "Modèles d'actif",
+    "modeles-actif": "Modèles d'immobilisation",
     "categories-produits": "Catégories de produits",
     "h-analytique": "Comptabilité analytique",
     "modeles-distribution": "Modèles de distribution analytique",
@@ -111,23 +111,23 @@
     "cash": "Espèces",
     "pos": "Point de vente",
     "newInvoice": "Nouvelle facture",
-    "upload": "Charger",
+    "upload": "Importer",
     "createManually": "Créer manuellement",
     "newEntry": "Nouvelle écriture",
     "connectBank": "Connecter la banque",
     "newTransaction": "Nouvelle transaction",
     "importFile": "Importer un fichier",
-    "toValidate_one": "{{count}} Facture à valider",
-    "toValidate_other": "{{count}} Factures à valider",
-    "unpaid_one": "{{count}} Facture impayée",
-    "unpaid_other": "{{count}} Factures impayées",
-    "overdue_one": "{{count}} Facture en retard",
-    "overdue_other": "{{count}} Factures en retard",
-    "billsUnpaid_one": "{{count}} Facture à payer",
-    "billsUnpaid_other": "{{count}} Factures à payer",
-    "billsOverdue_one": "{{count}} Facture en retard",
-    "billsOverdue_other": "{{count}} Factures en retard",
-    "sequenceGaps": "Écarts dans la séquence",
+    "toValidate_one": "{{count}} facture à valider",
+    "toValidate_other": "{{count}} factures à valider",
+    "unpaid_one": "{{count}} facture impayée",
+    "unpaid_other": "{{count}} factures impayées",
+    "overdue_one": "{{count}} facture en retard",
+    "overdue_other": "{{count}} factures en retard",
+    "billsUnpaid_one": "{{count}} facture à payer",
+    "billsUnpaid_other": "{{count}} factures à payer",
+    "billsOverdue_one": "{{count}} facture en retard",
+    "billsOverdue_other": "{{count}} factures en retard",
+    "sequenceGaps": "Trous dans la numérotation",
     "defaultRegister": "Caisse par défaut",
     "noClosing": "Aucun relevé équilibré",
     "noRegisters": "Aucune caisse active.",
@@ -145,14 +145,14 @@
       "save": "Enregistrer",
       "saved": "Solde bancaire enregistré."
     },
-    "empty": "Rien à montrer ici avec vos droits.",
+    "empty": "Rien à afficher ici avec vos droits.",
     "buckets": {
-      "due": "Dû",
+      "due": "Échu",
       "lastWeek": "Semaine passée",
       "thisWeek": "Cette semaine",
       "nextWeek": "Semaine prochaine",
       "week2": "Dans 2 semaines",
-      "notDue": "Pas dû"
+      "notDue": "Non échu"
     }
   },
   "factures": {
@@ -192,7 +192,7 @@
       "cancelled": "Annulé",
       "unpaid": "Impayé",
       "paid": "Payé",
-      "overdue": "Retard"
+      "overdue": "En retard"
     },
     "groupBy": {
       "customer": "Client",
@@ -254,7 +254,7 @@
       "amount": "Montant",
       "allocated": "Montant affecté",
       "date": "Date",
-      "memo": "Mémo",
+      "memo": "Libellé",
       "instrument": "Numéro",
       "bank": "Banque",
       "drawer": "Tireur",
@@ -315,7 +315,7 @@
       "cancelled": "Annulé"
     },
     "fields": {
-      "printedVat": "Recopiez la TVA indiquée sur la facture du fournisseur. Le taux de chaque ligne sert au rapport de taxes.",
+      "printedVat": "Recopiez la TVA indiquée sur la facture du fournisseur. Le taux de chaque ligne sert au rapport de TVA.",
       "supplier": "Fournisseur",
       "reference": "Référence de la facture",
       "file": "Pièce",
@@ -332,14 +332,14 @@
       "description": "Libellé",
       "qty": "Quantité",
       "total": "Hors taxes",
-      "rate": "Taxes",
+      "rate": "Taux de TVA",
       "vat": "TVA",
       "ttc": "Total TTC"
     },
     "totals": {
       "ht": "Montant hors taxes :",
       "vat": "TVA :",
-      "total": "Total :",
+      "total": "Total TTC :",
       "paidOn": "Payé le {{date}}",
       "due": "Montant dû :"
     },
@@ -357,7 +357,7 @@
       "save": "Enregistrer",
       "loadError": "Impossible de charger la facture d’origine.",
       "automatic": "Association automatique",
-      "noMatch": "Aucune ligne du même article et taux de TVA",
+      "noMatch": "Aucune ligne avec le même article et le même taux de TVA",
       "saveError": "Impossible d’enregistrer les liens. Rechargez l’avoir et vérifiez les lignes sélectionnées.",
       "required": "Ouvrez « Associer les lignes à la facture d’origine » et sélectionnez la ligne qui correspond à chaque ligne ambiguë de l’avoir.",
       "invalid": "Le lien doit désigner une ligne de la facture d’origine pour le même article et le même taux de TVA.",
@@ -372,18 +372,18 @@
     },
     "confirmStore": {
       "title": "Confirmer la facture",
-      "body": "Cette facture apporte des articles : choisissez où le stock entre. Le stock n'entre qu'à la confirmation.",
+      "body": "Cette facture comporte des articles : choisissez l'emplacement où ils entrent en stock. Le stock n'est mis à jour qu'à la confirmation.",
       "store": "Emplacement de réception",
-      "storesFailed": "La liste des emplacements n'a pas pu être lue : seul le dépôt par défaut est proposé.",
-      "changed": "Cette facture a changé entre-temps (déjà confirmée ou refusée) : fermez et rechargez la page.",
-      "default": "Dépôt par défaut",
+      "storesFailed": "La liste des emplacements n'a pas pu être chargée : seul l'entrepôt par défaut est proposé.",
+      "changed": "Cette facture a été modifiée entre-temps (déjà confirmée ou refusée) : fermez et rechargez la page.",
+      "default": "Entrepôt par défaut",
       "confirm": "Confirmer",
-      "alreadyReceived": "Stock déjà reçu : rien ne bouge en stock.",
-      "alreadyReceivedOn": "Stock déjà reçu sur {{docs}} : rien ne bouge en stock."
+      "alreadyReceived": "Stock déjà reçu : le stock ne change pas.",
+      "alreadyReceivedOn": "Stock déjà reçu sur {{docs}} : le stock ne change pas."
     },
     "checkRequired": {
       "title": "Vérification nécessaire",
-      "body": "Cette facture a été saisie sans pièce : le Vérificateur doit l'approuver telle qu'elle est avant qu'on la confirme."
+      "body": "Cette facture a été saisie sans pièce : le Vérificateur doit l'approuver telle quelle avant sa confirmation."
     },
     "rejectConfirm": {
       "title": "Annuler cette facture ?",
@@ -392,9 +392,9 @@
     },
     "errors": {
       "invalid_transition": "Cette facture ne peut pas être confirmée dans cet état.",
-      "invalid_event": "La facture a changé : rechargez la page puis confirmez.",
+      "invalid_event": "La facture a été modifiée : rechargez la page puis confirmez.",
       "empty_document": "La facture n'a aucune ligne : ajoutez-en une avant de confirmer.",
-      "maybeSaved": "Cette facture a peut-être déjà été enregistrée — vérifiez la liste des factures fournisseurs avant de recommencer.",
+      "maybeSaved": "Cette facture a peut-être déjà été enregistrée : vérifiez la liste des factures fournisseurs avant de recommencer.",
       "linesLocked": "Les lignes de cette facture viennent d'une commande ou d'une réception : elles ne peuvent pas être modifiées ici, sinon leur lien avec la réception serait perdu. Annulez vos changements de lignes (l'en-tête peut être enregistré), ou rejetez la facture et recréez-la depuis la commande.",
       "invoiceDate": "La date de la facture manque (ou elle est dans le futur) : saisissez-la avant de demander la vérification ou de confirmer."
     },
@@ -408,7 +408,7 @@
       "approved": "Sans pièce · approuvée par {{name}}.",
       "selfApproved": "Auto-approuvé · sans pièce scannée ({{name}}).",
       "rejected": "Sans pièce · refusée par le Vérificateur : corrigez la facture puis redemandez la vérification.",
-      "changed": "La facture a changé depuis la demande de vérification : redemandez-la.",
+      "changed": "La facture a été modifiée depuis la demande de vérification : redemandez-la.",
       "needsCheck": "À compléter : {{reason}}"
     },
     "smart": {
@@ -419,10 +419,10 @@
     },
     "supplierReturnLinks": {
       "title": "Retours fournisseur liés",
-      "body": "Une ligne liée à un retour déjà sorti du stock ne sort rien de plus à la confirmation.",
+      "body": "Une ligne liée à un retour déjà sorti du stock ne retire rien de plus du stock à la confirmation.",
       "line": "{{item}} · {{qty}} {{unit}} retournés",
       "open": "{{qty}} {{unit}} à créditer",
-      "noLink": "Pas de retour (la marchandise sort à la confirmation)",
+      "noLink": "Pas de retour (la marchandise sort du stock à la confirmation)",
       "noReturn": "Aucun retour fournisseur ouvert",
       "none": "Aucune ligne de cet avoir ne retourne de marchandise.",
       "loading": "Chargement…",
@@ -443,9 +443,9 @@
       "unknown_invoice": "la facture d'origine de cet avoir est introuvable",
       "unknown_item": "l'article d'une ligne est introuvable",
       "unknown_unit": "l'unité d'une ligne est introuvable",
-      "invalid_qty": "la quantité d'une ligne n'est pas valable",
+      "invalid_qty": "la quantité d'une ligne n'est pas valide",
       "invalid_line": "une ligne est incomplète",
-      "invalid_amount": "le montant d'une ligne n'est pas valable",
+      "invalid_amount": "le montant d'une ligne n'est pas valide",
       "invalid_rate": "le taux de TVA d'une ligne n'est pas dans la liste de la société",
       "unknown_receipt_line": "une ligne vise une réception introuvable",
       "invalid_project": "une ligne vise un projet introuvable",
@@ -491,7 +491,7 @@
       "amount": "Saisissez un montant (par exemple 1 250,00).",
       "paidOn": "Saisissez la date du paiement.",
       "number": "Saisissez le numéro du chèque ou de la LCN.",
-      "dueDate": "Une LCN a besoin de sa date d'échéance.",
+      "dueDate": "Indiquez la date d'échéance de la LCN.",
       "register": "Choisissez la caisse qui reçoit les espèces."
     },
     "status": {
@@ -522,13 +522,13 @@
       "customer": "Client",
       "supplier": "Fournisseur",
       "search": "Tapez au moins 2 lettres du nom…",
-      "none": "Aucun partenaire trouvé.",
+      "none": "Aucun client ou fournisseur trouvé.",
       "change": "Changer",
       "allocations": "Répartition sur les factures ouvertes",
-      "advanceHint": "Tapez un montant sur une ou plusieurs factures. Ce qui n'est pas réparti reste libre (une avance) : vous l'affecterez plus tard avec « Affecter » sur le paiement.",
+      "advanceHint": "Saisissez un montant sur une ou plusieurs factures. Ce qui n'est pas réparti reste disponible (avance) : vous pourrez l'affecter plus tard avec « Affecter » sur le paiement.",
       "invalid": {
-        "partner": "Choisissez d'abord le partenaire.",
-        "allocation": "Un montant réparti n'est pas valable (par exemple 1 250,00).",
+        "partner": "Choisissez d'abord le client ou le fournisseur.",
+        "allocation": "Un montant réparti n'est pas valide (par exemple 1 250,00).",
         "allocTooMuch": "Les montants répartis dépassent le paiement."
       }
     },
@@ -543,7 +543,7 @@
     },
     "release": {
       "title": "Annuler le lettrage",
-      "body": "Ce paiement ne paiera plus ce document : le montant redevient dû.",
+      "body": "Ce paiement ne sera plus affecté à ce document : le montant redevient dû.",
       "payment": "Paiement",
       "confirm": "Annuler le lettrage"
     },
@@ -554,7 +554,7 @@
       "EQUIPMENT_WORKS": "Équipements et travaux",
       "LISTED_SERVICE": "Prestations de services visées",
       "title": "Retenue de TVA ou justificatif espèces",
-      "gross": "TTC éteint, retenue comprise (DH)",
+      "gross": "TTC réglé, retenue comprise (DH)",
       "certificate": "Référence de l’attestation RAS",
       "exception": "Exception au règlement en espèces",
       "none": "Aucune",
@@ -573,18 +573,18 @@
       "supplier_return_posting_unavailable": "Les écritures de cette ancienne facture ne permettent pas d’identifier le compte de la ligne d’origine. Demandez à votre comptable de vérifier cet avoir.",
       "batch_required": "Un article de cette facture suit des lots : le lot doit être indiqué avant de recevoir le stock.",
       "pin": "Code PIN non saisi : rien n'a été enregistré.",
-      "forbidden": "Vous n'avez pas le droit de faire cela.",
+      "forbidden": "Vous n'avez pas l'autorisation pour cette action.",
       "seller_cash_art_193": "Article 193 : cette facture atteint 20 000 DH. Un règlement en espèces exige un justificatif prévu par la loi.",
       "backdated_settlement": "Un règlement ultérieur a déjà utilisé le plafond de cette période.",
       "last_closed_turnover_ht_required": "Renseignez le chiffre d’affaires HT du dernier exercice clos pour calculer la retenue.",
       "ras_certificate_required": "Indiquez la référence de l’attestation de retenue à la source.",
       "net_settlement_mismatch": "Le montant versé doit correspondre au TTC réglé diminué de la retenue calculée.",
       "over_allocated": "Montant trop élevé : il dépasse ce qui reste à payer ou ce qui reste du paiement.",
-      "partner_mismatch": "Ce paiement et ce document ne sont pas du même partenaire.",
-      "invalid_transition": "Ce paiement ne peut plus changer ainsi (il a déjà changé d'état).",
-      "invalid_date": "Date refusée : pas dans le futur, ni avant le dernier changement.",
-      "invalid_event": "Cette opération a peut-être déjà été enregistrée — rechargez et vérifiez avant de recommencer.",
-      "already_decided": "C'est déjà fait : la page montre l'état actuel.",
+      "partner_mismatch": "Ce paiement et ce document ne concernent pas le même client ou fournisseur.",
+      "invalid_transition": "Ce paiement ne peut plus être modifié ainsi (son statut a déjà changé).",
+      "invalid_date": "Date refusée : elle ne peut être ni dans le futur, ni avant la dernière modification.",
+      "invalid_event": "Cette opération a peut-être déjà été enregistrée : rechargez la page et vérifiez avant de recommencer.",
+      "already_decided": "Déjà fait : la page affiche l'état actuel.",
       "not_found": "Document introuvable.",
       "cash_default_required": "Plusieurs caisses sont actives. Demandez au propriétaire de définir la caisse par défaut dans Comptabilité.",
       "insufficient_cash": "La caisse ne contient pas assez d'espèces pour ce paiement.",
@@ -598,15 +598,15 @@
   },
   "attach": {
     "title": "Joindre la pièce",
-    "body": "Choisissez le scan ou la photo de la facture du fournisseur (PDF, JPEG, PNG ou WebP, 5 Mo au plus). Une fois jointe, la pièce ne change plus.",
+    "body": "Choisissez le scan ou la photo de la facture du fournisseur (PDF, JPEG, PNG ou WebP, 5 Mo maximum). Une fois jointe, la pièce ne peut plus être modifiée.",
     "file": "Fichier",
     "confirm": "Joindre",
     "done": "Pièce jointe.",
     "refusal": {
       "file_in_use": "Ce fichier est déjà la pièce d'un autre document (facture, réception, paiement ou note de frais). Choisissez le bon fichier.",
-      "already_decided": "Une pièce est déjà jointe à cette facture : elle ne change plus.",
+      "already_decided": "Une pièce est déjà jointe à cette facture : elle ne peut plus être modifiée.",
       "invalid_file": "Ce fichier n'est pas un PDF ni une image lisible.",
-      "too_large": "Fichier trop lourd : 5 Mo au plus.",
+      "too_large": "Fichier trop lourd : 5 Mo maximum.",
       "network": "Pas de réponse du serveur. Réessayez : le fichier ne sera pas enregistré deux fois.",
       "forbidden": "Vous n'avez pas le droit de joindre une pièce.",
       "unsupported": "Cet appareil ne peut pas envoyer de fichier.",
@@ -635,19 +635,19 @@
       "costBasis": "Votre société récupère-t-elle la TVA sur ses achats ?"
     },
     "desc": {
-      "invoicingLive": "Les factures confirmées reçoivent leur numéro légal. Ne se met en service que lorsque les mentions obligatoires sont vérifiées.",
-      "numberFormat": "Exemple : {kind_prefix}-{year}-{number:0000}. Ne change plus dès que la facturation est en service ou qu'une facture est numérotée.",
-      "costBasis": "Oui : le stock et les coûts sont comptés hors taxe, car la TVA payée aux fournisseurs vous est rendue (le cas normal d'une société qui facture la TVA). Non : ils sont comptés TTC, car cette TVA reste à votre charge (auto-entrepreneur, activité exonérée sans droit à déduction). Modifiable jusqu'au premier mouvement de stock."
+      "invoicingLive": "Les factures confirmées reçoivent leur numéro légal. S'active uniquement lorsque les mentions obligatoires sont vérifiées.",
+      "numberFormat": "Exemple : {kind_prefix}-{year}-{number:0000}. Ne peut plus être modifié dès que la facturation officielle est activée ou qu'une facture est numérotée.",
+      "costBasis": "Oui : le stock et les coûts sont comptés hors taxes, car la TVA payée aux fournisseurs vous est rendue (le cas normal d'une société qui facture la TVA). Non : ils sont comptés TTC, car cette TVA reste à votre charge (auto-entrepreneur, activité exonérée sans droit à déduction). Modifiable jusqu'au premier mouvement de stock."
     },
     "errors": {
-      "format_locked": "Le format ne change plus : la facturation est en service ou une facture est déjà numérotée.",
-      "invalid_event": "Format refusé : il faut {kind_prefix}, {year} et {number} (ou {number:0000}), sans autre accolade, 64 caractères au plus.",
-      "mentions_unverified": "La facturation ne peut pas être mise en service : une mention obligatoire de la société n'est pas encore vérifiée.",
-      "forbidden_role": "Seul le propriétaire peut changer ce réglage.",
-      "pin_required": "Code PIN non saisi : rien n'a été changé.",
-      "oneAtATime": "Rien n'a été changé : enregistrez un réglage à la fois, chacun avec votre code PIN.",
-      "basis_locked": "La base ne change plus : la société a déjà un mouvement de stock. Rien n'a été changé.",
-      "ledger_live_basis": "La base ne change plus : la comptabilité générale a été mise en service. Rien n'a été changé."
+      "format_locked": "Le format ne peut plus être modifié : la facturation officielle est activée ou une facture est déjà numérotée.",
+      "invalid_event": "Format refusé : il faut {kind_prefix}, {year} et {number} (ou {number:0000}), sans autre accolade, 64 caractères maximum.",
+      "mentions_unverified": "La facturation officielle ne peut pas être activée : une mention obligatoire de la société n'est pas encore vérifiée.",
+      "forbidden_role": "Seul le propriétaire peut modifier ce réglage.",
+      "pin_required": "Code PIN non saisi : rien n'a été modifié.",
+      "oneAtATime": "Rien n'a été modifié : enregistrez un réglage à la fois, chacun avec votre code PIN.",
+      "basis_locked": "La base ne peut plus être modifiée : la société a déjà un mouvement de stock. Rien n'a été modifié.",
+      "ledger_live_basis": "La base ne peut plus être modifiée : la comptabilité générale a été activée. Rien n'a été modifié."
     },
     "blocked": {
       "legalWaiting": "Bloqué : les informations légales de la société attendent encore l'approbation dans Vérification.",
@@ -663,7 +663,7 @@
       "active": "Active",
       "yes": "Oui",
       "no": "Non",
-      "retiredRate": "{{rate}} · plus en vigueur en 2026",
+      "retiredRate": "{{rate}} · plus en vigueur depuis 2026",
       "actions": {
         "edit": "Modifier"
       },
@@ -679,35 +679,35 @@
         "oneOnly": "Choisissez un seul taux à la fois.",
         "gone": "Ce taux n'est plus dans la liste. Rechargez la page.",
         "confirmTitle": "Désactiver ce taux ?",
-        "confirmText": "Le taux {{rate}} reste sur les devis et factures déjà faits, mais il ne pourra plus être choisi sur de nouvelles lignes.",
+        "confirmText": "Le taux {{rate}} reste sur les devis et factures déjà établis, mais il ne pourra plus être choisi sur de nouvelles lignes.",
         "confirmNoReturn": "Ce taux n'est plus en vigueur en 2026 : une fois désactivé, il ne pourra plus être réactivé.",
         "confirm": "Désactiver"
       },
       "refusal": {
-        "rate": "Taux non valide : tapez un nombre de 0 à 100, avec 2 chiffres au plus après la virgule (par exemple 20 ou 10).",
+        "rate": "Taux non valide : saisissez un nombre de 0 à 100, avec 2 décimales maximum (par exemple 20 ou 10).",
         "retired": "Depuis le 1er janvier 2026, seuls les taux de 20 %, 10 % et 0 % (exonéré) peuvent être créés ou actifs. Un ancien taux (7 %, 14 %…) reste sur les documents d'avant 2026 : laissez-le inactif.",
-        "exists": "Ce taux est déjà dans la liste : rien n'a été changé. Utilisez « Modifier » sur ce taux pour changer son nom.",
-        "label": "Nom refusé : 60 caractères au plus, sans caractère spécial invisible.",
+        "exists": "Ce taux est déjà dans la liste : rien n'a été modifié. Utilisez « Modifier » sur ce taux pour changer son nom.",
+        "label": "Nom refusé : 60 caractères maximum, sans caractère spécial invisible.",
         "amount": "Taux refusé : il doit être entre 0 et 100 %.",
-        "forbidden": "Vous n'avez pas le droit de changer les taxes.",
-        "pin": "Code PIN non saisi : rien n'a été changé.",
+        "forbidden": "Vous n'avez pas le droit de modifier les taxes.",
+        "pin": "Code PIN non saisi : rien n'a été modifié.",
         "network": "Pas de réponse du serveur. Rechargez la page pour vérifier, puis réessayez.",
-        "other": "Rien n'a été changé. Rechargez la page et réessayez."
+        "other": "Rien n'a été modifié. Rechargez la page et réessayez."
       }
     },
     "costBasis": {
-      "yes": "Oui : stock et coûts hors taxe",
+      "yes": "Oui : stock et coûts hors taxes",
       "no": "Non : stock et coûts TTC",
       "locked": "Fixé depuis le premier mouvement de stock. Changer de base ensuite se fera avec un outil séparé qui revalorise le stock : ce réglage ne le fait pas.",
-      "ttcWithVat": "Votre stock est valorisé TTC alors que vous facturez la TVA. Si votre société récupère la TVA sur ses achats, vos coûts et vos marges comptent cette TVA en trop. Parlez-en à votre comptable : le passage en hors taxe sera un outil séparé.",
+      "ttcWithVat": "Votre stock est valorisé TTC alors que vous facturez la TVA. Si votre société récupère la TVA sur ses achats, vos coûts et vos marges comptent cette TVA en trop. Parlez-en à votre comptable : le passage en hors taxes se fera avec un outil séparé.",
       "prorata": "Prorata de déduction : la part de TVA non récupérable n'est pas encore ajoutée au coût du stock.",
-      "ledger": "Fixé : la comptabilité générale a été mise en service, elle enregistre sur cette base. Un changement ne peut se faire qu'avec l'équipe Mosaid."
+      "ledger": "Fixé : la comptabilité générale a été activée et enregistre sur cette base. Un changement n'est possible qu'avec l'équipe Mosaid."
     },
     "costBasisSwitch": {
-      "open": "Passer en hors taxe",
-      "viewReport": "Voir le rapport de passage en hors taxe",
-      "title": "Passer le stock en hors taxe",
-      "reportTitle": "Rapport de passage en hors taxe",
+      "open": "Passer en hors taxes",
+      "viewReport": "Voir le rapport de passage en hors taxes",
+      "title": "Passer le stock en hors taxes",
+      "reportTitle": "Rapport de passage en hors taxes",
       "intro": "Cet outil retire du stock actuel la TVA réelle portée par vos réceptions (des plus récentes aux plus anciennes), sans modifier aucun document passé. Un rapport justificatif est conservé.",
       "question3455": "Votre comptable a-t-il déjà récupéré la TVA de ces achats ?",
       "answerYes": "Oui, déjà récupérée",
@@ -715,7 +715,7 @@
       "answerUnknown": "Je ne sais pas",
       "pickAnswerFirst": "Répondez à la question ci-dessus avant de confirmer.",
       "accountantStampTitle": "TVA non récupérée : régularisation à valider par l'expert-comptable",
-      "accountantStampBody": "Mosaid passe votre stock en hors taxe mais ne comptabilise aucune écriture de TVA (compte 3455). Remettez ce rapport à votre expert-comptable.",
+      "accountantStampBody": "Mosaid passe votre stock en hors taxes mais ne comptabilise aucune écriture de TVA (compte 3455). Remettez ce rapport à votre expert-comptable.",
       "summary": {
         "itemsRevalued": "Articles réévalués",
         "valueBefore": "Stock avant (TTC)",
@@ -781,24 +781,24 @@
       },
       "ratePct": "{{rate}} %",
       "openingRef": "Stock initial",
-      "eticText": "Changement de méthode d'évaluation des stocks (passage du coût TTC au coût hors taxe récupérable) au {{date}} : {{count}} article(s) réévalué(s) pour un écart total de {{amount}}.",
+      "eticText": "Changement de méthode d'évaluation des stocks (passage du coût TTC au coût hors TVA récupérable) au {{date}} : {{count}} article(s) réévalué(s) pour un écart total de {{amount}}.",
       "copyEtic": "Copier la phrase ETIC",
       "copied": "Copié",
       "exportExcel": "Exporter (Excel)",
       "exportCsv": "Exporter (CSV)",
-      "confirm": "Confirmer le passage en hors taxe",
+      "confirm": "Confirmer le passage en hors taxes",
       "working": "Passage en cours…",
-      "done": "Le stock est passé en hors taxe. Conservez le rapport justificatif.",
+      "done": "Le stock est passé en hors taxes. Conservez le rapport justificatif.",
       "close": "Fermer",
       "cancel": "Annuler",
-      "noItems": "Aucun article en stock à réévaluer : seule la base de valorisation passe en hors taxe.",
+      "noItems": "Aucun article en stock à réévaluer : seule la base de valorisation passe en hors taxes.",
       "errors": {
-        "already_decided": "La société est déjà en hors taxe.",
-        "ledger_live_basis": "Impossible : la comptabilité générale a été mise en service. Contactez l'équipe Mosaid.",
+        "already_decided": "La société est déjà en hors taxes.",
+        "ledger_live_basis": "Impossible : la comptabilité générale a été activée. Contactez l'équipe Mosaid.",
         "forbidden_role": "Seul le propriétaire peut effectuer ce passage.",
-        "pin_required": "Code PIN non saisi : rien n'a été changé.",
+        "pin_required": "Code PIN non saisi : rien n'a été modifié.",
         "invalid_event": "Cette opération a peut-être déjà été enregistrée : rechargez la page et vérifiez.",
-        "other": "Le passage en hors taxe a échoué. Rechargez la page et réessayez."
+        "other": "Le passage en hors taxes a échoué. Rechargez la page et réessayez."
       }
     }
   },
@@ -897,11 +897,11 @@
       "done": "Remise validée"
     },
     "errors": {
-      "instrument_unavailable": "Un chèque n'est plus disponible (déjà sur une autre remise ou déjà changé). Rechargez la remise.",
+      "instrument_unavailable": "Un chèque n'est plus disponible (déjà sur une autre remise, ou son statut a changé). Rechargez la remise.",
       "invalid_transition": "Cette remise n'est plus un brouillon.",
       "empty_document": "Ajoutez au moins un chèque ou une LCN avant de valider.",
-      "invalid_date": "Date refusée : pas dans le futur, ni avant le dernier changement d'un chèque.",
-      "already_decided": "C'est déjà fait : la page montre l'état actuel."
+      "invalid_date": "Date refusée : elle ne peut être ni dans le futur, ni avant la dernière modification d'un chèque.",
+      "already_decided": "Déjà fait : la page affiche l'état actuel."
     }
   },
   "releve": {
@@ -926,7 +926,7 @@
     "kind": {
       "invoice": "Facture",
       "opening": "Solde d'ouverture",
-      "credit_note": "Note de crédit",
+      "credit_note": "Avoir",
       "payment": "Paiement",
       "payment_bounced": "Paiement rejeté",
       "payment_cancelled": "Paiement annulé",
@@ -941,7 +941,7 @@
     }
   },
   "horsDelai": {
-    "note": "Liste pour le comptable — aucune pénalité calculée, voir le comptable.",
+    "note": "Liste destinée au comptable : aucune pénalité n'est calculée ici.",
     "asOf": "Au",
     "empty": "Aucune facture fournisseur au-delà de {{days}} jours.",
     "bandSecond": "Plus de {{days}} jours",
@@ -953,7 +953,7 @@
       "second": "Second seuil (jours)",
       "save": "Enregistrer",
       "saved": "Seuils enregistrés",
-      "invalid": "Le premier seuil doit être plus petit que le second (entre 1 et 3650 jours).",
+      "invalid": "Le premier seuil doit être inférieur au second (entre 1 et 3650 jours).",
       "readOnly": "Seuils : {{first}} et {{second}} jours."
     },
     "columns": {
@@ -971,7 +971,7 @@
   "rapports": {
     "loading": "Chargement…",
     "asOf": "Au",
-    "asOfToday": "Date vide : aujourd'hui.",
+    "asOfToday": "Sans date : aujourd'hui.",
     "aging": {
       "scroll": "Faites défiler le tableau pour lire tous les montants.",
       "note": "Montants calculés par la base de données à la date choisie. Tranches : 1 à 30, 31 à 60, 61 à 90 et plus de 90 jours après l'échéance.",
@@ -1008,7 +1008,7 @@
       "emptySuppliers": "Aucune somme due aux fournisseurs à cette date."
     },
     "vat": {
-      "note": "TVA du mois calculée par la base de données (factures validées, factures fournisseurs confirmées, dépenses) et TVA réglée dans le mois. Aucun total n'est calculé ici : voir le comptable pour la déclaration.",
+      "note": "TVA du mois calculée par la base de données (factures validées, factures fournisseurs confirmées, dépenses) et TVA réglée dans le mois. Aucun total n'est calculé ici : adressez-vous au comptable pour la déclaration.",
       "rate": "{{value}} %",
       "rateUnknown": "Taux non précisé",
       "badYear": "Année entre 2000 et 2100, sur 4 chiffres.",
@@ -1054,11 +1054,11 @@
         "11": "Novembre",
         "12": "Décembre"
       },
-      "ttcNote": "Votre société est en base TTC : la TVA payée sur les achats et les dépenses fait partie de vos coûts. Elle est montrée ici pour information, elle n'est pas à déduire.",
-      "openingCollected": "{{amount}} encaissés ce mois sur des factures d'avant Mosaid : leur TVA n'est pas calculée ici. Voyez avec votre comptable.",
-      "openingDeductible": "{{amount}} réglés ce mois sur des factures fournisseurs d'avant Mosaid : leur TVA n'est pas calculée ici. Voyez avec votre comptable.",
-      "openingCollectedRange": "{{amount}} encaissés sur la période sur des factures d'avant Mosaid : leur TVA n'est pas calculée ici. Voyez avec votre comptable.",
-      "openingDeductibleRange": "{{amount}} réglés sur la période sur des factures fournisseurs d'avant Mosaid : leur TVA n'est pas calculée ici. Voyez avec votre comptable."
+      "ttcNote": "Votre société est en base TTC : la TVA payée sur les achats et les dépenses fait partie de vos coûts. Elle est affichée ici à titre indicatif ; elle n'est pas déductible.",
+      "openingCollected": "{{amount}} encaissés ce mois sur des factures d'avant Mosaid : leur TVA n'est pas calculée ici. Vérifiez avec votre comptable.",
+      "openingDeductible": "{{amount}} réglés ce mois sur des factures fournisseurs d'avant Mosaid : leur TVA n'est pas calculée ici. Vérifiez avec votre comptable.",
+      "openingCollectedRange": "{{amount}} encaissés sur la période sur des factures d'avant Mosaid : leur TVA n'est pas calculée ici. Vérifiez avec votre comptable.",
+      "openingDeductibleRange": "{{amount}} réglés sur la période sur des factures fournisseurs d'avant Mosaid : leur TVA n'est pas calculée ici. Vérifiez avec votre comptable."
     }
   },
   "sage-task-3": {
@@ -1105,22 +1105,22 @@
     "issue_running": "Écart au solde de la ligne",
     "issue_opening": "Écart au solde du relevé précédent",
     "issue_closing": "Écart au solde final",
-    "issue_sequence": "Période déjà couverte ou postérieure déjà enregistrée",
-    "file": "Fichier CSV ou Excel (5 Mio maximum)",
+    "issue_sequence": "Période déjà couverte, ou une période plus récente est déjà enregistrée",
+    "file": "Fichier CSV ou Excel (5 Mo maximum)",
     "partialInstrument": "Rapprocher tout ou partie d’un paiement",
     "finalCentime": "Confirmer le dernier centime et passer le chèque ou l’effet au statut encaissé",
     "undoWarning": "L’annulation retire seulement ce lien. Le statut du paiement reste inchangé et les affectations libérées le restent.",
     "pendingAccountant": "À traiter par le comptable",
     "manualOverride": "rapprochement manuel",
     "confirmSlip": "Confirmer l’encaissement du bordereau",
-    "confirmBounce": "Confirmer le rejet de l’instrument",
+    "confirmBounce": "Confirmer le rejet du chèque ou de l’effet",
     "cancelEffect": "Annuler",
     "instrumentsCleared": "Ces chèques ou effets passeront au statut encaissé.",
     "instrumentBounced": "Ce chèque ou effet sera rejeté :",
     "reopened": "Les montants suivants seront de nouveau dus sur ces factures :",
     "noReopen": "Aucune facture ne sera rouverte.",
     "unavailable": "Paiement indisponible.",
-    "splitSlip": "Un bordereau de plus de 50 instruments doit être encaissé en plusieurs fois, en sélectionnant les paiements séparément.",
+    "splitSlip": "Un bordereau de plus de 50 chèques ou effets doit être encaissé en plusieurs fois, en sélectionnant les paiements séparément.",
     "noAccounts": "Aucun compte bancaire configuré. Ajoutez un compte bancaire pour importer un relevé.",
     "addAccount": "Ajouter un compte bancaire",
     "gridExample": "Exemple : 2026-11-26 ; Virement Omar Amrani ; 1500,00 ; 125000,00 — le montant s’écrit 200.00, +200.00 ou 200,00 ; la date 2026-11-26 ou 26/11/2026.",
@@ -1165,7 +1165,7 @@
     "defaultBadge": "Par défaut",
     "actions": "Actions",
     "edit": "Modifier",
-    "setDefault": "Par défaut",
+    "setDefault": "Définir par défaut",
     "deactivate": "Désactiver",
     "save": "Enregistrer",
     "saved": "Compte bancaire enregistré.",
@@ -1182,7 +1182,7 @@
     "date": "Date d’attestation de régularité fiscale",
     "change": "Motif du changement de date",
     "reasonRequired": "Choisissez un renouvellement ou une correction avant d’enregistrer la date.",
-    "renewal": "Renouvellement · garder l’ancienne attestation",
+    "renewal": "Renouvellement · conserver l’ancienne attestation",
     "correction": "Correction · retirer la date erronée",
     "missing": "Attestation de régularité fiscale manquante.",
     "expired": "Attestation de régularité fiscale expirée depuis le {{date}}."
@@ -1193,13 +1193,13 @@
     "settingsTitle": "Réglages de l’agent financier",
     "offTitle": "L’agent financier est désactivé.",
     "offHelp": "Le propriétaire peut l’activer depuis les réglages pour recevoir un point hebdomadaire et les alertes de contrôle.",
-    "unavailableTitle": "L'agent financier n'est pas encore ouvert pour votre société.",
+    "unavailableTitle": "L'agent financier n'est pas encore disponible pour votre société.",
     "ownerOnly": "Les lettres hebdomadaires sont réservées au propriétaire.",
-    "paused": "Agent en pause : réactivez-le.",
-    "noLetter": "Aucune lettre n’a encore été produite.",
+    "paused": "Agent financier en pause : réactivez-le.",
+    "noLetter": "Aucune lettre n’a encore été préparée.",
     "notEnoughData": "Pas encore assez de données (moins de 4 semaines d’activité).",
-    "generateNow": "Produire maintenant",
-    "generating": "Production…",
+    "generateNow": "Préparer maintenant",
+    "generating": "Préparation…",
     "share": "Partager",
     "copy": "Copier",
     "copied": "Texte copié pour WhatsApp.",
@@ -1227,7 +1227,7 @@
     "vatNoCarry": "Hors crédit reporté",
     "vatDeadline": "Échéance télédéclaration : {{date}}",
     "vatReminder": "Rappel interne : {{date}}",
-    "vatNotComputed": "Non calculé",
+    "vatNotComputed": "Non calculée",
     "vatReasons": {
       "vat_not_confirmed": "Confirmez votre régime TVA dans les réglages.",
       "cost_basis_ttc_with_vat": "Base de coût en TTC avec TVA sur les ventes.",
@@ -1253,10 +1253,10 @@
     "noAlerts": "Aucune alerte à afficher.",
     "overflowNote": "et {{count}} autres non affichées (plafond de 10 par nuit)",
     "selectAlert": "Sélectionnez une alerte pour voir le détail.",
-    "alertNotFound": "Cette alerte est introuvable ou hors de votre périmètre.",
+    "alertNotFound": "Cette alerte est introuvable ou vous n’y avez pas accès.",
     "status": {
-      "nouveau": "Nouveau",
-      "vu": "Vu",
+      "nouveau": "Nouvelle",
+      "vu": "Vue",
       "normal": "C’est normal",
       "a_corriger": "À corriger"
     },
@@ -1274,7 +1274,7 @@
       "A6_cash_sale": "Encaissement espèces ≥ 20 000 DH (art. 193)"
     },
     "actions": {
-      "markSeen": "Vu",
+      "markSeen": "Vue",
       "markNormal": "C’est normal",
       "markFix": "À corriger",
       "muteSupplier": "Normal pour ce fournisseur",
@@ -1283,14 +1283,14 @@
       "openDoc": "Ouvrir la pièce"
     },
     "reasonLabel": "Motif / note",
-    "reasonPlaceholder": "Précisez la raison…",
+    "reasonPlaceholder": "Précisez le motif…",
     "selfActorBlocked": "Vous avez créé ou validé cette pièce : seul un autre responsable ou le propriétaire (avec note) peut la clôturer.",
     "selfOwnerNote": "Vous avez créé ou validé cette pièce : une note est obligatoire pour clôturer.",
     "checkRequested": "Demande de vérification envoyée.",
     "mutedDone": "Règle mise en sourdine pour cet élément.",
     "settings": {
       "switchLabel": "Activer l’agent financier",
-      "switchHelp": "Produit la lettre hebdomadaire (modèle fixe, 0 DH d’IA) et les alertes nocturnes. Le code PIN est demandé à l’activation.",
+      "switchHelp": "Prépare la lettre hebdomadaire (modèle fixe, 0 DH d’IA) et les alertes nocturnes. Le code PIN est demandé à l’activation.",
       "enable": "Activer (PIN)",
       "disable": "Désactiver",
       "weekday": "Jour de la lettre",
@@ -1316,7 +1316,7 @@
       "saved": "Réglages enregistrés.",
       "mutesTitle": "Règles en sourdine actives",
       "noMutes": "Aucune règle en sourdine.",
-      "liftMute": "Lever",
+      "liftMute": "Réactiver",
       "runsTitle": "Dernières exécutions",
       "noRuns": "Aucune exécution enregistrée.",
       "runKind": {
@@ -1334,7 +1334,7 @@
       "finance_agent_off": "L’agent financier n’est pas disponible pour cette société.",
       "self_decision": "Vous ne pouvez pas clôturer une alerte sur une pièce que vous avez créée ou validée.",
       "reason_required": "Une note explicative est obligatoire.",
-      "quota_exceeded": "Une lettre a déjà été produite manuellement aujourd’hui.",
+      "quota_exceeded": "Une lettre a déjà été préparée manuellement aujourd’hui.",
       "generic": "Action impossible. Réessayez."
     }
   }

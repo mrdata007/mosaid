@@ -1,0 +1,61 @@
+// G12 / G3 (UI review 2026-11-30): Projet's empty lists and kanbans say WHY they are empty. "Mes tâches" opens with
+// "Mes tâches" + "Tâches ouvertes" ticked and "Toutes les tâches" with "Tâches ouvertes": when that hides everything
+// the screen names the active filter and clears it in one click; an unfiltered empty screen gives one next step
+// (as the CRM and Fabrication empty states do).
+import { Link } from 'react-router';
+import { i18n } from '../../i18n';
+import { useAction } from '../../shell/ActionPage';
+import { useLabel, usePermissions } from '../../shell/context';
+import { activeFilters, type SearchDef, type SearchState } from '../../views/search/model';
+import { Empty } from '../../views/states/states';
+import { grants } from '../permissions';
+import type { LabelKey } from '../registry';
+import { pk } from './ui';
+
+/** What an empty screen shows the filter as: the names of its active filters, then each searched text in quotes. */
+export function activeFilterNames(search: SearchDef, state: SearchState, label: (k: LabelKey) => string): string[] {
+  const names = activeFilters(search, state).map((id) => {
+    const f = search.filters.find((x) => x.id === id.split(':')[0]);
+    return f ? label(f.labelKey) : id;
+  });
+  return [...names, ...state.search.map((s) => i18n.t('emptyState.searchText', { ns: 'projet', text: s.text }))];
+}
+
+function ProjetEmpty({ kind }: { kind: 'tasks' | 'projects' }) {
+  const a = useAction();
+  const label = useLabel();
+  const granted = usePermissions();
+  const search = a.action.list?.search as SearchDef | undefined;
+  const names = search ? activeFilterNames(search, a.state, label) : [];
+  if (names.length > 0) {
+    return (
+      <div className="o-list-empty" data-filter-active="">
+        <Empty title={i18n.t('emptyState.filterActive', { ns: 'projet', names: names.join(', ') })} help={label(pk(`emptyState.${kind}Filtered`))} />
+        <button type="button" className="o-btn o-btn--secondary" onClick={() => a.setState({ ...a.state, filters: [], search: [], groupBy: [], page: 1 })}>
+          {label(pk('emptyState.clear'))}
+        </button>
+      </div>
+    );
+  }
+  const canCreate = grants(granted, kind === 'tasks' ? ['tasks.manage'] : ['projects.manage']);
+  return (
+    <div className="o-list-empty">
+      <Empty title={label(pk(`emptyState.${kind}Title`))} help={label(pk(`emptyState.${kind}${canCreate ? 'Create' : 'Ask'}`))} />
+      {kind === 'tasks' && (
+        <Link className="o-btn o-btn--secondary" to="/a/projet/projets">
+          {label(pk('emptyState.openProjects'))}
+        </Link>
+      )}
+    </div>
+  );
+}
+
+/** Mes tâches / Toutes les tâches (list and cards). */
+export function TasksEmpty() {
+  return <ProjetEmpty kind="tasks" />;
+}
+
+/** Projets (list and cards). */
+export function ProjectsEmpty() {
+  return <ProjetEmpty kind="projects" />;
+}

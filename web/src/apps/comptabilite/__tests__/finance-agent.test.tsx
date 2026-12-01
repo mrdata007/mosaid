@@ -200,7 +200,7 @@ describe('Finance agent V1 web screens', () => {
     ]);
 
     expect(await screen.findByText('Semaine arrêtée au dimanche 22/11', {}, { timeout: 10_000 })).toBeTruthy();
-    expect(screen.getByText('Non calculé')).toBeTruthy();
+    expect(screen.getByText('Non calculée')).toBeTruthy();
     expect(document.querySelector('[data-bank-stale="true"]')).toBeTruthy();
     expect(document.querySelector('a[href*="wa.me"]')).toBeNull();
 
@@ -245,7 +245,7 @@ describe('Finance agent V1 web screens', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Confirmer mon régime TVA' }));
     await waitFor(() => expect(calls('finance_agent.settings_save')).toHaveLength(1));
 
-    fireEvent.click(screen.getByRole('button', { name: 'Lever' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Réactiver' }));
     await waitFor(() => expect(calls('finance_alerts.unmute')).toHaveLength(1));
 
     fireEvent.click(screen.getByRole('button', { name: 'Désactiver' }));
@@ -255,13 +255,13 @@ describe('Finance agent V1 web screens', () => {
   it('A10: when finance agent is not available for the company, both Settings and Letters say so with no link', async () => {
     const unavailable = { ...STATUS_ON, available: false, enabled: false };
     const first = renderRoute('/a/comptabilite/reglages-finance', [fixture(financeAgentStatus, unavailable)]);
-    expect(await screen.findByText("L'agent financier n'est pas encore ouvert pour votre société.")).toBeTruthy();
+    expect(await screen.findByText("L'agent financier n'est pas encore disponible pour votre société.")).toBeTruthy();
     expect(screen.queryByRole('link', { name: 'Réglages de l’agent financier' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Activer' })).toBeNull();
     first.unmount();
 
     renderRoute('/a/comptabilite/lettres-finance', [fixture(financeAgentStatus, unavailable)]);
-    expect(await screen.findByText("L'agent financier n'est pas encore ouvert pour votre société.")).toBeTruthy();
+    expect(await screen.findByText("L'agent financier n'est pas encore disponible pour votre société.")).toBeTruthy();
     expect(screen.queryByRole('link', { name: 'Réglages de l’agent financier' })).toBeNull();
   });
 

@@ -178,7 +178,12 @@ describe('W2-E fabrication ops', () => {
     const run = await newRun();
     expect((await call('runs.close', tok('owner'), { runId: run, outputQty: 1 })).body.code).toBe('batch_required');
     expect((await call('runs.close', tok('owner'), { runId: run, outputQty: 1, outputExpiryDate: '2027-01-01' })).body.code).toBe('invalid_input');
-    await data('runs.close', tok('owner'), { runId: run, outputQty: 1, outputBatchNumber: 'TB-01', outputExpiryDate: '2027-03-31' });
+    // G11 (0931): nothing recorded against this run -> 409 run_no_cost (no lot made); with a typed cost it closes at that value
+    const noCost = await call('runs.close', tok('owner'), { runId: run, outputQty: 1, outputBatchNumber: 'TB-01', outputExpiryDate: '2027-03-31' });
+    expect([noCost.status, noCost.body.code]).toEqual([409, 'run_no_cost']);
+    expect((await call('runs.close', tok('owner'), { runId: run, outputQty: 1, outputBatchNumber: 'TB-01', declaredCostCentimes: 0 })).body.code).toBe('invalid_input');
+    await data('runs.close', tok('owner'), { runId: run, outputQty: 1, outputBatchNumber: 'TB-01', outputExpiryDate: '2027-03-31', declaredCostCentimes: 25000 });
+    expect((await data<{ outputValueCentimes: number | null }>('runs.get', tok('owner'), { runId: run })).outputValueCentimes).toBe(25000);
     const lot = await t.asAdmin((q) => q<{ e: string; q: string }>(`SELECT b.expiry_date::text AS e, l.qty_base::text AS q FROM batches b JOIN stock_levels l ON l.batch_id = b.id WHERE b.item_id = $1 AND b.batch_number = 'TB-01'`, [chair]));
     expect(lot).toEqual([{ e: '2027-03-31', q: '1.000' }]);
     const again = await newRun();

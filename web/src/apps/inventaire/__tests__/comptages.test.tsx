@@ -156,8 +156,8 @@ describe('count sheet screen', () => {
     await waitFor(() => expect(r.calls('stock_counts.save_lines')).toHaveLength(3));
     await r.user.click(screen.getByRole('button', { name: "Valider l’inventaire" }));
     await waitFor(() => expect(r.calls('stock_counts.post')).toHaveLength(1));
-    await waitFor(() => expect(screen.getAllByRole('alert').map((a) => a.textContent).join('|')).toMatch(/Le stock a bougé sur 1 ligne/));
-    expect(await screen.findByText('Le stock a bougé, recompter')).toBeInTheDocument();
+    await waitFor(() => expect(screen.getAllByRole('alert').map((a) => a.textContent).join('|')).toMatch(/Le stock a changé sur 1 ligne/));
+    expect(await screen.findByText('Le stock a changé : recomptez')).toBeInTheDocument();
     await r.user.click(screen.getByRole('button', { name: 'Rafraîchir' }));
     await waitFor(() => expect(r.calls('stock_counts.refresh_line')).toHaveLength(1));
     await r.user.click(screen.getByRole('button', { name: "Valider l’inventaire" }));
@@ -166,7 +166,7 @@ describe('count sheet screen', () => {
     expect(posts).toHaveLength(2);
     // the stale answer wrote nothing: the second post is a new event
     expect(new Set(posts).size).toBe(2);
-    expect(screen.getByText(/Inventaire validé : il ne change plus/)).toBeInTheDocument();
+    expect(screen.getByText(/Inventaire validé : il ne peut plus être modifié/)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: "Valider l’inventaire" })).toBeNull();
   });
 
@@ -222,7 +222,7 @@ describe('supplier returns', () => {
 
   it('the customer returns list says where a return is born', async () => {
     renderAt('/a/inventaire/retours', { permissions: [...KEEPER, 'sales.view'] });
-    expect(await screen.findByText(/naît sur son bon de livraison/)).toBeInTheDocument();
+    expect(await screen.findByText(/se crée depuis son bon de livraison/)).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Nouveau' })).toBeNull();
   });
 });
@@ -276,7 +276,7 @@ describe('credit-note return links (lead decision d)', () => {
     const user = userEvent.setup();
     const select = await screen.findByRole('combobox', { name: /Ciment CPJ 45 · 2 kg retournés/ });
     expect(within(select).getAllByRole('option').map((o) => o.textContent)).toEqual([
-      'Pas de retour (la marchandise sort à la confirmation)',
+      'Pas de retour (la marchandise sort du stock à la confirmation)',
       'RTF-2026-0001 · 20/11/2026 · BRF-2026-0041 · 2 kg à créditer',
       'RTF-2026-0002 · 20/11/2026 · BRF-2026-0041 · 3 kg à créditer',
     ]);

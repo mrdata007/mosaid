@@ -7,7 +7,7 @@
   "mine": "Mes envois",
   "empty": {
     "title": "Aucun document ici.",
-    "help": "Téléversez une photo ou un PDF de facture, de bon de livraison ou de reçu : Mosaid le lit et prépare le brouillon.",
+    "help": "Envoyez une photo ou un PDF de facture, de bon de livraison ou de reçu : Mosaid le lit et prépare le brouillon.",
     "filter": "Aucun document dans ce filtre."
   },
   "panel": {
@@ -25,7 +25,7 @@
     "receivedAt": "Reçu le",
     "sender": "Envoyé par",
     "class": "Type",
-    "partner": "Partenaire",
+    "partner": "Tiers",
     "reference": "Référence",
     "total": "Montant TTC",
     "status": "Statut"
@@ -72,16 +72,16 @@
     "unreadable": "Document illisible : demandez une nouvelle photo.",
     "no_supplier": "Fournisseur inconnu : choisissez-le ou créez-le dans Achats.",
     "partner_suggested": "Fournisseur reconnu par son nom seulement : vérifiez-le.",
-    "no_draft_right": "L'expéditeur ne peut pas faire de brouillon : à faire au bureau.",
+    "no_draft_right": "L'expéditeur n'a pas le droit de créer un brouillon : à faire au bureau.",
     "duplicate_ref": "Une facture de ce fournisseur porte déjà cette référence.",
     "low_confidence": "Certains champs sont incertains (encadrés en orange).",
-    "reclassified": "Type changé à la main : vérifiez avant le brouillon.",
-    "sender_no_right": "L'expéditeur n'a pas le droit pour ce type de document.",
+    "reclassified": "Type modifié à la main : vérifiez avant de créer le brouillon.",
+    "sender_no_right": "L'expéditeur n'a pas les droits pour ce type de document.",
     "too_many_attempts": "Lecture abandonnée après plusieurs essais : relancez-la.",
     "read_failed": "La lecture a échoué : relancez-la.",
     "draft_failed": "Le brouillon n'a pas pu être créé : réessayez.",
     "ai_budget": "Budget IA du mois atteint : document non lu, à saisir à la main.",
-    "ai_doc_quota": "Quota mensuel de documents IA atteint : document non lu, à saisir à la main ou ajoutez un pack de 100 documents.",
+    "ai_doc_quota": "Quota mensuel de documents IA atteint : document non lu. Saisissez-le à la main ou ajoutez un pack de 100 documents.",
     "too_many_pages": "Trop de pages pour une lecture automatique : à saisir à la main.",
     "too_large": "Fichier trop lourd pour une lecture automatique : à saisir à la main.",
     "pdf_unreadable": "PDF impossible à ouvrir (protégé ou abîmé) : demandez une photo ou un autre PDF.",
@@ -91,9 +91,9 @@
     "unknown": "À vérifier ({{code}})."
   },
   "upload": {
-    "button": "Téléverser",
-    "title": "Téléverser des documents",
-    "help": "Photos (JPEG, PNG, WebP) ou PDF, 5 Mo au plus par fichier, 10 pages au plus. Toutes les pages forment un seul document.",
+    "button": "Envoyer des documents",
+    "title": "Envoyer des documents",
+    "help": "Photos (JPEG, PNG, WebP) ou PDF, 5 Mo maximum par fichier, 10 pages maximum. Toutes les pages forment un seul document.",
     "choose": "Choisir les fichiers",
     "files": "Pages choisies",
     "remove": "Retirer {{name}}",
@@ -105,21 +105,21 @@
     "sending": "Envoi en cours…",
     "sent": "Document envoyé : il sera lu dans un instant.",
     "noFile": "Choisissez au moins un fichier.",
-    "tooMany": "10 pages au plus par document.",
+    "tooMany": "10 pages maximum par document.",
     "fileTooLarge": "Trop lourd (plus de 5 Mo).",
     "fileInvalid": "Type non accepté (photo JPEG, PNG, WebP ou PDF).",
-    "fileFailed": "Pas envoyé."
+    "fileFailed": "Non envoyé."
   },
   "errors": {
     "network": "Pas de connexion : rien n'est perdu, réessayez.",
-    "forbidden": "Vous n'avez pas le droit de faire cela.",
-    "not_found": "Ce document n'existe plus ou ne vous est pas visible.",
+    "forbidden": "Vous n'avez pas l'autorisation pour cette action.",
+    "not_found": "Ce document n'existe plus ou vous n'y avez pas accès.",
     "not_ready": "En cours de lecture, réessayez dans un instant.",
     "already_decided": "Ce document a déjà été traité : la page est mise à jour.",
-    "too_large": "Fichier trop lourd : 5 Mo au plus.",
+    "too_large": "Fichier trop lourd : 5 Mo maximum.",
     "invalid_file": "Fichier refusé : seules les photos (JPEG, PNG, WebP) et les PDF sont acceptés.",
     "quota_exceeded": "Limite d'envoi du jour atteinte. Réessayez demain ou demandez au responsable.",
-    "invalid_event": "Envoi déjà reçu avec un autre contenu : rechargez la page et vérifiez.",
+    "invalid_event": "Cette action a déjà été envoyée avec d'autres valeurs : rechargez la page et vérifiez.",
     "invalid_input": "Les données sont incomplètes.",
     "read_only": "Le compte de la société est en lecture seule.",
     "unsupported": "Cet appareil ne peut pas envoyer de fichiers.",
@@ -131,7 +131,7 @@
     "sender": "Envoyé par",
     "channel": "Canal",
     "channels": {
-      "upload": "Téléversé",
+      "upload": "Envoyé depuis Mosaid",
       "whatsapp": "WhatsApp"
     },
     "note": "Note",
@@ -152,8 +152,8 @@
     "lowConfidence": "Lecture incertaine",
     "read": "Lu sur le document",
     "fields": {
-      "readPartner": "Partenaire (imprimé)",
-      "partner": "Fournisseur Mosaid",
+      "readPartner": "Tiers (imprimé)",
+      "partner": "Fournisseur dans Mosaid",
       "ice": "ICE",
       "reference": "Référence",
       "documentDate": "Date",
@@ -187,14 +187,14 @@
     "restored": "Document restauré.",
     "working": "En cours…",
     "draftDone": "Brouillon créé.",
-    "reclassified": "Type changé.",
+    "reclassified": "Type modifié.",
     "retried": "Le document sera relu dans un instant.",
     "rejected": "Document rejeté."
   },
   "draftDialog": {
     "title": "Créer le brouillon",
-    "bill": "Mosaid crée une facture fournisseur en brouillon avec ce document. Rien n'est validé : elle se confirme dans Achats avec le code PIN.",
-    "receipt": "Mosaid crée une réception en brouillon avec ce document. Aucun stock ne bouge avant sa validation dans Achats.",
+    "bill": "Mosaid crée une facture fournisseur en brouillon avec ce document. Rien n'est validé : la facture se confirme dans Achats avec le code PIN.",
+    "receipt": "Mosaid crée une réception en brouillon avec ce document. Le stock ne change pas avant sa validation dans Achats.",
     "supplier": "Fournisseur",
     "matched": "Fournisseur reconnu : {{name}}",
     "keepMatched": "Garder le fournisseur reconnu",
@@ -213,19 +213,19 @@
   },
   "rejectDialog": {
     "title": "Rejeter le document",
-    "body": "Le document reste dans la boîte, marqué Rejeté. Aucun brouillon ne sera fait.",
+    "body": "Le document reste dans la boîte, marqué Rejeté. Aucun brouillon ne sera créé.",
     "confirm": "Rejeter",
     "cancel": "Annuler"
   },
   "binDialog": {
     "title": "Supprimer le document",
-    "body": "Le document va dans la corbeille. Vous pouvez le restaurer pendant 30 jours, puis il est effacé pour de bon, avec ses pages.",
+    "body": "Le document va dans la corbeille. Vous pouvez le restaurer pendant 30 jours, puis il est supprimé définitivement, avec ses pages.",
     "confirm": "Supprimer",
     "cancel": "Annuler"
   },
   "bin": {
     "title": "Corbeille",
-    "help": "Les documents supprimés restent 30 jours ici. Passé ce délai, ils sont effacés pour de bon.",
+    "help": "Les documents supprimés restent 30 jours ici. Passé ce délai, ils sont supprimés définitivement.",
     "empty": "La corbeille est vide.",
     "binnedAt": "Supprimé le",
     "binnedBy": "par",

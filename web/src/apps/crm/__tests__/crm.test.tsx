@@ -197,11 +197,11 @@ describe('CR-01 pipeline board', () => {
     const nouveau = await region('Nouveau');
     expect(await within(nouveau).findByRole('link', { name: 'Cuisine sur mesure' })).toBeInTheDocument();
     expect(nouveau.textContent).toContain(money(4_500_000));
-    // Nadia's card is not in "Mon pipeline" (the default filter)
+    // Nadia's card is not in "Mes opportunités" (the default filter)
     expect(screen.queryByText('Dressing chambre')).toBeNull();
     const gagne = await region('Gagné');
     expect(await within(gagne).findByRole('link', { name: 'Bibliothèque salon' })).toBeInTheDocument();
-    expect(within(within(gagne).getByRole('article', { name: 'Bibliothèque salon' })).getByText('Gagné')).toBeInTheDocument();
+    expect(within(within(gagne).getByRole('article', { name: 'Bibliothèque salon' })).getByText('Gagnée')).toBeInTheDocument();
     expect(screen.queryByText('Comptoir magasin')).toBeNull();
     // the activity bar of "Nouveau": one overdue card
     expect(within(nouveau).getByRole('img', { name: /1 en retard, 0 aujourd'hui, 0 prévues/ })).toBeInTheDocument();
@@ -268,7 +268,7 @@ describe('CR-01 pipeline board', () => {
     const form = screen.getByRole('form', { name: 'Créer une opportunité' });
     await user.type(within(form).getByLabelText('Opportunité'), 'Salle de bain');
     await user.type(within(form).getByLabelText('Société'), 'Hôtel Démo');
-    await user.type(within(form).getByLabelText('Revenu attendu'), '12000');
+    await user.type(within(form).getByLabelText('Montant estimé'), '12000');
     await user.click(within(form).getByRole('button', { name: 'Ajouter' }));
     expect(await within(nouveau).findByRole('link', { name: 'Salle de bain' })).toBeInTheDocument();
     const sent = calls(opportunitiesCreate.name)[0]!.input as OpInput<typeof opportunitiesCreate>;
@@ -323,29 +323,29 @@ describe('CR-02 list and filters, CR-04 Mes activités', () => {
 describe('CR-10 form', () => {
   it('Perdu asks for a reason first, then marks lost; Restaurer opens it again', async () => {
     const { user, calls } = renderAt(`/a/crm/pipeline/${oppId(1)}`);
-    await user.click(await screen.findByRole('button', { name: 'Perdu' }));
-    const dialog = screen.getByRole('dialog', { name: 'Marquer comme perdu' });
+    await user.click(await screen.findByRole('button', { name: 'Perdue' }));
+    const dialog = screen.getByRole('dialog', { name: 'Marquer comme perdue' });
     // the inactive reason is not offered
     expect(within(dialog).queryByRole('option', { name: 'Délai trop long' })).toBeNull();
-    await user.click(within(dialog).getByRole('button', { name: 'Marquer comme perdu' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Marquer comme perdue' }));
     expect(within(dialog).getByText('Choisissez un motif de la perte.')).toBeInTheDocument();
     expect(calls('opportunities.mark_lost')).toHaveLength(0);
     await user.selectOptions(within(dialog).getByLabelText('Motif de la perte'), 'Trop cher');
     await user.type(within(dialog).getByLabelText('Note'), 'Devis concurrent');
-    await user.click(within(dialog).getByRole('button', { name: 'Marquer comme perdu' }));
-    expect(await screen.findByText('Perdu : Trop cher')).toBeInTheDocument();
+    await user.click(within(dialog).getByRole('button', { name: 'Marquer comme perdue' }));
+    expect(await screen.findByText('Perdue : Trop cher')).toBeInTheDocument();
     expect(calls('opportunities.mark_lost')[0]!.input).toMatchObject({ opportunityId: oppId(1), note: 'Devis concurrent' });
-    await user.click(screen.getByRole('button', { name: 'Restaurer' }));
-    expect(await action('Gagné')).toBeInTheDocument();
-    expect(screen.queryByText('Perdu : Trop cher')).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Rouvrir' }));
+    expect(await action('Gagnée')).toBeInTheDocument();
+    expect(screen.queryByText('Perdue : Trop cher')).toBeNull();
   });
 
   it('Gagné moves the card to the won stage and shows the ribbon; a stage click sends set_stage', async () => {
     const { user, calls } = renderAt(`/a/crm/pipeline/${oppId(3)}`);
     await user.click(await screen.findByRole('button', { name: 'Proposition' }));
     await waitFor(() => expect(calls(opportunitiesSetStage.name)[0]?.input).toEqual({ opportunityId: oppId(3), stageId: crmStageId(3), afterId: null }));
-    await user.click(await action('Gagné'));
-    await waitFor(() => expect(document.querySelector('.o-ribbon')?.textContent).toBe('Gagné'));
+    await user.click(await action('Gagnée'));
+    await waitFor(() => expect(document.querySelector('.o-ribbon')?.textContent).toBe('Gagnée'));
   });
 
   it('Nouveau devis with a customer: the draft quote of that customer opens in Ventes', async () => {
@@ -361,7 +361,7 @@ describe('CR-10 form', () => {
   // the card with the customer linked and says so; "Nouveau devis" is the next button.
   it('without a customer: "Créer le client" creates it, links it, and stays on the card with a toast (no quote)', async () => {
     const { user, router, calls } = renderAt(`/a/crm/pipeline/${oppId(1)}`);
-    await action('Gagné');
+    await action('Gagnée');
     expect(noAction('Nouveau devis')).toBeNull();
     await user.click(screen.getByRole('button', { name: 'Créer le client' }));
     const dialog = screen.getByRole('dialog', { name: 'Créer le client' });
@@ -417,12 +417,12 @@ describe('CR-10 form', () => {
     const codes = ['crm.view', 'crm.view_all', 'crm.manage', 'sales.view', 'sales.manage'];
     const { user } = renderAt(`/a/crm/pipeline/${oppId(1)}`, { codes });
     await user.click(await screen.findByRole('button', { name: 'Nouveau devis' }));
-    expect(await screen.findByText('Il faut un client pour faire un devis : créez-le d\'abord.')).toBeInTheDocument();
+    expect(await screen.findByText('Un devis nécessite un client : créez-le d\'abord.')).toBeInTheDocument();
   });
 
   it('an ordered quote on an open card: the hint, never a flip; the smart button counts the quotes', async () => {
     const { calls } = renderAt(`/a/crm/pipeline/${oppId(8)}`);
-    expect(await screen.findByText('Le devis est devenu une commande : marquer comme gagné ?')).toBeInTheDocument();
+    expect(await screen.findByText("Le devis a été transformé en commande : marquer l'opportunité comme gagnée ?")).toBeInTheDocument();
     expect(calls('opportunities.mark_won')).toHaveLength(0);
     expect(screen.getByRole('link', { name: /Devis/ })).toHaveAttribute('href', expect.stringContaining('/a/ventes/devis/'));
   });
@@ -430,15 +430,15 @@ describe('CR-10 form', () => {
   it('read only without crm.manage; a rep has no quote button', async () => {
     renderAt(`/a/crm/pipeline/${oppId(1)}`, { codes: CRM_ROLE_CODES.reader });
     await screen.findByRole('heading', { name: 'Cuisine sur mesure' });
-    expect(noAction('Gagné')).toBeNull();
-    expect(noAction('Perdu')).toBeNull();
+    expect(noAction('Gagnée')).toBeNull();
+    expect(noAction('Perdue')).toBeNull();
     // the stages are not buttons either
     expect(screen.queryByRole('button', { name: 'Proposition' })).toBeNull();
   });
 
   it('a rep: Gagné / Perdu but no Nouveau devis (no sales.manage)', async () => {
     renderAt(`/a/crm/pipeline/${oppId(1)}`, { codes: CRM_ROLE_CODES.rep });
-    expect(await action('Gagné')).toBeInTheDocument();
+    expect(await action('Gagnée')).toBeInTheDocument();
     expect(noAction('Nouveau devis')).toBeNull();
     expect(noAction('Créer le client')).toBeNull();
   });

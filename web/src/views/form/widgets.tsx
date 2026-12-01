@@ -247,8 +247,9 @@ function Many2OneField<D, R>({
   return (
     <div className="o-m2o-row">
       <Many2One id={id} label={name} value={value} onChange={onChange} source={def.source} placeholder={placeholder} invalid={invalid} required={def.required} focusOnArrival={focusOnArrival} />
+      {/* G7: not a Tab stop (as the reference's internal link): Tab goes from the picker to the next field */}
       {to && (
-        <Link className="o-m2o__open" to={to} aria-label={t('form.openRecord', { name: value?.label ?? '' })} title={t('form.openRecord', { name: value?.label ?? '' })}>
+        <Link className="o-m2o__open" to={to} tabIndex={-1} aria-label={t('form.openRecord', { name: value?.label ?? '' })} title={t('form.openRecord', { name: value?.label ?? '' })}>
           <ArrowRightIcon />
         </Link>
       )}

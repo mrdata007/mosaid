@@ -338,8 +338,11 @@ it('copies the business graph and files, provisions an independent test seat, an
     for (const name of group) expect(copied[name]!.rows, name).toBe(0);
   }
   // Payroll C2: the source has pay rows; the copy has none, payroll off, and no rate on its employees.
+  // C6 (0959): the source run is computed, not posted (no payslip, no ledger_pay_run_events row in the fixture): those
+  // tables are skipped like the others, so the copy has none either.
+  const notPosted = ['payslips', 'payslip_lines', 'ledger_pay_run_events'];
   for (const name of skippedTables['Payroll (personal pay data)']) {
-    expect(before[name]!.rows, name).toBeGreaterThan(0);
+    if (!notPosted.includes(name)) expect(before[name]!.rows, name).toBeGreaterThan(0);
     expect(copied[name]!.rows, name).toBe(0);
   }
   expect(await one('SELECT payroll_enabled FROM companies WHERE id=$1', [id])).toEqual({ payroll_enabled: false });

@@ -210,7 +210,7 @@ describe('V-14 (live since 0166) / V-15 (no op yet)', () => {
       expect(await screen.findByRole('button', { name: 'Mesures' })).toBeInTheDocument();
       expect(document.querySelector('.o-graph[data-stub]')).not.toBeNull();
       // a pie: no stacked, no sort buttons (V-15)
-      expect(screen.queryByRole('button', { name: 'Descendant' })).toBeNull();
+      expect(screen.queryByRole('button', { name: 'Décroissant' })).toBeNull();
       expect(calls()).toHaveLength(0);
       expect(charts).toHaveLength(0);
     } finally {

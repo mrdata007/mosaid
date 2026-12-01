@@ -44,7 +44,7 @@ describe('who sees what', () => {
       'Ajouter 100 documents IA',
       'Masquer le pack chantier',
       'Ajouter un secteur',
-      'Régler la lecture IA',
+      'Configurer la lecture IA',
       'Budget IA',
       'Quota de stockage',
     ]);
@@ -134,7 +134,7 @@ describe('writes', () => {
 
   it('AI: a Marchés type refuses an unpriced model before sending; a priced one is sent', async () => {
     const { user, calls } = setup('exploitation', { [post('ai-switch')]: [ok({ data: {} })] });
-    await user.click(within(await toolbar()).getByRole('button', { name: 'Régler la lecture IA' }));
+    await user.click(within(await toolbar()).getByRole('button', { name: 'Configurer la lecture IA' }));
     await user.type(screen.getByLabelText('Type de document'), 'marches_lecture');
     await user.type(screen.getByLabelText('Modèle'), 'test-model');
     await user.type(screen.getByLabelText('Version du pack'), 'btp@1.1.0');

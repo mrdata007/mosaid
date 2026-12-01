@@ -97,8 +97,8 @@ describe('Mon e-mail', () => {
   });
 
   it.each([
-    [{ status: 200, body: { status: 'claim' } } as Answer, /déjà notée sur un autre compte/],
-    [fail(409, 'email_taken'), "Cette adresse est déjà celle d'un autre compte. Tapez la vôtre."],
+    [{ status: 200, body: { status: 'claim' } } as Answer, /déjà enregistrée sur un autre compte/],
+    [fail(409, 'email_taken'), "Cette adresse est déjà utilisée par un autre compte. Saisissez la vôtre."],
   ] as const)('answer %o -> said in plain words', async (answer, text) => {
     const { user } = setup([account()], { 'POST /v1/web/account/email': answer });
     await user.type(await screen.findByLabelText('Nouvel e-mail'), 'autre@exemple.test');
@@ -134,7 +134,7 @@ describe('Mot de passe', () => {
   });
 
   it.each([
-    [fail(403, 'wrong_password'), 'Mot de passe actuel incorrect. Après 5 essais faux, attendez 15 minutes (plus longtemps si cela recommence).'],
+    [fail(403, 'wrong_password'), 'Mot de passe actuel incorrect. Après 5 essais incorrects, attendez 15 minutes (plus longtemps si cela recommence).'],
     [fail(400, 'weak_password', { reason: 'common' }), 'Ce mot de passe est trop connu. Choisissez-en un autre.'],
   ] as const)('refused %o -> plain sentence', async (answer, text) => {
     const { user } = setup([account()], { 'POST /v1/web/account/password': answer });
@@ -153,13 +153,13 @@ describe('Mot de passe', () => {
   it('two different new passwords -> said, nothing sent', async () => {
     const { user, calls } = setup([account()], { 'POST /v1/web/account/password': ok });
     await change(user, `${NEXT}!`);
-    expect(await screen.findByText('Les deux mots de passe ne sont pas les mêmes.')).toBeInTheDocument();
+    expect(await screen.findByText('Les deux mots de passe ne correspondent pas.')).toBeInTheDocument();
     expect(calls('POST /v1/web/account/password')).toHaveLength(0);
   });
 
   it('no password of his own -> no form, the way to get one', async () => {
     setup([account({ hasPassword: false })]);
-    expect(await screen.findByText(/Vous n'avez pas encore de mot de passe à vous/)).toBeInTheDocument();
+    expect(await screen.findByText(/Vous n'avez pas encore de mot de passe personnel/)).toBeInTheDocument();
     expect(screen.queryByLabelText('Mot de passe actuel')).toBeNull();
   });
 });

@@ -255,6 +255,29 @@ describe('0039 delegated admin (users.manage): the full set of actions', () => {
   });
 });
 
+describe('0930 no op gives the owner role (even when the owner calls it)', () => {
+  it('the owner calling create_member / create_shop_account / set_member_role with the owner role -> owner_role_not_assignable', async () => {
+    const o = ctx(A, 'owner');
+    const before = (await t.asAdmin((q) => q<{ n: number }>('SELECT count(*)::int AS n FROM memberships WHERE company_id = $1 AND role_id = $2', [A.companyId, A.roleIds.owner])))[0]!.n;
+    await expect(createMember(o, A.roleIds.owner, 'Second Owner')).rejects.toThrow('owner_role_not_assignable');
+    await expect(one(o, `SELECT app.create_shop_account('Atelier', $1)::text AS id`, [A.roleIds.owner])).rejects.toThrow('owner_role_not_assignable');
+    await expect(as(o, 'SELECT app.set_member_role($1, $2)', [A.userIds.worker, A.roleIds.owner])).rejects.toThrow('owner_role_not_assignable');
+    const after = (await t.asAdmin((q) => q<{ n: number }>('SELECT count(*)::int AS n FROM memberships WHERE company_id = $1 AND role_id = $2', [A.companyId, A.roleIds.owner])))[0]!.n;
+    expect(after).toBe(before);
+    // A role of another company is still not_found, not a leak.
+    await expect(createMember(o, B.roleIds.owner)).rejects.toThrow('not_found');
+  });
+
+  it('normal roles still work for the owner (create, change role); the last owner stays', async () => {
+    const o = ctx(A, 'owner');
+    const id = await createMember(o, A.roleIds.ventes, 'Normale');
+    await as(o, 'SELECT app.set_member_role($1, $2)', [id, A.roleIds.rep]);
+    const role = await t.asAdmin((q) => q<{ role_id: string }>('SELECT role_id::text FROM memberships WHERE company_id = $1 AND user_id = $2', [A.companyId, id]));
+    expect(role).toEqual([{ role_id: A.roleIds.rep }]);
+    await expect(as(o, 'SELECT app.set_member_role($1, $2)', [A.userIds.owner, A.roleIds.office])).rejects.toThrow('last_owner');
+  });
+});
+
 describe('0039 delegated admin: privilege-escalation attempts are refused by the database', () => {
   const admin = () => ctx(A, 'admin');
   let ownerDevice = '';

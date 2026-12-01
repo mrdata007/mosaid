@@ -1,9 +1,75 @@
 // Many2one: a text box that searches as you type and offers the matching records in a list
 // (catalogue V-04: "Tapez pour trouver un client...", teal caret). Arrow keys move, Enter picks, Esc closes.
-import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useLabel, usePermissions } from '../../shell/context';
 import type { Many2OneSource, Option } from './types';
+
+/** The browser can draw the list in the top layer (popover): no scroll box around the field can clip it. */
+const canFloat = (): boolean => typeof HTMLElement !== 'undefined' && typeof HTMLElement.prototype.showPopover === 'function';
+/** Room kept between the list and the window's edge. */
+const EDGE = 8;
+/** The list's narrowest width: a product name stays readable under a narrow cell (a phone's lines table). */
+const MIN_WIDTH = 288;
+
+/**
+ * Ali 2026-11-30 (a new quote: "the list of products does not appear"): a field inside a sideways scroll box (the
+ * lines table, .o-lines overflow-x: auto, so its overflow-y is auto too) had its list drawn, then clipped under the
+ * one-line table, out of sight. The open list is now a popover in the top layer, placed on the field's box (under
+ * it, or over it when the window has more room there). It keeps its place in the page tree, so the theme, the
+ * direction and the clicks are the field's. Without popover support (old browser, jsdom) it stays under the field.
+ */
+/** Puts the open list on the field's box: under it, or over it when the window has more room there. */
+function placeList(el: HTMLElement, at: HTMLElement): void {
+  const r = at.getBoundingClientRect();
+  const below = window.innerHeight - r.bottom - EDGE;
+  const above = r.top - EDGE;
+  const up = below < el.scrollHeight && above > below;
+  // as wide as the field, at least MIN_WIDTH, never wider than the window; on the field's start side (its left
+  // edge in French, its right edge in Arabic), kept inside the window. Geometry from the field's own box.
+  const room = document.documentElement.clientWidth || window.innerWidth;
+  const width = Math.min(Math.max(r.width, MIN_WIDTH), room - 2 * EDGE);
+  const rtl = getComputedStyle(at).direction === 'rtl';
+  const start = rtl ? r.right - width : r.left;
+  const s = el.style;
+  s.left = `${Math.max(EDGE, Math.min(start, room - width - EDGE))}px`;
+  s.width = `${width}px`;
+  s.top = up ? 'auto' : `${r.bottom}px`;
+  s.bottom = up ? `${window.innerHeight - r.top}px` : 'auto';
+  s.setProperty('--o-m2o-room', `${Math.max(0, up ? above : below)}px`);
+}
+
+function useFloatingList(open: boolean, box: RefObject<HTMLElement | null>, list: RefObject<HTMLElement | null>): boolean {
+  const floating = canFloat();
+  useLayoutEffect(() => {
+    const el = list.current;
+    const at = box.current;
+    if (!open || !floating || !el || !at) return;
+    try {
+      el.showPopover();
+    } catch {
+      return;
+    }
+    placeList(el, at);
+    const follow = () => placeList(el, at);
+    window.addEventListener('scroll', follow, true);
+    window.addEventListener('resize', follow);
+    return () => {
+      window.removeEventListener('scroll', follow, true);
+      window.removeEventListener('resize', follow);
+      try {
+        el.hidePopover();
+      } catch {
+        // already closed
+      }
+    };
+  }, [open, floating, box, list]);
+  // the options change the list's height: placed again after each drawing while open
+  useLayoutEffect(() => {
+    if (open && floating && list.current && box.current) placeList(list.current, box.current);
+  });
+  return floating;
+}
 
 export function Many2One({
   id,
@@ -39,6 +105,9 @@ export function Many2One({
   const create = source.create;
   const listId = useId();
   const input = useRef<HTMLInputElement>(null);
+  const box = useRef<HTMLDivElement>(null);
+  const list = useRef<HTMLUListElement>(null);
+  const floating = useFloatingList(open, box, list);
   // a new value from outside (e.g. a scanned code filled the line): show it, not the typed text
   useEffect(() => setText(null), [value?.value]);
   useEffect(() => {
@@ -55,6 +124,16 @@ export function Many2One({
 
   // the list's openness too: a source that asks the server (items.pick) asks nothing while closed (GA-04)
   const { options, loading, hint, openCreate, dialog } = source.useOptions(open ? query : '', pick, open);
+  // G7: "Créer un fournisseur" is the list's last choice, never a button beside the field: as a button it was the
+  // next Tab stop, so the letters meant for the next field were lost and a Space or Enter opened the popup
+  const mayCreate = Boolean(create && openCreate && granted.has(create.permission));
+  const count = options.length + (mayCreate ? 1 : 0);
+  // the create choice is the active one (arrows, or nothing found); never while the typed text is still being asked
+  const onCreate = mayCreate && !loading && active === options.length;
+  const startCreate = () => {
+    openCreate?.(query.trim());
+    setOpen(false);
+  };
   // Enter while the server is still answering the typed text: decided once the answer is in (the first choice, or
   // the typed code for onEnterText, e.g. a scanned barcode), never on the previous text's choices
   const [enterFor, setEnterFor] = useState<string | null>(null);
@@ -76,10 +155,10 @@ export function Many2One({
     if (e.key === 'ArrowDown') {
       e.preventDefault();
       if (!open) setOpen(true);
-      else setActive((active + 1) % Math.max(1, options.length));
+      else setActive((active + 1) % Math.max(1, count));
     } else if (e.key === 'ArrowUp' && open) {
       e.preventDefault();
-      setActive((active - 1 + options.length) % Math.max(1, options.length));
+      setActive((active - 1 + count) % Math.max(1, count));
     } else if (e.key === 'Enter' && open && loading && query.trim() !== '') {
       e.preventDefault();
       setEnterFor(query);
@@ -87,6 +166,9 @@ export function Many2One({
       e.preventDefault();
       setOpen(false);
       onEnterText(query.trim());
+    } else if (e.key === 'Enter' && open && onCreate) {
+      e.preventDefault();
+      startCreate();
     } else if (e.key === 'Enter' && open) {
       e.preventDefault();
       const o = options[active];
@@ -99,7 +181,7 @@ export function Many2One({
   }
 
   return (
-    <div className="o-m2o">
+    <div className="o-m2o" ref={box}>
       <input
         ref={input}
         id={id}
@@ -111,7 +193,7 @@ export function Many2One({
         aria-autocomplete="list"
         aria-invalid={invalid || undefined}
         aria-required={required || undefined}
-        aria-activedescendant={open && options[active] ? `${listId}-${active}` : undefined}
+        aria-activedescendant={open && (options[active] || onCreate) ? `${listId}-${active}` : undefined}
         autoComplete="off"
         placeholder={placeholder}
         value={text ?? value?.label ?? ''}
@@ -132,13 +214,9 @@ export function Many2One({
       />
       {/* V-04: a small teal triangle at the end of the underline (drawn with borders, as the reference) */}
       <span className="o-m2o__caret" aria-hidden="true" />
-      {create && openCreate && granted.has(create.permission) && (
-        <button type="button" className="o-btn o-btn--secondary" onMouseDown={(e) => e.preventDefault()}
-          onClick={() => { openCreate(query.trim()); setOpen(false); }}>{translate(create.label)}</button>
-      )}
       {create && granted.has(create.permission) && dialog}
       {open && (
-        <ul id={listId} role="listbox" className="o-m2o__list">
+        <ul ref={list} id={listId} role="listbox" className="o-m2o__list" popover={floating ? 'manual' : undefined}>
           {options.map((o, i) => (
             // oxlint-disable-next-line jsx-a11y/click-events-have-key-events -- keyboard is on the input (combobox)
             <li
@@ -158,6 +236,19 @@ export function Many2One({
           {!loading && options.length === 0 && <li className="o-m2o__empty">{hint ?? (create && !granted.has(create.permission) ? translate(create.help) : t('form.noResult'))}</li>}
           {/* a cell that takes a scanned code (onEnterText): one line says a barcode goes there, then Enter */}
           {onEnterText && <li className="o-m2o__empty o-m2o__hint">{t('form.scanHint')}</li>}
+          {mayCreate && create && (
+            // oxlint-disable-next-line jsx-a11y/click-events-have-key-events -- keyboard is on the input (combobox)
+            <li
+              id={`${listId}-${options.length}`}
+              role="option"
+              aria-selected={onCreate}
+              className="o-m2o__option o-m2o__create"
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={startCreate}
+            >
+              {translate(create.label)}
+            </li>
+          )}
         </ul>
       )}
     </div>

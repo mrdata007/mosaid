@@ -1242,6 +1242,10 @@ const BODIES: Record<string, () => Promise<object>> = {
   'payroll.run_compute': async () => ({ runId: randomUUID() }),
   'payroll.run_check': async () => ({ clientEventId: randomUUID(), runId: randomUUID() }),
   'payroll.run_cancel': async () => ({ clientEventId: randomUUID(), runId: randomUUID() }),
+  // Payroll C6 (0959-0961): an unknown run answers not_found
+  'payroll.run_post': async () => ({ clientEventId: randomUUID(), runId: randomUUID() }),
+  'payroll.run_reverse': async () => ({ clientEventId: randomUUID(), runId: randomUUID(), reason: 'Erreur fictive' }),
+  'payroll.payslips_list': async () => ({ runId: randomUUID() }),
   // sage-task-3
   'bank_statements.accountant': async () => ({ clientEventId: randomUUID(), lineId: randomUUID(), flag: true }),
   'bank_statements.window': async () => ({ clientEventId: randomUUID(), days: 7 }),
@@ -1315,6 +1319,14 @@ describe('Task 4 cases through the API', () => {
     });
     expect(await op('people.create', tok(A, 'owner'), body)).toEqual({ status: 409, body: { code: 'phone_taken' } });
     expect(await op('people.create', tok(A, 'rh'), { ...body, phone: newPhone() })).toEqual({ status: 403, body: { code: 'forbidden_role' } });
+  });
+
+  it('owner: people.create / people.create_shop / people.set_role with the owner role -> 409 owner_role_not_assignable (0930)', async () => {
+    const body = { displayName: 'Second', phone: newPhone(), roleId: A.roleIds.owner };
+    const refused = { status: 409, body: { code: 'owner_role_not_assignable' } };
+    expect(await op('people.create', tok(A, 'owner'), body)).toEqual(refused);
+    expect(await op('people.create_shop', tok(A, 'owner'), { label: 'Atelier', roleId: A.roleIds.owner })).toEqual(refused);
+    expect(await op('people.set_role', tok(A, 'owner'), { userId: A.userIds.worker, roleId: A.roleIds.owner })).toEqual(refused);
   });
 
   it('people and role changes need a fresh PIN: 10 minutes old -> 401 pin_required', async () => {
