@@ -9,7 +9,8 @@
 //   2 employee (name, CNSS n°, CIN)                    header, "Salarié"
 //   3 job / category                                   header, "Emploi / catégorie"
 //   4 hire date                                        header, "Date d'embauche"
-//   5 paid period and paid hours, overtime hours/rate  "Période", "Heures payées", "Heures supplémentaires"
+//   5 paid period and paid time, overtime hours/rate   "Période", "Heures payées" (hourly) or "Paie : mensuelle",
+//                                                      "Heures supplémentaires" (hours, premium, hourly rate)
 //   6 paid days                                        "Jours payés"
 //   7 primes                                           section "Primes et indemnités" (or "néant")
 //   8 benefits in kind                                 section "Avantages en nature" (or "néant")

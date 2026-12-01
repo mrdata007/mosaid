@@ -12,6 +12,7 @@ import { usePermissions } from '../../shell/context';
 import { Empty } from '../../views/states/states';
 import { FillDialog, useTimeReadText } from './fill';
 import { ribChangedSince, sourceTerms, totalOf, type Change, type Person, type Run, type RunRow } from './logic';
+import { PersonPayslip } from './payslip';
 import { AmountRow, BigMoney, Chip, formatQty, formatRate, useRubricLabel, WarningList } from './ui';
 
 type Line = Person['lines'][number];
@@ -128,6 +129,8 @@ export function PersonCard({ run, person, changes, prev }: { run: Run; person: P
               {t('person.employeeFile')}
             </Link>
           )}
+          {/* C7: the person's payslip of a posted run. */}
+          {(run.status === 'valide' || Boolean(run.postedAt)) && !person.excludedReason && <PersonPayslip run={run} employeeId={person.employeeId} />}
         </div>
       </header>
 
