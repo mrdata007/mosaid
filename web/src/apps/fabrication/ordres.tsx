@@ -50,6 +50,7 @@ import { parseMoney, parseQty, qtyInput } from '../../views/form/parse';
 import type { FieldDef, FormAction, FormDef, Many2OneSource, Option, SmartButton } from '../../views/form/types';
 import { defineKanban } from '../../views/kanban/types';
 import { defineList, type BadgeTone } from '../../views/list/types';
+import { listEmpty } from '../../views/states/FilterEmpty';
 import { useToast } from '../../views/states/states';
 import type { Status } from '../../mosaid/Shape';
 import { itemPickSource, type PickHit } from '../items-pick';
@@ -144,6 +145,7 @@ export const ORDRES_LIST = defineList({
   actionMenu: [],
   createStub: false,
   createNeeds: MANAGE,
+  empty: listEmpty(MANAGE),
 });
 
 export const ORDRES_KANBAN = defineKanban({

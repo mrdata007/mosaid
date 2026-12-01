@@ -309,6 +309,8 @@ export const DB_CODES = [
   // Payroll C6 (0959-0961): posting a run with nobody paid (409); a run that takes advances back before C8 (409).
   'run_empty',
   'advances_unsupported',
+  // Payroll C7 (0976): a mandatory payslip mention is missing at the first print (409, detail = the mention codes).
+  'payslip_incomplete',
   // 0972: payroll comes with the Pro and Marchés plans; the owner of an Atelier company cannot switch it on (403).
   'plan_upgrade_required',
 ] as const;

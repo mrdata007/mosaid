@@ -272,6 +272,8 @@ export const PLAN_WRITE_OPS: readonly string[] = [
   'payroll.occasional_reverse',
   'payroll.pay_facts_set',
   'payroll.pay_terms_set',
+  // Payroll C7 (0976): the first print freezes the payslip's mentions
+  'payroll.payslip_print',
   'payroll.rib_set',
   'payroll.run_cancel',
   'payroll.run_check',

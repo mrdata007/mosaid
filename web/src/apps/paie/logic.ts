@@ -458,6 +458,8 @@ export const REFUSAL_CODES = [
   'parameter_missing', 'parameter_invalid', 'rate_unverified', 'stale', 'run_exists', 'run_blocked', 'time_source_unsupported',
   'payroll_input_invalid', 'rubric_reserved', 'forbidden_role', 'already_decided', 'self_decision', 'immutable_row',
   'not_found', 'invalid_input', 'invalid_event', 'pin_required',
+  // C7 (0976): a payslip mention missing at the first print
+  'payslip_incomplete',
 ] as const;
 export type RefusalCode = (typeof REFUSAL_CODES)[number] | 'network' | 'other';
 

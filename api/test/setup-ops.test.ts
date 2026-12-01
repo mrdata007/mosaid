@@ -1256,6 +1256,8 @@ const BODIES: Record<string, () => Promise<object>> = {
   'payroll.run_post': async () => ({ clientEventId: randomUUID(), runId: randomUUID() }),
   'payroll.run_reverse': async () => ({ clientEventId: randomUUID(), runId: randomUUID(), reason: 'Erreur fictive' }),
   'payroll.payslips_list': async () => ({ runId: randomUUID() }),
+  // Payroll C7 (0976): an unknown payslip answers not_found
+  'payroll.payslip_print': async () => ({ payslipId: randomUUID(), paidOn: null }),
   // W4-4 (1030-1031): occasional outside workers; an unknown payee / payment answers not_found, a new payee gets a fresh CIN
   'payroll.occasional_payees_list': async () => ({}),
   'payroll.occasional_payee_save': async () => ({
