@@ -156,6 +156,32 @@ describe('typing', () => {
   });
 });
 
+// W4-2 (E5 / C9): the worked public holidays are a field of the dialog now; the art. 219 hint has its sentence.
+describe('W4-2: worked public holidays in the fill, the art. 219 warning', () => {
+  it('the dialog shows and edits the worked holidays (no longer kept aside), by half days', () => {
+    const d = draftOf({ workedHolidayDays: 1.5, absenceDays: 1 });
+    expect(d.workedHolidayDays).toBe('1,5');
+    expect(d.kept).toEqual({});
+    expect(typedOf({ ...d, workedHolidayDays: '2' }, 'mois', 'manual', parseMoney)).toEqual({ workedHolidayDays: 2, absenceDays: 1 });
+    expect(typedOf({ ...d, workedHolidayDays: '' }, 'mois', 'manual', parseMoney)).toEqual({ absenceDays: 1 });
+    expect(typedOf({ ...blank(), workedHolidayDays: '1,25' }, 'jour', 'attendance', parseMoney)).toBe('workedHolidayDays');
+    // Every pay basis may type it (the engine pays one day's value: base ÷ 26, the day rate, or 8 h × the hourly rate).
+    for (const basis of ['mois', 'jour', 'heure'] as const) {
+      expect(typedOf({ ...blank(), workedHolidayDays: '1' }, basis, 'manual', parseMoney)).toEqual({ workedHolidayDays: 1 });
+    }
+  });
+
+  it('holiday_pay_eligibility is a known warning with a sentence in French and Arabic naming the days and the minimum', () => {
+    expect(warningKey('holiday_pay_eligibility')).toBe('warn.holiday_pay_eligibility');
+    for (const cat of [fr, ar]) {
+      expect(at(cat, 'warn.holiday_pay_eligibility')).toEqual(expect.stringMatching(/\{\{days\}\}.*\{\{min\}\}/));
+      for (const k of ['fill.workedHolidayDays', 'fill.workedHolidayHelp', 'fill.holidayEligibility', 'fill.problem.workedHolidayDays']) {
+        expect(typeof at(cat, k), k).toBe('string');
+      }
+    }
+  });
+});
+
 describe('Paramètres paie: the CIMR contract (0974)', () => {
   const srow = (validFrom: string, o: Partial<SettingsRow> = {}): SettingsRow => ({
     id: `s-${validFrom}`, validFrom, monthlyHours: '191.00', hoursPerDay: null, absenceDivisorDays: 26, irRounding: 'centime', amoSolidarityOnly: false,

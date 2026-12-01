@@ -24,7 +24,7 @@ import { ShellConfigProvider, type ViewRenderers } from '../../../shell/context'
 import { FormView } from '../../../views/form/FormView';
 import { companyServer } from '../../fixtures';
 import { workerId, workersServer } from '../fixtures';
-import { factsInput, payRefusalKey, rowInEffect, termsInput, todayIso } from '../pay';
+import { factsInput, isGerant, payRefusalKey, rowInEffect, termsInput, todayIso } from '../pay';
 
 const VIEWS: ViewRenderers = {
   form: (p) => (p.action.form && p.recordId ? <FormView def={p.action.form} recordId={p.recordId} /> : null),
@@ -41,7 +41,7 @@ type Profile = OpOutput<typeof payrollEmployeeProfile>;
 const PROFILE: Profile = {
   terms: [{
     id: '00000000-0000-4000-8000-000000009001', validFrom: '2026-01-01', payBasis: 'mois', amountCentimes: 650_000,
-    timeSource: 'manual', seniorityStart: '2019-05-01', cimrMember: false, contractKind: 'cdi',
+    timeSource: 'manual', seniorityStart: '2019-05-01', cimrMember: false, contractKind: 'cdi', payProfile: 'salarie', cnssSubject: true,
   }],
   facts: [{
     id: '00000000-0000-4000-8000-000000009002', validFrom: '2026-01-01', dependents: 2, maritalStatus: 'marie',
@@ -49,14 +49,14 @@ const PROFILE: Profile = {
   }],
 };
 
-function renderAt(permissions: string[], first: FixtureEntry[] = [], profile: Profile = PROFILE) {
+function renderAt(permissions: string[], first: FixtureEntry[] = [], profile: Profile = PROFILE, owner = true) {
   const w = workersServer({ permissions });
   const transport = fixtureTransport([
     ...first, fixture(mePermissions, permissions), fixture(payrollEmployeeProfile, profile),
     fixture(payrollPayTermsSet, { id: '00000000-0000-4000-8000-000000009101' }),
     fixture(payrollPayFactsSet, { id: '00000000-0000-4000-8000-000000009102' }),
     fixture(payrollRibSet, { id: '00000000-0000-4000-8000-000000009103' }),
-    ...companyServer(), ...w.entries,
+    ...companyServer({ isOwner: owner }), ...w.entries,
   ], { 'GET /v1/web/session': { status: 200, body: { state: 'signed_in', displayName: 'Samir Démo' } } });
   const router = createMemoryRouter(appRoutes(), { initialEntries: [FORM] });
   render(
@@ -196,6 +196,91 @@ describe('pay tab', { timeout: 60_000 }, () => {
       expect(screen.getByText('الوضعية وطريقة الأداء')).toBeInTheDocument();
       expect(screen.getByRole('button', { name: 'تغيير RIB' })).toBeInTheDocument();
       expect(screen.getByText('•••• 4321')).toHaveAttribute('dir', 'ltr');
+      expect(document.documentElement.dir).toBe('rtl');
+    } finally {
+      cleanup();
+      await setLanguage('fr');
+    }
+  });
+});
+
+// W4-2: the seniority reference date (C11 / D5) and the gérant's confidential profile with its CNSS switch (C23).
+describe('pay tab W4-2: seniority reference date, gérant profile', { timeout: 60_000 }, () => {
+  const GERANT: Profile = { ...PROFILE, terms: [{ ...PROFILE.terms[0]!, payProfile: 'gerant', cnssSubject: false, amountCentimes: 2_000_000 }] };
+
+  it('sends the profile and the switch only when the owner chose them; a salaried row is always subject', () => {
+    const d = { month: '2026-03', payBasis: 'mois' as const, amount: '20 000,00', timeSource: 'manual' as const, contractKind: 'cdi' as const, seniorityStart: '2021-06-20', cimrMember: false };
+    expect(termsInput(EMP, { ...d, payProfile: 'gerant', cnssSubject: false }, 'e')).toMatchObject({ payProfile: 'gerant', cnssSubject: false, seniorityStart: '2021-06-20' });
+    expect(termsInput(EMP, { ...d, payProfile: 'salarie', cnssSubject: false }, 'e')).toMatchObject({ payProfile: 'salarie', cnssSubject: true });
+    const none = termsInput(EMP, d, 'e') as Record<string, unknown>;
+    expect(Object.keys(none)).not.toContain('payProfile');
+    expect(Object.keys(none)).not.toContain('cnssSubject');
+    expect(isGerant(GERANT.terms)).toBe(true);
+    expect(isGerant(PROFILE.terms)).toBe(false);
+  });
+
+  it('the card names the reference date, the hire date when it is the same, and no date as no seniority bonus', async () => {
+    const { user } = renderAt(PAY_VIEW);
+    await openTab(user);
+    const panel = await screen.findByRole('tabpanel');
+    expect(await within(panel).findByText('Date de référence ancienneté')).toBeInTheDocument();
+    expect(within(panel).getByText('Profil de paie')).toBeInTheDocument();
+    expect(within(panel).getByText('Salarié')).toBeInTheDocument();
+    expect(within(panel).queryByText('Assujetti CNSS')).toBeNull();
+    cleanup();
+    const none = renderAt(PAY_VIEW, [], { ...PROFILE, terms: [{ ...PROFILE.terms[0]!, seniorityStart: null }] });
+    await openTab(none.user);
+    expect(await screen.findByText("Aucune : pas de prime d'ancienneté")).toBeInTheDocument();
+  });
+
+  it('the owner makes someone gérant outside the CNSS: both are sent with the reference date', async () => {
+    const { user, calls } = renderAt(PAY_EDIT);
+    await openTab(user);
+    await user.click(await screen.findByRole('button', { name: 'Modifier les conditions' }));
+    const d = await screen.findByRole('dialog', { name: /^Conditions de paie de / });
+    expect(within(d).getByText(/Proposée : la date d'embauche/)).toBeInTheDocument();
+    expect(within(d).queryByLabelText('Assujetti CNSS')).toBeNull();
+    await user.selectOptions(within(d).getByLabelText('Profil de paie'), 'gerant');
+    const cnss = within(d).getByLabelText('Assujetti CNSS');
+    expect(cnss).toBeChecked();
+    expect(within(d).getByText(/aucun jour déclaré à la CNSS/)).toBeInTheDocument();
+    await user.click(cnss);
+    await user.click(within(d).getByRole('button', { name: 'Enregistrer' }));
+    await waitFor(() => expect(calls('payroll.pay_terms_set')).toHaveLength(1));
+    expect(calls('payroll.pay_terms_set')[0]!.input).toMatchObject({ payProfile: 'gerant', cnssSubject: false, seniorityStart: '2019-05-01' });
+  });
+
+  it("RH (not the owner) sees the gérant's terms but cannot change them; for others RH sends no profile (the server keeps it)", async () => {
+    const { user } = renderAt(PAY_EDIT, [], GERANT, false);
+    await openTab(user);
+    const panel = await screen.findByRole('tabpanel');
+    expect(await within(panel).findByText('Gérant (confidentiel)')).toBeInTheDocument();
+    expect(within(panel).getByText('Assujetti CNSS')).toBeInTheDocument();
+    expect(within(panel).getByText('Profil confidentiel du gérant : seul le propriétaire modifie ces conditions.')).toBeInTheDocument();
+    expect(within(panel).queryByRole('button', { name: 'Modifier les conditions' })).toBeNull();
+    // Facts and RIB are not the confidential part: RH keeps them.
+    expect(within(panel).getByRole('button', { name: 'Modifier la situation' })).toBeInTheDocument();
+    cleanup();
+    const rh = renderAt(PAY_EDIT, [], PROFILE, false);
+    await openTab(rh.user);
+    await rh.user.click(await screen.findByRole('button', { name: 'Modifier les conditions' }));
+    const d = await screen.findByRole('dialog', { name: /^Conditions de paie de / });
+    expect(within(d).queryByLabelText('Profil de paie')).toBeNull();
+    await rh.user.click(within(d).getByRole('button', { name: 'Enregistrer' }));
+    await waitFor(() => expect(rh.calls('payroll.pay_terms_set')).toHaveLength(1));
+    const sent = rh.calls('payroll.pay_terms_set')[0]!.input as Record<string, unknown>;
+    expect(Object.keys(sent)).not.toContain('payProfile');
+    expect(Object.keys(sent)).not.toContain('cnssSubject');
+  });
+
+  it('in Arabic: the reference date and the profile, right to left', async () => {
+    await setLanguage('ar');
+    try {
+      const { user } = renderAt(PAY_VIEW, [], GERANT);
+      await openTab(user, 'الأجرة');
+      expect(await screen.findByText('تاريخ مرجع الأقدمية')).toBeInTheDocument();
+      expect(screen.getByText('مسير (سري)')).toBeInTheDocument();
+      expect(screen.getByText('خاضع للضمان الاجتماعي')).toBeInTheDocument();
       expect(document.documentElement.dir).toBe('rtl');
     } finally {
       cleanup();
