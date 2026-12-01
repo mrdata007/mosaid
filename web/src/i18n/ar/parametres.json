@@ -116,6 +116,9 @@
     "payrollEnabled": "تفعيل تدبير الأجور",
     "payrollLedgerNote": "يمكن لمن يطّلع على دفتر الأستاذ رؤية مجموع الأجور. إذا كان في شركتك أجير واحد، يكشف هذا المجموع عن أجره.",
     "payrollError": "تعذّر حفظ إعداد الأجور.",
+    "payrollTitle": "الأجور",
+    "payrollPlanOnly": "متوفرة مع صيغة برو",
+    "payrollPlanHelp": "تدبير الأجور مشمول في صيغتي برو والصفقات.",
     "planSection": "الصيغة والحدود",
     "planCurrent": "صيغة {{tier}}",
     "planTier": {

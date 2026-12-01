@@ -30,6 +30,7 @@
     "network": "Pas de connexion au serveur. Vérifiez votre connexion puis réessayez.",
     "packOff": "Le pack construction est désactivé pour la société (Paramètres généraux). Rien n'a été supprimé.",
     "planLocked": "Ce module n'est pas compris dans votre formule : vos données restent lisibles, mais rien ne peut y être ajouté ou modifié. Pour changer de formule : contact@mosaid.ma.",
+    "planUpgrade": "Disponible avec les formules Pro et Marchés. Pour changer de formule : contact@mosaid.ma.",
     "creditHold": "Client bloqué pour dépassement de crédit : la commande ne peut être ni confirmée ni livrée. Le gérant ou le responsable crédit peut lever le blocage.",
     "forbidden": "Vous n'avez pas l'autorisation pour cette action.",
     "notFound": "Cet enregistrement n'existe pas ou n'est plus disponible.",
