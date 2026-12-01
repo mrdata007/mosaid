@@ -151,7 +151,8 @@ describe('logic', () => {
 
   it('cash without a recorded bank balance explains the missing amount', () => {
     const [t] = homeTiles({ dashboard: { sales: null, bills: null, cash: { cashCentimes: 0, bankCentimes: null, bankAsOf: null } } }, () => '/a/comptabilite/tableau-de-bord');
-    expect(t!.lines).toEqual([{ key: 'cashRegisters' }, { key: 'bankMissing' }]);
+    // FW2 (MOS-UX-010): the cash boxes' line now carries its amount (the headline adds the bank when there is one)
+    expect(t!.lines).toEqual([{ key: 'bankMissing' }, { key: 'cashRegisters', centimes: 0 }]);
   });
 
   it('B5: the cash tile only shows when its target opens for this person; the dashboard is asked by the codes that open it', () => {

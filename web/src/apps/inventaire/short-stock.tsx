@@ -5,7 +5,7 @@
 import { locationsList, stockByLocation, unitsList } from '@erp/contract';
 import { useTranslation } from 'react-i18next';
 import { useOp } from '../../api/query';
-import { formatQty } from '../../views/list/widgets';
+import { qtyInput } from '../../views/form/parse';
 
 const NO_ID = '00000000-0000-4000-8000-000000000000';
 
@@ -55,7 +55,7 @@ export function ShortStockDetail({ rec }: { rec: { locationId: string; lines: re
     <ul className="o-dialog__text o-short-stock" data-testid="short-stock">
       {short.map((s) => (
         <li key={s.line.itemId}>
-          {t('shortStock.line', { item: s.line.description, asked: formatQty(s.asked), unit: unit(s.line.unitId), available: formatQty(s.available), store })}
+          {t('shortStock.line', { item: s.line.description, asked: qtyInput(String(s.asked)), unit: unit(s.line.unitId), available: qtyInput(String(s.available)), store })}
         </li>
       ))}
     </ul>
