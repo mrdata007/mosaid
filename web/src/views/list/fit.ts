@@ -15,8 +15,8 @@ const MIN_TEXT = 64;
 const MIN_GROW = 96;
 /** A wrapping column is never drawn wider than this as its floor (a long name wraps instead). */
 const MAX_TEXT_FLOOR = 220;
-/** The badge's own inline padding (2 x 0.5 em) and the Mosaid shape beside the label. */
-const BADGE_EXTRA = 28;
+/** The badge's own inline padding (2 x 9.84 px), its border and the Mosaid shape (1 em) with its gap beside the label. */
+const BADGE_EXTRA = 38;
 /** --o-badge-font / --o-list-font. */
 const BADGE_FONT = 12 / 14;
 /** The sort arrow beside the header of the sorted column. */
@@ -88,6 +88,8 @@ export interface FitColumn {
   defined: number | undefined;
   /** Kept whole (money, quantity, date): never drawn narrower than `min`. */
   whole: boolean;
+  /** Place in the screen's definition: of equal priorities, the later one goes first (default: the drawn order). */
+  order?: number;
 }
 
 /**
@@ -128,9 +130,10 @@ export function columnNeeds<Row>(
   const two = Math.max(Math.ceil(longest / 2), widest(words(sample.texts), fp, bold));
   const floor = (opts.grow ? MIN_GROW : MIN_TEXT) * scale;
   let min = Math.min(MAX_TEXT_FLOOR * scale, Math.max(floor, two + extra + pad));
-  // a column with its own width wraps inside it rather than asking for more; its header still fits
+  // a column with its own width wraps inside it rather than asking for more; its header still fits, and a badge's
+  // longest word too (a pill never breaks inside a word: "Brouillon" in the 78 px Statut of Réceptions)
   if (c.width !== undefined) min = Math.min(min, c.width);
-  min = Math.max(min, headMin);
+  min = Math.max(min, headMin, badge ? widest(words(sample.texts), fp, bold) + extra + pad : 0);
   const whole = longest + extra + pad;
   const pref = Math.max(min, c.width ?? Math.min(whole, 2 * MAX_TEXT_FLOOR * scale));
   return { min: Math.ceil(min), pref: Math.ceil(pref) };
@@ -145,7 +148,7 @@ export interface Fit {
 
 /**
  * Columns that fit `available` px. While the floors do not fit, the column with the highest priority number goes
- * (the rightmost of equals); `extraHidden` more go after that (the browser found the table still too wide).
+ * (of equals, the later in the screen's definition: the phone draws the status second, it still goes before the name); `extraHidden` more go after that (the browser found the table still too wide).
  * Widths: when the screen's own widths leave every column its floor, they are kept (a defined width grows only to
  * its floor; `pinned` kept-whole columns get their floor even without one) and `restId` (else the last column)
  * takes the rest, as before G1. When they do not, each column gets a share between its floor and its wanted width.
@@ -164,9 +167,10 @@ export function fitColumns(
       const over = sum(shown, 'min') > available;
       if (!over && more <= 0) break;
       let drop = -1;
-      for (let i = shown.length - 1; i >= 0; i--) {
+      const later = (a: number, b: number) => (shown[a]!.order ?? a) > (shown[b]!.order ?? b);
+      for (let i = 0; i < shown.length; i++) {
         const p = shown[i]!.priority;
-        if (p > 0 && (drop < 0 || p > shown[drop]!.priority)) drop = i;
+        if (p > 0 && (drop < 0 || p > shown[drop]!.priority || (p === shown[drop]!.priority && later(i, drop)))) drop = i;
       }
       if (drop < 0) break;
       shown.splice(drop, 1);

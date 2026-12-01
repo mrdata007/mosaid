@@ -128,7 +128,7 @@ export function ListTable<Row>(p: ListTableProps<Row>) {
     ? fitColumns(
         candidates.map((c, i): FitColumn => {
           const needs = columnNeeds(c, samples[i]!, { fontPx: FONT_PX, pad, grow: c.grow === true, measured: fixes.measured[c.id], measure });
-          return { id: c.id, priority: columnPriority(c, i), min: needs.min, pref: needs.pref, defined: c.grow ? undefined : c.width, whole: keepsWhole(c.widget) };
+          return { id: c.id, priority: columnPriority(c, i), min: needs.min, pref: needs.pref, defined: c.grow ? undefined : c.width, whole: keepsWhole(c.widget), order: p.columns.indexOf(c) };
         }),
         room,
         { restId: candidates.find((c) => c.grow)?.id ?? (partner ? candidates[0]?.id : undefined), extraHidden: fixes.extra, pinned: new Set(fixes.pinned) },

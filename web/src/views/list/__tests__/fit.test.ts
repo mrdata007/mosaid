@@ -150,3 +150,20 @@ describe('fitColumns', () => {
     expect(550 - (f.widths.a! + f.widths.b!)).toBeGreaterThanOrEqual(200);
   });
 });
+
+describe('badges', () => {
+  it("a pill never breaks inside a word: its floor passes the screen's narrow width", () => {
+    const opts = { fontPx: 14, pad: 10, grow: false };
+    const n = columnNeeds(col('status', 'badge', { width: 78 }), { header: 'Statut', sorted: false, texts: ['Brouillon', 'Validé'] }, opts);
+    expect(n.min).toBeGreaterThan(78);
+    expect(n.min).toBeGreaterThanOrEqual(textWidth('Brouillon', 12, true) + 38 + 10);
+  });
+});
+
+describe('ties', () => {
+  it("of equal priorities the later in the screen's definition goes first, whatever the drawn order", () => {
+    // the phone draws the status second; the product (defined before it) stays
+    const drawn = [fc('date', 0, 120), fc('status', 2, 80, 80, { order: 8 }), fc('product', 2, 100, 100, { order: 2 })];
+    expect(fitColumns(drawn, 230).shown).toEqual(['date', 'product']);
+  });
+});
