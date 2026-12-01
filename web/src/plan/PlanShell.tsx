@@ -61,9 +61,9 @@ function Links({ offers, contact }: { offers: boolean; contact: boolean }) {
           {t('links.offers')}
         </Link>
       )}
-      {offers && href && <span className="o-plan-strip__dot" aria-hidden="true" />}
+      {offers && href && <span className="o-plan-strip__dot o-plan-strip__more" aria-hidden="true" />}
       {href && (
-        <a className="o-plan-strip__link" href={href} target="_blank" rel="noopener noreferrer">
+        <a className="o-plan-strip__link o-plan-strip__more" href={href} target="_blank" rel="noopener noreferrer">
           {t('links.contact')}
         </a>
       )}
@@ -91,7 +91,7 @@ export function PlanStrip() {
   if (mayHide && hiddenOn === todayKey()) return null;
   return (
     <div className="o-plan-strip" data-tone="trial" role="status">
-      <span className="o-plan-strip__text">{t(trial.key, { n: trial.n })}</span>
+      <span className="o-plan-strip__text" title={t(trial.key, { n: trial.n })}>{t(trial.key, { n: trial.n })}</span>
       <Links offers contact />
       {mayHide && (
         <button
