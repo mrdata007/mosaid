@@ -391,10 +391,14 @@ export function fabricationServer(opts: FabricationOptions = {}) {
         if (item?.tracksBatches && !i.outputBatchId && !i.outputBatchNumber) return fail(400, 'batch_required');
         if (i.outputBatchNumber === 'LOT-A' && i.outputExpiryDate && i.outputExpiryDate !== '2027-01-31') return fail(409, 'batch_expiry_conflict');
         const goes = item !== null;
+        // G11 (0931): nothing recorded against the run (no confirmed line, no minutes) and no typed cost -> refused
+        const recorded = d.run.usages.some((u) => u.status === 'confirmed') || d.run.minutes > 0;
+        if (i.declaredCostCentimes != null && !goes) return fail(400, 'invalid_event');
+        if (goes && !recorded && i.declaredCostCentimes == null) return fail(409, 'run_no_cost');
         d.run.status = 'closed';
         d.run.closedAt = '2026-11-18T17:00:00Z';
         d.run.outputQty = goes ? (i.outputQty ?? Number(d.run.quantity)).toFixed(3) : null;
-        d.run.outputValueCentimes = goes ? value(15000) : null;
+        d.run.outputValueCentimes = goes ? value(i.declaredCostCentimes ?? 15000) : null;
         return data({ ok: true });
       },
     },

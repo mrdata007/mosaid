@@ -46,12 +46,20 @@ export const runsCreate = defineOp({
   output: IdAnswer,
 });
 
+/** G11: the highest typed cost of a run's output (10 000 000 000,00 DH, as other money inputs). */
+export const RUN_DECLARED_COST_MAX_CENTIMES = 1_000_000_000_000;
+
 /**
  * production.manage. outputBatchId = an existing lot of the finished item; or (W2-E, 0682)
  * outputBatchNumber (+ outputExpiryDate): the lot with that number, made now when it does not exist
  * (an existing lot with another expiry -> batch_expiry_conflict). Not both. A lot-tracked finished
  * item closed without either -> batch_required. outputLocationId null -> the run's store, else the
  * default warehouse.
+ * G11 (0931): a product that goes into stock is never valued at 0 DH by default. Nothing recorded
+ * against the run (no confirmed material line, no worked minutes) and no declaredCostCentimes ->
+ * run_no_cost (409). declaredCostCentimes ("valuer au coût saisi") = the TOTAL value of the output,
+ * typed by the person who closes; accepted only where the recorded costs add up to 0 (else, or for a
+ * product with no stock item -> invalid_event). The closed run keeps cost_declared = true (audited).
  */
 export const runsClose = defineOp({
   name: 'runs.close',
@@ -63,6 +71,7 @@ export const runsClose = defineOp({
       outputBatchId: Id.nullable().optional(),
       outputBatchNumber: z.string().trim().min(1).max(60).nullable().optional(),
       outputExpiryDate: IsoDate.nullable().optional(),
+      declaredCostCentimes: z.number().int().positive().max(RUN_DECLARED_COST_MAX_CENTIMES).nullable().optional(),
     })
     .refine((i) => !(i.outputBatchId && i.outputBatchNumber), { path: ['outputBatchNumber'] })
     .refine((i) => !i.outputExpiryDate || !!i.outputBatchNumber, { path: ['outputExpiryDate'] }),

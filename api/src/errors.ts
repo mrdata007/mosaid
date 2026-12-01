@@ -95,6 +95,8 @@ const CONFLICT: readonly DbCode[] = [
   'run_has_usage',
   'batch_expiry_conflict',
   'run_not_closable',
+  // G11 0931
+  'run_no_cost',
   'stale',
   'stock_moved_after',
   'tender_not_ready',

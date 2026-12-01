@@ -377,5 +377,22 @@
         "done": "Terminé"
       }
     }
+  },
+  "runCost": {
+    "banner": {
+      "none": "Aucun coût enregistré sur cet ordre (ni consommation validée, ni temps passé). Saisissez les consommations, ou indiquez le coût total à la clôture : le produit n'entre pas en stock à 0 DH.",
+      "zero": "Les coûts enregistrés sur cet ordre valent 0 DH : à la clôture, le produit entrerait en stock à 0 DH. Vérifiez les consommations, ou indiquez le coût total à la clôture."
+    },
+    "close": {
+      "none": "Aucun coût enregistré : indiquez le coût total de cette production (matières et main-d'œuvre), ou revenez en arrière et saisissez d'abord les consommations.",
+      "zero": "Les coûts enregistrés valent 0 DH. Vous pouvez indiquer le coût total de cette production ; sinon, elle entre en stock à 0 DH.",
+      "cost": "Coût total de la production (DH)",
+      "costOptional": "Coût total de la production (DH, facultatif)",
+      "costHint": "Valeur de toute la quantité produite. Elle est enregistrée avec votre nom.",
+      "costInvalid": "Indiquez un coût total plus grand que zéro, par exemple 1 250,00."
+    },
+    "errors": {
+      "run_no_cost": "Impossible de clôturer à 0 DH : rien n'est enregistré sur cet ordre. Indiquez le coût total, ou saisissez d'abord les consommations."
+    }
   }
 }

@@ -240,6 +240,9 @@ export const DB_CODES = [
   'run_not_closable',
   // W2-E 0682: closing into an existing lot number with another expiry date (409)
   'batch_expiry_conflict',
+  // G11 0931: closing a run that puts goods into stock with nothing recorded against it (no confirmed
+  // material line, no worked minutes) and no typed cost: it would enter stock at 0 DH (409)
+  'run_no_cost',
   // 0103: checks.decide with expectedRev when the subject changed since the Checker's page read it (409)
   'stale',
   // 0104: site_stock.cancel_direct_receipt when the site store moved on that item after the receipt (409)

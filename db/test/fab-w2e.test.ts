@@ -454,8 +454,11 @@ describe('FAB-07.3: cancel an open run', () => {
 });
 
 describe('FAB-02: close a run whose finished item tracks lots', () => {
-  const close = (c: UserCtx, run: string, qty: string | null, location: string | null, batch: string | null, num: string | null, expiry: string | null) =>
-    t.asUser(c, (q) => q('SELECT app.close_production_run_lot($1, $2::numeric, $3, $4, $5, $6::date)', [run, qty, location, batch, num, expiry]));
+  // G11 (0931): `declared` = a typed total cost, for a run with nothing recorded against it (else run_no_cost)
+  const close = (c: UserCtx, run: string, qty: string | null, location: string | null, batch: string | null, num: string | null, expiry: string | null, declared?: number) =>
+    declared === undefined
+      ? t.asUser(c, (q) => q('SELECT app.close_production_run_lot($1, $2::numeric, $3, $4, $5, $6::date)', [run, qty, location, batch, num, expiry]))
+      : t.asUser(c, (q) => q('SELECT app.close_production_run_lot($1, $2::numeric, $3, $4, $5, $6::date, $7::bigint)', [run, qty, location, batch, num, expiry, declared]));
 
   async function lotChair(s: Co): Promise<string> {
     const chair = await seedChair(t, s.co.companyId, s.cat, s.prod.product);
@@ -498,7 +501,7 @@ describe('FAB-02: close a run whose finished item tracks lots', () => {
     const r1 = await newRun(s);
     await expect(close(s.as('office'), r1, '1', null, null, 'L7', '2027-02-01')).rejects.toThrow('batch_expiry_conflict');
     expect((await t.asAdmin((q) => q<{ s: string }>('SELECT status::text AS s FROM production_runs WHERE id = $1', [r1])))[0]!.s).toBe('open');
-    await close(s.as('office'), r1, '1', null, null, 'L7', null);
+    await close(s.as('office'), r1, '1', null, null, 'L7', null, 1000);
     expect(await level(chair, s.cat.warehouse, lot)).toBe('1.000');
     const count = (await t.asAdmin((q) => q<{ n: number }>('SELECT count(*)::int AS n FROM batches WHERE item_id = $1', [chair])))[0]!.n;
     expect(count).toBe(1);
