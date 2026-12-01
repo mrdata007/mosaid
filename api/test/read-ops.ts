@@ -38,6 +38,12 @@ export const READ_OPS = new Set([
   'payroll.runs_list',
   // Payroll C6 (0959-0961)
   'payroll.payslips_list',
+  // W4-4 (1030-1031): occasional outside workers
+  'payroll.occasional_get',
+  'payroll.occasional_list',
+  'payroll.occasional_payees_list',
+  'payroll.occasional_rate',
+  'payroll.occasional_year',
   // 0201 (automatic e-mails)
   'customers.get_mail',
   // 0202

@@ -1256,6 +1256,23 @@ const BODIES: Record<string, () => Promise<object>> = {
   'payroll.run_post': async () => ({ clientEventId: randomUUID(), runId: randomUUID() }),
   'payroll.run_reverse': async () => ({ clientEventId: randomUUID(), runId: randomUUID(), reason: 'Erreur fictive' }),
   'payroll.payslips_list': async () => ({ runId: randomUUID() }),
+  // W4-4 (1030-1031): occasional outside workers; an unknown payee / payment answers not_found, a new payee gets a fresh CIN
+  'payroll.occasional_payees_list': async () => ({}),
+  'payroll.occasional_payee_save': async () => ({
+    clientEventId: randomUUID(), payeeId: null, fullName: 'Prestataire fictif', cin: 'ZZ' + String(Math.floor(Math.random() * 1e6)).padStart(6, '0'),
+    address: 'Adresse fictive, Casablanca',
+  }),
+  'payroll.occasional_payee_rib_set': async () => ({ clientEventId: randomUUID(), payeeId: randomUUID(), rib: '0117 8000 0012 3456 7890 1296' }),
+  'payroll.occasional_rate': async () => ({ on: '2026-06-01' }),
+  'payroll.occasional_list': async () => ({ year: 2026 }),
+  'payroll.occasional_get': async () => ({ paymentId: randomUUID() }),
+  'payroll.occasional_create': async () => ({
+    clientEventId: randomUUID(), payeeId: randomUUID(), paidOn: '2026-06-01', grossCentimes: 100000, description: 'Travail fictif', method: 'virement',
+  }),
+  'payroll.occasional_discard': async () => ({ clientEventId: randomUUID(), paymentId: randomUUID() }),
+  'payroll.occasional_confirm': async () => ({ clientEventId: randomUUID(), paymentId: randomUUID() }),
+  'payroll.occasional_reverse': async () => ({ clientEventId: randomUUID(), paymentId: randomUUID(), reason: 'Erreur fictive' }),
+  'payroll.occasional_year': async () => ({ year: 2026 }),
   // sage-task-3
   'bank_statements.accountant': async () => ({ clientEventId: randomUUID(), lineId: randomUUID(), flag: true }),
   'bank_statements.window': async () => ({ clientEventId: randomUUID(), days: 7 }),

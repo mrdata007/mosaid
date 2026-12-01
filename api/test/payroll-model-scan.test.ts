@@ -153,8 +153,9 @@ const HUMAN_SITES = [
   'server.ts: inTransaction in registerMailUnsubscribeRoute',
 ];
 
-/** Payroll op namespaces, payroll tables and their functions (C2: pay terms, facts, rubrics, RIB). */
-const PAY_NAMES = /\b(?:payroll|payslips|pay_runs|salary_advances)\.|\b(?:public\.(?:pay_runs|payslips|salary_advances)|app\._?payroll_|employee_pay_|pay_rubrics|employee_rib_|payroll_settings)\w*/;
+/** Payroll op namespaces, payroll tables and their functions (C2: pay terms, facts, rubrics, RIB; W4-4: occasional payees,
+ *  payments and their ledger events). */
+const PAY_NAMES = /\b(?:payroll|payslips|pay_runs|salary_advances)\.|\b(?:public\.(?:pay_runs|payslips|salary_advances)|app\._?payroll_|employee_pay_|pay_rubrics|employee_rib_|payroll_settings|(?:ledger_)?occasional_pay(?:ee|ment))\w*/;
 
 const DYNAMIC_URLS = [
   'ai/gemini.ts: fetch(url, init)',
@@ -213,6 +214,11 @@ it('checks each call site: a marked call no longer covers an unmarked one, and a
 it('bans every payroll name in model-facing files, including the C2 tables and functions', () => {
   for (const text of ['payroll.employee_profile', 'app.employee_pay_profile($1)', 'public.employee_pay_facts', 'app.pay_rubrics_list()',
     'app.employee_rib_set_once', 'app.payroll_rib_key', 'payroll_settings', 'pay_runs.open', 'app._payroll_wall()']) {
+    expect(text).toMatch(PAY_NAMES);
+  }
+  // W4-4: occasional outside workers (ops, functions, tables, the ledger-side events).
+  for (const text of ['payroll.occasional_get', 'app.payroll_occasional_confirm_once($1, $2)', 'app._payroll_occasional_rate',
+    'public.occasional_payees', 'FROM occasional_payments', 'public.ledger_occasional_payment_events']) {
     expect(text).toMatch(PAY_NAMES);
   }
   for (const text of ['payments.list', 'app.record_customer_payment_once', 'employees.pay_basis', 'pay_basis']) expect(text).not.toMatch(PAY_NAMES);

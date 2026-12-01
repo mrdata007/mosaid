@@ -111,6 +111,9 @@ export * from './admin.js';
 // sage-task-1
 import { BANK_ACCOUNTS_OPS } from './ops/bank-accounts.js';
 import { PAY_RUN_OPS, PAYROLL_OPS, PAYSLIP_OPS } from './ops/payroll.js';
+// W4-4 (1030-1031): occasional outside workers, flat IR withholding
+import { OCCASIONAL_OPS } from './ops/payroll-occasional.js';
+export * from './ops/payroll-occasional.js';
 export * from './ops/bank-accounts.js';
 // sage-task-3
 import { BANK_STATEMENT_OPS } from './ops/bank-statements.js';
@@ -141,6 +144,8 @@ export const ALL_OPS: readonly OpDef[] = [...CORE_OPS, ...AUTH_OPS, ...PEOPLE_OP
   ...ISSUED_INSTRUMENT_OPS,
   // Payroll C6 (0959-0961): post (PIN), reverse (owner, PIN), payslips
   ...PAYSLIP_OPS,
+  // W4-4 (1030-1031): occasional outside workers (payroll.occasional_*)
+  ...OCCASIONAL_OPS,
   // sage-task-3
   ...BANK_STATEMENT_OPS,
   // Onboarding
