@@ -394,7 +394,7 @@ describe('G12: Projet empty screens say why', () => {
     const { user } = renderAt('/a/projet/mes-taches');
     expect(await screen.findByText('Filtre actif : Mes tâches, Tâches ouvertes')).toBeInTheDocument();
     expect(screen.queryByText('Aucun enregistrement trouvé')).toBeNull();
-    await user.click(screen.getByRole('button', { name: 'Retirer le filtre' }));
+    await user.click(screen.getByRole('button', { name: 'Tout afficher' }));
     expect(await screen.findByText('Prise de mesures')).toBeInTheDocument();
     expect(screen.queryByText(/Filtre actif/)).toBeNull();
   });

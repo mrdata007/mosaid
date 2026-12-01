@@ -514,15 +514,15 @@ export const DOCUMENTS: AppDef = {
 /** Built apps only (plan Block 3: the home grid shows only built apps). */
 export const APPS: readonly AppDef[] = [ACCUEIL, VENTES, CRM, COMPTABILITE, ACHATS, INVENTAIRE, FABRICATION, DOCUMENTS, PROJET, MARCHES, VERIFICATION, CHANTIERS, CONTACTS, EMPLOYES, PARAMETRES, POINTAGE, INBOX, POSTE, PAIE];
 
-/** The menu without the entries whose action is not granted; empty sections dropped. */
-export function visibleMenu(app: AppDef, granted: ReadonlySet<string>, stubs = false): MenuNode[] {
+/** The menu without the entries whose action is not granted (or named in `hidden`); empty sections dropped. */
+export function visibleMenu(app: AppDef, granted: ReadonlySet<string>, stubs = false, hidden: ReadonlySet<string> = new Set()): MenuNode[] {
   const walk = (nodes: MenuNode[]): MenuNode[] =>
     nodes.flatMap((n) => {
       if (n.drop) return stubs ? [n] : [];
       if (n.replicaOnly && !stubs) return [];
       if (n.action) {
         const a = app.actions[n.action];
-        return a && grantsAction(granted, a) ? [n] : [];
+        return a && !hidden.has(n.action) && grantsAction(granted, a) ? [n] : [];
       }
       const children = walk(n.children ?? []);
       // a drop entry alone never keeps a section on screen
