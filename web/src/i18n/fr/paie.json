@@ -3,7 +3,8 @@
   "menu": {
     "mois": "Paies du mois",
     "reglages": "Paramètres paie",
-    "occasionnels": "Paiements occasionnels"
+    "occasionnels": "Paiements occasionnels",
+    "declaration": "Déclaration annuelle (9421)"
   },
   "status": {
     "brouillon": "Brouillon",
@@ -503,6 +504,187 @@
       "pin_required": "Votre code PIN est demandé.",
       "network": "Pas de connexion au serveur. Réessayez.",
       "other": "Mosaid n’a pas pu faire cela. Réessayez ; si cela continue, contactez le support."
+    }
+  },
+  "dts": {
+    "intro": "L’état 9421 (déclaration des traitements et salaires) de l’année, tiré des paies validées. Mosaid prépare le fichier ; vous le déposez vous-même sur Simpl-IR avant le 1er mars.",
+    "verify": "À vérifier sur SIMPL-IR avant le premier dépôt : la DGI ne publie pas son schéma ; Mosaid suit son exemple officiel (version 5.1).",
+    "download": "Télécharger le fichier (.zip)",
+    "downloadXml": "XML seul",
+    "downloading": "Préparation du fichier…",
+    "notReady": "Complétez d’abord les points en rouge ci-dessus.",
+    "uploadHelp": "Sur Simpl-IR : EDI, « Envoi de fichiers EDI », type « autres », puis vérifiez le brouillon et déposez-le.",
+    "state": "État de la déclaration",
+    "ready": "Tout est rempli : le fichier peut être fait.",
+    "missingTitle": "Il manque {{n}} information(s) pour faire le fichier :",
+    "warningsTitle": "À vérifier (le fichier peut quand même être fait)",
+    "months": "Mois : {{months}}",
+    "subject": {
+      "company": "Entreprise",
+      "employee": "Salarié",
+      "payroll": "Paie"
+    },
+    "missing": {
+      "company_tax_id": "Identifiant fiscal (IF) de l’entreprise : à saisir sur la fiche de la société (Paramètres › Sociétés).",
+      "company_legal_name": "Raison sociale : à saisir sur la fiche de la société (Paramètres › Sociétés).",
+      "company_owner_name": "Nom et prénom de l’exploitant (entreprise individuelle) : à saisir ci-dessous.",
+      "company_owner_id": "Pièce d’identité de l’exploitant (CIN ou carte de séjour) : à saisir ci-dessous.",
+      "company_commune": "Commune du siège (liste officielle DGI) : à choisir ci-dessous.",
+      "company_address": "Adresse du siège : à saisir sur la fiche de la société (Paramètres › Sociétés).",
+      "employee_name": "Nom et prénom séparés, et type de pièce : à compléter ci-dessous (Salariés).",
+      "employee_id_number": "Numéro de CIN ou de carte de séjour : à saisir sur la fiche de l’employé.",
+      "employee_address": "Adresse personnelle : à saisir dans ses conditions de paie (fiche de l’employé).",
+      "employee_marital_status": "Situation familiale : à saisir dans ses conditions de paie (fiche de l’employé).",
+      "employee_rate_code": "Taux de frais professionnels que la DGI ne connaît pas : contactez le support.",
+      "other": "Une information manque. Contactez le support."
+    },
+    "warning": {
+      "company_cnss_number": "N° d’affiliation CNSS de l’entreprise non renseigné.",
+      "company_trade_register": "N° de registre de commerce non renseigné.",
+      "company_professional_tax": "Identifiant de taxe professionnelle (TP) non renseigné.",
+      "employee_cnss_number": "Pas de numéro CNSS (la DGI le demande s’il existe).",
+      "runs_not_posted": "Des paies de l’année ne sont pas validées : elles ne sont pas dans le fichier.",
+      "ir_payment_missing": "Aucun versement IR saisi pour ces mois (voir « Versements IR » ci-dessous).",
+      "ir_payment_differs": "Le principal versé ne correspond pas à l’IR retenu pour ces mois.",
+      "nothing_paid": "Aucune paie validée ni paiement occasionnel cette année.",
+      "other": "Point à vérifier."
+    },
+    "totals": "Totaux de l’année (paies validées)",
+    "totalsHelp": "{{payslips}} bulletin(s) validé(s). Le fichier reprend ces montants.",
+    "headcount": {
+      "permanent": "Salariés (personnel permanent)",
+      "occasional": "Personnes payées occasionnellement"
+    },
+    "amount": {
+      "gross": "Salaires bruts",
+      "grossTaxable": "Revenu brut imposable",
+      "deductions": "Total des déductions",
+      "netTaxable": "Revenu net imposable",
+      "ir": "IR retenu",
+      "occasionalGross": "Sommes brutes (occasionnels)",
+      "occasionalIr": "IR retenu (occasionnels)"
+    },
+    "declarant": {
+      "title": "Déclarant",
+      "legalName": "Raison sociale",
+      "taxId": "Identifiant fiscal (IF)",
+      "address": "Adresse du siège",
+      "cnss": "N° CNSS",
+      "legalHelp": "Ces informations viennent de la fiche de la société.",
+      "legalLink": "Modifier la fiche société",
+      "commune": "Commune du siège",
+      "communeHelp": "Liste officielle DGI (annexe 2). Introuvable ? Choisissez « 000.00.00 AUTRES VILLES » et vérifiez dans votre espace Simpl-IR.",
+      "communeSearch": "Chercher une commune (nom ou code)",
+      "communeNone": "Aucune commune trouvée.",
+      "communeResults": "Communes trouvées",
+      "noCommune": "Aucune commune choisie.",
+      "fax": "Fax (facultatif)",
+      "owner": "Exploitant (entreprise individuelle)",
+      "ownerHelp": "Une entreprise individuelle est déclarée au nom de son exploitant.",
+      "ownerDocNumber": "Numéro de la pièce"
+    },
+    "identity": {
+      "help": "Comme sur la CIN, en lettres latines. Le numéro de la pièce est celui de la fiche de l’employé.",
+      "lastName": "Nom",
+      "firstName": "Prénom",
+      "docType": "Pièce d’identité",
+      "docChoose": "Choisir",
+      "doc": {
+        "cin": "CIN (Marocain)",
+        "carte_sejour": "Carte de séjour (étranger)"
+      },
+      "idNumber": "N° de la pièce (fiche de l’employé) : {{number}}",
+      "idNumberMissing": "Aucun numéro de pièce sur la fiche de l’employé : à saisir là-bas.",
+      "taxId": "IF du salarié (facultatif)",
+      "taxIdHelp": "Seulement s’il en a un ; la plupart des salariés n’en ont pas.",
+      "ppr": "PPR (facultatif)",
+      "pprHelp": "Fonctionnaires seulement.",
+      "employeeNumber": "Matricule interne (facultatif)"
+    },
+    "people": {
+      "title": "Salariés",
+      "help": "Nom, prénom et pièce de chaque personne payée, comme la DGI les demande.",
+      "empty": "Aucun employé.",
+      "emptyHelp": "Les employés actifs et ceux qui ont eu un bulletin apparaissent ici.",
+      "complete": "Complet",
+      "gap": {
+        "name": "Nom et prénom",
+        "doc_type": "Type de pièce",
+        "id_number": "N° de pièce"
+      },
+      "edit": "Modifier",
+      "complete_action": "Compléter",
+      "employeeFile": "Fiche employé"
+    },
+    "payments": {
+      "title": "Versements IR à la DGI",
+      "help": "Recopiez chaque reçu Simpl-IR : le fichier les reprend mois par mois.",
+      "empty": "Aucun IR retenu cette année.",
+      "add": "Ajouter un versement",
+      "addHelp": "Tel qu’il apparaît sur le reçu de Simpl-IR.",
+      "month": "Mois de paie concerné",
+      "monthChoose": "Choisir le mois",
+      "paidOn": "Date du versement",
+      "dateBad": "Une date après le début du mois concerné, et pas dans le futur.",
+      "principal": "Principal (DH)",
+      "penalty": "Pénalité (DH)",
+      "majoration": "Majorations (DH)",
+      "lateHelp": "Seulement en cas de retard : recopiez ce que la DGI a facturé.",
+      "means": "Moyen de paiement",
+      "meansHelp": "Un paiement en ligne sur Simpl-IR est un télépaiement.",
+      "meansOf": {
+        "SIR": "Télépaiement",
+        "ES": "Espèces",
+        "CH": "Chèque"
+      },
+      "reference": "Référence de paiement",
+      "receipt": "N° de quittance",
+      "withheld": "IR retenu",
+      "paid": "Principal versé",
+      "state": {
+        "success": "Versé",
+        "warning": "Écart",
+        "danger": "Non saisi"
+      },
+      "line": "{{date}} · {{means}}",
+      "cancelled": "Annulé",
+      "cancel": "Annuler",
+      "cancelDone": "Versement annulé.",
+      "problem": {
+        "month": "Choisissez le mois.",
+        "date": "Une date après le début du mois concerné, et pas dans le futur.",
+        "principal": "Principal en dirhams, par exemple 1 500,50.",
+        "penalty": "Pénalité en dirhams, par exemple 150.",
+        "majoration": "Majorations en dirhams, par exemple 75.",
+        "total": "Le versement ne peut pas être nul."
+      }
+    },
+    "save": "Enregistrer",
+    "saved": "Enregistré.",
+    "close": "Fermer",
+    "none": "Non renseigné",
+    "errors": {
+      "forbidden_role": "Vous n’avez pas le droit de faire cela (ou la paie est désactivée pour la société).",
+      "not_found": "Introuvable : la fiche n’existe plus.",
+      "invalid_input": "Une valeur n’est pas acceptée. Vérifiez la saisie.",
+      "invalid_event": "Cette demande a déjà été envoyée avec d’autres valeurs. Réessayez.",
+      "code_taken": "Ce matricule est déjà utilisé par une autre personne.",
+      "already_reversed": "Ce versement est déjà annulé.",
+      "dts_incomplete": "Il manque des informations : complétez les points en rouge.",
+      "parameter_missing": "Les paramètres légaux de cette année ne sont pas chargés dans Mosaid. Contactez le support.",
+      "network": "Pas de connexion au serveur. Réessayez.",
+      "other": "Mosaid n’a pas pu faire cela. Réessayez ; si cela continue, contactez le support."
+    },
+    "choices": {
+      "title": "Comment Mosaid remplit le fichier (à faire confirmer par votre comptable)",
+      "payslips": "Paies : les bulletins validés des mois de l’année ; une paie annulée ou pas encore validée n’y est pas.",
+      "columns": "Colonnes : brut = salaire brut du bulletin ; cotisations retraite = CNSS et CIMR déductibles ; autres retenues = AMO et assurance santé.",
+      "exempt": "Éléments exonérés : transport → code 5 (périmètre urbain), panier → 14, représentation → 9, le reste → 25 (autres).",
+      "rate": "Taux de frais professionnels : celui du dernier bulletin de l’année (35 % ou 25 %).",
+      "reductions": "Réductions pour charges de famille : le nombre de personnes à charge (6 au plus), pas le montant.",
+      "days": "Période : jours du calendrier des mois payés, entre l’embauche et le départ.",
+      "occasional": "Occasionnels : le nom complet dans « nom », le numéro de CIN dans « numCNI ».",
+      "empty": "Pas encore gérés (laissés à zéro) : avantages en nature, indemnités de frais, prêt logement, stagiaires."
     }
   }
 }
