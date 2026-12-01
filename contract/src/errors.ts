@@ -85,6 +85,8 @@ export const API_ONLY_CODES = [
   'export_unavailable',
   // PWA (0791): typed 12-digit enrolment codes temporarily paused after 60 server-wide wrong guesses in 10 min (429)
   'short_code_paused',
+  // Payroll C11: the DTS file of a year whose missing list is not empty (409, payroll.dts_year names each item).
+  'dts_incomplete',
 ] as const;
 
 /** Codes raised by the database (RAISE EXCEPTION '<code>' in db/migrations), passed through. */
