@@ -579,6 +579,7 @@ const BODIES: Record<string, () => Promise<object>> = {
   'invoices.get': async () => ({ invoiceId: await draftInvoice() }),
   'invoices.missing_mentions': async () => ({ invoiceId: await draftInvoice() }),
   'invoices.missing_checks': async () => ({ invoiceId: await draftInvoice() }),
+  'invoices.next_number': async () => ({ invoiceId: await draftInvoice() }),
   'invoices.create_from_deliveries': async () => ({ clientEventId: randomUUID(), deliveryNoteIds: [await postedDn()] }),
   'invoices.cancel_draft': async () => ({ invoiceId: await draftInvoice() }),
   'quotes.aggregate': async () => ({ rows: 'status', cols: 'month' }),

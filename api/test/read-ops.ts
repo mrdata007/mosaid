@@ -103,6 +103,8 @@ export const READ_OPS = new Set([
   'invoices.missing_mentions',
   // 0773 (Block B5): which pre-posting check(s) are missing
   'invoices.missing_checks',
+  // 0946 (FW1): the number a draft would get if confirmed now
+  'invoices.next_number',
   'quotes.aggregate',
   'orders.aggregate',
   'quotes.calendar',
