@@ -169,8 +169,9 @@ export function ForgotPasswordLink() {
     };
   }, [s.auth]);
   if (!available) return null;
+  // only under the password sign-in (split screen): a quiet text link under the one main button
   return (
-    <button className="mo-auth__secondary" type="button" onClick={() => s.go('reset')}>
+    <button className="mo-auth__textlink mo-auth__forgot" type="button" onClick={() => s.go('reset')}>
       {t('reset.link')}
     </button>
   );

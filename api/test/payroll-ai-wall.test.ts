@@ -142,6 +142,9 @@ describe('AI database transactions and the company payroll switch', () => {
   });
 
   it('checks the switch before each payroll operation, including reads inside another batch', async () => {
+    // 0972: a Marches company has payroll from its plan; the owner switches it off to start from "off" (was the default).
+    await t.asUser({ companyId: c.companyId, userId: c.userIds.owner, deviceId: c.deviceId },
+      (q) => q('SELECT app.set_payroll_enabled(false)'));
     for (const entry of entries) {
       await expect(runOp(exec, entry, 'owner', {})).rejects.toThrow('forbidden_role');
       await expect(runBatch(exec, 'owner', { name: 'test.batch', stepUp: false, shop: false }, {},

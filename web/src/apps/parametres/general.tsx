@@ -255,7 +255,20 @@ export function PackSection() {
           )}
         </div>
       </div>
-      {owner && (
+      {/* 0972: payroll comes with the Pro and Marchés plans (on unless the owner switches it off). On Atelier there is
+          nothing to switch: the box says which plan has it instead of a dead switch. payrollAvailable is absent on a
+          server before 0972: the switch is drawn as before. */}
+      {owner && company.data.payrollAvailable === false && (
+        <div className="o-settings__box">
+          <div className="o-settings__left" />
+          <div className="o-settings__right">
+            <div className="o-settings__title">{t('general.payrollTitle')}</div>
+            <div className="o-settings__desc">{t('general.payrollPlanHelp')}</div>
+            <div className="o-settings__desc o-settings__note">{t('general.payrollPlanOnly')}</div>
+          </div>
+        </div>
+      )}
+      {owner && company.data.payrollAvailable !== false && (
         <div className="o-settings__box">
           <div className="o-settings__left">
             <input
@@ -271,7 +284,11 @@ export function PackSection() {
           <div className="o-settings__right">
             <label className="o-settings__title" htmlFor="payroll-enabled">{t('general.payrollEnabled')}</label>
             <div className="o-settings__desc" id="payroll-ledger-note">{t('general.payrollLedgerNote')}</div>
-            {payroll.isError && <div className="o-field__error" role="alert">{t('general.payrollError')}</div>}
+            {payroll.isError && (
+              <div className="o-field__error" role="alert">
+                {payroll.error.code === 'plan_upgrade_required' ? t('general.payrollPlanOnly') : t('general.payrollError')}
+              </div>
+            )}
           </div>
         </div>
       )}

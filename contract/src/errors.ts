@@ -311,6 +311,8 @@ export const DB_CODES = [
   'advances_unsupported',
   // Payroll C7 (0976): a mandatory payslip mention is missing at the first print (409, detail = the mention codes).
   'payslip_incomplete',
+  // 0972: payroll comes with the Pro and Marchés plans; the owner of an Atelier company cannot switch it on (403).
+  'plan_upgrade_required',
 ] as const;
 
 export const API_ERROR_CODES: readonly string[] = [...new Set<string>([...API_ONLY_CODES, ...DB_CODES])];

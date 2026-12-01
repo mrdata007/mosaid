@@ -379,7 +379,8 @@ it('copies the business graph and files, provisions an independent test seat, an
     if (!notPosted.includes(name)) expect(before[name]!.rows, name).toBeGreaterThan(0);
     expect(copied[name]!.rows, name).toBe(0);
   }
-  expect(await one('SELECT payroll_enabled FROM companies WHERE id=$1', [id])).toEqual({ payroll_enabled: false });
+  // 0972: payroll follows the plan; the copy carries the owner's "off" (payroll_opt_out), the retired switch stays false.
+  expect(await one('SELECT payroll_enabled, payroll_opt_out FROM companies WHERE id=$1', [id])).toEqual({ payroll_enabled: false, payroll_opt_out: true });
   expect(await one(
     `SELECT count(*)::int AS employees, count(*) FILTER (WHERE day_rate_centimes IS NOT NULL OR hourly_cost_centimes <> 0)::int AS rated
        FROM employees WHERE company_id=$1`, [id],

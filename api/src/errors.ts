@@ -14,7 +14,8 @@ export class ApiError extends Error {
 
 type DbCode = (typeof DB_CODES)[number];
 
-const FORBIDDEN: readonly DbCode[] = ['forbidden_role', 'not_member', 'other_company', 'self_decision'];
+// plan_upgrade_required (0972): the company's plan does not include the thing asked for (payroll on Atelier).
+const FORBIDDEN: readonly DbCode[] = ['forbidden_role', 'not_member', 'other_company', 'self_decision', 'plan_upgrade_required'];
 const NOT_FOUND: readonly DbCode[] = ['not_found'];
 // State codes: the request was well formed but the thing is not in a state that allows it.
 const CONFLICT: readonly DbCode[] = [

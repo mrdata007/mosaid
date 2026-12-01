@@ -96,6 +96,8 @@ describe('contract', () => {
 
 describe('through the executor', () => {
   it('refuses every payroll op while the company switch is off, even for the owner', async () => {
+    // 0972: a Marches company has payroll from its plan; its owner switches it off first (was: off until switched on).
+    await t.asUser({ companyId: c.companyId, userId: c.userIds.owner, deviceId: c.deviceId }, (q) => q('SELECT app.set_payroll_enabled(false)'));
     await expect(runOp(exec, entry('payroll.rubrics_list'), 'owner', {})).rejects.toThrow('forbidden_role');
     await expect(runOp(exec, entry('payroll.pay_terms_set'), 'owner', terms())).rejects.toThrow('forbidden_role');
     await t.asUser({ companyId: c.companyId, userId: c.userIds.owner, deviceId: c.deviceId }, (q) => q('SELECT app.set_payroll_enabled(true)'));
