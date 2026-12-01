@@ -358,7 +358,6 @@ describe('T27: CSV export rows (admin), journal holds the count only', () => {
 describe('T28: AI usage per company — numbers only, never proposal_id / user_id', () => {
   let A: SeededCompany;
   let B: SeededCompany;
-  const month = (d: Date) => d.toISOString().slice(0, 7);
   const PROPOSAL = randomUUID();
 
   async function usage(co: SeededCompany, task: string, model: string, cost: number, outcome: 'ok' | 'echec', at = 'now()') {
@@ -411,10 +410,13 @@ describe('T28: AI usage per company — numbers only, never proposal_id / user_i
   });
 
   it('another month: that month only; a company with a switch on and no call shows zeros; bad month -> invalid_input', async () => {
-    const past = new Date(Date.now() - 70 * 86_400_000);
-    const rows = await asStaff((q) => q<Row>('SELECT * FROM staff.ai_usage_by_company($1, $2)', [lect, month(past)]));
+    // the month of the seeded old row, in the database's own (Casablanca) calendar, not the machine clock's
+    const pastMonth = (await t.asAdmin((q) => q<{ m: string }>(
+      `SELECT to_char(created_at AT TIME ZONE 'Africa/Casablanca', 'YYYY-MM') AS m FROM public.ai_usage WHERE company_id = $1 AND cost_micro_usd = 9000000`, [A.companyId],
+    )))[0]!.m;
+    const rows = await asStaff((q) => q<Row>('SELECT * FROM staff.ai_usage_by_company($1, $2)', [lect, pastMonth]));
     const a = rows.find((r) => r.company_id === A.companyId);
-    expect(norm(a)).toMatchObject({ month: month(past), calls: 1, cost_micro_usd: 9_000_000 });
+    expect(norm(a)).toMatchObject({ month: pastMonth, calls: 1, cost_micro_usd: 9_000_000 });
     expect(rows.find((r) => r.company_id === B.companyId)).toBeUndefined();
     const C = await seedCompany(t, 'IA Zéro SARL');
     await t.db.query(`INSERT INTO public.ai_doc_switches (company_id, doc_type, enabled, model, pack_version) VALUES ($1, 'facture', true, 'claude-haiku-5-5', '1')`, [C.companyId]);

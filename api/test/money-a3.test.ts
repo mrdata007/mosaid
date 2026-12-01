@@ -18,6 +18,7 @@ import type { DbPool } from '../src/db.js';
 import type { Session, SessionResolver } from '../src/executor.js';
 import { buildServer } from '../src/server.js';
 import { bearer, poolFor, testConfig } from './helpers.js';
+import { dbTodayAwayFromMidnight } from '../../db/test/fixtures/db-day.js';
 
 // S4: new companies are 'ht' (0727). The 0727 tests below read a seeded company as an outside-VAT one (basis ttc, the VAT
 // warning on sales), and the pinned money numbers include the VAT: this suite seeds 'ttc' explicitly.
@@ -28,7 +29,7 @@ let L: InvoicingCo;
 let B: InvoicingCo;
 let pool: DbPool;
 let app: ReturnType<typeof buildServer>;
-const today = new Date().toISOString().slice(0, 10);
+let today = ''; // the database's day (set in beforeAll), not the machine clock's
 
 const contexts = new Map<string, { ctx: Omit<Session, 'pinVerifiedAt'>; fresh: boolean }>();
 const sessions: SessionResolver = async (_c, token) => {
@@ -81,6 +82,7 @@ async function registerFile(c: InvoicingCo, kind = 'document'): Promise<string> 
 
 beforeAll(async () => {
   t = await createTestDb();
+  today = await dbTodayAwayFromMidnight(t);
   L = await seedInvoicing(t, 'Atelier L', { live: true });
   B = await seedInvoicing(t, 'Atelier B', { live: true });
   for (const c of [L, B]) await t.asUser(c.as('owner'), (q) => q('SELECT app.set_company_prices_include_vat(false)'));

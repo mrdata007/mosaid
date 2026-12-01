@@ -18,6 +18,7 @@ import type { Session, SessionResolver } from '../src/executor.js';
 import { REGISTRY } from '../src/registry/index.js';
 import { buildServer } from '../src/server.js';
 import { bearer, poolFor, testConfig } from './helpers.js';
+import { dbYearMonth, shiftDay, dbTodayAwayFromMidnight } from '../../db/test/fixtures/db-day.js';
 
 let t: TestDb;
 let L: InvoicingCo;
@@ -52,8 +53,10 @@ type Page = { rows: Row[]; total: number; totals: Totals };
 type Agg = { cells: { count: number; htCentimes: number; ttcCentimes: number }[]; totals: Totals & { vatCentimes: number }; truncated: boolean };
 
 const LINE = (price: number) => ({ description: 'Pose', qty: 1, unitPriceCentimes: price, vatRateBp: 2000 });
-const year = new Date().getFullYear();
-const day = (offset: number) => new Date(Date.now() + offset * 86_400_000).toISOString().slice(0, 10);
+// The database's day and year (set in beforeAll), not the machine clock's.
+let todayDay = '';
+let year = 0;
+const day = (offset: number) => shiftDay(todayDay, offset);
 const quotesById: Record<string, string> = {};
 const ordersById: Record<string, string> = {};
 
@@ -81,6 +84,8 @@ async function plan(c: InvoicingCo, type: 'quote' | 'sales_order', id: string, d
 
 beforeAll(async () => {
   t = await createTestDb();
+  todayDay = await dbTodayAwayFromMidnight(t);
+  year = (await dbYearMonth(t)).y;
   L = await seedInvoicing(t, 'Atelier L');
   B = await seedInvoicing(t, 'Atelier B');
   pool = poolFor(t, 4);

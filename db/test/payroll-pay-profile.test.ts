@@ -20,10 +20,9 @@ const PAY_TABLES = ['payroll_settings', 'pay_rubrics', 'employee_pay_terms', 'em
 const wrapped = 'test:' + Buffer.alloc(60, 65).toString('base64');
 const envelope = (fill: number) => Buffer.concat([Buffer.from('MSDRV1\0\0'), Buffer.alloc(56, fill)]);
 const fingerprint = (c: string) => c.repeat(64);
-const thisMonth = () => {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-01`;
-};
+// First day of the database's month: the same current_date that 0954_employee_rib_sealed.sql stamps, not the machine clock's.
+let monthStart = '';
+const thisMonth = () => monthStart;
 
 const as = (c: SeededCompany, role: Role, deviceId = c.deviceId): UserCtx => ({ companyId: c.companyId, userId: c.userIds[role], deviceId });
 const q = <T>(ctx: UserCtx, sql: string, args: unknown[] = []) => t.asUser(ctx, (x) => x<T>(sql, args));
@@ -58,6 +57,7 @@ async function employee(c: SeededCompany, name: string): Promise<string> {
 
 beforeAll(async () => {
   t = await createTestDb();
+  monthStart = (await t.asAdmin((x) => x<{ d: string }>("SELECT date_trunc('month', current_date)::date::text AS d")))[0]!.d;
   a = await seedCompany(t, 'Paie fictive A');
   b = await seedCompany(t, 'Paie fictive B');
   off = await seedCompany(t, 'Paie fictive éteinte');

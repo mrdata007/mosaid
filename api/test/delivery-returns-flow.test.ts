@@ -14,6 +14,7 @@ import type { DbPool } from '../src/db.js';
 import type { Session, SessionResolver } from '../src/executor.js';
 import { buildServer } from '../src/server.js';
 import { bearer, poolFor, testConfig } from './helpers.js';
+import { dbYearMonth } from '../../db/test/fixtures/db-day.js';
 
 let t: TestDb;
 let L: InvoicingCo;
@@ -121,7 +122,7 @@ describe('bon de retour through the API', () => {
     const pev = randomUUID();
     const { number } = await data<{ number: number }>('delivery_returns.post', k, { clientEventId: pev, deliveryReturnId: id });
     expect(await data('delivery_returns.post', k, { clientEventId: pev, deliveryReturnId: id })).toEqual({ number }); // replay
-    const year = new Date().getFullYear();
+    const year = (await dbYearMonth(t)).y;
     const display = `BR-${year}-${String(number).padStart(4, '0')}`;
     expect(await data('delivery_returns.get', k, { deliveryReturnId: id })).toMatchObject({ status: 'posted', displayNumber: display, lines: [{ returnedQty: '3.000' }] });
     expect(await data('deliveries.get', k, { deliveryNoteId: d.dn })).toMatchObject({
