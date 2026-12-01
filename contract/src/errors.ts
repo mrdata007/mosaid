@@ -4,6 +4,10 @@
 /** Codes made by the API itself. */
 export const API_ONLY_CODES = [
   'invalid_input',
+  'invalid_layout',
+  'words_too_long',
+  'payee_too_long',
+  'print_field_too_long',
   'unknown_op',
   'no_session',
   'pin_required',
@@ -175,6 +179,9 @@ export const DB_CODES = [
   'instrument_unavailable',
   'invalid_amount',
   'invalid_date',
+  'cheque_future_date',
+  'profile_uncalibrated',
+  'arabic_words_unconfirmed',
   // 0186: a customer on manual credit hold: confirming an order / posting a delivery note (409)
   'credit_hold',
   'invalid_event',
@@ -309,6 +316,13 @@ export const DB_CODES = [
   // Payroll C6 (0959-0961): posting a run with nobody paid (409); a run that takes advances back before C8 (409).
   'run_empty',
   'advances_unsupported',
+  // 0973 (Fable review): reversing a month whose people have a later regularisation payslip posted (December or the
+  // leaving month): that later run must be reversed first (409).
+  'later_regularisation_posted',
+  // Payroll C7 (0976): a mandatory payslip mention is missing at the first print (409, detail = the mention codes).
+  'payslip_incomplete',
+  // 0972: payroll comes with the Pro and Marchés plans; the owner of an Atelier company cannot switch it on (403).
+  'plan_upgrade_required',
 ] as const;
 
 export const API_ERROR_CODES: readonly string[] = [...new Set<string>([...API_ONLY_CODES, ...DB_CODES])];

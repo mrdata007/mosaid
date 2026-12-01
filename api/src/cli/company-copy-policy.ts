@@ -86,6 +86,9 @@ export const skippedTables = {
   'Cheque and LCN register': [
     'instrument_books',
     'instrument_leaves',
+    'instrument_layouts',
+    'printer_profiles',
+    'print_jobs',
     'issued_instruments',
     'issued_instrument_allocations',
   ],
@@ -104,5 +107,7 @@ export const skippedTables = {
     'payslips',
     'payslip_lines',
     'ledger_pay_run_events',
+    // Payroll C7 (0976): the payslip mentions frozen at the first print
+    'payslip_mentions',
   ],
 } as const;

@@ -189,9 +189,12 @@ export const TENDERS_ENTRIES = [
           SELECT (SELECT g.ok FROM g) IS NULL AS checked,
                  (SELECT json_agg(json_build_object(
                            'kind', e.kind, 'tenderId', e.tid, 'guaranteeId', e.gid, 'reference', t.reference, 'buyerName', t.buyer_name,
-                           'stage', t.stage, 'day', e.day, 'at', e.ts, 'local', app.casablanca_local(e.ts))
+                           'stage', t.stage, 'day', e.day, 'at', e.ts, 'local', app.casablanca_local(e.ts),
+                           'daysLeft', ch.days_left, 'chip', ch.chip)
                            ORDER BY e.day, e.ts NULLS LAST, e.kind, e.tid)
                     FROM e JOIN public.tenders t ON t.company_id = app.current_company_id() AND t.id = e.tid
+                    -- G9: the J-n rule of the tenders (0068) on the event, a date-only one counts until its day ends
+                    CROSS JOIN LATERAL app.deadline_chip(coalesce(e.ts, ((e.day + 1)::timestamp AT TIME ZONE 'Africa/Casablanca') - interval '1 second'), true) ch
                    WHERE e.day >= $1::date AND e.day <= least($2::date, $1::date + 92)
                      -- a dead tender's own dates are gone from the calendar (no-go or cancelled, won, lost), its
                      -- cautions' releases stay. A filed one keeps its opening (deadline and visit are past by then).

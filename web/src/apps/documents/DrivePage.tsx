@@ -188,15 +188,12 @@ export function DrivePage() {
   const toggleAttached = (v: Attached) => go({ att: attached.includes(v) ? attached.filter((x) => x !== v) : [...attached, v], doc: null, state: { ...a.state, page: 1 } });
 
   const uploadButton =
-    block === 'no_right' || block === 'read_only' ? null : (
+    block !== 'none' ? null : (
       <span className="o-docs__upload">
         <button
           type="button"
           className="o-btn o-btn--primary o-docs__upload-btn"
-          aria-disabled={block !== 'none' || undefined}
-          title={block === 'none' ? undefined : label(k(block === 'folder_read' ? 'upload.folderRead' : 'upload.notHere'))}
-          aria-describedby={block !== 'none' ? inputId + '-help' : undefined}
-          onClick={() => block === 'none' && fileInput.current?.click()}
+          onClick={() => fileInput.current?.click()}
         >
           {label(k('upload.button'))}
         </button>

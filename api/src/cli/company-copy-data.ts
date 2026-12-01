@@ -115,7 +115,8 @@ export const zeroFields: Record<string, string[]> = {
   step_events: ['hourly_cost_centimes'],
   run_step_totals: ['labour_centimes'],
 };
-// payroll_enabled (C2): pay data is never copied, so the copy starts with payroll off.
+// payroll_enabled (C2): pay data is never copied, so the copy starts with payroll off. 0972: payroll follows the plan,
+// so the copy carries the owner's "off" instead (payroll_opt_out = true below); the retired payroll_enabled stays false.
 const disabledCompany = ['ai_connectors_allowed', 'ai_drafts_allowed', 'voice_chat', 'voice_listening', 'voice_names', 'payroll_enabled', 'text_chat'];
 const contactText =
   /address|contact|note|description|body|summary|feedback|reason|message|architect|office|officer|label|sender|comment|title|text|name|source_ref/i;
@@ -140,6 +141,7 @@ function expression(table: string, c: Column): string {
   if ((table === 'companies' && disabledCompany.includes(name)) || (table === 'ledger_settings' && name === 'live'))
     return 'false';
   if (table === 'companies' && name === 'ai_vendors') return 'ARRAY[]::text[]';
+  if (table === 'companies' && name === 'payroll_opt_out') return 'true';
   if (table === 'files' && name === 'key_id') return "CASE WHEN s.enc='none' THEN NULL ELSE (SELECT id FROM copy_key) END";
   if (table === 'bank_accounts' && name === 'rib_key_id') return '(SELECT id FROM copy_key)';
   if (table === 'bank_accounts' && name === 'rib_enc') return '(SELECT sealed FROM copy_ribs WHERE id=s.id)';

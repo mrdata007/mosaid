@@ -104,10 +104,14 @@ const listBase = {
   createNeeds: ['crm.manage' as const],
 };
 
+/** G6: the lists say why they are empty (read-only views of the board's cards), not "Cliquez sur Nouveau". */
+const listEmpty = { titleKey: ck('board.listEmptyTitle'), bodyKeys: [ck('board.listEmptyHelp')] };
+
 /** CR-02: Opportunité · Contact · E-mail · Téléphone · Ville · Vendeur · Étape · Revenu attendu · Clôture prévue. */
 export const PIPELINE_LIST = defineList({
   ...listBase,
   key: 'crm.pipeline',
+  emptyHelp: listEmpty,
   columns: [COL.name, COL.contact, COL.email, COL.phone, COL.city, COL.salesperson, COL.stage, COL.revenue, COL.close, COL.activity, COL.state] as ColumnDef<OppRow>[],
   search: OPP_SEARCH,
 });
@@ -124,6 +128,7 @@ export const ACTIVITES_LIST = defineList({
 export const ANALYSE_LIST = defineList({
   ...listBase,
   key: 'crm.analyse',
+  emptyHelp: listEmpty,
   columns: [COL.name, COL.contact, COL.salesperson, COL.stage, COL.revenue, COL.close, COL.state] as ColumnDef<OppRow>[],
   search: { ...OPP_SEARCH, defaultFilters: [] },
 });
@@ -132,6 +137,7 @@ export const ANALYSE_LIST = defineList({
 export const PREVISION_LIST = defineList({
   ...listBase,
   key: 'crm.prevision',
+  emptyHelp: listEmpty,
   columns: [COL.name, COL.contact, COL.salesperson, COL.stage, COL.revenue, COL.close] as ColumnDef<OppRow>[],
   search: { ...OPP_SEARCH, defaultFilters: ['open'] },
 });

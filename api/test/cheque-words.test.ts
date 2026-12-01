@@ -7,6 +7,11 @@ describe('cheque PDF words', () => {
     expect(printableChequeWords('quatre-vingt-un dirhams et un centime', 'fr')).toBe('Quatre-vingt-un dirhams et un centime');
   });
 
+  it('prints the exact signed Arabic spelling only under the Arabic language', () => {
+    expect(printableChequeWords('درهم واحد', 'ar', true)).toBe('درهم واحد');
+    expect(() => printableChequeWords('درهم واحد', 'fr', true)).toThrow('arabic_words_unconfirmed');
+  });
+
   it('refuses Arabic print while the B0 list awaits accountant sign-off', () => {
     expect(() => printableChequeWords('درهم واحد', 'ar')).toThrow('arabic_words_unconfirmed');
     expect(() => printableChequeWords('درهم واحد', 'fr')).toThrow('arabic_words_unconfirmed');

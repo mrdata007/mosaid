@@ -27,6 +27,7 @@ import { sessionToken, type WebCookies } from '../http.js';
 import { INTERNAL_REGISTRY, REGISTRY } from '../registry/index.js';
 import { publishThenRegister, type FileStore } from '../files/store.js';
 import { BORDEREAU_DRAFT_MARK, renderBordereau, type BordereauFigures, type BordereauGroup } from './bordereau.js';
+import { registerPayslipPdfRoute } from './payslip-route.js';
 import { legalLines, partyOf, renderPdf, type PdfDoc } from './render.js';
 
 export interface PdfDeps {
@@ -382,6 +383,9 @@ export function registerPdfRoutes(app: FastifyInstance, deps: PdfDeps): void {
     const fileId = posted ? postedInvoiceFileId(id, deps.idKey) : kind === 'order' ? orderFileId(id, sha256, deps.idKey) : randomUUID();
     return save(token, fileId, fixed, bytes, sha256);
   });
+
+  // Payroll C7: the payslip PDF (answered, never stored; same scope and rate limit).
+  registerPayslipPdfRoute(app, { pool: deps.pool, sessions: deps.sessions, now: deps.now, cookies: deps.cookies, ipMax: deps.ipMax });
 
   const saveFixed = (token: string, fileId: string, bytes: Buffer, sha256: string) => save(token, fileId, true, bytes, sha256);
 
