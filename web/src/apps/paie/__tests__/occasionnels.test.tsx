@@ -135,7 +135,7 @@ describe('helpers', () => {
     expect(fileNameOf('attachment; filename="mosaid-OCC-2026-0001-fr.pdf"')).toBe('mosaid-OCC-2026-0001-fr.pdf');
     expect(fileNameOf('attachment; filename="../evil.pdf"')).toBeNull();
     expect(occRefusalOf(new ApiFailure(409, 'parameter_missing'))).toBe('parameter_missing');
-    expect(occRefusalOf(new ApiFailure(400, 'something_else'))).toBe('other');
+    expect(occRefusalOf(new ApiFailure(409, 'phone_taken'))).toBe('other');
     expect(occRefusalOf(new ApiFailure(502, 'internal'))).toBe('network');
   });
 });
