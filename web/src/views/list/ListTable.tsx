@@ -323,6 +323,8 @@ export function ListTable<Row>(p: ListTableProps<Row>) {
                 data-col={c.id}
                 data-num={isNum(c) || undefined}
                 aria-sort={sorted === 'asc' ? 'ascending' : sorted === 'desc' ? 'descending' : undefined}
+                // the phone's column that takes the rest has no width (the spare room goes to it): its floor holds here
+                style={phone && fit && room > 0 && c.phoneWidth === undefined && fit.widths[c.id] === undefined ? { minInlineSize: fit.floors[c.id] } : undefined}
               >
                 {c.sort ? (
                   <button type="button" className="o-list__sort" onClick={() => p.onSort(c.sort!)}>
