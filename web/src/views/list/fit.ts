@@ -91,6 +91,11 @@ export interface FitColumn {
   whole: boolean;
   /** Place in the screen's definition: of equal priorities, the later one goes first (default: the drawn order). */
   order?: number;
+  /**
+   * Its widest piece that never breaks (px, padding included): when the column goes, its values are said under the
+   * record in the first column, which must then be at least this wide. 0 = nothing said there (an icon).
+   */
+  piece?: number;
 }
 
 /**
@@ -101,28 +106,37 @@ export function columnNeeds<Row>(
   c: ColumnDef<Row>,
   sample: ColumnSample,
   opts: { fontPx: number; pad: number; grow: boolean; measured?: number | undefined; measure?: Measure | undefined },
-): { min: number; pref: number } {
+): { min: number; pref: number; piece: number } {
   const { fontPx, pad } = opts;
   const m = opts.measure ?? estimate;
   const scale = fontPx / 14;
   const strong = c.strong === true || c.emphasis === true;
   const widest = (texts: readonly string[], px: number, bold: boolean) => texts.reduce((w, t) => Math.max(w, t ? m(t, px, bold) : 0), 0);
-  // a line may break at a space or after a hyphen (BCF-2026-0044), as the browser does (not inside a date)
-  const words = (texts: readonly string[]) => texts.flatMap((t) => t.split(c.widget === 'date' ? /\s+/ : /\s+|(?<=-)/));
+  // a line breaks at a space (a code such as BCF-2026-0044 is kept on one line)
+  const words = (texts: readonly string[]) => texts.flatMap((t) => t.split(/\s+/).filter(Boolean));
+  // the narrowest width that holds a text on two lines: the best place to cut it in two (greedy wrapping then
+  // never needs a third line); a single word is its own width
+  const twoLines = (t: string, px: number, bold: boolean) => {
+    const w = t.split(/\s+/).filter(Boolean);
+    if (w.length < 2) return t ? m(t, px, bold) : 0;
+    let best = Infinity;
+    for (let k = 1; k < w.length; k++) best = Math.min(best, Math.max(m(w.slice(0, k).join(' '), px, bold), m(w.slice(k).join(' '), px, bold)));
+    return best;
+  };
   // the header may wrap on two lines, never inside a word
-  const head = Math.max(widest(words([sample.header]), fontPx, true), Math.ceil(m(sample.header, fontPx, true) / 2));
+  const head = twoLines(sample.header, fontPx, true);
   const headMin = Math.ceil(head + pad + (sample.sorted ? SORT_ARROW * scale : 0));
   if (keepsWhole(c.widget)) {
     // a date with its time may put the time under the date (each part whole), the rest stays on one line
     const parts = c.widget === 'date' ? words(sample.texts) : sample.texts;
     const whole = opts.measured ?? Math.ceil(widest(parts, fontPx, strong) + pad);
     const min = Math.max(whole, headMin);
-    return { min, pref: Math.max(min, c.width ?? Math.ceil(widest(sample.texts, fontPx, strong) + pad)) };
+    return { min, pref: Math.max(min, c.width ?? Math.ceil(widest(sample.texts, fontPx, strong) + pad)), piece: whole };
   }
   if (c.widget === 'activity' || c.widget === 'star' || c.widget === 'handle') {
     // an icon, but its header still fits ("Activités" above the clock)
     const w = Math.max(c.width ?? 0, Math.ceil(2 * fontPx) + pad, headMin);
-    return { min: w, pref: w };
+    return { min: w, pref: w, piece: 0 };
   }
   const badge = c.widget === 'badge';
   // a badge's label is in the smaller badge font (--o-badge-font, 12 px beside the list's 14), always strong
@@ -130,13 +144,8 @@ export function columnNeeds<Row>(
   const bold = strong || badge;
   const extra = badge ? BADGE_EXTRA * scale : c.widget === 'avatar' ? 2 * fontPx : 0;
   const longest = widest(sample.texts, fp, bold);
-  // on two lines at most: a line of half the text plus its longest word always holds the rest on a second one
-  // (greedy wrapping); never wider than the whole text on one line
-  const twoLines = (t: string) => {
-    const whole = m(t, fp, bold);
-    return Math.min(whole, Math.ceil(whole / 2) + widest(words([t]), fp, bold) + m(' ', fp, bold));
-  };
-  const two = sample.texts.reduce((w, t) => Math.max(w, t ? twoLines(t) : 0), 0);
+  // on two lines at most (the cell clamps a third one)
+  const two = sample.texts.reduce((w, t) => Math.max(w, twoLines(t, fp, bold)), 0);
   const floor = (opts.grow ? MIN_GROW : MIN_TEXT) * scale;
   let min = Math.min(MAX_TEXT_FLOOR * scale, Math.max(floor, two + extra + pad));
   // a column with its own width wraps inside it rather than asking for more; its header still fits, and a badge's
@@ -145,7 +154,9 @@ export function columnNeeds<Row>(
   min = Math.max(min, headMin, badge ? widest(words(sample.texts), fp, bold) + extra + pad : 0);
   const whole = longest + extra + pad;
   const pref = Math.max(min, c.width ?? Math.min(whole, 2 * MAX_TEXT_FLOOR * scale));
-  return { min: Math.ceil(min), pref: Math.ceil(pref) };
+  // under the record a name may break anywhere; a badge keeps its longest word
+  const piece = badge ? Math.ceil(widest(words(sample.texts), fp, bold) + extra + pad) : 0;
+  return { min: Math.ceil(min), pref: Math.ceil(pref), piece };
 }
 
 export interface Fit {
@@ -169,7 +180,7 @@ export interface Fit {
 export function fitColumns(
   cols: readonly FitColumn[],
   available: number,
-  opts: { restId?: string | undefined; extraHidden?: number; pinned?: ReadonlySet<string> } = {},
+  opts: { restId?: string | undefined; extraHidden?: number; pinned?: ReadonlySet<string>; noCarry?: boolean } = {},
 ): Fit {
   let shown = [...cols];
   const sum = (list: readonly FitColumn[], k: 'min' | 'pref') => list.reduce((s, c) => s + c[k], 0);
@@ -184,6 +195,19 @@ export function fitColumns(
     return drop;
   };
   if (available > 0) {
+    // the first column says the values of the columns that went (Fit.under): it is at least as wide as their widest
+    // piece; that may send more columns away, so this settles in a few rounds (the first column only ever widens)
+    const first = cols[0];
+    if (first && !opts.noCarry) {
+      let floor = first.min;
+      for (let round = 0; round < 4; round++) {
+        const f = fitColumns(cols.map((c) => (c === first ? { ...c, min: floor, pref: Math.max(c.pref, floor) } : c)), available, { ...opts, noCarry: true });
+        const need = Math.max(first.min, ...cols.filter((c) => !f.shown.includes(c.id)).map((c) => c.piece ?? 0));
+        if (need <= floor) return f;
+        floor = need;
+      }
+      return fitColumns(cols.map((c) => (c === first ? { ...c, min: floor, pref: Math.max(c.pref, floor) } : c)), available, { ...opts, noCarry: true });
+    }
     const dropped: FitColumn[] = [];
     while (sum(shown, 'min') > available) {
       const i = next();

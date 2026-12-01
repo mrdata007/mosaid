@@ -215,3 +215,22 @@ describe('refill', () => {
     expect(fitColumns(list, 300, { extraHidden: 1 }).shown).toEqual(['a', 'b']);
   });
 });
+
+describe('values said under the record', () => {
+  it('the first column becomes as wide as the widest piece of the columns that went', () => {
+    // a short number (64 px) and an amount (110 px whole) that does not fit: the amount is said under the number
+    const list = [fc('number', 0, 64, 64, { piece: 0 }), fc('status', 2, 120, 120, { piece: 120 }), fc('amount', 2, 110, 110, { whole: true, piece: 110 })];
+    const f = fitColumns(list, 200);
+    expect(f.shown).not.toContain('status');
+    expect(f.floors.number).toBeGreaterThanOrEqual(120);
+    const drawn = f.shown.reduce((s, id) => s + f.floors[id]!, 0);
+    expect(drawn).toBeLessThanOrEqual(200);
+  });
+
+  it('an icon column that goes asks nothing of the first column', () => {
+    const list = [fc('number', 0, 64), fc('activity', 5, 40, 40, { piece: 0 }), fc('total', 1, 100, 100, { piece: 100 })];
+    const f = fitColumns(list, 170);
+    expect(f.shown).toEqual(['number', 'total']);
+    expect(f.floors.number).toBe(64);
+  });
+});

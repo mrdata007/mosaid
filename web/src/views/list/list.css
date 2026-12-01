@@ -519,6 +519,38 @@
   white-space: normal;
 }
 
+/* G1: the values of the columns that went for lack of room, under the record (first column): a status as its
+   pill, the others after their column's name; an amount or a date is never broken */
+.o-list__under {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--mo-s-1) var(--mo-s-3);
+  margin-block-start: var(--mo-s-1);
+  font-size: var(--mo-text-sm);
+  font-weight: var(--o-font-weight);
+  color: var(--o-color-text);
+  white-space: normal;
+}
+
+.o-list__under-item {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 var(--mo-s-2);
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  overflow-wrap: anywhere;
+}
+
+.o-list__under-item[data-whole] > :last-child {
+  white-space: nowrap;
+}
+
+.o-list__under-label {
+  color: var(--o-color-muted);
+}
+
 .o-list__cell[data-wrap] .o-badge {
   white-space: normal;
   text-align: start;

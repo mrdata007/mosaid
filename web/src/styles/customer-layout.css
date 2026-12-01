@@ -178,9 +178,14 @@ html[data-customer] [data-record-controls] .o-list__select {
 html[data-customer] [data-record-controls] .o-list__col-opt {
   inline-size: calc(44px + 2 * var(--o-list-cell-pad-inline));
 }
+/* on a phone the two 44 px tap columns keep no padding of their own (customer.css meant it; list.css won):
+   the room goes to the data */
 @media (width < 48em) {
   html[data-customer] .o-list__col-opt {
-    inline-size: calc(44px + 2 * var(--o-list-cell-pad-inline));
+    inline-size: 44px;
+  }
+  html[data-customer] .o-list :is(.o-list__check, .o-list__opt) {
+    padding-inline: 0;
   }
 }
 
