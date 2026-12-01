@@ -73,6 +73,8 @@ const DEFAULTS: Record<string, string> = {
   payroll_insurance: '4445',
   // W4-4 (1031): occasional outside workers, 61351 Rémunérations du personnel occasionnel
   occasional_pay: '61351',
+  // 1034 (W4-2, C23): the gérant's pay, 61715 Rémunérations des administrateurs, gérants et associés
+  payroll_management: '61715',
 };
 
 beforeAll(async () => {
