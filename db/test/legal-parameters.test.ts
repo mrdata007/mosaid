@@ -88,6 +88,10 @@ it('ships the unsigned cheque wording gate and exactly the 2026 payroll paramete
     // 0968 (2026-11-30 research §1, D1/E4, E5, C9): Code du travail arts. 238 and 217-226, read in the research only.
     cnss_hourly_days: [labour, 'secondary', { monthly_hours: 191, monthly_days: 26 }],
     public_holidays: [labour, 'secondary', { worked_majoration_bp: 10000, previous_month_min_days: 13 }],
+    // W4-4 (1030): CGI 2026 art. 58-II-C and 73-II-G-1°, people who are not staff (the flat 30 % withholding).
+    occasional_withholding: [cgi, 'confirmed', {
+      rate_bp: 3000, base: 'gross_without_deduction', liberatory: false, articles: 'CGI art. 58-II-C, art. 73-II-G-1°',
+    }],
     calculation_defaults: [plan, 'house_default', {
       ir_rounding: 'centime', annualize_month: true, line_rounding: 'half_away_from_zero',
       hours_per_day: 8, absence_divisor_days: 26, declared_half_days: 'round_up',
