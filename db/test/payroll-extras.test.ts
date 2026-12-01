@@ -242,6 +242,24 @@ describe('C23 posting: the gérant\'s pay on 61715 (1010)', () => {
   });
 });
 
+describe('Fable review of #252: every rule key resolves at posting, ledger off or not', () => {
+  it('a gérant run whose payroll_management rule is missing is refused (rule_missing) with the ledger off; nothing stays', async () => {
+    const co = await seedCompany(t, 'Paie gérant sans règle fictive');
+    await q(as(co, 'owner'), 'SELECT app.set_payroll_enabled(true)');
+    const g = await employee(co, 'Gérant sans compte fictif');
+    await q(as(co, 'owner'), TERMS11, terms(g, 2_000_000, { profile: 'gerant', cnss: true }));
+    await q(as(co, 'owner'), FACTS, [randomUUID(), g, '2026-01-01', 0, 'marie', null, 'virement']);
+    await admin(`DELETE FROM ledger_account_rules WHERE company_id = $1 AND key = 'payroll_management'`, [co.companyId]);
+    const run = (await one<{ id: string }>(as(co, 'owner'), OPEN, [randomUUID(), 2026, 3])).id;
+    await one(as(co, 'owner'), COMPUTE, [run]);
+    await q(as(co, 'owner'), CHECK, [randomUUID(), run]);
+    await expect(one(as(co, 'owner'), POST, [randomUUID(), run])).rejects.toThrow('rule_missing');
+    expect((await admin<{ status: string }>('SELECT status FROM pay_runs WHERE id = $1', [run]))[0]!.status).toBe('verifie');
+    expect((await admin<{ n: number }>('SELECT count(*)::int AS n FROM payslips WHERE run_id = $1', [run]))[0]!.n).toBe(0);
+    expect((await admin<{ n: number }>('SELECT count(*)::int AS n FROM ledger_pay_run_events WHERE run_id = $1', [run]))[0]!.n).toBe(0);
+  });
+});
+
 describe('C11 / D5 run: the run reads the reference date, never the hire date', () => {
   it('hired 2015, reference date 2021-06-20: June 2026 pays 10 % (5 years), not the 15 % of the hire date', async () => {
     const co = await seedCompany(t, 'Paie ancienneté fictive');

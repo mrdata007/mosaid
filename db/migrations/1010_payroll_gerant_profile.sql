@@ -18,13 +18,18 @@
 --     is). Employer contributions stay on their keys (61741 ...).
 --   * Posting refuses (run_blocked, detail cnss_subject) a payslip whose CNSS lines disagree with the person's switch,
 --     so a switch saved but not yet carried to the engine can never post CNSS for a gérant outside the CNSS.
+--   * Fable review (#252): every rule key of the run's entry must resolve to an account at posting (rule_missing), the
+--     ledger live, off or paused alike: a run posted while the ledger waits can never fail later at the replay
+--     (payroll_management 61715, payroll_insurance 4445, every other key). The posting is one transaction: nothing of
+--     it stays written.
 -- Restated (copied from the highest migration defining each; changes marked C23):
 --   app.employee_pay_terms_set_once  0953:132  + p_pay_profile, p_cnss_subject (10th, 11th, DEFAULT NULL: dropped and
 --                                               created again; a 9-argument call still works), owner-only rule
 --   app.employee_pay_profile         0953:103  + pay_profile, cnss_subject
 --   app._payroll_profile             0957:67   + pay_profile, cnss_subject in 'terms' for a gérant only
 --   ledger_account_rules_key_check   0974:68   + payroll_management
---   app._payroll_run_ledger_lines    0974:442  gains of a gérant -> payroll_management; the CNSS switch check
+--   app._payroll_run_ledger_lines    0974:442  gains of a gérant -> payroll_management; the CNSS switch check; every
+--                                               key resolves (Fable review)
 
 -- ---------------------------------------------------------------------------------------------
 -- 1. Columns
@@ -332,6 +337,9 @@ BEGIN
   IF v_dr <> v_cr THEN
     RAISE EXCEPTION 'unbalanced_entry';
   END IF;
+  -- Fable review (#252): each key of the entry has its account now (app._ledger_rule raises rule_missing), whether the
+  -- ledger posts now or replays later.
+  PERFORM app._ledger_rule(c, x ->> 'key') FROM jsonb_array_elements(v) AS x;
   RETURN v;
 END $$;
 ALTER FUNCTION app._payroll_run_ledger_lines(uuid) OWNER TO app_owner;
