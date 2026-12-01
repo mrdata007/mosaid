@@ -714,7 +714,7 @@ export const INVENTORY_ENTRIES = [
     sql: `WITH g AS MATERIALIZED (SELECT app.require_any_permission_or_worker(ARRAY['production.manage', 'production.confirm', 'costs.view']) AS ok),
           base AS (
             SELECT r.id, r.number, r.year, r.status::text AS status, r.product_id, p.name AS product_name, r.quantity, r.output_qty,
-                   r.is_abnormal, r.needs_check, r.project_id, pj.name AS project_name, un.code AS unit_code, r.created_at, r.closed_at
+                   r.is_abnormal, r.needs_check, r.project_id, pj.name AS project_name, un.code AS unit_code, r.cost_declared, r.created_at, r.closed_at
               FROM public.production_runs r
               JOIN public.products p ON p.company_id = r.company_id AND p.id = r.product_id
               LEFT JOIN public.projects pj ON pj.company_id = r.company_id AND pj.id = r.project_id
@@ -752,7 +752,7 @@ export const INVENTORY_ENTRIES = [
                  (SELECT json_agg(json_build_object('id', r.id, 'number', r.number, 'year', r.year, 'status', r.status, 'productId', r.product_id,
                                                     'productName', r.product_name, 'quantity', r.quantity::text, 'outputQty', r.output_qty::text,
                                                     'isAbnormal', r.is_abnormal, 'needsCheck', r.needs_check, 'projectId', r.project_id,
-                                                    'projectName', r.project_name, 'unitCode', r.unit_code,
+                                                    'projectName', r.project_name, 'unitCode', r.unit_code, 'costDeclared', r.cost_declared,
                                                     'createdAt', r.created_at, 'closedAt', r.closed_at) ORDER BY r.rn)
                     FROM ranked r WHERE r.rn > $7::int AND r.rn <= $7::int + $8::int) AS list,
                  (SELECT json_agg(json_build_object('key', x.key, 'label', x.label, 'count', x.n, 'htCentimes', NULL, 'ttcCentimes', NULL)
@@ -803,7 +803,7 @@ export const INVENTORY_ENTRIES = [
                     'id', r.id, 'number', r.number, 'year', r.year, 'status', r.status, 'productId', r.product_id,
                     'productName', r.product_name, 'quantity', r.quantity::text, 'outputQty', r.output_qty::text,
                     'isAbnormal', r.is_abnormal, 'needsCheck', r.needs_check, 'projectId', r.project_id,
-                    'projectName', r.project_name, 'unitCode', r.unit_code,
+                    'projectName', r.project_name, 'unitCode', r.unit_code, 'costDeclared', r.cost_declared,
                     'createdAt', r.created_at, 'closedAt', r.closed_at, 'abnormalReason', r.abnormal_reason,
                     'locationId', r.location_id, 'locationName', r.location_name, 'cancelReason', r.cancel_reason,
                     'outputValueCentimes', CASE WHEN r.cv AND r.sv THEN

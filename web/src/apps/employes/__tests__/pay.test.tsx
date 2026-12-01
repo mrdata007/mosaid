@@ -202,4 +202,37 @@ describe('pay tab', { timeout: 60_000 }, () => {
       await setLanguage('fr');
     }
   });
+
+  it('uses the app month picker (FR + AR), never the browser <input type="month">', async () => {
+    const { user, calls } = renderAt(PAY_EDIT);
+    await openTab(user);
+    await user.click(await screen.findByRole('button', { name: 'Modifier les conditions' }));
+    const termsDlg = await screen.findByRole('dialog', { name: /^Conditions de paie de / });
+    expect(termsDlg.querySelector('input[type="month"]')).toBeNull();
+    await user.selectOptions(within(termsDlg).getByLabelText('À partir du mois'), '02');
+    const yearBox = within(termsDlg).getByLabelText('Année');
+    await user.clear(yearBox);
+    await user.type(yearBox, '2027');
+    const amountBox = within(termsDlg).getByLabelText('Salaire de base par mois');
+    await user.clear(amountBox);
+    await user.type(amountBox, '8000');
+    await user.click(within(termsDlg).getByRole('button', { name: 'Enregistrer' }));
+    await waitFor(() => expect(calls('payroll.pay_terms_set')).toHaveLength(1));
+    expect(calls('payroll.pay_terms_set')[0]!.input).toMatchObject({ validFrom: '2027-02-01' });
+
+    await setLanguage('ar');
+    try {
+      await user.click(screen.getByRole('button', { name: 'تعديل الوضعية' }));
+      const factsDlg = await screen.findByRole('dialog', { name: /^وضعية / });
+      expect(factsDlg.querySelector('input[type="month"]')).toBeNull();
+      const arMonth = within(factsDlg).getByLabelText('ابتداءً من شهر');
+      expect(within(arMonth).getByRole('option', { name: 'يناير' })).toBeInTheDocument();
+      await user.selectOptions(arMonth, '04');
+      await user.click(within(factsDlg).getByRole('button', { name: 'حفظ' }));
+      await waitFor(() => expect(calls('payroll.pay_facts_set')).toHaveLength(1));
+      expect((calls('payroll.pay_facts_set')[0]!.input as Record<string, unknown>).validFrom).toMatch(/^\d{4}-04-01$/);
+    } finally {
+      await setLanguage('fr');
+    }
+  });
 });

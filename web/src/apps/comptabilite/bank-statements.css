@@ -68,3 +68,24 @@
   margin: 0;
   padding-inline-start: 1.2em;
 }
+
+/* Rapprocher › partial payment (W4-8): labelled toggle + G2 form bar */
+.o-bank-partial {
+  margin-block: var(--mo-s-3);
+}
+
+.o-bank-partial__form {
+  margin-block: var(--mo-s-3) 0;
+  padding: var(--mo-s-4);
+  border: var(--o-hairline) solid var(--o-color-border);
+  border-radius: var(--o-btn-radius);
+  background: var(--o-color-surface-2);
+}
+
+.o-bank-partial__check {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--mo-s-2);
+  color: var(--o-color-text);
+  cursor: pointer;
+}

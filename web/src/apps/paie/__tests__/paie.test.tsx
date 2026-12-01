@@ -285,7 +285,8 @@ describe('Paie screens', { timeout: 60_000 }, () => {
   it('opens the month after the latest run, then shows it; a month that exists is said in words', async () => {
     const { user, calls } = renderAt(LIST, { get: (id) => (id === NEW_RUN ? run({ id: NEW_RUN, month: 12, computedAt: null, warnings: [{ code: 'not_computed', blocking: true }], people: [brahim(false)] }) : run()) });
     await user.click(await screen.findByRole('button', { name: 'Ouvrir un mois' }, T));
-    expect(screen.getByLabelText('Mois')).toHaveValue('2026-12');
+    expect(screen.getByLabelText('Mois')).toHaveValue('12');
+    expect(screen.getByLabelText('Année')).toHaveValue('2026');
     await user.click(screen.getByRole('button', { name: 'Ouvrir' }));
     await waitFor(() => expect(calls('payroll.run_open')).toHaveLength(1));
     expect(calls('payroll.run_open')[0]!.input).toMatchObject({ year: 2026, month: 12 });
@@ -297,7 +298,7 @@ describe('Paie screens', { timeout: 60_000 }, () => {
   it('run_exists in plain words, with a way to the existing run', async () => {
     const { user } = renderAt(LIST, { first: [failure(payrollRunOpen, 409, 'run_exists')] });
     await user.click(await screen.findByRole('button', { name: 'Ouvrir un mois' }, T));
-    fireEvent.change(screen.getByLabelText('Mois'), { target: { value: '2026-11' } });
+    await user.selectOptions(screen.getByLabelText('Mois'), '11');
     expect(screen.getByRole('button', { name: 'Voir la paie de ce mois' })).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Ouvrir' }));
     expect(await screen.findByText('Une paie existe déjà pour ce mois. Ouvrez-la depuis la liste.')).toBeInTheDocument();
@@ -435,6 +436,15 @@ describe('Paie screens', { timeout: 60_000 }, () => {
     expect(await screen.findByText('الأجر الأساسي', {}, T)).toBeInTheDocument();
     expect(screen.getAllByText('الصافي الواجب أداؤه').length).toBeGreaterThan(0);
     expect(document.body.textContent).not.toMatch(/\b(warn|errors|fill|totals|person|changes)\.[a-z]/);
+  });
+
+  it('OpenMonthDialog uses the app month picker (FR + AR), never the browser <input type="month">', async () => {
+    const { user } = renderAt(LIST);
+    await user.click(await screen.findByRole('button', { name: 'Ouvrir un mois' }, T));
+    const dialog = await screen.findByRole('dialog', { name: 'Ouvrir la paie d\'un mois' });
+    expect(dialog.querySelector('input[type="month"]')).toBeNull();
+    expect(within(dialog).getByLabelText('Mois')).toHaveValue('12');
+    expect(within(dialog).getByLabelText('Année')).toHaveValue('2026');
   });
 });
 

@@ -24,6 +24,7 @@ import { formatMoney } from '../../i18n/format';
 import { usePermissions } from '../../shell/context';
 import { Dialog } from '../../views/dialog/Dialog';
 import { DateInput } from '../../views/form/DateInput';
+import { MonthInput } from '../../views/form/MonthInput';
 import { moneyInput, parseMoney } from '../../views/form/parse';
 import { Empty, ErrorState, Loading, useToast } from '../../views/states/states';
 import type { Employee } from './logic';
@@ -227,7 +228,7 @@ function TermsDialog({ rec, current, onClose }: { rec: Employee; current: Terms 
     >
       <div className="o-pay__form">
         <Field id={`${id}-m`} label={t('pay.fields.validFrom')} help={t('pay.monthHelp')}>
-          <input id={`${id}-m`} className="o-field__input" type="month" dir="ltr" value={d.month} onChange={(e) => set({ month: e.target.value })} />
+          <MonthInput id={`${id}-m`} value={d.month} onChange={(month) => set({ month })} />
         </Field>
         <Field id={`${id}-b`} label={t('pay.fields.payBasis')}>
           <select id={`${id}-b`} className="o-field__input" value={d.payBasis} onChange={(e) => set({ payBasis: e.target.value as TermsDraft['payBasis'] })}>
@@ -294,7 +295,7 @@ function FactsDialog({ rec, current, onClose }: { rec: Employee; current: Facts 
     >
       <div className="o-pay__form">
         <Field id={`${id}-m`} label={t('pay.fields.validFrom')} help={t('pay.monthHelp')}>
-          <input id={`${id}-m`} className="o-field__input" type="month" dir="ltr" value={d.month} onChange={(e) => set({ month: e.target.value })} />
+          <MonthInput id={`${id}-m`} value={d.month} onChange={(month) => set({ month })} />
         </Field>
         <Field id={`${id}-d`} label={t('pay.fields.dependents')} help={t('pay.dependentsHelp')}>
           <input id={`${id}-d`} className="o-field__input" dir="ltr" inputMode="numeric" aria-invalid={bad === 'pay.errors.dependentsInvalid' || undefined} value={d.dependents} onChange={(e) => set({ dependents: e.target.value })} />
