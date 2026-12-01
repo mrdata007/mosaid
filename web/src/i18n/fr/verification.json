@@ -7,7 +7,8 @@
   "systray": {
     "label_one": "{{count}} vérification en attente",
     "label_other": "{{count}} vérifications en attente",
-    "short": "À vérifier"
+    "short": "À vérifier",
+    "named": "{{n}} À vérifier : vérifications en attente"
   },
   "waiting": {
     "partnerHidden": "Nom du contact indisponible",

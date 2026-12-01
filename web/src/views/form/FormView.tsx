@@ -5,7 +5,7 @@
 import '../../i18n/ns/views';
 import { useQueryClient } from '@tanstack/react-query';
 import { meCompany } from '@erp/contract';
-import { useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
+import { useEffect, useId, useMemo, useRef, useState, type ReactElement } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useBlocker, useLocation, useNavigate } from 'react-router';
 import { ApiFailure } from '../../api/errors';
@@ -82,6 +82,14 @@ function FormScreen({ def, rec, isNew }: { def: AnyForm; rec: unknown; isNew: bo
   // the leave guard reads this at navigation time (state updates land a render later)
   const dirtyRef = useRef(draft !== null);
   const [errors, setErrors] = useState<Record<string, string>>({});
+  // FW4 (MOS-UI-003): a refused save puts the cursor on the first invalid field (counts the refusals; the effect runs
+  // after the fields have drawn aria-invalid)
+  const [refused, setRefused] = useState(0);
+  const root = useRef<HTMLDivElement>(null);
+  const titleErrorId = useId();
+  useEffect(() => {
+    if (refused > 0) root.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
+  }, [refused]);
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<unknown>(null);
   // a known refusal said in a plain sentence (FormAction.errorKeys) instead of the generic error
@@ -125,6 +133,7 @@ function FormScreen({ def, rec, isNew }: { def: AnyForm; rec: unknown; isNew: bo
     const errs = def.validate(current, rec);
     if (Object.keys(errs).length) {
       setErrors(errs);
+      setRefused((n) => n + 1);
       return false;
     }
     setBusy(true);
@@ -287,7 +296,7 @@ function FormScreen({ def, rec, isNew }: { def: AnyForm; rec: unknown; isNew: bo
         <div key={gi} className="o-sheet__group">
           {group.filter(shownField).map((f, fi) => (
             // a new record opens with its first field focused, as the reference (V-04: Client, teal underline)
-            <FieldRow key={f.id} def={f} draft={current} rec={rec} editable={editable} error={errors[f.id]} onChange={change} focusOnArrival={first && isNew && gi === 0 && fi === 0} />
+            <FieldRow key={f.id} def={f} draft={current} rec={rec} editable={editable} error={errors[f.id]} blocked={`${f.id}!` in errors} onChange={change} focusOnArrival={first && isNew && gi === 0 && fi === 0} />
           ))}
         </div>
       ))}
@@ -296,7 +305,7 @@ function FormScreen({ def, rec, isNew }: { def: AnyForm; rec: unknown; isNew: bo
 
   const showActionLabels = !showStubs() && ['achats', 'ventes', 'comptabilite', 'contacts', 'crm'].includes(a.app.id);
   return (
-    <div className="o-form-view" data-form={def.key} data-action-labels={showActionLabels || undefined} data-task-menu={taskMenu || undefined}>
+    <div className="o-form-view" ref={root} data-form={def.key} data-action-labels={showActionLabels || undefined} data-task-menu={taskMenu || undefined}>
       <ControlPanel
         start={
           <>
@@ -442,6 +451,7 @@ function FormScreen({ def, rec, isNew }: { def: AnyForm; rec: unknown; isNew: bo
                       className="o-sheet__title-input"
                       aria-label={label(def.titleField.labelKey)}
                       aria-invalid={errors[def.titleField.id] ? true : undefined}
+                      aria-describedby={errors[def.titleField.id] ? titleErrorId : undefined}
                       aria-required={def.titleField.required || undefined}
                       placeholder={def.titleField.placeholderKey ? label(def.titleField.placeholderKey) : undefined}
                       value={String(def.titleField.get(current, rec) ?? '')}
@@ -467,7 +477,7 @@ function FormScreen({ def, rec, isNew }: { def: AnyForm; rec: unknown; isNew: bo
             );
           })()}
           {def.titleField && errors[def.titleField.id] && (
-            <div className="o-field__error" role="alert">
+            <div id={titleErrorId} className="o-field__error" role="alert">
               {t(`form.${errors[def.titleField.id]}` as 'form.required')}
             </div>
           )}
