@@ -579,6 +579,7 @@ const BODIES: Record<string, () => Promise<object>> = {
   'invoices.get': async () => ({ invoiceId: await draftInvoice() }),
   'invoices.missing_mentions': async () => ({ invoiceId: await draftInvoice() }),
   'invoices.missing_checks': async () => ({ invoiceId: await draftInvoice() }),
+  'invoices.next_number': async () => ({ invoiceId: await draftInvoice() }),
   'invoices.create_from_deliveries': async () => ({ clientEventId: randomUUID(), deliveryNoteIds: [await postedDn()] }),
   'invoices.cancel_draft': async () => ({ invoiceId: await draftInvoice() }),
   'quotes.aggregate': async () => ({ rows: 'status', cols: 'month' }),
@@ -1256,6 +1257,8 @@ const BODIES: Record<string, () => Promise<object>> = {
   'payroll.run_post': async () => ({ clientEventId: randomUUID(), runId: randomUUID() }),
   'payroll.run_reverse': async () => ({ clientEventId: randomUUID(), runId: randomUUID(), reason: 'Erreur fictive' }),
   'payroll.payslips_list': async () => ({ runId: randomUUID() }),
+  // Payroll C7 (0976): an unknown payslip answers not_found
+  'payroll.payslip_print': async () => ({ payslipId: randomUUID(), paidOn: null }),
   // sage-task-3
   'bank_statements.accountant': async () => ({ clientEventId: randomUUID(), lineId: randomUUID(), flag: true }),
   'bank_statements.window': async () => ({ clientEventId: randomUUID(), days: 7 }),

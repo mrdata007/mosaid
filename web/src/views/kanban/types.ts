@@ -23,6 +23,8 @@ export interface KanbanViewDef<T extends OpDef = OpDef> {
    * silhouette, never a photo), the subtitle as a 13 px line under the name (city), clock bottom end.
    */
   picture?: (row: RowOf<T>) => 'company' | 'person';
+  /** G6: partner cards draw the initials of the name in the picture block instead of the grey drawn placeholder. */
+  initials?: boolean;
   /** Partner cards: small counters at the bottom start (K-01: sales, invoices); an empty list draws nothing. */
   counters?: (row: RowOf<T>) => { id: string; icon: 'sales' | 'invoice'; labelKey: LabelKey; count: number }[];
   /**

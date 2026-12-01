@@ -136,6 +136,31 @@ describe('DateInput: jj/mm/aaaa on screen, ISO in the value', () => {
     expect(onIso).toHaveBeenLastCalledWith('2026-03-14');
     expect(box).toHaveValue('14/03/2026');
   });
+
+  it('onDraftChange fires while typing and on a calendar pick; aria-describedby lists the bad-date id and the caller id', async () => {
+    const user = userEvent.setup();
+    const onDraft = vi.fn();
+    render(
+      <>
+        <DateInput id="dd" value={null} onChange={() => undefined} onDraftChange={onDraft} describedBy="why" ariaLabel="Date" />
+        <p id="why">aide</p>
+      </>,
+    );
+    const box = screen.getByLabelText('Date');
+    expect(box).toHaveAttribute('aria-describedby', 'why');
+    await user.type(box, '05/03/2026');
+    expect(onDraft).toHaveBeenLastCalledWith('2026-03-05');
+    await user.clear(box);
+    await user.type(box, '31/02/2026');
+    expect(onDraft).toHaveBeenLastCalledWith('invalid');
+    await user.tab();
+    expect(box).toHaveAttribute('aria-describedby', 'dd-bad why');
+    await user.click(screen.getByRole('button', { name: 'Choisir une date' }));
+    const cal = screen.getByRole('dialog', { name: 'Calendrier' });
+    const day = cal.querySelector('button[data-day][tabindex="0"]') as HTMLButtonElement;
+    await user.click(day);
+    expect(onDraft).toHaveBeenLastCalledWith(day.dataset.day);
+  });
 });
 
 function FileHarness({ onFile, disabled }: { onFile?: (f: File | null) => void; disabled?: boolean }) {

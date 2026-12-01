@@ -77,3 +77,9 @@
   padding: var(--o-dialog-footer-pad) var(--o-dialog-pad);
   border-block-start: var(--o-hairline) solid var(--o-color-border);
 }
+
+/* FW1 (UI audit MOS-UI-009): a destructive answer that is not the default one reads as a danger, never as the safe choice. */
+.o-dialog__footer .o-btn--secondary[data-destructive] {
+  color: var(--o-color-danger);
+  border-color: var(--o-color-danger);
+}

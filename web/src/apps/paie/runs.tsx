@@ -5,9 +5,10 @@
 //                                      payroll.check, never the preparer unless owner) with the run's blocking points
 //                                      and what changed since last month
 //   &p=<employeeId>                    one person's card (person.tsx)
-// "Annuler ce brouillon" = run_cancel. Posting (PIN), payslips and the ledger entry are C6 / C7: a checked run shows
-// a disabled "Valider la paie" that says so. Every figure is the database's; pay data never goes to the assistant
-// (assistant/page-context.ts drops /a/paie/*).
+// "Annuler ce brouillon" = run_cancel. Posting (PIN) and the ledger entry are C6: a checked run shows a disabled
+// "Valider la paie" that says so. C7: a posted run lists its payslips, each with "Bulletin de paie (PDF)"
+// (payslip.tsx). Every figure is the database's; pay data never goes to the assistant (assistant/page-context.ts
+// drops /a/paie/*).
 import { payrollRunCancel, payrollRunCheck, payrollRunCompute, payrollRunGet, payrollRunOpen, payrollRunsList } from '@erp/contract';
 import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -45,6 +46,7 @@ import {
   type RunRow,
   type Step,
 } from './logic';
+import { PayslipsCard } from './payslip';
 import { ChangeText, PersonCard } from './person';
 import { AmountRow, BigMoney, Chip, RefusalLine, StatusBadge, useMonthName, useWarningText, useWhen, WarningList } from './ui';
 import './paie.css';
@@ -539,6 +541,8 @@ function ControleStep({ run, changes, hasPrev, prevName, personTo, personToId }:
         {run.status === 'valide' && <p className="o-pa-note" data-tone="success">{t('controle.posted')}</p>}
         {run.status === 'annule' && <p className="o-pa-note" data-tone="neutral">{t('controle.cancelled')}</p>}
       </section>
+      {/* C7: a posted run (or one reversed after posting) has its payslips, each with its PDF. */}
+      {(run.status === 'valide' || Boolean(run.postedAt)) && <PayslipsCard run={run} />}
     </div>
   );
 }

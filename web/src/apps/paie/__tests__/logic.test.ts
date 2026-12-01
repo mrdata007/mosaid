@@ -8,12 +8,15 @@ import { ApiFailure } from '../../../api/errors';
 import { parseMoney } from '../../../views/form/parse';
 import {
   changesSince,
+  cimrDraftOf,
+  cimrSettingsBody,
   defaultStep,
   draftOf,
   fillShape,
   parseHalfDays,
   parseHours,
   parseMonthInput,
+  parseRatePercent,
   previousMonth,
   REFUSAL_CODES,
   refusalOf,
@@ -28,6 +31,7 @@ import {
   type FillDraft,
   type Person,
   type RunRow,
+  type SettingsRow,
 } from '../logic';
 
 const at = (o: unknown, path: string) => path.split('.').reduce<unknown>((n, k) => (n && typeof n === 'object' ? (n as Record<string, unknown>)[k] : undefined), o);
@@ -135,6 +139,44 @@ describe('typing', () => {
     const typed = { timeSourceOverride: 'manual' as const, overrideReason: 'r', fullDays: 21, halfDays: 1, paidLeaveDays: 1.5, overtimeMinutes: { night: 90, day: 60 }, advances: [{ ref: 'A', amountCentimes: 12_345 }], partialMonthAck: true };
     expect(typedOf(draftOf(typed), 'jour', 'attendance', parseMoney)).toEqual(typed);
   });
+
+  // Lead MUST-FIX on #236: a fill replaces the whole object, so re-saving from the web must never drop what was typed
+  // (the 0974 health insurance share, the E5 worked public holidays the dialog does not show, any later field).
+  it('re-saving keeps the insurance share and every typed field the dialog does not show', () => {
+    const typed = { deductions: [{ rubric: 'assurance_sante', amountCentimes: 20_000 }], workedHolidayDays: 1, absenceDays: 2,
+      refunds: [{ rubric: 'remboursement_frais', amountCentimes: 35_000 }] };
+    expect(typedOf(draftOf(typed), 'mois', 'manual', parseMoney)).toEqual(typed);
+    // Edited in the dialog: the insurance share changes, the hidden field stays.
+    const d = { ...draftOf(typed), deductions: [{ rubric: 'assurance_sante', amount: '250' }] };
+    expect(typedOf(d, 'mois', 'manual', parseMoney)).toEqual({ ...typed, deductions: [{ rubric: 'assurance_sante', amountCentimes: 25_000 }] });
+    // Removed in the dialog: gone (the dialog shows it, so its absence is meant).
+    expect(typedOf({ ...draftOf(typed), deductions: [] }, 'mois', 'manual', parseMoney)).toEqual({ workedHolidayDays: 1, absenceDays: 2,
+      refunds: typed.refunds });
+    expect(blank().kept).toEqual({});
+  });
+});
+
+describe('Paramètres paie: the CIMR contract (0974)', () => {
+  const srow = (validFrom: string, o: Partial<SettingsRow> = {}): SettingsRow => ({
+    id: `s-${validFrom}`, validFrom, monthlyHours: '191.00', hoursPerDay: null, absenceDivisorDays: 26, irRounding: 'centime', amoSolidarityOnly: false,
+    cimrEmployeeBp: null, cimrEmployerBp: null, workAccidentBp: 150, salaryBankAccountId: null, cnssHoursRounding: 'up', updatedAt: '2026-01-01T00:00:00.000Z',
+    cimrProduct: null, ...o,
+  });
+  it('reads a rate in percent, keeps every other setting of the month, sends the product', () => {
+    expect([parseRatePercent('6'), parseRatePercent('7,8'), parseRatePercent('12.5'), parseRatePercent(''), parseRatePercent('101'), parseRatePercent('6,123')])
+      .toEqual([600, 780, 1250, '', null, null]);
+    const rows = [srow('2026-06-01', { cimrEmployeeBp: 600, cimrEmployerBp: 780, cimrProduct: 'al_kamil', irRounding: 'art167' }), srow('2026-01-01')];
+    expect(cimrSettingsBody(rows, { month: '2026-09', employee: '6', employer: '7,8', product: 'al_mounassib' })).toEqual({
+      validFrom: '2026-09-01', monthlyHours: '191.00', hoursPerDay: null, absenceDivisorDays: 26, irRounding: 'art167', amoSolidarityOnly: false,
+      cimrEmployeeBp: 600, cimrEmployerBp: 780, workAccidentBp: 150, salaryBankAccountId: null, cnssHoursRounding: 'up', cimrProduct: 'al_mounassib',
+    });
+    expect(cimrSettingsBody(rows, { month: '2026-03', employee: '', employer: '', product: 'al_kamil' })).toMatchObject({ irRounding: 'centime', cimrEmployeeBp: null });
+    expect(cimrSettingsBody([], { month: '2026-03', employee: '6', employer: '', product: 'al_kamil' })).toBe('pair');
+    expect(cimrSettingsBody([], { month: 'x', employee: '', employer: '', product: 'al_kamil' })).toBe('month');
+    expect(cimrSettingsBody([], { month: '2026-03', employee: 'six', employer: '1', product: 'al_kamil' })).toBe('employee');
+    expect(cimrDraftOf(rows, new Date(2026, 7, 10))).toEqual({ month: '2026-08', employee: '6', employer: '7,8', product: 'al_kamil' });
+    expect(cimrDraftOf([], new Date(2026, 7, 10)).product).toBe('al_kamil');
+  });
 });
 
 describe('changes since last month (stored values compared)', () => {
@@ -169,6 +211,8 @@ describe('changes since last month (stored values compared)', () => {
 
 describe('codes in words', () => {
   it('every warning, stale reason and refusal code has a sentence in French and in Arabic', () => {
+    // 0973 (Fable review): the blocking form of ytd_later_month_posted has its own sentence.
+    for (const cat of [fr, ar]) expect(at(cat, 'warn.ytd_later_month_posted_blocking'), 'blocking sentence').toEqual(expect.any(String));
     for (const code of WARNING_CODES) {
       expect(typeof at(fr, warningKey(code)), code).toBe('string');
       expect(typeof at(ar, warningKey(code)), code).toBe('string');

@@ -185,3 +185,60 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* FW1 (MOS-UX-004): the confirmation sheet before Confirmer: number, customer, totals, then what it means. */
+.o-post-confirm {
+  display: grid;
+  gap: var(--mo-s-2);
+  margin-block-start: var(--mo-s-2);
+}
+
+.o-post-confirm__facts {
+  display: grid;
+  gap: var(--mo-s-1);
+  margin: 0;
+}
+
+.o-post-confirm__row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--mo-s-2);
+}
+
+.o-post-confirm__row dt {
+  color: var(--o-color-muted);
+}
+
+.o-post-confirm__row dd {
+  margin: 0;
+  text-align: end;
+}
+
+.o-post-confirm__row[data-big] dd {
+  color: var(--o-color-text-strong);
+  font-weight: var(--o-font-weight-strong);
+}
+
+.o-post-confirm__consequences {
+  display: grid;
+  gap: var(--mo-s-1);
+  margin: 0;
+  padding-inline-start: var(--mo-s-4);
+  color: var(--o-color-text-strong);
+}
+
+.o-post-confirm__note {
+  color: var(--o-color-muted);
+  font-style: italic;
+}
+
+/* FW1 (MOS-UX-008): a line field's own message sits under it. */
+.o-new-invoice__cell .o-field__error {
+  margin: 0;
+}
+
+/* A line with a field in error: its fields line up at the top, each message under its own field. */
+.o-new-invoice__line:has([aria-invalid="true"]) {
+  align-items: start;
+}

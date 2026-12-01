@@ -25,6 +25,7 @@ export function apiBase(): string {
 }
 
 async function readBody(res: Response): Promise<unknown> {
+  if (res.ok && res.headers?.get('content-type')?.split(';')[0] === 'application/pdf') return res.blob();
   const text = await res.text();
   if (text === '') return null;
   try {

@@ -610,6 +610,26 @@
       "10": "أكتوبر",
       "11": "نونبر",
       "12": "دجنبر"
+    },
+    "today": "اليوم",
+    "gridLabel": "مواعيد {{month}} {{year}}",
+    "dayName": "{{weekday}} {{day}} {{month}} {{year}}",
+    "dayCount_zero": "{{date}}، لا موعد",
+    "dayCount_one": "{{date}}، موعد واحد",
+    "dayCount_two": "{{date}}، موعدان",
+    "dayCount_few": "{{date}}، ⁦{{count}}⁩ مواعيد",
+    "dayCount_many": "{{date}}، ⁦{{count}}⁩ موعداً",
+    "dayCount_other": "{{date}}، ⁦{{count}}⁩ موعد",
+    "more": "+{{count}}",
+    "moreLabel": "عرض المواعيد الـ⁦{{count}}⁩ ليوم {{date}}",
+    "passed": "فات",
+    "keysHint": "الأسهم لتغيير اليوم، ومفتاح الإدخال لفتح مواعيد اليوم.",
+    "kindShort": {
+      "submission_deadline": "إيداع",
+      "opening": "فتح الأظرفة",
+      "site_visit": "زيارة",
+      "questions_deadline": "أسئلة",
+      "guarantee_release": "رفع اليد"
     }
   },
   "vault": {

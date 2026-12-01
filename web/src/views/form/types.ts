@@ -142,8 +142,11 @@ export interface FormAction<R> {
   /**
    * Asks first (a dialog), then runs. `values` fills the texts' placeholders from the record (e.g. the
    * order number and the customer); `confirmKey` / `backKey` replace the buttons' default words.
+   * `detail` says more under the body with the record in hand (FW1: the number, the totals and the consequence of
+   * posting an invoice); `dirty` = the screen holds changes not saved yet (they are saved first, then it runs).
+   * A `destructive` action's question puts the safe answer first: it has the focus and the primary style (FW1).
    */
-  confirm?: { titleKey: LabelKey; bodyKey: LabelKey; values?: (rec: R) => Record<string, string>; confirmKey?: LabelKey; backKey?: LabelKey };
+  confirm?: { titleKey: LabelKey; bodyKey: LabelKey; values?: (rec: R) => Record<string, string>; confirmKey?: LabelKey; backKey?: LabelKey; detail?: ComponentType<{ rec: R; dirty: boolean }> };
   /** Ask `confirm` only when this says so, from the record and the draft on screen (e.g. an expired lot received); absent = always. */
   confirmWhen?: (rec: R, draft: unknown) => boolean;
   run?: (client: ApiClient, rec: R, transport: Transport) => Promise<unknown>;

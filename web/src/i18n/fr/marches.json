@@ -610,6 +610,26 @@
       "10": "octobre",
       "11": "novembre",
       "12": "décembre"
+    },
+    "today": "Aujourd'hui",
+    "gridLabel": "Échéances de {{month}} {{year}}",
+    "dayName": "{{weekday}} {{day}} {{month}} {{year}}",
+    "dayCount_zero": "{{date}}, aucune échéance",
+    "dayCount_one": "{{date}}, 1 échéance",
+    "dayCount_two": "{{date}}, 2 échéances",
+    "dayCount_few": "{{date}}, {{count}} échéances",
+    "dayCount_many": "{{date}}, {{count}} échéances",
+    "dayCount_other": "{{date}}, {{count}} échéances",
+    "more": "+{{count}}",
+    "moreLabel": "Voir les {{count}} échéances du {{date}}",
+    "passed": "Passé",
+    "keysHint": "Flèches : changer de jour. Entrée : ouvrir les échéances du jour.",
+    "kindShort": {
+      "submission_deadline": "Dépôt",
+      "opening": "Ouverture",
+      "site_visit": "Visite",
+      "questions_deadline": "Questions",
+      "guarantee_release": "Mainlevée"
     }
   },
   "vault": {
