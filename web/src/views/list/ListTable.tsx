@@ -98,9 +98,10 @@ export function ListTable<Row>(p: ListTableProps<Row>) {
   // and the columns marked narrowHide are left out, so the list does not scroll sideways
   // what is said under the record when its column goes: on a wider screen an amount, a status, a quantity, the main
   // name (priority 2 or less; dates, other words, people and icons simply go, so a row stays a few lines high: UI
-  // audit MOS-UI-001); on a phone, where the row is the card, also dates, other words and the activity clock
+  // audit MOS-UI-001); on a phone, where the row is the card, every column that went (dates, words, people, the
+  // activity clock), only a star or a drag handle is not said
   const said = (c: ColumnDef<Row>, i: number) =>
-    i > 0 && c.widget !== 'star' && c.widget !== 'handle' && (phone ? columnPriority(c, i) <= 3 || c.widget === 'activity' : columnPriority(c, i) <= 2 && c.widget !== 'activity');
+    i > 0 && c.widget !== 'star' && c.widget !== 'handle' && (phone || (columnPriority(c, i) <= 2 && c.widget !== 'activity'));
   const candidates = narrow ? ordered.filter((c) => c !== partner && !(c.narrowHide && c !== ordered[0])) : ordered;
   // G1: the columns that fit the room the table really has (views/list/fit.ts); money, the status and the name
   // stay longest. Not on the phone cards (one card per record) nor in the replica build (the reference's widths).
