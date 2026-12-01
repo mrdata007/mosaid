@@ -161,3 +161,39 @@ describe('through the executor', () => {
     await expect(runOp(exec, entry('payroll.run_cancel'), 'finance', { clientEventId: randomUUID(), runId: run })).rejects.toThrow('forbidden_role');
   });
 });
+
+// W4-3 (1020, E2): the daily presence switch of a day worker on timesheets, camelCase in, snake_case stored, read back.
+// Fails on main: the contract has no timeMode (strict object) and the database refuses time_mode (invalid_input).
+describe('W4-3: daily presence through the executor', () => {
+  it('timeMode is daily_presence or nothing; stored as time_mode; the run reads the timesheets as days', async () => {
+    const parse = (typed: object) => payrollRunFill.input.safeParse({ clientEventId: randomUUID(), runId: randomUUID(), employeeId: randomUUID(), typed });
+    expect(parse({ timeMode: 'daily_presence' }).success).toBe(true);
+    expect(parse({ timeMode: 'hours' }).success).toBe(false);
+    const [row] = await t.asAdmin((q) => q<{ id: string }>(
+      `INSERT INTO employees (company_id, display_name, face_photo_path, hourly_cost_centimes, cnss_number, cnss_state, hired_on)
+       VALUES ($1, 'Journalier fictif présence', 'p/f.jpg', 0, 'TAPI0002', 'immatricule', '2019-01-01') RETURNING id::text AS id`, [c.companyId]));
+    const day = row!.id;
+    const project = await t.asUser(owner(), (q) => q<{ id: string }>(
+      `SELECT app.create_chantier_once($1, NULL, 'Atelier fictif API', NULL, '{}'::jsonb, 'suivi', ARRAY['Gros œuvre'])::text AS id`,
+      [randomUUID()])).then((r) => r[0]!.id);
+    await t.asUser(owner(), async (q) => {
+      await q(`SELECT app.employee_pay_terms_set_once($1, $2, '2026-01-01', 'jour', 15000, 'timesheets', NULL, false, 'cdi')`, [randomUUID(), day]);
+      await q(`SELECT app.employee_pay_facts_set_once($1, $2, '2026-01-01', 0, 'marie', NULL, 'virement')`, [randomUUID(), day]);
+    });
+    await t.asAdmin((q) => q(
+      `INSERT INTO timesheet_lines (company_id, employee_id, project_id, work_date, minutes, hourly_cost_centimes, status, validated_by, validated_at, created_by)
+       VALUES ($1, $2, $3, '2026-04-01', 480, 0, 'validated', $4, now(), $4), ($1, $2, $3, '2026-04-02', 240, 0, 'validated', $4, now(), $4)`,
+      [c.companyId, day, project, c.userIds.owner]));
+    const april = ((await runOp(exec, entry('payroll.run_open'), 'rh', { clientEventId: randomUUID(), year: 2026, month: 4 })) as { id: string }).id;
+    await runOp(exec, entry('payroll.run_fill'), 'rh', { clientEventId: randomUUID(), runId: april, employeeId: day, typed: { timeMode: 'daily_presence' } });
+    const [stored] = await t.asAdmin((q) => q<{ typed: object }>('SELECT typed FROM pay_run_employees WHERE run_id = $1 AND employee_id = $2', [april, day]));
+    expect(stored!.typed).toEqual({ time_mode: 'daily_presence' });
+    await runOp(exec, entry('payroll.run_compute'), 'rh', { runId: april });
+    const got = payrollRunGet.output.parse(await runOp(exec, entry('payroll.run_get'), 'rh', { runId: april }));
+    const p = got.people.find((x) => x.employeeId === day)!;
+    expect(p.typed).toEqual({ timeMode: 'daily_presence' });
+    // 1 April 8 h = a day, 2 April 4 h = a half day: 1,5 × 150,00 = 225,00.
+    expect(p.inputs).toMatchObject({ full_days: 1, half_days: 1 });
+    expect(p.lines.find((l) => l.rubric === 'days')).toMatchObject({ quantity: 1.5, gainCentimes: 22500 });
+  });
+});

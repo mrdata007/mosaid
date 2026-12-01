@@ -10,8 +10,8 @@ import { formatMoney } from '../../i18n/format';
 import { Money } from '../../i18n/Money';
 import { usePermissions } from '../../shell/context';
 import { Empty } from '../../views/states/states';
-import { FillDialog, useTimeReadText } from './fill';
-import { ribChangedSince, sourceTerms, totalOf, type Change, type Person, type Run, type RunRow } from './logic';
+import { FillDialog, usePartialMonthText, useTimeReadText } from './fill';
+import { ribChangedSince, sourceLabelKey, sourceTerms, totalOf, type Change, type Person, type Run, type RunRow } from './logic';
 import { PersonPayslip } from './payslip';
 import { AmountRow, BigMoney, Chip, formatQty, formatRate, useRubricLabel, WarningList } from './ui';
 
@@ -91,10 +91,12 @@ export function PersonCard({ run, person, changes, prev }: { run: Run; person: P
   const { t } = useTranslation('paie');
   const granted = usePermissions();
   const readText = useTimeReadText();
+  const partialText = usePartialMonthText();
   const [filling, setFilling] = useState(false);
   const editable = granted.has('payroll.prepare') && (run.status === 'brouillon' || run.status === 'verifie');
   const terms = sourceTerms(person);
   const read = readText(person);
+  const partial = partialText(person);
   const total = (k: string) => totalOf(person, k);
   const gains = person.lines.filter((l) => l.kind === 'gain');
   const refunds = person.lines.filter((l) => l.kind === 'refund');
@@ -116,7 +118,7 @@ export function PersonCard({ run, person, changes, prev }: { run: Run; person: P
             terms && (
               <>
                 <Chip tone="info">{t(`basis.${terms.payBasis}`)}</Chip>
-                <Chip tone="neutral">{t(`source.${person.typed.timeSourceOverride ?? terms.timeSource}`)}</Chip>
+                <Chip tone="neutral">{t(`source.${sourceLabelKey(terms, person.typed)}`)}</Chip>
               </>
             )
           )}
@@ -159,6 +161,11 @@ export function PersonCard({ run, person, changes, prev }: { run: Run; person: P
       {read && (
         <p className="o-pa-note" data-tone="info">
           {read}
+        </p>
+      )}
+      {partial && (
+        <p className="o-pa-note" data-tone="info">
+          {partial}
         </p>
       )}
 

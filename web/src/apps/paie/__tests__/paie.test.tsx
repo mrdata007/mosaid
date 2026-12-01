@@ -144,9 +144,11 @@ const SETTINGS: SettingsRow[] = [{
   updatedAt: '2026-01-02T09:00:00.000Z', cimrProduct: 'al_kamil',
 }];
 
+// W4-3: E(4) a day worker on timesheets (daily presence), E(5) monthly staff who joined during the month.
 const profile = (employeeId: string): OpOutput<typeof payrollEmployeeProfile> => ({
-  terms: employeeId === E(3) ? [] : [{ id: '00000000-0000-4000-8000-00000000f001', validFrom: '2026-01-01', payBasis: employeeId === E(2) ? 'jour' : 'mois', amountCentimes: employeeId === E(2) ? 15_000 : 650_000,
-    timeSource: employeeId === E(2) ? 'attendance' : 'manual', seniorityStart: null, cimrMember: false, contractKind: 'cdi' }],
+  terms: employeeId === E(3) ? [] : [{ id: '00000000-0000-4000-8000-00000000f001', validFrom: '2026-01-01', payBasis: employeeId === E(2) || employeeId === E(4) ? 'jour' : 'mois',
+    amountCentimes: employeeId === E(2) || employeeId === E(4) ? 15_000 : 650_000,
+    timeSource: employeeId === E(2) ? 'attendance' : employeeId === E(4) ? 'timesheets' : 'manual', seniorityStart: null, cimrMember: false, contractKind: 'cdi' }],
   facts: [{ id: '00000000-0000-4000-8000-00000000f002', validFrom: '2026-01-01', dependents: 2, maritalStatus: null, address: null, payMethod: 'virement', ribLast4: '1234',
     ribChangedAt: employeeId === E(1) ? '2026-11-05T10:00:00.000Z' : null }],
 });
@@ -167,6 +169,9 @@ function misfits(employeeId: string, t: Typed): string[] {
   if (t.daysDeclared !== undefined && src !== 'manual') out.push('days_declared');
   if (t.absenceDays !== undefined && basis !== 'mois') out.push('absence_days');
   if (src === 'attendance' && t.overtimeMinutes?.day !== undefined) out.push('overtime_minutes.day');
+  // W4-3 (1020): daily presence only for a day worker on timesheets, never with a typed day bucket.
+  if (t.timeMode !== undefined && !(src === 'timesheets' && basis === 'jour')) out.push('time_mode');
+  else if (t.timeMode !== undefined && t.overtimeMinutes?.day !== undefined) out.push('overtime_minutes.day');
   return out;
 }
 
@@ -621,5 +626,120 @@ describe('Paie C7: Bulletin de paie (PDF)', { timeout: 60_000 }, () => {
     renderAt(at('controle'), { get: () => posted(), first: [fixture(payrollPayslipsList, SLIPS)] });
     expect(await screen.findByRole('list', { name: 'أوراق الأداء' }, T)).toBeInTheDocument();
     expect(screen.getAllByRole('button', { name: 'ورقة الأداء (PDF)' })).toHaveLength(2);
+  });
+});
+
+// W4-3 (1020): the daily presence switch of a day worker on timesheets, the proration of a partial month, both said in
+// the month fill. Fails on main: no switch, no presence / partial month text, timeMode is not in the contract.
+describe('Paie W4-3: daily presence and partial months', { timeout: 60_000 }, () => {
+  const presence = { kind: 'timesheets', mode: 'daily_presence', rows: 22, hash: 'h', minutes: 10_440, days: 22, full_days: 21, half_days: 1, overtime_minutes: 120 };
+  function djamal(typed: Person['typed'] = { timeMode: 'daily_presence' }, time: Record<string, unknown> = presence): Person {
+    return {
+      id: '00000000-0000-4000-8000-00000000c004', employeeId: E(4), displayName: 'Djamal Démo', excludedReason: null, typed,
+      inputs: { pay_basis: 'jour', full_days: 21, half_days: 1 },
+      source: { profile: { terms: { pay_basis: 'jour', amount_centimes: 15_000, time_source: 'timesheets' }, facts: null }, time },
+      warnings: [], lines: [line('days', 'gain', 1, { quantity: 21.5, unit: 'day', baseCentimes: 15_000, gainCentimes: 322_500 })],
+      totals: { gross_centimes: 327_188, net_to_pay_centimes: 305_136, employer_total_centimes: 69_003, days_declared: 22 },
+      choices: null, computedAt: '2026-11-28T09:00:00.000Z', filledAt: null,
+    };
+  }
+  function fatima(typed: Person['typed'] = {}): Person {
+    return {
+      id: '00000000-0000-4000-8000-00000000c005', employeeId: E(5), displayName: 'Fatima Démo', excludedReason: null, typed,
+      inputs: { pay_basis: 'mois', absence_days: 8 },
+      source: { profile: { terms: { pay_basis: 'mois', amount_centimes: 1_300_000, time_source: 'manual' }, facts: null }, time: { kind: 'manual' },
+        partial_month: { from: '2026-11-10', to: '2026-11-30', working_days: 18, paid_days: 18, month_days: 26, absence_days: 8 } },
+      warnings: [{ code: 'entered_in_month', blocking: false }],
+      lines: [line('base', 'gain', 1, { gainCentimes: 1_300_000 }), line('absence', 'gain', 2, { quantity: 8, unit: 'day', gainCentimes: -400_000 })],
+      totals: { gross_centimes: 900_000, net_to_pay_centimes: 810_557, employer_total_centimes: 162_870, days_declared: 18 },
+      choices: null, computedAt: '2026-11-28T09:00:00.000Z', filledAt: null,
+    };
+  }
+  const openFill = async (user: ReturnType<typeof userEvent.setup>, name: string) => {
+    const people = await screen.findByRole('list', { name: 'Personnes payées ce mois' }, T);
+    await user.click(within(people).getByRole('button', { name: `Saisir le mois de ${name}` }));
+    return screen.findByRole('dialog', {}, T);
+  };
+
+  it('the month fill says what daily presence counted and the proration of a partial month', async () => {
+    renderAt(at('saisie'), { get: () => run({ people: [djamal(), fatima(), amina()] }) });
+    const people = await screen.findByRole('list', { name: 'Personnes payées ce mois' }, T);
+    const dj = within(people).getByText('Djamal Démo').closest('li') as HTMLElement;
+    expect(within(dj).getByText("Présence journalière (feuilles de temps validées) : 21 jours et 1 demi-journées. Au-delà d'une journée : 2 h en heures sup."))
+      .toBeInTheDocument();
+    expect(within(dj).getByText('Présence journalière')).toBeInTheDocument();
+    const fa = within(people).getByText('Fatima Démo').closest('li') as HTMLElement;
+    expect(within(fa).getByText('Mois partiel, du 10 novembre au 30 novembre : 18 jours ouvrables, payé 18/26 du mois (8 jours retirés).')).toBeInTheDocument();
+  });
+
+  it('the switch: a day worker on timesheets is counted in days; the day bucket is then the remainder, never typed', async () => {
+    const { user, calls } = renderAt(at('saisie'), { get: () => run({ people: [djamal({}, { kind: 'timesheets', rows: 1, hash: 'h', minutes: 480, days: 1 }), amina()] }) });
+    const dialog = await openFill(user, 'Djamal Démo');
+    const sw = await within(dialog).findByLabelText('Présence journalière : compter les feuilles de temps en jours', {}, T);
+    expect(sw).not.toBeChecked();
+    expect(within(dialog).getByLabelText('Jour (+25 %)')).toBeInTheDocument();
+    await user.click(sw);
+    expect(within(dialog).getByText(/Une date validée = 1 jour/)).toBeInTheDocument();
+    expect(within(dialog).queryByLabelText('Jour (+25 %)')).toBeNull();
+    await user.type(within(dialog).getByLabelText('Nuit (+50 %)'), '1');
+    await user.click(within(dialog).getByRole('button', { name: 'Enregistrer' }));
+    await waitFor(() => expect(calls('payroll.run_fill')).toHaveLength(1));
+    expect(calls('payroll.run_fill')[0]!.input).toMatchObject({ employeeId: E(4), typed: { timeMode: 'daily_presence', overtimeMinutes: { night: 60 } } });
+  });
+
+  it('re-saving keeps the switch and the fields the dialog does not show; typed time drops the switch, never the rest', async () => {
+    const typed = { timeMode: 'daily_presence' as const, workedHolidayDays: 1 };
+    const { user, calls } = renderAt(at('saisie'), { get: () => run({ people: [djamal(typed), amina()] }) });
+    let dialog = await openFill(user, 'Djamal Démo');
+    expect(await within(dialog).findByLabelText('Présence journalière : compter les feuilles de temps en jours', {}, T)).toBeChecked();
+    await user.click(within(dialog).getByRole('button', { name: 'Enregistrer' }));
+    await waitFor(() => expect(calls('payroll.run_fill')).toHaveLength(1));
+    expect((calls('payroll.run_fill')[0]!.input as { typed: unknown }).typed).toEqual(typed);
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    dialog = await openFill(user, 'Djamal Démo');
+    await user.click(await within(dialog).findByLabelText('Saisir le temps à la main pour ce mois', {}, T));
+    expect(within(dialog).queryByLabelText('Présence journalière : compter les feuilles de temps en jours')).toBeNull();
+    await user.type(within(dialog).getByLabelText('Pourquoi ?'), 'Feuilles perdues');
+    await user.type(within(dialog).getByLabelText('Jours complets'), '20');
+    await user.click(within(dialog).getByRole('button', { name: 'Enregistrer' }));
+    await waitFor(() => expect(calls('payroll.run_fill')).toHaveLength(2));
+    expect((calls('payroll.run_fill')[1]!.input as { typed: unknown }).typed).toEqual({ workedHolidayDays: 1, timeSourceOverride: 'manual', overrideReason: 'Feuilles perdues', fullDays: 20 });
+  });
+
+  it('a partial month: the dialog shows the proration; counting by hand is the confirmation, then the note goes', async () => {
+    const { user, calls } = renderAt(at('saisie'), { get: () => run({ people: [fatima(), amina()] }) });
+    const dialog = await openFill(user, 'Fatima Démo');
+    expect(await within(dialog).findByText(/18 jours ouvrables, payé 18\/26 du mois/, {}, T)).toBeInTheDocument();
+    await user.click(within(dialog).getByLabelText(/je compte ce mois à la main/));
+    expect(within(dialog).queryByText(/18 jours ouvrables, payé 18\/26 du mois/)).toBeNull();
+    await user.type(within(dialog).getByLabelText("Jours d'absence non payée"), '8');
+    await user.click(within(dialog).getByRole('button', { name: 'Enregistrer' }));
+    await waitFor(() => expect(calls('payroll.run_fill')).toHaveLength(1));
+    expect(calls('payroll.run_fill')[0]!.input).toMatchObject({ employeeId: E(5), typed: { absenceDays: 8, partialMonthAck: true } });
+  });
+
+  it('the new warnings in words: declared days capped, a divisor the proration cannot use', async () => {
+    const capped: Person = { ...djamal(), warnings: [{ code: 'declared_days_capped', blocking: false, detail: 27 }] };
+    const base = fatima();
+    const divisor: Person = { ...base, source: { profile: base.source!.profile, time: base.source!.time },
+      warnings: [{ code: 'partial_month_divisor', blocking: true, detail: { absence_divisor_days: 30, month_days: 26 } }] };
+    renderAt(at('calcul', `&p=${E(4)}`), { get: () => run({ people: [capped, divisor, amina()] }) });
+    expect(await screen.findByText('27 jours comptés : la CNSS en reçoit 26 au plus ce mois.', {}, T)).toBeInTheDocument();
+    cleanup();
+    renderAt(at('calcul', `&p=${E(5)}`), { get: () => run({ people: [capped, divisor, amina()] }) });
+    expect(await screen.findByText(/le diviseur d'absence de la société est de 30 jours : le prorata sur 26 jours ne s'applique pas/, {}, T)).toBeInTheDocument();
+  });
+
+  it('Arabic: what daily presence counted, the proration and the switch, right to left', async () => {
+    await setLanguage('ar');
+    const { user } = renderAt(at('saisie'), { get: () => run({ people: [djamal(), fatima(), amina()] }) });
+    expect(await screen.findByText(/^الحضور اليومي \(أوراق وقت مصادق عليها\): 21 يوم و1 نصف يوم\./, {}, T)).toBeInTheDocument();
+    expect(document.documentElement.dir).toBe('rtl');
+    expect(screen.getByText(/^شهر غير كامل، من .+: 18 يوم عمل، يؤدى 18\/26 من الشهر \(8 يوم مخصومة\)\.$/)).toBeInTheDocument();
+    const fillDjamal = screen.getAllByRole('button').find((b) => b.getAttribute('aria-label')?.includes('Djamal Démo'))!;
+    await user.click(fillDjamal);
+    const dialog = await screen.findByRole('dialog', {}, T);
+    expect(await within(dialog).findByLabelText('الحضور اليومي: احتساب أوراق الوقت بالأيام', {}, T)).toBeChecked();
+    expect(document.body.textContent).not.toMatch(/\b(warn|errors|fill|read|source)\.[a-zA-Z]/);
   });
 });

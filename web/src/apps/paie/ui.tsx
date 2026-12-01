@@ -89,6 +89,8 @@ export function warningParams(w: Warning): Record<string, string | number> {
   if (typeof d === 'number' || typeof d === 'string') return { detail: d };
   if (d && typeof d === 'object') {
     const o = d as Record<string, unknown>;
+    // W4-3 (1020): partial_month_divisor says the company's absence divisor.
+    if (o.absence_divisor_days !== undefined) return { detail: '', divisor: Number(o.absence_divisor_days), month: Number(o.month_days ?? 26) };
     return { detail: '', days: String(o.attendance_days ?? 0).replace('.', ','), lines: Number(o.timesheet_lines ?? 0) };
   }
   return { detail: '' };

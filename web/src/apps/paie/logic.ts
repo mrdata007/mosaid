@@ -115,6 +115,8 @@ export function sourceFacts(p: Pick<Person, 'source'>): PersonFacts | null {
 export type TimeRead =
   | { kind: 'attendance'; fullDays: number; halfDays: number; overtimeMinutes: number; rows: number }
   | { kind: 'timesheets'; minutes: number; days: number; rows: number }
+  /** W4-3 (1020): a day worker's timesheets read as daily presence (one date = one day, a half day, overtime). */
+  | { kind: 'presence'; fullDays: number; halfDays: number; overtimeMinutes: number; rows: number }
   | { kind: 'timesheets-ignored' }
   | { kind: 'manual' };
 
@@ -127,9 +129,43 @@ export function timeRead(p: Pick<Person, 'source'>): TimeRead | null {
   }
   if (t.kind === 'timesheets') {
     if (t.minutes === undefined) return { kind: 'timesheets-ignored' };
+    if (t.mode === 'daily_presence') {
+      return { kind: 'presence', fullDays: num(t.full_days) ?? 0, halfDays: num(t.half_days) ?? 0, overtimeMinutes: num(t.overtime_minutes) ?? 0, rows: num(t.rows) ?? 0 };
+    }
     return { kind: 'timesheets', minutes: num(t.minutes) ?? 0, days: num(t.days) ?? 0, rows: num(t.rows) ?? 0 };
   }
   return t.kind === 'manual' ? { kind: 'manual' } : null;
+}
+
+export interface PartialMonth {
+  from: string;
+  to: string;
+  workingDays: number;
+  paidDays: number;
+  monthDays: number;
+  absenceDays: number;
+}
+
+/**
+ * W4-3 (1020, C8/E3): the proration the last compute applied to monthly staff joining or leaving in the month
+ * (source.partial_month): paid min(26, working days) / 26, the rest as unpaid absence. Null when none.
+ */
+export function partialMonth(p: Pick<Person, 'source'>): PartialMonth | null {
+  const o = obj(obj(p.source)?.partial_month);
+  if (!o || typeof o.from !== 'string' || typeof o.to !== 'string') return null;
+  const workingDays = num(o.working_days);
+  const paidDays = num(o.paid_days);
+  const monthDays = num(o.month_days);
+  const absenceDays = num(o.absence_days);
+  if (workingDays === null || paidDays === null || monthDays === null || absenceDays === null) return null;
+  return { from: o.from, to: o.to, workingDays, paidDays, monthDays, absenceDays };
+}
+
+/** The source chip of a person: RH's switch to typed time, then daily presence, then the terms. */
+export function sourceLabelKey(terms: Pick<PersonTerms, 'timeSource'>, typed: Typed): 'manual' | 'attendance' | 'timesheets' | 'presence' {
+  if (typed.timeSourceOverride === 'manual') return 'manual';
+  if (typed.timeMode === 'daily_presence' && terms.timeSource === 'timesheets') return 'presence';
+  return terms.timeSource;
 }
 
 export const totalOf = (p: Pick<Person, 'totals'>, key: string): number | null => {
@@ -196,17 +232,21 @@ export interface FillShape {
   workedMinutes: boolean;
   daysDeclared: boolean;
   absenceDays: boolean;
-  /** The buckets RH may type: under Pointage the day bucket is the roll-call remainder (never typed). */
+  /** W4-3 (1020, E2): the daily presence switch, offered to a day worker on timesheets. */
+  presenceSwitch: boolean;
+  /** The buckets RH may type: under Pointage (and daily presence) the day bucket is the remainder (never typed). */
   overtime: readonly OvertimeBucket[];
 }
 
-export function fillShape(basis: PayBasis, source: TimeSource): FillShape {
+export function fillShape(basis: PayBasis, source: TimeSource, dailyPresence = false): FillShape {
+  const presenceSwitch = basis === 'jour' && source === 'timesheets';
   return {
     fullDays: source === 'manual' && basis === 'jour',
     workedMinutes: source === 'manual' && basis === 'heure',
     daysDeclared: source === 'manual',
     absenceDays: basis === 'mois',
-    overtime: source === 'attendance' ? ['night', 'restDay', 'restNight'] : OVERTIME_BUCKETS,
+    presenceSwitch,
+    overtime: source === 'attendance' || (presenceSwitch && dailyPresence) ? ['night', 'restDay', 'restNight'] : OVERTIME_BUCKETS,
   };
 }
 
@@ -230,6 +270,8 @@ export interface FillDraft {
   cnssMissingAck: boolean;
   partialMonthAck: boolean;
   excludedTimeAck: boolean;
+  /** W4-3 (1020, E2): read the validated timesheets of a day worker as daily presence. */
+  dailyPresence: boolean;
   /**
    * What RH typed earlier that this dialog does not show (a field added on the server after this screen, e.g. the
    * worked public holidays): sent back as it was. A fill replaces the whole object, so dropping it here would erase it.
@@ -241,6 +283,7 @@ export interface FillDraft {
 const DIALOG_KEYS: readonly string[] = [
   'timeSourceOverride', 'overrideReason', 'fullDays', 'halfDays', 'workedMinutes', 'daysDeclared', 'absenceDays', 'paidLeaveDays',
   'paidHolidayDays', 'overtimeMinutes', 'variables', 'refunds', 'deductions', 'advances', 'cnssMissingAck', 'partialMonthAck', 'excludedTimeAck',
+  'timeMode',
 ];
 
 const minutesText = (m: number | undefined): string => (m ? hoursInput(m) : '');
@@ -271,6 +314,7 @@ export function draftOf(typed: Typed): FillDraft {
     cnssMissingAck: typed.cnssMissingAck === true,
     partialMonthAck: typed.partialMonthAck === true,
     excludedTimeAck: typed.excludedTimeAck === true,
+    dailyPresence: typed.timeMode === 'daily_presence',
     kept: Object.fromEntries(Object.entries(typed).filter(([k]) => !DIALOG_KEYS.includes(k))) as Typed,
   };
 }
@@ -309,7 +353,9 @@ export function typedOf(d: FillDraft, basis: PayBasis, termsSource: TimeSource, 
     out.timeSourceOverride = 'manual';
     out.overrideReason = d.reason.trim().slice(0, 300);
   }
-  const shape = fillShape(basis, manual ? 'manual' : termsSource);
+  const shape = fillShape(basis, manual ? 'manual' : termsSource, d.dailyPresence);
+  // W4-3: daily presence only where it fits (a day worker on timesheets, not switched to typed time).
+  if (shape.presenceSwitch && d.dailyPresence) out.timeMode = 'daily_presence';
   if (shape.fullDays) {
     if (d.fullDays.trim()) {
       const n = parseCount(d.fullDays, 31);
@@ -462,6 +508,8 @@ export const WARNING_CODES = [
   'rubric_unusable', 'no_cnss_number', 'entered_in_month', 'left_in_month',
   // 0973 (C7): a later month of the year is already posted; blocking when it is December or a leaving month
   'ytd_later_month_posted',
+  // W4-3 (1020): a partial month the automatic proration cannot count (absence divisor not 26); declared days capped at 26
+  'partial_month_divisor', 'declared_days_capped',
   // engine (0955)
   'absence_exceeds_month', 'below_smig', 'cimr_rate_missing', 'negative_taxable_base', 'negative_net_to_pay', 'declared_days_over',
 ] as const;

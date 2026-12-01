@@ -18,7 +18,8 @@
   "source": {
     "attendance": "Pointage",
     "timesheets": "Feuilles de temps",
-    "manual": "Saisie RH"
+    "manual": "Saisie RH",
+    "presence": "Présence journalière"
   },
   "method": {
     "virement": "virement",
@@ -43,7 +44,8 @@
     "worked_minutes": "heures travaillées",
     "days_declared": "jours déclarés à la CNSS",
     "absence_days": "absence non payée",
-    "overtime_minutes_day": "heures sup. de jour"
+    "overtime_minutes_day": "heures sup. de jour",
+    "time_mode": "présence journalière"
   },
   "list": {
     "title": "Paies",
@@ -95,8 +97,11 @@
     "attendance": "Pointage validé : {{days}} jours et {{half}} demi-journées.",
     "overtime": "Heures sup. pointées : {{hours}}.",
     "timesheets": "Feuilles de temps validées : {{hours}} sur {{days}} jours.",
+    "presence": "Présence journalière (feuilles de temps validées) : {{days}} jours et {{half}} demi-journées.",
+    "presenceOvertime": "Au-delà d'une journée : {{hours}} en heures sup.",
     "timesheetsIgnored": "Mensuel : les feuilles de temps ne changent pas le salaire.",
-    "manual": "Temps saisi par les RH."
+    "manual": "Temps saisi par les RH.",
+    "partialMonth": "Mois partiel, du {{from}} au {{to}} : {{working}} jours ouvrables, payé {{paid}}/{{month}} du mois ({{absence}} jours retirés)."
   },
   "fill": {
     "title": "Saisie du mois : {{name}}",
@@ -108,6 +113,8 @@
     "time": "Temps travaillé",
     "readLast": "Dernier calcul : {{read}}",
     "switchManual": "Saisir le temps à la main pour ce mois",
+    "dailyPresence": "Présence journalière : compter les feuilles de temps en jours",
+    "dailyPresenceHelp": "Une date validée = 1 jour. Jusqu'à la moitié d'une journée de travail : une demi-journée. Au-delà d'une journée : heures sup. Deux demi-journées = 1 jour déclaré à la CNSS.",
     "reason": "Pourquoi ?",
     "reasonHelp": "Obligatoire, gardé dans l'historique (ex. feuille de pointage perdue).",
     "fullDays": "Jours complets",
@@ -126,7 +133,8 @@
     "overtimeHelp": {
       "attendance": "Le pointage compte toutes les heures sup. à +25 %. Indiquez ici celles qui sont de nuit ou un jour de repos : elles sont prises sur ce total.",
       "timesheets": "Indiquez la part des heures validées à payer en heures sup., selon leur majoration.",
-      "manual": "Indiquez les heures sup. du mois selon leur majoration."
+      "manual": "Indiquez les heures sup. du mois selon leur majoration.",
+      "presence": "La présence journalière compte en heures sup. à +25 % le temps au-delà d'une journée. Indiquez ici celles qui sont de nuit ou un jour de repos : elles sont prises sur ce total."
     },
     "bucket": {
       "day": "Jour (+25 %)",
@@ -151,7 +159,7 @@
     "noRubric": "Aucune rubrique de prime active.",
     "acks": "Confirmations",
     "cnssMissingAck": "Je sais que cette personne n'a pas encore de n° CNSS : la payer quand même.",
-    "partialMonthAck": "Entrée ou sortie en cours de mois : j'ai saisi les jours non payés.",
+    "partialMonthAck": "Entrée ou sortie en cours de mois : je compte ce mois à la main (j'ai saisi les jours non payés, sans prorata automatique).",
     "noTerms": "Pas de conditions de paie pour ce mois. Ajoutez-les dans la fiche de l'employé (onglet Paie).",
     "problem": {
       "reason": "Indiquez pourquoi le temps est saisi à la main.",
@@ -301,21 +309,23 @@
     "typed_input_ignored": "Une saisie ne correspond plus à ses conditions de paie : {{detail}}. Modifiez la saisie.",
     "sheet_unvalidated": "Une feuille de pointage du mois n'est pas validée. Validez-la (Pointage) ou saisissez le temps à la main.",
     "overtime_moved_exceeds": "Plus d'heures sup. réparties que d'heures pointées ou validées. Corrigez la répartition.",
-    "time_source_unsupported": "Cette source de temps ne convient pas à son mode de paie (ex. journalier sur feuilles de temps). Saisissez son temps à la main pour ce mois.",
+    "time_source_unsupported": "Cette source de temps ne convient pas à son mode de paie (ex. journalier sur feuilles de temps). Cochez « Présence journalière » dans la saisie, ou saisissez son temps à la main pour ce mois.",
     "attendance_absences": "Le pointage compte {{detail}} jours d'absence : saisissez l'absence non payée si elle doit être retenue.",
     "timesheet_unvalidated": "Des feuilles de temps du mois ne sont pas validées. Validez-les ou saisissez le temps à la main.",
     "overtime_not_typed": "Plus d'heures que l'horaire du mois ({{detail}} en plus) : indiquez les heures sup. si elles en sont.",
     "time_source_ignored": "Mensuel : les feuilles de temps ne changent pas le salaire.",
     "rubric_unusable": "La rubrique « {{detail}} » n'est plus utilisable. Modifiez la saisie.",
     "no_cnss_number": "Pas de n° CNSS. Ajoutez-le dans sa fiche, ou confirmez dans la saisie pour le payer quand même.",
-    "entered_in_month": "Entré(e) en cours de mois : saisissez les jours non payés puis confirmez.",
-    "left_in_month": "Parti(e) en cours de mois : saisissez les jours non payés puis confirmez.",
+    "entered_in_month": "Entré(e) en cours de mois : mensuel payé au prorata des jours ouvrables (sur 26) ; journalier ou horaire payé pour son temps.",
+    "left_in_month": "Parti(e) en cours de mois : mensuel payé au prorata des jours ouvrables (sur 26) ; journalier ou horaire payé pour son temps.",
+    "partial_month_divisor": "Entrée ou sortie en cours de mois, mais le diviseur d'absence de la société est de {{divisor}} jours : le prorata sur {{month}} jours ne s'applique pas. Saisissez les jours non payés et confirmez le comptage à la main.",
     "absence_exceeds_month": "L'absence saisie dépasse le mois : la retenue est limitée au salaire de base.",
     "below_smig": "Le taux est sous le SMIG. Vérifiez ses conditions de paie.",
     "cimr_rate_missing": "Affilié à la CIMR, mais les taux CIMR de la société ne sont pas saisis (réglages de paie).",
     "negative_taxable_base": "Le net imposable est négatif : vérifiez la saisie.",
     "negative_net_to_pay": "Le net à payer est négatif (avances trop fortes ?). Corrigez la saisie.",
     "declared_days_over": "Plus de jours déclarés à la CNSS que le maximum d'un mois : vérifiez les jours saisis.",
+    "declared_days_capped": "{{detail}} jours comptés : la CNSS en reçoit 26 au plus ce mois.",
     "ytd_later_month_posted": "La paie de {{detail}} est déjà validée : cet IR ne la compte pas, la paie suivante régularisera le cumul de l'année.",
     "ytd_later_month_posted_blocking": "La paie de {{detail}} (décembre ou mois de départ) a déjà régularisé l'IR de l'année : annulez d'abord cette paie, puis recalculez."
   },
