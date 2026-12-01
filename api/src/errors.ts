@@ -143,6 +143,7 @@ const CONFLICT: readonly DbCode[] = [
   // Payroll C6 (0959-0961)
   'run_empty',
   'advances_unsupported',
+  'later_regularisation_posted',
   // Payroll C7 (0976)
   'payslip_incomplete',
 ];
