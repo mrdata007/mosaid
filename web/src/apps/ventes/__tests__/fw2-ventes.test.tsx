@@ -52,6 +52,12 @@ function renderAt(path: string, opts: { permissions?: string[]; invoicing?: Invo
   return { router, inv, sales, user: userEvent.setup(), calls: (name: string) => transport.calls.filter((c) => c.name === name) };
 }
 
+/** FW1 (#245): Confirmer on a draft invoice asks first (number, totals, consequence); the answer goes on to invoices.post. */
+async function confirmSheet(user: ReturnType<typeof userEvent.setup>) {
+  const sheet = await screen.findByRole('dialog', { name: 'Confirmer cette facture ?' });
+  await user.click(within(sheet).getByRole('button', { name: 'Confirmer la facture' }));
+}
+
 describe('FW2 MOS-UX-005 / 011: a new client from the quote', () => {
   it('"Créer « Nom »" opens the short card pre-filled; the customer is created and picked in the quote', async () => {
     const { user, calls, sales } = renderAt('/a/ventes/devis/new');
@@ -90,6 +96,7 @@ describe('FW2 MOS-UX-005 / 011: a new client from the quote', () => {
     const customer = demoOrder('invoiced').customerId;
     const { user, router } = renderAt(`/a/ventes/factures/${FORM_INVOICES.draft}`, { invoicing: { live: true, missingMentions: { [customer]: ['buyer.address'] } } });
     await user.click(await screen.findByRole('button', { name: 'Confirmer' }));
+    await confirmSheet(user);
     const dlg = await screen.findByRole('dialog', { name: 'Mentions légales manquantes' });
     await user.click(await within(dlg).findByRole('link', { name: "Compléter l'adresse du client" }));
     await waitFor(() => expect(router.state.location.pathname).toBe(`/a/ventes/clients/${customer}`));
@@ -113,6 +120,7 @@ describe('FW2 MOS-UX-006: a stocked item not delivered yet', () => {
     draft.lines = draft.lines.map((l) => ({ ...l, salesOrderLineId: null }));
     draft.salesOrderId = null;
     await user.click(await screen.findByRole('button', { name: 'Confirmer' }));
+    await confirmSheet(user);
     const dlg = await screen.findByRole('dialog', { name: 'Articles pas encore livrés' });
     const lines = within(dlg).getByTestId('undelivered-lines');
     const named = draft.lines.filter((l) => l.itemId !== null);
