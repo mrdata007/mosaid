@@ -1,8 +1,8 @@
 import { hasArabic } from './arabic.js';
 
 /** Give the PDF layout the server's words before measuring or wrapping them. */
-export function printableChequeWords(words: string, language: 'fr' | 'ar'): string {
-  // B0 still needs the accountant's signed list. Preview uses the DB words directly.
+export function printableChequeWords(words: string, language: 'fr' | 'ar', arabicConfirmed = false): string {
+  if (language === 'ar' && arabicConfirmed) return words;
   if (language === 'ar' || hasArabic(words)) throw new Error('arabic_words_unconfirmed');
   return words.charAt(0).toUpperCase() + words.slice(1);
 }

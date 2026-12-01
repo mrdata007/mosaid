@@ -172,18 +172,25 @@ const DETAIL_CODES: readonly string[] = [
   'payslip_incomplete',
 ];
 const DETAIL_MAX = 500;
+const CHEQUE_DATE_ERROR = {
+  fr: 'Un chèque est payable à vue : sa date ne peut pas être dans le futur. Pour payer plus tard, choisissez une LCN avec une échéance.',
+  ar: 'الشيك مستحق الأداء عند الاطلاع: لا يمكن أن يكون تاريخه في المستقبل. للأداء لاحقاً، اختر كمبيالة (LCN) بتاريخ استحقاق.',
+};
 
 /** L4 exports (2026-11-25): the HTTP status of the two API-only export codes (thrown as `new ApiError(status, code)` by api/src/export/**). */
 export const EXPORT_ERROR_STATUS = { export_too_large: 413, export_unavailable: 503 } as const satisfies Partial<Record<ApiErrorCode, number>>;
 
 /** Maps an error thrown by a query. null = unknown (answer 500 internal). `detail` only for DETAIL_CODES. */
-export function mapDbError(err: unknown): { status: number; code: ApiErrorCode; detail?: string } | null {
+export function mapDbError(err: unknown, language = 'fr'): { status: number; code: ApiErrorCode; detail?: string } | null {
   if (err instanceof ApiError) return { status: err.status, code: err.code };
   const e = err as { code?: unknown; message?: unknown; detail?: unknown };
   const sqlstate = typeof e.code === 'string' ? e.code : '';
   const message = typeof e.message === 'string' ? e.message : '';
   if (sqlstate === 'P0001' && Object.prototype.hasOwnProperty.call(DB_ERRORS, message)) {
     const mapped = DB_ERRORS[message] ?? null;
+    if (mapped && message === 'cheque_future_date') {
+      return { ...mapped, detail: /^ar(?:-|,|;|$)/i.test(language) ? CHEQUE_DATE_ERROR.ar : CHEQUE_DATE_ERROR.fr };
+    }
     // 0991 identifies the paper covering this bill or expense by UUID and, when reserved, its leaf number.
     if (mapped && message === 'over_allocated' && typeof e.detail === 'string'
       && /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}(?: [0-9]+)?$/.test(e.detail)) {

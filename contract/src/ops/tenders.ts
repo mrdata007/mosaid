@@ -166,6 +166,8 @@ export const TenderCalendarKind = z.enum(['submission_deadline', 'opening', 'sit
  * only while the tender is open (repere / etude / preparation), plus the opening of a filed one: no-go, cancelled,
  * won and lost tenders drop out (their cautions' releases stay).
  * day = the Casablanca day; at / local = the instant and its Casablanca wall-clock (null for a date-only event).
+ * daysLeft / chip (G9): app.deadline_chip on the event (a date-only event counts until the end of its Casablanca
+ * day): whole Casablanca days from today and the J-n colour, grey once passed. The web only draws them.
  */
 export const tendersCalendar = defineOp({
   name: 'tenders.calendar',
@@ -181,6 +183,8 @@ export const tendersCalendar = defineOp({
       day: IsoDate,
       at: Timestamp.nullable(),
       local: z.string().nullable(),
+      daysLeft: z.number().int(),
+      chip: DeadlineChip,
     }),
   ),
 });
