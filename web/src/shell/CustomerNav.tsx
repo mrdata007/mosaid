@@ -12,10 +12,10 @@ import { GridIcon, SearchIcon, SidebarIcon } from '../views/icons';
 import { useMediaQuery } from '../styles/useMediaQuery';
 import { currentTheme, selectTheme } from '../styles/appearance';
 import { CheckerBadge } from '../apps/verification/CheckerBadge';
-import logo from '../assets/mosaid-logo.svg';
 import sun from '../assets/theme/sun.svg';
 import moon from '../assets/theme/moon.svg';
 import signOut from '../assets/theme/log-out.svg';
+import { MosaidLogo } from './MosaidLogo';
 import type { ReactNode } from 'react';
 
 function Appearance() {
@@ -175,7 +175,7 @@ export function CustomerNav({ utilities, sections, search }: { utilities: ReactN
       </nav>
       <aside className="design-rail" data-folded={folded || undefined} aria-label={t('apps')}>
         <div className="design-brand">
-          <img src={logo} alt={'Mosaid'} />
+          <MosaidLogo alt={'Mosaid'} />
           <button type="button" title={t('rail')} aria-label={t('rail')} aria-expanded={!folded} onClick={() => setFolded(!folded)}>
             <SidebarIcon />
           </button>

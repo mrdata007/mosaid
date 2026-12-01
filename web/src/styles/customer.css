@@ -230,9 +230,17 @@ html[data-customer]:lang(ar) {
   color: var(--design-selected-ink);
   background: var(--design-selected);
 }
-.design-destinations a:hover,
-.design-rail-foot :is(a, button):hover,
-.design-brand button:hover {
+/* the rail: hover for a mouse only (a tapped link would keep it), pressed for every pointer */
+@media (hover: hover) and (pointer: fine) {
+  .design-destinations a:hover,
+  .design-rail-foot :is(a, button):hover,
+  .design-brand button:hover {
+    background: var(--design-inset);
+  }
+}
+.design-destinations a:active,
+.design-rail-foot :is(a, button):active,
+.design-brand button:active {
   background: var(--design-inset);
 }
 .design-rail-foot {
@@ -402,9 +410,6 @@ html[data-customer]:lang(ar) {
 }
 [data-theme='dark'] :is(.design-appearance img, .design-rail-foot img) {
   filter: invert(1);
-}
-[data-theme='dark'] .design-brand img {
-  filter: brightness(0) invert(1);
 }
 .design-path {
   min-block-size: 30px;
@@ -1332,20 +1337,23 @@ html[data-customer] .design-header .o-navbar__item {
     box-shadow var(--btn-ease),
     background-color var(--btn-ease);
 }
-/* hover: a little brighter, a little more lift */
-html[data-customer] :is(.o-btn--primary, .o-btn--danger):hover:not(:disabled, [aria-disabled='true']) {
-  background: linear-gradient(180deg, var(--btn-top-hover), var(--btn-bottom-hover));
-  border-color: transparent;
-  --depth: var(--btn-lift), 0 9px 18px -5px var(--btn-glow), 0 1px 2px rgb(20 10 80 / 0.25);
-  box-shadow: var(--depth);
-  transform: translateY(-1px);
-}
-html[data-customer] :is(.o-btn--secondary, .o-btn--outline, .o-btn--light-primary, .design-search, .design-header .o-navbar__item):hover:not(:disabled, [aria-disabled='true']) {
-  background: linear-gradient(180deg, var(--btn2-top), var(--design-selected));
-  border-color: var(--design-edge);
-  --depth: 0 1px 0 rgb(255 255 255 / 0.7) inset, 0 4px 8px -2px var(--btn2-shadow);
-  box-shadow: var(--depth);
-  transform: translateY(-1px);
+/* hover: a little brighter, a little more lift. A mouse only: a phone keeps :hover on the tapped button, which
+   would stay lifted after the tap (the pressed state below is for every pointer). */
+@media (hover: hover) and (pointer: fine) {
+  html[data-customer] :is(.o-btn--primary, .o-btn--danger):hover:not(:disabled, [aria-disabled='true']) {
+    background: linear-gradient(180deg, var(--btn-top-hover), var(--btn-bottom-hover));
+    border-color: transparent;
+    --depth: var(--btn-lift), 0 9px 18px -5px var(--btn-glow), 0 1px 2px rgb(20 10 80 / 0.25);
+    box-shadow: var(--depth);
+    transform: translateY(-1px);
+  }
+  html[data-customer] :is(.o-btn--secondary, .o-btn--outline, .o-btn--light-primary, .design-search, .design-header .o-navbar__item):hover:not(:disabled, [aria-disabled='true']) {
+    background: linear-gradient(180deg, var(--btn2-top), var(--design-selected));
+    border-color: var(--design-edge);
+    --depth: 0 1px 0 rgb(255 255 255 / 0.7) inset, 0 4px 8px -2px var(--btn2-shadow);
+    box-shadow: var(--depth);
+    transform: translateY(-1px);
+  }
 }
 /* pressed: the shadow shrinks, the button sits 1px lower */
 html[data-customer] :is(.o-btn, .design-search, .design-header .o-navbar__item, .design-appearance button, .design-ranges button):active:not(:disabled, [aria-disabled='true']) {
