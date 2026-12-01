@@ -23,7 +23,7 @@ export const ISSUED_INSTRUMENT_ENTRIES = [
     sql: 'SELECT app.instrument_book_get($1) AS v', params: (input) => [input.id], guard: read, map: (rows) => rows[0]?.v as never,
   }),
   registerOp(issuedSave, {
-    sql: 'SELECT app.issued_save($1::jsonb)::text AS id',
+    sql: 'SELECT app.issued_save_for_api($1::jsonb)::text AS id',
     params: (input) => [JSON.stringify({
       ...snakeKeys(input),
       allocations: input.allocations.map((line) => ({

@@ -155,3 +155,4 @@ export const ALL_OPS: readonly OpDef[] = [...CORE_OPS, ...AUTH_OPS, ...PEOPLE_OP
 ];
 
 export * from './procurement.js';
+export * from './instrument-print.js';
