@@ -605,7 +605,7 @@
     "fr": "Français",
     "spendTitle": "Dépense vocale ce mois-ci",
     "spendLabel": "Dépense vocale du mois",
-    "spendAmount": "{{spent}} $ sur {{cap}} $",
+    "spendAmount": "{{spent}} USD sur {{cap}} USD",
     "saveError": "Le choix n'a pas été enregistré. Réessayez."
   },
   "enrolments": {

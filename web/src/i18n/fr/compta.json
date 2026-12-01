@@ -183,7 +183,8 @@
       "partial": "Partiellement réglée",
       "in_payment": "En paiement",
       "paid": "Payée",
-      "credited": "Soldée par avoir"
+      "credited": "Soldée par avoir",
+      "applied": "Imputé sur la facture"
     },
     "filters": {
       "mine": "Mes factures",
@@ -840,6 +841,8 @@
   },
   "remises": {
     "draftTitle": "Brouillon",
+    "emptyTitle": "Aucune remise en banque",
+    "emptyHelp": "Une remise regroupe les chèques et effets reçus que vous déposez ensemble à la banque. Elle apparaît ici une fois créée.",
     "columns": {
       "number": "Numéro",
       "depositedOn": "Date du dépôt",

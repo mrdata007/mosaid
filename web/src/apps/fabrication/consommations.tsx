@@ -163,7 +163,14 @@ export function ConsommationsPage() {
   const itemText = (u: Usage) => `${u.itemCode} ${u.itemName}`;
 
   const body = () => {
-    if (usages.isPending) return <Loading rows={5} />;
+    // G6: the skeleton alone read as a blank page while the server answered: say it in words too
+    if (usages.isPending)
+      return (
+        <>
+          <p className="o-fab-loading">{i18n.t('states.loading')}</p>
+          <Loading rows={5} />
+        </>
+      );
     if (usages.error) return <ErrorState error={usages.error} onRetry={() => void usages.refetch()} />;
     const rows = usages.data ?? [];
     if (rows.length === 0) return <Empty help={label(k('empty'))} />;
