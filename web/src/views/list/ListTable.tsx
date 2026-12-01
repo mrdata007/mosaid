@@ -145,7 +145,14 @@ export function ListTable<Row>(p: ListTableProps<Row>) {
     const box = table?.parentElement;
     if (!fitting || !table || !box) return;
     const measureRoom = () => {
-      const fixed = [...table.querySelectorAll<HTMLElement>(':scope > thead > tr > :is(.o-list__check, .o-list__opt)')].reduce((s, el) => s + el.offsetWidth, 0);
+      // what the checkbox and optional-columns cells need (their content and padding), not what they were given: the
+      // phone's automatic layout hands them spare room, which is no less room for the data
+      const need = (el: HTMLElement) => {
+        const cs = getComputedStyle(el);
+        const inner = el.firstElementChild as HTMLElement | null;
+        return Math.min(el.offsetWidth, (inner?.offsetWidth ?? 0) + parseFloat(cs.paddingInlineStart) + parseFloat(cs.paddingInlineEnd) + parseFloat(cs.borderInlineStartWidth || '0') + parseFloat(cs.borderInlineEndWidth || '0'));
+      };
+      const fixed = [...table.querySelectorAll<HTMLElement>(':scope > thead > tr > :is(.o-list__check, .o-list__opt)')].reduce((s, el) => s + (phone ? need(el) : el.offsetWidth), 0);
       const next = box.clientWidth > 0 ? Math.floor(box.clientWidth - fixed) : 0;
       setRoom((r) => (Math.abs(r - next) < 1 ? r : next));
     };
@@ -164,7 +171,7 @@ export function ListTable<Row>(p: ListTableProps<Row>) {
       live = false;
       ro.disconnect();
     };
-  }, [fitting]);
+  }, [fitting, phone]);
 
   // what the browser really drew: a kept-whole value wider than the estimate (its true width wins), a column drawn
   // narrower than its value (given its floor), a table still wider than its box (one more column goes)
@@ -289,7 +296,8 @@ export function ListTable<Row>(p: ListTableProps<Row>) {
           const fixed = fit ? fit.widths[c.id] : c.grow || c.id === growId ? undefined : c.width;
           // the phone's table lays itself out from the content: each column asks for its floor only (never cut, and
           // no reference desktop width that would push the next column off the screen)
-          const width = phone && !showStubs() ? c.phoneWidth ?? (fit && room > 0 ? fit.floors[c.id] : fixed) : fixed;
+          // (the column that takes the rest has none: the spare room goes to it, not to the checkbox column)
+          const width = phone && !showStubs() ? c.phoneWidth ?? (fit && room > 0 ? (fixed === undefined ? undefined : fit.floors[c.id]) : fixed) : fixed;
           return <col key={c.id} style={{ width }} />;
         })}
         <col className="o-list__col-opt" />

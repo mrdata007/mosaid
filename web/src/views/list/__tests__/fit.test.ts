@@ -199,3 +199,19 @@ describe('two lines at most', () => {
     }
   });
 });
+
+describe('refill', () => {
+  it('a wide name going does not take the narrow amount with it', () => {
+    // Portefeuille on a phone (240 px): date 110, status 127, partner 162, amount 95
+    // the phone draws the status second; in the definition: date 0, partner 3, amount 8, status 9
+    const list = [fc('dueDate', 0, 110, 110, { order: 0 }), fc('status', 2, 127, 127, { order: 9 }), fc('partner', 2, 162, 162, { order: 3 }), fc('amount', 2, 95, 95, { order: 8 })];
+    // status, amount, then partner go; the amount fits again beside the date
+    expect(fitColumns(list, 240).shown).toEqual(['dueDate', 'amount']);
+  });
+
+  it('the browser corrections still take one more column each', () => {
+    const list = [fc('a', 0, 100), fc('b', 2, 50), fc('c', 3, 50)];
+    expect(fitColumns(list, 300).shown).toEqual(['a', 'b', 'c']);
+    expect(fitColumns(list, 300, { extraHidden: 1 }).shown).toEqual(['a', 'b']);
+  });
+});

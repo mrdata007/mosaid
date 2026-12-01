@@ -159,7 +159,8 @@ export interface Fit {
 
 /**
  * Columns that fit `available` px. While the floors do not fit, the column with the highest priority number goes
- * (of equals, the later in the screen's definition: the phone draws the status second, it still goes before the name); `extraHidden` more go after that (the browser found the table still too wide).
+ * (of equals, the later in the screen's definition: the phone draws the status second, it still goes before the name);
+ * then the columns that went and would fit again come back, the most important first; `extraHidden` more go after that (the browser found the table still too wide).
  * Widths: when the screen's own widths leave every column its floor, they are kept (a defined width grows only to
  * its floor; `pinned` kept-whole columns get their floor even without one) and `restId` (else the last column)
  * takes the rest, as before G1. When they do not, each column gets a share between its floor and its wanted width.
@@ -170,22 +171,34 @@ export function fitColumns(
   available: number,
   opts: { restId?: string | undefined; extraHidden?: number; pinned?: ReadonlySet<string> } = {},
 ): Fit {
-  const shown = [...cols];
+  let shown = [...cols];
   const sum = (list: readonly FitColumn[], k: 'min' | 'pref') => list.reduce((s, c) => s + c[k], 0);
+  // the column that goes next: the highest priority number; of equals, the later in the definition
+  const next = () => {
+    let drop = -1;
+    const later = (a: number, b: number) => (shown[a]!.order ?? cols.indexOf(shown[a]!)) > (shown[b]!.order ?? cols.indexOf(shown[b]!));
+    for (let i = 0; i < shown.length; i++) {
+      const p = shown[i]!.priority;
+      if (p > 0 && (drop < 0 || p > shown[drop]!.priority || (p === shown[drop]!.priority && later(i, drop)))) drop = i;
+    }
+    return drop;
+  };
   if (available > 0) {
-    let more = opts.extraHidden ?? 0;
-    for (;;) {
-      const over = sum(shown, 'min') > available;
-      if (!over && more <= 0) break;
-      let drop = -1;
-      const later = (a: number, b: number) => (shown[a]!.order ?? a) > (shown[b]!.order ?? b);
-      for (let i = 0; i < shown.length; i++) {
-        const p = shown[i]!.priority;
-        if (p > 0 && (drop < 0 || p > shown[drop]!.priority || (p === shown[drop]!.priority && later(i, drop)))) drop = i;
-      }
-      if (drop < 0) break;
-      shown.splice(drop, 1);
-      if (!over) more--;
+    const dropped: FitColumn[] = [];
+    while (sum(shown, 'min') > available) {
+      const i = next();
+      if (i < 0) break;
+      dropped.push(...shown.splice(i, 1));
+    }
+    // a less important column that still fits comes back (the most important first): a wide name going must not
+    // take the narrow amount or status with it
+    for (const c of dropped.reverse()) {
+      if (sum(shown, 'min') + c.min <= available) shown = cols.filter((x) => x === c || shown.includes(x));
+    }
+    for (let k = opts.extraHidden ?? 0; k > 0; k--) {
+      const i = next();
+      if (i < 0) break;
+      shown.splice(i, 1);
     }
   }
   const restId = shown.some((c) => c.id === opts.restId) ? opts.restId : shown.at(-1)?.id;
