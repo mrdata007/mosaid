@@ -183,6 +183,9 @@ export const AUDITED_TABLES = [
   'bank_accounts',
   'instrument_books',
   'instrument_leaves',
+  'instrument_layouts',
+  'printer_profiles',
+  'print_jobs',
   'issued_instruments',
   'issued_instrument_allocations',
   // plans

@@ -34,7 +34,7 @@
 --   app._ledger_event_post(text, uuid, text)    0960_payroll_post.sql:374  + the occasional_payment branch
 --   app._ledger_ai_hidden_entries(uuid)         0971_ledger_ai_payroll_wall.sql:42  + occasional_payment
 --   app._ledger_checks_treasury(date)           0305_ledger_post_treasury.sql:538  bank_vs_typed hidden from AI (above)
---   ledger_account_rules_key_check              0960_payroll_post.sql:66  + occasional_pay
+--   ledger_account_rules_key_check              0974_payroll_cimr_exempt_insurance.sql:68  + occasional_pay (keeps payroll_insurance)
 -- A later migration that restates any of them must keep these branches (app._ledger_occasional_wired() makes confirm
 -- and reverse refuse with invalid_event / ledger_upgrade_pending if the replay loses its branch).
 
@@ -48,7 +48,7 @@ BEGIN
   INSERT INTO public.ledger_rule_defaults (key, code, allowed_prefixes) VALUES ('occasional_pay', '61351', '{6135}')
   ON CONFLICT (key) DO NOTHING;
 
-  -- Restated from 0960_payroll_post.sql:66 (applied last; + the key occasional_pay).
+  -- Restated from 0974_payroll_cimr_exempt_insurance.sql:68 (applied last; keeps payroll_insurance; + the key occasional_pay).
   ALTER TABLE public.ledger_account_rules
     DROP CONSTRAINT ledger_account_rules_key_check,
     ADD CONSTRAINT ledger_account_rules_key_check CHECK (key IN (
@@ -67,6 +67,7 @@ BEGIN
       'opening_balance', 'result_profit', 'result_loss',
       'payroll_wages', 'payroll_bonuses', 'payroll_allowances', 'payroll_social_employer', 'payroll_family_allowances', 'payroll_tfp',
       'payroll_retirement_employer', 'payroll_net', 'payroll_cnss', 'payroll_retirement', 'payroll_ir', 'payroll_advances',
+      'payroll_insurance',
       'occasional_pay'));
 
   -- Existing companies (new ones are seeded from ledger_rule_defaults by the 0302 company trigger).

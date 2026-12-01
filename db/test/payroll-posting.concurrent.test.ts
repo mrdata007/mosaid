@@ -83,7 +83,10 @@ describe.skipIf(!url)('payroll posting on two connections (real Postgres)', () =
     await t?.db.close();
   });
 
-  it('two postings of the same year queue on the counters: numbers 1..4, no gap, no duplicate', async () => {
+  // 0973 (cumulative IR, Fable review): a posting takes a company-and-year lock before its freshness check. April was
+  // computed before March was posted, so its year to date no longer holds once March is in: the second posting waits on
+  // the year lock, then refuses (stale) instead of posting April's IR without March. Computed again, it posts.
+  it('two postings of the same year queue on the year lock: the second is stale, then posts; numbers 1..4, no gap', async () => {
     const [mar, apr] = [await checkedRun(3), await checkedRun(4)];
     await begin(c1, 'owner');
     await begin(c2, 'owner');
@@ -91,7 +94,13 @@ describe.skipIf(!url)('payroll posting on two connections (real Postgres)', () =
     const second = settle(c2, c2.query(POST, [randomUUID(), apr]));
     await waitUntilBlocked(pid2);
     await c1.exec('COMMIT');
-    expect(await second).toBe('ok');
+    expect(await second).toBe('stale');
+    await q('rh', 'SELECT app.payroll_run_compute($1)', [apr]);
+    await q('owner', 'SELECT app.payroll_run_check_once($1, $2)', [randomUUID(), apr]);
+    await q('owner', POST, [randomUUID(), apr]);
+    const aprSlip = await t.db.query<{ m: number }>(
+      `SELECT (totals ->> 'ytd_months')::int AS m FROM payslips WHERE run_id = $1 LIMIT 1`, [apr]);
+    expect(aprSlip).toEqual([{ m: 2 }]);
     const slips = await t.db.query<{ n: number }>('SELECT number AS n FROM payslips WHERE company_id = $1 ORDER BY number', [co.companyId]);
     expect(slips.map((r) => r.n)).toEqual([1, 2, 3, 4]);
     const runs = await t.db.query<{ n: string }>('SELECT number AS n FROM pay_runs WHERE id IN ($1, $2) ORDER BY number', [mar, apr]);

@@ -1,20 +1,24 @@
 // Marchés pages of W10b (Verdict MP1): M-MP-03 Échéances (tenders.calendar for one month, grouped by the server's
 // Casablanca day; the hour is the server's wall-clock text) and "Pièces à renouveler" (vault.expiring: the company's
 // papers expired or expiring, green / orange / red from the server's daysLeft, each opening Documents M-DO-31). The
-// month shown is ?m=YYYY-MM, else the browser's month: it only picks the range asked, no time is converted.
-import { tendersCalendar, vaultExpiring, type OpOutput } from '@erp/contract';
+// month shown is ?m=YYYY-MM, else today's Casablanca month: it only picks the range asked, no time is converted.
+// G9: the same month also as a calendar (List / Calendrier, kept in this browser; the list stays the default).
+import { tendersCalendar, vaultExpiring } from '@erp/contract';
 import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { useOp } from '../../api/query';
+import { readPref, writePref } from '../../lib/prefs';
 import { Breadcrumbs, useAction } from '../../shell/ActionPage';
 import { useLabel } from '../../shell/context';
 import { ControlPanel } from '../../views/ControlPanel';
+import { dayKey } from '../../views/chatter/time';
 import { dateText } from '../../views/form/parse';
 import { Empty, ErrorState, Loading } from '../../views/states/states';
+import { ViewSwitcher } from '../../views/ViewSwitcher';
+import { eventLink, isEcheancesView, monthOf, type EcheancesView } from './echeances-calendar';
+import { EcheancesCalendar } from './echeances-view';
 import { byDay, localText, monthRange, parseMonth, shiftMonth, vaultTone } from './logic';
 import { mk, mt } from './ui';
-
-type Event = OpOutput<typeof tendersCalendar>[number];
 
 function useTitle() {
   const a = useAction();
@@ -22,27 +26,31 @@ function useTitle() {
   return label(a.action.titleKey);
 }
 
-function eventLink(e: Event): string {
-  return e.kind === 'guarantee_release' && e.guaranteeId ? `/a/marches/cautions/${e.guaranteeId}` : `/a/marches/appels-offres/${e.tenderId}`;
-}
-
 /** M-MP-03 Échéances: one month of deadlines, openings, site visits, questions and caution releases. */
 export function EcheancesPage() {
   const label = useLabel();
   const title = useTitle();
   const [params, setParams] = useSearchParams();
-  const [today] = useState(() => ({ year: new Date().getFullYear(), month: new Date().getMonth() + 1 }));
-  const ym = parseMonth(params.get('m')) ?? today;
+  // today's Casablanca day, once per screen (urgency words and the Aujourd'hui button)
+  const [today] = useState(() => dayKey(new Date().toISOString()));
+  const ym = parseMonth(params.get('m')) ?? monthOf(today);
   const setYm = (next: { year: number; month: number }) => {
     const p = new URLSearchParams(params);
     p.set('m', `${next.year}-${String(next.month).padStart(2, '0')}`);
     setParams(p, { replace: true });
   };
+  const [view, setViewState] = useState<EcheancesView>(() => readPref(`marches.echeances.start`, 'list', isEcheancesView));
+  const setView = (v: EcheancesView) => {
+    setViewState(v);
+    writePref(`marches.echeances.start`, v);
+  };
   const range = monthRange(ym.year, ym.month);
-  const q = useOp(tendersCalendar, range);
+  // the same op and input as the list; the calendar keeps the last month on screen while the next one loads
+  const q = useOp(tendersCalendar, range, { keepPrevious: view === 'calendar' });
   let body;
   if (q.isPending) body = <Loading rows={5} />;
   else if (q.isError) body = <ErrorState error={q.error} onRetry={() => void q.refetch()} />;
+  else if (view === 'calendar') body = <EcheancesCalendar year={ym.year} month={ym.month} events={q.data} today={today} busy={q.isPlaceholderData} onMonth={setYm} />;
   else if (q.data.length === 0) body = <Empty title={label(mk('echeances.empty'))} help={label(mk('echeances.emptyHelp'))} />;
   else
     body = (
@@ -72,21 +80,28 @@ export function EcheancesPage() {
       </div>
     );
   return (
-    <div className="o-list-view o-mp-page">
+    <div className="o-list-view o-mp-page o-mp-echeances">
       <ControlPanel
         start={<Breadcrumbs crumbs={[{ label: title }]} />}
         end={
-          <div className="o-mp-month" role="group" aria-label={label(mk('echeances.month'))}>
-            <button type="button" className="o-btn o-btn--secondary" aria-label={label(mk('echeances.prev'))} onClick={() => setYm(shiftMonth(ym.year, ym.month, -1))}>
-              {label(mk('echeances.prevSign'))}
-            </button>
-            <span className="o-mp-month__name" role="status">
-              {mt('echeances.monthName', { month: mt(`echeances.months.${ym.month}`), year: ym.year })}
-            </span>
-            <button type="button" className="o-btn o-btn--secondary" aria-label={label(mk('echeances.next'))} onClick={() => setYm(shiftMonth(ym.year, ym.month, 1))}>
-              {label(mk('echeances.nextSign'))}
-            </button>
-          </div>
+          <>
+            <div className="o-mp-month" role="group" aria-label={label(mk('echeances.month'))}>
+              <button type="button" className="o-btn o-btn--secondary" aria-label={label(mk('echeances.prev'))} onClick={() => setYm(shiftMonth(ym.year, ym.month, -1))}>
+                {label(mk('echeances.prevSign'))}
+              </button>
+              <span className="o-mp-month__name" role="status">
+                {mt('echeances.monthName', { month: mt(`echeances.months.${ym.month}`), year: ym.year })}
+              </span>
+              <button type="button" className="o-btn o-btn--secondary" aria-label={label(mk('echeances.next'))} onClick={() => setYm(shiftMonth(ym.year, ym.month, 1))}>
+                {label(mk('echeances.nextSign'))}
+              </button>
+              <button type="button" className="o-btn o-btn--secondary" onClick={() => setYm(monthOf(today))}>
+                {label(mk('echeances.today'))}
+              </button>
+            </div>
+            {/* List / Calendrier after the month (their own row on a phone) */}
+            <ViewSwitcher views={['list', 'calendar']} order={['list', 'calendar']} active={view} onChange={(v) => setView(v === 'calendar' ? 'calendar' : 'list')} />
+          </>
         }
       />
       <div className="o-content">{body}</div>

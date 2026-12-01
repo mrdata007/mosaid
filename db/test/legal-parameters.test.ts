@@ -32,7 +32,7 @@ const insert = (parameterCode: string, from: string, to: string | null, signed: 
     ),
   );
 
-it('ships exactly the unsigned 2026 payroll parameters from the approved sources', async () => {
+it('ships the unsigned cheque wording gate and exactly the 2026 payroll parameters from the approved sources', async () => {
   // Independent figures from payroll §2. Amounts are centimes, contribution rates are basis points.
   const cleiss = 'https://www.cleiss.fr/docs/cotisations/maroc.html';
   const cgi = 'https://www.finances.gov.ma/Publication/dgi/2025/CGI-2026-FR.pdf';
@@ -98,12 +98,18 @@ it('ships exactly the unsigned 2026 payroll parameters from the approved sources
     }],
   };
   const rows = await t.asAdmin((q) => q<{
-    code: string; value: Record<string, unknown>; source_url: string; source_date: string; valid_from: string; valid_to: string; unsigned: boolean;
+    code: string; value: Record<string, unknown>; source_url: string; source_date: string; valid_from: string; valid_to: string | null; unsigned: boolean;
   }>(`SELECT code, value, source_url, source_date::text, valid_from::text, valid_to::text,
            num_nonnulls(verified_by, verified_at, verified_doc) = 0 AS unsigned
       FROM public.legal_parameters ORDER BY code`));
-  expect(rows.map((r) => r.code)).toEqual(Object.keys(expected).map((name) => 'payroll.' + name).sort());
-  for (const row of rows) {
+  const [chequeWords, ...payrollRows] = rows;
+  expect(chequeWords).toEqual({
+    code: 'cheque_words_ar_confirmed', value: { speller: '0990' }, valid_from: '2026-12-01', valid_to: null,
+    source_url: 'https://github.com/mrdata007/mosaid/blob/main/docs/reviews/cheque-mots-arabe-echantillon.md',
+    source_date: '2026-12-01', unsigned: true,
+  });
+  expect(payrollRows.map((r) => r.code)).toEqual(Object.keys(expected).map((name) => 'payroll.' + name).sort());
+  for (const row of payrollRows) {
     const [url, sourceStatus, value] = expected[row.code.slice('payroll.'.length)]!;
     expect(row).toMatchObject({
       source_url: url, source_date: sourceDates[url], valid_from: '2026-01-01', valid_to: '2026-12-31', unsigned: true,

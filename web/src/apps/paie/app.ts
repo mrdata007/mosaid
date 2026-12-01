@@ -12,12 +12,15 @@ export const PAIE: AppDef = {
   needs: ['payroll.view'],
   menu: [
     { id: 'mois', labelKey: 'paie:menu.mois', action: 'mois' },
+    { id: 'reglages', labelKey: 'paie:menu.reglages', action: 'reglages' },
     // W4-4: people who are not staff, paid once (flat IR withholding)
     { id: 'occasionnels', labelKey: 'paie:menu.occasionnels', action: 'occasionnels' },
   ],
   loadScreens: () => import('./screens').then((x) => x.SCREENS),
   actions: {
     mois: { titleKey: 'paie:menu.mois', needs: ['payroll.view'], views: [] },
+    // 0974: the CIMR contract (product and rates) and the rubrics read-only; the save needs payroll.prepare.
+    reglages: { titleKey: 'paie:menu.reglages', needs: ['payroll.view'], views: [] },
     occasionnels: { titleKey: 'paie:menu.occasionnels', needs: ['payroll.view'], views: [] },
   },
 };
