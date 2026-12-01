@@ -1,0 +1,264 @@
+// Payroll C11 (1110-1111): the annual salary declaration (DGI état 9421, Simpl-IR EDI v5.1). Invented company and
+// people only. The year read counts POSTED payroll only (a draft month and a reversed month are left out), its sums
+// equal the posted payslips, every person's columns add up (brut - exonéré = brut imposable, brut imposable - total
+// déductions = net imposable), the missing data is named (company, then each person) and blocks, the warnings do not;
+// the new tables are walled like the pay tables; the IR payments are append-only (cancel, never delete).
+import { randomUUID } from 'node:crypto';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { seedCompany, type Role, type SeededCompany } from '../src/seed.js';
+import { createTestDb, type TestDb, type UserCtx } from '../src/testing.js';
+
+type Json = Record<string, any>;
+let t: TestDb;
+let a: SeededCompany;
+let salma: string;
+let karim: string;
+let draftRun: string;
+
+const as = (role: Role): UserCtx => ({ companyId: a.companyId, userId: a.userIds[role], deviceId: a.deviceId });
+const q = <T = Json>(ctx: UserCtx, sql: string, args: unknown[] = []) => t.asUser(ctx, (x) => x<T & Json>(sql, args));
+const one = async <T = Json>(ctx: UserCtx, sql: string, args: unknown[] = []) => (await q<T>(ctx, sql, args))[0]!;
+const admin = <T = Json>(sql: string, args: unknown[] = []) => t.asAdmin((x) => x<T & Json>(sql, args));
+const ai = (ctx: UserCtx, sql: string, args: unknown[] = []) => t.asUser(ctx, async (x) => {
+  await x("SELECT set_config('app.ai_channel', '1', true)");
+  return x(sql, args);
+});
+
+const YEAR = 'SELECT app.payroll_dts_year($1) AS y';
+const year = (role: Role = 'rh') => one<{ y: Json }>(as(role), YEAR, [2026]).then((r) => r.y);
+const IDENTITY = 'SELECT app.payroll_dts_identity_set_once($1, $2, $3, $4, $5, $6, $7, $8)::text AS id';
+const DECLARANT = 'SELECT app.payroll_dts_declarant_set_once($1, $2, $3, $4, $5, $6, $7)::text AS id';
+const REMIT = 'SELECT app.payroll_ir_remittance_add_once($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)::text AS id';
+const CANCEL = 'SELECT app.payroll_ir_remittance_cancel_once($1, $2)::text AS id';
+
+async function employee(name: string, cnss: string | null): Promise<string> {
+  const [row] = await admin<{ id: string }>(
+    `INSERT INTO employees (company_id, display_name, face_photo_path, hourly_cost_centimes, worker_kind, cnss_number, cnss_state, hired_on, trade)
+     VALUES ($1, $2, 'p/face.jpg', 0, 'permanent', $3, CASE WHEN $3::text IS NULL THEN 'a_immatriculer' ELSE 'immatricule' END, '2024-01-01', 'Ouvrier')
+     RETURNING id::text AS id`, [a.companyId, name, cnss]);
+  return row!.id;
+}
+
+async function postMonth(month: number, typed: Record<string, Json> = {}): Promise<string> {
+  const run = (await one<{ id: string }>(as('rh'), 'SELECT app.payroll_run_open_once($1, $2, $3)::text AS id', [randomUUID(), 2026, month])).id;
+  for (const [emp, value] of Object.entries(typed)) {
+    await q(as('rh'), 'SELECT app.payroll_run_fill_once($1, $2, $3, $4::jsonb)', [randomUUID(), run, emp, JSON.stringify(value)]);
+  }
+  await q(as('rh'), 'SELECT app.payroll_run_compute($1)', [run]);
+  await q(as('owner'), 'SELECT app.payroll_run_check_once($1, $2)', [randomUUID(), run]);
+  await q(as('owner'), 'SELECT app.payroll_run_post_once($1, $2)', [randomUUID(), run]);
+  return run;
+}
+
+beforeAll(async () => {
+  t = await createTestDb();
+  a = await seedCompany(t, 'Déclaration fictive A');
+  await q(as('owner'), 'SELECT app.set_payroll_enabled(true)');
+  await admin(`SELECT app.admin_verify_legal_parameter(code, valid_from, 'Comptable fictif', '2026-11-30T09:00:00Z', 'Lettre fictive')
+                 FROM legal_parameters WHERE code LIKE 'payroll.%' AND valid_from = '2026-01-01'`);
+  salma = await employee('Salma Fictive', 'TDTS00001');
+  karim = await employee('Karim Fictif', null);
+  await q(as('rh'), 'SELECT app.employee_pay_terms_set_once($1, $2, $3, $4, $5, $6, $7, $8, $9)', [randomUUID(), salma, '2026-01-01', 'mois', 800000, 'manual', null, false, 'cdi']);
+  await q(as('rh'), 'SELECT app.employee_pay_terms_set_once($1, $2, $3, $4, $5, $6, $7, $8, $9)', [randomUUID(), karim, '2026-01-01', 'mois', 450000, 'manual', null, false, 'cdi']);
+  await q(as('rh'), 'SELECT app.employee_pay_facts_set_once($1, $2, $3, $4, $5, $6, $7)', [randomUUID(), salma, '2026-01-01', 2, 'marie', '3 rue Imaginaire, Casablanca', 'virement']);
+  // Karim: no address, no marital status yet (named in the missing list).
+  await q(as('rh'), 'SELECT app.employee_pay_facts_set_once($1, $2, $3, $4, $5, $6, $7)', [randomUUID(), karim, '2026-01-01', 0, null, null, 'virement']);
+  const ack = { [karim]: { cnss_missing_ack: true } };
+  await postMonth(1, ack);
+  await postMonth(2, ack);
+  // April posted then reversed: never counted.
+  const april = await postMonth(4, ack);
+  await q(as('owner'), 'SELECT app.payroll_run_reverse_once($1, $2, $3)', [randomUUID(), april, 'Erreur fictive']);
+  // March left as a draft: never counted, named in a warning.
+  draftRun = (await one<{ id: string }>(as('rh'), 'SELECT app.payroll_run_open_once($1, $2, $3)::text AS id', [randomUUID(), 2026, 3])).id;
+  // An occasional payee paid once in February (30 % withheld).
+  const payee = (await one<{ id: string }>(as('rh'), 'SELECT app.payroll_occasional_payee_save_once($1, $2, $3, $4, $5)::text AS id',
+    [randomUUID(), null, 'Prestataire Fictif', 'ZX123456', 'Adresse fictive, Rabat'])).id;
+  const pay = (await one<{ id: string }>(as('rh'), 'SELECT app.payroll_occasional_create_once($1, $2, $3, $4, $5, $6)::text AS id',
+    [randomUUID(), payee, '2026-02-15', 100000, 'Peinture fictive', 'virement'])).id;
+  await q(as('rh'), 'SELECT app.payroll_occasional_confirm_once($1, $2)', [randomUUID(), pay]);
+}, 300_000);
+
+afterAll(async () => { await t?.db.close(); });
+
+describe('the tables', () => {
+  it('the three company tables are walled like the pay tables; the commune list is global and unreadable directly', async () => {
+    for (const table of ['payroll_dts_declarants', 'employee_pay_identities', 'payroll_ir_remittances', 'dts_communes']) {
+      await expect(q(as('owner'), `SELECT count(*) FROM public.${table}`)).rejects.toMatchObject({ code: '42501' });
+    }
+    for (const table of ['payroll_dts_declarants', 'employee_pay_identities', 'payroll_ir_remittances']) {
+      expect(await admin(`SELECT c.relforcerowsecurity AS forced, c.relrowsecurity AS enabled, pg_get_userbyid(c.relowner) AS owner
+                            FROM pg_class c WHERE c.oid = $1::regclass`, [`public.${table}`]))
+        .toEqual([{ forced: true, enabled: true, owner: 'app_owner' }]);
+      const [pol] = await admin<{ expr: string; roles: string }>(
+        `SELECT string_agg(coalesce(qual, '') || ' ' || coalesce(with_check, ''), ' ') AS expr, string_agg(roles::text, ',') AS roles
+           FROM pg_policies WHERE schemaname = 'public' AND tablename = $1`, [table]);
+      expect(pol!.roles).toBe('{app_owner}');
+      expect(pol!.expr).toMatch(/payroll\.view/);
+      expect(pol!.expr).toMatch(/_payroll_ai_channel/);
+    }
+  });
+
+  it('the commune list of Annexe 2: 1 539 codes, the fallback included', async () => {
+    const list = (await one<{ l: Json[] }>(as('rh'), 'SELECT app.payroll_dts_communes() AS l')).l;
+    expect(list).toHaveLength(1539);
+    expect(new Set(list.map((c) => c.code)).size).toBe(1539);
+    expect(list).toEqual(expect.arrayContaining([{ code: '000.00.00', label: 'AUTRES VILLES' },
+      { code: '141.01.01', label: 'CASABLANCA-ANFA (AR)' }, { code: '001.01.01', label: 'AGADIR (M)' }]));
+    expect(list.every((c) => /^[0-9]{3}\.[0-9]{2}\.[0-9]{2}$/.test(c.code))).toBe(true);
+  });
+});
+
+describe('app.payroll_dts_year', () => {
+  it('names what is missing: the company first, then each person, and blocks', async () => {
+    const y = await year();
+    expect(y.missing).toEqual([
+      { code: 'company_tax_id', subject: 'company' },
+      { code: 'company_legal_name', subject: 'company' },
+      { code: 'company_commune', subject: 'company' },
+      { code: 'company_address', subject: 'company' },
+      { code: 'employee_name', subject: 'employee', id: karim, name: 'Karim Fictif' },
+      { code: 'employee_id_number', subject: 'employee', id: karim, name: 'Karim Fictif' },
+      { code: 'employee_address', subject: 'employee', id: karim, name: 'Karim Fictif' },
+      { code: 'employee_marital_status', subject: 'employee', id: karim, name: 'Karim Fictif' },
+      { code: 'employee_name', subject: 'employee', id: salma, name: 'Salma Fictive' },
+      { code: 'employee_id_number', subject: 'employee', id: salma, name: 'Salma Fictive' },
+    ]);
+  });
+
+  it('a natural-person employer is asked for the owner name and identity instead of a raison sociale', async () => {
+    await admin(`INSERT INTO company_legal_details (company_id, legal_form) VALUES ($1, 'Entreprise individuelle')`, [a.companyId]);
+    const codes = (await year()).missing.filter((m: Json) => m.subject === 'company').map((m: Json) => m.code);
+    expect(codes).toEqual(['company_tax_id', 'company_owner_name', 'company_owner_id', 'company_commune', 'company_address']);
+    await admin(`UPDATE company_legal_details SET legal_form = 'SARL' WHERE company_id = $1`, [a.companyId]);
+  });
+
+  it('once filled, nothing is missing and the figures are the posted payslips (draft and reversed months left out)', async () => {
+    await admin(`UPDATE company_legal_details SET legal_name = 'Atelier Fictif SARL', tax_id = '40404040', address = '12 rue des Essais',
+                   city = 'Casablanca', cnss_number = '7654321', trade_register = '99999', phone = '0522000000', email = 'paie@fictif.test'
+                 WHERE company_id = $1`, [a.companyId]);
+    await q(as('rh'), DECLARANT, [randomUUID(), '141.01.01', '0522 00 00 01', null, null, null, null]);
+    await admin(`UPDATE employees SET id_number = CASE id WHEN $1::uuid THEN 'ZT504048' ELSE 'BE123456' END,
+                   hired_on = CASE id WHEN $2::uuid THEN DATE '2026-01-16' ELSE hired_on END
+                 WHERE id IN ($1::uuid, $2::uuid)`, [salma, karim]);
+    await q(as('rh'), IDENTITY, [randomUUID(), salma, 'FICTIVE', 'SALMA', 'cin', null, null, 'M-001']);
+    await q(as('rh'), IDENTITY, [randomUUID(), karim, 'FICTIF', 'KARIM', 'carte_sejour', '1000003', null, 'M-002']);
+    await q(as('rh'), 'SELECT app.employee_pay_facts_set_once($1, $2, $3, $4, $5, $6, $7)', [randomUUID(), karim, '2026-02-01', 0, 'celibataire', '5 avenue Inventée, Fès', 'virement']);
+
+    const y = await year();
+    expect(y.missing).toEqual([]);
+    expect(y.declarant).toMatchObject({ tax_id: '40404040', legal_name: 'Atelier Fictif SARL', natural_person: false, commune_code: '141.01.01',
+      address: '12 rue des Essais, Casablanca', cnss_number: '7654321', trade_register: '99999', fax: '0522 00 00 01' });
+    expect(y.headcount).toEqual({ permanent: 2, occasional: 1, trainees: 0, total: 3 });
+
+    // The posted payslips of January and February only.
+    const [direct] = await admin<Json>(
+      `SELECT count(*)::int AS n, sum(gross_centimes)::bigint AS gross, sum(net_taxable_centimes)::bigint AS net, sum(ir_centimes)::bigint AS ir,
+              sum((totals ->> 'gross_taxable_centimes')::bigint)::bigint AS taxable, array_agg(DISTINCT month ORDER BY month) AS months
+         FROM payslips WHERE company_id = $1 AND status = 'valide'`, [a.companyId]);
+    expect(direct!.months).toEqual([1, 2]);
+    expect(y.check).toEqual({ payslips: 4, gross_centimes: Number(direct!.gross), net_taxable_centimes: Number(direct!.net),
+      ir_centimes: Number(direct!.ir), gross_taxable_centimes: Number(direct!.taxable) });
+    expect(y.totals.permanent).toMatchObject({ gross_centimes: y.check.gross_centimes, gross_taxable_centimes: y.check.gross_taxable_centimes,
+      net_taxable_centimes: y.check.net_taxable_centimes, ir_centimes: y.check.ir_centimes });
+    expect(y.totals.occasional).toEqual({ gross_centimes: 100000, ir_centimes: 30000 });
+    expect(y.totals.paid_centimes).toBe(y.check.gross_centimes + 100000);
+
+    for (const p of y.people as Json[]) {
+      const [slips] = await admin<Json>(
+        `SELECT sum(gross_centimes)::bigint AS gross, sum(ir_centimes)::bigint AS ir, sum(net_taxable_centimes)::bigint AS net,
+                sum((totals ->> 'frais_pro_centimes')::bigint)::bigint AS fp
+           FROM payslips WHERE company_id = $1 AND employee_id = $2 AND status = 'valide'`, [a.companyId, p.employee_id]);
+      expect(p).toMatchObject({ gross_centimes: Number(slips!.gross), ir_centimes: Number(slips!.ir), net_taxable_centimes: Number(slips!.net),
+        frais_pro_centimes: Number(slips!.fp), payslips: 2, instalments_centimes: 0, allowances_centimes: 0, benefits_centimes: 0 });
+      expect(p.gross_centimes - p.exempt_centimes).toBe(p.gross_taxable_centimes);
+      expect(p.total_deductions_centimes).toBe(p.frais_pro_centimes + p.retirement_centimes + p.other_deductions_centimes + p.instalments_centimes);
+      expect(p.gross_taxable_centimes - p.total_deductions_centimes).toBe(p.net_taxable_centimes);
+      expect((p.exempt as Json[]).reduce((s, r) => s + r.centimes, 0)).toBe(p.exempt_centimes);
+    }
+    const s = y.people.find((p: Json) => p.employee_id === salma);
+    const k = y.people.find((p: Json) => p.employee_id === karim);
+    expect(s).toMatchObject({ last_name: 'FICTIVE', first_name: 'SALMA', id_doc_type: 'cin', id_number: 'ZT504048', cnss_number: 'TDTS00001',
+      employee_number: 'M-001', marital_status: 'marie', dependents: 2, reductions: 2, rate_code: 'TPP.25.2009', frais_pro_rate_bp: 2500, days: 31 + 28, address: '3 rue Imaginaire, Casablanca' });
+    // Karim: hired on 16 January (16 days of January), the facts in effect at 31 December, a carte de séjour and an IF.
+    expect(k).toMatchObject({ id_doc_type: 'carte_sejour', id_number: 'BE123456', tax_id: '1000003', cnss_number: null, days: 16 + 28,
+      marital_status: 'celibataire', reductions: 0, rate_code: 'TPP.35.2009', frais_pro_rate_bp: 3500, address: '5 avenue Inventée, Fès' });
+    // CNSS employee share and AMO are deducted: the retirement column holds the CNSS part, the rest goes to "autres".
+    expect(s.retirement_centimes).toBeGreaterThan(0);
+    expect(s.other_deductions_centimes).toBeGreaterThan(0);
+    expect(y.occasional).toEqual([{ payee_id: expect.any(String), full_name: 'Prestataire Fictif', cin: 'ZX123456',
+      address: 'Adresse fictive, Rabat', payments: 1, gross_centimes: 100000, ir_centimes: 30000 }]);
+  });
+
+  it('warnings name the month still open, the IR payments not typed and the person without a CNSS number', async () => {
+    const y = await year();
+    expect(y.warnings).toEqual([
+      { code: 'company_professional_tax', subject: 'company' },
+      { code: 'employee_cnss_number', subject: 'employee', id: karim, name: 'Karim Fictif' },
+      { code: 'runs_not_posted', subject: 'payroll', months: [3] },
+      { code: 'ir_payment_missing', subject: 'payroll', months: [1, 2] },
+    ]);
+  });
+
+  it('IR payments: typed from the receipt, recapped per month, compared with the IR withheld; cancelled, never deleted', async () => {
+    const due = (await one<{ l: Json }>(as('rh'), 'SELECT app.payroll_ir_remittances_list(2026) AS l')).l.months as Json[];
+    const jan = due.find((m) => m.month === 1)!.withheld_centimes as number;
+    const feb = due.find((m) => m.month === 2)!.withheld_centimes as number;
+    expect(feb).toBeGreaterThan(30000); // February holds the occasional withholding too
+    await q(as('rh'), REMIT, [randomUUID(), 2026, 1, '2026-02-10', jan, 0, 0, 'SIR', 'REF-FICTIVE-1', 'Q-0001']);
+    const wrong = (await one<{ id: string }>(as('rh'), REMIT, [randomUUID(), 2026, 2, '2026-03-20', feb - 100, 1000, 500, 'CH', null, null])).id;
+    let y = await year();
+    expect(y.warnings.filter((w: Json) => w.subject === 'payroll')).toEqual([
+      { code: 'runs_not_posted', subject: 'payroll', months: [3] },
+      { code: 'ir_payment_differs', subject: 'payroll', months: [2] },
+    ]);
+    expect(y.payments).toEqual([
+      { month: 1, total_centimes: jan, last_paid_on: '2026-02-10', rows: [{ reference: 'REF-FICTIVE-1', receipt_number: 'Q-0001',
+        total_centimes: jan, principal_centimes: jan, penalty_centimes: 0, majoration_centimes: 0, paid_on: '2026-02-10', means: 'SIR' }] },
+      { month: 2, total_centimes: feb - 100 + 1500, last_paid_on: '2026-03-20', rows: [{ reference: null, receipt_number: null,
+        total_centimes: feb - 100 + 1500, principal_centimes: feb - 100, penalty_centimes: 1000, majoration_centimes: 500, paid_on: '2026-03-20', means: 'CH' }] },
+    ]);
+    await q(as('rh'), CANCEL, [randomUUID(), wrong]);
+    await expect(q(as('rh'), CANCEL, [randomUUID(), wrong])).rejects.toThrow('already_reversed');
+    await q(as('rh'), REMIT, [randomUUID(), 2026, 2, '2026-03-05', feb, 0, 0, 'SIR', 'REF-FICTIVE-2', 'Q-0002']);
+    y = await year();
+    expect(y.warnings.filter((w: Json) => w.subject === 'payroll')).toEqual([{ code: 'runs_not_posted', subject: 'payroll', months: [3] }]);
+    expect(y.payments.map((p: Json) => p.total_centimes)).toEqual([jan, feb]);
+    await expect(admin('DELETE FROM payroll_ir_remittances WHERE id = $1', [wrong])).rejects.toThrow('immutable_row');
+    await expect(admin(`UPDATE payroll_ir_remittances SET principal_centimes = 1 WHERE id = $1`, [wrong])).rejects.toThrow('immutable_row');
+    // A payment dated before its month, or in the future, is refused.
+    await expect(q(as('rh'), REMIT, [randomUUID(), 2026, 5, '2026-04-30', 100, 0, 0, 'SIR', null, null])).rejects.toThrow('invalid_input');
+    await expect(q(as('rh'), REMIT, [randomUUID(), 2026, 5, '2999-05-30', 100, 0, 0, 'SIR', null, null])).rejects.toThrow('invalid_input');
+    await expect(q(as('rh'), REMIT, [randomUUID(), 2026, 5, '2026-05-30', 100, 0, 0, 'XX', null, null])).rejects.toThrow('invalid_input');
+  });
+
+  it('writes are checked: a known commune only, one matricule per person, a retried event gives the same id', async () => {
+    await expect(q(as('rh'), DECLARANT, [randomUUID(), '999.99.99', null, null, null, null, null])).rejects.toThrow('invalid_input');
+    await expect(q(as('rh'), DECLARANT, [randomUUID(), '141.01.01', null, 'NOM', null, null, null])).rejects.toThrow('invalid_input');
+    await expect(q(as('rh'), IDENTITY, [randomUUID(), karim, 'FICTIF', 'KARIM', 'carte_sejour', null, null, 'M-001'])).rejects.toThrow('code_taken');
+    await expect(q(as('rh'), IDENTITY, [randomUUID(), karim, '', 'KARIM', 'cin', null, null, null])).rejects.toThrow('invalid_input');
+    await expect(q(as('rh'), IDENTITY, [randomUUID(), karim, 'FICTIF', 'KARIM', 'passeport', null, null, null])).rejects.toThrow('invalid_input');
+    const event = randomUUID();
+    const args = [event, salma, 'FICTIVE', 'SALMA', 'cin', null, null, 'M-001'];
+    expect((await one(as('rh'), IDENTITY, args)).id).toBe(salma);
+    expect((await one(as('rh'), IDENTITY, args)).id).toBe(salma);
+    const list = (await one<{ l: Json[] }>(as('rh'), 'SELECT app.payroll_dts_identities_list() AS l')).l;
+    expect(list.find((r) => r.employee_id === karim)).toMatchObject({ last_name: 'FICTIF', id_doc_type: 'carte_sejour', employee_number: 'M-002' });
+    const dec = (await one<{ d: Json }>(as('rh'), 'SELECT app.payroll_dts_declarant_get() AS d')).d;
+    expect(dec).toMatchObject({ commune_code: '141.01.01', commune_label: 'CASABLANCA-ANFA (AR)', natural_person: false });
+  });
+
+  it('payroll.declare only; refused under the AI channel and with the company switch off', async () => {
+    await expect(year('admin')).rejects.toThrow('forbidden_role');
+    await expect(ai(as('owner'), YEAR, [2026])).rejects.toThrow('forbidden_role');
+    await expect(ai(as('owner'), 'SELECT app.payroll_dts_identities_list()')).rejects.toThrow('forbidden_role');
+    await q(as('owner'), 'SELECT app.set_payroll_enabled(false)');
+    try {
+      await expect(year('owner')).rejects.toThrow('forbidden_role');
+      await expect(q(as('owner'), 'SELECT app.payroll_dts_communes()')).rejects.toThrow('forbidden_role');
+    } finally {
+      await q(as('owner'), 'SELECT app.set_payroll_enabled(true)');
+    }
+    expect(draftRun).toBeTruthy();
+  });
+});
