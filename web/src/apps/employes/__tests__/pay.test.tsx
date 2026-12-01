@@ -10,7 +10,7 @@ import {
   payrollRibSet,
   type OpOutput,
 } from '@erp/contract';
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { describe, expect, it } from 'vitest';
@@ -271,6 +271,67 @@ describe('pay tab W4-2: seniority reference date, gérant profile', { timeout: 6
     const sent = rh.calls('payroll.pay_terms_set')[0]!.input as Record<string, unknown>;
     expect(Object.keys(sent)).not.toContain('payProfile');
     expect(Object.keys(sent)).not.toContain('cnssSubject');
+  });
+
+  // Fable review of #252 (MUST): the hire date is proposed for a first row only.
+  it('an existing row without a reference date stays without one when the amount changes; a first row proposes the hire date', async () => {
+    const { user, calls } = renderAt(PAY_EDIT, [], { ...PROFILE, terms: [{ ...PROFILE.terms[0]!, seniorityStart: null }] });
+    await openTab(user);
+    await user.click(await screen.findByRole('button', { name: 'Modifier les conditions' }));
+    let d = await screen.findByRole('dialog', { name: /^Conditions de paie de / });
+    const amount = within(d).getByLabelText('Salaire de base par mois');
+    await user.clear(amount);
+    await user.type(amount, '7 000');
+    await user.click(within(d).getByRole('button', { name: 'Enregistrer' }));
+    await waitFor(() => expect(calls('payroll.pay_terms_set')).toHaveLength(1));
+    expect(calls('payroll.pay_terms_set')[0]!.input).toMatchObject({ amountCentimes: 700_000, seniorityStart: null });
+    cleanup();
+    // No pay terms yet: the hire date of the employee (2025-01-01 in the fixture) is proposed.
+    const first = renderAt(PAY_EDIT, [], { terms: [], facts: [] });
+    await openTab(first.user);
+    await first.user.click(await screen.findByRole('button', { name: 'Modifier les conditions' }));
+    d = await screen.findByRole('dialog', { name: /^Conditions de paie de / });
+    await first.user.type(within(d).getByLabelText('Salaire de base par mois'), '5 000');
+    await first.user.click(within(d).getByRole('button', { name: 'Enregistrer' }));
+    await waitFor(() => expect(first.calls('payroll.pay_terms_set')).toHaveLength(1));
+    expect(first.calls('payroll.pay_terms_set')[0]!.input).toMatchObject({ seniorityStart: '2025-01-01' });
+  });
+
+  // Fable review of #252 (SHOULD): the owner's dialog shows the profile of the CHOSEN month and sends it only when touched.
+  it("the owner's dialog shows the chosen month's profile and sends none unless touched: never 'salarié' over a gérant row", async () => {
+    const rows: Profile['terms'] = [
+      { ...PROFILE.terms[0]!, id: '00000000-0000-4000-8000-000000009011', validFrom: '2099-01-01', payProfile: 'gerant', cnssSubject: false },
+      PROFILE.terms[0]!,
+    ];
+    const { user, calls } = renderAt(PAY_EDIT, [], { ...PROFILE, terms: rows });
+    await openTab(user);
+    await user.click(await screen.findByRole('button', { name: 'Modifier les conditions' }));
+    const d = await screen.findByRole('dialog', { name: /^Conditions de paie de / });
+    expect(within(d).getByLabelText('Profil de paie')).toHaveValue('salarie');
+    fireEvent.change(within(d).getByLabelText('À partir du mois'), { target: { value: '2099-01' } });
+    expect(within(d).getByLabelText('Profil de paie')).toHaveValue('gerant');
+    expect(within(d).getByLabelText('Assujetti CNSS')).not.toBeChecked();
+    const amount = within(d).getByLabelText('Salaire de base par mois');
+    await user.clear(amount);
+    await user.type(amount, '21 000');
+    await user.click(within(d).getByRole('button', { name: 'Enregistrer' }));
+    await waitFor(() => expect(calls('payroll.pay_terms_set')).toHaveLength(1));
+    const sent = calls('payroll.pay_terms_set')[0]!.input as Record<string, unknown>;
+    expect(sent).toMatchObject({ validFrom: '2099-01-01', amountCentimes: 2_100_000 });
+    expect(Object.keys(sent)).not.toContain('payProfile');
+    expect(Object.keys(sent)).not.toContain('cnssSubject');
+  });
+
+  it('the owner ticking the switch alone sends the kept gérant profile with it', async () => {
+    const { user, calls } = renderAt(PAY_EDIT, [], GERANT);
+    await openTab(user);
+    await user.click(await screen.findByRole('button', { name: 'Modifier les conditions' }));
+    const d = await screen.findByRole('dialog', { name: /^Conditions de paie de / });
+    expect(within(d).getByLabelText('Profil de paie')).toHaveValue('gerant');
+    await user.click(within(d).getByLabelText('Assujetti CNSS'));
+    await user.click(within(d).getByRole('button', { name: 'Enregistrer' }));
+    await waitFor(() => expect(calls('payroll.pay_terms_set')).toHaveLength(1));
+    expect(calls('payroll.pay_terms_set')[0]!.input).toMatchObject({ payProfile: 'gerant', cnssSubject: true });
   });
 
   it('in Arabic: the reference date and the profile, right to left', async () => {

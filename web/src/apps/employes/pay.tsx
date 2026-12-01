@@ -205,7 +205,7 @@ export function useMonthLabel() {
       .format(new Date(`${validFrom}T00:00:00Z`));
 }
 
-function TermsDialog({ rec, current, owner, onClose }: { rec: Employee; current: Terms | null; owner: boolean; onClose: () => void }) {
+function TermsDialog({ rec, current, rows, owner, onClose }: { rec: Employee; current: Terms | null; rows: readonly Terms[]; owner: boolean; onClose: () => void }) {
   const { t } = useTranslation('employes');
   const client = useApiClient();
   const id = useId();
@@ -218,10 +218,16 @@ function TermsDialog({ rec, current, owner, onClose }: { rec: Employee; current:
     amount: current ? moneyInput(current.amountCentimes) : '',
     timeSource: current?.timeSource ?? (rec.payBasis === 'jour' ? 'attendance' : 'manual'),
     contractKind: current?.contractKind ?? 'cdi',
-    seniorityStart: current?.seniorityStart ?? rec.hiredOn ?? '',
+    // Fable review (#252): the hire date is proposed for a FIRST row only; a later edit keeps an empty date empty (no
+    // seniority bonus nobody chose).
+    seniorityStart: current ? (current.seniorityStart ?? '') : (rec.hiredOn ?? ''),
     cimrMember: current?.cimrMember ?? false,
-    ...(owner ? { payProfile: current?.payProfile ?? 'salarie', cnssSubject: current?.cnssSubject ?? true } : {}),
+    // C23: the profile and the switch are sent only once the owner touches them (the server keeps them otherwise).
   }));
+  // What the server keeps for the chosen month when nothing is sent: that month's row, else the latest earlier one.
+  const kept = rowInEffect(rows, `${d.month}-01`);
+  const profile = d.payProfile ?? kept?.payProfile ?? 'salarie';
+  const cnssSubject = d.cnssSubject ?? (kept?.payProfile === 'gerant' ? kept.cnssSubject : true);
   const set = (patch: Partial<TermsDraft>) => (setD((x) => ({ ...x, ...patch })), setBad(null));
   function submit() {
     const draft = termsInput(rec.id, d, '');
@@ -265,17 +271,18 @@ function TermsDialog({ rec, current, owner, onClose }: { rec: Employee; current:
         <Field id={`${id}-y`} label={t('pay.fields.seniorityStart')} help={t('pay.seniorityHelp')}>
           <DateInput id={`${id}-y`} value={d.seniorityStart || null} formatHint onChange={(iso) => set({ seniorityStart: iso ?? '' })} />
         </Field>
-        {d.payProfile !== undefined && (
+        {owner && (
           <Field id={`${id}-p`} label={t('pay.fields.payProfile')} help={t('pay.profileHelp')}>
-            <select id={`${id}-p`} className="o-field__input" value={d.payProfile} onChange={(e) => set({ payProfile: e.target.value as NonNullable<TermsDraft['payProfile']> })}>
+            <select id={`${id}-p`} className="o-field__input" value={profile}
+              onChange={(e) => set({ payProfile: e.target.value as NonNullable<TermsDraft['payProfile']>, cnssSubject })}>
               {PAY_PROFILES.map((x) => <option key={x} value={x}>{t(`pay.profile.${x}`)}</option>)}
             </select>
           </Field>
         )}
-        {d.payProfile === 'gerant' && (
+        {owner && profile === 'gerant' && (
           <>
             <label className="o-pay__check">
-              <input type="checkbox" checked={d.cnssSubject !== false} onChange={(e) => set({ cnssSubject: e.target.checked })} />
+              <input type="checkbox" checked={cnssSubject} onChange={(e) => set({ payProfile: profile, cnssSubject: e.target.checked })} />
               <span>{t('pay.fields.cnssSubject')}</span>
             </label>
             <p className="o-settings__desc">{t('pay.cnssSubjectHelp')}</p>
@@ -463,7 +470,7 @@ export function PayPanel({ rec }: { rec: Employee }) {
           {button('rib', 'pay.changeRib')}
         </div>
       </section>
-      {open === 'terms' && <TermsDialog rec={rec} current={terms} owner={owner} onClose={() => setOpen(null)} />}
+      {open === 'terms' && <TermsDialog rec={rec} current={terms} rows={q.data.terms} owner={owner} onClose={() => setOpen(null)} />}
       {open === 'facts' && <FactsDialog rec={rec} current={facts} onClose={() => setOpen(null)} />}
       {open === 'rib' && <RibDialog rec={rec} onClose={() => setOpen(null)} />}
     </div>
