@@ -227,8 +227,8 @@ describe('values said under the record', () => {
     expect(drawn).toBeLessThanOrEqual(200);
   });
 
-  it('an icon column that goes asks nothing of the first column', () => {
-    const list = [fc('number', 0, 64), fc('activity', 5, 40, 40, { piece: 0 }), fc('total', 1, 100, 100, { piece: 100 })];
+  it('a column with nothing to say under the record (a star, a drag handle) asks nothing of the first column', () => {
+    const list = [fc('number', 0, 64), fc('star', 5, 40, 40, { piece: 0 }), fc('total', 1, 100, 100, { piece: 100 })];
     const f = fitColumns(list, 170);
     expect(f.shown).toEqual(['number', 'total']);
     expect(f.floors.number).toBe(64);

@@ -96,8 +96,8 @@ export function ListTable<Row>(p: ListTableProps<Row>) {
     : undefined;
   // Ali 2026-11-30: on a narrow screen the client is said once, under the number (its own column is left out),
   // and the columns marked narrowHide are left out, so the list does not scroll sideways
-  // a value that means something on its own line (not an icon, a drag handle or a star)
-  const said = (c: ColumnDef<Row>) => c.widget !== 'activity' && c.widget !== 'star' && c.widget !== 'handle';
+  // a value that means something under the record (the activity clock does; a drag handle or a star does not)
+  const said = (c: ColumnDef<Row>) => c.widget !== 'star' && c.widget !== 'handle';
   const candidates = narrow ? ordered.filter((c) => c !== partner && !(c.narrowHide && c !== ordered[0])) : ordered;
   // G1: the columns that fit the room the table really has (views/list/fit.ts); money, the status and the name
   // stay longest. Not on the phone cards (one card per record) nor in the replica build (the reference's widths).
@@ -273,9 +273,9 @@ export function ListTable<Row>(p: ListTableProps<Row>) {
             {c === columns[0] && under.length > 0 && (
               <span className="o-list__under">
                 {under.map((h) =>
-                  cellText(h, r, label) === '' ? null : (
+                  h.widget !== 'activity' && cellText(h, r, label) === '' ? null : (
                     <span key={h.id} className="o-list__under-item" data-col={h.id} data-whole={keepsWhole(h.widget) || undefined} data-info={h.info?.(r) || undefined} data-danger={h.danger?.(r) || undefined}>
-                      {h.widget !== 'badge' && <span className="o-list__under-label">{label(h.labelKey)}</span>}
+                      {h.widget !== 'badge' && h.widget !== 'activity' && <span className="o-list__under-label">{label(h.labelKey)}</span>}
                       <Cell col={h} row={r} />
                     </span>
                   ),

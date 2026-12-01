@@ -140,7 +140,7 @@ export function columnNeeds<Row>(
   if (c.widget === 'activity' || c.widget === 'star' || c.widget === 'handle') {
     // an icon, but its header still fits ("Activités" above the clock)
     const w = Math.max(c.width ?? 0, Math.ceil(2 * fontPx) + pad, headMin);
-    return { min: w, pref: w, piece: 0 };
+    return { min: w, pref: w, piece: Math.ceil(2 * fontPx) + pad };
   }
   const badge = c.widget === 'badge';
   // a badge's label is in the smaller badge font (--o-badge-font, 12 px beside the list's 14), always strong

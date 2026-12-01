@@ -126,8 +126,10 @@ for (const width of [894, 375] as const) {
         await expect(items.first()).toBeVisible();
         for (const cell of await items.all()) {
           const text = (await cell.getAttribute('title')) ?? '';
-          await expect(cell).toHaveText(text);
-          const box = await cell.locator(':scope > :first-child').evaluate((el) => ({ h: el.scrollHeight - el.clientHeight, w: el.scrollWidth - el.clientWidth }));
+          // the name itself (the values of the columns that went may follow under it)
+          const name = cell.locator(':scope > :first-child');
+          await expect(name).toHaveText(text);
+          const box = await name.evaluate((el) => ({ h: el.scrollHeight - el.clientHeight, w: el.scrollWidth - el.clientWidth }));
           expect(box.h, `${text} no hidden line`).toBeLessThanOrEqual(1);
           expect(box.w, `${text} not cut sideways`).toBeLessThanOrEqual(1);
         }
