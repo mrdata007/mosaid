@@ -85,7 +85,7 @@ test.describe('F-00 / F-01 Ordres de fabrication', () => {
     expect(opCalls(seen, usagesConfirm.name)).toHaveLength(1);
   });
 
-  test('Clôturer a run with nothing waiting: quantity and depot sent once, the run shows Fait', async ({ page }) => {
+  test('Clôturer a run with nothing waiting: quantity and depot sent once, the run shows Terminé', async ({ page }) => {
     const server: FabricationOptions = {};
     const fab = fabricationServer(server);
     const d = fab.runs.get(FAB_RUNS.open)!;
@@ -97,7 +97,7 @@ test.describe('F-00 / F-01 Ordres de fabrication', () => {
     const dialog = page.getByRole('dialog', { name: "Clôturer l'ordre de fabrication" });
     await dialog.getByLabel('Quantité produite').fill('4');
     await dialog.getByRole('button', { name: 'Clôturer' }).click();
-    await expect(page.locator('.o-statusbar__step[aria-current="step"]')).toHaveText('Fait');
+    await expect(page.locator('.o-statusbar__step[aria-current="step"]')).toHaveText('Terminé');
     const closes = opCalls(seen, runsClose.name);
     expect(closes).toHaveLength(1);
     expect(closes[0]!.body).toMatchObject({ runId: FAB_RUNS.open, outputQty: 4 });

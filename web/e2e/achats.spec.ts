@@ -119,7 +119,7 @@ test.describe('A-03 order form', () => {
     await expect(page.getByRole('heading', { level: 1, name: 'Bon de commande BCF-2026-0042' })).toBeVisible();
     await expect(page.getByTestId('preview-totals')).toContainText(/27\s600,00/);
     await page.goto(`/a/achats/bons/${FORM_POS.partial}`);
-    await page.locator('.o-smart', { hasText: 'Reçu' }).click();
+    await page.locator('.o-smart', { hasText: 'Réceptions' }).click();
     await expect(page).toHaveURL(/\/a\/achats\/receptions\?po=/);
     await expect(page.getByText(/Réceptions de la commande BCF-2026-0042/)).toBeVisible();
     await expect(page.locator('.o-list tbody').getByRole('row')).toHaveCount(2);
@@ -149,9 +149,9 @@ test.describe('A-03 order form', () => {
     const posts = seen.filter((r) => r.path === '/v1/op/receipts.post').map((r) => r.body as { clientEventId: string });
     expect(posts).toHaveLength(2);
     expect(new Set(posts.map((p) => p.clientEventId)).size).toBe(1);
-    await page.locator('.o-smart', { hasText: 'Reçu' }).click();
+    await page.locator('.o-smart', { hasText: 'Réceptions' }).click();
     await expect(page).toHaveURL(/\/a\/achats\/receptions\//);
-    await expect(page.locator('.o-statusbar__step[aria-current="step"]')).toHaveText('Fait');
+    await expect(page.locator('.o-statusbar__step[aria-current="step"]')).toHaveText('Validé');
   });
 
   test('0732 GA-03: receiving beyond the order is asked first (Corriger sends nothing); Recevoir quand même sends the yes; the line says Reçu en trop', async ({ page }) => {
@@ -207,6 +207,8 @@ test.describe('Fournisseurs, Produits, Analyse', () => {
   });
 
   test('Analyse des achats: graph by default, the "Bons de commande" facet', async ({ page }) => {
+    // the screen opens on the current month: pin the day so the invented November orders are in it
+    await page.clock.setFixedTime(new Date('2026-11-29T12:00:00Z'));
     await mockApi(page, { permissions: BUYER });
     await page.goto('/a/achats/analyse');
     await expect(page.locator('canvas')).toBeVisible();
