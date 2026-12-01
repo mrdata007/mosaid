@@ -321,6 +321,8 @@ export const DB_CODES = [
   'later_regularisation_posted',
   // Payroll C7 (0976): a mandatory payslip mention is missing at the first print (409, detail = the mention codes).
   'payslip_incomplete',
+  // W4-4 (1030): an occasional payment by cheque is refused until it goes through the cheque register (0991) (409).
+  'occasional_cheque_unsupported',
   // 0972: payroll comes with the Pro and Marchés plans; the owner of an Atelier company cannot switch it on (403).
   'plan_upgrade_required',
 ] as const;

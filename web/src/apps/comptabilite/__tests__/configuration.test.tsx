@@ -70,6 +70,12 @@ function renderAt(
   return { user: userEvent.setup(), taxes, calls: (name: string) => transport.calls.filter((c) => c.name === name) };
 }
 
+/** FW1 (MOS-UX-003): switching "Facturation en service" on asks first (it is final); this answers yes. */
+async function sayYes(user: ReturnType<typeof userEvent.setup>) {
+  const sheet = await screen.findByRole('dialog', { name: 'Activer la facturation officielle ?' });
+  await user.click(within(sheet).getByRole('button', { name: 'Oui, activer la facturation' }));
+}
+
 describe('Comptabilité › Paramètres (C-60)', () => {
   it('both owner switches changed in one save: nothing is sent, the screen says one at a time', async () => {
     const { user, calls } = renderAt('/a/comptabilite/parametres');
@@ -77,6 +83,7 @@ describe('Comptabilité › Paramètres (C-60)', () => {
     await user.type(format, '0');
     await user.click(screen.getByRole('checkbox', { name: 'Facturation en service' }));
     await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
+    await sayYes(user);
     expect(await screen.findByText(/enregistrez un réglage à la fois/)).toBeInTheDocument();
     expect(calls(companySetInvoiceNumberFormat.name)).toHaveLength(0);
     expect(calls('company.set_invoicing_live')).toHaveLength(0);
@@ -95,8 +102,43 @@ describe('Comptabilité › Paramètres (C-60)', () => {
     const { user, calls } = renderAt('/a/comptabilite/parametres');
     await user.click(await screen.findByRole('checkbox', { name: 'Facturation en service' }));
     await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
+    await sayYes(user);
     await waitFor(() => expect(calls('company.set_invoicing_live').map((c) => c.input)).toEqual([{ on: true }]));
     expect(calls(companySetInvoiceNumberFormat.name)).toHaveLength(0);
+  });
+
+  it('FW1 (MOS-UX-003): switching official invoicing on asks first, saying it is final; Retour (the default) sends nothing', async () => {
+    const { user, calls } = renderAt('/a/comptabilite/parametres');
+    await user.click(await screen.findByRole('checkbox', { name: 'Facturation en service' }));
+    await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
+    const sheet = await screen.findByRole('dialog', { name: 'Activer la facturation officielle ?' });
+    expect(within(sheet).getByText(/C'est un choix définitif/)).toBeInTheDocument();
+    const points = within(within(sheet).getByTestId('settings-confirm')).getAllByRole('listitem').map((li) => li.textContent);
+    expect(points).toEqual([
+      'les numéros donnés ne pourront jamais être repris ni changés ;',
+      'le format des numéros ne pourra plus être modifié ;',
+      'une facture confirmée ne se corrigera plus que par un avoir ;',
+      'votre code PIN vous sera demandé pour valider.',
+    ]);
+    // the safe answer is the default one: Enter never switches it on by mistake
+    const back = within(sheet).getByRole('button', { name: 'Retour' });
+    expect(back).toHaveFocus();
+    expect(back).toHaveClass('o-btn--primary');
+    await user.keyboard('{Enter}');
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Activer la facturation officielle ?' })).toBeNull());
+    expect(calls('company.set_invoicing_live')).toHaveLength(0);
+    // still ticked as a draft: Enregistrer asks again, and only "Oui" sends it
+    await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
+    await sayYes(user);
+    await waitFor(() => expect(calls('company.set_invoicing_live').map((c) => c.input)).toEqual([{ on: true }]));
+  });
+
+  it('FW1: switching official invoicing off asks nothing', async () => {
+    const { user, calls } = renderAt('/a/comptabilite/parametres', { live: true });
+    await user.click(await screen.findByRole('checkbox', { name: 'Facturation en service' }));
+    await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
+    await waitFor(() => expect(calls('company.set_invoicing_live').map((c) => c.input)).toEqual([{ on: false }]));
+    expect(screen.queryByRole('dialog', { name: 'Activer la facturation officielle ?' })).toBeNull();
   });
 
   it('a valid format is saved, and the VAT rates are shown read only', async () => {
@@ -170,6 +212,7 @@ describe('Comptabilité › Paramètres (C-60)', () => {
     await user.click(box);
     expect(box).toBeChecked();
     await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
+    await sayYes(user);
     expect(await screen.findByText(/une mention obligatoire de la société n'est pas encore vérifiée/)).toBeInTheDocument();
     expect(box).not.toBeChecked();
   });
@@ -202,6 +245,7 @@ describe('Comptabilité › Paramètres › TVA sur les achats (0727)', () => {
     await user.click(within(await screen.findByRole('radiogroup', { name: QUESTION })).getByRole('radio', { name: NO }));
     await user.click(screen.getByRole('checkbox', { name: 'Facturation en service' }));
     await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
+    await sayYes(user);
     expect(await screen.findByText(/enregistrez un réglage à la fois/)).toBeInTheDocument();
     expect(calls(companySetCostBasis.name)).toHaveLength(0);
   });

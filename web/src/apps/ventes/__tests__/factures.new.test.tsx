@@ -314,13 +314,14 @@ describe('Nouveau on Factures clients (dialog)', () => {
     const { user, calls } = renderAt('/a/ventes/factures');
     const dialog = await openAndFill(user, { price: 'douze' });
     await user.click(within(dialog).getByRole('button', { name: 'Créer la facture brouillon' }));
-    expect(await within(dialog).findByText(/Un prix unitaire manque/)).toBeInTheDocument();
+    // FW1 (MOS-UX-008): the reason is said on its own line and field (it was one sentence for the whole dialog)
+    expect(await within(dialog).findByText('Ligne 1 : prix manquant ou non valable (ex. 1 250,50).')).toBeInTheDocument();
     await user.selectOptions(within(dialog).getByRole('combobox', { name: 'TVA, ligne 1' }), '');
     const price = within(dialog).getByRole('textbox', { name: 'Prix unitaire, ligne 1' });
     await user.clear(price);
     await user.type(price, '10');
     await user.click(within(dialog).getByRole('button', { name: 'Créer la facture brouillon' }));
-    expect(await within(dialog).findByText('Choisissez le taux de TVA de chaque ligne.')).toBeInTheDocument();
+    expect(await within(dialog).findByText('Ligne 1 : choisissez le taux de TVA.')).toBeInTheDocument();
     expect(calls(invoicesCreate.name)).toHaveLength(0);
     // the fields stay open: nothing went out
     expect(price).toBeEnabled();

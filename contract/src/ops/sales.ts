@@ -377,6 +377,18 @@ export const invoicesMissingMentions = defineOp({
   output: z.strictObject({ missing: z.array(z.string().regex(/^(seller|buyer|document)\.[a-z0-9_.]+$/)) }),
 });
 
+/**
+ * sales.post (0946 app.invoice_next_number; FW1, UX audit MOS-UX-004). The printed number a DRAFT invoice or credit
+ * note will get if it is confirmed now: its counter's next number for the year of the date the posting will use,
+ * in the company's format. A read: no lock, nothing written (another posting first takes it). Posted, cancelled or
+ * opening -> displayNumber null. Shown on the confirmation sheet before invoices.post / credit_notes.post.
+ */
+export const invoicesNextNumber = defineOp({
+  name: 'invoices.next_number',
+  input: z.strictObject({ invoiceId: Id }),
+  output: z.strictObject({ displayNumber: z.string().nullable() }),
+});
+
 /** sales.post, step-up. Posts (numbers) the invoice; refused with not_live until the company's switch; 0077: 400 over_invoiced when an order line went above its basis since the draft (e.g. a delivery note cancelled). */
 export const invoicesPost = defineOp({
   name: 'invoices.post',
@@ -455,5 +467,6 @@ export const SALES_OPS = [
   invoicesRequestCheck,
   invoicesMissingChecks,
   invoicesMissingMentions,
+  invoicesNextNumber,
   invoicesPost,
 ] as const;

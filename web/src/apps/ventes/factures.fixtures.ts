@@ -28,6 +28,7 @@ import {
   invoicesList,
   invoicesMissingChecks,
   invoicesMissingMentions,
+  invoicesNextNumber,
   invoicesPost,
   invoicesRequestCheck,
   invoicesUpdate,
@@ -611,6 +612,17 @@ export function invoicingServer(orders: OrdersState, opts: InvoicingOptions = {}
         const inv = invoices.get((i as OpInput<typeof invoicesMissingMentions>).invoiceId);
         if (!inv) return fail(404, 'not_found');
         return data({ missing: inv.status === 'posted' ? [] : (opts.missingMentions?.[inv.customerId] ?? []) });
+      },
+    },
+    // 0946 (FW1): the number a draft would get now (the demo counters; no counter moves)
+    {
+      op: invoicesNextNumber,
+      answer: (i) => {
+        const inv = invoices.get((i as OpInput<typeof invoicesNextNumber>).invoiceId);
+        if (!inv) return fail(404, 'not_found');
+        if (inv.status !== 'draft' || inv.kind === 'opening') return data({ displayNumber: null });
+        const credit = inv.kind === 'credit_note';
+        return data({ displayNumber: `${credit ? 'AV' : 'FA'}-2026-${String((credit ? creditNumber : number) + 1).padStart(4, '0')}` });
       },
     },
     { op: creditNotesCreate, answer: (i) => createCredit(i as OpInput<typeof creditNotesCreate>) },
