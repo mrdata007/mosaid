@@ -284,13 +284,40 @@
   align-self: flex-start;
 }
 
+/* FW3 (MOS-UI-005): the bar sits on the bottom of the scroller and keeps the phone's home-bar room. The scroller
+   keeps its measured height free at the end (scroll-padding) so a button scrolled to or focused never stops under it,
+   and the assistant button rides above it (rollcall.tsx publishes --o-pt-bar-h; 148 px until it is measured). */
+.o-pt .o-content {
+  scroll-padding-block-end: calc(var(--o-pt-bar-h, 148px) + 16px);
+}
+
+@media (width < 48em) {
+  /* the assistant button rides above the bar (56 px + 12 px air): a button scrolled to clears that too */
+  .o-pt .o-content {
+    scroll-padding-block-end: calc(var(--o-pt-bar-h, 148px) + 12px + 56px + 16px);
+  }
+}
+
+/* Root cause of the covered buttons: the assistant button's end padding on .o-content (fab.css) pushed the sticky bar
+   144 px ABOVE the bottom of the screen (a sticky bottom offset is measured from the padded edge), so the bar floated
+   over the middle of the list. Here the scroller has no end padding: the bar sits on the true bottom edge, and the
+   list itself keeps the room for the assistant button (56 px + 12 px air + 12 px) after its last face. */
+.o-webclient:has(.mo-asst-root) .o-pt .o-content {
+  padding-block-end: 0;
+}
+
+.o-pt-grid {
+  padding-block-end: 80px;
+}
+
 .o-pt-bar {
   position: sticky;
   inset-block-end: 0;
+  z-index: 2;
   display: flex;
   flex-direction: column;
   gap: 8px;
-  padding: 12px;
+  padding: 12px 12px calc(12px + env(safe-area-inset-bottom, 0px));
   border: 1px solid var(--o-color-border);
   border-radius: 8px;
   background: var(--o-color-surface);
@@ -572,5 +599,33 @@
 
   .o-pt-roll__head .o-pt-big {
     inline-size: 100%;
+  }
+}
+
+@media (width < 48em) {
+  .o-webclient:has(.o-pt-bar) .mo-asst-root {
+    inset-block-end: calc(var(--o-pt-bar-h, 148px) + 12px + env(safe-area-inset-bottom, 0px));
+  }
+
+  /* the grid stays one column; the bar goes edge to edge on a phone */
+  .o-pt-bar {
+    margin-inline: -16px;
+    border-inline: 0;
+    border-radius: 0;
+  }
+
+  .o-pt-face__states {
+    min-block-size: var(--o-pt-big);
+  }
+
+  /* the site and the day side by side: one row of the control panel instead of two */
+  .o-pt-pick {
+    flex-wrap: nowrap;
+    inline-size: 100%;
+  }
+
+  .o-pt-pick .o-field__input {
+    flex: 1 1 0;
+    min-inline-size: 0;
   }
 }

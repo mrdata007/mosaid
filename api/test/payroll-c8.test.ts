@@ -158,6 +158,23 @@ describe('golden SIMT type 34 & configurable CSV byte generators (unit)', () => 
     }
   });
 
+  it('refuses an employee whose folded SIMT name is empty (e.g. Arabic-only), naming the person', () => {
+    const arOnly: ValidatedTransferData = {
+      ...sample,
+      beneficiaries: [{ ...sample.beneficiaries[0]!, displayName: 'أمينة العلمي' }],
+    };
+    let thrown: unknown = null;
+    try {
+      buildSimt34File(arOnly, NOW);
+    } catch (e) {
+      thrown = e;
+    }
+    expect(thrown).toBeInstanceOf(ApiError);
+    expect((thrown as ApiError).status).toBe(409);
+    expect((thrown as ApiError).code).toBe('simt_name_empty');
+    expect((thrown as ApiError).detail).toBe('أمينة العلمي');
+  });
+
   it('refuses when emitter or any virement beneficiary RIB is missing or invalid, naming the account or person', async () => {
     await expect(validateAndUnsealTransferData({
       company_id: '00000000-0000-4000-8000-0000000000c1',
@@ -354,6 +371,16 @@ describe('C8 HTTP endpoints and executor integration', () => {
       expect(noCodeSimt.statusCode).toBe(409);
       expect(noCodeSimt.json()).toEqual({ code: 'simt_emitter_code_missing' });
 
+      // executionDate before server today (2026-03-31) is refused with 400 invalid_date.
+      const pastDateRes = await app.inject({
+        method: 'POST',
+        url: `/v1/payroll/runs/${runId}/transfer-file`,
+        headers: { 'x-mosaid-web': '1', authorization: `Bearer ${tokens.rh}` },
+        payload: { format: 'csv', bankAccountId: bankId, executionDate: '2026-03-30' },
+      });
+      expect(pastDateRes.statusCode).toBe(400);
+      expect(pastDateRes.json()).toEqual({ code: 'invalid_date' });
+
       const csvRes = await app.inject({
         method: 'POST',
         url: `/v1/payroll/runs/${runId}/transfer-file`,
@@ -371,7 +398,7 @@ describe('C8 HTTP endpoints and executor integration', () => {
       expect(csvRes.body).toContain('Rachid Sans Rib');
       expect(csvRes.body).not.toContain('Hassan Especes');
 
-      // Configure dedicated SIMT emitter code in payroll_settings, then SIMT 34 succeeds using 'SM4242'.
+      // Configure dedicated SIMT emitter code in payroll_settings.
       await runOp(exec, REGISTRY.get('payroll.settings_set')!, tokens.rh, {
         clientEventId: randomUUID(),
         validFrom: '2026-03-01',
@@ -387,11 +414,25 @@ describe('C8 HTTP endpoints and executor integration', () => {
         simtEmitterCode: 'sm4242',
       });
 
-      const simtRes = await app.inject({
+      // Second export without confirmReissue is refused (409 transfer_exists) with last batch date and total.
+      const dupSimt = await app.inject({
         method: 'POST',
         url: `/v1/payroll/runs/${runId}/transfer-file`,
         headers: { 'x-mosaid-web': '1', authorization: `Bearer ${tokens.rh}` },
         payload: { format: 'simt34', bankAccountId: bankId, executionDate: '2026-03-31' },
+      });
+      expect(dupSimt.statusCode).toBe(409);
+      const dupBody = dupSimt.json() as { code: string; detail?: string; lastBatchDate?: string; lastBatchTotalCentimes?: number };
+      expect(dupBody.code).toBe('transfer_exists');
+      expect(dupBody.lastBatchDate).toMatch(/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/);
+      expect(dupBody.lastBatchTotalCentimes).toBeGreaterThan(0);
+
+      // Re-export WITH confirmReissue: true succeeds with SM4242.
+      const simtRes = await app.inject({
+        method: 'POST',
+        url: `/v1/payroll/runs/${runId}/transfer-file`,
+        headers: { 'x-mosaid-web': '1', authorization: `Bearer ${tokens.rh}` },
+        payload: { format: 'simt34', bankAccountId: bankId, executionDate: '2026-03-31', confirmReissue: true },
       });
       expect(simtRes.statusCode, simtRes.body).toBe(200);
       expect(simtRes.headers['content-type']).toContain('text/plain');
@@ -404,6 +445,31 @@ describe('C8 HTTP endpoints and executor integration', () => {
 
       const batches = await runOp(exec, REGISTRY.get('payroll.transfer_batches_list')!, tokens.rh, { runId }) as unknown[];
       expect(batches).toHaveLength(2);
+
+      // Export after wages are fully recorded paid is refused (409 transfer_already_paid).
+      const paySummary = await runOp(exec, REGISTRY.get('payroll.run_payments_list')!, tokens.rh, { runId }) as {
+        totals: { wages: { remainingCentimes: number } };
+      };
+      await runOp(exec, REGISTRY.get('payroll.run_pay')!, tokens.owner, {
+        clientEventId: randomUUID(),
+        runId,
+        kind: 'wages',
+        method: 'virement',
+        paidOn: '2026-03-31',
+        amountCentimes: paySummary.totals.wages.remainingCentimes,
+        bankAccountId: bankId,
+        cashRegisterId: null,
+        reference: 'VIR-MAR-26',
+        note: null,
+      });
+      const paidRes = await app.inject({
+        method: 'POST',
+        url: `/v1/payroll/runs/${runId}/transfer-file`,
+        headers: { 'x-mosaid-web': '1', authorization: `Bearer ${tokens.rh}` },
+        payload: { format: 'csv', bankAccountId: bankId, executionDate: '2026-03-31', confirmReissue: true },
+      });
+      expect(paidRes.statusCode).toBe(409);
+      expect(paidRes.json()).toEqual({ code: 'transfer_already_paid' });
     } finally {
       await app.close();
     }

@@ -56,11 +56,28 @@ function centimesToDhInput(centimes: number): string {
   return `${whole},${dec}`;
 }
 
+type DownloadRefusal = {
+  code: RefusalCode;
+  detail?: string;
+  lastBatchDate?: string;
+  lastBatchTotalCentimes?: number;
+};
+
+function parseTransferExistsConflict(answer: unknown, detail?: string): { lastBatchDate?: string; lastBatchTotalCentimes?: number } {
+  const rec = typeof answer === 'object' && answer !== null ? (answer as Record<string, unknown>) : {};
+  const [dPart, tPart] = (detail ?? '').split('|');
+  const lastBatchDate = typeof rec.lastBatchDate === 'string' && rec.lastBatchDate ? rec.lastBatchDate : (dPart || undefined);
+  const lastBatchTotalCentimes = typeof rec.lastBatchTotalCentimes === 'number'
+    ? rec.lastBatchTotalCentimes
+    : (tPart && /^[0-9]+$/.test(tPart) ? Number(tPart) : undefined);
+  return { lastBatchDate, lastBatchTotalCentimes };
+}
+
 function usePayrollDownload() {
   const queryClient = useQueryClient();
   const toast = useToast();
   const [busy, setBusy] = useState(false);
-  const [refusal, setRefusal] = useState<{ code: RefusalCode; detail?: string } | null>(null);
+  const [refusal, setRefusal] = useState<DownloadRefusal | null>(null);
 
   async function download(path: string, body: object, fallbackName: string, successText?: string) {
     if (busy) return false;
@@ -75,8 +92,12 @@ function usePayrollDownload() {
         body: JSON.stringify(body),
       });
       if (!res.ok) {
-        const err = failureFromAnswer(res.status, await res.json().catch(() => null));
-        setRefusal({ code: refusalOf(err), detail: refusalDetailOf(err) });
+        const answer = await res.json().catch(() => null);
+        const err = failureFromAnswer(res.status, answer);
+        const code = refusalOf(err);
+        const detail = refusalDetailOf(err);
+        const meta = code === 'transfer_exists' ? parseTransferExistsConflict(answer, detail) : {};
+        setRefusal({ code, detail, ...meta });
         return false;
       }
       const cd = res.headers.get('Content-Disposition') ?? '';
@@ -105,11 +126,25 @@ function usePayrollDownload() {
     }
   }
 
-  return { download, busy, refusal };
+  function clear() {
+    setRefusal(null);
+  }
+
+  return { download, clear, busy, refusal };
+}
+
+function formatIsoDay(isoDate: string | undefined, language: string): string {
+  if (!isoDate || !/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(isoDate)) return isoDate ?? '';
+  return new Intl.DateTimeFormat(language === 'ar' ? 'ar-MA' : 'fr-MA', {
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+    timeZone: 'UTC',
+  }).format(new Date(`${isoDate}T00:00:00Z`));
 }
 
 export function TransferFileDialog({ runId, onClose }: { runId: string; onClose: () => void }) {
-  const { t } = useTranslation('paie');
+  const { t, i18n } = useTranslation('paie');
   const id = useId();
   const sources = useOp(payrollPaymentSources, {});
   const banks = sources.data?.bankAccounts ?? [];
@@ -133,10 +168,11 @@ export function TransferFileDialog({ runId, onClose }: { runId: string; onClose:
   const chosenDate = execDate || serverToday;
 
   function toggleCol(col: CsvCol) {
+    dl.clear();
     setColumns((prev) => (prev.includes(col) ? prev.filter((c) => c !== col) : [...prev, col]));
   }
 
-  async function submit() {
+  async function submit(confirmReissue = false) {
     setProblem(null);
     if (format === 'csv' && columns.length === 0) {
       setProblem(t('transfer.needColumns'));
@@ -146,6 +182,7 @@ export function TransferFileDialog({ runId, onClose }: { runId: string; onClose:
       format,
       bankAccountId: chosenBank || null,
       ...(chosenDate ? { executionDate: chosenDate } : {}),
+      ...(confirmReissue ? { confirmReissue: true } : {}),
       ...(format === 'csv'
         ? { csv: { separator: sep, dateFormat: dateFmt, amountFormat: amtFmt, includeHeader, columns } }
         : {}),
@@ -158,19 +195,21 @@ export function TransferFileDialog({ runId, onClose }: { runId: string; onClose:
     );
   }
 
+  const reissueConflict = dl.refusal?.code === 'transfer_exists' ? dl.refusal : null;
+
   return (
     <Dialog
       title={t('transfer.title')}
       onClose={onClose}
       buttons={[
-        { label: t('transfer.download'), primary: true, disabled: dl.busy, onClick: () => void submit() },
+        { label: t('transfer.download'), primary: !reissueConflict, disabled: dl.busy, onClick: () => void submit(false) },
         { label: t('transfer.cancel'), disabled: dl.busy, onClick: onClose },
       ]}
     >
       <div className="o-pa-form">
         <div className="o-pa-field">
           <label className="o-field__label" htmlFor={`${id}-bank`}>{t('transfer.bankAccount')}</label>
-          <select id={`${id}-bank`} className="o-field__input" value={chosenBank} onChange={(e) => setBankId(e.target.value)}>
+          <select id={`${id}-bank`} className="o-field__input" value={chosenBank} onChange={(e) => { dl.clear(); setBankId(e.target.value); }}>
             {banks.map((b) => (
               <option key={b.id} value={b.id}>
                 {bankLabel(b, true)}
@@ -182,11 +221,11 @@ export function TransferFileDialog({ runId, onClose }: { runId: string; onClose:
         <div className="o-pa-grid-2">
           <div className="o-pa-field">
             <label className="o-field__label" htmlFor={`${id}-date`}>{t('transfer.executionDate')}</label>
-            <DateInput id={`${id}-date`} value={chosenDate || null} onChange={(iso) => setExecDate(iso ?? '')} required formatHint />
+            <DateInput id={`${id}-date`} value={chosenDate || null} onChange={(iso) => { dl.clear(); setExecDate(iso ?? ''); }} required formatHint />
           </div>
           <div className="o-pa-field">
             <label className="o-field__label" htmlFor={`${id}-fmt`}>{t('transfer.format')}</label>
-            <select id={`${id}-fmt`} className="o-field__input" value={format} onChange={(e) => setFormat(e.target.value as 'simt34' | 'csv')}>
+            <select id={`${id}-fmt`} className="o-field__input" value={format} onChange={(e) => { dl.clear(); setFormat(e.target.value as 'simt34' | 'csv'); }}>
               <option value="csv">{t('transfer.formats.csv')}</option>
               <option value="simt34">{t('transfer.formats.simt34')}</option>
             </select>
@@ -246,7 +285,25 @@ export function TransferFileDialog({ runId, onClose }: { runId: string; onClose:
         )}
 
         {problem && <p className="o-pa-note" data-tone="danger" role="alert">{problem}</p>}
-        <RefusalLine code={dl.refusal?.code ?? null} detail={dl.refusal?.detail} />
+        {reissueConflict ? (
+          <div className="o-pa-note" data-tone="warning" role="alert">
+            <p>{t('transfer.reissuePrompt', { date: formatIsoDay(reissueConflict.lastBatchDate, i18n.language) })}</p>
+            {reissueConflict.lastBatchTotalCentimes !== undefined && (
+              <p>{t('transfer.reissueAmount', { total: formatMoney(reissueConflict.lastBatchTotalCentimes) })}</p>
+            )}
+            <button
+              type="button"
+              className="o-btn"
+              data-variant="primary"
+              disabled={dl.busy}
+              onClick={() => void submit(true)}
+            >
+              {t('transfer.reissueConfirm')}
+            </button>
+          </div>
+        ) : (
+          <RefusalLine code={dl.refusal?.code ?? null} detail={dl.refusal?.detail} />
+        )}
       </div>
     </Dialog>
   );

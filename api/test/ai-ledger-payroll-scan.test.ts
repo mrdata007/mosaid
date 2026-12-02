@@ -19,8 +19,8 @@ import { INTERNAL_REGISTRY, REGISTRY } from '../src/registry/index.js';
 const REVIEWED: Record<string, [reason: string, sha256: string]> = {
   'app._ledger_vat_compute_filing': ['VAT return (finance agent letter): the vat_credit account and the VAT documents',
     '7030bcc93eaf497cb700602597a4ecce05f0c8e94b60e3ffea9d4c435b278b09'],
-  'app._ledger_vat_historical_state': ['VAT deductions: lines with a VAT rate and a VAT base only',
-    '299d5acf523e379b93e674aeb31f9d86a6cd311a0ee6158c5cbcd206835adebc'],
+  'app._ledger_vat_historical_state': ['VAT deductions: lines with a VAT rate and a VAT base only (re-reviewed 1050 #188: adds allocation hold days, no new ledger reads)',
+    '32a25a9c9b3a90c8aebebbcf4a36dc55d12b46ab24dae0b1f335e2fcd0e4c6a0'],
   'app._ledger_posted_purchase_vat_assets': ['deductible VAT of bills and expenses (lines with a VAT rate and base)',
     '88336ea5a85a977c15be9b09634b973b0c519fbea8d4d6c96d0929fc14a169d3'],
   'app._ledger_zeroing_ids': ['ids of the yearly a-nouveaux zeroing entries, no amount',

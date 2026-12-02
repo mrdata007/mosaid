@@ -161,7 +161,7 @@ export function CustomerNav({ utilities, sections, search }: { utilities: ReactN
           to="/apps"
           state={grid ? loc.state : { gridOrigin: loc.pathname + loc.search }}
           aria-current={grid ? 'page' : undefined}
-          aria-label={t('home')}
+          aria-label={t('homeNamed')}
         >
           {wide ? <GridIcon /> : <MosaidMark />}
           {t('apps')}

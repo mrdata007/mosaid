@@ -591,9 +591,28 @@ function RefuseDialog({ rec, onClose }: { rec: SiteRequest; onClose: () => void 
 
 // ---- M-CW-22 the phone request ---------------------------------------------------------------------------
 
-/** The sites the caller works on (chantiers.list mine + active), for the phone pages' site choice. */
+const SITES_QUERY = { groupBy: null, search: null, sort: { field: 'name', dir: 'asc' }, offset: 0, limit: 80, groupKey: null } as const;
+
+/**
+ * The sites the caller works on (chantiers.list mine + active), for the phone pages' site choice. FW3 (MOS-UX-014):
+ * a person in no team who may see the sites anyway (the owner, sites.view_all: the row rule of the same op) gets
+ * them all, flagged `asOffice`, so the phone request is not a dead end. Nobody gets a site the op does not show.
+ */
 export function useMySites() {
-  return useOp(chantiersList, { filters: ['active', 'mine'], groupBy: null, search: null, sort: { field: 'name', dir: 'asc' }, offset: 0, limit: 80, groupKey: null });
+  const granted = usePermissions();
+  const mine = useOp(chantiersList, { ...SITES_QUERY, filters: ['active', 'mine'] });
+  const noneMine = mine.isSuccess && mine.data.rows.length === 0;
+  const all = useOp(chantiersList, { ...SITES_QUERY, filters: ['active'] }, { enabled: noneMine && grants(granted, ['sites.view']) });
+  const asOffice = noneMine && all.isSuccess && all.data.rows.length > 0;
+  const q = asOffice ? all : mine;
+  return {
+    data: q.data,
+    isPending: mine.isPending || (noneMine && all.isFetching && all.isPending),
+    isError: q.isError,
+    error: q.error,
+    refetch: () => void q.refetch(),
+    asOffice,
+  };
 }
 
 /** One site chosen by ?p=, else the list of the caller's sites (one tap each). */
@@ -602,7 +621,7 @@ export function SitePicker({ basePath }: { basePath: string }) {
   const granted = usePermissions();
   const q = useMySites();
   if (q.isPending) return <Loading rows={3} />;
-  if (q.isError) return <ErrorState error={q.error} onRetry={() => void q.refetch()} />;
+  if (q.isError || !q.data) return <ErrorState error={q.error} onRetry={q.refetch} />;
   // G3: no site = the empty state alone (why + one next step), never "Choisissez le chantier" above it
   if (q.data.rows.length === 0) {
     const canCreate = grants(granted, ['sites.manage']);
@@ -619,7 +638,7 @@ export function SitePicker({ basePath }: { basePath: string }) {
   }
   return (
     <>
-      <p className="o-cw-lead">{label(ck('terrain.pickHelp'))}</p>
+      <p className="o-cw-lead">{label(ck(q.asOffice ? 'terrain.pickOffice' : 'terrain.pickHelp'))}</p>
       <ul className="o-cw-sites" aria-label={label(ck('terrain.pick'))}>
         {q.data.rows.map((s) => (
           <li key={s.projectId}>

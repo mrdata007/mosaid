@@ -4,7 +4,7 @@
 -- Restated objects (and exact source migration):
 --   * cash_movements_kind_check / direction_check   <- 0032_cash.sql (+ 'payroll_advance', 'payroll_wage')
 --   * app._ledger_lines_cash_movement(uuid)         <- 0305_ledger_post_treasury.sql:244 (+ covered_by_pay_run skip)
---   * bank_accounts_company policy                  <- 0262_bank_accounts.sql:24 (+ payroll.view non-AI SELECT)
+--   * payroll_bank_account_lookup policy            <- new policy on public.bank_accounts (following 0991_issued_instruments.sql:49; payroll.pay non-AI SELECT)
 --   * app._ledger_from_pay_run(uuid, text)          <- 0960_payroll_post.sql:233 (+ pay / advance settlement events)
 --   * app._ledger_pending_events(uuid)              <- 1031_payroll_occasional_ledger.sql:210 (keeps occasional_payment + settlement events)
 --   * app._ledger_event_post(text, uuid, text)      <- 1031_payroll_occasional_ledger.sql:270 (keeps occasional_payment)

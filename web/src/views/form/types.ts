@@ -20,7 +20,8 @@ export interface Option {
 
 /** Where a many2one looks for its choices (typing filters them on the server or in a small list). */
 export interface Many2OneSource {
-  create?: { permission: PermissionCode; label: LabelKey; help: LabelKey };
+  /** `labelNamed` (FW2): the create choice once a name is typed, e.g. "Créer « {{name}} »" (the typed text as `name`). */
+  create?: { permission: PermissionCode; label: LabelKey; help: LabelKey; labelNamed?: LabelKey };
   /** `open`: the list is shown (a source asking the server may wait until then); absent = treat as open. */
   useOptions: (text: string, onCreated: (option: Option) => void, open?: boolean) => {
     options: Option[];
@@ -56,6 +57,9 @@ export interface FieldDef<D, R> {
   stub?: boolean;
   /** Hook: extra lines under the field (e.g. the customer's address and ICE, catalogue V-03). */
   useHint?: (draft: D, rec: R | null) => string | null;
+  /** char: the on-screen keyboard (an ICE is digits only: inputMode 'numeric') and the longest value typed (FW4). */
+  inputMode?: 'numeric' | 'decimal' | 'tel' | 'email';
+  maxLength?: number;
   /** 'note': the hint as Odoo's italic grey help text under a field (e.g. V-11 invoice policy). */
   hintStyle?: 'note';
   /** Words after the value on the same line (e.g. a product's cost "par Unité", catalogue V-11). */
@@ -282,8 +286,8 @@ export interface FormDef<R, D, L = unknown> {
   refresh?: RefreshScope;
   /** The buttons depend on me.company (e.g. "Verrouiller" only with "Verrouiller les ventes confirmées" on). */
   usesCompany?: boolean;
-  /** A grey pill at the sheet's top end (catalogue: Odoo's "Verrouillé" badge with a padlock), or null. */
-  sheetBadge?: (rec: R) => { labelKey: LabelKey; icon: 'lock' } | null;
+  /** A pill at the sheet's top end (e.g. Odoo's "Verrouillé" padlock, or G11 "Coût saisi"), or null. */
+  sheetBadge?: (rec: R) => { labelKey: LabelKey; icon?: 'lock'; tone?: 'warning' | 'info' | 'neutral' } | null;
   /** No create op the web can call yet: "Nouveau" is a stub (replica build only) and /new shows nothing. */
   createStub?: boolean;
   /** Permissions needed to edit the fields (me.permissions); without them the record is read-only. */

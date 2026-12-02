@@ -85,8 +85,9 @@ export const API_ONLY_CODES = [
   'export_unavailable',
   // PWA (0791): typed 12-digit enrolment codes temporarily paused after 60 server-wide wrong guesses in 10 min (429)
   'short_code_paused',
-  // Payroll C8 SIMT (1036): dedicated SIMT emitter code missing/invalid in payroll_settings when generating SIMT 34 (409)
+  // Payroll C8 SIMT (1036): dedicated SIMT emitter code missing/invalid in payroll_settings, or ASCII name empty (409)
   'simt_emitter_code_missing',
+  'simt_name_empty',
 ] as const;
 
 /** Codes raised by the database (RAISE EXCEPTION '<code>' in db/migrations), passed through. */
@@ -327,11 +328,14 @@ export const DB_CODES = [
   'occasional_cheque_unsupported',
   // 0972: payroll comes with the Pro and Marchés plans; the owner of an Atelier company cannot switch it on (403).
   'plan_upgrade_required',
-  // Payroll C8 (1000-1003): advance balance exceeded (409); cannot reverse paid run (409); missing/bad RIB (409).
+  // Payroll C8 (1000-1003, 1037): advance balance exceeded (409); cannot reverse paid run (409);
+  // missing/bad RIB (409); transfer already paid or batch already exists without confirmReissue (409).
   'advance_exceeded',
   'payments_exist',
   'rib_missing',
   'rib_invalid',
+  'transfer_already_paid',
+  'transfer_exists',
 ] as const;
 
 export const API_ERROR_CODES: readonly string[] = [...new Set<string>([...API_ONLY_CODES, ...DB_CODES])];

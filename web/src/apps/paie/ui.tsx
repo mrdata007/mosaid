@@ -89,6 +89,12 @@ export function warningParams(w: Warning): Record<string, string | number> {
   if (typeof d === 'number' || typeof d === 'string') return { detail: d };
   if (d && typeof d === 'object') {
     const o = d as Record<string, unknown>;
+    // W4-3 (1020): partial_month_divisor says the company's absence divisor.
+    if (o.absence_divisor_days !== undefined) return { detail: '', divisor: Number(o.absence_divisor_days), month: Number(o.month_days ?? 26) };
+    // W4-3 Fable review: partial_month_and_absence { prorated, typed, total }; declared_days_override { typed, computed }.
+    const qty = (v: unknown) => String(Number(v ?? 0)).replace('.', ',');
+    if (o.prorated !== undefined) return { detail: '', prorated: qty(o.prorated), typed: qty(o.typed), total: qty(o.total) };
+    if (o.computed !== undefined) return { detail: '', typed: qty(o.typed), computed: qty(o.computed) };
     return { detail: '', days: String(o.attendance_days ?? 0).replace('.', ','), lines: Number(o.timesheet_lines ?? 0) };
   }
   return { detail: '' };
@@ -109,6 +115,12 @@ export function useWarningText() {
     if (w.code === 'ytd_later_month_posted' && typeof w.detail === 'number') {
       params.detail = new Intl.DateTimeFormat(i18n.language === 'ar' ? 'ar-MA' : 'fr-MA', { month: 'long' }).format(new Date(2026, w.detail - 1, 1));
       if (w.blocking) return t('warn.ytd_later_month_posted_blocking', params);
+    }
+    // C9 (art. 219): the dated days of the previous month against the minimum (13 in 2026, payroll.public_holidays).
+    if (w.code === 'holiday_pay_eligibility' && w.detail && typeof w.detail === 'object') {
+      const o = w.detail as Record<string, unknown>;
+      params.days = String(o.previous_month_days ?? 0).replace('.', ',');
+      params.min = String(o.minimum_days ?? '').replace('.', ',');
     }
     if (w.code === 'excluded_has_time' && scope === 'person') return t('warn.excluded_has_time_person', params);
     if (w.code === 'stale' && scope === 'run') return t('warn.stale', params);

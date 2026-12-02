@@ -200,6 +200,7 @@ export function fabricationServer(opts: FabricationOptions = {}) {
     projectId: null,
     projectName: null,
     unitCode: 'Unité',
+    costDeclared: false,
     createdAt: `2026-11-1${n}T08:00:00Z`,
     closedAt: null,
     abnormalReason: null,
@@ -282,6 +283,7 @@ export function fabricationServer(opts: FabricationOptions = {}) {
     productId: r.productId,
     projectName: r.projectName ?? null,
     unitCode: r.unitCode ?? null,
+    costDeclared: r.costDeclared,
     productName: r.productName,
     quantity: r.quantity,
     outputQty: r.outputQty,
@@ -397,6 +399,7 @@ export function fabricationServer(opts: FabricationOptions = {}) {
         if (goes && !recorded && i.declaredCostCentimes == null) return fail(409, 'run_no_cost');
         d.run.status = 'closed';
         d.run.closedAt = '2026-11-18T17:00:00Z';
+        d.run.costDeclared = i.declaredCostCentimes != null;
         d.run.outputQty = goes ? (i.outputQty ?? Number(d.run.quantity)).toFixed(3) : null;
         d.run.outputValueCentimes = goes ? value(i.declaredCostCentimes ?? 15000) : null;
         return data({ ok: true });

@@ -192,6 +192,7 @@ BEGIN
       SELECT x.rib_key_id, x.rib_enc, x.rib_last4
         FROM public.employee_pay_facts x
        WHERE x.company_id = p.company_id AND x.employee_id = p.employee_id
+         AND x.valid_from <= app.today()
        ORDER BY x.valid_from DESC LIMIT 1
     ) f ON true
     LEFT JOIN public.company_file_keys fk ON fk.company_id = p.company_id AND fk.id = f.rib_key_id

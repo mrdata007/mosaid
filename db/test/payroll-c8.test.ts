@@ -308,8 +308,55 @@ describe('run payments (4432 / 4441 / 44525) posted under pay_run and AI wall', 
       [randomUUID()]);
     const settings2 = await q<{ valid_from: string; simt_emitter_code: string | null }>(as(a, 'rh'), `SELECT valid_from::text, simt_emitter_code FROM app.payroll_settings_list()`);
     expect(settings2.find((s) => s.valid_from === '2026-03-01')?.simt_emitter_code).toBe('EM1234');
-    // Transfer data exposes simt_emitter_code.
-    const tdata = (await one<{ d: Json }>(as(a, 'rh'), `SELECT app._payroll_run_transfer_data($1, NULL) AS d`, [run1])).d;
+    // Ledger run1 already has 100% wages paid, so transfer data refuses with transfer_already_paid (1037).
+    await expect(one<{ d: Json }>(as(a, 'rh'), `SELECT app._payroll_run_transfer_data($1, NULL) AS d`, [run1]))
+      .rejects.toThrow('transfer_already_paid');
+
+    // Open & post April 2026 run (unpaid) to test 1037 guards and valid_from <= app.today() RIB lookup.
+    // Set an active RIB on valid_from = '2026-01-01' ('2396') AND a future-dated pay-facts row on '2099-01-01' ('9999').
+    await admin(
+      `UPDATE employee_pay_facts
+          SET rib_last4 = '2396', rib_enc = decode('4d53445256310000' || repeat('00', 40), 'hex'),
+              rib_key_id = (SELECT id FROM company_file_keys WHERE company_id = $1 LIMIT 1),
+              rib_changed_at = now()
+        WHERE company_id = $1 AND employee_id = $2::uuid`,
+      [a.companyId, emp1],
+    );
+    await q(as(a, 'rh'), `SELECT app.employee_pay_facts_set_once($1, $2, '2099-01-01', 0, 'celibataire', NULL, 'virement')`, [
+      randomUUID(), emp1,
+    ]);
+    await admin(
+      `UPDATE employee_pay_facts
+          SET rib_last4 = '9999', rib_enc = decode('4d53445256310000' || repeat('11', 40), 'hex'),
+              rib_key_id = (SELECT id FROM company_file_keys WHERE company_id = $1 LIMIT 1),
+              rib_changed_at = now()
+        WHERE company_id = $1 AND employee_id = $2::uuid AND valid_from = '2099-01-01'`,
+      [a.companyId, emp1],
+    );
+
+    const run3 = await openAndPostMonth(a, 2026, 5, []);
+    const tdata = (await one<{ d: Json }>(as(a, 'rh'), `SELECT app._payroll_run_transfer_data($1, NULL) AS d`, [run3])).d;
     expect(tdata.simt_emitter_code).toBe('EM1234');
+    const ben1 = (tdata.beneficiaries as { employee_id: string; rib_last4: string }[]).find((x) => x.employee_id === emp1);
+    expect(ben1?.rib_last4).toBe('2396');
+
+    // 1037: second batch without p_confirm_reissue raises transfer_exists with last batch date & total; with true succeeds.
+    await q(as(a, 'rh'), `SELECT app._payroll_transfer_batch_record($1, 'csv', $2, 1, 500000, 'paie-05.csv', $3, '{}'::jsonb)`, [
+      run3, bankId, 'a'.repeat(64),
+    ]);
+    await expect(q(as(a, 'rh'), `SELECT app._payroll_transfer_batch_record($1, 'simt34', $2, 1, 500000, 'paie-05.txt', $3, '{}'::jsonb)`, [
+      run3, bankId, 'b'.repeat(64),
+    ])).rejects.toThrow('transfer_exists');
+    await q(as(a, 'rh'), `SELECT app._payroll_transfer_batch_record($1, 'simt34', $2, 1, 500000, 'paie-05.txt', $3, '{}'::jsonb, true)`, [
+      run3, bankId, 'b'.repeat(64),
+    ]);
+
+    // After full wages payment on run3, _payroll_run_transfer_data refuses with transfer_already_paid.
+    const paySummary3 = (await one<{ r: Json }>(as(a, 'rh'), LIST_PAY, [run3])).r;
+    await q(as(a, 'owner'), PAY_RUN, [
+      randomUUID(), run3, 'wages', 'virement', '2026-05-31', Number(paySummary3.totals.wages.due_centimes), bankId, null, 'VIR-0526', null,
+    ]);
+    await expect(one<{ d: Json }>(as(a, 'rh'), `SELECT app._payroll_run_transfer_data($1, NULL) AS d`, [run3]))
+      .rejects.toThrow('transfer_already_paid');
   });
 });

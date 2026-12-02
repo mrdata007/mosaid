@@ -158,6 +158,8 @@ describe('tables and wall', () => {
       { key: 'payroll_cnss', code: '4441' }, { key: 'payroll_family_allowances', code: '61741' },
       // 0974 (D2): the health insurance employee share, owed to the insurer.
       { key: 'payroll_insurance', code: '4445' }, { key: 'payroll_ir', code: '44525' },
+      // 1010 (W4-2, C23): the gérant's pay, 61715 Rémunérations des administrateurs, gérants et associés.
+      { key: 'payroll_management', code: '61715' },
       { key: 'payroll_net', code: '4432' },
       { key: 'payroll_retirement', code: '4443' }, { key: 'payroll_retirement_employer', code: '61742' },
       { key: 'payroll_social_employer', code: '61741' }, { key: 'payroll_tfp', code: '61741' }, { key: 'payroll_wages', code: '61711' },

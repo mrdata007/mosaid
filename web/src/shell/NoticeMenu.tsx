@@ -69,7 +69,7 @@ export function NoticeMenu() {
   const unread = rows.filter((r) => !r.read).length;
   return (
     <Dropdown
-      label={t('systray.notices')}
+      label={unread > 0 ? t('systray.noticesN', { n: unread }) : t('systray.notices')}
       align="end"
       buttonClassName="o-navbar__item o-navbar__icon"
       menuClassName="o-menu o-activity-menu"

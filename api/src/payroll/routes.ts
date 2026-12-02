@@ -1,6 +1,6 @@
 import { PayTransferFileRequest, z } from '@erp/contract';
 import type { FastifyInstance } from 'fastify';
-import { ApiError } from '../errors.js';
+import { ApiError, mapDbError } from '../errors.js';
 import { runOp, type ExecDeps } from '../executor.js';
 import { sessionToken, type WebCookies } from '../http.js';
 import { renderAdvanceReceiptPdf, type AdvanceReceiptData } from '../pdf/advance-receipt.js';
@@ -42,6 +42,11 @@ export function registerPayrollRoutes(app: FastifyInstance, deps: Deps): void {
       })) as RawTransferData | null;
       if (!raw) throw new ApiError(404, 'not_found');
 
+      const serverToday = deps.now().toISOString().slice(0, 10);
+      if (body.data.executionDate && body.data.executionDate < serverToday) {
+        throw new ApiError(400, 'invalid_date');
+      }
+
       const validated = await validateAndUnsealTransferData(
         raw,
         deps.filesMasterKey ?? null,
@@ -52,16 +57,32 @@ export function registerPayrollRoutes(app: FastifyInstance, deps: Deps): void {
         ? buildSimt34File(validated, deps.now())
         : buildSalaryCsvFile(validated, body.data.csv);
 
-      await runOp(deps, batchRecordOp, token, {
-        runId: params.data.id,
-        format: body.data.format,
-        bankAccountId: validated.emitterBankAccountId,
-        beneficiaryCount: generated.beneficiaryCount,
-        totalCentimes: generated.totalCentimes,
-        fileName: generated.fileName,
-        sha256: generated.sha256,
-        config: body.data.format === 'csv' ? (body.data.csv ?? {}) : { executionDate: validated.executionDate },
-      });
+      try {
+        await runOp(deps, batchRecordOp, token, {
+          runId: params.data.id,
+          format: body.data.format,
+          bankAccountId: validated.emitterBankAccountId,
+          beneficiaryCount: generated.beneficiaryCount,
+          totalCentimes: generated.totalCentimes,
+          fileName: generated.fileName,
+          sha256: generated.sha256,
+          config: body.data.format === 'csv' ? (body.data.csv ?? {}) : { executionDate: validated.executionDate },
+          confirmReissue: body.data.confirmReissue ?? false,
+        });
+      } catch (err) {
+        const mapped = mapDbError(err, req.headers['accept-language']);
+        if (mapped?.code === 'transfer_exists') {
+          const [lastBatchDate, totalRaw] = (mapped.detail ?? '').split('|');
+          const lastBatchTotalCentimes = totalRaw && /^[0-9]+$/.test(totalRaw) ? Number(totalRaw) : undefined;
+          return reply.code(409).send({
+            code: 'transfer_exists',
+            ...(mapped.detail ? { detail: mapped.detail } : {}),
+            ...(lastBatchDate ? { lastBatchDate } : {}),
+            ...(lastBatchTotalCentimes !== undefined ? { lastBatchTotalCentimes } : {}),
+          });
+        }
+        throw err;
+      }
 
       return reply
         .header('Cache-Control', 'private, no-store')

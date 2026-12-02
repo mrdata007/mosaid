@@ -45,6 +45,12 @@
   font-weight: 500;
 }
 
+.o-fab-badges {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: var(--mo-s-2);
+}
+
 .o-fab-table {
   inline-size: 100%;
   border-collapse: collapse;

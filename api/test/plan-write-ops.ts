@@ -264,6 +264,7 @@ export const PLAN_WRITE_OPS: readonly string[] = [
   'payments.record',
   'payments.release_allocation',
   'payments.set_status',
+  'payroll._transfer_batch_record',
   'payroll.advance_give',
   'payroll.occasional_confirm',
   'payroll.occasional_create',

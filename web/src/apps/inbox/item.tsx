@@ -24,6 +24,7 @@ import { Empty, ErrorState, Loading, useToast } from '../../views/states/states'
 import { BinEvent } from './events';
 import { canBin, dayText, inboxCode, itemActions, linkedPath, localText, reasonKey, stepOf, STEPS, type InboxCode, type Item } from './logic';
 import { ClassLabel, StatusBadge } from './ui';
+import { ItemReaderStatus } from './reader-status';
 
 const SETTABLE = InboxSettableClass.options;
 
@@ -409,7 +410,7 @@ export function ItemForm({ itemId, crumbs, onOpen, onBack }: { itemId: string; c
 
   const item = q.data;
   const title = item ? (item.reference ?? item.partnerName ?? item.readPartnerName ?? t('item.untitled', { date: localText(item.receivedAtLocal) })) : t('title');
-  const head = <ControlPanel start={<Breadcrumbs crumbs={crumbs(title)} />} />;
+  const head = <ControlPanel start={<Breadcrumbs crumbs={crumbs(title)} heading={!item} />} />;
   if (q.isPending || q.isError || !item)
     return (
       <div className="o-form-view o-inbox">
@@ -467,6 +468,8 @@ export function ItemForm({ itemId, crumbs, onOpen, onBack }: { itemId: string; c
           </p>
         )}
         {write.refusal && <Banner tone="danger">{t(`errors.${write.refusal}`)}</Banner>}
+        {/* FW2 (MOS-UX-009): never a silent "Reçu": the reader's state and, when it will not read, the next step */}
+        <ItemReaderStatus status={item.status} cls={item.class} />
         {reason && <Banner tone="warning">{reasonKey(reason) === 'unknown' ? t('reason.unknown', { code: reason }) : t(`reason.${reasonKey(reason) as 'duplicate'}`)}</Banner>}
         {item.duplicateOf && (
           <p className="o-form-banner o-inbox-item__banner" role="status" data-tone="warning">

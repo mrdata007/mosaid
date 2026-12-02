@@ -1,22 +1,24 @@
 {
   "appearance": "المظهر",
-  "lightShort": "فاتح",
-  "darkShort": "داكن",
+  "lightShort": "الفاتح",
+  "darkShort": "الداكن",
   "light": "الوضع الفاتح",
   "dark": "الوضع الداكن",
   "rail": "فتح القائمة أو طيها",
   "back": "رجوع",
   "navigation": "التنقل",
-  "searchShort": "بحث…",
+  "searchShort": "البحث…",
   "openApp": "فتح {{name}}",
   "subscription": "الاشتراك",
   "home": "القائمة الرئيسية",
+  "homeNamed": "القائمة الرئيسية: التطبيقات",
   "apps": "التطبيقات",
   "legacy": {
     "title": "بيانات صيغتك السابقة",
     "help": "للاطلاع والتصدير فقط: هذه الوحدات لم تعد ضمن صيغتك. لم يُحذف أي شيء."
   },
   "userMenu": "قائمة المستخدم",
+  "userMenuNamed": "قائمة المستخدم: {{name}}",
   "logout": "تسجيل الخروج",
   "notBuilt": "هذه الشاشة قريباً.",
   "backHome": "العودة إلى الرئيسية",
@@ -38,7 +40,8 @@
     "activities": "الأنشطة",
     "moreRecords": "{{count}} إضافية",
     "messages": "الرسائل",
-    "notices": "تنبيهات الحسابات"
+    "notices": "تنبيهات الحسابات",
+    "noticesN": "تنبيهات الحسابات: {{n}}"
   },
   "notices": {
     "lockedFor_one": "تم حظر {{name}} لمدة {{count}} دقيقة (5 رموز PIN خاطئة)",
@@ -67,6 +70,7 @@
   },
   "sectionMenuShort": "القائمة",
   "sections": "قوائم التطبيق",
+  "sectionsNamed": "القائمة: قوائم التطبيق",
   "catalogueApps": {
     "discussion": "المناقشات",
     "calendrier": "التقويم",

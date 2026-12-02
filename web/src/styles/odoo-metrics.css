@@ -410,6 +410,11 @@
   --o-plan-strip-pad-block: 6px; /* provisional (plan 4b: thin strip, J01-06 JPEG) */
   --o-plan-strip-pad-inline: 16px; /* provisional (plan 4b) */
   --o-plan-strip-gap: 8px; /* provisional (plan 4b) */
+  /* FW3 phone strip: one thin line, 44 px tap area (WCAG 2.5.5) that overflows the line through a negative margin */
+  --o-plan-strip-phone-font: 13px;
+  --o-plan-strip-phone-line: 20px;
+  --o-plan-strip-tap: 44px;
+  --o-plan-strip-tap-pull: -12px;
   --o-plan-card-max: 480px;
   --o-plan-lock-icon: 48px;
   --o-plan-offers-max: 1040px;

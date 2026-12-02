@@ -244,6 +244,10 @@ export function buildSimt34File(data: ValidatedTransferData, now: Date): Generat
 
   // Record 04: Individual transfer line (500 ASCII chars)
   data.beneficiaries.forEach((b, idx) => {
+    const foldedName = asciiSimt(b.displayName, 40);
+    if (!/[A-Z0-9]/.test(foldedName)) {
+      throw new ApiError(409, 'simt_name_empty', b.displayName);
+    }
     const line =
       '04' +
       '34' +
@@ -251,7 +255,7 @@ export function buildSimt34File(data: ValidatedTransferData, now: Date): Generat
       data.emitterRib +
       b.rib +
       padZero(b.netToPayCentimes, 15) +
-      asciiSimt(b.displayName, 40) +
+      foldedName +
       asciiSimt(b.payslipNumber, 20) +
       asciiSimt(motif, 50) +
       execYmd +
