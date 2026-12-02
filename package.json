@@ -12,6 +12,7 @@
     "test:knowledge": "npm --prefix knowledge test",
     "deploy:localtest": "bash deploy/scripts/localtest.sh",
     "test:procurement": "cd services/procurement-intelligence && python -m pytest",
-    "test:procurement:integration": "cd api && node_modules/.bin/tsx integration/procurement.ts"
+    "test:procurement:integration": "cd api && node_modules/.bin/tsx integration/procurement.ts",
+    "test:release-load": "npm --prefix contract ci --no-audit --no-fund && npm --prefix knowledge ci --no-audit --no-fund && npm --prefix db ci --no-audit --no-fund && npm --prefix api ci --no-audit --no-fund && node api/tools/run-release-load.mjs"
   }
 }

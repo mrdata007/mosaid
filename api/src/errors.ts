@@ -7,6 +7,7 @@ export class ApiError extends Error {
   constructor(
     readonly status: number,
     readonly code: ApiErrorCode,
+    readonly detail?: string,
   ) {
     super(code);
   }
@@ -146,6 +147,13 @@ const CONFLICT: readonly DbCode[] = [
   'later_regularisation_posted',
   // Payroll C7 (0976)
   'payslip_incomplete',
+  // Payroll C8 (1000-1003, 1037)
+  'advance_exceeded',
+  'payments_exist',
+  'rib_missing',
+  'rib_invalid',
+  'transfer_already_paid',
+  'transfer_exists',
   // W4-4 (1030)
   'occasional_cheque_unsupported',
   // 1120 CNSS e-BDS
@@ -177,6 +185,10 @@ const DETAIL_CODES: readonly string[] = [
   'vat_exemption_activation_out_of_scope',
   // Payroll C7 (0976): the missing mention codes only (PAYSLIP_MENTION_CODES), never a value.
   'payslip_incomplete',
+  // Payroll C8 (1003, 1037): names the person/account with missing/invalid RIB, or last batch date|total on transfer_exists
+  'rib_missing',
+  'rib_invalid',
+  'transfer_exists',
   // 1120: the line number of a refused préétabli ('line N'), nothing else.
   'cnss_preetabli_invalid',
 ];
@@ -191,10 +203,11 @@ export const EXPORT_ERROR_STATUS = { export_too_large: 413, export_unavailable: 
 
 /** Maps an error thrown by a query. null = unknown (answer 500 internal). `detail` only for DETAIL_CODES. */
 export function mapDbError(err: unknown, language = 'fr'): { status: number; code: ApiErrorCode; detail?: string } | null {
-  if (err instanceof ApiError) return { status: err.status, code: err.code };
+  if (err instanceof ApiError) return err.detail ? { status: err.status, code: err.code, detail: err.detail } : { status: err.status, code: err.code };
   const e = err as { code?: unknown; message?: unknown; detail?: unknown };
   const sqlstate = typeof e.code === 'string' ? e.code : '';
   const message = typeof e.message === 'string' ? e.message : '';
+  if (sqlstate === 'P0001' && message === 'pin_required') return { status: 401, code: 'pin_required' };
   if (sqlstate === 'P0001' && Object.prototype.hasOwnProperty.call(DB_ERRORS, message)) {
     const mapped = DB_ERRORS[message] ?? null;
     if (mapped && message === 'cheque_future_date') {

@@ -115,6 +115,12 @@ export const skippedTables = {
     'ledger_occasional_payment_events',
     // 1032: the payees' name tokens that flag a bank line as personal
     'occasional_payee_name_tokens',
+    // Payroll C8 (1000-1003): mid-month advances, recoveries, run payments, transfer batches and settlement events
+    'salary_advances',
+    'salary_advance_recoveries',
+    'pay_run_payments',
+    'payroll_transfer_batches',
+    'ledger_payroll_settlement_events',
     // 1120: the CNSS préétablis (names, CNSS numbers, family allowances), their lines, and the declarations handed out
     'cnss_preetablis',
     'cnss_preetabli_lines',

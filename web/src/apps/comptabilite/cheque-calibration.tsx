@@ -6,6 +6,7 @@ import { useSession } from '../../auth/session';
 import { useLabel } from '../../shell/context';
 import { ErrorState } from '../../views/states/states';
 import type { LabelKey } from '../registry';
+import { LiveChequePrint } from './cheque-live';
 
 type Status = z.output<typeof PrinterStatus>;
 type Books = OpOutput<typeof instrumentBooksList>;
@@ -15,7 +16,7 @@ const base = '/v1/instrument-print/';
 export function ChequeCalibration({ books, lang }: { books: Books; lang: 'fr' | 'ar' }) {
   const label = useLabel(), client = useApiClient(), { transport } = useSession();
   const [selected, setSelected] = useState('');
-  const bookId = selected || books[0]?.id || '';
+  const bookId = books.some(b => b.id === selected) ? selected : books[0]?.id ?? '';
   const [printer, setPrinter] = useState('');
   const [status, setStatus] = useState<Status | null>(null);
   const [dx, setDx] = useState('0'), [dy, setDy] = useState('0');
@@ -50,7 +51,7 @@ export function ChequeCalibration({ books, lang }: { books: Books; lang: 'fr' | 
     setPreview(null); await lookup();
   }
   const changed = !!status && (offsets[0] !== status.settings.dx || offsets[1] !== status.settings.dy || sheet !== status.settings.sheet);
-  return <details className="o-money__row"><summary>{label(key('calibration'))}</summary>
+  return <><details className="o-money__row"><summary>{label(key('calibration'))}</summary>
     <fieldset disabled={busy} className="o-money">
       <label className="o-field">{label(key('formBook'))}<select value={bookId} className="o-field__input" onChange={e => { setSelected(e.target.value); reset(); }}>
         {books.map(b => <option value={b.id} key={b.id}>{[label(key(b.kind)), b.series, b.firstNumber].filter(Boolean).join(' · ')}</option>)}
@@ -76,5 +77,8 @@ export function ChequeCalibration({ books, lang }: { books: Books; lang: 'fr' | 
         <button type="button" onClick={() => void run(confirm)}>{label(key(preview.mode === 'scale' ? 'confirmScale' : 'confirmPosition'))}</button></>}
       {error != null && <ErrorState error={error} />}
     </fieldset>
-  </details>;
+  </details>
+    {bookId && <LiveChequePrint key={bookId} bookId={bookId} kind={books.find(b => b.id === bookId)!.kind}
+      profile={changed ? null : status}/>}
+  </>;
 }

@@ -3,6 +3,18 @@
   min-inline-size: min(560px, 80vw);
 }
 
+.o-cheque-live {
+  display: grid;
+  gap: var(--o-label-gap);
+  min-inline-size: 0;
+  margin: 0;
+  padding: var(--o-field-pad-block) 0;
+  border: 0;
+  overflow-wrap: anywhere;
+}
+.o-cheque-live input, .o-cheque-live select, .o-cheque-live textarea { max-inline-size: 100%; }
+.o-cheque-live__pdf { inline-size: 100%; max-block-size: 14rem; border: 0; }
+.o-cheque-live__number { margin-inline-end: 0.5em; }
 .o-money__docs {
   margin: 0 0 var(--o-label-gap);
   padding: 0;
