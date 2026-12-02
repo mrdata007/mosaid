@@ -258,8 +258,12 @@ export const PayRunTyped = z.strictObject({
   cnssMissingAck: z.boolean().optional(),
   /** Someone left out of the run (no pay terms, inactive) worked this month and RH knows why (excluded_has_time). */
   excludedTimeAck: z.boolean().optional(),
-  /** Monthly staff joining or leaving mid-month: RH typed the unpaid days (entered_in_month / left_in_month). */
+  /** Monthly staff joining or leaving mid-month: RH counts the month by hand (typed unpaid days) instead of the
+   *  automatic proration min(26, working days) / 26 (1020). Needed when the company's absence divisor is not 26. */
   partialMonthAck: z.boolean().optional(),
+  /** Day workers on timesheets: read the validated timesheets as daily presence for this run (1020): one date = one
+   *  day, up to half a working day = a half day, the time above a working day = overtime. */
+  timeMode: z.literal('daily_presence').optional(),
 }).refine((t) => (t.timeSourceOverride === undefined) === (t.overrideReason === undefined), { message: 'override_reason' });
 
 export const PayRunWarning = z.strictObject({

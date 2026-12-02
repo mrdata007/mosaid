@@ -199,6 +199,11 @@ export function mapDbError(err: unknown, language = 'fr'): { status: number; cod
       && /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}(?: [0-9]+)?$/.test(e.detail)) {
       return { ...mapped, detail: e.detail.slice(0, DETAIL_MAX) };
     }
+    // W4-3 for W4-2 (#252): posting refused because a payslip's CNSS disagrees with the person's "assujetti CNSS"
+    // switch (DETAIL 'cnss_subject:<…>'): the reason only, never who (payroll stays walled), so the screen can say it.
+    if (mapped && message === 'run_blocked' && typeof e.detail === 'string' && e.detail.startsWith('cnss_subject:')) {
+      return { ...mapped, detail: 'cnss_subject' };
+    }
     if (mapped && DETAIL_CODES.includes(message) && typeof e.detail === 'string' && e.detail.trim() !== '') {
       return { ...mapped, detail: e.detail.slice(0, DETAIL_MAX) };
     }
