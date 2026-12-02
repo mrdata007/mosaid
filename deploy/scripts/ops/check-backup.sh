@@ -6,6 +6,11 @@
 set -uo pipefail
 max_h="${BACKUP_MAX_AGE_HOURS:-26}"
 now="$(date -u +%s)"
+if [[ "${MOSAID_TEST_ALERT:-}" == 1 ]]; then
+  # `mosaid.sh test-alert backup`: the same alert path, forced, marked [TEST]; no backup file is touched.
+  /srv/deploy/alert.sh "[TEST] Mosaid backup alert on $(hostname): this is a test of the backup alert, nothing is wrong."
+  exit 0
+fi
 if [[ -s /backup/last-ok ]]; then
   last="$(cat /backup/last-ok)"
   age_h=$(( (now - last) / 3600 ))

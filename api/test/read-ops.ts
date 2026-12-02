@@ -38,6 +38,12 @@ export const READ_OPS = new Set([
   'payroll.runs_list',
   // Payroll C6 (0959-0961)
   'payroll.payslips_list',
+  // Payroll C8 (1000-1003)
+  'payroll.payment_sources',
+  'payroll.advances_list',
+  'payroll.advance_get',
+  'payroll.run_payments_list',
+  'payroll.transfer_batches_list',
   // W4-4 (1030-1031): occasional outside workers
   'payroll.occasional_get',
   'payroll.occasional_list',
@@ -189,6 +195,7 @@ export const READ_OPS = new Set([
   // Drive (0064)
   'drive_folders.list',
   'drive_folders.get',
+  'drive_folders.roles',
   'drive_documents.list',
   'drive_documents.aggregate',
   'drive_documents.get',

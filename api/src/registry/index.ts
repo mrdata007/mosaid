@@ -47,8 +47,8 @@ import { TEXT_CHAT_ENTRIES, TEXT_CHAT_INTERNAL_ENTRIES } from './text-chat.js';
 import { MAIL_ENTRIES } from './mail.js';
 // sage-task-1
 import { BANK_ACCOUNTS_ENTRIES } from './bank-accounts.js';
-// Payroll C2 (0952-0954)
-import { PAYROLL_ENTRIES } from './payroll.js';
+// Payroll C2 (0952-0954) + C8 (1000-1003)
+import { PAYROLL_ENTRIES, PAYROLL_INTERNAL_ENTRIES } from './payroll.js';
 import { PAYROLL_OCCASIONAL_ENTRIES } from './payroll-occasional.js';
 import { PAYROLL_CNSS_ENTRIES, PAYROLL_CNSS_INTERNAL_ENTRIES } from './payroll-cnss.js';
 // Payroll C11 (1110-1111): the annual salary declaration
@@ -157,6 +157,7 @@ export const INTERNAL_REGISTRY: ReadonlyMap<string, RegistryEntry> = toRegistry(
   ...INBOX_INTERNAL_ENTRIES,
   ...AI_INTERNAL_ENTRIES,
   ...IMPORTS_INTERNAL_ENTRIES,
+  ...PAYROLL_INTERNAL_ENTRIES,
   // 1120: CNSS préétabli import and BDS record (routes only)
   ...PAYROLL_CNSS_INTERNAL_ENTRIES,
   // Payroll C11: the DTS file route's read + export trace

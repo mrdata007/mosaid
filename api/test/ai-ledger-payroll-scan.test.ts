@@ -35,10 +35,10 @@ const REVIEWED: Record<string, [reason: string, sha256: string]> = {
     'ad2c295c4fd187f0b1dbec8e7b1f1758bb70f7ffe45879684278ff320997d60c'],
   'app._ledger_checks_purchases': ['supplier partner accounts and the vat_deductible accounts',
     'c10438249b9e99fca8312f28a2498aaf4155cce525e8e6aea962e81741e1509c'],
-  // W4-4 (1031): an occasional payment's hidden entry credits the bank; the bank_vs_typed row is left out for an AI
-  // caller of a company that has any (its difference would be their net pay). Re-reviewed with that change.
-  'app._ledger_checks_treasury': ['bank, cash and cheque rule accounts against payments; bank_vs_typed hidden from AI when occasional payments exist',
-    '3ca84883dc0b4df72390f89e05c65752661716826995bc9b594d8b8582600624'],
+  // W4-4 (1031) & W4-1 (1035): a payroll or occasional payment's hidden entry credits the bank; the bank_vs_typed row
+  // is left out for an AI caller of a company that has any (its difference would be net pay/settlements). Re-reviewed.
+  'app._ledger_checks_treasury': ['bank, cash and cheque rule accounts against payments; bank_vs_typed hidden from AI when occasional or payroll settlements exist',
+    'c22860262ced2a822cbddfadc049ead7b992dbdfd3672cfa028708d0c0800e2a'],
   'app._ledger_checks_stock': ['stock rule accounts against the stock value',
     '06c36a75f68baf3726905a24ba96433cbfec4cfc6b3a32b443c06d1d5e19ac37'],
   'app._ledger_checks_activation': ['the opening_balance account (8900)',

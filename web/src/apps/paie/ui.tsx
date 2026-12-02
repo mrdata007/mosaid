@@ -6,7 +6,7 @@ import { useTranslation } from 'react-i18next';
 import { useOp } from '../../api/query';
 import { Money } from '../../i18n/Money';
 import { Shape, type Status } from '../../mosaid/Shape';
-import { refusalOf, warningKey, type RefusalCode, type Run, type Warning } from './logic';
+import { refusalDetailOf, refusalOf, warningKey, type RefusalCode, type Run, type Warning } from './logic';
 
 const STATUS_LOOK: Record<Run['status'], { tone: string; s: Status }> = {
   brouillon: { tone: 'primary', s: 'draft' },
@@ -147,18 +147,18 @@ export function WarningList({ warnings, scope = 'person' }: { warnings: readonly
   );
 }
 
-export function RefusalLine({ code }: { code: RefusalCode | null }) {
+export function RefusalLine({ code, detail }: { code: RefusalCode | null; detail?: string }) {
   const { t } = useTranslation('paie');
   if (!code) return null;
   return (
     <p className="o-pa-note" data-tone="danger" role="alert">
-      {t(`errors.${code}`)}
+      {detail ? t(`errors.${code}`, { detail }) : t(`errors.${code}`)}
     </p>
   );
 }
 
 export function RefusalOf({ error }: { error: unknown }) {
-  return error ? <RefusalLine code={refusalOf(error)} /> : null;
+  return error ? <RefusalLine code={refusalOf(error)} detail={refusalDetailOf(error)} /> : null;
 }
 
 /** A big amount (net to pay): the size follows the box width, the digits never cut and never wrap inside. */
