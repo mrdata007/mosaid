@@ -418,19 +418,33 @@ describe('R1b the frais professionnels cap is regularised to the annual cap in D
     expect(rs.reduce((s, r) => s + r.totals.net_taxable_centimes!, 0)).toBe(dec.ytd_net_taxable_centimes);
   });
 
-  it('a mid-year hire above the cap: the annual cap prorated by the declared days / 312', async () => {
+  it('a mid-year hire above the cap: the annual cap prorated by months (6 / 12), whatever the days', async () => {
     // Hired mid-July (13 unpaid days of 26: 13 declared), 15 000,00 a month: 25 % = 3 750,00 > 2 916,66.
     // Cumulative: July 1 875,00 (under the cap), August 5 625,00, then 2 916,66 × N: 8 749,98, 11 666,64, 14 583,30.
-    // December: 13 + 5 × 26 = 143 days; 35 000 × 143 / 312 = 16 041,666… → 16 041,66; December 16 041,66 − 14 583,30
-    // = 1 458,36.
+    // December: 6 months; 35 000 × 6 / 12 = 17 500,00; December 17 500,00 − 14 583,30 = 2 916,70.
     const rs = await year([{ month: 7, inputs: monthly(1500000, { absence_days: 13 }) },
       ...range(8, 12).map((month) => ({ month, inputs: monthly(1500000) }))]);
     expect(rs.map((r) => r.totals.days_declared)).toEqual([13, 26, 26, 26, 26, 26]);
-    expect(fp(rs)).toEqual([187500, 375000, 312498, 291666, 291666, 145836]);
-    expect(rs[5]!.totals.ytd_frais_pro_centimes).toBe(1604166);
+    expect(fp(rs)).toEqual([187500, 375000, 312498, 291666, 291666, 291670]);
+    expect(rs[5]!.totals.ytd_frais_pro_centimes).toBe(1750000);
   });
 
-  it('a leaver in June is regularised in June: 35 000 × 156 / 312 = 17 500,00', async () => {
+  it('a half-time person (13 days a month, 6 000,00) keeps 2 100,00 every month, December included (no days cut)', async () => {
+    // 6 000 × 12 = 72 000 ≤ 78 000: 35 % = 2 100,00 < 2 916,66; December's cap (35 000,00) does not bite either.
+    const rs = await year(range(1, 12).map((month) => ({ month, inputs: monthly(600000, { days_declared: 13 }) })));
+    expect(rs.every((r) => r.totals.days_declared === 13)).toBe(true);
+    expect(fp(rs)).toEqual(Array(12).fill(210000));
+  });
+
+  it('a capped earner with 12 unpaid days of absence still ends the year on 35 000,00', async () => {
+    // March: 40 000 − 40 000 × 12 / 26 = 21 538,46; 25 % = 5 384,62 > 2 916,66: every month at the cap, December 2 916,74.
+    const rs = await year(range(1, 12).map((month) => ({ month, inputs: monthly(4000000, month === 3 ? { absence_days: 12 } : {}) })));
+    expect(rs[2]!.totals.days_declared).toBe(14);
+    expect(fp(rs)).toEqual([...Array(11).fill(291666), 291674]);
+    expect(rs[11]!.totals.ytd_frais_pro_centimes).toBe(3500000);
+  });
+
+  it('a leaver in June is regularised in June: 35 000 × 6 / 12 = 17 500,00', async () => {
     const rs = await year([...range(1, 5).map((month) => ({ month, inputs: monthly(4000000) })),
       { month: 6, inputs: monthly(4000000, { leaving: true }) }]);
     expect(fp(rs)).toEqual([...Array(5).fill(291666), 291670]);
