@@ -584,15 +584,15 @@ describe('W4-5 per-bank-account ledger sub-accounts and journals', () => {
         const [res] = await q<{ h: string[] }>(`SELECT app._ledger_ai_hidden_entries($1)::text[] AS h`, [multiCo.co.companyId]);
 
         // 3. 1035 _ledger_checks_treasury: with a settlement event present, AI channel suppresses BOTH bank_vs_typed:<id> and bank_vs_typed.
-        const checksBefore = await q<{ code: string }>(`SELECT code FROM app._ledger_checks_treasury('2026-02-28'::date)`);
+        const checksBefore = await q<{ code: string }>(`SELECT code FROM app._ledger_checks_treasury(NULL)`);
         await q(
-          `INSERT INTO public.ledger_payroll_settlement_events (company_id, source_id, source_event, journal_code, event_date, label, lines)
-           VALUES ($1, $2, 'pay', 'BQ1', '2026-02-15'::date, 'Paie', '[]'::jsonb)`,
+          `INSERT INTO public.ledger_payroll_settlement_events (company_id, source_id, source_event, kind, event_date, journal_code, label, lines, total_centimes)
+           VALUES ($1, $2, 'pay', 'wages', '2026-02-15'::date, 'BQ', 'Paie', '[{},{}]'::jsonb, 5000)`,
           [multiCo.co.companyId, randomUUID()],
         );
-        const checksAiWithSettlement = await q<{ code: string }>(`SELECT code FROM app._ledger_checks_treasury('2026-02-28'::date)`);
+        const checksAiWithSettlement = await q<{ code: string }>(`SELECT code FROM app._ledger_checks_treasury(NULL)`);
         await q(`SELECT set_config('app.ai_channel', '', true)`);
-        const checksHumanWithSettlement = await q<{ code: string }>(`SELECT code FROM app._ledger_checks_treasury('2026-02-28'::date)`);
+        const checksHumanWithSettlement = await q<{ code: string }>(`SELECT code FROM app._ledger_checks_treasury(NULL)`);
         await q('ROLLBACK');
         return {
           payEntryId: payEntry!.id,
