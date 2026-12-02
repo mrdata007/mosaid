@@ -15,12 +15,12 @@
 | **Release-bar API flow suites** | **14** |
 | **Release-bar API workflow cases** (31 ordinary, 8 expected failures) | **39** |
 | **Catalogue checker cases** (`api/test/release-catalogue.test.ts`) | **4** |
-| **Distinct rendered browser cases added** (one ordinary, two expected failures) | **3** |
-| **Final `green` rows** | **77** |
-| **Final issue-linked expected-failure rows** (8 API, two browser) | **10** |
+| **Distinct rendered browser cases added** (three ordinary, zero expected failures) | **3** |
+| **Final `green` rows** | **79** |
+| **Final issue-linked expected-failure rows** (8 API, zero browser) | **8** |
 | **Remaining catalogue rows without a test reference** | **0** |
 
-A green row points to a standard test for the behavior named in its steps. Browser and database references complement the API workflow tests. The linked browser cases render individual behaviors with synthetic server responses. Broader variants of #121 and #122 remain open.
+A green row points to a standard test for the behavior named in its steps. Browser and database references complement the API workflow tests. The linked browser cases render individual behaviors with synthetic server responses.
 
 ### Audited Trade Profiles & Built-In Roles
 
@@ -34,7 +34,7 @@ A green row points to a standard test for the behavior named in its steps. Brows
 
 ### Open release-bar issues and coverage
 
-Eight rows cite the issue and the test with the expected failure. The merged fixes #93, #94, #95, #100, #101, #111, and #114 are covered by ordinary passing regressions.
+Six rows cite the issue and the test with the expected failure. The merged fixes #93, #94, #95, #100, #101, #111, #114, #121, and #122 are covered by ordinary passing regressions.
 
 | Issue | Severity | Area | Summary | Test File |
 | --- | --- | --- | --- | --- |
@@ -44,8 +44,6 @@ Eight rows cite the issue and the test with the expected failure. The merged fix
 | `#113` | **S2** | Building sites | The pack classifier omits `public_contract` and `decompte`. The public HTTP schemas currently reject both types with `400 invalid_input` | `api/test/release-building-sites.test.ts` |
 | `#98` | **S3** | Stock | `stock.scrap` (`0755`) omits `can_see_stock_location` before `_fefo_pick`, leaking hidden site store stock oracle | `api/test/release-stock.test.ts` |
 | `#109` | **S3** | Building sites | `attendance.list` shows stale `present`, `halfDay`, and `headCount` after `attendance.day_correct` | `api/test/release-building-sites.test.ts` |
-| `#121` | **S3** | Phone & Arabic | Purchase analysis shows a French month in Arabic mode | `web/e2e/achats.spec.ts` |
-| `#122` | **S3** | Phone & Arabic | Drive workspace padding does not mirror in Arabic. The Marchés profile grid fits in the tested 375 px Chrome fixture | `web/e2e/documents.spec.ts` and `web/e2e/marches-reco.spec.ts` |
 
 ---
 
@@ -138,7 +136,7 @@ Eight rows cite the issue and the test with the expected failure. The merged fix
 | phone 375 px & Arabic | Web UI Arabic mode (`dir="rtl"`, `lang="ar"`) | Switch language via UserMenu -> confirm `<html dir="rtl" lang="ar">` and Arabic screen rendering | owner | `web/e2e/arabic.spec.ts::switches to Arabic via UserMenu, sets dir="rtl" and lang="ar", and renders Arabic UI` | green |
 | phone 375 px & Arabic | Login and PIN layout at 375 px | Render both screens at 375 px and verify a 12 px vertical gap between stacked buttons | signed-out member | `web/e2e/auth.spec.ts::A4: stacked buttons on phone Login and PIN screens have at least 12 px vertical gap` | green |
 | phone 375 px & Arabic | Marchés search profile at 375 px | Render a populated French profile and verify the grid and its fields fit the 375 px viewport | owner | `web/e2e/marches-reco.spec.ts::#122: Marchés search profile fields fit in a 375 px viewport` | green |
-| phone 375 px & Arabic | Drive workspace panel spacing in Arabic RTL | Compare computed logical padding on the populated French and Arabic Drive panel. Inbox and Marchés spacing and Drive tree-row variants remain outside this case | owner | `web/e2e/documents.spec.ts::#122: the Drive workspace panel mirrors its padding in Arabic` | test.fail #122 |
-| phone 375 px & Arabic | Purchase analysis month in Arabic | Open the order-date filter in Arabic RTL and compare the rendered November label with `ar-MA`. Other screens, money and hints remain outside this case | achats | `web/e2e/achats.spec.ts::#121: Achats Analyse renders the selected month in Arabic` | test.fail #121 |
+| phone 375 px & Arabic | Drive workspace panel spacing in Arabic RTL | Compare computed logical padding on the populated French and Arabic Drive panel and workspace rows | owner | `web/e2e/documents.spec.ts::#122: the Drive workspace panel mirrors its padding in Arabic` | green |
+| phone 375 px & Arabic | Purchase analysis month in Arabic | Open the order-date filter in Arabic RTL and compare the rendered November label with `ar-MA` | achats | `web/e2e/achats.spec.ts::#121: Achats Analyse renders the selected month in Arabic` | green |
 
 The desktop and phone Playwright projects each run the same three rendered cases. The catalogue counts each case once.
