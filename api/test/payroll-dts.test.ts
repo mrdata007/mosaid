@@ -1,6 +1,6 @@
 // Payroll C11 through the server: the ops of the salary declaration and POST /v1/payroll/dts/file (payroll.dts_year + the
 // XML writer). Invented company and people only. The file is refused (409 dts_incomplete) while the year names something
-// missing; once filled, the zip holds one XML at its root, valid against Mosaid's structural schema, whose totals are the
+// missing; once filled, the file is a plain XML (a zip with it at its root on request), valid against Mosaid's structural schema, whose totals are the
 // posted payslips'; payroll.declare only (rh yes, admin no); no PIN; refused on an AI channel; nothing is stored.
 import { randomUUID } from 'node:crypto';
 import { inflateRawSync } from 'node:zlib';
@@ -13,7 +13,7 @@ import { seedCompany, type SeededCompany } from '../../db/src/seed.js';
 import { createTestDb, type TestDb } from '../../db/src/testing.js';
 import type { DbPool } from '../src/db.js';
 import { runOp, type ExecDeps } from '../src/executor.js';
-import { validateDtsStructure } from '../src/payroll/dts-xml.js';
+import { dh, validateDtsStructure } from '../src/payroll/dts-xml.js';
 import { INTERNAL_REGISTRY, REGISTRY } from '../src/registry/index.js';
 import { buildServer } from '../src/server.js';
 import { bearer, fakeSessions, poolFor, testConfig } from './helpers.js';
@@ -116,18 +116,19 @@ describe('POST /v1/payroll/dts/file', () => {
     expect([res.statusCode, res.json().code]).toEqual([409, 'dts_incomplete']);
     const y = DtsYear.parse(await runOp(exec, entry('payroll.dts_year'), 'rh', { year: 2026 }));
     expect(y.missing.map((m) => [m.code, m.name ?? null])).toEqual([
-      ['company_tax_id', null], ['company_legal_name', null], ['company_commune', null], ['company_address', null],
+      ['company_tax_id', null], ['company_legal_name', null], ['company_owner_name', null], ['company_owner_id', null],
+      ['company_commune', null], ['company_address', null],
       ['employee_name', 'Salariée fictive déclaration'],
     ]);
   });
 
-  it('filled through the ops: the zip holds one XML, valid, with the posted figures; the XML alone on request; nothing stored', async () => {
+  it('filled through the ops: the plain XML, valid, with the posted figures and the representative; the same XML zipped on request; nothing stored', async () => {
     await t.asAdmin((q) => q(`INSERT INTO company_legal_details (company_id, legal_name, tax_id, address, city, cnss_number)
                                VALUES ($1, 'Couture Fictive SARL', '50505050', '5 rue de l''Essai', 'Fès', '1122334')`, [c.companyId]));
     const communes = (await runOp(exec, entry('payroll.dts_communes'), 'rh', {})) as { code: string; label: string }[];
     const fes = communes.find((x) => x.label.startsWith('FES-'))!;
     await runOp(exec, entry('payroll.dts_declarant_set'), 'rh', { clientEventId: randomUUID(), communeCode: fes.code, fax: null,
-      ownerLastName: null, ownerFirstName: null, ownerIdDocType: null, ownerIdNumber: null });
+      ownerLastName: 'GERANT', ownerFirstName: 'FICTIF', ownerIdDocType: 'cin', ownerIdNumber: 'ZT999000' });
     await runOp(exec, entry('payroll.dts_identity_set'), 'rh', { clientEventId: randomUUID(), employeeId: employee, lastName: 'FICTIVE',
       firstName: 'COUTURIERE', idDocType: 'cin', taxId: '', pprNumber: null, employeeNumber: ' 0007 ' });
     // numMatricule: digits only (the contract refuses through /v1/op, the database refuses a direct call).
@@ -150,33 +151,41 @@ describe('POST /v1/payroll/dts/file', () => {
     expect(await exports()).toEqual([]);
     const files = async () => (await t.asAdmin((q) => q<{ n: number }>('SELECT count(*)::int AS n FROM files WHERE company_id = $1', [c.companyId])))[0]!.n;
     const before = await files();
-    const res = await file('rh', { year: 2026 });
-    expect(res.statusCode).toBe(200);
-    expect(res.headers['content-type']).toBe('application/zip');
-    expect(res.headers['cache-control']).toBe('private, no-store');
-    expect(res.headers['content-disposition']).toBe('attachment; filename="DTS_50505050_2026.zip"');
-    const { name, data } = unzipOne(res.rawPayload);
-    expect(name).toBe('DTS_50505050_2026.xml');
+    // The default: the plain XML, named as the file Simpl-IR accepted.
+    const plain = await file('rh', { year: 2026 });
+    expect(plain.statusCode).toBe(200);
+    expect(plain.headers['content-type']).toBe('application/xml; charset=utf-8');
+    expect(plain.headers['cache-control']).toBe('private, no-store');
+    expect(plain.headers['content-disposition']).toBe('attachment; filename="TraitementEtSalaire_50505050_2026.xml"');
+    const data = plain.body;
     expect(await validateDtsStructure(data)).toEqual({ valid: true, errors: [] });
     const [direct] = await t.asAdmin((q) => q<{ gross: string; ir: string; net: string }>(
       `SELECT sum(gross_centimes)::text AS gross, sum(ir_centimes)::text AS ir, sum(net_taxable_centimes)::text AS net
          FROM payslips WHERE company_id = $1 AND status = 'valide'`, [c.companyId]));
-    const dirhams = (v: string) => (Number(v) / 100).toFixed(2);
+    const dirhams = (v: string) => dh(Number(v));
     expect(data).toContain(`<montantPermanent>${dirhams(direct!.gross)}</montantPermanent>`);
+    expect(data).toContain(`<totalSommePayeRTS>${dirhams(direct!.gross)}</totalSommePayeRTS>`);
     expect(data).toContain(`<totalMtIrPrelevePP>${dirhams(direct!.ir)}</totalMtIrPrelevePP>`);
     expect(data).toContain(`<totalMtRevenuNetImposablePP>${dirhams(direct!.net)}</totalMtRevenuNetImposablePP>`);
     expect(data).toContain(`<code>${fes.code}</code>`);
+    expect(data).toContain('<nom>GERANT</nom><prenom>FICTIF</prenom><raisonSociale>Couture Fictive SARL</raisonSociale>');
+    expect(data).toContain('<numeroCIN>ZT999000</numeroCIN>');
     expect(data).toContain('<numCNI>ZT111222</numCNI>');
-    expect(data).toContain('<numMatricule>0007</numMatricule>');
-    expect(data).toContain('<reference>REF-FICTIVE</reference>');
+    expect(data).toContain('<numMatricule>000007</numMatricule>');
+    // The IR payment is typed (the screen and the warnings use it) but never written in the file.
+    expect(data).not.toContain('REF-FICTIVE');
+    expect(data).not.toContain('listVersements');
 
-    const plain = await file('rh', { year: 2026, format: 'xml' });
-    expect(plain.statusCode).toBe(200);
-    expect(plain.headers['content-type']).toBe('application/xml; charset=utf-8');
-    expect(plain.body).toBe(data);
+    const res = await file('rh', { year: 2026, format: 'zip' });
+    expect(res.statusCode).toBe(200);
+    expect(res.headers['content-type']).toBe('application/zip');
+    expect(res.headers['content-disposition']).toBe('attachment; filename="TraitementEtSalaire_50505050_2026.zip"');
+    const zipped = unzipOne(res.rawPayload);
+    expect(zipped.name).toBe('TraitementEtSalaire_50505050_2026.xml');
+    expect(zipped.data).toBe(data);
     expect(await files()).toBe(before);
     // The export trace: one row per file handed out (the 409 earlier wrote none), committed before the answer.
-    expect(await exports()).toEqual([{ year: 2026, format: 'zip', people: 1, by: c.userIds.rh }, { year: 2026, format: 'xml', people: 1, by: c.userIds.rh }]);
+    expect(await exports()).toEqual([{ year: 2026, format: 'xml', people: 1, by: c.userIds.rh }, { year: 2026, format: 'zip', people: 1, by: c.userIds.rh }]);
     expect(INTERNAL_REGISTRY.get('payroll.dts_file')?.guard).toEqual({ permission: 'payroll.declare' });
     expect(REGISTRY.has('payroll.dts_file')).toBe(false);
   });
