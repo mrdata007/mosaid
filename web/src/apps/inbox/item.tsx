@@ -410,7 +410,7 @@ export function ItemForm({ itemId, crumbs, onOpen, onBack }: { itemId: string; c
 
   const item = q.data;
   const title = item ? (item.reference ?? item.partnerName ?? item.readPartnerName ?? t('item.untitled', { date: localText(item.receivedAtLocal) })) : t('title');
-  const head = <ControlPanel start={<Breadcrumbs crumbs={crumbs(title)} />} />;
+  const head = <ControlPanel start={<Breadcrumbs crumbs={crumbs(title)} heading={!item} />} />;
   if (q.isPending || q.isError || !item)
     return (
       <div className="o-form-view o-inbox">

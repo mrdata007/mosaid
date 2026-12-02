@@ -117,4 +117,22 @@ describe('Contacts form: field messages', () => {
     expect(screen.queryByText('Nombre invalide')).toBeNull();
     expect(calls('customers.update')).toHaveLength(0);
   });
+
+  // FW4 (MOS-UI-003): the ICE message is the field's error: red, linked, the field invalid, the cursor in it
+  it('a refused ICE marks the field invalid, links its message, moves the cursor there; the field takes digits only, 15 at most', async () => {
+    const { user } = renderAt(`/a/contacts/contacts/${FIRST.id}`, EDIT);
+    const ice = await screen.findByRole('textbox', { name: 'ICE' }, { timeout: 15000 });
+    expect(ice).toHaveAttribute('inputmode', 'numeric');
+    expect(ice).toHaveAttribute('maxlength', '15');
+    await user.clear(ice);
+    await user.type(ice, '123');
+    expect(ice).not.toHaveAttribute('aria-invalid');
+    await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
+    await waitFor(() => expect(ice).toHaveAttribute('aria-invalid', 'true'));
+    const message = within(fieldOf(ice)).getByText("L'ICE doit avoir 15 chiffres.");
+    expect(message).toHaveAttribute('role', 'alert');
+    expect(message).toHaveClass('o-field__error');
+    expect(ice.getAttribute('aria-describedby')?.split(' ')).toContain(message.id);
+    await waitFor(() => expect(ice).toHaveFocus());
+  });
 });

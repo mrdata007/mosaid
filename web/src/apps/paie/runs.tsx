@@ -609,7 +609,7 @@ function RunPage({ runId }: { runId: string }) {
   return (
     <div className="o-list-view o-pa">
       <ControlPanel
-        start={<Breadcrumbs crumbs={crumbs} />}
+        start={<Breadcrumbs crumbs={crumbs} heading={!person} />}
         end={
           granted.has('payroll.prepare') &&
           r.status === 'brouillon' && (
