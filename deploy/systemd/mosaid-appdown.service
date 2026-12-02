@@ -1,0 +1,12 @@
+# App-down probe (gate 9): healthz of the app and API names; alert after 2 failed rounds in a row, one per
+# incident, then a recovery message. Host side (no Docker needed). Started by mosaid-appdown.timer every 2 minutes.
+[Unit]
+Description=Mosaid app-down probe
+
+[Service]
+Type=oneshot
+Environment=MOSAID_ENV_FILE=/etc/mosaid/mosaid.env
+Environment=APPDOWN_STATE_DIR=/var/lib/mosaid-appdown
+StateDirectory=mosaid-appdown
+WorkingDirectory=@MOSAID_DIR@
+ExecStart=@MOSAID_DIR@/deploy/scripts/appdown-probe.sh

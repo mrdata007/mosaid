@@ -332,6 +332,21 @@ Commandes / commands (`deploy/mosaid.sh`, fichier des secrets par défaut `/etc/
    battement de cœur optionnel `BACKUP_HEARTBEAT_URL` (service externe qui alerte quand les pings
    s'arrêtent, même si tout le serveur est éteint).
 
+**Alertes sur le téléphone, application en panne, retour arrière / Phone alerts, app-down, rollback** (gate 9, 10) :
+
+- *Ali configure / Ali sets up* (rien dans git) : installer l'application gratuite **ntfy** sur son téléphone,
+  s'abonner à un sujet au nom long et aléatoire, puis le lead met `ALERT_NTFY_URL=https://ntfy.sh/<sujet>` dans
+  `/etc/mosaid/mosaid.env` (ou `ALERT_WEBHOOK_URL` pour Slack etc.). Le nom du sujet est le seul secret.
+  The same channel serves the failed-unit alerts, the backup dead-man check and the app-down probe.
+- `mosaid-appdown.timer` (toutes les 2 min, côté hôte, sans Docker) : `/healthz` des noms app et API ; après 2
+  échecs de suite : UNE alerte « DOWN » par incident, puis un message « BACK » au retour.
+- Test forcé, sans panne réelle : `deploy/mosaid.sh test-alert backup` (une alerte `[TEST]` backup) et
+  `deploy/mosaid.sh test-alert appdown` (un message `[TEST]` DOWN puis un `[TEST]` BACK).
+- Retour arrière : `deploy/mosaid.sh rollback --list | --dry-run <tag> | <tag>` : sauvegarde d'abord, anciennes images
+  sur la base ACTUELLE (aucune migration défaite ni lancée), puis le même smoke test que le déploiement. `up` garde les
+  images remplacées sous `prev-<date>` (les 5 dernières). Journal : `docs/reviews/rollback-drill-template.md`.
+  Retour à la dernière version : `deploy/mosaid.sh restart`.
+
 **Purge du Drive / Drive purge** (0101) : chaque nuit à 01:30 (`mosaid-purge-drive.timer` ->
 `deploy/mosaid.sh purge-drive`; essai sans rien changer : `deploy/mosaid.sh purge-drive --dry-run`).
 Supprime pour de bon la corbeille après son délai, les photos (CIN + visage) d'un ouvrier refusé, la
