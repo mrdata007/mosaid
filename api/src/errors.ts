@@ -7,6 +7,7 @@ export class ApiError extends Error {
   constructor(
     readonly status: number,
     readonly code: ApiErrorCode,
+    readonly detail?: string,
   ) {
     super(code);
   }
@@ -150,8 +151,19 @@ const CONFLICT: readonly DbCode[] = [
   'later_regularisation_posted',
   // Payroll C7 (0976)
   'payslip_incomplete',
+  // Payroll C8 (1000-1003, 1037)
+  'advance_exceeded',
+  'payments_exist',
+  'rib_missing',
+  'rib_invalid',
+  'transfer_already_paid',
+  'transfer_exists',
   // W4-4 (1030)
   'occasional_cheque_unsupported',
+  // 1120 CNSS e-BDS
+  'cnss_preetabli_other_month',
+  'cnss_preetabli_other_affiliate',
+  'cnss_company_number_missing',
 ];
 
 function statusOf(code: DbCode): number {
@@ -177,6 +189,12 @@ const DETAIL_CODES: readonly string[] = [
   'vat_exemption_activation_out_of_scope',
   // Payroll C7 (0976): the missing mention codes only (PAYSLIP_MENTION_CODES), never a value.
   'payslip_incomplete',
+  // Payroll C8 (1003, 1037): names the person/account with missing/invalid RIB, or last batch date|total on transfer_exists
+  'rib_missing',
+  'rib_invalid',
+  'transfer_exists',
+  // 1120: the line number of a refused préétabli ('line N'), nothing else.
+  'cnss_preetabli_invalid',
 ];
 const DETAIL_MAX = 500;
 const CHEQUE_DATE_ERROR = {
@@ -189,10 +207,11 @@ export const EXPORT_ERROR_STATUS = { export_too_large: 413, export_unavailable: 
 
 /** Maps an error thrown by a query. null = unknown (answer 500 internal). `detail` only for DETAIL_CODES. */
 export function mapDbError(err: unknown, language = 'fr'): { status: number; code: ApiErrorCode; detail?: string } | null {
-  if (err instanceof ApiError) return { status: err.status, code: err.code };
+  if (err instanceof ApiError) return err.detail ? { status: err.status, code: err.code, detail: err.detail } : { status: err.status, code: err.code };
   const e = err as { code?: unknown; message?: unknown; detail?: unknown };
   const sqlstate = typeof e.code === 'string' ? e.code : '';
   const message = typeof e.message === 'string' ? e.message : '';
+  if (sqlstate === 'P0001' && message === 'pin_required') return { status: 401, code: 'pin_required' };
   if (sqlstate === 'P0001' && Object.prototype.hasOwnProperty.call(DB_ERRORS, message)) {
     const mapped = DB_ERRORS[message] ?? null;
     if (mapped && message === 'cheque_future_date') {
@@ -202,6 +221,11 @@ export function mapDbError(err: unknown, language = 'fr'): { status: number; cod
     if (mapped && message === 'over_allocated' && typeof e.detail === 'string'
       && /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}(?: [0-9]+)?$/.test(e.detail)) {
       return { ...mapped, detail: e.detail.slice(0, DETAIL_MAX) };
+    }
+    // W4-3 for W4-2 (#252): posting refused because a payslip's CNSS disagrees with the person's "assujetti CNSS"
+    // switch (DETAIL 'cnss_subject:<…>'): the reason only, never who (payroll stays walled), so the screen can say it.
+    if (mapped && message === 'run_blocked' && typeof e.detail === 'string' && e.detail.startsWith('cnss_subject:')) {
+      return { ...mapped, detail: 'cnss_subject' };
     }
     if (mapped && DETAIL_CODES.includes(message) && typeof e.detail === 'string' && e.detail.trim() !== '') {
       return { ...mapped, detail: e.detail.slice(0, DETAIL_MAX) };

@@ -119,15 +119,15 @@ describe('through the executor', () => {
       .toMatchObject({ number: 'BP-2026-0001', status: 'annule' });
   });
 
-  it('answers the C6 codes with their HTTP status: run_empty, advances_unsupported (409)', async () => {
-    // March: the person typed with an advance taken back.
+  it('answers the C6/C8 codes with their HTTP status: not_found on unknown advance (404), run_empty (409)', async () => {
+    // March: the person typed with an unregistered advance reference: C8 refuses it (not_found).
     const march = ((await runOp(exec, entry('payroll.run_open'), 'rh', { clientEventId: randomUUID(), year: 2026, month: 3 })) as { id: string }).id;
     await runOp(exec, entry('payroll.run_fill'), 'rh', { clientEventId: randomUUID(), runId: march, employeeId: employee,
       typed: { advances: [{ ref: 'avance-fictive', amountCentimes: 10000 }] } });
     await runOp(exec, entry('payroll.run_compute'), 'rh', { runId: march });
     await runOp(exec, entry('payroll.run_check'), 'owner', { clientEventId: randomUUID(), runId: march });
     expect(await err(runOp(exec, entry('payroll.run_post'), 'owner', { clientEventId: randomUUID(), runId: march })))
-      .toEqual({ status: 409, code: 'advances_unsupported' });
+      .toEqual({ status: 404, code: 'not_found' });
     // A month before the person was hired: nobody to pay.
     await t.asAdmin((q) => q(`UPDATE employees SET hired_on = '2026-05-01' WHERE id = $1`, [employee]));
     const april = ((await runOp(exec, entry('payroll.run_open'), 'rh', { clientEventId: randomUUID(), year: 2026, month: 4 })) as { id: string }).id;

@@ -57,6 +57,9 @@ export interface FieldDef<D, R> {
   stub?: boolean;
   /** Hook: extra lines under the field (e.g. the customer's address and ICE, catalogue V-03). */
   useHint?: (draft: D, rec: R | null) => string | null;
+  /** char: the on-screen keyboard (an ICE is digits only: inputMode 'numeric') and the longest value typed (FW4). */
+  inputMode?: 'numeric' | 'decimal' | 'tel' | 'email';
+  maxLength?: number;
   /** 'note': the hint as Odoo's italic grey help text under a field (e.g. V-11 invoice policy). */
   hintStyle?: 'note';
   /** Words after the value on the same line (e.g. a product's cost "par Unité", catalogue V-11). */

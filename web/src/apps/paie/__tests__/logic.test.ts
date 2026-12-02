@@ -13,6 +13,9 @@ import {
   defaultStep,
   draftOf,
   fillShape,
+  partialMonth,
+  sourceLabelKey,
+  timeRead,
   parseHalfDays,
   parseHours,
   parseMonthInput,
@@ -32,6 +35,7 @@ import {
   type Person,
   type RunRow,
   type SettingsRow,
+  type Typed,
 } from '../logic';
 
 const at = (o: unknown, path: string) => path.split('.').reduce<unknown>((n, k) => (n && typeof n === 'object' ? (n as Record<string, unknown>)[k] : undefined), o);
@@ -97,7 +101,8 @@ describe('typing', () => {
   });
 
   it('a day worker on Pointage: no day count, no CNSS days, overtime only moved out of the roll-call total', () => {
-    expect(fillShape('jour', 'attendance')).toEqual({ fullDays: false, workedMinutes: false, daysDeclared: false, absenceDays: false, overtime: ['night', 'restDay', 'restNight'] });
+    // W4-3: the shape also says whether the daily presence switch is offered (never under Pointage).
+    expect(fillShape('jour', 'attendance')).toEqual({ fullDays: false, workedMinutes: false, daysDeclared: false, absenceDays: false, presenceSwitch: false, overtime: ['night', 'restDay', 'restNight'] });
     const d = { ...blank(), fullDays: '20', overtime: { day: '3', night: '2', restDay: '', restNight: '' }, paidHolidayDays: '1' };
     // what does not fit is left out (the server would refuse it), what fits is sent
     expect(typedOf(d, 'jour', 'attendance', parseMoney)).toEqual({ paidHolidayDays: 1, overtimeMinutes: { night: 120 } });
@@ -263,5 +268,72 @@ describe('codes in words', () => {
     expect(refusalOf(new ApiFailure(409, 'something_new' as never))).toBe('other');
     expect(refusalOf(new Error('x'))).toBe('other');
     expect(fr.controle.ratesTitle).toBe('Taux non validés par le comptable');
+  });
+});
+
+// W4-3 (1020): daily presence and the proration of a partial month, read from what the server stored.
+describe('W4-3: daily presence and partial months', () => {
+  it('the switch is offered to a day worker on timesheets only; with it the day bucket is the remainder', () => {
+    expect(fillShape('jour', 'timesheets').presenceSwitch).toBe(true);
+    expect(fillShape('jour', 'timesheets').overtime).toEqual(['day', 'night', 'restDay', 'restNight']);
+    expect(fillShape('jour', 'timesheets', true).overtime).toEqual(['night', 'restDay', 'restNight']);
+    for (const [basis, source] of [['jour', 'attendance'], ['jour', 'manual'], ['heure', 'timesheets'], ['mois', 'timesheets']] as const) {
+      expect(fillShape(basis, source, true).presenceSwitch, `${basis} ${source}`).toBe(false);
+    }
+  });
+
+  it('typedOf sends timeMode only where it fits; a switch to typed time drops it; the day bucket is never sent under it', () => {
+    const d = { ...blank(), dailyPresence: true, overtime: { day: '2', night: '1', restDay: '', restNight: '' } };
+    expect(typedOf(d, 'jour', 'timesheets', parseMoney)).toEqual({ timeMode: 'daily_presence', overtimeMinutes: { night: 60 } });
+    expect(typedOf(d, 'mois', 'manual', parseMoney)).toEqual({ overtimeMinutes: { day: 120, night: 60 } });
+    expect(typedOf({ ...d, manual: true, reason: 'Feuilles perdues', fullDays: '3' }, 'jour', 'timesheets', parseMoney)).toEqual({
+      timeSourceOverride: 'manual', overrideReason: 'Feuilles perdues', fullDays: 3, overtimeMinutes: { day: 120, night: 60 } });
+    // A stored switch comes back on, and is never kept twice through FillDraft.kept.
+    const again = draftOf({ timeMode: 'daily_presence', futureKey: 1 } as Typed);
+    expect(again.dailyPresence).toBe(true);
+    expect(again.kept).toEqual({ futureKey: 1 });
+    expect(typedOf(again, 'jour', 'timesheets', parseMoney)).toEqual({ futureKey: 1, timeMode: 'daily_presence' });
+    expect(typedOf({ ...again, dailyPresence: false }, 'jour', 'timesheets', parseMoney)).toEqual({ futureKey: 1 });
+  });
+
+  it('reads what daily presence counted and the partial month; anything else is null', () => {
+    expect(timeRead({ source: { time: { kind: 'timesheets', mode: 'daily_presence', rows: 22, minutes: 10_440, days: 22, full_days: 21, half_days: 1, overtime_minutes: 120 } } }))
+      .toEqual({ kind: 'presence', fullDays: 21, halfDays: 1, overtimeMinutes: 120, rows: 22 });
+    expect(timeRead({ source: { time: { kind: 'timesheets', rows: 1, minutes: 480, days: 1 } } })).toEqual({ kind: 'timesheets', minutes: 480, days: 1, rows: 1 });
+    expect(partialMonth({ source: { partial_month: { from: '2026-04-10', to: '2026-04-30', working_days: 18, paid_days: 18, month_days: 26, absence_days: 8 } } }))
+      .toEqual({ from: '2026-04-10', to: '2026-04-30', workingDays: 18, paidDays: 18, monthDays: 26, absenceDays: 8 });
+    expect(partialMonth({ source: { time: { kind: 'manual' } } })).toBeNull();
+    expect(partialMonth({ source: null })).toBeNull();
+    expect(partialMonth({ source: { partial_month: { from: '2026-04-10', to: '2026-04-30' } } })).toBeNull();
+  });
+
+  it('the source chip: typed time first, then daily presence (timesheets only), then the terms', () => {
+    expect(sourceLabelKey({ timeSource: 'timesheets' }, { timeMode: 'daily_presence' })).toBe('presence');
+    expect(sourceLabelKey({ timeSource: 'timesheets' }, { timeMode: 'daily_presence', timeSourceOverride: 'manual', overrideReason: 'r' })).toBe('manual');
+    expect(sourceLabelKey({ timeSource: 'attendance' }, { timeMode: 'daily_presence' })).toBe('attendance');
+    expect(sourceLabelKey({ timeSource: 'timesheets' }, {})).toBe('timesheets');
+  });
+
+  it('every new sentence exists in French and Arabic', () => {
+    const at = (o: unknown, path: string) => path.split('.').reduce<unknown>((x, k) => (x as Record<string, unknown> | undefined)?.[k], o);
+    for (const key of ['source.presence', 'read.presence', 'read.presenceOvertime', 'read.partialMonth', 'fill.dailyPresence', 'fill.dailyPresenceHelp',
+      'fill.overtimeHelp.presence', 'field.time_mode', 'warn.partial_month_divisor', 'warn.declared_days_capped',
+      'warn.partial_month_and_absence', 'warn.declared_days_override']) {
+      expect(typeof at(fr, key), `fr ${key}`).toBe('string');
+      expect(typeof at(ar, key), `ar ${key}`).toBe('string');
+    }
+    expect(warningKey('partial_month_divisor')).toBe('warn.partial_month_divisor');
+    expect(warningKey('declared_days_capped')).toBe('warn.declared_days_capped');
+  });
+});
+
+// W4-3 for W4-2 (#252): posting refused for a person outside the CNSS is said in words, never the raw detail.
+describe('W4-3: run_blocked for a person outside the CNSS', () => {
+  it('maps run_blocked with the cnss_subject detail to its own sentence; any other run_blocked stays run_blocked', () => {
+    expect(refusalOf(new ApiFailure(409, 'run_blocked', undefined, 'cnss_subject'))).toBe('run_blocked_cnss_subject');
+    expect(refusalOf(new ApiFailure(409, 'run_blocked'))).toBe('run_blocked');
+    expect(fr.errors.run_blocked_cnss_subject).toMatch(/non assujettie à la CNSS/);
+    expect(ar.errors.run_blocked_cnss_subject).toMatch(/غير خاضع للضمان الاجتماعي/);
+    expect(fr.errors.run_blocked_cnss_subject).not.toMatch(/cnss_subject/);
   });
 });

@@ -65,6 +65,7 @@ export const issuedGet = defineOp({
   output: Issued.extend({
     cause: z.string().nullable(), drawerName: z.string().nullable(), drawerAddress: z.string().nullable(),
     wordsText: z.string().nullable(), paymentId: Id.nullable(),
+    givenTo: z.string().nullable().optional(), rejectReason: z.string().nullable().optional(), noticeReceivedOn: IsoDate.nullable().optional(),
     preparedBy: Id, preparedAt: Timestamp, cancelledBy: Id.nullable(), cancelledAt: Timestamp.nullable(), cancelReason: z.string().nullable(),
     allocations: z.array(PaymentAllocation.extend({ grossCentimes: Amount, fiscal: SettlementEvidence })),
   }),

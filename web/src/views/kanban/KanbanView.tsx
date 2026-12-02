@@ -62,7 +62,7 @@ function Card({ def, row, onOpen: openRecord }: { def: AnyKanban; row: never; on
       <article className="o-kanban__card o-kanban__card--image" role="button" tabIndex={0} onClick={onOpen} onKeyDown={keys}>
         <div className="o-kanban__image">{src ? <Photo src={src} alt={def.title(row)} /> : <PictureIcon className="o-kanban__image-art" />}</div>
         <div className="o-kanban__details o-kanban__details--image">
-          <span className="o-kanban__title o-kanban__title--wrap">{def.title(row)}</span>
+          <span className="o-kanban__title o-kanban__title--wrap" title={def.title(row)}>{def.title(row)}</span>
           {(def.lines?.(row) ?? []).map((l, i) => (
             <span key={i} className="o-kanban__muted">
               {l}
@@ -85,7 +85,7 @@ function Card({ def, row, onOpen: openRecord }: { def: AnyKanban; row: never; on
           {def.initials ? <span className="o-kanban__initials">{initialsOf(def.title(row))}</span> : def.picture(row) === 'company' ? <BuildingIcon /> : <PersonIcon />}
         </div>
         <div className="o-kanban__details">
-          <span className="o-kanban__title">{def.title(row)}</span>
+          <span className="o-kanban__title" title={def.title(row)}>{def.title(row)}</span>
           {sub && <span className="o-kanban__subline">{sub}</span>}
           {(def.activity || def.counters) && (
             <div className="o-kanban__line o-kanban__line--end">
@@ -118,7 +118,7 @@ function Card({ def, row, onOpen: openRecord }: { def: AnyKanban; row: never; on
       }}
     >
       <div className="o-kanban__line">
-        <span className="o-kanban__title">{def.title(row)}</span>
+        <span className="o-kanban__title" title={def.title(row)}>{def.title(row)}</span>
         {amount !== null && (
           <span className="o-kanban__amount">
             <Money centimes={amount} />

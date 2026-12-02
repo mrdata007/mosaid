@@ -158,12 +158,16 @@ function specimen(doc: Doc, layout: InstrumentLayout, mode: Mode, lang: PrintPap
   }
   doc.restore();
 }
-export interface InstrumentPage { layout: InstrumentLayout; profile: PrintProfile; paper: PrintPaper; mode: Mode }
+export interface InstrumentPage { layout: InstrumentLayout; profile: PrintProfile; paper: PrintPaper; mode: Mode; deliveryId?: string }
 export async function renderInstrumentPages(pages: InstrumentPage[]): Promise<Buffer> {
   if (!pages.length || pages.length > 25) invalid();
+  // Each live snapshot carries a random delivery marker. Two otherwise identical physical
+  // forms must have distinct receipt hashes, even when the bank numbers never appear on paper.
+  const delivery = pages.map(page => page.deliveryId).filter(Boolean).join(' ');
   const doc = new PDFDocument({
     autoFirstPage: false, margin: 0, compress: false,
-    info: { Title: 'Mosaid', CreationDate: new Date('2000-01-01T00:00:00Z'), ModDate: new Date('2000-01-01T00:00:00Z') }
+    info: { Title: 'Mosaid', CreationDate: new Date('2000-01-01T00:00:00Z'), ModDate: new Date('2000-01-01T00:00:00Z'),
+      ...(delivery && { Subject: delivery }) }
   });
   // PDFKit finalizes ViewerPreferences itself in end().
   const pdf = doc as unknown as { _root: { data: { ViewerPreferences?: { data: Record<string, unknown> } } }; ref: (data: object) => { data: Record<string, unknown> } };

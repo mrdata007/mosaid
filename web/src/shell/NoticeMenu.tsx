@@ -23,6 +23,8 @@ type Notice = OpOutput<typeof noticesMine>[number];
 export function noticeText(t: TFunction<'shell'>, n: Pick<Notice, 'kind' | 'subjectName' | 'lockMinutes'>): string {
   const name = n.subjectName;
   switch (n.kind) {
+    case 'issued_paper_rejected':
+      return t('notices.issuedPaperRejected');
     case 'owner_recovered':
       return t('notices.recovered', { name });
     case 'recovery_email_set':
@@ -77,7 +79,7 @@ export function NoticeMenu() {
   const unread = rows.filter((r) => !r.read).length;
   return (
     <Dropdown
-      label={t('systray.notices')}
+      label={unread > 0 ? t('systray.noticesN', { n: unread }) : t('systray.notices')}
       align="end"
       buttonClassName="o-navbar__item o-navbar__icon"
       menuClassName="o-menu o-activity-menu"
@@ -95,11 +97,13 @@ export function NoticeMenu() {
             <Link
               key={n.id}
               to={
-                n.kind === 'owner_transfer_initiated'
-                  ? '/a/parametres/general?section=utilisateurs'
-                  : n.kind === 'email_cleared' || n.kind === 'owner_transfer_requested' || n.kind === 'owner_transfer_cancelled'
-                    ? '/profil'
-                    : `/a/parametres/utilisateurs/${encodeURIComponent(n.subjectUserId)}`
+                n.kind === 'issued_paper_rejected'
+                  ? '/a/comptabilite/portefeuille'
+                  : n.kind === 'owner_transfer_initiated'
+                    ? '/a/parametres/general?section=utilisateurs'
+                    : n.kind === 'email_cleared' || n.kind === 'owner_transfer_requested' || n.kind === 'owner_transfer_cancelled'
+                      ? '/profil'
+                      : `/a/parametres/utilisateurs/${encodeURIComponent(n.subjectUserId)}`
               }
               className="o-activity-menu__group o-notice"
               data-unread={n.read ? undefined : 'true'}

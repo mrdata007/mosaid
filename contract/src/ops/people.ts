@@ -127,6 +127,7 @@ export const NoticeKind = z.enum([
   'email_cleared',
   // 0691 GA-02: a first sign-in resumed at the PIN step in a new browser (password saved, no PIN yet)
   'pin_setup_resumed',
+  'issued_paper_rejected',
   // 1086: owner transfer initiated (owner tamper alarm), requested (nominee), cancelled, or completed
   'owner_transfer_initiated',
   'owner_transfer_requested',

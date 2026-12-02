@@ -6,7 +6,7 @@ import { useTranslation } from 'react-i18next';
 import { useOp } from '../../api/query';
 import { Money } from '../../i18n/Money';
 import { Shape, type Status } from '../../mosaid/Shape';
-import { refusalOf, warningKey, type RefusalCode, type Run, type Warning } from './logic';
+import { refusalDetailOf, refusalOf, warningKey, type RefusalCode, type Run, type Warning } from './logic';
 
 const STATUS_LOOK: Record<Run['status'], { tone: string; s: Status }> = {
   brouillon: { tone: 'primary', s: 'draft' },
@@ -89,6 +89,12 @@ export function warningParams(w: Warning): Record<string, string | number> {
   if (typeof d === 'number' || typeof d === 'string') return { detail: d };
   if (d && typeof d === 'object') {
     const o = d as Record<string, unknown>;
+    // W4-3 (1020): partial_month_divisor says the company's absence divisor.
+    if (o.absence_divisor_days !== undefined) return { detail: '', divisor: Number(o.absence_divisor_days), month: Number(o.month_days ?? 26) };
+    // W4-3 Fable review: partial_month_and_absence { prorated, typed, total }; declared_days_override { typed, computed }.
+    const qty = (v: unknown) => String(Number(v ?? 0)).replace('.', ',');
+    if (o.prorated !== undefined) return { detail: '', prorated: qty(o.prorated), typed: qty(o.typed), total: qty(o.total) };
+    if (o.computed !== undefined) return { detail: '', typed: qty(o.typed), computed: qty(o.computed) };
     return { detail: '', days: String(o.attendance_days ?? 0).replace('.', ','), lines: Number(o.timesheet_lines ?? 0) };
   }
   return { detail: '' };
@@ -141,18 +147,18 @@ export function WarningList({ warnings, scope = 'person' }: { warnings: readonly
   );
 }
 
-export function RefusalLine({ code }: { code: RefusalCode | null }) {
+export function RefusalLine({ code, detail }: { code: RefusalCode | null; detail?: string }) {
   const { t } = useTranslation('paie');
   if (!code) return null;
   return (
     <p className="o-pa-note" data-tone="danger" role="alert">
-      {t(`errors.${code}`)}
+      {detail ? t(`errors.${code}`, { detail }) : t(`errors.${code}`)}
     </p>
   );
 }
 
 export function RefusalOf({ error }: { error: unknown }) {
-  return error ? <RefusalLine code={refusalOf(error)} /> : null;
+  return error ? <RefusalLine code={refusalOf(error)} detail={refusalDetailOf(error)} /> : null;
 }
 
 /** A big amount (net to pay): the size follows the box width, the digits never cut and never wrap inside. */

@@ -82,7 +82,7 @@ export function NewPersonPage() {
             <button type="button" className="o-btn o-btn--secondary" disabled={busy} onClick={() => navigate('/a/parametres/utilisateurs')}>
               {t('newPerson.cancel')}
             </button>
-            <Breadcrumbs crumbs={[{ label: t('menu.utilisateurs'), to: '/a/parametres/utilisateurs' }, { label: t('newPerson.title') }]} />
+            <Breadcrumbs crumbs={[{ label: t('menu.utilisateurs'), to: '/a/parametres/utilisateurs' }, { label: t('newPerson.title') }]} heading={false} />
           </>
         }
       />
