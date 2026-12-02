@@ -615,4 +615,293 @@ describe('W4-5 per-bank-account ledger sub-accounts and journals', () => {
     expect(hiddenProbe.humanCodes.some((c) => c === 'bank_vs_typed')).toBe(true);
     expect(hiddenProbe.humanCodes.some((c) => c.startsWith('bank_vs_typed:'))).toBe(true);
   });
+
+  it('routes payroll transfers (pay-run payment, salary advance, occasional payment) from bank 2 to Cr 51412 on BQ2', async () => {
+    const ctx = await seedInvoicing(t, 'Paie Multi Banque SARL');
+    await qUser(ctx, `SELECT app.set_payroll_enabled(true)`);
+    await t.asAdmin(async (x) => {
+      await x(`SELECT app.admin_verify_legal_parameter(code, valid_from, 'Comptable Test', '2026-11-30T09:00:00Z', 'Validation Test')
+                 FROM legal_parameters WHERE code LIKE 'payroll.%' AND valid_from = '2026-01-01'`);
+    });
+    const keyId = await addKey(ctx);
+    const bank1 = await addBankAccount(ctx, keyId, 'Attijari Paie', 'Attijariwafa', '4101');
+    const bank2 = await addBankAccount(ctx, keyId, 'CIH Paie', 'CIH Bank', '4102');
+    await activateLedger(ctx, '2026-01-01');
+
+    // Seed employee + posted 2026-01 pay run.
+    const [empRow] = await t.asAdmin((x) =>
+      x<{ id: string }>(
+        `INSERT INTO public.employees (company_id, display_name, face_photo_path, hourly_cost_centimes, worker_kind, cnss_number, cnss_state, hired_on, active)
+         VALUES ($1, 'Karim Salarié Fictif', 'p/f.jpg', 0, 'permanent', 'PR2CNSS01', 'immatricule', '2020-01-01', true)
+         RETURNING id::text AS id`,
+        [ctx.co.companyId],
+      ),
+    );
+    const empId = empRow!.id;
+    await qUser(ctx, `SELECT app.employee_pay_terms_set_once($1, $2, '2026-01-01', 'mois', 800000, 'manual', '2020-01-01', false, 'cdi')`, [randomUUID(), empId], 'rh');
+    await qUser(ctx, `SELECT app.employee_pay_facts_set_once($1, $2, '2026-01-01', 0, 'celibataire', NULL, 'virement')`, [randomUUID(), empId], 'rh');
+
+    const runId = (await qUser<{ id: string }>(ctx, `SELECT app.payroll_run_open_once($1, 2026, 1)::text AS id`, [randomUUID()], 'rh'))[0]!.id;
+    await qUser(ctx, `SELECT app.payroll_run_compute($1)`, [runId], 'rh');
+    await qUser(ctx, `SELECT app.payroll_run_check_once($1, $2)`, [randomUUID(), runId], 'owner');
+    await qUser(ctx, `SELECT app.payroll_run_post_once($1, $2)`, [randomUUID(), runId], 'owner');
+
+    // 1. Pay-run wages transfer from bank 2 -> Cr 51412 on BQ2.
+    const payId = (
+      await qUser<{ id: string }>(
+        ctx,
+        `SELECT app.payroll_run_pay_once($1, $2, 'wages', 'virement', '2026-02-05'::date, 100000, $3, NULL, 'VIR-PAIE-B2', NULL)::text AS id`,
+        [randomUUID(), runId, bank2],
+        'owner',
+      )
+    )[0]!.id;
+    expect((await entrySummary(ctx, 'pay_run', payId)).map((l) => `${l.event} ${l.journal} ${l.side} ${l.code} ${l.amount}`)).toEqual([
+      'pay BQ2 Dr 4432 100000',
+      'pay BQ2 Cr 51412 100000',
+    ]);
+
+    // 2. Salary advance transfer from bank 2 -> Cr 51412 on BQ2.
+    const advId = (
+      await qUser<{ id: string }>(
+        ctx,
+        `SELECT app.salary_advance_give_once($1, $2, 50000, '2026-02-06'::date, 'virement', $3, NULL, 'next', NULL, 'Avance B2')::text AS id`,
+        [randomUUID(), empId, bank2],
+        'owner',
+      )
+    )[0]!.id;
+    expect((await entrySummary(ctx, 'pay_run', advId)).map((l) => `${l.event} ${l.journal} ${l.side} ${l.code} ${l.amount}`)).toEqual([
+      'advance BQ2 Dr 3431 50000',
+      'advance BQ2 Cr 51412 50000',
+    ]);
+
+    // 3. Occasional payment transfer from bank 2 -> Cr 51412 on BQ2.
+    const payeeId = (
+      await qUser<{ id: string }>(
+        ctx,
+        `SELECT app.payroll_occasional_payee_save_once($1, NULL, 'Prestataire B2 Fictif', 'AB990011', 'Casablanca')::text AS id`,
+        [randomUUID()],
+        'rh',
+      )
+    )[0]!.id;
+    const occId = (
+      await qUser<{ id: string }>(
+        ctx,
+        `SELECT app.payroll_occasional_create_once($1, $2, '2026-02-07'::date, 100000, 'Prestation ponctuelle B2', 'virement', $3)::text AS id`,
+        [randomUUID(), payeeId, bank2],
+        'rh',
+      )
+    )[0]!.id;
+    await qUser(ctx, `SELECT app.payroll_occasional_confirm_once($1, $2)`, [randomUUID(), occId], 'owner');
+    const occLines = await entrySummary(ctx, 'occasional_payment', occId);
+    expect(occLines.map((l) => `${l.event} ${l.journal} ${l.side} ${l.code} ${l.amount}`)).toEqual([
+      'post BQ2 Dr 61351 100000',
+      'post BQ2 Cr 44525 30000',
+      'post BQ2 Cr 51412 70000',
+    ]);
+
+    // Confirm bank 1 was NOT credited by any of the bank 2 payroll transfers.
+    const bank1Lines = await qUser<{ code: string }>(
+      ctx,
+      `SELECT account_code AS code FROM app.ledger_bank_lines($1, '2026-01-01'::date, '2026-12-31'::date)`,
+      [bank1],
+    );
+    expect(bank1Lines).toEqual([]);
+  });
+
+  it('AI wall in ledger_bank_reconciliation NULLs statement, typed, unreconciled net, and variance per row and in total when payroll/occasional events exist', async () => {
+    const today = (await qUser<{ d: string }>(multiCo, `SELECT app.today()::text AS d`))[0]!.d;
+
+    type ReconRow = {
+      bankAccountId: string | null;
+      statementBalanceCentimes: string | null;
+      typedBalanceCentimes: string | null;
+      unreconciledStatementNetCentimes: string | null;
+      varianceCentimes: string | null;
+    };
+    type ReconOut = {
+      accounts: ReconRow[];
+      total: {
+        statementBalanceCentimes: string | null;
+        typedBalanceCentimes: string | null;
+        unreconciledStatementNetCentimes: string | null;
+        varianceCentimes: string | null;
+      };
+    };
+
+    const probe = await t.asAdmin(async (q) => {
+      await q('BEGIN');
+      try {
+        await q(`SELECT set_config('app.company_id', $1, true), set_config('app.user_id', $2, true)`, [
+          multiCo.co.companyId,
+          multiCo.co.userIds.owner,
+        ]);
+        // Human sees statement/typed/unreconciled/variance before and after settlement event.
+        await q(
+          `INSERT INTO public.ledger_payroll_settlement_events (company_id, source_id, source_event, kind, event_date, journal_code, label, lines, total_centimes)
+           VALUES ($1, $2, 'pay', 'wages', '2026-02-15'::date, 'BQ2', 'Paie AI test', '[{},{}]'::jsonb, 5000)`,
+          [multiCo.co.companyId, randomUUID()],
+        );
+        const [humanRes] = await q<{ r: ReconOut }>(`SELECT app.ledger_bank_reconciliation($1::date) AS r`, [today]);
+        await q(`SELECT set_config('app.ai_channel', '1', true)`);
+        const [aiResSettlement] = await q<{ r: ReconOut }>(`SELECT app.ledger_bank_reconciliation($1::date) AS r`, [today]);
+        await q('ROLLBACK');
+
+        // Also check occasional_payment event alone triggers the same AI wall.
+        await q('BEGIN');
+        await q(`SELECT set_config('app.company_id', $1, true), set_config('app.user_id', $2, true), set_config('app.ai_channel', '1', true)`, [
+          multiCo.co.companyId,
+          multiCo.co.userIds.owner,
+        ]);
+        await q(
+          `INSERT INTO public.ledger_occasional_payment_events (company_id, payment_id, event, event_date, label, lines, total_centimes)
+           VALUES ($1, $2, 'post', '2026-02-15'::date, 'Occasionnel AI test', '[{},{}]'::jsonb, 5000)`,
+          [multiCo.co.companyId, randomUUID()],
+        );
+        const [aiResOcc] = await q<{ r: ReconOut }>(`SELECT app.ledger_bank_reconciliation($1::date) AS r`, [today]);
+        await q('ROLLBACK');
+
+        return { human: humanRes!.r, aiSettlement: aiResSettlement!.r, aiOcc: aiResOcc!.r };
+      } catch (err) {
+        await q('ROLLBACK');
+        throw err;
+      }
+    });
+
+    // Human has non-null figures.
+    expect(probe.human.total.statementBalanceCentimes).not.toBeNull();
+    expect(probe.human.total.typedBalanceCentimes).not.toBeNull();
+    expect(probe.human.total.unreconciledStatementNetCentimes).not.toBeNull();
+    expect(probe.human.total.varianceCentimes).not.toBeNull();
+
+    // Under AI channel (both settlement and occasional), all 4 fields are NULL per row AND in total.
+    for (const aiOut of [probe.aiSettlement, probe.aiOcc]) {
+      expect(aiOut.accounts.length).toBeGreaterThan(0);
+      for (const row of aiOut.accounts) {
+        expect(row.statementBalanceCentimes).toBeNull();
+        expect(row.typedBalanceCentimes).toBeNull();
+        expect(row.unreconciledStatementNetCentimes).toBeNull();
+        expect(row.varianceCentimes).toBeNull();
+      }
+      expect(aiOut.total.statementBalanceCentimes).toBeNull();
+      expect(aiOut.total.typedBalanceCentimes).toBeNull();
+      expect(aiOut.total.unreconciledStatementNetCentimes).toBeNull();
+      expect(aiOut.total.varianceCentimes).toBeNull();
+    }
+  });
+
+  it('legacy 5141 balance stays attributed (labelled) under bank 1 after adding a second bank, with no auto entry and bank 1 variance = 0', async () => {
+    const ctx = await seedInvoicing(t, 'Société Transition 5141 SARL');
+    const keyId = await addKey(ctx);
+
+    // 1. Start with a single bank account and live ledger.
+    const bank1 = await addBankAccount(ctx, keyId, 'Attijari Historique', 'Attijariwafa', '5501');
+    await activateLedger(ctx, '2026-01-01');
+
+    // Post a 40 000 centimes transfer -> lands on legacy 5141 / BQ.
+    const legPay = (
+      await qUser<{ id: string }>(
+        ctx,
+        `SELECT app.record_customer_payment_once($1, $2, 'transfer'::app.payment_method, 40000, '2026-01-15'::date, '{}'::jsonb, NULL, '[]'::jsonb, $3)::text AS id`,
+        [randomUUID(), ctx.p.customer, bank1],
+      )
+    )[0]!.id;
+    expect((await entrySummary(ctx, 'payment', legPay)).map((l) => `${l.journal} ${l.side} ${l.code} ${l.amount}`)).toEqual([
+      'BQ Dr 5141 40000',
+      'BQ Cr 3421 40000',
+    ]);
+
+    // 2. Add a second bank account -> bank 1 gets BQ1 (carries_legacy_5141 = true) + 51411, bank 2 gets BQ2 + 51412.
+    const bank2 = await addBankAccount(ctx, keyId, 'BMCE Secondaire', 'Bank of Africa', '5502');
+
+    // No automatic entry rewritten on 5141: legacy balance on 5141 is still 40000.
+    const [bal5141] = await t.asAdmin((x) =>
+      x<{ bal: string }>(
+        `SELECT coalesce(sum(l.debit_centimes - l.credit_centimes), 0)::text AS bal
+           FROM public.ledger_lines l
+           JOIN public.ledger_accounts a ON a.company_id = l.company_id AND a.id = l.account_id
+          WHERE l.company_id = $1 AND a.code = '5141'`,
+        [ctx.co.companyId],
+      ),
+    );
+    expect(bal5141!.bal).toBe('40000');
+
+    // 3. New transfers after the switch land on 51411 (bank 1) and 51412 (bank 2).
+    await qUser(
+      ctx,
+      `SELECT app.record_customer_payment_once($1, $2, 'transfer'::app.payment_method, 15000, '2026-02-01'::date, '{}'::jsonb, NULL, '[]'::jsonb, $3)`,
+      [randomUUID(), ctx.p.customer, bank1],
+    );
+    await qUser(
+      ctx,
+      `SELECT app.record_customer_payment_once($1, $2, 'transfer'::app.payment_method, 20000, '2026-02-02'::date, '{}'::jsonb, NULL, '[]'::jsonb, $3)`,
+      [randomUUID(), ctx.p.customer, bank2],
+    );
+
+    // 4. Import balanced statements matching real bank balances: bank 1 = 55000 (40000 legacy + 15000 new), bank 2 = 20000.
+    await qUser(ctx, `SELECT app.bank_statement_grid_once($1, $2, '2026-01-01'::date, '2026-02-28'::date, 0, 55000, $3::jsonb, $4)`, [
+      randomUUID(),
+      bank1,
+      JSON.stringify([
+        ['2026-01-15', 'VIR CLIENT HISTO', 40000, 40000],
+        ['2026-02-01', 'VIR CLIENT NOUVEAU', 15000, 55000],
+      ]),
+      fingerprint(),
+    ]);
+    await qUser(ctx, `SELECT app.bank_statement_grid_once($1, $2, '2026-02-01'::date, '2026-02-28'::date, 0, 20000, $3::jsonb, $4)`, [
+      randomUUID(),
+      bank2,
+      JSON.stringify([['2026-02-02', 'VIR CLIENT B2', 20000, 20000]]),
+      fingerprint(),
+    ]);
+
+    const today = (await qUser<{ d: string }>(ctx, `SELECT app.today()::text AS d`))[0]!.d;
+    await qUser(ctx, `SELECT app.set_bank_balance_once($1, $2::date, 55000, $3)`, [randomUUID(), today, bank1]);
+    await qUser(ctx, `SELECT app.set_bank_balance_once($1, $2::date, 20000, $3)`, [randomUUID(), today, bank2]);
+
+    const recon = await qUser<{
+      r: {
+        accounts: {
+          bankAccountId: string | null;
+          accountCode: string;
+          ledgerBalanceCentimes: string;
+          legacyBalanceCentimes: string | null;
+          legacyLabel: string | null;
+          statementBalanceCentimes: string | null;
+          varianceCentimes: string | null;
+        }[];
+        total: { ledgerBalanceCentimes: string; statementBalanceCentimes: string; varianceCentimes: string };
+      };
+    }>(ctx, `SELECT app.ledger_bank_reconciliation($1::date) AS r`, [today]);
+
+    // Only the two real bank rows (no separate orphan 5141 row); bank 1 carries labelled legacy 5141 and has variance = 0!
+    expect(recon[0]!.r.accounts).toHaveLength(2);
+    const byId = new Map(recon[0]!.r.accounts.map((a) => [a.bankAccountId, a]));
+    expect(byId.get(bank1)).toMatchObject({
+      accountCode: '51411',
+      ledgerBalanceCentimes: '55000',
+      legacyBalanceCentimes: '40000',
+      legacyLabel: 'Historique 5141 inclus',
+      statementBalanceCentimes: '55000',
+      varianceCentimes: '0',
+    });
+    expect(byId.get(bank2)).toMatchObject({
+      accountCode: '51412',
+      ledgerBalanceCentimes: '20000',
+      legacyBalanceCentimes: null,
+      legacyLabel: null,
+      statementBalanceCentimes: '20000',
+      varianceCentimes: '0',
+    });
+    expect(recon[0]!.r.total).toMatchObject({
+      ledgerBalanceCentimes: '75000',
+      statementBalanceCentimes: '75000',
+      varianceCentimes: '0',
+    });
+
+    // bank_vs_typed:<bank1> also includes legacy 5141 so diff = 0.
+    const checks = await qUser<{ code: string; diff_centimes: string }>(ctx, `SELECT code, diff_centimes::text FROM app.ledger_checks($1::date)`, [today]);
+    expect(checks.find((c) => c.code === `bank_vs_typed:${bank1}`)?.diff_centimes).toBe('0');
+    expect(checks.find((c) => c.code === `bank_vs_typed:${bank2}`)?.diff_centimes).toBe('0');
+    expect(checks.find((c) => c.code === 'bank_vs_typed')?.diff_centimes).toBe('0');
+  });
 });

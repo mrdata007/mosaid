@@ -15,6 +15,7 @@
 
 ALTER TABLE public.ledger_journals
   ADD COLUMN bank_account_id uuid,
+  ADD COLUMN carries_legacy_5141 boolean NOT NULL DEFAULT false,
   ADD CONSTRAINT ledger_journals_bank_fk
     FOREIGN KEY (company_id, bank_account_id) REFERENCES public.bank_accounts (company_id, id);
 
@@ -36,11 +37,17 @@ ALTER TABLE public.ledger_journals
   ADD CONSTRAINT ledger_journals_code_check
     CHECK (code IN ('VT', 'AC', 'BQ', 'CS', 'ST', 'OD', 'AN') OR code ~ '^BQ[1-9][0-9]*$'),
   ADD CONSTRAINT ledger_journals_bank_code_check
-    CHECK ((bank_account_id IS NULL) = (code !~ '^BQ[1-9][0-9]*$'));
+    CHECK ((bank_account_id IS NULL) = (code !~ '^BQ[1-9][0-9]*$')),
+  ADD CONSTRAINT ledger_journals_legacy_bank_check
+    CHECK (NOT carries_legacy_5141 OR bank_account_id IS NOT NULL);
 
 CREATE UNIQUE INDEX ledger_journals_bank_account_uniq
   ON public.ledger_journals (company_id, bank_account_id)
   WHERE bank_account_id IS NOT NULL;
+
+CREATE UNIQUE INDEX ledger_journals_legacy_5141_uniq
+  ON public.ledger_journals (company_id)
+  WHERE carries_legacy_5141;
 
 ALTER TABLE public.ledger_account_rules
   DROP CONSTRAINT IF EXISTS ledger_account_rules_scope_type_check,
@@ -87,25 +94,50 @@ ALTER TABLE public.bank_balance_entries
 CREATE INDEX bank_balance_entries_bank_idx
   ON public.bank_balance_entries (company_id, bank_account_id, as_of DESC, entered_at DESC, id DESC);
 
+-- Widen ledger_payroll_settlement_events.journal_code (1000:17) to allow per-bank BQn journals.
+DO $$
+DECLARE
+  c record;
+BEGIN
+  FOR c IN
+    SELECT conname
+      FROM pg_constraint
+     WHERE conrelid = 'public.ledger_payroll_settlement_events'::regclass AND contype = 'c'
+       AND pg_get_constraintdef(oid) LIKE '%journal_code%'
+  LOOP
+    EXECUTE format('ALTER TABLE public.ledger_payroll_settlement_events DROP CONSTRAINT %I', c.conname);
+  END LOOP;
+END $$;
+
+ALTER TABLE public.ledger_payroll_settlement_events
+  ADD CONSTRAINT ledger_payroll_settlement_events_journal_code_check
+    CHECK (journal_code IN ('BQ', 'CS') OR journal_code ~ '^BQ[1-9][0-9]*$');
+
+ALTER TABLE public.occasional_payments
+  ADD COLUMN bank_account_id uuid,
+  ADD CONSTRAINT occasional_payments_bank_fk
+    FOREIGN KEY (company_id, bank_account_id) REFERENCES public.bank_accounts (company_id, id);
+
 -- ---------------------------------------------------------------------------------------------
 -- 2. Provisioning and resolution helpers
 -- ---------------------------------------------------------------------------------------------
 
-CREATE FUNCTION app._ledger_ensure_bank_accounts(p_company uuid) RETURNS void
+CREATE FUNCTION app._ledger_ensure_bank_accounts(p_company uuid, p_legacy_bank_id uuid DEFAULT NULL) RETURNS void
   LANGUAGE plpgsql VOLATILE SECURITY DEFINER
   SET search_path = app, public, pg_temp
   AS $$
   DECLARE
-    v_parent  public.ledger_accounts;
-    v_cnt     bigint;
-    b         record;
-    v_n       integer;
-    v_sub_n   integer;
-    v_j_code  text;
-    v_a_code  text;
-    v_acc_id  uuid;
-    v_has_j   boolean;
-    v_has_r   boolean;
+    v_parent     public.ledger_accounts;
+    v_cnt        bigint;
+    b            record;
+    v_n          integer;
+    v_sub_n      integer;
+    v_j_code     text;
+    v_a_code     text;
+    v_acc_id     uuid;
+    v_has_j      boolean;
+    v_has_r      boolean;
+    v_has_legacy boolean;
   BEGIN
     IF p_company IS NULL THEN
       RETURN;
@@ -122,6 +154,11 @@ CREATE FUNCTION app._ledger_ensure_bank_accounts(p_company uuid) RETURNS void
     IF v_cnt <= 1 THEN
       RETURN;
     END IF;
+
+    SELECT EXISTS (
+      SELECT 1 FROM public.ledger_journals j
+       WHERE j.company_id = p_company AND j.carries_legacy_5141
+    ) INTO v_has_legacy;
 
     FOR b IN
       SELECT x.id, x.label, x.active
@@ -151,8 +188,19 @@ CREATE FUNCTION app._ledger_ensure_bank_accounts(p_company uuid) RETURNS void
           v_n := v_n + 1;
         END LOOP;
 
-        INSERT INTO public.ledger_journals (company_id, code, name, bank_account_id)
-        VALUES (p_company, v_j_code, left('Banque — ' || b.label, 100), b.id);
+        INSERT INTO public.ledger_journals (company_id, code, name, bank_account_id, carries_legacy_5141)
+        VALUES (
+          p_company, v_j_code, left('Banque — ' || b.label, 100), b.id,
+          (NOT v_has_legacy AND p_legacy_bank_id IS NOT NULL AND b.id = p_legacy_bank_id)
+        );
+        IF NOT v_has_legacy AND p_legacy_bank_id IS NOT NULL AND b.id = p_legacy_bank_id THEN
+          v_has_legacy := true;
+        END IF;
+      ELSIF NOT v_has_legacy AND p_legacy_bank_id IS NOT NULL AND b.id = p_legacy_bank_id THEN
+        UPDATE public.ledger_journals j
+           SET carries_legacy_5141 = true
+         WHERE j.company_id = p_company AND j.bank_account_id = b.id;
+        v_has_legacy := true;
       END IF;
 
       IF NOT v_has_r THEN
@@ -202,8 +250,22 @@ CREATE FUNCTION app.tg_bank_account_ledger_sync() RETURNS trigger
   LANGUAGE plpgsql SECURITY DEFINER
   SET search_path = app, public, pg_temp
   AS $$
+  DECLARE
+    v_cnt         bigint;
+    v_legacy_bank uuid;
   BEGIN
-    PERFORM app._ledger_ensure_bank_accounts(NEW.company_id);
+    IF TG_OP = 'INSERT' THEN
+      -- When the company transitions from 1 bank to 2, mark the bank that existed alone before the switch
+      -- so historical 5141 entries stay attributed to it without rewriting ledger_lines.
+      SELECT count(*) INTO v_cnt FROM public.bank_accounts x WHERE x.company_id = NEW.company_id;
+      IF v_cnt = 2 THEN
+        SELECT x.id INTO v_legacy_bank
+          FROM public.bank_accounts x
+         WHERE x.company_id = NEW.company_id AND x.id <> NEW.id
+         LIMIT 1;
+      END IF;
+    END IF;
+    PERFORM app._ledger_ensure_bank_accounts(NEW.company_id, v_legacy_bank);
     IF TG_OP = 'UPDATE' AND NEW.label IS DISTINCT FROM OLD.label THEN
       UPDATE public.ledger_journals j
          SET name = CASE WHEN j.name = left('Banque — ' || OLD.label, 100)
@@ -241,7 +303,7 @@ CREATE FUNCTION app._ledger_bank_target(
   OUT account_id uuid,
   OUT journal_code text
 )
-  LANGUAGE plpgsql VOLATILE SECURITY DEFINER
+  LANGUAGE plpgsql STABLE SECURITY DEFINER
   SET search_path = app, public, pg_temp
   AS $$
   DECLARE
@@ -256,7 +318,6 @@ CREATE FUNCTION app._ledger_bank_target(
       RETURN;
     END IF;
 
-    PERFORM app._ledger_ensure_bank_accounts(p_company);
     v_bank := p_bank_account_id;
     IF v_bank IS NULL THEN
       SELECT b.id INTO v_bank
@@ -401,6 +462,10 @@ CREATE OR REPLACE FUNCTION app.save_ledger_rule(
       END IF;
     END IF;
 
+    -- Security read M2 + H2: the company's switch row FOR UPDATE first (postings in flight finish, new ones wait), so the
+    -- balance check below cannot race a posting; no other business lock follows. STEP-UP WRITE: the API op
+    -- (ledger.rule_save, Task 14) must be stepUp: true; this function only checks ledger.setup. Every change is audited
+    -- with old and new row (audit_row).
     PERFORM 1 FROM public.ledger_settings s WHERE s.company_id = v_company FOR UPDATE;
     IF p_scope_type = 'expense' AND EXISTS (
       SELECT 1 FROM public.ledger_source_events e
@@ -416,6 +481,7 @@ CREATE OR REPLACE FUNCTION app.save_ledger_rule(
      FOR UPDATE;
 
     IF p_account_id IS NULL THEN
+      -- remove a narrowed rule; the default row of a key never goes
       IF NOT FOUND THEN
         RAISE EXCEPTION 'not_found';
       END IF;
@@ -433,6 +499,7 @@ CREATE OR REPLACE FUNCTION app.save_ledger_rule(
     IF v_acc.is_group OR NOT v_acc.active THEN
       RAISE EXCEPTION 'account_not_postable';
     END IF;
+    -- Security read M3: the account must be of the key's class (and carry the partner kind the key needs).
     SELECT d.allowed_prefixes, d.partner_kind INTO v_prefixes, v_pk FROM public.ledger_rule_defaults d WHERE d.key = p_key;
     IF (v_prefixes IS NOT NULL AND NOT EXISTS (SELECT 1 FROM unnest(v_prefixes) AS pf WHERE left(v_acc.code, length(pf)) = pf))
        OR (v_pk IS NOT NULL AND v_acc.partner_kind IS DISTINCT FROM v_pk) THEN
@@ -440,6 +507,8 @@ CREATE OR REPLACE FUNCTION app.save_ledger_rule(
     END IF;
 
     IF v_cur.id IS NOT NULL THEN
+      -- re-pointing a control key away from an account that has a balance (cheques_issued is a control key
+      -- only while its account is not also the bank account)
       IF v_cur.account_id <> p_account_id
          AND (p_key LIKE 'stock\_%' OR p_key IN ('cash', 'cheques_in_hand', 'cheques_deposited', 'notes_deposited', 'customer_notes', 'supplier_notes')
               OR (p_key = 'cheques_issued' AND NOT EXISTS (SELECT 1 FROM public.ledger_account_rules b
@@ -520,6 +589,7 @@ CREATE OR REPLACE FUNCTION app.post_ledger_entry_once(
       RAISE EXCEPTION 'invalid_event';
     END IF;
 
+    -- AN by hand is the go-live opening only, inside the first fiscal year (0240 _ledger_is_pair would hide a later one).
     IF p_journal = 'AN' AND p_date >= (app._ledger_year_start(v_set.fiscal_start_month, v_set.books_start) + interval '1 year')::date THEN
       RAISE EXCEPTION 'invalid_event';
     END IF;
@@ -530,6 +600,7 @@ CREATE OR REPLACE FUNCTION app.post_ledger_entry_once(
                      WHERE k NOT IN ('account', 'account_id', 'debit', 'credit', 'label', 'customer_id', 'supplier_id', 'project_id')) THEN
         RAISE EXCEPTION 'invalid_event';
       END IF;
+      -- Amounts: positive integer centimes, exactly one side.
       IF (r.elem ? 'debit' AND jsonb_typeof(r.elem -> 'debit') <> 'number')
          OR (r.elem ? 'credit' AND jsonb_typeof(r.elem -> 'credit') <> 'number') THEN
         RAISE EXCEPTION 'invalid_amount';
@@ -544,6 +615,7 @@ CREATE OR REPLACE FUNCTION app.post_ledger_entry_once(
       IF (v_d > 0) = (v_c > 0) THEN
         RAISE EXCEPTION 'invalid_amount';
       END IF;
+      -- Account: by code or by id, of this company.
       IF (r.elem ? 'account') = (r.elem ? 'account_id') THEN
         RAISE EXCEPTION 'invalid_event';
       END IF;
@@ -566,6 +638,7 @@ CREATE OR REPLACE FUNCTION app.post_ledger_entry_once(
       IF app._ledger_is_control(a.id) THEN
         RAISE EXCEPTION 'control_account';
       END IF;
+      -- Tags: the partner the account asks for (and no other), the project.
       v_cust := NULL;
       v_sup := NULL;
       v_proj := NULL;
@@ -611,6 +684,8 @@ CREATE OR REPLACE FUNCTION app.post_ledger_entry_once(
       IF p_journal <> 'OD' THEN
         RAISE EXCEPTION 'invalid_event';
       END IF;
+      -- A private link cannot be made by a journal reference or by posting to suspense alone.
+      -- Serialize explanations for this observation, including on retries.
       SELECT e.entry_date INTO v_count_date
         FROM public.cash_movements m JOIN public.ledger_entries e
           ON e.company_id = m.company_id AND e.source_type = 'cash_movement' AND e.source_id = m.id AND e.source_event = 'move'
@@ -647,7 +722,7 @@ CREATE OR REPLACE FUNCTION app.post_ledger_entry_once(
     v_entry := app._ledger_post(v_company, p_journal, p_date, p_date, CASE WHEN p_journal = 'AN' THEN 'opening' ELSE 'manual' END,
                                 'ledger_manual', p_event, 'post', v_label, v_lines, 'refuse');
     IF v_entry IS NULL THEN
-      RAISE EXCEPTION 'invalid_event';
+      RAISE EXCEPTION 'invalid_event'; -- the lines net to nothing
     END IF;
     IF p_cash_count_id IS NOT NULL THEN
       INSERT INTO app.ledger_cash_count_explanations (company_id, count_id, entry_id, amount_centimes)
@@ -720,6 +795,7 @@ CREATE FUNCTION app._record_payment(
       RAISE EXCEPTION 'invalid_date';
     END IF;
 
+    -- Instrument (fixed keys).
     p_instrument := coalesce(p_instrument, '{}'::jsonb);
     PERFORM app._json_keys(p_instrument, ARRAY['number', 'bank_name', 'drawer_name', 'due_date']);
     v_number := app._j_text(p_instrument, 'number');
@@ -736,6 +812,7 @@ CREATE FUNCTION app._record_payment(
       RAISE EXCEPTION 'invalid_date';
     END IF;
 
+    -- Cash <=> a register (active, of the company).
     IF (p_method = 'cash') <> (p_cash_register_id IS NOT NULL) THEN
       RAISE EXCEPTION 'invalid_event';
     END IF;
@@ -756,6 +833,7 @@ CREATE FUNCTION app._record_payment(
       v_bank_id := app._resolve_bank_account(v_company, p_bank_account_id);
     END IF;
 
+    -- AI proposal: of the company, not already used by a payment.
     IF p_ai_proposal_id IS NOT NULL THEN
       IF NOT EXISTS (SELECT 1 FROM public.ai_proposals a WHERE a.company_id = v_company AND a.id = p_ai_proposal_id) THEN
         RAISE EXCEPTION 'not_found';
@@ -765,6 +843,7 @@ CREATE FUNCTION app._record_payment(
       END IF;
     END IF;
 
+    -- Allocations (fixed keys), then the documents locked in id order before the counter.
     PERFORM app._json_array(coalesce(p_allocations, '[]'::jsonb));
     FOR e IN SELECT x FROM jsonb_array_elements(coalesce(p_allocations, '[]'::jsonb)) AS x LOOP
       PERFORM app._json_keys(e, ARRAY['document_id', 'amount_centimes','fiscal']);
@@ -1288,7 +1367,7 @@ CREATE OR REPLACE FUNCTION app._ledger_holding_account(p_payment public.payments
 
 -- Restated from 0305_ledger_post_treasury.sql:144 (routes cleared entries and reversals to the matching BQn journal & 5141x sub-account).
 CREATE OR REPLACE FUNCTION app._ledger_lines_payment_status(p_history_seq bigint) RETURNS jsonb
-  LANGUAGE plpgsql VOLATILE SECURITY DEFINER
+  LANGUAGE plpgsql STABLE SECURITY DEFINER
   SET search_path = app, public, pg_temp
   AS $$
   DECLARE
@@ -1317,7 +1396,10 @@ CREATE OR REPLACE FUNCTION app._ledger_lines_payment_status(p_history_seq bigint
     SELECT x.status INTO v_prev FROM public.payment_status_history x
      WHERE x.company_id = h.company_id AND x.payment_id = h.payment_id AND x.seq < h.seq
      ORDER BY x.seq DESC LIMIT 1;
-    v_from := app._ledger_holding_account(p, v_prev);
+    v_from := app._ledger_holding_account(p, v_prev);   -- fallback: today's rule (first row = the partner account)
+    -- The account that ACTUALLY holds the money is the one the last previous entry of this payment put it on
+    -- (its debit line for money in, its credit line for money out), with its cash-box tag: re-pointing a rule
+    -- later never credits an account that never held it.
     IF v_prev IS NOT NULL THEN
       SELECT l.account_id, l.cash_register_id, j.code, true
         INTO v_from, v_box, v_prev_journal, v_found
@@ -1386,7 +1468,7 @@ CREATE OR REPLACE FUNCTION app._ledger_lines_payment_status(p_history_seq bigint
 
 -- Restated from 1035_payroll_c8_shared_hooks.sql:52 (preserves covered_by_pay_run skip; routes to_bank/from_bank bank leg to the movement's 5141x sub-account).
 CREATE OR REPLACE FUNCTION app._ledger_lines_cash_movement(p_id uuid) RETURNS jsonb
-  LANGUAGE plpgsql VOLATILE SECURITY DEFINER
+  LANGUAGE plpgsql STABLE SECURITY DEFINER
   SET search_path = app, public, pg_temp
   AS $$
   DECLARE
@@ -1452,7 +1534,7 @@ CREATE OR REPLACE FUNCTION app._ledger_lines_cash_movement(p_id uuid) RETURNS js
 
 -- Restated from 0307_ledger_activation.sql:275 (routes bank expenses to e.bank_account_id's 5141x sub-account & BQn journal; cancel keeps confirm's).
 CREATE OR REPLACE FUNCTION app._ledger_lines_expense(p_id uuid, p_event text) RETURNS jsonb
-  LANGUAGE plpgsql VOLATILE SECURITY DEFINER
+  LANGUAGE plpgsql STABLE SECURITY DEFINER
   SET search_path = app, public, pg_temp
   AS $$
   DECLARE
@@ -1487,6 +1569,8 @@ CREATE OR REPLACE FUNCTION app._ledger_lines_expense(p_id uuid, p_event text) RE
        WHERE en.company_id = e.company_id AND en.source_type = 'expense' AND en.source_id = e.id AND en.source_event = 'confirm';
       v_day := app._casablanca_day(e.cancelled_at);
       IF v_entry IS NULL THEN
+        -- Task 8: the confirm was carried in at activation (before books_start, no entry): the cancel reverses what the
+        -- confirm builder returns now. Any other missing confirm keeps the 0234 answer (NULL: nothing to reverse yet).
         IF NOT EXISTS (SELECT 1 FROM public.ledger_source_events ev
                         WHERE ev.company_id = e.company_id AND ev.source_type = 'expense' AND ev.source_id = e.id
                           AND ev.source_event = 'confirm' AND ev.reason = 'before_start') THEN
@@ -1541,7 +1625,7 @@ CREATE OR REPLACE FUNCTION app._ledger_lines_expense(p_id uuid, p_event text) RE
       CASE WHEN e.paid_from = 'cash' THEN jsonb_build_object('account_id', v_pay, 'credit', e.total_centimes, 'cash_register_id', e.cash_register_id, 'label', v_label)
            ELSE                           jsonb_build_object('account_id', v_pay, 'credit', e.total_centimes, 'label', v_label) END);
 
-    RETURN jsonb_build_object('journal', v_journal, 'date', e.expense_date, 'doc_date', e.expense_date, 'origin', 'auto', 'late', 'refuse',
+    RETURN jsonb_build_object('journal', v_journal, 'date', e.expense_date, 'doc_date', e.expense_date, 'origin', 'auto', 'late', 'slide',
                               'label', v_label, 'lines', v_lines);
   END
   $$;
@@ -1707,6 +1791,8 @@ CREATE OR REPLACE FUNCTION app.bank_deposit_get(p_id uuid) RETURNS jsonb
   $$;
 
 -- Restated from 0269_bank_matching.sql:51 (scopes proposals to statement's bank_account_id when set).
+-- Only masked/public line text may contribute to ranking. Never return the raw
+-- line, a partner name, or an instrument number as a match signal.
 CREATE OR REPLACE FUNCTION app.bank_proposals(p_line uuid) RETURNS TABLE
   (target_kind text,target_id uuid,amount_centimes bigint,reference_hit boolean,partner_hit boolean,days_apart integer)
   LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=app, public, pg_temp AS $$
@@ -1888,6 +1974,8 @@ BEGIN
   IF result IS NOT NULL THEN RETURN result; END IF;
   IF jsonb_typeof(p_items) IS DISTINCT FROM 'array' THEN RAISE EXCEPTION 'invalid_input'; END IF;
   IF jsonb_array_length(p_items) NOT BETWEEN 1 AND 50 THEN RAISE EXCEPTION 'invalid_input'; END IF;
+  -- Serializes competing lines using the same target, including a payment
+  -- reached through a slip. External payment operations use _payment_for.
   PERFORM pg_advisory_xact_lock(hashtextextended(c::text,270));
   SELECT * INTO l FROM public.bank_statement_lines x WHERE x.company_id=c AND x.id=p_line;
   IF NOT FOUND THEN RAISE EXCEPTION 'not_found'; END IF;
@@ -1895,6 +1983,7 @@ BEGIN
   IF s.status<>'balanced' OR l.accountant_review THEN RAISE EXCEPTION 'invalid_transition'; END IF;
   SELECT abs(l.amount_centimes::numeric)-coalesce(sum(m.amount_centimes),0) INTO remaining
     FROM public.bank_matches m WHERE m.company_id=c AND m.line_id=l.id AND m.undone_at IS NULL;
+  -- Snapshot once, before a split or slip changes the remaining balances.
   SELECT ARRAY(SELECT x.target_kind || ':' || x.target_id FROM app.bank_line_choices(p_line) x) INTO offered;
   FOR item IN SELECT value FROM jsonb_array_elements(p_items) LOOP
     IF jsonb_typeof(item) IS DISTINCT FROM 'object' OR coalesce(item->>'amount','') !~ '^[1-9][0-9]{0,18}$'
@@ -1933,10 +2022,738 @@ EXCEPTION WHEN invalid_text_representation OR numeric_value_out_of_range THEN RA
 END $$;
 
 -- ---------------------------------------------------------------------------------------------
+-- 8b. Payroll settlement & occasional payment bank routing (restated from 1000, 1001, 1030, 1031, 1035)
+-- ---------------------------------------------------------------------------------------------
+
+-- Restated from 1000_payroll_advances.sql:170 (puts bank_account_id on bank line & resolves journal via _ledger_bank_target).
+CREATE OR REPLACE FUNCTION app.salary_advance_give_once(
+  p_event uuid,
+  p_employee uuid,
+  p_amount_centimes bigint,
+  p_given_on date,
+  p_method text,
+  p_bank_account uuid DEFAULT NULL,
+  p_cash_register uuid DEFAULT NULL,
+  p_recover_mode text DEFAULT 'next',
+  p_recover_centimes bigint DEFAULT NULL,
+  p_note text DEFAULT NULL
+) RETURNS uuid
+  LANGUAGE plpgsql VOLATILE SECURITY DEFINER
+  SET search_path = app, public, pg_temp
+  AS $$
+DECLARE
+  c uuid := app.current_company_id();
+  k CONSTANT text := 'salary_advance_give';
+  v_mode text := coalesce(p_recover_mode, 'next');
+  v_note text := nullif(btrim(p_note), '');
+  h text;
+  v uuid;
+  emp public.employees%ROWTYPE;
+  v_bactive boolean;
+  v_set public.ledger_settings;
+  v_pstatus text;
+  v_ystatus text;
+  v_no integer;
+  v_disp text;
+  v_id uuid;
+  v_mv uuid;
+  v_target record;
+  v_target_bank uuid;
+  v_journal text;
+  v_label text;
+  v_lines jsonb;
+  v_entry uuid;
+BEGIN
+  PERFORM app._payroll_guard('payroll.pay');
+  IF p_employee IS NULL THEN
+    RAISE EXCEPTION 'invalid_input';
+  END IF;
+  IF p_amount_centimes IS NULL OR p_amount_centimes <= 0 OR p_amount_centimes > 100000000 THEN
+    RAISE EXCEPTION 'invalid_amount';
+  END IF;
+  IF p_given_on IS NULL OR p_given_on > app.today() THEN
+    RAISE EXCEPTION 'invalid_date';
+  END IF;
+  IF p_method IS NULL OR p_method NOT IN ('virement', 'especes', 'cheque') THEN
+    RAISE EXCEPTION 'invalid_input';
+  END IF;
+  IF v_mode NOT IN ('next', 'fixed') THEN
+    RAISE EXCEPTION 'invalid_input';
+  END IF;
+  IF v_mode = 'fixed' AND (p_recover_centimes IS NULL OR p_recover_centimes <= 0 OR p_recover_centimes > p_amount_centimes) THEN
+    RAISE EXCEPTION 'invalid_amount';
+  END IF;
+  IF v_mode = 'next' AND p_recover_centimes IS NOT NULL THEN
+    RAISE EXCEPTION 'invalid_input';
+  END IF;
+  IF v_note IS NOT NULL AND char_length(v_note) > 300 THEN
+    RAISE EXCEPTION 'invalid_input';
+  END IF;
+  IF (p_method = 'especes') <> (p_cash_register IS NOT NULL) OR (p_method = 'especes' AND p_bank_account IS NOT NULL) THEN
+    RAISE EXCEPTION 'invalid_event';
+  END IF;
+
+  h := encode(sha256(convert_to(jsonb_build_array(
+    p_employee, p_amount_centimes, p_given_on, p_method, p_bank_account, p_cash_register,
+    v_mode, p_recover_centimes, v_note
+  )::text, 'UTF8')), 'hex');
+  v := app._event_begin(p_event, k, h);
+  IF v IS NOT NULL THEN
+    RETURN v;
+  END IF;
+
+  -- Lock order: employees -> bank_accounts -> ledger_settings -> counter -> cash_register -> ledger.
+  SELECT * INTO emp FROM public.employees e WHERE e.company_id = c AND e.id = p_employee FOR UPDATE;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'not_found';
+  END IF;
+  IF NOT emp.active THEN
+    RAISE EXCEPTION 'invalid_event';
+  END IF;
+  IF p_bank_account IS NOT NULL THEN
+    SELECT b.active INTO v_bactive FROM public.bank_accounts b WHERE b.company_id = c AND b.id = p_bank_account;
+    IF v_bactive IS NULL THEN
+      RAISE EXCEPTION 'not_found';
+    END IF;
+    IF NOT v_bactive THEN
+      RAISE EXCEPTION 'invalid_event';
+    END IF;
+  END IF;
+
+  SELECT * INTO v_set FROM public.ledger_settings s WHERE s.company_id = c FOR SHARE;
+  IF v_set.books_start IS NOT NULL AND p_given_on < v_set.books_start THEN
+    RAISE EXCEPTION 'period_locked';
+  END IF;
+  SELECT p.status, y.status INTO v_pstatus, v_ystatus
+    FROM public.fiscal_periods p JOIN public.fiscal_years y ON y.company_id = p.company_id AND y.id = p.fiscal_year_id
+   WHERE p.company_id = c AND p_given_on BETWEEN p.start_date AND p.end_date;
+  IF v_ystatus = 'closed' THEN
+    RAISE EXCEPTION 'year_closed';
+  ELSIF v_pstatus IS NOT NULL AND v_pstatus <> 'open' THEN
+    RAISE EXCEPTION 'period_locked';
+  END IF;
+
+  v_no := app.next_document_number(c, 'salary_advance', extract(year FROM p_given_on)::int);
+  v_disp := 'AV-' || extract(year FROM p_given_on)::int::text || '-' || lpad(v_no::text, greatest(4, length(v_no::text)), '0');
+  v_id := gen_random_uuid();
+
+  IF p_method = 'especes' THEN
+    v_mv := app._post_cash(p_cash_register, 'payroll_advance', -p_amount_centimes, p_given_on, 'salary_advance', v_id, v_disp);
+  END IF;
+
+  INSERT INTO public.salary_advances (
+    id, company_id, employee_id, number, display_number, given_on, amount_centimes, method,
+    bank_account_id, cash_register_id, cash_movement_id, recover_mode, recover_centimes, note, created_by
+  ) VALUES (
+    v_id, c, p_employee, v_no, v_disp, p_given_on, p_amount_centimes, p_method,
+    p_bank_account, p_cash_register, v_mv, v_mode, p_recover_centimes, v_note, app.current_user_id()
+  );
+
+  IF p_method = 'especes' THEN
+    v_journal := 'CS';
+  ELSE
+    SELECT * INTO v_target FROM app._ledger_bank_target(c, p_bank_account);
+    v_target_bank := v_target.bank_account_id;
+    v_journal := v_target.journal_code;
+  END IF;
+  v_label := 'Avance sur salaire ' || v_disp;
+  v_lines := jsonb_build_array(
+    jsonb_build_object('key', 'payroll_advances', 'debit', p_amount_centimes, 'credit', 0),
+    CASE WHEN p_method = 'especes'
+      THEN jsonb_build_object('key', 'cash', 'cash_register_id', p_cash_register, 'debit', 0, 'credit', p_amount_centimes)
+      WHEN v_target_bank IS NOT NULL
+      THEN jsonb_build_object('key', 'bank', 'bank_account_id', v_target_bank, 'debit', 0, 'credit', p_amount_centimes)
+      ELSE jsonb_build_object('key', 'bank', 'debit', 0, 'credit', p_amount_centimes)
+    END
+  );
+  INSERT INTO public.ledger_payroll_settlement_events (
+    company_id, source_id, source_event, kind, event_date, journal_code, label, lines, total_centimes
+  ) VALUES (
+    c, v_id, 'advance', 'advance', p_given_on, v_journal, v_label, v_lines, p_amount_centimes
+  );
+
+  IF coalesce(v_set.live, false) THEN
+    v_entry := app._ledger_from_pay_run(v_id, 'advance');
+    UPDATE public.salary_advances SET ledger_entry_id = v_entry WHERE company_id = c AND id = v_id;
+  END IF;
+
+  RETURN app._event_end(p_event, k, h, v_id);
+END $$;
+
+-- Restated from 1001_payroll_payments.sql:74 (puts bank_account_id on bank line & resolves journal via _ledger_bank_target).
+CREATE OR REPLACE FUNCTION app.payroll_run_pay_once(
+  p_event uuid,
+  p_run uuid,
+  p_kind text,
+  p_method text,
+  p_paid_on date,
+  p_amount_centimes bigint,
+  p_bank_account uuid DEFAULT NULL,
+  p_cash_register uuid DEFAULT NULL,
+  p_reference text DEFAULT NULL,
+  p_note text DEFAULT NULL
+) RETURNS uuid
+  LANGUAGE plpgsql VOLATILE SECURITY DEFINER
+  SET search_path = app, public, pg_temp
+  AS $$
+DECLARE
+  c uuid := app.current_company_id();
+  k CONSTANT text := 'pay_run_pay';
+  v_ref text := nullif(btrim(p_reference), '');
+  v_note text := nullif(btrim(p_note), '');
+  h text;
+  v uuid;
+  r public.pay_runs%ROWTYPE;
+  v_bactive boolean;
+  v_rule_key text;
+  v_due bigint;
+  v_paid bigint;
+  v_set public.ledger_settings;
+  v_pstatus text;
+  v_ystatus text;
+  v_id uuid;
+  v_mv uuid;
+  v_target record;
+  v_target_bank uuid;
+  v_journal text;
+  v_label text;
+  v_lines jsonb;
+  v_entry uuid;
+BEGIN
+  PERFORM app._payroll_guard('payroll.pay');
+  IF p_run IS NULL OR p_kind IS NULL OR p_kind NOT IN ('wages', 'cnss', 'ir', 'cimr')
+     OR p_method IS NULL OR p_method NOT IN ('virement', 'cheque', 'especes') THEN
+    RAISE EXCEPTION 'invalid_input';
+  END IF;
+  IF p_kind <> 'wages' AND p_method = 'especes' THEN
+    RAISE EXCEPTION 'invalid_event';
+  END IF;
+  IF p_amount_centimes IS NULL OR p_amount_centimes <= 0 THEN
+    RAISE EXCEPTION 'invalid_amount';
+  END IF;
+  IF p_paid_on IS NULL OR p_paid_on > app.today() THEN
+    RAISE EXCEPTION 'invalid_date';
+  END IF;
+  IF (p_method = 'especes') <> (p_cash_register IS NOT NULL) OR (p_method = 'especes' AND p_bank_account IS NOT NULL) THEN
+    RAISE EXCEPTION 'invalid_event';
+  END IF;
+  IF (v_ref IS NOT NULL AND char_length(v_ref) > 80) OR (v_note IS NOT NULL AND char_length(v_note) > 300) THEN
+    RAISE EXCEPTION 'invalid_input';
+  END IF;
+
+  h := encode(sha256(convert_to(jsonb_build_array(
+    p_run, p_kind, p_method, p_paid_on, p_amount_centimes, p_bank_account, p_cash_register, v_ref, v_note
+  )::text, 'UTF8')), 'hex');
+  v := app._event_begin(p_event, k, h);
+  IF v IS NOT NULL THEN
+    RETURN v;
+  END IF;
+
+  -- Lock order: pay_runs -> bank_accounts -> ledger_settings -> cash_register -> ledger.
+  SELECT * INTO r FROM public.pay_runs x WHERE x.company_id = c AND x.id = p_run FOR UPDATE;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'not_found';
+  END IF;
+  IF r.status <> 'valide' THEN
+    RAISE EXCEPTION 'invalid_transition';
+  END IF;
+  IF p_bank_account IS NOT NULL THEN
+    SELECT b.active INTO v_bactive FROM public.bank_accounts b WHERE b.company_id = c AND b.id = p_bank_account;
+    IF v_bactive IS NULL THEN
+      RAISE EXCEPTION 'not_found';
+    END IF;
+    IF NOT v_bactive THEN
+      RAISE EXCEPTION 'invalid_event';
+    END IF;
+  END IF;
+
+  v_rule_key := CASE p_kind
+    WHEN 'wages' THEN 'payroll_net'
+    WHEN 'cnss'  THEN 'payroll_cnss'
+    WHEN 'ir'    THEN 'payroll_ir'
+    WHEN 'cimr'  THEN 'payroll_retirement'
+  END;
+  SELECT coalesce(sum(coalesce((x ->> 'credit')::bigint, 0) - coalesce((x ->> 'debit')::bigint, 0)), 0) INTO v_due
+    FROM public.ledger_pay_run_events e
+    CROSS JOIN LATERAL jsonb_array_elements(e.lines) x
+   WHERE e.company_id = c AND e.run_id = p_run AND e.event = 'post' AND x ->> 'key' = v_rule_key;
+  SELECT coalesce(sum(p.amount_centimes), 0) INTO v_paid
+    FROM public.pay_run_payments p
+   WHERE p.company_id = c AND p.run_id = p_run AND p.kind = p_kind;
+  IF p_amount_centimes > v_due - v_paid THEN
+    RAISE EXCEPTION 'over_allocated';
+  END IF;
+
+  SELECT * INTO v_set FROM public.ledger_settings s WHERE s.company_id = c FOR SHARE;
+  IF v_set.books_start IS NOT NULL AND p_paid_on < v_set.books_start THEN
+    RAISE EXCEPTION 'period_locked';
+  END IF;
+  SELECT p.status, y.status INTO v_pstatus, v_ystatus
+    FROM public.fiscal_periods p JOIN public.fiscal_years y ON y.company_id = p.company_id AND y.id = p.fiscal_year_id
+   WHERE p.company_id = c AND p_paid_on BETWEEN p.start_date AND p.end_date;
+  IF v_ystatus = 'closed' THEN
+    RAISE EXCEPTION 'year_closed';
+  ELSIF v_pstatus IS NOT NULL AND v_pstatus <> 'open' THEN
+    RAISE EXCEPTION 'period_locked';
+  END IF;
+
+  v_id := gen_random_uuid();
+  IF p_method = 'especes' THEN
+    v_mv := app._post_cash(p_cash_register, 'payroll_wage', -p_amount_centimes, p_paid_on, 'pay_run_payment', v_id, r.number);
+  END IF;
+
+  INSERT INTO public.pay_run_payments (
+    id, company_id, run_id, kind, method, paid_on, amount_centimes, bank_account_id,
+    cash_register_id, cash_movement_id, reference, note, created_by
+  ) VALUES (
+    v_id, c, p_run, p_kind, p_method, p_paid_on, p_amount_centimes, p_bank_account,
+    p_cash_register, v_mv, v_ref, v_note, app.current_user_id()
+  );
+
+  IF p_method = 'especes' THEN
+    v_journal := 'CS';
+  ELSE
+    SELECT * INTO v_target FROM app._ledger_bank_target(c, p_bank_account);
+    v_target_bank := v_target.bank_account_id;
+    v_journal := v_target.journal_code;
+  END IF;
+  v_label := CASE p_kind
+    WHEN 'wages' THEN 'Paiement salaires '
+    WHEN 'cnss'  THEN 'Paiement CNSS '
+    WHEN 'ir'    THEN 'Paiement IR '
+    WHEN 'cimr'  THEN 'Paiement CIMR '
+  END || coalesce(r.number, to_char(make_date(r.year, r.month, 1), 'YYYY-MM'));
+
+  v_lines := jsonb_build_array(
+    jsonb_build_object('key', v_rule_key, 'debit', p_amount_centimes, 'credit', 0),
+    CASE WHEN p_method = 'especes'
+      THEN jsonb_build_object('key', 'cash', 'cash_register_id', p_cash_register, 'debit', 0, 'credit', p_amount_centimes)
+      WHEN v_target_bank IS NOT NULL
+      THEN jsonb_build_object('key', 'bank', 'bank_account_id', v_target_bank, 'debit', 0, 'credit', p_amount_centimes)
+      ELSE jsonb_build_object('key', 'bank', 'debit', 0, 'credit', p_amount_centimes)
+    END
+  );
+  INSERT INTO public.ledger_payroll_settlement_events (
+    company_id, source_id, source_event, kind, event_date, journal_code, label, lines, total_centimes
+  ) VALUES (
+    c, v_id, 'pay', p_kind, p_paid_on, v_journal, left(v_label, 200), v_lines, p_amount_centimes
+  );
+
+  IF coalesce(v_set.live, false) THEN
+    v_entry := app._ledger_from_pay_run(v_id, 'pay');
+    UPDATE public.pay_run_payments SET ledger_entry_id = v_entry WHERE company_id = c AND id = v_id;
+  END IF;
+
+  RETURN app._event_end(p_event, k, h, v_id);
+END $$;
+
+-- Restated from 1035_payroll_c8_shared_hooks.sql:133 (routes pay/advance bank lines through _ledger_bank_target).
+CREATE OR REPLACE FUNCTION app._ledger_from_pay_run(p_run uuid, p_event text) RETURNS uuid
+  LANGUAGE plpgsql VOLATILE SECURITY DEFINER
+  SET search_path = app, public, pg_temp
+  AS $$
+DECLARE
+  e public.ledger_pay_run_events;
+  se public.ledger_payroll_settlement_events;
+  v jsonb;
+  v_lines jsonb;
+  v_journal text;
+  v_set public.ledger_settings;
+  v_orig uuid;
+  v_found boolean;
+  v_pstatus text;
+  v_ystatus text;
+BEGIN
+  IF p_event NOT IN ('post', 'reverse', 'pay', 'advance') THEN
+    RAISE EXCEPTION 'invalid_event';
+  END IF;
+
+  IF p_event IN ('pay', 'advance') THEN
+    SELECT * INTO se FROM public.ledger_payroll_settlement_events x
+     WHERE x.source_id = p_run AND x.source_event = p_event;
+    IF NOT FOUND THEN
+      RAISE EXCEPTION 'not_found';
+    END IF;
+    SELECT ev.entry_id, true INTO v_orig, v_found FROM public.ledger_source_events ev
+     WHERE ev.company_id = se.company_id AND ev.source_type = 'pay_run'
+       AND ev.source_id = p_run AND ev.source_event = p_event;
+    IF coalesce(v_found, false) THEN
+      RETURN v_orig;
+    END IF;
+    SELECT jsonb_agg(
+      CASE WHEN l.cash_register_id IS NOT NULL THEN
+        jsonb_build_object(
+          'account_id', (app._ledger_rule(se.company_id, l.key, 'cash_register', l.cash_register_id)).account_id,
+          'debit', l.debit, 'credit', l.credit, 'cash_register_id', l.cash_register_id, 'label', se.label
+        )
+      WHEN l.key = 'bank' THEN
+        jsonb_build_object(
+          'account_id', (app._ledger_bank_target(se.company_id, l.bank_account_id)).account_id,
+          'debit', l.debit, 'credit', l.credit, 'label', se.label
+        )
+      ELSE
+        jsonb_build_object(
+          'account_id', (app._ledger_rule(se.company_id, l.key)).account_id,
+          'debit', l.debit, 'credit', l.credit, 'label', se.label
+        )
+      END ORDER BY el.n)
+      INTO v_lines
+      FROM jsonb_array_elements(se.lines) WITH ORDINALITY AS el (elem, n),
+           LATERAL jsonb_to_record(el.elem) AS l (key text, debit bigint, credit bigint, cash_register_id uuid, bank_account_id uuid);
+    IF se.journal_code = 'CS' THEN
+      v_journal := 'CS';
+    ELSE
+      SELECT (app._ledger_bank_target(se.company_id, (x ->> 'bank_account_id')::uuid)).journal_code
+        INTO v_journal
+        FROM jsonb_array_elements(se.lines) x
+       WHERE x ->> 'key' = 'bank'
+       LIMIT 1;
+      v_journal := coalesce(v_journal, se.journal_code);
+    END IF;
+    RETURN app._ledger_post(se.company_id, v_journal, se.event_date, se.event_date, 'auto',
+                            'pay_run', p_run, p_event, se.label, v_lines, 'refuse');
+  END IF;
+
+  SELECT * INTO e FROM public.ledger_pay_run_events x WHERE x.run_id = p_run AND x.event = p_event;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'not_found';
+  END IF;
+  IF p_event = 'post' THEN
+    v := app._ledger_lines_pay_run(p_run, 'post');
+    RETURN app._ledger_post(e.company_id, v ->> 'journal', (v ->> 'date')::date, (v ->> 'doc_date')::date, v ->> 'origin',
+                            'pay_run', p_run, 'post', v ->> 'label', v -> 'lines', v ->> 'late');
+  END IF;
+  SELECT * INTO v_set FROM public.ledger_settings s WHERE s.company_id = e.company_id FOR SHARE;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'invalid_event';
+  END IF;
+  IF EXISTS (SELECT 1 FROM public.ledger_source_events ev WHERE ev.company_id = e.company_id AND ev.source_type = 'pay_run'
+                AND ev.source_id = p_run AND ev.source_event = 'reverse') THEN
+    RETURN (SELECT ev.entry_id FROM public.ledger_source_events ev WHERE ev.company_id = e.company_id AND ev.source_type = 'pay_run'
+               AND ev.source_id = p_run AND ev.source_event = 'reverse');
+  END IF;
+  IF v_set.books_start IS NOT NULL AND e.event_date < v_set.books_start THEN
+    RAISE EXCEPTION 'period_locked';
+  END IF;
+  SELECT p.status, y.status INTO v_pstatus, v_ystatus
+    FROM public.fiscal_periods p JOIN public.fiscal_years y ON y.company_id = p.company_id AND y.id = p.fiscal_year_id
+   WHERE p.company_id = e.company_id AND e.event_date BETWEEN p.start_date AND p.end_date
+     FOR SHARE OF p;
+  IF v_ystatus = 'closed' THEN
+    RAISE EXCEPTION 'year_closed';
+  ELSIF v_pstatus IS DISTINCT FROM 'open' AND v_pstatus IS NOT NULL THEN
+    RAISE EXCEPTION 'period_locked';
+  END IF;
+  SELECT ev.entry_id, true INTO v_orig, v_found FROM public.ledger_source_events ev
+   WHERE ev.company_id = e.company_id AND ev.source_type = 'pay_run' AND ev.source_id = p_run AND ev.source_event = 'post';
+  IF v_orig IS NOT NULL THEN
+    RETURN app._ledger_reverse_entry(e.company_id, v_orig, 'pay_run', p_run, 'reverse', e.label, false);
+  END IF;
+  IF coalesce(v_found, false) THEN
+    PERFORM app._ledger_skip(e.company_id, 'pay_run', p_run, 'reverse', 'zero');
+    RETURN NULL;
+  END IF;
+  v := app._ledger_lines_pay_run(p_run, 'reverse');
+  RETURN app._ledger_post(e.company_id, v ->> 'journal', (v ->> 'date')::date, (v ->> 'doc_date')::date, v ->> 'origin',
+                          'pay_run', p_run, 'reverse', v ->> 'label', v -> 'lines', v ->> 'late');
+END $$;
+
+DROP FUNCTION IF EXISTS app.payroll_occasional_create_once(uuid, uuid, date, bigint, text, text);
+
+-- Restated from 1030_payroll_occasional.sql:335 (adds optional paying bank_account_id).
+-- The date is the payment's (never after today, Casablanca server date). The rate row of that date may be unsigned for
+-- a draft; confirming reads it again signed (1031).
+CREATE FUNCTION app.payroll_occasional_create_once(
+  p_event uuid, p_payee uuid, p_paid_on date, p_gross bigint, p_description text, p_method text,
+  p_bank_account uuid DEFAULT NULL
+) RETURNS uuid
+  LANGUAGE plpgsql VOLATILE SECURITY DEFINER
+  SET search_path = app, public, pg_temp
+  AS $$
+DECLARE
+  c uuid := app.current_company_id();
+  k CONSTANT text := 'occasional_payment_create';
+  h text;
+  v uuid;
+  v_desc text := btrim(p_description);
+  v_bactive boolean;
+  v_rate public.legal_parameters;
+  v_bp integer;
+  a record;
+BEGIN
+  PERFORM app._payroll_guard('payroll.prepare');
+  IF p_payee IS NULL OR p_paid_on IS NULL OR p_gross IS NULL OR p_gross < 1 OR p_gross > 100000000
+     OR v_desc IS NULL OR v_desc = '' OR char_length(v_desc) > 300 OR p_method IS NULL OR p_method NOT IN ('virement', 'cheque') THEN
+    RAISE EXCEPTION 'invalid_input';
+  END IF;
+  -- A cheque is a known method, refused in words until the cheque register (0991) carries it.
+  IF p_method = 'cheque' THEN
+    RAISE EXCEPTION 'occasional_cheque_unsupported';
+  END IF;
+  IF p_paid_on > app.today() OR p_paid_on < DATE '2000-01-01' THEN
+    RAISE EXCEPTION 'invalid_date';
+  END IF;
+  h := encode(sha256(convert_to(jsonb_build_array(p_payee, p_paid_on, p_gross, v_desc, p_method)::text, 'UTF8')), 'hex');
+  IF p_bank_account IS NOT NULL THEN
+    h := encode(sha256(convert_to(jsonb_build_array(h, p_bank_account)::text, 'UTF8')), 'hex');
+  END IF;
+  v := app._event_begin(p_event, k, h);
+  IF v IS NOT NULL THEN
+    RETURN v;
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM public.occasional_payees x WHERE x.company_id = c AND x.id = p_payee) THEN
+    RAISE EXCEPTION 'not_found';
+  END IF;
+  IF p_bank_account IS NOT NULL THEN
+    SELECT b.active INTO v_bactive FROM public.bank_accounts b WHERE b.company_id = c AND b.id = p_bank_account;
+    IF v_bactive IS NULL THEN
+      RAISE EXCEPTION 'not_found';
+    END IF;
+    IF NOT v_bactive THEN
+      RAISE EXCEPTION 'invalid_event';
+    END IF;
+  END IF;
+  v_rate := app._occasional_rate(p_paid_on, false);
+  v_bp := (v_rate.value ->> 'rate_bp')::integer;
+  SELECT x.withholding, x.net INTO a FROM app._occasional_amounts(p_gross, v_bp) x;
+  INSERT INTO public.occasional_payments (company_id, payee_id, paid_on, description, method, bank_account_id,
+                                          gross_centimes, rate_bp, withholding_centimes, net_centimes, rate_valid_from, created_by)
+  VALUES (c, p_payee, p_paid_on, v_desc, p_method, p_bank_account,
+          p_gross, v_bp, a.withholding, a.net, v_rate.valid_from, app.current_user_id())
+  RETURNING id INTO v;
+  RETURN app._event_end(p_event, k, h, v);
+END $$;
+
+-- Restated from 1031_payroll_occasional_ledger.sql:115 (resolves bank line and journal via _ledger_bank_target).
+-- Same shape as app._ledger_lines_pay_run (0960); journal BQ or paying bank's BQn.
+CREATE OR REPLACE FUNCTION app._ledger_lines_occasional_payment(p_payment uuid, p_event text) RETURNS jsonb
+  LANGUAGE plpgsql STABLE SECURITY DEFINER
+  SET search_path = app, public, pg_temp
+  AS $$
+DECLARE
+  e public.ledger_occasional_payment_events;
+  v_lines jsonb;
+  v_journal text;
+BEGIN
+  SELECT * INTO e FROM public.ledger_occasional_payment_events x WHERE x.payment_id = p_payment AND x.event = p_event;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'not_found';
+  END IF;
+  SELECT jsonb_agg(jsonb_build_object(
+           'account_id', CASE WHEN l.key = 'bank'
+                              THEN (app._ledger_bank_target(e.company_id, l.bank_account_id)).account_id
+                              ELSE (app._ledger_rule(e.company_id, l.key)).account_id END,
+           'debit', l.debit, 'credit', l.credit, 'label', e.label) ORDER BY el.n)
+    INTO v_lines
+    FROM jsonb_array_elements(e.lines) WITH ORDINALITY AS el (elem, n),
+         LATERAL jsonb_to_record(el.elem) AS l (key text, debit bigint, credit bigint, bank_account_id uuid);
+  SELECT (app._ledger_bank_target(e.company_id, (x ->> 'bank_account_id')::uuid)).journal_code
+    INTO v_journal
+    FROM jsonb_array_elements(e.lines) x
+   WHERE x ->> 'key' = 'bank'
+   LIMIT 1;
+  v_journal := coalesce(v_journal, 'BQ');
+  RETURN jsonb_build_object('journal', v_journal, 'date', e.event_date, 'doc_date', e.event_date, 'origin', 'auto', 'late', 'refuse',
+                            'label', e.label, 'lines', v_lines);
+END $$;
+
+-- Restated from 1031_payroll_occasional_ledger.sql:325 (puts bank_account_id on the bank line via _ledger_bank_target).
+CREATE OR REPLACE FUNCTION app.payroll_occasional_confirm_once(p_event uuid, p_payment uuid) RETURNS uuid
+  LANGUAGE plpgsql VOLATILE SECURITY DEFINER
+  SET search_path = app, public, pg_temp
+  AS $$
+DECLARE
+  c uuid := app.current_company_id();
+  k CONSTANT text := 'occasional_payment_confirm';
+  h text;
+  v uuid;
+  p public.occasional_payments;
+  v_rate public.legal_parameters;
+  v_bp integer;
+  a record;
+  v_set public.ledger_settings;
+  v_pstatus text;
+  v_ystatus text;
+  v_year integer;
+  v_no integer;
+  v_number text;
+  v_label text;
+  v_target record;
+  v_lines jsonb;
+  v_entry uuid;
+BEGIN
+  PERFORM app._payroll_guard('payroll.pay');
+  IF NOT app._ledger_occasional_wired() THEN
+    RAISE EXCEPTION 'invalid_event' USING DETAIL = 'ledger_upgrade_pending';
+  END IF;
+  IF p_payment IS NULL THEN
+    RAISE EXCEPTION 'invalid_input';
+  END IF;
+  h := encode(sha256(convert_to(jsonb_build_array(p_payment)::text, 'UTF8')), 'hex');
+  v := app._event_begin(p_event, k, h);
+  IF v IS NOT NULL THEN
+    RETURN v;
+  END IF;
+  SELECT * INTO p FROM public.occasional_payments x WHERE x.company_id = c AND x.id = p_payment FOR UPDATE;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'not_found';
+  END IF;
+  IF p.status IN ('valide', 'annule') THEN
+    RAISE EXCEPTION 'already_decided';
+  END IF;
+
+  -- The signed legal row of the payment date, and the amounts from it.
+  v_rate := app._occasional_rate(p.paid_on, true);
+  v_bp := (v_rate.value ->> 'rate_bp')::integer;
+  SELECT x.withholding, x.net INTO a FROM app._occasional_amounts(p.gross_centimes, v_bp) x;
+
+  -- The three accounts exist now (rule_missing), live or not: a ledger resumed later never meets a missing rule.
+  PERFORM app._ledger_rule(c, 'occasional_pay');
+  PERFORM app._ledger_rule(c, 'payroll_ir');
+  SELECT * INTO v_target FROM app._ledger_bank_target(c, p.bank_account_id);
+
+  -- The ledger month: never before the books start, never a locked month or a closed year (live or paused).
+  SELECT * INTO v_set FROM public.ledger_settings s WHERE s.company_id = c FOR SHARE;
+  IF v_set.books_start IS NOT NULL AND p.paid_on < v_set.books_start THEN
+    RAISE EXCEPTION 'period_locked';
+  END IF;
+  SELECT fp.status, y.status INTO v_pstatus, v_ystatus
+    FROM public.fiscal_periods fp JOIN public.fiscal_years y ON y.company_id = fp.company_id AND y.id = fp.fiscal_year_id
+   WHERE fp.company_id = c AND p.paid_on BETWEEN fp.start_date AND fp.end_date;
+  IF v_ystatus = 'closed' THEN
+    RAISE EXCEPTION 'year_closed';
+  ELSIF v_pstatus IS NOT NULL AND v_pstatus <> 'open' THEN
+    RAISE EXCEPTION 'period_locked';
+  END IF;
+
+  v_year := extract(year FROM p.paid_on)::integer;
+  v_no := app.next_document_number(c, 'occasional_payment', v_year);
+  v_number := 'OCC-' || v_year::text || '-' || lpad(v_no::text, greatest(4, length(v_no::text)), '0');
+  v_label := 'Paiement occasionnel ' || v_number;
+  -- Debits first, then credits; a zero withholding leaves its line out.
+  v_lines := jsonb_build_array(jsonb_build_object('key', 'occasional_pay', 'debit', p.gross_centimes, 'credit', 0));
+  IF a.withholding > 0 THEN
+    v_lines := v_lines || jsonb_build_array(jsonb_build_object('key', 'payroll_ir', 'debit', 0, 'credit', a.withholding));
+  END IF;
+  IF a.net > 0 THEN
+    v_lines := v_lines || jsonb_build_array(
+      CASE WHEN v_target.bank_account_id IS NOT NULL
+        THEN jsonb_build_object('key', 'bank', 'bank_account_id', v_target.bank_account_id, 'debit', 0, 'credit', a.net)
+        ELSE jsonb_build_object('key', 'bank', 'debit', 0, 'credit', a.net)
+      END);
+  END IF;
+  INSERT INTO public.ledger_occasional_payment_events (company_id, payment_id, event, event_date, label, lines, total_centimes)
+  VALUES (c, p_payment, 'post', p.paid_on, v_label, v_lines, p.gross_centimes);
+  IF coalesce(v_set.live, false) THEN
+    v_entry := app._ledger_from_occasional_payment(p_payment, 'post');
+  END IF;
+
+  UPDATE public.occasional_payments x
+     SET status = 'valide', rate_bp = v_bp, withholding_centimes = a.withholding, net_centimes = a.net,
+         rate_valid_from = v_rate.valid_from, number = v_number, confirmed_by = app.current_user_id(), confirmed_at = now(),
+         ledger_entry_id = v_entry, updated_at = now()
+   WHERE x.company_id = c AND x.id = p_payment;
+  RETURN app._event_end(p_event, k, h, p_payment);
+END $$;
+
+-- Restated from 1031_payroll_occasional_ledger.sql:421 (preserves bank_account_id when mirroring post lines on reversal).
+CREATE OR REPLACE FUNCTION app.payroll_occasional_reverse_once(p_event uuid, p_payment uuid, p_reason text) RETURNS uuid
+  LANGUAGE plpgsql VOLATILE SECURITY DEFINER
+  SET search_path = app, public, pg_temp
+  AS $$
+DECLARE
+  c uuid := app.current_company_id();
+  k CONSTANT text := 'occasional_payment_reverse';
+  h text;
+  v uuid;
+  v_reason text := btrim(p_reason);
+  v_status text;
+  v_set public.ledger_settings;
+  v_post public.ledger_occasional_payment_events;
+  v_pstatus text;
+  v_ystatus text;
+  v_before boolean;
+BEGIN
+  PERFORM app._payroll_guard('payroll.pay');
+  IF NOT app.is_owner() THEN
+    RAISE EXCEPTION 'forbidden_role';
+  END IF;
+  IF NOT app._ledger_occasional_wired() THEN
+    RAISE EXCEPTION 'invalid_event' USING DETAIL = 'ledger_upgrade_pending';
+  END IF;
+  IF p_payment IS NULL THEN
+    RAISE EXCEPTION 'invalid_input';
+  END IF;
+  IF v_reason IS NULL OR v_reason = '' THEN
+    RAISE EXCEPTION 'reason_required';
+  END IF;
+  IF char_length(v_reason) > 300 THEN
+    RAISE EXCEPTION 'invalid_input';
+  END IF;
+  h := encode(sha256(convert_to(jsonb_build_array(p_payment, v_reason)::text, 'UTF8')), 'hex');
+  v := app._event_begin(p_event, k, h);
+  IF v IS NOT NULL THEN
+    RETURN v;
+  END IF;
+  SELECT x.status INTO v_status FROM public.occasional_payments x WHERE x.company_id = c AND x.id = p_payment FOR UPDATE;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'not_found';
+  ELSIF v_status = 'annule' THEN
+    RAISE EXCEPTION 'already_decided';
+  ELSIF v_status <> 'valide' THEN
+    RAISE EXCEPTION 'invalid_transition';
+  END IF;
+  SELECT * INTO v_post FROM public.ledger_occasional_payment_events x
+   WHERE x.company_id = c AND x.payment_id = p_payment AND x.event = 'post';
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'invalid_event';
+  END IF;
+
+  -- The 0960 rule: a post carried in before the books start reverses with the same skip; else the month must be open.
+  SELECT * INTO v_set FROM public.ledger_settings s WHERE s.company_id = c FOR SHARE;
+  v_before := v_set.books_start IS NOT NULL AND v_post.event_date < v_set.books_start
+              AND NOT EXISTS (SELECT 1 FROM public.ledger_source_events ev
+                               WHERE ev.company_id = c AND ev.source_type = 'occasional_payment' AND ev.source_id = p_payment
+                                 AND ev.source_event = 'post' AND ev.entry_id IS NOT NULL);
+  IF v_set.books_start IS NOT NULL AND v_post.event_date < v_set.books_start AND NOT v_before THEN
+    RAISE EXCEPTION 'period_locked';
+  END IF;
+  SELECT fp.status, y.status INTO v_pstatus, v_ystatus
+    FROM public.fiscal_periods fp JOIN public.fiscal_years y ON y.company_id = fp.company_id AND y.id = fp.fiscal_year_id
+   WHERE fp.company_id = c AND v_post.event_date BETWEEN fp.start_date AND fp.end_date;
+  IF v_before THEN
+    NULL;
+  ELSIF v_ystatus = 'closed' THEN
+    RAISE EXCEPTION 'year_closed';
+  ELSIF v_pstatus IS NOT NULL AND v_pstatus <> 'open' THEN
+    RAISE EXCEPTION 'period_locked';
+  END IF;
+
+  INSERT INTO public.ledger_occasional_payment_events (company_id, payment_id, event, event_date, label, lines, total_centimes)
+  VALUES (c, p_payment, 'reverse', v_post.event_date, left('Annulation ' || v_post.label, 200),
+          (SELECT jsonb_agg(
+             CASE WHEN x ? 'bank_account_id'
+               THEN jsonb_build_object('key', x ->> 'key', 'bank_account_id', x ->> 'bank_account_id', 'debit', (x ->> 'credit')::bigint, 'credit', (x ->> 'debit')::bigint)
+               ELSE jsonb_build_object('key', x ->> 'key', 'debit', (x ->> 'credit')::bigint, 'credit', (x ->> 'debit')::bigint)
+             END ORDER BY n)
+             FROM jsonb_array_elements(v_post.lines) WITH ORDINALITY AS l (x, n)),
+          v_post.total_centimes);
+  IF v_before THEN
+    PERFORM app._ledger_skip(c, 'occasional_payment', p_payment, 'reverse', 'before_start');
+  ELSIF coalesce(v_set.live, false) THEN
+    PERFORM app._ledger_from_occasional_payment(p_payment, 'reverse');
+  END IF;
+  UPDATE public.occasional_payments x
+     SET status = 'annule', cancelled_by = app.current_user_id(), cancelled_at = now(), cancel_reason = v_reason, updated_at = now()
+   WHERE x.company_id = c AND x.id = p_payment;
+  RETURN app._event_end(p_event, k, h, p_payment);
+END $$;
+
+-- ---------------------------------------------------------------------------------------------
 -- 9. Owners, revokes, grants
 -- ---------------------------------------------------------------------------------------------
 
-ALTER FUNCTION app._ledger_ensure_bank_accounts(uuid) OWNER TO app_owner;
+ALTER FUNCTION app._ledger_ensure_bank_accounts(uuid, uuid) OWNER TO app_owner;
 ALTER FUNCTION app.tg_bank_account_ledger_sync() OWNER TO app_owner;
 ALTER FUNCTION app._ledger_bank_target(uuid, uuid) OWNER TO app_owner;
 ALTER FUNCTION app._resolve_bank_account(uuid, uuid) OWNER TO app_owner;
@@ -1965,8 +2782,15 @@ ALTER FUNCTION app.bank_deposit_get(uuid) OWNER TO app_owner;
 ALTER FUNCTION app.bank_proposals(uuid) OWNER TO app_owner;
 ALTER FUNCTION app._bank_apply_item(public.bank_statement_lines, text, uuid, bigint, text, uuid, boolean) OWNER TO app_owner;
 ALTER FUNCTION app.bank_confirm_once(uuid, uuid, jsonb) OWNER TO app_owner;
+ALTER FUNCTION app.salary_advance_give_once(uuid, uuid, bigint, date, text, uuid, uuid, text, bigint, text) OWNER TO app_owner;
+ALTER FUNCTION app.payroll_run_pay_once(uuid, uuid, text, text, date, bigint, uuid, uuid, text, text) OWNER TO app_owner;
+ALTER FUNCTION app._ledger_from_pay_run(uuid, text) OWNER TO app_owner;
+ALTER FUNCTION app.payroll_occasional_create_once(uuid, uuid, date, bigint, text, text, uuid) OWNER TO app_owner;
+ALTER FUNCTION app._ledger_lines_occasional_payment(uuid, text) OWNER TO app_owner;
+ALTER FUNCTION app.payroll_occasional_confirm_once(uuid, uuid) OWNER TO app_owner;
+ALTER FUNCTION app.payroll_occasional_reverse_once(uuid, uuid, text) OWNER TO app_owner;
 
-REVOKE ALL ON FUNCTION app._ledger_ensure_bank_accounts(uuid) FROM PUBLIC, app_user;
+REVOKE ALL ON FUNCTION app._ledger_ensure_bank_accounts(uuid, uuid) FROM PUBLIC, app_user;
 REVOKE ALL ON FUNCTION app.tg_bank_account_ledger_sync() FROM PUBLIC, app_user;
 REVOKE ALL ON FUNCTION app._ledger_bank_target(uuid, uuid) FROM PUBLIC, app_user;
 REVOKE ALL ON FUNCTION app._resolve_bank_account(uuid, uuid) FROM PUBLIC, app_user;
@@ -1978,6 +2802,8 @@ REVOKE ALL ON FUNCTION app._ledger_lines_payment_status(bigint) FROM PUBLIC, app
 REVOKE ALL ON FUNCTION app._ledger_lines_cash_movement(uuid) FROM PUBLIC, app_user;
 REVOKE ALL ON FUNCTION app._ledger_lines_expense(uuid, text) FROM PUBLIC, app_user;
 REVOKE ALL ON FUNCTION app._bank_apply_item(public.bank_statement_lines, text, uuid, bigint, text, uuid, boolean) FROM PUBLIC, app_user;
+REVOKE ALL ON FUNCTION app._ledger_from_pay_run(uuid, text) FROM PUBLIC, app_user;
+REVOKE ALL ON FUNCTION app._ledger_lines_occasional_payment(uuid, text) FROM PUBLIC, app_user;
 
 REVOKE EXECUTE ON FUNCTION app.save_ledger_rule(text, text, uuid, integer, uuid, boolean) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION app.save_ledger_rule(text, text, uuid, integer, uuid, boolean) TO app_user;
@@ -2028,3 +2854,15 @@ REVOKE ALL ON FUNCTION app.bank_proposals(uuid) FROM PUBLIC, app_user;
 
 REVOKE ALL ON FUNCTION app.bank_confirm_once(uuid, uuid, jsonb) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION app.bank_confirm_once(uuid, uuid, jsonb) TO app_user;
+
+REVOKE ALL ON FUNCTION app.salary_advance_give_once(uuid, uuid, bigint, date, text, uuid, uuid, text, bigint, text) FROM PUBLIC, app_user;
+GRANT EXECUTE ON FUNCTION app.salary_advance_give_once(uuid, uuid, bigint, date, text, uuid, uuid, text, bigint, text) TO app_user;
+
+REVOKE ALL ON FUNCTION app.payroll_run_pay_once(uuid, uuid, text, text, date, bigint, uuid, uuid, text, text) FROM PUBLIC, app_user;
+GRANT EXECUTE ON FUNCTION app.payroll_run_pay_once(uuid, uuid, text, text, date, bigint, uuid, uuid, text, text) TO app_user;
+
+REVOKE ALL ON FUNCTION app.payroll_occasional_create_once(uuid, uuid, date, bigint, text, text, uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION app.payroll_occasional_create_once(uuid, uuid, date, bigint, text, text, uuid) TO app_user;
+
+REVOKE ALL ON FUNCTION app.payroll_occasional_confirm_once(uuid, uuid), app.payroll_occasional_reverse_once(uuid, uuid, text) FROM PUBLIC, app_user;
+GRANT EXECUTE ON FUNCTION app.payroll_occasional_confirm_once(uuid, uuid), app.payroll_occasional_reverse_once(uuid, uuid, text) TO app_user;

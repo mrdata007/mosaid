@@ -199,6 +199,9 @@ CREATE OR REPLACE FUNCTION app._ledger_checks_treasury(p_as_of date DEFAULT NULL
       IF v_multi THEN
         FOR r IN
           SELECT ba.id, ba.label, e.as_of, e.amount_centimes,
+                 coalesce(j.carries_legacy_5141, false) AS carries_legacy_5141,
+                 (SELECT r0.account_id FROM public.ledger_account_rules r0
+                   WHERE r0.company_id = v_company AND r0.key = 'bank' AND r0.scope_type IS NULL) AS base_account_id,
                  coalesce(
                    (SELECT r2.account_id FROM public.ledger_account_rules r2
                      WHERE r2.company_id = v_company AND r2.key = 'bank' AND r2.scope_type = 'bank_account' AND r2.scope_id = ba.id),
@@ -206,6 +209,8 @@ CREATE OR REPLACE FUNCTION app._ledger_checks_treasury(p_as_of date DEFAULT NULL
                      WHERE r0.company_id = v_company AND r0.key = 'bank' AND r0.scope_type IS NULL)
                  ) AS account_id
             FROM public.bank_accounts ba
+            LEFT JOIN public.ledger_journals j
+              ON j.company_id = ba.company_id AND j.bank_account_id = ba.id
             JOIN LATERAL (
               SELECT x.as_of, x.amount_centimes FROM public.bank_balance_entries x
                WHERE x.company_id = v_company AND x.bank_account_id = ba.id AND x.as_of <= v_cutoff
@@ -216,7 +221,8 @@ CREATE OR REPLACE FUNCTION app._ledger_checks_treasury(p_as_of date DEFAULT NULL
         LOOP
           SELECT coalesce(sum(l.debit_centimes - l.credit_centimes), 0) INTO v_act
             FROM public.ledger_lines l
-           WHERE l.company_id = v_company AND l.entry_date <= r.as_of AND l.account_id = r.account_id;
+           WHERE l.company_id = v_company AND l.entry_date <= r.as_of
+             AND (l.account_id = r.account_id OR (r.carries_legacy_5141 AND l.account_id = r.base_account_id));
           RETURN QUERY SELECT ('bank_vs_typed:' || r.id::text)::text,
                               ('Banque ' || r.label || ' : écritures vs solde saisi (information)')::text,
                               r.amount_centimes::bigint, v_act, v_act - r.amount_centimes::bigint, false;
@@ -277,16 +283,18 @@ CREATE FUNCTION app.ledger_bank_reconciliation(p_as_of date DEFAULT NULL) RETURN
     v_set     public.ledger_settings;
     v_live    boolean;
     v_multi   boolean;
+    v_hide_ai boolean;
     v_hidden  uuid[];
     v_zero    uuid[];
     v_base_id uuid;
+    v_legacy_bank_id uuid;
     v_accounts jsonb := '[]'::jsonb;
     v_legacy_bal bigint := 0;
     v_legacy_cnt bigint := 0;
     v_total_ledger bigint := 0;
     v_total_stmt bigint;
     v_total_unrec_cnt bigint := 0;
-    v_total_unrec_net bigint := 0;
+    v_total_unrec_net bigint;
     v_total_typed bigint;
   BEGIN
     PERFORM app.require_permission('ledger.view');
@@ -294,6 +302,9 @@ CREATE FUNCTION app.ledger_bank_reconciliation(p_as_of date DEFAULT NULL) RETURN
     v_live := coalesce(v_set.live, false);
     v_hidden := app._ledger_ai_hidden_entries(v_company);
     v_zero := app._ledger_zeroing_ids(v_company, v_as_of);
+    v_hide_ai := app._payroll_ai_channel()
+      AND (EXISTS (SELECT 1 FROM public.ledger_occasional_payment_events oe WHERE oe.company_id = v_company)
+           OR EXISTS (SELECT 1 FROM public.ledger_payroll_settlement_events se WHERE se.company_id = v_company));
 
     SELECT (app._ledger_rule(v_company, 'bank')).account_id INTO v_base_id;
     SELECT count(*) > 1 INTO v_multi FROM public.bank_accounts b WHERE b.company_id = v_company;
@@ -316,20 +327,38 @@ CREATE FUNCTION app.ledger_bank_reconciliation(p_as_of date DEFAULT NULL) RETURN
         'accountCode', coalesce((SELECT a.code FROM public.ledger_accounts a WHERE a.id = v_base_id), '5141'),
         'journalCode', 'BQ',
         'ledgerBalanceCentimes', v_legacy_bal::text,
+        'legacyBalanceCentimes', NULL,
+        'legacyLabel', NULL,
         'latestStatementId', NULL,
         'latestStatementEnd', NULL,
         'statementBalanceCentimes', NULL,
         'unreconciledStatementLinesCount', 0,
-        'unreconciledStatementNetCentimes', '0',
-        'typedBalanceCentimes', (SELECT x.amount_centimes::text FROM public.bank_balance_entries x
-                                  WHERE x.company_id = v_company AND x.as_of <= v_as_of
-                                  ORDER BY x.as_of DESC, x.entered_at DESC, x.id DESC LIMIT 1),
-        'typedBalanceAsOf', (SELECT x.as_of FROM public.bank_balance_entries x
-                              WHERE x.company_id = v_company AND x.as_of <= v_as_of
-                              ORDER BY x.as_of DESC, x.entered_at DESC, x.id DESC LIMIT 1),
+        'unreconciledStatementNetCentimes', CASE WHEN v_hide_ai THEN NULL ELSE '0' END,
+        'typedBalanceCentimes', CASE WHEN v_hide_ai THEN NULL ELSE (
+          SELECT x.amount_centimes::text FROM public.bank_balance_entries x
+           WHERE x.company_id = v_company AND x.as_of <= v_as_of
+           ORDER BY x.as_of DESC, x.entered_at DESC, x.id DESC LIMIT 1) END,
+        'typedBalanceAsOf', CASE WHEN v_hide_ai THEN NULL ELSE (
+          SELECT x.as_of FROM public.bank_balance_entries x
+           WHERE x.company_id = v_company AND x.as_of <= v_as_of
+           ORDER BY x.as_of DESC, x.entered_at DESC, x.id DESC LIMIT 1) END,
         'varianceCentimes', NULL
       )) INTO v_accounts;
     ELSE
+      IF v_multi THEN
+        SELECT j.bank_account_id INTO v_legacy_bank_id
+          FROM public.ledger_journals j
+         WHERE j.company_id = v_company AND j.carries_legacy_5141
+         LIMIT 1;
+        IF v_live THEN
+          SELECT coalesce(sum(l.debit_centimes - l.credit_centimes), 0), count(*)
+            INTO v_legacy_bal, v_legacy_cnt
+            FROM public.ledger_lines l
+           WHERE l.company_id = v_company AND l.account_id = v_base_id
+             AND l.entry_date <= v_as_of AND l.entry_id <> ALL (v_zero) AND l.entry_id <> ALL (v_hidden);
+        END IF;
+      END IF;
+
       WITH banks AS (
         SELECT b.id AS bank_account_id,
                b.label AS bank_label,
@@ -341,12 +370,14 @@ CREATE FUNCTION app.ledger_bank_reconciliation(p_as_of date DEFAULT NULL) RETURN
                coalesce(r.account_id, v_base_id) AS account_id,
                a.code AS account_code,
                coalesce(j.code, 'BQ') AS journal_code,
-               CASE WHEN v_live THEN coalesce((
+               (v_multi AND v_legacy_bank_id = b.id) AS carries_legacy,
+               (CASE WHEN v_live THEN coalesce((
                  SELECT sum(l.debit_centimes - l.credit_centimes)::bigint
                    FROM public.ledger_lines l
                   WHERE l.company_id = v_company AND l.account_id = coalesce(r.account_id, v_base_id)
                     AND l.entry_date <= v_as_of AND l.entry_id <> ALL (v_zero) AND l.entry_id <> ALL (v_hidden)
-               ), 0) ELSE 0 END AS ledger_balance,
+               ), 0) ELSE 0 END)
+               + (CASE WHEN v_multi AND v_live AND v_legacy_bank_id = b.id THEN v_legacy_bal ELSE 0 END) AS ledger_balance,
                st.id AS latest_statement_id,
                st.period_end AS latest_statement_end,
                st.closing_centimes AS statement_balance,
@@ -408,56 +439,56 @@ CREATE FUNCTION app.ledger_bank_reconciliation(p_as_of date DEFAULT NULL) RETURN
                'accountCode', account_code,
                'journalCode', journal_code,
                'ledgerBalanceCentimes', ledger_balance::text,
+               'legacyBalanceCentimes', CASE WHEN carries_legacy AND (v_legacy_cnt > 0 OR v_legacy_bal <> 0) THEN v_legacy_bal::text END,
+               'legacyLabel', CASE WHEN carries_legacy AND (v_legacy_cnt > 0 OR v_legacy_bal <> 0) THEN 'Historique 5141 inclus' END,
                'latestStatementId', latest_statement_id,
                'latestStatementEnd', latest_statement_end,
-               'statementBalanceCentimes', statement_balance::text,
+               'statementBalanceCentimes', CASE WHEN v_hide_ai THEN NULL ELSE statement_balance::text END,
                'unreconciledStatementLinesCount', unrec_cnt,
-               'unreconciledStatementNetCentimes', unrec_net::text,
-               'typedBalanceCentimes', typed_balance::text,
-               'typedBalanceAsOf', typed_as_of,
-               'varianceCentimes', CASE WHEN statement_balance IS NOT NULL THEN (ledger_balance - statement_balance)::text END
+               'unreconciledStatementNetCentimes', CASE WHEN v_hide_ai THEN NULL ELSE unrec_net::text END,
+               'typedBalanceCentimes', CASE WHEN v_hide_ai THEN NULL ELSE typed_balance::text END,
+               'typedBalanceAsOf', CASE WHEN v_hide_ai THEN NULL ELSE typed_as_of END,
+               'varianceCentimes', CASE WHEN NOT v_hide_ai AND statement_balance IS NOT NULL THEN (ledger_balance - statement_balance)::text END
              ) ORDER BY active DESC, is_default DESC, bank_label, bank_account_id), '[]'::jsonb)
         INTO v_accounts
         FROM banks;
 
-      IF v_multi AND v_live THEN
-        SELECT coalesce(sum(l.debit_centimes - l.credit_centimes), 0), count(*)
-          INTO v_legacy_bal, v_legacy_cnt
-          FROM public.ledger_lines l
-         WHERE l.company_id = v_company AND l.account_id = v_base_id
-           AND l.entry_date <= v_as_of AND l.entry_id <> ALL (v_zero) AND l.entry_id <> ALL (v_hidden);
-        IF v_legacy_cnt > 0 OR v_legacy_bal <> 0 THEN
-          v_accounts := v_accounts || jsonb_build_array(jsonb_build_object(
-            'bankAccountId', NULL,
-            'bankLabel', 'Historique commun (5141)',
-            'bankName', NULL,
-            'ribLast4', NULL,
-            'isDefault', false,
-            'active', true,
-            'isLegacy', true,
-            'accountId', v_base_id,
-            'accountCode', coalesce((SELECT a.code FROM public.ledger_accounts a WHERE a.id = v_base_id), '5141'),
-            'journalCode', 'BQ',
-            'ledgerBalanceCentimes', v_legacy_bal::text,
-            'latestStatementId', NULL,
-            'latestStatementEnd', NULL,
-            'statementBalanceCentimes', NULL,
-            'unreconciledStatementLinesCount', 0,
-            'unreconciledStatementNetCentimes', '0',
-            'typedBalanceCentimes', NULL,
-            'typedBalanceAsOf', NULL,
-            'varianceCentimes', NULL
-          ));
-        END IF;
+      -- Fallback row only if historical 5141 exists on a company that had multiple banks before this feature
+      -- (no single pre-switch bank could be unambiguously tagged carries_legacy_5141).
+      IF v_multi AND v_live AND v_legacy_bank_id IS NULL AND (v_legacy_cnt > 0 OR v_legacy_bal <> 0) THEN
+        v_accounts := v_accounts || jsonb_build_array(jsonb_build_object(
+          'bankAccountId', NULL,
+          'bankLabel', 'Historique commun (5141)',
+          'bankName', NULL,
+          'ribLast4', NULL,
+          'isDefault', false,
+          'active', true,
+          'isLegacy', true,
+          'accountId', v_base_id,
+          'accountCode', coalesce((SELECT a.code FROM public.ledger_accounts a WHERE a.id = v_base_id), '5141'),
+          'journalCode', 'BQ',
+          'ledgerBalanceCentimes', v_legacy_bal::text,
+          'legacyBalanceCentimes', v_legacy_bal::text,
+          'legacyLabel', 'Historique commun (5141)',
+          'latestStatementId', NULL,
+          'latestStatementEnd', NULL,
+          'statementBalanceCentimes', NULL,
+          'unreconciledStatementLinesCount', 0,
+          'unreconciledStatementNetCentimes', CASE WHEN v_hide_ai THEN NULL ELSE '0' END,
+          'typedBalanceCentimes', NULL,
+          'typedBalanceAsOf', NULL,
+          'varianceCentimes', NULL
+        ));
       END IF;
     END IF;
 
     SELECT coalesce(sum((r ->> 'ledgerBalanceCentimes')::bigint), 0),
-           CASE WHEN count(r ->> 'statementBalanceCentimes') > 0
+           CASE WHEN NOT v_hide_ai AND count(r ->> 'statementBalanceCentimes') > 0
                 THEN sum((r ->> 'statementBalanceCentimes')::bigint) END,
            coalesce(sum((r ->> 'unreconciledStatementLinesCount')::bigint), 0),
-           coalesce(sum((r ->> 'unreconciledStatementNetCentimes')::bigint), 0),
-           CASE WHEN count(r ->> 'typedBalanceCentimes') > 0
+           CASE WHEN NOT v_hide_ai
+                THEN coalesce(sum((r ->> 'unreconciledStatementNetCentimes')::bigint), 0) END,
+           CASE WHEN NOT v_hide_ai AND count(r ->> 'typedBalanceCentimes') > 0
                 THEN sum((r ->> 'typedBalanceCentimes')::bigint) END
       INTO v_total_ledger, v_total_stmt, v_total_unrec_cnt, v_total_unrec_net, v_total_typed
       FROM jsonb_array_elements(v_accounts) AS r;
@@ -472,7 +503,7 @@ CREATE FUNCTION app.ledger_bank_reconciliation(p_as_of date DEFAULT NULL) RETURN
         'unreconciledStatementLinesCount', v_total_unrec_cnt,
         'unreconciledStatementNetCentimes', v_total_unrec_net::text,
         'typedBalanceCentimes', v_total_typed::text,
-        'varianceCentimes', CASE WHEN v_total_stmt IS NOT NULL THEN (v_total_ledger - v_total_stmt)::text END
+        'varianceCentimes', CASE WHEN NOT v_hide_ai AND v_total_stmt IS NOT NULL THEN (v_total_ledger - v_total_stmt)::text END
       )
     );
   END

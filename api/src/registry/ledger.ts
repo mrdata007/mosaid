@@ -136,8 +136,10 @@ export const LEDGER_ENTRIES = [
         ? (r.accounts as Record<string, unknown>[]).map((a) => ({
             ...a,
             ledgerBalanceCentimes: String(a.ledgerBalanceCentimes ?? 0),
+            legacyBalanceCentimes: a.legacyBalanceCentimes === null || a.legacyBalanceCentimes === undefined ? null : String(a.legacyBalanceCentimes),
+            legacyLabel: a.legacyLabel === null || a.legacyLabel === undefined ? null : String(a.legacyLabel),
             statementBalanceCentimes: a.statementBalanceCentimes === null || a.statementBalanceCentimes === undefined ? null : String(a.statementBalanceCentimes),
-            unreconciledStatementNetCentimes: String(a.unreconciledStatementNetCentimes ?? 0),
+            unreconciledStatementNetCentimes: a.unreconciledStatementNetCentimes === null || a.unreconciledStatementNetCentimes === undefined ? null : String(a.unreconciledStatementNetCentimes),
             typedBalanceCentimes: a.typedBalanceCentimes === null || a.typedBalanceCentimes === undefined ? null : String(a.typedBalanceCentimes),
             varianceCentimes: a.varianceCentimes === null || a.varianceCentimes === undefined ? null : String(a.varianceCentimes),
           }))
@@ -151,7 +153,7 @@ export const LEDGER_ENTRIES = [
           ledgerBalanceCentimes: String(t.ledgerBalanceCentimes ?? 0),
           statementBalanceCentimes: t.statementBalanceCentimes === null || t.statementBalanceCentimes === undefined ? null : String(t.statementBalanceCentimes),
           unreconciledStatementLinesCount: Number(t.unreconciledStatementLinesCount ?? 0),
-          unreconciledStatementNetCentimes: String(t.unreconciledStatementNetCentimes ?? 0),
+          unreconciledStatementNetCentimes: t.unreconciledStatementNetCentimes === null || t.unreconciledStatementNetCentimes === undefined ? null : String(t.unreconciledStatementNetCentimes),
           typedBalanceCentimes: t.typedBalanceCentimes === null || t.typedBalanceCentimes === undefined ? null : String(t.typedBalanceCentimes),
           varianceCentimes: t.varianceCentimes === null || t.varianceCentimes === undefined ? null : String(t.varianceCentimes),
         },
