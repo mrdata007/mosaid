@@ -310,6 +310,79 @@ describe('rights and walls', () => {
   });
 });
 
+// GitHub #103 (1140): a released retenue de garantie is owed again until paid. Worked example, M-R103
+// (same fixture lines as M-D1): D1 L1 400 + L2 50 -> TTC 9 600 000, retenue 960 000, net 8 640 000.
+//   paid 8 000 000          -> outstanding 9 600 000 - 960 000 - 8 000 000 = 640 000, held 960 000
+//   release 2026-06-01      -> outstanding 9 600 000 - 0 - 8 000 000 = 1 600 000, held 0; due on the décompte
+//                              due date (the net is not fully paid yet)
+//   paid 640 000 (net done) -> outstanding 960 000, due from the release day 2026-06-01 (later than the due date)
+//   paid 960 000            -> outstanding 0, no payment-due line
+describe('#103 released retenue de garantie (to the centime)', () => {
+  let KR = '';
+  let INV = '';
+  const pay = (amount: number, on: string) =>
+    A.call(
+      A.as('admin'),
+      `SELECT app.record_customer_payment($1, 'transfer'::app.payment_method, $2, $3::date, '{}'::jsonb, NULL, $4::jsonb, NULL, NULL)`,
+      [A.p.customer, amount, on, JSON.stringify([{ document_id: INV, amount_centimes: amount }])],
+    );
+  const due = (d: Dossier) => d.events.filter((e) => e.kind === 'payment_due').map((e) => [e.on, e.amountCentimes, e.decompteNumber]);
+  let dueOn = '';
+
+  beforeAll(async () => {
+    KR = await createContract(t, A, { number: 'M-R103' });
+    const L = await priceLines(t, KR);
+    await approveTerms(t, A, KR);
+    const d1 = await runDecompte(t, A, KR, { [L.l1]: 400, [L.l2]: 50 });
+    INV = d1.invoice!;
+    await approveInvoiceText(t, A, INV);
+    await postInvoice(t, A.as('office'), INV);
+    await pay(8_000_000, '2026-04-10');
+  });
+
+  it('net partly paid, retenue held: outstanding 640 000, held 960 000', async () => {
+    const d = await dossier(A.as('owner'), KR);
+    expect(d.billing).toMatchObject({ billedTtcCentimes: 9_600_000, paidCentimes: 8_000_000, outstandingCentimes: 640_000 });
+    expect(d.blocked.retenueHeldCentimes).toBe(960_000);
+    const rows = due(d);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]![1]).toBe(640_000);
+    dueOn = rows[0]![0] as string;
+    expect(dueOn < '2026-06-01').toBe(true);
+  });
+
+  it('released 2026-06-01 before the net is paid: held 0, outstanding 1 600 000 on the décompte due date', async () => {
+    const hb = (
+      await t.asAdmin((q) =>
+        q<{ id: string }>(`SELECT id::text FROM invoice_holdbacks WHERE invoice_id = $1 AND kind = 'retenue_garantie'`, [INV]),
+      )
+    )[0]!.id;
+    await A.call(A.as('owner'), 'SELECT app.release_holdback_once($1, $2, $3::date)', [uuid(), hb, '2026-06-01']);
+    const d = await dossier(A.as('owner'), KR);
+    expect(d.blocked.retenueHeldCentimes).toBe(0);
+    expect(d.blocked.totalCentimes).toBe(d.blocked.cautionsCentimes);
+    expect(d.billing).toMatchObject({ paidCentimes: 8_000_000, outstandingCentimes: 1_600_000 });
+    expect(due(d)).toEqual([[dueOn, 1_600_000, 1]]);
+    expect(d.events.some((e) => e.kind === 'retenue_release')).toBe(false);
+  });
+
+  it('net paid, released retenue left: outstanding 960 000, due from the release day', async () => {
+    await pay(640_000, '2026-06-05');
+    const d = await dossier(A.as('owner'), KR);
+    expect(d.billing).toMatchObject({ paidCentimes: 8_640_000, outstandingCentimes: 960_000 });
+    expect(d.blocked.retenueHeldCentimes).toBe(0);
+    expect(due(d)).toEqual([['2026-06-01', 960_000, 1]]);
+  });
+
+  it('released retenue paid: outstanding 0, no payment-due line', async () => {
+    await pay(960_000, '2026-06-20');
+    const d = await dossier(A.as('owner'), KR);
+    expect(d.billing).toMatchObject({ paidCentimes: 9_600_000, outstandingCentimes: 0 });
+    expect(d.blocked.retenueHeldCentimes).toBe(0);
+    expect(due(d)).toEqual([]);
+  });
+});
+
 // 0188 (Ali 2026-11-20): margin on work done. Runs last: K keeps its costs 643 467 and billed HT 8 000 000
 // (D1 posted; D2's invoice is a draft).
 describe('0188 margin on work done', () => {

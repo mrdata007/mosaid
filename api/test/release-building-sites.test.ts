@@ -246,7 +246,7 @@ describe('release-building-sites: attendance, contracts and timesheets', () => {
       expect([0, 84_000]).toContain(observed);
     });
 
-    it.fails('#103: contracts.dossier keeps released retenue de garantie in billing.outstandingCentimes until paid', () => {
+    it('#103: contracts.dossier keeps released retenue de garantie in billing.outstandingCentimes until paid', () => {
       expect(observed).toBe(84_000);
     });
   });
