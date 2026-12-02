@@ -286,6 +286,7 @@ export const PLAN_READ_OPS: readonly string[] = Object.freeze([
   'instrument_books.accounts',
   'instrument_books.list',
   'instrument_books.get',
+  'issued.bank_line_candidates',
   'issued.get',
   'issued.list',
   'issued.document_reserved',

@@ -328,6 +328,7 @@ export const READ_OPS = new Set([
   'instrument_books.accounts',
   'instrument_books.list',
   'instrument_books.get',
+  'issued.bank_line_candidates',
   'issued.get',
   'issued.list',
   'issued.document_reserved',
