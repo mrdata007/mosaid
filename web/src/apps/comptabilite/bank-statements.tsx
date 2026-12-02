@@ -489,7 +489,7 @@ function Matches({ lineId, accountId, lineAmount, balanced, flagged, keywordFlag
     {balanced && choices.isSuccess && choices.data.length === 0 && <p>{t('none')}</p>}
     {choices.data?.map(p => <p key={p.kind + p.id + p.action}>
       <strong>{t(p.kind)} {p.reference}</strong>{separator}{amountText(p.amount)}{separator}{t(p.action)}
-      {mayConfirm && <button type="button" className="o-btn" disabled={write.busy} onClick={() => {
+      {mayConfirm && (p.kind !== 'issued_instrument' || perms.has('cheques.issue')) && <button type="button" className="o-btn" disabled={write.busy} onClick={() => {
         if (p.action === 'bounce' || p.kind === 'deposit') setEffect(p);
         else confirmChoice(p);
       }}>{t('confirm')}</button>}
@@ -498,7 +498,7 @@ function Matches({ lineId, accountId, lineAmount, balanced, flagged, keywordFlag
     {matches.isError && <ErrorState error={matches.error} />}
     {matches.isSuccess && matches.data.length === 0 && <p role="status">{t('pendingAccountant')}</p>}
     {matches.data?.map(m => <p key={m.matchId}>{t('matched')}{separator}{t(m.kind)}{separator}{amountText(m.amount)}{separator}{t(m.action)}{m.manualOverride && <strong>{separator}{t('manualOverride')}</strong>}
-      {mayConfirm && m.action === 'link' && <span><span>{t('undoWarning')} </span><button type="button" disabled={write.busy}
+      {mayConfirm && m.action === 'link' && m.kind !== 'issued_instrument' && <span><span>{t('undoWarning')} </span><button type="button" disabled={write.busy}
         onClick={() => void write.run(m.matchId, clientEventId => client.callOp(bankUndo, { clientEventId, matchId: m.matchId }))}>{t('undo')}</button></span>}
     </p>)}
     {mayConfirm && balanced && !flagged && <ManualPayment lineId={lineId} incoming={incoming} />}

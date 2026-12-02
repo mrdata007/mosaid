@@ -214,3 +214,28 @@ it('W4-7a: links a handed-over issued cheque to a debit statement line via Rappr
     paperId, lineId,
   });
 });
+
+it('W4-7a regression: hides bankUndo on issued_instrument link matches and gates issued_instrument confirm on cheques.issue', async () => {
+  const accountId = '11111111-1111-4111-8111-111111111111';
+  const stmtId = '22222222-2222-4222-8222-222222222222';
+  const lineId = '33333333-3333-4333-8333-333333333333';
+  const paperId = '44444444-4444-4444-8444-444444444444';
+  const linkId = '55555555-5555-4555-8555-555555555555';
+  const transport = fixtureTransport([
+    fixture(mePermissions, ['bank.view', 'bank.reconcile', 'cash.manage', 'supplier_payments.view']),
+    ...companyServer(),
+    fixture(statementAccounts, [{ id: accountId, label: 'Compte Attijari' }]),
+    fixture(bankStatementsList, [{ id: stmtId, accountId, start: '2026-11-01', end: '2026-11-30', opening: '500000', closing: '450000', status: 'balanced', checks: [] }]),
+    fixture(bankStatementLines, [{ id: lineId, line: 1, date: '2026-11-20', label: 'DEBIT CHQ 0007777', amount: '-50000', balance: '450000', accountantReview: false, keywordFlag: false }]),
+    fixture(bankStatementProposals, [{ id: paperId, kind: 'issued_instrument', action: 'clear', reference: '0007777', amount: '50000', referenceHit: true, partnerHit: false, daysApart: 0 }]),
+    fixture(bankMatches, [{ matchId: linkId, kind: 'issued_instrument', id: paperId, amount: '50000', action: 'link', manualOverride: false }]),
+  ], { 'GET /v1/web/session': { status: 200, body: { state: 'signed_in', displayName: 'Essai' } } });
+  const router = createMemoryRouter(appRoutes(), { initialEntries: ['/a/comptabilite/rapprocher'] });
+  render(<SessionGate transport={transport} queryClient={createQueryClient()}><ShellConfigProvider><RouterProvider router={router} /></ShellConfigProvider></SessionGate>);
+  const user = userEvent.setup();
+  await user.click(await screen.findByRole('button', { name: /Compte Attijari/ }, { timeout: 10_000 }));
+  await user.click(await screen.findByRole('button', { name: /DEBIT CHQ 0007777/ }));
+  expect(await screen.findByText(/Chèque \/ effet émis 0007777/)).toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Confirmer le rapprochement' })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Annuler le lien' })).toBeNull();
+});

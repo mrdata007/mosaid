@@ -301,6 +301,13 @@ describe('W4-7a: issued cheque/LCN bank-statement link, 51419 -> 5141x, and safe
       ),
     );
     expect(revRow!.reverses_id).toBe(clearEntryId);
+    const [linkRev] = await db.asAdmin((q) =>
+      q<{ reversal_entry_id: string | null }>(
+        `SELECT reversal_entry_id::text FROM issued_instrument_bank_links WHERE company_id = $1 AND id = $2`,
+        [companyId, link1!.id],
+      ),
+    );
+    expect(linkRev!.reversal_entry_id).toBe(revRow!.id);
     const balUnlinked = await accountBalances(companyId);
     expect(balUnlinked['51419']).toBe(-120000);
     expect(balUnlinked[b2Target!.code]).toBeUndefined();
@@ -537,5 +544,40 @@ describe('W4-7a: issued cheque/LCN bank-statement link, 51419 -> 5141x, and safe
     // Link stays intact after rollback!
     const [stillLinked] = await A.asOwnerPin<{ v: { bankLineId: string } }>(`SELECT app.issued_get($1) AS v`, [paperA.paperId]);
     expect(stillLinked!.v.bankLineId).toBe(stA.lines[0]!.id);
+  });
+
+  it('security regression: caller-writable GUC cannot trigger a reversal on recorded -> deposited', async () => {
+    const { co, asOwnerPin, bank1 } = await setupCo('GucGuard W47a SARL', 1);
+    const companyId = co.co.companyId;
+    const book = await createBook(asOwnerPin, bank1, 'cheque', '0006001', '0006005');
+    const billId = await createBill(co, 'FAC-GUC-01', today, 60000, 0);
+    const paper = await createAndGivePaper(asOwnerPin, {
+      bookId: book,
+      supplierId: co.p.supplier,
+      amount: 60000,
+      issueDate: today,
+      allocations: [{ document_id: billId, amount_centimes: 60000 }],
+    });
+    const [handoverEntry] = await db.asAdmin((q) =>
+      q<{ id: string }>(
+        `SELECT id::text FROM ledger_entries WHERE company_id = $1 AND source_type = 'payment' AND source_id = $2 ORDER BY seq DESC LIMIT 1`,
+        [companyId, paper.paymentId],
+      ),
+    );
+    expect(handoverEntry!.id).toBeTruthy();
+
+    // Caller tries to abuse old GUC name while calling recorded -> deposited via set_payment_status.
+    await db.asUser(co.as('finance'), async (q) => {
+      await q("SELECT set_config('app.payment_status_reversed_entry_id', $1, true)", [handoverEntry!.id]);
+      await q(`SELECT app.set_payment_status($1, 'deposited', $2::date)`, [paper.paymentId, today]);
+    });
+
+    // No reversal entry was created, 51419 still holds -60000, and ledger_checks() stays 100% green.
+    const reversals = await db.asAdmin((q) =>
+      q<{ id: string }>(`SELECT id::text FROM ledger_entries WHERE company_id = $1 AND reverses_id IS NOT NULL`, [companyId]),
+    );
+    expect(reversals).toEqual([]);
+    expect((await accountBalances(companyId))['51419']).toBe(-60000);
+    await expectChecksClean(co);
   });
 });

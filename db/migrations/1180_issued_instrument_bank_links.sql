@@ -86,39 +86,56 @@ CREATE TRIGGER immutable_link_truncate BEFORE TRUNCATE ON public.issued_instrume
 -- ---------------------------------------------------------------------------------------------
 -- Restated from 0305_ledger_post_treasury.sql:222 (when issued_unlink_bank_line_once reverts a
 -- cleared payment to its prior status, reverses the exact clearing ledger entry via
--- app._ledger_reverse_entry instead of mutating or double-posting).
+-- app._ledger_reverse_entry instead of mutating or double-posting; driven strictly by the
+-- app_owner-only issued_instrument_bank_links row + cleared -> recorded/deposited transition,
+-- with zero caller-writable GUCs).
 CREATE OR REPLACE FUNCTION app.tg_payment_status_history_ledger_post() RETURNS trigger
   LANGUAGE plpgsql SECURITY DEFINER
   SET search_path = app, public, pg_temp
   AS $$
   DECLARE
-    v_live      boolean;
-    v_rev_txt   text;
-    v_rev_entry uuid;
-    v_rev_label text;
-    v_rev_id    uuid;
+    v_live          boolean;
+    v_prev_status   app.payment_status;
+    v_link_id       uuid;
+    v_rev_entry     uuid;
+    v_unlink_reason text;
+    v_rev_id        uuid;
   BEGIN
     SELECT s.live INTO v_live FROM public.ledger_settings s WHERE s.company_id = NEW.company_id FOR SHARE;
     IF coalesce(v_live, false) THEN
-      v_rev_txt := nullif(current_setting('app.payment_status_reversed_entry_id', true), '');
-      IF v_rev_txt IS NOT NULL AND NEW.status IN ('recorded', 'deposited') THEN
-        v_rev_entry := v_rev_txt::uuid;
-        -- Only reverse an original (non-reversal) posted entry that belongs to this exact payment.
-        IF EXISTS (
-          SELECT 1 FROM public.ledger_entries e
-           WHERE e.company_id = NEW.company_id AND e.id = v_rev_entry
-             AND e.source_type = 'payment' AND e.source_id = NEW.payment_id
-             AND e.reverses_id IS NULL
-        ) THEN
-          v_rev_label := coalesce(
-            nullif(current_setting('app.payment_status_reversal_label', true), ''),
-            'Annulation rapprochement bancaire'
-          );
-          v_rev_id := app._ledger_reverse_entry(
-            NEW.company_id, v_rev_entry, 'payment', NEW.payment_id, 'status:' || NEW.seq::text, v_rev_label, false
-          );
-          PERFORM set_config('app.payment_status_reversal_result_id', v_rev_id::text, true);
-          RETURN NULL;
+      IF NEW.status IN ('recorded', 'deposited') THEN
+        SELECT h.status INTO v_prev_status
+          FROM public.payment_status_history h
+         WHERE h.company_id = NEW.company_id AND h.payment_id = NEW.payment_id AND h.seq < NEW.seq
+         ORDER BY h.seq DESC LIMIT 1;
+        IF v_prev_status = 'cleared' THEN
+          SELECT bl.id, bl.ledger_entry_id, bl.unlink_reason
+            INTO v_link_id, v_rev_entry, v_unlink_reason
+            FROM public.issued_instruments ii
+            JOIN public.issued_instrument_bank_links bl
+              ON bl.company_id = ii.company_id AND bl.issued_instrument_id = ii.id
+           WHERE ii.company_id = NEW.company_id AND ii.payment_id = NEW.payment_id
+             AND bl.cleared_on_link
+             AND bl.unlinked_at IS NOT NULL
+             AND bl.reversal_entry_id IS NULL
+             AND bl.ledger_entry_id IS NOT NULL
+           ORDER BY bl.unlinked_at DESC, bl.id DESC
+           LIMIT 1;
+          IF v_rev_entry IS NOT NULL AND EXISTS (
+            SELECT 1 FROM public.ledger_entries e
+             WHERE e.company_id = NEW.company_id AND e.id = v_rev_entry
+               AND e.source_type = 'payment' AND e.source_id = NEW.payment_id
+               AND e.reverses_id IS NULL
+          ) THEN
+            v_rev_id := app._ledger_reverse_entry(
+              NEW.company_id, v_rev_entry, 'payment', NEW.payment_id, 'status:' || NEW.seq::text,
+              'Annulation rapprochement : ' || left(coalesce(v_unlink_reason, ''), 200), false
+            );
+            UPDATE public.issued_instrument_bank_links
+               SET reversal_entry_id = v_rev_id
+             WHERE company_id = NEW.company_id AND id = v_link_id;
+            RETURN NULL;
+          END IF;
         END IF;
       END IF;
       PERFORM app._ledger_from_payment_status(NEW.seq);
@@ -373,7 +390,6 @@ CREATE FUNCTION app.issued_unlink_bank_line_once(p_event uuid, p_paper uuid, p_r
     l            public.bank_statement_lines;
     s            public.bank_statements;
     p            public.payments;
-    v_rev_entry  uuid := NULL;
   BEGIN
     PERFORM app._cheque_require('cheques.issue');
     PERFORM app.require_permission('bank.reconcile');
@@ -398,17 +414,19 @@ CREATE FUNCTION app.issued_unlink_bank_line_once(p_event uuid, p_paper uuid, p_r
     SELECT * INTO STRICT l FROM public.bank_statement_lines x WHERE x.company_id = c AND x.id = v_link.line_id;
     SELECT * INTO STRICT s FROM public.bank_statements x WHERE x.company_id = c AND x.id = l.statement_id FOR UPDATE;
 
+    -- Mark the link unlinked BEFORE updating public.payments so tg_payment_status_history_ledger_post
+    -- can locate the authoritative app_owner-only link row and record reversal_entry_id without GUCs.
+    UPDATE public.issued_instrument_bank_links
+       SET unlinked_at = now(),
+           unlinked_by = app.current_user_id(),
+           unlink_reason = v_reason
+     WHERE company_id = c AND id = v_link.id;
+
     IF i.payment_id IS NOT NULL THEN
       p := app._payment_for(i.payment_id);
       IF v_link.cleared_on_link THEN
         IF p.status <> 'cleared' THEN
           RAISE EXCEPTION 'invalid_transition';
-        END IF;
-        IF v_link.ledger_entry_id IS NOT NULL THEN
-          PERFORM set_config('app.payment_status_reversed_entry_id', v_link.ledger_entry_id::text, true);
-          PERFORM set_config('app.payment_status_reversal_label',
-                             'Annulation rapprochement : ' || left(v_reason, 200), true);
-          PERFORM set_config('app.payment_status_reversal_result_id', '', true);
         END IF;
         -- Update status back to prior holding state (recorded/deposited) on the same effective_debit_date
         -- so payment_status_history.on_day stays monotonic and ledger_checks() has zero drift at every as_of.
@@ -416,12 +434,6 @@ CREATE FUNCTION app.issued_unlink_bank_line_once(p_event uuid, p_paper uuid, p_r
            SET status = coalesce(v_link.prev_payment_status, 'recorded'::app.payment_status),
                status_changed_on = v_link.effective_debit_date
          WHERE company_id = c AND id = p.id;
-        IF v_link.ledger_entry_id IS NOT NULL THEN
-          v_rev_entry := nullif(current_setting('app.payment_status_reversal_result_id', true), '')::uuid;
-          PERFORM set_config('app.payment_status_reversed_entry_id', '', true);
-          PERFORM set_config('app.payment_status_reversal_label', '', true);
-          PERFORM set_config('app.payment_status_reversal_result_id', '', true);
-        END IF;
       END IF;
       IF v_link.bank_match_id IS NOT NULL THEN
         UPDATE public.bank_matches
@@ -443,13 +455,6 @@ CREATE FUNCTION app.issued_unlink_bank_line_once(p_event uuid, p_paper uuid, p_r
          WHERE company_id = c AND id = v_link.bank_match_id AND undone_at IS NULL;
       END IF;
     END IF;
-
-    UPDATE public.issued_instrument_bank_links
-       SET unlinked_at = now(),
-           unlinked_by = app.current_user_id(),
-           unlink_reason = v_reason,
-           reversal_entry_id = v_rev_entry
-     WHERE company_id = c AND id = v_link.id;
 
     IF s.status = 'reconciled' THEN
       UPDATE public.bank_statements SET status = 'balanced' WHERE company_id = c AND id = s.id;
