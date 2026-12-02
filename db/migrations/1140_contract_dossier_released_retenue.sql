@@ -11,9 +11,10 @@
 -- only released retenue is left, the payment_due date is the later of the décompte due date and the last
 -- release day (a retenue released today is not "late" because the décompte net was due earlier).
 --
--- Not changed on purpose: app._invoice_paid_on / app._payment_delay / app.public_payments (0134). The
--- public payment clock and its moratory interest run on the décompte net (net of retenue); a released
--- retenue does not reopen that clock.
+-- Not changed here: app._payment_delay / app.public_payments (0134). The public payment clock and its moratory
+-- interest run on the décompte net (net of retenue). Paying a released retenue must not move that clock's
+-- "paid on" day: 0134's app._invoice_paid_on took the last allocation day, so 1141 fixes it to the day the
+-- net was first covered.
 --
 -- app.contract_dossier restated from 0404_project_rpc_site_visibility.sql (the last migration defining it;
 -- not in the 0329/0331 deferred set of db/src/migrate.ts).

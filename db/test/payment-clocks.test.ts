@@ -206,6 +206,81 @@ describe('missing rate, private contracts, the rate table', () => {
   });
 });
 
+// #103 / 1141 (Fable money review): paying a released retenue de garantie never moves "paid on" of the
+// décompte net. Was: max(paid_on) of all allocations -> 06-10 / 82 days / 69 617, then 06-20 / 92 / 78 138.
+describe('#103: a released retenue paid later keeps the clock on the day the net was paid', () => {
+  const pay = (inv: string, amount: number, on: string) =>
+    A.call(
+      A.as('admin'),
+      `SELECT app.record_customer_payment($1, 'transfer'::app.payment_method, $2, $3::date, '{}'::jsonb, NULL, $4::jsonb, NULL, NULL)`,
+      [A.p.customer, amount, on, JSON.stringify([{ document_id: inv, amount_centimes: amount }])],
+    );
+  const release = async (inv: string, on: string) => {
+    const hb = (
+      await t.asAdmin((q) => q<{ id: string }>(`SELECT id::text FROM invoice_holdbacks WHERE invoice_id = $1 AND kind = 'retenue_garantie'`, [inv]))
+    )[0]!.id;
+    await A.call(A.as('owner'), 'SELECT app.release_holdback_once($1, $2, $3::date)', [crypto.randomUUID(), hb, on]);
+  };
+  const listed = async (d: string) =>
+    (
+      await t.asUser(A.as('checker'), (q) =>
+        q<{ paid_on: string; days_late: number; interest: string }>(
+          'SELECT paid_on::text, days_late, interest_centimes::text AS interest FROM app.public_payments() WHERE decompte_id = $1',
+          [d],
+        ),
+      )
+    )[0];
+  const settled = { paid_on: '2026-04-19', days_late: 30, base: '8640000', interest: '25304' };
+
+  it('one décompte: net 8 640 000 paid 04-19 (30 days, 25 304); retenue released 05-01, 500 000 paid 06-10, 460 000 paid 06-20 -> still 04-19 / 30 / 25 304', async () => {
+    const K = await createContract(t, A);
+    const L = await priceLines(t, K);
+    await approveTerms(t, A, K);
+    const r = await runDecompte(t, A, K, { [L.l1]: 400, [L.l2]: 50 });
+    await clock(r.id, { filed_on: '2025-12-19' });
+    await approveInvoiceText(t, A, r.invoice!);
+    await postInvoice(t, A.as('office'), r.invoice!);
+    await pay(r.invoice!, 8_640_000, '2026-04-19');
+    expect(await delay(r.id)).toMatchObject({ due_on: '2026-03-20', ...settled });
+    await release(r.invoice!, '2026-05-01');
+    expect(await delay(r.id)).toMatchObject(settled);
+    await pay(r.invoice!, 500_000, '2026-06-10');
+    expect(await delay(r.id)).toMatchObject(settled);
+    await pay(r.invoice!, 460_000, '2026-06-20');
+    expect(await delay(r.id)).toMatchObject(settled);
+    expect(await listed(r.id)).toEqual({ paid_on: '2026-04-19', days_late: 30, interest: '25304' });
+  });
+
+  it('two décomptes: D1 as above, D2 net 16 524 000 (18 000 000 - 1 476 000) paid 05-10; D1 retenue paid later moves neither', async () => {
+    const K = await createContract(t, A);
+    const L = await priceLines(t, K);
+    await approveTerms(t, A, K);
+    const d1 = await runDecompte(t, A, K, { [L.l1]: 400, [L.l2]: 50 });
+    await clock(d1.id, { filed_on: '2025-12-19' });
+    await approveInvoiceText(t, A, d1.invoice!);
+    await postInvoice(t, A.as('office'), d1.invoice!);
+    // D2 cumulative L1 400 + L2 175 = 23 000 000 HT -> period 15 000 000 HT / 18 000 000 TTC, retenue capped
+    // at 7 % of 34 800 000 = 2 436 000 cumulative -> 1 476 000 this period
+    const d2 = await runDecompte(t, A, K, { [L.l1]: 400, [L.l2]: 175 }, { periodTo: '2026-03-31' });
+    const hb2 = await t.asAdmin((q) =>
+      q<{ a: string }>(`SELECT amount_centimes::text AS a FROM invoice_holdbacks WHERE invoice_id = $1 AND kind = 'retenue_garantie'`, [d2.invoice]),
+    );
+    expect(hb2).toEqual([{ a: '1476000' }]);
+    await approveInvoiceText(t, A, d2.invoice!);
+    await postInvoice(t, A.as('office'), d2.invoice!);
+    await pay(d1.invoice!, 8_640_000, '2026-04-19');
+    await pay(d2.invoice!, 16_524_000, '2026-05-10');
+    expect(await delay(d1.id)).toMatchObject(settled);
+    expect((await delay(d2.id)).paid_on).toBe('2026-05-10');
+    await release(d1.invoice!, '2026-05-01');
+    await pay(d1.invoice!, 500_000, '2026-06-10');
+    await pay(d1.invoice!, 460_000, '2026-06-20');
+    expect(await delay(d1.id)).toMatchObject(settled);
+    expect((await delay(d2.id)).paid_on).toBe('2026-05-10');
+    expect(await listed(d1.id)).toEqual({ paid_on: '2026-04-19', days_late: 30, interest: '25304' });
+  });
+});
+
 describe('Ali 2026-11-19: paid = the real net (TTC - retenue - penalty - advance)', () => {
   it('D1 with a 10-day penalty: net 9 600 000 - 960 000 - 348 000 = 8 292 000 received -> paid', async () => {
     const K = await createContract(t, A);
