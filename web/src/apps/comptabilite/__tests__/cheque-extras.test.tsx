@@ -7,6 +7,7 @@ import {
   DEFAULT_PRINT_PROFILE,
   instrumentBooksGet,
   instrumentBooksList,
+  issuedGet,
   issuedList,
   issuedSave,
   mePermissions,
@@ -348,5 +349,94 @@ describe('W4-7b cheque extras web UI', () => {
     expect(printBtn).toBeVisible();
     await user.click(printBtn);
     await waitFor(() => expect(calls(`POST /v1/documents/bank_deposit/${slipId(1)}/pdf`)).toHaveLength(1));
+  });
+
+  it('includes stored rejectReasonCode when submitting a follow-up noticeReceivedOn in LiveChequePrint', async () => {
+    const paperId = '60000000-0000-4000-8000-000000000001';
+    const leafId = '60000000-0000-4000-8000-000000000002';
+    const rejectedPaper = {
+      id: paperId,
+      kind: 'cheque' as const,
+      bookId: chequeBook.id,
+      leafId,
+      leafNumber: '0000001',
+      bankAccountId: chequeBook.bankAccountId,
+      supplierId: null,
+      expenseId: null,
+      payeeName: 'Bailleur Atlas',
+      amountCentimes: 200_000,
+      wordsLang: 'fr' as const,
+      place: 'Casablanca',
+      issueDate: '2026-11-10',
+      dueDate: null,
+      state: 'given' as const,
+      handwritten: true,
+      outcome: 'rejected' as const,
+      outcomeOn: '2026-11-12',
+      rejectReasonCode: 'absence_ou_insuffisance_provision' as const,
+    };
+
+    const { user, calls } = renderAt('/a/comptabilite/portefeuille', {
+      first: [
+        fixture(instrumentBooksList, [chequeBook]),
+        fixture(issuedList, [rejectedPaper]),
+        fixture(issuedGet, {
+          ...rejectedPaper,
+          cause: null,
+          drawerName: null,
+          drawerAddress: null,
+          wordsText: null,
+          paymentId: null,
+          ledgerEntryId: null,
+          givenTo: null,
+          rejectReason: 'Absence ou insuffisance de provision',
+          noticeReceivedOn: null,
+          preparedBy: paperId,
+          preparedAt: '2026-11-10T10:00:00Z',
+          cancelledBy: null,
+          cancelledAt: null,
+          cancelReason: null,
+          allocations: [],
+        }),
+        fixture(instrumentBooksGet, {
+          ...chequeBook,
+          createdBy: paperId,
+          createdAt: '2026-01-01T10:00:00Z',
+          leaves: [
+            {
+              id: leafId,
+              number: '0000001',
+              state: 'used',
+              issuedInstrumentId: paperId,
+              spoiledReason: null,
+              spoiledBy: null,
+              spoiledAt: null,
+              photoFileId: null,
+            },
+          ],
+        }),
+      ],
+      routes: {
+        'POST /v1/instrument-print/history': { status: 200, body: [] },
+        'POST /v1/instrument-print/outcome': { status: 200, body: { id: paperId } },
+      },
+    });
+
+    await user.click(await screen.findByRole('button', { name: 'Nouveau' }));
+    const dialog = within(await screen.findByRole('dialog', { name: 'Préparer un chèque' }));
+    await user.click(await dialog.findByText('Imprimer ou suivre un papier enregistré'));
+
+    const noticeInput = await dialog.findByLabelText('Date de réception de l’injonction bancaire');
+    fireEvent.change(noticeInput, { target: { value: '2026-11-15' } });
+    await user.click(dialog.getByRole('button', { name: 'Enregistrer le résultat' }));
+
+    await waitFor(() => expect(calls('POST /v1/instrument-print/outcome')).toHaveLength(1));
+    expect(calls('POST /v1/instrument-print/outcome')[0]?.input).toMatchObject({
+      paperId,
+      outcome: 'rejected',
+      reasonCode: 'absence_ou_insuffisance_provision',
+      reason: 'Absence ou insuffisance de provision',
+      noticeReceivedOn: '2026-11-15',
+    });
   });
 });

@@ -131,7 +131,10 @@ export function LiveChequePrint({ bookId, kind, profile }: { bookId: string; kin
     const rejectFields = effectiveOutcome === 'rejected'
       ? {
           ...(recordedReason
-            ? { reason: recordedReason }
+            ? {
+                ...(detail.data?.rejectReasonCode ? { reasonCode: detail.data.rejectReasonCode } : {}),
+                reason: recordedReason,
+              }
             : {
                 ...(reasonCode ? { reasonCode } : {}),
                 ...(reason.trim() ? { reason: reason.trim() } : {}),

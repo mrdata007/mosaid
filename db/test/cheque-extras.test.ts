@@ -496,3 +496,253 @@ describe('4. PR #292 guard preserved (issued_paper_managed)', () => {
     ).rejects.toThrow('issued_paper_managed');
   });
 });
+
+describe('5. Verifier hardening regressions (audit_log wall, live print/leaf/book isolation, ledger_checks_payroll, noticeReceivedOn follow-up)', () => {
+  it('masks payroll cheque fields in audit_log and hides payroll cheque audit rows from AI and non-payroll audit.view callers', async () => {
+    const bookId = await createBook('cheque', 'AUD-WALL', '0006001', '0006005');
+    const salPaper = await val<string>(a.as('owner'), 'SELECT app.issued_save($1::jsonb) AS v', [
+      JSON.stringify({
+        client_event_id: randomUUID(),
+        book_id: bookId,
+        non_supplier_category: 'salaires',
+        payee_name: 'Salarié Secret Audit',
+        amount_centimes: 812_345,
+        words_lang: 'fr',
+        place: 'Rabat',
+        issue_date: day,
+      }),
+    ]);
+    const tvaPaper = await val<string>(a.as('owner'), 'SELECT app.issued_save($1::jsonb) AS v', [
+      JSON.stringify({
+        client_event_id: randomUUID(),
+        book_id: bookId,
+        non_supplier_category: 'tva',
+        payee_name: 'TGR Audit Visible',
+        amount_centimes: 123_456,
+        words_lang: 'fr',
+        place: 'Rabat',
+        issue_date: day,
+      }),
+    ]);
+
+    // Owner sees masked payroll audit row (no plaintext name or amount) and plain non-payroll audit row
+    const ownerSalRows = await query<{ new_row: Record<string, unknown> }>(
+      a.as('owner'),
+      `SELECT new_row FROM audit_log WHERE table_name = 'issued_instruments' AND row_id = $1`,
+      [salPaper],
+    );
+    expect(ownerSalRows.length).toBeGreaterThan(0);
+    for (const r of ownerSalRows) {
+      expect(JSON.stringify(r.new_row)).not.toContain('Salarié Secret Audit');
+      expect(JSON.stringify(r.new_row)).not.toContain('812345');
+      expect(r.new_row.payee_name).toBe('[masqué]');
+      expect(r.new_row.amount_centimes).toBe('[masqué]');
+    }
+
+    const ownerTvaRows = await query<{ new_row: Record<string, unknown> }>(
+      a.as('owner'),
+      `SELECT new_row FROM audit_log WHERE table_name = 'issued_instruments' AND row_id = $1`,
+      [tvaPaper],
+    );
+    expect(ownerTvaRows.length).toBeGreaterThan(0);
+    expect(ownerTvaRows[0]!.new_row.payee_name).toBe('TGR Audit Visible');
+
+    // AI channel (even as owner!) sees ZERO audit_log rows for the payroll cheque
+    const aiSalRows = await asAi(
+      a.as('owner'),
+      `SELECT id FROM audit_log WHERE table_name = 'issued_instruments' AND row_id = $1`,
+      [salPaper],
+    );
+    expect(aiSalRows).toHaveLength(0);
+
+    // Non-payroll role granted audit.view + supplier_payments.view sees the TVA cheque audit row, NEVER the payroll cheque
+    await db.asAdmin((q) =>
+      q(
+        `INSERT INTO public.role_permissions (company_id, role_id, permission_code)
+         SELECT m.company_id, m.role_id, 'audit.view'
+           FROM public.memberships m
+          WHERE m.company_id = $1 AND m.user_id = $2
+         ON CONFLICT DO NOTHING`,
+        [a.co.companyId, a.co.userIds.achats],
+      ),
+    );
+    const achatsSalAudit = await query(
+      a.as('achats'),
+      `SELECT id FROM audit_log WHERE table_name = 'issued_instruments' AND row_id = $1`,
+      [salPaper],
+    );
+    const achatsTvaAudit = await query(
+      a.as('achats'),
+      `SELECT id FROM audit_log WHERE table_name = 'issued_instruments' AND row_id = $1`,
+      [tvaPaper],
+    );
+    expect(achatsSalAudit).toHaveLength(0);
+    expect(achatsTvaAudit.length).toBeGreaterThan(0);
+  });
+
+  it('blocks non-payroll cheques.issue user from live print, batch lock, print history, leaf void, and book leaf paper ID on payroll cheques', async () => {
+    const bookId = await createBook('cheque', 'PRT-WALL', '0007001', '0007005');
+    const salPaper = await val<string>(a.as('owner'), 'SELECT app.issued_save($1::jsonb) AS v', [
+      JSON.stringify({
+        client_event_id: randomUUID(),
+        book_id: bookId,
+        non_supplier_category: 'salaires',
+        payee_name: 'Salarié Print Lock',
+        amount_centimes: 550_000,
+        words_lang: 'fr',
+        place: 'Rabat',
+        issue_date: day,
+      }),
+    ]);
+    const ownerDetail = await val<{ leafId: string; leafNumber: string }>(
+      a.as('owner'),
+      'SELECT app.issued_get($1) AS v',
+      [salPaper],
+    );
+
+    // Non-payroll role with valid PIN cannot begin live print or batch-lock or void leaf or inspect history
+    await expect(
+      asAchatsPin(`SELECT app.instrument_live_begin($1,$2,$3,NULL,NULL)`, [
+        salPaper,
+        randomUUID(),
+        ownerDetail.leafNumber,
+      ]),
+    ).rejects.toThrow('forbidden_role');
+
+    await expect(
+      asAchatsPin(`SELECT app.instrument_live_lock_batch(ARRAY[$1::uuid])`, [salPaper]),
+    ).rejects.toThrow('forbidden_role');
+
+    await expect(query(a.as('achats'), `SELECT app.instrument_print_history($1)`, [salPaper])).rejects.toThrow(
+      'not_found',
+    );
+
+    await expect(
+      asAchatsPin(`SELECT app.instrument_leaf_void($1,'spoiled','Tentative annulation',NULL)`, [ownerDetail.leafId]),
+    ).rejects.toThrow('forbidden_role');
+
+    // instrument_book_get hides issuedInstrumentId from non-payroll role while owner still sees it
+    const achatsBook = await val<{ leaves: Array<{ id: string; issuedInstrumentId: string | null }> }>(
+      a.as('achats'),
+      'SELECT app.instrument_book_get($1) AS v',
+      [bookId],
+    );
+    const ownerBook = await val<{ leaves: Array<{ id: string; issuedInstrumentId: string | null }> }>(
+      a.as('owner'),
+      'SELECT app.instrument_book_get($1) AS v',
+      [bookId],
+    );
+    expect(achatsBook.leaves.find((l) => l.id === ownerDetail.leafId)?.issuedInstrumentId).toBeNull();
+    expect(ownerBook.leaves.find((l) => l.id === ownerDetail.leafId)?.issuedInstrumentId).toBe(salPaper);
+  });
+
+  it('keeps app.ledger_checks() diff_centimes = 0 after giving AND after rejecting salaires and avance_personnel cheques', async () => {
+    const bookId = await createBook('cheque', 'CHK-PAY', '0008001', '0008005');
+    const salId = await val<string>(a.as('owner'), 'SELECT app.issued_save($1::jsonb) AS v', [
+      JSON.stringify({
+        client_event_id: randomUUID(),
+        book_id: bookId,
+        non_supplier_category: 'salaires',
+        payee_name: 'Salarié Check',
+        amount_centimes: 400_000,
+        words_lang: 'fr',
+        place: 'Rabat',
+        issue_date: day,
+      }),
+    ]);
+    const advId = await val<string>(a.as('owner'), 'SELECT app.issued_save($1::jsonb) AS v', [
+      JSON.stringify({
+        client_event_id: randomUUID(),
+        book_id: bookId,
+        non_supplier_category: 'avance_personnel',
+        payee_name: 'Avance Check',
+        amount_centimes: 150_000,
+        words_lang: 'fr',
+        place: 'Rabat',
+        issue_date: day,
+      }),
+    ]);
+
+    await asOwnerPin(`SELECT app.instrument_give($1,$2,'0008001',true,NULL,NULL)`, [randomUUID(), salId]);
+    await asOwnerPin(`SELECT app.instrument_give($1,$2,'0008002',true,NULL,NULL)`, [randomUUID(), advId]);
+
+    const checksAfterGive = await query<{ code: string; diff_centimes: string }>(
+      a.as('owner'),
+      `SELECT code, diff_centimes::text FROM app.ledger_checks() WHERE code IN ('payroll_net_due', 'payroll_advances_open')`,
+    );
+    expect(checksAfterGive).toHaveLength(2);
+    for (const row of checksAfterGive) {
+      expect(Number(row.diff_centimes), `after give ${row.code}`).toBe(0);
+    }
+
+    // Now reject both cheques -> ledger entries reverse and ledger_checks() MUST stay at diff_centimes = 0!
+    const todayIso = await val<string>(a.as('owner'), `SELECT app.today()::text AS v`);
+    await asOwnerPin(`SELECT app.instrument_outcome($1,$2,'rejected',$3,NULL,NULL,'absence_ou_insuffisance_provision')`, [
+      randomUUID(),
+      salId,
+      todayIso,
+    ]);
+    await asOwnerPin(`SELECT app.instrument_outcome($1,$2,'rejected',$3,NULL,NULL,'signature_non_conforme')`, [
+      randomUUID(),
+      advId,
+      todayIso,
+    ]);
+
+    const checksAfterReject = await query<{ code: string; diff_centimes: string }>(
+      a.as('owner'),
+      `SELECT code, diff_centimes::text FROM app.ledger_checks() WHERE code IN ('payroll_net_due', 'payroll_advances_open')`,
+    );
+    expect(checksAfterReject).toHaveLength(2);
+    for (const row of checksAfterReject) {
+      expect(Number(row.diff_centimes), `after reject ${row.code}`).toBe(0);
+    }
+  });
+
+  it('allows recording follow-up noticeReceivedOn after a structured BAM rejection (with or without p_reason_code)', async () => {
+    const bookId = await createBook('cheque', 'NOT-FLW', '0009001', '0009005');
+    const paperId = await val<string>(a.as('achats'), 'SELECT app.issued_save($1::jsonb) AS v', [
+      JSON.stringify({
+        client_event_id: randomUUID(),
+        book_id: bookId,
+        non_supplier_category: 'loyer',
+        payee_name: 'Bailleur Atlas',
+        amount_centimes: 200_000,
+        words_lang: 'fr',
+        place: 'Casablanca',
+        issue_date: day,
+      }),
+    ]);
+    await asAchatsPin(`SELECT app.instrument_give($1,$2,'0009001',true,NULL,NULL)`, [randomUUID(), paperId]);
+
+    const todayIso = await val<string>(a.as('owner'), `SELECT app.today()::text AS v`);
+    // Initial structured rejection without notice date
+    await asAchatsPin(`SELECT app.instrument_outcome($1,$2,'rejected',$3,NULL,NULL,'absence_ou_insuffisance_provision')`, [
+      randomUUID(),
+      paperId,
+      todayIso,
+    ]);
+    const beforeNotice = await val<{ rejectReason: string; rejectReasonCode: string; noticeReceivedOn: string | null }>(
+      a.as('achats'),
+      'SELECT app.issued_get($1) AS v',
+      [paperId],
+    );
+    expect(beforeNotice.rejectReasonCode).toBe('absence_ou_insuffisance_provision');
+    expect(beforeNotice.noticeReceivedOn).toBeNull();
+
+    // Follow-up recording noticeReceivedOn WITHOUT passing p_reason_code -> succeeds and preserves rejectReasonCode
+    await asAchatsPin(`SELECT app.instrument_outcome($1,$2,'rejected',$3,$4,$5,NULL)`, [
+      randomUUID(),
+      paperId,
+      todayIso,
+      beforeNotice.rejectReason,
+      todayIso,
+    ]);
+    const afterNotice = await val<{ rejectReason: string; rejectReasonCode: string; noticeReceivedOn: string | null }>(
+      a.as('achats'),
+      'SELECT app.issued_get($1) AS v',
+      [paperId],
+    );
+    expect(afterNotice.rejectReasonCode).toBe('absence_ou_insuffisance_provision');
+    expect(afterNotice.noticeReceivedOn).toBe(todayIso);
+  });
+});

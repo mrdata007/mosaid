@@ -504,7 +504,8 @@ BEGIN
   END IF;
   IF i.payment_id IS NULL THEN
     IF i.outcome IS NOT NULL AND NOT (i.outcome='rejected' AND p_outcome=i.outcome AND p_day=i.outcome_on
-        AND i.reject_reason=rejection AND i.reject_reason_code IS NOT DISTINCT FROM p_reason_code
+        AND i.reject_reason=rejection
+        AND (p_reason_code IS NULL OR i.reject_reason_code IS NOT DISTINCT FROM p_reason_code)
         AND i.notice_received_on IS NULL AND p_notice IS NOT NULL) THEN RAISE EXCEPTION 'already_decided'; END IF;
     IF i.outcome IS NULL AND p_outcome IN ('rejected','cancelled') AND i.ledger_entry_id IS NOT NULL THEN
       PERFORM app._cheque_pin();
@@ -514,7 +515,7 @@ BEGIN
       PERFORM app._ledger_reverse_entry(i.company_id, i.ledger_entry_id, rev_source, i.id, 'cheque_' || p_outcome, rev_label, false);
     END IF;
     UPDATE public.issued_instruments SET outcome=p_outcome,outcome_on=p_day,reject_reason=rejection,
-      reject_reason_code=CASE WHEN p_outcome='rejected' THEN p_reason_code END,
+      reject_reason_code=CASE WHEN p_outcome='rejected' THEN coalesce(p_reason_code, i.reject_reason_code) END,
       notice_received_on=p_notice WHERE id=i.id;
   ELSE
     target:=CASE p_outcome WHEN 'cashed' THEN 'cleared' WHEN 'rejected' THEN 'bounced' ELSE 'cancelled' END;
@@ -525,10 +526,11 @@ BEGIN
         CASE WHEN target='bounced' THEN p_reason_code END,
         CASE WHEN target='bounced' THEN rejection END);
     ELSIF p_outcome<>'rejected' OR p_day<>status_day OR (i.reject_reason IS NOT NULL AND
-        (i.reject_reason IS DISTINCT FROM rejection OR i.reject_reason_code IS DISTINCT FROM p_reason_code
+        (i.reject_reason IS DISTINCT FROM rejection
+         OR (p_reason_code IS NOT NULL AND i.reject_reason_code IS DISTINCT FROM p_reason_code)
          OR i.notice_received_on IS NOT NULL OR p_notice IS NULL)) THEN RAISE EXCEPTION 'already_decided'; END IF;
     UPDATE public.issued_instruments SET reject_reason=rejection,
-      reject_reason_code=CASE WHEN p_outcome='rejected' THEN p_reason_code END,
+      reject_reason_code=CASE WHEN p_outcome='rejected' THEN coalesce(p_reason_code, i.reject_reason_code) END,
       notice_received_on=p_notice WHERE id=i.id;
   END IF;
   RETURN app._event_end(p_event,'instrument_outcome',h,i.id);
