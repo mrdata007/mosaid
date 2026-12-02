@@ -450,3 +450,81 @@ describe('M-MP-30 attachement', () => {
     expect(await screen.findByRole('button', { name: 'Créer le décompte' })).toBeInTheDocument();
   });
 });
+
+describe('#97 avenant on non-revisable contract with null revisionVatRateBp', () => {
+  it('0 MAD time-extension succeeds without a VAT rate; amount-changing avenant requires and sends chosen vatRateBp; no empty rate hint', async () => {
+    const mp = marchesServer({ codes: CONTRACT_CODES.owner });
+    const cs = contractsServer(mp);
+    cs.contracts[0]!.terms = { ...cs.contracts[0]!.terms, revisable: false, revisionVatRateBp: null };
+    const { user, calls } = renderAt(`/a/marches/contrats/${contractId(1)}`, { mp, cs });
+    await user.click(await screen.findByRole('tab', { name: 'Avenants' }, { timeout: 15_000 }));
+
+    // 1) 0 MAD time-extension avenant: no VAT rate required, no broken "()" hint.
+    await user.click(await screen.findByRole('button', { name: 'Ajouter un avenant' }));
+    const dlg1 = await screen.findByRole('dialog', { name: 'Ajouter un avenant' });
+    expect(dlg1.textContent).not.toContain('()');
+    expect(within(dlg1).getByText(/pas de taux de révision/)).toBeInTheDocument();
+    await user.type(within(dlg1).getByLabelText('Objet'), 'Prolongation 30 jours');
+    await user.clear(within(dlg1).getByLabelText('Variation du délai (jours)'));
+    await user.type(within(dlg1).getByLabelText('Variation du délai (jours)'), '30');
+    await user.click(within(dlg1).getByRole('button', { name: 'Enregistrer' }));
+    await waitFor(() => expect(calls('amendments.save')).toHaveLength(1));
+    expect(calls('amendments.save')[0]!.input).toMatchObject({
+      contractId: contractId(1),
+      fields: { reason: 'Prolongation 30 jours', amountChangeHtCentimes: 0, daysChange: 30, status: 'projet' },
+    });
+    expect((calls('amendments.save')[0]!.input as { fields: Record<string, unknown> }).fields.vatRateBp).toBeUndefined();
+    const tbl = await screen.findByRole('table', { name: 'Avenants' });
+    expect(within(tbl).getByText('Prolongation 30 jours')).toBeInTheDocument();
+
+    // 2) Amount-changing avenant: blocked client-side until a VAT rate is picked, then sends vatRateBp.
+    await user.click(screen.getByRole('button', { name: 'Ajouter un avenant' }));
+    const dlg2 = await screen.findByRole('dialog', { name: 'Ajouter un avenant' });
+    await user.type(within(dlg2).getByLabelText('Objet'), 'Travaux complémentaires');
+    await user.type(within(dlg2).getByLabelText('Variation HT'), '10 000');
+    await user.click(within(dlg2).getByRole('button', { name: 'Enregistrer' }));
+    expect(await within(dlg2).findByText(/Choisissez un taux de TVA/)).toBeInTheDocument();
+    expect(calls('amendments.save')).toHaveLength(1);
+    const vatSelect = within(dlg2).getByLabelText('Taux de TVA');
+    await waitFor(() => expect(within(vatSelect).getByRole('option', { name: 'TVA 10 %' })).toBeInTheDocument());
+    await user.selectOptions(vatSelect, '1000');
+    await user.click(within(dlg2).getByRole('button', { name: 'Enregistrer' }));
+    await waitFor(() => expect(calls('amendments.save')).toHaveLength(2));
+    expect(calls('amendments.save')[1]!.input).toMatchObject({
+      contractId: contractId(1),
+      fields: { reason: 'Travaux complémentaires', amountChangeHtCentimes: 1_000_000, vatRateBp: 1000, daysChange: 0, status: 'projet' },
+    });
+    expect(flat((await screen.findByRole('table', { name: 'Avenants' })).textContent)).toContain(money(1_100_000));
+    noRawKeys();
+  });
+
+  it('contract with revisionVatRateBp keeps default rate (omits vatRateBp) and allows overriding it', async () => {
+    const { user, calls } = renderAt(`/a/marches/contrats/${contractId(1)}`);
+    await user.click(await screen.findByRole('tab', { name: 'Avenants' }, { timeout: 15_000 }));
+
+    // Default: uses contract revision rate (20 %), omits vatRateBp.
+    await user.click(await screen.findByRole('button', { name: 'Ajouter un avenant' }));
+    const dlg1 = await screen.findByRole('dialog', { name: 'Ajouter un avenant' });
+    expect(within(dlg1).getByText(/taux de la révision \(20 %\)/)).toBeInTheDocument();
+    await user.type(within(dlg1).getByLabelText('Objet'), 'Ajout standard');
+    await user.type(within(dlg1).getByLabelText('Variation HT'), '5 000');
+    await user.click(within(dlg1).getByRole('button', { name: 'Enregistrer' }));
+    await waitFor(() => expect(calls('amendments.save')).toHaveLength(1));
+    expect((calls('amendments.save')[0]!.input as { fields: Record<string, unknown> }).fields.vatRateBp).toBeUndefined();
+
+    // Override: user picks TVA 10 % -> sends vatRateBp: 1000.
+    await user.click(screen.getByRole('button', { name: 'Ajouter un avenant' }));
+    const dlg2 = await screen.findByRole('dialog', { name: 'Ajouter un avenant' });
+    await user.type(within(dlg2).getByLabelText('Objet'), 'Ajout à 10 %');
+    await user.type(within(dlg2).getByLabelText('Variation HT'), '5 000');
+    const vatSelect = within(dlg2).getByLabelText('Taux de TVA');
+    await waitFor(() => expect(within(vatSelect).getByRole('option', { name: 'TVA 10 %' })).toBeInTheDocument());
+    await user.selectOptions(vatSelect, '1000');
+    await user.click(within(dlg2).getByRole('button', { name: 'Enregistrer' }));
+    await waitFor(() => expect(calls('amendments.save')).toHaveLength(2));
+    expect(calls('amendments.save')[1]!.input).toMatchObject({
+      fields: { reason: 'Ajout à 10 %', amountChangeHtCentimes: 500_000, vatRateBp: 1000 },
+    });
+    noRawKeys();
+  });
+});

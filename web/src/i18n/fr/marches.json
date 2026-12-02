@@ -1077,7 +1077,12 @@
     "status": "État",
     "approve": "Approuver",
     "approvedOn": "Approuvé le {{date}}",
-    "vatHint": "La TVA est calculée par le serveur au taux de la révision ({{rate}})."
+    "vatHint": "La TVA est calculée par le serveur au taux de la révision ({{rate}}).",
+    "vatRate": "Taux de TVA",
+    "vatDefault": "Taux de la révision ({{rate}})",
+    "vatNone": "Sans taux (délai uniquement)",
+    "vatRequired": "Choisissez un taux de TVA pour une variation de montant.",
+    "vatHintNoRevision": "Ce marché n'a pas de taux de révision : choisissez un taux de TVA uniquement si l'avenant modifie le montant."
   },
   "rec": {
     "addProvisoire": "Réception provisoire",

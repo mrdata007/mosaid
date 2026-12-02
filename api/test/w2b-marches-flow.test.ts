@@ -213,6 +213,25 @@ describe('W2-B review: no revision VAT on a not-revisable contract (0661 / 0663)
     expect((await op('amendments.save', ventes(), body(2000))).status).toBe(200);
   });
 
+  it('#97: a 0 MAD time-extension avenant on that non-revisable contract succeeds without a VAT rate and can be approved', async () => {
+    const saved = await data<{ id: string }>('amendments.save', ventes(), {
+      clientEventId: randomUUID(),
+      contractId: K,
+      fields: { reason: 'Prolongation 30 jours', amountChangeHtCentimes: 0, daysChange: 30, status: 'signe' },
+    });
+    const list = await data<Row[]>('amendments.list', ventes(), { contractId: K });
+    expect(list.find((a) => a.id === saved.id)).toMatchObject({
+      reason: 'Prolongation 30 jours',
+      amountChangeHtCentimes: 0,
+      amountChangeVatCentimes: 0,
+      amountChangeTtcCentimes: 0,
+      daysChange: 30,
+      status: 'signe',
+    });
+    await data('amendments.approve', ventes(), { amendmentId: saved.id, approvedOn: '2026-02-15' });
+    expect((await data<Row>('contracts.get', ventes(), { contractId: K })).deadline).toMatchObject({ extensionDays: 30 });
+  });
+
   it('a revision typed while the rate existed, rate removed afterwards: the décompte is still refused (terms_incomplete)', async () => {
     const K2 = (await data<{ id: string }>('contracts.create', ventes(), {
       clientEventId: randomUUID(), number: 'M-REV-2', object: 'Taux retiré', nature: 'travaux', clientKind: 'public', customerId: c.p.customer,
