@@ -305,3 +305,57 @@ describe('Ali 2026-11-19: paid = the real net (TTC - retenue - penalty - advance
     expect((await delay(r.id)).paid_on).toBe('2026-04-02');
   });
 });
+
+describe('issue #104: app.public_payments exposes invoice_number and invoice_date without sales.view', () => {
+  it('returns posted display_number and invoice_date for both public and private contracts to a contracts.view-only user', async () => {
+    const contractsOnly = await t.asAdmin(async (q) => {
+      const roleId = (
+        await q<{ id: string }>(`INSERT INTO company_roles (company_id, name) VALUES ($1, 'Contracts Only') RETURNING id::text AS id`, [
+          A.co.companyId,
+        ])
+      )[0]!.id;
+      await q(
+        `INSERT INTO role_permissions (company_id, role_id, permission_code)
+         VALUES ($1, $2, 'contracts.view'), ($1, $2, 'contracts.manage')`,
+        [A.co.companyId, roleId],
+      );
+      const userId = (await q<{ id: string }>(`INSERT INTO users (display_name) VALUES ('Contracts Only DB') RETURNING id::text AS id`))[0]!.id;
+      await q(`INSERT INTO memberships (company_id, user_id, role_id) VALUES ($1, $2, $3)`, [A.co.companyId, userId, roleId]);
+      return { userId, companyId: A.co.companyId };
+    });
+
+    const Kpriv = await createContract(t, A, { number: 'P-104', client_kind: 'private', term_set: 'travaux_ccag_t_2016' });
+    const Lpriv = await priceLines(t, Kpriv);
+    await approveTerms(t, A, Kpriv);
+    const rPriv = await runDecompte(t, A, Kpriv, { [Lpriv.l1]: 20 });
+    await approveInvoiceText(t, A, rPriv.invoice!);
+    await postInvoice(t, A.as('office'), rPriv.invoice!);
+
+    const Kpub = await createContract(t, A, { number: 'M-104' });
+    const Lpub = await priceLines(t, Kpub);
+    await approveTerms(t, A, Kpub);
+    const rPub = await runDecompte(t, A, Kpub, { [Lpub.l1]: 30 });
+    await clock(rPub.id, { filed_on: '2026-03-16' });
+    await approveInvoiceText(t, A, rPub.invoice!);
+    await postInvoice(t, A.as('office'), rPub.invoice!);
+
+    const sql = `SELECT decompte_id::text, invoice_number, invoice_date::text
+                   FROM app.public_payments()
+                  WHERE decompte_id = ANY ($1::uuid[])
+                  ORDER BY contract_number`;
+    const ids = [rPriv.id, rPub.id];
+    const ownerRows = await t.asUser(A.as('owner'), (q) =>
+      q<{ decompte_id: string; invoice_number: string | null; invoice_date: string | null }>(sql, [ids]),
+    );
+    const customRows = await t.asUser(contractsOnly, (q) =>
+      q<{ decompte_id: string; invoice_number: string | null; invoice_date: string | null }>(sql, [ids]),
+    );
+
+    expect(ownerRows).toHaveLength(2);
+    expect(ownerRows.every((r) => r.invoice_number !== null && r.invoice_date === '2026-03-15')).toBe(true);
+    expect(customRows).toEqual(ownerRows);
+
+    // Company isolation: company B sees neither row.
+    expect(await t.asUser(B.as('owner'), (q) => q(sql, [ids]))).toEqual([]);
+  });
+});
