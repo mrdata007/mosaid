@@ -16,6 +16,8 @@
 --   3. drive_folder_access_select: the RH folder rules (drive.manage) are hidden on an AI channel.
 --   4. drive_events_select: the Drive log (audit.view; its detail holds document and folder names, old and new)
 --      is hidden on an AI channel. No model-facing op reads it.
+--   5. drive_tag_categories_select / drive_tags_select (drive.view): a tag category set on an RH folder, and its
+--      tags, are hidden on an AI channel.
 -- The web / phone session is unchanged (no marker, no connector device): RH stays visible to RH-entitled people.
 --
 -- Function source: app.drive_doc_visible restated from db/migrations/0064_drive.sql (its only definition;
@@ -67,3 +69,16 @@ DROP POLICY drive_events_select ON public.drive_events;
 CREATE POLICY drive_events_select ON public.drive_events FOR SELECT TO app_user
   USING (company_id = (SELECT app.current_company_id()) AND (SELECT app.has_permission('audit.view'))
          AND NOT (SELECT app._payroll_ai_channel()));
+
+-- Tag categories can belong to a folder (an RH sub-folder's category names): on an AI channel such a category
+-- shows only when its folder does (app.drive_level, RH = 'none'); a tag follows its category (EXISTS runs under
+-- row security). Company-wide categories (no folder) are unchanged.
+DROP POLICY drive_tag_categories_select ON public.drive_tag_categories;
+CREATE POLICY drive_tag_categories_select ON public.drive_tag_categories FOR SELECT TO app_user
+  USING (company_id = (SELECT app.current_company_id()) AND (SELECT app.has_permission('drive.view'))
+         AND (folder_id IS NULL OR NOT (SELECT app._payroll_ai_channel()) OR app.drive_level(folder_id) <> 'none'));
+DROP POLICY drive_tags_select ON public.drive_tags;
+CREATE POLICY drive_tags_select ON public.drive_tags FOR SELECT TO app_user
+  USING (company_id = (SELECT app.current_company_id()) AND (SELECT app.has_permission('drive.view'))
+         AND (NOT (SELECT app._payroll_ai_channel())
+              OR EXISTS (SELECT 1 FROM public.drive_tag_categories c WHERE c.company_id = drive_tags.company_id AND c.id = drive_tags.category_id)));

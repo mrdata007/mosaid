@@ -3,7 +3,8 @@
 // talking to Mosaid must see nothing of RH, exactly like a connector (#156, 0903 / 0950):
 //   - a CIN filed under RH, an RH sub-folder named after the worker, its folder rule;
 //   - a CIN filed OUTSIDE RH but linked to the employee record (the record rule let it through);
-//   - the RH folders through the Owner's drive.manage branch, and the Drive log (names in its detail).
+//   - the RH folders through the Owner's drive.manage branch, and the Drive log (names in its detail);
+//   - a tag category set on the RH sub-folder and its tags.
 // The scan reads every public table named drive_* (a new Drive table is covered without editing this test) and
 // the drive files, as owner / admin / rh with the marker, and fails on any RH id or worker name in any row.
 // Controls: the same people without the marker still see RH (web unchanged); a non-RH document still shows to AI.
@@ -74,6 +75,9 @@ beforeAll(async () => {
   sub = await one<string>(web('owner'), `SELECT app.drive_save_folder_once($1, NULL, $2, $3, '', 0)::text AS v`, [randomUUID(), rh, `Dossier Ahmed ${WORKER}`]);
   await t.asUser(web('owner'), (q) => q('SELECT app.drive_set_folder_access($1, $2::jsonb)',
     [sub, JSON.stringify([{ role_id: A.roleIds.rh, level: 'write' }, { role_id: A.roleIds.admin, level: 'write' }])]));
+  // A tag category set on the RH sub-folder, and one of its tags (names of the worker's papers).
+  const category = await one<string>(web('owner'), 'SELECT app.drive_save_tag_category(NULL, $1, $2, 0)::text AS v', [`Pièces ${WORKER}`, sub]);
+  await one(web('owner'), 'SELECT app.drive_save_tag(NULL, $1, $2, 0, 0)::text AS v', [category, `Recto ${WORKER}`]);
   const cin = await newDoc(web('rh'), sub, `CIN Ahmed ${WORKER}`, 'cin');
   // Filed outside RH, linked to the employee record: the record rule (employees.view) let it through.
   const copy = await newDoc(web('owner'), await systemFolder('ventes'), `Copie CIN ${WORKER}`, 'cin', ['employee', employee]);
