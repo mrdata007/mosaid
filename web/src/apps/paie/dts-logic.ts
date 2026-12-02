@@ -21,9 +21,9 @@ export function issueKey(kind: 'missing' | 'warning', code: string): string {
   return known.includes(code) ? `dts.${kind}.${code}` : `dts.${kind}.other`;
 }
 
-/** The file name the server gave (Content-Disposition), only a DTS one. */
+/** The file name the server gave (Content-Disposition), only a 9421 one (TraitementEtSalaire_<IF>_<year>.xml or .zip). */
 export function dtsFileNameOf(disposition: string | null): string | null {
-  return /filename="(DTS_[A-Za-z0-9]+_[0-9]{4}\.(?:zip|xml))"/.exec(disposition ?? '')?.[1] ?? null;
+  return /filename="(TraitementEtSalaire_[A-Za-z0-9]+_[0-9]{4}\.(?:zip|xml))"/.exec(disposition ?? '')?.[1] ?? null;
 }
 
 type Identity = z.output<typeof DtsIdentityRow>;

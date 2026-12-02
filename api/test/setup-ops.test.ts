@@ -701,6 +701,8 @@ const BODIES: Record<string, () => Promise<object>> = {
   // 0175: on -> no change (the pack stays on for the rest of the matrix)
   'company.set_construction_pack': async () => ({ on: true }),
   'company.set_invoice_number_format': async () => ({ format: '{kind_prefix}-{year}-{number:0000}' }),
+  // 1162 (Gate 2): year 2099 with nextNumber 1 is a no-op (no counter row created, current year untouched).
+  'company.set_invoice_start_number': async () => ({ year: 2099, nextNumber: 1 }),
   // 0727: the seeded company is on 'ttc' (db/src/seed.ts): the same basis again changes nothing (or basis_locked).
   'company.set_cost_basis': async () => ({ clientEventId: randomUUID(), basis: 'ttc' }),
   'payments.allocate': async () => ({ clientEventId: randomUUID(), paymentId: randomUUID(), documentId: randomUUID(), amountCentimes: 1 }),

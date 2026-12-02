@@ -45,7 +45,7 @@ export const DtsDeclarant = z.strictObject({
     phone: z.string().nullable(),
     email: z.string().nullable(),
   }),
-  /** Entreprise individuelle / auto-entrepreneur: the owner is named instead of a raison sociale. */
+  /** Entreprise individuelle / auto-entrepreneur: no raison sociale needed. Every company names its legal representative (owner*). */
   naturalPerson: z.boolean(),
   communeCode: z.string().nullable(),
   communeLabel: z.string().nullable(),
@@ -62,7 +62,7 @@ export const payrollDtsDeclarant = defineOp({
   output: DtsDeclarant,
 });
 
-/** Saves the whole row (null clears a field). The owner's name and document go together. */
+/** Saves the whole row (null clears a field). owner* = the legal representative (gérant) or the sole owner: header nom, prenom, numeroCIN. */
 export const payrollDtsDeclarantSet = defineOp({
   name: 'payroll.dts_declarant_set',
   input: z.strictObject({
@@ -171,7 +171,7 @@ export const DTS_MISSING_CODES = ['company_tax_id', 'company_legal_name', 'compa
   'company_address', 'employee_name', 'employee_id_number', 'employee_address', 'employee_marital_status', 'employee_rate_code'] as const;
 /** Not blocking (the file can be made; check before filing). */
 export const DTS_WARNING_CODES = ['company_cnss_number', 'company_trade_register', 'company_professional_tax', 'employee_cnss_number',
-  'runs_not_posted', 'ir_payment_missing', 'ir_payment_differs', 'nothing_paid'] as const;
+  'employee_days_over', 'runs_not_posted', 'ir_payment_missing', 'ir_payment_differs', 'nothing_paid'] as const;
 export type DtsMissingCode = (typeof DTS_MISSING_CODES)[number];
 export type DtsWarningCode = (typeof DTS_WARNING_CODES)[number];
 
@@ -200,7 +200,7 @@ export const DtsPerson = z.strictObject({
   employeeNumber: z.string().nullable(),
   payslips: z.number().int(),
   days: z.number().int(),
-  /** Still on the staff at 31 December (hired by then, not left before): counted in effectifTotal. */
+  /** Still on the staff at 31 December (hired by then, not left before). Information only: effectifTotal counts everyone paid. */
   presentAtYearEnd: z.boolean(),
   grossCentimes: C,
   exemptCentimes: C,
@@ -268,7 +268,7 @@ export const DtsYear = z.strictObject({
     fax: z.string().nullable(),
     email: z.string().nullable(),
   }),
-  /** total = effectifTotal: the permanent staff present at 31 December (Annexe 1), not the sum of the lists. */
+  /** total = effectifTotal = permanent: everyone paid as permanent staff in the year (as in a file Simpl-IR accepted). */
   headcount: z.strictObject({ permanent: z.number().int(), occasional: z.number().int(), trainees: z.number().int(), total: z.number().int() }),
   people: z.array(DtsPerson),
   occasional: z.array(DtsOccasional),
@@ -295,11 +295,11 @@ export const payrollDtsYear = defineOp({
 export const DTS_OPS = [payrollDtsCommunes, payrollDtsDeclarant, payrollDtsDeclarantSet, payrollDtsIdentities, payrollDtsIdentitySet,
   payrollIrRemittances, payrollIrRemittanceAdd, payrollIrRemittanceCancel, payrollDtsYear] as const;
 
-/** POST /v1/payroll/dts/file { year, format } -> the zip (one XML at its root) or the XML alone. 409 dts_incomplete while
- *  the year's missing list is not empty. */
+/** POST /v1/payroll/dts/file { year, format } -> the XML alone (the default: Simpl-IR accepted a plain XML) or a zip
+ *  with the XML at its root. 409 dts_incomplete while the year's missing list is not empty. */
 export const DTS_FILE_PATH = '/v1/payroll/dts/file';
-export const DtsFileBody = z.strictObject({ year: Year, format: z.enum(['zip', 'xml']).default('zip') });
-/** DGI recommendation: a name that shows the taxpayer, the declaration and the year. */
+export const DtsFileBody = z.strictObject({ year: Year, format: z.enum(['zip', 'xml']).default('xml') });
+/** The name of the file Simpl-IR accepted: TraitementEtSalaire_<IF>_<year>.xml. */
 export function dtsFileName(taxId: string, year: number, ext: 'xml' | 'zip'): string {
-  return `DTS_${taxId.replace(/[^A-Za-z0-9]/g, '')}_${year}.${ext}`;
+  return `TraitementEtSalaire_${taxId.replace(/[^A-Za-z0-9]/g, '')}_${year}.${ext}`;
 }

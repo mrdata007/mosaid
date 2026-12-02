@@ -748,9 +748,9 @@
   },
   "dts": {
     "intro": "L’état 9421 (déclaration des traitements et salaires) de l’année, tiré des paies validées. Mosaid prépare le fichier ; vous le déposez vous-même sur Simpl-IR avant le 1er mars.",
-    "verify": "À vérifier sur SIMPL-IR avant le premier dépôt : la DGI ne publie pas son schéma ; Mosaid suit son exemple officiel (version 5.1).",
-    "download": "Télécharger le fichier (.zip)",
-    "downloadXml": "XML seul",
+    "verify": "À vérifier sur SIMPL-IR avant le premier dépôt : le format reprend un fichier déjà accepté par Simpl-IR ; restent à confirmer les personnes payées occasionnellement (et l’effectif total quand il y en a) et les salariés avec une carte de séjour.",
+    "download": "Télécharger le fichier (.xml)",
+    "downloadZip": "Version .zip",
     "downloading": "Préparation du fichier…",
     "notReady": "Complétez d’abord les points en rouge ci-dessus.",
     "uploadHelp": "Sur Simpl-IR : EDI, « Envoi de fichiers EDI », type « autres », puis vérifiez le brouillon et déposez-le.",
@@ -767,8 +767,8 @@
     "missing": {
       "company_tax_id": "Identifiant fiscal (IF) de l’entreprise, en chiffres seulement (sans espace) : à saisir sur la fiche de la société (Paramètres › Sociétés).",
       "company_legal_name": "Raison sociale : à saisir sur la fiche de la société (Paramètres › Sociétés).",
-      "company_owner_name": "Nom et prénom de l’exploitant (entreprise individuelle) : à saisir ci-dessous.",
-      "company_owner_id": "Pièce d’identité de l’exploitant (CIN ou carte de séjour) : à saisir ci-dessous.",
+      "company_owner_name": "Nom et prénom du représentant légal (gérant, ou l’exploitant d’une entreprise individuelle) : à saisir ci-dessous.",
+      "company_owner_id": "Pièce d’identité du représentant légal (CIN ou carte de séjour) : à saisir ci-dessous.",
       "company_commune": "Commune du siège (liste officielle DGI) : à choisir ci-dessous.",
       "company_address": "Adresse du siège : à saisir sur la fiche de la société (Paramètres › Sociétés).",
       "employee_name": "Nom et prénom séparés, et type de pièce : à compléter ci-dessous (Salariés).",
@@ -783,6 +783,7 @@
       "company_trade_register": "N° de registre de commerce non renseigné.",
       "company_professional_tax": "Identifiant de taxe professionnelle (TP) non renseigné.",
       "employee_cnss_number": "Pas de numéro CNSS (la DGI le demande s’il existe).",
+      "employee_days_over": "Plus de 312 jours déclarés à la CNSS dans l’année (26 par mois) : vérifiez ses bulletins.",
       "runs_not_posted": "Des paies de l’année ne sont pas validées : elles ne sont pas dans le fichier.",
       "ir_payment_missing": "Aucun versement IR saisi pour ces mois (voir « Versements IR » ci-dessous).",
       "ir_payment_differs": "Le principal versé ne correspond pas à l’IR retenu pour ces mois.",
@@ -819,8 +820,8 @@
       "communeResults": "Communes trouvées",
       "noCommune": "Aucune commune choisie.",
       "fax": "Fax (facultatif)",
-      "owner": "Exploitant (entreprise individuelle)",
-      "ownerHelp": "Une entreprise individuelle est déclarée au nom de son exploitant.",
+      "owner": "Représentant légal",
+      "ownerHelp": "Le gérant de la société (ou l’exploitant d’une entreprise individuelle) : la DGI demande son nom, son prénom et sa pièce d’identité.",
       "ownerDocNumber": "Numéro de la pièce"
     },
     "identity": {
