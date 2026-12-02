@@ -112,7 +112,7 @@ const amountText = (c: number | null) => (c === null ? '' : formatNumber2(c / 10
 export function historyDraft(r: HistoryRow | null): HistoryDraft {
   return {
     decidedOn: dateText(r?.decidedOn ?? null),
-    result: r?.result ?? 'perdu',
+    result: r?.result === 'gagne' ? 'gagne' : 'perdu',
     nature: r?.nature ?? 'travaux',
     procedure: r?.procedure ?? '',
     reference: r?.reference ?? '',

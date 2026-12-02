@@ -6,10 +6,12 @@
 // (no row without costs.view). Deadlines are printed in Casablanca wall-clock by app.casablanca_local.
 // Writes are one app.* call each.
 import {
+  companyBidPriceHelpStatus,
   companyQualificationsDelete,
   companyQualificationsList,
   companyQualificationsRequestCheck,
   companyQualificationsSave,
+  companySetBidPriceHelp,
   guaranteesGet,
   guaranteesList,
   guaranteesMarkCalled,
@@ -19,6 +21,7 @@ import {
   guaranteesSave,
   publicBuyersList,
   publicBuyersSet,
+  tenderHistoryAddPublic,
   tenderLinesDelete,
   tenderLinesImport,
   tenderLinesList,
@@ -32,6 +35,7 @@ import {
   tenderRequirementsList,
   tenderRequirementsSave,
   tendersAggregate,
+  tendersBidPriceHelp,
   tendersCalendar,
   tendersCancel,
   tendersSetBuyer,
@@ -49,8 +53,9 @@ import {
   tenderTemplatesSave,
   vaultExpiring,
 } from '@erp/contract';
+import { ApiError } from '../errors.js';
 import { registerOp } from '../op-registry.js';
-import { idOf, int, jsonOf, ok, pageOf, str } from '../rows.js';
+import { bool, idOf, int, jsonOf, ok, pageOf, str } from '../rows.js';
 
 const col = (rows: Record<string, unknown>[], name: string): unknown => rows[0]?.[name] ?? null;
 const arr = (rows: Record<string, unknown>[], name: string): never => (Array.isArray(rows[0]?.[name]) ? rows[0]![name] : []) as never;
@@ -678,5 +683,54 @@ export const TENDERS_ENTRIES = [
     params: (i) => [i.withinDays],
     guard: { permission: 'drive.view' },
     map: (rows) => arr(rows, 'list'),
+  }),
+
+  // ---- W5-4: Tender bid price help (1210-1213) ---------------------------------------------------
+  registerOp(tendersBidPriceHelp, {
+    sql: `SELECT app.bid_price_help($1::uuid, $2::uuid, $3::uuid, $4::int) AS v`,
+    params: (i) => [i.tenderId, i.lotId, i.noticeId, i.noticeLotNo],
+    guard: { permission: 'tenders.view' },
+    map: (rows) => col(rows, 'v') as never,
+  }),
+  registerOp(tenderHistoryAddPublic, {
+    sql: `SELECT app.tender_history_add_public($1::uuid, $2::date, $3::text, $4::text, $5::text, $6::bigint, $7::bigint, $8::text, $9::text, $10::int, $11::uuid, $12::text, $13::text)::text AS id`,
+    params: (i) => [
+      i.clientEventId,
+      i.decidedOn,
+      i.nature,
+      i.buyerName,
+      i.object,
+      i.estimateCentimes,
+      i.winningAmountCentimes,
+      i.reference,
+      i.place,
+      i.lotNo,
+      i.noticeId,
+      i.amountsBasis,
+      i.note,
+    ],
+    guard: { permission: 'tenders.manage' },
+    map: idOf,
+  }),
+  registerOp(companyBidPriceHelpStatus, {
+    sql: `SELECT s."on", s.enabled, s.in_plan, s.is_owner FROM app.bid_price_help_status() s`,
+    params: () => [],
+    guard: 'member',
+    map: (rows) => {
+      const r = rows[0];
+      if (!r) throw new ApiError(403, 'not_member');
+      return {
+        on: bool(r.on),
+        enabled: bool(r.enabled),
+        inPlan: bool(r.in_plan),
+        isOwner: bool(r.is_owner),
+      };
+    },
+  }),
+  registerOp(companySetBidPriceHelp, {
+    sql: `SELECT app.set_company_bid_price_help($1::boolean) AS "on"`,
+    params: (i) => [i.on],
+    guard: 'owner',
+    map: (rows) => ({ on: bool(col(rows, 'on')) }),
   }),
 ];

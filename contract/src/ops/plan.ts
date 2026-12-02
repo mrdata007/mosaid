@@ -112,6 +112,7 @@ export const MARCHES_PLAN_PREFIXES: readonly string[] = Object.freeze([
   'tender_requirements.',
   'tender_templates.',
   'tender_notices.',
+  'tender_history.',
   'public_buyers.',
   'guarantees.',
   'company_qualifications.',
