@@ -2,7 +2,7 @@
 // people only. Two references: a file Simpl-IR ACCEPTED (2025), whose structure is kept with invented values in
 // fixtures/dts/accepted-structure.xml (element order, blanks, lists left out, number format; no value of the real file),
 // and the official sample (fixtures/dts, EDI_DTS_Exemples_V5.1.xml, DGI dummy values) for the parts the accepted file does
-// not show (occasional staff, IR payments). Both validate against Mosaid's structural schema, and so does every file
+// not show (occasional staff). Both validate against Mosaid's structural schema, and so does every file
 // Mosaid writes; a year shaped like the accepted file is written byte for byte as that file.
 import { readFileSync } from 'node:fs';
 import { DtsYear, dtsFileName, type DtsYear as Year } from '@erp/contract';
@@ -132,7 +132,7 @@ describe('the accepted structure, the official sample and Mosaid’s structural 
     expect((await validateDtsStructure(xml.replace('<datePermis> </datePermis>', '<datePermis>demain</datePermis>'))).valid).toBe(false);
   });
 
-  it('the parts the accepted file does not show (occasional staff, IR payments) keep the official sample’s paths and order', async () => {
+  it('the part the accepted file does not show (occasional staff) keeps the official sample’s paths and order', async () => {
     const y = full();
     const xml = dtsXml(y);
     expect(await validateDtsStructure(xml)).toEqual({ valid: true, errors: [] });
@@ -142,8 +142,9 @@ describe('the accepted structure, the official sample and Mosaid’s structural 
     expect(ours.filter((p) => !sample.includes(p)).every((p) => NOT_IN_SAMPLE.some((t) => p.includes(`/${t}`)))).toBe(true);
     const shared = ours.filter((p) => sample.includes(p));
     expect(shared).toEqual(sample.filter((p) => shared.includes(p)));
-    // Never written: the sample's isSocieteSportif (absent from the accepted file) and the states Mosaid does not build.
-    expect(xml).not.toMatch(/isSocieteSportif|dateObtentionStatusCFC|listSalariesCFC|listStagiaires|listBeneficiaires/);
+    // Never written: the sample's isSocieteSportif (absent from the accepted file), the IR payments recap (the accepted
+    // company withheld IR and filed without it) and the states Mosaid does not build.
+    expect(xml).not.toMatch(/isSocieteSportif|dateObtentionStatusCFC|listSalariesCFC|listStagiaires|listBeneficiaires|listVersements/);
   });
 });
 
@@ -215,24 +216,23 @@ describe('dtsXml', () => {
     expect(tag(xml, 'mtRevenuNetImposable')).toEqual(['99599.6', '5243.4']);
   });
 
-  it('empty lists are left out; totalSommePayeRTS = montantPermanent = Σ mtBrutTraitementSalaire', () => {
+  it('empty lists are left out; totalSommePayeRTS = permanent + occasional (+ trainees, 0); montantPermanent = Σ mtBrutTraitementSalaire', () => {
     const lone = dtsXml(yearOf([ACCEPTED_PEOPLE[2]!]));
     expect(lone).not.toMatch(/listPersonnelOccasionnel|listVersements|listElementsExonere|listStagiaires/);
     const xml = dtsXml(full());
     expect(xml.match(/<listElementsExonere>/g)).toHaveLength(1);
     expect([tag(xml, 'montantPermanent'), tag(xml, 'totalSommePayeRTS'), tag(xml, 'montantOccasionnel'), tag(xml, 'montantStagiaire')])
-      .toEqual([['159000'], ['159000'], ['1000'], ['0']]);
+      .toEqual([['159000'], ['160000'], ['1000'], ['0']]);
     expect(tag(xml, 'mtBrutTraitementSalaire').reduce((s, v) => s + Number(v), 0)).toBe(159000);
   });
 
-  it('numMatricule zero-padded to 6 digits; casSportif false; the occasional payee and the IR payments recap when there are some', () => {
+  it('numMatricule zero-padded to 6 digits; casSportif false; the occasional payee; never the IR payments recap, even with payments', () => {
     const xml = dtsXml(full());
     expect(tag(xml, 'numMatricule')).toEqual(['000411', '000412']);
     expect(tag(xml, 'casSportif')).toEqual(['false', 'false']);
     expect(tag(xml, 'mtBrutSommes')).toEqual(['1000']);
-    expect([tag(xml, 'mois'), tag(xml, 'totalVersement'), tag(xml, 'dateDerniereVersment')]).toEqual([['1'], ['1015'], ['2026-02-10']]);
-    expect([tag(xml, 'principal'), tag(xml, 'penalite'), tag(xml, 'majorations')]).toEqual([['1000'], ['10'], ['5']]);
-    expect(xml).toContain('<refMoyenPaiement><code>SIR</code></refMoyenPaiement>');
+    expect(full().payments).toHaveLength(1);
+    expect(xml).not.toMatch(/listVersements|VersementTraitementSalaire|totalVersement|refMoyenPaiement|numQuittance/);
   });
 
   it('refuses a year with something missing or whose sums disagree with the posted payslips', () => {

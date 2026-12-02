@@ -171,7 +171,7 @@ export const DTS_MISSING_CODES = ['company_tax_id', 'company_legal_name', 'compa
   'company_address', 'employee_name', 'employee_id_number', 'employee_address', 'employee_marital_status', 'employee_rate_code'] as const;
 /** Not blocking (the file can be made; check before filing). */
 export const DTS_WARNING_CODES = ['company_cnss_number', 'company_trade_register', 'company_professional_tax', 'employee_cnss_number',
-  'runs_not_posted', 'ir_payment_missing', 'ir_payment_differs', 'nothing_paid'] as const;
+  'employee_days_over', 'runs_not_posted', 'ir_payment_missing', 'ir_payment_differs', 'nothing_paid'] as const;
 export type DtsMissingCode = (typeof DTS_MISSING_CODES)[number];
 export type DtsWarningCode = (typeof DTS_WARNING_CODES)[number];
 

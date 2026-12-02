@@ -172,7 +172,9 @@ describe('POST /v1/payroll/dts/file', () => {
     expect(data).toContain('<numeroCIN>ZT999000</numeroCIN>');
     expect(data).toContain('<numCNI>ZT111222</numCNI>');
     expect(data).toContain('<numMatricule>000007</numMatricule>');
-    expect(data).toContain('<reference>REF-FICTIVE</reference>');
+    // The IR payment is typed (the screen and the warnings use it) but never written in the file.
+    expect(data).not.toContain('REF-FICTIVE');
+    expect(data).not.toContain('listVersements');
 
     const res = await file('rh', { year: 2026, format: 'zip' });
     expect(res.statusCode).toBe(200);

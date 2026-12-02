@@ -5,18 +5,21 @@
 //
 // Structure: a file Simpl-IR ACCEPTED (2025, anonymised; api/test/fixtures/dts/accepted-structure.xml carries its
 // structure with invented values), and the official sample EDI_DTS_Exemples_V5.1.xml for what that file does not show
-// (occasional staff, IR payments). Root TraitementEtSalaire, no namespace, UTF-8: the XML declaration, CRLF, then the
+// (occasional staff). Root TraitementEtSalaire, no namespace, UTF-8: the XML declaration, CRLF, then the
 // whole document on one line, as in the accepted file. Tag typos are the DGI's (totalmtAnuuelRevenuSalarial...).
 // What the accepted file showed (2026-12-02), written the same way:
 //   * the element order of the header and of a person; salaireBaseAnnuel (= mtRevenuBrutImposable) present;
-//   * amounts in dirhams with a dot, no fixed decimals, no trailing zeros (35000, 4999.8, 0), from integer centimes;
+//   * amounts in dirhams with a dot, no fixed decimals, no trailing zeros (35000, 7888.1, 0), from integer centimes;
 //   * an unknown optional text is present with blanks: numeroCE, numeroFax, numeroTelephone, email, numCE, numPPR = two
 //     spaces; ifu, datePermis, dateAutorisation = one space;
-//   * an empty list is left out (occasional, trainees, CFC, beneficiaries, IR payments recap, listElementsExonere);
+//   * an empty list is left out (occasional, trainees, CFC, beneficiaries, listElementsExonere);
+//   * no IR payments recap (listVersements): the accepted company withheld IR and filed without it (Fable #291). The
+//     remittances stay on the screen and in the year's warnings (ir_payment_missing / ir_payment_differs);
 //   * header nom / prenom / numeroCIN = the legal representative, for every company (not only a sole proprietorship);
 //   * numMatricule zero-padded to 6 digits; casSportif false (no isSocieteSportif).
-// Still Mosaid's reading (not in the accepted file): the occasional payee (full name in nom, prenom empty, CIN in
-// numCNI) and the IR payments recap, both from the official sample.
+// Still to check on Simpl-IR (not in the accepted file): the occasional payee (full name in nom, prenom empty, CIN in
+// numCNI; effectifTotal counts permanent staff only), a person with a carte de séjour (numCNI empty), both read from
+// the official sample.
 // Pay data: these bytes are streamed to the caller only, never stored (api/src/payroll/dts-routes.ts).
 import { readFileSync } from 'node:fs';
 import { DTS_VERSION, type DtsYear } from '@erp/contract';
@@ -208,8 +211,9 @@ export function dtsXml(y: DtsYear): string {
   w.leaf('totalMtBrutIndemnitesSTG', dh(0));
   w.leaf('totalMtRetenuesSTG', dh(0));
   w.leaf('totalMtRevenuNetImpSTG', dh(0));
-  // totalSommePayeRTS = montantPermanent = Σ mtBrutTraitementSalaire (the accepted file).
-  w.leaf('totalSommePayeRTS', dh(pp.grossCentimes));
+  // totalSommePayeRTS = permanent + occasional + trainees (DGI cahier des charges; trainees 0). With no occasional
+  // payee it equals montantPermanent, as in the accepted file (Fable #291).
+  w.leaf('totalSommePayeRTS', dh(y.totals.paidCentimes));
   w.leaf('totalmtAnuuelRevenuSalarial', dh(0));
   w.leaf('totalmtAbondement', dh(0));
   w.leaf('montantPermanent', dh(pp.grossCentimes));
@@ -227,21 +231,6 @@ export function dtsXml(y: DtsYear): string {
     w.leaf('mtBrutSommes', dh(o.grossCentimes));
     w.leaf('irPreleve', dh(o.irCentimes));
     w.leaf('profession', '');
-  });
-  w.list('listVersements', 'VersementTraitementSalaire', y.payments, (m) => {
-    w.leaf('mois', String(m.month));
-    w.leaf('totalVersement', dh(m.totalCentimes));
-    w.leaf('dateDerniereVersment', text(m.lastPaidOn));
-    w.list('listDetailPaiement', 'DetailPaiementTraitementSalaire', m.rows, (r) => {
-      w.leaf('reference', text(r.reference));
-      w.leaf('totalVerse', dh(r.totalCentimes));
-      w.leaf('principal', dh(r.principalCentimes));
-      w.leaf('penalite', dh(r.penaltyCentimes));
-      w.leaf('majorations', dh(r.majorationCentimes));
-      w.leaf('dateVersement', text(r.paidOn));
-      w.code('refMoyenPaiement', r.means);
-      w.leaf('numQuittance', text(r.receiptNumber));
-    });
   });
   w.close('TraitementEtSalaire');
   return `<?xml version="1.0" encoding="UTF-8"?>\r\n${w.toString()}\r\n`;

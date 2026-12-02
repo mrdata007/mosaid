@@ -324,3 +324,78 @@ describe('app.payroll_dts_file: the export trace', () => {
     await expect(admin('TRUNCATE payroll_dts_exports')).rejects.toThrow('immutable_row');
   });
 });
+
+// Fable review #291, through posted payroll (company b, its own staff): a CIMR member's mtCotisationAssur is the deductible
+// CIMR, CNSS + AMO stay in "autres"; three exempt allowances come out in TEXT order of the DTS code (NAT_ELEM_EXO_14, _5,
+// _9, as the accepted file); more than 312 declared days in the year is a warning, never a block. The exempt-allowance
+// ceilings are a TEST row (not the law), dated 2026 only.
+describe('app.payroll_dts_year through posted payroll: CIMR, exempt order, days over 312 (company b)', () => {
+  it('a CIMR member paid three exempt allowances; declared days above 312 are named, not blocking', async () => {
+    const b = await seedCompany(t, 'Déclaration fictive B');
+    const asB = (role: Role): UserCtx => ({ companyId: b.companyId, userId: b.userIds[role], deviceId: b.deviceId });
+    const qb = <T = Json>(role: Role, sql: string, args: unknown[] = []) => t.asUser(asB(role), (x) => x<T & Json>(sql, args));
+    await qb('owner', 'SELECT app.set_payroll_enabled(true)');
+    const ceiling = { ir_monthly_ceiling_centimes: 100000, cnss_monthly_ceiling_centimes: 100000 };
+    await admin(`INSERT INTO legal_parameters (code, valid_from, valid_to, value, source_url, source_date)
+                 VALUES ('payroll.exempt_allowances', '2026-01-01', '2026-12-31', $1::jsonb, 'https://example.test/plafonds-fictifs', '2026-01-01')`,
+      [JSON.stringify({ transport: ceiling, panier: ceiling, representation: ceiling })]);
+    await admin(`SELECT app.admin_verify_legal_parameter('payroll.exempt_allowances', '2026-01-01', 'Comptable fictif', '2026-11-30T09:00:00Z', 'Lettre fictive')`);
+    await admin(`UPDATE pay_rubrics SET active = true WHERE company_id = $1 AND code IN ('indemnite_transport', 'prime_panier', 'indemnite_representation')`,
+      [b.companyId]);
+    // CIMR 6 % / 7,8 % (fictitious), Al Kamil (on the whole taxable gross).
+    await qb('rh', 'SELECT app.payroll_settings_set_once($1, $2, NULL, NULL, NULL, NULL, false, 600, 780, NULL, NULL, NULL, $3)',
+      [randomUUID(), '2026-01-01', 'al_kamil']);
+    const [row] = await admin<{ id: string }>(
+      `INSERT INTO employees (company_id, display_name, face_photo_path, hourly_cost_centimes, worker_kind, cnss_number, cnss_state, hired_on, trade)
+       VALUES ($1, 'Cadre CIMR fictif', 'p/face.jpg', 0, 'permanent', 'TDTS00009', 'immatricule', '2024-01-01', 'Cadre') RETURNING id::text AS id`,
+      [b.companyId]);
+    const emp = row!.id;
+    await qb('rh', 'SELECT app.employee_pay_terms_set_once($1, $2, $3, $4, $5, $6, $7, $8, $9)',
+      [randomUUID(), emp, '2026-01-01', 'mois', 1000000, 'manual', null, true, 'cdi']);
+    await qb('rh', 'SELECT app.employee_pay_facts_set_once($1, $2, $3, $4, $5, $6, $7)',
+      [randomUUID(), emp, '2026-01-01', 0, 'celibataire', '9 rue Fictive, Rabat', 'virement']);
+    for (let month = 1; month <= 12; month++) {
+      const run = (await qb<{ id: string }>('rh', 'SELECT app.payroll_run_open_once($1, $2, $3)::text AS id', [randomUUID(), 2026, month]))[0]!.id;
+      if (month === 1) {
+        await qb('rh', 'SELECT app.payroll_run_fill_once($1, $2, $3, $4::jsonb)', [randomUUID(), run, emp, JSON.stringify({ variables: [
+          { rubric: 'indemnite_transport', amount_centimes: 30000 }, { rubric: 'prime_panier', amount_centimes: 20000 },
+          { rubric: 'indemnite_representation', amount_centimes: 10000 }] })]);
+      }
+      await qb('rh', 'SELECT app.payroll_run_compute($1)', [run]);
+      await qb('owner', 'SELECT app.payroll_run_check_once($1, $2)', [randomUUID(), run]);
+      await qb('owner', 'SELECT app.payroll_run_post_once($1, $2)', [randomUUID(), run]);
+    }
+    const y = (await qb<{ y: Json }>('rh', YEAR, [2026]))[0]!.y;
+    const p = (y.people as Json[]).find((x) => x.employee_id === emp)!;
+    const [slips] = await admin<Json>(
+      `SELECT sum((totals ->> 'cimr_deductible_centimes')::bigint)::bigint AS cimr,
+              sum((totals ->> 'cnss_employee_centimes')::bigint + (totals ->> 'amo_employee_centimes')::bigint)::bigint AS cnss_amo,
+              sum(days_declared)::int AS days
+         FROM payslips WHERE company_id = $1 AND employee_id = $2 AND status = 'valide'`, [b.companyId, emp]);
+    // mtCotisationAssur = the deductible CIMR (6 % of each month's taxable gross, under the 50 % cap); CNSS + AMO in "autres".
+    expect(Number(slips!.cimr)).toBeGreaterThan(0);
+    expect(p.retirement_centimes).toBe(Number(slips!.cimr));
+    expect(p.other_deductions_centimes).toBe(Number(slips!.cnss_amo));
+    expect(p.total_deductions_centimes).toBe(p.frais_pro_centimes + p.retirement_centimes + p.other_deductions_centimes);
+    // The exempt rows: panier, transport, représentation, in text order of the code.
+    expect(p.exempt).toEqual([{ code: 'NAT_ELEM_EXO_14', centimes: 20000 }, { code: 'NAT_ELEM_EXO_5', centimes: 30000 },
+      { code: 'NAT_ELEM_EXO_9', centimes: 10000 }]);
+    expect(p.exempt_centimes).toBe(60000);
+    // A full year: 26 x 12 = 312 declared days (periode), no warning.
+    expect([slips!.days, p.days]).toEqual([312, 312]);
+    expect((y.warnings as Json[]).some((w) => w.code === 'employee_days_over')).toBe(false);
+    // The run caps declared days at 26 a month (1020), so more than 312 is an anomaly (data put right by hand, an
+    // import): simulated on December's posted payslip with its guard lifted for this test. Named, never blocking.
+    await t.asAdmin(async (x) => {
+      await x('ALTER TABLE payslips DISABLE TRIGGER payslips_guard');
+      await x(`UPDATE payslips SET days_declared = 38, totals = jsonb_set(totals, '{days_declared}', '38')
+                WHERE company_id = $1 AND employee_id = $2 AND month = 12 AND status = 'valide'`, [b.companyId, emp]);
+      await x('ALTER TABLE payslips ENABLE TRIGGER payslips_guard');
+    });
+    const over = (await qb<{ y: Json }>('rh', YEAR, [2026]))[0]!.y;
+    expect((over.people as Json[]).find((x) => x.employee_id === emp)!.days).toBe(324);
+    expect((over.warnings as Json[]).filter((w) => w.code === 'employee_days_over'))
+      .toEqual([{ code: 'employee_days_over', subject: 'employee', id: emp, name: 'Cadre CIMR fictif' }]);
+    expect((over.missing as Json[]).some((m) => m.code === 'employee_days_over')).toBe(false);
+  }, 300_000);
+});

@@ -8,7 +8,9 @@
 --   * mtCotisationAssur (retirement) = the deductible CIMR / private retirement contribution only (0 when none); the
 --     employee CNSS and AMO (and a health insurance share) go to mtAutresRetenues (other);
 --   * the legal representative's name and identity (header nom, prenom, numeroCIN) are required for every company,
---     not only a sole proprietorship (company_owner_name, company_owner_id).
+--     not only a sole proprietorship (company_owner_name, company_owner_id);
+--   * listElementsExonere rows in TEXT order of the code (NAT_ELEM_EXO_14, _5, _9), as the accepted file;
+--   * a new warning (not blocking), employee_days_over: a person whose declared days exceed 312 (26 x 12).
 -- app.payroll_dts_file (1111) calls this function by name and is unchanged. No table changes.
 
 CREATE OR REPLACE FUNCTION app.payroll_dts_year(p_year integer) RETURNS jsonb
@@ -95,7 +97,7 @@ BEGIN
       FROM per p
   ), exempt AS (
     SELECT g.employee_id,
-           jsonb_agg(jsonb_build_object('code', g.code, 'centimes', g.amount) ORDER BY substring(g.code FROM '[0-9]+$')::integer) AS rows
+           jsonb_agg(jsonb_build_object('code', g.code, 'centimes', g.amount) ORDER BY g.code COLLATE "C") AS rows
       FROM (SELECT u.employee_id, u.code, sum(u.amount)::bigint AS amount
               FROM (SELECT * FROM exempt_lines UNION ALL SELECT * FROM exempt_rest) u
              GROUP BY u.employee_id, u.code) g
@@ -213,6 +215,12 @@ BEGIN
     INTO v_warnings
     FROM jsonb_array_elements(v_people) WITH ORDINALITY AS q(v, n)
    WHERE q.v ->> 'cnss_number' IS NULL;
+  -- periode above a full year (312 declared days = 26 x 12): the CNSS days look wrong; the file can still be made.
+  SELECT v_warnings || coalesce(jsonb_agg(jsonb_build_object('code', 'employee_days_over', 'subject', 'employee',
+           'id', q.v ->> 'employee_id', 'name', q.v ->> 'display_name') ORDER BY q.n), '[]'::jsonb)
+    INTO v_warnings
+    FROM jsonb_array_elements(v_people) WITH ORDINALITY AS q(v, n)
+   WHERE (q.v ->> 'days')::integer > 312;
   SELECT jsonb_agg(DISTINCT r.month ORDER BY r.month) INTO v_months
     FROM public.pay_runs r WHERE r.company_id = c AND r.year = p_year AND r.status IN ('brouillon', 'verifie');
   IF v_months IS NOT NULL THEN
