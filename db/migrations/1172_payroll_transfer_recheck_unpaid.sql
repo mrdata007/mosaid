@@ -1,13 +1,13 @@
--- 1164 (PR #246 Fable review follow-up): Re-check unpaid wages under the pay_runs FOR UPDATE lock
--- inside app._payroll_transfer_batch_record so a wage payment committed between
+-- 1172 (PR #279 follow-up): Re-check unpaid wages under the pay_runs FOR UPDATE lock inside
+-- app._payroll_transfer_batch_record so a wage payment committed between
 -- app._payroll_run_transfer_data and app._payroll_transfer_batch_record cannot record a transfer
 -- batch or emit a bank file.
 --
--- Source: verbatim from db/migrations/1037_payroll_transfer_guards.sql:137-200
--- (last-applied definition of app._payroll_transfer_batch_record on origin/main 830eae01;
--- verified via git grep and db/src/migrate.ts). Only adds v_wages_due / v_wages_paid lookup and
--- `v_wages_due - v_wages_paid < p_total_centimes` -> `transfer_already_paid` guard immediately
--- after the pay_runs FOR UPDATE + status check. Owner and grants restated verbatim from 1037.
+-- Source: copied from db/migrations/1171_payroll_cash_after_bank_file.sql:300-364
+-- (applied-last definition of app._payroll_transfer_batch_record on origin/main 9714be6b;
+-- preserves voided-batch exclusion via payroll_transfer_batch_voids). Adds v_wages_due /
+-- v_wages_paid lookup and `v_wages_due - v_wages_paid < p_total_centimes` -> `transfer_already_paid`
+-- immediately after the pay_runs FOR UPDATE + status check. Owner and grants restated from 1171.
 
 CREATE OR REPLACE FUNCTION app._payroll_transfer_batch_record(
   p_run uuid,
@@ -69,6 +69,7 @@ BEGIN
     INTO v_prev
     FROM public.payroll_transfer_batches b
    WHERE b.company_id = c AND b.run_id = p_run
+     AND NOT EXISTS (SELECT 1 FROM public.payroll_transfer_batch_voids w WHERE w.company_id = b.company_id AND w.batch_id = b.id)
    ORDER BY b.created_at DESC, b.id DESC
    LIMIT 1;
   IF FOUND AND NOT coalesce(p_confirm_reissue, false) THEN

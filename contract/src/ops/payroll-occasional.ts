@@ -159,6 +159,7 @@ export const payrollOccasionalCreate = defineOp({
     grossCentimes: Gross,
     description: Text(300),
     method: OccasionalMethod,
+    bankAccountId: Id.nullable().optional(),
   }),
   output: IdAnswer,
 });

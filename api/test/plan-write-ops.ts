@@ -68,6 +68,7 @@ export const PLAN_WRITE_OPS: readonly string[] = [
   'company.set_credit_warn_pct',
   'company.set_install_app',
   'company.set_invoice_number_format',
+  'company.set_invoice_start_number',
   'company.set_invoicing_live',
   'company.set_late_bill_days',
   'company.set_legal_details',
@@ -295,6 +296,8 @@ export const PLAN_WRITE_OPS: readonly string[] = [
   'payroll.run_post',
   'payroll.run_reverse',
   'payroll.settings_set',
+  // 1171 (P1-12): the owner voids an exported transfer file
+  'payroll.transfer_batch_void',
   'people.create',
   'people.create_shop',
   'people.issue_credentials',

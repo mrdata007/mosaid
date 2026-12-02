@@ -154,12 +154,16 @@ const CONFLICT: readonly DbCode[] = [
   'rib_invalid',
   'transfer_already_paid',
   'transfer_exists',
+  // 1171 (P1-12)
+  'wages_in_transfer_file',
   // W4-4 (1030)
   'occasional_cheque_unsupported',
   // 1120 CNSS e-BDS
   'cnss_preetabli_other_month',
   'cnss_preetabli_other_affiliate',
   'cnss_company_number_missing',
+  // 1170 (P0-2)
+  'issued_paper_managed',
 ];
 
 function statusOf(code: DbCode): number {

@@ -24,6 +24,7 @@ import {
   payrollSettingsList,
   payrollSettingsSet,
   payrollTransferBatchesList,
+  payrollTransferBatchVoid,
   type OpInput,
   type OpOutput,
 } from '@erp/contract';
@@ -588,6 +589,70 @@ describe('Paie screens', { timeout: 60_000 }, () => {
       URL.revokeObjectURL = origRevokeObjectURL;
       vi.restoreAllMocks();
     }
+  });
+
+  it('P1-12: cash wages after the bank file are refused in words; the owner voids the file (reason, PIN op)', async () => {
+    const postedRun = () => run({ status: 'valide', checkedAt: '2026-11-29T10:00:00.000Z', warnings: [], people: [amina()] });
+    const BATCH = '00000000-0000-4000-8000-00000000bb01';
+    const batches: OpOutput<typeof payrollTransferBatchesList> = [{
+      id: BATCH, format: 'csv', bankAccountId: BANK_ID, bankAccountLabel: 'Compte Démo', beneficiaryCount: 1, totalCentimes: 608_430,
+      fileName: 'virement-paie-2026-0001.csv', sha256: 'a'.repeat(64), createdAt: '2026-12-01T09:00:00.000Z', voidedAt: null, voidReason: null,
+    }];
+    const { user, calls } = renderAt(at('controle'), {
+      get: (id) => (id === PREV ? prevRun() : postedRun()),
+      first: [
+        fixture(payrollTransferBatchesList, batches),
+        failure(payrollRunPay, 409, 'wages_in_transfer_file'),
+        fixture(payrollTransferBatchVoid, { id: BATCH }),
+      ],
+    });
+    await user.click(await screen.findByRole('button', { name: 'Enregistrer le paiement' }, T));
+    const pDialog = await screen.findByRole('dialog', { name: 'Enregistrer un paiement' });
+    await user.selectOptions(within(pDialog).getByLabelText('Mode'), 'especes');
+    await user.click(within(pDialog).getByRole('button', { name: 'Enregistrer' }));
+    expect(await within(pDialog).findByRole('alert', {}, T)).toHaveTextContent("le propriétaire doit d'abord annuler le fichier de virement");
+    expect(calls('payroll.run_pay')[0]!.input).toMatchObject({ method: 'especes', cashRegisterId: CASH_ID, bankAccountId: null });
+    await user.click(within(pDialog).getAllByRole('button', { name: 'Annuler' }).at(-1)!);
+
+    const sec = await screen.findByRole('region', { name: 'Fichiers générés' }, T);
+    await user.click(within(sec).getByRole('button', { name: 'Annuler le fichier de virement' }));
+    const vDialog = await screen.findByRole('dialog', { name: 'Annuler le fichier de virement' });
+    const confirm = within(vDialog).getByRole('button', { name: 'Annuler le fichier' });
+    expect(confirm).toBeDisabled(); // a reason first
+    await user.type(within(vDialog).getByLabelText('Motif'), 'Fichier jamais envoyé à la banque');
+    await user.click(confirm);
+    await waitFor(() => expect(calls('payroll.transfer_batch_void')).toHaveLength(1));
+    expect(calls('payroll.transfer_batch_void')[0]!.input).toMatchObject({ batchId: BATCH, reason: 'Fichier jamais envoyé à la banque' });
+    expect(payrollTransferBatchVoid.stepUp).toBe(true);
+  });
+
+  it('P1-12: a voided file shows Annulé with its reason and no void button; a non-owner never sees the button', async () => {
+    const postedRun = () => run({ status: 'valide', checkedAt: '2026-11-29T10:00:00.000Z', warnings: [], people: [amina()] });
+    const row = (n: number, voided: boolean): OpOutput<typeof payrollTransferBatchesList>[number] => ({
+      id: `00000000-0000-4000-8000-00000000bb0${n}`, format: 'csv', bankAccountId: BANK_ID, bankAccountLabel: 'Compte Démo', beneficiaryCount: 1,
+      totalCentimes: 608_430, fileName: `virement-${n}.csv`, sha256: 'a'.repeat(64), createdAt: '2026-12-01T09:00:00.000Z',
+      voidedAt: voided ? '2026-12-01T10:00:00.000Z' : null, voidReason: voided ? 'Erreur de RIB' : null,
+    });
+    renderAt(at('controle'), { get: (id) => (id === PREV ? prevRun() : postedRun()), first: [fixture(payrollTransferBatchesList, [row(2, false), row(1, true)])] });
+    const sec = await screen.findByRole('region', { name: 'Fichiers générés' }, T);
+    expect(within(sec).getByText('Annulé')).toBeInTheDocument();
+    expect(within(sec).getByText('Annulé : Erreur de RIB')).toBeInTheDocument();
+    expect(within(sec).getAllByRole('button', { name: 'Annuler le fichier de virement' })).toHaveLength(1);
+    cleanup();
+
+    await setLanguage('ar');
+    renderAt(at('controle'), { get: (id) => (id === PREV ? prevRun() : postedRun()), first: [fixture(payrollTransferBatchesList, [row(2, false)])] });
+    expect(await screen.findByRole('button', { name: 'إلغاء ملف التحويل البنكي' }, T)).toBeInTheDocument();
+    cleanup();
+    await setLanguage('fr');
+
+    renderAt(at('controle'), {
+      permissions: OWNER, get: (id) => (id === PREV ? prevRun() : postedRun()),
+      first: [fixture(payrollTransferBatchesList, [row(2, false)]), ...companyServer({ isOwner: false })],
+    });
+    const sec2 = await screen.findByRole('region', { name: 'Fichiers générés' }, T);
+    expect(within(sec2).getByText('virement-2.csv')).toBeInTheDocument();
+    expect(within(sec2).queryByRole('button', { name: 'Annuler le fichier de virement' })).toBeNull();
   });
 
   it('Arabic C8: posted run and advances render RTL with zero raw keys', async () => {

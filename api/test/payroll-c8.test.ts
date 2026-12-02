@@ -244,7 +244,7 @@ describe('C8 HTTP endpoints and executor integration', () => {
   let empCashNoRib: string;
   let bankId: string;
   let runId: string;
-  const tokens = { owner: 'tok-owner', rh: 'tok-rh', admin: 'tok-admin', finance: 'tok-finance' };
+  const tokens = { owner: 'tok-owner', rh: 'tok-rh', admin: 'tok-admin', finance: 'tok-finance', ownerStale: 'tok-owner-stale' };
 
   beforeAll(async () => {
     t = await createTestDb();
@@ -263,6 +263,8 @@ describe('C8 HTTP endpoints and executor integration', () => {
         [tokens.rh]: ctx('rh', stale),
         [tokens.admin]: ctx('admin'),
         [tokens.finance]: ctx('finance'),
+        // 1171 (P1-12): the owner whose PIN is two hours old (the void of a transfer file needs a fresh one)
+        [tokens.ownerStale]: ctx('owner', stale),
       }),
     };
 
@@ -325,7 +327,9 @@ describe('C8 HTTP endpoints and executor integration', () => {
   });
 
   it('registers all C8 ops in the payroll.* wall namespace', () => {
-    expect(PAYROLL_C8_OPS.length).toBe(7);
+    // 1171 (P1-12) added payroll.transfer_batch_void (the only C8 op with the PIN).
+    expect(PAYROLL_C8_OPS.length).toBe(8);
+    expect(PAYROLL_C8_OPS.filter((op) => op.stepUp).map((op) => op.name)).toEqual(['payroll.transfer_batch_void']);
     for (const op of PAYROLL_C8_OPS) {
       expect(isPayrollOp(op.name)).toBe(true);
       expect(REGISTRY.get(op.name)?.op).toBe(op);
@@ -540,6 +544,27 @@ describe('C8 HTTP endpoints and executor integration', () => {
     } finally {
       await app.close();
     }
+  });
+
+  it('P1-12: voiding an exported transfer file needs the owner and a fresh PIN; the file is then listed voided', async () => {
+    const voidOp = REGISTRY.get('payroll.transfer_batch_void')!;
+    const list = REGISTRY.get('payroll.transfer_batches_list')!;
+    const before = await runOp(exec, list, tokens.rh, { runId }) as { id: string; voidedAt: string | null }[];
+    expect(before.length).toBeGreaterThan(0);
+    const live = before.find((b) => b.voidedAt === null)!;
+    const body = { batchId: live.id, reason: 'Fichier jamais envoyé à la banque' };
+    await expect(runOp(exec, voidOp, tokens.ownerStale, { ...body, clientEventId: randomUUID() }))
+      .rejects.toMatchObject({ status: 401, code: 'pin_required' });
+    await expect(runOp(exec, voidOp, tokens.admin, { ...body, clientEventId: randomUUID() })).rejects.toMatchObject({ message: 'forbidden_role' }); // fresh PIN, not the owner
+    await expect(runOp(exec, voidOp, tokens.owner, { ...body, reason: '   ', clientEventId: randomUUID() })).rejects.toBeTruthy();
+    expect((await runOp(exec, list, tokens.rh, { runId }) as { voidedAt: string | null }[]).filter((b) => b.voidedAt !== null)).toEqual([]);
+
+    expect(await runOp(exec, voidOp, tokens.owner, { ...body, clientEventId: randomUUID() })).toEqual({ id: live.id });
+    const after = await runOp(exec, list, tokens.rh, { runId }) as { id: string; voidedAt: string | null; voidReason: string | null }[];
+    expect(after.find((b) => b.id === live.id)).toMatchObject({ voidReason: 'Fichier jamais envoyé à la banque' });
+    expect(after.find((b) => b.id === live.id)?.voidedAt).toMatch(/^\d{4}-\d{2}-\d{2}T/);
+    // A second void of the same file is refused; nothing else changes.
+    await expect(runOp(exec, voidOp, tokens.owner, { ...body, clientEventId: randomUUID() })).rejects.toMatchObject({ message: 'invalid_transition' });
   });
 
   it('gives an advance via payroll.advance_give and streams a bilingual PDF receipt', async () => {

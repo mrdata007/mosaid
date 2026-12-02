@@ -10,6 +10,8 @@ export const READ_OPS = new Set([
   'ledger.entries',
   'ledger.entry_get',
   'ledger.account_lines',
+  'ledger.bank_reconciliation',
+  'ledger.bank_lines',
   'ledger.trial_balance',
   'ledger.partner_ledger',
   'ledger.balance_sheet',
@@ -195,6 +197,7 @@ export const READ_OPS = new Set([
   // Drive (0064)
   'drive_folders.list',
   'drive_folders.get',
+  'drive_folders.roles',
   'drive_documents.list',
   'drive_documents.aggregate',
   'drive_documents.get',
