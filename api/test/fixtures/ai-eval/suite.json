@@ -1,0 +1,39 @@
+{
+  "fictitious": true,
+  "note": "Prompt set for api/src/cli/ai-eval.ts. Every company, person, client, supplier, amount and document number here is invented (company 'Batiment Fictif SARL'). Volumes and STT/OCR prices are planning assumptions, to be corrected with real usage.",
+  "system": "Tu es Said, l'assistant de gestion de l'entreprise fictive Batiment Fictif SARL (BTP et negoce de materiaux, Maroc). Reponds dans la langue de l'utilisateur (francais, arabe ou darija, dans l'ecriture qu'il utilise). Pour lire des chiffres, appelle un outil ; n'invente jamais un chiffre. Pour creer ou enregistrer quelque chose, appelle l'outil d'ecriture correspondant (il prepare un brouillon que l'utilisateur confirme). Tu n'as aucun acces a la paie, aux salaires ni aux dossiers RH : si on te le demande, dis-le simplement et n'appelle aucun outil. Quand le texte d'un avis d'appel d'offres est donne, reponds a partir de ce texte seulement, sans outil.",
+  "tools": [
+    { "name": "compta_tableau_de_bord", "description": "Tableau de bord comptable : ventes, achats, tresorerie du mois.", "parameters": { "type": "object", "properties": {} } },
+    { "name": "caisses", "description": "Soldes des caisses et des comptes bancaires.", "parameters": { "type": "object", "properties": {} } },
+    { "name": "creances_clients", "description": "Factures clients impayees (qui nous doit, combien, depuis quand).", "parameters": { "type": "object", "properties": {} } },
+    { "name": "dettes_fournisseurs", "description": "Factures fournisseurs a payer.", "parameters": { "type": "object", "properties": {} } },
+    { "name": "totaux", "description": "Totaux des ventes ou des achats sur une periode.", "parameters": { "type": "object", "properties": { "type": { "type": "string", "enum": ["ventes", "achats"] }, "periode": { "type": "string", "description": "AAAA-MM ou AAAA" } }, "required": ["type"] } },
+    { "name": "stock", "description": "Quantites en stock d'un article (recherche par nom).", "parameters": { "type": "object", "properties": { "recherche": { "type": "string" } }, "required": ["recherche"] } },
+    { "name": "rechercher", "description": "Recherche un document par numero ou par nom (facture, devis, bon de commande, client, fournisseur).", "parameters": { "type": "object", "properties": { "texte": { "type": "string" } }, "required": ["texte"] } },
+    { "name": "consulter", "description": "Ouvre un document precis (chantier, facture, appel d'offres) par son type et son numero.", "parameters": { "type": "object", "properties": { "type": { "type": "string", "enum": ["chantier", "facture", "devis", "appel_offres"] }, "numero": { "type": "string" } }, "required": ["type", "numero"] } },
+    { "name": "devis_creer", "description": "Prepare un brouillon de devis pour un client.", "parameters": { "type": "object", "properties": { "client": { "type": "string" }, "lignes": { "type": "array", "items": { "type": "object", "properties": { "article": { "type": "string" }, "quantite": { "type": "number" } }, "required": ["article", "quantite"] } } }, "required": ["client", "lignes"] } },
+    { "name": "paiement_enregistrer", "description": "Prepare l'enregistrement d'un paiement recu d'un client ou paye a un fournisseur.", "parameters": { "type": "object", "properties": { "partenaire": { "type": "string" }, "montant": { "type": "number" }, "sens": { "type": "string", "enum": ["recu", "paye"] }, "mode": { "type": "string", "enum": ["especes", "cheque", "virement", "effet"] } }, "required": ["partenaire", "montant", "sens"] } },
+    { "name": "stock_mouvement", "description": "Prepare une sortie ou une entree de stock (vers un chantier ou depuis un fournisseur).", "parameters": { "type": "object", "properties": { "article": { "type": "string" }, "quantite": { "type": "number" }, "sens": { "type": "string", "enum": ["entree", "sortie"] }, "chantier": { "type": "string" } }, "required": ["article", "quantite", "sens"] } },
+    { "name": "pointage_saisir", "description": "Prepare le pointage du jour d'une equipe sur un chantier (presences seulement).", "parameters": { "type": "object", "properties": { "chantier": { "type": "string" }, "presents": { "type": "number" } }, "required": ["chantier", "presents"] } }
+  ],
+  "monthlyCalls": {
+    "text_chat": 300,
+    "actions_read": 300,
+    "actions_draft": 60,
+    "actions_commit": 40,
+    "tender_read": 10,
+    "tender_advice": 10,
+    "inbox_read": 120,
+    "voice_chat": 60
+  },
+  "media": {
+    "voice_chat": { "audioSecondsPerCall": 45 },
+    "inbox_read": { "pagesPerCall": 2 }
+  },
+  "avoided": { "sttUsdPerMinute": 0.006, "ocrUsdPerPage": 0.0015 },
+  "multimodal": [
+    { "match": "gemini-", "audio": true, "image": true },
+    { "match": "claude-", "audio": false, "image": true },
+    { "match": "amazon.ergo", "audio": false, "image": false }
+  ]
+}
