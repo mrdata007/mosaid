@@ -52,7 +52,7 @@ const Payment = {
     })
     .default({}),
   cashRegisterId: Id.nullable().default(null),
-  bankAccountId: Id.nullable().default(null),
+  bankAccountId: Id.nullable().optional(),
   allocations: z.array(PaymentAllocation).max(100).default([]),
 };
 
@@ -457,7 +457,7 @@ export const cashMove = defineOp({
     amountCentimes: z.number().int().min(1).max(1_000_000_000_000),
     occurredOn: IsoDate,
     note: z.string().trim().min(1).max(300).nullable().default(null),
-    bankAccountId: Id.nullable().default(null),
+    bankAccountId: Id.nullable().optional(),
   }),
   output: IdAnswer,
   stepUp: true,
@@ -481,7 +481,7 @@ export const cashBankBalanceSet = defineOp({
     clientEventId: Id,
     asOf: IsoDate,
     amountCentimes: z.number().int().min(-1_000_000_000_000).max(1_000_000_000_000),
-    bankAccountId: Id.nullable().default(null),
+    bankAccountId: Id.nullable().optional(),
   }),
   output: IdAnswer,
   stepUp: true,

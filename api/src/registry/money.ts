@@ -76,13 +76,13 @@ export const MONEY_ENTRIES = [
   }),
   registerOp(paymentsRecord, {
     sql: `SELECT app.record_customer_payment_noted($1, $2, $3::app.payment_method, $4, $5::date, $6::jsonb, $7, $8::jsonb, $9::uuid)::text AS id`,
-    params: (i) => [i.clientEventId, i.customerId, i.method, i.amountCentimes, i.paidOn, instrument(i.instrument), i.cashRegisterId, allocations(i.allocations), i.bankAccountId],
+    params: (i) => [i.clientEventId, i.customerId, i.method, i.amountCentimes, i.paidOn, instrument(i.instrument), i.cashRegisterId, allocations(i.allocations), i.bankAccountId ?? null],
     guard: { permission: 'payments.record' },
     map: idOf,
   }),
   registerOp(supplierPaymentsRecord, {
     sql: `SELECT app.record_supplier_payment_noted($1, $2, $3::app.payment_method, $4, $5::date, $6::jsonb, $7, $8::jsonb, $9::uuid)::text AS id`,
-    params: (i) => [i.clientEventId, i.supplierId, i.method, i.amountCentimes, i.paidOn, instrument(i.instrument), i.cashRegisterId, allocations(i.allocations), i.bankAccountId],
+    params: (i) => [i.clientEventId, i.supplierId, i.method, i.amountCentimes, i.paidOn, instrument(i.instrument), i.cashRegisterId, allocations(i.allocations), i.bankAccountId ?? null],
     guard: { permission: 'supplier_payments.record' },
     map: idOf,
   }),
@@ -259,7 +259,7 @@ export const MONEY_ENTRIES = [
   }),
   registerOp(cashMove, {
     sql: `SELECT app.post_cash_movement_once($1, $2, $3, $4, $5::date, $6, $7::uuid)::text AS id`,
-    params: (i) => [i.clientEventId, i.registerId, i.kind, i.amountCentimes, i.occurredOn, i.note, i.bankAccountId],
+    params: (i) => [i.clientEventId, i.registerId, i.kind, i.amountCentimes, i.occurredOn, i.note, i.bankAccountId ?? null],
     guard: { permission: 'cash.manage' },
     map: idOf,
   }),
@@ -271,7 +271,7 @@ export const MONEY_ENTRIES = [
   }),
   registerOp(cashBankBalanceSet, {
     sql: `SELECT app.set_bank_balance_once($1, $2::date, $3, $4::uuid)::text AS id`,
-    params: (i) => [i.clientEventId, i.asOf, i.amountCentimes, i.bankAccountId],
+    params: (i) => [i.clientEventId, i.asOf, i.amountCentimes, i.bankAccountId ?? null],
     guard: { permission: 'cash.manage' },
     map: idOf,
   }),

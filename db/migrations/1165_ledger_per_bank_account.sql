@@ -1384,7 +1384,7 @@ CREATE OR REPLACE FUNCTION app._ledger_lines_payment_status(p_history_seq bigint
   END
   $$;
 
--- Restated from 0305_ledger_post_treasury.sql:244 (routes to_bank/from_bank bank leg to the movement's 5141x sub-account).
+-- Restated from 1035_payroll_c8_shared_hooks.sql:52 (preserves covered_by_pay_run skip; routes to_bank/from_bank bank leg to the movement's 5141x sub-account).
 CREATE OR REPLACE FUNCTION app._ledger_lines_cash_movement(p_id uuid) RETURNS jsonb
   LANGUAGE plpgsql VOLATILE SECURITY DEFINER
   SET search_path = app, public, pg_temp
@@ -1408,6 +1408,9 @@ CREATE OR REPLACE FUNCTION app._ledger_lines_cash_movement(p_id uuid) RETURNS js
     END IF;
     IF m.kind IN ('expense', 'reversal') THEN
       RETURN jsonb_build_object('skip', 'covered_by_expense');
+    END IF;
+    IF m.kind IN ('payroll_advance', 'payroll_wage') THEN
+      RETURN jsonb_build_object('skip', 'covered_by_pay_run');
     END IF;
     v_cash := (app._ledger_rule(m.company_id, 'cash', 'cash_register', m.register_id)).account_id;
     v_amount := abs(m.amount_centimes);

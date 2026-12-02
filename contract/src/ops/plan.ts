@@ -402,6 +402,8 @@ export const PLAN_READ_OPS: readonly string[] = Object.freeze([
   'ledger.account_lines',
   'ledger.accounts',
   'ledger.balance_sheet',
+  'ledger.bank_lines',
+  'ledger.bank_reconciliation',
   'ledger.checks',
   'ledger.close_checklist',
   'ledger.cpc',

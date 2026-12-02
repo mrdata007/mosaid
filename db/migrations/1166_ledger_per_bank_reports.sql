@@ -58,8 +58,67 @@ CREATE OR REPLACE FUNCTION app.ledger_entries_list(
   $$;
 
 -- ---------------------------------------------------------------------------------------------
--- 2. Treasury checks (restated from 0305_ledger_post_treasury.sql:538)
+-- 2. AI wall (restated from 1035_payroll_c8_shared_hooks.sql:345) & Treasury checks (1035:393)
 -- ---------------------------------------------------------------------------------------------
+-- Restated from 1035_payroll_c8_shared_hooks.sql:345: widens bank/cash exclusion to include 5141x
+-- bank sub-accounts (excluding reserved 51419) so settlement credits on 5141x never hide normal
+-- year-close / carry-forward entries from AI.
+CREATE OR REPLACE FUNCTION app._ledger_ai_hidden_entries(p_company uuid) RETURNS uuid[]
+  LANGUAGE plpgsql STABLE SECURITY DEFINER
+  SET search_path = app, public, pg_temp
+  AS $$
+  DECLARE
+    c uuid := app.current_company_id();
+  BEGIN
+    IF NOT app._payroll_ai_channel() OR c IS NULL OR p_company IS DISTINCT FROM c THEN
+      RETURN '{}'::uuid[];
+    END IF;
+    RETURN coalesce((
+      SELECT array_agg(DISTINCT h.id)
+        FROM (
+          SELECT e.id FROM public.ledger_entries e
+           WHERE e.company_id = c AND e.source_type IN ('pay_run', 'occasional_payment')
+          UNION ALL
+          SELECT r.id FROM public.ledger_entries o
+            JOIN public.ledger_entries r ON r.company_id = o.company_id AND r.reverses_id = o.id
+           WHERE o.company_id = c AND o.source_type IN ('pay_run', 'occasional_payment')
+          UNION ALL
+          SELECT e.id FROM public.ledger_entries e
+            LEFT JOIN public.ledger_entries o ON o.company_id = e.company_id AND o.id = e.reverses_id
+           WHERE e.company_id = c
+             AND (e.origin IN ('closing', 'carry_forward') OR e.source_type = 'year_close' OR o.source_type = 'year_close')
+             AND EXISTS (SELECT 1 FROM public.ledger_lines l
+                          WHERE l.company_id = e.company_id AND l.entry_id = e.id
+                            AND l.account_id IN (SELECT k.account_id FROM public.ledger_account_rules k
+                                                  WHERE k.company_id = c AND (k.key LIKE 'payroll\_%' OR k.key = 'occasional_pay')
+                                                 UNION
+                                                 SELECT pl.account_id FROM public.ledger_entries pe
+                                                   JOIN public.ledger_lines pl ON pl.company_id = pe.company_id AND pl.entry_id = pe.id
+                                                  WHERE pe.company_id = c AND pe.source_type = 'pay_run'
+                                                    AND pl.account_id NOT IN (
+                                                      SELECT b.account_id FROM public.ledger_account_rules b
+                                                       WHERE b.company_id = c AND b.key IN ('bank', 'cash')
+                                                      UNION
+                                                      SELECT a.id FROM public.ledger_accounts a
+                                                       WHERE a.company_id = c AND a.code LIKE '5141%' AND a.code <> '51419'
+                                                    )
+                                                 UNION
+                                                 SELECT pl.account_id FROM public.ledger_entries pe
+                                                   JOIN public.ledger_lines pl ON pl.company_id = pe.company_id AND pl.entry_id = pe.id
+                                                  WHERE pe.company_id = c AND pe.source_type = 'occasional_payment'
+                                                    AND pl.account_id NOT IN (
+                                                      SELECT b.account_id FROM public.ledger_account_rules b
+                                                       WHERE b.company_id = c AND b.key = 'bank'
+                                                      UNION
+                                                      SELECT a.id FROM public.ledger_accounts a
+                                                       WHERE a.company_id = c AND a.code LIKE '5141%' AND a.code <> '51419'
+                                                    )))
+        ) h), '{}'::uuid[]);
+  END
+  $$;
+
+-- Restated from 1035_payroll_c8_shared_hooks.sql:393 (+ per-bank 5141x typed balance checks; preserves
+-- 1035 AI suppression wall across both per-bank bank_vs_typed:<id> and total bank_vs_typed).
 CREATE OR REPLACE FUNCTION app._ledger_checks_treasury(p_as_of date DEFAULT NULL)
   RETURNS TABLE (code text, label text, expected_centimes bigint, actual_centimes bigint, diff_centimes bigint, blocking boolean)
   LANGUAGE plpgsql STABLE SECURITY DEFINER
@@ -77,6 +136,7 @@ CREATE OR REPLACE FUNCTION app._ledger_checks_treasury(p_as_of date DEFAULT NULL
     v_multi   boolean;
     v_g_as_of date;
     v_g_amt   bigint;
+    v_hide_ai boolean;
     r         record;
     b         record;
   BEGIN
@@ -101,12 +161,12 @@ CREATE OR REPLACE FUNCTION app._ledger_checks_treasury(p_as_of date DEFAULT NULL
     -- Instruments: (code, label, rule key, direction, method, statuses, sign of the balance).
     FOR b IN
       SELECT * FROM (VALUES
-        ('cheques_in_hand',   'Chèques en portefeuille',           'cheques_in_hand',   'in',  'cheque', ARRAY['recorded']::text[],               1),
-        ('cheques_deposited', 'Chèques à l''encaissement',         'cheques_deposited', 'in',  'cheque', ARRAY['deposited']::text[],              1),
-        ('notes',             'Effets à recevoir en portefeuille', 'customer_notes',    'in',  'lcn',    ARRAY['recorded']::text[],               1),
-        ('notes_deposited',   'Effets à l''encaissement',          'notes_deposited',   'in',  'lcn',    ARRAY['deposited']::text[],              1),
-        ('cheques_issued',    'Chèques émis non débités',          'cheques_issued',    'out', 'cheque', ARRAY['recorded', 'deposited']::text[], -1),
-        ('notes_issued',      'Effets à payer',                    'supplier_notes',    'out', 'lcn',    ARRAY['recorded', 'deposited']::text[], -1)
+        ('cheques_in_hand',   'Chèques en portefeuille',        'cheques_in_hand', 'in',  'cheque', ARRAY['recorded']::text[],               1),
+        ('cheques_deposited', 'Chèques à l''encaissement',      'cheques_deposited', 'in', 'cheque', ARRAY['deposited']::text[],             1),
+        ('notes',             'Effets à recevoir en portefeuille', 'customer_notes', 'in', 'lcn',   ARRAY['recorded']::text[],               1),
+        ('notes_deposited',   'Effets à l''encaissement',       'notes_deposited', 'in',  'lcn',    ARRAY['deposited']::text[],              1),
+        ('cheques_issued',    'Chèques émis non débités',       'cheques_issued',  'out', 'cheque', ARRAY['recorded', 'deposited']::text[], -1),
+        ('notes_issued',      'Effets à payer',                 'supplier_notes',  'out', 'lcn',    ARRAY['recorded', 'deposited']::text[], -1)
       ) AS q (code, label, key, direction, method, statuses, sign)
     LOOP
       IF b.key = 'cheques_issued' AND EXISTS (
@@ -129,70 +189,76 @@ CREATE OR REPLACE FUNCTION app._ledger_checks_treasury(p_as_of date DEFAULT NULL
       RETURN QUERY SELECT b.code::text, b.label::text, v_exp, v_act, v_act - v_exp, true;
     END LOOP;
 
-    -- Information: per-bank manual balance (when multi-bank and typed per account) and total bank vs typed.
-    SELECT count(*) > 1 INTO v_multi FROM public.bank_accounts ba WHERE ba.company_id = v_company;
-    IF v_multi THEN
-      FOR r IN
-        SELECT ba.id, ba.label, e.as_of, e.amount_centimes,
-               coalesce(
-                 (SELECT r2.account_id FROM public.ledger_account_rules r2
-                   WHERE r2.company_id = v_company AND r2.key = 'bank' AND r2.scope_type = 'bank_account' AND r2.scope_id = ba.id),
-                 (SELECT r0.account_id FROM public.ledger_account_rules r0
-                   WHERE r0.company_id = v_company AND r0.key = 'bank' AND r0.scope_type IS NULL)
-               ) AS account_id
-          FROM public.bank_accounts ba
-          JOIN LATERAL (
-            SELECT x.as_of, x.amount_centimes FROM public.bank_balance_entries x
-             WHERE x.company_id = v_company AND x.bank_account_id = ba.id AND x.as_of <= v_cutoff
-             ORDER BY x.as_of DESC, x.entered_at DESC, x.id DESC LIMIT 1
-          ) e ON true
-         WHERE ba.company_id = v_company
-         ORDER BY ba.is_default DESC, ba.label, ba.id
-      LOOP
-        SELECT coalesce(sum(l.debit_centimes - l.credit_centimes), 0) INTO v_act
-          FROM public.ledger_lines l
-         WHERE l.company_id = v_company AND l.entry_date <= r.as_of AND l.account_id = r.account_id;
-        RETURN QUERY SELECT ('bank_vs_typed:' || r.id::text)::text,
-                            ('Banque ' || r.label || ' : écritures vs solde saisi (information)')::text,
-                            r.amount_centimes::bigint, v_act, v_act - r.amount_centimes::bigint, false;
-      END LOOP;
-    END IF;
+    v_hide_ai := app._payroll_ai_channel()
+      AND (EXISTS (SELECT 1 FROM public.ledger_occasional_payment_events oe WHERE oe.company_id = v_company)
+           OR EXISTS (SELECT 1 FROM public.ledger_payroll_settlement_events se WHERE se.company_id = v_company));
 
-    SELECT e.as_of, e.amount_centimes INTO v_g_as_of, v_g_amt
-      FROM public.bank_balance_entries e
-     WHERE e.company_id = v_company AND e.bank_account_id IS NULL AND e.as_of <= v_cutoff
-     ORDER BY e.as_of DESC, e.entered_at DESC, e.id DESC LIMIT 1;
+    IF NOT v_hide_ai THEN
+      -- Information: per-bank manual balance (when multi-bank and typed per account) and total bank vs typed.
+      SELECT count(*) > 1 INTO v_multi FROM public.bank_accounts ba WHERE ba.company_id = v_company;
+      IF v_multi THEN
+        FOR r IN
+          SELECT ba.id, ba.label, e.as_of, e.amount_centimes,
+                 coalesce(
+                   (SELECT r2.account_id FROM public.ledger_account_rules r2
+                     WHERE r2.company_id = v_company AND r2.key = 'bank' AND r2.scope_type = 'bank_account' AND r2.scope_id = ba.id),
+                   (SELECT r0.account_id FROM public.ledger_account_rules r0
+                     WHERE r0.company_id = v_company AND r0.key = 'bank' AND r0.scope_type IS NULL)
+                 ) AS account_id
+            FROM public.bank_accounts ba
+            JOIN LATERAL (
+              SELECT x.as_of, x.amount_centimes FROM public.bank_balance_entries x
+               WHERE x.company_id = v_company AND x.bank_account_id = ba.id AND x.as_of <= v_cutoff
+               ORDER BY x.as_of DESC, x.entered_at DESC, x.id DESC LIMIT 1
+            ) e ON true
+           WHERE ba.company_id = v_company
+           ORDER BY ba.is_default DESC, ba.label, ba.id
+        LOOP
+          SELECT coalesce(sum(l.debit_centimes - l.credit_centimes), 0) INTO v_act
+            FROM public.ledger_lines l
+           WHERE l.company_id = v_company AND l.entry_date <= r.as_of AND l.account_id = r.account_id;
+          RETURN QUERY SELECT ('bank_vs_typed:' || r.id::text)::text,
+                              ('Banque ' || r.label || ' : écritures vs solde saisi (information)')::text,
+                              r.amount_centimes::bigint, v_act, v_act - r.amount_centimes::bigint, false;
+        END LOOP;
+      END IF;
 
-    IF v_multi AND EXISTS (
-      SELECT 1 FROM public.bank_balance_entries e
-       WHERE e.company_id = v_company AND e.bank_account_id IS NOT NULL AND e.as_of <= v_cutoff
-    ) AND (v_g_as_of IS NULL OR EXISTS (
-      SELECT 1 FROM public.bank_balance_entries e
-       WHERE e.company_id = v_company AND e.bank_account_id IS NOT NULL AND e.as_of <= v_cutoff AND e.as_of > v_g_as_of
-    )) THEN
-      SELECT coalesce(sum(e.amount_centimes), 0)::bigint INTO v_exp
-        FROM (SELECT DISTINCT ON (x.bank_account_id) x.amount_centimes
-                FROM public.bank_balance_entries x
-               WHERE x.company_id = v_company AND x.bank_account_id IS NOT NULL AND x.as_of <= v_cutoff
-               ORDER BY x.bank_account_id, x.as_of DESC, x.entered_at DESC, x.id DESC) e;
-      SELECT coalesce(sum(l.debit_centimes - l.credit_centimes), 0) INTO v_act
-        FROM public.ledger_lines l
-       WHERE l.company_id = v_company AND l.entry_date <= v_cutoff
-         AND l.account_id IN (SELECT x.account_id FROM public.ledger_account_rules x WHERE x.company_id = v_company AND x.key = 'bank');
-      RETURN QUERY SELECT 'bank_vs_typed'::text, 'Banque : écritures vs solde saisi (information)'::text,
-                          v_exp, v_act, v_act - v_exp, false;
-    ELSE
-      SELECT e.as_of, e.amount_centimes INTO r
+      SELECT e.as_of, e.amount_centimes INTO v_g_as_of, v_g_amt
         FROM public.bank_balance_entries e
-       WHERE e.company_id = v_company AND e.as_of <= v_cutoff
+       WHERE e.company_id = v_company AND e.bank_account_id IS NULL AND e.as_of <= v_cutoff
        ORDER BY e.as_of DESC, e.entered_at DESC, e.id DESC LIMIT 1;
-      IF FOUND THEN
+
+      IF v_multi AND EXISTS (
+        SELECT 1 FROM public.bank_balance_entries e
+         WHERE e.company_id = v_company AND e.bank_account_id IS NOT NULL AND e.as_of <= v_cutoff
+      ) AND (v_g_as_of IS NULL OR EXISTS (
+        SELECT 1 FROM public.bank_balance_entries e
+         WHERE e.company_id = v_company AND e.bank_account_id IS NOT NULL AND e.as_of <= v_cutoff AND e.as_of > v_g_as_of
+      )) THEN
+        SELECT coalesce(sum(e.amount_centimes), 0)::bigint INTO v_exp
+          FROM (SELECT DISTINCT ON (x.bank_account_id) x.amount_centimes
+                  FROM public.bank_balance_entries x
+                 WHERE x.company_id = v_company AND x.bank_account_id IS NOT NULL AND x.as_of <= v_cutoff
+                 ORDER BY x.bank_account_id, x.as_of DESC, x.entered_at DESC, x.id DESC) e;
         SELECT coalesce(sum(l.debit_centimes - l.credit_centimes), 0) INTO v_act
           FROM public.ledger_lines l
-         WHERE l.company_id = v_company AND l.entry_date <= r.as_of
+         WHERE l.company_id = v_company AND l.entry_date <= v_cutoff
            AND l.account_id IN (SELECT x.account_id FROM public.ledger_account_rules x WHERE x.company_id = v_company AND x.key = 'bank');
         RETURN QUERY SELECT 'bank_vs_typed'::text, 'Banque : écritures vs solde saisi (information)'::text,
-                            r.amount_centimes::bigint, v_act, v_act - r.amount_centimes::bigint, false;
+                            v_exp, v_act, v_act - v_exp, false;
+      ELSE
+        SELECT e.as_of, e.amount_centimes INTO r
+          FROM public.bank_balance_entries e
+         WHERE e.company_id = v_company AND e.as_of <= v_cutoff
+         ORDER BY e.as_of DESC, e.entered_at DESC, e.id DESC LIMIT 1;
+        IF FOUND THEN
+          SELECT coalesce(sum(l.debit_centimes - l.credit_centimes), 0) INTO v_act
+            FROM public.ledger_lines l
+           WHERE l.company_id = v_company AND l.entry_date <= r.as_of
+             AND l.account_id IN (SELECT x.account_id FROM public.ledger_account_rules x WHERE x.company_id = v_company AND x.key = 'bank');
+          RETURN QUERY SELECT 'bank_vs_typed'::text, 'Banque : écritures vs solde saisi (information)'::text,
+                              r.amount_centimes::bigint, v_act, v_act - r.amount_centimes::bigint, false;
+        END IF;
       END IF;
     END IF;
   END
@@ -525,12 +591,16 @@ CREATE FUNCTION app.ledger_bank_lines(
 -- ---------------------------------------------------------------------------------------------
 
 ALTER FUNCTION app.ledger_entries_list(text, date, date, text, integer) OWNER TO app_owner;
+ALTER FUNCTION app._ledger_ai_hidden_entries(uuid) OWNER TO app_owner;
 ALTER FUNCTION app._ledger_checks_treasury(date) OWNER TO app_owner;
 ALTER FUNCTION app.ledger_bank_reconciliation(date) OWNER TO app_owner;
 ALTER FUNCTION app.ledger_bank_lines(uuid, date, date, text, integer) OWNER TO app_owner;
 
 REVOKE EXECUTE ON FUNCTION app.ledger_entries_list(text, date, date, text, integer) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION app.ledger_entries_list(text, date, date, text, integer) TO app_user;
+
+REVOKE ALL ON FUNCTION app._ledger_ai_hidden_entries(uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION app._ledger_ai_hidden_entries(uuid) TO app_user;
 
 REVOKE EXECUTE ON FUNCTION app._ledger_checks_treasury(date) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION app._ledger_checks_treasury(date) TO app_user;

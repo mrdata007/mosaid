@@ -502,4 +502,117 @@ describe('W4-5 per-bank-account ledger sub-accounts and journals', () => {
     expect(all5141.find((a) => a.code === '51419')?.technical).toBe(true);
     expect(all5141.some((a) => a.code === '514110')).toBe(true);
   });
+
+  it('preserves 1035 payroll hooks: covered_by_pay_run cash skip, 5141x exclusion in AI year-close hiding, and AI bank_vs_typed suppression', async () => {
+    const regId = (
+      await t.asAdmin((q) =>
+        q<{ id: string }>(`SELECT id::text AS id FROM public.cash_registers WHERE company_id = $1 ORDER BY created_at LIMIT 1`, [multiCo.co.companyId]),
+      )
+    )[0]!.id;
+
+    // 1. 1035 _ledger_lines_cash_movement: payroll_advance and payroll_wage cash movements skip as covered_by_pay_run.
+    const [advMove] = await t.asAdmin((q) =>
+      q<{ id: string }>(
+        `INSERT INTO public.cash_movements (company_id, register_id, kind, amount_centimes, occurred_on, source_type, source_id, note, created_by)
+         VALUES ($1, $2, 'payroll_advance', -1000, '2026-02-15'::date, 'payroll_advance', $3, 'Avance test', $4)
+         RETURNING id::text AS id`,
+        [multiCo.co.companyId, regId, randomUUID(), multiCo.co.userIds.owner],
+      ),
+    );
+    const [wageMove] = await t.asAdmin((q) =>
+      q<{ id: string }>(
+        `INSERT INTO public.cash_movements (company_id, register_id, kind, amount_centimes, occurred_on, source_type, source_id, note, created_by)
+         VALUES ($1, $2, 'payroll_wage', -2000, '2026-02-15'::date, 'payroll_payment', $3, 'Salaire test', $4)
+         RETURNING id::text AS id`,
+        [multiCo.co.companyId, regId, randomUUID(), multiCo.co.userIds.owner],
+      ),
+    );
+    const advSkip = await t.asAdmin((q) => q<{ v: { skip: string } }>(`SELECT app._ledger_lines_cash_movement($1) AS v`, [advMove!.id]));
+    const wageSkip = await t.asAdmin((q) => q<{ v: { skip: string } }>(`SELECT app._ledger_lines_cash_movement($1) AS v`, [wageMove!.id]));
+    expect(advSkip[0]!.v).toEqual({ skip: 'covered_by_pay_run' });
+    expect(wageSkip[0]!.v).toEqual({ skip: 'covered_by_pay_run' });
+
+    // 2. 1035 _ledger_ai_hidden_entries widened for 5141x: a pay_run entry crediting a 5141x sub-account must NOT
+    // cause a year-close carry_forward entry touching that 5141x sub-account to be hidden from AI.
+    const [acc51411] = await t.asAdmin((q) =>
+      q<{ id: string }>(`SELECT id::text AS id FROM public.ledger_accounts WHERE company_id = $1 AND code = '51411'`, [multiCo.co.companyId]),
+    );
+    const [acc6171] = await t.asAdmin((q) =>
+      q<{ id: string }>(`SELECT id::text AS id FROM public.ledger_accounts WHERE company_id = $1 AND code = '6171'`, [multiCo.co.companyId]),
+    );
+    const [acc1111] = await t.asAdmin((q) =>
+      q<{ id: string }>(`SELECT id::text AS id FROM public.ledger_accounts WHERE company_id = $1 AND code = '1111'`, [multiCo.co.companyId]),
+    );
+    const [jOd] = await t.asAdmin((q) =>
+      q<{ id: string }>(`SELECT id::text AS id FROM public.ledger_journals WHERE company_id = $1 AND code = 'OD'`, [multiCo.co.companyId]),
+    );
+    const [jAn] = await t.asAdmin((q) =>
+      q<{ id: string }>(`SELECT id::text AS id FROM public.ledger_journals WHERE company_id = $1 AND code = 'AN'`, [multiCo.co.companyId]),
+    );
+
+    const hiddenProbe = await t.asAdmin(async (q) => {
+      await q('BEGIN');
+      try {
+        // Insert a synthetic pay_run entry crediting 51411 + a carry_forward entry touching 51411 & 1111 (non-payroll).
+        const [payEntry] = await q<{ id: string }>(
+          `INSERT INTO public.ledger_entries (company_id, journal_id, entry_date, doc_date, label, origin, source_type, source_id, source_event, total_centimes)
+           VALUES ($1, $2, '2026-02-15', '2026-02-15', 'Règlement paie 51411', 'auto', 'pay_run', $3, 'pay', 5000)
+           RETURNING id::text AS id`,
+          [multiCo.co.companyId, jOd!.id, randomUUID()],
+        );
+        await q(
+          `INSERT INTO public.ledger_lines (company_id, entry_id, line_no, entry_date, account_id, debit_centimes, credit_centimes, label)
+           VALUES ($1, $2, 1, '2026-02-15', $3, 5000, 0, 'Salaires'), ($1, $2, 2, '2026-02-15', $4, 0, 5000, 'Banque 51411')`,
+          [multiCo.co.companyId, payEntry!.id, acc6171!.id, acc51411!.id],
+        );
+        const [anEntry] = await q<{ id: string }>(
+          `INSERT INTO public.ledger_entries (company_id, journal_id, entry_date, doc_date, label, origin, source_type, source_id, source_event, total_centimes)
+           VALUES ($1, $2, '2026-02-15', '2026-02-15', 'À-nouveaux banque 51411', 'carry_forward', 'year_close', $3, 'carry', 5000)
+           RETURNING id::text AS id`,
+          [multiCo.co.companyId, jAn!.id, randomUUID()],
+        );
+        await q(
+          `INSERT INTO public.ledger_lines (company_id, entry_id, line_no, entry_date, account_id, debit_centimes, credit_centimes, label)
+           VALUES ($1, $2, 1, '2026-02-15', $3, 5000, 0, 'Banque 51411'), ($1, $2, 2, '2026-02-15', $4, 0, 5000, 'Capital')`,
+          [multiCo.co.companyId, anEntry!.id, acc51411!.id, acc1111!.id],
+        );
+        // Simulate AI channel + user context and check hidden list.
+        await q(`SELECT set_config('app.company_id', $1, true), set_config('app.user_id', $2, true), set_config('app.ai_channel', '1', true)`, [
+          multiCo.co.companyId,
+          multiCo.co.userIds.owner,
+        ]);
+        const [res] = await q<{ h: string[] }>(`SELECT app._ledger_ai_hidden_entries($1)::text[] AS h`, [multiCo.co.companyId]);
+
+        // 3. 1035 _ledger_checks_treasury: with a settlement event present, AI channel suppresses BOTH bank_vs_typed:<id> and bank_vs_typed.
+        const checksBefore = await q<{ code: string }>(`SELECT code FROM app._ledger_checks_treasury('2026-02-28'::date)`);
+        await q(
+          `INSERT INTO public.ledger_payroll_settlement_events (company_id, source_id, source_event, journal_code, event_date, label, lines)
+           VALUES ($1, $2, 'pay', 'BQ1', '2026-02-15'::date, 'Paie', '[]'::jsonb)`,
+          [multiCo.co.companyId, randomUUID()],
+        );
+        const checksAiWithSettlement = await q<{ code: string }>(`SELECT code FROM app._ledger_checks_treasury('2026-02-28'::date)`);
+        await q(`SELECT set_config('app.ai_channel', '', true)`);
+        const checksHumanWithSettlement = await q<{ code: string }>(`SELECT code FROM app._ledger_checks_treasury('2026-02-28'::date)`);
+        await q('ROLLBACK');
+        return {
+          payEntryId: payEntry!.id,
+          anEntryId: anEntry!.id,
+          hidden: res!.h,
+          beforeCodes: checksBefore.map((r) => r.code),
+          aiCodes: checksAiWithSettlement.map((r) => r.code),
+          humanCodes: checksHumanWithSettlement.map((r) => r.code),
+        };
+      } catch (err) {
+        await q('ROLLBACK');
+        throw err;
+      }
+    });
+
+    expect(hiddenProbe.hidden).toContain(hiddenProbe.payEntryId);
+    expect(hiddenProbe.hidden).not.toContain(hiddenProbe.anEntryId);
+    expect(hiddenProbe.beforeCodes.some((c) => c.startsWith('bank_vs_typed'))).toBe(true);
+    expect(hiddenProbe.aiCodes.filter((c) => c.startsWith('bank_vs_typed'))).toEqual([]);
+    expect(hiddenProbe.humanCodes.some((c) => c === 'bank_vs_typed')).toBe(true);
+    expect(hiddenProbe.humanCodes.some((c) => c.startsWith('bank_vs_typed:'))).toBe(true);
+  });
 });
