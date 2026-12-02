@@ -4,9 +4,14 @@
 // ops is a model tool (api/test/payroll-ai-wall.test.ts). The PIN: payroll.rib_set, payroll.run_post, payroll.run_reverse.
 import { createHmac, hkdfSync, randomUUID } from 'node:crypto';
 import {
+  defineOp,
+  payrollAdvanceGet,
+  payrollAdvanceGive,
+  payrollAdvancesList,
   payrollEmployeeProfile,
   payrollPayFactsSet,
   PAYSLIP_PDF_LAYOUT,
+  payrollPaymentSources,
   payrollPayslipPrint,
   payrollPayslipsList,
   payrollPayTermsSet,
@@ -18,13 +23,16 @@ import {
   payrollRunFill,
   payrollRunGet,
   payrollRunOpen,
+  payrollRunPay,
+  payrollRunPaymentsList,
   payrollRunPost,
   payrollRunReverse,
   payrollRunsList,
   payrollSettingsList,
   payrollSettingsSet,
+  payrollTransferBatchesList,
+  z,
   type PayRunTyped,
-  type z,
 } from '@erp/contract';
 import { ApiError } from '../errors.js';
 import { encryptStream, newDataKey, unwrapKey, wrapKey } from '../files/crypto.js';
@@ -33,6 +41,7 @@ import { bool, idOf, int, iso, isoOrNull, snakeKeys, str, strOrNull } from '../r
 
 const view = { permission: 'payroll.view' } as const;
 const prepare = { permission: 'payroll.prepare' } as const;
+const pay = { permission: 'payroll.pay' } as const;
 const intOrNull = (v: unknown): number | null => (v === null || v === undefined ? null : Number(v));
 const day = (v: unknown): string => (v instanceof Date ? v.toISOString().slice(0, 10) : String(v).slice(0, 10));
 const dayOrNull = (v: unknown): string | null => (v === null || v === undefined ? null : day(v));
@@ -92,9 +101,10 @@ const camel = (k: string) => k.replace(/_([a-z])/g, (_, c: string) => c.toUpperC
 const lineToDb = (l: { amountCentimes: number } & Json) => snakeKeys(l);
 
 function typedToDb(t: Typed): Json {
-  const out = snakeKeys({ ...t, overtimeMinutes: undefined, variables: undefined, refunds: undefined, advances: undefined });
+  const out = snakeKeys({ ...t, overtimeMinutes: undefined, variables: undefined, refunds: undefined, deductions: undefined,
+    advances: undefined });
   if (t.overtimeMinutes) out.overtime_minutes = snakeKeys(t.overtimeMinutes);
-  for (const k of ['variables', 'refunds', 'advances'] as const) if (t[k]) out[k] = t[k]!.map((l) => lineToDb(l));
+  for (const k of ['variables', 'refunds', 'deductions', 'advances'] as const) if (t[k]) out[k] = t[k]!.map((l) => lineToDb(l));
   return out;
 }
 
@@ -105,7 +115,7 @@ function camelKeys(o: Json): Json {
 function typedFromDb(o: unknown): Typed {
   const t = camelKeys((o ?? {}) as Json);
   if (t.overtimeMinutes) t.overtimeMinutes = camelKeys(t.overtimeMinutes as Json);
-  for (const k of ['variables', 'refunds', 'advances']) if (Array.isArray(t[k])) t[k] = (t[k] as Json[]).map(camelKeys);
+  for (const k of ['variables', 'refunds', 'deductions', 'advances']) if (Array.isArray(t[k])) t[k] = (t[k] as Json[]).map(camelKeys);
   return t as Typed;
 }
 
@@ -190,7 +200,7 @@ export const PAYROLL_ENTRIES = [
     guard: view,
     sql: `SELECT id::text, valid_from::text, monthly_hours::text, hours_per_day::text, absence_divisor_days, ir_rounding,
                  amo_solidarity_only, cimr_employee_bp, cimr_employer_bp, work_accident_bp, salary_bank_account_id::text,
-                 cnss_hours_rounding, updated_at
+                 cnss_hours_rounding, updated_at, cimr_product, simt_emitter_code
             FROM app.payroll_settings_list()`,
     params: () => [],
     map: (rs) => rs.map((r) => ({
@@ -199,26 +209,28 @@ export const PAYROLL_ENTRIES = [
       amoSolidarityOnly: bool(r.amo_solidarity_only), cimrEmployeeBp: intOrNull(r.cimr_employee_bp),
       cimrEmployerBp: intOrNull(r.cimr_employer_bp), workAccidentBp: intOrNull(r.work_accident_bp),
       salaryBankAccountId: strOrNull(r.salary_bank_account_id), cnssHoursRounding: strOrNull(r.cnss_hours_rounding) as never,
-      updatedAt: iso(r.updated_at),
+      updatedAt: iso(r.updated_at), cimrProduct: strOrNull(r.cimr_product) as never, simtEmitterCode: strOrNull(r.simt_emitter_code),
     })),
   }),
   registerOp(payrollSettingsSet, {
     guard: prepare,
-    sql: 'SELECT app.payroll_settings_set_once($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)::text AS id',
+    sql: 'SELECT app.payroll_settings_set_once($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)::text AS id',
     params: (i) => [i.clientEventId, i.validFrom, i.monthlyHours, i.hoursPerDay, i.absenceDivisorDays, i.irRounding,
-      i.amoSolidarityOnly, i.cimrEmployeeBp, i.cimrEmployerBp, i.workAccidentBp, i.salaryBankAccountId, i.cnssHoursRounding ?? null],
+      i.amoSolidarityOnly, i.cimrEmployeeBp, i.cimrEmployerBp, i.workAccidentBp, i.salaryBankAccountId, i.cnssHoursRounding ?? null,
+      i.cimrProduct ?? null, i.simtEmitterCode ?? null],
     map: idOf,
   }),
   registerOp(payrollRubricsList, {
     guard: view,
     sql: `SELECT id::text, code, label_fr, label_ar, kind, in_cnss_base, in_ir_base, in_seniority_base, in_overtime_base, ledger_key,
-                 system, active
+                 system, active, behaviour, exempt_code
             FROM app.pay_rubrics_list()`,
     params: () => [],
     map: (rs) => rs.map((r) => ({
       id: str(r.id), code: str(r.code), labelFr: str(r.label_fr), labelAr: str(r.label_ar), kind: str(r.kind) as never,
       inCnssBase: bool(r.in_cnss_base), inIrBase: bool(r.in_ir_base), inSeniorityBase: bool(r.in_seniority_base),
       inOvertimeBase: bool(r.in_overtime_base), ledgerKey: strOrNull(r.ledger_key), system: bool(r.system), active: bool(r.active),
+      behaviour: strOrNull(r.behaviour) as never, exemptCode: strOrNull(r.exempt_code),
     })),
   }),
   registerOp(payrollEmployeeProfile, {
@@ -231,7 +243,7 @@ export const PAYROLL_ENTRIES = [
         terms: list(p.terms).map((t) => ({
           id: str(t.id), validFrom: day(t.valid_from), payBasis: str(t.pay_basis) as never, amountCentimes: int(t.amount_centimes),
           timeSource: str(t.time_source) as never, seniorityStart: dayOrNull(t.seniority_start), cimrMember: bool(t.cimr_member),
-          contractKind: str(t.contract_kind) as never,
+          contractKind: str(t.contract_kind) as never, payProfile: str(t.pay_profile) as never, cnssSubject: bool(t.cnss_subject),
         })),
         facts: list(p.facts).map((f) => ({
           id: str(f.id), validFrom: day(f.valid_from), dependents: int(f.dependents), maritalStatus: strOrNull(f.marital_status) as never,
@@ -243,9 +255,10 @@ export const PAYROLL_ENTRIES = [
   }),
   registerOp(payrollPayTermsSet, {
     guard: prepare,
-    sql: 'SELECT app.employee_pay_terms_set_once($1, $2, $3, $4, $5, $6, $7, $8, $9)::text AS id',
+    // W4-2 (C23): profile and CNSS switch; NULL = kept by the server (1010).
+    sql: 'SELECT app.employee_pay_terms_set_once($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)::text AS id',
     params: (i) => [i.clientEventId, i.employeeId, i.validFrom, i.payBasis, i.amountCentimes, i.timeSource, i.seniorityStart,
-      i.cimrMember, i.contractKind],
+      i.cimrMember, i.contractKind, i.payProfile ?? null, i.cnssSubject ?? null],
     map: idOf,
   }),
   registerOp(payrollPayFactsSet, {
@@ -346,5 +359,220 @@ export const PAYROLL_ENTRIES = [
     sql: 'SELECT app.payroll_payslip_print($1, $2, $3) AS doc',
     params: (i) => [i.payslipId, i.paidOn, PAYSLIP_PDF_LAYOUT],
     map: (rs) => payslipDocumentOf((rs[0]?.doc ?? {}) as Json),
+  }),
+
+  // Payroll C8 (1000-1003): salary bank files, payments and advances.
+  registerOp(payrollPaymentSources, {
+    guard: view,
+    sql: 'SELECT app.payroll_payment_sources() AS data',
+    params: () => [],
+    map: (rs) => {
+      const d = (rs[0]?.data ?? {}) as Json;
+      return {
+        bankAccounts: list(d.bank_accounts).map((b) => ({
+          id: str(b.id), label: str(b.label), bankName: str(b.bank_name), ribLast4: strOrNull(b.rib_last4), isDefault: bool(b.is_default),
+        })),
+        cashRegisters: list(d.cash_registers).map((c) => ({ id: str(c.id), name: str(c.name) })),
+        defaultBankAccountId: strOrNull(d.default_bank_account_id),
+        today: day(d.today),
+      };
+    },
+  }),
+  registerOp(payrollAdvancesList, {
+    guard: view,
+    sql: 'SELECT app.salary_advances_list($1) AS list',
+    params: (i) => [i.employeeId ?? null],
+    map: (rs) => list(rs[0]?.list).map((a) => ({
+      id: str(a.id),
+      employeeId: str(a.employee_id),
+      employeeName: str(a.employee_name),
+      displayNumber: str(a.display_number),
+      givenOn: day(a.given_on),
+      amountCentimes: int(a.amount_centimes),
+      recoveredCentimes: int(a.recovered_centimes),
+      remainingCentimes: int(a.remaining_centimes),
+      method: str(a.method) as never,
+      bankAccountId: strOrNull(a.bank_account_id),
+      bankAccountLabel: strOrNull(a.bank_account_label),
+      cashRegisterId: strOrNull(a.cash_register_id),
+      cashRegisterName: strOrNull(a.cash_register_name),
+      recoverMode: str(a.recover_mode) as never,
+      recoverCentimes: intOrNull(a.recover_centimes),
+      status: str(a.status) as never,
+      note: strOrNull(a.note),
+      ledgerEntryId: strOrNull(a.ledger_entry_id),
+      createdAt: iso(a.created_at),
+    })),
+  }),
+  registerOp(payrollAdvanceGet, {
+    guard: view,
+    sql: 'SELECT app.salary_advance_get($1) AS detail',
+    params: (i) => [i.advanceId],
+    map: (rs) => {
+      const a = rs[0]?.detail as Json | null | undefined;
+      if (!a) return null;
+      const emp = (a.employee ?? {}) as Json;
+      const co = (a.company ?? {}) as Json;
+      return {
+        id: str(a.id),
+        displayNumber: str(a.display_number),
+        givenOn: day(a.given_on),
+        amountCentimes: int(a.amount_centimes),
+        recoveredCentimes: int(a.recovered_centimes),
+        remainingCentimes: int(a.remaining_centimes),
+        method: str(a.method) as never,
+        bankAccountLabel: strOrNull(a.bank_account_label),
+        cashRegisterName: strOrNull(a.cash_register_name),
+        recoverMode: str(a.recover_mode) as never,
+        recoverCentimes: intOrNull(a.recover_centimes),
+        status: str(a.status) as never,
+        note: strOrNull(a.note),
+        ledgerEntryId: strOrNull(a.ledger_entry_id),
+        createdAt: iso(a.created_at),
+        employee: {
+          id: str(emp.id),
+          displayName: str(emp.display_name),
+          idNumber: strOrNull(emp.id_number),
+          cnssNumber: strOrNull(emp.cnss_number),
+        },
+        company: {
+          name: str(co.name),
+          address: strOrNull(co.address),
+          city: strOrNull(co.city),
+          ice: strOrNull(co.ice),
+          rc: strOrNull(co.rc),
+          cnss: strOrNull(co.cnss),
+        },
+        recoveries: list(a.recoveries).map((r) => ({
+          id: str(r.id),
+          runId: str(r.run_id),
+          runNumber: strOrNull(r.run_number),
+          year: int(r.year),
+          month: int(r.month),
+          payslipId: str(r.payslip_id),
+          payslipNumber: str(r.payslip_number),
+          amountCentimes: int(r.amount_centimes),
+          reversedAt: isoOrNull(r.reversed_at),
+          createdAt: iso(r.created_at),
+        })),
+      };
+    },
+  }),
+  registerOp(payrollAdvanceGive, {
+    guard: pay,
+    sql: 'SELECT app.salary_advance_give_once($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)::text AS id',
+    params: (i) => [
+      i.clientEventId, i.employeeId, i.amountCentimes, i.givenOn, i.method,
+      i.bankAccountId ?? null, i.cashRegisterId ?? null, i.recoverMode, i.recoverCentimes ?? null, i.note ?? null,
+    ],
+    map: idOf,
+  }),
+  registerOp(payrollRunPaymentsList, {
+    guard: view,
+    sql: 'SELECT app.payroll_run_payments_list($1) AS data',
+    params: (i) => [i.runId],
+    map: (rs) => {
+      const d = (rs[0]?.data ?? {}) as Json;
+      const tot = (d.totals ?? {}) as Record<string, Json>;
+      const kindBal = (k: string) => {
+        const b = tot[k] ?? {};
+        return {
+          dueCentimes: int(b.due_centimes),
+          paidCentimes: int(b.paid_centimes),
+          remainingCentimes: int(b.remaining_centimes),
+        };
+      };
+      return {
+        runId: str(d.run_id),
+        number: strOrNull(d.number),
+        status: str(d.status) as never,
+        totals: {
+          wages: kindBal('wages'),
+          cnss: kindBal('cnss'),
+          ir: kindBal('ir'),
+          cimr: kindBal('cimr'),
+        },
+        payments: list(d.payments).map((p) => ({
+          id: str(p.id),
+          kind: str(p.kind) as never,
+          method: str(p.method) as never,
+          paidOn: day(p.paid_on),
+          amountCentimes: int(p.amount_centimes),
+          bankAccountId: strOrNull(p.bank_account_id),
+          bankAccountLabel: strOrNull(p.bank_account_label),
+          cashRegisterId: strOrNull(p.cash_register_id),
+          cashRegisterName: strOrNull(p.cash_register_name),
+          reference: strOrNull(p.reference),
+          note: strOrNull(p.note),
+          ledgerEntryId: strOrNull(p.ledger_entry_id),
+          createdAt: iso(p.created_at),
+        })),
+      };
+    },
+  }),
+  registerOp(payrollRunPay, {
+    guard: pay,
+    sql: 'SELECT app.payroll_run_pay_once($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)::text AS id',
+    params: (i) => [
+      i.clientEventId, i.runId, i.kind, i.method, i.paidOn, i.amountCentimes,
+      i.bankAccountId ?? null, i.cashRegisterId ?? null, i.reference ?? null, i.note ?? null,
+    ],
+    map: idOf,
+  }),
+  registerOp(payrollTransferBatchesList, {
+    guard: view,
+    sql: 'SELECT app.payroll_transfer_batches_list($1) AS list',
+    params: (i) => [i.runId],
+    map: (rs) => list(rs[0]?.list).map((b) => ({
+      id: str(b.id),
+      format: str(b.format) as never,
+      bankAccountId: str(b.bank_account_id),
+      bankAccountLabel: strOrNull(b.bank_account_label),
+      beneficiaryCount: int(b.beneficiary_count),
+      totalCentimes: int(b.total_centimes),
+      fileName: str(b.file_name),
+      sha256: str(b.sha256),
+      createdAt: iso(b.created_at),
+    })),
+  }),
+] as const;
+
+export const payrollTransferDataInternal = defineOp({
+  name: 'payroll._transfer_data',
+  input: z.strictObject({ runId: z.uuid(), bankAccountId: z.uuid().nullable() }),
+  output: z.unknown(),
+});
+
+export const payrollTransferBatchRecordInternal = defineOp({
+  name: 'payroll._transfer_batch_record',
+  input: z.strictObject({
+    runId: z.uuid(),
+    format: z.enum(['simt34', 'csv']),
+    bankAccountId: z.uuid(),
+    beneficiaryCount: z.number().int().positive(),
+    totalCentimes: z.number().int().positive(),
+    fileName: z.string().min(1).max(120),
+    sha256: z.string().length(64),
+    config: z.record(z.string(), z.unknown()),
+    confirmReissue: z.boolean().default(false),
+  }),
+  output: z.strictObject({ id: z.string() }),
+});
+
+export const PAYROLL_INTERNAL_ENTRIES = [
+  registerOp(payrollTransferDataInternal, {
+    guard: pay,
+    sql: 'SELECT app._payroll_run_transfer_data($1, $2) AS data',
+    params: (i) => [i.runId, i.bankAccountId],
+    map: (rs) => rs[0]?.data ?? null,
+  }),
+  registerOp(payrollTransferBatchRecordInternal, {
+    guard: pay,
+    sql: 'SELECT app._payroll_transfer_batch_record($1, $2, $3, $4, $5, $6, $7, $8::jsonb, $9)::text AS id',
+    params: (i) => [
+      i.runId, i.format, i.bankAccountId, i.beneficiaryCount, i.totalCentimes,
+      i.fileName, i.sha256, JSON.stringify(i.config), i.confirmReissue,
+    ],
+    map: idOf,
   }),
 ] as const;

@@ -6,7 +6,10 @@
 // draft; Arabic right to left. No op outside the C2 / C4 payroll ops is ever called.
 import {
   mePermissions,
+  payrollAdvanceGive,
+  payrollAdvancesList,
   payrollEmployeeProfile,
+  payrollPaymentSources,
   payrollPayslipsList,
   payrollRubricsList,
   payrollRunCancel,
@@ -15,7 +18,12 @@ import {
   payrollRunFill,
   payrollRunGet,
   payrollRunOpen,
+  payrollRunPay,
+  payrollRunPaymentsList,
   payrollRunsList,
+  payrollSettingsList,
+  payrollSettingsSet,
+  payrollTransferBatchesList,
   type OpInput,
   type OpOutput,
 } from '@erp/contract';
@@ -46,8 +54,9 @@ const USER = '00000000-0000-4000-8000-00000000b001';
 
 const VIEW = ['employees.view', 'wages.view', 'payroll.view'];
 const RH = [...VIEW, 'employees.edit', 'wages.edit', 'payroll.prepare'];
-const OWNER = [...RH, 'payroll.check', 'payroll.post'];
+const OWNER = [...RH, 'payroll.check', 'payroll.post', 'payroll.pay'];
 const PAYROLL_OPS = new Set(['payroll.runs_list', 'payroll.run_get', 'payroll.run_open', 'payroll.run_fill', 'payroll.run_compute', 'payroll.run_check', 'payroll.run_cancel', 'payroll.rubrics_list', 'payroll.employee_profile',
+  'payroll.settings_list', 'payroll.settings_set',
   // C7: a posted run lists its payslips
   'payroll.payslips_list']);
 
@@ -123,10 +132,30 @@ const RUBRICS: OpOutput<typeof payrollRubricsList> = [
   id: `00000000-0000-4000-8000-0000000d00${String(i).padStart(2, '0')}`, code: code as string, labelFr: labelFr as string, labelAr: labelAr as string,
   kind: kind as 'gain', inCnssBase: true, inIrBase: true, inSeniorityBase: false, ledgerKey: null, system: system as boolean, active: true,
 }));
+// 0974: the seeded behaviours (an exempt allowance, inactive until its legal ceilings are loaded; the health insurance
+// share; the expense refund).
+RUBRICS.push(
+  { id: '00000000-0000-4000-8000-0000000d0101', code: 'indemnite_transport', labelFr: 'Indemnité de transport', labelAr: 'تعويض عن التنقل', kind: 'gain', inCnssBase: false,
+    inIrBase: false, inSeniorityBase: false, ledgerKey: 'payroll_allowances', system: true, active: false, behaviour: 'exempt_allowance', exemptCode: 'transport' },
+  { id: '00000000-0000-4000-8000-0000000d0102', code: 'assurance_sante', labelFr: 'Assurance maladie, part salariale', labelAr: 'التأمين الصحي، حصة الأجير', kind: 'deduction',
+    inCnssBase: false, inIrBase: false, inSeniorityBase: false, ledgerKey: 'payroll_insurance', system: true, active: true, behaviour: 'health_insurance', exemptCode: null },
+  { id: '00000000-0000-4000-8000-0000000d0103', code: 'remboursement_frais', labelFr: 'Remboursement de frais justifiés', labelAr: 'استرجاع مصاريف مثبتة', kind: 'refund',
+    inCnssBase: false, inIrBase: false, inSeniorityBase: false, ledgerKey: 'payroll_allowances', system: true, active: true, behaviour: null, exemptCode: null },
+);
 
+type SettingsRow = OpOutput<typeof payrollSettingsList>[number];
+const SETTINGS: SettingsRow[] = [{
+  id: '00000000-0000-4000-8000-00000000e501', validFrom: '2026-01-01', monthlyHours: '191.00', hoursPerDay: null, absenceDivisorDays: 26, irRounding: 'centime',
+  amoSolidarityOnly: false, cimrEmployeeBp: 600, cimrEmployerBp: 780, workAccidentBp: null, salaryBankAccountId: null, cnssHoursRounding: null,
+  updatedAt: '2026-01-02T09:00:00.000Z', cimrProduct: 'al_kamil', simtEmitterCode: null,
+}];
+
+// W4-3: E(4) a day worker on timesheets (daily presence), E(5) monthly staff who joined during the month.
 const profile = (employeeId: string): OpOutput<typeof payrollEmployeeProfile> => ({
-  terms: employeeId === E(3) ? [] : [{ id: '00000000-0000-4000-8000-00000000f001', validFrom: '2026-01-01', payBasis: employeeId === E(2) ? 'jour' : 'mois', amountCentimes: employeeId === E(2) ? 15_000 : 650_000,
-    timeSource: employeeId === E(2) ? 'attendance' : 'manual', seniorityStart: null, cimrMember: false, contractKind: 'cdi' }],
+  terms: employeeId === E(3) ? [] : [{ id: '00000000-0000-4000-8000-00000000f001', validFrom: '2026-01-01', payBasis: employeeId === E(2) || employeeId === E(4) ? 'jour' : 'mois',
+    amountCentimes: employeeId === E(2) || employeeId === E(4) ? 15_000 : 650_000,
+    timeSource: employeeId === E(2) ? 'attendance' : employeeId === E(4) ? 'timesheets' : 'manual', seniorityStart: null, cimrMember: false, contractKind: 'cdi',
+    payProfile: 'salarie', cnssSubject: true }],
   facts: [{ id: '00000000-0000-4000-8000-00000000f002', validFrom: '2026-01-01', dependents: 2, maritalStatus: null, address: null, payMethod: 'virement', ribLast4: '1234',
     ribChangedAt: employeeId === E(1) ? '2026-11-05T10:00:00.000Z' : null }],
 });
@@ -147,6 +176,9 @@ function misfits(employeeId: string, t: Typed): string[] {
   if (t.daysDeclared !== undefined && src !== 'manual') out.push('days_declared');
   if (t.absenceDays !== undefined && basis !== 'mois') out.push('absence_days');
   if (src === 'attendance' && t.overtimeMinutes?.day !== undefined) out.push('overtime_minutes.day');
+  // W4-3 (1020): daily presence only for a day worker on timesheets, never with a typed day bucket.
+  if (t.timeMode !== undefined && !(src === 'timesheets' && basis === 'jour')) out.push('time_mode');
+  else if (t.timeMode !== undefined && t.overtimeMinutes?.day !== undefined) out.push('overtime_minutes.day');
   return out;
 }
 
@@ -176,6 +208,29 @@ function strict(e: FixtureEntry): FixtureEntry {
 
 type Routes = Record<string, Answer | Answer[] | ((body: unknown) => Answer)>;
 
+const BANK_ID = '00000000-0000-4000-8000-00000000ba01';
+const CASH_ID = '00000000-0000-4000-8000-00000000ca01';
+
+const SOURCES: OpOutput<typeof payrollPaymentSources> = {
+  bankAccounts: [{ id: BANK_ID, label: 'Compte Principal', bankName: 'BMCE', ribLast4: '1296', isDefault: true }],
+  cashRegisters: [{ id: CASH_ID, name: 'Caisse Siège' }],
+  defaultBankAccountId: BANK_ID,
+  today: '2026-11-30',
+};
+
+const PAYMENTS_EMPTY: OpOutput<typeof payrollRunPaymentsList> = {
+  runId: RUN,
+  number: 'PAIE-2026-0001',
+  status: 'valide',
+  totals: {
+    wages: { dueCentimes: 608_430, paidCentimes: 0, remainingCentimes: 608_430 },
+    cnss: { dueCentimes: 95_450, paidCentimes: 0, remainingCentimes: 95_450 },
+    ir: { dueCentimes: 12_000, paidCentimes: 0, remainingCentimes: 12_000 },
+    cimr: { dueCentimes: 0, paidCentimes: 0, remainingCentimes: 0 },
+  },
+  payments: [],
+};
+
 function renderAt(path: string, o: { permissions?: string[]; first?: FixtureEntry[]; get?: (id: string) => Run; routes?: Routes } = {}) {
   const get = o.get ?? ((id: string) => (id === PREV ? prevRun() : run()));
   const transport = fixtureTransport([
@@ -189,7 +244,15 @@ function renderAt(path: string, o: { permissions?: string[]; first?: FixtureEntr
     strict(fixture(payrollRunFill, { id: '00000000-0000-4000-8000-00000000c009' })),
     strict(fixture(payrollRunCompute, { included: 2, excluded: 1, blocking: 1 })),
     strict(fixture(payrollRunCheck, { id: RUN })),
-    ...[fixture(payrollRunCancel, { id: RUN })].map(strict),
+    strict(fixture(payrollRunCancel, { id: RUN })),
+    strict(fixture(payrollSettingsList, SETTINGS)),
+    strict(fixture(payrollSettingsSet, { id: '00000000-0000-4000-8000-00000000e502' })),
+    strict(fixture(payrollPaymentSources, SOURCES)),
+    strict(fixture(payrollAdvancesList, [])),
+    strict(fixture(payrollAdvanceGive, { id: '00000000-0000-4000-8000-00000000ad01' })),
+    strict(fixture(payrollRunPaymentsList, PAYMENTS_EMPTY)),
+    strict(fixture(payrollRunPay, { id: '00000000-0000-4000-8000-00000000fa01' })),
+    strict(fixture(payrollTransferBatchesList, [])),
     ...companyServer({ isOwner: true }),
   ], { 'GET /v1/web/session': { status: 200, body: { state: 'signed_in', displayName: 'Samir Démo' } }, ...o.routes });
   const router = createMemoryRouter(appRoutes(), { initialEntries: [path] });
@@ -263,7 +326,8 @@ describe('Paie screens', { timeout: 60_000 }, () => {
   it('opens the month after the latest run, then shows it; a month that exists is said in words', async () => {
     const { user, calls } = renderAt(LIST, { get: (id) => (id === NEW_RUN ? run({ id: NEW_RUN, month: 12, computedAt: null, warnings: [{ code: 'not_computed', blocking: true }], people: [brahim(false)] }) : run()) });
     await user.click(await screen.findByRole('button', { name: 'Ouvrir un mois' }, T));
-    expect(screen.getByLabelText('Mois')).toHaveValue('2026-12');
+    expect(screen.getByLabelText('Mois')).toHaveValue('12');
+    expect(screen.getByLabelText('Année')).toHaveValue('2026');
     await user.click(screen.getByRole('button', { name: 'Ouvrir' }));
     await waitFor(() => expect(calls('payroll.run_open')).toHaveLength(1));
     expect(calls('payroll.run_open')[0]!.input).toMatchObject({ year: 2026, month: 12 });
@@ -275,7 +339,7 @@ describe('Paie screens', { timeout: 60_000 }, () => {
   it('run_exists in plain words, with a way to the existing run', async () => {
     const { user } = renderAt(LIST, { first: [failure(payrollRunOpen, 409, 'run_exists')] });
     await user.click(await screen.findByRole('button', { name: 'Ouvrir un mois' }, T));
-    fireEvent.change(screen.getByLabelText('Mois'), { target: { value: '2026-11' } });
+    await user.selectOptions(screen.getByLabelText('Mois'), '11');
     expect(screen.getByRole('button', { name: 'Voir la paie de ce mois' })).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Ouvrir' }));
     expect(await screen.findByText('Une paie existe déjà pour ce mois. Ouvrez-la depuis la liste.')).toBeInTheDocument();
@@ -414,6 +478,287 @@ describe('Paie screens', { timeout: 60_000 }, () => {
     expect(screen.getAllByText('الصافي الواجب أداؤه').length).toBeGreaterThan(0);
     expect(document.body.textContent).not.toMatch(/\b(warn|errors|fill|totals|person|changes)\.[a-z]/);
   });
+
+  it('posted run (C8): shows Fichier de virement (SIMT / CSV) and Enregistrer le paiement and records a payment', async () => {
+    const postedRun = () => run({ status: 'valide', checkedAt: '2026-11-29T10:00:00.000Z', warnings: [], people: [amina()] });
+    const { user, calls } = renderAt(at('controle'), { get: (id) => (id === PREV ? prevRun() : postedRun()) });
+    const transferBtn = await screen.findByRole('button', { name: 'Fichier de virement' }, T);
+    const payBtn = screen.getByRole('button', { name: 'Enregistrer le paiement' });
+    expect(transferBtn).toBeEnabled();
+    expect(payBtn).toBeEnabled();
+
+    await user.click(transferBtn);
+    const tDialog = await screen.findByRole('dialog', { name: 'Fichier de virement des salaires' });
+    // CSV is the default format.
+    expect(within(tDialog).getByLabelText('Format du fichier')).toHaveValue('csv');
+    expect(within(tDialog).getByLabelText('Séparateur')).toBeInTheDocument();
+    await user.selectOptions(within(tDialog).getByLabelText('Format du fichier'), 'simt34');
+    expect(within(tDialog).getByRole('status')).toHaveTextContent('à vérifier avec votre banque avant le premier envoi');
+    await user.click(within(tDialog).getAllByRole('button', { name: 'Fermer' })[1]!);
+
+    await user.click(payBtn);
+    const pDialog = await screen.findByRole('dialog', { name: 'Enregistrer un paiement' });
+    await user.click(within(pDialog).getByRole('button', { name: 'Enregistrer' }));
+    await waitFor(() => expect(calls('payroll.run_pay')).toHaveLength(1));
+    expect(calls('payroll.run_pay')[0]!.input).toMatchObject({
+      runId: RUN, kind: 'wages', method: 'virement', amountCentimes: 608_430, bankAccountId: BANK_ID,
+    });
+  });
+
+  it('person card (C8): gives a mid-month advance on 3431 and displays open advances with Reçu PDF', async () => {
+    const advances: OpOutput<typeof payrollAdvancesList> = [{
+      id: '00000000-0000-4000-8000-00000000ad10',
+      employeeId: E(1),
+      employeeName: 'Amina Démo',
+      displayNumber: 'AV-2026-0001',
+      givenOn: '2026-11-15',
+      amountCentimes: 50_000,
+      recoveredCentimes: 0,
+      remainingCentimes: 50_000,
+      method: 'especes',
+      bankAccountId: null,
+      bankAccountLabel: null,
+      cashRegisterId: CASH_ID,
+      cashRegisterName: 'Caisse Siège',
+      recoverMode: 'next',
+      recoverCentimes: null,
+      status: 'active',
+      note: null,
+      ledgerEntryId: null,
+      createdAt: '2026-11-15T10:00:00.000Z',
+    }];
+    const { user, calls } = renderAt(at('calcul', `&p=${E(1)}`), { first: [fixture(payrollAdvancesList, advances)] });
+    const sec = await screen.findByRole('region', { name: 'Avances sur salaire' }, T);
+    expect(await within(sec).findByText('AV-2026-0001', {}, T)).toBeInTheDocument();
+    expect(within(sec).getByRole('button', { name: 'Reçu PDF' })).toBeInTheDocument();
+
+    await user.click(within(sec).getByRole('button', { name: 'Donner une avance' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Avance sur salaire — Amina Démo' });
+    await user.type(within(dialog).getByLabelText('Montant (DH)'), '400');
+    await user.click(within(dialog).getByRole('button', { name: "Enregistrer l'avance" }));
+    await waitFor(() => expect(calls('payroll.advance_give')).toHaveLength(1));
+    expect(calls('payroll.advance_give')[0]!.input).toMatchObject({
+      employeeId: E(1), amountCentimes: 40_000, method: 'especes', cashRegisterId: CASH_ID, recoverMode: 'next',
+    });
+  });
+
+  it('transfer reissue (C8): 409 transfer_exists prompts with last batch date and resends with confirmReissue: true', async () => {
+    const postedRun = () => run({ status: 'valide', checkedAt: '2026-11-29T10:00:00.000Z', warnings: [], people: [amina()] });
+    const bodies: unknown[] = [];
+    const saved: string[] = [];
+    const origCreateObjectURL = URL.createObjectURL;
+    const origRevokeObjectURL = URL.revokeObjectURL;
+    URL.createObjectURL = vi.fn(() => 'blob:transfer');
+    URL.revokeObjectURL = vi.fn();
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) {
+      saved.push(this.download);
+    });
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async (_url, init) => {
+      const body = JSON.parse(String(init?.body ?? '{}')) as { confirmReissue?: boolean };
+      bodies.push(body);
+      if (!body.confirmReissue) {
+        return new Response(
+          JSON.stringify({ code: 'transfer_exists', detail: '2026-12-01|608430', lastBatchDate: '2026-12-01', lastBatchTotalCentimes: 608430 }),
+          { status: 409, headers: { 'Content-Type': 'application/json' } },
+        );
+      }
+      return new Response('ok', {
+        status: 200,
+        headers: { 'Content-Disposition': 'attachment; filename="virement-paie-2026-0001.csv"' },
+      });
+    });
+    try {
+      const { user } = renderAt(at('controle'), { get: (id) => (id === PREV ? prevRun() : postedRun()) });
+      await user.click(await screen.findByRole('button', { name: 'Fichier de virement' }, T));
+      const tDialog = await screen.findByRole('dialog', { name: 'Fichier de virement des salaires' });
+      await user.click(within(tDialog).getByRole('button', { name: 'Télécharger le fichier' }));
+
+      const alert = await within(tDialog).findByRole('alert', {}, T);
+      expect(within(alert).getByText("Un fichier a déjà été généré le 01/12/2026 ; n'envoyez pas les deux.")).toBeInTheDocument();
+      expect(within(alert).getByText(/6\s?084,30/)).toBeInTheDocument();
+
+      await user.click(within(alert).getByRole('button', { name: 'Régénérer quand même' }));
+      await waitFor(() => expect(saved).toEqual(['virement-paie-2026-0001.csv']));
+      expect(bodies).toHaveLength(2);
+      expect((bodies[0] as { confirmReissue?: boolean }).confirmReissue).toBeUndefined();
+      expect((bodies[1] as { confirmReissue?: boolean }).confirmReissue).toBe(true);
+    } finally {
+      fetchSpy.mockRestore();
+      URL.createObjectURL = origCreateObjectURL;
+      URL.revokeObjectURL = origRevokeObjectURL;
+      vi.restoreAllMocks();
+    }
+  });
+
+  it('Arabic C8: posted run and advances render RTL with zero raw keys', async () => {
+    await setLanguage('ar');
+    const postedRun = () => run({ status: 'valide', checkedAt: '2026-11-29T10:00:00.000Z', warnings: [], people: [amina()] });
+    renderAt(at('controle'), { get: (id) => (id === PREV ? prevRun() : postedRun()) });
+    expect(await screen.findByRole('button', { name: 'ملف التحويل البنكي' }, T)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'تسجيل الأداء' })).toBeInTheDocument();
+    expect(document.documentElement.dir).toBe('rtl');
+    expect(document.body.textContent).not.toMatch(/\b(warn|errors|fill|totals|person|changes|payments|transfer|advances)\.[a-z]/);
+  });
+
+  it('OpenMonthDialog uses the app month picker (FR + AR), never the browser <input type="month">', async () => {
+    const { user } = renderAt(LIST);
+    await user.click(await screen.findByRole('button', { name: 'Ouvrir un mois' }, T));
+    const dialog = await screen.findByRole('dialog', { name: 'Ouvrir la paie d\'un mois' });
+    expect(dialog.querySelector('input[type="month"]')).toBeNull();
+    expect(within(dialog).getByLabelText('Mois')).toHaveValue('12');
+    expect(within(dialog).getByLabelText('Année')).toHaveValue('2026');
+  });
+});
+
+// Lead MUST-FIX on #236 and decisions D2 / D3 / D4 (0974) on the screens.
+describe('Paie 0974: no typed field lost, the insurance share, the CIMR contract', { timeout: 60_000 }, () => {
+  it('re-saving a person keeps the insurance share and the fields the dialog does not show', async () => {
+    const typed = { deductions: [{ rubric: 'assurance_sante', amountCentimes: 20_000 }], workedHolidayDays: 1,
+      refunds: [{ rubric: 'remboursement_frais', amountCentimes: 35_000 }] };
+    const { user, calls } = renderAt(at('saisie'), { get: () => run({ people: [{ ...amina(), typed }, brahim(), chaimae()] }) });
+    const people = await screen.findByRole('list', { name: 'Personnes payées ce mois' }, T);
+    await user.click(within(people).getByRole('button', { name: 'Saisir le mois de Amina Démo' }));
+    const dialog = await screen.findByRole('dialog', {}, T);
+    const insurance = await within(dialog).findByRole('group', { name: 'Assurance maladie (part salariale)' }, T);
+    expect(within(insurance).getByText('Retenue sur le net et déduite du revenu imposable.')).toBeInTheDocument();
+    expect(within(dialog).getByText('Frais remboursés sur justificatifs : versés avec la paie, hors IR et CNSS.')).toBeInTheDocument();
+    await user.click(within(dialog).getByRole('button', { name: 'Enregistrer' }));
+    await waitFor(() => expect(calls('payroll.run_fill')).toHaveLength(1));
+    expect(calls('payroll.run_fill')[0]!.input).toMatchObject({ employeeId: E(1), typed });
+  });
+
+  it('types an insurance share for a person: sent as deductions', async () => {
+    const { user, calls } = renderAt(at('saisie'));
+    const people = await screen.findByRole('list', { name: 'Personnes payées ce mois' }, T);
+    await user.click(within(people).getByRole('button', { name: 'Saisir le mois de Amina Démo' }));
+    const dialog = await screen.findByRole('dialog', {}, T);
+    const insurance = await within(dialog).findByRole('group', { name: 'Assurance maladie (part salariale)' }, T);
+    await user.click(within(insurance).getByRole('button', { name: "Ajouter une part d'assurance" }));
+    await user.selectOptions(within(insurance).getByLabelText('Rubrique'), 'assurance_sante');
+    await user.type(within(insurance).getByLabelText('Montant en DH'), '200');
+    await user.click(within(dialog).getByRole('button', { name: 'Enregistrer' }));
+    await waitFor(() => expect(calls('payroll.run_fill')).toHaveLength(1));
+    expect(calls('payroll.run_fill')[0]!.input).toMatchObject({ typed: { deductions: [{ rubric: 'assurance_sante', amountCentimes: 20_000 }] } });
+  });
+
+  it('Paramètres paie: the contract in force, Al Mounassib from a month on, the rubrics read-only', async () => {
+    const { user, calls } = renderAt('/a/paie/reglages');
+    expect(await screen.findByText(/Al Kamil, part salariale 6 %, part patronale 7,8 %/, {}, T)).toBeInTheDocument();
+    const rubrics = screen.getByRole('list', { name: 'Rubriques de paie' });
+    expect(within(rubrics).getByText(/Indemnité exonérée jusqu'au plafond légal \(transport\)/)).toBeInTheDocument();
+    expect(within(rubrics).getByText(/Assurance maladie, déduite du revenu imposable/)).toBeInTheDocument();
+    expect(within(rubrics).getAllByText(/Inactive/)).toHaveLength(1);
+    expect(screen.getByText("Un changement à partir d'un mois ne modifie pas les paramètres déjà enregistrés pour des mois plus tard.")).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText('À partir du mois'), { target: { value: '2026-09' } });
+    await user.clear(screen.getByLabelText('Part patronale (%)'));
+    await user.click(screen.getByRole('button', { name: 'Enregistrer le contrat' }));
+    expect(screen.getByRole('alert')).toHaveTextContent('Indiquez les deux taux, ou aucun.');
+    await user.type(screen.getByLabelText('Part patronale (%)'), '7,8');
+    await user.click(screen.getByRole('radio', { name: /Al Mounassib/ }));
+    await user.click(screen.getByRole('button', { name: 'Enregistrer le contrat' }));
+    await waitFor(() => expect(calls('payroll.settings_set')).toHaveLength(1));
+    expect(calls('payroll.settings_set')[0]!.input).toMatchObject({ validFrom: '2026-09-01', cimrEmployeeBp: 600, cimrEmployerBp: 780,
+      cimrProduct: 'al_mounassib', monthlyHours: '191.00', absenceDivisorDays: 26, irRounding: 'centime', amoSolidarityOnly: false });
+
+    const simtRegion = screen.getByRole('region', { name: 'Virements SIMT' });
+    await user.type(within(simtRegion).getByLabelText('Code émetteur SIMT (6 caractères)'), 'BAD');
+    await user.click(within(simtRegion).getByRole('button', { name: 'Enregistrer le code' }));
+    expect(within(simtRegion).getByRole('alert')).toHaveTextContent('Le code émetteur SIMT doit contenir exactement 6 chiffres ou lettres.');
+    await user.clear(within(simtRegion).getByLabelText('Code émetteur SIMT (6 caractères)'));
+    await user.type(within(simtRegion).getByLabelText('Code émetteur SIMT (6 caractères)'), 'ab1234');
+    await user.click(within(simtRegion).getByRole('button', { name: 'Enregistrer le code' }));
+    await waitFor(() => expect(calls('payroll.settings_set')).toHaveLength(2));
+    expect(calls('payroll.settings_set')[1]!.input).toMatchObject({ simtEmitterCode: 'AB1234' });
+  });
+
+  // Fable review of #236: the IR paid back is named, and a run under a later regularisation says what to do.
+  it('a negative IR line reads "Régularisation IR"; a later December run blocks, said in words', async () => {
+    const back = amina({ warnings: [{ code: 'ytd_later_month_posted', blocking: true, detail: 12 }] });
+    back.lines = back.lines.map((l) => (l.rubric === 'ir' ? { ...l, deductionCentimes: -18_907 } : l));
+    renderAt(at('calcul', `&p=${E(1)}`), { get: () => run({ people: [back, brahim(), chaimae()] }) });
+    expect(await screen.findByText('Régularisation IR', {}, T)).toBeInTheDocument();
+    expect(screen.getByText(/La paie de décembre \(décembre ou mois de départ\) a déjà régularisé l'IR de l'année : annulez d'abord cette paie/))
+      .toBeInTheDocument();
+  });
+
+  it('Paramètres paie read-only without payroll.prepare; in Arabic, right to left', async () => {
+    await setLanguage('ar');
+    const { calls } = renderAt('/a/paie/reglages', { permissions: VIEW });
+    expect(await screen.findByRole('heading', { name: 'عقد الصندوق المهني المغربي للتقاعد' }, T)).toBeInTheDocument();
+    expect(document.documentElement.dir).toBe('rtl');
+    expect(screen.getByText(/الكامل/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'حفظ العقد' })).toBeNull();
+    expect(screen.getByText(/تعويض معفى إلى غاية السقف القانوني \(transport\)/)).toBeInTheDocument();
+    expect(document.body.textContent).not.toMatch(/\breglages\.[a-z]/);
+    expect(calls('payroll.settings_set')).toHaveLength(0);
+  });
+});
+
+// W4-2 (E5 / C9): the worked public holiday is a field of the month fill; the art. 219 hint is a warning, never a block.
+describe('Paie W4-2: worked public holidays and the art. 219 hint', { timeout: 60_000 }, () => {
+  async function openFill(user: ReturnType<typeof userEvent.setup>, name: string) {
+    const people = await screen.findByRole('list', { name: 'Personnes payées ce mois' }, T);
+    await user.click(within(people).getByRole('button', { name: `Saisir le mois de ${name}` }));
+    return screen.findByRole('dialog', {}, T);
+  }
+
+  it('the worked holiday is shown with what it does, starts from what was typed and is sent from the field', async () => {
+    const { user, calls } = renderAt(at('saisie'), { get: () => run({ people: [{ ...amina(), typed: { workedHolidayDays: 1.5 } }, brahim(), chaimae()] }) });
+    const dialog = await openFill(user, 'Amina Démo');
+    const field = within(dialog).getByLabelText('Jour férié travaillé');
+    expect(field).toHaveValue('1,5');
+    expect(within(dialog).getByText(/n'ajoute aucun jour déclaré à la CNSS/)).toBeInTheDocument();
+    await user.clear(field);
+    await user.type(field, '2');
+    await user.click(within(dialog).getByRole('button', { name: 'Enregistrer' }));
+    await waitFor(() => expect(calls('payroll.run_fill')).toHaveLength(1));
+    expect(calls('payroll.run_fill')[0]!.input).toMatchObject({ employeeId: E(1), typed: { workedHolidayDays: 2 } });
+  });
+
+  it('a quarter day is refused on the phone, the field marked', async () => {
+    const { user, calls } = renderAt(at('saisie'));
+    const dialog = await openFill(user, 'Amina Démo');
+    await user.type(within(dialog).getByLabelText('Jour férié travaillé'), '1,25');
+    await user.click(within(dialog).getByRole('button', { name: 'Enregistrer' }));
+    expect(await within(dialog).findByText('Jour férié travaillé : en jours, par demi-journée (ex. 1).')).toBeInTheDocument();
+    expect(within(dialog).getByLabelText('Jour férié travaillé')).toHaveAttribute('aria-invalid', 'true');
+    expect(calls('payroll.run_fill')).toHaveLength(0);
+  });
+
+  it('a day worker with a paid holiday gets the art. 219 hint and can still save; monthly staff never see it', async () => {
+    const hint = /Jour férié non travaillé \(art\. 219\) : un journalier ou un horaire y a droit s'il a travaillé la veille, ou le nombre minimum de jours fixé par la loi/;
+    const { user, calls } = renderAt(at('saisie'));
+    let dialog = await openFill(user, 'Brahim Démo');
+    expect(within(dialog).queryByText(hint)).toBeNull();
+    await user.type(within(dialog).getByLabelText('Jour férié payé'), '1');
+    expect(within(dialog).getByText(hint)).toBeInTheDocument();
+    await user.click(within(dialog).getByRole('button', { name: 'Enregistrer' }));
+    await waitFor(() => expect(calls('payroll.run_fill')).toHaveLength(1));
+    expect(calls('payroll.run_fill')[0]!.input).toMatchObject({ employeeId: E(2), typed: { paidHolidayDays: 1 } });
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    dialog = await openFill(user, 'Amina Démo');
+    await user.type(within(dialog).getByLabelText('Jour férié payé'), '1');
+    expect(within(dialog).queryByText(hint)).toBeNull();
+  });
+
+  it("the server's hint (holiday_pay_eligibility) is said with the days and the minimum, as a notice", async () => {
+    const p = { ...brahim(), warnings: [{ code: 'holiday_pay_eligibility', blocking: false, detail: { previous_month_days: 9.5, minimum_days: 13 } }] };
+    renderAt(at('calcul', `&p=${E(2)}`), { get: () => run({ people: [amina(), p, chaimae()] }) });
+    const text = await screen.findByText(/Jour férié payé : 9,5 jours travaillés le mois précédent \(minimum 13\)/, {}, T);
+    expect(text.closest('li')).not.toHaveAttribute('data-blocking');
+  });
+
+  it('in Arabic: the worked holiday field and the hint, never a raw key', async () => {
+    await setLanguage('ar');
+    const { user } = renderAt(at('saisie'));
+    const people = await screen.findByRole('list', { name: 'الأشخاص المؤدى لهم هذا الشهر' }, T);
+    await user.click(within(people).getByRole('button', { name: 'إدخال شهر Brahim Démo' }));
+    const dialog = await screen.findByRole('dialog', {}, T);
+    expect(within(dialog).getByLabelText('يوم عطلة رسمية معمول فيه')).toBeInTheDocument();
+    await user.type(within(dialog).getByLabelText('يوم عطلة رسمية مؤدى عنه'), '1');
+    expect(within(dialog).getByText(/المادة 219/)).toBeInTheDocument();
+    expect(document.body.textContent).not.toMatch(/\bfill\.[a-z]/);
+  });
 });
 
 // ---- C7: the payslip PDF on a posted run and on a person's card -------------------------------------------------
@@ -525,5 +870,129 @@ describe('Paie C7: Bulletin de paie (PDF)', { timeout: 60_000 }, () => {
     renderAt(at('controle'), { get: () => posted(), first: [fixture(payrollPayslipsList, SLIPS)] });
     expect(await screen.findByRole('list', { name: 'أوراق الأداء' }, T)).toBeInTheDocument();
     expect(screen.getAllByRole('button', { name: 'ورقة الأداء (PDF)' })).toHaveLength(2);
+  });
+});
+
+// W4-3 (1020): the daily presence switch of a day worker on timesheets, the proration of a partial month, both said in
+// the month fill. Fails on main: no switch, no presence / partial month text, timeMode is not in the contract.
+describe('Paie W4-3: daily presence and partial months', { timeout: 60_000 }, () => {
+  const presence = { kind: 'timesheets', mode: 'daily_presence', rows: 22, hash: 'h', minutes: 10_440, days: 22, full_days: 21, half_days: 1, overtime_minutes: 120 };
+  function djamal(typed: Person['typed'] = { timeMode: 'daily_presence' }, time: Record<string, unknown> = presence): Person {
+    return {
+      id: '00000000-0000-4000-8000-00000000c004', employeeId: E(4), displayName: 'Djamal Démo', excludedReason: null, typed,
+      inputs: { pay_basis: 'jour', full_days: 21, half_days: 1 },
+      source: { profile: { terms: { pay_basis: 'jour', amount_centimes: 15_000, time_source: 'timesheets' }, facts: null }, time },
+      warnings: [], lines: [line('days', 'gain', 1, { quantity: 21.5, unit: 'day', baseCentimes: 15_000, gainCentimes: 322_500 })],
+      totals: { gross_centimes: 327_188, net_to_pay_centimes: 305_136, employer_total_centimes: 69_003, days_declared: 22 },
+      choices: null, computedAt: '2026-11-28T09:00:00.000Z', filledAt: null,
+    };
+  }
+  function fatima(typed: Person['typed'] = {}): Person {
+    return {
+      id: '00000000-0000-4000-8000-00000000c005', employeeId: E(5), displayName: 'Fatima Démo', excludedReason: null, typed,
+      inputs: { pay_basis: 'mois', absence_days: 8 },
+      source: { profile: { terms: { pay_basis: 'mois', amount_centimes: 1_300_000, time_source: 'manual' }, facts: null }, time: { kind: 'manual' },
+        partial_month: { from: '2026-11-10', to: '2026-11-30', working_days: 18, paid_days: 18, month_days: 26, absence_days: 8 } },
+      warnings: [{ code: 'entered_in_month', blocking: false }],
+      lines: [line('base', 'gain', 1, { gainCentimes: 1_300_000 }), line('absence', 'gain', 2, { quantity: 8, unit: 'day', gainCentimes: -400_000 })],
+      totals: { gross_centimes: 900_000, net_to_pay_centimes: 810_557, employer_total_centimes: 162_870, days_declared: 18 },
+      choices: null, computedAt: '2026-11-28T09:00:00.000Z', filledAt: null,
+    };
+  }
+  const openFill = async (user: ReturnType<typeof userEvent.setup>, name: string) => {
+    const people = await screen.findByRole('list', { name: 'Personnes payées ce mois' }, T);
+    await user.click(within(people).getByRole('button', { name: `Saisir le mois de ${name}` }));
+    return screen.findByRole('dialog', {}, T);
+  };
+
+  it('the month fill says what daily presence counted and the proration of a partial month', async () => {
+    renderAt(at('saisie'), { get: () => run({ people: [djamal(), fatima(), amina()] }) });
+    const people = await screen.findByRole('list', { name: 'Personnes payées ce mois' }, T);
+    const dj = within(people).getByText('Djamal Démo').closest('li') as HTMLElement;
+    expect(within(dj).getByText("Présence journalière (feuilles de temps validées) : 21 jours et 1 demi-journées. Au-delà d'une journée : 2 h en heures sup."))
+      .toBeInTheDocument();
+    expect(within(dj).getByText('Présence journalière')).toBeInTheDocument();
+    const fa = within(people).getByText('Fatima Démo').closest('li') as HTMLElement;
+    expect(within(fa).getByText('Mois partiel, du 10 novembre au 30 novembre : 18 jours ouvrables, payé 18/26 du mois (8 jours retirés).')).toBeInTheDocument();
+  });
+
+  it('the switch: a day worker on timesheets is counted in days; the day bucket is then the remainder, never typed', async () => {
+    const { user, calls } = renderAt(at('saisie'), { get: () => run({ people: [djamal({}, { kind: 'timesheets', rows: 1, hash: 'h', minutes: 480, days: 1 }), amina()] }) });
+    const dialog = await openFill(user, 'Djamal Démo');
+    const sw = await within(dialog).findByLabelText('Présence journalière : compter les feuilles de temps en jours', {}, T);
+    expect(sw).not.toBeChecked();
+    expect(within(dialog).getByLabelText('Jour (+25 %)')).toBeInTheDocument();
+    await user.click(sw);
+    expect(within(dialog).getByText(/Une date validée = 1 jour/)).toBeInTheDocument();
+    expect(within(dialog).queryByLabelText('Jour (+25 %)')).toBeNull();
+    await user.type(within(dialog).getByLabelText('Nuit (+50 %)'), '1');
+    await user.click(within(dialog).getByRole('button', { name: 'Enregistrer' }));
+    await waitFor(() => expect(calls('payroll.run_fill')).toHaveLength(1));
+    expect(calls('payroll.run_fill')[0]!.input).toMatchObject({ employeeId: E(4), typed: { timeMode: 'daily_presence', overtimeMinutes: { night: 60 } } });
+  });
+
+  it('re-saving keeps the switch and the fields the dialog does not show; typed time drops the switch, never the rest', async () => {
+    const typed = { timeMode: 'daily_presence' as const, workedHolidayDays: 1 };
+    const { user, calls } = renderAt(at('saisie'), { get: () => run({ people: [djamal(typed), amina()] }) });
+    let dialog = await openFill(user, 'Djamal Démo');
+    expect(await within(dialog).findByLabelText('Présence journalière : compter les feuilles de temps en jours', {}, T)).toBeChecked();
+    await user.click(within(dialog).getByRole('button', { name: 'Enregistrer' }));
+    await waitFor(() => expect(calls('payroll.run_fill')).toHaveLength(1));
+    expect((calls('payroll.run_fill')[0]!.input as { typed: unknown }).typed).toEqual(typed);
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    dialog = await openFill(user, 'Djamal Démo');
+    await user.click(await within(dialog).findByLabelText('Saisir le temps à la main pour ce mois', {}, T));
+    expect(within(dialog).queryByLabelText('Présence journalière : compter les feuilles de temps en jours')).toBeNull();
+    await user.type(within(dialog).getByLabelText('Pourquoi ?'), 'Feuilles perdues');
+    await user.type(within(dialog).getByLabelText('Jours complets'), '20');
+    await user.click(within(dialog).getByRole('button', { name: 'Enregistrer' }));
+    await waitFor(() => expect(calls('payroll.run_fill')).toHaveLength(2));
+    expect((calls('payroll.run_fill')[1]!.input as { typed: unknown }).typed).toEqual({ workedHolidayDays: 1, timeSourceOverride: 'manual', overrideReason: 'Feuilles perdues', fullDays: 20 });
+  });
+
+  it('a partial month: the dialog shows the proration; counting by hand is the confirmation, then the note goes', async () => {
+    const { user, calls } = renderAt(at('saisie'), { get: () => run({ people: [fatima(), amina()] }) });
+    const dialog = await openFill(user, 'Fatima Démo');
+    expect(await within(dialog).findByText(/18 jours ouvrables, payé 18\/26 du mois/, {}, T)).toBeInTheDocument();
+    await user.click(within(dialog).getByLabelText(/je compte ce mois à la main/));
+    expect(within(dialog).queryByText(/18 jours ouvrables, payé 18\/26 du mois/)).toBeNull();
+    await user.type(within(dialog).getByLabelText("Jours d'absence non payée"), '8');
+    await user.click(within(dialog).getByRole('button', { name: 'Enregistrer' }));
+    await waitFor(() => expect(calls('payroll.run_fill')).toHaveLength(1));
+    expect(calls('payroll.run_fill')[0]!.input).toMatchObject({ employeeId: E(5), typed: { absenceDays: 8, partialMonthAck: true } });
+  });
+
+  it('the new warnings in words: declared days capped, a divisor the proration cannot use', async () => {
+    const capped: Person = { ...djamal(), warnings: [{ code: 'declared_days_capped', blocking: false, detail: 27 }] };
+    const base = fatima();
+    const divisor: Person = { ...base, source: { profile: base.source!.profile, time: base.source!.time },
+      warnings: [{ code: 'partial_month_divisor', blocking: true, detail: { absence_divisor_days: 30, month_days: 26 } }] };
+    renderAt(at('calcul', `&p=${E(4)}`), { get: () => run({ people: [capped, divisor, amina()] }) });
+    expect(await screen.findByText('27 jours comptés : la CNSS en reçoit 26 au plus ce mois.', {}, T)).toBeInTheDocument();
+    cleanup();
+    renderAt(at('calcul', `&p=${E(5)}`), { get: () => run({ people: [capped, divisor, amina()] }) });
+    expect(await screen.findByText(/le diviseur d'absence de la société est de 30 jours : le prorata sur 26 jours ne s'applique pas/, {}, T)).toBeInTheDocument();
+  });
+
+  it('Fable review: typed absence on top of a proration (blocking) and typed declared days, said with their figures', async () => {
+    const both: Person = { ...fatima({ absenceDays: 2 }), warnings: [
+      { code: 'partial_month_and_absence', blocking: true, detail: { prorated: 7, typed: 2, total: 9 } },
+      { code: 'declared_days_override', blocking: false, detail: { typed: 15, computed: 19 } }] };
+    renderAt(at('calcul', `&p=${E(5)}`), { get: () => run({ people: [both, amina()] }) });
+    expect(await screen.findByText(/des jours non payés sont déjà saisis \(2\) ; la proration ajouterait 7 jours, soit 9 retirés/, {}, T)).toBeInTheDocument();
+    expect(screen.getByText('Jours déclarés à la CNSS saisis (15) au lieu des 19 du prorata.')).toBeInTheDocument();
+  });
+
+  it('Arabic: what daily presence counted, the proration and the switch, right to left', async () => {
+    await setLanguage('ar');
+    const { user } = renderAt(at('saisie'), { get: () => run({ people: [djamal(), fatima(), amina()] }) });
+    expect(await screen.findByText(/^الحضور اليومي \(أوراق وقت مصادق عليها\): 21 يوم و1 نصف يوم\./, {}, T)).toBeInTheDocument();
+    expect(document.documentElement.dir).toBe('rtl');
+    expect(screen.getByText(/^شهر غير كامل، من .+: 18 يوم عمل، يؤدى 18\/26 من الشهر \(8 يوم مخصومة\)\.$/)).toBeInTheDocument();
+    const fillDjamal = screen.getAllByRole('button').find((b) => b.getAttribute('aria-label')?.includes('Djamal Démo'))!;
+    await user.click(fillDjamal);
+    const dialog = await screen.findByRole('dialog', {}, T);
+    expect(await within(dialog).findByLabelText('الحضور اليومي: احتساب أوراق الوقت بالأيام', {}, T)).toBeChecked();
+    expect(document.body.textContent).not.toMatch(/\b(warn|errors|fill|read|source)\.[a-zA-Z]/);
   });
 });

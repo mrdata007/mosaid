@@ -35,7 +35,7 @@
   "tile": {
     "owed": "On vous doit",
     "owe": "Vous devez",
-    "cash": "Solde des caisses",
+    "cash": "Trésorerie",
     "check": "À vérifier",
     "activities": "Mes activités",
     "attendance": "Pointage à valider",
@@ -57,7 +57,8 @@
     "late_one": "{{count}} en retard",
     "late_other": "{{count}} en retard",
     "cashRegisters": "Caisse",
-    "bank": "Banque au {{date}}",
+    "bank": "Banque",
+    "bankAsOf": "Relevé du {{date}}",
     "checks_one": "{{count}} demande",
     "checks_other": "{{count}} demandes",
     "orders_one": "commande à recevoir",

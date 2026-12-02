@@ -2,13 +2,15 @@
 // the person is paid in the run month (payroll.employee_profile: the pay terms in effect on the 1st) and where the
 // run reads the time: Pointage, the validated timesheets, or typed here. RH may switch one person to typed time
 // for this month (a reason is required and logged), split overtime by premium, type paid days, bonuses, refunds
-// and advances taken back, and acknowledge the warnings that need it. A fill replaces the whole object, so what
-// the dialog sends is everything RH means for the person. Nothing is computed here: Calculer does it.
-import { isPayrollOp, payrollEmployeeProfile, payrollRubricsList, payrollRunFill } from '@erp/contract';
+// and advances taken back, the employee share of a health insurance (0974), and acknowledge the warnings that need
+// it. A fill replaces the whole object: what the dialog sends is everything RH means for the person, plus every typed
+// field it does not show, sent back as it was (FillDraft.kept). Nothing is computed here: Calculer does it.
+import { isPayrollOp, payrollAdvancesList, payrollEmployeeProfile, payrollRubricsList, payrollRunFill } from '@erp/contract';
 import { useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { useId, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useApiClient, useOp } from '../../api/query';
+import { formatMoney } from '../../i18n/format';
 import { Dialog } from '../../views/dialog/Dialog';
 import { parseMoney } from '../../views/form/parse';
 import { ErrorState, Loading, useToast } from '../../views/states/states';
@@ -16,6 +18,7 @@ import {
   draftOf,
   fillShape,
   OVERTIME_BUCKETS,
+  partialMonth,
   refusalOf,
   RELOAD_AFTER,
   timeRead,
@@ -26,6 +29,7 @@ import {
   type PayBasis,
   type Person,
   type RefusalCode,
+  type Rubric,
   type Run,
   type TimeSource,
   type Typed,
@@ -157,15 +161,32 @@ export function useTimeReadText() {
       const base = t('read.attendance', { days: formatQty(r.fullDays), half: formatQty(r.halfDays) });
       return r.overtimeMinutes > 0 ? `${base} ${t('read.overtime', { hours: hours(r.overtimeMinutes) })}` : base;
     }
+    if (r.kind === 'presence') {
+      const base = t('read.presence', { days: formatQty(r.fullDays), half: formatQty(r.halfDays) });
+      return r.overtimeMinutes > 0 ? `${base} ${t('read.presenceOvertime', { hours: hours(r.overtimeMinutes) })}` : base;
+    }
     if (r.kind === 'timesheets') return t('read.timesheets', { hours: hours(r.minutes), days: r.days });
     if (r.kind === 'timesheets-ignored') return t('read.timesheetsIgnored');
     return t('read.manual');
   };
 }
 
+/** W4-3 (1020, C8/E3): the proration of a partial month, in words ("du 10/04 au 30/04 : 18 jours ouvrables …"). */
+export function usePartialMonthText() {
+  const { t, i18n } = useTranslation('paie');
+  const date = (iso: string) =>
+    new Intl.DateTimeFormat(i18n.language === 'ar' ? 'ar-MA' : 'fr-MA', { day: 'numeric', month: 'long', timeZone: 'UTC' }).format(new Date(`${iso}T00:00:00Z`));
+  return (p: Pick<Person, 'source'>): string | null => {
+    const m = partialMonth(p);
+    if (!m) return null;
+    return t('read.partialMonth', { from: date(m.from), to: date(m.to), working: m.workingDays, paid: formatQty(m.paidDays),
+      month: formatQty(m.monthDays), absence: formatQty(m.absenceDays) });
+  };
+}
+
 const PROBLEM_FIELD: Record<FillProblem, string> = {
   reason: 'reason', fullDays: 'fullDays', halfDays: 'halfDays', worked: 'worked', daysDeclared: 'daysDeclared', absenceDays: 'absenceDays',
-  paidLeaveDays: 'paidLeaveDays', paidHolidayDays: 'paidHolidayDays', overtime: 'overtime', lineRubric: 'lines', lineAmount: 'lines', advanceRef: 'advances',
+  paidLeaveDays: 'paidLeaveDays', paidHolidayDays: 'paidHolidayDays', workedHolidayDays: 'workedHolidayDays', overtime: 'overtime', lineRubric: 'lines', lineAmount: 'lines', advanceRef: 'advances',
 };
 
 function FillForm({ run, person, basis, termsSource, onClose }: { run: Run; person: Person; basis: PayBasis; termsSource: TimeSource; onClose: () => void }) {
@@ -175,20 +196,28 @@ function FillForm({ run, person, basis, termsSource, onClose }: { run: Run; pers
   const eventFor = useEventFor();
   const write = useWrite();
   const rubricsQ = useOp(payrollRubricsList, {});
+  const advancesQ = useOp(payrollAdvancesList, { employeeId: person.employeeId });
+  const openAdvances = (advancesQ.data ?? []).filter((a) => a.status === 'active' && a.remainingCentimes > 0);
   const readText = useTimeReadText();
+  const partialText = usePartialMonthText();
   const [d, setD] = useState<FillDraft>(() => draftOf(person.typed));
   const [problem, setProblem] = useState<FillProblem | null>(null);
   const set = (patch: Partial<FillDraft>) => (setD((x) => ({ ...x, ...patch })), setProblem(null), write.clear());
   const source = d.manual && termsSource !== 'manual' ? 'manual' : termsSource;
-  const shape = fillShape(basis, source);
+  const shape = fillShape(basis, source, d.dailyPresence);
   const label = (r: { labelFr: string; labelAr: string }) => (i18n.language === 'ar' && r.labelAr ? r.labelAr : r.labelFr);
-  const { gains, refunds } = typedRubrics(rubricsQ.data ?? []);
+  // 0974: an exempt allowance says so beside its name (read-only; its ceilings are legal parameters).
+  const gainLabel = (r: Rubric) => (r.behaviour === 'exempt_allowance' ? t('fill.exemptTag', { name: label(r) }) : label(r));
+  const { gains, refunds, deductions } = typedRubrics(rubricsQ.data ?? []);
   const codes = person.warnings.map((w) => w.code);
   const showCnssAck = codes.includes('no_cnss_number') || d.cnssMissingAck;
-  const showPartialAck = basis === 'mois' && (codes.includes('entered_in_month') || codes.includes('left_in_month') || d.partialMonthAck);
+  const showPartialAck = basis === 'mois' && (codes.includes('entered_in_month') || codes.includes('left_in_month') || codes.includes('partial_month_divisor') || d.partialMonthAck);
   const read = readText(person);
+  const partial = basis === 'mois' ? partialText(person) : null;
   const bad = (f: string) => problem !== null && PROBLEM_FIELD[problem] === f;
   const verified = run.status === 'verifie';
+  // C9 (art. 219): a day or hourly worker is paid a public holiday not worked only on a condition; said, never blocked.
+  const holidayHint = basis !== 'mois' && d.paidHolidayDays.trim() !== '' && !/^0+([.,]0*)?$/.test(d.paidHolidayDays.trim());
 
   function submit() {
     const typed = typedOf(d, basis, termsSource, parseMoney);
@@ -224,6 +253,15 @@ function FillForm({ run, person, basis, termsSource, onClose }: { run: Run; pers
                 <input type="checkbox" checked={d.manual} onChange={(e) => set({ manual: e.target.checked })} />
                 <span>{t('fill.switchManual')}</span>
               </label>
+              {shape.presenceSwitch && !d.manual && (
+                <>
+                  <label className="o-pa-check">
+                    <input type="checkbox" checked={d.dailyPresence} onChange={(e) => set({ dailyPresence: e.target.checked })} />
+                    <span>{t('fill.dailyPresence')}</span>
+                  </label>
+                  <p className="o-pa-help">{t('fill.dailyPresenceHelp')}</p>
+                </>
+              )}
               {d.manual && (
                 <Field id={`${id}-reason`} label={t('fill.reason')} help={t('fill.reasonHelp')} bad={bad('reason')}>
                   <input id={`${id}-reason`} className="o-field__input" maxLength={300} aria-invalid={bad('reason') || undefined} value={d.reason} onChange={(e) => set({ reason: e.target.value })} />
@@ -257,6 +295,7 @@ function FillForm({ run, person, basis, termsSource, onClose }: { run: Run; pers
             </Field>
           )}
           {basis === 'mois' && source === 'timesheets' && <p className="o-pa-help">{t('fill.monthlyTimesheets')}</p>}
+          {partial && !d.partialMonthAck && <p className="o-pa-note" data-tone="info">{partial}</p>}
         </Section>
 
         <Section title={t('fill.paidDays')}>
@@ -268,11 +307,19 @@ function FillForm({ run, person, basis, termsSource, onClose }: { run: Run; pers
               <NumberInput id={`${id}-ph`} value={d.paidHolidayDays} bad={bad('paidHolidayDays')} onChange={(v) => set({ paidHolidayDays: v })} />
             </Field>
           </div>
+          {holidayHint && (
+            <p className="o-pa-note" data-tone="warning" role="note">
+              {t('fill.holidayEligibility')}
+            </p>
+          )}
+          <Field id={`${id}-wh`} label={t('fill.workedHolidayDays')} help={t('fill.workedHolidayHelp')} bad={bad('workedHolidayDays')}>
+            <NumberInput id={`${id}-wh`} value={d.workedHolidayDays} bad={bad('workedHolidayDays')} onChange={(v) => set({ workedHolidayDays: v })} />
+          </Field>
           <p className="o-pa-help">{t('fill.halfHelp')}</p>
         </Section>
 
         <Section title={t('fill.overtime')}>
-          <p className="o-pa-help">{t(`fill.overtimeHelp.${source}`)}</p>
+          <p className="o-pa-help">{t(`fill.overtimeHelp.${shape.presenceSwitch && d.dailyPresence ? 'presence' : source}`)}</p>
           <div className="o-pa-pair">
             {OVERTIME_BUCKETS.filter((b) => shape.overtime.includes(b)).map((b) => (
               <Field key={b} id={`${id}-ot-${b}`} label={t(`fill.bucket.${b}`)} bad={bad('overtime')}>
@@ -284,13 +331,45 @@ function FillForm({ run, person, basis, termsSource, onClose }: { run: Run; pers
         </Section>
 
         <Section title={t('fill.bonuses')}>
-          <Lines id={`${id}-var`} label={t('fill.bonus')} rubrics={gains.map((r) => ({ code: r.code, label: label(r) }))} lines={d.variables} bad={bad('lines')} onChange={(variables) => set({ variables })} />
+          <Lines id={`${id}-var`} label={t('fill.bonus')} rubrics={gains.map((r) => ({ code: r.code, label: gainLabel(r) }))} lines={d.variables} bad={bad('lines')} onChange={(variables) => set({ variables })} />
           {refunds.length > 0 && (
             <Lines id={`${id}-ref`} label={t('fill.refund')} rubrics={refunds.map((r) => ({ code: r.code, label: label(r) }))} lines={d.refunds} bad={bad('lines')} onChange={(r) => set({ refunds: r })} />
           )}
+          {refunds.length > 0 && <p className="o-pa-help">{t('fill.refundHelp')}</p>}
         </Section>
 
+        {(deductions.length > 0 || d.deductions.length > 0) && (
+          <Section title={t('fill.insurance')}>
+            <Lines id={`${id}-ins`} label={t('fill.insuranceLine')} rubrics={deductions.map((r) => ({ code: r.code, label: label(r) }))} lines={d.deductions} bad={bad('lines')} onChange={(x) => set({ deductions: x })} />
+            <p className="o-pa-help">{t('fill.insuranceHelp')}</p>
+          </Section>
+        )}
+
         <Section title={t('fill.advances')}>
+          {openAdvances.length > 0 && (
+            <div className="o-pa-chips">
+              <span className="o-pa-help">{t('advances.pickOpen')}</span>
+              {openAdvances.map((adv) => {
+                const suggested = adv.recoverMode === 'fixed' && adv.recoverCentimes
+                  ? Math.min(adv.remainingCentimes, adv.recoverCentimes)
+                  : adv.remainingCentimes;
+                const amtStr = `${Math.floor(suggested / 100)},${String(suggested % 100).padStart(2, '0')}`;
+                const picked = d.advances.some((x) => x.ref === adv.displayNumber);
+                const btnLabel = `${adv.displayNumber} (${formatMoney(suggested)})`;
+                return (
+                  <button
+                    key={adv.id}
+                    type="button"
+                    className="o-btn o-btn--secondary"
+                    disabled={picked}
+                    onClick={() => set({ advances: [...d.advances, { ref: adv.displayNumber, amount: amtStr }] })}
+                  >
+                    {btnLabel}
+                  </button>
+                );
+              })}
+            </div>
+          )}
           <div className="o-pa-lines">
             {d.advances.map((a, i) => (
               <div key={i} className="o-pa-lines__row" role="group" aria-label={t('fill.lineN', { label: t('fill.advance'), n: i + 1 })}>

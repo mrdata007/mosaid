@@ -24,6 +24,10 @@ export const PayContractKind = z.enum(['cdi', 'cdd', 'chantier', 'autre']);
 export const PayMethod = z.enum(['virement', 'especes', 'cheque']);
 export const MaritalStatus = z.enum(['celibataire', 'marie', 'divorce', 'veuf']);
 export const PayRubricKind = z.enum(['gain', 'deduction', 'employer', 'refund', 'info']);
+export const CimrProduct = z.enum(['al_kamil', 'al_mounassib']);
+/** W4-2 (C23): the gérant is paid in the same payroll on a confidential profile (owner-only, posted to 61715). */
+export const PayProfile = z.enum(['salarie', 'gerant']);
+export const PayRubricBehaviour = z.enum(['exempt_allowance', 'health_insurance']);
 
 /** RIB marocain: 24 digits (spaces allowed when typed) whose last two are the key 97 - (first 22 × 100 mod 97). */
 export function ribDigits(text: string): string | null {
@@ -58,6 +62,11 @@ export const PayrollSettingsRow = z.strictObject({
   /** How an hourly worker's normal hours become CNSS declared days (× 26 / 191); null = the default 'nearest'. */
   cnssHoursRounding: z.enum(['nearest', 'up']).nullable(),
   updatedAt: z.string(),
+  /** The CIMR product of the adhesion contract (0974): Al Kamil on the taxable gross, Al Mounassib on the part above the
+   *  CNSS ceiling; null = Al Kamil. The API always sends it; optional only so fixtures written before it keep parsing. */
+  cimrProduct: CimrProduct.nullable().optional(),
+  /** Dedicated 6-char SIMT emitter code stored in payroll_settings (1036); optional so pre-1036 fixtures still parse. */
+  simtEmitterCode: z.string().nullable().optional(),
 });
 
 export const payrollSettingsList = defineOp({
@@ -83,6 +92,10 @@ export const payrollSettingsSet = defineOp({
     salaryBankAccountId: Id.nullable(),
     /** Absent or null = the default 'nearest'. */
     cnssHoursRounding: z.enum(['nearest', 'up']).nullable().optional(),
+    /** Absent or null = keep the product in force (a new month inherits it); none at all = Al Kamil. */
+    cimrProduct: CimrProduct.nullable().optional(),
+    /** Dedicated 6-char alphanumeric SIMT emitter code (1036); null/absent preserves previous, '' clears. */
+    simtEmitterCode: z.union([z.string().trim().regex(/^[A-Za-z0-9]{6}$/).transform((s) => s.toUpperCase()), z.literal('')]).nullable().optional(),
   }),
   output: IdAnswer,
 });
@@ -102,6 +115,11 @@ export const PayRubric = z.strictObject({
   ledgerKey: z.string().nullable(),
   system: z.boolean(),
   active: z.boolean(),
+  /** 0974: what the rubric does beyond its flags (read-only). exempt_allowance: exempt up to the legal ceilings of
+   *  its exemptCode (payroll.exempt_allowances); health_insurance: the employee share of a private health insurance,
+   *  typed in `deductions`. Optional only so fixtures written before 0974 keep parsing. */
+  behaviour: PayRubricBehaviour.nullable().optional(),
+  exemptCode: z.string().nullable().optional(),
 });
 
 export const payrollRubricsList = defineOp({
@@ -117,9 +135,13 @@ export const PayTermsRow = z.strictObject({
   /** Monthly base, day rate or hourly rate, following payBasis. */
   amountCentimes: z.number().int(),
   timeSource: PayTimeSource,
+  /** "Date de référence ancienneté" (C11 / D5): separate from the hire date; null = no seniority bonus. */
   seniorityStart: z.iso.date().nullable(),
   cimrMember: z.boolean(),
   contractKind: PayContractKind,
+  payProfile: PayProfile,
+  /** "Assujetti CNSS": always true for a salaried row; a gérant may be outside the CNSS. */
+  cnssSubject: z.boolean(),
 });
 
 export const PayFactsRow = z.strictObject({
@@ -152,6 +174,11 @@ export const payrollPayTermsSet = defineOp({
     seniorityStart: z.iso.date().nullable(),
     cimrMember: z.boolean(),
     contractKind: PayContractKind,
+    /** W4-2 (C23): absent = kept as it was (the same month, else the latest earlier month; first row 'salarie'). A
+     *  gérant's terms are written by the owner only (the server refuses forbidden_role). */
+    payProfile: PayProfile.optional(),
+    /** Absent = kept. false only with a gérant profile (invalid_input otherwise). */
+    cnssSubject: z.boolean().optional(),
   }),
   output: IdAnswer,
 });
@@ -224,16 +251,23 @@ export const PayRunTyped = z.strictObject({
   overtimeMinutes: z.strictObject({ day: Minutes.optional(), night: Minutes.optional(), restDay: Minutes.optional(), restNight: Minutes.optional() }).optional(),
   /** Taxable / exempt gains: a company rubric or a typed system rubric (prime_imposable ...), never an engine code. */
   variables: z.array(TypedLine).max(50).optional(),
-  /** Non-taxable refunds paid with the salary (a company rubric of kind refund). */
+  /** Non-taxable refunds paid with the salary (a company rubric of kind refund, e.g. remboursement_frais). */
   refunds: z.array(TypedLine).max(50).optional(),
+  /** The employee share of a private health insurance (a deduction rubric with behaviour health_insurance, e.g.
+   *  assurance_sante): withheld from the net, deductible from the taxable salary (0974). */
+  deductions: z.array(TypedLine).max(50).optional(),
   /** Advances taken back on this payslip. */
   advances: z.array(z.strictObject({ ref: z.string().trim().min(1).max(60), amountCentimes: Centimes })).max(20).optional(),
   /** RH knows the person has no CNSS number yet and pays anyway (the warning stops blocking). */
   cnssMissingAck: z.boolean().optional(),
   /** Someone left out of the run (no pay terms, inactive) worked this month and RH knows why (excluded_has_time). */
   excludedTimeAck: z.boolean().optional(),
-  /** Monthly staff joining or leaving mid-month: RH typed the unpaid days (entered_in_month / left_in_month). */
+  /** Monthly staff joining or leaving mid-month: RH counts the month by hand (typed unpaid days) instead of the
+   *  automatic proration min(26, working days) / 26 (1020). Needed when the company's absence divisor is not 26. */
   partialMonthAck: z.boolean().optional(),
+  /** Day workers on timesheets: read the validated timesheets as daily presence for this run (1020): one date = one
+   *  day, up to half a working day = a half day, the time above a working day = overtime. */
+  timeMode: z.literal('daily_presence').optional(),
 }).refine((t) => (t.timeSourceOverride === undefined) === (t.overrideReason === undefined), { message: 'override_reason' });
 
 export const PayRunWarning = z.strictObject({
@@ -517,3 +551,236 @@ export const PAYSLIP_DOCUMENT_OPS = [payrollPayslipPrint] as const;
 export const PayslipPdfParams = z.strictObject({ id: z.uuid() });
 export const PayslipPdfBody = z.strictObject({ paidOn: z.iso.date().nullable().optional() });
 export const PayslipPdfAnswer = z.strictObject({ fileName: z.string(), pdfBase64: z.string(), bytes: z.number().int() });
+
+// ---- C8 salary bank files, payments and advances (1000-1003) -------------------------------------
+
+export const PayRunPaymentKind = z.enum(['wages', 'cnss', 'ir', 'cimr']);
+export const PayAdvanceRecoverMode = z.enum(['next', 'fixed']);
+export const PayTransferCsvColumn = z.enum([
+  'employee_name', 'rib', 'amount', 'reference', 'motif', 'payslip_number', 'execution_date', 'emitter_rib',
+]);
+export const PayTransferCsvDateFormat = z.enum(['DD/MM/YYYY', 'YYYY-MM-DD', 'YYYYMMDD']);
+export const PayTransferCsvAmountFormat = z.enum(['decimal_dot', 'decimal_comma', 'centimes']);
+export const PayTransferCsvSeparator = z.enum([';', ',', '\t', '|']);
+
+export const PayTransferFileRequest = z.strictObject({
+  format: z.enum(['simt34', 'csv']),
+  bankAccountId: Id.nullable().optional(),
+  executionDate: z.iso.date().optional(),
+  confirmReissue: z.boolean().optional(),
+  csv: z.strictObject({
+    separator: PayTransferCsvSeparator.default(';'),
+    dateFormat: PayTransferCsvDateFormat.default('DD/MM/YYYY'),
+    amountFormat: PayTransferCsvAmountFormat.default('decimal_dot'),
+    includeHeader: z.boolean().default(true),
+    columns: z.array(PayTransferCsvColumn).min(1).max(8).default([
+      'employee_name', 'rib', 'amount', 'reference', 'motif', 'execution_date',
+    ]),
+  }).optional(),
+});
+
+export const PaymentSources = z.strictObject({
+  bankAccounts: z.array(z.strictObject({
+    id: Id,
+    label: z.string(),
+    bankName: z.string(),
+    ribLast4: z.string().nullable(),
+    isDefault: z.boolean(),
+  })),
+  cashRegisters: z.array(z.strictObject({
+    id: Id,
+    name: z.string(),
+  })),
+  defaultBankAccountId: Id.nullable(),
+  today: z.iso.date(),
+});
+
+export const payrollPaymentSources = defineOp({
+  name: 'payroll.payment_sources',
+  input: z.strictObject({}),
+  output: PaymentSources,
+});
+
+export const SalaryAdvanceRow = z.strictObject({
+  id: Id,
+  employeeId: Id,
+  employeeName: z.string(),
+  displayNumber: z.string(),
+  givenOn: z.iso.date(),
+  amountCentimes: z.number().int().positive(),
+  recoveredCentimes: z.number().int().nonnegative(),
+  remainingCentimes: z.number().int().nonnegative(),
+  method: PayMethod,
+  bankAccountId: Id.nullable(),
+  bankAccountLabel: z.string().nullable(),
+  cashRegisterId: Id.nullable(),
+  cashRegisterName: z.string().nullable(),
+  recoverMode: PayAdvanceRecoverMode,
+  recoverCentimes: z.number().int().positive().nullable(),
+  status: z.enum(['active', 'recovered']),
+  note: z.string().nullable(),
+  ledgerEntryId: Id.nullable(),
+  createdAt: z.string(),
+});
+
+export const SalaryAdvanceDetail = z.strictObject({
+  id: Id,
+  displayNumber: z.string(),
+  givenOn: z.iso.date(),
+  amountCentimes: z.number().int().positive(),
+  recoveredCentimes: z.number().int().nonnegative(),
+  remainingCentimes: z.number().int().nonnegative(),
+  method: PayMethod,
+  bankAccountLabel: z.string().nullable(),
+  cashRegisterName: z.string().nullable(),
+  recoverMode: PayAdvanceRecoverMode,
+  recoverCentimes: z.number().int().positive().nullable(),
+  status: z.enum(['active', 'recovered']),
+  note: z.string().nullable(),
+  ledgerEntryId: Id.nullable(),
+  createdAt: z.string(),
+  employee: z.strictObject({
+    id: Id,
+    displayName: z.string(),
+    idNumber: z.string().nullable(),
+    cnssNumber: z.string().nullable(),
+  }),
+  company: z.strictObject({
+    name: z.string(),
+    address: z.string().nullable(),
+    city: z.string().nullable(),
+    ice: z.string().nullable(),
+    rc: z.string().nullable(),
+    cnss: z.string().nullable(),
+  }),
+  recoveries: z.array(z.strictObject({
+    id: Id,
+    runId: Id,
+    runNumber: z.string().nullable(),
+    year: z.number().int(),
+    month: z.number().int(),
+    payslipId: Id,
+    payslipNumber: z.string(),
+    amountCentimes: z.number().int().positive(),
+    reversedAt: z.string().nullable(),
+    createdAt: z.string(),
+  })),
+});
+
+export const payrollAdvancesList = defineOp({
+  name: 'payroll.advances_list',
+  input: z.strictObject({ employeeId: Id.nullable().optional() }),
+  output: z.array(SalaryAdvanceRow),
+});
+
+export const payrollAdvanceGet = defineOp({
+  name: 'payroll.advance_get',
+  input: z.strictObject({ advanceId: Id }),
+  output: SalaryAdvanceDetail.nullable(),
+});
+
+export const payrollAdvanceGive = defineOp({
+  name: 'payroll.advance_give',
+  input: z.strictObject({
+    clientEventId: Id,
+    employeeId: Id,
+    amountCentimes: Centimes,
+    givenOn: z.iso.date(),
+    method: PayMethod,
+    bankAccountId: Id.nullable(),
+    cashRegisterId: Id.nullable(),
+    recoverMode: PayAdvanceRecoverMode.default('next'),
+    recoverCentimes: Centimes.nullable().default(null),
+    note: z.string().trim().max(300).nullable().default(null),
+  }).refine((v) => (v.method === 'especes') === (v.cashRegisterId !== null), { message: 'cash_register_required' })
+    .refine((v) => v.method !== 'especes' || v.bankAccountId === null, { message: 'bank_not_cash' })
+    .refine((v) => v.recoverMode === 'next' ? v.recoverCentimes === null : (v.recoverCentimes !== null && v.recoverCentimes <= v.amountCentimes),
+      { message: 'invalid_recover_amount' }),
+  output: IdAnswer,
+});
+
+const KindBalance = z.strictObject({
+  dueCentimes: z.number().int().nonnegative(),
+  paidCentimes: z.number().int().nonnegative(),
+  remainingCentimes: z.number().int().nonnegative(),
+});
+
+export const PayRunPaymentsSummary = z.strictObject({
+  runId: Id,
+  number: z.string().nullable(),
+  status: z.enum(['brouillon', 'verifie', 'valide', 'annule']),
+  totals: z.strictObject({
+    wages: KindBalance,
+    cnss: KindBalance,
+    ir: KindBalance,
+    cimr: KindBalance,
+  }),
+  payments: z.array(z.strictObject({
+    id: Id,
+    kind: PayRunPaymentKind,
+    method: PayMethod,
+    paidOn: z.iso.date(),
+    amountCentimes: z.number().int().positive(),
+    bankAccountId: Id.nullable(),
+    bankAccountLabel: z.string().nullable(),
+    cashRegisterId: Id.nullable(),
+    cashRegisterName: z.string().nullable(),
+    reference: z.string().nullable(),
+    note: z.string().nullable(),
+    ledgerEntryId: Id.nullable(),
+    createdAt: z.string(),
+  })),
+});
+
+export const payrollRunPaymentsList = defineOp({
+  name: 'payroll.run_payments_list',
+  input: z.strictObject({ runId: Id }),
+  output: PayRunPaymentsSummary,
+});
+
+export const payrollRunPay = defineOp({
+  name: 'payroll.run_pay',
+  input: z.strictObject({
+    clientEventId: Id,
+    runId: Id,
+    kind: PayRunPaymentKind,
+    method: PayMethod,
+    paidOn: z.iso.date(),
+    amountCentimes: z.number().int().min(1).max(10_000_000_000),
+    bankAccountId: Id.nullable(),
+    cashRegisterId: Id.nullable(),
+    reference: z.string().trim().max(80).nullable().default(null),
+    note: z.string().trim().max(300).nullable().default(null),
+  }).refine((v) => v.kind === 'wages' || v.method !== 'especes', { message: 'tax_not_cash' })
+    .refine((v) => (v.method === 'especes') === (v.cashRegisterId !== null), { message: 'cash_register_required' })
+    .refine((v) => v.method !== 'especes' || v.bankAccountId === null, { message: 'bank_not_cash' }),
+  output: IdAnswer,
+});
+
+export const TransferBatchRow = z.strictObject({
+  id: Id,
+  format: z.enum(['simt34', 'csv']),
+  bankAccountId: Id,
+  bankAccountLabel: z.string().nullable(),
+  beneficiaryCount: z.number().int().positive(),
+  totalCentimes: z.number().int().positive(),
+  fileName: z.string(),
+  sha256: z.string(),
+  createdAt: z.string(),
+});
+
+export const payrollTransferBatchesList = defineOp({
+  name: 'payroll.transfer_batches_list',
+  input: z.strictObject({ runId: Id }),
+  output: z.array(TransferBatchRow),
+});
+
+export const PAYROLL_C8_OPS = [
+  payrollPaymentSources,
+  payrollAdvancesList,
+  payrollAdvanceGet,
+  payrollAdvanceGive,
+  payrollRunPaymentsList,
+  payrollRunPay,
+  payrollTransferBatchesList,
+] as const;

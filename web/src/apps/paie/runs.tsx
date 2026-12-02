@@ -20,8 +20,9 @@ import { Breadcrumbs, useAction, type Crumb } from '../../shell/ActionPage';
 import { useLabel, usePermissions } from '../../shell/context';
 import { ControlPanel } from '../../views/ControlPanel';
 import { Dialog } from '../../views/dialog/Dialog';
+import { MonthInput } from '../../views/form/MonthInput';
 import { Empty, ErrorState, Loading } from '../../views/states/states';
-import { AckExcludedDialog, FillDialog, useEventFor, useTimeReadText, useWrite } from './fill';
+import { AckExcludedDialog, FillDialog, useEventFor, usePartialMonthText, useTimeReadText, useWrite } from './fill';
 import {
   blockingOf,
   changesSince,
@@ -34,6 +35,7 @@ import {
   refusalOf,
   runBlocked,
   runOfMonth,
+  sourceLabelKey,
   sourceTerms,
   staleKey,
   STEPS,
@@ -47,6 +49,7 @@ import {
 } from './logic';
 import { PayslipsCard } from './payslip';
 import { ChangeText, PersonCard } from './person';
+import { PostedRunSettlements } from './payments';
 import { AmountRow, BigMoney, Chip, RefusalLine, StatusBadge, useMonthName, useWarningText, useWhen, WarningList } from './ui';
 import './paie.css';
 
@@ -133,7 +136,7 @@ function OpenMonthDialog({ rows, onClose, onOpened }: { rows: RunRow[]; onClose:
             {t('open.month')}
           </label>
           <div className="o-field__value">
-            <input id="pa-open-month" className="o-field__input" type="month" dir="ltr" aria-invalid={bad || undefined} value={text} onChange={(e) => (setText(e.target.value), setBad(false), write.clear())} />
+            <MonthInput id="pa-open-month" invalid={bad} value={text} onChange={(v) => (setText(v), setBad(false), write.clear())} />
           </div>
           <p className="o-pa-help">{t('open.help')}</p>
         </div>
@@ -224,10 +227,12 @@ function Steps({ step, onStep }: { step: Step; onStep: (s: Step) => void }) {
 function PersonRow({ person, to, showNet, onFill }: { person: Person; to: string; showNet: boolean; onFill: (() => void) | null }) {
   const { t } = useTranslation('paie');
   const readText = useTimeReadText();
+  const partialText = usePartialMonthText();
   const terms = sourceTerms(person);
   const blocking = blockingOf(person.warnings).length;
   const notices = person.warnings.length - blocking;
   const read = readText(person);
+  const partial = partialText(person);
   const net = totalOf(person, 'net_to_pay_centimes');
   return (
     <li className="o-pa-person-row" data-blocked={blocking > 0 || undefined}>
@@ -235,12 +240,13 @@ function PersonRow({ person, to, showNet, onFill }: { person: Person; to: string
         <span className="o-pa-person-row__name">{person.displayName}</span>
         <span className="o-pa-chips">
           {terms && <Chip tone="info">{t(`basis.${terms.payBasis}`)}</Chip>}
-          {terms && <Chip tone="neutral">{t(`source.${person.typed.timeSourceOverride ?? terms.timeSource}`)}</Chip>}
+          {terms && <Chip tone="neutral">{t(`source.${sourceLabelKey(terms, person.typed)}`)}</Chip>}
           {hasTyped(person.typed) && <Chip tone="success">{t('saisie.typed')}</Chip>}
           {blocking > 0 && <Chip tone="danger">{t('saisie.blocking', { count: blocking })}</Chip>}
           {notices > 0 && <Chip tone="warning">{t('saisie.notices', { count: notices })}</Chip>}
         </span>
         {read && <span className="o-pa-person-row__read">{read}</span>}
+        {partial && <span className="o-pa-person-row__read">{partial}</span>}
         {showNet && net !== null && (
           <span className="o-pa-person-row__net">
             <span className="o-pa-run__fig-label">{t('totals.net_to_pay')}</span>
@@ -537,7 +543,12 @@ function ControleStep({ run, changes, hasPrev, prevName, personTo, personToId }:
             </p>
           </>
         )}
-        {run.status === 'valide' && <p className="o-pa-note" data-tone="success">{t('controle.posted')}</p>}
+        {run.status === 'valide' && (
+          <>
+            <p className="o-pa-note" data-tone="success">{t('controle.posted')}</p>
+            <PostedRunSettlements run={run} />
+          </>
+        )}
         {run.status === 'annule' && <p className="o-pa-note" data-tone="neutral">{t('controle.cancelled')}</p>}
       </section>
       {/* C7: a posted run (or one reversed after posting) has its payslips, each with its PDF. */}
@@ -608,7 +619,7 @@ function RunPage({ runId }: { runId: string }) {
   return (
     <div className="o-list-view o-pa">
       <ControlPanel
-        start={<Breadcrumbs crumbs={crumbs} />}
+        start={<Breadcrumbs crumbs={crumbs} heading={!person} />}
         end={
           granted.has('payroll.prepare') &&
           r.status === 'brouillon' && (

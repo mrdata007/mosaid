@@ -180,7 +180,21 @@ export function text(doc: Doc, s: string, x?: number, y?: number, options: TextO
   return doc;
 }
 
-/** doc.heightOfString with the same wrap rule as text() when the string holds Arabic. */
+/** Measure the same shaped runs that text() draws. */
+export function textWidth(doc: Doc, s: string): number {
+  if (!hasArabic(s)) return doc.widthOfString(s);
+  const latin = internals(doc)._font.name;
+  const arabic = arabicFontFor(doc, latin);
+  let total = 0;
+  for (const run of visualRuns(s)) {
+    doc.font(run.arabic ? arabic : latin);
+    total += doc.widthOfString(run.text);
+  }
+  doc.font(latin);
+  return total;
+}
+
+/** Measure the height with the same wrapping as text(). */
 export function heightOf(doc: Doc, s: string, options: TextOptions = {}): number {
   if (!hasArabic(s)) return doc.heightOfString(s, options);
   const latin = internals(doc)._font.name;

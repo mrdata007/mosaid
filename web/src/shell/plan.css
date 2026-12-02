@@ -52,6 +52,48 @@
   block-size: var(--o-icon-sm);
 }
 
+/* FW3 (MOS-UI-011 / MOS-UI-013): on a phone the strip is ONE thin line (text cut with an ellipsis, the offers link
+   kept, the contact link left to the offers page), and its links and cross keep a 44 px tap area that overflows the
+   thin line instead of making it tall. */
+@media (width < 48em) {
+  .o-plan-strip {
+    flex-wrap: nowrap;
+    gap: var(--mo-s-3);
+    padding-block: var(--mo-s-1);
+    padding-inline: var(--mo-s-4);
+    font-size: var(--o-plan-strip-phone-font);
+    line-height: var(--o-plan-strip-phone-line);
+  }
+
+  .o-plan-strip__text {
+    flex: 1 1 auto;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .o-plan-strip__link {
+    flex: none;
+    display: inline-grid;
+    align-items: center;
+    min-block-size: var(--o-plan-strip-tap);
+    margin-block: var(--o-plan-strip-tap-pull);
+    white-space: nowrap;
+  }
+
+  .o-plan-strip__more {
+    display: none;
+  }
+
+  .o-plan-strip__close {
+    flex: none;
+    min-inline-size: var(--o-plan-strip-tap);
+    min-block-size: var(--o-plan-strip-tap);
+    margin-block: var(--o-plan-strip-tap-pull);
+    margin-inline-end: var(--o-plan-strip-tap-pull);
+  }
+}
+
 /* lock page and offers: Mosaid layer (spacing and type tokens of the design system) */
 .o-plan-lock {
   display: grid;

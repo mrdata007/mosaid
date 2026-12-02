@@ -45,6 +45,9 @@ ALLOWLIST.add('ledger_supplier_discount_accounts');
 for (const name of ['tender_notice_ai', 'ai_platform_switch', 'ai_platform_budget', 'ai_platform_usage']) ALLOWLIST.add(name);
 // Finance agent V1 (0706): global rule/section permission matrix (no company column; RLS on, no policy, no app_user grant).
 ALLOWLIST.add('finance_rule_permissions');
+// Payroll C11 (1110): the DGI commune list of the salary declaration (Annexe 2, DTS v5.1), global reference data; RLS on,
+// no policy, no grant (read through app.payroll_dts_communes, payroll guard).
+ALLOWLIST.add('dts_communes');
 
 let t: TestDb;
 
@@ -153,13 +156,24 @@ describe('RLS meta', () => {
   // Payroll C4 (0956): pay runs, same rules.
   for (const name of ['pay_runs', 'pay_run_employees']) OWNER_POLICY.add(name);
   // 0991: cheque books and drafts also use forced RLS with definer-only reads and writes.
-  for (const name of ['instrument_books', 'instrument_leaves', 'issued_instruments', 'issued_instrument_allocations']) {
+  for (const name of ['instrument_books', 'instrument_leaves', 'issued_instruments', 'issued_instrument_allocations',
+    'instrument_layouts', 'printer_profiles', 'print_jobs']) {
     OWNER_POLICY.add(name);
   }
   // Payroll C6 (0959): payslips and their lines, same rules.
   for (const name of ['payslips', 'payslip_lines']) OWNER_POLICY.add(name);
   // Payroll C7 (0976): the payslip mentions frozen at the first print, same rules.
   OWNER_POLICY.add('payslip_mentions');
+  // Payroll C8 (1000-1003): advances, recoveries, pay run payments, transfer batches, same rules.
+  for (const name of ['salary_advances', 'salary_advance_recoveries', 'pay_run_payments', 'payroll_transfer_batches']) {
+    OWNER_POLICY.add(name);
+  }
+  // W4-4 (1030): occasional payees and payments, same rules.
+  for (const name of ['occasional_payees', 'occasional_payments']) OWNER_POLICY.add(name);
+  // 1120: CNSS préétablis, their lines and the declarations handed out, same rules.
+  for (const name of ['cnss_preetablis', 'cnss_preetabli_lines', 'pay_declarations']) OWNER_POLICY.add(name);
+  // Payroll C11 (1110): the declarant, the employees' declaration identity, the IR payments and the export trace, same rules.
+  for (const name of ['payroll_dts_declarants', 'employee_pay_identities', 'payroll_ir_remittances', 'payroll_dts_exports']) OWNER_POLICY.add(name);
   // sage-task-3
   OWNER_POLICY.add('bank_statements');
   OWNER_POLICY.add('bank_statement_lines');

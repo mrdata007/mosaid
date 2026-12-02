@@ -386,6 +386,8 @@ export const RunRow = z.strictObject({
   projectName: z.string().nullable(),
   /** 0102 (SP1): base unit of the product's stock item (null: the product puts nothing in stock). */
   unitCode: z.string().nullable(),
+  /** 0931 (G11): closed with a user-declared total cost instead of recorded lines/labour. */
+  costDeclared: z.boolean(),
   createdAt: Timestamp,
   closedAt: Timestamp.nullable(),
 });

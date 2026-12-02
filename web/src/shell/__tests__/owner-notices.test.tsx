@@ -103,6 +103,13 @@ describe('OwnerNotices', () => {
     expect(screen.queryByRole('button', { name: "J'ai compris" })).toBeNull();
   });
 
+  it('names a rejected outgoing cheque or LCN in the owner’s language', async () => {
+    const n = {kind:'issued_paper_rejected' as const,subjectName:'Essai',lockMinutes:null};
+    i18n.addResourceBundle('ar','shell',(await import('../../i18n/ar/shell.json')).default,true,true);
+    expect(noticeText(i18n.getFixedT('fr','shell'),n)).toContain('LCN émis a été rejeté');
+    expect(noticeText(i18n.getFixedT('ar','shell'),n)).toContain('كمبيالة صادرة');
+  });
+
   it('email_cleared notice: the person is asked for another address', () => {
     expect(noticeText(i18n.getFixedT('fr', 'shell'), { kind: 'email_cleared', subjectName: 'Nadia', lockMinutes: null })).toBe(
       'Votre adresse e-mail a été confirmée par un autre compte : choisissez-en une autre dans Mon profil',

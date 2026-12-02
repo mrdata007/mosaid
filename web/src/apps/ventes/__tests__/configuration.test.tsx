@@ -233,4 +233,14 @@ describe('Paramètres › Facturation (V8, read-only)', () => {
     expect(calls('company.set_lock_confirmed_orders')).toHaveLength(0);
     expect(calls().filter((c) => /set_|save/.test(c.name))).toHaveLength(0);
   });
+
+  it('FW1 (MOS-UX-018): while invoicing is off, Facturation en service leads to the switch in Comptabilité; once on, no link', async () => {
+    renderAt('/a/ventes/parametres', { permissions: [...MANAGER, 'company.edit'] });
+    const link = await screen.findByRole('link', { name: 'Activer la facturation dans Comptabilité › Paramètres' });
+    expect(link).toHaveAttribute('href', '/a/comptabilite/parametres');
+    document.body.innerHTML = '';
+    renderAt('/a/ventes/parametres', { permissions: [...MANAGER, 'company.edit'], company: { invoicingLive: true } });
+    expect(await screen.findByRole('checkbox', { name: 'Facturation en service' })).toBeChecked();
+    expect(screen.queryByRole('link', { name: 'Activer la facturation dans Comptabilité › Paramètres' })).toBeNull();
+  });
 });

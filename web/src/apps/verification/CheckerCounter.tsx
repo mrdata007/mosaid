@@ -13,7 +13,7 @@ export function Counter() {
   const n = q.data?.waiting ?? 0;
   if (n === 0) return null;
   return (
-    <Link className="o-navbar__item o-navbar__icon" to="/a/verification/attente" aria-label={t('systray.label', { count: n })} title={t('systray.label', { count: n })}>
+    <Link className="o-navbar__item o-navbar__icon" to="/a/verification/attente" aria-label={t('systray.named', { n })} title={t('systray.label', { count: n })}>
       <CheckIcon />
       <span className="o-systray-counter" dir="ltr">{n}</span>
       <span className="design-review-label"><bdi dir="ltr">{n}</bdi> {t('systray.short')}</span>

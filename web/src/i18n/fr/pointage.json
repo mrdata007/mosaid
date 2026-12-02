@@ -24,7 +24,8 @@
     "tacheron": "Tâcheron"
   },
   "refusal": {
-    "network": "Pas de réseau. Rien n'est perdu : appuyez à nouveau pour renvoyer.",
+    "network": "Pas de réseau. Ne fermez pas cette page : appuyez à nouveau pour renvoyer.",
+    "queued": "Pas de réseau. L'appel est gardé sur ce téléphone et partira tout seul au retour du réseau. Signez ensuite.",
     "pin": "Code PIN non confirmé : rien n'a été signé.",
     "self": "Vous en êtes l'auteur : une autre personne du bureau doit décider.",
     "forbidden": "Vous n'avez pas l'autorisation pour cette action.",
@@ -67,6 +68,12 @@
     "noFacesHelp": "Appuyez sur « Ajouter un journalier » pour le premier.",
     "others_one": "Autre ouvrier ({{count}})",
     "others_other": "Autres ouvriers ({{count}})",
+    "outbox_one": "1 appel en attente d'envoi (il partira au retour du réseau).",
+    "outbox_other": "{{count}} appels en attente d'envoi (ils partiront au retour du réseau).",
+    "outboxSent_one": "1 appel gardé sur ce téléphone vient d'être envoyé.",
+    "outboxSent_other": "{{count}} appels gardés sur ce téléphone viennent d'être envoyés.",
+    "outboxRefused_one": "1 appel gardé n'a pas pu être envoyé : la feuille a changé entre-temps. Vérifiez-la.",
+    "outboxRefused_other": "{{count}} appels gardés n'ont pas pu être envoyés : les feuilles ont changé entre-temps. Vérifiez-les.",
     "counts": "Présents : {{present}} · ½ : {{demi}} · Absents : {{absent}}",
     "unmarked_one": "{{count}} sans réponse",
     "unmarked_other": "{{count}} sans réponse",

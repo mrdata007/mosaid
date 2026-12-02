@@ -480,7 +480,8 @@ describe('time sources and warnings (company B, April 2026)', () => {
     await fill(rh, r4, emp.day!, { overtime_minutes: { night: 30 } });
     await fill(rh, r4, emp.switched!, { time_source_override: 'manual', override_reason: 'Fiche du 3 avril perdue', full_days: 2 });
     await fill(rh, r4, emp.hourlyBig!, { paid_leave_days: 1.5 });
-    expect(await compute(rh, r4)).toMatchObject({ blocking: 6 });
+    // W4-3 (1020): the monthly joiner no longer blocks (prorated): 5 people blocked, was 6.
+    expect(await compute(rh, r4)).toMatchObject({ blocking: 5 });
     const r = await get(rh, r4);
     const day = person(r, emp.day!);
     // 1 full + 1 half on validated sheets; the signed (not validated) sheet does not count but blocks.
@@ -500,8 +501,15 @@ describe('time sources and warnings (company B, April 2026)', () => {
     expect(dayTs.inputs.full_days).toBeUndefined();
     expect(dayTs.totals.gross_centimes).toBe(0);
     expect(person(r, emp.noCnss!).warnings).toContainEqual({ code: 'no_cnss_number', blocking: true });
-    // Monthly staff joining on the 15th would get a whole month: blocking until RH types it and acknowledges.
-    expect(person(r, emp.joiner!).warnings).toContainEqual({ code: 'entered_in_month', blocking: true });
+    // Monthly staff joining on the 15th: W4-3 (1020, C8/E3) prorates the month instead of blocking (was blocking until
+    // RH typed the days and acknowledged). 15-30 April, Monday to Saturday = 14 working days: 26 − 14 = 12 days of
+    // absence; 5 000,00 × 12 / 26 = 2 307,69 → paid 2 692,31; 14 declared days.
+    const joiner = person(r, emp.joiner!);
+    expect(joiner.warnings).toEqual([{ code: 'entered_in_month', blocking: false }]);
+    expect(joiner.inputs.absence_days).toBe(12);
+    expect(joiner.source.partial_month).toEqual({ from: '2026-04-15', to: '2026-04-30', working_days: 14, missed_days: 12, paid_days: 14,
+      month_days: 26, absence_days: 12 });
+    expect(joiner.totals).toMatchObject({ gross_centimes: 269231, days_declared: 14 });
     // Monthly staff on Pointage: absences are not read, but they are counted for RH.
     expect(person(r, emp.monthlyAtt!).warnings).toEqual([{ code: 'attendance_absences', blocking: false, detail: 1 }]);
     expect(person(r, emp.monthlyAtt!).inputs.overtime_minutes).toEqual({ day: 60 });
@@ -523,7 +531,7 @@ describe('time sources and warnings (company B, April 2026)', () => {
       warnings: [{ code: 'excluded_has_time', blocking: true, detail: { attendance_days: 0, timesheet_lines: 1 } }] });
     expect(person(r, emp.reversedOnly!)).toMatchObject({ excluded_reason: 'no_pay_terms', warnings: [] });
     expect(r.warnings).toEqual(expect.arrayContaining([
-      { code: 'people_blocked', blocking: true, detail: 6 }, { code: 'excluded_has_time', blocking: true, detail: 2 }]));
+      { code: 'people_blocked', blocking: true, detail: 5 }, { code: 'excluded_has_time', blocking: true, detail: 2 }]));
     await expect(check(as(b, 'owner'), r4)).rejects.toThrow('run_blocked');
   });
 
@@ -605,9 +613,9 @@ describe('typed rubrics', () => {
     await expect(fill(rh, r, emp, { variables: [{ rubric: 'indemnite_transport', amount_centimes: 1000 }] })).rejects.toThrow('invalid_input');
     await expect(fill(rh, r, emp, { refunds: [{ rubric: 'prime_imposable', amount_centimes: 1000 }] })).rejects.toThrow('invalid_input');
     await expect(fill(rh, r, emp, { variables: [{ rubric: 'prime_imposable', amount_centimes: 0 }] })).rejects.toThrow('invalid_input');
+    // 0974 seeds remboursement_frais as a system refund rubric (typeable, active): only the company gain is added here.
     await admin(`INSERT INTO pay_rubrics (company_id, code, label_fr, label_ar, kind, in_cnss_base, in_ir_base, in_seniority_base, system, position)
-                 VALUES ($1, 'prime_chantier_exo', 'Prime fictive exonérée', 'منحة', 'gain', false, false, false, false, 500),
-                        ($1, 'remboursement_frais', 'Remboursement fictif', 'تعويض', 'refund', false, false, false, false, 510)`, [a.companyId]);
+                 VALUES ($1, 'prime_chantier_exo', 'Prime fictive exonérée', 'منحة', 'gain', false, false, false, false, 500)`, [a.companyId]);
     await fill(rh, r, emp, {
       variables: [{ rubric: 'prime_imposable', amount_centimes: 100000 }, { rubric: 'prime_chantier_exo', amount_centimes: 20000 }],
       refunds: [{ rubric: 'remboursement_frais', amount_centimes: 5000 }],

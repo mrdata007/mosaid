@@ -1,0 +1,21 @@
+/* MonthInput (W4-8): our own FR/AR month + year picker replacing browser <input type="month">. Logical CSS only. */
+.o-month {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: stretch;
+  gap: var(--mo-s-2);
+  inline-size: 100%;
+  min-inline-size: 0;
+}
+
+.o-month__select {
+  flex: 1 1 0;
+  min-inline-size: 0;
+}
+
+.o-month__year {
+  flex: 0 0 5.5rem;
+  inline-size: 5.5rem;
+  min-inline-size: 5.5rem;
+  text-align: center;
+}

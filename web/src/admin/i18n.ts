@@ -6,9 +6,9 @@ import { initReactI18next } from 'react-i18next';
 import admin from '../i18n/fr/admin.json';
 import common from '../i18n/fr/common.json';
 import { logo } from '../i18n/fr/auth.json';
-import { dialog, pager } from '../i18n/fr/views.json';
+import { calendar, dialog, form, pager } from '../i18n/fr/views.json';
 
-export const adminResources = { fr: { admin, common, views: { dialog, pager }, auth: { logo } } };
+export const adminResources = { fr: { admin, common, views: { calendar, dialog, form, pager }, auth: { logo } } };
 
 export const adminI18n = i18next.createInstance();
 void adminI18n.use(initReactI18next).init({
