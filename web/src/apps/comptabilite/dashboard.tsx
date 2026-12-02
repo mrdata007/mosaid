@@ -7,7 +7,7 @@
 // the Divers / Point de vente cards and the bar / line charts are stubs of the replica build (gaps C-01).
 import '../../i18n/ns/compta';
 import '../../i18n/ns/views';
-import { accountingDashboard, cashBankBalanceSet, cashRegisters, cashSetDefaultRegister, parseMoney as parseSignedMoney, type OpOutput } from '@erp/contract';
+import { accountingDashboard, cashBankBalanceSet, cashMove, cashRegisters, cashSetDefaultRegister, parseMoney as parseSignedMoney, type OpOutput } from '@erp/contract';
 import { useId, useState } from 'react';
 import { Link } from 'react-router';
 import { useApiClient, useOp } from '../../api/query';
@@ -19,12 +19,12 @@ import { useLabel, usePermissions } from '../../shell/context';
 import { ControlPanel } from '../../views/ControlPanel';
 import { Dialog } from '../../views/dialog/Dialog';
 import { DateInput } from '../../views/form/DateInput';
-import { moneyInput } from '../../views/form/parse';
+import { moneyInput, parseMoney } from '../../views/form/parse';
 import { formatDateValue } from '../../views/list/widgets';
 import { showStubs } from '../../views/replica';
 import { Empty, ErrorState, Loading } from '../../views/states/states';
 import type { LabelKey } from '../registry';
-import { RefusalLine, todayIso, useMoneyWrite } from './money';
+import { RefusalLine, todayIso, useActiveBankAccounts, useMoneyWrite } from './money';
 import './comptabilite.css';
 
 type Dashboard = OpOutput<typeof accountingDashboard>;
@@ -42,13 +42,15 @@ export interface StatLine {
   stub?: boolean;
 }
 
+export type DashboardDialogAction = 'bankBalance' | 'defaultRegister' | 'cashDeposit';
+
 export interface Card {
   id: string;
   titleKey: LabelKey;
   to?: string;
   accent?: boolean;
-  primary: { labelKey: LabelKey; to?: string; action?: 'bankBalance' | 'defaultRegister'; stub?: boolean } | null;
-  links: { id: string; labelKey: LabelKey; to?: string; stub?: boolean }[];
+  primary: { labelKey: LabelKey; to?: string; action?: DashboardDialogAction; stub?: boolean } | null;
+  links: { id: string; labelKey: LabelKey; to?: string; action?: DashboardDialogAction; stub?: boolean }[];
   /** A muted line under the title (Odoo: the journal's e-mail alias; stub). */
   subStub?: boolean;
   stats: StatLine[];
@@ -132,7 +134,7 @@ export function dashboardCards(d: Dashboard, granted: ReadonlySet<string>): Card
       id: 'cash',
       titleKey: k('cash'),
       primary: canManageCash ? { labelKey: k('defaultRegister'), action: 'defaultRegister' } : null,
-      links: [],
+      links: canManageCash ? [{ id: 'cashDeposit', labelKey: k('cashDeposit'), action: 'cashDeposit' }] : [],
       stats: [{ id: 'cash', text: i18n.t('dashboard.cashBalance', { ns: 'compta' }), centimes: c.cashCentimes }],
       chart: 'line',
     });
@@ -151,17 +153,28 @@ function BankBalanceDialog({ initialCentimes, onClose }: { initialCentimes: numb
   const client = useApiClient();
   const w = useMoneyWrite();
   const ids = useId();
+  const bankAccounts = useActiveBankAccounts();
+  const [bankAccountId, setBankAccountId] = useState<string | null>(null);
   const [asOf, setAsOf] = useState<string | null>(todayIso());
   const [amount, setAmount] = useState(initialCentimes !== null ? moneyInput(initialCentimes) : '');
-  const [invalid, setInvalid] = useState<'amount' | 'paidOn' | null>(null);
+  const [invalid, setInvalid] = useState<'amount' | 'paidOn' | 'bankAccount' | null>(null);
+  const showBankPicker = bankAccounts.banks.length > 1;
+  const selectedBankId = bankAccountId ?? bankAccounts.defaultBankId ?? null;
 
   function submit() {
     const parsed = parseSignedMoney(amount);
+    if (showBankPicker && !selectedBankId) return setInvalid('bankAccount');
     if (!parsed.ok) return setInvalid('amount');
     if (!asOf) return setInvalid('paidOn');
     setInvalid(null);
     void w.run(
-      (clientEventId) => client.callOp(cashBankBalanceSet, { clientEventId, asOf, amountCentimes: parsed.centimes }),
+      (clientEventId) =>
+        client.callOp(cashBankBalanceSet, {
+          clientEventId,
+          asOf,
+          amountCentimes: parsed.centimes,
+          ...(showBankPicker && selectedBankId ? { bankAccountId: selectedBankId } : {}),
+        }),
       onClose,
       k('bankBalanceDialog.saved'),
     );
@@ -177,6 +190,27 @@ function BankBalanceDialog({ initialCentimes, onClose }: { initialCentimes: numb
       ]}
     >
       <div className="o-money">
+        {showBankPicker && (
+          <div className="o-field o-money__row">
+            <label className="o-field__label" htmlFor={`${ids}-ba`}>
+              {label(k('bankBalanceDialog.bankAccount'))}
+            </label>
+            <select
+              id={`${ids}-ba`}
+              className="o-field__input"
+              aria-invalid={invalid === 'bankAccount' || undefined}
+              value={selectedBankId ?? ''}
+              onChange={(e) => setBankAccountId(e.target.value || null)}
+            >
+              {!bankAccounts.defaultBankId && <option value="">{label(k('bankBalanceDialog.chooseBankAccount'))}</option>}
+              {bankAccounts.banks.map((b) => (
+                <option key={b.id} value={b.id}>
+                  {b.label}
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
         <div className="o-field o-money__row">
           <label className="o-field__label" htmlFor={`${ids}-d`}>
             {label(k('bankBalanceDialog.date'))}
@@ -196,6 +230,145 @@ function BankBalanceDialog({ initialCentimes, onClose }: { initialCentimes: numb
             onChange={(e) => setAmount(e.target.value)}
           />
         </div>
+        {invalid && (
+          <p className="o-money__refusal" role="alert">
+            {label(mk(`invalid.${invalid}`))}
+          </p>
+        )}
+        <RefusalLine refusal={w.refusal} />
+      </div>
+    </Dialog>
+  );
+}
+
+function CashDepositDialog({ onClose }: { onClose: () => void }) {
+  const label = useLabel();
+  const client = useApiClient();
+  const w = useMoneyWrite();
+  const ids = useId();
+  const registersQuery = useOp(cashRegisters, {});
+  const activeRegisters = (registersQuery.data ?? []).filter((r) => r.active);
+  const defaultRegisterId = activeRegisters.find((r) => r.isDefault)?.id ?? (activeRegisters.length === 1 ? activeRegisters[0]?.id : null) ?? null;
+  const bankAccounts = useActiveBankAccounts();
+  const showBankPicker = bankAccounts.banks.length > 1;
+  const [registerId, setRegisterId] = useState<string | null>(null);
+  const [bankAccountId, setBankAccountId] = useState<string | null>(null);
+  const [amount, setAmount] = useState('');
+  const [occurredOn, setOccurredOn] = useState<string | null>(todayIso());
+  const [note, setNote] = useState('');
+  const [invalid, setInvalid] = useState<'register' | 'bankAccount' | 'amount' | 'paidOn' | null>(null);
+  const selectedRegisterId = registerId ?? defaultRegisterId;
+  const selectedBankId = bankAccountId ?? bankAccounts.defaultBankId ?? null;
+
+  function submit() {
+    const cents = parseMoney(amount);
+    if (!selectedRegisterId) return setInvalid('register');
+    if (showBankPicker && !selectedBankId) return setInvalid('bankAccount');
+    if (cents === null || cents < 1) return setInvalid('amount');
+    if (!occurredOn) return setInvalid('paidOn');
+    setInvalid(null);
+    const cleanNote = note.trim() ? note.trim() : null;
+    void w.run(
+      (clientEventId) =>
+        client.callOp(cashMove, {
+          clientEventId,
+          registerId: selectedRegisterId,
+          kind: 'to_bank',
+          amountCentimes: cents,
+          occurredOn,
+          note: cleanNote,
+          ...(showBankPicker && selectedBankId ? { bankAccountId: selectedBankId } : {}),
+        }),
+      onClose,
+      k('cashDepositDialog.saved'),
+    );
+  }
+
+  return (
+    <Dialog
+      title={label(k('cashDepositDialog.title'))}
+      onClose={onClose}
+      buttons={[
+        { label: label(w.retryable ? mk('retry') : k('cashDepositDialog.save')), primary: true, disabled: w.busy || w.blocked || activeRegisters.length === 0, onClick: submit },
+        { label: label(mk('cancel')), onClick: onClose },
+      ]}
+    >
+      <div className="o-money">
+        {registersQuery.isPending ? (
+          <Loading rows={1} />
+        ) : registersQuery.error ? (
+          <ErrorState error={registersQuery.error} onRetry={() => void registersQuery.refetch()} />
+        ) : activeRegisters.length === 0 ? (
+          <p>{label(k('noRegisters'))}</p>
+        ) : (
+          <>
+            <div className="o-field o-money__row">
+              <label className="o-field__label" htmlFor={`${ids}-r`}>
+                {label(k('cashDepositDialog.register'))}
+              </label>
+              <select
+                id={`${ids}-r`}
+                className="o-field__input"
+                aria-invalid={invalid === 'register' || undefined}
+                value={selectedRegisterId ?? ''}
+                onChange={(e) => setRegisterId(e.target.value || null)}
+              >
+                {!defaultRegisterId && <option value="">{label(mk('register.chooseRegister'))}</option>}
+                {activeRegisters.map((r) => (
+                  <option key={r.id} value={r.id}>
+                    {r.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+            {showBankPicker && (
+              <div className="o-field o-money__row">
+                <label className="o-field__label" htmlFor={`${ids}-ba`}>
+                  {label(k('cashDepositDialog.bankAccount'))}
+                </label>
+                <select
+                  id={`${ids}-ba`}
+                  className="o-field__input"
+                  aria-invalid={invalid === 'bankAccount' || undefined}
+                  value={selectedBankId ?? ''}
+                  onChange={(e) => setBankAccountId(e.target.value || null)}
+                >
+                  {!bankAccounts.defaultBankId && <option value="">{label(k('bankBalanceDialog.chooseBankAccount'))}</option>}
+                  {bankAccounts.banks.map((b) => (
+                    <option key={b.id} value={b.id}>
+                      {b.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
+            <div className="o-field o-money__row">
+              <label className="o-field__label" htmlFor={`${ids}-a`}>
+                {label(k('cashDepositDialog.amount'))}
+              </label>
+              <input
+                id={`${ids}-a`}
+                className="o-field__input"
+                inputMode="decimal"
+                aria-invalid={invalid === 'amount' || undefined}
+                value={amount}
+                onChange={(e) => setAmount(e.target.value)}
+              />
+            </div>
+            <div className="o-field o-money__row">
+              <label className="o-field__label" htmlFor={`${ids}-d`}>
+                {label(k('cashDepositDialog.date'))}
+              </label>
+              <DateInput id={`${ids}-d`} value={occurredOn} onChange={setOccurredOn} invalid={invalid === 'paidOn'} required />
+            </div>
+            <div className="o-field o-money__row">
+              <label className="o-field__label" htmlFor={`${ids}-n`}>
+                {label(k('cashDepositDialog.note'))}
+              </label>
+              <input id={`${ids}-n`} className="o-field__input" value={note} onChange={(e) => setNote(e.target.value)} />
+            </div>
+          </>
+        )}
         {invalid && (
           <p className="o-money__refusal" role="alert">
             {label(mk(`invalid.${invalid}`))}
@@ -232,7 +405,7 @@ function DefaultRegisterDialog({ onClose }: { onClose: () => void }) {
   </Dialog>;
 }
 
-function CardView({ card, onAction }: { card: Card; onAction: (action: 'bankBalance' | 'defaultRegister') => void }) {
+function CardView({ card, onAction }: { card: Card; onAction: (action: DashboardDialogAction) => void }) {
   const label = useLabel();
   const stubs = showStubs();
   const shown = <T extends { stub?: boolean }>(x: T) => !x.stub || stubs;
@@ -277,6 +450,10 @@ function CardView({ card, onAction }: { card: Card; onAction: (action: 'bankBala
               <Link key={l.id} className="o-jcard__link" to={l.to}>
                 {label(l.labelKey)}
               </Link>
+            ) : l.action ? (
+              <button key={l.id} type="button" className="o-jcard__link o-link" onClick={() => onAction(l.action!)}>
+                {label(l.labelKey)}
+              </button>
             ) : (
               <span key={l.id} className="o-jcard__link" aria-disabled="true">
                 {label(l.labelKey)}
@@ -326,7 +503,7 @@ export function ComptaDashboard() {
   const label = useLabel();
   const granted = usePermissions();
   const q = useOp(accountingDashboard, {});
-  const [dialog, setDialog] = useState<'bankBalance' | 'defaultRegister' | null>(null);
+  const [dialog, setDialog] = useState<DashboardDialogAction | null>(null);
   const body = () => {
     if (q.isPending) return <Loading rows={4} />;
     if (q.error) return <ErrorState error={q.error} onRetry={() => void q.refetch()} />;
@@ -346,6 +523,7 @@ export function ComptaDashboard() {
       <div className="o-content o-jdash-content">{body()}</div>
       {dialog === 'defaultRegister' && <DefaultRegisterDialog onClose={() => setDialog(null)} />}
       {dialog === 'bankBalance' && <BankBalanceDialog initialCentimes={q.data?.cash?.bankCentimes ?? null} onClose={() => setDialog(null)} />}
+      {dialog === 'cashDeposit' && <CashDepositDialog onClose={() => setDialog(null)} />}
     </div>
   );
 }

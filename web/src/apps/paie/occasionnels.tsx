@@ -17,6 +17,7 @@ import {
   payrollOccasionalRate,
   payrollOccasionalReverse,
   payrollOccasionalYear,
+  payrollPaymentSources,
   type OpOutput,
 } from '@erp/contract';
 import { useId, useState, type ReactNode } from 'react';
@@ -160,6 +161,10 @@ function NewPaymentDialog({ onClose, onCreated }: { onClose: () => void; onCreat
   const createEvent = useEventFor();
   const write = useOccWrite();
   const payees = useOp(payrollOccasionalPayeesList, {});
+  const sources = useOp(payrollPaymentSources, {}, { retry: false });
+  const banks = sources.data?.bankAccounts ?? [];
+  const showBankPicker = banks.length > 1;
+  const defaultBankId = sources.data?.defaultBankAccountId ?? '';
   const [payeeId, setPayeeId] = useState('');
   const [name, setName] = useState('');
   const [cin, setCin] = useState('');
@@ -167,8 +172,10 @@ function NewPaymentDialog({ onClose, onCreated }: { onClose: () => void; onCreat
   const [paidOn, setPaidOn] = useState(() => casablancaToday());
   const [amount, setAmount] = useState('');
   const [description, setDescription] = useState('');
+  const [bankAccountId, setBankAccountId] = useState('');
   const method: Method = 'virement';
   const [tried, setTried] = useState(false);
+  const chosenBank = bankAccountId || defaultBankId;
   const isNew = payeeId === 'new' || (payees.data !== undefined && payees.data.length === 0);
   const gross = parseMoney(amount);
   const dateOk = /^\d{4}-\d{2}-\d{2}$/.test(paidOn);
@@ -183,6 +190,7 @@ function NewPaymentDialog({ onClose, onCreated }: { onClose: () => void; onCreat
     amount: preview === null && (gross === null || gross < 1 || gross > 100_000_000),
     description: description.trim() === '',
     date: !dateOk,
+    bankAccount: showBankPicker && !chosenBank,
   };
   const invalid = Object.values(bad).some(Boolean);
 
@@ -195,7 +203,14 @@ function NewPaymentDialog({ onClose, onCreated }: { onClose: () => void; onCreat
         const body = { payeeId: null, fullName: name.trim(), cin: cinValue!, address: address.trim() };
         who = (await client.callOp(payrollOccasionalPayeeSave, { ...body, clientEventId: payeeEvent(body) })).id;
       }
-      const body = { payeeId: who, paidOn, grossCentimes: gross, description: description.trim(), method };
+      const body = {
+        payeeId: who,
+        paidOn,
+        grossCentimes: gross,
+        description: description.trim(),
+        method,
+        ...(showBankPicker && chosenBank ? { bankAccountId: chosenBank } : {}),
+      };
       const created = await client.callOp(payrollOccasionalCreate, { ...body, clientEventId: createEvent(body) });
       onCreated(created.id);
     }, t('occ.saved'), () => undefined);
@@ -258,6 +273,24 @@ function NewPaymentDialog({ onClose, onCreated }: { onClose: () => void; onCreat
           {/* Virement only for now (Fable W4-4 review): a cheque must go through the cheque register first. */}
           <p className="o-pa-occ-method">{t('occ.method.virement')}</p>
           <p className="o-pa-help">{t('occ.cashNote')}</p>
+          {showBankPicker && (
+            <Field id={`${id}-bank`} label={t('occ.bankAccount')}>
+              <select
+                id={`${id}-bank`}
+                className="o-field__input"
+                aria-invalid={(tried && bad.bankAccount) || undefined}
+                value={chosenBank}
+                onChange={(e) => setBankAccountId(e.target.value)}
+              >
+                {!defaultBankId && <option value="">{t('occ.chooseBankAccount')}</option>}
+                {banks.map((b) => (
+                  <option key={b.id} value={b.id}>
+                    {b.ribLast4 ? `${b.label} (···· ${b.ribLast4})` : b.label}
+                  </option>
+                ))}
+              </select>
+            </Field>
+          )}
         </fieldset>
         <div className="o-pa-occ-preview" aria-live="polite">
           {rate.isError ? (

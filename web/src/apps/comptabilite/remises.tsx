@@ -21,7 +21,7 @@ import { formatDateValue } from '../../views/list/widgets';
 import { useToast } from '../../views/states/states';
 import type { Status } from '../../mosaid/Shape';
 import type { LabelKey } from '../registry';
-import { MoneyEvent, todayIso } from './money';
+import { MoneyEvent, todayIso, useActiveBankAccounts } from './money';
 
 const k = (s: string) => `compta:remises.${s}` as LabelKey;
 type SlipRow = OpOutput<typeof bankDepositsList>[number];
@@ -98,6 +98,7 @@ export interface SlipLine {
 }
 
 export interface SlipDraft {
+  bankAccountId?: string | null;
   bankName: string;
   bankAccount: string;
   depositedOn: string | null;
@@ -134,6 +135,7 @@ function usePicked(line: SlipLine): Depositable | null {
 
 export function toSlipDraft(r: Slip | null): SlipDraft {
   return {
+    ...(r?.bankAccountId ? { bankAccountId: r.bankAccountId } : {}),
     bankName: r?.bankName ?? '',
     bankAccount: r?.bankAccount ?? '',
     depositedOn: r?.depositedOn ?? null,
@@ -155,6 +157,7 @@ export function saveInput(d: SlipDraft, rec: Slip | null) {
   const text = (s: string) => (s.trim() ? s.trim() : null);
   if (!rec) {
     return {
+      ...(d.bankAccountId ? { bankAccountId: d.bankAccountId } : {}),
       ...(text(d.bankName) ? { bankName: text(d.bankName) } : {}),
       ...(text(d.bankAccount) ? { bankAccount: text(d.bankAccount) } : {}),
       ...(d.depositedOn ? { depositedOn: d.depositedOn } : {}),
@@ -162,7 +165,15 @@ export function saveInput(d: SlipDraft, rec: Slip | null) {
       paymentIds,
     };
   }
-  return { id: rec.id, bankName: text(d.bankName), bankAccount: text(d.bankAccount), depositedOn: d.depositedOn, note: text(d.note), paymentIds };
+  return {
+    id: rec.id,
+    ...(d.bankAccountId ? { bankAccountId: d.bankAccountId } : rec.bankAccountId ? { bankAccountId: null } : {}),
+    bankName: text(d.bankName),
+    bankAccount: text(d.bankAccount),
+    depositedOn: d.depositedOn,
+    note: text(d.note),
+    paymentIds,
+  };
 }
 
 const NO_ID = '00000000-0000-4000-8000-000000000000';
@@ -288,6 +299,15 @@ export const REMISE_FORM: FormDef<Slip, SlipDraft, SlipLine> = {
   extraSteps: [{ id: 'cancelled', labelKey: k('status.cancelled') }],
   actions: (r) => (r && r.status === 'draft' ? [doneAction, cancelAction] : []),
   left: [
+    {
+      id: 'bankAccountId',
+      labelKey: k('fields.bankAccount'),
+      widget: 'selection',
+      useHidden: () => useActiveBankAccounts().banks.length <= 1,
+      useOptions: () => useActiveBankAccounts().banks.map((b) => ({ value: b.id, label: b.label })),
+      get: (d) => d.bankAccountId ?? '',
+      set: (d, v) => ({ ...d, bankAccountId: typeof v === 'string' && v ? v : null }),
+    },
     field('bankName', k('fields.bank'), 'char'),
     field('bankAccount', k('fields.account'), 'char'),
     { id: 'depositedOn', labelKey: k('fields.depositedOn'), widget: 'date', get: (d) => d.depositedOn, set: (d, v) => ({ ...d, depositedOn: typeof v === 'string' && v ? v : null }) },
