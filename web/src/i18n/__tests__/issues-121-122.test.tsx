@@ -96,6 +96,7 @@ describe('#121: Arabic localization gaps', () => {
       { 'GET /v1/web/session': { status: 200, body: { state: 'signed_in', displayName: 'Samir' } } },
     );
     await setLanguage('ar', document, '');
+    await import('../../apps/projets/screens');
     const router = createMemoryRouter(appRoutes(), { initialEntries: [`/a/projet/projets/${projId(1)}`] });
     render(
       <SessionGate transport={transport} queryClient={createQueryClient()}>
@@ -144,6 +145,7 @@ describe('#121: Arabic localization gaps', () => {
       { 'GET /v1/web/session': { status: 200, body: { state: 'signed_in', displayName: 'Nadia' } } },
     );
     await setLanguage('ar', document, '');
+    await import('../../apps/comptabilite/screens');
     const router = createMemoryRouter(appRoutes(), { initialEntries: ['/a/comptabilite/rapprocher'] });
     render(
       <SessionGate transport={transport} queryClient={createQueryClient()}>
