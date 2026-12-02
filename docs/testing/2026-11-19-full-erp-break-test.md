@@ -10,7 +10,7 @@ Mosaid is an AI ERP for Moroccan small businesses: construction and aménagement
 
 ## 0. Safety rules (read first, they win over everything else)
 
-1. **Local only.** Run everything on this computer. Never touch the real server (2.31.160.130), mosaid.ma, or any outside account (Meta/WhatsApp, Anthropic, Mistral, Hetzner, Nindohost, Odoo).
+1. **Local only.** Run everything on this computer. Never touch the real server (<live server>), mosaid.ma, or any outside account (Meta/WhatsApp, Anthropic, Mistral, Hetzner, Nindohost, Odoo).
 2. **Fake data only.** Invent every company, person, CIN, ICE, phone number and amount. Never use real people's names, photos or ID numbers. Never read or upload anything from `C:\dev\erp-data\` or from Google Drive.
 3. **No spending.** Keep the AI reader on the fake reader (`INBOX_READER` unset, no `ANTHROPIC_API_KEY` / `MISTRAL_API_KEY` in the test stack). Make no paid API call.
 4. **No secrets in reports.** Never print keys, passwords, PINs or tokens; write "a PIN was entered".

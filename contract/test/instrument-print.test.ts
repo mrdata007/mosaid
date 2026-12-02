@@ -1,7 +1,18 @@
 import { expect, it } from 'vitest';
-import { DEFAULT_PRINT_PROFILE, PrinterSave, PrintProfileSchema, SpecimenConfirmation, SpecimenRequest } from '../src/instrument-print.js';
+import { DEFAULT_PRINT_PROFILE, LivePrint, PrintAnswer, PrinterSave, PrintProfileSchema, SpecimenConfirmation, SpecimenRequest } from '../src/instrument-print.js';
 
 const id = '10000000-0000-4000-8000-000000000001';
+
+it('accepts only saved paper references, unique batch items, and a received PDF hash for an OK answer', () => {
+  const item = { paperId:id,number:'0000080' };
+  expect(LivePrint.safeParse({profileId:id,papers:[item]}).success).toBe(true);
+  for (const papers of [[],[item,item],[{...item,amountCentimes:1}],[{...item,words:'montant'}]]) {
+    expect(LivePrint.safeParse({profileId:id,papers}).success).toBe(false);
+  }
+  expect(PrintAnswer.safeParse({jobId:id,answer:'ok'}).success).toBe(false);
+  expect(PrintAnswer.safeParse({jobId:id,answer:'ok',receivedHash:'a'.repeat(64)}).success).toBe(true);
+  expect(PrintAnswer.safeParse({jobId:id,answer:'lost',reason:' '}).success).toBe(false);
+});
 
 it('accepts only half-millimetre printer and field corrections within twenty millimetres', () => {
   const settings = { ...DEFAULT_PRINT_PROFILE, dx: -200, dy: 200, nudges: { payee: [-5, 15] } };

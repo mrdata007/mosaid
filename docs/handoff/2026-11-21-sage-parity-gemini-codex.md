@@ -22,7 +22,7 @@ Mosaid is an AI ERP for Moroccan small businesses (accounting, stock, constructi
    - Task 1 (Codex): **0260–0263** only.
    - Task 2 (Gemini): **no migration**.
    - Never edit an existing migration; always add a new file.
-5. **Fake data only.** Never touch the live server (mosaid.ma, 2.31.160.130), Brevo, Meta, Google AI Studio, Anthropic, or the tender portal.
+5. **Fake data only.** Never touch the live server (mosaid.ma, <live server>), Brevo, Meta, Google AI Studio, Anthropic, or the tender portal.
    - No real API keys in tests. Never print secrets.
 6. **Money, VAT, ledger, permissions and personal data are enforced in SQL / the API**, never only in the web screens.
 7. **Downloads:**
