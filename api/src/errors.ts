@@ -21,6 +21,9 @@ const NOT_FOUND: readonly DbCode[] = ['not_found'];
 const CONFLICT: readonly DbCode[] = [
   'not_ready',
   'ai_budget_exceeded',
+  // 1130-1131: the AI data text not accepted by the owner; a text that is no longer the latest
+  'ai_data_not_accepted',
+  'terms_outdated',
   'ai_busy',
   'ai_disabled',
   'already_decided',
