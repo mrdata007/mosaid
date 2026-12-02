@@ -9,7 +9,7 @@
 -- stays append-only and untouched. A voided file no longer counts for `transfer_exists` (1037) nor for this guard.
 --
 -- Restated functions (each copied from its last definition on main, only the marked lines changed):
---   app.payroll_run_pay_once            from 1001_payroll_payments.sql:74   (+ the file guard)
+--   app.payroll_run_pay_once            from 1165_ledger_per_bank_account.sql:2186 (per-bank routing kept; + the file guard)
 --   app._payroll_transfer_batch_record  from 1037_payroll_transfer_guards.sql:137 (+ voided files skipped)
 --   app.payroll_transfer_batches_list   from 1003_payroll_bank_transfers.sql:174  (+ voided_at, void_reason)
 
@@ -100,7 +100,7 @@ REVOKE ALL ON FUNCTION app.payroll_transfer_batch_void_once(uuid, uuid, text) FR
 GRANT EXECUTE ON FUNCTION app.payroll_transfer_batch_void_once(uuid, uuid, text) TO app_user;
 
 -- ---------------------------------------------------------------------------------------------
--- 3. app.payroll_run_pay_once, restated from 1001_payroll_payments.sql:74 (P1-12: the file guard)
+-- 3. app.payroll_run_pay_once, restated from 1165_ledger_per_bank_account.sql:2186 (P1-12: the file guard)
 -- ---------------------------------------------------------------------------------------------
 CREATE OR REPLACE FUNCTION app.payroll_run_pay_once(
   p_event uuid,
@@ -136,6 +136,8 @@ DECLARE
   v_ystatus text;
   v_id uuid;
   v_mv uuid;
+  v_target record;
+  v_target_bank uuid;
   v_journal text;
   v_label text;
   v_lines jsonb;
@@ -250,7 +252,13 @@ BEGIN
     p_cash_register, v_mv, v_ref, v_note, app.current_user_id()
   );
 
-  v_journal := CASE WHEN p_method = 'especes' THEN 'CS' ELSE 'BQ' END;
+  IF p_method = 'especes' THEN
+    v_journal := 'CS';
+  ELSE
+    SELECT * INTO v_target FROM app._ledger_bank_target(c, p_bank_account);
+    v_target_bank := v_target.bank_account_id;
+    v_journal := v_target.journal_code;
+  END IF;
   v_label := CASE p_kind
     WHEN 'wages' THEN 'Paiement salaires '
     WHEN 'cnss'  THEN 'Paiement CNSS '
@@ -262,6 +270,8 @@ BEGIN
     jsonb_build_object('key', v_rule_key, 'debit', p_amount_centimes, 'credit', 0),
     CASE WHEN p_method = 'especes'
       THEN jsonb_build_object('key', 'cash', 'cash_register_id', p_cash_register, 'debit', 0, 'credit', p_amount_centimes)
+      WHEN v_target_bank IS NOT NULL
+      THEN jsonb_build_object('key', 'bank', 'bank_account_id', v_target_bank, 'debit', 0, 'credit', p_amount_centimes)
       ELSE jsonb_build_object('key', 'bank', 'debit', 0, 'credit', p_amount_centimes)
     END
   );
