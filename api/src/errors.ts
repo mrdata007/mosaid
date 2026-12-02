@@ -156,6 +156,10 @@ const CONFLICT: readonly DbCode[] = [
   'transfer_exists',
   // W4-4 (1030)
   'occasional_cheque_unsupported',
+  // 1120 CNSS e-BDS
+  'cnss_preetabli_other_month',
+  'cnss_preetabli_other_affiliate',
+  'cnss_company_number_missing',
 ];
 
 function statusOf(code: DbCode): number {
@@ -185,6 +189,8 @@ const DETAIL_CODES: readonly string[] = [
   'rib_missing',
   'rib_invalid',
   'transfer_exists',
+  // 1120: the line number of a refused préétabli ('line N'), nothing else.
+  'cnss_preetabli_invalid',
 ];
 const DETAIL_MAX = 500;
 const CHEQUE_DATE_ERROR = {

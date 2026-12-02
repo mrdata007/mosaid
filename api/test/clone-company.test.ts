@@ -25,6 +25,7 @@ import { decryptStream, encryptStream, newDataKey, unwrapKey, wrapKey } from '..
 import { SILHOUETTE_PNG } from '../src/files/silhouette.js';
 import { buildServer } from '../src/server.js';
 import { bearer, fakeSessions, poolFor, testConfig } from './helpers.js';
+import { preetabliLines } from '../../contract/test/cnss-fixture.js';
 import { useSeedCostBasis as useSeedBasisForSwitch } from '../../db/src/seed.js';
 
 // The TTC -> HT switch needs an outside-VAT (ttc) company to start from; seeds are ht since S4 (#85).
@@ -335,6 +336,25 @@ beforeAll(async () => {
       "SELECT app.payroll_occasional_payee_save_once($1, NULL, 'Prestataire Synthétique', 'ZS123456', 'Adresse synthétique')::text AS id", [randomUUID()]);
     await q("SELECT app.payroll_occasional_create_once($1, $2, '2026-01-15', 150000, 'Travail synthétique', 'virement')", [randomUUID(), payee!.id]);
   });
+  // 1120: a fictitious CNSS préétabli of January (its lines) and one BDS handed out (pay_declarations), never copied.
+  await query(`INSERT INTO company_legal_details (company_id, cnss_number) VALUES ($1, '2468107')
+               ON CONFLICT (company_id) DO UPDATE SET cnss_number = excluded.cnss_number`, [sourceId]);
+  await t.asUser(source.as('owner'), async (q) => {
+    const [pre] = await q<{ id: string }>('SELECT app.payroll_cnss_preetabli_import_once($1, 2026, 1, $2, $3, $4::text[])::text AS id',
+      [randomUUID(), 'AFFEBDS_2468107_202601.txt', 'c'.repeat(64), preetabliLines({ period: '202601' })]);
+    await q("SELECT app.payroll_cnss_bds_record(2026, 1, $1, 'DS_2468107_202601.txt', $2, 2088)", [pre!.id, 'd'.repeat(64)]);
+  });
+  // Payroll C11 (1110-1111): the 9421 declarant (commune), one employee's declaration identity, one IR payment and one
+  // export trace row, all fictitious, never copied.
+  await t.asUser(source.as('owner'), async (q) => {
+    await q("SELECT app.payroll_dts_declarant_set_once($1, '141.01.01', NULL, NULL, NULL, NULL, NULL)", [randomUUID()]);
+    await q("SELECT app.payroll_dts_identity_set_once($1, $2, 'SYNTHETIQUE', 'OUVRIER', 'cin', NULL, NULL, '0001')", [randomUUID(), source.prod.e1]);
+    await q("SELECT app.payroll_ir_remittance_add_once($1, 2026, 1, '2026-02-10', 1000, 0, 0, 'SIR', 'REF-SYNTH', NULL)", [randomUUID()]);
+  });
+  // The trace is written by the file route only when nothing is missing; the fixture company is not complete, so the row
+  // is inserted directly (the table refuses updates and deletes, not inserts by the migration login).
+  await query(`INSERT INTO payroll_dts_exports (company_id, year, format, people, occasional, exported_by)
+               SELECT $1, 2026, 'zip', 1, 0, m.user_id FROM memberships m WHERE m.company_id = $1 ORDER BY m.user_id LIMIT 1`, [sourceId]);
   expect(await one('SELECT day_rate_centimes::int AS rate FROM employees WHERE id=$1', [source.prod.e1])).toEqual({ rate: 23456 });
   dataKey.fill(0);
 });

@@ -45,6 +45,9 @@ ALLOWLIST.add('ledger_supplier_discount_accounts');
 for (const name of ['tender_notice_ai', 'ai_platform_switch', 'ai_platform_budget', 'ai_platform_usage']) ALLOWLIST.add(name);
 // Finance agent V1 (0706): global rule/section permission matrix (no company column; RLS on, no policy, no app_user grant).
 ALLOWLIST.add('finance_rule_permissions');
+// Payroll C11 (1110): the DGI commune list of the salary declaration (Annexe 2, DTS v5.1), global reference data; RLS on,
+// no policy, no grant (read through app.payroll_dts_communes, payroll guard).
+ALLOWLIST.add('dts_communes');
 
 let t: TestDb;
 
@@ -167,6 +170,10 @@ describe('RLS meta', () => {
   }
   // W4-4 (1030): occasional payees and payments, same rules.
   for (const name of ['occasional_payees', 'occasional_payments']) OWNER_POLICY.add(name);
+  // 1120: CNSS préétablis, their lines and the declarations handed out, same rules.
+  for (const name of ['cnss_preetablis', 'cnss_preetabli_lines', 'pay_declarations']) OWNER_POLICY.add(name);
+  // Payroll C11 (1110): the declarant, the employees' declaration identity, the IR payments and the export trace, same rules.
+  for (const name of ['payroll_dts_declarants', 'employee_pay_identities', 'payroll_ir_remittances', 'payroll_dts_exports']) OWNER_POLICY.add(name);
   // sage-task-3
   OWNER_POLICY.add('bank_statements');
   OWNER_POLICY.add('bank_statement_lines');

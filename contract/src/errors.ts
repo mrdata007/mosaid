@@ -88,6 +88,10 @@ export const API_ONLY_CODES = [
   // Payroll C8 SIMT (1036): dedicated SIMT emitter code missing/invalid in payroll_settings, or ASCII name empty (409)
   'simt_emitter_code_missing',
   'simt_name_empty',
+  // 1120 CNSS e-BDS: the month's BDS file cannot be written yet; payroll.cnss_month + planBds name every reason (409).
+  'cnss_bds_refused',
+  // Payroll C11: the DTS file of a year whose missing list is not empty (409, payroll.dts_year names each item).
+  'dts_incomplete',
 ] as const;
 
 /** Codes raised by the database (RAISE EXCEPTION '<code>' in db/migrations), passed through. */
@@ -326,6 +330,14 @@ export const DB_CODES = [
   'payslip_incomplete',
   // W4-4 (1030): an occasional payment by cheque is refused until it goes through the cheque register (0991) (409).
   'occasional_cheque_unsupported',
+  // 1120 CNSS e-BDS: a préétabli file that is not one (400, detail 'line N'), of another month or another affiliate, or the
+  // company has no CNSS number (409).
+  'cnss_preetabli_invalid',
+  'cnss_preetabli_other_month',
+  'cnss_preetabli_other_affiliate',
+  'cnss_company_number_missing',
+  // Payroll C11 (1110): a matricule that is not digits only (400; the DTS file types it as a number).
+  'matricule_digits_only',
   // 0972: payroll comes with the Pro and Marchés plans; the owner of an Atelier company cannot switch it on (403).
   'plan_upgrade_required',
   // Payroll C8 (1000-1003, 1037): advance balance exceeded (409); cannot reverse paid run (409);

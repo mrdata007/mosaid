@@ -1290,6 +1290,21 @@ const BODIES: Record<string, () => Promise<object>> = {
   'payroll.occasional_confirm': async () => ({ clientEventId: randomUUID(), paymentId: randomUUID() }),
   'payroll.occasional_reverse': async () => ({ clientEventId: randomUUID(), paymentId: randomUUID(), reason: 'Erreur fictive' }),
   'payroll.occasional_year': async () => ({ year: 2026 }),
+  // 1120: CNSS e-BDS (the import and the download record are internal ops, called by their routes only)
+  'payroll.cnss_month': async () => ({ year: 2026, month: 11 }),
+  // Payroll C11 (1110-1111): the annual salary declaration; an unknown remittance answers not_found
+  'payroll.dts_communes': async () => ({}),
+  'payroll.dts_declarant': async () => ({}),
+  'payroll.dts_declarant_set': async () => ({ clientEventId: randomUUID(), communeCode: '000.00.00', fax: null, ownerLastName: null,
+    ownerFirstName: null, ownerIdDocType: null, ownerIdNumber: null }),
+  'payroll.dts_identities': async () => ({}),
+  'payroll.dts_identity_set': async () => ({ clientEventId: randomUUID(), employeeId: prod.e1, lastName: 'FICTIF', firstName: 'PRENOM',
+    idDocType: 'cin', taxId: null, pprNumber: null, employeeNumber: null }),
+  'payroll.ir_remittances': async () => ({ year: 2026 }),
+  'payroll.ir_remittance_add': async () => ({ clientEventId: randomUUID(), year: 2026, month: 1, paidOn: '2026-02-10', principalCentimes: 1000,
+    penaltyCentimes: 0, majorationCentimes: 0, means: 'SIR', reference: null, receiptNumber: null }),
+  'payroll.ir_remittance_cancel': async () => ({ clientEventId: randomUUID(), remittanceId: randomUUID() }),
+  'payroll.dts_year': async () => ({ year: 2026 }),
   // sage-task-3
   'bank_statements.accountant': async () => ({ clientEventId: randomUUID(), lineId: randomUUID(), flag: true }),
   'bank_statements.window': async () => ({ clientEventId: randomUUID(), days: 7 }),

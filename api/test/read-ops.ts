@@ -50,6 +50,14 @@ export const READ_OPS = new Set([
   'payroll.occasional_payees_list',
   'payroll.occasional_rate',
   'payroll.occasional_year',
+  // 1120: CNSS e-BDS
+  'payroll.cnss_month',
+  // Payroll C11 (1110-1111): the annual salary declaration (DGI état 9421)
+  'payroll.dts_communes',
+  'payroll.dts_declarant',
+  'payroll.dts_identities',
+  'payroll.ir_remittances',
+  'payroll.dts_year',
   // 0201 (automatic e-mails)
   'customers.get_mail',
   // 0202
