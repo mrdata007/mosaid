@@ -520,6 +520,7 @@
     "ai_unavailable": "L'IA n'est pas disponible sur ce serveur pour le moment. Réessayez plus tard.",
     "ai_disabled": "L'IA n'est pas activée pour votre société.",
     "ai_budget_exceeded": "Budget IA du mois atteint : la lecture n'a pas été lancée.",
+    "ai_data_not_accepted": "IA coupée : le propriétaire doit accepter le document « Données et IA » dans Paramètres › Documents acceptés.",
     "ai_busy": "Une tâche IA est déjà en cours sur cet appel d'offres. Attendez qu'elle se termine.",
     "ai_lines_exist": "Le bordereau a déjà des lignes : videz-le ou décochez les lignes.",
     "too_many": "20 alertes maximum : supprimez-en une.",

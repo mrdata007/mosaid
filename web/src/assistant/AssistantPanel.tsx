@@ -335,6 +335,7 @@ const KNOWN_TEXT_ERRORS = [
   'text_chat_off',
   'forbidden_role',
   'ai_budget_exceeded',
+  'ai_data_not_accepted',
   'rate_limited',
   'ai_busy',
   'account_read_only',
