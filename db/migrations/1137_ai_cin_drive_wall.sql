@@ -1,12 +1,12 @@
--- 1137 (Issue #268, hardening of #183 / 1135): a Drive document of type 'cin' (a copy of a national identity card)
--- never reaches an AI channel, wherever it is filed: not only in the RH tree (app.drive_level, 0950) or when linked
+-- 1137 (Issue #268, hardening of #183 / 1135): a Drive document whose type is an identity paper ('cin', 'cni',
+-- 'carte_sejour', 'passeport', any case; lead decision) never reaches an AI channel, wherever it is filed: not only in the RH tree (app.drive_level, 0950) or when linked
 -- to an RH record (1135). A CIN filed in Ventes with no link, or linked to a project, was visible to an Owner talking
 -- to Mosaid (voice / text chat) or through a connector.
 --
 -- app.drive_doc_visible(folder, linked type, linked id) does not receive the document type, so this file adds the
 -- 4-argument form app.drive_doc_visible(folder, linked type, linked id, doc type): the 1135 body (restated from
 -- db/migrations/1135_ai_rh_drive_wall.sql, its highest definition; helpers app.drive_level 0950,
--- app._chatter_visible 0046, app._payroll_ai_channel 0950 unchanged since) plus the CIN rule. The 3-argument form
+-- app._chatter_visible 0046, app._payroll_ai_channel 0950 unchanged since) plus the identity-paper rule (best effort: doc_type is a free-text code). The 3-argument form
 -- is left as 1135 installed it for its other callers (_drive_doc_for_write / _drive_doc_for_manage write gates and
 -- app.project_journal: no model-facing op reaches them; api/test/ai-rh-drive-scan.test.ts fails if one ever does).
 -- Switched to the 4-argument form:
@@ -27,8 +27,9 @@ CREATE FUNCTION app.drive_doc_visible(p_folder uuid, p_linked_type app.chatter_r
     IF app.drive_level(p_folder) NOT IN ('read', 'write') THEN
       RETURN false;
     END IF;
-    -- 1137 (#268): an identity card copy never reaches an AI channel, in any folder, linked or not.
-    IF p_doc_type = 'cin' AND app._payroll_ai_channel() THEN
+    -- 1137 (#268): an identity paper (CIN, CNI, residence card, passport) never reaches an AI channel, in any folder,
+    -- linked or not. Best effort: doc_type is a free-text code, a paper saved under another type is not caught here.
+    IF lower(p_doc_type) IN ('cin', 'cni', 'carte_sejour', 'passeport') AND app._payroll_ai_channel() THEN
       RETURN false;
     END IF;
     IF p_linked_type IS NULL THEN

@@ -15,6 +15,8 @@ import { afterAll, beforeAll, expect, it } from 'vitest';
 import { createTestDb, type TestDb } from '../../db/src/testing.js';
 import { MCP_INTERNAL_OPS, TOOL_OPS } from '../src/mcp/tools.js';
 import { INTERNAL_REGISTRY, REGISTRY } from '../src/registry/index.js';
+import { READ_TOOL_OPS } from '../src/mcp/tools-read.js';
+import { VOICE_TOOLS } from '../src/voice-chat/tools.js';
 
 /** Reviewed functions that read a wage source, reachable from a model-facing op, without the wall. */
 const REVIEWED: Record<string, [reason: string, sha256: string]> = {
@@ -22,6 +24,15 @@ const REVIEWED: Record<string, [reason: string, sha256: string]> = {
     '4a50b3126cd0b3afc065ce058b59b2d89e5d3d6db6eb9d20f210c857649df0fc'],
 };
 
+/**
+ * Ops the model-backed routes run outside the tool lists, all on the AI channel: the tender reader
+ * (api/src/ai/routes.ts: begin / finish and the document + file reads it opens), the voice name flow
+ * (api/src/voice/routes.ts), and the text / voice chat begin (api/src/text-chat, api/src/voice-chat).
+ */
+const MODEL_ROUTE_OPS = ['ai.tender_read_begin', 'ai.tender_go_begin', 'ai.finish', 'drive_documents.get', 'files.get',
+  'files.open_drive', 'voice.name_lookup', 'voice.name_begin', 'voice.name_finish', 'text_chat.begin', 'voice_chat.begin'];
+/** Schemas whose every function runs for a model-backed worker (finance agent, inbox reader, notice reader): all roots. */
+const MODEL_SCHEMAS = ['finance.', 'intake.', 'notice_reader.'];
 const SCHEMAS = ['app', 'finance', 'auth', 'staff', 'intake', 'notice_reader', 'public'];
 const BARE = ['app', 'finance', 'public'];
 /** A wage source named in SQL code: the columns, the derived labour, the wage views, the pay terms table. */
@@ -96,7 +107,7 @@ const unwalledOps = (ops: Record<string, string>): string[] => Object.entries(op
 
 const modelOps = (): Record<string, string> => {
   const roots: Record<string, string> = {};
-  for (const name of new Set([...Object.values(TOOL_OPS).flat(), ...MCP_INTERNAL_OPS])) {
+  for (const name of new Set([...Object.values(TOOL_OPS).flat(), ...MCP_INTERNAL_OPS, ...MODEL_ROUTE_OPS])) {
     const e = REGISTRY.get(name) ?? INTERNAL_REGISTRY.get(name);
     expect(e, name).toBeDefined();
     roots[name] = e!.sql;
@@ -105,7 +116,7 @@ const modelOps = (): Record<string, string> => {
 };
 const modelRoots = (b: Bodies): Record<string, string> => {
   const roots = modelOps();
-  for (const fn of b.keys()) if (fn.startsWith('finance.')) roots[fn] = `${fn}()`;
+  for (const fn of b.keys()) if (MODEL_SCHEMAS.some((x) => fn.startsWith(x))) roots[fn] = `${fn}()`;
   return roots;
 };
 
@@ -121,7 +132,12 @@ afterAll(async () => { await t?.db.close(); });
 it('the scan sees the installed wall: run_step_minutes refuses on an AI channel, runs.get is a model-facing op', () => {
   expect(bodies.size).toBeGreaterThan(500);
   expect(bodies.get('app.run_step_minutes')!.code).toMatch(/IF app\._payroll_ai_channel\(\) THEN\s+RAISE EXCEPTION 'forbidden_role'/);
-  expect(Object.keys(modelOps())).toContain('runs.get');
+  const roots = Object.keys(modelRoots(bodies));
+  expect(roots).toContain('runs.get');
+  // The voice and text chat tools are roots (their ops are in TOOL_OPS); so are the model routes and worker schemas.
+  for (const tool of VOICE_TOOLS) for (const op of READ_TOOL_OPS[tool]) expect(roots, op).toContain(op);
+  for (const op of MODEL_ROUTE_OPS) expect(roots, op).toContain(op);
+  for (const x of MODEL_SCHEMAS) expect(roots.some((r) => r.startsWith(x)), x).toBe(true);
   expect(stripComments(REGISTRY.get('runs.get')!.sql)).toMatch(/has_permission\('costs\.view'\) AND NOT app\._payroll_ai_channel\(\)/);
 });
 

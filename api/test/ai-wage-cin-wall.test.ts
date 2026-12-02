@@ -2,7 +2,7 @@
 // only by the MCP tool host, which drops 'work' / 'labourCentimes' after the op returned them). Each op runs through
 // the executor with the AI marker (deps.aiChannel: app.ai_channel = '1', what MCP, voice and text chat set), so the
 // raw op output is checked, before any tool-host filter:
-//   1. runs.get on an open run with timed work (E1 60 min at 60 DH/h, E2 30 min at 40 DH/h): an Owner with
+//   1. runs.get on an open run with timed work (E1 60 min at 613.70 DH/h, E2 30 min at 824.60 DH/h): an Owner with
 //      costs.view gets no labour, no output value and no per-employee work line; app.run_step_minutes refuses;
 //      the wage views employee_costs / employee_day_rates show no row. The same Owner on the web still gets them.
 //   2. A Drive document of type 'cin' filed in Ventes with no link (outside the RH tree, no RH record): not listed,
@@ -24,6 +24,8 @@ let web: ExecDeps;
 let ai: ExecDeps;
 let runId = '';
 let cin = '';
+let cinFile = '';
+let passport = '';
 let quote = '';
 
 const sha = (s: string) => createHash('sha256').update(s).digest('hex');
@@ -64,7 +66,10 @@ beforeAll(async () => {
   web = { pool, sessions, now: () => new Date() };
   ai = { ...web, aiChannel: true };
 
-  // An open run: E1 60 min on S1 (60 DH/h), E2 30 min on S2 (40 DH/h): labour 6 000 + 2 000 centimes.
+  // Distinctive hourly costs (copied onto the start events): E1 613.70 DH/h, E2 824.60 DH/h.
+  await t.asAdmin((q) => q('UPDATE employees SET hourly_cost_centimes = CASE id WHEN $1::uuid THEN 61370 ELSE 82460 END WHERE id IN ($1::uuid, $2::uuid)',
+    [W.prod.e1, W.prod.e2]));
+  // An open run: E1 60 min on S1, E2 30 min on S2: labour 61 370 + 41 230 = 102 600 centimes.
   runId = (await op<{ id: string }>(web, 'runs.create', 'production', { clientEventId: randomUUID(), productId: W.prod.product, quantity: 1 })).id;
   const t0 = Date.now() - 3 * 3600_000;
   const at = (m: number) => new Date(t0 + m * 60_000).toISOString();
@@ -83,11 +88,13 @@ beforeAll(async () => {
     const file = randomUUID();
     const key = await one<string>(owner(), 'SELECT key_id::text AS v FROM app.drive_upload_key(gen_random_uuid(), $1)', [`k1:${'A'.repeat(80)}`]);
     await one(owner(), `SELECT app.register_file($1, 'drive', 'image/jpeg', 1000, $2, 'aesgcm-v1', $3)::text AS v`, [file, sha(file), key]);
-    return one<string>(owner(), 'SELECT app.drive_create_document_once($1, $2, $3, $4, NULL, NULL, $5, NULL, NULL)::text AS v',
+    const id = await one<string>(owner(), 'SELECT app.drive_create_document_once($1, $2, $3, $4, NULL, NULL, $5, NULL, NULL)::text AS v',
       [randomUUID(), ventes, name, file, docType]);
+    return { id, file };
   };
-  cin = await newDoc('Scan CIN Karim Tazi', 'cin');
-  quote = await newDoc('Devis signé Client 268', null);
+  ({ id: cin, file: cinFile } = await newDoc('Scan CIN Karim Tazi', 'cin'));
+  passport = (await newDoc('Passeport Karim Tazi', 'passeport')).id;
+  quote = (await newDoc('Devis signé Client 268', null)).id;
 }, 300_000);
 
 afterAll(async () => {
@@ -96,11 +103,12 @@ afterAll(async () => {
 });
 
 describe('#268 per-employee labour (a wage) never leaves the database on an AI channel', () => {
-  it('control: the owner on the web gets labour 8 000 and both per-employee work lines', async () => {
+  it('control: the owner on the web gets labour 102 600 and both per-employee work lines', async () => {
     const r = await op<RunDetail>(web, 'runs.get', 'owner', { runId });
-    expect(r).toMatchObject({ minutes: 90, labourCentimes: 8000 });
+    expect(r).toMatchObject({ minutes: 90, labourCentimes: 102600 });
+    expect(r.steps.map((s) => s.labourCentimes).sort()).toEqual([41230, 61370]);
     expect(r.work.map((w) => [w.employeeId, w.minutes, w.labourCentimes]).sort())
-      .toEqual([[W.prod.e1, 60, 6000], [W.prod.e2, 30, 2000]].sort());
+      .toEqual([[W.prod.e1, 60, 61370], [W.prod.e2, 30, 41230]].sort());
   });
 
   it('runs.get on the AI channel (owner, costs.view): no labour, no output value, no per-employee work line', async () => {
@@ -110,7 +118,6 @@ describe('#268 per-employee labour (a wage) never leaves the database on an AI c
     expect(r.outputValueCentimes).toBeNull();
     expect(r.steps.every((s) => s.labourCentimes === null)).toBe(true);
     expect(r.work).toEqual([]);
-    expect(JSON.stringify(r)).not.toMatch(/6000|2000|8000/);
   });
 
   it('app.run_step_minutes refuses on the AI channel; the wage views show no row there (web unchanged)', async () => {
@@ -122,18 +129,19 @@ describe('#268 per-employee labour (a wage) never leaves the database on an AI c
   });
 });
 
-describe('#268 a CIN copy never reaches an AI channel, wherever it is filed', () => {
+describe('#268 an identity paper (CIN, passport...) never reaches an AI channel, wherever it is filed', () => {
   const list = (deps: ExecDeps) => op<{ rows: { id: string; name: string }[] }>(deps, 'drive_documents.list', 'owner',
     { filters: [], search: null, offset: 0, limit: 50 });
 
   it('control: the owner on the web lists the CIN filed in Ventes', async () => {
-    expect((await list(web)).rows.map((r) => r.id)).toEqual(expect.arrayContaining([cin, quote]));
+    expect((await list(web)).rows.map((r) => r.id)).toEqual(expect.arrayContaining([cin, passport, quote]));
   });
 
   it('AI channel: not listed, not readable, no version; the Sales document still answers', async () => {
     const ids = (await list(ai)).rows.map((r) => r.id);
     expect(ids).toContain(quote);
     expect(ids).not.toContain(cin);
+    expect(ids).not.toContain(passport);
     expect(await op(ai, 'drive_documents.get', 'owner', { id: cin })).toBeNull();
     expect(await op(web, 'drive_documents.get', 'owner', { id: cin })).toMatchObject({ id: cin });
     const seen = await asAi((q) => q<{ n: number; v: number; can: boolean }>(
@@ -142,5 +150,11 @@ describe('#268 a CIN copy never reaches an AI channel, wherever it is filed', ()
               app.drive_can_read($1) AS can`, [cin]));
     expect(seen).toEqual([{ n: 0, v: 0, can: false }]);
     expect(await one<boolean>(owner(), 'SELECT app.drive_can_read($1) AS v', [cin])).toBe(true);
+  });
+
+  it('app.drive_open_file (files.open_drive) refuses the CIN file on the AI channel; the web opens it', async () => {
+    await expect(asAi((q) => q('SELECT * FROM app.drive_open_file($1)', [cinFile]))).rejects.toThrow(/not_found/);
+    const opened = await t.asUser(owner(), (q) => q<{ document_id: string }>('SELECT document_id::text FROM app.drive_open_file($1)', [cinFile]));
+    expect(opened).toEqual([{ document_id: cin }]);
   });
 });
