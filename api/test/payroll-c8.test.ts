@@ -475,6 +475,73 @@ describe('C8 HTTP endpoints and executor integration', () => {
     }
   });
 
+  it('HTTP transfer-file refuses 409 transfer_already_paid without writing a batch when wages are paid between data read and batch record (#246)', async () => {
+    const opened = await runOp(exec, REGISTRY.get('payroll.run_open')!, tokens.rh, {
+      clientEventId: randomUUID(), year: 2026, month: 4,
+    }) as { id: string };
+    const runApr = opened.id;
+    await runOp(exec, REGISTRY.get('payroll.run_compute')!, tokens.rh, { runId: runApr });
+    await runOp(exec, REGISTRY.get('payroll.run_check')!, tokens.owner, { clientEventId: randomUUID(), runId: runApr });
+    await runOp(exec, REGISTRY.get('payroll.run_post')!, tokens.owner, { clientEventId: randomUUID(), runId: runApr });
+
+    const paySummary = await runOp(exec, REGISTRY.get('payroll.run_payments_list')!, tokens.rh, { runId: runApr }) as {
+      totals: { wages: { remainingCentimes: number } };
+    };
+    const wagesDue = paySummary.totals.wages.remainingCentimes;
+    expect(wagesDue).toBeGreaterThan(0);
+
+    // Intercept the pool right after _payroll_run_transfer_data commits and before
+    // _payroll_transfer_batch_record opens its transaction (no nested connection on PGlite).
+    let sawTransferData = false;
+    let paidBetween = false;
+    const racingPool: DbPool = {
+      connect: async () => {
+        if (sawTransferData && !paidBetween) {
+          paidBetween = true;
+          await runOp(exec, REGISTRY.get('payroll.run_pay')!, tokens.owner, {
+            clientEventId: randomUUID(),
+            runId: runApr,
+            kind: 'wages',
+            method: 'virement',
+            paidOn: '2026-03-31',
+            amountCentimes: wagesDue,
+            bankAccountId: bankId,
+            cashRegisterId: null,
+            reference: 'VIR-APR-RACE',
+            note: null,
+          });
+        }
+        const conn = await pool.connect();
+        return {
+          query: async <T>(sql: string, params?: unknown[]) => {
+            if (sql.includes('app._payroll_run_transfer_data')) sawTransferData = true;
+            return conn.query<T>(sql, params);
+          },
+          release: () => conn.release(),
+        };
+      },
+      end: () => Promise.resolve(),
+    };
+
+    const app = buildServer({ db: racingPool, config: testConfig({ filesMasterKey: MASTER }), sessions: exec.sessions, now: exec.now });
+    try {
+      const res = await app.inject({
+        method: 'POST',
+        url: `/v1/payroll/runs/${runApr}/transfer-file`,
+        headers: { 'x-mosaid-web': '1', authorization: `Bearer ${tokens.rh}` },
+        payload: { format: 'csv', bankAccountId: bankId, executionDate: '2026-03-31' },
+      });
+      expect(paidBetween).toBe(true);
+      expect(res.statusCode).toBe(409);
+      expect(res.json()).toEqual({ code: 'transfer_already_paid' });
+
+      const batches = await runOp(exec, REGISTRY.get('payroll.transfer_batches_list')!, tokens.rh, { runId: runApr }) as unknown[];
+      expect(batches).toEqual([]);
+    } finally {
+      await app.close();
+    }
+  });
+
   it('gives an advance via payroll.advance_give and streams a bilingual PDF receipt', async () => {
     const app = buildServer({ db: pool, config: testConfig({ filesMasterKey: MASTER }), sessions: exec.sessions, now: exec.now });
     try {

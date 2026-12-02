@@ -359,4 +359,38 @@ describe('run payments (4432 / 4441 / 44525) posted under pay_run and AI wall', 
     await expect(one<{ d: Json }>(as(a, 'rh'), `SELECT app._payroll_run_transfer_data($1, NULL) AS d`, [run3]))
       .rejects.toThrow('transfer_already_paid');
   });
+
+  it('re-checks unpaid wages under FOR UPDATE in _payroll_transfer_batch_record when payment lands after data read (#246)', async () => {
+    const run6 = await openAndPostMonth(a, 2026, 6, []);
+    const tdata = (await one<{ d: Json }>(as(a, 'rh'), `SELECT app._payroll_run_transfer_data($1, NULL) AS d`, [run6])).d;
+    const bens = tdata.beneficiaries as { net_to_pay_centimes: number }[];
+    const virementTotal = bens.reduce((s, b) => s + Number(b.net_to_pay_centimes), 0);
+    expect(virementTotal).toBeGreaterThan(0);
+
+    const paySummary6 = (await one<{ r: Json }>(as(a, 'rh'), LIST_PAY, [run6])).r;
+    const wagesDue = Number(paySummary6.totals.wages.due_centimes);
+    const cashOnlyPart = wagesDue - virementTotal;
+    expect(cashOnlyPart).toBeGreaterThan(0);
+
+    // Paying the cash-only employee leaves remaining unpaid wages == virementTotal (exact boundary -> allowed).
+    await q(as(a, 'owner'), PAY_RUN, [
+      randomUUID(), run6, 'wages', 'especes', '2026-06-30', cashOnlyPart, null, cashBox, null, 'Paie espèces juin',
+    ]);
+    await q(as(a, 'rh'), `SELECT app._payroll_transfer_batch_record($1, 'csv', $2, $3, $4, 'paie-06.csv', $5, '{}'::jsonb)`, [
+      run6, bankId, bens.length, virementTotal, 'c'.repeat(64),
+    ]);
+
+    // Recording even 1 more centime of wages drops remaining unpaid wages below virementTotal:
+    // _payroll_transfer_batch_record must refuse under FOR UPDATE with transfer_already_paid (even with confirm_reissue = true)
+    // and must not insert a batch row.
+    await q(as(a, 'owner'), PAY_RUN, [
+      randomUUID(), run6, 'wages', 'virement', '2026-06-30', 1, bankId, null, 'VIR-0626-PART', null,
+    ]);
+    await expect(q(as(a, 'rh'), `SELECT app._payroll_transfer_batch_record($1, 'csv', $2, $3, $4, 'paie-06-late.csv', $5, '{}'::jsonb, true)`, [
+      run6, bankId, bens.length, virementTotal, 'd'.repeat(64),
+    ])).rejects.toThrow('transfer_already_paid');
+
+    const batches = (await one<{ r: Json[] }>(as(a, 'rh'), `SELECT app.payroll_transfer_batches_list($1) AS r`, [run6])).r;
+    expect(batches).toHaveLength(1);
+  });
 });
