@@ -1,0 +1,176 @@
+// Issue #268 (1136): no wage or per-employee labour cost reaches any AI model, enforced in the database. A scan over
+// the installed database (real migrations, PGlite) that fails when a future change opens a new path:
+//   1. every function a model-facing op reaches (MCP, voice and text chat tools, the finance agent's functions;
+//      walked through every function call, any schema prefix or a bare name) whose code names a wage source (an
+//      hourly cost, day / hourly rate, monthly base, a labour amount or the wage views) either applies the AI wall
+//      (app._payroll_ai_channel / app._payroll_wall / app.require_payroll_enabled: it refuses or shows nothing on an
+//      AI channel; the walk does not go below it) or is reviewed below (reason + sha256 of the reviewed body; the
+//      walk does not go below a reviewed function either: its review covers what it returns);
+//   2. every model-facing op whose OWN SQL names a wage source or returns a wage-like key (labour, wage, salary,
+//      hourly, day rate) applies the AI wall in that SQL (runs.get, 1136).
+// So adding, say, timesheets.list (app.timesheet_line_cost: the hourly cost of one person's line) to a model tool
+// fails here until that path is walled. A negative probe (rolled back) proves a new reader and a new op are caught.
+import { createHash } from 'node:crypto';
+import { afterAll, beforeAll, expect, it } from 'vitest';
+import { createTestDb, type TestDb } from '../../db/src/testing.js';
+import { MCP_INTERNAL_OPS, TOOL_OPS } from '../src/mcp/tools.js';
+import { INTERNAL_REGISTRY, REGISTRY } from '../src/registry/index.js';
+
+/** Reviewed functions that read a wage source, reachable from a model-facing op, without the wall. */
+const REVIEWED: Record<string, [reason: string, sha256: string]> = {
+  'app.run_step_times': ['0050 "time is not money": step, employee, minutes only; the hourly cost of app._run_minutes is not returned',
+    '4a50b3126cd0b3afc065ce058b59b2d89e5d3d6db6eb9d20f210c857649df0fc'],
+};
+
+const SCHEMAS = ['app', 'finance', 'auth', 'staff', 'intake', 'notice_reader', 'public'];
+const BARE = ['app', 'finance', 'public'];
+/** A wage source named in SQL code: the columns, the derived labour, the wage views, the pay terms table. */
+const WAGE = /\b(?:hourly_cost_centimes|day_rate_centimes|hourly_rate_centimes|base_monthly_centimes|labou?r_centimes|employee_costs|employee_day_rates|employee_pay_terms)\b/i;
+/** A wage-like key an op returns (a JSON key in its SQL). */
+const WAGE_KEY = /'[a-z_]*(?:labou?r|wage|salar|hourly|day_?rate)[a-z_]*'/i;
+const WALL = /\bapp\.(?:_payroll_ai_channel|_payroll_wall|require_payroll_enabled)\s*\(/;
+const CALL = /(?<![\w.])(?:([a-z_][a-z0-9_]*)\s*\.\s*)?([a-z_][a-z0-9_]*)\s*\(/gi;
+
+type Bodies = Map<string, { raw: string; code: string }>;
+type Query = <T>(sql: string, args?: unknown[]) => Promise<T[]>;
+
+const lf = (s: string) => s.replace(/\r\n/g, '\n');
+const stripComments = (s: string) => s.replace(/\/\*[\s\S]*?\*\//g, ' ').replace(/--[^\n]*/g, ' ');
+const sha = (s: string) => createHash('sha256').update(s, 'utf8').digest('hex');
+
+async function load(q: Query): Promise<Bodies> {
+  const rows = await q<{ name: string; body: string }>(
+    `SELECT n.nspname || '.' || p.proname AS name, string_agg(p.prosrc, E'\\n' ORDER BY p.oid::regprocedure::text) AS body
+       FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+       JOIN pg_language l ON l.oid = p.prolang
+      WHERE n.nspname = ANY ($1::text[]) AND l.lanname IN ('sql', 'plpgsql')
+      GROUP BY 1`, [SCHEMAS]);
+  return new Map(rows.map((r) => [r.name.toLowerCase(), { raw: lf(r.body), code: stripComments(lf(r.body)) }]));
+}
+
+function calls(b: Bodies, sql: string): string[] {
+  const out = new Set<string>();
+  for (const m of stripComments(sql).matchAll(CALL)) {
+    const schema = m[1]?.toLowerCase();
+    const fn = m[2]!.toLowerCase();
+    if (schema) {
+      if (b.has(`${schema}.${fn}`)) out.add(`${schema}.${fn}`);
+    } else {
+      for (const s of BARE) if (b.has(`${s}.${fn}`)) out.add(`${s}.${fn}`);
+    }
+  }
+  return [...out];
+}
+
+const reviewedOk = (b: Bodies, fn: string) => REVIEWED[fn]?.[1] === sha(b.get(fn)?.raw ?? '');
+
+/**
+ * Every reachable function that reads a wage source and is neither walled nor a reviewed body, with the path that
+ * reaches it. The walk stops at a walled function and at a reviewed one; a reviewed function is reported in `reached`.
+ */
+function wageLeaks(b: Bodies, roots: Record<string, string>, reached = new Set<string>()): string[] {
+  const seen = new Map<string, string>();
+  const stack: [string, string][] = [];
+  for (const [root, sql] of Object.entries(roots)) for (const c of calls(b, sql)) stack.push([c, root]);
+  while (stack.length) {
+    const [fn, via] = stack.pop()!;
+    if (seen.has(fn)) continue;
+    seen.set(fn, via);
+    const code = b.get(fn)?.code ?? '';
+    if (WALL.test(code)) continue;
+    if (fn in REVIEWED) {
+      reached.add(fn);
+      if (reviewedOk(b, fn)) continue;
+    }
+    for (const c of calls(b, b.get(fn)?.raw ?? '')) if (!seen.has(c)) stack.push([c, `${via} > ${fn}`]);
+  }
+  return [...seen]
+    .filter(([fn]) => { const code = b.get(fn)?.code ?? ''; return WAGE.test(code) && !WALL.test(code) && !reviewedOk(b, fn); })
+    .map(([fn, via]) => `${fn} ${sha(b.get(fn)?.raw ?? '')} (via ${via})`).sort();
+}
+
+/** Model-facing ops whose own SQL names a wage source or returns a wage-like key without the wall. */
+const unwalledOps = (ops: Record<string, string>): string[] => Object.entries(ops)
+  .filter(([, sql]) => { const code = stripComments(sql); return (WAGE.test(code) || WAGE_KEY.test(code)) && !WALL.test(code); })
+  .map(([n]) => n).sort();
+
+const modelOps = (): Record<string, string> => {
+  const roots: Record<string, string> = {};
+  for (const name of new Set([...Object.values(TOOL_OPS).flat(), ...MCP_INTERNAL_OPS])) {
+    const e = REGISTRY.get(name) ?? INTERNAL_REGISTRY.get(name);
+    expect(e, name).toBeDefined();
+    roots[name] = e!.sql;
+  }
+  return roots;
+};
+const modelRoots = (b: Bodies): Record<string, string> => {
+  const roots = modelOps();
+  for (const fn of b.keys()) if (fn.startsWith('finance.')) roots[fn] = `${fn}()`;
+  return roots;
+};
+
+let t: TestDb;
+let bodies: Bodies;
+
+beforeAll(async () => {
+  t = await createTestDb();
+  bodies = await t.asAdmin((q) => load(q as Query));
+}, 240_000);
+afterAll(async () => { await t?.db.close(); });
+
+it('the scan sees the installed wall: run_step_minutes refuses on an AI channel, runs.get is a model-facing op', () => {
+  expect(bodies.size).toBeGreaterThan(500);
+  expect(bodies.get('app.run_step_minutes')!.code).toMatch(/IF app\._payroll_ai_channel\(\) THEN\s+RAISE EXCEPTION 'forbidden_role'/);
+  expect(Object.keys(modelOps())).toContain('runs.get');
+  expect(stripComments(REGISTRY.get('runs.get')!.sql)).toMatch(/has_permission\('costs\.view'\) AND NOT app\._payroll_ai_channel\(\)/);
+});
+
+it('every wage reader a model-facing op or the finance agent reaches applies the AI wall or is a reviewed body', () => {
+  const reached = new Set<string>();
+  expect(wageLeaks(bodies, modelRoots(bodies), reached)).toEqual([]);
+  // The reviewed list is exact: each entry is reached and names a wage source (directly or through what it calls).
+  expect([...reached].sort()).toEqual(Object.keys(REVIEWED).sort());
+});
+
+it('every model-facing op whose own SQL reads a wage or returns a wage-like key applies the AI wall in that SQL', () => {
+  const ops = modelOps();
+  expect(unwalledOps(ops)).toEqual([]);
+  // runs.get is one of them (labourCentimes): the check is not empty.
+  expect(Object.entries(ops).filter(([, sql]) => WAGE_KEY.test(stripComments(sql))).map(([n]) => n)).toContain('runs.get');
+});
+
+it('a wage op off the model tools today (timesheets.list: one person\'s hourly cost) would be caught if added', () => {
+  const e = REGISTRY.get('timesheets.list')!;
+  expect(Object.keys(modelOps())).not.toContain('timesheets.list');
+  expect(wageLeaks(bodies, { 'timesheets.list': e.sql }).join('\n')).toMatch(/app\.timesheet_line_cost /);
+});
+
+it('negative probe (rolled back): a new wage reader called bare, naming the wall only in comments, and a new op are caught', async () => {
+  const probe = new Error('rollback probe');
+  let caught: string[] = [];
+  await expect(t.asAdmin(async (q) => {
+    await q(`CREATE FUNCTION public.zz_probe_wage() RETURNS bigint LANGUAGE sql STABLE SECURITY DEFINER AS $$
+               -- looks walled: app._payroll_ai_channel()
+               /* app._payroll_wall( */
+               SELECT max(e.hourly_cost_centimes) FROM public.employees e
+             $$`);
+    await q(`CREATE FUNCTION app.zz_probe_root() RETURNS bigint LANGUAGE plpgsql STABLE SET search_path = app, public, pg_temp AS $$
+             BEGIN
+               RETURN zz_probe_wage();
+             END $$`);
+    const withProbe = await load(q as Query);
+    caught = wageLeaks(withProbe, { 'probe.op': 'SELECT app.zz_probe_root() AS n' });
+    throw probe;
+  })).rejects.toBe(probe);
+  expect(caught).toEqual([expect.stringMatching(/^public\.zz_probe_wage [0-9a-f]{64} \(via probe\.op > app\.zz_probe_root\)$/)]);
+  expect(unwalledOps({
+    'probe.key': `SELECT json_build_object('id', r.id, 'wageCentimes', r.quantity) AS v FROM public.production_runs r -- app._payroll_ai_channel()`,
+    'probe.col': 'SELECT e.day_rate_centimes FROM public.employee_day_rates e',
+    'probe.ok': `SELECT json_build_object('labourCentimes', CASE WHEN NOT app._payroll_ai_channel() THEN 1 END) AS v`,
+  })).toEqual(['probe.col', 'probe.key']);
+  // A reviewed body rewritten no longer counts as reviewed.
+  const old = bodies.get('app.run_step_times')!;
+  const rewritten: Bodies = new Map(bodies);
+  rewritten.set('app.run_step_times', { raw: `${old.raw}\n-- changed`, code: old.code });
+  expect(wageLeaks(rewritten, { 'runs.get': REGISTRY.get('runs.get')!.sql }).join('\n')).toMatch(/app\._interval_minutes /);
+});

@@ -21,8 +21,9 @@ import { READ_TOOL_OPS } from '../src/mcp/tools-read.js';
 const REVIEWED_FUNCTIONS: Record<string, [reason: string, sha256: string]> = {
   'app.drive_level': ["the wall itself (0950): 'none' for the RH tree (and an unresolved ancestry) on an AI channel, owner included",
     '85a27805bc6f6b6b927343c0d8b2c73cbbe647555bbf76b16540a98c915ffd58'],
-  'app.drive_can_read': ['a boolean through app.drive_doc_visible (drive_level + the 1135 RH-record rule); returns no Drive field',
-    'f7b2e7ef92459f2cf76a96ee5964135a477c8bb8eeef71f394e612f2bf54dce8'],
+  // Re-reviewed 1137 (#268): passes the document type on to the 4-argument app.drive_doc_visible (the CIN rule).
+  'app.drive_can_read': ['a boolean through app.drive_doc_visible (drive_level + the 1135 RH-record rule + the 1137 CIN rule); returns no Drive field',
+    'e3e2b0a9f9646b0ec4ba89ee3760a10d7b533d622433050e596f46801f0b24d3'],
   'app._chatter_require_before_crm': ['drive_document records: an existence check by id, then app.drive_can_read; raises or passes, returns no Drive field',
     '1e4a7210a9d31f4c49db2722c06aab39f881474de22ce535697526abb6ef14da'],
 };
@@ -152,6 +153,9 @@ it('the voice and text chat tools are model-facing roots of this scan (their ops
   for (const tool of VOICE_TOOLS) for (const op of READ_TOOL_OPS[tool]) expect(roots, op).toContain(op);
   expect(bodies.get('app.drive_level')!.code).toMatch(/v_ai AND \(NOT FOUND OR v_root_key = 'rh'\)/);
   expect(bodies.get('app.drive_doc_visible')!.code).toMatch(/p_linked_type IN \('employee', 'attendance_sheet'\) AND app\._payroll_ai_channel\(\)/);
+  // 1137 (#268): a CIN copy is hidden from AI in any folder; the documents policy and app.drive_can_read pass the type.
+  expect(bodies.get('app.drive_doc_visible')!.code).toMatch(/p_doc_type = 'cin' AND app\._payroll_ai_channel\(\)/);
+  expect(bodies.get('app.drive_can_read')!.code).toMatch(/app\.drive_doc_visible\(d\.folder_id, d\.linked_type, d\.linked_id, d\.doc_type\)/);
 });
 
 it('every Drive table app_user reads has row security; every read policy applies the AI wall or only the Drive rule', () => {
@@ -159,6 +163,8 @@ it('every Drive table app_user reads has row security; every read policy applies
   expect(pol.list.map((p) => p.name)).toEqual(expect.arrayContaining([
     'drive_documents.drive_documents_select', 'drive_folders.drive_folders_select', 'drive_events.drive_events_select']));
   expect(unwalledPolicies(pol.list)).toEqual([]);
+  const docs = pol.list.find((p) => p.name === 'drive_documents.drive_documents_select')!;
+  expect(docs.qual).toMatch(/drive_doc_visible\(folder_id, linked_type, linked_id, doc_type\)/);
 });
 
 it('every SECURITY DEFINER Drive reader a model-facing op reaches is reviewed (reason + body hash)', () => {
