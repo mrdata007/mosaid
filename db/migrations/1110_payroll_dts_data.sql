@@ -1924,9 +1924,14 @@ END $$;
 -- The IR due per pay month of a year: the posted payslips' IR (pay month) and the confirmed occasional withholdings
 -- (payment month). Integer centimes.
 CREATE FUNCTION app._dts_ir_due(p_year integer) RETURNS TABLE (month integer, payslips_centimes bigint, occasional_centimes bigint)
-  LANGUAGE sql STABLE
+  LANGUAGE plpgsql STABLE
   SET search_path = app, public, pg_temp
   AS $$
+#variable_conflict use_column
+BEGIN
+  -- Names pay tables: refuses an AI channel or a connector first (lead rule #203; its callers also hold the guard).
+  PERFORM app._payroll_wall();
+  RETURN QUERY
   SELECT m.month,
          coalesce((SELECT sum(p.ir_centimes) FROM public.payslips p
                      JOIN public.pay_runs r ON r.company_id = p.company_id AND r.id = p.run_id
@@ -1936,8 +1941,8 @@ CREATE FUNCTION app._dts_ir_due(p_year integer) RETURNS TABLE (month integer, pa
                     WHERE o.company_id = app.current_company_id() AND o.status = 'valide'
                       AND o.paid_on >= make_date(p_year, m.month, 1)
                       AND o.paid_on < make_date(p_year, m.month, 1) + interval '1 month'), 0)::bigint
-    FROM generate_series(1, 12) AS m(month)
-$$;
+    FROM generate_series(1, 12) AS m(month);
+END $$;
 
 -- The IR payments of a year, and per month what was withheld (so the screen shows due against paid).
 CREATE FUNCTION app.payroll_ir_remittances_list(p_year integer) RETURNS jsonb
