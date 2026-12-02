@@ -39,6 +39,7 @@ import { useOptionalVoiceChatContext } from '../voice-chat/context';
 import type { Phase } from '../voice-chat/session';
 import { pageContext } from './page-context';
 import type { AssistantInboxItem, FloatingSide, ThreadItem } from './types';
+import { useAiGate } from '../terms/ai-gate';
 import './panel.css';
 
 const SP = ' ';
@@ -394,6 +395,8 @@ export default function AssistantPanel({
 }: AssistantPanelProps) {
   const { t } = useTranslation('assistant');
   const { t: tVoice } = useTranslation('accueil');
+  // 1131: while the owner has not accepted the AI data text, the pop-up first (Activer / Plus tard)
+  const aiGate = useAiGate();
   const session = useSession();
   const client = useApiClient();
   const queryClient = useQueryClient();
@@ -516,7 +519,11 @@ export default function AssistantPanel({
     }
   }
 
-  async function sendMessage(raw: string) {
+  function sendMessage(raw: string) {
+    aiGate(() => void sendNow(raw));
+  }
+
+  async function sendNow(raw: string) {
     const message = raw.trim().slice(0, TEXT_CHAT_MAX_MESSAGE);
     if (!message || sending) return;
     if (!textEnabled) {

@@ -19,6 +19,8 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { opKey, useApiClient, useOp } from '../../api/query';
 import { useSession } from '../../auth/session';
+import { withStepUp } from '../../auth/step-up';
+import { useAiGateMarkOn } from '../../terms/ai-gate';
 import { Breadcrumbs } from '../../shell/ActionPage';
 import { formatDateValue } from '../../views/list/widgets';
 import { TermsMarkdown } from '../../terms/markdown';
@@ -128,7 +130,8 @@ function TextView({ open, onClose }: { open: Open; onClose: () => void }) {
   const [lang, setLang] = useState<TermsLangValue>(open.lang);
   const q = useOp(termsText, { kind: open.kind, version: open.version, lang });
   const client = useApiClient();
-  const { transport } = useSession();
+  const session = useSession();
+  const markAiOn = useAiGateMarkOn();
   const queryClient = useQueryClient();
   const toast = useToast();
   const [busy, setBusy] = useState(false);
@@ -139,9 +142,11 @@ function TextView({ open, onClose }: { open: Open; onClose: () => void }) {
     setBusy(true);
     setError(false);
     const body = { kind: q.data.kind, version: q.data.version, lang: q.data.lang, sha256: q.data.sha256 };
-    client.route(() => transport.post(TERMS_ACCEPT_PATH, body), TermsAcceptAnswer).then(
+    // ai_data opens the AI / voice wall: the owner's PIN of the last hour (step-up dialog when older)
+    withStepUp(session, () => client.route(() => session.transport.post(TERMS_ACCEPT_PATH, body), TermsAcceptAnswer)).then(
       () => {
         toast.success(t('terms.accepted'));
+        if (body.kind === 'ai_data') markAiOn();
         void queryClient.invalidateQueries({ queryKey: opKey(termsOverview, {}) });
         onClose();
       },
