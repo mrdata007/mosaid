@@ -182,6 +182,8 @@ describe('RLS meta', () => {
   OWNER_POLICY.add('company_onboarding_metadata');
   // 0329: the Art. 193 flag saved per money write, definer functions only.
   OWNER_POLICY.add('cgi_write_warnings');
+  // W5-2 (1190): recurring cash forecast items, forced RLS, definer functions behind AI wall.
+  OWNER_POLICY.add('cash_recurring_items');
   it('every policy is written TO app_user only (chatter tables: TO app_owner, no app_user privilege)', async () => {
     const bad = (await publicTables()).filter((r) => r.non_app_user_policies > 0 && !OWNER_POLICY.has(r.name)).map((r) => r.name);
     expect(bad).toEqual([]);

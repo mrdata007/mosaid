@@ -76,6 +76,8 @@ export const PERMISSIONS: readonly Permission[] = [
   { code: 'supplier_payments.record', requires: ['supplier_payments.view'], shopSafe: false, connectorSafe: false },
   { code: 'cheques.prepare', requires: ['supplier_payments.view'], shopSafe: false, connectorSafe: false },
   { code: 'cheques.issue', requires: ['cheques.prepare', 'supplier_payments.record'], shopSafe: false, connectorSafe: false },
+  // W5-2 (1190): recurring cash forecast items (owner, admin, finance, legacy office).
+  { code: 'cash_forecast.manage', requires: ['payments.view'], shopSafe: false, connectorSafe: false },
   // Plan 3 (0034): expenses by photo (the draft code is shop-safe), monthly TVA summary.
   { code: 'expenses.draft', requires: [], shopSafe: true, connectorSafe: false },
   { code: 'expenses.view', requires: [], shopSafe: false, connectorSafe: true },
@@ -312,6 +314,8 @@ export const TEMPLATE_ROLES: Record<Role, readonly string[]> = {
     'ledger.setup',
     // sage-task-3
     'bank.view', 'bank.import', 'bank.reconcile',
+    // W5-2 (1190)
+    'cash_forecast.manage',
   ],
   rh: [
     'employees.view', 'employees.edit', 'wages.view', 'wages.edit', 'chatter.post', 'drive.view', 'drive.upload', 'inbox.submit',
@@ -377,6 +381,7 @@ export const TEMPLATE_ROLES: Record<Role, readonly string[]> = {
     'cash.view',
     'payments.view',
     'payments.record',
+    'cash_forecast.manage',
     'expenses.draft',
   ],
 };

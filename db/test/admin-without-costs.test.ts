@@ -40,6 +40,7 @@ ADDED_AFTER_0037.push('bank.view', 'bank.import', 'bank.reconcile');
 const PAYROLL = ['payroll.view', 'payroll.prepare', 'payroll.check', 'payroll.post', 'payroll.pay', 'payroll.declare'];
 ADDED_AFTER_0037.push(...PAYROLL);
 ADDED_AFTER_0037.push('cheques.prepare', 'cheques.issue'); // 0991
+ADDED_AFTER_0037.push('cash_forecast.manage'); // 1190
 // Codes removed after 0037 (0041: devices.manage), still in a database migrated only up to 0037.
 // Only used with the full catalogue and the admin template, which both held them.
 const REMOVED_AFTER_0037 = ['devices.manage'];

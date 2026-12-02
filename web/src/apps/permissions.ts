@@ -66,6 +66,7 @@ export const PERMISSION_CODES = [
   'supplier_payments.record',
   'cheques.prepare',
   'cheques.issue',
+  'cash_forecast.manage',
   'expenses.draft',
   'expenses.view',
   'expenses.confirm',

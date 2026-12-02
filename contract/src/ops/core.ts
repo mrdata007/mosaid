@@ -60,6 +60,8 @@ export const meCompany = defineOp({
     payrollEnabled: z.boolean().optional(),
     /** 0972: the company's plan includes payroll (Pro, Marchés; not Atelier). Absent on servers before 0972. */
     payrollAvailable: z.boolean().optional(),
+    /** 1190: per-company rollout switch for W5-2 cash forecast (default false). */
+    cashForecast: z.boolean().optional(),
     /** 0563: why official invoicing is blocked (legal verification waiting/missing, or unverified mention rules). */
     invoicingStatus: CompanyInvoicingStatus.optional(),
     /**
@@ -247,6 +249,16 @@ export const companySetPayrollEnabled = defineOp({
 });
 
 /**
+ * Owner-only company setting (1190): enables or disables W5-2 cash forecast for the company.
+ * All plans. No PIN.
+ */
+export const companySetCashForecast = defineOp({
+  name: 'company.set_cash_forecast',
+  input: z.strictObject({ on: z.boolean() }),
+  output: z.strictObject({ on: z.boolean() }),
+});
+
+/**
  * OWNER ONLY (the database refuses anyone else: forbidden_role), fresh PIN. The go-live switch
  * (0035): on starts legal invoice numbering; refused while a required invoice mention is not verified
  * (mentions_unverified). Off is always allowed. Same value again -> ok.
@@ -424,6 +436,7 @@ export const CORE_OPS = [
   meCompany,
   companySetLockConfirmedOrders,
   companySetPayrollEnabled,
+  companySetCashForecast,
   companySetInvoicingLive,
   companyAckInvoicingNotice,
   companySetInvoiceNumberFormat,

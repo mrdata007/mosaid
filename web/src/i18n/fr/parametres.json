@@ -119,6 +119,9 @@
     "payrollTitle": "Paie",
     "payrollPlanOnly": "Disponible avec Pro",
     "payrollPlanHelp": "La paie est comprise dans les formules Pro et Marchés.",
+    "cashForecastEnabled": "Activer la trésorerie prévisionnelle",
+    "cashForecastHelp": "Affiche la prévision de trésorerie (30, 60 ou 90 jours) et les charges fixes dans la Comptabilité et sur l'Accueil.",
+    "cashForecastError": "Le réglage de la trésorerie prévisionnelle n'a pas pu être enregistré.",
     "planSection": "Formule et limites",
     "planCurrent": "Formule {{tier}}",
     "planTier": {
@@ -520,6 +523,7 @@
     "supplier_payments_record": "Enregistrer un paiement fournisseur",
     "cheques_prepare": "Préparer les chèques et les effets",
     "cheques_issue": "Émettre les chèques et les effets",
+    "cash_forecast_manage": "Gérer les charges fixes (trésorerie prévisionnelle)",
     "cash_view": "Voir les caisses",
     "cash_manage": "Gérer les caisses",
     "ledger_view": "Voir la comptabilité (grand livre, balance, états)",

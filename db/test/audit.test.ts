@@ -105,6 +105,8 @@ export const AUDITED_TABLES = [
   'cash_registers',
   'cash_movements',
   'bank_balance_entries',
+  // W5-2 (1190): recurring fixed cash forecast items
+  'cash_recurring_items',
   // Plan 3 (0033)
   'payments',
   'payment_allocations',

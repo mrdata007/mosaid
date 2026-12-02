@@ -12,7 +12,7 @@ import '../../i18n/ns/onboarding';
 import '../../i18n/ns/accueil';
 import '../../i18n/ns/views';
 import './parametres.css';
-import { companySetConstructionPack, companySetPayrollEnabled, devicesList, meCompany, mePermissions, peopleList, planSummary, type OpOutput } from '@erp/contract';
+import { companySetCashForecast, companySetConstructionPack, companySetPayrollEnabled, devicesList, meCompany, mePermissions, peopleList, planSummary, type OpOutput } from '@erp/contract';
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, type ComponentType, type ReactNode } from 'react';
 import { Link, useSearchParams } from 'react-router';
@@ -215,6 +215,7 @@ export function PackSection() {
   const company = useOp(meCompany, {});
   const set = useOpMutation(companySetConstructionPack);
   const payroll = useOpMutation(companySetPayrollEnabled);
+  const cashForecast = useOpMutation(companySetCashForecast);
   const qc = useQueryClient();
   if (company.isPending) return <Loading rows={1} />;
   if (company.error) return <ErrorState error={company.error} onRetry={() => void company.refetch()} />;
@@ -287,6 +288,29 @@ export function PackSection() {
             {payroll.isError && (
               <div className="o-field__error" role="alert">
                 {payroll.error.code === 'plan_upgrade_required' ? t('general.payrollPlanOnly') : t('general.payrollError')}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+      {owner && (
+        <div className="o-settings__box">
+          <div className="o-settings__left">
+            <input
+              id="cash-forecast-enabled"
+              type="checkbox"
+              className="o-check o-settings__check"
+              checked={company.data.cashForecast ?? false}
+              disabled={cashForecast.isPending}
+              onChange={(e) => cashForecast.mutate({ on: e.currentTarget.checked }, { onSuccess })}
+            />
+          </div>
+          <div className="o-settings__right">
+            <label className="o-settings__title" htmlFor="cash-forecast-enabled">{t('general.cashForecastEnabled')}</label>
+            <div className="o-settings__desc">{t('general.cashForecastHelp')}</div>
+            {cashForecast.isError && (
+              <div className="o-field__error" role="alert">
+                {t('general.cashForecastError')}
               </div>
             )}
           </div>

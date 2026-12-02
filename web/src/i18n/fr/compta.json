@@ -54,6 +54,7 @@
     "bilan": "Bilan",
     "compte-resultat": "Compte de résultat",
     "flux-tresorerie": "Flux de trésorerie",
+    "tresorerie-previsionnelle": "Trésorerie prévisionnelle",
     "resume-general": "Résumé général",
     "rapport-taxes": "Rapport de TVA",
     "h-audit": "Rapports d'audit",
@@ -1453,6 +1454,112 @@
       "reason_required": "Une note explicative est obligatoire.",
       "quota_exceeded": "Une lettre a déjà été préparée manuellement aujourd’hui.",
       "generic": "Action impossible. Réessayez."
+    }
+  },
+  "cashForecast": {
+    "title": "Trésorerie prévisionnelle",
+    "subtitle": "Calcul indicatif à partir de vos pièces enregistrées",
+    "tabs": {
+      "forecast": "Prévision",
+      "recurring": "Charges fixes"
+    },
+    "offTitle": "Trésorerie prévisionnelle désactivée",
+    "offHelp": "Activez cette option pour suivre votre solde prévisionnel à 30, 60 ou 90 jours.",
+    "enableBtn": "Activer la trésorerie prévisionnelle",
+    "horizons": {
+      "label": "Horizon de prévision",
+      "monthEnd": "Fin du mois",
+      "d30": "30 j",
+      "d60": "60 j",
+      "d90": "90 j"
+    },
+    "answer": {
+      "ok": "Trésorerie suffisante",
+      "tight": "Trésorerie juste",
+      "short": "Risque de découvert"
+    },
+    "indicative": "Indicatif : basé sur vos pièces enregistrées, sans promesse d'encaissement.",
+    "lowPointPrudent": "Point bas prudent",
+    "lowPointAgreed": "Point bas aux dates convenues",
+    "onDate": "le {{date}}",
+    "startBalance": "Solde de départ",
+    "cashPart": "Caisse",
+    "bankPart": "Banque",
+    "bankMissing": "Non saisi",
+    "bankAsOf": "Banque au {{date}}",
+    "staleBanner": "Le solde bancaire date de plus de 7 jours ou n'est pas saisi : mettez-le à jour pour une prévision fiable.",
+    "updateBankBtn": "Mettre à jour la banque",
+    "payrollExcludedBanner": "Salaires non inclus dans cette vue ni dans le solde affiché.",
+    "chequeWarning": "{{count}} chèque(s) émis ({{amount}}) : un chèque est payable à vue et compté dès aujourd'hui dans le scénario prudent.",
+    "weeklyTitle": "Évolution par semaine (prudent)",
+    "weekLabel": "Sem. {{n}}",
+    "movementsTitle": "Mouvements prévus",
+    "movementsEmpty": "Aucun mouvement prévu sur cette période.",
+    "estimateBadge": "Estimation",
+    "certainty": {
+      "committed": "Engagé",
+      "expected": "Attendu",
+      "uncertain": "Incertain"
+    },
+    "kinds": {
+      "customer_invoice": "Facture client",
+      "customer_invoice_late": "Facture client en retard",
+      "cheque_in": "Chèque reçu",
+      "lcn_in": "LCN reçue",
+      "supplier_bill": "Facture fournisseur",
+      "cheque_out": "Chèque émis",
+      "lcn_out": "LCN émise",
+      "recurring": "Charge fixe",
+      "vat": "TVA estimée",
+      "payroll_net": "Salaires nets (total)",
+      "payroll_cnss": "CNSS (total)",
+      "payroll_ir": "IR sur salaires (total)"
+    },
+    "uncertainTitle": "En retard, incertain (exclus du solde prudent)",
+    "uncertainHelp": "Ces factures clients sont déjà en retard : elles ne sont pas comptées dans le point bas prudent.",
+    "recurring": {
+      "title": "Charges fixes et recettes régulières",
+      "hint": "Si vous saisissez aussi une facture fournisseur pour la même charge, évitez de la garder en double ici.",
+      "quickAdd": "Choisir un type",
+      "addBtn": "Ajouter une charge fixe",
+      "editTitle": "Modifier la ligne",
+      "newTitle": "Nouvelle charge fixe",
+      "showArchived": "Afficher les archivées",
+      "empty": "Aucune charge fixe enregistrée.",
+      "label": "Libellé",
+      "labelPlaceholder": "Ex. Loyer atelier",
+      "direction": "Sens",
+      "out": "Sortie (charge)",
+      "in": "Entrée (recette)",
+      "amount": "Montant (DH)",
+      "category": "Catégorie",
+      "frequency": "Fréquence",
+      "dayOfMonth": "Jour du mois (1 à 31)",
+      "startOn": "Date de début",
+      "endOn": "Date de fin (facultatif)",
+      "save": "Enregistrer",
+      "cancel": "Annuler",
+      "edit": "Modifier",
+      "archive": "Archiver",
+      "restore": "Réactiver",
+      "archived": "Archivée",
+      "errorSave": "Impossible d'enregistrer cette ligne. Vérifiez les champs.",
+      "categories": {
+        "rent": "Loyer",
+        "loan": "Crédit",
+        "leasing": "Leasing",
+        "utilities": "Eau & électricité",
+        "insurance": "Assurance",
+        "accountant": "Comptable",
+        "tax": "Impôts / IS",
+        "other": "Autre"
+      },
+      "frequencies": {
+        "monthly": "Mensuelle",
+        "quarterly": "Trimestrielle",
+        "yearly": "Annuelle"
+      },
+      "dayShort": "Le {{day}}"
     }
   }
 }

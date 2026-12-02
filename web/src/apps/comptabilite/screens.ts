@@ -26,6 +26,7 @@ import { BankStatements } from './bank-statements';
 import { FinanceAlertsPage } from './finance/FinanceAlertsPage';
 import { FinanceLettersPage } from './finance/FinanceLettersPage';
 import { FinanceSettingsPage } from './finance/FinanceSettingsPage';
+import { CashForecastPage } from './cash-forecast/CashForecastPage';
 
 export const SCREENS: AppScreens = {
   rapprocher: { page: BankStatements },
@@ -33,6 +34,7 @@ export const SCREENS: AppScreens = {
   'lettres-finance': { page: FinanceLettersPage },
   'alertes-finance': { page: FinanceAlertsPage },
   'reglages-finance': { page: FinanceSettingsPage },
+  'tresorerie-previsionnelle': { page: CashForecastPage },
   'tableau-de-bord': { page: ComptaDashboard },
   factures: { list: FACTURES_LIST, form: FACTURE_FORM },
   avoirs: { list: AVOIRS_LIST, form: FACTURE_FORM },

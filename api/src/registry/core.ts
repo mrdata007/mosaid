@@ -11,6 +11,7 @@ import {
   companySetInvoicingLive,
   companySetConstructionPack,
   companySetPayrollEnabled,
+  companySetCashForecast,
   companySetLockConfirmedOrders,
   companySetCostBasis,
   companySwitchCostBasis,
@@ -60,6 +61,7 @@ export const CORE_ENTRIES = [
     sql: `SELECT c.id::text AS id, c.name, c.invoicing_live, c.lock_confirmed_orders, app.company_prices_include_vat() AS prices_include_vat,
                  c.invoice_number_format, app.is_owner() AS is_owner, c.construction_pack,
                  app.payroll_enabled() AS payroll_enabled, app.payroll_in_plan() AS payroll_available,
+                 app.cash_forecast_enabled() AS cash_forecast,
                  app.company_invoicing_status() AS invoicing_status, app.invoicing_auto_notice() AS invoicing_auto_notice, app.company_cost_basis_status() AS cost_basis_status
             FROM public.companies c
            WHERE c.id = app.current_company_id()`,
@@ -79,6 +81,7 @@ export const CORE_ENTRIES = [
         constructionPack: r.construction_pack === true,
         payrollEnabled: r.payroll_enabled === true,
         payrollAvailable: r.payroll_available === true,
+        cashForecast: r.cash_forecast === true,
         invoicingStatus: r.invoicing_status as never,
         invoicingAutoNotice: r.invoicing_auto_notice === true,
         // 0727: one jsonb from app.company_cost_basis_status() (any member)
@@ -106,6 +109,13 @@ export const CORE_ENTRIES = [
   // 0972: on is refused on a plan without payroll (403 plan_upgrade_required).
   registerOp(companySetPayrollEnabled, {
     sql: `SELECT app.set_payroll_enabled($1) AS enabled`,
+    params: (i) => [i.on],
+    guard: 'owner',
+    map: (rows) => ({ on: rows[0]?.enabled === true }),
+  }),
+  // 1190: W5-2 cash forecast per-company rollout switch (owner only, all plans, no PIN).
+  registerOp(companySetCashForecast, {
+    sql: `SELECT app.set_cash_forecast($1) AS enabled`,
     params: (i) => [i.on],
     guard: 'owner',
     map: (rows) => ({ on: rows[0]?.enabled === true }),

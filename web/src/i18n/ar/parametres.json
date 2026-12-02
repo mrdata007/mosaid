@@ -119,6 +119,9 @@
     "payrollTitle": "الأجور",
     "payrollPlanOnly": "متوفرة مع صيغة برو",
     "payrollPlanHelp": "تدبير الأجور مشمول في صيغتي برو والصفقات.",
+    "cashForecastEnabled": "تفعيل توقعات الخزينة",
+    "cashForecastHelp": "يعرض توقعات الخزينة (30 أو 60 أو 90 يوماً) والمصاريف الثابتة في المحاسبة وفي الصفحة الرئيسية.",
+    "cashForecastError": "تعذّر حفظ إعداد توقعات الخزينة.",
     "planSection": "الصيغة والحدود",
     "planCurrent": "صيغة {{tier}}",
     "planTier": {
@@ -520,6 +523,7 @@
     "supplier_payments_record": "تسجيل أداء مورّد",
     "cheques_prepare": "إعداد الشيكات والكمبيالات",
     "cheques_issue": "إصدار الشيكات والكمبيالات",
+    "cash_forecast_manage": "تدبير المصاريف الثابتة (توقعات الخزينة)",
     "cash_view": "عرض الصناديق",
     "cash_manage": "إدارة الصناديق",
     "expenses_draft": "تصوير مصروف (مسودة)",

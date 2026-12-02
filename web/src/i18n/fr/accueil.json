@@ -209,5 +209,18 @@
     "later": "Après 30 jours",
     "none": "Aucune facture client à encaisser prochainement.",
     "open": "Voir les factures à encaisser"
+  },
+  "cashForecast": {
+    "title": "Trésorerie à 30 jours",
+    "lowPoint": "Point bas prudent",
+    "lowPointOn": "le {{date}}",
+    "status": {
+      "ok": "Suffisant",
+      "tight": "Juste",
+      "short": "Risque de découvert"
+    },
+    "staleBank": "Solde bancaire à mettre à jour",
+    "indicative": "Indicatif",
+    "open": "Voir la prévision"
   }
 }
