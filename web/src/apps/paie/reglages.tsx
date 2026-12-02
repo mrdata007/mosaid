@@ -18,6 +18,7 @@ import {
   ratePercentText,
   refusalOf,
   settingsInEffect,
+  simtSettingsBody,
   type CimrDraft,
   type CimrProblem,
   type CimrProductCode,
@@ -128,6 +129,59 @@ function CimrCard({ rows }: { rows: SettingsRow[] }) {
   );
 }
 
+function SimtCard({ rows }: { rows: SettingsRow[] }) {
+  const { t } = useTranslation('paie');
+  const client = useApiClient();
+  const eventFor = useEventFor();
+  const write = useWrite();
+  const canEdit = usePermissions().has('payroll.prepare');
+  const [today] = useState(() => new Date());
+  const cur = settingsInEffect(rows, { year: today.getFullYear(), month: today.getMonth() + 1 });
+  const currentCode = cur?.simtEmitterCode ?? '';
+  const [code, setCode] = useState(currentCode);
+  const [bad, setBad] = useState(false);
+
+  function saveSimt() {
+    const body = simtSettingsBody(rows, code, today);
+    if (body === 'simt_code') return setBad(true);
+    setBad(false);
+    void write.run(() => client.callOp(payrollSettingsSet, { ...body, clientEventId: eventFor(body) }), t('reglages.simtSaved'), () => undefined);
+  }
+
+  return (
+    <Card id="pa-simt" title={t('reglages.simtTitle')}>
+      <p className="o-pa-help">
+        {currentCode ? t('reglages.simtCurrent', { code: currentCode }) : t('reglages.simtNone')}
+      </p>
+      {canEdit && (
+        <div className="o-pa-form">
+          <div className="o-field o-pa-field" data-bad={bad || undefined}>
+            <label className="o-field__label" htmlFor="pa-simt-code">
+              {t('reglages.simtCode')}
+            </label>
+            <div className="o-field__value">
+              <input id="pa-simt-code" className="o-field__input o-pa-num-input" dir="ltr" maxLength={6} autoComplete="off"
+                aria-invalid={bad || undefined} value={code} onChange={(e) => (setCode(e.target.value), setBad(false), write.clear())} />
+            </div>
+            <p className="o-pa-help">{t('reglages.simtHelp')}</p>
+          </div>
+          {bad && (
+            <p className="o-pa-note" data-tone="danger" role="alert">
+              {t('reglages.simtBad')}
+            </p>
+          )}
+          <RefusalLine code={write.refusal} />
+          <div className="o-pa-actions">
+            <button type="button" className="o-btn o-btn--primary" disabled={write.busy} onClick={saveSimt}>
+              {t('reglages.simtSave')}
+            </button>
+          </div>
+        </div>
+      )}
+    </Card>
+  );
+}
+
 function RubricsCard({ rubrics }: { rubrics: Rubric[] }) {
   const { t, i18n } = useTranslation('paie');
   const label = (r: Rubric) => (i18n.language === 'ar' && r.labelAr ? r.labelAr : r.labelFr);
@@ -166,6 +220,7 @@ export function PaieSettingsPage() {
     body = (
       <>
         <CimrCard rows={settingsQ.data} />
+        <SimtCard rows={settingsQ.data} />
         <RubricsCard rubrics={rubricsQ.data} />
       </>
     );
