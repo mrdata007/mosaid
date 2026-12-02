@@ -25,6 +25,7 @@ import {
   driveFoldersGet,
   driveFoldersList,
   driveFoldersMove,
+  driveFoldersRoles,
   driveFoldersSave,
   driveFoldersSetAccess,
   driveRecordDocuments,
@@ -480,8 +481,18 @@ export function driveServer(opts: DriveOptions = {}) {
       const rows = [...docs.values()].filter((s) => live(s) && canSee(s) && s.doc.linkedType === raw.recordType && s.doc.linkedId === raw.recordId).map(view);
       return data({ count: rows.length, rows });
     }),
-    entry(rolesAssignable, () =>
-      data(
+    entry(driveFoldersRoles, () => {
+      if (!needs('drive.manage')) return fail(403, 'forbidden_role');
+      return data([
+        { id: ROLES.admin, name: 'Administrateur' },
+        { id: ROLES.ventes, name: 'Ventes' },
+        { id: ROLES.rh, name: 'RH' },
+        { id: ROLES.checker, name: 'Vérificateur' },
+      ]);
+    }),
+    entry(rolesAssignable, () => {
+      if (!isOwner && !needs('users.manage')) return fail(403, 'forbidden_role');
+      return data(
         [
           { id: ROLES.owner, name: 'Propriétaire', templateKey: 'owner', isOwner: true },
           { id: ROLES.admin, name: 'Administrateur', templateKey: 'admin', isOwner: false },
@@ -489,8 +500,8 @@ export function driveServer(opts: DriveOptions = {}) {
           { id: ROLES.rh, name: 'RH', templateKey: 'rh', isOwner: false },
           { id: ROLES.checker, name: 'Vérificateur', templateKey: 'checker', isOwner: false },
         ].map((r) => ({ ...r, draftOnly: false, permissions: [] })),
-      ),
-    ),
+      );
+    }),
   ];
 
   /** POST /v1/files?id=…&kind=drive (raw bytes; the mock gets the query and the size). Other kinds: `other`. */

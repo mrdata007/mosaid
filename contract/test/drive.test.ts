@@ -10,15 +10,19 @@ import {
   driveDocumentsCreate,
   DriveDocumentsQuery,
   driveEventsList,
+  driveFoldersRoles,
   driveFoldersSetAccess,
   FILE_KINDS,
   FileUploadAnswer,
   FileUploadQuery,
+  PLAN_READ_OPS,
 } from '../src/index.js';
 
 describe('drive contract', () => {
-  it('31 ops, all in ALL_OPS, none for the shop phone, step-up only on drive.set_retention (0101) and drive_documents.delete_permanently (0107)', () => {
-    expect(DRIVE_OPS.length).toBe(31);
+  it('32 ops, all in ALL_OPS, none for the shop phone, step-up only on drive.set_retention (0101) and drive_documents.delete_permanently (0107)', () => {
+    expect(DRIVE_OPS.length).toBe(32);
+    expect(ALL_OPS).toContain(driveFoldersRoles);
+    expect(PLAN_READ_OPS).toContain('drive_folders.roles');
     for (const o of DRIVE_OPS) {
       expect(ALL_OPS).toContain(o);
       expect([o.name, o.shop, o.stepUp]).toEqual([o.name, false, ['drive.set_retention', 'drive_documents.delete_permanently'].includes(o.name)]);

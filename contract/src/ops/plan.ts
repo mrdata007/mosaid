@@ -347,6 +347,7 @@ export const PLAN_READ_OPS: readonly string[] = Object.freeze([
   'drive_events.list',
   'drive_folders.get',
   'drive_folders.list',
+  'drive_folders.roles',
   'drive_tags.list',
   'drive_versions.list',
   'employees.faces',

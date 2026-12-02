@@ -189,6 +189,7 @@ export const READ_OPS = new Set([
   // Drive (0064)
   'drive_folders.list',
   'drive_folders.get',
+  'drive_folders.roles',
   'drive_documents.list',
   'drive_documents.aggregate',
   'drive_documents.get',
