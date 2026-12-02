@@ -71,7 +71,7 @@ export function groupPending(rows: Record<string, unknown>[]): TermsPendingDocVa
 }
 
 export const TERMS_ENTRIES = [
-  // Any session (the shop account gets an empty list from the database).
+  // A person's session; the shared shop device has nothing to accept (403 forbidden_role before the database).
   registerOp(termsPending, {
     sql: `SELECT s.st, p.kind, p.version, p.lang, p.required_for, p.draft, p.title, p.summary, p.checkbox_label, p.popup, p.body, p.body_sha256
             FROM app.terms_status() s(st) LEFT JOIN LATERAL app.terms_pending() p ON true`,
@@ -150,7 +150,6 @@ export const termsAccept = defineOp({
     ipHash: z.string().regex(/^[0-9a-f]{64}$/).nullable(),
   }),
   output: TermsAcceptAnswer,
-  shop: true,
 });
 
 export const TERMS_INTERNAL_ENTRIES = [

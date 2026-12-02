@@ -131,22 +131,32 @@ export async function seedCompany(t: TestDb, name: string, opts: { acceptAiData?
     // (version 1, draft) is published first. Tests of the wall itself use { acceptAiData: false }. The acceptance is
     // written with triggers off (superuser, this statement only) so the seeded company's audit trail stays empty.
     if (opts.acceptAiData !== false) {
-      const wall = await q<{ ok: boolean }>(`SELECT to_regclass('public.terms_acceptances') IS NOT NULL AS ok`);
-      if (wall[0]?.ok) {
-        await ensureTestAiDataText(q);
-        await q(`SET LOCAL session_replication_role = replica`);
-        await q(
-          `INSERT INTO terms_acceptances (company_id, user_id, kind, version, lang, text_sha256)
-           SELECT $1, $2, d.kind, d.version, d.lang, d.body_sha256 FROM terms_documents d
-            WHERE d.kind = 'ai_data' AND d.lang = 'fr' AND d.version = (SELECT max(version) FROM terms_documents WHERE kind = 'ai_data')`,
-          [companyId, userIds.owner],
-        );
-        await q(`SET LOCAL session_replication_role = origin`);
-      }
+      await acceptTestAiData(q, companyId, userIds.owner);
     }
 
     return { companyId, userIds, roleIds, deviceId };
   });
+}
+
+/**
+ * TEST ONLY (1130-1131): the company's owner has accepted the latest 'ai_data' text, so the AI / voice wall is open
+ * for a test about something else (budgets, quotas, the reader). Publishes a fixture text first when none exists.
+ * Run as the superuser inside the caller's transaction; the acceptance is written with triggers off (this statement
+ * only) so the company's audit trail stays as before. Nothing when the tables do not exist yet (older migrations).
+ */
+export async function acceptTestAiData(q: <T>(sql: string, params?: unknown[]) => Promise<T[]>, companyId: string, ownerId: string): Promise<void> {
+  const wall = await q<{ ok: boolean }>(`SELECT to_regclass('public.terms_acceptances') IS NOT NULL AS ok`);
+  if (!wall[0]?.ok) return;
+  await ensureTestAiDataText(q);
+  await q(`SET LOCAL session_replication_role = replica`);
+  await q(
+    `INSERT INTO terms_acceptances (company_id, user_id, kind, version, lang, text_sha256)
+     SELECT $1, $2, d.kind, d.version, d.lang, d.body_sha256 FROM terms_documents d
+      WHERE d.kind = 'ai_data' AND d.lang = 'fr' AND d.version = (SELECT max(version) FROM terms_documents WHERE kind = 'ai_data')
+     ON CONFLICT DO NOTHING`,
+    [companyId, ownerId],
+  );
+  await q(`SET LOCAL session_replication_role = origin`);
 }
 
 /** TEST ONLY: version 1 of 'ai_data' (fixture text, draft) when no version exists; a concurrent seed may win. */

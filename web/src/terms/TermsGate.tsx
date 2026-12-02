@@ -8,8 +8,9 @@
 //   - anyone else ("Bienvenue sur l'espace de {company}"): privacy, guidelines; "Commencer" once both are ticked.
 // No PIN, except the ai_data box (the owner's PIN of the last hour: the usual step-up dialog). An unticked AI box
 // is remembered on this browser for that version (asked again for a new version, or through the AI pop-up).
-// Nothing published -> no screen at all. An older server without terms.pending (404 unknown_op) or a blocked
-// account (403 account_blocked: the shell's lock page says it) lets the app open; any other failure shows a retry,
+// Nothing published -> no screen at all. An older server without terms.pending (404 unknown_op), the shared shop
+// device (403 forbidden_role: nothing to accept) or a blocked account (403 account_blocked: the shell's lock page
+// says it) lets the app open; any other failure shows a retry,
 // never the app. Once open, the AI pop-up (ai-gate.tsx) gets the same answer.
 import {
   TERMS_ACCEPT_PATH,
@@ -27,32 +28,20 @@ import { useSession } from '../auth/session';
 import { SessionLoading } from '../auth/pages';
 import { withStepUp } from '../auth/step-up';
 import { AuthLanguageToggle } from '../i18n/LanguageSwitch';
+import { isStringArray, readPref, writePref } from '../lib/prefs';
 import { AiGateProvider } from './ai-gate';
 import { TermsMarkdown } from './markdown';
 import '../auth/auth.css';
 import './terms.css';
 
-/** An unticked AI box, remembered on this browser per version (asked again for a new version). */
-const LATER_KEY = 'mosaid.terms.later';
-
-function laterSet(): Set<string> {
-  try {
-    const raw = window.localStorage.getItem(LATER_KEY);
-    const list: unknown = raw ? JSON.parse(raw) : [];
-    return new Set(Array.isArray(list) ? list.filter((x): x is string => typeof x === 'string') : []);
-  } catch {
-    return new Set();
-  }
-}
+/** An unticked AI box, remembered on this browser per version (asked again for a new version). A view setting
+ * (which box to show again), kept through lib/prefs like every other browser preference. */
+const laterSet = (): Set<string> => new Set(readPref(`terms.aiData.noticeSeen`, [] as string[], isStringArray));
 
 function rememberLater(doc: TermsPendingDocValue): void {
-  try {
-    const next = laterSet();
-    next.add(doc.kind + ':' + String(doc.version));
-    window.localStorage.setItem(LATER_KEY, JSON.stringify([...next]));
-  } catch {
-    // private mode: asked again next time, nothing else changes
-  }
+  const next = laterSet();
+  next.add(doc.kind + ':' + String(doc.version));
+  writePref(`terms.aiData.noticeSeen`, [...next]);
 }
 
 const isLater = (doc: TermsPendingDocValue, later: Set<string>) => doc.declinable && later.has(doc.kind + ':' + String(doc.version));
@@ -97,7 +86,8 @@ export function TermsGate({ children }: { children: ReactNode }) {
         setPhase(ask.length === 0 ? { kind: 'open' } : { kind: 'ask', blocks: termsBlocks(ask, a.isOwner) });
       },
       (e: unknown) => {
-        if (e instanceof ApiFailure && ((e.status === 404 && e.code === 'unknown_op') || (e.status === 403 && e.code === 'account_blocked'))) {
+        // the shared shop device has nothing to accept (403 forbidden_role)
+        if (e instanceof ApiFailure && ((e.status === 404 && e.code === 'unknown_op') || (e.status === 403 && (e.code === 'account_blocked' || e.code === 'forbidden_role')))) {
           setAnswer(null);
           setPhase({ kind: 'open' });
           return;

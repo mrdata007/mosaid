@@ -137,7 +137,7 @@ describe('the owner screen', () => {
       { kind: 'guidelines', version: 1, lang: 'fr', sha256: SHA('e') },
     ]);
     expect(screen.queryByRole('dialog')).toBeNull(); // no PIN for the mandatory documents
-    expect(JSON.parse(localStorage.getItem('mosaid.terms.later')!)).toEqual(['ai_data:1']);
+    expect(JSON.parse(localStorage.getItem('mosaid.v1.terms.aiData.noticeSeen')!)).toEqual(['ai_data:1']);
   });
 
   it('the AI box ticked: the owner\'s PIN (step-up), then ai_data is recorded last', async () => {
@@ -153,7 +153,7 @@ describe('the owner screen', () => {
     await typePin(user);
     expect(await appOpen()).toBeTruthy();
     expect(posted().map((b) => (b as { kind: string }).kind)).toEqual(['cgu', 'privacy', 'guidelines', 'ai_data', 'ai_data']);
-    expect(localStorage.getItem('mosaid.terms.later')).toBeNull();
+    expect(localStorage.getItem('mosaid.v1.terms.aiData.noticeSeen')).toBeNull();
   });
 
   it('"Lire" opens the full text; "Fermer" goes back to the boxes', async () => {
@@ -179,7 +179,7 @@ describe('the owner screen', () => {
   });
 
   it('an unticked AI box is remembered for that version: the next sign-in opens the app', async () => {
-    localStorage.setItem('mosaid.terms.later', JSON.stringify(['ai_data:1']));
+    localStorage.setItem('mosaid.v1.terms.aiData.noticeSeen', JSON.stringify(['ai_data:1']));
     setup(answer({ docs: [doc('ai_data', 'f', 'owner')] }));
     expect(await appOpen()).toBeTruthy();
   });
@@ -218,6 +218,11 @@ describe('loading the gate', () => {
     expect(await appOpen()).toBeTruthy();
   });
 
+  it('the shared shop device (403 forbidden_role: nothing to accept) opens the app', async () => {
+    setup([failure(termsPending, 403, 'forbidden_role')]);
+    expect(await appOpen()).toBeTruthy();
+  });
+
   it('a failure: retry, then the screen', async () => {
     const { user } = setup([failure(termsPending, 500, 'internal'), fixture(termsPending, answer({ isOwner: false, docs: STAFF_DOCS }))]);
     expect(await screen.findByRole('heading', { name: 'Les documents n\'ont pas pu être chargés' })).toBeTruthy();
@@ -246,7 +251,7 @@ describe('the AI pop-up', () => {
       </button>
     );
   }
-  const later = (kind: string) => localStorage.setItem('mosaid.terms.later', JSON.stringify([kind + ':1']));
+  const later = (kind: string) => localStorage.setItem('mosaid.v1.terms.aiData.noticeSeen', JSON.stringify([kind + ':1']));
 
   it('the owner: "Activer l\'assistant IA ?", the version\'s pop-up text; "Plus tard" runs nothing', async () => {
     ran = 0;

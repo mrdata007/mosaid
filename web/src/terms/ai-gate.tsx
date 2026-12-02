@@ -8,13 +8,11 @@
 //   - no 'ai_data' text published yet: "L'assistant IA n'est pas encore disponible."
 // The database refuses anyway (ai_data_not_accepted): this only says it before the click fails.
 // Outside the provider (screens rendered alone in tests) or when the gate could not ask the server, the feature runs.
-import { TERMS_ACCEPT_PATH, TermsAcceptAnswer, type TermsLangValue, type TermsPendingAnswerValue } from '@erp/contract';
-import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from 'react';
-import { useTranslation } from 'react-i18next';
-import { useSession } from '../auth/session';
-import { withStepUp } from '../auth/step-up';
-import { Dialog } from '../views/dialog/Dialog';
-import { TermsMarkdown } from './markdown';
+import type { TermsPendingAnswerValue } from '@erp/contract';
+import { createContext, lazy, Suspense, useCallback, useContext, useMemo, useState, type ReactNode } from 'react';
+
+// The window itself is a lazy chunk (it reads the views catalogue): nothing of it in the first load.
+const AiGateDialog = lazy(() => import('./AiGateDialog').then((m) => ({ default: m.AiGateDialog })));
 
 export interface AiGateOptions {
   /** "Plus tard" (or closing the window): what still happens without AI (e.g. the paper is sent, typed in by hand). */
@@ -69,7 +67,8 @@ export function AiGateProvider({
     <AiGateContext.Provider value={value}>
       {children}
       {pending && answer && (
-        <AiGateDialog
+        <Suspense fallback={null}>
+          <AiGateDialog
           answer={answer}
           onLater={() => {
             setPending(null);
@@ -80,69 +79,9 @@ export function AiGateProvider({
             setPending(null);
             pending.run();
           }}
-        />
+          />
+        </Suspense>
       )}
     </AiGateContext.Provider>
-  );
-}
-
-function AiGateDialog({ answer, onLater, onActivated }: { answer: TermsPendingAnswerValue; onLater: () => void; onActivated: () => void }) {
-  const { t, i18n } = useTranslation('auth');
-  const s = useSession();
-  const lang: TermsLangValue = i18n.language === 'ar' ? 'ar' : 'fr';
-  const doc = answer.docs.find((d) => d.kind === 'ai_data');
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState(false);
-  const [reading, setReading] = useState(false);
-
-  if (!answer.isOwner || !doc) {
-    return (
-      <Dialog title={t('aiGate.title')} onClose={onLater} centered buttons={[{ label: t('aiGate.ok'), primary: true, onClick: onLater }]}>
-        <p className="mo-ai-gate__text">{answer.isOwner ? t('aiGate.notYet') : t('aiGate.askOwner')}</p>
-      </Dialog>
-    );
-  }
-
-  const text = doc.texts[lang];
-  const activate = () => {
-    if (busy) return;
-    setBusy(true);
-    setError(false);
-    withStepUp(s, () =>
-      s.client.route(() => s.transport.post(TERMS_ACCEPT_PATH, { kind: doc.kind, version: doc.version, lang, sha256: text.sha256 }), TermsAcceptAnswer),
-    ).then(onActivated, () => {
-      setBusy(false);
-      setError(true);
-    });
-  };
-
-  return (
-    <Dialog
-      title={t('aiGate.title')}
-      onClose={onLater}
-      centered
-      buttons={[
-        { label: t('aiGate.activate'), primary: true, disabled: busy, onClick: activate },
-        { label: t('aiGate.later'), disabled: busy, onClick: onLater },
-      ]}
-    >
-      <div className="mo-ai-gate" lang={lang} dir={lang === 'ar' ? 'rtl' : 'ltr'}>
-        <p className="mo-ai-gate__text">{text.popup}</p>
-        {reading ? (
-          <div className="mo-ai-gate__body mo-terms__body">
-            <TermsMarkdown text={text.body} />
-          </div>
-        ) : (
-          <button type="button" className="o-btn o-btn--link" onClick={() => setReading(true)}>
-            {t('aiGate.read')}
-          </button>
-        )}
-        {error && (
-          <p className="mo-auth__error" role="alert">
-            {t('aiGate.error')}
-          </p>
-        )}
-      </div>
-    </Dialog>
   );
 }

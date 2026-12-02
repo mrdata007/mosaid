@@ -46,7 +46,8 @@ export type TermsPendingDocValue = z.infer<typeof TermsPendingDoc>;
  * The sign-in gate and the AI pop-up. docs: for each kind, the latest version this person must accept and has not
  * (owner-only kinds for the owner only; none for the shop account). company: the company's name (the staff
  * screen's title). isOwner: the owner's screen, and the AI pop-up's "Activer". aiDataOn: the AI / voice wall is
- * open (false while no ai_data text is published). Any session, the shared device's people too.
+ * open (false while no ai_data text is published). Not for the shared shop device (a device, not a person: it has
+ * nothing to accept): 403 forbidden_role, and the web opens the app.
  */
 export const TermsPendingAnswer = z.strictObject({
   company: z.string(),
@@ -59,7 +60,6 @@ export const termsPending = defineOp({
   name: 'terms.pending',
   input: z.strictObject({}),
   output: TermsPendingAnswer,
-  shop: true,
 });
 
 /** One published text (any member). Unknown -> 404 not_found. */
@@ -80,7 +80,6 @@ export const termsText = defineOp({
     sha256: Sha256,
     publishedAt: z.string(),
   }),
-  shop: true,
 });
 
 /**
