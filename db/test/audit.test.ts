@@ -22,6 +22,9 @@ export const AUDITED_TABLES = [
   'payslip_lines',
   // Payroll C7 (0976): the mentions frozen at the first print (CIN, CNSS number, payment date masked).
   'payslip_mentions',
+  // W4-4 (1030): occasional payees (CIN, address, RIB masked) and payments (every amount and the service masked).
+  'occasional_payees',
+  'occasional_payments',
   // Ledger (0230): the chart, journals, years, months and company switches (entries / lines are NOT_AUDITED).
   'ledger_accounts',
   'ledger_journals',
@@ -205,6 +208,7 @@ const NOT_AUDITED: Record<string, string> = {
   ledger_lines: 'append-only; the source document is audited',
   ledger_source_events: 'append-only; the source document is audited',
   ledger_pay_run_events: 'append-only (0959): the aggregated ledger lines of a pay run; the run (pay_runs) and its payslips are audited',
+  ledger_occasional_payment_events: 'append-only (1031): the ledger lines of an occasional payment by rule key; the payment (occasional_payments) is audited',
   ledger_source_line_postings: 'append-only (0315); each source line\'s posting, the source document is audited',
   item_costs: 'derived running totals; every change is a stock_movements row, which is audited',
   step_events: 'already an append-only log (no update, no delete)',

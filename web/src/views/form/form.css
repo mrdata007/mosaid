@@ -804,6 +804,16 @@
   line-height: var(--o-line-height);
 }
 
+.o-sheet__badge[data-tone="warning"] {
+  background: var(--o-color-badge-warning);
+  color: var(--o-color-badge-warning-text);
+}
+
+.o-sheet__badge[data-tone="info"] {
+  background: var(--o-color-badge-info);
+  color: var(--o-color-badge-text);
+}
+
 .o-sheet__badge-icon {
   inline-size: var(--o-icon-sm);
   block-size: var(--o-icon-sm);

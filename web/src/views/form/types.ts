@@ -20,7 +20,8 @@ export interface Option {
 
 /** Where a many2one looks for its choices (typing filters them on the server or in a small list). */
 export interface Many2OneSource {
-  create?: { permission: PermissionCode; label: LabelKey; help: LabelKey };
+  /** `labelNamed` (FW2): the create choice once a name is typed, e.g. "Créer « {{name}} »" (the typed text as `name`). */
+  create?: { permission: PermissionCode; label: LabelKey; help: LabelKey; labelNamed?: LabelKey };
   /** `open`: the list is shown (a source asking the server may wait until then); absent = treat as open. */
   useOptions: (text: string, onCreated: (option: Option) => void, open?: boolean) => {
     options: Option[];
@@ -142,8 +143,11 @@ export interface FormAction<R> {
   /**
    * Asks first (a dialog), then runs. `values` fills the texts' placeholders from the record (e.g. the
    * order number and the customer); `confirmKey` / `backKey` replace the buttons' default words.
+   * `detail` says more under the body with the record in hand (FW1: the number, the totals and the consequence of
+   * posting an invoice); `dirty` = the screen holds changes not saved yet (they are saved first, then it runs).
+   * A `destructive` action's question puts the safe answer first: it has the focus and the primary style (FW1).
    */
-  confirm?: { titleKey: LabelKey; bodyKey: LabelKey; values?: (rec: R) => Record<string, string>; confirmKey?: LabelKey; backKey?: LabelKey };
+  confirm?: { titleKey: LabelKey; bodyKey: LabelKey; values?: (rec: R) => Record<string, string>; confirmKey?: LabelKey; backKey?: LabelKey; detail?: ComponentType<{ rec: R; dirty: boolean }> };
   /** Ask `confirm` only when this says so, from the record and the draft on screen (e.g. an expired lot received); absent = always. */
   confirmWhen?: (rec: R, draft: unknown) => boolean;
   run?: (client: ApiClient, rec: R, transport: Transport) => Promise<unknown>;
@@ -279,8 +283,8 @@ export interface FormDef<R, D, L = unknown> {
   refresh?: RefreshScope;
   /** The buttons depend on me.company (e.g. "Verrouiller" only with "Verrouiller les ventes confirmées" on). */
   usesCompany?: boolean;
-  /** A grey pill at the sheet's top end (catalogue: Odoo's "Verrouillé" badge with a padlock), or null. */
-  sheetBadge?: (rec: R) => { labelKey: LabelKey; icon: 'lock' } | null;
+  /** A pill at the sheet's top end (e.g. Odoo's "Verrouillé" padlock, or G11 "Coût saisi"), or null. */
+  sheetBadge?: (rec: R) => { labelKey: LabelKey; icon?: 'lock'; tone?: 'warning' | 'info' | 'neutral' } | null;
   /** No create op the web can call yet: "Nouveau" is a stub (replica build only) and /new shows nothing. */
   createStub?: boolean;
   /** Permissions needed to edit the fields (me.permissions); without them the record is read-only. */

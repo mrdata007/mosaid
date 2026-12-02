@@ -4,9 +4,13 @@
 // the RIB (the API client asks for it on pin_required and sends the same body again). The RIB is never shown
 // back: the server keeps it sealed and answers its last four digits. No figure is computed here: the screen shows
 // the amounts the person typed and the server stored. Phone first (one column at 375 px), French and Arabic.
+// W4-2: the "date de référence ancienneté" (C11 / D5, proposed from the hire date); the gérant's confidential profile
+// with its "assujetti CNSS" switch (C23): shown and sent by the owner only (the server refuses anyone else); a save by
+// someone else sends neither, and the server keeps them.
 import '../../i18n/ns/employes';
 import './pay.css';
 import {
+  meCompany,
   payrollEmployeeProfile,
   payrollPayFactsSet,
   payrollPayTermsSet,
@@ -24,6 +28,7 @@ import { formatMoney } from '../../i18n/format';
 import { usePermissions } from '../../shell/context';
 import { Dialog } from '../../views/dialog/Dialog';
 import { DateInput } from '../../views/form/DateInput';
+import { MonthInput } from '../../views/form/MonthInput';
 import { moneyInput, parseMoney } from '../../views/form/parse';
 import { Empty, ErrorState, Loading, useToast } from '../../views/states/states';
 import type { Employee } from './logic';
@@ -39,6 +44,7 @@ export const TIME_SOURCES = ['manual', 'attendance', 'timesheets'] as const;
 export const CONTRACT_KINDS = ['cdi', 'cdd', 'chantier', 'autre'] as const;
 export const PAY_METHODS = ['virement', 'especes', 'cheque'] as const;
 export const MARITAL = ['celibataire', 'marie', 'divorce', 'veuf'] as const;
+export const PAY_PROFILES = ['salarie', 'gerant'] as const;
 /** Ceiling of the amount typed here, as the contract's (1 000 000 DH). */
 const MAX_CENTIMES = 100_000_000;
 const DOT_THOUSANDS = /\.\d{3}(?!\d)/;
@@ -64,6 +70,10 @@ export interface TermsDraft {
   contractKind: TermsInput['contractKind'];
   seniorityStart: string;
   cimrMember: boolean;
+  /** C23: the owner's choice; undefined = not shown, not sent (the server keeps the stored one). */
+  payProfile?: (typeof PAY_PROFILES)[number];
+  /** C23: "assujetti CNSS", only a gérant may be outside the CNSS. */
+  cnssSubject?: boolean;
 }
 
 export type DraftError = 'pay.errors.required' | 'pay.errors.amountInvalid' | 'pay.errors.dependentsInvalid' | 'pay.errors.ribInvalid';
@@ -77,8 +87,12 @@ export function termsInput(employeeId: string, d: TermsDraft, clientEventId: str
   return {
     clientEventId, employeeId, validFrom: `${d.month}-01`, payBasis: d.payBasis, amountCentimes: c, timeSource: d.timeSource,
     seniorityStart: d.seniorityStart || null, cimrMember: d.cimrMember, contractKind: d.contractKind,
+    ...(d.payProfile === undefined ? {} : { payProfile: d.payProfile, cnssSubject: d.payProfile === 'gerant' ? d.cnssSubject !== false : true }),
   };
 }
+
+/** Anyone who has (or had) a gérant row: his pay is the owner's to change (C23, the server says the same). */
+export const isGerant = (rows: readonly { payProfile: string }[]): boolean => rows.some((r) => r.payProfile === 'gerant');
 
 export interface FactsDraft {
   month: string;
@@ -192,7 +206,7 @@ export function useMonthLabel() {
       .format(new Date(`${validFrom}T00:00:00Z`));
 }
 
-function TermsDialog({ rec, current, onClose }: { rec: Employee; current: Terms | null; onClose: () => void }) {
+function TermsDialog({ rec, current, rows, owner, onClose }: { rec: Employee; current: Terms | null; rows: readonly Terms[]; owner: boolean; onClose: () => void }) {
   const { t } = useTranslation('employes');
   const client = useApiClient();
   const id = useId();
@@ -205,9 +219,16 @@ function TermsDialog({ rec, current, onClose }: { rec: Employee; current: Terms 
     amount: current ? moneyInput(current.amountCentimes) : '',
     timeSource: current?.timeSource ?? (rec.payBasis === 'jour' ? 'attendance' : 'manual'),
     contractKind: current?.contractKind ?? 'cdi',
-    seniorityStart: current?.seniorityStart ?? rec.hiredOn ?? '',
+    // Fable review (#252): the hire date is proposed for a FIRST row only; a later edit keeps an empty date empty (no
+    // seniority bonus nobody chose).
+    seniorityStart: current ? (current.seniorityStart ?? '') : (rec.hiredOn ?? ''),
     cimrMember: current?.cimrMember ?? false,
+    // C23: the profile and the switch are sent only once the owner touches them (the server keeps them otherwise).
   }));
+  // What the server keeps for the chosen month when nothing is sent: that month's row, else the latest earlier one.
+  const kept = rowInEffect(rows, `${d.month}-01`);
+  const profile = d.payProfile ?? kept?.payProfile ?? 'salarie';
+  const cnssSubject = d.cnssSubject ?? (kept?.payProfile === 'gerant' ? kept.cnssSubject : true);
   const set = (patch: Partial<TermsDraft>) => (setD((x) => ({ ...x, ...patch })), setBad(null));
   function submit() {
     const draft = termsInput(rec.id, d, '');
@@ -227,7 +248,7 @@ function TermsDialog({ rec, current, onClose }: { rec: Employee; current: Terms 
     >
       <div className="o-pay__form">
         <Field id={`${id}-m`} label={t('pay.fields.validFrom')} help={t('pay.monthHelp')}>
-          <input id={`${id}-m`} className="o-field__input" type="month" dir="ltr" value={d.month} onChange={(e) => set({ month: e.target.value })} />
+          <MonthInput id={`${id}-m`} value={d.month} onChange={(month) => set({ month })} />
         </Field>
         <Field id={`${id}-b`} label={t('pay.fields.payBasis')}>
           <select id={`${id}-b`} className="o-field__input" value={d.payBasis} onChange={(e) => set({ payBasis: e.target.value as TermsDraft['payBasis'] })}>
@@ -248,9 +269,26 @@ function TermsDialog({ rec, current, onClose }: { rec: Employee; current: Terms 
             {CONTRACT_KINDS.map((x) => <option key={x} value={x}>{t(`pay.contract.${x}`)}</option>)}
           </select>
         </Field>
-        <Field id={`${id}-y`} label={t('pay.fields.seniorityStart')}>
+        <Field id={`${id}-y`} label={t('pay.fields.seniorityStart')} help={t('pay.seniorityHelp')}>
           <DateInput id={`${id}-y`} value={d.seniorityStart || null} formatHint onChange={(iso) => set({ seniorityStart: iso ?? '' })} />
         </Field>
+        {owner && (
+          <Field id={`${id}-p`} label={t('pay.fields.payProfile')} help={t('pay.profileHelp')}>
+            <select id={`${id}-p`} className="o-field__input" value={profile}
+              onChange={(e) => set({ payProfile: e.target.value as NonNullable<TermsDraft['payProfile']>, cnssSubject })}>
+              {PAY_PROFILES.map((x) => <option key={x} value={x}>{t(`pay.profile.${x}`)}</option>)}
+            </select>
+          </Field>
+        )}
+        {owner && profile === 'gerant' && (
+          <>
+            <label className="o-pay__check">
+              <input type="checkbox" checked={cnssSubject} onChange={(e) => set({ payProfile: profile, cnssSubject: e.target.checked })} />
+              <span>{t('pay.fields.cnssSubject')}</span>
+            </label>
+            <p className="o-settings__desc">{t('pay.cnssSubjectHelp')}</p>
+          </>
+        )}
         <label className="o-pay__check">
           <input type="checkbox" checked={d.cimrMember} onChange={(e) => set({ cimrMember: e.target.checked })} />
           <span>{t('pay.fields.cimrMember')}</span>
@@ -294,7 +332,7 @@ function FactsDialog({ rec, current, onClose }: { rec: Employee; current: Facts 
     >
       <div className="o-pay__form">
         <Field id={`${id}-m`} label={t('pay.fields.validFrom')} help={t('pay.monthHelp')}>
-          <input id={`${id}-m`} className="o-field__input" type="month" dir="ltr" value={d.month} onChange={(e) => set({ month: e.target.value })} />
+          <MonthInput id={`${id}-m`} value={d.month} onChange={(month) => set({ month })} />
         </Field>
         <Field id={`${id}-d`} label={t('pay.fields.dependents')} help={t('pay.dependentsHelp')}>
           <input id={`${id}-d`} className="o-field__input" dir="ltr" inputMode="numeric" aria-invalid={bad === 'pay.errors.dependentsInvalid' || undefined} value={d.dependents} onChange={(e) => set({ dependents: e.target.value })} />
@@ -357,6 +395,8 @@ function RibDialog({ rec, onClose }: { rec: Employee; onClose: () => void }) {
 export function PayPanel({ rec }: { rec: Employee }) {
   const { t } = useTranslation('employes');
   const granted = usePermissions();
+  // me.company.isOwner (the database refuses anyone else, 1010): the owner's choices are drawn once it is known.
+  const owner = useOp(meCompany, {}).data?.isOwner === true;
   const canEdit = granted.has('payroll.prepare') && rec.active;
   const q = useOp(payrollEmployeeProfile, { employeeId: rec.id });
   const month = useMonthLabel();
@@ -367,8 +407,10 @@ export function PayPanel({ rec }: { rec: Employee }) {
   const terms = rowInEffect(q.data.terms, today);
   const facts = rowInEffect(q.data.facts, today);
   const later = q.data.terms.filter((r) => r.validFrom > today);
+  // C23: a gérant's terms are the owner's to change.
+  const gerant = isGerant(q.data.terms);
   const button = (kind: 'terms' | 'facts' | 'rib', key: 'pay.editTerms' | 'pay.editFacts' | 'pay.changeRib') =>
-    canEdit ? (
+    canEdit && (kind !== 'terms' || owner || !gerant) ? (
       <button type="button" className="o-btn o-btn--secondary" onClick={() => setOpen(kind)}>
         {t(key)}
       </button>
@@ -384,8 +426,18 @@ export function PayPanel({ rec }: { rec: Employee }) {
             <Line label={t(`pay.amount.${terms.payBasis}`)} value={<span dir="ltr">{formatMoney(terms.amountCentimes)}</span>} />
             <Line label={t('pay.fields.timeSource')} value={t(`pay.timeSource.${terms.timeSource}`)} />
             <Line label={t('pay.fields.contractKind')} value={t(`pay.contract.${terms.contractKind}`)} />
-            <Line label={t('pay.fields.seniorityStart')} value={terms.seniorityStart ? <span dir="ltr">{terms.seniorityStart}</span> : t('pay.none')} />
+            <Line
+              label={t('pay.fields.seniorityStart')}
+              value={terms.seniorityStart ? (
+                <>
+                  <span dir="ltr">{terms.seniorityStart}</span>
+                  {terms.seniorityStart === rec.hiredOn && <span className="o-settings__desc"> {t('pay.isHireDate')}</span>}
+                </>
+              ) : t('pay.noSeniorityDate')}
+            />
             <Line label={t('pay.fields.cimrMember')} value={t(terms.cimrMember ? 'pay.yes' : 'pay.no')} />
+            <Line label={t('pay.fields.payProfile')} value={t(`pay.profile.${terms.payProfile}`)} />
+            {terms.payProfile === 'gerant' && <Line label={t('pay.fields.cnssSubject')} value={t(terms.cnssSubject ? 'pay.yes' : 'pay.no')} />}
           </dl>
         ) : (
           <Empty help={t('pay.emptyTerms')} />
@@ -397,6 +449,7 @@ export function PayPanel({ rec }: { rec: Employee }) {
             ))}
           </ul>
         )}
+        {gerant && !owner && canEdit && <p className="o-settings__desc">{t('pay.ownerOnly')}</p>}
         <div className="o-pay__actions">{button('terms', 'pay.editTerms')}</div>
       </section>
       <section className="o-pay__section" aria-labelledby="pay-facts">
@@ -418,7 +471,7 @@ export function PayPanel({ rec }: { rec: Employee }) {
           {button('rib', 'pay.changeRib')}
         </div>
       </section>
-      {open === 'terms' && <TermsDialog rec={rec} current={terms} onClose={() => setOpen(null)} />}
+      {open === 'terms' && <TermsDialog rec={rec} current={terms} rows={q.data.terms} owner={owner} onClose={() => setOpen(null)} />}
       {open === 'facts' && <FactsDialog rec={rec} current={facts} onClose={() => setOpen(null)} />}
       {open === 'rib' && <RibDialog rec={rec} onClose={() => setOpen(null)} />}
     </div>

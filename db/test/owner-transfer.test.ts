@@ -152,6 +152,49 @@ describe('1085 membership single-owner trigger (impossible by any path)', () => 
     ).rejects.toThrow('owner_role_not_assignable');
     expect(await ownerCount(cid)).toBe(0);
   });
+
+  it('UPDATE trigger skips non-role/active column updates while still enforcing role_id and active changes', async () => {
+    const [trig] = await t.asAdmin((q) =>
+      q<{ def: string }>(
+        `SELECT pg_get_triggerdef(tg.oid) AS def
+           FROM pg_trigger tg
+           JOIN pg_class c ON c.oid = tg.tgrelid
+          WHERE c.relname = 'memberships' AND tg.tgname = 'memberships_single_owner_upd'`,
+      ),
+    );
+    expect(trig?.def).toContain('REFERENCING OLD TABLE AS old_rows NEW TABLE AS new_rows');
+    expect(trig?.def).toContain('app.tg_memberships_single_owner_upd()');
+
+    // Updating voice_language via app.set_my_voice_language OR direct UPDATE on owner membership passes cleanly.
+    await as(ctx(A, 'owner'), "SELECT app.set_my_voice_language('ary')");
+    await t.asAdmin((q) =>
+      q('UPDATE public.memberships SET voice_language = $1 WHERE company_id = $2 AND user_id = $3', [
+        'fr',
+        A.companyId,
+        A.userIds.owner,
+      ]),
+    );
+    expect(await ownerCount(A.companyId)).toBe(1);
+
+    // Conversely, trying to deactivate owner membership or assign second owner via UPDATE still fails.
+    await expect(
+      t.asAdmin((q) =>
+        q('UPDATE public.memberships SET active = false WHERE company_id = $1 AND user_id = $2', [
+          A.companyId,
+          A.userIds.owner,
+        ]),
+      ),
+    ).rejects.toThrow('last_owner');
+    await expect(
+      t.asAdmin((q) =>
+        q('UPDATE public.memberships SET role_id = $1 WHERE company_id = $2 AND user_id = $3', [
+          A.roleIds.owner,
+          A.companyId,
+          A.userIds.office,
+        ]),
+      ),
+    ).rejects.toThrow('owner_role_not_assignable');
+  });
 });
 
 describe('1086 owner transfer (request, confirm, cancel, audit, reversible only by new owner)', () => {

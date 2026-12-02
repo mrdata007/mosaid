@@ -65,11 +65,18 @@ describe('1085 pre-trigger duplicate owner cleanup', () => {
         credForBoth: false,
         name: 'Trade Test Co',
       });
+      // Custom role with template_key IS NULL sorting alphabetically first must NOT beat 'office' (NULLS LAST).
+      await db.query(
+        `INSERT INTO public.company_roles (company_id, name, template_key, draft_only, is_owner, active)
+         VALUES ($1, 'Aaa Custom', NULL, false, false, true),
+                ($1, 'Zzz Bureau', 'office', false, false, true)`,
+        [cid],
+      );
       copyFileSync(join(MIGRATIONS_DIR, FILE), join(dir, FILE));
       expect(await migrate(db, dir)).toEqual(['1085']);
 
-      const owners = await db.query<{ user_id: string; is_owner: boolean }>(
-        `SELECT m.user_id::text AS user_id, r.is_owner
+      const owners = await db.query<{ user_id: string; is_owner: boolean; template_key: string | null }>(
+        `SELECT m.user_id::text AS user_id, r.is_owner, r.template_key
            FROM public.memberships m
            JOIN public.company_roles r ON r.company_id = m.company_id AND r.id = m.role_id
           WHERE m.company_id = $1 AND m.user_id IN ($2, $3)`,
@@ -77,8 +84,8 @@ describe('1085 pre-trigger duplicate owner cleanup', () => {
       );
       expect(owners).toEqual(
         expect.arrayContaining([
-          { user_id: realId, is_owner: true },
-          { user_id: synthId, is_owner: false },
+          { user_id: realId, is_owner: true, template_key: 'owner' },
+          { user_id: synthId, is_owner: false, template_key: 'office' },
         ]),
       );
 

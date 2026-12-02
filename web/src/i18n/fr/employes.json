@@ -175,6 +175,12 @@
     "dh": "DH",
     "none": "Non renseigné",
     "noRib": "Aucun RIB",
+    "seniorityHelp": "Proposée : la date d'embauche. Changez-la si l'ancienneté reprise est différente. Le nouveau taux vaut pour tout le mois de l'anniversaire. Vide : pas de prime d'ancienneté.",
+    "isHireDate": "(date d'embauche)",
+    "noSeniorityDate": "Aucune : pas de prime d'ancienneté",
+    "profileHelp": "Gérant : payé dans la même paie, sur le compte des rémunérations des gérants (61715 par défaut). Profil confidentiel : seul le propriétaire modifie ses conditions.",
+    "cnssSubjectHelp": "Décoché : aucune cotisation CNSS, AMO, allocations familiales ni taxe de formation, et aucun jour déclaré à la CNSS. L'IR est retenu comme pour tout salaire.",
+    "ownerOnly": "Profil confidentiel du gérant : seul le propriétaire modifie ces conditions.",
     "yes": "Oui",
     "no": "Non",
     "fields": {
@@ -182,8 +188,10 @@
       "payBasis": "Base de paie",
       "timeSource": "Source du temps de travail",
       "contractKind": "Contrat",
-      "seniorityStart": "Ancienneté depuis le",
+      "seniorityStart": "Date de référence ancienneté",
       "cimrMember": "Adhérent à la CIMR",
+      "payProfile": "Profil de paie",
+      "cnssSubject": "Assujetti CNSS",
       "dependents": "Personnes à charge",
       "maritalStatus": "Situation familiale",
       "address": "Adresse",
@@ -210,6 +218,10 @@
       "cdd": "CDD",
       "chantier": "Contrat de chantier",
       "autre": "Autre"
+    },
+    "profile": {
+      "salarie": "Salarié",
+      "gerant": "Gérant (confidentiel)"
     },
     "marital": {
       "none": "Non renseignée",

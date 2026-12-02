@@ -110,5 +110,11 @@ export const skippedTables = {
     'ledger_pay_run_events',
     // Payroll C7 (0976): the payslip mentions frozen at the first print
     'payslip_mentions',
+    // W4-4 (1030-1031): occasional payees (CIN, sealed RIB), their payments and the payments' ledger-side lines
+    'occasional_payees',
+    'occasional_payments',
+    'ledger_occasional_payment_events',
+    // 1032: the payees' name tokens that flag a bank line as personal
+    'occasional_payee_name_tokens',
   ],
 } as const;

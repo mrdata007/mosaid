@@ -82,6 +82,9 @@ export const ACCOUNT_STEP_UP_MS = 5 * 60 * 1000;
  * Step-up ops that change a login factor, a recovery channel, an access grant, a person's or a role's
  * rights: ACCOUNT_STEP_UP_MS (fresh PIN, never renewed). Rare admin actions (lead ruling after the
  * independent PIN review, 2026-11-21), so a fresh PIN there respects Ali's "not annoying" rule.
+ * FW1 (UX audit MOS-UX-003): company.set_invoicing_live too. Switching official invoicing on starts legal
+ * numbering and locks the number format for good; it happens once per company, so the owner types the PIN
+ * for it even inside the 60-minute business window (the audit saw it pass with no PIN at all).
  */
 export const ACCOUNT_STEP_UP_OPS: ReadonlySet<string> = new Set([
   'people.reset_pin',
@@ -107,6 +110,7 @@ export const ACCOUNT_STEP_UP_OPS: ReadonlySet<string> = new Set([
   'company.owner_transfer_request',
   'company.owner_transfer_confirm',
   'company.owner_transfer_cancel',
+  'company.set_invoicing_live',
 ]);
 
 const ONLINE_ONLY_BANK_WRITES = new Set([

@@ -116,7 +116,7 @@ export async function runIssueCredentials(argv: readonly string[], deps: CliDeps
            (SELECT id FROM public.company_roles WHERE company_id = $1 AND is_owner LIMIT 1) AS owner_role,
            (SELECT id FROM public.company_roles
              WHERE company_id = $1 AND NOT is_owner AND active
-             ORDER BY draft_only ASC, (template_key = 'office') DESC, name
+             ORDER BY draft_only ASC, (template_key = 'office') DESC NULLS LAST, name
              LIMIT 1) AS demote_role`,
         [companyId],
       );

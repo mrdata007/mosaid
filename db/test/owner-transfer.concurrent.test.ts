@@ -209,4 +209,32 @@ describe.skipIf(!url)('owner transfer and single-owner trigger under parallel ca
     );
     expect(cnt?.c).toBe(1);
   });
+
+  it('set_my_voice_language on owner membership does not lock public.companies FOR UPDATE while role_id swap does', async () => {
+    const [holder, caller] = conns as [Db, Db];
+    // Holder takes FOR NO KEY UPDATE on public.companies (conflicts with FOR UPDATE, not with FK FOR KEY SHARE)
+    await holder.exec('BEGIN');
+    await holder.query('UPDATE public.companies SET name = name WHERE id = $1', [A.companyId]);
+
+    await caller.exec('BEGIN');
+    await caller.exec('SET LOCAL ROLE app_user');
+    await caller.query(`SELECT set_config('app.user_id', $1, true), set_config('app.company_id', $2, true)`, [A.userIds.owner, A.companyId]);
+    await caller.exec("SET LOCAL lock_timeout = '300ms'");
+    await caller.query("SELECT app.set_my_voice_language('ary')");
+    await caller.exec('COMMIT');
+
+    // Now test that an actual role_id swap DOES attempt FOR UPDATE on public.companies and hits lock_timeout
+    await caller.exec('BEGIN');
+    await caller.exec("SET LOCAL lock_timeout = '150ms'");
+    await expect(
+      caller.query(
+        `UPDATE public.memberships
+            SET role_id = CASE WHEN user_id = $2 THEN $3::uuid ELSE $4::uuid END
+          WHERE company_id = $1 AND user_id IN ($2, $5)`,
+        [A.companyId, A.userIds.office, A.roleIds.owner, A.roleIds.office, A.userIds.owner],
+      ),
+    ).rejects.toThrow(/lock timeout/i);
+    await caller.exec('ROLLBACK');
+    await holder.exec('ROLLBACK');
+  });
 });

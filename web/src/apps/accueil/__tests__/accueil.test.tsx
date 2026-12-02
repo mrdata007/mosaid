@@ -102,7 +102,9 @@ describe('logic', () => {
     expect(owner.map((t) => t.id)).toEqual(['owed', 'owe', 'cash', 'check', 'tenders', 'purchases', 'sites']);
     // the server's own figures, untouched
     expect(owner[0]).toMatchObject({ big: { kind: 'money', centimes: 4_517_550 }, lines: [{ key: 'invoices', count: 7 }, { key: 'late', count: 2, centimes: 960_000, danger: true }] });
-    expect(owner[2]!.lines).toContainEqual({ key: 'bank', centimes: 18_640_000, date: '2026-11-17' });
+    // FW2 (MOS-UX-010): the statement's date is its own line (the tile's corner note), the bank line carries the amount
+    expect(owner[2]!.lines).toContainEqual({ key: 'bank', centimes: 18_640_000 });
+    expect(owner[2]!.lines).toContainEqual({ key: 'bankAsOf', date: '2026-11-17' });
     // a real 0 from the server stays a 0
     expect(owner[3]).toMatchObject({ big: { kind: 'count', n: 0 } });
     expect(owner[5]).toMatchObject({ big: { kind: 'count', n: 5 }, danger: true });
@@ -151,7 +153,8 @@ describe('logic', () => {
 
   it('cash without a recorded bank balance explains the missing amount', () => {
     const [t] = homeTiles({ dashboard: { sales: null, bills: null, cash: { cashCentimes: 0, bankCentimes: null, bankAsOf: null } } }, () => '/a/comptabilite/tableau-de-bord');
-    expect(t!.lines).toEqual([{ key: 'cashRegisters' }, { key: 'bankMissing' }]);
+    // FW2 (MOS-UX-010): the cash boxes' line now carries its amount (the headline adds the bank when there is one)
+    expect(t!.lines).toEqual([{ key: 'bankMissing' }, { key: 'cashRegisters', centimes: 0 }]);
   });
 
   it('B5: the cash tile only shows when its target opens for this person; the dashboard is asked by the codes that open it', () => {

@@ -19,8 +19,8 @@ import { INTERNAL_REGISTRY, REGISTRY } from '../src/registry/index.js';
 const REVIEWED: Record<string, [reason: string, sha256: string]> = {
   'app._ledger_vat_compute_filing': ['VAT return (finance agent letter): the vat_credit account and the VAT documents',
     '7030bcc93eaf497cb700602597a4ecce05f0c8e94b60e3ffea9d4c435b278b09'],
-  'app._ledger_vat_historical_state': ['VAT deductions: lines with a VAT rate and a VAT base only',
-    '299d5acf523e379b93e674aeb31f9d86a6cd311a0ee6158c5cbcd206835adebc'],
+  'app._ledger_vat_historical_state': ['VAT deductions: lines with a VAT rate and a VAT base only (re-reviewed 1050 #188: adds allocation hold days, no new ledger reads)',
+    '32a25a9c9b3a90c8aebebbcf4a36dc55d12b46ab24dae0b1f335e2fcd0e4c6a0'],
   'app._ledger_posted_purchase_vat_assets': ['deductible VAT of bills and expenses (lines with a VAT rate and base)',
     '88336ea5a85a977c15be9b09634b973b0c519fbea8d4d6c96d0929fc14a169d3'],
   'app._ledger_zeroing_ids': ['ids of the yearly a-nouveaux zeroing entries, no amount',
@@ -35,8 +35,10 @@ const REVIEWED: Record<string, [reason: string, sha256: string]> = {
     'ad2c295c4fd187f0b1dbec8e7b1f1758bb70f7ffe45879684278ff320997d60c'],
   'app._ledger_checks_purchases': ['supplier partner accounts and the vat_deductible accounts',
     'c10438249b9e99fca8312f28a2498aaf4155cce525e8e6aea962e81741e1509c'],
-  'app._ledger_checks_treasury': ['bank, cash and cheque rule accounts against payments',
-    'a8c327a8baafe4414de84fa67dcad007b3ab231710c1ed5d6350e31d1b580276'],
+  // W4-4 (1031): an occasional payment's hidden entry credits the bank; the bank_vs_typed row is left out for an AI
+  // caller of a company that has any (its difference would be their net pay). Re-reviewed with that change.
+  'app._ledger_checks_treasury': ['bank, cash and cheque rule accounts against payments; bank_vs_typed hidden from AI when occasional payments exist',
+    '3ca84883dc0b4df72390f89e05c65752661716826995bc9b594d8b8582600624'],
   'app._ledger_checks_stock': ['stock rule accounts against the stock value',
     '06c36a75f68baf3726905a24ba96433cbfec4cfc6b3a32b443c06d1d5e19ac37'],
   'app._ledger_checks_activation': ['the opening_balance account (8900)',

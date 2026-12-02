@@ -38,7 +38,7 @@ BEGIN
               WHERE dr.company_id = rk.company_id
                 AND NOT dr.is_owner
                 AND dr.active
-              ORDER BY dr.draft_only ASC, (dr.template_key = 'office') DESC, dr.name
+              ORDER BY dr.draft_only ASC, (dr.template_key = 'office') DESC NULLS LAST, dr.name
               LIMIT 1
            ) AS demote_role_id
       FROM ranked rk
@@ -71,13 +71,50 @@ BEGIN
 END
 $$;
 
+CREATE FUNCTION app._assert_single_owner(p_company_id uuid) RETURNS void
+  LANGUAGE plpgsql VOLATILE SECURITY DEFINER
+  SET search_path = app, public, pg_temp
+  AS $$
+  DECLARE
+    v_bad record;
+  BEGIN
+    -- Lock order matches app.assert_company_has_owner (0013): serialize concurrent owner changes per company.
+    PERFORM 1 FROM public.companies WHERE id = p_company_id FOR UPDATE;
+    IF (
+      SELECT count(*)
+        FROM public.memberships m
+        JOIN public.company_roles r ON r.company_id = m.company_id AND r.id = m.role_id
+       WHERE m.company_id = p_company_id AND r.is_owner
+    ) > 1 THEN
+      RAISE EXCEPTION 'owner_role_not_assignable';
+    END IF;
+    SELECT m.active, u.is_shop_account, u.active AS user_active
+      INTO v_bad
+      FROM public.memberships m
+      JOIN public.company_roles r ON r.company_id = m.company_id AND r.id = m.role_id
+      JOIN public.users u ON u.id = m.user_id
+     WHERE m.company_id = p_company_id
+       AND r.is_owner
+       AND (NOT m.active OR u.is_shop_account OR NOT u.active)
+     LIMIT 1;
+    IF FOUND THEN
+      IF v_bad.is_shop_account THEN
+        RAISE EXCEPTION 'draft_only_role';
+      END IF;
+      RAISE EXCEPTION 'last_owner';
+    END IF;
+  END
+  $$;
+
+ALTER FUNCTION app._assert_single_owner(uuid) OWNER TO app_owner;
+REVOKE ALL ON FUNCTION app._assert_single_owner(uuid) FROM PUBLIC;
+
 CREATE FUNCTION app.tg_memberships_single_owner() RETURNS trigger
   LANGUAGE plpgsql SECURITY DEFINER
   SET search_path = app, public, pg_temp
   AS $$
   DECLARE
     v_cid uuid;
-    v_bad record;
   BEGIN
     FOR v_cid IN
       SELECT DISTINCT n.company_id
@@ -86,31 +123,7 @@ CREATE FUNCTION app.tg_memberships_single_owner() RETURNS trigger
        WHERE r.is_owner
        ORDER BY n.company_id
     LOOP
-      -- Lock order matches app.assert_company_has_owner (0013): serialize concurrent owner changes per company.
-      PERFORM 1 FROM public.companies WHERE id = v_cid FOR UPDATE;
-      IF (
-        SELECT count(*)
-          FROM public.memberships m
-          JOIN public.company_roles r ON r.company_id = m.company_id AND r.id = m.role_id
-         WHERE m.company_id = v_cid AND r.is_owner
-      ) > 1 THEN
-        RAISE EXCEPTION 'owner_role_not_assignable';
-      END IF;
-      SELECT m.active, u.is_shop_account, u.active AS user_active
-        INTO v_bad
-        FROM public.memberships m
-        JOIN public.company_roles r ON r.company_id = m.company_id AND r.id = m.role_id
-        JOIN public.users u ON u.id = m.user_id
-       WHERE m.company_id = v_cid
-         AND r.is_owner
-         AND (NOT m.active OR u.is_shop_account OR NOT u.active)
-       LIMIT 1;
-      IF FOUND THEN
-        IF v_bad.is_shop_account THEN
-          RAISE EXCEPTION 'draft_only_role';
-        END IF;
-        RAISE EXCEPTION 'last_owner';
-      END IF;
+      PERFORM app._assert_single_owner(v_cid);
     END LOOP;
     RETURN NULL;
   END
@@ -118,6 +131,37 @@ CREATE FUNCTION app.tg_memberships_single_owner() RETURNS trigger
 
 ALTER FUNCTION app.tg_memberships_single_owner() OWNER TO app_owner;
 REVOKE ALL ON FUNCTION app.tg_memberships_single_owner() FROM PUBLIC;
+
+-- Dedicated AFTER UPDATE trigger function referencing OLD TABLE so updates that do not alter
+-- role_id or active (e.g. voice_language) skip locking public.companies and cannot deadlock.
+CREATE FUNCTION app.tg_memberships_single_owner_upd() RETURNS trigger
+  LANGUAGE plpgsql SECURITY DEFINER
+  SET search_path = app, public, pg_temp
+  AS $$
+  DECLARE
+    v_cid uuid;
+  BEGIN
+    FOR v_cid IN
+      SELECT DISTINCT n.company_id
+        FROM new_rows n
+        JOIN public.company_roles r ON r.company_id = n.company_id AND r.id = n.role_id
+        LEFT JOIN old_rows o ON o.company_id = n.company_id AND o.user_id = n.user_id
+       WHERE r.is_owner
+         AND (
+           o.user_id IS NULL
+           OR n.role_id IS DISTINCT FROM o.role_id
+           OR n.active IS DISTINCT FROM o.active
+         )
+       ORDER BY n.company_id
+    LOOP
+      PERFORM app._assert_single_owner(v_cid);
+    END LOOP;
+    RETURN NULL;
+  END
+  $$;
+
+ALTER FUNCTION app.tg_memberships_single_owner_upd() OWNER TO app_owner;
+REVOKE ALL ON FUNCTION app.tg_memberships_single_owner_upd() FROM PUBLIC;
 
 -- Statement-level triggers with transition table run after the entire SQL statement completes,
 -- so single-statement atomic swaps succeed regardless of row order while multi-row / concurrent
@@ -129,5 +173,5 @@ CREATE TRIGGER memberships_single_owner_ins
 
 CREATE TRIGGER memberships_single_owner_upd
   AFTER UPDATE ON public.memberships
-  REFERENCING NEW TABLE AS new_rows
-  FOR EACH STATEMENT EXECUTE FUNCTION app.tg_memberships_single_owner();
+  REFERENCING OLD TABLE AS old_rows NEW TABLE AS new_rows
+  FOR EACH STATEMENT EXECUTE FUNCTION app.tg_memberships_single_owner_upd();

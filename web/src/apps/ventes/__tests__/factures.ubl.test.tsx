@@ -77,6 +77,9 @@ describe('Télécharger XML (UBL 2.1)', () => {
     expect(await screen.findByRole('heading', { level: 1, name: 'Brouillon' })).toBeInTheDocument();
     expect(screen.queryByRole('button', BUTTON)).toBeNull();
     await user.click(screen.getByRole('button', { name: 'Confirmer' }));
+    // FW1 (MOS-UX-004): Confirmer asks once first (number, totals, consequence); the posting is unchanged
+    const sheet = await screen.findByRole('dialog', { name: 'Confirmer cet avoir ?' });
+    await user.click(within(sheet).getByRole('button', { name: "Confirmer l'avoir" }));
     expect(await screen.findByRole('heading', { level: 1, name: 'AV-2026-0001' })).toBeInTheDocument();
     await user.click(await screen.findByRole('button', BUTTON));
     await waitFor(() => expect(saved).toHaveLength(1));

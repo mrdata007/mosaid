@@ -42,7 +42,8 @@ describe('catalog scan: single-owner rule across pg_trigger, pg_proc, and every 
     expect(byName.get('memberships.memberships_single_owner_ins')?.tgenabled).toBe('O');
     expect(byName.get('memberships.memberships_single_owner_ins')?.def).toContain('app.tg_memberships_single_owner()');
     expect(byName.get('memberships.memberships_single_owner_upd')?.tgenabled).toBe('O');
-    expect(byName.get('memberships.memberships_single_owner_upd')?.def).toContain('app.tg_memberships_single_owner()');
+    expect(byName.get('memberships.memberships_single_owner_upd')?.def).toContain('REFERENCING OLD TABLE AS old_rows NEW TABLE AS new_rows');
+    expect(byName.get('memberships.memberships_single_owner_upd')?.def).toContain('app.tg_memberships_single_owner_upd()');
     expect(byName.get('memberships.memberships_keep_owner_upd')?.tgenabled).toBe('O');
     expect(byName.get('memberships.memberships_keep_owner_del')?.tgenabled).toBe('O');
     expect(byName.get('memberships.memberships_role_guard')?.tgenabled).toBe('O');

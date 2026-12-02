@@ -56,4 +56,16 @@ describe('step-up windows', () => {
     expect(gate(session(90, 59), 'employees.set_wage')).toBe('ok');
     expect(gate(session(90, 61), 'employees.set_wage')).toBe('pin_required');
   });
+
+  it('FW1 (MOS-UX-003): switching official invoicing on asks a PIN typed in the last 5 minutes, never the business window', () => {
+    // the contract declares it step-up; the gate keeps it fresh (it starts legal numbering and locks the format for good)
+    expect(REGISTRY.get('company.set_invoicing_live')?.op.stepUp).toBe(true);
+    expect(ACCOUNT_STEP_UP_OPS.has('company.set_invoicing_live')).toBe(true);
+    // a PIN typed 30 minutes ago, the window renewed by a business op a minute ago: asked again
+    expect(gate(session(30, 1), 'company.set_invoicing_live')).toBe('pin_required');
+    expect(gate(session(6), 'company.set_invoicing_live')).toBe('pin_required');
+    expect(gate(session(4), 'company.set_invoicing_live')).toBe('ok');
+    // the other owner switch (the number format) keeps the business window
+    expect(gate(session(30, 1), 'company.set_invoice_number_format')).toBe('ok');
+  });
 });

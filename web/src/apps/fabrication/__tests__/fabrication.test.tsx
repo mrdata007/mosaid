@@ -149,7 +149,7 @@ describe('Ordres de fabrication', () => {
     expect(screen.getByText('3 h 05')).toBeInTheDocument();
     expect(await screen.findByText('Cuisine Villa Anfa')).toBeInTheDocument();
     expect(screen.queryByText('Main-d’œuvre')).toBeNull();
-    expect(screen.queryByText("Main-d'œuvre")).toBeNull();
+    expect(screen.queryByText(/Main-d'œuvre/)).toBeNull();
     expect(screen.getByRole('link', { name: /Vue d'ensemble/ })).toHaveAttribute('href', `/a/fabrication/vue-ensemble?run=${FAB_RUNS.open}`);
   });
 
@@ -170,7 +170,7 @@ describe('Ordres de fabrication', () => {
 
   it('with costs.view and a figure from the server, the labour is shown', async () => {
     renderAt(`/a/fabrication/ordres/${FAB_RUNS.closed}`, { permissions: [...MANAGER, 'costs.view'], server: { costs: true } });
-    expect(await screen.findByText("Main-d'œuvre")).toBeInTheDocument();
+    expect(await screen.findByText("Main-d'œuvre (HT)")).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Clôturer' })).toBeNull();
   });
 
@@ -240,13 +240,13 @@ describe('the run’s Vue d’ensemble and the shop floor', () => {
     expect(within(steps).getByRole('row', { name: /2\. Assemblage/ })).toHaveTextContent('4 h 00');
     const work = screen.getByRole('table', { name: 'Temps par employé' });
     expect(await within(work).findByRole('row', { name: /Hamid/ })).toHaveTextContent('2. Assemblage');
-    expect(within(steps).queryByText("Main-d'œuvre")).toBeNull();
+    expect(within(steps).queryByText(/Main-d'œuvre/)).toBeNull();
   });
 
   it('with costs.view the labour per step is shown', async () => {
     renderAt(`/a/fabrication/vue-ensemble?run=${FAB_RUNS.closed}`, { permissions: [...MANAGER, 'costs.view'], server: { costs: true } });
     const steps = await screen.findByRole('table', { name: 'Étapes' });
-    expect(within(steps).getByText("Main-d'œuvre")).toBeInTheDocument();
+    expect(within(steps).getByText("Main-d'œuvre (HT)")).toBeInTheDocument();
   });
 
   it('a confirmed line can be reversed with a reason (usages.reverse)', async () => {
