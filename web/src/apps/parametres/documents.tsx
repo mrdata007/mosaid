@@ -26,6 +26,7 @@ import { ControlPanel } from '../../views/ControlPanel';
 import { Empty, ErrorState, Loading, useToast } from '../../views/states/states';
 
 type OverviewData = OpOutput<typeof termsOverview>;
+const META_SEP = ' · ';
 type Open = { kind: TermsKindValue; version: number; lang: TermsLangValue; canAccept: boolean };
 
 export function DocumentsAcceptedPage() {
@@ -105,8 +106,12 @@ function Overview({ data, uiLang, onOpen }: { data: OverviewData; uiLang: TermsL
           <li key={d.kind + String(d.version)} className="mo-docs__item">
             <span className="mo-docs__title">{kindLabel(d.kind)}</span>
             <span className="mo-docs__meta">
-              {t('terms.version', { n: d.version })} · {d.latest ? t('terms.current') : t('terms.old')}
-              {d.draft && ' · ' + t('terms.draft')} · {d.requiredFor === 'owner' ? t('terms.forOwner') : t('terms.forMember')}
+              {[
+                t('terms.version', { n: d.version }),
+                d.latest ? t('terms.current') : t('terms.old'),
+                ...(d.draft ? [t('terms.draft')] : []),
+                d.requiredFor === 'owner' ? t('terms.forOwner') : t('terms.forMember'),
+              ].join(META_SEP)}
             </span>
             <button type="button" className="o-btn o-btn--secondary" onClick={() => onOpen({ kind: d.kind, version: d.version, lang: uiLang, canAccept: false })}>
               {t('terms.read')}
