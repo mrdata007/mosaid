@@ -163,6 +163,8 @@ describe('RLS meta', () => {
   OWNER_POLICY.add('payslip_mentions');
   // W4-4 (1030): occasional payees and payments, same rules.
   for (const name of ['occasional_payees', 'occasional_payments']) OWNER_POLICY.add(name);
+  // 1120: CNSS préétablis, their lines and the declarations handed out, same rules.
+  for (const name of ['cnss_preetablis', 'cnss_preetabli_lines', 'pay_declarations']) OWNER_POLICY.add(name);
   // sage-task-3
   OWNER_POLICY.add('bank_statements');
   OWNER_POLICY.add('bank_statement_lines');
