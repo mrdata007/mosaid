@@ -4,7 +4,8 @@
 --   * app._cash_forecast_tax_payroll_lines(uuid, date, date): adds VAT estimate (via finance._compute_vat_section,
 --     0708 + app._finance_vat_target_period / app._finance_vat_deadline, 0706) and unpaid payroll totals
 --     (net wages, CNSS due 10th of next month, IR due end of next month) from pay_runs / ledger_pay_run_events /
---     pay_run_payments (0956, 0959, 1001).
+--     pay_run_payments (0956, 0959, 1001) and payroll_ir_remittances (1110, principal_centimes, status = 'valide',
+--     combined with pay_run_payments via greatest() per (year, month) to avoid double-subtraction when both exist).
 -- Privacy & AI wall:
 --   * Raises forbidden_role on app._payroll_ai_channel() unconditionally (defense in depth with app.cash_forecast).
 --   * Without payroll.view (or when payroll is off), payroll tables are NOT queried, payroll is excluded from
@@ -133,6 +134,25 @@ BEGIN
         coalesce((SELECT sum(p.amount_centimes) FROM public.pay_run_payments p WHERE p.company_id = p_company AND p.run_id = pr.id AND p.kind = 'ir'), 0)::bigint AS paid_ir
       FROM posted_runs pr
     ),
+    ir_by_period AS (
+      SELECT
+        rd.year,
+        rd.month,
+        rd.ir_due AS due_on,
+        sum(rd.due_ir)::bigint AS total_due_ir,
+        sum(rd.paid_ir)::bigint AS total_paid_ir,
+        coalesce((
+          SELECT sum(rm.principal_centimes)
+            FROM public.payroll_ir_remittances rm
+           WHERE rm.company_id = p_company
+             AND rm.year = rd.year
+             AND rm.month = rd.month
+             AND rm.status = 'valide'
+        ), 0)::bigint AS total_remitted_ir,
+        CASE WHEN count(*) = 1 THEN min(rd.id::text)::uuid ELSE NULL END AS ref_id
+      FROM run_due rd
+      GROUP BY rd.year, rd.month, rd.ir_due
+    ),
     unpaid_parts AS (
       SELECT 'payroll_net'::text AS kind, rd.wages_due AS due_on, greatest(rd.due_wages - rd.paid_wages, 0)::bigint AS rem,
              rd.id AS run_id, to_char(make_date(rd.year, rd.month, 1), 'YYYY-MM') AS period_ref
@@ -144,10 +164,12 @@ BEGIN
         FROM run_due rd
        WHERE greatest(rd.due_cnss - rd.paid_cnss, 0) > 0 AND rd.cnss_due <= p_until
       UNION ALL
-      SELECT 'payroll_ir'::text, rd.ir_due, greatest(rd.due_ir - rd.paid_ir, 0)::bigint,
-             rd.id, to_char(make_date(rd.year, rd.month, 1), 'YYYY-MM')
-        FROM run_due rd
-       WHERE greatest(rd.due_ir - rd.paid_ir, 0) > 0 AND rd.ir_due <= p_until
+      SELECT 'payroll_ir'::text, ip.due_on,
+             greatest(ip.total_due_ir - greatest(ip.total_paid_ir, ip.total_remitted_ir), 0)::bigint,
+             ip.ref_id, to_char(make_date(ip.year, ip.month, 1), 'YYYY-MM')
+        FROM ir_by_period ip
+       WHERE greatest(ip.total_due_ir - greatest(ip.total_paid_ir, ip.total_remitted_ir), 0) > 0
+         AND ip.due_on <= p_until
     ),
     grouped AS (
       SELECT

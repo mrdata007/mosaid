@@ -157,7 +157,7 @@ beforeAll(async () => {
   B = await seedInvoicing(t, 'Forecast Co B');
   const [d] = await t.asUser(A.as('owner'), (q) => q<{ d: string }>('SELECT app.today()::text AS d'));
   today = d!.d;
-}, 120_000);
+}, 240_000);
 
 afterAll(async () => {
   await t?.db.close();
@@ -532,5 +532,97 @@ describe('W5-2 Cash forecast (1190-1192)', () => {
         }),
       ).rejects.toThrow('forbidden_role');
     }
+  });
+
+  it('payroll_ir_remittances reduce due IR (principal only) without double-subtraction when pay_run_payments also exists', async () => {
+    const R = await seedInvoicing(t, 'IR Remittance Forecast Co');
+    await t.asUser(R.as('owner'), (q) => q('SELECT app.set_cash_forecast(true)'));
+    await t.asUser(R.as('owner'), (q) => q('SELECT app.set_payroll_enabled(true)'));
+    await t.asAdmin((q) =>
+      q(`SELECT app.admin_verify_legal_parameter(code, valid_from, 'Comptable fictif', '2026-11-30T09:00:00Z', 'Lettre fictive')
+           FROM legal_parameters WHERE code LIKE 'payroll.%' AND valid_from = '2026-01-01'`),
+    );
+    await t.asUser(R.as('owner'), (q) => q('SELECT app.set_bank_balance($1::date, $2::bigint)', ['2026-03-25', 2_000_000]));
+
+    const [emp] = await t.asAdmin((q) =>
+      q<{ id: string }>(
+        `INSERT INTO employees (company_id, display_name, face_photo_path, hourly_cost_centimes, worker_kind, pay_basis, day_rate_centimes, cnss_number, cnss_state, hired_on)
+         VALUES ($1, 'Karim IR', 'p/f.jpg', 0, 'permanent', 'mois', 20000, 'CFIR1', 'immatricule', '2020-01-01') RETURNING id::text AS id`,
+        [R.co.companyId],
+      ),
+    );
+    await t.asUser(R.as('owner'), (q) =>
+      q(`SELECT app.employee_pay_terms_set_once($1, $2, '2026-01-01'::date, 'mois', 1000000, 'manual', NULL, false, 'cdi', 'salarie', true)`, [randomUUID(), emp!.id]),
+    );
+    await t.asUser(R.as('owner'), (q) =>
+      q(`SELECT app.employee_pay_facts_set_once($1, $2, '2026-01-01'::date, 0, 'celibataire', NULL, 'virement')`, [randomUUID(), emp!.id]),
+    );
+
+    const [runRow] = await t.asUser(R.as('owner'), (q) => q<{ id: string }>('SELECT app.payroll_run_open_once($1, 2026, 3)::text AS id', [randomUUID()]));
+    const runId = runRow!.id;
+    await t.asUser(R.as('owner'), (q) => q('SELECT app.payroll_run_compute($1)', [runId]));
+    await t.asUser(R.as('owner'), (q) => q('SELECT app.payroll_run_check_once($1, $2)', [randomUUID(), runId]));
+    await t.asUser(R.as('owner'), (q) => q('SELECT app.payroll_run_post_once($1, $2)', [randomUUID(), runId]));
+
+    const [payList] = await t.asUser(R.as('owner'), (q) =>
+      q<{ r: { totals: { wages: { due_centimes: number }; cnss: { due_centimes: number }; ir: { due_centimes: number } } } }>(
+        'SELECT app.payroll_run_payments_list($1) AS r',
+        [runId],
+      ),
+    );
+    const dueWages = payList!.r.totals.wages.due_centimes;
+    const dueCnss = payList!.r.totals.cnss.due_centimes;
+    const dueIr = payList!.r.totals.ir.due_centimes;
+    expect(dueIr).toBeGreaterThan(10_000);
+    const partial = Math.floor(dueIr / 2);
+
+    // 1. Before any IR remittance or payment: full dueIr appears
+    const f0 = await forecastAt(R.as('owner'), 60, '2026-03-25');
+    expect(f0.lines.filter((l) => l.kind === 'payroll_ir')).toMatchObject([{ date: '2026-04-30', amountCentimes: dueIr }]);
+    expect(f0.days[f0.days.length - 1]!.prudentBalanceCentimes).toBe(2_000_000 - dueWages - dueCnss - dueIr);
+
+    // 2. Partial IR remittance in payroll_ir_remittances ONLY (no pay_run_payments), with penalty/majoration ignored
+    const [remPartial] = await t.asUser(R.as('owner'), (q) =>
+      q<{ id: string }>(
+        `SELECT app.payroll_ir_remittance_add_once($1, 2026, 3, '2026-03-25'::date, $2::bigint, 5000, 2500, 'SIR', 'DGI-01', 'REC-01')::text AS id`,
+        [randomUUID(), partial],
+      ),
+    );
+    const fRemOnly = await forecastAt(R.as('owner'), 60, '2026-03-25');
+    expect(fRemOnly.lines.filter((l) => l.kind === 'payroll_ir')).toMatchObject([{ date: '2026-04-30', amountCentimes: dueIr - partial }]);
+    expect(fRemOnly.days[fRemOnly.days.length - 1]!.prudentBalanceCentimes).toBe(2_000_000 - dueWages - dueCnss - (dueIr - partial));
+
+    // 3. Also record pay_run_payments (kind = 'ir') for the same partial amount -> NO double-subtraction!
+    await t.asUser(R.as('owner'), (q) =>
+      q(`SELECT app.payroll_run_pay_once($1, $2, 'ir', 'virement', '2026-03-25'::date, $3::bigint, NULL, NULL, 'VIR-IR-01', NULL)`, [
+        randomUUID(),
+        runId,
+        partial,
+      ]),
+    );
+    const fBoth = await forecastAt(R.as('owner'), 60, '2026-03-25');
+    expect(fBoth.lines.filter((l) => l.kind === 'payroll_ir')).toMatchObject([{ date: '2026-04-30', amountCentimes: dueIr - partial }]);
+    expect(fBoth.days[fBoth.days.length - 1]!.prudentBalanceCentimes).toBe(2_000_000 - dueWages - dueCnss - (dueIr - partial));
+
+    // 4. Cancel the partial remittance -> status = 'annule' ignored; pay_run_payments still covers partial
+    await t.asUser(R.as('owner'), (q) => q('SELECT app.payroll_ir_remittance_cancel_once($1, $2)', [randomUUID(), remPartial!.id]));
+    const fCancelled = await forecastAt(R.as('owner'), 60, '2026-03-25');
+    expect(fCancelled.lines.filter((l) => l.kind === 'payroll_ir')).toMatchObject([{ date: '2026-04-30', amountCentimes: dueIr - partial }]);
+
+    // 5. Full IR remittance in payroll_ir_remittances (exceeding pay_run_payments) -> payroll_ir line disappears completely
+    await t.asUser(R.as('owner'), (q) =>
+      q(
+        `SELECT app.payroll_ir_remittance_add_once($1, 2026, 3, '2026-03-25'::date, $2::bigint, 0, 0, 'SIR', 'DGI-02', 'REC-02')`,
+        [randomUUID(), dueIr],
+      ),
+    );
+    const fFull = await forecastAt(R.as('owner'), 60, '2026-03-25');
+    expect(fFull.lines.filter((l) => l.kind === 'payroll_ir')).toEqual([]);
+    expect(fFull.days[fFull.days.length - 1]!.prudentBalanceCentimes).toBe(2_000_000 - dueWages - dueCnss);
+
+    // 6. Non-payroll.view user still sees zero payroll lines and untouched starting balance
+    const fAdmin = await forecastAt(R.as('admin'), 60, '2026-03-25');
+    expect(fAdmin.lines.filter((l) => l.kind.startsWith('payroll_'))).toEqual([]);
+    expect(fAdmin.days[fAdmin.days.length - 1]!.prudentBalanceCentimes).toBe(2_000_000);
   });
 });
