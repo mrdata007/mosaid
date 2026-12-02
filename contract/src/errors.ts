@@ -349,6 +349,9 @@ export const DB_CODES = [
   'rib_invalid',
   'transfer_already_paid',
   'transfer_exists',
+  // 1170 (P0-2): cancelling / bouncing a handed-over cheque or LCN through the generic payment status op; its
+  // outcome goes through the cheque module (409).
+  'issued_paper_managed',
 ] as const;
 
 export const API_ERROR_CODES: readonly string[] = [...new Set<string>([...API_ONLY_CODES, ...DB_CODES])];

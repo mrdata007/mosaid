@@ -433,8 +433,7 @@ describe('chain 02: procure to pay + cheque locks', () => {
   });
 
   // ---------------- WIRING_AUDIT P0-2 ----------------
-  // KNOWN OPEN DEFECT — AUDIT P0-2: generic cancel of a handed-over cheque reopens the bill (0035:546-556, 0991:311-318). it.fails until fixed; the fix must turn this into a plain it().
-  it.fails('P0-2a: a handed-over cheque cancelled through the generic supplier_payments.set_status op must not reopen the bill for a second payment', async () => {
+  it('P0-2a: a handed-over cheque cancelled through the generic supplier_payments.set_status op must not reopen the bill for a second payment', async () => {
     const bill = await directBill('FAC-CH02-P02A', 60000, 10000);
     const saved = await prepareCheque(bill, 60000, 'fr');
     expect(saved.status, JSON.stringify(saved.body)).toBe(200);
@@ -458,19 +457,20 @@ describe('chain 02: procure to pay + cheque locks', () => {
     // The supplier still holds the real paper and cashes it: the cheque module must be able to record it.
     const cashed = await printRoute('outcome', { clientEventId: randomUUID(), paperId: paper, outcome: 'cashed', on: today });
     console.log('P0-2a', JSON.stringify({ cancel, paperView: { state: paperView.state, outcome: paperView.outcome }, billAfter: { open: billAfter.openCentimes, state: billAfter.paymentState }, again, cashed: [cashed.statusCode, cashed.body] }));
-    // DEFECT (WIRING_AUDIT P0-2): set_payment_status (db/migrations/0035_plan3_final_fixes.sql:546-556) accepts
-    // recorded -> cancelled on a payment linked to an issued paper and releases its allocation; the paper stays
+    // WIRING_AUDIT P0-2 (fixed by 1170): set_payment_status (db/migrations/0035_plan3_final_fixes.sql:546-556) accepted
+    // recorded -> cancelled on a payment linked to an issued paper and released its allocation; the paper stayed
     // 'given' (0993:432 only instrument_outcome touches it; 0991:311-318 reservations count prepared/printed only),
-    // the bill reopens and a second payment is accepted; the real cheque can then never be recorded as cashed.
-    // Expected: the generic op refuses (or routes to instrument_outcome) for paper-linked payments.
+    // the bill reopened and a second payment was accepted; the real cheque could then never be recorded as cashed.
+    // Now the generic op refuses (issued_paper_managed) for a handed-over paper; its outcome goes through instrument_outcome.
     expect.soft(cancel.status, 'generic cancel of a paper-linked payment must be refused').not.toBe(200);
     expect.soft(billAfter, 'bill must stay settled by the handed-over cheque').toMatchObject({ openCentimes: 0, paymentState: 'in_payment' });
     expect.soft(again.status, 'second payment of the same bill must be refused').not.toBe(200);
     expect.soft(cashed.statusCode, 'the handed-over cheque must stay recordable as cashed').toBe(200);
+    expect(cancel.body, 'refusal names the cheque module').toEqual({ code: 'issued_paper_managed' });
     const lines = await assertLedgerBalanced(seq);
     console.log('P0-2a ledger', JSON.stringify(lines));
-    // What the books show today: the cancel reverses the issued cheque (Dr 51419 / Cr 4411) while the supplier
-    // still holds it, then the transfer pays the bill again from the bank.
+    // The cancel and the second payment wrote nothing; cashing the real cheque clears it from the bank
+    // (Dr 51419 / Cr 5141).
     expect(netByAccount(lines)).toEqual({ '51419': 60000, '5141': -60000 });
   });
 

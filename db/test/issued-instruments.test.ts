@@ -441,6 +441,32 @@ it.each(['bounced', 'cancelled'] as const)('reverses a given cheque to Dr 51419 
   ]);
 });
 
+it('refuses a generic cancel or bounce of a handed-over paper and keeps the cheque module outcome (P0-2, 1170)', async () => {
+  const { c, who, today, confirmed, give, protectedQuery } = await ledgerIssuer();
+  const paper = await confirmed('cheque', 4321);
+  await give(paper);
+  const { paymentId } = await value<{ paymentId: string }>(who, 'SELECT app.issued_get($1) AS v', [paper]);
+  const status = async () => (await db.asAdmin(q => q<{ status: string }>('SELECT status FROM payments WHERE id=$1', [paymentId])))[0]!.status;
+  for (const target of ['cancelled', 'bounced'] as const) {
+    await expect(query(c.as('finance'), "SELECT app.set_payment_status_once($1,$2,'out',$3,$4)", [randomUUID(), paymentId, target, today]))
+      .rejects.toThrow('issued_paper_managed');
+    expect(await status()).toBe('recorded');
+  }
+  // deposited releases nothing: still allowed; a generic bounce of the deposited paper is refused.
+  await query(c.as('finance'), "SELECT app.set_payment_status_once($1,$2,'out','deposited',$3)", [randomUUID(), paymentId, today]);
+  expect(await status()).toBe('deposited');
+  await expect(query(c.as('finance'), "SELECT app.set_payment_status_once($1,$2,'out','bounced',$3)", [randomUUID(), paymentId, today]))
+    .rejects.toThrow('issued_paper_managed');
+  expect(await status()).toBe('deposited');
+  await protectedQuery("SELECT app.instrument_outcome($1,$2,'cashed',$3,NULL,NULL)", [randomUUID(), paper, today]);
+  expect(await status()).toBe('cleared');
+  expect(await value(who, 'SELECT app.issued_get($1) AS v', [paper])).toMatchObject({ outcome: 'cashed' });
+  // A cashed handed-over cheque is not bounced from the generic op either (cheque module or bank match only).
+  await expect(query(c.as('finance'), "SELECT app.set_payment_status_once($1,$2,'out','bounced',$3)", [randomUUID(), paymentId, today]))
+    .rejects.toThrow('issued_paper_managed');
+  expect(await status()).toBe('cleared');
+});
+
 it('keeps a free-payee clearance comment out of the rejection reason', async () => {
   const { who, today, confirmed, give, protectedQuery } = await ledgerIssuer();
   const paper = await confirmed('cheque', 7800, { supplier_id: null });
