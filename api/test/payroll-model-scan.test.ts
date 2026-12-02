@@ -156,9 +156,10 @@ const HUMAN_SITES = [
 /**
  * Payroll op namespaces, payroll tables and their functions (C2: pay terms, facts, rubrics, RIB). C7 (0976): the
  * payslip tables (payslip_mentions), the payslip PDF route and its renderer. W4-4: occasional payees, payments and
- * their ledger events (the /v1/payroll/ routes are already named).
+ * their ledger events (the /v1/payroll/ routes are already named). C11 (1110-1111): the salary declaration's tables
+ * (payroll_dts_declarants, employee_pay_identities, payroll_ir_remittances), its helpers and the XML writer.
  */
-const PAY_NAMES = /\b(?:payroll|payslips|pay_runs|salary_advances)\.|\b(?:public\.(?:pay_runs|payslips|payslip_\w+|salary_advances)|app\._?payroll_|employee_pay_|pay_rubrics|employee_rib_|payroll_settings|payslip_mentions|renderPayslip|(?:ledger_)?occasional_pay(?:ee|ment)|cnss_preetabli|pay_declarations)\w*|\/v1\/payroll\//;
+const PAY_NAMES = /\b(?:payroll|payslips|pay_runs|salary_advances)\.|\b(?:public\.(?:pay_runs|payslips|payslip_\w+|salary_advances)|app\._?payroll_|employee_pay_|pay_rubrics|employee_rib_|payroll_settings|payslip_mentions|renderPayslip|(?:ledger_)?occasional_pay(?:ee|ment)|cnss_preetabli|pay_declarations|payroll_(?:dts|ir)_|app\._dts_|dtsXml)\w*|\/v1\/payroll\//;
 
 const DYNAMIC_URLS = [
   'ai/gemini.ts: fetch(url, init)',
@@ -227,6 +228,11 @@ it('bans every payroll name in model-facing files, including the C2 tables and f
   // 1120: CNSS e-BDS (ops, functions, tables, routes).
   for (const text of ['payroll.cnss_month', 'app.payroll_cnss_month($1, $2)', 'public.cnss_preetablis', 'FROM cnss_preetabli_lines',
     'public.pay_declarations', '/v1/payroll/cnss/bds']) {
+    expect(text).toMatch(PAY_NAMES);
+  }
+  // C11 (1110-1111): the salary declaration (ops, tables, functions, the file route and its writer).
+  for (const text of ['payroll.dts_year', 'payroll.ir_remittance_add', 'public.payroll_dts_declarants', 'FROM payroll_ir_remittances',
+    'public.employee_pay_identities', 'app.payroll_dts_year($1)', 'app._dts_ir_due(2026)', "'/v1/payroll/dts/file'", 'dtsXml(y)']) {
     expect(text).toMatch(PAY_NAMES);
   }
   for (const text of ['payments.list', 'app.record_customer_payment_once', 'employees.pay_basis', 'pay_basis']) expect(text).not.toMatch(PAY_NAMES);

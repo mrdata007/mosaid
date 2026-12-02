@@ -1,0 +1,133 @@
+/* Payroll C11 Déclaration annuelle (état 9421): phone width first (375 px, one column), the Paie look (paie.css,
+   occasionnels.css), logical properties only (Arabic is right to left). Names, addresses and labels wrap; amounts never
+   wrap inside (AmountRow, Money). */
+.o-pa-dts-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.o-pa-dts-issues,
+.o-pa-dts-people,
+.o-pa-dts-months,
+.o-pa-dts-commune__list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.o-pa-dts-issue {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+}
+
+.o-pa-dts-issue__text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+.o-pa-dts-person,
+.o-pa-dts-month {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-block: 8px;
+  border-block-end: 1px solid var(--o-border-subtle, rgba(0, 0, 0, 0.08));
+}
+
+.o-pa-dts-person__name {
+  font-weight: var(--o-font-weight-bold);
+  overflow-wrap: anywhere;
+}
+
+.o-pa-dts-person__state,
+.o-pa-dts-person__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.o-pa-dts-person__actions .o-btn,
+.o-pa-dts-file .o-btn,
+.o-pa-dts-payment .o-btn {
+  min-block-size: var(--o-pa-touch);
+}
+
+.o-pa-dts-payment {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 0.9375rem;
+}
+
+.o-pa-dts-payment[data-status='annule'] {
+  text-decoration: line-through;
+  opacity: 0.7;
+}
+
+.o-pa-dts-file {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-block-start: 6px;
+}
+
+.o-pa-dts-commune {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.o-pa-dts-commune__now {
+  margin: 0;
+  font-weight: var(--o-font-weight-bold);
+  overflow-wrap: anywhere;
+}
+
+.o-pa-dts-commune__option {
+  display: flex;
+  gap: 8px;
+  inline-size: 100%;
+  min-block-size: var(--o-pa-touch);
+  padding-inline: 10px;
+  border: 1px solid var(--o-border-subtle, rgba(0, 0, 0, 0.12));
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  align-items: center;
+  cursor: pointer;
+}
+
+.o-pa-dts-commune__option[aria-pressed='true'] {
+  border-color: currentColor;
+  font-weight: var(--o-font-weight-bold);
+}
+
+.o-pa-dts-choices summary {
+  min-block-size: var(--o-pa-touch);
+  font-weight: var(--o-font-weight-bold);
+  cursor: pointer;
+}
+
+.o-pa-dts-choices ul {
+  margin: 0;
+  padding-inline-start: 1.2em;
+}
+
+.o-pa-dts-inline {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  align-items: baseline;
+}

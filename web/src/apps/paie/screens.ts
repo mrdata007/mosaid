@@ -6,6 +6,7 @@ import type { AppScreens } from '../registry';
 import { PaieSettingsPage } from './reglages';
 import { OccasionalPage } from './occasionnels';
 import { CnssPage } from './cnss';
+import { DeclarationPage } from './declaration';
 import { PaiePage } from './runs';
 
 export const SCREENS: AppScreens = {
@@ -13,4 +14,5 @@ export const SCREENS: AppScreens = {
   reglages: { page: PaieSettingsPage },
   occasionnels: { page: OccasionalPage },
   cnss: { page: CnssPage },
+  declaration: { page: DeclarationPage },
 };

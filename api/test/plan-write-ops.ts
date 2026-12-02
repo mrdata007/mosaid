@@ -266,6 +266,13 @@ export const PLAN_WRITE_OPS: readonly string[] = [
   'payments.set_status',
   'payroll.cnss_bds_record',
   'payroll.cnss_preetabli_import',
+  // Payroll C11 (1110-1111): the annual salary declaration's data
+  'payroll.dts_declarant_set',
+  // internal: the file route's read writes the export trace
+  'payroll.dts_file',
+  'payroll.dts_identity_set',
+  'payroll.ir_remittance_add',
+  'payroll.ir_remittance_cancel',
   'payroll.occasional_confirm',
   'payroll.occasional_create',
   'payroll.occasional_discard',

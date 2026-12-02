@@ -29,6 +29,11 @@ export const AUDITED_TABLES = [
   'cnss_preetablis',
   'cnss_preetabli_lines',
   'pay_declarations',
+  // Payroll C11 (1110): the declarant (owner id masked), the declaration identity (names, IF, PPR masked) and the IR
+  // payments (amounts masked).
+  'payroll_dts_declarants',
+  'employee_pay_identities',
+  'payroll_ir_remittances',
   // Ledger (0230): the chart, journals, years, months and company switches (entries / lines are NOT_AUDITED).
   'ledger_accounts',
   'ledger_journals',

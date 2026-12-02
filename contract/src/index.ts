@@ -118,6 +118,9 @@ export * from './ops/payroll-occasional.js';
 import { CNSS_OPS } from './ops/payroll-cnss.js';
 export * from './ops/payroll-cnss.js';
 export * from './cnss-ebds.js';
+// Payroll C11 (1110-1111): the annual salary declaration (DGI état 9421, Simpl-IR EDI)
+import { DTS_OPS } from './ops/payroll-dts.js';
+export * from './ops/payroll-dts.js';
 export * from './ops/bank-accounts.js';
 // sage-task-3
 import { BANK_STATEMENT_OPS } from './ops/bank-statements.js';
@@ -154,6 +157,8 @@ export const ALL_OPS: readonly OpDef[] = [...CORE_OPS, ...AUTH_OPS, ...PEOPLE_OP
   ...OCCASIONAL_OPS,
   // 1120: CNSS e-BDS (payroll.cnss_*)
   ...CNSS_OPS,
+  // Payroll C11 (1110-1111): the annual salary declaration (payroll.dts_*, payroll.ir_remittance*)
+  ...DTS_OPS,
   // sage-task-3
   ...BANK_STATEMENT_OPS,
   // Onboarding

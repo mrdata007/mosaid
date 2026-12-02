@@ -344,6 +344,17 @@ beforeAll(async () => {
       [randomUUID(), 'AFFEBDS_2468107_202601.txt', 'c'.repeat(64), preetabliLines({ period: '202601' })]);
     await q("SELECT app.payroll_cnss_bds_record(2026, 1, $1, 'DS_2468107_202601.txt', $2, 2088)", [pre!.id, 'd'.repeat(64)]);
   });
+  // Payroll C11 (1110-1111): the 9421 declarant (commune), one employee's declaration identity, one IR payment and one
+  // export trace row, all fictitious, never copied.
+  await t.asUser(source.as('owner'), async (q) => {
+    await q("SELECT app.payroll_dts_declarant_set_once($1, '141.01.01', NULL, NULL, NULL, NULL, NULL)", [randomUUID()]);
+    await q("SELECT app.payroll_dts_identity_set_once($1, $2, 'SYNTHETIQUE', 'OUVRIER', 'cin', NULL, NULL, '0001')", [randomUUID(), source.prod.e1]);
+    await q("SELECT app.payroll_ir_remittance_add_once($1, 2026, 1, '2026-02-10', 1000, 0, 0, 'SIR', 'REF-SYNTH', NULL)", [randomUUID()]);
+  });
+  // The trace is written by the file route only when nothing is missing; the fixture company is not complete, so the row
+  // is inserted directly (the table refuses updates and deletes, not inserts by the migration login).
+  await query(`INSERT INTO payroll_dts_exports (company_id, year, format, people, occasional, exported_by)
+               SELECT $1, 2026, 'zip', 1, 0, m.user_id FROM memberships m WHERE m.company_id = $1 ORDER BY m.user_id LIMIT 1`, [sourceId]);
   expect(await one('SELECT day_rate_centimes::int AS rate FROM employees WHERE id=$1', [source.prod.e1])).toEqual({ rate: 23456 });
   dataKey.fill(0);
 });

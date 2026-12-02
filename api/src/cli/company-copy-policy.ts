@@ -119,5 +119,11 @@ export const skippedTables = {
     'cnss_preetablis',
     'cnss_preetabli_lines',
     'pay_declarations',
+    // Payroll C11 (1110): the declarant of the salary declaration, the employees' declaration identity, the IR payments
+    'payroll_dts_declarants',
+    'employee_pay_identities',
+    'payroll_ir_remittances',
+    // Payroll C11 (1110): who took the DTS file out (user, time, year, format, counts)
+    'payroll_dts_exports',
   ],
 } as const;
