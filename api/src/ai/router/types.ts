@@ -37,7 +37,7 @@ export type ProviderName = (typeof PROVIDERS)[number];
 export const TIERS = ['standard', 'flex', 'priority', 'batch'] as const;
 export type Tier = (typeof TIERS)[number];
 
-export const REASONING_EFFORTS = ['none', 'minimal', 'low', 'medium', 'high', 'max'] as const;
+export const REASONING_EFFORTS = ['none', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max'] as const;
 export type ReasoningEffort = (typeof REASONING_EFFORTS)[number];
 
 export const THINKING_LEVELS = ['minimal', 'low', 'medium', 'high'] as const;

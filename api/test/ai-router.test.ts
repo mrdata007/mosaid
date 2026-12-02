@@ -258,6 +258,8 @@ describe('router', () => {
 describe('cost estimate', () => {
   it('prices plain, cached and cache-write input separately; unknown model = null', () => {
     expect(estimateCostUsd(DEFAULT_PRICES, 'claude-opus-5-5', { inputTokens: 1_000_000, outputTokens: 0, cachedTokens: 500_000, cacheWriteTokens: 100_000 })).toBe(0.4 * 4 + 0.5 * 0.2 + 0.1 * 5);
-    expect(estimateCostUsd(DEFAULT_PRICES, 'us.amazon.ergo-1.0', { inputTokens: 1, outputTokens: 1, cachedTokens: 0, cacheWriteTokens: 0 })).toBeNull();
+    expect(estimateCostUsd(DEFAULT_PRICES, 'gemini-4-hydrogen', { inputTokens: 1, outputTokens: 1, cachedTokens: 0, cacheWriteTokens: 0 })).toBeNull();
+    // Ergo-1.0 global (model card): 1 in / 3 out / 0.03 cache read / 1.25 cache write per million.
+    expect(estimateCostUsd(DEFAULT_PRICES, 'global.amazon.ergo-1.0', { inputTokens: 2_500_000, outputTokens: 1_000_000, cachedTokens: 2_000_000, cacheWriteTokens: 0 })).toBeCloseTo(0.5 + 0.06 + 3, 6);
   });
 });

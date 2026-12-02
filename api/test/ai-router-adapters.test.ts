@@ -1,12 +1,14 @@
 // The router's adapters against FAKES (fake fetch, fake SDK, fake ModelClient): no network, no key, no
 // cost. Checks the wire request (host, headers, body), the answer / tool-call / usage mapping, the Ergo
-// rules (reasoning_effort required and never 'none', max_completion_tokens >= 8192), that the existing
+// rules (reasoning_effort required and never 'none', output budget >= 8192), the SigV4-signed Converse call
+// (IAM keys) and the Bearer / Chat Completions option, that the existing
 // clients are wrapped unchanged, and that no key or content reaches an error.
 import { describe, expect, it } from 'vitest';
 import { anthropicModelClient, buildRequest, type MessagesApi } from '../src/ai/anthropic.js';
 import { isAiChannel } from '../src/ai/channel.js';
 import { ModelCallError, type ModelClient, type ModelRequest } from '../src/ai/client.js';
-import { bedrockAdapter, bedrockChatUrl, buildBedrockBody } from '../src/ai/router/adapters/bedrock.js';
+import { bedrockAdapter, bedrockChatUrl, buildBedrockChatBody, buildConverseBody, conversePath } from '../src/ai/router/adapters/bedrock.js';
+import { canonicalUri, signV4 } from '../src/ai/router/adapters/sigv4.js';
 import { buildGoogleBody, googleAdapter, GOOGLE_GENERATE_BASE, type HttpFetch } from '../src/ai/router/adapters/google.js';
 import { anthropicAdapter, googleInteractionsAdapter } from '../src/ai/router/adapters/model-client.js';
 import { realAdaptersFromEnv } from '../src/ai/router/index.js';
@@ -100,83 +102,157 @@ describe('google (generateContent, any Gemini model)', () => {
   });
 });
 
-describe('bedrock (Chat Completions, Ergo-1.0)', () => {
+describe('bedrock Converse + SigV4 (Ergo-1.0, IAM keys)', () => {
+  const creds = { accessKeyId: 'AKIDTESTNOTREAL', secretAccessKey: 'secret/NOT+REAL+test0123456789abcdef' };
+  const now = () => new Date('2026-12-02T13:45:00Z');
+  const sigv4 = (over: object = {}) => ({ region: 'eu-west-3', auth: { kind: 'sigv4' as const, ...creds, ...over }, now });
   const ok = {
-    choices: [{ finish_reason: 'tool_calls', message: { content: null, tool_calls: [{ id: 'b1', type: 'function', function: { name: 'stock', arguments: '{"recherche":"ciment"}' } }] } }],
-    usage: { prompt_tokens: 2000, completion_tokens: 500, prompt_tokens_details: { cached_tokens: 1500 } },
+    output: { message: { role: 'assistant', content: [{ reasoningContent: { reasoningText: { text: 'x' } } }, { text: 'Je regarde.' }, { toolUse: { toolUseId: 't1', name: 'stock', input: { recherche: 'ciment' } } }] } },
+    stopReason: 'tool_use',
+    usage: { inputTokens: 500, outputTokens: 120, totalTokens: 2620, cacheReadInputTokens: 1800, cacheWriteInputTokens: 200 },
+    metrics: { latencyMs: 640 },
   };
 
-  it('bedrock-runtime host for the region, Bearer key, reasoning_effort, max_completion_tokens >= 8192, tools, schema, tier', async () => {
+  it('POST /model/<id>/converse on bedrock-runtime.<region>, signed for service "bedrock"; the secret never leaves the signature', async () => {
     const f = fakeFetch(ok);
-    const a = await bedrockAdapter(f.fn, KEY, 'us-east-1').complete('us.amazon.ergo-1.0', { reasoningEffort: 'low', tier: 'flex', maxOutputTokens: 1000 }, req({ tools: TOOLS, jsonSchema: { type: 'object' } }), sig());
+    const a = await bedrockAdapter(f.fn, sigv4()).complete('global.amazon.ergo-1.0', { reasoningEffort: 'medium', maxOutputTokens: 1000 }, req({ tools: TOOLS }), sig());
     const c = f.calls[0]!;
-    expect(c.url).toBe('https://bedrock-runtime.us-east-1.amazonaws.com/openai/v1/chat/completions');
-    expect(c.headers.Authorization).toBe(`Bearer ${KEY}`);
+    expect(c.url).toBe('https://bedrock-runtime.eu-west-3.amazonaws.com/model/global.amazon.ergo-1.0/converse');
     expect(c.channel).toBe(true);
-    expect(c.body).toMatchObject({
-      model: 'us.amazon.ergo-1.0',
-      messages: [{ role: 'system', content: 'SYS' }, { role: 'system', content: 'PACK' }, { role: 'user', content: [{ type: 'text', text: 'Combien de ciment ?' }] }],
-      tools: [{ type: 'function', function: { name: 'stock' } }],
-      response_format: { type: 'json_schema', json_schema: { name: 'answer', schema: { type: 'object' }, strict: true } },
-      reasoning_effort: 'low',
-      max_completion_tokens: 8192,
-      service_tier: 'flex',
+    expect(c.headers['X-Amz-Date']).toBe('20261202T134500Z');
+    expect(c.headers.Authorization).toMatch(/^AWS4-HMAC-SHA256 Credential=AKIDTESTNOTREAL\/20261202\/eu-west-3\/bedrock\/aws4_request, SignedHeaders=accept;content-type;host;x-amz-date, Signature=[0-9a-f]{64}$/);
+    // The signature is the one SigV4 gives for exactly this request.
+    const body = JSON.stringify(c.body);
+    const expected = signV4({ method: 'POST', host: 'bedrock-runtime.eu-west-3.amazonaws.com', path: '/model/global.amazon.ergo-1.0/converse', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body, region: 'eu-west-3', service: 'bedrock', credentials: creds, now: now() });
+    expect(c.headers.Authorization).toBe(expected.Authorization);
+    expect(JSON.stringify(c)).not.toContain(creds.secretAccessKey);
+    expect(c.body).toEqual({
+      messages: [{ role: 'user', content: [{ text: 'Combien de ciment ?' }] }],
+      system: [{ text: 'SYS' }, { text: 'PACK' }, { cachePoint: { type: 'default' } }],
+      inferenceConfig: { maxTokens: 8192 },
+      toolConfig: { tools: [{ toolSpec: { name: 'stock', description: 'Stock', inputSchema: { json: TOOLS[0]!.parameters } } }] },
+      additionalModelRequestFields: { reasoning_effort: 'medium' },
     });
-    expect(a).toEqual({ text: '', toolCalls: [{ id: 'b1', name: 'stock', args: { recherche: 'ciment' } }], stopReason: 'tool_use', model: 'us.amazon.ergo-1.0', usage: { inputTokens: 2000, outputTokens: 500, cachedTokens: 1500, cacheWriteTokens: 0 } });
+    // Converse counts cache reads / writes apart from inputTokens.
+    expect(a).toEqual({ text: 'Je regarde.', toolCalls: [{ id: 't1', name: 'stock', args: { recherche: 'ciment' } }], stopReason: 'tool_use', model: 'global.amazon.ergo-1.0', usage: { inputTokens: 2500, outputTokens: 120, cachedTokens: 1800, cacheWriteTokens: 200 } });
   });
 
-  it('global profile; a larger budget is kept; standard tier sends no service_tier', () => {
-    const b = buildBedrockBody('global.amazon.ergo-1.0', { reasoningEffort: 'high', maxOutputTokens: 20_000 }, req());
-    expect(b).toMatchObject({ model: 'global.amazon.ergo-1.0', reasoning_effort: 'high', max_completion_tokens: 20_000 });
-    expect(b).not.toHaveProperty('service_tier');
-    expect(bedrockChatUrl('eu-west-3')).toBe('https://bedrock-runtime.eu-west-3.amazonaws.com/openai/v1/chat/completions');
+  it("a ':' in the model id is sent as %3A and encoded again in the canonical URI; temporary credentials sign the token", async () => {
+    expect(conversePath('amazon.nova-pro-v1:0')).toBe('/model/amazon.nova-pro-v1%3A0/converse');
+    expect(canonicalUri(conversePath('amazon.nova-pro-v1:0'))).toBe('/model/amazon.nova-pro-v1%253A0/converse');
+    const f = fakeFetch(ok);
+    await bedrockAdapter(f.fn, sigv4({ sessionToken: 'TOKEN-NOT-REAL' })).complete('amazon.nova-pro-v1:0', { reasoningEffort: 'low' }, req(), sig());
+    expect(f.calls[0]!.url).toBe('https://bedrock-runtime.eu-west-3.amazonaws.com/model/amazon.nova-pro-v1%3A0/converse');
+    expect(f.calls[0]!.headers['X-Amz-Security-Token']).toBe('TOKEN-NOT-REAL');
+    expect(f.calls[0]!.headers.Authorization).toContain('SignedHeaders=accept;content-type;host;x-amz-date;x-amz-security-token,');
   });
 
-  it('maps a tool-call history, PDFs and images', () => {
-    const b = buildBedrockBody('us.amazon.ergo-1.0', { reasoningEffort: 'low' }, req({
+  it('structured output (outputConfig.textFormat, schema as a string), tool history, tier, a larger budget kept', () => {
+    const b = buildConverseBody({ reasoningEffort: 'high', maxOutputTokens: 20_000, tier: 'flex', temperature: 0.2 }, req({
       cacheable: '',
-      documents: [{ mime: 'application/pdf', data: Buffer.from('%PDF'), title: 'avis.pdf' }, { mime: 'image/jpeg', data: Buffer.from('jpg'), title: 'page 2' }],
+      jsonSchema: { type: 'object', additionalProperties: false },
       messages: [
         { role: 'user', parts: [{ kind: 'text', text: 'q' }] },
         { role: 'model', parts: [{ kind: 'toolCall', call: { id: 'c1', name: 'stock', args: { recherche: 'x' } } }] },
         { role: 'user', parts: [{ kind: 'toolResult', id: 'c1', name: 'stock', result: { reponse: '12' } }] },
       ],
     }));
+    expect(b).toEqual({
+      messages: [
+        { role: 'user', content: [{ text: 'q' }] },
+        { role: 'assistant', content: [{ toolUse: { toolUseId: 'c1', name: 'stock', input: { recherche: 'x' } } }] },
+        { role: 'user', content: [{ toolResult: { toolUseId: 'c1', content: [{ json: { reponse: '12' } }] } }] },
+      ],
+      system: [{ text: 'SYS' }],
+      inferenceConfig: { maxTokens: 20_000, temperature: 0.2 },
+      outputConfig: { textFormat: { type: 'json_schema', structure: { jsonSchema: { schema: '{"type":"object","additionalProperties":false}', name: 'answer' } } } },
+      additionalModelRequestFields: { reasoning_effort: 'high' },
+      serviceTier: { type: 'flex' },
+    });
+  });
+
+  it('stop reasons; a non-object tool input = tool_args_invalid', async () => {
+    const answer = async (data: object) => bedrockAdapter(fakeFetch(data).fn, sigv4()).complete('global.amazon.ergo-1.0', { reasoningEffort: 'low' }, req(), sig());
+    expect((await answer({ output: { message: { content: [{ text: 'a' }] } }, stopReason: 'end_turn' })).stopReason).toBe('end_turn');
+    expect((await answer({ output: { message: { content: [{ text: 'a' }] } }, stopReason: 'max_tokens' })).stopReason).toBe('max_tokens');
+    expect((await answer({ output: { message: { content: [] } }, stopReason: 'content_filtered' })).stopReason).toBe('refusal');
+    expect((await answer({ output: { message: { content: [{ toolUse: { toolUseId: 'x', name: 'stock', input: 'oops' } }] } }, stopReason: 'tool_use' })).stopReason).toBe('tool_args_invalid');
+  });
+
+  it('Ergo rules before any call: effort required, never none / minimal; no batch; text only; bad model or region refused', async () => {
+    const f = fakeFetch(ok);
+    const ad = bedrockAdapter(f.fn, sigv4());
+    const code = async (model: string, o: Parameters<typeof ad.complete>[1], r = req()) => (await errOf(ad.complete(model, o, r, sig()))).code;
+    expect(await code('global.amazon.ergo-1.0', {})).toBe('unsupported');
+    expect(await code('global.amazon.ergo-1.0', { reasoningEffort: 'none' })).toBe('unsupported');
+    expect(await code('global.amazon.ergo-1.0', { reasoningEffort: 'minimal' })).toBe('unsupported');
+    expect(await code('global.amazon.ergo-1.0', { reasoningEffort: 'low', tier: 'batch' })).toBe('unsupported');
+    expect(await code('global.amazon.ergo-1.0', { reasoningEffort: 'low' }, req({ documents: [{ mime: 'image/png', data: Buffer.from('p'), title: 'p' }] }))).toBe('unsupported');
+    expect(await code('us.amazon/ergo', { reasoningEffort: 'low' })).toBe('unsupported');
+    expect(f.calls).toHaveLength(0);
+    expect(() => bedrockAdapter(f.fn, { region: 'evil.com/x', auth: { kind: 'sigv4', ...creds } })).toThrow('config_invalid: AWS_REGION');
+  });
+
+  it('HTTP error: unbilled, no credential in the error', async () => {
+    const e = await errOf(bedrockAdapter(fakeFetch({ message: 'The security token included in the request is invalid' }, { ok: false }).fn, sigv4()).complete('global.amazon.ergo-1.0', { reasoningEffort: 'low' }, req(), sig()));
+    expect(e).toMatchObject({ code: 'model_error', usage: { inputTokens: 0, outputTokens: 0 } });
+    expect(e.message).not.toContain(creds.secretAccessKey);
+    expect(e.message).not.toContain(creds.accessKeyId);
+  });
+});
+
+describe('bedrock Chat Completions + Bearer API key (option)', () => {
+  const bearer = { region: 'us-east-1', auth: { kind: 'bearer' as const, apiKey: KEY }, api: 'chat_completions' as const };
+  const ok = {
+    choices: [{ finish_reason: 'tool_calls', message: { content: null, tool_calls: [{ id: 'b1', type: 'function', function: { name: 'stock', arguments: '{"recherche":"ciment"}' } }] } }],
+    usage: { prompt_tokens: 2000, completion_tokens: 500, prompt_tokens_details: { cached_tokens: 1500 } },
+  };
+
+  it('bedrock-runtime /openai/v1/chat/completions, Bearer key, reasoning_effort, max_completion_tokens >= 8192, tools, schema, tier', async () => {
+    const f = fakeFetch(ok);
+    const a = await bedrockAdapter(f.fn, bearer).complete('us.amazon.ergo-1.0', { reasoningEffort: 'xhigh', tier: 'flex', maxOutputTokens: 1000 }, req({ tools: TOOLS, jsonSchema: { type: 'object' } }), sig());
+    const c = f.calls[0]!;
+    expect(c.url).toBe('https://bedrock-runtime.us-east-1.amazonaws.com/openai/v1/chat/completions');
+    expect(c.url).toBe(bedrockChatUrl('us-east-1'));
+    expect(c.headers.Authorization).toBe(`Bearer ${KEY}`);
+    expect(c.body).toMatchObject({
+      model: 'us.amazon.ergo-1.0',
+      messages: [{ role: 'system', content: 'SYS' }, { role: 'system', content: 'PACK' }, { role: 'user', content: [{ type: 'text', text: 'Combien de ciment ?' }] }],
+      tools: [{ type: 'function', function: { name: 'stock' } }],
+      response_format: { type: 'json_schema', json_schema: { name: 'answer', schema: { type: 'object' }, strict: true } },
+      reasoning_effort: 'xhigh',
+      max_completion_tokens: 8192,
+      service_tier: 'flex',
+    });
+    expect(a).toEqual({ text: '', toolCalls: [{ id: 'b1', name: 'stock', args: { recherche: 'ciment' } }], stopReason: 'tool_use', model: 'us.amazon.ergo-1.0', usage: { inputTokens: 2000, outputTokens: 500, cachedTokens: 1500, cacheWriteTokens: 0 } });
+  });
+
+  it('maps a tool-call history; standard tier sends no service_tier', () => {
+    const b = buildBedrockChatBody('global.amazon.ergo-1.0', { reasoningEffort: 'low' }, req({
+      cacheable: '',
+      messages: [
+        { role: 'user', parts: [{ kind: 'text', text: 'q' }] },
+        { role: 'model', parts: [{ kind: 'toolCall', call: { id: 'c1', name: 'stock', args: { recherche: 'x' } } }] },
+        { role: 'user', parts: [{ kind: 'toolResult', id: 'c1', name: 'stock', result: { reponse: '12' } }] },
+      ],
+    }));
+    expect(b).not.toHaveProperty('service_tier');
     expect(b.messages).toEqual([
       { role: 'system', content: 'SYS' },
-      { role: 'user', content: [
-        { type: 'file', file: { filename: 'avis.pdf', file_data: `data:application/pdf;base64,${Buffer.from('%PDF').toString('base64')}` } },
-        { type: 'text', text: 'Document : page 2' },
-        { type: 'image_url', image_url: { url: `data:image/jpeg;base64,${Buffer.from('jpg').toString('base64')}` } },
-        { type: 'text', text: 'q' },
-      ] },
+      { role: 'user', content: [{ type: 'text', text: 'q' }] },
       { role: 'assistant', content: null, tool_calls: [{ id: 'c1', type: 'function', function: { name: 'stock', arguments: '{"recherche":"x"}' } }] },
       { role: 'tool', tool_call_id: 'c1', content: '{"reponse":"12"}' },
     ]);
   });
 
-  it('Ergo rules: no reasoning_effort or "none" is refused before any call; a batch tier too; bad region refused at build', async () => {
-    const f = fakeFetch(ok);
-    const ad = bedrockAdapter(f.fn, KEY, 'us-east-1');
-    expect((await errOf(ad.complete('us.amazon.ergo-1.0', {}, req(), sig()))).code).toBe('unsupported');
-    expect((await errOf(ad.complete('us.amazon.ergo-1.0', { reasoningEffort: 'none' }, req(), sig()))).code).toBe('unsupported');
-    expect((await errOf(ad.complete('us.amazon.ergo-1.0', { reasoningEffort: 'low', tier: 'batch' }, req(), sig()))).code).toBe('unsupported');
-    expect((await errOf(ad.complete('us.amazon/ergo', { reasoningEffort: 'low' }, req(), sig()))).code).toBe('unsupported');
-    expect(f.calls).toHaveLength(0);
-    expect(() => bedrockAdapter(f.fn, KEY, 'evil.com/x')).toThrow('config_invalid: AWS_REGION');
-  });
-
-  it('bad tool arguments -> tool_args_invalid (escalation catches it); refusal; length; HTTP error unbilled and keyless', async () => {
-    const bad = fakeFetch({ choices: [{ finish_reason: 'tool_calls', message: { tool_calls: [{ id: 'x', function: { name: 'stock', arguments: '{oops' } }] } }], usage: { prompt_tokens: 10, completion_tokens: 2 } });
-    const a = await bedrockAdapter(bad.fn, KEY, 'us-east-1').complete('us.amazon.ergo-1.0', { reasoningEffort: 'low' }, req({ tools: TOOLS }), sig());
-    expect(a.stopReason).toBe('tool_args_invalid');
-    expect(a.toolCalls).toEqual([{ id: 'x', name: 'stock', args: {} }]);
-    const refused = fakeFetch({ choices: [{ finish_reason: 'stop', message: { content: '', refusal: 'no' } }] });
-    expect((await bedrockAdapter(refused.fn, KEY, 'us-east-1').complete('us.amazon.ergo-1.0', { reasoningEffort: 'low' }, req(), sig())).stopReason).toBe('refusal');
-    const cut = fakeFetch({ choices: [{ finish_reason: 'length', message: { content: 'abc' } }] });
-    expect(await bedrockAdapter(cut.fn, KEY, 'us-east-1').complete('us.amazon.ergo-1.0', { reasoningEffort: 'low' }, req(), sig())).toMatchObject({ text: 'abc', stopReason: 'max_tokens' });
-    const e = await errOf(bedrockAdapter(fakeFetch({}, { ok: false }).fn, KEY, 'us-east-1').complete('us.amazon.ergo-1.0', { reasoningEffort: 'low' }, req(), sig()));
-    expect(e).toMatchObject({ code: 'model_error', usage: { inputTokens: 0, outputTokens: 0 } });
+  it('bad tool arguments -> tool_args_invalid; refusal; length; HTTP error keyless', async () => {
+    const run = (data: object) => bedrockAdapter(fakeFetch(data).fn, bearer).complete('us.amazon.ergo-1.0', { reasoningEffort: 'low' }, req({ tools: TOOLS }), sig());
+    const a = await run({ choices: [{ finish_reason: 'tool_calls', message: { tool_calls: [{ id: 'x', function: { name: 'stock', arguments: '{oops' } }] } }], usage: { prompt_tokens: 10, completion_tokens: 2 } });
+    expect(a).toMatchObject({ stopReason: 'tool_args_invalid', toolCalls: [{ id: 'x', name: 'stock', args: {} }] });
+    expect((await run({ choices: [{ finish_reason: 'stop', message: { content: '', refusal: 'no' } }] })).stopReason).toBe('refusal');
+    expect(await run({ choices: [{ finish_reason: 'length', message: { content: 'abc' } }] })).toMatchObject({ text: 'abc', stopReason: 'max_tokens' });
+    const e = await errOf(bedrockAdapter(fakeFetch({}, { ok: false }).fn, bearer).complete('us.amazon.ergo-1.0', { reasoningEffort: 'low' }, req(), sig()));
+    expect(e.code).toBe('model_error');
     expect(e.message).not.toContain(KEY);
   });
 });
@@ -243,5 +319,8 @@ describe('adapters from the environment', () => {
     expect(Object.keys(realAdaptersFromEnv({ GEMINI_API_KEY: KEY })).sort()).toEqual(['google', 'google_interactions']);
     expect(Object.keys(realAdaptersFromEnv({ AWS_BEARER_TOKEN_BEDROCK: KEY }))).toEqual([]);
     expect(Object.keys(realAdaptersFromEnv({ AWS_BEARER_TOKEN_BEDROCK: KEY, AWS_REGION: 'us-east-1', ANTHROPIC_API_KEY: KEY })).sort()).toEqual(['anthropic', 'bedrock']);
+    // IAM keys (SigV4) need both halves and a region.
+    expect(Object.keys(realAdaptersFromEnv({ AWS_ACCESS_KEY_ID: 'AKIDTEST', AWS_REGION: 'eu-west-3' }))).toEqual([]);
+    expect(Object.keys(realAdaptersFromEnv({ AWS_ACCESS_KEY_ID: 'AKIDTEST', AWS_SECRET_ACCESS_KEY: 'x', AWS_REGION: 'eu-west-3' }))).toEqual(['bedrock']);
   });
 });

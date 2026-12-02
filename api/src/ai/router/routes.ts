@@ -18,7 +18,7 @@
 //   notice_parse   notice-reader: Claude, model from the platform switch (CLI default claude-haiku-5-5), 1 500 tokens
 //   nightly_summary finance agent V1 is template only, zero model calls: off
 import { z } from '@erp/contract';
-import { PROVIDERS, REASONING_EFFORTS, THINKING_LEVELS, TIERS, WORKFLOWS, type ModelTarget, type ProviderName, type Route, type RouteTable, type Tier, type WorkflowName } from './types.js';
+import { PROVIDERS, REASONING_EFFORTS, THINKING_LEVELS, TIERS, WORKFLOWS, type ModelTarget, type ProviderName, type ReasoningEffort, type Route, type RouteTable, type Tier, type WorkflowName } from './types.js';
 
 const OFF: ModelTarget = { provider: 'off', model: null, options: {} };
 
@@ -61,6 +61,8 @@ export const PROVIDER_TIERS: Record<ProviderName, readonly Tier[]> = {
 
 /** Bedrock Ergo: max_completion_tokens below this is refused (reasoning shares the budget). */
 export const BEDROCK_MIN_COMPLETION_TOKENS = 8192;
+/** reasoning_effort values Bedrock accepts for Ergo (model card: low | medium | high | xhigh | max; "none" returns 400). */
+export const BEDROCK_EFFORTS: readonly ReasoningEffort[] = ['low', 'medium', 'high', 'xhigh', 'max'];
 
 // ---- prices (USD per million tokens) --------------------------------------------------------------
 
@@ -83,6 +85,10 @@ export const DEFAULT_PRICES: Record<string, Price> = {
   'claude-opus-5-5': { input: 4, output: 20, cachedInput: 0.2, cacheWrite: 5 },
   'gemini-4-neon': { input: 3, output: 15, cachedInput: 0.3 },
   'gemini-3.8-live': { input: 0.75, output: 4.5, cachedInput: 0.075 },
+  // Amazon Ergo-1.0 on Bedrock (model card, launched 2026-12-01): Global CRIS and US CRIS, standard tier
+  // (flex and batch at the same rate); cache write = 30-minute TTL.
+  'global.amazon.ergo-1.0': { input: 1, output: 3, cachedInput: 0.03, cacheWrite: 1.25 },
+  'us.amazon.ergo-1.0': { input: 1.1, output: 3.3, cachedInput: 0.033, cacheWrite: 1.375 },
 };
 
 // ---- overrides (AI_ROUTES) -------------------------------------------------------------------------
@@ -132,8 +138,8 @@ function checkTarget(t: ModelTarget, where: string, bad: string[], allowNullMode
   if (t.provider !== 'off' && t.model === null && !allowNullModel) bad.push(where);
   if (!PROVIDER_TIERS[t.provider].includes(t.options.tier ?? 'standard')) bad.push(`${where}.tier`);
   if (t.provider === 'bedrock') {
-    // Ergo: reasoning_effort is required and 'none' is invalid; the completion budget is at least 8192.
-    if (t.options.reasoningEffort === undefined || t.options.reasoningEffort === 'none') bad.push(`${where}.reasoningEffort`);
+    // Ergo: reasoning_effort is required ('none' and 'minimal' are invalid); the completion budget is at least 8192.
+    if (t.options.reasoningEffort === undefined || !BEDROCK_EFFORTS.includes(t.options.reasoningEffort)) bad.push(`${where}.reasoningEffort`);
     if (t.options.maxOutputTokens !== undefined && t.options.maxOutputTokens < BEDROCK_MIN_COMPLETION_TOKENS) bad.push(`${where}.maxOutputTokens`);
   }
 }

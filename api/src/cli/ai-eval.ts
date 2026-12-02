@@ -7,23 +7,23 @@
 // Default = FAKE run (scripted answers, no network, no cost): proves the pipeline only. --real calls the
 // real providers and COSTS MONEY (one call per case per model, no parallel calls); it needs --yes and
 // Ali's OK for the spend. Keys come only from the environment: ANTHROPIC_API_KEY, GEMINI_API_KEY,
-// AWS_BEARER_TOKEN_BEDROCK + AWS_REGION. Nothing from a prompt or an answer is printed; the report holds
+// AWS_REGION + AWS_ACCESS_KEY_ID / AWS_SECRET_ACCESS_KEY (or AWS_BEARER_TOKEN_BEDROCK). Nothing from a prompt or an answer is printed; the report holds
 // scores, counts and case ids.
 //
 // Examples:
 //   --model google:gemini-4-neon
 //   --model "google:gemini-4-hydrogen?thinkingLevel=low"
-//   --model "bedrock:us.amazon.ergo-1.0?reasoningEffort=low&tier=flex"
+//   --model "bedrock:global.amazon.ergo-1.0?reasoningEffort=low&tier=flex"
 //   --model "anthropic:claude-haiku-5-5?reasoningEffort=medium"
 import { readFileSync, writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { assertSafeEnv, FIXTURE_ROOT, loadSuite, renderReport, runEval, type EvalCase, type EvalSuite, type EvalTarget } from '../ai/eval/harness.js';
 import { fakeAdapter } from '../ai/router/adapters/fake.js';
 import { realAdaptersFromEnv } from '../ai/router/index.js';
-import { loadPrices, PROVIDER_TIERS } from '../ai/router/routes.js';
+import { BEDROCK_EFFORTS, loadPrices, PROVIDER_TIERS } from '../ai/router/routes.js';
 import { PROVIDERS, REASONING_EFFORTS, THINKING_LEVELS, TIERS, type ChatAdapter, type ProviderName, type RouteOptions } from '../ai/router/types.js';
 
-export const DEFAULT_TARGETS = ['google:gemini-4-neon', 'google:gemini-4-hydrogen?thinkingLevel=low', 'bedrock:us.amazon.ergo-1.0?reasoningEffort=low'];
+export const DEFAULT_TARGETS = ['google:gemini-4-neon', 'google:gemini-4-hydrogen?thinkingLevel=low', 'bedrock:global.amazon.ergo-1.0?reasoningEffort=low'];
 
 export interface EvalArgs {
   targets: EvalTarget[];
@@ -49,7 +49,7 @@ export function parseTarget(s: string): EvalTarget {
     else if (k === 'temperature' && /^\d(\.\d+)?$/.test(v)) options.temperature = Number(v);
     else throw new Error('invalid_input: --model option');
   }
-  if (provider === 'bedrock' && (options.reasoningEffort === undefined || options.reasoningEffort === 'none')) throw new Error('invalid_input: bedrock needs reasoningEffort (not none)');
+  if (provider === 'bedrock' && (options.reasoningEffort === undefined || !BEDROCK_EFFORTS.includes(options.reasoningEffort))) throw new Error('invalid_input: bedrock needs reasoningEffort low | medium | high | xhigh | max');
   return { provider, model: m[2]!, options, label: s };
 }
 

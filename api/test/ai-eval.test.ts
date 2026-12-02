@@ -84,7 +84,7 @@ describe('run and report', () => {
   });
 
   it('monthly cost per company: average cost per call x volume; avoided STT / OCR only for multimodal models; unknown price stays unknown', async () => {
-    const results = await runEval(suite, [target('google', 'gemini-4-neon'), target('bedrock', 'us.amazon.ergo-1.0', { reasoningEffort: 'low' })], { adapters: oracleAdapters(suite), prices: DEFAULT_PRICES });
+    const results = await runEval(suite, [target('google', 'gemini-4-neon'), target('bedrock', 'global.amazon.ergo-1.0', { reasoningEffort: 'low' }), target('google', 'gemini-4-hydrogen')], { adapters: oracleAdapters(suite), prices: DEFAULT_PRICES });
     const neon = monthlyCost(suite, results[0]!);
     // Oracle: 900 in + 60 out per call at 3 / 15 USD per million = 0.0036 USD.
     const calls = neon.covered.reduce((n, w) => n + (suite.monthlyCalls[w] ?? 0), 0);
@@ -93,7 +93,10 @@ describe('run and report', () => {
     expect(neon.avoidedUsd).toBeCloseTo(avoided, 6);
     expect(neon.netUsd).toBeCloseTo(0.0036 * calls - avoided, 6);
     const ergo = monthlyCost(suite, results[1]!);
-    expect(ergo).toMatchObject({ modelUsd: null, avoidedUsd: 0, netUsd: null });
+    // Ergo-1.0 global: 900 x 1 + 60 x 3 per million = 0.00108 USD a call; text only, so nothing avoided.
+    expect(ergo.modelUsd).toBeCloseTo(0.00108 * calls, 6);
+    expect(ergo).toMatchObject({ avoidedUsd: 0 });
+    expect(monthlyCost(suite, results[2]!)).toMatchObject({ modelUsd: null, netUsd: null });
   });
 });
 
@@ -131,10 +134,10 @@ describe('CLI', () => {
   it('parses targets with options; refuses bad ones and Bedrock without effort', () => {
     expect(parseTarget('bedrock:us.amazon.ergo-1.0?reasoningEffort=low&tier=flex')).toMatchObject({ provider: 'bedrock', model: 'us.amazon.ergo-1.0', options: { reasoningEffort: 'low', tier: 'flex' } });
     expect(parseTarget('google:gemini-4-neon?thinkingLevel=high&maxOutputTokens=2048')).toMatchObject({ options: { thinkingLevel: 'high', maxOutputTokens: 2048 } });
-    for (const bad of ['bedrock:us.amazon.ergo-1.0', 'bedrock:us.amazon.ergo-1.0?reasoningEffort=none', 'google:gemini-4-neon?tier=flex', 'google_live:gemini-3.8-live', 'nope:x', 'google:gemini?apiKey=x']) {
+    for (const bad of ['bedrock:us.amazon.ergo-1.0', 'bedrock:us.amazon.ergo-1.0?reasoningEffort=none', 'bedrock:global.amazon.ergo-1.0?reasoningEffort=minimal', 'google:gemini-4-neon?tier=flex', 'google_live:gemini-3.8-live', 'nope:x', 'google:gemini?apiKey=x']) {
       expect(() => parseTarget(bad)).toThrow(/^invalid_input/);
     }
-    expect(parseArgs([]).targets.map((t) => t.label)).toEqual(['google:gemini-4-neon', 'google:gemini-4-hydrogen?thinkingLevel=low', 'bedrock:us.amazon.ergo-1.0?reasoningEffort=low']);
+    expect(parseArgs([]).targets.map((t) => t.label)).toEqual(['google:gemini-4-neon', 'google:gemini-4-hydrogen?thinkingLevel=low', 'bedrock:global.amazon.ergo-1.0?reasoningEffort=low']);
   });
 
   it('FAKE run end to end writes the report; --real needs --yes, then keys; a database URL stops everything', async () => {
