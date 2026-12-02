@@ -328,4 +328,125 @@ describe('1222: RH gatekeeper + THREE MANDATORY DATABASE LOCKS', () => {
     const acceptedRow = (await admin<{ accepted_by: string | null }>(`SELECT accepted_by::text FROM inbox_items WHERE id = $1`, [sub.item_id]))[0]!;
     expect(acceptedRow.accepted_by).toBe(C.co.userIds.achats);
   });
+
+  it('rejects GUC spoofing on app.inbox_hr_route across tenants and unprivileged callers; private helper & 3-arg _inbox_access locked down', async () => {
+    const f = await internalPage(C.as('achats'), 'guc-spoof-target');
+    const targetId = await val<string>(C.as('achats'), `SELECT app.inbox_upload_once($1, $2::uuid[], 'Facture') ::text AS v`, [
+      randomUUID(),
+      [f],
+    ]);
+
+    // Cross-tenant attacker (Company Z owner) spoofing app.inbox_hr_routing = 'on' MUST fail with not_found
+    await fails(
+      t.asUser(Z.as('owner'), async (q) => {
+        await q(`SELECT set_config('app.inbox_hr_routing', 'on', true)`);
+        return q(`SELECT app.inbox_hr_route($1::uuid)`, [targetId]);
+      }),
+      'not_found',
+    );
+
+    // Same-company unprivileged user (rep, no inbox.process) spoofing GUC MUST fail with forbidden_role
+    await fails(
+      t.asUser(C.as('rep'), async (q) => {
+        await q(`SELECT set_config('app.inbox_hr_routing', 'on', true)`);
+        return q(`SELECT app.inbox_hr_route($1::uuid)`, [targetId]);
+      }),
+      'forbidden_role',
+    );
+
+    // Target item untouched (still pending, no RH drive doc)
+    const after = (await admin<{ hr_gate: string; hr_drive_document_id: string | null }>(
+      `SELECT hr_gate, hr_drive_document_id::text FROM inbox_items WHERE id = $1`,
+      [targetId],
+    ))[0]!;
+    expect(after).toEqual({ hr_gate: 'pending', hr_drive_document_id: null });
+
+    // Private helper app._inbox_hr_route_internal is not callable by app_user OR app_auth
+    await fails(val(C.as('owner'), `SELECT app._inbox_hr_route_internal($1::uuid) AS v`, [targetId]), 'permission denied');
+    await fails(asAuth(`SELECT app._inbox_hr_route_internal($1::uuid)`, [targetId]), 'permission denied');
+
+    // Legacy 3-arg app._inbox_access(uuid, uuid, text) is dropped
+    const legacy = await admin<{ n: number }>(
+      `SELECT count(*)::int AS n FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+        WHERE n.nspname = 'app' AND p.proname = '_inbox_access' AND p.pronargs = 3`,
+    );
+    expect(legacy[0]!.n).toBe(0);
+  });
+
+  it('inbox_bin_once / inbox_restore_once / inbox_bin_list refuse non-clear items on AI channel and HR items for non-RH (no existence oracle)', async () => {
+    const fHr = await internalPage(C.as('owner'), 'bin-oracle-hr');
+    const fPending = await internalPage(C.as('owner'), 'bin-oracle-pending');
+    const idHr = await val<string>(C.as('owner'), `SELECT app.inbox_upload_once($1, $2::uuid[], 'Bulletin') ::text AS v`, [randomUUID(), [fHr]]);
+    const idPending = await val<string>(C.as('owner'), `SELECT app.inbox_upload_once($1, $2::uuid[], 'Pending') ::text AS v`, [randomUUID(), [fPending]]);
+    await asAuth(`SELECT * FROM auth.inbox_apply_hr_gate($1::uuid, 'hr', 'strong:bulletin de paie')`, [idHr]);
+
+    // Unbinned HR & pending items: AI channel (even owner) gets not_found on BOTH bin AND restore (no existence oracle when binned_at IS NULL)
+    await fails(asAiUser(C.as('owner'), `SELECT app.inbox_bin_once($1::uuid, $2::uuid)`, [randomUUID(), idHr]), 'not_found');
+    await fails(asAiUser(C.as('owner'), `SELECT app.inbox_restore_once($1::uuid, $2::uuid)`, [randomUUID(), idHr]), 'not_found');
+    await fails(asAiUser(C.as('owner'), `SELECT app.inbox_bin_once($1::uuid, $2::uuid)`, [randomUUID(), idPending]), 'not_found');
+    await fails(asAiUser(C.as('owner'), `SELECT app.inbox_restore_once($1::uuid, $2::uuid)`, [randomUUID(), idPending]), 'not_found');
+
+    // Non-RH human (achats: inbox.process, no employees.edit) gets not_found on HR item (both bin AND restore)
+    await fails(val(C.as('achats'), `SELECT app.inbox_bin_once($1::uuid, $2::uuid)::text AS v`, [randomUUID(), idHr]), 'not_found');
+    await fails(val(C.as('achats'), `SELECT app.inbox_restore_once($1::uuid, $2::uuid)::text AS v`, [randomUUID(), idHr]), 'not_found');
+
+    // After binning pending item as human owner: AI channel still gets not_found on BOTH bin (no oracle when binned_at IS NOT NULL) and restore, and bin_list hides it
+    await val(C.as('owner'), `SELECT app.inbox_bin_once($1::uuid, $2::uuid)::text AS v`, [randomUUID(), idPending]);
+    await fails(asAiUser(C.as('owner'), `SELECT app.inbox_bin_once($1::uuid, $2::uuid)`, [randomUUID(), idPending]), 'not_found');
+    await fails(asAiUser(C.as('owner'), `SELECT app.inbox_restore_once($1::uuid, $2::uuid)`, [randomUUID(), idPending]), 'not_found');
+    const aiBinList = await asAiUser<{ v: { id: string } }>(C.as('owner'), `SELECT app.inbox_bin_list() AS v`);
+    expect(aiBinList.map((r) => r.v.id)).not.toContain(idPending);
+  });
+
+  it('audit_log masks hr_gate_reason & hr_drive_document_id and hides HR/non-clear inbox_items audit rows on AI channel and for non-RH audit.view', async () => {
+    const fHr = await internalPage(C.as('owner'), 'audit-hr-secret');
+    const fPending = await internalPage(C.as('owner'), 'audit-pending-secret');
+    const idHr = await val<string>(C.as('owner'), `SELECT app.inbox_upload_once($1, $2::uuid[], 'Doc') ::text AS v`, [randomUUID(), [fHr]]);
+    const idPending = await val<string>(C.as('owner'), `SELECT app.inbox_upload_once($1, $2::uuid[], 'Doc2') ::text AS v`, [randomUUID(), [fPending]]);
+    const routed = (await asAuth<{ hr_gate: string; drive_document_id: string }>(
+      `SELECT hr_gate, drive_document_id::text FROM auth.inbox_apply_hr_gate($1::uuid, 'hr', 'strong:certificat medical')`,
+      [idHr],
+    ))[0]!;
+
+    // Raw audit_log masks hr_gate_reason and hr_drive_document_id
+    const rawAudit = await admin<{ new_row: Record<string, unknown> | null }>(
+      `SELECT new_row FROM audit_log WHERE table_name = 'inbox_items' AND row_id = $1`,
+      [idHr],
+    );
+    expect(rawAudit.length).toBeGreaterThanOrEqual(2);
+    const rawText = JSON.stringify(rawAudit);
+    expect(rawText).not.toContain('certificat medical');
+    expect(rawText).not.toContain(routed.drive_document_id);
+    expect(rawAudit.at(-1)!.new_row).toMatchObject({ hr_gate: 'hr', hr_gate_reason: '[masqué]', hr_drive_document_id: '[masqué]' });
+
+    // Owner on AI channel sees ZERO audit_log rows for idHr or idPending
+    const aiAudit = await asAiUser<{ row_id: string }>(
+      C.as('owner'),
+      `SELECT row_id FROM audit_log WHERE table_name = 'inbox_items' AND row_id = ANY ($1::text[])`,
+      [[idHr, idPending]],
+    );
+    expect(aiAudit).toEqual([]);
+
+    // Human owner (has audit.view + employees.edit) sees them
+    const ownerAudit = await t.asUser(C.as('owner'), (q) =>
+      q<{ row_id: string }>(`SELECT row_id FROM audit_log WHERE table_name = 'inbox_items' AND row_id = $1`, [idHr]),
+    );
+    expect(ownerAudit.length).toBeGreaterThanOrEqual(1);
+
+    // Non-RH user granted audit.view (without employees.edit): sees ZERO audit rows for hr_gate = 'hr'
+    await admin(
+      `INSERT INTO role_permissions (company_id, role_id, permission_code)
+       VALUES ($1, $2, 'costs.view'), ($1, $2, 'stock_value.view'), ($1, $2, 'audit.view')
+       ON CONFLICT DO NOTHING`,
+      [C.co.companyId, C.co.roleIds.achats],
+    );
+    const achatsAudit = await t.asUser(C.as('achats'), (q) =>
+      q<{ row_id: string; hr_gate: string | null }>(
+        `SELECT row_id, coalesce(new_row ->> 'hr_gate', old_row ->> 'hr_gate') AS hr_gate
+           FROM audit_log WHERE table_name = 'inbox_items' AND row_id = $1`,
+        [idHr],
+      ),
+    );
+    expect(achatsAudit.filter((r) => r.hr_gate === 'hr')).toEqual([]);
+  });
 });

@@ -19,18 +19,22 @@
 --        ONLY hr_gate = 'clear' (and accepted if external).
 --    (b) Trigger inbox_items_hr_gate_lock (BEFORE INSERT OR UPDATE) refuses status IN ('reading',
 --        'proposed') for any hr_gate <> 'clear' (or unaccepted external item).
---    (c) inbox_items_select, files_select, app._inbox_access(4-arg), app._inbox_file_visible,
---        app.inbox_open_file, app.inbox_list, app.inbox_counts, app.inbox_get, app.inbox_bin_list
+--    (c) inbox_items_select, files_select, audit_log_select, app._inbox_access(4-arg),
+--        app._inbox_file_visible, app.inbox_open_file, app.inbox_list, app.inbox_counts,
+--        app.inbox_get, app.inbox_bin_once, app.inbox_restore_once, app.inbox_bin_list
 --        hide hr_gate IN ('hr', 'unknown', 'pending') when app._payroll_ai_channel() is true
---        (even for owner!). Non-RH humans also cannot read hr_gate = 'hr' items/files.
+--        (even for owner!). Non-RH humans also cannot read hr_gate = 'hr' items/files/audit rows.
 -- 8. Restated from APPLIED LAST:
 --    - intake.next_jobs (0200_inbox_reader.sql)
---    - app._inbox_file_visible, app._inbox_lock, app.inbox_list, app.inbox_counts, app.inbox_get,
+--    - audit_log_select (0959_payslips.sql:347)
+--    - app._inbox_audit_mask, app._inbox_file_visible, app._inbox_lock, app.inbox_list,
+--      app.inbox_counts, app.inbox_get, app.inbox_bin_once, app.inbox_restore_once,
 --      app.inbox_bin_list, app._inbox_may_bin, app._inbox_json (0116_inbox_bin.sql / 1220)
 --    - app.inbox_reclassify, app.inbox_create_draft, app.inbox_retry, app.inbox_open_file (0115 / 1220)
 --    - app.inbox_accept_external (1220)
 --    - app.propose_supplier_bill_once(uuid,uuid,app.payable_kind,jsonb,jsonb) (0075_bill_without_file.sql):
 --      allows attaching an accepted, hr_gate='clear' inbox file directly via bills.propose.
+--    - Legacy 3-arg app._inbox_access(uuid,uuid,text) dropped once all callers use 4-arg.
 
 -- ---------------------------------------------------------------------------------------------
 -- 1. Columns on inbox_items + platform table public.inbox_hr_terms
@@ -279,13 +283,49 @@ CREATE OR REPLACE FUNCTION app.inbox_open_file(p_file uuid) RETURNS TABLE (key_i
   END
   $$;
 
+-- Restated from 1220 / 0116_inbox_bin.sql (lines 135-144): also masks hr_gate_reason and hr_drive_document_id.
+CREATE OR REPLACE FUNCTION app._inbox_audit_mask(p jsonb) RETURNS jsonb
+  LANGUAGE sql IMMUTABLE
+  SET search_path = app, public, pg_temp
+  AS $$
+    SELECT CASE WHEN p IS NULL THEN NULL ELSE
+      p || jsonb_build_object(
+        'note', CASE WHEN p -> 'note' IS NULL OR jsonb_typeof(p -> 'note') = 'null' THEN 'null'::jsonb ELSE '"[masqué]"'::jsonb END,
+        'extracted', CASE WHEN p -> 'extracted' IS NULL OR jsonb_typeof(p -> 'extracted') = 'null' THEN 'null'::jsonb ELSE '"[masqué]"'::jsonb END,
+        'external_sender', CASE WHEN p -> 'external_sender' IS NULL OR jsonb_typeof(p -> 'external_sender') = 'null' THEN 'null'::jsonb ELSE '"[masqué]"'::jsonb END,
+        'hr_gate_reason', CASE WHEN p -> 'hr_gate_reason' IS NULL OR jsonb_typeof(p -> 'hr_gate_reason') = 'null' THEN 'null'::jsonb ELSE '"[masqué]"'::jsonb END,
+        'hr_drive_document_id', CASE WHEN p -> 'hr_drive_document_id' IS NULL OR jsonb_typeof(p -> 'hr_drive_document_id') = 'null' THEN 'null'::jsonb ELSE '"[masqué]"'::jsonb END)
+    END
+  $$;
+
+-- Restated from APPLIED LAST db/migrations/0959_payslips.sql (lines 347-353):
+-- hides non-clear inbox_items audit rows on AI channel (even for owner) and hides hr_gate = 'hr'
+-- inbox_items audit rows from audit.view holders without employees.edit.
+ALTER POLICY audit_log_select ON public.audit_log
+  USING (
+    company_id = (SELECT app.current_company_id())
+    AND (SELECT app.has_permission('audit.view'))
+    AND NOT (table_name = ANY ((SELECT app._audit_hidden_tables())::text[]))
+    AND NOT (table_name = ANY ((SELECT app._audit_payroll_walled_tables())::text[]))
+    AND (
+      table_name <> 'inbox_items'
+      OR (
+        NOT ((SELECT app._payroll_ai_channel())
+             AND (coalesce(new_row ->> 'hr_gate', old_row ->> 'hr_gate', 'pending') <> 'clear'
+                  OR coalesce(old_row ->> 'hr_gate', 'clear') = 'hr'))
+        AND NOT ((coalesce(new_row ->> 'hr_gate', '') = 'hr' OR coalesce(old_row ->> 'hr_gate', '') = 'hr')
+                 AND NOT (SELECT app.has_permission('employees.edit')))
+      )
+    )
+  );
+
 -- ---------------------------------------------------------------------------------------------
 -- 4. RH routing, gatekeeper application, confirmation & release
 -- ---------------------------------------------------------------------------------------------
 
--- Routes an HR-flagged inbox item's files into the walled RH Drive tree (drive_folders.system_key = 'rh').
--- Idempotent: returns existing hr_drive_document_id if already filed.
-CREATE FUNCTION app.inbox_hr_route(p_item uuid) RETURNS uuid
+-- Private helper (owned by app_owner; REVOKED from PUBLIC, app_user, app_auth — never callable directly
+-- and relies on zero session GUCs). Files an inbox item's pages under drive_folders.system_key = 'rh'.
+CREATE FUNCTION app._inbox_hr_route_internal(p_item uuid) RETURNS uuid
   LANGUAGE plpgsql VOLATILE SECURITY DEFINER
   SET search_path = app, public, pg_temp
   AS $$
@@ -297,25 +337,14 @@ CREATE FUNCTION app.inbox_hr_route(p_item uuid) RETURNS uuid
     v_name text;
     v_total_bytes bigint := 0;
     v_page record;
-    v_internal boolean := current_setting('app.inbox_hr_routing', true) = 'on';
   BEGIN
     PERFORM app._payroll_wall();
     IF p_item IS NULL THEN
       RAISE EXCEPTION 'invalid_input';
     END IF;
-    IF v_internal THEN
-      SELECT * INTO r FROM public.inbox_items i WHERE i.id = p_item FOR UPDATE;
-      IF NOT FOUND THEN
-        RAISE EXCEPTION 'not_found';
-      END IF;
-    ELSE
-      PERFORM app.require_permission('inbox.process');
-      SELECT * INTO r FROM public.inbox_items i
-       WHERE i.company_id = app.current_company_id() AND i.id = p_item AND i.binned_at IS NULL
-       FOR UPDATE;
-      IF NOT FOUND OR app._inbox_access(r.company_id, r.sender_user_id, r.class, r.hr_gate) <> 'full' THEN
-        RAISE EXCEPTION 'not_found';
-      END IF;
+    SELECT * INTO r FROM public.inbox_items i WHERE i.id = p_item FOR UPDATE;
+    IF NOT FOUND THEN
+      RAISE EXCEPTION 'not_found';
     END IF;
 
     IF r.hr_drive_document_id IS NOT NULL THEN
@@ -416,6 +445,30 @@ CREATE FUNCTION app.inbox_hr_route(p_item uuid) RETURNS uuid
   END
   $$;
 
+-- User-facing RH routing: ALWAYS enforces AI wall, inbox.process, current_company_id(), and full access.
+-- Idempotent: returns existing hr_drive_document_id if already filed.
+CREATE FUNCTION app.inbox_hr_route(p_item uuid) RETURNS uuid
+  LANGUAGE plpgsql VOLATILE SECURITY DEFINER
+  SET search_path = app, public, pg_temp
+  AS $$
+  DECLARE
+    r public.inbox_items%ROWTYPE;
+  BEGIN
+    PERFORM app._payroll_wall();
+    PERFORM app.require_permission('inbox.process');
+    IF p_item IS NULL THEN
+      RAISE EXCEPTION 'invalid_input';
+    END IF;
+    SELECT * INTO r FROM public.inbox_items i
+     WHERE i.company_id = app.current_company_id() AND i.id = p_item AND i.binned_at IS NULL
+     FOR UPDATE;
+    IF NOT FOUND OR app._inbox_access(r.company_id, r.sender_user_id, r.class, r.hr_gate) <> 'full' THEN
+      RAISE EXCEPTION 'not_found';
+    END IF;
+    RETURN app._inbox_hr_route_internal(r.id);
+  END
+  $$;
+
 -- Server-side gatekeeper persistence (app_auth only): sets hr_gate and routes 'hr' items immediately to RH.
 CREATE FUNCTION auth.inbox_apply_hr_gate(p_item uuid, p_gate text, p_reason text)
   RETURNS TABLE (hr_gate text, drive_document_id uuid)
@@ -444,8 +497,7 @@ CREATE FUNCTION auth.inbox_apply_hr_gate(p_item uuid, p_gate text, p_reason text
          SET hr_gate = 'hr',
              hr_gate_reason = coalesce(v_reason, 'hr_keyword')
        WHERE id = r.id;
-      PERFORM set_config('app.inbox_hr_routing', 'on', true);
-      v_doc := app.inbox_hr_route(r.id);
+      v_doc := app._inbox_hr_route_internal(r.id);
       RETURN QUERY SELECT 'hr'::text, v_doc;
       RETURN;
     ELSIF p_gate = 'unknown' THEN
@@ -978,6 +1030,111 @@ CREATE OR REPLACE FUNCTION app.propose_supplier_bill_once(p_event uuid, p_file_i
   END
   $$;
 
+-- Restated from APPLIED LAST db/migrations/0116_inbox_bin.sql (lines 204-301):
+-- uses 4-arg app._inbox_access and rejects non-clear items on AI channel with not_found (no existence oracle).
+CREATE OR REPLACE FUNCTION app.inbox_bin_once(p_event uuid, p_id uuid) RETURNS uuid
+  LANGUAGE plpgsql VOLATILE SECURITY DEFINER
+  SET search_path = app, public, pg_temp
+  AS $$
+  DECLARE
+    c uuid;
+    h text;
+    v uuid;
+    r public.inbox_items%ROWTYPE;
+  BEGIN
+    IF NOT (app.has_permission('inbox.submit') OR app.has_permission('inbox.process')) THEN
+      RAISE EXCEPTION 'forbidden_role';
+    END IF;
+    c := app.current_company_id();
+    h := md5(jsonb_build_array(p_id)::text);
+    v := app._event_begin(p_event, 'inbox_bin', h);
+    IF v IS NOT NULL THEN
+      RETURN v;
+    END IF;
+    SELECT * INTO r FROM public.inbox_items i WHERE i.company_id = c AND i.id = p_id FOR UPDATE;
+    IF NOT FOUND
+       OR (app._payroll_ai_channel() AND r.hr_gate <> 'clear')
+       OR app._inbox_access(r.company_id, r.sender_user_id, r.class, r.hr_gate) = 'none' THEN
+      RAISE EXCEPTION 'not_found';
+    END IF;
+    IF r.binned_at IS NULL THEN
+      IF r.status = 'reading' THEN
+        RAISE EXCEPTION 'not_ready';
+      END IF;
+      IF r.status IN ('drafted', 'done') THEN
+        RAISE EXCEPTION 'already_decided';
+      END IF;
+      IF NOT app._inbox_may_bin(r) THEN
+        RAISE EXCEPTION 'forbidden_role';
+      END IF;
+      UPDATE public.inbox_items SET binned_at = now(), binned_by = app.current_user_id() WHERE id = r.id;
+    END IF;
+    RETURN app._event_end(p_event, 'inbox_bin', h, r.id);
+  END
+  $$;
+
+CREATE OR REPLACE FUNCTION app.inbox_restore_once(p_event uuid, p_id uuid) RETURNS uuid
+  LANGUAGE plpgsql VOLATILE SECURITY DEFINER
+  SET search_path = app, public, pg_temp
+  AS $$
+  DECLARE
+    c uuid;
+    h text;
+    v uuid;
+    r public.inbox_items%ROWTYPE;
+  BEGIN
+    IF NOT (app.has_permission('inbox.submit') OR app.has_permission('inbox.process')) THEN
+      RAISE EXCEPTION 'forbidden_role';
+    END IF;
+    c := app.current_company_id();
+    h := md5(jsonb_build_array(p_id)::text);
+    v := app._event_begin(p_event, 'inbox_restore', h);
+    IF v IS NOT NULL THEN
+      RETURN v;
+    END IF;
+    SELECT * INTO r FROM public.inbox_items i WHERE i.company_id = c AND i.id = p_id FOR UPDATE;
+    IF NOT FOUND
+       OR (app._payroll_ai_channel() AND r.hr_gate <> 'clear')
+       OR app._inbox_access(r.company_id, r.sender_user_id, r.class, r.hr_gate) = 'none'
+       OR (r.binned_at IS NOT NULL AND r.binned_at <= now() - make_interval(days => app.inbox_bin_days())) THEN
+      RAISE EXCEPTION 'not_found';
+    END IF;
+    IF r.binned_at IS NOT NULL THEN
+      IF NOT app._inbox_may_bin(r) THEN
+        RAISE EXCEPTION 'forbidden_role';
+      END IF;
+      UPDATE public.inbox_items SET binned_at = NULL, binned_by = NULL WHERE id = r.id;
+    END IF;
+    RETURN app._event_end(p_event, 'inbox_restore', h, r.id);
+  END
+  $$;
+
+CREATE OR REPLACE FUNCTION app.inbox_bin_list() RETURNS SETOF jsonb
+  LANGUAGE plpgsql STABLE SECURITY DEFINER
+  SET search_path = app, public, pg_temp
+  AS $$
+  BEGIN
+    IF NOT (app.has_permission('inbox.submit') OR app.has_permission('inbox.process')) THEN
+      RAISE EXCEPTION 'forbidden_role';
+    END IF;
+    RETURN QUERY
+      SELECT app._inbox_json(i) || jsonb_build_object(
+               'binnedAtLocal', app.casablanca_local(i.binned_at),
+               'binnedByName', (SELECT u.display_name FROM public.users u WHERE u.id = i.binned_by),
+               'purgeOnLocal', app.casablanca_local(i.binned_at + make_interval(days => app.inbox_bin_days())))
+        FROM public.inbox_items i
+       WHERE i.company_id = app.current_company_id() AND i.binned_at IS NOT NULL
+         AND i.binned_at > now() - make_interval(days => app.inbox_bin_days())
+         AND (NOT app._payroll_ai_channel() OR i.hr_gate = 'clear')
+         AND app._inbox_may_bin(i)
+       ORDER BY i.binned_at DESC, i.id
+       LIMIT 200;
+  END
+  $$;
+
+-- Drop legacy 3-arg app._inbox_access(uuid, uuid, text): every policy and function now uses 4-arg.
+DROP FUNCTION app._inbox_access(uuid, uuid, text);
+
 -- ---------------------------------------------------------------------------------------------
 -- 7. Owners and grants
 -- ---------------------------------------------------------------------------------------------
@@ -988,11 +1145,13 @@ DECLARE
 BEGIN
   FOREACH f IN ARRAY ARRAY[
     'app.tg_inbox_hr_gate_lock()',
+    'app._inbox_audit_mask(jsonb)',
+    'app._inbox_hr_route_internal(uuid)',
     'app._inbox_lock(uuid)',
     'app._inbox_may_bin(public.inbox_items)',
     'app._inbox_json(public.inbox_items)'] LOOP
     EXECUTE format('ALTER FUNCTION %s OWNER TO app_owner', f);
-    EXECUTE format('REVOKE EXECUTE ON FUNCTION %s FROM PUBLIC', f);
+    EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC, app_user, app_auth', f);
   END LOOP;
   FOREACH f IN ARRAY ARRAY[
     'app.inbox_hr_terms_list()',
@@ -1005,6 +1164,9 @@ BEGIN
     'app.inbox_list(text,text,boolean,integer,integer,boolean)',
     'app.inbox_counts()',
     'app.inbox_get(uuid)',
+    'app.inbox_bin_once(uuid,uuid)',
+    'app.inbox_restore_once(uuid,uuid)',
+    'app.inbox_bin_list()',
     'app.inbox_accept_external(uuid,boolean)',
     'app.inbox_reclassify(uuid,text)',
     'app.inbox_create_draft(uuid,uuid)',
