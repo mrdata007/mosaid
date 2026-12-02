@@ -115,6 +115,46 @@ lui seul, jamais par l'employé : `issue-credentials --company <id> --user <id d
 À sa première connexion il voit qui a un rôle admin et depuis quand. `issue-credentials --sleeping`
 liste les propriétaires qui n'ont pas activé leur compte après 30 jours (rappel, rien n'est retiré).
 
+### Publier les documents de Mosaid / Publishing Mosaid's documents (1130)
+
+Tant qu'aucun texte n'est publié, la page d'accord à la connexion n'affiche rien, et **l'IA, les voix et les
+connecteurs IA restent coupés pour toutes les entreprises** (aucun texte « ai_data » à accepter). Les brouillons
+(PROJET) sont dans `docs/legal/drafts/` et ne sont **jamais** publiés tels quels.
+
+Quand les textes définitifs d'Ali arrivent : pour chaque document et chaque langue, le **titre** (titre du bloc et
+du texte complet), le **résumé** (2-3 lignes sur l'écran d'accord), le **libellé de la case**, pour `ai_data` seulement
+le **texte de la fenêtre « Activer l'assistant IA ? »**, et le **texte complet** (fichier markdown). Tout cela fait
+partie de la version (et de son empreinte sha256). Copier les 8 fichiers (`cgu`, `privacy`, `guidelines`, `ai_data`
+× `fr`, `ar`) sur le serveur dans `/etc/mosaid/terms/` (lecture seule), puis une commande par document, **version 1**
+(la suivante sera 2, etc. ; un texte publié ne se modifie jamais). Remplacer chaque `<…>` par le texte d'Ali :
+
+```sh
+cd /opt/mosaid
+RUN="docker compose -p mosaid --env-file /etc/mosaid/mosaid.env -f deploy/docker-compose.prod.yml run --rm -v /etc/mosaid/terms:/terms:ro migrate node_modules/.bin/tsx src/cli/publish-terms.ts"
+$RUN --kind cgu --version 1 --required-for owner \
+  --title-fr "<titre>" --summary-fr "<résumé>" --checkbox-fr "<case>" --body-fr /terms/cgu-fr.md \
+  --title-ar "<عنوان>" --summary-ar "<ملخص>" --checkbox-ar "<خانة>" --body-ar /terms/cgu-ar.md
+$RUN --kind privacy --version 1 --required-for member \
+  --title-fr "<titre>" --summary-fr "<résumé>" --checkbox-fr "<case>" --body-fr /terms/privacy-fr.md \
+  --title-ar "<عنوان>" --summary-ar "<ملخص>" --checkbox-ar "<خانة>" --body-ar /terms/privacy-ar.md
+$RUN --kind guidelines --version 1 --required-for member \
+  --title-fr "<titre>" --summary-fr "<résumé>" --checkbox-fr "<case>" --body-fr /terms/guidelines-fr.md \
+  --title-ar "<عنوان>" --summary-ar "<ملخص>" --checkbox-ar "<خانة>" --body-ar /terms/guidelines-ar.md
+$RUN --kind ai_data --version 1 --required-for owner \
+  --title-fr "<titre>" --summary-fr "<résumé>" --checkbox-fr "<case>" --popup-fr "<texte de la fenêtre IA>" --body-fr /terms/ai_data-fr.md \
+  --title-ar "<عنوان>" --summary-ar "<ملخص>" --checkbox-ar "<خانة>" --popup-ar "<نص النافذة>" --body-ar /terms/ai_data-ar.md
+```
+
+Sur l'écran du propriétaire, le bloc 1 « Conditions générales et confidentialité » réunit `cgu` et `privacy` : une
+case (le libellé de `cgu`) enregistre deux accords. Les blocs suivants : `ai_data` (facultatif), `guidelines`.
+Le personnel voit `privacy` et `guidelines`.
+
+`owner` = le propriétaire accepte pour l'entreprise ; `member` = chaque personne. `ai_data` est toujours `owner` :
+l'IA et la voix d'une entreprise s'ouvrent quand son propriétaire l'accepte (à la connexion ou dans Paramètres ›
+Documents acceptés, avec son code PIN). Une nouvelle version de `ai_data` recoupe l'IA jusqu'à la nouvelle acceptation,
+et les connecteurs IA (Claude / ChatGPT) peuvent alors devoir être ré-autorisés. Une version de mauvais numéro est
+refusée (`terms_outdated`) ; rien n'est écrit. `--draft` n'est que pour un essai sur un serveur de test.
+
 ### Tableau de bord admin / Admin dashboard
 
 Le tableau de bord de l'équipe Mosaid est sur `https://admin.mosaid.ma`. C'est un programme à part

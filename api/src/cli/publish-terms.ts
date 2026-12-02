@@ -3,27 +3,40 @@
 // next sign-in (a new 'ai_data' version turns voice and AI off for each company until its owner accepts it).
 //
 //   npm run publish-terms -- --kind cgu --version 2 --required-for owner \
-//     --title-fr "Conditions générales d'utilisation" --body-fr ./cgu-fr.md \
-//     --title-ar "الشروط العامة للاستخدام" --body-ar ./cgu-ar.md [--draft]
+//     --title-fr "Conditions générales d'utilisation" --summary-fr "2-3 lignes" --checkbox-fr "J'accepte ..." --body-fr ./cgu-fr.md \
+//     --title-ar "الشروط العامة للاستخدام" --summary-ar "..." --checkbox-ar "..." --body-ar ./cgu-ar.md [--draft]
 //
 // Kinds: cgu, privacy, ai_data (always owner), guidelines. --required-for: owner | member (every person).
+// ai_data also needs --popup-fr / --popup-ar (the "Activer l'assistant IA ?" text); the other kinds refuse them.
+// Title, summary, checkbox label, pop-up and body are all part of the version (and of its sha256).
 import { readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import type { Db } from '../../../db/src/db.js';
 import { openAdminDb, requireEnv } from './pg-db.js';
 
-const VALUE_FLAGS = ['--kind', '--version', '--required-for', '--title-fr', '--body-fr', '--title-ar', '--body-ar'] as const;
+const VALUE_FLAGS = [
+  '--kind', '--version', '--required-for',
+  '--title-fr', '--summary-fr', '--checkbox-fr', '--popup-fr', '--body-fr',
+  '--title-ar', '--summary-ar', '--checkbox-ar', '--popup-ar', '--body-ar',
+] as const;
 type ValueFlag = (typeof VALUE_FLAGS)[number];
+
+/** The short texts of one language (the body is a file). popup: ai_data only, else null. */
+export interface PublishTermsLang {
+  title: string;
+  summary: string;
+  checkbox: string;
+  popup: string | null;
+  bodyPath: string;
+}
 
 export interface PublishTermsArgs {
   kind: 'cgu' | 'privacy' | 'ai_data' | 'guidelines';
   version: number;
   requiredFor: 'owner' | 'member';
   draft: boolean;
-  titleFr: string;
-  bodyFrPath: string;
-  titleAr: string;
-  bodyArPath: string;
+  fr: PublishTermsLang;
+  ar: PublishTermsLang;
 }
 
 /** The command line -> the publication; anything missing, repeated or unknown -> invalid_input. */
@@ -47,24 +60,31 @@ export function parsePublishTermsArgs(argv: readonly string[]): PublishTermsArgs
   const kind = options.get('--kind');
   const version = Number(options.get('--version'));
   const requiredFor = options.get('--required-for');
-  const titleFr = options.get('--title-fr')?.trim();
-  const titleAr = options.get('--title-ar')?.trim();
-  const bodyFrPath = options.get('--body-fr');
-  const bodyArPath = options.get('--body-ar');
   if (kind !== 'cgu' && kind !== 'privacy' && kind !== 'ai_data' && kind !== 'guidelines') throw new Error('invalid_input');
   if (!Number.isInteger(version) || version < 1 || version > 9999) throw new Error('invalid_input');
   if (requiredFor !== 'owner' && requiredFor !== 'member') throw new Error('invalid_input');
   if (kind === 'ai_data' && requiredFor !== 'owner') throw new Error('invalid_input');
-  if (!titleFr || !titleAr || !bodyFrPath || !bodyArPath) throw new Error('invalid_input');
-  return { kind, version, requiredFor, draft, titleFr, bodyFrPath, titleAr, bodyArPath };
+  const lang = (l: 'fr' | 'ar'): PublishTermsLang => {
+    const title = options.get(`--title-${l}`)?.trim();
+    const summary = options.get(`--summary-${l}`)?.trim();
+    const checkbox = options.get(`--checkbox-${l}`)?.trim();
+    const popup = options.get(`--popup-${l}`)?.trim() ?? null;
+    const bodyPath = options.get(`--body-${l}`);
+    if (!title || !summary || !checkbox || !bodyPath) throw new Error('invalid_input');
+    if ((kind === 'ai_data') !== (popup !== null)) throw new Error('invalid_input');
+    return { title, summary, checkbox, popup, bodyPath };
+  };
+  return { kind, version, requiredFor, draft, fr: lang('fr'), ar: lang('ar') };
 }
 
 export async function publishTerms(db: Db, a: PublishTermsArgs, read: (path: string) => string = (p) => readFileSync(p, 'utf8')): Promise<void> {
-  const bodyFr = read(a.bodyFrPath).replace(/^﻿/, '');
-  const bodyAr = read(a.bodyArPath).replace(/^﻿/, '');
-  if (!bodyFr.trim() || !bodyAr.trim()) throw new Error('invalid_input');
-  await db.query('SELECT app.admin_publish_terms($1, $2, $3, $4, $5, $6, $7, $8)', [
-    a.kind, a.version, a.requiredFor, a.draft, a.titleFr, bodyFr, a.titleAr, bodyAr,
+  const text = (l: PublishTermsLang) => {
+    const body = read(l.bodyPath).replace(/^\uFEFF/, '');
+    if (!body.trim()) throw new Error('invalid_input');
+    return JSON.stringify({ title: l.title, summary: l.summary, checkbox: l.checkbox, ...(l.popup === null ? {} : { popup: l.popup }), body });
+  };
+  await db.query('SELECT app.admin_publish_terms($1, $2, $3, $4, $5::jsonb, $6::jsonb)', [
+    a.kind, a.version, a.requiredFor, a.draft, text(a.fr), text(a.ar),
   ]);
 }
 
@@ -75,7 +95,8 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   } catch {
     console.error(
       'usage: publish-terms --kind cgu|privacy|ai_data|guidelines --version <next number> --required-for owner|member '
-      + '--title-fr <title> --body-fr <file.md> --title-ar <title> --body-ar <file.md> [--draft]',
+      + '--title-fr <title> --summary-fr <2-3 lines> --checkbox-fr <label> [--popup-fr <text> (ai_data only)] --body-fr <file.md> '
+      + '--title-ar ... --summary-ar ... --checkbox-ar ... [--popup-ar ...] --body-ar <file.md> [--draft]',
     );
     process.exit(1);
   }

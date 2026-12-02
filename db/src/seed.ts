@@ -127,11 +127,13 @@ export async function seedCompany(t: TestDb, name: string, opts: { acceptAiData?
     if (!deviceId) throw new Error('seed_device_failed');
 
     // 1130-1131: the owner of a seeded company has accepted the latest 'ai_data' text (the AI / voice wall is open),
-    // as every company before the wall worked. Tests of the wall itself use { acceptAiData: false }. Written with
-    // triggers off (superuser, this statement only) so the seeded company's audit trail stays empty as before.
+    // as every company before the wall worked. No migration publishes a text: when none exists yet, a TEST fixture
+    // (version 1, draft) is published first. Tests of the wall itself use { acceptAiData: false }. The acceptance is
+    // written with triggers off (superuser, this statement only) so the seeded company's audit trail stays empty.
     if (opts.acceptAiData !== false) {
       const wall = await q<{ ok: boolean }>(`SELECT to_regclass('public.terms_acceptances') IS NOT NULL AS ok`);
       if (wall[0]?.ok) {
+        await ensureTestAiDataText(q);
         await q(`SET LOCAL session_replication_role = replica`);
         await q(
           `INSERT INTO terms_acceptances (company_id, user_id, kind, version, lang, text_sha256)
@@ -145,6 +147,21 @@ export async function seedCompany(t: TestDb, name: string, opts: { acceptAiData?
 
     return { companyId, userIds, roleIds, deviceId };
   });
+}
+
+/** TEST ONLY: version 1 of 'ai_data' (fixture text, draft) when no version exists; a concurrent seed may win. */
+async function ensureTestAiDataText(q: <T>(sql: string, params?: unknown[]) => Promise<T[]>): Promise<void> {
+  const has = await q<{ ok: boolean }>(`SELECT EXISTS (SELECT FROM terms_documents WHERE kind = 'ai_data') AS ok`);
+  if (has[0]?.ok) return;
+  await q('SAVEPOINT test_ai_data_text');
+  try {
+    const text = (lang: string) => JSON.stringify({ title: `TEST ${lang} — données et IA`, summary: 'Résumé de test.', checkbox: 'Case de test.', popup: 'Pop-up de test.', body: 'Texte de test.' });
+    await q(`SELECT app.admin_publish_terms('ai_data', 1, 'owner', true, $1::jsonb, $2::jsonb)`, [text('fr'), text('ar')]);
+    await q('RELEASE SAVEPOINT test_ai_data_text');
+  } catch (err) {
+    await q('ROLLBACK TO SAVEPOINT test_ai_data_text');
+    if (!/terms_outdated/.test(String((err as Error).message))) throw err;
+  }
 }
 
 export interface SeededCatalog {

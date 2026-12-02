@@ -1,4 +1,4 @@
-// In-app acceptance of Mosaid's documents (1130-1132): the CGU, the privacy policy, the AI data text (data sent
+// In-app acceptance of Mosaid's documents (1130-1131): the CGU, the privacy policy, the AI data text (data sent
 // outside Morocco for voice and AI; owner-only, it opens the company's AI / voice wall) and the staff guidelines.
 // The texts are published by the server's command (npm run publish-terms), never edited: a new text is a new version.
 import { z } from 'zod';
@@ -17,7 +17,18 @@ export const TERMS_DECLINABLE: readonly TermsKindValue[] = ['ai_data'];
 const Sha256 = z.string().regex(/^[0-9a-f]{64}$/);
 const Version = z.number().int().min(1).max(9999);
 
-const TermsText = z.strictObject({ title: z.string(), body: z.string(), sha256: Sha256 });
+/**
+ * What a person is shown for one document in one language: the block heading (title), its 2-3 line summary, the
+ * checkbox label, the pop-up text (ai_data only, else null) and the full text. sha256 covers all of them.
+ */
+const TermsText = z.strictObject({
+  title: z.string(),
+  summary: z.string(),
+  checkbox: z.string(),
+  popup: z.string().nullable(),
+  body: z.string(),
+  sha256: Sha256,
+});
 
 /** One document this person still has to accept, in both languages. */
 export const TermsPendingDoc = z.strictObject({
@@ -32,13 +43,22 @@ export const TermsPendingDoc = z.strictObject({
 export type TermsPendingDocValue = z.infer<typeof TermsPendingDoc>;
 
 /**
- * The sign-in gate: for each kind, the latest version this person must accept and has not (owner-only kinds for
- * the owner only). Empty for the shop account. Any session, the shared device's people too.
+ * The sign-in gate and the AI pop-up. docs: for each kind, the latest version this person must accept and has not
+ * (owner-only kinds for the owner only; none for the shop account). company: the company's name (the staff
+ * screen's title). isOwner: the owner's screen, and the AI pop-up's "Activer". aiDataOn: the AI / voice wall is
+ * open (false while no ai_data text is published). Any session, the shared device's people too.
  */
+export const TermsPendingAnswer = z.strictObject({
+  company: z.string(),
+  isOwner: z.boolean(),
+  aiDataOn: z.boolean(),
+  docs: z.array(TermsPendingDoc),
+});
+export type TermsPendingAnswerValue = z.infer<typeof TermsPendingAnswer>;
 export const termsPending = defineOp({
   name: 'terms.pending',
   input: z.strictObject({}),
-  output: z.array(TermsPendingDoc),
+  output: TermsPendingAnswer,
   shop: true,
 });
 
@@ -53,6 +73,9 @@ export const termsText = defineOp({
     requiredFor: TermsRequiredFor,
     draft: z.boolean(),
     title: z.string(),
+    summary: z.string(),
+    checkbox: z.string(),
+    popup: z.string().nullable(),
     body: z.string(),
     sha256: Sha256,
     publishedAt: z.string(),

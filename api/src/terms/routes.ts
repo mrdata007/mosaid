@@ -2,7 +2,8 @@
 // 1130: one person accepts one published text (the sign-in gate, Paramètres > Documents acceptés). Run AS THE CALLER
 // through the internal op terms.accept (app.terms_accept: latest version, exact text, owner-only kinds by the
 // owner), with the keyed hash of the caller's IP (HMAC-SHA256 under the server's PIN pepper: the IP itself is never
-// stored, and the hash cannot be reversed without the server's secret). No PIN. An expired trial may still accept
+// stored, and the hash cannot be reversed without the server's secret). No PIN, except for 'ai_data' (the executor
+// asks the owner's PIN of the last hour: it opens the AI / voice wall). An expired trial may still accept
 // (the acceptance is the one write, like the PDF route's own file row); a blocked account answers 403 account_blocked.
 // A human route only: never marked as an AI channel (the database refuses an AI channel or a connector anyway).
 import { createHmac } from 'node:crypto';

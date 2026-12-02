@@ -6,9 +6,11 @@
 --    (0200 / 0422), "Parler à Said" (0225 / 0502) and the text chat (0850).
 -- 2. intake.read_reserve (restated from 0422_plan_ai_quota_and_budget.sql, the latest): the inbox item is marked
 --    not_read 'ai_data_off' (outcome not_read, no call), like the budget case, instead of failing the worker.
+--    When the owner accepts, app.terms_accept (1130) puts those items back in the reading queue.
 -- 3. auth._may_connect (restated from 0098_ai_connectors.sql, its only definition): an AI assistant connection
 --    (Claude / ChatGPT connectors) is not live while the wall is closed: every call answers 401 / no token, the
---    connection itself stays (it works again once the owner accepts).
+--    connection itself stays, but once the owner accepts, the assistant may need to be re-authorised (its tokens
+--    may have expired while the wall was closed).
 -- 4. app.voice_name_begin (restated from 0111_voice_names.sql, its only definition): answers 'off' (the route's
 --    403 voice_names_off) instead of sending a new name to the speech provider. Clips already stored still play
 --    (nothing leaves the server for them).

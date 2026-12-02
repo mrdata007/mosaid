@@ -1,4 +1,4 @@
-// In-app acceptance of Mosaid's documents (1130-1132). terms.pending (the sign-in gate), terms.text (one text),
+// In-app acceptance of Mosaid's documents (1130-1131). terms.pending (the sign-in gate), terms.text (one text),
 // terms.overview (Paramètres > Documents acceptés). The acceptance itself is the internal op terms.accept, run by
 // POST /v1/terms/accept only (api/src/terms/routes.ts): the route adds the keyed hash of the caller's IP.
 import {
@@ -11,6 +11,7 @@ import {
   z,
   type TermsKindValue,
   type TermsLangValue,
+  type TermsPendingAnswerValue,
   type TermsPendingDocValue,
 } from '@erp/contract';
 import { ApiError } from '../errors.js';
@@ -20,6 +21,27 @@ import { bool, int, iso, str } from '../rows.js';
 type Kind = TermsKindValue;
 type Lang = TermsLangValue;
 type RequiredFor = 'owner' | 'member';
+
+const emptyText = () => ({ title: '', summary: '', checkbox: '', popup: null, body: '', sha256: '' });
+const textOf = (r: Record<string, unknown>) => ({
+  title: str(r.title),
+  summary: str(r.summary),
+  checkbox: str(r.checkbox_label),
+  popup: r.popup == null ? null : str(r.popup),
+  body: str(r.body),
+  sha256: str(r.body_sha256),
+});
+
+/** terms.pending: the status row (company, owner, wall) joined with the pending rows (none -> one row of nulls). */
+export function mapPending(rows: Record<string, unknown>[]): TermsPendingAnswerValue {
+  const st = (rows[0]?.st ?? {}) as { company?: string | null; is_owner?: boolean; ai_data_on?: boolean };
+  return {
+    company: st.company ?? '',
+    isOwner: st.is_owner === true,
+    aiDataOn: st.ai_data_on === true,
+    docs: groupPending(rows.filter((r) => r.kind != null)),
+  };
+}
 
 /** Two rows per document (fr, ar) -> one document with both texts, in the database's order. */
 export function groupPending(rows: Record<string, unknown>[]): TermsPendingDocValue[] {
@@ -37,12 +59,12 @@ export function groupPending(rows: Record<string, unknown>[]): TermsPendingDocVa
         requiredFor: str(r.required_for) as RequiredFor,
         draft: bool(r.draft),
         declinable: TERMS_DECLINABLE.includes(kind),
-        texts: { fr: { title: '', body: '', sha256: '' }, ar: { title: '', body: '', sha256: '' } },
+        texts: { fr: emptyText(), ar: emptyText() },
       };
       byKey.set(key, doc);
       out.push(doc);
     }
-    doc.texts[str(r.lang) as Lang] = { title: str(r.title), body: str(r.body), sha256: str(r.body_sha256) };
+    doc.texts[str(r.lang) as Lang] = textOf(r);
   }
   // A document is shown only with both languages (the publisher always writes both).
   return out.filter((d) => d.texts.fr.sha256 !== '' && d.texts.ar.sha256 !== '');
@@ -51,13 +73,15 @@ export function groupPending(rows: Record<string, unknown>[]): TermsPendingDocVa
 export const TERMS_ENTRIES = [
   // Any session (the shop account gets an empty list from the database).
   registerOp(termsPending, {
-    sql: `SELECT p.kind, p.version, p.lang, p.required_for, p.draft, p.title, p.body, p.body_sha256 FROM app.terms_pending() p`,
+    sql: `SELECT s.st, p.kind, p.version, p.lang, p.required_for, p.draft, p.title, p.summary, p.checkbox_label, p.popup, p.body, p.body_sha256
+            FROM app.terms_status() s(st) LEFT JOIN LATERAL app.terms_pending() p ON true`,
     params: () => [],
     guard: 'member',
-    map: groupPending,
+    map: mapPending,
   }),
   registerOp(termsText, {
-    sql: `SELECT d.kind, d.version, d.lang, d.required_for, d.draft, d.title, d.body, d.body_sha256, d.published_at FROM app.terms_text($1, $2, $3) d`,
+    sql: `SELECT d.kind, d.version, d.lang, d.required_for, d.draft, d.title, d.summary, d.checkbox_label, d.popup, d.body, d.body_sha256,
+                 d.published_at FROM app.terms_text($1, $2, $3) d`,
     params: (i) => [i.kind, i.version, i.lang],
     guard: 'member',
     map: (rows) => {
@@ -69,9 +93,7 @@ export const TERMS_ENTRIES = [
         lang: str(r.lang) as Lang,
         requiredFor: str(r.required_for) as RequiredFor,
         draft: bool(r.draft),
-        title: str(r.title),
-        body: str(r.body),
-        sha256: str(r.body_sha256),
+        ...textOf(r),
         publishedAt: iso(r.published_at),
       };
     },
