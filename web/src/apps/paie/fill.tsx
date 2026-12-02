@@ -17,6 +17,7 @@ import {
   draftOf,
   fillShape,
   OVERTIME_BUCKETS,
+  partialMonth,
   refusalOf,
   RELOAD_AFTER,
   timeRead,
@@ -159,9 +160,26 @@ export function useTimeReadText() {
       const base = t('read.attendance', { days: formatQty(r.fullDays), half: formatQty(r.halfDays) });
       return r.overtimeMinutes > 0 ? `${base} ${t('read.overtime', { hours: hours(r.overtimeMinutes) })}` : base;
     }
+    if (r.kind === 'presence') {
+      const base = t('read.presence', { days: formatQty(r.fullDays), half: formatQty(r.halfDays) });
+      return r.overtimeMinutes > 0 ? `${base} ${t('read.presenceOvertime', { hours: hours(r.overtimeMinutes) })}` : base;
+    }
     if (r.kind === 'timesheets') return t('read.timesheets', { hours: hours(r.minutes), days: r.days });
     if (r.kind === 'timesheets-ignored') return t('read.timesheetsIgnored');
     return t('read.manual');
+  };
+}
+
+/** W4-3 (1020, C8/E3): the proration of a partial month, in words ("du 10/04 au 30/04 : 18 jours ouvrables …"). */
+export function usePartialMonthText() {
+  const { t, i18n } = useTranslation('paie');
+  const date = (iso: string) =>
+    new Intl.DateTimeFormat(i18n.language === 'ar' ? 'ar-MA' : 'fr-MA', { day: 'numeric', month: 'long', timeZone: 'UTC' }).format(new Date(`${iso}T00:00:00Z`));
+  return (p: Pick<Person, 'source'>): string | null => {
+    const m = partialMonth(p);
+    if (!m) return null;
+    return t('read.partialMonth', { from: date(m.from), to: date(m.to), working: m.workingDays, paid: formatQty(m.paidDays),
+      month: formatQty(m.monthDays), absence: formatQty(m.absenceDays) });
   };
 }
 
@@ -178,19 +196,21 @@ function FillForm({ run, person, basis, termsSource, onClose }: { run: Run; pers
   const write = useWrite();
   const rubricsQ = useOp(payrollRubricsList, {});
   const readText = useTimeReadText();
+  const partialText = usePartialMonthText();
   const [d, setD] = useState<FillDraft>(() => draftOf(person.typed));
   const [problem, setProblem] = useState<FillProblem | null>(null);
   const set = (patch: Partial<FillDraft>) => (setD((x) => ({ ...x, ...patch })), setProblem(null), write.clear());
   const source = d.manual && termsSource !== 'manual' ? 'manual' : termsSource;
-  const shape = fillShape(basis, source);
+  const shape = fillShape(basis, source, d.dailyPresence);
   const label = (r: { labelFr: string; labelAr: string }) => (i18n.language === 'ar' && r.labelAr ? r.labelAr : r.labelFr);
   // 0974: an exempt allowance says so beside its name (read-only; its ceilings are legal parameters).
   const gainLabel = (r: Rubric) => (r.behaviour === 'exempt_allowance' ? t('fill.exemptTag', { name: label(r) }) : label(r));
   const { gains, refunds, deductions } = typedRubrics(rubricsQ.data ?? []);
   const codes = person.warnings.map((w) => w.code);
   const showCnssAck = codes.includes('no_cnss_number') || d.cnssMissingAck;
-  const showPartialAck = basis === 'mois' && (codes.includes('entered_in_month') || codes.includes('left_in_month') || d.partialMonthAck);
+  const showPartialAck = basis === 'mois' && (codes.includes('entered_in_month') || codes.includes('left_in_month') || codes.includes('partial_month_divisor') || d.partialMonthAck);
   const read = readText(person);
+  const partial = basis === 'mois' ? partialText(person) : null;
   const bad = (f: string) => problem !== null && PROBLEM_FIELD[problem] === f;
   const verified = run.status === 'verifie';
   // C9 (art. 219): a day or hourly worker is paid a public holiday not worked only on a condition; said, never blocked.
@@ -230,6 +250,15 @@ function FillForm({ run, person, basis, termsSource, onClose }: { run: Run; pers
                 <input type="checkbox" checked={d.manual} onChange={(e) => set({ manual: e.target.checked })} />
                 <span>{t('fill.switchManual')}</span>
               </label>
+              {shape.presenceSwitch && !d.manual && (
+                <>
+                  <label className="o-pa-check">
+                    <input type="checkbox" checked={d.dailyPresence} onChange={(e) => set({ dailyPresence: e.target.checked })} />
+                    <span>{t('fill.dailyPresence')}</span>
+                  </label>
+                  <p className="o-pa-help">{t('fill.dailyPresenceHelp')}</p>
+                </>
+              )}
               {d.manual && (
                 <Field id={`${id}-reason`} label={t('fill.reason')} help={t('fill.reasonHelp')} bad={bad('reason')}>
                   <input id={`${id}-reason`} className="o-field__input" maxLength={300} aria-invalid={bad('reason') || undefined} value={d.reason} onChange={(e) => set({ reason: e.target.value })} />
@@ -263,6 +292,7 @@ function FillForm({ run, person, basis, termsSource, onClose }: { run: Run; pers
             </Field>
           )}
           {basis === 'mois' && source === 'timesheets' && <p className="o-pa-help">{t('fill.monthlyTimesheets')}</p>}
+          {partial && !d.partialMonthAck && <p className="o-pa-note" data-tone="info">{partial}</p>}
         </Section>
 
         <Section title={t('fill.paidDays')}>
@@ -286,7 +316,7 @@ function FillForm({ run, person, basis, termsSource, onClose }: { run: Run; pers
         </Section>
 
         <Section title={t('fill.overtime')}>
-          <p className="o-pa-help">{t(`fill.overtimeHelp.${source}`)}</p>
+          <p className="o-pa-help">{t(`fill.overtimeHelp.${shape.presenceSwitch && d.dailyPresence ? 'presence' : source}`)}</p>
           <div className="o-pa-pair">
             {OVERTIME_BUCKETS.filter((b) => shape.overtime.includes(b)).map((b) => (
               <Field key={b} id={`${id}-ot-${b}`} label={t(`fill.bucket.${b}`)} bad={bad('overtime')}>

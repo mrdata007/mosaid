@@ -22,7 +22,7 @@ import { ControlPanel } from '../../views/ControlPanel';
 import { Dialog } from '../../views/dialog/Dialog';
 import { MonthInput } from '../../views/form/MonthInput';
 import { Empty, ErrorState, Loading } from '../../views/states/states';
-import { AckExcludedDialog, FillDialog, useEventFor, useTimeReadText, useWrite } from './fill';
+import { AckExcludedDialog, FillDialog, useEventFor, usePartialMonthText, useTimeReadText, useWrite } from './fill';
 import {
   blockingOf,
   changesSince,
@@ -35,6 +35,7 @@ import {
   refusalOf,
   runBlocked,
   runOfMonth,
+  sourceLabelKey,
   sourceTerms,
   staleKey,
   STEPS,
@@ -225,10 +226,12 @@ function Steps({ step, onStep }: { step: Step; onStep: (s: Step) => void }) {
 function PersonRow({ person, to, showNet, onFill }: { person: Person; to: string; showNet: boolean; onFill: (() => void) | null }) {
   const { t } = useTranslation('paie');
   const readText = useTimeReadText();
+  const partialText = usePartialMonthText();
   const terms = sourceTerms(person);
   const blocking = blockingOf(person.warnings).length;
   const notices = person.warnings.length - blocking;
   const read = readText(person);
+  const partial = partialText(person);
   const net = totalOf(person, 'net_to_pay_centimes');
   return (
     <li className="o-pa-person-row" data-blocked={blocking > 0 || undefined}>
@@ -236,12 +239,13 @@ function PersonRow({ person, to, showNet, onFill }: { person: Person; to: string
         <span className="o-pa-person-row__name">{person.displayName}</span>
         <span className="o-pa-chips">
           {terms && <Chip tone="info">{t(`basis.${terms.payBasis}`)}</Chip>}
-          {terms && <Chip tone="neutral">{t(`source.${person.typed.timeSourceOverride ?? terms.timeSource}`)}</Chip>}
+          {terms && <Chip tone="neutral">{t(`source.${sourceLabelKey(terms, person.typed)}`)}</Chip>}
           {hasTyped(person.typed) && <Chip tone="success">{t('saisie.typed')}</Chip>}
           {blocking > 0 && <Chip tone="danger">{t('saisie.blocking', { count: blocking })}</Chip>}
           {notices > 0 && <Chip tone="warning">{t('saisie.notices', { count: notices })}</Chip>}
         </span>
         {read && <span className="o-pa-person-row__read">{read}</span>}
+        {partial && <span className="o-pa-person-row__read">{partial}</span>}
         {showNet && net !== null && (
           <span className="o-pa-person-row__net">
             <span className="o-pa-run__fig-label">{t('totals.net_to_pay')}</span>
