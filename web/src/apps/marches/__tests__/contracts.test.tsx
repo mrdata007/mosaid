@@ -452,14 +452,14 @@ describe('M-MP-30 attachement', () => {
 });
 
 describe('#97 avenant on non-revisable contract with null revisionVatRateBp', () => {
-  it('0 MAD time-extension succeeds without a VAT rate; amount-changing avenant requires and sends chosen vatRateBp; no empty rate hint', async () => {
+  it('zero-amount time-extension succeeds without a VAT rate; amount-changing avenant requires and sends chosen vatRateBp; no empty rate hint', async () => {
     const mp = marchesServer({ codes: CONTRACT_CODES.owner });
     const cs = contractsServer(mp);
     cs.contracts[0]!.terms = { ...cs.contracts[0]!.terms, revisable: false, revisionVatRateBp: null };
     const { user, calls } = renderAt(`/a/marches/contrats/${contractId(1)}`, { mp, cs });
     await user.click(await screen.findByRole('tab', { name: 'Avenants' }, { timeout: 15_000 }));
 
-    // 1) 0 MAD time-extension avenant: no VAT rate required, no broken "()" hint.
+    // 1) zero-amount time-extension avenant: no VAT rate required, no broken "()" hint.
     await user.click(await screen.findByRole('button', { name: 'Ajouter un avenant' }));
     const dlg1 = await screen.findByRole('dialog', { name: 'Ajouter un avenant' });
     expect(dlg1.textContent).not.toContain('()');
