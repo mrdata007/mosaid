@@ -135,6 +135,9 @@ export const creditNotesPost = defineOp({
  * bounced / cancelled release every allocation, so the invoices / bills are owed again. statusOn: the
  * bank's day, not before the last change, not in the future (invalid_date). Any other move ->
  * invalid_transition.
+ * 1170 (P0-2): bounced / cancelled on a supplier cheque / LCN already handed over (issued paper 'given', payment
+ * recorded, deposited or cleared) -> 409 issued_paper_managed: its outcome is recorded in the cheque module (issued
+ * outcome) or by the bank-statement bounce.
  */
 const PaymentStatus = {
   clientEventId: Id,
