@@ -76,10 +76,11 @@ export const PERMISSION_CODES = [
   'credit.manage',
   'sales.own',
   'connectors.link',
-  // 0115 Boîte de réception: send papers, open the inbox, process its items
+  // 0115 Boîte de réception: send papers, open the inbox, process its items; 1221 manage upload links
   'inbox.submit',
   'inbox.view',
   'inbox.process',
+  'inbox.manage',
   'crm.view',
   'crm.view_all',
   'crm.manage',

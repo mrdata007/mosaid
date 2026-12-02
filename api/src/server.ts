@@ -51,7 +51,11 @@ import { httpCimdFetcher, type CimdFetcher } from './oauth/clients.js';
 import { registerConsentRoutes } from './oauth/consent.js';
 import { registerOAuthRoutes } from './oauth/routes.js';
 import { registerDemoRequestRoute } from './public/demo-request.js';
+import { registerPublicInboxUploadRoutes } from './public/inbox-upload.js';
 import { registerMailUnsubscribeRoute } from './public/mail-unsubscribe.js';
+import { createClamAvScanner, disabledMalwareScanner, type MalwareScanner } from './inbox/clamav.js';
+import type { LocalOcrHook } from './inbox/hr-gatekeeper.js';
+import { withInboxPublic } from './registry/inbox.js';
 import { fakeLiveClient, type LiveClient } from './voice-chat/live.js';
 import { registerVoiceChatRoutes, registerVoiceChatSocketPlugin, voiceChatCaps, VoiceChatHub, withVoiceChatStatus } from './voice-chat/routes.js';
 import { fakeTextChatClient, type TextChatModelClient } from './text-chat/client.js';
@@ -110,6 +114,10 @@ export interface ServerDeps {
   textChatClient?: TextChatModelClient | null;
   /** Tests only: override turn & tool limits for text chat. */
   textChatLimits?: { turnLimits?: { perMinute: number; companyPerDay: number }; toolLimits?: VoiceLimits };
+  /** W5-5c: optional ClamAV scanner override (defaults to config.clamav or disabled). */
+  malwareScanner?: MalwareScanner;
+  /** W5-5b: optional local-only OCR hook for images (e.g. local Tesseract; never external AI). */
+  localOcr?: LocalOcrHook | null;
 }
 
 // The scoped hook enters the channel before Fastify runs any model handler or its async callbacks.
@@ -123,23 +131,27 @@ export function buildServer(deps: ServerDeps): FastifyInstance {
   const voiceCaps = voiceChatCaps(config);
   const textChat = config.textChat ?? 'off';
   const inboxReaderAvailable = (config.inboxReader ?? 'off') !== 'off';
+  const inboxPublicAvailable = (config.inboxPublic ?? 'off') === 'on' && Boolean(config.inboxLinkSecret);
   // voice_chat.status & text_chat.status tell the web whether this server has them on and their flags.
-  const registry = withInstallApp(
-    withFinanceAgent(
-      withTextChatStatus(
-        withVoiceChatStatus(withVoiceAvailable(deps.registry ?? REGISTRY, speech !== null), {
-          available: voiceChat !== 'off',
-          dayMinutes: voiceCaps.dayMinutes,
-          monthMinutes: voiceCaps.monthMinutes,
-        }),
-        {
-          available: textChat !== 'off',
-          inboxReaderAvailable,
-        },
+  const registry = withInboxPublic(
+    withInstallApp(
+      withFinanceAgent(
+        withTextChatStatus(
+          withVoiceChatStatus(withVoiceAvailable(deps.registry ?? REGISTRY, speech !== null), {
+            available: voiceChat !== 'off',
+            dayMinutes: voiceCaps.dayMinutes,
+            monthMinutes: voiceCaps.monthMinutes,
+          }),
+          {
+            available: textChat !== 'off',
+            inboxReaderAvailable,
+          },
+        ),
+        config.financeAgent ?? 'off',
       ),
-      config.financeAgent ?? 'off',
+      (config.pwaMode ?? 'off') === 'on',
     ),
-    (config.pwaMode ?? 'off') === 'on',
+    { available: inboxPublicAvailable, ...(config.inboxLinkSecret !== undefined ? { secret: config.inboxLinkSecret } : {}) },
   );
   const sessions = deps.sessions ?? dbSessions;
   const now = deps.now ?? (() => new Date());
@@ -158,7 +170,11 @@ export function buildServer(deps: ServerDeps): FastifyInstance {
       serializers: {
         req: (req: { method?: string; url?: string; hostname?: string; ip?: string; socket?: { remotePort?: number } }) => ({
           method: req.method,
-          url: typeof req.url === 'string' ? req.url.replace(/([?&]name=)[^&]*/g, '$1[masqué]') : req.url,
+          url: typeof req.url === 'string'
+            ? req.url
+                .replace(/([?&]name=)[^&]*/g, '$1[masqué]')
+                .replace(/(\/v1\/public\/inbox-upload\/)[^/?#]*/g, '$1[masqué]')
+            : req.url,
           hostname: req.hostname,
           remoteAddress: req.ip,
           remotePort: req.socket?.remotePort,
@@ -407,6 +423,23 @@ export function buildServer(deps: ServerDeps): FastifyInstance {
       pool: deps.db,
       origins: config.publicSiteOrigins ?? ['https://mosaid.ma'],
       ipMaxPerHour: config.demoIpMaxPerHour ?? 10,
+    });
+  });
+
+  // W5-5c (1221 + 1222): Public per-company inbox upload link (own scope for raw-bytes 5 MB parser,
+  // per-IP rate limit, ClamAV scan, AES-GCM encryption, and immediate server-side RH gatekeeper).
+  // No session, no cookie read.
+  const malwareScanner = deps.malwareScanner ?? (config.clamav ? createClamAvScanner(config.clamav) : disabledMalwareScanner);
+  void app.register(async (scope) => {
+    registerPublicInboxUploadRoutes(scope, {
+      pool: deps.db,
+      files,
+      masterKey: config.filesMasterKey ?? null,
+      enabled: (config.inboxPublic ?? 'off') === 'on',
+      secret: config.inboxLinkSecret,
+      ipMaxPerMin: config.inboxPublicIpMaxPerMin ?? 10,
+      scanner: malwareScanner,
+      localOcr: deps.localOcr ?? null,
     });
   });
 

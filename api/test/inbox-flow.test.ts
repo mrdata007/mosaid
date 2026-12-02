@@ -71,6 +71,11 @@ async function send(role: Role, reading: object | null): Promise<{ item: string;
   expect(f.status, JSON.stringify(f.body)).toBe(200);
   const r = await op<{ id: string }>('inbox.upload', tok(role), { clientEventId: randomUUID(), fileIds: [f.id], note: 'Facture du jour' });
   expect(r.status, r.code).toBe(200);
+  // 1222 (W5-5b): clear the RH gate so this pre-W5-5 worker flow test exercises intake.next_jobs.
+  await t.asAdmin(async (q) => {
+    await q('SET LOCAL ROLE app_auth');
+    await q(`SELECT * FROM auth.inbox_apply_hr_gate($1::uuid, 'clear', 'test')`, [r.data.id]);
+  });
   return { item: r.data.id, file: f.id };
 }
 const worker = (reader: DocReader = new FakeDocReader()) => runInboxOnce({ pool, files: diskStore(dir), masterKey: master, reader, batch: 20 });

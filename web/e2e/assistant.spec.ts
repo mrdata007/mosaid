@@ -46,6 +46,13 @@ function inboxProposed() {
     files: [{ fileId: FILE_ID, page: 1, mime: 'application/pdf' as const }],
     decidedAtLocal: null,
     fields: null,
+    external: false,
+    externalSender: null,
+    acceptedAtLocal: null,
+    acceptedByName: null,
+    hrGate: 'clear' as const,
+    hrGateReason: null,
+    hrDriveDocumentId: null,
   };
 }
 

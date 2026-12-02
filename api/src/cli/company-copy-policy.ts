@@ -81,6 +81,8 @@ export const skippedTables = {
     'finance_alerts',
     'finance_alert_overflow',
     'finance_mutes',
+    // W5-5c (1221): public upload links belong to the live company; a test copy starts with none
+    'inbox_upload_links',
   ],
   // Physical leaf numbers and reservations belong to the source company. A test company opens its own books.
   'Cheque and LCN register': [

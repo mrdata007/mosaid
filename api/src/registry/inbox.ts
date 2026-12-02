@@ -1,31 +1,94 @@
-// Boîte de réception (0115, slice S1): the public inbox ops, and the internal file ops of the
-// /v1/files routes for kind inbox (key, register, open). The reading worker is not here: it runs
+// Boîte de réception (0115, 0116, 1220-1222): the public inbox ops, and the internal file ops of
+// the /v1/files routes for kind inbox (key, register, open). The reading worker is not here: it runs
 // the intake.* functions under app_auth (api/src/inbox/worker.ts), never through /v1/op.
 import {
+  companySetInboxPublic,
   defineOp,
+  inboxAcceptExternal,
   inboxBin,
   inboxBinList,
-  inboxRestore,
+  inboxConfirmNotHr,
   inboxCounts,
   inboxCreateDraft,
   inboxGet,
+  inboxLinksCreate,
+  inboxLinksList,
+  inboxLinksRevoke,
+  inboxLinksRotate,
   inboxList,
+  inboxPublicStatus,
   inboxReclassify,
   inboxReject,
+  inboxReleaseFromRh,
+  inboxRestore,
   inboxRetry,
   inboxUpload,
   z,
 } from '@erp/contract';
-import { registerOp } from '../op-registry.js';
+import { ApiError } from '../errors.js';
+import { MIN_INBOX_LINK_SECRET_LENGTH, signInboxLinkToken } from '../inbox/link-token.js';
+import { registerOp, type RegistryEntry } from '../op-registry.js';
 import { idOf, int, ok, str } from '../rows.js';
 
 const json = (v: unknown): never => v as never;
 
+function attachToken(row: unknown, secret?: string): Record<string, unknown> {
+  const obj = (row ?? {}) as Record<string, unknown>;
+  const id = typeof obj.id === 'string' ? obj.id : '';
+  const version = typeof obj.version === 'number' ? obj.version : 0;
+  const active = obj.active === true;
+  const canSign = Boolean(secret && secret.length >= MIN_INBOX_LINK_SECRET_LENGTH && id && version >= 1 && active);
+  return {
+    ...obj,
+    token: canSign ? signInboxLinkToken(id, version, secret!) : null,
+  };
+}
+
+export function inboxPublicStatusEntry(available: boolean): RegistryEntry {
+  return registerOp(inboxPublicStatus, {
+    sql: `SELECT s."on", s.is_owner FROM app.inbox_public_status() s`,
+    params: () => [],
+    guard: 'member',
+    map: (rows) => {
+      const r = rows[0];
+      if (!r) throw new ApiError(403, 'not_member');
+      return { available, on: r.on === true, isOwner: r.is_owner === true };
+    },
+  });
+}
+
+export function inboxLinksListEntry(secret?: string): RegistryEntry {
+  return registerOp(inboxLinksList, {
+    sql: `SELECT app.inbox_links_list() AS item`,
+    params: () => [],
+    guard: { permission: 'inbox.manage' },
+    map: (rows) => json(rows.map((r) => attachToken(r.item, secret))),
+  });
+}
+
+export function inboxLinksCreateEntry(secret?: string): RegistryEntry {
+  return registerOp(inboxLinksCreate, {
+    sql: `SELECT app.inbox_links_create($1, $2, $3, $4, $5, $6) AS item`,
+    params: (i) => [i.label, i.partnerType, i.partnerId, i.expiresDays, i.maxFilesPerDay, i.maxBytesPerDay],
+    guard: { permission: 'inbox.manage' },
+    map: (rows) => json(attachToken(rows[0]?.item, secret)),
+  });
+}
+
+export function inboxLinksRotateEntry(secret?: string): RegistryEntry {
+  return registerOp(inboxLinksRotate, {
+    sql: `SELECT app.inbox_links_rotate($1) AS item`,
+    params: (i) => [i.id],
+    guard: { permission: 'inbox.manage' },
+    map: (rows) => json(attachToken(rows[0]?.item, secret)),
+  });
+}
+
 export const INBOX_ENTRIES = [
   // inbox.submit (own items) or inbox.view; the function refuses anyone else (forbidden_role).
   registerOp(inboxList, {
-    sql: `SELECT app.inbox_list($1, $2, $3, $4, $5) AS item`,
-    params: (i) => [i.status, i.class, i.mine, i.limit, i.offset],
+    sql: `SELECT app.inbox_list($1, $2, $3, $4, $5, $6) AS item`,
+    params: (i) => [i.status, i.class, i.mine, i.limit, i.offset, i.external],
     guard: { permission: 'inbox.submit' },
     map: (rows) => json(rows.map((r) => r.item)),
   }),
@@ -91,7 +154,64 @@ export const INBOX_ENTRIES = [
     guard: { permission: 'inbox.submit' },
     map: (rows) => json(rows.map((r) => r.item)),
   }),
+  // 1220-1222 (W5-5): external triage, RH gatekeeper confirmation/release, public upload links & switch.
+  registerOp(inboxAcceptExternal, {
+    sql: `SELECT app.inbox_accept_external($1, $2) AS done`,
+    params: (i) => [i.id, i.accept],
+    guard: { permission: 'inbox.process' },
+    map: ok,
+  }),
+  registerOp(inboxConfirmNotHr, {
+    sql: `SELECT app.inbox_confirm_not_hr($1) AS done`,
+    params: (i) => [i.id],
+    guard: { permission: 'inbox.process' },
+    map: ok,
+  }),
+  registerOp(inboxReleaseFromRh, {
+    sql: `SELECT app.inbox_release_from_rh($1) AS done`,
+    params: (i) => [i.id],
+    guard: { permission: 'inbox.process' },
+    map: ok,
+  }),
+  inboxPublicStatusEntry(false),
+  registerOp(companySetInboxPublic, {
+    sql: `SELECT app.set_company_inbox_public($1::boolean) AS "on"`,
+    params: (i) => [i.on],
+    guard: 'owner',
+    map: (rows) => ({ on: rows[0]?.on === true }),
+  }),
+  inboxLinksListEntry(undefined),
+  inboxLinksCreateEntry(undefined),
+  inboxLinksRotateEntry(undefined),
+  registerOp(inboxLinksRevoke, {
+    sql: `SELECT app.inbox_links_revoke($1) AS done`,
+    params: (i) => [i.id],
+    guard: { permission: 'inbox.manage' },
+    map: ok,
+  }),
 ];
+
+/** Binds server INBOX_PUBLIC availability and INBOX_LINK_SECRET token signing into the registry. */
+export function withInboxPublic(
+  registry: ReadonlyMap<string, RegistryEntry>,
+  opts: { available: boolean; secret?: string },
+): ReadonlyMap<string, RegistryEntry> {
+  if (!registry.has('inbox_public.status') && !registry.has('inbox_links.list')) return registry;
+  const copy = new Map(registry);
+  if (copy.get('inbox_public.status')?.op === inboxPublicStatus) {
+    copy.set('inbox_public.status', inboxPublicStatusEntry(opts.available));
+  }
+  if (copy.get('inbox_links.list')?.op === inboxLinksList) {
+    copy.set('inbox_links.list', inboxLinksListEntry(opts.secret));
+  }
+  if (copy.get('inbox_links.create')?.op === inboxLinksCreate) {
+    copy.set('inbox_links.create', inboxLinksCreateEntry(opts.secret));
+  }
+  if (copy.get('inbox_links.rotate')?.op === inboxLinksRotate) {
+    copy.set('inbox_links.rotate', inboxLinksRotateEntry(opts.secret));
+  }
+  return copy;
+}
 
 // ---- internal (the /v1/files routes) ---------------------------------------------------------
 

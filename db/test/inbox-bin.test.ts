@@ -47,6 +47,8 @@ const binList = async (who: UserCtx) =>
 const age = (id: string, days: number) => admin(`UPDATE inbox_items SET binned_at = now() - make_interval(days => $2) WHERE id = $1`, [id, days]);
 /** Claims due items as the worker and reads `id` as 'other'; others go back. */
 async function readOther(id: string) {
+  // 1222 (W5-5b): intake.next_jobs only claims items cleared by the RH gatekeeper.
+  await asAuth(`SELECT * FROM auth.inbox_apply_hr_gate($1::uuid, 'clear', 'test')`, [id]);
   const due = await asAuth<{ item_id: string }>(`SELECT item_id::text AS item_id FROM intake.next_jobs(50)`);
   for (const d of due) {
     if (d.item_id === id) {
@@ -88,7 +90,7 @@ describe('who may bin', () => {
   it('never while reading, never once drafted; the sender not after rejection, inbox.process yes', async () => {
     const rep = C.as('rep');
     const a = await upload(rep);
-    await admin(`UPDATE inbox_items SET status = 'reading' WHERE id = $1`, [a.id]);
+    await admin(`UPDATE inbox_items SET hr_gate = 'clear', status = 'reading' WHERE id = $1`, [a.id]);
     await fails(bin(rep, a.id), 'not_ready');
     await admin(`UPDATE inbox_items SET status = 'received' WHERE id = $1`, [a.id]);
     const achats = C.as('achats');

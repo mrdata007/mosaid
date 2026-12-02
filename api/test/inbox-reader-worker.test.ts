@@ -99,7 +99,13 @@ async function send(role: Role, bodies: Buffer[]): Promise<string> {
   }
   const res = await app.inject({ method: 'POST', url: '/v1/op/inbox.upload', headers: bearer(tok(role)), payload: { clientEventId: randomUUID(), fileIds: ids } });
   expect(res.statusCode, res.body).toBe(200);
-  return (res.json() as { data: { id: string } }).data.id;
+  const itemId = (res.json() as { data: { id: string } }).data.id;
+  // 1222 (W5-5b): clear the RH gate so this paid-reader worker test exercises intake.next_jobs.
+  await t.asAdmin(async (q) => {
+    await q('SET LOCAL ROLE app_auth');
+    await q(`SELECT * FROM auth.inbox_apply_hr_gate($1::uuid, 'clear', 'test')`, [itemId]);
+  });
+  return itemId;
 }
 const row = async (id: string) => (await t.asAdmin((q) => q<Record<string, unknown>>(`SELECT * FROM inbox_items WHERE id = $1`, [id])))[0]!;
 const usageRows = () =>

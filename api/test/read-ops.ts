@@ -355,11 +355,13 @@ export const READ_OPS = new Set([
   'ai_connections.list',
   'ai_connections.mine',
   'ai_tool_calls.list',
-  // Boîte de réception (0115)
+  // Boîte de réception (0115, 1220-1222)
   'inbox.list',
   'inbox.counts',
   'inbox.get',
   'inbox.bin_list',
+  'inbox_public.status',
+  'inbox_links.list',
   // Marchés AI (0140 / 0141)
   'ai_proposals.list',
   'ai_proposals.get',

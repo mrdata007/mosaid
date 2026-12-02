@@ -1,0 +1,331 @@
+// W5-5 (1220-1222) database tests:
+//   - 1220 (W5-5a): external channels, nullable sender_user_id & files.created_by with CHECKs,
+//                   external_sender masked in audit_log, inbox_accept_external (accept/refuse),
+//                   inbox_list(external) & inbox_counts('external').
+//   - 1221 (W5-5c): inbox_upload_links CRUD + inbox.manage permission, companies.inbox_public default false
+//                   + owner switch, auth.inbox_public_submit caps + duplicate + read-only/blocked plan.
+//   - 1222 (W5-5b): inbox_hr_terms seeded FR+AR, app.inbox_hr_route into walled RH Drive tree,
+//                   app.inbox_release_from_rh (inbox.process + employees.edit, audited),
+//                   app.inbox_confirm_not_hr, AND ALL THREE MANDATORY DATABASE LOCKS:
+//                   (a) intake.next_jobs returns ONLY hr_gate = 'clear' (and accepted if external),
+//                   (b) trigger refuses status 'reading' / 'proposed' for hr_gate <> 'clear' or unaccepted external,
+//                   (c) inbox_items & files policies + inbox ops hide hr_gate IN ('pending','hr','unknown')
+//                       when app._payroll_ai_channel() is true (even for Owner!).
+import { createHash, randomUUID } from 'node:crypto';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { createTestDb, type TestDb, type UserCtx } from '../src/testing.js';
+import { seedInvoicing, type InvoicingCo } from './fixtures/invoicing.js';
+
+let t: TestDb;
+let C: InvoicingCo;
+let Z: InvoicingCo;
+
+const sha = (s: string) => createHash('sha256').update(s).digest('hex');
+const val = async <T>(who: UserCtx, sql: string, params: unknown[] = []): Promise<T> =>
+  (await t.asUser(who, (q) => q<{ v: T }>(sql, params)))[0]!.v;
+const admin = <T extends Record<string, unknown>>(sql: string, params: unknown[] = []) =>
+  t.asAdmin((q) => q<T>(sql, params));
+const asAuth = <T extends Record<string, unknown>>(sql: string, params: unknown[] = []) =>
+  t.asAdmin(async (q) => {
+    await q('SET LOCAL ROLE app_auth');
+    return q<T>(sql, params);
+  });
+const asAiUser = <T extends Record<string, unknown>>(who: UserCtx, sql: string, params: unknown[] = []) =>
+  t.asUser(who, async (q) => {
+    await q("SELECT set_config('app.ai_channel', '1', true)");
+    return q<T>(sql, params);
+  });
+const fails = (p: Promise<unknown>, code: string) => expect(p).rejects.toThrow(new RegExp(code));
+
+async function ensureKey(companyId: string): Promise<string> {
+  const rows = await asAuth<{ key_id: string }>(
+    `SELECT key_id::text FROM auth.inbox_public_upload_key($1::uuid, gen_random_uuid(), $2)`,
+    [companyId, `k1:${'A'.repeat(80)}`],
+  );
+  return rows[0]!.key_id;
+}
+
+async function internalPage(who: UserCtx, content: string = randomUUID()): Promise<string> {
+  const k = await val<string>(who, `SELECT key_id::text AS v FROM app.inbox_upload_key(gen_random_uuid(), $1)`, [
+    `k1:${'A'.repeat(80)}`,
+  ]);
+  const id = randomUUID();
+  await val(who, `SELECT app.register_inbox_file($1, 'application/pdf', 1024, $2, $3::uuid)::text AS v`, [
+    id,
+    sha(content),
+    k,
+  ]);
+  return id;
+}
+
+beforeAll(async () => {
+  t = await createTestDb();
+  C = await seedInvoicing(t, 'Inbox W5-5 Co');
+  Z = await seedInvoicing(t, 'Inbox W5-5 Other');
+  await admin(
+    `INSERT INTO role_permissions (company_id, role_id, permission_code)
+     SELECT r.company_id, r.id, tp.permission_code FROM company_roles r
+       JOIN template_role_permissions tp ON tp.template_key = r.template_key AND tp.permission_code LIKE 'inbox.%'
+      WHERE r.company_id IN ($1, $2) ON CONFLICT DO NOTHING`,
+    [C.co.companyId, Z.co.companyId],
+  );
+}, 180_000);
+
+afterAll(async () => {
+  await t?.db.close();
+});
+
+describe('1220: external channels, nullable constraints, audit masking', () => {
+  it('enforces CHECKs on nullable sender_user_id and files.created_by', async () => {
+    // Non-inbox file cannot have NULL created_by
+    await fails(
+      admin(
+        `INSERT INTO files (id, company_id, kind, mime, bytes, sha256, created_by)
+         VALUES (gen_random_uuid(), $1, 'document', 'application/pdf', 100, $2, NULL)`,
+        [C.co.companyId, sha('no-creator-doc')],
+      ),
+      'files_created_by_external_check',
+    );
+    // Internal channel cannot have NULL sender_user_id
+    await fails(
+      admin(
+        `INSERT INTO inbox_items (company_id, channel, sender_user_id, external, client_event_id, next_attempt_at)
+         VALUES ($1, 'upload', NULL, false, gen_random_uuid(), now())`,
+        [C.co.companyId],
+      ),
+      'inbox_items_external_sender_check',
+    );
+    // External upload_link channel requires external=true, external_sender, upload_link_id, sender_user_id=NULL
+    await fails(
+      admin(
+        `INSERT INTO inbox_items (company_id, channel, sender_user_id, external, external_sender, client_event_id, next_attempt_at)
+         VALUES ($1, 'upload_link', $2, true, '{}'::jsonb, gen_random_uuid(), now())`,
+        [C.co.companyId, C.co.userIds.owner],
+      ),
+      'inbox_items_external_sender_check',
+    );
+    // share_target is accepted as an internal channel
+    const shareId = (
+      await admin<{ id: string }>(
+        `INSERT INTO inbox_items (company_id, channel, sender_user_id, external, client_event_id, next_attempt_at)
+         VALUES ($1, 'share_target', $2, false, gen_random_uuid(), now()) RETURNING id::text`,
+        [C.co.companyId, C.co.userIds.rep],
+      )
+    )[0]!.id;
+    expect(shareId).toBeTruthy();
+  });
+});
+
+describe('1221: per-company upload links and public submit', () => {
+  it('companies.inbox_public defaults to false; only owner can toggle; AI channel refused', async () => {
+    const status = (await t.asUser(C.as('owner'), (q) => q<{ on: boolean; is_owner: boolean }>('SELECT * FROM app.inbox_public_status()')))[0]!;
+    expect(status).toEqual({ on: false, is_owner: true });
+    await fails(val(C.as('achats'), 'SELECT app.set_company_inbox_public(true) AS v'), 'forbidden_role');
+    await fails(asAiUser(C.as('owner'), 'SELECT app.set_company_inbox_public(true)'), 'forbidden_role');
+    expect(await val<boolean>(C.as('owner'), 'SELECT app.set_company_inbox_public(true) AS v')).toBe(true);
+  });
+
+  it('inbox_links CRUD requires inbox.manage, increments version on rotate, and enforces daily caps', async () => {
+    await fails(val(C.as('rep'), `SELECT app.inbox_links_create('Test', NULL, NULL, 30, 30, 52428800) AS v`), 'forbidden_role');
+    const created = await val<{ id: string; version: number; active: boolean }>(
+      C.as('owner'),
+      `SELECT app.inbox_links_create('Fournisseurs Casa', NULL, NULL, 30, 2, 52428800) AS v`,
+    );
+    expect(created.version).toBe(1);
+    expect(created.active).toBe(true);
+
+    const rotated = await val<{ id: string; version: number }>(
+      C.as('owner'),
+      `SELECT app.inbox_links_rotate($1::uuid) AS v`,
+      [created.id],
+    );
+    expect(rotated.version).toBe(2);
+
+    // Old version 1 refused by auth.inbox_public_submit
+    const keyId = await ensureKey(C.co.companyId);
+    await fails(
+      asAuth(
+        `SELECT * FROM auth.inbox_public_submit($1::uuid, 1, gen_random_uuid(), 'application/pdf', 1000, $2, $3::uuid, 'test', '{"name":"Ali"}'::jsonb)`,
+        [created.id, sha('old-ver'), keyId],
+      ),
+      'not_found',
+    );
+
+    // Version 2 succeeds twice (max_files_per_day = 2), third hits quota_exceeded
+    const s1 = (
+      await asAuth<{ item_id: string }>(
+        `SELECT item_id::text FROM auth.inbox_public_submit($1::uuid, 2, gen_random_uuid(), 'application/pdf', 1000, $2, $3::uuid, 'Facture 1', '{"name":"Fournisseur Ext","phone":"0600000001"}'::jsonb)`,
+        [created.id, sha('pub-1'), keyId],
+      )
+    )[0]!;
+    expect(s1.item_id).toBeTruthy();
+
+    // Audit log masks external_sender PII
+    const audit = await admin<{ new_row: Record<string, unknown> }>(
+      `SELECT new_row FROM audit_log WHERE table_name = 'inbox_items' AND row_id = $1 ORDER BY id DESC LIMIT 1`,
+      [s1.item_id],
+    );
+    expect(audit[0]!.new_row.external_sender).toBe('[masqué]');
+    expect(audit[0]!.new_row.note).toBe('[masqué]');
+
+    // Duplicate SHA-256 detected on second upload
+    const s2 = (
+      await asAuth<{ item_id: string; duplicate_of: string | null }>(
+        `SELECT item_id::text, duplicate_of::text FROM auth.inbox_public_submit($1::uuid, 2, gen_random_uuid(), 'application/pdf', 1000, $2, $3::uuid, 'Facture 1 bis', '{"name":"Fournisseur Ext"}'::jsonb)`,
+        [created.id, sha('pub-1'), keyId],
+      )
+    )[0]!;
+    expect(s2.duplicate_of).toBe(s1.item_id);
+
+    // Third upload hits per-link daily cap (max_files_per_day = 2)
+    await fails(
+      asAuth(
+        `SELECT * FROM auth.inbox_public_submit($1::uuid, 2, gen_random_uuid(), 'application/pdf', 1000, $2, $3::uuid, 'Facture 3', '{}'::jsonb)`,
+        [created.id, sha('pub-3'), keyId],
+      ),
+      'quota_exceeded',
+    );
+
+    // Revoke invalidates link
+    await val(C.as('owner'), `SELECT app.inbox_links_revoke($1::uuid)::text AS v`, [created.id]);
+    const meta = (await asAuth<{ revoked_at: string | null }>(`SELECT revoked_at::text FROM auth.inbox_public_link_get($1::uuid)`, [created.id]))[0]!;
+    expect(meta.revoked_at).not.toBeNull();
+  });
+});
+
+describe('1222: RH gatekeeper + THREE MANDATORY DATABASE LOCKS', () => {
+  it('seeds FR + AR strong and weak terms and hides direct table from app_user', async () => {
+    await expect(t.asUser(C.as('owner'), (q) => q('SELECT * FROM inbox_hr_terms'))).rejects.toThrow(/permission denied/);
+    const terms = await asAuth<{ term: string; lang: string; strength: string }>('SELECT * FROM auth.inbox_hr_terms_list()');
+    expect(terms.some((x) => x.lang === 'fr' && x.strength === 'strong' && x.term === 'bulletin de paie')).toBe(true);
+    expect(terms.some((x) => x.lang === 'ar' && x.strength === 'strong' && x.term === 'ورقة الأداء')).toBe(true);
+    expect(terms.some((x) => x.lang === 'fr' && x.strength === 'weak' && x.term === 'cnss')).toBe(true);
+    expect(terms.some((x) => x.lang === 'ar' && x.strength === 'weak' && x.term === 'الراتب')).toBe(true);
+  });
+
+  it('Lock (a), Lock (b), and Lock (c): DB blocks pending/hr/unknown from next_jobs, reading/proposed, and AI channels (even owner)', async () => {
+    const fPending = await internalPage(C.as('achats'), 'pending-doc');
+    const idPending = await val<string>(C.as('achats'), `SELECT app.inbox_upload_once($1, $2::uuid[], 'Note')::text AS v`, [
+      randomUUID(),
+      [fPending],
+    ]);
+
+    const fUnknown = await internalPage(C.as('achats'), 'unknown-doc');
+    const idUnknown = await val<string>(C.as('achats'), `SELECT app.inbox_upload_once($1, $2::uuid[], 'Scan')::text AS v`, [
+      randomUUID(),
+      [fUnknown],
+    ]);
+    await asAuth(`SELECT * FROM auth.inbox_apply_hr_gate($1::uuid, 'unknown', 'no_readable_text')`, [idUnknown]);
+
+    const fHr = await internalPage(C.as('achats'), 'hr-payslip');
+    const idHr = await val<string>(C.as('achats'), `SELECT app.inbox_upload_once($1, $2::uuid[], 'Paie')::text AS v`, [
+      randomUUID(),
+      [fHr],
+    ]);
+    const routed = (await asAuth<{ hr_gate: string; drive_document_id: string }>(`SELECT hr_gate, drive_document_id::text FROM auth.inbox_apply_hr_gate($1::uuid, 'hr', 'strong:bulletin de paie')`, [idHr]))[0]!;
+    expect(routed.hr_gate).toBe('hr');
+    expect(routed.drive_document_id).toMatch(/^[0-9a-f-]{36}$/);
+
+    const fClear = await internalPage(C.as('achats'), 'clear-invoice');
+    const idClear = await val<string>(C.as('achats'), `SELECT app.inbox_upload_once($1, $2::uuid[], 'Facture')::text AS v`, [
+      randomUUID(),
+      [fClear],
+    ]);
+    await asAuth(`SELECT * FROM auth.inbox_apply_hr_gate($1::uuid, 'clear', 'clear')`, [idClear]);
+
+    // LOCK (a): intake.next_jobs returns ONLY idClear (never pending, unknown, or hr)
+    const jobs = await asAuth<{ item_id: string }>('SELECT item_id::text FROM intake.next_jobs(50)');
+    const jobIds = jobs.map((j) => j.item_id);
+    expect(jobIds).toContain(idClear);
+    expect(jobIds).not.toContain(idPending);
+    expect(jobIds).not.toContain(idUnknown);
+    expect(jobIds).not.toContain(idHr);
+    // Reset idClear back to received for subsequent assertions
+    await asAuth(`SELECT intake.job_failed($1::uuid, 'test')`, [idClear]);
+
+    // LOCK (b): trigger refuses status = 'reading' or 'proposed' for any hr_gate <> 'clear'
+    for (const blockedId of [idPending, idUnknown, idHr]) {
+      await fails(admin(`UPDATE inbox_items SET status = 'reading', next_attempt_at = now() WHERE id = $1`, [blockedId]), 'hr_gate_blocked');
+      await fails(admin(`UPDATE inbox_items SET status = 'proposed', next_attempt_at = NULL WHERE id = $1`, [blockedId]), 'hr_gate_blocked');
+    }
+
+    // LOCK (c): on AI channel (app.ai_channel = '1'), EVEN OWNER cannot see pending / unknown / hr rows or files
+    const aiRows = await asAiUser<{ id: string }>(C.as('owner'), `SELECT id::text FROM inbox_items WHERE id = ANY($1::uuid[])`, [
+      [idPending, idUnknown, idHr, idClear],
+    ]);
+    expect(aiRows.map((r) => r.id)).toEqual([idClear]);
+
+    const aiList = await asAiUser<{ item: { id: string } }>(C.as('owner'), `SELECT app.inbox_list(NULL, NULL, false, 200, 0, NULL) AS item`);
+    const aiListIds = aiList.map((r) => r.item.id);
+    expect(aiListIds).toContain(idClear);
+    expect(aiListIds).not.toContain(idPending);
+    expect(aiListIds).not.toContain(idUnknown);
+    expect(aiListIds).not.toContain(idHr);
+
+    await fails(asAiUser(C.as('owner'), `SELECT app.inbox_get($1::uuid)`, [idHr]), 'not_found');
+    await fails(asAiUser(C.as('owner'), `SELECT app.inbox_get($1::uuid)`, [idUnknown]), 'not_found');
+    await fails(asAiUser(C.as('owner'), `SELECT app.inbox_get($1::uuid)`, [idPending]), 'not_found');
+
+    // Files policy also hides non-clear inbox files AND RH-routed drive files on AI channel (even for Owner!)
+    const aiFiles = await asAiUser<{ id: string }>(C.as('owner'), `SELECT id::text FROM files WHERE id = ANY($1::uuid[])`, [
+      [fPending, fUnknown, fHr, fClear],
+    ]);
+    expect(aiFiles.map((f) => f.id)).toEqual([fClear]);
+
+    // Drive policy hides the RH-routed document from Owner on AI channel too
+    const aiDriveDocs = await asAiUser<{ id: string }>(C.as('owner'), `SELECT id::text FROM drive_documents WHERE id = $1`, [
+      routed.drive_document_id,
+    ]);
+    expect(aiDriveDocs).toEqual([]);
+
+    // Non-RH human (achats: no employees.edit) cannot see the HR-routed item or release it
+    await fails(val(C.as('achats'), `SELECT app.inbox_get($1::uuid) AS v`, [idHr]), 'not_found');
+    await fails(val(C.as('achats'), `SELECT app.inbox_release_from_rh($1::uuid)::text AS v`, [idHr]), 'forbidden_role');
+    await fails(val(C.as('achats'), `SELECT app.inbox_confirm_not_hr($1::uuid)::text AS v`, [idHr]), 'not_found');
+
+    // Human confirm_not_hr clears idUnknown
+    await val(C.as('achats'), `SELECT app.inbox_confirm_not_hr($1::uuid)::text AS v`, [idUnknown]);
+    const uRow = (await admin<{ hr_gate: string; status: string }>(`SELECT hr_gate, status FROM inbox_items WHERE id = $1`, [idUnknown]))[0]!;
+    expect(uRow).toEqual({ hr_gate: 'clear', status: 'received' });
+
+    // Owner (human session: has inbox.process + employees.edit) can release false-positive idHr (audited)
+    await fails(asAiUser(C.as('owner'), `SELECT app.inbox_release_from_rh($1::uuid)`, [idHr]), 'forbidden_role');
+    await val(C.as('owner'), `SELECT app.inbox_release_from_rh($1::uuid)::text AS v`, [idHr]);
+    const hrAfter = (await admin<{ hr_gate: string; hr_gate_reason: string; hr_drive_document_id: string | null; status: string }>(
+      `SELECT hr_gate, hr_gate_reason, hr_drive_document_id::text, status FROM inbox_items WHERE id = $1`,
+      [idHr],
+    ))[0]!;
+    expect(hrAfter).toEqual({ hr_gate: 'clear', hr_gate_reason: 'released_from_rh', hr_drive_document_id: null, status: 'received' });
+    const fHrKind = (await admin<{ kind: string }>(`SELECT kind FROM files WHERE id = $1`, [fHr]))[0]!.kind;
+    expect(fHrKind).toBe('inbox');
+  });
+
+  it('external clear item is blocked by Lock (a) & Lock (b) until accepted via inbox.accept_external', async () => {
+    const link = await val<{ id: string; version: number }>(
+      C.as('owner'),
+      `SELECT app.inbox_links_create('Fournisseur Test', NULL, NULL, 30, 30, 52428800) AS v`,
+    );
+    const keyId = await ensureKey(C.co.companyId);
+    const fileId = randomUUID();
+    const sub = (
+      await asAuth<{ item_id: string }>(
+        `SELECT item_id::text FROM auth.inbox_public_submit($1::uuid, $2, $3::uuid, 'application/pdf', 512, $4, $5::uuid, 'Facture', '{"name":"Atlas"}'::jsonb)`,
+        [link.id, link.version, fileId, sha('ext-clear-1'), keyId],
+      )
+    )[0]!;
+    await asAuth(`SELECT * FROM auth.inbox_apply_hr_gate($1::uuid, 'clear', 'clear')`, [sub.item_id]);
+
+    // Before acceptance: Lock (a) excludes it from next_jobs, Lock (b) refuses 'reading', counts shows external
+    const beforeJobs = await asAuth<{ item_id: string }>('SELECT item_id::text FROM intake.next_jobs(50)');
+    expect(beforeJobs.map((j) => j.item_id)).not.toContain(sub.item_id);
+    await fails(admin(`UPDATE inbox_items SET status = 'reading', next_attempt_at = now() WHERE id = $1`, [sub.item_id]), 'hr_gate_blocked');
+
+    const counts = await t.asUser(C.as('achats'), (q) => q<{ bucket: string; n: number }>('SELECT * FROM app.inbox_counts()'));
+    expect(counts.find((c) => c.bucket === 'external')?.n).toBeGreaterThanOrEqual(1);
+
+    // Accept external item -> now eligible
+    await val(C.as('achats'), `SELECT app.inbox_accept_external($1::uuid, true)::text AS v`, [sub.item_id]);
+    const acceptedRow = (await admin<{ accepted_by: string | null }>(`SELECT accepted_by::text FROM inbox_items WHERE id = $1`, [sub.item_id]))[0]!;
+    expect(acceptedRow.accepted_by).toBe(C.co.userIds.achats);
+  });
+});

@@ -92,6 +92,10 @@ export const API_ONLY_CODES = [
   'cnss_bds_refused',
   // Payroll C11: the DTS file of a year whose missing list is not empty (409, payroll.dts_year names each item).
   'dts_incomplete',
+  // W5-5c (1221): public inbox upload link disabled, malware detected, or ClamAV unavailable (fail closed).
+  'inbox_public_off',
+  'infected_file',
+  'scanner_unavailable',
 ] as const;
 
 /** Codes raised by the database (RAISE EXCEPTION '<code>' in db/migrations), passed through. */
@@ -352,6 +356,8 @@ export const DB_CODES = [
   // 1170 (P0-2): cancelling / bouncing a handed-over cheque or LCN through the generic payment status op; its
   // outcome goes through the cheque module (409).
   'issued_paper_managed',
+  // W5-5b (1222): inbox RH gatekeeper lock — reading / proposed / draft refused while hr_gate <> 'clear' or external unaccepted (409).
+  'hr_gate_blocked',
 ] as const;
 
 export const API_ERROR_CODES: readonly string[] = [...new Set<string>([...API_ONLY_CODES, ...DB_CODES])];

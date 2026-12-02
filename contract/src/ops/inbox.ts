@@ -12,6 +12,10 @@ import { z } from 'zod';
 import { defineOp } from '../op.js';
 import { Id, IdAnswer, Ok } from './common.js';
 
+export const INBOX_CHANNELS = ['upload', 'whatsapp', 'upload_link', 'email', 'share_target'] as const;
+export const InboxChannel = z.enum(INBOX_CHANNELS);
+export const INBOX_HR_GATES = ['pending', 'clear', 'hr', 'unknown'] as const;
+export const InboxHrGate = z.enum(INBOX_HR_GATES);
 export const INBOX_CLASSES = ['supplier_invoice', 'delivery_slip', 'payment_proof', 'customer_order', 'other', 'unreadable'] as const;
 export const InboxClass = z.enum(INBOX_CLASSES);
 /** Classes a person may set by hand (unreadable is the reader's word only). */
@@ -43,6 +47,9 @@ export const INBOX_REASONS = [
   'apply_failed',
   // 0422: the plan's monthly AI document quota is reached (not read, nothing charged).
   'ai_doc_quota',
+  // 1222 (W5-5b): RH gatekeeper reasons.
+  'hr_routed',
+  'hr_gate_unknown',
 ] as const;
 /** Pages per item. */
 export const INBOX_MAX_PAGES = 10;
@@ -55,9 +62,16 @@ const Day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 /** One row of the inbox (list and the head of get). Read fields are null for a sender without the right. */
 export const InboxRow = z.strictObject({
   id: Id,
-  channel: z.enum(['upload', 'whatsapp']),
-  senderId: Id,
+  channel: InboxChannel,
+  senderId: Id.nullable(),
   senderName: z.string().nullable(),
+  external: z.boolean().default(false),
+  externalSender: z.record(z.string(), z.unknown()).nullable().default(null),
+  acceptedAtLocal: LocalMinute.nullable().default(null),
+  acceptedByName: z.string().nullable().default(null),
+  hrGate: InboxHrGate.default('pending'),
+  hrGateReason: z.string().nullable().default(null),
+  hrDriveDocumentId: Id.nullable().default(null),
   receivedAtLocal: LocalMinute,
   note: z.string().nullable(),
   class: InboxClass.nullable(),
@@ -119,6 +133,7 @@ export const inboxList = defineOp({
     status: InboxStatus.nullable().default(null),
     class: z.union([InboxClass, z.literal('unread')]).nullable().default(null),
     mine: z.boolean().default(false),
+    external: z.boolean().nullable().default(null),
     offset: z.number().int().min(0).max(1_000_000).default(0),
     limit: z.number().int().min(1).max(200).default(80),
   }),
@@ -126,11 +141,11 @@ export const inboxList = defineOp({
   shop: true,
 });
 
-/** Side-panel counters over visible open items: per class ('unread' = not read yet) and needs_check. */
+/** Side-panel counters over visible open items: per class ('unread' = not read yet), needs_check, and external. */
 export const inboxCounts = defineOp({
   name: 'inbox.counts',
   input: z.strictObject({}),
-  output: z.array(z.strictObject({ bucket: z.union([InboxClass, z.enum(['unread', 'needs_check'])]), n: z.number().int().min(0) })),
+  output: z.array(z.strictObject({ bucket: z.union([InboxClass, z.enum(['unread', 'needs_check', 'external'])]), n: z.number().int().min(0) })),
   shop: true,
 });
 
@@ -228,6 +243,95 @@ export const inboxBinList = defineOp({
   shop: true,
 });
 
+// ---- W5-5: external senders, RH gatekeeper & per-company upload links (1220-1222) ----------------
+
+/** inbox.process. Accepts (accept: true) or refuses (accept: false) an external inbox item. */
+export const inboxAcceptExternal = defineOp({
+  name: 'inbox.accept_external',
+  input: z.strictObject({ id: Id, accept: z.boolean() }),
+  output: Ok,
+});
+
+/** inbox.process. Human confirms an 'unknown' / 'pending' item is not an RH document (never 'hr'). */
+export const inboxConfirmNotHr = defineOp({
+  name: 'inbox.confirm_not_hr',
+  input: z.strictObject({ id: Id }),
+  output: Ok,
+});
+
+/** inbox.process + employees.edit (RH rights). Releases a false-positive HR-routed item back to inbox (audited). */
+export const inboxReleaseFromRh = defineOp({
+  name: 'inbox.release_from_rh',
+  input: z.strictObject({ id: Id }),
+  output: Ok,
+});
+
+/** Any member: reports server kill switch (INBOX_PUBLIC), company switch (companies.inbox_public), and owner flag. */
+export const inboxPublicStatus = defineOp({
+  name: 'inbox_public.status',
+  input: z.strictObject({}),
+  output: z.strictObject({ available: z.boolean(), on: z.boolean(), isOwner: z.boolean() }),
+});
+
+/** Owner only: switches public inbox upload links on or off for this company. */
+export const companySetInboxPublic = defineOp({
+  name: 'company.set_inbox_public',
+  input: z.strictObject({ on: z.boolean() }),
+  output: z.strictObject({ on: z.boolean() }),
+});
+
+export const InboxUploadLinkRow = z.strictObject({
+  id: Id,
+  label: z.string(),
+  partnerType: z.enum(['supplier', 'customer']).nullable(),
+  partnerId: Id.nullable(),
+  partnerName: z.string().nullable(),
+  version: z.number().int().min(1),
+  expiresAt: z.string(),
+  expiresAtLocal: LocalMinute,
+  revokedAt: z.string().nullable(),
+  revokedAtLocal: LocalMinute.nullable(),
+  maxFilesPerDay: z.number().int().min(1).max(500),
+  maxBytesPerDay: z.number().int().min(1),
+  useCount: z.number().int().min(0),
+  lastUsedAtLocal: LocalMinute.nullable(),
+  createdAtLocal: LocalMinute,
+  active: z.boolean(),
+  /** Signed HMAC token derived live from (id, version) + INBOX_LINK_SECRET; null when secret is absent. */
+  token: z.string().nullable().default(null),
+});
+
+export const inboxLinksList = defineOp({
+  name: 'inbox_links.list',
+  input: z.strictObject({}),
+  output: z.array(InboxUploadLinkRow),
+});
+
+export const inboxLinksCreate = defineOp({
+  name: 'inbox_links.create',
+  input: z.strictObject({
+    label: z.string().trim().min(1).max(120),
+    partnerType: z.enum(['supplier', 'customer']).nullable().default(null),
+    partnerId: Id.nullable().default(null),
+    expiresDays: z.number().int().min(1).max(365).default(30),
+    maxFilesPerDay: z.number().int().min(1).max(500).default(30),
+    maxBytesPerDay: z.number().int().min(1_048_576).max(1_073_741_824).default(52_428_800),
+  }),
+  output: InboxUploadLinkRow,
+});
+
+export const inboxLinksRotate = defineOp({
+  name: 'inbox_links.rotate',
+  input: z.strictObject({ id: Id }),
+  output: InboxUploadLinkRow,
+});
+
+export const inboxLinksRevoke = defineOp({
+  name: 'inbox_links.revoke',
+  input: z.strictObject({ id: Id }),
+  output: Ok,
+});
+
 export const INBOX_OPS = [
   inboxList,
   inboxCounts,
@@ -240,6 +344,15 @@ export const INBOX_OPS = [
   inboxBin,
   inboxRestore,
   inboxBinList,
+  inboxAcceptExternal,
+  inboxConfirmNotHr,
+  inboxReleaseFromRh,
+  inboxPublicStatus,
+  companySetInboxPublic,
+  inboxLinksList,
+  inboxLinksCreate,
+  inboxLinksRotate,
+  inboxLinksRevoke,
 ] as const;
 
 // ---- the reader's answer (server only: DocReader -> intake.apply_reading) ----------------------
