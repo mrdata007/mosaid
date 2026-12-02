@@ -85,6 +85,8 @@ export const API_ONLY_CODES = [
   'export_unavailable',
   // PWA (0791): typed 12-digit enrolment codes temporarily paused after 60 server-wide wrong guesses in 10 min (429)
   'short_code_paused',
+  // 1120 CNSS e-BDS: the month's BDS file cannot be written yet; payroll.cnss_month + planBds name every reason (409).
+  'cnss_bds_refused',
   // Payroll C11: the DTS file of a year whose missing list is not empty (409, payroll.dts_year names each item).
   'dts_incomplete',
 ] as const;
@@ -325,6 +327,12 @@ export const DB_CODES = [
   'payslip_incomplete',
   // W4-4 (1030): an occasional payment by cheque is refused until it goes through the cheque register (0991) (409).
   'occasional_cheque_unsupported',
+  // 1120 CNSS e-BDS: a préétabli file that is not one (400, detail 'line N'), of another month or another affiliate, or the
+  // company has no CNSS number (409).
+  'cnss_preetabli_invalid',
+  'cnss_preetabli_other_month',
+  'cnss_preetabli_other_affiliate',
+  'cnss_company_number_missing',
   // Payroll C11 (1110): a matricule that is not digits only (400; the DTS file types it as a number).
   'matricule_digits_only',
   // 0972: payroll comes with the Pro and Marchés plans; the owner of an Atelier company cannot switch it on (403).

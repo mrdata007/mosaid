@@ -45,7 +45,8 @@ function ReviewScreen({ checkId, asked, pageLoaded }: { checkId: string; asked?:
   const needsSnapshot = pageLoaded && !asked && q.data?.status === 'waiting' && q.data.subjectType === 'supplier_invoice';
   const legacy = useOp(checksWaitingAny, { includePartnerName: true }, { enabled: needsSnapshot });
   const crumbs = useCrumbs(asked?.partnerName ?? (q.data ? t(`subject.${subjectOf(q.data.subjectType)}`) : t('review.back')));
-  return <div className="o-form-view o-verif"><ControlPanel start={<Breadcrumbs crumbs={crumbs} />} />
+  // the sheet of CheckReview draws the review's own H1 (FW4: one H1 per view)
+  return <div className="o-form-view o-verif"><ControlPanel start={<Breadcrumbs crumbs={crumbs} heading={false} />} />
     <div className="o-content"><Suspense fallback={<Loading rows={6} />}><CheckReview checkId={checkId} asked={asked ?? legacy.data?.find(r => r.id === checkId)} /></Suspense></div></div>;
 }
 

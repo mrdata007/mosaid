@@ -1276,6 +1276,8 @@ const BODIES: Record<string, () => Promise<object>> = {
   'payroll.occasional_confirm': async () => ({ clientEventId: randomUUID(), paymentId: randomUUID() }),
   'payroll.occasional_reverse': async () => ({ clientEventId: randomUUID(), paymentId: randomUUID(), reason: 'Erreur fictive' }),
   'payroll.occasional_year': async () => ({ year: 2026 }),
+  // 1120: CNSS e-BDS (the import and the download record are internal ops, called by their routes only)
+  'payroll.cnss_month': async () => ({ year: 2026, month: 11 }),
   // Payroll C11 (1110-1111): the annual salary declaration; an unknown remittance answers not_found
   'payroll.dts_communes': async () => ({}),
   'payroll.dts_declarant': async () => ({}),

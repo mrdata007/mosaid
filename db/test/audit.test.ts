@@ -25,6 +25,10 @@ export const AUDITED_TABLES = [
   // W4-4 (1030): occasional payees (CIN, address, RIB masked) and payments (every amount and the service masked).
   'occasional_payees',
   'occasional_payments',
+  // 1120: CNSS préétablis (A03 masked), their lines (number and line masked), the declarations handed out (sha256 masked).
+  'cnss_preetablis',
+  'cnss_preetabli_lines',
+  'pay_declarations',
   // Payroll C11 (1110): the declarant (owner id masked), the declaration identity (names, IF, PPR masked) and the IR
   // payments (amounts masked).
   'payroll_dts_declarants',

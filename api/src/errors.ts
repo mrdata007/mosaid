@@ -148,6 +148,10 @@ const CONFLICT: readonly DbCode[] = [
   'payslip_incomplete',
   // W4-4 (1030)
   'occasional_cheque_unsupported',
+  // 1120 CNSS e-BDS
+  'cnss_preetabli_other_month',
+  'cnss_preetabli_other_affiliate',
+  'cnss_company_number_missing',
 ];
 
 function statusOf(code: DbCode): number {
@@ -173,6 +177,8 @@ const DETAIL_CODES: readonly string[] = [
   'vat_exemption_activation_out_of_scope',
   // Payroll C7 (0976): the missing mention codes only (PAYSLIP_MENTION_CODES), never a value.
   'payslip_incomplete',
+  // 1120: the line number of a refused préétabli ('line N'), nothing else.
+  'cnss_preetabli_invalid',
 ];
 const DETAIL_MAX = 500;
 const CHEQUE_DATE_ERROR = {
@@ -198,6 +204,11 @@ export function mapDbError(err: unknown, language = 'fr'): { status: number; cod
     if (mapped && message === 'over_allocated' && typeof e.detail === 'string'
       && /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}(?: [0-9]+)?$/.test(e.detail)) {
       return { ...mapped, detail: e.detail.slice(0, DETAIL_MAX) };
+    }
+    // W4-3 for W4-2 (#252): posting refused because a payslip's CNSS disagrees with the person's "assujetti CNSS"
+    // switch (DETAIL 'cnss_subject:<…>'): the reason only, never who (payroll stays walled), so the screen can say it.
+    if (mapped && message === 'run_blocked' && typeof e.detail === 'string' && e.detail.startsWith('cnss_subject:')) {
+      return { ...mapped, detail: 'cnss_subject' };
     }
     if (mapped && DETAIL_CODES.includes(message) && typeof e.detail === 'string' && e.detail.trim() !== '') {
       return { ...mapped, detail: e.detail.slice(0, DETAIL_MAX) };

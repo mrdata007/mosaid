@@ -225,10 +225,9 @@ describe('C23 posting: the gérant\'s pay on 61715 (1010)', () => {
     expect(keys.map((x) => x.k)).toEqual(['payroll_wages']);
   });
 
-  it('a payslip whose CNSS does not follow the person\'s switch is never posted (run_blocked)', async () => {
-    // The run's inputs do not carry cnss_subject yet (app._payroll_run_build is not restated in 1010-1011, lead
-    // decision pending): a gérant outside the CNSS is computed with CNSS lines, and the posting refuses it. When the run
-    // passes the switch, this case posts with no CNSS line and this expectation flips.
+  it('a gérant outside the CNSS posts with no CNSS line: the run passes his switch to the engine (W4-3 1020)', async () => {
+    // #252 wrote this case as run_blocked while the run did not carry cnss_subject; #253's 1020 run build passes
+    // terms.cnss_subject = false to the engine, so the payslip follows the switch and posts (the flip #252 announced).
     const co = await seedCompany(t, 'Paie gérant hors CNSS fictive');
     await q(as(co, 'owner'), 'SELECT app.set_payroll_enabled(true)');
     const g = await employee(co, 'Gérant non assujetti fictif');
@@ -237,8 +236,44 @@ describe('C23 posting: the gérant\'s pay on 61715 (1010)', () => {
     const run = (await one<{ id: string }>(as(co, 'owner'), OPEN, [randomUUID(), 2026, 3])).id;
     await one(as(co, 'owner'), COMPUTE, [run]);
     await q(as(co, 'owner'), CHECK, [randomUUID(), run]);
-    await expect(one(as(co, 'owner'), POST, [randomUUID(), run])).rejects.toThrow('run_blocked');
-    expect((await admin<{ status: string }>('SELECT status FROM pay_runs WHERE id = $1', [run]))[0]!.status).toBe('verifie');
+    await one(as(co, 'owner'), POST, [randomUUID(), run]);
+    expect((await admin<{ status: string }>('SELECT status FROM pay_runs WHERE id = $1', [run]))[0]!.status).toBe('valide');
+    // Golden gérant outside the CNSS (above): net 15 962,50, IR 4 037,50, no employer charge, totals.cnss_subject = 0.
+    const [slip] = await admin<{ id: string; totals: Json }>('SELECT id::text, totals FROM payslips WHERE run_id = $1', [run]);
+    expect(slip!.totals).toMatchObject({ cnss_subject: 0, net_to_pay_centimes: 1_596_250, ir_centimes: 403_750, employer_total_centimes: 0 });
+    const cnss = await admin<{ n: number }>(
+      `SELECT count(*)::int AS n FROM payslip_lines WHERE payslip_id = $1 AND rubric_code = ANY($2::text[])
+          AND (deduction_centimes <> 0 OR employer_centimes <> 0)`, [slip!.id, CNSS_RUBRICS]);
+    expect(cnss[0]!.n).toBe(0);
+  });
+
+  it('the 1010 guard stays behind the run: a payslip whose CNSS does not follow the switch is refused (run_blocked)', async () => {
+    // Through the app, the posting's freshness check (a fresh compute must equal the checked preview, 'stale') comes
+    // first, so only the engine and the run disagreeing could reach the guard. It is proved on a posted gérant outside
+    // the CNSS whose payslip marker (totals.cnss_subject = 0) is removed by hand under the triggers, then the run's
+    // ledger lines are asked for again: run_blocked, detail cnss_subject:<number>. One admin transaction, rolled back.
+    const co = await seedCompany(t, 'Paie gérant switch incohérent fictive');
+    await q(as(co, 'owner'), 'SELECT app.set_payroll_enabled(true)');
+    const g = await employee(co, 'Gérant incohérent fictif');
+    await q(as(co, 'owner'), TERMS11, terms(g, 2_000_000, { profile: 'gerant', cnss: false }));
+    await q(as(co, 'owner'), FACTS, [randomUUID(), g, '2026-01-01', 0, 'marie', null, 'virement']);
+    const run = (await one<{ id: string }>(as(co, 'owner'), OPEN, [randomUUID(), 2026, 3])).id;
+    await one(as(co, 'owner'), COMPUTE, [run]);
+    await q(as(co, 'owner'), CHECK, [randomUUID(), run]);
+    await one(as(co, 'owner'), POST, [randomUUID(), run]);
+    const forged = t.asAdmin(async (x) => {
+      await x('SET LOCAL session_replication_role = replica');
+      await x(`UPDATE payslips SET totals = totals - 'cnss_subject' WHERE run_id = $1`, [run]);
+      await x(`SELECT set_config('app.company_id', $1, true), set_config('app.user_id', $2, true)`, [co.companyId, co.userIds.owner]);
+      await x('SELECT app._payroll_run_ledger_lines($1)', [run]);
+    });
+    await expect(forged).rejects.toThrow('run_blocked');
+    // The posted payslip kept its marker (the forgery was rolled back) and its lines pass the guard.
+    expect((await admin<{ v: string }>(`SELECT totals ->> 'cnss_subject' AS v FROM payslips WHERE run_id = $1`, [run]))[0]!.v).toBe('0');
+    await t.asAdmin(async (x) => {
+      await x(`SELECT set_config('app.company_id', $1, true), set_config('app.user_id', $2, true)`, [co.companyId, co.userIds.owner]);
+      await x('SELECT app._payroll_run_ledger_lines($1)', [run]);
+    });
   });
 });
 

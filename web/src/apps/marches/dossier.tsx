@@ -315,7 +315,7 @@ export function DossierPage() {
   else body = <DossierBody d={q.data} />;
   return (
     <div className="o-list-view o-mp-page">
-      <ControlPanel start={<Breadcrumbs crumbs={crumbs} />} />
+      <ControlPanel start={<Breadcrumbs crumbs={crumbs} heading={!q.data} />} />
       <div className="o-content">{body}</div>
     </div>
   );

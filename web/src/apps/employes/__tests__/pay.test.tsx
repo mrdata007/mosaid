@@ -10,7 +10,7 @@ import {
   payrollRibSet,
   type OpOutput,
 } from '@erp/contract';
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { describe, expect, it } from 'vitest';
@@ -341,7 +341,11 @@ describe('pay tab W4-2: seniority reference date, gérant profile', { timeout: 6
     await user.click(await screen.findByRole('button', { name: 'Modifier les conditions' }));
     const d = await screen.findByRole('dialog', { name: /^Conditions de paie de / });
     expect(within(d).getByLabelText('Profil de paie')).toHaveValue('salarie');
-    fireEvent.change(within(d).getByLabelText('À partir du mois'), { target: { value: '2099-01' } });
+    // Drive the custom month picker (W4-8) like a user: pick the month, then type the year.
+    await user.selectOptions(within(d).getByLabelText('À partir du mois'), '01');
+    const yearBox = within(d).getByLabelText('Année');
+    await user.clear(yearBox);
+    await user.type(yearBox, '2099');
     expect(within(d).getByLabelText('Profil de paie')).toHaveValue('gerant');
     expect(within(d).getByLabelText('Assujetti CNSS')).not.toBeChecked();
     const amount = within(d).getByLabelText('Salaire de base par mois');

@@ -216,7 +216,7 @@ describe('home grid and menus', () => {
 
   it('user menu: Se déconnecter is in it', async () => {
     const { user } = renderShell('/', ['sales.view']);
-    await user.click(await screen.findByRole('button', { name: 'Menu utilisateur' }));
+    await user.click(await screen.findByRole('button', { name: /^Menu utilisateur/ }));
     expect(screen.getByRole('menuitem', { name: 'Se déconnecter' })).toBeInTheDocument();
   });
 
@@ -365,7 +365,7 @@ describe('routes and view state', () => {
     };
     renderShell('/a/ventes/devis', ['sales.view'], { list: () => <Crash /> });
     expect(await screen.findByRole('alert')).toHaveTextContent('Une erreur est survenue');
-    expect(screen.getByRole('link', { name: "Menu d'accueil" })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /^Menu d'accueil/ })).toBeInTheDocument();
     vi.restoreAllMocks();
   });
 
