@@ -59,7 +59,8 @@ export function checkDtsYear(y: DtsYear): void {
   if (sum(y.occasional, (o) => o.irCentimes) !== y.totals.occasional.irCentimes) fail('occasional_ir');
   if (y.totals.paidCentimes !== pp.grossCentimes + y.totals.occasional.grossCentimes) fail('paid');
   const h = y.headcount;
-  if (h.permanent !== y.people.length || h.occasional !== y.occasional.length || h.total !== h.permanent + h.occasional + h.trainees) fail('headcount');
+  // effectifTotal: the permanent staff present at 31 December (Annexe 1), not the sum of the lists.
+  if (h.permanent !== y.people.length || h.occasional !== y.occasional.length || h.total !== y.people.filter((p) => p.presentAtYearEnd).length) fail('headcount');
   for (const p of y.people) {
     if (p.grossCentimes - p.exemptCentimes + p.allowancesCentimes + p.benefitsCentimes !== p.grossTaxableCentimes) fail(`person_gross:${p.employeeId}`);
     if (p.fraisProCentimes + p.retirementCentimes + p.otherDeductionsCentimes + p.instalmentsCentimes !== p.totalDeductionsCentimes) fail(`person_deductions:${p.employeeId}`);

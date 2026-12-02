@@ -6,7 +6,7 @@ import { parseMoney } from '../../views/form/parse';
 
 /** The refusals the screen says in words (paie:dts.errors.*); anything else is "other" (or "network"). */
 export const DTS_REFUSALS = ['forbidden_role', 'not_found', 'invalid_input', 'invalid_event', 'code_taken', 'already_reversed',
-  'dts_incomplete', 'parameter_missing'] as const;
+  'dts_incomplete', 'parameter_missing', 'matricule_digits_only'] as const;
 export type DtsRefusal = (typeof DTS_REFUSALS)[number] | 'network' | 'other';
 
 export function dtsRefusalOf(e: unknown): DtsRefusal {

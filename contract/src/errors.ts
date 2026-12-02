@@ -325,6 +325,8 @@ export const DB_CODES = [
   'payslip_incomplete',
   // W4-4 (1030): an occasional payment by cheque is refused until it goes through the cheque register (0991) (409).
   'occasional_cheque_unsupported',
+  // Payroll C11 (1110): a matricule that is not digits only (400; the DTS file types it as a number).
+  'matricule_digits_only',
   // 0972: payroll comes with the Pro and Marchés plans; the owner of an Atelier company cannot switch it on (403).
   'plan_upgrade_required',
 ] as const;

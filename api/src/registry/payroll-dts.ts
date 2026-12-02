@@ -3,6 +3,9 @@
 // database function starts with app._payroll_guard. None is a model tool (api/test/payroll-ai-wall.test.ts). No PIN.
 // Reads answer one jsonb value; the database computes every figure, these entries only rename keys.
 import {
+  defineOp,
+  DtsFileBody,
+  DtsYear,
   payrollDtsCommunes,
   payrollDtsDeclarant,
   payrollDtsDeclarantSet,
@@ -83,6 +86,25 @@ export const PAYROLL_DTS_ENTRIES = [
     guard: declare,
     sql: 'SELECT app.payroll_dts_year($1) AS v',
     params: (i) => [i.year],
+    map: (rs) => first(rs, 'v'),
+  }),
+] as const;
+
+/**
+ * The file route's read (POST /v1/payroll/dts/file, never /v1/op): the year, and when nothing is missing one row of
+ * payroll_dts_exports (who, when, year, format, people counts) written in the same transaction (Fable review #261).
+ */
+export const payrollDtsFile = defineOp({
+  name: 'payroll.dts_file',
+  input: DtsFileBody,
+  output: DtsYear,
+});
+
+export const PAYROLL_DTS_INTERNAL_ENTRIES = [
+  registerOp(payrollDtsFile, {
+    guard: declare,
+    sql: 'SELECT app.payroll_dts_file($1, $2) AS v',
+    params: (i) => [i.year, i.format],
     map: (rs) => first(rs, 'v'),
   }),
 ] as const;

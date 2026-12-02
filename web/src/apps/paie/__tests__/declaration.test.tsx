@@ -130,6 +130,7 @@ describe('helpers', () => {
   it('refusals, issue keys and the file name', () => {
     expect(dtsRefusalOf(new ApiFailure(409, 'dts_incomplete'))).toBe('dts_incomplete');
     expect(dtsRefusalOf(new ApiFailure(409, 'code_taken'))).toBe('code_taken');
+    expect(dtsRefusalOf(new ApiFailure(400, 'matricule_digits_only'))).toBe('matricule_digits_only');
     expect(dtsRefusalOf(new ApiFailure(409, 'phone_taken'))).toBe('other');
     expect(dtsRefusalOf(new ApiFailure(502, 'internal'))).toBe('network');
     expect(issueKey('missing', 'company_commune')).toBe('dts.missing.company_commune');
@@ -191,11 +192,18 @@ describe('Déclaration annuelle', { timeout: 60_000 }, () => {
     await user.type(within(dialog).getByLabelText('Nom'), 'DEMO');
     await user.type(within(dialog).getByLabelText('Prénom'), 'KARIM');
     await user.selectOptions(within(dialog).getByLabelText('Pièce d’identité'), 'carte_sejour');
-    await user.type(within(dialog).getByLabelText('Matricule interne (facultatif)'), 'M-002');
+    // A matricule with letters is refused on the screen (digits only until a real file proves otherwise).
+    const matricule = within(dialog).getByLabelText('Matricule interne (facultatif)');
+    await user.type(matricule, 'M-002');
+    await user.click(within(dialog).getByRole('button', { name: 'Enregistrer' }));
+    expect(matricule).toHaveAttribute('aria-invalid', 'true');
+    expect(calls('payroll.dts_identity_set')).toHaveLength(0);
+    await user.clear(matricule);
+    await user.type(matricule, '002');
     await user.click(within(dialog).getByRole('button', { name: 'Enregistrer' }));
     await waitFor(() => expect(calls('payroll.dts_identity_set')).toHaveLength(1), T);
     expect(calls('payroll.dts_identity_set')[0]!.input).toMatchObject({ employeeId: E2, lastName: 'DEMO', firstName: 'KARIM', idDocType: 'carte_sejour',
-      taxId: null, pprNumber: null, employeeNumber: 'M-002' });
+      taxId: null, pprNumber: null, employeeNumber: '002' });
   });
 
   it('the commune: searched by name, picked, saved', async () => {

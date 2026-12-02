@@ -16,6 +16,7 @@
 --   * payroll_ir_remittances: the monthly IR payments to the DGI as Simpl-IR records them (tags of listVersements:
 --     reference, numQuittance, principal, penalite, majorations, dateVersement, refMoyenPaiement). Typed by the user
 --     from the receipt; Mosaid never contacts the DGI. Append-only; a wrong row is cancelled (valide -> annule).
+--   * payroll_dts_exports: who took the file out, when, which year and format, how many people (no pay data, no name).
 --
 -- Payroll table rules (0952-0959): owner app_owner, RLS ENABLED and FORCED, nothing granted to PUBLIC / app_user, one
 -- policy TO app_owner with the company, a payroll right, the company switch and NOT app._payroll_ai_channel(); every
@@ -1611,7 +1612,7 @@ CREATE TRIGGER payroll_dts_declarants_no_delete BEFORE DELETE ON public.payroll_
 CREATE TRIGGER payroll_dts_declarants_no_truncate BEFORE TRUNCATE ON public.payroll_dts_declarants
   FOR EACH STATEMENT EXECUTE FUNCTION app.tg_audit_log_immutable();
 CREATE TRIGGER audit_row AFTER INSERT OR UPDATE OR DELETE ON public.payroll_dts_declarants
-  FOR EACH ROW EXECUTE FUNCTION app.audit_row_masked('owner_id_number');
+  FOR EACH ROW EXECUTE FUNCTION app.audit_row_masked('owner_last_name', 'owner_first_name', 'owner_id_number');
 
 -- ---------------------------------------------------------------------------------------------
 -- 3. Employee identity for the declaration (one row per employee)
@@ -1625,10 +1626,11 @@ CREATE TABLE public.employee_pay_identities (
   -- Which tag carries employees.id_number: cin -> numCNI, carte_sejour -> numCE.
   id_doc_type text NOT NULL CHECK (id_doc_type IN ('cin', 'carte_sejour')),
   -- Optional: the employee's own IF (most salaried people have none, CGI art. 78), the PPR of the paierie principale
-  -- (civil servants only, art. 79-I-3) and the employer's own staff number.
+  -- (civil servants only, art. 79-I-3) and the employer's own staff number (digits only: the DTS types numMatricule as a
+  -- number in the CFC list; letters wait for a file Simpl-IR accepts, Fable review #261).
   tax_id text CHECK (tax_id ~ '^[0-9]{1,15}$'),
   ppr_number text CHECK (ppr_number ~ '^[A-Z0-9]{1,20}$'),
-  employee_number text CHECK (employee_number ~ '^[A-Za-z0-9][A-Za-z0-9/._-]{0,19}$'),
+  employee_number text CHECK (employee_number ~ '^[0-9]{1,20}$'),
   updated_by uuid NOT NULL,
   created_at timestamptz NOT NULL DEFAULT now(),
   updated_at timestamptz NOT NULL DEFAULT now(),
@@ -1722,6 +1724,40 @@ CREATE TRIGGER audit_row AFTER INSERT OR UPDATE OR DELETE ON public.payroll_ir_r
 INSERT INTO public.audit_read_rules (table_name, permission_code) VALUES
   ('payroll_dts_declarants', 'payroll.view'), ('employee_pay_identities', 'payroll.view'),
   ('payroll_ir_remittances', 'payroll.view');
+
+-- ---------------------------------------------------------------------------------------------
+-- 4b. Who took the declaration file out, and when (Fable review #261)
+-- ---------------------------------------------------------------------------------------------
+-- One row per file handed out by POST /v1/payroll/dts/file, written in the same transaction that reads the year
+-- (app.payroll_dts_file, 1111): who, when, which year, which format, how many people. No pay figure, no name.
+-- Append-only for every role (the migration login included); readable with payroll.view, behind the payroll wall.
+CREATE TABLE public.payroll_dts_exports (
+  company_id uuid NOT NULL REFERENCES public.companies (id),
+  id uuid NOT NULL DEFAULT gen_random_uuid(),
+  year smallint NOT NULL CHECK (year BETWEEN 2000 AND 2100),
+  format text NOT NULL CHECK (format IN ('zip', 'xml')),
+  people integer NOT NULL CHECK (people >= 0),
+  occasional integer NOT NULL CHECK (occasional >= 0),
+  exported_by uuid NOT NULL,
+  device_id uuid,
+  exported_at timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (company_id, id),
+  FOREIGN KEY (company_id, exported_by) REFERENCES public.memberships (company_id, user_id)
+);
+CREATE INDEX payroll_dts_exports_year ON public.payroll_dts_exports (company_id, year, exported_at);
+ALTER TABLE public.payroll_dts_exports OWNER TO app_owner;
+ALTER TABLE public.payroll_dts_exports ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.payroll_dts_exports FORCE ROW LEVEL SECURITY;
+CREATE POLICY payroll_dts_exports_company ON public.payroll_dts_exports FOR ALL TO app_owner
+  USING (company_id = (SELECT app.current_company_id()) AND (SELECT app.has_permission('payroll.view'))
+         AND (SELECT app.payroll_enabled()) AND NOT (SELECT app._payroll_ai_channel()))
+  WITH CHECK (company_id = (SELECT app.current_company_id()) AND (SELECT app.has_permission('payroll.declare'))
+         AND (SELECT app.payroll_enabled()) AND NOT (SELECT app._payroll_ai_channel()));
+REVOKE ALL ON public.payroll_dts_exports FROM PUBLIC, app_user;
+CREATE TRIGGER payroll_dts_exports_immutable BEFORE UPDATE OR DELETE ON public.payroll_dts_exports
+  FOR EACH ROW EXECUTE FUNCTION app.tg_audit_log_immutable();
+CREATE TRIGGER payroll_dts_exports_no_truncate BEFORE TRUNCATE ON public.payroll_dts_exports
+  FOR EACH STATEMENT EXECUTE FUNCTION app.tg_audit_log_immutable();
 
 -- ---------------------------------------------------------------------------------------------
 -- 5. Reads and writes (payroll guard first)
@@ -1854,6 +1890,9 @@ BEGIN
   PERFORM app._payroll_guard('payroll.prepare');
   IF p_employee IS NULL OR v_last = '' OR v_first = '' OR p_doc_type IS NULL OR p_doc_type NOT IN ('cin', 'carte_sejour') THEN
     RAISE EXCEPTION 'invalid_input';
+  END IF;
+  IF v_number IS NOT NULL AND v_number !~ '^[0-9]{1,20}$' THEN
+    RAISE EXCEPTION 'matricule_digits_only';
   END IF;
   IF NOT EXISTS (SELECT 1 FROM public.employees e WHERE e.company_id = c AND e.id = p_employee) THEN
     RAISE EXCEPTION 'not_found';

@@ -166,8 +166,8 @@ describe('RLS meta', () => {
   OWNER_POLICY.add('payslip_mentions');
   // W4-4 (1030): occasional payees and payments, same rules.
   for (const name of ['occasional_payees', 'occasional_payments']) OWNER_POLICY.add(name);
-  // Payroll C11 (1110): the declarant, the employees' declaration identity and the IR payments, same rules.
-  for (const name of ['payroll_dts_declarants', 'employee_pay_identities', 'payroll_ir_remittances']) OWNER_POLICY.add(name);
+  // Payroll C11 (1110): the declarant, the employees' declaration identity, the IR payments and the export trace, same rules.
+  for (const name of ['payroll_dts_declarants', 'employee_pay_identities', 'payroll_ir_remittances', 'payroll_dts_exports']) OWNER_POLICY.add(name);
   // sage-task-3
   OWNER_POLICY.add('bank_statements');
   OWNER_POLICY.add('bank_statement_lines');

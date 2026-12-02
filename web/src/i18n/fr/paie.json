@@ -525,7 +525,7 @@
       "payroll": "Paie"
     },
     "missing": {
-      "company_tax_id": "Identifiant fiscal (IF) de l’entreprise : à saisir sur la fiche de la société (Paramètres › Sociétés).",
+      "company_tax_id": "Identifiant fiscal (IF) de l’entreprise, en chiffres seulement (sans espace) : à saisir sur la fiche de la société (Paramètres › Sociétés).",
       "company_legal_name": "Raison sociale : à saisir sur la fiche de la société (Paramètres › Sociétés).",
       "company_owner_name": "Nom et prénom de l’exploitant (entreprise individuelle) : à saisir ci-dessous.",
       "company_owner_id": "Pièce d’identité de l’exploitant (CIN ou carte de séjour) : à saisir ci-dessous.",
@@ -599,7 +599,8 @@
       "taxIdHelp": "Seulement s’il en a un ; la plupart des salariés n’en ont pas.",
       "ppr": "PPR (facultatif)",
       "pprHelp": "Fonctionnaires seulement.",
-      "employeeNumber": "Matricule interne (facultatif)"
+      "employeeNumber": "Matricule interne (facultatif)",
+      "employeeNumberHelp": "Chiffres seulement, par exemple 0042."
     },
     "people": {
       "title": "Salariés",
@@ -673,7 +674,8 @@
       "dts_incomplete": "Il manque des informations : complétez les points en rouge.",
       "parameter_missing": "Les paramètres légaux de cette année ne sont pas chargés dans Mosaid. Contactez le support.",
       "network": "Pas de connexion au serveur. Réessayez.",
-      "other": "Mosaid n’a pas pu faire cela. Réessayez ; si cela continue, contactez le support."
+      "other": "Mosaid n’a pas pu faire cela. Réessayez ; si cela continue, contactez le support.",
+      "matricule_digits_only": "Le matricule interne doit être fait de chiffres seulement (par exemple 0042)."
     },
     "choices": {
       "title": "Comment Mosaid remplit le fichier (à faire confirmer par votre comptable)",
@@ -683,8 +685,13 @@
       "rate": "Taux de frais professionnels : celui du dernier bulletin de l’année (35 % ou 25 %).",
       "reductions": "Réductions pour charges de famille : le nombre de personnes à charge (6 au plus), pas le montant.",
       "days": "Période : jours du calendrier des mois payés, entre l’embauche et le départ.",
-      "occasional": "Occasionnels : le nom complet dans « nom », le numéro de CIN dans « numCNI ».",
-      "empty": "Pas encore gérés (laissés à zéro) : avantages en nature, indemnités de frais, prêt logement, stagiaires."
+      "occasional": "Occasionnels : Mosaid garde un seul nom ; le nom complet va dans « nom », le prénom reste vide, le numéro de pièce va dans « numCNI » (même pour une carte de séjour), la profession reste vide. À corriger sur Simpl-IR si la DGI le demande.",
+      "empty": "Pas encore gérés (laissés à zéro) : avantages en nature, indemnités de frais, prêt logement, stagiaires.",
+      "headcount": "Effectif total : les salariés encore présents au 31 décembre (pas tous ceux payés dans l’année, ni les occasionnels).",
+      "unknownReductions": "Point ouvert : la DGI parle d’un nombre de réductions mais aussi d’un plafond de 3 600 DH ; Mosaid écrit le nombre. À confirmer sur le premier fichier accepté.",
+      "unknownRecap": "Point ouvert : les versements IR sont rangés par mois de paie de l’année déclarée (pas par date de paiement).",
+      "unknownDates": "Point ouvert : les dates que Mosaid ne connaît pas (statut CFC, permis d’habiter, autorisation de construire) ne sont pas écrites dans le fichier.",
+      "unknownSchema": "Point ouvert : la DGI ne publie pas son schéma XML ; les champs obligatoires et les longueurs ne seront connus qu’au premier dépôt."
     }
   }
 }

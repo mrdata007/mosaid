@@ -83,10 +83,10 @@ afterAll(async () => { await t?.db.close(); });
 
 describe('the tables', () => {
   it('the three company tables are walled like the pay tables; the commune list is global and unreadable directly', async () => {
-    for (const table of ['payroll_dts_declarants', 'employee_pay_identities', 'payroll_ir_remittances', 'dts_communes']) {
+    for (const table of ['payroll_dts_declarants', 'employee_pay_identities', 'payroll_ir_remittances', 'payroll_dts_exports', 'dts_communes']) {
       await expect(q(as('owner'), `SELECT count(*) FROM public.${table}`)).rejects.toMatchObject({ code: '42501' });
     }
-    for (const table of ['payroll_dts_declarants', 'employee_pay_identities', 'payroll_ir_remittances']) {
+    for (const table of ['payroll_dts_declarants', 'employee_pay_identities', 'payroll_ir_remittances', 'payroll_dts_exports']) {
       expect(await admin(`SELECT c.relforcerowsecurity AS forced, c.relrowsecurity AS enabled, pg_get_userbyid(c.relowner) AS owner
                             FROM pg_class c WHERE c.oid = $1::regclass`, [`public.${table}`]))
         .toEqual([{ forced: true, enabled: true, owner: 'app_owner' }]);
@@ -134,22 +134,28 @@ describe('app.payroll_dts_year', () => {
   });
 
   it('once filled, nothing is missing and the figures are the posted payslips (draft and reversed months left out)', async () => {
+    // An IF typed with spaces is not one Simpl-IR accepts: still named as missing.
+    await admin(`UPDATE company_legal_details SET legal_name = 'Atelier Fictif SARL', tax_id = '4040 4040', address = '12 rue des Essais'
+                 WHERE company_id = $1`, [a.companyId]);
+    expect((await year()).missing.filter((m: Json) => m.subject === 'company').map((m: Json) => m.code)).toEqual(['company_tax_id', 'company_commune']);
     await admin(`UPDATE company_legal_details SET legal_name = 'Atelier Fictif SARL', tax_id = '40404040', address = '12 rue des Essais',
                    city = 'Casablanca', cnss_number = '7654321', trade_register = '99999', phone = '0522000000', email = 'paie@fictif.test'
                  WHERE company_id = $1`, [a.companyId]);
     await q(as('rh'), DECLARANT, [randomUUID(), '141.01.01', '0522 00 00 01', null, null, null, null]);
     await admin(`UPDATE employees SET id_number = CASE id WHEN $1::uuid THEN 'ZT504048' ELSE 'BE123456' END,
-                   hired_on = CASE id WHEN $2::uuid THEN DATE '2026-01-16' ELSE hired_on END
+                   hired_on = CASE id WHEN $2::uuid THEN DATE '2026-01-16' ELSE hired_on END,
+                   left_on = CASE id WHEN $1::uuid THEN DATE '2026-02-28' ELSE left_on END
                  WHERE id IN ($1::uuid, $2::uuid)`, [salma, karim]);
-    await q(as('rh'), IDENTITY, [randomUUID(), salma, 'FICTIVE', 'SALMA', 'cin', null, null, 'M-001']);
-    await q(as('rh'), IDENTITY, [randomUUID(), karim, 'FICTIF', 'KARIM', 'carte_sejour', '1000003', null, 'M-002']);
+    await q(as('rh'), IDENTITY, [randomUUID(), salma, 'FICTIVE', 'SALMA', 'cin', null, null, '001']);
+    await q(as('rh'), IDENTITY, [randomUUID(), karim, 'FICTIF', 'KARIM', 'carte_sejour', '1000003', null, '002']);
     await q(as('rh'), 'SELECT app.employee_pay_facts_set_once($1, $2, $3, $4, $5, $6, $7)', [randomUUID(), karim, '2026-02-01', 0, 'celibataire', '5 avenue Inventée, Fès', 'virement']);
 
     const y = await year();
     expect(y.missing).toEqual([]);
     expect(y.declarant).toMatchObject({ tax_id: '40404040', legal_name: 'Atelier Fictif SARL', natural_person: false, commune_code: '141.01.01',
       address: '12 rue des Essais, Casablanca', cnss_number: '7654321', trade_register: '99999', fax: '0522 00 00 01' });
-    expect(y.headcount).toEqual({ permanent: 2, occasional: 1, trainees: 0, total: 3 });
+    // effectifTotal: the staff present at 31 December (Salma left on 28 February; the occasional payee never counts).
+    expect(y.headcount).toEqual({ permanent: 2, occasional: 1, trainees: 0, total: 1 });
 
     // The posted payslips of January and February only.
     const [direct] = await admin<Json>(
@@ -179,7 +185,8 @@ describe('app.payroll_dts_year', () => {
     const s = y.people.find((p: Json) => p.employee_id === salma);
     const k = y.people.find((p: Json) => p.employee_id === karim);
     expect(s).toMatchObject({ last_name: 'FICTIVE', first_name: 'SALMA', id_doc_type: 'cin', id_number: 'ZT504048', cnss_number: 'TDTS00001',
-      employee_number: 'M-001', marital_status: 'marie', dependents: 2, reductions: 2, rate_code: 'TPP.25.2009', frais_pro_rate_bp: 2500, days: 31 + 28, address: '3 rue Imaginaire, Casablanca' });
+      employee_number: '001', marital_status: 'marie', dependents: 2, reductions: 2, rate_code: 'TPP.25.2009', frais_pro_rate_bp: 2500, days: 31 + 28, address: '3 rue Imaginaire, Casablanca',
+      present_at_year_end: false });
     // Karim: hired on 16 January (16 days of January), the facts in effect at 31 December, a carte de séjour and an IF.
     expect(k).toMatchObject({ id_doc_type: 'carte_sejour', id_number: 'BE123456', tax_id: '1000003', cnss_number: null, days: 16 + 28,
       marital_status: 'celibataire', reductions: 0, rate_code: 'TPP.35.2009', frais_pro_rate_bp: 3500, address: '5 avenue Inventée, Fès' });
@@ -235,15 +242,17 @@ describe('app.payroll_dts_year', () => {
   it('writes are checked: a known commune only, one matricule per person, a retried event gives the same id', async () => {
     await expect(q(as('rh'), DECLARANT, [randomUUID(), '999.99.99', null, null, null, null, null])).rejects.toThrow('invalid_input');
     await expect(q(as('rh'), DECLARANT, [randomUUID(), '141.01.01', null, 'NOM', null, null, null])).rejects.toThrow('invalid_input');
-    await expect(q(as('rh'), IDENTITY, [randomUUID(), karim, 'FICTIF', 'KARIM', 'carte_sejour', null, null, 'M-001'])).rejects.toThrow('code_taken');
+    await expect(q(as('rh'), IDENTITY, [randomUUID(), karim, 'FICTIF', 'KARIM', 'carte_sejour', null, null, '001'])).rejects.toThrow('code_taken');
     await expect(q(as('rh'), IDENTITY, [randomUUID(), karim, '', 'KARIM', 'cin', null, null, null])).rejects.toThrow('invalid_input');
+    // numMatricule: digits only until a file Simpl-IR accepts says otherwise.
+    await expect(q(as('rh'), IDENTITY, [randomUUID(), karim, 'FICTIF', 'KARIM', 'carte_sejour', null, null, 'M-002'])).rejects.toThrow('matricule_digits_only');
     await expect(q(as('rh'), IDENTITY, [randomUUID(), karim, 'FICTIF', 'KARIM', 'passeport', null, null, null])).rejects.toThrow('invalid_input');
     const event = randomUUID();
-    const args = [event, salma, 'FICTIVE', 'SALMA', 'cin', null, null, 'M-001'];
+    const args = [event, salma, 'FICTIVE', 'SALMA', 'cin', null, null, '001'];
     expect((await one(as('rh'), IDENTITY, args)).id).toBe(salma);
     expect((await one(as('rh'), IDENTITY, args)).id).toBe(salma);
     const list = (await one<{ l: Json[] }>(as('rh'), 'SELECT app.payroll_dts_identities_list() AS l')).l;
-    expect(list.find((r) => r.employee_id === karim)).toMatchObject({ last_name: 'FICTIF', id_doc_type: 'carte_sejour', employee_number: 'M-002' });
+    expect(list.find((r) => r.employee_id === karim)).toMatchObject({ last_name: 'FICTIF', id_doc_type: 'carte_sejour', employee_number: '002' });
     const dec = (await one<{ d: Json }>(as('rh'), 'SELECT app.payroll_dts_declarant_get() AS d')).d;
     expect(dec).toMatchObject({ commune_code: '141.01.01', commune_label: 'CASABLANCA-ANFA (AR)', natural_person: false });
   });
@@ -260,5 +269,47 @@ describe('app.payroll_dts_year', () => {
       await q(as('owner'), 'SELECT app.set_payroll_enabled(true)');
     }
     expect(draftRun).toBeTruthy();
+  });
+});
+
+describe('app.payroll_dts_file: the export trace', () => {
+  const FILE = 'SELECT app.payroll_dts_file($1, $2) AS y';
+  const rows = () => admin<Json>(`SELECT year, format, people, occasional, exported_by::text AS by, device_id::text AS device,
+                                        to_jsonb(x) - 'company_id' - 'id' - 'year' - 'format' - 'people' - 'occasional' - 'exported_by'
+                                          - 'device_id' - 'exported_at' AS rest
+                                   FROM payroll_dts_exports x WHERE company_id = $1 ORDER BY exported_at, id`, [a.companyId]);
+
+  it('one row per file handed out: who, device, year, format, people counts; no pay figure, no name', async () => {
+    const y = (await one<{ y: Json }>(as('rh'), FILE, [2026, 'zip'])).y;
+    expect(y.missing).toEqual([]);
+    expect(y.check.payslips).toBe(4);
+    expect(await rows()).toEqual([{ year: 2026, format: 'zip', people: 2, occasional: 1, by: a.userIds.rh, device: a.deviceId, rest: {} }]);
+    await one(as('owner'), FILE, [2026, 'xml']);
+    expect((await rows()).map((r) => [r.format, r.by])).toEqual([['zip', a.userIds.rh], ['xml', a.userIds.owner]]);
+  });
+
+  it('a year with something missing writes nothing; a bad format, no right or the AI channel are refused', async () => {
+    const before = (await rows()).length;
+    const y2025 = (await one<{ y: Json }>(as('rh'), FILE, [2025, 'zip'])).y;
+    expect(y2025.missing).toEqual([]);
+    // 2025: nothing paid, nothing missing for the company -> still a file (a "néant" declaration), so one more row.
+    expect((await rows()).length).toBe(before + 1);
+    await admin(`UPDATE company_legal_details SET tax_id = NULL WHERE company_id = $1`, [a.companyId]);
+    try {
+      expect((await one<{ y: Json }>(as('rh'), FILE, [2026, 'zip'])).y.missing.map((m: Json) => m.code)).toEqual(['company_tax_id']);
+      expect((await rows()).length).toBe(before + 1);
+    } finally {
+      await admin(`UPDATE company_legal_details SET tax_id = '40404040' WHERE company_id = $1`, [a.companyId]);
+    }
+    await expect(q(as('rh'), FILE, [2026, 'pdf'])).rejects.toThrow('invalid_input');
+    await expect(q(as('admin'), FILE, [2026, 'zip'])).rejects.toThrow('forbidden_role');
+    await expect(ai(as('owner'), FILE, [2026, 'zip'])).rejects.toThrow('forbidden_role');
+    await expect(q(as('owner'), 'SELECT count(*) FROM public.payroll_dts_exports')).rejects.toMatchObject({ code: '42501' });
+  });
+
+  it('append-only for every role, the migration login included', async () => {
+    await expect(admin('UPDATE payroll_dts_exports SET people = 0')).rejects.toThrow('immutable_row');
+    await expect(admin('DELETE FROM payroll_dts_exports')).rejects.toThrow('immutable_row');
+    await expect(admin('TRUNCATE payroll_dts_exports')).rejects.toThrow('immutable_row');
   });
 });

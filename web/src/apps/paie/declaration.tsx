@@ -401,11 +401,11 @@ function IdentityDialog({ row, onClose }: { row: Identity; onClose: () => void }
   const [ppr, setPpr] = useState(row.pprNumber ?? '');
   const [number, setNumber] = useState(row.employeeNumber ?? '');
   const [tried, setTried] = useState(false);
-  const bad = { last: last.trim() === '', first: first.trim() === '', doc: docType === '' };
+  const bad = { last: last.trim() === '', first: first.trim() === '', doc: docType === '', number: !/^([0-9]{1,20})?$/.test(number.trim()) };
 
   function save() {
     setTried(true);
-    if (bad.last || bad.first || docType === '') return;
+    if (bad.last || bad.first || bad.number || docType === '') return;
     const body = { employeeId: row.employeeId, lastName: last.trim(), firstName: first.trim(), idDocType: docType, taxId: taxId.trim() || null,
       pprNumber: ppr.trim() || null, employeeNumber: number.trim() || null };
     void write.run(() => client.callOp(payrollDtsIdentitySet, { ...body, clientEventId: eventFor(body) }), t('dts.saved'), onClose);
@@ -444,8 +444,8 @@ function IdentityDialog({ row, onClose }: { row: Identity; onClose: () => void }
         <Field id={`${id}-ppr`} label={t('dts.identity.ppr')} help={t('dts.identity.pprHelp')}>
           <input id={`${id}-ppr`} className="o-field__input" dir="ltr" autoComplete="off" value={ppr} onChange={(e) => setPpr(e.target.value)} />
         </Field>
-        <Field id={`${id}-number`} label={t('dts.identity.employeeNumber')}>
-          <input id={`${id}-number`} className="o-field__input" dir="ltr" autoComplete="off" value={number} onChange={(e) => setNumber(e.target.value)} />
+        <Field id={`${id}-number`} label={t('dts.identity.employeeNumber')} help={t('dts.identity.employeeNumberHelp')} bad={tried && bad.number}>
+          <input id={`${id}-number`} className="o-field__input" dir="ltr" inputMode="numeric" autoComplete="off" aria-invalid={(tried && bad.number) || undefined} value={number} onChange={(e) => setNumber(e.target.value)} />
         </Field>
         <DtsRefusalLine code={write.refusal} />
       </div>
@@ -703,7 +703,7 @@ export function DeclarationPage() {
         <details className="o-pa-card o-pa-dts-choices">
           <summary>{t('dts.choices.title')}</summary>
           <ul>
-            {(['payslips', 'columns', 'exempt', 'rate', 'reductions', 'days', 'occasional', 'empty'] as const).map((k) => (
+            {(['payslips', 'headcount', 'columns', 'exempt', 'rate', 'reductions', 'days', 'occasional', 'empty', 'unknownReductions', 'unknownRecap', 'unknownDates', 'unknownSchema'] as const).map((k) => (
               <li key={k}>{t(`dts.choices.${k}`)}</li>
             ))}
           </ul>

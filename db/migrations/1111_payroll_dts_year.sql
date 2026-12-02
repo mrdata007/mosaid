@@ -31,7 +31,7 @@
 -- NAT_ELEM_EXO_14, representation -> NAT_ELEM_EXO_9, any other code and the gains outside the IR base ->
 -- NAT_ELEM_EXO_25 (autres éléments).
 --
--- New functions only: app.payroll_dts_year. Helpers used as they are: app._dts_natural_person, app._dts_ir_due (1110),
+-- New functions only: app.payroll_dts_year, app.payroll_dts_file (the year + the export trace, payroll_dts_exports). Helpers used as they are: app._dts_natural_person, app._dts_ir_due (1110),
 -- app.legal_parameter (0951), app._payroll_guard (0952).
 
 CREATE FUNCTION app.payroll_dts_year(p_year integer) RETURNS jsonb
@@ -135,6 +135,7 @@ BEGIN
            'last_name', i.last_name, 'first_name', i.first_name, 'id_doc_type', i.id_doc_type, 'id_number', e.id_number,
            'address', f.address, 'cnss_number', e.cnss_number, 'tax_id', i.tax_id, 'ppr_number', i.ppr_number,
            'employee_number', i.employee_number, 'payslips', p.payslips, 'days', dy.days,
+           'present_at_year_end', (e.left_on IS NULL OR e.left_on >= v_to) AND (e.hired_on IS NULL OR e.hired_on <= v_to),
            'gross_centimes', p.gross, 'exempt_centimes', p.gross - p.gross_taxable, 'instalments_centimes', 0,
            'allowances_centimes', 0, 'benefits_centimes', 0, 'gross_taxable_centimes', p.gross_taxable,
            'frais_pro_centimes', p.frais_pro, 'retirement_centimes', p.retirement, 'other_deductions_centimes', p.other,
@@ -202,7 +203,8 @@ BEGIN
   -- 5. What is missing (blocks the file), named: the company first, then each person.
   SELECT coalesce(jsonb_agg(jsonb_build_object('code', m.code, 'subject', 'company') ORDER BY m.ord), '[]'::jsonb)
     INTO v_missing
-    FROM (VALUES (1, 'company_tax_id', coalesce(btrim(d.tax_id), '') = ''),
+    -- Simpl-IR refuses an IF that is not digits only ("IF 4040 4040"): such a value is named as missing (Fable #261).
+    FROM (VALUES (1, 'company_tax_id', coalesce(btrim(d.tax_id), '') !~ '^[0-9]{1,15}$'),
                  (2, 'company_legal_name', NOT v_natural AND coalesce(btrim(d.legal_name), '') = ''),
                  (3, 'company_owner_name', v_natural AND x.owner_last_name IS NULL),
                  (4, 'company_owner_id', v_natural AND x.owner_id_number IS NULL),
@@ -268,8 +270,10 @@ BEGIN
       'cnss_number', nullif(btrim(d.cnss_number), ''), 'trade_register', nullif(btrim(d.trade_register), ''),
       'professional_tax', nullif(btrim(d.professional_tax), ''), 'phone', nullif(btrim(d.phone), ''), 'fax', x.fax,
       'email', nullif(btrim(d.email), '')),
+    -- effectifTotal (Annexe 1 p. 2, Fable #261): the staff present at 31 December (paid in the year and not gone before
+    -- the year's end), not everyone paid in the year and not the occasional payees.
     'headcount', jsonb_build_object('permanent', jsonb_array_length(v_people), 'occasional', jsonb_array_length(v_occasional),
-      'trainees', 0, 'total', jsonb_array_length(v_people) + jsonb_array_length(v_occasional)),
+      'trainees', 0, 'total', (SELECT count(*) FROM jsonb_array_elements(v_people) AS q WHERE (q ->> 'present_at_year_end')::boolean)),
     'people', v_people,
     'occasional', v_occasional,
     'payments', v_payments,
@@ -282,3 +286,29 @@ END $$;
 ALTER FUNCTION app.payroll_dts_year(integer) OWNER TO app_owner;
 REVOKE ALL ON FUNCTION app.payroll_dts_year(integer) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION app.payroll_dts_year(integer) TO app_user;
+
+-- The file: the year as app.payroll_dts_year answers it and, when nothing is missing, one row of payroll_dts_exports (who,
+-- when, year, format, people counts; no pay figure, no name) in the same transaction (Fable review #261). Called only by
+-- POST /v1/payroll/dts/file through an internal op (never /v1/op). A year with something missing writes nothing.
+CREATE FUNCTION app.payroll_dts_file(p_year integer, p_format text) RETURNS jsonb
+  LANGUAGE plpgsql VOLATILE SECURITY DEFINER
+  SET search_path = app, public, pg_temp
+  AS $$
+DECLARE
+  v jsonb;
+BEGIN
+  PERFORM app._payroll_guard('payroll.declare');
+  IF p_format IS NULL OR p_format NOT IN ('zip', 'xml') THEN
+    RAISE EXCEPTION 'invalid_input';
+  END IF;
+  v := app.payroll_dts_year(p_year);
+  IF jsonb_array_length(v -> 'missing') = 0 THEN
+    INSERT INTO public.payroll_dts_exports (company_id, year, format, people, occasional, exported_by, device_id)
+    VALUES (app.current_company_id(), p_year, p_format, jsonb_array_length(v -> 'people'), jsonb_array_length(v -> 'occasional'),
+            app.current_user_id(), app.current_device_id());
+  END IF;
+  RETURN v;
+END $$;
+ALTER FUNCTION app.payroll_dts_file(integer, text) OWNER TO app_owner;
+REVOKE ALL ON FUNCTION app.payroll_dts_file(integer, text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION app.payroll_dts_file(integer, text) TO app_user;

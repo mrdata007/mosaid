@@ -51,7 +51,7 @@ import { BANK_ACCOUNTS_ENTRIES } from './bank-accounts.js';
 import { PAYROLL_ENTRIES } from './payroll.js';
 import { PAYROLL_OCCASIONAL_ENTRIES } from './payroll-occasional.js';
 // Payroll C11 (1110-1111): the annual salary declaration
-import { PAYROLL_DTS_ENTRIES } from './payroll-dts.js';
+import { PAYROLL_DTS_ENTRIES, PAYROLL_DTS_INTERNAL_ENTRIES } from './payroll-dts.js';
 import { LEDGER_ENTRIES } from './ledger.js';
 // Pre-wiring 2026-11-25 (lanes L2, L3): empty lists, the lane fills them
 import { CHECKS_ENTRIES } from './checks.js';
@@ -150,4 +150,6 @@ export const INTERNAL_REGISTRY: ReadonlyMap<string, RegistryEntry> = toRegistry(
   ...INBOX_INTERNAL_ENTRIES,
   ...AI_INTERNAL_ENTRIES,
   ...IMPORTS_INTERNAL_ENTRIES,
+  // Payroll C11: the DTS file route's read + export trace
+  ...PAYROLL_DTS_INTERNAL_ENTRIES,
 ]);

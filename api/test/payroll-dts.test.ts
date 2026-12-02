@@ -14,7 +14,7 @@ import { createTestDb, type TestDb } from '../../db/src/testing.js';
 import type { DbPool } from '../src/db.js';
 import { runOp, type ExecDeps } from '../src/executor.js';
 import { validateDtsStructure } from '../src/payroll/dts-xml.js';
-import { REGISTRY } from '../src/registry/index.js';
+import { INTERNAL_REGISTRY, REGISTRY } from '../src/registry/index.js';
 import { buildServer } from '../src/server.js';
 import { bearer, fakeSessions, poolFor, testConfig } from './helpers.js';
 
@@ -130,6 +130,9 @@ describe('POST /v1/payroll/dts/file', () => {
       ownerLastName: null, ownerFirstName: null, ownerIdDocType: null, ownerIdNumber: null });
     await runOp(exec, entry('payroll.dts_identity_set'), 'rh', { clientEventId: randomUUID(), employeeId: employee, lastName: 'FICTIVE',
       firstName: 'COUTURIERE', idDocType: 'cin', taxId: '', pprNumber: null, employeeNumber: ' 0007 ' });
+    // numMatricule: digits only (the contract refuses through /v1/op, the database refuses a direct call).
+    await expect(runOp(exec, entry('payroll.dts_identity_set'), 'rh', { clientEventId: randomUUID(), employeeId: employee, lastName: 'FICTIVE',
+      firstName: 'COUTURIERE', idDocType: 'cin', taxId: null, pprNumber: null, employeeNumber: 'M-7' })).rejects.toThrow('matricule_digits_only');
     const ids = (await runOp(exec, entry('payroll.dts_identities'), 'rh', {})) as { employeeId: string; employeeNumber: string | null; taxId: string | null }[];
     expect(ids.find((r) => r.employeeId === employee)).toMatchObject({ employeeNumber: '0007', taxId: null });
     const due = (await runOp(exec, entry('payroll.ir_remittances'), 'rh', { year: 2026 })) as { months: { month: number; withheldCentimes: number }[] };
@@ -142,6 +145,9 @@ describe('POST /v1/payroll/dts/file', () => {
     expect(y.missing).toEqual([]);
     expect(y.warnings.map((w) => w.code)).toEqual(['company_trade_register', 'company_professional_tax', 'ir_payment_missing']);
 
+    const exports = async () => (await t.asAdmin((q) => q<{ year: number; format: string; people: number; by: string }>(
+      `SELECT year, format, people, exported_by::text AS by FROM payroll_dts_exports WHERE company_id = $1 ORDER BY exported_at, id`, [c.companyId])));
+    expect(await exports()).toEqual([]);
     const files = async () => (await t.asAdmin((q) => q<{ n: number }>('SELECT count(*)::int AS n FROM files WHERE company_id = $1', [c.companyId])))[0]!.n;
     const before = await files();
     const res = await file('rh', { year: 2026 });
@@ -169,5 +175,9 @@ describe('POST /v1/payroll/dts/file', () => {
     expect(plain.headers['content-type']).toBe('application/xml; charset=utf-8');
     expect(plain.body).toBe(data);
     expect(await files()).toBe(before);
+    // The export trace: one row per file handed out (the 409 earlier wrote none), committed before the answer.
+    expect(await exports()).toEqual([{ year: 2026, format: 'zip', people: 1, by: c.userIds.rh }, { year: 2026, format: 'xml', people: 1, by: c.userIds.rh }]);
+    expect(INTERNAL_REGISTRY.get('payroll.dts_file')?.guard).toEqual({ permission: 'payroll.declare' });
+    expect(REGISTRY.has('payroll.dts_file')).toBe(false);
   });
 });

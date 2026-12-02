@@ -109,7 +109,8 @@ export const payrollDtsIdentitySet = defineOp({
     idDocType: DtsDocType,
     taxId: z.string().trim().regex(/^$|^[0-9]{1,15}$/).nullable().transform((s) => (s ? s : null)),
     pprNumber: z.string().trim().toUpperCase().regex(/^$|^[A-Z0-9]{1,20}$/).nullable().transform((s) => (s ? s : null)),
-    employeeNumber: z.string().trim().regex(/^$|^[A-Za-z0-9][A-Za-z0-9/._-]{0,19}$/).nullable().transform((s) => (s ? s : null)),
+    /** Digits only until a file Simpl-IR accepts proves otherwise (matricule_digits_only from the server). */
+    employeeNumber: z.string().trim().regex(/^$|^[0-9]{1,20}$/).nullable().transform((s) => (s ? s : null)),
   }),
   output: IdAnswer,
 });
@@ -199,6 +200,8 @@ export const DtsPerson = z.strictObject({
   employeeNumber: z.string().nullable(),
   payslips: z.number().int(),
   days: z.number().int(),
+  /** Still on the staff at 31 December (hired by then, not left before): counted in effectifTotal. */
+  presentAtYearEnd: z.boolean(),
   grossCentimes: C,
   exemptCentimes: C,
   instalmentsCentimes: C,
@@ -265,6 +268,7 @@ export const DtsYear = z.strictObject({
     fax: z.string().nullable(),
     email: z.string().nullable(),
   }),
+  /** total = effectifTotal: the permanent staff present at 31 December (Annexe 1), not the sum of the lists. */
   headcount: z.strictObject({ permanent: z.number().int(), occasional: z.number().int(), trainees: z.number().int(), total: z.number().int() }),
   people: z.array(DtsPerson),
   occasional: z.array(DtsOccasional),

@@ -32,7 +32,7 @@ const E2 = '00000000-0000-4000-8000-0000000000a2';
 const person = (over: Partial<Year['people'][number]>): Year['people'][number] => ({
   employeeId: E1, displayName: 'Salma Fictive', lastName: 'FICTIVE', firstName: 'SALMA', idDocType: 'cin', idNumber: 'ZT504048',
   address: '3 rue Imaginaire, Casablanca', cnssNumber: 'TDTS00001', taxId: null, pprNumber: null, employeeNumber: 'M-001',
-  payslips: 12, days: 365, grossCentimes: 9_600_000, exemptCentimes: 120_000, instalmentsCentimes: 0, allowancesCentimes: 0,
+  payslips: 12, days: 365, presentAtYearEnd: true, grossCentimes: 9_600_000, exemptCentimes: 120_000, instalmentsCentimes: 0, allowancesCentimes: 0,
   benefitsCentimes: 0, grossTaxableCentimes: 9_480_000, fraisProCentimes: 2_370_000, retirementCentimes: 322_560,
   otherDeductionsCentimes: 214_248, totalDeductionsCentimes: 2_906_808, netTaxableCentimes: 6_573_192, irCentimes: 1_012_345,
   dependents: 2, reductions: 2, maritalStatus: 'marie', fraisProRateBp: 2500, rateCode: 'TPP.25.2009',
@@ -44,7 +44,7 @@ function year(over: Partial<Year> = {}): Year {
   const people = [
     person({}),
     person({ employeeId: E2, displayName: 'Karim Fictif', lastName: 'FICTIF', firstName: 'KARIM', idDocType: 'carte_sejour', idNumber: 'BE123456',
-      cnssNumber: null, taxId: '1000003', employeeNumber: null, payslips: 2, days: 44, grossCentimes: 900_000, exemptCentimes: 0,
+      cnssNumber: null, taxId: '1000003', employeeNumber: null, payslips: 2, days: 44, presentAtYearEnd: false, grossCentimes: 900_000, exemptCentimes: 0,
       grossTaxableCentimes: 900_000, fraisProCentimes: 315_000, retirementCentimes: 40_320, otherDeductionsCentimes: 20_340,
       totalDeductionsCentimes: 375_660, netTaxableCentimes: 524_340, irCentimes: 0, dependents: 0, reductions: 0, maritalStatus: 'celibataire',
       fraisProRateBp: 3500, rateCode: 'TPP.35.2009', exempt: [] }),
@@ -55,7 +55,8 @@ function year(over: Partial<Year> = {}): Year {
     declarant: { taxId: '40404040', legalName: 'Atelier Fictif & Fils SARL', naturalPerson: false, lastName: null, firstName: null, idDocType: null,
       idNumber: null, communeCode: '141.01.01', address: '12 rue des Essais, Casablanca', cnssNumber: '7654321', tradeRegister: '99999',
       professionalTax: null, phone: '0522000000', fax: null, email: 'paie@fictif.test' },
-    headcount: { permanent: 2, occasional: 1, trainees: 0, total: 3 },
+    // effectifTotal: present at 31 December only (Karim left during the year; the payee never counts).
+    headcount: { permanent: 2, occasional: 1, trainees: 0, total: 1 },
     people,
     occasional: [{ payeeId: '00000000-0000-4000-8000-0000000000b1', fullName: 'Prestataire Fictif', cin: 'ZX123456', address: 'Adresse fictive, Rabat',
       payments: 1, grossCentimes: 100_000, irCentimes: 30_000 }],
@@ -120,7 +121,7 @@ describe('dtsXml', () => {
     expect([tag(xml, 'exerciceFiscalDu'), tag(xml, 'exerciceFiscalAu'), tag(xml, 'annee')]).toEqual([['2026-01-01'], ['2026-12-31'], ['2026']]);
     expect(xml).toContain('<commune>\n    <code>141.01.01</code>\n  </commune>');
     expect([tag(xml, 'effectifTotal'), tag(xml, 'nbrPersoPermanent'), tag(xml, 'nbrPersoOccasionnel'), tag(xml, 'nbrStagiaires')])
-      .toEqual([['3'], ['2'], ['1'], ['0']]);
+      .toEqual([['1'], ['2'], ['1'], ['0']]);
     expect(tag(xml, 'totalMtRevenuBrutImposablePP')).toEqual([dh(9_480_000 + 900_000)]);
     expect(tag(xml, 'totalMtRevenuBrutImposablePP')).toEqual(['103800.00']);
     expect(tag(xml, 'totalMtTotalDeductionPP')).toEqual(['32824.68']);
@@ -179,7 +180,7 @@ describe('dtsXml', () => {
     expect(() => checkDtsYear({ ...y, check: { ...y.check, payslips: 13 } })).toThrow('dts_inconsistent: payslips');
     const bent = { ...y, people: [{ ...y.people[0]!, netTaxableCentimes: y.people[0]!.netTaxableCentimes + 1 }, y.people[1]!] };
     expect(() => checkDtsYear(bent)).toThrow(DtsInconsistent);
-    expect(() => checkDtsYear({ ...y, headcount: { ...y.headcount, total: 2 } })).toThrow('dts_inconsistent: headcount');
+    expect(() => checkDtsYear({ ...y, headcount: { ...y.headcount, total: 3 } })).toThrow('dts_inconsistent: headcount');
     expect(() => dtsXml({ ...y, people: [{ ...y.people[0]!, rateCode: null }, y.people[1]!] })).toThrow('person_incomplete');
   });
 });
