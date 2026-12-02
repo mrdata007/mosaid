@@ -115,5 +115,9 @@ export const skippedTables = {
     'ledger_occasional_payment_events',
     // 1032: the payees' name tokens that flag a bank line as personal
     'occasional_payee_name_tokens',
+    // 1120: the CNSS préétablis (names, CNSS numbers, family allowances), their lines, and the declarations handed out
+    'cnss_preetablis',
+    'cnss_preetabli_lines',
+    'pay_declarations',
   ],
 } as const;

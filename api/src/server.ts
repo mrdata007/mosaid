@@ -32,6 +32,7 @@ import type { ModelClient } from './ai/client.js';
 import { registerPdfRoutes } from './pdf/routes.js';
 import { registerInstrumentPrintRoutes } from './pdf/instrument-routes.js';
 import { registerOccasionalRoutes } from './payroll/occasional-routes.js';
+import { registerCnssRoutes } from './payroll/cnss-routes.js';
 import { registerExportRoutes } from './export/routes.js';
 import { diskStore, type FileStore } from './files/store.js';
 import { ApiError, mapDbError } from './errors.js';
@@ -385,6 +386,8 @@ export function buildServer(deps: ServerDeps): FastifyInstance {
     registerInstrumentPrintRoutes(scope, { pool: deps.db, sessions, now, cookies, ipMax: config.filesIpMax, masterKey: config.filesMasterKey ?? null });
     // W4-4: occasional payment voucher and yearly list (streamed, never stored)
     registerOccasionalRoutes(scope, { pool: deps.db, sessions, now, cookies, ipMax: config.filesIpMax });
+    // 1120: the month's CNSS BDS file (streamed, never stored)
+    registerCnssRoutes(scope, { pool: deps.db, sessions, now, cookies, ipMax: config.filesIpMax });
     // L4 exports: lists (xlsx / csv), reports (pdf / xlsx), the accountant workbook (PIN).
     registerExportRoutes(scope, { pool: deps.db, sessions, now, cookies, filesMasterKey: config.filesMasterKey ?? null });
   });

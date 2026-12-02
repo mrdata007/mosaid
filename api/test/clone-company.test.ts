@@ -25,6 +25,7 @@ import { decryptStream, encryptStream, newDataKey, unwrapKey, wrapKey } from '..
 import { SILHOUETTE_PNG } from '../src/files/silhouette.js';
 import { buildServer } from '../src/server.js';
 import { bearer, fakeSessions, poolFor, testConfig } from './helpers.js';
+import { preetabliLines } from '../../contract/test/cnss-fixture.js';
 import { useSeedCostBasis as useSeedBasisForSwitch } from '../../db/src/seed.js';
 
 // The TTC -> HT switch needs an outside-VAT (ttc) company to start from; seeds are ht since S4 (#85).
@@ -334,6 +335,14 @@ beforeAll(async () => {
     const [payee] = await q<{ id: string }>(
       "SELECT app.payroll_occasional_payee_save_once($1, NULL, 'Prestataire Synthétique', 'ZS123456', 'Adresse synthétique')::text AS id", [randomUUID()]);
     await q("SELECT app.payroll_occasional_create_once($1, $2, '2026-01-15', 150000, 'Travail synthétique', 'virement')", [randomUUID(), payee!.id]);
+  });
+  // 1120: a fictitious CNSS préétabli of January (its lines) and one BDS handed out (pay_declarations), never copied.
+  await query(`INSERT INTO company_legal_details (company_id, cnss_number) VALUES ($1, '2468107')
+               ON CONFLICT (company_id) DO UPDATE SET cnss_number = excluded.cnss_number`, [sourceId]);
+  await t.asUser(source.as('owner'), async (q) => {
+    const [pre] = await q<{ id: string }>('SELECT app.payroll_cnss_preetabli_import_once($1, 2026, 1, $2, $3, $4::text[])::text AS id',
+      [randomUUID(), 'AFFEBDS_2468107_202601.txt', 'c'.repeat(64), preetabliLines({ period: '202601' })]);
+    await q("SELECT app.payroll_cnss_bds_record(2026, 1, $1, 'DS_2468107_202601.txt', $2, 2088)", [pre!.id, 'd'.repeat(64)]);
   });
   expect(await one('SELECT day_rate_centimes::int AS rate FROM employees WHERE id=$1', [source.prod.e1])).toEqual({ rate: 23456 });
   dataKey.fill(0);
