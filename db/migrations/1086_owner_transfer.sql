@@ -6,7 +6,7 @@
 --   app.create_enrolment(uuid, boolean, text, text, text) from 0791_enrol_short_code.sql:18-61
 --   app.my_notices()                                     from 0194_email_and_reset.sql:620-635
 --   auth.events kind CHECK                               from 0691_first_login_resumes_pin.sql:42-52
---   auth.account_notices kind CHECK                      from 0691_first_login_resumes_pin.sql:54-58
+--   auth.account_notices kind CHECK                      from 0993_live_instrument_print.sql:471-474
 
 -- ---------------------------------------------------------------------------------------------
 -- 1. Transfer requests table (audited, forced RLS, definer functions only)
@@ -66,7 +66,7 @@ ALTER TABLE auth.account_notices DROP CONSTRAINT account_notices_kind_check;
 ALTER TABLE auth.account_notices ADD CONSTRAINT account_notices_kind_check
   CHECK (kind IN ('member_locked', 'owner_recovered', 'recovery_email_set', 'recovery_channel_set',
                   'account_activated', 'new_browser', 'password_locked', 'password_changed',
-                  'email_cleared', 'pin_setup_resumed',
+                  'email_cleared', 'pin_setup_resumed', 'issued_paper_rejected',
                   'owner_transfer_initiated', 'owner_transfer_requested', 'owner_transfer_cancelled', 'owner_transferred'));
 
 -- ---------------------------------------------------------------------------------------------

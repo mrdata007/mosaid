@@ -96,7 +96,7 @@ describe.skipIf(!url)('owner transfer and single-owner trigger under parallel ca
 
   it('concurrent confirm and cancel serialize cleanly with 1 owner at all times', async () => {
     const [req] = await t.asUser({ userId: A.userIds.owner, companyId: A.companyId }, (q) =>
-      q<{ id: string }>('SELECT id::text AS id FROM app.request_owner_transfer($1, $2)', [A.userIds.office, A.roleIds.office]),
+      q<{ id: string }>('SELECT app.request_owner_transfer($1, $2)::text AS id', [A.userIds.office, A.roleIds.office]),
     );
 
     const [confirmConn, cancelConn] = conns as [Db, Db];
@@ -121,6 +121,17 @@ describe.skipIf(!url)('owner transfer and single-owner trigger under parallel ca
       q<{ c: number }>('SELECT count(*)::int AS c FROM public.memberships m JOIN public.company_roles r ON r.id = m.role_id WHERE m.company_id = $1 AND m.active AND r.is_owner', [A.companyId]),
     );
     expect(cnt?.c).toBe(1);
+
+    // Restore original owner if confirm won the race so subsequent tests start cleanly.
+    const [afterOwner] = await t.asAdmin((q) =>
+      q<{ user_id: string }>('SELECT m.user_id::text FROM public.memberships m JOIN public.company_roles r ON r.id = m.role_id WHERE m.company_id = $1 AND r.is_owner', [A.companyId]),
+    );
+    if (afterOwner!.user_id !== A.userIds.owner) {
+      const [rev] = await t.asUser({ userId: afterOwner!.user_id, companyId: A.companyId }, (q) =>
+        q<{ id: string }>('SELECT app.request_owner_transfer($1, $2)::text AS id', [A.userIds.owner, A.roleIds.office]),
+      );
+      await t.asUser({ userId: A.userIds.owner, companyId: A.companyId }, (q) => q('SELECT app.confirm_owner_transfer($1)', [rev!.id]));
+    }
   });
 
   it('concurrent confirm vs set_member_role, set_member_active, and create_member keep exactly 1 owner', async () => {
@@ -128,7 +139,7 @@ describe.skipIf(!url)('owner transfer and single-owner trigger under parallel ca
 
     // Case 1: confirm_owner_transfer vs set_member_role(office, worker) by owner
     const [req1] = await t.asUser({ userId: A.userIds.owner, companyId: A.companyId }, (q) =>
-      q<{ id: string }>('SELECT id::text AS id FROM app.request_owner_transfer($1, $2)', [A.userIds.office, A.roleIds.office]),
+      q<{ id: string }>('SELECT app.request_owner_transfer($1, $2)::text AS id', [A.userIds.office, A.roleIds.office]),
     );
     await c1.exec('BEGIN');
     await c1.exec('SET LOCAL ROLE app_user');
@@ -149,7 +160,7 @@ describe.skipIf(!url)('owner transfer and single-owner trigger under parallel ca
     const isOffOwner = await t.asUser({ userId: A.userIds.office, companyId: A.companyId }, (q) => q<{ o: boolean }>('SELECT app.is_owner() AS o'));
     if (isOffOwner[0]?.o) {
       const [rev] = await t.asUser({ userId: A.userIds.office, companyId: A.companyId }, (q) =>
-        q<{ id: string }>('SELECT id::text AS id FROM app.request_owner_transfer($1, $2)', [A.userIds.owner, A.roleIds.office]),
+        q<{ id: string }>('SELECT app.request_owner_transfer($1, $2)::text AS id', [A.userIds.owner, A.roleIds.office]),
       );
       await t.asUser({ userId: A.userIds.owner, companyId: A.companyId }, (q) => q('SELECT app.confirm_owner_transfer($1)', [rev!.id]));
     } else {
@@ -159,7 +170,7 @@ describe.skipIf(!url)('owner transfer and single-owner trigger under parallel ca
 
     // Case 2: confirm_owner_transfer vs set_member_active(office, false) by owner
     const [req2] = await t.asUser({ userId: A.userIds.owner, companyId: A.companyId }, (q) =>
-      q<{ id: string }>('SELECT id::text AS id FROM app.request_owner_transfer($1, $2)', [A.userIds.office, A.roleIds.office]),
+      q<{ id: string }>('SELECT app.request_owner_transfer($1, $2)::text AS id', [A.userIds.office, A.roleIds.office]),
     );
     await c1.exec('BEGIN');
     await c1.exec('SET LOCAL ROLE app_user');
@@ -182,12 +193,12 @@ describe.skipIf(!url)('owner transfer and single-owner trigger under parallel ca
     );
     if (nowOwner!.user_id !== A.userIds.owner) {
       const [rev2] = await t.asUser({ userId: nowOwner!.user_id, companyId: A.companyId }, (q) =>
-        q<{ id: string }>('SELECT id::text AS id FROM app.request_owner_transfer($1, $2)', [A.userIds.owner, A.roleIds.office]),
+        q<{ id: string }>('SELECT app.request_owner_transfer($1, $2)::text AS id', [A.userIds.owner, A.roleIds.office]),
       );
       await t.asUser({ userId: A.userIds.owner, companyId: A.companyId }, (q) => q('SELECT app.confirm_owner_transfer($1)', [rev2!.id]));
     }
     const [req3] = await t.asUser({ userId: A.userIds.owner, companyId: A.companyId }, (q) =>
-      q<{ id: string }>('SELECT id::text AS id FROM app.request_owner_transfer($1, $2)', [A.userIds.admin, A.roleIds.office]),
+      q<{ id: string }>('SELECT app.request_owner_transfer($1, $2)::text AS id', [A.userIds.admin, A.roleIds.office]),
     );
     await c1.exec('BEGIN');
     await c1.exec('SET LOCAL ROLE app_user');
@@ -198,16 +209,28 @@ describe.skipIf(!url)('owner transfer and single-owner trigger under parallel ca
 
     const createRace = await Promise.allSettled([
       c1.query('SELECT app.confirm_owner_transfer($1)', [req3!.id]).then(() => c1.exec('COMMIT')),
-      c2.query(`SELECT app.create_member('Race New', '+212699000111', $1, 'fr')`, [A.roleIds.owner]).then(() => c2.exec('COMMIT')),
+      c2.query(`SELECT app.create_member('Race New', '+212699000111', $1, NULL)`, [A.roleIds.owner]).then(() => c2.exec('COMMIT')),
     ]);
     await Promise.all(conns.map((c) => c.exec('ROLLBACK').catch(() => {})));
     expect(createRace[0]!.status).toBe('fulfilled');
     expect(createRace[1]!.status).toBe('rejected');
+    expect(String((createRace[1] as PromiseRejectedResult).reason)).toMatch(/owner_role_not_assignable|forbidden_role/);
 
     const [cnt] = await t.asAdmin((q) =>
       q<{ c: number }>('SELECT count(*)::int AS c FROM public.memberships m JOIN public.company_roles r ON r.id = m.role_id WHERE m.company_id = $1 AND m.active AND r.is_owner', [A.companyId]),
     );
     expect(cnt?.c).toBe(1);
+
+    // Restore original owner so the subsequent voice-language test runs against the owner membership.
+    const [endOwner] = await t.asAdmin((q) =>
+      q<{ user_id: string }>('SELECT m.user_id::text FROM public.memberships m JOIN public.company_roles r ON r.id = m.role_id WHERE m.company_id = $1 AND r.is_owner', [A.companyId]),
+    );
+    if (endOwner!.user_id !== A.userIds.owner) {
+      const [rev3] = await t.asUser({ userId: endOwner!.user_id, companyId: A.companyId }, (q) =>
+        q<{ id: string }>('SELECT app.request_owner_transfer($1, $2)::text AS id', [A.userIds.owner, A.roleIds.admin]),
+      );
+      await t.asUser({ userId: A.userIds.owner, companyId: A.companyId }, (q) => q('SELECT app.confirm_owner_transfer($1)', [rev3!.id]));
+    }
   });
 
   it('set_my_voice_language on owner membership does not lock public.companies FOR UPDATE while role_id swap does', async () => {

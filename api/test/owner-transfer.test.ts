@@ -246,7 +246,7 @@ describe('API owner transfer + single-owner rule', () => {
     const tid2 = (req2.body.data as { id: string }).id;
     const [c2, createOwner] = await Promise.all([
       call('company.owner_transfer_confirm', tok('admin', 0), { transferId: tid2 }),
-      call('people.create', tok('owner', 0), { displayName: 'Race API', phone: '0699887766', roleId: A.roleIds.owner, voiceLang: 'fr' }),
+      call('people.create', tok('owner', 0), { displayName: 'Race API', phone: '+212699887766', roleId: A.roleIds.owner }),
     ]);
     expect(c2.status).toBe(200);
     expect([403, 409]).toContain(createOwner.status);

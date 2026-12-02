@@ -179,6 +179,7 @@ describe('W4-9 OwnerTransferBox & single-owner rule', () => {
     expect(i18n.getFixedT('fr', 'parametres')('ownerTransfer.errors.nominee_pin_reset')).toBe(
       'Le code PIN de cette personne a été réinitialisé il y a moins de 7 jours. Attendez 7 jours avant un transfert.',
     );
+    await setLanguage('ar');
     expect(i18n.getFixedT('ar', 'parametres')('ownerTransfer.errors.nominee_no_pin')).toBe(
       'لا يملك هذا الشخص رمز PIN بعد: يجب أن يفعّل حسابه أولاً.',
     );
