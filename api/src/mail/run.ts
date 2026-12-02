@@ -11,6 +11,7 @@
 // All I/O goes through `db` (as app_mailer) and `mailer`: no address, name or text is ever logged; the
 // summary holds counts only.
 import type { Db } from '../../../db/src/db.js';
+import { buildCollectionAttachments, type CollectionPdfSource } from '../collection/attachments.js';
 import { MAIL_UNSUB_ROUTE } from '../public/mail-unsubscribe.js';
 import { casaDayFromIso, dueKinds, isoWeekKey, monthKey } from './schedule.js';
 import {
@@ -18,6 +19,7 @@ import {
   renderC1,
   renderC2,
   renderC3,
+  renderCollectionReminder,
   renderI1,
   renderM1,
   renderM2,
@@ -127,8 +129,193 @@ export async function runNotifications(deps: RunDeps, opts: { dryRun: boolean })
       deps.onError?.(co.company_id, errorCode(err));
     }
   }
+  await runCollectionAuto(deps, day, at, live, s);
   if (!opts.dryRun) await call(db, 'SELECT app.mail_purge(false)');
   return s;
+}
+
+interface CollectionDueRow {
+  company_id: string;
+  legal_name: string;
+  reply_to: string | null;
+  daily_cap: number;
+  attach_pdf: boolean;
+  customer_id: string;
+  customer_name: string;
+  address: string;
+  preferred_language: string | null;
+  total_open_centimes: string;
+  invoices: {
+    invoiceId: string;
+    number: string;
+    invoiceDate: string;
+    dueDate: string;
+    openCentimes: number;
+    daysLate: number;
+    stepDays: number;
+    kind: 'invoice' | 'opening';
+  }[];
+}
+
+interface AutoClaimResult {
+  outboxId: string;
+  language: MailLang;
+  totalOpenCentimes: number;
+  invoices: CollectionDueRow['invoices'];
+}
+
+/** W5-3e: automatic debt-collection reminders (enabled + mode='auto_email'), sharing mail_settings daily_cap. */
+export async function runCollectionAuto(
+  deps: RunDeps,
+  day: CasaDay,
+  at: Date,
+  live: boolean,
+  s: RunSummary,
+): Promise<void> {
+  const { db } = deps;
+  const dueRows = await call<CollectionDueRow>(
+    db,
+    `SELECT company_id::text, legal_name, reply_to, daily_cap, attach_pdf,
+            customer_id::text, customer_name, address, preferred_language,
+            total_open_centimes::text, invoices
+       FROM app.collection_due($1::date)`,
+    [day.iso],
+  );
+  if (dueRows.length === 0) return;
+
+  const sentByCompany = new Map<string, number>();
+  for (const row of dueRows) {
+    try {
+      let sentToday = sentByCompany.get(row.company_id);
+      if (sentToday === undefined) {
+        sentToday = Number(
+          (await call<{ v: number }>(db, 'SELECT app.mail_sent_today($1::uuid, $2::date) AS v', [row.company_id, day.iso]))[0]!.v,
+        );
+        sentByCompany.set(row.company_id, sentToday);
+      }
+
+      const invoiceIds = row.invoices.map((i) => i.invoiceId);
+      if (invoiceIds.length === 0) continue;
+
+      if (!live) {
+        const claimed = (
+          await call<{ v: AutoClaimResult | null }>(
+            db,
+            'SELECT app.collection_auto_claim($1::uuid, $2::uuid, $3::date, $4::uuid[], $5) AS v',
+            [row.company_id, row.customer_id, day.iso, invoiceIds, 'preview'],
+          )
+        )[0]?.v;
+        if (claimed) s.preview += 1;
+        else s.skipped += 1;
+        continue;
+      }
+
+      if (sentToday >= row.daily_cap) {
+        const claimed = (
+          await call<{ v: AutoClaimResult | null }>(
+            db,
+            'SELECT app.collection_auto_claim($1::uuid, $2::uuid, $3::date, $4::uuid[], $5) AS v',
+            [row.company_id, row.customer_id, day.iso, invoiceIds, 'queued'],
+          )
+        )[0]?.v;
+        if (claimed) s.capped += 1;
+        else s.skipped += 1;
+        continue;
+      }
+
+      const claimed = (
+        await call<{ v: AutoClaimResult | null }>(
+          db,
+          'SELECT app.collection_auto_claim($1::uuid, $2::uuid, $3::date, $4::uuid[], $5) AS v',
+          [row.company_id, row.customer_id, day.iso, invoiceIds, 'sending'],
+        )
+      )[0]?.v;
+      if (!claimed || claimed.invoices.length === 0) {
+        s.skipped += 1;
+        continue;
+      }
+
+      sentToday += 1;
+      sentByCompany.set(row.company_id, sentToday);
+
+      const lang: MailLang = normalizeMailLang(claimed.language) ?? 'fr';
+      const mail = renderCollectionReminder({
+        companyName: row.legal_name,
+        customerName: row.customer_name,
+        invoices: claimed.invoices,
+        language: lang,
+      });
+
+      const built = await buildCollectionAttachments({
+        attachPdf: row.attach_pdf,
+        customerId: row.customer_id,
+        invoices: claimed.invoices,
+        now: at,
+        loadSource: async (invoiceId) => {
+          const src = (
+            await call<{ v: CollectionPdfSource | null }>(
+              db,
+              'SELECT app.collection_invoice_pdf_source($1::uuid, $2::uuid, $3::uuid) AS v',
+              [row.company_id, row.customer_id, invoiceId],
+            )
+          )[0]?.v;
+          return src ?? null;
+        },
+      });
+
+      const headers: Record<string, string> = {};
+      if (deps.secret.length >= MIN_SECRET_LENGTH && /^https?:\/\//.test(deps.publicUrl)) {
+        const base = unsubscribeUrl(
+          deps.publicUrl,
+          MAIL_UNSUB_ROUTE,
+          { kind: 'customer', company: row.company_id, id: row.customer_id },
+          deps.secret,
+        );
+        const url = lang === 'ar' ? `${base}&lang=ar` : base;
+        headers['List-Unsubscribe'] = `<${url}>`;
+      }
+
+      try {
+        await deps.mailer.send({
+          to: row.address,
+          subject: mail.subject,
+          text: mail.text,
+          fromName: row.legal_name,
+          ...(row.reply_to ? { replyTo: row.reply_to } : {}),
+          ...(Object.keys(headers).length > 0 ? { headers } : {}),
+          ...(built.attachments.length > 0 ? { attachments: built.attachments } : {}),
+        });
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : '';
+        if (/^mail_send_status:\d{3}$/.test(msg)) {
+          await call(
+            db,
+            'SELECT app.collection_auto_finish($1::uuid, $2::uuid, $3::uuid, $4, $5::jsonb, $6, $7)',
+            [row.company_id, claimed.outboxId, row.customer_id, lang, JSON.stringify(claimed.invoices), 'failed', msg],
+          );
+          s.failed += 1;
+        } else {
+          await call(
+            db,
+            'SELECT app.collection_auto_finish($1::uuid, $2::uuid, $3::uuid, $4, $5::jsonb, $6, $7)',
+            [row.company_id, claimed.outboxId, row.customer_id, lang, JSON.stringify(claimed.invoices), 'unknown', 'mail_send_unknown'],
+          );
+          s.unknown += 1;
+        }
+        continue;
+      }
+
+      await call(
+        db,
+        'SELECT app.collection_auto_finish($1::uuid, $2::uuid, $3::uuid, $4, $5::jsonb, $6, $7)',
+        [row.company_id, claimed.outboxId, row.customer_id, lang, JSON.stringify(claimed.invoices), 'sent', null],
+      );
+      s.sent += 1;
+    } catch (err) {
+      s.errors += 1;
+      deps.onError?.(row.company_id, errorCode(err));
+    }
+  }
 }
 
 async function runCompany(deps: RunDeps, co: CompanyRow, day: CasaDay, at: Date, live: boolean, s: RunSummary): Promise<void> {

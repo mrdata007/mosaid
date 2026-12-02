@@ -421,6 +421,7 @@ function FormScreen({ def, rec, isNew }: { def: AnyForm; rec: unknown; isNew: bo
           </p>
         )}
         {isNew && def.newIntro && <def.newIntro state={location.state} />}
+        {def.draftNotice && <def.draftNotice draft={current} rec={rec} />}
         {rec !== null && def.notice && <def.notice rec={rec} />}
         <div className="o-sheet">
           {ribbon && (

@@ -516,6 +516,8 @@
     "payments_view": "Voir les paiements clients",
     "payments_record": "Enregistrer un paiement client",
     "credit_manage": "Fixer la limite de crédit client",
+    "collection_view": "Voir les relances clients",
+    "collection_send": "Envoyer ou suspendre les relances clients",
     "supplier_payments_view": "Voir les paiements fournisseurs",
     "supplier_payments_record": "Enregistrer un paiement fournisseur",
     "cheques_prepare": "Préparer les chèques et les effets",
@@ -697,6 +699,7 @@
     "confirmNo": "Annuler",
     "kinds": {
       "c1_reminder": "Rappels de paiement (le lundi)",
+      "collection_reminder": "Relances clients",
       "c2_quote": "Relances de devis (le lundi)",
       "c3_statement": "Relevés de compte (le 1er du mois)",
       "i1_owner": "Résumé quotidien du propriétaire",
@@ -817,5 +820,19 @@
     "save": "Enregistrer le logo et le régime de TVA",
     "saveError": "Impossible d’enregistrer ces informations. Réessayez.",
     "saved": "Informations enregistrées."
+  },
+  "collection": {
+    "title": "Relances clients (factures en retard)",
+    "help": "Choisissez les délais de relance et si Mosaid prépare les messages ou envoie les e-mails automatiquement (aucun lien ni pénalité dans les textes).",
+    "enabled": "Activer les relances clients",
+    "modeLabel": "Mode d'envoi",
+    "modePrepare": "Préparer (partager ou envoyer à la main)",
+    "modeAuto": "Envoi automatique par e-mail",
+    "stepsLabel": "Jours après l'échéance (3 paliers croissants)",
+    "stepTitle": "Palier {{index}}",
+    "daysUnit": "jours",
+    "stepsSave": "Enregistrer les paliers",
+    "stepsBad": "Saisissez 3 nombres croissants entre 1 et 365.",
+    "attachPdf": "Joindre la facture (PDF)"
   }
 }

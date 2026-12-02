@@ -10,6 +10,13 @@ export type MailKind = (typeof MAIL_KINDS)[number];
  */
 export type OutboxStatus = 'queued' | 'sending' | 'sent' | 'failed' | 'unknown' | 'skipped_optout' | 'skipped_max' | 'preview';
 
+export interface MailAttachment {
+  /** Safe filename (no CR/LF or path separators, e.g. 'FA-2026-0001.pdf'). */
+  name: string;
+  /** Base64-encoded file bytes (Brevo `attachment: [{ name, content }]`). */
+  content: string;
+}
+
 export interface OutMail {
   to: string;
   subject: string;
@@ -18,6 +25,10 @@ export interface OutMail {
   fromName?: string;
   /** Where a reply goes (the company's own address); the sender address when absent. */
   replyTo?: string;
+  /** Optional extra headers (e.g. List-Unsubscribe). Never placed in the plain-text body. */
+  headers?: Record<string, string>;
+  /** Optional attachments (e.g. posted invoice PDFs, capped at 5 files / 5 MB total). */
+  attachments?: MailAttachment[];
 }
 
 export interface Mailer {

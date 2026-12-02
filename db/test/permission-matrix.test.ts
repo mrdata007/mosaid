@@ -378,6 +378,9 @@ export const MATRIX: readonly Probe[] = [
   { code: 'bank.reconcile', alsoNeeds: 'cash.manage', deny: 'forbidden_role', kind: 'call', run: q => q(`DO $$ BEGIN
     PERFORM app.bank_confirm_once(gen_random_uuid(),gen_random_uuid(),'[{}]');
     EXCEPTION WHEN raise_exception THEN IF SQLERRM <> 'not_found' THEN RAISE; END IF; END $$`) },
+  // W5-3 debt collection reminders (1200-1202)
+  { code: 'collection.view', deny: 'forbidden_role', kind: 'call', run: (q) => q('SELECT * FROM app.collection_queue(NULL)') },
+  { code: 'collection.send', deny: 'forbidden_role', kind: 'call', run: (q, f) => q(`SELECT app.collection_pause('customer', $1::uuid, 'Probe', NULL)`, [f.customer]) },
 ];
 
 let t: TestDb;

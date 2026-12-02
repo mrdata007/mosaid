@@ -36,6 +36,7 @@ import { LIVRAISON_FORM } from '../inventaire/livraisons';
 import { A_FACTURER_CALENDAR, A_FACTURER_GRAPH, A_FACTURER_KANBAN, A_FACTURER_LIST, A_FACTURER_PIVOT, LIVRAISONS_A_FACTURER_LIST, VENTES_INCITATIVES_LIST } from './afacturer';
 import { FACTURE_FORM } from './factures.form';
 import { FACTURES_LIST } from './factures.list';
+import { RelancesPage } from '../comptabilite/relances';
 import { PRODUITS_KANBAN, PRODUITS_LIST, VARIANTES_KANBAN, VARIANTES_LIST } from './produits.list';
 import { CreditSettingsPage } from './wholesale/CreditSettings';
 import { DiscountLimitsPage } from './wholesale/DiscountLimits';
@@ -49,6 +50,7 @@ export const SCREENS: AppScreens = {
   devis: { list: DEVIS_LIST, form: DEVIS_FORM, kanban: DEVIS_KANBAN, calendar: DEVIS_CALENDAR, pivot: DEVIS_PIVOT, graph: DEVIS_GRAPH, activity: DEVIS_ACTIVITY },
   commandes: { list: COMMANDES_LIST, form: COMMANDE_FORM, kanban: COMMANDES_KANBAN, calendar: COMMANDES_CALENDAR, pivot: COMMANDES_PIVOT, graph: COMMANDES_GRAPH, activity: COMMANDES_ACTIVITY },
   clients: { list: CLIENTS_LIST, kanban: CLIENTS_KANBAN, form: CLIENT_FORM },
+  relances: { page: RelancesPage },
   'a-facturer': { list: A_FACTURER_LIST, form: COMMANDE_FORM, kanban: A_FACTURER_KANBAN, calendar: A_FACTURER_CALENDAR, pivot: A_FACTURER_PIVOT, graph: A_FACTURER_GRAPH },
   'ventes-incitatives': { list: VENTES_INCITATIVES_LIST },
   'livraisons-a-facturer': { list: LIVRAISONS_A_FACTURER_LIST, form: LIVRAISON_FORM },

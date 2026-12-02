@@ -47,6 +47,9 @@ export const CODE_GROUPS: readonly CodeGroup[] = [
       c('bank.view', ['cash.view','payments.view','supplier_payments.view']),
       c('bank.import', ['bank.view']),
       c('bank.reconcile', ['bank.view','payments.record','supplier_payments.record']),
+      // W5-3 (1200)
+      c('collection.view', ['payments.view']),
+      c('collection.send', ['collection.view']),
     ],
   },
   { id: 'contacts', codes: [c('partners.view'), c('partners.edit', ['partners.view']), c('text.check', ['partners.view'])] },

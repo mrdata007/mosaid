@@ -1454,5 +1454,60 @@
       "quota_exceeded": "Une lettre a déjà été préparée manuellement aujourd’hui.",
       "generic": "Action impossible. Réessayez."
     }
+  },
+  "relances": {
+    "title": "Relances clients",
+    "subtitle": "Clients en retard de paiement, du plus gros montant dû au plus petit.",
+    "offTitle": "Les relances ne sont pas activées",
+    "offHelp": "Activez les relances clients dans Paramètres › E-mails automatiques pour suivre les retards et partager ou envoyer les rappels.",
+    "openSettings": "Réglages des relances",
+    "emptyTitle": "Aucun client en retard",
+    "emptyHelp": "Toutes les factures échues sont réglées ou en cours de paiement.",
+    "daysBadge": "{{count}} j",
+    "lastReminder": "Dernière relance :",
+    "neverReminded": "Aucune relance envoyée",
+    "dueOn": "Échéance",
+    "paused": "En pause",
+    "pausedUntil": "En pause jusqu’au {{date}}",
+    "pauseReasonLine": "Motif de pause : {{reason}}",
+    "noEmail": "Pas d’adresse e-mail",
+    "optedOut": "E-mails refusés par le client",
+    "shared": "Relance partagée et enregistrée.",
+    "copied": "Message copié et relance enregistrée.",
+    "emailSent": "E-mail de relance envoyé.",
+    "actions": {
+      "share": "Partager",
+      "email": "Email",
+      "pause": "Pause",
+      "resume": "Reprendre"
+    },
+    "emailDialog": {
+      "title": "Aperçu de l’e-mail de relance",
+      "to": "Destinataire :",
+      "subject": "Objet :",
+      "pdfNote": "Les factures validées sont jointes en PDF (jusqu’à 5 fichiers et 5 Mo).",
+      "send": "Envoyer l’e-mail",
+      "sending": "Envoi…",
+      "cancel": "Annuler"
+    },
+    "pause": {
+      "title": "Mettre en pause : {{name}}",
+      "reasonLabel": "Motif de la pause",
+      "reasonPlaceholder": "Ex. accord de règlement convenu…",
+      "untilLabel": "Jusqu’au (facultatif)",
+      "confirm": "Mettre en pause",
+      "cancel": "Annuler",
+      "reasonRequired": "Précisez un motif pour mettre en pause.",
+      "saved": "Relances mises en pause.",
+      "resumed": "Relances reprises."
+    },
+    "errors": {
+      "notReady": "Aucune facture en retard à relancer (payée, en cours de paiement ou en pause).",
+      "quotaExceeded": "Plafond quotidien d’envois atteint.",
+      "mailUnavailable": "L’envoi d’e-mail n’est pas configuré sur ce serveur.",
+      "mailSendFailed": "L’envoi de l’e-mail a échoué. Réessayez plus tard.",
+      "invalidDate": "La date de fin de pause ne peut pas être dans le passé.",
+      "generic": "Action impossible. Réessayez."
+    }
   }
 }
