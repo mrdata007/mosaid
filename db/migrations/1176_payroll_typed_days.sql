@@ -1,4 +1,4 @@
--- MONEY. R6 of 1175 (DIFF-6, real payslips: "Prime de panier 26 × 30,00"): RH may type a variable gain per day.
+-- MONEY. R6 of 1175 (DIFF-6, real payslip rule: "Prime de panier, days × daily amount"): RH may type a variable gain per day.
 -- A typed 'variables' line is {rubric, amount_centimes} as before, or {rubric, amount_centimes, days,
 -- daily_amount_centimes} (days above 0, at most 31, halves allowed; the amount = days × daily amount, checked again by
 -- the engine). The run passes days and daily amount to the engine, which prints the line as days × daily amount and

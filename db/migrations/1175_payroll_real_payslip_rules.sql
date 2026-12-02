@@ -27,8 +27,9 @@
 --                When several are given, the lowest applies; none = parameter_missing (as before).
 --   R6 (DIFF-6)  A variable line may say its days: 'days' (above 0, at most 31, halves allowed) and
 --                'daily_amount_centimes', with amount_centimes = days × daily amount rounded per line_rounding (refused
---                otherwise). The line then carries quantity = days, unit 'day', base = daily amount; its days also feed
---                the per-day ceilings (without days: the period's days, 26 less unpaid absence for monthly staff).
+--                otherwise). The line then carries quantity = days, unit 'day', base = daily amount; the days of all
+--                the month's lines of one exempt code, added up (at most 31), feed its per-day ceilings (none typed: the
+--                period's days, 26 less unpaid absence for monthly staff; hourly staff must type them).
 --   R7 (DIFF-7)  The monthly base line says its days: quantity = the CNSS month (payroll.declared_days_warning
 --                .monthly_days, 26), unit 'day'.
 -- Restated (copied from the migration APPLIED LAST that defines each; changes marked R1..R7):
@@ -42,18 +43,18 @@
 -- ---------------------------------------------------------------------------------------------
 -- R4. The 2026 exempt allowance ceilings (UNSIGNED: Ali signs them on live with the other payroll rows)
 -- ---------------------------------------------------------------------------------------------
---   panier          CNSS: 2 × SMIG hourly per working day (arrêté 1314-25 art. 12, p. 8);
---                   IR: 40,00 DH per working day (CGI art. 57, as settled by Ali; its 20 %-of-taxable-gross condition
---                   for titres-restaurant is NOT applied by the engine: said in the PR for the signer).
+--   panier          2 × SMIG hourly per working day, IR and CNSS: CNSS arrêté 1314-25 art. 12, p. 8; IR DGI note de
+--                   service 16/2017 (the cash "prime de panier"). Not CGI art. 57-13° (40 DH/day and 20 % of the
+--                   taxable gross): that is for titres-restaurant vouchers, which Mosaid has no rubric for.
 --   transport       500,00 DH a month, IR and CNSS (arrêté art. 3, p. 6: urban perimeter; 750 DH outside it is not a
 --                   v1 rubric).
 --   representation  10 % of the base salary, IR and CNSS (arrêté art. 9, p. 7; agents commerciaux included).
 INSERT INTO public.legal_parameters (code, valid_from, valid_to, value, source_url, source_date)
 VALUES ('payroll.exempt_allowances', DATE '2026-01-01', DATE '2026-12-31',
-  '{"panier":{"ir_daily_ceiling_centimes":4000,"cnss_daily_smig_hours":2},
+  '{"panier":{"ir_daily_smig_hours":2,"cnss_daily_smig_hours":2},
     "transport":{"ir_monthly_ceiling_centimes":50000,"cnss_monthly_ceiling_centimes":50000},
     "representation":{"ir_base_salary_bp":1000,"cnss_base_salary_bp":1000},
-    "legal_source":"Arrêté 1314-25 (BO 7443) art. 3, 9, 12; CGI art. 57",
+    "legal_source":"Arrêté 1314-25 (BO 7443) art. 3, 9, 12; DGI note de service 16/2017 (panier, IR)",
     "source_status":"secondary"}',
   'https://github.com/mrdata007/mosaid/blob/main/docs/reviews/arrete-1314-25-plafonds-v2-ali.md', DATE '2026-12-01');
 
@@ -204,6 +205,7 @@ DECLARE
   -- R5 / R6: the period's base pay (share ceilings), a line's days and daily amount, a ceiling being built
   v_base_pay bigint := 0;
   v_line_days numeric;
+  v_code_days numeric;
   v_daily bigint;
   v_dim text;
   v_cap numeric;
@@ -557,8 +559,20 @@ BEGIN
         RAISE EXCEPTION 'parameter_invalid' USING DETAIL = 'payroll.exempt_allowances.' || v_exempt_code;
       END IF;
       -- R5: each of IR and CNSS has its month's ceiling: the lowest of the forms given (fixed monthly amount; per day ×
-      -- days; SMIG hours per day × payroll.smig × days; share of the base salary). Days = the line's own days (R6), or
-      -- the period's days. None given = parameter_missing.
+      -- days; SMIG hours per day × payroll.smig × days; share of the base salary). Days = the SUM of the days typed on
+      -- every line of this exempt code in the month (R6; the ceiling is shared by the code's lines, so it is built from
+      -- all their days, at most 31), or, when none of them says its days, the period's days. Hourly staff have no
+      -- period days: a per-day ceiling then needs the days on the line (refused, payroll_input_invalid
+      -- 'variables.days_required'), never a 0 ceiling. None given = parameter_missing.
+      SELECT sum((e ->> 'days')::numeric) INTO v_code_days  -- NULL when no line of the code says its days
+        FROM jsonb_array_elements(p_inputs -> 'variables') AS e
+       WHERE jsonb_typeof(e) = 'object' AND e ->> 'exempt_code' = v_exempt_code AND jsonb_typeof(e -> 'days') = 'number';
+      IF v_code_days IS NULL AND v_basis = 'heure'
+         AND EXISTS (SELECT 1 FROM jsonb_object_keys(v_ceilings) k
+                      WHERE k IN ('ir_daily_ceiling_centimes', 'ir_daily_smig_hours', 'cnss_daily_ceiling_centimes', 'cnss_daily_smig_hours')) THEN
+        RAISE EXCEPTION 'payroll_input_invalid' USING DETAIL = 'variables.days_required';
+      END IF;
+      v_code_days := CASE WHEN v_code_days IS NULL THEN greatest(v_days_raw, 0) ELSE least(v_code_days, 31) END;
       FOREACH v_dim IN ARRAY ARRAY['ir', 'cnss'] LOOP
         v_cap := NULL;
         FOR v_bucket IN SELECT k FROM jsonb_object_keys(v_ceilings) k
@@ -570,8 +584,8 @@ BEGIN
           v_bp := (v_ceilings ->> v_bucket)::numeric;
           v_bp := CASE
             WHEN v_bucket LIKE '%_monthly_ceiling_centimes' THEN v_bp
-            WHEN v_bucket LIKE '%_daily_ceiling_centimes' THEN v_bp * coalesce(v_line_days, greatest(v_days_raw, 0))
-            WHEN v_bucket LIKE '%_daily_smig_hours' THEN v_bp * v_smig * coalesce(v_line_days, greatest(v_days_raw, 0))
+            WHEN v_bucket LIKE '%_daily_ceiling_centimes' THEN v_bp * v_code_days
+            WHEN v_bucket LIKE '%_daily_smig_hours' THEN v_bp * v_smig * v_code_days
             ELSE app._payroll_round(greatest(v_base_pay, 0) * v_bp / 10000, v_line_mode) END;
           v_cap := least(coalesce(v_cap, v_bp), v_bp);
         END LOOP;
@@ -666,10 +680,10 @@ BEGIN
   END LOOP;
 
   -- Frais professionnels (CGI art. 59-I-A). C7: on the year to date. Rate by the annualised taxable gross of the year
-  -- to date (G_cum × 12 / N against the annual threshold, compared as G_cum × 12 <= threshold × N), cap = annual cap ×
-  -- N / 12; FP_cum = min(G_cum × 12 × rate, cap × N) / 12, floor 0, rounded once; this month's = FP_cum − the earlier
-  -- payslips' (below zero when the rate of the year to date falls from 35 % to 25 %: the year is put right). With
-  -- N = 1 this is the 0968 formula exactly.
+  -- to date (G_cum × 12 / N against the annual threshold, compared as G_cum × 12 <= threshold × N). R1: cap = the
+  -- monthly cap (annual cap ÷ 12 cut to the centime) × N; FP_cum = min(G_cum × rate, monthly cap × N), floor 0, rounded
+  -- once; this month's = FP_cum − the earlier payslips' (below zero when the rate of the year to date falls from 35 %
+  -- to 25 %: the year is put right). With N = 1: min(gross × rate, 2 916,66).
   v_g_cum := v_ytd_gross + v_gross_taxable;
   v_fp_rate := CASE
     WHEN v_g_cum * 12 <= app._payroll_param_num(p_params, 'payroll.professional_expenses', 'annual_threshold_centimes') * v_n

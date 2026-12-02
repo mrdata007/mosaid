@@ -227,7 +227,7 @@ const TypedLine = z.strictObject({
   rubric: z.string().regex(/^[a-z][a-z0-9_]{1,39}$/),
   amountCentimes: Centimes,
 });
-/** A variable gain, optionally typed per day (1176): days × daily amount = the amount (the payslip prints "26 × 30,00"). */
+/** A variable gain, optionally typed per day (1176): days × daily amount = the amount (the payslip prints days × daily amount). */
 const TypedVariableLine = z.strictObject({
   rubric: z.string().regex(/^[a-z][a-z0-9_]{1,39}$/),
   amountCentimes: Centimes,

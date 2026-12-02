@@ -168,7 +168,7 @@ describe('the 12 mentions of arrêté 346-05 (research C15), each read on the PD
     const at = Math.max(...lines.map((l) => l.position));
     lines.push(
       { position: at + 1, rubric: 'prime_panier', kind: 'gain', labelFr: 'Prime de panier', labelAr: 'منحة السلة', ledgerKey: 'payroll_allowances',
-        quantity: 26, unit: 'day', baseCentimes: 3_000, rateBp: null, gainCentimes: 78_000, deductionCentimes: 0, employerCentimes: 0 },
+        quantity: 26, unit: 'day', baseCentimes: 3_100, rateBp: null, gainCentimes: 80_600, deductionCentimes: 0, employerCentimes: 0 },
       { position: at + 2, rubric: 'arrondi_net', kind: 'gain', labelFr: 'Arrondies', labelAr: 'فرق التقريب', ledgerKey: 'payroll_wages',
         quantity: null, unit: null, baseCentimes: null, rateBp: null, gainCentimes: 6, deductionCentimes: 0, employerCentimes: 0 },
     );
@@ -178,7 +178,7 @@ describe('the 12 mentions of arrêté 346-05 (research C15), each read on the PD
     expect(p.slice(baseRow, baseRow + 8)).toEqual(expect.arrayContaining(['26 j', '6 500,00']));
     const panier = p.indexOf('Prime de panier');
     expect(panier).toBeGreaterThan(p.indexOf('Primes et indemnités'));
-    expect(p.slice(panier, panier + 8)).toEqual(expect.arrayContaining(['30,00', '26 j', '780,00']));
+    expect(p.slice(panier, panier + 8)).toEqual(expect.arrayContaining(['31,00', '26 j', '806,00']));
     // The rounding is after the net and before the net to pay, never among the salary lines (it is not in the gross).
     const net = p.indexOf('Salaire net', p.indexOf('Salaire net imposable') + 1);
     const rounding = p.indexOf('Arrondies');
