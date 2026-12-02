@@ -270,6 +270,23 @@ export const companySetInvoiceNumberFormat = defineOp({
   stepUp: true,
 });
 
+/**
+ * OWNER ONLY, fresh PIN (1162, Gate 2). Sets the exact next invoice (or credit note) number for a
+ * given year so numbering continues from an earlier system (e.g. Odoo) with no gap:
+ * nextNumber = N -> the first posted document of that kind in that year gets number N.
+ * Refused (already_decided) once any numbered document of that kind exists for that year.
+ */
+export const companySetInvoiceStartNumber = defineOp({
+  name: 'company.set_invoice_start_number',
+  input: z.strictObject({
+    year: z.number().int().min(2000).max(2100),
+    nextNumber: z.number().int().min(1).max(999_999_999),
+    kind: z.enum(['invoice', 'credit_note']).optional(),
+  }),
+  output: z.strictObject({ displayNumber: z.string().min(1) }),
+  stepUp: true,
+});
+
 // ---- company legal details (P-21, 0106) ----------------------------------------------------
 
 /** The legal forms offered on the form (the printed text; same list as app._legal_forms, 0106). */
@@ -397,6 +414,7 @@ export const CORE_OPS = [
   companySetInvoicingLive,
   companyAckInvoicingNotice,
   companySetInvoiceNumberFormat,
+  companySetInvoiceStartNumber,
   companySetCostBasis,
   companyCostBasisSwitchPreview,
   companySwitchCostBasis,
