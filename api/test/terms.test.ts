@@ -109,7 +109,8 @@ describe('terms ops', () => {
   });
 
   it('every op is a registered read with the right guard', () => {
-    expect(REGISTRY.get('terms.pending')!.guard).toBe('member');
+    expect(REGISTRY.get('terms.pending')!.guard).toBe('member_no_shop');
+    expect(REGISTRY.get('terms.text')!.guard).toBe('member_no_shop');
     expect(REGISTRY.get('terms.overview')!.guard).toBe('member_no_shop');
     expect(REGISTRY.has('terms.accept')).toBe(false); // internal: the route only
   });

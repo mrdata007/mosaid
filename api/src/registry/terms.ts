@@ -76,14 +76,14 @@ export const TERMS_ENTRIES = [
     sql: `SELECT s.st, p.kind, p.version, p.lang, p.required_for, p.draft, p.title, p.summary, p.checkbox_label, p.popup, p.body, p.body_sha256
             FROM app.terms_status() s(st) LEFT JOIN LATERAL app.terms_pending() p ON true`,
     params: () => [],
-    guard: 'member',
+    guard: 'member_no_shop',
     map: mapPending,
   }),
   registerOp(termsText, {
     sql: `SELECT d.kind, d.version, d.lang, d.required_for, d.draft, d.title, d.summary, d.checkbox_label, d.popup, d.body, d.body_sha256,
                  d.published_at FROM app.terms_text($1, $2, $3) d`,
     params: (i) => [i.kind, i.version, i.lang],
-    guard: 'member',
+    guard: 'member_no_shop',
     map: (rows) => {
       const r = rows[0];
       if (!r) throw new ApiError(404, 'not_found');
@@ -156,7 +156,7 @@ export const TERMS_INTERNAL_ENTRIES = [
   registerOp(termsAccept, {
     sql: `SELECT app.terms_accept($1, $2::integer, $3, $4, $5) AS created`,
     params: (i) => [i.kind, i.version, i.lang, i.sha256, i.ipHash],
-    guard: 'member',
+    guard: 'member_no_shop',
     map: (rows) => ({ created: rows[0]?.created === true }),
   }),
 ];
