@@ -1,0 +1,68 @@
+/* W5-7 Customer portal company-side panel styles (logical CSS for RTL, 375 px first). */
+.mo-portal-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.mo-portal-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.mo-portal-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 12px;
+  border: 1px solid var(--o-color-border, #d8dde4);
+  border-radius: 8px;
+}
+
+.mo-portal-row__info {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-inline-size: 0;
+}
+
+.mo-portal-row__title {
+  font-weight: 700;
+}
+
+.mo-portal-row__meta {
+  font-size: 13px;
+  color: var(--o-color-muted, #556270);
+}
+
+.mo-portal-confirm {
+  padding: 18px;
+  border: 2px solid var(--o-color-primary, #0e5a6d);
+  border-radius: 10px;
+  background: var(--o-color-surface-2, #f5f9fa);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.mo-portal-confirm__big {
+  font-size: 20px;
+  font-weight: 800;
+  word-break: break-word;
+}
+
+.mo-portal-confirm__actions {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.mo-portal-form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-inline-size: 420px;
+}

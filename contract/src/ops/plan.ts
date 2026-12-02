@@ -196,6 +196,8 @@ export const PRO_PLAN_PREFIXES: readonly string[] = Object.freeze([
   'tasks.',
   'task_stages.',
   'timesheets.',
+  // W5-7 Customer portal (Pro and Marchés only)
+  'portal.',
 ]);
 
 export const PRO_PLAN_OPS: readonly string[] = Object.freeze([
@@ -482,6 +484,9 @@ export const PLAN_READ_OPS: readonly string[] = Object.freeze([
   'plan.legacy',
   'plan.status',
   'plan.summary',
+  'portal.contacts_list',
+  'portal.events_list',
+  'portal.shared_documents_list',
   'price_lists.get',
   'price_lists.list',
   'price_lists.preview',

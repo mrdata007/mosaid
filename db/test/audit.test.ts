@@ -210,6 +210,9 @@ export const AUDITED_TABLES = [
   'bank_matches',
   // 0728 (W3-A5, GA-01 phase 2): TTC -> HT switch record (lines and open-project adjustments are immutable child rows)
   'cost_basis_switches',
+  // 1251, 1254 (W5-7 customer portal): invited contacts and shared Drive documents
+  'portal_contacts',
+  'portal_shared_documents',
 ] as const;
 
 // Tables with money columns that are deliberately NOT audited, and why.

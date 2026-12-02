@@ -77,6 +77,9 @@ www.{$SITE_DOMAIN} {
 	handle @procurement {
 		reverse_proxy api:8080
 	}
+	handle /v1/portal/* {
+		respond "not found" 404
+	}
 	handle /v1/* {
 		reverse_proxy api:8080
 	}
@@ -159,5 +162,34 @@ www.{$SITE_DOMAIN} {
 			X-Robots-Tag "noindex"
 		}
 		respond "{err.status_code}" {err.status_code}
+	}
+}
+
+# W5-7 Customer portal (portail.mosaid.ma): isolated origin serving its own static bundle (/srv/portal)
+# and ONLY /v1/portal/* to the API. Internal /v1/* and /admin/v1/* routes answer 404 here.
+{$PORTAL_DOMAIN:portail.mosaid.ma} {
+	import security_headers
+	import no_admin
+	header {
+		defer
+		Cache-Control "no-store"
+		X-Robots-Tag "noindex, nofollow"
+	}
+	encode zstd gzip
+	handle /v1/portal/* {
+		reverse_proxy api:8080
+	}
+	handle /v1/* {
+		respond "not found" 404
+	}
+	handle /healthz {
+		respond "not found" 404
+	}
+	handle {
+		root * /srv/portal
+		@assets path /assets/*
+		header @assets Cache-Control "public, max-age=31536000, immutable"
+		try_files {path} /index.html
+		file_server
 	}
 }

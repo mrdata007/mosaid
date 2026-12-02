@@ -1563,5 +1563,48 @@
       "kind": "Ce type de document ne peut pas être téléchargé en XML UBL 2.1.",
       "other": "Le fichier XML n'a pas pu être créé pour cette facture. Contactez le support."
     }
+  },
+  "portal": {
+    "tab": "Espace client",
+    "title": "Contacts autorisés sur l'espace client",
+    "help": "Seuls les contacts invités ci-dessous peuvent consulter et télécharger les factures, le relevé et les documents partagés de ce client.",
+    "disabledBanner": "L'espace client n'est pas encore activé pour votre société. Le propriétaire peut l'activer dans Paramètres › Métiers.",
+    "empty": "Aucun contact invité pour ce client.",
+    "name": "Nom du contact",
+    "email": "Adresse e-mail",
+    "language": "Langue de l'espace",
+    "fr": "Français",
+    "ar": "العربية",
+    "inviteBtn": "Inviter sur l'espace client",
+    "revokeBtn": "Révoquer",
+    "activeBadge": "Actif",
+    "revokedBadge": "Révoqué",
+    "lastVisit": "Dernière visite : {{date}}",
+    "neverVisited": "Jamais connecté",
+    "confirmTitle": "Vérifiez bien l'adresse avant d'inviter",
+    "confirmBody": "Ce contact pourra consulter et télécharger les factures, le relevé et les documents partagés de ce client :",
+    "confirmClient": "Client",
+    "confirmEmail": "Adresse e-mail",
+    "confirmSend": "Confirmer et envoyer l'invitation",
+    "confirmCancel": "Annuler",
+    "invited": "Invitation enregistrée.",
+    "revoked": "Accès révoqué.",
+    "recentVisits": "Dernières consultations",
+    "noVisits": "Aucune consultation enregistrée.",
+    "actions": {
+      "sign_in": "Connexion",
+      "view_invoices": "Liste des factures",
+      "view_invoice": "Facture consultée",
+      "download_invoice_pdf": "PDF téléchargé",
+      "view_statement": "Relevé consulté",
+      "view_documents": "Documents consultés",
+      "download_document": "Document téléchargé"
+    },
+    "errors": {
+      "invalid_input": "Saisissez un nom et une adresse e-mail valides.",
+      "email_taken": "Cette adresse e-mail est déjà utilisée pour un autre client.",
+      "portal_disabled": "Activez d'abord l'espace client dans Paramètres.",
+      "generic": "L'opération n'a pas pu être enregistrée. Réessayez."
+    }
   }
 }

@@ -42,6 +42,9 @@ export const skippedTables = {
     'voice_chat_sessions',
     'voice_consents',
     'voice_name_clips',
+    // W5-7 (1251, 1254): third-party client portal contacts and explicit document shares never enter a test copy.
+    'portal_contacts',
+    'portal_shared_documents',
   ],
   'Audit, security, usage and operational history': [
     'audit_log',
@@ -51,6 +54,7 @@ export const skippedTables = {
     'company_plan_events',
     'company_plan_tier_events',
     'drive_events',
+    'portal_events',
     'ledger_activations',
     'ledger_period_events',
     'ai_calls',

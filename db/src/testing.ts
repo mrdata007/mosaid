@@ -83,6 +83,10 @@ async function openFreshPg(adminUrl: string): Promise<{ db: Db; url: string }> {
           IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'app_staff') THEN
             CREATE ROLE app_staff NOLOGIN NOBYPASSRLS;
           END IF;
+          -- 1250's customer portal role (zero table grants, EXECUTE on portal.* only), same reason.
+          IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'app_portal') THEN
+            CREATE ROLE app_portal NOLOGIN NOBYPASSRLS;
+          END IF;
         END $$;
       `);
     } finally {

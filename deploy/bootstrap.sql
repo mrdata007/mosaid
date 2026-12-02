@@ -41,6 +41,11 @@ GRANT app_user, app_auth TO erp_api;
 \ir notice-reader-login.sql
 \endif
 
+-- 1250: the customer portal's isolated database login (member of app_portal ONLY), when its password is given.
+\if :{?portal_password}
+\ir portal-login.sql
+\endif
+
 -- 0064 creates auth.file_key_probe() with `SET app.key_probe = 'on'`. Since PostgreSQL 15 a
 -- non-superuser may attach a custom (placeholder) setting to a function only with SET privilege on
 -- it, so without this grant the migrations (and a pg_restore of a dump) fail as erp_migrator with

@@ -137,6 +137,9 @@ export * from './ops/company-onboarding.js';
 // Finance agent V1 (0706-0710)
 import { FINANCE_OPS } from './ops/finance.js';
 export * from './ops/finance.js';
+// W5-7 Customer portal (company-side management ops; 1250-1255)
+import { PORTAL_OPS } from './ops/portal.js';
+export * from './ops/portal.js';
 
 /** Every public operation. The API registry must hold exactly these (api/test/registry-meta). */
 export const ALL_OPS: readonly OpDef[] = [...CORE_OPS, ...AUTH_OPS, ...PEOPLE_OPS, ...CATALOG_OPS, ...STOCK_OPS, ...PRODUCTION_OPS, ...PARTNERS_OPS, ...SALES_OPS, ...INVOICING_OPS, ...ANALYSIS_OPS, ...CHATTER_OPS, ...ACCOUNTING_OPS, ...MONEY_OPS, ...OPENING_ITEMS_OPS, ...PURCHASING_OPS, ...INVENTORY_OPS, ...PLAN_OPS, ...DRIVE_OPS, ...SITES_OPS, ...PROJECTS_OPS, ...ATTENDANCE_OPS, ...TENDERS_OPS, ...CONTRACTS_OPS, ...NOTICES_OPS, ...RECO_OPS, ...NOTICE_AI_OPS, ...WHOLESALE_OPS, ...PORTFOLIO_OPS, ...RETURNS_OPS, ...CREDIT_OPS, ...REPS_OPS, ...VOICE_OPS, ...VOICE_CHAT_OPS, ...CONNECTORS_OPS, ...INBOX_OPS, ...AI_OPS, ...PACK_OPS, ...CRM_OPS, ...MAIL_OPS, ...IMPORTS_OPS, ...LEDGER_OPS,
@@ -170,6 +173,8 @@ export const ALL_OPS: readonly OpDef[] = [...CORE_OPS, ...AUTH_OPS, ...PEOPLE_OP
   ...FINANCE_OPS,
   // Mosaid IA text chat (0850)
   ...TEXT_CHAT_OPS,
+  // W5-7 Customer portal company-side ops (1250-1255)
+  ...PORTAL_OPS,
 ];
 
 export * from './procurement.js';

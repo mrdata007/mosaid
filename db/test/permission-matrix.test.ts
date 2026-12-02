@@ -378,6 +378,7 @@ export const MATRIX: readonly Probe[] = [
   { code: 'bank.reconcile', alsoNeeds: 'cash.manage', deny: 'forbidden_role', kind: 'call', run: q => q(`DO $$ BEGIN
     PERFORM app.bank_confirm_once(gen_random_uuid(),gen_random_uuid(),'[{}]');
     EXCEPTION WHEN raise_exception THEN IF SQLERRM <> 'not_found' THEN RAISE; END IF; END $$`) },
+  { code: 'portal.manage', kind: 'call', deny: 'forbidden_role', run: (q) => q(`SELECT app.portal_contacts_list(NULL)`) },
 ];
 
 let t: TestDb;
