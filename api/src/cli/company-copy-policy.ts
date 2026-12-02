@@ -120,6 +120,8 @@ export const skippedTables = {
     'salary_advance_recoveries',
     'pay_run_payments',
     'payroll_transfer_batches',
+    // 1171 (P1-12): the owner's voids of exported transfer files
+    'payroll_transfer_batch_voids',
     'ledger_payroll_settlement_events',
     // 1120: the CNSS préétablis (names, CNSS numbers, family allowances), their lines, and the declarations handed out
     'cnss_preetablis',

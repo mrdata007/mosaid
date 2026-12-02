@@ -360,3 +360,83 @@ describe('run payments (4432 / 4441 / 44525) posted under pay_run and AI wall', 
       .rejects.toThrow('transfer_already_paid');
   });
 });
+
+// 1171 (P1-12): once a transfer file is exported (and not voided), the wages of the people in it go through the bank
+// only: cash / cheque wages are refused (wages_in_transfer_file) beyond what is due to the people outside the file.
+describe('P1-12: no cash or cheque wages for the people in an exported bank file', () => {
+  const RECORD = `SELECT app._payroll_transfer_batch_record($1, 'csv', $2, 1, $3, $4, $5, '{}'::jsonb)::text AS id`;
+  const VOID = `SELECT app.payroll_transfer_batch_void_once($1, $2, $3)::text AS id`;
+  const LIST_BATCHES = `SELECT app.payroll_transfer_batches_list($1) AS r`;
+  const payCount = async (run: string) => (await admin<{ n: number }>(
+    `SELECT count(*)::int AS n FROM pay_run_payments WHERE company_id = $1 AND run_id = $2`, [a.companyId, run]))[0]!.n;
+
+  it('refused after export, allowed for the person outside the file, allowed after an owner void; a voided file lets a new one be exported', async () => {
+    const run6 = await openAndPostMonth(a, 2026, 6, []);
+    const tdata = (await one<{ d: Json }>(as(a, 'rh'), `SELECT app._payroll_run_transfer_data($1, NULL) AS d`, [run6])).d;
+    const bens = tdata.beneficiaries as { employee_id: string; net_to_pay_centimes: number }[];
+    expect(bens.map((x) => x.employee_id)).toEqual([emp1]); // emp2 is paid in cash: not in the file
+    const inFile = Number(bens[0]!.net_to_pay_centimes);
+    const due = Number((await one<{ r: Json }>(as(a, 'rh'), LIST_PAY, [run6])).r.totals.wages.due_centimes);
+    const outside = due - inFile; // emp2's net to pay
+    expect(inFile).toBeGreaterThan(0);
+    expect(outside).toBeGreaterThan(0);
+
+    // Before any file: nothing changes (a cash payment of 1 centime is accepted, then counted against "outside").
+    await q(as(a, 'owner'), PAY_RUN, [randomUUID(), run6, 'wages', 'especes', '2026-06-30', 1, null, cashBox, null, 'Avant fichier']);
+    const batch1 = (await one<{ id: string }>(as(a, 'rh'), RECORD, [run6, bankId, inFile, 'paie-06.csv', 'c'.repeat(64)])).id;
+
+    // After the export: cash or cheque for the people in the file is refused, nothing written.
+    await expect(q(as(a, 'owner'), PAY_RUN, [randomUUID(), run6, 'wages', 'especes', '2026-06-30', inFile, null, cashBox, null, null]))
+      .rejects.toThrow('wages_in_transfer_file');
+    await expect(q(as(a, 'owner'), PAY_RUN, [randomUUID(), run6, 'wages', 'cheque', '2026-06-30', outside, bankId, null, 'CHQ-1', null]))
+      .rejects.toThrow('wages_in_transfer_file'); // outside - 1 centime is all that is left outside the file
+    expect(await payCount(run6)).toBe(1);
+
+    // The person outside the file can still be paid in cash (exactly what is left outside the file), not one centime more.
+    await q(as(a, 'owner'), PAY_RUN, [randomUUID(), run6, 'wages', 'especes', '2026-06-30', outside - 1, null, cashBox, null, 'Hors fichier']);
+    await expect(q(as(a, 'owner'), PAY_RUN, [randomUUID(), run6, 'wages', 'especes', '2026-06-30', 1, null, cashBox, null, null]))
+      .rejects.toThrow('wages_in_transfer_file');
+    expect(await payCount(run6)).toBe(2);
+
+    // The void: owner only, a reason, once; an unknown file is not found.
+    await expect(q(as(a, 'rh'), VOID, [randomUUID(), batch1, 'Pas envoyé'])).rejects.toThrow('forbidden_role');
+    await expect(q(as(a, 'owner'), VOID, [randomUUID(), batch1, '  '])).rejects.toThrow('reason_required');
+    await expect(q(as(a, 'owner'), VOID, [randomUUID(), randomUUID(), 'Pas envoyé'])).rejects.toThrow('not_found');
+    await expect(q(as(b, 'owner'), VOID, [randomUUID(), batch1, 'Pas envoyé'])).rejects.toThrow();
+    const ev = randomUUID();
+    expect((await one<{ id: string }>(as(a, 'owner'), VOID, [ev, batch1, 'Fichier jamais envoyé'])).id).toBe(batch1);
+    expect((await one<{ id: string }>(as(a, 'owner'), VOID, [ev, batch1, 'Fichier jamais envoyé'])).id).toBe(batch1); // replay
+    await expect(q(as(a, 'owner'), VOID, [randomUUID(), batch1, 'Encore'])).rejects.toThrow('invalid_transition');
+    const listed = (await one<{ r: Json[] }>(as(a, 'rh'), LIST_BATCHES, [run6])).r;
+    expect(listed).toHaveLength(1);
+    expect(listed[0]).toMatchObject({ id: batch1, void_reason: 'Fichier jamais envoyé' });
+    expect(listed[0]!.voided_at).toBeTruthy();
+    // The void is append-only.
+    await expect(admin(`UPDATE payroll_transfer_batch_voids SET reason = 'x' WHERE batch_id = $1`, [batch1])).rejects.toThrow();
+    await expect(admin(`DELETE FROM payroll_transfer_batch_voids WHERE batch_id = $1`, [batch1])).rejects.toThrow();
+
+    // A voided file does not count for transfer_exists: a new file is exported without confirm_reissue, and it blocks
+    // cash for the people in it again.
+    const batch2 = (await one<{ id: string }>(as(a, 'rh'), RECORD, [run6, bankId, inFile, 'paie-06-b.csv', 'd'.repeat(64)])).id;
+    await expect(q(as(a, 'owner'), PAY_RUN, [randomUUID(), run6, 'wages', 'especes', '2026-06-30', 1000, null, cashBox, null, null]))
+      .rejects.toThrow('wages_in_transfer_file');
+    await expect(q(as(a, 'rh'), RECORD, [run6, bankId, inFile, 'paie-06-c.csv', 'e'.repeat(64)])).rejects.toThrow('transfer_exists');
+
+    // Once every live file is voided, the person in it can be paid in cash; the bank transfer of the rest still works.
+    await q(as(a, 'owner'), VOID, [randomUUID(), batch2, 'Paiement en espèces décidé']);
+    await q(as(a, 'owner'), PAY_RUN, [randomUUID(), run6, 'wages', 'especes', '2026-06-30', 1000, null, cashBox, null, 'Après annulation']);
+    await q(as(a, 'owner'), PAY_RUN, [randomUUID(), run6, 'wages', 'virement', '2026-06-30', inFile - 1000, bankId, null, 'VIR-0626', null]);
+    const end = (await one<{ r: Json }>(as(a, 'rh'), LIST_PAY, [run6])).r;
+    expect(end.totals.wages.remaining_centimes).toBe(0);
+    expect(await payCount(run6)).toBe(4);
+  });
+
+  it('recording the bank transfer itself stays possible while the file is live', async () => {
+    const run7 = await openAndPostMonth(a, 2026, 7, []);
+    const tdata = (await one<{ d: Json }>(as(a, 'rh'), `SELECT app._payroll_run_transfer_data($1, NULL) AS d`, [run7])).d;
+    const inFile = (tdata.beneficiaries as { net_to_pay_centimes: number }[]).reduce((s, x) => s + Number(x.net_to_pay_centimes), 0);
+    await q(as(a, 'rh'), RECORD, [run7, bankId, inFile, 'paie-07.csv', 'f'.repeat(64)]);
+    await q(as(a, 'owner'), PAY_RUN, [randomUUID(), run7, 'wages', 'virement', '2026-07-31', inFile, bankId, null, 'VIR-0726', null]);
+    expect(await payCount(run7)).toBe(1);
+  });
+});

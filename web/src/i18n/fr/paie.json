@@ -393,6 +393,7 @@
     "simt_name_empty": "Nom en caractères latins manquant pour {{detail}} (requis par le format SIMT ; utilisez le CSV ou complétez le nom).",
     "transfer_already_paid": "Les salaires nets de cette paie sont déjà marqués payés (le virement dépasse le reste à payer).",
     "transfer_exists": "Un fichier de virement a déjà été généré pour cette paie.",
+    "wages_in_transfer_file": "Ces salaires sont dans le fichier de virement déjà généré : ils partent par la banque. Pour payer autrement (espèces, chèque) une personne du fichier, le propriétaire doit d'abord annuler le fichier de virement.",
     "run_empty": "Aucun salarié à payer par virement sur cette paie.",
     "invalid_amount": "Le montant saisi n'est pas valide.",
     "invalid_date": "La date choisie n'est pas valide (ou future).",
@@ -629,7 +630,15 @@
     "needColumns": "Choisissez au moins une colonne.",
     "reissuePrompt": "Un fichier a déjà été généré le {{date}} ; n'envoyez pas les deux.",
     "reissueAmount": "Montant du dernier envoi : {{total}}.",
-    "reissueConfirm": "Régénérer quand même"
+    "reissueConfirm": "Régénérer quand même",
+    "void": "Annuler le fichier de virement",
+    "voidHelp": "À faire seulement si ce fichier n'a pas été envoyé à la banque. Une fois annulé, les personnes du fichier peuvent être payées autrement et un nouveau fichier peut être généré. L'annulation est gardée dans l'historique.",
+    "voidReason": "Motif",
+    "voidConfirm": "Annuler le fichier",
+    "voidClose": "Fermer",
+    "voided": "Fichier de virement annulé.",
+    "voidedChip": "Annulé",
+    "voidedLine": "Annulé : {{reason}}"
   },
   "advances": {
     "title": "Avances sur salaire",
