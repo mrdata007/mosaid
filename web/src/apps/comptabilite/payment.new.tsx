@@ -5,7 +5,9 @@
 // the allocations in the same call, so the payment and its allocations are one write (one event id, PIN asked by the
 // API client, money.tsx rules). Nothing is computed here: the amounts are typed; the sum is only checked against the
 // payment so a typing mistake is said before the PIN (the database refuses over_allocated again).
-import { paymentsRecord, supplierPaymentsRecord } from '@erp/contract';
+import { paymentsRecord, supplierPaymentsRecord, z } from '@erp/contract';
+import { useQuery } from '@tanstack/react-query';
+import { useSession } from '../../auth/session';
 import { useId, useState } from 'react';
 import { useApiClient } from '../../api/query';
 import { Money } from '../../i18n/Money';
@@ -64,6 +66,9 @@ export function NewPaymentDialog({ direction, onClose }: { direction: Direction;
   const ids = useId();
   const [text, setText] = useState('');
   const [partner, setPartner] = useState<Partner | null>(null);
+  const { transport } = useSession();
+  const reservations = useQuery({ queryKey:['issued.supplier-reservations',partner?.id], enabled:direction==='out' && !!partner, retry:false,
+    queryFn:() => client.route(() => transport.post('/v1/instrument-print/reservations',{ id:partner!.id }),z.array(z.string().uuid())) });
   const f = usePaymentFields('', direction);
   const open = useOpenDocuments(direction, partner?.id ?? '', partner?.name ?? '', partner !== null);
   const [proof, setProof] = useState<Record<string, ProofForm>>({});
@@ -150,6 +155,7 @@ export function NewPaymentDialog({ direction, onClose }: { direction: Direction;
                 <p className="o-dialog__text">{label(k(direction === 'in' ? 'allocate.noneIn' : 'allocate.noneOut'))}</p>
               ) : (
                 open.docs.map((d) => <div key={d.id}><DocRow doc={d} value={typed[d.id] ?? ''} disabled={w.busy} onChange={(v) => setTyped((t) => ({ ...t, [d.id]: v }))} amountLabel={label(k('allocate.amount'))} />
+                  {reservations.data?.includes(d.id) && <small>{label('compta:issuedCheque.reservedBill')}</small>}
                   {typed[d.id]?.trim() && <SettlementEvidence text={s => label(k('fiscal.' + s))} value={proof[d.id] ?? {}} change={v => setProof(prev => ({ ...prev, [d.id]: v }))} disabled={w.busy} />}</div>)
               )}
             </fieldset>

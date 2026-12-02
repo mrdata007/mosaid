@@ -29,6 +29,7 @@ import {
   driveFoldersGet,
   driveFoldersList,
   driveFoldersMove,
+  driveFoldersRoles,
   driveFoldersSave,
   driveFoldersSetAccess,
   DriveMime,
@@ -123,6 +124,13 @@ export const DRIVE_ENTRIES = [
     params: (i) => [i.folderId, JSON.stringify(i.rules.map((r) => ({ role_id: r.roleId, level: r.level })))],
     guard: { permission: 'drive.manage' },
     map: ok,
+  }),
+  // 1156 (Issue #115): active non-owner roles for the folder-access picker (drive.manage only; no permission codes).
+  registerOp(driveFoldersRoles, {
+    sql: `SELECT id::text AS id, name FROM app.drive_access_roles()`,
+    params: () => [],
+    guard: { permission: 'drive.manage' },
+    map: (rows) => rows.map((r) => ({ id: str(r.id), name: str(r.name) })),
   }),
 
   // ---- documents --------------------------------------------------------------------------------

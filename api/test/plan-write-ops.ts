@@ -265,6 +265,8 @@ export const PLAN_WRITE_OPS: readonly string[] = [
   'payments.record',
   'payments.release_allocation',
   'payments.set_status',
+  'payroll._transfer_batch_record',
+  'payroll.advance_give',
   'payroll.cnss_bds_record',
   'payroll.cnss_preetabli_import',
   // Payroll C11 (1110-1111): the annual salary declaration's data
@@ -290,6 +292,7 @@ export const PLAN_WRITE_OPS: readonly string[] = [
   'payroll.run_compute',
   'payroll.run_fill',
   'payroll.run_open',
+  'payroll.run_pay',
   'payroll.run_post',
   'payroll.run_reverse',
   'payroll.settings_set',

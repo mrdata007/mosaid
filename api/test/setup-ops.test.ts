@@ -787,6 +787,7 @@ const BODIES: Record<string, () => Promise<object>> = {
   // invalid_event (a file is used by the person who uploaded it), which is past the guard.
   'drive_folders.list': async () => ({ includeArchived: true }),
   'drive_folders.get': async () => ({ id: await driveFolder() }),
+  'drive_folders.roles': async () => ({}),
   'drive_folders.save': async () => ({ clientEventId: randomUUID(), name: `Dossier ${uniq()}`, parentId: await driveFolder() }),
   'drive_folders.move': async () => ({ id: await newDriveFolder(), parentId: await driveFolder() }),
   'drive_folders.archive': async () => ({ id: await newDriveFolder(), archived: true }),
@@ -1261,6 +1262,20 @@ const BODIES: Record<string, () => Promise<object>> = {
   'payroll.payslips_list': async () => ({ runId: randomUUID() }),
   // Payroll C7 (0976): an unknown payslip answers not_found
   'payroll.payslip_print': async () => ({ payslipId: randomUUID(), paidOn: null }),
+  // Payroll C8 (1000-1003)
+  'payroll.payment_sources': async () => ({}),
+  'payroll.advances_list': async () => ({}),
+  'payroll.advance_get': async () => ({ advanceId: randomUUID() }),
+  'payroll.advance_give': async () => ({
+    clientEventId: randomUUID(), employeeId: prod.e1, amountCentimes: 50000, givenOn: '2026-03-15',
+    method: 'virement', bankAccountId: null, cashRegisterId: null, recoverMode: 'next', recoverCentimes: null, note: null,
+  }),
+  'payroll.run_payments_list': async () => ({ runId: randomUUID() }),
+  'payroll.run_pay': async () => ({
+    clientEventId: randomUUID(), runId: randomUUID(), kind: 'wages', method: 'virement', paidOn: '2026-03-31',
+    amountCentimes: 100000, bankAccountId: null, cashRegisterId: null, reference: null, note: null,
+  }),
+  'payroll.transfer_batches_list': async () => ({ runId: randomUUID() }),
   // W4-4 (1030-1031): occasional outside workers; an unknown payee / payment answers not_found, a new payee gets a fresh CIN
   'payroll.occasional_payees_list': async () => ({}),
   'payroll.occasional_payee_save': async () => ({

@@ -7,7 +7,7 @@
 // list (archive is a gear action), the rules per folder in the list (drive_folders.list has no access: the two
 // group columns are replica-only stubs; gap A-DO-2), deleting a tag category (no op: refused in plain words).
 import { folderLabel } from './folder-label';
-import { driveFoldersArchive, driveFoldersGet, driveFoldersList, driveFoldersMove, driveFoldersSave, driveFoldersSetAccess, driveTagsList, driveTagsSaveCategory, rolesAssignable, type OpOutput } from '@erp/contract';
+import { driveFoldersArchive, driveFoldersGet, driveFoldersList, driveFoldersMove, driveFoldersRoles, driveFoldersSave, driveFoldersSetAccess, driveTagsList, driveTagsSaveCategory, type OpOutput } from '@erp/contract';
 import { useMemo } from 'react';
 import { Link } from 'react-router';
 import { ApiFailure } from '../../api/errors';
@@ -188,9 +188,10 @@ function useFolderOptions(): Option[] {
   return all.map((f) => ({ value: f.id, label: folderPath(all, f.id, folderLabel) }));
 }
 function useRoleOptions(): Option[] {
-  // roles the caller may give (owner: all active roles); the owner role is never listed (set_access refuses it)
-  const q = useOp(rolesAssignable, {});
-  return (q.data ?? []).filter((r) => !r.isOwner).map((r) => ({ value: r.id, label: r.name }));
+  // active non-owner company roles for folder ACLs (drive.manage; owner role excluded by server)
+  const granted = usePermissions();
+  const q = useOp(driveFoldersRoles, {}, { enabled: granted.has('drive.manage') });
+  return (q.data ?? []).map((r) => ({ value: r.id, label: r.name }));
 }
 
 const nameField: F = { id: 'name', labelKey: k('espaces.fields.name'), widget: 'char', required: true, placeholderKey: k('espaces.fields.namePlaceholder'), get: (d) => d.name, set: (d, v) => ({ ...d, name: String(v) }) };
