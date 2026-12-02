@@ -452,9 +452,19 @@ it('refuses a generic cancel or bounce of a handed-over paper and keeps the cheq
       .rejects.toThrow('issued_paper_managed');
     expect(await status()).toBe('recorded');
   }
+  // deposited releases nothing: still allowed; a generic bounce of the deposited paper is refused.
+  await query(c.as('finance'), "SELECT app.set_payment_status_once($1,$2,'out','deposited',$3)", [randomUUID(), paymentId, today]);
+  expect(await status()).toBe('deposited');
+  await expect(query(c.as('finance'), "SELECT app.set_payment_status_once($1,$2,'out','bounced',$3)", [randomUUID(), paymentId, today]))
+    .rejects.toThrow('issued_paper_managed');
+  expect(await status()).toBe('deposited');
   await protectedQuery("SELECT app.instrument_outcome($1,$2,'cashed',$3,NULL,NULL)", [randomUUID(), paper, today]);
   expect(await status()).toBe('cleared');
   expect(await value(who, 'SELECT app.issued_get($1) AS v', [paper])).toMatchObject({ outcome: 'cashed' });
+  // A cashed handed-over cheque is not bounced from the generic op either (cheque module or bank match only).
+  await expect(query(c.as('finance'), "SELECT app.set_payment_status_once($1,$2,'out','bounced',$3)", [randomUUID(), paymentId, today]))
+    .rejects.toThrow('issued_paper_managed');
+  expect(await status()).toBe('cleared');
 });
 
 it('keeps a free-payee clearance comment out of the rejection reason', async () => {

@@ -462,11 +462,11 @@ describe('chain 02: procure to pay + cheque locks', () => {
     // 'given' (0993:432 only instrument_outcome touches it; 0991:311-318 reservations count prepared/printed only),
     // the bill reopened and a second payment was accepted; the real cheque could then never be recorded as cashed.
     // Now the generic op refuses (issued_paper_managed) for a handed-over paper; its outcome goes through instrument_outcome.
-    expect(cancel.body, 'refusal names the cheque module').toEqual({ code: 'issued_paper_managed' });
     expect.soft(cancel.status, 'generic cancel of a paper-linked payment must be refused').not.toBe(200);
     expect.soft(billAfter, 'bill must stay settled by the handed-over cheque').toMatchObject({ openCentimes: 0, paymentState: 'in_payment' });
     expect.soft(again.status, 'second payment of the same bill must be refused').not.toBe(200);
     expect.soft(cashed.statusCode, 'the handed-over cheque must stay recordable as cashed').toBe(200);
+    expect(cancel.body, 'refusal names the cheque module').toEqual({ code: 'issued_paper_managed' });
     const lines = await assertLedgerBalanced(seq);
     console.log('P0-2a ledger', JSON.stringify(lines));
     // The cancel and the second payment wrote nothing; cashing the real cheque clears it from the bank

@@ -9,8 +9,9 @@
 --
 -- Fix: the generic wrapper refuses, with issued_paper_managed, any move that releases allocations ('bounced',
 -- 'cancelled') on a payment linked to a handed-over paper (issued_instruments.state = 'given', payment_id = it)
--- whose outcome is still open (payment 'recorded' or 'deposited': not yet cashed or rejected). Those outcomes go
--- through the cheque module (app.instrument_outcome, 0993) which keeps the paper, its reason and its PIN.
+-- whose payment is 'recorded', 'deposited' or 'cleared' (a cashed cheque is not bounced from the generic op either).
+-- Those outcomes go through the cheque module (app.instrument_outcome, 0993: cashed -> rejected with a reason and
+-- its PIN) or the bank-statement bounce. An already bounced / cancelled payment keeps invalid_transition (0035).
 -- Moves that release nothing (deposited / cleared) stay as they were. app.set_payment_status itself is NOT changed:
 -- app.instrument_outcome (0993:432) and the bank-statement match (0270:59, bounce / clear) call it directly and keep
 -- working. Customer payments ('in') have no issued paper and are untouched.
@@ -48,7 +49,7 @@ CREATE OR REPLACE FUNCTION app.set_payment_status_once(p_event uuid, p_payment_i
            FROM public.issued_instruments i
            JOIN public.payments x ON x.company_id = i.company_id AND x.id = i.payment_id
           WHERE i.company_id = app.current_company_id() AND i.payment_id = p_payment_id
-            AND i.state = 'given' AND x.status IN ('recorded', 'deposited')) THEN
+            AND i.state = 'given' AND x.status = ANY ('{recorded,deposited,cleared}'::app.payment_status[])) THEN
       RAISE EXCEPTION 'issued_paper_managed';
     END IF;
     PERFORM app.set_payment_status(p_payment_id, p_status, p_on);
