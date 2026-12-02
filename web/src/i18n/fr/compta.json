@@ -259,7 +259,8 @@
       "instrument": "Numéro",
       "bank": "Banque",
       "drawer": "Tireur",
-      "dueDate": "Échéance"
+      "dueDate": "Échéance",
+      "rejectReason": "Motif de rejet"
     },
     "receive": "Recevoir",
     "send": "Envoyer",
@@ -526,7 +527,10 @@
         "title": "Annuler le paiement",
         "body": "Le paiement est annulé. Les factures qu'il payait redeviennent dues ; un paiement en espèces est repris dans la caisse.",
         "confirm": "Annuler le paiement"
-      }
+      },
+      "rejectReason": "Motif de rejet",
+      "rejectReasonPlaceholder": "Choisir un motif (facultatif)",
+      "rejectReasonDetail": "Précisez le motif"
     },
     "new": {
       "title": "Nouveau paiement",
@@ -897,7 +901,14 @@
     "noBooks": "Aucun chéquier actif.",
     "saved": "Chèque enregistré.",
 
-    "uncalibrated": "Imprimante non calibrée. Imprimez sur papier ordinaire en taille réelle (100 %), puis confirmez le test de position par transparence."
+    "uncalibrated": "Imprimante non calibrée. Imprimez sur papier ordinaire en taille réelle (100 %), puis confirmez le test de position par transparence.",
+    "category": "Catégorie (hors fournisseur)",
+    "categoryNone": "Aucune (bénéficiaire libre)",
+    "categoryAccount": "Compte CGNC : {{code}}",
+    "categoryPayrollHint": "Catégorie paie / RH : protégée contre tout accès IA.",
+    "rejectReasonSelect": "Motif de rejet",
+    "rejectReasonChoose": "Choisir un motif…",
+    "rejectReasonDetail": "Précision du motif"
   },
   "portefeuille": {
     "columns": {
@@ -933,6 +944,26 @@
       "cleared": "Encaissé",
       "bounced": "Impayé",
       "cancelled": "Annulé"
+    },
+    "alerts": {
+      "title": "Alertes chèques et effets",
+      "lcnOutTitle_one": "{{count}} LCN fournisseur à échéance cette semaine",
+      "lcnOutTitle_other": "{{count}} LCN fournisseurs à échéance cette semaine",
+      "lcnInTitle_one": "{{count}} LCN client à échéance cette semaine",
+      "lcnInTitle_other": "{{count}} LCN clients à échéance cette semaine",
+      "lcnDueTotal": "Total :",
+      "lcnDueToday": "Aujourd’hui",
+      "lcnDueInDays_one": "Dans {{count}} jour",
+      "lcnDueInDays_other": "Dans {{count}} jours",
+      "circulationTitle": "Chèques en circulation",
+      "circulationCount_one": "{{count}} chèque émis non encaissé",
+      "circulationCount_other": "{{count}} chèques émis non encaissés",
+      "bankBalance": "Solde bancaire disponible",
+      "bankBalanceAsOf": "au {{date}}",
+      "projectedBalance": "Solde prévisionnel",
+      "dangerText": "Attention : les chèques en circulation dépassent le solde bancaire disponible.",
+      "warningText": "Vigilance : les chèques en circulation absorbent presque tout le solde bancaire disponible.",
+      "unknownBalanceText": "Aucun solde bancaire enregistré pour comparer avec les chèques en circulation."
     }
   },
   "remises": {
@@ -977,7 +1008,8 @@
     "total": "Total de la remise",
     "actions": {
       "done": "Valider",
-      "cancel": "Annuler la remise"
+      "cancel": "Annuler la remise",
+      "print": "Imprimer le bordereau (PDF)"
     },
     "cancel": {
       "title": "Annuler la remise",

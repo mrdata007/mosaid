@@ -9,6 +9,7 @@ import { useNavigate } from 'react-router';
 import { useOp } from '../../api/query';
 import { i18n } from '../../i18n';
 import { Money } from '../../i18n/Money';
+import { ChequeAlertsBanner } from './cheque-alerts';
 import { NewChequeDialog } from './cheque.new';
 import { Shape } from '../../mosaid/Shape';
 import { useAction } from '../../shell/ActionPage';
@@ -101,6 +102,7 @@ export const PORTEFEUILLE_LIST = defineLocalList<typeof instrumentsList, Instrum
   createStub: false,
   createDialog: NewChequeDialog,
   createNeeds: ['cheques.prepare', 'supplier_payments.view'],
+  banner: ChequeAlertsBanner,
   rowOpens: false,
   useInput: usePortfolioInput,
   page: (all, q) =>
@@ -192,6 +194,7 @@ export function PortfolioBoard() {
   return (
     <div className="o-view o-kanban-view">
       <ViewControlPanel search={PORTFOLIO_SEARCH} prefsKey={PORTEFEUILLE_LIST.key} showNew={false} />
+      <ChequeAlertsBanner />
       <div className="o-content o-kanban-content">{body}</div>
     </div>
   );

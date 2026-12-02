@@ -346,12 +346,12 @@ describe('M-C-80 Portefeuille', () => {
 });
 
 describe('M-C-81 Remise en banque', () => {
-  it('a done slip is read only with its REM- number, no Valider, no print', async () => {
+  it('a done slip is read only with its REM- number, no Valider, and offers the remittance PDF print button', async () => {
     renderAt(`/a/comptabilite/remises/${slipId(1)}`);
     expect((await screen.findAllByText('REM-2026-0001')).length).toBeGreaterThan(0);
     expect(screen.getByText('4410', { exact: false })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Valider' })).toBeNull();
-    expect(screen.queryByRole('button', { name: /Imprimer/ })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Imprimer le bordereau (PDF)' })).toBeVisible();
   });
 
   it('a new slip: pick a depositable cheque, Enregistrer (draft, no PIN), then Valider sends one event id', async () => {

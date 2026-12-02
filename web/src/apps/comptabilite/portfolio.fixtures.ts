@@ -12,7 +12,10 @@ import {
   billsLateList,
   companySetLateBillDays,
   customersStatement,
+  instrumentsAlerts,
   instrumentsList,
+  instrumentsRejectionReasons,
+  issuedNonSupplierCategories,
   type OpInput,
   type OpOutput,
 } from '@erp/contract';
@@ -76,11 +79,32 @@ export function demoInstruments(): Instrument[] {
   ];
 }
 
+export const DEMO_REJECTION_REASONS: OpOutput<typeof instrumentsRejectionReasons> = [
+  { code: 'absence_ou_insuffisance_provision', appliesTo: 'cheque', circularRef: 'BAM 5/G/97', labelFr: 'Absence ou insuffisance de provision', labelAr: 'انعدام أو عدم كفاية المؤونة', requiresDetail: false },
+  { code: 'opposition_perte', appliesTo: 'cheque', circularRef: 'BAM 5/G/97', labelFr: 'Opposition pour perte', labelAr: 'التعرض بسبب الضياع', requiresDetail: false },
+  { code: 'compte_cloture', appliesTo: 'both', circularRef: 'BAM 5/G/97', labelFr: 'Compte clôturé', labelAr: 'حساب مغلق', requiresDetail: false },
+  { code: 'signature_non_conforme', appliesTo: 'cheque', circularRef: 'BAM 5/G/97', labelFr: 'Signature non conforme ou absente', labelAr: 'توقيع غير مطابق أو غائب', requiresDetail: false },
+  { code: 'lcn_provision_insuffisante', appliesTo: 'lcn', circularRef: 'LCN', labelFr: 'Provision insuffisante à l’échéance', labelAr: 'عدم كفاية المؤونة عند الاستحقاق', requiresDetail: false },
+  { code: 'lcn_ordre_non_payer', appliesTo: 'lcn', circularRef: 'LCN', labelFr: 'Ordre de ne pas payer ou contestation du tiré', labelAr: 'أمر بعدم الأداء أو منازعة المسحوب عليه', requiresDetail: false },
+  { code: 'autre', appliesTo: 'both', circularRef: null, labelFr: 'Autre motif (préciser)', labelAr: 'سبب آخر (يرجى التحديد)', requiresDetail: true },
+];
+
+export const DEMO_NON_SUPPLIER_CATEGORIES: OpOutput<typeof issuedNonSupplierCategories> = [
+  { code: 'salaires', accountCode: '4432', isPayroll: true, labelFr: 'Salaires (rémunérations dues au personnel)', labelAr: 'الأجور (مستحقات المستخدمين)' },
+  { code: 'cnss', accountCode: '4441', isPayroll: true, labelFr: 'CNSS (cotisations sociales)', labelAr: 'الصندوق الوطني للضمان الاجتماعي' },
+  { code: 'ir', accountCode: '44525', isPayroll: true, labelFr: 'IR sur salaires', labelAr: 'الضريبة على الدخل (الأجور)' },
+  { code: 'tva', accountCode: '4456', isPayroll: false, labelFr: 'TVA due (État)', labelAr: 'الضريبة على القيمة المضافة المستحقة' },
+  { code: 'loyer', accountCode: '6131', isPayroll: false, labelFr: 'Loyers et charges locatives', labelAr: 'الكراء والتحملات الكرائية' },
+  { code: 'autre_tiers', accountCode: '4488', isPayroll: false, labelFr: 'Autre tiers (hors fournisseur)', labelAr: 'طرف آخر (غير مورد)' },
+];
+
 export interface PortfolioOptions {
   /** Today (Casablanca), default 2026-11-18 (a Wednesday). */
   today?: string;
   /** The late-bill settings, default 60 / 120. */
   lateDays?: { firstDays: number; secondDays: number };
+  /** Optional override for instruments.alerts response. */
+  alerts?: OpOutput<typeof instrumentsAlerts>;
 }
 
 /** instruments.list, bank_deposits.*, customers.statement, bills.late_list, company.set_late_bill_days over one state. */
@@ -340,8 +364,31 @@ export function portfolioServer(opts: PortfolioOptions = {}) {
     return data({ ok: true });
   }
 
+  const defaultAlerts: OpOutput<typeof instrumentsAlerts> = opts.alerts ?? {
+    asOf: today,
+    weekEnd: addDays(today, 6),
+    lcnDueThisWeek: {
+      outgoing: { count: 0, totalCentimes: 0, items: [] },
+      incoming: { count: 0, totalCentimes: 0, items: [] },
+    },
+    circulationVsBalance: {
+      inCirculationCount: 0,
+      inCirculationCentimes: 0,
+      bankBalanceCentimes: null,
+      bankBalanceAsOf: null,
+      projectedBalanceCentimes: null,
+      alertLevel: 'ok',
+      accounts: [],
+    },
+  };
+
   const entries: FixtureEntry[] = [
     fixture(instrumentsList, (i) => list(i)),
+    fixture(instrumentsRejectionReasons, (i) =>
+      DEMO_REJECTION_REASONS.filter((r) => !i.kind || r.appliesTo === 'both' || r.appliesTo === i.kind),
+    ),
+    fixture(instrumentsAlerts, () => defaultAlerts),
+    fixture(issuedNonSupplierCategories, () => DEMO_NON_SUPPLIER_CATEGORIES),
     fixture(bankDepositsList, (i) => [...slips.values()].filter((s) => !i.status || s.status === i.status).sort((a, b) => b.createdAtLocal.localeCompare(a.createdAtLocal) || b.id.localeCompare(a.id)).map(summary)),
     { op: bankDepositsGet, answer: (raw) => {
       const s = slips.get((raw as { id: string }).id);

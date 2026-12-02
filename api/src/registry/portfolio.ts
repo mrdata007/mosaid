@@ -11,7 +11,9 @@ import {
   billsLateList,
   companySetLateBillDays,
   customersStatement,
+  instrumentsAlerts,
   instrumentsList,
+  instrumentsRejectionReasons,
 } from '@erp/contract';
 import { registerOp } from '../op-registry.js';
 import { idOf, int, ok, str, strOrNull } from '../rows.js';
@@ -37,7 +39,7 @@ export const PORTFOLIO_ENTRIES = [
                  x.bank_name, x.drawer_name, x.amount_centimes::text AS amount, x.paid_on::text AS paid_on, x.due_date::text AS due_date,
                  x.agreed_due_date::text AS agreed_due_date, x.status::text AS status, x.status_changed_on::text AS status_changed_on,
                  x.partner_id::text AS partner_id, x.partner_name, x.days_late, x.bank_deposit_id::text AS bank_deposit_id,
-                 x.bank_deposit_status, x.bank_deposit_number
+                 x.bank_deposit_status, x.bank_deposit_number, x.reject_reason_code, x.reject_reason
             FROM app.instruments_portfolio($1::jsonb) x`,
     params: (i) => [
       JSON.stringify({
@@ -74,7 +76,21 @@ export const PORTFOLIO_ENTRIES = [
         bankDepositId: strOrNull(r.bank_deposit_id),
         bankDepositStatus: strOrNull(r.bank_deposit_status) as never,
         bankDepositNumber: strOrNull(r.bank_deposit_number),
+        rejectReasonCode: strOrNull(r.reject_reason_code) as never,
+        rejectReason: strOrNull(r.reject_reason),
       })),
+  }),
+  registerOp(instrumentsRejectionReasons, {
+    sql: `SELECT app.instrument_rejection_reasons_list($1) AS v`,
+    params: (i) => [i.kind],
+    guard: 'member',
+    map: (rows) => (rows[0]?.v ?? []) as never,
+  }),
+  registerOp(instrumentsAlerts, {
+    sql: `SELECT app.cheques_alerts($1::date) AS v`,
+    params: (i) => [i.asOf],
+    guard: { anyOf: ['payments.view', 'supplier_payments.view'] },
+    map: (rows) => rows[0]?.v as never,
   }),
   registerOp(bankDepositsList, {
     sql: `WITH g AS (SELECT app.require_permission('payments.view') AS ok)

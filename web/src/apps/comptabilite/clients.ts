@@ -305,6 +305,7 @@ function paymentForm(direction: Direction): FormDef<Payment, PaymentDraft, Alloc
       { id: 'bank', labelKey: p('fields.bank'), widget: 'char', get: (_d, r) => r?.bankName ?? null, readOnly: () => true, hidden: (r) => !r?.bankName },
       { id: 'drawer', labelKey: p('fields.drawer'), widget: 'char', get: (_d, r) => r?.drawerName ?? null, readOnly: () => true, hidden: (r) => !r?.drawerName },
       { id: 'dueDate', labelKey: p('fields.dueDate'), widget: 'date', get: (_d, r) => r?.dueDate ?? null, readOnly: () => true, hidden: (r) => !r?.dueDate },
+      { id: 'rejectReason', labelKey: p('fields.rejectReason'), widget: 'char', get: (_d, r) => r?.rejectReason ?? null, readOnly: () => true, hidden: (r) => !r?.rejectReason },
     ],
     // Mosaid: the allocations as lines (Odoo shows them only behind the "1 Facture" smart button)
     tabs: [{ id: 'allocations', labelKey: p('tabAllocations') }],

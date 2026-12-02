@@ -1,6 +1,6 @@
 import {
   instrumentBookAccounts, instrumentBooksCreate, instrumentBooksGet, instrumentBooksList,
-  issuedCancel, issuedDocumentReserved, issuedGet, issuedList, issuedSave, leavesVoid,
+  issuedCancel, issuedDocumentReserved, issuedGet, issuedList, issuedNonSupplierCategories, issuedSave, leavesVoid,
 } from '@erp/contract';
 import { registerOp } from '../op-registry.js';
 import { idOf, int, jsonOf, ok, snakeKeys } from '../rows.js';
@@ -48,5 +48,9 @@ export const ISSUED_INSTRUMENT_ENTRIES = [
   registerOp(issuedDocumentReserved, {
     sql: 'SELECT app.document_reserved($1) AS reserved',
     params: (input) => [input.documentId], guard: read, map: (rows) => ({ reservedCentimes: int(rows[0]?.reserved) }),
+  }),
+  registerOp(issuedNonSupplierCategories, {
+    sql: 'SELECT app.cheque_non_supplier_categories_list() AS v',
+    params: () => [], guard: read, map: (rows) => (rows[0]?.v ?? []) as never,
   }),
 ];
