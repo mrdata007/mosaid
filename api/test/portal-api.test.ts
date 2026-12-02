@@ -411,4 +411,16 @@ describe('W5-7 Portal HTTP API security & flows', () => {
     expect(tables.has('portal_shared_documents')).toBe(true);
     expect(tables.has('portal_events')).toBe(true);
   });
+
+  it('portal.contacts_invite post-hook never bypasses SESSION_PROOF_HEADER ordering in /v1/op/:name', async () => {
+    const { readFile } = await import('node:fs/promises');
+    const serverSrc = await readFile(new URL('../src/server.ts', import.meta.url), 'utf8');
+    const inviteIdx = serverSrc.indexOf("entry.op.name === 'portal.contacts_invite'");
+    const proofIdx = serverSrc.indexOf('if (observedProof !== undefined)');
+    expect(inviteIdx).toBeGreaterThan(-1);
+    expect(proofIdx).toBeGreaterThan(inviteIdx);
+    // No early `return { data:` inside the portal.contacts_invite block before SESSION_PROOF_HEADER.
+    const between = serverSrc.slice(inviteIdx, proofIdx);
+    expect(between).not.toMatch(/\breturn\s+\{\s*data\s*:/);
+  });
 });

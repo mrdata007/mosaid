@@ -310,6 +310,7 @@ export function buildServer(deps: ServerDeps): FastifyInstance {
         }
         : sessions;
       const data = await runOp({ pool: deps.db, sessions: resolve, now, filesMasterKey: config.filesMasterKey ?? null }, entry, token, input.data);
+      let result: unknown = data;
       if (entry.op.name === 'portal.contacts_invite' && data && typeof data === 'object') {
         const inv = data as {
           email?: string;
@@ -339,12 +340,12 @@ export function buildServer(deps: ServerDeps): FastifyInstance {
             req.log.warn({ op: 'portal.contacts_invite' }, 'portal_invite_mail_failed');
           }
         }
-        return { data: { ...(data as Record<string, unknown>), emailSent } };
+        result = { ...(data as Record<string, unknown>), emailSent };
       }
       if (observedProof !== undefined) {
         reply.header(SESSION_PROOF_HEADER, observedProof).header('cache-control', 'private, no-store');
       }
-      return { data };
+      return { data: result };
     });
   });
 

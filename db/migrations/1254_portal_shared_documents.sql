@@ -361,7 +361,8 @@ ALTER POLICY company_file_keys_company ON public.company_file_keys
     company_id = (SELECT app.current_company_id())
     OR current_setting('app.key_probe', true) = 'on'
     OR (
-      nullif(current_setting('portal.company_id', true), '') IS NOT NULL
+      nullif(current_setting('app.user_id', true), '') IS NULL
+      AND nullif(current_setting('portal.company_id', true), '') IS NOT NULL
       AND company_id = nullif(current_setting('portal.company_id', true), '')::uuid
     )
   );

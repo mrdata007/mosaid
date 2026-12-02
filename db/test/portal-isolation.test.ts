@@ -547,4 +547,76 @@ describe('W5-7 DB isolation, money parity, RH wall & AI wall', () => {
     await t.asUser(A.as('owner'), (q) => q(`SELECT app.portal_contact_revoke($1::uuid)`, [invited.id]));
     await expect(asPortal((q) => q('SELECT portal.me($1)', [sessHash]))).rejects.toThrow('no_session');
   });
+
+  it('FORCE RLS portal.company_id branch is dead whenever app.user_id is set (defense in depth)', async () => {
+    // Ensure Company A has both a company_onboarding_metadata row and a company_file_keys row.
+    await t.asAdmin(async (q) => {
+      await q(
+        `INSERT INTO public.company_onboarding_metadata (company_id, vat_label)
+         VALUES ($1::uuid, 'TVA-A')
+         ON CONFLICT (company_id) DO NOTHING`,
+        [A.co.companyId],
+      );
+      const existing = await q<{ id: string }>(
+        `SELECT id::text FROM public.company_file_keys WHERE company_id = $1::uuid LIMIT 1`,
+        [A.co.companyId],
+      );
+      if (!existing[0]) {
+        await q(`INSERT INTO public.company_file_keys (id, company_id, wrapped_key) VALUES ($1::uuid, $2::uuid, $3)`, [
+          randomUUID(),
+          A.co.companyId,
+          'k1:' + Buffer.alloc(60, 5).toString('base64'),
+        ]);
+      }
+    });
+
+    // Under an internal session (app.user_id set for Company B), setting portal.company_id to Company A
+    // MUST still return 0 rows of Company A from both FORCE RLS tables even as app_owner.
+    await t.db.exec('BEGIN');
+    try {
+      await t.db.exec('SET LOCAL ROLE app_owner');
+      await t.db.query(`SELECT set_config('app.user_id', $1, true), set_config('app.company_id', $2, true), set_config('portal.company_id', $3, true)`, [
+        B.userIds.owner,
+        B.companyId,
+        A.co.companyId,
+      ]);
+      const metaRows = await t.db.query<{ company_id: string }>(
+        `SELECT company_id::text FROM public.company_onboarding_metadata WHERE company_id = $1::uuid`,
+        [A.co.companyId],
+      );
+      const keyRows = await t.db.query<{ company_id: string }>(
+        `SELECT company_id::text FROM public.company_file_keys WHERE company_id = $1::uuid`,
+        [A.co.companyId],
+      );
+      expect(metaRows).toEqual([]);
+      expect(keyRows).toEqual([]);
+      await t.db.exec('ROLLBACK');
+    } catch (err) {
+      await t.db.exec('ROLLBACK');
+      throw err;
+    }
+
+    // Conversely, with NO app.user_id (portal session context) and portal.company_id = A, app_owner reads ONLY A.
+    await t.db.exec('BEGIN');
+    try {
+      await t.db.exec('SET LOCAL ROLE app_owner');
+      await t.db.query(`SELECT set_config('app.user_id', '', true), set_config('app.company_id', '', true), set_config('portal.company_id', $1, true)`, [
+        A.co.companyId,
+      ]);
+      const metaRows = await t.db.query<{ company_id: string }>(
+        `SELECT company_id::text FROM public.company_onboarding_metadata WHERE company_id = $1::uuid`,
+        [A.co.companyId],
+      );
+      const keyRows = await t.db.query<{ company_id: string }>(
+        `SELECT company_id::text FROM public.company_file_keys WHERE company_id = $1::uuid`,
+        [A.co.companyId],
+      );
+      expect(metaRows.length).toBe(1);
+      expect(keyRows.length).toBeGreaterThanOrEqual(1);
+      await t.db.exec('ROLLBACK');
+    } catch (err) {
+      await t.db.exec('ROLLBACK');
+      throw err;
+    }
+  });
 });

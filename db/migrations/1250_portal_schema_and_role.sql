@@ -232,7 +232,8 @@ ALTER POLICY company_onboarding_metadata_company ON public.company_onboarding_me
   USING (
     company_id = (SELECT app.current_company_id())
     OR (
-      nullif(current_setting('portal.company_id', true), '') IS NOT NULL
+      nullif(current_setting('app.user_id', true), '') IS NULL
+      AND nullif(current_setting('portal.company_id', true), '') IS NOT NULL
       AND company_id = nullif(current_setting('portal.company_id', true), '')::uuid
     )
   );
