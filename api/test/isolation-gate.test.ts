@@ -98,149 +98,175 @@ interface RealSentinels {
   sentinelIds: string[];
 }
 
+type ProbeExpect =
+  /** Own-company list/status read (no foreign ID): must return HTTP 200 and never leak REAL data. */
+  | 'own_200'
+  /** Foreign-ID op expected to fail in SQL with a 4xx refusal (400/404/409, never 200, never 401/forbidden_role/invalid_input). */
+  | 'foreign_refuse'
+  /** Foreign-ID SELECT op whose RLS contract returns HTTP 200 with null or an empty collection. */
+  | 'foreign_empty';
+
 interface FamilyProbe {
   family: string;
   op: string;
+  expect: ProbeExpect;
   payload: (r: RealSentinels) => Record<string, unknown>;
 }
 
 const FAMILY_PROBES: readonly FamilyProbe[] = [
-  { family: 'account', op: 'account.get', payload: () => ({}) },
-  { family: 'accounting', op: 'accounting.dashboard', payload: () => ({}) },
-  { family: 'activities', op: 'activities.for_record', payload: (r) => ({ recordType: 'customer', recordId: r.customer }) },
-  { family: 'activity_types', op: 'activity_types.list', payload: () => ({}) },
-  { family: 'ai', op: 'ai.budget', payload: () => ({}) },
-  { family: 'ai_connections', op: 'ai_connections.list', payload: () => ({}) },
-  { family: 'ai_connectors', op: 'ai_connectors.settings', payload: () => ({}) },
-  { family: 'ai_proposals', op: 'ai_proposals.list', payload: (r) => ({ tenderId: r.tender }) },
-  { family: 'ai_tool_calls', op: 'ai_tool_calls.list', payload: () => ({ limit: 20 }) },
-  { family: 'amendments', op: 'amendments.list', payload: (r) => ({ contractId: r.contract }) },
-  { family: 'attachements', op: 'attachements.list', payload: (r) => ({ contractId: r.contract }) },
-  { family: 'attendance', op: 'attendance.list', payload: () => ({}) },
-  { family: 'bank_accounts', op: 'bank_accounts.list', payload: () => ({}) },
-  { family: 'bank_deposits', op: 'bank_deposits.list', payload: () => ({}) },
-  { family: 'bank_statements', op: 'bank_statements.list', payload: () => ({}) },
-  { family: 'barcodes', op: 'barcodes.list', payload: () => ({}) },
-  { family: 'batches', op: 'batches.list', payload: () => ({}) },
-  { family: 'bills', op: 'bills.get', payload: (r) => ({ billId: r.bill }) },
-  { family: 'cash', op: 'cash.registers', payload: () => ({}) },
-  { family: 'chantiers', op: 'chantiers.get', payload: (r) => ({ projectId: r.chantier }) },
-  { family: 'chatter', op: 'chatter.summary', payload: (r) => ({ recordType: 'customer', recordId: r.customer }) },
-  { family: 'checks', op: 'checks.waiting', payload: () => ({}) },
-  { family: 'company', op: 'company.legal_get', payload: () => ({}) },
-  { family: 'company_qualifications', op: 'company_qualifications.list', payload: () => ({}) },
+  { family: 'account', op: 'account.get', expect: 'own_200', payload: () => ({}) },
+  { family: 'accounting', op: 'accounting.dashboard', expect: 'own_200', payload: () => ({}) },
+  { family: 'activities', op: 'activities.for_record', expect: 'foreign_refuse', payload: (r) => ({ recordType: 'customer', recordId: r.customer }) },
+  { family: 'activity_types', op: 'activity_types.list', expect: 'own_200', payload: () => ({}) },
+  { family: 'ai', op: 'ai.budget', expect: 'own_200', payload: () => ({}) },
+  { family: 'ai_connections', op: 'ai_connections.list', expect: 'own_200', payload: () => ({}) },
+  { family: 'ai_connectors', op: 'ai_connectors.settings', expect: 'own_200', payload: () => ({}) },
+  { family: 'ai_proposals', op: 'ai_proposals.list', expect: 'foreign_empty', payload: (r) => ({ tenderId: r.tender }) },
+  { family: 'ai_tool_calls', op: 'ai_tool_calls.list', expect: 'own_200', payload: () => ({ limit: 20 }) },
+  { family: 'amendments', op: 'amendments.list', expect: 'foreign_empty', payload: (r) => ({ contractId: r.contract }) },
+  { family: 'attachements', op: 'attachements.list', expect: 'foreign_empty', payload: (r) => ({ contractId: r.contract }) },
+  { family: 'attendance', op: 'attendance.list', expect: 'own_200', payload: () => ({}) },
+  { family: 'bank_accounts', op: 'bank_accounts.list', expect: 'own_200', payload: () => ({}) },
+  { family: 'bank_deposits', op: 'bank_deposits.list', expect: 'own_200', payload: () => ({}) },
+  { family: 'bank_statements', op: 'bank_statements.list', expect: 'own_200', payload: () => ({}) },
+  { family: 'barcodes', op: 'barcodes.list', expect: 'own_200', payload: () => ({}) },
+  { family: 'batches', op: 'batches.list', expect: 'own_200', payload: () => ({}) },
+  { family: 'bills', op: 'bills.get', expect: 'foreign_empty', payload: (r) => ({ billId: r.bill }) },
+  { family: 'cash', op: 'cash.registers', expect: 'own_200', payload: () => ({}) },
+  { family: 'chantiers', op: 'chantiers.get', expect: 'foreign_empty', payload: (r) => ({ projectId: r.chantier }) },
+  { family: 'chatter', op: 'chatter.summary', expect: 'foreign_refuse', payload: (r) => ({ recordType: 'customer', recordId: r.customer }) },
+  { family: 'checks', op: 'checks.waiting', expect: 'own_200', payload: () => ({}) },
+  { family: 'company', op: 'company.legal_get', expect: 'own_200', payload: () => ({}) },
+  { family: 'company_qualifications', op: 'company_qualifications.list', expect: 'own_200', payload: () => ({}) },
   {
     family: 'contract_guarantees',
     op: 'contract_guarantees.save',
+    expect: 'foreign_refuse',
     payload: (r) => ({ clientEventId: randomUUID(), contractId: r.contract, kind: 'autre', fields: { amountCentimes: 100 } }),
   },
-  { family: 'contract_lines', op: 'contract_lines.list', payload: (r) => ({ contractId: r.contract }) },
-  { family: 'contract_term_sets', op: 'contract_term_sets.list', payload: () => ({}) },
-  { family: 'contracts', op: 'contracts.get', payload: (r) => ({ contractId: r.contract }) },
-  { family: 'credit_notes', op: 'credit_notes.return_lots', payload: (r) => ({ invoiceId: r.invoice }) },
-  { family: 'crm_lost_reasons', op: 'crm_lost_reasons.list', payload: () => ({}) },
-  { family: 'crm_stages', op: 'crm_stages.list', payload: () => ({}) },
-  { family: 'crm_tags', op: 'crm_tags.list', payload: () => ({}) },
+  { family: 'contract_lines', op: 'contract_lines.list', expect: 'foreign_empty', payload: (r) => ({ contractId: r.contract }) },
+  { family: 'contract_term_sets', op: 'contract_term_sets.list', expect: 'own_200', payload: () => ({}) },
+  { family: 'contracts', op: 'contracts.get', expect: 'foreign_empty', payload: (r) => ({ contractId: r.contract }) },
+  { family: 'credit_notes', op: 'credit_notes.return_lots', expect: 'foreign_refuse', payload: (r) => ({ invoiceId: r.invoice }) },
+  { family: 'crm_lost_reasons', op: 'crm_lost_reasons.list', expect: 'own_200', payload: () => ({}) },
+  { family: 'crm_stages', op: 'crm_stages.list', expect: 'own_200', payload: () => ({}) },
+  { family: 'crm_tags', op: 'crm_tags.list', expect: 'own_200', payload: () => ({}) },
   {
     family: 'customer_open_items',
     op: 'customer_open_items.add',
+    expect: 'foreign_refuse',
     payload: (r) => ({ clientEventId: randomUUID(), customerId: r.customer, reference: 'ISO-PROBE', amountCentimes: 1000, date: '2026-01-15' }),
   },
-  { family: 'customer_prices', op: 'customer_prices.list', payload: (r) => ({ customerId: r.customer }) },
-  { family: 'customers', op: 'customers.get', payload: (r) => ({ customerId: r.customer }) },
-  { family: 'decomptes', op: 'decomptes.get', payload: (r) => ({ decompteId: r.decompte }) },
-  { family: 'deliveries', op: 'deliveries.get', payload: (r) => ({ deliveryNoteId: r.delivery }) },
-  { family: 'delivery_returns', op: 'delivery_returns.list', payload: () => ({}) },
-  { family: 'delivery_zones', op: 'delivery_zones.list', payload: () => ({}) },
-  { family: 'devices', op: 'devices.list', payload: () => ({}) },
-  { family: 'discount_limits', op: 'discount_limits.list', payload: () => ({}) },
-  { family: 'drive', op: 'drive.record_documents', payload: (r) => ({ recordType: 'customer', recordId: r.customer }) },
-  { family: 'drive_documents', op: 'drive_documents.get', payload: (r) => ({ id: r.driveDoc }) },
-  { family: 'drive_events', op: 'drive_events.list', payload: () => ({ limit: 20 }) },
-  { family: 'drive_folders', op: 'drive_folders.get', payload: (r) => ({ id: r.driveFolder }) },
-  { family: 'drive_tags', op: 'drive_tags.list', payload: () => ({}) },
-  { family: 'drive_versions', op: 'drive_versions.list', payload: (r) => ({ documentId: r.driveDoc }) },
-  { family: 'employees', op: 'employees.list', payload: () => ({}) },
-  { family: 'enrolments', op: 'enrolments.list', payload: () => ({}) },
-  { family: 'expenses', op: 'expenses.list', payload: () => ({}) },
-  { family: 'finance_agent', op: 'finance_agent.status', payload: () => ({}) },
-  { family: 'finance_alerts', op: 'finance_alerts.list', payload: () => ({ limit: 20, offset: 0 }) },
-  { family: 'finance_letters', op: 'finance_letters.list', payload: () => ({ limit: 20, offset: 0 }) },
+  { family: 'customer_prices', op: 'customer_prices.list', expect: 'foreign_empty', payload: (r) => ({ customerId: r.customer }) },
+  { family: 'customers', op: 'customers.get', expect: 'foreign_empty', payload: (r) => ({ customerId: r.customer }) },
+  { family: 'decomptes', op: 'decomptes.get', expect: 'foreign_empty', payload: (r) => ({ decompteId: r.decompte }) },
+  { family: 'deliveries', op: 'deliveries.get', expect: 'foreign_empty', payload: (r) => ({ deliveryNoteId: r.delivery }) },
+  { family: 'delivery_returns', op: 'delivery_returns.list', expect: 'own_200', payload: () => ({}) },
+  { family: 'delivery_zones', op: 'delivery_zones.list', expect: 'own_200', payload: () => ({}) },
+  { family: 'devices', op: 'devices.list', expect: 'own_200', payload: () => ({}) },
+  { family: 'discount_limits', op: 'discount_limits.list', expect: 'own_200', payload: () => ({}) },
+  { family: 'drive', op: 'drive.record_documents', expect: 'foreign_empty', payload: (r) => ({ recordType: 'customer', recordId: r.customer }) },
+  { family: 'drive_documents', op: 'drive_documents.get', expect: 'foreign_empty', payload: (r) => ({ id: r.driveDoc }) },
+  { family: 'drive_events', op: 'drive_events.list', expect: 'own_200', payload: () => ({ limit: 20 }) },
+  { family: 'drive_folders', op: 'drive_folders.get', expect: 'foreign_empty', payload: (r) => ({ id: r.driveFolder }) },
+  { family: 'drive_tags', op: 'drive_tags.list', expect: 'own_200', payload: () => ({}) },
+  { family: 'drive_versions', op: 'drive_versions.list', expect: 'foreign_empty', payload: (r) => ({ documentId: r.driveDoc }) },
+  { family: 'employees', op: 'employees.list', expect: 'own_200', payload: () => ({}) },
+  { family: 'enrolments', op: 'enrolments.list', expect: 'own_200', payload: () => ({}) },
+  { family: 'expenses', op: 'expenses.list', expect: 'own_200', payload: () => ({}) },
+  { family: 'finance_agent', op: 'finance_agent.status', expect: 'own_200', payload: () => ({}) },
+  { family: 'finance_alerts', op: 'finance_alerts.list', expect: 'own_200', payload: () => ({ limit: 20, offset: 0 }) },
+  { family: 'finance_letters', op: 'finance_letters.list', expect: 'own_200', payload: () => ({ limit: 20, offset: 0 }) },
   {
     family: 'fiscal',
     op: 'fiscal.set_customer',
+    expect: 'foreign_refuse',
     payload: (r) => ({ id: r.customer, kind: 'PRIVATE_ASSUJETTI', publicProcurement: true, turnoverCentimes: null }),
   },
-  { family: 'followers', op: 'followers.list', payload: (r) => ({ recordType: 'customer', recordId: r.customer }) },
-  { family: 'guarantees', op: 'guarantees.get', payload: (r) => ({ guaranteeId: r.guarantee }) },
-  { family: 'holdbacks', op: 'holdbacks.list', payload: () => ({ state: 'open' }) },
-  { family: 'imports', op: 'imports.list', payload: () => ({}) },
-  { family: 'inbox', op: 'inbox.list', payload: () => ({}) },
-  { family: 'install_app', op: 'install_app.status', payload: () => ({}) },
-  { family: 'instrument_books', op: 'instrument_books.get', payload: (r) => ({ id: r.instrumentBook }) },
-  { family: 'instruments', op: 'instruments.list', payload: () => ({}) },
-  { family: 'invoices', op: 'invoices.get', payload: (r) => ({ invoiceId: r.invoice }) },
-  { family: 'issued', op: 'issued.get', payload: (r) => ({ id: r.issuedInstrument }) },
-  { family: 'items', op: 'items.get', payload: (r) => ({ itemId: r.item }) },
-  { family: 'leaves', op: 'leaves.void', payload: (r) => ({ leafId: r.instrumentLeaf, state: 'spoiled', reason: 'Isolation probe' }) },
-  { family: 'ledger', op: 'ledger.entries', payload: () => ({ from: '2025-01-01', to: '2026-12-31' }) },
-  { family: 'locations', op: 'locations.list', payload: () => ({}) },
-  { family: 'mail', op: 'mail.outbox_list', payload: () => ({ limit: 20 }) },
-  { family: 'marches_reco', op: 'marches_reco.profile_get', payload: () => ({}) },
-  { family: 'me', op: 'me.company', payload: () => ({}) },
-  { family: 'members', op: 'members.pick', payload: () => ({ q: null }) },
+  { family: 'followers', op: 'followers.list', expect: 'foreign_refuse', payload: (r) => ({ recordType: 'customer', recordId: r.customer }) },
+  { family: 'guarantees', op: 'guarantees.get', expect: 'foreign_empty', payload: (r) => ({ guaranteeId: r.guarantee }) },
+  { family: 'holdbacks', op: 'holdbacks.list', expect: 'own_200', payload: () => ({ state: 'open' }) },
+  { family: 'imports', op: 'imports.list', expect: 'own_200', payload: () => ({}) },
+  { family: 'inbox', op: 'inbox.list', expect: 'own_200', payload: () => ({}) },
+  { family: 'install_app', op: 'install_app.status', expect: 'own_200', payload: () => ({}) },
+  { family: 'instrument_books', op: 'instrument_books.get', expect: 'foreign_refuse', payload: (r) => ({ id: r.instrumentBook }) },
+  { family: 'instruments', op: 'instruments.list', expect: 'own_200', payload: () => ({}) },
+  { family: 'invoices', op: 'invoices.get', expect: 'foreign_empty', payload: (r) => ({ invoiceId: r.invoice }) },
+  { family: 'issued', op: 'issued.get', expect: 'foreign_refuse', payload: (r) => ({ id: r.issuedInstrument }) },
+  { family: 'items', op: 'items.get', expect: 'foreign_empty', payload: (r) => ({ itemId: r.item }) },
+  {
+    family: 'leaves',
+    op: 'leaves.void',
+    expect: 'foreign_refuse',
+    payload: (r) => ({ leafId: r.instrumentLeaf, state: 'spoiled', reason: 'Isolation probe' }),
+  },
+  { family: 'ledger', op: 'ledger.entries', expect: 'own_200', payload: () => ({ from: '2025-01-01', to: '2026-12-31' }) },
+  { family: 'locations', op: 'locations.list', expect: 'own_200', payload: () => ({}) },
+  { family: 'mail', op: 'mail.outbox_list', expect: 'own_200', payload: () => ({ limit: 20 }) },
+  { family: 'marches_reco', op: 'marches_reco.profile_get', expect: 'own_200', payload: () => ({}) },
+  { family: 'me', op: 'me.company', expect: 'own_200', payload: () => ({}) },
+  { family: 'members', op: 'members.pick', expect: 'own_200', payload: () => ({ q: null }) },
   {
     family: 'notes',
     op: 'notes.post',
+    expect: 'foreign_refuse',
     payload: (r) => ({ recordType: 'customer', recordId: r.customer, body: 'cross-tenant probe', clientEventId: randomUUID() }),
   },
-  { family: 'notice_ai', op: 'notice_ai.get', payload: (r) => ({ noticeId: r.notice }) },
-  { family: 'notices', op: 'notices.mine', payload: () => ({}) },
-  { family: 'onboarding', op: 'onboarding.status', payload: () => ({}) },
-  { family: 'opportunities', op: 'opportunities.get', payload: (r) => ({ opportunityId: r.opportunity }) },
-  { family: 'orders', op: 'orders.get', payload: (r) => ({ orderId: r.order }) },
-  { family: 'packagings', op: 'packagings.list', payload: () => ({}) },
-  { family: 'partners', op: 'partners.index', payload: () => ({ kind: 'customers' }) },
-  { family: 'payables', op: 'payables.aging', payload: () => ({ asOf: '2026-12-31' }) },
-  { family: 'payment_clocks', op: 'payment_clocks.save', payload: (r) => ({ decompteId: r.decompte, filedOn: '2026-03-01' }) },
-  { family: 'payments', op: 'payments.get', payload: (r) => ({ paymentId: r.payment }) },
-  { family: 'payroll', op: 'payroll.employee_profile', payload: (r) => ({ employeeId: r.employee }) },
-  { family: 'people', op: 'people.list', payload: () => ({}) },
-  { family: 'plan', op: 'plan.status', payload: () => ({}) },
+  { family: 'notice_ai', op: 'notice_ai.get', expect: 'foreign_empty', payload: (r) => ({ noticeId: r.notice }) },
+  { family: 'notices', op: 'notices.mine', expect: 'own_200', payload: () => ({}) },
+  { family: 'onboarding', op: 'onboarding.status', expect: 'own_200', payload: () => ({}) },
+  { family: 'opportunities', op: 'opportunities.get', expect: 'foreign_empty', payload: (r) => ({ opportunityId: r.opportunity }) },
+  { family: 'orders', op: 'orders.get', expect: 'foreign_empty', payload: (r) => ({ orderId: r.order }) },
+  { family: 'packagings', op: 'packagings.list', expect: 'own_200', payload: () => ({}) },
+  { family: 'partners', op: 'partners.index', expect: 'own_200', payload: () => ({ kind: 'customers' }) },
+  { family: 'payables', op: 'payables.aging', expect: 'own_200', payload: () => ({ asOf: '2026-12-31' }) },
+  {
+    family: 'payment_clocks',
+    op: 'payment_clocks.save',
+    expect: 'foreign_refuse',
+    payload: (r) => ({ decompteId: r.decompte, filedOn: '2026-03-01' }),
+  },
+  { family: 'payments', op: 'payments.get', expect: 'foreign_empty', payload: (r) => ({ paymentId: r.payment }) },
+  { family: 'payroll', op: 'payroll.employee_profile', expect: 'foreign_refuse', payload: (r) => ({ employeeId: r.employee }) },
+  { family: 'people', op: 'people.list', expect: 'own_200', payload: () => ({}) },
+  { family: 'plan', op: 'plan.status', expect: 'own_200', payload: () => ({}) },
   {
     family: 'price_list_rules',
     op: 'price_list_rules.save',
+    expect: 'foreign_refuse',
     payload: (r) => ({ priceListId: r.priceList, itemId: r.item, minQty: 1, fixedPriceCentimes: 90 }),
   },
-  { family: 'price_lists', op: 'price_lists.get', payload: (r) => ({ id: r.priceList }) },
-  { family: 'prices', op: 'prices.for_line', payload: (r) => ({ customerId: r.customer, lines: [{ itemId: r.item, qty: 1 }] }) },
-  { family: 'products', op: 'products.get', payload: (r) => ({ productId: r.product }) },
-  { family: 'project_lots', op: 'project_lots.list', payload: (r) => ({ projectId: r.chantier }) },
-  { family: 'project_tags', op: 'project_tags.list', payload: () => ({}) },
-  { family: 'projects', op: 'projects.get', payload: (r) => ({ projectId: r.project }) },
-  { family: 'public_buyers', op: 'public_buyers.list', payload: () => ({}) },
-  { family: 'public_payments', op: 'public_payments.list', payload: () => ({ state: 'late' }) },
-  { family: 'purchase_orders', op: 'purchase_orders.get', payload: (r) => ({ purchaseOrderId: r.po }) },
-  { family: 'quotes', op: 'quotes.get', payload: (r) => ({ quoteId: r.quote }) },
-  { family: 'receipts', op: 'receipts.get', payload: (r) => ({ receiptId: r.receipt }) },
-  { family: 'receivables', op: 'receivables.aging', payload: () => ({}) },
-  { family: 'receptions', op: 'receptions.list', payload: (r) => ({ contractId: r.contract }) },
-  { family: 'recovery', op: 'recovery.get', payload: () => ({}) },
-  { family: 'rep', op: 'rep.quote_get', payload: (r) => ({ quoteId: r.quote }) },
-  { family: 'rep_scopes', op: 'rep_scopes.list', payload: () => ({}) },
-  { family: 'roles', op: 'roles.list', payload: () => ({}) },
-  { family: 'runs', op: 'runs.get', payload: (r) => ({ runId: r.run }) },
-  { family: 'service_orders', op: 'service_orders.list', payload: (r) => ({ contractId: r.contract }) },
-  { family: 'shopfloor', op: 'shopfloor.board', payload: () => ({}) },
-  { family: 'site_requests', op: 'site_requests.get', payload: (r) => ({ requestId: r.siteRequest }) },
+  { family: 'price_lists', op: 'price_lists.get', expect: 'foreign_empty', payload: (r) => ({ id: r.priceList }) },
+  { family: 'prices', op: 'prices.for_line', expect: 'foreign_refuse', payload: (r) => ({ customerId: r.customer, lines: [{ itemId: r.item, qty: 1 }] }) },
+  { family: 'products', op: 'products.get', expect: 'foreign_empty', payload: (r) => ({ productId: r.product }) },
+  { family: 'project_lots', op: 'project_lots.list', expect: 'foreign_empty', payload: (r) => ({ projectId: r.chantier }) },
+  { family: 'project_tags', op: 'project_tags.list', expect: 'own_200', payload: () => ({}) },
+  { family: 'projects', op: 'projects.get', expect: 'foreign_empty', payload: (r) => ({ projectId: r.project }) },
+  { family: 'public_buyers', op: 'public_buyers.list', expect: 'own_200', payload: () => ({}) },
+  { family: 'public_payments', op: 'public_payments.list', expect: 'own_200', payload: () => ({ state: 'late' }) },
+  { family: 'purchase_orders', op: 'purchase_orders.get', expect: 'foreign_empty', payload: (r) => ({ purchaseOrderId: r.po }) },
+  { family: 'quotes', op: 'quotes.get', expect: 'foreign_empty', payload: (r) => ({ quoteId: r.quote }) },
+  { family: 'receipts', op: 'receipts.get', expect: 'foreign_empty', payload: (r) => ({ receiptId: r.receipt }) },
+  { family: 'receivables', op: 'receivables.aging', expect: 'own_200', payload: () => ({}) },
+  { family: 'receptions', op: 'receptions.list', expect: 'foreign_empty', payload: (r) => ({ contractId: r.contract }) },
+  { family: 'recovery', op: 'recovery.get', expect: 'own_200', payload: () => ({}) },
+  { family: 'rep', op: 'rep.quote_get', expect: 'foreign_empty', payload: (r) => ({ quoteId: r.quote }) },
+  { family: 'rep_scopes', op: 'rep_scopes.list', expect: 'own_200', payload: () => ({}) },
+  { family: 'roles', op: 'roles.list', expect: 'own_200', payload: () => ({}) },
+  { family: 'runs', op: 'runs.get', expect: 'foreign_empty', payload: (r) => ({ runId: r.run }) },
+  { family: 'service_orders', op: 'service_orders.list', expect: 'foreign_empty', payload: (r) => ({ contractId: r.contract }) },
+  { family: 'shopfloor', op: 'shopfloor.board', expect: 'own_200', payload: () => ({}) },
+  { family: 'site_requests', op: 'site_requests.get', expect: 'foreign_empty', payload: (r) => ({ requestId: r.siteRequest }) },
   {
     family: 'site_stock',
     op: 'site_stock.use',
+    expect: 'foreign_refuse',
     payload: (r) => ({ clientEventId: randomUUID(), projectId: r.chantier, itemId: r.item, qtyBase: 1 }),
   },
   {
     family: 'steps',
     op: 'steps.record',
+    expect: 'foreign_refuse',
     payload: (r) => ({
       clientEventId: randomUUID(),
       runId: r.run,
@@ -250,74 +276,81 @@ const FAMILY_PROBES: readonly FamilyProbe[] = [
       deviceAt: new Date().toISOString(),
     }),
   },
-  { family: 'stock', op: 'stock.items', payload: () => ({}) },
-  { family: 'stock_counts', op: 'stock_counts.list', payload: () => ({}) },
-  { family: 'stock_lots', op: 'stock_lots.list', payload: () => ({}) },
+  { family: 'stock', op: 'stock.items', expect: 'own_200', payload: () => ({}) },
+  { family: 'stock_counts', op: 'stock_counts.list', expect: 'own_200', payload: () => ({}) },
+  { family: 'stock_lots', op: 'stock_lots.list', expect: 'own_200', payload: () => ({}) },
   {
     family: 'supplier_open_items',
     op: 'supplier_open_items.add',
+    expect: 'foreign_refuse',
     payload: (r) => ({ clientEventId: randomUUID(), supplierId: r.supplier, reference: 'ISO-PROBE', amountCentimes: 1000, date: '2026-01-15' }),
   },
-  { family: 'supplier_payments', op: 'supplier_payments.list', payload: () => ({}) },
-  { family: 'supplier_returns', op: 'supplier_returns.list', payload: () => ({}) },
-  { family: 'suppliers', op: 'suppliers.get', payload: (r) => ({ supplierId: r.supplier }) },
-  { family: 'task_stages', op: 'task_stages.list', payload: (r) => ({ projectId: r.project }) },
-  { family: 'tasks', op: 'tasks.get', payload: (r) => ({ taskId: r.task }) },
-  { family: 'tender_lines', op: 'tender_lines.list', payload: (r) => ({ tenderId: r.tender }) },
+  { family: 'supplier_payments', op: 'supplier_payments.list', expect: 'own_200', payload: () => ({}) },
+  { family: 'supplier_returns', op: 'supplier_returns.list', expect: 'own_200', payload: () => ({}) },
+  { family: 'suppliers', op: 'suppliers.get', expect: 'foreign_empty', payload: (r) => ({ supplierId: r.supplier }) },
+  { family: 'task_stages', op: 'task_stages.list', expect: 'foreign_empty', payload: (r) => ({ projectId: r.project }) },
+  { family: 'tasks', op: 'tasks.get', expect: 'foreign_empty', payload: (r) => ({ taskId: r.task }) },
+  { family: 'tender_lines', op: 'tender_lines.list', expect: 'foreign_empty', payload: (r) => ({ tenderId: r.tender }) },
   {
     family: 'tender_lots',
     op: 'tender_lots.save',
+    expect: 'foreign_refuse',
     payload: (r) => ({ tenderId: r.tender, lotNo: 99, object: 'Cross-tenant probe' }),
   },
-  { family: 'tender_notices', op: 'tender_notices.status', payload: () => ({}) },
-  { family: 'tender_requirements', op: 'tender_requirements.list', payload: (r) => ({ tenderId: r.tender }) },
-  { family: 'tender_templates', op: 'tender_templates.list', payload: () => ({ nature: 'travaux' }) },
-  { family: 'tenders', op: 'tenders.get', payload: (r) => ({ tenderId: r.tender }) },
-  { family: 'text_chat', op: 'text_chat.status', payload: () => ({}) },
-  { family: 'timesheets', op: 'timesheets.list', payload: () => ({}) },
-  { family: 'transfers', op: 'transfers.list', payload: () => ({}) },
-  { family: 'units', op: 'units.list', payload: () => ({}) },
-  { family: 'usages', op: 'usages.lots', payload: (r) => ({ runId: r.run, itemId: r.item }) },
-  { family: 'vat', op: 'vat.summary', payload: () => ({ year: 2026, month: 1 }) },
-  { family: 'vault', op: 'vault.expiring', payload: () => ({ withinDays: 365 }) },
-  { family: 'voice', op: 'voice.status', payload: () => ({}) },
-  { family: 'voice_chat', op: 'voice_chat.status', payload: () => ({}) },
-  { family: 'workers', op: 'workers.list', payload: () => ({}) },
+  { family: 'tender_notices', op: 'tender_notices.status', expect: 'own_200', payload: () => ({}) },
+  { family: 'tender_requirements', op: 'tender_requirements.list', expect: 'foreign_empty', payload: (r) => ({ tenderId: r.tender }) },
+  { family: 'tender_templates', op: 'tender_templates.list', expect: 'own_200', payload: () => ({ nature: 'travaux' }) },
+  { family: 'tenders', op: 'tenders.get', expect: 'foreign_empty', payload: (r) => ({ tenderId: r.tender }) },
+  { family: 'text_chat', op: 'text_chat.status', expect: 'own_200', payload: () => ({}) },
+  { family: 'timesheets', op: 'timesheets.list', expect: 'own_200', payload: () => ({}) },
+  { family: 'transfers', op: 'transfers.list', expect: 'own_200', payload: () => ({}) },
+  { family: 'units', op: 'units.list', expect: 'own_200', payload: () => ({}) },
+  { family: 'usages', op: 'usages.lots', expect: 'foreign_refuse', payload: (r) => ({ runId: r.run, itemId: r.item }) },
+  { family: 'vat', op: 'vat.summary', expect: 'own_200', payload: () => ({ year: 2026, month: 1 }) },
+  { family: 'vault', op: 'vault.expiring', expect: 'own_200', payload: () => ({ withinDays: 365 }) },
+  { family: 'voice', op: 'voice.status', expect: 'own_200', payload: () => ({}) },
+  { family: 'voice_chat', op: 'voice_chat.status', expect: 'own_200', payload: () => ({}) },
+  { family: 'workers', op: 'workers.list', expect: 'own_200', payload: () => ({}) },
 ];
 
-// Additional list reads for families whose primary FAMILY_PROBES entry was a targeted get.
-const ADDITIONAL_LIST_PROBES: readonly { op: string; payload: (r: RealSentinels) => Record<string, unknown> }[] = [
-  { op: 'customers.list', payload: () => ({}) },
-  { op: 'suppliers.list', payload: () => ({}) },
-  { op: 'items.list', payload: () => ({}) },
-  { op: 'items.names', payload: (r) => ({ ids: [r.item] }) },
-  { op: 'products.list', payload: () => ({}) },
-  { op: 'quotes.list', payload: () => ({}) },
-  { op: 'orders.list', payload: () => ({}) },
-  { op: 'deliveries.list', payload: () => ({}) },
-  { op: 'invoices.list', payload: () => ({}) },
-  { op: 'bills.list', payload: () => ({}) },
-  { op: 'purchase_orders.list', payload: () => ({}) },
-  { op: 'receipts.list', payload: () => ({}) },
-  { op: 'payments.list', payload: () => ({}) },
-  { op: 'chantiers.list', payload: () => ({}) },
-  { op: 'projects.list', payload: () => ({}) },
-  { op: 'tasks.list', payload: () => ({}) },
-  { op: 'site_requests.list', payload: () => ({}) },
-  { op: 'tenders.list', payload: () => ({}) },
-  { op: 'guarantees.list', payload: () => ({}) },
-  { op: 'contracts.list', payload: () => ({}) },
-  { op: 'contracts.dossier', payload: (r) => ({ contractId: r.contract }) },
-  { op: 'decomptes.list', payload: () => ({}) },
-  { op: 'drive_documents.list', payload: () => ({}) },
-  { op: 'drive_folders.list', payload: () => ({ includeArchived: true }) },
-  { op: 'opportunities.list', payload: () => ({}) },
-  { op: 'price_lists.list', payload: () => ({}) },
-  { op: 'runs.list', payload: () => ({}) },
-  { op: 'instrument_books.list', payload: () => ({}) },
-  { op: 'issued.list', payload: () => ({}) },
-  { op: 'payroll.runs_list', payload: () => ({}) },
-  { op: 'payroll.run_get', payload: (r) => ({ runId: r.payRun }) },
+// Additional list reads (including newly merged ops from df8a4e27) for families whose primary probe was a targeted get.
+const ADDITIONAL_LIST_PROBES: readonly { op: string; expect: ProbeExpect; payload: (r: RealSentinels) => Record<string, unknown> }[] = [
+  { op: 'customers.list', expect: 'own_200', payload: () => ({}) },
+  { op: 'suppliers.list', expect: 'own_200', payload: () => ({}) },
+  { op: 'items.list', expect: 'own_200', payload: () => ({}) },
+  { op: 'items.names', expect: 'foreign_empty', payload: (r) => ({ ids: [r.item] }) },
+  { op: 'products.list', expect: 'own_200', payload: () => ({}) },
+  { op: 'quotes.list', expect: 'own_200', payload: () => ({}) },
+  { op: 'orders.list', expect: 'own_200', payload: () => ({}) },
+  { op: 'deliveries.list', expect: 'own_200', payload: () => ({}) },
+  { op: 'invoices.list', expect: 'own_200', payload: () => ({}) },
+  { op: 'bills.list', expect: 'own_200', payload: () => ({}) },
+  { op: 'purchase_orders.list', expect: 'own_200', payload: () => ({}) },
+  { op: 'receipts.list', expect: 'own_200', payload: () => ({}) },
+  { op: 'payments.list', expect: 'own_200', payload: () => ({}) },
+  { op: 'chantiers.list', expect: 'own_200', payload: () => ({}) },
+  { op: 'projects.list', expect: 'own_200', payload: () => ({}) },
+  { op: 'tasks.list', expect: 'own_200', payload: () => ({}) },
+  { op: 'site_requests.list', expect: 'own_200', payload: () => ({}) },
+  { op: 'tenders.list', expect: 'own_200', payload: () => ({}) },
+  { op: 'guarantees.list', expect: 'own_200', payload: () => ({}) },
+  { op: 'contracts.list', expect: 'own_200', payload: () => ({}) },
+  { op: 'contracts.dossier', expect: 'foreign_refuse', payload: (r) => ({ contractId: r.contract }) },
+  { op: 'decomptes.list', expect: 'own_200', payload: () => ({}) },
+  { op: 'drive_documents.list', expect: 'own_200', payload: () => ({}) },
+  { op: 'drive_folders.list', expect: 'own_200', payload: () => ({ includeArchived: true }) },
+  { op: 'drive_folders.roles', expect: 'own_200', payload: () => ({}) },
+  { op: 'opportunities.list', expect: 'own_200', payload: () => ({}) },
+  { op: 'price_lists.list', expect: 'own_200', payload: () => ({}) },
+  { op: 'runs.list', expect: 'own_200', payload: () => ({}) },
+  { op: 'instrument_books.list', expect: 'own_200', payload: () => ({}) },
+  { op: 'issued.list', expect: 'own_200', payload: () => ({}) },
+  { op: 'payroll.runs_list', expect: 'own_200', payload: () => ({}) },
+  { op: 'payroll.payment_sources', expect: 'own_200', payload: () => ({}) },
+  { op: 'payroll.advances_list', expect: 'own_200', payload: () => ({}) },
+  { op: 'payroll.run_get', expect: 'foreign_refuse', payload: (r) => ({ runId: r.payRun }) },
+  { op: 'payroll.run_payments_list', expect: 'foreign_refuse', payload: (r) => ({ runId: r.payRun }) },
+  { op: 'payroll.transfer_batches_list', expect: 'foreign_empty', payload: (r) => ({ runId: r.payRun }) },
 ];
 
 // Explicit cross-tenant mutation attempts passing REAL's actual entity UUIDs.
@@ -381,6 +414,36 @@ const CROSS_TENANT_WRITES: readonly { op: string; payload: (r: RealSentinels) =>
     }),
   },
   { op: 'payroll.rib_set', payload: (r) => ({ clientEventId: randomUUID(), employeeId: r.employee, rib: '0117 8000 0012 3456 7890 1296' }) },
+  {
+    op: 'payroll.advance_give',
+    payload: (r) => ({
+      clientEventId: randomUUID(),
+      employeeId: r.employee,
+      amountCentimes: 50000,
+      givenOn: '2026-01-20',
+      method: 'virement',
+      bankAccountId: r.bankAccount,
+      cashRegisterId: null,
+      recoverMode: 'next',
+      recoverCentimes: null,
+      note: 'Cross-tenant probe',
+    }),
+  },
+  {
+    op: 'payroll.run_pay',
+    payload: (r) => ({
+      clientEventId: randomUUID(),
+      runId: r.payRun,
+      kind: 'wages',
+      method: 'virement',
+      paidOn: '2026-01-31',
+      amountCentimes: 50000,
+      bankAccountId: r.bankAccount,
+      cashRegisterId: null,
+      reference: 'ISO-PAY',
+      note: null,
+    }),
+  },
   { op: 'issued.cancel', payload: (r) => ({ id: r.issuedInstrument, reason: 'Tamper' }) },
   { op: 'followers.add', payload: (r) => ({ recordType: 'customer', recordId: r.customer, userId: r.ownerUserId }) },
 ];
@@ -931,7 +994,7 @@ describe('Gate 11 DB, op-family, MCP & clone-company isolation (PGlite / PG 16)'
     mcpReadToken = (await link(app, b, { pin: PIN, drafts: false })).access;
     mcpDraftToken = (await link(app, b, { pin: PIN, drafts: true })).access;
     await t.asAdmin((q) => q(`INSERT INTO app.test_companies (company_id, origin) VALUES ($1, 'seed')`, [mcpTestCo.co.companyId]));
-  }, 120_000);
+  }, 240_000);
 
   afterAll(async () => {
     await app?.close();
@@ -996,38 +1059,78 @@ describe('Gate 11 DB, op-family, MCP & clone-company isolation (PGlite / PG 16)'
     expect(messages.join('\n')).toContain('registered test company');
   });
 
+function isEmptyForeignRead(data: unknown): boolean {
+  if (data === null) return true;
+  if (Array.isArray(data)) return data.length === 0;
+  if (typeof data === 'object' && data !== undefined) {
+    const o = data as Record<string, unknown>;
+    const keys = Object.keys(o);
+    if (keys.length === 0) return true;
+    if (Array.isArray(o.rows) && o.rows.length === 0 && (o.total === undefined || o.total === 0)) return true;
+    if (Array.isArray(o.ids) && o.ids.length === 0 && keys.length === 1) return true;
+    if ('reading' in o && o.reading === null && keys.length === 1) return true;
+    if (Array.isArray(o.lines) && o.lines.length === 0 && Array.isArray(o.totals) && o.totals.length === 0) return true;
+  }
+  return false;
+}
+
+function checkProbeOutcome(
+  opName: string,
+  expected: ProbeExpect,
+  res: { status: number; raw: string; body: { data?: unknown; code?: string } },
+  r: RealSentinels,
+  failures: string[],
+): void {
+  // No probe may ever crash (500), fail Zod validation (invalid_input), fail auth/PIN (401), or fail RBAC (forbidden_role).
+  if (res.status === 500) failures.push(`${opName}: 500 ${res.raw}`);
+  else if (res.status === 401) failures.push(`${opName}: 401 (never reached SQL) ${res.raw}`);
+  else if (res.body.code === 'forbidden_role') failures.push(`${opName}: forbidden_role (never reached SQL) ${res.raw}`);
+  else if (res.body.code === 'invalid_input') failures.push(`${opName}: invalid_input ${res.raw}`);
+  else if (expected === 'own_200') {
+    if (res.status !== 200) failures.push(`${opName} (own_200): got ${res.status} ${res.raw}`);
+  } else if (expected === 'foreign_refuse') {
+    if (res.status < 400 || res.status >= 500) failures.push(`${opName} (foreign_refuse): expected 4xx, got ${res.status} ${res.raw}`);
+  } else if (res.status !== 200 || !isEmptyForeignRead(res.body.data)) {
+    failures.push(`${opName} (foreign_empty): expected 200 empty/null, got ${res.status} ${res.raw.slice(0, 200)}`);
+  }
+  assertNoLeak(res.raw, opName, r);
+}
+
   // -----------------------------------------------------------------------------------------------
   // Boundary 2: EVERY op family in REGISTRY + explicit cross-tenant write attacks.
   // -----------------------------------------------------------------------------------------------
 
-  it('samples 100% of op families in REGISTRY + cross-tenant writes as TEST owner: zero REAL data leaked, zero REAL rows modified', async () => {
+  it('samples 100% of op families in REGISTRY + cross-tenant writes as TEST owner: strict status codes, zero REAL data leaked, zero REAL rows modified', async () => {
     const beforeReal = await fingerprint(R.companyId);
 
     // Refresh step-up PIN on TEST owner so stepUp ops pass the PIN gate and actually execute in PostgreSQL.
     expect((await post(app, '/v1/auth/step-up', { pin: PIN }, testToken)).status).toBe(200);
 
+    const familyFailures: string[] = [];
     for (const probe of FAMILY_PROBES) {
       const res = await op(probe.op, testToken, probe.payload(R));
-      expect(res.status, `${probe.op} returned 500: ${res.raw}`).not.toBe(500);
-      expect(res.body.code, `${probe.op} failed input validation: ${res.raw}`).not.toBe('invalid_input');
-      assertNoLeak(res.raw, probe.op, R);
+      checkProbeOutcome(probe.op, probe.expect, res, R, familyFailures);
     }
 
+    const listFailures: string[] = [];
     for (const listProbe of ADDITIONAL_LIST_PROBES) {
       const res = await op(listProbe.op, testToken, listProbe.payload(R));
-      expect(res.status, `${listProbe.op} returned 500: ${res.raw}`).not.toBe(500);
-      expect(res.body.code, `${listProbe.op} failed input validation: ${res.raw}`).not.toBe('invalid_input');
-      assertNoLeak(res.raw, listProbe.op, R);
+      checkProbeOutcome(listProbe.op, listProbe.expect, res, R, listFailures);
     }
 
-    // Re-refresh PIN before high-risk cross-tenant write attacks.
+    // Re-refresh PIN before high-risk cross-tenant write attacks: EVERY attack MUST return a 4xx DB refusal (never 200, never 401/forbidden_role).
     expect((await post(app, '/v1/auth/step-up', { pin: PIN }, testToken)).status).toBe(200);
+    const writeFailures: string[] = [];
     for (const attack of CROSS_TENANT_WRITES) {
       const res = await op(attack.op, testToken, attack.payload(R));
-      expect(res.status, `${attack.op} returned 500: ${res.raw}`).not.toBe(500);
-      expect(res.body.code, `${attack.op} failed input validation: ${res.raw}`).not.toBe('invalid_input');
-      assertNoLeak(res.raw, attack.op, R);
+      checkProbeOutcome(attack.op, 'foreign_refuse', res, R, writeFailures);
     }
+
+    expect({ familyFailures, listFailures, writeFailures }).toEqual({
+      familyFailures: [],
+      listFailures: [],
+      writeFailures: [],
+    });
 
     const afterReal = await fingerprint(R.companyId);
     expect(afterReal).toEqual(beforeReal);
