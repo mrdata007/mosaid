@@ -13,6 +13,7 @@ import {
   payrollOccasionalPayeesList,
   payrollOccasionalRate,
   payrollOccasionalYear,
+  payrollPaymentSources,
   type OpOutput,
 } from '@erp/contract';
 import { fixture, type FixtureEntry } from '../src/api/transport';
@@ -49,6 +50,7 @@ function ops(): FixtureEntry[] {
     fixture(payrollOccasionalCreate, { id: NEW }),
     fixture(payrollOccasionalGet, (i) => (i.paymentId === NEW ? draft : confirmed)),
     fixture(payrollOccasionalConfirm, { id: NEW }),
+    fixture(payrollPaymentSources, { bankAccounts: [], cashRegisters: [], defaultBankAccountId: null, today: '2026-11-20' }),
   ];
   return [...own, ...demoFixtures().filter((f) => !own.some((o) => o.op === f.op))];
 }
@@ -127,7 +129,7 @@ for (const width of [894, 375]) {
       await fitsWidth(page);
       await page.screenshot({ path: test.info().outputPath(`occ-detail-fr-${width}.png`), fullPage: true });
       const opsCalled = seen.map((r) => r.path).filter((p) => p.startsWith('/v1/op/payroll.'));
-      expect(opsCalled.every((p) => p.startsWith('/v1/op/payroll.occasional_'))).toBe(true);
+      expect(opsCalled.every((p) => p.startsWith('/v1/op/payroll.occasional_') || p === '/v1/op/payroll.payment_sources')).toBe(true);
     });
 
     test('Arabic: right to left, Arabic words, the same figures, nothing wider than the screen', async ({ page }) => {

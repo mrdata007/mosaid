@@ -483,6 +483,8 @@
     },
     "methodLabel": "Mode de paiement",
     "cashNote": "Chèque et espèces : bientôt. Pour l’instant, payez par virement.",
+    "bankAccount": "Compte bancaire",
+    "chooseBankAccount": "Choisir un compte bancaire",
     "payee": "Bénéficiaire",
     "choosePayee": "Choisir un bénéficiaire",
     "newPayee": "Nouveau bénéficiaire",

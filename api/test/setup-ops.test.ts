@@ -650,6 +650,8 @@ const BODIES: Record<string, () => Promise<object>> = {
   'ledger.entries': async () => ({ from: '2026-01-01', to: '2026-01-31' }),
   'ledger.entry_get': async () => ({ id: randomUUID() }),
   'ledger.account_lines': async () => ({ accountId: randomUUID(), from: '2026-01-01', to: '2026-01-31' }),
+  'ledger.bank_reconciliation': async () => ({}),
+  'ledger.bank_lines': async () => ({}),
   'ledger.trial_balance': async () => ({ from: '2026-01-01', to: '2026-01-31' }),
   'ledger.partner_ledger': async () => ({ kind: 'customer', partnerId: randomUUID(), from: '2026-01-01', to: '2026-01-31' }),
   'ledger.balance_sheet': async () => ({ asOf: '2026-01-31' }),

@@ -138,12 +138,25 @@
     "updateBankBalance": "Mettre à jour le solde",
     "bankAccountsLink": "Comptes bancaires",
     "reconcileLink": "Rapprocher",
+    "cashDeposit": "Versement en banque",
     "bankBalanceDialog": {
       "title": "Solde bancaire",
+      "bankAccount": "Compte bancaire",
+      "chooseBankAccount": "Choisir un compte bancaire",
       "date": "Date du relevé",
       "amount": "Solde (DH)",
       "save": "Enregistrer",
       "saved": "Solde bancaire enregistré."
+    },
+    "cashDepositDialog": {
+      "title": "Versement de la caisse en banque",
+      "register": "Caisse",
+      "bankAccount": "Compte bancaire",
+      "amount": "Montant (DH)",
+      "date": "Date du versement",
+      "note": "Note",
+      "save": "Enregistrer le versement",
+      "saved": "Versement en banque enregistré."
     },
     "empty": "Rien à afficher ici avec vos droits.",
     "buckets": {
@@ -488,6 +501,8 @@
       "method": "Mode de paiement",
       "register": "Caisse",
       "chooseRegister": "Choisir une caisse",
+      "bankAccount": "Compte bancaire",
+      "chooseBankAccount": "Choisir un compte bancaire",
       "cashAutoHint": "Le paiement sera enregistré dans la caisse par défaut ou la seule caisse active.",
       "amount": "Montant",
       "date": "Date de paiement",
@@ -503,7 +518,8 @@
       "paidOn": "Saisissez la date du paiement.",
       "number": "Saisissez le numéro du chèque ou de la LCN.",
       "dueDate": "Indiquez la date d'échéance de la LCN.",
-      "register": "Choisissez la caisse qui reçoit les espèces."
+      "register": "Choisissez la caisse qui reçoit les espèces.",
+      "bankAccount": "Choisissez le compte bancaire concerné."
     },
     "status": {
       "date": "Date",
@@ -958,6 +974,7 @@
       "bank": "Banque"
     },
     "fields": {
+      "bankAccount": "Compte bancaire",
       "bank": "Banque",
       "account": "Compte",
       "depositedOn": "Date du dépôt",
