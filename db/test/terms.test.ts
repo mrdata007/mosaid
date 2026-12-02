@@ -225,11 +225,16 @@ describe('1131 the AI / voice wall', () => {
     expect(await wallOpen(A)).toBe(true);
   });
 
-  it('an owner who lost the owner role no longer keeps the wall open', async () => {
+  it('an owner who left the company no longer keeps the wall open (the new owner must accept)', async () => {
     const v2 = await latest('ai_data');
     expect(await accept(as(B, 'owner'), v2)).toBe(true);
     expect(await wallOpen(B)).toBe(true);
-    await t.asAdmin((q) => q(`UPDATE memberships SET active = false WHERE company_id = $1 AND user_id = $2`, [B.companyId, B.userIds.owner]));
+    // a second owner first (the database keeps at least one), then the one who accepted is switched off
+    await t.asAdmin(async (q) => {
+      const u = await q<{ id: string }>(`INSERT INTO users (display_name) VALUES ('Termes B owner 2') RETURNING id::text AS id`);
+      await q('INSERT INTO memberships (company_id, user_id, role_id) VALUES ($1, $2, $3)', [B.companyId, u[0]!.id, B.roleIds.owner]);
+      await q(`UPDATE memberships SET active = false WHERE company_id = $1 AND user_id = $2`, [B.companyId, B.userIds.owner]);
+    });
     expect(await wallOpen(B)).toBe(false);
   });
 
