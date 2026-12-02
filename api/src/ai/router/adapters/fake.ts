@@ -1,0 +1,35 @@
+// A scripted adapter for tests and the evaluation harness: no network, no key, no cost.
+import { AdapterError, NO_CHAT_USAGE, TIERS, type ChatAdapter, type ChatAnswer, type ChatRequest, type ProviderName, type RouteOptions } from '../types.js';
+
+export interface FakeCall {
+  model: string;
+  options: RouteOptions;
+  req: ChatRequest;
+}
+
+export type FakeScript = (call: FakeCall) => Omit<ChatAnswer, 'model'> & { model?: string } | AdapterError;
+
+/** Answers with whatever the script returns (an AdapterError is thrown). Records every call. */
+export function fakeAdapter(script: FakeScript, provider: ProviderName = 'fake'): ChatAdapter & { calls: FakeCall[] } {
+  const calls: FakeCall[] = [];
+  return {
+    provider,
+    tiers: TIERS,
+    calls,
+    async complete(model, options, req): Promise<ChatAnswer> {
+      const call = { model, options, req };
+      calls.push(call);
+      const out = script(call);
+      if (out instanceof AdapterError) throw out;
+      return { model, ...out };
+    },
+  };
+}
+
+/** A plain text answer with fixed token counts. */
+export const textAnswer = (text: string, usage = { inputTokens: 100, outputTokens: 20, cachedTokens: 0, cacheWriteTokens: 0 }): Omit<ChatAnswer, 'model'> => ({
+  text,
+  toolCalls: [],
+  stopReason: 'end_turn',
+  usage: usage ?? NO_CHAT_USAGE,
+});
