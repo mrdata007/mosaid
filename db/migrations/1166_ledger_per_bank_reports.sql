@@ -535,6 +535,8 @@ CREATE FUNCTION app.ledger_bank_lines(
     v_limit   integer := coalesce(p_limit, 200);
     v_multi   boolean;
     v_base_id uuid;
+    v_sub_id  uuid;
+    v_carries boolean := false;
     v_acc_ids uuid[];
     v_opening bigint;
     v_closing bigint;
@@ -559,11 +561,20 @@ CREATE FUNCTION app.ledger_bank_lines(
 
     IF p_bank_account_id IS NOT NULL THEN
       IF v_multi THEN
-        SELECT ARRAY[coalesce(
+        SELECT EXISTS (
+          SELECT 1 FROM public.ledger_journals j
+           WHERE j.company_id = v_company AND j.bank_account_id = p_bank_account_id AND j.carries_legacy_5141
+        ) INTO v_carries;
+        SELECT coalesce(
           (SELECT r.account_id FROM public.ledger_account_rules r
             WHERE r.company_id = v_company AND r.key = 'bank' AND r.scope_type = 'bank_account' AND r.scope_id = p_bank_account_id),
           v_base_id
-        )] INTO v_acc_ids;
+        ) INTO v_sub_id;
+        IF v_carries AND v_sub_id <> v_base_id THEN
+          v_acc_ids := ARRAY[v_sub_id, v_base_id];
+        ELSE
+          v_acc_ids := ARRAY[v_sub_id];
+        END IF;
       ELSE
         v_acc_ids := ARRAY[v_base_id];
       END IF;

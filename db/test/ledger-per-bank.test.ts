@@ -367,7 +367,8 @@ describe('W4-5 per-bank-account ledger sub-accounts and journals', () => {
       `SELECT account_code, closing_balance_centimes::text FROM app.ledger_bank_lines($1, '2026-01-01'::date, $2::date)`,
       [bank1, today],
     );
-    expect(glB1.every((r) => r.account_code === '51411')).toBe(true);
+    expect(glB1.every((r) => r.account_code === '51411' || r.account_code === '5141')).toBe(true);
+    expect(glB1.some((r) => r.account_code === '51411')).toBe(true);
     expect(glB1[0]!.closing_balance_centimes).toBe('100000');
 
     const glAll = await qUser<{ closing_balance_centimes: string }>(
@@ -903,5 +904,24 @@ describe('W4-5 per-bank-account ledger sub-accounts and journals', () => {
     expect(checks.find((c) => c.code === `bank_vs_typed:${bank1}`)?.diff_centimes).toBe('0');
     expect(checks.find((c) => c.code === `bank_vs_typed:${bank2}`)?.diff_centimes).toBe('0');
     expect(checks.find((c) => c.code === 'bank_vs_typed')?.diff_centimes).toBe('0');
+
+    // ledger_bank_lines(bank1) includes legacy 5141 and matches ledger_bank_reconciliation's closing balance.
+    const glB1 = await qUser<{ account_code: string; closing_balance_centimes: string }>(
+      ctx,
+      `SELECT account_code, closing_balance_centimes::text FROM app.ledger_bank_lines($1, '2026-01-01'::date, $2::date)`,
+      [bank1, today],
+    );
+    expect(glB1.map((r) => r.account_code).sort()).toEqual(['5141', '51411']);
+    expect(glB1[0]!.closing_balance_centimes).toBe(byId.get(bank1)!.ledgerBalanceCentimes);
+    expect(glB1[0]!.closing_balance_centimes).toBe('55000');
+
+    const glB2 = await qUser<{ account_code: string; closing_balance_centimes: string }>(
+      ctx,
+      `SELECT account_code, closing_balance_centimes::text FROM app.ledger_bank_lines($1, '2026-01-01'::date, $2::date)`,
+      [bank2, today],
+    );
+    expect(glB2.map((r) => r.account_code)).toEqual(['51412']);
+    expect(glB2[0]!.closing_balance_centimes).toBe(byId.get(bank2)!.ledgerBalanceCentimes);
+    expect(glB2[0]!.closing_balance_centimes).toBe('20000');
   });
 });

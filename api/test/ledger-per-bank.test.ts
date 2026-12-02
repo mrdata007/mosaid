@@ -185,8 +185,8 @@ describe('W4-5 API: per-bank ledger sub-accounts, journals, matching, and report
       from: '2026-01-01',
       to: '2026-02-28',
     });
-    expect(glB1.map((l) => l.accountCode)).toEqual(['51411', '51411']);
-    expect(glB1[0]!.closingBalanceCentimes).toBe('79500');
+    expect(glB1.map((l) => l.accountCode)).toEqual(['5141', '51411', '51411']);
+    expect(glB1[0]!.closingBalanceCentimes).toBe('89500');
 
     const glAll = await data<{ closingBalanceCentimes: string }[]>('ledger.bank_lines', ownerA, {
       from: '2026-01-01',

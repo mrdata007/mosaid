@@ -1141,6 +1141,8 @@ CREATE FUNCTION app.post_cash_movement(
       v_bank_id := app._resolve_bank_account(v_company, p_bank_account_id);
     END IF;
     IF p_kind = 'opening' THEN
+      -- Under the register lock (taken by _post_cash) a second opening cannot slip in; the unique
+      -- index is the backstop.
       PERFORM 1 FROM public.cash_registers r WHERE r.company_id = v_company AND r.id = p_register_id FOR UPDATE;
       IF EXISTS (SELECT 1 FROM public.cash_movements m
                   WHERE m.company_id = v_company AND m.register_id = p_register_id AND m.kind = 'opening') THEN
@@ -1367,7 +1369,7 @@ CREATE OR REPLACE FUNCTION app._ledger_holding_account(p_payment public.payments
 
 -- Restated from 0305_ledger_post_treasury.sql:144 (routes cleared entries and reversals to the matching BQn journal & 5141x sub-account).
 CREATE OR REPLACE FUNCTION app._ledger_lines_payment_status(p_history_seq bigint) RETURNS jsonb
-  LANGUAGE plpgsql STABLE SECURITY DEFINER
+  LANGUAGE plpgsql VOLATILE SECURITY DEFINER
   SET search_path = app, public, pg_temp
   AS $$
   DECLARE
@@ -1468,7 +1470,7 @@ CREATE OR REPLACE FUNCTION app._ledger_lines_payment_status(p_history_seq bigint
 
 -- Restated from 1035_payroll_c8_shared_hooks.sql:52 (preserves covered_by_pay_run skip; routes to_bank/from_bank bank leg to the movement's 5141x sub-account).
 CREATE OR REPLACE FUNCTION app._ledger_lines_cash_movement(p_id uuid) RETURNS jsonb
-  LANGUAGE plpgsql STABLE SECURITY DEFINER
+  LANGUAGE plpgsql VOLATILE SECURITY DEFINER
   SET search_path = app, public, pg_temp
   AS $$
   DECLARE
@@ -1534,7 +1536,7 @@ CREATE OR REPLACE FUNCTION app._ledger_lines_cash_movement(p_id uuid) RETURNS js
 
 -- Restated from 0307_ledger_activation.sql:275 (routes bank expenses to e.bank_account_id's 5141x sub-account & BQn journal; cancel keeps confirm's).
 CREATE OR REPLACE FUNCTION app._ledger_lines_expense(p_id uuid, p_event text) RETURNS jsonb
-  LANGUAGE plpgsql STABLE SECURITY DEFINER
+  LANGUAGE plpgsql VOLATILE SECURITY DEFINER
   SET search_path = app, public, pg_temp
   AS $$
   DECLARE
