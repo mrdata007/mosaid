@@ -2,10 +2,12 @@
 // Proves:
 //   - Setting next invoice number to N for a year -> preview (invoices.next_number) shows N and the first posted
 //     invoice in that year gets exact number N (second gets N+1, gap-free).
-//   - Editable / resettable to 1 before any numbered invoice of that kind+year exists.
+//   - Warns (non-blocking `warning.code === 'below_opening_reference'`) when requested nextNumber <= imported Odoo
+//     opening reference sequence in that year, and returns `warning: null` once above it.
+//   - Editable / resettable to 1 before any numbered invoice of that kind exists.
 //   - Imported Odoo opening items (kind = 'opening') never block setting the start number.
-//   - Permanently locked (409 already_decided) once any numbered invoice of that kind+year is posted; another year
-//     and the independent credit_note series remain configurable until their first posting.
+//   - Cross-year lock: permanently locked (409 already_decided) for ALL years once ANY numbered invoice of that kind
+//     is posted (e.g. posting in 2025 locks 2026 too); credit_note series stays independent until its first posting.
 //   - Respects custom company invoice_number_format; owner-only (403 forbidden_role) with PIN (401); audited.
 // Fictitious mock companies only (never touches real company data).
 import { randomUUID } from 'node:crypto';
@@ -114,20 +116,41 @@ describe('Gate 2: company.set_invoice_start_number (1162)', () => {
       dueDate: '2025-06-30',
     });
 
-    // Can adjust and even reset back to 1 before posting the first invoice of 2025
+    // Can adjust and even reset back to 1 before posting the first invoice of 2025.
+    // Above ODOO/2025/0412 -> warning is null.
     expect(await op('company.set_invoice_start_number', owner, { year: 2025, nextNumber: 500 })).toEqual({
       displayNumber: 'FA-2025-0500',
+      warning: null,
     });
     expect(await counterOf(inv.co.companyId, 'sales_invoice', 2025)).toBe(499);
 
+    // At or below imported ODOO/2025/0412 -> non-blocking warning returned with suggestedNextNumber 413
+    expect(await op('company.set_invoice_start_number', owner, { year: 2025, nextNumber: 412 })).toEqual({
+      displayNumber: 'FA-2025-0412',
+      warning: {
+        code: 'below_opening_reference',
+        maxOpeningRef: 'ODOO/2025/0412',
+        maxOpeningNumber: 412,
+        requestedNextNumber: 412,
+        suggestedNextNumber: 413,
+      },
+    });
     expect(await op('company.set_invoice_start_number', owner, { year: 2025, nextNumber: 1 })).toEqual({
       displayNumber: 'FA-2025-0001',
+      warning: {
+        code: 'below_opening_reference',
+        maxOpeningRef: 'ODOO/2025/0412',
+        maxOpeningNumber: 412,
+        requestedNextNumber: 1,
+        suggestedNextNumber: 413,
+      },
     });
     expect(await counterOf(inv.co.companyId, 'sales_invoice', 2025)).toBeNull();
 
-    // Set next invoice number to 413 (continuing after Odoo's last invoice 412)
+    // Set next invoice number to 413 (continuing after Odoo's last invoice 412) -> warning clears!
     expect(await op('company.set_invoice_start_number', owner, { year: 2025, nextNumber: 413 })).toEqual({
       displayNumber: 'FA-2025-0413',
+      warning: null,
     });
     expect(await counterOf(inv.co.companyId, 'sales_invoice', 2025)).toBe(412);
 
@@ -175,19 +198,18 @@ describe('Gate 2: company.set_invoice_start_number (1162)', () => {
     const got2 = await op<{ number: number; displayNumber: string }>('invoices.get', owner, { invoiceId: d2 });
     expect(got2).toMatchObject({ number: 414, displayNumber: 'FA-2025-0414' });
 
-    // Now 2025 sales_invoice series is permanently locked -> 409 already_decided
-    const locked = await raw('company.set_invoice_start_number', owner, { year: 2025, nextNumber: 900 });
-    expect(locked).toMatchObject({ status: 409, body: { code: 'already_decided' } });
+    // Now sales_invoice series is permanently locked across ALL years -> 409 already_decided (both 2025 AND 2026)
+    const lockedSameYear = await raw('company.set_invoice_start_number', owner, { year: 2025, nextNumber: 900 });
+    expect(lockedSameYear).toMatchObject({ status: 409, body: { code: 'already_decided' } });
+    const lockedNextYear = await raw('company.set_invoice_start_number', owner, { year: 2026, nextNumber: 10 });
+    expect(lockedNextYear).toMatchObject({ status: 409, body: { code: 'already_decided' } });
     expect(await counterOf(inv.co.companyId, 'sales_invoice', 2025)).toBe(414);
+    expect(await counterOf(inv.co.companyId, 'sales_invoice', 2026)).toBeNull();
 
-    // Another year (2026, no posted invoices yet) is independently configurable
-    expect(await op('company.set_invoice_start_number', owner, { year: 2026, nextNumber: 10 })).toEqual({
-      displayNumber: 'FA-2026-0010',
-    });
-
-    // Credit notes have their own independent series ('sales_credit_note')
+    // Credit notes have their own independent series ('sales_credit_note'); customer invoice openings don't warn on it
     expect(await op('company.set_invoice_start_number', owner, { year: 2025, nextNumber: 25, kind: 'credit_note' })).toEqual({
       displayNumber: 'AV-2025-0025',
+      warning: null,
     });
     const inv1Detail = await op<{ lines: { lineId: string }[] }>('invoices.get', owner, { invoiceId: d1 });
     const cn = (
@@ -203,8 +225,12 @@ describe('Gate 2: company.set_invoice_start_number (1162)', () => {
     const gotCn = await op<{ number: number; displayNumber: string }>('invoices.get', owner, { invoiceId: cn });
     expect(gotCn).toMatchObject({ number: 25, displayNumber: 'AV-2025-0025' });
 
-    // Credit note series for 2025 is now locked too
+    // Credit note series is now locked across ALL years too (both 2025 AND 2026)
     expect(await raw('company.set_invoice_start_number', owner, { year: 2025, nextNumber: 30, kind: 'credit_note' })).toMatchObject({
+      status: 409,
+      body: { code: 'already_decided' },
+    });
+    expect(await raw('company.set_invoice_start_number', owner, { year: 2026, nextNumber: 5, kind: 'credit_note' })).toMatchObject({
       status: 409,
       body: { code: 'already_decided' },
     });
@@ -220,6 +246,7 @@ describe('Gate 2: company.set_invoice_start_number (1162)', () => {
 
     expect(await op('company.set_invoice_start_number', owner, { year: 2025, nextNumber: 77 })).toEqual({
       displayNumber: 'FA/2025/00077',
+      warning: null,
     });
 
     const d = (

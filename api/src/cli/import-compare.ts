@@ -84,12 +84,21 @@ export interface StockCompareRow {
   usableQtyBase: string | null;
 }
 
+export interface InvoiceSequenceWarning {
+  code: 'below_opening_reference';
+  maxOpeningRef: string;
+  maxOpeningNumber: number;
+  nextNumber: number;
+  suggestedNextNumber: number;
+}
+
 export interface InvoiceSequenceInfo {
   year: number;
   lastNumber: number;
   nextNumber: number;
   format: string;
   nextDisplayNumber: string;
+  warning: InvoiceSequenceWarning | null;
 }
 
 export interface ImportCompareReport {
@@ -429,6 +438,25 @@ export async function runImportCompare(db: Db, args: ImportCompareArgs): Promise
           AND dc.year = extract(year FROM $1::date)::int`,
       [args.cutoffDate],
     );
+    const maxOpeningRows = await db.query<{ seq_num: number; opening_ref: string }>(
+      `SELECT x.seq_num, x.opening_ref
+         FROM (
+           SELECT substring(i.opening_ref FROM '([0-9]+)$')::integer AS seq_num,
+                  i.opening_ref
+             FROM public.invoices i
+            WHERE i.company_id = app.current_company_id()
+              AND i.kind = 'opening'
+              AND i.status = 'posted'
+              AND i.opening_ref IS NOT NULL
+              AND extract(year FROM i.invoice_date)::integer = extract(year FROM $1::date)::integer
+              AND i.opening_ref ~ '[0-9]+$'
+              AND length(substring(i.opening_ref FROM '([0-9]+)$')) <= 9
+              AND substring(i.opening_ref FROM '([0-9]+)$')::integer >= 1
+         ) x
+        ORDER BY x.seq_num DESC, x.opening_ref DESC
+        LIMIT 1`,
+      [args.cutoffDate],
+    );
 
     const customers: PartnerCounts = {
       active: toInt(custRows[0]?.active),
@@ -490,6 +518,18 @@ export async function runImportCompare(db: Db, args: ImportCompareArgs): Promise
     const cutoffYear = Number(args.cutoffDate.slice(0, 4));
     const lastNumber = toInt(counterRows[0]?.last_number ?? 0);
     const nextNumber = lastNumber + 1;
+    const maxOpening = maxOpeningRows[0];
+    const maxOpeningNum = maxOpening ? toInt(maxOpening.seq_num) : null;
+    const sequenceWarning: InvoiceSequenceWarning | null =
+      maxOpening && maxOpeningNum !== null && nextNumber <= maxOpeningNum
+        ? {
+            code: 'below_opening_reference',
+            maxOpeningRef: maxOpening.opening_ref,
+            maxOpeningNumber: maxOpeningNum,
+            nextNumber,
+            suggestedNextNumber: maxOpeningNum + 1,
+          }
+        : null;
 
     return {
       readOnly: true,
@@ -523,6 +563,7 @@ export async function runImportCompare(db: Db, args: ImportCompareArgs): Promise
         nextNumber,
         format: company.invoice_number_format,
         nextDisplayNumber: formatInvoiceDisplayNumber(company.invoice_number_format, 'invoice', cutoffYear, nextNumber),
+        warning: sequenceWarning,
       },
     };
   } finally {
@@ -582,11 +623,10 @@ function buildSummaryRows(r: ImportCompareReport): [string, string, string][] {
       `unallocated: ${formatMad(r.ap.unallocatedCentimes)}, credits: ${formatMad(r.ap.creditCentimes)}, pending: ${formatMad(r.ap.pendingInstrumentsCentimes)}`,
     ]);
   }
-  rows.push([
-    `Next sales invoice number (${r.invoiceSequence.year})`,
-    r.invoiceSequence.nextDisplayNumber,
-    `last_number: ${r.invoiceSequence.lastNumber}`,
-  ]);
+  const seqNote = r.invoiceSequence.warning
+    ? `last_number: ${r.invoiceSequence.lastNumber} | WARNING: <= imported opening ref ${r.invoiceSequence.warning.maxOpeningRef} (${r.invoiceSequence.warning.maxOpeningNumber}), set >= ${r.invoiceSequence.warning.suggestedNextNumber}`
+    : `last_number: ${r.invoiceSequence.lastNumber}`;
+  rows.push([`Next sales invoice number (${r.invoiceSequence.year})`, r.invoiceSequence.nextDisplayNumber, seqNote]);
   return rows;
 }
 
@@ -695,6 +735,21 @@ function formatTsv(r: ImportCompareReport): string {
     row('SUMMARY', 'ap_open_centimes', String(r.ap.openInvoicesCentimes), formatMad(r.ap.openInvoicesCentimes), 'open_count', String(r.ap.openCount), 'net_centimes', String(r.ap.netCentimes)),
     row('SUMMARY', 'next_invoice_number', r.invoiceSequence.nextDisplayNumber, 'year', String(r.invoiceSequence.year), 'last_number', String(r.invoiceSequence.lastNumber), ''),
   ];
+  if (r.invoiceSequence.warning) {
+    const w = r.invoiceSequence.warning;
+    out.push(
+      row(
+        'WARNING',
+        'invoice_sequence',
+        w.code,
+        w.maxOpeningRef,
+        String(w.maxOpeningNumber),
+        String(w.nextNumber),
+        String(w.suggestedNextNumber),
+        '',
+      ),
+    );
+  }
   for (const inv of r.customerOpenInvoices) {
     out.push(row('AR_OPEN', inv.number, inv.customerName, inv.invoiceDate, inv.dueDate ?? '', String(inv.totalCentimes), String(inv.openCentimes), inv.paymentState));
   }

@@ -114,7 +114,20 @@ describe('import-compare CLI: pure arg parsing and formatting', () => {
         { requestedCode: 'WOOD-01', found: true, itemId: randomUUID(), code: 'WOOD-01', name: 'Bois', unitCode: 'm2', qtyBase: '25.500', usableQtyBase: '20.500' },
         { requestedCode: 'MISSING', found: false, itemId: null, code: null, name: null, unitCode: null, qtyBase: null, usableQtyBase: null },
       ],
-      invoiceSequence: { year: 2026, lastNumber: 412, nextNumber: 413, format: '{kind_prefix}-{year}-{number:0000}', nextDisplayNumber: 'FA-2026-0413' },
+      invoiceSequence: {
+        year: 2026,
+        lastNumber: 412,
+        nextNumber: 413,
+        format: '{kind_prefix}-{year}-{number:0000}',
+        nextDisplayNumber: 'FA-2026-0413',
+        warning: {
+          code: 'below_opening_reference',
+          maxOpeningRef: 'ODOO/2026/0500',
+          maxOpeningNumber: 500,
+          nextNumber: 413,
+          suggestedNextNumber: 501,
+        },
+      },
     };
 
     const table = formatImportCompareReport(sample, 'table');
@@ -130,22 +143,26 @@ describe('import-compare CLI: pure arg parsing and formatting', () => {
     expect(table).toContain('20.5');
     expect(table).toContain('NOT FOUND');
     expect(table).toContain('FA-2026-0413');
+    expect(table).toContain('WARNING: <= imported opening ref ODOO/2026/0500 (500), set >= 501');
 
     const md = formatImportCompareReport(sample, 'markdown');
     expect(md).toContain('# Import Comparison Report (READ-ONLY)');
     expect(md).toContain('## Open Customer Invoices — AR (1)');
     expect(md).toContain('## Open Supplier Bills — AP (1)');
     expect(md).toContain('| INV/2026/0001 | Client Alpha |');
+    expect(md).toContain('WARNING: <= imported opening ref ODOO/2026/0500');
 
     const json = JSON.parse(formatImportCompareReport(sample, 'json')) as ImportCompareReport;
     expect(json.readOnly).toBe(true);
     expect(json.ar.openInvoicesCentimes).toBe(150000);
     expect(json.ap.openInvoicesCentimes).toBe(80000);
+    expect(json.invoiceSequence.warning).toEqual(sample.invoiceSequence.warning);
 
     const tsv = formatImportCompareReport(sample, 'tsv');
     expect(tsv).toContain('AR_OPEN\tINV/2026/0001\tClient Alpha\t2026-06-10\t2026-07-10\t150000\t150000\tnot_paid');
     expect(tsv).toContain('AP_OPEN\tBILL/2026/0009\tF-900\tFournisseur Beta\t2026-06-12\t2026-07-12\t80000\tnot_paid');
     expect(tsv).toContain('STOCK\tMISSING\tNOT_FOUND');
+    expect(tsv).toContain('WARNING\tinvoice_sequence\tbelow_opening_reference\tODOO/2026/0500\t500\t413\t501');
   });
 });
 
@@ -383,8 +400,38 @@ describe('import-compare CLI: DB integration, cut-off accuracy, isolation, and r
     });
     expect(reportToday.stock).toMatchObject([{ requestedCode: 'WOOD', found: true, qtyBase: '15.000', usableQtyBase: '13.000' }]);
 
-    // Invoice sequence info: 1 invoice posted in 2025 -> next is FA-2025-0002
-    expect(report.invoiceSequence).toMatchObject({ year: 2025, lastNumber: 1, nextNumber: 2, nextDisplayNumber: 'FA-2025-0002' });
+    // Invoice sequence info: 1 invoice posted in 2025 -> next is FA-2025-0002, which is <= imported ODOO/2025/0010 (10) -> warns!
+    expect(report.invoiceSequence).toEqual({
+      year: 2025,
+      lastNumber: 1,
+      nextNumber: 2,
+      format: '{kind_prefix}-{year}-{number:0000}',
+      nextDisplayNumber: 'FA-2025-0002',
+      warning: {
+        code: 'below_opening_reference',
+        maxOpeningRef: 'ODOO/2025/0010',
+        maxOpeningNumber: 10,
+        nextNumber: 2,
+        suggestedNextNumber: 11,
+      },
+    });
+    expect(formatImportCompareReport(report, 'table')).toContain('WARNING: <= imported opening ref ODOO/2025/0010 (10), set >= 11');
+
+    // When nextNumber is set past imported opening refs (on a fresh company), CLI reports warning: null
+    const invClean = await seedInvoicing(t, 'Gate1 Clean Seq Mock');
+    await t.asUser(invClean.as('owner'), (q) =>
+      q(`SELECT app.add_customer_open_item($1, 'ODOO/2025/0042', 10000, '2025-06-01'::date, '2025-07-01'::date)`, [invClean.p.customer]),
+    );
+    await t.asUser(invClean.as('owner'), (q) => q(`SELECT app.set_invoice_start_number(2025, 43, 'invoice')`));
+    const cleanReport = await runImportCompare(t.db, {
+      companyId: invClean.co.companyId,
+      cutoffDate: '2025-06-30',
+      productCodes: [],
+      userId: null,
+      format: 'table',
+    });
+    expect(cleanReport.invoiceSequence).toMatchObject({ nextNumber: 43, nextDisplayNumber: 'FA-2025-0043', warning: null });
+    expect(formatImportCompareReport(cleanReport, 'table')).not.toContain('WARNING:');
   });
 
   it('enforces strictly READ-ONLY transaction (BEGIN TRANSACTION READ ONLY, ROLLBACK, zero DB mutations)', async () => {

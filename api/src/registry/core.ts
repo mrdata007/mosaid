@@ -130,12 +130,13 @@ export const CORE_ENTRIES = [
     map: ok,
   }),
   // 1162 (Gate 2): owner only (forbidden_role), fresh PIN; sets the starting next invoice/credit note number
-  // for a year (nextNumber = N -> next posted document gets N). Locked (already_decided) once posted in that year.
+  // for a year (nextNumber = N -> next posted document gets N). Locked (already_decided) once any numbered
+  // document of that kind exists in any year; warns if nextNumber <= imported Odoo opening refs in that year.
   registerOp(companySetInvoiceStartNumber, {
-    sql: `SELECT app.set_invoice_start_number($1::int, $2::int, $3::app.receivable_kind) AS display_number`,
+    sql: `SELECT app.set_invoice_start_number($1::int, $2::int, $3::app.receivable_kind) AS res`,
     params: (i) => [i.year, i.nextNumber, i.kind ?? 'invoice'],
     guard: 'owner',
-    map: (rows) => ({ displayNumber: String(rows[0]?.display_number ?? '') }),
+    map: (rows) => rows[0]?.res as never,
   }),
   // 0727: the owner's answer to "Votre société récupère-t-elle la TVA sur ses achats ?" (owner only in the
   // database, fresh PIN in the contract, replay-safe), basis_locked once a stock movement exists.
