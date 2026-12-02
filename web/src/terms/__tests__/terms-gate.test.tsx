@@ -67,7 +67,7 @@ function setup(
   const accepted = new Set<string>();
   const queue = Array.isArray(accept) ? [...accept] : null;
   const answerOf = (body: unknown): Answer => {
-    const a = typeof accept === 'function' ? accept(body) : queue ? (queue.length > 1 ? queue.shift()! : queue[0]!) : accept;
+    const a: Answer = typeof accept === 'function' ? accept(body) : queue ? (queue.length > 1 ? queue.shift()! : queue[0]!) : (accept as Answer);
     if (a.status === 200) accepted.add((body as { kind: string }).kind);
     return a;
   };
