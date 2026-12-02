@@ -115,6 +115,9 @@ describe('app.payroll_dts_year', () => {
     expect(y.missing).toEqual([
       { code: 'company_tax_id', subject: 'company' },
       { code: 'company_legal_name', subject: 'company' },
+      // Every company names its legal representative (header nom, prenom, numeroCIN), as the accepted file does.
+      { code: 'company_owner_name', subject: 'company' },
+      { code: 'company_owner_id', subject: 'company' },
       { code: 'company_commune', subject: 'company' },
       { code: 'company_address', subject: 'company' },
       { code: 'employee_name', subject: 'employee', id: karim, name: 'Karim Fictif' },
@@ -126,7 +129,7 @@ describe('app.payroll_dts_year', () => {
     ]);
   });
 
-  it('a natural-person employer is asked for the owner name and identity instead of a raison sociale', async () => {
+  it('a natural-person employer is asked for the owner name and identity, and no raison sociale', async () => {
     await admin(`INSERT INTO company_legal_details (company_id, legal_form) VALUES ($1, 'Entreprise individuelle')`, [a.companyId]);
     const codes = (await year()).missing.filter((m: Json) => m.subject === 'company').map((m: Json) => m.code);
     expect(codes).toEqual(['company_tax_id', 'company_owner_name', 'company_owner_id', 'company_commune', 'company_address']);
@@ -137,11 +140,12 @@ describe('app.payroll_dts_year', () => {
     // An IF typed with spaces is not one Simpl-IR accepts: still named as missing.
     await admin(`UPDATE company_legal_details SET legal_name = 'Atelier Fictif SARL', tax_id = '4040 4040', address = '12 rue des Essais'
                  WHERE company_id = $1`, [a.companyId]);
-    expect((await year()).missing.filter((m: Json) => m.subject === 'company').map((m: Json) => m.code)).toEqual(['company_tax_id', 'company_commune']);
+    expect((await year()).missing.filter((m: Json) => m.subject === 'company').map((m: Json) => m.code)).toEqual(['company_tax_id', 'company_owner_name', 'company_owner_id', 'company_commune']);
     await admin(`UPDATE company_legal_details SET legal_name = 'Atelier Fictif SARL', tax_id = '40404040', address = '12 rue des Essais',
                    city = 'Casablanca', cnss_number = '7654321', trade_register = '99999', phone = '0522000000', email = 'paie@fictif.test'
                  WHERE company_id = $1`, [a.companyId]);
-    await q(as('rh'), DECLARANT, [randomUUID(), '141.01.01', '0522 00 00 01', null, null, null, null]);
+    // A SARL: the gérant is the legal representative named in the header.
+    await q(as('rh'), DECLARANT, [randomUUID(), '141.01.01', '0522 00 00 01', 'GERANT', 'FICTIF', 'cin', 'ZT999000']);
     await admin(`UPDATE employees SET id_number = CASE id WHEN $1::uuid THEN 'ZT504048' ELSE 'BE123456' END,
                    hired_on = CASE id WHEN $2::uuid THEN DATE '2026-01-16' ELSE hired_on END,
                    left_on = CASE id WHEN $1::uuid THEN DATE '2026-02-28' ELSE left_on END
@@ -154,8 +158,10 @@ describe('app.payroll_dts_year', () => {
     expect(y.missing).toEqual([]);
     expect(y.declarant).toMatchObject({ tax_id: '40404040', legal_name: 'Atelier Fictif SARL', natural_person: false, commune_code: '141.01.01',
       address: '12 rue des Essais, Casablanca', cnss_number: '7654321', trade_register: '99999', fax: '0522 00 00 01' });
-    // effectifTotal: the staff present at 31 December (Salma left on 28 February; the occasional payee never counts).
-    expect(y.headcount).toEqual({ permanent: 2, occasional: 1, trainees: 0, total: 1 });
+    expect(y.declarant).toMatchObject({ last_name: 'GERANT', first_name: 'FICTIF', id_doc_type: 'cin', id_number: 'ZT999000' });
+    // effectifTotal: everyone paid as permanent staff in the year, as in the accepted file (Salma left on 28 February and
+    // still counts; the occasional payee never counts).
+    expect(y.headcount).toEqual({ permanent: 2, occasional: 1, trainees: 0, total: 2 });
 
     // The posted payslips of January and February only.
     const [direct] = await admin<Json>(
@@ -173,10 +179,14 @@ describe('app.payroll_dts_year', () => {
     for (const p of y.people as Json[]) {
       const [slips] = await admin<Json>(
         `SELECT sum(gross_centimes)::bigint AS gross, sum(ir_centimes)::bigint AS ir, sum(net_taxable_centimes)::bigint AS net,
-                sum((totals ->> 'frais_pro_centimes')::bigint)::bigint AS fp
+                sum((totals ->> 'frais_pro_centimes')::bigint)::bigint AS fp, sum(days_declared)::int AS days,
+                sum((totals ->> 'cnss_employee_centimes')::bigint + (totals ->> 'amo_employee_centimes')::bigint)::bigint AS cnss_amo
            FROM payslips WHERE company_id = $1 AND employee_id = $2 AND status = 'valide'`, [a.companyId, p.employee_id]);
       expect(p).toMatchObject({ gross_centimes: Number(slips!.gross), ir_centimes: Number(slips!.ir), net_taxable_centimes: Number(slips!.net),
-        frais_pro_centimes: Number(slips!.fp), payslips: 2, instalments_centimes: 0, allowances_centimes: 0, benefits_centimes: 0 });
+        frais_pro_centimes: Number(slips!.fp), payslips: 2, instalments_centimes: 0, allowances_centimes: 0, benefits_centimes: 0,
+        // periode: the CNSS days declared on the payslips; mtCotisationAssur: retirement insurance only (no CIMR here),
+        // the employee CNSS and AMO in mtAutresRetenues.
+        days: slips!.days, retirement_centimes: 0, other_deductions_centimes: Number(slips!.cnss_amo) });
       expect(p.gross_centimes - p.exempt_centimes).toBe(p.gross_taxable_centimes);
       expect(p.total_deductions_centimes).toBe(p.frais_pro_centimes + p.retirement_centimes + p.other_deductions_centimes + p.instalments_centimes);
       expect(p.gross_taxable_centimes - p.total_deductions_centimes).toBe(p.net_taxable_centimes);
@@ -185,13 +195,14 @@ describe('app.payroll_dts_year', () => {
     const s = y.people.find((p: Json) => p.employee_id === salma);
     const k = y.people.find((p: Json) => p.employee_id === karim);
     expect(s).toMatchObject({ last_name: 'FICTIVE', first_name: 'SALMA', id_doc_type: 'cin', id_number: 'ZT504048', cnss_number: 'TDTS00001',
-      employee_number: '001', marital_status: 'marie', dependents: 2, reductions: 2, rate_code: 'TPP.25.2009', frais_pro_rate_bp: 2500, days: 31 + 28, address: '3 rue Imaginaire, Casablanca',
+      employee_number: '001', marital_status: 'marie', dependents: 2, reductions: 2, rate_code: 'TPP.25.2009', frais_pro_rate_bp: 2500, days: 26 + 26, address: '3 rue Imaginaire, Casablanca',
       present_at_year_end: false });
-    // Karim: hired on 16 January (16 days of January), the facts in effect at 31 December, a carte de séjour and an IF.
-    expect(k).toMatchObject({ id_doc_type: 'carte_sejour', id_number: 'BE123456', tax_id: '1000003', cnss_number: null, days: 16 + 28,
+    // Karim: the facts in effect at 31 December, a carte de séjour and an IF; two full months declared to the CNSS (26 days
+    // each, not calendar days).
+    expect(k).toMatchObject({ id_doc_type: 'carte_sejour', id_number: 'BE123456', tax_id: '1000003', cnss_number: null, days: 26 + 26,
       marital_status: 'celibataire', reductions: 0, rate_code: 'TPP.35.2009', frais_pro_rate_bp: 3500, address: '5 avenue Inventée, Fès' });
-    // CNSS employee share and AMO are deducted: the retirement column holds the CNSS part, the rest goes to "autres".
-    expect(s.retirement_centimes).toBeGreaterThan(0);
+    // CNSS employee share and AMO are deducted, all in "autres" (mtCotisationAssur is retirement insurance only).
+    expect(s.retirement_centimes).toBe(0);
     expect(s.other_deductions_centimes).toBeGreaterThan(0);
     expect(y.occasional).toEqual([{ payee_id: expect.any(String), full_name: 'Prestataire Fictif', cin: 'ZX123456',
       address: 'Adresse fictive, Rabat', payments: 1, gross_centimes: 100000, ir_centimes: 30000 }]);
