@@ -677,14 +677,13 @@ export const CONTRACTS_ENTRIES = [
   registerOp(publicPaymentsList, {
     sql: `WITH g AS MATERIALIZED (SELECT app.require_permission('contracts.view') AS ok),
           p AS MATERIALIZED (
-            SELECT x.*, k.client_kind, i.display_number AS invoice_number,
-                   coalesce(x.filed_on, i.invoice_date) AS filed, coalesce(x.service_fait_on, i.invoice_date) AS service_fait,
+            SELECT x.*, k.client_kind,
+                   coalesce(x.filed_on, x.invoice_date) AS filed, coalesce(x.service_fait_on, x.invoice_date) AS service_fait,
                    coalesce(x.days_late, 0) AS late
               FROM app.public_payments() x
               JOIN public.contracts k ON k.id = x.contract_id
-              LEFT JOIN public.invoices i ON i.id = x.invoice_id
              WHERE EXISTS (SELECT 1 FROM g) AND ($1::uuid IS NULL OR x.contract_id = $1::uuid)
-               AND x.due_on IS NOT NULL AND coalesce(x.filed_on, i.invoice_date) IS NOT NULL AND x.base_centimes IS NOT NULL
+               AND x.due_on IS NOT NULL AND coalesce(x.filed_on, x.invoice_date) IS NOT NULL AND x.base_centimes IS NOT NULL
           ),
           f AS MATERIALIZED (
             SELECT p.* FROM p

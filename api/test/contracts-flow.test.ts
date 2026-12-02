@@ -15,6 +15,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { seedCompany, type Role, type SeededCompany } from '../../db/src/seed.js';
 import { createTestDb, type TestDb } from '../../db/src/testing.js';
 import { seedContractsCo, type ContractsCo } from '../../db/test/fixtures/contracts.js';
+import { approveInvoiceText, postInvoice } from '../../db/test/fixtures/invoicing.js';
 import type { DbPool } from '../src/db.js';
 import type { Session, SessionResolver } from '../src/executor.js';
 import { buildServer } from '../src/server.js';
@@ -604,5 +605,139 @@ describe('T08-002: negative revision_prix adjustment in decomptes.save', () => {
     d = await data<Row & { ours: { cumulative: Totals & { revisionHt: number }; period: Totals & { revisionHt: number } }; adjustments: Row[] }>('decomptes.get', ventes(), { decompteId: D });
     expect(d.ours.cumulative).toMatchObject({ worksHt: 2_000_000, revisionHt: -100_000, ht: 1_900_000, vat: 380_000, ttc: 2_280_000, retenue: 228_000, net: 2_052_000 });
     expect(d.ours.period).toMatchObject({ worksHt: 2_000_000, revisionHt: -100_000, ht: 1_900_000, vat: 380_000, ttc: 2_280_000, retenue: 228_000, net: 2_052_000 });
+  });
+});
+
+describe('issue #104: public_payments.list without sales.view', () => {
+  it('preserves private/non-decree contracts and posted invoiceNumber for contracts.view users without sales.view', async () => {
+    const mkCustomToken = async (name: string, perms: string[]): Promise<string> => {
+      const userId = await t.asAdmin(async (q) => {
+        const roleId = (
+          await q<{ id: string }>(`INSERT INTO company_roles (company_id, name) VALUES ($1, $2) RETURNING id::text AS id`, [A.companyId, name])
+        )[0]!.id;
+        for (const perm of perms) {
+          await q(`INSERT INTO role_permissions (company_id, role_id, permission_code) VALUES ($1, $2, $3)`, [A.companyId, roleId, perm]);
+        }
+        const uid = (await q<{ id: string }>(`INSERT INTO users (display_name) VALUES ($1) RETURNING id::text AS id`, [name]))[0]!.id;
+        await q(`INSERT INTO memberships (company_id, user_id, role_id) VALUES ($1, $2, $3)`, [A.companyId, uid, roleId]);
+        return uid;
+      });
+      const key = `${A.companyId}.custom.${userId}`;
+      contexts.set(key, { ctx: { userId, companyId: A.companyId, deviceId: A.deviceId, isShop: false }, fresh: true });
+      return key;
+    };
+
+    const contractsOnly = await mkCustomToken('Contracts Only #104', ['contracts.view', 'contracts.manage']);
+    const salesOnly = await mkCustomToken('Sales Only #104', ['sales.view']);
+    const owner = tok(A, 'owner');
+
+    const invoiceContract = async (contractId: string, opts: { clockFiledOn?: string } = {}): Promise<{ decompteId: string; invoiceId: string }> => {
+      const L = await priceLines(contractId);
+      const D = (await data<{ id: string }>('decomptes.create', ventes(), { clientEventId: randomUUID(), contractId, periodTo: '2026-02-28' })).id;
+      await data('decomptes.save', ventes(), { decompteId: D, lines: [{ priceLineId: L.l1, qtyCumOurs: 100 }] });
+      await data('decomptes.propose', ventes(), { decompteId: D });
+      // 100 * 5 000 = 500 000 HT + 100 000 VAT = 600 000 TTC; 10% retenue = 60 000; net = 540 000.
+      await data('decomptes.record_approved', ventes(), { decompteId: D, approvedOn: '2026-03-10', buyerNetCumCentimes: 540_000 });
+      await approve((await data<{ checkId: string }>('decomptes.request_check', ventes(), { decompteId: D })).checkId);
+      const inv = (
+        await data<{ invoiceId: string }>('decomptes.create_invoice', admin(), { clientEventId: randomUUID(), decompteId: D, invoiceDate: '2026-03-15' })
+      ).invoiceId;
+      if (opts.clockFiledOn) {
+        await data('payment_clocks.save', ventes(), { decompteId: D, filedOn: opts.clockFiledOn });
+      }
+      await approveInvoiceText(t, c, inv);
+      await postInvoice(t, c.as('office'), inv);
+      return { decompteId: D, invoiceId: inv };
+    };
+
+    const baseTerms = {
+      cautionDefinitiveBp: 0,
+      cautionDefinitiveDays: 0,
+      retenueBp: 1000,
+      retenueCapBp: 700,
+      retenueBasis: 'ttc',
+      retenueReplacedByCaution: false,
+      penaltyPerDayMillionths: 1000,
+      penaltyCapBp: 800,
+      paymentDays: 30,
+      guaranteeMonths: 12,
+      revisable: false,
+      paymentDecree: false,
+    };
+
+    // 1. Private contract with posted décompte invoice.
+    const Kpriv = (await data<{ id: string }>('contracts.create', ventes(), createBody({ clientKind: 'private', number: 'P-104' }))).id;
+    await data('contracts.update_terms', ventes(), { contractId: Kpriv, terms: baseTerms });
+    await approve((await data<{ checkId: string }>('contracts.request_terms_check', ventes(), { contractId: Kpriv })).checkId);
+    const rPriv = await invoiceContract(Kpriv);
+
+    // 2. Public contract under payment decree with clock + posted décompte invoice.
+    const Kpub = (await data<{ id: string }>('contracts.create', ventes(), createBody({ clientKind: 'public', number: 'M-104-PUB' }))).id;
+    await approve((await data<{ checkId: string }>('contracts.request_terms_check', ventes(), { contractId: Kpub })).checkId);
+    const rPub = await invoiceContract(Kpub, { clockFiledOn: '2026-03-16' });
+
+    // 3. Public contract WITHOUT payment decree (paymentDecree: false) + posted décompte invoice.
+    const KnoDec = (await data<{ id: string }>('contracts.create', ventes(), createBody({ clientKind: 'public', number: 'M-104-NODEC' }))).id;
+    await data('contracts.update_terms', ventes(), { contractId: KnoDec, terms: baseTerms });
+    await approve((await data<{ checkId: string }>('contracts.request_terms_check', ventes(), { contractId: KnoDec })).checkId);
+    const rNoDec = await invoiceContract(KnoDec);
+
+    const ownerAll = await data<{ rows: Row[]; total: number }>('public_payments.list', owner, { contractId: null, state: 'all', offset: 0, limit: 80 });
+    const customAll = await data<{ rows: Row[]; total: number }>('public_payments.list', contractsOnly, { contractId: null, state: 'all', offset: 0, limit: 80 });
+
+    expect(customAll.total).toBe(ownerAll.total);
+    expect(customAll.rows).toEqual(ownerAll.rows);
+
+    const byDecompte = (list: Row[], id: string) => list.find((r) => r.decompteId === id);
+    const privRow = byDecompte(customAll.rows, rPriv.decompteId);
+    const pubRow = byDecompte(customAll.rows, rPub.decompteId);
+    const noDecRow = byDecompte(customAll.rows, rNoDec.decompteId);
+
+    // Private contract is preserved (not dropped) with posted invoiceNumber matching holdbacks.list.
+    const hbPriv = await data<{ rows: Row[] }>('holdbacks.list', contractsOnly, { contractId: Kpriv, state: 'all', offset: 0, limit: 20 });
+    expect(hbPriv.rows.length).toBeGreaterThan(0);
+    expect(privRow).toMatchObject({
+      decompteId: rPriv.decompteId,
+      contractId: Kpriv,
+      invoiceId: rPriv.invoiceId,
+      invoiceNumber: hbPriv.rows[0]!.invoiceNumber,
+      clientKind: 'private',
+      filedOn: '2026-03-15',
+      serviceFaitOn: '2026-03-15',
+      dueOn: '2026-04-14',
+      interestCentimes: null,
+    });
+    expect(typeof privRow?.invoiceNumber).toBe('string');
+
+    // Public contract under decree keeps its posted invoiceNumber (not null / "Facture brouillon").
+    const hbPub = await data<{ rows: Row[] }>('holdbacks.list', contractsOnly, { contractId: Kpub, state: 'all', offset: 0, limit: 20 });
+    expect(pubRow).toMatchObject({
+      decompteId: rPub.decompteId,
+      contractId: Kpub,
+      invoiceId: rPub.invoiceId,
+      invoiceNumber: hbPub.rows[0]!.invoiceNumber,
+      clientKind: 'public',
+      filedOn: '2026-03-16',
+    });
+    expect(typeof pubRow?.invoiceNumber).toBe('string');
+
+    // Public contract without payment decree is preserved with posted invoiceNumber.
+    expect(noDecRow).toMatchObject({
+      decompteId: rNoDec.decompteId,
+      contractId: KnoDec,
+      invoiceId: rNoDec.invoiceId,
+      clientKind: 'public',
+      filedOn: '2026-03-15',
+      serviceFaitOn: '2026-03-15',
+      dueOn: '2026-04-14',
+    });
+    expect(typeof noDecRow?.invoiceNumber).toBe('string');
+
+    // Guard check: sales.view alone (without contracts.view) is still forbidden; company B still sees 0 rows.
+    expect(await op('public_payments.list', salesOnly, { contractId: null, state: 'all', offset: 0, limit: 80 })).toEqual(refused('forbidden_role', 403));
+    expect(await data<{ rows: Row[]; total: number }>('public_payments.list', tok(B, 'owner'), { contractId: null, state: 'all', offset: 0, limit: 80 })).toEqual({
+      rows: [],
+      total: 0,
+    });
   });
 });

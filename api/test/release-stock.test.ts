@@ -272,7 +272,11 @@ describe('release-stock: lots/FEFO, concurrent zone counts, and HT/TTC valuation
 describe('release-stock: open release-bar bugs (strict assertions)', () => {
   // GitHub #98 [S3]: app.scrap_stock_once (0755) omits can_see_stock_location before _fefo_pick, leaking hidden site store stock levels
   describe('issue #98', () => {
-    let rejection: { status: number; code: string | undefined };
+    let rejectionAbove: { status: number; code: string | undefined };
+    let rejectionBelow: { status: number; code: string | undefined };
+    let untrackedAbove: { status: number; code: string | undefined };
+    let untrackedBelow: { status: number; code: string | undefined };
+    let visibleScrapStatus: number;
 
     beforeAll(async () => {
       const owner = tok(HT, 'owner');
@@ -284,7 +288,15 @@ describe('release-stock: open release-bar bugs (strict assertions)', () => {
       });
       const siteStore = (await data<{ siteLocationId: string }>('chantiers.get', owner, { projectId: hiddenSite })).siteLocationId;
 
-      // Lot-tracked item with 5 units in the hidden site store
+      const { id: visibleSite } = await data<{ id: string }>('chantiers.create', owner, {
+        clientEventId: randomUUID(),
+        name: 'Chantier Visible Stock',
+        siteMode: 'suivi',
+        lots: [],
+      });
+      const visibleStore = (await data<{ siteLocationId: string }>('chantiers.get', owner, { projectId: visibleSite })).siteLocationId;
+
+      // Lot-tracked item with 5 units in the hidden site store and 5 in the visible site store
       const { id: tracked } = await data<{ id: string }>('items.save', owner, {
         name: 'Résine Lot Secret',
         baseUnitId: HT.cat.piece,
@@ -299,8 +311,17 @@ describe('release-stock: open release-bar bugs (strict assertions)', () => {
         )
       )[0]!.id;
       await data('stock.post', owner, { clientEventId: randomUUID(), itemId: tracked, locationId: siteStore, batchId, type: 'opening', qtyBase: 5, totalValueCentimes: 5000 });
+      await data('stock.post', owner, { clientEventId: randomUUID(), itemId: tracked, locationId: visibleStore, batchId, type: 'opening', qtyBase: 5, totalValueCentimes: 5000 });
 
-      // Site-scoped user holding stock.post + sites.view (NO sites.view_all, NOT member of hiddenSite)
+      // Untracked item with 5 units in the hidden site store
+      const { id: untracked } = await data<{ id: string }>('items.save', owner, {
+        name: 'Ciment Secret Sans Lot',
+        baseUnitId: HT.cat.piece,
+        tracksBatches: false,
+      });
+      await data('stock.post', owner, { clientEventId: randomUUID(), itemId: untracked, locationId: siteStore, type: 'opening', qtyBase: 5, totalValueCentimes: 5000 });
+
+      // Site-scoped user holding stock.post + sites.view (NO sites.view_all, member of visibleSite ONLY)
       const roleId = (await t.asUser(HT.as('owner'), (q) => q<{ id: string }>(`SELECT app.create_role('Stock site-scoped')::text AS id`)))[0]!.id;
       await t.asUser(HT.as('owner'), (q) => q(`SELECT app.set_role_permissions($1, ARRAY['stock.post', 'sites.view'])`, [roleId]));
       const scopedUserId = (
@@ -308,8 +329,10 @@ describe('release-stock: open release-bar bugs (strict assertions)', () => {
           q<{ id: string }>(`SELECT app.create_member('Magasinier Chantier A', '+212600088101', $1, $2)::text AS id`, [roleId, `file:${randomUUID()}`]),
         )
       )[0]!.id;
+      await data('chantiers.set_members', owner, { projectId: visibleSite, members: [{ userId: scopedUserId, role: 'chef' }] });
 
-      const res = await op('stock.scrap', tokUser(HT, scopedUserId), {
+      const scopedTok = tokUser(HT, scopedUserId);
+      const rAbove = await op('stock.scrap', scopedTok, {
         clientEventId: randomUUID(),
         itemId: tracked,
         fromLocationId: siteStore,
@@ -317,19 +340,54 @@ describe('release-stock: open release-bar bugs (strict assertions)', () => {
         qtyBase: 10,
         reason: 'probe',
       });
-      rejection = { status: res.status, code: res.body.code };
-      expect([
-        { status: 409, code: 'insufficient_stock' },
-        { status: 400, code: 'invalid_movement' },
-        { status: 404, code: 'not_found' },
-      ]).toContainEqual(rejection);
+      const rBelow = await op('stock.scrap', scopedTok, {
+        clientEventId: randomUUID(),
+        itemId: tracked,
+        fromLocationId: siteStore,
+        batchId: null,
+        qtyBase: 3,
+        reason: 'probe',
+      });
+      const uAbove = await op('stock.scrap', scopedTok, {
+        clientEventId: randomUUID(),
+        itemId: untracked,
+        fromLocationId: siteStore,
+        batchId: null,
+        qtyBase: 10,
+        reason: 'probe',
+      });
+      const uBelow = await op('stock.scrap', scopedTok, {
+        clientEventId: randomUUID(),
+        itemId: untracked,
+        fromLocationId: siteStore,
+        batchId: null,
+        qtyBase: 3,
+        reason: 'probe',
+      });
+      const visibleRes = await op('stock.scrap', scopedTok, {
+        clientEventId: randomUUID(),
+        itemId: tracked,
+        fromLocationId: visibleStore,
+        batchId: null,
+        qtyBase: 2,
+        reason: 'casse chantier',
+      });
+
+      rejectionAbove = { status: rAbove.status, code: rAbove.body.code };
+      rejectionBelow = { status: rBelow.status, code: rBelow.body.code };
+      untrackedAbove = { status: uAbove.status, code: uAbove.body.code };
+      untrackedBelow = { status: uBelow.status, code: uBelow.body.code };
+      visibleScrapStatus = visibleRes.status;
     });
 
-    it.fails('#98: stock.scrap on a hidden building-site store rejects immediately with invalid_movement/not_found instead of insufficient_stock oracle', () => {
-      expect([
-        { status: 400, code: 'invalid_movement' },
-        { status: 404, code: 'not_found' },
-      ]).toContainEqual(rejection);
+    it('#98: stock.scrap on a hidden building-site store rejects immediately with invalid_movement/not_found instead of insufficient_stock oracle', () => {
+      // Every hidden-site probe (lot-tracked or untracked, qty > stock or qty <= stock) must return the exact same invalid_movement
+      expect(rejectionAbove).toEqual({ status: 400, code: 'invalid_movement' });
+      expect(rejectionBelow).toEqual({ status: 400, code: 'invalid_movement' });
+      expect(untrackedAbove).toEqual({ status: 400, code: 'invalid_movement' });
+      expect(untrackedBelow).toEqual({ status: 400, code: 'invalid_movement' });
+      // Legitimate FEFO scrap on the user's own assigned site store still succeeds
+      expect(visibleScrapStatus).toBe(200);
     });
   });
 });

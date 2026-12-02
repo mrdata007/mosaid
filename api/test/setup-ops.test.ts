@@ -787,6 +787,7 @@ const BODIES: Record<string, () => Promise<object>> = {
   // invalid_event (a file is used by the person who uploaded it), which is past the guard.
   'drive_folders.list': async () => ({ includeArchived: true }),
   'drive_folders.get': async () => ({ id: await driveFolder() }),
+  'drive_folders.roles': async () => ({}),
   'drive_folders.save': async () => ({ clientEventId: randomUUID(), name: `Dossier ${uniq()}`, parentId: await driveFolder() }),
   'drive_folders.move': async () => ({ id: await newDriveFolder(), parentId: await driveFolder() }),
   'drive_folders.archive': async () => ({ id: await newDriveFolder(), archived: true }),
