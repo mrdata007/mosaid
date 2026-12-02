@@ -2,7 +2,7 @@
 
 > **Purpose**: Owner review of daily workflows across 17 operational areas, 14 current built-in roles plus legacy Office, and four Moroccan SME trade profiles (`workshop` / Atelier, `construction` / BTP, `wholesaler` / Grossiste, `services` / Services), mapped to real automated tests on `origin/main` and 19 release-bar API flow suites.
 >
-> **Prepared on**: 2026-11-29 (updated 2026-12-02 on `origin/main` `7fa610db` for R1/R2 coverage, synthetic test companies)
+> **Prepared on**: 2026-11-29 (updated 2026-12-02 on `origin/main` `8f1ef479` for R1/R2 coverage, synthetic test companies)
 
 ## Summary
 
@@ -13,11 +13,11 @@
 | **Green rows in the inherited 78-row catalogue** | **63** |
 | **Original gaps before the inherited N1 tests** | **38** |
 | **Release-bar API flow suites** | **19** |
-| **Release-bar API workflow cases** (51 ordinary, 3 expected failures) | **54** |
+| **Release-bar API workflow cases** (55 ordinary, 0 expected failures) | **55** |
 | **Catalogue checker cases** (`api/test/release-catalogue.test.ts`) | **4** |
 | **Distinct rendered browser cases added** (one ordinary, two expected failures) | **3** |
-| **Final `green` rows** | **96** |
-| **Final issue-linked expected-failure rows** (3 API, two browser) | **5** |
+| **Final `green` rows** | **99** |
+| **Final issue-linked expected-failure rows** (0 API, two browser) | **2** |
 | **Remaining catalogue rows without a test reference** | **0** |
 
 A green row points to a standard test for the behavior named in its steps. Browser and database references complement the API workflow tests. The linked browser cases render individual behaviors with synthetic server responses. Broader variants of #121 and #122 remain open.
@@ -34,12 +34,11 @@ A green row points to a standard test for the behavior named in its steps. Brows
 
 ### Open release-bar issues and coverage
 
-Eight rows cite the issue and the test with the expected failure. The merged fixes #93, #94, #95, #100, #101, #111, and #114 are covered by ordinary passing regressions.
+Seven rows cite the issue and the test with the expected failure. The merged fixes #93, #94, #95, #100, #101, #103, #111, and #114 are covered by ordinary passing regressions.
 
 | Issue | Severity | Area | Summary | Test File |
 | --- | --- | --- | --- | --- |
 | `#96` | **S2** | Purchases | `purchase_orders.remaining` / `receiptStatus` ignore supplier returns, blocking replacement receipts | `api/test/release-purchases.test.ts` |
-| `#103` | **S2** | Building sites | `contracts.dossier` drops released `retenue de garantie` from both `retenueHeldCentimes` and `outstandingCentimes` | `api/test/release-building-sites.test.ts` |
 | `#112` | **S2** | Building sites | `timesheet_lines_select` RLS omits `app.can_see_project()`, leaking hidden chantier timesheets to `production` | `api/test/release-building-sites.test.ts` |
 | `#113` | **S2** | Building sites | The pack classifier omits `public_contract` and `decompte`. The public HTTP schemas currently reject both types with `400 invalid_input` | `api/test/release-building-sites.test.ts` |
 | `#98` | **S3** | Stock | `stock.scrap` (`0755`) omits `can_see_stock_location` before `_fefo_pick`, leaking hidden site store stock oracle | `api/test/release-stock.test.ts` |
@@ -79,7 +78,7 @@ Eight rows cite the issue and the test with the expected failure. The merged fix
 | stock | Replenishment considers open orders | Read exact on-order and suggested reorder quantities from current usable stock, minimum, and on-order units | owner | `api/test/w3d-stock-buying.test.ts::returns onOrderQtyBase and suggestedQtyBase = max(min - (usable + onOrder), 0); covered items show 0` | green |
 | stock | Stock transfer & scrap to damaged store | Single-line transfer with PIN, replay safety, `insufficient_stock` check, and `stock.scrap` with mandatory reason to damaged store | magasin, owner | `api/test/stock-writes.test.ts::stock.scrap: reason required, on both rows and in transfers.list; replay once; other reason -> invalid_event; typed to_damaged` | green |
 | stock | Stock transfer batch | Post a 20-line transfer with PIN, replay it, and read one transfer with 20 lines by document or movement ID | owner | `api/test/w3d-stock-buying.test.ts::posts a 20-line transfer (PIN required, replay-safe), lists it as 1 doc, gets all 20 lines by doc id or movement id` | green |
-| stock | Scrap privacy wall on hidden site store | `stock.scrap` on a hidden chantier store must reject immediately with `not_found`/`invalid_movement` instead of leaking stock via `insufficient_stock` | magasin, owner | `api/test/release-stock.test.ts::#98: stock.scrap on a hidden building-site store rejects immediately with invalid_movement/not_found instead of insufficient_stock oracle` | it.fails #98 |
+| stock | Scrap privacy wall on hidden site store | `stock.scrap` on a hidden chantier store must reject immediately with `not_found`/`invalid_movement` instead of leaking stock via `insufficient_stock` | magasin, owner | `api/test/release-stock.test.ts::#98: stock.scrap on a hidden building-site store rejects immediately with invalid_movement/not_found instead of insufficient_stock oracle` | green |
 | stock | Lots, expiry dates & FEFO delivery deduction | Receive expired lot + early-expiry lot + later-expiry lot -> delivery skips expired lot, depletes earliest valid lot first, splits remainder to next lot | magasin, ventes, owner | `api/test/release-stock.test.ts::FEFO delivery deduction skips expired lot, depletes earliest valid lot first, and takes remainder from next lot` | green |
 | stock | Zone counts (disjoint, overlapping and concurrent) | Open disjoint sheets in one depot, reject an overlapping sheet (`409 stock_count_overlap`), then post three counts concurrently across two depots and read stock quantities. Runs only on PostgreSQL 16 with `TEST_DATABASE_URL`. Vitest uses `it.skipIf(!onPg)` on PGlite | owner | `api/test/release-stock.test.ts::zone counts: disjoint sheets can coexist, overlapping sheets are refused, and concurrent posts update both depots` | green |
 | stock | Whole-store stock count, stale-line detection & adjustment posting | Start full depot count -> save counts -> post with PIN & `stock.correct` (`INV-YYYY-NNNN`) -> `stock_value.view` wall -> stale-line refresh & cancel | production, magasin, owner | `api/test/stock-count.test.ts::start -> save -> post with PIN: exact levels, number, read back with values for stock_value.view only` | green |
@@ -90,11 +89,11 @@ Eight rows cite the issue and the test with the expected failure. The merged fix
 | building sites | Site stock privacy wall (`chef_chantier` A vs hidden site B) | Chief A sees only site A + main depot, never site B quantities or transfers; office roles see both sites; site-scoped role gets no depot money values | chef_chantier, owner, magasin | `api/test/site-stock-privacy.test.ts::chief: own site and depot, never hidden site B; office and member without site code: both sites` | green |
 | building sites | Site receipt cancellation & post-movement safety | Cancel direct site receipt in one step (reverses project materials & receipt); refuse `409 stock_moved_after` if store moved since | owner, achats, chef_chantier | `api/test/site-stock-ops.test.ts::store moved after (a count) -> 409 stock_moved_after; other company -> 404; admin / chief -> 403; nothing changed` | green |
 | building sites | Daily worker attendance (`pointage`), ID verification & validation | Site phone drafts roll call -> chief signs (PIN) -> propose new journalier with encrypted ID photo -> Checker approves CIN -> validate sheet | chef_chantier, checker, rh, owner | `api/test/attendance-flow.test.ts::roll call by the site phone (draft), sign by the chief with a fresh PIN; replays` | green |
-| building sites | Attendance summary counts after `attendance.day_correct` | Validate attendance day -> run `attendance.day_correct` marking worker absent -> `attendance.list` `present` & `headCount` must update immediately | owner, rh | `api/test/release-building-sites.test.ts::#109: attendance.list updates present and headCount after attendance.day_correct marks a worker absent` | it.fails #109 |
+| building sites | Attendance summary counts after `attendance.day_correct` | Validate attendance day -> run `attendance.day_correct` marking worker absent -> `attendance.list` `present` & `headCount` must update immediately | owner, rh | `api/test/release-building-sites.test.ts::#109: attendance.list updates present and headCount after attendance.day_correct marks a worker absent` | green |
 | building sites | Monthly attendance & CIN/CNSS permissions | Compare permitted and hidden sites across monthly rollup, CNSS list, and CSV export. Hide CIN/CNSS without `employees.view` | site-scoped approver, owner | `api/test/attendance-flow.test.ts::site privacy wall and CIN/CNSS masking across attendance.month, attendance.without_cnss, and attendance.export (#94)`<br>`api/test/release-building-sites.test.ts::#94: attendance.month and without_cnss enforce site privacy wall and hide CIN/CNSS when caller lacks employees.view and sites.view_all` | green |
 | building sites | Public contracts (`marchés`), `décomptes` workflow & Checker gate | Create contract -> check terms -> commencement order -> `décompte` 1 draft -> propose -> buyer figures -> Checker -> invoice -> `décompte` 2 cumulative quantities | owner, checker, ventes | `api/test/w2b-marches-flow.test.ts::the buyer's figures -> approuve (canManage still); Checker; invoice -> facture` | green |
 | building sites | `Décomptes` arithmetic, `retenue de garantie` cap & delay penalties | Compute D1 & D2 cumulative HT/VAT/TTC, 10 % retenue capped at 7 % of contract, holdbacks list, final reception release date, and delay penalties | owner, finance | `db/test/decomptes.test.ts::D2 (L1 1 000, L2 150): TTC 27 600 000, retenue capped 2 436 000 (uncapped 2 760 000), net 25 164 000, period 16 524 000` | green |
-| building sites | Released `retenue de garantie` in `contracts.dossier` | After final reception releases `retenue de garantie`, `contracts.dossier` `billing.outstandingCentimes` must keep the released retenue until paid | owner, finance | `api/test/release-building-sites.test.ts::#103: contracts.dossier keeps released retenue de garantie in billing.outstandingCentimes until paid` | it.fails #103 |
+| building sites | Released `retenue de garantie` in `contracts.dossier` | After final reception releases `retenue de garantie`, `contracts.dossier` `billing.outstandingCentimes` must keep the released retenue until paid | owner, finance | `api/test/release-building-sites.test.ts::#103: contracts.dossier keeps released retenue de garantie in billing.outstandingCentimes until paid` | green |
 | building sites | Public tenders (`appels d'offres`), cautions & submission gate | Create tender -> bordereau lots & lines -> vault papers & qualifications -> submit with PIN & Checker check -> won/lost caution tracking | owner, ventes, checker | `api/test/tenders-flow.test.ts::"Marquer déposé": a stale PIN -> 401; red items one by one; Checker approval (new subject in checks.waiting / checks.get)` | green |
 | building sites | Construction pack classification and HTTP denial for `public_contract` and `decompte` | Check the pack classifier for `chatter.thread` and `drive.record_documents` on both types. It should gate all four combinations. An ordinary HTTP test checks that all four reads are denied with the pack off | owner | `api/test/release-building-sites.test.ts::#113: construction-pack policy classifies public contract and décompte chatter and Drive reads as gated`<br>`api/test/release-building-sites.test.ts::#113: HTTP denies public contract and décompte chatter and Drive reads with the construction pack off` | green |
 | building sites | Services projects & timesheets labour/margin costing | Log draft & validated timesheet lines -> freeze hourly cost on line -> roll up into `project_sheet` actuals & margin; enforce `costs.view` wall | owner, admin, worker | `db/test/timesheets-cost.test.ts::three draft lines change nothing; validated: 1072 min / 85467` | green |

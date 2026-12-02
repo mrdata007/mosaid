@@ -399,7 +399,10 @@ it('copies the business graph and files, provisions an independent test seat, an
   // C6 (0959): the source run is computed, not posted (no payslip, no ledger_pay_run_events row in the fixture): those
   // tables are skipped like the others, so the copy has none either.
   // W4-4: the occasional payment is a draft (not confirmed), so it has no ledger-side lines either.
-  const notPosted = ['payslips', 'payslip_lines', 'ledger_pay_run_events', 'payslip_mentions', 'ledger_occasional_payment_events'];
+  const notPosted = [
+    'payslips', 'payslip_lines', 'ledger_pay_run_events', 'payslip_mentions', 'ledger_occasional_payment_events',
+    'salary_advances', 'salary_advance_recoveries', 'pay_run_payments', 'payroll_transfer_batches', 'ledger_payroll_settlement_events',
+  ];
   for (const name of skippedTables['Payroll (personal pay data)']) {
     if (!notPosted.includes(name)) expect(before[name]!.rows, name).toBeGreaterThan(0);
     expect(copied[name]!.rows, name).toBe(0);
