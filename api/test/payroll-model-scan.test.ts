@@ -156,10 +156,12 @@ const HUMAN_SITES = [
 /**
  * Payroll op namespaces, payroll tables and their functions (C2: pay terms, facts, rubrics, RIB). C7 (0976): the
  * payslip tables (payslip_mentions), the payslip PDF route and its renderer. W4-4: occasional payees, payments and
- * their ledger events (the /v1/payroll/ routes are already named). C11 (1110-1111): the salary declaration's tables
- * (payroll_dts_declarants, employee_pay_identities, payroll_ir_remittances), its helpers and the XML writer.
+ * their ledger events (the /v1/payroll/ routes are already named). C8 (1000-1003, 1035+): advances, pay run
+ * payments, transfer batches, settlement ledger events, and the advance receipt PDF renderer. C11 (1110-1111):
+ * the salary declaration's tables (payroll_dts_declarants, employee_pay_identities, payroll_ir_remittances),
+ * its helpers and the XML writer.
  */
-const PAY_NAMES = /\b(?:payroll|payslips|pay_runs|salary_advances)\.|\b(?:public\.(?:pay_runs|payslips|payslip_\w+|salary_advances)|app\._?payroll_|employee_pay_|pay_rubrics|employee_rib_|payroll_settings|payslip_mentions|renderPayslip|(?:ledger_)?occasional_pay(?:ee|ment)|cnss_preetabli|pay_declarations|payroll_(?:dts|ir)_|app\._dts_|dtsXml)\w*|\/v1\/payroll\//;
+const PAY_NAMES = /\b(?:payroll|payslips|pay_runs|salary_advances)\.|\b(?:public\.(?:pay_runs|payslips|payslip_\w+|salary_advances|salary_advance_recoveries|pay_run_payments|payroll_transfer_batches|ledger_payroll_settlement_events)|app\.(?:_?payroll_|salary_advances?_)|employee_pay_|pay_rubrics|employee_rib_|payroll_settings|payslip_mentions|pay_run_payments|payroll_transfer_batches|salary_advance_recoveries|ledger_payroll_settlement_events|renderPayslip|renderAdvanceReceiptPdf|(?:ledger_)?occasional_pay(?:ee|ment)|cnss_preetabli|pay_declarations|payroll_(?:dts|ir)_|app\._dts_|dtsXml)\w*|\/v1\/payroll\//;
 
 const DYNAMIC_URLS = [
   'ai/gemini.ts: fetch(url, init)',
@@ -244,6 +246,27 @@ it('C7: the payslip op, table, function, PDF route and renderer are payroll name
     expect(text).toMatch(PAY_NAMES);
   }
   for (const file of ['pdf/payslip-route.ts', 'pdf/payslip.ts', 'pdf/routes.ts']) {
+    expect(inspect(file, readFileSync(new URL(file, src), 'utf8')), file).toMatchObject({ model: false, marked: false });
+  }
+});
+
+it('C8: the transfer/payment/advance ops, tables, functions, routes and receipt renderer are payroll names and not model files', () => {
+  for (const text of [
+    'payroll.payment_sources', 'payroll.advances_list', 'payroll.advance_get', 'payroll.advance_give',
+    'payroll.run_payments_list', 'payroll.run_pay', 'payroll.transfer_batches_list',
+    'payroll._transfer_data', 'payroll._transfer_batch_record',
+    'public.pay_run_payments', 'public.payroll_transfer_batches', 'public.salary_advances',
+    'public.salary_advance_recoveries', 'public.ledger_payroll_settlement_events',
+    'FROM pay_run_payments', 'FROM payroll_transfer_batches', 'FROM salary_advance_recoveries',
+    'FROM ledger_payroll_settlement_events',
+    'app.salary_advance_give_once($1)', 'app.salary_advances_list($1)', 'app.salary_advance_get($1)',
+    'app.payroll_run_pay_once($1)', 'app.payroll_run_payments_list($1)', 'app.payroll_payment_sources()',
+    'app._payroll_run_transfer_data($1, $2)', 'app._payroll_transfer_batch_record($1)', 'app.payroll_transfer_batches_list($1)',
+    "'/v1/payroll/runs/:id/transfer-file'", "'/v1/payroll/advances/:id/pdf'", 'renderAdvanceReceiptPdf(a)',
+  ]) {
+    expect(text).toMatch(PAY_NAMES);
+  }
+  for (const file of ['payroll/routes.ts', 'payroll/bank-file.ts', 'pdf/advance-receipt.ts']) {
     expect(inspect(file, readFileSync(new URL(file, src), 'utf8')), file).toMatchObject({ model: false, marked: false });
   }
 });

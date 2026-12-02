@@ -173,7 +173,7 @@ describe('posting the golden month (company a, ledger live)', () => {
     run = await open(rh, 2026, 3);
     for (const g of GOLDEN) {
       const typed = typedFor(g.id);
-      // G10 is typed WITH its advance first: posting refuses it until C8.
+      // G10 is typed WITH an unregistered advance first: posting refuses it (not_found) without using a number.
       if (g.id === 'G10') typed.advances = [{ ref: 'avance-test-1', amount_centimes: 50000 }];
       if (Object.keys(typed).length > 0) await fill(rh, run, gold.get(g.id)!, typed);
     }
@@ -184,8 +184,8 @@ describe('posting the golden month (company a, ledger live)', () => {
     await expect(post(rh, run)).rejects.toThrow('forbidden_role');
   });
 
-  it('refuses advances taken back until C8, without using a number', async () => {
-    await expect(post(as(a, 'owner'), run)).rejects.toThrow('advances_unsupported');
+  it('refuses unregistered advances taken back without using a number', async () => {
+    await expect(post(as(a, 'owner'), run)).rejects.toThrow('not_found');
     expect(await admin(`SELECT count(*)::int AS n FROM document_counters WHERE company_id = $1 AND doc_type IN ('pay_run', 'payslip')`, [a.companyId]))
       .toEqual([{ n: 0 }]);
     const rh = as(a, 'rh');
