@@ -123,8 +123,73 @@ describe('release-building-sites: attendance, contracts and timesheets', () => {
       ]).toContainEqual(observed);
     });
 
-    it.fails('#109: attendance.list updates present and headCount after attendance.day_correct marks a worker absent', () => {
+    it('#109: attendance.list updates present and headCount after attendance.day_correct marks a worker absent', () => {
       expect(observed).toEqual({ present: 0, halfDay: 0, headCount: 0 });
+    });
+
+    it('#109: attendance.list tracks draft null headCount, present -> demi -> absent -> present chained corrections, and pure reversal', async () => {
+      const owner = tok('owner');
+      const empId = (
+        await t.asUser(C.as('owner'), (q) =>
+          q<{ id: string }>(`SELECT app.save_employee($1::jsonb)::text AS id`, [
+            JSON.stringify({
+              display_name: 'Ouvrier Transitions 109',
+              face_photo_path: `file:${randomUUID()}`,
+              worker_kind: 'journalier',
+              pay_basis: 'jour',
+              day_rate_centimes: 16000,
+            }),
+          ]),
+        )
+      )[0]!.id;
+
+      const { id: siteId } = await data<{ id: string }>('chantiers.create', owner, {
+        clientEventId: randomUUID(),
+        name: 'Chantier Transitions 109',
+        lots: [],
+      });
+      const { id: sheetId } = await data<{ id: string }>('attendance.sheet_save', owner, {
+        clientEventId: randomUUID(),
+        projectId: siteId,
+        workDate: today,
+        days: [{ employeeId: empId, state: 'present' }],
+      });
+
+      const listOne = async () => {
+        const rows = await data<{ id: string; present: number; halfDay: number; headCount: number | null }[]>('attendance.list', owner, { projectId: siteId });
+        const row = rows.find((s) => s.id === sheetId);
+        expect(row).toBeDefined();
+        return { present: row!.present, halfDay: row!.halfDay, headCount: row!.headCount };
+      };
+      const latestLiveDayId = async () => {
+        const view = await data<{ days: { id: string; entry: string; reversed: boolean }[] }>('attendance.sheet_get', owner, { projectId: siteId, workDate: today });
+        const live = view.days.find((d) => d.entry !== 'reversal' && !d.reversed);
+        expect(live).toBeDefined();
+        return live!.id;
+      };
+
+      // Unsigned draft keeps headCount null while showing draft present/halfDay counts
+      expect(await listOne()).toEqual({ present: 1, halfDay: 0, headCount: null });
+
+      await data('attendance.sheet_sign', owner, { clientEventId: randomUUID(), sheetId });
+      await data('attendance.sheet_validate', owner, { sheetId });
+      expect(await listOne()).toEqual({ present: 1, halfDay: 0, headCount: 1 });
+
+      // present -> demi
+      await data('attendance.day_correct', owner, { clientEventId: randomUUID(), dayId: await latestLiveDayId(), state: 'demi', reason: 'Demi-journée' });
+      expect(await listOne()).toEqual({ present: 0, halfDay: 1, headCount: 1 });
+
+      // chained correction: demi -> absent
+      await data('attendance.day_correct', owner, { clientEventId: randomUUID(), dayId: await latestLiveDayId(), state: 'absent', reason: 'Absent finalement' });
+      expect(await listOne()).toEqual({ present: 0, halfDay: 0, headCount: 0 });
+
+      // chained correction: absent -> present
+      await data('attendance.day_correct', owner, { clientEventId: randomUUID(), dayId: await latestLiveDayId(), state: 'present', reason: 'Présence confirmée' });
+      expect(await listOne()).toEqual({ present: 1, halfDay: 0, headCount: 1 });
+
+      // pure reversal (state: null -> removed without replacement)
+      await data('attendance.day_correct', owner, { clientEventId: randomUUID(), dayId: await latestLiveDayId(), state: null, reason: 'Annulation ligne' });
+      expect(await listOne()).toEqual({ present: 0, halfDay: 0, headCount: 0 });
     });
   });
 
