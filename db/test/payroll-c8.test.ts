@@ -431,6 +431,29 @@ describe('P1-12: no cash or cheque wages for the people in an exported bank file
     expect(await payCount(run6)).toBe(4);
   });
 
+  it('two live files (reissue): voiding the newest leaves the older one blocking cash and a new export; voiding both frees cash', async () => {
+    const run8 = await openAndPostMonth(a, 2026, 8, []);
+    const tdata = (await one<{ d: Json }>(as(a, 'rh'), `SELECT app._payroll_run_transfer_data($1, NULL) AS d`, [run8])).d;
+    const inFile = (tdata.beneficiaries as { net_to_pay_centimes: number }[]).reduce((s, x) => s + Number(x.net_to_pay_centimes), 0);
+    const REISSUE = `SELECT app._payroll_transfer_batch_record($1, 'csv', $2, 1, $3, $4, $5, '{}'::jsonb, true)::text AS id`;
+    const older = (await one<{ id: string }>(as(a, 'rh'), RECORD, [run8, bankId, inFile, 'paie-08.csv', '1'.repeat(64)])).id;
+    const newer = (await one<{ id: string }>(as(a, 'rh'), REISSUE, [run8, bankId, inFile, 'paie-08-b.csv', '2'.repeat(64)])).id;
+    const due = Number((await one<{ r: Json }>(as(a, 'rh'), LIST_PAY, [run8])).r.totals.wages.due_centimes);
+    // Everything due outside the file plus one centime of the wages in it.
+    const cash = () => q(as(a, 'owner'), PAY_RUN, [randomUUID(), run8, 'wages', 'especes', '2026-08-31', due - inFile + 1, null, cashBox, null, null]);
+
+    await q(as(a, 'owner'), VOID, [randomUUID(), newer, 'Doublon jamais envoyé']);
+    await expect(cash()).rejects.toThrow('wages_in_transfer_file');
+    await expect(q(as(a, 'rh'), RECORD, [run8, bankId, inFile, 'paie-08-c.csv', '3'.repeat(64)])).rejects.toThrow('transfer_exists');
+    expect(await payCount(run8)).toBe(0);
+
+    await q(as(a, 'owner'), VOID, [randomUUID(), older, 'Paiement en espèces décidé']);
+    await cash();
+    expect(await payCount(run8)).toBe(1);
+    const listed = (await one<{ r: Json[] }>(as(a, 'rh'), LIST_BATCHES, [run8])).r;
+    expect(listed.map((x) => [x.id, Boolean(x.voided_at)])).toEqual([[newer, true], [older, true]]);
+  });
+
   it('recording the bank transfer itself stays possible while the file is live', async () => {
     const run7 = await openAndPostMonth(a, 2026, 7, []);
     const tdata = (await one<{ d: Json }>(as(a, 'rh'), `SELECT app._payroll_run_transfer_data($1, NULL) AS d`, [run7])).d;

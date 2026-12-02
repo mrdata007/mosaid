@@ -632,7 +632,7 @@
     "reissueAmount": "Montant du dernier envoi : {{total}}.",
     "reissueConfirm": "Régénérer quand même",
     "void": "Annuler le fichier de virement",
-    "voidHelp": "À faire seulement si ce fichier n'a pas été envoyé à la banque. Une fois annulé, les personnes du fichier peuvent être payées autrement et un nouveau fichier peut être généré. L'annulation est gardée dans l'historique.",
+    "voidHelp": "À faire seulement si ce fichier n'a pas été envoyé à la banque. Une fois annulé, les personnes du fichier peuvent être payées autrement et un nouveau fichier peut être généré. L'annulation est gardée dans l'historique. Si la banque a exécuté une partie du fichier, enregistrez d'abord ce virement, puis annulez le fichier.",
     "voidReason": "Motif",
     "voidConfirm": "Annuler le fichier",
     "voidClose": "Fermer",
