@@ -1283,7 +1283,6 @@ describe('Release Bar R3 — 21 Golden Money & VAT Reference Cases', () => {
         customerId: c.p.customer, from: '2026-09-01', to: '2026-09-30',
       });
       closingCentimes = statement.closingCentimes;
-      expect([0, 200_000]).toContain(closingCentimes);
     });
 
     it('G16a: open invoice balance, aging, credit exposure, and VAT return all reconcile to 0 due', async () => {
@@ -1298,9 +1297,9 @@ describe('Release Bar R3 — 21 Golden Money & VAT Reference Cases', () => {
       expect(vatReturnTotal(ret, 'due')).toBe(0);
     });
 
-    // Known S1 bug #95: app.customer_statement ignores CGI 2026 RAS withholding and permanently shows +200 000 c.
-    it.fails('G16b (#95): customers.statement reconciles to closingCentimes = 0 after certified RAS withholding', () => {
-      expect(closingCentimes).not.toBe(200_000);
+    // #95 fixed by PR #173 (migration 0900_customer_statement_ras): the statement adds a 'ras' credit line, so it closes at 0.
+    it('G16b (#95): customers.statement reconciles to closingCentimes = 0 after certified RAS withholding', () => {
+      expect(closingCentimes).toBe(0);
     });
   });
 
