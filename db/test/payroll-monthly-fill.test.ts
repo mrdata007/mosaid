@@ -337,15 +337,17 @@ describe('the year to date stays right with a prorated first month (joining in A
     expect(pm.warnings).toEqual([]);
     await postMonth(5);
 
-    // June: G_cum = 35 000, × 12 = 420 000 → 25 %: min(105 000, 105 000) / 12 = 8 750,00 − 5 500,00 = 3 250,00.
-    // SNI 9 187,40; S_cum = 24 652,60; A = × 12 / 3 = 98 610,40 → 30 %: 29 583,12 − 18 000 = 11 583,12;
-    // due = × 3 / 12 = 2 895,78; IR = 2 895,78 − 1 639,56 = 1 256,22. Net = 13 000 − 268,80 − 293,80 − 1 256,22 = 11 181,18.
+    // June: G_cum = 35 000, × 12 = 420 000 → 25 %: min(35 000 × 25 % = 8 750,00, monthly cap 2 916,66 × 3 = 8 749,98
+    // (1175 R1: 35 000 / 12 cut to the centime)) = 8 749,98 − 5 500,00 = 3 249,98.
+    // SNI 9 187,42; S_cum = 24 652,62; A = × 12 / 3 = 98 610,48 → 30 %: 29 583,144 − 18 000 = 11 583,144;
+    // due = × 3 / 12 = 2 895,786 → 2 895,79; IR = 2 895,79 − 1 639,56 = 1 256,23.
+    // Net = 13 000 − 268,80 − 293,80 − 1 256,23 = 11 181,17.
     const june = await postMonth(6);
     const pj = person(await get(as(y, 'rh'), june), people.joiner!);
     expect(pj.inputs.ytd).toMatchObject({ months: 2, gross_taxable_centimes: 2200000, frais_pro_centimes: 550000,
       net_taxable_centimes: 1546520, ir_centimes: 163956, days_declared: 44 });
-    expect(figures(pj)).toMatchObject({ gross: 1300000, fraisPro: 325000, netTaxable: 918740, ir: 125622, net: 1118118, days: 26 });
-    expect(pj.totals).toMatchObject({ ytd_months: 3, ytd_ir_centimes: 289578, ytd_days_declared: 70 });
+    expect(figures(pj)).toMatchObject({ gross: 1300000, fraisPro: 324998, netTaxable: 918742, ir: 125623, net: 1118117, days: 26 });
+    expect(pj.totals).toMatchObject({ ytd_months: 3, ytd_ir_centimes: 289579, ytd_days_declared: 70 });
     await expectLedgerClean(t, as(y, 'owner'));
   });
 });
@@ -422,10 +424,10 @@ describe('Fable review: never more days taken off than missed; typed absence on 
   });
 
   // A whole month of 13 000,00, first payslip of the year: CNSS 268,80; AMO 293,80; FP 25 % (156 000 > 78 000):
-  // 39 000 capped at 35 000 / 12 = 2 916,666… → 2 916,67; SNI = 13 000 − 268,80 − 293,80 − 2 916,67 = 9 520,73;
-  // × 12 = 114 248,76 → 34 %: 38 844,5784 − 22 000 = 16 844,5784 / 12 = 1 403,714… → 1 403,71.
-  // Net = 13 000 − 268,80 − 293,80 − 1 403,71 = 11 033,69. Employer: 538,80 + 832,00 + 534,30 + 208,00 = 2 113,10.
-  const whole = { gross: 1300000, cnss: 26880, amo: 29380, fraisPro: 291667, netTaxable: 952073, ir: 140371, net: 1103369,
+  // 3 250 capped at 35 000 / 12 cut to the centime = 2 916,66 (1175 R1); SNI = 13 000 − 268,80 − 293,80 − 2 916,66 =
+  // 9 520,74; monthly scale (1175 R3) 34 %: 3 237,0516 − 1 833,33 = 1 403,7216 → 1 403,72.
+  // Net = 13 000 − 268,80 − 293,80 − 1 403,72 = 11 033,68. Employer: 538,80 + 832,00 + 534,30 + 208,00 = 2 113,10.
+  const whole = { gross: 1300000, cnss: 26880, amo: 29380, fraisPro: 291666, netTaxable: 952074, ir: 140372, net: 1103368,
     employerTotal: 211310, days: 26 };
 
   it('hired Monday 2 November 2026: 25 working days, none missed, paid the whole month (was 25/26)', async () => {

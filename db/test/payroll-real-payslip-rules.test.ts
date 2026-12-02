@@ -1,7 +1,8 @@
 // app._payroll_compute against the rules seen on real, accepted Moroccan payslips (November 2026; the rules only, every
 // amount here is INVENTED). Each test is one observed rule. Where Mosaid already does what the real payslip does the
-// test is a normal one; where it differs the test states the REAL rule and is marked it.fails with its DIFF number, so
-// the difference is on record without changing the signed legal parameters or the engine (the lead decides with Ali):
+// test is a normal one; where it differed the test states the REAL rule with its DIFF number. Ali decided on 2026-12-02
+// that Mosaid follows the real payslips on all seven: 1175 (engine, ceilings row, rounding rubric) and 1176 (typed per
+// day) turned every DIFF test from it.fails into a normal test. What Mosaid did before, for the record:
 //   DIFF-1  frais professionnels cap: the real payslip truncates 35 000 / 12 to 2 916,66; Mosaid rounds to 2 916,67
 //           (1011_payroll_engine_cnss_subject.sql:547-549, half away from zero on annual cap × N / 12).
 //   DIFF-2  net to pay: the real payslip rounds the net UP to the whole dirham with a gain line "Arrondies"; Mosaid pays
@@ -19,9 +20,10 @@
 //           line carries its amount only, no quantity or daily rate (1011:458), so the payslip cannot print "26 × 30,00".
 //   DIFF-7  base salary shown on 26 days: the monthly base line carries no quantity (1011:283); the 26 declared days are
 //           right (days_declared), only the line does not say them.
+import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { seedCompany } from '../src/seed.js';
-import { createTestDb, type TestDb } from '../src/testing.js';
+import { createTestDb, expectLedgerClean, ledgerOn, type TestDb } from '../src/testing.js';
 
 type Json = Record<string, any>;
 interface Line {
@@ -60,8 +62,8 @@ const SENIORITY_START = '2023-06-01';
 const TEST_CEILINGS = {
   panier: { ir_monthly_ceiling_centimes: 100000, cnss_monthly_ceiling_centimes: 100000 },
   transport: { ir_monthly_ceiling_centimes: 50000, cnss_monthly_ceiling_centimes: 50000 },
-  // 10 % of the high salary's base (24 015,00): a fixed amount is all the engine can hold (DIFF-5).
-  representation: { ir_monthly_ceiling_centimes: 240150, cnss_monthly_ceiling_centimes: 240150 },
+  // 10 % of the base salary (DIFF-5, 1175 R5: a share of the base; before 1175 only a fixed amount, 2 401,50, fitted).
+  representation: { ir_base_salary_bp: 1000, cnss_base_salary_bp: 1000 },
 };
 const withCeilings = () => ({ ...params2026, 'payroll.exempt_allowances': TEST_CEILINGS });
 
@@ -70,10 +72,12 @@ const exempt = (rubric: string, code: string, amount: number) => ({
   exempt_code: code,
 });
 /** Days × daily amount, as the real payslip shows them: panier 30,00 × 26, transport 19,23 × 26 = 499,98. */
-const PANIER = exempt('prime_panier', 'panier', 26 * 3000);
-const TRANSPORT = exempt('indemnite_transport', 'transport', 26 * 1923);
+const perDay = (rubric: string, code: string, days: number, daily: number) =>
+  ({ ...exempt(rubric, code, days * daily), days, daily_amount_centimes: daily });
+const PANIER = perDay('prime_panier', 'panier', 26, 3000);
+const TRANSPORT = perDay('indemnite_transport', 'transport', 26, 1923);
 /** Représentation 92,36 × 26 = 2 401,36, within 10 % of the base 24 015,00 (2 401,50). */
-const REPRESENTATION = exempt('indemnite_representation', 'representation', 26 * 9236);
+const REPRESENTATION = perDay('indemnite_representation', 'representation', 26, 9236);
 
 // LOW: base 4 200,00 on 26 days, seniority 5 % = 210,00, panier 780,00 + transport 499,98.
 //   taxable gross 4 410,00; CNSS 4 410,00 × 4,48 % = 197,568 → 197,57; AMO 4 410,00 × 2,26 % = 99,666 → 99,67;
@@ -128,12 +132,14 @@ describe('rules Mosaid already follows', () => {
     expect(line(r, 'indemnite_transport')).toMatchObject({ gain_centimes: 49998, ir_exempt_centimes: 49998 });
   });
 
-  it('a high salary: 25 % frais pro capped, 37 % bracket (Mosaid figures, see DIFF-1 and DIFF-3)', async () => {
+  it('a high salary: 25 % frais pro capped, 37 % bracket (real payslip figures since DIFF-1 and DIFF-3)', async () => {
+    // Before 1175 Mosaid gave 2 916,67 / 21 460,40 / 5 657,01 / 22 401,40 (see the header).
     const r = await compute(HIGH, withCeilings());
     expect(r.totals).toMatchObject({
-      frais_pro_rate_bp: 2500, frais_pro_centimes: 291667, net_taxable_centimes: 2146040, ir_centimes: 565701, net_centimes: 2240140,
+      frais_pro_rate_bp: 2500, frais_pro_centimes: 291666, net_taxable_centimes: 2146041, ir_centimes: 565702, net_centimes: 2240139,
+      net_to_pay_centimes: 2240200, net_rounding_centimes: 61,
     });
-    expect(r.totals.ir_annual_base_centimes).toBe(2146040 * 12);
+    expect(r.totals.ir_annual_base_centimes).toBe(2146041 * 12);
   });
 
   it('a gérant on the payroll is a normal salaried employee: CNSS and AMO lines, declared days', async () => {
@@ -143,26 +149,26 @@ describe('rules Mosaid already follows', () => {
   });
 });
 
-describe('real payslip rules where Mosaid differs (it.fails: the lead decides with Ali)', () => {
-  it.fails('DIFF-1 frais professionnels cap = 35 000 / 12 TRUNCATED: 2 916,66 a month (Mosaid: 2 916,67)', async () => {
+describe('real payslip rules Mosaid now follows (DIFF-1..7, 1175: Ali 2026-12-02)', () => {
+  it('DIFF-1 frais professionnels cap = 35 000 / 12 TRUNCATED: 2 916,66 a month (Mosaid: 2 916,67)', async () => {
     const r = await compute(HIGH, withCeilings());
     expect(r.totals.frais_pro_centimes).toBe(291666);
     expect(r.totals.net_taxable_centimes).toBe(2146041);
   });
 
-  it.fails('DIFF-2 net to pay rounded UP to the whole dirham with an "Arrondies" gain line (low salary: + 0,26)', async () => {
+  it('DIFF-2 net to pay rounded UP to the whole dirham with an "Arrondies" gain line (low salary: + 0,26)', async () => {
     const r = await compute(LOW, withCeilings());
     expect(r.totals.net_to_pay_centimes).toBe(roundUpDirham(539274));
     expect(r.lines.find((l) => /arrondi/i.test(l.rubric))).toMatchObject({ kind: 'gain', gain_centimes: 26 });
   });
 
-  it.fails('DIFF-2 net to pay rounded UP for the high salary too (real net 22 401,39 → 22 402,00, "Arrondies" 0,61)', async () => {
+  it('DIFF-2 net to pay rounded UP for the high salary too (real net 22 401,39 → 22 402,00, "Arrondies" 0,61)', async () => {
     const r = await compute(HIGH, withCeilings());
     expect(r.totals.net_to_pay_centimes! % 100).toBe(0);
     expect(r.totals.net_to_pay_centimes).toBe(roundUpDirham(r.totals.net_centimes!));
   });
 
-  it.fails('DIFF-3 IR 37 % bracket = net taxable × 37 % − 2 283,33 (monthly deduction), to the centime', async () => {
+  it('DIFF-3 IR 37 % bracket = net taxable × 37 % − 2 283,33 (monthly deduction), to the centime', async () => {
     const r = await compute(HIGH, withCeilings());
     const s = r.totals.net_taxable_centimes!;
     // On Mosaid's own net taxable (21 460,40): 7 940,348 − 2 283,33 = 5 657,018 → 5 657,02 (Mosaid 5 657,01).
@@ -170,25 +176,180 @@ describe('real payslip rules where Mosaid differs (it.fails: the lead decides wi
     expect(r.totals.ir_centimes).toBe(Math.round((s * 37) / 100 - 228333));
   });
 
-  it.fails('DIFF-4 panier and transport are paid exempt with the 2026 legal parameters as loaded (Mosaid: parameter_missing)', async () => {
+  it('DIFF-4 panier and transport are paid exempt with the 2026 legal parameters as loaded (Mosaid: parameter_missing)', async () => {
     const r = await compute(LOW);
     expect(r.totals.ir_exempt_centimes).toBe(78000 + 49998);
   });
 
-  it.fails('DIFF-5 représentation is exempt only up to 10 % of the base salary (base 20 000,00: 2 000,00 of 2 100,00)', async () => {
+  it('DIFF-5 représentation is exempt only up to 10 % of the base salary (base 20 000,00: 2 000,00 of 2 100,00)', async () => {
     const r = await compute({ period, pay_basis: 'mois', base_monthly_centimes: 2000000, variables: [exempt('indemnite_representation',
       'representation', 210000)] }, withCeilings());
     expect(r.totals.ir_exempt_centimes).toBe(200000);
   });
 
-  it.fails('DIFF-6 an allowance line shows days × daily amount (panier 26 × 30,00; transport 26 × 19,23 = 499,98)', async () => {
+  it('DIFF-6 an allowance line shows days × daily amount (panier 26 × 30,00; transport 26 × 19,23 = 499,98)', async () => {
     const r = await compute(LOW, withCeilings());
     expect(line(r, 'prime_panier')).toMatchObject({ quantity: 26, unit: 'day', base_centimes: 3000, gain_centimes: 78000 });
     expect(line(r, 'indemnite_transport')).toMatchObject({ quantity: 26, unit: 'day', base_centimes: 1923, gain_centimes: 49998 });
   });
 
-  it.fails('DIFF-7 the base salary line says its 26 days', async () => {
+  it('DIFF-7 the base salary line says its 26 days', async () => {
     const r = await compute(LOW, withCeilings());
     expect(line(r, 'base')).toMatchObject({ quantity: 26, unit: 'day', gain_centimes: 420000 });
+  });
+});
+
+describe('1175 / 1176 around the real rules (invented amounts)', () => {
+  it('R5 the lowest ceiling form applies; per day = days × amount, SMIG hours per day = days × hours × payroll.smig', async () => {
+    const p = (ceilings: Json) => ({ ...params2026, 'payroll.exempt_allowances': { panier: ceilings } });
+    const panier = (days: number, daily: number) => [perDay('prime_panier', 'panier', days, daily)];
+    // CNSS 2 × 17,92 = 35,84 a day × 26 = 931,84; IR 40,00 a day × 26 = 1 040,00: 26 × 38,00 = 988,00 is IR-exempt
+    // in full and CNSS-exempt up to 931,84 (56,16 back into the CNSS base).
+    const r = await compute({ ...LOW, variables: panier(26, 3800) }, p({ ir_daily_ceiling_centimes: 4000, cnss_daily_smig_hours: 2 }));
+    expect(r.totals).toMatchObject({ ir_exempt_centimes: 98800, cnss_exempt_centimes: 93184, cnss_gross_centimes: 441000 + 5616,
+      gross_taxable_centimes: 441000 });
+    // Days come from the line: 10 days × 40,00 = 400,00 of 10 × 50,00.
+    const ten = await compute({ ...LOW, variables: panier(10, 5000) }, p({ ir_daily_ceiling_centimes: 4000, cnss_monthly_ceiling_centimes: 100000 }));
+    expect(ten.totals).toMatchObject({ ir_exempt_centimes: 40000, cnss_exempt_centimes: 50000 });
+    // Without days on the line: the period's days (26 for monthly staff with no absence); two forms: the lowest.
+    const flat = await compute({ ...LOW, variables: [exempt('prime_panier', 'panier', 120000)] },
+      p({ ir_daily_ceiling_centimes: 4000, ir_monthly_ceiling_centimes: 90000, cnss_monthly_ceiling_centimes: 0 }));
+    expect(flat.totals).toMatchObject({ ir_exempt_centimes: 90000, cnss_exempt_centimes: 0 });
+    expect(line(flat, 'prime_panier')).toMatchObject({ quantity: null, unit: null, base_centimes: null, gain_centimes: 120000 });
+    const flatDays = await compute({ ...LOW, variables: [exempt('prime_panier', 'panier', 120000)] },
+      p({ ir_daily_ceiling_centimes: 4000, cnss_monthly_ceiling_centimes: 0 }));
+    expect(flatDays.totals.ir_exempt_centimes).toBe(26 * 4000);
+    // No form for one of IR / CNSS: parameter_missing, never an exemption guessed; a negative form is refused.
+    await expect(compute({ ...LOW, variables: panier(26, 3000) }, p({ ir_daily_ceiling_centimes: 4000 }))).rejects.toThrow(/parameter_missing/);
+    await expect(compute({ ...LOW, variables: panier(26, 3000) }, p({ ir_daily_ceiling_centimes: -1, cnss_daily_smig_hours: 2 })))
+      .rejects.toThrow(/parameter_invalid/);
+  });
+
+  it('R6 a per-day line must add up: days × daily amount = amount; days above 0, at most 31, halves only', async () => {
+    const bad: Json[] = [
+      { ...PANIER, amount_centimes: 78001 },
+      { ...PANIER, days: 0, amount_centimes: 0 },
+      { ...PANIER, days: 32, amount_centimes: 32 * 3000 },
+      { ...PANIER, days: 25.3, amount_centimes: 75900 },
+      { ...PANIER, daily_amount_centimes: null },
+      { ...PANIER, daily_amount_centimes: 30.5 },
+      { ...PANIER, days: '26' },
+    ];
+    for (const v of bad) await expect(compute({ ...LOW, variables: [v] }, withCeilings()), JSON.stringify(v)).rejects.toThrow(/payroll_input_invalid/);
+    const half = await compute({ ...LOW, variables: [perDay('prime_panier', 'panier', 25.5, 3000)] }, withCeilings());
+    expect(line(half, 'prime_panier')).toMatchObject({ quantity: 25.5, unit: 'day', base_centimes: 3000, gain_centimes: 76500 });
+    // A taxable variable typed per day says its days too.
+    const prime = { rubric: 'prime_imposable', amount_centimes: 26 * 1000, days: 26, daily_amount_centimes: 1000, in_cnss_base: true,
+      in_ir_base: true, in_seniority_base: false };
+    expect(line(await compute({ ...LOW, variables: [prime] }, withCeilings()), 'prime_imposable'))
+      .toMatchObject({ quantity: 26, unit: 'day', base_centimes: 1000, gain_centimes: 26000 });
+  });
+
+  it('R2 the rounding: none on a whole net, none at or below zero, after advances and refunds, in no base', async () => {
+    // A net that is already whole (G2, 5 000,00): no line, net to pay = net.
+    const whole = await compute({ period, pay_basis: 'mois', base_monthly_centimes: 500000 });
+    expect(whole.totals).toMatchObject({ net_centimes: 466300, net_to_pay_centimes: 466300, net_rounding_centimes: 0 });
+    expect(whole.lines.some((l) => l.rubric === 'arrondi_net')).toBe(false);
+    // Advance 100,00 and refund 0,50 on LOW (net 5 392,74): 5 293,24 → 5 294,00, "Arrondies" 0,76.
+    const r = await compute({ ...LOW, advances: [{ ref: 'a-1', amount_centimes: 10000 }],
+      refunds: [{ rubric: 'remboursement_frais', amount_centimes: 50 }] }, withCeilings());
+    expect(r.totals).toMatchObject({ gross_centimes: 568998, net_centimes: 539274, net_to_pay_centimes: 529400, net_rounding_centimes: 76,
+      cnss_gross_centimes: 441000, gross_taxable_centimes: 441000 });
+    const rubrics = r.lines.map((l) => l.rubric);
+    expect(rubrics.indexOf('arrondi_net')).toBeGreaterThan(rubrics.indexOf('remboursement_frais'));
+    expect(rubrics.indexOf('arrondi_net')).toBeLessThan(rubrics.indexOf('cnss_employer'));
+    // An advance above the net: nothing is rounded, the blocking warning stays.
+    const neg = await compute({ ...LOW, advances: [{ ref: 'a-2', amount_centimes: 600000 }] }, withCeilings());
+    expect(neg.totals).toMatchObject({ net_to_pay_centimes: 539274 - 600000, net_rounding_centimes: 0 });
+    expect(neg.warnings).toContainEqual({ code: 'negative_net_to_pay', blocking: true });
+  });
+});
+
+describe('a run with the 2026 exempt allowance ceilings: refused until signed, then paid exempt and posted balanced', () => {
+  type Ctx = { companyId: string; userId: string; deviceId: string };
+  let co: Awaited<ReturnType<typeof seedCompany>>;
+  const as = (role: 'owner' | 'rh'): Ctx => ({ companyId: co.companyId, userId: co.userIds[role], deviceId: co.deviceId });
+  const q = <T = Json>(ctx: Ctx, sql: string, args: unknown[] = []) => t.asUser(ctx, (x) => x<T & Json>(sql, args));
+  const admin = <T = Json>(sql: string, args: unknown[] = []) => t.asAdmin((x) => x<T & Json>(sql, args));
+  let emp: string;
+  let run: string;
+
+  it('typed per day; the unsigned row is left out of the run: parameter_missing, as before 1175', async () => {
+    co = await seedCompany(t, 'Atelier fictif bulletins run');
+    await q(as('owner'), 'SELECT app.set_payroll_enabled(true)');
+    await ledgerOn(t, co.companyId, '2026-01-01');
+    // The rubrics a company gets: the three exempt allowances active (1175), the rounding rubric on the wages.
+    expect(await q(as('rh'), `SELECT code, active, ledger_key FROM app.pay_rubrics_list()
+                               WHERE code IN ('indemnite_transport', 'prime_panier', 'indemnite_representation', 'arrondi_net') ORDER BY code`))
+      .toEqual([
+        { code: 'arrondi_net', active: true, ledger_key: 'payroll_wages' },
+        { code: 'indemnite_representation', active: true, ledger_key: 'payroll_allowances' },
+        { code: 'indemnite_transport', active: true, ledger_key: 'payroll_allowances' },
+        { code: 'prime_panier', active: true, ledger_key: 'payroll_allowances' },
+      ]);
+    const [e] = await admin<{ id: string }>(
+      `INSERT INTO employees (company_id, display_name, face_photo_path, hourly_cost_centimes, worker_kind, cnss_number, cnss_state, hired_on)
+       VALUES ($1, 'Ouvrier fictif bulletins', 'p/face.jpg', 0, 'permanent', 'TREAL0001', 'immatricule', '2020-01-01') RETURNING id::text AS id`,
+      [co.companyId]);
+    emp = e!.id;
+    await q(as('rh'), 'SELECT app.employee_pay_terms_set_once($1, $2, $3, $4, $5, $6, $7, $8, $9)',
+      [randomUUID(), emp, '2026-01-01', 'mois', 420000, 'manual', SENIORITY_START, false, 'cdi']);
+    await q(as('rh'), 'SELECT app.employee_pay_facts_set_once($1, $2, $3, $4, $5, $6, $7)',
+      [randomUUID(), emp, '2026-01-01', 0, 'celibataire', null, 'virement']);
+    run = (await q<{ id: string }>(as('rh'), 'SELECT app.payroll_run_open_once($1, 2026, 11)::text AS id', [randomUUID()]))[0]!.id;
+    const fill = (typed: Json) => q(as('rh'), 'SELECT app.payroll_run_fill_once($1, $2, $3, $4::jsonb)', [randomUUID(), run, emp, JSON.stringify(typed)]);
+    // RH never types the rounding (a system code).
+    await expect(fill({ variables: [{ rubric: 'arrondi_net', amount_centimes: 50 }] })).rejects.toThrow('rubric_reserved');
+    // Per day (1176): 4 keys that add up; refunds stay rubric + amount.
+    await expect(fill({ variables: [{ rubric: 'prime_panier', amount_centimes: 78001, days: 26, daily_amount_centimes: 3000 }] }))
+      .rejects.toThrow('invalid_input');
+    await expect(fill({ variables: [{ rubric: 'prime_panier', amount_centimes: 78000, days: 26 }] })).rejects.toThrow('invalid_input');
+    await expect(fill({ refunds: [{ rubric: 'remboursement_frais', amount_centimes: 78000, days: 26, daily_amount_centimes: 3000 }] }))
+      .rejects.toThrow('invalid_input');
+    await fill({ variables: [
+      { rubric: 'prime_panier', amount_centimes: 78000, days: 26, daily_amount_centimes: 3000 },
+      { rubric: 'indemnite_transport', amount_centimes: 49998, days: 26, daily_amount_centimes: 1923 },
+    ] });
+    // The run's parameters leave the unsigned ceilings out: the engine refuses the allowances, as before 1175.
+    await expect(q(as('rh'), 'SELECT app.payroll_run_compute($1)', [run])).rejects.toThrow(/parameter_missing/);
+  });
+
+  it('once signed: exempt, lines as days × daily amount, net to pay rounded up; the posted entry balances to the centime', async () => {
+    await admin(`SELECT app.admin_verify_legal_parameter(code, valid_from, 'Comptable fictif', '2026-12-02T09:00:00Z', 'Lettre fictive')
+                   FROM legal_parameters WHERE code LIKE 'payroll.%' AND valid_from = '2026-01-01'`);
+    await q(as('rh'), 'SELECT app.payroll_run_compute($1)', [run]);
+    const r = (await q<{ r: Json }>(as('rh'), 'SELECT app.payroll_run_get($1) AS r', [run]))[0]!.r;
+    const p = (r.people as Json[]).find((x) => x.employee_id === emp)!;
+    // LOW through the run: the 2026 row's ceilings (panier IR 40,00 / CNSS 35,84 a day; transport 500,00) cover both.
+    expect(p.totals).toMatchObject({ gross_centimes: 568998, gross_taxable_centimes: 441000, cnss_gross_centimes: 441000,
+      ir_exempt_centimes: 127998, cnss_exempt_centimes: 127998, net_centimes: 539274, net_to_pay_centimes: 539300, net_rounding_centimes: 26 });
+    const lines = p.lines as Line[];
+    expect(lines.find((l) => l.rubric === 'base')).toMatchObject({ quantity: 26, unit: 'day', gain_centimes: 420000 });
+    expect(lines.find((l) => l.rubric === 'prime_panier')).toMatchObject({ quantity: 26, unit: 'day', base_centimes: 3000, gain_centimes: 78000 });
+    expect(lines.find((l) => l.rubric === 'indemnite_transport')).toMatchObject({ quantity: 26, base_centimes: 1923, gain_centimes: 49998 });
+    expect(lines.find((l) => l.rubric === 'arrondi_net')).toMatchObject({ kind: 'gain', gain_centimes: 26 });
+    expect(r.warnings).toEqual([]);
+    await q(as('owner'), 'SELECT app.payroll_run_check_once($1, $2)', [randomUUID(), run]);
+    await q(as('owner'), 'SELECT app.payroll_run_post_once($1, $2)', [randomUUID(), run]);
+    const [slip] = await admin<{ ntp: number; net: number; arr: number; qty: string }>(
+      `SELECT p.net_to_pay_centimes::int AS ntp, p.net_centimes::int AS net,
+              (SELECT gain_centimes::int FROM payslip_lines l WHERE l.payslip_id = p.id AND l.rubric_code = 'arrondi_net') AS arr,
+              (SELECT quantity::text || ' × ' || base_centimes::text FROM payslip_lines l
+                WHERE l.payslip_id = p.id AND l.rubric_code = 'prime_panier') AS qty
+         FROM payslips p WHERE p.run_id = $1`, [run]);
+    expect(slip).toEqual({ ntp: 539300, net: 539274, arr: 26, qty: '26 × 3000' });
+    // The entry: Dr wages 4 410,00 + 0,26 (61711), allowances 1 279,98 (61713), employer (61741); Cr the net owed
+    // 5 393,00 (4432, exactly the net to pay the bank file pays), CNSS (4441). Balanced to the centime.
+    const acc = await admin<{ code: string; dr: number; cr: number }>(
+      `SELECT a.code, sum(l.debit_centimes)::int AS dr, sum(l.credit_centimes)::int AS cr
+         FROM ledger_entries e JOIN ledger_lines l ON l.entry_id = e.id
+         JOIN ledger_accounts a ON a.company_id = l.company_id AND a.id = l.account_id
+        WHERE e.company_id = $1 AND e.source_type = 'pay_run' AND e.source_id = $2 AND e.source_event = 'post'
+        GROUP BY a.code ORDER BY a.code`, [co.companyId, run]);
+    expect(acc.find((x) => x.code === '4432')).toEqual({ code: '4432', dr: 0, cr: 539300 });
+    expect(acc.find((x) => x.code === '61711')).toEqual({ code: '61711', dr: 441026, cr: 0 });
+    expect(acc.find((x) => x.code === '61713')).toEqual({ code: '61713', dr: 127998, cr: 0 });
+    expect(acc.reduce((s, x) => s + x.dr, 0)).toBe(acc.reduce((s, x) => s + x.cr, 0));
+    await expectLedgerClean(t, as('owner'));
   });
 });

@@ -69,29 +69,30 @@ afterAll(async () => { await t?.db.close(); });
 describe('C23 engine: the gérant outside the CNSS (1011)', () => {
   it('golden gérant 20 000,00 outside the CNSS: no CNSS / AMO / AF / TFP line, 0 declared day, IR as any salary', async () => {
     // Gross 20 000,00. CNSS 0, AMO 0 (not affiliated).
-    // FP 25 % (20 000 × 12 = 240 000 > 78 000): 25 % × 240 000 = 60 000 > cap 35 000 -> 35 000 ÷ 12 = 2 916,666… -> 2 916,67.
-    // SNI = 20 000 − 2 916,67 = 17 083,33 -> × 12 = 204 999,96. IR = 204 999,96 × 37 % − 27 400 = 48 449,9852 -> ÷ 12
-    // = 4 037,498… -> 4 037,50. Net = 20 000 − 4 037,50 = 15 962,50. Employer 0. Declared days 0.
+    // FP 25 % (20 000 × 12 = 240 000 > 78 000): 25 % × 20 000 = 5 000 > monthly cap 35 000 ÷ 12 cut to the centime
+    // (1175 R1) = 2 916,66. SNI = 20 000 − 2 916,66 = 17 083,34. IR on the monthly scale (1175 R3): 17 083,34 × 37 %
+    // − 2 283,33 = 4 037,5058 -> 4 037,51. Net = 20 000 − 4 037,51 = 15 962,49; to pay 15 963,00 ("Arrondies" 0,51,
+    // 1175 R2). Employer 0. Declared days 0.
     const r = await compute(monthly(2_000_000, 3, { cnss_subject: false }));
     expect(r.totals).toMatchObject({
       gross_centimes: 2_000_000, cnss_gross_centimes: 0, cnss_base_centimes: 0, cnss_employee_centimes: 0, amo_employee_centimes: 0,
-      frais_pro_centimes: 291_667, net_taxable_centimes: 1_708_333, ir_centimes: 403_750, net_centimes: 1_596_250,
-      net_to_pay_centimes: 1_596_250, cnss_employer_centimes: 0, family_allowances_centimes: 0, amo_employer_centimes: 0,
+      frais_pro_centimes: 291_666, net_taxable_centimes: 1_708_334, ir_centimes: 403_751, net_centimes: 1_596_249,
+      net_to_pay_centimes: 1_596_300, net_rounding_centimes: 51, cnss_employer_centimes: 0, family_allowances_centimes: 0, amo_employer_centimes: 0,
       tfp_centimes: 0, employer_total_centimes: 0, days_declared: 0, cnss_subject: 0,
     });
     expect(r.lines.filter((l) => CNSS_RUBRICS.includes(l.rubric))).toEqual([]);
-    expect(r.lines.map((l) => l.rubric)).toEqual(['base', 'ir']);
+    expect(r.lines.map((l) => l.rubric)).toEqual(['base', 'ir', 'arrondi_net']);
   });
 
   it('golden gérant 20 000,00 assujetti CNSS: the ordinary payslip, and true is the same as absent', async () => {
-    // CNSS 6 000 × 4,48 % = 268,80. AMO 20 000 × 2,26 % = 452,00. FP 2 916,67 (as above).
-    // SNI = 20 000 − 268,80 − 452,00 − 2 916,67 = 16 362,53 -> × 12 = 196 350,36. IR = 196 350,36 × 37 % − 27 400
-    // = 45 249,6332 -> ÷ 12 = 3 770,8027… -> 3 770,80. Net = 20 000 − 268,80 − 452,00 − 3 770,80 = 15 508,40.
+    // CNSS 6 000 × 4,48 % = 268,80. AMO 20 000 × 2,26 % = 452,00. FP 2 916,66 (as above).
+    // SNI = 20 000 − 268,80 − 452,00 − 2 916,66 = 16 362,54. IR = 16 362,54 × 37 % − 2 283,33 = 3 770,8098 -> 3 770,81.
+    // Net = 20 000 − 268,80 − 452,00 − 3 770,81 = 15 508,39 (to pay 15 509,00).
     // Employer 538,80 + 1 280,00 + 822,00 + 320,00 = 2 960,80. Declared days 26.
     const on = await compute(monthly(2_000_000, 3, { cnss_subject: true }));
     expect(on.totals).toMatchObject({
-      cnss_employee_centimes: 26_880, amo_employee_centimes: 45_200, frais_pro_centimes: 291_667, net_taxable_centimes: 1_636_253,
-      ir_centimes: 377_080, net_centimes: 1_550_840, employer_total_centimes: 296_080, days_declared: 26,
+      cnss_employee_centimes: 26_880, amo_employee_centimes: 45_200, frais_pro_centimes: 291_666, net_taxable_centimes: 1_636_254,
+      ir_centimes: 377_081, net_centimes: 1_550_839, net_to_pay_centimes: 1_550_900, employer_total_centimes: 296_080, days_declared: 26,
     });
     expect(on.totals).not.toHaveProperty('cnss_subject');
     expect(await compute(monthly(2_000_000, 3))).toEqual(on);
@@ -205,17 +206,19 @@ describe('C23 posting: the gérant\'s pay on 61715 (1010)', () => {
     const [entry] = await admin<{ id: string }>(
       `SELECT id::text FROM ledger_entries WHERE company_id = $1 AND source_type = 'pay_run' AND source_id = $2 AND source_event = 'post'`,
       [co.companyId, run]);
-    // Gérant 20 000,00 (above): net 15 508,40, IR 3 770,80, employee CNSS + AMO 720,80, employer 2 960,80.
-    // G2 5 000,00 (plan §6): net 4 663,00, IR 0, employee CNSS + AMO 224,00 + 113,00 = 337,00, employer 1 054,50.
-    // Dr 61715 20 000,00 · 61711 5 000,00 · 61741 2 960,80 + 1 054,50 = 4 015,30 (CNSS, AF, AMO, TFP all on 61741).
-    // Cr 4441 720,80 + 337,00 + 2 960,80 + 1 054,50 = 5 073,10 · 44525 3 770,80 · 4432 15 508,40 + 4 663,00 = 20 171,40.
-    // Dr 29 015,30 = Cr 29 015,30.
+    // Gérant 20 000,00 (above): net 15 508,39 paid 15 509,00 ("Arrondies" 0,61, a gain of the gérant: 61715), IR 3 770,81,
+    // employee CNSS + AMO 720,80, employer 2 960,80.
+    // G2 5 000,00 (plan §6): net 4 663,00 (whole: no rounding), IR 0, employee CNSS + AMO 224,00 + 113,00 = 337,00,
+    // employer 1 054,50.
+    // Dr 61715 20 000,61 · 61711 5 000,00 · 61741 2 960,80 + 1 054,50 = 4 015,30 (CNSS, AF, AMO, TFP all on 61741).
+    // Cr 4441 720,80 + 337,00 + 2 960,80 + 1 054,50 = 5 073,10 · 44525 3 770,81 · 4432 15 509,00 + 4 663,00 = 20 172,00.
+    // Dr 29 015,91 = Cr 29 015,91.
     expect(await accounts(entry!.id)).toEqual([
-      { code: '4432', dr: 0, cr: 2_017_140 },
+      { code: '4432', dr: 0, cr: 2_017_200 },
       { code: '4441', dr: 0, cr: 507_310 },
-      { code: '44525', dr: 0, cr: 377_080 },
+      { code: '44525', dr: 0, cr: 377_081 },
       { code: '61711', dr: 500_000, cr: 0 },
-      { code: '61715', dr: 2_000_000, cr: 0 },
+      { code: '61715', dr: 2_000_061, cr: 0 },
       { code: '61741', dr: 401_530, cr: 0 },
     ]);
     // The payslip lines keep their rubric's key (what kind of pay); only the run's entry uses payroll_management.
@@ -238,9 +241,10 @@ describe('C23 posting: the gérant\'s pay on 61715 (1010)', () => {
     await q(as(co, 'owner'), CHECK, [randomUUID(), run]);
     await one(as(co, 'owner'), POST, [randomUUID(), run]);
     expect((await admin<{ status: string }>('SELECT status FROM pay_runs WHERE id = $1', [run]))[0]!.status).toBe('valide');
-    // Golden gérant outside the CNSS (above): net 15 962,50, IR 4 037,50, no employer charge, totals.cnss_subject = 0.
+    // Golden gérant outside the CNSS (above): net 15 962,49 paid 15 963,00, IR 4 037,51, no employer charge,
+    // totals.cnss_subject = 0.
     const [slip] = await admin<{ id: string; totals: Json }>('SELECT id::text, totals FROM payslips WHERE run_id = $1', [run]);
-    expect(slip!.totals).toMatchObject({ cnss_subject: 0, net_to_pay_centimes: 1_596_250, ir_centimes: 403_750, employer_total_centimes: 0 });
+    expect(slip!.totals).toMatchObject({ cnss_subject: 0, net_to_pay_centimes: 1_596_300, ir_centimes: 403_751, employer_total_centimes: 0 });
     const cnss = await admin<{ n: number }>(
       `SELECT count(*)::int AS n FROM payslip_lines WHERE payslip_id = $1 AND rubric_code = ANY($2::text[])
           AND (deduction_centimes <> 0 OR employer_centimes <> 0)`, [slip!.id, CNSS_RUBRICS]);
