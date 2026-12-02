@@ -45,7 +45,7 @@ export function useSeedCostBasis(basis: 'ht' | 'ttc'): void {
   seedBasis = basis;
 }
 
-export async function seedCompany(t: TestDb, name: string): Promise<SeededCompany> {
+export async function seedCompany(t: TestDb, name: string, opts: { acceptAiData?: boolean } = {}): Promise<SeededCompany> {
   return t.asAdmin(async (q) => {
     // Prices typed with VAT, the default before 0036 (the column exists from 0028 on), and stock valued HT
     // (S4): like a real company created after 0727, a VAT payer that recovers the VAT on its purchases. Set at
@@ -125,6 +125,23 @@ export async function seedCompany(t: TestDb, name: string): Promise<SeededCompan
     );
     const deviceId = device[0]?.id;
     if (!deviceId) throw new Error('seed_device_failed');
+
+    // 1130-1131: the owner of a seeded company has accepted the latest 'ai_data' text (the AI / voice wall is open),
+    // as every company before the wall worked. Tests of the wall itself use { acceptAiData: false }. Written with
+    // triggers off (superuser, this statement only) so the seeded company's audit trail stays empty as before.
+    if (opts.acceptAiData !== false) {
+      const wall = await q<{ ok: boolean }>(`SELECT to_regclass('public.terms_acceptances') IS NOT NULL AS ok`);
+      if (wall[0]?.ok) {
+        await q(`SET LOCAL session_replication_role = replica`);
+        await q(
+          `INSERT INTO terms_acceptances (company_id, user_id, kind, version, lang, text_sha256)
+           SELECT $1, $2, d.kind, d.version, d.lang, d.body_sha256 FROM terms_documents d
+            WHERE d.kind = 'ai_data' AND d.lang = 'fr' AND d.version = (SELECT max(version) FROM terms_documents WHERE kind = 'ai_data')`,
+          [companyId, userIds.owner],
+        );
+        await q(`SET LOCAL session_replication_role = origin`);
+      }
+    }
 
     return { companyId, userIds, roleIds, deviceId };
   });

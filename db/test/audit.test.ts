@@ -149,6 +149,8 @@ export const AUDITED_TABLES = [
   'company_drive_retention',
   // 0110: voice consents (legal evidence: every agree / withdraw)
   'voice_consents',
+  // 1130: acceptances of the CGU / privacy / AI data / guidelines texts (legal evidence; IP hash and device masked)
+  'terms_acceptances',
   // 0115 inbox_items: audited by its own masked trigger since 0116 (app.tg_inbox_audit: note and
   // read fields never in clear), so not in this app.audit_row list (db/test/inbox-bin.test.ts).
   // 0097: sectors and AI switches (every change), AI corrections (deletes only)
