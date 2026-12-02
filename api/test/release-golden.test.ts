@@ -1456,16 +1456,15 @@ describe('Release Bar R3 — 21 Golden Money & VAT Reference Cases', () => {
       }>('contracts.dossier', owner, { contractId });
       heldAfterRelease = afterDossier.blocked.retenueHeldCentimes;
       outstandingCentimes = afterDossier.billing.outstandingCentimes;
-      expect([17_484_000, 16_524_000]).toContain(outstandingCentimes);
     });
 
     it('G17a: releasing D1 leaves exactly 1 476 000 c held from the 2 436 000 c cap', () => {
       expect(heldAfterRelease).toBe(1_476_000);
     });
 
-    // Known S2 bug #103: contracts.dossier drops released retenue from both retenueHeldCentimes and outstandingCentimes.
-    it.fails('G17b (#103): contracts.dossier includes released unpaid retenue (960 000 c) in billing.outstandingCentimes', () => {
-      expect(outstandingCentimes).not.toBe(16_524_000);
+    // #103 fixed by PR #265 (migrations 1140/1141): app.contract_dossier subtracts only retenue still held, so the released unpaid 960 000 c stays owed.
+    it('G17b (#103): contracts.dossier includes released unpaid retenue (960 000 c) in billing.outstandingCentimes', () => {
+      expect(outstandingCentimes).toBe(17_484_000);
     });
   });
 
