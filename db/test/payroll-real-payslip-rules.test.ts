@@ -380,3 +380,65 @@ describe('a run with the 2026 exempt allowance ceilings: refused until signed, t
     await expectLedgerClean(t, as('owner'));
   });
 });
+
+// R1b (Ali, 2026-12-02): the year ends on the exact annual frais professionnels cap (35 000,00 for a full year, as the
+// état 9421 shows) by the December / leaving-month regularisation of the cumulative calculation. Invented amounts.
+describe('R1b the frais professionnels cap is regularised to the annual cap in December and the leaving month', () => {
+  const ytdOf = (done: Result[]): Json => ({
+    months: done.length,
+    gross_taxable_centimes: done.reduce((s, r) => s + r.totals.gross_taxable_centimes!, 0),
+    frais_pro_centimes: done.reduce((s, r) => s + r.totals.frais_pro_centimes!, 0),
+    net_taxable_centimes: done.reduce((s, r) => s + r.totals.net_taxable_centimes!, 0),
+    family_annual_sum_centimes: done.reduce((s, r) => s + r.totals.family_reduction_annual_centimes!, 0),
+    ir_centimes: done.reduce((s, r) => s + r.totals.ir_centimes!, 0),
+    days_declared: done.reduce((s, r) => s + r.totals.days_declared!, 0),
+  });
+  const year = async (months: { month: number; inputs: Json }[]): Promise<Result[]> => {
+    const done: Result[] = [];
+    for (const m of months) done.push(await compute({ ...m.inputs, period: { year: 2026, month: m.month }, ytd: ytdOf(done) }));
+    return done;
+  };
+  const monthly = (base: number, extra: Json = {}) => ({ pay_basis: 'mois', base_monthly_centimes: base, dependents: 0, ...extra });
+  const fp = (rs: Result[]) => rs.map((r) => r.totals.frais_pro_centimes!);
+  const range = (from: number, to: number) => Array.from({ length: to - from + 1 }, (_, i) => from + i);
+
+  it('a full year at the cap: 11 × 2 916,66 then December 2 916,74 = 35 000,00; net taxable and IR follow', async () => {
+    // 40 000,00 a month: 25 % = 10 000,00 > the cap every month. CNSS 268,80, AMO 904,00.
+    const rs = await year(range(1, 12).map((month) => ({ month, inputs: monthly(4000000) })));
+    expect(fp(rs)).toEqual([...Array(11).fill(291666), 291674]);
+    const dec = rs[11]!.totals;
+    expect(dec.ytd_frais_pro_centimes).toBe(3500000);
+    expect(dec.net_taxable_centimes).toBe(4000000 - 26880 - 90400 - 291674);
+    // The year: 12 × (40 000 − 268,80 − 904,00) − 35 000 = 430 926,40 net taxable; IR on the monthly scale:
+    // 430 926,40 × 37 % − 12 × 2 283,33 = 132 042,808 for the year; withheld to the centime, December absorbs it.
+    expect(dec.ytd_net_taxable_centimes).toBe(12 * (4000000 - 26880 - 90400) - 3500000);
+    expect(dec.ytd_ir_due_centimes).toBeCloseTo(13204280.8, 6);
+    expect(dec.ytd_ir_centimes).toBe(13204281);
+    expect(rs.reduce((s, r) => s + r.totals.ir_centimes!, 0)).toBe(13204281);
+    expect(rs.reduce((s, r) => s + r.totals.net_taxable_centimes!, 0)).toBe(dec.ytd_net_taxable_centimes);
+  });
+
+  it('a mid-year hire above the cap: the annual cap prorated by the declared days / 312', async () => {
+    // Hired mid-July (13 unpaid days of 26: 13 declared), 15 000,00 a month: 25 % = 3 750,00 > 2 916,66.
+    // Cumulative: July 1 875,00 (under the cap), August 5 625,00, then 2 916,66 × N: 8 749,98, 11 666,64, 14 583,30.
+    // December: 13 + 5 × 26 = 143 days; 35 000 × 143 / 312 = 16 041,666… → 16 041,66; December 16 041,66 − 14 583,30
+    // = 1 458,36.
+    const rs = await year([{ month: 7, inputs: monthly(1500000, { absence_days: 13 }) },
+      ...range(8, 12).map((month) => ({ month, inputs: monthly(1500000) }))]);
+    expect(rs.map((r) => r.totals.days_declared)).toEqual([13, 26, 26, 26, 26, 26]);
+    expect(fp(rs)).toEqual([187500, 375000, 312498, 291666, 291666, 145836]);
+    expect(rs[5]!.totals.ytd_frais_pro_centimes).toBe(1604166);
+  });
+
+  it('a leaver in June is regularised in June: 35 000 × 156 / 312 = 17 500,00', async () => {
+    const rs = await year([...range(1, 5).map((month) => ({ month, inputs: monthly(4000000) })),
+      { month: 6, inputs: monthly(4000000, { leaving: true }) }]);
+    expect(fp(rs)).toEqual([...Array(5).fill(291666), 291670]);
+    expect(rs[5]!.totals).toMatchObject({ ytd_frais_pro_centimes: 1750000, ir_regularisation: 1 });
+  });
+
+  it('a person below the cap is unaffected: 8 000,00 a month, 2 000,00 of frais pro every month, December included', async () => {
+    const rs = await year(range(1, 12).map((month) => ({ month, inputs: monthly(800000) })));
+    expect(fp(rs)).toEqual(Array(12).fill(200000));
+  });
+});

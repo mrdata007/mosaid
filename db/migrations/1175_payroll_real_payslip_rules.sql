@@ -3,6 +3,11 @@
 -- db/test/payroll-real-payslip-rules.test.ts states each rule (DIFF-1..7).
 --   R1 (DIFF-1)  Frais professionnels cap: the MONTHLY cap is annual cap ÷ 12 cut to the centime (35 000 / 12 =
 --                2 916,66), never rounded (2 916,67). Year to date: monthly cap × N.
+--   R1b          (Ali, 2026-12-02) December and the leaving month regularise the year to the ANNUAL cap: cap = annual
+--                cap × the year's declared days / 312, cut to the centime, at most the annual cap (a gérant outside the
+--                CNSS: × N / 12). A full year at the cap ends on exactly 35 000,00 (December 2 916,74), as the état 9421
+--                shows; net taxable and the cumulative IR follow. To do so the CNSS declared days are computed before the
+--                frais professionnels (the block is moved, unchanged).
 --   R2 (DIFF-2)  Net to pay rounded UP to the whole dirham. The difference is a gain line 'arrondi_net' ("Arrondies")
 --                AFTER the net: outside the gross, every base and the net (net_centimes unchanged); net_to_pay_centimes
 --                includes it; totals.net_rounding_centimes says it. Posted on payroll_wages (Dr salary expense) against
@@ -206,6 +211,7 @@ DECLARE
   v_base_pay bigint := 0;
   v_line_days numeric;
   v_code_days numeric;
+  v_fp_cap numeric;        -- R1/R1b: the frais professionnels cap of the year to date
   v_daily bigint;
   v_dim text;
   v_cap numeric;
@@ -679,6 +685,34 @@ BEGIN
     v_insurance := v_insurance + v_amount;
   END LOOP;
 
+  -- R1b: the CNSS declared days come first (moved up from after the employer contributions, unchanged): the
+  -- regularisation of the frais professionnels cap below prorates the annual cap by them.
+  -- CNSS declared days: given by the caller, or derived; fractions of days per declared_half_days.
+  IF p_inputs -> 'days_declared' IS NOT NULL AND p_inputs -> 'days_declared' <> 'null'::jsonb THEN
+    v_days_declared := app._payroll_in(p_inputs, 'days_declared', NULL, true);
+  ELSIF v_half_days = 'round_up' THEN
+    v_days_declared := ceil(v_days_raw);
+  ELSE
+    v_days_declared := floor(v_days_raw);
+  END IF;
+  -- D1/E4: hourly non-agricultural staff, 191 h = 26 days (art. 238): min(26, round(normal hours × 26 / 191)), plus
+  -- the paid days typed (above), capped at 26. Overtime minutes are not in the normal hours, so never count.
+  IF v_basis = 'heure' AND (p_inputs -> 'days_declared' IS NULL OR p_inputs -> 'days_declared' = 'null'::jsonb) THEN
+    v_used := v_used || 'payroll.cnss_hourly_days'::text;
+    v_bp := app._payroll_param_num(p_params, 'payroll.cnss_hourly_days', 'monthly_hours');
+    IF v_bp = 0 THEN
+      RAISE EXCEPTION 'parameter_invalid' USING DETAIL = 'payroll.cnss_hourly_days.monthly_hours';
+    END IF;
+    v_qty := app._payroll_param_num(p_params, 'payroll.cnss_hourly_days', 'monthly_days');
+    v_cnss_x := v_normal_minutes * v_qty / (60 * v_bp);
+    v_days_declared := least(v_qty,
+      CASE v_cnss_hours_mode WHEN 'up' THEN ceil(v_cnss_x) ELSE round(v_cnss_x) END + v_days_declared)::bigint;
+  END IF;
+  -- C23: nothing is declared to the CNSS for a gérant outside it, whatever days were typed.
+  IF NOT v_cnss_subject THEN
+    v_days_declared := 0;
+  END IF;
+
   -- Frais professionnels (CGI art. 59-I-A). C7: on the year to date. Rate by the annualised taxable gross of the year
   -- to date (G_cum × 12 / N against the annual threshold, compared as G_cum × 12 <= threshold × N). R1: cap = the
   -- monthly cap (annual cap ÷ 12 cut to the centime) × N; FP_cum = min(G_cum × rate, monthly cap × N), floor 0, rounded
@@ -690,8 +724,18 @@ BEGIN
       THEN app._payroll_param_num(p_params, 'payroll.professional_expenses', 'lower_income_bp')
     ELSE app._payroll_param_num(p_params, 'payroll.professional_expenses', 'higher_income_bp') END;
   -- R1: the cap is the MONTHLY cap (annual cap ÷ 12 cut to the centime: 2 916,66, as on the real payslips) × N.
-  v_fp_cum := greatest(least(v_g_cum * v_fp_rate / 10000,
-          trunc(app._payroll_param_num(p_params, 'payroll.professional_expenses', 'annual_cap_centimes') / 12) * v_n), 0);
+  -- R1b (Ali, 2026-12-02): December and the leaving month regularise to the ANNUAL cap, so the year ends exactly on
+  -- it (35 000,00 for a full year, like the état 9421): annual cap × the year's declared days / 312, cut to the
+  -- centime, never above the annual cap (a full year at the cap: 11 × 2 916,66 then December 2 916,74). A gérant
+  -- outside the CNSS declares no day: his cap is prorated by months instead (annual cap × N / 12, cut).
+  v_bp := app._payroll_param_num(p_params, 'payroll.professional_expenses', 'annual_cap_centimes');
+  IF v_regularise THEN
+    v_fp_cap := least(v_bp, CASE WHEN v_cnss_subject THEN trunc(v_bp * (v_ytd_days + v_days_declared) / 312)
+                                 ELSE trunc(v_bp * v_n / 12) END);
+  ELSE
+    v_fp_cap := trunc(v_bp / 12) * v_n;
+  END IF;
+  v_fp_cum := greatest(least(v_g_cum * v_fp_rate / 10000, v_fp_cap), 0);
   v_frais_pro := app._payroll_round(v_fp_cum, v_line_mode) - v_ytd_fp;
 
   -- Net taxable salary (CGI art. 59-II, 59-III; CIMR capped at a share of the net taxable salary).
@@ -838,31 +882,7 @@ BEGIN
   END IF;
   v_employer_total := v_cnss_employer + v_af + v_amo_employer + v_tfp + v_cimr_employer;
 
-  -- CNSS declared days: given by the caller, or derived; fractions of days per declared_half_days.
-  IF p_inputs -> 'days_declared' IS NOT NULL AND p_inputs -> 'days_declared' <> 'null'::jsonb THEN
-    v_days_declared := app._payroll_in(p_inputs, 'days_declared', NULL, true);
-  ELSIF v_half_days = 'round_up' THEN
-    v_days_declared := ceil(v_days_raw);
-  ELSE
-    v_days_declared := floor(v_days_raw);
-  END IF;
-  -- D1/E4: hourly non-agricultural staff, 191 h = 26 days (art. 238): min(26, round(normal hours × 26 / 191)), plus
-  -- the paid days typed (above), capped at 26. Overtime minutes are not in the normal hours, so never count.
-  IF v_basis = 'heure' AND (p_inputs -> 'days_declared' IS NULL OR p_inputs -> 'days_declared' = 'null'::jsonb) THEN
-    v_used := v_used || 'payroll.cnss_hourly_days'::text;
-    v_bp := app._payroll_param_num(p_params, 'payroll.cnss_hourly_days', 'monthly_hours');
-    IF v_bp = 0 THEN
-      RAISE EXCEPTION 'parameter_invalid' USING DETAIL = 'payroll.cnss_hourly_days.monthly_hours';
-    END IF;
-    v_qty := app._payroll_param_num(p_params, 'payroll.cnss_hourly_days', 'monthly_days');
-    v_cnss_x := v_normal_minutes * v_qty / (60 * v_bp);
-    v_days_declared := least(v_qty,
-      CASE v_cnss_hours_mode WHEN 'up' THEN ceil(v_cnss_x) ELSE round(v_cnss_x) END + v_days_declared)::bigint;
-  END IF;
-  -- C23: nothing is declared to the CNSS for a gérant outside it, whatever days were typed.
-  IF NOT v_cnss_subject THEN
-    v_days_declared := 0;
-  END IF;
+  -- CNSS declared days: computed above, before the frais professionnels (R1b needs them).
   IF v_days_declared > v_month_days THEN
     v_warnings := v_warnings || jsonb_build_array(jsonb_build_object('code', 'declared_days_over', 'blocking', false));
   END IF;
