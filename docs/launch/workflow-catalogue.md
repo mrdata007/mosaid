@@ -13,11 +13,11 @@
 | **Green rows in the inherited 78-row catalogue** | **63** |
 | **Original gaps before the inherited N1 tests** | **38** |
 | **Release-bar API flow suites** | **14** |
-| **Release-bar API workflow cases** (31 ordinary, 8 expected failures) | **39** |
+| **Release-bar API workflow cases** (32 ordinary, 7 expected failures) | **39** |
 | **Catalogue checker cases** (`api/test/release-catalogue.test.ts`) | **4** |
 | **Distinct rendered browser cases added** (one ordinary, two expected failures) | **3** |
-| **Final `green` rows** | **77** |
-| **Final issue-linked expected-failure rows** (8 API, two browser) | **10** |
+| **Final `green` rows** | **78** |
+| **Final issue-linked expected-failure rows** (7 API, two browser) | **9** |
 | **Remaining catalogue rows without a test reference** | **0** |
 
 A green row points to a standard test for the behavior named in its steps. Browser and database references complement the API workflow tests. The linked browser cases render individual behaviors with synthetic server responses. Broader variants of #121 and #122 remain open.
@@ -34,12 +34,11 @@ A green row points to a standard test for the behavior named in its steps. Brows
 
 ### Open release-bar issues and coverage
 
-Eight rows cite the issue and the test with the expected failure. The merged fixes #93, #94, #95, #100, #101, #111, and #114 are covered by ordinary passing regressions.
+Seven rows cite the issue and the test with the expected failure. The merged fixes #93, #94, #95, #100, #101, #103, #111, and #114 are covered by ordinary passing regressions.
 
 | Issue | Severity | Area | Summary | Test File |
 | --- | --- | --- | --- | --- |
 | `#96` | **S2** | Purchases | `purchase_orders.remaining` / `receiptStatus` ignore supplier returns, blocking replacement receipts | `api/test/release-purchases.test.ts` |
-| `#103` | **S2** | Building sites | `contracts.dossier` drops released `retenue de garantie` from both `retenueHeldCentimes` and `outstandingCentimes` | `api/test/release-building-sites.test.ts` |
 | `#112` | **S2** | Building sites | `timesheet_lines_select` RLS omits `app.can_see_project()`, leaking hidden chantier timesheets to `production` | `api/test/release-building-sites.test.ts` |
 | `#113` | **S2** | Building sites | The pack classifier omits `public_contract` and `decompte`. The public HTTP schemas currently reject both types with `400 invalid_input` | `api/test/release-building-sites.test.ts` |
 | `#98` | **S3** | Stock | `stock.scrap` (`0755`) omits `can_see_stock_location` before `_fefo_pick`, leaking hidden site store stock oracle | `api/test/release-stock.test.ts` |
@@ -92,7 +91,7 @@ Eight rows cite the issue and the test with the expected failure. The merged fix
 | building sites | Monthly attendance & CIN/CNSS permissions | Compare permitted and hidden sites across monthly rollup, CNSS list, and CSV export. Hide CIN/CNSS without `employees.view` | site-scoped approver, owner | `api/test/attendance-flow.test.ts::site privacy wall and CIN/CNSS masking across attendance.month, attendance.without_cnss, and attendance.export (#94)`<br>`api/test/release-building-sites.test.ts::#94: attendance.month and without_cnss enforce site privacy wall and hide CIN/CNSS when caller lacks employees.view and sites.view_all` | green |
 | building sites | Public contracts (`marchés`), `décomptes` workflow & Checker gate | Create contract -> check terms -> commencement order -> `décompte` 1 draft -> propose -> buyer figures -> Checker -> invoice -> `décompte` 2 cumulative quantities | owner, checker, ventes | `api/test/w2b-marches-flow.test.ts::the buyer's figures -> approuve (canManage still); Checker; invoice -> facture` | green |
 | building sites | `Décomptes` arithmetic, `retenue de garantie` cap & delay penalties | Compute D1 & D2 cumulative HT/VAT/TTC, 10 % retenue capped at 7 % of contract, holdbacks list, final reception release date, and delay penalties | owner, finance | `db/test/decomptes.test.ts::D2 (L1 1 000, L2 150): TTC 27 600 000, retenue capped 2 436 000 (uncapped 2 760 000), net 25 164 000, period 16 524 000` | green |
-| building sites | Released `retenue de garantie` in `contracts.dossier` | After final reception releases `retenue de garantie`, `contracts.dossier` `billing.outstandingCentimes` must keep the released retenue until paid | owner, finance | `api/test/release-building-sites.test.ts::#103: contracts.dossier keeps released retenue de garantie in billing.outstandingCentimes until paid` | it.fails #103 |
+| building sites | Released `retenue de garantie` in `contracts.dossier` | After final reception releases `retenue de garantie`, `contracts.dossier` `billing.outstandingCentimes` must keep the released retenue until paid | owner, finance | `api/test/release-building-sites.test.ts::#103: contracts.dossier keeps released retenue de garantie in billing.outstandingCentimes until paid` | green |
 | building sites | Public tenders (`appels d'offres`), cautions & submission gate | Create tender -> bordereau lots & lines -> vault papers & qualifications -> submit with PIN & Checker check -> won/lost caution tracking | owner, ventes, checker | `api/test/tenders-flow.test.ts::"Marquer déposé": a stale PIN -> 401; red items one by one; Checker approval (new subject in checks.waiting / checks.get)` | green |
 | building sites | Construction pack classification and HTTP denial for `public_contract` and `decompte` | Check the pack classifier for `chatter.thread` and `drive.record_documents` on both types. It should gate all four combinations. An ordinary HTTP test checks that all four reads are denied with the pack off | owner | `api/test/release-building-sites.test.ts::#113: construction-pack policy classifies public contract and décompte chatter and Drive reads as gated`<br>`api/test/release-building-sites.test.ts::#113: HTTP denies public contract and décompte chatter and Drive reads with the construction pack off` | green |
 | building sites | Services projects & timesheets labour/margin costing | Log draft & validated timesheet lines -> freeze hourly cost on line -> roll up into `project_sheet` actuals & margin; enforce `costs.view` wall | owner, admin, worker | `db/test/timesheets-cost.test.ts::three draft lines change nothing; validated: 1072 min / 85467` | green |
