@@ -377,6 +377,11 @@ export async function enterAsCaller(
       }
     }
   }
+  // 1130: accepting the 'ai_data' text opens the company's AI / voice wall (data leaves Morocco): the owner's PIN in
+  // the last hour (the usual sliding step-up). The other documents need none.
+  if (op.name === 'terms.accept' && (input as { kind?: unknown } | null)?.kind === 'ai_data' && !stepUpFresh(session, deps.now())) {
+    throw new ApiError(401, 'pin_required');
+  }
   if (lockedRead && !opts.allowWriteWhenReadOnly) await conn.query('SET TRANSACTION READ ONLY');
   return { session, access, lockedRead };
 }

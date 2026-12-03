@@ -11,6 +11,7 @@ import { ChoosePinPage, EnrolPage, LoginPage, LockedPage, NoDevicePage, SessionE
 import { SessionProvider, useSession } from './session';
 import { SetupPage } from './SetupPage';
 import { StepUpDialog } from './StepUpDialog';
+import { TermsGate } from '../terms/TermsGate';
 
 function Gate({ children }: { children: ReactNode }) {
   const s = useSession();
@@ -45,7 +46,8 @@ function Gate({ children }: { children: ReactNode }) {
     case 'signed_in':
       return (
         <ApiProvider client={s.client}>
-          {children}
+          {/* 1130: the documents this person still has to accept, before the app opens */}
+          <TermsGate>{children}</TermsGate>
           {s.stepUpOpen && <StepUpDialog />}
         </ApiProvider>
       );

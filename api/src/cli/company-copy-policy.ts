@@ -42,6 +42,8 @@ export const skippedTables = {
     'tender_notice_ai_reports',
     'voice_chat_sessions',
     'voice_consents',
+    // 1130: one person's acceptance of a CGU / privacy / AI data / guidelines text (legal evidence of that person); never copied
+    'terms_acceptances',
     'voice_name_clips',
   ],
   'Audit, security, usage and operational history': [

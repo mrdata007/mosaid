@@ -59,6 +59,7 @@
     "text_chat_off": "Bientôt disponible pour votre société",
     "forbidden_role": "Bientôt disponible pour votre société",
     "ai_budget_exceeded": "Budget IA du mois atteint.",
+    "ai_data_not_accepted": "IA coupée : le propriétaire doit accepter le document « Données et IA » dans Paramètres › Documents acceptés.",
     "rate_limited": "Trop de questions en peu de temps. Réessayez dans une minute.",
     "ai_busy": "Mosaid répond déjà à une autre question. Réessayez dans un instant.",
     "account_read_only": "Votre compte est en lecture seule.",
