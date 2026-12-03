@@ -72,8 +72,9 @@ export const MAY_LEAVE: Readonly<Record<WorkflowName, boolean>> = Object.freeze(
 /**
  * The outside providers each workflow may use: today's reality, nothing more. Changing a provider for
  * company data is a reviewed one-line change here, made once Ali has said yes and the ai_data terms text
- * names the provider. Amazon Bedrock is NOT approved for company data (lead decision 2026-12-03): it is
- * reachable only from the fictitious evaluation harness, which calls adapters directly.
+ * names the provider. Amazon Bedrock is approved for company data (Ali 2026-12-03) only where Anthropic
+ * is, only for Claude models (BEDROCK_COMPANY_MODEL_RE) and only in the EU regions (BEDROCK_REGIONS).
+ * Other Bedrock models (Ergo) stay for the fictitious evaluation harness, which calls adapters directly.
  */
 export const APPROVED: Readonly<Record<WorkflowName, readonly ProviderName[]>> = Object.freeze({
   voice_chat: Object.freeze(['google_live'] as ProviderName[]),
@@ -81,13 +82,23 @@ export const APPROVED: Readonly<Record<WorkflowName, readonly ProviderName[]>> =
   actions_read: Object.freeze(['google'] as ProviderName[]),
   actions_draft: Object.freeze([] as ProviderName[]),
   actions_commit: Object.freeze([] as ProviderName[]),
-  inbox_read: Object.freeze(['google_interactions', 'anthropic'] as ProviderName[]),
-  tender_read: Object.freeze(['anthropic'] as ProviderName[]),
+  inbox_read: Object.freeze(['google_interactions', 'anthropic', 'bedrock'] as ProviderName[]),
+  tender_read: Object.freeze(['anthropic', 'bedrock'] as ProviderName[]),
   tender_scan: Object.freeze([] as ProviderName[]),
-  tender_advice: Object.freeze(['anthropic'] as ProviderName[]),
-  notice_parse: Object.freeze(['anthropic'] as ProviderName[]),
+  tender_advice: Object.freeze(['anthropic', 'bedrock'] as ProviderName[]),
+  notice_parse: Object.freeze(['anthropic', 'bedrock'] as ProviderName[]),
   nightly_summary: Object.freeze([] as ProviderName[]),
 });
+
+/** The only AWS regions Bedrock may be called in: Paris, Frankfurt (Ali 2026-12-03). Refused otherwise, at load and at call. */
+export const BEDROCK_REGIONS: readonly string[] = Object.freeze(['eu-west-3', 'eu-central-1']);
+
+/**
+ * Bedrock model ids allowed for company data: Anthropic Claude only, in-region (anthropic.claude-...) or the
+ * EU cross-region inference profile (eu.anthropic.claude-...). Not global.* / us.* / apac.* profiles (they
+ * can serve the request outside the EU), not other vendors' models.
+ */
+export const BEDROCK_COMPANY_MODEL_RE = /^(?:eu\.)?anthropic\.claude-[a-z0-9.:-]{1,80}$/;
 
 /** Providers that never send anything outside the server. */
 export const LOCAL_PROVIDERS: readonly ProviderName[] = ['off', 'fake'];
@@ -182,6 +193,8 @@ function checkTarget(t: ModelTarget, where: string, bad: string[], allowNullMode
   if (t.provider !== 'off' && t.model === null && !allowNullModel) bad.push(where);
   if (!PROVIDER_TIERS[t.provider].includes(t.options.tier ?? 'standard')) bad.push(`${where}.tier`);
   if (t.provider === 'bedrock') {
+    // Company routes: Claude on Bedrock only.
+    if (t.model !== null && !BEDROCK_COMPANY_MODEL_RE.test(t.model)) bad.push(`${where}.model`);
     // Ergo: reasoning_effort is required ('none' and 'minimal' are invalid); the completion budget is at least 8192.
     if (t.options.reasoningEffort === undefined || !BEDROCK_EFFORTS.includes(t.options.reasoningEffort)) bad.push(`${where}.reasoningEffort`);
     if (t.options.maxOutputTokens !== undefined && t.options.maxOutputTokens < BEDROCK_MIN_COMPLETION_TOKENS) bad.push(`${where}.maxOutputTokens`);

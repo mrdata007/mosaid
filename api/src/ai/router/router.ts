@@ -15,7 +15,7 @@
 // cap, no call). A target outside the workflow's leave allow-list (routes.ts MAY_LEAVE) is never called.
 import { aiChannel } from '../channel.js';
 import { estimateCostUsd, type Attempt, type UsageLogger } from './cost.js';
-import { APPROVED, LOCAL_PROVIDERS, MAY_LEAVE, type Price } from './routes.js';
+import { APPROVED, BEDROCK_COMPANY_MODEL_RE, LOCAL_PROVIDERS, MAY_LEAVE, type Price } from './routes.js';
 import { AdapterError, NO_CHAT_USAGE, type AdapterErrorCode, type ChatAdapter, type ChatAnswer, type ChatRequest, type ChatUsage, type ModelTarget, type ProviderName, type Route, type RouteTable, type ToolCall, type WorkflowName } from './types.js';
 
 export type RouterErrorCode = AdapterErrorCode | 'workflow_off' | 'not_a_completion' | 'model_unset' | 'no_adapter' | 'forbidden_tool' | 'ai_off' | 'budget_exceeded' | 'ai_data_not_accepted' | 'reserve_failed' | 'not_allowed_to_leave' | 'provider_not_approved';
@@ -164,6 +164,8 @@ export function createRouter(deps: RouterDeps): ModelRouter {
     if (!LOCAL_PROVIDERS.includes(target.provider)) {
       if (!mayLeave(workflow)) throw new Blocked('not_allowed_to_leave');
       if (!APPROVED[workflow].includes(target.provider)) throw new Blocked('provider_not_approved');
+      // Bedrock for company data: Claude only (a switch-named model is checked here too).
+      if (target.provider === 'bedrock' && !BEDROCK_COMPANY_MODEL_RE.test(target.model)) throw new Blocked('provider_not_approved');
     }
     await reserveOnce(policy, { workflow, provider: target.provider, model: target.model, attempt });
     const started = now();

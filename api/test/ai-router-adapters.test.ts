@@ -203,7 +203,7 @@ describe('bedrock Converse + SigV4 (Ergo-1.0, IAM keys)', () => {
 });
 
 describe('bedrock Chat Completions + Bearer API key (option)', () => {
-  const bearer = { region: 'us-east-1', auth: { kind: 'bearer' as const, apiKey: KEY }, api: 'chat_completions' as const };
+  const bearer = { region: 'eu-central-1', auth: { kind: 'bearer' as const, apiKey: KEY }, api: 'chat_completions' as const };
   const ok = {
     choices: [{ finish_reason: 'tool_calls', message: { content: null, tool_calls: [{ id: 'b1', type: 'function', function: { name: 'stock', arguments: '{"recherche":"ciment"}' } }] } }],
     usage: { prompt_tokens: 2000, completion_tokens: 500, prompt_tokens_details: { cached_tokens: 1500 } },
@@ -213,8 +213,8 @@ describe('bedrock Chat Completions + Bearer API key (option)', () => {
     const f = fakeFetch(ok);
     const a = await bedrockAdapter(f.fn, bearer).complete('us.amazon.ergo-1.0', { reasoningEffort: 'xhigh', tier: 'flex', maxOutputTokens: 1000 }, req({ tools: TOOLS, jsonSchema: { type: 'object' } }), sig());
     const c = f.calls[0]!;
-    expect(c.url).toBe('https://bedrock-runtime.us-east-1.amazonaws.com/openai/v1/chat/completions');
-    expect(c.url).toBe(bedrockChatUrl('us-east-1'));
+    expect(c.url).toBe('https://bedrock-runtime.eu-central-1.amazonaws.com/openai/v1/chat/completions');
+    expect(c.url).toBe(bedrockChatUrl('eu-central-1'));
     expect(c.headers.Authorization).toBe(`Bearer ${KEY}`);
     expect(c.body).toMatchObject({
       model: 'us.amazon.ergo-1.0',
@@ -319,7 +319,7 @@ describe('adapters from the environment', () => {
     expect(Object.keys(realAdaptersFromEnv({}))).toEqual([]);
     expect(Object.keys(realAdaptersFromEnv({ GEMINI_API_KEY: KEY })).sort()).toEqual(['google', 'google_interactions']);
     expect(Object.keys(realAdaptersFromEnv({ AWS_BEARER_TOKEN_BEDROCK: KEY }))).toEqual([]);
-    expect(Object.keys(realAdaptersFromEnv({ AWS_BEARER_TOKEN_BEDROCK: KEY, AWS_REGION: 'us-east-1', ANTHROPIC_API_KEY: KEY })).sort()).toEqual(['anthropic', 'bedrock']);
+    expect(Object.keys(realAdaptersFromEnv({ AWS_BEARER_TOKEN_BEDROCK: KEY, AWS_REGION: 'eu-central-1', ANTHROPIC_API_KEY: KEY })).sort()).toEqual(['anthropic', 'bedrock']);
     // IAM keys (SigV4) need both halves and a region.
     expect(Object.keys(realAdaptersFromEnv({ AWS_ACCESS_KEY_ID: 'AKIDTEST', AWS_REGION: 'eu-west-3' }))).toEqual([]);
     expect(Object.keys(realAdaptersFromEnv({ AWS_ACCESS_KEY_ID: 'AKIDTEST', AWS_SECRET_ACCESS_KEY: 'x', AWS_REGION: 'eu-west-3' }))).toEqual(['bedrock']);
@@ -347,5 +347,28 @@ describe('real adapters never follow a redirect (the key header and the company 
       .catch(() => undefined);
     expect(seen).toHaveLength(3);
     for (const init of seen) expect(init?.redirect).toBe('error');
+  });
+});
+
+describe('Bedrock regions: EU only (Paris, Frankfurt)', () => {
+  const creds = { kind: 'sigv4' as const, accessKeyId: 'AKIDTESTNOTREAL', secretAccessKey: 'secret-not-real' };
+  const noFetch: HttpFetch = async () => {
+    throw new Error('must not be called');
+  };
+
+  it('eu-west-3 and eu-central-1 are accepted; us-east-1 and any other region are refused when the adapter is built', () => {
+    for (const region of ['eu-west-3', 'eu-central-1']) expect(() => bedrockAdapter(noFetch, { region, auth: creds })).not.toThrow();
+    for (const region of ['us-east-1', 'eu-west-1', 'ap-southeast-1', 'us-west-2']) {
+      expect(() => bedrockAdapter(noFetch, { region, auth: creds }), region).toThrow('config_invalid: AWS_REGION');
+    }
+    expect(() => realAdaptersFromEnv({ AWS_REGION: 'us-east-1', AWS_ACCESS_KEY_ID: 'AKIDTESTNOTREAL', AWS_SECRET_ACCESS_KEY: 'secret-not-real' })).toThrow('config_invalid: AWS_REGION');
+  });
+
+  it('a region changed after the build is refused at call time, before any request', async () => {
+    const cfg = { region: 'eu-west-3', auth: creds };
+    const ad = bedrockAdapter(noFetch, cfg);
+    cfg.region = 'us-east-1';
+    const r: ChatRequest = { system: 's', cacheable: '', messages: [{ role: 'user', parts: [{ kind: 'text', text: 'x' }] }] };
+    await expect(ad.complete('eu.anthropic.claude-sonnet-4-5-20250929-v1:0', { reasoningEffort: 'low' }, r, new AbortController().signal)).rejects.toMatchObject({ code: 'unsupported' });
   });
 });

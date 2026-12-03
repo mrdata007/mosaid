@@ -81,7 +81,9 @@ describe('AI_ROUTES overrides', () => {
     ['switch model removed from a fixed route', JSON.stringify({ text_chat: { model: null } }), 'text_chat'],
     ['a workflow not allowed to leave sent outside', JSON.stringify({ actions_commit: { provider: 'bedrock', model: 'us.amazon.ergo-1.0', options: { reasoningEffort: 'low' } } }), 'actions_commit.leave'],
     ['its escalation outside, even with a local primary', JSON.stringify({ actions_commit: { provider: 'fake', model: 'f' } }), 'actions_commit.leave'],
-    ['Bedrock for company data (not approved)', JSON.stringify({ inbox_read: { provider: 'bedrock', model: 'global.amazon.ergo-1.0', options: { reasoningEffort: 'low' } } }), 'inbox_read.provider'],
+    ['a non-Claude Bedrock model for company data', JSON.stringify({ inbox_read: { provider: 'bedrock', model: 'global.amazon.ergo-1.0', options: { reasoningEffort: 'low' } } }), 'inbox_read.model'],
+    ['a Claude profile that can leave the EU', JSON.stringify({ tender_read: { provider: 'bedrock', model: 'global.anthropic.claude-sonnet-4-5-20250929-v1:0', options: { reasoningEffort: 'medium' } } }), 'tender_read.model'],
+    ['Bedrock for the chat (not approved)', JSON.stringify({ text_chat: { provider: 'bedrock', model: 'eu.anthropic.claude-sonnet-4-5-20250929-v1:0', options: { reasoningEffort: 'low' } } }), 'text_chat.provider'],
     ['Gemini for a tender workflow (not approved)', JSON.stringify({ tender_read: { provider: 'google', model: 'gemini-4-neon' } }), 'tender_read.provider'],
     ['Claude for the chat (not approved)', JSON.stringify({ text_chat: { provider: 'anthropic', model: 'claude-haiku-5-5' } }), 'text_chat.provider'],
     ['an unapproved fallback', JSON.stringify({ text_chat: { fallback: { provider: 'bedrock', model: 'global.amazon.ergo-1.0', options: { reasoningEffort: 'low' } } } }), 'text_chat.provider'],
@@ -303,21 +305,22 @@ describe('router', () => {
       expect(an.calls).toHaveLength(0);
     });
 
-    it('approved providers per workflow = today; Bedrock approved for nothing; checked again at call time', async () => {
+    it('approved providers per workflow = today, plus Bedrock wherever Claude is; checked again at call time', async () => {
       expect(APPROVED).toEqual({
         voice_chat: ['google_live'],
         text_chat: ['google'],
         actions_read: ['google'],
         actions_draft: [],
         actions_commit: [],
-        inbox_read: ['google_interactions', 'anthropic'],
-        tender_read: ['anthropic'],
+        inbox_read: ['google_interactions', 'anthropic', 'bedrock'],
+        tender_read: ['anthropic', 'bedrock'],
         tender_scan: [],
-        tender_advice: ['anthropic'],
-        notice_parse: ['anthropic'],
+        tender_advice: ['anthropic', 'bedrock'],
+        notice_parse: ['anthropic', 'bedrock'],
         nightly_summary: [],
       });
-      expect(Object.values(APPROVED).some((l) => l.includes('bedrock'))).toBe(false);
+      // Bedrock exactly where Anthropic is (Claude through Bedrock), nowhere else.
+      for (const w of WORKFLOWS) expect(APPROVED[w].includes('bedrock'), w).toBe(APPROVED[w].includes('anthropic'));
       expect(Object.isFrozen(APPROVED) && Object.values(APPROVED).every((l) => Object.isFrozen(l))).toBe(true);
       // Every default route only uses approved providers.
       for (const w of WORKFLOWS) {
@@ -333,6 +336,27 @@ describe('router', () => {
       await expect(r.complete('text_chat', ask('x'), sig(), { policy: { aiOn: true, reserve } })).rejects.toMatchObject({ code: 'provider_not_approved' });
       expect(bedrock.calls).toHaveLength(0);
       expect(reserve).not.toHaveBeenCalled();
+    });
+
+    it('Bedrock for company data: Claude ids only (in-region or eu. profile), at load and at call; defaults never use it', async () => {
+      for (const w of WORKFLOWS) {
+        const r = DEFAULT_ROUTES[w];
+        expect([r.provider, r.fallback?.provider, r.escalation?.strong.provider], w).not.toContain('bedrock');
+      }
+      const ok = loadRoutes(JSON.stringify({ inbox_read: { provider: 'bedrock', model: 'eu.anthropic.claude-opus-4-1-20250805-v1:0', options: { reasoningEffort: 'medium' } } }));
+      expect(ok.inbox_read).toMatchObject({ provider: 'bedrock', model: 'eu.anthropic.claude-opus-4-1-20250805-v1:0' });
+      expect(() => loadRoutes(JSON.stringify({ notice_parse: { provider: 'bedrock', model: 'anthropic.claude-haiku-4-5-20251001-v1:0', options: { reasoningEffort: 'low' } } }))).not.toThrow();
+      // A tender route on Bedrock takes its model from the company switch: a non-Bedrock-Claude name is refused at call.
+      const bedrock = fakeAdapter(() => textAnswer('x'), 'bedrock');
+      const routes = table({ tender_read: { provider: 'bedrock', model: null, modelSource: 'company_switch', options: { reasoningEffort: 'medium' }, fallback: null } });
+      expect(() => validateRoutes(routes)).not.toThrow();
+      const r = createRouter({ routes, adapters: { bedrock }, prices: DEFAULT_PRICES, log: () => {} });
+      for (const m of ['claude-sonnet-5-5', 'global.amazon.ergo-1.0', 'us.anthropic.claude-sonnet-4-5-20250929-v1:0', 'meta.llama3-70b-instruct-v1:0']) {
+        await expect(r.complete('tender_read', ask('x'), sig(), { ...OPEN, switchModel: m }), m).rejects.toMatchObject({ code: 'provider_not_approved' });
+      }
+      expect(bedrock.calls).toHaveLength(0);
+      await r.complete('tender_read', ask('x'), sig(), { ...OPEN, switchModel: 'eu.anthropic.claude-sonnet-4-5-20250929-v1:0' });
+      expect(bedrock.calls).toHaveLength(1);
     });
 
     it('mayLeave can only narrow MAY_LEAVE, never widen it', async () => {

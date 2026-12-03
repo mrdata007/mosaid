@@ -20,7 +20,7 @@
 // billed twice).
 import { aiChannel } from '../../channel.js';
 import { MODEL_DOCUMENT_MIMES } from '../../client.js';
-import { BEDROCK_EFFORTS, BEDROCK_MIN_COMPLETION_TOKENS } from '../routes.js';
+import { BEDROCK_EFFORTS, BEDROCK_MIN_COMPLETION_TOKENS, BEDROCK_REGIONS } from '../routes.js';
 import { AdapterError, type ChatAdapter, type ChatAnswer, type ChatRequest, type ChatUsage, type RouteOptions, type ToolCall } from '../types.js';
 import type { HttpFetch } from './google.js';
 import { signV4, uriEncode, type AwsCredentials } from './sigv4.js';
@@ -195,7 +195,8 @@ function parseChat(data: ChatCompletionResponse, model: string): ChatAnswer {
 // ---- the adapter -------------------------------------------------------------------------------------
 
 export function bedrockAdapter(fetchFn: HttpFetch, cfg: BedrockConfig): ChatAdapter {
-  if (!AWS_REGION_RE.test(cfg.region)) throw new Error('config_invalid: AWS_REGION');
+  // EU regions only (BEDROCK_REGIONS): refused here when the adapter is built, and again on every call.
+  if (!AWS_REGION_RE.test(cfg.region) || !BEDROCK_REGIONS.includes(cfg.region)) throw new Error('config_invalid: AWS_REGION');
   const api = cfg.api ?? 'converse';
   const host = bedrockHost(cfg.region);
   const now = cfg.now ?? (() => new Date());
@@ -203,6 +204,7 @@ export function bedrockAdapter(fetchFn: HttpFetch, cfg: BedrockConfig): ChatAdap
     provider: 'bedrock',
     tiers: ['standard', 'flex', 'priority'],
     complete: aiChannel(async (model: string, options: RouteOptions, req: ChatRequest, signal: AbortSignal): Promise<ChatAnswer> => {
+      if (!BEDROCK_REGIONS.includes(cfg.region)) throw new AdapterError('unsupported');
       if (!BEDROCK_MODEL_RE.test(model)) throw new AdapterError('unsupported');
       if (options.reasoningEffort === undefined || !BEDROCK_EFFORTS.includes(options.reasoningEffort)) throw new AdapterError('unsupported');
       // Batch is an asynchronous job on Bedrock, not a call: not done here.
