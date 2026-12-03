@@ -16,7 +16,7 @@ import { parseQty } from '../form/parse';
 import { CloseIcon } from '../icons';
 import { primeScanSound, scanSignal } from './feedback';
 import { linkCode, lookupCode, type ScanHit } from './resolve';
-import { cameraOffered, useBarcodeScan, type CameraStatus } from './useBarcodeScan';
+import { useBarcodeScan, useCameraOffered, type CameraStatus } from './useBarcodeScan';
 import './scan.css';
 
 /** What a screen answers to a scan: a good one (beep) or a plain refusal / warning (low tone). */
@@ -52,11 +52,11 @@ function TorchIcon() {
   );
 }
 
-/** The camera button + its sheet. Not drawn where the device has no camera API (a desktop without one). */
+/** The camera button + its sheet. Not drawn where the device has no camera (a desktop without a webcam). */
 export function BarcodeScanButton(props: ScannerOptions & { className?: string }) {
   const { t } = useTranslation('views');
   const [open, setOpen] = useState(false);
-  const [offered] = useState(cameraOffered);
+  const offered = useCameraOffered();
   if (!offered) return null;
   return (
     <>

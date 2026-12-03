@@ -205,6 +205,21 @@ describe('camera scan on a count sheet', () => {
   });
 });
 
+describe('the button only where a camera is', () => {
+  it('a desktop whose browser lists no video input: no button; one with a webcam: the button', async () => {
+    const enumerateDevices = vi.fn(async () => [{ kind: 'audioinput' }]);
+    Object.defineProperty(navigator, 'mediaDevices', { configurable: true, value: { getUserMedia, enumerateDevices } });
+    renderAt('/a/inventaire/stock');
+    await screen.findByText(/Carreau 60x60 gris/, {}, SLOW);
+    await waitFor(() => expect(enumerateDevices).toHaveBeenCalled());
+    expect(screen.queryByRole('button', { name: SCAN_BUTTON })).toBeNull();
+    cleanup();
+    enumerateDevices.mockResolvedValue([{ kind: 'audioinput' }, { kind: 'videoinput' }]);
+    renderAt('/a/inventaire/stock');
+    expect(await screen.findByRole('button', { name: SCAN_BUTTON }, SLOW)).toBeInTheDocument();
+  });
+});
+
 describe('camera scan on a receipt and on the stock list', () => {
   it('a new receipt: the empty line takes the item, a carton adds 12 on it', async () => {
     const r = renderAt('/a/inventaire/receptions/new');

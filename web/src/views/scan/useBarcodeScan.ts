@@ -35,6 +35,30 @@ export function cameraOffered(): boolean {
   return typeof navigator !== 'undefined' && typeof navigator.mediaDevices?.getUserMedia === 'function';
 }
 
+/**
+ * The button is shown only where a camera is there: a camera API and, when the browser lists its devices, at least
+ * one video input (a desktop without a webcam shows nothing; the list is readable before any permission). undefined
+ * while the list is read (nothing drawn yet: no button flashing in and out).
+ */
+export function useCameraOffered(): boolean | undefined {
+  const [offered, setOffered] = useState<boolean | undefined>(() => {
+    if (!cameraOffered()) return false;
+    return typeof navigator.mediaDevices?.enumerateDevices === 'function' ? undefined : true;
+  });
+  useEffect(() => {
+    if (offered !== undefined) return;
+    let gone = false;
+    navigator.mediaDevices
+      .enumerateDevices()
+      .then((all) => !gone && setOffered(all.some((d) => d.kind === 'videoinput')))
+      .catch(() => !gone && setOffered(true));
+    return () => {
+      gone = true;
+    };
+  }, [offered]);
+  return offered;
+}
+
 /** Why getUserMedia failed, in the sheet's words. */
 export function cameraErrorStatus(e: unknown): CameraStatus {
   const name = (e as { name?: unknown } | null)?.name;
