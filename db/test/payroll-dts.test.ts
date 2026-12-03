@@ -328,17 +328,15 @@ describe('app.payroll_dts_file: the export trace', () => {
 // Fable review #291, through posted payroll (company b, its own staff): a CIMR member's mtCotisationAssur is the deductible
 // CIMR, CNSS + AMO stay in "autres"; three exempt allowances come out in TEXT order of the DTS code (NAT_ELEM_EXO_14, _5,
 // _9, as the accepted file); more than 312 declared days in the year is a warning, never a block. The exempt-allowance
-// ceilings are a TEST row (not the law), dated 2026 only.
+// ceilings are the 2026 row of 1175, signed for this test.
 describe('app.payroll_dts_year through posted payroll: CIMR, exempt order, days over 312 (company b)', () => {
   it('a CIMR member paid three exempt allowances; declared days above 312 are named, not blocking', async () => {
     const b = await seedCompany(t, 'Déclaration fictive B');
     const asB = (role: Role): UserCtx => ({ companyId: b.companyId, userId: b.userIds[role], deviceId: b.deviceId });
     const qb = <T = Json>(role: Role, sql: string, args: unknown[] = []) => t.asUser(asB(role), (x) => x<T & Json>(sql, args));
     await qb('owner', 'SELECT app.set_payroll_enabled(true)');
-    const ceiling = { ir_monthly_ceiling_centimes: 100000, cnss_monthly_ceiling_centimes: 100000 };
-    await admin(`INSERT INTO legal_parameters (code, valid_from, valid_to, value, source_url, source_date)
-                 VALUES ('payroll.exempt_allowances', '2026-01-01', '2026-12-31', $1::jsonb, 'https://example.test/plafonds-fictifs', '2026-01-01')`,
-      [JSON.stringify({ transport: ceiling, panier: ceiling, representation: ceiling })]);
+    // 1175 loads the 2026 ceilings (unsigned; a legal row cannot be replaced): signed here. 10 000,00 a month: transport
+    // 300,00 ≤ 500,00, panier 200,00 ≤ 26 × 35,84, représentation 100,00 ≤ 10 % of the base: all three fully exempt.
     await admin(`SELECT app.admin_verify_legal_parameter('payroll.exempt_allowances', '2026-01-01', 'Comptable fictif', '2026-11-30T09:00:00Z', 'Lettre fictive')`);
     await admin(`UPDATE pay_rubrics SET active = true WHERE company_id = $1 AND code IN ('indemnite_transport', 'prime_panier', 'indemnite_representation')`,
       [b.companyId]);

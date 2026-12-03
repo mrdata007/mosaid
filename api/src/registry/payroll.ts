@@ -168,7 +168,7 @@ function payslipDocumentOf(p: Json) {
     mentions: {
       employerName: str(m.employer_name), employerAddress: str(m.employer_address), employerCnss: str(m.employer_cnss),
       employerIce: strOrNull(m.employer_ice), employerTaxId: strOrNull(m.employer_tax_id), employeeName: str(m.employee_name),
-      employeeCin: strOrNull(m.employee_cin), employeeCnss: str(m.employee_cnss), employeeJob: str(m.employee_job),
+      employeeCin: strOrNull(m.employee_cin), employeeCnss: strOrNull(m.employee_cnss), employeeJob: str(m.employee_job),
       employeeHiredOn: day(m.employee_hired_on), paidOn: day(m.paid_on), layoutVersion: str(m.layout_version),
       printedAt: iso(m.printed_at),
     },

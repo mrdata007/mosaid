@@ -41,9 +41,10 @@ it('ships the unsigned cheque wording gate and exactly the 2026 payroll paramete
   const smig = 'https://fr.hespress.com/454613-salaire-minimum-lexecutif-acte-une-hausse-de-5-en-2026-dans-lagricole-et-le-non-agricole.html';
   const plan = 'https://github.com/mrdata007/mosaid/blob/b04adcafaf5658320350d3a3ac3b0e4b23f9815f/docs/superpowers/specs/2026-11-30-payroll-architecture.md';
   const cnssDays = 'https://easy-pointages.ma/guide-damancom-cnss';
+  const plafonds = 'https://github.com/mrdata007/mosaid/blob/main/docs/reviews/arrete-1314-25-plafonds-v2-ali.md';
   const sourceDates: Record<string, string> = {
     [cleiss]: '2024-01-01', [cgi]: '2026-01-05', [circular]: '2026-02-27', [labour]: '2011-10-26',
-    [smig]: '2025-12-18', [cnssDays]: '2026-11-30', [plan]: '2026-11-30',
+    [smig]: '2025-12-18', [cnssDays]: '2026-11-30', [plan]: '2026-11-30', [plafonds]: '2026-12-01',
   };
   const expected: Record<string, [string, string, object]> = {
     cnss_short_term: [cleiss, 'secondary', { employee_bp: 52, employer_bp: 105, ipe_employee_bp: 19, ipe_employer_bp: 38 }],
@@ -91,6 +92,13 @@ it('ships the unsigned cheque wording gate and exactly the 2026 payroll paramete
     // W4-4 (1030): CGI 2026 art. 58-II-C and 73-II-G-1°, people who are not staff (the flat 30 % withholding).
     occasional_withholding: [cgi, 'confirmed', {
       rate_bp: 3000, base: 'gross_without_deduction', liberatory: false, articles: 'CGI art. 58-II-C, art. 73-II-G-1°',
+    }],
+    // 1175 (Ali 2026-12-02): the exempt allowance ceilings of arrêté 1314-25 as settled by Ali, unsigned.
+    exempt_allowances: [plafonds, 'secondary', {
+      panier: { ir_daily_smig_hours: 2, cnss_daily_smig_hours: 2 },
+      transport: { ir_monthly_ceiling_centimes: 50000, cnss_monthly_ceiling_centimes: 50000 },
+      representation: { ir_base_salary_bp: 1000, cnss_base_salary_bp: 1000 },
+      legal_source: 'Arrêté 1314-25 (BO 7443) art. 3, 9, 12; DGI note de service 16/2017 (panier, IR)',
     }],
     calculation_defaults: [plan, 'house_default', {
       ir_rounding: 'centime', annualize_month: true, line_rounding: 'half_away_from_zero',
