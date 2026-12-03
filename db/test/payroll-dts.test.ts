@@ -169,7 +169,7 @@ describe('app.payroll_dts_year', () => {
               sum((totals ->> 'gross_taxable_centimes')::bigint)::bigint AS taxable, array_agg(DISTINCT month ORDER BY month) AS months
          FROM payslips WHERE company_id = $1 AND status = 'valide'`, [a.companyId]);
     expect(direct!.months).toEqual([1, 2]);
-    expect(y.check).toEqual({ payslips: 4, gross_centimes: Number(direct!.gross), net_taxable_centimes: Number(direct!.net),
+    expect(y.check).toEqual({ payslips: 4, opening_rows: 0, gross_centimes: Number(direct!.gross), net_taxable_centimes: Number(direct!.net),
       ir_centimes: Number(direct!.ir), gross_taxable_centimes: Number(direct!.taxable) });
     expect(y.totals.permanent).toMatchObject({ gross_centimes: y.check.gross_centimes, gross_taxable_centimes: y.check.gross_taxable_centimes,
       net_taxable_centimes: y.check.net_taxable_centimes, ir_centimes: y.check.ir_centimes });

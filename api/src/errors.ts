@@ -147,6 +147,8 @@ const CONFLICT: readonly DbCode[] = [
   'later_regularisation_posted',
   // Payroll C7 (0976)
   'payslip_incomplete',
+  // 1177: the opening year to date of a person whose year has a posted payslip
+  'opening_ytd_locked',
   // Payroll C8 (1000-1003, 1037)
   'advance_exceeded',
   'payments_exist',
