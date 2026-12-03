@@ -17,6 +17,7 @@ import { useLabel, usePermissions } from '../../shell/context';
 import { ControlPanel } from '../../views/ControlPanel';
 import { Empty, ErrorState, Loading } from '../../views/states/states';
 import { invalidatePayroll, useEventFor } from './fill';
+import { casablancaToday } from './occasional-logic';
 import {
   csvTemplate, emptyOpeningForm, figuresOf, formOfRow, OPENING_FIELDS, openingRefusalOf, openingYearOf, readOpeningCsv, type CsvLine,
   type OpeningForm, type OpeningRefusal,
@@ -27,9 +28,10 @@ import { useToast } from '../../views/states/states';
 import './paie.css';
 import './occasionnels.css';
 
-/** The first day of this month (YYYY-MM-DD, Casablanca = UTC+0), to compare with leftOn. */
+/** The first day of this month in Casablanca (YYYY-MM-DD, read in the Africa/Casablanca time zone, whatever its offset), to
+ *  compare with leftOn. */
 function firstOfThisMonth(): string {
-  return `${new Date().toISOString().slice(0, 7)}-01`;
+  return `${casablancaToday().slice(0, 7)}-01`;
 }
 
 const TONE = { entered: 'success', none: 'info', locked: 'neutral', missing: 'danger', not_needed: 'neutral' } as const;

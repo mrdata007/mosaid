@@ -9,7 +9,7 @@ import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { seedCompany, type Role, type SeededCompany } from '../src/seed.js';
-import { createTestDb, expectLedgerClean, MIGRATIONS_DIR, type TestDb, type UserCtx } from '../src/testing.js';
+import { createTestDb, expectLedgerClean, MIGRATIONS_DIR, payrollNoEarlierPay, type TestDb, type UserCtx } from '../src/testing.js';
 
 type Json = Record<string, any>;
 let t: TestDb;
@@ -58,6 +58,8 @@ async function bankAccount(co: SeededCompany): Promise<string> {
 /** Opens, fills (typed extras per person), computes, checks and posts one month. */
 async function postMonth(co: SeededCompany, year: number, month: number, fills: [string, Json][]): Promise<string> {
   const rh = as(co, 'rh');
+  // 1178 guard (lead, #305): these fixtures start their payroll after January; their staff had no earlier pay this year.
+  if (month > 1) await payrollNoEarlierPay(t, rh, year);
   const run = (await one<{ id: string }>(rh, 'SELECT app.payroll_run_open_once($1, $2, $3)::text AS id', [randomUUID(), year, month])).id;
   for (const [emp, typed] of fills) {
     await q(rh, 'SELECT app.payroll_run_fill_once($1, $2, $3, $4::jsonb)', [randomUUID(), run, emp, JSON.stringify(typed)]);
