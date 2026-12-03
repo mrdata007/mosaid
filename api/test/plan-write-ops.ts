@@ -300,6 +300,8 @@ export const PLAN_WRITE_OPS: readonly string[] = [
   'payroll.run_post',
   'payroll.run_reverse',
   'payroll.settings_set',
+  // 1171 (P1-12): the owner voids an exported transfer file
+  'payroll.transfer_batch_void',
   'people.create',
   'people.create_shop',
   'people.issue_credentials',
