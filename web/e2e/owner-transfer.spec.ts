@@ -122,7 +122,12 @@ test('nominee sees notice, opens /profil on 375px phone, and accepts ownership w
   const overflows = await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth);
   expect(overflows).toBe(false);
 
+  // One tap only opens the confirmation; the transfer is sent from its primary button.
   await page.getByRole('button', { name: 'Accepter la propriété' }).click();
+  const askDlg = page.getByRole('dialog', { name: 'Devenir propriétaire ?' });
+  await expect(askDlg.getByText(/Samir Démo prendra le rôle/)).toBeVisible();
+  expect(pinAsked).toBe(false);
+  await askDlg.getByRole('button', { name: 'Accepter la propriété' }).click();
   const pinDlg = page.getByRole('dialog', { name: 'Confirmez avec votre code PIN' });
   await pinDlg.getByLabel(/^Code PIN/).fill(GOOD_PIN);
   await pinDlg.getByRole('button', { name: 'Valider' }).click();
