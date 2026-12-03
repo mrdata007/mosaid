@@ -656,7 +656,7 @@ export const HistoryRow = z.strictObject({
   ourAmountCentimes: z.number().int().nullable(),
   winningAmountCentimes: z.number().int().nullable(),
   amountsBasis: AmountsBasis,
-  result: HistoryResult,
+  result: z.enum(['gagne', 'perdu', 'public']),
   ourRank: z.number().int().nullable(),
   note: z.string().nullable(),
   createdAtLocal: z.string(),

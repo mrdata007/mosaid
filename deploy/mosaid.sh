@@ -32,6 +32,11 @@
 #                                 admin dashboard; also: staff reset --email <e-mail> (forgotten password),
 #                                 staff disable|enable --email <e-mail> --reason "<why>"
 #   deploy/mosaid.sh alert <text>  send an alert (systemd OnFailure uses it)
+#   deploy/mosaid.sh appdown   one app-down probe (host side; mosaid-appdown.timer every 2 min): healthz of the app and
+#                              API names; alert after 2 failures in a row, one per incident, a recovery message after
+#   deploy/mosaid.sh test-alert backup|appdown  force ONE alert of that kind (marked [TEST]); no real outage, no state change
+#   deploy/mosaid.sh rollback --list | [--dry-run] <image tag>  run the previous images (tags prev-*, made by `up`) on the
+#                              CURRENT database: backup first, no migration, same smoke as deploy (docs/reviews/rollback-drill-template.md)
 #   deploy/mosaid.sh drill     restore drill into a SEPARATE project (deploy/scripts/restore-drill.sh)
 #   deploy/mosaid.sh seed-demo the invented demo company (never on a real company's database)
 #   deploy/mosaid.sh config    print the resolved compose file (shows secrets: do not paste it anywhere)
@@ -127,10 +132,65 @@ free_pct() {
   [[ "$v" =~ ^[0-9]+$ ]] && echo "$v" || echo unknown
 }
 
+# Rollback support (gate 10). `up` keeps the images it is about to replace as prev-<UTC stamp> (api, web, ops),
+# the 5 newest only; an identical image is not tagged twice. Migrations are never rolled back.
+IMAGE_NAMES=(mosaid-api mosaid-web mosaid-ops)
+list_prev_tags() { docker image ls mosaid-api --format '{{.Tag}}' 2>/dev/null | grep -E '^prev-' || true; }
+snapshot_images() {
+  local tag="${MOSAID_IMAGE_TAG:-local}" stamp id i n t
+  stamp="prev-$(date -u +%Y%m%dT%H%M%S)"
+  id="$(docker image inspect -f '{{.Id}}' "mosaid-api:$tag" 2>/dev/null)" || return 0
+  while read -r t; do   # the same image is already kept: nothing to do
+    [[ -n "$t" && "$(docker image inspect -f '{{.Id}}' "mosaid-api:$t" 2>/dev/null)" == "$id" ]] && return 0
+  done < <(list_prev_tags)
+  for i in "${IMAGE_NAMES[@]}"; do docker tag "$i:$tag" "$i:$stamp" 2>/dev/null || true; done
+  echo "rollback: kept the running images as $stamp"
+  n=0
+  while read -r t; do
+    n=$((n + 1))
+    [[ $n -le 5 ]] || for i in "${IMAGE_NAMES[@]}"; do docker rmi "$i:$t" >/dev/null 2>&1 || true; done
+  done < <(list_prev_tags | sort -r)
+}
+
+rollback() {
+  local dry=0 tag="" i
+  while [[ $# -gt 0 ]]; do
+    case "$1" in
+      --list) echo "tags you can roll back to (newest first):"; list_prev_tags | sort -r; return 0 ;;
+      --dry-run) dry=1 ;;
+      -*) echo "usage: mosaid.sh rollback --list | [--dry-run] <image tag>" >&2; return 2 ;;
+      *) tag="$1" ;;
+    esac
+    shift
+  done
+  [[ "$tag" =~ ^[A-Za-z0-9_.-]{1,64}$ ]] || { echo "usage: mosaid.sh rollback --list | [--dry-run] <image tag>" >&2; return 2; }
+  [[ "$tag" != "${MOSAID_IMAGE_TAG:-local}" ]] || { echo "refused: $tag is the version running now (no rollback needed)" >&2; return 2; }
+  for i in "${IMAGE_NAMES[@]}"; do
+    docker image inspect "$i:$tag" >/dev/null 2>&1 || {
+      echo "refused: image $i:$tag does not exist on this machine. Available:" >&2; list_prev_tags | sort -r >&2; return 1; }
+  done
+  echo "rollback plan: backup, then api + admin-api + web on tag $tag against the CURRENT database"
+  echo "  (no migration is run or undone; the newer schema stays), then the deploy smoke test."
+  [[ $dry -eq 0 ]] || { echo "dry run: nothing changed"; return 0; }
+  echo "rollback: 1/3 backup"
+  "${COMPOSE[@]}" run --rm -T ops /srv/deploy/backup.sh || { echo "ERROR: backup failed, rollback NOT started" >&2; return 1; }
+  echo "rollback: 2/3 starting tag $tag (no migrate)"
+  MOSAID_IMAGE_TAG="$tag" "${COMPOSE[@]}" up -d --wait --no-deps --force-recreate api admin-api web || {
+    echo "ERROR: the old images did not start. Back to the newest: deploy/mosaid.sh restart" >&2; return 1; }
+  echo "rollback: 3/3 smoke test"
+  if "${MOSAID_SMOKE_SCRIPT:-$HERE/scripts/smoke.sh}"; then
+    echo "ROLLBACK-OK tag=$tag. To go forward again: deploy/mosaid.sh restart"
+  else
+    echo "ROLLBACK-SMOKE-FAILED tag=$tag. Back to the newest: deploy/mosaid.sh restart" >&2
+    return 1
+  fi
+}
+
 cmd="${1:-help}"
 shift || true
 case "$cmd" in
   up)
+    snapshot_images
     "${COMPOSE[@]}" --profile ops build
     start_stack
     "${COMPOSE[@]}" logs --no-log-prefix migrate | tail -n 3
@@ -214,10 +274,19 @@ case "$cmd" in
   clone-company|delete-test-company) "${COMPOSE[@]}" run --rm -T -w /srv/api ops node_modules/.bin/tsx src/cli/clone-company.ts "$cmd" "$@" ;;
   issue-credentials) "${COMPOSE[@]}" run --rm -T -w /srv/api ops node_modules/.bin/tsx src/cli/issue-credentials.ts "$@" ;;
   alert) "${COMPOSE[@]}" run --rm -T ops /srv/deploy/alert.sh "${*:-Mosaid alert}" ;;
+  appdown) "$HERE/scripts/appdown-probe.sh" "$@" ;;
+  rollback) rollback "$@" ;;
+  test-alert)
+    case "${1:-}" in
+      # the real dead-man check's stale branch, forced; changes no backup file and records no heartbeat
+      backup) "${COMPOSE[@]}" run --rm -T -e MOSAID_TEST_ALERT=1 ops /srv/deploy/check-backup.sh || true ;;
+      appdown) "$HERE/scripts/appdown-probe.sh" --test ;;
+      *) echo "usage: mosaid.sh test-alert backup|appdown" >&2; exit 2 ;;
+    esac ;;
   drill) MOSAID_ENV_FILE="$MOSAID_ENV_FILE" "$HERE/scripts/restore-drill.sh" "$@" ;;
   seed-demo) "${COMPOSE[@]}" run --rm -T migrate node_modules/.bin/tsx src/cli/seed-demo.ts ;;
   *)
-    sed -n '2,28p' "$0"
+    sed -n '2,/^set -euo/p' "$0" | sed '$d'
     [[ "$cmd" == help ]] || exit 1
     ;;
 esac

@@ -1,0 +1,10 @@
+# Every 2 minutes (2 failed rounds = an alert after about 2-4 minutes of outage).
+[Unit]
+Description=Mosaid app-down probe every 2 minutes
+
+[Timer]
+OnCalendar=*:0/2
+AccuracySec=10s
+
+[Install]
+WantedBy=timers.target

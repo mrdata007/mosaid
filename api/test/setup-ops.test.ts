@@ -655,6 +655,8 @@ const BODIES: Record<string, () => Promise<object>> = {
   'ledger.entries': async () => ({ from: '2026-01-01', to: '2026-01-31' }),
   'ledger.entry_get': async () => ({ id: randomUUID() }),
   'ledger.account_lines': async () => ({ accountId: randomUUID(), from: '2026-01-01', to: '2026-01-31' }),
+  'ledger.bank_reconciliation': async () => ({}),
+  'ledger.bank_lines': async () => ({}),
   'ledger.trial_balance': async () => ({ from: '2026-01-01', to: '2026-01-31' }),
   'ledger.partner_ledger': async () => ({ kind: 'customer', partnerId: randomUUID(), from: '2026-01-01', to: '2026-01-31' }),
   'ledger.balance_sheet': async () => ({ asOf: '2026-01-31' }),
@@ -704,6 +706,8 @@ const BODIES: Record<string, () => Promise<object>> = {
   // 0175: on -> no change (the pack stays on for the rest of the matrix)
   'company.set_construction_pack': async () => ({ on: true }),
   'company.set_invoice_number_format': async () => ({ format: '{kind_prefix}-{year}-{number:0000}' }),
+  // 1162 (Gate 2): year 2099 with nextNumber 1 is a no-op (no counter row created, current year untouched).
+  'company.set_invoice_start_number': async () => ({ year: 2099, nextNumber: 1 }),
   // 0727: the seeded company is on 'ttc' (db/src/seed.ts): the same basis again changes nothing (or basis_locked).
   'company.set_cost_basis': async () => ({ clientEventId: randomUUID(), basis: 'ttc' }),
   'payments.allocate': async () => ({ clientEventId: randomUUID(), paymentId: randomUUID(), documentId: randomUUID(), amountCentimes: 1 }),
@@ -790,6 +794,7 @@ const BODIES: Record<string, () => Promise<object>> = {
   // invalid_event (a file is used by the person who uploaded it), which is past the guard.
   'drive_folders.list': async () => ({ includeArchived: true }),
   'drive_folders.get': async () => ({ id: await driveFolder() }),
+  'drive_folders.roles': async () => ({}),
   'drive_folders.save': async () => ({ clientEventId: randomUUID(), name: `Dossier ${uniq()}`, parentId: await driveFolder() }),
   'drive_folders.move': async () => ({ id: await newDriveFolder(), parentId: await driveFolder() }),
   'drive_folders.archive': async () => ({ id: await newDriveFolder(), archived: true }),
@@ -944,6 +949,18 @@ const BODIES: Record<string, () => Promise<object>> = {
   'tenders.mark_lost': async () => ({ tenderId: await mpTender(), reason: 'Probe' }),
   'tenders.cancel': async () => ({ tenderId: await newTender(), reason: 'Probe' }),
   'tenders.set_buyer': async () => ({ tenderId: await newTender(), customerId: customer }),
+  'tenders.bid_price_help': async () => ({ tenderId: await mpTender() }),
+  'tender_history.add_public': async () => ({
+    clientEventId: randomUUID(),
+    decidedOn: '2026-01-10',
+    nature: 'travaux',
+    buyerName: 'Commune',
+    object: `Probe ${uniq()}`,
+    estimateCentimes: 100_000,
+    winningAmountCentimes: 90_000,
+  }),
+  'company.bid_price_help_status': async () => ({}),
+  'company.set_bid_price_help': async () => ({ on: false }),
   'public_buyers.set': async () => ({ customerId: customer, isPublicBuyer: true, buyerType: 'etat' }),
   'public_buyers.list': async () => ({}),
   'tender_lots.save': async () => ({ tenderId: await mpTender(), lotNo: ++mpLotNo, object: 'Lot' }),
@@ -1278,6 +1295,8 @@ const BODIES: Record<string, () => Promise<object>> = {
     amountCentimes: 100000, bankAccountId: null, cashRegisterId: null, reference: null, note: null,
   }),
   'payroll.transfer_batches_list': async () => ({ runId: randomUUID() }),
+  // 1171 (P1-12): an unknown file answers not_found (owner only, PIN)
+  'payroll.transfer_batch_void': async () => ({ clientEventId: randomUUID(), batchId: randomUUID(), reason: 'Erreur fictive' }),
   // W4-4 (1030-1031): occasional outside workers; an unknown payee / payment answers not_found, a new payee gets a fresh CIN
   'payroll.occasional_payees_list': async () => ({}),
   'payroll.occasional_payee_save': async () => ({
@@ -1310,6 +1329,13 @@ const BODIES: Record<string, () => Promise<object>> = {
     penaltyCentimes: 0, majorationCentimes: 0, means: 'SIR', reference: null, receiptNumber: null }),
   'payroll.ir_remittance_cancel': async () => ({ clientEventId: randomUUID(), remittanceId: randomUUID() }),
   'payroll.dts_year': async () => ({ year: 2026 }),
+  // 1177: the opening year to date of a mid-year start
+  'payroll.opening_ytd_list': async () => ({ year: 2026 }),
+  'payroll.opening_ytd_set': async () => ({ clientEventId: randomUUID(), employeeId: prod.e1, year: 2026, note: null, figures: {
+    monthsPaid: 1, grossCentimes: 100, grossTaxableCentimes: 100, fraisProCentimes: 0, netTaxableCentimes: 100, irCentimes: 0, daysDeclared: 26,
+    familyDeductedCentimes: 0, exempt: {}, cnssEmployeeCentimes: 0, amoEmployeeCentimes: 0, cimrEmployeeCentimes: 0, insuranceEmployeeCentimes: 0 } }),
+  'payroll.opening_ytd_none': async () => ({ clientEventId: randomUUID(), employeeId: prod.e1, year: 2026, note: null }),
+  'payroll.opening_ytd_none_all': async () => ({ clientEventId: randomUUID(), year: 2026, employeeIds: [prod.e1], note: null }),
   // sage-task-3
   'bank_statements.accountant': async () => ({ clientEventId: randomUUID(), lineId: randomUUID(), flag: true }),
   'bank_statements.window': async () => ({ clientEventId: randomUUID(), days: 7 }),

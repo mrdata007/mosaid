@@ -106,6 +106,8 @@ export const STOCK_CODES = [
   'first_count_value_too_large',
   'stock_count_overlap',
   'over_receipt_unconfirmed',
+  // 1240 (P1-1): a lot received or counted again with another expiry
+  'batch_expiry_conflict',
 ] as const;
 export type StockCode = (typeof STOCK_CODES)[number] | 'other';
 

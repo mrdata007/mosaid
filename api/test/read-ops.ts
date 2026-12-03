@@ -10,6 +10,8 @@ export const READ_OPS = new Set([
   'ledger.entries',
   'ledger.entry_get',
   'ledger.account_lines',
+  'ledger.bank_reconciliation',
+  'ledger.bank_lines',
   'ledger.trial_balance',
   'ledger.partner_ledger',
   'ledger.balance_sheet',
@@ -58,6 +60,8 @@ export const READ_OPS = new Set([
   'payroll.dts_identities',
   'payroll.ir_remittances',
   'payroll.dts_year',
+  // 1177: the opening year to date of a mid-year start
+  'payroll.opening_ytd_list',
   // 0201 (automatic e-mails)
   'customers.get_mail',
   // 0202
@@ -197,6 +201,7 @@ export const READ_OPS = new Set([
   // Drive (0064)
   'drive_folders.list',
   'drive_folders.get',
+  'drive_folders.roles',
   'drive_documents.list',
   'drive_documents.aggregate',
   'drive_documents.get',
@@ -392,5 +397,8 @@ export const READ_OPS = new Set([
   'finance_alerts.list',
   'finance_alerts.get',
   'finance_alerts.count',
+  // 1210-1212: W5-4 Tender bid price help (read-only)
+  'tenders.bid_price_help',
+  'company.bid_price_help_status',
 ]);
 export const isRead = (name: string) => READ_OPS.has(name) || READ_PREFIXES.some((p) => name.startsWith(p));

@@ -39,6 +39,8 @@ import { DocTypeField, docTypeName, docTypeOf, docTypeValue, type DocTypeValue }
 import { grants } from '../permissions';
 import { isRetiredRate } from '../vat-rates-2026';
 import { allReady, cautionsAsked, checkWordKey, deadlinePassed, importFields, isReadOnly, localText, parsePasted, parsePercentBp, parseWhole, rateText, readiness, readyKey, type CautionAsked, type Lines, type ReadyItem, type Tender } from './logic';
+import { AddPublicResultButton, BidPriceCard } from './bid-price';
+import { PvUpload } from './pv-upload';
 import { RowActions } from './row-actions';
 import { DeadlineChip, mk, mt, Refusal, Row, useWrite } from './ui';
 
@@ -108,6 +110,7 @@ export function SummaryPanel({ rec }: { rec: Tender }) {
           </a>
         )}
       </div>
+      <BidPriceCard tenderId={rec.id} lots={rec.lots} />
       {!isReadOnly(rec.stage) && (
         <section className="o-mp-gate" aria-label={label(mk('ready.title'))}>
           <h3 className="o-mp-h3">{label(mk('ready.title'))}</h3>
@@ -201,6 +204,7 @@ export function LotsPanel({ rec }: { rec: Tender }) {
           </button>
         </div>
       )}
+      <BidPriceCard tenderId={rec.id} lots={rec.lots} preferLot />
       {editing && <LotDialog rec={rec} lot={editing === 'new' ? null : editing} onClose={() => setEditing(null)} />}
     </div>
   );
@@ -548,6 +552,7 @@ export function BordereauPanel({ rec }: { rec: Tender }) {
   return (
     <div className="o-mp-tab">
       <p className="o-mp-muted">{label(mk('lines.htOnly'))}</p>
+      <BidPriceCard tenderId={rec.id} lots={rec.lots} />
       {lines.length === 0 ? (
         <Empty help={label(mk('lines.none'))} />
       ) : (
@@ -948,6 +953,22 @@ export function ResultPanel({ rec }: { rec: Tender }) {
         {rec.lostReason && row('result.reason', rec.lostReason)}
         {rec.cancelReason && row('result.cancelReason', rec.cancelReason)}
       </dl>
+      {rec.canManage && (
+        <div className="o-mp-price__result-actions">
+          <PvUpload tender={rec} />
+          <AddPublicResultButton
+            prefill={{
+              nature: rec.nature,
+              buyerName: rec.buyerName,
+              object: rec.object,
+              estimateCentimes: rec.estimateCentimes,
+              reference: rec.reference,
+              place: rec.place,
+              lotNo: rec.lots.length === 1 ? rec.lots[0]!.lotNo : null,
+            }}
+          />
+        </div>
+      )}
     </div>
   );
 }

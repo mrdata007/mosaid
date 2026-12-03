@@ -7,14 +7,16 @@
 // Damancom; Mosaid stores it per month (payroll.cnss_preetabli_import); the BDS (DS_<affiliate>_<period>.txt, records
 // B00 .. B06) repeats every préétabli line and adds what the posted payslips say: days, real salary, capped salary.
 //
-// Every record is 260 characters followed by LF (the last one too). One character = one byte: the préétabli is read as
+// Every record is 260 characters. A real préétabli (2026-12-02) ends A00 and A01 with CRLF and every other record with
+// LF (the last one too): the reader takes CRLF and LF on any line. The BDS is written with LF after every record (the
+// last one too). One character = one byte: the préétabli is read as
 // latin1 (each byte kept as the character of the same code) and the BDS is written back the same way, so the header
 // and the name of each person go back to the CNSS byte for byte, whatever the CNSS's own encoding is. What Mosaid adds
 // itself is plain ASCII (A-Z, 0-9, space).
 //
 // ASSUMED until a real préétabli and an accepted BDS arrive (spec §6): numbers right-aligned with zeros, text
-// left-aligned with spaces; LF after every record; the file name's period token in the order of the AFFEBDS name
-// (AAAAMM when it cannot be read); the net AF handed back in full (Mosaid pays no CNSS family allowance on the payslip),
+// left-aligned with spaces; LF after every BDS record; the file name's period token in the order of the AFFEBDS name
+// (a real AFFEBDS name, 2026-12-02, writes AAAAMM; AAAAMM too when it cannot be read); the net AF handed back in full (Mosaid pays no CNSS family allowance on the payslip),
 // never silently: the person confirms the amount (af_unconfirmed otherwise); a person on the préétabli with no posted payslip who left
 // by the end of the month is declared SO with zero days and salary; an entrant is declared with his CNSS number (never
 // 000000000, never the CIN: a missing number is refused). The screen says "à vérifier sur Damancom avant le premier
