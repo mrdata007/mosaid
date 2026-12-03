@@ -317,6 +317,7 @@ const FAMILY_PROBES: readonly FamilyProbe[] = [
   { family: 'tender_requirements', op: 'tender_requirements.list', expect: 'foreign_empty', payload: (r) => ({ tenderId: r.tender }) },
   { family: 'tender_templates', op: 'tender_templates.list', expect: 'own_200', payload: () => ({ nature: 'travaux' }) },
   { family: 'tenders', op: 'tenders.get', expect: 'foreign_empty', payload: (r) => ({ tenderId: r.tender }) },
+  // 1130 (#276): the in-app terms (owner/member acceptance state of the own company; no foreign id).
   { family: 'terms', op: 'terms.pending', expect: 'own_200', payload: () => ({}) },
   { family: 'text_chat', op: 'text_chat.status', expect: 'own_200', payload: () => ({}) },
   { family: 'timesheets', op: 'timesheets.list', expect: 'own_200', payload: () => ({}) },
