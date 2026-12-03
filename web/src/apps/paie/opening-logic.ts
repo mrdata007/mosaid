@@ -80,7 +80,7 @@ const CSV_FIELD: Record<(typeof OPENING_CSV_COLUMNS)[number], OpeningField | nul
 export function csvTemplate(people: readonly OpeningYtdPerson[]): string {
   const lines = [OPENING_CSV_COLUMNS.join(';')];
   for (const p of people) {
-    if (p.locked || (p.state !== 'missing' && p.state !== 'to_check')) continue;
+    if (p.locked || p.state !== 'missing') continue;
     const who = p.idNumber ?? p.cnssNumber ?? '';
     lines.push([who, p.displayName.replace(/[;\r\n"]/g, ' '), ...Array(OPENING_CSV_COLUMNS.length - 2).fill('')].join(';'));
   }

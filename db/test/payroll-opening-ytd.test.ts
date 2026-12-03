@@ -5,8 +5,8 @@
 //   * equivalence: company B pays a person from January in Mosaid; company A pays his twin from July with an opening
 //     row equal to B's January-June payslips: A's July-December payslips are B's, to the centime;
 //   * a capped earner who starts in Mosaid in July ends the year on exactly 35 000,00 of frais professionnels;
-//   * the guard (opening_ytd_missing: hired earlier in the same year), "no earlier pay this year", too many months
-//     (opening_ytd_months_over); someone hired in an earlier year is listed "to check", never refused;
+//   * the guard (opening_ytd_missing: anyone employed before the run month, hired this year or in an earlier one), "no
+//     earlier pay this year" one by one or for everyone listed at once, too many months (opening_ytd_months_over);
 //   * versions (append-only), the lock once a payslip of the year is posted, the payroll / AI wall;
 //   * the 9421 includes the opening amounts (a person paid only before Mosaid too) and still reconciles.
 import { randomUUID } from 'node:crypto';
@@ -40,6 +40,7 @@ const ai = (c: UserCtx, sql: string, args: unknown[] = []) => t.asUser(c, async 
 
 const SET = 'SELECT app.payroll_opening_ytd_set_once($1, $2, $3, $4::jsonb)::text AS id';
 const NONE = 'SELECT app.payroll_opening_ytd_none_once($1, $2, $3, $4)::text AS id';
+const NONE_ALL = 'SELECT app.payroll_opening_ytd_none_all_once($1, $2, $3::uuid[], $4)::text AS id';
 const LIST = 'SELECT app.payroll_opening_ytd_list($1) AS l';
 // A monthly salary well above the frais pro cap: 20 000,00 DH, 25 % of it is 5 000,00 > 2 916,66.
 const BASE = 2_000_000;
@@ -100,7 +101,7 @@ beforeAll(async () => {
   youssef = await employee(a, 'Youssef Fictif', '2026-02-01');
   hiba = await employee(a, 'Hiba Fictive', '2026-07-01');
   samir = await employee(a, 'Samir Fictif', '2026-03-01');
-  // Hired in an earlier year, no row: listed "to check", not refused by the run (the guard as the brief words it).
+  // Hired in an earlier year, no row: refused by the first run like anyone employed before the month (lead, #305).
   karim = await employee(a, 'Karim Fictif', '2019-05-01');
   // Paid by the earlier payroll from January to May, left before Mosaid: no Mosaid payslip, declared on the 9421.
   omar = await employee(a, 'Omar Fictif', '2018-01-01', '2026-05-31');
@@ -164,8 +165,8 @@ describe('entering the opening year to date', () => {
         note: 'Bulletins janvier-juin du cabinet fictif', entered_by_name: expect.any(String) } });
     expect(byId.get(youssef)).toMatchObject({ state: 'missing', opening: null });
     expect(byId.get(samir)).toMatchObject({ state: 'missing', opening: null });
-    expect(byId.get(omar)).toMatchObject({ state: 'to_check', opening: null });
-    expect(byId.get(karim)).toMatchObject({ state: 'to_check', opening: null });
+    expect(byId.get(omar)).toMatchObject({ state: 'missing', opening: null });
+    expect(byId.get(karim)).toMatchObject({ state: 'missing', opening: null });
   });
 
   it('checks the figures: whole centimes, exempt within the gross outside the taxable gross, at most 11 months', async () => {
@@ -187,7 +188,7 @@ describe('entering the opening year to date', () => {
 });
 
 describe('the run: guard, year to date, frais pro to the annual cap', () => {
-  it('July refuses a person hired earlier this year with nothing earlier, until RH enters it or ticks "no earlier pay"', async () => {
+  it('July refuses anyone employed before July with nothing earlier, until RH enters it or ticks "no earlier pay"', async () => {
     julyA = await open(a, 7);
     await compute(a, julyA);
     const code = (w: Json[]) => w.filter((x) => x.code.startsWith('opening_ytd')).map((x) => [x.code, x.blocking]);
@@ -196,10 +197,26 @@ describe('the run: guard, year to date, frais pro to the annual cap', () => {
     // Hired on 1 July: nothing earlier this year. Nadia: her opening row.
     expect(code(await runWarnings(julyA, hiba))).toEqual([]);
     expect(code(await runWarnings(julyA, nadia))).toEqual([]);
-    expect(code(await runWarnings(julyA, karim))).toEqual([]);
+    expect(code(await runWarnings(julyA, karim))).toEqual([['opening_ytd_missing', true]]);
     await expect(post(a, julyA)).rejects.toThrow();
     await q(ctx(a, 'rh'), NONE, [randomUUID(), youssef, 2026, 'Embauché ailleurs, rien payé ici avant juillet']);
-    await q(ctx(a, 'owner'), NONE, [randomUUID(), samir, 2026, null]);
+    // "No earlier pay before Mosaid" for everyone listed, in one call: Samir and Karim get a signed 'none' row; Nadia
+    // (her amounts row) and Youssef (his row) are left as they are; an unknown id refuses the whole call.
+    await expect(q(ctx(a, 'rh'), NONE_ALL, [randomUUID(), 2026, [samir, randomUUID()], null])).rejects.toThrow('not_found');
+    await expect(ai(ctx(a, 'owner'), NONE_ALL, [randomUUID(), 2026, [samir], null])).rejects.toThrow('forbidden_role');
+    await expect(q(ctx(a, 'achats'), NONE_ALL, [randomUUID(), 2026, [samir], null])).rejects.toThrow('forbidden_role');
+    const allEvent = randomUUID();
+    await q(ctx(a, 'owner'), NONE_ALL, [allEvent, 2026, [samir, karim, nadia, youssef], 'Démarrage fictif']);
+    await q(ctx(a, 'owner'), NONE_ALL, [allEvent, 2026, [samir, karim, nadia, youssef], 'Démarrage fictif']);
+    const rows = await admin<{ employee_id: string; version: number; kind: string; signed: boolean }>(
+      `SELECT employee_id::text, version, kind, entered_by IS NOT NULL AS signed FROM payroll_opening_ytd
+        WHERE company_id = $1 AND employee_id = ANY($2::uuid[]) ORDER BY employee_id, version`, [a.companyId, [samir, karim, nadia, youssef]]);
+    const last = (id: string) => rows.filter((r) => r.employee_id === id).at(-1);
+    expect(last(samir)).toMatchObject({ version: 1, kind: 'none', signed: true });
+    expect(last(karim)).toMatchObject({ version: 1, kind: 'none', signed: true });
+    expect(last(nadia)).toMatchObject({ version: 2, kind: 'amounts' });
+    expect(last(youssef)).toMatchObject({ version: 1, kind: 'none' });
+    expect(rows.filter((r) => r.employee_id === samir || r.employee_id === karim)).toHaveLength(2);
     // Too many months for July (7 > 6): blocking, the engine gets 6. Then corrected.
     const hibaRow = await one<{ id: string }>(ctx(a, 'rh'), SET, [randomUUID(), hiba, 2026, JSON.stringify({ months_paid: 7,
       gross_centimes: 100, gross_taxable_centimes: 100, frais_pro_centimes: 0, net_taxable_centimes: 100, ir_centimes: 0, days_declared: 0,
@@ -208,6 +225,7 @@ describe('the run: guard, year to date, frais pro to the annual cap', () => {
     await compute(a, julyA);
     expect(code(await runWarnings(julyA, youssef))).toEqual([]);
     expect(code(await runWarnings(julyA, samir))).toEqual([]);
+    expect(code(await runWarnings(julyA, karim))).toEqual([]);
     expect(code(await runWarnings(julyA, hiba))).toEqual([['opening_ytd_months_over', true]]);
     await q(ctx(a, 'rh'), NONE, [randomUUID(), hiba, 2026, 'Saisie par erreur']);
     await compute(a, julyA);

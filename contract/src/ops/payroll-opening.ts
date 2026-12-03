@@ -77,10 +77,10 @@ export const OpeningYtdRow = z.strictObject({
   enteredByName: z.string().nullable(),
 });
 
-/** entered / none ("no earlier pay"); locked = a payslip of the year is posted and there is no row; missing = hired
- *  earlier this year, the first run will refuse the person (opening_ytd_missing); to_check = hired in an earlier year,
- *  not refused, but a mid-year start needs the earlier pay too; not_needed = hired this month or later. */
-export const OPENING_STATES = ['entered', 'none', 'locked', 'missing', 'to_check', 'not_needed'] as const;
+/** entered / none ("no earlier pay"); locked = a payslip of the year is posted and there is no row; missing = employed
+ *  before this month (any hiring year): the first run after January refuses the person (opening_ytd_missing);
+ *  not_needed = hired this month or later. */
+export const OPENING_STATES = ['entered', 'none', 'locked', 'missing', 'not_needed'] as const;
 export const OpeningYtdPerson = z.strictObject({
   employeeId: Id,
   displayName: z.string(),
@@ -115,7 +115,15 @@ export const payrollOpeningYtdNone = defineOp({
   output: IdAnswer,
 });
 
-export const OPENING_OPS = [payrollOpeningYtdList, payrollOpeningYtdSet, payrollOpeningYtdNone] as const;
+/** "No earlier pay" for every person listed, in one call (one signed row each). People who already have a row or a
+ *  posted payslip of the year are left as they are. Answers the event id. */
+export const payrollOpeningYtdNoneAll = defineOp({
+  name: 'payroll.opening_ytd_none_all',
+  input: z.strictObject({ clientEventId: Id, year: Year, employeeIds: z.array(Id).min(1).max(2000), note: Note }),
+  output: IdAnswer,
+});
+
+export const OPENING_OPS = [payrollOpeningYtdList, payrollOpeningYtdSet, payrollOpeningYtdNone, payrollOpeningYtdNoneAll] as const;
 
 /** The CSV template's columns, in order (one line per person; amounts in dirhams with a comma or a dot). */
 export const OPENING_CSV_COLUMNS = ['cin_ou_cnss', 'nom', 'mois', 'brut', 'brut_imposable', 'frais_pro', 'net_imposable', 'ir',

@@ -10,13 +10,13 @@
 --     cumulative IR continue the year as if Mosaid had paid it from January.
 --   * OPENING-2: more months than the run month allows (opening months + earlier Mosaid months > month - 1): blocking,
 --     opening_ytd_months_over, and the engine is handed month - 1 (it would refuse the run otherwise).
---   * OPENING-3: the guard (as the lead's brief words it, 2026-12-02). A month after January, a person hired in the same
---     year before the run month, with no posted payslip of the year before this run and no opening row (neither
---     amounts nor "no earlier pay"): blocking, opening_ytd_missing. RH enters the opening year to date or ticks "no
---     earlier pay this year". Someone hired in an earlier year (or with no hiring date) is not guarded: an opening row
---     is still used when entered (open question for the lead: guarding them too blocks every existing month > 1
---     fixture that has no earlier payslip).
---   * source.opening = the row used (id, version, kind), so a new version makes the run not fresh (0958).
+--   * OPENING-3: the guard (lead decision on #305, 2026-12-03). In a run for month M > 1, a person employed before the
+--     1st of M (hired before it, in any year, or with no hiring date), with no posted Mosaid payslip of the year before
+--     this run and no opening row (neither amounts nor "no earlier pay"): blocking, opening_ytd_missing. The main case:
+--     a company that starts Mosaid in July with staff hired in earlier years, paid January-June elsewhere. RH enters
+--     the opening year to date, ticks "no earlier pay this year", or ticks it for everyone listed at once (1177).
+--   * source.opening = the amounts row used (id, version, kind), so a new version makes the run not fresh (0958). A
+--     "no earlier pay" row changes no input and is not shown there (it only lifts the guard, a warning change).
 -- Nothing else changes: no ledger, bank file or CNSS line comes from an opening row (it is not a payslip).
 
 -- Restated from 1176_payroll_typed_days.sql:121 (OPENING-1..3 below).
@@ -166,7 +166,7 @@ BEGIN
   -- OPENING-1: the opening year to date (1177), its current version, added to the posted payslips' sums. A person
   -- without a row keeps exactly the year to date of 1176.
   v_open := app._payroll_opening_ytd(c, p_employee, r.year);
-  IF v_open.id IS NOT NULL THEN
+  IF v_open.kind = 'amounts' THEN
     v_open_info := jsonb_build_object('id', v_open.id, 'version', v_open.version, 'kind', v_open.kind, 'months_paid', v_open.months_paid);
   END IF;
   IF v_open.kind = 'amounts' THEN
@@ -187,9 +187,9 @@ BEGIN
       'ir_centimes', (v_ytd ->> 'ir_centimes')::bigint + v_open.ir_centimes,
       'days_declared', (v_ytd ->> 'days_declared')::bigint + v_open.days_declared);
   END IF;
-  -- OPENING-3: the first run of the year for someone hired earlier this year and with nothing before it in Mosaid: his
-  -- earlier pay of the year must be taken over (or RH says there was none).
-  IF r.month > 1 AND v_open.id IS NULL AND e.hired_on >= make_date(r.year, 1, 1) AND e.hired_on < ms
+  -- OPENING-3: the first run of the year for someone employed before this month and with nothing before it in Mosaid:
+  -- his earlier pay of the year must be taken over (or RH says there was none).
+  IF r.month > 1 AND v_open.id IS NULL AND (e.hired_on IS NULL OR e.hired_on < ms)
      AND NOT EXISTS (SELECT 1 FROM public.payslips p
                       WHERE p.company_id = c AND p.employee_id = p_employee AND p.year = r.year AND p.status = 'valide'
                         AND (p.month < r.month OR (p.month = r.month AND p.run_id <> p_run))) THEN

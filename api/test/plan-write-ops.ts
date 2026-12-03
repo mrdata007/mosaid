@@ -283,6 +283,7 @@ export const PLAN_WRITE_OPS: readonly string[] = [
   'payroll.occasional_payee_save',
   'payroll.occasional_reverse',
   'payroll.opening_ytd_none',
+  'payroll.opening_ytd_none_all',
   'payroll.opening_ytd_set',
   'payroll.pay_facts_set',
   'payroll.pay_terms_set',

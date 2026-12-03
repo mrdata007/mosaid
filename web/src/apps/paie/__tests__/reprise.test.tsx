@@ -2,7 +2,7 @@
 // read into centimes with the server's rules, the CSV template and its reading, the refusals), and the screen: who is
 // missing before the first run, a person's figures sent with the contract body, "no earlier pay", the CSV import, a
 // locked person, Arabic right to left. The only pay ops called are this screen's.
-import { mePermissions, payrollOpeningYtdList, payrollOpeningYtdNone, payrollOpeningYtdSet, type OpOutput } from '@erp/contract';
+import { mePermissions, payrollOpeningYtdList, payrollOpeningYtdNone, payrollOpeningYtdNoneAll, payrollOpeningYtdSet, type OpOutput } from '@erp/contract';
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
@@ -31,7 +31,7 @@ const person = (o: Partial<Person> = {}): Person => ({
 });
 const PEOPLE: Person[] = [
   person(),
-  person({ employeeId: E2, displayName: 'Karim Démo', idNumber: 'BE123456', cnssNumber: null, hiredOn: '2019-05-01', state: 'to_check' }),
+  person({ employeeId: E2, displayName: 'Karim Démo', idNumber: 'BE123456', cnssNumber: null, hiredOn: '2019-05-01', state: 'missing' }),
   person({ employeeId: E3, displayName: 'Nadia Démo', idNumber: null, cnssNumber: '987654321', hiredOn: '2020-03-01', locked: true, state: 'entered',
     opening: { id: E3, version: 2, kind: 'amounts', monthsPaid: 6, grossCentimes: 12_000_000, grossTaxableCentimes: 12_000_000,
       fraisProCentimes: 1_749_996, netTaxableCentimes: 9_000_000, irCentimes: 2_000_000, daysDeclared: 156, familyAnnualSumCentimes: 600_000,
@@ -60,6 +60,7 @@ function renderAt(path: string, o: { permissions?: string[]; people?: Person[] }
       fixture(payrollOpeningYtdList, () => o.people ?? PEOPLE),
       fixture(payrollOpeningYtdSet, { id: E1 }),
       fixture(payrollOpeningYtdNone, { id: E2 }),
+      fixture(payrollOpeningYtdNoneAll, { id: E1 }),
     ].map(strict),
     ...companyServer({ isOwner: true, payrollEnabled: true }),
   ], { 'GET /v1/web/session': { status: 200, body: { state: 'signed_in', displayName: 'Samir Démo' } } });
@@ -132,10 +133,10 @@ describe('helpers', () => {
 describe('Reprise des cumuls', { timeout: 60_000 }, () => {
   it('names who is missing before the first run, states each person, locks a person with a posted payslip', async () => {
     const { opNames } = renderAt('/a/paie/reprise?y=2026');
-    expect(await screen.findByText('1 à saisir avant la première paie : Salma Démo', {}, T)).toBeInTheDocument();
+    expect(await screen.findByText('2 à saisir avant la première paie : Salma Démo, Karim Démo', {}, T)).toBeInTheDocument();
     const list = screen.getByRole('list', { name: 'Salariés de l\'année' });
-    expect(within(list).getByText('À saisir')).toBeInTheDocument();
-    expect(within(list).getByText('À vérifier')).toBeInTheDocument();
+    // Salma (hired this year) and Karim (hired in 2019): both employed before the month, both refused by the first run.
+    expect(within(list).getAllByText('À saisir')).toHaveLength(2);
     expect(within(list).getByText('Saisi')).toBeInTheDocument();
     expect(within(list).getByText(/Saisi par Samir Démo/)).toBeInTheDocument();
     expect(within(list).getByText('Une paie de cette année est validée : la reprise ne peut plus changer.')).toBeInTheDocument();
@@ -162,22 +163,33 @@ describe('Reprise des cumuls', { timeout: 60_000 }, () => {
     await waitFor(() => expect(calls('payroll.opening_ytd_set')).toHaveLength(1), T);
     expect(calls('payroll.opening_ytd_set')[0]!.input).toMatchObject({ employeeId: E1, year: 2026, note: null,
       figures: { monthsPaid: 6, grossCentimes: 12_000_000, fraisProCentimes: 1_749_996, irCentimes: 2_000_000, daysDeclared: 156, exempt: {} } });
-    await user.click(within(list).getAllByRole('button', { name: 'Aucune paie avant cette année' })[1]!);
+    await user.click(within(list).getAllByRole('button', { name: 'Aucune paie avant Mosaid' })[1]!);
     await waitFor(() => expect(calls('payroll.opening_ytd_none')).toHaveLength(1), T);
     expect(calls('payroll.opening_ytd_none')[0]!.input).toMatchObject({ employeeId: E2, year: 2026, note: null });
   });
 
+  it('"no earlier pay before Mosaid" for everyone listed: one call, after a confirmation', async () => {
+    const { user, calls } = renderAt('/a/paie/reprise?y=2026');
+    const button = await screen.findByRole('button', { name: 'Aucune paie avant Mosaid pour toutes les personnes listées' }, T);
+    expect(button).toBeDisabled();
+    await user.click(screen.getByLabelText(/Je confirme : ces 2 personne\(s\)/));
+    await user.click(button);
+    await waitFor(() => expect(calls('payroll.opening_ytd_none_all')).toHaveLength(1), T);
+    expect(calls('payroll.opening_ytd_none_all')[0]!.input).toMatchObject({ year: 2026, employeeIds: [E1, E2], note: null });
+  });
+
   it('view only: no entry, no import', async () => {
     renderAt('/a/paie/reprise?y=2026', { permissions: ['employees.view', 'wages.view', 'payroll.view'] });
-    await screen.findByText('1 à saisir avant la première paie : Salma Démo', {}, T);
+    await screen.findByText('2 à saisir avant la première paie : Salma Démo, Karim Démo', {}, T);
     expect(screen.queryByRole('button', { name: 'Saisir les cumuls' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Aucune paie avant Mosaid pour toutes les personnes listées' })).toBeNull();
     expect(screen.queryByText('Import pour plusieurs salariés')).toBeNull();
   });
 
   it('Arabic, right to left', async () => {
     await setLanguage('ar');
     renderAt('/a/paie/reprise?y=2026');
-    expect(await screen.findByText('1 يجب إدخالهم قبل أول أجر: Salma Démo', {}, T)).toBeInTheDocument();
+    expect(await screen.findByText('2 يجب إدخالهم قبل أول أجر: Salma Démo, Karim Démo', {}, T)).toBeInTheDocument();
     expect(document.documentElement.dir).toBe('rtl');
   });
 });

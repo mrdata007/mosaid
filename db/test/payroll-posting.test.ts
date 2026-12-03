@@ -8,7 +8,7 @@ import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { GOLDEN } from '../scripts/payroll-golden.js';
 import { seedCompany, type Role, type SeededCompany } from '../src/seed.js';
-import { createTestDb, expectLedgerClean, ledgerOn, lockPeriodForTest, type TestDb, type UserCtx } from '../src/testing.js';
+import { createTestDb, expectLedgerClean, ledgerOn, lockPeriodForTest, payrollNoEarlierPay, type TestDb, type UserCtx } from '../src/testing.js';
 
 type Json = Record<string, any>;
 let t: TestDb;
@@ -43,7 +43,12 @@ const SLIPS = 'SELECT app.payroll_payslips_list($1) AS r';
 const TERMS = 'SELECT app.employee_pay_terms_set_once($1, $2, $3, $4, $5, $6, $7, $8, $9)::text AS id';
 const FACTS = 'SELECT app.employee_pay_facts_set_once($1, $2, $3, $4, $5, $6, $7)::text AS id';
 
-const open = (ctx: UserCtx, year: number, month: number) => one<{ id: string }>(ctx, OPEN, [randomUUID(), year, month]).then((r) => r.id);
+// 1178 guard (lead, #305): these fixtures start their payroll after January; before a run of a later month their staff
+// get "no earlier pay before Mosaid" (payrollNoEarlierPay, the Reprise des cumuls bulk action), as RH would tick it.
+const open = async (ctx: UserCtx, year: number, month: number) => {
+  if (month > 1) await payrollNoEarlierPay(t, ctx, year);
+  return one<{ id: string }>(ctx, OPEN, [randomUUID(), year, month]).then((r) => r.id);
+};
 const fill = (ctx: UserCtx, runId: string, emp: string, typed: Json) => q(ctx, FILL, [randomUUID(), runId, emp, JSON.stringify(typed)]);
 const compute = (ctx: UserCtx, runId: string) => one<{ r: Json }>(ctx, COMPUTE, [runId]).then((r) => r.r);
 const check = (ctx: UserCtx, runId: string) => q(ctx, CHECK, [randomUUID(), runId]);

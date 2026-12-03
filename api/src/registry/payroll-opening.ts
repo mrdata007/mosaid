@@ -2,7 +2,7 @@
 // "payroll.": the executor calls app.require_payroll_enabled() (AI wall + company switch) before the statement and every
 // database function starts with app._payroll_guard. None is a model tool (api/test/payroll-ai-wall.test.ts). No PIN.
 // The database checks every figure and the lock; these entries only rename keys.
-import { payrollOpeningYtdList, payrollOpeningYtdNone, payrollOpeningYtdSet } from '@erp/contract';
+import { payrollOpeningYtdList, payrollOpeningYtdNone, payrollOpeningYtdNoneAll, payrollOpeningYtdSet } from '@erp/contract';
 import { registerOp } from '../op-registry.js';
 import { idOf } from '../rows.js';
 import { camelDeep } from './payroll-dts.js';
@@ -50,6 +50,12 @@ export const PAYROLL_OPENING_ENTRIES = [
     guard: prepare,
     sql: 'SELECT app.payroll_opening_ytd_none_once($1, $2, $3, $4)::text AS id',
     params: (i) => [i.clientEventId, i.employeeId, i.year, i.note],
+    map: idOf,
+  }),
+  registerOp(payrollOpeningYtdNoneAll, {
+    guard: prepare,
+    sql: 'SELECT app.payroll_opening_ytd_none_all_once($1, $2, $3::uuid[], $4)::text AS id',
+    params: (i) => [i.clientEventId, i.year, i.employeeIds, i.note],
     map: idOf,
   }),
 ] as const;

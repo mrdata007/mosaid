@@ -339,7 +339,7 @@
     "declared_days_override": "Jours déclarés à la CNSS saisis ({{typed}}) au lieu des {{computed}} du prorata.",
     "ytd_later_month_posted": "La paie de {{detail}} est déjà validée : cet IR ne la compte pas, la paie suivante régularisera le cumul de l'année.",
     "ytd_later_month_posted_blocking": "La paie de {{detail}} (décembre ou mois de départ) a déjà régularisé l'IR de l'année : annulez d'abord cette paie, puis recalculez.",
-    "opening_ytd_missing": "Embauché plus tôt cette année : saisissez d'abord ses cumuls de l'année (Paie › Reprise des cumuls) ou cochez « aucune paie avant cette année ».",
+    "opening_ytd_missing": "Pas de cumuls pour cette année : saisissez ses cumuls (Paie › Reprise des cumuls) ou cochez « aucune paie avant Mosaid ».",
     "opening_ytd_months_over": "Reprise des cumuls : plus de mois saisis que de mois écoulés avant cette paie. Corrigez la reprise."
   },
   "payslip": {
@@ -952,10 +952,9 @@
     "noneMissing": "Personne ne bloque la première paie.",
     "state": {
       "entered": "Saisi",
-      "none": "Aucune paie avant",
+      "none": "Aucune paie avant Mosaid",
       "locked": "Verrouillé",
       "missing": "À saisir",
-      "to_check": "À vérifier",
       "not_needed": "Rien à reprendre"
     },
     "summary": "{{months}} mois · brut",
@@ -964,8 +963,8 @@
     "lockedHelp": "Une paie de cette année est validée : la reprise ne peut plus changer.",
     "enter": "Saisir les cumuls",
     "correct": "Corriger",
-    "none": "Aucune paie avant cette année",
-    "noneSaved": "Noté : aucune paie avant cette année.",
+    "none": "Aucune paie avant Mosaid",
+    "noneSaved": "Noté : aucune paie avant Mosaid.",
     "saved": "Reprise enregistrée.",
     "formFor": "Cumuls de {{name}}",
     "formHelp": "Lisez les cumuls sur le dernier bulletin de l'ancienne paie (montants en dirhams).",
@@ -1025,6 +1024,10 @@
       "value_changed": "Saisie simultanée : rechargez puis recommencez.",
       "network": "Connexion impossible. Réessayez.",
       "other": "La reprise n'a pas pu être enregistrée."
-    }
+    },
+    "noneAll": "Aucune paie avant Mosaid pour toutes les personnes listées",
+    "noneAllHelp": "Mosaid fait toute la paie de l'année (personne n'a été payé ailleurs avant) ? Une seule action pour tous ceux qui restent à saisir.",
+    "noneAllConfirm": "Je confirme : ces {{n}} personne(s) n'ont reçu aucune paie cette année avant Mosaid.",
+    "noneAllSaved": "Noté pour {{n}} personne(s) : aucune paie avant Mosaid."
   }
 }

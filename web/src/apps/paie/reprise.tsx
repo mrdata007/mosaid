@@ -6,7 +6,7 @@
 //                            (the template has the same columns) for many people at once.
 // The server checks every figure and the lock again; a correction is a new version, signed by whoever enters it. Pay
 // data never goes to the assistant (assistant/page-context.ts drops /a/paie/*).
-import { payrollOpeningYtdList, payrollOpeningYtdNone, payrollOpeningYtdSet, type OpeningYtdPerson } from '@erp/contract';
+import { payrollOpeningYtdList, payrollOpeningYtdNone, payrollOpeningYtdNoneAll, payrollOpeningYtdSet, type OpeningYtdPerson } from '@erp/contract';
 import { useId, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSearchParams } from 'react-router';
@@ -27,7 +27,7 @@ import { useToast } from '../../views/states/states';
 import './paie.css';
 import './occasionnels.css';
 
-const TONE = { entered: 'success', none: 'info', locked: 'neutral', missing: 'danger', to_check: 'warning', not_needed: 'neutral' } as const;
+const TONE = { entered: 'success', none: 'info', locked: 'neutral', missing: 'danger', not_needed: 'neutral' } as const;
 
 function Note({ tone, children, alert }: { tone: 'danger' | 'warning' | 'info' | 'success'; children: ReactNode; alert?: boolean }) {
   return (
@@ -178,6 +178,38 @@ function PersonRow({ person, year, canPrepare }: { person: OpeningYtdPerson; yea
   );
 }
 
+/** "No earlier pay before Mosaid" for everyone still missing, in one call (one signed row each). */
+function NoneForAll({ missing, year }: { missing: readonly OpeningYtdPerson[]; year: number }) {
+  const { t } = useTranslation('paie');
+  const client = useApiClient();
+  const event = useEventFor();
+  const write = useOpeningWrite();
+  const [sure, setSure] = useState(false);
+  function go() {
+    const body = { year, employeeIds: missing.map((p) => p.employeeId), note: null };
+    void write.run(() => client.callOp(payrollOpeningYtdNoneAll, { ...body, clientEventId: event(body) }), t('reprise.noneAllSaved', { n: missing.length }),
+      () => setSure(false));
+  }
+  return (
+    <div className="o-pa-card">
+      <p className="o-pa-help">{t('reprise.noneAllHelp')}</p>
+      <label className="o-pa-help">
+        <input type="checkbox" checked={sure} onChange={(e) => setSure(e.target.checked)} /> {t('reprise.noneAllConfirm', { n: missing.length })}
+      </label>
+      <div className="o-pa-occ-actions">
+        <button type="button" className="o-btn o-btn--secondary" disabled={!sure || write.busy} aria-busy={write.busy || undefined} onClick={go}>
+          {t('reprise.noneAll')}
+        </button>
+      </div>
+      {write.refusal && (
+        <Note tone="danger" alert>
+          {t(`reprise.errors.${write.refusal}`)}
+        </Note>
+      )}
+    </div>
+  );
+}
+
 function CsvImport({ people, year }: { people: readonly OpeningYtdPerson[]; year: number }) {
   const { t } = useTranslation('paie');
   const id = useId();
@@ -303,6 +335,7 @@ export function ReprisePage() {
         ) : (
           <Note tone="success">{t('reprise.noneMissing')}</Note>
         )}
+        {canPrepare && missing.length > 0 && <NoneForAll missing={missing} year={year} />}
         {canPrepare && <CsvImport people={q.data} year={year} />}
         <ul className="o-pa-list" aria-label={t('reprise.people')}>
           {q.data.map((p) => (

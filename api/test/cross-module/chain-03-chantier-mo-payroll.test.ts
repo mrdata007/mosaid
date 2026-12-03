@@ -24,7 +24,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Role } from '../../../db/src/seed.js';
-import { createTestDb, type TestDb } from '../../../db/src/testing.js';
+import { createTestDb, payrollNoEarlierPay, type TestDb } from '../../../db/src/testing.js';
 import { seedInvoicing, type InvoicingCo } from '../../../db/test/fixtures/invoicing.js';
 import type { DbPool } from '../../src/db.js';
 import type { Session, SessionResolver } from '../../src/executor.js';
@@ -341,6 +341,8 @@ describe('chain 3: site + manufacturing order + pointage -> site costing -> payr
       });
       await data('payroll.rib_set', owner, { clientEventId: randomUUID(), employeeId: e, rib });
     }
+    // 1178 guard (lead, #305): this fixture starts its payroll after January; its staff had no earlier pay this year.
+    await payrollNoEarlierPay(t, C.as('owner'), payYear);
     runId = (await data<{ id: string }>('payroll.run_open', rh, { clientEventId: randomUUID(), year: payYear, month: payMonth })).id;
     const computed = await data<{ included: number; excluded: number; blocking: number }>('payroll.run_compute', rh, { runId });
     expect(computed.blocking).toBe(0);

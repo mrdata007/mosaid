@@ -10,7 +10,7 @@
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { seedCompany, type Role, type SeededCompany } from '../src/seed.js';
-import { createTestDb, expectLedgerClean, ledgerOn, type TestDb, type UserCtx } from '../src/testing.js';
+import { createTestDb, expectLedgerClean, ledgerOn, payrollNoEarlierPay, type TestDb, type UserCtx } from '../src/testing.js';
 
 type Json = Record<string, any>;
 let t: TestDb;
@@ -24,8 +24,12 @@ const q = <T = Json>(ctx: UserCtx, sql: string, args: unknown[] = []) => t.asUse
 const one = async <T = Json>(ctx: UserCtx, sql: string, args: unknown[] = []) => (await q<T>(ctx, sql, args))[0]!;
 const admin = <T = Json>(sql: string, args: unknown[] = []) => t.asAdmin((x) => x<T & Json>(sql, args));
 
-const open = (ctx: UserCtx, year: number, month: number) =>
-  one<{ id: string }>(ctx, 'SELECT app.payroll_run_open_once($1, $2, $3)::text AS id', [randomUUID(), year, month]).then((r) => r.id);
+// 1178 guard (lead, #305): these fixtures start their payroll after January; before a run of a later month their staff
+// get "no earlier pay before Mosaid" (payrollNoEarlierPay, the Reprise des cumuls bulk action), as RH would tick it.
+const open = async (ctx: UserCtx, year: number, month: number) => {
+  if (month > 1) await payrollNoEarlierPay(t, ctx, year);
+  return one<{ id: string }>(ctx, 'SELECT app.payroll_run_open_once($1, $2, $3)::text AS id', [randomUUID(), year, month]).then((r) => r.id);
+};
 const fill = (ctx: UserCtx, runId: string, emp: string, typed: Json) =>
   q(ctx, 'SELECT app.payroll_run_fill_once($1, $2, $3, $4::jsonb)::text AS id', [randomUUID(), runId, emp, JSON.stringify(typed)]);
 const compute = (ctx: UserCtx, runId: string) => one<{ r: Json }>(ctx, 'SELECT app.payroll_run_compute($1) AS r', [runId]).then((r) => r.r);
@@ -384,6 +388,8 @@ describe('W4-2 hook: a person not subject to CNSS', () => {
                  END $f$`);
     try {
       const rh = as(z, 'rh');
+      // 1178 guard (lead, #305): the two people are added after April's run may already be open; no earlier pay.
+      await payrollNoEarlierPay(t, rh, 2026);
       const run = (await admin<{ id: string }>(`SELECT id::text FROM pay_runs WHERE company_id = $1 AND year = 2026 AND month = 4 AND status <> 'annule'`,
         [z.companyId]))[0]?.id ?? await open(rh, 2026, 4);
       await compute(rh, run);

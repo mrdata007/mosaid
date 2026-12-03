@@ -8,7 +8,7 @@ import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { GOLDEN } from '../scripts/payroll-golden.js';
 import { seedCompany, type Role, type SeededCompany } from '../src/seed.js';
-import { createTestDb, ledgerOn, type TestDb, type UserCtx } from '../src/testing.js';
+import { createTestDb, ledgerOn, payrollNoEarlierPay, type TestDb, type UserCtx } from '../src/testing.js';
 
 type Json = Record<string, any>;
 interface Line { rubric: string; kind: string; gain_centimes: number; deduction_centimes: number; employer_centimes: number; base_centimes: number | null; rate_bp: number | null; quantity: number | null }
@@ -197,6 +197,8 @@ describe('C23 posting: the gérant\'s pay on 61715 (1010)', () => {
     await q(as(co, 'owner'), TERMS11, terms(g, 2_000_000, { profile: 'gerant', cnss: true }));
     await q(as(co, 'rh'), TERMS9, terms(s, 500_000).slice(0, 9));
     for (const e of [g, s]) await q(as(co, 'owner'), FACTS, [randomUUID(), e, '2026-01-01', 0, 'marie', null, 'virement']);
+    // 1178 guard (lead, #305): this fixture starts its payroll after January; its staff had no earlier pay this year.
+    await payrollNoEarlierPay(t, as(co, 'rh'), 2026);
     const run = (await one<{ id: string }>(as(co, 'rh'), OPEN, [randomUUID(), 2026, 3])).id;
     await one(as(co, 'rh'), COMPUTE, [run]);
     const r = (await one<{ r: Json }>(as(co, 'rh'), GET, [run])).r;
@@ -236,6 +238,8 @@ describe('C23 posting: the gérant\'s pay on 61715 (1010)', () => {
     const g = await employee(co, 'Gérant non assujetti fictif');
     await q(as(co, 'owner'), TERMS11, terms(g, 2_000_000, { profile: 'gerant', cnss: false }));
     await q(as(co, 'owner'), FACTS, [randomUUID(), g, '2026-01-01', 0, 'marie', null, 'virement']);
+    // 1178 guard (lead, #305): this fixture starts its payroll after January; its staff had no earlier pay this year.
+    await payrollNoEarlierPay(t, as(co, 'owner'), 2026);
     const run = (await one<{ id: string }>(as(co, 'owner'), OPEN, [randomUUID(), 2026, 3])).id;
     await one(as(co, 'owner'), COMPUTE, [run]);
     await q(as(co, 'owner'), CHECK, [randomUUID(), run]);
@@ -261,6 +265,8 @@ describe('C23 posting: the gérant\'s pay on 61715 (1010)', () => {
     const g = await employee(co, 'Gérant incohérent fictif');
     await q(as(co, 'owner'), TERMS11, terms(g, 2_000_000, { profile: 'gerant', cnss: false }));
     await q(as(co, 'owner'), FACTS, [randomUUID(), g, '2026-01-01', 0, 'marie', null, 'virement']);
+    // 1178 guard (lead, #305): this fixture starts its payroll after January; its staff had no earlier pay this year.
+    await payrollNoEarlierPay(t, as(co, 'owner'), 2026);
     const run = (await one<{ id: string }>(as(co, 'owner'), OPEN, [randomUUID(), 2026, 3])).id;
     await one(as(co, 'owner'), COMPUTE, [run]);
     await q(as(co, 'owner'), CHECK, [randomUUID(), run]);
@@ -289,6 +295,8 @@ describe('Fable review of #252: every rule key resolves at posting, ledger off o
     await q(as(co, 'owner'), TERMS11, terms(g, 2_000_000, { profile: 'gerant', cnss: true }));
     await q(as(co, 'owner'), FACTS, [randomUUID(), g, '2026-01-01', 0, 'marie', null, 'virement']);
     await admin(`DELETE FROM ledger_account_rules WHERE company_id = $1 AND key = 'payroll_management'`, [co.companyId]);
+    // 1178 guard (lead, #305): this fixture starts its payroll after January; its staff had no earlier pay this year.
+    await payrollNoEarlierPay(t, as(co, 'owner'), 2026);
     const run = (await one<{ id: string }>(as(co, 'owner'), OPEN, [randomUUID(), 2026, 3])).id;
     await one(as(co, 'owner'), COMPUTE, [run]);
     await q(as(co, 'owner'), CHECK, [randomUUID(), run]);
@@ -305,6 +313,8 @@ describe('C11 / D5 run: the run reads the reference date, never the hire date', 
     await q(as(co, 'owner'), 'SELECT app.set_payroll_enabled(true)');
     const e = await employee(co, 'Reprise d\'ancienneté fictive', '2015-01-01');
     await q(as(co, 'rh'), TERMS9, terms(e, 1_000_000, { seniority: '2021-06-20' }).slice(0, 9));
+    // 1178 guard (lead, #305): this fixture starts its payroll after January; its staff had no earlier pay this year.
+    await payrollNoEarlierPay(t, as(co, 'rh'), 2026);
     const run = (await one<{ id: string }>(as(co, 'rh'), OPEN, [randomUUID(), 2026, 6])).id;
     await one(as(co, 'rh'), COMPUTE, [run]);
     const p = (await one<{ r: Json }>(as(co, 'rh'), GET, [run])).r.people.find((x: Json) => x.employee_id === e);

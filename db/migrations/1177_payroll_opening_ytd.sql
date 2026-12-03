@@ -248,11 +248,9 @@ END $$;
 -- 1 January), with the current row, whether it is locked, and the state the screen shows:
 --   entered  an amounts row;            none     "no earlier pay" ticked;
 --   locked   no row and a payslip of the year already posted (Mosaid had the person from an earlier month);
---   missing  no row, nothing posted, hired earlier in the year (before the current month, or before December for a
---            past year): the first run will refuse him (opening_ytd_missing, 1178);
---   to_check no row, nothing posted, hired in an earlier year (or no hiring date): not refused by the run, but a
---            mid-year start needs his earlier pay of the year too (RH enters it or ticks "no earlier pay");
---   not_needed  hired this month or later: nothing earlier to take over.
+--   missing  no row, nothing posted, employed before the current month (before December for a past year; hired in
+--            any year, or no hiring date): the first run after January will refuse him (opening_ytd_missing, 1178);
+--   not_needed  hired this month or later (or the year is still in January): nothing earlier to take over.
 CREATE FUNCTION app.payroll_opening_ytd_list(p_year integer) RETURNS jsonb
   LANGUAGE plpgsql STABLE SECURITY DEFINER
   SET search_path = app, public, pg_temp
@@ -279,8 +277,7 @@ BEGIN
              'hired_on', e.hired_on, 'left_on', e.left_on, 'locked', x.posted,
              'state', CASE WHEN o.kind = 'amounts' THEN 'entered' WHEN o.kind = 'none' THEN 'none'
                            WHEN x.posted THEN 'locked'
-                           WHEN v_cut > v_start AND e.hired_on >= v_start AND e.hired_on < v_cut THEN 'missing'
-                           WHEN v_cut > v_start AND (e.hired_on IS NULL OR e.hired_on < v_start) THEN 'to_check'
+                           WHEN v_cut > v_start AND (e.hired_on IS NULL OR e.hired_on < v_cut) THEN 'missing'
                            ELSE 'not_needed' END,
              'opening', CASE WHEN o.id IS NULL THEN NULL ELSE jsonb_build_object(
                'id', o.id, 'version', o.version, 'kind', o.kind, 'months_paid', o.months_paid,
@@ -307,6 +304,59 @@ BEGIN
                         WHERE t.company_id = c AND t.employee_id = e.id AND t.valid_from <= v_end))), '[]'::jsonb);
 END $$;
 
+-- "No earlier pay" for every person listed (the screen's people still to enter), in one call (lead decision on #305):
+-- one signed 'none' row each (version 1). A person who already has a row (amounts or none) or a posted payslip of the
+-- year is left as he is (never overwritten). Every id must be an employee of the company (not_found otherwise). Locks
+-- the listed employees in id order, then the year's open runs (the pay terms writers' order). Returns the event id.
+-- payroll.prepare, as the single entry (no payroll.manage right exists; the owner and RH hold payroll.prepare).
+CREATE FUNCTION app.payroll_opening_ytd_none_all_once(p_event uuid, p_year integer, p_employees uuid[], p_note text) RETURNS uuid
+  LANGUAGE plpgsql VOLATILE SECURITY DEFINER
+  SET search_path = app, public, pg_temp
+  AS $$
+DECLARE
+  c uuid := app.current_company_id();
+  k CONSTANT text := 'payroll_opening_ytd_none_all';
+  h text;
+  v uuid;
+  v_ids uuid[];
+  v_note text := nullif(btrim(coalesce(p_note, '')), '');
+  v_found integer;
+BEGIN
+  PERFORM app._payroll_guard('payroll.prepare');
+  IF p_event IS NULL OR p_year IS NULL OR p_year < 2000 OR p_year > 2100 OR p_employees IS NULL
+     OR cardinality(p_employees) = 0 OR cardinality(p_employees) > 2000 OR array_position(p_employees, NULL) IS NOT NULL THEN
+    RAISE EXCEPTION 'invalid_input';
+  END IF;
+  SELECT array_agg(DISTINCT x ORDER BY x) INTO v_ids FROM unnest(p_employees) x;
+  h := encode(sha256(convert_to(jsonb_build_array(p_year, to_jsonb(v_ids), v_note)::text, 'UTF8')), 'hex');
+  v := app._event_begin(p_event, k, h);
+  IF v IS NOT NULL THEN
+    RETURN v;
+  END IF;
+  SELECT count(*) INTO v_found FROM (SELECT 1 FROM public.employees e
+                                      WHERE e.company_id = c AND e.id = ANY (v_ids) ORDER BY e.id FOR UPDATE) z;
+  IF v_found <> cardinality(v_ids) THEN
+    RAISE EXCEPTION 'not_found';
+  END IF;
+  PERFORM 1 FROM public.pay_runs r
+   WHERE r.company_id = c AND r.year = p_year AND r.status IN ('brouillon', 'verifie')
+   ORDER BY r.id FOR UPDATE;
+  INSERT INTO public.payroll_opening_ytd (company_id, employee_id, year, version, kind, months_paid, gross_centimes,
+      gross_taxable_centimes, frais_pro_centimes, net_taxable_centimes, ir_centimes, days_declared, family_annual_sum_centimes,
+      exempt, cnss_employee_centimes, amo_employee_centimes, cimr_employee_centimes, insurance_employee_centimes, note,
+      entered_by)
+  SELECT c, x, p_year, 1, 'none', 0, 0, 0, 0, 0, 0, 0, 0, '{}'::jsonb, 0, 0, 0, 0, v_note, app.current_user_id()
+    FROM unnest(v_ids) x
+   WHERE NOT EXISTS (SELECT 1 FROM public.payroll_opening_ytd o WHERE o.company_id = c AND o.employee_id = x AND o.year = p_year)
+     AND NOT EXISTS (SELECT 1 FROM public.payslips p
+                      WHERE p.company_id = c AND p.employee_id = x AND p.year = p_year AND p.status = 'valide')
+   ORDER BY x;
+  RETURN app._event_end(p_event, k, h, p_event);
+END $$;
+
+ALTER FUNCTION app.payroll_opening_ytd_none_all_once(uuid, integer, uuid[], text) OWNER TO app_owner;
+REVOKE ALL ON FUNCTION app.payroll_opening_ytd_none_all_once(uuid, integer, uuid[], text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION app.payroll_opening_ytd_none_all_once(uuid, integer, uuid[], text) TO app_user;
 ALTER FUNCTION app.payroll_opening_ytd_set_once(uuid, uuid, integer, jsonb) OWNER TO app_owner;
 ALTER FUNCTION app.payroll_opening_ytd_none_once(uuid, uuid, integer, text) OWNER TO app_owner;
 ALTER FUNCTION app.payroll_opening_ytd_list(integer) OWNER TO app_owner;

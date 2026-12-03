@@ -4,7 +4,7 @@
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { seedCompany, type Role, type SeededCompany } from '../src/seed.js';
-import { createTestDb, type TestDb, type UserCtx } from '../src/testing.js';
+import { createTestDb, payrollNoEarlierPay, type TestDb, type UserCtx } from '../src/testing.js';
 
 type Json = Record<string, any>;
 let t: TestDb;
@@ -51,6 +51,9 @@ async function mkEmployee(c: SeededCompany, name: string, cnss: string, salaryCe
 }
 
 async function openAndPostMonth(c: SeededCompany, year: number, month: number, fills: { emp: string; advances?: { ref: string; amount_centimes: number }[] }[]) {
+  // 1178 guard (lead, #305): these fixtures start their payroll after January; before a run of a later month their staff
+  // get "no earlier pay before Mosaid" (payrollNoEarlierPay, the Reprise des cumuls bulk action), as RH would tick it.
+  if (month > 1) await payrollNoEarlierPay(t, as(c, 'rh'), year);
   const runId = (await one<{ id: string }>(as(c, 'rh'), `SELECT app.payroll_run_open_once($1, $2, $3)::text AS id`, [randomUUID(), year, month])).id;
   for (const f of fills) {
     if (f.advances) {

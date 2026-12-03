@@ -5,7 +5,7 @@ import { Readable } from 'node:stream';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { isPayrollOp, PAYROLL_C8_OPS } from '@erp/contract';
 import { seedCompany, type SeededCompany } from '../../db/src/seed.js';
-import { createTestDb, type TestDb } from '../../db/src/testing.js';
+import { createTestDb, payrollNoEarlierPay, type TestDb } from '../../db/src/testing.js';
 import type { DbPool } from '../src/db.js';
 import { ApiError } from '../src/errors.js';
 import { runOp, type ExecDeps } from '../src/executor.js';
@@ -310,6 +310,8 @@ describe('C8 HTTP endpoints and executor integration', () => {
     empVirementNoRib = await mkEmp('Rachid Sans Rib', 'C8API03', 'virement');
 
     // Open & post March 2026 run while Rachid is virement without RIB.
+    // 1178 guard (lead, #305): this fixture starts its payroll after January; its staff had no earlier pay this year.
+    await payrollNoEarlierPay(t, { companyId: c.companyId, userId: c.userIds.owner, deviceId: c.deviceId }, 2026);
     const opened = await runOp(exec, REGISTRY.get('payroll.run_open')!, tokens.rh, {
       clientEventId: randomUUID(), year: 2026, month: 3,
     }) as { id: string };

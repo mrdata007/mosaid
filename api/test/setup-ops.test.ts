@@ -1314,6 +1314,7 @@ const BODIES: Record<string, () => Promise<object>> = {
     monthsPaid: 1, grossCentimes: 100, grossTaxableCentimes: 100, fraisProCentimes: 0, netTaxableCentimes: 100, irCentimes: 0, daysDeclared: 26,
     familyAnnualSumCentimes: 0, exempt: {}, cnssEmployeeCentimes: 0, amoEmployeeCentimes: 0, cimrEmployeeCentimes: 0, insuranceEmployeeCentimes: 0 } }),
   'payroll.opening_ytd_none': async () => ({ clientEventId: randomUUID(), employeeId: prod.e1, year: 2026, note: null }),
+  'payroll.opening_ytd_none_all': async () => ({ clientEventId: randomUUID(), year: 2026, employeeIds: [prod.e1], note: null }),
   // sage-task-3
   'bank_statements.accountant': async () => ({ clientEventId: randomUUID(), lineId: randomUUID(), flag: true }),
   'bank_statements.window': async () => ({ clientEventId: randomUUID(), days: 7 }),
