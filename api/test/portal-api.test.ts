@@ -10,6 +10,7 @@ import type { Role } from '../../db/src/seed.js';
 import { createTestDb, type TestDb } from '../../db/src/testing.js';
 import { approveInvoiceText, seedInvoicing, type InvoicingCo } from '../../db/test/fixtures/invoicing.js';
 import { catalog } from '../src/cli/company-copy-data.js';
+import { loadConfig } from '../src/config.js';
 import type { DbPool } from '../src/db.js';
 import type { Session, SessionResolver } from '../src/executor.js';
 import { encryptStream, newDataKey, wrapKey } from '../src/files/crypto.js';
@@ -422,5 +423,107 @@ describe('W5-7 Portal HTTP API security & flows', () => {
     // No early `return { data:` inside the portal.contacts_invite block before SESSION_PROOF_HEADER.
     const between = serverSrc.slice(inviteIdx, proofIdx);
     expect(between).not.toMatch(/\breturn\s+\{\s*data\s*:/);
+  });
+
+  it('production loadConfig refuses missing PORTAL_DATABASE_URL and accepts when set', () => {
+    const baseProd = {
+      DATABASE_URL: 'postgres://erp_api:pw@db:5432/erp',
+      PIN_PEPPER: 'p'.repeat(40),
+      FILES_MASTER_KEY: Buffer.alloc(32, 7).toString('base64'),
+      WEB_ORIGINS: 'https://app.mosaid.ma',
+      NODE_ENV: 'production',
+      COOKIE_SECURE: 'true',
+      HOST: '0.0.0.0',
+      TRUST_PROXY: 'true',
+    };
+    expect(() => loadConfig(baseProd)).toThrow(/PORTAL_DATABASE_URL/);
+    expect(loadConfig({ ...baseProd, PORTAL_DATABASE_URL: 'postgres://erp_portal:pw@db:5432/erp' }).portalDatabaseUrl).toBe(
+      'postgres://erp_portal:pw@db:5432/erp',
+    );
+  });
+
+  it('throttles repeated view_* portal_events to at most once per session per minute and keeps /auth/request-code non-blocking on slow mail', async () => {
+    // 1. Invite a contact, sign in, and hit /v1/portal/invoices 3 times rapidly -> only 1 view_invoices event logged
+    await app.inject({
+      method: 'POST',
+      url: '/v1/op/portal.contacts_invite',
+      headers: bearer(tokenFor('owner', true)),
+      payload: { customerId, name: 'Throttle Test', email: 'throttle@client.ma', language: 'fr' },
+    });
+    mailer.sent.length = 0;
+    await app.inject({
+      method: 'POST',
+      url: '/v1/portal/auth/request-code',
+      headers: PORTAL_HEADERS,
+      payload: { portalCode, email: 'throttle@client.ma' },
+    });
+    const code = /\b(\d{6})\b/.exec(mailer.sent[0]!.text)![1]!;
+    const ver = await app.inject({
+      method: 'POST',
+      url: '/v1/portal/auth/verify-code',
+      headers: PORTAL_HEADERS,
+      payload: { portalCode, email: 'throttle@client.ma', code },
+    });
+    const ck = extractCookie(ver.headers['set-cookie'], '__Host-mo_portal');
+
+    for (let i = 0; i < 3; i++) {
+      const res = await app.inject({
+        method: 'GET',
+        url: '/v1/portal/invoices',
+        headers: { ...PORTAL_HEADERS, cookie: ck.pair },
+      });
+      expect(res.statusCode).toBe(200);
+    }
+    const events = await t.asAdmin((q) =>
+      q<{ action: string }>(
+        `SELECT e.action FROM public.portal_events e
+           JOIN public.portal_contacts c ON c.id = e.contact_id
+          WHERE e.company_id = $1 AND c.email = 'throttle@client.ma' AND e.action = 'view_invoices'`,
+        [C.co.companyId],
+      ),
+    );
+    expect(events).toHaveLength(1);
+
+    // 2. Unresolved mailer promise does NOT block /v1/portal/auth/request-code response (deterministic non-blocking proof)
+    let releaseMail!: () => void;
+    let mailResolved = false;
+    const mailGate = new Promise<void>((resolve) => {
+      releaseMail = () => {
+        mailResolved = true;
+        resolve();
+      };
+    });
+    const slowApp = buildServer({
+      db: pool,
+      portalDb: portalPool,
+      config: {
+        ...testConfig(),
+        cookieSecure: true,
+        filesDir,
+        filesMasterKey: masterKey,
+        portalOrigins: [PORTAL_ORIGIN],
+        portalPublicUrl: PORTAL_ORIGIN,
+      },
+      sessions,
+      files: diskStore(filesDir),
+      portalMailer: {
+        live: true,
+        send: () => mailGate,
+      },
+      portalMinAuthMs: 0,
+    });
+    try {
+      const resp = await slowApp.inject({
+        method: 'POST',
+        url: '/v1/portal/auth/request-code',
+        headers: PORTAL_HEADERS,
+        payload: { portalCode, email: 'throttle@client.ma' },
+      });
+      expect(resp.statusCode).toBe(200);
+      expect(mailResolved).toBe(false);
+    } finally {
+      releaseMail();
+      await slowApp.close();
+    }
   });
 });

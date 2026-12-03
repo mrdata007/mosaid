@@ -398,6 +398,8 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
   }
   const portalPepper = e.PORTAL_PEPPER?.trim() ? e.PORTAL_PEPPER.trim() : undefined;
   if (portalPepper !== undefined && portalPepper.length < 32) bad.push('PORTAL_PEPPER');
+  // Production must never share the erp_api pool for portal routes: require dedicated erp_portal URL.
+  if (e.NODE_ENV === 'production' && !e.PORTAL_DATABASE_URL?.trim()) bad.push('PORTAL_DATABASE_URL');
   if (bad.length > 0) throw new Error(`config_invalid: ${bad.join(', ')}`);
   return {
     databaseUrl: e.DATABASE_URL,

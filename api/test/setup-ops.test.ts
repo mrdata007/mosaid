@@ -383,6 +383,15 @@ const BODIES: Record<string, () => Promise<object>> = {
   'company.set_lock_confirmed_orders': async () => ({ on: false }),
   // on: payroll stays on for company A, so the payroll ops below are judged by their guard (C2)
   'company.set_payroll_enabled': async () => ({ on: true }),
+  // W5-7 Customer portal (1250-1255): owner switch (PIN) + portal.manage ops
+  'company.set_customer_portal': async () => ({ on: true }),
+  'portal.contacts_list': async () => ({ customerId: customer }),
+  'portal.contacts_invite': async () => ({ customerId: customer, name: 'Contact Probe', email: `portal-${uniq()}@example.test`, language: 'fr' }),
+  'portal.contacts_revoke': async () => ({ contactId: randomUUID() }),
+  'portal.share_document': async () => ({ customerId: customer, driveDocumentId: randomUUID() }),
+  'portal.unshare_document': async () => ({ shareId: randomUUID() }),
+  'portal.shared_documents_list': async () => ({ customerId: customer }),
+  'portal.events_list': async () => ({ customerId: customer }),
   'devices.list': async () => ({}),
   'devices.revoke': async () => {
     const u = await member();

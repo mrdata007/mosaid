@@ -7,7 +7,7 @@
 //   * Uses its own CSRF / Origin guard checking `portalOrigins` and `X-Mosaid-Portal: 1`.
 //   * Every response carries Cache-Control: no-store, Referrer-Policy: no-referrer, X-Robots-Tag: noindex, nofollow.
 //   * Email-code sign-in ONLY (no SMS). View and download ONLY (no payment endpoints).
-import { createHmac, randomBytes, randomInt } from 'node:crypto';
+import { createHash, createHmac, randomBytes, randomInt } from 'node:crypto';
 import { Readable } from 'node:stream';
 import { z } from '@erp/contract';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
@@ -19,7 +19,14 @@ import type { FileStore } from '../files/store.js';
 import { cookieValue, PORTAL_HEADER, portalCookieName } from '../http.js';
 import { renderPortalCode, type MailLang } from '../mail/templates.js';
 import type { Mailer } from '../mail/types.js';
-import { postedInvoiceFileId, salesPdfDoc, type Header, type LegalAnswer } from '../pdf/routes.js';
+import {
+  invoiceLayoutV1,
+  invoiceLayoutV2,
+  postedInvoiceFileId,
+  salesPdfDoc,
+  type Header,
+  type LegalAnswer,
+} from '../pdf/routes.js';
 import { renderPdf } from '../pdf/render.js';
 
 export interface PortalRoutesDeps {
@@ -39,6 +46,8 @@ export interface PortalRoutesDeps {
   cookieSecure: boolean;
   ipMax: number;
   pdfMaxPerMin: number;
+  /** Per-session authenticated read rate limit per minute (default max(ipMax * 2, 60)). */
+  readMaxPerMin?: number;
   now: () => Date;
   /** Minimum response floor (ms) for /auth/request-code to prevent timing enumeration. Default 120ms (0 in tests). */
   minAuthResponseMs?: number;
@@ -156,6 +165,34 @@ class SessionRateLimiter {
   }
 }
 
+/** Throttles noisy view_* portal_events to at most once per session (+ target) per minute. */
+class ViewEventThrottle {
+  private readonly last = new Map<string, number>();
+  constructor(private readonly now: () => Date) {}
+
+  shouldRecord(sessionHash: string, kind: string, targetId?: string | null): boolean {
+    const t = this.now().getTime();
+    const key = `${sessionHash}:${kind}:${targetId ?? ''}`;
+    const prev = this.last.get(key);
+    if (prev !== undefined && t - prev < 60_000) return false;
+    this.last.set(key, t);
+    if (this.last.size > 5000) {
+      for (const [k, ts] of this.last) {
+        if (t - ts >= 60_000) this.last.delete(k);
+      }
+    }
+    return true;
+  }
+}
+
+async function readStreamToBuffer(stream: Readable): Promise<Buffer> {
+  const chunks: Buffer[] = [];
+  for await (const chunk of stream) {
+    chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk as Uint8Array));
+  }
+  return Buffer.concat(chunks);
+}
+
 async function sleepMs(ms: number): Promise<void> {
   if (ms <= 0) return;
   await new Promise((resolve) => setTimeout(resolve, ms));
@@ -165,6 +202,8 @@ export function registerPortalRoutes(app: FastifyInstance, deps: PortalRoutesDep
   const cookieName = portalCookieName(deps.cookieSecure);
   const allowedOrigins = new Set(deps.origins);
   const pdfLimiter = new SessionRateLimiter(deps.pdfMaxPerMin, deps.now);
+  const readLimiter = new SessionRateLimiter(deps.readMaxPerMin ?? Math.max(deps.ipMax * 2, 60), deps.now);
+  const viewThrottle = new ViewEventThrottle(deps.now);
   const minAuthMs = deps.minAuthResponseMs ?? 120;
   const perIp = (max: number) => ({ rateLimit: { max, timeWindow: 60_000 } });
 
@@ -296,17 +335,19 @@ export function registerPortalRoutes(app: FastifyInstance, deps: PortalRoutesDep
         lang: res.language === 'ar' ? 'ar' : 'fr',
       });
       if (deps.mailer.live) {
-        try {
-          await deps.mailer.send({
+        // Dispatch asynchronously so response timing stays at the constant floor regardless of
+        // whether the email matched an active contact or SMTP latency varies (no enumeration).
+        void deps.mailer
+          .send({
             to: res.email,
             subject: rendered.subject,
             text: rendered.text,
             fromName: res.companyName,
+          })
+          .catch(() => {
+            // Do not disclose delivery internals or allow email enumeration via mail errors.
+            req.log.warn({ portalCode }, 'portal_code_mail_failed');
           });
-        } catch {
-          // Do not disclose delivery internals or allow email enumeration via mail errors.
-          req.log.warn({ portalCode }, 'portal_code_mail_failed');
-        }
       }
     }
 
@@ -377,7 +418,7 @@ export function registerPortalRoutes(app: FastifyInstance, deps: PortalRoutesDep
   });
 
   // ---- 5. Logout --------------------------------------------------------------------------------------
-  app.post('/v1/portal/auth/logout', async (req, reply) => {
+  app.post('/v1/portal/auth/logout', { config: perIp(deps.ipMax * 2) }, async (req, reply) => {
     const h = readSessionHash(req);
     if (h) {
       await inPortalTx(deps.pool, (conn) => conn.query('SELECT portal.logout($1::text)', [h]));
@@ -387,16 +428,18 @@ export function registerPortalRoutes(app: FastifyInstance, deps: PortalRoutesDep
   });
 
   // ---- 6. Authenticated portal reads ------------------------------------------------------------------
-  app.get('/v1/portal/me', async (req) => {
+  app.get('/v1/portal/me', { config: perIp(deps.ipMax * 2) }, async (req, reply) => {
     const h = requireSessionHash(req);
+    if (!readLimiter.allow(h)) return reply.code(429).send({ code: 'rate_limited' });
     const rows = await inPortalTx(deps.pool, (conn) =>
       conn.query<{ res: unknown }>('SELECT portal.me($1::text) AS res', [h]),
     );
     return { data: rows[0]?.res ?? null };
   });
 
-  app.get('/v1/portal/logo', async (req, reply) => {
+  app.get('/v1/portal/logo', { config: perIp(deps.ipMax * 2) }, async (req, reply) => {
     const h = requireSessionHash(req);
+    if (!readLimiter.allow(h)) return reply.code(429).send({ code: 'rate_limited' });
     const rows = await inPortalTx(deps.pool, (conn) =>
       conn.query<{ res: { companyId: string; fileId: string; mime: string } | null }>(
         'SELECT portal.company_logo($1::text) AS res',
@@ -414,92 +457,132 @@ export function registerPortalRoutes(app: FastifyInstance, deps: PortalRoutesDep
     return reply.send(stream);
   });
 
-  app.get('/v1/portal/invoices', async (req, reply) => {
+  app.get('/v1/portal/invoices', { config: perIp(deps.ipMax * 2) }, async (req, reply) => {
     const h = requireSessionHash(req);
+    if (!readLimiter.allow(h)) return reply.code(429).send({ code: 'rate_limited' });
     const q = InvoicesQuery.safeParse(req.query ?? {});
     if (!q.success) return reply.code(400).send({ code: 'invalid_input' });
+    const recordView = viewThrottle.shouldRecord(h, 'view_invoices');
     const data = await inPortalTx(deps.pool, async (conn) => {
       const rows = await conn.query<{ res: unknown }>(
         'SELECT portal.invoices_list($1::text, $2::text, $3::int, $4::int) AS res',
         [h, q.data.status ?? null, q.data.limit ?? 50, q.data.offset ?? 0],
       );
-      await conn.query("SELECT portal.record_event($1::text, 'view_invoices', NULL, NULL)", [h]);
+      if (recordView) {
+        await conn.query("SELECT portal.record_event($1::text, 'view_invoices', NULL, NULL)", [h]);
+      }
       return rows[0]?.res;
     });
     return { data };
   });
 
-  app.get<{ Params: { id: string } }>('/v1/portal/invoices/:id', async (req, reply) => {
+  app.get<{ Params: { id: string } }>('/v1/portal/invoices/:id', { config: perIp(deps.ipMax * 2) }, async (req, reply) => {
     const h = requireSessionHash(req);
+    if (!readLimiter.allow(h)) return reply.code(429).send({ code: 'rate_limited' });
     if (!UUID_RE.test(req.params.id)) return reply.code(400).send({ code: 'invalid_input' });
+    const recordView = viewThrottle.shouldRecord(h, 'view_invoice', req.params.id);
     const data = await inPortalTx(deps.pool, async (conn) => {
       const rows = await conn.query<{ res: unknown }>(
         'SELECT portal.invoice_get($1::text, $2::uuid) AS res',
         [h, req.params.id],
       );
-      await conn.query("SELECT portal.record_event($1::text, 'view_invoice', 'invoice', $2::uuid)", [h, req.params.id]);
+      if (recordView) {
+        await conn.query("SELECT portal.record_event($1::text, 'view_invoice', 'invoice', $2::uuid)", [h, req.params.id]);
+      }
       return rows[0]?.res;
     });
     return { data };
   });
 
-  // Cached PDF download with per-session rate limit (renders once into FileStore, serves cached bytes thereafter).
-  app.get<{ Params: { id: string } }>('/v1/portal/invoices/:id/pdf', async (req, reply) => {
+  // Cached PDF download with per-session rate limit (serves legacy v1/v2 stored PDFs when present,
+  // otherwise renders once into FileStore and serves cached bytes thereafter).
+  app.get<{ Params: { id: string } }>(
+    '/v1/portal/invoices/:id/pdf',
+    { config: perIp(deps.ipMax * 2) },
+    async (req, reply) => {
+      const h = requireSessionHash(req);
+      if (!UUID_RE.test(req.params.id)) return reply.code(400).send({ code: 'invalid_input' });
+      if (!pdfLimiter.allow(h)) return reply.code(429).send({ code: 'rate_limited' });
+
+      const src = await inPortalTx(deps.pool, async (conn) => {
+        const rows = await conn.query<{ res: { companyId: string; invoice: Header; legal: LegalAnswer } }>(
+          'SELECT portal.invoice_pdf_source($1::text, $2::uuid) AS res',
+          [h, req.params.id],
+        );
+        await conn.query("SELECT portal.record_event($1::text, 'download_invoice_pdf', 'invoice', $2::uuid)", [
+          h,
+          req.params.id,
+        ]);
+        return rows[0]?.res;
+      });
+      if (!src) return reply.code(404).send({ code: 'not_found' });
+      if (src.invoice.kind === 'opening') {
+        return reply.code(409).send({ code: 'opening_not_issued' });
+      }
+
+      const filename = safeDownloadName(src.invoice.displayNumber || 'facture', 'application/pdf');
+      reply
+        .header('content-type', 'application/pdf')
+        .header('content-disposition', attachmentDisposition(filename))
+        .header('content-security-policy', "sandbox; default-src 'none'")
+        .header('cross-origin-resource-policy', 'same-origin');
+
+      const { doc, posted } = salesPdfDoc('invoice', src.invoice, src.legal, deps.now());
+      if (posted) {
+        // Match pdf/routes.ts:364-376: if a posted invoice was already issued with layout v1 or v2
+        // and its stored bytes match the exact legacy rendering hash, serve that stored PDF byte-identically.
+        for (const [ver, toLegacy] of [
+          ['v1', invoiceLayoutV1],
+          ['v2', invoiceLayoutV2],
+        ] as const) {
+          const legacyId = postedInvoiceFileId(req.params.id, deps.pdfIdKey, ver);
+          const storedStream = await deps.files.get(src.companyId, legacyId);
+          if (storedStream) {
+            const storedBytes = await readStreamToBuffer(storedStream);
+            const expectedLegacy = await renderPdf(toLegacy(doc));
+            const storedSha = createHash('sha256').update(storedBytes).digest('hex');
+            const expectedSha = createHash('sha256').update(expectedLegacy).digest('hex');
+            if (storedSha === expectedSha) return reply.send(storedBytes);
+          }
+        }
+      }
+
+      const fileId = postedInvoiceFileId(req.params.id, deps.pdfIdKey);
+      const cached = await deps.files.get(src.companyId, fileId);
+      if (cached) return reply.send(cached);
+
+      const bytes = await renderPdf(doc);
+      await deps.files.put(src.companyId, fileId, bytes);
+      return reply.send(bytes);
+    },
+  );
+
+  app.get('/v1/portal/statement', { config: perIp(deps.ipMax * 2) }, async (req, reply) => {
     const h = requireSessionHash(req);
-    if (!UUID_RE.test(req.params.id)) return reply.code(400).send({ code: 'invalid_input' });
-    if (!pdfLimiter.allow(h)) return reply.code(429).send({ code: 'rate_limited' });
-
-    const src = await inPortalTx(deps.pool, async (conn) => {
-      const rows = await conn.query<{ res: { companyId: string; invoice: Header; legal: LegalAnswer } }>(
-        'SELECT portal.invoice_pdf_source($1::text, $2::uuid) AS res',
-        [h, req.params.id],
-      );
-      await conn.query("SELECT portal.record_event($1::text, 'download_invoice_pdf', 'invoice', $2::uuid)", [
-        h,
-        req.params.id,
-      ]);
-      return rows[0]?.res;
-    });
-    if (!src) return reply.code(404).send({ code: 'not_found' });
-
-    const fileId = postedInvoiceFileId(req.params.id, deps.pdfIdKey);
-    const filename = safeDownloadName(src.invoice.displayNumber || 'facture', 'application/pdf');
-    reply
-      .header('content-type', 'application/pdf')
-      .header('content-disposition', attachmentDisposition(filename))
-      .header('content-security-policy', "sandbox; default-src 'none'")
-      .header('cross-origin-resource-policy', 'same-origin');
-
-    const cached = await deps.files.get(src.companyId, fileId);
-    if (cached) return reply.send(cached);
-
-    const { doc } = salesPdfDoc('invoice', src.invoice, src.legal, deps.now());
-    const bytes = await renderPdf(doc);
-    await deps.files.put(src.companyId, fileId, bytes);
-    return reply.send(bytes);
-  });
-
-  app.get('/v1/portal/statement', async (req, reply) => {
-    const h = requireSessionHash(req);
+    if (!readLimiter.allow(h)) return reply.code(429).send({ code: 'rate_limited' });
     const q = StatementQuery.safeParse(req.query ?? {});
     if (!q.success) return reply.code(400).send({ code: 'invalid_input' });
     const today = casablancaToday(deps.now());
     const to = q.data.to ?? today;
     const from = q.data.from ?? `${to.slice(0, 4)}-01-01`;
+    const recordView = viewThrottle.shouldRecord(h, 'view_statement');
 
     const data = await inPortalTx(deps.pool, async (conn) => {
       const rows = await conn.query<{ res: unknown }>(
         'SELECT portal.statement($1::text, $2::date, $3::date) AS res',
         [h, from, to],
       );
-      await conn.query("SELECT portal.record_event($1::text, 'view_statement', 'statement', NULL)", [h]);
+      if (recordView) {
+        await conn.query("SELECT portal.record_event($1::text, 'view_statement', 'statement', NULL)", [h]);
+      }
       return rows[0]?.res;
     });
     return { data };
   });
 
-  app.get('/v1/portal/payments', async (req, reply) => {
+  app.get('/v1/portal/payments', { config: perIp(deps.ipMax * 2) }, async (req, reply) => {
     const h = requireSessionHash(req);
+    if (!readLimiter.allow(h)) return reply.code(429).send({ code: 'rate_limited' });
     const q = PaymentsQuery.safeParse(req.query ?? {});
     if (!q.success) return reply.code(400).send({ code: 'invalid_input' });
     const rows = await inPortalTx(deps.pool, (conn) =>
@@ -512,17 +595,24 @@ export function registerPortalRoutes(app: FastifyInstance, deps: PortalRoutesDep
     return { data: rows[0]?.res };
   });
 
-  app.get('/v1/portal/documents', async (req) => {
+  app.get('/v1/portal/documents', { config: perIp(deps.ipMax * 2) }, async (req, reply) => {
     const h = requireSessionHash(req);
+    if (!readLimiter.allow(h)) return reply.code(429).send({ code: 'rate_limited' });
+    const recordView = viewThrottle.shouldRecord(h, 'view_documents');
     const data = await inPortalTx(deps.pool, async (conn) => {
       const rows = await conn.query<{ res: unknown }>('SELECT portal.documents_list($1::text) AS res', [h]);
-      await conn.query("SELECT portal.record_event($1::text, 'view_documents', NULL, NULL)", [h]);
+      if (recordView) {
+        await conn.query("SELECT portal.record_event($1::text, 'view_documents', NULL, NULL)", [h]);
+      }
       return rows[0]?.res;
     });
     return { data };
   });
 
-  app.get<{ Params: { id: string } }>('/v1/portal/documents/:id/download', async (req, reply) => {
+  app.get<{ Params: { id: string } }>(
+    '/v1/portal/documents/:id/download',
+    { config: perIp(deps.ipMax * 2) },
+    async (req, reply) => {
     const h = requireSessionHash(req);
     if (!UUID_RE.test(req.params.id)) return reply.code(400).send({ code: 'invalid_input' });
     if (!pdfLimiter.allow(h)) return reply.code(429).send({ code: 'rate_limited' });
@@ -581,6 +671,7 @@ export function registerPortalRoutes(app: FastifyInstance, deps: PortalRoutesDep
       return reply.send(out);
     }
 
-    return reply.send(raw);
-  });
+      return reply.send(raw);
+    },
+  );
 }

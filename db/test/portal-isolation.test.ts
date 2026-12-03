@@ -184,7 +184,7 @@ describe('W5-7 DB isolation, money parity, RH wall & AI wall', () => {
         }>(`
           SELECT (SELECT rolbypassrls FROM pg_roles WHERE rolname = 'app_portal') AS bypass,
                  (SELECT count(*)::int FROM pg_class WHERE relowner = (SELECT oid FROM pg_roles WHERE rolname = 'app_portal')) AS owned,
-                 (SELECT array_agg(n.nspname || '.' || c.relname)
+                 (SELECT array_agg((n.nspname || '.' || c.relname)::text)
                     FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
                    WHERE c.relkind IN ('r', 'p', 'v', 'm', 'f')
                      AND n.nspname NOT IN ('pg_catalog', 'information_schema')
@@ -193,12 +193,12 @@ describe('W5-7 DB isolation, money parity, RH wall & AI wall', () => {
                           OR has_table_privilege('app_portal', c.oid, 'UPDATE')
                           OR has_table_privilege('app_portal', c.oid, 'DELETE')
                           OR has_table_privilege('app_portal', c.oid, 'TRUNCATE'))) AS table_privs,
-                 (SELECT array_agg(n.nspname || '.' || p.proname)
+                 (SELECT array_agg((n.nspname || '.' || p.proname)::text)
                     FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
                    WHERE n.nspname IN ('app', 'auth', 'staff', 'finance', 'intake', 'notice_reader')
                      AND has_schema_privilege('app_portal', n.oid, 'USAGE')
                      AND has_function_privilege('app_portal', p.oid, 'EXECUTE')) AS non_portal_fns,
-                 (SELECT array_agg(p.proname ORDER BY p.proname)
+                 (SELECT array_agg(p.proname::text ORDER BY p.proname)
                     FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
                    WHERE n.nspname = 'portal'
                      AND has_function_privilege('app_portal', p.oid, 'EXECUTE')) AS portal_fns
@@ -618,5 +618,76 @@ describe('W5-7 DB isolation, money parity, RH wall & AI wall', () => {
       await t.db.exec('ROLLBACK');
       throw err;
     }
+  });
+
+  it('request_code invalidates earlier unused codes, and invoice_get payments[] reflects gross settled amount under RAS', async () => {
+    const portalCode = (
+      await t.asAdmin((q) => q<{ portal_code: string }>('SELECT portal_code FROM public.companies WHERE id = $1', [A.co.companyId]))
+    )[0]!.portal_code;
+    const cust = await createCustomer(A.co, 'Client RAS Test SARL', '001122334455777');
+    await t.asUser(A.as('owner'), (q) =>
+      q(`SELECT app.portal_contact_invite($1::uuid, 'Karim RAS', 'karim@ras.ma', 'fr')`, [cust]),
+    );
+
+    // 1. Request code #1 then code #2 -> code #1 must be invalidated immediately
+    const c1 = sha256('ras-code-1');
+    const l1 = sha256('ras-link-1');
+    const c2 = sha256('ras-code-2');
+    const l2 = sha256('ras-link-2');
+    await asPortal((q) => q('SELECT portal.request_code($1, $2, $3, $4)', [portalCode, 'karim@ras.ma', c1, l1]));
+    await asPortal((q) => q('SELECT portal.request_code($1, $2, $3, $4)', [portalCode, 'karim@ras.ma', c2, l2]));
+
+    const oldTry = (
+      await asPortal((q) =>
+        q<{ r: { ok: boolean } }>('SELECT portal.verify_code($1, $2, $3, $4) AS r', [portalCode, 'karim@ras.ma', c1, sha256('ras-s0')]),
+      )
+    )[0]!.r;
+    expect(oldTry.ok).toBe(false);
+
+    const sessHash = sha256('ras-s1');
+    const newTry = (
+      await asPortal((q) =>
+        q<{ r: { ok: boolean } }>('SELECT portal.verify_code($1, $2, $3, $4) AS r', [portalCode, 'karim@ras.ma', c2, sessHash]),
+      )
+    )[0]!.r;
+    expect(newTry.ok).toBe(true);
+
+    // 2. Posted invoice 1000 HT + 20% TVA = 1200 TTC (EQUIPMENT_WORKS); customer pays 1000 cash net with 200 RAS withheld (gross = 1200)
+    const invId = (
+      await t.asUser(A.as('owner'), (q) =>
+        q<{ id: string }>(`SELECT app.create_invoice($1::uuid, $2::jsonb, $3::date, $3::date, NULL)::text AS id`, [
+          cust,
+          JSON.stringify([{ description: 'Travaux equipement', qty: 1, unit_price_centimes: 100000, vat_rate_bp: 2000 }]),
+          today,
+        ]),
+      )
+    )[0]!.id;
+    await t.asUser(A.as('owner'), (q) => q(`SELECT app.set_cgi_operation('in', $1::uuid, 'EQUIPMENT_WORKS')`, [invId]));
+    await approveInvoiceText(t, A, invId);
+    await t.asUser(A.as('owner'), (q) => q(`SELECT app.post_invoice($1::uuid)`, [invId]));
+
+    await t.asUser(A.as('owner'), (q) =>
+      q(
+        `SELECT app.record_customer_payment($1::uuid, 'transfer'::app.payment_method, 100000, $2::date, '{}'::jsonb, NULL::uuid, $3::jsonb)`,
+        [
+          cust,
+          today,
+          JSON.stringify([{ document_id: invId, amount_centimes: 100000, fiscal: { gross_centimes: 120000, certificate_ref: 'RAS-PORTAL-1' } }]),
+        ],
+      ),
+    );
+
+    const detail = (
+      await asPortal((q) =>
+        q<{ r: { paidCentimes: number; openCentimes: number; payments: { amountCentimes: number }[] } }>(
+          'SELECT portal.invoice_get($1, $2::uuid) AS r',
+          [sessHash, invId],
+        ),
+      )
+    )[0]!.r;
+    expect(Number(detail.paidCentimes)).toBe(120000);
+    expect(Number(detail.openCentimes)).toBe(0);
+    const sumPayments = detail.payments.reduce((acc, p) => acc + Number(p.amountCentimes), 0);
+    expect(sumPayments).toBe(Number(detail.paidCentimes));
   });
 });

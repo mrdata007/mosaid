@@ -229,6 +229,13 @@ CREATE FUNCTION portal.request_code(
       RETURN jsonb_build_object('send', false, 'unavailable', false, 'rateLimited', true);
     END IF;
 
+    -- Invalidate any earlier unused codes/links for this contact before issuing a fresh pair.
+    UPDATE portal.login_codes
+       SET used_at = now()
+     WHERE company_id = v_company
+       AND contact_id = v_contact.id
+       AND used_at IS NULL;
+
     INSERT INTO portal.login_codes (company_id, contact_id, code_hash, kind, expires_at)
     VALUES
       (v_company, v_contact.id, p_code_hash, 'code', v_exp),

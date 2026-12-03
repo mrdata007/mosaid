@@ -226,11 +226,11 @@ REVOKE ALL ON FUNCTION portal.company_public(text) FROM PUBLIC, app_user;
 GRANT EXECUTE ON FUNCTION portal.company_public(text) TO app_portal;
 
 -- Allow portal SECURITY DEFINER functions (running as app_owner with no internal user_id) to read
--- company_onboarding_metadata for the exact verified portal company. Policy stays TO app_owner only
--- and WITH CHECK stays strictly app.current_company_id() (same pattern as 0064:71 app.key_probe).
+-- company_onboarding_metadata for the exact verified portal company. Policy stays TO app_owner only,
+-- keeps 0534:5 company.edit permission check for internal sessions, and keeps WITH CHECK unchanged.
 ALTER POLICY company_onboarding_metadata_company ON public.company_onboarding_metadata
   USING (
-    company_id = (SELECT app.current_company_id())
+    (company_id = (SELECT app.current_company_id()) AND (SELECT app.has_permission('company.edit')))
     OR (
       nullif(current_setting('app.user_id', true), '') IS NULL
       AND nullif(current_setting('portal.company_id', true), '') IS NOT NULL

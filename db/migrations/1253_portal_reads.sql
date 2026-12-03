@@ -621,7 +621,7 @@ CREATE FUNCTION portal.invoice_get(p_token_hash text, p_invoice_id uuid) RETURNS
           'paidOn', p.paid_on,
           'method', p.method::text,
           'status', p.status::text,
-          'amountCentimes', a.amount_centimes
+          'amountCentimes', coalesce((a.fiscal_evidence->>'gross')::bigint, a.amount_centimes)
         ) ORDER BY p.paid_on, a.created_at, a.id)
           FROM public.payment_allocations a
           JOIN public.payments p ON p.company_id = a.company_id AND p.id = a.payment_id
