@@ -22,6 +22,9 @@ const NOT_FOUND: readonly DbCode[] = ['not_found'];
 const CONFLICT: readonly DbCode[] = [
   'not_ready',
   'ai_budget_exceeded',
+  // 1130-1131: the AI data text not accepted by the owner; a text that is no longer the latest
+  'ai_data_not_accepted',
+  'terms_outdated',
   'ai_busy',
   'ai_disabled',
   'already_decided',
@@ -83,6 +86,12 @@ const CONFLICT: readonly DbCode[] = [
   'notice_unreadable',
   'owner_role_locked',
   'owner_role_not_assignable',
+  'owner_transfer_pending',
+  'owner_transfer_expired',
+  'nominee_no_pin',
+  'nominee_pin_reset',
+  'nominee_no_recovery',
+  'owner_shop_account',
   'phone_taken',
   'project_closed',
   'project_not_closable',

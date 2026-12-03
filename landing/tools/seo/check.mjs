@@ -83,7 +83,7 @@ for (const p of indexable) {
   const image = p.meta('og:image');
   if (image && !(image.startsWith(`${SITE}/`) && existsSync(join(root, image.slice(SITE.length + 1))))) fail(p.file, `og:image not found: ${image}`);
   const words = p.text.split(' ').length;
-  if (words < 300 && p.file !== 'demo.html') fail(p.file, `only ${words} words`);
+  if (words < 300 && p.file !== 'demo.html' && p.file !== 'ar-demo.html') fail(p.file, `only ${words} words`);
 
   // Language alternates must be in the sitemap and returned reciprocally by every page they point to.
   if (p.alternates.length && !p.alternates.some(([l, h]) => l === p.lang && h === p.canonical)) {

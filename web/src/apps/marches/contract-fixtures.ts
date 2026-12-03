@@ -682,7 +682,9 @@ export function contractsServer(mp: MarchesServer, opts: ContractsOptions = {}) 
           const c = findC(q.contractId);
           if (!c) return fail(404, 'not_found');
           const ht = q.fields.amountChangeHtCentimes ?? 0;
-          const vat = roundHalfAway((ht * (q.fields.vatRateBp ?? c.terms.revisionVatRateBp ?? 0)) / 10_000);
+          const rate = q.fields.vatRateBp ?? c.terms.revisionVatRateBp;
+          if (ht !== 0 && rate === null) return fail(409, 'terms_incomplete');
+          const vat = ht === 0 ? 0 : roundHalfAway((ht * rate!) / 10_000);
           const a = { id: misc(n++), contractId: c.id, number: amendments.filter((x) => x.contractId === c.id).length + 1, reason: q.fields.reason ?? '', amountChangeHtCentimes: ht, amountChangeVatCentimes: vat, amountChangeTtcCentimes: ht + vat, daysChange: q.fields.daysChange ?? 0, status: q.fields.status ?? 'projet', approvedOn: null, documentId: null };
           amendments.push(a);
           return ok({ id: a.id });

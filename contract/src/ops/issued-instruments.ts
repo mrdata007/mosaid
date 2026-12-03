@@ -73,6 +73,17 @@ export const instrumentBooksGet = defineOp({
   name: 'instrument_books.get', input: ById, output: Book.extend({ createdBy: Id, createdAt: Timestamp, leaves: z.array(Leaf) }),
 });
 
+const BankLinkDetail = z.strictObject({
+  linkId: Id,
+  lineId: Id,
+  statementId: Id,
+  bankAccountId: Id,
+  effectiveDebitDate: IsoDate,
+  bankMatchId: Id.nullable(),
+  ledgerEntryId: Id.nullable(),
+  clearedOnLink: z.boolean(),
+});
+
 const Issued = z.strictObject({
   id: Id, kind: Kind, bookId: Id, leafId: Id.nullable(), leafNumber: Digits.nullable(), bankAccountId: Id,
   supplierId: Id.nullable(), expenseId: Id.nullable(),
@@ -83,6 +94,7 @@ const Issued = z.strictObject({
   state: z.enum(['prepared', 'printed', 'given', 'cancelled']), handwritten: z.boolean(),
   outcome: z.enum(['cashed', 'rejected', 'cancelled']).nullable(), outcomeOn: IsoDate.nullable(),
   rejectReasonCode: InstrumentRejectionReasonCode.nullable().optional(),
+  bankLineId: Id.nullable().optional(), bankDebitDate: IsoDate.nullable().optional(),
 });
 /** Full draft on create or edit. An allocation uses exactly the existing supplier payment evidence shape. */
 export const issuedSave = defineOp({
@@ -105,6 +117,7 @@ export const issuedGet = defineOp({
     cause: z.string().nullable(), drawerName: z.string().nullable(), drawerAddress: z.string().nullable(),
     wordsText: z.string().nullable(), paymentId: Id.nullable(), ledgerEntryId: Id.nullable().optional(),
     givenTo: z.string().nullable().optional(), rejectReason: z.string().nullable().optional(), noticeReceivedOn: IsoDate.nullable().optional(),
+    bankLink: BankLinkDetail.nullable().optional(),
     preparedBy: Id, preparedAt: Timestamp, cancelledBy: Id.nullable(), cancelledAt: Timestamp.nullable(), cancelReason: z.string().nullable(),
     allocations: z.array(PaymentAllocation.extend({ grossCentimes: Amount, fiscal: SettlementEvidence })),
   }),
@@ -123,9 +136,38 @@ export const issuedDocumentReserved = defineOp({
   name: 'issued.document_reserved', input: z.strictObject({ documentId: Id }),
   output: z.strictObject({ reservedCentimes: z.number().int().nonnegative() }),
 });
+/** Balanced bank statement debit lines matching a handed-over issued cheque/LCN (bank.view + supplier_payments.view). */
+export const issuedBankLineCandidates = defineOp({
+  name: 'issued.bank_line_candidates',
+  input: ById,
+  output: z.array(z.strictObject({
+    lineId: Id,
+    statementId: Id,
+    date: IsoDate,
+    label: z.string(),
+    amount: z.string().regex(/^-?[1-9]\d{0,18}$/),
+    referenceHit: z.boolean(),
+    daysApart: z.int().nonnegative(),
+  })),
+});
+/** Link a handed-over issued cheque/LCN to its bank statement debit line (clears 51419/4415 -> paying bank 5141x). */
+export const issuedLinkBankLine = defineOp({
+  name: 'issued.link_bank_line',
+  stepUp: true,
+  input: z.strictObject({ clientEventId: Id, paperId: Id, lineId: Id }),
+  output: IdAnswer,
+});
+/** Safely unlink an issued cheque/LCN from its bank statement line and reverse any clearing ledger entry via _ledger_reverse_entry. */
+export const issuedUnlinkBankLine = defineOp({
+  name: 'issued.unlink_bank_line',
+  stepUp: true,
+  input: z.strictObject({ clientEventId: Id, paperId: Id, reason: Text.max(500) }),
+  output: IdAnswer,
+});
 
 export const ISSUED_INSTRUMENT_OPS = [
   instrumentBookAccounts, instrumentBooksCreate, instrumentBooksList, instrumentBooksGet,
   issuedSave, issuedGet, issuedList, issuedCancel, leavesVoid, issuedDocumentReserved,
   issuedNonSupplierCategories,
+  issuedBankLineCandidates, issuedLinkBankLine, issuedUnlinkBankLine,
 ] as const;

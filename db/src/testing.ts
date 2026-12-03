@@ -2,9 +2,11 @@
 // asUser mirrors what the server will do per request: one transaction, SET LOCAL ROLE app_user,
 // then the session context through set_config(..., true) so nothing outlives the transaction.
 import { randomBytes, randomUUID } from 'node:crypto';
+import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { openPg, openPglite, type Db } from './db.js';
-import { migrate } from './migrate.js';
+import { migrate, unmockedMigrate } from './migrate.js';
+import { forgetPgTemplate, pgliteTemplate, pgTemplate, templateCacheOff } from './test-db-template.js';
 
 export const MIGRATIONS_DIR = fileURLToPath(new URL('../migrations/', import.meta.url));
 
@@ -38,12 +40,13 @@ async function inTransaction<T>(db: Db, setup: string[], params: unknown[][], fn
 }
 
 /**
- * Real Postgres: a brand-new database `erp_test_<random>` on the server behind `adminUrl`, migrated,
- * and dropped again by `close()`. Each call gets its own database, so test files can run in parallel.
+ * Real Postgres: a brand-new database `erp_test_<random>` on the server behind `adminUrl`, dropped
+ * again by `close()`. Each call gets its own database, so test files can run in parallel. Empty (the
+ * caller migrates it), or with `templateDir` a copy of the migrated template database for that folder.
  * Roles are cluster-wide: they are created once here under an advisory lock, so parallel migrations
  * of 0001 and 0038 never race on CREATE ROLE (they then find them and skip).
  */
-async function openFreshPg(adminUrl: string): Promise<{ db: Db; url: string }> {
+async function openFreshPg(adminUrl: string, templateDir?: string): Promise<{ db: Db; url: string }> {
   const name = `erp_test_${randomBytes(6).toString('hex')}`;
   const admin = await openPg(adminUrl);
   try {
@@ -88,7 +91,18 @@ async function openFreshPg(adminUrl: string): Promise<{ db: Db; url: string }> {
     } finally {
       await admin.query('SELECT pg_advisory_unlock(hashtext($1))', ['erp_test_roles']);
     }
-    await admin.exec(`CREATE DATABASE ${name}`);
+    if (templateDir === undefined) {
+      await admin.exec(`CREATE DATABASE ${name}`);
+    } else {
+      try {
+        await admin.exec(`CREATE DATABASE ${name} TEMPLATE ${await pgTemplate(adminUrl, templateDir)}`);
+      } catch (err) {
+        // 3D000: the template was dropped by a run with other migrations; build it again once.
+        if ((err as { code?: string }).code !== '3D000') throw err;
+        forgetPgTemplate(adminUrl, templateDir);
+        await admin.exec(`CREATE DATABASE ${name} TEMPLATE ${await pgTemplate(adminUrl, templateDir)}`);
+      }
+    }
   } finally {
     await admin.close();
   }
@@ -126,18 +140,29 @@ export function centimesAsNumbers<T extends Record<string, unknown>>(row: T): T 
 }
 
 /**
+ * The default migrations folder is migrated once and copied (test-db-template.ts). Any other folder,
+ * a test that replaces migrate() with vi.mock, or TEST_DB_CACHE=off: migrated from empty every time.
+ */
+function useTemplate(migrationsDir: string): boolean {
+  return !templateCacheOff() && migrate === unmockedMigrate && resolve(migrationsDir) === resolve(MIGRATIONS_DIR);
+}
+
+/**
  * Fresh migrated database. PGlite in memory by default; with TEST_DATABASE_URL (an admin URL to a
  * real Postgres) a new throw-away database on that server, dropped on close.
  */
 export async function createTestDb(migrationsDir = MIGRATIONS_DIR): Promise<TestDb> {
   const adminUrl = process.env.TEST_DATABASE_URL;
-  const fresh = adminUrl ? await openFreshPg(adminUrl) : undefined;
-  const db = fresh ? fresh.db : await openPglite();
-  try {
-    await migrate(db, migrationsDir);
-  } catch (err) {
-    await db.close();
-    throw err;
+  const cached = useTemplate(migrationsDir);
+  const fresh = adminUrl ? await openFreshPg(adminUrl, cached ? migrationsDir : undefined) : undefined;
+  const db = fresh ? fresh.db : await openPglite(cached ? { loadDataDir: await pgliteTemplate(migrationsDir) } : {});
+  if (!cached) {
+    try {
+      await migrate(db, migrationsDir);
+    } catch (err) {
+      await db.close();
+      throw err;
+    }
   }
 
   return {

@@ -1,12 +1,15 @@
 import {
   instrumentBookAccounts, instrumentBooksCreate, instrumentBooksGet, instrumentBooksList,
-  issuedCancel, issuedDocumentReserved, issuedGet, issuedList, issuedNonSupplierCategories, issuedSave, leavesVoid,
+  issuedBankLineCandidates, issuedCancel, issuedDocumentReserved, issuedGet, issuedLinkBankLine,
+  issuedList, issuedNonSupplierCategories, issuedSave, issuedUnlinkBankLine, leavesVoid,
 } from '@erp/contract';
 import { registerOp } from '../op-registry.js';
 import { idOf, int, jsonOf, ok, snakeKeys } from '../rows.js';
 
 const read = { permission: 'supplier_payments.view' } as const;
 const issue = { permission: 'cheques.issue' } as const;
+const bankRead = { permission: 'bank.view' } as const;
+const bankReconcile = { permission: 'bank.reconcile' } as const;
 
 export const ISSUED_INSTRUMENT_ENTRIES = [
   registerOp(instrumentBookAccounts, {
@@ -52,5 +55,24 @@ export const ISSUED_INSTRUMENT_ENTRIES = [
   registerOp(issuedNonSupplierCategories, {
     sql: 'SELECT app.cheque_non_supplier_categories_list() AS v',
     params: () => [], guard: read, map: (rows) => (rows[0]?.v ?? []) as never,
+  }),
+  registerOp(issuedBankLineCandidates, {
+    sql: `SELECT line_id::text AS "lineId", statement_id::text AS "statementId", booked_on::text AS date,
+                 label, amount_centimes::text AS amount, reference_hit AS "referenceHit", days_apart AS "daysApart"
+            FROM app.issued_bank_line_candidates($1)`,
+    params: (input) => [input.id],
+    guard: bankRead,
+  }),
+  registerOp(issuedLinkBankLine, {
+    sql: 'SELECT app.issued_link_bank_line_once($1, $2, $3)::text AS id',
+    params: (input) => [input.clientEventId, input.paperId, input.lineId],
+    guard: bankReconcile,
+    map: idOf,
+  }),
+  registerOp(issuedUnlinkBankLine, {
+    sql: 'SELECT app.issued_unlink_bank_line_once($1, $2, $3)::text AS id',
+    params: (input) => [input.clientEventId, input.paperId, input.reason],
+    guard: bankReconcile,
+    map: idOf,
   }),
 ];

@@ -2,8 +2,11 @@ import {
   FileUploadAnswer,
   instrumentBooksGet,
   instrumentsRejectionReasons,
+  issuedBankLineCandidates,
   issuedGet,
+  issuedLinkBankLine,
   issuedList,
+  issuedUnlinkBankLine,
   PrintHistory,
   PrintJobId,
   type InstrumentRejectionReasonCode,
@@ -18,7 +21,7 @@ import { useSession } from '../../auth/session';
 import { withStepUp } from '../../auth/step-up';
 import { i18n } from '../../i18n';
 import { Money } from '../../i18n/Money';
-import { useLabel } from '../../shell/context';
+import { useLabel, usePermissions } from '../../shell/context';
 import { FilePicker } from '../../views/form/FilePicker';
 import { ErrorState } from '../../views/states/states';
 import type { LabelKey } from '../registry';
@@ -36,7 +39,7 @@ const printReceipts = new WeakMap<object, Map<string, string>>();
 const receiptKey = (paperId: string, number: string) => paperId + '.' + number;
 
 export function LiveChequePrint({ bookId, kind, profile }: { bookId: string; kind: 'cheque' | 'lcn'; profile: Profile | null }) {
-  const label = useLabel(), session = useSession(), client = useApiClient(), queries = useQueryClient();
+  const label = useLabel(), perms = usePermissions(), session = useSession(), client = useApiClient(), queries = useQueryClient();
   const controlId = useId();
   const [open, setOpen] = useState(false), [selected, setSelected] = useState('');
   const papers = useOp(issuedList, {}, { enabled: open });
@@ -48,7 +51,16 @@ export function LiveChequePrint({ bookId, kind, profile }: { bookId: string; kin
   const current = history.data?.find(j => j.current);
   const receipts = session.identity ? printReceipts.get(session.identity) : undefined;
   const receipt = paper && current ? receipts?.get(receiptKey(paper.id, current.number)) : undefined;
-  const detail = useOp(issuedGet, {id:paper?.id ?? ''}, {enabled:open && paper?.outcome==='rejected'});
+  const isGiven = paper?.state === 'given';
+  const detail = useOp(issuedGet, { id: paper?.id ?? '' }, { enabled: open && !!paper && (paper.outcome === 'rejected' || isGiven) });
+  const canBankView = perms.has('bank.view');
+  const canBankReconcile = perms.has('cheques.issue') && perms.has('bank.reconcile') && perms.has('cash.manage');
+  const linkedLineId = detail.data?.bankLink?.lineId ?? paper?.bankLineId ?? null;
+  const linkedDebitDate = detail.data?.bankLink?.effectiveDebitDate ?? paper?.bankDebitDate ?? null;
+  const canSearchBankLines = open && canBankView && isGiven && !linkedLineId && (paper?.outcome === null || paper?.outcome === 'cashed');
+  const bankCandidates = useOp(issuedBankLineCandidates, { id: paper?.id ?? '' }, { enabled: canSearchBankLines });
+  const [selectedBankLine, setSelectedBankLine] = useState('');
+  const [unlinking, setUnlinking] = useState(false), [unlinkReason, setUnlinkReason] = useState('');
   const nextFree = book.data?.leaves.find(l => l.state === 'free')?.number;
   const [replacePrinted, setReplacePrinted] = useState(false), [reportPrinted, setReportPrinted] = useState(false);
   const retired = current?.state === 'spoiled' || current?.state === 'lost';
@@ -81,6 +93,7 @@ export function LiveChequePrint({ bookId, kind, profile }: { bookId: string; kin
   function reset() {
     setChecked(''); setReason(''); setReasonCode(''); setReplacePrinted(false); setReportPrinted(false);
     setPhoto(null); setPdf(null); setError(null); setNoticeOn(''); setOutcome('cashed'); setOutcomeDay(todayIso());
+    setSelectedBankLine(''); setUnlinking(false); setUnlinkReason('');
   }
   async function run(work: () => Promise<void>) {
     if (running.current) return;
@@ -88,7 +101,11 @@ export function LiveChequePrint({ bookId, kind, profile }: { bookId: string; kin
     try { await work(); } catch (e) { setError(e); }
     finally {
       // A response can get lost after COMMIT. Read the register even when the client saw a network error.
-      await Promise.all([history.refetch(), book.refetch(), papers.refetch(), ...(rejected ? [detail.refetch()] : [])]);
+      await Promise.all([
+        history.refetch(), book.refetch(), papers.refetch(),
+        ...(rejected || isGiven ? [detail.refetch()] : []),
+        ...(canSearchBankLines ? [bankCandidates.refetch()] : []),
+      ]);
       running.current = false; setBusy(false);
     }
   }
@@ -147,11 +164,26 @@ export function LiveChequePrint({ bookId, kind, profile }: { bookId: string; kin
       {...payload,clientEventId:eventFor(JSON.stringify(payload))}),PrintJobId));
     reset();
   }
+  async function linkBankLine() {
+    if (!paper || !selectedBankLine) return;
+    const clientEventId = eventFor(JSON.stringify(['link', paper.id, selectedBankLine]));
+    await withStepUp(session, () => client.callOp(issuedLinkBankLine, { clientEventId, paperId: paper.id, lineId: selectedBankLine }));
+    reset();
+    await queries.invalidateQueries({ predicate: q => String(q.queryKey[0]).startsWith('issued.') || String(q.queryKey[0]).startsWith('bank_statements.') });
+  }
+  async function unlinkBankLine() {
+    if (!paper || !unlinkReason.trim()) return;
+    const clientEventId = eventFor(JSON.stringify(['unlink', paper.id, unlinkReason.trim()]));
+    await withStepUp(session, () => client.callOp(issuedUnlinkBankLine, { clientEventId, paperId: paper.id, reason: unlinkReason.trim() }));
+    reset();
+    await queries.invalidateQueries({ predicate: q => String(q.queryKey[0]).startsWith('issued.') || String(q.queryKey[0]).startsWith('bank_statements.') });
+  }
   const numberConfirmed = !!number && checked === number;
   const canPrint = !!paper && (paper.state === 'prepared' || paper.state === 'printed') && (!current || replacing);
   const refusal = error instanceof ApiFailure ? ({
     over_allocated:'billChanged', net_settlement_mismatch:'settlementChanged', reprint_reason_required:'reprintReason',
-    instrument_unavailable:'numberChanged', invalid_transition:'stateChanged',
+    instrument_unavailable:'numberChanged', invalid_transition:'stateChanged', period_locked:'periodLocked',
+    document_linked:'vatDeclared', invalid_date:'bankLinkDateInvalid',
     profile_uncalibrated:kind === 'lcn' ? 'genericLcn' : 'genericCheque',
   } as Record<string,string>)[error.code] : undefined;
   return <details className="o-money__row" onToggle={e => setOpen(e.currentTarget.open)}>
@@ -252,6 +284,54 @@ export function LiveChequePrint({ bookId, kind, profile }: { bookId: string; kin
             onClick={() => void run(settle)}
           >{label(labelKey('saveOutcome'))}</button>
         </>}
+        {isGiven && (linkedLineId || canSearchBankLines) && (
+          <section className="o-money__row" aria-label={label(labelKey('bankLinkTitle'))}>
+            {linkedLineId ? (
+              <>
+                <p role="status">{label(labelKey('bankLinkedOn'))} <bdi>{linkedDebitDate}</bdi></p>
+                {canBankReconcile && !unlinking && (
+                  <button type="button" className="o-btn o-btn--secondary" onClick={() => setUnlinking(true)}>
+                    {label(labelKey('unlinkBankLine'))}
+                  </button>
+                )}
+                {canBankReconcile && unlinking && (
+                  <>
+                    <label className="o-field">
+                      {label(labelKey('unlinkReason'))}
+                      <textarea className="o-field__input" maxLength={500} value={unlinkReason} onChange={e => setUnlinkReason(e.target.value)} />
+                    </label>
+                    <button type="button" className="o-btn o-btn--primary" disabled={!unlinkReason.trim()} onClick={() => void run(unlinkBankLine)}>
+                      {label(labelKey('confirmUnlink'))}
+                    </button>
+                  </>
+                )}
+              </>
+            ) : bankCandidates.isError ? (
+              <ErrorState error={bankCandidates.error} />
+            ) : bankCandidates.data && bankCandidates.data.length > 0 ? (
+              <>
+                <label className="o-field">
+                  {label(labelKey('bankLinkCandidates'))}
+                  <select className="o-field__input" value={selectedBankLine} onChange={e => setSelectedBankLine(e.target.value)}>
+                    <option value="">{label(labelKey('chooseBankLine'))}</option>
+                    {bankCandidates.data.map(c => (
+                      <option key={c.lineId} value={c.lineId}>
+                        {[c.date, c.label, c.referenceHit ? label(labelKey('refMatch')) : null].filter(Boolean).join(' · ')}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                {canBankReconcile && (
+                  <button type="button" className="o-btn o-btn--primary" disabled={!selectedBankLine} onClick={() => void run(linkBankLine)}>
+                    {label(labelKey('linkBankLine'))}
+                  </button>
+                )}
+              </>
+            ) : !bankCandidates.isPending ? (
+              <p role="status">{label(labelKey('noBankLineCandidates'))}</p>
+            ) : null}
+          </section>
+        )}
         {current?.state === 'lost' && <p role="alert">{label(labelKey('opposition'))}</p>}
         {history.data.length > 0 && <ul>{history.data.map(job => <li key={job.jobId}>
           <bdi className="o-cheque-live__number">{job.number}</bdi>

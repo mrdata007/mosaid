@@ -17,7 +17,8 @@ import { makeSessionProof, matchesSessionProof, SESSION_PROOF_HEADER } from './a
 import { webGuardPlugin } from './auth/web-guard.js';
 import { registerWebRoutes } from './auth/web-routes.js';
 import { registerSharedFaceRoutes } from './auth/shared.js';
-import { opRefusedByServer, registerRecoveryRoutes, type RecoverySender } from './auth/recovery.js';
+import { opRefusedByServer, registerRecoveryRoutes, requestMailLang, type RecoverySender } from './auth/recovery.js';
+import { ownerTransferMailEvent, ownerTransferMailId, sendOwnerTransferMail } from './auth/owner-transfer-mail.js';
 import type { Config } from './config.js';
 import type { DbPool } from './db.js';
 import { registerProcurement } from './procurement-intelligence/routes.js';
@@ -34,6 +35,7 @@ import { registerInstrumentPrintRoutes } from './pdf/instrument-routes.js';
 import { registerOccasionalRoutes } from './payroll/occasional-routes.js';
 import { registerCnssRoutes } from './payroll/cnss-routes.js';
 import { registerDtsRoutes } from './payroll/dts-routes.js';
+import { registerTermsRoutes } from './terms/routes.js';
 import { registerExportRoutes } from './export/routes.js';
 import { registerPayrollRoutes } from './payroll/routes.js';
 import { diskStore, type FileStore } from './files/store.js';
@@ -295,6 +297,13 @@ export function buildServer(deps: ServerDeps): FastifyInstance {
         }
         : sessions;
       const data = await runOp({ pool: deps.db, sessions: resolve, now, filesMasterKey: config.filesMasterKey ?? null }, entry, token, input.data);
+      // 1086: security e-mail to the owner who gives up the company (request / accept). After the op's commit.
+      const mailEvent = ownerTransferMailEvent(entry.op.name);
+      const mailId = mailEvent ? ownerTransferMailId(mailEvent, input.data, data) : null;
+      if (mailEvent && mailId) {
+        await sendOwnerTransferMail({ pool: deps.db, sessions, now }, deps.recoverySender ?? null, token, mailEvent, mailId,
+          requestMailLang(req), (code) => req.log.warn({ code }, code));
+      }
       if (observedProof !== undefined) {
         reply.header(SESSION_PROOF_HEADER, observedProof).header('cache-control', 'private, no-store');
       }
@@ -394,6 +403,8 @@ export function buildServer(deps: ServerDeps): FastifyInstance {
     registerCnssRoutes(scope, { pool: deps.db, sessions, now, cookies, ipMax: config.filesIpMax });
     // Payroll C11: the annual salary declaration file (DGI état 9421, streamed, never stored)
     registerDtsRoutes(scope, { pool: deps.db, sessions, now, cookies, ipMax: config.filesIpMax });
+    // 1130: one person accepts one published text (CGU, privacy, AI data, guidelines); IP kept as a keyed hash only
+    registerTermsRoutes(scope, { pool: deps.db, sessions, now, cookies, ipMax: config.opIpMax, pepper: config.pinPepper });
     // L4 exports: lists (xlsx / csv), reports (pdf / xlsx), the accountant workbook (PIN).
     registerExportRoutes(scope, { pool: deps.db, sessions, now, cookies, filesMasterKey: config.filesMasterKey ?? null });
     // Payroll C8: salary bank files (SIMT 34, CSV) and advance receipt PDF (non-AI scope).

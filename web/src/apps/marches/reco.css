@@ -231,7 +231,7 @@
 /* M-MP-91 Profil de recherche (Configuration) */
 .o-mp-profile__grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(360px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(360px, 100%), 1fr));
   gap: 16px 24px;
   max-inline-size: 1100px;
 }
@@ -315,7 +315,8 @@
   display: inline-flex;
   align-items: center;
   gap: 2px;
-  padding: 1px 4px 1px 10px;
+  padding-block: 1px;
+  padding-inline: 10px 4px;
   border-radius: 999px;
   background: var(--o-mp-grey-bg);
   font-size: 12px;
@@ -348,7 +349,8 @@
 
 .o-mp-profile__weights th,
 .o-mp-profile__weights td {
-  padding: 4px 12px 4px 0;
+  padding-block: 4px;
+  padding-inline: 0 12px;
   text-align: start;
 }
 
@@ -812,6 +814,10 @@
 }
 
 @media (width < 48em) {
+  .o-mp-profile__grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
   .o-mp-reco__toolbar {
     padding: 8px;
   }

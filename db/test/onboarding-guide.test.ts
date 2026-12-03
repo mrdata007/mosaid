@@ -27,9 +27,13 @@ it('suppresses the established cohort using retained owner sessions in their own
   await db.asAdmin(async (q) => {
     // This person owns both companies, but has only signed in to the established company.
     await q('INSERT INTO memberships (company_id, user_id, role_id) VALUES ($1, $2, $3)',
-      [neverSignedIn.companyId, established.userIds.owner, neverSignedIn.roleIds.owner]);
-    await q('UPDATE memberships SET active = false WHERE company_id = $1 AND user_id = $2',
-      [neverSignedIn.companyId, neverSignedIn.userIds.owner]);
+      [neverSignedIn.companyId, established.userIds.owner, neverSignedIn.roleIds.office]);
+    await q(
+      `UPDATE memberships
+          SET role_id = CASE WHEN user_id = $2 THEN $4::uuid ELSE $5::uuid END,
+              active  = CASE WHEN user_id = $2 THEN true ELSE false END
+        WHERE company_id = $1 AND user_id IN ($2, $3)`,
+      [neverSignedIn.companyId, established.userIds.owner, neverSignedIn.userIds.owner, neverSignedIn.roleIds.owner, neverSignedIn.roleIds.office]);
     await q(`INSERT INTO auth.sessions (token_hash, user_id, company_id, device_id, expires_at, revoked_at)
       VALUES ($1, $2, $3, $4, now() - interval '1 day', now() - interval '1 day')`,
       [randomBytes(32).toString('hex'), established.userIds.owner, established.companyId, established.deviceId]);

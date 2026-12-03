@@ -107,6 +107,9 @@ export const ACCOUNT_STEP_UP_OPS: ReadonlySet<string> = new Set([
   'roles.set_active',
   'devices.revoke',
   'enrolments.cancel',
+  'company.owner_transfer_request',
+  'company.owner_transfer_confirm',
+  'company.owner_transfer_cancel',
   'company.set_invoicing_live',
 ]);
 
@@ -373,6 +376,11 @@ export async function enterAsCaller(
         throw new ApiError(401, 'pin_required');
       }
     }
+  }
+  // 1130: accepting the 'ai_data' text opens the company's AI / voice wall (data leaves Morocco): the owner's PIN in
+  // the last hour (the usual sliding step-up). The other documents need none.
+  if (op.name === 'terms.accept' && (input as { kind?: unknown } | null)?.kind === 'ai_data' && !stepUpFresh(session, deps.now())) {
+    throw new ApiError(401, 'pin_required');
   }
   if (lockedRead && !opts.allowWriteWhenReadOnly) await conn.query('SET TRANSACTION READ ONLY');
   return { session, access, lockedRead };

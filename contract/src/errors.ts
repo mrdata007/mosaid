@@ -100,6 +100,10 @@ export const DB_CODES = [
   // 0140 / 0141 Marchés AI (409): the AI task is off for this company (switch set by us), the
   // month's AI budget would be passed by the next call, another AI task runs on this tender.
   'ai_budget_exceeded',
+  // 1131 (409): the company's owner has not accepted the latest 'ai_data' text: no AI or voice call leaves.
+  'ai_data_not_accepted',
+  // 1130 (409): the text accepted is not the latest version of its kind, or not the exact text stored.
+  'terms_outdated',
   'ai_busy',
   'ai_disabled',
   // 0054: stock.revalue when the value changed since the user saw it.
@@ -236,6 +240,15 @@ export const DB_CODES = [
   'owner_role_locked',
   // 0930: no op gives the owner role to anyone (409)
   'owner_role_not_assignable',
+  // 1086: an owner transfer is pending (409), expired (409), or nominee has no/reset PIN (409)
+  'owner_transfer_pending',
+  'owner_transfer_expired',
+  'nominee_no_pin',
+  'nominee_pin_reset',
+  // 1086 (lead 2026-12-03): the nominee has no phone and no verified e-mail to recover the account (409)
+  'nominee_no_recovery',
+  // 1085: a shop account can never hold the owner seat (409)
+  'owner_shop_account',
   'partner_mismatch',
   'phone_taken',
   'price_required',

@@ -13,6 +13,7 @@ import '../../i18n/ns/accueil';
 import '../../i18n/ns/views';
 import './parametres.css';
 import { companySetConstructionPack, companySetPayrollEnabled, devicesList, meCompany, mePermissions, peopleList, planSummary, type OpOutput } from '@erp/contract';
+import { OwnerTransferBox } from './owner-transfer';
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, type ComponentType, type ReactNode } from 'react';
 import { Link, useSearchParams } from 'react-router';
@@ -102,6 +103,7 @@ function UsersBand() {
         {people.error && <ErrorState error={people.error} onRetry={() => void people.refetch()} />}
         <Go to="/a/parametres/utilisateurs">{t('general.manageUsers')}</Go>
       </Box>
+      <OwnerTransferBox />
     </Section>
   );
 }
