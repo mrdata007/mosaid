@@ -41,6 +41,8 @@ export const skippedTables = {
     'tender_notice_ai_reports',
     'voice_chat_sessions',
     'voice_consents',
+    // 1130: one person's acceptance of a CGU / privacy / AI data / guidelines text (legal evidence of that person); never copied
+    'terms_acceptances',
     'voice_name_clips',
   ],
   'Audit, security, usage and operational history': [
@@ -133,5 +135,7 @@ export const skippedTables = {
     'payroll_ir_remittances',
     // Payroll C11 (1110): who took the DTS file out (user, time, year, format, counts)
     'payroll_dts_exports',
+    // 1177: the opening year to date of a mid-year start (what the earlier payroll paid and withheld)
+    'payroll_opening_ytd',
   ],
 } as const;

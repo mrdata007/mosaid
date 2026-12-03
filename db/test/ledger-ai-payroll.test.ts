@@ -7,7 +7,7 @@ import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { GOLDEN } from '../scripts/payroll-golden.js';
 import { seedCompany, type Role, type SeededCompany } from '../src/seed.js';
-import { createTestDb, expectLedgerClean, ledgerOn, lockPeriodForTest, type TestDb, type UserCtx } from '../src/testing.js';
+import { createTestDb, expectLedgerClean, ledgerOn, lockPeriodForTest, payrollNoEarlierPay, type TestDb, type UserCtx } from '../src/testing.js';
 
 type Json = Record<string, any>;
 type Ids = Record<string, string>;
@@ -107,6 +107,8 @@ async function g1Company(name: string, cnss: string, into: Ids): Promise<{ co: S
   await q(rh, FACTS, [randomUUID(), emp!.id, '2026-01-01', i.dependents ?? 0, 'marie', null, 'virement']);
   const typed: Json = {};
   for (const k of ['full_days', 'half_days', 'worked_minutes', 'absence_days', 'overtime_minutes']) if (i[k] !== undefined) typed[k] = i[k];
+  // 1178 guard (lead, #305): this fixture starts its payroll after January; its staff had no earlier pay this year.
+  await payrollNoEarlierPay(t, as(co, 'owner'), 2026);
   const r = (await one<{ id: string }>(rh, 'SELECT app.payroll_run_open_once($1, $2, $3)::text AS id', [randomUUID(), 2026, 3])).id;
   await q(rh, 'SELECT app.payroll_run_fill_once($1, $2, $3, $4::jsonb)::text AS id', [randomUUID(), r, emp!.id, JSON.stringify(typed)]);
   await q(rh, 'SELECT app.payroll_run_compute($1) AS r', [r]);

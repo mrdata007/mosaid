@@ -79,7 +79,8 @@ async function checkPage(b, url, out, lang) {
   const errors = [];
 
   // Desktop
-  let p = await (await b.newContext({ viewport: { width: 1280, height: 800 } })).newPage();
+  const desktopCtx = await b.newContext({ viewport: { width: 1280, height: 800 } });
+  let p = await desktopCtx.newPage();
   p.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
   p.on('pageerror', (e) => errors.push(e.message));
   await p.goto(url, { waitUntil: 'networkidle' });
@@ -159,8 +160,10 @@ async function checkPage(b, url, out, lang) {
   ok('rtl: no sideways scroll', (await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)));
 
   // Phone
+  await desktopCtx.close();
   const o = { ...devices['iPhone 13'] }; delete o.defaultBrowserType;
-  p = await (await b.newContext(o)).newPage();
+  const phoneCtx = await b.newContext(o);
+  p = await phoneCtx.newPage();
   p.on('pageerror', (e) => errors.push(e.message));
   await p.goto(url, { waitUntil: 'networkidle' });
   ok('phone: no sideways scroll', await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), await p.evaluate(() => document.documentElement.scrollWidth + ' vs ' + innerWidth));
@@ -184,6 +187,7 @@ async function checkPage(b, url, out, lang) {
     const r = spawnSync(process.execPath, [fileURLToPath(new URL('./version-assets.mjs', import.meta.url)), '--check'], { encoding: 'utf8' });
     ok('CSS / JS links carry the current ?v= stamp (run tools/version-assets.mjs)', r.status === 0, (r.stdout || '').split(/\r?\n/).filter((l) => l.startsWith('STALE')).join(' | '));
   }
+  await phoneCtx.close();
   console.log(`=== ${url} (${lang}): ${res.length - failed}/${res.length} passed ===`);
   console.log(res.join('\n'));
   return failed;
@@ -204,9 +208,9 @@ try {
       { path: '/tarifs.html', lang: 'fr' },
       { path: '/ar-tarifs.html', lang: 'ar' },
       ...['logiciel-erp-maroc', 'logiciel-marches-publics-maroc', 'guide-marches-publics-maroc', 'comptabilite-facturation-maroc', 'logiciel-gestion-stock-achats',
-        'logiciel-gestion-commerciale-negoce', 'logiciel-btp-suivi-chantier', 'logiciel-gestion-production-atelier', 'ia-pour-les-entreprises',
+        'logiciel-gestion-commerciale-negoce', 'logiciel-paie-maroc', 'logiciel-cheques-lcn-maroc', 'logiciel-btp-suivi-chantier', 'logiciel-gestion-production-atelier', 'ia-pour-les-entreprises',
         'securite-donnees', 'connecteurs'].map((n) => ({ path: `/${n}.html`, lang: 'fr' })),
-      ...['ar-erp', 'ar-mouhasaba-fawtara', 'ar-safaqat-oumoumia', 'ar-amn-al-bayanat', 'ar-rabt'].map((n) => ({ path: `/${n}.html`, lang: 'ar' })),
+      ...['ar-erp', 'ar-mouhasaba-fawtara', 'ar-safaqat-oumoumia', 'ar-mabiate-tijara', 'ar-moushtarayat-makhzoun', 'ar-oujour-paie', 'ar-cheques-lcn', 'ar-awrach-btp', 'ar-tasnii-warcha', 'ar-amn-al-bayanat', 'ar-rabt'].map((n) => ({ path: `/${n}.html`, lang: 'ar' })),
       { path: '/erp-software-morocco.html', lang: 'en' },
       { path: '/articles/index.html', lang: 'fr' },
       { path: '/articles/ar.html', lang: 'ar' },

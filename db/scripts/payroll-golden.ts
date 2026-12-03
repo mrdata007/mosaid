@@ -67,7 +67,7 @@ export const GOLDEN: readonly GoldenCase[] = [
   {
     id: 'G1', title: 'SMIG, mensuel (191 h × 17,92)',
     inputs: monthly(342272), sheet: { ...none, baseMonthly: 3422.72 },
-    expected: { gross: 342272, cnss: 15334, amo: 7735, fraisPro: 119795, netTaxable: 199408, ir: 0, net: 319203, netToPay: 319203,
+    expected: { gross: 342272, cnss: 15334, amo: 7735, fraisPro: 119795, netTaxable: 199408, ir: 0, net: 319203, netToPay: 319300,
       cnssEmployer: 30736, familyAllowances: 21905, amoEmployer: 14067, tfp: 5476, employerTotal: 72184, gains: { base: 342272 } },
   },
   {
@@ -79,45 +79,45 @@ export const GOLDEN: readonly GoldenCase[] = [
   {
     id: 'G3', title: 'Seuil frais pro, 6 500,00 (35 %)',
     inputs: monthly(650000), sheet: { ...none, baseMonthly: 6500 },
-    expected: { gross: 650000, cnss: 26880, amo: 14690, fraisPro: 227500, netTaxable: 380930, ir: 4760, net: 603670, netToPay: 603670,
+    expected: { gross: 650000, cnss: 26880, amo: 14690, fraisPro: 227500, netTaxable: 380930, ir: 4760, net: 603670, netToPay: 603700,
       cnssEmployer: 53880, familyAllowances: 41600, amoEmployer: 26715, tfp: 10400, employerTotal: 132595, gains: { base: 650000 } },
   },
   {
     id: 'G4', title: 'Un dirham au-dessus du seuil, 6 501,00 (25 %)',
     inputs: monthly(650100), sheet: { ...none, baseMonthly: 6501 },
-    expected: { gross: 650100, cnss: 26880, amo: 14692, fraisPro: 162525, netTaxable: 446003, ir: 11267, net: 597261, netToPay: 597261,
+    expected: { gross: 650100, cnss: 26880, amo: 14692, fraisPro: 162525, netTaxable: 446003, ir: 11267, net: 597261, netToPay: 597300,
       cnssEmployer: 53880, familyAllowances: 41606, amoEmployer: 26719, tfp: 10402, employerTotal: 132607, gains: { base: 650100 } },
   },
   {
     id: 'G5', title: '6 500,00, 2 personnes à charge (réduction > impôt)',
     inputs: monthly(650000, 2), sheet: { ...none, baseMonthly: 6500, dependents: 2 },
-    expected: { gross: 650000, cnss: 26880, amo: 14690, fraisPro: 227500, netTaxable: 380930, ir: 0, net: 608430, netToPay: 608430,
+    expected: { gross: 650000, cnss: 26880, amo: 14690, fraisPro: 227500, netTaxable: 380930, ir: 0, net: 608430, netToPay: 608500,
       cnssEmployer: 53880, familyAllowances: 41600, amoEmployer: 26715, tfp: 10400, employerTotal: 132595, gains: { base: 650000 } },
   },
   {
     id: 'G6', title: '8 000,00, marié + 2 enfants',
     inputs: monthly(800000, 3), sheet: { ...none, baseMonthly: 8000, dependents: 3 },
-    expected: { gross: 800000, cnss: 26880, amo: 18080, fraisPro: 200000, netTaxable: 555040, ir: 12675, net: 742365, netToPay: 742365,
+    expected: { gross: 800000, cnss: 26880, amo: 18080, fraisPro: 200000, netTaxable: 555040, ir: 12675, net: 742365, netToPay: 742400,
       cnssEmployer: 53880, familyAllowances: 51200, amoEmployer: 32880, tfp: 12800, employerTotal: 150760, gains: { base: 800000 } },
   },
   {
     id: 'G7', title: 'Tranche 30 %, 11 000,00',
     inputs: monthly(1100000), sheet: { ...none, baseMonthly: 11000 },
-    expected: { gross: 1100000, cnss: 26880, amo: 24860, fraisPro: 275000, netTaxable: 773260, ir: 81978, net: 966282, netToPay: 966282,
+    expected: { gross: 1100000, cnss: 26880, amo: 24860, fraisPro: 275000, netTaxable: 773260, ir: 81978, net: 966282, netToPay: 966300,
       cnssEmployer: 53880, familyAllowances: 70400, amoEmployer: 45210, tfp: 17600, employerTotal: 187090, gains: { base: 1100000 } },
   },
   {
     id: 'G8', title: 'Ancienneté 6 ans + plafond frais pro, base 15 000,00, 2 personnes',
     inputs: { ...monthly(1500000, 2), seniority_start: '2020-01-15' },
     sheet: { ...none, baseMonthly: 15000, seniorityYears: 6, dependents: 2 },
-    expected: { gross: 1650000, cnss: 26880, amo: 37290, fraisPro: 291667, netTaxable: 1294163, ir: 246682, net: 1339148, netToPay: 1339148,
+    expected: { gross: 1650000, cnss: 26880, amo: 37290, fraisPro: 291666, netTaxable: 1294164, ir: 246683, net: 1339147, netToPay: 1339200,
       cnssEmployer: 53880, familyAllowances: 105600, amoEmployer: 67815, tfp: 26400, employerTotal: 253695,
       gains: { base: 1500000, anciennete: 150000 } },
   },
   {
     id: 'G9', title: 'Tranche 37 %, 40 000,00, 7 personnes (plafond 6)',
     inputs: monthly(4000000, 7), sheet: { ...none, baseMonthly: 40000, dependents: 7 },
-    expected: { gross: 4000000, cnss: 26880, amo: 90400, fraisPro: 291667, netTaxable: 3591053, ir: 1070356, net: 2812364, netToPay: 2812364,
+    expected: { gross: 4000000, cnss: 26880, amo: 90400, fraisPro: 291666, netTaxable: 3591054, ir: 1070357, net: 2812363, netToPay: 2812400,
       cnssEmployer: 53880, familyAllowances: 256000, amoEmployer: 164400, tfp: 64000, employerTotal: 538280, gains: { base: 4000000 } },
   },
   {
@@ -125,7 +125,7 @@ export const GOLDEN: readonly GoldenCase[] = [
     inputs: { period, pay_basis: 'jour', day_rate_centimes: 15000, full_days: 22, half_days: 2,
       overtime_minutes: { day: 480 }, advances: [{ ref: 'avance-test-1', amount_centimes: 50000 }] },
     sheet: { ...none, dayRate: 150, fullDays: 22, halfDays: 2, overtimeDay: 8, advance: 500 },
-    expected: { gross: 363750, cnss: 16296, amo: 8221, fraisPro: 127313, netTaxable: 211920, ir: 0, net: 339233, netToPay: 289233,
+    expected: { gross: 363750, cnss: 16296, amo: 8221, fraisPro: 127313, netTaxable: 211920, ir: 0, net: 339233, netToPay: 289300,
       cnssEmployer: 32665, familyAllowances: 23280, amoEmployer: 14950, tfp: 5820, employerTotal: 76715,
       gains: { days: 345000, hs_day: 18750 }, daysDeclared: 23 },
   },
@@ -134,7 +134,7 @@ export const GOLDEN: readonly GoldenCase[] = [
     inputs: { period, pay_basis: 'heure', hourly_rate_centimes: 2000, worked_minutes: 191 * 60,
       overtime_minutes: { day: 600, night: 240 }, seniority_start: '2023-01-10', dependents: 1 },
     sheet: { ...none, hourlyRate: 20, hours: 191, overtimeDay: 10, overtimeNight: 4, seniorityYears: 3, dependents: 1 },
-    expected: { gross: 439950, cnss: 19710, amo: 9943, fraisPro: 153983, netTaxable: 256314, ir: 0, net: 410297, netToPay: 410297,
+    expected: { gross: 439950, cnss: 19710, amo: 9943, fraisPro: 153983, netTaxable: 256314, ir: 0, net: 410297, netToPay: 410300,
       cnssEmployer: 39508, familyAllowances: 28157, amoEmployer: 18082, tfp: 7039, employerTotal: 92786,
       gains: { hours: 382000, hs_day: 25000, hs_night: 12000, anciennete: 20950 } },
   },
@@ -142,7 +142,7 @@ export const GOLDEN: readonly GoldenCase[] = [
     id: 'G12', title: 'Mensuel 7 800,00, 3 jours d’absence non payés (diviseur 26), 1 personne',
     inputs: { ...monthly(780000, 1), absence_days: 3 },
     sheet: { ...none, baseMonthly: 7800, absenceDays: 3, dependents: 1 },
-    expected: { gross: 690000, cnss: 26880, amo: 15594, fraisPro: 172500, netTaxable: 475026, ir: 9169, net: 638357, netToPay: 638357,
+    expected: { gross: 690000, cnss: 26880, amo: 15594, fraisPro: 172500, netTaxable: 475026, ir: 9170, net: 638356, netToPay: 638400,
       cnssEmployer: 53880, familyAllowances: 44160, amoEmployer: 28359, tfp: 11040, employerTotal: 137439,
       gains: { base: 780000, absence: -90000 }, daysDeclared: 23 },
   },
@@ -202,7 +202,8 @@ function bareme(sni: string) {
   let f = '0';
   for (let i = BAREME.length - 1; i >= 0; i--) {
     const row = BAREME_FIRST_ROW + i;
-    const tax = `${sni}*${P}$B$${row}-${P}$C$${row}`;
+    // 1175 R3: the monthly scale × 12: the monthly deduction is the annual one ÷ 12 cut to the centime.
+    const tax = `${sni}*${P}$B$${row}-12*TRUNC(${P}$C$${row}/12,2)`;
     f = BAREME[i]![0] === null ? tax : `IF(${sni}<=${P}$A$${row},${tax},${f})`;
   }
   return `MAX(0,${f})`;
@@ -255,17 +256,20 @@ export const CASE_ROWS: Row[] = (() => {
   add({ key: 'fpRate', label: 'Taux frais professionnels',
     formula: (c) => `IF(${v('gross', c)}*12<=${prow('payroll.professional_expenses.annual_threshold_centimes')},${prow('payroll.professional_expenses.lower_income_bp')},${prow('payroll.professional_expenses.higher_income_bp')})` });
   add({ key: 'fraisPro', label: 'Frais professionnels', money: true,
-    formula: (c) => `ROUND(MIN(${v('gross', c)}*12*${v('fpRate', c)},${prow('payroll.professional_expenses.annual_cap_centimes')})/12,2)` });
+    // 1175 R1: the monthly cap is the annual cap ÷ 12 cut to the centime (2 916,66).
+    formula: (c) => `ROUND(MIN(${v('gross', c)}*${v('fpRate', c)},TRUNC(${prow('payroll.professional_expenses.annual_cap_centimes')}/12,2)),2)` });
   add({ key: 'netTaxable', label: 'Salaire net imposable', money: true,
     formula: (c) => `${v('gross', c)}-${v('cnss', c)}-${v('amo', c)}-${v('fraisPro', c)}` });
   add({ key: 'annual', label: 'Net imposable annualisé', money: true, formula: (c) => `${v('netTaxable', c)}*12` });
-  add({ key: 'irBareme', label: 'IR annuel (barème)', money: true, formula: (c) => bareme(v('annual', c)) });
+  add({ key: 'irBareme', label: 'IR annuel (barème mensuel × 12)', money: true, formula: (c) => bareme(v('annual', c)) });
   add({ key: 'family', label: 'Réduction famille annuelle', money: true,
     formula: (c) => `MIN(${v('dependents', c)}*${prow('payroll.family_reduction.annual_per_person_centimes')},${prow('payroll.family_reduction.annual_cap_centimes')})` });
   add({ key: 'ir', label: 'IR du mois', money: true, formula: (c) => `ROUND(MAX(${v('irBareme', c)}-${v('family', c)},0)/12,2)` });
   add({ key: 'net', label: 'Salaire net', money: true,
     formula: (c) => `${v('gross', c)}-${v('cnss', c)}-${v('amo', c)}-${v('ir', c)}` });
-  add({ key: 'netToPay', label: 'Net à payer', money: true, formula: (c) => `${v('net', c)}-${v('advance', c)}` });
+  // 1175 R2: the net to pay rounded up to the whole dirham (the difference is the line "Arrondies").
+  add({ key: 'netToPay', label: 'Net à payer (arrondi au dirham supérieur)', money: true,
+    formula: (c) => `ROUNDUP(${v('net', c)}-${v('advance', c)},0)` });
   add({ key: 'cnssEmployer', label: 'CNSS patronale', money: true,
     formula: (c) => `ROUND(MIN(${v('gross', c)},${prow('payroll.cnss_capped.monthly_ceiling_centimes')})*${prow('payroll.cnss_capped.employer_bp')},2)` });
   add({ key: 'familyAllowances', label: 'Allocations familiales', money: true,
@@ -289,8 +293,9 @@ export const caseRow = (key: string) => r(CASE_ROWS, key);
 
 // ---------------------------------------------------------------------------------------------
 // A small formula evaluator (the subset written above): numbers, cell refs (optionally 'Sheet'!$A$1),
-// + - * /, unary minus, comparisons, ROUND / MIN / MAX / IF. ROUND behaves like Excel: the value is first
-// cut to 15 significant digits, then rounded half away from zero.
+// + - * /, unary minus, comparisons, ROUND / ROUNDUP / TRUNC / MIN / MAX / IF. ROUND behaves like Excel: the value is
+// first cut to 15 significant digits, then rounded half away from zero; ROUNDUP (away from zero) and TRUNC (toward
+// zero) cut to 15 significant digits the same way first.
 // ---------------------------------------------------------------------------------------------
 
 export type Cells = Map<string, number | string | { f: string }>;
@@ -299,6 +304,13 @@ export function excelRound(x: number, digits: number): number {
   const scaled = Number((Math.abs(x) * 10 ** digits).toPrecision(15));
   const rounded = (Math.sign(x) * Math.round(scaled)) / 10 ** digits;
   return rounded === 0 ? 0 : rounded; // no -0
+}
+
+/** Excel ROUNDUP (mode 'up', away from zero) and TRUNC (mode 'trunc', toward zero), after the same 15-digit cut. */
+export function excelCut(x: number, digits: number, mode: 'up' | 'trunc'): number {
+  const scaled = Number((Math.abs(x) * 10 ** digits).toPrecision(15));
+  const cut = (Math.sign(x) * (mode === 'up' ? Math.ceil(scaled) : Math.floor(scaled))) / 10 ** digits;
+  return cut === 0 ? 0 : cut; // no -0
 }
 
 export function evaluate(cells: Cells, sheet: string, ref: string, seen = new Set<string>()): number {
@@ -367,6 +379,8 @@ function evalFormula(cells: Cells, sheet: string, formula: string, seen: Set<str
       }
       take(')');
       if (tok === 'ROUND') return excelRound(args[0]!, args[1]!);
+      if (tok === 'ROUNDUP') return excelCut(args[0]!, args[1]!, 'up');
+      if (tok === 'TRUNC') return excelCut(args[0]!, args[1] ?? 0, 'trunc');
       if (tok === 'MIN') return Math.min(...args);
       if (tok === 'MAX') return Math.max(...args);
       if (tok === 'IF') return args[0] ? args[1]! : args[2]!;

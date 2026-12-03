@@ -121,6 +121,9 @@ export * from './cnss-ebds.js';
 // Payroll C11 (1110-1111): the annual salary declaration (DGI état 9421, Simpl-IR EDI)
 import { DTS_OPS } from './ops/payroll-dts.js';
 export * from './ops/payroll-dts.js';
+// 1177-1179: the opening year to date of a mid-year start (payroll.opening_ytd_*)
+import { OPENING_OPS } from './ops/payroll-opening.js';
+export * from './ops/payroll-opening.js';
 export * from './ops/bank-accounts.js';
 // sage-task-3
 import { BANK_STATEMENT_OPS } from './ops/bank-statements.js';
@@ -141,6 +144,10 @@ export * from './ops/finance.js';
 // W5-2 Cash forecast (1190-1192)
 import { CASH_FORECAST_OPS } from './ops/cash-forecast.js';
 export * from './ops/cash-forecast.js';
+
+// 1130-1132: in-app acceptance of the CGU, privacy, AI data and guidelines texts
+import { TERMS_OPS } from './ops/terms.js';
+export * from './ops/terms.js';
 
 /** Every public operation. The API registry must hold exactly these (api/test/registry-meta). */
 export const ALL_OPS: readonly OpDef[] = [...CORE_OPS, ...AUTH_OPS, ...PEOPLE_OPS, ...CATALOG_OPS, ...STOCK_OPS, ...PRODUCTION_OPS, ...PARTNERS_OPS, ...SALES_OPS, ...INVOICING_OPS, ...ANALYSIS_OPS, ...CHATTER_OPS, ...ACCOUNTING_OPS, ...MONEY_OPS, ...OPENING_ITEMS_OPS, ...PURCHASING_OPS, ...INVENTORY_OPS, ...PLAN_OPS, ...DRIVE_OPS, ...SITES_OPS, ...PROJECTS_OPS, ...ATTENDANCE_OPS, ...TENDERS_OPS, ...CONTRACTS_OPS, ...NOTICES_OPS, ...RECO_OPS, ...NOTICE_AI_OPS, ...WHOLESALE_OPS, ...PORTFOLIO_OPS, ...RETURNS_OPS, ...CREDIT_OPS, ...REPS_OPS, ...VOICE_OPS, ...VOICE_CHAT_OPS, ...CONNECTORS_OPS, ...INBOX_OPS, ...AI_OPS, ...PACK_OPS, ...CRM_OPS, ...MAIL_OPS, ...IMPORTS_OPS, ...LEDGER_OPS,
@@ -165,6 +172,8 @@ export const ALL_OPS: readonly OpDef[] = [...CORE_OPS, ...AUTH_OPS, ...PEOPLE_OP
   ...CNSS_OPS,
   // Payroll C11 (1110-1111): the annual salary declaration (payroll.dts_*, payroll.ir_remittance*)
   ...DTS_OPS,
+  // 1177-1179: the opening year to date of a mid-year start (payroll.opening_ytd_*)
+  ...OPENING_OPS,
   // sage-task-3
   ...BANK_STATEMENT_OPS,
   // Onboarding
@@ -176,6 +185,8 @@ export const ALL_OPS: readonly OpDef[] = [...CORE_OPS, ...AUTH_OPS, ...PEOPLE_OP
   ...CASH_FORECAST_OPS,
   // Mosaid IA text chat (0850)
   ...TEXT_CHAT_OPS,
+  // 1130-1132: terms.pending / terms.text / terms.overview (terms.accept is the POST /v1/terms/accept route)
+  ...TERMS_OPS,
 ];
 
 export * from './procurement.js';
