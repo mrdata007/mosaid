@@ -86,6 +86,18 @@ export const isPrime = (l: Pick<Line, 'rubric' | 'kind' | 'ledgerKey'>): boolean
   (l.rubric === 'anciennete' || l.rubric.startsWith('prime') || l.rubric.startsWith('indemnite') ||
     l.ledgerKey === 'payroll_bonuses' || l.ledgerKey === 'payroll_allowances');
 
+/** The CNSS rubrics of a payslip (employee and employer share; the 1010 posting guard and 1173 use the same list). */
+const CNSS_RUBRICS: readonly string[] = ['cnss', 'amo', 'cnss_employer', 'allocations_familiales', 'amo_employer', 'tfp'];
+
+/**
+ * P1-17 (1173): the payslip, as frozen at posting, carries CNSS: anything but the engine's marker cnss_subject = 0
+ * with no CNSS line holding an amount. Only a payslip outside the CNSS (a gérant non assujetti) may lack the
+ * employee's CNSS number.
+ */
+export const payslipCarriesCnss = (d: Pick<PayslipDocument, 'totals' | 'lines'>): boolean =>
+  d.totals.cnss_subject !== 0 ||
+  d.lines.some((l) => CNSS_RUBRICS.includes(l.rubric) && (l.deductionCentimes !== 0 || l.employerCentimes !== 0));
+
 /** The mandatory mentions a document lacks (the renderer never prints a half-empty payslip). */
 export function payslipGaps(d: PayslipDocument): string[] {
   const m = d.mentions;
@@ -93,7 +105,8 @@ export function payslipGaps(d: PayslipDocument): string[] {
   const blank = (s: string | null | undefined) => !s || s.trim() === '';
   if (blank(m.employerAddress)) out.push('employer_address');
   if (blank(m.employerCnss)) out.push('employer_cnss');
-  if (blank(m.employeeCnss)) out.push('employee_cnss');
+  // P1-17: no CNSS number (NULL) only for a payslip outside the CNSS; an empty one is always missing.
+  if (m.employeeCnss === null ? payslipCarriesCnss(d) : blank(m.employeeCnss)) out.push('employee_cnss');
   if (blank(m.employeeJob)) out.push('employee_job');
   if (blank(m.employeeHiredOn)) out.push('employee_hired_on');
   if (blank(m.paidOn)) out.push('paid_on');
@@ -201,7 +214,10 @@ function renderPayslipV1(d: PayslipDocument): Promise<Buffer> {
     const method = d.payMethod ? METHOD[d.payMethod] : null;
     const employee: [string, string][] = [
       [m.employeeName, ''],
-      [`N° CNSS : ${m.employeeCnss}`, 'رقم التسجيل في الضمان الاجتماعي'],
+      // P1-17: NULL = a payslip outside the CNSS (checked by payslipGaps): said in both languages, never left blank.
+      m.employeeCnss === null
+        ? ['N° CNSS : non assujetti (gérant)', 'غير خاضع للضمان الاجتماعي (مسير)']
+        : [`N° CNSS : ${m.employeeCnss}`, 'رقم التسجيل في الضمان الاجتماعي'],
     ];
     if (m.employeeCin) employee.push([`CIN : ${m.employeeCin}`, 'رقم البطاقة الوطنية']);
     employee.push(
