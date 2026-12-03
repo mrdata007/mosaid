@@ -58,7 +58,11 @@
     "passwordLockedFor_other": "{{name}} est bloqué {{count}} minutes (5 mots de passe incorrects)",
     "passwordLockedUntilUnlocked": "{{name}} est bloqué jusqu'au déblocage (mots de passe incorrects)",
     "passwordChanged": "{{name}} a changé son mot de passe",
-    "emailCleared": "Votre adresse e-mail a été confirmée par un autre compte : choisissez-en une autre dans Mon profil"
+    "emailCleared": "Votre adresse e-mail a été confirmée par un autre compte : choisissez-en une autre dans Mon profil",
+    "ownerTransferInitiated": "Transfert de propriété demandé vers {{name}}. Si ce n'est pas vous, annulez-le dans Paramètres.",
+    "ownerTransferRequested": "{{name}} vous propose de devenir propriétaire",
+    "ownerTransferCancelled": "{{name}} a annulé le transfert de propriété",
+    "ownerTransferred": "{{name}} est maintenant propriétaire"
   },
   "search": {
     "menu": "Rechercher une fiche (Ctrl+K)",

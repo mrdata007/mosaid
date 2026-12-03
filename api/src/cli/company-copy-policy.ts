@@ -31,6 +31,7 @@ app.vat_posted_dual_classes vat_returns worker_proposal_ids worker_proposals`
 export const skippedTables = {
   'Seats, access, personal subscriptions and devices': [
     'memberships',
+    'owner_transfers',
     'enrolled_devices',
     'chantier_members',
     'record_followers',

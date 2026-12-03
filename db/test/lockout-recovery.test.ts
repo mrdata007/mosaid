@@ -51,7 +51,18 @@ async function sharedDevice(co: SeededCompany): Promise<{ secret: string; device
 async function person(co: SeededCompany, role: Role = 'worker', name = 'Personne'): Promise<string> {
   const u = await sql<{ id: string }>(`INSERT INTO users (display_name) VALUES ($1) RETURNING id::text AS id`, [name]);
   const id = u[0]!.id;
-  await sql('INSERT INTO memberships (company_id, user_id, role_id) VALUES ($1, $2, $3)', [co.companyId, id, co.roleIds[role]]);
+  if (role === 'owner') {
+    await sql('INSERT INTO memberships (company_id, user_id, role_id) VALUES ($1, $2, $3)', [co.companyId, id, co.roleIds.office]);
+    await sql(
+      `UPDATE memberships
+          SET role_id = CASE WHEN user_id = $2 THEN $3::uuid ELSE $4::uuid END
+        WHERE company_id = $1 AND (user_id = $2 OR role_id = $3::uuid)`,
+      [co.companyId, id, co.roleIds.owner, co.roleIds.office],
+    );
+    (co.userIds as Record<string, string>).owner = id;
+  } else {
+    await sql('INSERT INTO memberships (company_id, user_id, role_id) VALUES ($1, $2, $3)', [co.companyId, id, co.roleIds[role]]);
+  }
   const f = randomUUID();
   await sql(`INSERT INTO files (id, company_id, kind, mime, bytes, sha256, created_by) VALUES ($1, $2, 'face', 'image/jpeg', 10, $3, $4)`, [
     f,
@@ -374,10 +385,19 @@ describe('0156 owner recovery', () => {
     }
     expect(await start('+212600000001', rnd(), '123456')).toEqual([]);
     expect(await start('nobody@example.test', rnd(), '123456')).toEqual([]);
+    const prevOwner = A.userIds.owner;
     const o = await lockedOwner(A);
     const req = rnd();
     await start(o.phone, req, '555555');
-    await sql('UPDATE memberships SET active = false WHERE company_id = $1 AND user_id = $2', [A.companyId, o.id]);
+    // Demote & deactivate o while restoring prevOwner in one statement so A keeps 1 active owner.
+    await sql(
+      `UPDATE memberships
+          SET role_id = CASE WHEN user_id = $2 THEN $4::uuid ELSE $5::uuid END,
+              active  = CASE WHEN user_id = $2 THEN false ELSE true END
+        WHERE company_id = $1 AND user_id IN ($2, $3)`,
+      [A.companyId, o.id, prevOwner, A.roleIds.office, A.roleIds.owner],
+    );
+    (A.userIds as Record<string, string>).owner = prevOwner;
     expect(await finish(req, '555555', rnd())).toEqual([]);
     expect(await start(o.phone, rnd(), '555555')).toEqual([]);
   });

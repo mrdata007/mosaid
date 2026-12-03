@@ -38,6 +38,10 @@ export function QrCode({ text, label }: { text: string; label: string }) {
 
 type EnrolStep = { kind: 'form' } | { kind: 'pin' } | { kind: 'done'; link: string };
 
+/** 1086: a person proposed as the new owner cannot be reset, unlocked or given a device meanwhile. */
+const pendingTransferText = (t: (key: 'users.errors.ownerTransferPending') => string, e: unknown): string | undefined =>
+  e instanceof ApiFailure && e.code === 'owner_transfer_pending' ? t('users.errors.ownerTransferPending') : undefined;
+
 export function EnrolDialog({ rec, onClose }: { rec: Person; onClose: () => void }) {
   const { t } = useTranslation('parametres');
   const tAuth = useTranslation('auth').t;
@@ -139,7 +143,7 @@ export function EnrolDialog({ rec, onClose }: { rec: Person; onClose: () => void
             {pinError}
           </p>
         )}
-        {failure !== null && <ErrorState error={failure} />}
+        {failure !== null && <ErrorState error={failure} message={pendingTransferText(t, failure)} />}
       </Dialog>
     );
   }
@@ -163,7 +167,7 @@ export function EnrolDialog({ rec, onClose }: { rec: Person; onClose: () => void
         </div>
       </div>
       <p className="o-settings__desc">{t('enrol.neverSent')}</p>
-      {failure !== null && <ErrorState error={failure} message={failure instanceof ApiFailure && failure.status === 403 ? t('enrol.forbidden') : undefined} />}
+      {failure !== null && <ErrorState error={failure} message={failure instanceof ApiFailure && failure.status === 403 ? t('enrol.forbidden') : pendingTransferText(t, failure)} />}
     </Dialog>
   );
 }
@@ -227,7 +231,7 @@ function PinDeviceDialog({ rec, onClose, mode }: { rec: Person; onClose: () => v
     >
       <p>{t(`pinDialog.${mode}.help`)}</p>
       {body()}
-      {failure !== null && <ErrorState error={failure} />}
+      {failure !== null && <ErrorState error={failure} message={pendingTransferText(t, failure)} />}
     </Dialog>
   );
 }
