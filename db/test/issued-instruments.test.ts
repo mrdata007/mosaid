@@ -467,6 +467,61 @@ it('refuses a generic cancel or bounce of a handed-over paper and keeps the cheq
   expect(await status()).toBe('cleared');
 });
 
+it('refuses a manual release of a handed-over paper’s bill allocation; after a cheque-module cancel it behaves as before (P1-18, 1174)', async () => {
+  const { c, who, today, confirmed, give, protectedQuery } = await ledgerIssuer();
+  const finance = c.as('finance');
+  const open = async (bill: string) => (await query<{ v: number }>(finance,
+    "SELECT open_centimes::int AS v FROM app.document_open('out',ARRAY[$1::uuid],$2)", [bill, today]))[0]!.v;
+  const live = (bill: string) => db.asAdmin(q => q<{ id: string; payment_id: string }>(
+    'SELECT id,payment_id::text FROM payment_allocations WHERE supplier_invoice_id=$1 AND released_at IS NULL', [bill]));
+  const release = (id: string, via: 'once' | 'direct' = 'once') => query(finance, via === 'once'
+    ? "SELECT app.release_allocation_once($1,'out',$2)" : 'SELECT app.release_allocation($1)', via === 'once' ? [randomUUID(), id] : [id]);
+  const payAgain = (bill: string, amount: number) => query(finance,
+    "SELECT app.record_supplier_payment_once($1,$2,'transfer',$3,$4,NULL,NULL,$5)",
+    [randomUUID(), c.p.supplier, amount, today, JSON.stringify([{ document_id: bill, amount_centimes: amount }])]);
+
+  // Handed over: release refused (wrapper and direct), nothing released, the bill stays settled, no second payment.
+  const bill = await instrumentBill(db, c, 60000, 10000);
+  const paper = await confirmed('cheque', 60000, { allocations: [{ document_id: bill, amount_centimes: 60000 }] });
+  await give(paper);
+  const [allocation] = await live(bill);
+  const { paymentId } = await value<{ paymentId: string }>(who, 'SELECT app.issued_get($1) AS v', [paper]);
+  expect(allocation!.payment_id).toBe(paymentId);
+  for (const via of ['once', 'direct'] as const) {
+    await expect(release(allocation!.id, via)).rejects.toThrow('issued_paper_managed');
+    expect(await live(bill)).toHaveLength(1);
+    expect(await open(bill)).toBe(0);
+  }
+  await expect(payAgain(bill, 60000)).rejects.toThrow('over_allocated');
+  // Deposited, then cashed through the cheque module: still refused.
+  await query(finance, "SELECT app.set_payment_status_once($1,$2,'out','deposited',$3)", [randomUUID(), paymentId, today]);
+  await expect(release(allocation!.id)).rejects.toThrow('issued_paper_managed');
+  await protectedQuery("SELECT app.instrument_outcome($1,$2,'cashed',$3,NULL,NULL)", [randomUUID(), paper, today]);
+  await expect(release(allocation!.id)).rejects.toThrow('issued_paper_managed');
+  expect(await live(bill)).toHaveLength(1);
+  expect(await open(bill)).toBe(0);
+
+  // Cancelled in the cheque module: the allocation is released there and the bill reopens (as before 1174);
+  // a manual release of that allocation answers as today (already_decided), not issued_paper_managed.
+  const bill2 = await instrumentBill(db, c, 36000, 6000);
+  const paper2 = await confirmed('cheque', 36000, { allocations: [{ document_id: bill2, amount_centimes: 36000 }] });
+  await give(paper2);
+  const [allocation2] = await live(bill2);
+  await protectedQuery("SELECT app.instrument_outcome($1,$2,'cancelled',$3,$4,NULL)", [randomUUID(), paper2, today, 'Annulation après remise']);
+  expect(await live(bill2)).toHaveLength(0);
+  expect(await open(bill2)).toBe(36000);
+  await expect(release(allocation2!.id)).rejects.toThrow('already_decided');
+
+  // An ordinary supplier payment (no issued paper; before handover a paper has no payment): release still works.
+  const bill3 = await instrumentBill(db, c, 24000, 4000);
+  await payAgain(bill3, 24000);
+  const [allocation3] = await live(bill3);
+  expect(await open(bill3)).toBe(0);
+  await release(allocation3!.id);
+  expect(await live(bill3)).toHaveLength(0);
+  expect(await open(bill3)).toBe(24000);
+});
+
 it('keeps a free-payee clearance comment out of the rejection reason', async () => {
   const { who, today, confirmed, give, protectedQuery } = await ledgerIssuer();
   const paper = await confirmed('cheque', 7800, { supplier_id: null });

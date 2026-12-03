@@ -140,6 +140,9 @@ RUBRICS.push(
     inIrBase: false, inSeniorityBase: false, ledgerKey: 'payroll_allowances', system: true, active: false, behaviour: 'exempt_allowance', exemptCode: 'transport' },
   { id: '00000000-0000-4000-8000-0000000d0102', code: 'assurance_sante', labelFr: 'Assurance maladie, part salariale', labelAr: 'التأمين الصحي، حصة الأجير', kind: 'deduction',
     inCnssBase: false, inIrBase: false, inSeniorityBase: false, ledgerKey: 'payroll_insurance', system: true, active: true, behaviour: 'health_insurance', exemptCode: null },
+  // 1175: the rounding of the net to pay ("Arrondies"), a system gain after the net.
+  { id: '00000000-0000-4000-8000-0000000d0104', code: 'arrondi_net', labelFr: 'Arrondies', labelAr: 'فرق التقريب', kind: 'gain', inCnssBase: false,
+    inIrBase: false, inSeniorityBase: false, ledgerKey: 'payroll_wages', system: true, active: true, behaviour: null, exemptCode: null },
   { id: '00000000-0000-4000-8000-0000000d0103', code: 'remboursement_frais', labelFr: 'Remboursement de frais justifiés', labelAr: 'استرجاع مصاريف مثبتة', kind: 'refund',
     inCnssBase: false, inIrBase: false, inSeniorityBase: false, ledgerKey: 'payroll_allowances', system: true, active: true, behaviour: null, exemptCode: null },
 );
@@ -459,6 +462,23 @@ describe('Paie screens', { timeout: 60_000 }, () => {
     const changes = screen.getByRole('region', { name: 'Changements depuis le mois dernier' });
     expect(await within(changes).findByText('Net à payer', {}, T)).toBeInTheDocument();
     expect(await within(changes).findByText('RIB changé depuis la dernière paie', {}, T)).toBeInTheDocument();
+  });
+
+  it('a person card: Arrondies is shown after the net, never among the gains (1175)', async () => {
+    const a = amina();
+    const rounded: Person = { ...a, lines: [...a.lines, line('arrondi_net', 'gain', 6, { gainCentimes: 70 })],
+      totals: { ...a.totals!, net_to_pay_centimes: 608_500, net_rounding_centimes: 70 } };
+    renderAt(at('calcul', `&p=${E(1)}`), { get: (id) => (id === PREV ? prevRun() : run({ people: [rounded] })) });
+    expect(await screen.findByRole('heading', { name: 'Amina Démo' }, T)).toBeInTheDocument();
+    const gains = await screen.findByRole('region', { name: 'Gains' });
+    expect(await within(gains).findByText('Salaire de base', {}, T)).toBeInTheDocument();
+    expect(within(gains).queryByText('Arrondies')).toBeNull();
+    const deductions = screen.getByRole('region', { name: 'Retenues' });
+    const net = within(deductions).getByText('Net');
+    const rounding = within(deductions).getByText('Arrondies');
+    expect(net.compareDocumentPosition(rounding) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(within(deductions).getByText(/0,70/)).toBeInTheDocument();
+    expect(screen.getAllByText(/6\s?085,00/).length).toBeGreaterThan(0);
   });
 
   it('cancel a draft: run_cancel, then back to the list', async () => {
