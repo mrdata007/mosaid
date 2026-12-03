@@ -9,6 +9,7 @@ import type { PermissionCode, PermissionNeeds } from '../../apps/permissions';
 import type { RecordKind } from '../../apps/record-links';
 import type { LabelKey } from '../../apps/registry';
 import type { ChatterRecord } from '../chatter/Chatter';
+import type { ScanHit } from '../scan/resolve';
 
 export type FieldWidget = 'phone' | 'char' | 'text' | 'many2one' | 'date' | 'money' | 'selection' | 'boolean' | 'tags' | 'file';
 
@@ -132,6 +133,14 @@ export interface LinesDef<D, L> {
   useHiddenColumns?: (lines: L[]) => readonly string[];
   /** A block under the lines with the draft in hand (e.g. GW2: the price proposal of changed lines, the Remise button). */
   extra?: ComponentType<{ draft: D; editable: boolean; onChange: (draft: D) => void }>;
+  /**
+   * Camera scan (views/scan, Ali 2026-12-03): a "Scanner" button over the editable lines. useApply (a hook) gives the
+   * rule: the scanned item into the lines (the new lines + the sentence said on the sheet), or a plain refusal.
+   */
+  scan?: {
+    titleKey: LabelKey;
+    useApply: () => (lines: L[], hit: ScanHit, qty: number) => { lines: L[]; text: string } | { refused: string };
+  };
 }
 
 export interface FormAction<R> {

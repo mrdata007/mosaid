@@ -4,6 +4,7 @@
 // Then WIRING_AUDIT P0-2: a handed-over cheque cancelled through the generic supplier_payments.set_status
 // op and through a bank-match bounce, then the bill paid again.
 // Then WIRING_AUDIT P1-18: a handed-over cheque's bill allocation released by hand (refused, 1174).
+// Then WIRING_AUDIT P1-1: lot LOT-A1 received again with another expiry (refused, 1240).
 // Fictitious data only. Helpers are local on purpose (chains are written in parallel).
 import { createHash, randomUUID } from 'node:crypto';
 import { DEFAULT_PRINT_PROFILE } from '@erp/contract';
@@ -548,5 +549,27 @@ describe('chain 02: procure to pay + cheque locks', () => {
     expect((await paymentRow(paymentId)).status).toBe('recorded');
     expect(await paperRow(paper)).toMatchObject({ state: 'given', outcome: null });
     expect(await assertLedgerBalanced(seq)).toEqual([]);
+  });
+
+  // ---------------- WIRING_AUDIT P1-1 ----------------
+  it('P1-1: lot LOT-A1 received again with another expiry -> 409 batch_expiry_conflict, nothing posted; the same expiry posts', async () => {
+    const line = { itemId: lotItem, unitId: L.cat.piece, qty: 1, batchNumber: 'LOT-A1', expiryDate: '2027-12-31' };
+    const rc = (await data<{ id: string }>('receipts.draft', 'magasin', { clientEventId: randomUUID(), supplierId: L.p.supplier, lines: [line] })).id;
+    await data('receipts.update', 'achats', {
+      clientEventId: randomUUID(), receiptId: rc, header: { locationId: storeA }, lines: [{ ...line, lineTotalCentimes: 18000, vatCentimes: 3000 }],
+    });
+    const before = await stockAt(lotItem, storeA, batchId);
+    const refused = await op('receipts.post', 'achats', { clientEventId: randomUUID(), receiptId: rc });
+    expect([refused.status, refused.body]).toEqual([409, { code: 'batch_expiry_conflict' }]);
+    const [state] = await admin<{ status: string }>('SELECT status::text FROM receipts WHERE id=$1', [rc]);
+    expect(state!.status).toBe('draft');
+    const [lot] = await admin<{ expiry: string }>('SELECT expiry_date::text AS expiry FROM batches WHERE id=$1', [batchId]);
+    expect(lot!.expiry).toBe('2027-06-30');
+    expect(await stockAt(lotItem, storeA, batchId)).toBe(before);
+    await data('receipts.update', 'achats', {
+      clientEventId: randomUUID(), receiptId: rc, lines: [{ ...line, expiryDate: '2027-06-30', lineTotalCentimes: 18000, vatCentimes: 3000 }],
+    });
+    await data('receipts.post', 'achats', { clientEventId: randomUUID(), receiptId: rc });
+    expect(Number(await stockAt(lotItem, storeA, batchId))).toBe(Number(before) + 1);
   });
 });

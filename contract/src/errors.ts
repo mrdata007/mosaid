@@ -103,6 +103,10 @@ export const DB_CODES = [
   // 0140 / 0141 Marchés AI (409): the AI task is off for this company (switch set by us), the
   // month's AI budget would be passed by the next call, another AI task runs on this tender.
   'ai_budget_exceeded',
+  // 1131 (409): the company's owner has not accepted the latest 'ai_data' text: no AI or voice call leaves.
+  'ai_data_not_accepted',
+  // 1130 (409): the text accepted is not the latest version of its kind, or not the exact text stored.
+  'terms_outdated',
   'ai_busy',
   'ai_disabled',
   // 0054: stock.revalue when the value changed since the user saw it.
@@ -332,6 +336,10 @@ export const DB_CODES = [
   'later_regularisation_posted',
   // Payroll C7 (0976): a mandatory payslip mention is missing at the first print (409, detail = the mention codes).
   'payslip_incomplete',
+  // 1177: the opening year to date is locked once a payslip of the person's year is posted (409); exempt amounts above
+  // the gross outside the taxable gross (400).
+  'opening_ytd_locked',
+  'opening_ytd_exempt_over',
   // W4-4 (1030): an occasional payment by cheque is refused until it goes through the cheque register (0991) (409).
   'occasional_cheque_unsupported',
   // 1120 CNSS e-BDS: a préétabli file that is not one (400, detail 'line N'), of another month or another affiliate, or the

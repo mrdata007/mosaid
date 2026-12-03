@@ -7,6 +7,7 @@ import { PaieSettingsPage } from './reglages';
 import { OccasionalPage } from './occasionnels';
 import { CnssPage } from './cnss';
 import { DeclarationPage } from './declaration';
+import { ReprisePage } from './reprise';
 import { PaiePage } from './runs';
 
 export const SCREENS: AppScreens = {
@@ -15,4 +16,5 @@ export const SCREENS: AppScreens = {
   occasionnels: { page: OccasionalPage },
   cnss: { page: CnssPage },
   declaration: { page: DeclarationPage },
+  reprise: { page: ReprisePage },
 };
