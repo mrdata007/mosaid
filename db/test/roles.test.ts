@@ -209,12 +209,28 @@ describe('owner role is locked', () => {
 });
 
 describe('last owner', () => {
-  it('the only owner cannot be moved; with a second owner first (set up by the superuser) it works; then the remaining one is protected', async () => {
+  it('the only owner cannot be moved; even superuser cannot create a second owner; after transfer, the new owner is protected', async () => {
     const C = await seedCompany(t, 'Atelier C');
     await expect(setMemberRole(ctx(C, 'owner'), C.userIds.owner, C.roleIds.office)).rejects.toThrow('last_owner');
-    // 0930: no op gives the owner role any more; the second owner is set up by the superuser here.
-    await t.asAdmin((q) => q('UPDATE memberships SET role_id = $1 WHERE company_id = $2 AND user_id = $3', [C.roleIds.owner, C.companyId, C.userIds.admin]));
-    await setMemberRole(ctx(C, 'owner'), C.userIds.owner, C.roleIds.office);
+    // 1085: even superuser cannot assign a second owner.
+    await expect(
+      t.asAdmin((q) => q('UPDATE memberships SET role_id = $1 WHERE company_id = $2 AND user_id = $3', [C.roleIds.owner, C.companyId, C.userIds.admin])),
+    ).rejects.toThrow('owner_role_not_assignable');
+    // Transfer ownership cleanly via request + confirm (nominee must hold a PIN).
+    await t.asAdmin((q) =>
+      q(
+        `INSERT INTO auth.credentials (user_id, phone_e164, pin_hash, pin_salt, pin_set_at, email, email_verified_at)
+         VALUES ($1, '+212600112299', 'scrypt$h', 's', now(), 'n-' || md5(random()::text) || '@example.test', now())
+         ON CONFLICT (user_id) DO UPDATE SET email = coalesce(auth.credentials.email, EXCLUDED.email), email_verified_at = now(), pin_hash = 'scrypt$h', pin_salt = 's', pin_set_at = now()`,
+        [C.userIds.admin],
+      ),
+    );
+    const [req] = await t.asUser(ctx(C, 'owner'), (q) =>
+      q<{ id: string }>('SELECT app.request_owner_transfer($1, $2)::text AS id', [C.userIds.admin, C.roleIds.office]),
+    );
+    await t.asUser(ctx(C, 'admin'), (q) =>
+      q('SELECT app.confirm_owner_transfer($1)', [req!.id]),
+    );
     await expect(setMemberRole(ctx(C, 'admin'), C.userIds.admin, C.roleIds.office)).rejects.toThrow('last_owner');
     // The demoted first owner is no longer allowed to manage people.
     await expect(setMemberRole(ctx(C, 'owner'), C.userIds.worker, C.roleIds.rep)).rejects.toThrow('forbidden_role');
@@ -251,11 +267,12 @@ describe('only owners manage roles and people', () => {
     }
   });
 
-  it("A's admin updating his own membership to the owner role changes 0 rows", async () => {
-    const rows = await t.asUser(ctx(A, 'admin'), (q) =>
-      q('UPDATE memberships SET role_id = $1 WHERE user_id = $2 RETURNING user_id', [A.roleIds.owner, A.userIds.admin]),
-    );
-    expect(rows.length).toBe(0);
+  it("A's admin cannot update his own membership to the owner role (1296: no direct UPDATE)", async () => {
+    await expect(
+      t.asUser(ctx(A, 'admin'), (q) =>
+        q('UPDATE memberships SET role_id = $1 WHERE user_id = $2 RETURNING user_id', [A.roleIds.owner, A.userIds.admin]),
+      ),
+    ).rejects.toThrow(/permission denied/);
     const m = await t.asAdmin((q) =>
       q<{ role_id: string }>('SELECT role_id::text FROM memberships WHERE company_id = $1 AND user_id = $2', [A.companyId, A.userIds.admin]),
     );

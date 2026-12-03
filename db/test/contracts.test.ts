@@ -214,6 +214,84 @@ describe('avenants and the current amount', () => {
       'already_decided',
     );
   });
+
+  it('#97: non-revisable contract with null revision_vat_rate_bp accepts 0 MAD time-extension avenant; non-zero still requires a VAT rate', async () => {
+    const K = await createContract(t, A, {
+      lines: [
+        { price_no: '1', designation: 'Travaux', unit: 'm3', quantity: 100, unit_price_centimes: 5000, vat_rate_bp: 2000 },
+        { price_no: '2', designation: 'Fournitures', unit: 'U', quantity: 10, unit_price_centimes: 10000, vat_rate_bp: 1000 },
+      ],
+    });
+    const meta = await admin<{ revisable: boolean; rev_vat: number | null; complete: boolean }>(
+      'SELECT revisable, revision_vat_rate_bp AS rev_vat, app._contract_terms_complete(c.*) AS complete FROM contracts c WHERE id = $1',
+      [K],
+    );
+    expect(meta[0]).toEqual({ revisable: false, rev_vat: null, complete: true });
+    await so(K, { kind: 'commencement', notified_on: '2026-01-05', effective_on: '2026-01-15' });
+    const before = (await deadline(K, '2026-03-01'))[0]!;
+    // 0 MAD time extension succeeds without any VAT rate, updates to signe, approves, and extends deadline.
+    const av0 = await A.val<string>(A.as('ventes'), 'SELECT app.amendment_save($1, NULL, $2::jsonb)::text AS v', [
+      K,
+      JSON.stringify({ reason: 'Prolongation sans incidence financière', amount_change_ht_centimes: 0, days_change: 30 }),
+    ]);
+    const r0 = await admin<{ ht: string; vat: string; ttc: string; rate: number | null; days: number }>(
+      'SELECT amount_change_ht_centimes::text AS ht, amount_change_vat_centimes::text AS vat, amount_change_ttc_centimes::text AS ttc, vat_rate_bp AS rate, days_change AS days FROM contract_amendments WHERE id = $1',
+      [av0],
+    );
+    expect(r0[0]).toEqual({ ht: '0', vat: '0', ttc: '0', rate: null, days: 30 });
+    await A.call(A.as('ventes'), 'SELECT app.amendment_save($1, $2, $3::jsonb)', [K, av0, JSON.stringify({ status: 'signe' })]);
+    await A.call(A.as('ventes'), 'SELECT app.amendment_approve($1, $2::date)', [av0, '2026-02-01']);
+    expect((await deadline(K, '2026-03-01'))[0]!.extension_days).toBe(before.extension_days + 30);
+
+    // Non-zero (positive or negative) without vat_rate_bp is still refused (terms_incomplete).
+    await expect(
+      A.call(A.as('ventes'), 'SELECT app.amendment_save($1, NULL, $2::jsonb)', [
+        K,
+        JSON.stringify({ reason: 'Travaux en plus', amount_change_ht_centimes: 100_000 }),
+      ]),
+    ).rejects.toThrow('terms_incomplete');
+    await expect(
+      A.call(A.as('ventes'), 'SELECT app.amendment_save($1, NULL, $2::jsonb)', [
+        K,
+        JSON.stringify({ reason: 'Diminution', amount_change_ht_centimes: -50_000 }),
+      ]),
+    ).rejects.toThrow('terms_incomplete');
+
+    // Non-zero with explicit vat_rate_bp succeeds and computes VAT/TTC.
+    const avAmt = await A.val<string>(A.as('ventes'), 'SELECT app.amendment_save($1, NULL, $2::jsonb)::text AS v', [
+      K,
+      JSON.stringify({ reason: 'Travaux en plus', amount_change_ht_centimes: 100_000, vat_rate_bp: 1000 }),
+    ]);
+    const rAmt = await admin<{ ht: string; vat: string; ttc: string; rate: number | null }>(
+      'SELECT amount_change_ht_centimes::text AS ht, amount_change_vat_centimes::text AS vat, amount_change_ttc_centimes::text AS ttc, vat_rate_bp AS rate FROM contract_amendments WHERE id = $1',
+      [avAmt],
+    );
+    expect(rAmt[0]).toEqual({ ht: '100000', vat: '10000', ttc: '110000', rate: 1000 });
+
+    // Editing a 0 MAD avenant to non-zero without a rate is refused; setting back to 0 zeroes VAT/TTC.
+    const avEdit = await A.val<string>(A.as('ventes'), 'SELECT app.amendment_save($1, NULL, $2::jsonb)::text AS v', [
+      K,
+      JSON.stringify({ reason: 'Avenant éditable', days_change: 5 }),
+    ]);
+    await expect(
+      A.call(A.as('ventes'), 'SELECT app.amendment_save($1, $2, $3::jsonb)', [K, avEdit, JSON.stringify({ amount_change_ht_centimes: 20_000 })]),
+    ).rejects.toThrow('terms_incomplete');
+    await A.call(A.as('ventes'), 'SELECT app.amendment_save($1, $2, $3::jsonb)', [
+      K,
+      avEdit,
+      JSON.stringify({ amount_change_ht_centimes: 20_000, vat_rate_bp: 2000 }),
+    ]);
+    await A.call(A.as('ventes'), 'SELECT app.amendment_save($1, $2, $3::jsonb)', [
+      K,
+      avEdit,
+      JSON.stringify({ amount_change_ht_centimes: 0, vat_rate_bp: null }),
+    ]);
+    const rEdit = await admin<{ ht: string; vat: string; ttc: string; rate: number | null }>(
+      'SELECT amount_change_ht_centimes::text AS ht, amount_change_vat_centimes::text AS vat, amount_change_ttc_centimes::text AS ttc, vat_rate_bp AS rate FROM contract_amendments WHERE id = $1',
+      [avEdit],
+    );
+    expect(rEdit[0]).toEqual({ ht: '0', vat: '0', ttc: '0', rate: null });
+  });
 });
 
 describe('guarantees and receptions', () => {

@@ -179,12 +179,19 @@ test('#122: the Drive workspace panel mirrors its padding in Arabic', async ({ p
     await expect(page.getByRole('button', { name: /Attestation fiscale 2026/ })).toBeVisible();
     return workspace.evaluate((el) => {
       const css = getComputedStyle(el);
-      return { start: css.paddingInlineStart, end: css.paddingInlineEnd };
+      const row = el.querySelector('.o-docs__ws');
+      const rowCss = row ? getComputedStyle(row) : null;
+      const caretRow = el.querySelector('.o-docs__ws-line .o-docs__caret + .o-docs__ws');
+      const caretRowCss = caretRow ? getComputedStyle(caretRow) : null;
+      return {
+        panel: { start: css.paddingInlineStart, end: css.paddingInlineEnd },
+        row: rowCss ? { start: rowCss.paddingInlineStart, end: rowCss.paddingInlineEnd } : null,
+        caretRow: caretRowCss ? { start: caretRowCss.paddingInlineStart, end: caretRowCss.paddingInlineEnd } : null,
+      };
     });
   }
 
   const french = await readPadding('fr');
   const arabic = await readPadding('ar');
-  test.fail(true, '#122: the Drive panel currently uses physical left and right padding');
   expect(arabic).toEqual(french);
 });

@@ -48,6 +48,9 @@ ALLOWLIST.add('finance_rule_permissions');
 // Payroll C11 (1110): the DGI commune list of the salary declaration (Annexe 2, DTS v5.1), global reference data; RLS on,
 // no policy, no grant (read through app.payroll_dts_communes, payroll guard).
 ALLOWLIST.add('dts_communes');
+// 1130: the published CGU / privacy / AI data / guidelines texts, global and immutable; RLS on, no policy, no grant
+// (read through app.terms_pending / terms_text / terms_overview, written only by app.admin_publish_terms).
+ALLOWLIST.add('terms_documents');
 // W5-4a (1210): global Moroccan public procurement legal safe bands (Décret 2-22-431 art. 43-44), immutable platform
 // reference data; RLS on, no policy, no app_user grant (read through app.bid_price_band / app.bid_price_help).
 ALLOWLIST.add('tender_legal_bands');
@@ -160,7 +163,7 @@ describe('RLS meta', () => {
   for (const name of ['pay_runs', 'pay_run_employees']) OWNER_POLICY.add(name);
   // 0991: cheque books and drafts also use forced RLS with definer-only reads and writes.
   for (const name of ['instrument_books', 'instrument_leaves', 'issued_instruments', 'issued_instrument_allocations',
-    'instrument_layouts', 'printer_profiles', 'print_jobs']) {
+    'issued_instrument_bank_links', 'instrument_layouts', 'printer_profiles', 'print_jobs']) {
     OWNER_POLICY.add(name);
   }
   // Payroll C6 (0959): payslips and their lines, same rules.
@@ -189,6 +192,8 @@ describe('RLS meta', () => {
   OWNER_POLICY.add('company_onboarding_metadata');
   // 0329: the Art. 193 flag saved per money write, definer functions only.
   OWNER_POLICY.add('cgi_write_warnings');
+  // 1086: owner transfer requests, forced RLS and definer functions only.
+  OWNER_POLICY.add('owner_transfers');
   it('every policy is written TO app_user only (chatter tables: TO app_owner, no app_user privilege)', async () => {
     const bad = (await publicTables()).filter((r) => r.non_app_user_policies > 0 && !OWNER_POLICY.has(r.name)).map((r) => r.name);
     expect(bad).toEqual([]);

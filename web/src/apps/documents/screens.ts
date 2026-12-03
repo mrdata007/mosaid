@@ -14,6 +14,7 @@ import type { AppScreens, LabelKey } from '../registry';
 import { DrivePage } from './DrivePage';
 import { EspacesPage, ESPACE_FORM } from './espaces';
 import { EtiquettesPage } from './etiquettes';
+import { docTypeName } from './Inspector';
 import './documents.css';
 
 const k = (s: string) => `documents:${s}` as LabelKey;
@@ -32,7 +33,8 @@ export const PIECES_LIST = defineList({
   rowId: (r: Doc) => r.id,
   columns: [
     { id: 'name', labelKey: k('pieces.columns.name'), widget: 'text', value: (r: Doc) => r.name, sort: 'name', grow: true, strong: true },
-    { id: 'docType', labelKey: k('pieces.columns.docType'), widget: 'text', value: (r: Doc) => r.docType, width: 180 },
+    // the type in words (FR / AR), not its code: a vault type's name, a free type's own code (audit 2026-12-01)
+    { id: 'docType', labelKey: k('pieces.columns.docType'), widget: 'text', value: (r: Doc) => (r.docType ? docTypeName(r.docType) : null), width: 180 },
     { id: 'folder', labelKey: k('pieces.columns.folder'), widget: 'text', value: (r: Doc) => r.folderName, width: 140 },
     { id: 'issuedOn', labelKey: k('pieces.columns.issuedOn'), widget: 'date', value: (r: Doc) => r.issuedOn, width: 110 },
     { id: 'expiresOn', labelKey: k('pieces.columns.expiresOn'), widget: 'date', value: (r: Doc) => r.expiresOn, sort: 'expires', width: 110 },

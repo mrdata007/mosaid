@@ -128,6 +128,11 @@ export const NoticeKind = z.enum([
   // 0691 GA-02: a first sign-in resumed at the PIN step in a new browser (password saved, no PIN yet)
   'pin_setup_resumed',
   'issued_paper_rejected',
+  // 1086: owner transfer initiated (owner tamper alarm), requested (nominee), cancelled, or completed
+  'owner_transfer_initiated',
+  'owner_transfer_requested',
+  'owner_transfer_cancelled',
+  'owner_transferred',
 ]);
 /** The caller's own last 30 notices (60 days), newest first. Only owners and admins ever have any. */
 export const noticesMine = defineOp({
@@ -237,6 +242,53 @@ export const peopleRename = defineOp({
 export const peopleSetFace = defineOp({
   name: 'people.set_face',
   input: z.strictObject({ userId: Id, facePhotoPath: PhotoPath }),
+  output: Ok,
+  stepUp: true,
+});
+
+// ---- 1086: owner transfer (PIN + new-owner confirmation) --------------------------------------------
+
+export const OwnerTransferView = z.strictObject({
+  id: Id,
+  fromUserId: Id,
+  fromName: z.string(),
+  toUserId: Id,
+  toName: z.string(),
+  demoteRoleId: Id,
+  demoteRoleName: z.string(),
+  createdAt: z.string(),
+  expiresAt: z.string(),
+  canConfirm: z.boolean(),
+  canCancel: z.boolean(),
+});
+
+/** Current pending owner transfer (only visible to the current owner or the proposed new owner). */
+export const ownerTransferGet = defineOp({
+  name: 'company.owner_transfer_get',
+  input: z.strictObject({}),
+  output: OwnerTransferView.nullable(),
+});
+
+/** Owner only (fresh PIN): initiate a transfer of ownership to an active non-shop member, naming the owner's new role. */
+export const ownerTransferRequest = defineOp({
+  name: 'company.owner_transfer_request',
+  input: z.strictObject({ toUserId: Id, demoteRoleId: Id }),
+  output: IdAnswer,
+  stepUp: true,
+});
+
+/** Proposed new owner only (fresh PIN): confirm ownership transfer, atomically swapping roles in one statement. */
+export const ownerTransferConfirm = defineOp({
+  name: 'company.owner_transfer_confirm',
+  input: z.strictObject({ transferId: Id }),
+  output: Ok,
+  stepUp: true,
+});
+
+/** Owner only (fresh PIN): cancel a pending ownership transfer before the nominee confirms. */
+export const ownerTransferCancel = defineOp({
+  name: 'company.owner_transfer_cancel',
+  input: z.strictObject({ transferId: Id }),
   output: Ok,
   stepUp: true,
 });
@@ -364,6 +416,10 @@ export const PEOPLE_OPS = [
   recoverySetChannel,
   peopleRename,
   peopleSetFace,
+  ownerTransferGet,
+  ownerTransferRequest,
+  ownerTransferConfirm,
+  ownerTransferCancel,
   rolesList,
   rolesAssignable,
   rolesCreate,

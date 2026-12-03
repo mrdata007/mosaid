@@ -63,24 +63,24 @@ export function LoginPage() {
     }
   }
 
+  // the same split screen as the password sign-in: one main button (spinner while signing in), the rest as text links
   return (
-    <AuthCard title={t('login.title')}>
-      <p className="mo-auth__hello">{s.displayName ? t('login.hello', { name: s.displayName }) : t('login.helloNoName')}</p>
-      <form onSubmit={submit} noValidate>
+    <AuthCard title={t('login.title')} aside={<SignInAside />}>
+      <p className="mo-auth__help">{s.displayName ? t('login.hello', { name: s.displayName }) : t('login.helloNoName')}</p>
+      <form className="mo-auth__form" onSubmit={submit} noValidate aria-busy={busy}>
         <PinField label={t('pin.label')} value={pin} onChange={setPin} invalid={error !== null} autoFocus />
         <AuthError text={error} />
-        <button className="mo-auth__submit" type="submit" disabled={pin.length !== PIN_LENGTH || busy}>
-          {t('pin.submit')}
+        <button className="mo-auth__submit" type="submit" disabled={pin.length !== PIN_LENGTH || busy} aria-busy={busy}>
+          {busy && <span className="mo-auth__spinner" aria-hidden="true" />}
+          {t(busy ? 'password.working' : 'pin.submit')}
         </button>
       </form>
-      <button className="mo-auth__secondary" type="button" onClick={() => { s.forgetIdentity(); setOtherAccount(true); }}>
-        {t('login.otherAccount')}
-      </button>
-      {s.isOwner === false ? (
-        <p className="mo-auth__hint mo-auth__hint--center">{t('login.staffForgotPin')}</p>
-      ) : (
-        <RecoverLink />
-      )}
+      <div className="mo-auth__more">
+        <button className="mo-auth__textlink" type="button" onClick={() => { s.forgetIdentity(); setOtherAccount(true); }}>
+          {t('login.otherAccount')}
+        </button>
+        {s.isOwner === false ? <p className="mo-auth__hint">{t('login.staffForgotPin')}</p> : <RecoverLink variant="link" />}
+      </div>
     </AuthCard>
   );
 }

@@ -47,6 +47,12 @@ describe('issue-credentials --new-test-owner', () => {
   it('seeded test company with credential-less members: dry run, then one new owner with a +999 identifier and a sheet', async () => {
     const before = await members(seeded);
     expect(before).toBeGreaterThan(0);
+    // Custom role with template_key IS NULL sorting alphabetically before 'office' must NOT beat 'office'.
+    await t.db.query(
+      `INSERT INTO public.company_roles (company_id, name, template_key, draft_only, is_owner, active)
+       VALUES ($1, 'Aaa Custom', NULL, false, false, true)`,
+      [seeded.companyId],
+    );
     const args = ['--company', seeded.companyId, '--new-test-owner', 'Opérateur essai'];
     expect(await runIssueCredentials(args, cli())).toBe(2);
     expect(await members(seeded)).toBe(before);
@@ -56,6 +62,23 @@ describe('issue-credentials --new-test-owner', () => {
     expect(c).toHaveLength(1);
     expect(c[0]!.phone_e164).toMatch(/^\+999\d{12}$/);
     expect(lines.join('\n')).toContain('Test owner');
+    const owners = await t.db.query<{ user_id: string }>(
+      `SELECT m.user_id::text AS user_id
+         FROM public.memberships m
+         JOIN public.company_roles r ON r.company_id = m.company_id AND r.id = m.role_id
+        WHERE m.company_id = $1 AND r.is_owner`,
+      [seeded.companyId],
+    );
+    expect(owners).toHaveLength(1);
+    expect(owners[0]!.user_id).not.toBe(seeded.userIds.owner);
+    const [demoted] = await t.db.query<{ template_key: string | null }>(
+      `SELECT r.template_key
+         FROM public.memberships m
+         JOIN public.company_roles r ON r.company_id = m.company_id AND r.id = m.role_id
+        WHERE m.company_id = $1 AND m.user_id = $2`,
+      [seeded.companyId, seeded.userIds.owner],
+    );
+    expect(demoted?.template_key).toBe('office');
     // the new owner now holds credentials: a second one is refused
     expect(await runIssueCredentials([...args, '--confirm'], cli())).toBe(1);
     expect(await members(seeded)).toBe(before + 1);

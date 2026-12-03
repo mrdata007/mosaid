@@ -37,6 +37,18 @@ export function formatMoney(centimes: number, currency = CURRENCY_LABEL): string
   return `${formatNumber2(centimes / 100)}${BEFORE_CURRENCY}${currency}`;
 }
 
+/** Formats a signed integer centimes bigint/string using the app's standard spacing and currency label. */
+export function formatBigIntMoney(centimes: bigint | string, currency = CURRENCY_LABEL): string {
+  const n = typeof centimes === 'bigint' ? centimes : BigInt(centimes);
+  if (n >= BigInt(Number.MIN_SAFE_INTEGER) && n <= BigInt(Number.MAX_SAFE_INTEGER)) {
+    return formatMoney(Number(n), currency);
+  }
+  const abs = n < 0n ? -n : n;
+  const whole = (abs / 100n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, GROUP);
+  const frac = (abs % 100n).toString().padStart(2, '0');
+  return `${n < 0n ? '-' : ''}${whole},${frac}${BEFORE_CURRENCY}${currency}`;
+}
+
 /** Display recognized Moroccan numbers in dialling groups. Preserve other numbers verbatim. */
 export function formatPhone(value: string): string {
   const digits = value.replace(/[\s().-]/g, '');
