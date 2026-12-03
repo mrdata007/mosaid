@@ -1,12 +1,14 @@
 // Paie C8: posted run bank files (SIMT 34 / configurable CSV), run payments (wages, CNSS, IR, CIMR)
 // and employee mid-month advances (3431) with signed PDF receipt download.
 import {
+  meCompany,
   payrollAdvanceGive,
   payrollAdvancesList,
   payrollPaymentSources,
   payrollRunPay,
   payrollRunPaymentsList,
   payrollTransferBatchesList,
+  payrollTransferBatchVoid,
   type OpOutput,
 } from '@erp/contract';
 import { useQueryClient } from '@tanstack/react-query';
@@ -474,6 +476,46 @@ export function RecordPaymentDialog({
   );
 }
 
+/** 1171 (P1-12): the owner voids an exported transfer file (a reason; the PIN comes with the op). */
+export function VoidTransferDialog({ batchId, onClose }: { batchId: string; onClose: () => void }) {
+  const { t } = useTranslation('paie');
+  const id = useId();
+  const client = useApiClient();
+  const eventFor = useEventFor();
+  const write = useWrite();
+  const [reason, setReason] = useState('');
+
+  function submit() {
+    const body = { batchId, reason: reason.trim() };
+    if (!body.reason) return;
+    void write.run(
+      () => client.callOp(payrollTransferBatchVoid, { ...body, clientEventId: eventFor(body) }),
+      t('transfer.voided'),
+      onClose,
+    );
+  }
+
+  return (
+    <Dialog
+      title={t('transfer.void')}
+      onClose={onClose}
+      buttons={[
+        { label: t('transfer.voidConfirm'), destructive: true, disabled: write.busy || reason.trim() === '', onClick: submit },
+        { label: t('transfer.voidClose'), disabled: write.busy, onClick: onClose },
+      ]}
+    >
+      <div className="o-pa-form">
+        <p className="o-pa-note" data-tone="warning">{t('transfer.voidHelp')}</p>
+        <div className="o-pa-field">
+          <label className="o-field__label" htmlFor={`${id}-reason`}>{t('transfer.voidReason')}</label>
+          <textarea id={`${id}-reason`} className="o-field__input" rows={3} maxLength={300} value={reason} onChange={(e) => setReason(e.target.value)} />
+        </div>
+        <RefusalLine code={write.refusal} />
+      </div>
+    </Dialog>
+  );
+}
+
 export function PostedRunSettlements({ run }: { run: Run }) {
   const { t } = useTranslation('paie');
   const granted = usePermissions();
@@ -481,8 +523,11 @@ export function PostedRunSettlements({ run }: { run: Run }) {
   const canPay = granted.has('payroll.pay');
   const paymentsQ = useOp(payrollRunPaymentsList, { runId: run.id });
   const batchesQ = useOp(payrollTransferBatchesList, { runId: run.id });
+  const company = useOp(meCompany, {});
+  const isOwner = company.data?.isOwner === true;
   const [showTransfer, setShowTransfer] = useState(false);
   const [showPayment, setShowPayment] = useState(false);
+  const [voidBatch, setVoidBatch] = useState<string | null>(null);
 
   const summary = paymentsQ.data;
   const rows: PaymentKind[] = summary && summary.totals.cimr.dueCentimes > 0
@@ -561,8 +606,19 @@ export function PostedRunSettlements({ run }: { run: Run }) {
               return (
                 <li key={b.id} className="o-pa-row">
                   <span className="o-pa-row__label">
-                    <span>{b.fileName}</span>
+                    <span className="o-pa-chips">
+                      <span>{b.fileName}</span>
+                      {b.voidedAt && <Chip tone="neutral">{t('transfer.voidedChip')}</Chip>}
+                    </span>
                     <span className="o-pa-row__detail">{meta}</span>
+                    {b.voidedAt && b.voidReason && (
+                      <span className="o-pa-row__detail">{t('transfer.voidedLine', { reason: b.voidReason })}</span>
+                    )}
+                    {!b.voidedAt && isOwner && canPay && (
+                      <button type="button" className="o-btn o-btn--secondary" onClick={() => setVoidBatch(b.id)}>
+                        {t('transfer.void')}
+                      </button>
+                    )}
                   </span>
                   <span className="o-pa-row__amount"><Money centimes={b.totalCentimes} /></span>
                 </li>
@@ -574,6 +630,7 @@ export function PostedRunSettlements({ run }: { run: Run }) {
 
       {showTransfer && <TransferFileDialog runId={run.id} onClose={() => setShowTransfer(false)} />}
       {showPayment && <RecordPaymentDialog runId={run.id} summary={summary} onClose={() => setShowPayment(false)} />}
+      {voidBatch && <VoidTransferDialog batchId={voidBatch} onClose={() => setVoidBatch(null)} />}
     </div>
   );
 }
