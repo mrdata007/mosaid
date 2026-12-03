@@ -69,6 +69,26 @@ ALTER TABLE public.issued_instruments
   ADD CHECK (non_supplier_category IS NULL OR (supplier_id IS NULL AND expense_id IS NULL)),
   ADD CHECK ((non_supplier_category IS NULL) = (account_code IS NULL));
 
+-- Widen ledger_payroll_settlement_events.source_event (1000:14) so rejected/cancelled payroll cheques
+-- record their offsetting settlement event matching _ledger_reverse_entry's ledger_source_events key.
+DO $$
+DECLARE
+  c record;
+BEGIN
+  FOR c IN
+    SELECT conname
+      FROM pg_constraint
+     WHERE conrelid = 'public.ledger_payroll_settlement_events'::regclass AND contype = 'c'
+       AND pg_get_constraintdef(oid) LIKE '%source_event%'
+  LOOP
+    EXECUTE format('ALTER TABLE public.ledger_payroll_settlement_events DROP CONSTRAINT %I', c.conname);
+  END LOOP;
+END $$;
+
+ALTER TABLE public.ledger_payroll_settlement_events
+  ADD CONSTRAINT ledger_payroll_settlement_events_source_event_check
+    CHECK (source_event IN ('pay', 'advance', 'cheque_rejected', 'cheque_cancelled'));
+
 CREATE FUNCTION app._cheque_payroll_allowed(p_category text, p_write boolean) RETURNS boolean
   LANGUAGE plpgsql STABLE
   SET search_path = pg_catalog, app, public, pg_temp
@@ -489,6 +509,10 @@ DECLARE i public.issued_instruments; prior uuid; current_status app.payment_stat
   rejection text;
   rev_source text;
   rev_label text;
+  v_rev uuid;
+  v_rev_day date;
+  v_rev_journal text;
+  v_pay_kind text;
 BEGIN
   PERFORM app._cheque_require('cheques.issue');
   prior:=app._event_begin(p_event,'instrument_outcome',h);
@@ -516,7 +540,33 @@ BEGIN
       SELECT * INTO STRICT cat FROM public.cheque_non_supplier_categories x WHERE x.code=i.non_supplier_category;
       rev_source := CASE WHEN cat.is_payroll THEN 'pay_run' ELSE 'issued_instrument' END;
       rev_label := left((CASE WHEN p_outcome='rejected' THEN 'Rejet ' ELSE 'Annulation ' END) || cat.label_fr, 200);
-      PERFORM app._ledger_reverse_entry(i.company_id, i.ledger_entry_id, rev_source, i.id, 'cheque_' || p_outcome, rev_label, false);
+      v_rev := app._ledger_reverse_entry(i.company_id, i.ledger_entry_id, rev_source, i.id, 'cheque_' || p_outcome, rev_label, false);
+      IF cat.is_payroll THEN
+        -- Record the matching offsetting settlement event with the same (source_id, source_event) as the
+        -- reversal's ledger_source_events row so 1241 app._ledger_checks_payroll and carry_in net to 0
+        -- while app._ledger_pending_events sees it as already posted (never double-posted).
+        SELECT e.entry_date, j.code INTO STRICT v_rev_day, v_rev_journal
+          FROM public.ledger_entries e
+          JOIN public.ledger_journals j ON j.company_id = e.company_id AND j.id = e.journal_id
+         WHERE e.company_id = i.company_id AND e.id = v_rev;
+        v_pay_kind := CASE cat.code
+          WHEN 'salaires' THEN 'wages'
+          WHEN 'cnss' THEN 'cnss'
+          WHEN 'ir' THEN 'ir'
+          WHEN 'cimr' THEN 'cimr'
+          WHEN 'avance_personnel' THEN 'advance'
+        END;
+        INSERT INTO public.ledger_payroll_settlement_events (
+          company_id, source_id, source_event, kind, event_date, journal_code, label, lines, total_centimes
+        ) VALUES (
+          i.company_id, i.id, 'cheque_' || p_outcome, v_pay_kind, v_rev_day, v_rev_journal, rev_label,
+          jsonb_build_array(
+            jsonb_build_object('key', cat.payroll_rule_key, 'debit', 0, 'credit', i.amount_centimes),
+            jsonb_build_object('key', 'bank', 'bank_account_id', i.bank_account_id, 'debit', i.amount_centimes, 'credit', 0)
+          ),
+          i.amount_centimes
+        ) ON CONFLICT (company_id, source_id, source_event) DO NOTHING;
+      END IF;
     END IF;
     UPDATE public.issued_instruments SET outcome=p_outcome,outcome_on=p_day,reject_reason=rejection,
       reject_reason_code=CASE WHEN p_outcome='rejected' THEN coalesce(p_reason_code, i.reject_reason_code) END,

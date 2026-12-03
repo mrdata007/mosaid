@@ -13,10 +13,8 @@
 --    - `app.instrument_print_history(uuid)`             <- `0993_live_instrument_print.sql:187`
 --    - `app.instrument_leaf_void(uuid,text,text,uuid)`  <- `0991_issued_instruments.sql:574`
 --    - `app.instrument_book_get(uuid)`                  <- `0991_issued_instruments.sql:262`
--- 3. `app._ledger_checks_payroll(date)`                 <- `1035_payroll_c8_shared_hooks.sql:821`
---    Excludes `ledger_payroll_settlement_events` rows whose posted `ledger_entries` row has been
---    reversed (`reverses_id = ev.entry_id` on or before `p_as_of`) so rejected/cancelled payroll
---    cheques do not cause permanent drift on `payroll_net_due` or `payroll_advances_open`.
+-- (Payroll cheque rejection/cancellation ledger check parity is handled directly by 1186's offsetting
+--  row in `public.ledger_payroll_settlement_events`, avoiding any overlap with 1241 `app._ledger_checks_payroll`.)
 
 -- ---------------------------------------------------------------------------------------------
 -- 1. Audit masking & RLS policy for payroll-category cheques
@@ -198,103 +196,6 @@ BEGIN
     WHERE l.company_id=b.company_id AND l.book_id=b.id));
 END $$;
 
--- ---------------------------------------------------------------------------------------------
--- 3. Payroll ledger checks: exclude reversed settlement events (bounced/cancelled cheques)
--- ---------------------------------------------------------------------------------------------
--- Restated from 1035_payroll_c8_shared_hooks.sql:821 (APPLIED LAST definition of app._ledger_checks_payroll).
-CREATE OR REPLACE FUNCTION app._ledger_checks_payroll(p_as_of date DEFAULT NULL)
-  RETURNS TABLE (code text, label text, expected_centimes bigint, actual_centimes bigint, diff_centimes bigint, blocking boolean)
-  LANGUAGE plpgsql STABLE SECURITY DEFINER
-  SET search_path = app, public, pg_temp
-  AS $$
-  #variable_conflict use_column
-  DECLARE
-    v_company uuid := app.current_company_id();
-    v_zero    uuid[] := app._ledger_zeroing_ids(app.current_company_id(), p_as_of);
-    v_set     public.ledger_settings;
-    v_start   date;
-    v_exp     bigint;
-    v_paid    bigint;
-    v_act     bigint;
-  BEGIN
-    PERFORM app.require_permission('ledger.view');
-    IF app._payroll_ai_channel() THEN
-      RETURN;
-    END IF;
-    SELECT * INTO v_set FROM public.ledger_settings s WHERE s.company_id = v_company;
-    IF NOT FOUND OR NOT v_set.live OR (
-       NOT EXISTS (SELECT 1 FROM public.ledger_pay_run_events e WHERE e.company_id = v_company)
-       AND NOT EXISTS (SELECT 1 FROM public.ledger_payroll_settlement_events se WHERE se.company_id = v_company)
-    ) THEN
-      RETURN;
-    END IF;
-    v_start := coalesce(v_set.books_start, date '0001-01-01');
-
-    IF EXISTS (SELECT 1 FROM public.ledger_pay_run_events e WHERE e.company_id = v_company)
-       OR EXISTS (SELECT 1 FROM public.ledger_payroll_settlement_events se WHERE se.company_id = v_company AND se.kind = 'wages') THEN
-      SELECT coalesce(sum(coalesce((x ->> 'credit')::bigint, 0) - coalesce((x ->> 'debit')::bigint, 0)), 0) INTO v_exp
-        FROM public.ledger_pay_run_events e
-        CROSS JOIN LATERAL jsonb_array_elements(e.lines) x
-       WHERE e.company_id = v_company AND x ->> 'key' = 'payroll_net'
-         AND e.event_date >= v_start AND (p_as_of IS NULL OR e.event_date <= p_as_of);
-      SELECT coalesce(sum(coalesce((x ->> 'debit')::bigint, 0) - coalesce((x ->> 'credit')::bigint, 0)), 0) INTO v_paid
-        FROM public.ledger_payroll_settlement_events se
-        CROSS JOIN LATERAL jsonb_array_elements(se.lines) x
-       WHERE se.company_id = v_company AND x ->> 'key' = 'payroll_net'
-         AND se.event_date >= v_start AND (p_as_of IS NULL OR se.event_date <= p_as_of)
-         AND NOT EXISTS (
-           SELECT 1
-             FROM public.ledger_source_events ev
-             JOIN public.ledger_entries rev
-               ON rev.company_id = ev.company_id AND rev.reverses_id = ev.entry_id
-            WHERE ev.company_id = se.company_id
-              AND ev.source_type = 'pay_run'
-              AND ev.source_id = se.source_id
-              AND ev.source_event = se.source_event
-              AND (p_as_of IS NULL OR rev.entry_date <= p_as_of)
-         );
-      v_exp := v_exp - v_paid;
-      SELECT coalesce(sum(l.credit_centimes - l.debit_centimes), 0) INTO v_act
-        FROM public.ledger_lines l
-       WHERE l.company_id = v_company AND (p_as_of IS NULL OR (l.entry_date <= p_as_of AND l.entry_id <> ALL (v_zero)))
-         AND l.account_id IN (SELECT r.account_id FROM public.ledger_account_rules r WHERE r.company_id = v_company AND r.key = 'payroll_net');
-      RETURN QUERY SELECT 'payroll_net_due'::text, 'Rémunérations dues : solde = paie validée non payée'::text, v_exp, v_act, v_act - v_exp, false;
-    END IF;
-
-    IF EXISTS (SELECT 1 FROM public.ledger_payroll_settlement_events se WHERE se.company_id = v_company AND se.kind = 'advance')
-       OR EXISTS (SELECT 1 FROM public.ledger_pay_run_events e CROSS JOIN LATERAL jsonb_array_elements(e.lines) x
-                   WHERE e.company_id = v_company AND x ->> 'key' = 'payroll_advances') THEN
-      SELECT coalesce(sum(coalesce((x ->> 'debit')::bigint, 0) - coalesce((x ->> 'credit')::bigint, 0)), 0) INTO v_exp
-        FROM public.ledger_payroll_settlement_events se
-        CROSS JOIN LATERAL jsonb_array_elements(se.lines) x
-       WHERE se.company_id = v_company AND x ->> 'key' = 'payroll_advances'
-         AND se.event_date >= v_start AND (p_as_of IS NULL OR se.event_date <= p_as_of)
-         AND NOT EXISTS (
-           SELECT 1
-             FROM public.ledger_source_events ev
-             JOIN public.ledger_entries rev
-               ON rev.company_id = ev.company_id AND rev.reverses_id = ev.entry_id
-            WHERE ev.company_id = se.company_id
-              AND ev.source_type = 'pay_run'
-              AND ev.source_id = se.source_id
-              AND ev.source_event = se.source_event
-              AND (p_as_of IS NULL OR rev.entry_date <= p_as_of)
-         );
-      SELECT coalesce(sum(coalesce((x ->> 'credit')::bigint, 0) - coalesce((x ->> 'debit')::bigint, 0)), 0) INTO v_paid
-        FROM public.ledger_pay_run_events e
-        CROSS JOIN LATERAL jsonb_array_elements(e.lines) x
-       WHERE e.company_id = v_company AND x ->> 'key' = 'payroll_advances'
-         AND e.event_date >= v_start AND (p_as_of IS NULL OR e.event_date <= p_as_of);
-      v_exp := v_exp - v_paid;
-      SELECT coalesce(sum(l.debit_centimes - l.credit_centimes), 0) INTO v_act
-        FROM public.ledger_lines l
-       WHERE l.company_id = v_company AND (p_as_of IS NULL OR (l.entry_date <= p_as_of AND l.entry_id <> ALL (v_zero)))
-         AND l.account_id IN (SELECT r.account_id FROM public.ledger_account_rules r WHERE r.company_id = v_company AND r.key = 'payroll_advances');
-      RETURN QUERY SELECT 'payroll_advances_open'::text, 'Avances au personnel : solde = avances non récupérées'::text, v_exp, v_act, v_act - v_exp, false;
-    END IF;
-  END
-  $$;
-
 DO $$
 DECLARE sig regprocedure;
 BEGIN
@@ -307,8 +208,7 @@ BEGIN
     'app.instrument_live_lock_batch(uuid[])'::regprocedure,
     'app.instrument_print_history(uuid)'::regprocedure,
     'app.instrument_leaf_void(uuid,text,text,uuid)'::regprocedure,
-    'app.instrument_book_get(uuid)'::regprocedure,
-    'app._ledger_checks_payroll(date)'::regprocedure
+    'app.instrument_book_get(uuid)'::regprocedure
   ] LOOP
     EXECUTE format('ALTER FUNCTION %s OWNER TO app_owner', sig);
     EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', sig);
