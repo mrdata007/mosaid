@@ -290,6 +290,22 @@ const FAMILY_PROBES: readonly FamilyProbe[] = [
   { family: 'suppliers', op: 'suppliers.get', expect: 'foreign_empty', payload: (r) => ({ supplierId: r.supplier }) },
   { family: 'task_stages', op: 'task_stages.list', expect: 'foreign_empty', payload: (r) => ({ projectId: r.project }) },
   { family: 'tasks', op: 'tasks.get', expect: 'foreign_empty', payload: (r) => ({ taskId: r.task }) },
+  {
+    family: 'tender_history',
+    op: 'tender_history.add_public',
+    expect: 'foreign_refuse',
+    // A notice id the caller cannot resolve must be refused (not_found), never written to the caller's history.
+    payload: () => ({
+      clientEventId: randomUUID(),
+      decidedOn: '2026-01-15',
+      nature: 'travaux',
+      buyerName: 'Isolation probe buyer',
+      object: 'Cross-tenant probe',
+      estimateCentimes: 100000,
+      winningAmountCentimes: 90000,
+      noticeId: randomUUID(),
+    }),
+  },
   { family: 'tender_lines', op: 'tender_lines.list', expect: 'foreign_empty', payload: (r) => ({ tenderId: r.tender }) },
   {
     family: 'tender_lots',
