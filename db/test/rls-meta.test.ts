@@ -171,6 +171,8 @@ describe('RLS meta', () => {
   for (const name of ['salary_advances', 'salary_advance_recoveries', 'pay_run_payments', 'payroll_transfer_batches']) {
     OWNER_POLICY.add(name);
   }
+  // 1171 (P1-12): the voids of exported transfer files, same rules.
+  OWNER_POLICY.add('payroll_transfer_batch_voids');
   // W4-4 (1030): occasional payees and payments, same rules.
   for (const name of ['occasional_payees', 'occasional_payments']) OWNER_POLICY.add(name);
   // 1120: CNSS préétablis, their lines and the declarations handed out, same rules.

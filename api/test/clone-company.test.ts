@@ -402,6 +402,8 @@ it('copies the business graph and files, provisions an independent test seat, an
   const notPosted = [
     'payslips', 'payslip_lines', 'ledger_pay_run_events', 'payslip_mentions', 'ledger_occasional_payment_events',
     'salary_advances', 'salary_advance_recoveries', 'pay_run_payments', 'payroll_transfer_batches', 'ledger_payroll_settlement_events',
+    // 1171 (P1-12): no file is voided in the fixture
+    'payroll_transfer_batch_voids',
   ];
   for (const name of skippedTables['Payroll (personal pay data)']) {
     if (!notPosted.includes(name)) expect(before[name]!.rows, name).toBeGreaterThan(0);
