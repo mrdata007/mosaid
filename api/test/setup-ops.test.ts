@@ -1125,6 +1125,9 @@ const BODIES: Record<string, () => Promise<object>> = {
   'issued.cancel': async () => ({ id: randomUUID(), reason: 'Annulation' }),
   'leaves.void': async () => ({ leafId: randomUUID(), state: 'spoiled', reason: 'Déchiré' }),
   'issued.document_reserved': async () => ({ documentId: randomUUID() }),
+  'issued.bank_line_candidates': async () => ({ id: randomUUID() }),
+  'issued.link_bank_line': async () => ({ clientEventId: randomUUID(), paperId: randomUUID(), lineId: randomUUID() }),
+  'issued.unlink_bank_line': async () => ({ clientEventId: randomUUID(), paperId: randomUUID(), reason: 'Erreur de ligne' }),
   'company.set_late_bill_days': async () => ({ firstDays: 60, secondDays: 120 }),
   // Bon de retour (0168)
   'delivery_returns.list': async () => ({ filters: ['posted'], groupBy: 'reason', search: { field: 'number', text: '1' } }),

@@ -209,6 +209,7 @@ export const AUDITED_TABLES = [
   'print_jobs',
   'issued_instruments',
   'issued_instrument_allocations',
+  'issued_instrument_bank_links',
   // plans
   'company_ai_doc_packs',
   'company_plan_tier_events',
