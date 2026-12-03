@@ -306,8 +306,13 @@ describe('a month run for the golden payslips', () => {
     const w = (await get(as(a, 'rh'), run)).warnings as Json[];
     expect(w.map((x) => x.code)).toEqual(['rate_unverified']);
     expect(w[0]!.detail).toEqual(expect.arrayContaining(['payroll.cnss_capped', 'payroll.ir_brackets', 'payroll.smig']));
+    // 1175 R4: the unsigned exempt allowance ceilings are not in the run's parameters at all (never "unverified").
+    expect(w[0]!.detail).not.toContain('payroll.exempt_allowances');
+    // Signed here: every row this run used. The exempt allowance row stays unsigned: signing it adds it to the month's
+    // parameters, which makes a computed run stale (db/test/payroll-real-payslip-rules.test.ts).
     await admin(`SELECT app.admin_verify_legal_parameter(code, valid_from, 'Comptable fictif', '2026-11-30T09:00:00Z', 'Lettre fictive')
-                   FROM legal_parameters WHERE code LIKE 'payroll.%' AND valid_from = '2026-01-01'`);
+                   FROM legal_parameters WHERE code LIKE 'payroll.%' AND valid_from = '2026-01-01'
+                    AND code <> 'payroll.exempt_allowances'`);
     expect((await get(as(a, 'rh'), run)).warnings).toEqual([]);
     // The rh who prepared, now given payroll.check, still may not check their own run.
     await admin(`INSERT INTO role_permissions (company_id, role_id, permission_code) VALUES ($1, $2, 'payroll.check')`, [a.companyId, a.roleIds.rh]);
@@ -605,12 +610,16 @@ describe('typed rubrics', () => {
     const rh = as(a, 'rh');
     const r = await open(rh, 2026, 6);
     const emp = gold.get('G2')!;
-    for (const code of ['cnss', 'base', 'hs_day', 'hs_new', 'ir', 'avance', 'amo_employer', 'anciennete', 'conge_paye']) {
+    for (const code of ['cnss', 'base', 'hs_day', 'hs_new', 'ir', 'avance', 'amo_employer', 'anciennete', 'conge_paye', 'arrondi_net']) {
       await expect(fill(rh, r, emp, { variables: [{ rubric: code, amount_centimes: 1000 }] }), code).rejects.toThrow('rubric_reserved');
       await expect(fill(rh, r, emp, { refunds: [{ rubric: code, amount_centimes: 1000 }] }), code).rejects.toThrow('rubric_reserved');
     }
     await expect(fill(rh, r, emp, { variables: [{ rubric: 'prime_inconnue', amount_centimes: 1000 }] })).rejects.toThrow('not_found');
+    // An inactive rubric is refused. The seeded exempt allowances ship active since 1175 (ceilings loaded): one is
+    // switched off for this check, then on again.
+    await admin(`UPDATE pay_rubrics SET active = false WHERE company_id = $1 AND code = 'indemnite_transport'`, [a.companyId]);
     await expect(fill(rh, r, emp, { variables: [{ rubric: 'indemnite_transport', amount_centimes: 1000 }] })).rejects.toThrow('invalid_input');
+    await admin(`UPDATE pay_rubrics SET active = true WHERE company_id = $1 AND code = 'indemnite_transport'`, [a.companyId]);
     await expect(fill(rh, r, emp, { refunds: [{ rubric: 'prime_imposable', amount_centimes: 1000 }] })).rejects.toThrow('invalid_input');
     await expect(fill(rh, r, emp, { variables: [{ rubric: 'prime_imposable', amount_centimes: 0 }] })).rejects.toThrow('invalid_input');
     // 0974 seeds remboursement_frais as a system refund rubric (typeable, active): only the company gain is added here.
