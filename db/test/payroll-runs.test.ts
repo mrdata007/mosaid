@@ -789,3 +789,25 @@ describe('rights, switch and AI wall', () => {
     expect(await count(["SELECT set_config('app.ai_channel', '1', true)"])).toBe(0);
   });
 });
+
+it('the January roll-call gross follows the current day rate while January payroll keeps its dated rate', async () => {
+  const owner = as(a, 'owner');
+  const rh = as(a, 'rh');
+  const emp = await employee(a, 'Journalier historique fictif', { worker_kind: 'journalier' });
+  await terms(rh, emp, '2026-01-01', 'jour', 12_000, 'attendance');
+  await sheet(a, siteA, '2026-01-15', [{ emp, state: 'present' }]);
+
+  const januaryRollCall = () => one<{ full_days: number; gross: number }>(owner,
+    `SELECT full_days, gross_centimes::int AS gross
+       FROM app.attendance_month(2026, 1, $1) WHERE employee_id = $2`, [siteA, emp]);
+  expect(await januaryRollCall()).toEqual({ full_days: 1, gross: 12_000 });
+
+  await terms(rh, emp, '2026-02-01', 'jour', 18_000, 'attendance');
+  expect(await one(owner, 'SELECT day_rate_centimes::int AS rate FROM public.employee_day_rates WHERE id = $1', [emp]))
+    .toEqual({ rate: 18_000 });
+  expect(await januaryRollCall()).toEqual({ full_days: 1, gross: 18_000 });
+  expect(await admin(
+    `SELECT (app._payroll_profile($1, $2, '2026-01-01')->'terms'->>'amount_centimes')::int AS rate`,
+    [a.companyId, emp],
+  )).toEqual([{ rate: 12_000 }]);
+});
