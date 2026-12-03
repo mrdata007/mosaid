@@ -208,3 +208,29 @@ test('#122: Marchés search profile fields fit in a 375 px viewport', async ({ p
   expect(geometry.fields).toBeGreaterThan(0);
   expect(Math.max(-geometry.left, geometry.right - geometry.viewportWidth, geometry.internalOverflow)).toBeLessThanOrEqual(1);
 });
+
+test('#122: Marchés search profile chips and weight table mirror logical padding in Arabic RTL', async ({ page }) => {
+  await reco(page);
+
+  async function readProfilePadding(lang: 'fr' | 'ar') {
+    await page.goto(`/a/marches/configuration?lang=${lang}`);
+    await expect(page.locator('html')).toHaveAttribute('lang', lang);
+    await expect(page.locator('html')).toHaveAttribute('dir', lang === 'fr' ? 'ltr' : 'rtl');
+    const chip = page.locator('.o-mp-profile__word').first();
+    await expect(chip).toBeVisible();
+    const cell = page.locator('.o-mp-profile__weights td, .o-mp-profile__weights th').first();
+    await expect(cell).toBeVisible();
+    return page.evaluate(() => {
+      const chipCss = getComputedStyle(document.querySelector('.o-mp-profile__word')!);
+      const cellCss = getComputedStyle(document.querySelector('.o-mp-profile__weights td, .o-mp-profile__weights th')!);
+      return {
+        chip: { start: chipCss.paddingInlineStart, end: chipCss.paddingInlineEnd },
+        cell: { start: cellCss.paddingInlineStart, end: cellCss.paddingInlineEnd },
+      };
+    });
+  }
+
+  const french = await readProfilePadding('fr');
+  const arabic = await readProfilePadding('ar');
+  expect(arabic).toEqual(french);
+});
