@@ -227,6 +227,15 @@ const TypedLine = z.strictObject({
   rubric: z.string().regex(/^[a-z][a-z0-9_]{1,39}$/),
   amountCentimes: Centimes,
 });
+/** A variable gain, optionally typed per day (1176): days × daily amount = the amount (the payslip prints days × daily amount). */
+const TypedVariableLine = z.strictObject({
+  rubric: z.string().regex(/^[a-z][a-z0-9_]{1,39}$/),
+  amountCentimes: Centimes,
+  days: z.number().positive().max(31).multipleOf(0.5).optional(),
+  dailyAmountCentimes: z.number().int().min(0).max(100_000_000).optional(),
+}).refine((l) => (l.days === undefined) === (l.dailyAmountCentimes === undefined)
+  && (l.days === undefined || Math.round(l.days * l.dailyAmountCentimes!) === l.amountCentimes),
+{ message: 'days × dailyAmountCentimes must equal amountCentimes' });
 
 /** What RH types for one person and month. Every key is optional; a fill replaces the whole object. */
 export const PayRunTyped = z.strictObject({
@@ -250,7 +259,7 @@ export const PayRunTyped = z.strictObject({
    *  Timesheets (hourly): minutes of the validated total paid as overtime. */
   overtimeMinutes: z.strictObject({ day: Minutes.optional(), night: Minutes.optional(), restDay: Minutes.optional(), restNight: Minutes.optional() }).optional(),
   /** Taxable / exempt gains: a company rubric or a typed system rubric (prime_imposable ...), never an engine code. */
-  variables: z.array(TypedLine).max(50).optional(),
+  variables: z.array(TypedVariableLine).max(50).optional(),
   /** Non-taxable refunds paid with the salary (a company rubric of kind refund, e.g. remboursement_frais). */
   refunds: z.array(TypedLine).max(50).optional(),
   /** The employee share of a private health insurance (a deduction rubric with behaviour health_insurance, e.g.
