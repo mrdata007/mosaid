@@ -14,6 +14,7 @@ import { useApiClient, useOp } from '../../api/query';
 import { usePermissions } from '../../shell/context';
 import { parseQty } from '../form/parse';
 import { CloseIcon } from '../icons';
+import { BidiText, iso } from './bidi';
 import { primeScanSound, scanSignal } from './feedback';
 import { linkCode, lookupCode, type ScanHit } from './resolve';
 import { useBarcodeScan, useCameraOffered, type CameraStatus } from './useBarcodeScan';
@@ -133,8 +134,8 @@ export function ScannerSheet({ title, apply, qtyToggle = false, closeOnHit = fal
       try {
         const found = await lookupCode(client, code);
         if (closed.current) return;
-        if (found.kind === 'notACode') return say({ tone: 'warn', text: t('scan.notACode', { code: found.code }) });
-        if (found.kind === 'unknown') return say({ tone: 'bad', text: t('scan.unknown', { code: found.code }), unknownCode: found.code });
+        if (found.kind === 'notACode') return say({ tone: 'warn', text: t('scan.notACode', { code: iso(found.code) }) });
+        if (found.kind === 'unknown') return say({ tone: 'bad', text: t('scan.unknown', { code: iso(found.code) }), unknownCode: found.code });
         if (found.kind === 'failed') return say({ tone: 'bad', text: t('scan.failed') });
         if (latest.current.typeQty) {
           setShown(null);
@@ -221,15 +222,15 @@ export function ScannerSheet({ title, apply, qtyToggle = false, closeOnHit = fal
             onLinked={(name) => {
               const code = linking;
               setLinking(null);
-              setShown({ tone: 'ok', text: t('scan.linked', { code, item: name }) });
-              camera.forget();
+              setShown({ tone: 'ok', text: t('scan.linked', { code: iso(code), item: iso(name) }) });
+              camera.markSeen(code);
               onCode(code);
             }}
           />
         ) : (
           <>
             <p className="o-scan__result" role="status" aria-live="polite" data-tone={shown?.tone}>
-              {shown ? shown.text : live ? t('scan.aim') : ''}
+              {shown ? <BidiText text={shown.text} /> : live ? t('scan.aim') : ''}
               {busy && !shown && <span className="o-scan__busy">{t('scan.looking')}</span>}
             </p>
             {shown?.unknownCode && canLink && (
@@ -276,8 +277,8 @@ function QtyPrompt({ hit, onDone, onCancel }: { hit: ScanHit; onDone: (qty: numb
       }}
     >
       <label htmlFor={id} className="o-scan__ask-label">
-        <strong>{hit.itemName}</strong>
-        <span>{t('scan.howMany', { unit: hit.unitCode })}</span>
+        <strong><bdi>{hit.itemName}</bdi></strong>
+        <span><BidiText text={t('scan.howMany', { unit: iso(hit.unitCode) })} /></span>
       </label>
       <input
         id={id}
@@ -332,7 +333,7 @@ function LinkPicker({ code, onLinked, onCancel }: { code: string; onLinked: (ite
   return (
     <div className="o-scan__link">
       <label htmlFor={id} className="o-scan__ask-label">
-        <strong>{t('scan.linkTitle', { code })}</strong>
+        <strong><BidiText text={t('scan.linkTitle', { code: iso(code) })} /></strong>
         <span>{t('scan.linkFind')}</span>
       </label>
       <input id={id} className="o-field__input" type="search" autoFocus value={text} onChange={(e) => setText(e.target.value)} />

@@ -53,6 +53,7 @@ import { StockEvent, stockCode, stockRefusal, withStockEvent } from './events';
 import { BarcodeScanButton, type ScanApplied } from '../../views/scan/BarcodeScanner';
 import { countScan } from '../../views/scan/lines';
 import { milli, qtyText, type ScanHit } from '../../views/scan/resolve';
+import { iso } from '../../views/scan/bidi';
 import { PICKING_STATE, refusalText } from './receptions';
 
 const k = (s: string) => `inventaire:counts.${s}` as LabelKey;
@@ -356,22 +357,45 @@ function useLineSaver(sheet: CountSheet) {
  * line. Not on the sheet: added as a found item (the "Ajouter un article trouvé" rule; a lot-tracked item needs its
  * lot there, said plainly).
  */
+/** Lines read per page while looking for the scanned item, and the most pages read before saying "réessayez". */
+const SCAN_PAGE = 80;
+const SCAN_PAGES = 25;
+
 export async function scanCountLine(client: ApiClient, sheet: Pick<CountSheet, 'id'>, hit: ScanHit, qty: number): Promise<ScanApplied & { choose?: boolean }> {
-  const page = await client.callOp(stockCountsLines, { countId: sheet.id, search: hit.itemCode, filter: 'all', offset: 0, limit: 80 });
-  const lines = page.rows.filter((l) => l.itemId === hit.itemId);
+  const item = iso(hit.itemName);
+  // review S2-2: every page of the search is read; an item is called "missing" only when the whole search was read
+  const lines: CountLine[] = [];
+  let offset = 0;
+  let total = 0;
+  for (let n = 0; n < SCAN_PAGES; n++) {
+    const page = await client.callOp(stockCountsLines, { countId: sheet.id, search: hit.itemCode, filter: 'all', offset, limit: SCAN_PAGE });
+    lines.push(...page.rows.filter((l) => l.itemId === hit.itemId));
+    total = page.total;
+    offset += page.rows.length;
+    if (page.rows.length < SCAN_PAGE || offset >= total) break;
+  }
+  if (offset < total) return { tone: 'warn', text: i18n.t('scan.countTooMany', { ns: 'inventaire', item }) };
   const todo = countScan(lines, hit, qty);
+  const line = todo.kind === 'add' ? lines.find((l) => l.id === todo.lineId) : undefined;
   const unit = lines[0]?.unitCode ?? hit.baseUnitCode;
-  const words = { ns: 'inventaire' as const, item: hit.itemName, unit };
+  const words = { ns: 'inventaire' as const, item };
   if (todo.kind === 'choose') return { tone: 'warn', text: i18n.t('scan.countChoose', words), choose: true };
-  const total = todo.kind === 'add' ? todo.total : milli(qty * hit.factor);
+  const counted = todo.kind === 'add' ? todo.total : milli(qty * hit.factor);
   try {
-    await client.callOp(stockCountsSaveLines, { countId: sheet.id, lines: [todo.kind === 'add' ? { lineId: todo.lineId, countedQtyBase: total } : { itemId: hit.itemId, countedQtyBase: total }] });
+    await client.callOp(stockCountsSaveLines, { countId: sheet.id, lines: [todo.kind === 'add' ? { lineId: todo.lineId, countedQtyBase: counted } : { itemId: hit.itemId, countedQtyBase: counted }] });
   } catch (e) {
     if (todo.kind === 'missing' && stockCode(e) === 'batch_required') return { tone: 'warn', text: i18n.t('scan.countLotNeeded', words) };
     return { tone: 'warn', text: i18n.t('scan.countRefused', { ...words, error: overlapText(e) ?? refusalText(e) }) };
   }
-  return { tone: 'ok', text: i18n.t(todo.kind === 'add' ? 'scan.countAdded' : 'scan.countAddedNew', { ...words, total: qtyText(total) }) };
+  const amount = iso(`${qtyText(counted)} ${unit}`);
+  if (todo.kind === 'missing') return { tone: 'ok', text: i18n.t('scan.countAddedNew', { ...words, amount }) };
+  // review S2-3: the lot counted is named
+  if (line?.batchNumber) return { tone: 'ok', text: i18n.t('scan.countAddedLot', { ...words, lot: iso(line.batchNumber), amount }) };
+  return { tone: 'ok', text: i18n.t('scan.countAdded', { ...words, amount }) };
 }
+
+/** review S3-1: after a scan only the sheet's own reads are asked again (not every query of the app). */
+export const COUNT_SHEET_QUERIES: readonly string[] = [stockCountsLines.name, stockCountsGet.name];
 
 /** What a filter is called on the sheet. */
 const filterLabel = (f: CountLineFilter) => i18n.t(`counts.filter.${f}` as 'counts.filter.all', { ns: 'inventaire' });
@@ -464,7 +488,7 @@ export function CountSheetPanel({ rec }: { rec: CountSheet }) {
             apply={async (hit, qty) => {
               const out = await scanCountLine(client, rec, hit, qty);
               if (out.choose) setSearch(hit.itemCode);
-              await queryClient.invalidateQueries();
+              await queryClient.invalidateQueries({ predicate: (q) => COUNT_SHEET_QUERIES.includes(String(q.queryKey[0])) });
               return out;
             }}
           />

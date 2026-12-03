@@ -23,6 +23,7 @@ import { isStockSiteScoped } from './stock';
 import { todayMorocco } from '../ventes/vat2026';
 import { scanIntoBaseLines } from '../../views/scan/lines';
 import { qtyText, type ScanHit } from '../../views/scan/resolve';
+import { iso } from '../../views/scan/bidi';
 
 const k = (s: string) => `inventaire:transfers.${s}` as LabelKey;
 const sk = (s: string) => `inventaire:scrap.${s}` as LabelKey;
@@ -567,10 +568,15 @@ type BTF = FieldDef<BatchTransferDraft, Transfer>;
  * as typing the quantity does (the lots offered depend on it).
  */
 function useTransferScan() {
-  return (lines: TransferLineDraft[], hit: ScanHit, qty: number) => {
-    const r = scanIntoBaseLines(lines, hit, qty, () => newTransferLine(null), (l) => ({ ...l, batch: null }));
-    return { lines: r.lines, text: i18n.t('scan.linesAdded', { ns: 'inventaire', item: hit.itemName, total: qtyText(r.total), unit: hit.baseUnitCode }) };
-  };
+  return transferScan;
+}
+
+export function transferScan(lines: TransferLineDraft[], hit: ScanHit, qty: number): { lines: TransferLineDraft[]; text: string } {
+  const r = scanIntoBaseLines(lines, hit, qty, () => newTransferLine(null), (l) => ({ ...l, batch: null }));
+  // review S2-3: a lot chosen on the line is dropped by the new quantity: the sentence says to choose it again
+  const dropped = lines.some((l) => l.key === r.line.key && l.batch !== null);
+  const words = { ns: 'inventaire' as const, item: iso(hit.itemName), amount: iso(`${qtyText(r.total)} ${hit.baseUnitCode}`) };
+  return { lines: r.lines, text: i18n.t(dropped ? 'scan.transferLotReset' : 'scan.linesAdded', words) };
 }
 
 export const TRANSFER_FORM: FormDef<Transfer, BatchTransferDraft, TransferLineDraft> = {

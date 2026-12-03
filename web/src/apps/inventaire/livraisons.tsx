@@ -21,6 +21,7 @@ import { parseQty, qtyInput } from '../../views/form/parse';
 import { BarcodeScanButton, type ScanApplied } from '../../views/scan/BarcodeScanner';
 import { pickScan } from '../../views/scan/lines';
 import { qtyText, type ScanHit } from '../../views/scan/resolve';
+import { iso } from '../../views/scan/bidi';
 import type { FieldDef, FormAction, FormDef, Option, SmartButton } from '../../views/form/types';
 import { defineKanban } from '../../views/kanban/types';
 import { defineList, type CellLink } from '../../views/list/types';
@@ -262,14 +263,14 @@ export function DeliveryPicking({ draft, editable }: { draft: DeliveryDraft; edi
     const r = pickScan(lines, now, hit, qty);
     if (!r) {
       const onNote = lines.some((l) => l.itemId === hit.itemId);
-      return { tone: 'warn', text: i18n.t(onNote ? 'scan.pickUnit' : 'scan.pickNotOnNote', { ns: 'inventaire', item: hit.itemName, unit: hit.unitCode }) };
+      return { tone: 'warn', text: i18n.t(onNote ? 'scan.pickUnit' : 'scan.pickNotOnNote', { ns: 'inventaire', item: iso(hit.itemName), unit: iso(hit.unitCode) }) };
     }
     const next = { ...now, [r.key]: r.picked };
     latest.current = { ...latest.current, picked: next };
     setPicked(next);
     const line = lines.find((l) => l.key === r.key)!;
     const unit = line.unitId === hit.unitId ? hit.unitCode : hit.baseUnitCode;
-    const words = { ns: 'inventaire' as const, item: hit.itemName, picked: qtyText(r.picked), wanted: qtyText(r.wanted), unit };
+    const words = { ns: 'inventaire' as const, item: iso(hit.itemName), amount: iso(`${qtyText(r.picked)} / ${qtyText(r.wanted)} ${unit}`) };
     if (r.picked > r.wanted) return { tone: 'warn', text: i18n.t('scan.pickOver', words) };
     return { tone: 'ok', text: i18n.t(r.picked === r.wanted ? 'scan.pickDone' : 'scan.pickProgress', words) };
   };

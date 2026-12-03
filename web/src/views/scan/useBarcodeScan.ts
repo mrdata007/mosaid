@@ -79,7 +79,7 @@ async function attach(el: HTMLVideoElement, s: MediaStream | null): Promise<void
 
 type TorchTrack = Omit<MediaStreamTrack, 'getCapabilities'> & { getCapabilities?: () => { torch?: boolean } };
 
-/** The camera + the reading loop. `onCode` is called once per new code; `paused` stops reading (not the camera). */
+/** The camera + the reading loop. `onCode` is called once per new code; while `paused` codes are only noted as seen. */
 export function useBarcodeScan(video: RefObject<HTMLVideoElement | null>, onCode: (code: string) => void, paused: boolean) {
   const [status, setStatus] = useState<CameraStatus>('starting');
   const [torch, setTorch] = useState<{ supported: boolean; on: boolean }>({ supported: false, on: false });
@@ -127,6 +127,11 @@ export function useBarcodeScan(video: RefObject<HTMLVideoElement | null>, onCode
         try {
           decoder.current = await createDecoder();
         } catch {
+          // review S2-1: nothing will read the picture, so the camera goes off at once (no light left on)
+          stopStream(s);
+          if (stream.current === s) stream.current = null;
+          live = null;
+          if (el) void attach(el, null);
           if (!cancelled) setStatus('readerFailed');
           return;
         }
@@ -151,7 +156,9 @@ export function useBarcodeScan(video: RefObject<HTMLVideoElement | null>, onCode
     const tick = async () => {
       const v = video.current;
       const d = decoder.current;
-      if (!stop && v && d && !latest.current.paused && v.readyState >= 2) {
+      // review S1-1: frames are still read while the sheet asks something (quantity, item to link): a code held in view
+      // through the question keeps its sighting window alive and is not taken again when the question closes
+      if (!stop && v && d && v.readyState >= 2) {
         let code: string | null = null;
         try {
           code = await d.decode(v);
@@ -159,7 +166,10 @@ export function useBarcodeScan(video: RefObject<HTMLVideoElement | null>, onCode
           code = null;
         }
         const text = code?.trim() ?? '';
-        if (!stop && text !== '' && !latest.current.paused && debounce.current.accept(text, Date.now())) latest.current.onCode(text);
+        if (!stop && text !== '') {
+          const fresh = debounce.current.accept(text, Date.now());
+          if (fresh && !latest.current.paused) latest.current.onCode(text);
+        }
       }
       if (!stop) timer = window.setTimeout(() => void tick(), FRAME_MS);
     };
@@ -182,5 +192,7 @@ export function useBarcodeScan(video: RefObject<HTMLVideoElement | null>, onCode
     }
   }, [torch.on]);
 
-  return { status, torch, toggleTorch, forget: () => debounce.current.reset() };
+  /** A code handled outside the camera (after "Associer"): counts as just seen, so the same code in view is not taken again. */
+  const markSeen = useCallback((code: string) => void debounce.current.accept(code, Date.now()), []);
+  return { status, torch, toggleTorch, markSeen };
 }

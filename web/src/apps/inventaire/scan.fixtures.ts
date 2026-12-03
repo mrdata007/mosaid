@@ -1,6 +1,6 @@
 // Invented barcodes for the camera scan tests (unit and e2e): items.find_by_code / items.packaging / items.save over
 // one map of codes (a code linked by "Associer à un article" is found afterwards; a code on another item ->
-// code_taken). Item 1 (Carreau) has a piece code and a carton-of-12 code; item 3 (Robinet) has none.
+// code_taken). Item 1 (Carreau) has a piece code and a carton-of-12 code, item 2 (Ciment) one code; item 3 (Robinet) none.
 import { itemsFindByCode, itemsPackaging, itemsSave, type OpInput } from '@erp/contract';
 import type { FixtureEntry } from '../../api/transport';
 import { invItemId, invUnitId } from './fixtures';
@@ -9,11 +9,14 @@ export const SCAN_CARTON_UNIT = invUnitId(9);
 export const SCAN_PIECE_CODE = '6111000000017';
 export const SCAN_CARTON_CODE = '6111000000024';
 export const SCAN_UNKNOWN_CODE = '4006381333931';
+/** Item 2 (Ciment), on no delivery of the demo. */
+export const SCAN_CEMENT_CODE = '6111000000031';
 
 export function scanCodeServer() {
   const codes = new Map<string, { itemId: string; unitId: string | null }>([
     [SCAN_PIECE_CODE, { itemId: invItemId(1), unitId: null }],
     [SCAN_CARTON_CODE, { itemId: invItemId(1), unitId: SCAN_CARTON_UNIT }],
+    [SCAN_CEMENT_CODE, { itemId: invItemId(2), unitId: null }],
   ]);
   const names: Record<string, [string, string]> = {
     [invItemId(1)]: ['IT-0101', 'Carreau 60x60 gris'],

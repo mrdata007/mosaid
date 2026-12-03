@@ -21,6 +21,7 @@ import { useAction } from '../../shell/ActionPage';
 import { useLabel, usePermissions } from '../../shell/context';
 import { useOpenable } from '../links';
 import { BarcodeScanButton } from '../../views/scan/BarcodeScanner';
+import { iso } from '../../views/scan/bidi';
 import { serializeViewState } from '../../views/url-state';
 import type { LabelKey } from '../registry';
 import { PRODUIT_FORM, type Product, type ProductDraft } from '../ventes/produits.form';
@@ -99,7 +100,7 @@ export function StockScan() {
           const base = `/a/${a.app.id}/${a.actionId}`;
           a.setState(state, { replace: true });
           void navigate(`${base}/${encodeURIComponent(hit.itemId)}`, { state: { from: `${base}?${serializeViewState(state)}` } });
-          return { tone: 'ok', text: i18n.t('scan.stockFound', { ns: 'inventaire', item: hit.itemName }) };
+          return { tone: 'ok', text: i18n.t('scan.stockFound', { ns: 'inventaire', item: iso(hit.itemName) }) };
         }}
       />
     </div>
