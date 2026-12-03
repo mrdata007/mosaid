@@ -481,6 +481,9 @@ describe('W5-2 Cash forecast (1190-1192)', () => {
         q(`SELECT app.employee_pay_facts_set_once($1, $2, '2026-01-01'::date, 0, 'celibataire', NULL, 'cheque')`, [randomUUID(), e]),
       );
     }
+    await t.asUser(P.as('owner'), (q) =>
+      q(`SELECT app.payroll_opening_ytd_none_all_once($1, 2026, $2::uuid[], 'Test W5-2')`, [randomUUID(), [e1, e2]]),
+    );
 
     const [runRow] = await t.asUser(P.as('owner'), (q) => q<{ id: string }>('SELECT app.payroll_run_open_once($1, 2026, 3)::text AS id', [randomUUID()]));
     const runId = runRow!.id;
@@ -571,6 +574,9 @@ describe('W5-2 Cash forecast (1190-1192)', () => {
     );
     await t.asUser(R.as('owner'), (q) =>
       q(`SELECT app.employee_pay_facts_set_once($1, $2, '2026-01-01'::date, 0, 'celibataire', NULL, 'virement')`, [randomUUID(), emp!.id]),
+    );
+    await t.asUser(R.as('owner'), (q) =>
+      q(`SELECT app.payroll_opening_ytd_none_all_once($1, 2026, $2::uuid[], 'Test W5-2 IR')`, [randomUUID(), [emp!.id]]),
     );
 
     const [runRow] = await t.asUser(R.as('owner'), (q) => q<{ id: string }>('SELECT app.payroll_run_open_once($1, 2026, 3)::text AS id', [randomUUID()]));

@@ -283,6 +283,12 @@ describe('chain 7: W5-2 cash forecast end-to-end (no double count, hand-computed
       address: null,
       payMethod: 'cheque',
     });
+    await op('payroll.opening_ytd_none_all', owner, {
+      clientEventId: randomUUID(),
+      year: payYear,
+      employeeIds: [empId],
+      note: 'Test chain-07',
+    });
     const run = await op<{ id: string }>('payroll.run_open', rh, { clientEventId: randomUUID(), year: payYear, month: payMonth });
     payRunId = run.id;
     await op('payroll.run_compute', rh, { runId: payRunId });
