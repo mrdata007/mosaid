@@ -1472,9 +1472,16 @@
     "pauseReasonLine": "Motif de pause : {{reason}}",
     "noEmail": "Pas d’adresse e-mail",
     "optedOut": "E-mails refusés par le client",
+    "onAccountWarningPrefix": "Crédit non affecté disponible :",
+    "onAccountWarningHint": "Vérifiez et affectez cet acompte ou avoir avant de relancer le client. Les relances automatiques sont suspendues pour ce client.",
     "shared": "Relance partagée et enregistrée.",
     "copied": "Message copié et relance enregistrée.",
     "emailSent": "E-mail de relance envoyé.",
+    "shareDialog": {
+      "title": "Vérifier avant de partager",
+      "confirm": "Partager quand même",
+      "cancel": "Annuler"
+    },
     "actions": {
       "share": "Partager",
       "email": "Email",

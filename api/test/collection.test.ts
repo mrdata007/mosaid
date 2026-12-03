@@ -300,7 +300,7 @@ describe('W5-3 HTTP send-email, daily cap, auto mode & clone-company table cover
       method: 'POST',
       url: '/v1/collection/send-email',
       headers: bearer(tok('finance')),
-      payload: { customerId: c1.custId, asOf: today },
+      payload: { customerId: c1.custId },
     });
     expect(res1.statusCode).toBe(200);
     const body1 = res1.json() as { reminderId: string; attachedCount: number };
@@ -318,14 +318,49 @@ describe('W5-3 HTTP send-email, daily cap, auto mode & clone-company table cover
       method: 'POST',
       url: '/v1/collection/send-email',
       headers: bearer(tok('finance')),
-      payload: { customerId: c2.custId, asOf: today },
+      payload: { customerId: c2.custId },
     });
     expect(res2.statusCode).toBe(409);
     expect(res2.json()).toEqual({ code: 'quota_exceeded' });
 
-    // Raise cap to 10, enable auto_email mode -> runNotifications sends c2 automatically with PDF & List-Unsubscribe header
-    await t.asUser(C.as('owner'), (q) => q(`SELECT app.mail_settings_set('{"dailyCap":10}'::jsonb)`));
+    // S1: Pay c1's invoice today, then attempt to pass caller asOf in the past -> ALL ops strictly refuse invalid_input!
+    await t.asUser(C.as('owner'), (q) =>
+      q(`SELECT app.record_customer_payment($1::uuid, 'transfer', 10000, $2::date, '{}'::jsonb, NULL, $3::jsonb)`, [
+        c1.custId,
+        today,
+        JSON.stringify([{ document_id: c1.invId, amount_centimes: 10000 }]),
+      ]),
+    );
+    const pastDate = addDaysIso(today, -2);
+    for (const [url, payload] of [
+      ['/v1/op/collection.queue', { asOf: pastDate }],
+      ['/v1/op/collection.prepare', { customerId: c1.custId, asOf: pastDate }],
+      ['/v1/op/collection.log_share', { customerId: c1.custId, channel: 'share', invoiceIds: [c1.invId], asOf: pastDate }],
+      ['/v1/op/customers.late_status', { customerId: c1.custId, asOf: pastDate }],
+      ['/v1/collection/send-email', { customerId: c1.custId, asOf: pastDate }],
+    ] as const) {
+      const r = await app.inject({ method: 'POST', url, headers: bearer(tok('finance')), payload });
+      expect([url, r.statusCode, (r.json() as { code?: string }).code]).toEqual([url, 400, 'invalid_input']);
+    }
+
+    // Raise cap to 10, enable auto_email mode while mail_settings.master_on is still false -> 0 auto reminders sent (S3)
+    await t.asUser(C.as('owner'), (q) => q(`SELECT app.mail_settings_set('{"dailyCap":10,"masterOn":false}'::jsonb)`));
     await t.asUser(C.as('owner'), (q) => q(`SELECT app.collection_settings_set('{"mode":"auto_email"}'::jsonb)`));
+    const summaryOff = await runNotifications(
+      {
+        db: t.db,
+        mailer,
+        publicUrl: 'https://api.mosaid.ma',
+        secret: 'test-unsubscribe-secret-0123456789abcdef',
+        at: new Date(`${today}T08:00:00Z`),
+      },
+      { dryRun: false },
+    );
+    expect(summaryOff.sent).toBe(0);
+    expect(mailer.sent.find((m) => m.to === 'c2@example.ma')).toBeUndefined();
+
+    // Turn masterOn = true -> runNotifications sends c2 automatically with PDF & List-Unsubscribe header
+    await t.asUser(C.as('owner'), (q) => q(`SELECT app.mail_settings_set('{"masterOn":true}'::jsonb)`));
     const summary = await runNotifications(
       {
         db: t.db,

@@ -33,8 +33,8 @@ export const COLLECTION_ENTRIES = [
     map: ok,
   }),
   registerOp(collectionQueue, {
-    sql: `SELECT * FROM app.collection_queue($1::date)`,
-    params: (i) => [i.asOf ?? null],
+    sql: `SELECT * FROM app.collection_queue()`,
+    params: () => [],
     guard: { permission: 'collection.view' },
     map: (rows) =>
       rows.map((r) => ({
@@ -45,6 +45,7 @@ export const COLLECTION_ENTRIES = [
         preferredLanguage: (r.preferred_language === 'ar' ? 'ar' : 'fr') as QueueRow['preferredLanguage'],
         totalOpenCentimes: int(r.total_open_centimes),
         unpausedOpenCentimes: int(r.unpaused_open_centimes),
+        onAccountCentimes: int(r.on_account_centimes),
         oldestDaysLate: int(r.oldest_days_late),
         invoiceCount: int(r.invoice_count),
         nextStepDays: r.next_step_days === null || r.next_step_days === undefined ? null : int(r.next_step_days),
@@ -59,14 +60,14 @@ export const COLLECTION_ENTRIES = [
       })),
   }),
   registerOp(collectionPrepare, {
-    sql: `SELECT app.collection_prepare($1::uuid, $2::uuid[], $3::date) AS v`,
-    params: (i) => [i.customerId, i.invoiceIds ?? null, i.asOf ?? null],
+    sql: `SELECT app.collection_prepare($1::uuid, $2::uuid[]) AS v`,
+    params: (i) => [i.customerId, i.invoiceIds ?? null],
     guard: { permission: 'collection.view' },
     map: (rows) => value(rows),
   }),
   registerOp(collectionLogShare, {
-    sql: `SELECT app.collection_log($1::uuid, $2, $3::uuid[], NULL, $4::date)::text AS id`,
-    params: (i) => [i.customerId, i.channel, i.invoiceIds, i.asOf ?? null],
+    sql: `SELECT app.collection_log($1::uuid, $2, $3::uuid[], NULL)::text AS id`,
+    params: (i) => [i.customerId, i.channel, i.invoiceIds],
     guard: { permission: 'collection.send' },
     map: idOf,
   }),
@@ -83,8 +84,8 @@ export const COLLECTION_ENTRIES = [
     map: ok,
   }),
   registerOp(customersLateStatus, {
-    sql: `SELECT app.customer_late_status($1::uuid, $2::date) AS v`,
-    params: (i) => [i.customerId, i.asOf ?? null],
+    sql: `SELECT app.customer_late_status($1::uuid) AS v`,
+    params: (i) => [i.customerId],
     guard: { permission: 'sales.view' },
     map: (rows) => value(rows),
   }),
@@ -96,7 +97,6 @@ export const collectionManualEmailClaimOp = defineOp({
   input: z.strictObject({
     customerId: z.uuid(),
     invoiceIds: z.array(z.uuid()).nullable(),
-    asOf: z.string().nullable(),
   }),
   output: z.record(z.string(), z.unknown()),
 });
@@ -109,21 +109,20 @@ export const collectionManualEmailFinishOp = defineOp({
     invoiceIds: z.array(z.uuid()),
     status: z.enum(['sent', 'failed', 'unknown']),
     error: z.string().nullable(),
-    asOf: z.string().nullable(),
   }),
   output: z.strictObject({ reminderId: z.string().nullable() }),
 });
 
 export const COLLECTION_INTERNAL_ENTRIES = [
   registerOp(collectionManualEmailClaimOp, {
-    sql: `SELECT app.collection_manual_email_claim($1::uuid, $2::uuid[], $3::date) AS v`,
-    params: (i) => [i.customerId, i.invoiceIds, i.asOf],
+    sql: `SELECT app.collection_manual_email_claim($1::uuid, $2::uuid[]) AS v`,
+    params: (i) => [i.customerId, i.invoiceIds],
     guard: { permission: 'collection.send' },
     map: (rows) => value(rows),
   }),
   registerOp(collectionManualEmailFinishOp, {
-    sql: `SELECT app.collection_manual_email_finish($1::uuid, $2::uuid, $3::uuid[], $4, $5, $6::date)::text AS id`,
-    params: (i) => [i.outboxId, i.customerId, i.invoiceIds, i.status, i.error, i.asOf],
+    sql: `SELECT app.collection_manual_email_finish($1::uuid, $2::uuid, $3::uuid[], $4, $5)::text AS id`,
+    params: (i) => [i.outboxId, i.customerId, i.invoiceIds, i.status, i.error],
     guard: { permission: 'collection.send' },
     map: (rows) => ({ reminderId: strOrNull(rows[0]?.id) }),
   }),

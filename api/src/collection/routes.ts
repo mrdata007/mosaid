@@ -61,7 +61,6 @@ export function registerCollectionRoutes(app: FastifyInstance, deps: CollectionR
     const claimed = (await runOp(exec, claimOp, token, {
       customerId: parsed.data.customerId,
       invoiceIds: parsed.data.invoiceIds ?? null,
-      asOf: parsed.data.asOf ?? null,
     })) as ClaimedPayload;
 
     const to = claimed.customerEmail;
@@ -128,7 +127,6 @@ export function registerCollectionRoutes(app: FastifyInstance, deps: CollectionR
         invoiceIds: verifiedIds,
         status: isStatus ? 'failed' : 'unknown',
         error: isStatus ? msg : 'mail_send_unknown',
-        asOf: claimed.asOf,
       }).catch(() => undefined);
       throw new ApiError(502, 'mail_send_failed');
     }
@@ -139,7 +137,6 @@ export function registerCollectionRoutes(app: FastifyInstance, deps: CollectionR
       invoiceIds: verifiedIds,
       status: 'sent',
       error: null,
-      asOf: claimed.asOf,
     })) as { reminderId: string | null };
 
     if (!done.reminderId) {

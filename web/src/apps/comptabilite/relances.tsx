@@ -87,6 +87,7 @@ export function RelancesPage() {
   const [busyId, setBusyId] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<{ tone: 'info' | 'error'; text: string } | null>(null);
   const [emailPreview, setEmailPreview] = useState<{ prepared: Prepared; subject: string; text: string } | null>(null);
+  const [sharePreview, setSharePreview] = useState<{ prepared: Prepared; subject: string; text: string } | null>(null);
   const [sendingEmail, setSendingEmail] = useState(false);
   const [pauseTarget, setPauseTarget] = useState<{ scope: 'customer' | 'invoice'; refId: string; label: string } | null>(null);
   const [pauseReason, setPauseReason] = useState('');
@@ -121,6 +122,20 @@ export function RelancesPage() {
 
   const invalidate = () => refreshAfterWrite(qc, { only: ['collection.'] });
 
+  const executeShare = async (prepared: Prepared, subject: string, text: string) => {
+    const invoiceIds = prepared.invoices.map((inv) => inv.invoiceId);
+    if (typeof navigator.share === 'function') {
+      await navigator.share({ title: subject, text });
+      await client.callOp(collectionLogShare, { customerId: prepared.customerId, channel: 'share', invoiceIds });
+      setFeedback({ tone: 'info', text: t('relances.shared') });
+    } else {
+      await navigator.clipboard.writeText(text);
+      await client.callOp(collectionLogShare, { customerId: prepared.customerId, channel: 'copy', invoiceIds });
+      setFeedback({ tone: 'info', text: t('relances.copied') });
+    }
+    await invalidate();
+  };
+
   const onShare = async (row: QueueRow) => {
     setBusyId(row.customerId);
     setFeedback(null);
@@ -137,17 +152,26 @@ export function RelancesPage() {
         invoices: prepared.invoices,
         language: prepared.language,
       });
-      const invoiceIds = prepared.invoices.map((inv) => inv.invoiceId);
-      if (typeof navigator.share === 'function') {
-        await navigator.share({ title: rendered.subject, text: rendered.text });
-        await client.callOp(collectionLogShare, { customerId: row.customerId, channel: 'share', invoiceIds });
-        setFeedback({ tone: 'info', text: t('relances.shared') });
-      } else {
-        await navigator.clipboard.writeText(rendered.text);
-        await client.callOp(collectionLogShare, { customerId: row.customerId, channel: 'copy', invoiceIds });
-        setFeedback({ tone: 'info', text: t('relances.copied') });
+      if (prepared.onAccountCentimes > 0) {
+        setSharePreview({ prepared, subject: rendered.subject, text: rendered.text });
+        return;
       }
-      await invalidate();
+      await executeShare(prepared, rendered.subject, rendered.text);
+    } catch (err) {
+      if (err instanceof Error && err.name === 'AbortError') return;
+      setFeedback({ tone: 'error', text: t(errorKey(err) as never) });
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const onConfirmShare = async () => {
+    if (!sharePreview || busyId !== null) return;
+    setBusyId(sharePreview.prepared.customerId);
+    setFeedback(null);
+    try {
+      await executeShare(sharePreview.prepared, sharePreview.subject, sharePreview.text);
+      setSharePreview(null);
     } catch (err) {
       if (err instanceof Error && err.name === 'AbortError') return;
       setFeedback({ tone: 'error', text: t(errorKey(err) as never) });
@@ -325,6 +349,24 @@ export function RelancesPage() {
                   <p className="mo-rel-sub">{t('relances.pauseReasonLine', { reason: row.pauseReason })}</p>
                 )}
 
+                {row.onAccountCentimes > 0 && (
+                  <div className="mo-rel-on-account" role="alert" data-testid={`relance-on-account-${row.customerId}`}>
+                    <ClockAlertIcon urgent={false} />
+                    <div>
+                      <div>
+                        {t('relances.onAccountWarningPrefix')}
+                        {SP}
+                        <strong>
+                          <bdi dir="ltr">
+                            <Money centimes={row.onAccountCentimes} />
+                          </bdi>
+                        </strong>
+                      </div>
+                      <div>{t('relances.onAccountWarningHint')}</div>
+                    </div>
+                  </div>
+                )}
+
                 <ul className="mo-rel-invoices">
                   {row.invoices.map((inv) => (
                     <li key={inv.invoiceId} className="mo-rel-invoice">
@@ -443,10 +485,64 @@ export function RelancesPage() {
             {SP}
             {emailPreview.subject}
           </p>
+          {emailPreview.prepared.onAccountCentimes > 0 && (
+            <div className="mo-rel-on-account" role="alert" data-testid="relance-preview-on-account">
+              <ClockAlertIcon urgent={false} />
+              <div>
+                <div>
+                  {t('relances.onAccountWarningPrefix')}
+                  {SP}
+                  <strong>
+                    <bdi dir="ltr">
+                      <Money centimes={emailPreview.prepared.onAccountCentimes} />
+                    </bdi>
+                  </strong>
+                </div>
+                <div>{t('relances.onAccountWarningHint')}</div>
+              </div>
+            </div>
+          )}
           {emailPreview.prepared.attachPdf && (
             <p className="mo-rel-sub">{t('relances.emailDialog.pdfNote')}</p>
           )}
           <pre className="mo-rel-preview">{emailPreview.text}</pre>
+        </Dialog>
+      )}
+
+      {sharePreview && (
+        <Dialog
+          title={t('relances.shareDialog.title')}
+          onClose={() => busyId === null && setSharePreview(null)}
+          buttons={[
+            {
+              label: t('relances.shareDialog.confirm'),
+              primary: true,
+              disabled: busyId !== null,
+              onClick: () => void onConfirmShare(),
+            },
+            {
+              label: t('relances.shareDialog.cancel'),
+              disabled: busyId !== null,
+              onClick: () => setSharePreview(null),
+            },
+          ]}
+        >
+          <div className="mo-rel-on-account" role="alert" data-testid="relance-share-on-account">
+            <ClockAlertIcon urgent={false} />
+            <div>
+              <div>
+                {t('relances.onAccountWarningPrefix')}
+                {SP}
+                <strong>
+                  <bdi dir="ltr">
+                    <Money centimes={sharePreview.prepared.onAccountCentimes} />
+                  </bdi>
+                </strong>
+              </div>
+              <div>{t('relances.onAccountWarningHint')}</div>
+            </div>
+          </div>
+          <pre className="mo-rel-preview">{sharePreview.text}</pre>
         </Dialog>
       )}
 

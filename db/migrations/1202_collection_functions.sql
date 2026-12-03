@@ -4,24 +4,24 @@
 -- Every open amount is recomputed live through app.document_open('in', ...) (0074) /
 -- app._document_open_rows('in', ...); paid and in_payment invoices are always excluded.
 --
--- Functions for app_user:
---   app.collection_queue(p_as_of date DEFAULT NULL)          [collection.view]
---   app.collection_prepare(p_customer_id uuid, p_invoice_ids uuid[] DEFAULT NULL, p_as_of date DEFAULT NULL) [collection.view]
---   app.collection_log(p_customer_id uuid, p_channel text, p_invoice_ids uuid[], p_outbox_id uuid DEFAULT NULL, p_as_of date DEFAULT NULL) [collection.send]
+-- Functions for app_user (all dates forced to server app.today(); caller cannot forge asOf):
+--   app.collection_queue()                                              [collection.view]
+--   app.collection_prepare(p_customer_id uuid, p_invoice_ids uuid[] DEFAULT NULL) [collection.view]
+--   app.collection_log(p_customer_id uuid, p_channel text, p_invoice_ids uuid[], p_outbox_id uuid DEFAULT NULL) [collection.send]
 --   app.collection_pause(p_scope text, p_ref_id uuid, p_reason text, p_until_on date DEFAULT NULL) [collection.send]
---   app.collection_resume(p_pause_id uuid)                   [collection.send]
---   app.customer_late_status(p_customer_id uuid, p_as_of date DEFAULT NULL) [sales.view — never leaks invoice list]
---   app.collection_manual_email_claim(p_customer_id uuid, p_invoice_ids uuid[], p_as_of date DEFAULT NULL) [collection.send]
---   app.collection_manual_email_finish(p_outbox_id uuid, p_customer_id uuid, p_invoice_ids uuid[], p_status text, p_error text DEFAULT NULL, p_as_of date DEFAULT NULL) [collection.send]
+--   app.collection_resume(p_pause_id uuid)                              [collection.send]
+--   app.customer_late_status(p_customer_id uuid)                        [sales.view — never leaks invoice list]
+--   app.collection_manual_email_claim(p_customer_id uuid, p_invoice_ids uuid[] DEFAULT NULL) [collection.send]
+--   app.collection_manual_email_finish(p_outbox_id uuid, p_customer_id uuid, p_invoice_ids uuid[], p_status text, p_error text DEFAULT NULL) [collection.send]
 --
--- Functions for app_mailer (automatic mode):
+-- Functions for app_mailer (automatic mode; p_as_of allowed only for scheduler/worker):
 --   app.collection_due(p_as_of date DEFAULT NULL)
 --   app.collection_auto_claim(p_company uuid, p_customer_id uuid, p_as_of date, p_invoice_ids uuid[], p_status text)
 --   app.collection_auto_finish(p_company uuid, p_outbox_id uuid, p_customer_id uuid, p_language text, p_invoices jsonb, p_status text, p_error text DEFAULT NULL)
 --   app.collection_invoice_pdf_source(p_company uuid, p_customer_id uuid, p_invoice_id uuid)
 
 -- ---------------------------------------------------------------------------------------------
--- 1. Helper: highest configured step <= days_late (0 when none reached yet)
+-- 1. Helpers: step calculation + unallocated customer credit (same source as app._aging 0906)
 -- ---------------------------------------------------------------------------------------------
 
 CREATE FUNCTION app._collection_step_for(p_steps integer[], p_days_late integer) RETURNS integer
@@ -34,11 +34,118 @@ CREATE FUNCTION app._collection_step_for(p_steps integer[], p_days_late integer)
 ALTER FUNCTION app._collection_step_for(integer[], integer) OWNER TO app_owner;
 REVOKE EXECUTE ON FUNCTION app._collection_step_for(integer[], integer) FROM PUBLIC;
 
+-- Per-customer unallocated credit on p_as_of: unallocated customer payments (excluding bounced/cancelled
+-- as of p_as_of) plus any over-credit on posted invoices (greatest(-open, 0)), matching app._aging('in', p_as_of)
+-- (0906_aging_released_reallocated.sql) and app._credit_rows.on_account_centimes (0169_wholesale_fixes.sql).
+CREATE FUNCTION app._collection_on_account(
+  p_company   uuid,
+  p_customers uuid[],
+  p_as_of     date
+) RETURNS TABLE (
+  customer_id         uuid,
+  on_account_centimes bigint
+)
+  LANGUAGE sql STABLE
+  SET search_path = app, public, pg_temp
+  AS $$
+    WITH docs AS (
+      SELECT i.id, i.customer_id AS partner, i.ttc_centimes AS ttc
+        FROM public.invoices i
+       WHERE i.company_id = p_company
+         AND i.kind IN ('invoice', 'opening')
+         AND i.status = 'posted'
+         AND i.invoice_date <= p_as_of
+         AND (p_customers IS NULL OR i.customer_id = ANY (p_customers))
+    ),
+    credits AS (
+      SELECT i.corrects_invoice_id AS doc, sum(i.ttc_centimes) AS amt
+        FROM public.invoices i
+       WHERE i.company_id = p_company
+         AND i.kind = 'credit_note'
+         AND i.status = 'posted'
+         AND i.invoice_date <= p_as_of
+         AND i.corrects_invoice_id IS NOT NULL
+         AND (p_customers IS NULL OR i.customer_id = ANY (p_customers))
+       GROUP BY 1
+    ),
+    pays AS (
+      SELECT p.id, p.amount_centimes, p.customer_id AS partner
+        FROM public.payments p
+        CROSS JOIN LATERAL (
+          SELECT x.status
+            FROM public.payment_status_history x
+           WHERE x.company_id = p.company_id AND x.payment_id = p.id AND x.on_day <= p_as_of
+           ORDER BY x.on_day DESC, x.seq DESC
+           LIMIT 1
+        ) h
+       WHERE p.company_id = p_company
+         AND p.direction = 'in'
+         AND p.paid_on <= p_as_of
+         AND h.status NOT IN ('bounced', 'cancelled')
+         AND (p_customers IS NULL OR p.customer_id = ANY (p_customers))
+    ),
+    rel AS MATERIALIZED (
+      SELECT b.company_id, b.id, b.payment_id, b.invoice_id AS doc, b.released_at
+        FROM public.payment_allocations b
+        JOIN public.payments q ON q.company_id = b.company_id AND q.id = b.payment_id
+        JOIN public.invoices i ON i.company_id = b.company_id AND i.id = b.invoice_id
+       WHERE b.company_id = p_company
+         AND b.direction = 'in'
+         AND b.released_on > p_as_of
+         AND q.paid_on <= p_as_of
+         AND i.invoice_date <= p_as_of
+         AND (p_customers IS NULL OR q.customer_id = ANY (p_customers))
+    ),
+    held AS MATERIALIZED (
+      SELECT a.id FROM rel r JOIN public.payment_allocations a ON a.company_id = r.company_id AND a.payment_id = r.payment_id
+       WHERE a.id <> r.id AND a.created_at >= r.released_at
+      UNION
+      SELECT a.id FROM rel r JOIN public.payment_allocations a ON a.company_id = r.company_id AND a.invoice_id = r.doc
+       WHERE a.id <> r.id AND a.created_at >= r.released_at
+    ),
+    allocs AS (
+      SELECT d.id AS doc, a.payment_id, a.amount_centimes,
+             coalesce((a.fiscal_evidence ->> 'gross')::bigint, a.amount_centimes) AS gross
+        FROM public.payment_allocations a
+        JOIN pays p ON p.id = a.payment_id
+        JOIN docs d ON d.id = a.invoice_id
+       WHERE a.company_id = p_company
+         AND (a.released_at IS NULL OR a.released_on > p_as_of)
+         AND a.id NOT IN (SELECT h.id FROM held h)
+    ),
+    over_credit AS (
+      SELECT d.partner AS cid,
+             greatest(
+               -(d.ttc - coalesce((SELECT c.amt FROM credits c WHERE c.doc = d.id), 0)
+                       - coalesce((SELECT sum(a.gross) FROM allocs a WHERE a.doc = d.id), 0)),
+               0
+             )::bigint AS amt
+        FROM docs d
+    ),
+    unalloc AS (
+      SELECT p.partner AS cid,
+             greatest(p.amount_centimes - coalesce((SELECT sum(a.amount_centimes) FROM allocs a WHERE a.payment_id = p.id), 0), 0)::bigint AS amt
+        FROM pays p
+    ),
+    combined AS (
+      SELECT cid, amt FROM over_credit WHERE amt > 0
+      UNION ALL
+      SELECT cid, amt FROM unalloc WHERE amt > 0
+    )
+    SELECT cid AS customer_id, sum(amt)::bigint AS on_account_centimes
+      FROM combined
+     GROUP BY cid
+    HAVING sum(amt) > 0
+  $$;
+
+ALTER FUNCTION app._collection_on_account(uuid, uuid[], date) OWNER TO app_owner;
+REVOKE EXECUTE ON FUNCTION app._collection_on_account(uuid, uuid[], date) FROM PUBLIC;
+
 -- ---------------------------------------------------------------------------------------------
 -- 2. Queue (per customer, biggest debt first)
 -- ---------------------------------------------------------------------------------------------
 
-CREATE FUNCTION app.collection_queue(p_as_of date DEFAULT NULL)
+CREATE FUNCTION app.collection_queue()
   RETURNS TABLE (
     customer_id            uuid,
     customer_name          text,
@@ -47,6 +154,7 @@ CREATE FUNCTION app.collection_queue(p_as_of date DEFAULT NULL)
     preferred_language     text,
     total_open_centimes    bigint,
     unpaused_open_centimes bigint,
+    on_account_centimes    bigint,
     oldest_days_late       integer,
     invoice_count          integer,
     next_step_days         integer,
@@ -70,7 +178,7 @@ CREATE FUNCTION app.collection_queue(p_as_of date DEFAULT NULL)
   BEGIN
     PERFORM app.require_permission('collection.view');
     v_company := app.current_company_id();
-    v_as_of := coalesce(p_as_of, app.today());
+    v_as_of := app.today();
     SELECT coalesce(s.steps, ARRAY[7, 30, 60]) INTO v_steps
       FROM (SELECT 1) one
       LEFT JOIN public.collection_settings s ON s.company_id = v_company;
@@ -110,7 +218,7 @@ CREATE FUNCTION app.collection_queue(p_as_of date DEFAULT NULL)
            AND d.open_centimes > 0
            AND d.overdue_days > 0
       ),
-      grouped AS (
+      grouped AS MATERIALIZED (
         SELECT o.cust_id,
                sum(o.open_centimes)::bigint AS total_open,
                coalesce(sum(o.open_centimes) FILTER (WHERE o.inv_pause_id IS NULL), 0)::bigint AS unpaused_inv_open,
@@ -136,6 +244,10 @@ CREATE FUNCTION app.collection_queue(p_as_of date DEFAULT NULL)
                ) AS inv_list
           FROM overdue o
          GROUP BY o.cust_id
+      ),
+      on_acc AS (
+        SELECT oa.customer_id AS cust_id, oa.on_account_centimes
+          FROM app._collection_on_account(v_company, ARRAY(SELECT g.cust_id FROM grouped g), v_as_of) oa
       )
       SELECT c.id,
              c.name,
@@ -144,6 +256,7 @@ CREATE FUNCTION app.collection_queue(p_as_of date DEFAULT NULL)
              coalesce(c.preferred_language, 'fr'),
              g.total_open,
              CASE WHEN cp.id IS NOT NULL THEN 0::bigint ELSE g.unpaused_inv_open END,
+             coalesce(oa.on_account_centimes, 0)::bigint,
              g.oldest_days,
              g.inv_count,
              NULLIF(app._collection_step_for(v_steps, g.oldest_days), 0),
@@ -158,6 +271,8 @@ CREATE FUNCTION app.collection_queue(p_as_of date DEFAULT NULL)
         FROM grouped g
         JOIN public.customers c
           ON c.company_id = v_company AND c.id = g.cust_id
+        LEFT JOIN on_acc oa
+          ON oa.cust_id = c.id
         LEFT JOIN public.collection_pauses cp
           ON cp.company_id = v_company
          AND cp.scope = 'customer'
@@ -181,8 +296,7 @@ CREATE FUNCTION app.collection_queue(p_as_of date DEFAULT NULL)
 
 CREATE FUNCTION app.collection_prepare(
   p_customer_id uuid,
-  p_invoice_ids uuid[] DEFAULT NULL,
-  p_as_of       date   DEFAULT NULL
+  p_invoice_ids uuid[] DEFAULT NULL
 ) RETURNS jsonb
   LANGUAGE plpgsql STABLE SECURITY DEFINER
   SET search_path = app, public, pg_temp
@@ -196,13 +310,14 @@ CREATE FUNCTION app.collection_prepare(
     v_reply_to     text;
     v_cust         public.customers%ROWTYPE;
     v_cust_paused  boolean;
+    v_on_account   bigint := 0;
     v_invoices     jsonb;
     v_total        bigint;
     v_oldest       integer;
   BEGIN
     PERFORM app.require_permission('collection.view');
     v_company := app.current_company_id();
-    v_as_of := coalesce(p_as_of, app.today());
+    v_as_of := app.today();
 
     IF p_customer_id IS NULL THEN
       RAISE EXCEPTION 'invalid_input';
@@ -226,6 +341,9 @@ CREATE FUNCTION app.collection_prepare(
       INTO v_steps, v_attach_pdf
       FROM (SELECT 1) one
       LEFT JOIN public.collection_settings s ON s.company_id = v_company;
+
+    SELECT coalesce((SELECT oa.on_account_centimes FROM app._collection_on_account(v_company, ARRAY[p_customer_id], v_as_of) oa), 0)::bigint
+      INTO v_on_account;
 
     SELECT EXISTS (
       SELECT 1 FROM public.collection_pauses cp
@@ -308,6 +426,7 @@ CREATE FUNCTION app.collection_prepare(
       'asOf', to_char(v_as_of, 'YYYY-MM-DD'),
       'attachPdf', v_attach_pdf,
       'paused', v_cust_paused,
+      'onAccountCentimes', v_on_account,
       'totalOpenCentimes', v_total,
       'oldestDaysLate', v_oldest,
       'invoices', v_invoices
@@ -323,8 +442,7 @@ CREATE FUNCTION app.collection_log(
   p_customer_id uuid,
   p_channel     text,
   p_invoice_ids uuid[],
-  p_outbox_id   uuid DEFAULT NULL,
-  p_as_of       date DEFAULT NULL
+  p_outbox_id   uuid DEFAULT NULL
 ) RETURNS uuid
   LANGUAGE plpgsql VOLATILE SECURITY DEFINER
   SET search_path = app, public, pg_temp
@@ -341,8 +459,11 @@ CREATE FUNCTION app.collection_log(
   BEGIN
     PERFORM app.require_permission('collection.send');
     v_company := app.current_company_id();
+    IF NOT app._collection_enabled_for(v_company) THEN
+      RAISE EXCEPTION 'not_ready';
+    END IF;
     v_user := app.current_user_id();
-    v_as_of := coalesce(p_as_of, app.today());
+    v_as_of := app.today();
 
     IF p_customer_id IS NULL OR p_channel IS NULL OR p_channel NOT IN ('email', 'share', 'copy')
        OR p_invoice_ids IS NULL OR cardinality(p_invoice_ids) = 0 THEN
@@ -514,8 +635,7 @@ CREATE FUNCTION app.collection_resume(p_pause_id uuid) RETURNS void
 -- ---------------------------------------------------------------------------------------------
 
 CREATE FUNCTION app.customer_late_status(
-  p_customer_id uuid,
-  p_as_of       date DEFAULT NULL
+  p_customer_id uuid
 ) RETURNS jsonb
   LANGUAGE plpgsql STABLE SECURITY DEFINER
   SET search_path = app, public, pg_temp
@@ -532,7 +652,7 @@ CREATE FUNCTION app.customer_late_status(
   BEGIN
     PERFORM app.require_permission('sales.view');
     v_company := app.current_company_id();
-    v_as_of := coalesce(p_as_of, app.today());
+    v_as_of := app.today();
 
     IF p_customer_id IS NULL THEN
       RAISE EXCEPTION 'invalid_input';
@@ -595,8 +715,7 @@ CREATE FUNCTION app.customer_late_status(
 
 CREATE FUNCTION app.collection_manual_email_claim(
   p_customer_id uuid,
-  p_invoice_ids uuid[] DEFAULT NULL,
-  p_as_of       date   DEFAULT NULL
+  p_invoice_ids uuid[] DEFAULT NULL
 ) RETURNS jsonb
   LANGUAGE plpgsql VOLATILE SECURITY DEFINER
   SET search_path = app, public, pg_temp
@@ -613,9 +732,12 @@ CREATE FUNCTION app.collection_manual_email_claim(
   BEGIN
     PERFORM app.require_permission('collection.send');
     v_company := app.current_company_id();
-    v_as_of := coalesce(p_as_of, app.today());
+    IF NOT app._collection_enabled_for(v_company) THEN
+      RAISE EXCEPTION 'not_ready';
+    END IF;
+    v_as_of := app.today();
 
-    v_prep := app.collection_prepare(p_customer_id, p_invoice_ids, v_as_of);
+    v_prep := app.collection_prepare(p_customer_id, p_invoice_ids);
 
     IF (v_prep ->> 'paused')::boolean THEN
       RAISE EXCEPTION 'not_ready';
@@ -666,8 +788,7 @@ CREATE FUNCTION app.collection_manual_email_finish(
   p_customer_id uuid,
   p_invoice_ids uuid[],
   p_status      text,
-  p_error       text DEFAULT NULL,
-  p_as_of       date DEFAULT NULL
+  p_error       text DEFAULT NULL
 ) RETURNS uuid
   LANGUAGE plpgsql VOLATILE SECURITY DEFINER
   SET search_path = app, public, pg_temp
@@ -697,7 +818,7 @@ CREATE FUNCTION app.collection_manual_email_finish(
     END IF;
 
     IF p_status = 'sent' THEN
-      v_reminder_id := app.collection_log(p_customer_id, 'email', p_invoice_ids, p_outbox_id, p_as_of);
+      v_reminder_id := app.collection_log(p_customer_id, 'email', p_invoice_ids, p_outbox_id);
     END IF;
     RETURN v_reminder_id;
   END
@@ -740,7 +861,7 @@ CREATE FUNCTION app.collection_due(p_as_of date DEFAULT NULL)
         JOIN public.companies c ON c.id = cs.company_id
         LEFT JOIN public.company_legal_details d ON d.company_id = cs.company_id
         LEFT JOIN public.mail_settings ms ON ms.company_id = cs.company_id
-       WHERE cs.enabled AND cs.mode = 'auto_email'
+       WHERE cs.enabled AND cs.mode = 'auto_email' AND coalesce(ms.master_on, false)
        ORDER BY cs.company_id
     LOOP
       BEGIN
@@ -793,7 +914,7 @@ CREATE FUNCTION app.collection_due(p_as_of date DEFAULT NULL)
                       AND cri.is_automatic
                  )
         ),
-        grouped AS (
+        grouped AS MATERIALIZED (
           SELECT e.cust_id,
                  sum(e.open_centimes)::bigint AS total_open,
                  jsonb_agg(
@@ -811,6 +932,10 @@ CREATE FUNCTION app.collection_due(p_as_of date DEFAULT NULL)
                  ) AS inv_list
             FROM eligible e
            GROUP BY e.cust_id
+        ),
+        on_acc AS (
+          SELECT oa.customer_id AS cust_id, oa.on_account_centimes
+            FROM app._collection_on_account(co.company_id, ARRAY(SELECT g.cust_id FROM grouped g), v_as_of) oa
         )
         SELECT co.company_id,
                co.legal_name,
@@ -826,10 +951,13 @@ CREATE FUNCTION app.collection_due(p_as_of date DEFAULT NULL)
           FROM grouped g
           JOIN public.customers c
             ON c.company_id = co.company_id AND c.id = g.cust_id
+          LEFT JOIN on_acc oa
+            ON oa.cust_id = c.id
          WHERE c.active
            AND c.email IS NOT NULL
            AND btrim(c.email) <> ''
            AND c.email_optout_at IS NULL
+           AND coalesce(oa.on_account_centimes, 0) = 0
            AND NOT EXISTS (
                  SELECT 1 FROM public.collection_pauses cp
                   WHERE cp.company_id = co.company_id
@@ -871,7 +999,11 @@ CREATE FUNCTION app.collection_auto_claim(
 
     SELECT cs.steps INTO v_steps
       FROM public.collection_settings cs
-     WHERE cs.company_id = p_company AND cs.enabled AND cs.mode = 'auto_email';
+      LEFT JOIN public.mail_settings ms ON ms.company_id = cs.company_id
+     WHERE cs.company_id = p_company
+       AND cs.enabled
+       AND cs.mode = 'auto_email'
+       AND coalesce(ms.master_on, false);
     IF NOT FOUND THEN
       RETURN NULL;
     END IF;
@@ -881,6 +1013,13 @@ CREATE FUNCTION app.collection_auto_claim(
      WHERE c.company_id = p_company AND c.id = p_customer_id
        AND c.active AND c.email IS NOT NULL AND btrim(c.email) <> '' AND c.email_optout_at IS NULL;
     IF NOT FOUND THEN
+      RETURN NULL;
+    END IF;
+
+    IF EXISTS (
+      SELECT 1 FROM app._collection_on_account(p_company, ARRAY[p_customer_id], p_as_of) oa
+       WHERE oa.on_account_centimes > 0
+    ) THEN
       RETURN NULL;
     END IF;
 
@@ -1156,28 +1295,28 @@ CREATE FUNCTION app.collection_invoice_pdf_source(
 -- 9. Owners and grants
 -- ---------------------------------------------------------------------------------------------
 
-ALTER FUNCTION app.collection_queue(date) OWNER TO app_owner;
-ALTER FUNCTION app.collection_prepare(uuid, uuid[], date) OWNER TO app_owner;
-ALTER FUNCTION app.collection_log(uuid, text, uuid[], uuid, date) OWNER TO app_owner;
+ALTER FUNCTION app.collection_queue() OWNER TO app_owner;
+ALTER FUNCTION app.collection_prepare(uuid, uuid[]) OWNER TO app_owner;
+ALTER FUNCTION app.collection_log(uuid, text, uuid[], uuid) OWNER TO app_owner;
 ALTER FUNCTION app.collection_pause(text, uuid, text, date) OWNER TO app_owner;
 ALTER FUNCTION app.collection_resume(uuid) OWNER TO app_owner;
-ALTER FUNCTION app.customer_late_status(uuid, date) OWNER TO app_owner;
-ALTER FUNCTION app.collection_manual_email_claim(uuid, uuid[], date) OWNER TO app_owner;
-ALTER FUNCTION app.collection_manual_email_finish(uuid, uuid, uuid[], text, text, date) OWNER TO app_owner;
+ALTER FUNCTION app.customer_late_status(uuid) OWNER TO app_owner;
+ALTER FUNCTION app.collection_manual_email_claim(uuid, uuid[]) OWNER TO app_owner;
+ALTER FUNCTION app.collection_manual_email_finish(uuid, uuid, uuid[], text, text) OWNER TO app_owner;
 ALTER FUNCTION app.collection_due(date) OWNER TO app_owner;
 ALTER FUNCTION app.collection_auto_claim(uuid, uuid, date, uuid[], text) OWNER TO app_owner;
 ALTER FUNCTION app.collection_auto_finish(uuid, uuid, uuid, text, jsonb, text, text) OWNER TO app_owner;
 ALTER FUNCTION app.collection_invoice_pdf_source(uuid, uuid, uuid) OWNER TO app_owner;
 
 REVOKE EXECUTE ON FUNCTION
-  app.collection_queue(date),
-  app.collection_prepare(uuid, uuid[], date),
-  app.collection_log(uuid, text, uuid[], uuid, date),
+  app.collection_queue(),
+  app.collection_prepare(uuid, uuid[]),
+  app.collection_log(uuid, text, uuid[], uuid),
   app.collection_pause(text, uuid, text, date),
   app.collection_resume(uuid),
-  app.customer_late_status(uuid, date),
-  app.collection_manual_email_claim(uuid, uuid[], date),
-  app.collection_manual_email_finish(uuid, uuid, uuid[], text, text, date),
+  app.customer_late_status(uuid),
+  app.collection_manual_email_claim(uuid, uuid[]),
+  app.collection_manual_email_finish(uuid, uuid, uuid[], text, text),
   app.collection_due(date),
   app.collection_auto_claim(uuid, uuid, date, uuid[], text),
   app.collection_auto_finish(uuid, uuid, uuid, text, jsonb, text, text),
@@ -1185,14 +1324,14 @@ REVOKE EXECUTE ON FUNCTION
   FROM PUBLIC;
 
 GRANT EXECUTE ON FUNCTION
-  app.collection_queue(date),
-  app.collection_prepare(uuid, uuid[], date),
-  app.collection_log(uuid, text, uuid[], uuid, date),
+  app.collection_queue(),
+  app.collection_prepare(uuid, uuid[]),
+  app.collection_log(uuid, text, uuid[], uuid),
   app.collection_pause(text, uuid, text, date),
   app.collection_resume(uuid),
-  app.customer_late_status(uuid, date),
-  app.collection_manual_email_claim(uuid, uuid[], date),
-  app.collection_manual_email_finish(uuid, uuid, uuid[], text, text, date)
+  app.customer_late_status(uuid),
+  app.collection_manual_email_claim(uuid, uuid[]),
+  app.collection_manual_email_finish(uuid, uuid, uuid[], text, text)
   TO app_user;
 
 GRANT EXECUTE ON FUNCTION

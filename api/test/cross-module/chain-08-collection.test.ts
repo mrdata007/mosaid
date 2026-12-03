@@ -169,12 +169,13 @@ describe('Chain 08 — W5-3 debt collection reminders (no link, no penalty)', ()
     const ledgerBefore = await ledgerCount();
 
     const queue = await op<
-      { customerId: string; totalOpenCentimes: number; oldestDaysLate: number; nextStepDays: number | null; lastReminderAt: string | null }[]
-    >('collection.queue', finance, { asOf: day8Late });
+      { customerId: string; totalOpenCentimes: number; onAccountCentimes: number; oldestDaysLate: number; nextStepDays: number | null; lastReminderAt: string | null }[]
+    >('collection.queue', finance, {});
     expect(queue).toHaveLength(1);
     expect(queue[0]).toMatchObject({
       customerId,
       totalOpenCentimes: INVOICE_TTC,
+      onAccountCentimes: 0,
       oldestDaysLate: 8,
       nextStepDays: 7,
       lastReminderAt: null,
@@ -184,11 +185,13 @@ describe('Chain 08 — W5-3 debt collection reminders (no link, no penalty)', ()
       companyName: string;
       customerName: string;
       language: 'fr' | 'ar';
+      onAccountCentimes: number;
       totalOpenCentimes: number;
       invoices: { invoiceId: string; number: string; invoiceDate: string; dueDate: string; openCentimes: number; daysLate: number; stepDays: number }[];
-    }>('collection.prepare', finance, { customerId, asOf: day8Late });
+    }>('collection.prepare', finance, { customerId });
 
     expect(prepared.totalOpenCentimes).toBe(INVOICE_TTC);
+    expect(prepared.onAccountCentimes).toBe(0);
     expect(prepared.invoices).toHaveLength(1);
     expect(prepared.invoices[0]!.stepDays).toBe(7);
 
@@ -210,14 +213,11 @@ describe('Chain 08 — W5-3 debt collection reminders (no link, no penalty)', ()
       customerId,
       channel: 'share',
       invoiceIds: [invoiceId],
-      asOf: day8Late,
     });
     expect(logged.id).toBeTruthy();
 
     // Queue now shows lastReminderAt populated; zero ledger postings created by collection
-    const queueAfter = await op<{ lastReminderAt: string | null; lastReminderChannel: string | null }[]>('collection.queue', finance, {
-      asOf: day8Late,
-    });
+    const queueAfter = await op<{ lastReminderAt: string | null; lastReminderChannel: string | null }[]>('collection.queue', finance, {});
     expect(queueAfter[0]!.lastReminderAt).toBeTruthy();
     expect(queueAfter[0]!.lastReminderChannel).toBe('share');
     expect(await ledgerCount()).toBe(ledgerBefore);
@@ -225,7 +225,7 @@ describe('Chain 08 — W5-3 debt collection reminders (no link, no penalty)', ()
 
   it('step 3: late-payer banner shows on new quote (sales.view-only checker sees status without invoice list) and NEVER blocks', async () => {
     // sales.view-only role (checker) reads late status — no invoice list leaked
-    const status = await op<Record<string, unknown>>('customers.late_status', tok('checker'), { customerId, asOf: day8Late });
+    const status = await op<Record<string, unknown>>('customers.late_status', tok('checker'), { customerId });
     expect(status).toEqual({
       colour: 'orange',
       oldestDaysLate: 8,
@@ -259,7 +259,8 @@ describe('Chain 08 — W5-3 debt collection reminders (no link, no penalty)', ()
     });
     await assertLedgerBalanced();
 
-    // Switch to auto_email and check day 35 past due: NO step 30 reminder is due!
+    // Switch to auto_email + masterOn and check day 35 past due: NO step 30 reminder is due!
+    await op('mail.settings_set', owner, { fields: { masterOn: true } });
     await op('collection.settings_set', owner, { fields: { mode: 'auto_email' } });
     const dueStep30 = await t.asAdmin(async (q) => {
       await q('SET LOCAL ROLE app_mailer');
@@ -270,7 +271,6 @@ describe('Chain 08 — W5-3 debt collection reminders (no link, no penalty)', ()
     // Late-payer banner is gone
     const statusAfter = await op<Record<string, unknown>>('customers.late_status', tok('checker'), {
       customerId,
-      asOf: day35Late,
     });
     expect(statusAfter).toEqual({
       colour: 'green',
@@ -282,7 +282,7 @@ describe('Chain 08 — W5-3 debt collection reminders (no link, no penalty)', ()
     });
 
     // Queue is completely empty
-    const queueEmpty = await op<unknown[]>('collection.queue', tok('finance'), { asOf: day35Late });
+    const queueEmpty = await op<unknown[]>('collection.queue', tok('finance'), {});
     expect(queueEmpty).toEqual([]);
   });
 });

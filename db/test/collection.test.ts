@@ -127,7 +127,26 @@ describe('W5-3a settings, steps validation, permissions & live switch', () => {
 
     // Role without collection.view (checker) cannot read settings or queue
     await expect(t.asUser(A.as('checker'), (q) => q('SELECT app.collection_settings_get()'))).rejects.toThrow('forbidden_role');
-    await expect(t.asUser(A.as('checker'), (q) => q('SELECT * FROM app.collection_queue(NULL)'))).rejects.toThrow('forbidden_role');
+    await expect(t.asUser(A.as('checker'), (q) => q('SELECT * FROM app.collection_queue()'))).rejects.toThrow('forbidden_role');
+
+    // S3: While collection is disabled, collection_log and collection_manual_email_claim raise not_ready
+    const custDisabled = await createCustomer(A, 'Client Off Guard', { email: 'off@example.ma', lang: 'fr' });
+    const today0 = (await t.asAdmin((q) => q<{ d: string }>('SELECT app.today()::text AS d')))[0]!.d;
+    const invDisabled = await postInvoice(A, custDisabled, 10_000, addDaysIso(today0, -50), addDaysIso(today0, -10));
+    await expect(
+      t.asUser(A.as('finance'), (q) => q(`SELECT app.collection_log($1::uuid, 'share', ARRAY[$2::uuid])`, [custDisabled, invDisabled])),
+    ).rejects.toThrow('not_ready');
+    await expect(
+      t.asUser(A.as('finance'), (q) => q(`SELECT app.collection_manual_email_claim($1::uuid, ARRAY[$2::uuid])`, [custDisabled, invDisabled])),
+    ).rejects.toThrow('not_ready');
+    // Pay it off so it doesn't pollute later tests on company A
+    await t.asUser(A.as('owner'), (q) =>
+      q(`SELECT app.record_customer_payment($1::uuid, 'transfer', 12000, $2::date, '{}'::jsonb, NULL, $3::jsonb)`, [
+        custDisabled,
+        today0,
+        JSON.stringify([{ document_id: invDisabled, amount_centimes: 12000 }]),
+      ]),
+    );
 
     // Step validation: empty, >5, non-ascending, >365 rejected
     for (const bad of [
@@ -184,31 +203,32 @@ describe('W5-3b/e queue, prepare, log, pause, in_payment/paid exclusion, auto st
 
     // Queue: biggest debt first; custInPay excluded because invoice is in_payment
     const queue = await t.asUser(A.as('finance'), (q) =>
-      q<{ customer_id: string; total_open_centimes: string; oldest_days_late: number; preferred_language: string }>(
-        'SELECT customer_id::text, total_open_centimes::text, oldest_days_late, preferred_language FROM app.collection_queue($1::date)',
-        [today],
+      q<{ customer_id: string; total_open_centimes: string; on_account_centimes: string; oldest_days_late: number; preferred_language: string }>(
+        'SELECT customer_id::text, total_open_centimes::text, on_account_centimes::text, oldest_days_late, preferred_language FROM app.collection_queue()',
       ),
     );
     expect(queue.map((r) => r.customer_id)).toEqual([custBig, custSmall]);
     expect(Number(queue[0]!.total_open_centimes)).toBe(120_000);
+    expect(Number(queue[0]!.on_account_centimes)).toBe(0);
     expect(queue[0]!.oldest_days_late).toBe(15);
     expect(Number(queue[1]!.total_open_centimes)).toBe(30_000);
     expect(queue[1]!.preferred_language).toBe('ar');
 
     // Cross-company isolation: company B sees 0 rows
-    const queueB = await t.asUser(B.as('owner'), (q) => q('SELECT * FROM app.collection_queue($1::date)', [today]));
+    const queueB = await t.asUser(B.as('owner'), (q) => q('SELECT * FROM app.collection_queue()'));
     expect(queueB).toEqual([]);
 
     // Prepare returns structured fields only (no prose sentence)
     const prep = (
       await t.asUser(A.as('finance'), (q) =>
-        q<{ v: Record<string, unknown> }>('SELECT app.collection_prepare($1::uuid, NULL, $2::date) AS v', [custBig, today]),
+        q<{ v: Record<string, unknown> }>('SELECT app.collection_prepare($1::uuid, NULL) AS v', [custBig]),
       )
     )[0]!.v;
     expect(prep).toMatchObject({
       customerId: custBig,
       customerName: 'Client Gros Retard',
       language: 'fr',
+      onAccountCentimes: 0,
       totalOpenCentimes: 120_000,
       oldestDaysLate: 15,
       paused: false,
@@ -227,14 +247,14 @@ describe('W5-3b/e queue, prepare, log, pause, in_payment/paid exclusion, auto st
     )[0]!.id;
     const prepPaused = (
       await t.asUser(A.as('finance'), (q) =>
-        q<{ v: { paused: boolean; invoices: unknown[] } }>('SELECT app.collection_prepare($1::uuid, NULL, $2::date) AS v', [custBig, today]),
+        q<{ v: { paused: boolean; invoices: unknown[] } }>('SELECT app.collection_prepare($1::uuid, NULL) AS v', [custBig]),
       )
     )[0]!.v;
     expect(prepPaused.paused).toBe(true);
     expect(prepPaused.invoices).toEqual([]);
     await expect(
       t.asUser(A.as('finance'), (q) =>
-        q(`SELECT app.collection_log($1::uuid, 'share', ARRAY[$2::uuid], NULL, $3::date)`, [custBig, invBig, today]),
+        q(`SELECT app.collection_log($1::uuid, 'share', ARRAY[$2::uuid], NULL)`, [custBig, invBig]),
       ),
     ).rejects.toThrow('not_ready');
 
@@ -242,10 +262,9 @@ describe('W5-3b/e queue, prepare, log, pause, in_payment/paid exclusion, auto st
     await t.asUser(A.as('finance'), (q) => q('SELECT app.collection_resume($1::uuid)', [pauseId]));
     const remId = (
       await t.asUser(A.as('finance'), (q) =>
-        q<{ id: string }>(`SELECT app.collection_log($1::uuid, 'share', ARRAY[$2::uuid], NULL, $3::date)::text AS id`, [
+        q<{ id: string }>(`SELECT app.collection_log($1::uuid, 'share', ARRAY[$2::uuid], NULL)::text AS id`, [
           custBig,
           invBig,
-          today,
         ]),
       )
     )[0]!.id;
@@ -261,9 +280,8 @@ describe('W5-3b/e queue, prepare, log, pause, in_payment/paid exclusion, auto st
 
     const prepAfterPay = (
       await t.asUser(A.as('finance'), (q) =>
-        q<{ v: { invoices: unknown[]; totalOpenCentimes: number } }>('SELECT app.collection_prepare($1::uuid, NULL, $2::date) AS v', [
+        q<{ v: { invoices: unknown[]; totalOpenCentimes: number } }>('SELECT app.collection_prepare($1::uuid, NULL) AS v', [
           custSmall,
-          today,
         ]),
       )
     )[0]!.v;
@@ -271,22 +289,36 @@ describe('W5-3b/e queue, prepare, log, pause, in_payment/paid exclusion, auto st
     expect(prepAfterPay.totalOpenCentimes).toBe(0);
     await expect(
       t.asUser(A.as('finance'), (q) =>
-        q(`SELECT app.collection_log($1::uuid, 'copy', ARRAY[$2::uuid], NULL, $3::date)`, [custSmall, invSmall, today]),
+        q(`SELECT app.collection_log($1::uuid, 'copy', ARRAY[$2::uuid], NULL)`, [custSmall, invSmall]),
       ),
     ).rejects.toThrow('not_ready');
+    // S1: app_user functions accept NO caller asOf parameter (cannot resurrect paid invoice with a past date)
+    await expect(
+      t.asUser(A.as('finance'), (q) => q('SELECT app.collection_prepare($1::uuid, NULL, $2::date)', [custSmall, addDaysIso(today, -1)])),
+    ).rejects.toThrow(/does not exist/);
   });
 
-  it('fires each automatic step once per invoice ever, respects opt-out, and silences C1 when collection is enabled', async () => {
+  it('fires each automatic step once per invoice ever, respects opt-out, master_on, on_account credit, and silences C1 when collection is enabled', async () => {
     const today = (await t.asAdmin((q) => q<{ d: string }>('SELECT app.today()::text AS d')))[0]!.d;
     const invDate = addDaysIso(today, -40);
     const due8Ago = addDaysIso(today, -8);
 
     const custAuto = await createCustomer(B, 'Client Auto Step', { email: 'auto@example.ma', lang: 'fr' });
     const custOptOut = await createCustomer(B, 'Client OptOut', { email: 'optout@example.ma', lang: 'fr', optOut: true });
+    const custCredit = await createCustomer(B, 'Client Acompte', { email: 'acompte@example.ma', lang: 'fr' });
     const invAuto = await postInvoice(B, custAuto, 40_000, invDate, due8Ago);
     await postInvoice(B, custOptOut, 20_000, invDate, due8Ago);
+    const invCredit = await postInvoice(B, custCredit, 30_000, invDate, due8Ago);
 
-    // Before enabling W5-3 collection on B: legacy C1 mail_c1_due returns custAuto (not opted out)
+    // Record an unallocated payment on custCredit (15 000 c on account, not allocated to invCredit)
+    await t.asUser(B.as('owner'), (q) =>
+      q(`SELECT app.record_customer_payment($1::uuid, 'transfer', 15000, $2::date, '{}'::jsonb, NULL, '[]'::jsonb)`, [
+        custCredit,
+        today,
+      ]),
+    );
+
+    // Before enabling W5-3 collection on B: legacy C1 mail_c1_due returns custAuto + custCredit (not opted out)
     const c1Before = await t.asAdmin(async (q) => {
       await q('SET LOCAL ROLE app_mailer');
       return q<{ customer_id: string }>(`SELECT customer_id::text FROM app.mail_c1_due($1::uuid, '2026-W48', $2::date)`, [
@@ -294,12 +326,32 @@ describe('W5-3b/e queue, prepare, log, pause, in_payment/paid exclusion, auto st
         today,
       ]);
     });
-    expect(c1Before.map((r) => r.customer_id)).toEqual([custAuto]);
+    expect(c1Before.map((r) => r.customer_id)).toContain(custAuto);
 
-    // Enable W5-3 collection in auto_email mode on B
+    // Enable W5-3 collection in auto_email mode on B, while mail_settings.master_on is STILL false
     await t.asUser(B.as('owner'), (q) =>
       q(`SELECT app.collection_settings_set('{"enabled":true,"mode":"auto_email","steps":[7,30,60]}'::jsonb)`),
     );
+
+    // S3: master_on = false -> collection_due returns 0 rows and collection_auto_claim returns NULL!
+    const dueMasterOff = await t.asAdmin(async (q) => {
+      await q('SET LOCAL ROLE app_mailer');
+      return q('SELECT * FROM app.collection_due($1::date) WHERE company_id = $2::uuid', [today, B.co.companyId]);
+    });
+    expect(dueMasterOff).toEqual([]);
+    const claimMasterOff = (
+      await t.asAdmin(async (q) => {
+        await q('SET LOCAL ROLE app_mailer');
+        return q<{ v: unknown }>(
+          `SELECT app.collection_auto_claim($1::uuid, $2::uuid, $3::date, ARRAY[$4::uuid], 'sending') AS v`,
+          [B.co.companyId, custAuto, today, invAuto],
+        );
+      })
+    )[0]!.v;
+    expect(claimMasterOff).toBeNull();
+
+    // Now turn mail_settings.master_on = true on B
+    await t.asUser(B.as('owner'), (q) => q(`SELECT app.mail_settings_set('{"masterOn":true}'::jsonb)`));
 
     // Legacy C1 MUST now return 0 rows (no duplicate reminders!)
     const c1After = await t.asAdmin(async (q) => {
@@ -311,7 +363,31 @@ describe('W5-3b/e queue, prepare, log, pause, in_payment/paid exclusion, auto st
     });
     expect(c1After).toEqual([]);
 
-    // collection_due returns custAuto at step 7 (and excludes opted-out custOptOut)
+    // S2: custCredit has on_account_centimes = 15000 -> surfaced in queue & prepare, SKIPPED in collection_due & collection_auto_claim!
+    const queueB = await t.asUser(B.as('finance'), (q) =>
+      q<{ customer_id: string; on_account_centimes: string }>('SELECT customer_id::text, on_account_centimes::text FROM app.collection_queue()'),
+    );
+    const creditRow = queueB.find((r) => r.customer_id === custCredit);
+    expect(creditRow).toBeDefined();
+    expect(Number(creditRow!.on_account_centimes)).toBe(15_000);
+    const prepCredit = (
+      await t.asUser(B.as('finance'), (q) =>
+        q<{ v: { onAccountCentimes: number } }>('SELECT app.collection_prepare($1::uuid, NULL) AS v', [custCredit]),
+      )
+    )[0]!.v;
+    expect(prepCredit.onAccountCentimes).toBe(15_000);
+    const claimCredit = (
+      await t.asAdmin(async (q) => {
+        await q('SET LOCAL ROLE app_mailer');
+        return q<{ v: unknown }>(
+          `SELECT app.collection_auto_claim($1::uuid, $2::uuid, $3::date, ARRAY[$4::uuid], 'sending') AS v`,
+          [B.co.companyId, custCredit, today, invCredit],
+        );
+      })
+    )[0]!.v;
+    expect(claimCredit).toBeNull();
+
+    // collection_due returns ONLY custAuto at step 7 (excludes opted-out custOptOut AND unallocated-credit custCredit)
     const dueDay8 = await t.asAdmin(async (q) => {
       await q('SET LOCAL ROLE app_mailer');
       return q<{ customer_id: string; invoices: { invoiceId: string; stepDays: number; openCentimes: number; daysLate: number }[] }>(
@@ -384,7 +460,7 @@ describe('W5-3b/e queue, prepare, log, pause, in_payment/paid exclusion, auto st
     // Not overdue, no bounced -> green, warn=false
     const okStatus = (
       await t.asUser(B.as('checker'), (q) =>
-        q<{ v: Record<string, unknown> }>('SELECT app.customer_late_status($1::uuid, $2::date) AS v', [custBounced, today]),
+        q<{ v: Record<string, unknown> }>('SELECT app.customer_late_status($1::uuid) AS v', [custBounced]),
       )
     )[0]!.v;
     expect(Object.keys(okStatus).sort()).toEqual([
@@ -418,7 +494,7 @@ describe('W5-3b/e queue, prepare, log, pause, in_payment/paid exclusion, auto st
     // Checker has sales.view ONLY (no payments.view, no collection.view)
     const redStatus = (
       await t.asUser(B.as('checker'), (q) =>
-        q<{ v: Record<string, unknown> }>('SELECT app.customer_late_status($1::uuid, $2::date) AS v', [custBounced, today]),
+        q<{ v: Record<string, unknown> }>('SELECT app.customer_late_status($1::uuid) AS v', [custBounced]),
       )
     )[0]!.v;
     expect(redStatus).toEqual({

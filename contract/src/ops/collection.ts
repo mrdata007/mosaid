@@ -74,6 +74,7 @@ export const CollectionQueueRow = z.strictObject({
   preferredLanguage: MailLanguage,
   totalOpenCentimes: MoneyCentimes,
   unpausedOpenCentimes: MoneyCentimes,
+  onAccountCentimes: MoneyCentimes,
   oldestDaysLate: z.number().int().min(1),
   invoiceCount: z.number().int().min(1),
   nextStepDays: z.number().int().min(1).nullable(),
@@ -87,10 +88,10 @@ export const CollectionQueueRow = z.strictObject({
   invoices: z.array(CollectionQueueInvoice),
 });
 
-/** collection.view. One row per overdue customer, biggest debt first. */
+/** collection.view. One row per overdue customer, biggest debt first (server today only). */
 export const collectionQueue = defineOp({
   name: 'collection.queue',
-  input: z.strictObject({ asOf: IsoDate.nullable().optional() }),
+  input: z.strictObject({}),
   output: z.array(CollectionQueueRow),
 });
 
@@ -116,30 +117,29 @@ export const CollectionPrepared = z.strictObject({
   asOf: IsoDate,
   attachPdf: z.boolean(),
   paused: z.boolean(),
+  onAccountCentimes: MoneyCentimes,
   totalOpenCentimes: MoneyCentimes,
   oldestDaysLate: z.number().int().min(0),
   invoices: z.array(CollectionPrepareInvoice),
 });
 
-/** collection.view. Recomputes live open amounts via app.document_open; returns structured fields only. */
+/** collection.view. Recomputes live open amounts via app.document_open (server today only); returns structured fields only. */
 export const collectionPrepare = defineOp({
   name: 'collection.prepare',
   input: z.strictObject({
     customerId: Id,
     invoiceIds: z.array(Id).min(1).max(200).nullable().optional(),
-    asOf: IsoDate.nullable().optional(),
   }),
   output: CollectionPrepared,
 });
 
-/** collection.send. Logs a manual share or copy reminder (recomputes live open amounts). */
+/** collection.send. Logs a manual share or copy reminder (recomputes live open amounts at server today). */
 export const collectionLogShare = defineOp({
   name: 'collection.log_share',
   input: z.strictObject({
     customerId: Id,
     channel: z.enum(['share', 'copy']),
     invoiceIds: z.array(Id).min(1).max(200),
-    asOf: IsoDate.nullable().optional(),
   }),
   output: z.strictObject({ id: Id }),
 });
@@ -172,21 +172,19 @@ export const CustomerLateStatus = z.strictObject({
   warnAfterDays: z.number().int().min(1).max(365),
 });
 
-/** sales.view. Warns on late payers on sales forms; NEVER returns invoice list. */
+/** sales.view. Warns on late payers on sales forms (server today only); NEVER returns invoice list. */
 export const customersLateStatus = defineOp({
   name: 'customers.late_status',
   input: z.strictObject({
     customerId: Id,
-    asOf: IsoDate.nullable().optional(),
   }),
   output: CustomerLateStatus,
 });
 
-/** Route schema for POST /v1/collection/send-email (manual email with optional PDF attachments). */
+/** Route schema for POST /v1/collection/send-email (manual email with optional PDF attachments, server today only). */
 export const CollectionSendEmailInput = z.strictObject({
   customerId: Id,
   invoiceIds: z.array(Id).min(1).max(200).nullable().optional(),
-  asOf: IsoDate.nullable().optional(),
 });
 
 export const CollectionSendEmailOutput = z.strictObject({

@@ -1350,6 +1350,15 @@ const BODIES: Record<string, () => Promise<object>> = {
   'finance_alerts.decide': async () => ({ clientEventId: randomUUID(), alertId: randomUUID(), status: 'vu' }),
   'finance_alerts.mute': async () => ({ clientEventId: randomUUID(), rule: 'A2_bill', supplierId: supplier, reason: 'Normal' }),
   'finance_alerts.unmute': async () => ({ clientEventId: randomUUID(), muteId: randomUUID() }),
+  // W5-3 debt collection reminders (1200-1202; internal _manual_email_claim/_finish are called by POST /v1/collection/send-email only)
+  'collection.settings_get': async () => ({}),
+  'collection.settings_set': async () => ({ fields: { warnAfterDays: 7 } }),
+  'collection.queue': async () => ({}),
+  'collection.prepare': async () => ({ customerId: customer }),
+  'collection.log_share': async () => ({ customerId: customer, channel: 'copy', invoiceIds: [randomUUID()] }),
+  'collection.pause': async () => ({ scope: 'customer', refId: customer, reason: 'Probe' }),
+  'collection.resume': async () => ({ pauseId: randomUUID() }),
+  'customers.late_status': async () => ({ customerId: customer }),
 };
 
 function allowedFor(r: Role, g: Guard): boolean {

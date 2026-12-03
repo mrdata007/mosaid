@@ -198,6 +198,20 @@
   color: #842029;
 }
 
+.mo-rel-on-account {
+  margin-block: 8px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  border: 1px solid #fbd89d;
+  background: #fff3cd;
+  color: #664d03;
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: 0.9rem;
+  line-height: 1.45;
+}
+
 /* Late-payer warning banner on sales forms (warns, never blocks). */
 .mo-late-banner {
   max-inline-size: var(--o-sheet-max, 960px);

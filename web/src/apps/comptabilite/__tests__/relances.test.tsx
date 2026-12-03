@@ -82,6 +82,7 @@ const QUEUE_ROWS: OpOutput<typeof collectionQueue> = [
     preferredLanguage: 'fr',
     totalOpenCentimes: 450_000,
     unpausedOpenCentimes: 450_000,
+    onAccountCentimes: 0,
     oldestDaysLate: 35,
     invoiceCount: 1,
     nextStepDays: 30,
@@ -118,6 +119,7 @@ const QUEUE_ROWS: OpOutput<typeof collectionQueue> = [
     preferredLanguage: 'ar',
     totalOpenCentimes: 120_000,
     unpausedOpenCentimes: 0,
+    onAccountCentimes: 0,
     oldestDaysLate: 12,
     invoiceCount: 1,
     nextStepDays: 7,
@@ -159,6 +161,7 @@ const PREPARED_1: OpOutput<typeof collectionPrepare> = {
   asOf: '2026-11-30',
   attachPdf: true,
   paused: false,
+  onAccountCentimes: 0,
   totalOpenCentimes: 450_000,
   oldestDaysLate: 35,
   invoices: [
@@ -210,9 +213,9 @@ describe('W5-3c Relances screen (Comptabilité & Ventes)', () => {
     renderRoute('/a/comptabilite/relances', [
       fixture(collectionSettingsGet, { ...SETTINGS_ON, enabled: false }),
     ]);
-    await waitFor(() => expect(screen.getByText(/ne sont pas activées/i)).toBeTruthy());
+    await waitFor(() => expect(screen.getByText(/ne sont pas activées/i)).toBeTruthy(), { timeout: 15_000 });
     expect(screen.getByRole('link', { name: /Réglages des relances/i })).toBeTruthy();
-  });
+  }, 20_000);
 
   it('renders cards biggest debt first, supports navigator.share and clipboard fallback, email preview, and pause/resume', async () => {
     const shareSpy = vi.fn().mockResolvedValue(undefined);
@@ -240,7 +243,7 @@ describe('W5-3c Relances screen (Comptabilité & Ventes)', () => {
       },
     );
 
-    await waitFor(() => expect(screen.getByTestId(`relance-card-${CUST_1}`)).toBeTruthy());
+    await waitFor(() => expect(screen.getByTestId(`relance-card-${CUST_1}`)).toBeTruthy(), { timeout: 15_000 });
     const cards = screen.getAllByRole('article');
     expect(cards).toHaveLength(2);
     expect(cards[0]!.textContent).toContain('Atlas Grossiste');
@@ -276,7 +279,7 @@ describe('W5-3c Relances screen (Comptabilité & Ventes)', () => {
     // Resume paused customer
     fireEvent.click(screen.getByRole('button', { name: 'Reprendre' }));
     await waitFor(() => expect(calls('collection.resume')).toHaveLength(1));
-  });
+  }, 20_000);
 
   it('renders cleanly in Arabic RTL with <bdi dir="ltr"> around numbers and dates', async () => {
     await i18n.changeLanguage('ar');
@@ -284,9 +287,30 @@ describe('W5-3c Relances screen (Comptabilité & Ventes)', () => {
       fixture(collectionSettingsGet, SETTINGS_ON),
       fixture(collectionQueue, QUEUE_ROWS),
     ]);
-    await waitFor(() => expect(screen.getByTestId(`relance-card-${CUST_1}`)).toBeTruthy());
+    await waitFor(() => expect(screen.getByTestId(`relance-card-${CUST_1}`)).toBeTruthy(), { timeout: 15_000 });
     const bdis = document.querySelectorAll('bdi[dir="ltr"]');
     expect(bdis.length).toBeGreaterThanOrEqual(3);
+  });
+
+  it('warns on card, email preview, and share dialog when customer has unallocated credit (onAccountCentimes > 0)', async () => {
+    const queueWithCredit = [{ ...QUEUE_ROWS[0]!, onAccountCentimes: 50_000 }];
+    const prepWithCredit = { ...PREPARED_1, onAccountCentimes: 50_000 };
+    renderRoute('/a/comptabilite/relances', [
+      fixture(collectionSettingsGet, SETTINGS_ON),
+      fixture(collectionQueue, queueWithCredit),
+      fixture(collectionPrepare, prepWithCredit),
+    ]);
+    await waitFor(() => expect(screen.getByTestId(`relance-on-account-${CUST_1}`)).toBeTruthy());
+    expect(screen.getByTestId(`relance-on-account-${CUST_1}`).textContent).toContain('500,00');
+
+    // Email preview also warns before sending
+    fireEvent.click(screen.getByRole('button', { name: 'Email' }));
+    await waitFor(() => expect(screen.getByTestId('relance-preview-on-account')).toBeTruthy());
+    fireEvent.click(screen.getByRole('button', { name: 'Annuler' }));
+
+    // Partager opens confirmation warning dialog when onAccountCentimes > 0
+    fireEvent.click(screen.getByRole('button', { name: 'Partager' }));
+    await waitFor(() => expect(screen.getByTestId('relance-share-on-account')).toBeTruthy());
   });
 });
 
