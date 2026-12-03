@@ -33,8 +33,9 @@ export const OpeningYtdFigures = z.strictObject({
   netTaxableCentimes: Money,
   irCentimes: Money,
   daysDeclared: z.number().int().min(0).max(286),
-  /** The engine's form: one ANNUAL family reduction per month paid (1 person, 6 months: 500,00 x 6 = 3 000,00). */
-  familyAnnualSumCentimes: Money,
+  /** The family reductions actually deducted since January, as on the last earlier payslip (1 person, 6 months: 250,00).
+   *  The run converts them x 12 to the engine's annual form (1178). */
+  familyDeductedCentimes: Money,
   exempt: OpeningExempt,
   cnssEmployeeCentimes: Money,
   amoEmployeeCentimes: Money,
@@ -66,7 +67,7 @@ export const OpeningYtdRow = z.strictObject({
   netTaxableCentimes: C,
   irCentimes: C,
   daysDeclared: z.number().int(),
-  familyAnnualSumCentimes: C,
+  familyDeductedCentimes: C,
   exempt: z.record(z.string(), C),
   cnssEmployeeCentimes: C,
   amoEmployeeCentimes: C,

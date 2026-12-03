@@ -5,6 +5,8 @@
 -- app._payroll_typed_misfits 0957, app._payroll_typed_rubric_allowed 0957, app._payroll_wall 0950.
 --   * OPENING-1: the person's current opening row of the run's year (kind 'amounts') is added to the year to date the
 --     engine reads ('ytd': months, gross taxable, frais pro, net taxable, family reductions, IR, declared days). The
+--     family reductions are typed as deducted on the payslips (Ali's review, 2026-12-03); the engine sums one ANNUAL
+--     reduction per month, so the run adds family_deducted_centimes x 12 (1 person, 6 months: 250,00 -> 3 000,00). The
 --     engine is unchanged (1175): N = the months of the year to date + 1 counts the opening months, so the frais pro
 --     cap (monthly cap x N, and in December / the leaving month annual cap x the year's declared days / 312) and the
 --     cumulative IR continue the year as if Mosaid had paid it from January.
@@ -183,7 +185,7 @@ BEGIN
       'gross_taxable_centimes', (v_ytd ->> 'gross_taxable_centimes')::bigint + v_open.gross_taxable_centimes,
       'frais_pro_centimes', (v_ytd ->> 'frais_pro_centimes')::bigint + v_open.frais_pro_centimes,
       'net_taxable_centimes', (v_ytd ->> 'net_taxable_centimes')::bigint + v_open.net_taxable_centimes,
-      'family_annual_sum_centimes', (v_ytd ->> 'family_annual_sum_centimes')::numeric + v_open.family_annual_sum_centimes,
+      'family_annual_sum_centimes', (v_ytd ->> 'family_annual_sum_centimes')::numeric + v_open.family_deducted_centimes * 12,
       'ir_centimes', (v_ytd ->> 'ir_centimes')::bigint + v_open.ir_centimes,
       'days_declared', (v_ytd ->> 'days_declared')::bigint + v_open.days_declared);
   END IF;

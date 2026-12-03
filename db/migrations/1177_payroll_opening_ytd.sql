@@ -12,8 +12,9 @@
 --     refuse (opening_ytd_locked). A posted run that is reversed (its payslips annule) opens it again, as the month
 --     has to be redone anyway.
 --   * Figures (CGI art. 59, 73; état 9421): months_paid (1-11), gross (all gains, exempt included), gross taxable,
---     frais professionnels, net taxable, IR withheld, CNSS declared days, the family reductions in the engine's form
---     (one ANNUAL reduction per month paid: 1 person, 6 months = 500,00 x 6 = 3 000,00), and for the 9421 the exempt
+--     frais professionnels, net taxable, IR withheld, CNSS declared days, the family reductions actually deducted since
+--     January as the last earlier payslip shows them (Ali's review, 2026-12-03: 1 person, 6 months = 250,00; the run
+--     converts them x 12 to the engine's annual form, 1178), and for the 9421 the exempt
 --     amounts per exempt code (transport, panier, representation; 'other' = NAT_ELEM_EXO_25) and the employee shares
 --     (CNSS, AMO, CIMR, health insurance).
 --
@@ -36,7 +37,7 @@ CREATE TABLE public.payroll_opening_ytd (
   net_taxable_centimes bigint NOT NULL CHECK (net_taxable_centimes BETWEEN 0 AND 100000000000),
   ir_centimes bigint NOT NULL CHECK (ir_centimes BETWEEN 0 AND 100000000000),
   days_declared integer NOT NULL CHECK (days_declared BETWEEN 0 AND 286),
-  family_annual_sum_centimes bigint NOT NULL CHECK (family_annual_sum_centimes BETWEEN 0 AND 100000000000),
+  family_deducted_centimes bigint NOT NULL CHECK (family_deducted_centimes BETWEEN 0 AND 100000000000),
   -- {"transport": n, "panier": n, "representation": n, "other": n}: whole centimes above 0, any subset.
   exempt jsonb NOT NULL DEFAULT '{}'::jsonb,
   cnss_employee_centimes bigint NOT NULL CHECK (cnss_employee_centimes BETWEEN 0 AND 100000000000),
@@ -53,7 +54,7 @@ CREATE TABLE public.payroll_opening_ytd (
   CHECK (jsonb_typeof(exempt) = 'object'),
   -- "No earlier pay": nothing at all.
   CHECK (kind <> 'none' OR (months_paid = 0 AND gross_centimes = 0 AND gross_taxable_centimes = 0 AND frais_pro_centimes = 0
-         AND net_taxable_centimes = 0 AND ir_centimes = 0 AND days_declared = 0 AND family_annual_sum_centimes = 0
+         AND net_taxable_centimes = 0 AND ir_centimes = 0 AND days_declared = 0 AND family_deducted_centimes = 0
          AND exempt = '{}'::jsonb AND cnss_employee_centimes = 0 AND amo_employee_centimes = 0 AND cimr_employee_centimes = 0
          AND insurance_employee_centimes = 0)),
   -- Amounts: at least one month; the taxable gross within the gross; frais pro and net taxable within the taxable gross;
@@ -78,7 +79,7 @@ CREATE TRIGGER payroll_opening_ytd_no_truncate BEFORE TRUNCATE ON public.payroll
   FOR EACH STATEMENT EXECUTE FUNCTION app.tg_audit_log_immutable();
 CREATE TRIGGER audit_row AFTER INSERT OR UPDATE OR DELETE ON public.payroll_opening_ytd
   FOR EACH ROW EXECUTE FUNCTION app.audit_row_masked('gross_centimes', 'gross_taxable_centimes', 'frais_pro_centimes',
-    'net_taxable_centimes', 'ir_centimes', 'family_annual_sum_centimes', 'exempt', 'cnss_employee_centimes',
+    'net_taxable_centimes', 'ir_centimes', 'family_deducted_centimes', 'exempt', 'cnss_employee_centimes',
     'amo_employee_centimes', 'cimr_employee_centimes', 'insurance_employee_centimes', 'note');
 
 INSERT INTO public.audit_read_rules (table_name, permission_code) VALUES ('payroll_opening_ytd', 'payroll.view');
@@ -132,7 +133,7 @@ BEGIN
   IF p_kind = 'amounts' THEN
     -- Every figure present, a whole number of centimes (days: whole days).
     FOREACH k IN ARRAY ARRAY['months_paid', 'gross_centimes', 'gross_taxable_centimes', 'frais_pro_centimes',
-        'net_taxable_centimes', 'ir_centimes', 'days_declared', 'family_annual_sum_centimes', 'cnss_employee_centimes',
+        'net_taxable_centimes', 'ir_centimes', 'days_declared', 'family_deducted_centimes', 'cnss_employee_centimes',
         'amo_employee_centimes', 'cimr_employee_centimes', 'insurance_employee_centimes'] LOOP
       IF jsonb_typeof(p_v -> k) IS DISTINCT FROM 'number' OR (p_v ->> k)::numeric <> trunc((p_v ->> k)::numeric)
          OR (p_v ->> k)::numeric < 0 THEN
@@ -168,7 +169,7 @@ BEGIN
    WHERE o.company_id = c AND o.employee_id = p_employee AND o.year = p_year;
   BEGIN
     INSERT INTO public.payroll_opening_ytd AS o (company_id, employee_id, year, version, kind, months_paid, gross_centimes,
-        gross_taxable_centimes, frais_pro_centimes, net_taxable_centimes, ir_centimes, days_declared, family_annual_sum_centimes,
+        gross_taxable_centimes, frais_pro_centimes, net_taxable_centimes, ir_centimes, days_declared, family_deducted_centimes,
         exempt, cnss_employee_centimes, amo_employee_centimes, cimr_employee_centimes, insurance_employee_centimes, note,
         entered_by)
     SELECT c, p_employee, p_year, v_version, p_kind,
@@ -179,7 +180,7 @@ BEGIN
            CASE WHEN p_kind = 'amounts' THEN (p_v ->> 'net_taxable_centimes')::bigint ELSE 0 END,
            CASE WHEN p_kind = 'amounts' THEN (p_v ->> 'ir_centimes')::bigint ELSE 0 END,
            CASE WHEN p_kind = 'amounts' THEN (p_v ->> 'days_declared')::integer ELSE 0 END,
-           CASE WHEN p_kind = 'amounts' THEN (p_v ->> 'family_annual_sum_centimes')::bigint ELSE 0 END,
+           CASE WHEN p_kind = 'amounts' THEN (p_v ->> 'family_deducted_centimes')::bigint ELSE 0 END,
            CASE WHEN p_kind = 'amounts' THEN v_exempt ELSE '{}'::jsonb END,
            CASE WHEN p_kind = 'amounts' THEN (p_v ->> 'cnss_employee_centimes')::bigint ELSE 0 END,
            CASE WHEN p_kind = 'amounts' THEN (p_v ->> 'amo_employee_centimes')::bigint ELSE 0 END,
@@ -197,7 +198,7 @@ ALTER FUNCTION app._payroll_opening_ytd_write(uuid, integer, text, jsonb) OWNER 
 REVOKE ALL ON FUNCTION app._payroll_opening_ytd_write(uuid, integer, text, jsonb) FROM PUBLIC, app_user;
 
 -- The cumulative figures (a new version). p_values: months_paid, gross_centimes, gross_taxable_centimes,
--- frais_pro_centimes, net_taxable_centimes, ir_centimes, days_declared, family_annual_sum_centimes, exempt {code: n},
+-- frais_pro_centimes, net_taxable_centimes, ir_centimes, days_declared, family_deducted_centimes, exempt {code: n},
 -- cnss_employee_centimes, amo_employee_centimes, cimr_employee_centimes, insurance_employee_centimes, note.
 CREATE FUNCTION app.payroll_opening_ytd_set_once(p_event uuid, p_employee uuid, p_year integer, p_values jsonb) RETURNS uuid
   LANGUAGE plpgsql VOLATILE SECURITY DEFINER
@@ -284,7 +285,7 @@ BEGIN
                'gross_centimes', o.gross_centimes, 'gross_taxable_centimes', o.gross_taxable_centimes,
                'frais_pro_centimes', o.frais_pro_centimes, 'net_taxable_centimes', o.net_taxable_centimes,
                'ir_centimes', o.ir_centimes, 'days_declared', o.days_declared,
-               'family_annual_sum_centimes', o.family_annual_sum_centimes, 'exempt', o.exempt,
+               'family_deducted_centimes', o.family_deducted_centimes, 'exempt', o.exempt,
                'cnss_employee_centimes', o.cnss_employee_centimes, 'amo_employee_centimes', o.amo_employee_centimes,
                'cimr_employee_centimes', o.cimr_employee_centimes, 'insurance_employee_centimes', o.insurance_employee_centimes,
                'note', o.note, 'entered_at', o.entered_at,
@@ -342,7 +343,7 @@ BEGIN
    WHERE r.company_id = c AND r.year = p_year AND r.status IN ('brouillon', 'verifie')
    ORDER BY r.id FOR UPDATE;
   INSERT INTO public.payroll_opening_ytd (company_id, employee_id, year, version, kind, months_paid, gross_centimes,
-      gross_taxable_centimes, frais_pro_centimes, net_taxable_centimes, ir_centimes, days_declared, family_annual_sum_centimes,
+      gross_taxable_centimes, frais_pro_centimes, net_taxable_centimes, ir_centimes, days_declared, family_deducted_centimes,
       exempt, cnss_employee_centimes, amo_employee_centimes, cimr_employee_centimes, insurance_employee_centimes, note,
       entered_by)
   SELECT c, x, p_year, 1, 'none', 0, 0, 0, 0, 0, 0, 0, 0, '{}'::jsonb, 0, 0, 0, 0, v_note, app.current_user_id()

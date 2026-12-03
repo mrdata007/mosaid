@@ -45,7 +45,7 @@ const LIST = 'SELECT app.payroll_opening_ytd_list($1) AS l';
 // A monthly salary well above the frais pro cap: 20 000,00 DH, 25 % of it is 5 000,00 > 2 916,66.
 const BASE = 2_000_000;
 
-async function employee(c: SeededCompany, name: string, hired: string, left: string | null = null): Promise<string> {
+async function employee(c: SeededCompany, name: string, hired: string, left: string | null = null, dependents = 2): Promise<string> {
   const [row] = await admin<{ id: string }>(
     `INSERT INTO employees (company_id, display_name, face_photo_path, hourly_cost_centimes, worker_kind, cnss_number, cnss_state, hired_on, left_on, trade)
      VALUES ($1, $2, 'p/face.jpg', 0, 'permanent', $3, 'immatricule', $4, $5, 'Ouvrier') RETURNING id::text AS id`,
@@ -53,7 +53,7 @@ async function employee(c: SeededCompany, name: string, hired: string, left: str
   await q(ctx(c, 'rh'), 'SELECT app.employee_pay_terms_set_once($1, $2, $3, $4, $5, $6, $7, $8, $9)',
     [randomUUID(), row!.id, '2026-01-01', 'mois', BASE, 'manual', null, false, 'cdi']);
   await q(ctx(c, 'rh'), 'SELECT app.employee_pay_facts_set_once($1, $2, $3, $4, $5, $6, $7)',
-    [randomUUID(), row!.id, '2026-01-01', 2, 'marie', '1 rue Fictive, Casablanca', 'virement']);
+    [randomUUID(), row!.id, '2026-01-01', dependents, 'marie', '1 rue Fictive, Casablanca', 'virement']);
   return row!.id;
 }
 
@@ -94,10 +94,11 @@ beforeAll(async () => {
   await admin(`SELECT app.admin_verify_legal_parameter(code, valid_from, 'Comptable fictif', '2026-11-30T09:00:00Z', 'Lettre fictive')
                  FROM legal_parameters WHERE code LIKE 'payroll.%' AND valid_from = '2026-01-01' AND verified_at IS NULL`);
   for (const c of [a, b]) await q(ctx(c, 'owner'), 'SELECT app.set_payroll_enabled(true)');
-  twin = await employee(b, 'Jumeau Fictif', '2020-03-01');
+  // One dependent: the family reduction deducted January-June is 300,00 (600,00 a year in 2026, 0951, x 6 / 12).
+  twin = await employee(b, 'Jumeau Fictif', '2020-03-01', null, 1);
   // B: January to June in Mosaid.
   for (let m = 1; m <= 6; m++) await postMonth(b, m);
-  nadia = await employee(a, 'Nadia Fictive', '2020-03-01');
+  nadia = await employee(a, 'Nadia Fictive', '2020-03-01', null, 1);
   youssef = await employee(a, 'Youssef Fictif', '2026-02-01');
   hiba = await employee(a, 'Hiba Fictive', '2026-07-01');
   samir = await employee(a, 'Samir Fictif', '2026-03-01');
@@ -139,16 +140,19 @@ describe('entering the opening year to date', () => {
     expect(ref).toHaveLength(6);
     const wrong = await one<{ id: string }>(ctx(a, 'rh'), SET, [randomUUID(), nadia, 2026, JSON.stringify({
       months_paid: 6, gross_centimes: 1, gross_taxable_centimes: 1, frais_pro_centimes: 0, net_taxable_centimes: 1, ir_centimes: 0,
-      days_declared: 156, family_annual_sum_centimes: 0, cnss_employee_centimes: 0, amo_employee_centimes: 0, cimr_employee_centimes: 0,
+      days_declared: 156, family_deducted_centimes: 0, cnss_employee_centimes: 0, amo_employee_centimes: 0, cimr_employee_centimes: 0,
       insurance_employee_centimes: 0 })]);
     const values = {
       months_paid: 6, gross_centimes: sum(ref, 'gross'), gross_taxable_centimes: sum(ref, 'gross_taxable'),
       frais_pro_centimes: sum(ref, 'frais_pro'), net_taxable_centimes: sum(ref, 'net_taxable'), ir_centimes: sum(ref, 'ir'),
-      days_declared: sum(ref, 'days'), family_annual_sum_centimes: sum(ref, 'family'), cnss_employee_centimes: sum(ref, 'cnss'),
+      days_declared: sum(ref, 'days'), family_deducted_centimes: 30_000, cnss_employee_centimes: sum(ref, 'cnss'),
       amo_employee_centimes: sum(ref, 'amo'), cimr_employee_centimes: 0, insurance_employee_centimes: 0, exempt: {},
       note: 'Bulletins janvier-juin du cabinet fictif',
     };
     expect(values.frais_pro_centimes).toBe(6 * 291_666);
+    // Ali's review (2026-12-03): RH types the family reductions deducted since January (300,00 for 1 person, 6 months
+    // with the 2026 row of 600,00 a person); B's six payslips carried one annual reduction (600,00) each = 12 x 300,00.
+    expect(sum(ref, 'family')).toBe(12 * 30_000);
     const event = randomUUID();
     const right = await one<{ id: string }>(ctx(a, 'rh'), SET, [event, nadia, 2026, JSON.stringify(values)]);
     // A retried event gives the same row.
@@ -171,7 +175,7 @@ describe('entering the opening year to date', () => {
 
   it('checks the figures: whole centimes, exempt within the gross outside the taxable gross, at most 11 months', async () => {
     const base = { months_paid: 5, gross_centimes: 1_000_000, gross_taxable_centimes: 900_000, frais_pro_centimes: 100_000,
-      net_taxable_centimes: 700_000, ir_centimes: 50_000, days_declared: 130, family_annual_sum_centimes: 0, cnss_employee_centimes: 40_000,
+      net_taxable_centimes: 700_000, ir_centimes: 50_000, days_declared: 130, family_deducted_centimes: 0, cnss_employee_centimes: 40_000,
       amo_employee_centimes: 20_000, cimr_employee_centimes: 0, insurance_employee_centimes: 0 };
     const bad = (v: Json) => q(ctx(a, 'rh'), SET, [randomUUID(), omar, 2026, JSON.stringify({ ...base, ...v })]);
     await expect(bad({ ir_centimes: 1.5 })).rejects.toThrow('invalid_input');
@@ -220,7 +224,7 @@ describe('the run: guard, year to date, frais pro to the annual cap', () => {
     // Too many months for July (7 > 6): blocking, the engine gets 6. Then corrected.
     const hibaRow = await one<{ id: string }>(ctx(a, 'rh'), SET, [randomUUID(), hiba, 2026, JSON.stringify({ months_paid: 7,
       gross_centimes: 100, gross_taxable_centimes: 100, frais_pro_centimes: 0, net_taxable_centimes: 100, ir_centimes: 0, days_declared: 0,
-      family_annual_sum_centimes: 0, cnss_employee_centimes: 0, amo_employee_centimes: 0, cimr_employee_centimes: 0, insurance_employee_centimes: 0 })]);
+      family_deducted_centimes: 0, cnss_employee_centimes: 0, amo_employee_centimes: 0, cimr_employee_centimes: 0, insurance_employee_centimes: 0 })]);
     expect(hibaRow.id).toBeTruthy();
     await compute(a, julyA);
     expect(code(await runWarnings(julyA, youssef))).toEqual([]);
@@ -233,13 +237,16 @@ describe('the run: guard, year to date, frais pro to the annual cap', () => {
     // The run shows which row it used.
     const [src] = await admin<{ s: Json }>('SELECT source AS s FROM pay_run_employees WHERE run_id = $1 AND employee_id = $2', [julyA, nadia]);
     expect(src!.s.opening).toMatchObject({ version: 2, kind: 'amounts', months_paid: 6 });
+    // The 300,00 typed reach the engine x 12, in its annual form (one 600,00 reduction for each of the six months).
+    const [inp] = await admin<{ i: Json }>('SELECT inputs AS i FROM pay_run_employees WHERE run_id = $1 AND employee_id = $2', [julyA, nadia]);
+    expect(Number(inp!.i.ytd.family_annual_sum_centimes)).toBe(360_000);
     await post(a, julyA);
   });
 
   it('once a payslip of the year is posted the row is locked; a new version before that would have been used', async () => {
     await expect(q(ctx(a, 'rh'), SET, [randomUUID(), nadia, 2026, JSON.stringify({ months_paid: 6, gross_centimes: 0,
       gross_taxable_centimes: 0, frais_pro_centimes: 0, net_taxable_centimes: 0, ir_centimes: 0, days_declared: 0,
-      family_annual_sum_centimes: 0, cnss_employee_centimes: 0, amo_employee_centimes: 0, cimr_employee_centimes: 0,
+      family_deducted_centimes: 0, cnss_employee_centimes: 0, amo_employee_centimes: 0, cimr_employee_centimes: 0,
       insurance_employee_centimes: 0 })])).rejects.toThrow('opening_ytd_locked');
     await expect(q(ctx(a, 'rh'), NONE, [randomUUID(), youssef, 2026, null])).rejects.toThrow('opening_ytd_locked');
     const list = (await one<{ l: Json[] }>(ctx(a, 'rh'), LIST, [2026])).l;

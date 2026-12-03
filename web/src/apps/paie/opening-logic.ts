@@ -7,13 +7,13 @@ import { moneyInput, parseMoney } from '../../views/form/parse';
 
 /** The form's fields, in its order (amounts in dirhams as typed; months and days as whole numbers). */
 export const OPENING_FIELDS = ['monthsPaid', 'grossCentimes', 'grossTaxableCentimes', 'fraisProCentimes', 'netTaxableCentimes', 'irCentimes',
-  'daysDeclared', 'familyAnnualSumCentimes', 'exemptTransport', 'exemptPanier', 'exemptRepresentation', 'exemptOther', 'cnssEmployeeCentimes',
+  'daysDeclared', 'familyDeductedCentimes', 'exemptTransport', 'exemptPanier', 'exemptRepresentation', 'exemptOther', 'cnssEmployeeCentimes',
   'amoEmployeeCentimes', 'cimrEmployeeCentimes', 'insuranceEmployeeCentimes'] as const;
 export type OpeningField = (typeof OPENING_FIELDS)[number];
 export type OpeningForm = Record<OpeningField, string>;
 const COUNTS: readonly OpeningField[] = ['monthsPaid', 'daysDeclared'];
 /** Optional: empty means 0 (exempt amounts, CIMR, insurance, family reductions). */
-const OPTIONAL: readonly OpeningField[] = ['familyAnnualSumCentimes', 'exemptTransport', 'exemptPanier', 'exemptRepresentation', 'exemptOther',
+const OPTIONAL: readonly OpeningField[] = ['familyDeductedCentimes', 'exemptTransport', 'exemptPanier', 'exemptRepresentation', 'exemptOther',
   'cimrEmployeeCentimes', 'insuranceEmployeeCentimes'];
 
 export const emptyOpeningForm = (): OpeningForm => Object.fromEntries(OPENING_FIELDS.map((f) => [f, ''])) as OpeningForm;
@@ -24,7 +24,7 @@ export function formOfRow(o: NonNullable<OpeningYtdPerson['opening']>): OpeningF
   return {
     monthsPaid: String(o.monthsPaid), grossCentimes: m(o.grossCentimes), grossTaxableCentimes: m(o.grossTaxableCentimes),
     fraisProCentimes: m(o.fraisProCentimes), netTaxableCentimes: m(o.netTaxableCentimes), irCentimes: m(o.irCentimes),
-    daysDeclared: String(o.daysDeclared), familyAnnualSumCentimes: m(o.familyAnnualSumCentimes),
+    daysDeclared: String(o.daysDeclared), familyDeductedCentimes: m(o.familyDeductedCentimes),
     exemptTransport: o.exempt.transport ? m(o.exempt.transport) : '', exemptPanier: o.exempt.panier ? m(o.exempt.panier) : '',
     exemptRepresentation: o.exempt.representation ? m(o.exempt.representation) : '', exemptOther: o.exempt.other ? m(o.exempt.other) : '',
     cnssEmployeeCentimes: m(o.cnssEmployeeCentimes), amoEmployeeCentimes: m(o.amoEmployeeCentimes), cimrEmployeeCentimes: m(o.cimrEmployeeCentimes),
@@ -60,7 +60,7 @@ export function figuresOf(form: OpeningForm): FiguresResult {
   if (v.exemptOther) exempt.other = v.exemptOther;
   const figures: OpeningYtdFigures = {
     monthsPaid: v.monthsPaid, grossCentimes: v.grossCentimes, grossTaxableCentimes: v.grossTaxableCentimes, fraisProCentimes: v.fraisProCentimes,
-    netTaxableCentimes: v.netTaxableCentimes, irCentimes: v.irCentimes, daysDeclared: v.daysDeclared, familyAnnualSumCentimes: v.familyAnnualSumCentimes,
+    netTaxableCentimes: v.netTaxableCentimes, irCentimes: v.irCentimes, daysDeclared: v.daysDeclared, familyDeductedCentimes: v.familyDeductedCentimes,
     exempt, cnssEmployeeCentimes: v.cnssEmployeeCentimes, amoEmployeeCentimes: v.amoEmployeeCentimes, cimrEmployeeCentimes: v.cimrEmployeeCentimes,
     insuranceEmployeeCentimes: v.insuranceEmployeeCentimes,
   };
@@ -71,7 +71,7 @@ export function figuresOf(form: OpeningForm): FiguresResult {
 /** The CSV column of each form field (after cin_ou_cnss and nom). */
 const CSV_FIELD: Record<(typeof OPENING_CSV_COLUMNS)[number], OpeningField | null> = {
   cin_ou_cnss: null, nom: null, mois: 'monthsPaid', brut: 'grossCentimes', brut_imposable: 'grossTaxableCentimes', frais_pro: 'fraisProCentimes',
-  net_imposable: 'netTaxableCentimes', ir: 'irCentimes', jours_cnss: 'daysDeclared', reductions_famille: 'familyAnnualSumCentimes',
+  net_imposable: 'netTaxableCentimes', ir: 'irCentimes', jours_cnss: 'daysDeclared', reductions_famille: 'familyDeductedCentimes',
   exo_transport: 'exemptTransport', exo_panier: 'exemptPanier', exo_representation: 'exemptRepresentation', exo_autres: 'exemptOther',
   cnss: 'cnssEmployeeCentimes', amo: 'amoEmployeeCentimes', cimr: 'cimrEmployeeCentimes', assurance: 'insuranceEmployeeCentimes',
 };

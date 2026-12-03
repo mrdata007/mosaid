@@ -31,7 +31,7 @@ const BASE = 2_000_000; // 20 000 DH a month: 25 % of it (5 000) is above the mo
 // February-June by the earlier payroll (5 months), as RH reads it on the last earlier payslip (invented).
 const OPENING = {
   monthsPaid: 5, grossCentimes: 10_000_000, grossTaxableCentimes: 10_000_000, fraisProCentimes: 5 * 291_666, netTaxableCentimes: 8_181_270,
-  irCentimes: 1_900_000, daysDeclared: 130, familyAnnualSumCentimes: 0, exempt: {}, cnssEmployeeCentimes: 134_400, amoEmployeeCentimes: 226_000,
+  irCentimes: 1_900_000, daysDeclared: 130, familyDeductedCentimes: 0, exempt: {}, cnssEmployeeCentimes: 134_400, amoEmployeeCentimes: 226_000,
   cimrEmployeeCentimes: 0, insuranceEmployeeCentimes: 0,
 };
 

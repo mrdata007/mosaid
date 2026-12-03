@@ -36,7 +36,7 @@ export const PAYROLL_OPENING_ENTRIES = [
       net_taxable_centimes: i.figures.netTaxableCentimes,
       ir_centimes: i.figures.irCentimes,
       days_declared: i.figures.daysDeclared,
-      family_annual_sum_centimes: i.figures.familyAnnualSumCentimes,
+      family_deducted_centimes: i.figures.familyDeductedCentimes,
       exempt: i.figures.exempt,
       cnss_employee_centimes: i.figures.cnssEmployeeCentimes,
       amo_employee_centimes: i.figures.amoEmployeeCentimes,

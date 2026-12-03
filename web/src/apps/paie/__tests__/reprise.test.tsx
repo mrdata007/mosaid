@@ -34,7 +34,7 @@ const PEOPLE: Person[] = [
   person({ employeeId: E2, displayName: 'Karim Démo', idNumber: 'BE123456', cnssNumber: null, hiredOn: '2019-05-01', state: 'missing' }),
   person({ employeeId: E3, displayName: 'Nadia Démo', idNumber: null, cnssNumber: '987654321', hiredOn: '2020-03-01', locked: true, state: 'entered',
     opening: { id: E3, version: 2, kind: 'amounts', monthsPaid: 6, grossCentimes: 12_000_000, grossTaxableCentimes: 12_000_000,
-      fraisProCentimes: 1_749_996, netTaxableCentimes: 9_000_000, irCentimes: 2_000_000, daysDeclared: 156, familyAnnualSumCentimes: 600_000,
+      fraisProCentimes: 1_749_996, netTaxableCentimes: 9_000_000, irCentimes: 2_000_000, daysDeclared: 156, familyDeductedCentimes: 50_000,
       exempt: { transport: 30_000 }, cnssEmployeeCentimes: 161_280, amoEmployeeCentimes: 271_200, cimrEmployeeCentimes: 0, insuranceEmployeeCentimes: 0,
       note: null, enteredAt: '2026-07-01T09:00:00Z', enteredByName: 'Samir Démo' } }),
 ];
@@ -91,7 +91,7 @@ describe('helpers', () => {
   it('the form: dirhams to centimes, empty optional fields are 0, the server rules said first', () => {
     const r = figuresOf(FULL);
     expect(r).toEqual({ ok: true, figures: { monthsPaid: 6, grossCentimes: 12_000_000, grossTaxableCentimes: 11_970_000, fraisProCentimes: 1_749_996,
-      netTaxableCentimes: 9_500_000, irCentimes: 2_000_050, daysDeclared: 156, familyAnnualSumCentimes: 0, exempt: { transport: 30_000 },
+      netTaxableCentimes: 9_500_000, irCentimes: 2_000_050, daysDeclared: 156, familyDeductedCentimes: 0, exempt: { transport: 30_000 },
       cnssEmployeeCentimes: 161_280, amoEmployeeCentimes: 271_200, cimrEmployeeCentimes: 0, insuranceEmployeeCentimes: 0 } });
     expect(figuresOf({ ...FULL, monthsPaid: '12' })).toEqual({ ok: false, bad: ['monthsPaid'], problem: null });
     expect(figuresOf({ ...FULL, irCentimes: '' })).toEqual({ ok: false, bad: ['irCentimes'], problem: null });
@@ -189,7 +189,7 @@ describe('Reprise des cumuls', { timeout: 60_000 }, () => {
   it('Arabic, right to left', async () => {
     await setLanguage('ar');
     renderAt('/a/paie/reprise?y=2026');
-    expect(await screen.findByText('2 يجب إدخالهم قبل أول أجر: Salma Démo, Karim Démo', {}, T)).toBeInTheDocument();
+    expect(await screen.findByText('2 بانتظار إدخال تراكماتهم قبل أول أجر: Salma Démo, Karim Démo', {}, T)).toBeInTheDocument();
     expect(document.documentElement.dir).toBe('rtl');
   });
 });
