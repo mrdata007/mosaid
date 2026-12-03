@@ -1281,6 +1281,8 @@ const BODIES: Record<string, () => Promise<object>> = {
     amountCentimes: 100000, bankAccountId: null, cashRegisterId: null, reference: null, note: null,
   }),
   'payroll.transfer_batches_list': async () => ({ runId: randomUUID() }),
+  // 1171 (P1-12): an unknown file answers not_found (owner only, PIN)
+  'payroll.transfer_batch_void': async () => ({ clientEventId: randomUUID(), batchId: randomUUID(), reason: 'Erreur fictive' }),
   // W4-4 (1030-1031): occasional outside workers; an unknown payee / payment answers not_found, a new payee gets a fresh CIN
   'payroll.occasional_payees_list': async () => ({}),
   'payroll.occasional_payee_save': async () => ({
