@@ -68,6 +68,7 @@ POSTGRES_PASSWORD=$(rnd base64url)
 ERP_MIGRATOR_PASSWORD=$(rnd base64url)
 ERP_API_PASSWORD=$(rnd base64url)
 ERP_ADMIN_PASSWORD=$(rnd base64url)
+ERP_PORTAL_PASSWORD=$(rnd base64url)
 STAFF_PEPPER=$(rnd base64url)
 PIN_PEPPER=$(rnd base64url)
 FILES_MASTER_KEY=$(rnd base64)
@@ -115,6 +116,15 @@ adm="$(psql_su -c "SELECT m.admin_option::text FROM pg_auth_members m JOIN pg_ro
 echo "  new NOLOGIN role created, erp_migrator has ADMIN OPTION, second run harmless: ok"
 psql_su -c "REVOKE app_lt_future FROM erp_migrator; DROP ROLE app_lt_future" >/dev/null
 "$DEPLOY/mosaid.sh" roles   # the real roles.sql on the migrated stack, as every update does
+
+step "2c. portal update path (deploy/portal-login.sql via mosaid.sh roles)"
+pgot="$(psql_su -c "SELECT rolcanlogin::text || ',' || rolbypassrls::text FROM pg_roles WHERE rolname='erp_portal'")"
+[[ "$pgot" == "true,false" ]] || { echo "  erp_portal missing or wrong flags: [$pgot]"; exit 1; }
+portal_status="$("${DC[@]}" exec -T -e PGPASSWORD="$(grep '^ERP_PORTAL_PASSWORD=' "$MOSAID_ENV_FILE" | cut -d= -f2-)" db \
+  psql -X -At -h 127.0.0.1 -U erp_portal -d erp -v ON_ERROR_STOP=1 \
+  -c "SET ROLE app_portal; SELECT portal.company_public('xxxxxx')->>'status';" | tail -n 1 | tr -d '\r')"
+[[ "$portal_status" == "unavailable" ]] || { echo "  erp_portal SET ROLE app_portal / portal.company_public failed: [$portal_status]"; exit 1; }
+echo "  erp_portal exists (login, nobypassrls), SET ROLE app_portal + portal.company_public('xxxxxx') -> $portal_status: ok"
 
 step "3. smoke test through Caddy"
 SMOKE_RESOLVE=127.0.0.1 SMOKE_INSECURE=1 "$HERE/smoke.sh"
