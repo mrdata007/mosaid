@@ -29,7 +29,7 @@ const ExactCentimes = z.string().regex(/^-?\d+$/);
 const Year = z.number().int().min(2000).max(2100);
 const Month = z.number().int().min(1).max(12);
 const Reason = z.string().trim().min(1).max(300);
-const Journal = z.enum(['VT', 'AC', 'BQ', 'CS', 'ST', 'OD', 'AN']);
+const Journal = z.string().regex(/^(VT|AC|BQ([1-9][0-9]*)?|CS|ST|OD|AN)$/);
 const PartnerKind = z.enum(['customer', 'supplier']);
 const Limit = z.number().int().min(1).max(1000).default(200);
 const Nature = z.enum(['goods', 'raw_material', 'consumable', 'packaging', 'finished']);
@@ -56,7 +56,7 @@ export const ledgerAccounts = defineOp({ name: 'ledger.accounts', input: z.stric
 export const ledgerJournals = defineOp({
   name: 'ledger.journals',
   input: z.strictObject({}),
-  output: z.array(z.strictObject({ id: Id, code: Journal, name: z.string() })),
+  output: z.array(z.strictObject({ id: Id, code: Journal, name: z.string(), bankAccountId: Id.nullable() })),
 });
 
 export const LedgerEntryRow = z.strictObject({
@@ -238,7 +238,7 @@ export const ledgerCloseChecklist = defineOp({
 export const LedgerRuleRow = z.strictObject({
   id: Id,
   key: z.string(),
-  scopeType: z.enum(['expense_category', 'supplier', 'cash_register', 'item', 'expense']).nullable(),
+  scopeType: z.enum(['expense_category', 'supplier', 'cash_register', 'bank_account', 'item', 'expense']).nullable(),
   scopeId: Id.nullable(),
   vatRateBp: z.number().int().nullable(),
   accountId: Id,
@@ -289,7 +289,7 @@ export const ledgerRuleSave = defineOp({
   name: 'ledger.rule_save',
   input: z.strictObject({
     key: z.string().regex(/^[a-z_]{3,40}$/),
-    scopeType: z.enum(['expense_category', 'supplier', 'cash_register', 'item', 'expense']).nullable().default(null),
+    scopeType: z.enum(['expense_category', 'supplier', 'cash_register', 'bank_account', 'item', 'expense']).nullable().default(null),
     scopeId: Id.nullable().default(null),
     vatRateBp: z.number().int().min(0).max(10000).nullable().default(null),
     accountId: Id,
@@ -401,7 +401,7 @@ export const ledgerPostManual = defineOp({
   name: 'ledger.post_manual',
   input: z.strictObject({
     clientEventId: Id,
-    journal: z.enum(['OD', 'BQ', 'AN']),
+    journal: z.string().regex(/^(OD|BQ([1-9][0-9]*)?|AN)$/),
     date: IsoDate,
     label: z.string().trim().min(1).max(200),
     ref: z.string().trim().max(100).nullable().default(null),
@@ -576,12 +576,92 @@ export const ledgerOpeningVatSet = defineOp({
   stepUp: true,
 });
 
+export const LedgerBankReconciliationAccount = z.strictObject({
+  bankAccountId: Id.nullable(),
+  bankLabel: z.string(),
+  bankName: z.string().nullable(),
+  ribLast4: z.string().nullable(),
+  isDefault: z.boolean(),
+  active: z.boolean(),
+  isLegacy: z.boolean(),
+  accountId: Id,
+  accountCode: z.string(),
+  journalCode: Journal,
+  ledgerBalanceCentimes: ExactCentimes,
+  legacyBalanceCentimes: ExactCentimes.nullable(),
+  legacyLabel: z.string().nullable(),
+  latestStatementId: Id.nullable(),
+  latestStatementEnd: IsoDate.nullable(),
+  statementBalanceCentimes: ExactCentimes.nullable(),
+  unreconciledStatementLinesCount: z.number().int(),
+  unreconciledStatementNetCentimes: ExactCentimes.nullable(),
+  typedBalanceCentimes: ExactCentimes.nullable(),
+  typedBalanceAsOf: IsoDate.nullable(),
+  varianceCentimes: ExactCentimes.nullable(),
+});
+
+/** ledger.view. Per-bank-account ledger balances, statements, and grand totals. */
+export const ledgerBankReconciliation = defineOp({
+  name: 'ledger.bank_reconciliation',
+  input: z.strictObject({ asOf: IsoDate.nullable().default(null) }),
+  output: z.strictObject({
+    asOf: IsoDate,
+    live: z.boolean(),
+    accounts: z.array(LedgerBankReconciliationAccount),
+    total: z.strictObject({
+      ledgerBalanceCentimes: ExactCentimes,
+      statementBalanceCentimes: ExactCentimes.nullable(),
+      unreconciledStatementLinesCount: z.number().int(),
+      unreconciledStatementNetCentimes: ExactCentimes.nullable(),
+      typedBalanceCentimes: ExactCentimes.nullable(),
+      varianceCentimes: ExactCentimes.nullable(),
+    }),
+  }),
+});
+
+export const LedgerBankLineRow = z.strictObject({
+  cursor: z.string(),
+  entryId: Id,
+  entryDate: IsoDate,
+  docDate: IsoDate,
+  journal: Journal,
+  entryNumber: z.number().int().nullable(),
+  accountId: Id,
+  accountCode: z.string(),
+  bankAccountId: Id.nullable(),
+  bankLabel: z.string().nullable(),
+  entryLabel: z.string(),
+  lineLabel: z.string().nullable(),
+  debitCentimes: ExactCentimes,
+  creditCentimes: ExactCentimes,
+  runningBalanceCentimes: ExactCentimes,
+  openingBalanceCentimes: ExactCentimes,
+  closingBalanceCentimes: ExactCentimes,
+  sourceType: z.string().nullable(),
+  sourceId: Id.nullable(),
+});
+
+/** ledger.view. Grand livre for one bank account or all 5141* bank accounts combined. */
+export const ledgerBankLines = defineOp({
+  name: 'ledger.bank_lines',
+  input: z.strictObject({
+    bankAccountId: Id.nullable().default(null),
+    from: IsoDate.nullable().default(null),
+    to: IsoDate.nullable().default(null),
+    after: z.string().max(80).nullable().default(null),
+    limit: Limit,
+  }),
+  output: z.array(LedgerBankLineRow),
+});
+
 export const LEDGER_OPS = [
   ledgerAccounts,
   ledgerJournals,
   ledgerEntries,
   ledgerEntryGet,
   ledgerAccountLines,
+  ledgerBankReconciliation,
+  ledgerBankLines,
   ledgerTrialBalance,
   ledgerPartnerLedger,
   ledgerBalanceSheet,

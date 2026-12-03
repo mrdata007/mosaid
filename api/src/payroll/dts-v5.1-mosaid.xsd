@@ -3,16 +3,25 @@
   NOT THE DGI SCHEMA. The DGI publishes no XSD for the état 9421 (it keeps traitementSalaire.xsd on Simpl-IR). This is
   Mosaid's reading of the official sample EDI_DTS_Exemples_V5.1.xml (cahier des charges DTS EDI v5.1, July 2026) and of
   Annexe 1 (tag types): the element order of the sample, every sample tag, the Annexe 1 types (String, Integer, Double,
-  Date, Boolean). Mosaid's choices, to check on the first file accepted by Simpl-IR:
-    * the Annexe-1-only list listElementsExonere is optional, at the end of a person (after refTaux);
-    * the dates Mosaid may not know (dateObtentionStatusCFC, datePermis, dateAutorisation) are optional;
-    * every list may be empty.
-  The official sample itself must validate against this schema (api/test/payroll-dts-xml.test.ts).
+  Date, Boolean). Since 2026-12-02 it also accepts the structure of a file Simpl-IR ACCEPTED (2025, anonymised):
+    * listElementsExonere (Annexe 1 only) is optional, at the end of a person (after refTaux);
+    * salaireBaseAnnuel (after ifu) and isSocieteSportif are optional: the accepted file has the first, not the second;
+    * datePermis / dateAutorisation are a date or blanks (the accepted file: one space); dateObtentionStatusCFC optional;
+    * every list is optional (the accepted file leaves the empty ones out) and may be empty (the official sample).
+  The official sample and the accepted structure (fixtures/dts/accepted-structure.xml, invented values) must both
+  validate against this schema (api/test/payroll-dts-xml.test.ts).
 -->
 <xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" elementFormDefault="qualified">
   <xs:complexType name="Code">
     <xs:sequence><xs:element name="code" type="xs:string"/></xs:sequence>
   </xs:complexType>
+
+  <xs:simpleType name="Blank">
+    <xs:restriction base="xs:string"><xs:pattern value=" *"/></xs:restriction>
+  </xs:simpleType>
+  <xs:simpleType name="DateOrBlank">
+    <xs:union memberTypes="xs:date Blank"/>
+  </xs:simpleType>
 
   <xs:complexType name="ElementExonerePP">
     <xs:sequence>
@@ -31,6 +40,7 @@
       <xs:element name="numPPR" type="xs:string"/>
       <xs:element name="numCNSS" type="xs:string"/>
       <xs:element name="ifu" type="xs:string"/>
+      <xs:element name="salaireBaseAnnuel" type="xs:decimal" minOccurs="0"/>
       <xs:element name="mtBrutTraitementSalaire" type="xs:decimal"/>
       <xs:element name="periode" type="xs:integer"/>
       <xs:element name="mtExonere" type="xs:decimal"/>
@@ -46,10 +56,10 @@
       <xs:element name="mtTotalDeduction" type="xs:decimal"/>
       <xs:element name="irPreleve" type="xs:decimal"/>
       <xs:element name="casSportif" type="xs:boolean"/>
-      <xs:element name="isSocieteSportif" type="xs:boolean"/>
+      <xs:element name="isSocieteSportif" type="xs:boolean" minOccurs="0"/>
       <xs:element name="numMatricule" type="xs:string"/>
-      <xs:element name="datePermis" type="xs:date" minOccurs="0"/>
-      <xs:element name="dateAutorisation" type="xs:date" minOccurs="0"/>
+      <xs:element name="datePermis" type="DateOrBlank" minOccurs="0"/>
+      <xs:element name="dateAutorisation" type="DateOrBlank" minOccurs="0"/>
       <xs:element name="refSituationFamiliale" type="Code"/>
       <xs:element name="refTaux" type="Code"/>
       <xs:element name="listElementsExonere" minOccurs="0">
@@ -214,37 +224,37 @@
         <xs:element name="montantPermanent" type="xs:decimal"/>
         <xs:element name="montantOccasionnel" type="xs:decimal"/>
         <xs:element name="montantStagiaire" type="xs:decimal"/>
-        <xs:element name="listPersonnelPermanent">
+        <xs:element name="listPersonnelPermanent" minOccurs="0">
           <xs:complexType>
             <xs:sequence><xs:element name="PersonnelPermanent" type="PersonnelPermanent" minOccurs="0" maxOccurs="unbounded"/></xs:sequence>
           </xs:complexType>
         </xs:element>
-        <xs:element name="listPersonnelOccasionnel">
+        <xs:element name="listPersonnelOccasionnel" minOccurs="0">
           <xs:complexType>
             <xs:sequence><xs:element name="PersonnelOccasionnel" type="PersonnelOccasionnel" minOccurs="0" maxOccurs="unbounded"/></xs:sequence>
           </xs:complexType>
         </xs:element>
-        <xs:element name="listSalariesCFC">
+        <xs:element name="listSalariesCFC" minOccurs="0">
           <xs:complexType>
             <xs:sequence><xs:element name="SalarieCFC" type="SalarieCFC" minOccurs="0" maxOccurs="unbounded"/></xs:sequence>
           </xs:complexType>
         </xs:element>
-        <xs:element name="listStagiaires">
+        <xs:element name="listStagiaires" minOccurs="0">
           <xs:complexType>
             <xs:sequence><xs:element name="Stagiaire" type="Stagiaire" minOccurs="0" maxOccurs="unbounded"/></xs:sequence>
           </xs:complexType>
         </xs:element>
-        <xs:element name="listBeneficiaires">
+        <xs:element name="listBeneficiaires" minOccurs="0">
           <xs:complexType>
             <xs:sequence><xs:element name="Beneficiaire" type="Beneficiaire" minOccurs="0" maxOccurs="unbounded"/></xs:sequence>
           </xs:complexType>
         </xs:element>
-        <xs:element name="listBeneficiairesPlanEpargne">
+        <xs:element name="listBeneficiairesPlanEpargne" minOccurs="0">
           <xs:complexType>
             <xs:sequence><xs:element name="BeneficiairePlanEpargne" type="BeneficiairePlanEpargne" minOccurs="0" maxOccurs="unbounded"/></xs:sequence>
           </xs:complexType>
         </xs:element>
-        <xs:element name="listVersements">
+        <xs:element name="listVersements" minOccurs="0">
           <xs:complexType>
             <xs:sequence><xs:element name="VersementTraitementSalaire" type="VersementTraitementSalaire" minOccurs="0" maxOccurs="unbounded"/></xs:sequence>
           </xs:complexType>

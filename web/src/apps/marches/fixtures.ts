@@ -7,10 +7,12 @@
 // Checker in the Marchés specs (the Vérification spec decides through checks.decide). W10b: caution writes and
 // check requests, the calendar, qualifications, paper templates, the vault. "Now" is a Casablanca wall-clock text (no time zone maths here either).
 import {
+  companyBidPriceHelpStatus,
   companyQualificationsDelete,
   companyQualificationsList,
   companyQualificationsRequestCheck,
   companyQualificationsSave,
+  companySetBidPriceHelp,
   customersCreate,
   customersList,
   driveDocumentsCreate,
@@ -21,6 +23,8 @@ import {
   guaranteesRequestCheck,
   guaranteesRequestRelease,
   guaranteesSave,
+  tenderHistoryAddPublic,
+  tendersBidPriceHelp,
   tendersCalendar,
   tenderTemplatesList,
   tenderTemplatesSave,
@@ -950,6 +954,22 @@ export function marchesServer(opts: MarchesOptions = {}) {
       if (t) t.documentCount += 1;
       return ok(answer);
     }),
+    // W5-4: bid price help defaults to OFF in existing tests unless overridden
+    entry(tendersBidPriceHelp, () =>
+      ok({
+        enabled: false,
+        indicative: true,
+        band: null,
+        comparables: null,
+        ourBidCentimes: null,
+        costFloorCentimes: null,
+        belowCost: false,
+        canSeeCosts: false,
+      }),
+    ),
+    entry(companyBidPriceHelpStatus, () => ok({ on: false, enabled: false, inPlan: true, isOwner: false })),
+    entry(companySetBidPriceHelp, (q: OpInput<typeof companySetBidPriceHelp>) => ok({ on: q.on })),
+    entry(tenderHistoryAddPublic, () => ok({ id: docId(n++) })),
   ];
 
   return {

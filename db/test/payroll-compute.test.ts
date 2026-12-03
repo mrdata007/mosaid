@@ -49,12 +49,18 @@ function expectConsistent(r: Result) {
   const sum = (k: 'gain_centimes' | 'deduction_centimes' | 'employer_centimes', kinds: string[]) =>
     r.lines.filter((l) => kinds.includes(l.kind)).reduce((s, l) => s + l[k], 0);
   const tt = r.totals;
-  expect(sum('gain_centimes', ['gain'])).toBe(tt.gross_centimes);
+  // 1175 R2: the "Arrondies" line is a gain AFTER the net (not in the gross); the net to pay includes it.
+  const rounding = r.lines.filter((l) => l.rubric === 'arrondi_net').reduce((s, l) => s + l.gain_centimes, 0);
+  expect(rounding).toBe(tt.net_rounding_centimes);
+  expect(sum('gain_centimes', ['gain']) - rounding).toBe(tt.gross_centimes);
   expect(sum('deduction_centimes', ['deduction'])).toBe(
     tt.cnss_employee_centimes! + tt.amo_employee_centimes! + tt.cimr_employee_centimes! + tt.ir_centimes! + tt.advances_centimes!);
   expect(sum('employer_centimes', ['employer'])).toBe(tt.employer_total_centimes);
   expect(tt.net_centimes).toBe(tt.gross_centimes! - tt.cnss_employee_centimes! - tt.amo_employee_centimes! - tt.cimr_employee_centimes! - tt.ir_centimes!);
-  expect(tt.net_to_pay_centimes).toBe(tt.net_centimes! - tt.advances_centimes! + tt.refunds_centimes!);
+  expect(tt.net_to_pay_centimes).toBe(tt.net_centimes! - tt.advances_centimes! + tt.refunds_centimes! + rounding);
+  expect(rounding).toBeGreaterThanOrEqual(0);
+  expect(rounding).toBeLessThan(100);
+  if (tt.net_to_pay_centimes! > 0) expect(tt.net_to_pay_centimes! % 100).toBe(0);
   expect(r.lines.map((l) => l.position)).toEqual(r.lines.map((_, i) => i + 1));
   for (const l of r.lines) {
     for (const k of ['gain_centimes', 'deduction_centimes', 'employer_centimes'] as const) expect(Number.isInteger(l[k])).toBe(true);
@@ -155,7 +161,7 @@ describe('edge cases', () => {
     expect((await fam(6)).family_reduction_annual_centimes).toBe(360000);
     expect((await fam(7)).family_reduction_annual_centimes).toBe(360000);
     expect((await fam(12)).ir_centimes).toBe((await fam(6)).ir_centimes);
-    expect((await fam(6)).ir_centimes).toBe(1070356); // = G9
+    expect((await fam(6)).ir_centimes).toBe(1070357); // = G9 (1175 R1 + R3: was 1 070 356)
   });
 
   it('variable gains follow their rubric flags; refunds and advances stay outside the gross', async () => {
@@ -325,7 +331,7 @@ describe('rates are data, the function is pure and walled', () => {
         ORDER BY 1`, [WALLED]));
     // Every pure app._payroll_* function: the engine and its helpers, plus the two pure rubric-code lists (C2, C4).
     // The company-facing payroll functions (C2 on) start with the wall, which reads a setting: never part of the engine.
-    expect(rows.map((r) => r.name)).toEqual(['_payroll_bool', '_payroll_compute', '_payroll_in', '_payroll_ir_bareme', '_payroll_line',
+    expect(rows.map((r) => r.name)).toEqual(['_payroll_bool', '_payroll_compute', '_payroll_in', '_payroll_ir_bareme', '_payroll_ir_bareme_monthly', '_payroll_line',
       '_payroll_param', '_payroll_param_num', '_payroll_round', '_payroll_rubric_seed', '_payroll_setting', '_payroll_setting_num',
       '_payroll_typed_rubric_allowed']);
     for (const r of rows) {
@@ -628,33 +634,32 @@ describe('C7: cumulative month-to-date IR, regularised in December and on leavin
   });
 
   it('A2 steady 8 000,00, 3 dependents (G6): centimes spread so the year adds up to the annual tax exactly', async () => {
-    // G6: SNI 5 550,40 → 66 604,80 a year; 20 %: 13 320,96 − 10 000 = 3 320,96; − 3 × 600 = 1 520,96 a year
-    // (÷ 12 = 126,7466…). Monthly method: 126,75 × 12 = 1 521,00 (4 centimes too much). Cumulative: month N withholds
-    // round(1 520,96 × N / 12) − what was withheld: 126,75 (126,7467), 126,74 (253,4933 → 253,49), 126,75 (380,24),
-    // 126,75 (506,9867 → 506,99), 126,74 (633,7333 → 633,73), 126,75 (760,48), and again: total 1 520,96.
+    // G6: SNI 5 550,40. 1175 R3, the monthly scale of the real payslips: 5 550,40 × 20 % − 833,33 (10 000 / 12 cut to
+    // the centime) − 150,00 (3 × 600 / 12) = 126,75 exactly, every month: the year = 1 521,00 (the annual barème would
+    // give 1 520,96: before 1175 the cumulative method spread 126,75 / 126,74 to land on it).
     const rs = await year(range(1, 12).map(at(800000, { dependents: 3 })));
-    expect(irs(rs)).toEqual([12675, 12674, 12675, 12675, 12674, 12675, 12675, 12674, 12675, 12675, 12674, 12675]);
-    expect(irs(rs).reduce((s, x) => s + x, 0)).toBe(152096);
+    expect(irs(rs)).toEqual(Array(12).fill(12675));
+    expect(irs(rs).reduce((s, x) => s + x, 0)).toBe(152100);
     // The family reduction counts month by month: 12 × 1 800,00 a year.
     expect(rs[11]!.totals.ytd_family_annual_sum_centimes).toBe(12 * 180000);
     expect(rs[0]!.totals.ir_centimes).toBe((await compute(GOLDEN[5]!.inputs)).totals.ir_centimes); // month 1 = G6
   });
 
   it('A3 mid-year raise 8 000,00 → 11 000,00 in July: July catches the year up, December lands on the annual tax', async () => {
-    // Jan–Jun 8 000,00, no dependent: SNI 5 550,40, annual tax 13 320,96 − 10 000 = 3 320,96 → 276,7466… a month:
-    // 276,75 / 276,74 / 276,75 / 276,75 / 276,74 / 276,75 = 1 660,48 withheld.
+    // Jan–Jun 8 000,00, no dependent: SNI 5 550,40; 1175 R3 monthly scale 1 110,08 − 833,33 = 276,75 a month exactly
+    // (annual equivalent 13 320,96 − 12 × 833,33 = 3 321,00): 6 × 276,75 = 1 660,50 withheld.
     // July 11 000,00: FP rate: G_cum = 48 000 + 11 000 = 59 000 × 12 / 7 = 101 142,86 > 78 000 → 25 %, FP_cum =
     // 14 750,00, July FP 2 750,00; SNI 7 732,60; S_cum = 6 × 5 550,40 + 7 732,60 = 41 035,00; A = 41 035 × 12 / 7 =
-    // 70 345,7143; barème 20 %: 14 069,1429 − 10 000 = 4 069,1429; due = × 7 / 12 = 2 373,6667 → 2 373,67;
-    // July IR = 2 373,67 − 1 660,48 = 713,19 (the monthly method would say 819,78).
-    // December: S_cum = 6 × 5 550,40 + 6 × 7 732,60 = 79 698,00 = A; 20 %: 15 939,60 − 10 000 = 5 939,60 for the year,
-    // withheld to November 5 226,41 → December 713,19; the year = 5 939,60 exactly.
+    // 70 345,7143; 20 %: 14 069,1429 − 12 × 833,33 = 4 069,1829; due = × 7 / 12 = 2 373,6900 → 2 373,69;
+    // July IR = 2 373,69 − 1 660,50 = 713,19 (the monthly method would say 819,78).
+    // December: S_cum = 6 × 5 550,40 + 6 × 7 732,60 = 79 698,00 = A; 20 %: 15 939,60 − 9 999,96 = 5 939,64 for the year,
+    // withheld to November 5 226,45 → December 713,19; the year = 5 939,64 exactly (1175 R3: 5 939,60 on the annual barème).
     const rs = await year([...range(1, 6).map(at(800000)), ...range(7, 12).map(at(1100000))]);
-    expect(irs(rs)).toEqual([27675, 27674, 27675, 27675, 27674, 27675, 71319, 71318, 71319, 71319, 71318, 71319]);
+    expect(irs(rs)).toEqual([...Array(6).fill(27675), ...Array(6).fill(71319)]);
     expect(rs[6]!.totals).toMatchObject({ ytd_months: 7, frais_pro_rate_bp: 2500, frais_pro_centimes: 275000,
       ytd_net_taxable_centimes: 4103500, ir_regularisation: 0 });
     expect(rs[11]!.totals).toMatchObject({ ytd_net_taxable_centimes: 7969800, ir_annual_base_centimes: 7969800,
-      ytd_ir_due_centimes: 593960, ytd_ir_centimes: 593960 });
+      ytd_ir_due_centimes: 593964, ytd_ir_centimes: 593964 });
     expect((await compute({ ...monthly(1100000), period: { year: 2026, month: 7 } })).totals.ir_centimes).toBe(81978);
   });
 
@@ -663,16 +668,16 @@ describe('C7: cumulative month-to-date IR, regularised in December and on leavin
     // date stays above 78 000 annualised, e.g. July 71 000 × 12 / 7 = 121 714,29).
     // July: S_cum = 46 395,60 + 3 413,00 = 49 808,60; A = × 12 / 7 = 85 386,1714; 30 %: 25 615,8514 − 18 000 =
     // 7 615,8514 × 7 / 12 = 4 442,58 due < 4 918,68 withheld → −476,10, an ordinary month: 0, carried.
-    // November: S_cum = 46 395,60 + 5 × 3 413,00 = 63 460,60; A = × 12 / 11 = 69 229,7455; 20 %: 13 845,9491 − 10 000
-    // = 3 845,9491 × 11 / 12 = 3 525,45 due → −1 393,23 → 0.
-    // December: S_cum = 46 395,60 + 6 × 3 413,00 = 66 873,60 = A; 20 %: 13 374,72 − 10 000 = 3 374,72 due for the
-    // year; IR = 3 374,72 − 4 918,68 = −1 543,96, paid back: net = 5 000 − 224,00 − 113,00 + 1 543,96 = 6 206,96.
+    // November: S_cum = 46 395,60 + 5 × 3 413,00 = 63 460,60; A = × 12 / 11 = 69 229,7455; 20 %: 13 845,9491 − 12 ×
+    // 833,33 (1175 R3) = 3 845,9891 × 11 / 12 = 3 525,49 due → −1 393,19 → 0.
+    // December: S_cum = 46 395,60 + 6 × 3 413,00 = 66 873,60 = A; 20 %: 13 374,72 − 9 999,96 = 3 374,76 due for the
+    // year; IR = 3 374,76 − 4 918,68 = −1 543,92, paid back: net = 5 000 − 224,00 − 113,00 + 1 543,92 = 6 206,92.
     const rs = await year([...range(1, 6).map(at(1100000)), ...range(7, 12).map(at(500000))]);
-    expect(irs(rs)).toEqual([...Array(6).fill(81978), 0, 0, 0, 0, 0, -154396]);
+    expect(irs(rs)).toEqual([...Array(6).fill(81978), 0, 0, 0, 0, 0, -154392]);
     const dec = rs[11]!;
-    expect(dec.totals).toMatchObject({ ir_regularisation: 1, net_centimes: 620696, ytd_ir_due_centimes: 337472,
-      ytd_ir_centimes: 337472, ytd_net_taxable_centimes: 6687360 });
-    expect(line(dec, 'ir')).toMatchObject({ kind: 'deduction', deduction_centimes: -154396 });
+    expect(dec.totals).toMatchObject({ ir_regularisation: 1, net_centimes: 620692, ytd_ir_due_centimes: 337476,
+      ytd_ir_centimes: 337476, ytd_net_taxable_centimes: 6687360 });
+    expect(line(dec, 'ir')).toMatchObject({ kind: 'deduction', deduction_centimes: -154392 });
     expect(rs[10]!.totals).toMatchObject({ ir_centimes: 0, ir_regularisation: 0, ytd_ir_centimes: 491868 });
     expectConsistent(dec);
   });
@@ -697,12 +702,13 @@ describe('C7: cumulative month-to-date IR, regularised in December and on leavin
   });
 
   it('art. 167 rounding on the year to date: the upper dirham of what this payslip withholds', async () => {
-    // G6 with art167. Month 1: A = 66 604,80 → 66 610,00; 20 %: 13 322 − 10 000 = 3 322 − 1 800 = 1 522 a year;
-    // ÷ 12 = 126,8333 → 127,00. Month 2: same A; due = 1 522 × 2 / 12 = 253,6667; − 127,00 = 126,6667 → 127,00.
+    // G6 with art167. Month 1: A = 66 604,80 → 66 610,00; 20 %: 13 322 − 12 × 833,33 (1175 R3) = 3 322,04 − 1 800 =
+    // 1 522,04 a year; ÷ 12 = 126,8367 → 127,00. Month 2: same A; due = 1 522,04 × 2 / 12 = 253,6733; − 127,00 =
+    // 126,6733 → 127,00.
     const p = withSettings({ ir_rounding: 'art167' });
     const rs = await year(range(1, 2).map(at(800000, { dependents: 3 })), p);
     expect(irs(rs)).toEqual([12700, 12700]);
-    expect(rs[1]!.totals).toMatchObject({ ir_annual_base_centimes: 6661000, ir_annual_centimes: 152200, ytd_ir_centimes: 25400 });
+    expect(rs[1]!.totals).toMatchObject({ ir_annual_base_centimes: 6661000, ir_annual_centimes: 152204, ytd_ir_centimes: 25400 });
   });
 
   it('refuses a year to date that does not fit: wrong shape, a fraction, more months than the year has had', async () => {
@@ -736,7 +742,9 @@ describe('D3 / D4 / D2: CIMR products, exempt allowances, health insurance, refu
       + tt.ir_centimes! + tt.advances_centimes!);
     expect(tt.net_centimes).toBe(tt.gross_centimes! - tt.cnss_employee_centimes! - tt.amo_employee_centimes!
       - tt.insurance_employee_centimes! - tt.cimr_employee_centimes! - tt.ir_centimes!);
-    expect(tt.net_to_pay_centimes).toBe(tt.net_centimes! - tt.advances_centimes! + tt.refunds_centimes!);
+    // 1175 R2: + the "Arrondies" line (net to pay rounded up to the whole dirham).
+    expect(tt.net_to_pay_centimes).toBe(tt.net_centimes! - tt.advances_centimes! + tt.refunds_centimes! + tt.net_rounding_centimes!);
+    expect(tt.net_to_pay_centimes! % 100).toBe(0);
   };
 
   it('B1 CIMR Al Kamil, 6 % / 7,8 %, on the whole taxable gross', async () => {
@@ -826,23 +834,28 @@ describe('D3 / D4 / D2: CIMR products, exempt allowances, health insurance, refu
     await expect(compute(g7({ variables: [{ ...transport(100), exempt_code: 'Transport!' }] }), p)).rejects.toThrow(/payroll_input_invalid/);
   });
 
-  it('B5 the real ceilings are not loaded (arrêté 1314-25 not read from an official text): parameter_missing', async () => {
-    expect(params2026['payroll.exempt_allowances']).toBeUndefined();
+  it('B5 the 2026 ceilings (arrêté 1314-25, 1175) are loaded UNSIGNED; without the row: parameter_missing', async () => {
+    // 1175 R4: the row exists (Ali signs it on live); a run leaves it out until signed (db/test/payroll-real-payslip-rules).
+    const [row] = await t.asAdmin((q) => q<{ n: number; signed: number }>(
+      `SELECT count(*)::int AS n, count(s.code)::int + count(p.verified_at)::int AS signed
+         FROM legal_parameters p LEFT JOIN legal_parameter_signoffs s ON s.code = p.code AND s.valid_from = p.valid_from
+        WHERE p.code = 'payroll.exempt_allowances'`));
+    expect(row).toEqual({ n: 1, signed: 0 });
+    const { ['payroll.exempt_allowances']: _ceilings, ...without } = params2026;
     await expect(compute(g7({ variables: [{ rubric: 'indemnite_transport', amount_centimes: 80000, in_cnss_base: false, in_ir_base: false,
-      in_seniority_base: false, exempt_code: 'transport' }] }))).rejects.toThrow(/parameter_missing/);
-    const [row] = await t.asAdmin((q) => q<{ n: number }>(`SELECT count(*)::int AS n FROM legal_parameters WHERE code = 'payroll.exempt_allowances'`));
-    expect(row!.n).toBe(0);
+      in_seniority_base: false, exempt_code: 'transport' }] }), without)).rejects.toThrow(/parameter_missing/);
   });
 
   it('B6 health insurance share deductible, an expense refund after the net', async () => {
     // 11 000,00, insurance 200,00, refund 350,00. SNI = 11 000 − 268,80 − 248,60 − 200,00 − 2 750,00 = 7 532,60 →
     // 90 391,20; 30 %: 27 117,36 − 18 000 = 9 117,36 ÷ 12 = 759,78. Net = 11 000 − 268,80 − 248,60 − 200,00 − 759,78
-    // = 9 522,82; to pay + 350,00 = 9 872,82. The refund is in no base (gross, CNSS and taxable stay 11 000,00).
+    // = 9 522,82; to pay + 350,00 = 9 872,82, rounded up to 9 873,00 ("Arrondies" 0,18, 1175 R2). The refund is in no
+    // base (gross, CNSS and taxable stay 11 000,00).
     const r = await compute(g7({ insurance: [{ rubric: 'assurance_sante', amount_centimes: 20000 }],
       refunds: [{ rubric: 'remboursement_frais', amount_centimes: 35000 }] }));
     expect(r.totals).toMatchObject({ gross_centimes: 1100000, cnss_gross_centimes: 1100000, gross_taxable_centimes: 1100000,
       insurance_employee_centimes: 20000, insurance_deductible_centimes: 20000, net_taxable_centimes: 753260, ir_centimes: 75978,
-      net_centimes: 952282, refunds_centimes: 35000, net_to_pay_centimes: 987282 });
+      net_centimes: 952282, refunds_centimes: 35000, net_to_pay_centimes: 987300, net_rounding_centimes: 18 });
     expect(line(r, 'assurance_sante')).toMatchObject({ kind: 'deduction', deduction_centimes: 20000 });
     expect(line(r, 'remboursement_frais')).toMatchObject({ kind: 'refund', gain_centimes: 35000 });
     deductionsAdd(r);
