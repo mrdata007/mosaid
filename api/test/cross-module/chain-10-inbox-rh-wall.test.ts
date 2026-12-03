@@ -7,6 +7,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Writable } from 'node:stream';
+import { deflateSync } from 'node:zlib';
 import type { FastifyInstance } from 'fastify';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Role } from '../../../db/src/seed.js';
@@ -276,6 +277,89 @@ describe('Golden Chain 10: Public upload link -> RH gatekeeper wall -> Supplier 
     expect(mcpDump).not.toContain(payslipDriveDocId);
     expect(mcpDump).not.toContain(PAYSLIP_NEEDLE);
     expect(mcpDump).not.toContain('6500');
+  });
+
+  it('step 2b: scanned image-only DCTDecode PDF and Identity-H/CID subset-font payslip PDF BOTH fail closed to unknown (never clear, 0 AI calls)', async () => {
+    // Repro 1: Image-only DCTDecode PDF whose binary JPEG stream happens to contain BT (...) Tj ET bytes
+    const fakeJpegBytes = Buffer.from(
+      '\xff\xd8\xff\xe0\x00\x10JFIF BT (FACTURE FOURNISSEUR ATLAS MATERIAUX SARL TOTAL TTC 9999 DH) Tj ET \xff\xd9',
+      'latin1',
+    );
+    const scannedPdf = Buffer.concat([
+      Buffer.from(
+        `%PDF-1.4\n1 0 obj << /Type /XObject /Subtype /Image /Filter /DCTDecode /Width 200 /Height 300 /Length ${fakeJpegBytes.length} >>\nstream\n`,
+        'latin1',
+      ),
+      fakeJpegBytes,
+      Buffer.from('\nendstream\nendobj\n%%EOF\n', 'latin1'),
+    ]);
+
+    const upScan = await real.inject({
+      method: 'POST',
+      url: `/v1/public/inbox-upload/${uploadToken}`,
+      headers: {
+        'content-type': 'application/octet-stream',
+        'x-inbox-type': 'autre',
+        'x-inbox-filename': encodeURIComponent('scan_001.pdf'),
+      },
+      payload: scannedPdf,
+    });
+    expect(upScan.statusCode).toBe(201);
+
+    // Repro 2: Identity-H / CID subset-font payslip PDF (hex glyph IDs without ToUnicode CMap)
+    const cidContent = deflateSync(Buffer.from('BT /F0 11 Tf <001500280039004A005B006C007D00200041004200430044> Tj ET', 'latin1'));
+    const cidPayslipPdf = Buffer.concat([
+      Buffer.from(
+        `%PDF-1.4\n1 0 obj << /Type /Font /Subtype /Type0 /BaseFont /XYZABC+Arial /Encoding /Identity-H /DescendantFonts [2 0 R] >> endobj\n` +
+          `2 0 obj << /Type /Font /Subtype /CIDFontType2 /BaseFont /XYZABC+Arial >> endobj\n` +
+          `3 0 obj << /Filter /FlateDecode /Length ${cidContent.length} >>\nstream\n`,
+        'latin1',
+      ),
+      cidContent,
+      Buffer.from('\nendstream\nendobj\n%%EOF\n', 'latin1'),
+    ]);
+
+    const upCid = await real.inject({
+      method: 'POST',
+      url: `/v1/public/inbox-upload/${uploadToken}`,
+      headers: {
+        'content-type': 'application/octet-stream',
+        'x-inbox-type': 'autre',
+        'x-inbox-filename': encodeURIComponent('document_11_2026.pdf'),
+      },
+      payload: cidPayslipPdf,
+    });
+    expect(upCid.statusCode).toBe(201);
+
+    const unknowns = await sql<{ id: string; hr_gate: string; hr_gate_reason: string | null; status: string; check_reason: string | null }>(
+      `SELECT id::text, hr_gate, hr_gate_reason, status, check_reason
+         FROM inbox_items
+        WHERE company_id = $1 AND id <> $2
+        ORDER BY received_at DESC LIMIT 2`,
+      [C.co.companyId, payslipItemId],
+    );
+    expect(unknowns).toHaveLength(2);
+    for (const u of unknowns) {
+      expect(u.hr_gate).toBe('unknown');
+      expect(u.status).toBe('needs_check');
+      expect(u.check_reason).toBe('hr_gate_unknown');
+      // Hidden from AI channel even for Owner
+      const aiGet = await exec('inbox.get', tok('owner'), { id: u.id }, true);
+      expect(aiGet).toEqual({ ok: false, code: 'not_found' });
+    }
+    expect(unknowns.map((u) => u.hr_gate_reason).sort()).toEqual(['pdf_cid_font', 'pdf_image_only']);
+
+    // Fake reader still records ZERO calls!
+    let readerCalls = 0;
+    const zeroReader: DocReader = {
+      async read() {
+        readerCalls++;
+        return { model: 'fake', inputTokens: 0, outputTokens: 0, costMicroUsd: 0, reading: { class: 'other', fields: {}, confidence: {}, lines: [] } };
+      },
+    };
+    const out = await runInboxOnce({ pool, files: diskStore(dir), masterKey: master, reader: zeroReader, batch: 20 });
+    expect(out).toEqual({});
+    expect(readerCalls).toBe(0);
   });
 
   it('step 3: supplier invoice with CNSS footer via same link -> clear -> accepted -> bills.propose -> bills.confirm -> balanced ledger', async () => {

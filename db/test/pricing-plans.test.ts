@@ -181,8 +181,8 @@ describe('AI document monthly quota, budget cap, and +100 doc packs (0422)', () 
       );
       const item = (
         await q<{ id: string }>(
-          `INSERT INTO public.inbox_items (company_id, channel, status, sender_user_id, client_event_id, attempts, next_attempt_at)
-           VALUES ($1, 'upload', 'reading', $2, gen_random_uuid(), 1, now() + interval '5 minutes') RETURNING id::text AS id`,
+          `INSERT INTO public.inbox_items (company_id, channel, status, hr_gate, sender_user_id, client_event_id, attempts, next_attempt_at)
+           VALUES ($1, 'upload', 'reading', 'clear', $2, gen_random_uuid(), 1, now() + interval '5 minutes') RETURNING id::text AS id`,
           [co.companyId, co.ownerId],
         )
       )[0]!.id;

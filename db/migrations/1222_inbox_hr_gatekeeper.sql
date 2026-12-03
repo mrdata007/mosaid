@@ -32,12 +32,14 @@
 --      app.inbox_bin_list, app._inbox_may_bin, app._inbox_json (0116_inbox_bin.sql / 1220)
 --    - app.inbox_reclassify, app.inbox_create_draft, app.inbox_retry, app.inbox_open_file (0115 / 1220)
 --    - app.inbox_accept_external (1220)
---    - app.propose_supplier_bill_once(uuid,uuid,app.payable_kind,jsonb,jsonb) (0075_bill_without_file.sql):
---      allows attaching an accepted, hr_gate='clear' inbox file directly via bills.propose.
+--    - app.propose_supplier_bill_once(uuid,uuid,app.payable_kind,jsonb,jsonb) (0075_bill_without_file.sql)
+--      and app._propose_supplier_bill_with_order(uuid,uuid,app.payable_kind,jsonb,jsonb,uuid)
+--      (0099_achats_a3d.sql:492 renamed by 0564_supplier_bill_fixes.sql:150): allow attaching an
+--      accepted, hr_gate='clear' inbox file directly via bills.propose (with or without a PO).
 --    - Legacy 3-arg app._inbox_access(uuid,uuid,text) dropped once all callers use 4-arg.
 
 -- ---------------------------------------------------------------------------------------------
--- 1. Columns on inbox_items + platform table public.inbox_hr_terms
+-- 1. Columns on inbox_items + backfill pre-W5-5 rows + platform table public.inbox_hr_terms
 -- ---------------------------------------------------------------------------------------------
 
 ALTER TABLE public.inbox_items
@@ -51,6 +53,15 @@ ALTER TABLE public.inbox_items
 ALTER TABLE public.inbox_items
   ADD CONSTRAINT inbox_items_hr_drive_doc_fk
     FOREIGN KEY (company_id, hr_drive_document_id) REFERENCES public.drive_documents (company_id, id);
+
+-- Backfill items already read/decided before W5-5 landed; leave 'received' rows at 'pending' for the gatekeeper.
+ALTER TABLE public.inbox_items DISABLE TRIGGER inbox_items_frozen;
+UPDATE public.inbox_items
+   SET hr_gate = 'clear',
+       hr_gate_reason = 'pre_w5_5'
+ WHERE status IN ('proposed', 'needs_check', 'drafted', 'done', 'rejected', 'failed', 'not_read')
+   AND hr_gate = 'pending';
+ALTER TABLE public.inbox_items ENABLE TRIGGER inbox_items_frozen;
 
 CREATE INDEX inbox_items_hr_gate_idx ON public.inbox_items (company_id, hr_gate) WHERE binned_at IS NULL;
 
@@ -469,7 +480,59 @@ CREATE FUNCTION app.inbox_hr_route(p_item uuid) RETURNS uuid
   END
   $$;
 
--- Server-side gatekeeper persistence (app_auth only): sets hr_gate and routes 'hr' items immediately to RH.
+-- Server-side gatekeeper page loader (app_auth only): returns pages + wrapped company key ONLY
+-- while hr_gate = 'pending' and not binned, so member uploads can be gated locally without AI.
+CREATE FUNCTION auth.inbox_item_gate_pages(p_item uuid)
+  RETURNS TABLE (
+    company_id uuid,
+    file_id uuid,
+    page_no integer,
+    mime text,
+    key_id uuid,
+    wrapped_key text,
+    note text
+  )
+  LANGUAGE plpgsql STABLE SECURITY DEFINER
+  SET search_path = auth, app, public, pg_temp
+  AS $$
+  #variable_conflict use_column
+  DECLARE
+    r public.inbox_items%ROWTYPE;
+    v_actor uuid;
+  BEGIN
+    IF p_item IS NULL THEN
+      RETURN;
+    END IF;
+    SELECT * INTO r FROM public.inbox_items i
+     WHERE i.id = p_item AND i.hr_gate = 'pending' AND i.binned_at IS NULL;
+    IF NOT FOUND THEN
+      RETURN;
+    END IF;
+    SELECT m.user_id INTO v_actor
+      FROM public.memberships m
+      JOIN public.users u ON u.id = m.user_id
+     WHERE m.company_id = r.company_id AND m.active AND u.active
+     ORDER BY m.user_id
+     LIMIT 1;
+    IF v_actor IS NULL THEN
+      RETURN;
+    END IF;
+    PERFORM set_config('app.company_id', r.company_id::text, true),
+            set_config('app.user_id', v_actor::text, true),
+            set_config('app.device_id', '', true);
+    RETURN QUERY
+      SELECT f.company_id, f.file_id, f.page_no, fl.mime, k.id, k.wrapped_key, r.note
+        FROM public.inbox_item_files f
+        JOIN public.files fl ON fl.company_id = f.company_id AND fl.id = f.file_id
+        JOIN public.company_file_keys k ON k.company_id = fl.company_id AND k.id = fl.key_id
+       WHERE f.company_id = r.company_id AND f.item_id = r.id
+       ORDER BY f.page_no;
+    PERFORM set_config('app.user_id', '', true);
+  END
+  $$;
+
+-- Server-side gatekeeper persistence (app_auth only): one-way transition from 'pending' -> 'clear'|'hr'|'unknown'.
+-- Idempotent when re-applied with the same verdict; raises already_decided if attempting to flip an existing verdict.
 CREATE FUNCTION auth.inbox_apply_hr_gate(p_item uuid, p_gate text, p_reason text)
   RETURNS TABLE (hr_gate text, drive_document_id uuid)
   LANGUAGE plpgsql VOLATILE SECURITY DEFINER
@@ -489,6 +552,13 @@ CREATE FUNCTION auth.inbox_apply_hr_gate(p_item uuid, p_gate text, p_reason text
       RAISE EXCEPTION 'not_found';
     END IF;
     IF r.status IN ('drafted', 'done', 'rejected') THEN
+      RAISE EXCEPTION 'already_decided';
+    END IF;
+    IF r.hr_gate <> 'pending' THEN
+      IF r.hr_gate = p_gate THEN
+        RETURN QUERY SELECT r.hr_gate, r.hr_drive_document_id;
+        RETURN;
+      END IF;
       RAISE EXCEPTION 'already_decided';
     END IF;
 
@@ -1030,6 +1100,86 @@ CREATE OR REPLACE FUNCTION app.propose_supplier_bill_once(p_event uuid, p_file_i
   END
   $$;
 
+-- Restated from APPLIED LAST db/migrations/0099_achats_a3d.sql (lines 492-557), renamed to
+-- app._propose_supplier_bill_with_order by db/migrations/0564_supplier_bill_fixes.sql (line 150).
+-- Allows attaching an accepted, hr_gate = 'clear' inbox file directly via 6-arg bills.propose (with a PO).
+CREATE OR REPLACE FUNCTION app._propose_supplier_bill_with_order(p_event uuid, p_file_id uuid, p_kind app.payable_kind,
+                                                                 p_header jsonb, p_lines jsonb, p_po_id uuid)
+  RETURNS uuid
+  LANGUAGE plpgsql VOLATILE SECURITY DEFINER
+  SET search_path = app, public, pg_temp
+  AS $$
+  DECLARE
+    c uuid;
+    v uuid;
+    h text;
+    po public.purchase_orders;
+    v_lines jsonb;
+    v_header jsonb;
+  BEGIN
+    IF p_po_id IS NULL THEN
+      RETURN app.propose_supplier_bill_once(p_event, p_file_id, p_kind, p_header, p_lines);
+    END IF;
+    PERFORM app.require_permission('purchases.draft');
+    PERFORM app.require_permission('purchases.view');
+    c := app.current_company_id();
+    h := md5(jsonb_build_array(p_file_id, p_kind, p_header, p_lines, p_po_id)::text);
+    v := app._event_begin(p_event, 'bill_propose', h);
+    IF v IS NOT NULL THEN
+      RETURN v;
+    END IF;
+    IF p_kind IS DISTINCT FROM 'invoice' OR p_header IS NULL OR jsonb_typeof(p_header) <> 'object'
+       OR p_lines IS NULL OR p_lines <> '[]'::jsonb THEN
+      RAISE EXCEPTION 'invalid_event';
+    END IF;
+    PERFORM app._json_keys(p_header, ARRAY['supplier_id', 'supplier_ref', 'invoice_date', 'due_date', 'total_centimes',
+                                           'vat_centimes', 'corrects_id']);
+    IF p_file_id IS NOT NULL AND NOT EXISTS (
+         SELECT 1 FROM public.files f
+          WHERE f.company_id = c AND f.id = p_file_id
+            AND (f.kind = 'document'
+                 OR (f.kind = 'inbox'
+                     AND app._inbox_file_visible(f.id)
+                     AND EXISTS (SELECT 1 FROM public.inbox_item_files x
+                                   JOIN public.inbox_items i ON i.company_id = x.company_id AND i.id = x.item_id
+                                  WHERE x.company_id = c AND x.file_id = f.id
+                                    AND i.binned_at IS NULL
+                                    AND i.hr_gate = 'clear'
+                                    AND (NOT i.external OR i.accepted_at IS NOT NULL))))) THEN
+      RAISE EXCEPTION 'not_found';
+    END IF;
+    IF p_file_id IS NOT NULL AND app._file_in_use(c, 'file:' || p_file_id::text, NULL) THEN
+      RAISE EXCEPTION 'file_in_use';
+    END IF;
+    IF EXISTS (SELECT 1 FROM public.supplier_invoices s WHERE s.company_id = c AND s.client_event_id = p_event) THEN
+      RAISE EXCEPTION 'invalid_event';
+    END IF;
+    SELECT * INTO po FROM public.purchase_orders o WHERE o.company_id = c AND o.id = p_po_id FOR UPDATE;
+    IF NOT FOUND THEN
+      RAISE EXCEPTION 'not_found';
+    END IF;
+    IF po.status = 'draft' THEN
+      RAISE EXCEPTION 'invalid_transition';
+    END IF;
+    IF app._j_uuid(p_header, 'supplier_id') IS DISTINCT FROM po.supplier_id OR app._j_uuid(p_header, 'corrects_id') IS NOT NULL THEN
+      RAISE EXCEPTION 'invalid_event';
+    END IF;
+    v_lines := app._po_bill_lines(p_po_id);
+    IF jsonb_array_length(v_lines) = 0 THEN
+      RAISE EXCEPTION 'empty_document';
+    END IF;
+    v_header := p_header;
+    IF app._j_bigint(p_header, 'total_centimes') IS NULL AND app._j_bigint(p_header, 'vat_centimes') IS NULL THEN
+      v_header := v_header || jsonb_build_object(
+        'total_centimes', (SELECT sum((e ->> 'line_total_centimes')::bigint) FROM jsonb_array_elements(v_lines) e),
+        'vat_centimes', (SELECT sum((e ->> 'vat_centimes')::bigint) FROM jsonb_array_elements(v_lines) e));
+    END IF;
+    v := app.propose_supplier_invoice(p_event, CASE WHEN p_file_id IS NULL THEN NULL ELSE 'file:' || p_file_id::text END, NULL,
+                                      v_header, v_lines, 'invoice');
+    RETURN app._event_end(p_event, 'bill_propose', h, v);
+  END
+  $$;
+
 -- Restated from APPLIED LAST db/migrations/0116_inbox_bin.sql (lines 204-301):
 -- uses 4-arg app._inbox_access and rejects non-clear items on AI channel with not_found (no existence oracle).
 CREATE OR REPLACE FUNCTION app.inbox_bin_once(p_event uuid, p_id uuid) RETURNS uuid
@@ -1149,7 +1299,8 @@ BEGIN
     'app._inbox_hr_route_internal(uuid)',
     'app._inbox_lock(uuid)',
     'app._inbox_may_bin(public.inbox_items)',
-    'app._inbox_json(public.inbox_items)'] LOOP
+    'app._inbox_json(public.inbox_items)',
+    'app._propose_supplier_bill_with_order(uuid,uuid,app.payable_kind,jsonb,jsonb,uuid)'] LOOP
     EXECUTE format('ALTER FUNCTION %s OWNER TO app_owner', f);
     EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC, app_user, app_auth', f);
   END LOOP;
@@ -1179,6 +1330,7 @@ BEGIN
   FOREACH f IN ARRAY ARRAY[
     'intake.next_jobs(integer)',
     'auth.inbox_hr_terms_list()',
+    'auth.inbox_item_gate_pages(uuid)',
     'auth.inbox_apply_hr_gate(uuid,text,text)'] LOOP
     EXECUTE format('ALTER FUNCTION %s OWNER TO app_owner', f);
     EXECUTE format('REVOKE EXECUTE ON FUNCTION %s FROM PUBLIC', f);

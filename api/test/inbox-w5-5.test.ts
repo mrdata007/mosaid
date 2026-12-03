@@ -18,8 +18,10 @@ import type { Role } from '../../db/src/seed.js';
 import { createTestDb, type TestDb } from '../../db/src/testing.js';
 import { seedInvoicing, type InvoicingCo } from '../../db/test/fixtures/invoicing.js';
 import { loadConfig } from '../src/config.js';
+import { catalog, copyBusinessRows, prepareCopy, withoutBusinessTriggers } from '../src/cli/company-copy-data.js';
+import { copyTables } from '../src/cli/company-copy-policy.js';
 import type { DbPool } from '../src/db.js';
-import { parseMasterKey, type MasterKey } from '../src/files/crypto.js';
+import { newDataKey, parseMasterKey, wrapKey, type MasterKey } from '../src/files/crypto.js';
 import { createClamAvScanner, type MalwareScanner } from '../src/inbox/clamav.js';
 import { evaluateHrGate } from '../src/inbox/hr-gatekeeper.js';
 import { parseInboxLinkToken, signInboxLinkToken, verifyInboxLinkToken } from '../src/inbox/link-token.js';
@@ -171,13 +173,66 @@ describe('RH keyword gatekeeper (no AI model)', () => {
     expect((await evaluateHrGate({ mime: 'application/pdf', bytes: IMAGE_ONLY_PDF })).gate).toBe('unknown');
     expect((await evaluateHrGate({ mime: 'image/jpeg', bytes: MIN_JPEG })).gate).toBe('unknown');
 
-    // Local OCR hook returning HR text -> hr; returning invoice text -> clear
+    // Local OCR hook returning HR text -> hr; returning realistic invoice text -> clear
     expect(
       (await evaluateHrGate({ mime: 'image/jpeg', bytes: MIN_JPEG, localOcr: async () => 'Contrat de travail CDI' })).gate,
     ).toBe('hr');
     expect(
-      (await evaluateHrGate({ mime: 'image/jpeg', bytes: MIN_JPEG, localOcr: async () => 'Facture fournisseur ciment 12400 DH' })).gate,
+      (
+        await evaluateHrGate({
+          mime: 'image/jpeg',
+          bytes: MIN_JPEG,
+          localOcr: async () => 'Facture fournisseur Atlas Materiaux SARL livraison ciment montant total 12400 DH',
+        })
+      ).gate,
     ).toBe('clear');
+  });
+
+  it('FAILS CLOSED on DCTDecode image-only PDF (even with fake BT..ET bytes), Identity-H/CID payslip PDF, encrypted PDF, and sparse garbage', async () => {
+    // Repro 1: Image-only DCTDecode PDF containing deceptive BT (Facture...) Tj ET bytes inside compressed image stream
+    const dctImagePayload = Buffer.from(
+      '\xff\xd8\xff\xe0\x00\x10JFIF BT (FACTURE FOURNISSEUR ATLAS MATERIAUX SARL TOTAL TTC 12000 DH) Tj ET \xff\xd9',
+      'latin1',
+    );
+    const dctImagePdf = Buffer.concat([
+      Buffer.from(
+        `%PDF-1.4\n1 0 obj << /Type /XObject /Subtype /Image /Filter /DCTDecode /Width 100 /Height 100 /Length ${dctImagePayload.length} >>\nstream\n`,
+        'latin1',
+      ),
+      dctImagePayload,
+      Buffer.from('\nendstream\nendobj\n%%EOF\n', 'latin1'),
+    ]);
+    const dctRes = await evaluateHrGate({ mime: 'application/pdf', bytes: dctImagePdf });
+    expect(dctRes.gate).toBe('unknown');
+
+    // Repro 2: Identity-H / CID subset-font payslip PDF (glyph IDs in hex inside FlateDecode stream)
+    const cidStream = deflateSync(Buffer.from('BT /F0 11 Tf <002100420033004400550066007700200031003200330034> Tj ET', 'latin1'));
+    const cidPdf = Buffer.concat([
+      Buffer.from(
+        `%PDF-1.4\n1 0 obj << /Type /Font /Subtype /Type0 /BaseFont /ABCDEF+Calibri /Encoding /Identity-H /DescendantFonts [2 0 R] >> endobj\n` +
+          `2 0 obj << /Type /Font /Subtype /CIDFontType2 /BaseFont /ABCDEF+Calibri >> endobj\n` +
+          `3 0 obj << /Filter /FlateDecode /Length ${cidStream.length} >>\nstream\n`,
+        'latin1',
+      ),
+      cidStream,
+      Buffer.from('\nendstream\nendobj\n%%EOF\n', 'latin1'),
+    ]);
+    const cidRes = await evaluateHrGate({ mime: 'application/pdf', bytes: cidPdf });
+    expect(cidRes.gate).toBe('unknown');
+    expect(cidRes.reason).toBe('pdf_cid_font');
+
+    // Repro 3: Encrypted PDF -> fails closed to unknown
+    const encPdf = Buffer.from(
+      '%PDF-1.4\n1 0 obj << /Filter /Standard /V 2 /R 3 >> endobj\ntrailer << /Encrypt 1 0 R >>\n%%EOF\n',
+      'latin1',
+    );
+    const encRes = await evaluateHrGate({ mime: 'application/pdf', bytes: encPdf });
+    expect(encRes.gate).toBe('unknown');
+    expect(encRes.reason).toBe('pdf_encrypted');
+
+    // Repro 4: Short / garbage text (< 40 chars or < 5 real words) -> fails closed to unknown
+    const shortPdf = makeTextPdf('OK 12345');
+    expect((await evaluateHrGate({ mime: 'application/pdf', bytes: shortPdf })).gate).toBe('unknown');
   });
 });
 
@@ -232,7 +287,7 @@ describe('Public upload HTTP endpoints (/v1/public/inbox-upload/:token)', () => 
       sessions: fakeSessions(map),
     });
     await appOff.ready();
-  }, 180_000);
+  }, 300_000);
 
   afterAll(async () => {
     await app?.close();
@@ -322,7 +377,7 @@ describe('Public upload HTTP endpoints (/v1/public/inbox-upload/:token)', () => 
         'x-inbox-filename': encodeURIComponent('facture_01.pdf'),
         'x-inbox-sender-name': encodeURIComponent('Youssef Livreur'),
       },
-      payload: makeTextPdf('FACTURE N FA202612 - CNSS 1234567 - Total TTC 5000 DH'),
+      payload: makeTextPdf('FACTURE FOURNISSEUR N FA202612 - Atlas Materiaux SARL - CNSS 1234567 - Total TTC 5000 DH'),
     });
     expect(okPost.statusCode).toBe(201);
     expect(okPost.json()).toEqual({ ok: true, received: true });
@@ -359,7 +414,83 @@ describe('Public upload HTTP endpoints (/v1/public/inbox-upload/:token)', () => 
     expect(hit429).toBe(true);
   });
 
-  it('config defaults INBOX_PUBLIC=off and INBOX_READER=off, and requires INBOX_LINK_SECRET when INBOX_PUBLIC=on', () => {
+  it('member upload (POST /v1/op/inbox.upload) runs RH gatekeeper inline: clear invoice PDF, HR payslip PDF -> RH Drive, image-only -> unknown', async () => {
+    const uploadAndSubmit = async (bytes: Buffer, note: string | null = null) => {
+      const fid = randomUUID();
+      const up = await app.inject({
+        method: 'POST',
+        url: `/v1/files?id=${fid}&kind=inbox`,
+        headers: { ...bearer(tok('achats')), 'content-type': 'application/octet-stream' },
+        payload: bytes,
+      });
+      expect(up.statusCode, up.body).toBe(200);
+      const sub = await op<{ id: string }>('inbox.upload', tok('achats'), {
+        clientEventId: randomUUID(),
+        fileIds: [fid],
+        ...(note ? { note } : {}),
+      });
+      expect(sub.status).toBe(200);
+      const itemId = sub.body.data!.id;
+      const rows = await t.asAdmin((q) =>
+        q<{ hr_gate: string; status: string; hr_drive_document_id: string | null }>(
+          `SELECT hr_gate, status, hr_drive_document_id::text FROM inbox_items WHERE id = $1`,
+          [itemId],
+        ),
+      );
+      return { itemId, ...rows[0]! };
+    };
+
+    const inv = await uploadAndSubmit(
+      makeTextPdf('FACTURE FOURNISSEUR N FA202655 - Atlas Materiaux SARL - CNSS 4455667 - Total TTC 8500.00 DH'),
+    );
+    expect(inv.hr_gate).toBe('clear');
+    expect(inv.status).toBe('received');
+
+    const payslip = await uploadAndSubmit(
+      makeTextPdf('BULLETIN DE PAIE - Novembre 2026 - Salarie Test - Net a payer 6200.00 DH'),
+    );
+    expect(payslip.hr_gate).toBe('hr');
+    expect(payslip.status).toBe('not_read');
+    expect(payslip.hr_drive_document_id).toMatch(/^[0-9a-f-]{36}$/);
+
+    const photo = await uploadAndSubmit(MIN_JPEG);
+    expect(photo.hr_gate).toBe('unknown');
+    expect(photo.status).toBe('needs_check');
+
+    // Clone-company SQL verification: cloning a company that has external + HR-routed + clear + unknown inbox items
+    // succeeds with zero FK violations, disables inbox_public on the clone, and omits external & HR-routed inbox items.
+    const targetId = randomUUID();
+    const tables = await catalog(t.db);
+    await t.db.exec('BEGIN');
+    try {
+      await prepareCopy(t.db, C.co.companyId, targetId);
+      const cloneKeyId = randomUUID();
+      await t.db.query('INSERT INTO copy_key VALUES ($1,$2)', [
+        cloneKeyId,
+        wrapKey(master, targetId, cloneKeyId, newDataKey()),
+      ]);
+      await withoutBusinessTriggers(t.db, ['companies', ...copyTables], () =>
+        copyBusinessRows(t.db, tables, C.co.companyId, targetId, 'Atelier Public Upload (copie test)'),
+      );
+      const cloneCo = await t.db.query<{ inbox_public: boolean }>('SELECT inbox_public FROM public.companies WHERE id = $1', [targetId]);
+      expect(cloneCo[0]!.inbox_public).toBe(false);
+      const cloneItems = await t.db.query<{ external: boolean; hr_gate: string; hr_drive_document_id: string | null }>(
+        'SELECT external, hr_gate, hr_drive_document_id::text FROM public.inbox_items WHERE company_id = $1',
+        [targetId],
+      );
+      expect(cloneItems.length).toBeGreaterThanOrEqual(2); // clear + unknown internal items copied
+      expect(cloneItems.some((r) => r.external)).toBe(false);
+      expect(cloneItems.some((r) => r.hr_gate === 'hr' || r.hr_drive_document_id !== null)).toBe(false);
+      const cloneLinks = await t.db.query<{ n: number }>('SELECT count(*)::int AS n FROM public.inbox_upload_links WHERE company_id = $1', [targetId]);
+      expect(cloneLinks[0]!.n).toBe(0);
+      await t.db.exec('ROLLBACK');
+    } catch (e) {
+      await t.db.exec('ROLLBACK');
+      throw e;
+    }
+  });
+
+  it('config defaults INBOX_PUBLIC=off and INBOX_READER=off, and requires INBOX_LINK_SECRET + ClamAV (or explicit override) when INBOX_PUBLIC=on', () => {
     const base = {
       DATABASE_URL: 'postgres://x/y',
       PIN_PEPPER: 'p'.repeat(40),
@@ -371,6 +502,15 @@ describe('Public upload HTTP endpoints (/v1/public/inbox-upload/:token)', () => 
     expect(def.inboxReader).toBe('off');
     expect(() => loadConfig({ ...base, INBOX_PUBLIC: 'on' })).toThrow(/INBOX_LINK_SECRET/);
     expect(() => loadConfig({ ...base, INBOX_PUBLIC: 'on', INBOX_LINK_SECRET: 'too-short' })).toThrow(/INBOX_LINK_SECRET/);
-    expect(loadConfig({ ...base, INBOX_PUBLIC: 'on', INBOX_LINK_SECRET: LINK_SECRET }).inboxPublic).toBe('on');
+    // Without ClamAV or explicit override, INBOX_PUBLIC=on refuses boot naming CLAMAV_HOST
+    expect(() => loadConfig({ ...base, INBOX_PUBLIC: 'on', INBOX_LINK_SECRET: LINK_SECRET })).toThrow(/CLAMAV_HOST/);
+    // With CLAMAV_HOST, CLAMAV_SOCKET, or explicit INBOX_PUBLIC_ALLOW_UNSCANNED=on, boot succeeds
+    expect(loadConfig({ ...base, INBOX_PUBLIC: 'on', INBOX_LINK_SECRET: LINK_SECRET, CLAMAV_HOST: '127.0.0.1' }).inboxPublic).toBe('on');
+    expect(
+      loadConfig({ ...base, INBOX_PUBLIC: 'on', INBOX_LINK_SECRET: LINK_SECRET, CLAMAV_SOCKET: '/var/run/clamav/clamd.ctl' }).inboxPublic,
+    ).toBe('on');
+    expect(
+      loadConfig({ ...base, INBOX_PUBLIC: 'on', INBOX_LINK_SECRET: LINK_SECRET, INBOX_PUBLIC_ALLOW_UNSCANNED: 'on' }).inboxPublicAllowUnscanned,
+    ).toBe('on');
   });
 });

@@ -186,10 +186,11 @@ function copyWhere(table: string): string {
   if (table === 'companies') return 's.id=$1';
   if (table === 'files') return 's.company_id=$1 AND NOT EXISTS (SELECT FROM copy_faces WHERE id=s.id)';
   if (table === 'rep_scopes' || table === 'discount_limits') return 's.company_id=$1 AND s.user_id IS NULL';
-  // W5-5 (1220-1221): external inbox items reference inbox_upload_links (skipped) and third-party senders; omit from clones.
-  if (table === 'inbox_items') return 's.company_id=$1 AND NOT s.external';
+  // W5-5 (1220-1222): external inbox items (reference skipped inbox_upload_links) and HR-routed items
+  // (sensitive HR docs / hr_drive_document_id) must never be copied into test company clones.
+  if (table === 'inbox_items') return "s.company_id=$1 AND NOT s.external AND s.hr_gate<>'hr' AND s.hr_drive_document_id IS NULL";
   if (table === 'inbox_item_files')
-    return 's.company_id=$1 AND EXISTS (SELECT 1 FROM public.inbox_items i WHERE i.company_id=s.company_id AND i.id=s.item_id AND NOT i.external)';
+    return "s.company_id=$1 AND EXISTS (SELECT 1 FROM public.inbox_items i WHERE i.company_id=s.company_id AND i.id=s.item_id AND NOT i.external AND i.hr_gate<>'hr' AND i.hr_drive_document_id IS NULL)";
   return 's.company_id=$1';
 }
 

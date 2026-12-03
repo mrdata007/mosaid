@@ -55,6 +55,7 @@ import { registerPublicInboxUploadRoutes } from './public/inbox-upload.js';
 import { registerMailUnsubscribeRoute } from './public/mail-unsubscribe.js';
 import { createClamAvScanner, disabledMalwareScanner, type MalwareScanner } from './inbox/clamav.js';
 import type { LocalOcrHook } from './inbox/hr-gatekeeper.js';
+import { runMemberInboxHrGate } from './inbox/member-gate.js';
 import { withInboxPublic } from './registry/inbox.js';
 import { fakeLiveClient, type LiveClient } from './voice-chat/live.js';
 import { registerVoiceChatRoutes, registerVoiceChatSocketPlugin, voiceChatCaps, VoiceChatHub, withVoiceChatStatus } from './voice-chat/routes.js';
@@ -311,6 +312,22 @@ export function buildServer(deps: ServerDeps): FastifyInstance {
         }
         : sessions;
       const data = await runOp({ pool: deps.db, sessions: resolve, now, filesMasterKey: config.filesMasterKey ?? null }, entry, token, input.data);
+      if (
+        entry.op.name === 'inbox.upload' &&
+        config.filesMasterKey &&
+        data &&
+        typeof data === 'object' &&
+        'id' in data &&
+        typeof (data as { id: unknown }).id === 'string'
+      ) {
+        await runMemberInboxHrGate({
+          pool: deps.db,
+          files,
+          masterKey: config.filesMasterKey,
+          itemId: (data as { id: string }).id,
+          localOcr: deps.localOcr ?? null,
+        });
+      }
       if (observedProof !== undefined) {
         reply.header(SESSION_PROOF_HEADER, observedProof).header('cache-control', 'private, no-store');
       }
@@ -430,6 +447,9 @@ export function buildServer(deps: ServerDeps): FastifyInstance {
   // per-IP rate limit, ClamAV scan, AES-GCM encryption, and immediate server-side RH gatekeeper).
   // No session, no cookie read.
   const malwareScanner = deps.malwareScanner ?? (config.clamav ? createClamAvScanner(config.clamav) : disabledMalwareScanner);
+  if ((config.inboxPublic ?? 'off') === 'on' && !malwareScanner.enabled) {
+    app.log.warn('inbox_public_unscanned_override: INBOX_PUBLIC=on without ClamAV scanner configured');
+  }
   void app.register(async (scope) => {
     registerPublicInboxUploadRoutes(scope, {
       pool: deps.db,

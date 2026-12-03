@@ -2,15 +2,19 @@
 // Runs BEFORE any model sees a document:
 //   1. Type tile: 'document_rh' -> immediate 'hr'.
 //   2. Metadata: filename + note (+ email subject/body if supplied).
-//   3. Locally extracted text from the file bytes:
-//      - PDF: zero-dep text layer extractor (literal & hex strings, UTF-16BE for Arabic, FlateDecode via node:zlib).
+//   3. Locally extracted text from the file bytes (strict fail-closed):
+//      - PDF: ONLY unfiltered or pure FlateDecode content streams that are NOT /Subtype /Image,
+//        /FontFile*, /XML, /Metadata, /XRef, or /ObjStm; NO raw-bytes BT..ET fallback.
+//        Fails closed to 'unknown' on /Encrypt, any Identity-H / Identity-V / CID / Type0 font
+//        (without ToUnicode mapping), or any /Subtype /Image XObject without plausible text.
 //      - Images (JPEG/PNG/WebP): optional local OCR hook (e.g. host Tesseract; NEVER an external AI API).
 //   4. Two-level keyword rule (from public.inbox_hr_terms, FR + AR):
 //      - 1 strong hit -> 'hr'
 //      - >= 2 distinct weak hits -> 'hr'
 //      - >= 1 weak hit + Moroccan CIN pattern -> 'hr'
 //      - Single weak hit alone (e.g. supplier invoice with "CNSS" footer) -> stays 'clear'
-//   5. Fail closed: if no HR hit AND the document bytes yield no readable text (< 8 alphanumeric/Arabic chars)
+//   5. Real plausibility test (fail closed): if no HR hit AND extracted text fails plausibility
+//      (< 40 readable chars, < 5 real words of 3+ letters, or < 85% printable non-whitespace chars)
 //      -> 'unknown' (never eligible for AI reading until a human confirms "Ce n'est pas un document RH").
 import { inflateSync } from 'node:zlib';
 
@@ -39,6 +43,21 @@ export interface HrGateInput {
   note?: string | null;
   mime: string;
   bytes: Buffer;
+  terms?: readonly HrTerm[];
+  localOcr?: LocalOcrHook | null;
+}
+
+export interface HrGatePage {
+  mime: string;
+  bytes: Buffer;
+  filename?: string | null;
+}
+
+export interface HrGatePagesInput {
+  typeTile?: PublicDocTypeTile | null;
+  filename?: string | null;
+  note?: string | null;
+  pages: readonly HrGatePage[];
   terms?: readonly HrTerm[];
   localOcr?: LocalOcrHook | null;
 }
@@ -150,7 +169,6 @@ function decodePdfLiteral(raw: string): string {
       out += next;
     }
   }
-  // If UTF-16BE BOM is present inside a literal string (common for Arabic metadata/text), decode UTF-16BE.
   if (out.length >= 2 && out.charCodeAt(0) === 0xfe && out.charCodeAt(1) === 0xff) {
     return decodeUtf16Be(Buffer.from(out.slice(2), 'latin1'));
   }
@@ -165,7 +183,13 @@ function decodeUtf16Be(buf: Buffer): string {
   return chars.join('');
 }
 
-/** Decodes a PDF hex string `<...>` (UTF-16BE with BOM, UTF-8, or Latin-1). */
+/**
+ * Decodes a PDF hex string `<...>` strictly:
+ * - Explicit UTF-16BE BOM (FEFF)
+ * - Unambiguous UTF-16BE where every code unit is printable ASCII/Latin-1 (0x0020..0x00FF) or Arabic (0x0600..0x06FF)
+ * - Clean printable UTF-8/ASCII (no replacement chars, no binary control bytes)
+ * Arbitrary binary / CID glyph-ID hex strings return '' rather than garbage.
+ */
 function decodePdfHex(hex: string): string {
   const clean = hex.replace(/\s+/g, '');
   if (clean.length < 2 || !/^[0-9a-fA-F]+$/.test(clean)) return '';
@@ -174,94 +198,182 @@ function decodePdfHex(hex: string): string {
   if (buf.length >= 2 && buf[0] === 0xfe && buf[1] === 0xff) {
     return decodeUtf16Be(buf.subarray(2));
   }
-  // Check for UTF-16BE without BOM (alternating 0x06 Arabic high bytes or 0x00 Latin high bytes)
   if (buf.length >= 4 && buf.length % 2 === 0) {
-    let utf16Like = 0;
+    let allValidUtf16 = true;
     for (let i = 0; i < buf.length; i += 2) {
-      if (buf[i] === 0x00 || buf[i] === 0x06) utf16Like++;
+      const code = (buf[i]! << 8) | buf[i + 1]!;
+      const ok =
+        code === 0x0009 ||
+        code === 0x000a ||
+        code === 0x000d ||
+        (code >= 0x0020 && code <= 0x007e) ||
+        (code >= 0x00a0 && code <= 0x00ff) ||
+        (code >= 0x0600 && code <= 0x06ff);
+      if (!ok) {
+        allValidUtf16 = false;
+        break;
+      }
     }
-    if (utf16Like >= buf.length / 4) return decodeUtf16Be(buf);
+    if (allValidUtf16) return decodeUtf16Be(buf);
   }
-  return buf.toString('utf8');
+  for (let i = 0; i < buf.length; i++) {
+    const b = buf[i]!;
+    if (b < 0x20 && b !== 0x09 && b !== 0x0a && b !== 0x0d) return '';
+  }
+  const asUtf8 = buf.toString('utf8');
+  if (asUtf8.includes('\uFFFD')) return '';
+  return asUtf8;
 }
 
-/** Extracts text tokens from a decoded PDF content stream (BT ... ET text operators). */
+/** Extracts text tokens strictly from BT ... ET text blocks inside a validated PDF content stream. */
 function extractFromPdfContent(content: string): string {
   const parts: string[] = [];
-  // Match literal strings (...) respecting escaped parentheses, and hex strings <...>
-  let i = 0;
-  while (i < content.length) {
-    const c = content[i]!;
-    if (c === '(') {
-      let depth = 1;
-      let buf = '';
-      i++;
-      while (i < content.length && depth > 0) {
-        const ch = content[i]!;
-        if (ch === '\\' && i + 1 < content.length) {
-          buf += ch + content[i + 1]!;
-          i += 2;
-          continue;
-        }
-        if (ch === '(') depth++;
-        else if (ch === ')') {
-          depth--;
-          if (depth === 0) {
-            i++;
-            break;
-          }
-        }
-        buf += ch;
+  const btRe = /\bBT\b([\s\S]*?)\bET\b/g;
+  for (const bm of content.matchAll(btRe)) {
+    const block = bm[1]!;
+    let i = 0;
+    while (i < block.length) {
+      const c = block[i]!;
+      if (c === '(') {
+        let depth = 1;
+        let buf = '';
         i++;
-      }
-      const decoded = decodePdfLiteral(buf).trim();
-      if (decoded) parts.push(decoded);
-      continue;
-    }
-    if (c === '<' && content[i + 1] !== '<') {
-      const end = content.indexOf('>', i + 1);
-      if (end !== -1 && end - i <= 4096) {
-        const decoded = decodePdfHex(content.slice(i + 1, end)).trim();
+        while (i < block.length && depth > 0) {
+          const ch = block[i]!;
+          if (ch === '\\' && i + 1 < block.length) {
+            buf += ch + block[i + 1]!;
+            i += 2;
+            continue;
+          }
+          if (ch === '(') depth++;
+          else if (ch === ')') {
+            depth--;
+            if (depth === 0) {
+              i++;
+              break;
+            }
+          }
+          buf += ch;
+          i++;
+        }
+        const decoded = decodePdfLiteral(buf).trim();
         if (decoded) parts.push(decoded);
-        i = end + 1;
         continue;
       }
+      if (c === '<' && block[i + 1] !== '<') {
+        const end = block.indexOf('>', i + 1);
+        if (end !== -1 && end - i <= 4096) {
+          const decoded = decodePdfHex(block.slice(i + 1, end)).trim();
+          if (decoded) parts.push(decoded);
+          i = end + 1;
+          continue;
+        }
+      }
+      i++;
     }
-    i++;
   }
   return parts.join(' ');
 }
 
+/** Finds the enclosing `<< ... >>` stream dictionary immediately before `streamIndex`. */
+function extractStreamDict(latin: string, streamIndex: number): string {
+  const windowStart = Math.max(0, streamIndex - 2048);
+  const before = latin.slice(windowStart, streamIndex);
+  const closeIdx = before.lastIndexOf('>>');
+  if (closeIdx === -1) return '';
+  let depth = 0;
+  for (let i = closeIdx + 1; i >= 1; i--) {
+    if (before[i] === '>' && before[i - 1] === '>') {
+      depth++;
+      i--;
+    } else if (before[i] === '<' && before[i - 1] === '<') {
+      depth--;
+      if (depth === 0) {
+        return before.slice(i - 1, closeIdx + 2);
+      }
+      i--;
+    }
+  }
+  return '';
+}
+
+/** Classifies the /Filter entry of a PDF stream dictionary: 'none' | 'flate' | 'unsupported'. */
+function classifyStreamFilter(dict: string): 'none' | 'flate' | 'unsupported' {
+  const filterMatch = /\/Filter\b\s*(\[[^\]]*\]|\/[A-Za-z0-9#]+)/.exec(dict);
+  if (!filterMatch) {
+    // If /Filter appears in any other malformed form, refuse to guess.
+    if (/\/Filter\b/.test(dict)) return 'unsupported';
+    return 'none';
+  }
+  const spec = filterMatch[1]!.trim();
+  if (spec === '/FlateDecode') return 'flate';
+  if (/^\[\s*\/FlateDecode\s*\]$/.test(spec)) return 'flate';
+  return 'unsupported';
+}
+
+export interface PdfInspection {
+  text: string;
+  failClosedReason: 'pdf_encrypted' | 'pdf_cid_font' | 'pdf_image_only' | null;
+  hasImageXObject: boolean;
+}
+
 /**
- * Zero-dependency local PDF text-layer extractor.
- * Parses uncompressed and FlateDecode streams, plus UTF-8/UTF-16 PDF strings inside BT..ET blocks.
- * Bounded to prevent zip-bomb / CPU abuse (max 2 MiB inflated per stream, 8 MiB total).
+ * Zero-dependency fail-closed PDF text-layer inspector.
+ * - Rejects encrypted PDFs (/Encrypt) -> failClosedReason = 'pdf_encrypted'.
+ * - Rejects Identity-H/Identity-V/Type0/CIDFontType PDFs (without ToUnicode mapping) -> 'pdf_cid_font'.
+ * - ONLY parses streams that are unfiltered or pure /FlateDecode AND NOT /Subtype /Image,
+ *   /FontFile*, /Subtype /XML, /Type /Metadata, /Type /XRef, or /Type /ObjStm.
+ * - Never falls back to scanning raw PDF bytes for BT..ET outside validated streams.
+ * - Bounded against zip-bombs (max 2 MiB inflated per stream, 8 MiB total).
  */
-export function extractPdfTextLayer(bytes: Buffer): string {
+export function inspectPdfTextLayer(bytes: Buffer): PdfInspection {
   const MAX_INFLATED_TOTAL = 8 * 1024 * 1024;
   const MAX_STREAM_OUT = 2 * 1024 * 1024;
   const latin = bytes.toString('latin1');
+
+  if (/\/Encrypt\b/.test(latin)) {
+    return { text: '', failClosedReason: 'pdf_encrypted', hasImageXObject: false };
+  }
+
+  const hasCidOrIdentityFont =
+    /\/Encoding\s*\/Identity-[HV]\b/.test(latin) ||
+    /\/Identity-[HV]\b/.test(latin) ||
+    /\/Subtype\s*\/CIDFontType[02]\b/.test(latin) ||
+    /\/Subtype\s*\/Type0\b/.test(latin);
+
   const pieces: string[] = [];
   let totalOut = 0;
+  let hasImageXObject = /\/Subtype\s*\/Image\b/.test(latin);
 
-  // Walk stream ... endstream blocks
-  const streamRe = /stream\r?\n/g;
+  const streamRe = /stream(?:\r\n|\n)/g;
   let match: RegExpExecArray | null;
   while ((match = streamRe.exec(latin)) !== null && totalOut < MAX_INFLATED_TOTAL) {
     const start = match.index + match[0].length;
     const end = latin.indexOf('endstream', start);
     if (end === -1) break;
-    const headerSlice = latin.slice(Math.max(0, match.index - 256), match.index);
-    const isFlate = /\/FlateDecode\b/.test(headerSlice);
-    const isImage = /\/Subtype\s*\/Image\b/.test(headerSlice);
-    if (!isImage) {
+
+    const dict = extractStreamDict(latin, match.index);
+    const isImage = /\/Subtype\s*\/Image\b/.test(dict);
+    if (isImage) hasImageXObject = true;
+
+    const isSkippedType =
+      isImage ||
+      /\/FontFile[23]?\b/.test(dict) ||
+      /\/Subtype\s*\/XML\b/.test(dict) ||
+      /\/Type\s*\/Metadata\b/.test(dict) ||
+      /\/Type\s*\/XRef\b/.test(dict) ||
+      /\/Type\s*\/ObjStm\b/.test(dict);
+
+    const filterKind = dict ? classifyStreamFilter(dict) : 'unsupported';
+
+    if (!isSkippedType && (filterKind === 'none' || filterKind === 'flate')) {
       let rawStream = bytes.subarray(start, end);
-      // Trim trailing CR/LF before endstream
       while (rawStream.length > 0 && (rawStream[rawStream.length - 1] === 0x0a || rawStream[rawStream.length - 1] === 0x0d)) {
         rawStream = rawStream.subarray(0, rawStream.length - 1);
       }
+
       let decodedStr: string | null = null;
-      if (isFlate) {
+      if (filterKind === 'flate') {
         try {
           const inflated = inflateSync(rawStream, { maxOutputLength: MAX_STREAM_OUT });
           totalOut += inflated.length;
@@ -273,34 +385,38 @@ export function extractPdfTextLayer(bytes: Buffer): string {
         totalOut += rawStream.length;
         decodedStr = rawStream.toString('latin1');
       }
-      if (decodedStr && (decodedStr.includes('Tj') || decodedStr.includes('TJ') || decodedStr.includes('BT') || decodedStr.includes('\''))) {
+
+      if (decodedStr && /\bBT\b/.test(decodedStr) && (decodedStr.includes('Tj') || decodedStr.includes('TJ') || decodedStr.includes("'"))) {
         const text = extractFromPdfContent(decodedStr);
         if (text) pieces.push(text);
       }
     }
+
     streamRe.lastIndex = end + 9;
   }
 
-  // Fallback for minimalist synthetic PDFs where text operators appear outside stream blocks or directly in UTF-8
-  if (pieces.length === 0) {
-    const btRe = /BT([\s\S]*?)ET/g;
-    for (const m of latin.matchAll(btRe)) {
-      const text = extractFromPdfContent(m[1]!);
-      if (text) pieces.push(text);
-    }
-  }
-
-  // Also check if UTF-8 Arabic text was embedded directly in literal strings (latin1 -> utf8 repair for non-ASCII)
-  const joined = pieces.join('\n').trim();
+  let joined = pieces.join('\n').trim();
   if (joined && /[\u00c0-\u00ff]{2,}/.test(joined)) {
     try {
       const asUtf8 = Buffer.from(joined, 'latin1').toString('utf8');
-      if (!asUtf8.includes('\uFFFD')) return asUtf8;
+      if (!asUtf8.includes('\uFFFD')) joined = asUtf8;
     } catch {
       // keep joined
     }
   }
-  return joined;
+
+  if (hasCidOrIdentityFont) {
+    return { text: joined, failClosedReason: 'pdf_cid_font', hasImageXObject };
+  }
+  if (hasImageXObject && !isPlausibleText(joined)) {
+    return { text: joined, failClosedReason: 'pdf_image_only', hasImageXObject };
+  }
+  return { text: joined, failClosedReason: null, hasImageXObject };
+}
+
+/** Convenience wrapper returning the extracted text layer string. */
+export function extractPdfTextLayer(bytes: Buffer): string {
+  return inspectPdfTextLayer(bytes).text;
 }
 
 function escapeRegExp(s: string): string {
@@ -320,10 +436,47 @@ function matchesTerm(corpusFr: string, corpusAr: string, term: HrTerm): boolean 
   return re.test(corpusAr);
 }
 
-/** Counts readable alphanumeric / Arabic characters extracted from the file bytes themselves. */
+/** Counts readable alphanumeric / Latin-accented / Arabic characters extracted from the file bytes themselves. */
 function readableCharCount(text: string): number {
-  const m = text.match(/[A-Za-z0-9\u0600-\u06FF]/g);
+  const m = text.match(/[A-Za-z0-9\u00C0-\u024F\u0600-\u06FF]/g);
   return m ? m.length : 0;
+}
+
+/**
+ * Real plausibility test to prevent binary garbage / sparse artifacts from passing as 'clear':
+ * - >= 40 readable alphanumeric/Arabic chars
+ * - >= 5 real words of 3+ letters (Latin or Arabic)
+ * - >= 85% printable characters among non-whitespace characters
+ */
+export function isPlausibleText(text: string): boolean {
+  if (readableCharCount(text) < 40) return false;
+
+  const words = text.match(/[A-Za-z\u00C0-\u024F\u0600-\u06FF]{3,}/g);
+  if (!words || words.length < 5) return false;
+
+  const nonWs = text.replace(/\s+/g, '');
+  if (nonWs.length === 0) return false;
+  let printable = 0;
+  for (let i = 0; i < nonWs.length; i++) {
+    const code = nonWs.charCodeAt(i);
+    const ok =
+      (code >= 0x20 && code <= 0x7e) ||
+      (code >= 0x00a0 && code <= 0x024f) ||
+      (code >= 0x0600 && code <= 0x06ff) ||
+      (code >= 0x0750 && code <= 0x077f) ||
+      (code >= 0xfb50 && code <= 0xfdff) ||
+      (code >= 0xfe70 && code <= 0xfeff) ||
+      code === 0x20ac || // €
+      code === 0x2013 || // –
+      code === 0x2014 || // —
+      code === 0x2018 || // ‘
+      code === 0x2019 || // ’
+      code === 0x201c || // “
+      code === 0x201d || // ”
+      code === 0x2026; // …
+    if (ok) printable++;
+  }
+  return printable / nonWs.length >= 0.85;
 }
 
 /**
@@ -331,7 +484,8 @@ function readableCharCount(text: string): number {
  * - typeTile === 'document_rh' -> 'hr'
  * - 1 strong term hit (in filename, note, or extracted text) -> 'hr'
  * - >= 2 distinct weak hits OR (>= 1 weak hit AND Moroccan CIN pattern) -> 'hr'
- * - No HR hit AND document bytes yield < 8 readable chars -> 'unknown' (fail closed)
+ * - Fail closed to 'unknown' if PDF is encrypted, uses Identity-H/CID fonts without ToUnicode,
+ *   is image-only, or extracted text fails plausibility (< 40 chars, < 5 real words, < 85% printable).
  * - Otherwise -> 'clear'
  */
 export async function evaluateHrGate(input: HrGateInput): Promise<HrGateOutcome> {
@@ -340,8 +494,11 @@ export async function evaluateHrGate(input: HrGateInput): Promise<HrGateOutcome>
   }
 
   let extracted = '';
+  let pdfFailReason: PdfInspection['failClosedReason'] = null;
   if (input.mime === 'application/pdf') {
-    extracted = extractPdfTextLayer(input.bytes);
+    const pdf = inspectPdfTextLayer(input.bytes);
+    extracted = pdf.text;
+    pdfFailReason = pdf.failClosedReason;
   } else if (input.localOcr) {
     extracted = (await input.localOcr(input.bytes, input.mime).catch(() => null)) ?? '';
   }
@@ -393,11 +550,22 @@ export async function evaluateHrGate(input: HrGateInput): Promise<HrGateOutcome>
     };
   }
 
-  // Fail closed when the file itself has no readable text layer (e.g. photo without local OCR, scanned image-only PDF).
-  if (extractedChars < 8) {
+  // Fail closed when the PDF uses encryption, CID/Identity-H subset fonts, or image-only pages.
+  if (pdfFailReason) {
     return {
       gate: 'unknown',
-      reason: 'no_readable_text',
+      reason: pdfFailReason,
+      matchedTerms: weakHits,
+      hasCinPattern: cinHit,
+      extractedChars,
+    };
+  }
+
+  // Fail closed when extracted text does not pass real plausibility checks.
+  if (!isPlausibleText(extracted)) {
+    return {
+      gate: 'unknown',
+      reason: extractedChars === 0 ? 'no_readable_text' : 'implausible_text',
       matchedTerms: weakHits,
       hasCinPattern: cinHit,
       extractedChars,
@@ -410,5 +578,73 @@ export async function evaluateHrGate(input: HrGateInput): Promise<HrGateOutcome>
     matchedTerms: weakHits,
     hasCinPattern: cinHit,
     extractedChars,
+  };
+}
+
+/**
+ * Evaluates a multi-page inbox item (1..10 pages, e.g. member upload).
+ * - Any page (or shared note/filename/typeTile) hitting 'hr' -> 'hr'.
+ * - Otherwise, if any page fails closed ('unknown') or pages is empty -> 'unknown'.
+ * - Only returns 'clear' when EVERY page passes plausibility with zero HR hits.
+ */
+export async function evaluateHrGatePages(input: HrGatePagesInput): Promise<HrGateOutcome> {
+  if (input.typeTile === 'document_rh') {
+    return { gate: 'hr', reason: 'tile:document_rh', matchedTerms: ['document_rh'], hasCinPattern: false, extractedChars: 0 };
+  }
+  if (input.pages.length === 0) {
+    return { gate: 'unknown', reason: 'no_readable_text', matchedTerms: [], hasCinPattern: false, extractedChars: 0 };
+  }
+
+  let firstUnknown: HrGateOutcome | null = null;
+  let totalChars = 0;
+  const allWeak = new Set<string>();
+  let anyCin = false;
+
+  for (const page of input.pages) {
+    const out = await evaluateHrGate({
+      typeTile: input.typeTile,
+      filename: page.filename ?? input.filename,
+      note: input.note,
+      mime: page.mime,
+      bytes: page.bytes,
+      terms: input.terms,
+      localOcr: input.localOcr,
+    });
+    totalChars += out.extractedChars;
+    for (const w of out.matchedTerms) allWeak.add(w);
+    if (out.hasCinPattern) anyCin = true;
+    if (out.gate === 'hr') return out;
+    if (out.gate === 'unknown' && !firstUnknown) firstUnknown = out;
+  }
+
+  // Cross-page weak-hit / weak+CIN check (e.g. page 1 has CNSS, page 2 has CIMR or CIN)
+  const weakList = [...allWeak];
+  if (weakList.length >= 2) {
+    return {
+      gate: 'hr',
+      reason: `weak_multi:${weakList.slice(0, 3).join(',')}`.slice(0, 200),
+      matchedTerms: weakList,
+      hasCinPattern: anyCin,
+      extractedChars: totalChars,
+    };
+  }
+  if (weakList.length >= 1 && anyCin) {
+    return {
+      gate: 'hr',
+      reason: `weak_cin:${weakList[0]}`.slice(0, 200),
+      matchedTerms: weakList,
+      hasCinPattern: true,
+      extractedChars: totalChars,
+    };
+  }
+
+  if (firstUnknown) return firstUnknown;
+
+  return {
+    gate: 'clear',
+    reason: 'clear',
+    matchedTerms: weakList,
+    hasCinPattern: anyCin,
+    extractedChars: totalChars,
   };
 }

@@ -48,7 +48,7 @@ export function inboxPublicStatusEntry(available: boolean): RegistryEntry {
   return registerOp(inboxPublicStatus, {
     sql: `SELECT s."on", s.is_owner FROM app.inbox_public_status() s`,
     params: () => [],
-    guard: 'member',
+    guard: 'member_no_shop',
     map: (rows) => {
       const r = rows[0];
       if (!r) throw new ApiError(403, 'not_member');
@@ -170,7 +170,7 @@ export const INBOX_ENTRIES = [
   registerOp(inboxReleaseFromRh, {
     sql: `SELECT app.inbox_release_from_rh($1) AS done`,
     params: (i) => [i.id],
-    guard: { permission: 'inbox.process' },
+    guard: { allOf: ['inbox.process', 'employees.edit'] },
     map: ok,
   }),
   inboxPublicStatusEntry(false),

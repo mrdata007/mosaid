@@ -22,7 +22,8 @@ export type Guard =
   | 'owner'
   | 'users_admin'
   | { readonly permission: string }
-  | { readonly anyOf: readonly string[]; readonly allowShop?: boolean };
+  | { readonly anyOf: readonly string[]; readonly allowShop?: boolean }
+  | { readonly allOf: readonly string[] };
 
 export interface OpPreparation {
   readonly conn: DbConn;

@@ -449,4 +449,70 @@ describe('1222: RH gatekeeper + THREE MANDATORY DATABASE LOCKS', () => {
     );
     expect(achatsAudit.filter((r) => r.hr_gate === 'hr')).toEqual([]);
   });
+
+  it('auth.inbox_apply_hr_gate is one-way (idempotent on same verdict, already_decided on flip) and 6-arg bills.propose enforces hr_gate=clear + accepted', async () => {
+    const f1 = await internalPage(C.as('achats'), 'one-way-hr');
+    const id1 = await val<string>(C.as('achats'), `SELECT app.inbox_upload_once($1, $2::uuid[], 'Doc') ::text AS v`, [randomUUID(), [f1]]);
+    const r1 = (await asAuth<{ hr_gate: string; drive_document_id: string }>(
+      `SELECT hr_gate, drive_document_id::text FROM auth.inbox_apply_hr_gate($1::uuid, 'hr', 'strong:fiche de paie')`,
+      [id1],
+    ))[0]!;
+    expect(r1.hr_gate).toBe('hr');
+    // Re-applying same verdict is idempotent
+    const r1Again = (await asAuth<{ hr_gate: string; drive_document_id: string }>(
+      `SELECT hr_gate, drive_document_id::text FROM auth.inbox_apply_hr_gate($1::uuid, 'hr', 'strong:fiche de paie')`,
+      [id1],
+    ))[0]!;
+    expect(r1Again).toEqual(r1);
+    // Attempting to flip 'hr' -> 'clear' or 'unknown' raises already_decided
+    await fails(asAuth(`SELECT * FROM auth.inbox_apply_hr_gate($1::uuid, 'clear', 'bypass')`, [id1]), 'already_decided');
+    await fails(asAuth(`SELECT * FROM auth.inbox_apply_hr_gate($1::uuid, 'unknown', 'bypass')`, [id1]), 'already_decided');
+
+    // Same for 'unknown' -> cannot be flipped to 'clear' via auth.inbox_apply_hr_gate (only human inbox.confirm_not_hr)
+    const f2 = await internalPage(C.as('achats'), 'one-way-unk');
+    const id2 = await val<string>(C.as('achats'), `SELECT app.inbox_upload_once($1, $2::uuid[], 'Scan') ::text AS v`, [randomUUID(), [f2]]);
+    await asAuth(`SELECT * FROM auth.inbox_apply_hr_gate($1::uuid, 'unknown', 'no_readable_text')`, [id2]);
+    await fails(asAuth(`SELECT * FROM auth.inbox_apply_hr_gate($1::uuid, 'clear', 'bypass')`, [id2]), 'already_decided');
+
+    // 6-arg bills.propose with a PO (app._propose_supplier_bill_with_order) rejects non-clear / unaccepted inbox file
+    const poId = await val<string>(
+      C.as('achats'),
+      `SELECT app.create_purchase_order($1::uuid, jsonb_build_array(jsonb_build_object('item_id', $2::uuid, 'unit_id', $3::uuid, 'qty', 1, 'line_total_centimes', 120000, 'vat_centimes', 20000)), NULL)::text AS v`,
+      [C.p.supplier, C.cat.wood, C.cat.piece],
+    );
+    await val(C.as('achats'), `SELECT app.send_purchase_order($1::uuid)::text AS v`, [poId]);
+    const poLineId = (await admin<{ id: string }>(`SELECT id::text FROM purchase_order_lines WHERE purchase_order_id = $1 LIMIT 1`, [poId]))[0]!.id;
+    const rcId = await val<string>(
+      C.as('achats'),
+      `SELECT app.draft_receipt($1::uuid, $2::uuid, NULL, NULL, jsonb_build_array(jsonb_build_object('item_id', $3::uuid, 'unit_id', $4::uuid, 'qty', 1, 'po_line_id', $5::uuid)), $6::uuid)::text AS v`,
+      [randomUUID(), C.p.supplier, C.cat.wood, C.cat.piece, poLineId, poId],
+    );
+    await val(C.as('achats'), `SELECT app.post_receipt($1::uuid)::text AS v`, [rcId]);
+    const header = JSON.stringify({
+      supplier_id: C.p.supplier,
+      supplier_ref: 'PO-W55-1',
+      invoice_date: '2026-11-22',
+      due_date: '2026-12-22',
+      total_centimes: 120000,
+      vat_centimes: 20000,
+      corrects_id: null,
+    });
+    // f2 is still 'unknown' -> 6-arg propose_supplier_bill_once refuses with not_found
+    await fails(
+      val(
+        C.as('achats'),
+        `SELECT app.propose_supplier_bill_once($1::uuid, $2::uuid, 'invoice'::app.payable_kind, $3::jsonb, '[]'::jsonb, $4::uuid)::text AS v`,
+        [randomUUID(), f2, header, poId],
+      ),
+      'not_found',
+    );
+    // Confirm f2 as not HR -> 6-arg propose_supplier_bill_once with PO succeeds!
+    await val(C.as('achats'), `SELECT app.inbox_confirm_not_hr($1::uuid)::text AS v`, [id2]);
+    const billId = await val<string>(
+      C.as('achats'),
+      `SELECT app.propose_supplier_bill_once($1::uuid, $2::uuid, 'invoice'::app.payable_kind, $3::jsonb, '[]'::jsonb, $4::uuid)::text AS v`,
+      [randomUUID(), f2, header, poId],
+    );
+    expect(billId).toMatch(/^[0-9a-f-]{36}$/);
+  });
 });

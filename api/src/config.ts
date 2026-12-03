@@ -145,7 +145,9 @@ const EnvSchema = z.object({
   INBOX_PUBLIC: z.enum(['off', 'on']).default('off'),
   INBOX_LINK_SECRET: z.string().optional(),
   INBOX_PUBLIC_IP_MAX_PER_MIN: z.coerce.number().int().min(1).max(1000).default(10),
-  // W5-5c (Ali decision): optional ClamAV (clamd INSTREAM) scanner; fail-closed when host or socket is set.
+  // Explicit opt-in override allowing INBOX_PUBLIC=on without ClamAV (logged loudly at boot).
+  INBOX_PUBLIC_ALLOW_UNSCANNED: z.enum(['off', 'on']).default('off'),
+  // W5-5c (Ali decision): ClamAV (clamd INSTREAM) scanner; required when INBOX_PUBLIC=on unless override is set.
   CLAMAV_HOST: z.string().optional(),
   CLAMAV_PORT: z.coerce.number().int().min(1).max(65535).default(3310),
   CLAMAV_SOCKET: z.string().optional(),
@@ -261,6 +263,8 @@ export interface Config {
   pwaMode?: 'off' | 'on' | 'kill';
   /** W5-5c public inbox upload links server switch (INBOX_PUBLIC); absent = off. */
   inboxPublic?: 'off' | 'on';
+  /** Explicit override allowing INBOX_PUBLIC=on without ClamAV (logged at boot); absent = off. */
+  inboxPublicAllowUnscanned?: 'off' | 'on';
   /** W5-5c HMAC secret signing per-company upload link tokens (INBOX_LINK_SECRET). */
   inboxLinkSecret?: string;
   /** W5-5c public upload per-IP rate limit per minute (default 10). */
@@ -392,6 +396,7 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
   const clamav = clamavHost || clamavSocket
     ? { ...(clamavHost ? { host: clamavHost, port: e.CLAMAV_PORT } : {}), ...(clamavSocket ? { socketPath: clamavSocket } : {}), timeoutMs: e.CLAMAV_TIMEOUT_MS }
     : undefined;
+  if (e.INBOX_PUBLIC === 'on' && !clamav && e.INBOX_PUBLIC_ALLOW_UNSCANNED !== 'on') bad.push('CLAMAV_HOST');
   if (bad.length > 0) throw new Error(`config_invalid: ${bad.join(', ')}`);
   return {
     databaseUrl: e.DATABASE_URL,
@@ -432,6 +437,7 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
     financeAgent: e.FINANCE_AGENT,
     pwaMode: e.PWA_MODE,
     inboxPublic: e.INBOX_PUBLIC,
+    inboxPublicAllowUnscanned: e.INBOX_PUBLIC_ALLOW_UNSCANNED,
     inboxPublicIpMaxPerMin: e.INBOX_PUBLIC_IP_MAX_PER_MIN,
     ...(inboxLinkSecret !== undefined ? { inboxLinkSecret } : {}),
     ...(clamav !== undefined ? { clamav } : {}),
