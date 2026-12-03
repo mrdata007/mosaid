@@ -150,8 +150,8 @@ describe('CLI', () => {
     await expect(main(['--real', '--yes'], { GEMINI_API_KEY: 'k' }, () => {})).rejects.toThrow('refused: no credentials for bedrock');
     await expect(main([], { DATABASE_URL: 'postgres://x' }, () => {})).rejects.toThrow(/^refused: DATABASE_URL/);
     // CI: never a paid call, even with --yes and keys present.
-    for (const CI of ['true', '1']) {
-      await expect(main(['--real', '--yes'], { CI, GEMINI_API_KEY: 'k', AWS_REGION: 'r', AWS_BEARER_TOKEN_BEDROCK: 'b' }, () => {})).rejects.toThrow('refused: --real is never run in CI');
+    for (const ci of [{ CI: 'true' }, { CI: '1' }, { GITHUB_ACTIONS: 'true' }]) {
+      await expect(main(['--real', '--yes'], { ...ci, GEMINI_API_KEY: 'k', AWS_REGION: 'r', AWS_BEARER_TOKEN_BEDROCK: 'b' }, () => {})).rejects.toThrow('refused: --real is never run in CI');
     }
   });
 });

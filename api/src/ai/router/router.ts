@@ -15,10 +15,10 @@
 // cap, no call). A target outside the workflow's leave allow-list (routes.ts MAY_LEAVE) is never called.
 import { aiChannel } from '../channel.js';
 import { estimateCostUsd, type Attempt, type UsageLogger } from './cost.js';
-import { LOCAL_PROVIDERS, MAY_LEAVE, type Price } from './routes.js';
+import { APPROVED, LOCAL_PROVIDERS, MAY_LEAVE, type Price } from './routes.js';
 import { AdapterError, NO_CHAT_USAGE, type AdapterErrorCode, type ChatAdapter, type ChatAnswer, type ChatRequest, type ChatUsage, type ModelTarget, type ProviderName, type Route, type RouteTable, type ToolCall, type WorkflowName } from './types.js';
 
-export type RouterErrorCode = AdapterErrorCode | 'workflow_off' | 'not_a_completion' | 'model_unset' | 'no_adapter' | 'forbidden_tool' | 'ai_off' | 'budget_exceeded' | 'not_allowed_to_leave';
+export type RouterErrorCode = AdapterErrorCode | 'workflow_off' | 'not_a_completion' | 'model_unset' | 'no_adapter' | 'forbidden_tool' | 'ai_off' | 'budget_exceeded' | 'ai_data_not_accepted' | 'reserve_failed' | 'not_allowed_to_leave' | 'provider_not_approved';
 
 export class RouterError extends Error {
   constructor(
@@ -30,8 +30,26 @@ export class RouterError extends Error {
   }
 }
 
-/** Tool names that would carry pay or RH data: never offered to a model (the database wall stays the guard). */
-export const FORBIDDEN_TOOL = /(?:^|[._])(?:paie|payroll|payslip|salaires?|salary|rh|hr|bulletins?)(?:[._]|$)/i;
+/**
+ * Tool names that would carry pay or RH data: never offered to a model, never in the conversation, never
+ * accepted in an answer (the database wall stays the guard; this is a second belt). Word stems, any
+ * separator or camelCase. Payments (payments.*, paiement_enregistrer: 'paie' not followed by 'ment') and
+ * pay_basis stay allowed.
+ */
+export const FORBIDDEN_TOOL =
+  /(?:paie(?!ment)|payroll|payslip|pay_?run|pay_?rubric|employee_?(?:pay|rib)|occasional_?pay|salair|salary|remunerat|cnss|(?:^|[^a-z])(?:dts|rh|hr|ir)(?:[^a-z]|$)|bulletin|conge|avance_?sal)/i;
+
+/** Every tool name a request carries: declared tools, and tool calls / results already in the conversation. */
+export function requestToolNames(req: ChatRequest): string[] {
+  const names = (req.tools ?? []).map((t) => t.name);
+  for (const m of req.messages) {
+    for (const p of m.parts) {
+      if (p.kind === 'toolCall') names.push(p.call.name);
+      else if (p.kind === 'toolResult') names.push(p.name);
+    }
+  }
+  return names;
+}
 
 /** One attempt the router is about to pay for. */
 export interface PlannedAttempt {
@@ -41,15 +59,22 @@ export interface PlannedAttempt {
   attempt: Attempt;
 }
 
+export type ReserveResult = 'ok' | 'budget_exceeded' | 'ai_data_not_accepted';
+
 /** The company's rules for one call, read by the caller from the database just before (the router has no database). */
 export interface CallPolicy {
   /** The server switch AND the company's AI switch for this workflow are on. false = no model call at all. */
   aiOn: boolean;
   /**
    * Reserves the company's budget for one attempt (its monthly / per-workflow cap, worst case of that
-   * model). Called before every paid attempt; false = over the cap: that attempt is not made.
+   * model). Called before every paid attempt; anything but 'ok' = that attempt is not made.
+   *
+   * MUST be the database reservation (app._ai_budget_reserve through the workflow's begin function): the
+   * 1131 ai_data terms wall lives there. No other implementation is allowed for a company workflow (tests
+   * and the fictitious eval only). A throw is mapped from its message: ai_data_not_accepted,
+   * ai_budget_exceeded, anything else = reserve_failed; never a model call, never a fallback.
    */
-  reserve(a: PlannedAttempt): boolean | Promise<boolean>;
+  reserve(a: PlannedAttempt): Promise<ReserveResult>;
 }
 
 export interface CompleteOptions {
@@ -79,7 +104,7 @@ export interface RoutedAnswer extends ChatAnswer {
 
 export interface RouterDeps {
   routes: RouteTable;
-  /** Workflows that may reach an outside provider; default = MAY_LEAVE (tests may narrow or widen it). */
+  /** Narrows MAY_LEAVE (false = that workflow stays local). It can never widen it: MAY_LEAVE is the ceiling. */
   mayLeave?: Readonly<Record<WorkflowName, boolean>>;
   adapters: Partial<Record<ProviderName, ChatAdapter>>;
   prices: Record<string, Price>;
@@ -108,20 +133,39 @@ export function modulesOf(names: readonly string[], moduleOf: (n: string) => str
 
 export function createRouter(deps: RouterDeps): ModelRouter {
   const now = deps.now ?? (() => Date.now());
-  const mayLeave = deps.mayLeave ?? MAY_LEAVE;
+  const mayLeave = (w: WorkflowName): boolean => MAY_LEAVE[w] === true && deps.mayLeave?.[w] !== false;
 
   /** Thrown before an attempt that must not be made (nothing billed by this attempt). */
   class Blocked extends Error {
-    constructor(readonly code: 'budget_exceeded' | 'not_allowed_to_leave') {
+    constructor(readonly code: 'budget_exceeded' | 'ai_data_not_accepted' | 'reserve_failed' | 'not_allowed_to_leave' | 'provider_not_approved') {
       super(code);
     }
   }
 
+  const reserveOnce = async (policy: CallPolicy, a: PlannedAttempt): Promise<void> => {
+    let r: unknown;
+    try {
+      r = await policy.reserve(a);
+    } catch (e) {
+      const msg = String((e as Error | undefined)?.message);
+      throw new Blocked(/ai_data_not_accepted/.test(msg) ? 'ai_data_not_accepted' : /ai_budget_exceeded/.test(msg) ? 'budget_exceeded' : 'reserve_failed');
+    }
+    if (r !== 'ok') throw new Blocked(r === 'ai_data_not_accepted' ? 'ai_data_not_accepted' : 'budget_exceeded');
+  };
+
+  /** An answer offering a pay / RH tool call is refused on every route (never handed to the caller). */
+  const guardAnswer = (a: ChatAnswer, spent: ChatUsage): void => {
+    if (a.toolCalls.some((c) => FORBIDDEN_TOOL.test(c.name))) throw new RouterError('forbidden_tool', spent);
+  };
+
   async function callOnce(workflow: WorkflowName, target: ModelTarget & { model: string }, attempt: Attempt, reason: string | null, req: ChatRequest, signal: AbortSignal, policy: CallPolicy): Promise<ChatAnswer> {
     const adapter = deps.adapters[target.provider];
     if (!adapter) throw new AdapterError('unsupported');
-    if (!LOCAL_PROVIDERS.includes(target.provider) && mayLeave[workflow] !== true) throw new Blocked('not_allowed_to_leave');
-    if ((await policy.reserve({ workflow, provider: target.provider, model: target.model, attempt })) !== true) throw new Blocked('budget_exceeded');
+    if (!LOCAL_PROVIDERS.includes(target.provider)) {
+      if (!mayLeave(workflow)) throw new Blocked('not_allowed_to_leave');
+      if (!APPROVED[workflow].includes(target.provider)) throw new Blocked('provider_not_approved');
+    }
+    await reserveOnce(policy, { workflow, provider: target.provider, model: target.model, attempt });
     const started = now();
     const record = (outcome: string, u: ChatUsage, model: string) =>
       deps.log({
@@ -156,7 +200,7 @@ export function createRouter(deps: RouterDeps): ModelRouter {
     const policy = opts.policy;
     if (route.provider === 'off') throw new RouterError('workflow_off');
     if (route.provider === 'google_live') throw new RouterError('not_a_completion');
-    if ((req.tools ?? []).some((t) => FORBIDDEN_TOOL.test(t.name))) throw new RouterError('forbidden_tool');
+    if (requestToolNames(req).some((n) => FORBIDDEN_TOOL.test(n))) throw new RouterError('forbidden_tool');
     const model = route.model ?? (route.modelSource !== 'fixed' && opts.switchModel ? opts.switchModel : null);
     if (model === null) throw new RouterError('model_unset');
     if (!deps.adapters[route.provider]) throw new RouterError('no_adapter');
@@ -173,12 +217,14 @@ export function createRouter(deps: RouterDeps): ModelRouter {
       try {
         const a = await callOnce(workflow, { ...t, model: t.model }, attempt, reason, req, signal, policy);
         spent = addUsage(spent, a.usage);
+        guardAnswer(a, spent);
         return done(a, t.provider, attempt, reason);
       } catch (e) {
+        if (e instanceof RouterError) throw e;
         if (e instanceof Blocked) throw new RouterError(e.code, spent);
-        const err = e as AdapterError;
-        spent = addUsage(spent, err.usage);
-        throw new RouterError(err.code, spent);
+        if (!(e instanceof AdapterError)) throw new RouterError('model_error', spent);
+        spent = addUsage(spent, e.usage);
+        throw new RouterError(e.code, spent);
       }
     };
 
@@ -194,7 +240,9 @@ export function createRouter(deps: RouterDeps): ModelRouter {
     } catch (e) {
       // A refused primary (budget, leave rule) is final: no fallback to get around it.
       if (e instanceof Blocked) throw new RouterError(e.code, spent);
-      const err = e as AdapterError;
+      // An unknown error never reaches the fallback / escalation branch.
+      if (!(e instanceof AdapterError)) throw new RouterError('model_error', spent);
+      const err = e;
       spent = addUsage(spent, err.usage);
       const retryable = err.code === 'model_error' || err.code === 'model_timeout';
       // A caller that gave up (its own abort) gets no second paid call.
@@ -204,6 +252,7 @@ export function createRouter(deps: RouterDeps): ModelRouter {
       }
       throw new RouterError(err.code, spent);
     }
+    guardAnswer(answer, spent);
 
     if (esc) {
       const declared = new Set((req.tools ?? []).map((t) => t.name));

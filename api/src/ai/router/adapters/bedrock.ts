@@ -238,5 +238,5 @@ export function bedrockAdapter(fetchFn: HttpFetch, cfg: BedrockConfig): ChatAdap
 
 /** The real adapter (global fetch). Credentials and region passed explicitly, never read here. */
 export function realBedrockAdapter(cfg: BedrockConfig): ChatAdapter {
-  return bedrockAdapter((url, init) => fetch(url, init), cfg);
+  return bedrockAdapter((url, init) => fetch(url, { ...init, redirect: 'error' }), cfg);
 }

@@ -135,5 +135,5 @@ export function googleAdapter(fetchFn: HttpFetch, apiKey: string): ChatAdapter {
 
 /** The real adapter (global fetch). The key is passed explicitly, never read here. */
 export function realGoogleAdapter(apiKey: string): ChatAdapter {
-  return googleAdapter((url, init) => fetch(url, init), apiKey);
+  return googleAdapter((url, init) => fetch(url, { ...init, redirect: 'error' }), apiKey);
 }

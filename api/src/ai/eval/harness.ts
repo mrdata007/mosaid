@@ -8,6 +8,7 @@
 // every file must say "fictitious": true and must not hold a real record id.
 import { existsSync, readdirSync, readFileSync, realpathSync } from 'node:fs';
 import { join, relative, resolve, sep } from 'node:path';
+import { aiChannel } from '../channel.js';
 import { estimateCostUsd } from '../router/cost.js';
 import type { Price } from '../router/routes.js';
 import { AdapterError, type ChatAdapter, type ChatAnswer, type ChatUsage, type ModelTarget, type ProviderName, type RouteOptions, type ToolDeclaration, type WorkflowName } from '../router/types.js';
@@ -161,7 +162,8 @@ export interface RunDeps {
 const ZERO: ChatUsage = { inputTokens: 0, outputTokens: 0, cachedTokens: 0, cacheWriteTokens: 0 };
 
 /** One case at a time, one target at a time (no parallel paid calls). */
-export async function runEval(suite: EvalSuite, targets: EvalTarget[], deps: RunDeps): Promise<TargetResult[]> {
+/** Runs on the AI channel: real adapters may be passed in (--real), so this is a model entry point. */
+export const runEval = aiChannel(async (suite: EvalSuite, targets: EvalTarget[], deps: RunDeps): Promise<TargetResult[]> => {
   const now = deps.now ?? (() => performance.now());
   const out: TargetResult[] = [];
   for (const target of targets) {
@@ -193,7 +195,7 @@ export async function runEval(suite: EvalSuite, targets: EvalTarget[], deps: Run
     out.push({ target, cases: results });
   }
   return out;
-}
+});
 
 // ---- report ----------------------------------------------------------------------------------------
 

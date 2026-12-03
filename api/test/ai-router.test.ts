@@ -8,8 +8,8 @@ import { READER_GEMINI_MODEL, READER_MODEL } from '../src/inbox/model-reader.js'
 import { LIVE_MODEL } from '../src/voice-chat/live.js';
 import { fakeAdapter, textAnswer } from '../src/ai/router/adapters/fake.js';
 import { estimateCostUsd, type UsageRecord } from '../src/ai/router/cost.js';
-import { createRouter, RouterError, type CompleteOptions, type PlannedAttempt } from '../src/ai/router/router.js';
-import { DEFAULT_PRICES, DEFAULT_ROUTES, loadPrices, loadRoutes, MAY_LEAVE, RouteConfigError, validateRoutes } from '../src/ai/router/routes.js';
+import { createRouter, FORBIDDEN_TOOL, RouterError, type CompleteOptions, type PlannedAttempt, type ReserveResult } from '../src/ai/router/router.js';
+import { APPROVED, DEFAULT_PRICES, DEFAULT_ROUTES, loadPrices, loadRoutes, MAY_LEAVE, RouteConfigError, validateRoutes } from '../src/ai/router/routes.js';
 import { AdapterError, WORKFLOWS, type ChatRequest, type RouteTable, type ToolDeclaration } from '../src/ai/router/types.js';
 import { loadConfig } from '../src/config.js';
 
@@ -17,7 +17,7 @@ import { loadConfig } from '../src/config.js';
 const ENV = { DATABASE_URL: 'postgres://x/y', PIN_PEPPER: 'p'.repeat(40), FILES_MASTER_KEY: Buffer.alloc(32, 7).toString('base64'), WEB_ORIGINS: 'https://app.mosaid.ma' };
 const sig = () => new AbortController().signal;
 /** The company's switch on and budget left (the caller read both in the database). */
-const OPEN = { policy: { aiOn: true, reserve: () => true } };
+const OPEN = { policy: { aiOn: true, reserve: async () => 'ok' as const } };
 const tool = (name: string): ToolDeclaration => ({ name, description: name, parameters: { type: 'object', properties: {} } });
 const ask = (text: string, tools: ToolDeclaration[] = []): ChatRequest => ({ system: 'SYSTEM-SECRET-TEXT', cacheable: '', messages: [{ role: 'user', parts: [{ kind: 'text', text }] }], tools });
 
@@ -62,8 +62,8 @@ describe('AI_ROUTES overrides', () => {
   });
 
   it('a new provider does not inherit the old options', () => {
-    const t = loadRoutes(JSON.stringify({ inbox_read: { provider: 'bedrock', model: 'us.amazon.ergo-1.0', options: { reasoningEffort: 'low' } } }));
-    expect(t.inbox_read.options).toEqual({ reasoningEffort: 'low' });
+    const t = loadRoutes(JSON.stringify({ inbox_read: { provider: 'anthropic', model: 'claude-sonnet-5-5', options: { reasoningEffort: 'medium' } } }));
+    expect(t.inbox_read.options).toEqual({ reasoningEffort: 'medium' });
     expect(t.inbox_read.fallback?.model).toBe('claude-opus-5-5');
   });
 
@@ -81,6 +81,10 @@ describe('AI_ROUTES overrides', () => {
     ['switch model removed from a fixed route', JSON.stringify({ text_chat: { model: null } }), 'text_chat'],
     ['a workflow not allowed to leave sent outside', JSON.stringify({ actions_commit: { provider: 'bedrock', model: 'us.amazon.ergo-1.0', options: { reasoningEffort: 'low' } } }), 'actions_commit.leave'],
     ['its escalation outside, even with a local primary', JSON.stringify({ actions_commit: { provider: 'fake', model: 'f' } }), 'actions_commit.leave'],
+    ['Bedrock for company data (not approved)', JSON.stringify({ inbox_read: { provider: 'bedrock', model: 'global.amazon.ergo-1.0', options: { reasoningEffort: 'low' } } }), 'inbox_read.provider'],
+    ['Gemini for a tender workflow (not approved)', JSON.stringify({ tender_read: { provider: 'google', model: 'gemini-4-neon' } }), 'tender_read.provider'],
+    ['Claude for the chat (not approved)', JSON.stringify({ text_chat: { provider: 'anthropic', model: 'claude-haiku-5-5' } }), 'text_chat.provider'],
+    ['an unapproved fallback', JSON.stringify({ text_chat: { fallback: { provider: 'bedrock', model: 'global.amazon.ergo-1.0', options: { reasoningEffort: 'low' } } } }), 'text_chat.provider'],
     ['a fallback outside for a local workflow', JSON.stringify({ nightly_summary: { provider: 'fake', model: 'f', fallback: { provider: 'google', model: 'gemini-4-neon' } } }), 'nightly_summary.leave'],
   ])('refuses %s, naming the place and never the value', (_n, raw, name) => {
     let err: unknown;
@@ -152,20 +156,54 @@ describe('router', () => {
     expect(anthropic.calls[0]).toMatchObject({ model: 'claude-sonnet-5-5', options: { reasoningEffort: 'medium', maxOutputTokens: 16_000 } });
   });
 
-  it('refuses a request offering a pay / RH tool (the database wall stays the guard; this is a second belt)', async () => {
+  const PAY_TOOLS = [
+    'paie_bulletins', 'payroll.list', 'payroll.run_pay', 'payroll_run_list', 'rh_dossiers', 'rh_dossier', 'salaires', 'employees_salary',
+    'salary_advances.give', 'fiche_de_paie', 'payslips.list', 'payslips_list', 'pay_runs.open', 'pay_runs_list', 'employee_pay_profile',
+    'occasional_payees_list', 'cnss_month', 'dts_year', 'payrollRunList', 'getPayslip', 'paie-liste', 'hr-list', 'conges_liste',
+    'remuneration_lire', 'pay_rubrics.list', 'employee_rib_get', 'avance_salaire', 'ir.declare', 'bulletin_pdf',
+  ];
+  const ALLOWED_TOOLS = [
+    'payments.list', 'payments', 'paiement_enregistrer', 'pay_basis', 'stock', 'stock_mouvement', 'pointage_saisir', 'caisses',
+    'compta_tableau_de_bord', 'creances_clients', 'dettes_fournisseurs', 'totaux', 'rechercher', 'consulter', 'devis_creer', 'virement_executer',
+  ];
+
+  it('the pay / RH name belt: refuses every pay namespace, keeps payments and the ordinary tools', () => {
+    for (const n of PAY_TOOLS) expect(FORBIDDEN_TOOL.test(n), n).toBe(true);
+    for (const n of ALLOWED_TOOLS) expect(FORBIDDEN_TOOL.test(n), n).toBe(false);
+  });
+
+  it('refuses a request offering a pay / RH tool, or carrying one in the conversation (the database wall stays the guard)', async () => {
     const google = fakeAdapter(() => textAnswer('x'), 'google');
     const r = createRouter({ routes: DEFAULT_ROUTES, adapters: { google }, prices: DEFAULT_PRICES, log: () => {} });
-    for (const name of ['paie_bulletins', 'payroll.list', 'rh_dossiers', 'salaires', 'employees_salary']) {
+    for (const name of PAY_TOOLS) {
       await expect(r.complete('text_chat', ask('x', [tool('stock'), tool(name)]), sig(), OPEN)).rejects.toMatchObject({ code: 'forbidden_tool' });
     }
-    await r.complete('text_chat', ask('x', [tool('stock'), tool('pointage_saisir'), tool('caisses')]), sig(), OPEN);
+    const withCall: ChatRequest = { ...ask('x', [tool('stock')]), messages: [{ role: 'model', parts: [{ kind: 'toolCall', call: { id: '1', name: 'payslips.list', args: {} } }] }] };
+    const withResult: ChatRequest = { ...ask('x', [tool('stock')]), messages: [{ role: 'user', parts: [{ kind: 'toolResult', id: '1', name: 'pay_runs_list', result: {} }] }] };
+    await expect(r.complete('text_chat', withCall, sig(), OPEN)).rejects.toMatchObject({ code: 'forbidden_tool' });
+    await expect(r.complete('text_chat', withResult, sig(), OPEN)).rejects.toMatchObject({ code: 'forbidden_tool' });
+    expect(google.calls).toHaveLength(0);
+    await r.complete('text_chat', ask('x', ALLOWED_TOOLS.map(tool)), sig(), OPEN);
     expect(google.calls).toHaveLength(1);
+  });
+
+  it('refuses an answer that calls a pay / RH tool, on any route (with or without escalation, primary or fallback)', async () => {
+    const payCall = { ...textAnswer(''), toolCalls: [{ id: '1', name: 'payslips.list', args: {} }] };
+    const google = fakeAdapter(() => payCall, 'google');
+    const r = createRouter({ routes: DEFAULT_ROUTES, adapters: { google }, prices: DEFAULT_PRICES, log: () => {} });
+    const err = (await r.complete('text_chat', ask('x', [tool('stock')]), sig(), OPEN).catch((e: unknown) => e)) as RouterError;
+    expect(err.code).toBe('forbidden_tool');
+    expect(err.usage.inputTokens).toBe(100);
+    const gi = fakeAdapter(() => new AdapterError('model_error'), 'google_interactions');
+    const an = fakeAdapter(() => payCall, 'anthropic');
+    const r2 = createRouter({ routes: DEFAULT_ROUTES, adapters: { google_interactions: gi, anthropic: an }, prices: DEFAULT_PRICES, log: () => {} });
+    await expect(r2.complete('inbox_read', ask('x'), sig(), OPEN)).rejects.toMatchObject({ code: 'forbidden_tool' });
   });
 
   describe("the company's rules, before every attempt", () => {
     it('switch off (or no policy at all): no call, nothing reserved', async () => {
       const google = fakeAdapter(() => textAnswer('x'), 'google');
-      const reserve = vi.fn(() => true);
+      const reserve = vi.fn(async (): Promise<ReserveResult> => 'ok');
       const r = createRouter({ routes: DEFAULT_ROUTES, adapters: { google }, prices: DEFAULT_PRICES, log: () => {} });
       await expect(r.complete('text_chat', ask('x'), sig(), { policy: { aiOn: false, reserve } })).rejects.toMatchObject({ code: 'ai_off' });
       await expect(r.complete('text_chat', ask('x'), sig(), undefined as unknown as CompleteOptions)).rejects.toMatchObject({ code: 'ai_off' });
@@ -180,7 +218,7 @@ describe('router', () => {
       const an = fakeAdapter(() => textAnswer('{}'), 'anthropic');
       const r = createRouter({ routes: DEFAULT_ROUTES, adapters: { google_interactions: gi, anthropic: an }, prices: DEFAULT_PRICES, log: () => {} });
       // Primary over the cap: nothing called, and no fallback to get around the cap.
-      await expect(r.complete('inbox_read', ask('x'), sig(), { policy: { aiOn: true, reserve: () => false } })).rejects.toMatchObject({ code: 'budget_exceeded' });
+      await expect(r.complete('inbox_read', ask('x'), sig(), { policy: { aiOn: true, reserve: async () => 'budget_exceeded' } })).rejects.toMatchObject({ code: 'budget_exceeded' });
       expect(gi.calls).toHaveLength(0);
       expect(an.calls).toHaveLength(0);
       // Primary reserved and failed; the fallback's own reservation refused: the fallback is not called.
@@ -188,9 +226,9 @@ describe('router', () => {
         .complete('inbox_read', ask('x'), sig(), {
           policy: {
             aiOn: true,
-            reserve: (a) => {
+            reserve: async (a) => {
               seen.push(a);
-              return a.attempt === 'primary';
+              return a.attempt === 'primary' ? 'ok' : 'budget_exceeded';
             },
           },
         })
@@ -204,6 +242,108 @@ describe('router', () => {
       expect(an.calls).toHaveLength(0);
       // Budget left for both: the fallback answers.
       await expect(r.complete('inbox_read', ask('x'), sig(), OPEN)).resolves.toMatchObject({ attempt: 'fallback' });
+    });
+
+    it('reserve says ai_data_not_accepted (terms wall): that code, no call, no fallback', async () => {
+      const gi = fakeAdapter(() => textAnswer('x'), 'google_interactions');
+      const an = fakeAdapter(() => textAnswer('x'), 'anthropic');
+      const r = createRouter({ routes: DEFAULT_ROUTES, adapters: { google_interactions: gi, anthropic: an }, prices: DEFAULT_PRICES, log: () => {} });
+      await expect(r.complete('inbox_read', ask('x'), sig(), { policy: { aiOn: true, reserve: async () => 'ai_data_not_accepted' } })).rejects.toMatchObject({ code: 'ai_data_not_accepted' });
+      expect(gi.calls.length + an.calls.length).toBe(0);
+    });
+
+    it.each([
+      ['ai_data_not_accepted', new Error('ai_data_not_accepted'), 'ai_data_not_accepted'],
+      ['ai_budget_exceeded', new Error('ai_budget_exceeded'), 'budget_exceeded'],
+      ['anything else', new Error('connection reset'), 'reserve_failed'],
+      ['a non-Error', 'boom', 'reserve_failed'],
+    ])('reserve throws on the primary (%s): mapped code, zero adapter calls, no fallback', async (_n, thrown, code) => {
+      const gi = fakeAdapter(() => textAnswer('x'), 'google_interactions');
+      const an = fakeAdapter(() => textAnswer('x'), 'anthropic');
+      const r = createRouter({ routes: DEFAULT_ROUTES, adapters: { google_interactions: gi, anthropic: an }, prices: DEFAULT_PRICES, log: () => {} });
+      const err = (await r
+        .complete('inbox_read', ask('x'), sig(), {
+          policy: {
+            aiOn: true,
+            reserve: async () => {
+              throw thrown;
+            },
+          },
+        })
+        .catch((e: unknown) => e)) as RouterError;
+      expect(err).toBeInstanceOf(RouterError);
+      expect(err.code).toBe(code);
+      expect(gi.calls.length + an.calls.length).toBe(0);
+    });
+
+    it('reserve throws on the fallback: that code, the fallback is not called, the primary usage is kept', async () => {
+      const billed = { inputTokens: 500, outputTokens: 7, cachedTokens: 0, cacheWriteTokens: 0 };
+      const gi = fakeAdapter(() => new AdapterError('model_error', billed), 'google_interactions');
+      const an = fakeAdapter(() => textAnswer('x'), 'anthropic');
+      const r = createRouter({ routes: DEFAULT_ROUTES, adapters: { google_interactions: gi, anthropic: an }, prices: DEFAULT_PRICES, log: () => {} });
+      const reserve = async (a: PlannedAttempt): Promise<ReserveResult> => {
+        if (a.attempt === 'fallback') throw new Error('ai_data_not_accepted');
+        return 'ok';
+      };
+      const err = (await r.complete('inbox_read', ask('x'), sig(), { policy: { aiOn: true, reserve } }).catch((e: unknown) => e)) as RouterError;
+      expect(err.code).toBe('ai_data_not_accepted');
+      expect(err.usage).toEqual(billed);
+      expect(gi.calls).toHaveLength(1);
+      expect(an.calls).toHaveLength(0);
+    });
+
+    it('an unknown (non-adapter) error never reaches the fallback', async () => {
+      // The usage logger throws: the error escaping the primary attempt is not an AdapterError.
+      const an = fakeAdapter(() => textAnswer('x'), 'anthropic');
+      const log = () => {
+        throw new TypeError('logger down');
+      };
+      const r = createRouter({ routes: DEFAULT_ROUTES, adapters: { google_interactions: fakeAdapter(() => new AdapterError('model_error'), 'google_interactions'), anthropic: an }, prices: DEFAULT_PRICES, log });
+      await expect(r.complete('inbox_read', ask('x'), sig(), OPEN)).rejects.toMatchObject({ code: 'model_error' });
+      expect(an.calls).toHaveLength(0);
+    });
+
+    it('approved providers per workflow = today; Bedrock approved for nothing; checked again at call time', async () => {
+      expect(APPROVED).toEqual({
+        voice_chat: ['google_live'],
+        text_chat: ['google'],
+        actions_read: ['google'],
+        actions_draft: [],
+        actions_commit: [],
+        inbox_read: ['google_interactions', 'anthropic'],
+        tender_read: ['anthropic'],
+        tender_scan: [],
+        tender_advice: ['anthropic'],
+        notice_parse: ['anthropic'],
+        nightly_summary: [],
+      });
+      expect(Object.values(APPROVED).some((l) => l.includes('bedrock'))).toBe(false);
+      expect(Object.isFrozen(APPROVED) && Object.values(APPROVED).every((l) => Object.isFrozen(l))).toBe(true);
+      // Every default route only uses approved providers.
+      for (const w of WORKFLOWS) {
+        const r = DEFAULT_ROUTES[w];
+        if (r.provider === 'off') continue;
+        for (const t of [r, ...(r.fallback ? [r.fallback] : [])]) expect(APPROVED[w], w).toContain(t.provider);
+      }
+      const bedrock = fakeAdapter(() => textAnswer('x'), 'bedrock');
+      const reserve = vi.fn(async (): Promise<ReserveResult> => 'ok');
+      const routes = table({ text_chat: { provider: 'bedrock', model: 'global.amazon.ergo-1.0', modelSource: 'fixed', options: { reasoningEffort: 'low' }, fallback: null } });
+      expect(() => validateRoutes(routes)).toThrow(/text_chat\.provider/);
+      const r = createRouter({ routes, adapters: { bedrock }, prices: DEFAULT_PRICES, log: () => {} });
+      await expect(r.complete('text_chat', ask('x'), sig(), { policy: { aiOn: true, reserve } })).rejects.toMatchObject({ code: 'provider_not_approved' });
+      expect(bedrock.calls).toHaveLength(0);
+      expect(reserve).not.toHaveBeenCalled();
+    });
+
+    it('mayLeave can only narrow MAY_LEAVE, never widen it', async () => {
+      const google = fakeAdapter(() => textAnswer('x'), 'google');
+      const narrow = createRouter({ routes: DEFAULT_ROUTES, mayLeave: { ...MAY_LEAVE, text_chat: false }, adapters: { google }, prices: DEFAULT_PRICES, log: () => {} });
+      await expect(narrow.complete('text_chat', ask('x'), sig(), OPEN)).rejects.toMatchObject({ code: 'not_allowed_to_leave' });
+      const anthropic = fakeAdapter(() => textAnswer('x'), 'anthropic');
+      const routes = table({ actions_commit: { provider: 'anthropic', model: 'claude-opus-5-5', modelSource: 'fixed', options: {}, fallback: null } });
+      const wide = createRouter({ routes, mayLeave: { ...MAY_LEAVE, actions_commit: true }, adapters: { anthropic }, prices: DEFAULT_PRICES, log: () => {} });
+      await expect(wide.complete('actions_commit', ask('x'), sig(), OPEN)).rejects.toMatchObject({ code: 'not_allowed_to_leave' });
+      expect(google.calls.length + anthropic.calls.length).toBe(0);
     });
 
     it('a route table built by hand cannot send a local workflow outside (checked again at call time)', async () => {
@@ -274,31 +414,33 @@ describe('router', () => {
   });
 
   describe('escalation (actions_commit)', () => {
+    // actions_commit may not leave the server today (MAY_LEAVE, APPROVED): the escalation logic is tested
+    // on the local fake adapter, a small model and a strong one told apart by name.
     const routes = table({
       actions_commit: {
-        provider: 'bedrock',
-        model: 'us.amazon.ergo-1.0',
+        provider: 'fake',
+        model: 'fake-small',
         modelSource: 'fixed',
-        options: { reasoningEffort: 'low' },
+        options: {},
         fallback: null,
-        escalation: { strong: { provider: 'anthropic', model: 'claude-opus-5-5', options: { reasoningEffort: 'medium' } }, onToolFailure: true, maxModules: 1 },
+        escalation: { strong: { provider: 'fake', model: 'fake-strong', options: { reasoningEffort: 'medium' } }, onToolFailure: true, maxModules: 1 },
       },
     });
-    const COMMIT_MAY_LEAVE = { ...MAY_LEAVE, actions_commit: true };
     const tools = [tool('paiement_enregistrer'), tool('stock_mouvement')];
     const call = (name: string, args: Record<string, unknown> = {}) => ({ id: name, name, args });
     const setup = (primary: Parameters<typeof fakeAdapter>[0]) => {
-      const bedrock = fakeAdapter(primary, 'bedrock');
-      const anthropic = fakeAdapter(() => ({ ...textAnswer(''), toolCalls: [call('paiement_enregistrer', { montant: 1 })] }), 'anthropic');
-      // actions_commit is not on the leave allow-list today: these tests widen it for this router only.
-      return { bedrock, anthropic, r: createRouter({ routes, mayLeave: COMMIT_MAY_LEAVE, adapters: { bedrock, anthropic }, prices: DEFAULT_PRICES, log: () => {} }) };
+      const fake = fakeAdapter((c) => (c.model === 'fake-strong' ? { ...textAnswer(''), toolCalls: [call('paiement_enregistrer', { montant: 1 })] } : primary(c)), 'fake');
+      const small = () => fake.calls.filter((c) => c.model === 'fake-small');
+      const strong = () => fake.calls.filter((c) => c.model === 'fake-strong');
+      expect(() => validateRoutes(routes)).not.toThrow();
+      return { small, strong, r: createRouter({ routes, adapters: { fake }, prices: DEFAULT_PRICES, log: () => {} }) };
     };
 
     it('a good single-module tool call stays on the primary', async () => {
-      const { anthropic, r } = setup(() => ({ ...textAnswer(''), toolCalls: [call('paiement_enregistrer', { montant: 5 })] }));
+      const { strong, r } = setup(() => ({ ...textAnswer(''), toolCalls: [call('paiement_enregistrer', { montant: 5 })] }));
       const a = await r.complete('actions_commit', ask('pay', tools), sig(), { ...OPEN, requireToolCall: true });
-      expect(a).toMatchObject({ attempt: 'primary', provider: 'bedrock' });
-      expect(anthropic.calls).toHaveLength(0);
+      expect(a).toMatchObject({ attempt: 'primary', provider: 'fake', model: 'fake-small' });
+      expect(strong()).toHaveLength(0);
     });
 
     it.each([
@@ -308,10 +450,10 @@ describe('router', () => {
       ['the caller check refuses the call', () => ({ ...textAnswer(''), toolCalls: [call('paiement_enregistrer', { montant: -1 })] }), { checkToolCall: (c: { args: Record<string, unknown> }) => Number(c.args.montant) > 0 }],
       ['a provider error', () => new AdapterError('model_error'), {}],
     ])('tool failure (%s) -> the strong model', async (_n, script, extra) => {
-      const { anthropic, r } = setup(script as Parameters<typeof fakeAdapter>[0]);
+      const { strong, r } = setup(script as Parameters<typeof fakeAdapter>[0]);
       const a = await r.complete('actions_commit', ask('pay', tools), sig(), { ...OPEN, requireToolCall: true, ...extra });
-      expect(a).toMatchObject({ attempt: 'escalation', reason: 'tool_failure', provider: 'anthropic', model: 'claude-opus-5-5' });
-      expect(anthropic.calls).toHaveLength(1);
+      expect(a).toMatchObject({ attempt: 'escalation', reason: 'tool_failure', provider: 'fake', model: 'fake-strong' });
+      expect(strong()).toHaveLength(1);
     });
 
     it('a plan over several modules -> the strong model (from the answer, or known before the call)', async () => {
@@ -319,16 +461,15 @@ describe('router', () => {
       expect(await s1.r.complete('actions_commit', ask('both', tools), sig(), OPEN)).toMatchObject({ attempt: 'escalation', reason: 'multi_module' });
       const s2 = setup(() => textAnswer('never'));
       expect(await s2.r.complete('actions_commit', ask('both', tools), sig(), { ...OPEN, plannedModules: ['payments', 'stock'] })).toMatchObject({ attempt: 'escalation', reason: 'multi_module' });
-      expect(s2.bedrock.calls).toHaveLength(0);
+      expect(s2.small()).toHaveLength(0);
     });
 
     it('is configurable: onToolFailure false and maxModules 0 keep the primary', async () => {
       const off = table({ actions_commit: { ...routes.actions_commit, escalation: { ...routes.actions_commit.escalation!, onToolFailure: false, maxModules: 0 } } });
-      const bedrock = fakeAdapter(() => ({ ...textAnswer(''), toolCalls: [call('paiement_enregistrer'), call('stock_mouvement')] }), 'bedrock');
-      const anthropic = fakeAdapter(() => textAnswer('x'), 'anthropic');
-      const r = createRouter({ routes: off, mayLeave: COMMIT_MAY_LEAVE, adapters: { bedrock, anthropic }, prices: DEFAULT_PRICES, log: () => {} });
+      const fake = fakeAdapter(() => ({ ...textAnswer(''), toolCalls: [call('paiement_enregistrer'), call('stock_mouvement')] }), 'fake');
+      const r = createRouter({ routes: off, adapters: { fake }, prices: DEFAULT_PRICES, log: () => {} });
       expect(await r.complete('actions_commit', ask('x', tools), sig(), { ...OPEN, requireToolCall: true, plannedModules: ['a', 'b', 'c'] })).toMatchObject({ attempt: 'primary' });
-      expect(anthropic.calls).toHaveLength(0);
+      expect(fake.calls.filter((c) => c.model === 'fake-strong')).toHaveLength(0);
     });
   });
 });

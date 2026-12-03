@@ -42,6 +42,6 @@ export function realAdaptersFromEnv(env: Record<string, string | undefined>): Pa
   return Object.fromEntries(Object.entries(out).map(([p, a]) => [p, onAiChannel(a)])) as Partial<Record<ProviderName, ChatAdapter>>;
 }
 
-export { createRouter, RouterError, FORBIDDEN_TOOL, type ModelRouter, type RoutedAnswer, type CompleteOptions, type CallPolicy, type PlannedAttempt } from './router.js';
-export { DEFAULT_ROUTES, DEFAULT_PRICES, MAY_LEAVE, loadRoutes, loadPrices, validateRoutes, RouteConfigError } from './routes.js';
+export { createRouter, RouterError, FORBIDDEN_TOOL, type ModelRouter, type RoutedAnswer, type CompleteOptions, type CallPolicy, type PlannedAttempt, type ReserveResult } from './router.js';
+export { DEFAULT_ROUTES, DEFAULT_PRICES, MAY_LEAVE, APPROVED, loadRoutes, loadPrices, validateRoutes, RouteConfigError } from './routes.js';
 export { estimateCostUsd, pinoUsageLogger, type UsageRecord, type UsageLogger } from './cost.js';

@@ -69,6 +69,26 @@ export const MAY_LEAVE: Readonly<Record<WorkflowName, boolean>> = Object.freeze(
   nightly_summary: false,
 });
 
+/**
+ * The outside providers each workflow may use: today's reality, nothing more. Changing a provider for
+ * company data is a reviewed one-line change here, made once Ali has said yes and the ai_data terms text
+ * names the provider. Amazon Bedrock is NOT approved for company data (lead decision 2026-12-03): it is
+ * reachable only from the fictitious evaluation harness, which calls adapters directly.
+ */
+export const APPROVED: Readonly<Record<WorkflowName, readonly ProviderName[]>> = Object.freeze({
+  voice_chat: Object.freeze(['google_live'] as ProviderName[]),
+  text_chat: Object.freeze(['google'] as ProviderName[]),
+  actions_read: Object.freeze(['google'] as ProviderName[]),
+  actions_draft: Object.freeze([] as ProviderName[]),
+  actions_commit: Object.freeze([] as ProviderName[]),
+  inbox_read: Object.freeze(['google_interactions', 'anthropic'] as ProviderName[]),
+  tender_read: Object.freeze(['anthropic'] as ProviderName[]),
+  tender_scan: Object.freeze([] as ProviderName[]),
+  tender_advice: Object.freeze(['anthropic'] as ProviderName[]),
+  notice_parse: Object.freeze(['anthropic'] as ProviderName[]),
+  nightly_summary: Object.freeze([] as ProviderName[]),
+});
+
 /** Providers that never send anything outside the server. */
 export const LOCAL_PROVIDERS: readonly ProviderName[] = ['off', 'fake'];
 
@@ -176,6 +196,8 @@ export function validateRoutes(table: RouteTable, opts: { production?: boolean }
     const targets: [ModelTarget, string][] = [[r, w], ...(r.fallback ? [[r.fallback, `${w}.fallback`] as [ModelTarget, string]] : []), ...(r.escalation ? [[r.escalation.strong, `${w}.escalation`] as [ModelTarget, string]] : [])];
     // A workflow off never calls its fallback / escalation; once on, none of its targets may leave unless allowed.
     if (r.provider !== 'off' && !MAY_LEAVE[w] && targets.some(([t]) => !LOCAL_PROVIDERS.includes(t.provider))) bad.push(`${w}.leave`);
+    // Once on, every outside target must be a provider approved for this workflow.
+    if (r.provider !== 'off' && targets.some(([t]) => !LOCAL_PROVIDERS.includes(t.provider) && !APPROVED[w].includes(t.provider))) bad.push(`${w}.provider`);
     // The fake adapter answers scripted text: never on a production server.
     if (opts.production && targets.some(([t]) => t.provider === 'fake')) bad.push(`${w}.fake`);
     // A null model is only allowed where a switch names it at run time.

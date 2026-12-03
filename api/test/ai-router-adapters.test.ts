@@ -3,12 +3,13 @@
 // rules (reasoning_effort required and never 'none', output budget >= 8192), the SigV4-signed Converse call
 // (IAM keys) and the Bearer / Chat Completions option, that the existing
 // clients are wrapped unchanged, and that no key or content reaches an error.
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { anthropicModelClient, buildRequest, type MessagesApi } from '../src/ai/anthropic.js';
 import { isAiChannel } from '../src/ai/channel.js';
 import { ModelCallError, type ModelClient, type ModelRequest } from '../src/ai/client.js';
 import { bedrockAdapter, bedrockChatUrl, buildBedrockChatBody, buildConverseBody, conversePath } from '../src/ai/router/adapters/bedrock.js';
 import { canonicalUri, signV4 } from '../src/ai/router/adapters/sigv4.js';
+import { realGeminiClient } from '../src/ai/gemini.js';
 import { buildGoogleBody, googleAdapter, GOOGLE_GENERATE_BASE, type HttpFetch } from '../src/ai/router/adapters/google.js';
 import { anthropicAdapter, googleInteractionsAdapter } from '../src/ai/router/adapters/model-client.js';
 import { realAdaptersFromEnv } from '../src/ai/router/index.js';
@@ -322,5 +323,29 @@ describe('adapters from the environment', () => {
     // IAM keys (SigV4) need both halves and a region.
     expect(Object.keys(realAdaptersFromEnv({ AWS_ACCESS_KEY_ID: 'AKIDTEST', AWS_REGION: 'eu-west-3' }))).toEqual([]);
     expect(Object.keys(realAdaptersFromEnv({ AWS_ACCESS_KEY_ID: 'AKIDTEST', AWS_SECRET_ACCESS_KEY: 'x', AWS_REGION: 'eu-west-3' }))).toEqual(['bedrock']);
+  });
+});
+
+describe('real adapters never follow a redirect (the key header and the company text stay on the vendor host)', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('Gemini generateContent, Bedrock and the Gemini Interactions client pass redirect: error to fetch', async () => {
+    const seen: (RequestInit | undefined)[] = [];
+    // A stubbed global fetch: no network, it records the options and fails.
+    vi.stubGlobal('fetch', async (_url: string, init?: RequestInit) => {
+      seen.push(init);
+      throw new TypeError('no network in tests');
+    });
+    const a = realAdaptersFromEnv({ GEMINI_API_KEY: 'test-key-not-real', AWS_REGION: 'eu-west-3', AWS_ACCESS_KEY_ID: 'AKIDTESTNOTREAL', AWS_SECRET_ACCESS_KEY: 'secret-not-real' });
+    const r: ChatRequest = { system: 's', cacheable: '', messages: [{ role: 'user', parts: [{ kind: 'text', text: 'x' }] }] };
+    await a.google!.complete('gemini-4-neon', {}, r, new AbortController().signal).catch(() => undefined);
+    await a.bedrock!.complete('global.amazon.ergo-1.0', { reasoningEffort: 'low' }, r, new AbortController().signal).catch(() => undefined);
+    await realGeminiClient('test-key-not-real')
+      .complete({ model: 'gemini-4-neon', system: 's', cacheable: '', perCall: '', instruction: 'x', documents: [], maxOutputTokens: 100 }, new AbortController().signal)
+      .catch(() => undefined);
+    expect(seen).toHaveLength(3);
+    for (const init of seen) expect(init?.redirect).toBe('error');
   });
 });

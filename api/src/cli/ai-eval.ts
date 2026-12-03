@@ -16,6 +16,7 @@
 //   --model "bedrock:global.amazon.ergo-1.0?reasoningEffort=low&tier=flex"
 //   --model "anthropic:claude-haiku-5-5?reasoningEffort=medium"
 import { readFileSync, writeFileSync } from 'node:fs';
+import { aiChannel } from '../ai/channel.js';
 import { pathToFileURL } from 'node:url';
 import { assertSafeEnv, FIXTURE_ROOT, loadSuite, renderReport, runEval, type EvalCase, type EvalSuite, type EvalTarget } from '../ai/eval/harness.js';
 import { fakeAdapter } from '../ai/router/adapters/fake.js';
@@ -97,11 +98,13 @@ export function oracleAdapters(suite: EvalSuite): Partial<Record<ProviderName, C
   return Object.fromEntries(PROVIDERS.map((p) => [p, make(p)]));
 }
 
-export async function main(argv: readonly string[], env: Record<string, string | undefined>, write: (s: string) => void): Promise<number> {
+/** Runs on the AI channel: it can call real models (--real), so it is a model entry point like any workflow. */
+export const main = aiChannel(async (argv: readonly string[], env: Record<string, string | undefined>, write: (s: string) => void): Promise<number> => {
   assertSafeEnv(env);
   const args = parseArgs(argv);
   // CI never pays for a model call: --real is refused there whatever the flags.
-  if (args.real && env.CI !== undefined && env.CI !== '' && env.CI !== 'false') throw new Error('refused: --real is never run in CI (fake run only)');
+  const ci = (v: string | undefined) => v !== undefined && v !== '' && v !== 'false';
+  if (args.real && (ci(env.CI) || ci(env.GITHUB_ACTIONS))) throw new Error('refused: --real is never run in CI (fake run only)');
   if (args.real && !args.yes) throw new Error('refused: --real calls paid models; add --yes once the spend is approved');
   let suite = loadSuite(args.dir);
   if (args.limit !== null) suite = { ...suite, cases: suite.cases.slice(0, args.limit) };
@@ -118,7 +121,7 @@ export async function main(argv: readonly string[], env: Record<string, string |
     write(`report written: ${args.out} (${suite.cases.length} cases x ${args.targets.length} models, ${args.real ? 'REAL' : 'FAKE'})`);
   } else write(report);
   return 0;
-}
+});
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   main(process.argv.slice(2), process.env, (s) => console.log(s)).then(
