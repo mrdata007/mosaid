@@ -435,6 +435,12 @@ CREATE TRIGGER ledger_occasional_payment_events_carry_reverse AFTER INSERT ON pu
 -- Restated from 0324_sales_vat_exemptions.sql:647; one change: the opening_account sum leaves out the entries an AI
 -- caller never sees (the payroll carry-in puts its counter-line on 8900: the raw sum minus the trial balance would give
 -- the pay back). A person gets '{}' from the rule: nothing changes for people.
+-- Guarded like 0730 / 0960: only once 0324 is applied (its body calls app._ledger_sales_vat_history, made by 0324; the
+-- pre-0324 upgrade test builds a database without 0324 and applies it last).
+DO $wall$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM public.schema_migrations WHERE version = '0324') THEN RETURN; END IF;
+  EXECUTE $ddl$
 CREATE OR REPLACE FUNCTION app._ledger_checks_activation(p_as_of date DEFAULT NULL)
   RETURNS TABLE (code text, label text, expected_centimes bigint, actual_centimes bigint, diff_centimes bigint, blocking boolean)
   LANGUAGE plpgsql STABLE SECURITY DEFINER
@@ -468,9 +474,12 @@ CREATE OR REPLACE FUNCTION app._ledger_checks_activation(p_as_of date DEFAULT NU
        WHERE NOT h.out_of_scope;
   END
   $$;
-ALTER FUNCTION app._ledger_checks_activation(date) OWNER TO app_owner;
-REVOKE EXECUTE ON FUNCTION app._ledger_checks_activation(date) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION app._ledger_checks_activation(date) TO app_user;
+  $ddl$;
+  EXECUTE 'ALTER FUNCTION app._ledger_checks_activation(date) OWNER TO app_owner';
+  EXECUTE 'REVOKE EXECUTE ON FUNCTION app._ledger_checks_activation(date) FROM PUBLIC';
+  EXECUTE 'GRANT EXECUTE ON FUNCTION app._ledger_checks_activation(date) TO app_user';
+END
+$wall$;
 
 -- ---------------------------------------------------------------------------------------------
 -- 7. Activation: the carried-in totals behind the AI wall
