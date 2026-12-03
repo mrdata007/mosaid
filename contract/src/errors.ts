@@ -352,6 +352,8 @@ export const DB_CODES = [
   'rib_invalid',
   'transfer_already_paid',
   'transfer_exists',
+  // 1171 (P1-12): a cash / cheque wage payment for people in the run's exported, not voided transfer file (409).
+  'wages_in_transfer_file',
   // 1170 (P0-2): cancelling / bouncing a handed-over cheque or LCN through the generic payment status op; its
   // outcome goes through the cheque module (409).
   'issued_paper_managed',
