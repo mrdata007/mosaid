@@ -29,6 +29,9 @@ import { ReceiptReturnDialog } from './retours-fournisseurs';
 import { StockEvent, stockCode, stockRefusal, withStockEvent } from './events';
 import { checkedReceiptPost, expiredLotConfirm, receiptRefusalText, useTrackedItems } from './receipt-lots';
 import { overReceiptDialog } from './over-receipt';
+import { scanIntoUnitLines } from '../../views/scan/lines';
+import { qtyText, type ScanHit } from '../../views/scan/resolve';
+import { iso } from '../../views/scan/bidi';
 
 const k = (s: string) => `inventaire:receipts.${s}` as LabelKey;
 const p = (s: string) => `inventaire:picking.${s}` as LabelKey;
@@ -464,6 +467,25 @@ function useNoLots(l: { item: Option | null; batchNumber: string | null }): bool
 }
 const ro = () => true;
 
+export const newReceiptLine = (): ReceiptLineDraft => ({ key: newKey(), item: null, qty: '', unitId: null, description: null, batchNumber: null, expiryDate: null, poLineId: null, lineTotalCentimes: null, vatCentimes: null, expiryText: '', lineTotalText: '', vatText: '' });
+
+/**
+ * A scan on a receipt's lines (views/scan/lines.ts): the item's line in the code's unit + 1, its base-unit line +
+ * factor, else a new base-unit line (as "Ajouter un produit" + the item). A lot-tracked item: its lot is typed on the
+ * line as before (the Lot column shows itself; Valider still asks for it).
+ */
+export function useReceiptScan() {
+  const tracked = useTrackedItems();
+  return (lines: ReceiptLineDraft[], hit: ScanHit, qty: number) => {
+    const r = scanIntoUnitLines(lines, hit, qty, newReceiptLine);
+    const unit = r.unitId !== null && r.unitId === hit.unitId ? hit.unitCode : hit.baseUnitCode;
+    const words = { ns: 'inventaire' as const, item: iso(hit.itemName), amount: iso(`${qtyText(r.total)} ${unit}`) };
+    // review S2-3: the lot of the line that took the scan is named; a lot-tracked item without one is asked for it
+    if (r.line.batchNumber) return { lines: r.lines, text: i18n.t('scan.linesAddedLotNamed', { ...words, lot: iso(r.line.batchNumber) }) };
+    return { lines: r.lines, text: i18n.t(tracked.has(hit.itemId) ? 'scan.linesAddedLot' : 'scan.linesAdded', words) };
+  };
+}
+
 export const RECEPTION_FORM: FormDef<Receipt, ReceiptDraft, ReceiptLineDraft> = {
   key: 'inventaire.receipt.form',
   editNeeds: (r) => (r ? ['purchases.manage'] : RECEIPT_DRAFT_NEEDS),
@@ -533,8 +555,10 @@ export const RECEPTION_FORM: FormDef<Receipt, ReceiptDraft, ReceiptLineDraft> = 
     get: (d) => d.lines,
     set: (d, lines) => ({ ...d, lines }),
     key: (l) => l.key,
-    newLine: () => ({ key: newKey(), item: null, qty: '', unitId: null, description: null, batchNumber: null, expiryDate: null, poLineId: null, lineTotalCentimes: null, vatCentimes: null, expiryText: '', lineTotalText: '', vatText: '' }),
+    newLine: newReceiptLine,
     stubLinks: [],
+    // camera scan (Ali 2026-12-03): + 1 (or + the packaging's factor) on the item's line, else a new line in its base unit
+    scan: { titleKey: 'inventaire:scan.receiptTitle', useApply: useReceiptScan },
     // W2-C: Lot and Péremption come on their own as soon as a line's item is lot-tracked
     useAutoShow: useLotColumns,
     // review S4 (lead decision): the line amounts are read with costs.view only (receipts.get sends null otherwise)

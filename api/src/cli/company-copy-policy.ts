@@ -133,5 +133,7 @@ export const skippedTables = {
     'payroll_ir_remittances',
     // Payroll C11 (1110): who took the DTS file out (user, time, year, format, counts)
     'payroll_dts_exports',
+    // 1177: the opening year to date of a mid-year start (what the earlier payroll paid and withheld)
+    'payroll_opening_ytd',
   ],
 } as const;

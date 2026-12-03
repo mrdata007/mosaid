@@ -10,7 +10,7 @@
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { seedCompany, type Role, type SeededCompany } from '../src/seed.js';
-import { createTestDb, expectLedgerClean, ledgerOn, type TestDb, type UserCtx } from '../src/testing.js';
+import { createTestDb, expectLedgerClean, ledgerOn, payrollNoEarlierPay, type TestDb, type UserCtx } from '../src/testing.js';
 
 type Json = Record<string, any>;
 let t: TestDb;
@@ -24,8 +24,12 @@ const q = <T = Json>(ctx: UserCtx, sql: string, args: unknown[] = []) => t.asUse
 const one = async <T = Json>(ctx: UserCtx, sql: string, args: unknown[] = []) => (await q<T>(ctx, sql, args))[0]!;
 const admin = <T = Json>(sql: string, args: unknown[] = []) => t.asAdmin((x) => x<T & Json>(sql, args));
 
-const open = (ctx: UserCtx, year: number, month: number) =>
-  one<{ id: string }>(ctx, 'SELECT app.payroll_run_open_once($1, $2, $3)::text AS id', [randomUUID(), year, month]).then((r) => r.id);
+// 1178 guard (lead, #305): these fixtures start their payroll after January; before a run of a later month their staff
+// get "no earlier pay before Mosaid" (payrollNoEarlierPay, the Reprise des cumuls bulk action), as RH would tick it.
+const open = async (ctx: UserCtx, year: number, month: number) => {
+  if (month > 1) await payrollNoEarlierPay(t, ctx, year);
+  return one<{ id: string }>(ctx, 'SELECT app.payroll_run_open_once($1, $2, $3)::text AS id', [randomUUID(), year, month]).then((r) => r.id);
+};
 const fill = (ctx: UserCtx, runId: string, emp: string, typed: Json) =>
   q(ctx, 'SELECT app.payroll_run_fill_once($1, $2, $3, $4::jsonb)::text AS id', [randomUUID(), runId, emp, JSON.stringify(typed)]);
 const compute = (ctx: UserCtx, runId: string) => one<{ r: Json }>(ctx, 'SELECT app.payroll_run_compute($1) AS r', [runId]).then((r) => r.r);
@@ -165,7 +169,8 @@ describe('goldens: joining on the 10th, leaving on the 20th, 21,5 days present, 
   it('leaving on the 20th: 17 working days of 26, paid 15 600,00 × 17 / 26 = 10 200,00, the leaving month regularises', async () => {
     const p = person(await get(as(m, 'rh'), runM), people.leaver!);
     // 1-20 April = 20 days, Sundays 5, 12, 19 → 17 working days; 26 − 17 = 9: 15 600,00 × 9 / 26 = 5 400,00 → gross
-    // 10 200,00. CNSS 268,80. AMO 10 200 × 2,26 % = 230,52. FP 25 % (122 400 > 78 000): 30 600 / 12 = 2 550,00.
+    // 10 200,00. CNSS 268,80. AMO 10 200 × 2,26 % = 230,52. FP 25 % (122 400 > 78 000): 30 600 / 12 = 2 550,00 (the
+    // leaving month's cap, 1175 R1b: 35 000 × 1 / 12 = 2 916,66, does not bite).
     // SNI = 10 200 − 268,80 − 230,52 − 2 550 = 7 150,68; × 12 = 85 808,16 → 30 %: 25 742,448 − 18 000 = 7 742,448;
     // − 600 (1 dependent) = 7 142,448; / 12 = 595,204 → 595,20 (first payslip of the year here: nothing to put right).
     // Net = 10 200 − 268,80 − 230,52 − 595,20 = 9 105,48. Employer: 538,80 + 652,80 + 419,22 + 163,20 = 1 774,02.
@@ -337,15 +342,17 @@ describe('the year to date stays right with a prorated first month (joining in A
     expect(pm.warnings).toEqual([]);
     await postMonth(5);
 
-    // June: G_cum = 35 000, × 12 = 420 000 → 25 %: min(105 000, 105 000) / 12 = 8 750,00 − 5 500,00 = 3 250,00.
-    // SNI 9 187,40; S_cum = 24 652,60; A = × 12 / 3 = 98 610,40 → 30 %: 29 583,12 − 18 000 = 11 583,12;
-    // due = × 3 / 12 = 2 895,78; IR = 2 895,78 − 1 639,56 = 1 256,22. Net = 13 000 − 268,80 − 293,80 − 1 256,22 = 11 181,18.
+    // June: G_cum = 35 000, × 12 = 420 000 → 25 %: min(35 000 × 25 % = 8 750,00, monthly cap 2 916,66 × 3 = 8 749,98
+    // (1175 R1: 35 000 / 12 cut to the centime)) = 8 749,98 − 5 500,00 = 3 249,98.
+    // SNI 9 187,42; S_cum = 24 652,62; A = × 12 / 3 = 98 610,48 → 30 %: 29 583,144 − 18 000 = 11 583,144;
+    // due = × 3 / 12 = 2 895,786 → 2 895,79; IR = 2 895,79 − 1 639,56 = 1 256,23.
+    // Net = 13 000 − 268,80 − 293,80 − 1 256,23 = 11 181,17.
     const june = await postMonth(6);
     const pj = person(await get(as(y, 'rh'), june), people.joiner!);
     expect(pj.inputs.ytd).toMatchObject({ months: 2, gross_taxable_centimes: 2200000, frais_pro_centimes: 550000,
       net_taxable_centimes: 1546520, ir_centimes: 163956, days_declared: 44 });
-    expect(figures(pj)).toMatchObject({ gross: 1300000, fraisPro: 325000, netTaxable: 918740, ir: 125622, net: 1118118, days: 26 });
-    expect(pj.totals).toMatchObject({ ytd_months: 3, ytd_ir_centimes: 289578, ytd_days_declared: 70 });
+    expect(figures(pj)).toMatchObject({ gross: 1300000, fraisPro: 324998, netTaxable: 918742, ir: 125623, net: 1118117, days: 26 });
+    expect(pj.totals).toMatchObject({ ytd_months: 3, ytd_ir_centimes: 289579, ytd_days_declared: 70 });
     await expectLedgerClean(t, as(y, 'owner'));
   });
 });
@@ -380,6 +387,8 @@ describe('W4-2 hook: a person not subject to CNSS', () => {
                  END $f$`);
     try {
       const rh = as(z, 'rh');
+      // 1178 guard (lead, #305): the two people are added after April's run may already be open; no earlier pay.
+      await payrollNoEarlierPay(t, rh, 2026);
       const run = (await admin<{ id: string }>(`SELECT id::text FROM pay_runs WHERE company_id = $1 AND year = 2026 AND month = 4 AND status <> 'annule'`,
         [z.companyId]))[0]?.id ?? await open(rh, 2026, 4);
       await compute(rh, run);
@@ -422,10 +431,10 @@ describe('Fable review: never more days taken off than missed; typed absence on 
   });
 
   // A whole month of 13 000,00, first payslip of the year: CNSS 268,80; AMO 293,80; FP 25 % (156 000 > 78 000):
-  // 39 000 capped at 35 000 / 12 = 2 916,666… → 2 916,67; SNI = 13 000 − 268,80 − 293,80 − 2 916,67 = 9 520,73;
-  // × 12 = 114 248,76 → 34 %: 38 844,5784 − 22 000 = 16 844,5784 / 12 = 1 403,714… → 1 403,71.
-  // Net = 13 000 − 268,80 − 293,80 − 1 403,71 = 11 033,69. Employer: 538,80 + 832,00 + 534,30 + 208,00 = 2 113,10.
-  const whole = { gross: 1300000, cnss: 26880, amo: 29380, fraisPro: 291667, netTaxable: 952073, ir: 140371, net: 1103369,
+  // 3 250 capped at 35 000 / 12 cut to the centime = 2 916,66 (1175 R1); SNI = 13 000 − 268,80 − 293,80 − 2 916,66 =
+  // 9 520,74; monthly scale (1175 R3) 34 %: 3 237,0516 − 1 833,33 = 1 403,7216 → 1 403,72.
+  // Net = 13 000 − 268,80 − 293,80 − 1 403,72 = 11 033,68. Employer: 538,80 + 832,00 + 534,30 + 208,00 = 2 113,10.
+  const whole = { gross: 1300000, cnss: 26880, amo: 29380, fraisPro: 291666, netTaxable: 952074, ir: 140372, net: 1103368,
     employerTotal: 211310, days: 26 };
 
   it('hired Monday 2 November 2026: 25 working days, none missed, paid the whole month (was 25/26)', async () => {

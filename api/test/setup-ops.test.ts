@@ -944,6 +944,18 @@ const BODIES: Record<string, () => Promise<object>> = {
   'tenders.mark_lost': async () => ({ tenderId: await mpTender(), reason: 'Probe' }),
   'tenders.cancel': async () => ({ tenderId: await newTender(), reason: 'Probe' }),
   'tenders.set_buyer': async () => ({ tenderId: await newTender(), customerId: customer }),
+  'tenders.bid_price_help': async () => ({ tenderId: await mpTender() }),
+  'tender_history.add_public': async () => ({
+    clientEventId: randomUUID(),
+    decidedOn: '2026-01-10',
+    nature: 'travaux',
+    buyerName: 'Commune',
+    object: `Probe ${uniq()}`,
+    estimateCentimes: 100_000,
+    winningAmountCentimes: 90_000,
+  }),
+  'company.bid_price_help_status': async () => ({}),
+  'company.set_bid_price_help': async () => ({ on: false }),
   'public_buyers.set': async () => ({ customerId: customer, isPublicBuyer: true, buyerType: 'etat' }),
   'public_buyers.list': async () => ({}),
   'tender_lots.save': async () => ({ tenderId: await mpTender(), lotNo: ++mpLotNo, object: 'Lot' }),
@@ -1315,6 +1327,13 @@ const BODIES: Record<string, () => Promise<object>> = {
     penaltyCentimes: 0, majorationCentimes: 0, means: 'SIR', reference: null, receiptNumber: null }),
   'payroll.ir_remittance_cancel': async () => ({ clientEventId: randomUUID(), remittanceId: randomUUID() }),
   'payroll.dts_year': async () => ({ year: 2026 }),
+  // 1177: the opening year to date of a mid-year start
+  'payroll.opening_ytd_list': async () => ({ year: 2026 }),
+  'payroll.opening_ytd_set': async () => ({ clientEventId: randomUUID(), employeeId: prod.e1, year: 2026, note: null, figures: {
+    monthsPaid: 1, grossCentimes: 100, grossTaxableCentimes: 100, fraisProCentimes: 0, netTaxableCentimes: 100, irCentimes: 0, daysDeclared: 26,
+    familyDeductedCentimes: 0, exempt: {}, cnssEmployeeCentimes: 0, amoEmployeeCentimes: 0, cimrEmployeeCentimes: 0, insuranceEmployeeCentimes: 0 } }),
+  'payroll.opening_ytd_none': async () => ({ clientEventId: randomUUID(), employeeId: prod.e1, year: 2026, note: null }),
+  'payroll.opening_ytd_none_all': async () => ({ clientEventId: randomUUID(), year: 2026, employeeIds: [prod.e1], note: null }),
   // sage-task-3
   'bank_statements.accountant': async () => ({ clientEventId: randomUUID(), lineId: randomUUID(), flag: true }),
   'bank_statements.window': async () => ({ clientEventId: randomUUID(), days: 7 }),

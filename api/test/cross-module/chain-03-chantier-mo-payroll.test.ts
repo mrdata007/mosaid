@@ -24,7 +24,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Role } from '../../../db/src/seed.js';
-import { createTestDb, type TestDb } from '../../../db/src/testing.js';
+import { createTestDb, payrollNoEarlierPay, type TestDb } from '../../../db/src/testing.js';
 import { seedInvoicing, type InvoicingCo } from '../../../db/test/fixtures/invoicing.js';
 import type { DbPool } from '../../src/db.js';
 import type { Session, SessionResolver } from '../../src/executor.js';
@@ -341,6 +341,8 @@ describe('chain 3: site + manufacturing order + pointage -> site costing -> payr
       });
       await data('payroll.rib_set', owner, { clientEventId: randomUUID(), employeeId: e, rib });
     }
+    // 1178 guard (lead, #305): this fixture starts its payroll after January; its staff had no earlier pay this year.
+    await payrollNoEarlierPay(t, C.as('owner'), payYear);
     runId = (await data<{ id: string }>('payroll.run_open', rh, { clientEventId: randomUUID(), year: payYear, month: payMonth })).id;
     const computed = await data<{ included: number; excluded: number; blocking: number }>('payroll.run_compute', rh, { runId });
     expect(computed.blocking).toBe(0);
@@ -424,11 +426,11 @@ describe('chain 3: site + manufacturing order + pointage -> site costing -> payr
     expect((await ledgerStep()).entries).toEqual([]);
   });
 
-  // DEFECT: a gérant outside the CNSS (cnss_subject = false, 1010) cannot get his payslip PDF: payslip_incomplete
-  // 'employee_cnss'. The mandatory-mention check (db/migrations/0976_payslip_document.sql:164) and the NOT NULL column
-  // payslip_mentions.employee_cnss (0976:39) were never adapted to the C23 gérant hors CNSS.
-  // KNOWN OPEN DEFECT — AUDIT P1-17 (new, chains 2026-12-02): no payslip PDF for a gérant outside the CNSS (0976:39,164). it.fails until fixed; the fix must turn this into a plain it().
-  it.fails('step 6b: the payslip PDF of the gérant outside the CNSS is generated (no CNSS number to print), not stored', async () => {
+  // AUDIT P1-17 (chains 2026-12-02), FIXED by db/migrations/1173_payslip_gerant_outside_cnss.sql: a gérant outside the
+  // CNSS (cnss_subject = false, 1010) was refused his payslip PDF (payslip_incomplete 'employee_cnss', 0976:39,164).
+  // Since 1173 the employee CNSS number is mandatory only on a payslip that carries CNSS (read from the frozen payslip),
+  // and the PDF prints "N° CNSS : non assujetti (gérant)".
+  it('step 6b: the payslip PDF of the gérant outside the CNSS is generated (no CNSS number to print), not stored', async () => {
     const before = await fileRows();
     const res = await printSlip(slips.find((x) => x.employeeId === empGerantOut)!);
     expect(await fileRows()).toBe(before);

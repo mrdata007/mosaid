@@ -30,7 +30,7 @@ import { Writable } from 'node:stream';
 import type { FastifyInstance } from 'fastify';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Role } from '../../../db/src/seed.js';
-import { createTestDb, type TestDb, type UserCtx } from '../../../db/src/testing.js';
+import { createTestDb, payrollNoEarlierPay, type TestDb, type UserCtx } from '../../../db/src/testing.js';
 import { seedInvoicing, type InvoicingCo } from '../../../db/test/fixtures/invoicing.js';
 import { instrumentAccount } from '../../../db/test/fixtures/issued-instruments.js';
 import { makePinHasher } from '../../src/auth/pin.js';
@@ -504,6 +504,8 @@ describe('c) the AI privacy wall: salaries, payslips, salary ledger lines, CIN c
       await q(`SELECT app.employee_pay_terms_set_once($1, $2, '2026-01-01', 'mois', 612345, 'manual', NULL, false, 'cdi')`, [randomUUID(), employee]);
       await q(`SELECT app.employee_pay_facts_set_once($1, $2, '2026-01-01', 0, 'marie', NULL, 'virement')`, [randomUUID(), employee]);
     });
+    // 1178 guard (lead, #305): this fixture starts its payroll after January; its staff had no earlier pay this year.
+    await payrollNoEarlierPay(t, { ...P.as('owner'), deviceId: P.co.deviceId }, 2026);
     payRun = (await data<{ id: string }>('payroll.run_open', rh, { clientEventId: randomUUID(), year: 2026, month: 10 })).id;
     await data('payroll.run_compute', rh, { runId: payRun });
     await data('payroll.run_check', owner, { clientEventId: randomUUID(), runId: payRun });
@@ -512,7 +514,7 @@ describe('c) the AI privacy wall: salaries, payslips, salary ledger lines, CIN c
     const run = await data<{ status: string; number: string; ledgerEntryId: string | null }>('payroll.run_get', rh, { runId: payRun });
     expect(run).toMatchObject({ status: 'valide', number: 'PAIE-2026-0001' });
     expect(run.ledgerEntryId).not.toBeNull();
-    const slips = await data<{ grossCentimes: number; netToPayCentimes: number; lines: { rubric: string; deductionCentimes: number | null }[] }[]>(
+    const slips = await data<{ grossCentimes: number; netToPayCentimes: number; lines: { rubric: string; gainCentimes: number; deductionCentimes: number | null }[] }[]>(
       'payroll.payslips_list', rh, { runId: payRun });
     expect(slips).toHaveLength(1);
     expect(slips[0]!.grossCentimes).toBe(612345);
@@ -522,7 +524,9 @@ describe('c) the AI privacy wall: salaries, payslips, salary ledger lines, CIN c
     const lines = await linesAfter(P.co.companyId, seq);
     expect(lines.some(([code, d]) => code.startsWith('617') && d > 0)).toBe(true);
     expect(lines.some(([code, , c]) => code.startsWith('4432') && c === slips[0]!.netToPayCentimes)).toBe(true);
-    expect(lines.filter(([code]) => code.startsWith('6171')).reduce((s, [, d]) => s + d, 0)).toBe(612345);
+    // 1175: the net to pay is rounded up to the whole dirham; the "Arrondies" line is wages paid (6171) too.
+    const rounding = slips[0]!.lines.filter((l) => l.rubric === 'arrondi_net').reduce((s, l) => s + l.gainCentimes, 0);
+    expect(lines.filter(([code]) => code.startsWith('6171')).reduce((s, [, d]) => s + d, 0)).toBe(612345 + rounding);
     for (const [, d, c] of lines) if (d + c >= 10000) ledgerNeedles.push(d + c);
     await ledgerBalanced(P.co.companyId);
 

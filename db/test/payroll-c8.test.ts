@@ -4,7 +4,7 @@
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { seedCompany, type Role, type SeededCompany } from '../src/seed.js';
-import { createTestDb, type TestDb, type UserCtx } from '../src/testing.js';
+import { createTestDb, payrollNoEarlierPay, type TestDb, type UserCtx } from '../src/testing.js';
 
 type Json = Record<string, any>;
 let t: TestDb;
@@ -51,6 +51,9 @@ async function mkEmployee(c: SeededCompany, name: string, cnss: string, salaryCe
 }
 
 async function openAndPostMonth(c: SeededCompany, year: number, month: number, fills: { emp: string; advances?: { ref: string; amount_centimes: number }[] }[]) {
+  // 1178 guard (lead, #305): these fixtures start their payroll after January; before a run of a later month their staff
+  // get "no earlier pay before Mosaid" (payrollNoEarlierPay, the Reprise des cumuls bulk action), as RH would tick it.
+  if (month > 1) await payrollNoEarlierPay(t, as(c, 'rh'), year);
   const runId = (await one<{ id: string }>(as(c, 'rh'), `SELECT app.payroll_run_open_once($1, $2, $3)::text AS id`, [randomUUID(), year, month])).id;
   for (const f of fills) {
     if (f.advances) {
@@ -358,6 +361,40 @@ describe('run payments (4432 / 4441 / 44525) posted under pay_run and AI wall', 
     ]);
     await expect(one<{ d: Json }>(as(a, 'rh'), `SELECT app._payroll_run_transfer_data($1, NULL) AS d`, [run3]))
       .rejects.toThrow('transfer_already_paid');
+  });
+
+  it('re-checks unpaid wages under FOR UPDATE in _payroll_transfer_batch_record when payment lands after data read (#246)', async () => {
+    const run9 = await openAndPostMonth(a, 2026, 9, []);
+    const tdata = (await one<{ d: Json }>(as(a, 'rh'), `SELECT app._payroll_run_transfer_data($1, NULL) AS d`, [run9])).d;
+    const bens = tdata.beneficiaries as { net_to_pay_centimes: number }[];
+    const virementTotal = bens.reduce((s, b) => s + Number(b.net_to_pay_centimes), 0);
+    expect(virementTotal).toBeGreaterThan(0);
+
+    const paySummary9 = (await one<{ r: Json }>(as(a, 'rh'), LIST_PAY, [run9])).r;
+    const wagesDue = Number(paySummary9.totals.wages.due_centimes);
+    const cashOnlyPart = wagesDue - virementTotal;
+    expect(cashOnlyPart).toBeGreaterThan(0);
+
+    // Paying the cash-only employee leaves remaining unpaid wages == virementTotal (exact boundary -> allowed).
+    await q(as(a, 'owner'), PAY_RUN, [
+      randomUUID(), run9, 'wages', 'especes', '2026-09-30', cashOnlyPart, null, cashBox, null, 'Paie espèces septembre',
+    ]);
+    await q(as(a, 'rh'), `SELECT app._payroll_transfer_batch_record($1, 'csv', $2, $3, $4, 'paie-09.csv', $5, '{}'::jsonb)`, [
+      run9, bankId, bens.length, virementTotal, 'c'.repeat(64),
+    ]);
+
+    // Recording even 1 more centime of wages drops remaining unpaid wages below virementTotal:
+    // _payroll_transfer_batch_record must refuse under FOR UPDATE with transfer_already_paid (even with confirm_reissue = true)
+    // and must not insert a batch row.
+    await q(as(a, 'owner'), PAY_RUN, [
+      randomUUID(), run9, 'wages', 'virement', '2026-09-30', 1, bankId, null, 'VIR-0926-PART', null,
+    ]);
+    await expect(q(as(a, 'rh'), `SELECT app._payroll_transfer_batch_record($1, 'csv', $2, $3, $4, 'paie-09-late.csv', $5, '{}'::jsonb, true)`, [
+      run9, bankId, bens.length, virementTotal, 'd'.repeat(64),
+    ])).rejects.toThrow('transfer_already_paid');
+
+    const batches = (await one<{ r: Json[] }>(as(a, 'rh'), `SELECT app.payroll_transfer_batches_list($1) AS r`, [run9])).r;
+    expect(batches).toHaveLength(1);
   });
 });
 
