@@ -57,17 +57,54 @@ describe('companies.overhead_bp is owner-only', () => {
   });
 });
 
+describe('1296: no direct membership update from a session', () => {
+  it('the owner cannot change a role or an active flag with a direct UPDATE (only through the ops)', async () => {
+    const direct = [
+      ['UPDATE memberships SET role_id = $3 WHERE company_id = $1 AND user_id = $2', [A.companyId, A.userIds.owner, A.roleIds.office]],
+      ['UPDATE memberships SET active = false WHERE company_id = $1 AND user_id = $2', [A.companyId, A.userIds.worker]],
+      ['UPDATE memberships SET role_id = $3 WHERE company_id = $1 AND user_id = $2', [A.companyId, A.userIds.worker, A.roleIds.office]],
+      // The one-statement owner swap 1085 accepts: refused before it reaches the trigger (no PIN, no consent).
+      [
+        `UPDATE memberships SET role_id = CASE WHEN user_id = $2 THEN $4::uuid ELSE $3::uuid END
+          WHERE company_id = $1 AND user_id IN ($2, $5)`,
+        [A.companyId, A.userIds.office, A.roleIds.office, A.roleIds.owner, A.userIds.owner],
+      ],
+    ] as const;
+    for (const [sql, params] of direct) {
+      await expect(t.asUser(ctx(A, 'owner'), (q) => q(sql, [...params]))).rejects.toThrow(/permission denied/);
+    }
+    // Nothing moved; the definer op still works for the owner.
+    const owners = await t.asAdmin((q) =>
+      q<{ user_id: string }>(
+        `SELECT m.user_id::text FROM memberships m JOIN company_roles r ON r.id = m.role_id
+          WHERE m.company_id = $1 AND r.is_owner`,
+        [A.companyId],
+      ),
+    );
+    expect(owners).toEqual([{ user_id: A.userIds.owner }]);
+    await t.asUser(ctx(A, 'owner'), (q) => q('SELECT app.set_member_active($1, false)', [A.userIds.worker]));
+    const worker = await t.asAdmin((q) =>
+      q<{ active: boolean }>('SELECT active FROM memberships WHERE company_id = $1 AND user_id = $2', [A.companyId, A.userIds.worker]),
+    );
+    expect(worker).toEqual([{ active: false }]);
+    await t.asAdmin((q) => q('UPDATE memberships SET active = true WHERE company_id = $1 AND user_id = $2', [A.companyId, A.userIds.worker]));
+  });
+});
+
 describe('last active owner guard', () => {
   it('the only owner cannot be demoted or deactivated (membership)', async () => {
     await expect(
-      t.asUser(ctx(A, 'owner'), (q) =>
+      t.asAdmin((q) =>
         q('UPDATE memberships SET role_id = $3 WHERE company_id = $1 AND user_id = $2', [A.companyId, A.userIds.owner, A.roleIds.office]),
       ),
     ).rejects.toThrow('last_owner');
     await expect(
-      t.asUser(ctx(A, 'owner'), (q) =>
+      t.asAdmin((q) =>
         q('UPDATE memberships SET active = false WHERE company_id = $1 AND user_id = $2', [A.companyId, A.userIds.owner]),
       ),
+    ).rejects.toThrow('last_owner');
+    await expect(
+      t.asUser(ctx(A, 'owner'), (q) => q('SELECT app.set_member_role($1, $2)', [A.userIds.owner, A.roleIds.office])),
     ).rejects.toThrow('last_owner');
   });
 
@@ -82,7 +119,7 @@ describe('last active owner guard', () => {
 
   it('second owner is blocked by trigger; atomic swap transfers last_owner protection', async () => {
     await expect(
-      t.asUser(ctx(B, 'owner'), (q) =>
+      t.asAdmin((q) =>
         q('UPDATE memberships SET role_id = $3 WHERE company_id = $1 AND user_id = $2', [B.companyId, B.userIds.office, B.roleIds.owner]),
       ),
     ).rejects.toThrow('owner_role_not_assignable');
@@ -95,7 +132,7 @@ describe('last active owner guard', () => {
       ),
     );
     await expect(
-      t.asUser({ userId: B.userIds.office, companyId: B.companyId }, (q) =>
+      t.asAdmin((q) =>
         q('UPDATE memberships SET active = false WHERE company_id = $1 AND user_id = $2', [B.companyId, B.userIds.office]),
       ),
     ).rejects.toThrow('last_owner');
@@ -109,7 +146,7 @@ describe('last active owner guard', () => {
       t.asAdmin((q) => q('INSERT INTO memberships (company_id, user_id, role_id) VALUES ($1, $2, $3)', [A.companyId, u[0]!.id, A.roleIds.owner])),
     ).rejects.toThrow('owner_role_not_assignable');
     await expect(
-      t.asUser(ctx(A, 'owner'), (q) =>
+      t.asAdmin((q) =>
         q('UPDATE memberships SET role_id = $3 WHERE company_id = $1 AND user_id = $2', [A.companyId, A.userIds.owner, A.roleIds.office]),
       ),
     ).rejects.toThrow('last_owner');

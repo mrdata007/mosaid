@@ -94,9 +94,8 @@ describe('tenancy isolation', () => {
     const before = await t.asUser(c, (q) => q<{ c: string | null }>('SELECT app.current_company_id()::text AS c'));
     expect(before[0]?.c).toBe(A.companyId);
 
-    await t.asUser(ctx(A, 'owner'), (q) =>
-      q('UPDATE memberships SET active = false WHERE company_id = $1 AND user_id = $2', [A.companyId, userId]),
-    );
+    // 1296: sessions no longer UPDATE memberships directly; the owner uses the op.
+    await t.asUser(ctx(A, 'owner'), (q) => q('SELECT app.set_member_active($1, false)', [userId]));
 
     const after = await t.asUser(c, (q) => q<{ c: string | null }>('SELECT app.current_company_id()::text AS c'));
     expect(after[0]?.c).toBeNull();

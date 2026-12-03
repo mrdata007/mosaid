@@ -267,11 +267,12 @@ describe('only owners manage roles and people', () => {
     }
   });
 
-  it("A's admin updating his own membership to the owner role changes 0 rows", async () => {
-    const rows = await t.asUser(ctx(A, 'admin'), (q) =>
-      q('UPDATE memberships SET role_id = $1 WHERE user_id = $2 RETURNING user_id', [A.roleIds.owner, A.userIds.admin]),
-    );
-    expect(rows.length).toBe(0);
+  it("A's admin cannot update his own membership to the owner role (1296: no direct UPDATE)", async () => {
+    await expect(
+      t.asUser(ctx(A, 'admin'), (q) =>
+        q('UPDATE memberships SET role_id = $1 WHERE user_id = $2 RETURNING user_id', [A.roleIds.owner, A.userIds.admin]),
+      ),
+    ).rejects.toThrow(/permission denied/);
     const m = await t.asAdmin((q) =>
       q<{ role_id: string }>('SELECT role_id::text FROM memberships WHERE company_id = $1 AND user_id = $2', [A.companyId, A.userIds.admin]),
     );
