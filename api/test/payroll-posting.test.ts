@@ -12,7 +12,7 @@ import {
   payrollRunReverse,
 } from '@erp/contract';
 import { seedCompany, type SeededCompany } from '../../db/src/seed.js';
-import { createTestDb, type TestDb } from '../../db/src/testing.js';
+import { createTestDb, payrollNoEarlierPay, type TestDb } from '../../db/src/testing.js';
 import type { DbPool } from '../src/db.js';
 import { mapDbError } from '../src/errors.js';
 import { runOp, type ExecDeps } from '../src/executor.js';
@@ -57,6 +57,8 @@ beforeAll(async () => {
     await q(`SELECT app.employee_pay_facts_set_once($1, $2, '2026-01-01', 0, 'marie', NULL, 'virement')`, [randomUUID(), employee]);
   });
   // A checked run of February 2026 (rh prepares, the owner checks).
+  // 1178 guard (lead, #305): this fixture starts its payroll after January; its staff had no earlier pay this year.
+  await payrollNoEarlierPay(t, { companyId: c.companyId, userId: c.userIds.owner, deviceId: c.deviceId }, 2026);
   run = ((await runOp(exec, entry('payroll.run_open'), 'rh', { clientEventId: randomUUID(), year: 2026, month: 2 })) as { id: string }).id;
   await runOp(exec, entry('payroll.run_compute'), 'rh', { runId: run });
   await runOp(exec, entry('payroll.run_check'), 'owner', { clientEventId: randomUUID(), runId: run });

@@ -7,7 +7,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { planBds, readBds, type BdsInput } from '../../contract/src/cnss-ebds.js';
 import { preetabliLines } from '../../contract/test/cnss-fixture.js';
 import { seedCompany, type Role, type SeededCompany } from '../src/seed.js';
-import { createTestDb, type TestDb, type UserCtx } from '../src/testing.js';
+import { createTestDb, payrollNoEarlierPay, type TestDb, type UserCtx } from '../src/testing.js';
 
 type Json = Record<string, any>;
 let t: TestDb;
@@ -73,6 +73,8 @@ beforeAll(async () => {
   emp.bennani = await employee(a, 'Fatima Bennani fictive', '150077249', 800_000);
   emp.entrant = await employee(a, 'Saïd Entrant fictif', '123456793', 300_000);
   const rh = as(a, 'rh');
+  // 1178 guard (lead, #305): this fixture starts its payroll after January; its staff had no earlier pay this year.
+  await payrollNoEarlierPay(t, as(a, 'owner'), 2026);
   run = (await one<{ id: string }>(rh, 'SELECT app.payroll_run_open_once($1, $2, $3)::text AS id', [randomUUID(), 2026, 11])).id;
   await one(rh, 'SELECT app.payroll_run_compute($1) AS r', [run]);
   await q(as(a, 'owner'), 'SELECT app.payroll_run_check_once($1, $2)::text AS id', [randomUUID(), run]);

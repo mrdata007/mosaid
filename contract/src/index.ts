@@ -121,6 +121,9 @@ export * from './cnss-ebds.js';
 // Payroll C11 (1110-1111): the annual salary declaration (DGI état 9421, Simpl-IR EDI)
 import { DTS_OPS } from './ops/payroll-dts.js';
 export * from './ops/payroll-dts.js';
+// 1177-1179: the opening year to date of a mid-year start (payroll.opening_ytd_*)
+import { OPENING_OPS } from './ops/payroll-opening.js';
+export * from './ops/payroll-opening.js';
 export * from './ops/bank-accounts.js';
 // sage-task-3
 import { BANK_STATEMENT_OPS } from './ops/bank-statements.js';
@@ -161,6 +164,8 @@ export const ALL_OPS: readonly OpDef[] = [...CORE_OPS, ...AUTH_OPS, ...PEOPLE_OP
   ...CNSS_OPS,
   // Payroll C11 (1110-1111): the annual salary declaration (payroll.dts_*, payroll.ir_remittance*)
   ...DTS_OPS,
+  // 1177-1179: the opening year to date of a mid-year start (payroll.opening_ytd_*)
+  ...OPENING_OPS,
   // sage-task-3
   ...BANK_STATEMENT_OPS,
   // Onboarding

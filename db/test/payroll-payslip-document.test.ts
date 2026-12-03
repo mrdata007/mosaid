@@ -8,7 +8,7 @@
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { seedCompany, type Role, type SeededCompany } from '../src/seed.js';
-import { createTestDb, type TestDb, type UserCtx } from '../src/testing.js';
+import { createTestDb, payrollNoEarlierPay, type TestDb, type UserCtx } from '../src/testing.js';
 
 type Json = Record<string, any>;
 let t: TestDb;
@@ -58,6 +58,8 @@ beforeAll(async () => {
     await q(as('rh'), 'SELECT app.employee_pay_terms_set_once($1, $2, $3, $4, $5, $6, $7, $8, $9)', [randomUUID(), emp, '2026-01-01', 'mois', 500000, 'manual', null, false, 'cdi']);
     await q(as('rh'), 'SELECT app.employee_pay_facts_set_once($1, $2, $3, $4, $5, $6, $7)', [randomUUID(), emp, '2026-01-01', 0, 'marie', null, 'virement']);
   }
+  // 1178 guard (lead, #305): this fixture starts its payroll after January; its staff had no earlier pay this year.
+  await payrollNoEarlierPay(t, as('owner'), 2026);
   run = (await one<{ id: string }>(as('rh'), 'SELECT app.payroll_run_open_once($1, $2, $3)::text AS id', [randomUUID(), 2026, 3])).id;
   // Karim has no CNSS number yet: RH acknowledges it so the run can be posted (0970 no_cnss_number).
   await q(as('rh'), 'SELECT app.payroll_run_fill_once($1, $2, $3, $4::jsonb)', [randomUUID(), run, karim, JSON.stringify({ cnss_missing_ack: true })]);
@@ -197,6 +199,8 @@ describe('P1-17 (1173): the employee CNSS number is mandatory only on a payslip 
     for (const emp of [out, inn]) {
       await q(bs('owner'), 'SELECT app.employee_pay_facts_set_once($1, $2, $3, $4, $5, $6, $7)', [randomUUID(), emp, '2026-01-01', 0, 'marie', null, 'virement']);
     }
+    // 1178 guard (lead, #305): this fixture starts its payroll after January; its staff had no earlier pay this year.
+    await payrollNoEarlierPay(t, bs('owner'), 2026);
     const r = (await one<{ id: string }>(bs('owner'), 'SELECT app.payroll_run_open_once($1, $2, $3)::text AS id', [randomUUID(), 2026, 3])).id;
     // The gérant subject to the CNSS has no number yet: acknowledged so the run posts (0970 no_cnss_number). The gérant
     // outside the CNSS never gets that warning (1020).

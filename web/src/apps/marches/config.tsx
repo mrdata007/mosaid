@@ -31,6 +31,7 @@ import { Dialog } from '../../views/dialog/Dialog';
 import { dateText, parseDateText } from '../../views/form/parse';
 import { Empty, ErrorState, Loading } from '../../views/states/states';
 import { grants } from '../permissions';
+import { BidPriceHelpSwitch } from './bid-price';
 import { PublicBuyers } from './buyers';
 import { addWords, CRITERIA, draftOf, profileInput, regionTerm, WEIGHTS, type ProfileDraft, type ProfileError, type TermDraft } from './reco-logic';
 import { mk, mt, Refusal, Row, useWrite } from './ui';
@@ -662,6 +663,7 @@ export function ConfigurationPage() {
     <div className="o-list-view o-mp-page">
       <ControlPanel start={<Breadcrumbs crumbs={[{ label: label(a.action.titleKey) }]} />} />
       <div className="o-content o-mp-config">
+        <BidPriceHelpSwitch />
         <ProfileSection />
         <Qualifications canWrite={canWrite} />
         <PublicBuyers />

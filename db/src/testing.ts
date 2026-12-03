@@ -1,7 +1,7 @@
 // Test harness: a migrated database plus helpers to run work as the admin or as a signed-in user.
 // asUser mirrors what the server will do per request: one transaction, SET LOCAL ROLE app_user,
 // then the session context through set_config(..., true) so nothing outlives the transaction.
-import { randomBytes } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { openPg, openPglite, type Db } from './db.js';
@@ -192,6 +192,23 @@ export async function createTestDb(migrationsDir = MIGRATIONS_DIR): Promise<Test
 // ---------------------------------------------------------------------------------------------
 
 /** Switches a company's ledger on without the activation wizard (Task 8 adds it): books start + live. */
+/**
+ * Payroll test staff and the opening year-to-date guard (1178, lead decision on #305): a run for a month after January
+ * refuses anyone employed before that month with no posted Mosaid payslip earlier in the year and no opening row
+ * (opening_ytd_missing). Fixtures that start their payroll after January are companies whose staff had no earlier pay
+ * this year: this records it the way RH does on the Reprise des cumuls screen, "no earlier pay before Mosaid" for every
+ * employee of the company in one call (app.payroll_opening_ytd_none_all_once, a signed 'none' row each). People who
+ * already have a row or a posted payslip of the year are left as they are, so calling it again is harmless. `ctx` needs
+ * payroll.prepare with the company's payroll switch on (owner or rh). Only for fixtures: never for a test of the guard.
+ */
+export async function payrollNoEarlierPay(t: TestDb, ctx: UserCtx, year: number): Promise<void> {
+  const ids = (await t.asAdmin((q) => q<{ id: string }>('SELECT id::text AS id FROM employees WHERE company_id = $1 ORDER BY id', [ctx.companyId])))
+    .map((r) => r.id);
+  if (ids.length === 0) return;
+  await t.asUser(ctx, (q) => q('SELECT app.payroll_opening_ytd_none_all_once($1, $2, $3::uuid[], $4)',
+    [randomUUID(), year, ids, 'Fixture: aucune paie avant Mosaid']));
+}
+
 export async function ledgerOn(t: TestDb, companyId: string, booksStart = '2025-01-01'): Promise<void> {
   await t.asAdmin(async (q) => {
     await q(`UPDATE ledger_settings SET live = true, live_at = now(), books_start = $2::date WHERE company_id = $1`, [companyId, booksStart]);

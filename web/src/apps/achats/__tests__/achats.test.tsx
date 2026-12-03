@@ -306,6 +306,14 @@ describe('screens', () => {
     expect(screen.getByRole('button', { name: 'Ouvrir la réception' })).toBeInTheDocument();
   });
 
+  it('1240 (P1-1): a lot already known with another expiry -> the receipt is kept as a draft and the reason is said', async () => {
+    const { user, calls } = renderAt(`/a/achats/bons/${FORM_POS.late}`, { first: [failure(receiptsPost, 409, 'batch_expiry_conflict')] });
+    await user.click(await screen.findByRole('button', { name: 'Recevoir les produits' }));
+    await user.click(await screen.findByRole('button', { name: 'Valider la réception' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Ce lot existe déjà avec une autre date de péremption : utilisez la même date ou un autre numéro de lot.');
+    expect(calls(receiptsDraft.name)).toHaveLength(1);
+  });
+
   it('W2-C (EPI-003, BTP UX-006): a lot-tracked item asks its lot and expiry, the store is chosen; nothing is sent without the lot', async () => {
     const po = achatsServer().pos.get(FORM_POS.late)!;
     const itemId = po.lines[0]!.itemId!;
