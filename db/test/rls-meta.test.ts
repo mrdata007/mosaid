@@ -48,6 +48,9 @@ ALLOWLIST.add('finance_rule_permissions');
 // Payroll C11 (1110): the DGI commune list of the salary declaration (Annexe 2, DTS v5.1), global reference data; RLS on,
 // no policy, no grant (read through app.payroll_dts_communes, payroll guard).
 ALLOWLIST.add('dts_communes');
+// 1130: the published CGU / privacy / AI data / guidelines texts, global and immutable; RLS on, no policy, no grant
+// (read through app.terms_pending / terms_text / terms_overview, written only by app.admin_publish_terms).
+ALLOWLIST.add('terms_documents');
 // W5-4a (1210): global Moroccan public procurement legal safe bands (Décret 2-22-431 art. 43-44), immutable platform
 // reference data; RLS on, no policy, no app_user grant (read through app.bid_price_band / app.bid_price_help).
 ALLOWLIST.add('tender_legal_bands');

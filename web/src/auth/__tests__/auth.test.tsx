@@ -169,7 +169,8 @@ describe('choose PIN', () => {
     await typePin(user, /encore une fois/, PIN);
     await user.click(screen.getByRole('button', { name: 'Enregistrer le code PIN' }));
     expect(await screen.findByText('signed-in-app')).toBeInTheDocument();
-    expect(transport.calls.map((c) => c.name)).toEqual(['GET /v1/web/session', 'POST /v1/web/pin', 'POST /v1/web/login', 'GET /v1/web/session']);
+    // 1130: once signed in, the documents gate asks terms.pending before the app opens (this server has none: 404)
+    expect(transport.calls.map((c) => c.name)).toEqual(['GET /v1/web/session', 'POST /v1/web/pin', 'POST /v1/web/login', 'GET /v1/web/session', 'terms.pending']);
   });
 
   it('two different PINs -> said so, nothing sent', async () => {

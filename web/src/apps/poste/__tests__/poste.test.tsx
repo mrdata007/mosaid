@@ -146,7 +146,8 @@ describe('the worker day', () => {
     expect(proposed).toMatchObject({ runId: PS_RUNS.tente6, itemId: PS_ITEMS[1]!.id, unitId: PS_UNITS[0]!.id, qty: 12.5, direction: 'returned', employeeId: ME.id });
     expect(s.proposals).toHaveLength(1);
     // the screen calls only shop-safe ops (the rest are the shell's own first-load reads)
-    const SHELL = ['me.permissions', 'me.company', 'plan.status', 'voice.status', 'activities.my_summary', 'notices.mine'];
+    // 1130: terms.pending is the sign-in gate's one read (a shop op: the person on the shared device accepts too)
+    const SHELL = ['me.permissions', 'me.company', 'plan.status', 'voice.status', 'activities.my_summary', 'notices.mine', 'terms.pending'];
     const SHOP_SAFE = ['employees.faces', 'shopfloor.board', 'steps.record', 'steps.done', 'items.list', 'units.list', 'usages.propose'];
     expect(ops().filter((n) => !SHELL.includes(n) && !SHOP_SAFE.includes(n))).toEqual([]);
   });

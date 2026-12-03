@@ -191,3 +191,9 @@ export async function migrate(db: Db, dir: string): Promise<string[]> {
   }
   return done;
 }
+
+/**
+ * The migrator as this module defines it. A test that swaps `migrate` out with vi.mock (spreading
+ * the real module) still exports this one, so the test harness can tell and skip its cached copy.
+ */
+export const unmockedMigrate = migrate;
