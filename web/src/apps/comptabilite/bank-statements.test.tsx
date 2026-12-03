@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { it, expect } from 'vitest';
 import { createQueryClient } from '../../api/query';
-import { fixture, fixtureTransport } from '../../api/transport';
+import { failure, fixture, fixtureTransport } from '../../api/transport';
 import { SessionGate } from '../../auth/SessionGate';
 import { appRoutes } from '../../router';
 import { ShellConfigProvider } from '../../shell/context';
@@ -238,4 +238,28 @@ it('W4-7a regression: hides bankUndo on issued_instrument link matches and gates
   expect(await screen.findByText(/Chèque \/ effet émis 0007777/)).toBeInTheDocument();
   expect(screen.queryByRole('button', { name: 'Confirmer le rapprochement' })).toBeNull();
   expect(screen.queryByRole('button', { name: 'Annuler le lien' })).toBeNull();
+});
+
+it('W4-7a S3: shows clear FR message when bank link is refused with invalid_date', async () => {
+  const accountId = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+  const stmtId = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
+  const lineId = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc';
+  const paperId = 'dddddddd-dddd-4ddd-8ddd-dddddddddddd';
+  const transport = fixtureTransport([
+    fixture(mePermissions, ['bank.view', 'bank.reconcile', 'cash.manage', 'cheques.issue']),
+    ...companyServer(),
+    fixture(statementAccounts, [{ id: accountId, label: 'Compte Attijari' }]),
+    fixture(bankStatementsList, [{ id: stmtId, accountId, start: '2026-11-01', end: '2026-11-30', opening: '500000', closing: '450000', status: 'balanced', checks: [] }]),
+    fixture(bankStatementLines, [{ id: lineId, line: 1, date: '2026-11-05', label: 'DEBIT CHQ 0008888', amount: '-50000', balance: '450000', accountantReview: false, keywordFlag: false }]),
+    fixture(bankStatementProposals, [{ id: paperId, kind: 'issued_instrument', action: 'clear', reference: '0008888', amount: '50000', referenceHit: true, partnerHit: false, daysApart: 0 }]),
+    fixture(bankMatches, []),
+    failure(bankConfirm, 400, 'invalid_date'),
+  ], { 'GET /v1/web/session': { status: 200, body: { state: 'signed_in', displayName: 'Essai' } } });
+  const router = createMemoryRouter(appRoutes(), { initialEntries: ['/a/comptabilite/rapprocher'] });
+  render(<SessionGate transport={transport} queryClient={createQueryClient()}><ShellConfigProvider><RouterProvider router={router} /></ShellConfigProvider></SessionGate>);
+  const user = userEvent.setup();
+  await user.click(await screen.findByRole('button', { name: /Compte Attijari/ }, { timeout: 10_000 }));
+  await user.click(await screen.findByRole('button', { name: /DEBIT CHQ 0008888/ }));
+  await user.click(await screen.findByRole('button', { name: 'Confirmer le rapprochement' }));
+  expect(await screen.findByText(/antérieure à la date de remise ou à un rapprochement annulé précédent/)).toBeInTheDocument();
 });

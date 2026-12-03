@@ -138,7 +138,7 @@ describe('a company\'s chart', () => {
       '1166_ledger_per_bank_reports.sql',
       '1180_issued_instrument_bank_links.sql',
       '1181_loi_69_21_bank_debit_date.sql',
-      '1182_issued_bank_reconciliation.sql',
+      '1182_vat_reverted_clear_fix.sql',
     ];
     let previous: TestDb | undefined;
     try {

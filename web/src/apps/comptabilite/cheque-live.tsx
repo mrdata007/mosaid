@@ -152,6 +152,7 @@ export function LiveChequePrint({ bookId, kind, profile }: { bookId: string; kin
   const refusal = error instanceof ApiFailure ? ({
     over_allocated:'billChanged', net_settlement_mismatch:'settlementChanged', reprint_reason_required:'reprintReason',
     instrument_unavailable:'numberChanged', invalid_transition:'stateChanged', period_locked:'periodLocked',
+    document_linked:'vatDeclared', invalid_date:'bankLinkDateInvalid',
     profile_uncalibrated:kind === 'lcn' ? 'genericLcn' : 'genericCheque',
   } as Record<string,string>)[error.code] : undefined;
   return <details className="o-money__row" onToggle={e => setOpen(e.currentTarget.open)}>

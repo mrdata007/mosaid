@@ -250,6 +250,9 @@ CREATE FUNCTION app._issued_bank_link_apply(
              AND e.source_event = 'status:' || v_hist_seq::text;
         END IF;
       ELSIF p.status = 'cleared' THEN
+        -- Already hand-marked cashed before statement linking: reconcile with action = 'link' (same
+        -- policy as 0270/1165 _bank_apply_item) without mutating or reversing the previously booked
+        -- clearing entry (which may already sit in a locked fiscal period or declared VAT return).
         IF l.booked_on < p.paid_on OR l.booked_on > app.today() THEN
           RAISE EXCEPTION 'invalid_date';
         END IF;
@@ -410,6 +413,10 @@ CREATE FUNCTION app.issued_unlink_bank_line_once(p_event uuid, p_paper uuid, p_r
        FOR UPDATE;
     IF NOT FOUND THEN
       RAISE EXCEPTION 'not_found';
+    END IF;
+    -- Refuse unlink once a VAT return has been declared through the link's effective bank debit date.
+    IF app._ledger_vat_declared_through(c) >= v_link.effective_debit_date THEN
+      RAISE EXCEPTION 'document_linked';
     END IF;
     SELECT * INTO STRICT l FROM public.bank_statement_lines x WHERE x.company_id = c AND x.id = v_link.line_id;
     SELECT * INTO STRICT s FROM public.bank_statements x WHERE x.company_id = c AND x.id = l.statement_id FOR UPDATE;
@@ -1027,7 +1034,12 @@ CREATE OR REPLACE FUNCTION app._issued_summary(i public.issued_instruments, p_le
     'amountCentimes',i.amount_centimes,'wordsLang',i.words_lang,'place',i.place,'issueDate',i.issue_date,'dueDate',i.due_date,
     'state',i.state,'handwritten',i.handwritten,'outcome',coalesce(i.outcome,
       CASE p.status WHEN 'cleared' THEN 'cashed' WHEN 'bounced' THEN 'rejected' WHEN 'cancelled' THEN 'cancelled' END),
-    'outcomeOn',coalesce(bl.effective_debit_date,i.outcome_on,CASE WHEN p.status IN ('cleared','bounced','cancelled') THEN p.status_changed_on END),
+    'outcomeOn',CASE
+      WHEN coalesce(i.outcome,
+        CASE p.status WHEN 'cleared' THEN 'cashed' WHEN 'bounced' THEN 'rejected' WHEN 'cancelled' THEN 'cancelled' END) = 'cashed'
+      THEN coalesce(bl.effective_debit_date,i.outcome_on,CASE WHEN p.status IN ('cleared','bounced','cancelled') THEN p.status_changed_on END)
+      ELSE coalesce(i.outcome_on,CASE WHEN p.status IN ('cleared','bounced','cancelled') THEN p.status_changed_on END)
+    END,
     'bankLineId',bl.line_id,'bankDebitDate',bl.effective_debit_date)
     FROM (SELECT 1) anchor
     LEFT JOIN public.payments p ON (p.company_id,p.id)=(i.company_id,i.payment_id)

@@ -348,7 +348,7 @@ describe('W4-7a: issued cheque/LCN bank-statement link, 51419 -> 5141x, and safe
     expect((await accountBalances(companyId))['4415']).toBe(-90000);
     await expectChecksClean(co);
 
-    const st = await stageStatement(asOwnerPin, bank1, today, today, 300000, [
+    const st = await stageStatement(asOwnerPin, bank1, today, today, 0, [
       [today, `EFFET ${lcn.leafNumber}`, -90000],
       [today, `CHQ ${freePaper.leafNumber}`, -50000],
     ]);
@@ -371,7 +371,9 @@ describe('W4-7a: issued cheque/LCN bank-statement link, 51419 -> 5141x, and safe
     );
     expect(choices).toContainEqual({ target_kind: 'issued_instrument', target_id: freePaper.paperId, action: 'clear' });
 
-    // Confirm free-beneficiary cheque -> outcome='cashed', statement becomes 'reconciled', bank_reconciliation has 0 unreconciled!
+    // Confirm free-beneficiary cheque -> outcome='cashed', statement becomes 'reconciled',
+    // and S2 invariant holds: because a free-beneficiary cheque has no book entry yet, its bank line
+    // stays counted in unreconciledStatementNetCentimes so ledgerBalance + unreconciledNet === statementBalance.
     await asOwnerPin(`SELECT app.bank_confirm_once($1, $2, $3::jsonb)`, [
       randomUUID(),
       st.lines[1]!.id,
@@ -383,9 +385,32 @@ describe('W4-7a: issued cheque/LCN bank-statement link, 51419 -> 5141x, and safe
     );
     expect(freeView!.v).toMatchObject({ outcome: 'cashed', outcomeOn: today, bankLineId: st.lines[1]!.id });
     const [rec] = await db.asUser(co.as('owner'), (q) =>
-      q<{ v: { total: { unreconciledStatementLinesCount: number } } }>(`SELECT app.ledger_bank_reconciliation($1::date) AS v`, [today]),
+      q<{
+        v: {
+          accounts: Array<{
+            ledgerBalanceCentimes: string;
+            statementBalanceCentimes: string;
+            unreconciledStatementLinesCount: number;
+            unreconciledStatementNetCentimes: string;
+          }>;
+          total: {
+            ledgerBalanceCentimes: string;
+            statementBalanceCentimes: string;
+            unreconciledStatementLinesCount: number;
+            unreconciledStatementNetCentimes: string;
+          };
+        };
+      }>(`SELECT app.ledger_bank_reconciliation($1::date) AS v`, [today]),
     );
-    expect(rec!.v.total.unreconciledStatementLinesCount).toBe(0);
+    expect(rec!.v.total.unreconciledStatementLinesCount).toBe(1);
+    expect(rec!.v.total.unreconciledStatementNetCentimes).toBe('-50000');
+    expect(BigInt(rec!.v.total.ledgerBalanceCentimes) + BigInt(rec!.v.total.unreconciledStatementNetCentimes)).toBe(
+      BigInt(rec!.v.total.statementBalanceCentimes),
+    );
+    const acct = rec!.v.accounts[0]!;
+    expect(BigInt(acct.ledgerBalanceCentimes) + BigInt(acct.unreconciledStatementNetCentimes)).toBe(
+      BigInt(acct.statementBalanceCentimes),
+    );
     // Statement void is blocked while free-beneficiary link is active.
     await expect(asOwnerPin(`SELECT app.bank_void_once($1, $2)`, [randomUUID(), st.statementId])).rejects.toThrow('invalid_transition');
 
@@ -579,5 +604,140 @@ describe('W4-7a: issued cheque/LCN bank-statement link, 51419 -> 5141x, and safe
     expect(reversals).toEqual([]);
     expect((await accountBalances(companyId))['51419']).toBe(-60000);
     await expectChecksClean(co);
+  });
+
+  it('S1 VAT reverted clear + declared-VAT unlink refusal + S3 outcomeOn when outcome is not cashed', async () => {
+    const { co, asOwnerPin, bank1 } = await setupCo('VatRevert W47a SARL', 1);
+    const companyId = co.co.companyId;
+    const chqBook = await createBook(asOwnerPin, bank1, 'cheque', '0007001', '0007010');
+
+    // Pick two completed calendar months strictly before today: M1 = today - 2 months, M2 = today - 1 month.
+    const base = new Date(today + 'T00:00:00Z');
+    const m1Date = new Date(Date.UTC(base.getUTCFullYear(), base.getUTCMonth() - 2, 1));
+    const m2Date = new Date(Date.UTC(base.getUTCFullYear(), base.getUTCMonth() - 1, 1));
+    const m1 = { y: m1Date.getUTCFullYear(), m: m1Date.getUTCMonth() + 1 };
+    const m2 = { y: m2Date.getUTCFullYear(), m: m2Date.getUTCMonth() + 1 };
+    const pad = (n: number) => String(n).padStart(2, '0');
+    const m1Start = `${m1.y}-${pad(m1.m)}-01`;
+    const m1End = new Date(Date.UTC(m1.y, m1.m, 0)).toISOString().slice(0, 10);
+    const m2Start = `${m2.y}-${pad(m2.m)}-01`;
+    const m2End = new Date(Date.UTC(m2.y, m2.m, 0)).toISOString().slice(0, 10);
+    const m1BillDay = `${m1.y}-${pad(m1.m)}-05`;
+    const m1DebitDay = `${m1.y}-${pad(m1.m)}-12`;
+    const m2DebitDay = `${m2.y}-${pad(m2.m)}-10`;
+
+    // Align books_start to m1Start so M1 is the first VAT period, and give the supplier ICE + IF.
+    await db.asAdmin(async (q) => {
+      await q(`UPDATE ledger_settings SET books_start = $2::date, vat_period = 'monthly' WHERE company_id = $1`, [companyId, m1Start]);
+      await q(`UPDATE suppliers SET ice = '001234567000089', tax_id = '12345678' WHERE company_id = $1 AND id = $2`, [
+        companyId,
+        co.p.supplier,
+      ]);
+    });
+
+    const billId = await createBill(co, 'FAC-VAT-REV-01', m1BillDay, 120000, 20000);
+    const chq = await createAndGivePaper(asOwnerPin, {
+      bookId: chqBook,
+      supplierId: co.p.supplier,
+      amount: 120000,
+      issueDate: m1BillDay,
+      allocations: [{ document_id: billId, amount_centimes: 120000 }],
+    });
+
+    // Backdate handover (payment + status_history + handover ledger entry) to m1BillDay so M1 VAT & ledger_checks(m1End) match.
+    await db.asAdmin(async (q) => {
+      await q('ALTER TABLE payments DISABLE TRIGGER payments_immutable');
+      await q('ALTER TABLE payment_status_history DISABLE TRIGGER payment_status_history_immutable');
+      await q('ALTER TABLE ledger_entries DISABLE TRIGGER ledger_entries_update');
+      await q('ALTER TABLE ledger_lines DISABLE TRIGGER ledger_lines_immutable');
+      await q('UPDATE payments SET paid_on = $2::date, status_changed_on = $2::date WHERE id = $1', [chq.paymentId, m1BillDay]);
+      await q('UPDATE payment_status_history SET on_day = $2::date WHERE payment_id = $1', [chq.paymentId, m1BillDay]);
+      await q(
+        `UPDATE ledger_lines SET entry_date = $2::date
+          WHERE company_id = $1 AND entry_id IN (
+            SELECT id FROM ledger_entries WHERE company_id = $1 AND source_type = 'payment' AND source_id = $3
+          )`,
+        [companyId, m1BillDay, chq.paymentId],
+      );
+      await q(
+        `UPDATE ledger_entries SET entry_date = $2::date
+          WHERE company_id = $1 AND source_type = 'payment' AND source_id = $3`,
+        [companyId, m1BillDay, chq.paymentId],
+      );
+      await q('ALTER TABLE ledger_lines ENABLE TRIGGER ledger_lines_immutable');
+      await q('ALTER TABLE ledger_entries ENABLE TRIGGER ledger_entries_update');
+      await q('ALTER TABLE payment_status_history ENABLE TRIGGER payment_status_history_immutable');
+      await q('ALTER TABLE payments ENABLE TRIGGER payments_immutable');
+    });
+
+    const st1 = await stageStatement(asOwnerPin, bank1, m1Start, m1End, 500000, [[m1DebitDay, `CHQ ${chq.leafNumber}`, -120000]]);
+    const st2 = await stageStatement(asOwnerPin, bank1, m2Start, m2End, 380000, [[m2DebitDay, `CHQ ${chq.leafNumber}`, -120000]]);
+
+    const vatDeductibleDraft = async (y: number, m: number) => {
+      const rows = await db.asUser(co.as('owner'), (q) =>
+        q<{ side: string; vat_centimes: string }>(
+          `SELECT side, vat_centimes::text FROM app.ledger_vat_return($1, $2)`,
+          [y, m],
+        ),
+      );
+      return rows.filter((r) => r.side === 'deductible').reduce((s, r) => s + BigInt(r.vat_centimes), 0n);
+    };
+    const vatSettledDeductible = async (from: string, to: string) => {
+      const rows = await db.asUser(co.as('owner'), (q) =>
+        q<{ side: string; vat_centimes: string }>(
+          `SELECT side, vat_centimes::text FROM app.vat_settled_summary_range($1::date, $2::date)`,
+          [from, to],
+        ),
+      );
+      return rows.filter((r) => r.side === 'deductible').reduce((s, r) => s + BigInt(r.vat_centimes), 0n);
+    };
+
+    // 1. Link in M1 -> deductible VAT = 20000 in M1.
+    await asOwnerPin(`SELECT app.issued_link_bank_line_once($1, $2, $3)`, [randomUUID(), chq.paperId, st1.lines[0]!.id]);
+    expect(await vatDeductibleDraft(m1.y, m1.m)).toBe(20000n);
+    expect(await vatSettledDeductible(m1Start, m1End)).toBe(20000n);
+    const [effLinked] = await db.asAdmin((q) =>
+      q<{ d: string | null }>(`SELECT app._ledger_vat_pay_eff($1, $2)::text AS d`, [companyId, chq.paymentId]),
+    );
+    expect(effLinked!.d).toBe(m1DebitDay);
+
+    // 2. Unlink -> VAT draft & settled summary in M1 show ZERO deductible VAT, _ledger_vat_pay_eff is NULL.
+    await asOwnerPin(`SELECT app.issued_unlink_bank_line_once($1, $2, 'Erreur de mois')`, [randomUUID(), chq.paperId]);
+    expect(await vatDeductibleDraft(m1.y, m1.m)).toBe(0n);
+    expect(await vatSettledDeductible(m1Start, m1End)).toBe(0n);
+    const [effUnlinked] = await db.asAdmin((q) =>
+      q<{ d: string | null }>(`SELECT app._ledger_vat_pay_eff($1, $2)::text AS d`, [companyId, chq.paymentId]),
+    );
+    expect(effUnlinked!.d).toBeNull();
+
+    // 3. Re-link in M2 -> VAT lands in M2 (20000), NOT M1 (0).
+    await asOwnerPin(`SELECT app.issued_link_bank_line_once($1, $2, $3)`, [randomUUID(), chq.paperId, st2.lines[0]!.id]);
+    expect(await vatDeductibleDraft(m1.y, m1.m)).toBe(0n);
+    expect(await vatSettledDeductible(m1Start, m1End)).toBe(0n);
+    expect(await vatDeductibleDraft(m2.y, m2.m)).toBe(20000n);
+    expect(await vatSettledDeductible(m2Start, m2End)).toBe(20000n);
+
+    // 4. Declare M1 then M2 -> unlink is refused with document_linked because VAT is declared through m2DebitDay.
+    await db.asUser(co.as('owner'), (q) => q(`SELECT app.declare_vat_return_once($1, $2, $3)`, [randomUUID(), m1.y, m1.m]));
+    await db.asUser(co.as('owner'), (q) => q(`SELECT app.declare_vat_return_once($1, $2, $3)`, [randomUUID(), m2.y, m2.m]));
+    await expect(
+      asOwnerPin(`SELECT app.issued_unlink_bank_line_once($1, $2, 'Tentative après TVA')`, [randomUUID(), chq.paperId]),
+    ).rejects.toThrow('document_linked');
+    await expectChecksClean(co);
+
+    // 5. S3: _issued_summary outcomeOn uses bounce date (NOT bl.effective_debit_date) when outcome is rejected.
+    const bounceDay = today;
+    await asOwnerPin(`SELECT app.instrument_outcome($1, $2, 'rejected', $3::date, 'Provision insuffisante', $3::date)`, [
+      randomUUID(),
+      chq.paperId,
+      bounceDay,
+    ]);
+    const [bouncedView] = await asOwnerPin<{ v: { outcome: string; outcomeOn: string; bankDebitDate: string } }>(
+      `SELECT app.issued_get($1) AS v`,
+      [chq.paperId],
+    );
+    expect(bouncedView!.v.outcome).toBe('rejected');
+    expect(bouncedView!.v.outcomeOn).toBe(bounceDay);
+    expect(bouncedView!.v.bankDebitDate).toBe(m2DebitDay);
   });
 });

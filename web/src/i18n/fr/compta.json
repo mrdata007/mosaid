@@ -924,7 +924,9 @@
     "unlinkReason": "Motif de l’annulation du rapprochement",
     "confirmUnlink": "Confirmer l’annulation et contre-passer",
     "refMatch": "N° concordant",
-    "periodLocked": "La période comptable de ce débit est clôturée : annulation impossible."
+    "periodLocked": "La période comptable de ce débit est clôturée : annulation impossible.",
+    "vatDeclared": "Une déclaration de TVA a déjà été déposée jusqu’à la date de ce débit : annulation impossible.",
+    "bankLinkDateInvalid": "Date du relevé refusée : la date de débit ne peut pas être dans le futur ni antérieure à la date de remise ou à un rapprochement annulé précédent."
   },
   "portefeuille": {
     "columns": {
@@ -1265,6 +1267,7 @@
     "chooseIssued": "Choisir un chèque ou effet",
     "noIssuedCandidates": "Aucun chèque ou effet remis correspondant à ce débit sur ce compte.",
     "confirmIssuedLink": "Lier et débiter",
+    "issuedLinkDateInvalid": "Date du relevé refusée : la date de débit ne peut pas être dans le futur ni antérieure à la date de remise ou à un rapprochement annulé précédent.",
     "header": {
       "start": "Indiquez la date de début du relevé (Du).",
       "end": "Indiquez la date de fin du relevé (Au).",

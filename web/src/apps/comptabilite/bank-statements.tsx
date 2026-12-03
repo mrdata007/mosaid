@@ -344,7 +344,7 @@ function ManualPayment({ lineId, incoming }: { lineId: string; incoming: boolean
           )}
           {write.error != null && (
             <div className="o-formbar__line">
-              <ErrorState error={write.error} />
+              <LinkError error={write.error} />
             </div>
           )}
         </form>
@@ -460,13 +460,21 @@ function ManualIssuedInstrument({ lineId, accountId, debitCentimes }: { lineId: 
           )}
           {write.error != null && (
             <div className="o-formbar__line">
-              <ErrorState error={write.error} />
+              <LinkError error={write.error} />
             </div>
           )}
         </form>
       )}
     </div>
   );
+}
+
+function LinkError({ error }: { error: unknown }) {
+  const { t } = useTranslation('compta', { keyPrefix: 'sage-task-3' });
+  if (error instanceof ApiFailure && error.code === 'invalid_date') {
+    return <ErrorState error={error} message={t('issuedLinkDateInvalid')} />;
+  }
+  return <ErrorState error={error} />;
 }
 
 function Matches({ lineId, accountId, lineAmount, balanced, flagged, keywordFlag, incoming }: { lineId: string; accountId: string; lineAmount: string; balanced: boolean; flagged: boolean; keywordFlag: boolean; incoming: boolean }) {
@@ -510,7 +518,7 @@ function Matches({ lineId, accountId, lineAmount, balanced, flagged, keywordFlag
       clientEventId => client.callOp(bankAccountant, { clientEventId, lineId, flag: !flagged }))}>{t(flagged ? 'release' : 'accountant')}</button>}
     {perms.has('bank.import') && <button type="button" disabled={write.busy}
       onClick={() => void write.run('personal' + lineId, clientEventId => client.callOp(bankMarkPersonal, { clientEventId, lineId }))}>{t('personal')}</button>}
-    {write.error != null && <ErrorState error={write.error} />}
+    {write.error != null && <LinkError error={write.error} />}
   </section>;
 }
 
