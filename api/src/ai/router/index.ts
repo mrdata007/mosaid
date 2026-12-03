@@ -6,12 +6,18 @@
 //                                   (SigV4, preferred), or a Bedrock API key AWS_BEARER_TOKEN_BEDROCK;
 //                                   BEDROCK_API=chat_completions switches from Converse (default) to Chat Completions
 // Keys are read here and passed to the adapters; never logged, never in an error.
+import { aiChannel } from '../channel.js';
 import { realModelClient } from '../anthropic.js';
 import { realGeminiClient } from '../gemini.js';
 import { realBedrockAdapter } from './adapters/bedrock.js';
 import { realGoogleAdapter } from './adapters/google.js';
 import { anthropicAdapter, googleInteractionsAdapter } from './adapters/model-client.js';
-import type { ChatAdapter, ProviderName } from './types.js';
+import type { ChatAdapter, ChatRequest, ProviderName, RouteOptions } from './types.js';
+
+/** A real adapter whose every call runs on the AI channel (belt over each adapter's own wrapping). */
+function onAiChannel(a: ChatAdapter): ChatAdapter {
+  return { provider: a.provider, tiers: a.tiers, complete: aiChannel((model: string, options: RouteOptions, req: ChatRequest, signal: AbortSignal) => a.complete(model, options, req, signal)) };
+}
 
 export function realAdaptersFromEnv(env: Record<string, string | undefined>): Partial<Record<ProviderName, ChatAdapter>> {
   const out: Partial<Record<ProviderName, ChatAdapter>> = {};
@@ -33,7 +39,7 @@ export function realAdaptersFromEnv(env: Record<string, string | undefined>): Pa
   } else if (region && bearer) {
     out.bedrock = realBedrockAdapter({ region, api, auth: { kind: 'bearer', apiKey: bearer } });
   }
-  return out;
+  return Object.fromEntries(Object.entries(out).map(([p, a]) => [p, onAiChannel(a)])) as Partial<Record<ProviderName, ChatAdapter>>;
 }
 
 export { createRouter, RouterError, FORBIDDEN_TOOL, type ModelRouter, type RoutedAnswer, type CompleteOptions, type CallPolicy, type PlannedAttempt } from './router.js';

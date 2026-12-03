@@ -5,7 +5,17 @@
 // Privacy: a request carries only what the caller put in it; the router never reads the database and
 // never adds data. Every adapter call runs inside aiChannel (ai/channel.ts), so a database transaction a
 // caller opens while the router is working still gets app.ai_channel = '1' (the payroll / RH wall).
-import type { ModelDocument } from '../client.js';
+//
+// This file is data shapes only: it imports nothing from a model client (the payroll model scan treats a
+// client import as a model entry point). ChatDocument mirrors ai/client.ts ModelDocument; a compile-time
+// check in adapters/model-client.ts keeps the two identical.
+
+/** A document a request may carry (same shape and mimes as ai/client.ts ModelDocument). */
+export interface ChatDocument {
+  mime: 'application/pdf' | 'image/jpeg' | 'image/png' | 'image/webp';
+  data: Buffer;
+  title: string;
+}
 
 export const WORKFLOWS = [
   'voice_chat',
@@ -119,7 +129,7 @@ export interface ChatRequest {
   /** Same for every company (sector pack, tool guide): the cacheable prefix. May be ''. */
   cacheable: string;
   messages: ChatMessage[];
-  documents?: ModelDocument[];
+  documents?: ChatDocument[];
   tools?: ToolDeclaration[];
   jsonSchema?: Record<string, unknown>;
   /** Overrides the route's maxOutputTokens (an adapter may raise it to its own floor). */

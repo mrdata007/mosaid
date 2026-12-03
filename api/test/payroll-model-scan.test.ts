@@ -165,6 +165,11 @@ const PAY_NAMES = /\b(?:payroll|payslips|pay_runs|salary_advances)\.|\b(?:public
 
 const DYNAMIC_URLS = [
   'ai/gemini.ts: fetch(url, init)',
+  // Model router (reviewed 2026-12-03): google.ts = fixed GOOGLE_GENERATE_BASE + a GEMINI_MODEL_RE model name;
+  // bedrock.ts = https://bedrock-runtime.<AWS_REGION_RE region>.amazonaws.com + a fixed path (model id
+  // checked by BEDROCK_MODEL_RE and URI-encoded). No environment variable can change either host.
+  'ai/router/adapters/bedrock.ts: fetch(url, init)',
+  'ai/router/adapters/google.ts: fetch(url, init)',
   'text-chat/client.ts: fetch(url, init)',
   'voice-chat/live.ts: new WebSocket(url, { headers } as unknown as string[])',
 ];

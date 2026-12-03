@@ -2,8 +2,17 @@
 // the Gemini Interactions reader (ai/gemini.ts). Their requests are fixed (Claude effort medium, Gemini
 // thinking high, no tool): a route asking for anything else is answered 'unsupported' before any call,
 // so nothing is billed and nothing behaves differently from today.
-import { ModelCallError, type ModelClient, type ModelUsage } from '../../client.js';
-import { AdapterError, NO_CHAT_USAGE, type ChatAdapter, type ChatAnswer, type ChatRequest, type ChatUsage, type ProviderName, type RouteOptions } from '../types.js';
+//
+// Every call runs inside aiChannel here too (not only in the router), so the wrapped client keeps the
+// payroll / RH wall whoever calls the adapter (the evaluation harness calls adapters directly).
+import { aiChannel } from '../../channel.js';
+import { ModelCallError, type ModelClient, type ModelDocument, type ModelUsage } from '../../client.js';
+import { AdapterError, NO_CHAT_USAGE, type ChatAdapter, type ChatAnswer, type ChatDocument, type ChatRequest, type ChatUsage, type ProviderName, type RouteOptions } from '../types.js';
+
+// Compile-time: the router's document shape and the clients' are the same, both ways.
+type Same<A, B> = [A] extends [B] ? ([B] extends [A] ? true : false) : false;
+const documentShapesMatch: Same<ChatDocument, ModelDocument> = true;
+void documentShapesMatch;
 
 const fromModelUsage = (u: ModelUsage): ChatUsage => ({
   inputTokens: u.inputTokens + u.cacheReadTokens + u.cacheWriteTokens,
@@ -31,7 +40,7 @@ export function modelClientAdapter(provider: Extract<ProviderName, 'anthropic' |
   return {
     provider,
     tiers: ['standard'],
-    async complete(model: string, options: RouteOptions, req: ChatRequest, signal: AbortSignal): Promise<ChatAnswer> {
+    complete: aiChannel(async (model: string, options: RouteOptions, req: ChatRequest, signal: AbortSignal): Promise<ChatAnswer> => {
       const instruction = instructionOf(req);
       const unsupported =
         instruction === null ||
@@ -59,7 +68,7 @@ export function modelClientAdapter(provider: Extract<ProviderName, 'anthropic' |
         if (e instanceof ModelCallError) throw new AdapterError(e.code, fromModelUsage(e.usage));
         throw new AdapterError(signal.aborted ? 'model_timeout' : 'model_error');
       }
-    },
+    }),
   };
 }
 
