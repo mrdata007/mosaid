@@ -156,6 +156,8 @@ describe('P1-17 (1173): a gérant outside the CNSS gets his payslip PDF; anyone 
         await q(`SELECT app.employee_pay_facts_set_once($1, $2, '2026-01-01', 0, 'marie', NULL, 'virement')`, [randomUUID(), e]);
       }
     });
+    // 1178 guard (lead, #305): this fixture starts its payroll after January; its staff had no earlier pay this year.
+    await payrollNoEarlierPay(t, owner, 2026);
     const run = ((await runOp(exec, entry('payroll.run_open'), 'rh', { clientEventId: randomUUID(), year: 2026, month: 3 })) as { id: string }).id;
     // The salarié has no CNSS number yet: RH acknowledges it so the run can be posted (0970 no_cnss_number).
     await t.asUser({ ...owner, userId: c.userIds.rh }, (q) =>
