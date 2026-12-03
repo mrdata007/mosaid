@@ -116,10 +116,11 @@ test('desktop motion follows width, pointer capability and the live reduced-moti
   await expect(page.locator('.o-home')).toHaveCSS('animation-name', 'none');
 });
 
-test('the sign-in card follows the desktop motion preference and the PIN accepts input immediately', async ({ page, isMobile }) => {
+// the PIN sign-in is the split screen since the login redesign: its form half (.mo-auth__pane) takes the card's entry
+test('the sign-in form follows the desktop motion preference and the PIN accepts input immediately', async ({ page, isMobile }) => {
   await mockApi(page, { routes: { 'GET /v1/web/session': { status: 200, body: { state: 'signed_out', displayName: 'Samir Démo' } } } });
   await page.goto('/');
-  const card = page.locator('.mo-auth__card');
+  const card = page.locator('.mo-auth__pane');
   await expect(card).toHaveCSS('animation-name', isMobile ? 'none' : 'mo-screen-enter');
   const pin = card.locator('.mo-auth__pin');
   await expect(pin).toBeFocused();

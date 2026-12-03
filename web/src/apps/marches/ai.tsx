@@ -14,6 +14,7 @@ import { request } from '../../api/client';
 import { opKey, useApiClient, useOp } from '../../api/query';
 import type { Transport } from '../../api/transport';
 import { useSession } from '../../auth/session';
+import { useAiGate } from '../../terms/ai-gate';
 import { useLabel } from '../../shell/context';
 import { Dialog } from '../../views/dialog/Dialog';
 import { Empty, ErrorState, Loading } from '../../views/states/states';
@@ -246,6 +247,7 @@ export function AiPanel({ rec }: { rec: Tender }) {
   const list = useOp(aiProposalsList, { tenderId: rec.id });
   const [reading, setReading] = useState(false);
   const [going, setGoing] = useState(false);
+  const aiGate = useAiGate();
   const [goError, setGoError] = useState<unknown>(null);
   const [goRun, setGoRun] = useState<{ id: string; status: Run } | null>(null);
   const goKey = useRef<string | null>(null);
@@ -281,10 +283,10 @@ export function AiPanel({ rec }: { rec: Tender }) {
         <section className="o-mp-ai__run" aria-label={label(mk('tabs.ai'))}>
           <p className="o-mp-muted">{label(mk('ai.help'))}</p>
           <div className="o-mp-buttons">
-            <button type="button" className="o-btn o-btn--secondary" disabled={readOff || rec.driveFolderId === null} onClick={() => setReading(true)}>
+            <button type="button" className="o-btn o-btn--secondary" disabled={readOff || rec.driveFolderId === null} onClick={() => aiGate(() => setReading(true))}>
               {label(mk('ai.read'))}
             </button>
-            <button type="button" className="o-btn o-btn--secondary" disabled={goOff} onClick={() => void askGo()}>
+            <button type="button" className="o-btn o-btn--secondary" disabled={goOff} onClick={() => aiGate(() => void askGo())}>
               {label(mk('ai.go'))}
             </button>
             {budget.blocked ? (

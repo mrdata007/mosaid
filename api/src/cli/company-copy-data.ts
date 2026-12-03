@@ -63,7 +63,8 @@ export async function prepareCopy(db: Db, source: string, target: string) {
   await db.query(
     `INSERT INTO copy_notices SELECT notice_id FROM public.tenders WHERE company_id=$1 AND notice_id IS NOT NULL
     UNION SELECT notice_id FROM public.tender_notice_marks WHERE company_id=$1
-    UNION SELECT notice_id FROM public.tender_pv_revisions WHERE company_id=$1 AND notice_id IS NOT NULL`,
+    UNION SELECT notice_id FROM public.tender_pv_revisions WHERE company_id=$1 AND notice_id IS NOT NULL
+    UNION SELECT notice_id FROM public.tender_history_entries WHERE company_id=$1 AND notice_id IS NOT NULL`,
     [source],
   );
   await db.query(

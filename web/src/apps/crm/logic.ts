@@ -81,11 +81,11 @@ export const orderedHint = (r: { state: OppState; quotes: { ordered: boolean }[]
 /** Initial of a name for a drawn avatar. */
 export const initial = (name: string) => name.trim().charAt(0).toUpperCase();
 
-/** A "YYYY-MM" month (Prévision groups) -> "novembre 2026"; anything else unchanged. */
-export function monthLabel(key: string | null): string | null {
+/** A "YYYY-MM" month (Prévision groups) -> "novembre 2026" / "نونبر 2026"; anything else unchanged. */
+export function monthLabel(key: string | null, language: string = i18n.language): string | null {
   if (!key || !/^\d{4}-\d{2}$/.test(key)) return key;
   const [y, m] = key.split('-').map(Number) as [number, number];
-  return new Intl.DateTimeFormat('fr-MA', { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(Date.UTC(y, m - 1, 15)));
+  return new Intl.DateTimeFormat(language === 'ar' ? 'ar-MA' : 'fr-MA', { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(Date.UTC(y, m - 1, 15)));
 }
 
 export { moneyInput, parseMoney };

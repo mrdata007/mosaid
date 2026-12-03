@@ -144,6 +144,10 @@ export * from './ops/finance.js';
 import { PORTAL_OPS } from './ops/portal.js';
 export * from './ops/portal.js';
 
+// 1130-1132: in-app acceptance of the CGU, privacy, AI data and guidelines texts
+import { TERMS_OPS } from './ops/terms.js';
+export * from './ops/terms.js';
+
 /** Every public operation. The API registry must hold exactly these (api/test/registry-meta). */
 export const ALL_OPS: readonly OpDef[] = [...CORE_OPS, ...AUTH_OPS, ...PEOPLE_OPS, ...CATALOG_OPS, ...STOCK_OPS, ...PRODUCTION_OPS, ...PARTNERS_OPS, ...SALES_OPS, ...INVOICING_OPS, ...ANALYSIS_OPS, ...CHATTER_OPS, ...ACCOUNTING_OPS, ...MONEY_OPS, ...OPENING_ITEMS_OPS, ...PURCHASING_OPS, ...INVENTORY_OPS, ...PLAN_OPS, ...DRIVE_OPS, ...SITES_OPS, ...PROJECTS_OPS, ...ATTENDANCE_OPS, ...TENDERS_OPS, ...CONTRACTS_OPS, ...NOTICES_OPS, ...RECO_OPS, ...NOTICE_AI_OPS, ...WHOLESALE_OPS, ...PORTFOLIO_OPS, ...RETURNS_OPS, ...CREDIT_OPS, ...REPS_OPS, ...VOICE_OPS, ...VOICE_CHAT_OPS, ...CONNECTORS_OPS, ...INBOX_OPS, ...AI_OPS, ...PACK_OPS, ...CRM_OPS, ...MAIL_OPS, ...IMPORTS_OPS, ...LEDGER_OPS,
   // Pre-wiring 2026-11-25 (L2, L3)
@@ -180,6 +184,8 @@ export const ALL_OPS: readonly OpDef[] = [...CORE_OPS, ...AUTH_OPS, ...PEOPLE_OP
   ...TEXT_CHAT_OPS,
   // W5-7 Customer portal company-side ops (1250-1255)
   ...PORTAL_OPS,
+  // 1130-1132: terms.pending / terms.text / terms.overview (terms.accept is the POST /v1/terms/accept route)
+  ...TERMS_OPS,
 ];
 
 export * from './procurement.js';

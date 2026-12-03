@@ -139,9 +139,10 @@
   30% { transform: translateY(-5px); }
 }
 
+/* from a small, faint badge, never from nothing (scale 0 reads as a glitch) */
 @keyframes mo-mascot-pop {
-  from { transform: scale(0); }
-  to { transform: scale(1); }
+  from { transform: scale(0.8); opacity: 0; }
+  to { transform: scale(1); opacity: 1; }
 }
 
 @media (prefers-reduced-motion: reduce) {

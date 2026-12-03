@@ -4,6 +4,8 @@ import { z } from '@erp/contract';
 import { providerFromEnv, smsNeedsEmail, type RecoveryProviders } from './auth/recovery-http.js';
 import { parseMasterKey, type MasterKey } from './files/crypto.js';
 import { MIN_SECRET_LENGTH } from './mail/unsub.js';
+import { loadPrices, loadRoutes, type Price } from './ai/router/routes.js';
+import type { RouteTable } from './ai/router/types.js';
 
 const LOG_LEVELS = ['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent'] as const;
 
@@ -148,6 +150,14 @@ const EnvSchema = z.object({
   PORTAL_PEPPER: z.string().optional(),
   PORTAL_IP_MAX_PER_MIN: z.coerce.number().int().min(1).default(30),
   PORTAL_PDF_MAX_PER_MIN: z.coerce.number().int().min(1).default(15),
+  // AI model router (groundwork after launch, api/src/ai/router): a JSON object overriding the route of
+  // some workflows ({"text_chat": {"model": "gemini-4-hydrogen"}}). Absent = every workflow keeps the model
+  // it uses today. Checked at start (a bad entry names the workflow, never a value). Nothing reads the
+  // table yet: no workflow is routed through it before Ali's go after the launch.
+  AI_ROUTES: z.string().optional(),
+  // Extra model prices for the router's cost log (JSON: model -> USD per million tokens). Absent = the
+  // prices the database already knows.
+  AI_PRICES: z.string().optional(),
 });
 
 const LOOPBACK_HOSTS = new Set(['127.0.0.1', '::1', 'localhost']);
@@ -271,6 +281,10 @@ export interface Config {
   portalIpMax?: number;
   /** W5-7 Customer portal: per-session PDF/file downloads per minute; absent = 15. */
   portalPdfMaxPerMin?: number;
+  /** AI model router routes (AI_ROUTES over the defaults); absent = the defaults. Not used by any workflow yet. */
+  aiRoutes?: RouteTable;
+  /** AI model router price table (AI_PRICES over the defaults). */
+  aiPrices?: Record<string, Price>;
 }
 
 /** MCP settings from the environment (null = off). Pushes the names of bad variables onto `bad`. */
@@ -400,6 +414,18 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
   if (portalPepper !== undefined && portalPepper.length < 32) bad.push('PORTAL_PEPPER');
   // Production must never share the erp_api pool for portal routes: require dedicated erp_portal URL.
   if (e.NODE_ENV === 'production' && !e.PORTAL_DATABASE_URL?.trim()) bad.push('PORTAL_DATABASE_URL');
+  let aiRoutes: RouteTable | undefined;
+  let aiPrices: Record<string, Price> | undefined;
+  try {
+    aiRoutes = loadRoutes(e.AI_ROUTES, { production: e.NODE_ENV === 'production' });
+  } catch {
+    bad.push('AI_ROUTES');
+  }
+  try {
+    aiPrices = loadPrices(e.AI_PRICES);
+  } catch {
+    bad.push('AI_PRICES');
+  }
   if (bad.length > 0) throw new Error(`config_invalid: ${bad.join(', ')}`);
   return {
     databaseUrl: e.DATABASE_URL,
@@ -446,6 +472,8 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
     ...(portalPepper !== undefined ? { portalPepper } : {}),
     portalIpMax: e.PORTAL_IP_MAX_PER_MIN,
     portalPdfMaxPerMin: e.PORTAL_PDF_MAX_PER_MIN,
+    ...(aiRoutes !== undefined ? { aiRoutes } : {}),
+    ...(aiPrices !== undefined ? { aiPrices } : {}),
     ...(mailUnsubscribeSecret !== undefined ? { mailUnsubscribeSecret } : {}),
   };
 }

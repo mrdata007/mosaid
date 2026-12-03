@@ -635,5 +635,39 @@
         "bad_encoding": "Encodage du CSV illisible : enregistrez-le en UTF-8."
       }
     }
+  },
+  "scan": {
+    "open": "Scanner",
+    "openLabel": "Scanner un code-barres avec la caméra",
+    "close": "Fermer le scanner",
+    "torchOn": "Allumer la lampe",
+    "torchOff": "Éteindre la lampe",
+    "aim": "Visez le code-barres avec la caméra.",
+    "looking": "Recherche…",
+    "done": "Terminé",
+    "unknown": "Code inconnu : {{code}}",
+    "notACode": "Ce code n'est pas un code d'article : {{code}}",
+    "failed": "Lecture impossible. Vérifiez la connexion et réessayez.",
+    "typeQty": "Saisir la quantité après chaque scan",
+    "howMany": "Combien ? (en {{unit}})",
+    "qtyInvalid": "Tapez un nombre plus grand que 0.",
+    "add": "Ajouter",
+    "cancel": "Annuler",
+    "link": "Associer à un article",
+    "linkTitle": "Associer le code {{code}}",
+    "linkFind": "Cherchez l'article (nom ou référence), puis touchez-le.",
+    "linkNone": "Aucun article trouvé.",
+    "linkTaken": "Ce code est déjà sur un autre article.",
+    "linkForbidden": "Vous n'avez pas le droit de modifier les articles.",
+    "linkFailed": "Le code n'a pas été enregistré. Réessayez.",
+    "linked": "Code {{code}} associé à {{item}}.",
+    "camera": {
+      "starting": "Ouverture de la caméra…",
+      "denied": "La caméra est refusée. Autorisez-la dans les réglages du navigateur, ou tapez le code dans la recherche.",
+      "nocamera": "Pas de caméra sur cet appareil. Tapez le code dans la recherche.",
+      "insecure": "La caméra ne marche que sur une adresse sécurisée (https). Tapez le code dans la recherche.",
+      "error": "La caméra n'a pas pu s'ouvrir. Fermez et réessayez.",
+      "readerFailed": "Le lecteur de codes n'a pas pu se charger. Vérifiez la connexion et réessayez."
+    }
   }
 }

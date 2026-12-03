@@ -8,7 +8,7 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useLocation } from 'react-router';
-import logoUrl from '../assets/mosaid-logo.svg';
+import { MosaidLogo } from '../shell/MosaidLogo';
 import { ApiFailure } from '../api/errors';
 import { AuthError } from '../auth/AuthCard';
 import { useSession } from '../auth/session';
@@ -30,7 +30,7 @@ function ConsentCard({ title, busy, children }: { title: string; busy?: boolean;
   return (
     <main className="mo-auth mo-consent" aria-busy={busy || undefined}>
       <section className="mo-auth__card mo-consent__card" aria-labelledby="mo-consent-title">
-        <img className="mo-auth__logo mo-consent__logo" src={logoUrl} alt={t('logo')} />
+        <MosaidLogo className="mo-auth__logo mo-consent__logo" alt={t('logo')} />
         <h1 id="mo-consent-title" className="mo-auth__title">
           {title}
         </h1>

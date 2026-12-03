@@ -275,10 +275,16 @@
   font: inherit;
   text-decoration: underline;
 }
+/* not ready yet (every sign-in card and the PIN dialog): still the indigo button, in its light tint with dark indigo
+   text (readable); the dark theme's tint is a deep violet, so the label takes the strong ink there */
 [data-customer] .mo-auth__submit:disabled {
-  background: var(--o-color-border);
-  color: var(--o-color-text);
+  background: var(--o-color-primary-light);
+  color: var(--o-color-selection-text);
   opacity: 1;
+}
+
+[data-customer][data-theme="dark"] .mo-auth__submit:disabled {
+  color: var(--o-color-text-strong);
 }
 
 /* Password sign-in (no_device, "Autre compte"): split screen on desktop, one column on a phone. Neutral surfaces;
@@ -291,24 +297,12 @@
   align-content: start;
   padding: 0;
   background: var(--o-color-surface);
-  /* no grey flash on a tapped control: each one below has its own pressed state */
-  -webkit-tap-highlight-color: transparent;
 }
 
 /* controls answer the tap at once (no double-tap-zoom wait) and a long press does not select their words */
 .mo-auth--split button {
   touch-action: manipulation;
   user-select: none;
-}
-
-/* the wordmark is dark ink: the dark theme shows the copy with the white word and the indigo m */
-.mo-auth--split .mo-auth__logo--dark,
-[data-theme="dark"] .mo-auth--split .mo-auth__logo--light {
-  display: none;
-}
-
-[data-theme="dark"] .mo-auth--split .mo-auth__logo--dark {
-  display: block;
 }
 
 .mo-auth__pane {
@@ -403,7 +397,23 @@
   border-color: var(--mo-danger-ink);
 }
 
+/* the PIN on the split screen: a full-width field like the others, its six digits spaced */
+.mo-auth--split .mo-auth__pin {
+  inline-size: 100%;
+  block-size: var(--mo-s-10);
+  color: var(--o-color-text-strong);
+}
+
+.mo-auth--split .mo-auth__pin:focus-visible {
+  border-color: var(--o-color-primary);
+}
+
+.mo-auth--split .mo-auth__pin[aria-invalid="true"] {
+  border-color: var(--mo-danger-ink);
+}
+
 /* a refused field keeps its red when focused: the ring takes the danger colour instead of the indigo */
+[data-customer] .mo-auth--split .mo-auth__pin[aria-invalid="true"]:focus-visible,
 [data-customer] .mo-auth--split .mo-auth__input[aria-invalid="true"]:focus-visible {
   outline-color: var(--mo-danger-ink);
 }
@@ -489,30 +499,22 @@
   font-size: var(--mo-text-lg);
 }
 
-/* not ready yet: still the indigo button, in its light tint with dark indigo text (readable); while signing in it keeps its full colour */
-[data-customer] .mo-auth--split .mo-auth__submit:disabled {
-  background: var(--o-color-primary-light);
-  color: var(--o-color-selection-text);
-  opacity: 1;
-}
-
-/* the dark theme's light tint is a deep violet: the label takes the strong ink to stay readable */
-[data-customer][data-theme="dark"] .mo-auth--split .mo-auth__submit:disabled {
-  color: var(--o-color-text-strong);
-}
-
+/* while signing in it keeps its full colour */
 [data-customer] .mo-auth--split .mo-auth__submit[aria-busy="true"] {
   background: var(--o-color-primary);
   color: var(--o-color-on-primary);
   cursor: progress;
 }
 
-/* pressed: a small give under the finger or the mouse (--mo-fast is 0 ms with reduced motion) */
-[data-customer] .mo-auth--split .mo-auth__submit {
-  transition:
-    transform var(--mo-fast) var(--mo-ease),
-    background-color var(--mo-fast) var(--mo-ease),
-    color var(--mo-fast) var(--mo-ease);
+/* pressed: a small give under the finger or the mouse; timed only where the app allows motion (customer-motion.css:
+   a desktop with a mouse), instant on a phone; none with reduced motion */
+@media screen and (width >= 64em) and (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  [data-customer] .mo-auth--split .mo-auth__submit {
+    transition:
+      transform var(--mo-fast) var(--mo-ease),
+      background-color var(--mo-fast) var(--mo-ease),
+      color var(--mo-fast) var(--mo-ease);
+  }
 }
 
 @media (prefers-reduced-motion: no-preference) {

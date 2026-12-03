@@ -17,7 +17,9 @@
     "review": "PV enregistré. Vérifiez le résultat du rapprochement.",
     "size": "Utilisez un fichier de 12 Mo maximum.",
     "invalid": "Le PV est illisible ou incomplet. Vérifiez le lot et les données du document.",
-    "unavailable": "Import indisponible. Vous pouvez réessayer avec le même fichier."
+    "unavailable": "Import indisponible. Vous pouvez réessayer avec le même fichier.",
+    "ref": "N° consultation portail",
+    "org": "Acronyme organisme"
   },
   "app": "Marchés publics",
   "menu": {
@@ -520,6 +522,7 @@
     "ai_unavailable": "L'IA n'est pas disponible sur ce serveur pour le moment. Réessayez plus tard.",
     "ai_disabled": "L'IA n'est pas activée pour votre société.",
     "ai_budget_exceeded": "Budget IA du mois atteint : la lecture n'a pas été lancée.",
+    "ai_data_not_accepted": "IA coupée : le propriétaire doit accepter le document « Données et IA » dans Paramètres › Documents acceptés.",
     "ai_busy": "Une tâche IA est déjà en cours sur cet appel d'offres. Attendez qu'elle se termine.",
     "ai_lines_exist": "Le bordereau a déjà des lignes : videz-le ou décochez les lignes.",
     "too_many": "20 alertes maximum : supprimez-en une.",
@@ -1077,7 +1080,12 @@
     "status": "État",
     "approve": "Approuver",
     "approvedOn": "Approuvé le {{date}}",
-    "vatHint": "La TVA est calculée par le serveur au taux de la révision ({{rate}})."
+    "vatHint": "La TVA est calculée par le serveur au taux de la révision ({{rate}}).",
+    "vatRate": "Taux de TVA",
+    "vatDefault": "Taux de la révision ({{rate}})",
+    "vatNone": "Sans taux (délai uniquement)",
+    "vatRequired": "Choisissez un taux de TVA pour une variation de montant.",
+    "vatHintNoRevision": "Ce marché n'a pas de taux de révision : choisissez un taux de TVA uniquement si l'avenant modifie le montant."
   },
   "rec": {
     "addProvisoire": "Réception provisoire",
@@ -2043,7 +2051,8 @@
       },
       "result": {
         "gagne": "Gagné",
-        "perdu": "Perdu"
+        "perdu": "Perdu",
+        "public": "Résultat public"
       },
       "field": {
         "decidedOn": "Date du résultat",
@@ -2211,5 +2220,76 @@
       "restauration": "Restauration et alimentation"
     },
     "error": "La lecture de l'IA n'a pas pu être chargée."
+  },
+  "bidPrice": {
+    "title": "Aide au prix de l'offre",
+    "indicative": "Indicatif",
+    "scope": "Lot analysé",
+    "wholeTender": "Appel d'offres entier",
+    "wholeNotice": "Avis entier",
+    "bandSentence": "Fourchette légale indicative ({{nature}}) : entre {{lowPct}} et {{highPct}} par rapport à l'estimation de l'acheteur. Aucun prix n'est rempli automatiquement.",
+    "minLegal": "Plancher légal",
+    "estimate": "Estimation",
+    "maxLegal": "Plafond légal",
+    "ourBid": "Votre offre",
+    "barLabel": "Positionnement par rapport à la bande légale et aux attributions passées",
+    "tooLow": "Trop bas",
+    "safeBand": "Bande légale",
+    "tooHigh": "Trop cher",
+    "pastRange": "Attributions passées (P25–P75)",
+    "belowCost": "Sous votre coût",
+    "noEstimate": "Estimation de l'acheteur absente : la bande légale ne peut pas être calculée.",
+    "noNature": "Nature du marché absente : la bande légale ne peut pas être calculée.",
+    "comparablesCount_zero": "0 marché comparable",
+    "comparablesCount_one": "{{count}} marché comparable",
+    "comparablesCount_other": "{{count}} marchés comparables",
+    "confidence": {
+      "faible": "Faible",
+      "ok": "Solide"
+    },
+    "insufficient": "Pas assez de marchés comparables (3 minimum requis pour afficher une fourchette).",
+    "p25": "Quartile bas (P25)",
+    "median": "Médiane",
+    "p75": "Quartile haut (P75)",
+    "clippedNote": "Fourchette bornée à l'intérieur de la bande légale.",
+    "listLabel": "Liste des marchés comparables",
+    "lotWithWinner": "{{lot}} — {{winner}}",
+    "col": {
+      "lot": "Lot / Objet",
+      "buyer": "Acheteur",
+      "date": "Date",
+      "estimate": "Estimation",
+      "winningPct": "% attribution"
+    },
+    "zone": {
+      "too_low": "Trop bas",
+      "safe": "Dans la bande",
+      "too_high": "Trop cher"
+    },
+    "addResult": {
+      "button": "Ajouter un résultat",
+      "title": "Ajouter un résultat public",
+      "help": "Saisissez un résultat d'attribution lu sur le portail pour enrichir vos comparables internes.",
+      "submit": "Enregistrer le résultat",
+      "saved": "Résultat public enregistré.",
+      "decidedOn": "Date d'attribution",
+      "winningAmount": "Montant attribué (DH)",
+      "error": {
+        "decidedOn": "Indiquez une date d'attribution valide (jj/mm/aaaa).",
+        "buyerName": "Indiquez le nom de l'acheteur.",
+        "object": "Indiquez l'objet du marché ou du lot.",
+        "estimate": "Indiquez une estimation valide supérieure à 0.",
+        "winning": "Indiquez un montant attribué valide supérieur à 0.",
+        "lotNo": "Le numéro de lot doit être compris entre 1 et 999."
+      }
+    },
+    "switch": {
+      "title": "Aide au prix des offres",
+      "help": "Affiche à titre indicatif la bande légale (Décret 2-22-431) et vos attributions passées comparables sur les appels d'offres et les avis.",
+      "turnOn": "Activer",
+      "turnOff": "Désactiver",
+      "enabled": "Aide au prix activée.",
+      "disabled": "Aide au prix désactivée."
+    }
   }
 }

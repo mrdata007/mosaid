@@ -53,6 +53,8 @@ import { PAYROLL_OCCASIONAL_ENTRIES } from './payroll-occasional.js';
 import { PAYROLL_CNSS_ENTRIES, PAYROLL_CNSS_INTERNAL_ENTRIES } from './payroll-cnss.js';
 // Payroll C11 (1110-1111): the annual salary declaration
 import { PAYROLL_DTS_ENTRIES, PAYROLL_DTS_INTERNAL_ENTRIES } from './payroll-dts.js';
+// 1130-1132: in-app acceptance of the CGU, privacy, AI data and guidelines texts
+import { TERMS_ENTRIES, TERMS_INTERNAL_ENTRIES } from './terms.js';
 // 1177-1179: the opening year to date of a mid-year start
 import { PAYROLL_OPENING_ENTRIES } from './payroll-opening.js';
 import { LEDGER_ENTRIES } from './ledger.js';
@@ -132,6 +134,8 @@ export const REGISTRY: ReadonlyMap<string, RegistryEntry> = toRegistry([
   ...PAYROLL_CNSS_ENTRIES,
   // Payroll C11 (1110-1111): the annual salary declaration (DGI état 9421)
   ...PAYROLL_DTS_ENTRIES,
+  // 1130-1132: the sign-in gate, one text, Paramètres > Documents acceptés
+  ...TERMS_ENTRIES,
   // 1177-1179: the opening year to date of a mid-year start
   ...PAYROLL_OPENING_ENTRIES,
   // sage-task-3
@@ -166,4 +170,6 @@ export const INTERNAL_REGISTRY: ReadonlyMap<string, RegistryEntry> = toRegistry(
   ...PAYROLL_CNSS_INTERNAL_ENTRIES,
   // Payroll C11: the DTS file route's read + export trace
   ...PAYROLL_DTS_INTERNAL_ENTRIES,
+  // 1130: POST /v1/terms/accept
+  ...TERMS_INTERNAL_ENTRIES,
 ]);

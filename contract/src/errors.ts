@@ -100,6 +100,10 @@ export const DB_CODES = [
   // 0140 / 0141 Marchés AI (409): the AI task is off for this company (switch set by us), the
   // month's AI budget would be passed by the next call, another AI task runs on this tender.
   'ai_budget_exceeded',
+  // 1131 (409): the company's owner has not accepted the latest 'ai_data' text: no AI or voice call leaves.
+  'ai_data_not_accepted',
+  // 1130 (409): the text accepted is not the latest version of its kind, or not the exact text stored.
+  'terms_outdated',
   'ai_busy',
   'ai_disabled',
   // 0054: stock.revalue when the value changed since the user saw it.

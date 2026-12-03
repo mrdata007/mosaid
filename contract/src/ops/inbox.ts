@@ -43,6 +43,8 @@ export const INBOX_REASONS = [
   'apply_failed',
   // 0422: the plan's monthly AI document quota is reached (not read, nothing charged).
   'ai_doc_quota',
+  // 1131: the owner has not accepted the AI data text (voice and AI off for the company): not read, nothing sent.
+  'ai_data_off',
 ] as const;
 /** Pages per item. */
 export const INBOX_MAX_PAGES = 10;
