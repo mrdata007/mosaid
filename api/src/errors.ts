@@ -87,6 +87,8 @@ const CONFLICT: readonly DbCode[] = [
   'owner_transfer_expired',
   'nominee_no_pin',
   'nominee_pin_reset',
+  'nominee_no_recovery',
+  'owner_shop_account',
   'phone_taken',
   'project_closed',
   'project_not_closable',

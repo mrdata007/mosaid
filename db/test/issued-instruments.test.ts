@@ -531,7 +531,7 @@ it('keeps a free-payee clearance comment out of the rejection reason', async () 
   expect(await value(who,'SELECT app.issued_get($1) AS v',[paper])).toMatchObject({ outcome: 'cashed', rejectReason: null });
 });
 
-it.each(['paper','payment'] as const)('uses the handover actor and skips inactive owners for a background %s rejection', async source => {
+it.each(['paper','payment'] as const)('uses the handover actor and notifies only the active owner for a background %s rejection', async source => {
   const { c, who, confirmed, give } = await ledgerIssuer();
   const paper = await confirmed('cheque', 7800, source === 'paper' ? { supplier_id: null } : {});
   await give(paper);

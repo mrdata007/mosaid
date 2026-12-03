@@ -79,6 +79,10 @@ CREATE FUNCTION app._assert_single_owner(p_company_id uuid) RETURNS void
     v_bad record;
   BEGIN
     -- Lock order matches app.assert_company_has_owner (0013): serialize concurrent owner changes per company.
+    -- This relies on READ COMMITTED (the API's isolation level for writes): after waiting on the company
+    -- lock, the count below sees the other transaction's committed owner row. Under REPEATABLE READ or
+    -- SERIALIZABLE the snapshot is taken before the wait, so two concurrent inserts could both pass.
+    -- Do not run membership writes at a higher isolation level without revisiting this check.
     PERFORM 1 FROM public.companies WHERE id = p_company_id FOR UPDATE;
     IF (
       SELECT count(*)
@@ -99,7 +103,7 @@ CREATE FUNCTION app._assert_single_owner(p_company_id uuid) RETURNS void
      LIMIT 1;
     IF FOUND THEN
       IF v_bad.is_shop_account THEN
-        RAISE EXCEPTION 'draft_only_role';
+        RAISE EXCEPTION 'owner_shop_account';
       END IF;
       RAISE EXCEPTION 'last_owner';
     END IF;

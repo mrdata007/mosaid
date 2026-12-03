@@ -61,14 +61,14 @@ describe('1085 membership single-owner trigger (impossible by any path)', () => 
   it('blocks direct INSERT / UPDATE as app_owner or owner creating a second owner', async () => {
     expect(await ownerCount(A.companyId)).toBe(1);
 
-    // Owner direct SQL UPDATE on memberships
+    // Owner direct SQL UPDATE on memberships: no column privilege since 1296 (the ops are the only path)
     await expect(
       as(ctx(A, 'owner'), 'UPDATE public.memberships SET role_id = $1 WHERE company_id = $2 AND user_id = $3', [
         A.roleIds.owner,
         A.companyId,
         A.userIds.admin,
       ]),
-    ).rejects.toThrow('owner_role_not_assignable');
+    ).rejects.toThrow(/permission denied/);
 
     // app_owner / superuser direct UPDATE on memberships
     await expect(
@@ -457,5 +457,61 @@ describe('1086 owner transfer (request, confirm, cancel, audit, reversible only 
     expect(req2!.id).not.toBe(tid);
     const [oldRow] = await t.asAdmin((q) => q<{ status: string }>('SELECT status FROM public.owner_transfers WHERE id = $1', [tid]));
     expect(oldRow?.status).toBe('expired');
+  });
+
+  it('refuses a nominee with no recovery route (no phone, no verified e-mail) at request and at confirm', async () => {
+    const G = await seedCompany(t, 'Atelier Route');
+    await seedPin([G.userIds.office]);
+    const strip = () => t.asAdmin((q) =>
+      q(`UPDATE auth.credentials SET phone_e164 = NULL, email = 'nominee@example.test', email_verified_at = NULL WHERE user_id = $1`, [G.userIds.office]));
+    await strip();
+    await expect(
+      as(ctx(G, 'owner'), 'SELECT app.request_owner_transfer($1, $2)', [G.userIds.office, G.roleIds.admin]),
+    ).rejects.toThrow('nominee_no_recovery');
+    // A verified e-mail is a route.
+    await t.asAdmin((q) => q('UPDATE auth.credentials SET email_verified_at = now() WHERE user_id = $1', [G.userIds.office]));
+    const [req] = await as<{ id: string }>(
+      ctx(G, 'owner'), 'SELECT app.request_owner_transfer($1, $2)::text AS id', [G.userIds.office, G.roleIds.admin]);
+    // Lost before accepting -> refused at confirm, nothing changes.
+    await strip();
+    await expect(as(ctx(G, 'office'), 'SELECT app.confirm_owner_transfer($1)', [req!.id])).rejects.toThrow('nominee_no_recovery');
+    expect(await as<{ o: boolean }>(ctx(G, 'owner'), 'SELECT app.is_owner() AS o')).toEqual([{ o: true }]);
+    // A phone alone is a route too.
+    await t.asAdmin((q) => q(`UPDATE auth.credentials SET phone_e164 = '+212691999001' WHERE user_id = $1`, [G.userIds.office]));
+    await as(ctx(G, 'office'), 'SELECT app.confirm_owner_transfer($1)', [req!.id]);
+    expect(await ownerCount(G.companyId)).toBe(1);
+    expect(await as<{ o: boolean }>(ctx(G, 'office'), 'SELECT app.is_owner() AS o')).toEqual([{ o: true }]);
+  });
+
+  it("security e-mail target: the giving owner's verified e-mail, once per event, only for the right caller", async () => {
+    const H = await seedCompany(t, 'Atelier Mail');
+    await seedPin([H.userIds.owner, H.userIds.office]);
+    const mailTo = (c: UserCtx, id: string, ev: string) =>
+      as<{ v: string | null }>(c, 'SELECT app.owner_transfer_mail_to($1, $2) AS v', [id, ev]).then((r) => r[0]!.v);
+    const [req] = await as<{ id: string }>(
+      ctx(H, 'owner'), 'SELECT app.request_owner_transfer($1, $2)::text AS id', [H.userIds.office, H.roleIds.admin]);
+    // No verified e-mail -> nothing to send (and the event is spent).
+    expect(await mailTo(ctx(H, 'owner'), req!.id, 'requested')).toBeNull();
+    await as(ctx(H, 'owner'), 'SELECT app.cancel_owner_transfer($1)', [req!.id]);
+    await t.asAdmin((q) =>
+      q(`UPDATE auth.credentials SET email = 'owner@example.test', email_verified_at = now() WHERE user_id = $1`, [H.userIds.owner]));
+
+    const [req2] = await as<{ id: string }>(
+      ctx(H, 'owner'), 'SELECT app.request_owner_transfer($1, $2)::text AS id', [H.userIds.office, H.roleIds.admin]);
+    // The nominee cannot read the owner's address on the request event.
+    expect(await mailTo(ctx(H, 'office'), req2!.id, 'requested')).toBeNull();
+    expect(await mailTo(ctx(H, 'owner'), req2!.id, 'requested')).toBe('owner@example.test');
+    expect(await mailTo(ctx(H, 'owner'), req2!.id, 'requested')).toBeNull();
+    // Not transferred yet.
+    expect(await mailTo(ctx(H, 'office'), req2!.id, 'transferred')).toBeNull();
+    await expect(mailTo(ctx(H, 'owner'), req2!.id, 'other')).rejects.toThrow('invalid_event');
+    // Another company never sees it.
+    expect(await mailTo(ctx(A, 'owner'), req2!.id, 'requested')).toBeNull();
+
+    await as(ctx(H, 'office'), 'SELECT app.confirm_owner_transfer($1)', [req2!.id]);
+    // Only the new owner who confirmed, once.
+    expect(await mailTo(ctx(H, 'owner'), req2!.id, 'transferred')).toBeNull();
+    expect(await mailTo(ctx(H, 'office'), req2!.id, 'transferred')).toBe('owner@example.test');
+    expect(await mailTo(ctx(H, 'office'), req2!.id, 'transferred')).toBeNull();
   });
 });

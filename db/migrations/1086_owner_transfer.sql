@@ -23,6 +23,9 @@ CREATE TABLE public.owner_transfers (
   expires_at     timestamptz NOT NULL DEFAULT (now() + interval '7 days'),
   decided_at     timestamptz,
   decided_by     uuid,
+  -- One security e-mail per event to the owner who gives up the company (see app.owner_transfer_mail_to).
+  requested_mailed_at   timestamptz,
+  transferred_mailed_at timestamptz,
   CHECK (from_user_id <> to_user_id),
   CHECK ((status = 'pending') = (decided_at IS NULL)),
   FOREIGN KEY (company_id, from_user_id) REFERENCES public.memberships (company_id, user_id),
@@ -257,9 +260,11 @@ CREATE FUNCTION app._check_owner_transfer_nominee(p_company uuid, p_to_user_id u
     v_to_u_active boolean;
     v_to_shop boolean;
     v_to_has_pin boolean;
+    v_to_has_route boolean;
   BEGIN
-    SELECT m.active, u.active, u.is_shop_account, (c.pin_hash IS NOT NULL)
-      INTO v_to_m_active, v_to_u_active, v_to_shop, v_to_has_pin
+    SELECT m.active, u.active, u.is_shop_account, (c.pin_hash IS NOT NULL),
+           (c.phone_e164 IS NOT NULL OR (c.email IS NOT NULL AND c.email_verified_at IS NOT NULL))
+      INTO v_to_m_active, v_to_u_active, v_to_shop, v_to_has_pin, v_to_has_route
       FROM public.memberships m
       JOIN public.users u ON u.id = m.user_id
       LEFT JOIN auth.credentials c ON c.user_id = m.user_id
@@ -273,6 +278,11 @@ CREATE FUNCTION app._check_owner_transfer_nominee(p_company uuid, p_to_user_id u
     END IF;
     IF NOT coalesce(v_to_has_pin, false) THEN
       RAISE EXCEPTION 'nominee_no_pin';
+    END IF;
+    -- Lead 2026-12-03: an owner must be able to recover his account, so the nominee needs a phone
+    -- or a verified e-mail on his credentials before he can be asked or can accept.
+    IF NOT coalesce(v_to_has_route, false) THEN
+      RAISE EXCEPTION 'nominee_no_recovery';
     END IF;
     -- Refuse if someone else reset the nominee's PIN or issued a credential sheet within the last 7 days
     -- (self PIN setup/change records kind = 'pin_set' and does not trigger this guard).
@@ -537,3 +547,58 @@ GRANT EXECUTE ON FUNCTION app.get_owner_transfer() TO app_user;
 GRANT EXECUTE ON FUNCTION app.request_owner_transfer(uuid, uuid) TO app_user;
 GRANT EXECUTE ON FUNCTION app.cancel_owner_transfer(uuid) TO app_user;
 GRANT EXECUTE ON FUNCTION app.confirm_owner_transfer(uuid) TO app_user;
+
+-- ---------------------------------------------------------------------------------------------
+-- 5. Security e-mail to the owner who gives up the company (lead 2026-12-03)
+-- ---------------------------------------------------------------------------------------------
+-- Called by the API right after a successful request (caller = that owner) or confirm (caller = the
+-- new owner). Returns the giving owner's verified e-mail once per event and transfer (NULL otherwise:
+-- wrong caller, wrong state, more than 10 minutes later, already sent, or no verified e-mail). The
+-- address goes to the mail provider only; it is never returned to the browser.
+CREATE FUNCTION app.owner_transfer_mail_to(p_transfer_id uuid, p_event text) RETURNS text
+  LANGUAGE plpgsql VOLATILE SECURITY DEFINER
+  SET search_path = app, public, pg_temp
+  AS $$
+  DECLARE
+    v_company uuid := app.current_company_id();
+    v_user uuid := app.current_user_id();
+    v_from uuid;
+    v_email text;
+  BEGIN
+    PERFORM app.require_member();
+    IF p_transfer_id IS NULL OR p_event IS NULL THEN
+      RAISE EXCEPTION 'invalid_event';
+    END IF;
+    IF p_event = 'requested' THEN
+      UPDATE public.owner_transfers ot
+         SET requested_mailed_at = now()
+       WHERE ot.company_id = v_company AND ot.id = p_transfer_id
+         AND ot.from_user_id = v_user
+         AND ot.requested_mailed_at IS NULL
+         AND ot.created_at > now() - interval '10 minutes'
+      RETURNING ot.from_user_id INTO v_from;
+    ELSIF p_event = 'transferred' THEN
+      UPDATE public.owner_transfers ot
+         SET transferred_mailed_at = now()
+       WHERE ot.company_id = v_company AND ot.id = p_transfer_id
+         AND ot.status = 'confirmed'
+         AND ot.to_user_id = v_user AND ot.decided_by = v_user
+         AND ot.transferred_mailed_at IS NULL
+         AND ot.decided_at > now() - interval '10 minutes'
+      RETURNING ot.from_user_id INTO v_from;
+    ELSE
+      RAISE EXCEPTION 'invalid_event';
+    END IF;
+    IF v_from IS NULL THEN
+      RETURN NULL;
+    END IF;
+    SELECT c.email INTO v_email
+      FROM auth.credentials c
+     WHERE c.user_id = v_from AND c.email IS NOT NULL AND c.email_verified_at IS NOT NULL;
+    RETURN v_email;
+  END
+  $$;
+
+ALTER FUNCTION app.owner_transfer_mail_to(uuid, text) OWNER TO app_owner;
+REVOKE ALL ON FUNCTION app.owner_transfer_mail_to(uuid, text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION app.owner_transfer_mail_to(uuid, text) TO app_user;
