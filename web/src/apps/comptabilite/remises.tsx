@@ -300,7 +300,7 @@ export const REMISE_FORM: FormDef<Slip, SlipDraft, SlipLine> = {
   extraSteps: [{ id: 'cancelled', labelKey: k('status.cancelled') }],
   actions: (r) => {
     if (!r) return [];
-    if (r.status === 'draft') return [doneAction, printAction, cancelAction];
+    if (r.status === 'draft') return [doneAction, cancelAction];
     if (r.status === 'done') return [{ ...printAction, primary: true }];
     return [printAction];
   },

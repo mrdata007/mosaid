@@ -96,6 +96,7 @@ export const documentsBankDepositPdf = defineOp({
         displayNumber: z.string().nullable(),
         bankName: z.string().nullable(),
         bankAccount: z.string().nullable(),
+        bankAccountId: z.uuid().nullable(),
         depositedOn: z.string().nullable(),
         totalCentimes: z.number().int(),
         note: z.string().nullable(),

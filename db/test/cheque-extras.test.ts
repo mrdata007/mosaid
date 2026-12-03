@@ -746,3 +746,216 @@ describe('5. Verifier hardening regressions (audit_log wall, live print/leaf/boo
     expect(afterNotice.noticeReceivedOn).toBe(todayIso);
   });
 });
+
+describe('6. Multi-bank-account ledger routing (1165 integration) & ledger_entry_id FK', () => {
+  it('routes non-payroll and payroll category cheques (give + rejection reversal) to the cheque book bank sub-account 5141x / BQn', async () => {
+    const multi = await seedInvoicing(db, 'Multi Bank Cheques SARL');
+    await ledgerOn(db, multi.co.companyId);
+    const pinMulti = 'c'.repeat(64);
+    await db.asAdmin((q) =>
+      q(
+        `INSERT INTO auth.sessions(token_hash,company_id,user_id,device_id,expires_at,pin_verified_at)
+         VALUES ($1,$2,$3,$4,now()+interval '1 hour',now())`,
+        [pinMulti, multi.co.companyId, multi.co.userIds.owner, multi.co.deviceId],
+      ),
+    );
+    const asMultiPin = <T>(sql: string, args: unknown[] = []) =>
+      db.asUser({ ...multi.as('owner'), deviceId: multi.co.deviceId }, async (q) => {
+        await q("SELECT set_config('app.cheque_session_hash',$1,true)", [pinMulti]);
+        return q<T>(sql, args);
+      });
+
+    // Provision 2 bank accounts -> 1165 creates 51411/BQ1 and 51412/BQ2
+    const keyId = randomUUID();
+    const wrapped = 'test:' + Buffer.alloc(60, 65).toString('base64');
+    const enc = Buffer.concat([Buffer.from('MSDRV1\0\0'), Buffer.alloc(56, 70)]);
+    await db.asAdmin((q) =>
+      q('INSERT INTO public.company_file_keys (id, company_id, wrapped_key) VALUES ($1, $2, $3)', [
+        keyId,
+        multi.co.companyId,
+        wrapped,
+      ]),
+    );
+    const bank1 = randomUUID();
+    const bank2 = randomUUID();
+    await query(multi.as('owner'), 'SELECT app.bank_account_add_once($1,$2,$3,$4,$5,$6,$7,$8)', [
+      randomUUID(),
+      bank1,
+      'Banque Principale',
+      'Attijariwafa',
+      keyId,
+      enc,
+      '1111',
+      randomUUID().replace(/-/g, '') + randomUUID().replace(/-/g, ''),
+    ]);
+    await query(multi.as('owner'), 'SELECT app.bank_account_add_once($1,$2,$3,$4,$5,$6,$7,$8)', [
+      randomUUID(),
+      bank2,
+      'Banque Secondaire',
+      'CIH Bank',
+      keyId,
+      enc,
+      '2222',
+      randomUUID().replace(/-/g, '') + randomUUID().replace(/-/g, ''),
+    ]);
+
+    const [target2] = await db.asAdmin((q) =>
+      q<{ account_code: string; journal_code: string }>(
+        `SELECT a.code AS account_code, j.code AS journal_code
+           FROM public.ledger_journals j
+           JOIN public.ledger_account_rules r
+             ON r.company_id = j.company_id AND r.key = 'bank'
+            AND r.scope_type = 'bank_account' AND r.scope_id = j.bank_account_id
+           JOIN public.ledger_accounts a
+             ON a.company_id = r.company_id AND a.id = r.account_id
+          WHERE j.company_id = $1 AND j.bank_account_id = $2`,
+        [multi.co.companyId, bank2],
+      ),
+    );
+    expect(target2!.account_code).toMatch(/^5141[1-9]$/);
+    expect(target2!.journal_code).toMatch(/^BQ[1-9]$/);
+
+    const book2 = await val<string>(multi.as('owner'), 'SELECT app.instrument_book_create($1::jsonb) AS v', [
+      JSON.stringify({
+        client_event_id: randomUUID(),
+        bank_account_id: bank2,
+        kind: 'cheque',
+        series: 'B2',
+        first_number: '0010001',
+        last_number: '0010005',
+      }),
+    ]);
+
+    // 1. Non-payroll category (loyer 6131) on bank2
+    const npPaper = await val<string>(multi.as('owner'), 'SELECT app.issued_save($1::jsonb) AS v', [
+      JSON.stringify({
+        client_event_id: randomUUID(),
+        book_id: book2,
+        non_supplier_category: 'loyer',
+        payee_name: 'Bailleur B2',
+        amount_centimes: 250_000,
+        words_lang: 'fr',
+        place: 'Casablanca',
+        issue_date: day,
+      }),
+    ]);
+    await asMultiPin(`SELECT app.instrument_give($1,$2,'0010001',true,NULL,NULL)`, [randomUUID(), npPaper]);
+    const npGive = await val<{ ledgerEntryId: string }>(multi.as('owner'), 'SELECT app.issued_get($1) AS v', [npPaper]);
+
+    const npGiveLines = await db.asAdmin((q) =>
+      q<{ journal: string; code: string; debit: string; credit: string }>(
+        `SELECT j.code AS journal, a.code, l.debit_centimes::text AS debit, l.credit_centimes::text AS credit
+           FROM public.ledger_entries e
+           JOIN public.ledger_journals j ON j.company_id = e.company_id AND j.id = e.journal_id
+           JOIN public.ledger_lines l ON l.company_id = e.company_id AND l.entry_id = e.id
+           JOIN public.ledger_accounts a ON a.company_id = l.company_id AND a.id = l.account_id
+          WHERE e.id = $1
+          ORDER BY l.debit_centimes DESC`,
+        [npGive.ledgerEntryId],
+      ),
+    );
+    expect(npGiveLines).toEqual([
+      { journal: target2!.journal_code, code: '6131', debit: '250000', credit: '0' },
+      { journal: target2!.journal_code, code: target2!.account_code, debit: '0', credit: '250000' },
+    ]);
+
+    const todayIso = await val<string>(multi.as('owner'), `SELECT app.today()::text AS v`);
+    await asMultiPin(`SELECT app.instrument_outcome($1,$2,'rejected',$3,NULL,NULL,'signature_non_conforme')`, [
+      randomUUID(),
+      npPaper,
+      todayIso,
+    ]);
+    const npRevLines = await db.asAdmin((q) =>
+      q<{ journal: string; code: string; debit: string; credit: string }>(
+        `SELECT j.code AS journal, a.code, l.debit_centimes::text AS debit, l.credit_centimes::text AS credit
+           FROM public.ledger_entries e
+           JOIN public.ledger_journals j ON j.company_id = e.company_id AND j.id = e.journal_id
+           JOIN public.ledger_lines l ON l.company_id = e.company_id AND l.entry_id = e.id
+           JOIN public.ledger_accounts a ON a.company_id = l.company_id AND a.id = l.account_id
+          WHERE e.reverses_id = $1
+          ORDER BY l.debit_centimes DESC`,
+        [npGive.ledgerEntryId],
+      ),
+    );
+    expect(npRevLines).toEqual([
+      { journal: target2!.journal_code, code: target2!.account_code, debit: '250000', credit: '0' },
+      { journal: target2!.journal_code, code: '6131', debit: '0', credit: '250000' },
+    ]);
+
+    // 2. Payroll category (salaires 4432) on bank2
+    const payPaper = await val<string>(multi.as('owner'), 'SELECT app.issued_save($1::jsonb) AS v', [
+      JSON.stringify({
+        client_event_id: randomUUID(),
+        book_id: book2,
+        non_supplier_category: 'salaires',
+        payee_name: 'Salarié B2',
+        amount_centimes: 310_000,
+        words_lang: 'fr',
+        place: 'Casablanca',
+        issue_date: day,
+      }),
+    ]);
+    await asMultiPin(`SELECT app.instrument_give($1,$2,'0010002',true,NULL,NULL)`, [randomUUID(), payPaper]);
+    const payGive = await val<{ ledgerEntryId: string }>(multi.as('owner'), 'SELECT app.issued_get($1) AS v', [
+      payPaper,
+    ]);
+
+    const payGiveLines = await db.asAdmin((q) =>
+      q<{ source_type: string; journal: string; code: string; debit: string; credit: string }>(
+        `SELECT e.source_type, j.code AS journal, a.code, l.debit_centimes::text AS debit, l.credit_centimes::text AS credit
+           FROM public.ledger_entries e
+           JOIN public.ledger_journals j ON j.company_id = e.company_id AND j.id = e.journal_id
+           JOIN public.ledger_lines l ON l.company_id = e.company_id AND l.entry_id = e.id
+           JOIN public.ledger_accounts a ON a.company_id = l.company_id AND a.id = l.account_id
+          WHERE e.id = $1
+          ORDER BY l.debit_centimes DESC`,
+        [payGive.ledgerEntryId],
+      ),
+    );
+    expect(payGiveLines).toEqual([
+      { source_type: 'pay_run', journal: target2!.journal_code, code: '4432', debit: '310000', credit: '0' },
+      { source_type: 'pay_run', journal: target2!.journal_code, code: target2!.account_code, debit: '0', credit: '310000' },
+    ]);
+
+    await asMultiPin(`SELECT app.instrument_outcome($1,$2,'rejected',$3,NULL,NULL,'absence_ou_insuffisance_provision')`, [
+      randomUUID(),
+      payPaper,
+      todayIso,
+    ]);
+    const payRevLines = await db.asAdmin((q) =>
+      q<{ source_type: string; journal: string; code: string; debit: string; credit: string }>(
+        `SELECT e.source_type, j.code AS journal, a.code, l.debit_centimes::text AS debit, l.credit_centimes::text AS credit
+           FROM public.ledger_entries e
+           JOIN public.ledger_journals j ON j.company_id = e.company_id AND j.id = e.journal_id
+           JOIN public.ledger_lines l ON l.company_id = e.company_id AND l.entry_id = e.id
+           JOIN public.ledger_accounts a ON a.company_id = l.company_id AND a.id = l.account_id
+          WHERE e.reverses_id = $1
+          ORDER BY l.debit_centimes DESC`,
+        [payGive.ledgerEntryId],
+      ),
+    );
+    expect(payRevLines).toEqual([
+      { source_type: 'pay_run', journal: target2!.journal_code, code: target2!.account_code, debit: '310000', credit: '0' },
+      { source_type: 'pay_run', journal: target2!.journal_code, code: '4432', debit: '0', credit: '310000' },
+    ]);
+
+    const checks = await query<{ code: string; diff_centimes: string }>(
+      multi.as('owner'),
+      `SELECT code, diff_centimes::text FROM app.ledger_checks() WHERE code = 'payroll_net_due'`,
+    );
+    expect(checks).toHaveLength(1);
+    expect(Number(checks[0]!.diff_centimes)).toBe(0);
+
+    // 3. Verify composite FK (company_id, ledger_entry_id) -> ledger_entries(company_id, id)
+    const fks = await db.asAdmin((q) =>
+      q<{ def: string }>(
+        `SELECT pg_get_constraintdef(c.oid) AS def
+           FROM pg_constraint c
+          WHERE c.conrelid = 'public.issued_instruments'::regclass AND c.contype = 'f'
+            AND pg_get_constraintdef(c.oid) LIKE '%ledger_entry_id%'`,
+      ),
+    );
+    expect(fks).toHaveLength(1);
+    expect(fks[0]!.def).toContain('FOREIGN KEY (company_id, ledger_entry_id) REFERENCES ledger_entries(company_id, id)');
+  });
+});

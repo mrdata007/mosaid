@@ -84,7 +84,7 @@ export const PORTFOLIO_ENTRIES = [
   registerOp(instrumentsRejectionReasons, {
     sql: `SELECT app.instrument_rejection_reasons_list($1) AS v`,
     params: (i) => [i.kind],
-    guard: 'member',
+    guard: 'member_no_shop',
     map: (rows) => (rows[0]?.v ?? []) as never,
   }),
   registerOp(instrumentsAlerts, {

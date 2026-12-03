@@ -65,6 +65,7 @@ ALTER TABLE public.issued_instruments
   ADD COLUMN non_supplier_category text REFERENCES public.cheque_non_supplier_categories (code),
   ADD COLUMN account_code text CHECK (account_code IS NULL OR account_code ~ '^[0-9]{4,10}$'),
   ADD COLUMN ledger_entry_id uuid,
+  ADD FOREIGN KEY (company_id, ledger_entry_id) REFERENCES public.ledger_entries (company_id, id),
   ADD CHECK (non_supplier_category IS NULL OR (supplier_id IS NULL AND expense_id IS NULL)),
   ADD CHECK ((non_supplier_category IS NULL) = (account_code IS NULL));
 
@@ -386,7 +387,8 @@ CREATE OR REPLACE FUNCTION app.instrument_give(p_event uuid,p_paper uuid,p_numbe
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=pg_catalog,app,public,pg_temp AS $$
 DECLARE i public.issued_instruments; l public.instrument_leaves; result uuid; payment uuid;
   v_set public.ledger_settings; cat public.cheque_non_supplier_categories;
-  v_entry uuid; v_src_ev text; v_pay_kind text; v_label text; v_lines jsonb; v_debit_acc uuid; v_bank_acc uuid;
+  v_entry uuid; v_src_ev text; v_pay_kind text; v_label text; v_lines jsonb;
+  v_debit_acc uuid; v_bank_acc uuid; v_bank_journal text;
   h text:=md5(jsonb_build_array(p_paper,p_number,p_handwritten,p_to,p_receipt)::text);
 BEGIN
   PERFORM app._cheque_require('cheques.issue');
@@ -416,9 +418,12 @@ BEGIN
     SELECT * INTO v_set FROM public.ledger_settings s WHERE s.company_id=i.company_id FOR SHARE;
     IF coalesce(v_set.live, false) THEN
       SELECT * INTO STRICT cat FROM public.cheque_non_supplier_categories x WHERE x.code=i.non_supplier_category;
+      SELECT bt.account_id, bt.journal_code INTO v_bank_acc, v_bank_journal
+        FROM app._ledger_bank_target(i.company_id, i.bank_account_id) bt;
       IF cat.is_payroll THEN
         -- Payroll categories post under source_type 'pay_run' via ledger_payroll_settlement_events so
-        -- 0971/1035 AI ledger wall and bank_vs_typed suppression hide them from every AI channel.
+        -- 0971/1035/1166 AI ledger wall and bank_vs_typed suppression hide them from every AI channel.
+        -- Includes bank_account_id so 1165 _ledger_from_pay_run posts to the cheque book's 5141x/BQn.
         -- Label stays neutral (no person name in ledger lines).
         v_src_ev := CASE WHEN cat.code = 'avance_personnel' THEN 'advance' ELSE 'pay' END;
         v_pay_kind := CASE cat.code
@@ -431,21 +436,20 @@ BEGIN
         v_label := left('Paiement ' || cat.label_fr || ' — chèque n° ' || l.number, 200);
         v_lines := jsonb_build_array(
           jsonb_build_object('key', cat.payroll_rule_key, 'debit', i.amount_centimes, 'credit', 0),
-          jsonb_build_object('key', 'bank', 'debit', 0, 'credit', i.amount_centimes)
+          jsonb_build_object('key', 'bank', 'bank_account_id', i.bank_account_id, 'debit', 0, 'credit', i.amount_centimes)
         );
         INSERT INTO public.ledger_payroll_settlement_events (
           company_id, source_id, source_event, kind, event_date, journal_code, label, lines, total_centimes
         ) VALUES (
-          i.company_id, i.id, v_src_ev, v_pay_kind, app.today(), 'BQ', v_label, v_lines, i.amount_centimes
+          i.company_id, i.id, v_src_ev, v_pay_kind, app.today(), v_bank_journal, v_label, v_lines, i.amount_centimes
         ) ON CONFLICT (company_id, source_id, source_event) DO NOTHING;
         v_entry := app._ledger_from_pay_run(i.id, v_src_ev);
       ELSE
         SELECT a.id INTO v_debit_acc FROM public.ledger_accounts a
          WHERE a.company_id=i.company_id AND a.code=cat.account_code AND a.active AND NOT a.is_group;
         IF v_debit_acc IS NULL THEN RAISE EXCEPTION 'rule_missing'; END IF;
-        v_bank_acc := (app._ledger_rule(i.company_id, 'bank')).account_id;
         v_label := left(cat.label_fr || ' — ' || i.payee_name || ' (' || l.number || ')', 200);
-        v_entry := app._ledger_post(i.company_id, 'BQ', app.today(), i.issue_date, 'auto',
+        v_entry := app._ledger_post(i.company_id, v_bank_journal, app.today(), i.issue_date, 'auto',
           'issued_instrument', i.id, 'give', v_label,
           jsonb_build_array(
             jsonb_build_object('account_id', v_debit_acc, 'debit', i.amount_centimes, 'label', v_label),

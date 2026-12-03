@@ -1088,8 +1088,10 @@ const BODIES: Record<string, () => Promise<object>> = {
   'prices.for_line': async () => ({ customerId: customer, lines: [{ itemId: cat.wood, qty: 1 }] }),
   'discount_limits.list': async () => ({}),
   'discount_limits.set': async () => ({ roleId: A.roleIds.rep, maxDiscountBp: 100 }),
-  // Wholesale G5 (0167)
+  // Wholesale G5 (0167) + W4-7b (1185-1187)
   'instruments.list': async () => ({}),
+  'instruments.rejection_reasons': async () => ({}),
+  'instruments.alerts': async () => ({}),
   'bank_deposits.list': async () => ({}),
   'bank_deposits.get': async () => ({ id: await newSlip() }),
   'bank_deposits.save': async () => ({ note: 'Probe' }),
@@ -1108,6 +1110,7 @@ const BODIES: Record<string, () => Promise<object>> = {
   'issued.cancel': async () => ({ id: randomUUID(), reason: 'Annulation' }),
   'leaves.void': async () => ({ leafId: randomUUID(), state: 'spoiled', reason: 'Déchiré' }),
   'issued.document_reserved': async () => ({ documentId: randomUUID() }),
+  'issued.non_supplier_categories': async () => ({}),
   'company.set_late_bill_days': async () => ({ firstDays: 60, secondDays: 120 }),
   // Bon de retour (0168)
   'delivery_returns.list': async () => ({ filters: ['posted'], groupBy: 'reason', search: { field: 'number', text: '1' } }),
