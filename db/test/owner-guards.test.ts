@@ -57,8 +57,8 @@ describe('companies.overhead_bp is owner-only', () => {
   });
 });
 
-describe('1296: no direct membership update from a session', () => {
-  it('the owner cannot change a role or an active flag with a direct UPDATE (only through the ops)', async () => {
+describe('1296: no direct membership insert or update from a session', () => {
+  it('the owner cannot add a member, change a role or an active flag directly (only through the ops)', async () => {
     const direct = [
       ['UPDATE memberships SET role_id = $3 WHERE company_id = $1 AND user_id = $2', [A.companyId, A.userIds.owner, A.roleIds.office]],
       ['UPDATE memberships SET active = false WHERE company_id = $1 AND user_id = $2', [A.companyId, A.userIds.worker]],
@@ -72,6 +72,17 @@ describe('1296: no direct membership update from a session', () => {
     ] as const;
     for (const [sql, params] of direct) {
       await expect(t.asUser(ctx(A, 'owner'), (q) => q(sql, [...params]))).rejects.toThrow(/permission denied/);
+    }
+    // No direct INSERT either (an owner seat or any other), from the owner or an admin.
+    const [stranger] = await t.asAdmin((q) => q<{ id: string }>(`INSERT INTO users (display_name) VALUES ('Direct') RETURNING id::text AS id`));
+    for (const who of ['owner', 'admin'] as const) {
+      for (const role of [A.roleIds.owner, A.roleIds.office]) {
+        await expect(
+          t.asUser(ctx(A, who), (q) =>
+            q('INSERT INTO memberships (company_id, user_id, role_id) VALUES ($1, $2, $3)', [A.companyId, stranger!.id, role]),
+          ),
+        ).rejects.toThrow(/permission denied/);
+      }
     }
     // Nothing moved; the definer op still works for the owner.
     const owners = await t.asAdmin((q) =>
