@@ -59,6 +59,26 @@ const AUTH_SUBJECTS: Record<AuthCodePurpose, Record<MailLang, string>> = {
     fr: 'Mosaid : code de réinitialisation du mot de passe',
     ar: 'Mosaid : رمز إعادة تعيين كلمة المرور',
   },
+  owner_transfer_requested: {
+    fr: 'Mosaid : demande de transfert de propriété / طلب نقل الملكية',
+    ar: 'Mosaid : طلب نقل الملكية / demande de transfert de propriété',
+  },
+  owner_transferred: {
+    fr: 'Mosaid : propriété transférée / تم نقل الملكية',
+    ar: 'Mosaid : تم نقل الملكية / propriété transférée',
+  },
+};
+
+/** 1086 security e-mails: no code, no link, no name; French and Arabic in every message. */
+const OWNER_TRANSFER_TEXT: Record<'owner_transfer_requested' | 'owner_transferred', Record<MailLang, string>> = {
+  owner_transfer_requested: {
+    fr: "Mosaid : une demande de transfert de la propriété de votre entreprise vient d'être faite depuis votre compte. Si ce n'est pas vous, ouvrez Mosaid, allez dans Paramètres, annulez la demande et changez votre code PIN.",
+    ar: 'Mosaid : تم للتو تقديم طلب لنقل ملكية شركتك من حسابك. إذا لم تكن أنت، افتح Mosaid وانتقل إلى الإعدادات وألغِ الطلب ثم غيّر رمز PIN الخاص بك.',
+  },
+  owner_transferred: {
+    fr: "Mosaid : la propriété de votre entreprise a été transférée au membre que vous aviez désigné, qui l'a acceptée. Vous gardez votre compte avec le rôle choisi lors de la demande. Si vous n'êtes pas à l'origine de ce transfert, contactez le support Mosaid.",
+    ar: 'Mosaid : تم نقل ملكية شركتك إلى العضو الذي اخترته وقد قبلها. تحتفظ بحسابك بالدور الذي اخترته عند الطلب. إذا لم تكن أنت من طلب هذا النقل، تواصل مع دعم Mosaid.',
+  },
 };
 
 export function authCodeSubject(purpose: AuthCodePurpose = 'recovery', lang: MailLang = 'fr'): string {
@@ -66,6 +86,14 @@ export function authCodeSubject(purpose: AuthCodePurpose = 'recovery', lang: Mai
 }
 
 export function authCodeText(code: string, purpose: AuthCodePurpose = 'recovery', lang: MailLang = 'fr'): string {
+  if (purpose === 'owner_transfer_requested' || purpose === 'owner_transferred') {
+    const t = OWNER_TRANSFER_TEXT[purpose];
+    return lang === 'ar' ? `${t.ar}
+
+${t.fr}` : `${t.fr}
+
+${t.ar}`;
+  }
   if (lang === 'ar') {
     switch (purpose) {
       case 'email_verify':
