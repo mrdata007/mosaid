@@ -12,6 +12,7 @@ import { withStepUp } from '../../auth/step-up';
 import { ApiFailure } from '../../api/errors';
 import { Breadcrumbs, useAction } from '../../shell/ActionPage';
 import { usePermissions } from '../../shell/context';
+import { formatBigIntMoney } from '../../i18n/format';
 import { Dialog } from '../../views/dialog/Dialog';
 import { DateInput } from '../../views/form/DateInput';
 import { FilePicker } from '../../views/form/FilePicker';
@@ -26,10 +27,12 @@ import './bank-statements.css';
 const separator = ' · ';
 const dateRange = ' – ';
 
-function amountText(value: string) {
-  const n = BigInt(value);
-  const cents = n < 0n ? -n : n;
-  return (n < 0n ? '−' : '') + (cents / 100n).toLocaleString('fr-FR') + ',' + (cents % 100n).toString().padStart(2, '0') + ' DH';
+function StatementAmount({ value }: { value: string }) {
+  return (
+    <span className="mo-money" dir="ltr">
+      {formatBigIntMoney(value)}
+    </span>
+  );
 }
 
 // An uncertain response must be retried with the same event. A changed
@@ -304,7 +307,7 @@ function ManualPayment({ lineId, incoming }: { lineId: string; incoming: boolean
                 <option value="">{t('choose')}</option>
                 {list.data?.rows.map((row) => (
                   <option key={row.id} value={row.id}>
-                    {row.partnerName} {String(row.year) + '/' + String(row.number)} {amountText(String(row.amountCentimes))}
+                    {row.partnerName} {String(row.year) + '/' + String(row.number)} {formatBigIntMoney(String(row.amountCentimes))}
                   </option>
                 ))}
               </select>
@@ -371,13 +374,13 @@ function InstrumentDialog({ choice, incoming, onConfirm, onClose }: {
     buttons={[{ label: t('cancelEffect'), onClick: onClose }, { label: t('confirm'), primary: true, disabled: !ready || !!error, onClick: onConfirm }]}>
     {error ? <ErrorState error={error} /> : deposit ? slip.data ? <>
       <p>{t('instrumentsCleared')}</p>
-      <ul>{slip.data.lines.map(l => <li key={l.paymentId}>{l.instrumentNumber || l.paymentId}{separator}{amountText(String(l.amountCentimes))}</li>)}</ul>
+      <ul>{slip.data.lines.map(l => <li key={l.paymentId}>{l.instrumentNumber || l.paymentId}{separator}<StatementAmount value={String(l.amountCentimes)} /></li>)}</ul>
       <p>{t('noReopen')}</p>
       {tooLarge && <p>{t('splitSlip')}</p>}
     </> : <Loading /> : payment.isSuccess ? payment.data ? <>
       <p>{t('instrumentBounced')} {payment.data.instrumentNumber || choice.reference}</p>
       {allocations.length ? <><p>{t('reopened')}</p><ul>{allocations.map(a =>
-        <li key={a.documentId}>{a.displayNumber || a.documentId}{separator}{amountText(String(a.amountCentimes))}</li>)}</ul></> : <p>{t('noReopen')}</p>}
+        <li key={a.documentId}>{a.displayNumber || a.documentId}{separator}<StatementAmount value={String(a.amountCentimes)} /></li>)}</ul></> : <p>{t('noReopen')}</p>}
     </> : <p>{t('unavailable')}</p> : <Loading />}
   </Dialog>;
 }
@@ -445,7 +448,7 @@ function ManualIssuedInstrument({ lineId, accountId, debitCentimes }: { lineId: 
                     <option value="">{t('chooseIssued')}</option>
                     {candidates.map((p) => (
                       <option key={p.id} value={p.id}>
-                        {[p.leafNumber, p.payeeName, amountText(String(p.amountCentimes))].filter(Boolean).join(separator)}
+                        {[p.leafNumber, p.payeeName, formatBigIntMoney(String(p.amountCentimes))].filter(Boolean).join(separator)}
                       </option>
                     ))}
                   </select>
@@ -496,7 +499,7 @@ function Matches({ lineId, accountId, lineAmount, balanced, flagged, keywordFlag
     {balanced && choices.isError && <ErrorState error={choices.error} />}
     {balanced && choices.isSuccess && choices.data.length === 0 && <p>{t('none')}</p>}
     {choices.data?.map(p => <p key={p.kind + p.id + p.action}>
-      <strong>{t(p.kind)} {p.reference}</strong>{separator}{amountText(p.amount)}{separator}{t(p.action)}
+      <strong>{t(p.kind)} {p.reference}</strong>{separator}<StatementAmount value={p.amount} />{separator}{t(p.action)}
       {mayConfirm && (p.kind !== 'issued_instrument' || perms.has('cheques.issue')) && <button type="button" className="o-btn" disabled={write.busy} onClick={() => {
         if (p.action === 'bounce' || p.kind === 'deposit') setEffect(p);
         else confirmChoice(p);
@@ -505,7 +508,7 @@ function Matches({ lineId, accountId, lineAmount, balanced, flagged, keywordFlag
     {effect && <InstrumentDialog choice={effect} incoming={incoming} onClose={() => setEffect(null)} onConfirm={() => confirmChoice(effect)} />}
     {matches.isError && <ErrorState error={matches.error} />}
     {matches.isSuccess && matches.data.length === 0 && <p role="status">{t('pendingAccountant')}</p>}
-    {matches.data?.map(m => <p key={m.matchId}>{t('matched')}{separator}{t(m.kind)}{separator}{amountText(m.amount)}{separator}{t(m.action)}{m.manualOverride && <strong>{separator}{t('manualOverride')}</strong>}
+    {matches.data?.map(m => <p key={m.matchId}>{t('matched')}{separator}{t(m.kind)}{separator}<StatementAmount value={m.amount} />{separator}{t(m.action)}{m.manualOverride && <strong>{separator}{t('manualOverride')}</strong>}
       {mayConfirm && m.action === 'link' && m.kind !== 'issued_instrument' && <span><span>{t('undoWarning')} </span><button type="button" disabled={write.busy}
         onClick={() => void write.run(m.matchId, clientEventId => client.callOp(bankUndo, { clientEventId, matchId: m.matchId }))}>{t('undo')}</button></span>}
     </p>)}
@@ -547,13 +550,13 @@ export function BankStatements() {
           </button></li>)}</ul>}
       {selected && <>
         <p>{t('splitSlip')}</p>
-        <p>{t('opening')} {amountText(selected.opening)}{separator}{t('closing')} {amountText(selected.closing)}</p>
+        <p>{t('opening')} <StatementAmount value={selected.opening} />{separator}{t('closing')} <StatementAmount value={selected.closing} /></p>
         {selected.checks.map((issue, i) => <p role="status" key={i}>{t(`issue_${issue.issue}` as const)}
-          {'line' in issue && ' · ' + issue.line}{'gap' in issue && ' · ' + amountText(issue.gap)}</p>)}
+          {'line' in issue && separator + issue.line}{'gap' in issue && <>{separator}<StatementAmount value={issue.gap} /></>}</p>)}
         {lines.isPending ? <Loading /> : lines.isError ? <ErrorState error={lines.error} /> :
           <table className="o-list"><thead><tr><th>{t('date')}</th><th>{t('label')}</th><th>{t('amount')}</th></tr></thead>
             <tbody>{lines.data.map(l => <tr key={l.id}><td>{l.date}</td><td><button className="o-link" type="button"
-              onClick={() => setLineId(l.id)}>{l.label}</button></td><td>{amountText(l.amount)}</td></tr>)}</tbody></table>}
+              onClick={() => setLineId(l.id)}>{l.label}</button></td><td><StatementAmount value={l.amount} /></td></tr>)}</tbody></table>}
         {selectedLine && <Matches key={selectedLine.id} lineId={selectedLine.id} accountId={selected.accountId} lineAmount={selectedLine.amount} incoming={BigInt(selectedLine.amount) > 0n}
           keywordFlag={selectedLine.keywordFlag} flagged={selectedLine.accountantReview} balanced={selected.status === 'balanced'} />}
         {perms.has('bank.reconcile') && perms.has('cash.manage') && selected.status !== 'void' &&

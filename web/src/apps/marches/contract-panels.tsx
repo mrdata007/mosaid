@@ -18,6 +18,7 @@ import {
   receptionsSave,
   serviceOrdersSave,
   serviceOrdersList,
+  vatRates,
 } from '@erp/contract';
 import { useQueryClient } from '@tanstack/react-query';
 import { useRef, useState, type ReactNode } from 'react';
@@ -32,6 +33,7 @@ import { CONTRACT_GUARANTEE_KINDS, DECOMPTE_KINDS, decompteNoKey, hasPaymentCloc
 import { withTenderEvent } from './events';
 import { HoldbacksTable, PaymentsTable } from './payments';
 import { grants } from '../permissions';
+import { ALLOWED_RATES_2026, isRetiredRate } from '../vat-rates-2026';
 import { rateText } from './logic';
 import { mk, mt, Refusal, Row, useWrite } from './ui';
 
@@ -609,20 +611,34 @@ function AmendmentDialog({ rec, onClose }: { rec: Contract; onClose: () => void 
   const label = useLabel();
   const client = useApiClient();
   const w = useWrite();
+  const vatQ = useOp(vatRates, {});
+  const rateOptions = vatQ.data
+    ? vatQ.data.filter((r) => r.active && !isRetiredRate(r.rateBp, null)).map((r) => ({ value: r.rateBp, label: r.label ?? rateText(r.rateBp) }))
+    : [...ALLOWED_RATES_2026].reverse().map((bp) => ({ value: bp, label: rateText(bp) }));
   const [eventKey] = useState(() => `amd.new:${crypto.randomUUID()}`);
-  const [f, setF] = useState({ reason: '', ht: '', days: '0', status: 'projet' });
-  const [bad, setBad] = useState<Partial<Record<'reason' | 'ht' | 'days', true>>>({});
+  const [f, setF] = useState({ reason: '', ht: '', rate: '', days: '0', status: 'projet' });
+  const [bad, setBad] = useState<Partial<Record<'reason' | 'ht' | 'rate' | 'days', true>>>({});
   const set = (k: keyof typeof f) => (v: string) => (setF((x) => ({ ...x, [k]: v })), setBad({}));
   const submit = () => {
-    const ht = f.ht.trim() ? parseSignedMoney(f.ht) : 0;
+    const parsedHt = f.ht.trim() ? parseSignedMoney(f.ht) : 0;
+    const ht = parsedHt === 0 ? 0 : parsedHt;
+    const rate = f.rate === '' ? null : Number(f.rate);
     const dm = /^-?\d{1,5}$/.test(f.days.trim()) ? Number(f.days.trim()) : null;
     const b: typeof bad = {};
     if (!f.reason.trim()) b.reason = true;
     if (ht === null) b.ht = true;
+    if (ht !== null && ht !== 0 && rec.terms.revisionVatRateBp === null && rate === null) b.rate = true;
     if (dm === null) b.days = true;
     setBad(b);
     if (Object.keys(b).length > 0) return;
-    void w.run(() => withTenderEvent(eventKey, (clientEventId) => client.callOp(amendmentsSave, { clientEventId, contractId: rec.id, fields: { reason: f.reason.trim(), amountChangeHtCentimes: ht as number, daysChange: dm as number, status: f.status as 'projet' | 'signe' } })), onClose);
+    const fields = {
+      reason: f.reason.trim(),
+      amountChangeHtCentimes: ht as number,
+      ...(rate !== null ? { vatRateBp: rate } : {}),
+      daysChange: dm as number,
+      status: f.status as 'projet' | 'signe',
+    };
+    void w.run(() => withTenderEvent(eventKey, (clientEventId) => client.callOp(amendmentsSave, { clientEventId, contractId: rec.id, fields })), onClose);
   };
   return (
     <Dialog
@@ -639,6 +655,21 @@ function AmendmentDialog({ rec, onClose }: { rec: Contract; onClose: () => void 
         {(id) => <input id={id} className="o-field__input" inputMode="decimal" aria-invalid={bad.ht || undefined} value={f.ht} onChange={(e) => set('ht')(e.target.value)} />}
       </Row>
       <FieldError show={bad.ht} k="views:form.invalidAmount" />
+      <Row labelKey={mk('amd.vatRate')}>
+        {(id) => (
+          <select id={id} className="o-field__input" aria-invalid={bad.rate || undefined} value={f.rate} onChange={(e) => set('rate')(e.target.value)}>
+            <option value="">
+              {rec.terms.revisionVatRateBp === null ? label(mk('amd.vatNone')) : mt('amd.vatDefault', { rate: rateText(rec.terms.revisionVatRateBp) })}
+            </option>
+            {rateOptions.map((r) => (
+              <option key={r.value} value={String(r.value)}>
+                {r.label}
+              </option>
+            ))}
+          </select>
+        )}
+      </Row>
+      <FieldError show={bad.rate} k={mk('amd.vatRequired')} />
       <Row labelKey={mk('amd.days')}>{(id) => <input id={id} className="o-field__input" inputMode="numeric" aria-invalid={bad.days || undefined} value={f.days} onChange={(e) => set('days')(e.target.value)} />}</Row>
       <FieldError show={bad.days} k="views:form.invalidNumber" />
       <Row labelKey={mk('amd.status')}>
@@ -649,7 +680,11 @@ function AmendmentDialog({ rec, onClose }: { rec: Contract; onClose: () => void 
           </select>
         )}
       </Row>
-      <p className="o-mp-hint">{mt('amd.vatHint', { rate: rec.terms.revisionVatRateBp === null ? '' : rateText(rec.terms.revisionVatRateBp) })}</p>
+      {rec.terms.revisionVatRateBp === null ? (
+        <p className="o-mp-hint">{label(mk('amd.vatHintNoRevision'))}</p>
+      ) : (
+        f.rate === '' && <p className="o-mp-hint">{mt('amd.vatHint', { rate: rateText(rec.terms.revisionVatRateBp) })}</p>
+      )}
       <Refusal error={w.error} />
     </Dialog>
   );

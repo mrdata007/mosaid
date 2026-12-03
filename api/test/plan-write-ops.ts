@@ -446,6 +446,8 @@ export const PLAN_WRITE_OPS: readonly string[] = [
   'usages.reject',
   'usages.reverse',
   'vat.save_rate',
+  // 1130 internal: POST /v1/terms/accept (the acceptance row)
+  'terms.accept',
   'text_chat.begin',
   'text_chat.finish',
   'voice.name_begin',

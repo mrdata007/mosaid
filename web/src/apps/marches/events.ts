@@ -30,6 +30,8 @@ export const NOTHING_WRITTEN: readonly string[] = [
   'ai_unavailable',
   'ai_disabled',
   'ai_budget_exceeded',
+  // 1131: the owner has not accepted the AI data text
+  'ai_data_not_accepted',
   'ai_busy',
   // marches_reco.alert_save past 20 alerts: refused before any write
   'too_many',
@@ -122,6 +124,8 @@ export const TENDER_CODES = [
   'ai_unavailable',
   'ai_disabled',
   'ai_budget_exceeded',
+  // 1131: the owner has not accepted the AI data text
+  'ai_data_not_accepted',
   'ai_busy',
   // marches_reco.alert_save: 20 saved searches per person
   'too_many',

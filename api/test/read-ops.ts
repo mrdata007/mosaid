@@ -353,6 +353,10 @@ export const READ_OPS = new Set([
   'voice_chat.status',
   // Mosaid IA text chat (0850)
   'text_chat.status',
+  // 1130: the sign-in gate, one text, Paramètres > Documents acceptés
+  'terms.pending',
+  'terms.text',
+  'terms.overview',
   // AI connectors (0098)
   'ai_connectors.settings',
   'ai_connections.list',

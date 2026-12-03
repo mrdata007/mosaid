@@ -423,6 +423,16 @@ describe('M-DO-31 Pièces de la société', () => {
     const soon = screen.getByRole('row', { name: /Attestation fiscale 2026/ });
     expect(within(soon).getByText('Expire bientôt').closest('.o-badge')).toHaveAttribute('data-tone', 'warning');
   });
+
+  it('names the document type in words, never its code (audit 2026-12-01)', async () => {
+    renderAt('/a/documents/pieces');
+    const cnss = await screen.findByRole('row', { name: /Attestation CNSS 2025/ });
+    expect(within(cnss).getByText('Attestation CNSS', { exact: true })).toBeInTheDocument();
+    expect(within(cnss).queryByText('attestation_cnss')).toBeNull();
+    const fiscal = screen.getByRole('row', { name: /Attestation fiscale 2026/ });
+    expect(within(fiscal).getByText('Attestation fiscale', { exact: true })).toBeInTheDocument();
+    expect(within(fiscal).queryByText('attestation_fiscale')).toBeNull();
+  });
 });
 
 describe('DO-10 / DO-11 Espaces de travail', () => {
