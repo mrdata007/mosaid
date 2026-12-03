@@ -771,12 +771,15 @@ export const INVENTORY_ENTRIES = [
   // Labour: app.run_step_minutes raises without costs.view, so it is reached only inside CASE WHEN
   // has_permission('costs.view') (a correlated sub-select, evaluated only for that branch); everyone
   // else gets null. The output value holds labour too: costs.view AND stock_value.view.
+  // #268 (1136): on an AI channel (app._payroll_ai_channel(): voice, text chat, connector) costs.view counts as
+  // absent (labour, output value null; app.run_step_minutes refuses there) and the per-employee work lines are empty.
   registerOp(runsGet, {
     sql: `WITH g AS MATERIALIZED (SELECT app.require_any_permission_or_worker(ARRAY['production.manage', 'production.confirm', 'costs.view']) AS ok),
           r AS (
             SELECT r.*, p.name AS product_name, pj.name AS project_name, un.code AS unit_code,
                    (SELECT lo.name FROM public.locations lo WHERE lo.company_id = r.company_id AND lo.id = r.location_id) AS location_name,
-                   (SELECT app.has_permission('costs.view')) AS cv,
+                   (SELECT app.has_permission('costs.view') AND NOT app._payroll_ai_channel()) AS cv,
+                   (SELECT app._payroll_ai_channel()) AS ai,
                    (SELECT app.has_permission('stock_value.view')) AS sv
               FROM public.production_runs r
               JOIN public.products p ON p.company_id = r.company_id AND p.id = r.product_id
@@ -827,7 +830,9 @@ export const INVENTORY_ENTRIES = [
                         FROM tm
                         LEFT JOIN lab ON lab.step_id = tm.step_id AND lab.employee_id = tm.employee_id
                         -- W2-E (FAB-08): in step order, not by step id
-                        LEFT JOIN public.product_steps ps ON ps.company_id = r.company_id AND ps.id = tm.step_id), '[]'::json),
+                        LEFT JOIN public.product_steps ps ON ps.company_id = r.company_id AND ps.id = tm.step_id
+                       -- #268: per-employee lines never on an AI channel (the database refuses the labour there too)
+                       WHERE NOT r.ai), '[]'::json),
                     'usages', coalesce((
                       SELECT json_agg(json_build_object(
                                'id', u.id, 'itemId', u.item_id, 'itemCode', i.code, 'itemName', i.name, 'unitCode', un.code,

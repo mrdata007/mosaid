@@ -1,7 +1,8 @@
 // Payroll C2 (0952-0954): pay settings, rubrics, an employee's pay terms and pay facts, the sealed RIB.
 // Every op name starts with "payroll.": the executor calls app.require_payroll_enabled() (AI wall + company
 // switch) before the statement, and every database function starts with app._payroll_guard. None of these
-// ops is a model tool (api/test/payroll-ai-wall.test.ts). The PIN: payroll.rib_set, payroll.run_post, payroll.run_reverse.
+// ops is a model tool (api/test/payroll-ai-wall.test.ts). The PIN: payroll.rib_set, payroll.run_post, payroll.run_reverse,
+// payroll.transfer_batch_void (1171).
 import { createHmac, hkdfSync, randomUUID } from 'node:crypto';
 import {
   defineOp,
@@ -31,6 +32,7 @@ import {
   payrollSettingsList,
   payrollSettingsSet,
   payrollTransferBatchesList,
+  payrollTransferBatchVoid,
   z,
   type PayRunTyped,
 } from '@erp/contract';
@@ -166,7 +168,7 @@ function payslipDocumentOf(p: Json) {
     mentions: {
       employerName: str(m.employer_name), employerAddress: str(m.employer_address), employerCnss: str(m.employer_cnss),
       employerIce: strOrNull(m.employer_ice), employerTaxId: strOrNull(m.employer_tax_id), employeeName: str(m.employee_name),
-      employeeCin: strOrNull(m.employee_cin), employeeCnss: str(m.employee_cnss), employeeJob: str(m.employee_job),
+      employeeCin: strOrNull(m.employee_cin), employeeCnss: strOrNull(m.employee_cnss), employeeJob: str(m.employee_job),
       employeeHiredOn: day(m.employee_hired_on), paidOn: day(m.paid_on), layoutVersion: str(m.layout_version),
       printedAt: iso(m.printed_at),
     },
@@ -533,7 +535,16 @@ export const PAYROLL_ENTRIES = [
       fileName: str(b.file_name),
       sha256: str(b.sha256),
       createdAt: iso(b.created_at),
+      voidedAt: isoOrNull(b.voided_at),
+      voidReason: strOrNull(b.void_reason),
     })),
+  }),
+  // 1171 (P1-12): void an exported transfer file (owner only in the database, PIN, a reason).
+  registerOp(payrollTransferBatchVoid, {
+    guard: 'owner',
+    sql: 'SELECT app.payroll_transfer_batch_void_once($1, $2, $3)::text AS id',
+    params: (i) => [i.clientEventId, i.batchId, i.reason],
+    map: idOf,
   }),
 ] as const;
 

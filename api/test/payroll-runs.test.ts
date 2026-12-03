@@ -11,7 +11,7 @@ import {
   payrollRunsList,
 } from '@erp/contract';
 import { seedCompany, type SeededCompany } from '../../db/src/seed.js';
-import { createTestDb, type TestDb } from '../../db/src/testing.js';
+import { createTestDb, payrollNoEarlierPay, type TestDb } from '../../db/src/testing.js';
 import type { DbPool } from '../src/db.js';
 import { mapDbError } from '../src/errors.js';
 import { runOp, type ExecDeps } from '../src/executor.js';
@@ -99,6 +99,8 @@ describe('through the executor', () => {
   });
 
   it('rh opens, fills (camelCase in, snake_case stored) and computes without a PIN; admin and finance get forbidden_role', async () => {
+    // 1178 guard (lead, #305): this fixture starts its payroll after January; its staff had no earlier pay this year.
+    await payrollNoEarlierPay(t, { companyId: c.companyId, userId: c.userIds.owner, deviceId: c.deviceId }, 2026);
     run = ((await runOp(exec, entry('payroll.run_open'), 'rh', { clientEventId: randomUUID(), year: 2026, month: 2 })) as { id: string }).id;
     const typed = { absenceDays: 2, variables: [{ rubric: 'prime_imposable', amountCentimes: 30000 }], overtimeMinutes: { restDay: 60 },
       partialMonthAck: true };
@@ -115,7 +117,8 @@ describe('through the executor', () => {
     // in_overtime_base: art. 202, 0969) / 191 h = 41,623… → 41,62, + 10 % seniority (7 years).
     expect(p.lines.map((l) => l.rubric)).toEqual(expect.arrayContaining(['base', 'absence', 'hs_rest_day', 'anciennete', 'prime_imposable', 'cnss', 'ir']));
     expect(p.lines.find((l) => l.rubric === 'hs_rest_day')).toMatchObject({ baseCentimes: 2775, rateBp: 5000, gainCentimes: 4162 });
-    expect(p.totals!.gross_centimes).toBe(p.lines.filter((l) => l.kind === 'gain').reduce((s, l) => s + l.gainCentimes, 0));
+    // 1175 R2: the "Arrondies" line is a gain after the net, never in the gross.
+    expect(p.totals!.gross_centimes).toBe(p.lines.filter((l) => l.kind === 'gain' && l.rubric !== 'arrondi_net').reduce((s, l) => s + l.gainCentimes, 0));
     expect(got.legal.every((l) => l.validFrom === '2026-01-01')).toBe(true);
     const list = payrollRunsList.output.parse(await runOp(exec, entry('payroll.runs_list'), 'rh', {}));
     expect(list).toEqual([expect.objectContaining({ id: run, people: 1, included: 1, grossCentimes: p.totals!.gross_centimes, stale: false })]);
@@ -132,7 +135,9 @@ describe('through the executor', () => {
     const blocked = await runOp(exec, entry('payroll.run_check'), 'owner', { clientEventId: randomUUID(), runId: run }).catch((e: unknown) => e);
     expect(mapDbError(blocked)).toEqual({ status: 409, code: 'run_blocked' });
     await t.asAdmin((q) => q(`SELECT app.admin_verify_legal_parameter(code, valid_from, 'Comptable fictif', '2026-11-30T09:00:00Z', 'Lettre fictive')
-                                FROM legal_parameters WHERE code LIKE 'payroll.%' AND valid_from = '2026-01-01'`));
+                                FROM legal_parameters WHERE code LIKE 'payroll.%' AND valid_from = '2026-01-01'
+                                 AND code <> 'payroll.exempt_allowances'`));
+    // 1175 R4: the exempt allowance ceilings stay unsigned here: signing them adds them to the month (the run goes stale).
     expect(await runOp(exec, entry('payroll.run_check'), 'owner', { clientEventId: randomUUID(), runId: run })).toEqual({ id: run });
     expect(payrollRunGet.output.parse(await runOp(exec, entry('payroll.run_get'), 'owner', { runId: run }))).toMatchObject({
       status: 'verifie', checkedBy: c.userIds.owner, selfChecked: false, warnings: [],

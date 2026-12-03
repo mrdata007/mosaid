@@ -5,6 +5,7 @@
 // cancelled PIN writes nothing. Buttons are blocked from the first click (a double click sends one request).
 // No amount is computed here: amounts are typed (parseMoney) or copied from the server.
 import {
+  bankAccountsList,
   billsList,
   cashRegisters,
   invoicesList,
@@ -13,6 +14,7 @@ import {
   paymentsRecord,
   paymentsReleaseAllocation,
   paymentsSetStatus,
+  statementAccounts,
   supplierPaymentsAllocate,
   supplierPaymentsRecord,
   supplierPaymentsReleaseAllocation,
@@ -89,6 +91,8 @@ export const REFUSALS = [
   'supplier_discount_stock_return',
   // FW2 (MOS-UX-007): bills.confirm 409, the number is already posted for this supplier (was "Réponse inattendue")
   'duplicate_document',
+  // 1170 (P0-2): payments set_status 409, a handed-over cheque / LCN: its outcome is recorded in the cheque module
+  'issued_paper_managed',
 ] as const;
 export type Refusal = (typeof REFUSALS)[number];
 
@@ -109,7 +113,7 @@ export function refusalOf(e: unknown): Refusal {
  * already_decided, and invalid_event (the same id already carries another content: it may have been
  * written — never renewed, the screen asks to reload and check).
  */
-export const NOTHING_WRITTEN: readonly Refusal[] = ['cash_default_required', 'insufficient_cash', 'over_allocated', 'seller_cash_art_193', 'backdated_settlement', 'last_closed_turnover_ht_required', 'ras_certificate_required', 'net_settlement_mismatch', 'partner_mismatch', 'invalid_transition', 'invalid_date', 'cheque_future_date', 'invalid_amount', 'not_found', 'forbidden', 'invalid_input', 'check_required', 'empty_document', 'batch_required', 'supplier_return_link_required', 'supplier_return_link_invalid', 'supplier_return_posting_unavailable', 'supplier_discount_original_required', 'supplier_discount_account_unavailable', 'supplier_discount_stock_return', 'duplicate_document'];
+export const NOTHING_WRITTEN: readonly Refusal[] = ['cash_default_required', 'insufficient_cash', 'over_allocated', 'seller_cash_art_193', 'backdated_settlement', 'last_closed_turnover_ht_required', 'ras_certificate_required', 'net_settlement_mismatch', 'partner_mismatch', 'invalid_transition', 'invalid_date', 'cheque_future_date', 'invalid_amount', 'not_found', 'forbidden', 'invalid_input', 'check_required', 'empty_document', 'batch_required', 'supplier_return_link_required', 'supplier_return_link_invalid', 'supplier_return_posting_unavailable', 'supplier_discount_original_required', 'supplier_discount_account_unavailable', 'supplier_discount_stock_return', 'duplicate_document', 'issued_paper_managed'];
 
 /**
  * One money write per dialog: the event id made when the dialog opens; kept after a network failure or a
@@ -225,8 +229,39 @@ export interface PaymentTarget {
   openCentimes: number | null;
 }
 
+export interface ActiveBankOption {
+  id: string;
+  label: string;
+  bankName: string | null;
+  ribLast4: string | null;
+  isDefault: boolean;
+}
+
+/** Active company bank accounts the caller may list (cash.manage -> bankAccountsList, else bank.view -> statementAccounts). */
+export function useActiveBankAccounts() {
+  const granted = usePermissions();
+  const canManageCash = grants(granted, ['cash.manage']);
+  const canViewBank = !canManageCash && grants(granted, ['bank.view']);
+  const full = useOp(bankAccountsList, {}, { enabled: canManageCash, retry: false });
+  const basic = useOp(statementAccounts, {}, { enabled: canViewBank, retry: false });
+  const banks: ActiveBankOption[] = canManageCash
+    ? (full.data ?? [])
+        .filter((a) => a.active)
+        .map((a) => ({ id: a.id, label: a.label, bankName: a.bankName, ribLast4: a.ribLast4, isDefault: a.isDefault }))
+    : canViewBank
+      ? (basic.data ?? []).map((a) => ({ id: a.id, label: a.label, bankName: null, ribLast4: null, isDefault: false }))
+      : [];
+  const defaultBankId = banks.find((b) => b.isDefault)?.id ?? (banks.length === 1 ? banks[0]?.id : null) ?? null;
+  return { canReadBanks: canManageCash || canViewBank, banks, defaultBankId };
+}
+
 /** The record input: the typed payment, allocated to the document up to its open amount (the rest stays free). */
-export function recordInput(t: PaymentTarget, f: { method: Method; amountCentimes: number; paidOn: string; number: string; bank: string; dueDate: string | null; cashRegisterId: string | null }, clientEventId: string, form: ProofForm = {}) {
+export function recordInput(
+  t: PaymentTarget,
+  f: { method: Method; amountCentimes: number; paidOn: string; number: string; bank: string; dueDate: string | null; cashRegisterId: string | null; bankAccountId?: string | null },
+  clientEventId: string,
+  form: ProofForm = {},
+) {
   const instrument = f.method === 'cheque' || f.method === 'lcn';
   const base = {
     clientEventId,
@@ -235,6 +270,7 @@ export function recordInput(t: PaymentTarget, f: { method: Method; amountCentime
     paidOn: f.paidOn,
     instrument: instrument ? { instrumentNumber: f.number.trim(), ...(f.bank.trim() ? { bankName: f.bank.trim() } : {}), ...(f.dueDate ? { dueDate: f.dueDate } : {}) } : {},
     cashRegisterId: f.method === 'cash' ? f.cashRegisterId : null,
+    ...(f.method !== 'cash' && f.bankAccountId ? { bankAccountId: f.bankAccountId } : {}),
     allocations: t.openCentimes === null || t.openCentimes <= 0 ? [] : [{ documentId: t.documentId, ...(settlementEvidence(form) ? { fiscal: settlementEvidence(form) } : {}), amountCentimes: Math.min(f.amountCentimes, t.openCentimes) }],
   };
   return t.direction === 'in' ? { ...base, customerId: t.partnerId } : { ...base, supplierId: t.partnerId };
@@ -249,15 +285,17 @@ export interface PaymentFieldValues {
   bank: string;
   dueDate: string | null;
   cashRegisterId: string | null;
+  bankAccountId?: string | null;
 }
 
-/** The fields every "record a payment" dialog shares: method, cash register, amount, date, cheque / LCN details. */
-export function usePaymentFields(initialAmount: string, _direction: Direction = 'in') {
+/** The fields every "record a payment" dialog shares: method, cash register, bank account, amount, date, cheque / LCN details. */
+export function usePaymentFields(initialAmount: string, direction: Direction = 'in') {
   const granted = usePermissions();
   const mayCash = grants(granted, ['cash.view']);
   const registers = useOp(cashRegisters, {}, { enabled: mayCash });
   const active = (registers.data ?? []).filter((r) => r.active);
   const defaultRegister = active.find((r) => r.isDefault)?.id ?? (active.length === 1 ? active[0]?.id : null);
+  const bankAccounts = useActiveBankAccounts();
   // Espèces for both directions (wave 1b): the server picks the designated or only till when none is chosen
   // (record_customer_payment_once / record_supplier_payment_once), and refuses when it is ambiguous.
   const allowCash = true;
@@ -268,20 +306,73 @@ export function usePaymentFields(initialAmount: string, _direction: Direction = 
   const [bank, setBank] = useState('');
   const [dueDate, setDueDate] = useState<string | null>(null);
   const [register, setRegister] = useState<string | null>(null);
+  const [bankAccountId, setBankAccountId] = useState<string | null>(null);
   const [invalid, setInvalid] = useState<string | null>(null);
   const instrument = method === 'cheque' || method === 'lcn';
+  const showBankPicker = bankAccounts.banks.length > 1 && (method === 'transfer' || (direction === 'out' && instrument));
+  const selectedBankId = bankAccountId ?? bankAccounts.defaultBankId ?? null;
 
   /** The checked values, or null (the first missing one is said under the fields). */
   function validate(): PaymentFieldValues | null {
     const cents = parseMoney(amount);
     const registerMissing = method === 'cash' && mayCash && active.length > 1 && !(register ?? defaultRegister);
+    const bankMissing = showBankPicker && !selectedBankId;
     const missing =
-      cents === null || cents < 1 ? 'amount' : !paidOn ? 'paidOn' : instrument && !number.trim() ? 'number' : method === 'lcn' && !dueDate ? 'dueDate' : registerMissing ? 'register' : null;
+      cents === null || cents < 1
+        ? 'amount'
+        : !paidOn
+          ? 'paidOn'
+          : instrument && !number.trim()
+            ? 'number'
+            : method === 'lcn' && !dueDate
+              ? 'dueDate'
+              : registerMissing
+                ? 'register'
+                : bankMissing
+                  ? 'bankAccount'
+                  : null;
     setInvalid(missing);
     if (missing || cents === null || !paidOn) return null;
-    return { method, amountCentimes: cents, paidOn, number, bank, dueDate, cashRegisterId: method === 'cash' ? register ?? defaultRegister ?? null : null };
+    const pickedBank = method !== 'cash' && (method === 'transfer' || (direction === 'out' && instrument)) && bankAccounts.banks.length > 1 ? selectedBankId : null;
+    return {
+      method,
+      amountCentimes: cents,
+      paidOn,
+      number,
+      bank,
+      dueDate,
+      cashRegisterId: method === 'cash' ? register ?? defaultRegister ?? null : null,
+      ...(pickedBank ? { bankAccountId: pickedBank } : {}),
+    };
   }
-  return { mayCash, active, defaultRegister, allowCash, method, setMethod, amount, setAmount, paidOn, setPaidOn, number, setNumber, bank, setBank, dueDate, setDueDate, register, setRegister, invalid, instrument, validate };
+  return {
+    mayCash,
+    active,
+    defaultRegister,
+    banks: bankAccounts.banks,
+    defaultBankId: bankAccounts.defaultBankId,
+    bankAccountId,
+    setBankAccountId,
+    showBankPicker,
+    allowCash,
+    method,
+    setMethod,
+    amount,
+    setAmount,
+    paidOn,
+    setPaidOn,
+    number,
+    setNumber,
+    bank,
+    setBank,
+    dueDate,
+    setDueDate,
+    register,
+    setRegister,
+    invalid,
+    instrument,
+    validate,
+  };
 }
 export type PaymentFieldsState = ReturnType<typeof usePaymentFields>;
 
@@ -298,6 +389,24 @@ export function PaymentFields({ f, ids }: { f: PaymentFieldsState; ids: string }
           ))}
         </select>
       </Row>
+      {f.showBankPicker && (
+        <Row labelKey={k('register.bankAccount')} id={`${ids}-ba`}>
+          <select
+            id={`${ids}-ba`}
+            className="o-field__input"
+            aria-invalid={f.invalid === 'bankAccount' || undefined}
+            value={f.bankAccountId ?? f.defaultBankId ?? ''}
+            onChange={(e) => f.setBankAccountId(e.target.value || null)}
+          >
+            {!f.defaultBankId && <option value="">{label(k('register.chooseBankAccount'))}</option>}
+            {f.banks.map((b) => (
+              <option key={b.id} value={b.id}>
+                {b.label}
+              </option>
+            ))}
+          </select>
+        </Row>
+      )}
       {f.method === 'cash' && (
         f.mayCash && f.active.length > 0 ? (
           <Row labelKey={k('register.register')} id={`${ids}-r`}>

@@ -19,6 +19,8 @@ export const PAIE: AppDef = {
     { id: 'cnss', labelKey: 'paie:menu.cnss', action: 'cnss' },
     // C11: the annual salary declaration (DGI état 9421, file for Simpl-IR); payroll.declare (owner, rh)
     { id: 'declaration', labelKey: 'paie:menu.declaration', action: 'declaration' },
+    // 1177-1179: the opening year to date of a mid-year start (reprise des cumuls); entering needs payroll.prepare
+    { id: 'reprise', labelKey: 'paie:menu.reprise', action: 'reprise' },
   ],
   loadScreens: () => import('./screens').then((x) => x.SCREENS),
   actions: {
@@ -28,5 +30,6 @@ export const PAIE: AppDef = {
     occasionnels: { titleKey: 'paie:menu.occasionnels', needs: ['payroll.view'], views: [] },
     cnss: { titleKey: 'paie:menu.cnss', needs: ['payroll.view'], views: [] },
     declaration: { titleKey: 'paie:menu.declaration', needs: ['payroll.declare'], views: [] },
+    reprise: { titleKey: 'paie:menu.reprise', needs: ['payroll.view'], views: [] },
   },
 };
