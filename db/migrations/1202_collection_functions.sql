@@ -37,6 +37,12 @@ REVOKE EXECUTE ON FUNCTION app._collection_step_for(integer[], integer) FROM PUB
 -- Per-customer unallocated credit on p_as_of: unallocated customer payments (excluding bounced/cancelled
 -- as of p_as_of) plus any over-credit on posted invoices (greatest(-open, 0)), matching app._aging('in', p_as_of)
 -- (0906_aging_released_reallocated.sql) and app._credit_rows.on_account_centimes (0169_wholesale_fixes.sql).
+-- Bodies are not checked at CREATE time (this transaction only, matching 0906_aging_released_reallocated.sql:40-44):
+-- the CGI upgrade tests (cgi-arf-history, cgnc-chart, ras-checkpoint-upgrade, cgi-no-rewrite) apply files >= 0400
+-- BEFORE 0328, which adds payment_allocations.fiscal_evidence. Applied in order (every real database) the body is
+-- valid and planned at first call.
+SET LOCAL check_function_bodies = off;
+
 CREATE FUNCTION app._collection_on_account(
   p_company   uuid,
   p_customers uuid[],
@@ -140,6 +146,8 @@ CREATE FUNCTION app._collection_on_account(
 
 ALTER FUNCTION app._collection_on_account(uuid, uuid[], date) OWNER TO app_owner;
 REVOKE EXECUTE ON FUNCTION app._collection_on_account(uuid, uuid[], date) FROM PUBLIC;
+
+SET LOCAL check_function_bodies = on;
 
 -- ---------------------------------------------------------------------------------------------
 -- 2. Queue (per customer, biggest debt first)
@@ -818,7 +826,15 @@ CREATE FUNCTION app.collection_manual_email_finish(
     END IF;
 
     IF p_status = 'sent' THEN
-      v_reminder_id := app.collection_log(p_customer_id, 'email', p_invoice_ids, p_outbox_id);
+      BEGIN
+        v_reminder_id := app.collection_log(p_customer_id, 'email', p_invoice_ids, p_outbox_id);
+      EXCEPTION WHEN raise_exception THEN
+        IF SQLERRM = 'not_ready' THEN
+          v_reminder_id := NULL;
+        ELSE
+          RAISE;
+        END IF;
+      END;
     END IF;
     RETURN v_reminder_id;
   END

@@ -507,4 +507,51 @@ describe('W5-3b/e queue, prepare, log, pause, in_payment/paid exclusion, auto st
     });
     expect(JSON.stringify(redStatus)).not.toContain(invId);
   });
+
+  it('S3: collection_manual_email_finish commits mail_outbox=sent with NULL reminder_id if invoice is paid in flight', async () => {
+    const today = (await t.asAdmin((q) => q<{ d: string }>('SELECT app.today()::text AS d')))[0]!.d;
+    const custRace = await createCustomer(A, 'Client Pay In Flight', { email: 'race@example.ma', lang: 'fr' });
+    const invRace = await postInvoice(A, custRace, 20_000, addDaysIso(today, -40), addDaysIso(today, -10));
+
+    // Claim manual email -> mail_outbox row created with status='sending'
+    const claimed = (
+      await t.asUser(A.as('finance'), (q) =>
+        q<{ v: { outboxId: string } }>('SELECT app.collection_manual_email_claim($1::uuid, ARRAY[$2::uuid]) AS v', [
+          custRace,
+          invRace,
+        ]),
+      )
+    )[0]!.v;
+    expect(claimed.outboxId).toBeTruthy();
+
+    // Invoice is paid in full while the SMTP/Brevo HTTP request is in flight!
+    await t.asUser(A.as('owner'), (q) =>
+      q(`SELECT app.record_customer_payment($1::uuid, 'transfer', 24000, $2::date, '{}'::jsonb, NULL, $3::jsonb)`, [
+        custRace,
+        today,
+        JSON.stringify([{ document_id: invRace, amount_centimes: 24000 }]),
+      ]),
+    );
+
+    // Finish reports 'sent' -> catches collection_log's not_ready, returns NULL reminder_id, leaves mail_outbox='sent'
+    const finishRow = (
+      await t.asUser(A.as('finance'), (q) =>
+        q<{ id: string | null }>(
+          `SELECT app.collection_manual_email_finish($1::uuid, $2::uuid, ARRAY[$3::uuid], 'sent', NULL)::text AS id`,
+          [claimed.outboxId, custRace, invRace],
+        ),
+      )
+    )[0]!;
+    expect(finishRow.id).toBeNull();
+
+    const outbox = (
+      await t.asAdmin((q) =>
+        q<{ status: string; sent_at: string | null }>('SELECT status, sent_at::text FROM public.mail_outbox WHERE id = $1::uuid', [
+          claimed.outboxId,
+        ]),
+      )
+    )[0]!;
+    expect(outbox.status).toBe('sent');
+    expect(outbox.sent_at).not.toBeNull();
+  });
 });
