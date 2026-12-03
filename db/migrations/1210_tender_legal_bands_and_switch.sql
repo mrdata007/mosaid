@@ -86,7 +86,7 @@ CREATE FUNCTION app.set_company_bid_price_help(p_on boolean) RETURNS boolean
   END
   $$;
 
--- Any member: current switch state, live effective state, plan eligibility and owner flag.
+-- tenders.view: current switch state, live effective state, plan eligibility and owner flag.
 CREATE FUNCTION app.bid_price_help_status()
   RETURNS TABLE ("on" boolean, enabled boolean, in_plan boolean, is_owner boolean)
   LANGUAGE plpgsql STABLE SECURITY DEFINER
@@ -95,7 +95,7 @@ CREATE FUNCTION app.bid_price_help_status()
   DECLARE
     v_company uuid;
   BEGIN
-    PERFORM app.require_member();
+    PERFORM app.require_permission('tenders.view');
     v_company := app.current_company_id();
     RETURN QUERY
       SELECT c.bid_price_help,

@@ -178,6 +178,15 @@ describe('W5-4a (1210-1211): legal safe bands table, switch, and exact centime b
     );
     expect(init?.enabled).toBe(false);
 
+    // Permission check on bid_price_help_status: worker lacks tenders.view, checker holds tenders.view
+    await expect(
+      t.asUser(as(A, 'worker'), (q) => q('SELECT * FROM app.bid_price_help_status()')),
+    ).rejects.toThrow('forbidden_role');
+    const [checkerStatus] = await t.asUser(as(A, 'checker'), (q) =>
+      q<{ on: boolean; enabled: boolean; in_plan: boolean; is_owner: boolean }>('SELECT * FROM app.bid_price_help_status()'),
+    );
+    expect(checkerStatus).toEqual({ on: false, enabled: false, in_plan: true, is_owner: false });
+
     // Non-owner cannot toggle
     await expect(
       t.asUser(as(A, 'ventes'), (q) => q('SELECT app.set_company_bid_price_help(true)')),
@@ -213,7 +222,7 @@ describe('W5-4a (1210-1211): legal safe bands table, switch, and exact centime b
     );
   });
 
-  it('computes exact boundary centimes (round half away from zero) per nature and no_estimate when missing', async () => {
+  it('computes exact boundary centimes (ceil low, floor high) per nature and no_estimate when missing', async () => {
     const tTravaux = await createTender(A, { reference: 'AO-B-TRAV', nature: 'travaux', estimate_centimes: 10_003 });
     const tFourn = await createTender(A, { reference: 'AO-B-FOURN', nature: 'fournitures', estimate_centimes: 10 });
     const tServ = await createTender(A, { reference: 'AO-B-SERV', nature: 'services', estimate_centimes: 3 });
@@ -226,19 +235,19 @@ describe('W5-4a (1210-1211): legal safe bands table, switch, and exact centime b
       return r!.b;
     };
 
-    // travaux: 10003 * 0.80 = 8002.4 -> 8002; 10003 * 1.20 = 12003.6 -> 12004
+    // travaux: 10003 * 0.80 = 8002.4 -> ceil 8003; 10003 * 1.20 = 12003.6 -> floor 12003
     expect(await getBand(tTravaux)).toMatchObject({
       status: 'ok',
       nature: 'travaux',
       estimateCentimes: 10_003,
       lowPct: -20,
       highPct: 20,
-      lowCentimes: 8_002,
-      highCentimes: 12_004,
+      lowCentimes: 8_003,
+      highCentimes: 12_003,
       validFrom: '2023-09-01',
     });
 
-    // fournitures: 10 * 0.75 = 7.5 -> 8 (half away from zero!), 10 * 1.20 = 12
+    // fournitures: 10 * 0.75 = 7.5 -> ceil 8; 10 * 1.20 = 12 -> floor 12
     expect(await getBand(tFourn)).toMatchObject({
       status: 'ok',
       nature: 'fournitures',
@@ -248,14 +257,14 @@ describe('W5-4a (1210-1211): legal safe bands table, switch, and exact centime b
       highCentimes: 12,
     });
 
-    // services: 3 * 0.75 = 2.25 -> 2; 3 * 1.20 = 3.6 -> 4
+    // services: 3 * 0.75 = 2.25 -> ceil 3; 3 * 1.20 = 3.6 -> floor 3
     expect(await getBand(tServ)).toMatchObject({
       status: 'ok',
       nature: 'services',
       lowPct: -25,
       highPct: 20,
-      lowCentimes: 2,
-      highCentimes: 4,
+      lowCentimes: 3,
+      highCentimes: 3,
     });
 
     // missing estimate -> no_estimate
@@ -437,8 +446,9 @@ describe('W5-4b & W5-4c (1212-1213): comparables, guardrails, clipping, manual p
     expect(r!.c.p75Centimes).toBe(1_000_000);
   });
 
-  it('returns costFloorCentimes and belowCost ONLY to callers holding costs.view', async () => {
-    // Add a priced line with estimated cost = 9_500_000 centimes (above p25/median ~8_800_000..9_050_000!)
+  it('computes cost floor on TTC basis (20% VAT) and returns costFloorCentimes / belowCost ONLY to costs.view callers', async () => {
+    // 20% VAT: cost HT = 7_800_000 (< p25 ~8_750_000 TTC), cost TTC = 9_360_000 (> p25 & median TTC!)
+    // Proves p25 TTC between cost HT and cost TTC triggers belowCost = true.
     await t.asUser(as(A, 'owner'), (q) =>
       q(
         `SELECT app.tender_line_save($1, NULL, $2::jsonb)`,
@@ -452,22 +462,91 @@ describe('W5-4b & W5-4c (1212-1213): comparables, guardrails, clipping, manual p
             quantity: 1,
             unit_price_centimes: 8_000_000,
             vat_rate_bp: 2000,
-            estimated_cost_centimes: 9_500_000,
+            estimated_cost_centimes: 7_800_000,
           }),
         ],
       ),
     );
 
-    // Owner holds costs.view -> sees costFloorCentimes and belowCost = true
+    // Owner holds costs.view -> sees TTC costFloorCentimes (7_800_000 * 1.20 = 9_360_000) and belowCost = true
     const [ownerHelp] = await t.asUser(as(A, 'owner'), (q) =>
       q<{ h: Help }>('SELECT app.bid_price_help($1, NULL, NULL, NULL) AS h', [targetTenderId]),
     );
     expect(ownerHelp!.h.enabled).toBe(true);
     expect(ownerHelp!.h.indicative).toBe(true);
     expect(ownerHelp!.h.canSeeCosts).toBe(true);
-    expect(ownerHelp!.h.costFloorCentimes).toBe(9_500_000);
+    expect(ownerHelp!.h.costFloorCentimes).toBe(9_360_000);
+    expect(ownerHelp!.h.comparables!.p25Centimes!).toBeGreaterThan(7_800_000);
+    expect(ownerHelp!.h.comparables!.p25Centimes!).toBeLessThan(9_360_000);
     expect(ownerHelp!.h.belowCost).toBe(true);
     expect(ownerHelp!.h.ourBidCentimes).toBe(9_600_000); // 8M HT + 20% TVA
+
+    // Fallback when lines have estimated cost + VAT rate but no unit price yet (ht_centimes = 0)
+    const tUnpriced = await createTender(A, {
+      reference: 'AO-COST-FALLBACK',
+      nature: 'travaux',
+      estimate_centimes: 10_000_000,
+      buyer_name: 'Commune Casablanca',
+      place: 'Casablanca-Settat',
+    });
+    await t.asUser(as(A, 'owner'), (q) =>
+      q(
+        `SELECT app.tender_line_save($1, NULL, $2::jsonb)`,
+        [
+          tUnpriced,
+          JSON.stringify({
+            kind: 'prix',
+            price_no: '1',
+            designation: 'Voirie non chiffrée',
+            unit: 'F',
+            quantity: 1,
+            vat_rate_bp: 2000,
+            estimated_cost_centimes: 7_800_000,
+          }),
+        ],
+      ),
+    );
+    const [fallbackHelp] = await t.asUser(as(A, 'owner'), (q) =>
+      q<{ h: Help }>('SELECT app.bid_price_help($1, NULL, NULL, NULL) AS h', [tUnpriced]),
+    );
+    expect(fallbackHelp!.h.ourBidCentimes).toBeNull();
+    expect(fallbackHelp!.h.costFloorCentimes).toBe(9_360_000);
+    expect(fallbackHelp!.h.belowCost).toBe(true);
+
+    // Whole-tender ourBidCentimes reads app.tender_bid_amounts (bid lots only, excluding we_bid = false lots)
+    const tMultiLot = await createTender(A, {
+      reference: 'AO-BID-LOTS-ONLY',
+      nature: 'travaux',
+      estimate_centimes: 10_000_000,
+    });
+    const [lotBid] = await t.asUser(as(A, 'owner'), (q) =>
+      q<{ id: string }>(`SELECT app.tender_lot_save($1, NULL, $2::jsonb)::text AS id`, [
+        tMultiLot,
+        JSON.stringify({ lot_no: 1, object: 'Lot soumissionné', estimate_centimes: 6_000_000, we_bid: true }),
+      ]),
+    );
+    const [lotSkip] = await t.asUser(as(A, 'owner'), (q) =>
+      q<{ id: string }>(`SELECT app.tender_lot_save($1, NULL, $2::jsonb)::text AS id`, [
+        tMultiLot,
+        JSON.stringify({ lot_no: 2, object: 'Lot non soumissionné', estimate_centimes: 4_000_000, we_bid: false }),
+      ]),
+    );
+    await t.asUser(as(A, 'owner'), (q) =>
+      q(`SELECT app.tender_line_save($1, NULL, $2::jsonb)`, [
+        tMultiLot,
+        JSON.stringify({ lot_id: lotBid!.id, kind: 'prix', price_no: '1', designation: 'L1', unit: 'F', quantity: 1, unit_price_centimes: 5_000_000, vat_rate_bp: 2000 }),
+      ]),
+    );
+    await t.asUser(as(A, 'owner'), (q) =>
+      q(`SELECT app.tender_line_save($1, NULL, $2::jsonb)`, [
+        tMultiLot,
+        JSON.stringify({ lot_id: lotSkip!.id, kind: 'prix', price_no: '2', designation: 'L2', unit: 'F', quantity: 1, unit_price_centimes: 3_000_000, vat_rate_bp: 2000 }),
+      ]),
+    );
+    const [multiHelp] = await t.asUser(as(A, 'owner'), (q) =>
+      q<{ h: Help }>('SELECT app.bid_price_help($1, NULL, NULL, NULL) AS h', [tMultiLot]),
+    );
+    expect(multiHelp!.h.ourBidCentimes).toBe(6_000_000); // Only Lot 1 (5M HT + 20% VAT), Lot 2 (we_bid=false) excluded!
 
     // Checker has tenders.view but NOT costs.view -> costFloorCentimes MUST be null, belowCost MUST be false!
     const [checkerHelp] = await t.asUser(as(A, 'checker'), (q) =>
@@ -588,5 +667,143 @@ describe('W5-4b & W5-4c (1212-1213): comparables, guardrails, clipping, manual p
     expect(high?.score).toBe(100);
     expect(low?.score).toBe(0);
     expect(res!.h.comparables!.lots[0]?.id).toBe(highId);
+  });
+
+  it('deduplicates same award across PV + tender perdu + manual entry on same notice (n = 1, priority pv > tender > public_manual > history)', async () => {
+    const C = await seedCompany(t, 'BTP Dedupe W54');
+    await t.asAdmin((q) => q(`UPDATE public.companies SET plan_tier = 'marches' WHERE id = $1`, [C.companyId]));
+    await t.asUser(as(C, 'owner'), (q) => q('SELECT app.set_company_bid_price_help(true)'));
+
+    const nAwarded = randomUUID();
+    await t.asAdmin((q) =>
+      q(
+        `INSERT INTO public.tender_notices (id, portal_ref, portal_org, official_url, procedure, nature, reference, object, buyer_name, place, estimate_centimes, submission_deadline, parse_status)
+         VALUES ($1, '7701', 'DEDUPEORG', 'https://www.marchespublics.gov.ma/index.php?refConsultation=7701&orgAcronyme=DEDUPEORG', 'aoo', 'fournitures', 'AO-DEDUPE-1', 'Fourniture câbles', 'ONEE', 'Rabat', 10000000, now() + interval '10 days', 'ok')`,
+        [nAwarded],
+      ),
+    );
+
+    // 1. Company tender from notice nAwarded marked perdu with winning_amount_centimes
+    const [created] = await t.asUser(as(C, 'owner'), (q) =>
+      q<{ tender_id: string }>('SELECT tender_id::text FROM app.tender_create_from_notice_once($1, $2, NULL)', [
+        randomUUID(),
+        nAwarded,
+      ]),
+    );
+    await t.asAdmin((q) =>
+      q(
+        `UPDATE public.tenders
+            SET stage = 'perdu',
+                submitted_at = now(),
+                submitted_by = $2,
+                submitted_rev = 1,
+                result_at = now(),
+                winning_amount_centimes = 8800000
+          WHERE id = $1`,
+        [created!.tender_id, C.userIds.owner],
+      ),
+    );
+
+    // 2. Manual public result on the same notice
+    const pubId = await addPublicResult(C, {
+      nature: 'fournitures',
+      buyerName: 'ONEE',
+      object: 'Fourniture câbles',
+      estimateCentimes: 10_000_000,
+      winningCentimes: 8_900_000,
+      noticeId: nAwarded,
+      lotNo: null,
+      reference: 'AO-DEDUPE-1',
+    });
+
+    // tender_history_save_once on a public_result row returns not_found (NOT raw 23514)
+    await expect(
+      t.asUser(as(C, 'owner'), (q) =>
+        q('SELECT app.tender_history_save_once($1, $2, $3::jsonb)', [
+          randomUUID(),
+          pubId,
+          JSON.stringify({
+            decided_on: '2026-06-15',
+            nature: 'fournitures',
+            buyer_name: 'ONEE',
+            object: 'Fourniture câbles',
+            estimate_centimes: 10_000_000,
+            our_amount_centimes: 9_000_000,
+            result: 'gagne',
+          }),
+        ]),
+      ),
+    ).rejects.toThrow('not_found');
+
+    // Target tender to query comparables
+    const targetC = await createTender(C, {
+      reference: 'AO-DEDUPE-TARGET',
+      nature: 'fournitures',
+      estimate_centimes: 10_000_000,
+      buyer_name: 'ONEE',
+      place: 'Rabat',
+    });
+
+    // Without PV yet: tender perdu + manual entry on same notice => n = 1, priority tender > public_manual
+    const [cBeforePv] = await t.asUser(as(C, 'owner'), (q) =>
+      q<{ c: Comparables }>('SELECT app.bid_price_comparables($1, NULL) AS c', [targetC]),
+    );
+    expect(cBeforePv!.c.n).toBe(1);
+    expect(cBeforePv!.c.lots[0]?.source).toBe('tender');
+    expect(cBeforePv!.c.lots[0]?.winningCentimes).toBe(8_800_000);
+
+    // 3. Add PV revision linked to the same notice nAwarded (lot 1) => still n = 1, PV wins priority!
+    await t.asUser(as(C, 'owner'), (q) =>
+      q('SELECT app.procurement_record_pv($1, $2::jsonb)', [
+        randomUUID(),
+        JSON.stringify({
+          key: { ref_consultation: '7701', org_acronyme: 'DEDUPEORG' },
+          lot: '1',
+          award_date: '2026-07-15',
+          category: 'FOURNITURES',
+          region: 'Rabat',
+          estimate: '100000.00',
+          basis: 'TTC',
+          notice: { reference: 'AO-DEDUPE-1' },
+          minutes: { lot: '1', winner: 'Winner PV SARL', awarded_amount: '87000.00', unsuccessful: false },
+          pv_sha256: 'a'.repeat(64),
+        }),
+      ]),
+    );
+    await t.asAdmin((q) =>
+      q(`UPDATE public.tender_pv_revisions SET notice_id = $1 WHERE company_id = $2 AND portal_ref = '7701'`, [
+        nAwarded,
+        C.companyId,
+      ]),
+    );
+
+    const [cAfterPv] = await t.asUser(as(C, 'owner'), (q) =>
+      q<{ c: Comparables }>('SELECT app.bid_price_comparables($1, NULL) AS c', [targetC]),
+    );
+    expect(cAfterPv!.c.n).toBe(1);
+    expect(cAfterPv!.c.lots[0]?.source).toBe('pv');
+    expect(cAfterPv!.c.lots[0]?.winningCentimes).toBe(8_700_000);
+
+    // 4. Own 'gagne' history row without winning_amount_centimes uses our_amount_centimes as comparable
+    await t.asUser(as(C, 'owner'), (q) =>
+      q('SELECT app.tender_history_save_once($1, NULL, $2::jsonb)', [
+        randomUUID(),
+        JSON.stringify({
+          decided_on: '2026-05-01',
+          nature: 'fournitures',
+          buyer_name: 'ONEE',
+          object: 'Historique gagné sans winning_amount',
+          estimate_centimes: 10_000_000,
+          our_amount_centimes: 9_100_000,
+          result: 'gagne',
+        }),
+      ]),
+    );
+    const [cWithOwnWin] = await t.asUser(as(C, 'owner'), (q) =>
+      q<{ c: Comparables }>('SELECT app.bid_price_comparables($1, NULL) AS c', [targetC]),
+    );
+    expect(cWithOwnWin!.c.n).toBe(2);
+    const ownWin = cWithOwnWin!.c.lots.find((l) => l.source === 'history');
+    expect(ownWin?.winningCentimes).toBe(9_100_000);
   });
 });

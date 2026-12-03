@@ -121,8 +121,8 @@ CREATE FUNCTION app._bid_price_comparables_for(
     v_low_ratio := (100::numeric + v_band.low_pct) / 100::numeric;
     v_high_ratio := (100::numeric + v_band.high_pct) / 100::numeric;
     IF p_estimate_centimes IS NOT NULL AND p_estimate_centimes > 0 THEN
-      v_low_centimes := round(p_estimate_centimes::numeric * v_low_ratio)::bigint;
-      v_high_centimes := round(p_estimate_centimes::numeric * v_high_ratio)::bigint;
+      v_low_centimes := ceil(p_estimate_centimes::numeric * v_low_ratio)::bigint;
+      v_high_centimes := floor(p_estimate_centimes::numeric * v_high_ratio)::bigint;
     END IF;
 
     v_target_trades := CASE WHEN p_notice_id IS NOT NULL THEN app._bid_price_trade_codes(p_notice_id) ELSE '{}'::text[] END;
@@ -160,7 +160,8 @@ CREATE FUNCTION app._bid_price_comparables_for(
              coalesce(nullif(btrim(nl.object), ''), nullif(btrim(n.object), ''), 'Lot ' || p.lot_no::text) AS lot_label,
              coalesce(nullif(btrim(p.publication -> 'notice' ->> 'reference'), ''), n.reference, p.portal_ref) AS reference,
              nullif(btrim(p.publication -> 'minutes' ->> 'winner'), '') AS winner_name,
-             p.notice_id
+             p.notice_id,
+             p.lot_no
         FROM pv_latest p
         LEFT JOIN public.tender_notices n ON n.id = p.notice_id
         LEFT JOIN public.tender_notice_lots nl ON nl.notice_id = p.notice_id AND nl.lot_no = p.lot_no
@@ -171,14 +172,15 @@ CREATE FUNCTION app._bid_price_comparables_for(
              'history'::text AS source,
              x.nature,
              x.estimate_centimes,
-             x.winning_amount_centimes AS winning_centimes,
+             coalesce(nullif(x.winning_amount_centimes, 0), CASE WHEN x.result = 'gagne' THEN nullif(x.our_amount_centimes, 0) END) AS winning_centimes,
              x.decided_on AS award_date,
              x.buyer_name,
              x.place,
              x.object AS lot_label,
              x.reference,
              NULL::text AS winner_name,
-             NULL::uuid AS notice_id
+             NULL::uuid AS notice_id,
+             NULL::integer AS lot_no
         FROM public.tender_history_entries x
        WHERE x.company_id = p_company
     ),
@@ -207,7 +209,8 @@ CREATE FUNCTION app._bid_price_comparables_for(
              dt.object AS lot_label,
              dt.reference,
              NULL::text AS winner_name,
-             dt.notice_id
+             dt.notice_id,
+             NULL::integer AS lot_no
         FROM decided_tenders dt
         LEFT JOIN tender_bids tb ON tb.tender_id = dt.id
     ),
@@ -224,7 +227,8 @@ CREATE FUNCTION app._bid_price_comparables_for(
              'Lot ' || l.lot_no::text || ' — ' || l.object AS lot_label,
              dt.reference,
              NULL::text AS winner_name,
-             dt.notice_id
+             dt.notice_id,
+             l.lot_no
         FROM decided_tenders dt
         JOIN public.tender_lots l ON l.company_id = p_company AND l.tender_id = dt.id AND l.result = 'gagne'
         LEFT JOIN LATERAL (
@@ -244,6 +248,29 @@ CREATE FUNCTION app._bid_price_comparables_for(
       SELECT * FROM tender_rows
       UNION ALL
       SELECT * FROM won_lot_rows
+    ),
+    valid_unified AS (
+      SELECT *
+        FROM unified u
+       WHERE u.nature = p_nature
+         AND u.estimate_centimes > 0
+         AND u.winning_centimes > 0
+         AND u.award_date IS NOT NULL
+    ),
+    deduped AS (
+      SELECT DISTINCT ON (coalesce(u.notice_id::text, u.source || ':' || u.id::text), coalesce(u.lot_no, 1))
+             u.*
+        FROM valid_unified u
+       ORDER BY coalesce(u.notice_id::text, u.source || ':' || u.id::text),
+                coalesce(u.lot_no, 1),
+                CASE u.source
+                  WHEN 'pv' THEN 1
+                  WHEN 'tender' THEN 2
+                  WHEN 'public_manual' THEN 3
+                  ELSE 4
+                END ASC,
+                u.award_date DESC,
+                u.id ASC
     ),
     scored AS (
       SELECT u.id,
@@ -266,11 +293,7 @@ CREATE FUNCTION app._bid_price_comparables_for(
                            AND u.estimate_centimes::numeric <= p_estimate_centimes::numeric * 2.0 THEN 15 ELSE 0 END
                + CASE WHEN u.award_date >= (v_day - interval '3 years')::date THEN 15 ELSE 0 END
              )::integer AS score
-        FROM unified u
-       WHERE u.nature = p_nature
-         AND u.estimate_centimes > 0
-         AND u.winning_centimes > 0
-         AND u.award_date IS NOT NULL
+        FROM deduped u
     ),
     top_rows AS MATERIALIZED (
       SELECT *
@@ -426,6 +449,9 @@ CREATE FUNCTION app.bid_price_help(
     v_band jsonb;
     v_comp jsonb;
     v_our_bid bigint;
+    v_ht bigint;
+    v_ttc bigint;
+    v_cost_ht bigint;
     v_cost_floor bigint;
     v_can_see_costs boolean := false;
     v_below_cost boolean := false;
@@ -484,17 +510,45 @@ CREATE FUNCTION app.bid_price_help(
 
       v_can_see_costs := app.has_permission('costs.view');
       IF p_lot_id IS NOT NULL THEN
-        SELECT CASE WHEN x.price_lines > 0 THEN x.ttc_centimes END,
-               CASE WHEN v_can_see_costs AND x.cost_centimes > 0 THEN x.cost_centimes END
-          INTO v_our_bid, v_cost_floor
+        SELECT nullif(x.ttc_centimes, 0),
+               x.ht_centimes,
+               x.ttc_centimes,
+               CASE WHEN v_can_see_costs THEN x.cost_centimes END
+          INTO v_our_bid, v_ht, v_ttc, v_cost_ht
           FROM app.tender_totals(p_tender_id) x
          WHERE NOT x.is_total AND x.lot_id = p_lot_id;
       ELSE
-        SELECT CASE WHEN x.price_lines > 0 THEN x.ttc_centimes END,
-               CASE WHEN v_can_see_costs AND x.cost_centimes > 0 THEN x.cost_centimes END
-          INTO v_our_bid, v_cost_floor
-          FROM app.tender_totals(p_tender_id) x
-         WHERE x.is_total;
+        -- Whole-tender bid amount: bid lots only via app.tender_bid_amounts.
+        SELECT nullif(a.ttc_centimes, 0)
+          INTO v_our_bid
+          FROM app.tender_bid_amounts(ARRAY[p_tender_id]) a;
+        IF v_can_see_costs THEN
+          SELECT x.ht_centimes, x.ttc_centimes, x.cost_centimes
+            INTO v_ht, v_ttc, v_cost_ht
+            FROM app.tender_totals(p_tender_id) x
+           WHERE x.is_total;
+        END IF;
+      END IF;
+
+      -- Cost floor on TTC basis (same basis as estimate & comparables): round(cost_ht * ttc / ht),
+      -- falling back to cost + VAT per line rate when lines carry cost before unit prices are set.
+      IF v_can_see_costs AND coalesce(v_cost_ht, 0) > 0 THEN
+        IF coalesce(v_ht, 0) > 0 AND coalesce(v_ttc, 0) > 0 THEN
+          v_cost_floor := round(v_cost_ht::numeric * v_ttc::numeric / v_ht::numeric)::bigint;
+        ELSE
+          SELECT sum(g.cost_ht + round(g.cost_ht::numeric * g.rate / 10000)::bigint)::bigint
+            INTO v_cost_floor
+            FROM (
+              SELECT coalesce(pl.vat_rate_bp, 0) AS rate, sum(pl.estimated_cost_centimes)::bigint AS cost_ht
+                FROM public.tender_price_lines pl
+               WHERE pl.company_id = v_company
+                 AND pl.tender_id = p_tender_id
+                 AND pl.kind = 'prix'
+                 AND (p_lot_id IS NULL OR pl.lot_id = p_lot_id)
+                 AND pl.estimated_cost_centimes IS NOT NULL
+               GROUP BY coalesce(pl.vat_rate_bp, 0)
+            ) g;
+        END IF;
       END IF;
     ELSE
       SELECT * INTO v_notice

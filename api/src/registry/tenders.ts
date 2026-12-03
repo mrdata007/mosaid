@@ -715,7 +715,7 @@ export const TENDERS_ENTRIES = [
   registerOp(companyBidPriceHelpStatus, {
     sql: `SELECT s."on", s.enabled, s.in_plan, s.is_owner FROM app.bid_price_help_status() s`,
     params: () => [],
-    guard: 'member',
+    guard: { permission: 'tenders.view' },
     map: (rows) => {
       const r = rows[0];
       if (!r) throw new ApiError(403, 'not_member');

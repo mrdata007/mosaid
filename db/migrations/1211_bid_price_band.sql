@@ -1,6 +1,7 @@
 -- 1211: W5-4a Tender bid price legal safe band calculation.
--- Exact integer-centime bounds (round half away from zero on PostgreSQL numeric)
--- from public.tender_legal_bands (1210), returning status='no_estimate' when buyer estimate is missing.
+-- Exact integer-centime bounds (ceil for low, floor for high on PostgreSQL numeric so every
+-- centime in [low, high] stays strictly inside the legal band) from public.tender_legal_bands (1210),
+-- returning status='no_estimate' when buyer estimate is missing.
 -- Spec: docs/superpowers/specs/2026-12-03-w5-architecture.md §4.1.
 
 -- Internal helper: exact centime band for a nature + estimate at a Casablanca date.
@@ -59,9 +60,10 @@ CREATE FUNCTION app._bid_price_band_calc(p_nature text, p_estimate_centimes bigi
       );
     END IF;
 
-    -- PostgreSQL round(numeric) rounds half away from zero (exact decimal arithmetic, no float drift).
-    v_low := round(p_estimate_centimes::numeric * (100::numeric + v_band.low_pct) / 100::numeric)::bigint;
-    v_high := round(p_estimate_centimes::numeric * (100::numeric + v_band.high_pct) / 100::numeric)::bigint;
+    -- Exact decimal arithmetic: ceil for low and floor for high so integer centimes inside [v_low, v_high]
+    -- are strictly inside the legal safe band (never 0.x centime abnormally low or excessive).
+    v_low := ceil(p_estimate_centimes::numeric * (100::numeric + v_band.low_pct) / 100::numeric)::bigint;
+    v_high := floor(p_estimate_centimes::numeric * (100::numeric + v_band.high_pct) / 100::numeric)::bigint;
 
     RETURN jsonb_build_object(
       'status', 'ok',

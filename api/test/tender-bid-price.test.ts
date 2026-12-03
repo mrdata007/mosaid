@@ -62,6 +62,13 @@ describe('W5-4 API surface: switch, plan gate, bid_price_help, manual public res
   it('toggles company.set_bid_price_help as owner without PIN and enforces Marchés plan', async () => {
     const ownerA = tok(A, 'owner');
     const ventesA = tok(A, 'ventes');
+    const workerA = tok(A, 'worker');
+
+    // Worker (no tenders.view) refused on status op
+    expect(await callOp('company.bid_price_help_status', workerA)).toEqual({
+      status: 403,
+      body: { code: 'forbidden_role' },
+    });
 
     expect(await op('company.bid_price_help_status', ownerA)).toEqual({
       on: false,
@@ -121,7 +128,7 @@ describe('W5-4 API surface: switch, plan gate, bid_price_help, manual public res
         quantity: 100,
         unitPriceCentimes: 30_000,
         vatRateBp: 2000,
-        estimatedCostCentimes: 3_500_000,
+        estimatedCostCentimes: 2_900_000, // HT 2_900_000 -> TTC 3_480_000 (above p25 3_300_000 & median 3_400_000!)
       },
     });
 
@@ -152,7 +159,7 @@ describe('W5-4 API surface: switch, plan gate, bid_price_help, manual public res
       }),
     ).toEqual({ status: 403, body: { code: 'forbidden_role' } });
 
-    // Owner sees cost floor (3_500_000) and belowCost = true (p25=3_300_000, median=3_400_000 < 3_500_000)
+    // Owner sees TTC cost floor (2_900_000 * 1.20 = 3_480_000) and belowCost = true (p25=3_300_000, median=3_400_000 < 3_480_000)
     const ownerHelp = await op<{
       enabled: boolean;
       indicative: boolean;
@@ -173,7 +180,7 @@ describe('W5-4 API surface: switch, plan gate, bid_price_help, manual public res
       p75Centimes: 3_500_000,
     });
     expect(ownerHelp.canSeeCosts).toBe(true);
-    expect(ownerHelp.costFloorCentimes).toBe(3_500_000);
+    expect(ownerHelp.costFloorCentimes).toBe(3_480_000);
     expect(ownerHelp.belowCost).toBe(true);
 
     // Checker (no costs.view) sees band + comparables, NEVER cost floor or belowCost

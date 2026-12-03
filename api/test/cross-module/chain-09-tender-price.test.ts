@@ -306,7 +306,7 @@ describe('Chain 9 — tender bid price help: tender -> lot -> result -> comparab
       lotNo: 1,
     });
 
-    // Add a line on T2 / L2 with cost floor 18_000_000 (> p25 17_000_000 & median 17_600_000)
+    // Add a line on T2 / L2 with cost HT 15_000_000 + 20% VAT => cost floor TTC 18_000_000 (> p25 17_000_000 & median 17_600_000)
     await op('tender_lines.save', owner, {
       tenderId: T2,
       fields: {
@@ -318,7 +318,7 @@ describe('Chain 9 — tender bid price help: tender -> lot -> result -> comparab
         quantity: 1,
         unitPriceCentimes: 16_000_000, // 19_200_000 TTC
         vatRateBp: 2000,
-        estimatedCostCentimes: 18_000_000,
+        estimatedCostCentimes: 15_000_000,
       },
     });
 

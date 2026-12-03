@@ -6,9 +6,11 @@
 --    Existing audit_row trigger, RLS policy (company_id + tenders.view), and table-level SELECT grant remain active.
 -- 2. Restates app._reco_results() from 0184_marches_reco_mp3.sql (APPLIED LAST) so public_result rows
 --    never distort the company's own win/loss rates (marches_patterns / marches_price_position).
--- 3. Restates app._bid_price_comparables_for(...) from 1212_bid_price_comparables.sql to leverage
+-- 3. Restates app.tender_history_save_once(...) from 0181_marches_history.sql (APPLIED LAST) adding
+--    AND entry_kind = 'own' to UPDATE WHERE so attempting to edit a public_result returns not_found.
+-- 4. Restates app._bid_price_comparables_for(...) from 1212_bid_price_comparables.sql to leverage
 --    tender_history_entries.notice_id, lot_no, and source='public_manual'.
--- 4. Adds app.tender_history_add_public(...) (tenders.manage, idempotent via client_events).
+-- 5. Adds app.tender_history_add_public(...) (tenders.manage, idempotent via client_events).
 
 -- ---------------------------------------------------------------------------------------------
 -- 1. Columns & constraints on public.tender_history_entries
@@ -71,7 +73,58 @@ ALTER FUNCTION app._reco_results() OWNER TO app_owner;
 REVOKE EXECUTE ON FUNCTION app._reco_results() FROM PUBLIC;
 
 -- ---------------------------------------------------------------------------------------------
--- 3. Restated app._bid_price_comparables_for(...) — source: 1212_bid_price_comparables.sql
+-- 3. Restated app.tender_history_save_once(...) — source: 0181_marches_history.sql (APPLIED LAST)
+--    Changed: add AND entry_kind = 'own' to UPDATE WHERE so attempting to edit a public_result
+--    row via tender_history.save returns not_found instead of raw check violation (23514).
+-- ---------------------------------------------------------------------------------------------
+
+CREATE OR REPLACE FUNCTION app.tender_history_save_once(p_event uuid, p_id uuid, p_fields jsonb) RETURNS uuid
+  LANGUAGE plpgsql VOLATILE SECURITY DEFINER
+  SET search_path = app, public, pg_temp
+  AS $$
+  DECLARE
+    c uuid;
+    h text;
+    v uuid;
+    r public.tender_history_entries%ROWTYPE;
+  BEGIN
+    PERFORM app.require_permission('tenders.manage');
+    c := app.current_company_id();
+    h := md5(jsonb_build_array(p_id, p_fields)::text);
+    v := app._event_begin(p_event, 'tender_history_save', h);
+    IF v IS NOT NULL THEN
+      RETURN v;
+    END IF;
+    r := app._history_fields(p_fields);
+    IF p_id IS NULL THEN
+      INSERT INTO public.tender_history_entries (company_id, decided_on, nature, procedure, reference, buyer_name, buyer_type, place, object,
+                                                 estimate_centimes, our_amount_centimes, winning_amount_centimes, amounts_basis, result,
+                                                 our_rank, note, created_by)
+      VALUES (c, r.decided_on, r.nature, r.procedure, r.reference, r.buyer_name, r.buyer_type, r.place, r.object, r.estimate_centimes,
+              r.our_amount_centimes, r.winning_amount_centimes, r.amounts_basis, r.result, r.our_rank, r.note, app.current_user_id())
+      RETURNING id INTO v;
+    ELSE
+      UPDATE public.tender_history_entries
+         SET decided_on = r.decided_on, nature = r.nature, procedure = r.procedure, reference = r.reference, buyer_name = r.buyer_name,
+             buyer_type = r.buyer_type, place = r.place, object = r.object, estimate_centimes = r.estimate_centimes,
+             our_amount_centimes = r.our_amount_centimes, winning_amount_centimes = r.winning_amount_centimes,
+             amounts_basis = r.amounts_basis, result = r.result, our_rank = r.our_rank, note = r.note
+       WHERE id = p_id AND company_id = c AND entry_kind = 'own'
+       RETURNING id INTO v;
+      IF v IS NULL THEN
+        RAISE EXCEPTION 'not_found';
+      END IF;
+    END IF;
+    RETURN app._event_end(p_event, 'tender_history_save', h, v);
+  END
+  $$;
+
+ALTER FUNCTION app.tender_history_save_once(uuid, uuid, jsonb) OWNER TO app_owner;
+REVOKE EXECUTE ON FUNCTION app.tender_history_save_once(uuid, uuid, jsonb) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION app.tender_history_save_once(uuid, uuid, jsonb) TO app_user;
+
+-- ---------------------------------------------------------------------------------------------
+-- 4. Restated app._bid_price_comparables_for(...) — source: 1212_bid_price_comparables.sql
 --    Changed: include tender_history_entries.entry_kind ('public_manual'), lot_no, and notice_id.
 -- ---------------------------------------------------------------------------------------------
 
@@ -148,8 +201,8 @@ CREATE OR REPLACE FUNCTION app._bid_price_comparables_for(
     v_low_ratio := (100::numeric + v_band.low_pct) / 100::numeric;
     v_high_ratio := (100::numeric + v_band.high_pct) / 100::numeric;
     IF p_estimate_centimes IS NOT NULL AND p_estimate_centimes > 0 THEN
-      v_low_centimes := round(p_estimate_centimes::numeric * v_low_ratio)::bigint;
-      v_high_centimes := round(p_estimate_centimes::numeric * v_high_ratio)::bigint;
+      v_low_centimes := ceil(p_estimate_centimes::numeric * v_low_ratio)::bigint;
+      v_high_centimes := floor(p_estimate_centimes::numeric * v_high_ratio)::bigint;
     END IF;
 
     v_target_trades := CASE WHEN p_notice_id IS NOT NULL THEN app._bid_price_trade_codes(p_notice_id) ELSE '{}'::text[] END;
@@ -187,7 +240,8 @@ CREATE OR REPLACE FUNCTION app._bid_price_comparables_for(
              coalesce(nullif(btrim(nl.object), ''), nullif(btrim(n.object), ''), 'Lot ' || p.lot_no::text) AS lot_label,
              coalesce(nullif(btrim(p.publication -> 'notice' ->> 'reference'), ''), n.reference, p.portal_ref) AS reference,
              nullif(btrim(p.publication -> 'minutes' ->> 'winner'), '') AS winner_name,
-             p.notice_id
+             p.notice_id,
+             p.lot_no
         FROM pv_latest p
         LEFT JOIN public.tender_notices n ON n.id = p.notice_id
         LEFT JOIN public.tender_notice_lots nl ON nl.notice_id = p.notice_id AND nl.lot_no = p.lot_no
@@ -198,14 +252,15 @@ CREATE OR REPLACE FUNCTION app._bid_price_comparables_for(
              CASE WHEN x.entry_kind = 'public_result' THEN 'public_manual' ELSE 'history' END AS source,
              x.nature,
              x.estimate_centimes,
-             x.winning_amount_centimes AS winning_centimes,
+             coalesce(nullif(x.winning_amount_centimes, 0), CASE WHEN x.result = 'gagne' THEN nullif(x.our_amount_centimes, 0) END) AS winning_centimes,
              x.decided_on AS award_date,
              x.buyer_name,
              x.place,
              CASE WHEN x.lot_no IS NOT NULL THEN 'Lot ' || x.lot_no::text || ' — ' || x.object ELSE x.object END AS lot_label,
              x.reference,
              NULL::text AS winner_name,
-             x.notice_id
+             x.notice_id,
+             x.lot_no
         FROM public.tender_history_entries x
        WHERE x.company_id = p_company
     ),
@@ -234,7 +289,8 @@ CREATE OR REPLACE FUNCTION app._bid_price_comparables_for(
              dt.object AS lot_label,
              dt.reference,
              NULL::text AS winner_name,
-             dt.notice_id
+             dt.notice_id,
+             NULL::integer AS lot_no
         FROM decided_tenders dt
         LEFT JOIN tender_bids tb ON tb.tender_id = dt.id
     ),
@@ -250,7 +306,8 @@ CREATE OR REPLACE FUNCTION app._bid_price_comparables_for(
              'Lot ' || l.lot_no::text || ' — ' || l.object AS lot_label,
              dt.reference,
              NULL::text AS winner_name,
-             dt.notice_id
+             dt.notice_id,
+             l.lot_no
         FROM decided_tenders dt
         JOIN public.tender_lots l ON l.company_id = p_company AND l.tender_id = dt.id AND l.result = 'gagne'
         LEFT JOIN LATERAL (
@@ -270,6 +327,29 @@ CREATE OR REPLACE FUNCTION app._bid_price_comparables_for(
       SELECT * FROM tender_rows
       UNION ALL
       SELECT * FROM won_lot_rows
+    ),
+    valid_unified AS (
+      SELECT *
+        FROM unified u
+       WHERE u.nature = p_nature
+         AND u.estimate_centimes > 0
+         AND u.winning_centimes > 0
+         AND u.award_date IS NOT NULL
+    ),
+    deduped AS (
+      SELECT DISTINCT ON (coalesce(u.notice_id::text, u.source || ':' || u.id::text), coalesce(u.lot_no, 1))
+             u.*
+        FROM valid_unified u
+       ORDER BY coalesce(u.notice_id::text, u.source || ':' || u.id::text),
+                coalesce(u.lot_no, 1),
+                CASE u.source
+                  WHEN 'pv' THEN 1
+                  WHEN 'tender' THEN 2
+                  WHEN 'public_manual' THEN 3
+                  ELSE 4
+                END ASC,
+                u.award_date DESC,
+                u.id ASC
     ),
     scored AS (
       SELECT u.id,
@@ -292,11 +372,7 @@ CREATE OR REPLACE FUNCTION app._bid_price_comparables_for(
                            AND u.estimate_centimes::numeric <= p_estimate_centimes::numeric * 2.0 THEN 15 ELSE 0 END
                + CASE WHEN u.award_date >= (v_day - interval '3 years')::date THEN 15 ELSE 0 END
              )::integer AS score
-        FROM unified u
-       WHERE u.nature = p_nature
-         AND u.estimate_centimes > 0
-         AND u.winning_centimes > 0
-         AND u.award_date IS NOT NULL
+        FROM deduped u
     ),
     top_rows AS MATERIALIZED (
       SELECT *
