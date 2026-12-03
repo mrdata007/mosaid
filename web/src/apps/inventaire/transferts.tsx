@@ -21,6 +21,9 @@ import { StockEvent, stockRefusal } from './events';
 import { itemSource, PICKING_STATE } from './receptions';
 import { isStockSiteScoped } from './stock';
 import { todayMorocco } from '../ventes/vat2026';
+import { scanIntoBaseLines } from '../../views/scan/lines';
+import { qtyText, type ScanHit } from '../../views/scan/resolve';
+import { iso } from '../../views/scan/bidi';
 
 const k = (s: string) => `inventaire:transfers.${s}` as LabelKey;
 const sk = (s: string) => `inventaire:scrap.${s}` as LabelKey;
@@ -560,6 +563,22 @@ function useTransferLineLots(line: TransferLineDraft) {
 
 type BTF = FieldDef<BatchTransferDraft, Transfer>;
 
+/**
+ * A scan on a transfer's lines (base units only): the item's line + factor; a changed quantity drops the lot chosen,
+ * as typing the quantity does (the lots offered depend on it).
+ */
+function useTransferScan() {
+  return transferScan;
+}
+
+export function transferScan(lines: TransferLineDraft[], hit: ScanHit, qty: number): { lines: TransferLineDraft[]; text: string } {
+  const r = scanIntoBaseLines(lines, hit, qty, () => newTransferLine(null), (l) => ({ ...l, batch: null }));
+  // review S2-3: a lot chosen on the line is dropped by the new quantity: the sentence says to choose it again
+  const dropped = lines.some((l) => l.key === r.line.key && l.batch !== null);
+  const words = { ns: 'inventaire' as const, item: iso(hit.itemName), amount: iso(`${qtyText(r.total)} ${hit.baseUnitCode}`) };
+  return { lines: r.lines, text: i18n.t(dropped ? 'scan.transferLotReset' : 'scan.linesAdded', words) };
+}
+
 export const TRANSFER_FORM: FormDef<Transfer, BatchTransferDraft, TransferLineDraft> = {
   key: 'inventaire.transfer.form',
   editNeeds: ['stock.post'],
@@ -644,6 +663,8 @@ export const TRANSFER_FORM: FormDef<Transfer, BatchTransferDraft, TransferLineDr
     key: (l) => l.key,
     newLine: () => newTransferLine(null),
     stubLinks: [],
+    // camera scan (Ali 2026-12-03): + 1 piece (or + the packaging's factor) on the item's line, else the empty / a new line
+    scan: { titleKey: 'inventaire:scan.transferTitle', useApply: useTransferScan },
     columns: [
       {
         id: 'product',

@@ -161,7 +161,7 @@ const HUMAN_SITES = [
  * the salary declaration's tables (payroll_dts_declarants, employee_pay_identities, payroll_ir_remittances),
  * its helpers and the XML writer.
  */
-const PAY_NAMES = /\b(?:payroll|payslips|pay_runs|salary_advances)\.|\b(?:public\.(?:pay_runs|payslips|payslip_\w+|salary_advances|salary_advance_recoveries|pay_run_payments|payroll_transfer_batches|ledger_payroll_settlement_events)|app\.(?:_?payroll_|salary_advances?_)|employee_pay_|pay_rubrics|employee_rib_|payroll_settings|payslip_mentions|pay_run_payments|payroll_transfer_batches|salary_advance_recoveries|ledger_payroll_settlement_events|renderPayslip|renderAdvanceReceiptPdf|(?:ledger_)?occasional_pay(?:ee|ment)|cnss_preetabli|pay_declarations|payroll_(?:dts|ir)_|app\._dts_|dtsXml)\w*|\/v1\/payroll\//;
+const PAY_NAMES = /\b(?:payroll|payslips|pay_runs|salary_advances)\.|\b(?:public\.(?:pay_runs|payslips|payslip_\w+|salary_advances|salary_advance_recoveries|pay_run_payments|payroll_transfer_batch\w*|ledger_payroll_settlement_events)|app\.(?:_?payroll_|salary_advances?_)|employee_pay_|pay_rubrics|employee_rib_|payroll_settings|payslip_mentions|pay_run_payments|payroll_transfer_batch|salary_advance_recoveries|ledger_payroll_settlement_events|renderPayslip|renderAdvanceReceiptPdf|(?:ledger_)?occasional_pay(?:ee|ment)|cnss_preetabli|pay_declarations|payroll_(?:dts|ir|opening)_|app\._dts_|dtsXml)\w*|\/v1\/payroll\//;
 
 const DYNAMIC_URLS = [
   'ai/gemini.ts: fetch(url, init)',
@@ -237,6 +237,11 @@ it('bans every payroll name in model-facing files, including the C2 tables and f
     'public.employee_pay_identities', 'app.payroll_dts_year($1)', 'app._dts_ir_due(2026)', "'/v1/payroll/dts/file'", 'dtsXml(y)']) {
     expect(text).toMatch(PAY_NAMES);
   }
+  // 1177-1179: the opening year to date (ops, table, functions).
+  for (const text of ['payroll.opening_ytd_list', 'public.payroll_opening_ytd', 'FROM payroll_opening_ytd',
+    'app.payroll_opening_ytd_set_once($1, $2, $3, $4::jsonb)', 'app._payroll_opening_ytd(c, e, 2026)']) {
+    expect(text).toMatch(PAY_NAMES);
+  }
   for (const text of ['payments.list', 'app.record_customer_payment_once', 'employees.pay_basis', 'pay_basis']) expect(text).not.toMatch(PAY_NAMES);
 });
 
@@ -263,6 +268,9 @@ it('C8: the transfer/payment/advance ops, tables, functions, routes and receipt 
     'app.payroll_run_pay_once($1)', 'app.payroll_run_payments_list($1)', 'app.payroll_payment_sources()',
     'app._payroll_run_transfer_data($1, $2)', 'app._payroll_transfer_batch_record($1)', 'app.payroll_transfer_batches_list($1)',
     "'/v1/payroll/runs/:id/transfer-file'", "'/v1/payroll/advances/:id/pdf'", 'renderAdvanceReceiptPdf(a)',
+    // 1171 (P1-12): the void of an exported transfer file
+    'payroll.transfer_batch_void', 'public.payroll_transfer_batch_voids', 'FROM payroll_transfer_batch_voids',
+    'app.payroll_transfer_batch_void_once($1, $2, $3)',
   ]) {
     expect(text).toMatch(PAY_NAMES);
   }

@@ -1,11 +1,12 @@
 // Payroll C11 Déclaration annuelle des salaires (DGI état 9421, Simpl-IR EDI v5.1), in Paie. Phone width first, French
 // and Arabic.
 //   /a/paie/declaration?y=2026   the year: what is missing (named, blocks the file), the warnings, the totals of the
-//                                 posted payroll, the declarant (commune, fax, owner of a sole proprietorship), each
-//                                 person's declaration identity, the IR payments typed from the Simpl-IR receipts, and
-//                                 the file (zip with the XML) to upload on Simpl-IR.
-// Mosaid never sends anything to the DGI. No official XSD exists: the file is "à vérifier sur SIMPL-IR avant le premier
-// dépôt". Every figure is the server's. Pay data never goes to the assistant (assistant/page-context.ts drops /a/paie/*);
+//                                 posted payroll, the declarant (commune, fax, legal representative: the gérant or the
+//                                 owner of a sole proprietorship), each person's declaration identity, the IR payments
+//                                 typed from the Simpl-IR receipts, and the file (TraitementEtSalaire_<IF>_<year>.xml,
+//                                 a zip on request) to upload on Simpl-IR.
+// Mosaid never sends anything to the DGI. No official XSD exists; the format follows a file Simpl-IR accepted, still
+// "à vérifier sur SIMPL-IR avant le premier dépôt". Every figure is the server's. Pay data never goes to the assistant (assistant/page-context.ts drops /a/paie/*);
 // the file is streamed, never stored.
 import {
   DTS_FILE_PATH,
@@ -146,11 +147,11 @@ function FileButtons({ year, ready }: { year: number; ready: boolean }) {
         {t('dts.verify')}
       </p>
       <div className="o-pa-occ-actions">
-        <button type="button" className="o-btn o-btn--primary" disabled={!ready || busy} aria-busy={busy || undefined} onClick={() => void go('zip')}>
+        <button type="button" className="o-btn o-btn--primary" disabled={!ready || busy} aria-busy={busy || undefined} onClick={() => void go('xml')}>
           {busy ? t('dts.downloading') : t('dts.download')}
         </button>
-        <button type="button" className="o-btn o-btn--secondary" disabled={!ready || busy} onClick={() => void go('xml')}>
-          {t('dts.downloadXml')}
+        <button type="button" className="o-btn o-btn--secondary" disabled={!ready || busy} onClick={() => void go('zip')}>
+          {t('dts.downloadZip')}
         </button>
       </div>
       {!ready && <p className="o-pa-help">{t('dts.notReady')}</p>}
@@ -306,8 +307,9 @@ function DeclarantForm({ d }: { d: Declarant }) {
   function save() {
     const body = {
       communeCode: commune.code, fax: fax.trim() || null,
-      ownerLastName: d.naturalPerson ? last.trim() || null : null, ownerFirstName: d.naturalPerson ? first.trim() || null : null,
-      ownerIdDocType: d.naturalPerson && docType ? docType : null, ownerIdNumber: d.naturalPerson && docType ? docNumber.trim() || null : null,
+      // The legal representative, for every company (header nom, prenom, numeroCIN of the file).
+      ownerLastName: last.trim() || null, ownerFirstName: first.trim() || null,
+      ownerIdDocType: docType ? docType : null, ownerIdNumber: docType ? docNumber.trim() || null : null,
     };
     void write.run(() => client.callOp(payrollDtsDeclarantSet, { ...body, clientEventId: eventFor(body) }), t('dts.saved'), () => undefined);
   }
@@ -336,28 +338,26 @@ function DeclarantForm({ d }: { d: Declarant }) {
           <Field id={`${id}-fax`} label={t('dts.declarant.fax')}>
             <input id={`${id}-fax`} className="o-field__input" dir="ltr" inputMode="tel" autoComplete="off" value={fax} onChange={(e) => setFax(e.target.value)} />
           </Field>
-          {d.naturalPerson && (
-            <fieldset className="o-pa-fieldset">
-              <legend className="o-pa-fieldset__title">{t('dts.declarant.owner')}</legend>
-              <p className="o-pa-help">{t('dts.declarant.ownerHelp')}</p>
-              <Field id={`${id}-last`} label={t('dts.identity.lastName')}>
-                <input id={`${id}-last`} className="o-field__input" autoComplete="off" value={last} onChange={(e) => setLast(e.target.value)} />
-              </Field>
-              <Field id={`${id}-first`} label={t('dts.identity.firstName')}>
-                <input id={`${id}-first`} className="o-field__input" autoComplete="off" value={first} onChange={(e) => setFirst(e.target.value)} />
-              </Field>
-              <Field id={`${id}-doc`} label={t('dts.identity.docType')}>
-                <select id={`${id}-doc`} className="o-field__input" value={docType} onChange={(e) => setDocType(e.target.value as '' | 'cin' | 'carte_sejour')}>
-                  <option value="">{t('dts.identity.docChoose')}</option>
-                  <option value="cin">{t('dts.identity.doc.cin')}</option>
-                  <option value="carte_sejour">{t('dts.identity.doc.carte_sejour')}</option>
-                </select>
-              </Field>
-              <Field id={`${id}-docnum`} label={t('dts.declarant.ownerDocNumber')}>
-                <input id={`${id}-docnum`} className="o-field__input" dir="ltr" autoComplete="off" value={docNumber} onChange={(e) => setDocNumber(e.target.value)} />
-              </Field>
-            </fieldset>
-          )}
+          <fieldset className="o-pa-fieldset">
+            <legend className="o-pa-fieldset__title">{t('dts.declarant.owner')}</legend>
+            <p className="o-pa-help">{t('dts.declarant.ownerHelp')}</p>
+            <Field id={`${id}-last`} label={t('dts.identity.lastName')}>
+              <input id={`${id}-last`} className="o-field__input" autoComplete="off" value={last} onChange={(e) => setLast(e.target.value)} />
+            </Field>
+            <Field id={`${id}-first`} label={t('dts.identity.firstName')}>
+              <input id={`${id}-first`} className="o-field__input" autoComplete="off" value={first} onChange={(e) => setFirst(e.target.value)} />
+            </Field>
+            <Field id={`${id}-doc`} label={t('dts.identity.docType')}>
+              <select id={`${id}-doc`} className="o-field__input" value={docType} onChange={(e) => setDocType(e.target.value as '' | 'cin' | 'carte_sejour')}>
+                <option value="">{t('dts.identity.docChoose')}</option>
+                <option value="cin">{t('dts.identity.doc.cin')}</option>
+                <option value="carte_sejour">{t('dts.identity.doc.carte_sejour')}</option>
+              </select>
+            </Field>
+            <Field id={`${id}-docnum`} label={t('dts.declarant.ownerDocNumber')}>
+              <input id={`${id}-docnum`} className="o-field__input" dir="ltr" autoComplete="off" value={docNumber} onChange={(e) => setDocNumber(e.target.value)} />
+            </Field>
+          </fieldset>
           <div className="o-pa-occ-actions">
             <button type="button" className="o-btn o-btn--primary" disabled={write.busy} onClick={save}>
               {t('dts.save')}

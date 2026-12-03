@@ -33,6 +33,7 @@ import type { LabelKey } from '../registry';
 import { grants } from '../permissions';
 import { CONTENT_EVENT_MS, contentKey, NOTHING_WRITTEN, refusalOf, tenderCode, withTenderEvent } from './events';
 import { buyerText, localText } from './logic';
+import { BidPriceCard } from './bid-price';
 import { NoticeAiBlock } from './notice-ai';
 import { NoticeRecoTab } from './reco';
 import { DeadlineChip, mk, mt, Row } from './ui';
@@ -637,6 +638,7 @@ export function NoticeSheet({ rec: n }: { rec: Notice }) {
         {n.rereadAtLocal ? mt('notices.reread', { at: localText(n.rereadAtLocal) || n.rereadAtLocal }) : mt('notices.checkPortal')}
       </p>
       <NoticeAiBlock noticeId={n.id} />
+      <BidPriceCard noticeId={n.id} noticeLots={n.lots} />
       <dl className="o-mp-notice__fields">
         {SHEET_FIELDS.map((field) => (
           <div key={field} className="o-mp-notice__field" data-field={field}>

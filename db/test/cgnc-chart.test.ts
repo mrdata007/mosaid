@@ -131,9 +131,12 @@ describe('a company\'s chart', () => {
     const dir = mkdtempSync(join(tmpdir(), 'cgnc-ras-'));
     const file = '0319_ledger_cash_differences.sql';
     const routing = '0325_ras_receivable_routing.sql';
+    // 1165 restates post_ledger_entry_once (0319) and payment settlement helpers (0328/0329); hold 1165/1166 out of
+    // the pre-0319 set so 0319..0329 apply first, then apply 1165/1166 after them in real migration order.
+    const holdBack = ['1165_ledger_per_bank_account.sql', '1166_ledger_per_bank_reports.sql'];
     let previous: TestDb | undefined;
     try {
-      for (const name of readdirSync(MIGRATIONS_DIR).filter((name) => /^\d{4}_.*\.sql$/.test(name) && name !== file && (name < routing || name >= '0400'))) {
+      for (const name of readdirSync(MIGRATIONS_DIR).filter((name) => /^\d{4}_.*\.sql$/.test(name) && name !== file && !holdBack.includes(name) && (name < routing || name >= '0400'))) {
         copyFileSync(join(MIGRATIONS_DIR, name), join(dir, name));
       }
       const upgrade = previous = await createTestDb(dir);
@@ -194,6 +197,12 @@ describe('a company\'s chart', () => {
       expect(await migrate(upgrade.db, dir)).toEqual(['0326', '0327', '0328', '0329']);
       expect((await chart(existing.companyId)).find(a => a.code === '34553')?.name).toBe(RAS_NAME + ' [Verify]');
       expect((await chart(custom.companyId)).find(a => a.code === '34553')?.name).toBe('TVA personnalisée');
+      expect(await historical()).toEqual(historicalBefore);
+
+      for (const next of holdBack) {
+        copyFileSync(join(MIGRATIONS_DIR, next), join(dir, next));
+      }
+      expect(await migrate(upgrade.db, dir)).toEqual(['1165', '1166']);
       expect(await historical()).toEqual(historicalBefore);
     } finally {
       await previous?.db.close();
