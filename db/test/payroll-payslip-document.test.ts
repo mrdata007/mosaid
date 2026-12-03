@@ -174,3 +174,65 @@ describe('retention: at least 10 years, no purge', () => {
     expect(await count()).toEqual(before);
   });
 });
+
+describe('P1-17 (1173): the employee CNSS number is mandatory only on a payslip that carries CNSS', () => {
+  // Its own invented company: a gérant outside the CNSS and a gérant subject to it, neither with a CNSS number.
+  let b: SeededCompany;
+  let slipOut: string;
+  let slipIn: string;
+  const bs = (role: Role): UserCtx => ({ companyId: b.companyId, userId: b.userIds[role], deviceId: b.deviceId });
+  const TERMS11 = 'SELECT app.employee_pay_terms_set_once($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)';
+
+  beforeAll(async () => {
+    b = await seedCompany(t, 'Bulletin gérant fictif');
+    await q(bs('owner'), 'SELECT app.set_payroll_enabled(true)');
+    await admin(`INSERT INTO company_legal_details (company_id, legal_name, address, city, cnss_number)
+                 VALUES ($1, 'Gérance Fictive SARL', '3 rue des Essais', 'Rabat', '7000001')`, [b.companyId]);
+    const add = async (name: string) => (await admin<{ id: string }>(
+      `INSERT INTO employees (company_id, display_name, face_photo_path, hourly_cost_centimes, worker_kind, cnss_number, cnss_state, hired_on, trade)
+       VALUES ($1, $2, 'p/face.jpg', 0, 'permanent', NULL, 'a_immatriculer', '2015-01-01', 'Gérant') RETURNING id::text AS id`,
+      [b.companyId, name]))[0]!.id;
+    const out = await add('Gérant hors CNSS fictif');
+    const inn = await add('Gérant assujetti fictif');
+    await q(bs('owner'), TERMS11, [randomUUID(), out, '2026-01-01', 'mois', 2_000_000, 'manual', null, false, 'cdi', 'gerant', false]);
+    await q(bs('owner'), TERMS11, [randomUUID(), inn, '2026-01-01', 'mois', 2_000_000, 'manual', null, false, 'cdi', 'gerant', true]);
+    for (const emp of [out, inn]) {
+      await q(bs('owner'), 'SELECT app.employee_pay_facts_set_once($1, $2, $3, $4, $5, $6, $7)', [randomUUID(), emp, '2026-01-01', 0, 'marie', null, 'virement']);
+    }
+    const r = (await one<{ id: string }>(bs('owner'), 'SELECT app.payroll_run_open_once($1, $2, $3)::text AS id', [randomUUID(), 2026, 3])).id;
+    // The gérant subject to the CNSS has no number yet: acknowledged so the run posts (0970 no_cnss_number). The gérant
+    // outside the CNSS never gets that warning (1020).
+    await q(bs('owner'), 'SELECT app.payroll_run_fill_once($1, $2, $3, $4::jsonb)', [randomUUID(), r, inn, JSON.stringify({ cnss_missing_ack: true })]);
+    await q(bs('owner'), 'SELECT app.payroll_run_compute($1)', [r]);
+    await q(bs('owner'), 'SELECT app.payroll_run_check_once($1, $2)', [randomUUID(), r]);
+    await q(bs('owner'), 'SELECT app.payroll_run_post_once($1, $2)', [randomUUID(), r]);
+    const slips = await admin<{ id: string; employee_id: string }>('SELECT id::text, employee_id::text FROM payslips WHERE run_id = $1', [r]);
+    slipOut = slips.find((s) => s.employee_id === out)!.id;
+    slipIn = slips.find((s) => s.employee_id === inn)!.id;
+  }, 300_000);
+
+  it('a gérant outside the CNSS (frozen marker, no CNSS line): printed, employee_cnss frozen NULL, the employer CNSS kept', async () => {
+    const d = await print(bs('owner'), slipOut, '2026-03-31');
+    expect(d.totals.cnss_subject).toBe(0);
+    expect(d.mentions).toMatchObject({ employee_name: 'Gérant hors CNSS fictif', employee_cnss: null, employer_cnss: '7000001', layout_version: 'v1' });
+    expect(await admin('SELECT employee_cnss FROM payslip_mentions WHERE payslip_id = $1', [slipOut])).toEqual([{ employee_cnss: null }]);
+    // A CNSS number added to the card later never changes the frozen mention.
+    await admin(`UPDATE employees SET cnss_number = 'TGER0001', cnss_state = 'immatricule' WHERE company_id = $1 AND display_name = 'Gérant hors CNSS fictif'`, [b.companyId]);
+    expect((await print(bs('rh'), slipOut, null)).mentions.employee_cnss).toBeNull();
+  });
+
+  it('a gérant subject to the CNSS without a number: still refused payslip_incomplete employee_cnss, nothing frozen', async () => {
+    expect(await refusal(print(bs('owner'), slipIn, '2026-03-31'))).toEqual({ message: 'payslip_incomplete', detail: 'employee_cnss' });
+    expect(await admin('SELECT count(*)::int AS n FROM payslip_mentions WHERE payslip_id = $1', [slipIn])).toEqual([{ n: 0 }]);
+  });
+
+  it('the column takes NULL; a non-null CNSS number keeps its 1..40 length check', async () => {
+    expect(await admin(`SELECT is_nullable FROM information_schema.columns
+                         WHERE table_schema = 'public' AND table_name = 'payslip_mentions' AND column_name = 'employee_cnss'`))
+      .toEqual([{ is_nullable: 'YES' }]);
+    const [chk] = await admin<{ def: string }>(`SELECT pg_get_constraintdef(oid) AS def FROM pg_constraint
+                                                 WHERE conrelid = 'public.payslip_mentions'::regclass AND conname = 'payslip_mentions_employee_cnss_check'`);
+    expect(chk!.def).toMatch(/employee_cnss IS NULL/);
+    expect(chk!.def).toMatch(/BETWEEN 1 AND 40|>= 1\).*<= 40/);
+  });
+});

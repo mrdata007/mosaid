@@ -157,8 +157,8 @@ export const PAYROLL_OCCASIONAL_ENTRIES = [
   }),
   registerOp(payrollOccasionalCreate, {
     guard: prepare,
-    sql: 'SELECT app.payroll_occasional_create_once($1, $2, $3, $4, $5, $6)::text AS id',
-    params: (i) => [i.clientEventId, i.payeeId, i.paidOn, i.grossCentimes, i.description, i.method],
+    sql: 'SELECT app.payroll_occasional_create_once($1, $2, $3, $4, $5, $6, $7)::text AS id',
+    params: (i) => [i.clientEventId, i.payeeId, i.paidOn, i.grossCentimes, i.description, i.method, i.bankAccountId ?? null],
     map: idOf,
   }),
   registerOp(payrollOccasionalDiscard, {

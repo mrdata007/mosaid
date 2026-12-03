@@ -3,11 +3,12 @@
 -- db/test/payroll-real-payslip-rules.test.ts states each rule (DIFF-1..7).
 --   R1 (DIFF-1)  Frais professionnels cap: the MONTHLY cap is annual cap ÷ 12 cut to the centime (35 000 / 12 =
 --                2 916,66), never rounded (2 916,67). Year to date: monthly cap × N.
---   R1b          (Ali, 2026-12-02) December and the leaving month regularise the year to the ANNUAL cap: cap = annual
---                cap × the year's declared days / 312, cut to the centime, at most the annual cap (a gérant outside the
---                CNSS: × N / 12). A full year at the cap ends on exactly 35 000,00 (December 2 916,74), as the état 9421
---                shows; net taxable and the cumulative IR follow. To do so the CNSS declared days are computed before the
---                frais professionnels (the block is moved, unchanged).
+--   R1b          (Ali, 2026-12-02) December and the leaving month regularise the year to the annual cap prorated by
+--                MONTHS: cap = least(annual cap, trunc(annual cap × N / 12)), N = the months of the year with a payslip.
+--                A full year at the cap ends on exactly 35 000,00 (December 2 916,74), as the état 9421 shows; net
+--                taxable and the cumulative IR follow. (A days / 312 proration was dropped: not in the CGI.) The CNSS
+--                declared-days block was moved before the frais professionnels by an earlier version; it is unchanged
+--                and harmless there.
 --   R2 (DIFF-2)  Net to pay rounded UP to the whole dirham. The difference is a gain line 'arrondi_net' ("Arrondies")
 --                AFTER the net: outside the gross, every base and the net (net_centimes unchanged); net_to_pay_centimes
 --                includes it; totals.net_rounding_centimes says it. Posted on payroll_wages (Dr salary expense) against
@@ -685,8 +686,7 @@ BEGIN
     v_insurance := v_insurance + v_amount;
   END LOOP;
 
-  -- R1b: the CNSS declared days come first (moved up from after the employer contributions, unchanged): the
-  -- regularisation of the frais professionnels cap below prorates the annual cap by them.
+  -- The CNSS declared days (moved up from after the employer contributions, unchanged; nothing between uses them).
   -- CNSS declared days: given by the caller, or derived; fractions of days per declared_half_days.
   IF p_inputs -> 'days_declared' IS NOT NULL AND p_inputs -> 'days_declared' <> 'null'::jsonb THEN
     v_days_declared := app._payroll_in(p_inputs, 'days_declared', NULL, true);
@@ -724,14 +724,12 @@ BEGIN
       THEN app._payroll_param_num(p_params, 'payroll.professional_expenses', 'lower_income_bp')
     ELSE app._payroll_param_num(p_params, 'payroll.professional_expenses', 'higher_income_bp') END;
   -- R1: the cap is the MONTHLY cap (annual cap ÷ 12 cut to the centime: 2 916,66, as on the real payslips) × N.
-  -- R1b (Ali, 2026-12-02): December and the leaving month regularise to the ANNUAL cap, so the year ends exactly on
-  -- it (35 000,00 for a full year, like the état 9421): annual cap × the year's declared days / 312, cut to the
-  -- centime, never above the annual cap (a full year at the cap: 11 × 2 916,66 then December 2 916,74). A gérant
-  -- outside the CNSS declares no day: his cap is prorated by months instead (annual cap × N / 12, cut).
+  -- R1b (Ali, 2026-12-02): December and the leaving month regularise to the annual cap prorated by months, so the year
+  -- ends exactly on it (35 000,00 for a full year, like the état 9421): least(annual cap, trunc(annual cap × N / 12))
+  -- for everyone (a full year at the cap: 11 × 2 916,66 then December 2 916,74).
   v_bp := app._payroll_param_num(p_params, 'payroll.professional_expenses', 'annual_cap_centimes');
   IF v_regularise THEN
-    v_fp_cap := least(v_bp, CASE WHEN v_cnss_subject THEN trunc(v_bp * (v_ytd_days + v_days_declared) / 312)
-                                 ELSE trunc(v_bp * v_n / 12) END);
+    v_fp_cap := least(v_bp, trunc(v_bp * v_n / 12));
   ELSE
     v_fp_cap := trunc(v_bp / 12) * v_n;
   END IF;
@@ -882,7 +880,7 @@ BEGIN
   END IF;
   v_employer_total := v_cnss_employer + v_af + v_amo_employer + v_tfp + v_cimr_employer;
 
-  -- CNSS declared days: computed above, before the frais professionnels (R1b needs them).
+  -- CNSS declared days: computed above, before the frais professionnels (its position has no effect on any amount).
   IF v_days_declared > v_month_days THEN
     v_warnings := v_warnings || jsonb_build_array(jsonb_build_object('code', 'declared_days_over', 'blocking', false));
   END IF;

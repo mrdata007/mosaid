@@ -14,6 +14,7 @@ import {
   PayslipIncomplete,
   PayslipLayoutUnknown,
   type PayslipRenderer,
+  payslipCarriesCnss,
   payslipFileName,
   payslipGaps,
   renderPayslip,
@@ -271,6 +272,44 @@ describe('never a half-empty payslip', () => {
     await expect(renderPayslip(d)).rejects.toBeInstanceOf(PayslipIncomplete);
     await expect(renderPayslip(d)).rejects.toMatchObject({ missing: ['employee_cnss', 'employee_job'] });
     expect(payslipGaps(payslipDoc())).toEqual([]);
+  });
+
+  // P1-17 (1173): a gérant outside the CNSS has no CNSS number (mentions.employeeCnss NULL) and a payslip without CNSS.
+  const gerantOut = (o: Parameters<typeof payslipDoc>[0] = {}) => {
+    const base = payslipDoc();
+    return payslipDoc({
+      totals: { ...base.totals, cnss_subject: 0, employer_total_centimes: 0 },
+      lines: base.lines.filter((l) => !['cnss', 'amo', 'cnss_employer', 'allocations_familiales', 'amo_employer', 'tfp'].includes(l.rubric)),
+      ...o,
+    }, { employeeName: 'Gérant Fictif', employeeCnss: null });
+  };
+
+  it('P1-17: a payslip outside the CNSS prints without a CNSS number, saying "non assujetti (gérant)" in both languages', async () => {
+    const d = gerantOut();
+    expect(payslipCarriesCnss(d)).toBe(false);
+    expect(payslipGaps(d)).toEqual([]);
+    const p = await text(d);
+    expect(p).toContain('N° CNSS : non assujetti (gérant)');
+    expect(hasArabic(p, 'غير خاضع للضمان الاجتماعي')).toBe(true);
+    expect(p.some((s) => s.includes('null'))).toBe(false);
+    expect(p).toContain("N° d'affiliation CNSS : 7654321"); // the employer's affiliation stays printed
+  });
+
+  it('P1-17: no CNSS number on a payslip that carries CNSS (a salarié, a gérant assujetti) is still refused', async () => {
+    // CNSS lines with amounts: refused.
+    const salarie = payslipDoc({}, { employeeCnss: null });
+    expect(payslipCarriesCnss(salarie)).toBe(true);
+    expect(payslipGaps(salarie)).toEqual(['employee_cnss']);
+    await expect(renderPayslip(salarie)).rejects.toMatchObject({ missing: ['employee_cnss'] });
+    // No CNSS amount but no outside-CNSS marker (cnss_subject absent): refused.
+    const noMarker = gerantOut({ totals: { ...payslipDoc().totals } });
+    expect(payslipGaps(noMarker)).toEqual(['employee_cnss']);
+    // The marker but a CNSS amount left on a line: refused.
+    const marked = payslipDoc({ totals: { ...payslipDoc().totals, cnss_subject: 0 } }, { employeeCnss: null });
+    expect(payslipGaps(marked)).toEqual(['employee_cnss']);
+    // An empty (not NULL) number is always missing, even outside the CNSS.
+    expect(payslipGaps(gerantOut({}))).toEqual([]);
+    expect(payslipGaps({ ...gerantOut(), mentions: { ...gerantOut().mentions, employeeCnss: ' ' } })).toEqual(['employee_cnss']);
   });
 
   it("the database refusal reaches the caller as 409 payslip_incomplete with the missing field codes", () => {

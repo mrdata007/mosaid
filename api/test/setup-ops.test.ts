@@ -650,6 +650,8 @@ const BODIES: Record<string, () => Promise<object>> = {
   'ledger.entries': async () => ({ from: '2026-01-01', to: '2026-01-31' }),
   'ledger.entry_get': async () => ({ id: randomUUID() }),
   'ledger.account_lines': async () => ({ accountId: randomUUID(), from: '2026-01-01', to: '2026-01-31' }),
+  'ledger.bank_reconciliation': async () => ({}),
+  'ledger.bank_lines': async () => ({}),
   'ledger.trial_balance': async () => ({ from: '2026-01-01', to: '2026-01-31' }),
   'ledger.partner_ledger': async () => ({ kind: 'customer', partnerId: randomUUID(), from: '2026-01-01', to: '2026-01-31' }),
   'ledger.balance_sheet': async () => ({ asOf: '2026-01-31' }),
@@ -1276,6 +1278,8 @@ const BODIES: Record<string, () => Promise<object>> = {
     amountCentimes: 100000, bankAccountId: null, cashRegisterId: null, reference: null, note: null,
   }),
   'payroll.transfer_batches_list': async () => ({ runId: randomUUID() }),
+  // 1171 (P1-12): an unknown file answers not_found (owner only, PIN)
+  'payroll.transfer_batch_void': async () => ({ clientEventId: randomUUID(), batchId: randomUUID(), reason: 'Erreur fictive' }),
   // W4-4 (1030-1031): occasional outside workers; an unknown payee / payment answers not_found, a new payee gets a fresh CIN
   'payroll.occasional_payees_list': async () => ({}),
   'payroll.occasional_payee_save': async () => ({

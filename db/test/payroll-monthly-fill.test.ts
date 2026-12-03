@@ -169,17 +169,16 @@ describe('goldens: joining on the 10th, leaving on the 20th, 21,5 days present, 
   it('leaving on the 20th: 17 working days of 26, paid 15 600,00 × 17 / 26 = 10 200,00, the leaving month regularises', async () => {
     const p = person(await get(as(m, 'rh'), runM), people.leaver!);
     // 1-20 April = 20 days, Sundays 5, 12, 19 → 17 working days; 26 − 17 = 9: 15 600,00 × 9 / 26 = 5 400,00 → gross
-    // 10 200,00. CNSS 268,80. AMO 10 200 × 2,26 % = 230,52. FP 25 % (122 400 > 78 000) = 2 550,00, but the leaving
-    // month regularises to the annual cap prorated by the year's declared days (1175 R1b, Ali 2026-12-02): this is the
-    // only payslip of the year in Mosaid, 17 days: 35 000 × 17 / 312 = 1 907,0513 → 1 907,05 (was 2 550,00).
-    // SNI = 10 200 − 268,80 − 230,52 − 1 907,05 = 7 793,63; × 12 = 93 523,56 → 30 %: 28 057,068 − 18 000 = 10 057,068;
-    // − 600 (1 dependent) = 9 457,068; / 12 = 788,089 → 788,09.
-    // Net = 10 200 − 268,80 − 230,52 − 788,09 = 8 912,59. Employer: 538,80 + 652,80 + 419,22 + 163,20 = 1 774,02.
+    // 10 200,00. CNSS 268,80. AMO 10 200 × 2,26 % = 230,52. FP 25 % (122 400 > 78 000): 30 600 / 12 = 2 550,00 (the
+    // leaving month's cap, 1175 R1b: 35 000 × 1 / 12 = 2 916,66, does not bite).
+    // SNI = 10 200 − 268,80 − 230,52 − 2 550 = 7 150,68; × 12 = 85 808,16 → 30 %: 25 742,448 − 18 000 = 7 742,448;
+    // − 600 (1 dependent) = 7 142,448; / 12 = 595,204 → 595,20 (first payslip of the year here: nothing to put right).
+    // Net = 10 200 − 268,80 − 230,52 − 595,20 = 9 105,48. Employer: 538,80 + 652,80 + 419,22 + 163,20 = 1 774,02.
     expect(p.inputs).toMatchObject({ absence_days: 9, leaving: true });
     expect(p.source.partial_month).toEqual({ from: '2026-04-01', to: '2026-04-20', working_days: 17, missed_days: 9, paid_days: 17,
       month_days: 26, absence_days: 9 });
-    expect(figures(p)).toEqual({ gross: 1020000, cnss: 26880, amo: 23052, fraisPro: 190705, netTaxable: 779363, ir: 78809,
-      net: 891259, employerTotal: 177402, days: 17 });
+    expect(figures(p)).toEqual({ gross: 1020000, cnss: 26880, amo: 23052, fraisPro: 255000, netTaxable: 715068, ir: 59520,
+      net: 910548, employerTotal: 177402, days: 17 });
     expect(p.totals.ir_regularisation).toBe(1);
     expect(p.warnings).toEqual([{ code: 'left_in_month', blocking: false }]);
   });

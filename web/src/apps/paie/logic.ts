@@ -544,6 +544,8 @@ export const REFUSAL_CODES = [
   'payslip_incomplete',
   'advance_exceeded', 'payments_exist', 'over_allocated', 'insufficient_cash', 'rib_missing', 'rib_invalid',
   'simt_emitter_code_missing', 'simt_name_empty', 'transfer_already_paid', 'transfer_exists', 'run_empty',
+  // 1171 (P1-12): cash / cheque wages for people in the exported, not voided transfer file
+  'wages_in_transfer_file',
   'invalid_amount', 'invalid_date', 'period_locked', 'year_closed',
   // W4-3 for W4-2 (#252): posting refused (run_blocked, detail cnss_subject) for a person outside the CNSS whose
   // preview still has CNSS lines (computed before the switch reached the run): a sentence, never the raw detail
