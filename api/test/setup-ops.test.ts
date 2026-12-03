@@ -434,6 +434,11 @@ const BODIES: Record<string, () => Promise<object>> = {
   'company.switch_cost_basis': async () => ({ clientEventId: randomUUID(), vatRecovered: 'yes' }),
   'company.cost_basis_switch_get': async () => ({}),
   'company.cost_basis_switch_lines': async () => ({}),
+  // 1086: owner transfer (unknown id -> not_found past the guard, zero side-effect on matrix/plan sweeps)
+  'company.owner_transfer_get': async () => ({}),
+  'company.owner_transfer_request': async () => ({ toUserId: randomUUID(), demoteRoleId: A.roleIds.admin }),
+  'company.owner_transfer_confirm': async () => ({ transferId: randomUUID() }),
+  'company.owner_transfer_cancel': async () => ({ transferId: randomUUID() }),
   'roles.list': async () => ({}),
   'roles.assignable': async () => ({}),
   'roles.create': async () => ({ name: `R ${uniq()}` }),

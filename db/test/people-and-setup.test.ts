@@ -359,9 +359,9 @@ describe('0039 delegated admin: privilege-escalation attempts are refused by the
     expect(ids).toEqual([um, empty].sort());
   });
 
-  it('direct table writes stay owner-only (policy): admin UPDATE memberships changes 0 rows', async () => {
-    const rows = await as(admin(), 'UPDATE memberships SET role_id = $1 WHERE user_id = $2 RETURNING user_id', [A.roleIds.owner, A.userIds.admin]);
-    expect(rows).toEqual([]);
+  it('direct table writes are refused (1296): admin UPDATE memberships -> permission denied', async () => {
+    await expect(as(admin(), 'UPDATE memberships SET role_id = $1 WHERE user_id = $2 RETURNING user_id', [A.roleIds.owner, A.userIds.admin]))
+      .rejects.toThrow(/permission denied/);
   });
 
   it("another company's people -> not_found", async () => {
