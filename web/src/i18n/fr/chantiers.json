@@ -103,6 +103,7 @@
     "safetyOfficer": "Responsable sécurité"
   },
   "tabs": {
+    "bilan": "Avancement financier",
     "lots": "Lots",
     "team": "Équipe",
     "store": "Stock du chantier",
@@ -125,6 +126,13 @@
   "banner": {
     "archived": "Chantier archivé",
     "closed": "Le projet de ce chantier est clôturé ou annulé : lecture seule."
+  },
+  "bilan": {
+    "lotCosts": "Coûts par lot",
+    "lot": "Lot",
+    "actual": "Coût réel",
+    "unassigned": "Non affecté",
+    "total": "Coût total du chantier"
   },
   "lots": {
     "no": "N°",

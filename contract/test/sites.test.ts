@@ -1,8 +1,9 @@
-// Chantiers (0079): the contract side. 20 ops (0104: site_stock.cancel_direct_receipt); only the three
+// Chantiers (0079): the contract side. 21 ops; only the three
 // request reads / draft are meant for a site phone; the stock moves ask for a PIN; inputs refuse extra keys and a site kind on locations.save.
 import { describe, expect, it } from 'vitest';
 import {
   ALL_OPS,
+  chantiersCostsByLot,
   chantiersCreate,
   chantiersUpdate,
   DEFAULT_SITE_LOTS,
@@ -19,8 +20,8 @@ import {
 const ID = '7d1b2c3e-0000-4000-8000-000000000001';
 
 describe('chantiers contract', () => {
-  it('20 ops in ALL_OPS; shop: site_requests list / get / draft only; step-up: transfer, use, count, cancel direct receipt', () => {
-    expect(SITES_OPS.length).toBe(20);
+  it('21 ops in ALL_OPS; shop: site_requests list / get / draft only; step-up: transfer, use, count, cancel direct receipt', () => {
+    expect(SITES_OPS.length).toBe(21);
     for (const o of SITES_OPS) {
       expect(ALL_OPS).toContain(o);
       expect(o.name).toMatch(/^(chantiers|project_lots|site_requests|site_stock)\.[a-z_]+$/);
@@ -53,6 +54,21 @@ describe('chantiers contract', () => {
   it('lots: plannedAmountCentimes absent stays absent (no costs.view needed), present may be null', () => {
     expect(projectLotsSave.input.parse({ projectId: ID, name: 'GO' })).toEqual({ projectId: ID, id: null, name: 'GO' });
     expect(projectLotsSave.input.parse({ projectId: ID, id: ID, plannedAmountCentimes: null })).toMatchObject({ plannedAmountCentimes: null });
+  });
+
+  it('lot costs are a human read with signed amounts and optional planned amounts per lot', () => {
+    expect(chantiersCostsByLot.name).toBe('chantiers.costs_by_lot');
+    expect(chantiersCostsByLot.shop).toBeFalsy();
+    expect(chantiersCostsByLot.stepUp).toBeFalsy();
+    expect(chantiersCostsByLot.input.parse({ projectId: ID })).toEqual({ projectId: ID });
+    expect(chantiersCostsByLot.input.safeParse({ projectId: ID, includeHidden: true }).success).toBe(false);
+    const output = {
+      lots: [{ lotId: ID, name: 'Gros œuvre', plannedAmountCentimes: null, actualCentimes: -1 }],
+      unassignedCentimes: -2,
+      totalCentimes: -3,
+    };
+    expect(chantiersCostsByLot.output.parse(output)).toEqual(output);
+    expect(chantiersCostsByLot.output.safeParse({ ...output, financialBp: 20 }).success).toBe(false);
   });
 
   it('requests: 1..100 lines; decide = refuse with a reason; count: 0 allowed, negative refused', () => {

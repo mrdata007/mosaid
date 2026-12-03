@@ -8,6 +8,7 @@
 import {
   chantiersAggregate,
   chantiersAssignLot,
+  chantiersCostsByLot,
   chantiersCreate,
   chantiersGet,
   chantiersList,
@@ -210,6 +211,12 @@ export const SITES_ENTRIES = [
       financialBp: (col(rows, 'financial_bp') as number | null) ?? null,
       physicalSource: (col(rows, 'physical_source') as 'lots' | 'bordereau' | null) ?? null,
     }),
+  }),
+  registerOp(chantiersCostsByLot, {
+    sql: `SELECT app.chantier_costs_by_lot($1) AS costs`,
+    params: (i) => [i.projectId],
+    guard: { permission: 'costs.view' },
+    map: (rows) => col(rows, 'costs') as never,
   }),
   registerOp(chantiersAssignLot, {
     sql: `SELECT app.assign_cost_lot($1, $2, $3, $4)`,

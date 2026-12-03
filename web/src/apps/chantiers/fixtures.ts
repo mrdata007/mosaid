@@ -6,6 +6,7 @@
 // never compute them. Writes with a clientEventId replay as 0079 does (same id + same content -> same answer;
 // other content -> invalid_event). Rights and the site row rule follow the caller's codes (`codes`).
 import {
+  chantiersCostsByLot,
   chantiersCreate,
   chantiersGet,
   chantiersList,
@@ -509,6 +510,22 @@ export function chantiersServer(opts: ChantiersOptions = {}) {
       if (isAnswer(s)) return s;
       s.members = i.members.map((m): Member => ({ userId: m.userId, displayName: person(m.userId), role: m.role }));
       return ok({ ok: true });
+    }),
+    entry(chantiersCostsByLot, (i: OpInput<typeof chantiersCostsByLot>) => {
+      const g = guard('costs.view');
+      if (g) return g;
+      const s = siteOf(i.projectId);
+      if (!s || !visible(s)) return fail(404, 'not_found');
+      if (!has('sites.view')) return fail(403, 'forbidden_role');
+      const villa = s.projectId === siteId(1);
+      return ok({
+        lots: s.lots.map((l) => ({
+          lotId: l.id, name: l.name, plannedAmountCentimes: l.plannedAmountCentimes,
+          actualCentimes: villa && l.id === lotId(2) ? 30_000 : 0,
+        })),
+        unassignedCentimes: villa ? -2_000 : 0,
+        totalCentimes: villa ? 28_000 : 0,
+      });
     }),
     entry(projectLotsList, (i: OpInput<typeof projectLotsList>) => {
       const s = siteOf(i.projectId);

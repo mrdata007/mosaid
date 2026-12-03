@@ -268,6 +268,30 @@ describe('chantiers kanban, list and create', () => {
 });
 
 describe('chantier form', () => {
+  it('Avancement financier shows each lot, signed unassigned cost and the site total', async () => {
+    const { user, calls } = renderAt(`/a/chantiers/chantiers/${siteId(1)}`);
+    await screen.findByRole('heading', { name: 'Villa Bouskoura' });
+    expect(calls('chantiers.costs_by_lot')).toHaveLength(0);
+    await user.click(screen.getByRole('tab', { name: 'Avancement financier' }));
+    const table = await screen.findByRole('table', { name: 'Coûts par lot' });
+    const row = (name: string) => within(table).getByRole('rowheader', { name }).closest('tr')!;
+    expect(within(table).getByRole('columnheader', { name: 'Montant prévu' })).toBeInTheDocument();
+    const actual = (name: string) => within(row(name)).getAllByRole('cell').at(-1);
+    expect(within(row('Gros œuvre')).getAllByRole('cell')[0]).toHaveTextContent(/120\s000,00/);
+    expect(actual('Gros œuvre')).toHaveTextContent(/^300,00\sDH$/);
+    expect(actual('Électricité')).toHaveTextContent(/^0,00\sDH$/);
+    expect(actual('Non affecté')).toHaveTextContent(/^-20,00\sDH$/);
+    expect(actual('Coût total du chantier')).toHaveTextContent(/^280,00\sDH$/);
+    expect(calls('chantiers.costs_by_lot').map((c) => c.input)).toEqual([{ projectId: siteId(1) }]);
+  });
+
+  it('a site chief has no financial view and makes no cost request', async () => {
+    const { calls } = renderAt(`/a/chantiers/chantiers/${siteId(1)}`, { role: 'chef' });
+    await screen.findByRole('heading', { name: 'Villa Bouskoura' });
+    expect(screen.queryByRole('tab', { name: 'Avancement financier' })).toBeNull();
+    expect(calls('chantiers.costs_by_lot')).toHaveLength(0);
+  });
+
   it('owner edits the city: chantiers.update with that key only', async () => {
     const { user, calls } = renderAt(`/a/chantiers/chantiers/${siteId(1)}`);
     await screen.findByRole('heading', { name: 'Villa Bouskoura' });

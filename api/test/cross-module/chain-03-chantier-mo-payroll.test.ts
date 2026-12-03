@@ -267,6 +267,19 @@ describe('chain 3: site + manufacturing order + pointage -> site costing -> payr
     await ledgerStep();
   });
 
+  it('step 2b: chantier financial costs assign the exact used-stock cost to a lot', async () => {
+    const owner = tok('owner');
+    const { id: lotId } = await data<{ id: string }>('project_lots.save', owner, { projectId: siteId, name: 'Gros œuvre' });
+    const [movement] = await admin<{ id: string }>(
+      'SELECT id::text AS id FROM stock_movements WHERE project_id = $1 AND value_centimes = -30000', [siteId]);
+    await data('chantiers.assign_lot', owner, { projectId: siteId, source: 'stock_movement', sourceId: movement!.id, lotId });
+    expect(await data('chantiers.costs_by_lot', owner, { projectId: siteId })).toEqual({
+      lots: [{ lotId, name: 'Gros œuvre', plannedAmountCentimes: null, actualCentimes: 30_000 }],
+      unassignedCentimes: 0, totalCentimes: 30_000,
+    });
+    expect((await op('chantiers.costs_by_lot', tok('chef_chantier'), { projectId: siteId })).status).toBe(403);
+  });
+
   it('step 3: shared-device pointage (site phone) for a monthly employee with half days and two gérants; signed, validated', async () => {
     const mk = async (name: string, cnss: string | null, rate: number) =>
       (await admin<{ id: string }>(

@@ -226,6 +226,7 @@ export const READ_OPS = new Set([
   'chantiers.aggregate',
   'chantiers.get',
   'chantiers.progress',
+  'chantiers.costs_by_lot',
   'project_lots.list',
   'site_requests.list',
   'site_requests.get',

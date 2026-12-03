@@ -54,6 +54,48 @@ test.describe('M-CW-01 Chantiers', () => {
     await expect(page.getByRole('heading', { name: 'Villa Bouskoura' })).toBeVisible();
     await settle(page);
     await expect(page).toHaveScreenshot('M-CW-10-form.png');
+
+    if (!isDesktop()) {
+      await page.setViewportSize({ width: 375, height: 844 });
+      const tabs = page.locator('[data-form="chantiers.form"]').getByRole('tab');
+      const labels = await tabs.evaluateAll((elements) => elements.map((tab) => {
+        const range = document.createRange();
+        range.selectNodeContents(tab);
+        const text = range.getBoundingClientRect();
+        const button = tab.getBoundingClientRect();
+        return {
+          label: tab.textContent?.trim(),
+          singleLine: range.getClientRects().length === 1,
+          insideButton: text.left >= button.left && text.right <= button.right
+            && text.top >= button.top && text.bottom <= button.bottom,
+          insideViewport: text.left >= 0 && text.right <= document.documentElement.clientWidth,
+          left: text.left, right: text.right, top: text.top, bottom: text.bottom,
+        };
+      }));
+      expect(labels.map((tab) => tab.label)).toEqual(expect.arrayContaining(['Avancement financier', 'Équipe', 'Stock du chantier']));
+      for (const [index, tab] of labels.entries()) {
+        expect(tab, tab.label).toMatchObject({ singleLine: true, insideButton: true, insideViewport: true });
+        for (const other of labels.slice(index + 1)) {
+          expect(tab.right <= other.left || other.right <= tab.left || tab.bottom <= other.top || other.bottom <= tab.top,
+            `${tab.label} / ${other.label}`).toBe(true);
+        }
+      }
+    }
+
+    await page.getByRole('tab', { name: 'Avancement financier' }).click();
+    const costs = page.getByRole('table', { name: 'Coûts par lot' });
+    await expect(costs).toBeVisible();
+    if (!isDesktop()) {
+      expect(await costs.evaluate((table) => {
+        const bounds = table.getBoundingClientRect();
+        return bounds.left >= 0 && bounds.right <= document.documentElement.clientWidth;
+      })).toBe(true);
+    }
+    const amount = (lot: string) => costs.getByRole('row')
+      .filter({ has: page.getByRole('rowheader', { name: lot, exact: true }) }).getByRole('cell').last();
+    await expect(amount('Gros œuvre')).toHaveText(/^300,00\sDH$/);
+    await expect(amount('Non affecté')).toHaveText(/^-20,00\sDH$/);
+    await expect(amount('Coût total du chantier')).toHaveText(/^280,00\sDH$/);
   });
 
   test('M-CW-11 Nouveau chantier: chantiers.create, then the new form', async ({ page }) => {

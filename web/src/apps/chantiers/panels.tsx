@@ -1,7 +1,7 @@
 // The tabs of the chantier form (M-CW-10): Lots (typed progress per lot; planned amount only with costs.view, as
 // project_lots.list sends it), Équipe (chantiers.set_members: the members are who sees the site) and Demandes (the
 // material requests of this site, site_requests.list projectId). Each tab mounts, and so fetches, only while open.
-import { chantiersSetMembers, membersPick, projectLotsList, projectLotsSave, projectLotsSetProgress, siteRequestsList } from '@erp/contract';
+import { chantiersCostsByLot, chantiersSetMembers, membersPick, projectLotsList, projectLotsSave, projectLotsSetProgress, siteRequestsList } from '@erp/contract';
 import { useQueryClient } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
 import { Link } from 'react-router';
@@ -108,6 +108,45 @@ export function LotsPanel({ rec }: { rec: Chantier }) {
       )}
       {editing && <ProgressDialog lot={editing} onClose={() => setEditing(null)} />}
       {adding && <NewLotDialog rec={rec} showAmount={showAmount} onClose={() => setAdding(false)} />}
+    </div>
+  );
+}
+
+export function LotCostsPanel({ rec }: { rec: Chantier }) {
+  const label = useLabel();
+  const costs = useOp(chantiersCostsByLot, { projectId: rec.projectId });
+  if (costs.isPending) return <Loading rows={3} />;
+  if (costs.isError) return <ErrorState error={costs.error} onRetry={() => void costs.refetch()} />;
+  return (
+    <div className="o-cw-tab">
+      <table className="o-cw-table" aria-label={label(ck('bilan.lotCosts'))}>
+        <thead>
+          <tr>
+            <th scope="col">{label(ck('bilan.lot'))}</th>
+            <th scope="col" className="o-cw-num">{label(ck('lots.planned'))}</th>
+            <th scope="col" className="o-cw-num">{label(ck('bilan.actual'))}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {costs.data.lots.map((lot) => (
+            <tr key={lot.lotId}>
+              <th scope="row">{lot.name}</th>
+              <td className="o-cw-num">{lot.plannedAmountCentimes === null ? null : <Money centimes={lot.plannedAmountCentimes} />}</td>
+              <td className="o-cw-num"><Money centimes={lot.actualCentimes} /></td>
+            </tr>
+          ))}
+          <tr>
+            <th scope="row" colSpan={2}>{label(ck('bilan.unassigned'))}</th>
+            <td className="o-cw-num"><Money centimes={costs.data.unassignedCentimes} /></td>
+          </tr>
+        </tbody>
+        <tfoot>
+          <tr>
+            <th scope="row" colSpan={2}>{label(ck('bilan.total'))}</th>
+            <td className="o-cw-num"><Money centimes={costs.data.totalCentimes} /></td>
+          </tr>
+        </tfoot>
+      </table>
     </div>
   );
 }

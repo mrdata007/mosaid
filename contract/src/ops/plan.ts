@@ -293,6 +293,7 @@ export const PLAN_READ_OPS: readonly string[] = Object.freeze([
   'bills.list',
   'cash.registers',
   'chantiers.aggregate',
+  'chantiers.costs_by_lot',
   'chantiers.get',
   'chantiers.list',
   'chantiers.progress',

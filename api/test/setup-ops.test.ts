@@ -836,6 +836,7 @@ const BODIES: Record<string, () => Promise<object>> = {
   'chantiers.update': async () => ({ projectId: await site(), fields: { city: 'Fès' } }),
   'chantiers.set_members': async () => ({ projectId: await newSite(), members: [] }),
   'chantiers.progress': async () => ({ projectId: await site() }),
+  'chantiers.costs_by_lot': async () => ({ projectId: await site() }),
   'chantiers.assign_lot': async () => ({ projectId: await site(), source: 'stock_movement', sourceId: randomUUID(), lotId: null }),
   'project_lots.list': async () => ({ projectId: await site() }),
   'project_lots.save': async () => ({ projectId: await site(), name: `Lot ${uniq()}` }),
