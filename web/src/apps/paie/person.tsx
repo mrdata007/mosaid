@@ -10,8 +10,9 @@ import { formatMoney } from '../../i18n/format';
 import { Money } from '../../i18n/Money';
 import { usePermissions } from '../../shell/context';
 import { Empty } from '../../views/states/states';
-import { FillDialog, useTimeReadText } from './fill';
-import { ribChangedSince, sourceTerms, totalOf, type Change, type Person, type Run, type RunRow } from './logic';
+import { FillDialog, usePartialMonthText, useTimeReadText } from './fill';
+import { EmployeeAdvancesSection } from './payments';
+import { ribChangedSince, sourceLabelKey, sourceTerms, totalOf, type Change, type Person, type Run, type RunRow } from './logic';
 import { PersonPayslip } from './payslip';
 import { AmountRow, BigMoney, Chip, formatQty, formatRate, useRubricLabel, WarningList } from './ui';
 
@@ -31,12 +32,15 @@ function useLineDetail() {
 }
 
 function LineRows({ lines, pick }: { lines: Line[]; pick: (l: Line) => number }) {
+  const { t } = useTranslation('paie');
   const label = useRubricLabel();
   const detail = useLineDetail();
+  // 0973 (C7): an IR line below zero is the year's IR paid back (December or the leaving month).
+  const name = (l: Line) => (l.rubric === 'ir' && l.deductionCentimes < 0 ? t('line.irRegularisation') : label(l.rubric));
   return (
     <div className="o-pa-rows">
       {lines.map((l) => (
-        <AmountRow key={`${l.position}-${l.rubric}`} label={label(l.rubric)} detail={detail(l) || undefined} centimes={pick(l)} />
+        <AmountRow key={`${l.position}-${l.rubric}`} label={name(l)} detail={detail(l) || undefined} centimes={pick(l)} />
       ))}
     </div>
   );
@@ -88,12 +92,17 @@ export function PersonCard({ run, person, changes, prev }: { run: Run; person: P
   const { t } = useTranslation('paie');
   const granted = usePermissions();
   const readText = useTimeReadText();
+  const partialText = usePartialMonthText();
   const [filling, setFilling] = useState(false);
   const editable = granted.has('payroll.prepare') && (run.status === 'brouillon' || run.status === 'verifie');
   const terms = sourceTerms(person);
   const read = readText(person);
+  const partial = partialText(person);
   const total = (k: string) => totalOf(person, k);
-  const gains = person.lines.filter((l) => l.kind === 'gain');
+  // 1175: "Arrondies" (the net to pay rounded up to the whole dirham) is a gain AFTER the net, never in the gross.
+  const isRounding = (l: Line) => l.rubric === 'arrondi_net';
+  const gains = person.lines.filter((l) => l.kind === 'gain' && !isRounding(l));
+  const rounding = person.lines.filter(isRounding);
   const refunds = person.lines.filter((l) => l.kind === 'refund');
   const deductions = person.lines.filter((l) => l.kind === 'deduction');
   const employer = person.lines.filter((l) => l.kind === 'employer');
@@ -113,7 +122,7 @@ export function PersonCard({ run, person, changes, prev }: { run: Run; person: P
             terms && (
               <>
                 <Chip tone="info">{t(`basis.${terms.payBasis}`)}</Chip>
-                <Chip tone="neutral">{t(`source.${person.typed.timeSourceOverride ?? terms.timeSource}`)}</Chip>
+                <Chip tone="neutral">{t(`source.${sourceLabelKey(terms, person.typed)}`)}</Chip>
               </>
             )
           )}
@@ -158,6 +167,11 @@ export function PersonCard({ run, person, changes, prev }: { run: Run; person: P
           {read}
         </p>
       )}
+      {partial && (
+        <p className="o-pa-note" data-tone="info">
+          {partial}
+        </p>
+      )}
 
       {person.excludedReason ? (
         <Empty title={t('excluded.cardTitle')} help={t(`excluded.help.${person.excludedReason}`)} />
@@ -180,6 +194,7 @@ export function PersonCard({ run, person, changes, prev }: { run: Run; person: P
             <LineRows lines={deductions} pick={(l) => l.deductionCentimes} />
             {total('net_taxable_centimes') !== null && <AmountRow label={t('totals.net_taxable')} centimes={total('net_taxable_centimes')!} />}
             {total('net_centimes') !== null && <AmountRow label={t('totals.net')} centimes={total('net_centimes')!} strong />}
+            {rounding.length > 0 && <LineRows lines={rounding} pick={(l) => l.gainCentimes} />}
           </section>
           {refunds.length > 0 && (
             <section className="o-pa-card" aria-labelledby="pa-refunds">
@@ -213,6 +228,7 @@ export function PersonCard({ run, person, changes, prev }: { run: Run; person: P
         </>
       )}
       {filling && <FillDialog run={run} person={person} onClose={() => setFilling(false)} />}
+      <EmployeeAdvancesSection employeeId={person.employeeId} employeeName={person.displayName} />
     </article>
   );
 }

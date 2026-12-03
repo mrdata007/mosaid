@@ -463,6 +463,26 @@ describe('DO-10 / DO-11 Espaces de travail', () => {
     await waitFor(() => expect(calls('drive_folders.set_access')).toHaveLength(1));
     expect(calls('drive_folders.set_access')[0]!.input).toEqual({ folderId: FOLDERS.direction, rules: [{ roleId: ROLES.admin, level: 'write' }, { roleId: ROLES.ventes, level: 'read' }] });
   });
+
+  it('#115: drive.manage without users.manage populates Droits d\'accès via drive_folders.roles without calling roles.assignable', async () => {
+    const driveMgrOnly = ['drive.view', 'drive.manage'];
+    const { user, calls } = renderAt('/a/documents/espaces', {
+      permissions: driveMgrOnly,
+      drive: { permissions: driveMgrOnly, isOwner: false, roleId: ROLES.admin },
+    });
+    await user.click(await screen.findByRole('row', { name: /Direction/ }));
+    await user.click(await screen.findByRole('tab', { name: "Droits d'accès" }));
+    const readSelect = screen.getAllByRole('combobox', { name: 'Ajouter' })[1]!;
+    expect(await within(readSelect).findByRole('option', { name: 'Ventes' })).toBeInTheDocument();
+    expect(within(readSelect).getByRole('option', { name: 'Vérificateur' })).toBeInTheDocument();
+    expect(within(readSelect).queryByRole('option', { name: 'Propriétaire' })).toBeNull();
+    expect(calls('roles.assignable')).toHaveLength(0);
+    expect(calls('drive_folders.roles').length).toBeGreaterThan(0);
+    await user.selectOptions(readSelect, ROLES.ventes);
+    await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
+    await waitFor(() => expect(calls('drive_folders.set_access')).toHaveLength(1));
+    expect(calls('drive_folders.set_access')[0]!.input).toEqual({ folderId: FOLDERS.direction, rules: [{ roleId: ROLES.admin, level: 'write' }, { roleId: ROLES.ventes, level: 'read' }] });
+  });
 });
 
 describe('M-DO-31 the paper type (S2-1)', () => {

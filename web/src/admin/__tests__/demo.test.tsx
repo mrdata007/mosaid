@@ -137,7 +137,7 @@ describe('CSV export (admin)', () => {
     await user.click(screen.getByRole('button', { name: 'Exporter (CSV)' }));
     const dialog = await screen.findByRole('dialog');
     expect(dialog).toHaveTextContent('loi 09-08');
-    await user.type(within(dialog).getByLabelText('Depuis le (facultatif)'), '2026-11-01');
+    await user.type(within(dialog).getByLabelText('Depuis le (facultatif)'), '01/11/2026{Enter}');
     await user.type(within(dialog).getByLabelText('Motif (noté au journal)'), 'campagne d’appels de novembre');
     await user.click(within(dialog).getByRole('button', { name: 'Continuer' }));
     expect(await screen.findByText('Fichier CSV téléchargé. Export noté au journal.')).toBeInTheDocument();
@@ -176,5 +176,14 @@ describe('CSV export (admin)', () => {
 
   it('the file name is the Casablanca day', () => {
     expect(csvFileName(new Date('2024-06-20T23:30:00Z'))).toBe('demandes-demo-2024-06-21.csv');
+  });
+
+  it('uses DateInput (jj/mm/aaaa + calendar) instead of a browser <input type="date">', async () => {
+    const { user } = setup('admin');
+    await screen.findByText('Salma Essai');
+    await user.click(screen.getByRole('button', { name: 'Exporter (CSV)' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(dialog.querySelector('input[type="date"]')).toBeNull();
+    expect(within(dialog).getByLabelText('Depuis le (facultatif)')).toHaveAttribute('placeholder', 'jj/mm/aaaa');
   });
 });

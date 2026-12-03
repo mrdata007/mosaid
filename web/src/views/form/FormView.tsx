@@ -5,7 +5,7 @@
 import '../../i18n/ns/views';
 import { useQueryClient } from '@tanstack/react-query';
 import { meCompany } from '@erp/contract';
-import { useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
+import { useEffect, useId, useMemo, useRef, useState, type ReactElement } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useBlocker, useLocation, useNavigate } from 'react-router';
 import { ApiFailure } from '../../api/errors';
@@ -82,6 +82,14 @@ function FormScreen({ def, rec, isNew }: { def: AnyForm; rec: unknown; isNew: bo
   // the leave guard reads this at navigation time (state updates land a render later)
   const dirtyRef = useRef(draft !== null);
   const [errors, setErrors] = useState<Record<string, string>>({});
+  // FW4 (MOS-UI-003): a refused save puts the cursor on the first invalid field (counts the refusals; the effect runs
+  // after the fields have drawn aria-invalid)
+  const [refused, setRefused] = useState(0);
+  const root = useRef<HTMLDivElement>(null);
+  const titleErrorId = useId();
+  useEffect(() => {
+    if (refused > 0) root.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
+  }, [refused]);
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<unknown>(null);
   // a known refusal said in a plain sentence (FormAction.errorKeys) instead of the generic error
@@ -125,6 +133,7 @@ function FormScreen({ def, rec, isNew }: { def: AnyForm; rec: unknown; isNew: bo
     const errs = def.validate(current, rec);
     if (Object.keys(errs).length) {
       setErrors(errs);
+      setRefused((n) => n + 1);
       return false;
     }
     setBusy(true);
@@ -248,11 +257,20 @@ function FormScreen({ def, rec, isNew }: { def: AnyForm; rec: unknown; isNew: bo
   const actions = taskMenu ? permitted.filter((x) => !x.destructive) : permitted;
   const gear = (def.gear?.(rec) ?? []).filter(allowed);
   if (taskMenu) gear.push(...permitted.filter((x) => x.destructive));
-  const savingForm = taskMenu && (isNew || dirty);
+  // the save button is the primary one while a record is being written: always on a new record (UI audit MOS-UI-004,
+  // FW1: before, a new Contacts / Factures fournisseurs form drew "Nouveau" filled and "Enregistrer" as a link), and
+  // on a changed one in the apps with the task menu (as the Devis form). Not in the replica build (its own reference).
+  const savingForm = taskMenu ? isNew || dirty : isNew && !showStubs();
   const primary = savingForm ? null : actions.find((x) => x.primary) ?? actions[0];
   const title = def.title(rec) ?? t('form.newTitle');
   const banner = rec && def.banner ? def.banner(rec, ctx) : null;
   const ribbon = rec && def.ribbon ? def.ribbon(rec) : null;
+  // the question answered yes: run the action asked about
+  const answerYes = () => {
+    const x = asking;
+    setAsking(null);
+    if (x) void run(x);
+  };
   // the click on a button: its own dialog, a question first, or run it
   const press = (x: FormAction<unknown>) => (x.dialog ? setDialogFor(x) : x.confirm && (!x.confirmWhen || (rec !== null && x.confirmWhen(rec, current))) ? setAsking(x) : void run(x));
   const sheetBadge = rec && def.sheetBadge ? def.sheetBadge(rec) : null;
@@ -278,7 +296,7 @@ function FormScreen({ def, rec, isNew }: { def: AnyForm; rec: unknown; isNew: bo
         <div key={gi} className="o-sheet__group">
           {group.filter(shownField).map((f, fi) => (
             // a new record opens with its first field focused, as the reference (V-04: Client, teal underline)
-            <FieldRow key={f.id} def={f} draft={current} rec={rec} editable={editable} error={errors[f.id]} onChange={change} focusOnArrival={first && isNew && gi === 0 && fi === 0} />
+            <FieldRow key={f.id} def={f} draft={current} rec={rec} editable={editable} error={errors[f.id]} blocked={`${f.id}!` in errors} onChange={change} focusOnArrival={first && isNew && gi === 0 && fi === 0} />
           ))}
         </div>
       ))}
@@ -287,12 +305,12 @@ function FormScreen({ def, rec, isNew }: { def: AnyForm; rec: unknown; isNew: bo
 
   const showActionLabels = !showStubs() && ['achats', 'ventes', 'comptabilite', 'contacts', 'crm'].includes(a.app.id);
   return (
-    <div className="o-form-view" data-form={def.key} data-action-labels={showActionLabels || undefined} data-task-menu={taskMenu || undefined}>
+    <div className="o-form-view" ref={root} data-form={def.key} data-action-labels={showActionLabels || undefined} data-task-menu={taskMenu || undefined}>
       <ControlPanel
         start={
           <>
             {!def.createStub && !(taskMenu && isNew) && grants(granted, a.action.list?.createNeeds ?? (typeof def.editNeeds === 'function' ? def.editNeeds(null) : def.editNeeds) ?? []) ? (
-              <Link className={isNew ? 'o-btn o-btn--primary' : 'o-btn o-btn--outline'} to={def.newPath ?? `${listPath}/new`}>
+              <Link className={isNew && !savingForm ? 'o-btn o-btn--primary' : 'o-btn o-btn--outline'} to={def.newPath ?? `${listPath}/new`}>
                 {t('new')}
               </Link>
             ) : (
@@ -411,8 +429,8 @@ function FormScreen({ def, rec, isNew }: { def: AnyForm; rec: unknown; isNew: bo
             </div>
           )}
           {sheetBadge && (
-            <span className="o-sheet__badge">
-              <LockIcon className="o-sheet__badge-icon" />
+            <span className={sheetBadge.tone ? 'o-sheet__badge o-badge' : 'o-sheet__badge'} data-tone={sheetBadge.tone}>
+              {sheetBadge.icon === 'lock' && <LockIcon className="o-sheet__badge-icon" />}
               {label(sheetBadge.labelKey)}
             </span>
           )}
@@ -433,6 +451,7 @@ function FormScreen({ def, rec, isNew }: { def: AnyForm; rec: unknown; isNew: bo
                       className="o-sheet__title-input"
                       aria-label={label(def.titleField.labelKey)}
                       aria-invalid={errors[def.titleField.id] ? true : undefined}
+                      aria-describedby={errors[def.titleField.id] ? titleErrorId : undefined}
                       aria-required={def.titleField.required || undefined}
                       placeholder={def.titleField.placeholderKey ? label(def.titleField.placeholderKey) : undefined}
                       value={String(def.titleField.get(current, rec) ?? '')}
@@ -458,7 +477,7 @@ function FormScreen({ def, rec, isNew }: { def: AnyForm; rec: unknown; isNew: bo
             );
           })()}
           {def.titleField && errors[def.titleField.id] && (
-            <div className="o-field__error" role="alert">
+            <div id={titleErrorId} className="o-field__error" role="alert">
               {t(`form.${errors[def.titleField.id]}` as 'form.required')}
             </div>
           )}
@@ -550,20 +569,25 @@ function FormScreen({ def, rec, isNew }: { def: AnyForm; rec: unknown; isNew: bo
         <Dialog
           title={ask(asking.confirm!.titleKey)}
           onClose={() => setAsking(null)}
-          buttons={[
-            {
-              label: asking.confirm!.confirmKey ? label(asking.confirm!.confirmKey) : t('dialog.confirm'),
-              primary: true,
-              onClick: () => {
-                const x = asking;
-                setAsking(null);
-                void run(x);
-              },
-            },
-            { label: asking.confirm!.backKey ? label(asking.confirm!.backKey) : t('dialog.cancel'), onClick: () => setAsking(null) },
-          ]}
+          // a destructive question (UI audit MOS-UI-009, FW1): the safe answer first, primary and focused, so Enter
+          // never destroys; the action second, in the danger style. Otherwise the action is the default one.
+          buttons={
+            asking.destructive
+              ? [
+                  { label: asking.confirm!.backKey ? label(asking.confirm!.backKey) : t('dialog.cancel'), primary: true, onClick: () => setAsking(null) },
+                  { label: asking.confirm!.confirmKey ? label(asking.confirm!.confirmKey) : t('dialog.confirm'), destructive: true, onClick: () => answerYes() },
+                ]
+              : [
+                  { label: asking.confirm!.confirmKey ? label(asking.confirm!.confirmKey) : t('dialog.confirm'), primary: true, onClick: () => answerYes() },
+                  { label: asking.confirm!.backKey ? label(asking.confirm!.backKey) : t('dialog.cancel'), onClick: () => setAsking(null) },
+                ]
+          }
         >
           <p>{ask(asking.confirm!.bodyKey)}</p>
+          {(() => {
+            const Detail = asking.confirm!.detail;
+            return Detail && rec !== null ? <Detail rec={rec} dirty={dirty} /> : null;
+          })()}
         </Dialog>
       )}
       {blocker.state === 'blocked' && (

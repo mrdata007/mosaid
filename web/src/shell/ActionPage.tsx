@@ -43,19 +43,24 @@ export function useAction(): ActionValue {
   return v;
 }
 
-export function Breadcrumbs({ crumbs }: { crumbs: Crumb[] }) {
+/**
+ * The trail of a view. Its last crumb is the view's title and is drawn as the page's one H1 (UI audit MOS-UI-016: list
+ * and dashboard views had none), looking the same as before. A screen that already draws its own H1 (a sheet with its
+ * title, the tender board) passes heading={false} so the page keeps exactly one.
+ */
+export function Breadcrumbs({ crumbs, heading = true }: { crumbs: Crumb[]; heading?: boolean }) {
   return (
     <ol className="o-breadcrumbs">
-      {crumbs.map((c, i) => (
-        <li key={i} className="o-breadcrumbs__item">
-          {i > 0 && <ChevronIcon className="o-breadcrumbs__sep" />}
-          {c.to ? (
-            <Link to={c.to}>{c.label}</Link>
-          ) : (
-            <span aria-current={i === crumbs.length - 1 ? 'page' : undefined}>{c.label}</span>
-          )}
-        </li>
-      ))}
+      {crumbs.map((c, i) => {
+        const last = i === crumbs.length - 1;
+        const text = c.to ? <Link to={c.to}>{c.label}</Link> : <span aria-current={last ? 'page' : undefined}>{c.label}</span>;
+        return (
+          <li key={i} className="o-breadcrumbs__item">
+            {i > 0 && <ChevronIcon className="o-breadcrumbs__sep" />}
+            {last && heading ? <h1 className="o-breadcrumbs__title">{text}</h1> : text}
+          </li>
+        );
+      })}
     </ol>
   );
 }

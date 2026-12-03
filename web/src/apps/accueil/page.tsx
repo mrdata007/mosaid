@@ -119,7 +119,9 @@ function Line({ line }: { line: TileLine }) {
   const text = (() => {
     switch (line.key) {
       case 'bank':
-        return t('line.bank', { date: line.date ? formatDateValue(line.date) : '' });
+        return t('line.bank');
+      case 'bankAsOf':
+        return t('line.bankAsOf', { date: line.date ? formatDateValue(line.date) : '' });
       case 'cashRegisters':
         return t('line.cashRegisters');
       case 'cautions':
@@ -467,6 +469,8 @@ export function AccueilPage() {
 
   return (
     <div className="o-accueil-view">
+      {/* FW4 (MOS-UI-016): the customer build draws no control panel here, so the view's one H1 is the title, unseen (the header shows it) */}
+      {!showStubs() && <h1 className="o-sr-only">{a.crumbs[a.crumbs.length - 1]?.label}</h1>}
       {showStubs() && <ControlPanel start={<Breadcrumbs crumbs={a.crumbs} />} end={<StartToggle />} />}
       <div className="o-content o-accueil">
         {showStubs() ? (

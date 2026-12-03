@@ -9,7 +9,7 @@
 // exactly in integer centimes. Buckets are ours (1-30, 31-60, 61-90, +90), not Odoo's 91-120 / 120+ (gaps C-11).
 // A partner's name (and "Relancer" on customers) opens his record only when the person may open it (apps/links.ts).
 import { meCompany, payablesAging, receivablesAging, vatSummary, type OpOutput } from '@erp/contract';
-import { useId, useMemo, useState } from 'react';
+import { useId, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { useOp } from '../../api/query';
 import { i18n, LOCALE } from '../../i18n';
@@ -21,6 +21,7 @@ import { useLabel } from '../../shell/context';
 import { ControlPanel } from '../../views/ControlPanel';
 import { AccountantCard, ReportButtons } from '../../views/export/ReportButtons';
 import { DateInput } from '../../views/form/DateInput';
+import { useStackWhenNarrow } from '../../views/list/useStackWhenNarrow';
 import { Empty, ErrorState, Loading } from '../../views/states/states';
 import { useOpenable } from '../links';
 import type { LabelKey } from '../registry';
@@ -287,11 +288,14 @@ function AgingTable({
   const ariaSortOf = (field: AgingSortField): 'ascending' | 'descending' | 'none' =>
     sort.field === field ? (sort.dir === 'asc' ? 'ascending' : 'descending') : 'none';
   const indicator = (field: AgingSortField) => (sort.field === field ? (sort.dir === 'asc' ? SORT_UP : SORT_DOWN) : null);
+  // G1: nine amounts per partner never scroll sideways nor get cut: one card per partner when the table does not fit
+  const box = useRef<HTMLDivElement>(null);
+  const fit = useStackWhenNarrow(box, rows);
   return (
-    <div className="o-pf-aging-region">
+    <div className="o-pf-aging-region" data-fit={fit.measured || undefined}>
       <p className="o-pf-aging-help">{label(k('aging.scroll'))}</p>
-      <div className="o-pf-scroll" role="region" tabIndex={0} aria-label={label(k('aging.scroll'))}>
-        <table className="o-list o-pf-table o-rp-aging">
+      <div ref={box} className="o-pf-scroll" role="region" tabIndex={0} aria-label={label(k('aging.scroll'))}>
+        <table className="o-list o-pf-table o-rp-aging" data-stacked={fit.stacked || undefined}>
           <thead>
             <tr>
               <th aria-sort={ariaSortOf('partnerName')}>

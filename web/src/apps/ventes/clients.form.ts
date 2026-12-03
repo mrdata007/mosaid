@@ -163,9 +163,21 @@ const char = (id: keyof CustomerDraft, labelKey: FieldDef<CustomerDraft, Custome
 const legalId = (id: LegalIdKind | 'tradeRegisterCity', labelKey: FieldDef<CustomerDraft, Customer>['labelKey']): FieldDef<CustomerDraft, Customer> => ({
   ...char(id, labelKey),
   useHint: (d, rec) => legalIdFieldHint(d, id, rec),
+  // FW4 (MOS-UI-003): digits keyboard on a phone; an ICE is exactly 15 digits, so nothing longer can be typed
+  ...(id === 'tradeRegisterCity' ? {} : { inputMode: 'numeric' as const }),
+  ...(id === 'ice' ? { maxLength: 15 } : {}),
 });
 
 const EDIT = ['partners.edit'] as const;
+
+/**
+ * FW2 (MOS-UX-011): an invoice is confirmed only with the customer's address (invoice_mention_rules buyer.address,
+ * every customer) and, for a company, its ICE (buyer.ice, business customers only: 0654). Said under the empty field.
+ */
+export function invoiceNeedText(d: Pick<CustomerDraft, 'kind' | 'address' | 'ice'>, field: 'address' | 'ice'): string | null {
+  if (field === 'address') return d.address.trim() === '' ? i18n.t('quickClient.needed.address', { ns: 'ventes' }) : null;
+  return d.kind === 'company' && d.ice.trim() === '' ? i18n.t('quickClient.needed.ice', { ns: 'ventes' }) : null;
+}
 
 export const CLIENT_FORM: FormDef<Customer, CustomerDraft> = {
   key: 'ventes.clients.form',
@@ -240,9 +252,10 @@ export const CLIENT_FORM: FormDef<Customer, CustomerDraft> = {
   },
   picture: (d) => (d.kind === 'company' ? 'company' : 'person'),
   left: [
-    char('address', 'ventes:clientForm.address'),
+    // FW2 (MOS-UX-011): what an invoice will ask for is said here, when the card is made (never required to save)
+    { ...char('address', 'ventes:clientForm.address'), useHint: (d) => invoiceNeedText(d, 'address') },
     char('city', 'ventes:clientForm.city'),
-    legalId('ice', 'ventes:clientForm.ice'),
+    { ...legalId('ice', 'ventes:clientForm.ice'), useHint: (d, rec) => legalIdFieldHint(d, 'ice', rec) ?? invoiceNeedText(d, 'ice') },
     legalId('taxId', 'ventes:clientForm.taxId'),
     legalId('tradeRegister', 'ventes:clientForm.tradeRegister'),
     legalId('tradeRegisterCity', 'ventes:clientForm.tradeRegisterCity'),

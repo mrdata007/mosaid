@@ -86,6 +86,9 @@ export const skippedTables = {
   'Cheque and LCN register': [
     'instrument_books',
     'instrument_leaves',
+    'instrument_layouts',
+    'printer_profiles',
+    'print_jobs',
     'issued_instruments',
     'issued_instrument_allocations',
   ],
@@ -106,5 +109,31 @@ export const skippedTables = {
     'ledger_pay_run_events',
     // Payroll C7 (0976): the payslip mentions frozen at the first print
     'payslip_mentions',
+    // W4-4 (1030-1031): occasional payees (CIN, sealed RIB), their payments and the payments' ledger-side lines
+    'occasional_payees',
+    'occasional_payments',
+    'ledger_occasional_payment_events',
+    // 1032: the payees' name tokens that flag a bank line as personal
+    'occasional_payee_name_tokens',
+    // Payroll C8 (1000-1003): mid-month advances, recoveries, run payments, transfer batches and settlement events
+    'salary_advances',
+    'salary_advance_recoveries',
+    'pay_run_payments',
+    'payroll_transfer_batches',
+    // 1171 (P1-12): the owner's voids of exported transfer files
+    'payroll_transfer_batch_voids',
+    'ledger_payroll_settlement_events',
+    // 1120: the CNSS préétablis (names, CNSS numbers, family allowances), their lines, and the declarations handed out
+    'cnss_preetablis',
+    'cnss_preetabli_lines',
+    'pay_declarations',
+    // Payroll C11 (1110): the declarant of the salary declaration, the employees' declaration identity, the IR payments
+    'payroll_dts_declarants',
+    'employee_pay_identities',
+    'payroll_ir_remittances',
+    // Payroll C11 (1110): who took the DTS file out (user, time, year, format, counts)
+    'payroll_dts_exports',
+    // 1177: the opening year to date of a mid-year start (what the earlier payroll paid and withheld)
+    'payroll_opening_ytd',
   ],
 } as const;

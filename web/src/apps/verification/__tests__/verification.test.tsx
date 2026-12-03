@@ -599,7 +599,7 @@ describe('Historique and systray', () => {
       );
     };
     const a = make(['text.check']);
-    expect(await screen.findByRole('link', { name: '12 vérifications en attente' })).toHaveAttribute('href', '/a/verification/attente');
+    expect(await screen.findByRole('link', { name: /^12 À vérifier/ })).toHaveAttribute('href', '/a/verification/attente');
     a.unmount();
     make(['sales.view']);
     await waitFor(() => expect(screen.queryByRole('link')).toBeNull());

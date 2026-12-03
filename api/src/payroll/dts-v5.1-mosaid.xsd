@@ -1,0 +1,265 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  NOT THE DGI SCHEMA. The DGI publishes no XSD for the état 9421 (it keeps traitementSalaire.xsd on Simpl-IR). This is
+  Mosaid's reading of the official sample EDI_DTS_Exemples_V5.1.xml (cahier des charges DTS EDI v5.1, July 2026) and of
+  Annexe 1 (tag types): the element order of the sample, every sample tag, the Annexe 1 types (String, Integer, Double,
+  Date, Boolean). Since 2026-12-02 it also accepts the structure of a file Simpl-IR ACCEPTED (2025, anonymised):
+    * listElementsExonere (Annexe 1 only) is optional, at the end of a person (after refTaux);
+    * salaireBaseAnnuel (after ifu) and isSocieteSportif are optional: the accepted file has the first, not the second;
+    * datePermis / dateAutorisation are a date or blanks (the accepted file: one space); dateObtentionStatusCFC optional;
+    * every list is optional (the accepted file leaves the empty ones out) and may be empty (the official sample).
+  The official sample and the accepted structure (fixtures/dts/accepted-structure.xml, invented values) must both
+  validate against this schema (api/test/payroll-dts-xml.test.ts).
+-->
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" elementFormDefault="qualified">
+  <xs:complexType name="Code">
+    <xs:sequence><xs:element name="code" type="xs:string"/></xs:sequence>
+  </xs:complexType>
+
+  <xs:simpleType name="Blank">
+    <xs:restriction base="xs:string"><xs:pattern value=" *"/></xs:restriction>
+  </xs:simpleType>
+  <xs:simpleType name="DateOrBlank">
+    <xs:union memberTypes="xs:date Blank"/>
+  </xs:simpleType>
+
+  <xs:complexType name="ElementExonerePP">
+    <xs:sequence>
+      <xs:element name="montantExonere" type="xs:decimal"/>
+      <xs:element name="refNatureElementExonere" type="Code"/>
+    </xs:sequence>
+  </xs:complexType>
+
+  <xs:complexType name="PersonnelPermanent">
+    <xs:sequence>
+      <xs:element name="nom" type="xs:string"/>
+      <xs:element name="prenom" type="xs:string"/>
+      <xs:element name="adressePersonnelle" type="xs:string"/>
+      <xs:element name="numCNI" type="xs:string"/>
+      <xs:element name="numCE" type="xs:string"/>
+      <xs:element name="numPPR" type="xs:string"/>
+      <xs:element name="numCNSS" type="xs:string"/>
+      <xs:element name="ifu" type="xs:string"/>
+      <xs:element name="salaireBaseAnnuel" type="xs:decimal" minOccurs="0"/>
+      <xs:element name="mtBrutTraitementSalaire" type="xs:decimal"/>
+      <xs:element name="periode" type="xs:integer"/>
+      <xs:element name="mtExonere" type="xs:decimal"/>
+      <xs:element name="mtEcheances" type="xs:decimal"/>
+      <xs:element name="nbrReductions" type="xs:integer"/>
+      <xs:element name="mtIndemnite" type="xs:decimal"/>
+      <xs:element name="mtAvantages" type="xs:decimal"/>
+      <xs:element name="mtRevenuBrutImposable" type="xs:decimal"/>
+      <xs:element name="mtFraisProfess" type="xs:decimal"/>
+      <xs:element name="mtCotisationAssur" type="xs:decimal"/>
+      <xs:element name="mtAutresRetenues" type="xs:decimal"/>
+      <xs:element name="mtRevenuNetImposable" type="xs:decimal"/>
+      <xs:element name="mtTotalDeduction" type="xs:decimal"/>
+      <xs:element name="irPreleve" type="xs:decimal"/>
+      <xs:element name="casSportif" type="xs:boolean"/>
+      <xs:element name="isSocieteSportif" type="xs:boolean" minOccurs="0"/>
+      <xs:element name="numMatricule" type="xs:string"/>
+      <xs:element name="datePermis" type="DateOrBlank" minOccurs="0"/>
+      <xs:element name="dateAutorisation" type="DateOrBlank" minOccurs="0"/>
+      <xs:element name="refSituationFamiliale" type="Code"/>
+      <xs:element name="refTaux" type="Code"/>
+      <xs:element name="listElementsExonere" minOccurs="0">
+        <xs:complexType>
+          <xs:sequence><xs:element name="ElementExonerePP" type="ElementExonerePP" minOccurs="0" maxOccurs="unbounded"/></xs:sequence>
+        </xs:complexType>
+      </xs:element>
+    </xs:sequence>
+  </xs:complexType>
+
+  <xs:complexType name="PersonnelOccasionnel">
+    <xs:sequence>
+      <xs:element name="nom" type="xs:string"/>
+      <xs:element name="prenom" type="xs:string"/>
+      <xs:element name="adressePersonnelle" type="xs:string"/>
+      <xs:element name="numCNI" type="xs:string"/>
+      <xs:element name="numCE" type="xs:string"/>
+      <xs:element name="ifu" type="xs:string"/>
+      <xs:element name="mtBrutSommes" type="xs:decimal"/>
+      <xs:element name="irPreleve" type="xs:decimal"/>
+      <xs:element name="profession" type="xs:string"/>
+    </xs:sequence>
+  </xs:complexType>
+
+  <xs:complexType name="SalarieCFC">
+    <xs:sequence>
+      <xs:element name="nomEtprenom" type="xs:string"/>
+      <xs:element name="adresse" type="xs:string"/>
+      <xs:element name="numMatricule" type="xs:long"/>
+      <xs:element name="dateDemandeOption" type="xs:date"/>
+      <xs:element name="numCNICarteSejour" type="xs:string"/>
+      <xs:element name="dateRecrutement" type="xs:date"/>
+      <xs:element name="datefinService" type="xs:date"/>
+      <xs:element name="anneeExperience" type="xs:integer"/>
+      <xs:element name="regimeImposition" type="Code"/>
+    </xs:sequence>
+  </xs:complexType>
+
+  <xs:complexType name="Stagiaire">
+    <xs:sequence>
+      <xs:element name="nom" type="xs:string"/>
+      <xs:element name="prenom" type="xs:string"/>
+      <xs:element name="adressePersonnelle" type="xs:string"/>
+      <xs:element name="numCNI" type="xs:string"/>
+      <xs:element name="numCE" type="xs:string"/>
+      <xs:element name="numCNSS" type="xs:string"/>
+      <xs:element name="ifu" type="xs:string"/>
+      <xs:element name="mtBrutTraitementSalaire" type="xs:decimal"/>
+      <xs:element name="mtBrutIndemnites" type="xs:decimal"/>
+      <xs:element name="mtRetenues" type="xs:decimal"/>
+      <xs:element name="mtRevenuNetImposable" type="xs:decimal"/>
+      <xs:element name="periode" type="xs:integer"/>
+    </xs:sequence>
+  </xs:complexType>
+
+  <xs:complexType name="Beneficiaire">
+    <xs:sequence>
+      <xs:element name="nom" type="xs:string"/>
+      <xs:element name="prenom" type="xs:string"/>
+      <xs:element name="adressePersonnelle" type="xs:string"/>
+      <xs:element name="numCNI" type="xs:string"/>
+      <xs:element name="numCE" type="xs:string"/>
+      <xs:element name="numCNSS" type="xs:string"/>
+      <xs:element name="ifu" type="xs:string"/>
+      <xs:element name="organisme" type="xs:string"/>
+      <xs:element name="nbrActionsAcquises" type="xs:integer"/>
+      <xs:element name="nbrActionsDistribuees" type="xs:integer"/>
+      <xs:element name="prixAcquisition" type="xs:decimal"/>
+      <xs:element name="valeurActionAttribution" type="xs:decimal"/>
+      <xs:element name="valeurActionLeveeOption" type="xs:decimal"/>
+      <xs:element name="mtAbondement" type="xs:decimal"/>
+      <xs:element name="nbrActionsCedees" type="xs:integer"/>
+      <xs:element name="complementSalaire" type="xs:decimal"/>
+      <xs:element name="dateAttribution" type="xs:date"/>
+      <xs:element name="dateLeveOption" type="xs:date"/>
+      <xs:element name="dateCession" type="xs:date"/>
+    </xs:sequence>
+  </xs:complexType>
+
+  <xs:complexType name="BeneficiairePlanEpargne">
+    <xs:sequence>
+      <xs:element name="nom" type="xs:string"/>
+      <xs:element name="prenom" type="xs:string"/>
+      <xs:element name="adressePersonnelle" type="xs:string"/>
+      <xs:element name="numCNI" type="xs:string"/>
+      <xs:element name="numCE" type="xs:string"/>
+      <xs:element name="commune" type="Code"/>
+      <xs:element name="numPlan" type="xs:string"/>
+      <xs:element name="duree" type="xs:integer"/>
+      <xs:element name="dateOuverture" type="xs:date"/>
+      <xs:element name="mtAbondement" type="xs:decimal"/>
+      <xs:element name="mtAnuuelRevenuSalarial" type="xs:decimal"/>
+    </xs:sequence>
+  </xs:complexType>
+
+  <xs:complexType name="DetailPaiementTraitementSalaire">
+    <xs:sequence>
+      <xs:element name="reference" type="xs:string"/>
+      <xs:element name="totalVerse" type="xs:decimal"/>
+      <xs:element name="principal" type="xs:decimal"/>
+      <xs:element name="penalite" type="xs:decimal"/>
+      <xs:element name="majorations" type="xs:decimal"/>
+      <xs:element name="dateVersement" type="xs:date"/>
+      <xs:element name="refMoyenPaiement" type="Code"/>
+      <xs:element name="numQuittance" type="xs:string"/>
+    </xs:sequence>
+  </xs:complexType>
+
+  <xs:complexType name="VersementTraitementSalaire">
+    <xs:sequence>
+      <xs:element name="mois" type="xs:integer"/>
+      <xs:element name="totalVersement" type="xs:decimal"/>
+      <xs:element name="dateDerniereVersment" type="xs:date"/>
+      <xs:element name="listDetailPaiement">
+        <xs:complexType>
+          <xs:sequence>
+            <xs:element name="DetailPaiementTraitementSalaire" type="DetailPaiementTraitementSalaire" minOccurs="0" maxOccurs="unbounded"/>
+          </xs:sequence>
+        </xs:complexType>
+      </xs:element>
+    </xs:sequence>
+  </xs:complexType>
+
+  <xs:element name="TraitementEtSalaire">
+    <xs:complexType>
+      <xs:sequence>
+        <xs:element name="identifiantFiscal" type="xs:string"/>
+        <xs:element name="nom" type="xs:string"/>
+        <xs:element name="prenom" type="xs:string"/>
+        <xs:element name="raisonSociale" type="xs:string"/>
+        <xs:element name="exerciceFiscalDu" type="xs:date"/>
+        <xs:element name="exerciceFiscalAu" type="xs:date"/>
+        <xs:element name="annee" type="xs:integer"/>
+        <xs:element name="commune" type="Code"/>
+        <xs:element name="adresse" type="xs:string"/>
+        <xs:element name="numeroCIN" type="xs:string"/>
+        <xs:element name="numeroCNSS" type="xs:string"/>
+        <xs:element name="numeroCE" type="xs:string"/>
+        <xs:element name="numeroRC" type="xs:string"/>
+        <xs:element name="identifiantTP" type="xs:string"/>
+        <xs:element name="numeroFax" type="xs:string"/>
+        <xs:element name="numeroTelephone" type="xs:string"/>
+        <xs:element name="email" type="xs:string"/>
+        <xs:element name="effectifTotal" type="xs:integer"/>
+        <xs:element name="nbrPersoPermanent" type="xs:integer"/>
+        <xs:element name="nbrPersoOccasionnel" type="xs:integer"/>
+        <xs:element name="nbrStagiaires" type="xs:integer"/>
+        <xs:element name="dateObtentionStatusCFC" type="xs:date" minOccurs="0"/>
+        <xs:element name="totalMtRevenuBrutImposablePP" type="xs:decimal"/>
+        <xs:element name="totalMtRevenuNetImposablePP" type="xs:decimal"/>
+        <xs:element name="totalMtTotalDeductionPP" type="xs:decimal"/>
+        <xs:element name="totalMtIrPrelevePP" type="xs:decimal"/>
+        <xs:element name="totalMtBrutSommesPO" type="xs:decimal"/>
+        <xs:element name="totalIrPrelevePO" type="xs:decimal"/>
+        <xs:element name="totalMtBrutTraitSalaireSTG" type="xs:decimal"/>
+        <xs:element name="totalMtBrutIndemnitesSTG" type="xs:decimal"/>
+        <xs:element name="totalMtRetenuesSTG" type="xs:decimal"/>
+        <xs:element name="totalMtRevenuNetImpSTG" type="xs:decimal"/>
+        <xs:element name="totalSommePayeRTS" type="xs:decimal"/>
+        <xs:element name="totalmtAnuuelRevenuSalarial" type="xs:decimal"/>
+        <xs:element name="totalmtAbondement" type="xs:decimal"/>
+        <xs:element name="montantPermanent" type="xs:decimal"/>
+        <xs:element name="montantOccasionnel" type="xs:decimal"/>
+        <xs:element name="montantStagiaire" type="xs:decimal"/>
+        <xs:element name="listPersonnelPermanent" minOccurs="0">
+          <xs:complexType>
+            <xs:sequence><xs:element name="PersonnelPermanent" type="PersonnelPermanent" minOccurs="0" maxOccurs="unbounded"/></xs:sequence>
+          </xs:complexType>
+        </xs:element>
+        <xs:element name="listPersonnelOccasionnel" minOccurs="0">
+          <xs:complexType>
+            <xs:sequence><xs:element name="PersonnelOccasionnel" type="PersonnelOccasionnel" minOccurs="0" maxOccurs="unbounded"/></xs:sequence>
+          </xs:complexType>
+        </xs:element>
+        <xs:element name="listSalariesCFC" minOccurs="0">
+          <xs:complexType>
+            <xs:sequence><xs:element name="SalarieCFC" type="SalarieCFC" minOccurs="0" maxOccurs="unbounded"/></xs:sequence>
+          </xs:complexType>
+        </xs:element>
+        <xs:element name="listStagiaires" minOccurs="0">
+          <xs:complexType>
+            <xs:sequence><xs:element name="Stagiaire" type="Stagiaire" minOccurs="0" maxOccurs="unbounded"/></xs:sequence>
+          </xs:complexType>
+        </xs:element>
+        <xs:element name="listBeneficiaires" minOccurs="0">
+          <xs:complexType>
+            <xs:sequence><xs:element name="Beneficiaire" type="Beneficiaire" minOccurs="0" maxOccurs="unbounded"/></xs:sequence>
+          </xs:complexType>
+        </xs:element>
+        <xs:element name="listBeneficiairesPlanEpargne" minOccurs="0">
+          <xs:complexType>
+            <xs:sequence><xs:element name="BeneficiairePlanEpargne" type="BeneficiairePlanEpargne" minOccurs="0" maxOccurs="unbounded"/></xs:sequence>
+          </xs:complexType>
+        </xs:element>
+        <xs:element name="listVersements" minOccurs="0">
+          <xs:complexType>
+            <xs:sequence><xs:element name="VersementTraitementSalaire" type="VersementTraitementSalaire" minOccurs="0" maxOccurs="unbounded"/></xs:sequence>
+          </xs:complexType>
+        </xs:element>
+      </xs:sequence>
+    </xs:complexType>
+  </xs:element>
+</xs:schema>

@@ -138,6 +138,17 @@ describe('count sheet screen', () => {
     await waitFor(() => expect(screen.queryByText('Pas encore enregistré : nouvel essai dans un instant.')).toBeNull());
   });
 
+  it('1240 (P1-1): a lot already known with another expiry -> the line save is refused in plain words', async () => {
+    // the same saver sends a found lot (number + expiry) and a typed count; the server answer is what matters here
+    // every try is refused (the line retries an unsaved count on its own)
+    const r = renderAt(`/a/inventaire/ajustements/${'00000000-0000-4000-8090-000000000001'}`, { first: Array.from({ length: 6 }, () => failure(stockCountsSaveLines, 409, 'batch_expiry_conflict')) });
+    const first = await screen.findByRole('textbox', { name: /^Compté Carreau 60x60 gris · L-001$/ });
+    await r.user.type(first, '1');
+    await r.user.tab();
+    await waitFor(() => expect(r.calls('stock_counts.save_lines').length).toBeGreaterThan(0));
+    expect(await screen.findByText('Ligne non enregistrée : Ce lot existe déjà avec une autre date de péremption : utilisez la même date ou un autre numéro de lot.')).toBeInTheDocument();
+  });
+
   it('a count saves at once; Valider: stale line first (nothing posted), refresh, then posted; one event across the PIN', async () => {
     const r = renderAt(`/a/inventaire/ajustements/${'00000000-0000-4000-8090-000000000001'}`, { l3: { staleOnce: true } });
     const first = await screen.findByRole('textbox', { name: /^Compté Carreau 60x60 gris · L-001$/ });

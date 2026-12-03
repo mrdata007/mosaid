@@ -1,7 +1,9 @@
 // "No code path stores a token" (plan W3, W-D3): the session lives in an httpOnly cookie the script
 // cannot read. No file under src/ (tests aside) may touch browser storage or document.cookie, except
 // lib/prefs.ts, which keeps screen preferences (optional columns, favourites, the day the trial strip was
-// hidden) — never a token, a PIN or business data; checked below.
+// hidden) — never a token or a PIN; checked below. FW3 adds ONE narrow exception to "no business data": the Pointage outbox
+// (`pointage.outbox`): a roll call saved with no network (employee ids, present / absent, minutes: no name, CIN or rate)
+// waits there to be sent again with its first event id (MOS-UX-017).
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -30,7 +32,7 @@ describe('no token storage', () => {
       const text = readFileSync(f, 'utf8');
       const keys = [...text.matchAll(/(?:readPref|writePref)\(\s*`([^`]*)`/g)].map((m) => m[1]);
       expect(keys.length).toBeGreaterThan(0);
-      for (const k of keys) expect(k).toMatch(/\.(columns|favorites|hiddenOn|start|noticeSeen|lang|theme)$/);
+      for (const k of keys) expect(k).toMatch(/\.(columns|favorites|hiddenOn|start|noticeSeen|lang|theme|outbox)$/);
       expect(text).not.toMatch(/(?:readPref|writePref)\([^)]*\b(pin|token|secret|session)/i);
     }
   });

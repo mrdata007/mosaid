@@ -30,7 +30,7 @@ test('keyboard: Tab reaches the toolbar and Applications, with visible focus at 
       }),
     );
   }
-  expect(stops.map((s) => s.name)).toEqual(['Rechercher une fiche (Ctrl+K)', 'Mode clair', 'Mode sombre', 'Activités', 'Menu utilisateur', "Menu d'accueil"]);
+  expect(stops.map((s) => s.name)).toEqual(['Rechercher une fiche (Ctrl+K)', 'Mode clair', 'Mode sombre', 'Activités', 'Menu utilisateur : Samir Démo', "Menu d'accueil : Applications"]);
   for (const s of stops) expect(s.ring).not.toBe('none');
 });
 

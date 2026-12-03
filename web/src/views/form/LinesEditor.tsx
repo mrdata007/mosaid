@@ -8,6 +8,7 @@ import { useLabel } from '../../shell/context';
 import { Dropdown } from '../Dropdown';
 import { CloseIcon, SlidersIcon } from '../icons';
 import { showStubs } from '../replica';
+import { LinesScan } from '../scan/LinesScan';
 import { Many2One } from './Many2One';
 import type { FormContext, LineColumn, LinesDef, Option } from './types';
 
@@ -140,6 +141,7 @@ export function LinesEditor<D, L>({ def, draft, editable, onChange, error, ctx }
 
   return (
     <div className="o-lines">
+      {editable && !fixed && !def.noAdd && def.scan && <LinesScan def={def} draft={draft} onChange={onChange} />}
       <table className="o-list o-lines__table">
         <colgroup>
           <col className="o-lines__col-handle" />

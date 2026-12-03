@@ -244,6 +244,20 @@ const check = (status: 'waiting' | 'approved' | 'rejected', selfApproved = false
   matchesCurrent: true,
 });
 
+/**
+ * FW2 (MOS-UX-007 / 016): two open bills of the second supplier carrying the number of its posted bill 2026/0002
+ * (bill 7, F-227): a draft with its file (Confirmer answers 409 duplicate_document, as the database) and a bill typed
+ * without a file, put "À compléter" for that duplicate (checkReason duplicate_document). Added with
+ * comptaServer({ extraBills: duplicateBills() }); the default demo has neither.
+ */
+export const DUPLICATE_BILLS = { draft: billId(20), needsCheck: billId(21) } as const;
+export function duplicateBills(): DemoBill[] {
+  return [
+    bill(20, { status: 'proposed', ...sup(1), supplierRef: 'F-227', totalCentimes: 240_000, vatCentimes: 40_000, invoiceDate: '2026-11-14' }),
+    bill(21, { status: 'needs_check', ...sup(1), supplierRef: 'F-227', totalCentimes: 240_000, vatCentimes: 40_000, invoiceDate: '2026-11-14', photoPath: null, withoutFile: true, madeWithoutFile: true, checkReason: 'duplicate_document' }),
+  ];
+}
+
 /** Forms the tests and gates open (invented). */
 export const FORM_BILLS = {
   sansPiece: billId(1),
@@ -309,6 +323,8 @@ export interface ComptaOptions {
   supplierPaymentsView?: boolean;
   /** Today (Casablanca) for the status dates, default 2026-11-18. */
   today?: string;
+  /** FW2: bills added to the demo ones (e.g. duplicateBills()). */
+  extraBills?: DemoBill[];
 }
 
 /** The whole Comptabilité server over one in-memory state (invoices shared with the invoicing server). */
@@ -328,7 +344,7 @@ export function comptaServer(opts: ComptaOptions = {}) {
     if (opts.paymentsView === false) Object.assign(inv, { openCentimes: null, paymentState: null, overdueDays: null, creditCentimes: null });
     if (!invoices.has(inv.id)) invoices.set(inv.id, inv);
   }
-  const bills = new Map(demoBills().map((b) => [b.id, b]));
+  const bills = new Map([...demoBills(), ...(opts.extraBills ?? [])].map((b) => [b.id, b]));
   if (opts.supplierPaymentsView === false) for (const b of bills.values()) Object.assign(b, { openCentimes: null, paymentState: null, overdueDays: null, creditCentimes: null, payments: [] });
   const suppliers = new Map(demoSuppliers().map((s) => [s.id, s]));
   const allocations = new Map<string, Allocation>();
@@ -567,7 +583,8 @@ export function comptaServer(opts: ComptaOptions = {}) {
         );
       if (q.filters.includes('without_file')) rows = rows.filter((r) => r.withoutFile);
       if (q.search?.field === 'supplier') rows = rows.filter((r) => (r.supplierName ?? '').toLowerCase().includes(q.search!.text.toLowerCase()));
-      if (q.search?.field === 'reference') rows = rows.filter((r) => r.supplierRef === q.search!.text);
+      // FW2: as the server (duplicate_document's comparison): case and outer spaces ignored
+      if (q.search?.field === 'reference') rows = rows.filter((r) => (r.supplierRef ?? '').trim().toLowerCase() === q.search!.text.trim().toLowerCase());
       rows.sort((a, b) => ((a.invoiceDate ?? '') < (b.invoiceDate ?? '') ? 1 : (a.invoiceDate ?? '') > (b.invoiceDate ?? '') ? -1 : b.id.localeCompare(a.id)));
       return page(rows.map(billRow), q);
     }),
@@ -673,6 +690,9 @@ export function comptaServer(opts: ComptaOptions = {}) {
           if (!b) return fail(404, 'not_found');
           if (b.status !== 'proposed') return fail(409, 'already_decided');
           if ((b.withoutFile || (b.madeWithoutFile && !b.fromPurchaseOrder)) && !(b.fileCheck?.status === 'approved' && approvedHash.get(b.id) === billHash(b))) return fail(409, 'check_required');
+          // 0026 / 0901: the same supplier, kind and number (case and spaces ignored) already confirmed
+          const ref = (x: string | null) => (x ?? '').trim().toLowerCase();
+          if (ref(b.supplierRef) !== '' && [...bills.values()].some((d) => d.id !== b.id && d.status === 'confirmed' && d.kind === b.kind && d.supplierId === b.supplierId && ref(d.supplierRef) === ref(b.supplierRef))) return fail(409, 'duplicate_document');
           b.status = 'confirmed';
           b.number = 10 + seq;
           b.year = 2026;

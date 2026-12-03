@@ -387,3 +387,81 @@
     min-block-size: 44px;
   }
 }
+
+/* G1 (UI review 2026-11-30): Balance âgée never scrolls sideways nor cuts an amount. Once measured
+   (views/list/useStackWhenNarrow.ts) the scroll hint is not needed; a table too wide for its box becomes one card
+   per partner, its amounts in as many label / value columns as fit. The phone keeps its own cards (above). */
+.o-pf-aging-region[data-fit] .o-pf-aging-help {
+  display: none;
+}
+
+@media (width >= 48em) {
+  .o-rp-aging[data-stacked],
+  .o-rp-aging[data-stacked] :is(tbody, tfoot) {
+    display: block;
+    inline-size: 100%;
+  }
+
+  .o-rp-aging[data-stacked] thead {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .o-rp-aging[data-stacked] tr {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
+    gap: 0 var(--mo-s-5);
+    margin-block-end: var(--mo-s-3);
+    padding: var(--mo-s-3);
+    border: 1px solid var(--o-color-border);
+    border-radius: var(--o-sheet-radius);
+    background: var(--o-color-surface);
+  }
+
+  .o-rp-aging[data-stacked] .o-rp-aging__total {
+    background: var(--o-color-surface-2);
+  }
+
+  .o-rp-aging[data-stacked] tr > :is(td, th) {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: var(--mo-s-3);
+    min-inline-size: 0;
+    max-inline-size: none;
+    padding: var(--mo-s-1) 0;
+    border-block: 0;
+    border-block-end: 1px solid var(--o-color-border);
+    background: none;
+  }
+
+  .o-rp-aging[data-stacked] tr > :first-child {
+    grid-column: 1 / -1;
+    display: block;
+    padding-block-end: var(--mo-s-2);
+    font-weight: var(--o-font-weight-strong);
+    text-align: start;
+  }
+
+  .o-rp-aging[data-stacked] td[data-label]::before {
+    content: attr(data-label);
+    color: var(--o-color-muted);
+    font-weight: normal;
+    text-align: start;
+    white-space: normal;
+  }
+
+  .o-rp-aging[data-stacked] .o-rp-aging__action {
+    grid-column: 1 / -1;
+    justify-content: flex-end;
+    padding-block-start: var(--mo-s-2);
+    border-block-end: 0;
+  }
+
+  .o-rp-aging[data-stacked] .o-rp-aging__action:empty {
+    display: none;
+  }
+}

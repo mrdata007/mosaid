@@ -98,7 +98,7 @@ describe('gold trial strip (owner, trial, full access)', () => {
 
   it('a non-owner sees no gold strip; an active company none; a negative N is never printed', async () => {
     renderAt('/', [demoPlan({ daysLeft: 12, isOwner: false })]);
-    await screen.findByRole('link', { name: "Menu d'accueil" });
+    await screen.findByRole('link', { name: /^Menu d'accueil/ });
     expect(strip()).toBeNull();
     expect(trialKey(demoPlan({ state: 'active' }))).toBeNull();
     expect(trialKey({ state: 'trial', access: 'full', daysLeft: -1, trialEndsOn: '2026-11-17', isOwner: true })).toBeNull();

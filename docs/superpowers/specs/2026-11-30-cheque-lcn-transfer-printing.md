@@ -116,8 +116,11 @@ Source: https://www.bkam.ma/content/download/498838/4962761/Circulaire%2012G06%2
 - OK — The stub (talon) layout is left to each bank and is never on the bottom or right edge (art. 7).
 - UNCONFIRMED — Whether any later BAM text changed the size or the band (none listed on the BAM page on
   2026-11-30).
-- UNCONFIRMED — Pre-crossed / "non endossable" cheques: we assume the bank pre-prints the crossing on the
-  books it delivers. v1 prints no crossing. To confirm on the collected forms.
+- Under Commerce Code art. 310 as amended by law 71-24, effective 29 January 2026, banks issue
+  pre-crossed or non-endorsable cheques by default. Crossing bars are bank printing. Mosaid may print
+  the words « non endossable » only when enabled on a cheque layout with a dedicated box. The option
+  defaults to off. [Bulletin officiel 7478](https://www.sgg.gov.ma/BO/AR/3111/2026/BO_7478_Ar.pdf#page=57)
+- The bank owns the counterfoil (talon). B3 prints only on the detached leaf area.
 
 ### 2.2 LCN form — BAM decision 20/G/2007 of 27 Feb 2007 and lettre circulaire 41/DOMC/07 of 20 March 2007 (read 2026-11-30)
 
@@ -140,10 +143,11 @@ and https://www.bkam.ma/content/download/498843/4962771/LC%2041-DOMC-2007.pdf
 - REPO — Standard LCN compulsory at clearing since 17-03-2008 (Le Matin 2008, read through a summary).
 - UNCONFIRMED — Length and structure of the LCN identifier (the text says series + code + key, no digit
   count). Store it as digits text, do not validate a length before real forms are seen.
-- UNCONFIRMED (practice, important) — The book belongs to the **drawee** (the one who pays: our company,
-  zones 12 and 13 pre-printed). When we pay a supplier with an LCN, who is written as drawer (zone 3)? In
-  law the drawer is the creditor (the supplier), who signs zone 14; we sign zones 10 / 17. v1 default:
-  zone 3 = the supplier, zone 4 = the supplier, both editable. To confirm with the accountant and one bank.
+- B3 decision for supplier payments — The supplier is the drawer (tireur). Print the supplier's name and
+  address in small type in zone 3. Zone 4 holds the beneficiary and defaults to the supplier. The drawer
+  details and beneficiary can be edited separately. Leave zone 14 blank for the supplier to sign by hand
+  and stamp if applicable. The client company is the drawee (tiré) and signs by hand in zone 10 for
+  acceptance and in zone 17 for the payment order to its bank (LC 41/DOMC/2007, art. 4).
 
 ### 2.3 Mandatory mentions and amount in words — Commerce Code (law 15-95)
 
@@ -153,10 +157,9 @@ and https://www.bkam.ma/content/download/498843/4962771/LC%2041-DOMC-2007.pdf
   Secondary source read 2026-11-30: https://upsilon-consulting.com/cheque-maroc/ (updated 2026).
   The pre-printed form carries most of them; **we add: amount, beneficiary, place, date. The signature is
   always by hand.**
-- UNCONFIRMED article number — When figures and words differ, the words win. Reported by secondary sources
-  for the Moroccan cheque without a readable article number (thought to be art. 247). Consequence for us
-  whatever the number: **the words are the amount**; they are computed by the server from the same integer
-  centimes as the figures, never typed.
+- Under Commerce Code art. 247, the amount in words prevails when it differs from the figures on a
+  cheque. Both must come from the same stored integer centimes. Only B1's server speller supplies the
+  words printed in zone 3. [Ministry of Justice, Code de commerce, art. 247](https://adala.justice.gov.ma/api/uploads/2024/03/01/Code%20de%20commerce_compressed-1709282723074.pdf#page=88)
 - REPO — Bill of exchange mentions, art. 159; presentation on the due day or within 5 working days, art.
   184; protest within 5 working days, art. 197.
 - REPO — A cheque is payable on sight (art. 267); presentation within 20 days when issued and payable in
@@ -172,8 +175,11 @@ traditional spelling, "vingt et un", "quatre-vingts" / "quatre-vingt-un", "deux 
 Moroccan text fixing this spelling for cheques; it is the acte d'engagement practice. Additions for cheques
 (formatting only, in the PDF): first letter capital, filler after the last word.
 
-Arabic — **to build, UNCONFIRMED until a native Arabic-reading accountant signs the golden list** (section
-7). No official text found. Proposed rule set (Modern Standard Arabic, nominative, no vowel marks):
+Arabic spelling is available for review. Ali checks the generated sample in §7.2. Until the
+global sign-off `cheque_words_ar_confirmed` is recorded, the form offers French only and displays
+« arabe bientôt », including when the interface is Arabic. The database refuses an Arabic paper or
+specimen and the private live-job constructor checks the approval before freezing the words.
+The proposed spelling uses Modern Standard Arabic, nominative, without vowel marks.
 - units before tens joined by و: "أربعة وثلاثون"; hundreds "مائة، مائتان، ثلاثمائة"; thousands "ألف، ألفان،
   ثلاثة آلاف ... عشرة آلاف، أحد عشر ألفا"; "مليون، مليونان، ثلاثة ملايين";
 - the counted noun: 1 "درهم واحد", 2 "درهمان", 3-10 "دراهم", 11-99 "درهما", round hundreds / thousands /
@@ -278,20 +284,28 @@ real form, which day, who).
 `fields` = one entry per key: `x`, `y`, `w`, `h` (box), `font_size`, `min_font_size`, `align`, `max_lines`,
 `line_gap`, `dir` (ltr | rtl), `filler`. Keys:
 - cheque: `amount_digits`, `amount_words` (2 lines: the second line may start further left, so it takes
-  `line2_x`), `payee`, `place`, `date`.
+  `line2_x`), `payee`, `place`, `date`, and an optional `non_endossable` text box as specified in §2.1.
 - lcn: `drawer_name`, `drawer_address`, `payee`, `place_date`, `due_date`, `amount_digits`,
   `amount_words`, `cause`, and optional `drawee_name`, `drawee_address`, `drawee_account`,
   `drawee_branch` (only if the bank left zones 12 / 13 blank).
 
 Rules of drawing:
-- Amount in figures: `#1 234,56#`, fixed-width digits, non-breaking thin spaces, filler both sides.
+- Start the amount in figures flush with the left edge of its writing box (cheque zone 2), including on
+  Arabic papers. The first digit cannot be preceded by whitespace that could take another digit.
+  Use the same integer centimes for both the figures and B1's `app.cheque_amount_in_words`.
 - Amount in words: first letter capital; wrapped on word boundaries over `max_lines`; if it does not fit,
   the font shrinks by 0.5 pt steps to `min_font_size` (7 pt); still too long -> error `words_too_long`, the
   user writes that one by hand (the leaf stays reserved). After the last word: a filler line of `—` to
   the end of the box, so nothing can be added.
 - Arabic words: through `arabic.ts`, right-aligned, box mirrored (`dir: rtl`).
-- Date: `DD/MM/YYYY`. Place: the company's city by default.
+- Use the selected French or Arabic language across one paper, including the payee, place and issue
+  date (`DD/MM/YYYY`). Preserve the spelling of supplied names. The place defaults to the company's
+  city. Reject a future cheque issue date inline before saving. French: « Un chèque est payable à vue : sa date ne peut pas être dans le futur. Pour payer plus tard, choisissez une LCN avec une échéance. »
+  Arabic: « الشيك مستحق الأداء عند الاطلاع: لا يمكن أن يكون تاريخه في المستقبل. للأداء لاحقاً، اختر كمبيالة (LCN) بتاريخ استحقاق. »
+  The server enforces the same rejection. Only a saved paper may enter the live printing flow.
 - Beneficiary: upper case as stored; too long -> shrink, then error `payee_too_long`.
+- On a supplier LCN, draw `drawer_name` and `drawer_address` in zone 3 using the layout's small type.
+  Keep zones 10, 14 and 17 clear of ink on the real form for the signatures described in §2.2.
 
 Where layouts come from:
 - **Global layouts** (no company) shipped by us, one per bank form we have measured ourselves. A layout
@@ -299,24 +313,29 @@ Where layouts come from:
   is ever written from memory or from another country's form.
 - **Company copy**: a company may copy a global layout and nudge each field (arrows, 0.5 mm steps) after a
   test print. The copy belongs to the company; the global one is untouched.
-- Unknown bank: start from "Modèle BAM générique" (built from the first forms collected, status `draft`),
-  and the screen says clearly "à régler avec une feuille de test".
+- Ship a generic BAM template for each form kind as the fallback for every bank. Derive its boxes from
+  the proportions of the cheque circular's annex (p. 9) or the LCN circular's annex (p. 6), and mark
+  it `draft`. Record the source page and the form boundary used. Bank measurements can replace the
+  generic template for that bank and form kind.
+- Select a bank template by the first three digits of the account's RIB. Preserve leading zeroes.
+  The printing flow needs only that prefix. The initial mappings are 007 Attijariwafa, 011 Bank of
+  Africa, 013 BMCI, 021 Crédit du Maroc, 022 SGMB, 101–197 Banque Populaire, 225 CAM, 230 CIH,
+  350 Al Barid and 360–366 participative banks. An unknown prefix also selects the generic template.
 
 ### 3.4 Printer profile and calibration
 
 Table `printer_profiles` (per company, named: "Imprimante bureau"):
 `sheet` (a4 | exact), `feed_edge` and `feed_align` (where the form sits on the A4 sheet path: left, centre,
 right; form fed short edge or long edge first), `rotate` (0 | 90 | 180 | 270), `dx`, `dy` (offset, 0.1 mm,
-limited to +/- 20 mm), `scale_ok_at` (when the 100 mm check passed), `last_test_at`.
+limited to +/- 20 mm), `scale_ok_at` (100 mm ruler check) and `position_leaf_ok_at` (a delivered position specimen checked against the real leaf).
 
-- `sheet = a4` (default): the PDF page is A4; the form is drawn at the place where this printer's manual
-  feed takes a small paper (the three usual places: left edge, centred, right edge). The user prints "at
-  100 %". This is the most reliable way with office printers because the driver believes it prints A4.
+- `sheet = a4` (default): the PDF page is A4. Anchor the form at a fixed registration corner for the
+  chosen feed configuration. Apply translation and rotation at unit scale. Show « Taille réelle / 100 % »
+  at printing. The calibration sheet verifies the actual output from the viewer and driver.
 - `sheet = exact`: the PDF page is exactly the form (175 x 80 or 200 x 105). For printers with a real
   custom-size setting. Offered, not default.
-- The PDF sets `ViewerPreferences / PrintScaling = None` so viewers propose "actual size".
-  UNCONFIRMED: pdfkit 0.20 has no documented option for it (to set through the catalog object), and
-  browsers honour it differently. **We do not rely on it**: the calibration proves the scale.
+- The PDF catalog sets `ViewerPreferences / PrintScaling = None`. The print action asks for
+  « Taille réelle / 100 % ». Confirm the measured 100 mm line on plain paper for this printer and feed.
 
 Calibration, three steps, all on plain paper or on a photocopy, never on a real leaf:
 1. **Scale sheet**: a line marked 100 mm and a 10 mm grid. The user measures the line with a ruler and
@@ -326,25 +345,40 @@ Calibration, three steps, all on plain paper or on a photocopy, never on a real 
    sheet cut to the form size or on a photocopy of the cheque. The user holds it against a real cheque at
    a window, and moves the print with four arrows (0.5 mm) or types the gap read on the ruler marks
    printed at the corners. Reprint until it sits right.
-3. **Confirm**: "C'est bon" stores `dx`, `dy`, `last_test_at`. A profile not confirmed can only test-print.
+3. **Confirm**: save the horizontal and vertical correction in 0.5 mm steps for this printer, bank and
+   form kind. Apply it uniformly to every field, then apply any individual field nudge. Show the
+   warning « Modèle générique, vérifiez sur un vrai chèque » until the issuer explicitly confirms
+   that the delivered position specimen aligns against an actual bank leaf. For an LCN, compare it
+   to an actual LCN. A scale confirmation alone cannot authorize live printing. A change of layout,
+   feed or RIB invalidates the calibration. A field or global nudge requires a fresh position specimen.
+   Reading a profile never changes its RIB fingerprint. Saving a changed RIB starts both checks again.
 
 A profile is tied to a printer AND a way of feeding. A new printer, a new driver or a new PC = a new test
 (the screen asks "même imprimante que la dernière fois ?" when the device changed).
 
 ### 3.5 Printing one paper
 
+B3 HTTP routes generate and deliver scale and position specimens only. They cannot call
+`app._instrument_live_job` or deliver a live job, even with its UUID. The following lifecycle belongs
+to B4. B4 verifies the issuer’s sliding PIN at every live print, including every replacement. Each physical
+leaf has one live job. A replacement uses the next free leaf and stores its own `reprint_reason`.
+
 1. Screen shows, big: the picture of the form, "Mettez le chèque n° 4471203 dans l'imprimante", and how to
    place it (picture from the profile: which edge first, face up or down).
 2. The user taps "Le numéro est bon" (a tick on the number). Wrong number -> pick the leaf really on top
    (the skipped leaves must be explained: spoiled, written by hand, or lost — section 4.4).
 3. API builds the PDF from the **frozen snapshot** of the print job and streams it (`Cache-Control:
-   no-store`, never saved in Drive / files, no file id). The browser opens the print dialog.
+   no-store`, never saved in Drive / files, no file id). In B4, render the snapshot with
+   `renderInstrumentJobs` inside the begin transaction before committing. A fit error rolls back the
+   attempt and leaves the leaf reserved. The browser opens the print dialog after successful delivery.
 4. The screen then asks one question with three big answers:
-   - **"Bien imprimé"** -> leaf `printed`.
-   - **"Rien n'est sorti / mauvais papier"** (the leaf is untouched) -> same leaf may be printed again;
-     the attempt is counted and audited.
-   - **"Raté sur le chèque"** (ink on the leaf, wrong place) -> leaf `spoiled` with the reason; the paper
-     takes the next free leaf; the user is told to write "ANNULÉ" across the leaf and keep it in the book.
+   - **"Bien imprimé"** -> leaf `printed`. The client submits the SHA-256 of the PDF it received.
+   - **"Rien n'est sorti / mauvais papier"** -> retire the leaf as `spoiled` with the answer `nothing_out`.
+     A lost PDF response follows this flow. The register identifies the attempt after the screen reopens.
+   - **"Raté sur le chèque"** or **"perdu"** -> mark the leaf `spoiled` or `lost`, record the reason and
+     optional photo. Keep a spoiled leaf marked « ANNULÉ ». Report a lost leaf to the bank. The issuer
+     confirms the new number and records a reprint reason before receiving a replacement PDF.
+   Retiring a printing or printed leaf requires the issuer’s current 60-minute PIN window. An OK receipt can be confirmed without a PIN.
    No answer (page closed) -> the leaf stays `printing`; nothing else can use it until someone answers.
 
 ### 3.6 Batch printing
@@ -361,11 +395,12 @@ A profile is tied to a printer AND a way of feeding. A new printer, a new driver
 
 | Leaf state | Print again? |
 |---|---|
-| reserved, never sent to the printer | yes, freely |
-| printing / answered "rien n'est sorti" | yes, counted (`attempts`), audited |
-| printed (confirmed) and not given | only `cheques.issue` + **PIN** + reason; same snapshot, same leaf; audited |
+| reserved, never sent to the printer | B4 first live print requires the issuer’s PIN |
+| printing | answer the outstanding job. A lost delivery requires retiring the leaf with a reason |
+| answered "rien n'est sorti", spoiled or lost | replace on a fresh leaf with `cheques.issue`, **PIN**, the original job ID and a recorded reason |
+| printed (confirmed) and not given | the same replacement retires the confirmed leaf, preserves the frozen paper and records both leaf numbers |
 | used (given) | never. Lost paper = opposition at the bank, then a new cheque on a new leaf |
-| spoiled | never |
+| retired physical number | never reused |
 
 A leaf number can never be attached to a second paper: unique index on the leaf, and the leaf row is the
 lock (`FOR UPDATE`) of every print and issue.
@@ -393,8 +428,8 @@ Refused: a range that overlaps another book of the same bank account, kind and s
 `photo_file_id` (optional photo of the voided leaf).
 Unique (`company_id`, `book_id`, `number`). Allowed moves only:
 free -> reserved -> printing -> printed -> used; reserved -> free (draft dropped, never sent to a
-printer); printing -> reserved ("rien n'est sorti"); printing | printed -> spoiled; free | reserved ->
-spoiled | lost; free -> used (declared handwritten). Nothing ever returns to `free` from printing or later.
+printer). Printing or printed can move to spoiled or lost. Nothing out counts as spoiled.
+Free or reserved can move to spoiled or lost, or to used for a handwritten handover.
 
 **`issued_instruments`** — the paper we write.
 `id`, `kind`, `book_id`, `leaf_id` (unique when not null), `bank_account_id`,
@@ -415,7 +450,9 @@ allocations at given, then kept as history.
 **`print_jobs`** — every attempt: `issued_instrument_id` (null for a test), `leaf_id`, `layout_id`,
 `layout_version`, `printer_profile_id`, `snapshot` jsonb (every field exactly as drawn, offsets used),
 `sha256` of the PDF, `result` (pending | ok | nothing_out | spoiled | test), `requested_by / at`,
-`answered_by / at`, `reprint_reason`.
+`answered_by / at`, `reprint_reason`. A delivered live job is immutable. The leaf stores its first print
+answer, signer and time. A later loss or spoil keeps the original answer and adds its own disposition
+and evidence. Specimens keep the existing confirmation fields on their jobs.
 
 **`instrument_layouts`**, **`printer_profiles`** — section 3. Global layouts have `company_id` NULL and are
 readable by every member, writable by nobody from the app (shipped by migration / admin CLI).
@@ -446,8 +483,8 @@ cheque book, not a transfer order.
 | Step | Function (plan name) | Permission | PIN | Effect |
 |---|---|---|---|---|
 | Prepare | `issued.save` | `cheques.prepare` | no | row `prepared`; bills reserved (4.3); a leaf may be reserved now or at print |
-| Print | `issued.print_begin` -> PDF -> `issued.print_answer` | `cheques.issue` | no | leaf reserved -> printing -> printed / reserved / spoiled; snapshot frozen; `words_text` frozen |
-| Reprint a confirmed leaf | `issued.reprint` | `cheques.issue` | **yes** | new print job, same leaf, reason kept |
+| Print | live begin → PDF → print answer | `cheques.issue` | **yes at live begin** | reserved → printing → printed, spoiled or lost. Snapshot and words frozen |
+| Replace a leaf before handover | live begin with previous job ID, new number and reason | `cheques.issue` | **yes** | one new job on a fresh leaf. Original number and disposition kept |
 | Give | `issued.give_once` (clientEventId) | `cheques.issue` + `supplier_payments.record` | **yes** | supplier target: calls the existing recorder (`app._record_payment` path: method cheque / lcn, instrument number = the leaf number, bank name = the account's bank, due date, allocations) -> payment `recorded` -> ledger posts (0305). Leaf -> `used`. Expense / free target: no payment, state `given` |
 | Cashed | existing `supplier_payments.set_status(cleared)` or bank match `clear` (0270) | as today | as today | payment `cleared`; ledger Dr 51419 / Cr bank. No-payment papers: `issued.set_outcome(cashed)` |
 | Rejected | existing `set_status(bounced)` / bank match `bounce` | as today | as today | payment `bounced`, allocations released, bill owed again; alarm to the owner; reason kept on the instrument |
@@ -460,9 +497,8 @@ The single source of truth for "cashed / rejected / cancelled" is the **payment*
 `outcome` column only when there is none. A view / read function hides that difference from the screens.
 
 `payments.paid_on` cannot be in the future (0033): at "given" it is the day the paper is handed over. The
-date printed on the paper is `issue_date`. A printed date after today is allowed only for an LCN creation
-date equal to today and never for a cheque in v1 (a cheque is payable on sight, 2.3); the agreed cashing
-day lives in `due_date` as today ("date d'encaissement convenue"). Question 3 in section 9.
+date printed on the paper is `issue_date`. B2 rejects future issue dates. An LCN can have a later maturity
+in `due_date`. A cheque's agreed cashing day is tracked separately and never substitutes for its issue date.
 
 ### 4.3 No double payment
 
@@ -470,6 +506,10 @@ day lives in `due_date` as today ("date d'encaissement convenue"). Question 3 in
   sent) is **reserved** for that amount. Its open amount shown to the payer = open (as today) - reserved.
 - A second paper for more than the rest -> `over_allocated` (same code as today) with the name of the
   paper that holds it. Dropping or cancelling the first frees it.
+- While a cheque or LCN holds any part of a bill, the ordinary money-out recorder refuses allocations to
+  that bill with `over_allocated`, including allocations added to an existing payment. A handover settles
+  its own saved lines through the payment linked to the paper. Cancelling the last reservation reopens the bill
+  to ordinary payments.
 - Bills and the supplier screen show a small badge "Chèque préparé / imprimé" or "Virement en cours".
 - Reservation is a read (`app.document_reserved(document_id)`) over the two allocation tables; the
   existing open-amount functions are not restated — the new prepare / issue functions add the check.
@@ -502,9 +542,9 @@ Audit: every table audited; `print_jobs` is append-only except its answer; RIB n
 audit row (who, which order).
 
 **PIN** (the rule: rare, high-stakes, one PIN lasts 60 min sliding — a batch of 20 cheques is one PIN):
-give / issue (it creates the payment), reprint of a confirmed leaf, cancel a printed leaf, void / lose a
-leaf, add or change a payee's RIB, transfer order `issued` and `executed`. **No PIN**: prepare, first
-print, test print, calibration, create a book, exports, reads.
+B4 live print, give / issue (it creates the payment), reprint of a confirmed leaf, cancel a printed leaf,
+void / lose a leaf, add or change a payee's RIB, transfer order `issued` and `executed`. Preparation,
+specimen printing, calibration, book creation, exports and reads do not request a PIN.
 
 ---
 
@@ -626,7 +666,16 @@ Digits stay Western (as on Moroccan cheques).
 These follow the rules already tested for 0103; the builder runs them against `app.amount_in_words` first
 and reports any that differ before writing code.
 
-### 7.2 Amount in words — Arabic (PROPOSED; becomes golden only after the reviewer signs, section 9)
+### 7.2 Amount in words — Arabic (proposed pending sign-off)
+
+Ali checks the [sample of 64 amounts](../../reviews/cheque-mots-arabe-echantillon.md). It includes the
+zero cheque rejection. After acceptance, the lead records the signer, date and signed document using
+the existing migration-login CLI. The evidence applies to all companies. An identical retry is safe.
+Company owners can read the resulting availability but cannot sign.
+
+```text
+npm --prefix api run set-legal-parameter -- --verify --code cheque_words_ar_confirmed --valid-from 2026-12-01 --verified-by "<signer>" --verified-at "<ISO timestamp with timezone>" --verified-doc "<signed document reference>"
+```
 
 | Centimes | Proposed |
 |---|---|
@@ -658,13 +707,21 @@ the client — better: **no client implementation at all**, the preview asks the
 - For a fixture layout (test values, not a real bank): each field's text origin within 0.05 mm of
   (`x + dx`, `y + dy`) after the profile's placement and rotation — one test per `feed_align` and `rotate`.
 - Offset: `dx = +1.5 mm`, `dy = -0.5 mm` moves every operator by exactly 4.25 pt and -1.42 pt.
-- **No operator at all in the bottom 16 mm** of the form, for every shipped layout (loop over all layouts).
-- No image, no line, no rectangle in a real print; a test print has the frame and the word SPÉCIMEN.
+- For every shipped layout, verify the complete calibrated and nudged boxes fit inside the form, above
+  the bottom 16 mm (plus the 1 mm design margin). Test the physical bounds on the exact sheet and A4
+  carrier. Keep marks off the stub and the magnetic band, including on calibration sheets.
+- No image, line, rectangle or crossing bars in a real print. A test print has registration marks and
+  the word SPÉCIMEN inside the printable area. Verify that cheque figures start flush left and that
+  « non endossable » appears only for an enabled box.
 - The cheque number, any RIB of ours, and the signature never appear in a cheque / LCN PDF text.
+- Supplier LCN fixture with distinct supplier, beneficiary and client names: the supplier's name and
+  address print in zone 3 at the drawer font size, and the beneficiary prints in zone 4. Check the
+  rendered bounds after placement and calibration. No printed mark may enter zones 10, 14 or 17.
 - Words on two lines: a 110-character amount wraps at a word boundary; a 200-character one shrinks to
   7 pt then fails `words_too_long`; the filler reaches the end of the box.
 - Arabic words: right-aligned in the box, shaped (through `arabic.ts`), digits untouched.
-- Same snapshot -> same bytes (fixed creation date), so `sha256` in `print_jobs` is stable.
+- Identical snapshots render identical bytes. Each live attempt freezes a random delivery ID in its
+  PDF metadata. A previous PDF for the same amount and payee cannot confirm a replacement leaf.
 - Layout validator: a box entering the bottom 17 mm, a box outside the form, a font under 6 pt -> refused.
 
 ### 7.4 Number reuse and leaves
@@ -673,9 +730,10 @@ the client — better: **no client implementation at all**, the preview asks the
 - Two prepared papers race for the same leaf (two connections) -> one wins, the other gets the next leaf.
 - Leaf printed then "raté" -> `spoiled`; the same paper takes the next leaf; the spoiled number can never
   be reserved again (attempt -> `instrument_unavailable`).
-- "Rien n'est sorti" -> same leaf printable again; attempts = 2; audit has both.
-- Reprint of a confirmed leaf without a fresh PIN -> `pin_required`; with it -> a second `print_jobs` row
-  with the reason; after "given" -> `invalid_transition`.
+- After « Rien n’est sorti » or a lost response, the old number is retired. A replacement has its own
+  number and job, and the register retains both reasons. The original PDF cannot be downloaded again.
+- Replacing a confirmed leaf requires its previous job ID, a reason and a fresh PIN. A handed-over paper
+  refuses replacement with `invalid_transition`.
 - Print with the page closed (no answer) -> leaf `printing`; preparing another paper skips it; the list
   "à confirmer" shows it.
 - Skipping a leaf forces the three-way answer; handwritten declaration creates a payment once
@@ -715,8 +773,8 @@ B1-B3 can run in parallel; never two builders on the same file.
 | B0 | **Paper first**: collect and scan forms, measure 2 banks, sign the Arabic golden list, confirm the open facts. No code. | — | M (people time) | Ali + accountant |
 | B1 | Arabic amount in words (`app.amount_in_words_ar`), cheque word formatting, RIB 24-digit and key functions (pure), golden tests FR + AR | 0990 | M | **MONEY** |
 | B2 | Books, leaves, `issued_instruments`, allocations, permissions, prepare / cancel / void, reservation read, contract ops | 0991 | L | **MONEY** |
-| B3 | Print engine: `instrument_layouts`, `printer_profiles`, `print_jobs`; `api/src/pdf/instrument.ts`; test sheets; position tests; route that streams without storing | 0992 | L | normal + security look at the route |
-| B4 | Print begin / answer / reprint, give (-> existing payment recorder), handwritten, outcomes; idempotency; lifecycle tests | 0993 | L | **MONEY** |
+| B3 | Print engine, global Arabic sign-off and real-leaf calibration. HTTP streams scale and position specimens only. | 0992 | L | normal + security look at the route |
+| B4 | PIN-checked live print, answers, reprint with recorded `reprint_reason`, spoil, give via the payment recorder, handwritten papers, outcomes and lifecycle tests | 0993 | L | **MONEY** |
 | B5 | Web: Chèques et effets (home, prepare, cheque drawing, print wizard, give, book strip), FR + AR, 375 px, Portefeuille columns | — | L | QA + visual baselines |
 | B6 | Web: printer calibration and layout nudge (desktop) | — | M | QA |
 | B7 | Payees with sealed RIB (API sealing as bank accounts), RIB change guard, bank account 24-digit rule | 0994 | M | **MONEY** (security) |
@@ -744,15 +802,14 @@ each supported bank printed by a non-developer following only the screens.
    supported bank costs measuring and a field test; "all banks" on day one is not honest.
 2. **Phone printing**: accept "prepare and follow on the phone, print from the office PC" for v1? Phone
    printing only after that phone passes the test sheet.
-3. **Post-dated cheques**: clients will ask to print a future date. v1 plan: the printed date is today;
-   the agreed cashing day is tracked, not printed. Keep it, or allow a future date with a warning?
+3. **Post-dated cheques**: resolved on 1 December 2026. A future issue date blocks saving (§3.3 and §4.2).
 4. **Who may issue**: admin only (as supplier payments today), or also a trusted office role?
 5. **Word export**: needed, or is Excel + PDF enough?
 6. Selling claim: "works with every bank" must wait for field tests; until then "banques testées : …".
 
 ### 9.2 For the accountant
 
-1. LCN given to a supplier: who is written as drawer (zone 3)? Does the supplier always sign zone 14?
+1. Resolved for B3. The supplier is the LCN drawer. See §2.2 for the signature zones.
 2. Law 69-21: with an LCN or a post-dated cheque, which day is the payment day for the declaration?
 3. Expense paid by cheque not yet cashed: bank at once (today) or through 51419?
 4. Cheques to non-suppliers (owner, taxes, CNSS, salaries): which account should hold them until booked —
@@ -766,9 +823,8 @@ each supported bank printed by a non-developer following only the screens.
 
 - Field coordinates of every bank form (none exist in any official text).
 - RIB key formula and field order (circular 8/G/92 not found).
-- LCN identifier length; LCN drawer practice.
-- Article number for "words win over figures"; day counts for cheque prescription.
-- Pre-printed crossing / non-endorsable mention on business cheque books.
+- LCN identifier length.
+- Day counts for cheque prescription.
 - pdfkit `PrintScaling` support and how Chrome, Edge, Firefox, Android and iOS treat it.
 - CGI art. 193 / 11-II wording for 2026; any 69-21 circular after 2023.
 - Transfer order content and whether banks take a free letter; all international transfer rules.

@@ -4,6 +4,10 @@
 /** Codes made by the API itself. */
 export const API_ONLY_CODES = [
   'invalid_input',
+  'invalid_layout',
+  'words_too_long',
+  'payee_too_long',
+  'print_field_too_long',
   'unknown_op',
   'no_session',
   'pin_required',
@@ -81,6 +85,13 @@ export const API_ONLY_CODES = [
   'export_unavailable',
   // PWA (0791): typed 12-digit enrolment codes temporarily paused after 60 server-wide wrong guesses in 10 min (429)
   'short_code_paused',
+  // Payroll C8 SIMT (1036): dedicated SIMT emitter code missing/invalid in payroll_settings, or ASCII name empty (409)
+  'simt_emitter_code_missing',
+  'simt_name_empty',
+  // 1120 CNSS e-BDS: the month's BDS file cannot be written yet; payroll.cnss_month + planBds name every reason (409).
+  'cnss_bds_refused',
+  // Payroll C11: the DTS file of a year whose missing list is not empty (409, payroll.dts_year names each item).
+  'dts_incomplete',
 ] as const;
 
 /** Codes raised by the database (RAISE EXCEPTION '<code>' in db/migrations), passed through. */
@@ -175,6 +186,10 @@ export const DB_CODES = [
   'instrument_unavailable',
   'invalid_amount',
   'invalid_date',
+  'cheque_future_date',
+  'profile_uncalibrated',
+  'reprint_reason_required',
+  'arabic_words_unconfirmed',
   // 0186: a customer on manual credit hold: confirming an order / posting a delivery note (409)
   'credit_hold',
   'invalid_event',
@@ -309,10 +324,40 @@ export const DB_CODES = [
   // Payroll C6 (0959-0961): posting a run with nobody paid (409); a run that takes advances back before C8 (409).
   'run_empty',
   'advances_unsupported',
+  // 0973 (Fable review): reversing a month whose people have a later regularisation payslip posted (December or the
+  // leaving month): that later run must be reversed first (409).
+  'later_regularisation_posted',
   // Payroll C7 (0976): a mandatory payslip mention is missing at the first print (409, detail = the mention codes).
   'payslip_incomplete',
+  // 1177: the opening year to date is locked once a payslip of the person's year is posted (409); exempt amounts above
+  // the gross outside the taxable gross (400).
+  'opening_ytd_locked',
+  'opening_ytd_exempt_over',
+  // W4-4 (1030): an occasional payment by cheque is refused until it goes through the cheque register (0991) (409).
+  'occasional_cheque_unsupported',
+  // 1120 CNSS e-BDS: a préétabli file that is not one (400, detail 'line N'), of another month or another affiliate, or the
+  // company has no CNSS number (409).
+  'cnss_preetabli_invalid',
+  'cnss_preetabli_other_month',
+  'cnss_preetabli_other_affiliate',
+  'cnss_company_number_missing',
+  // Payroll C11 (1110): a matricule that is not digits only (400; the DTS file types it as a number).
+  'matricule_digits_only',
   // 0972: payroll comes with the Pro and Marchés plans; the owner of an Atelier company cannot switch it on (403).
   'plan_upgrade_required',
+  // Payroll C8 (1000-1003, 1037): advance balance exceeded (409); cannot reverse paid run (409);
+  // missing/bad RIB (409); transfer already paid or batch already exists without confirmReissue (409).
+  'advance_exceeded',
+  'payments_exist',
+  'rib_missing',
+  'rib_invalid',
+  'transfer_already_paid',
+  'transfer_exists',
+  // 1171 (P1-12): a cash / cheque wage payment for people in the run's exported, not voided transfer file (409).
+  'wages_in_transfer_file',
+  // 1170 (P0-2): cancelling / bouncing a handed-over cheque or LCN through the generic payment status op; its
+  // outcome goes through the cheque module (409).
+  'issued_paper_managed',
 ] as const;
 
 export const API_ERROR_CODES: readonly string[] = [...new Set<string>([...API_ONLY_CODES, ...DB_CODES])];

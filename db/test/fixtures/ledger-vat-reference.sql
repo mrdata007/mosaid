@@ -110,13 +110,14 @@ CREATE FUNCTION app._ref_vat_sales(p_company uuid, p_as_of date)
         INTO v_n, v_sum_a
         FROM public.payment_allocations al
         CROSS JOIN LATERAL (SELECT app._ledger_vat_pay_eff(al.company_id, al.payment_id) AS eff,
-                                   app._ledger_vat_pay_end(al.company_id, al.payment_id) AS ended) x
+                                   app._ledger_vat_pay_end(al.company_id, al.payment_id) AS ended,
+                                   app._alloc_hold_day(al.company_id, al.id, al.payment_id, al.invoice_id, al.supplier_invoice_id, al.created_at) AS hday) x
        WHERE al.company_id = p_company AND al.invoice_id = d.id
-         AND x.eff IS NOT NULL AND x.eff >= b AND x.eff <= p_as_of
+         AND x.eff IS NOT NULL AND x.eff >= b AND greatest(x.eff, coalesce(x.hday, x.eff)) <= p_as_of
          AND (x.ended IS NULL OR x.ended > p_as_of)
          AND (al.released_at IS NULL
               OR (coalesce(al.released_on, app._casablanca_day(al.released_at)) > p_as_of
-                  AND coalesce(al.released_on, app._casablanca_day(al.released_at)) > x.eff));
+                  AND coalesce(al.released_on, app._casablanca_day(al.released_at)) > greatest(x.eff, coalesce(x.hday, x.eff))));
       CONTINUE WHEN v_n = 0;
 
       v_pen := 0;
@@ -193,10 +194,12 @@ CREATE FUNCTION app._ref_vat_sales(p_company uuid, p_as_of date)
       SELECT coalesce(sum(al.amount_centimes), 0) INTO v_alloc
         FROM public.payment_allocations al
         JOIN public.invoices iv ON iv.company_id = al.company_id AND iv.id = al.invoice_id
+        CROSS JOIN LATERAL (SELECT app._alloc_hold_day(al.company_id, al.id, al.payment_id, al.invoice_id, al.supplier_invoice_id, al.created_at) AS hday) hd
        WHERE al.company_id = p_company AND al.payment_id = a.id AND iv.status::text = 'posted' AND iv.invoice_date <= p_as_of
+         AND (hd.hday IS NULL OR hd.hday <= p_as_of)
          AND (al.released_at IS NULL
               OR (coalesce(al.released_on, app._casablanca_day(al.released_at)) > p_as_of
-                  AND coalesce(al.released_on, app._casablanca_day(al.released_at)) > a.eff));
+                  AND coalesce(al.released_on, app._casablanca_day(al.released_at)) > greatest(a.eff, coalesce(hd.hday, a.eff))));
       v_un := a.amt - v_alloc;
       CONTINUE WHEN v_un <= 0;
       g := app._ledger_vat_cfg(p_company, a.eff);
@@ -330,7 +333,8 @@ CREATE FUNCTION app._ref_vat_ded_rows(p_company uuid, p_as_of date, p_decl date)
       v_sp := array_fill(0::bigint, ARRAY[v_n]); v_lp := array_fill(0::bigint, ARRAY[v_n]);
 
       FOR a IN
-        SELECT al.id AS aid, al.amount_centimes AS amt, al.payment_id AS pid, x.eff, p.method::text AS method,
+        SELECT al.id AS aid, al.amount_centimes AS amt, al.payment_id AS pid,
+               greatest(x.eff, coalesce(x.hday, x.eff)) AS eff, p.method::text AS method,
                p.paid_on, p.amount_centimes AS pamt, p.created_at AS pts,
                -- The loop models the amounts itself. Filing order comes from the recorded
                -- allocation IDs, including an allocation whose amounts all rounded to zero.
@@ -343,14 +347,15 @@ CREATE FUNCTION app._ref_vat_ded_rows(p_company uuid, p_as_of date, p_decl date)
           FROM public.payment_allocations al
           JOIN public.payments p ON p.company_id = al.company_id AND p.id = al.payment_id
           CROSS JOIN LATERAL (SELECT app._ledger_vat_pay_eff(al.company_id, al.payment_id) AS eff,
-                                     app._ledger_vat_pay_end(al.company_id, al.payment_id) AS ended) x
+                                     app._ledger_vat_pay_end(al.company_id, al.payment_id) AS ended,
+                                     app._alloc_hold_day(al.company_id, al.id, al.payment_id, al.invoice_id, al.supplier_invoice_id, al.created_at) AS hday) x
          WHERE al.company_id = p_company AND al.supplier_invoice_id = d.id
-           AND x.eff IS NOT NULL AND x.eff >= b AND x.eff <= p_as_of
+           AND x.eff IS NOT NULL AND x.eff >= b AND greatest(x.eff, coalesce(x.hday, x.eff)) <= p_as_of
            AND (x.ended IS NULL OR x.ended > p_as_of)
            AND (al.released_at IS NULL
                 OR (coalesce(al.released_on, app._casablanca_day(al.released_at)) > p_as_of
-                    AND coalesce(al.released_on, app._casablanca_day(al.released_at)) > x.eff))
-         ORDER BY 9, x.eff, p.created_at, al.id   -- 9 = rk
+                    AND coalesce(al.released_on, app._casablanca_day(al.released_at)) > greatest(x.eff, coalesce(x.hday, x.eff))))
+         ORDER BY 9, 4, p.created_at, al.id   -- 9 = rk, 4 = eff
       LOOP
         v_cum_a := v_cum_a + a.amt;
         -- Exact cumulative VAT entitlement bounded by v_v (never accumulates per-allocation rounding drift).

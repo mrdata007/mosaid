@@ -1,0 +1,272 @@
+/* Camera scanner (BarcodeScanner.tsx): a full-screen sheet over everything, built for a 375-wide phone held in one
+   hand. Big targets (3rem), big words, logical sides only (Arabic mirrors itself). Colours from brand-map.css. */
+html.o-scan-open {
+  overflow: hidden;
+}
+
+.o-scan__open {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-block-size: 2.75rem;
+  padding-inline: 1rem;
+  font-size: 1.05rem;
+  font-weight: var(--o-font-weight-strong);
+}
+
+.o-scan {
+  position: fixed;
+  inset: 0;
+  z-index: 400;
+  display: flex;
+  flex-direction: column;
+  background: var(--o-color-text-strong);
+  color: var(--o-color-on-primary);
+}
+
+.o-scan__bar {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.5rem 0.75rem;
+  padding-block-start: max(0.5rem, env(safe-area-inset-top));
+}
+
+.o-scan__title {
+  flex: 1 1 auto;
+  margin: 0;
+  overflow: hidden;
+  font-size: 1.15rem;
+  font-weight: var(--o-font-weight-strong);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.o-scan__icon-btn {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  inline-size: 3rem;
+  block-size: 3rem;
+  padding: 0;
+  color: inherit;
+  background: color-mix(in srgb, var(--o-color-on-primary) 16%, transparent);
+  border: 0;
+  border-radius: 50%;
+  cursor: pointer;
+}
+
+.o-scan__icon-btn svg {
+  inline-size: 1.4rem;
+  block-size: 1.4rem;
+}
+
+.o-scan__icon-btn[aria-pressed='true'] {
+  color: var(--o-color-text-strong);
+  background: var(--o-color-badge-warning);
+}
+
+.o-scan__icon-btn:focus-visible,
+.o-scan__hit:focus-visible {
+  outline: 0.2rem solid var(--o-color-badge-warning);
+  outline-offset: 0.15rem;
+}
+
+.o-scan__view {
+  position: relative;
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  justify-content: center;
+  min-block-size: 0;
+  overflow: hidden;
+}
+
+.o-scan__video {
+  position: absolute;
+  inset: 0;
+  inline-size: 100%;
+  block-size: 100%;
+  object-fit: cover;
+  opacity: 0;
+}
+
+.o-scan__video[data-live] {
+  opacity: 1;
+}
+
+/* the aiming box: a wide window, a barcode fits it held at arm's length */
+.o-scan__frame {
+  position: relative;
+  inline-size: min(80%, 22rem);
+  aspect-ratio: 16 / 9;
+  border: 0.2rem solid var(--o-color-on-primary);
+  border-radius: 0.75rem;
+  box-shadow: 0 0 0 100vmax color-mix(in srgb, var(--o-color-text-strong) 45%, transparent);
+}
+
+.o-scan__state {
+  position: relative;
+  max-inline-size: 22rem;
+  margin: 1rem;
+  font-size: 1.1rem;
+  line-height: 1.5;
+  text-align: center;
+}
+
+.o-scan__state[data-problem] {
+  padding: 1rem;
+  color: var(--o-color-text-strong);
+  background: var(--o-color-surface);
+  border-radius: 0.75rem;
+}
+
+.o-scan__panel {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  padding: 0.75rem;
+  padding-block-end: max(0.75rem, env(safe-area-inset-bottom));
+  color: var(--o-color-text-strong);
+  background: var(--o-color-surface);
+  border-start-start-radius: 1rem;
+  border-start-end-radius: 1rem;
+}
+
+.o-scan__result {
+  min-block-size: 3.2rem;
+  margin: 0;
+  padding: 0.6rem 0.75rem;
+  font-size: 1.15rem;
+  font-weight: var(--o-font-weight-strong);
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+  border-inline-start: 0.4rem solid var(--o-color-border);
+  border-radius: 0.4rem;
+}
+
+.o-scan__result[data-tone='ok'] {
+  border-inline-start-color: var(--o-color-badge-success);
+  background: color-mix(in srgb, var(--o-color-badge-success) 12%, var(--o-color-surface));
+}
+
+.o-scan__result[data-tone='warn'] {
+  border-inline-start-color: var(--o-color-badge-warning);
+  background: color-mix(in srgb, var(--o-color-badge-warning) 14%, var(--o-color-surface));
+}
+
+.o-scan__result[data-tone='bad'] {
+  border-inline-start-color: var(--o-color-danger);
+  background: color-mix(in srgb, var(--o-color-danger) 10%, var(--o-color-surface));
+}
+
+.o-scan__busy,
+.o-scan__muted {
+  color: var(--o-color-muted);
+  font-weight: var(--o-font-weight);
+}
+
+.o-scan__wide {
+  min-block-size: 3rem;
+  inline-size: 100%;
+  font-size: 1.05rem;
+}
+
+.o-scan__row {
+  display: flex;
+  gap: 0.6rem;
+}
+
+.o-scan__toggle {
+  display: flex;
+  gap: 0.6rem;
+  align-items: center;
+  min-block-size: 3rem;
+  font-size: 1.05rem;
+}
+
+.o-scan__toggle .o-check {
+  inline-size: 1.4rem;
+  block-size: 1.4rem;
+}
+
+.o-scan__ask,
+.o-scan__link {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+.o-scan__ask-label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  font-size: 1.05rem;
+}
+
+.o-scan__qty {
+  min-block-size: 3.2rem;
+  font-size: 1.6rem;
+  text-align: center;
+}
+
+.o-scan__hits {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  max-block-size: 30dvh;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.o-scan__hit {
+  inline-size: 100%;
+  min-block-size: 3rem;
+  padding: 0.5rem 0.75rem;
+  color: inherit;
+  font-size: 1rem;
+  text-align: start;
+  background: var(--o-color-surface);
+  border: var(--o-hairline) solid var(--o-color-border);
+  border-radius: 0.5rem;
+  cursor: pointer;
+}
+
+/* the picking check of a delivery (livraisons.tsx): under the lines */
+.o-scan-pick {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  margin-block-start: 0.75rem;
+}
+
+.o-scan-pick__list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.o-scan-pick__list li {
+  display: flex;
+  gap: 0.5rem;
+  justify-content: space-between;
+  padding-block: 0.3rem;
+  border-block-end: var(--o-hairline) solid var(--o-color-border);
+}
+
+.o-scan-pick__list li[data-done] {
+  color: var(--o-color-badge-success);
+  font-weight: var(--o-font-weight-strong);
+}
+
+.o-scan-pick__list li[data-over] {
+  color: var(--o-color-text-danger);
+  font-weight: var(--o-font-weight-strong);
+}
+
+.o-scan-lines {
+  margin-block-end: 0.5rem;
+}

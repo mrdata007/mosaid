@@ -109,6 +109,16 @@ export function marksFrom(view: SheetView | null | undefined): Marks {
   return out;
 }
 
+/** The marks of days kept in the outbox (the inverse of daysInput). */
+export function marksOfDays(days: readonly DayInput[]): Marks {
+  const out: Marks = {};
+  for (const d of days) {
+    const key = d.employeeId ? employeeKey(d.employeeId) : d.proposalId ? proposalKey(d.proposalId) : null;
+    if (key) out[key] = { state: d.state, overtimeMinutes: d.overtimeMinutes };
+  }
+  return out;
+}
+
 /** The days sent by attendance.sheet_save, in a stable order (same marks = same content = same event id). */
 export function daysInput(marks: Marks): DayInput[] {
   return Object.keys(marks)
@@ -196,6 +206,7 @@ export function faces(view: SheetView, previous: readonly DayRow[] = []): { team
 
 export const REFUSALS = [
   'network',
+  'queued',
   'pin',
   'self',
   'forbidden',

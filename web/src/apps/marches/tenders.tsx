@@ -120,7 +120,8 @@ function TenderOverview() {
     <section className="tender-overview" aria-label={label(mk('board.heading'))}>
       <div className="tender-overview__heading">
         <BuildingIcon />
-        <h1>{label(mk('board.heading'))}</h1>
+        {/* the view's H1 is its title in the breadcrumb (FW4); this line is the board's subheading */}
+        <h2>{label(mk('board.heading'))}</h2>
       </div>
       <div className="tender-overview__links">
         <Link to="/a/marches/echeances" state={origin}><CalendarViewIcon />{label(mk('menu.echeances'))}</Link>

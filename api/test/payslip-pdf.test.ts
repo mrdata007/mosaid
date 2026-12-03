@@ -14,6 +14,7 @@ import {
   PayslipIncomplete,
   PayslipLayoutUnknown,
   type PayslipRenderer,
+  payslipCarriesCnss,
   payslipFileName,
   payslipGaps,
   renderPayslip,
@@ -162,6 +163,34 @@ describe('the 12 mentions of arrêté 346-05 (research C15), each read on the PD
     expect(hasArabic(p, 'الصافي الواجب أداؤه')).toBe(true);
   });
 
+  it('11b. real payslip layout (1175): base on 26 days, an allowance as days × daily amount, "Arrondies" before the net to pay', async () => {
+    const base = payslipDoc();
+    const lines = base.lines.map((l) => (l.rubric === 'base' ? { ...l, quantity: 26, unit: 'day' } : l));
+    const at = Math.max(...lines.map((l) => l.position));
+    lines.push(
+      { position: at + 1, rubric: 'prime_panier', kind: 'gain', labelFr: 'Prime de panier', labelAr: 'منحة السلة', ledgerKey: 'payroll_allowances',
+        quantity: 26, unit: 'day', baseCentimes: 3_100, rateBp: null, gainCentimes: 80_600, deductionCentimes: 0, employerCentimes: 0 },
+      { position: at + 2, rubric: 'arrondi_net', kind: 'gain', labelFr: 'Arrondies', labelAr: 'فرق التقريب', ledgerKey: 'payroll_wages',
+        quantity: null, unit: null, baseCentimes: null, rateBp: null, gainCentimes: 6, deductionCentimes: 0, employerCentimes: 0 },
+    );
+    // Invented figures: net 6 610,94 (as stored) + 0,06 = 6 611,00 to pay.
+    const p = await text(payslipDoc({ lines, totals: { ...base.totals, net_to_pay_centimes: 661_100, net_rounding_centimes: 6 } }));
+    const baseRow = p.indexOf('Salaire de base');
+    expect(p.slice(baseRow, baseRow + 8)).toEqual(expect.arrayContaining(['26 j', '6 500,00']));
+    const panier = p.indexOf('Prime de panier');
+    expect(panier).toBeGreaterThan(p.indexOf('Primes et indemnités'));
+    expect(p.slice(panier, panier + 8)).toEqual(expect.arrayContaining(['31,00', '26 j', '806,00']));
+    // The rounding is after the net and before the net to pay, never among the salary lines (it is not in the gross).
+    const net = p.indexOf('Salaire net', p.indexOf('Salaire net imposable') + 1);
+    const rounding = p.indexOf('Arrondies');
+    const toPay = p.indexOf('NET À PAYER');
+    expect(rounding).toBeGreaterThan(net);
+    expect(toPay).toBeGreaterThan(rounding);
+    expect(p.slice(rounding, rounding + 6)).toContain('0,06');
+    expect(p.slice(toPay, toPay + 8)).toContain('6 611,00 DH');
+    expect(hasArabic(p, 'فرق التقريب')).toBe(true);
+  });
+
   it('12. payment date (with the way of paying) and the delivery date', async () => {
     const p = await text();
     expect(p).toContain('Payé le : 31/03/2026 — par virement');
@@ -243,6 +272,44 @@ describe('never a half-empty payslip', () => {
     await expect(renderPayslip(d)).rejects.toBeInstanceOf(PayslipIncomplete);
     await expect(renderPayslip(d)).rejects.toMatchObject({ missing: ['employee_cnss', 'employee_job'] });
     expect(payslipGaps(payslipDoc())).toEqual([]);
+  });
+
+  // P1-17 (1173): a gérant outside the CNSS has no CNSS number (mentions.employeeCnss NULL) and a payslip without CNSS.
+  const gerantOut = (o: Parameters<typeof payslipDoc>[0] = {}) => {
+    const base = payslipDoc();
+    return payslipDoc({
+      totals: { ...base.totals, cnss_subject: 0, employer_total_centimes: 0 },
+      lines: base.lines.filter((l) => !['cnss', 'amo', 'cnss_employer', 'allocations_familiales', 'amo_employer', 'tfp'].includes(l.rubric)),
+      ...o,
+    }, { employeeName: 'Gérant Fictif', employeeCnss: null });
+  };
+
+  it('P1-17: a payslip outside the CNSS prints without a CNSS number, saying "non assujetti (gérant)" in both languages', async () => {
+    const d = gerantOut();
+    expect(payslipCarriesCnss(d)).toBe(false);
+    expect(payslipGaps(d)).toEqual([]);
+    const p = await text(d);
+    expect(p).toContain('N° CNSS : non assujetti (gérant)');
+    expect(hasArabic(p, 'غير خاضع للضمان الاجتماعي')).toBe(true);
+    expect(p.some((s) => s.includes('null'))).toBe(false);
+    expect(p).toContain("N° d'affiliation CNSS : 7654321"); // the employer's affiliation stays printed
+  });
+
+  it('P1-17: no CNSS number on a payslip that carries CNSS (a salarié, a gérant assujetti) is still refused', async () => {
+    // CNSS lines with amounts: refused.
+    const salarie = payslipDoc({}, { employeeCnss: null });
+    expect(payslipCarriesCnss(salarie)).toBe(true);
+    expect(payslipGaps(salarie)).toEqual(['employee_cnss']);
+    await expect(renderPayslip(salarie)).rejects.toMatchObject({ missing: ['employee_cnss'] });
+    // No CNSS amount but no outside-CNSS marker (cnss_subject absent): refused.
+    const noMarker = gerantOut({ totals: { ...payslipDoc().totals } });
+    expect(payslipGaps(noMarker)).toEqual(['employee_cnss']);
+    // The marker but a CNSS amount left on a line: refused.
+    const marked = payslipDoc({ totals: { ...payslipDoc().totals, cnss_subject: 0 } }, { employeeCnss: null });
+    expect(payslipGaps(marked)).toEqual(['employee_cnss']);
+    // An empty (not NULL) number is always missing, even outside the CNSS.
+    expect(payslipGaps(gerantOut({}))).toEqual([]);
+    expect(payslipGaps({ ...gerantOut(), mentions: { ...gerantOut().mentions, employeeCnss: ' ' } })).toEqual(['employee_cnss']);
   });
 
   it("the database refusal reaches the caller as 409 payslip_incomplete with the missing field codes", () => {
