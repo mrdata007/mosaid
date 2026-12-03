@@ -121,6 +121,7 @@ export interface ProjetsOptions {
   costBasisMarkers?: Record<string, { marker: 'ttc_before_switch' | 'restated_at_switch'; switchDate: string }>;
   /** 0730: extra cost lines appended to projects.cost_lines (e.g. 'cost_basis_switch'). */
   extraCostLines?: CostLine[];
+  attendanceLabourCentimes?: Record<string, number>;
 }
 
 const at = (day: string, h: number, m = 0) => `${day}T${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:00.000Z`;
@@ -448,6 +449,7 @@ export function projetsServer(opts: ProjetsOptions = {}) {
     const tsMin = spent((l) => l.projectId === pid && l.status === 'validated');
     const tsLab = lines.filter((l) => l.projectId === pid && l.status === 'validated').reduce((s, l) => s + labour(l), 0);
     const step = pid === projId(1) ? 3000 : 0;
+    const attendance = opts.attendanceLabourCentimes?.[pid] ?? 0;
     let materials = pid === projId(1) ? 70000 : 0;
     const byKind = { subcontracting: 0, equipment: 0, transport: 0, bank_fees: 0, penalties: 0, other: 0 };
     if (pid === projId(1)) {
@@ -457,7 +459,7 @@ export function projetsServer(opts: ProjetsOptions = {}) {
       }
     }
     const other = Object.values(byKind).reduce((s, x) => s + x, 0);
-    const total = materials + step + tsLab + other;
+    const total = materials + step + tsLab + attendance + other;
     const sale = p.salePriceCentimes;
     const vat = p.saleVatCentimes ?? 0;
     const ht = sale === null ? null : sale - vat;
@@ -467,8 +469,9 @@ export function projetsServer(opts: ProjetsOptions = {}) {
       actual: {
         materialsCentimes: materials,
         labourMinutes: `${tsMin + (step ? 30 : 0)}.000`,
-        labourCentimes: step + tsLab,
+        labourCentimes: step + tsLab + attendance,
         stepLabourCentimes: step,
+        attendanceLabourCentimes: attendance,
         timesheetMinutes: tsMin,
         timesheetLabourCentimes: tsLab,
         otherCentimes: other,

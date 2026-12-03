@@ -406,6 +406,23 @@ describe('audit trail', () => {
 });
 
 describe('audit meta', () => {
+  it('audits the pay term with its rate masked when project costs receive a dated rate', async () => {
+    const [term] = await t.asUser(ctx(A, 'owner'), async (q) => {
+      await q('SELECT app.set_payroll_enabled(true)');
+      return q<{ id: string }>(
+        "SELECT app.employee_pay_terms_set_once($1, $2, '2026-01-01', 'jour', 24681, 'attendance', NULL, false, 'chantier') AS id",
+        [crypto.randomUUID(), prod.e1]);
+    });
+    const projection = await t.asAdmin((q) => q<{ rate: number }>(
+      "SELECT day_rate_centimes::int AS rate FROM app.project_attendance_pay_rates WHERE company_id = $1 AND employee_id = $2 AND valid_from = '2026-01-01'",
+      [A.companyId, prod.e1]));
+    expect(projection).toEqual([{ rate: 24681 }]);
+    const source = await auditRows('employee_pay_terms', term!.id);
+    expect(source).toHaveLength(1);
+    expect(source[0]).toMatchObject({ action: 'insert', new_row: { day_rate_centimes: '[masqué]' } });
+    expect(await auditRows('project_attendance_pay_rates')).toEqual([]);
+  });
+
   it('every table in AUDITED_TABLES has the audit_row trigger', async () => {
     const rows = await t.asAdmin((q) =>
       q<{ table_name: string }>(

@@ -121,6 +121,15 @@ beforeAll(async () => {
   await mkdir(join(root, sourceId));
   await query('UPDATE customers SET email=$1, phone=$2 WHERE id=$3', [email, phone, source.p.customer]);
   await query('UPDATE suppliers SET phone=$1 WHERE id=$2', [phone, source.p.supplier]);
+  const [production] = await t.asUser(source.as('owner'), (q) =>
+    q<{ id: string }>('SELECT app.create_production_run($1, 1) AS id', [source.prod.product]));
+  await t.asUser({ ...source.as('worker'), deviceId: source.co.deviceId }, async (q) => {
+    for (const [kind, minutesAgo] of [['start', 65], ['finish', 5]] as const) {
+      await q(`SELECT app.record_step_event($1, $2, $3, $4, $5, now() - $6::int * interval '1 minute')`,
+        [randomUUID(), production!.id, source.prod.s1, source.prod.e1, kind, minutesAgo]);
+    }
+  });
+  await t.asUser(source.as('owner'), (q) => q('SELECT app.close_production_run($1)', [production!.id]));
   await query("UPDATE companies SET ai_connectors_allowed=true, ai_vendors=ARRAY['claude'] WHERE id=$1", [sourceId]);
   await query('INSERT INTO mail_settings(company_id,master_on,c1_on) VALUES ($1,true,true)', [sourceId]);
   await query(
@@ -438,8 +447,19 @@ it('copies the business graph and files, provisions an independent test seat, an
     }
     return out;
   };
-  expect(await nonZero(sourceId)).toEqual(expect.arrayContaining(['employees.day_rate_centimes', 'employees.hourly_cost_centimes', 'timesheet_lines.hourly_cost_centimes']));
+  expect(await nonZero(sourceId)).toEqual(expect.arrayContaining(['employees.day_rate_centimes', 'employees.hourly_cost_centimes',
+    'timesheet_lines.hourly_cost_centimes', 'step_events.hourly_cost_centimes', 'run_step_totals.labour_centimes']));
   expect(await nonZero(id)).toEqual([]);
+  expect(await query('SELECT kind::text, hourly_cost_centimes::int AS rate FROM step_events WHERE company_id = $1 ORDER BY device_at', [id]))
+    .toEqual([{ kind: 'start', rate: 0 }, { kind: 'finish', rate: null }]);
+  const projectedRates = (company: string) => one<{ n: number }>(
+    'SELECT count(*)::int AS n FROM app.project_attendance_pay_rates WHERE company_id = $1', [company]);
+  expect(await projectedRates(sourceId)).toEqual({ n: 1 });
+  expect(await projectedRates(id)).toEqual({ n: 0 });
+  const snapshots = (company: string) => one<{ rows: number; dated: number }>(
+    'SELECT count(*)::int AS rows, count(daily_labour)::int AS dated FROM run_step_totals WHERE company_id = $1', [company]);
+  expect(await snapshots(sourceId)).toEqual({ rows: 1, dated: 1 });
+  expect(await snapshots(id)).toEqual({ rows: 1, dated: 0 });
   for (const name of Object.keys(copied).filter((n) => n.startsWith('auth.') || n.startsWith('staff.')))
     expect(copied[name]!.rows, name).toBe(0);
   expect(await one('SELECT plan_tier,ai_connectors_allowed,voice_chat FROM companies WHERE id=$1', [id])).toEqual({

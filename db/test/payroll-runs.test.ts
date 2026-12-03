@@ -5,8 +5,9 @@
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { GOLDEN } from '../scripts/payroll-golden.js';
-import { seedCompany, type Role, type SeededCompany } from '../src/seed.js';
+import { seedCompany, seedProduction, type Role, type SeededCompany } from '../src/seed.js';
 import { createTestDb, payrollNoEarlierPay, type TestDb, type UserCtx } from '../src/testing.js';
+import { acceptPendingSteps } from './fixtures/steps.js';
 
 type Json = Record<string, any>;
 let t: TestDb;
@@ -810,4 +811,116 @@ it('the January roll-call gross follows the current day rate while January payro
     `SELECT (app._payroll_profile($1, $2, '2026-01-01')->'terms'->>'amount_centimes')::int AS rate`,
     [a.companyId, emp],
   )).toEqual([{ rate: 12_000 }]);
+});
+
+it('project actuals use validated attendance rates and exclude overlapping timesheet cost on that site and day', async () => {
+  const owner = as(a, 'owner');
+  const rh = as(a, 'rh');
+  const project = await site(a, 'Chantier fictif coût du pointage');
+  const otherProject = await site(a, 'Chantier fictif sans pointage');
+  const daily = await employee(a, 'Journalier fictif pour le coût', { worker_kind: 'journalier' });
+  const monthly = await employee(a, 'Mensuel fictif pour le coût');
+  await terms(rh, daily, '2026-01-01', 'jour', 12_000, 'attendance');
+  await terms(rh, daily, '2026-02-01', 'jour', 18_000, 'attendance');
+  await terms(rh, monthly, '2026-01-01', 'mois', 500_000, 'manual');
+  await q(owner, 'SELECT app.save_employee($1::jsonb)', [JSON.stringify({ id: monthly, day_rate_centimes: 25_000 })]);
+  await q(owner, 'SELECT app.set_employee_hourly_cost($1, $2)', [daily, 4_000]);
+
+  const january = await sheet(a, project, '2026-01-15', [{ emp: daily, state: 'present' }]);
+  await sheet(a, project, '2026-02-12', [{ emp: daily, state: 'demi' }, { emp: monthly, state: 'present' }]);
+  await sheet(a, project, '2026-02-13', [{ emp: daily, state: 'present' }], 'brouillon');
+  await sheet(a, project, '2026-02-14', [{ emp: daily, state: 'absent' }]);
+
+  const log = async (target: string, date: string, minutes: number) => (await one<{ id: string }>(owner,
+    'SELECT app.timesheet_log_once($1, $2, $3, NULL, $4, $5, NULL)::text AS id',
+    [randomUUID(), daily, target, date, minutes])).id;
+  const ids = [
+    await log(project, '2026-01-15', 60),
+    await log(project, '2026-02-13', 60),
+    await log(project, '2026-02-14', 30),
+    await log(otherProject, '2026-01-15', 60),
+  ];
+  await q(owner, 'SELECT app.timesheet_validate($1::uuid[])', [ids]);
+
+  const actualSql = 'SELECT labour_centimes::int AS labour, total_cost_centimes::int AS total FROM app.project_actuals($1)';
+  const actual = (target: string, ctx = owner) => one<{ labour: number; total: number }>(ctx, actualSql, [target]);
+  // 12,000 January + 9,000 February half-day + 25,000 card fallback + 6,000 non-overlapping timesheets.
+  expect(await actual(project)).toEqual({ labour: 52_000, total: 52_000 });
+  expect(await actual(otherProject)).toEqual({ labour: 4_000, total: 4_000 });
+  const { value } = await one<{ value: { actual: Json } }>(owner, 'SELECT app.project_sheet($1) AS value', [project]);
+  expect(value.actual).toMatchObject({ labourCentimes: 52_000, timesheetLabourCentimes: 6_000, stepLabourCentimes: 0,
+    attendanceLabourCentimes: 46_000, timesheetMinutes: 150 });
+
+  const role = await one<{ id: string }>(owner, "SELECT app.create_role('Analyse de chantier')::text AS id");
+  await q(owner, "SELECT app.set_role_permissions($1, '{costs.view,sites.view,sites.view_all}')", [role.id]);
+  const analyst = await one<{ id: string }>(owner,
+    "SELECT app.create_member('Analyste fictif', '+212600000873', $1, $2)::text AS id",
+    [role.id, `file:${randomUUID()}`]);
+  const analystCtx = { ...owner, userId: analyst.id };
+  await expect(q(analystCtx, LIST)).rejects.toThrow('forbidden_role');
+  await expect(q(analystCtx, 'SELECT * FROM app.project_attendance_pay_rates')).rejects.toThrow('permission denied');
+  expect(await actual(project, analystCtx)).toEqual({ labour: 52_000, total: 52_000 });
+  expect(await ai(owner, actualSql, [project])).toEqual([{ labour: 10_000, total: 10_000 }]);
+  expect(await actual(project, as(a, 'owner', connector))).toEqual({ labour: 10_000, total: 10_000 });
+  await expect(actual(project, as(b, 'owner'))).rejects.toThrow('not_found');
+
+  await q(owner, "SELECT app.correct_attendance_day_once($1, $2, 'absent', NULL, NULL, $3)",
+    [randomUUID(), january.days[0], 'Correction du pointage']);
+  expect(await actual(project, analystCtx)).toEqual({ labour: 44_000, total: 44_000 });
+});
+
+
+it('freezes production costs by Casablanca day and replaces only the payable day on the same site', async () => {
+  const owner = as(a, 'owner');
+  const project = await site(a, 'Chantier du travail de nuit');
+  const prod = await seedProduction(t, a.companyId);
+  await terms(as(a, 'rh'), prod.e1, '2026-04-01', 'jour', 12_000, 'attendance');
+  await q(owner, 'SELECT app.set_employee_hourly_cost($1, $2)', [prod.e1, 6_001]);
+  await sheet(a, project, '2026-04-10', [{ emp: prod.e1, state: 'present' }]);
+
+  const create = async (target: string | null) => (await one<{ id: string }>(owner,
+    'SELECT app.create_production_run($1, 1, $2)::text AS id', [prod.product, target])).id;
+  const log = async (run: string, start: string, finish: string) => {
+    for (const [kind, at] of [['start', start], ['finish', finish]]) {
+      await q(as(a, 'worker'), 'SELECT app.record_step_event($1, $2, $3, $4, $5::app.step_event_kind, $6::timestamptz)',
+        [randomUUID(), run, prod.s1, prod.e1, kind, at]);
+    }
+    await acceptPendingSteps(t, as(a, 'office'), run);
+  };
+  const night = await create(project);
+  await log(night, '2026-04-10T22:30:00Z', '2026-04-10T23:30:00Z');
+  const actual = (target = project) => one(owner, `SELECT labour_centimes::int AS labour, step_labour_centimes::int AS production,
+    attendance_labour_centimes::int AS attendance, labour_minutes::int AS minutes FROM app.project_actuals($1)`, [target]);
+  const expected = { labour: 15_000, production: 3_000, attendance: 12_000, minutes: 60 };
+  expect(await actual()).toEqual(expected);
+
+  await q(owner, 'SELECT app.close_production_run($1)', [night]);
+  expect(await admin('SELECT labour_centimes::int AS labour, daily_labour FROM run_step_totals WHERE run_id = $1', [night]))
+    .toEqual([{ labour: 6_001, daily_labour: { '2026-04-10': 3_001, '2026-04-11': 3_000 } }]);
+  expect(await actual()).toEqual(expected);
+
+  // An older close stored only the aggregate. Its recorded day weights are 3,001:3,000.
+  // The frozen 6,003 cents allocate to 3,002:3,001.
+  const legacyProject = await site(a, 'Chantier historique du travail de nuit');
+  await sheet(a, legacyProject, '2026-04-12', [{ emp: prod.e1, state: 'present' }]);
+  const legacy = await create(legacyProject);
+  await log(legacy, '2026-04-12T22:30:00Z', '2026-04-12T23:30:00Z');
+  await t.asAdmin(async (x) => {
+    await x(`INSERT INTO run_step_totals (company_id, run_id, step_id, employee_id, minutes, labour_centimes)
+             VALUES ($1, $2, $3, $4, 60, 6003)`, [a.companyId, legacy, prod.s1, prod.e1]);
+    await x(`UPDATE production_runs SET status = 'closed', closed_by = $2, closed_at = now()
+              WHERE id = $1`, [legacy, owner.userId]);
+  });
+  const expectedLegacy = { ...expected, labour: 15_001, production: 3_001 };
+  expect(await actual(legacyProject)).toEqual(expectedLegacy);
+
+  // Later-recorded jobs overlap each original interval. The live run is split by the overlap
+  // rules. The new closure keeps its day snapshot and the old closure uses its historical weights.
+  const later = await create(null);
+  await log(later, '2026-04-10T22:30:00Z', '2026-04-10T23:30:00Z');
+  await log(later, '2026-04-12T22:30:00Z', '2026-04-12T23:30:00Z');
+  expect(await one(owner, 'SELECT minutes::int, labour_centimes::int AS labour FROM app.run_step_minutes($1)', [later]))
+    .toEqual({ minutes: 60, labour: 6_002 });
+  expect(await actual()).toEqual(expected);
+  expect(await actual(legacyProject)).toEqual(expectedLegacy);
 });
