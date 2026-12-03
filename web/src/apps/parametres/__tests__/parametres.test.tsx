@@ -199,9 +199,10 @@ describe('tile and menus', () => {
     expect(visibleApps(APPS, owner).map((a) => a.id)).toContain('parametres');
     const ids = (g: Set<string>) => visibleMenu(PARAMETRES, g).flatMap((n) => [n.id, ...(n.children ?? []).map((c) => c.id)]);
     // audit S4: Assistants IA › Mes connexions IA for every member (OWNER_CODES has no ai_log.view)
-    expect(ids(owner)).toEqual(['general', 'utilisateurs-societes', 'utilisateurs', 'roles', 'appareils', 'inscriptions', 'societes', 'assistants-ia', 'mes-connexions-ia']);
+    // 1130: Documents acceptés for every member (each sees their own acceptances)
+    expect(ids(owner)).toEqual(['general', 'documents-acceptes', 'utilisateurs-societes', 'utilisateurs', 'roles', 'appareils', 'inscriptions', 'societes', 'assistants-ia', 'mes-connexions-ia']);
     expect(ids(new Set(['users.manage']))).not.toContain('societes');
-    expect(visibleMenu(PARAMETRES, new Set(['sales.view'])).map((n) => n.id)).toEqual(['assistants-ia']);
+    expect(visibleMenu(PARAMETRES, new Set(['sales.view'])).map((n) => n.id)).toEqual(['documents-acceptes', 'assistants-ia']);
   });
 });
 

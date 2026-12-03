@@ -18,6 +18,8 @@ export const PARAMETRES: AppDef = {
   needs: [],
   menu: [
     { id: 'general', labelKey: m('general'), action: 'general' },
+    // 1130: who accepted which document (CGU, privacy, AI data, guidelines); any member sees their own
+    { id: 'documents-acceptes', labelKey: m('documents-acceptes'), action: 'documents-acceptes' },
     {
       id: 'utilisateurs-societes',
       labelKey: m('utilisateurs-societes'),
@@ -44,6 +46,7 @@ export const PARAMETRES: AppDef = {
   loadScreens: () => import('./screens').then((x) => x.SCREENS),
   actions: {
     general: { titleKey: 'parametres:general.title', needs: [], anyOf: ['users.manage', 'company.edit'], views: [] },
+    'documents-acceptes': { titleKey: m('documents-acceptes'), needs: [], views: [] },
     // P-11: List (default) · Kanban
     utilisateurs: { titleKey: m('utilisateurs'), needs: [...MANAGE], views: ['list', 'kanban'], refViews: ['list', 'kanban'] },
     'nouvel-utilisateur': { titleKey: 'parametres:newPerson.title', needs: [...MANAGE], views: [] },

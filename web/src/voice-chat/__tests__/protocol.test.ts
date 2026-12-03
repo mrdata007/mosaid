@@ -108,6 +108,8 @@ describe('voice-chat protocol', () => {
 
   it('every start refusal and end reason has a plain French sentence', () => {
     expect(startErrorMessage('ai_budget_exceeded')).toBe('Budget IA du mois atteint.');
+    // 1131: the AI data wall says where the owner accepts
+    expect(startErrorMessage('ai_data_not_accepted')).toBe('IA coupée : le propriétaire doit accepter le document « Données et IA » dans Paramètres › Documents acceptés.');
     expect(startErrorMessage('voice_minutes_reached')).toBe('Les minutes de conversation du mois (ou du jour) sont épuisées.');
     for (const code of ['voice_chat_off', 'voice_chat_busy', 'forbidden_role', 'account_read_only', 'account_blocked']) {
       expect(startErrorMessage(code)).not.toBe(startErrorMessage('something_else'));

@@ -45,7 +45,7 @@ export function useSeedCostBasis(basis: 'ht' | 'ttc'): void {
   seedBasis = basis;
 }
 
-export async function seedCompany(t: TestDb, name: string): Promise<SeededCompany> {
+export async function seedCompany(t: TestDb, name: string, opts: { acceptAiData?: boolean } = {}): Promise<SeededCompany> {
   return t.asAdmin(async (q) => {
     // Prices typed with VAT, the default before 0036 (the column exists from 0028 on), and stock valued HT
     // (S4): like a real company created after 0727, a VAT payer that recovers the VAT on its purchases. Set at
@@ -126,8 +126,52 @@ export async function seedCompany(t: TestDb, name: string): Promise<SeededCompan
     const deviceId = device[0]?.id;
     if (!deviceId) throw new Error('seed_device_failed');
 
+    // 1130-1131: the owner of a seeded company has accepted the latest 'ai_data' text (the AI / voice wall is open),
+    // as every company before the wall worked. No migration publishes a text: when none exists yet, a TEST fixture
+    // (version 1, draft) is published first. Tests of the wall itself use { acceptAiData: false }. The acceptance is
+    // written with triggers off (superuser, this statement only) so the seeded company's audit trail stays empty.
+    if (opts.acceptAiData !== false) {
+      await acceptTestAiData(q, companyId, userIds.owner);
+    }
+
     return { companyId, userIds, roleIds, deviceId };
   });
+}
+
+/**
+ * TEST ONLY (1130-1131): the company's owner has accepted the latest 'ai_data' text, so the AI / voice wall is open
+ * for a test about something else (budgets, quotas, the reader). Publishes a fixture text first when none exists.
+ * Run as the superuser inside the caller's transaction; the acceptance is written with triggers off (this statement
+ * only) so the company's audit trail stays as before. Nothing when the tables do not exist yet (older migrations).
+ */
+export async function acceptTestAiData(q: <T>(sql: string, params?: unknown[]) => Promise<T[]>, companyId: string, ownerId: string): Promise<void> {
+  const wall = await q<{ ok: boolean }>(`SELECT to_regclass('public.terms_acceptances') IS NOT NULL AS ok`);
+  if (!wall[0]?.ok) return;
+  await ensureTestAiDataText(q);
+  await q(`SET LOCAL session_replication_role = replica`);
+  await q(
+    `INSERT INTO terms_acceptances (company_id, user_id, kind, version, lang, text_sha256)
+     SELECT $1, $2, d.kind, d.version, d.lang, d.body_sha256 FROM terms_documents d
+      WHERE d.kind = 'ai_data' AND d.lang = 'fr' AND d.version = (SELECT max(version) FROM terms_documents WHERE kind = 'ai_data')
+     ON CONFLICT DO NOTHING`,
+    [companyId, ownerId],
+  );
+  await q(`SET LOCAL session_replication_role = origin`);
+}
+
+/** TEST ONLY: version 1 of 'ai_data' (fixture text, draft) when no version exists; a concurrent seed may win. */
+async function ensureTestAiDataText(q: <T>(sql: string, params?: unknown[]) => Promise<T[]>): Promise<void> {
+  const has = await q<{ ok: boolean }>(`SELECT EXISTS (SELECT FROM terms_documents WHERE kind = 'ai_data') AS ok`);
+  if (has[0]?.ok) return;
+  await q('SAVEPOINT test_ai_data_text');
+  try {
+    const text = (lang: string) => JSON.stringify({ title: `TEST ${lang} — données et IA`, summary: 'Résumé de test.', checkbox: 'Case de test.', popup: 'Pop-up de test.', body: 'Texte de test.' });
+    await q(`SELECT app.admin_publish_terms('ai_data', 1, 'owner', true, $1::jsonb, $2::jsonb)`, [text('fr'), text('ar')]);
+    await q('RELEASE SAVEPOINT test_ai_data_text');
+  } catch (err) {
+    await q('ROLLBACK TO SAVEPOINT test_ai_data_text');
+    if (!/terms_outdated/.test(String((err as Error).message))) throw err;
+  }
 }
 
 export interface SeededCatalog {

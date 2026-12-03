@@ -116,7 +116,8 @@ describe('consent page states', () => {
     const { names } = setup({ search: '' });
     expect(await screen.findByRole('alert')).toHaveTextContent('Cette demande a expiré. Recommencez depuis Claude / ChatGPT.');
     expect(screen.queryByRole('button')).toBeNull();
-    expect(names()).toEqual(['GET /v1/web/session']);
+    // 1130: signed in, the documents gate reads terms.pending first (none here); nothing about the request is sent
+    expect(names()).toEqual(['GET /v1/web/session', 'terms.pending']);
   });
 
   it('expired / unknown request (404) -> expired sentence, no buttons', async () => {
