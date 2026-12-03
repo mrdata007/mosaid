@@ -112,6 +112,39 @@ async function expectTrialBalanced(co: SeededCompany): Promise<void> {
   for (const c of checks) expect(c.diff_centimes, c.code).toBe('0');
 }
 
+/**
+ * S1-1: the opening_account (8900) check row. Under AI it equals the 8900 balance of the entries the AI caller can see,
+ * and differs from the owner's figure by exactly the 8900 lines of the payroll carry-in entries (carry-in and correction).
+ */
+async function expect8900Walled(co: SeededCompany): Promise<void> {
+  const row = 'SELECT actual_centimes::text AS v FROM app.ledger_checks() WHERE code = \'opening_account\'';
+  const visible = `SELECT coalesce(sum(l.debit_centimes - l.credit_centimes), 0)::text AS v
+                     FROM ledger_lines l JOIN ledger_accounts a ON a.company_id = l.company_id AND a.id = l.account_id WHERE a.code = '8900'`;
+  const owner = Number((await one<{ v: string }>(as(co, 'owner'), row)).v);
+  const aiRow = Number((await ai(as(co, 'owner'), row))[0]!.v);
+  const aiVisible = Number((await ai(as(co, 'owner'), visible))[0]!.v);
+  const [hidden] = await admin<{ v: string }>(
+    `SELECT coalesce(sum(l.debit_centimes - l.credit_centimes), 0)::text AS v
+       FROM ledger_lines l JOIN ledger_entries e ON e.company_id = l.company_id AND e.id = l.entry_id
+       JOIN ledger_accounts a ON a.company_id = l.company_id AND a.id = l.account_id
+      WHERE l.company_id = $1 AND a.code = '8900' AND e.source_type = 'ledger_carry_in'
+        AND e.source_event IN ('carry_in:payroll', 'carry_in:payroll_reverse')`, [co.companyId]);
+  expect(aiRow).toBe(aiVisible);
+  expect(owner - aiRow).toBe(Number(hidden!.v));
+}
+
+/** A cash box with a fund, written as the migration login with the owner's context. */
+async function cashBox(co: SeededCompany, fund: number, day: string): Promise<string> {
+  return t.asAdmin(async (x) => {
+    await x(`SELECT set_config('app.company_id', $1, true), set_config('app.user_id', $2, true), set_config('app.device_id', $3, true)`,
+      [co.companyId, co.userIds.owner, co.deviceId]);
+    const [box] = await x<{ id: string }>(`SELECT id::text AS id FROM cash_registers WHERE company_id = $1 LIMIT 1`, [co.companyId]);
+    const reg = box?.id ?? (await x<{ id: string }>(`SELECT app.create_cash_register('Caisse fictive')::text AS id`))[0]!.id;
+    await x(`SELECT app._post_cash($1, 'from_bank', $2, $3::date, 'manual', NULL, 'Fonds fictifs')`, [reg, fund, day]);
+    return reg;
+  });
+}
+
 beforeAll(async () => {
   t = await createTestDb();
   await admin(`SELECT app.admin_verify_legal_parameter(code, valid_from, 'Comptable fictif', '2026-11-30T09:00:00Z', 'Lettre fictive')
@@ -208,6 +241,14 @@ describe('payroll run in Mosaid before the books start (company p)', () => {
       `SELECT count(*)::int AS n FROM ledger_lines l JOIN ledger_entries e ON e.company_id = l.company_id AND e.id = l.entry_id
         WHERE e.source_event = 'carry_in:payroll'`);
     expect(aiLines).toEqual([{ n: 0 }]);
+    // S1-1: the 8900 check row does not give the carried net back to an AI caller.
+    const [h] = await admin<{ v: string }>(
+      `SELECT coalesce(sum(l.debit_centimes - l.credit_centimes), 0)::text AS v FROM ledger_lines l
+         JOIN ledger_entries e ON e.company_id = l.company_id AND e.id = l.entry_id
+         JOIN ledger_accounts a ON a.company_id = l.company_id AND a.id = l.account_id
+        WHERE l.company_id = $1 AND a.code = '8900' AND e.source_event = 'carry_in:payroll'`, [p.companyId]);
+    expect(Number(h!.v)).not.toBe(0);
+    await expect8900Walled(p);
   });
 });
 
@@ -222,6 +263,7 @@ describe('a carried-in run reversed after the start (company r)', () => {
     expect((await carried(r)).filter((l) => l.code !== '8900').map((l) => [l.code, l.net])).toEqual([
       ['4432', -due.wages], ['4441', -due.cnss], ...(due.ir > 0 ? [['44525', -due.ir]] : []),
     ]);
+    await expect8900Walled(r);
 
     await q(as(r, 'owner'), 'SELECT app.payroll_run_reverse_once($1, $2, $3)', [randomUUID(), mar, 'Erreur de saisie fictive']);
     expect(await admin(`SELECT source_event, reason, entry_id FROM ledger_source_events
@@ -235,9 +277,123 @@ describe('a carried-in run reversed after the start (company r)', () => {
     const b = await balances(r);
     for (const code of ['4432', '4441', '44525']) expect(b[code], code).toBe(0);
     await expectTrialBalanced(r);
+    await expect8900Walled(r);
     // Hidden from AI like the carry-in.
     expect((await ai(as(r, 'owner'), `SELECT source_event FROM ledger_entries WHERE source_type = 'ledger_carry_in'`))
       .map((x) => x.source_event)).not.toContain('carry_in:payroll_reverse');
+  });
+});
+
+describe('an occasional payment before the start (company o)', () => {
+  it('carries its withheld IR (44525), hides it from an AI dry run, and a reversal after the start takes it back', async () => {
+    const o = await seedCompany(t, 'Occasionnel avant compta fictif O');
+    await q(as(o, 'owner'), 'SELECT app.set_payroll_enabled(true)');
+    await bankAccount(o);
+    const who = (await one<{ id: string }>(as(o, 'rh'), 'SELECT app.payroll_occasional_payee_save_once($1, $2, $3, $4, $5)::text AS id',
+      [randomUUID(), null, 'Peintre fictif O', 'ZA900001', 'Adresse fictive, Casablanca'])).id;
+    const pay = (await one<{ id: string }>(as(o, 'rh'), 'SELECT app.payroll_occasional_create_once($1, $2, $3, $4, $5, $6)::text AS id',
+      [randomUUID(), who, '2026-03-10', 100000, 'Peinture fictive', 'virement'])).id;
+    await q(as(o, 'rh'), 'SELECT app.payroll_occasional_confirm_once($1, $2)', [randomUUID(), pay]);
+    const wh = Number((await one<{ p: Json }>(as(o, 'rh'), 'SELECT app.payroll_occasional_get($1) AS p', [pay])).p.withholding_centimes);
+    expect(wh).toBeGreaterThan(0);
+
+    // S2-4: a person's dry run lists 44525, an AI caller's does not.
+    const dry = 'SELECT app.ledger_activate(\'2026-04-01\', true, true) AS v';
+    const codes = (v: Json) => (v.carry_in_totals as Json[]).map((x) => x.account as string);
+    expect(codes((await one<{ v: Json }>(as(o, 'owner'), dry)).v)).toContain('44525');
+    expect(codes((await ai(as(o, 'owner'), dry))[0]!.v)).not.toContain('44525');
+
+    await q(as(o, 'owner'), ACTIVATE, [randomUUID(), '2026-04-01']);
+    expect((await carried(o)).map((l) => [l.code, l.net])).toEqual([['44525', -wh], ['8900', wh]]);
+    await expect8900Walled(o);
+
+    await q(as(o, 'owner'), 'SELECT app.payroll_occasional_reverse_once($1, $2, $3)', [randomUUID(), pay, 'Erreur fictive']);
+    expect((await carried(o, 'carry_in:payroll_reverse')).map((l) => [l.code, l.net])).toEqual([['44525', wh], ['8900', -wh]]);
+    expect((await balances(o))['44525']).toBe(0);
+    await expectTrialBalanced(o);
+    await expect8900Walled(o);
+  });
+});
+
+describe('pre-start wages and an advance paid in cash (company c)', () => {
+  it('the box is carried once by carry_in:cash, the liability once by carry_in:payroll', async () => {
+    const c = await seedCompany(t, 'Paie espèces avant compta fictive C');
+    await q(as(c, 'owner'), 'SELECT app.set_payroll_enabled(true)');
+    const FUND = 2000000;
+    const CASH_WAGE = 100000;
+    const CASH_ADV = 30000;
+    const box = await cashBox(c, FUND, '2026-01-05');
+    const emp = await employee(c, 'Ouvrier espèces fictif C', 500000, false);
+    const feb = await postMonth(c, 2026, 2, [[emp, {}]]);
+    const due = await dues(c, feb);
+    await q(as(c, 'rh'), PAY, [randomUUID(), feb, 'wages', 'especes', '2026-02-28', CASH_WAGE, null, box, null, 'Paie espèces fictive']);
+    await q(as(c, 'rh'), GIVE_ADV, [randomUUID(), emp, CASH_ADV, '2026-03-05', 'especes', null, box, 'next', null, 'Avance espèces fictive']);
+    await q(as(c, 'owner'), ACTIVATE, [randomUUID(), '2026-04-01']);
+
+    const cashIn = await admin<{ code: string; net: number }>(
+      `SELECT a.code, sum(l.debit_centimes - l.credit_centimes)::int AS net FROM ledger_lines l
+         JOIN ledger_entries e ON e.company_id = l.company_id AND e.id = l.entry_id
+         JOIN ledger_accounts a ON a.company_id = l.company_id AND a.id = l.account_id
+        WHERE l.company_id = $1 AND e.source_event = 'carry_in:cash' AND l.cash_register_id = $2 GROUP BY a.code`, [c.companyId, box]);
+    expect(cashIn).toHaveLength(1);
+    expect(cashIn[0]!.net).toBe(FUND - CASH_WAGE - CASH_ADV);
+    // Every line on the box's account in the books: only the cash carry-in.
+    const [boxTotal] = await admin<{ net: number }>(
+      `SELECT coalesce(sum(l.debit_centimes - l.credit_centimes), 0)::int AS net FROM ledger_lines l
+         JOIN ledger_accounts a ON a.company_id = l.company_id AND a.id = l.account_id WHERE l.company_id = $1 AND a.code = $2`,
+      [c.companyId, cashIn[0]!.code]);
+    expect(boxTotal!.net).toBe(FUND - CASH_WAGE - CASH_ADV);
+    const pay = (await carried(c)).filter((l) => l.code !== '8900').map((l) => [l.code, l.net]);
+    expect(pay).toEqual([
+      ['3431', CASH_ADV], ['4432', -(due.wages - CASH_WAGE)], ['4441', -due.cnss], ...(due.ir > 0 ? [['44525', -due.ir]] : []),
+    ]);
+    await expectTrialBalanced(c);
+  });
+});
+
+describe('a run posted and reversed before the activation (company z)', () => {
+  it('carries nothing for payroll, and no correction', async () => {
+    const z = await seedCompany(t, 'Paie annulée avant compta fictive Z');
+    await q(as(z, 'owner'), 'SELECT app.set_payroll_enabled(true)');
+    const emp = await employee(z, 'Ouvrier fictif Z', 600000, false);
+    const mar = await postMonth(z, 2026, 3, [[emp, {}]]);
+    await q(as(z, 'owner'), 'SELECT app.payroll_run_reverse_once($1, $2, $3)', [randomUUID(), mar, 'Erreur de saisie fictive']);
+    await q(as(z, 'owner'), ACTIVATE, [randomUUID(), '2026-04-01']);
+    expect(await carried(z)).toEqual([]);
+    expect(await carried(z, 'carry_in:payroll_reverse')).toEqual([]);
+    expect(await admin(`SELECT source_event, reason FROM ledger_source_events WHERE company_id = $1 AND source_type = 'pay_run'
+                         ORDER BY source_event`, [z.companyId]))
+      .toEqual([{ source_event: 'post', reason: 'before_start' }, { source_event: 'reverse', reason: 'before_start' }]);
+    await expectTrialBalanced(z);
+  });
+});
+
+describe('a carried run that took an advance back, reversed after the start (company v)', () => {
+  it('3431 goes back to the open amount of the advance, 4432 to zero', async () => {
+    const v = await seedCompany(t, 'Paie avance avant compta fictive V');
+    await q(as(v, 'owner'), 'SELECT app.set_payroll_enabled(true)');
+    const bank = await bankAccount(v);
+    const ADV = 100000;
+    const emp = await employee(v, 'Ouvrier avance fictif V', 600000, false);
+    const adv = (await one<{ id: string }>(as(v, 'owner'), GIVE_ADV,
+      [randomUUID(), emp, ADV, '2026-02-10', 'virement', bank, null, 'next', null, 'Avance fictive V'])).id;
+    const ref = (await one<{ r: Json }>(as(v, 'rh'), 'SELECT app.salary_advance_get($1) AS r', [adv])).r.display_number;
+    const mar = await postMonth(v, 2026, 3, [[emp, { advances: [{ ref, amount_centimes: ADV }] }]]);
+    expect((await one<{ r: Json }>(as(v, 'rh'), 'SELECT app.salary_advance_get($1) AS r', [adv])).r).toMatchObject({ remaining_centimes: 0 });
+    const due = await dues(v, mar);
+    await q(as(v, 'owner'), ACTIVATE, [randomUUID(), '2026-04-01']);
+    // Given and taken back before the start: no 3431 line.
+    expect((await carried(v)).map((l) => l.code)).not.toContain('3431');
+    expect((await balances(v))['4432']).toBe(-due.wages);
+
+    await q(as(v, 'owner'), 'SELECT app.payroll_run_reverse_once($1, $2, $3)', [randomUUID(), mar, 'Erreur de saisie fictive']);
+    const open = Number((await one<{ r: Json }>(as(v, 'rh'), 'SELECT app.salary_advance_get($1) AS r', [adv])).r.remaining_centimes);
+    expect(open).toBe(ADV);
+    const b = await balances(v);
+    expect(b['3431']).toBe(open);
+    expect(b['4432']).toBe(0);
+    await expectTrialBalanced(v);
+    await expect8900Walled(v);
   });
 });
 

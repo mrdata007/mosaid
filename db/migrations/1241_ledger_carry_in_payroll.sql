@@ -19,6 +19,10 @@
 --     exactly the entries it got before.
 --   * app._ledger_ai_hidden_entries, restated from 1166_ledger_per_bank_reports.sql:66: the payroll carry-in entry (and
 --     its correction below) is pay data: hidden whole from an AI caller, like a pay_run entry.
+--   * app._ledger_checks_activation, restated from 0324_sales_vat_exemptions.sql:647: the opening_account (8900) row
+--     leaves out the AI-hidden entries (the payroll carry-in's counter-line sits on 8900).
+--   * app.ledger_activate, restated from 0730_cost_basis_switch_ledger_and_projects.sql:146: carry_in_totals leaves out
+--     the AI-hidden entries for an AI caller (a person still sees the payroll lines in the dry run).
 --   * app._ledger_checks_payroll, restated from 1035_payroll_c8_shared_hooks.sql:821: payroll_net_due and
 --     payroll_advances_open count the carried-in balance in their expected figure (else they would show it as a diff).
 --   * app._ledger_payroll_carry_reverse + two AFTER INSERT triggers: a run (or occasional payment) posted before the
@@ -26,8 +30,7 @@
 --     carried balances are taken back by one correction entry 'carry_in:payroll_reverse' (journal OD, dated the day of
 --     the reversal, never before the start), against the same opening_balance account. Without it the carried 4432 /
 --     4441 / 44525 of a cancelled run would stay owed forever.
--- ledger_activate (0730_cost_basis_switch_ledger_and_projects.sql:146) is not restated: its dry run already lists every
--- carry-in line by account (carry_in_totals), the payroll ones included.
+-- For a person, ledger_activate's dry run lists every carry-in line by account (carry_in_totals), the payroll ones included.
 
 -- ---------------------------------------------------------------------------------------------
 -- 1. The stored lines of the payroll events pending before the start
@@ -379,6 +382,8 @@ CREATE FUNCTION app._ledger_payroll_carry_reverse() RETURNS trigger
     IF NOT FOUND OR v_set.books_start IS NULL OR NEW.event_date >= v_set.books_start THEN
       RETURN NULL;
     END IF;
+    -- "A carry_in:payroll entry exists" stands for "this run was carried in by 1241": a reversible run is unpaid
+    -- (payments_exist refuses otherwise), so its post always leaves a non-zero 4432 line in the carry-in.
     IF NOT EXISTS (SELECT 1 FROM public.ledger_source_events ev
                     WHERE ev.company_id = NEW.company_id AND ev.source_type = v_type AND ev.source_id = v_id
                       AND ev.source_event = 'post' AND ev.reason = 'before_start' AND ev.entry_id IS NULL)
@@ -409,9 +414,10 @@ CREATE FUNCTION app._ledger_payroll_carry_reverse() RETURNS trigger
     ELSIF v_net < 0 THEN
       v_lines := v_lines || jsonb_build_array(jsonb_build_object('account_id', v_open, 'debit', -v_net, 'label', 'Report de paie annulé'));
     END IF;
+    -- 'slide': a locked month moves the correction to the first open day, so it never blocks a reversal that main allows.
     v_day := greatest(v_set.books_start, app.today());
     PERFORM app._ledger_post(NEW.company_id, 'OD', v_day, v_day, 'auto', 'ledger_carry_in', v_id, 'carry_in:payroll_reverse',
-                             left('Report de paie annulé : ' || NEW.label, 200), v_lines, 'refuse');
+                             left('Report de paie annulé : ' || NEW.label, 200), v_lines, 'slide');
     RETURN NULL;
   END
   $$;
@@ -422,3 +428,161 @@ CREATE TRIGGER ledger_pay_run_events_carry_reverse AFTER INSERT ON public.ledger
   FOR EACH ROW WHEN (NEW.event = 'reverse') EXECUTE FUNCTION app._ledger_payroll_carry_reverse();
 CREATE TRIGGER ledger_occasional_payment_events_carry_reverse AFTER INSERT ON public.ledger_occasional_payment_events
   FOR EACH ROW WHEN (NEW.event = 'reverse') EXECUTE FUNCTION app._ledger_payroll_carry_reverse();
+
+-- ---------------------------------------------------------------------------------------------
+-- 6. Activation checks: the 8900 row behind the AI wall
+-- ---------------------------------------------------------------------------------------------
+-- Restated from 0324_sales_vat_exemptions.sql:647; one change: the opening_account sum leaves out the entries an AI
+-- caller never sees (the payroll carry-in puts its counter-line on 8900: the raw sum minus the trial balance would give
+-- the pay back). A person gets '{}' from the rule: nothing changes for people.
+CREATE OR REPLACE FUNCTION app._ledger_checks_activation(p_as_of date DEFAULT NULL)
+  RETURNS TABLE (code text, label text, expected_centimes bigint, actual_centimes bigint, diff_centimes bigint, blocking boolean)
+  LANGUAGE plpgsql STABLE SECURITY DEFINER
+  SET search_path = app, public, pg_temp
+  AS $$
+  #variable_conflict use_column
+  DECLARE
+    v_company uuid := app.current_company_id();
+    v_set     public.ledger_settings;
+    v_n       bigint;
+    v_bal     bigint;
+    v_open    uuid;
+  BEGIN
+    PERFORM app.require_permission('ledger.view');
+    SELECT * INTO v_set FROM public.ledger_settings s WHERE s.company_id = v_company;
+    IF NOT FOUND OR v_set.books_start IS NULL THEN
+      RETURN;
+    END IF;
+    SELECT count(*) INTO v_n FROM app._ledger_pending_events(v_company) p WHERE p_as_of IS NULL OR p.event_date <= p_as_of;
+    RETURN QUERY SELECT 'events_posted'::text, 'Documents sans écriture ni raison de saut'::text, 0::bigint, v_n, v_n, true;
+    v_open := (app._ledger_rule(v_company, 'opening_balance')).account_id;
+    SELECT coalesce(sum(l.debit_centimes - l.credit_centimes), 0)::bigint INTO v_bal
+      FROM public.ledger_lines l WHERE l.company_id = v_company AND l.account_id = v_open AND (p_as_of IS NULL OR l.entry_date <= p_as_of)
+       AND l.entry_id <> ALL (app._ledger_ai_hidden_entries(v_company));
+    RETURN QUERY SELECT 'opening_account'::text, 'Bilan d''ouverture déséquilibré (compte 8900)'::text, 0::bigint, v_bal, v_bal, false;
+    RETURN QUERY
+      SELECT 'vat_exemption_history_ambiguous:' || h.line_id::text,
+             format('Justificatif de TVA manquant sur la facture %s, ligne %s', h.invoice_id, h.line_position),
+             0::bigint, h.ht_centimes, h.ht_centimes, false
+        FROM app._ledger_sales_vat_history(v_company,v_set.books_start,p_as_of) h
+       WHERE NOT h.out_of_scope;
+  END
+  $$;
+ALTER FUNCTION app._ledger_checks_activation(date) OWNER TO app_owner;
+REVOKE EXECUTE ON FUNCTION app._ledger_checks_activation(date) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION app._ledger_checks_activation(date) TO app_user;
+
+-- ---------------------------------------------------------------------------------------------
+-- 7. Activation: the carried-in totals behind the AI wall
+-- ---------------------------------------------------------------------------------------------
+-- Restated from 0730_cost_basis_switch_ledger_and_projects.sql:146; one change: carry_in_totals leaves out the entries an
+-- AI caller never sees (the payroll carry-in), so a dry run by an AI channel or a connector lists no payroll account. A
+-- person gets every line as before. The stored ledger_activations.result keeps what the caller got; no registry op
+-- returns it or its audit row (ledger.ts reads the table only for EXISTS; no op reads audit_log for this table).
+CREATE OR REPLACE FUNCTION app.ledger_activate(p_books_start date, p_recovers_vat boolean, p_dry_run boolean DEFAULT false) RETURNS jsonb
+  LANGUAGE plpgsql VOLATILE SECURITY DEFINER
+  SET search_path = app, public, pg_temp
+  AS $$
+  DECLARE
+    v_company  uuid;
+    v_set      public.ledger_settings;
+    v_basis    text;
+    v_t0       timestamptz := clock_timestamp();
+    v_carry    integer := 0;
+    v_replayed integer := 0;
+    v_totals   jsonb := '[]'::jsonb;
+    v_all      jsonb;
+    v_bad      jsonb;
+    v_ok       boolean;
+    v_res      jsonb;
+    v_ms       bigint;
+    v_id       uuid;
+  BEGIN
+    PERFORM app.require_permission('periods.close');
+    v_company := app.require_owner();
+    IF p_books_start IS NULL OR p_recovers_vat IS NULL OR p_dry_run IS NULL THEN
+      RAISE EXCEPTION 'invalid_event';
+    END IF;
+    IF extract(day FROM p_books_start) <> 1 OR p_books_start > app.today() OR p_books_start < DATE '2000-01-01' THEN
+      RAISE EXCEPTION 'invalid_date';
+    END IF;
+    -- First lock: the company row FOR NO KEY UPDATE (0730 / W3-A5: serializes with set_company_cost_basis_once
+    -- and switch_cost_basis_to_ht without blocking FK FOR KEY SHARE checks on concurrent company inserts),
+    -- then the company's ledger_settings switch row.
+    PERFORM 1 FROM public.companies c WHERE c.id = v_company FOR NO KEY UPDATE;
+    SELECT * INTO v_set FROM public.ledger_settings s WHERE s.company_id = v_company FOR UPDATE;
+    IF NOT FOUND THEN
+      RAISE EXCEPTION 'not_found';
+    END IF;
+    IF v_set.live THEN
+      RAISE EXCEPTION 'already_decided';
+    END IF;
+    IF EXISTS (SELECT 1 FROM public.ledger_activations a WHERE a.company_id = v_company) THEN
+      RAISE EXCEPTION 'invalid_transition';   -- paused: switch back on with ledger_resume_once
+    END IF;
+    SELECT c.cost_basis::text INTO v_basis FROM public.companies c WHERE c.id = v_company;
+    IF v_basis = 'ttc' AND (p_recovers_vat OR EXISTS (SELECT 1 FROM public.invoices i
+                                                       WHERE i.company_id = v_company AND i.status = 'posted' AND i.vat_centimes > 0)) THEN
+      RAISE EXCEPTION 'basis_conflict';
+    END IF;
+    -- Enforce CLI-only activation BEFORE any fiscal-year, carry-in or replay work (D6 / Finding 5).
+    IF coalesce(current_setting('app.ledger_cli', true), '') <> 'on'
+       AND app._ledger_requires_cli_activation(v_company, p_books_start) THEN
+      RAISE EXCEPTION 'ledger_cli_required';
+    END IF;
+
+    BEGIN
+      -- books start + live first: the posters and the checks read both; a dry run rolls all of this back.
+      UPDATE public.ledger_settings s SET books_start = p_books_start, live = true, live_at = now(), updated_at = now()
+       WHERE s.company_id = v_company;
+      -- Step 2: freeze the nature of every item that has movements; the fiscal years from the start to the next one.
+      PERFORM app._item_nature(x.item_id)
+        FROM (SELECT DISTINCT m.item_id FROM public.stock_movements m WHERE m.company_id = v_company) x;
+      PERFORM app._ledger_ensure_period(v_company, p_books_start);
+      PERFORM app._ledger_ensure_period(v_company, (p_books_start + interval '1 year')::date);
+      -- Steps 3 and 4.
+      v_carry := app._ledger_carry_in(v_company, p_books_start);
+      SELECT coalesce(jsonb_agg(jsonb_build_object('account', q.code, 'name', q.name, 'debit', q.dr, 'credit', q.cr) ORDER BY q.code), '[]'::jsonb) INTO v_totals
+        FROM (SELECT a.code, a.name, sum(l.debit_centimes)::bigint AS dr, sum(l.credit_centimes)::bigint AS cr
+                FROM public.ledger_lines l
+                JOIN public.ledger_entries e ON e.company_id = l.company_id AND e.id = l.entry_id
+                JOIN public.ledger_accounts a ON a.company_id = l.company_id AND a.id = l.account_id
+               WHERE l.company_id = v_company AND e.source_type = 'ledger_carry_in'
+                 AND l.entry_id <> ALL (app._ledger_ai_hidden_entries(v_company))
+               GROUP BY a.code, a.name) q;
+      v_replayed := app._ledger_replay(v_company, p_books_start);
+      -- Step 5.
+      SELECT c.p_all, c.p_bad INTO v_all, v_bad FROM app._ledger_checks_json() c;
+      v_ok := jsonb_array_length(v_bad) = 0;
+      v_res := jsonb_build_object('ok', v_ok, 'dry_run', p_dry_run, 'books_start', p_books_start,
+                                  'carry_in_entries', v_carry, 'carry_in_totals', v_totals, 'events_replayed', v_replayed,
+                                  'checks', v_all, 'diffs', v_bad);
+      IF p_dry_run THEN
+        RAISE EXCEPTION 'dry run' USING ERRCODE = 'P0A01';
+      END IF;
+    EXCEPTION WHEN SQLSTATE 'P0A01' THEN
+      NULL;   -- the sub-transaction is rolled back; v_res keeps its value
+    END;
+
+    v_ms := round(extract(epoch FROM clock_timestamp() - v_t0) * 1000)::bigint;
+    IF p_dry_run THEN
+      -- D6: a dry run exceeding 10 s classifies the dossier as CLI-only for subsequent HTTP calls.
+      IF v_ms > 10000 THEN
+        UPDATE public.ledger_settings s SET cli_activation_required = true, updated_at = now()
+         WHERE s.company_id = v_company;
+      END IF;
+      RETURN v_res || jsonb_build_object('ms', v_ms);
+    END IF;
+    IF NOT v_ok THEN
+      RAISE EXCEPTION 'ledger_mismatch' USING DETAIL = (SELECT string_agg(d ->> 'code', ', ') FROM jsonb_array_elements(v_bad) d);
+    END IF;
+    v_res := v_res || jsonb_build_object('ms', v_ms);
+    INSERT INTO public.ledger_activations (company_id, books_start, recovers_vat, result, by)
+    VALUES (v_company, p_books_start, p_recovers_vat, v_res, app.current_user_id())
+    RETURNING id INTO v_id;
+    RETURN v_res || jsonb_build_object('activation_id', v_id);
+  END
+  $$;
+ALTER FUNCTION app.ledger_activate(date, boolean, boolean) OWNER TO app_owner;
+REVOKE EXECUTE ON FUNCTION app.ledger_activate(date, boolean, boolean) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION app.ledger_activate(date, boolean, boolean) TO app_user;
