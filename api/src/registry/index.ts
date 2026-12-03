@@ -53,6 +53,8 @@ import { PAYROLL_OCCASIONAL_ENTRIES } from './payroll-occasional.js';
 import { PAYROLL_CNSS_ENTRIES, PAYROLL_CNSS_INTERNAL_ENTRIES } from './payroll-cnss.js';
 // Payroll C11 (1110-1111): the annual salary declaration
 import { PAYROLL_DTS_ENTRIES, PAYROLL_DTS_INTERNAL_ENTRIES } from './payroll-dts.js';
+// 1177-1179: the opening year to date of a mid-year start
+import { PAYROLL_OPENING_ENTRIES } from './payroll-opening.js';
 import { LEDGER_ENTRIES } from './ledger.js';
 // Pre-wiring 2026-11-25 (lanes L2, L3): empty lists, the lane fills them
 import { CHECKS_ENTRIES } from './checks.js';
@@ -128,6 +130,8 @@ export const REGISTRY: ReadonlyMap<string, RegistryEntry> = toRegistry([
   ...PAYROLL_CNSS_ENTRIES,
   // Payroll C11 (1110-1111): the annual salary declaration (DGI état 9421)
   ...PAYROLL_DTS_ENTRIES,
+  // 1177-1179: the opening year to date of a mid-year start
+  ...PAYROLL_OPENING_ENTRIES,
   // sage-task-3
   ...BANK_STATEMENT_ENTRIES,
   // Onboarding

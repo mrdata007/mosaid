@@ -1,6 +1,7 @@
 # Mosaid CI: every pull request into main, and every push to main, runs the same checks the lead
 # ran by hand on Ali's computer. A pull request can merge only when this is green (branch protection).
-# Minutes: Linux jobs ~25-40 min in total; the Windows screen-test job is the expensive one (Windows
+# Minutes: db and api run in 4 parallel parts each (vitest --shard), so the slowest Linux job is ~1/4 of
+# the old single job; total minutes are about the same (free for a public repo). The Windows screen-test job is the expensive one (Windows
 # minutes count double), so it runs on pull requests into main only, not on every branch push.
 name: CI
 
@@ -74,13 +75,25 @@ jobs:
           path: pv-replay.json
 
   unit:
-    name: Typecheck + unit tests (${{ matrix.pkg }}, PGlite)
+    name: Typecheck + unit tests (${{ matrix.pkg }}, PGlite, part ${{ matrix.shard }}/${{ matrix.shards }})
     runs-on: ubuntu-latest
     timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
-        pkg: [contract, knowledge, db, api, web]
+        # db and api run in 4 parallel parts (vitest --shard); the small packages in one.
+        include:
+          - { pkg: contract, shard: 1, shards: 1 }
+          - { pkg: knowledge, shard: 1, shards: 1 }
+          - { pkg: web, shard: 1, shards: 1 }
+          - { pkg: db, shard: 1, shards: 4 }
+          - { pkg: db, shard: 2, shards: 4 }
+          - { pkg: db, shard: 3, shards: 4 }
+          - { pkg: db, shard: 4, shards: 4 }
+          - { pkg: api, shard: 1, shards: 4 }
+          - { pkg: api, shard: 2, shards: 4 }
+          - { pkg: api, shard: 3, shards: 4 }
+          - { pkg: api, shard: 4, shards: 4 }
     steps:
       - uses: actions/checkout@v4
       - name: Fetch historical schemas for the settlement upgrade tests
@@ -101,11 +114,12 @@ jobs:
           for p in contract knowledge db api; do (cd $p && npm ci); done
           if [ "${{ matrix.pkg }}" = web ]; then (cd web && npm ci); fi
       - name: Typecheck
+        if: matrix.shard == 1
         working-directory: ${{ matrix.pkg }}
         run: npx tsc --noEmit -p .
       - name: Tests
         working-directory: ${{ matrix.pkg }}
-        run: npx vitest run --maxWorkers=2 --hookTimeout=180000
+        run: npx vitest run --maxWorkers=2 --hookTimeout=180000 --shard=${{ matrix.shard }}/${{ matrix.shards }}
       - name: Lint and build (web)
         if: matrix.pkg == 'web'
         working-directory: web
@@ -114,13 +128,15 @@ jobs:
           npm run build
 
   postgres16:
-    name: Tests on PostgreSQL 16 (${{ matrix.pkg }})
+    name: Tests on PostgreSQL 16 (${{ matrix.pkg }}, part ${{ matrix.shard }}/4)
     runs-on: ubuntu-latest
     timeout-minutes: 75
     strategy:
       fail-fast: false
       matrix:
+        # 4 parallel parts per package (vitest --shard); each part has its own Postgres service.
         pkg: [db, api]
+        shard: [1, 2, 3, 4]
     services:
       postgres:
         image: postgres:16.16
@@ -151,7 +167,7 @@ jobs:
         run: for p in contract knowledge db api; do (cd $p && npm ci); done
       - name: Tests (PG16)
         working-directory: ${{ matrix.pkg }}
-        run: npx vitest run --maxWorkers=2 --hookTimeout=180000
+        run: npx vitest run --maxWorkers=2 --hookTimeout=180000 --shard=${{ matrix.shard }}/4
 
   screens:
     name: Screen tests (Windows, Playwright)

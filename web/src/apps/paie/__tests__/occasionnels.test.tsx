@@ -14,6 +14,7 @@ import {
   payrollOccasionalRate,
   payrollOccasionalReverse,
   payrollOccasionalYear,
+  payrollPaymentSources,
   type OpOutput,
 } from '@erp/contract';
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
@@ -38,6 +39,8 @@ const P2 = '00000000-0000-4000-8000-00000000d002';
 const NEW = '00000000-0000-4000-8000-00000000d009';
 const PAYEE = '00000000-0000-4000-8000-00000000e001';
 const NEW_PAYEE = '00000000-0000-4000-8000-00000000e009';
+const BANK_1 = '00000000-0000-4000-8000-00000000b001';
+const BANK_2 = '00000000-0000-4000-8000-00000000b002';
 const VIEW = ['employees.view', 'wages.view', 'payroll.view'];
 const RH = [...VIEW, 'employees.edit', 'wages.edit', 'payroll.prepare', 'payroll.pay'];
 const T = { timeout: 10_000 };
@@ -72,11 +75,13 @@ function strict(e: FixtureEntry): FixtureEntry {
   };
 }
 
-function renderAt(path: string, o: { permissions?: string[]; isOwner?: boolean; rows?: Row[]; get?: Payment; first?: FixtureEntry[] } = {}) {
+function renderAt(path: string, o: { permissions?: string[]; isOwner?: boolean; rows?: Row[]; get?: Payment; first?: FixtureEntry[]; bankAccounts?: OpOutput<typeof payrollPaymentSources>['bankAccounts']; defaultBankAccountId?: string | null } = {}) {
+  const banks = o.bankAccounts ?? [{ id: BANK_1, label: 'Attijari Principal', bankName: 'Attijariwafa', ribLast4: '1111', isDefault: true }];
   const transport = fixtureTransport([
     ...(o.first ?? []).map(strict),
     fixture(mePermissions, o.permissions ?? RH),
     ...[
+      fixture(payrollPaymentSources, { bankAccounts: banks, cashRegisters: [], defaultBankAccountId: o.defaultBankAccountId ?? banks[0]?.id ?? null, today: '2026-11-20' }),
       fixture(payrollOccasionalList, (i) => (i.year === 2026 ? (o.rows ?? [row(), row({ id: P2, payeeName: 'Khadija Démo', status: 'brouillon', number: null, confirmedAt: null })]) : [])),
       // No legal row for 2025: the server answers parameter_missing (409).
       { op: payrollOccasionalRate, answer: (i: unknown) => ((i as { on: string }).on.startsWith('2025')
@@ -258,5 +263,31 @@ describe('Paiements occasionnels', { timeout: 60_000 }, () => {
     expect(screen.getAllByText('مؤكد').length).toBeGreaterThan(0);
     expect(screen.getByRole('button', { name: 'أداء جديد' })).toBeInTheDocument();
     expect(document.body.textContent).not.toMatch(/\bocc\.[a-z]/);
+  });
+
+  it('multi-bank company shows bank picker and sends chosen bankAccountId on payroll.occasional_create (FR + AR labels)', async () => {
+    const { user, calls } = renderAt('/a/paie/occasionnels?y=2026', {
+      bankAccounts: [
+        { id: BANK_1, label: 'Attijari Principal', bankName: 'Attijariwafa', ribLast4: '1111', isDefault: true },
+        { id: BANK_2, label: 'BMCE Secondaire', bankName: 'BMCE Bank', ribLast4: '2222', isDefault: false },
+      ],
+      defaultBankAccountId: BANK_1,
+      get: payment({ id: NEW, status: 'brouillon', number: null, confirmedAt: null }),
+    });
+    await user.click(await screen.findByRole('button', { name: 'Nouveau paiement' }, T));
+    const dialog = await screen.findByRole('dialog', {}, T);
+    await user.selectOptions(within(dialog).getByLabelText('Bénéficiaire'), PAYEE);
+    const bankSelect = await within(dialog).findByLabelText('Compte bancaire', {}, T);
+    expect(bankSelect).toHaveValue(BANK_1);
+    await user.selectOptions(bankSelect, BANK_2);
+    await user.type(within(dialog).getByLabelText('Travail fait'), 'Maçonnerie B2');
+    await user.type(within(dialog).getByLabelText('Montant brut (DH)'), '500');
+    await user.click(within(dialog).getByRole('button', { name: 'Préparer' }));
+    await waitFor(() => expect(calls('payroll.occasional_create')).toHaveLength(1), T);
+    expect(calls('payroll.occasional_create')[0]!.input).toMatchObject({ payeeId: PAYEE, bankAccountId: BANK_2, grossCentimes: 50_000 });
+
+    await setLanguage('ar');
+    const { i18n } = await import('../../../i18n');
+    expect(i18n.t('occ.bankAccount', { ns: 'paie' })).toBe('الحساب البنكي');
   });
 });

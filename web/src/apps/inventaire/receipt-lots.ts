@@ -124,6 +124,8 @@ export async function checkedReceiptPost<T>(client: ApiClient, receiptId: string
 export function receiptRefusalText(e: unknown): string | null {
   if (e instanceof ReceiptRefusal) return e.text;
   if (e instanceof ApiFailure && e.code === 'batch_required') return t('batchRequired');
+  // 1240 (P1-1): the lot exists with another expiry; the whole receipt was refused
+  if (e instanceof ApiFailure && e.code === 'batch_expiry_conflict') return i18n.t('errors.batch_expiry_conflict', { ns: 'inventaire' });
   return null;
 }
 

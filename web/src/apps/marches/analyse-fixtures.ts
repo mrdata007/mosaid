@@ -102,7 +102,7 @@ export function analyseServer(opts: AnalyseOptions = {}) {
   const entries: FixtureEntry[] = [
     entry(marchesRecoHistoryList, (q) => {
       const f = q.filters ?? [];
-      const res = f.filter((x) => x === 'gagne' || x === 'perdu');
+      const res: string[] = f.filter((x) => x === 'gagne' || x === 'perdu');
       const nat = f.filter((x) => x === 'travaux' || x === 'fournitures' || x === 'services');
       const all = rows.filter((r) => (!res.length || res.includes(r.result)) && (!nat.length || nat.includes(r.nature))).sort((a, b) => (a.decidedOn < b.decidedOn ? 1 : a.decidedOn > b.decidedOn ? -1 : 0));
       const offset = q.offset ?? 0;

@@ -30,6 +30,8 @@ export const AUDITED_TABLES = [
   'salary_advance_recoveries',
   'pay_run_payments',
   'payroll_transfer_batches',
+  // 1171 (P1-12): the owner's voids of exported transfer files (reason masked).
+  'payroll_transfer_batch_voids',
   // 1120: CNSS préétablis (A03 masked), their lines (number and line masked), the declarations handed out (sha256 masked).
   'cnss_preetablis',
   'cnss_preetabli_lines',
@@ -39,6 +41,8 @@ export const AUDITED_TABLES = [
   'payroll_dts_declarants',
   'employee_pay_identities',
   'payroll_ir_remittances',
+  // 1177: the opening year to date of a mid-year start (amounts and note masked)
+  'payroll_opening_ytd',
   // Ledger (0230): the chart, journals, years, months and company switches (entries / lines are NOT_AUDITED).
   'ledger_accounts',
   'ledger_journals',

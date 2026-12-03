@@ -1283,7 +1283,6 @@ describe('Release Bar R3 — 21 Golden Money & VAT Reference Cases', () => {
         customerId: c.p.customer, from: '2026-09-01', to: '2026-09-30',
       });
       closingCentimes = statement.closingCentimes;
-      expect([0, 200_000]).toContain(closingCentimes);
     });
 
     it('G16a: open invoice balance, aging, credit exposure, and VAT return all reconcile to 0 due', async () => {
@@ -1298,9 +1297,9 @@ describe('Release Bar R3 — 21 Golden Money & VAT Reference Cases', () => {
       expect(vatReturnTotal(ret, 'due')).toBe(0);
     });
 
-    // Known S1 bug #95: app.customer_statement ignores CGI 2026 RAS withholding and permanently shows +200 000 c.
-    it.fails('G16b (#95): customers.statement reconciles to closingCentimes = 0 after certified RAS withholding', () => {
-      expect(closingCentimes).not.toBe(200_000);
+    // #95 fixed by PR #173 (migration 0900_customer_statement_ras): the statement adds a 'ras' credit line, so it closes at 0.
+    it('G16b (#95): customers.statement reconciles to closingCentimes = 0 after certified RAS withholding', () => {
+      expect(closingCentimes).toBe(0);
     });
   });
 
@@ -1457,16 +1456,15 @@ describe('Release Bar R3 — 21 Golden Money & VAT Reference Cases', () => {
       }>('contracts.dossier', owner, { contractId });
       heldAfterRelease = afterDossier.blocked.retenueHeldCentimes;
       outstandingCentimes = afterDossier.billing.outstandingCentimes;
-      expect([17_484_000, 16_524_000]).toContain(outstandingCentimes);
     });
 
     it('G17a: releasing D1 leaves exactly 1 476 000 c held from the 2 436 000 c cap', () => {
       expect(heldAfterRelease).toBe(1_476_000);
     });
 
-    // Known S2 bug #103: contracts.dossier drops released retenue from both retenueHeldCentimes and outstandingCentimes.
-    it.fails('G17b (#103): contracts.dossier includes released unpaid retenue (960 000 c) in billing.outstandingCentimes', () => {
-      expect(outstandingCentimes).not.toBe(16_524_000);
+    // #103 fixed by PR #265 (migrations 1140/1141): app.contract_dossier subtracts only retenue still held, so the released unpaid 960 000 c stays owed.
+    it('G17b (#103): contracts.dossier includes released unpaid retenue (960 000 c) in billing.outstandingCentimes', () => {
+      expect(outstandingCentimes).toBe(17_484_000);
     });
   });
 
