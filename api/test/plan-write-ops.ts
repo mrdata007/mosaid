@@ -63,6 +63,8 @@ export const PLAN_WRITE_OPS: readonly string[] = [
   'company.enable_voice_chat',
   'company.owner_transfer_cancel',
   'company.owner_transfer_confirm',
+  // 1086: internal, stamps the security e-mail of a transfer (a write)
+  'company.owner_transfer_mail_to',
   'company.owner_transfer_request',
   'company.set_ai_connectors',
   'company.set_ai_drafts',
