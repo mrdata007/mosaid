@@ -98,7 +98,7 @@
       "owner_transfer_expired": "Cette demande de transfert a expiré.",
       "nominee_no_pin": "Cette personne n'a pas encore de code PIN : elle doit d'abord activer son compte.",
       "nominee_pin_reset": "Le code PIN de cette personne a été réinitialisé il y a moins de 7 jours. Attendez 7 jours avant un transfert.",
-      "nominee_no_recovery": "Cette personne doit d'abord ajouter un e-mail vérifié ou un numéro de téléphone à son compte : un propriétaire doit pouvoir récupérer son accès.",
+      "nominee_no_recovery": "Cette personne doit d'abord ajouter un e-mail vérifié à son compte : un propriétaire doit pouvoir récupérer son accès.",
       "forbidden_role": "Seul le propriétaire peut lancer ou annuler un transfert.",
       "generic": "Le transfert n'a pas pu être enregistré. Réessayez."
     }

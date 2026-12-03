@@ -82,13 +82,15 @@ describe('API: security e-mails to the giving owner', () => {
     await t.asAdmin(async (q) => {
       for (const [idx, uid] of [A.userIds.owner, A.userIds.office, A.userIds.admin].entries()) {
         await q(
-          `INSERT INTO auth.credentials (user_id, phone_e164, pin_hash, pin_salt, pin_set_at)
-           VALUES ($1, $2, 'scrypt$h', 's', now())
-           ON CONFLICT (user_id) DO UPDATE SET pin_hash = 'scrypt$h', pin_salt = 's', pin_set_at = now()`,
+          `INSERT INTO auth.credentials (user_id, phone_e164, pin_hash, pin_salt, pin_set_at, email, email_verified_at)
+           VALUES ($1, $2, 'scrypt$h', 's', now(), 'n-' || md5(random()::text) || '@example.test', now())
+           ON CONFLICT (user_id) DO UPDATE SET email = coalesce(auth.credentials.email, EXCLUDED.email), email_verified_at = now(), pin_hash = 'scrypt$h', pin_salt = 's', pin_set_at = now()`,
           [uid, `+21269400000${idx + 1}`],
         );
       }
     });
+    // The giving owner starts with no verified e-mail (the nominees have one: their recovery route).
+    await t.asAdmin((q) => q('UPDATE auth.credentials SET email = NULL, email_verified_at = NULL WHERE user_id = $1', [A.userIds.owner]));
     pool = poolFor(t, 2);
     app = buildServer({ db: pool, config: testConfig(), sessions, recoverySender: sender });
     quiet = buildServer({ db: pool, config: testConfig(), sessions, recoverySender: null });

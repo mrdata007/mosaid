@@ -263,7 +263,7 @@ CREATE FUNCTION app._check_owner_transfer_nominee(p_company uuid, p_to_user_id u
     v_to_has_route boolean;
   BEGIN
     SELECT m.active, u.active, u.is_shop_account, (c.pin_hash IS NOT NULL),
-           (c.phone_e164 IS NOT NULL OR (c.email IS NOT NULL AND c.email_verified_at IS NOT NULL))
+           (c.email IS NOT NULL AND c.email_verified_at IS NOT NULL)
       INTO v_to_m_active, v_to_u_active, v_to_shop, v_to_has_pin, v_to_has_route
       FROM public.memberships m
       JOIN public.users u ON u.id = m.user_id
@@ -279,8 +279,9 @@ CREATE FUNCTION app._check_owner_transfer_nominee(p_company uuid, p_to_user_id u
     IF NOT coalesce(v_to_has_pin, false) THEN
       RAISE EXCEPTION 'nominee_no_pin';
     END IF;
-    -- Lead 2026-12-03: an owner must be able to recover his account, so the nominee needs a phone
-    -- or a verified e-mail on his credentials before he can be asked or can accept.
+    -- Lead 2026-12-03: an owner must be able to recover his account, so the nominee needs a verified
+    -- e-mail on his credentials before he can be asked or can accept (live has no SMS provider: a phone
+    -- alone lets nobody recover today).
     IF NOT coalesce(v_to_has_route, false) THEN
       RAISE EXCEPTION 'nominee_no_recovery';
     END IF;

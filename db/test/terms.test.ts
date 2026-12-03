@@ -300,9 +300,9 @@ describe('1131 the AI / voice wall', () => {
     // owner, accepted by the new owner, who has a PIN and a phone); then the one who accepted is switched off.
     await t.asAdmin((q) =>
       q(
-        `INSERT INTO auth.credentials (user_id, phone_e164, pin_hash, pin_salt, pin_set_at)
-         VALUES ($1, '+212690000431', 'scrypt$h', 's', now())
-         ON CONFLICT (user_id) DO UPDATE SET phone_e164 = coalesce(auth.credentials.phone_e164, '+212690000431'),
+        `INSERT INTO auth.credentials (user_id, phone_e164, pin_hash, pin_salt, pin_set_at, email, email_verified_at)
+         VALUES ($1, '+212690000431', 'scrypt$h', 's', now(), 'n-' || md5(random()::text) || '@example.test', now())
+         ON CONFLICT (user_id) DO UPDATE SET email = coalesce(auth.credentials.email, EXCLUDED.email), email_verified_at = now(), phone_e164 = coalesce(auth.credentials.phone_e164, '+212690000431'),
            pin_hash = 'scrypt$h', pin_salt = 's', pin_set_at = now()`,
         [B.userIds.office],
       ),

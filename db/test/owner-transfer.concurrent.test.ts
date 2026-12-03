@@ -20,9 +20,9 @@ describe.skipIf(!url)('owner transfer and single-owner trigger under parallel ca
     await t.asAdmin(async (q) => {
       for (const [idx, uid] of [A.userIds.owner, A.userIds.office, A.userIds.admin].entries()) {
         await q(
-          `INSERT INTO auth.credentials (user_id, phone_e164, pin_hash, pin_salt, pin_set_at)
-           VALUES ($1, $2, 'scrypt$h', 's', now())
-           ON CONFLICT (user_id) DO UPDATE SET pin_hash = 'scrypt$h', pin_salt = 's', pin_set_at = now()`,
+          `INSERT INTO auth.credentials (user_id, phone_e164, pin_hash, pin_salt, pin_set_at, email, email_verified_at)
+           VALUES ($1, $2, 'scrypt$h', 's', now(), 'n-' || md5(random()::text) || '@example.test', now())
+           ON CONFLICT (user_id) DO UPDATE SET email = coalesce(auth.credentials.email, EXCLUDED.email), email_verified_at = now(), pin_hash = 'scrypt$h', pin_salt = 's', pin_set_at = now()`,
           [uid, `+21269200000${idx + 1}`],
         );
       }

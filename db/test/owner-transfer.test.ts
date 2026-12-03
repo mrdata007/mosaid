@@ -48,9 +48,9 @@ const seedPin = async (userIds: string[]) => {
       phoneSeq += 1;
       const phone = `+212691${String(phoneSeq).padStart(6, '0')}`;
       await q(
-        `INSERT INTO auth.credentials (user_id, phone_e164, pin_hash, pin_salt, pin_set_at)
-         VALUES ($1, $2, 'scrypt$h', 's', now())
-         ON CONFLICT (user_id) DO UPDATE SET pin_hash = 'scrypt$h', pin_salt = 's', pin_set_at = now()`,
+        `INSERT INTO auth.credentials (user_id, phone_e164, pin_hash, pin_salt, pin_set_at, email, email_verified_at)
+         VALUES ($1, $2, 'scrypt$h', 's', now(), 'n-' || md5(random()::text) || '@example.test', now())
+         ON CONFLICT (user_id) DO UPDATE SET email = coalesce(auth.credentials.email, EXCLUDED.email), email_verified_at = now(), pin_hash = 'scrypt$h', pin_salt = 's', pin_set_at = now()`,
         [id, phone],
       );
     }
@@ -459,25 +459,30 @@ describe('1086 owner transfer (request, confirm, cancel, audit, reversible only 
     expect(oldRow?.status).toBe('expired');
   });
 
-  it('refuses a nominee with no recovery route (no phone, no verified e-mail) at request and at confirm', async () => {
+  it('refuses a nominee with no verified e-mail (the only recovery route) at request and at confirm', async () => {
     const G = await seedCompany(t, 'Atelier Route');
     await seedPin([G.userIds.office]);
+    // A phone and an unverified e-mail are not a route (no SMS provider on live).
     const strip = () => t.asAdmin((q) =>
-      q(`UPDATE auth.credentials SET phone_e164 = NULL, email = 'nominee@example.test', email_verified_at = NULL WHERE user_id = $1`, [G.userIds.office]));
+      q(`UPDATE auth.credentials SET phone_e164 = '+212691999001', email = 'nominee@example.test', email_verified_at = NULL WHERE user_id = $1`, [G.userIds.office]));
     await strip();
     await expect(
       as(ctx(G, 'owner'), 'SELECT app.request_owner_transfer($1, $2)', [G.userIds.office, G.roleIds.admin]),
     ).rejects.toThrow('nominee_no_recovery');
-    // A verified e-mail is a route.
-    await t.asAdmin((q) => q('UPDATE auth.credentials SET email_verified_at = now() WHERE user_id = $1', [G.userIds.office]));
+    await t.asAdmin((q) => q('UPDATE auth.credentials SET email = NULL, email_verified_at = NULL WHERE user_id = $1', [G.userIds.office]));
+    await expect(
+      as(ctx(G, 'owner'), 'SELECT app.request_owner_transfer($1, $2)', [G.userIds.office, G.roleIds.admin]),
+    ).rejects.toThrow('nominee_no_recovery');
+    // A verified e-mail is the route.
+    await t.asAdmin((q) =>
+      q(`UPDATE auth.credentials SET email = 'nominee@example.test', email_verified_at = now() WHERE user_id = $1`, [G.userIds.office]));
     const [req] = await as<{ id: string }>(
       ctx(G, 'owner'), 'SELECT app.request_owner_transfer($1, $2)::text AS id', [G.userIds.office, G.roleIds.admin]);
     // Lost before accepting -> refused at confirm, nothing changes.
     await strip();
     await expect(as(ctx(G, 'office'), 'SELECT app.confirm_owner_transfer($1)', [req!.id])).rejects.toThrow('nominee_no_recovery');
     expect(await as<{ o: boolean }>(ctx(G, 'owner'), 'SELECT app.is_owner() AS o')).toEqual([{ o: true }]);
-    // A phone alone is a route too.
-    await t.asAdmin((q) => q(`UPDATE auth.credentials SET phone_e164 = '+212691999001' WHERE user_id = $1`, [G.userIds.office]));
+    await t.asAdmin((q) => q('UPDATE auth.credentials SET email_verified_at = now() WHERE user_id = $1', [G.userIds.office]));
     await as(ctx(G, 'office'), 'SELECT app.confirm_owner_transfer($1)', [req!.id]);
     expect(await ownerCount(G.companyId)).toBe(1);
     expect(await as<{ o: boolean }>(ctx(G, 'office'), 'SELECT app.is_owner() AS o')).toEqual([{ o: true }]);
@@ -486,6 +491,7 @@ describe('1086 owner transfer (request, confirm, cancel, audit, reversible only 
   it("security e-mail target: the giving owner's verified e-mail, once per event, only for the right caller", async () => {
     const H = await seedCompany(t, 'Atelier Mail');
     await seedPin([H.userIds.owner, H.userIds.office]);
+    await t.asAdmin((q) => q('UPDATE auth.credentials SET email = NULL, email_verified_at = NULL WHERE user_id = $1', [H.userIds.owner]));
     const mailTo = (c: UserCtx, id: string, ev: string) =>
       as<{ v: string | null }>(c, 'SELECT app.owner_transfer_mail_to($1, $2) AS v', [id, ev]).then((r) => r[0]!.v);
     const [req] = await as<{ id: string }>(
