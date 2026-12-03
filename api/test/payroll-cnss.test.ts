@@ -12,7 +12,7 @@ import {
 } from '@erp/contract';
 import { preetabliLines, preetabliText, type FixturePerson } from '../../contract/test/cnss-fixture.js';
 import { seedCompany, type SeededCompany } from '../../db/src/seed.js';
-import { createTestDb, type TestDb } from '../../db/src/testing.js';
+import { createTestDb, payrollNoEarlierPay, type TestDb } from '../../db/src/testing.js';
 import type { DbPool } from '../src/db.js';
 import { mapDbError } from '../src/errors.js';
 import { runOp, type ExecDeps } from '../src/executor.js';
@@ -73,6 +73,8 @@ beforeAll(async () => {
     await t.asUser(as(c, 'rh'), (q) => q('SELECT app.employee_pay_facts_set_once($1, $2, $3, $4, $5, $6, $7)',
       [randomUUID(), row!.id, '2026-01-01', 0, 'marie', null, 'virement']));
   }
+  // 1178 guard (lead, #305): this fixture starts its payroll after January; its staff had no earlier pay this year.
+  await payrollNoEarlierPay(t, as(c, 'owner'), 2026);
   const [r] = await t.asUser(as(c, 'rh'), (q) => q<{ id: string }>('SELECT app.payroll_run_open_once($1, 2026, 11)::text AS id', [randomUUID()]));
   await t.asUser(as(c, 'rh'), (q) => q('SELECT app.payroll_run_compute($1)', [r!.id]));
   await t.asUser(as(c, 'owner'), (q) => q('SELECT app.payroll_run_check_once($1, $2)', [randomUUID(), r!.id]));

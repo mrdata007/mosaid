@@ -1,6 +1,7 @@
 // Payroll C11: the annual salary declaration file (DGI état 9421, Simpl-IR EDI v5.1), streamed to the caller (never
 // stored, no file id):
-//   POST /v1/payroll/dts/file  { year, format: zip | xml }  -> application/zip (one XML at its root) | application/xml
+//   POST /v1/payroll/dts/file  { year, format: xml (default) | zip }  -> application/xml TraitementEtSalaire_<IF>_<year>.xml
+//   (the plain XML, as the file Simpl-IR accepted) | application/zip (the same XML at its root)
 // The year is read AS THE CALLER through the internal op payroll.dts_file (app.payroll_dts_file: payroll.dts_year + one
 // row of payroll_dts_exports when nothing is missing, same transaction, committed before a byte is sent), so the executor
 // applies the payroll switch and AI wall (app.require_payroll_enabled), the right (payroll.declare) and the company.

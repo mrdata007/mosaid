@@ -55,6 +55,8 @@ import { PAYROLL_CNSS_ENTRIES, PAYROLL_CNSS_INTERNAL_ENTRIES } from './payroll-c
 import { PAYROLL_DTS_ENTRIES, PAYROLL_DTS_INTERNAL_ENTRIES } from './payroll-dts.js';
 // 1130-1132: in-app acceptance of the CGU, privacy, AI data and guidelines texts
 import { TERMS_ENTRIES, TERMS_INTERNAL_ENTRIES } from './terms.js';
+// 1177-1179: the opening year to date of a mid-year start
+import { PAYROLL_OPENING_ENTRIES } from './payroll-opening.js';
 import { LEDGER_ENTRIES } from './ledger.js';
 // Pre-wiring 2026-11-25 (lanes L2, L3): empty lists, the lane fills them
 import { CHECKS_ENTRIES } from './checks.js';
@@ -132,6 +134,8 @@ export const REGISTRY: ReadonlyMap<string, RegistryEntry> = toRegistry([
   ...PAYROLL_DTS_ENTRIES,
   // 1130-1132: the sign-in gate, one text, Paramètres > Documents acceptés
   ...TERMS_ENTRIES,
+  // 1177-1179: the opening year to date of a mid-year start
+  ...PAYROLL_OPENING_ENTRIES,
   // sage-task-3
   ...BANK_STATEMENT_ENTRIES,
   // Onboarding

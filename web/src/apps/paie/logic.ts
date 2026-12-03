@@ -518,6 +518,8 @@ export const WARNING_CODES = [
   'partial_month_divisor', 'declared_days_capped',
   // W4-3 Fable review: typed absence on top of a proration (blocking); declared days typed for a prorated person
   'partial_month_and_absence', 'declared_days_override',
+  // 1178: the opening year to date of a mid-year start: missing for someone hired earlier this year; too many months
+  'opening_ytd_missing', 'opening_ytd_months_over',
   // engine (0955)
   'absence_exceeds_month', 'below_smig', 'cimr_rate_missing', 'negative_taxable_base', 'negative_net_to_pay', 'declared_days_over',
 ] as const;
@@ -542,10 +544,14 @@ export const REFUSAL_CODES = [
   'payslip_incomplete',
   'advance_exceeded', 'payments_exist', 'over_allocated', 'insufficient_cash', 'rib_missing', 'rib_invalid',
   'simt_emitter_code_missing', 'simt_name_empty', 'transfer_already_paid', 'transfer_exists', 'run_empty',
+  // 1171 (P1-12): cash / cheque wages for people in the exported, not voided transfer file
+  'wages_in_transfer_file',
   'invalid_amount', 'invalid_date', 'period_locked', 'year_closed',
   // W4-3 for W4-2 (#252): posting refused (run_blocked, detail cnss_subject) for a person outside the CNSS whose
   // preview still has CNSS lines (computed before the switch reached the run): a sentence, never the raw detail
   'run_blocked_cnss_subject',
+  // 1177: the opening year to date is locked once a payslip of the year is posted; exempt amounts above the exempt part
+  'opening_ytd_locked', 'opening_ytd_exempt_over',
 ] as const;
 export type RefusalCode = (typeof REFUSAL_CODES)[number] | 'network' | 'other';
 
