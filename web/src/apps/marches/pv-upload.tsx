@@ -1,4 +1,5 @@
-import { PvReceipt } from '@erp/contract';
+import { PvReceipt, tendersBidPriceHelp } from '@erp/contract';
+import { useQueryClient } from '@tanstack/react-query';
 import { useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useApiClient } from '../../api/query';
@@ -8,13 +9,20 @@ import { DateInput } from '../../views/form/DateInput';
 import { FilePicker } from '../../views/form/FilePicker';
 import '../../views/form/form.css';
 import '../../views/form/formbar.css';
+import type { Tender } from './logic';
 import type { Notice } from './notices';
 
-export function PvUpload({ notice }: { notice: Notice }) {
+export interface PvUploadProps {
+  notice?: Notice;
+  tender?: Tender;
+  standalone?: boolean;
+}
+
+export function PvUpload({ notice, tender, standalone = false }: PvUploadProps) {
   const { t } = useTranslation('marches');
   const [open, setOpen] = useState(false);
   return open ? (
-    <UploadForm notice={notice} />
+    <UploadForm notice={notice} tender={tender} standalone={standalone} />
   ) : (
     <button type="button" className="o-btn o-btn--secondary" onClick={() => setOpen(true)}>
       {t('pv.upload')}
@@ -22,21 +30,35 @@ export function PvUpload({ notice }: { notice: Notice }) {
   );
 }
 
-function UploadForm({ notice }: { notice: Notice }) {
+function UploadForm({ notice, tender, standalone }: PvUploadProps) {
   const { t } = useTranslation('marches');
   const { transport } = useSession();
   const client = useApiClient();
+  const queryClient = useQueryClient();
+  const lots = notice?.lots ?? tender?.lots ?? [];
   const [file, setFile] = useState<File | null>(null);
-  const [lot, setLot] = useState(String(notice.lots[0]?.lotNo ?? 1));
+  const [lot, setLot] = useState(String(lots[0]?.lotNo ?? 1));
+  const [refConsultation, setRefConsultation] = useState(tender?.portalRef ?? '');
+  const [orgAcronyme, setOrgAcronyme] = useState(tender?.portalOrg ?? '');
   const [date, setDate] = useState('');
-  const [region, setRegion] = useState('');
+  const [region, setRegion] = useState(tender?.place ?? '');
   const [estimate, setEstimate] = useState('');
-  const [category, setCategory] = useState('');
+  const [category, setCategory] = useState(tender ? tender.nature.toUpperCase() : '');
   const [result, setResult] = useState('');
   const [busy, setBusy] = useState(false);
   const ids = useId();
   const pending = useRef(false);
   const replay = useRef<{ file: File; meta: string; id: string } | null>(null);
+
+  const selectedLot = lots.find((l) => String(l.lotNo) === lot);
+  const hasKnownEstimate = Boolean(
+    selectedLot ? selectedLot.estimateCentimes : (notice?.estimateCentimes ?? tender?.estimateCentimes),
+  );
+  const hasKnownNature = Boolean(
+    (notice ? (notice.lots.find((l) => String(l.lotNo) === lot)?.nature ?? notice.nature) : tender?.nature),
+  );
+  const needsPortalKey = !notice && !(tender?.portalUrl || (tender?.portalRef && tender?.portalOrg));
+
   async function send() {
     if (!file || pending.current) return;
     if (file.size > 12 * 1024 * 1024 || file.size === 0) {
@@ -47,7 +69,19 @@ function UploadForm({ notice }: { notice: Notice }) {
       setResult(t('pv.unavailable'));
       return;
     }
-    const meta = new URLSearchParams({ noticeId: notice.id, lot });
+    const meta = new URLSearchParams({ lot });
+    if (notice) {
+      meta.set('noticeId', notice.id);
+    } else {
+      if (tender?.portalUrl) meta.set('consultation_url', tender.portalUrl);
+      if (refConsultation.trim()) meta.set('ref_consultation', refConsultation.trim());
+      if (orgAcronyme.trim()) meta.set('org_acronyme', orgAcronyme.trim());
+      const estCentimes = selectedLot?.estimateCentimes ?? tender?.estimateCentimes ?? null;
+      if (!estimate.trim() && estCentimes !== null && estCentimes > 0) {
+        meta.set('estimate', (estCentimes / 100).toFixed(2));
+        meta.set('basis', 'TTC');
+      }
+    }
     if (date) meta.set('award_date', date);
     if (region.trim()) meta.set('region', region.trim());
     if (category) meta.set('category', category);
@@ -64,6 +98,7 @@ function UploadForm({ notice }: { notice: Notice }) {
     setResult('');
     try {
       const answer = await client.route(() => transport.upload!('/tenders/ingest-pv-file?' + meta.toString(), file), PvReceipt);
+      await queryClient.invalidateQueries({ queryKey: [tendersBidPriceHelp.name] });
       setResult(t(answer.publication.verification.status === 'MATCH' ? 'pv.verified' : 'pv.review'));
     } catch (error) {
       setResult(
@@ -74,8 +109,7 @@ function UploadForm({ notice }: { notice: Notice }) {
       setBusy(false);
     }
   }
-  const selected = notice.lots.find((l) => String(l.lotNo) === lot);
-  // G2: the app's fields (label above, French / Arabic file picker, date typed jj/mm/aaaa and sent ISO)
+
   return (
     <div>
       <fieldset className="o-formbar" disabled={busy}>
@@ -93,13 +127,41 @@ function UploadForm({ notice }: { notice: Notice }) {
             }}
           />
         </div>
-        {notice.lots.length > 0 && (
+        {(standalone || needsPortalKey) && (
+          <>
+            <div className="o-field" data-size="list">
+              <label className="o-field__label" htmlFor={`${ids}-ref`}>
+                {t('pv.ref')}
+              </label>
+              <input
+                id={`${ids}-ref`}
+                className="o-field__input"
+                dir="ltr"
+                value={refConsultation}
+                onChange={(e) => setRefConsultation(e.target.value)}
+              />
+            </div>
+            <div className="o-field" data-size="list">
+              <label className="o-field__label" htmlFor={`${ids}-org`}>
+                {t('pv.org')}
+              </label>
+              <input
+                id={`${ids}-org`}
+                className="o-field__input"
+                dir="ltr"
+                value={orgAcronyme}
+                onChange={(e) => setOrgAcronyme(e.target.value)}
+              />
+            </div>
+          </>
+        )}
+        {lots.length > 0 && (
           <div className="o-field" data-size="short">
             <label className="o-field__label" htmlFor={`${ids}-lot`}>
               {t('pv.lot')}
             </label>
             <select id={`${ids}-lot`} className="o-field__input" value={lot} onChange={(e) => setLot(e.target.value)}>
-              {notice.lots.map((l) => (
+              {lots.map((l) => (
                 <option key={l.lotNo} value={l.lotNo}>
                   {l.lotNo}
                 </option>
@@ -107,7 +169,7 @@ function UploadForm({ notice }: { notice: Notice }) {
             </select>
           </div>
         )}
-        {!(selected ? selected.estimateCentimes : notice.estimateCentimes) && (
+        {!hasKnownEstimate && (
           <div className="o-field" data-size="list">
             <label className="o-field__label" htmlFor={`${ids}-est`}>
               {t('pv.estimate')}
@@ -115,7 +177,7 @@ function UploadForm({ notice }: { notice: Notice }) {
             <input id={`${ids}-est`} className="o-field__input" inputMode="decimal" dir="ltr" value={estimate} onChange={(e) => setEstimate(e.target.value)} />
           </div>
         )}
-        {!(selected?.nature ?? notice.nature) && (
+        {!hasKnownNature && (
           <div className="o-field" data-size="list">
             <label className="o-field__label" htmlFor={`${ids}-cat`}>
               {t('pv.category')}

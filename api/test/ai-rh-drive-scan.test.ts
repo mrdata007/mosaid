@@ -21,8 +21,16 @@ import { READ_TOOL_OPS } from '../src/mcp/tools-read.js';
 const REVIEWED_FUNCTIONS: Record<string, [reason: string, sha256: string]> = {
   'app.drive_level': ["the wall itself (0950): 'none' for the RH tree (and an unresolved ancestry) on an AI channel, owner included",
     '85a27805bc6f6b6b927343c0d8b2c73cbbe647555bbf76b16540a98c915ffd58'],
-  'app.drive_can_read': ['a boolean through app.drive_doc_visible (drive_level + the 1135 RH-record rule); returns no Drive field',
-    'f7b2e7ef92459f2cf76a96ee5964135a477c8bb8eeef71f394e612f2bf54dce8'],
+  // Re-reviewed 1137 (#268): passes the document type on to the 4-argument app.drive_doc_visible (the CIN rule).
+  'app.drive_can_read': ['a boolean through app.drive_doc_visible (drive_level + the 1135 RH-record rule + the 1137 CIN rule); returns no Drive field',
+    'e3e2b0a9f9646b0ec4ba89ee3760a10d7b533d622433050e596f46801f0b24d3'],
+  // #268: reached once the model routes (api/src/ai/routes.ts) are roots.
+  'app.drive_open_file': ['1137: the newest version of a file whose document passes app.drive_doc_visible (with the doc type: RH, RH-linked and identity papers hidden on AI); key + document id + name of that document only',
+    '0fd40c36c8f53c544a03a33dd1a35c1a49241cc9b085e8cf127d921a3cb777b6'],
+  'app.ai_tender_read_begin_once': ['0141: every asked document must pass app.drive_can_read (and sit in the tender read folder) before any name is returned',
+    '2f774f82bc644c409cd7be2395e5a77db1886a55d7b24c85d65d8f7d442269ac'],
+  'app.tender_requirement_states': ['0068: the linked document name / expiry only when app.drive_can_read passes',
+    '45a55cde3bb9a0afd566fbc5744dde43084aceb723cbda0fd79ec3b47ba7711b'],
   'app._chatter_require_before_crm': ['drive_document records: an existence check by id, then app.drive_can_read; raises or passes, returns no Drive field',
     '1e4a7210a9d31f4c49db2722c06aab39f881474de22ce535697526abb6ef14da'],
 };
@@ -39,6 +47,15 @@ const REVIEWED_POLICIES: Record<string, [reason: string, sha256: string]> = {
  */
 const DRIVE_OPS = ['drive_documents.get', 'drive_documents.list', 'projects.get', 'tenders.get'];
 
+/**
+ * Ops the model-backed routes run outside the tool lists, all on the AI channel: the tender reader
+ * (api/src/ai/routes.ts: begin / finish and the document + file reads it opens), the voice name flow
+ * (api/src/voice/routes.ts), and the text / voice chat begin (api/src/text-chat, api/src/voice-chat).
+ */
+const MODEL_ROUTE_OPS = ['ai.tender_read_begin', 'ai.tender_go_begin', 'ai.finish', 'drive_documents.get', 'files.get',
+  'files.open_drive', 'voice.name_lookup', 'voice.name_begin', 'voice.name_finish', 'text_chat.begin', 'voice_chat.begin'];
+/** Schemas whose every function runs for a model-backed worker (finance agent, inbox reader, notice reader): all roots. */
+const MODEL_SCHEMAS = ['finance.', 'intake.', 'notice_reader.'];
 const SCHEMAS = ['app', 'finance', 'auth', 'staff', 'intake', 'notice_reader', 'public'];
 const BARE = ['app', 'finance', 'public'];
 /** A Drive table named in code: built from the installed public drive_* relations (a new one is covered too). */
@@ -128,11 +145,12 @@ const unreviewed = (b: Bodies, readers: Map<string, string>): string[] => [...re
 
 const modelRoots = (): Record<string, string> => {
   const roots: Record<string, string> = {};
-  for (const name of new Set([...Object.values(TOOL_OPS).flat(), ...MCP_INTERNAL_OPS])) {
+  for (const name of new Set([...Object.values(TOOL_OPS).flat(), ...MCP_INTERNAL_OPS, ...MODEL_ROUTE_OPS])) {
     const e = REGISTRY.get(name) ?? INTERNAL_REGISTRY.get(name);
     expect(e, name).toBeDefined();
     roots[name] = e!.sql;
   }
+  for (const fn of bodies.keys()) if (MODEL_SCHEMAS.some((x) => fn.startsWith(x))) roots[fn] = `${fn}()`;
   return roots;
 };
 
@@ -150,8 +168,13 @@ afterAll(async () => { await t?.db.close(); });
 it('the voice and text chat tools are model-facing roots of this scan (their ops are in TOOL_OPS)', () => {
   const roots = Object.keys(modelRoots());
   for (const tool of VOICE_TOOLS) for (const op of READ_TOOL_OPS[tool]) expect(roots, op).toContain(op);
+  for (const op of MODEL_ROUTE_OPS) expect(roots, op).toContain(op);
+  for (const x of MODEL_SCHEMAS) expect(roots.some((r) => r.startsWith(x)), x).toBe(true);
   expect(bodies.get('app.drive_level')!.code).toMatch(/v_ai AND \(NOT FOUND OR v_root_key = 'rh'\)/);
   expect(bodies.get('app.drive_doc_visible')!.code).toMatch(/p_linked_type IN \('employee', 'attendance_sheet'\) AND app\._payroll_ai_channel\(\)/);
+  // 1137 (#268): a CIN copy is hidden from AI in any folder; the documents policy and app.drive_can_read pass the type.
+  expect(bodies.get('app.drive_doc_visible')!.code).toMatch(/lower\(p_doc_type\) IN \('cin', 'cni', 'carte_sejour', 'passeport'\) AND app\._payroll_ai_channel\(\)/);
+  expect(bodies.get('app.drive_can_read')!.code).toMatch(/app\.drive_doc_visible\(d\.folder_id, d\.linked_type, d\.linked_id, d\.doc_type\)/);
 });
 
 it('every Drive table app_user reads has row security; every read policy applies the AI wall or only the Drive rule', () => {
@@ -159,6 +182,8 @@ it('every Drive table app_user reads has row security; every read policy applies
   expect(pol.list.map((p) => p.name)).toEqual(expect.arrayContaining([
     'drive_documents.drive_documents_select', 'drive_folders.drive_folders_select', 'drive_events.drive_events_select']));
   expect(unwalledPolicies(pol.list)).toEqual([]);
+  const docs = pol.list.find((p) => p.name === 'drive_documents.drive_documents_select')!;
+  expect(docs.qual).toMatch(/drive_doc_visible\(folder_id, linked_type, linked_id, doc_type\)/);
 });
 
 it('every SECURITY DEFINER Drive reader a model-facing op reaches is reviewed (reason + body hash)', () => {

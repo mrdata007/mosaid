@@ -144,10 +144,10 @@ const writeBodies = (): Record<string, object> => ({
 });
 
 describe('the contract: what is a ledger op', () => {
-  it('18 reads and 21 writes (the VAT return, relevé, CSV, declaration and opening VAT included)', () => {
+  it('20 reads and 21 writes (the VAT return, relevé, CSV, declaration, opening VAT and bank reports included)', () => {
     expect(LEDGER_READS.map((o) => o.name).sort()).toEqual(
       [
-        'ledger.accounts', 'ledger.journals', 'ledger.entries', 'ledger.entry_get', 'ledger.account_lines', 'ledger.trial_balance',
+        'ledger.accounts', 'ledger.journals', 'ledger.entries', 'ledger.entry_get', 'ledger.account_lines', 'ledger.bank_lines', 'ledger.bank_reconciliation', 'ledger.trial_balance',
         'ledger.partner_ledger', 'ledger.balance_sheet', 'ledger.cpc', 'ledger.vat_return', 'ledger.vat_deductions', 'ledger.vat_deductions_csv', 'ledger.periods', 'ledger.checks', 'ledger.partner_checks',
         'ledger.close_checklist', 'ledger.rules', 'ledger.settings',
       ].sort(),
