@@ -2,10 +2,12 @@
 -- Zero ledger postings. Read-only.
 -- Restated from 1191_cash_forecast_core.sql:
 --   * app._cash_forecast_tax_payroll_lines(uuid, date, date): adds VAT estimate (via finance._compute_vat_section,
---     0708 + app._finance_vat_target_period / app._finance_vat_deadline, 0706) and unpaid payroll totals
---     (net wages, CNSS due 10th of next month, IR due end of next month) from pay_runs / ledger_pay_run_events /
---     pay_run_payments (0956, 0959, 1001) and payroll_ir_remittances (1110, principal_centimes, status = 'valide',
---     combined with pay_run_payments via greatest() per (year, month) to avoid double-subtraction when both exist).
+--     0708 + app._finance_vat_target_period / app._finance_vat_deadline, 0706; skipped once declared through periodEnd
+--     via app._ledger_vat_declared_through, 0311) and unpaid payroll totals (net wages, CNSS due 10th of next month,
+--     IR due end of next month) from pay_runs / ledger_pay_run_events / pay_run_payments (0956, 0959, 1001),
+--     occasional_payments (1030, status = 'valide', withholding_centimes — same source as 1110 app._dts_ir_due),
+--     and payroll_ir_remittances (1110, principal_centimes, status = 'valide', combined with pay_run_payments via
+--     greatest() per (year, month) to avoid double-subtraction when both exist).
 -- Privacy & AI wall:
 --   * Raises forbidden_role on app._payroll_ai_channel() unconditionally (defense in depth with app.cash_forecast).
 --   * Without payroll.view (or when payroll is off), payroll tables are NOT queried, payroll is excluded from
@@ -26,6 +28,8 @@ DECLARE
   v_vat_deadline date;
   v_vat_due bigint;
   v_vat_period_start date;
+  v_vat_period_end date;
+  v_vat_declared_through date;
   v_payroll_lines jsonb := '[]'::jsonb;
 BEGIN
   IF app._payroll_ai_channel() THEN
@@ -56,12 +60,18 @@ BEGIN
         v_vat_included := true;
         v_vat_deadline := (v_vat ->> 'deadline')::date;
         v_vat_period_start := (v_vat ->> 'periodStart')::date;
+        v_vat_period_end := (v_vat ->> 'periodEnd')::date;
+        v_vat_declared_through := app._ledger_vat_declared_through(p_company);
         v_vat_due := greatest(
           coalesce((v_vat ->> 'collectedCentimes')::bigint, 0)
           - coalesce((v_vat ->> 'deductibleCentimes')::bigint, 0),
           0
         );
-        IF v_vat_due > 0 AND v_vat_deadline IS NOT NULL AND v_vat_deadline <= p_until THEN
+        IF v_vat_due > 0
+           AND v_vat_deadline IS NOT NULL
+           AND v_vat_deadline <= p_until
+           AND (v_vat_declared_through IS NULL OR v_vat_period_end IS NULL OR v_vat_declared_through < v_vat_period_end)
+        THEN
           v_lines := v_lines || jsonb_build_array(jsonb_build_object(
             'date', v_vat_deadline,
             'prudentDate', greatest(v_vat_deadline, p_today),
@@ -134,24 +144,45 @@ BEGIN
         coalesce((SELECT sum(p.amount_centimes) FROM public.pay_run_payments p WHERE p.company_id = p_company AND p.run_id = pr.id AND p.kind = 'ir'), 0)::bigint AS paid_ir
       FROM posted_runs pr
     ),
-    ir_by_period AS (
+    occ_by_period AS (
+      SELECT
+        extract(year FROM o.paid_on)::integer AS year,
+        extract(month FROM o.paid_on)::integer AS month,
+        coalesce(sum(o.withholding_centimes), 0)::bigint AS due_occ_ir
+      FROM public.occasional_payments o
+      WHERE o.company_id = p_company
+        AND o.status = 'valide'
+        AND o.withholding_centimes > 0
+      GROUP BY 1, 2
+    ),
+    run_ir_by_period AS (
       SELECT
         rd.year,
         rd.month,
-        rd.ir_due AS due_on,
-        sum(rd.due_ir)::bigint AS total_due_ir,
+        sum(rd.due_ir)::bigint AS due_run_ir,
         sum(rd.paid_ir)::bigint AS total_paid_ir,
+        CASE WHEN count(*) = 1 THEN min(rd.id::text)::uuid ELSE NULL END AS ref_id
+      FROM run_due rd
+      GROUP BY rd.year, rd.month
+    ),
+    ir_by_period AS (
+      SELECT
+        coalesce(r.year, o.year) AS year,
+        coalesce(r.month, o.month) AS month,
+        ((make_date(coalesce(r.year, o.year), coalesce(r.month, o.month), 1) + interval '2 months')::date - 1) AS due_on,
+        (coalesce(r.due_run_ir, 0) + coalesce(o.due_occ_ir, 0))::bigint AS total_due_ir,
+        coalesce(r.total_paid_ir, 0)::bigint AS total_paid_ir,
         coalesce((
           SELECT sum(rm.principal_centimes)
             FROM public.payroll_ir_remittances rm
            WHERE rm.company_id = p_company
-             AND rm.year = rd.year
-             AND rm.month = rd.month
+             AND rm.year = coalesce(r.year, o.year)
+             AND rm.month = coalesce(r.month, o.month)
              AND rm.status = 'valide'
         ), 0)::bigint AS total_remitted_ir,
-        CASE WHEN count(*) = 1 THEN min(rd.id::text)::uuid ELSE NULL END AS ref_id
-      FROM run_due rd
-      GROUP BY rd.year, rd.month, rd.ir_due
+        r.ref_id
+      FROM run_ir_by_period r
+      FULL OUTER JOIN occ_by_period o ON o.year = r.year AND o.month = r.month
     ),
     unpaid_parts AS (
       SELECT 'payroll_net'::text AS kind, rd.wages_due AS due_on, greatest(rd.due_wages - rd.paid_wages, 0)::bigint AS rem,

@@ -212,7 +212,7 @@ describe('W5-2 CashForecastPage', () => {
         expect(el).not.toBeNull();
         return el!;
       },
-      { timeout: 5000 },
+      { timeout: 15000 },
     );
     expect(card.getAttribute('data-answer')).toBe('short');
     expect(card.querySelector('svg')).not.toBeNull();

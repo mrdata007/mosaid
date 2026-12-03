@@ -40,7 +40,13 @@ export function CashForecastTile() {
   const { t } = useTranslation('accueil');
   const granted = usePermissions();
   const company = useOp(meCompany, {}, { retry: false });
-  const active = Boolean(company.data?.isOwner && company.data.cashForecast === true && granted.has('payments.view'));
+  const active = Boolean(
+    company.data?.isOwner &&
+    company.data.cashForecast === true &&
+    granted.has('payments.view') &&
+    granted.has('cash.view') &&
+    granted.has('supplier_payments.view'),
+  );
   const forecast = useOp(cashForecastGet, { days: 30 }, { enabled: active, retry: false });
 
   if (!active || !forecast.data) return null;

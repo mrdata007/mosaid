@@ -14,7 +14,7 @@ export const CASH_FORECAST_ENTRIES = [
   registerOp(cashForecastGet, {
     sql: `SELECT app.cash_forecast($1::int) AS forecast`,
     params: (i) => [i.days ?? 30],
-    guard: { permission: 'payments.view' },
+    guard: { allOf: ['payments.view', 'cash.view', 'supplier_payments.view'] },
     map: (rows) => rows[0]?.forecast as never,
   }),
   registerOp(cashRecurringList, {

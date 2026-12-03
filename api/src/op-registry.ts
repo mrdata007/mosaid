@@ -13,6 +13,7 @@ import type { MasterKey } from './files/crypto.js';
  *   users_admin — the owner, or a role holding users.manage (within its limits, 0039)
  *   { permission } — a role holding that code (the owner holds every code)
  *   { anyOf }    — a role holding at least one of these codes (the database accepts either, e.g. ledger.document_option_set)
+ *   { allOf }    — a role holding all of these codes (the database requires every code, e.g. cash_forecast.get)
  * api/test/setup-ops.test.ts runs every op for every template role and compares the real answer
  * with this declaration.
  */
@@ -22,7 +23,8 @@ export type Guard =
   | 'owner'
   | 'users_admin'
   | { readonly permission: string }
-  | { readonly anyOf: readonly string[]; readonly allowShop?: boolean };
+  | { readonly anyOf: readonly string[]; readonly allowShop?: boolean }
+  | { readonly allOf: readonly string[] };
 
 export interface OpPreparation {
   readonly conn: DbConn;

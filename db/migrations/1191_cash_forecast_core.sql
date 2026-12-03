@@ -12,6 +12,7 @@
 --     agreed uses the agreed date; LCN always uses due_date.
 --   * Recurring items: public.cash_recurring_items (1190) with day_of_month clamped to month's last day -> committed.
 --   * Tax / payroll hook: app._cash_forecast_tax_payroll_lines() stub here, implemented in 1192 (W5-2c).
+--   * Required permissions: payments.view + cash.view + supplier_payments.view (prevents partial-rights false green/red).
 --   * DATABASE AI WALL: raises forbidden_role when app._payroll_ai_channel() is true, even for owner.
 
 -- ---------------------------------------------------------------------------------------------
@@ -113,7 +114,6 @@ DECLARE
   v_bank_as_of date := NULL;
   v_start_total bigint := 0;
   v_stale boolean := true;
-  v_can_sup boolean;
   v_extra jsonb;
   v_extra_lines jsonb;
   v_lines jsonb;
@@ -133,7 +133,11 @@ BEGIN
   IF app._payroll_ai_channel() THEN
     RAISE EXCEPTION 'forbidden_role';
   END IF;
+  -- Require full cash-flow visibility (inflows, starting cash/bank, and supplier outflows) so partial rights
+  -- can never produce a misleading green or red forecast.
   PERFORM app.require_permission('payments.view');
+  PERFORM app.require_permission('cash.view');
+  PERFORM app.require_permission('supplier_payments.view');
   IF NOT app.cash_forecast_enabled() THEN
     RAISE EXCEPTION 'forbidden_role';
   END IF;
@@ -145,13 +149,10 @@ BEGIN
   END IF;
 
   v_until := v_today + p_days;
-  v_can_sup := app.has_permission('supplier_payments.view');
 
-  IF app.has_permission('cash.view') THEN
-    SELECT p.cash_centimes, p.bank_centimes, p.bank_as_of
-      INTO v_cash, v_bank, v_bank_as_of
-      FROM app.cash_position_detail() p;
-  END IF;
+  SELECT p.cash_centimes, p.bank_centimes, p.bank_as_of
+    INTO v_cash, v_bank, v_bank_as_of
+    FROM app.cash_position_detail() p;
   v_cash := coalesce(v_cash, 0);
   v_start_total := v_cash + coalesce(v_bank, 0);
   v_stale := (v_bank_as_of IS NULL) OR ((v_today - v_bank_as_of) > 7);
@@ -228,8 +229,7 @@ BEGIN
       SELECT coalesce(sum(r.gross_centimes), 0)::bigint AS reserved
         FROM app._instrument_reservations(o.document_id) r
     ) res ON true
-    WHERE v_can_sup
-      AND o.open_centimes > 0
+    WHERE o.open_centimes > 0
       AND o.state <> 'in_payment'
       AND o.due_date <= v_until
       AND greatest(o.open_centimes - coalesce(res.reserved, 0), 0) > 0
@@ -253,8 +253,7 @@ BEGIN
       p.id AS ref_id
     FROM public.payments p
     LEFT JOIN public.suppliers su ON su.company_id = c AND su.id = p.supplier_id
-    WHERE v_can_sup
-      AND p.company_id = c
+    WHERE p.company_id = c
       AND p.direction = 'out'
       AND p.method IN ('cheque', 'lcn')
       AND p.status IN ('recorded', 'deposited')
@@ -280,8 +279,7 @@ BEGIN
       i.id AS ref_id
     FROM public.issued_instruments i
     LEFT JOIN public.instrument_leaves l ON l.company_id = i.company_id AND l.id = i.leaf_id
-    WHERE v_can_sup
-      AND i.company_id = c
+    WHERE i.company_id = c
       AND (
         i.state IN ('prepared', 'printed')
         OR (i.state = 'given' AND i.payment_id IS NULL AND i.outcome IS NULL)

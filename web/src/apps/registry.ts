@@ -380,8 +380,8 @@ export const COMPTABILITE: AppDef = {
     'balance-clients': compta('compta:menu.balance-clients', ['payments.view']),
     'balance-fournisseurs': compta('compta:menu.balance-fournisseurs', ['supplier_payments.view']),
     'rapport-taxes': compta('compta:menu.rapport-taxes', ['vat.view']),
-    // W5-2 (1190-1192): cash forecast + recurring fixed items
-    'tresorerie-previsionnelle': compta('compta:menu.tresorerie-previsionnelle', ['payments.view']),
+    // W5-2 (1190-1192): cash forecast + recurring fixed items (requires all 3 cash-flow read rights)
+    'tresorerie-previsionnelle': compta('compta:menu.tresorerie-previsionnelle', ['payments.view', 'cash.view', 'supplier_payments.view']),
     // Finance agent V1 (0706-0710; tightened in B1): weekly letter, nightly alerts, owner settings
     'lettres-finance': { titleKey: 'compta:menu.lettres-finance', needs: [], anyOf: ['cash.view', 'ledger.view'], views: [] },
     'alertes-finance': { titleKey: 'compta:menu.alertes-finance', needs: [], anyOf: ['cash.view', 'ledger.view', 'payments.view', 'supplier_payments.view'], views: [] },

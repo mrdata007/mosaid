@@ -179,6 +179,16 @@ describe('W5-2 Cash forecast (1190-1192)', () => {
     // Caps > 120 or <= 0 rejected
     await expect(t.asUser(A.as('owner'), (q) => q('SELECT app.cash_forecast(121)'))).rejects.toThrow('invalid_input');
     await expect(t.asUser(A.as('owner'), (q) => q('SELECT app.cash_forecast(0)'))).rejects.toThrow('invalid_input');
+
+    // Partial-rights roles (payments.view without cash.view / supplier_payments.view) MUST be refused so they
+    // can never see a misleading green or red forecast missing start cash or supplier outflows!
+    await expect(t.asUser(A.as('ventes'), (q) => q('SELECT app.cash_forecast(30)'))).rejects.toThrow('forbidden_role');
+    await expect(t.asUser(A.as('office'), (q) => q('SELECT app.cash_forecast(30)'))).rejects.toThrow('forbidden_role');
+    // Roles holding all 3 (payments.view + cash.view + supplier_payments.view) succeed
+    const fFin = await forecastAs(A.as('finance'), 30);
+    expect(fFin.daysCount).toBe(30);
+    const fComp = await forecastAs(A.as('comptable_lecture'), 30);
+    expect(fComp.daysCount).toBe(30);
   });
 
   it('stale bank flag and starting position from cash_position_detail', async () => {
@@ -404,7 +414,7 @@ describe('W5-2 Cash forecast (1190-1192)', () => {
     expect(lcnLine).toMatchObject({ amountCentimes: 250_000, prudentDate: lcnDue, agreedDate: lcnDue });
   });
 
-  it('VAT line on legal due date (last day of following month)', async () => {
+  it('VAT line on legal due date (last day of following month), skipped once declared through periodEnd', async () => {
     const V = await seedInvoicing(t, 'VAT Forecast Co');
     await t.asUser(V.as('owner'), (q) => q('SELECT app.set_cash_forecast(true)'));
     await ledgerOn(t, V.co.companyId, '2026-01-01');
@@ -433,6 +443,11 @@ describe('W5-2 Cash forecast (1190-1192)', () => {
       estimate: true,
       amountCentimes: inv.vat,
     });
+
+    // Once January 2026 VAT return is declared (declared_through = 2026-01-31 >= periodEnd 2026-01-31), skip the VAT estimate line!
+    await t.asUser(V.as('owner'), (q) => q('SELECT app.declare_vat_return_once($1, 2026, 1)', [randomUUID()]));
+    const fAfterDeclare = await forecastAt(V.as('owner'), 30, '2026-02-05');
+    expect(fAfterDeclare.lines.filter((l) => l.kind === 'vat')).toEqual([]);
   });
 
   it('payroll net/CNSS/IR: ONE total line each for payroll.view; excluded from lines AND balance without payroll.view; AI wall raises even for owner', async () => {
@@ -624,5 +639,84 @@ describe('W5-2 Cash forecast (1190-1192)', () => {
     const fAdmin = await forecastAt(R.as('admin'), 60, '2026-03-25');
     expect(fAdmin.lines.filter((l) => l.kind.startsWith('payroll_'))).toEqual([]);
     expect(fAdmin.days[fAdmin.days.length - 1]!.prudentBalanceCentimes).toBe(2_000_000);
+
+    // 7. Valid occasional_payments.withholding_centimes adds to monthly IR due before subtracting remittances;
+    //    draft and cancelled occasional payments are ignored; occasional-only month also appears.
+    const [payee] = await t.asUser(R.as('owner'), (q) =>
+      q<{ id: string }>(
+        `SELECT app.payroll_occasional_payee_save_once($1, NULL, 'Hassan Occasionnel', 'AB123456', 'Casablanca')::text AS id`,
+        [randomUUID()],
+      ),
+    );
+    // Valid March 2026 occasional payment (gross 100 000 c -> 30% withholding = 30 000 c)
+    const [occMar] = await t.asUser(R.as('owner'), (q) =>
+      q<{ id: string }>(
+        `SELECT app.payroll_occasional_create_once($1, $2, '2026-03-15'::date, 100000, 'Prestation mars', 'virement', NULL)::text AS id`,
+        [randomUUID(), payee!.id],
+      ),
+    );
+    await t.asUser(R.as('owner'), (q) => q('SELECT app.payroll_occasional_confirm_once($1, $2)', [randomUUID(), occMar!.id]));
+    const [occMarRow] = await t.asAdmin((q) =>
+      q<{ w: string }>('SELECT withholding_centimes::text AS w FROM occasional_payments WHERE id = $1', [occMar!.id]),
+    );
+    const occMarIr = Number(occMarRow!.w);
+    expect(occMarIr).toBeGreaterThan(0);
+
+    // Draft March 2026 occasional payment -> MUST be ignored
+    await t.asUser(R.as('owner'), (q) =>
+      q(`SELECT app.payroll_occasional_create_once($1, $2, '2026-03-16'::date, 50000, 'Brouillon mars', 'virement', NULL)`, [
+        randomUUID(),
+        payee!.id,
+      ]),
+    );
+    // Confirmed then reversed March 2026 occasional payment -> MUST be ignored
+    const [occRev] = await t.asUser(R.as('owner'), (q) =>
+      q<{ id: string }>(
+        `SELECT app.payroll_occasional_create_once($1, $2, '2026-03-17'::date, 80000, 'Annule mars', 'virement', NULL)::text AS id`,
+        [randomUUID(), payee!.id],
+      ),
+    );
+    await t.asUser(R.as('owner'), (q) => q('SELECT app.payroll_occasional_confirm_once($1, $2)', [randomUUID(), occRev!.id]));
+    await t.asUser(R.as('owner'), (q) => q(`SELECT app.payroll_occasional_reverse_once($1, $2, 'Erreur de saisie')`, [randomUUID(), occRev!.id]));
+
+    // Valid February 2026 occasional payment (NO pay_runs row for Feb 2026!) -> due 2026-03-31
+    const [occFeb] = await t.asUser(R.as('owner'), (q) =>
+      q<{ id: string }>(
+        `SELECT app.payroll_occasional_create_once($1, $2, '2026-02-18'::date, 60000, 'Prestation fevrier', 'virement', NULL)::text AS id`,
+        [randomUUID(), payee!.id],
+      ),
+    );
+    await t.asUser(R.as('owner'), (q) => q('SELECT app.payroll_occasional_confirm_once($1, $2)', [randomUUID(), occFeb!.id]));
+    const [occFebRow] = await t.asAdmin((q) =>
+      q<{ w: string }>('SELECT withholding_centimes::text AS w FROM occasional_payments WHERE id = $1', [occFeb!.id]),
+    );
+    const occFebIr = Number(occFebRow!.w);
+    expect(occFebIr).toBeGreaterThan(0);
+
+    // For March 2026: total_due_ir = dueIr + occMarIr, remitted = dueIr -> remaining = occMarIr!
+    // For February 2026: total_due_ir = occFebIr, remitted = 0 -> remaining = occFebIr (due 2026-03-31)!
+    const fOcc = await forecastAt(R.as('owner'), 60, '2026-03-25');
+    expect(JSON.stringify(fOcc)).not.toContain('Hassan Occasionnel');
+    expect(fOcc.lines.filter((l) => l.kind === 'payroll_ir')).toMatchObject([
+      { date: '2026-03-31', amountCentimes: occFebIr, docRef: '2026-02', label: null },
+      { date: '2026-04-30', amountCentimes: occMarIr, docRef: '2026-03', label: null },
+    ]);
+
+    // Remitting occMarIr on March 2026 clears the March IR line completely; Feb line remains until remitted
+    await t.asUser(R.as('owner'), (q) =>
+      q(`SELECT app.payroll_ir_remittance_add_once($1, 2026, 3, '2026-03-25'::date, $2::bigint, 0, 0, 'SIR', 'DGI-03', 'REC-03')`, [
+        randomUUID(),
+        occMarIr,
+      ]),
+    );
+    const fOccPaid = await forecastAt(R.as('owner'), 60, '2026-03-25');
+    expect(fOccPaid.lines.filter((l) => l.kind === 'payroll_ir')).toMatchObject([
+      { date: '2026-03-31', amountCentimes: occFebIr, docRef: '2026-02', label: null },
+    ]);
+
+    // Non-payroll.view user STILL sees zero payroll lines and untouched start balance even with occasional payments
+    const fAdminOcc = await forecastAt(R.as('admin'), 60, '2026-03-25');
+    expect(fAdminOcc.lines.filter((l) => l.kind.startsWith('payroll_'))).toEqual([]);
+    expect(fAdminOcc.days[fAdminOcc.days.length - 1]!.prudentBalanceCentimes).toBe(2_000_000);
   });
 });

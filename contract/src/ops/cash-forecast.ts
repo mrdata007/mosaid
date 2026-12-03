@@ -120,7 +120,7 @@ export const CashForecastResult = z.strictObject({
   answer: CashForecastAnswer,
 });
 
-/** payments.view. Pure read; blocked on AI/connector channels in DB (app._payroll_ai_channel()). */
+/** payments.view + cash.view + supplier_payments.view. Pure read; blocked on AI/connector channels in DB (app._payroll_ai_channel()). */
 export const cashForecastGet = defineOp({
   name: 'cash_forecast.get',
   input: z.strictObject({
