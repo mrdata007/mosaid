@@ -880,7 +880,7 @@ BEGIN
   END IF;
   v_employer_total := v_cnss_employer + v_af + v_amo_employer + v_tfp + v_cimr_employer;
 
-  -- CNSS declared days: computed above, before the frais professionnels (R1b needs them).
+  -- CNSS declared days: computed above, before the frais professionnels (its position has no effect on any amount).
   IF v_days_declared > v_month_days THEN
     v_warnings := v_warnings || jsonb_build_array(jsonb_build_object('code', 'declared_days_over', 'blocking', false));
   END IF;

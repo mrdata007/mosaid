@@ -444,6 +444,13 @@ describe('R1b the frais professionnels cap is regularised to the annual cap in D
     expect(rs[11]!.totals.ytd_frais_pro_centimes).toBe(3500000);
   });
 
+  it('a gérant outside the CNSS (no declared day) at 40 000,00 for 12 months also ends on 35 000,00', async () => {
+    const rs = await year(range(1, 12).map((month) => ({ month, inputs: monthly(4000000, { cnss_subject: false }) })));
+    expect(rs.every((r) => r.totals.days_declared === 0)).toBe(true);
+    expect(fp(rs)).toEqual([...Array(11).fill(291666), 291674]);
+    expect(rs[11]!.totals.ytd_frais_pro_centimes).toBe(3500000);
+  });
+
   it('a leaver in June is regularised in June: 35 000 × 6 / 12 = 17 500,00', async () => {
     const rs = await year([...range(1, 5).map((month) => ({ month, inputs: monthly(4000000) })),
       { month: 6, inputs: monthly(4000000, { leaving: true }) }]);
