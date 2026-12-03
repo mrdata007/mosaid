@@ -11,7 +11,7 @@ import {
   payrollRunsList,
 } from '@erp/contract';
 import { seedCompany, type SeededCompany } from '../../db/src/seed.js';
-import { createTestDb, type TestDb } from '../../db/src/testing.js';
+import { createTestDb, payrollNoEarlierPay, type TestDb } from '../../db/src/testing.js';
 import type { DbPool } from '../src/db.js';
 import { mapDbError } from '../src/errors.js';
 import { runOp, type ExecDeps } from '../src/executor.js';
@@ -99,6 +99,8 @@ describe('through the executor', () => {
   });
 
   it('rh opens, fills (camelCase in, snake_case stored) and computes without a PIN; admin and finance get forbidden_role', async () => {
+    // 1178 guard (lead, #305): this fixture starts its payroll after January; its staff had no earlier pay this year.
+    await payrollNoEarlierPay(t, { companyId: c.companyId, userId: c.userIds.owner, deviceId: c.deviceId }, 2026);
     run = ((await runOp(exec, entry('payroll.run_open'), 'rh', { clientEventId: randomUUID(), year: 2026, month: 2 })) as { id: string }).id;
     const typed = { absenceDays: 2, variables: [{ rubric: 'prime_imposable', amountCentimes: 30000 }], overtimeMinutes: { restDay: 60 },
       partialMonthAck: true };

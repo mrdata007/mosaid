@@ -42,8 +42,6 @@ const REVIEWED: Record<string, [reason: string, sha256: string]> = {
     '449daca40f1f9cbcbd4073bb4fa82194d7af63ec2d5938aa6b04936bb8151b17'],
   'app._ledger_checks_stock': ['stock rule accounts against the stock value',
     '06c36a75f68baf3726905a24ba96433cbfec4cfc6b3a32b443c06d1d5e19ac37'],
-  'app._ledger_checks_activation': ['the opening_balance account (8900)',
-    '71a9d601af3da90eca736e3cc1fca75dd15b0c0d2fea134ae8150c89be01e9ba'],
   'app._ledger_checks_periods': ['entry numbers and counts, no amount',
     'f37429afa3dbf0a9600fc231afa4fab2f7bc2dc3ab5fd4af511b453ba0cc23f2'],
   'app._ledger_checks_vat': ['VAT accounts against the VAT documents',
