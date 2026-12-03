@@ -14,6 +14,14 @@ html {
   background: var(--o-color-page);
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
+  /* no grey flash on a tapped control (a phone's tell of a web page): controls carry their own :active state */
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* the logo pair (MosaidLogo): the dark-ink file on the light theme, the white-word copy on the dark theme */
+:root:not([data-theme="dark"]) .mo-logo--dark,
+[data-theme="dark"] .mo-logo--light {
+  display: none;
 }
 
 html[lang="ar"] {
