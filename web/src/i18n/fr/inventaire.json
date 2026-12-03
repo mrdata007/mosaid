@@ -828,5 +828,28 @@
     "saved": "Réglages de stock enregistrés",
     "hasStock": "L’article a encore du stock : videz-le partout avant de changer le suivi par lot.",
     "invalidMin": "Quantité non valide (0 ou plus, 3 décimales maximum)."
+  },
+  "scan": {
+    "countTitle": "Scanner pour compter",
+    "countAdded": "{{item}} · compté : {{total}} {{unit}}",
+    "countAddedNew": "{{item}} ajouté à la feuille · compté : {{total}} {{unit}}",
+    "countChoose": "{{item}} a plusieurs lots sur la feuille : touchez la bonne ligne dans la liste.",
+    "countLotNeeded": "{{item}} est suivi par lot : ajoutez-le avec son lot (« Ajouter un article ou un lot trouvé »).",
+    "countRefused": "{{item}} : {{error}}",
+    "receiptTitle": "Scanner la réception",
+    "transferTitle": "Scanner le transfert",
+    "linesAdded": "{{item}} · nouveau total : {{total}} {{unit}}",
+    "linesAddedLot": "{{item}} · nouveau total : {{total}} {{unit}} · tapez le lot sur la ligne",
+    "deliveryTitle": "Scanner la préparation",
+    "pickProgress": "{{item}} · préparé : {{picked}} / {{wanted}} {{unit}}",
+    "pickDone": "{{item}} · complet : {{picked}} / {{wanted}} {{unit}}",
+    "pickOver": "{{item}} · trop : {{picked}} / {{wanted}} {{unit}}",
+    "pickNotOnNote": "{{item}} n'est pas sur ce bon de livraison.",
+    "pickUnit": "{{item}} : ce code ({{unit}}) ne va pas avec l'unité de la ligne.",
+    "pickTitle": "Préparation scannée (sur ce téléphone, rien n'est enregistré)",
+    "pickSummary": "Lignes complètes : {{done}} / {{total}}",
+    "pickReset": "Recommencer la préparation",
+    "stockTitle": "Scanner un article",
+    "stockFound": "{{item}} : ouverture de la fiche"
   }
 }

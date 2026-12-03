@@ -836,5 +836,28 @@
     "saved": "حُفظت إعدادات المخزون",
     "hasStock": "ما زال للمادة مخزون: أفرغه في كل مكان قبل تغيير التتبع بالدفعة.",
     "invalidMin": "كمية غير صالحة (0 أو أكثر، 3 أرقام عشرية على الأكثر)."
+  },
+  "scan": {
+    "countTitle": "المسح للجرد",
+    "countAdded": "{{item}} · المعدود: {{total}} {{unit}}",
+    "countAddedNew": "أُضيفت {{item}} إلى الورقة · المعدود: {{total}} {{unit}}",
+    "countChoose": "{{item}} لها عدة دفعات في الورقة: اضغط على السطر الصحيح في القائمة.",
+    "countLotNeeded": "{{item}} تُتبَع بالدفعات: أضفها مع دفعتها («إضافة مادة أو دفعة موجودة»).",
+    "countRefused": "{{item}}: {{error}}",
+    "receiptTitle": "مسح الاستلام",
+    "transferTitle": "مسح التحويل",
+    "linesAdded": "{{item}} · المجموع الجديد: {{total}} {{unit}}",
+    "linesAddedLot": "{{item}} · المجموع الجديد: {{total}} {{unit}} · اكتب الدفعة في السطر",
+    "deliveryTitle": "مسح التحضير",
+    "pickProgress": "{{item}} · المحضَّر: {{picked}} / {{wanted}} {{unit}}",
+    "pickDone": "{{item}} · مكتمل: {{picked}} / {{wanted}} {{unit}}",
+    "pickOver": "{{item}} · زائد: {{picked}} / {{wanted}} {{unit}}",
+    "pickNotOnNote": "{{item}} ليست في وصل التسليم هذا.",
+    "pickUnit": "{{item}}: هذا الرمز ({{unit}}) لا يوافق وحدة السطر.",
+    "pickTitle": "التحضير الممسوح (على هذا الهاتف فقط، لا شيء يُحفظ)",
+    "pickSummary": "الأسطر المكتملة: {{done}} / {{total}}",
+    "pickReset": "إعادة التحضير من البداية",
+    "stockTitle": "مسح مادة",
+    "stockFound": "{{item}}: فتح البطاقة"
   }
 }

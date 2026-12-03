@@ -49,7 +49,10 @@ import { Dialog } from '../../views/dialog/Dialog';
 import { DateInput } from '../../views/form/DateInput';
 import { useToast } from '../../views/states/states';
 import type { LabelKey } from '../registry';
-import { StockEvent, stockRefusal, withStockEvent } from './events';
+import { StockEvent, stockCode, stockRefusal, withStockEvent } from './events';
+import { BarcodeScanButton, type ScanApplied } from '../../views/scan/BarcodeScanner';
+import { countScan } from '../../views/scan/lines';
+import { milli, qtyText, type ScanHit } from '../../views/scan/resolve';
 import { PICKING_STATE, refusalText } from './receptions';
 
 const k = (s: string) => `inventaire:counts.${s}` as LabelKey;
@@ -347,6 +350,29 @@ function useLineSaver(sheet: CountSheet) {
   return { save, error };
 }
 
+/**
+ * A camera scan on the sheet (Ali 2026-12-03): the item's line + 1 (a packaging code: + its factor, in base units),
+ * saved at once like a typed count. Several lines (lots): the sheet is searched on the item, the person taps the
+ * line. Not on the sheet: added as a found item (the "Ajouter un article trouvé" rule; a lot-tracked item needs its
+ * lot there, said plainly).
+ */
+export async function scanCountLine(client: ApiClient, sheet: Pick<CountSheet, 'id'>, hit: ScanHit, qty: number): Promise<ScanApplied & { choose?: boolean }> {
+  const page = await client.callOp(stockCountsLines, { countId: sheet.id, search: hit.itemCode, filter: 'all', offset: 0, limit: 80 });
+  const lines = page.rows.filter((l) => l.itemId === hit.itemId);
+  const todo = countScan(lines, hit, qty);
+  const unit = lines[0]?.unitCode ?? hit.baseUnitCode;
+  const words = { ns: 'inventaire' as const, item: hit.itemName, unit };
+  if (todo.kind === 'choose') return { tone: 'warn', text: i18n.t('scan.countChoose', words), choose: true };
+  const total = todo.kind === 'add' ? todo.total : milli(qty * hit.factor);
+  try {
+    await client.callOp(stockCountsSaveLines, { countId: sheet.id, lines: [todo.kind === 'add' ? { lineId: todo.lineId, countedQtyBase: total } : { itemId: hit.itemId, countedQtyBase: total }] });
+  } catch (e) {
+    if (todo.kind === 'missing' && stockCode(e) === 'batch_required') return { tone: 'warn', text: i18n.t('scan.countLotNeeded', words) };
+    return { tone: 'warn', text: i18n.t('scan.countRefused', { ...words, error: overlapText(e) ?? refusalText(e) }) };
+  }
+  return { tone: 'ok', text: i18n.t(todo.kind === 'add' ? 'scan.countAdded' : 'scan.countAddedNew', { ...words, total: qtyText(total) }) };
+}
+
 /** What a filter is called on the sheet. */
 const filterLabel = (f: CountLineFilter) => i18n.t(`counts.filter.${f}` as 'counts.filter.all', { ns: 'inventaire' });
 
@@ -366,6 +392,8 @@ export function CountSheetPanel({ rec }: { rec: CountSheet }) {
   const setOffset = (o: number) => setPageAt({ key: pageKey, offset: o });
   const page = useOp(stockCountsLines, { countId: rec.id, search: settled === '' ? null : settled, filter, offset, limit: COUNT_PAGE }, { keepPrevious: true });
   const saver = useLineSaver(rec);
+  const client = useApiClient();
+  const queryClient = useQueryClient();
   const summary = sheetSummary(rec);
   const showValue = granted.has('stock_value.view') && rec.status === 'posted';
   const sid = useId();
@@ -429,6 +457,18 @@ export function CountSheetPanel({ rec }: { rec: CountSheet }) {
       {rec.status === 'draft' && summary.firstCount > 0 && <p className="o-form-banner" data-tone="info" role="status">{label(k(costs ? 'first.helpCosts' : 'first.help'))}</p>}
       <div className="o-count__bar">
         <input id={`${sid}-search`} aria-label={label(k('sheet.search'))} className="o-field__input o-count__search" type="search" placeholder={label(k('sheet.search'))} value={search} onChange={(e) => setSearch(e.target.value)} />
+        {editable && (
+          <BarcodeScanButton
+            title={label('inventaire:scan.countTitle')}
+            qtyToggle
+            apply={async (hit, qty) => {
+              const out = await scanCountLine(client, rec, hit, qty);
+              if (out.choose) setSearch(hit.itemCode);
+              await queryClient.invalidateQueries();
+              return out;
+            }}
+          />
+        )}
         <select className="o-field__input o-count__filter" aria-label={label(k('sheet.filter'))} value={filter} onChange={(e) => setFilter(e.target.value as CountLineFilter)}>
           {filters.map((f) => (
             <option key={f} value={f}>{filterLabel(f)}</option>
@@ -558,6 +598,19 @@ function CountLineEditor({ line, sheet, editable, layout, showValue, costs, cost
     const { text: last, commit: send, editable: on } = latest.current;
     if (on) void send(last);
   }, []);
+  // a count saved elsewhere (a camera scan) shows here, unless the person has typed something not sent yet
+  const server = line.countedQtyBase;
+  const seen = useRef(server);
+  useEffect(() => {
+    if (seen.current === server) return;
+    const before = seen.current === null ? null : Number(seen.current);
+    seen.current = server;
+    const shown = parseCount(text);
+    if (shown !== (sent.current === undefined ? before : sent.current)) return;
+    setText(server === null ? '' : qtyInput(server));
+    sent.current = server === null ? null : Number(server);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [server]);
   function bump(delta: 1 | -1) {
     const next = bumpCount(text, line.expectedQtyBase, delta);
     setText(next);
