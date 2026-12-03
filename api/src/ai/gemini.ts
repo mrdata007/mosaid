@@ -105,5 +105,6 @@ export function geminiModelClient(fetchFn: GeminiFetch, apiKey: string): ModelCl
 
 /** The real client from a key (global fetch). The key is passed explicitly, never read here. */
 export function realGeminiClient(apiKey: string): ModelClient {
-  return geminiModelClient((url, init) => fetch(url, init), apiKey);
+  // redirect 'error': the key header and the company text never follow a redirect to another host.
+  return geminiModelClient((url, init) => fetch(url, { ...init, redirect: 'error' }), apiKey);
 }

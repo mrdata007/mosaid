@@ -106,6 +106,7 @@ export function AccessSheetDialog({ rec, onClose }: { rec: SheetPerson; onClose:
   const failureText = (e: unknown): string | undefined => {
     if (!(e instanceof ApiFailure)) return undefined;
     if (e.code === 'other_company') return t('accessSheet.otherCompany');
+    if (e.code === 'owner_transfer_pending') return t('users.errors.ownerTransferPending');
     if (e.status === 403 || e.code === 'not_found' || e.code === 'invalid_event') return t('accessSheet.forbidden');
     return undefined;
   };

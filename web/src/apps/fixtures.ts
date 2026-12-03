@@ -18,6 +18,7 @@ import {
   meCompany,
   mePermissions,
   noticesMine,
+  ownerTransferGet,
   planStatus,
   recoveryGet,
   recoverySetChannel,
@@ -270,6 +271,7 @@ export function companyServer(
       },
     },
     fixture(noticesMine, []),
+    fixture(ownerTransferGet, null),
     fixture(meCompany, () => ({
       id: DEMO_COMPANY_ID,
       name: 'Atelier Démo',

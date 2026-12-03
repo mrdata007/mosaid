@@ -90,10 +90,21 @@ async function face(owner: Phone): Promise<string> {
   return id;
 }
 
-async function person(role: 'worker' | 'admin', name: string, pin = '583920') {
+async function person(role: 'worker' | 'admin' | 'owner', name: string, pin = '583920') {
   const u = await sql<{ id: string }>(`INSERT INTO users (display_name) VALUES ($1) RETURNING id::text AS id`, [name]);
   const id = u[0]!.id;
-  await sql('INSERT INTO memberships (company_id, user_id, role_id) VALUES ($1, $2, $3)', [A.companyId, id, A.roleIds[role]]);
+  if (role === 'owner') {
+    await sql('INSERT INTO memberships (company_id, user_id, role_id) VALUES ($1, $2, $3)', [A.companyId, id, A.roleIds.office]);
+    await sql(
+      `UPDATE memberships
+          SET role_id = CASE WHEN user_id = $2 THEN $3::uuid ELSE $4::uuid END
+        WHERE company_id = $1 AND (user_id = $2 OR role_id = $3::uuid)`,
+      [A.companyId, id, A.roleIds.owner, A.roleIds.office],
+    );
+    (A.userIds as Record<string, string>).owner = id;
+  } else {
+    await sql('INSERT INTO memberships (company_id, user_id, role_id) VALUES ($1, $2, $3)', [A.companyId, id, A.roleIds[role]]);
+  }
   const f = await face(ownerA);
   await sql('UPDATE users SET face_photo_path = $2 WHERE id = $1', [id, `file:${f}`]);
   const phone = await enrolAndLogin(app, await code(ownerA, id, false), pin);

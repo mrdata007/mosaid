@@ -4,6 +4,8 @@ import { z } from '@erp/contract';
 import { providerFromEnv, smsNeedsEmail, type RecoveryProviders } from './auth/recovery-http.js';
 import { parseMasterKey, type MasterKey } from './files/crypto.js';
 import { MIN_SECRET_LENGTH } from './mail/unsub.js';
+import { loadPrices, loadRoutes, type Price } from './ai/router/routes.js';
+import type { RouteTable } from './ai/router/types.js';
 
 const LOG_LEVELS = ['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent'] as const;
 
@@ -140,6 +142,14 @@ const EnvSchema = z.object({
   FINANCE_AGENT: z.enum(['off', 'test', 'on']).default('off'),
   // Installable web app / PWA (0790): 'off' (default), 'on', 'kill' (soft rollback: clients unregister worker).
   PWA_MODE: z.enum(['off', 'on', 'kill']).default('off'),
+  // AI model router (groundwork after launch, api/src/ai/router): a JSON object overriding the route of
+  // some workflows ({"text_chat": {"model": "gemini-4-hydrogen"}}). Absent = every workflow keeps the model
+  // it uses today. Checked at start (a bad entry names the workflow, never a value). Nothing reads the
+  // table yet: no workflow is routed through it before Ali's go after the launch.
+  AI_ROUTES: z.string().optional(),
+  // Extra model prices for the router's cost log (JSON: model -> USD per million tokens). Absent = the
+  // prices the database already knows.
+  AI_PRICES: z.string().optional(),
 });
 
 const LOOPBACK_HOSTS = new Set(['127.0.0.1', '::1', 'localhost']);
@@ -249,6 +259,10 @@ export interface Config {
   financeAgent?: 'off' | 'test' | 'on';
   /** Installable web app / PWA (PWA_MODE); absent = off. */
   pwaMode?: 'off' | 'on' | 'kill';
+  /** AI model router routes (AI_ROUTES over the defaults); absent = the defaults. Not used by any workflow yet. */
+  aiRoutes?: RouteTable;
+  /** AI model router price table (AI_PRICES over the defaults). */
+  aiPrices?: Record<string, Price>;
 }
 
 /** MCP settings from the environment (null = off). Pushes the names of bad variables onto `bad`. */
@@ -366,6 +380,18 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
   }
   const mailUnsubscribeSecret = e.MAIL_UNSUBSCRIBE_SECRET?.trim() ? e.MAIL_UNSUBSCRIBE_SECRET.trim() : undefined;
   if (mailUnsubscribeSecret !== undefined && mailUnsubscribeSecret.length < MIN_SECRET_LENGTH) bad.push('MAIL_UNSUBSCRIBE_SECRET');
+  let aiRoutes: RouteTable | undefined;
+  let aiPrices: Record<string, Price> | undefined;
+  try {
+    aiRoutes = loadRoutes(e.AI_ROUTES, { production: e.NODE_ENV === 'production' });
+  } catch {
+    bad.push('AI_ROUTES');
+  }
+  try {
+    aiPrices = loadPrices(e.AI_PRICES);
+  } catch {
+    bad.push('AI_PRICES');
+  }
   if (bad.length > 0) throw new Error(`config_invalid: ${bad.join(', ')}`);
   return {
     databaseUrl: e.DATABASE_URL,
@@ -405,6 +431,8 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
     textChat: e.TEXT_CHAT,
     financeAgent: e.FINANCE_AGENT,
     pwaMode: e.PWA_MODE,
+    ...(aiRoutes !== undefined ? { aiRoutes } : {}),
+    ...(aiPrices !== undefined ? { aiPrices } : {}),
     ...(mailUnsubscribeSecret !== undefined ? { mailUnsubscribeSecret } : {}),
   };
 }
