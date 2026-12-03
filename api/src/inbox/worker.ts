@@ -19,6 +19,7 @@ import { decryptStream, unwrapKey, type MasterKey } from '../files/crypto.js';
 import type { FileStore } from '../files/store.js';
 import type { ModelUsage } from '../ai/client.js';
 import { ReaderError } from './model-reader.js';
+import { runMemberInboxHrGate } from './member-gate.js';
 import type { DocReader, ReaderBilling, ReaderPage, ReaderResult } from './reader.js';
 
 export interface InboxWorkerDeps {
@@ -209,8 +210,23 @@ async function runJob(deps: InboxWorkerDeps, itemId: string, attempt: number): P
   }
 }
 
-/** One round: claims due jobs and runs them one after the other. Returns { item id: outcome }. */
+/** One round: gates pending items first (no AI), then claims due clear jobs and runs them one after the other. Returns { item id: outcome }. */
 export async function runInboxOnce(deps: InboxWorkerDeps): Promise<Record<string, string>> {
+  // W5-5b (1222): pre-pass every pending item through the local RH keyword gatekeeper BEFORE intake.next_jobs.
+  if (deps.masterKey) {
+    const pending = await asAuth<{ item_id: string }>(
+      deps.pool,
+      `SELECT item_id::text AS item_id FROM auth.inbox_pending_gate_ids($1)`,
+      [deps.batch ?? 20],
+    );
+    for (const p of pending) {
+      try {
+        await runMemberInboxHrGate({ pool: deps.pool, files: deps.files, masterKey: deps.masterKey, itemId: p.item_id });
+      } catch {
+        deps.log?.error({ itemId: p.item_id }, 'inbox_hr_gate_failed');
+      }
+    }
+  }
   const jobs = await asAuth<{ item_id: string; attempt: number }>(deps.pool, `SELECT item_id::text AS item_id, attempt FROM intake.next_jobs($1)`, [
     deps.batch ?? 5,
   ]);

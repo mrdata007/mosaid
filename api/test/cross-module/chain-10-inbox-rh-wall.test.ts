@@ -279,7 +279,7 @@ describe('Golden Chain 10: Public upload link -> RH gatekeeper wall -> Supplier 
     expect(mcpDump).not.toContain('6500');
   });
 
-  it('step 2b: scanned image-only DCTDecode PDF and Identity-H/CID subset-font payslip PDF BOTH fail closed to unknown (never clear, 0 AI calls)', async () => {
+  it('step 2b: scanned DCTDecode PDF, Identity-H/CID PDF, Fable Case A (/ObjStm + Identity-H hex glyph IDs), and Fable Case B (symbolic TrueType subset) ALL fail closed to unknown (0 AI calls)', async () => {
     // Repro 1: Image-only DCTDecode PDF whose binary JPEG stream happens to contain BT (...) Tj ET bytes
     const fakeJpegBytes = Buffer.from(
       '\xff\xd8\xff\xe0\x00\x10JFIF BT (FACTURE FOURNISSEUR ATLAS MATERIAUX SARL TOTAL TTC 9999 DH) Tj ET \xff\xd9',
@@ -331,14 +331,86 @@ describe('Golden Chain 10: Public upload link -> RH gatekeeper wall -> Supplier 
     });
     expect(upCid.statusCode).toBe(201);
 
+    // Repro 3 (Fable Case A): Type0/Identity-H font dicts compressed inside a /Type /ObjStm stream + hex glyph IDs
+    const gid = (ch: string) => (ch === ' ' ? 3 : ch.charCodeAt(0) - 29);
+    const hexWord = (w: string) => `<${[...w].map((c) => gid(c).toString(16).padStart(4, '0')).join('')}>`;
+    const payslipLines = [
+      'Bulletin de paie', 'Periode novembre', 'Salarie Ahmed Benali', 'Matricule cnss', 'Salaire de base',
+      'Cotisation cnss', 'Cotisation amo', 'Retenue cimr', 'Net a payer', 'Salaire brut imposable',
+    ];
+    const caseAContent = deflateSync(
+      Buffer.from(
+        'BT /F1 11 Tf 50 780 Td\n' + payslipLines.map((l) => `[${l.split(' ').map(hexWord).join(' -278 ')}] TJ 0 -16 Td`).join('\n') + '\nET',
+        'latin1',
+      ),
+    );
+    const caseAObjStm = deflateSync(
+      Buffer.from(
+        '5 0 6 120 << /Type /Font /Subtype /Type0 /BaseFont /ABCDEF+Arial /Encoding /Identity-H /DescendantFonts [6 0 R] >> ' +
+          '<< /Type /Font /Subtype /CIDFontType2 /BaseFont /ABCDEF+Arial >>',
+        'latin1',
+      ),
+    );
+    const caseAPdf = Buffer.concat([
+      Buffer.from('%PDF-1.7\n1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj\n', 'latin1'),
+      Buffer.from(`4 0 obj << /Filter /FlateDecode /Length ${caseAContent.length} >>\nstream\n`, 'latin1'),
+      caseAContent,
+      Buffer.from(`\nendstream\nendobj\n7 0 obj << /Type /ObjStm /N 2 /First 10 /Filter /FlateDecode /Length ${caseAObjStm.length} >>\nstream\n`, 'latin1'),
+      caseAObjStm,
+      Buffer.from('\nendstream\nendobj\n%%EOF\n', 'latin1'),
+    ]);
+    const upCaseA = await real.inject({
+      method: 'POST',
+      url: `/v1/public/inbox-upload/${uploadToken}`,
+      headers: {
+        'content-type': 'application/octet-stream',
+        'x-inbox-type': 'autre',
+        'x-inbox-filename': encodeURIComponent('fable_case_a.pdf'),
+      },
+      payload: caseAPdf,
+    });
+    expect(upCaseA.statusCode).toBe(201);
+
+    // Repro 4 (Fable Case B): Symbolic TrueType subset with shifted glyph-ID literal strings (no /ObjStm, no /Type0)
+    const escLit = (s: string) => s.replace(/([()\\])/g, '\\$1');
+    const litWord = (w: string) => `(${escLit([...w].map((c) => String.fromCharCode(gid(c))).join(''))})`;
+    const caseBContent = deflateSync(
+      Buffer.from(
+        'BT /F1 11 Tf 50 780 Td\n' + payslipLines.map((l) => `[${l.split(' ').map(litWord).join(' -278 ')}] TJ 0 -16 Td`).join('\n') + '\nET',
+        'latin1',
+      ),
+    );
+    const caseBPdf = Buffer.concat([
+      Buffer.from(
+        '%PDF-1.4\n1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj\n' +
+          '5 0 obj << /Type /Font /Subtype /TrueType /BaseFont /ABCDEF+Arial /FirstChar 3 /LastChar 93 /FontDescriptor 6 0 R >> endobj\n' +
+          '6 0 obj << /Type /FontDescriptor /FontName /ABCDEF+Arial /Flags 4 >> endobj\n' +
+          `4 0 obj << /Filter /FlateDecode /Length ${caseBContent.length} >>\nstream\n`,
+        'latin1',
+      ),
+      caseBContent,
+      Buffer.from('\nendstream\nendobj\n%%EOF\n', 'latin1'),
+    ]);
+    const upCaseB = await real.inject({
+      method: 'POST',
+      url: `/v1/public/inbox-upload/${uploadToken}`,
+      headers: {
+        'content-type': 'application/octet-stream',
+        'x-inbox-type': 'autre',
+        'x-inbox-filename': encodeURIComponent('fable_case_b.pdf'),
+      },
+      payload: caseBPdf,
+    });
+    expect(upCaseB.statusCode).toBe(201);
+
     const unknowns = await sql<{ id: string; hr_gate: string; hr_gate_reason: string | null; status: string; check_reason: string | null }>(
       `SELECT id::text, hr_gate, hr_gate_reason, status, check_reason
          FROM inbox_items
         WHERE company_id = $1 AND id <> $2
-        ORDER BY received_at DESC LIMIT 2`,
+        ORDER BY received_at DESC LIMIT 4`,
       [C.co.companyId, payslipItemId],
     );
-    expect(unknowns).toHaveLength(2);
+    expect(unknowns).toHaveLength(4);
     for (const u of unknowns) {
       expect(u.hr_gate).toBe('unknown');
       expect(u.status).toBe('needs_check');
@@ -347,7 +419,12 @@ describe('Golden Chain 10: Public upload link -> RH gatekeeper wall -> Supplier 
       const aiGet = await exec('inbox.get', tok('owner'), { id: u.id }, true);
       expect(aiGet).toEqual({ ok: false, code: 'not_found' });
     }
-    expect(unknowns.map((u) => u.hr_gate_reason).sort()).toEqual(['pdf_cid_font', 'pdf_image_only']);
+    expect(unknowns.map((u) => u.hr_gate_reason).sort()).toEqual([
+      'pdf_cid_font',
+      'pdf_cid_font',
+      'pdf_image_only',
+      'unrecognised_text',
+    ]);
 
     // Fake reader still records ZERO calls!
     let readerCalls = 0;

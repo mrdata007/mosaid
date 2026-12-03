@@ -22,9 +22,12 @@ import { catalog, copyBusinessRows, prepareCopy, withoutBusinessTriggers } from 
 import { copyTables } from '../src/cli/company-copy-policy.js';
 import type { DbPool } from '../src/db.js';
 import { newDataKey, parseMasterKey, wrapKey, type MasterKey } from '../src/files/crypto.js';
+import { diskStore } from '../src/files/store.js';
 import { createClamAvScanner, type MalwareScanner } from '../src/inbox/clamav.js';
 import { evaluateHrGate } from '../src/inbox/hr-gatekeeper.js';
 import { parseInboxLinkToken, signInboxLinkToken, verifyInboxLinkToken } from '../src/inbox/link-token.js';
+import type { DocReader } from '../src/inbox/reader.js';
+import { runInboxOnce } from '../src/inbox/worker.js';
 import { buildServer } from '../src/server.js';
 import { bearer, fakeSessions, poolFor, testConfig } from './helpers.js';
 
@@ -233,6 +236,80 @@ describe('RH keyword gatekeeper (no AI model)', () => {
     // Repro 4: Short / garbage text (< 40 chars or < 5 real words) -> fails closed to unknown
     const shortPdf = makeTextPdf('OK 12345');
     expect((await evaluateHrGate({ mime: 'application/pdf', bytes: shortPdf })).gate).toBe('unknown');
+
+    // Repro 5 (Fable Case A): /Type /ObjStm compressed Type0/Identity-H payslip with hex glyph IDs -> pdf_cid_font
+    const gid = (ch: string) => (ch === ' ' ? 3 : ch.charCodeAt(0) - 29);
+    const hexWord = (w: string) => `<${[...w].map((c) => gid(c).toString(16).padStart(4, '0')).join('')}>`;
+    const payslip = ['Bulletin de paie', 'Salarie Ahmed Benali', 'Cotisation cnss', 'Retenue cimr', 'Net a payer'];
+    const caseAContent = deflateSync(
+      Buffer.from('BT /F1 11 Tf ' + payslip.map((l) => `[${l.split(' ').map(hexWord).join(' -278 ')}] TJ`).join(' ') + ' ET', 'latin1'),
+    );
+    const caseAObjStm = deflateSync(
+      Buffer.from(
+        '5 0 << /Type /Font /Subtype /Type0 /BaseFont /ABCDEF+Arial /Encoding /Identity-H /DescendantFonts [6 0 R] >>',
+        'latin1',
+      ),
+    );
+    const caseAPdf = Buffer.concat([
+      Buffer.from(`%PDF-1.7\n4 0 obj << /Filter /FlateDecode /Length ${caseAContent.length} >>\nstream\n`, 'latin1'),
+      caseAContent,
+      Buffer.from(`\nendstream\nendobj\n7 0 obj << /Type /ObjStm /N 1 /First 4 /Filter /FlateDecode /Length ${caseAObjStm.length} >>\nstream\n`, 'latin1'),
+      caseAObjStm,
+      Buffer.from('\nendstream\nendobj\n%%EOF\n', 'latin1'),
+    ]);
+    const caseARes = await evaluateHrGate({ mime: 'application/pdf', bytes: caseAPdf });
+    expect(caseARes.gate).toBe('unknown');
+    expect(caseARes.reason).toBe('pdf_cid_font');
+
+    // Repro 6: Corrupted / un-inflatable /Type /ObjStm -> fails closed to unknown ('pdf_objstm')
+    const badObjStmPdf = Buffer.from(
+      '%PDF-1.7\n1 0 obj << /Type /ObjStm /Filter /FlateDecode /Length 6 >>\nstream\nNOTZIP\nendstream\nendobj\n%%EOF\n',
+      'latin1',
+    );
+    const badObjRes = await evaluateHrGate({ mime: 'application/pdf', bytes: badObjStmPdf });
+    expect(badObjRes.gate).toBe('unknown');
+    expect(badObjRes.reason).toBe('pdf_objstm');
+
+    // Repro 7 (Fable Case B): Symbolic TrueType subset (shifted glyph IDs as literal strings) -> unrecognised_text
+    const escLit = (s: string) => s.replace(/([()\\])/g, '\\$1');
+    const litWord = (w: string) => `(${escLit([...w].map((c) => String.fromCharCode(gid(c))).join(''))})`;
+    const caseBContent = deflateSync(
+      Buffer.from('BT /F1 11 Tf ' + payslip.map((l) => `[${l.split(' ').map(litWord).join(' -278 ')}] TJ`).join(' ') + ' ET', 'latin1'),
+    );
+    const caseBPdf = Buffer.concat([
+      Buffer.from(
+        '%PDF-1.4\n5 0 obj << /Type /Font /Subtype /TrueType /BaseFont /ABCDEF+Arial /FirstChar 3 /LastChar 93 >> endobj\n' +
+          `4 0 obj << /Filter /FlateDecode /Length ${caseBContent.length} >>\nstream\n`,
+        'latin1',
+      ),
+      caseBContent,
+      Buffer.from('\nendstream\nendobj\n%%EOF\n', 'latin1'),
+    ]);
+    const caseBRes = await evaluateHrGate({ mime: 'application/pdf', bytes: caseBPdf });
+    expect(caseBRes.gate).toBe('unknown');
+    expect(caseBRes.reason).toBe('unrecognised_text');
+
+    // Repro 8 (S3): Full-page scanned image XObject (/Width >= 1000 and /Height >= 1000) -> pdf_scanned_page
+    // even if the PDF also has a plausible text watermark, unless an HR term already matched.
+    const watermarkStream = Buffer.from(
+      'BT /F1 10 Tf (Facture fournisseur Atlas Materiaux SARL date 2026-11-01 montant total TTC 1500 DH) Tj ET',
+      'latin1',
+    );
+    const largeScanPdf = Buffer.concat([
+      Buffer.from(
+        `%PDF-1.4\n1 0 obj << /Type /XObject /Subtype /Image /Filter /DCTDecode /Width 1240 /Height 1754 /Length 4 >>\nstream\nABCD\nendstream\nendobj\n` +
+          `2 0 obj << /Length ${watermarkStream.length} >>\nstream\n`,
+        'latin1',
+      ),
+      watermarkStream,
+      Buffer.from('\nendstream\nendobj\n%%EOF\n', 'latin1'),
+    ]);
+    const scanRes = await evaluateHrGate({ mime: 'application/pdf', bytes: largeScanPdf });
+    expect(scanRes.gate).toBe('unknown');
+    expect(scanRes.reason).toBe('pdf_scanned_page');
+    // Same large scan with an HR filename -> 'hr' still wins over 'pdf_scanned_page'
+    const scanHrRes = await evaluateHrGate({ filename: 'bulletin_de_paie_scan.pdf', mime: 'application/pdf', bytes: largeScanPdf });
+    expect(scanHrRes.gate).toBe('hr');
   });
 });
 
@@ -488,6 +565,72 @@ describe('Public upload HTTP endpoints (/v1/public/inbox-upload/:token)', () => 
       await t.db.exec('ROLLBACK');
       throw e;
     }
+  });
+
+  it('worker pre-pass gates pending inbox items via auth.inbox_pending_gate_ids BEFORE intake.next_jobs (payslip -> RH with 0 reader calls; clear invoice -> read)', async () => {
+    const uploadPending = async (bytes: Buffer) => {
+      const fid = randomUUID();
+      const up = await app.inject({
+        method: 'POST',
+        url: `/v1/files?id=${fid}&kind=inbox`,
+        headers: { ...bearer(tok('achats')), 'content-type': 'application/octet-stream' },
+        payload: bytes,
+      });
+      expect(up.statusCode, up.body).toBe(200);
+      // Insert directly as hr_gate = 'pending', status = 'received' (simulating pre-W5-5 pending item or transient inline gate skip)
+      const [row] = await t.asAdmin((q) =>
+        q<{ id: string }>(
+          `WITH ins AS (
+             INSERT INTO inbox_items (company_id, channel, sender_user_id, status, hr_gate, client_event_id, next_attempt_at)
+             VALUES ($1, 'upload', $2, 'received', 'pending', gen_random_uuid(), now())
+             RETURNING id
+           )
+           INSERT INTO inbox_item_files (company_id, item_id, file_id, page_no)
+           SELECT $1, id, $3, 1 FROM ins
+           RETURNING item_id::text AS id`,
+          [C.co.companyId, C.co.userIds.achats, fid],
+        ),
+      );
+      return row!.id;
+    };
+
+    const pendingPayslipId = await uploadPending(
+      makeTextPdf('BULLETIN DE PAIE - Decembre 2026 - Salarie Prepass - Net a payer 7100.00 DH'),
+    );
+    const pendingInvoiceId = await uploadPending(
+      makeTextPdf('FACTURE FOURNISSEUR N FA202688 - Atlas Materiaux SARL - date 2026-12-01 - Total TTC 4200.00 DH'),
+    );
+
+    const readIds: string[] = [];
+    const reader: DocReader = {
+      async read(pages) {
+        readIds.push(pages[0]!.sha256);
+        return {
+          model: 'fake',
+          inputTokens: 10,
+          outputTokens: 10,
+          costMicroUsd: 0,
+          reading: { class: 'other', fields: {}, confidence: {}, lines: [] },
+        };
+      },
+    };
+
+    const out = await runInboxOnce({ pool, files: diskStore(dir), masterKey: master, reader, batch: 20 });
+    // Payslip was routed to RH by the pre-pass and NEVER handed to the reader; invoice was cleared and read.
+    expect(out[pendingPayslipId]).toBeUndefined();
+    expect(out[pendingInvoiceId]).toBeDefined();
+
+    const states = await t.asAdmin((q) =>
+      q<{ id: string; hr_gate: string; status: string; hr_drive_document_id: string | null }>(
+        `SELECT id::text, hr_gate, status, hr_drive_document_id::text FROM inbox_items WHERE id = ANY($1::uuid[])`,
+        [[pendingPayslipId, pendingInvoiceId]],
+      ),
+    );
+    const byId = new Map(states.map((s) => [s.id, s]));
+    expect(byId.get(pendingPayslipId)?.hr_gate).toBe('hr');
+    expect(byId.get(pendingPayslipId)?.status).toBe('not_read');
+    expect(byId.get(pendingPayslipId)?.hr_drive_document_id).toMatch(/^[0-9a-f-]{36}$/);
+    expect(byId.get(pendingInvoiceId)?.hr_gate).toBe('clear');
   });
 
   it('config defaults INBOX_PUBLIC=off and INBOX_READER=off, and requires INBOX_LINK_SECRET + ClamAV (or explicit override) when INBOX_PUBLIC=on', () => {

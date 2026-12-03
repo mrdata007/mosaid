@@ -54,12 +54,18 @@ ALTER TABLE public.inbox_items
   ADD CONSTRAINT inbox_items_hr_drive_doc_fk
     FOREIGN KEY (company_id, hr_drive_document_id) REFERENCES public.drive_documents (company_id, id);
 
--- Backfill items already read/decided before W5-5 landed; leave 'received' rows at 'pending' for the gatekeeper.
+-- Backfill items already read/decided before W5-5 landed; leave 'received', 'reading', 'failed', 'not_read'
+-- at 'pending' for the gatekeeper pre-pass, and reset any in-flight 'reading' row back to 'received'.
 ALTER TABLE public.inbox_items DISABLE TRIGGER inbox_items_frozen;
 UPDATE public.inbox_items
    SET hr_gate = 'clear',
        hr_gate_reason = 'pre_w5_5'
- WHERE status IN ('proposed', 'needs_check', 'drafted', 'done', 'rejected', 'failed', 'not_read')
+ WHERE status IN ('proposed', 'needs_check', 'drafted', 'done', 'rejected')
+   AND hr_gate = 'pending';
+UPDATE public.inbox_items
+   SET status = 'received',
+       next_attempt_at = coalesce(next_attempt_at, now())
+ WHERE status = 'reading'
    AND hr_gate = 'pending';
 ALTER TABLE public.inbox_items ENABLE TRIGGER inbox_items_frozen;
 
@@ -529,6 +535,22 @@ CREATE FUNCTION auth.inbox_item_gate_pages(p_item uuid)
        ORDER BY f.page_no;
     PERFORM set_config('app.user_id', '', true);
   END
+  $$;
+
+-- Server-side worker pre-pass queue (app_auth only): returns inbox items still waiting at hr_gate = 'pending'
+-- (e.g. pre-W5-5 received/failed/not_read items or any item whose inline upload gate failed transiently).
+CREATE FUNCTION auth.inbox_pending_gate_ids(p_limit integer DEFAULT 20)
+  RETURNS TABLE (item_id uuid)
+  LANGUAGE sql STABLE SECURITY DEFINER
+  SET search_path = auth, public, pg_temp
+  AS $$
+    SELECT i.id AS item_id
+      FROM public.inbox_items i
+     WHERE i.hr_gate = 'pending'
+       AND i.binned_at IS NULL
+       AND i.status NOT IN ('drafted', 'done', 'rejected')
+     ORDER BY i.received_at ASC, i.id
+     LIMIT greatest(1, least(coalesce(p_limit, 20), 100))
   $$;
 
 -- Server-side gatekeeper persistence (app_auth only): one-way transition from 'pending' -> 'clear'|'hr'|'unknown'.
@@ -1331,6 +1353,7 @@ BEGIN
     'intake.next_jobs(integer)',
     'auth.inbox_hr_terms_list()',
     'auth.inbox_item_gate_pages(uuid)',
+    'auth.inbox_pending_gate_ids(integer)',
     'auth.inbox_apply_hr_gate(uuid,text,text)'] LOOP
     EXECUTE format('ALTER FUNCTION %s OWNER TO app_owner', f);
     EXECUTE format('REVOKE EXECUTE ON FUNCTION %s FROM PUBLIC', f);

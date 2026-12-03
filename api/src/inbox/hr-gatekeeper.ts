@@ -186,9 +186,8 @@ function decodeUtf16Be(buf: Buffer): string {
 /**
  * Decodes a PDF hex string `<...>` strictly:
  * - Explicit UTF-16BE BOM (FEFF)
- * - Unambiguous UTF-16BE where every code unit is printable ASCII/Latin-1 (0x0020..0x00FF) or Arabic (0x0600..0x06FF)
  * - Clean printable UTF-8/ASCII (no replacement chars, no binary control bytes)
- * Arbitrary binary / CID glyph-ID hex strings return '' rather than garbage.
+ * BOM-less 16-bit hex strings in content streams are glyph codes (not text) and return ''.
  */
 function decodePdfHex(hex: string): string {
   const clean = hex.replace(/\s+/g, '');
@@ -197,24 +196,6 @@ function decodePdfHex(hex: string): string {
   const buf = Buffer.from(padded, 'hex');
   if (buf.length >= 2 && buf[0] === 0xfe && buf[1] === 0xff) {
     return decodeUtf16Be(buf.subarray(2));
-  }
-  if (buf.length >= 4 && buf.length % 2 === 0) {
-    let allValidUtf16 = true;
-    for (let i = 0; i < buf.length; i += 2) {
-      const code = (buf[i]! << 8) | buf[i + 1]!;
-      const ok =
-        code === 0x0009 ||
-        code === 0x000a ||
-        code === 0x000d ||
-        (code >= 0x0020 && code <= 0x007e) ||
-        (code >= 0x00a0 && code <= 0x00ff) ||
-        (code >= 0x0600 && code <= 0x06ff);
-      if (!ok) {
-        allValidUtf16 = false;
-        break;
-      }
-    }
-    if (allValidUtf16) return decodeUtf16Be(buf);
   }
   for (let i = 0; i < buf.length; i++) {
     const b = buf[i]!;
@@ -313,15 +294,29 @@ function classifyStreamFilter(dict: string): 'none' | 'flate' | 'unsupported' {
 
 export interface PdfInspection {
   text: string;
-  failClosedReason: 'pdf_encrypted' | 'pdf_cid_font' | 'pdf_image_only' | null;
+  failClosedReason: 'pdf_encrypted' | 'pdf_objstm' | 'pdf_cid_font' | 'pdf_scanned_page' | 'pdf_image_only' | null;
   hasImageXObject: boolean;
+}
+
+const CID_OR_IDENTITY_FONT_RE =
+  /\/Encoding\s*\/Identity-[HV]\b|\/Identity-[HV]\b|\/Subtype\s*\/CIDFontType[02]\b|\/Subtype\s*\/Type0\b/;
+
+/** Returns true when a PDF /Subtype /Image stream dict represents a full-page scan (>= 1000x1000). */
+function isLargeImageDict(dict: string): boolean {
+  if (!/\/Subtype\s*\/Image\b/.test(dict)) return false;
+  const w = /\/Width\s+(\d+)\b/.exec(dict);
+  const h = /\/Height\s+(\d+)\b/.exec(dict);
+  return w !== null && h !== null && Number(w[1]) >= 1000 && Number(h[1]) >= 1000;
 }
 
 /**
  * Zero-dependency fail-closed PDF text-layer inspector.
- * - Rejects encrypted PDFs (/Encrypt) -> failClosedReason = 'pdf_encrypted'.
- * - Rejects Identity-H/Identity-V/Type0/CIDFontType PDFs (without ToUnicode mapping) -> 'pdf_cid_font'.
- * - ONLY parses streams that are unfiltered or pure /FlateDecode AND NOT /Subtype /Image,
+ * - Rejects encrypted PDFs (/Encrypt, top-level or inside /ObjStm) -> failClosedReason = 'pdf_encrypted'.
+ * - Inflates every /Type /ObjStm stream and runs /Encrypt, Identity-H/V/Type0/CIDFontType, and /Subtype /Image
+ *   checks on its contents; fails closed to 'pdf_objstm' if any /ObjStm cannot be inflated.
+ * - Rejects Identity-H/Identity-V/Type0/CIDFontType PDFs -> 'pdf_cid_font'.
+ * - Rejects full-page scanned image XObjects (/Subtype /Image with /Width >= 1000 and /Height >= 1000) -> 'pdf_scanned_page'.
+ * - ONLY parses content streams that are unfiltered or pure /FlateDecode AND NOT /Subtype /Image,
  *   /FontFile*, /Subtype /XML, /Type /Metadata, /Type /XRef, or /Type /ObjStm.
  * - Never falls back to scanning raw PDF bytes for BT..ET outside validated streams.
  * - Bounded against zip-bombs (max 2 MiB inflated per stream, 8 MiB total).
@@ -331,42 +326,78 @@ export function inspectPdfTextLayer(bytes: Buffer): PdfInspection {
   const MAX_STREAM_OUT = 2 * 1024 * 1024;
   const latin = bytes.toString('latin1');
 
-  if (/\/Encrypt\b/.test(latin)) {
+  let hasEncrypted = /\/Encrypt\b/.test(latin);
+  if (hasEncrypted) {
     return { text: '', failClosedReason: 'pdf_encrypted', hasImageXObject: false };
   }
 
-  const hasCidOrIdentityFont =
-    /\/Encoding\s*\/Identity-[HV]\b/.test(latin) ||
-    /\/Identity-[HV]\b/.test(latin) ||
-    /\/Subtype\s*\/CIDFontType[02]\b/.test(latin) ||
-    /\/Subtype\s*\/Type0\b/.test(latin);
+  let hasCidOrIdentityFont = CID_OR_IDENTITY_FONT_RE.test(latin);
+  let hasImageXObject = /\/Subtype\s*\/Image\b/.test(latin);
+  let hasLargeImageXObject = false;
+  let hasObjStmFailed = false;
 
   const pieces: string[] = [];
   let totalOut = 0;
-  let hasImageXObject = /\/Subtype\s*\/Image\b/.test(latin);
 
   const streamRe = /stream(?:\r\n|\n)/g;
   let match: RegExpExecArray | null;
-  while ((match = streamRe.exec(latin)) !== null && totalOut < MAX_INFLATED_TOTAL) {
+  while ((match = streamRe.exec(latin)) !== null) {
     const start = match.index + match[0].length;
     const end = latin.indexOf('endstream', start);
     if (end === -1) break;
 
     const dict = extractStreamDict(latin, match.index);
     const isImage = /\/Subtype\s*\/Image\b/.test(dict);
-    if (isImage) hasImageXObject = true;
+    if (isImage) {
+      hasImageXObject = true;
+      if (isLargeImageDict(dict)) hasLargeImageXObject = true;
+    }
+
+    const isObjStm = /\/Type\s*\/ObjStm\b/.test(dict);
+    const filterKind = dict ? classifyStreamFilter(dict) : 'unsupported';
+
+    if (isObjStm) {
+      let rawStream = bytes.subarray(start, end);
+      while (rawStream.length > 0 && (rawStream[rawStream.length - 1] === 0x0a || rawStream[rawStream.length - 1] === 0x0d)) {
+        rawStream = rawStream.subarray(0, rawStream.length - 1);
+      }
+
+      let stmText: string | null = null;
+      if (totalOut >= MAX_INFLATED_TOTAL) {
+        hasObjStmFailed = true;
+      } else if (filterKind === 'flate') {
+        try {
+          const inflated = inflateSync(rawStream, { maxOutputLength: MAX_STREAM_OUT });
+          totalOut += inflated.length;
+          stmText = inflated.toString('latin1');
+        } catch {
+          hasObjStmFailed = true;
+        }
+      } else if (filterKind === 'none') {
+        totalOut += rawStream.length;
+        stmText = rawStream.toString('latin1');
+      } else {
+        hasObjStmFailed = true;
+      }
+
+      if (stmText !== null) {
+        if (/\/Encrypt\b/.test(stmText)) hasEncrypted = true;
+        if (CID_OR_IDENTITY_FONT_RE.test(stmText)) hasCidOrIdentityFont = true;
+        if (/\/Subtype\s*\/Image\b/.test(stmText)) hasImageXObject = true;
+      }
+
+      streamRe.lastIndex = end + 9;
+      continue;
+    }
 
     const isSkippedType =
       isImage ||
       /\/FontFile[23]?\b/.test(dict) ||
       /\/Subtype\s*\/XML\b/.test(dict) ||
       /\/Type\s*\/Metadata\b/.test(dict) ||
-      /\/Type\s*\/XRef\b/.test(dict) ||
-      /\/Type\s*\/ObjStm\b/.test(dict);
+      /\/Type\s*\/XRef\b/.test(dict);
 
-    const filterKind = dict ? classifyStreamFilter(dict) : 'unsupported';
-
-    if (!isSkippedType && (filterKind === 'none' || filterKind === 'flate')) {
+    if (!isSkippedType && totalOut < MAX_INFLATED_TOTAL && (filterKind === 'none' || filterKind === 'flate')) {
       let rawStream = bytes.subarray(start, end);
       while (rawStream.length > 0 && (rawStream[rawStream.length - 1] === 0x0a || rawStream[rawStream.length - 1] === 0x0d)) {
         rawStream = rawStream.subarray(0, rawStream.length - 1);
@@ -405,8 +436,17 @@ export function inspectPdfTextLayer(bytes: Buffer): PdfInspection {
     }
   }
 
+  if (hasEncrypted) {
+    return { text: joined, failClosedReason: 'pdf_encrypted', hasImageXObject };
+  }
+  if (hasObjStmFailed) {
+    return { text: joined, failClosedReason: 'pdf_objstm', hasImageXObject };
+  }
   if (hasCidOrIdentityFont) {
     return { text: joined, failClosedReason: 'pdf_cid_font', hasImageXObject };
+  }
+  if (hasLargeImageXObject) {
+    return { text: joined, failClosedReason: 'pdf_scanned_page', hasImageXObject };
   }
   if (hasImageXObject && !isPlausibleText(joined)) {
     return { text: joined, failClosedReason: 'pdf_image_only', hasImageXObject };
@@ -477,6 +517,52 @@ export function isPlausibleText(text: string): boolean {
     if (ok) printable++;
   }
   return printable / nonWs.length >= 0.85;
+}
+
+/**
+ * Fixed FR / AR / EN common-word set used as a language sanity check before returning 'clear'.
+ * Prevents symbolic/custom-encoded TrueType subsets whose glyph codes decode to printable ASCII
+ * gibberish from slipping past the gatekeeper as 'clear'.
+ */
+const COMMON_WORDS_LATIN = new Set([
+  // French function words & common commercial document words (normalized: lowercase, unaccented)
+  'de', 'la', 'le', 'les', 'du', 'des', 'et', 'en', 'au', 'aux', 'un', 'une', 'par', 'pour', 'sur', 'avec', 'dans',
+  'total', 'date', 'facture', 'client', 'fournisseur', 'numero', 'montant', 'prix', 'quantite', 'tva', 'ttc', 'ht',
+  'dh', 'dirham', 'dirhams', 'bon', 'livraison', 'commande', 'devis', 'avoir', 'paiement', 'reglement', 'echeance',
+  'reference', 'designation', 'unite', 'remise', 'net', 'brut', 'adresse', 'ice', 'rc', 'if', 'sarl', 'sa', 'ste',
+  'societe', 'recu', 'cheque', 'virement', 'especes', 'banque', 'compte', 'rib', 'articles', 'produits', 'services',
+  'travaux', 'chantier', 'mois', 'annee', 'jour', 'page', 'signature', 'cachet',
+  // English function words & common commercial document words
+  'the', 'and', 'for', 'from', 'with', 'invoice', 'amount', 'price', 'quantity', 'qty', 'tax', 'vat', 'subtotal',
+  'order', 'delivery', 'receipt', 'payment', 'customer', 'supplier', 'vendor', 'number', 'due', 'gross', 'description',
+  'unit', 'item', 'items', 'bank', 'account', 'address', 'company',
+]);
+
+const COMMON_WORDS_ARABIC = new Set([
+  // Arabic function words & common commercial document words (normalized: alef unified to ا, no tashkeel)
+  'من', 'في', 'الى', 'على', 'عن', 'مع', 'رقم', 'تاريخ', 'المبلغ', 'مبلغ', 'فاتورة', 'المجموع', 'الاجمالي',
+  'مجموع', 'الضريبة', 'شركة', 'عميل', 'زبون', 'مورد', 'الكمية', 'الثمن', 'السعر', 'الوحدة', 'تسليم', 'طلب',
+  'وصل', 'اداء', 'دفع', 'درهم', 'دراهم', 'حساب', 'بنك', 'شيك', 'تحويل', 'نقدا', 'مرجع', 'عنوان', 'توقيع',
+]);
+
+/** Returns true when normalized text contains at least 3 distinct common FR/AR/EN words. */
+export function hasRecognisedCommonWords(text: string): boolean {
+  const matched = new Set<string>();
+  const frTokens = normalizeFrench(text).split(' ');
+  for (const tok of frTokens) {
+    if (tok && COMMON_WORDS_LATIN.has(tok)) {
+      matched.add(`l:${tok}`);
+      if (matched.size >= 3) return true;
+    }
+  }
+  const arTokens = normalizeArabic(text).split(' ');
+  for (const tok of arTokens) {
+    if (tok && COMMON_WORDS_ARABIC.has(tok)) {
+      matched.add(`a:${tok}`);
+      if (matched.size >= 3) return true;
+    }
+  }
+  return false;
 }
 
 /**
@@ -566,6 +652,17 @@ export async function evaluateHrGate(input: HrGateInput): Promise<HrGateOutcome>
     return {
       gate: 'unknown',
       reason: extractedChars === 0 ? 'no_readable_text' : 'implausible_text',
+      matchedTerms: weakHits,
+      hasCinPattern: cinHit,
+      extractedChars,
+    };
+  }
+
+  // Fail closed when extracted text lacks >= 3 distinct common FR/AR/EN words (catches symbolic glyph-id fonts).
+  if (!hasRecognisedCommonWords(extracted)) {
+    return {
+      gate: 'unknown',
+      reason: 'unrecognised_text',
       matchedTerms: weakHits,
       hasCinPattern: cinHit,
       extractedChars,
