@@ -97,6 +97,7 @@
       "owner_transfer_expired": "Cette demande de transfert a expiré.",
       "nominee_no_pin": "Cette personne n'a pas encore de code PIN : elle doit d'abord activer son compte.",
       "nominee_pin_reset": "Le code PIN de cette personne a été réinitialisé il y a moins de 7 jours. Attendez 7 jours avant un transfert.",
+      "nominee_no_recovery": "Cette personne doit d'abord ajouter un e-mail vérifié ou un numéro de téléphone à son compte : un propriétaire doit pouvoir récupérer son accès.",
       "forbidden_role": "Seul le propriétaire peut lancer ou annuler un transfert.",
       "generic": "Le transfert n'a pas pu être enregistré. Réessayez."
     }
@@ -255,6 +256,7 @@
       "lastOwner": "Il faut toujours au moins un propriétaire actif.",
       "owner_role_not_assignable": "Un seul propriétaire est autorisé : utilisez le transfert de propriété.",
       "roleInactive": "Ce rôle est archivé.",
+      "ownerTransferPending": "Un transfert de propriété est en attente pour cette personne : annulez-le d'abord (Paramètres généraux).",
       "otherCompany": "Cette personne fait aussi partie d'une autre société : seul le support peut la modifier.",
       "invalidFace": "Cette photo n'a pas été acceptée. Choisissez une image JPEG, PNG ou WebP."
     },

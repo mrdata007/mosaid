@@ -3,6 +3,9 @@
 // again (step-up dialog, then one retry). The "Confirmez votre e-mail" box is shown only when the server says it
 // can send e-mail codes (POST /v1/web/password/reset/available; any other answer: not shown). Passwords live in
 // this page's state only while typed, cleared after every try.
+// 1086: the accept dialog (views) and the role name of the old owner (parametres) read these catalogues.
+import '../i18n/ns/views';
+import '../i18n/ns/parametres';
 import { accountGet, meCompany, noticesMine, ownerTransferConfirm, ownerTransferGet, PASSWORD_MAX, PASSWORD_MIN, peopleList, SetupEmail } from '@erp/contract';
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useId, useState, type FormEvent } from 'react';
@@ -13,6 +16,8 @@ import '../auth/auth.css';
 import { authErrorKey } from '../auth/messages';
 import { useSession } from '../auth/session';
 import { withStepUp } from '../auth/step-up';
+import { roleLabel } from '../apps/parametres/logic';
+import { Dialog } from '../views/dialog/Dialog';
 import { WeakPasswordFailure } from '../auth/web-api';
 import '../views/settings/settings.css';
 import { ErrorState, Loading } from '../views/states/states';
@@ -280,6 +285,7 @@ function OwnerTransferConfirmSection() {
   const q = useOp(ownerTransferGet, {}, { retry: false });
   const confirm = useOpMutation(ownerTransferConfirm);
   const [done, setDone] = useState(false);
+  const [askOpen, setAskOpen] = useState(false);
   const [errMsg, setErrMsg] = useState<string | null>(null);
 
   const pending = q.data;
@@ -300,7 +306,9 @@ function OwnerTransferConfirmSection() {
         setErrMsg(t('profile.transferNoPin'));
       } else if (err instanceof ApiFailure && err.code === 'nominee_pin_reset') {
         setErrMsg(t('profile.transferPinReset'));
-      } else if (err instanceof ApiFailure && (err.code === 'forbidden_role' || err.code === 'not_found')) {
+      } else if (err instanceof ApiFailure && err.code === 'nominee_no_recovery') {
+        setErrMsg(t('profile.transferNoRecovery'));
+      } else if (err instanceof ApiFailure && (err.code === 'forbidden_role' || err.code === 'not_found' || err.code === 'already_decided')) {
         setErrMsg(t('profile.transferDecided'));
         await refreshAfterWrite(qc, { only: [ownerTransferGet.name, noticesMine.name] });
       } else if (isPinRequired(err)) {
@@ -324,13 +332,33 @@ function OwnerTransferConfirmSection() {
         pending && (
           <>
             <p className="o-settings__desc">
-              {t('profile.transferHelp', { from: pending.fromName, role: pending.demoteRoleName })}
+              {t('profile.transferHelp', { from: pending.fromName, role: roleLabel(pending.demoteRoleName) })}
             </p>
-            <button type="button" className="o-btn o-btn--primary" disabled={confirm.isPending} onClick={() => void onConfirm()}>
+            <button type="button" className="o-btn o-btn--primary" disabled={confirm.isPending} onClick={() => setAskOpen(true)}>
               {t('profile.transferConfirm')}
             </button>
           </>
         )
+      )}
+      {askOpen && pending && !done && (
+        <Dialog
+          title={t('profile.transferConfirmTitle')}
+          onClose={() => setAskOpen(false)}
+          buttons={[
+            {
+              label: t('profile.transferConfirm'),
+              primary: true,
+              disabled: confirm.isPending,
+              onClick: () => {
+                setAskOpen(false);
+                void onConfirm();
+              },
+            },
+            { label: t('profile.transferAskCancel'), onClick: () => setAskOpen(false) },
+          ]}
+        >
+          <p>{t('profile.transferConfirmBody', { from: pending.fromName, role: roleLabel(pending.demoteRoleName) })}</p>
+        </Dialog>
       )}
       {errMsg && (
         <p className="mo-auth__error" role="alert">
