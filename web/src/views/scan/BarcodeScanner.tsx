@@ -172,9 +172,10 @@ export function ScannerSheet({ title, apply, qtyToggle = false, closeOnHit = fal
     };
   }, []);
 
+  // the sheet is a portal: its keys and taps must not reach the screen under it (React bubbles them up the tree)
   function onKey(e: KeyboardEvent) {
+    e.stopPropagation();
     if (e.key === 'Escape') {
-      e.stopPropagation();
       if (asking) return setAsking(null);
       if (linking) return setLinking(null);
       onClose();
@@ -185,7 +186,7 @@ export function ScannerSheet({ title, apply, qtyToggle = false, closeOnHit = fal
   const problem = camera.status !== 'live' && camera.status !== 'starting';
 
   return createPortal(
-    <div ref={box} className="o-scan" role="dialog" aria-modal="true" aria-labelledby={titleId} onKeyDown={onKey}>
+    <div ref={box} className="o-scan" role="dialog" aria-modal="true" aria-labelledby={titleId} onKeyDown={onKey} onClick={(e) => e.stopPropagation()}>
       <header className="o-scan__bar">
         <h2 id={titleId} className="o-scan__title">{title}</h2>
         {camera.torch.supported && (
