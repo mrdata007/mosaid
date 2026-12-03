@@ -296,12 +296,22 @@ describe('1131 the AI / voice wall', () => {
     const v2 = await latest('ai_data');
     expect(await accept(as(B, 'owner'), v2)).toBe(true);
     expect(await wallOpen(B)).toBe(true);
-    // a second owner first (the database keeps at least one), then the one who accepted is switched off
-    await t.asAdmin(async (q) => {
-      const u = await q<{ id: string }>(`INSERT INTO users (display_name) VALUES ('Termes B owner 2') RETURNING id::text AS id`);
-      await q('INSERT INTO memberships (company_id, user_id, role_id) VALUES ($1, $2, $3)', [B.companyId, u[0]!.id, B.roleIds.owner]);
-      await q(`UPDATE memberships SET active = false WHERE company_id = $1 AND user_id = $2`, [B.companyId, B.userIds.owner]);
-    });
+    // 1085/1086: one owner at every instant, so the owner seat moves through the owner transfer (request by the
+    // owner, accepted by the new owner, who has a PIN and a phone); then the one who accepted is switched off.
+    await t.asAdmin((q) =>
+      q(
+        `INSERT INTO auth.credentials (user_id, phone_e164, pin_hash, pin_salt, pin_set_at)
+         VALUES ($1, '+212690000431', 'scrypt$h', 's', now())
+         ON CONFLICT (user_id) DO UPDATE SET phone_e164 = coalesce(auth.credentials.phone_e164, '+212690000431'),
+           pin_hash = 'scrypt$h', pin_salt = 's', pin_set_at = now()`,
+        [B.userIds.office],
+      ),
+    );
+    const [req] = await t.asUser(as(B, 'owner'), (q) =>
+      q<{ id: string }>('SELECT app.request_owner_transfer($1, $2)::text AS id', [B.userIds.office, B.roleIds.admin]),
+    );
+    await t.asUser(as(B, 'office'), (q) => q('SELECT app.confirm_owner_transfer($1)', [req!.id]));
+    await t.asAdmin((q) => q(`UPDATE memberships SET active = false WHERE company_id = $1 AND user_id = $2`, [B.companyId, B.userIds.owner]));
     expect(await wallOpen(B)).toBe(false);
   });
 
