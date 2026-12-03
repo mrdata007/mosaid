@@ -13,7 +13,7 @@
 --     has to be redone anyway.
 --   * Figures (CGI art. 59, 73; état 9421): months_paid (1-11), gross (all gains, exempt included), gross taxable,
 --     frais professionnels, net taxable, IR withheld, CNSS declared days, the family reductions actually deducted since
---     January as the last earlier payslip shows them (Ali's review, 2026-12-03: 1 person, 6 months = 250,00; the run
+--     January as the last earlier payslip shows them (Ali's review, 2026-12-03: 1 person, 6 months = 300,00; the run
 --     converts them x 12 to the engine's annual form, 1178), and for the 9421 the exempt
 --     amounts per exempt code (transport, panier, representation; 'other' = NAT_ELEM_EXO_25) and the employee shares
 --     (CNSS, AMO, CIMR, health insurance).
@@ -118,6 +118,10 @@ DECLARE
   k text;
   n numeric;
   v_note text := nullif(btrim(coalesce(p_v ->> 'note', '')), '');
+  v_m numeric;              -- Fable S2-1: months paid
+  v_fam jsonb;              -- the year's payroll.family_reduction row (at 31 December)
+  v_fp jsonb;               -- the year's payroll.professional_expenses row
+  v_top numeric;            -- the top rate of the year's payroll.ir_brackets (basis points)
 BEGIN
   PERFORM 1 FROM public.employees e WHERE e.company_id = c AND e.id = p_employee FOR UPDATE;
   IF NOT FOUND THEN
@@ -163,6 +167,33 @@ BEGIN
     -- NAT_ELEM_EXO_25 in the 9421, as for a payslip.
     IF v_exempt_sum > (p_v ->> 'gross_centimes')::numeric - (p_v ->> 'gross_taxable_centimes')::numeric THEN
       RAISE EXCEPTION 'opening_ytd_exempt_over';
+    END IF;
+    -- Fable S2-1 (review of #305): plausibility bounds, so a typing mistake (one zero too many) cannot become a wrong
+    -- IR all year or a December refund. The year's legal rows are read at 31 December (parameter_missing without them).
+    v_m := (p_v ->> 'months_paid')::numeric;
+    v_fam := (app.legal_parameter('payroll.family_reduction', make_date(p_year, 12, 31))).value;
+    v_fp := (app.legal_parameter('payroll.professional_expenses', make_date(p_year, 12, 31))).value;
+    SELECT max((b ->> 'rate_bp')::numeric) INTO v_top
+      FROM jsonb_array_elements((app.legal_parameter('payroll.ir_brackets', make_date(p_year, 12, 31))).value -> 'bands') b;
+    -- 1. Family reductions deducted: at most the annual cap a month (6 people, 3 600,00 a year in 2026) x months / 12.
+    IF (p_v ->> 'family_deducted_centimes')::numeric > v_m * (v_fam ->> 'annual_cap_centimes')::numeric / 12 THEN
+      RAISE EXCEPTION 'invalid_input' USING DETAIL = 'family_deducted_centimes';
+    END IF;
+    -- 2. Frais professionnels: at most the annual cap x months / 12, one centime a month more for a payroll that rounds
+    --    2 916,67.
+    IF (p_v ->> 'frais_pro_centimes')::numeric > ceil((v_fp ->> 'annual_cap_centimes')::numeric * v_m / 12.0) + v_m THEN
+      RAISE EXCEPTION 'invalid_input' USING DETAIL = 'frais_pro_centimes';
+    END IF;
+    -- 3. What the 9421 declares as deductions (taxable gross - frais pro - net taxable) cannot exceed the contributions
+    --    typed (CNSS + AMO + CIMR + insurance).
+    IF (p_v ->> 'gross_taxable_centimes')::numeric - (p_v ->> 'frais_pro_centimes')::numeric - (p_v ->> 'net_taxable_centimes')::numeric
+       > (p_v ->> 'cnss_employee_centimes')::numeric + (p_v ->> 'amo_employee_centimes')::numeric
+         + (p_v ->> 'cimr_employee_centimes')::numeric + (p_v ->> 'insurance_employee_centimes')::numeric THEN
+      RAISE EXCEPTION 'invalid_input' USING DETAIL = 'deductions_over_contributions';
+    END IF;
+    -- 4. IR withheld: at most the net taxable x the top rate of the barème.
+    IF (p_v ->> 'ir_centimes')::numeric > (p_v ->> 'net_taxable_centimes')::numeric * v_top / 10000 THEN
+      RAISE EXCEPTION 'invalid_input' USING DETAIL = 'ir_centimes';
     END IF;
   END IF;
   SELECT coalesce(max(o.version), 0) + 1 INTO v_version FROM public.payroll_opening_ytd o

@@ -6,9 +6,9 @@
 --   * OPENING-1: the person's current opening row of the run's year (kind 'amounts') is added to the year to date the
 --     engine reads ('ytd': months, gross taxable, frais pro, net taxable, family reductions, IR, declared days). The
 --     family reductions are typed as deducted on the payslips (Ali's review, 2026-12-03); the engine sums one ANNUAL
---     reduction per month, so the run adds family_deducted_centimes x 12 (1 person, 6 months: 250,00 -> 3 000,00). The
+--     reduction per month, so the run adds family_deducted_centimes x 12 (1 person, 6 months: 300,00 -> 3 600,00). The
 --     engine is unchanged (1175): N = the months of the year to date + 1 counts the opening months, so the frais pro
---     cap (monthly cap x N, and in December / the leaving month annual cap x the year's declared days / 312) and the
+--     cap (monthly cap x N, and in December / the leaving month least(annual cap, trunc(annual cap x N / 12)), main's 1175) and the
 --     cumulative IR continue the year as if Mosaid had paid it from January.
 --   * OPENING-2: more months than the run month allows (opening months + earlier Mosaid months > month - 1): blocking,
 --     opening_ytd_months_over, and the engine is handed month - 1 (it would refuse the run otherwise).

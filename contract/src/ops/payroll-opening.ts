@@ -33,7 +33,7 @@ export const OpeningYtdFigures = z.strictObject({
   netTaxableCentimes: Money,
   irCentimes: Money,
   daysDeclared: z.number().int().min(0).max(286),
-  /** The family reductions actually deducted since January, as on the last earlier payslip (1 person, 6 months: 250,00).
+  /** The family reductions actually deducted since January, as on the last earlier payslip (1 person, 6 months: 300,00).
    *  The run converts them x 12 to the engine's annual form (1178). */
   familyDeductedCentimes: Money,
   exempt: OpeningExempt,
@@ -47,9 +47,15 @@ export type OpeningYtdFigures = z.output<typeof OpeningYtdFigures>;
 const Note = z.string().trim().max(300).nullable().transform((s) => (s ? s : null));
 
 /** The same checks as the database (opening_ytd_exempt_over, invalid_input), said before the call. */
-export function openingYtdProblem(f: OpeningYtdFigures): 'taxable_over_gross' | 'deductions_over_taxable' | 'days_over' | 'exempt_over' | null {
+export function openingYtdProblem(
+  f: OpeningYtdFigures,
+): 'taxable_over_gross' | 'deductions_over_taxable' | 'deductions_over_contributions' | 'days_over' | 'exempt_over' | null {
   if (f.grossTaxableCentimes > f.grossCentimes) return 'taxable_over_gross';
   if (f.fraisProCentimes + f.netTaxableCentimes > f.grossTaxableCentimes) return 'deductions_over_taxable';
+  // Fable S2-1: the deductions the 9421 declares (taxable - frais pro - net taxable) within the contributions typed. The
+  // server also bounds the family reductions, the frais pro and the IR by the year's legal rows (invalid_input, DETAIL).
+  if (f.grossTaxableCentimes - f.fraisProCentimes - f.netTaxableCentimes
+    > f.cnssEmployeeCentimes + f.amoEmployeeCentimes + f.cimrEmployeeCentimes + f.insuranceEmployeeCentimes) return 'deductions_over_contributions';
   if (f.daysDeclared > 26 * f.monthsPaid) return 'days_over';
   const exempt = OPENING_EXEMPT_CODES.reduce((s, k) => s + (f.exempt[k] ?? 0), 0);
   if (exempt > f.grossCentimes - f.grossTaxableCentimes) return 'exempt_over';

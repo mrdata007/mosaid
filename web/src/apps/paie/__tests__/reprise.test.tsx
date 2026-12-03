@@ -21,6 +21,7 @@ type Person = OpOutput<typeof payrollOpeningYtdList>[number];
 const E1 = '00000000-0000-4000-8000-00000000e001';
 const E2 = '00000000-0000-4000-8000-00000000e002';
 const E3 = '00000000-0000-4000-8000-00000000e003';
+const E4 = '00000000-0000-4000-8000-00000000e004';
 const RH = ['employees.view', 'wages.view', 'payroll.view', 'employees.edit', 'wages.edit', 'payroll.prepare', 'payroll.pay', 'payroll.declare'];
 const T = { timeout: 10_000 };
 const drift: string[] = [];
@@ -85,14 +86,16 @@ afterEach(async () => {
 
 const FULL = { ...emptyOpeningForm(), monthsPaid: '6', grossCentimes: '120 000,00', grossTaxableCentimes: '119 700', fraisProCentimes: '17 499,96',
   netTaxableCentimes: '95 000', irCentimes: '20 000,50', daysDeclared: '156', exemptTransport: '300', cnssEmployeeCentimes: '1 612,80',
-  amoEmployeeCentimes: '2 712' };
+  amoEmployeeCentimes: '5 587,24' };
 
 describe('helpers', () => {
   it('the form: dirhams to centimes, empty optional fields are 0, the server rules said first', () => {
     const r = figuresOf(FULL);
     expect(r).toEqual({ ok: true, figures: { monthsPaid: 6, grossCentimes: 12_000_000, grossTaxableCentimes: 11_970_000, fraisProCentimes: 1_749_996,
       netTaxableCentimes: 9_500_000, irCentimes: 2_000_050, daysDeclared: 156, familyDeductedCentimes: 0, exempt: { transport: 30_000 },
-      cnssEmployeeCentimes: 161_280, amoEmployeeCentimes: 271_200, cimrEmployeeCentimes: 0, insuranceEmployeeCentimes: 0 } });
+      cnssEmployeeCentimes: 161_280, amoEmployeeCentimes: 558_724, cimrEmployeeCentimes: 0, insuranceEmployeeCentimes: 0 } });
+    // Fable S2-1: the deductions declared (taxable - frais pro - net taxable = 7 200,04) within the contributions typed.
+    expect(figuresOf({ ...FULL, amoEmployeeCentimes: '5 587,23' })).toMatchObject({ ok: false, problem: 'deductions_over_contributions' });
     expect(figuresOf({ ...FULL, monthsPaid: '12' })).toEqual({ ok: false, bad: ['monthsPaid'], problem: null });
     expect(figuresOf({ ...FULL, irCentimes: '' })).toEqual({ ok: false, bad: ['irCentimes'], problem: null });
     expect(figuresOf({ ...FULL, irCentimes: '12,345' })).toMatchObject({ ok: false, bad: ['irCentimes'] });
@@ -107,7 +110,7 @@ describe('helpers', () => {
     expect(tpl.split('\r\n').slice(1, 3)).toEqual(['ZT504048;Salma Démo;;;;;;;;;;;;;;;;', 'BE123456;Karim Démo;;;;;;;;;;;;;;;;']);
     const head = tpl.split('\r\n')[0]!;
     const csv = [head,
-      'ZT 504048;Salma;6;120000,00;119700;17499,96;95000;20000,50;156;;300;;;;1612,80;2712;;',
+      'ZT 504048;Salma;6;120000,00;119700;17499,96;95000;20000,50;156;;300;;;;1612,80;5587,24;;',
       'BE123456;Karim;6;abc;;;;;;;;;;;;;;',
       'XX000000;Inconnu;6;1;1;0;1;0;0;;;;;;0;0;;',
       '987654321;Nadia;6;1;1;0;1;0;0;;;;;;0;0;;',
@@ -156,7 +159,7 @@ describe('Reprise des cumuls', { timeout: 60_000 }, () => {
     expect(await within(form).findByText('Vérifiez les champs en rouge.', {}, T)).toBeInTheDocument();
     expect(calls('payroll.opening_ytd_set')).toHaveLength(0);
     for (const [label, v] of [['Brut (exonérés compris)', '120000'], ['Brut imposable', '120000'], ['Frais professionnels', '17499,96'],
-      ['Net imposable', '95000'], ['IR retenu', '20000'], ['Jours déclarés CNSS', '156'], ['CNSS salarié', '1612,80'], ['AMO salarié', '2712']] as const) {
+      ['Net imposable', '98175,24'], ['IR retenu', '20000'], ['Jours déclarés CNSS', '156'], ['CNSS salarié', '1612,80'], ['AMO salarié', '2712']] as const) {
       await user.type(within(form).getByLabelText(label), v);
     }
     await user.click(within(form).getByRole('button', { name: 'Enregistrer' }));
@@ -169,7 +172,11 @@ describe('Reprise des cumuls', { timeout: 60_000 }, () => {
   });
 
   it('"no earlier pay before Mosaid" for everyone listed: one call, after a confirmation', async () => {
-    const { user, calls } = renderAt('/a/paie/reprise?y=2026');
+    // Fable S2-2: Omar left on 31 May, paid by the old payroll: listed as missing with his own button, never in the bulk.
+    const leaver = person({ employeeId: E4, displayName: 'Omar Démo', idNumber: 'OM000001', hiredOn: '2018-01-01', leftOn: '2026-05-31' });
+    const { user, calls } = renderAt('/a/paie/reprise?y=2026', { people: [...PEOPLE, leaver] });
+    expect(await screen.findByText('3 à saisir avant la première paie : Salma Démo, Karim Démo, Omar Démo', {}, T)).toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: 'Saisir les cumuls' })).toHaveLength(3);
     const button = await screen.findByRole('button', { name: 'Aucune paie avant Mosaid pour toutes les personnes listées' }, T);
     expect(button).toBeDisabled();
     await user.click(screen.getByLabelText(/Je confirme : ces 2 personne\(s\)/));

@@ -988,7 +988,8 @@
       "taxable_over_gross": "Le brut imposable dépasse le brut.",
       "deductions_over_taxable": "Frais professionnels + net imposable dépassent le brut imposable.",
       "days_over": "Plus de 26 jours CNSS par mois payé.",
-      "exempt_over": "Les montants exonérés dépassent la part du brut hors brut imposable."
+      "exempt_over": "Les montants exonérés dépassent la part du brut hors brut imposable.",
+      "deductions_over_contributions": "Les retenues déclarées (brut imposable − frais professionnels − net imposable) dépassent les cotisations saisies (CNSS, AMO, CIMR, assurance)."
     },
     "field": {
       "monthsPaid": "Mois payés",

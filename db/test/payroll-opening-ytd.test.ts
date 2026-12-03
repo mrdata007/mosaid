@@ -175,8 +175,8 @@ describe('entering the opening year to date', () => {
 
   it('checks the figures: whole centimes, exempt within the gross outside the taxable gross, at most 11 months', async () => {
     const base = { months_paid: 5, gross_centimes: 1_000_000, gross_taxable_centimes: 900_000, frais_pro_centimes: 100_000,
-      net_taxable_centimes: 700_000, ir_centimes: 50_000, days_declared: 130, family_deducted_centimes: 0, cnss_employee_centimes: 40_000,
-      amo_employee_centimes: 20_000, cimr_employee_centimes: 0, insurance_employee_centimes: 0 };
+      net_taxable_centimes: 700_000, ir_centimes: 50_000, days_declared: 130, family_deducted_centimes: 0, cnss_employee_centimes: 60_000,
+      amo_employee_centimes: 40_000, cimr_employee_centimes: 0, insurance_employee_centimes: 0 };
     const bad = (v: Json) => q(ctx(a, 'rh'), SET, [randomUUID(), omar, 2026, JSON.stringify({ ...base, ...v })]);
     await expect(bad({ ir_centimes: 1.5 })).rejects.toThrow('invalid_input');
     await expect(bad({ ir_centimes: -1 })).rejects.toThrow('invalid_input');
@@ -185,6 +185,19 @@ describe('entering the opening year to date', () => {
     await expect(bad({ days_declared: 131 + 26 })).rejects.toThrow('invalid_input');
     await expect(bad({ exempt: { transport: 100_001 } })).rejects.toThrow('opening_ytd_exempt_over');
     await expect(bad({ exempt: { voiture: 1 } })).rejects.toThrow('invalid_input');
+    // Fable S2-1: plausibility bounds from the year's legal rows, each named in the DETAIL.
+    //   family deducted: at most 3 600,00 a year (6 people) x 5 / 12 = 1 500,00; 300,00 typed as 30 000,00 is refused
+    await expect(bad({ family_deducted_centimes: 3_000_000 })).rejects.toMatchObject({ message: 'invalid_input', detail: 'family_deducted_centimes' });
+    await expect(bad({ family_deducted_centimes: 150_001 })).rejects.toMatchObject({ detail: 'family_deducted_centimes' });
+    //   frais pro: at most ceil(35 000,00 x 5 / 12) + 5 centimes = 14 583,39 (on a gross that would allow more)
+    const big = { gross_centimes: 20_000_000, gross_taxable_centimes: 20_000_000, net_taxable_centimes: 18_000_000 };
+    await expect(bad({ ...big, frais_pro_centimes: 1_458_340, cnss_employee_centimes: 541_660, amo_employee_centimes: 0 }))
+      .rejects.toMatchObject({ detail: 'frais_pro_centimes' });
+    //   deductions declared (taxable - frais pro - net taxable = 100 000) above the contributions typed (99 999)
+    await expect(bad({ amo_employee_centimes: 39_999 })).rejects.toMatchObject({ detail: 'deductions_over_contributions' });
+    //   IR: at most the net taxable x 37 % (the top band): 7 000,00 x 37 % = 2 590,00
+    await expect(bad({ ir_centimes: 259_001 })).rejects.toMatchObject({ detail: 'ir_centimes' });
+    await expect(bad({ ir_centimes: 5_000_000 })).rejects.toMatchObject({ detail: 'ir_centimes' });
     await expect(q(ctx(a, 'rh'), SET, [randomUUID(), randomUUID(), 2026, JSON.stringify(base)])).rejects.toThrow('not_found');
     // Omar (left in May): his earlier payroll paid transport and panier exempt; the rest of the exempt part is "other".
     await q(ctx(a, 'rh'), SET, [randomUUID(), omar, 2026, JSON.stringify({ ...base, exempt: { transport: 60_000, panier: 30_000, representation: 0 } })]);

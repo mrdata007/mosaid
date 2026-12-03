@@ -27,6 +27,11 @@ import { useToast } from '../../views/states/states';
 import './paie.css';
 import './occasionnels.css';
 
+/** The first day of this month (YYYY-MM-DD, Casablanca = UTC+0), to compare with leftOn. */
+function firstOfThisMonth(): string {
+  return `${new Date().toISOString().slice(0, 7)}-01`;
+}
+
 const TONE = { entered: 'success', none: 'info', locked: 'neutral', missing: 'danger', not_needed: 'neutral' } as const;
 
 function Note({ tone, children, alert }: { tone: 'danger' | 'warning' | 'info' | 'success'; children: ReactNode; alert?: boolean }) {
@@ -328,6 +333,9 @@ export function ReprisePage() {
   else if (q.data.length === 0) body = <Empty title={t('reprise.empty')} help={t('reprise.emptyHelp')} />;
   else {
     const missing = q.data.filter((p) => p.state === 'missing');
+    // Fable S2-2: the bulk "Aucune paie avant Mosaid" is for people still employed this month; someone who left
+    // earlier was paid by the old payroll and stays in the red note with his own "Saisir les cumuls" button.
+    const stillEmployed = missing.filter((p) => !p.leftOn || p.leftOn >= firstOfThisMonth());
     body = (
       <>
         {missing.length > 0 ? (
@@ -335,7 +343,7 @@ export function ReprisePage() {
         ) : (
           <Note tone="success">{t('reprise.noneMissing')}</Note>
         )}
-        {canPrepare && missing.length > 0 && <NoneForAll missing={missing} year={year} />}
+        {canPrepare && stillEmployed.length > 0 && <NoneForAll missing={stillEmployed} year={year} />}
         {canPrepare && <CsvImport people={q.data} year={year} />}
         <ul className="o-pa-list" aria-label={t('reprise.people')}>
           {q.data.map((p) => (

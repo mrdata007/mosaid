@@ -4,8 +4,8 @@
 //   2. July's first run refuses her (opening_ytd_missing, blocking) until RH enters the opening year to date through
 //      payroll.opening_ytd_set; entering it posts nothing to the ledger
 //   3. July posts (one balanced OD entry); the opening row is then locked (409 opening_ytd_locked)
-//   4. August to December post; the frais professionnels of the year end on the annual cap x the year's declared days
-//      / 312 (5 opening months + 6 Mosaid months = 286 days: 35 000,00 x 286 / 312 = 32 083,33), the cumulative IR
+//   4. August to December post; the frais professionnels of the year end on least(annual cap, trunc(annual cap x N / 12))
+//      (main's 1175; N = 5 opening months + 6 Mosaid months = 11: 35 000,00 x 11 / 12 = 32 083,33), the cumulative IR
 //      continues from the opening IR
 //   5. the état 9421 (payroll.dts_year) declares the whole year: opening + payslips, and still reconciles
 //      (checkDtsYear, the same check the file route runs)
@@ -153,7 +153,7 @@ describe('chain 7: mid-year payroll start -> opening year to date -> runs -> ét
       .toMatchObject({ status: 409, body: { code: 'opening_ytd_locked' } });
   });
 
-  it('step 2: August to December; frais pro of the year = 35 000,00 x 286 / 312, IR continues from the opening IR', async () => {
+  it('step 2: August to December; frais pro of the year = 35 000,00 x 11 / 12, IR continues from the opening IR', async () => {
     for (let m = 8; m <= 12; m++) {
       const run = await month(m);
       expect(run.blocking, `month ${m}`).toBe(0);
@@ -162,10 +162,10 @@ describe('chain 7: mid-year payroll start -> opening year to date -> runs -> ét
     }
     const s = await slips();
     expect(s.map((x) => x.month)).toEqual([7, 8, 9, 10, 11, 12]);
-    // July-November: the monthly cap; December regularises to the annual cap prorated by the year's declared days.
+    // July-November: the monthly cap; December regularises to the annual cap prorated by the months (N = 11).
     expect(s.slice(0, 5).map((x) => Number(x.fp))).toEqual([291_666, 291_666, 291_666, 291_666, 291_666]);
     const fpYear = OPENING.fraisProCentimes + s.reduce((a, x) => a + Number(x.fp), 0);
-    expect(fpYear).toBe(Math.trunc((3_500_000 * 286) / 312));
+    expect(fpYear).toBe(Math.trunc((3_500_000 * 11) / 12));
     expect(fpYear).toBe(3_208_333);
     expect(OPENING.daysDeclared + s.reduce((a, x) => a + x.days, 0)).toBe(286);
   });
