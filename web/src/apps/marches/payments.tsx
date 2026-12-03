@@ -3,18 +3,20 @@
 // days late and its interest estimate, or "Taux du trimestre manquant" when a quarter of the late days has no
 // moratory rate yet. A private contract has no legal clock: its row shows no clock columns. The holdbacks (retenues
 // withheld on the invoices, holdbacks.list) are listed apart. Every figure, date and day count is the server's.
-import { holdbacksList, publicPaymentsList } from '@erp/contract';
+import { contractsHoldbackRelease, holdbacksList, publicPaymentsList, type OpOutput } from '@erp/contract';
 import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
-import { useOp } from '../../api/query';
+import { useApiClient, useOp } from '../../api/query';
 import { Money } from '../../i18n/Money';
 import { Breadcrumbs, useAction } from '../../shell/ActionPage';
-import { useLabel } from '../../shell/context';
+import { useLabel, usePermissions } from '../../shell/context';
 import { ControlPanel } from '../../views/ControlPanel';
-import { dateText } from '../../views/form/parse';
+import { Dialog } from '../../views/dialog/Dialog';
+import { dateText, parseDateText } from '../../views/form/parse';
 import { Empty, ErrorState, Loading } from '../../views/states/states';
 import { hasPaymentClock, interestCell, paymentState, type PaymentRow } from './contract-logic';
-import { mk, mt } from './ui';
+import { CONTENT_EVENT_MS, contentKey, withTenderEvent } from './events';
+import { mk, mt, Refusal, Row, useWrite } from './ui';
 
 const STATES = ['all', 'waiting', 'late', 'paid'] as const;
 type State = (typeof STATES)[number];
@@ -102,13 +104,82 @@ export function PaymentsTable({ contractId, state }: { contractId: string | null
   );
 }
 
+type Holdback = OpOutput<typeof holdbacksList>['rows'][number];
+
+function isReleasable(h: Holdback): boolean {
+  // holdbacks.list exposes the invoice's printed number once it is posted.
+  return h.kind === 'retenue_garantie' && h.amountCentimes > 0 && h.invoiceNumber !== null && h.releasedOn === null;
+}
+
+function ReleaseHoldbackDialog({ holdback, available, onClose }: { holdback: Holdback; available: boolean; onClose: () => void }) {
+  const label = useLabel();
+  const client = useApiClient();
+  const w = useWrite();
+  const [date, setDate] = useState('');
+  const [invalid, setInvalid] = useState(false);
+  const submit = () => {
+    if (!available) return;
+    const releasedOn = parseDateText(date);
+    if (!releasedOn || releasedOn === 'invalid') {
+      setInvalid(true);
+      return;
+    }
+    const payload = { holdbackId: holdback.id, releasedOn };
+    void w.run(() => withTenderEvent(
+      contentKey(contractsHoldbackRelease.name, holdback.id, releasedOn),
+      (clientEventId) => client.callOp(contractsHoldbackRelease, { clientEventId, ...payload }),
+      CONTENT_EVENT_MS,
+    ), onClose, mk('hb.releaseDone'));
+  };
+  const close = () => {
+    if (!w.busy) onClose();
+  };
+
+  return (
+    <Dialog
+      title={label(mk('hb.releaseTitle'))}
+      onClose={close}
+      buttons={[
+        { label: label(mk('hb.release')), primary: true, onClick: submit, disabled: !available || w.busy },
+        { label: label('views:dialog.cancel'), onClick: close, disabled: w.busy },
+      ]}
+    >
+      <p className="o-mp-dialog__text">
+        {label(mk('hb.releaseAmount'))} <Money centimes={holdback.amountCentimes} />
+      </p>
+      <Row labelKey={mk('hb.releaseDate')}>
+        {(id) => (
+          <input id={id} className="o-field__input" dir="ltr" inputMode="numeric" placeholder={label(mk('dates.placeholder'))}
+            aria-invalid={invalid || undefined} value={date} disabled={w.busy}
+            onChange={(e) => { setDate(e.target.value); setInvalid(false); }} />
+        )}
+      </Row>
+      {invalid && <p className="o-field__error" role="alert">{label(mk('dates.invalid'))}</p>}
+      <Refusal error={w.error} keys={{
+        already_decided: mk('hb.alreadyReleased'),
+        invalid_transition: mk('hb.invoiceNotPosted'),
+        invalid_date: mk('hb.invalidReleaseDate'),
+        not_found: mk('hb.releaseNotFound'),
+        period_locked: mk('hb.releasePeriodLocked'),
+      }} />
+    </Dialog>
+  );
+}
+
 /** Retenues and penalties withheld on the décompte invoices (apart from the invoice aging). */
 export function HoldbacksTable({ contractId }: { contractId: string | null }) {
   const label = useLabel();
+  const canPost = usePermissions().has('contracts.post');
+  const [selected, setSelected] = useState<Holdback | null>(null);
   const q = useOp(holdbacksList, { contractId, state: 'all', offset: 0, limit: 80 });
   if (q.isPending) return <Loading rows={2} />;
   if (q.isError) return <ErrorState error={q.error} onRetry={() => void q.refetch()} />;
-  if (q.data.rows.length === 0) return <Empty help={label(mk('hb.none'))} />;
+  const current = selected && q.data.rows.find((h) => h.id === selected.id);
+  const dialog = selected && (
+    <ReleaseHoldbackDialog holdback={current ?? selected} available={canPost && !!current && isReleasable(current)}
+      onClose={() => setSelected(null)} />
+  );
+  if (q.data.rows.length === 0) return <><Empty help={label(mk('hb.none'))} />{dialog}</>;
   return (
     <>
       <p className="o-mp-hint" role="note">{label(mk('dInvoice.holdbackWarning'))}</p>
@@ -140,11 +211,18 @@ export function HoldbacksTable({ contractId }: { contractId: string | null }) {
                 <Money centimes={h.amountCentimes} />
               </td>
               <td dir="ltr">{h.expectedReleaseOn ? dateText(h.expectedReleaseOn) : label(mk('hb.atDefinitive'))}</td>
-              <td dir="ltr">{dateText(h.releasedOn)}</td>
+              <td>
+                {canPost && isReleasable(h) ? (
+                  <button type="button" className="o-btn o-btn--secondary" onClick={() => setSelected(h)}>
+                    {label(mk('hb.release'))}
+                  </button>
+                ) : <span dir="ltr">{dateText(h.releasedOn)}</span>}
+              </td>
             </tr>
           ))}
         </tbody>
       </table>
+      {dialog}
     </>
   );
 }

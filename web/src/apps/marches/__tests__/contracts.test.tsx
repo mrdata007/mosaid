@@ -3,7 +3,7 @@
 // contract's words ("Situation n°", "Client", no payment clock), "Créer le marché" on a won tender, "Créer la
 // facture" with the PIN (the same clientEventId after the step-up), the payments list (interest, or "Taux du
 // trimestre manquant"), and no money computed in the page (an answer whose net is not ttc - retenue shows as given).
-import { decomptesCreateInvoice, decomptesGet, decomptesPropose, mePermissions, type OpInput, type OpOutput } from '@erp/contract';
+import { contractsHoldbackRelease, decomptesCreateInvoice, decomptesGet, decomptesPropose, mePermissions, type OpInput, type OpOutput } from '@erp/contract';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
@@ -409,6 +409,86 @@ describe('M-MP-31 décompte', () => {
 });
 
 describe('M-MP-50 payments', () => {
+  it('releases a holdback from Paiements with the confirmed amount and PIN, then reloads the balance', async () => {
+    const mp = marchesServer({ codes: CONTRACT_CODES.owner });
+    const cs = contractsServer(mp);
+    const holdback = cs.holdbacks[0]!;
+    const { user, calls } = renderAt('/a/marches/paiements', { mp, cs, first: [
+      failure(contractsHoldbackRelease, 401, 'pin_required'),
+      fixture(contractsHoldbackRelease, (input) => {
+        holdback.releasedOn = input.releasedOn;
+        return { id: holdback.id };
+      }),
+    ] });
+    const table = await screen.findByRole('table', { name: 'Retenues sur factures' }, { timeout: 15_000 });
+    const release = within(table).getByRole('button', { name: 'Libérer' });
+    await user.click(release);
+    const dialog = await screen.findByRole('dialog', { name: 'Libérer la retenue de garantie' });
+    expect(flat(dialog.textContent)).toContain(money(960_000));
+    await user.click(within(dialog).getByRole('button', { name: 'Annuler' }));
+    expect(calls(contractsHoldbackRelease.name)).toHaveLength(0);
+
+    await user.click(release);
+    const confirmation = await screen.findByRole('dialog', { name: 'Libérer la retenue de garantie' });
+    await user.type(within(confirmation).getByLabelText('Date de libération'), '01/05/2026');
+    await user.click(within(confirmation).getByRole('button', { name: 'Libérer' }));
+    await user.type(await screen.findByLabelText(/^Code PIN/), '482913');
+    await user.click(screen.getByRole('button', { name: 'Valider' }));
+
+    expect(await screen.findByText('Retenue de garantie libérée.')).toBeInTheDocument();
+    const sent = calls(contractsHoldbackRelease.name);
+    expect(sent).toHaveLength(2);
+    expect(sent[0]!.input).toEqual({ clientEventId: expect.stringMatching(/^[0-9a-f-]{36}$/), holdbackId: holdback.id, releasedOn: '2026-05-01' });
+    expect(sent[1]!.input).toEqual(sent[0]!.input);
+    expect(calls('holdbacks.list').length).toBeGreaterThan(1);
+    const updated = screen.getByRole('table', { name: 'Retenues sur factures' });
+    expect(within(updated).getByText('01/05/2026')).toBeInTheDocument();
+    expect(within(updated).queryByRole('button', { name: 'Libérer' })).toBeNull();
+    expect(flat(screen.getByText('Retenues non libérées :', { exact: false }).textContent)).toContain(money(0));
+  });
+
+  it.each(['owner', 'checker'] as const)('shows release only on eligible holdbacks in the contract tab for %s', async (role) => {
+    const codes = CONTRACT_CODES[role];
+    const mp = marchesServer({ codes });
+    const cs = contractsServer(mp, { codes });
+    const holdback = cs.holdbacks[0]!;
+    cs.holdbacks.push(
+      { ...holdback, id: crypto.randomUUID(), kind: 'penalite' },
+      { ...holdback, id: crypto.randomUUID(), amountCentimes: 0 },
+      { ...holdback, id: crypto.randomUUID(), releasedOn: '2026-05-01' },
+      { ...holdback, id: crypto.randomUUID(), invoiceNumber: null },
+    );
+    const { user } = renderAt(`/a/marches/contrats/${contractId(1)}`, { mp, cs, role });
+    await user.click(await screen.findByRole('tab', { name: 'Paiements' }, { timeout: 15_000 }));
+    const table = await screen.findByRole('table', { name: 'Retenues sur factures' });
+    expect(within(table).getAllByRole('row')).toHaveLength(6);
+    expect(within(table).queryAllByRole('button', { name: 'Libérer' })).toHaveLength(role === 'owner' ? 1 : 0);
+  });
+
+  it('explains an already released holdback and reloads that row without resubmitting', async () => {
+    const mp = marchesServer({ codes: CONTRACT_CODES.owner });
+    const cs = contractsServer(mp);
+    const holdback = cs.holdbacks[0]!;
+    const { user, calls } = renderAt('/a/marches/paiements', { mp, cs, first: [{
+      op: contractsHoldbackRelease,
+      answer: () => {
+        holdback.releasedOn = '2026-05-04';
+        return { status: 409, body: { code: 'already_decided' } };
+      },
+    }] });
+    const table = await screen.findByRole('table', { name: 'Retenues sur factures' }, { timeout: 15_000 });
+    await user.click(within(table).getByRole('button', { name: 'Libérer' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Libérer la retenue de garantie' });
+    await user.type(within(dialog).getByLabelText('Date de libération'), '01/05/2026');
+    await user.click(within(dialog).getByRole('button', { name: 'Libérer' }));
+
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent('Cette retenue a déjà été libérée.');
+    expect(await within(table).findByText('04/05/2026')).toBeInTheDocument();
+    expect(within(table).queryByRole('button', { name: 'Libérer' })).toBeNull();
+    expect(within(dialog).getByRole('button', { name: 'Libérer' })).toBeDisabled();
+    expect(calls(contractsHoldbackRelease.name)).toHaveLength(1);
+  });
+
   it('interest of D1 (25 304 c) from the server; the missing quarter said in words', async () => {
     renderAt('/a/marches/paiements');
     const table = await screen.findByRole('table', { name: 'Paiements' }, { timeout: 15_000 });
