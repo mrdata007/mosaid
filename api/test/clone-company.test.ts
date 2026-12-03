@@ -350,6 +350,8 @@ beforeAll(async () => {
     await q("SELECT app.payroll_dts_declarant_set_once($1, '141.01.01', NULL, NULL, NULL, NULL, NULL)", [randomUUID()]);
     await q("SELECT app.payroll_dts_identity_set_once($1, $2, 'SYNTHETIQUE', 'OUVRIER', 'cin', NULL, NULL, '0001')", [randomUUID(), source.prod.e1]);
     await q("SELECT app.payroll_ir_remittance_add_once($1, 2026, 1, '2026-02-10', 1000, 0, 0, 'SIR', 'REF-SYNTH', NULL)", [randomUUID()]);
+    // 1177: one employee's "no earlier pay this year" (an opening year-to-date row), never copied.
+    await q("SELECT app.payroll_opening_ytd_none_once($1, $2, 2026, 'Synthétique')", [randomUUID(), source.prod.e1]);
   });
   // The trace is written by the file route only when nothing is missing; the fixture company is not complete, so the row
   // is inserted directly (the table refuses updates and deletes, not inserts by the migration login).

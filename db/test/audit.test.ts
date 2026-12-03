@@ -39,6 +39,8 @@ export const AUDITED_TABLES = [
   'payroll_dts_declarants',
   'employee_pay_identities',
   'payroll_ir_remittances',
+  // 1177: the opening year to date of a mid-year start (amounts and note masked)
+  'payroll_opening_ytd',
   // Ledger (0230): the chart, journals, years, months and company switches (entries / lines are NOT_AUDITED).
   'ledger_accounts',
   'ledger_journals',

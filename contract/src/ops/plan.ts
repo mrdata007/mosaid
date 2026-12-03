@@ -468,6 +468,7 @@ export const PLAN_READ_OPS: readonly string[] = Object.freeze([
   'payroll.occasional_payees_list',
   'payroll.occasional_rate',
   'payroll.occasional_year',
+  'payroll.opening_ytd_list',
   'payroll.payment_sources',
   'payroll.payslips_list',
   'payroll.rubrics_list',

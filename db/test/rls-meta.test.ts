@@ -174,6 +174,8 @@ describe('RLS meta', () => {
   for (const name of ['cnss_preetablis', 'cnss_preetabli_lines', 'pay_declarations']) OWNER_POLICY.add(name);
   // Payroll C11 (1110): the declarant, the employees' declaration identity, the IR payments and the export trace, same rules.
   for (const name of ['payroll_dts_declarants', 'employee_pay_identities', 'payroll_ir_remittances', 'payroll_dts_exports']) OWNER_POLICY.add(name);
+  // 1177: the opening year to date of a mid-year start, same rules.
+  OWNER_POLICY.add('payroll_opening_ytd');
   // sage-task-3
   OWNER_POLICY.add('bank_statements');
   OWNER_POLICY.add('bank_statement_lines');

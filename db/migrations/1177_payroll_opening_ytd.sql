@@ -189,7 +189,7 @@ BEGIN
     RETURNING o.id INTO v;
   EXCEPTION
     WHEN check_violation OR numeric_value_out_of_range THEN RAISE EXCEPTION 'invalid_input';
-    WHEN unique_violation THEN RAISE EXCEPTION 'conflict';
+    WHEN unique_violation THEN RAISE EXCEPTION 'value_changed';
   END;
   RETURN v;
 END $$;
