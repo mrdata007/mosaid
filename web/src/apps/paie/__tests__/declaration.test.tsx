@@ -136,7 +136,9 @@ describe('helpers', () => {
     expect(issueKey('missing', 'company_commune')).toBe('dts.missing.company_commune');
     expect(issueKey('missing', 'from_a_newer_server')).toBe('dts.missing.other');
     expect(issueKey('warning', 'runs_not_posted')).toBe('dts.warning.runs_not_posted');
-    expect(dtsFileNameOf('attachment; filename="DTS_40404040_2026.zip"')).toBe('DTS_40404040_2026.zip');
+    expect(dtsFileNameOf('attachment; filename="TraitementEtSalaire_40404040_2026.xml"')).toBe('TraitementEtSalaire_40404040_2026.xml');
+    expect(dtsFileNameOf('attachment; filename="TraitementEtSalaire_40404040_2026.zip"')).toBe('TraitementEtSalaire_40404040_2026.zip');
+    expect(dtsFileNameOf('attachment; filename="DTS_40404040_2026.zip"')).toBeNull();
     expect(dtsFileNameOf('attachment; filename="../evil.zip"')).toBeNull();
   });
 
@@ -169,7 +171,7 @@ describe('Déclaration annuelle', { timeout: 60_000 }, () => {
     expect(within(screen.getByRole('region', { name: 'État de la déclaration' })).getByText('Karim Démo')).toBeInTheDocument();
     expect(screen.getByText('Aucun versement IR saisi pour ces mois (voir « Versements IR » ci-dessous).')).toBeInTheDocument();
     expect(screen.getByText(/^À vérifier sur SIMPL-IR avant le premier dépôt/)).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Télécharger le fichier (.zip)' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Télécharger le fichier (.xml)' })).toBeDisabled();
     expect(screen.getByText('14 bulletin(s) validé(s). Le fichier reprend ces montants.')).toBeInTheDocument();
     expect(screen.getAllByText(/10\s?123,45/).length).toBeGreaterThan(0);
     // The people: one complete, one to complete.
@@ -218,6 +220,20 @@ describe('Déclaration annuelle', { timeout: 60_000 }, () => {
     expect(calls('payroll.dts_declarant_set')[0]!.input).toMatchObject({ communeCode: '231.01.03', fax: null, ownerLastName: null });
   });
 
+  it('a company (not a sole proprietorship) is asked for its legal representative, sent with the declarant', async () => {
+    const { user, calls } = renderAt('/a/paie/declaration?y=2026');
+    const card = await screen.findByRole('region', { name: 'Déclarant' }, T);
+    const group = await within(card).findByRole('group', { name: 'Représentant légal' }, T);
+    await user.type(within(group).getByLabelText('Nom'), 'GERANT');
+    await user.type(within(group).getByLabelText('Prénom'), 'DEMO');
+    await user.selectOptions(within(group).getByLabelText('Pièce d’identité'), 'cin');
+    await user.type(within(group).getByLabelText('Numéro de la pièce'), 'ZT999000');
+    await user.click(within(card).getByRole('button', { name: 'Enregistrer' }));
+    await waitFor(() => expect(calls('payroll.dts_declarant_set')).toHaveLength(1), T);
+    expect(calls('payroll.dts_declarant_set')[0]!.input).toMatchObject({ ownerLastName: 'GERANT', ownerFirstName: 'DEMO', ownerIdDocType: 'cin',
+      ownerIdNumber: 'ZT999000' });
+  });
+
   it('IR payments: month by month against the IR withheld; a new one from the receipt; cancel', async () => {
     const { user, calls } = renderAt('/a/paie/declaration?y=2026');
     const card = await screen.findByRole('region', { name: 'Versements IR à la DGI' }, T);
@@ -241,23 +257,23 @@ describe('Déclaration annuelle', { timeout: 60_000 }, () => {
       penaltyCentimes: 0, majorationCentimes: 0, means: 'SIR', reference: 'REF-DEMO-2', receiptNumber: null });
   });
 
-  it('ready: the zip is downloaded from the file route (POST, the year), nothing else', async () => {
-    const fetchMock = vi.fn(async () => new Response(new Blob(['PK']), {
-      status: 200, headers: { 'Content-Type': 'application/zip', 'Content-Disposition': 'attachment; filename="DTS_40404040_2026.zip"' },
+  it('ready: the plain XML is downloaded from the file route (POST, the year), nothing else', async () => {
+    const fetchMock = vi.fn(async () => new Response(new Blob(['<?xml']), {
+      status: 200, headers: { 'Content-Type': 'application/xml; charset=utf-8', 'Content-Disposition': 'attachment; filename="TraitementEtSalaire_40404040_2026.xml"' },
     }));
     vi.stubGlobal('fetch', fetchMock);
     const created = vi.fn(() => 'blob:dts');
     vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: created, revokeObjectURL: vi.fn() }));
     const { user } = renderAt('/a/paie/declaration?y=2026', { y: year({ missing: [], warnings: [] }) });
     expect(await screen.findByText('Tout est rempli : le fichier peut être fait.', {}, T)).toBeInTheDocument();
-    const button = screen.getByRole('button', { name: 'Télécharger le fichier (.zip)' });
+    const button = screen.getByRole('button', { name: 'Télécharger le fichier (.xml)' });
     expect(button).toBeEnabled();
     await user.click(button);
     await waitFor(() => expect(created).toHaveBeenCalled(), T);
     expect(fetchMock).toHaveBeenCalledTimes(1);
     const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
     expect(url.endsWith('/v1/payroll/dts/file')).toBe(true);
-    expect(JSON.parse(String(init.body))).toEqual({ year: 2026, format: 'zip' });
+    expect(JSON.parse(String(init.body))).toEqual({ year: 2026, format: 'xml' });
   });
 
   it('Arabic: right to left, the same warning label in Arabic', async () => {
@@ -265,6 +281,6 @@ describe('Déclaration annuelle', { timeout: 60_000 }, () => {
     renderAt('/a/paie/declaration?y=2026');
     expect(await screen.findByText(/^يجب التحقق منه على SIMPL-IR قبل أول إيداع/, {}, T)).toBeInTheDocument();
     expect(document.documentElement.dir).toBe('rtl');
-    expect(screen.getByRole('button', { name: 'تنزيل الملف (.zip)' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'تنزيل الملف (.xml)' })).toBeDisabled();
   });
 });

@@ -227,6 +227,15 @@ const TypedLine = z.strictObject({
   rubric: z.string().regex(/^[a-z][a-z0-9_]{1,39}$/),
   amountCentimes: Centimes,
 });
+/** A variable gain, optionally typed per day (1176): days × daily amount = the amount (the payslip prints days × daily amount). */
+const TypedVariableLine = z.strictObject({
+  rubric: z.string().regex(/^[a-z][a-z0-9_]{1,39}$/),
+  amountCentimes: Centimes,
+  days: z.number().positive().max(31).multipleOf(0.5).optional(),
+  dailyAmountCentimes: z.number().int().min(0).max(100_000_000).optional(),
+}).refine((l) => (l.days === undefined) === (l.dailyAmountCentimes === undefined)
+  && (l.days === undefined || Math.round(l.days * l.dailyAmountCentimes!) === l.amountCentimes),
+{ message: 'days × dailyAmountCentimes must equal amountCentimes' });
 
 /** What RH types for one person and month. Every key is optional; a fill replaces the whole object. */
 export const PayRunTyped = z.strictObject({
@@ -250,7 +259,7 @@ export const PayRunTyped = z.strictObject({
    *  Timesheets (hourly): minutes of the validated total paid as overtime. */
   overtimeMinutes: z.strictObject({ day: Minutes.optional(), night: Minutes.optional(), restDay: Minutes.optional(), restNight: Minutes.optional() }).optional(),
   /** Taxable / exempt gains: a company rubric or a typed system rubric (prime_imposable ...), never an engine code. */
-  variables: z.array(TypedLine).max(50).optional(),
+  variables: z.array(TypedVariableLine).max(50).optional(),
   /** Non-taxable refunds paid with the salary (a company rubric of kind refund, e.g. remboursement_frais). */
   refunds: z.array(TypedLine).max(50).optional(),
   /** The employee share of a private health insurance (a deduction rubric with behaviour health_insurance, e.g.
@@ -406,7 +415,7 @@ export const PAY_RUN_OPS = [payrollRunsList, payrollRunGet, payrollRunOpen, payr
 // ---- C6 posting (0959-0961) ----------------------------------------------------------------------
 // Post a checked run (payroll.post, PIN): payslips numbered from the stored preview, one OD entry. Reverse a posted
 // run (owner only, PIN, a reason): payslips annule (numbers kept), the mirror entry, the month free again. These are
-// the only two payroll ops with the PIN besides payroll.rib_set.
+// the only two payroll ops with the PIN besides payroll.rib_set (and 1171: payroll.transfer_batch_void).
 
 export const payrollRunPost = defineOp({
   name: 'payroll.run_post',
@@ -506,7 +515,8 @@ export const PayslipMentions = z.strictObject({
   employerTaxId: z.string().nullable(),
   employeeName: z.string(),
   employeeCin: z.string().nullable(),
-  employeeCnss: z.string(),
+  /** NULL only for a payslip outside the CNSS (a gérant non assujetti, P1-17 / 1173). */
+  employeeCnss: z.string().nullable(),
   employeeJob: z.string(),
   employeeHiredOn: z.iso.date(),
   paidOn: z.iso.date(),
@@ -767,12 +777,24 @@ export const TransferBatchRow = z.strictObject({
   fileName: z.string(),
   sha256: z.string(),
   createdAt: z.string(),
+  /** 1171 (P1-12): set once the owner voided the file (it no longer blocks cash / cheque wages nor a new export). */
+  voidedAt: z.string().nullable(),
+  voidReason: z.string().nullable(),
 });
 
 export const payrollTransferBatchesList = defineOp({
   name: 'payroll.transfer_batches_list',
   input: z.strictObject({ runId: Id }),
   output: z.array(TransferBatchRow),
+});
+
+// 1171 (P1-12): while a run's exported transfer file is live, cash / cheque wages for the people in it are refused
+// (wages_in_transfer_file, 409). The owner voids the file (PIN, a reason) before paying them another way.
+export const payrollTransferBatchVoid = defineOp({
+  name: 'payroll.transfer_batch_void',
+  stepUp: true,
+  input: z.strictObject({ clientEventId: Id, batchId: Id, reason: z.string().trim().min(1).max(300) }),
+  output: IdAnswer,
 });
 
 export const PAYROLL_C8_OPS = [
@@ -783,4 +805,5 @@ export const PAYROLL_C8_OPS = [
   payrollRunPaymentsList,
   payrollRunPay,
   payrollTransferBatchesList,
+  payrollTransferBatchVoid,
 ] as const;

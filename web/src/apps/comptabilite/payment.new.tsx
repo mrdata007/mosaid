@@ -54,6 +54,7 @@ export function newPaymentInput(direction: Direction, partnerId: string, f: Paym
     paidOn: f.paidOn,
     instrument: instrument ? { instrumentNumber: f.number.trim(), ...(f.bank.trim() ? { bankName: f.bank.trim() } : {}), ...(f.dueDate ? { dueDate: f.dueDate } : {}) } : {},
     cashRegisterId: f.method === 'cash' ? f.cashRegisterId : null,
+    ...(f.method !== 'cash' && f.bankAccountId ? { bankAccountId: f.bankAccountId } : {}),
     allocations,
   };
   return direction === 'in' ? { ...base, customerId: partnerId } : { ...base, supplierId: partnerId };

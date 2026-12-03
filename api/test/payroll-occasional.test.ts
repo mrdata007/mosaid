@@ -177,3 +177,55 @@ describe('voucher and yearly list routes', () => {
     expect((await post('year', { year: 2026, lang: 'fr', format: 'xlsx' })).statusCode).toBe(400);
   });
 });
+
+describe('W4-5 per-bank routing on payroll.occasional_create', () => {
+  it('books confirmed occasional payments to the selected bank account (5141x / BQn) when multiple banks exist', async () => {
+    const bank1 = ((await runOp(exec, entry('bank_accounts.add'), 'otherOwner', {
+      clientEventId: randomUUID(), label: 'Attijari 1', bankName: 'Attijariwafa', rib: '007780000123456789011111',
+    })) as { id: string }).id;
+    const bank2 = ((await runOp(exec, entry('bank_accounts.add'), 'otherOwner', {
+      clientEventId: randomUUID(), label: 'BMCE 2', bankName: 'BMCE Bank', rib: '011780000123456789012222',
+    })) as { id: string }).id;
+
+    // Activate ledger for other company.
+    await t.asUser({ companyId: other.companyId, userId: other.userIds.owner, deviceId: other.deviceId }, (q) =>
+      q(`SELECT app.ledger_activate_once($1, '2026-01-01'::date, true)`, [randomUUID()]),
+    );
+
+    const occOtherSessions = fakeSessions({
+      rhOther: { userId: other.userIds.rh, companyId: other.companyId, deviceId: other.deviceId, pinVerifiedAt: new Date(now.getTime() - 60_000) },
+    });
+    const occExec: ExecDeps = { pool, now: () => now, sessions: occOtherSessions, filesMasterKey: masterKey };
+
+    const pOther = ((await runOp(occExec, entry('payroll.occasional_payee_save'), 'rhOther', {
+      clientEventId: randomUUID(), payeeId: null, fullName: 'Soudure fictive', cin: 'AB987654', address: '8 rue fictive, Tanger',
+    })) as { id: string }).id;
+
+    const payB1 = ((await runOp(occExec, entry('payroll.occasional_create'), 'rhOther', {
+      clientEventId: randomUUID(), payeeId: pOther, paidOn: '2026-10-15', grossCentimes: 100000, description: 'Portail B1', method: 'virement', bankAccountId: bank1,
+    })) as { id: string }).id;
+    const payB2 = ((await runOp(occExec, entry('payroll.occasional_create'), 'rhOther', {
+      clientEventId: randomUUID(), payeeId: pOther, paidOn: '2026-10-16', grossCentimes: 200000, description: 'Portail B2', method: 'virement', bankAccountId: bank2,
+    })) as { id: string }).id;
+
+    await runOp(occExec, entry('payroll.occasional_confirm'), 'rhOther', { clientEventId: randomUUID(), paymentId: payB1 });
+    await runOp(occExec, entry('payroll.occasional_confirm'), 'rhOther', { clientEventId: randomUUID(), paymentId: payB2 });
+
+    const lines = await t.asAdmin((q) =>
+      q<{ source_id: string; journal: string; code: string; credit: string }>(
+        `SELECT e.source_id::text, j.code AS journal, a.code, l.credit_centimes::text AS credit
+           FROM public.ledger_entries e
+           JOIN public.ledger_journals j ON j.company_id = e.company_id AND j.id = e.journal_id
+           JOIN public.ledger_lines l ON l.company_id = e.company_id AND l.entry_id = e.id
+           JOIN public.ledger_accounts a ON a.company_id = l.company_id AND a.id = l.account_id
+          WHERE e.company_id = $1 AND e.source_type = 'occasional_payment' AND a.code LIKE '5141%'
+          ORDER BY e.entry_date`,
+        [other.companyId],
+      ),
+    );
+    expect(lines).toEqual([
+      { source_id: payB1, journal: 'BQ1', code: '51411', credit: '70000' },
+      { source_id: payB2, journal: 'BQ2', code: '51412', credit: '140000' },
+    ]);
+  });
+});

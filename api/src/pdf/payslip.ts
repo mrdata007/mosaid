@@ -78,6 +78,8 @@ export const qtyText = (l: Pick<Line, 'quantity' | 'unit'>): string =>
   l.quantity === null ? '' : `${num(l.quantity)}${l.unit && UNIT[l.unit] ? ` ${UNIT[l.unit]}` : ''}`;
 
 export const isOvertime = (l: Pick<Line, 'rubric'>): boolean => l.rubric.startsWith('hs_');
+/** The net to pay rounded up to the whole dirham ("Arrondies", 1175): a gain AFTER the net, never in the gross. */
+export const isNetRounding = (l: Pick<Line, 'rubric'>): boolean => l.rubric === 'arrondi_net';
 /** Benefits in kind: rubrics named avantage_* (none in the 2026 seed: a company adds its own). */
 export const isBenefitInKind = (l: Pick<Line, 'rubric'>): boolean => l.rubric.startsWith('avantage');
 /** Primes and allowances: the seniority bonus, prime_* / indemnite_* rubrics, and every gain posted as a bonus or allowance. */
@@ -86,6 +88,18 @@ export const isPrime = (l: Pick<Line, 'rubric' | 'kind' | 'ledgerKey'>): boolean
   (l.rubric === 'anciennete' || l.rubric.startsWith('prime') || l.rubric.startsWith('indemnite') ||
     l.ledgerKey === 'payroll_bonuses' || l.ledgerKey === 'payroll_allowances');
 
+/** The CNSS rubrics of a payslip (employee and employer share; the 1010 posting guard and 1173 use the same list). */
+const CNSS_RUBRICS: readonly string[] = ['cnss', 'amo', 'cnss_employer', 'allocations_familiales', 'amo_employer', 'tfp'];
+
+/**
+ * P1-17 (1173): the payslip, as frozen at posting, carries CNSS: anything but the engine's marker cnss_subject = 0
+ * with no CNSS line holding an amount. Only a payslip outside the CNSS (a gérant non assujetti) may lack the
+ * employee's CNSS number.
+ */
+export const payslipCarriesCnss = (d: Pick<PayslipDocument, 'totals' | 'lines'>): boolean =>
+  d.totals.cnss_subject !== 0 ||
+  d.lines.some((l) => CNSS_RUBRICS.includes(l.rubric) && (l.deductionCentimes !== 0 || l.employerCentimes !== 0));
+
 /** The mandatory mentions a document lacks (the renderer never prints a half-empty payslip). */
 export function payslipGaps(d: PayslipDocument): string[] {
   const m = d.mentions;
@@ -93,7 +107,8 @@ export function payslipGaps(d: PayslipDocument): string[] {
   const blank = (s: string | null | undefined) => !s || s.trim() === '';
   if (blank(m.employerAddress)) out.push('employer_address');
   if (blank(m.employerCnss)) out.push('employer_cnss');
-  if (blank(m.employeeCnss)) out.push('employee_cnss');
+  // P1-17: no CNSS number (NULL) only for a payslip outside the CNSS; an empty one is always missing.
+  if (m.employeeCnss === null ? payslipCarriesCnss(d) : blank(m.employeeCnss)) out.push('employee_cnss');
   if (blank(m.employeeJob)) out.push('employee_job');
   if (blank(m.employeeHiredOn)) out.push('employee_hired_on');
   if (blank(m.paidOn)) out.push('paid_on');
@@ -201,7 +216,10 @@ function renderPayslipV1(d: PayslipDocument): Promise<Buffer> {
     const method = d.payMethod ? METHOD[d.payMethod] : null;
     const employee: [string, string][] = [
       [m.employeeName, ''],
-      [`N° CNSS : ${m.employeeCnss}`, 'رقم التسجيل في الضمان الاجتماعي'],
+      // P1-17: NULL = a payslip outside the CNSS (checked by payslipGaps): said in both languages, never left blank.
+      m.employeeCnss === null
+        ? ['N° CNSS : non assujetti (gérant)', 'غير خاضع للضمان الاجتماعي (مسير)']
+        : [`N° CNSS : ${m.employeeCnss}`, 'رقم التسجيل في الضمان الاجتماعي'],
     ];
     if (m.employeeCin) employee.push([`CIN : ${m.employeeCin}`, 'رقم البطاقة الوطنية']);
     employee.push(
@@ -251,14 +269,16 @@ function renderPayslipV1(d: PayslipDocument): Promise<Buffer> {
     rule(y - 2);
 
     const kinds = d.lines.filter((l) => l.kind !== 'info');
-    const salary = kinds.filter((l) => l.kind === 'gain' && !isPrime(l) && !isBenefitInKind(l));
+    const rounding = kinds.filter(isNetRounding);
+    const salary = kinds.filter((l) => l.kind === 'gain' && !isPrime(l) && !isBenefitInKind(l) && !isNetRounding(l));
     const primes = kinds.filter(isPrime);
     const benefits = kinds.filter((l) => l.kind === 'gain' && isBenefitInKind(l));
     const deductions = kinds.filter((l) => l.kind === 'deduction');
     const refunds = kinds.filter((l) => l.kind === 'refund');
     const employerLines = kinds.filter((l) => l.kind === 'employer');
     // One page always: the row height shrinks when a payslip has many lines (never under 9 pt).
-    const count = salary.length + primes.length + benefits.length + deductions.length + refunds.length + employerLines.length + 14;
+    const count = salary.length + primes.length + benefits.length + deductions.length + refunds.length + rounding.length
+      + employerLines.length + 14;
     const step = Math.max(9, Math.min(12, (742 - y) / count));
     const total = (key: string): number | null => (typeof d.totals[key] === 'number' ? d.totals[key]! : null);
 
@@ -319,6 +339,8 @@ function renderPayslipV1(d: PayslipDocument): Promise<Buffer> {
       section('Remboursements de frais', 'استرجاع المصاريف');
       for (const l of refunds) lineRow(l, 'gain');
     }
+    // 1175: "Arrondies", the rounding of the net to pay up to the whole dirham (only when the payslip has one).
+    for (const l of rounding) lineRow(l, 'gain');
     rule(y - 2);
     y += 2;
     totalRow('NET À PAYER', 'الصافي الواجب أداؤه', total('net_to_pay_centimes'), 5, 12);

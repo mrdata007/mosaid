@@ -36,6 +36,7 @@
     "set-legal-parameter": "tsx src/cli/set-legal-parameter.ts",
     "finance-agent": "tsx src/cli/finance-agent.ts",
     "finance-rollout": "tsx src/cli/finance-rollout.ts",
+    "import-compare": "tsx src/cli/import-compare.ts",
     "ai-eval": "tsx src/cli/ai-eval.ts"
   },
   "dependencies": {

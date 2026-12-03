@@ -329,6 +329,10 @@ export const DB_CODES = [
   'later_regularisation_posted',
   // Payroll C7 (0976): a mandatory payslip mention is missing at the first print (409, detail = the mention codes).
   'payslip_incomplete',
+  // 1177: the opening year to date is locked once a payslip of the person's year is posted (409); exempt amounts above
+  // the gross outside the taxable gross (400).
+  'opening_ytd_locked',
+  'opening_ytd_exempt_over',
   // W4-4 (1030): an occasional payment by cheque is refused until it goes through the cheque register (0991) (409).
   'occasional_cheque_unsupported',
   // 1120 CNSS e-BDS: a préétabli file that is not one (400, detail 'line N'), of another month or another affiliate, or the
@@ -349,6 +353,11 @@ export const DB_CODES = [
   'rib_invalid',
   'transfer_already_paid',
   'transfer_exists',
+  // 1171 (P1-12): a cash / cheque wage payment for people in the run's exported, not voided transfer file (409).
+  'wages_in_transfer_file',
+  // 1170 (P0-2): cancelling / bouncing a handed-over cheque or LCN through the generic payment status op; its
+  // outcome goes through the cheque module (409).
+  'issued_paper_managed',
 ] as const;
 
 export const API_ERROR_CODES: readonly string[] = [...new Set<string>([...API_ONLY_CODES, ...DB_CODES])];
