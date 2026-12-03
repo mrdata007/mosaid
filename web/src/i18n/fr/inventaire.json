@@ -371,7 +371,8 @@
     "first_count_costs_basis_changed": "La TVA de l'entreprise a changé pendant le comptage : ressaisissez les coûts des lignes « Coût à vérifier ».",
     "first_count_value_too_large": "Quantité × coût trop élevé : vérifiez la quantité ou le coût de la ligne.",
     "stock_count_overlap": "Un ou plusieurs articles sont déjà dans un autre comptage en cours sur cet emplacement.",
-    "over_receipt_unconfirmed": "Quantité supérieure au reste à recevoir sur la commande : confirmez-la avant de valider."
+    "over_receipt_unconfirmed": "Quantité supérieure au reste à recevoir sur la commande : confirmez-la avant de valider.",
+    "batch_expiry_conflict": "Ce lot existe déjà avec une autre date de péremption : utilisez la même date ou un autre numéro de lot."
   },
   "shortStock": {
     "title": "Stock insuffisant pour livrer",

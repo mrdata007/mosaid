@@ -220,6 +220,8 @@ export const DtsPerson = z.strictObject({
   fraisProRateBp: z.number().nullable(),
   rateCode: z.string().nullable(),
   exempt: z.array(z.strictObject({ code: z.string(), centimes: C })),
+  /** 1179: the months taken over from the earlier payroll (the opening year to date; 0 without one). */
+  openingMonths: z.number().int().optional(),
 });
 
 export const DtsOccasional = z.strictObject({
@@ -279,7 +281,8 @@ export const DtsYear = z.strictObject({
     paidCentimes: C,
   }),
   /** The same figures read straight from the posted payslips: they equal totals.permanent. */
-  check: z.strictObject({ payslips: z.number().int(), grossCentimes: C, grossTaxableCentimes: C, netTaxableCentimes: C, irCentimes: C }),
+  /** payslips counts the opening rows too (openingRows of them, 1179). */
+  check: z.strictObject({ payslips: z.number().int(), openingRows: z.number().int().optional(), grossCentimes: C, grossTaxableCentimes: C, netTaxableCentimes: C, irCentimes: C }),
   missing: z.array(DtsIssue),
   warnings: z.array(DtsIssue),
 });

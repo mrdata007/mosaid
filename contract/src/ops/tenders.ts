@@ -896,6 +896,117 @@ export const vaultExpiring = defineOp({
   ),
 });
 
+// ---- W5-4: Tender bid price help (legal band + own comparables + manual public result) ----------
+
+export const BidPriceBand = z.strictObject({
+  status: z.enum(['ok', 'no_estimate', 'no_nature']),
+  nature: TenderNature.nullable(),
+  estimateCentimes: z.number().int().nullable(),
+  lowPct: z.number().nullable(),
+  highPct: z.number().nullable(),
+  lowCentimes: z.number().int().nullable(),
+  highCentimes: z.number().int().nullable(),
+  validFrom: IsoDate.nullable(),
+  sourceText: z.string().nullable(),
+});
+
+export const BidPriceComparable = z.strictObject({
+  id: Id,
+  source: z.enum(['pv', 'history', 'tender', 'public_manual']),
+  lotLabel: z.string(),
+  reference: z.string().nullable(),
+  buyerName: z.string(),
+  awardDate: IsoDate,
+  estimateCentimes: z.number().int(),
+  winningCentimes: z.number().int(),
+  winningPctOfEstimate: z.number(),
+  deltaPct: z.number(),
+  winnerName: z.string().nullable(),
+  score: z.number().int(),
+});
+
+export const BidPriceComparables = z.strictObject({
+  n: z.number().int(),
+  confidence: z.enum(['insufficient', 'faible', 'ok']),
+  hasRange: z.boolean(),
+  messageCode: z.enum(['insufficient_comparables', 'weak_sample', 'ok']),
+  clipped: z.boolean(),
+  p25Ratio: z.number().nullable(),
+  medianRatio: z.number().nullable(),
+  p75Ratio: z.number().nullable(),
+  p25Pct: z.number().nullable(),
+  medianPct: z.number().nullable(),
+  p75Pct: z.number().nullable(),
+  p25Centimes: z.number().int().nullable(),
+  medianCentimes: z.number().int().nullable(),
+  p75Centimes: z.number().int().nullable(),
+  lots: z.array(BidPriceComparable),
+});
+
+/**
+ * tenders.view (Marchés plan + company switch). Legal safe band + company's own past comparables
+ * (never a shared archive) + own bid + optional cost floor (ONLY with costs.view). Always indicative.
+ */
+export const tendersBidPriceHelp = defineOp({
+  name: 'tenders.bid_price_help',
+  input: z.strictObject({
+    tenderId: Id.nullable().default(null),
+    lotId: Id.nullable().default(null),
+    noticeId: Id.nullable().default(null),
+    noticeLotNo: z.number().int().min(1).max(999).nullable().default(null),
+  }),
+  output: z.strictObject({
+    enabled: z.boolean(),
+    indicative: z.literal(true),
+    band: BidPriceBand.nullable(),
+    comparables: BidPriceComparables.nullable(),
+    ourBidCentimes: z.number().int().nullable(),
+    costFloorCentimes: z.number().int().nullable(),
+    belowCost: z.boolean(),
+    canSeeCosts: z.boolean(),
+  }),
+});
+
+/** tenders.manage (Marchés plan, no PIN). Records a public award result read on the portal inside caller's company. */
+export const tenderHistoryAddPublic = defineOp({
+  name: 'tender_history.add_public',
+  input: z.strictObject({
+    clientEventId: Id,
+    decidedOn: IsoDate,
+    nature: TenderNature,
+    buyerName: z.string().trim().min(1).max(200),
+    object: z.string().trim().min(1).max(2000),
+    estimateCentimes: z.number().int().min(1).max(100_000_000_000_000),
+    winningAmountCentimes: z.number().int().min(1).max(100_000_000_000_000),
+    reference: z.string().trim().min(1).max(120).nullable().default(null),
+    place: z.string().trim().min(1).max(200).nullable().default(null),
+    lotNo: z.number().int().min(1).max(999).nullable().default(null),
+    noticeId: Id.nullable().default(null),
+    amountsBasis: z.enum(['ht', 'ttc']).default('ttc'),
+    note: z.string().trim().min(1).max(500).nullable().default(null),
+  }),
+  output: IdAnswer,
+});
+
+/** Any member. Current state of the company's tender bid price help switch and live effective flag. */
+export const companyBidPriceHelpStatus = defineOp({
+  name: 'company.bid_price_help_status',
+  input: z.strictObject({}),
+  output: z.strictObject({
+    on: z.boolean(),
+    enabled: z.boolean(),
+    inPlan: z.boolean(),
+    isOwner: z.boolean(),
+  }),
+});
+
+/** Owner only (no PIN). Enables or disables tender bid price help for the company (Marchés plan required for ON). */
+export const companySetBidPriceHelp = defineOp({
+  name: 'company.set_bid_price_help',
+  input: z.strictObject({ on: z.boolean() }),
+  output: z.strictObject({ on: z.boolean() }),
+});
+
 export const TENDERS_OPS = [
   tendersList,
   tendersAggregate,
@@ -939,4 +1050,8 @@ export const TENDERS_OPS = [
   companyQualificationsDelete,
   companyQualificationsRequestCheck,
   vaultExpiring,
+  tendersBidPriceHelp,
+  tenderHistoryAddPublic,
+  companyBidPriceHelpStatus,
+  companySetBidPriceHelp,
 ] as const;

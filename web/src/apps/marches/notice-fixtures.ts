@@ -4,7 +4,7 @@
 // / estimate range (tests only: the screen never filters). tenders.create_from_notice replays a clientEventId, refuses
 // as 0135 does (notice_unreadable, deadline_passed, invalid_event without a nature) and adds the tender to the Marchés
 // fixture server (created = false once followed). Answers go through the op's output schema (callOp).
-import { noticeAiGet, noticeAiReport, tenderNoticesGet, tenderNoticesList, tenderNoticesStatus, tendersCreateFromNotice, type OpInput, type OpOutput } from '@erp/contract';
+import { noticeAiGet, noticeAiReport, tenderNoticesGet, tenderNoticesList, tenderNoticesStatus, tendersBidPriceHelp, tendersCreateFromNotice, type OpInput, type OpOutput } from '@erp/contract';
 import type { Answer, FixtureEntry } from '../../api/transport';
 import { tenderId, type MarchesServer } from './fixtures';
 import { buyerText } from './logic';
@@ -218,6 +218,20 @@ export function noticesServer(opts: NoticesOptions = {}) {
 
   let aiReading = opts.ai === undefined ? null : opts.ai === 'read' ? structuredClone(SAMPLE_AI_READING) : structuredClone(opts.ai);
   const entries: FixtureEntry[] = [
+    entry(tendersBidPriceHelp, () =>
+      viewer(() =>
+        ok({
+          enabled: false,
+          indicative: true,
+          band: null,
+          comparables: null,
+          ourBidCentimes: null,
+          costFloorCentimes: null,
+          belowCost: false,
+          canSeeCosts: false,
+        }),
+      ),
+    ),
     entry(noticeAiGet, () => viewer(() => ok({ reading: aiReading }))),
     entry(noticeAiReport, (q: OpInput<typeof noticeAiReport>) =>
       viewer(() => {
