@@ -145,7 +145,18 @@ async function person(co: SeededCompany = A, role: Role = 'worker'): Promise<Per
   const name = `${NAMES[nameSeq % NAMES.length]} ${++nameSeq}`;
   const u = await sql<{ id: string }>(`INSERT INTO users (display_name) VALUES ($1) RETURNING id::text AS id`, [name]);
   const id = u[0]!.id;
-  await sql('INSERT INTO memberships (company_id, user_id, role_id) VALUES ($1, $2, $3)', [co.companyId, id, co.roleIds[role]]);
+  if (role === 'owner') {
+    await sql('INSERT INTO memberships (company_id, user_id, role_id) VALUES ($1, $2, $3)', [co.companyId, id, co.roleIds.office]);
+    await sql(
+      `UPDATE memberships
+          SET role_id = CASE WHEN user_id = $2 THEN $3::uuid ELSE $4::uuid END
+        WHERE company_id = $1 AND (user_id = $2 OR role_id = $3::uuid)`,
+      [co.companyId, id, co.roleIds.owner, co.roleIds.office],
+    );
+    (co.userIds as Record<string, string>).owner = id;
+  } else {
+    await sql('INSERT INTO memberships (company_id, user_id, role_id) VALUES ($1, $2, $3)', [co.companyId, id, co.roleIds[role]]);
+  }
   const phone = `+2126${String(phoneSeq++).padStart(8, '0')}`;
   await sql('INSERT INTO auth.credentials (user_id, phone_e164) VALUES ($1, $2)', [id, phone]);
   return { id, phone, name };

@@ -5,17 +5,17 @@
 // Stubs (replica build only): measures the op lacks (lines, average cost, days to confirm / receive, weights,
 // quantities to bill / billed, volume), group-bys Pays / Responsable / Catégorie, Comparaison.
 import { purchaseOrdersAggregate } from '@erp/contract';
-import { i18n, LOCALE } from '../../i18n';
+import { i18n } from '../../i18n';
 import type { AggregateViewDef, MeasureDef } from '../../views/analysis/types';
 import { dateOptions, type SearchDef } from '../../views/search/model';
 import type { LabelKey } from '../registry';
 import { PO_DIMENSIONS, PO_STATUS } from './commandes.list';
 
 const k = (s: string) => `achats:analyse.${s}` as LabelKey;
-const monthName = new Intl.DateTimeFormat(LOCALE, { month: 'long' });
+const monthName = (d: Date) => new Intl.DateTimeFormat(i18n.language === 'ar' ? 'ar-MA' : 'fr-MA', { month: 'long' }).format(d);
 
 export function analyseSearch(today: Date): SearchDef {
-  const options = dateOptions(today, (d) => monthName.format(d), (n) => i18n.t('search.quarter', { ns: 'views', n }));
+  const options = dateOptions(today, monthName, (n) => i18n.t('search.quarter', { ns: 'views', n }));
   return {
     filters: [
       { id: 'rfq', labelKey: k('filters.rfq'), group: 1 },

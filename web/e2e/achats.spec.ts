@@ -234,6 +234,5 @@ test('#121: Achats Analyse renders the selected month in Arabic', async ({ page 
   expect(displayed).toMatch(/\S/);
 
   const november = new Intl.DateTimeFormat('ar-MA', { month: 'long', timeZone: 'UTC' }).format(new Date('2026-11-15T12:00:00Z'));
-  test.fail(true, '#121: the date menu currently uses the French locale');
   expect(displayed).toBe(november);
 });

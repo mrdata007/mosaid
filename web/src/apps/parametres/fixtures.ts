@@ -12,6 +12,10 @@ import {
   devicesRevoke,
   enrolmentsCancel,
   enrolmentsList,
+  ownerTransferCancel,
+  ownerTransferConfirm,
+  ownerTransferGet,
+  ownerTransferRequest,
   peopleCreate,
   peopleCreateShop,
   peopleList,
@@ -160,7 +164,18 @@ const fail = (status: number, code: string): Answer => ({ status, body: { code }
 /** The whole admin server: op fixtures and the two routes (enrolments, step-up). */
 export function adminServer(opts: AdminOptions = {}) {
   const owner = opts.owner ?? true;
-  const state = { roles: demoRoles(), people: demoPeople(), devices: demoDevices(), enrolments: demoEnrolments(), legal: demoLegal(), fresh: opts.fresh ?? false, codes: [] as string[], sheets: [] as string[], made: 0 };
+  const state = {
+    roles: demoRoles(),
+    people: demoPeople(),
+    devices: demoDevices(),
+    enrolments: demoEnrolments(),
+    legal: demoLegal(),
+    transfer: null as OpOutput<typeof ownerTransferGet>,
+    fresh: opts.fresh ?? false,
+    codes: [] as string[],
+    sheets: [] as string[],
+    made: 0,
+  };
   if (opts.pwLock) Object.assign(state.people.find((p) => p.userId === PERSON.karim)!, { pwLockMinutesLeft: 9 });
   if (opts.timedLock) Object.assign(state.people.find((p) => p.userId === PERSON.locked)!, { lockMinutesLeft: 12 });
   const role = (id: string) => state.roles.find((r) => r.id === id);
@@ -195,6 +210,7 @@ export function adminServer(opts: AdminOptions = {}) {
       const p = manageable(i.userId);
       const r = role(String(i.roleId));
       if (!p || !r) return fail(403, 'forbidden_role');
+      if (r.isOwner) return fail(409, 'owner_role_not_assignable');
       if (!r.active) return fail(409, 'role_inactive');
       if (p.isShopAccount !== r.draftOnly) return fail(409, 'draft_only_role');
       Object.assign(p, { roleId: r.id, roleName: r.name, isOwner: r.isOwner });
@@ -237,7 +253,9 @@ export function adminServer(opts: AdminOptions = {}) {
     }),
     guarded(peopleCreate, (i) => {
       const r = role(String(i.roleId));
-      if (!r || r.draftOnly) return fail(409, 'draft_only_role');
+      if (!r) return fail(404, 'not_found');
+      if (r.isOwner) return fail(409, 'owner_role_not_assignable');
+      if (r.draftOnly) return fail(409, 'draft_only_role');
       // invented rule: a number ending in 99 is someone else's
       if (String(i.phone).endsWith('99')) return fail(409, 'phone_taken');
       state.made += 1;
@@ -344,6 +362,55 @@ export function adminServer(opts: AdminOptions = {}) {
       const d = state.devices.find((x) => x.id === i.deviceId);
       if (!d) return fail(404, 'not_found');
       d.revokedAt = ADMIN_NOW;
+      return ok({ ok: true });
+    }),
+    { op: ownerTransferGet, answer: () => ok(state.transfer) },
+    guarded(
+      ownerTransferRequest,
+      ownerOnly((i) => {
+        if (state.transfer) return fail(409, 'owner_transfer_pending');
+        const to = person(String(i.toUserId));
+        const r = role(String(i.demoteRoleId));
+        if (!to || !to.active || to.isShopAccount || to.isOwner || !r || !r.active || r.isOwner || r.draftOnly) return fail(409, 'invalid_event');
+        const from = state.people.find((p) => p.isOwner);
+        if (!from) return fail(409, 'last_owner');
+        state.made += 1;
+        const created = {
+          id: uid(400 + state.made),
+          fromUserId: from.userId,
+          fromName: from.displayName,
+          toUserId: to.userId,
+          toName: to.displayName,
+          demoteRoleId: r.id,
+          demoteRoleName: r.name,
+          createdAt: ADMIN_NOW,
+          expiresAt: '2026-12-02T10:00:00Z',
+          canConfirm: false,
+          canCancel: true,
+        };
+        state.transfer = created;
+        return ok({ id: created.id });
+      }),
+    ),
+    guarded(
+      ownerTransferCancel,
+      ownerOnly((i) => {
+        if (!state.transfer || state.transfer.id !== String(i.transferId)) return fail(409, 'owner_transfer_expired');
+        state.transfer = null;
+        return ok({ ok: true });
+      }),
+    ),
+    guarded(ownerTransferConfirm, (i) => {
+      if (!state.transfer || state.transfer.id !== String(i.transferId)) return fail(409, 'owner_transfer_expired');
+      if (!state.transfer.canConfirm) return fail(403, 'forbidden_role');
+      const from = person(state.transfer.fromUserId);
+      const to = person(state.transfer.toUserId);
+      const ownerRole = state.roles.find((r) => r.isOwner);
+      const demoteRole = role(state.transfer.demoteRoleId);
+      if (!from || !to || !ownerRole || !demoteRole) return fail(409, 'invalid_event');
+      Object.assign(from, { roleId: demoteRole.id, roleName: demoteRole.name, isOwner: false, manageable: true });
+      Object.assign(to, { roleId: ownerRole.id, roleName: ownerRole.name, isOwner: true, manageable: false });
+      state.transfer = null;
       return ok({ ok: true });
     }),
   ];
