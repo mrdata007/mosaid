@@ -183,6 +183,8 @@ export function accountStepUpFresh(s: Session, now: Date): boolean {
 export type PlanAccess = 'full' | 'read_only' | 'blocked';
 
 export interface RunOpOptions {
+  /** A preparatory read can require a PIN while leaving renewal to the write that finishes the action. */
+  renewStepUp?: boolean;
   /**
    * Lets this one call write while the company is read-only (never when blocked). Only for the
    * server's own PDF of a document the caller may read (pdf/routes.ts registers the rendered file):
@@ -351,7 +353,9 @@ export async function enterAsCaller(
   // Accepted (PIN review 2026-11-21): a step-up op that SUCCEEDS renews the window even when it changed
   // nothing (a replay of the same clientEventId, a value set to what it already was).
   // Payroll checks the PIN after its privacy wall, so renewal here requires a still-fresh business PIN.
-  if (op.stepUp && !ACCOUNT_STEP_UP_OPS.has(op.name) && session.renewStepUp && stepUpFresh(session, now)) await session.renewStepUp(conn);
+  if (opts.renewStepUp !== false && op.stepUp && !ACCOUNT_STEP_UP_OPS.has(op.name) && session.renewStepUp && stepUpFresh(session, now)) {
+    await session.renewStepUp(conn);
+  }
   await setUserContext(conn, session);
   if (payroll) {
     // An inactive module or AI channel is refused even when the caller's PIN has expired.
@@ -360,6 +364,9 @@ export async function enterAsCaller(
   }
   if (['issued.cancel', 'issued.print_live', 'issued.print_answer', 'issued.give', 'issued.outcome'].includes(op.name)) {
     await conn.query("SELECT set_config('app.cheque_session_hash', $1, true)", [session.customerSessionHash ?? '']);
+  }
+  if (op.name === 'payroll._transfer_batch_record') {
+    await conn.query("SELECT set_config('app.payroll_transfer_session_hash', $1, true)", [session.customerSessionHash ?? '']);
   }
   const access = await applyPlanGate(conn, op.name, opts, input);
   await applyPackGate(conn, op.name, input);
