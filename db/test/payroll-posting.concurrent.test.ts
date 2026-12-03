@@ -11,7 +11,7 @@ import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { openPg, type Db } from '../src/db.js';
 import { seedCompany, type Role, type SeededCompany } from '../src/seed.js';
-import { createTestDb, ledgerOn, type TestDb } from '../src/testing.js';
+import { createTestDb, ledgerOn, payrollNoEarlierPay, type TestDb } from '../src/testing.js';
 
 const url = process.env.TEST_DATABASE_URL;
 
@@ -47,6 +47,8 @@ describe.skipIf(!url)('payroll posting on two connections (real Postgres)', () =
 
   /** A checked run of the month (rh prepares, the owner checks). */
   async function checkedRun(month: number): Promise<string> {
+    // 1178 guard (lead, #305): this fixture starts its payroll after January; its staff had no earlier pay this year.
+    await payrollNoEarlierPay(t, as('rh'), 2026);
     const [r] = await q<{ id: string }>('rh', 'SELECT app.payroll_run_open_once($1, 2026, $2)::text AS id', [randomUUID(), month]);
     await q('rh', 'SELECT app.payroll_run_compute($1)', [r!.id]);
     await q('owner', 'SELECT app.payroll_run_check_once($1, $2)', [randomUUID(), r!.id]);

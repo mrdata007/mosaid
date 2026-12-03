@@ -10,7 +10,7 @@ import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { DTS_OPS, DtsYear, isPayrollOp } from '@erp/contract';
 import { seedCompany, type SeededCompany } from '../../db/src/seed.js';
-import { createTestDb, type TestDb } from '../../db/src/testing.js';
+import { createTestDb, payrollNoEarlierPay, type TestDb } from '../../db/src/testing.js';
 import type { DbPool } from '../src/db.js';
 import { runOp, type ExecDeps } from '../src/executor.js';
 import { dh, validateDtsStructure } from '../src/payroll/dts-xml.js';
@@ -71,6 +71,8 @@ beforeAll(async () => {
     await q(`SELECT app.employee_pay_terms_set_once($1, $2, '2026-01-01', 'mois', 1200000, 'manual', NULL, false, 'cdi')`, [randomUUID(), employee]);
     await q(`SELECT app.employee_pay_facts_set_once($1, $2, '2026-01-01', 1, 'marie', '7 rue Fictive, Fès', 'virement')`, [randomUUID(), employee]);
   });
+  // 1178 guard (lead, #305): this fixture starts its payroll after January; its staff had no earlier pay this year.
+  await payrollNoEarlierPay(t, { companyId: c.companyId, userId: c.userIds.owner, deviceId: c.deviceId }, 2026);
   for (const month of [1, 2]) {
     const run = ((await runOp(exec, entry('payroll.run_open'), 'rh', { clientEventId: randomUUID(), year: 2026, month })) as { id: string }).id;
     await runOp(exec, entry('payroll.run_compute'), 'rh', { runId: run });

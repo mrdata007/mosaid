@@ -60,6 +60,8 @@ export const READ_OPS = new Set([
   'payroll.dts_identities',
   'payroll.ir_remittances',
   'payroll.dts_year',
+  // 1177: the opening year to date of a mid-year start
+  'payroll.opening_ytd_list',
   // 0201 (automatic e-mails)
   'customers.get_mail',
   // 0202

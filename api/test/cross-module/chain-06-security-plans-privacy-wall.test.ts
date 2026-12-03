@@ -30,7 +30,7 @@ import { Writable } from 'node:stream';
 import type { FastifyInstance } from 'fastify';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Role } from '../../../db/src/seed.js';
-import { createTestDb, type TestDb, type UserCtx } from '../../../db/src/testing.js';
+import { createTestDb, payrollNoEarlierPay, type TestDb, type UserCtx } from '../../../db/src/testing.js';
 import { seedInvoicing, type InvoicingCo } from '../../../db/test/fixtures/invoicing.js';
 import { instrumentAccount } from '../../../db/test/fixtures/issued-instruments.js';
 import { makePinHasher } from '../../src/auth/pin.js';
@@ -504,6 +504,8 @@ describe('c) the AI privacy wall: salaries, payslips, salary ledger lines, CIN c
       await q(`SELECT app.employee_pay_terms_set_once($1, $2, '2026-01-01', 'mois', 612345, 'manual', NULL, false, 'cdi')`, [randomUUID(), employee]);
       await q(`SELECT app.employee_pay_facts_set_once($1, $2, '2026-01-01', 0, 'marie', NULL, 'virement')`, [randomUUID(), employee]);
     });
+    // 1178 guard (lead, #305): this fixture starts its payroll after January; its staff had no earlier pay this year.
+    await payrollNoEarlierPay(t, { ...P.as('owner'), deviceId: P.co.deviceId }, 2026);
     payRun = (await data<{ id: string }>('payroll.run_open', rh, { clientEventId: randomUUID(), year: 2026, month: 10 })).id;
     await data('payroll.run_compute', rh, { runId: payRun });
     await data('payroll.run_check', owner, { clientEventId: randomUUID(), runId: payRun });
