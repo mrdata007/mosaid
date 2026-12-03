@@ -856,6 +856,15 @@ describe('W2-C lots on receipts, transfers and the Lots list (EPI-003, EPI-005, 
     expect(calls('receipts.post')[0]!.input).toMatchObject({ receiptId: INV_RECEIPTS.draft, confirmOver: true });
   });
 
+  it('1240 (P1-1): a lot already known with another expiry -> Valider says so in plain words (FR + AR), the receipt stays a draft', async () => {
+    expect(receiptRefusalText(new ApiFailure(409, 'batch_expiry_conflict'))).toBe('Ce lot existe déjà avec une autre date de péremption : utilisez la même date ou un autre numéro de lot.');
+    expect((await import('../../../i18n/ar/inventaire.json')).default.errors.batch_expiry_conflict).toBe('هذه الحصة موجودة مسبقاً بتاريخ صلاحية آخر: استعمل نفس التاريخ أو رقم حصة آخر.');
+    const { user, calls } = renderAt(`/a/inventaire/receptions/${INV_RECEIPTS.draft}`, { first: [failure(receiptsPost, 409, 'batch_expiry_conflict')] });
+    await user.click(await screen.findByRole('button', { name: 'Valider' }));
+    expect(await screen.findByText('Ce lot existe déjà avec une autre date de péremption : utilisez la même date ou un autre numéro de lot.')).toBeInTheDocument();
+    expect(calls('receipts.post')).toHaveLength(1);
+  });
+
   it('0732: a receipt within its order posts with confirmOver false; a server refusal (posted meanwhile) asks with the fresh figures', async () => {
     const { user, calls } = renderAt(`/a/inventaire/receptions/${INV_RECEIPTS.draft}`, { first: [failure(receiptsPost, 409, 'over_receipt_unconfirmed')] });
     await user.click(await screen.findByRole('button', { name: 'Valider' }));

@@ -107,7 +107,7 @@ describe('through the executor', () => {
     for (const who of ['owner', 'rh']) {
       await runOp(exec, entry('payroll.pay_terms_set'), who, terms());
       await runOp(exec, entry('payroll.pay_facts_set'), who, facts());
-      expect(await runOp(exec, entry('payroll.rubrics_list'), who, {})).toHaveLength(28); // 26 before 0974 (D2 / D4 rubrics)
+      expect(await runOp(exec, entry('payroll.rubrics_list'), who, {})).toHaveLength(29); // 26 before 0974 (D2 / D4 rubrics), 28 before 1175 (arrondi_net)
     }
     // D6 / D1 (0969): the overtime-base flag and the hours-to-days rounding go through the contract both ways.
     const rubrics = payrollRubricsList.output.parse(await runOp(exec, entry('payroll.rubrics_list'), 'rh', {}));
