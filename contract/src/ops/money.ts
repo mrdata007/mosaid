@@ -53,6 +53,7 @@ const Payment = {
     })
     .default({}),
   cashRegisterId: Id.nullable().default(null),
+  bankAccountId: Id.nullable().optional(),
   allocations: z.array(PaymentAllocation).max(100).default([]),
 };
 
@@ -425,6 +426,7 @@ export const expensesConfirm = defineOp({
         supplierId: Id.nullable().optional(),
         paidFrom: z.enum(['cash', 'bank']).optional(),
         cashRegisterId: Id.nullable().optional(),
+        bankAccountId: Id.nullable().optional(),
         projectId: Id.nullable().optional(),
       })
       .default({}),
@@ -463,6 +465,7 @@ export const cashMove = defineOp({
     amountCentimes: z.number().int().min(1).max(1_000_000_000_000),
     occurredOn: IsoDate,
     note: z.string().trim().min(1).max(300).nullable().default(null),
+    bankAccountId: Id.nullable().optional(),
   }),
   output: IdAnswer,
   stepUp: true,
@@ -482,7 +485,12 @@ export const cashCount = defineOp({
 /** The bank balance read from the bank, as of a day (cash.manage, PIN; may be negative). Answer = the entry id. */
 export const cashBankBalanceSet = defineOp({
   name: 'cash.bank_balance_set',
-  input: z.strictObject({ clientEventId: Id, asOf: IsoDate, amountCentimes: z.number().int().min(-1_000_000_000_000).max(1_000_000_000_000) }),
+  input: z.strictObject({
+    clientEventId: Id,
+    asOf: IsoDate,
+    amountCentimes: z.number().int().min(-1_000_000_000_000).max(1_000_000_000_000),
+    bankAccountId: Id.nullable().optional(),
+  }),
   output: IdAnswer,
   stepUp: true,
 });

@@ -10,6 +10,8 @@ export const READ_OPS = new Set([
   'ledger.entries',
   'ledger.entry_get',
   'ledger.account_lines',
+  'ledger.bank_reconciliation',
+  'ledger.bank_lines',
   'ledger.trial_balance',
   'ledger.partner_ledger',
   'ledger.balance_sheet',

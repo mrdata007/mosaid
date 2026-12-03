@@ -22,11 +22,12 @@ const listOf = (rows: Record<string, unknown>[]): unknown[] => (Array.isArray(ro
 const numOrNull = (v: unknown): number | null => (v === null || v === undefined ? null : Number(v));
 
 /** Only the keys the caller sent (absent = unchanged in the database; null = cleared). */
-function slipJson(i: { id?: string; bankName?: string | null; bankAccount?: string | null; depositedOn?: string | null; note?: string | null; paymentIds?: string[] }): string {
+function slipJson(i: { id?: string; bankName?: string | null; bankAccount?: string | null; bankAccountId?: string | null; depositedOn?: string | null; note?: string | null; paymentIds?: string[] }): string {
   const o: Record<string, unknown> = {};
   if (i.id !== undefined) o.id = i.id;
   if (i.bankName !== undefined) o.bank_name = i.bankName;
   if (i.bankAccount !== undefined) o.bank_account = i.bankAccount;
+  if (i.bankAccountId !== undefined) o.bank_account_id = i.bankAccountId;
   if (i.depositedOn !== undefined) o.deposited_on = i.depositedOn;
   if (i.note !== undefined) o.note = i.note;
   if (i.paymentIds !== undefined) o.payment_ids = i.paymentIds;

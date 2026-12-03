@@ -30,6 +30,8 @@ export const AUDITED_TABLES = [
   'salary_advance_recoveries',
   'pay_run_payments',
   'payroll_transfer_batches',
+  // 1171 (P1-12): the owner's voids of exported transfer files (reason masked).
+  'payroll_transfer_batch_voids',
   // 1120: CNSS préétablis (A03 masked), their lines (number and line masked), the declarations handed out (sha256 masked).
   'cnss_preetablis',
   'cnss_preetabli_lines',

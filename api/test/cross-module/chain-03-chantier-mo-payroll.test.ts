@@ -13,7 +13,7 @@
 //   6. payslip PDFs (POST /v1/payroll/payslips/:id/pdf): streamed, never stored (SPEC GAP P2-17, by design 0976)
 //   7. the occasional worker paid with the 30 % withholding (payroll.occasional_*) (SPEC GAP: not on the roll call)
 //   8. salary transfer file (CSV), duplicate export -> 409 transfer_exists, a payment beyond what is due -> blocked,
-//      a cash wage payment after the file was exported -> must be refused (expected DEFECT WIRING_AUDIT P1-12)
+//      a cash wage payment after the file was exported -> refused (P1-12, 1171)
 //   9. payroll ledger: Dr 61711 / 61715 / 61741, Cr 4432 / 4441 / 44525 (4443 none: nobody in the CIMR), exact centimes;
 //      every entry balanced, the trial balance 0.
 // After every step: documents (status / number), stock per store, ledger (every new entry balanced, trial balance 0).
@@ -501,11 +501,9 @@ describe('chain 3: site + manufacturing order + pointage -> site costing -> payr
     expect((await ledgerStep()).entries).toEqual([]);
   });
 
-  // DEFECT (expected, WIRING_AUDIT P1-12): a wage payment is not checked against an exported bank file —
-  // app.payroll_run_pay_once (db/migrations/1001_payroll_payments.sql:74-230) never reads payroll_transfer_batches, so
-  // wages already sent to the bank in the file can also be paid in cash (money paid twice).
-  // KNOWN OPEN DEFECT — AUDIT P1-12: cash wage payment accepted after the bank file was exported (1001:74-230). it.fails until fixed; the fix must turn this into a plain it().
-  it.fails('step 11: after the transfer file was exported, a cash wage payment is refused (no double pay)', async () => {
+  // P1-12 (fixed by 1171): the wages in the exported, not voided bank file go through the bank only; a cash payment for
+  // the people in it is refused (409 wages_in_transfer_file) until the owner voids the file.
+  it('step 11: after the transfer file was exported, a cash wage payment is refused (no double pay)', async () => {
     const owner = tok('owner');
     const cash = await op('payroll.run_pay', owner, {
       clientEventId: randomUUID(), runId, kind: 'wages', method: 'especes', paidOn: today, amountCentimes: 100_000,
