@@ -1,0 +1,305 @@
+/* W5-4 Tender bid price help card — 100% logical CSS, RTL-safe, 375 px mobile-first. */
+
+.o-mp-price {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px;
+  border: 1px solid var(--o-color-border);
+  border-radius: 10px;
+  background: var(--o-color-surface);
+}
+
+.o-mp-price__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.o-mp-price__title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--o-color-text-strong);
+}
+
+.o-mp-price__indicative {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding-block: 2px;
+  padding-inline: 8px;
+  border: 1px solid var(--o-color-border);
+  border-radius: 999px;
+  background: var(--o-mp-grey-bg);
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--o-mp-grey);
+}
+
+.o-mp-price__lot-pick {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-inline-start: auto;
+  font-size: 12px;
+  color: var(--o-color-muted);
+}
+
+.o-mp-price__lot-pick select {
+  max-inline-size: 200px;
+  font-size: 12px;
+}
+
+.o-mp-price__summary {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--o-color-text);
+}
+
+.o-mp-price__numbers {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: 8px;
+}
+
+.o-mp-price__metric {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 10px;
+  border: 1px solid var(--o-color-border);
+  border-radius: 8px;
+  background: var(--o-color-page);
+}
+
+.o-mp-price__metric-label {
+  font-size: 11px;
+  color: var(--o-color-muted);
+}
+
+.o-mp-price__metric-val {
+  font-family: var(--mo-font-display);
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--o-color-text-strong);
+}
+
+.o-mp-price__metric-sub {
+  font-size: 11px;
+  color: var(--o-color-muted);
+}
+
+/* Horizontal band bar */
+.o-mp-price__bar-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.o-mp-price__bar {
+  position: relative;
+  block-size: 32px;
+  inline-size: 100%;
+  border: 1px solid var(--o-color-border);
+  border-radius: 6px;
+  background: var(--o-mp-red-bg);
+  overflow: hidden;
+}
+
+.o-mp-price__zone {
+  position: absolute;
+  inset-block: 0;
+}
+
+.o-mp-price__zone--low {
+  inset-inline-start: 0;
+  background: var(--o-mp-red-bg);
+  border-inline-end: 2px solid var(--o-mp-red-line);
+}
+
+.o-mp-price__zone--safe {
+  background: var(--o-mp-green-bg);
+}
+
+.o-mp-price__zone--high {
+  background: var(--o-mp-red-bg);
+  border-inline-start: 2px solid var(--o-mp-red-line);
+}
+
+.o-mp-price__past {
+  position: absolute;
+  inset-block: 4px;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--o-color-link) 28%, transparent);
+  border: 1px solid var(--o-color-link);
+}
+
+.o-mp-price__marker {
+  position: absolute;
+  inset-block: 0;
+  inline-size: 3px;
+  transform: translateX(-50%);
+}
+
+[dir="rtl"] .o-mp-price__marker {
+  transform: translateX(50%);
+}
+
+.o-mp-price__marker--estimate {
+  background: var(--o-color-text-strong);
+}
+
+.o-mp-price__marker--median {
+  background: var(--o-color-link);
+}
+
+.o-mp-price__marker--bid {
+  inline-size: 4px;
+  background: var(--o-color-primary);
+}
+
+.o-mp-price__marker--cost {
+  inline-size: 3px;
+  background: var(--o-mp-red-line);
+}
+
+.o-mp-price__legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  font-size: 12px;
+  color: var(--o-color-text);
+}
+
+.o-mp-price__legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.o-mp-price__swatch {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: 14px;
+  block-size: 14px;
+  border-radius: 3px;
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.o-mp-price__swatch--red {
+  background: var(--o-mp-red-bg);
+  color: var(--o-mp-red);
+  border: 1px solid var(--o-mp-red-line);
+}
+
+.o-mp-price__swatch--green {
+  background: var(--o-mp-green-bg);
+  color: var(--o-mp-green);
+  border: 1px solid var(--o-mp-green-line);
+}
+
+.o-mp-price__swatch--past {
+  background: color-mix(in srgb, var(--o-color-link) 28%, transparent);
+  border: 1px solid var(--o-color-link);
+}
+
+.o-mp-price__swatch--bid {
+  background: var(--o-color-primary);
+}
+
+.o-mp-price__swatch--estimate {
+  background: var(--o-color-text-strong);
+}
+
+.o-mp-price__alert {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--o-mp-red-line);
+  border-radius: 8px;
+  background: var(--o-mp-red-bg);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--o-mp-red);
+}
+
+.o-mp-price__notice {
+  margin: 0;
+  padding: 8px 10px;
+  border-radius: 6px;
+  background: var(--o-mp-grey-bg);
+  font-size: 13px;
+  color: var(--o-color-text);
+}
+
+.o-mp-price__comp-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.o-mp-price__comp-title {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--o-color-text-strong);
+}
+
+.o-mp-price__table-scroll {
+  overflow-x: auto;
+  inline-size: 100%;
+}
+
+.o-mp-price__table {
+  inline-size: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+
+.o-mp-price__table th,
+.o-mp-price__table td {
+  padding-block: 6px;
+  padding-inline: 8px;
+  border-block-end: 1px solid var(--o-color-border);
+  text-align: start;
+}
+
+.o-mp-price__table th {
+  font-weight: 600;
+  color: var(--o-color-muted);
+  white-space: nowrap;
+}
+
+.o-mp-price__source {
+  margin: 0;
+  font-size: 11px;
+  color: var(--o-color-muted);
+}
+
+.o-mp-price__result-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding-block-start: 8px;
+  border-block-start: 1px solid var(--o-color-border);
+}
+
+.o-mp-price__switch {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--o-color-border);
+  border-radius: 8px;
+  background: var(--o-color-surface);
+}

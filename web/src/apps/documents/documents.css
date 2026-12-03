@@ -34,7 +34,8 @@
 /* ---------- workspace panel (DO-01 searchpanel) ---------- */
 .o-docs__panel {
   overflow: auto;
-  padding: 0 4px 48px 16px;
+  padding-block: 0 48px;
+  padding-inline: 16px 4px;
   border-inline-end: 1px solid var(--o-color-border);
   background: var(--o-color-surface);
   color: var(--o-color-text-strong);
@@ -87,7 +88,8 @@
   inline-size: 189px;
   max-inline-size: 100%;
   min-block-size: 22px;
-  padding: 0 4px 0 16px;
+  padding-block: 0;
+  padding-inline: 16px 4px;
   border: 0;
   border-radius: 0;
   background: none;
@@ -504,7 +506,8 @@
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  margin: 0 8px 8px 0;
+  margin-block: 0 8px;
+  margin-inline: 0 8px;
   padding: 2px 8px;
   border-radius: 800px;
   background: var(--o-docs-ink-field);

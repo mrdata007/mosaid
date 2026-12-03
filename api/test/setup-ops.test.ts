@@ -944,6 +944,18 @@ const BODIES: Record<string, () => Promise<object>> = {
   'tenders.mark_lost': async () => ({ tenderId: await mpTender(), reason: 'Probe' }),
   'tenders.cancel': async () => ({ tenderId: await newTender(), reason: 'Probe' }),
   'tenders.set_buyer': async () => ({ tenderId: await newTender(), customerId: customer }),
+  'tenders.bid_price_help': async () => ({ tenderId: await mpTender() }),
+  'tender_history.add_public': async () => ({
+    clientEventId: randomUUID(),
+    decidedOn: '2026-01-10',
+    nature: 'travaux',
+    buyerName: 'Commune',
+    object: `Probe ${uniq()}`,
+    estimateCentimes: 100_000,
+    winningAmountCentimes: 90_000,
+  }),
+  'company.bid_price_help_status': async () => ({}),
+  'company.set_bid_price_help': async () => ({ on: false }),
   'public_buyers.set': async () => ({ customerId: customer, isPublicBuyer: true, buyerType: 'etat' }),
   'public_buyers.list': async () => ({}),
   'tender_lots.save': async () => ({ tenderId: await mpTender(), lotNo: ++mpLotNo, object: 'Lot' }),
@@ -1158,6 +1170,10 @@ const BODIES: Record<string, () => Promise<object>> = {
   'company.disable_voice_chat': async () => ({}),
   // Mosaid IA text chat (0850)
   'text_chat.status': async () => ({}),
+  // 1130: the sign-in gate, one text (the draft CGU of 1132), Paramètres > Documents acceptés
+  'terms.pending': async () => ({}),
+  'terms.text': async () => ({ kind: 'cgu', version: 1, lang: 'fr' }),
+  'terms.overview': async () => ({}),
   'company.enable_text_chat': async () => ({ noticeVersion: '2026-11-28' }),
   'company.disable_text_chat': async () => ({}),
   // AI connectors (0098)

@@ -352,6 +352,10 @@ export const READ_OPS = new Set([
   'voice_chat.status',
   // Mosaid IA text chat (0850)
   'text_chat.status',
+  // 1130: the sign-in gate, one text, Paramètres > Documents acceptés
+  'terms.pending',
+  'terms.text',
+  'terms.overview',
   // AI connectors (0098)
   'ai_connectors.settings',
   'ai_connections.list',
@@ -397,5 +401,8 @@ export const READ_OPS = new Set([
   'finance_alerts.list',
   'finance_alerts.get',
   'finance_alerts.count',
+  // 1210-1212: W5-4 Tender bid price help (read-only)
+  'tenders.bid_price_help',
+  'company.bid_price_help_status',
 ]);
 export const isRead = (name: string) => READ_OPS.has(name) || READ_PREFIXES.some((p) => name.startsWith(p));

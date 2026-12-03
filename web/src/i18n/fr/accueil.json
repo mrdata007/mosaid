@@ -126,6 +126,7 @@
       "voice_chat_off": "Parler à Mosaid IA est désactivé. Le propriétaire ou un administrateur peut l'activer dans Paramètres › Voix.",
       "voice_minutes_reached": "Les minutes de conversation du mois (ou du jour) sont épuisées.",
       "ai_budget_exceeded": "Budget IA du mois atteint.",
+      "ai_data_not_accepted": "IA coupée : le propriétaire doit accepter le document « Données et IA » dans Paramètres › Documents acceptés.",
       "voice_chat_busy": "Une conversation avec Mosaid IA est déjà en cours. Réessayez dans un instant.",
       "forbidden_role": "Seuls le propriétaire et les administrateurs peuvent parler à Mosaid IA.",
       "account_read_only": "Votre compte est en lecture seule : Parler à Mosaid IA n'est pas disponible.",

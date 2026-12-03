@@ -24,7 +24,13 @@ a.o-activity-menu__record {
   text-decoration: none;
 }
 
-a.o-activity-menu__record:hover,
+@media (hover: hover) and (pointer: fine) {
+  a.o-activity-menu__record:hover {
+    text-decoration: underline;
+  }
+}
+
+a.o-activity-menu__record:active,
 a.o-activity-menu__record:focus-visible {
   text-decoration: underline;
 }

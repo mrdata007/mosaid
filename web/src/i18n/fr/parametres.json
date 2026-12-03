@@ -35,6 +35,7 @@
   "app": "Paramètres",
   "menu": {
     "general": "Paramètres généraux",
+    "documents-acceptes": "Documents acceptés",
     "utilisateurs-societes": "Utilisateurs & Sociétés",
     "utilisateurs": "Utilisateurs",
     "roles": "Rôles",
@@ -818,5 +819,42 @@
     "save": "Enregistrer le logo et le régime de TVA",
     "saveError": "Impossible d’enregistrer ces informations. Réessayez.",
     "saved": "Informations enregistrées."
+  },
+  "terms": {
+    "aiOn": "Voix et IA : autorisées. Le propriétaire a accepté l'envoi de données hors du Maroc.",
+    "aiOff": "Voix et IA : coupées pour toute l'entreprise. Le propriétaire n'a pas accepté l'envoi de données hors du Maroc.",
+    "aiOffOwner": "Voix et IA : coupées pour toute l'entreprise tant que vous n'acceptez pas l'envoi de données hors du Maroc.",
+    "readAiData": "Lire et accepter",
+    "documents": "Les documents",
+    "documentsHelp": "Chaque nouvelle version est présentée à la prochaine connexion. Un texte publié n'est jamais modifié.",
+    "acceptances": "Qui a accepté quoi",
+    "acceptancesMine": "Vos accords",
+    "noAcceptance": "Aucun accord enregistré pour l'instant.",
+    "colPerson": "Personne",
+    "colDocument": "Document",
+    "colVersion": "Version",
+    "colLang": "Langue",
+    "colDate": "Date",
+    "version": "Version {{n}}",
+    "current": "en vigueur",
+    "old": "ancienne",
+    "draft": "projet",
+    "forOwner": "Propriétaire",
+    "forMember": "Tout le personnel",
+    "read": "Lire",
+    "close": "Fermer",
+    "accept": "J'accepte",
+    "accepted": "Accord enregistré.",
+    "acceptError": "L'accord n'a pas pu être enregistré. Réessayez.",
+    "lang": {
+      "fr": "Français",
+      "ar": "العربية"
+    },
+    "kind": {
+      "cgu": "Conditions générales d'utilisation",
+      "privacy": "Politique de confidentialité",
+      "guidelines": "Règles d'utilisation pour le personnel",
+      "ai_data": "Envoi de données hors du Maroc (voix et IA)"
+    }
   }
 }

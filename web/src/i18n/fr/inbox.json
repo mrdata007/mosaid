@@ -83,6 +83,7 @@
     "draft_failed": "Le brouillon n'a pas pu être créé : réessayez.",
     "ai_budget": "Budget IA du mois atteint : document non lu, à saisir à la main.",
     "ai_doc_quota": "Quota mensuel de documents IA atteint : document non lu. Saisissez-le à la main ou ajoutez un pack de 100 documents.",
+    "ai_data_off": "Lecture IA coupée : le propriétaire n'a pas accepté l'envoi de données hors du Maroc (Paramètres › Documents acceptés). Document non lu, à saisir à la main.",
     "too_many_pages": "Trop de pages pour une lecture automatique : à saisir à la main.",
     "too_large": "Fichier trop lourd pour une lecture automatique : à saisir à la main.",
     "pdf_unreadable": "PDF impossible à ouvrir (protégé ou abîmé) : demandez une photo ou un autre PDF.",

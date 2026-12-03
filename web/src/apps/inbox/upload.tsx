@@ -7,6 +7,7 @@ import { useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useApiClient } from '../../api/query';
 import { useSession } from '../../auth/session';
+import { useAiGate } from '../../terms/ai-gate';
 import { Dialog } from '../../views/dialog/Dialog';
 import { useToast } from '../../views/states/states';
 import { PagesFailed, pageKey, sendItem, UploadEvent, type ChosenPage, type PageState } from './events';
@@ -28,6 +29,7 @@ export function UploadDialog({ onClose, onSent }: { onClose: () => void; onSent:
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<InboxCode | 'noFile' | 'tooMany' | null>(null);
   const sending = useRef(false);
+  const aiGate = useAiGate();
   const input = useRef<HTMLInputElement>(null);
   const noteId = useId();
   const inputId = useId();
@@ -95,7 +97,7 @@ export function UploadDialog({ onClose, onSent }: { onClose: () => void; onSent:
       title={t('upload.title')}
       onClose={onClose}
       buttons={[
-        { label: sendLabel, primary: true, disabled: busy, onClick: () => void send() },
+        { label: sendLabel, primary: true, disabled: busy, onClick: () => aiGate(() => void send(), { later: () => void send() }) },
         { label: t('upload.cancel'), disabled: busy, onClick: onClose },
       ]}
     >

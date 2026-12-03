@@ -50,6 +50,8 @@ export const INBOX_REASONS = [
   // 1222 (W5-5b): RH gatekeeper reasons.
   'hr_routed',
   'hr_gate_unknown',
+  // 1131: the owner has not accepted the AI data text (voice and AI off for the company): not read, nothing sent.
+  'ai_data_off',
 ] as const;
 /** Pages per item. */
 export const INBOX_MAX_PAGES = 10;

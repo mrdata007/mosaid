@@ -2,6 +2,7 @@
 // quota + plan-tied AI budget cap, extra 100-doc packs, module exclusion codes, and staff-only writes.
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { acceptTestAiData } from '../src/seed.js';
 import { createTestDb, type TestDb, type UserCtx } from '../src/testing.js';
 
 const hex = (n: number) => randomBytes(n).toString('hex');
@@ -166,6 +167,8 @@ describe('login limit enforcement (0421)', () => {
 describe('AI document monthly quota, budget cap, and +100 doc packs (0422)', () => {
   it('enforces monthly AI doc quota in intake.read_reserve and lifts both quota and USD cap when staff adds a pack', async () => {
     const co = await createMinimalCompany('Quota AI SARL');
+    // 1131: this test is about quotas, not terms: the owner has accepted the AI data text (the wall is open)
+    await t.asAdmin((q) => acceptTestAiData(q, co.companyId, co.ownerId));
     await asStaff((q) => q('SELECT staff.set_plan_tier_once($1, $2, $3, $4, $5)', [explToken, randomUUID(), co.companyId, 'atelier', 'client en formule atelier']));
 
     // Default AI budget cap on atelier = 5 USD (5_000_000 micro-USD, raised from 4 USD by 0912).

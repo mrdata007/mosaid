@@ -50,6 +50,12 @@ ALLOWLIST.add('finance_rule_permissions');
 ALLOWLIST.add('dts_communes');
 // W5-5b (1222): global FR + AR keyword list for the RH inbox gatekeeper (no company column; RLS on, no app_user write grant).
 ALLOWLIST.add('inbox_hr_terms');
+// 1130: the published CGU / privacy / AI data / guidelines texts, global and immutable; RLS on, no policy, no grant
+// (read through app.terms_pending / terms_text / terms_overview, written only by app.admin_publish_terms).
+ALLOWLIST.add('terms_documents');
+// W5-4a (1210): global Moroccan public procurement legal safe bands (Décret 2-22-431 art. 43-44), immutable platform
+// reference data; RLS on, no policy, no app_user grant (read through app.bid_price_band / app.bid_price_help).
+ALLOWLIST.add('tender_legal_bands');
 
 let t: TestDb;
 

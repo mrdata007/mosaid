@@ -5,6 +5,8 @@ import { providerFromEnv, smsNeedsEmail, type RecoveryProviders } from './auth/r
 import { parseMasterKey, type MasterKey } from './files/crypto.js';
 import { MIN_INBOX_LINK_SECRET_LENGTH } from './inbox/link-token.js';
 import { MIN_SECRET_LENGTH } from './mail/unsub.js';
+import { loadPrices, loadRoutes, type Price } from './ai/router/routes.js';
+import type { RouteTable } from './ai/router/types.js';
 
 const LOG_LEVELS = ['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent'] as const;
 
@@ -152,6 +154,14 @@ const EnvSchema = z.object({
   CLAMAV_PORT: z.coerce.number().int().min(1).max(65535).default(3310),
   CLAMAV_SOCKET: z.string().optional(),
   CLAMAV_TIMEOUT_MS: z.coerce.number().int().min(500).max(60_000).default(10_000),
+  // AI model router (groundwork after launch, api/src/ai/router): a JSON object overriding the route of
+  // some workflows ({"text_chat": {"model": "gemini-4-hydrogen"}}). Absent = every workflow keeps the model
+  // it uses today. Checked at start (a bad entry names the workflow, never a value). Nothing reads the
+  // table yet: no workflow is routed through it before Ali's go after the launch.
+  AI_ROUTES: z.string().optional(),
+  // Extra model prices for the router's cost log (JSON: model -> USD per million tokens). Absent = the
+  // prices the database already knows.
+  AI_PRICES: z.string().optional(),
 });
 
 const LOOPBACK_HOSTS = new Set(['127.0.0.1', '::1', 'localhost']);
@@ -271,6 +281,10 @@ export interface Config {
   inboxPublicIpMaxPerMin?: number;
   /** W5-5c ClamAV clamd INSTREAM settings; absent = scanner disabled. */
   clamav?: { host?: string; port?: number; socketPath?: string; timeoutMs?: number };
+  /** AI model router routes (AI_ROUTES over the defaults); absent = the defaults. Not used by any workflow yet. */
+  aiRoutes?: RouteTable;
+  /** AI model router price table (AI_PRICES over the defaults). */
+  aiPrices?: Record<string, Price>;
 }
 
 /** MCP settings from the environment (null = off). Pushes the names of bad variables onto `bad`. */
@@ -397,6 +411,18 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
     ? { ...(clamavHost ? { host: clamavHost, port: e.CLAMAV_PORT } : {}), ...(clamavSocket ? { socketPath: clamavSocket } : {}), timeoutMs: e.CLAMAV_TIMEOUT_MS }
     : undefined;
   if (e.INBOX_PUBLIC === 'on' && !clamav && e.INBOX_PUBLIC_ALLOW_UNSCANNED !== 'on') bad.push('CLAMAV_HOST');
+  let aiRoutes: RouteTable | undefined;
+  let aiPrices: Record<string, Price> | undefined;
+  try {
+    aiRoutes = loadRoutes(e.AI_ROUTES, { production: e.NODE_ENV === 'production' });
+  } catch {
+    bad.push('AI_ROUTES');
+  }
+  try {
+    aiPrices = loadPrices(e.AI_PRICES);
+  } catch {
+    bad.push('AI_PRICES');
+  }
   if (bad.length > 0) throw new Error(`config_invalid: ${bad.join(', ')}`);
   return {
     databaseUrl: e.DATABASE_URL,
@@ -441,6 +467,8 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
     inboxPublicIpMaxPerMin: e.INBOX_PUBLIC_IP_MAX_PER_MIN,
     ...(inboxLinkSecret !== undefined ? { inboxLinkSecret } : {}),
     ...(clamav !== undefined ? { clamav } : {}),
+    ...(aiRoutes !== undefined ? { aiRoutes } : {}),
+    ...(aiPrices !== undefined ? { aiPrices } : {}),
     ...(mailUnsubscribeSecret !== undefined ? { mailUnsubscribeSecret } : {}),
   };
 }
