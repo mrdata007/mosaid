@@ -23,10 +23,10 @@ import {
 } from '@erp/contract';
 import { preetabliText } from '../../contract/test/cnss-fixture.js';
 import { seedCompany, type Role, type SeededCompany } from '../../db/src/seed.js';
-import { createTestDb, type TestDb } from '../../db/src/testing.js';
+import { createTestDb, payrollNoEarlierPay, type TestDb } from '../../db/src/testing.js';
 import type { DbPool } from '../src/db.js';
 import type { Session, SessionResolver } from '../src/executor.js';
-import { validateDtsStructure } from '../src/payroll/dts-xml.js';
+import { dh, validateDtsStructure } from '../src/payroll/dts-xml.js';
 import { buildServer } from '../src/server.js';
 import { bearer, poolFor, testConfig } from './helpers.js';
 import { pdfPages, pdfPieces } from './pdf-text.js';
@@ -168,6 +168,9 @@ describe('release-payroll: core monthly payroll, PDFs, statutory exports & occas
     });
     expect(await op('payroll.runs_list', tok(c, 'finance'))).toMatchObject({ status: 403, body: { code: 'forbidden_role' } });
 
+    // 1178 guard (#305): this fixture's payroll starts in February and its staff had no earlier pay this year.
+    await payrollNoEarlierPay(t, { companyId: c.companyId, userId: c.userIds.owner, deviceId: c.deviceId }, 2026);
+
     // RH opens, fills variables + overtime, and computes without PIN
     febRunId = (await data<{ id: string }>('payroll.run_open', rh, { clientEventId: randomUUID(), year: 2026, month: 2 })).id;
     await data('payroll.run_fill', rh, {
@@ -188,7 +191,12 @@ describe('release-payroll: core monthly payroll, PDFs, statutory exports & occas
     expect(run).toMatchObject({ year: 2026, month: 2, status: 'brouillon', fresh: true });
     const p1 = run.people.find((p) => p.employeeId === emp1)!;
     expect(p1.lines.map((l) => l.rubric)).toEqual(expect.arrayContaining(['base', 'absence', 'hs_rest_day', 'anciennete', 'prime_imposable', 'cnss', 'amo', 'ir']));
-    expect(p1.totals!.gross_centimes).toBe(p1.lines.filter((l) => l.kind === 'gain').reduce((s, l) => s + l.gainCentimes, 0));
+    // The net rounding line (arrondi_net) is a gain-kind line but is not gross pay: it rounds the net to pay.
+    expect(p1.totals!.gross_centimes).toBe(
+      p1.lines.filter((l) => l.kind === 'gain' && l.rubric !== 'arrondi_net').reduce((s, l) => s + l.gainCentimes, 0),
+    );
+    expect(p1.totals!.net_rounding_centimes).toBe(p1.lines.find((l) => l.rubric === 'arrondi_net')?.gainCentimes ?? 0);
+    expect(p1.totals!.net_to_pay_centimes).toBe((p1.totals!.net_centimes as number) + (p1.totals!.net_rounding_centimes as number));
 
     // Owner checks the run (no PIN required)
     await data('payroll.run_check', owner, { clientEventId: randomUUID(), runId: febRunId });
@@ -374,10 +382,10 @@ describe('release-payroll: core monthly payroll, PDFs, statutory exports & occas
       clientEventId: randomUUID(),
       communeCode: casa.code,
       fax: null,
-      ownerLastName: null,
-      ownerFirstName: null,
-      ownerIdDocType: null,
-      ownerIdNumber: null,
+      ownerLastName: 'GERANT',
+      ownerFirstName: 'FICTIF',
+      ownerIdDocType: 'cin',
+      ownerIdNumber: 'ZT999000',
     });
     await data('payroll.dts_identity_set', rhStale, {
       clientEventId: randomUUID(),
@@ -420,14 +428,14 @@ describe('release-payroll: core monthly payroll, PDFs, statutory exports & occas
     expect(yearSummary.missing).toEqual([]);
 
     // Export ZIP and verify XML structure + exact posted payslip totals
-    const zipRes = await fileReq(rhStale, { year: 2026 });
+    const zipRes = await fileReq(rhStale, { year: 2026, format: 'zip' });
     expect(zipRes.statusCode, zipRes.body).toBe(200);
     expect(zipRes.headers['content-type']).toBe('application/zip');
     expect(zipRes.headers['cache-control']).toBe('private, no-store');
-    expect(zipRes.headers['content-disposition']).toBe('attachment; filename="DTS_50505050_2026.zip"');
+    expect(zipRes.headers['content-disposition']).toBe('attachment; filename="TraitementEtSalaire_50505050_2026.zip"');
 
     const { name, data: xml } = unzipOne(zipRes.rawPayload);
-    expect(name).toBe('DTS_50505050_2026.xml');
+    expect(name).toBe('TraitementEtSalaire_50505050_2026.xml');
     expect(await validateDtsStructure(xml)).toEqual({ valid: true, errors: [] });
 
     const [totals] = await t.asAdmin((q) =>
@@ -437,11 +445,18 @@ describe('release-payroll: core monthly payroll, PDFs, statutory exports & occas
         [c.companyId],
       ),
     );
-    const dh = (v: string) => (Number(v) / 100).toFixed(2);
-    expect(xml).toContain(`<montantPermanent>${dh(totals!.gross)}</montantPermanent>`);
-    expect(xml).toContain(`<totalMtIrPrelevePP>${dh(totals!.ir)}</totalMtIrPrelevePP>`);
-    expect(xml).toContain(`<totalMtRevenuNetImposablePP>${dh(totals!.net)}</totalMtRevenuNetImposablePP>`);
-    expect(xml).toContain('<reference>REF-9421-FICTIVE</reference>');
+    expect(xml).toContain(`<montantPermanent>${dh(Number(totals!.gross))}</montantPermanent>`);
+    expect(xml).toContain(`<totalMtIrPrelevePP>${dh(Number(totals!.ir))}</totalMtIrPrelevePP>`);
+    expect(xml).toContain(`<totalMtRevenuNetImposablePP>${dh(Number(totals!.net))}</totalMtRevenuNetImposablePP>`);
+    // The IR payment is typed for the screen and the warnings but is not written in the file (payroll-dts.test.ts).
+    expect(xml).not.toContain('REF-9421-FICTIVE');
+
+    // The default format is the plain XML, identical to the one inside the ZIP.
+    const plainRes = await fileReq(rhStale, { year: 2026 });
+    expect(plainRes.statusCode, plainRes.body).toBe(200);
+    expect(plainRes.headers['content-type']).toBe('application/xml; charset=utf-8');
+    expect(plainRes.headers['content-disposition']).toBe('attachment; filename="TraitementEtSalaire_50505050_2026.xml"');
+    expect(plainRes.body).toBe(xml);
   });
 
   it('occasional workers: create draft with 30 % withholding, seal RIB, confirm with PIN, emit FR/AR voucher PDF & yearly CSV/PDF, and reverse', async () => {
