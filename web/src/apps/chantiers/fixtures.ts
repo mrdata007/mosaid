@@ -115,6 +115,8 @@ export interface ChantiersOptions {
   codes?: readonly string[];
   /** No site at all (the empty state). */
   empty?: boolean;
+  /** FW3: the sites exist but the caller is in no team (the first site loses its chief, the caller's seat). */
+  noTeam?: boolean;
 }
 
 const at = (day: string, h: number, m = 0) => `${day}T${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:00.000Z`;
@@ -188,6 +190,7 @@ export function chantiersServer(opts: ChantiersOptions = {}) {
         }),
         site(3, 'Hangar Ain Sebaa', { city: 'Casablanca', archived: true, projectStatus: 'closed', lots: [] }),
       ];
+  if (opts.noTeam) for (const s of sites) s.members = s.members.filter((m) => m.userId !== DEMO_USER_ID);
   const siteOf = (pid: string) => sites.find((s) => s.projectId === pid);
   const myRole = (s: Site) => s.members.find((m) => m.userId === DEMO_USER_ID)?.role ?? null;
   const visible = (s: Site) => has('sites.view_all') || myRole(s) !== null;

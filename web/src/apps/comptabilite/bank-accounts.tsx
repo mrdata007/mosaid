@@ -232,13 +232,15 @@ export function BankAccounts() {
   return (
     <div className="o-pf-view">
       <ControlPanel
-        start={<Breadcrumbs crumbs={action.crumbs} />}
-        end={
-          canManage ? (
-            <button type="button" className="o-btn o-btn--primary" onClick={() => setModal({ kind: 'add' })}>
-              {label(bk('new'))}
-            </button>
-          ) : null
+        start={
+          <>
+            {canManage && (
+              <button type="button" className="o-btn o-btn--primary" onClick={() => setModal({ kind: 'add' })}>
+                {label(bk('new'))}
+              </button>
+            )}
+            <Breadcrumbs crumbs={action.crumbs} />
+          </>
         }
       />
       <div className="o-content o-pf-content">

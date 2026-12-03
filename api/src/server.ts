@@ -30,7 +30,12 @@ import { fileURLToPath } from 'node:url';
 import { registerAiRoutes } from './ai/routes.js';
 import type { ModelClient } from './ai/client.js';
 import { registerPdfRoutes } from './pdf/routes.js';
+import { registerInstrumentPrintRoutes } from './pdf/instrument-routes.js';
+import { registerOccasionalRoutes } from './payroll/occasional-routes.js';
+import { registerCnssRoutes } from './payroll/cnss-routes.js';
+import { registerDtsRoutes } from './payroll/dts-routes.js';
 import { registerExportRoutes } from './export/routes.js';
+import { registerPayrollRoutes } from './payroll/routes.js';
 import { diskStore, type FileStore } from './files/store.js';
 import { ApiError, mapDbError } from './errors.js';
 import { inTransaction, runOp, verifyOpAccess, type SessionResolver } from './executor.js';
@@ -226,13 +231,15 @@ export function buildServer(deps: ServerDeps): FastifyInstance {
   app.setNotFoundHandler(async (_req, reply) => reply.code(404).send({ code: 'not_found' }));
 
   app.setErrorHandler(async (err: unknown, req, reply) => {
-    if (err instanceof ApiError) return reply.code(err.status).send({ code: err.code });
+    if (err instanceof ApiError) {
+      return reply.code(err.status).send(err.detail ? { code: err.code, detail: err.detail } : { code: err.code });
+    }
     const e = err as { statusCode?: number; code?: string };
     const status = typeof e.statusCode === 'number' ? e.statusCode : 500;
     if (status === 429) return reply.code(429).send({ code: 'rate_limited' });
     if (status === 413) return reply.code(413).send({ code: 'too_large' });
     if (status >= 400 && status < 500) return reply.code(400).send({ code: 'invalid_input' });
-    const mapped = mapDbError(err);
+    const mapped = mapDbError(err, req.headers['accept-language']);
     if (mapped) return reply.code(mapped.status).send(mapped.detail ? { code: mapped.code, detail: mapped.detail } : { code: mapped.code });
     // Log only the kind of error and the request id; the message may carry SQL or user input.
     req.log.error({ errCode: typeof e.code === 'string' ? e.code : 'unknown' }, 'internal_error');
@@ -380,8 +387,17 @@ export function buildServer(deps: ServerDeps): FastifyInstance {
   void app.register(async (scope) => {
     const idKey = createHmac('sha256', config.pinPepper).update('mosaid-pdf-file-id').digest();
     registerPdfRoutes(scope, { pool: deps.db, sessions, now, files, cookies, ipMax: config.filesIpMax, idKey });
+    registerInstrumentPrintRoutes(scope, { pool: deps.db, sessions, now, cookies, ipMax: config.filesIpMax, masterKey: config.filesMasterKey ?? null });
+    // W4-4: occasional payment voucher and yearly list (streamed, never stored)
+    registerOccasionalRoutes(scope, { pool: deps.db, sessions, now, cookies, ipMax: config.filesIpMax });
+    // 1120: the month's CNSS BDS file (streamed, never stored)
+    registerCnssRoutes(scope, { pool: deps.db, sessions, now, cookies, ipMax: config.filesIpMax });
+    // Payroll C11: the annual salary declaration file (DGI état 9421, streamed, never stored)
+    registerDtsRoutes(scope, { pool: deps.db, sessions, now, cookies, ipMax: config.filesIpMax });
     // L4 exports: lists (xlsx / csv), reports (pdf / xlsx), the accountant workbook (PIN).
     registerExportRoutes(scope, { pool: deps.db, sessions, now, cookies, filesMasterKey: config.filesMasterKey ?? null });
+    // Payroll C8: salary bank files (SIMT 34, CSV) and advance receipt PDF (non-AI scope).
+    registerPayrollRoutes(scope, { pool: deps.db, sessions, now, cookies, filesMasterKey: config.filesMasterKey ?? null, ipMax: config.filesIpMax });
   });
 
   // Public site form (mosaid.ma "Parlez à notre équipe"): own scope for its body parser, CORS and

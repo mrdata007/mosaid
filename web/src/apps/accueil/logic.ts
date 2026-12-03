@@ -43,6 +43,7 @@ export interface TileLine {
     | 'cashRegisters'
     | 'bankMissing'
     | 'bank'
+    | 'bankAsOf'
     | 'checks'
     | 'orders'
     | 'lowStock'
@@ -263,6 +264,21 @@ export interface HomeTileOptions {
   lateInStrip?: boolean;
 }
 
+/**
+ * FW2 (MOS-UX-010): "Trésorerie" = the banks + the cash boxes (app.cash_position: the cash registers' balance, and the
+ * bank's last statement balance, or the last balance typed, with its date). The two server figures are added for the
+ * headline and both are shown under it; a bank never entered is said ("Solde bancaire à renseigner"), never a 0, and
+ * then the headline is the cash boxes alone.
+ */
+export function treasury(c: { cashCentimes: number; bankCentimes: number | null; bankAsOf: string | null }): { big: Tile['big']; lines: TileLine[] } {
+  // the first line is the tile's corner note: the statement's date, or the bank still to enter
+  const bank: TileLine[] = c.bankCentimes !== null ? [{ key: 'bankAsOf', date: c.bankAsOf ?? '' }, { key: 'bank', centimes: c.bankCentimes }] : [{ key: 'bankMissing' }];
+  return {
+    big: { kind: 'money', centimes: c.cashCentimes + (c.bankCentimes ?? 0) },
+    lines: [...bank, { key: 'cashRegisters', centimes: c.cashCentimes }],
+  };
+}
+
 /** The tiles of the figures the server sent, in a fixed order. Pure: every number is the server's. */
 export function homeTiles(s: Sources, to: (id: TileId) => string | null, opts: HomeTileOptions = {}): Tile[] {
   const tiles: Tile[] = [];
@@ -288,14 +304,7 @@ export function homeTiles(s: Sources, to: (id: TileId) => string | null, opts: H
   // B5: the cash tile only for someone who can open its target (no dead tile)
   const cashTo = d?.cash ? to('cash') : null;
   if (d?.cash && cashTo) {
-    const c = d.cash;
-    tiles.push({
-      id: 'cash',
-      big: { kind: 'money', centimes: c.cashCentimes },
-      // A missing bank entry has its own label, distinct from a recorded zero.
-      lines: [{ key: 'cashRegisters' }, c.bankCentimes !== null ? { key: 'bank', centimes: c.bankCentimes, date: c.bankAsOf ?? '' } : { key: 'bankMissing' }],
-      to: cashTo,
-    });
+    tiles.push({ id: 'cash', ...treasury(d.cash), to: cashTo });
   }
   if (s.checks !== undefined) tiles.push({ id: 'check', big: { kind: 'count', n: s.checks }, lines: [{ key: 'checks', count: s.checks }], to: to('check') });
   // the four reminders below: a tile only while there is something to do (never a 0)

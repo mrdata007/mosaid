@@ -60,6 +60,13 @@ function renderAt(path: string, opts: { permissions?: string[]; invoicing?: Invo
 
 const ids = (n: number) => Array.from({ length: n }, (_, i) => `00000000-0000-4000-8000-${String(7000 + i).padStart(12, '0')}`);
 
+/** FW1 (MOS-UX-004): Confirmer now asks once (number, totals, consequence) before posting; this answers it. */
+async function confirmSheet(user: ReturnType<typeof userEvent.setup>, kind: 'invoice' | 'credit' = 'invoice', number?: string) {
+  const sheet = await screen.findByRole('dialog', { name: kind === 'invoice' ? 'Confirmer cette facture ?' : 'Confirmer cet avoir ?' });
+  if (number) expect(await within(sheet).findByText(number)).toBeInTheDocument();
+  await user.click(within(sheet).getByRole('button', { name: kind === 'invoice' ? 'Confirmer la facture' : "Confirmer l'avoir" }));
+}
+
 describe('V5 logic: event ids and results', () => {
   it('InvoiceRun makes one event id per order when it is built, and keeps it', () => {
     const made = ids(3);
@@ -238,6 +245,7 @@ describe('V5 screens', () => {
     // no payment figure on a draft
     expect(screen.queryByText('Montant dû')).toBeNull();
     await user.click(screen.getByRole('button', { name: 'Confirmer' }));
+    await confirmSheet(user);
     const refused = await screen.findByRole('dialog', { name: "La facturation n'est pas encore active" });
     expect(within(refused).getByText(/la facture reste un brouillon, sans numéro/)).toBeInTheDocument();
     await user.click(within(refused.querySelector('.o-dialog__footer') as HTMLElement).getByRole('button', { name: 'Fermer' }));
@@ -247,6 +255,7 @@ describe('V5 screens', () => {
   it('check_required: its dialog asks the Checker (invoices.request_check), then posting works once allowed', async () => {
     const { user, calls } = renderAt(`/a/ventes/factures/${FORM_INVOICES.draft}`, { invoicing: { live: true, unchecked: [demoOrder('invoiced').customerId] } });
     await user.click(await screen.findByRole('button', { name: 'Confirmer' }));
+    await confirmSheet(user);
     const dlg = await screen.findByRole('dialog', { name: 'Vérification requise avant confirmation' });
     await user.click(await within(dlg).findByRole('button', { name: 'Demander la vérification' }));
     await waitFor(() => expect(calls('invoices.request_check').map((c) => c.input)).toEqual([{ invoiceId: FORM_INVOICES.draft }]));
@@ -273,6 +282,7 @@ describe('V5 screens', () => {
       },
     });
     await user.click(await screen.findByRole('button', { name: 'Confirmer' }));
+    await confirmSheet(user);
     const dlg = await screen.findByRole('dialog', { name: 'Vérification requise avant confirmation' });
     const list = await within(dlg).findByTestId('missing-checks');
     expect(list).toHaveTextContent(/Fiche client/);
@@ -289,6 +299,7 @@ describe('V5 screens', () => {
       invoicing: { live: true, missingMentions: { [customer]: ['buyer.ice', 'buyer.legal_name', 'seller.tax_id'] } },
     });
     await user.click(await screen.findByRole('button', { name: 'Confirmer' }));
+    await confirmSheet(user);
     const dlg = await screen.findByRole('dialog', { name: 'Mentions légales manquantes' });
     const list = await within(dlg).findByTestId('missing-mentions');
     const items = within(list).getAllByRole('listitem').map((li) => li.textContent);
@@ -304,6 +315,7 @@ describe('V5 screens', () => {
     const customer = demoOrder('invoiced').customerId;
     const { user } = renderAt(`/a/ventes/factures/${FORM_INVOICES.draft}`, { invoicing: { live: true, missingMentions: { [customer]: ['buyer.address'] } } });
     await user.click(await screen.findByRole('button', { name: 'Confirmer' }));
+    await confirmSheet(user);
     const dlg = await screen.findByRole('dialog', { name: 'Mentions légales manquantes' });
     const list = await within(dlg).findByTestId('missing-mentions');
     expect(within(list).getAllByRole('listitem')).toHaveLength(1);
@@ -314,6 +326,7 @@ describe('V5 screens', () => {
   it('Confirmer on a live company: posted, number in the title, Comptabilisé, Montant dû from the server', async () => {
     const { user, calls } = renderAt(`/a/ventes/factures/${FORM_INVOICES.draft}`, { invoicing: { live: true } });
     await user.click(await screen.findByRole('button', { name: 'Confirmer' }));
+    await confirmSheet(user);
     expect(await screen.findByRole('heading', { level: 1, name: 'FA-2026-0012' })).toBeInTheDocument();
     expect(calls('invoices.post').map((c) => c.input)).toEqual([{ invoiceId: FORM_INVOICES.draft, deliverLocationId: null }]);
     expect(screen.getByText('Comptabilisé', { selector: '.o-statusbar__step' })).toHaveAttribute('aria-current', 'step');
@@ -359,6 +372,7 @@ describe('V5 screens', () => {
     const invoice = inv.invoices.get(FORM_INVOICES.draft)!;
     const zeroLine = invoice.lines[0]!;
     await user.click(await screen.findByRole('button', { name: 'Confirmer' }, { timeout: 15_000 }));
+    await confirmSheet(user);
     const refused = await screen.findByRole('dialog', { name: 'Justifier la TVA à 0 %' });
     await user.click(within(refused).getByRole('button', { name: 'Renseigner les justificatifs' }));
     const dialog = screen.getByRole('dialog', { name: 'Justifier la TVA à 0 %' });
@@ -373,6 +387,7 @@ describe('V5 screens', () => {
       { invoiceId: invoice.id, vatExemptions: [{ lineId: zeroLine.lineId, ...(treatment === '92' ? { article: '92' } : { outOfScope: true }), reference: 'REF-EXPORT-TEST' }] },
     ]);
     await user.click(screen.getByRole('button', { name: 'Confirmer' }));
+    await confirmSheet(user);
     expect(await screen.findByRole('heading', { name: 'FA-2026-0012' }, { timeout: 15_000 })).toBeInTheDocument();
     expect(calls('invoices.post').map((call) => call.input)).toEqual([
       { invoiceId: invoice.id, deliverLocationId: null },
@@ -413,6 +428,7 @@ describe('V5 screens', () => {
     expect(screen.getByText('Note de crédit client')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Avoir' })).toBeNull();
     await user.click(screen.getByRole('button', { name: 'Confirmer' }));
+    await confirmSheet(user, 'credit', 'AV-2026-0001');
     expect(await screen.findByRole('heading', { level: 1, name: 'AV-2026-0001' })).toBeInTheDocument();
     expect(calls('credit_notes.post')).toHaveLength(1);
     expect(calls('invoices.post')).toHaveLength(0);

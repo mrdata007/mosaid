@@ -50,6 +50,7 @@ import { parseMoney, parseQty, qtyInput } from '../../views/form/parse';
 import type { FieldDef, FormAction, FormDef, Many2OneSource, Option, SmartButton } from '../../views/form/types';
 import { defineKanban } from '../../views/kanban/types';
 import { defineList, type BadgeTone } from '../../views/list/types';
+import { listEmpty } from '../../views/states/FilterEmpty';
 import { useToast } from '../../views/states/states';
 import type { Status } from '../../mosaid/Shape';
 import { itemPickSource, type PickHit } from '../items-pick';
@@ -144,6 +145,7 @@ export const ORDRES_LIST = defineList({
   actionMenu: [],
   createStub: false,
   createNeeds: MANAGE,
+  empty: listEmpty(MANAGE),
 });
 
 export const ORDRES_KANBAN = defineKanban({
@@ -354,6 +356,7 @@ export const ORDRE_FORM: FormDef<Run, RunDraft, UsageLine> = {
   ],
   extraSteps: [{ id: 'cancelled', labelKey: k('status.cancelled') }],
   banner: (r) => runBanner(r),
+  sheetBadge: (r) => (r.status === 'closed' && r.costDeclared ? { labelKey: costKey('declaredBadge'), tone: 'warning' } : null),
   smartButtons: runSmartButtons,
   actions: (r) => runActions(r),
   gear: (r) => (r ? [ra('duplicate', { stub: true }), ra('delete', { stub: true }), ra('split', { stub: true })] : []),

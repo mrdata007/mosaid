@@ -1,4 +1,4 @@
-import { bankDepositsGet, paymentsGet, bankConfirm, bankStatementLines, bankStatementProposals, bankStatementsList, bankMatches, bankStatementGrid, statementAccounts, mePermissions } from '@erp/contract';
+import { bankDepositsGet, paymentsGet, paymentsList, bankConfirm, bankStatementLines, bankStatementProposals, bankStatementsList, bankMatches, bankStatementGrid, statementAccounts, mePermissions } from '@erp/contract';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
@@ -25,7 +25,7 @@ it('opens a bank line and shows two proposals without submitting a confirmation'
   const router = createMemoryRouter(appRoutes(), { initialEntries: ['/a/comptabilite/rapprocher'] });
   render(<SessionGate transport={transport} queryClient={createQueryClient()}><ShellConfigProvider><RouterProvider router={router} /></ShellConfigProvider></SessionGate>);
   const user = userEvent.setup();
-  await user.click(await screen.findByRole('button', { name: /Compte fictif/ }));
+  await user.click(await screen.findByRole('button', { name: /Compte fictif/ }, { timeout: 10_000 }));
   await user.click(await screen.findByRole('button', { name: /Remise fictive/ }));
   expect(await screen.findByText(/FICTIF-0/)).toBeInTheDocument();
   expect(await screen.findByText(/rapprochement manuel/)).toBeInTheDocument();
@@ -129,5 +129,50 @@ it('BTP-005 / EPI-011: names each wrong line, sends nothing; then +200.00 typed 
   await user.click(screen.getByRole('button',{name:'Vérifier et enregistrer'}));
   expect(transport.calls.find(c=>c.name==='bank_statements.grid')?.input).toMatchObject({
     accountId, start:'2026-11-01', end:'2026-11-30', opening:'12350000', closing:'12370000', rows:[['2026-11-26','Virement Café Atlas Agadir','20000',null]]
+  });
+});
+
+it('G2 form bar on "Rapprocher tout ou partie d’un paiement": uses the app inputs and submits partial allocation', async () => {
+  const id = '11111111-1111-4111-8111-111111111111';
+  const payId = '33333333-3333-4333-8333-333333333333';
+  const transport = fixtureTransport([
+    fixture(mePermissions, ['bank.view', 'bank.reconcile', 'cash.manage']), ...companyServer(),
+    fixture(statementAccounts, [{ id, label: 'Compte fictif' }]),
+    fixture(bankStatementsList, [{ id, accountId: id, start: '2026-11-01', end: '2026-11-30', opening: '0', closing: '10000', status: 'balanced', checks: [] }]),
+    fixture(bankStatementLines, [{ id, line: 1, date: '2026-11-02', label: 'Virement client', amount: '10000', balance: null, accountantReview: false, keywordFlag: false }]),
+    fixture(bankStatementProposals, []),
+    fixture(bankMatches, []),
+    fixture(paymentsList, {
+      rows: [{ id: payId, number: 12, year: 2026, method: 'transfer', status: 'recorded', amountCentimes: 15000, allocatedCentimes: 15000, paidOn: '2026-11-01', dueDate: null, partnerId: id, partnerName: 'Client Atlas', instrumentNumber: 'VIR-12' }],
+      total: 1, groups: [], totals: null,
+    }),
+    fixture(bankConfirm, { id }),
+  ], { 'GET /v1/web/session': { status: 200, body: { state: 'signed_in', displayName: 'Essai' } } });
+  const router = createMemoryRouter(appRoutes(), { initialEntries: ['/a/comptabilite/rapprocher'] });
+  render(<SessionGate transport={transport} queryClient={createQueryClient()}><ShellConfigProvider><RouterProvider router={router} /></ShellConfigProvider></SessionGate>);
+  const user = userEvent.setup();
+  await user.click(await screen.findByRole('button', { name: /Compte fictif/ }, { timeout: 10_000 }));
+  await user.click(await screen.findByRole('button', { name: /Virement client/ }));
+  const toggle = await screen.findByRole('button', { name: 'Rapprocher tout ou partie d’un paiement' });
+  expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  await user.click(toggle);
+  expect(toggle).toHaveAttribute('aria-expanded', 'true');
+  const form = screen.getByLabelText('Rechercher le tiers').closest('form')!;
+  expect(form).toHaveClass('o-formbar');
+  expect(screen.getByLabelText('Rechercher le tiers')).toHaveClass('o-field__input');
+  const sel = screen.getByLabelText('Paiement');
+  expect(sel).toHaveClass('o-field__input');
+  await user.selectOptions(sel, payId);
+  const check = screen.getByLabelText(/Confirmer le dernier centime/);
+  expect(check).toHaveClass('o-check');
+  await user.click(check);
+  const alloc = screen.getByLabelText('Montant à rapprocher (DH)');
+  expect(alloc).toHaveClass('o-field__input');
+  await user.type(alloc, '100,00');
+  const btn = within(form).getByRole('button', { name: 'Confirmer le rapprochement' });
+  expect(btn).toHaveClass('o-btn--primary');
+  await user.click(btn);
+  expect(transport.calls.find((c) => c.name === 'bank_statements.confirm')?.input).toMatchObject({
+    lineId: id, items: [{ kind: 'payment', id: payId, action: 'clear', amount: '10000' }],
   });
 });

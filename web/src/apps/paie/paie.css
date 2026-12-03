@@ -576,3 +576,111 @@
     margin: 0 12px 12px;
   }
 }
+
+/* ---- C7 payslips (bulletins de paie) ---- */
+
+.o-pa-slips {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.o-pa-slip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  align-items: center;
+  padding-block: 8px;
+  border-block-end: 1px solid var(--o-border, #e5e7eb);
+}
+
+.o-pa-slip__who {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  align-items: center;
+  flex: 1 1 12rem;
+  min-inline-size: 0;
+}
+
+.o-pa-slip__net {
+  margin-inline-start: auto;
+  white-space: nowrap;
+}
+
+.o-pa-slip .o-btn {
+  min-block-size: var(--o-pa-touch);
+}
+
+.o-pa-missing {
+  margin: 4px 0;
+  padding-inline-start: 20px;
+}
+
+/* ---- C8 payments, transfer file and advances (logical CSS, 375 px first) ---- */
+
+.o-pa-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.o-pa-card__head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+
+.o-pa-grid-2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.o-pa-settlement-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 10px;
+}
+
+.o-pa-settlement-item {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px 12px;
+  border: 1px solid var(--o-color-border);
+  border-radius: var(--o-pa-radius);
+  background: var(--o-color-surface-2);
+}
+
+.o-pa-settlement-figs {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 0.875rem;
+}
+
+.o-pa-advance-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding-block: 6px;
+  border-block-end: 1px solid var(--o-color-border);
+}
+
+.o-pa-advance-row:last-child {
+  border-block-end: none;
+}
+
+@media (max-width: 480px) {
+  .o-pa-grid-2 {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

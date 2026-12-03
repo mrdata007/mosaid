@@ -7,6 +7,7 @@ import { useSession } from '../auth/session';
 import { Dropdown } from '../views/Dropdown';
 import { AppGlyph, ChatIcon, LockIcon, MenuIcon, MosaidMark } from '../views/icons-shell';
 import { BarChartIcon, BuildingIcon, CalendarViewIcon, GearIcon, InOutIcon, InvoiceIcon, ListViewIcon, PersonIcon, PhoneIcon, PlusBoxIcon, SmileIcon, StackIcon, TruckIcon } from '../views/icons';
+import { useHiddenActions } from '../apps/comptabilite/finance/agent-menu';
 import { CheckerBadge } from '../apps/verification/CheckerBadge';
 import { ActivityMenu } from './ActivityMenu';
 import { NoticeMenu } from './NoticeMenu';
@@ -69,10 +70,11 @@ function MenuItems({ app, nodes, close, depth, icons = false }: { app: AppDef; n
 
 function AppSections({ app }: { app: AppDef }) {
   const granted = usePermissions();
+  const hidden = useHiddenActions(app.id);
   const label = useLabel();
   return (
     <ul className="o-navbar__sections">
-      {visibleMenu(app, granted, showStubs()).map((section) => (
+      {visibleMenu(app, granted, showStubs(), hidden).map((section) => (
         <li key={section.id}>
           {section.action ? (
             <Link className="o-navbar__item" to={`/a/${app.id}/${section.action}`}>
@@ -94,10 +96,11 @@ function AppSections({ app }: { app: AppDef }) {
 function PhoneMenu({ app }: { app: AppDef }) {
   const { t } = useTranslation('shell');
   const granted = usePermissions();
-  const menu = visibleMenu(app, granted);
+  const hidden = useHiddenActions(app.id);
+  const menu = visibleMenu(app, granted, false, hidden);
   return (
     <div className="o-navbar__burger">
-      <Dropdown label={t('sections')} button={<><MenuIcon />{t('sectionMenuShort')}</>} buttonClassName="o-navbar__item o-navbar__icon" menuClassName="o-menu">
+      <Dropdown label={t('sectionsNamed')} button={<><MenuIcon />{t('sectionMenuShort')}</>} buttonClassName="o-navbar__item o-navbar__icon" menuClassName="o-menu">
         {(close) => <MenuItems app={app} nodes={menu} close={close} depth={0} icons />}
       </Dropdown>
     </div>
@@ -110,13 +113,12 @@ function UserMenu({ onSearch, extended = false }: { onSearch: () => void; extend
   const initial = (s.displayName ?? '?').trim().charAt(0).toUpperCase() || '?';
   return (
     <Dropdown
-      label={t('userMenu')}
+      label={extended && s.displayName ? t('userMenuNamed', { name: s.displayName }) : t('userMenu')}
       align="end"
       buttonClassName="o-navbar__item o-navbar__user"
       menuClassName="o-menu"
       button={
-        <><span className="o-avatar" aria-hidden="true">
-          {initial}
+        <>{/* the initial is drawn by CSS (data-initial), not text: the visible text of the button is the name only (label in name, MOS-UI-008) */}<span className="o-avatar" aria-hidden="true" data-initial={initial}>
         </span>{extended && <><span className="design-user-name">{s.displayName ?? t('profile')}</span><ChevronIcon /></>}</>
       }
     >

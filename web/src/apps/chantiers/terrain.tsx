@@ -20,7 +20,6 @@ export const terrainPath = (projectId: string, v?: TerrainView) => `/a/chantiers
 
 export function TerrainPage() {
   const a = useAction();
-  const label = useLabel();
   const [params] = useSearchParams();
   const projectId = params.get('p');
   const mine = useMySites();
@@ -35,10 +34,7 @@ export function TerrainPage() {
         ) : mine.isPending ? (
           <Loading rows={3} />
         ) : (
-          <>
-            <p className="o-cw-lead">{label(ck('terrain.pickHelp'))}</p>
-            <SitePicker basePath="/a/chantiers/terrain" />
-          </>
+          <SitePicker basePath="/a/chantiers/terrain" />
         )}
       </div>
     </div>

@@ -32,7 +32,7 @@ const insert = (parameterCode: string, from: string, to: string | null, signed: 
     ),
   );
 
-it('ships exactly the unsigned 2026 payroll parameters from the approved sources', async () => {
+it('ships the unsigned cheque wording gate and exactly the 2026 payroll parameters from the approved sources', async () => {
   // Independent figures from payroll §2. Amounts are centimes, contribution rates are basis points.
   const cleiss = 'https://www.cleiss.fr/docs/cotisations/maroc.html';
   const cgi = 'https://www.finances.gov.ma/Publication/dgi/2025/CGI-2026-FR.pdf';
@@ -41,9 +41,10 @@ it('ships exactly the unsigned 2026 payroll parameters from the approved sources
   const smig = 'https://fr.hespress.com/454613-salaire-minimum-lexecutif-acte-une-hausse-de-5-en-2026-dans-lagricole-et-le-non-agricole.html';
   const plan = 'https://github.com/mrdata007/mosaid/blob/b04adcafaf5658320350d3a3ac3b0e4b23f9815f/docs/superpowers/specs/2026-11-30-payroll-architecture.md';
   const cnssDays = 'https://easy-pointages.ma/guide-damancom-cnss';
+  const plafonds = 'https://github.com/mrdata007/mosaid/blob/main/docs/reviews/arrete-1314-25-plafonds-v2-ali.md';
   const sourceDates: Record<string, string> = {
     [cleiss]: '2024-01-01', [cgi]: '2026-01-05', [circular]: '2026-02-27', [labour]: '2011-10-26',
-    [smig]: '2025-12-18', [cnssDays]: '2026-11-30', [plan]: '2026-11-30',
+    [smig]: '2025-12-18', [cnssDays]: '2026-11-30', [plan]: '2026-11-30', [plafonds]: '2026-12-01',
   };
   const expected: Record<string, [string, string, object]> = {
     cnss_short_term: [cleiss, 'secondary', { employee_bp: 52, employer_bp: 105, ipe_employee_bp: 19, ipe_employer_bp: 38 }],
@@ -88,18 +89,35 @@ it('ships exactly the unsigned 2026 payroll parameters from the approved sources
     // 0968 (2026-11-30 research §1, D1/E4, E5, C9): Code du travail arts. 238 and 217-226, read in the research only.
     cnss_hourly_days: [labour, 'secondary', { monthly_hours: 191, monthly_days: 26 }],
     public_holidays: [labour, 'secondary', { worked_majoration_bp: 10000, previous_month_min_days: 13 }],
+    // W4-4 (1030): CGI 2026 art. 58-II-C and 73-II-G-1°, people who are not staff (the flat 30 % withholding).
+    occasional_withholding: [cgi, 'confirmed', {
+      rate_bp: 3000, base: 'gross_without_deduction', liberatory: false, articles: 'CGI art. 58-II-C, art. 73-II-G-1°',
+    }],
+    // 1175 (Ali 2026-12-02): the exempt allowance ceilings of arrêté 1314-25 as settled by Ali, unsigned.
+    exempt_allowances: [plafonds, 'secondary', {
+      panier: { ir_daily_smig_hours: 2, cnss_daily_smig_hours: 2 },
+      transport: { ir_monthly_ceiling_centimes: 50000, cnss_monthly_ceiling_centimes: 50000 },
+      representation: { ir_base_salary_bp: 1000, cnss_base_salary_bp: 1000 },
+      legal_source: 'Arrêté 1314-25 (BO 7443) art. 3, 9, 12; DGI note de service 16/2017 (panier, IR)',
+    }],
     calculation_defaults: [plan, 'house_default', {
       ir_rounding: 'centime', annualize_month: true, line_rounding: 'half_away_from_zero',
       hours_per_day: 8, absence_divisor_days: 26, declared_half_days: 'round_up',
     }],
   };
   const rows = await t.asAdmin((q) => q<{
-    code: string; value: Record<string, unknown>; source_url: string; source_date: string; valid_from: string; valid_to: string; unsigned: boolean;
+    code: string; value: Record<string, unknown>; source_url: string; source_date: string; valid_from: string; valid_to: string | null; unsigned: boolean;
   }>(`SELECT code, value, source_url, source_date::text, valid_from::text, valid_to::text,
            num_nonnulls(verified_by, verified_at, verified_doc) = 0 AS unsigned
       FROM public.legal_parameters ORDER BY code`));
-  expect(rows.map((r) => r.code)).toEqual(Object.keys(expected).map((name) => 'payroll.' + name).sort());
-  for (const row of rows) {
+  const [chequeWords, ...payrollRows] = rows;
+  expect(chequeWords).toEqual({
+    code: 'cheque_words_ar_confirmed', value: { speller: '0990' }, valid_from: '2026-12-01', valid_to: null,
+    source_url: 'https://github.com/mrdata007/mosaid/blob/main/docs/reviews/cheque-mots-arabe-echantillon.md',
+    source_date: '2026-12-01', unsigned: true,
+  });
+  expect(payrollRows.map((r) => r.code)).toEqual(Object.keys(expected).map((name) => 'payroll.' + name).sort());
+  for (const row of payrollRows) {
     const [url, sourceStatus, value] = expected[row.code.slice('payroll.'.length)]!;
     expect(row).toMatchObject({
       source_url: url, source_date: sourceDates[url], valid_from: '2026-01-01', valid_to: '2026-12-31', unsigned: true,

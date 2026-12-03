@@ -6,7 +6,7 @@ import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { GOLDEN } from '../scripts/payroll-golden.js';
 import { seedCompany, type Role, type SeededCompany } from '../src/seed.js';
-import { createTestDb, type TestDb, type UserCtx } from '../src/testing.js';
+import { createTestDb, payrollNoEarlierPay, type TestDb, type UserCtx } from '../src/testing.js';
 
 type Json = Record<string, any>;
 let t: TestDb;
@@ -39,7 +39,12 @@ const TERMS = 'SELECT app.employee_pay_terms_set_once($1, $2, $3, $4, $5, $6, $7
 const FACTS = 'SELECT app.employee_pay_facts_set_once($1, $2, $3, $4, $5, $6, $7)::text AS id';
 const SETTINGS = 'SELECT app.payroll_settings_set_once($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)::text AS id';
 
-const open = (ctx: UserCtx, year: number, month: number, event = randomUUID()) => one<{ id: string }>(ctx, OPEN, [event, year, month]).then((r) => r.id);
+// 1178 guard (lead, #305): these fixtures start their payroll after January; before a run of a later month their staff
+// get "no earlier pay before Mosaid" (payrollNoEarlierPay, the Reprise des cumuls bulk action), as RH would tick it.
+const open = async (ctx: UserCtx, year: number, month: number, event = randomUUID()) => {
+  if (month > 1 && month <= 12) await payrollNoEarlierPay(t, ctx, year);
+  return one<{ id: string }>(ctx, OPEN, [event, year, month]).then((r) => r.id);
+};
 const fill = (ctx: UserCtx, runId: string, emp: string, typed: Json, event = randomUUID()) =>
   one<{ id: string }>(ctx, FILL, [event, runId, emp, JSON.stringify(typed)]).then((r) => r.id);
 const compute = (ctx: UserCtx, runId: string) => one<{ r: Json }>(ctx, COMPUTE, [runId]).then((r) => r.r);
@@ -306,8 +311,13 @@ describe('a month run for the golden payslips', () => {
     const w = (await get(as(a, 'rh'), run)).warnings as Json[];
     expect(w.map((x) => x.code)).toEqual(['rate_unverified']);
     expect(w[0]!.detail).toEqual(expect.arrayContaining(['payroll.cnss_capped', 'payroll.ir_brackets', 'payroll.smig']));
+    // 1175 R4: the unsigned exempt allowance ceilings are not in the run's parameters at all (never "unverified").
+    expect(w[0]!.detail).not.toContain('payroll.exempt_allowances');
+    // Signed here: every row this run used. The exempt allowance row stays unsigned: signing it adds it to the month's
+    // parameters, which makes a computed run stale (db/test/payroll-real-payslip-rules.test.ts).
     await admin(`SELECT app.admin_verify_legal_parameter(code, valid_from, 'Comptable fictif', '2026-11-30T09:00:00Z', 'Lettre fictive')
-                   FROM legal_parameters WHERE code LIKE 'payroll.%' AND valid_from = '2026-01-01'`);
+                   FROM legal_parameters WHERE code LIKE 'payroll.%' AND valid_from = '2026-01-01'
+                    AND code <> 'payroll.exempt_allowances'`);
     expect((await get(as(a, 'rh'), run)).warnings).toEqual([]);
     // The rh who prepared, now given payroll.check, still may not check their own run.
     await admin(`INSERT INTO role_permissions (company_id, role_id, permission_code) VALUES ($1, $2, 'payroll.check')`, [a.companyId, a.roleIds.rh]);
@@ -480,7 +490,8 @@ describe('time sources and warnings (company B, April 2026)', () => {
     await fill(rh, r4, emp.day!, { overtime_minutes: { night: 30 } });
     await fill(rh, r4, emp.switched!, { time_source_override: 'manual', override_reason: 'Fiche du 3 avril perdue', full_days: 2 });
     await fill(rh, r4, emp.hourlyBig!, { paid_leave_days: 1.5 });
-    expect(await compute(rh, r4)).toMatchObject({ blocking: 6 });
+    // W4-3 (1020): the monthly joiner no longer blocks (prorated): 5 people blocked, was 6.
+    expect(await compute(rh, r4)).toMatchObject({ blocking: 5 });
     const r = await get(rh, r4);
     const day = person(r, emp.day!);
     // 1 full + 1 half on validated sheets; the signed (not validated) sheet does not count but blocks.
@@ -500,8 +511,15 @@ describe('time sources and warnings (company B, April 2026)', () => {
     expect(dayTs.inputs.full_days).toBeUndefined();
     expect(dayTs.totals.gross_centimes).toBe(0);
     expect(person(r, emp.noCnss!).warnings).toContainEqual({ code: 'no_cnss_number', blocking: true });
-    // Monthly staff joining on the 15th would get a whole month: blocking until RH types it and acknowledges.
-    expect(person(r, emp.joiner!).warnings).toContainEqual({ code: 'entered_in_month', blocking: true });
+    // Monthly staff joining on the 15th: W4-3 (1020, C8/E3) prorates the month instead of blocking (was blocking until
+    // RH typed the days and acknowledged). 15-30 April, Monday to Saturday = 14 working days: 26 − 14 = 12 days of
+    // absence; 5 000,00 × 12 / 26 = 2 307,69 → paid 2 692,31; 14 declared days.
+    const joiner = person(r, emp.joiner!);
+    expect(joiner.warnings).toEqual([{ code: 'entered_in_month', blocking: false }]);
+    expect(joiner.inputs.absence_days).toBe(12);
+    expect(joiner.source.partial_month).toEqual({ from: '2026-04-15', to: '2026-04-30', working_days: 14, missed_days: 12, paid_days: 14,
+      month_days: 26, absence_days: 12 });
+    expect(joiner.totals).toMatchObject({ gross_centimes: 269231, days_declared: 14 });
     // Monthly staff on Pointage: absences are not read, but they are counted for RH.
     expect(person(r, emp.monthlyAtt!).warnings).toEqual([{ code: 'attendance_absences', blocking: false, detail: 1 }]);
     expect(person(r, emp.monthlyAtt!).inputs.overtime_minutes).toEqual({ day: 60 });
@@ -523,7 +541,7 @@ describe('time sources and warnings (company B, April 2026)', () => {
       warnings: [{ code: 'excluded_has_time', blocking: true, detail: { attendance_days: 0, timesheet_lines: 1 } }] });
     expect(person(r, emp.reversedOnly!)).toMatchObject({ excluded_reason: 'no_pay_terms', warnings: [] });
     expect(r.warnings).toEqual(expect.arrayContaining([
-      { code: 'people_blocked', blocking: true, detail: 6 }, { code: 'excluded_has_time', blocking: true, detail: 2 }]));
+      { code: 'people_blocked', blocking: true, detail: 5 }, { code: 'excluded_has_time', blocking: true, detail: 2 }]));
     await expect(check(as(b, 'owner'), r4)).rejects.toThrow('run_blocked');
   });
 
@@ -597,17 +615,21 @@ describe('typed rubrics', () => {
     const rh = as(a, 'rh');
     const r = await open(rh, 2026, 6);
     const emp = gold.get('G2')!;
-    for (const code of ['cnss', 'base', 'hs_day', 'hs_new', 'ir', 'avance', 'amo_employer', 'anciennete', 'conge_paye']) {
+    for (const code of ['cnss', 'base', 'hs_day', 'hs_new', 'ir', 'avance', 'amo_employer', 'anciennete', 'conge_paye', 'arrondi_net']) {
       await expect(fill(rh, r, emp, { variables: [{ rubric: code, amount_centimes: 1000 }] }), code).rejects.toThrow('rubric_reserved');
       await expect(fill(rh, r, emp, { refunds: [{ rubric: code, amount_centimes: 1000 }] }), code).rejects.toThrow('rubric_reserved');
     }
     await expect(fill(rh, r, emp, { variables: [{ rubric: 'prime_inconnue', amount_centimes: 1000 }] })).rejects.toThrow('not_found');
+    // An inactive rubric is refused. The seeded exempt allowances ship active since 1175 (ceilings loaded): one is
+    // switched off for this check, then on again.
+    await admin(`UPDATE pay_rubrics SET active = false WHERE company_id = $1 AND code = 'indemnite_transport'`, [a.companyId]);
     await expect(fill(rh, r, emp, { variables: [{ rubric: 'indemnite_transport', amount_centimes: 1000 }] })).rejects.toThrow('invalid_input');
+    await admin(`UPDATE pay_rubrics SET active = true WHERE company_id = $1 AND code = 'indemnite_transport'`, [a.companyId]);
     await expect(fill(rh, r, emp, { refunds: [{ rubric: 'prime_imposable', amount_centimes: 1000 }] })).rejects.toThrow('invalid_input');
     await expect(fill(rh, r, emp, { variables: [{ rubric: 'prime_imposable', amount_centimes: 0 }] })).rejects.toThrow('invalid_input');
+    // 0974 seeds remboursement_frais as a system refund rubric (typeable, active): only the company gain is added here.
     await admin(`INSERT INTO pay_rubrics (company_id, code, label_fr, label_ar, kind, in_cnss_base, in_ir_base, in_seniority_base, system, position)
-                 VALUES ($1, 'prime_chantier_exo', 'Prime fictive exonérée', 'منحة', 'gain', false, false, false, false, 500),
-                        ($1, 'remboursement_frais', 'Remboursement fictif', 'تعويض', 'refund', false, false, false, false, 510)`, [a.companyId]);
+                 VALUES ($1, 'prime_chantier_exo', 'Prime fictive exonérée', 'منحة', 'gain', false, false, false, false, 500)`, [a.companyId]);
     await fill(rh, r, emp, {
       variables: [{ rubric: 'prime_imposable', amount_centimes: 100000 }, { rubric: 'prime_chantier_exo', amount_centimes: 20000 }],
       refunds: [{ rubric: 'remboursement_frais', amount_centimes: 5000 }],

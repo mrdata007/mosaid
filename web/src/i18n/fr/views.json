@@ -62,6 +62,11 @@
     "emptyFiltered": "Essayez une recherche plus large ou retirez les filtres.",
     "emptyCreate": "Cliquez sur « Nouveau » pour ajouter le premier enregistrement.",
     "clearSearch": "Effacer la recherche et les filtres",
+    "filterActive": "Filtre actif : {{names}}",
+    "filterActiveHelp": "Ce filtre cache peut-être des lignes : affichez tout pour les voir.",
+    "showAll": "Tout afficher",
+    "searchText": "« {{text}} »",
+    "emptyAsk": "Les enregistrements apparaîtront ici dès qu'un responsable les crée.",
     "selectAll": "Tout sélectionner sur la page",
     "selectRow": "Sélectionner la ligne",
     "selected": "{{count}} sélectionné(s)",
@@ -120,7 +125,25 @@
     "invalidDate": "Date invalide (jj/mm/aaaa)",
     "datePlaceholder": "jj/mm/aaaa",
     "chooseFile": "Choisir un fichier",
-    "noFile": "Aucun fichier choisi"
+    "noFile": "Aucun fichier choisi",
+    "pickDate": "Choisir une date",
+    "calendarTitle": "Calendrier",
+    "month": "Mois",
+    "year": "Année",
+    "months": {
+      "1": "Janvier",
+      "2": "Février",
+      "3": "Mars",
+      "4": "Avril",
+      "5": "Mai",
+      "6": "Juin",
+      "7": "Juillet",
+      "8": "Août",
+      "9": "Septembre",
+      "10": "Octobre",
+      "11": "Novembre",
+      "12": "Décembre"
+    }
   },
   "leave": {
     "title": "Modifications non enregistrées",
@@ -611,6 +634,40 @@
         "empty_file": "Le fichier est vide.",
         "bad_encoding": "Encodage du CSV illisible : enregistrez-le en UTF-8."
       }
+    }
+  },
+  "scan": {
+    "open": "Scanner",
+    "openLabel": "Scanner un code-barres avec la caméra",
+    "close": "Fermer le scanner",
+    "torchOn": "Allumer la lampe",
+    "torchOff": "Éteindre la lampe",
+    "aim": "Visez le code-barres avec la caméra.",
+    "looking": "Recherche…",
+    "done": "Terminé",
+    "unknown": "Code inconnu : {{code}}",
+    "notACode": "Ce code n'est pas un code d'article : {{code}}",
+    "failed": "Lecture impossible. Vérifiez la connexion et réessayez.",
+    "typeQty": "Saisir la quantité après chaque scan",
+    "howMany": "Combien ? (en {{unit}})",
+    "qtyInvalid": "Tapez un nombre plus grand que 0.",
+    "add": "Ajouter",
+    "cancel": "Annuler",
+    "link": "Associer à un article",
+    "linkTitle": "Associer le code {{code}}",
+    "linkFind": "Cherchez l'article (nom ou référence), puis touchez-le.",
+    "linkNone": "Aucun article trouvé.",
+    "linkTaken": "Ce code est déjà sur un autre article.",
+    "linkForbidden": "Vous n'avez pas le droit de modifier les articles.",
+    "linkFailed": "Le code n'a pas été enregistré. Réessayez.",
+    "linked": "Code {{code}} associé à {{item}}.",
+    "camera": {
+      "starting": "Ouverture de la caméra…",
+      "denied": "La caméra est refusée. Autorisez-la dans les réglages du navigateur, ou tapez le code dans la recherche.",
+      "nocamera": "Pas de caméra sur cet appareil. Tapez le code dans la recherche.",
+      "insecure": "La caméra ne marche que sur une adresse sécurisée (https). Tapez le code dans la recherche.",
+      "error": "La caméra n'a pas pu s'ouvrir. Fermez et réessayez.",
+      "readerFailed": "Le lecteur de codes n'a pas pu se charger. Vérifiez la connexion et réessayez."
     }
   }
 }

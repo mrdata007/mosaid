@@ -11,14 +11,18 @@
 // Prévisions), the pencil "Ajustement de stock", the left search panel (Entrepôts / Catégorie) are stubs: no
 // forecast, reservation or count op (gaps I-00).
 import { meCompany, stockItems, stockMoves, stockOnHand, stockReorder, type OpOutput } from '@erp/contract';
-import { Link } from 'react-router';
+import { useState } from 'react';
+import { Link, useNavigate } from 'react-router';
 import { useOp } from '../../api/query';
 import { i18n } from '../../i18n';
 import type { FormDef, SmartButton } from '../../views/form/types';
 import { defineList, defineLocalList, localPage } from '../../views/list/types';
 import { useAction } from '../../shell/ActionPage';
-import { usePermissions } from '../../shell/context';
+import { useLabel, usePermissions } from '../../shell/context';
 import { useOpenable } from '../links';
+import { BarcodeScanButton } from '../../views/scan/BarcodeScanner';
+import { iso } from '../../views/scan/bidi';
+import { serializeViewState } from '../../views/url-state';
 import type { LabelKey } from '../registry';
 import { PRODUIT_FORM, type Product, type ProductDraft } from '../ventes/produits.form';
 import { stockSettingsAction } from './lots';
@@ -73,6 +77,41 @@ export function SiteScopeBanner() {
           )}
         </p>
       )}
+    </>
+  );
+}
+
+/**
+ * Analyse › Stock: "Scanner" (Ali 2026-12-03). A scanned code fills the search (name, reference or barcode, the
+ * list's first field; the "En stock" chip removed so an item at 0 is found too) and opens the item. Unknown code:
+ * said on the scanner sheet (and "Associer à un article" with catalog.edit).
+ */
+export function StockScan() {
+  const a = useAction();
+  const label = useLabel();
+  const navigate = useNavigate();
+  return (
+    <div className="o-stock-scan">
+      <BarcodeScanButton
+        title={label('inventaire:scan.stockTitle')}
+        closeOnHit
+        apply={(hit) => {
+          const state = { ...a.state, search: [{ field: 'all', text: hit.code }], filters: [], page: 1 };
+          const base = `/a/${a.app.id}/${a.actionId}`;
+          a.setState(state, { replace: true });
+          void navigate(`${base}/${encodeURIComponent(hit.itemId)}`, { state: { from: `${base}?${serializeViewState(state)}` } });
+          return { tone: 'ok', text: i18n.t('scan.stockFound', { ns: 'inventaire', item: iso(hit.itemName) }) };
+        }}
+      />
+    </div>
+  );
+}
+
+function StockBanner() {
+  return (
+    <>
+      <SiteScopeBanner />
+      <StockScan />
     </>
   );
 }
@@ -133,7 +172,8 @@ export const STOCK_LIST = defineList({
       { id: 'name', labelKey: k('columns.product') },
       { id: 'code', labelKey: k('search.code') },
     ],
-    defaultFilters: [],
+    // G6: the list opens on what is in stock (the filter chip can be removed to see every product)
+    defaultFilters: ['in_stock'],
     implicitFilters: [{ id: 'active', unless: ['archived'] }],
     maxGroupBys: 1,
   },
@@ -147,9 +187,41 @@ export const STOCK_LIST = defineList({
   createNeeds: ['catalog.edit'],
   newPath: '/a/inventaire/produits/new',
   importTarget: 'stock_opening',
-  banner: SiteScopeBanner,
+  banner: StockBanner,
   rowExpand: { labelKey: k('perStore.expand'), render: StockRowExpand },
 });
+
+/**
+ * G6: Réassort › "Commander" without selecting rows first: one button over the list that opens the same dialog
+ * (supplier + quantities, then a pre-filled Demande de prix) for every product that still has something to order.
+ * No new write: the request is saved from the Achats form as before.
+ */
+export function ReorderBanner() {
+  const granted = usePermissions();
+  const [open, setOpen] = useState(false);
+  const allowed = granted.has('purchases.manage');
+  const reorder = useOp(stockReorder, {}, { enabled: allowed });
+  const todo = (reorder.data ?? []).filter((r) => missingQty(r) > 0);
+  if (!allowed || todo.length === 0) return null;
+  return (
+    <div className="o-reorder-bar" role="status">
+      <span className="o-reorder-bar__count">{i18n.t('reorder.commanderCount', { ns: 'inventaire', count: todo.length })}</span>
+      <button type="button" className="o-btn o-btn--primary" onClick={() => setOpen(true)}>
+        {i18n.t('reorder.commander', { ns: 'inventaire' })}
+      </button>
+      {open && <ReorderOrderDialog ids={todo.map((r) => r.itemId)} onClose={() => setOpen(false)} />}
+    </div>
+  );
+}
+
+function ReassortBanner() {
+  return (
+    <>
+      <SiteScopeBanner />
+      <ReorderBanner />
+    </>
+  );
+}
 
 // ---- Analyse › Emplacements (I-41) ---------------------------------------------------------------------
 
@@ -314,7 +386,7 @@ export const REASSORT_LIST = defineLocalList<typeof stockReorder, ReorderRow>({
   actionMenu: [],
   noCreate: true,
   createStub: true,
-  banner: SiteScopeBanner,
+  banner: ReassortBanner,
 });
 
 // ---- Produits: the Ventes product form with the stock smart buttons (I-31) ------------------------------

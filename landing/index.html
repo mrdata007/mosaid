@@ -105,7 +105,7 @@
           "name": "Comment démarrer mon essai gratuit de 30 jours ?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "Renseignez simplement votre e-mail professionnel et l’ICE de votre entreprise dans le formulaire d’inscription. L’équipe Mosaid vous contacte rapidement pour activer votre espace de test. Aucune carte bancaire n’est requise : au terme des 30 jours d’essai gratuit, vous choisissez librement la formule adaptée à votre PME."
+            "text": "Cliquez sur « Demander une démo » pour préparer un e-mail à contact@mosaid.ma. Notre équipe ouvre votre espace d’essai gratuit de 30 jours d’accès complet, sans carte bancaire. Sans abonnement ensuite, le compte passe en lecture seule pendant 30 jours, puis est verrouillé avec conservation de vos données."
           }
         }
       ]
@@ -114,10 +114,10 @@
 }
 </script>
 <link rel="preload" href="fonts/archivo-latin-var.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="styles.css?v=491ad504">
+<link rel="stylesheet" href="styles.css?v=9267c41e">
 <script>document.documentElement.classList.add('js')</script>
 <script src="main.js?v=77c5962e" defer></script>
-<script src="form.js?v=5daa0e1f" defer></script>
+<script src="form.js?v=fe7b6cbe" defer></script>
 </head>
 <body>
 <a class="skip" href="#main">Aller au contenu</a>
@@ -160,27 +160,29 @@
 <header class="nav" id="nav">
   <div class="announce"><div><a href="demo.html" data-demo><span>Essayez Mosaid gratuitement pendant 30 jours</span> <svg class="icon arrow-flip" width="16" height="16" aria-hidden="true"><use href="#i-arrow"/></svg></a></div></div>
   <div class="nav__row">
-    <a class="nav__box nav__logo" href="/" aria-label="Mosaid, accueil"><img src="img/mosaid_horizontal_color.svg" alt="Mosaid" width="152" height="44"></a>
+    <a class="nav__box nav__logo" href="./" aria-label="Mosaid, accueil"><img src="img/mosaid_horizontal_color.svg" alt="Mosaid" width="152" height="44"></a>
     <nav class="nav__box nav__links" aria-label="Navigation principale">
       <ul class="nav__menu">
         <li class="nav__item">
           <button type="button" aria-expanded="false" aria-controls="mega-produit">Produit <svg class="icon chev" aria-hidden="true"><use href="#i-chev"/></svg></button>
           <div class="mega mega--wide" id="mega-produit">
             <div><p class="menu-label">Gestion</p><ul>
-              <li><a href="comptabilite-facturation-maroc.html"><svg class="icon" aria-hidden="true"><use href="#i-ledger"/></svg><strong>Facturation et TVA</strong><span>Devis, factures, TVA du mois</span></a></li>
-              <li><a href="logiciel-gestion-stock-achats.html"><svg class="icon" aria-hidden="true"><use href="#i-box"/></svg><strong>Stock et achats</strong><span>Dépôts, lots, commandes fournisseurs</span></a></li>
-              <li><a href="logiciel-gestion-commerciale-negoce.html"><svg class="icon" aria-hidden="true"><use href="#i-cash"/></svg><strong>Gestion commerciale</strong><span>Tarifs, crédit client, chèques et LCN</span></a></li>
-              <li><a href="logiciel-erp-maroc.html"><svg class="icon" aria-hidden="true"><use href="#i-table"/></svg><strong>ERP pour PME</strong><span>Définition, prix, critères de choix</span></a></li>
+              <li><a href="logiciel-gestion-commerciale-negoce.html"><svg class="icon" aria-hidden="true"><use href="#i-cash"/></svg><strong>Ventes et négoce</strong><span>Devis, factures, tarifs, crédit client</span></a></li>
+              <li><a href="logiciel-gestion-stock-achats.html"><svg class="icon" aria-hidden="true"><use href="#i-box"/></svg><strong>Achats et stock</strong><span>Commandes, réceptions, dépôts, lots</span></a></li>
+              <li><a href="logiciel-paie-maroc.html"><svg class="icon" aria-hidden="true"><use href="#i-file"/></svg><strong>Paie</strong><span>Bulletins, CNSS, IR, virements</span></a></li>
+              <li><a href="logiciel-cheques-lcn-maroc.html"><svg class="icon" aria-hidden="true"><use href="#i-ledger"/></svg><strong>Chèques et LCN</strong><span>Portefeuille, remises, impression</span></a></li>
             </ul></div>
             <div><p class="menu-label">Métiers</p><ul>
               <li><a href="logiciel-marches-publics-maroc.html"><svg class="icon" aria-hidden="true"><use href="#i-columns"/></svg><strong>Marchés publics</strong><span>Du dossier au dernier décompte</span></a></li>
-              <li><a href="logiciel-btp-suivi-chantier.html"><svg class="icon" aria-hidden="true"><use href="#i-helmet"/></svg><strong>BTP et chantiers</strong><span>Pointage, matériaux, situations</span></a></li>
+              <li><a href="logiciel-btp-suivi-chantier.html"><svg class="icon" aria-hidden="true"><use href="#i-helmet"/></svg><strong>Chantiers et BTP</strong><span>Pointage, matériaux, situations</span></a></li>
               <li><a href="logiciel-gestion-production-atelier.html"><svg class="icon" aria-hidden="true"><use href="#i-gear"/></svg><strong>Fabrication</strong><span>Étapes, matières, coût de revient</span></a></li>
+              <li><a href="comptabilite-facturation-maroc.html"><svg class="icon" aria-hidden="true"><use href="#i-table"/></svg><strong>Facturation et TVA</strong><span>Factures, TVA du mois, banque</span></a></li>
             </ul></div>
-            <div><p class="menu-label">IA et guides</p><ul>
-              <li><a href="#assistant"><svg class="icon" aria-hidden="true"><use href="#i-inbox"/></svg><strong>Boîte de réception</strong><span>Photos et PDF rassemblés</span></a></li>
+            <div><p class="menu-label">ERP et guides</p><ul>
+              <li><a href="logiciel-erp-maroc.html"><svg class="icon" aria-hidden="true"><use href="#i-table"/></svg><strong>ERP pour PME</strong><span>Définition, prix, critères de choix</span></a></li>
               <li><a href="ia-pour-les-entreprises.html"><svg class="icon" aria-hidden="true"><use href="#i-spark"/></svg><strong>IA pour les entreprises</strong><span>Ce qui existe, ce qui est en pilote</span></a></li>
               <li><a href="guide-marches-publics-maroc.html"><svg class="icon" aria-hidden="true"><use href="#i-file"/></svg><strong>Guide des marchés publics</strong><span>Les mots à connaître</span></a></li>
+              <li><a href="connecteurs.html"><svg class="icon" aria-hidden="true"><use href="#i-plug"/></svg><strong>Imports et connecteurs</strong><span>Excel, CSV, Odoo, relevé bancaire</span></a></li>
             </ul></div>
           </div>
         </li>
@@ -188,9 +190,9 @@
           <button type="button" aria-expanded="false" aria-controls="mega-solutions">Solutions <svg class="icon chev" aria-hidden="true"><use href="#i-chev"/></svg></button>
           <div class="mega" id="mega-solutions">
             <div><p class="menu-label">Par métier</p><ul>
-              <li><a href="logiciel-btp-suivi-chantier.html"><svg class="icon" aria-hidden="true"><use href="#i-helmet"/></svg><strong>BTP et aménagement</strong><span>Chantiers, situations, retenue de garantie</span></a></li>
+              <li><a href="logiciel-btp-suivi-chantier.html"><svg class="icon" aria-hidden="true"><use href="#i-helmet"/></svg><strong>BTP et chantiers</strong><span>Pointage, situations, retenue de garantie</span></a></li>
               <li><a href="logiciel-gestion-production-atelier.html"><svg class="icon" aria-hidden="true"><use href="#i-gear"/></svg><strong>Fabrication</strong><span>Ateliers et petites usines</span></a></li>
-              <li><a href="logiciel-gestion-commerciale-negoce.html"><svg class="icon" aria-hidden="true"><use href="#i-truck"/></svg><strong>Négoce et distribution</strong><span>Tarifs, crédit client, chèques</span></a></li>
+              <li><a href="logiciel-gestion-commerciale-negoce.html"><svg class="icon" aria-hidden="true"><use href="#i-truck"/></svg><strong>Ventes et négoce</strong><span>Tarifs, crédit client, retours</span></a></li>
               <li><a href="logiciel-marches-publics-maroc.html"><svg class="icon" aria-hidden="true"><use href="#i-columns"/></svg><strong>Marchés publics</strong><span>Pour les entreprises qui soumissionnent</span></a></li>
             </ul></div>
           </div>
@@ -202,7 +204,7 @@
       </ul>
       <a class="nav__login" href="https://app.mosaid.ma/">Se connecter</a>
     </nav>
-    <div class="nav__box nav__cta"><a class="btn btn--primary" href="demo.html" data-demo>Essayer Mosaid gratuitement</a></div>
+    <div class="nav__box nav__cta"><a class="btn btn--primary" href="demo.html" data-demo>Demander une démo</a></div>
     <noscript><a href="#navigation">Menu</a></noscript>
     <button class="nav__box nav__burger" type="button" aria-expanded="false" aria-controls="mpanel" aria-label="Ouvrir le menu"><svg class="icon" aria-hidden="true"><use href="#i-menu"/></svg></button>
   </div>
@@ -210,19 +212,21 @@
 
 <div class="mpanel" id="mpanel">
   <details><summary>Produit <svg class="icon chev" aria-hidden="true"><use href="#i-chev"/></svg></summary><ul>
-    <li><a href="comptabilite-facturation-maroc.html">Facturation et TVA</a></li><li><a href="logiciel-gestion-stock-achats.html">Stock et achats</a></li><li><a href="logiciel-gestion-commerciale-negoce.html">Gestion commerciale</a></li>
-    <li><a href="logiciel-erp-maroc.html">ERP pour PME</a></li><li><a href="#assistant">Boîte de réception</a></li><li><a href="guide-marches-publics-maroc.html">Guide des marchés publics</a></li>
+    <li><a href="logiciel-gestion-commerciale-negoce.html">Ventes et négoce</a></li><li><a href="logiciel-gestion-stock-achats.html">Achats et stock</a></li><li><a href="logiciel-paie-maroc.html">Paie</a></li>
+    <li><a href="logiciel-marches-publics-maroc.html">Marchés publics</a></li><li><a href="logiciel-cheques-lcn-maroc.html">Chèques et LCN</a></li><li><a href="logiciel-btp-suivi-chantier.html">Chantiers et BTP</a></li>
+    <li><a href="logiciel-gestion-production-atelier.html">Fabrication</a></li><li><a href="comptabilite-facturation-maroc.html">Facturation et TVA</a></li><li><a href="logiciel-erp-maroc.html">ERP pour PME</a></li><li><a href="#assistant">Boîte de réception</a></li>
   </ul></details>
   <details><summary>Solutions <svg class="icon chev" aria-hidden="true"><use href="#i-chev"/></svg></summary><ul>
-    <li><a href="logiciel-btp-suivi-chantier.html">BTP et aménagement</a></li><li><a href="logiciel-gestion-production-atelier.html">Fabrication</a></li><li><a href="logiciel-gestion-commerciale-negoce.html">Négoce et distribution</a></li><li><a href="logiciel-marches-publics-maroc.html">Marchés publics</a></li>
+    <li><a href="logiciel-btp-suivi-chantier.html">BTP et chantiers</a></li><li><a href="logiciel-gestion-production-atelier.html">Fabrication</a></li><li><a href="logiciel-gestion-commerciale-negoce.html">Ventes et négoce</a></li><li><a href="logiciel-marches-publics-maroc.html">Marchés publics</a></li>
   </ul></details>
   <a href="tarifs.html">Tarifs</a>
   <a href="articles/index.html">Articles</a>
   <a href="ia-pour-les-entreprises.html">IA pour les entreprises</a>
   <a href="#connecteurs">Vos données</a>
   <a href="#securite">Sécurité</a>
+  <a href="ar.html" lang="ar" hreflang="ar" dir="rtl">العربية</a>
   <a href="https://app.mosaid.ma/">Se connecter</a>
-  <a class="btn btn--primary btn--lg" href="demo.html" data-demo>Essayer Mosaid gratuitement</a>
+  <a class="btn btn--primary btn--lg" href="demo.html" data-demo>Demander une démo</a>
 </div>
 
 <main id="main">
@@ -240,34 +244,34 @@
 
     <div class="hero__stage">
       <div class="hero__bg" aria-hidden="true"></div>
-      <figure class="shot shot--real"><picture><source media="(max-width: 760px)" srcset="img/shots/hero-phone-fr.webp" width="585" height="960"><img src="img/shots/hero-fr.webp" width="1600" height="1000" alt="Écran d’accueil de Mosaid, logiciel de gestion d’entreprise au Maroc : sommes dues, trésorerie, ventes et prochaines dates des marchés publics" fetchpriority="high" decoding="async"></picture></figure>
+      <figure class="shot shot--real"><picture><source media="(max-width: 760px)" srcset="img/shots/hero-phone-fr.webp" width="585" height="960"><img src="img/shots/hero-fr.webp" width="1600" height="1000" alt="Écran d’accueil de Mosaid, logiciel de gestion d’entreprise au Maroc : sommes dues, trésorerie, ventes et prochaines dates des marchés publics" fetchpriority="high" decoding="async"></picture><figcaption class="fict-tag">Données fictives</figcaption></figure>
     </div>
 
     <div class="strip" aria-label="Les applications Mosaid">
       <div class="marquee">
         <div class="marquee__set">
+          <span><svg class="icon" aria-hidden="true"><use href="#i-cash"/></svg>Ventes</span>
+          <span><svg class="icon" aria-hidden="true"><use href="#i-box"/></svg>Achats &amp; Stock</span>
+          <span><svg class="icon" aria-hidden="true"><use href="#i-file"/></svg>Paie</span>
           <span><svg class="icon" aria-hidden="true"><use href="#i-columns"/></svg>Marchés publics</span>
-          <span><svg class="icon" aria-hidden="true"><use href="#i-ledger"/></svg>Comptabilité</span>
-          <span><svg class="icon" aria-hidden="true"><use href="#i-cart"/></svg>Achats</span>
-          <span><svg class="icon" aria-hidden="true"><use href="#i-box"/></svg>Stock</span>
-          <span><svg class="icon" aria-hidden="true"><use href="#i-gear"/></svg>Fabrication</span>
+          <span><svg class="icon" aria-hidden="true"><use href="#i-ledger"/></svg>Chèques &amp; LCN</span>
           <span><svg class="icon" aria-hidden="true"><use href="#i-helmet"/></svg>Chantiers</span>
+          <span><svg class="icon" aria-hidden="true"><use href="#i-gear"/></svg>Fabrication</span>
           <span><svg class="icon" aria-hidden="true"><use href="#i-inbox"/></svg>Boîte de réception</span>
-          <span><svg class="icon" aria-hidden="true"><use href="#i-file"/></svg>Documents</span>
           <span><svg class="icon" aria-hidden="true"><use href="#i-face"/></svg>Pointage</span>
-          <span><svg class="icon" aria-hidden="true"><use href="#i-cash"/></svg>Encaissements</span>
+          <span><svg class="icon" aria-hidden="true"><use href="#i-cart"/></svg>Achats</span>
         </div>
         <div class="marquee__set" aria-hidden="true">
+          <span><svg class="icon"><use href="#i-cash"/></svg>Ventes</span>
+          <span><svg class="icon"><use href="#i-box"/></svg>Achats &amp; Stock</span>
+          <span><svg class="icon"><use href="#i-file"/></svg>Paie</span>
           <span><svg class="icon"><use href="#i-columns"/></svg>Marchés publics</span>
-          <span><svg class="icon"><use href="#i-ledger"/></svg>Comptabilité</span>
-          <span><svg class="icon"><use href="#i-cart"/></svg>Achats</span>
-          <span><svg class="icon"><use href="#i-box"/></svg>Stock</span>
-          <span><svg class="icon"><use href="#i-gear"/></svg>Fabrication</span>
+          <span><svg class="icon"><use href="#i-ledger"/></svg>Chèques &amp; LCN</span>
           <span><svg class="icon"><use href="#i-helmet"/></svg>Chantiers</span>
+          <span><svg class="icon"><use href="#i-gear"/></svg>Fabrication</span>
           <span><svg class="icon"><use href="#i-inbox"/></svg>Boîte de réception</span>
-          <span><svg class="icon"><use href="#i-file"/></svg>Documents</span>
           <span><svg class="icon"><use href="#i-face"/></svg>Pointage</span>
-          <span><svg class="icon"><use href="#i-cash"/></svg>Encaissements</span>
+          <span><svg class="icon"><use href="#i-cart"/></svg>Achats</span>
         </div>
       </div>
     </div>
@@ -299,20 +303,20 @@
       <h2 class="h2 center" id="t-fonctions">Marchés publics, achats et TVA sous contrôle</h2>
       <div class="feats">
         <article class="feat" id="tva">
-          <div class="feat__text"><h3>Voyez la TVA du mois avant la clôture</h3><p>La TVA collectée et déductible est présentée par source et par taux, pour la contrôler avec votre comptable.</p><a class="link-arrow" href="comptabilite-facturation-maroc.html">Logiciel de facturation au Maroc <svg class="icon arrow-flip" aria-hidden="true"><use href="#i-arrow"/></svg></a></div>
-          <div class="feat__pic feat__pic--shot"><img src="img/shots/feat-tva-fr.webp" width="720" height="540" alt="Facture client numérotée dans Mosaid, avec le client et les lignes de facture" loading="lazy" decoding="async"></div>
+          <div class="feat__text"><h3>Voyez la TVA du mois avant la clôture</h3><p>La TVA collectée et déductible est présentée par source et par taux, pour la contrôler avec votre comptable. <small class="fict-tag" style="display:inline">(Données fictives)</small></p><a class="link-arrow" href="comptabilite-facturation-maroc.html">Logiciel de facturation au Maroc <svg class="icon arrow-flip" aria-hidden="true"><use href="#i-arrow"/></svg></a></div>
+          <div class="feat__pic feat__pic--shot"><img src="img/shots/feat-tva-fr.webp" width="720" height="540" alt="Facture client numérotée dans Mosaid, avec le client et les lignes de facture (données fictives)" loading="lazy" decoding="async"></div>
         </article>
         <article class="feat" id="offres">
-          <div class="feat__text"><h3>Préparez votre offre avant l’échéance</h3><p>Rangez l’avis, le CPS et le bordereau des prix dans le dossier du marché, avec les pièces à réunir, la caution provisoire et la date de remise. Image : les recommandations d’avis, en pilote.</p><a class="link-arrow" href="logiciel-marches-publics-maroc.html">Logiciel marchés publics au Maroc <svg class="icon arrow-flip" aria-hidden="true"><use href="#i-arrow"/></svg></a></div>
-          <div class="feat__pic feat__pic--shot"><img src="img/shots/feat-marches-fr.webp" width="720" height="540" alt="Avis de marché public dans Mosaid avec son estimation, sa caution et le nombre de jours restants" loading="lazy" decoding="async"></div>
+          <div class="feat__text"><h3>Préparez votre offre avant l’échéance</h3><p>Rangez l’avis, le CPS et le bordereau des prix dans le dossier du marché, avec les pièces à réunir, la caution provisoire et la date de remise. Image : les recommandations d’avis, en pilote (Données fictives).</p><a class="link-arrow" href="logiciel-marches-publics-maroc.html">Logiciel marchés publics au Maroc <svg class="icon arrow-flip" aria-hidden="true"><use href="#i-arrow"/></svg></a></div>
+          <div class="feat__pic feat__pic--shot"><img src="img/shots/feat-marches-fr.webp" width="720" height="540" alt="Avis de marché public dans Mosaid avec son estimation, sa caution et le nombre de jours restants (données fictives)" loading="lazy" decoding="async"></div>
         </article>
         <article class="feat" id="stock">
-          <div class="feat__text"><h3>Logiciel de gestion de stock, traçabilité des lots et contrôle des réceptions</h3><p>Évitez le surstockage comme les ruptures : vérifiez votre stock disponible avant chaque réapprovisionnement. Rapprochez vos commandes fournisseurs de vos livraisons réelles et suivez vos entrées par entrepôt, par lot et par date de péremption pour fiabiliser la préparation de commandes.</p><a class="link-arrow" href="logiciel-gestion-stock-achats.html">Logiciel de gestion de stock <svg class="icon arrow-flip" aria-hidden="true"><use href="#i-arrow"/></svg></a></div>
-          <div class="feat__pic feat__pic--shot"><img src="img/shots/feat-stock-fr.webp" width="720" height="540" alt="Liste des articles en stock dans Mosaid : carreaux, ciment, robinetterie et plinthes" loading="lazy" decoding="async"></div>
+          <div class="feat__text"><h3>Logiciel de gestion de stock, traçabilité des lots et contrôle des réceptions</h3><p>Évitez le surstockage comme les ruptures : vérifiez votre stock disponible avant chaque réapprovisionnement. Rapprochez vos commandes fournisseurs de vos livraisons réelles et suivez vos entrées par entrepôt, par lot et par date de péremption pour fiabiliser la préparation de commandes. <small class="fict-tag" style="display:inline">(Données fictives)</small></p><a class="link-arrow" href="logiciel-gestion-stock-achats.html">Logiciel de gestion de stock <svg class="icon arrow-flip" aria-hidden="true"><use href="#i-arrow"/></svg></a></div>
+          <div class="feat__pic feat__pic--shot"><img src="img/shots/feat-stock-fr.webp" width="720" height="540" alt="Liste des articles en stock dans Mosaid : carreaux, ciment, robinetterie et plinthes (données fictives)" loading="lazy" decoding="async"></div>
         </article>
         <article class="feat" id="pointage">
-          <div class="feat__text"><h3>Logiciel de pointage BTP et suivi de présence sur chantier</h3><p>Simplifiez la gestion de la main-d’œuvre : le chef de chantier fait l’appel sur mobile et signe chaque pointage par code PIN. Le bureau valide les jours travaillés en un clic et centralise le suivi des matériaux pour maîtriser les coûts de chaque chantier.</p><a class="link-arrow" href="logiciel-btp-suivi-chantier.html">Logiciel de suivi de chantier <svg class="icon arrow-flip" aria-hidden="true"><use href="#i-arrow"/></svg></a></div>
-          <div class="feat__pic feat__pic--shot"><img src="img/shots/feat-pointage-fr.webp" width="585" height="438" alt="Pointage de chantier sur téléphone : chaque ouvrier est marqué présent, en demi-journée ou absent" loading="lazy" decoding="async"></div>
+          <div class="feat__text"><h3>Logiciel de pointage BTP et suivi de présence sur chantier</h3><p>Simplifiez la gestion de la main-d’œuvre : le chef de chantier fait l’appel sur mobile et signe chaque pointage par code PIN. Le bureau valide les jours travaillés en un clic et centralise le suivi des matériaux pour maîtriser les coûts de chaque chantier. <small class="fict-tag" style="display:inline">(Données fictives)</small></p><a class="link-arrow" href="logiciel-btp-suivi-chantier.html">Logiciel de suivi de chantier <svg class="icon arrow-flip" aria-hidden="true"><use href="#i-arrow"/></svg></a></div>
+          <div class="feat__pic feat__pic--shot"><img src="img/shots/feat-pointage-fr.webp" width="585" height="438" alt="Pointage de chantier sur téléphone : chaque ouvrier est marqué présent, en demi-journée ou absent (données fictives)" loading="lazy" decoding="async"></div>
         </article>
       </div>
     </div>
@@ -353,14 +357,14 @@
           </div>
           <div class="scene" aria-hidden="true">
             <div class="card"><div class="card__top"><b>Facture saisie · pièce jointe</b><small>09:42</small></div><div class="paper" style="margin-top:10px"></div></div>
-            <div class="card"><div class="card__top"><span>Fournisseur</span><b>Matériaux Ait Attab</b></div><div class="card__top" style="margin-top:6px"><span>Total TTC</span><span class="card__num">18 540,00 DH</span></div><div class="card__top" style="margin-top:6px"><span>TVA 20 %</span><b>3 090,00 DH</b></div></div>
+            <div class="card"><div class="card__top"><span>Fournisseur</span><b>Exemple Fournisseur</b></div><div class="card__top" style="margin-top:6px"><span>Total TTC</span><span class="card__num">18 540,00 DH</span></div><div class="card__top" style="margin-top:6px"><span>TVA 20 %</span><b>3 090,00 DH</b></div><small class="fict-tag" style="color:var(--muted)">Données fictives</small></div>
           </div>
           <div class="scene" aria-hidden="true">
             <div class="card"><div class="card__top"><b>Facture fournisseur</b><span class="pill pill--draft">Brouillon</span></div><small>Facture saisie, pièce jointe</small></div>
             <div class="card"><div class="card__top"><b>Demande de prix · ciment</b><span class="pill pill--draft">Brouillon</span></div><small>Ouverte depuis le stock minimum</small></div>
           </div>
           <div class="scene" aria-hidden="true">
-            <div class="card" style="text-align:center"><svg class="icon" style="width:32px;height:32px;margin:6px auto;color:var(--indigo)" aria-hidden="true"><use href="#i-lock"/></svg><b>Confirmer le paiement de 18 540,00 DH</b><div class="pin"><i></i><i></i><i></i><i></i><i class="empty"></i><i class="empty"></i></div><small>Code à 6 chiffres</small></div>
+            <div class="card" style="text-align:center"><svg class="icon" style="width:32px;height:32px;margin:6px auto;color:var(--indigo)" aria-hidden="true"><use href="#i-lock"/></svg><b>Confirmer le paiement de 18 540,00 DH</b><div class="pin"><i></i><i></i><i></i><i></i><i class="empty"></i><i class="empty"></i></div><small>Code à 6 chiffres · Données fictives</small></div>
             <div class="card"><div class="card__top"><small>Validé par</small><b>Le gérant · 09:51</b></div></div>
           </div>
         </div>
@@ -435,22 +439,22 @@
             <p class="story__big">Pilotez vos chantiers et vos marchés publics ou privés, du pointage jusqu’au décompte.</p>
             <p class="story__sub">Sécurisez votre facturation à l’avancement en vérifiant les travaux réalisés du mois et la retenue de garantie avant chaque émission.</p>
             <ul><li><span><strong>Pointage ouvriers sécurisé sur mobile</strong> : appel journalier avec photo de chaque intervenant et validation centralisée au bureau.</span></li><li><span><strong>Gestion des situations de travaux (formule Marchés)</strong> : suivi complet des avances, décomptes cumulés et retenues de garantie pour vos clients publics et privés.</span></li><li><span><strong>Approvisionnement et gestion de stock chantier</strong> : centralisez les demandes de matériaux et contrôlez les sorties de stock par projet.</span></li></ul></div>
-          <div class="story__pic" aria-hidden="true"><div class="mosaic"></div><div class="stamp"><b>Situation n° 3 · Villa Anfa</b><div class="row"><span>Travaux du mois</span><b>96 000 DH</b></div><div class="row"><span>Retenue de garantie</span><b>− 9 600 DH</b></div><div class="row"><span>Statut</span><span class="pill pill--draft">Brouillon</span></div></div></div>
+          <div class="story__pic" aria-hidden="true"><div class="mosaic"></div><div class="stamp"><b>Situation n° 3 · Chantier exemple</b><div class="row"><span>Travaux du mois</span><b>96 000 DH</b></div><div class="row"><span>Retenue de garantie</span><b>− 9 600 DH</b></div><div class="row"><span>Statut</span><span class="pill pill--draft">Brouillon</span></div><span class="fict-tag">Données fictives</span></div></div>
         </article>
         <article class="slide story" aria-roledescription="diapositive" aria-label="2 sur 3">
           <div class="story__text"><span class="story__label"><svg class="icon" aria-hidden="true"><use href="#i-gear"/></svg>Fabrication</span>
             <p class="story__big">Sur une commande de 40 portes, voyez quelle étape est terminée et ce qu’il reste à faire avant la livraison.</p>
             <ul><li>Étapes de fabrication par produit</li><li>Début et fin de chaque étape saisis à l’atelier</li><li>Matières consommées et coût de revient</li><li>Poste d’atelier à gros boutons et photos</li></ul></div>
-          <div class="story__pic" aria-hidden="true"><div class="mosaic"></div><div class="stamp"><b>Commande · 40 portes</b><div class="row"><span>Découpe</span><span class="pill">Terminée</span></div><div class="row"><span>Assemblage</span><span class="pill">En cours</span></div><div class="row"><span>Peinture</span><span class="pill pill--draft">à venir</span></div></div></div>
+          <div class="story__pic" aria-hidden="true"><div class="mosaic"></div><div class="stamp"><b>Commande · 40 portes</b><div class="row"><span>Découpe</span><span class="pill">Terminée</span></div><div class="row"><span>Assemblage</span><span class="pill">En cours</span></div><div class="row"><span>Peinture</span><span class="pill pill--draft">à venir</span></div><span class="fict-tag">Données fictives</span></div></div>
         </article>
         <article class="slide story" aria-roledescription="diapositive" aria-label="3 sur 3">
           <div class="story__text"><span class="story__label"><svg class="icon" aria-hidden="true"><use href="#i-truck"/></svg>Négoce et distribution</span>
             <p class="story__big">Avant d’accorder un nouveau délai, vérifiez les chèques en portefeuille et le crédit déjà utilisé par le client.</p>
             <ul><li>Tarifs gros, demi-gros et détail, prix par quantité</li><li>Plafond de crédit et retards maximum par client</li><li>Portefeuille de chèques et de traites à déposer</li><li>Commerciaux qui ne voient que leurs clients</li></ul></div>
-          <div class="story__pic" aria-hidden="true"><div class="mosaic"></div><div class="stamp"><b>Commande · Riad Tamesna</b><div class="row"><span>Crédit utilisé</span><b>104 %</b></div><div class="row"><span>Chèques non encaissés</span><b>22 000 DH</b></div><div class="row"><span>Statut</span><span class="pill">Bloquée · code requis</span></div></div></div>
+          <div class="story__pic" aria-hidden="true"><div class="mosaic"></div><div class="stamp"><b>Commande · Client exemple</b><div class="row"><span>Crédit utilisé</span><b>104 %</b></div><div class="row"><span>Chèques non encaissés</span><b>22 000 DH</b></div><div class="row"><span>Statut</span><span class="pill">Bloquée · code requis</span></div><span class="fict-tag">Données fictives</span></div></div>
         </article>
       </div>
-      <div class="more"><a class="btn btn--dark btn--lg" href="demo.html" data-demo>Essayer Mosaid gratuitement</a></div>
+      <div class="more"><a class="btn btn--dark btn--lg" href="demo.html" data-demo>Demander une démo</a></div>
     </div>
   </section>
 
@@ -460,15 +464,15 @@
       <div class="head-row"><h2 class="h2 built" id="t-apps">Retrouvez la pièce derrière chaque chiffre</h2>
         <div class="arrows" data-for="slider-apps"><button type="button" data-dir="-1" aria-label="Précédent" aria-controls="slider-apps"><svg class="icon arrow-flip" aria-hidden="true"><use href="#i-left"/></svg></button><button type="button" data-dir="1" aria-label="Suivant" aria-controls="slider-apps"><svg class="icon arrow-flip" aria-hidden="true"><use href="#i-right"/></svg></button></div></div>
       <div class="slider" id="slider-apps">
+        <a class="slide app" href="logiciel-gestion-commerciale-negoce.html"><span class="app__art t8" aria-hidden="true"></span><span class="app__card"><svg class="icon" aria-hidden="true"><use href="#i-cash"/></svg><h3>Ventes et négoce</h3><p>Devis, factures, tarifs et plafond de crédit <svg class="icon arrow-flip" aria-hidden="true"><use href="#i-arrow"/></svg></p></span></a>
+        <a class="slide app" href="logiciel-gestion-stock-achats.html"><span class="app__art t3" aria-hidden="true"></span><span class="app__card"><svg class="icon" aria-hidden="true"><use href="#i-box"/></svg><h3>Achats et stock</h3><p>Commandes fournisseurs, dépôts et lots <svg class="icon arrow-flip" aria-hidden="true"><use href="#i-arrow"/></svg></p></span></a>
+        <a class="slide app" href="logiciel-paie-maroc.html"><span class="app__art t5" aria-hidden="true"></span><span class="app__card"><svg class="icon" aria-hidden="true"><use href="#i-file"/></svg><h3>Paie</h3><p>Bulletins, CNSS, IR et fichiers de virement <svg class="icon arrow-flip" aria-hidden="true"><use href="#i-arrow"/></svg></p></span></a>
         <a class="slide app" href="logiciel-marches-publics-maroc.html"><span class="app__art t1" aria-hidden="true"></span><span class="app__card"><svg class="icon" aria-hidden="true"><use href="#i-columns"/></svg><h3>Marchés publics</h3><p>Repérez les dossiers à remettre cette semaine <svg class="icon arrow-flip" aria-hidden="true"><use href="#i-arrow"/></svg></p></span></a>
-        <a class="slide app" href="comptabilite-facturation-maroc.html"><span class="app__art t2" aria-hidden="true"></span><span class="app__card"><svg class="icon" aria-hidden="true"><use href="#i-ledger"/></svg><h3>Facturation et TVA</h3><p>Préparez les pièces de votre comptabilité <svg class="icon arrow-flip" aria-hidden="true"><use href="#i-arrow"/></svg></p></span></a>
-        <a class="slide app" href="logiciel-gestion-stock-achats.html"><span class="app__art t3" aria-hidden="true"></span><span class="app__card"><svg class="icon" aria-hidden="true"><use href="#i-box"/></svg><h3>Gestion de stock</h3><p>Trouvez le dépôt qui peut livrer <svg class="icon arrow-flip" aria-hidden="true"><use href="#i-arrow"/></svg></p></span></a>
+        <a class="slide app" href="logiciel-cheques-lcn-maroc.html"><span class="app__art t2" aria-hidden="true"></span><span class="app__card"><svg class="icon" aria-hidden="true"><use href="#i-ledger"/></svg><h3>Chèques et LCN</h3><p>Portefeuille, remises et impression calibrée <svg class="icon arrow-flip" aria-hidden="true"><use href="#i-arrow"/></svg></p></span></a>
+        <a class="slide app" href="logiciel-btp-suivi-chantier.html"><span class="app__art t9" aria-hidden="true"></span><span class="app__card"><svg class="icon" aria-hidden="true"><use href="#i-helmet"/></svg><h3>Chantiers et BTP</h3><p>Pointage mobile, stock chantier et situations <svg class="icon arrow-flip" aria-hidden="true"><use href="#i-arrow"/></svg></p></span></a>
         <a class="slide app" href="logiciel-gestion-production-atelier.html"><span class="app__art t4" aria-hidden="true"></span><span class="app__card"><svg class="icon" aria-hidden="true"><use href="#i-gear"/></svg><h3>Fabrication et atelier</h3><p>Identifiez l’étape qui retarde la livraison <svg class="icon arrow-flip" aria-hidden="true"><use href="#i-arrow"/></svg></p></span></a>
-        <a class="slide app" href="#assistant"><span class="app__art t5" aria-hidden="true"></span><span class="app__card"><svg class="icon" aria-hidden="true"><use href="#i-inbox"/></svg><h3>Boîte de réception</h3><p>Rassemblez les pièces reçues <svg class="icon arrow-flip" aria-hidden="true"><use href="#i-arrow"/></svg></p></span></a>
+        <a class="slide app" href="comptabilite-facturation-maroc.html"><span class="app__art t7" aria-hidden="true"></span><span class="app__card"><svg class="icon" aria-hidden="true"><use href="#i-cart"/></svg><h3>Facturation et TVA</h3><p>Préparez les pièces de votre comptabilité <svg class="icon arrow-flip" aria-hidden="true"><use href="#i-arrow"/></svg></p></span></a>
         <a class="slide app" href="logiciel-erp-maroc.html"><span class="app__art t6" aria-hidden="true"></span><span class="app__card"><svg class="icon" aria-hidden="true"><use href="#i-table"/></svg><h3>ERP pour PME</h3><p>Réunissez ventes, achats et stock <svg class="icon arrow-flip" aria-hidden="true"><use href="#i-arrow"/></svg></p></span></a>
-        <a class="slide app" href="logiciel-gestion-stock-achats.html#achats"><span class="app__art t7" aria-hidden="true"></span><span class="app__card"><svg class="icon" aria-hidden="true"><use href="#i-cart"/></svg><h3>Achats</h3><p>Pointez les quantités réellement livrées <svg class="icon arrow-flip" aria-hidden="true"><use href="#i-arrow"/></svg></p></span></a>
-        <a class="slide app" href="logiciel-gestion-commerciale-negoce.html"><span class="app__art t8" aria-hidden="true"></span><span class="app__card"><svg class="icon" aria-hidden="true"><use href="#i-cash"/></svg><h3>Ventes et encaissements</h3><p>Vérifiez le crédit avant de livrer <svg class="icon arrow-flip" aria-hidden="true"><use href="#i-arrow"/></svg></p></span></a>
-        <a class="slide app" href="logiciel-btp-suivi-chantier.html"><span class="app__art t9" aria-hidden="true"></span><span class="app__card"><svg class="icon" aria-hidden="true"><use href="#i-face"/></svg><h3>Pointage de chantier</h3><p>Retrouvez les jours pointés <svg class="icon arrow-flip" aria-hidden="true"><use href="#i-arrow"/></svg></p></span></a>
         <a class="slide app" href="ia-pour-les-entreprises.html"><span class="app__art t10" aria-hidden="true"></span><span class="app__card"><svg class="icon" aria-hidden="true"><use href="#i-spark"/></svg><h3>IA pour les entreprises</h3><p>Voyez ce qui existe et ce qui est en pilote <svg class="icon arrow-flip" aria-hidden="true"><use href="#i-arrow"/></svg></p></span></a>
       </div>
     </div>
@@ -476,8 +480,8 @@
 
   <section class="sec" id="logiciel" aria-labelledby="t-logiciel"><div class="wrap">
       <h2 class="h2 center" id="t-logiciel">L’ERP des PME marocaines : ventes, achats, stock et trésorerie, métier par métier</h2>
-      <div class="center"><p class="lead">Centralisez toute votre <a href="logiciel-erp-maroc.html">gestion d’entreprise</a> en dirhams (MAD) dans un seul dossier, du devis jusqu’au règlement final :</p>
-      <ul class="lead-list"><li><a href="logiciel-marches-publics-maroc.html"><strong>Marchés publics</strong></a> : suivi des appels d’offres, soumissions et décomptes.</li><li><a href="logiciel-btp-suivi-chantier.html"><strong>BTP</strong></a> : suivi de chantier, pointage et situations de travaux.</li><li><a href="logiciel-gestion-production-atelier.html"><strong>Ateliers</strong></a> : gestion de production et suivi des consommations.</li><li><a href="logiciel-gestion-commerciale-negoce.html"><strong>Grossistes et négoce</strong></a> : gestion commerciale, facturation et stocks.</li></ul>
+      <div class="center"><p class="lead">Centralisez toute votre <a href="logiciel-erp-maroc.html">gestion d’entreprise</a> en dirhams (MAD) dans un seul dossier, module par module :</p>
+      <ul class="lead-list"><li><a href="logiciel-gestion-commerciale-negoce.html"><strong>Ventes et négoce</strong></a> : devis, factures, tarifs, crédit client et retours.</li><li><a href="logiciel-gestion-stock-achats.html"><strong>Achats et stock</strong></a> : commandes fournisseurs, réceptions, dépôts, lots et inventaires.</li><li><a href="logiciel-paie-maroc.html"><strong>Paie</strong></a> : bulletins de salaire, retenues CNSS/AMO/IR, livre de paie et fichiers bancaires.</li><li><a href="logiciel-marches-publics-maroc.html"><strong>Marchés publics</strong></a> : dossiers d’appel d’offres, cautions, bordereaux et décomptes.</li><li><a href="logiciel-cheques-lcn-maroc.html"><strong>Chèques et LCN</strong></a> : portefeuille reçu et émis, remises en banque et impression calibrée.</li><li><a href="logiciel-btp-suivi-chantier.html"><strong>Chantiers et BTP</strong></a> : suivi de chantier, pointage sur mobile et situations de travaux.</li><li><a href="logiciel-gestion-production-atelier.html"><strong>Fabrication et ateliers</strong></a> : étapes de production, consommations et coût de revient.</li></ul>
       <p class="lead">Pour décrypter le vocabulaire et les règles des appels d’offres, parcourez notre <a href="guide-marches-publics-maroc.html">guide des marchés publics au Maroc</a> et <a href="articles/index.html">nos articles pratiques</a>.</p></div>
     </div></section>
 
@@ -485,7 +489,7 @@
       <h2 class="h2" id="faq-title">Avant de choisir votre ERP</h2>
       <details><summary>Comment suivre un appel d’offres du PMMP dans Mosaid ?</summary><p>Créez directement votre dossier d’appel d’offres à partir de l’avis publié sur le Portail marocain des marchés publics (PMMP). Centralisez-y le CPS (Cahier des Prescriptions Spéciales), le bordereau des prix (BPDE) et l’ensemble des pièces du dossier administratif et technique pour préparer votre soumission avant la date limite. À noter : la veille automatique sur le portail PMMP n’est pas encore incluse dans l’offre actuelle.</p></details>
       <details><summary>Que peut vérifier mon expert-comptable en fin de mois ?</summary><p>Votre comptable accède en un clic à l’ensemble des factures clients et fournisseurs, aux règlements en dirhams (MAD), aux pièces justificatives associées et au résumé mensuel de TVA pour préparer vos déclarations. La tenue de la comptabilité générale selon le CGNC reste effectuée dans le logiciel de votre cabinet.</p></details>
-      <details><summary>Comment démarrer mon essai gratuit de 30 jours ?</summary><p>Renseignez simplement votre e-mail professionnel et l’ICE de votre entreprise dans le formulaire d’inscription. L’équipe Mosaid vous contacte rapidement pour activer votre espace de test. Aucune carte bancaire n’est requise : au terme des 30 jours d’essai gratuit, vous choisissez librement la formule adaptée à votre PME.</p></details>
+      <details><summary>Comment démarrer mon essai gratuit de 30 jours ?</summary><p>Cliquez sur « Demander une démo » pour préparer un e-mail à contact@mosaid.ma. Notre équipe ouvre votre espace d’essai gratuit de 30 jours d’accès complet, sans carte bancaire. Sans abonnement ensuite, le compte passe en lecture seule pendant 30 jours, puis est verrouillé avec conservation de vos données.</p></details>
     </div></section>
 
   <!-- 9. Closing call to action -->
@@ -493,8 +497,8 @@
     <div class="wrap">
       <div class="final">
         <h2 id="t-final">Commencez par une simple facture fournisseur</h2>
-        <p>Saisissez votre première facture, joignez l’original en photo ou PDF et testez toute la puissance de Mosaid avec votre équipe pendant 30 jours, sans carte bancaire.</p>
-        <a class="btn btn--dark btn--lg" href="demo.html" data-demo>Essayer Mosaid gratuitement</a>
+        <p>Saisissez votre première facture, joignez l’original en photo ou PDF et testez Mosaid avec votre équipe pendant 30 jours, sans carte bancaire.</p>
+        <a class="btn btn--dark btn--lg" href="demo.html" data-demo>Demander une démo</a>
       </div>
     </div>
   </section>
@@ -503,10 +507,10 @@
 <footer class="foot" id="navigation">
   <div class="wrap">
     <div class="foot__cols">
-      <div><h3>Produit</h3><ul><li><a href="logiciel-erp-maroc.html">Logiciel ERP Maroc</a></li><li><a href="comptabilite-facturation-maroc.html">Facturation et gestion de TVA</a></li><li><a href="logiciel-gestion-stock-achats.html">Gestion de stock et achats</a></li><li><a href="logiciel-gestion-commerciale-negoce.html">Gestion commerciale PME</a></li><li><a href="connecteurs.html">Imports et connecteurs</a></li></ul></div>
-      <div><h3>Métiers</h3><ul><li><a href="logiciel-marches-publics-maroc.html">Logiciel marchés publics Maroc</a></li><li><a href="logiciel-btp-suivi-chantier.html">Logiciel gestion de chantier BTP</a></li><li><a href="logiciel-gestion-production-atelier.html">Logiciel gestion de production</a></li></ul></div>
+      <div><h3>Modules</h3><ul><li><a href="logiciel-gestion-commerciale-negoce.html">Ventes et négoce</a></li><li><a href="logiciel-gestion-stock-achats.html">Achats et stock</a></li><li><a href="logiciel-paie-maroc.html">Paie</a></li><li><a href="logiciel-cheques-lcn-maroc.html">Chèques et LCN</a></li><li><a href="comptabilite-facturation-maroc.html">Facturation et gestion de TVA</a></li><li><a href="logiciel-erp-maroc.html">Logiciel ERP Maroc</a></li></ul></div>
+      <div><h3>Métiers</h3><ul><li><a href="logiciel-marches-publics-maroc.html">Logiciel marchés publics Maroc</a></li><li><a href="logiciel-btp-suivi-chantier.html">Logiciel gestion de chantier BTP</a></li><li><a href="logiciel-gestion-production-atelier.html">Logiciel gestion de production</a></li><li><a href="connecteurs.html">Imports et connecteurs</a></li></ul></div>
       <div><h3>Ressources et guides</h3><ul><li><a href="ia-pour-les-entreprises.html">IA pour les PME</a></li><li><a href="guide-marches-publics-maroc.html">Guide et lexique des marchés publics</a></li><li><a href="#assistant">Boîte de réception comptable</a></li></ul></div>
-      <div><h3>Accès</h3><ul><li><a href="demo.html" data-demo>Essayer Mosaid gratuitement</a></li><li><a href="tarifs.html">Tarifs</a></li><li><a href="https://app.mosaid.ma/">Se connecter</a></li><li><a href="securite-donnees.html">Sécurité et données</a></li></ul></div>
+      <div><h3>Accès</h3><ul><li><a href="demo.html" data-demo>Demander une démo</a></li><li><a href="tarifs.html">Tarifs</a></li><li><a href="https://app.mosaid.ma/">Se connecter</a></li><li><a href="securite-donnees.html">Sécurité et données</a></li></ul></div>
       <div><h3>Société</h3><ul><li><a href="articles/index.html">Blog et articles</a></li><li><a href="mailto:contact@mosaid.ma">Contactez l’équipe</a></li></ul></div>
       <div><h3>Langue</h3><ul><li><a href="./" aria-current="page" lang="fr">Français</a></li><li><a href="ar.html" lang="ar" hreflang="ar">العربية</a></li><li><a href="erp-software-morocco.html" lang="en" hreflang="en">English</a></li></ul></div>
     </div>
@@ -521,20 +525,19 @@
 </footer>
 
 <dialog class="demo" id="demo" aria-labelledby="demo-title">
-  <form class="form" id="demo-form" data-demo-form action="https://api.mosaid.ma/v1/public/demo-request" method="post" accept-charset="utf-8">
+  <form class="form" id="demo-form" data-demo-form action="mailto:contact@mosaid.ma" method="get" enctype="text/plain" accept-charset="utf-8">
     <button class="x" type="button" data-close aria-label="Fermer"><svg class="icon" aria-hidden="true"><use href="#i-x"/></svg></button>
-    <h2 id="demo-title">Demandez vos 30 jours d’essai</h2>
-    <p>Indiquez votre e-mail professionnel et l’ICE de votre entreprise dans le formulaire. L’équipe Mosaid vous recontacte pour ouvrir votre essai. Aucune carte bancaire à fournir. Après les 30 jours, vous choisissez votre formule.</p>
-    
-    <div class="two"><label class="fld" for="f-prenom"><span class="fld__l">Prénom <span class="star" aria-hidden="true">*</span></span><input id="f-prenom" name="prenom" aria-describedby="err-prenom" autocomplete="given-name" required maxlength="80"><span class="err" id="err-prenom"></span></label><label class="fld" for="f-nom"><span class="fld__l">Nom <span class="star" aria-hidden="true">*</span></span><input id="f-nom" name="nom" aria-describedby="err-nom" autocomplete="family-name" required maxlength="80"><span class="err" id="err-nom"></span></label></div>
-    <label class="fld" for="f-email"><span class="fld__l">Email professionnel <span class="star" aria-hidden="true">*</span></span><input id="f-email" name="email" aria-describedby="err-email" type="email" autocomplete="email" required maxlength="254" dir="ltr" placeholder="prenom@entreprise.ma"><span class="err" id="err-email"></span></label>
-    <div class="two"><label class="fld" for="f-taille"><span class="fld__l">Taille de l’entreprise <span class="star" aria-hidden="true">*</span></span><select id="f-taille" name="taille" aria-describedby="err-taille" required><option value="" selected disabled>Choisir…</option><option value="1-10">1 à 10 salariés</option><option value="11-50">11 à 50 salariés</option><option value="51-200">51 à 200 salariés</option><option value="200+">Plus de 200 salariés</option></select><span class="err" id="err-taille"></span></label><label class="fld" for="f-entreprise"><span class="fld__l">Nom de l’entreprise <span class="star" aria-hidden="true">*</span></span><input id="f-entreprise" name="entreprise" aria-describedby="err-entreprise" autocomplete="organization" required minlength="2" maxlength="160"><span class="err" id="err-entreprise"></span></label></div>
-    <label class="fld" for="f-ice"><span class="fld__l">ICE de l’entreprise <span class="star" aria-hidden="true">*</span> <small>15 chiffres</small></span><input id="f-ice" name="ice" aria-describedby="err-ice" inputmode="numeric" autocomplete="off" required pattern="(\s*[0-9]){15}\s*" maxlength="30" dir="ltr" placeholder="000000000000000"><span class="err" id="err-ice"></span></label>
-    <div class="two"><label class="fld" for="f-role"><span class="fld__l">Votre rôle <small>(facultatif)</small></span><input id="f-role" name="role" aria-describedby="err-role" autocomplete="organization-title" maxlength="120" placeholder="Gérant, comptable, chef de chantier…"><span class="err" id="err-role"></span></label><label class="fld" for="f-source"><span class="fld__l">Comment nous avez-vous connus ? <small>(facultatif)</small></span><input id="f-source" name="source" aria-describedby="err-source" maxlength="200" placeholder="Salon, recommandation, recherche…"><span class="err" id="err-source"></span></label></div>
-    <div class="hp" aria-hidden="true"><label>Ne pas remplir ce champ<input name="site_web" tabindex="-1" autocomplete="off" value=""></label></div>
-    <p class="form__msg" role="status" aria-live="polite"></p>
-    <div class="actions"><button class="btn btn--primary btn--lg" type="submit">Essayer Mosaid gratuitement</button></div>
-    <p class="note">Nous collectons votre nom, votre e-mail professionnel et les informations de votre entreprise uniquement pour vous recontacter au sujet de Mosaid. Elles sont conservées 12 mois (loi 09-08), puis supprimées. Pour les faire supprimer plus tôt : contact@mosaid.ma.</p>
+    <h2 id="demo-title">Demander une démo</h2>
+    <p>Remplissez ces champs pour ouvrir un e-mail pré-rempli à destination de contact@mosaid.ma. 30 jours d’essai gratuit sans carte bancaire, aucune donnée stockée sur ce site.</p>
+    <div class="form__fields">
+      <div class="two"><label class="fld" for="f-prenom"><span class="fld__l">Prénom <span class="star" aria-hidden="true">*</span></span><input id="f-prenom" name="prenom" aria-describedby="err-prenom" autocomplete="given-name" required maxlength="80"><span class="err" id="err-prenom"></span></label><label class="fld" for="f-nom"><span class="fld__l">Nom <span class="star" aria-hidden="true">*</span></span><input id="f-nom" name="nom" aria-describedby="err-nom" autocomplete="family-name" required maxlength="80"><span class="err" id="err-nom"></span></label></div>
+      <label class="fld" for="f-email"><span class="fld__l">E-mail professionnel <span class="star" aria-hidden="true">*</span></span><input id="f-email" name="email" aria-describedby="err-email" type="email" autocomplete="email" required maxlength="254" dir="ltr" placeholder="prenom@entreprise.ma"><span class="err" id="err-email"></span></label>
+      <div class="two"><label class="fld" for="f-entreprise"><span class="fld__l">Nom de l’entreprise <span class="star" aria-hidden="true">*</span></span><input id="f-entreprise" name="entreprise" aria-describedby="err-entreprise" autocomplete="organization" required minlength="2" maxlength="160"><span class="err" id="err-entreprise"></span></label><label class="fld" for="f-taille"><span class="fld__l">Taille de l’entreprise <span class="star" aria-hidden="true">*</span></span><select id="f-taille" name="taille" aria-describedby="err-taille" required><option value="" selected disabled>Choisir…</option><option value="1-10">1 à 10 salariés</option><option value="11-50">11 à 50 salariés</option><option value="51-200">51 à 200 salariés</option><option value="200+">Plus de 200 salariés</option></select><span class="err" id="err-taille"></span></label></div>
+      <div class="two"><label class="fld" for="f-module"><span class="fld__l">Module souhaité <small>(facultatif)</small></span><select id="f-module" name="module" aria-describedby="err-module"><option value="">Tout Mosaid</option><option value="Ventes">Ventes et facturation</option><option value="Achats & Stock">Achats et stock</option><option value="Paie">Paie</option><option value="Marchés publics">Marchés publics</option><option value="Chèques & LCN">Chèques et LCN</option><option value="Chantiers">Chantiers et BTP</option><option value="Fabrication">Fabrication et atelier</option></select><span class="err" id="err-module"></span></label><label class="fld" for="f-role"><span class="fld__l">Votre rôle <small>(facultatif)</small></span><input id="f-role" name="role" aria-describedby="err-role" autocomplete="organization-title" maxlength="120" placeholder="Gérant, comptable, chef de chantier…"><span class="err" id="err-role"></span></label></div>
+      <p class="form__msg" role="status" aria-live="polite"></p>
+      <div class="actions actions--wrap"><button class="btn btn--primary btn--lg" type="submit">Préparer l’e-mail de demande</button><a class="btn btn--ghost" href="mailto:contact@mosaid.ma?subject=Demande%20de%20d%C3%A9mo%20Mosaid">Écrire directement</a></div>
+      <p class="note">Aucune donnée n’est envoyée à un serveur ni enregistrée par ce site. Ce formulaire ouvre un e-mail pré-rempli vers contact@mosaid.ma.</p>
+    </div>
   </form>
 </dialog>
 </body>

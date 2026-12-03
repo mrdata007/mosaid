@@ -189,6 +189,18 @@
   color: var(--o-color-placeholder-art);
 }
 
+.o-kanban__initials {
+  display: grid;
+  place-items: center;
+  inline-size: 60%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--mo-indigo-100);
+  color: var(--mo-indigo-press);
+  font-size: 1.5rem;
+  font-weight: 600;
+}
+
 .o-kanban__picture svg {
   inline-size: 80%;
   block-size: 80%;

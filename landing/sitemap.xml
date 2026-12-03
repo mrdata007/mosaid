@@ -2,35 +2,45 @@
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">
   <url>
     <loc>https://mosaid.ma/</loc>
-    <lastmod>2026-11-28</lastmod>
+    <lastmod>2026-12-02</lastmod>
     <xhtml:link rel="alternate" hreflang="ar" href="https://mosaid.ma/ar.html"/>
     <xhtml:link rel="alternate" hreflang="fr" href="https://mosaid.ma/"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://mosaid.ma/"/>
   </url>
   <url>
     <loc>https://mosaid.ma/ar.html</loc>
-    <lastmod>2026-11-28</lastmod>
+    <lastmod>2026-12-02</lastmod>
     <xhtml:link rel="alternate" hreflang="ar" href="https://mosaid.ma/ar.html"/>
     <xhtml:link rel="alternate" hreflang="fr" href="https://mosaid.ma/"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://mosaid.ma/"/>
   </url>
   <url>
     <loc>https://mosaid.ma/tarifs.html</loc>
-    <lastmod>2026-11-27</lastmod>
+    <lastmod>2026-12-02</lastmod>
     <xhtml:link rel="alternate" hreflang="ar" href="https://mosaid.ma/ar-tarifs.html"/>
     <xhtml:link rel="alternate" hreflang="fr" href="https://mosaid.ma/tarifs.html"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://mosaid.ma/tarifs.html"/>
   </url>
   <url>
     <loc>https://mosaid.ma/ar-tarifs.html</loc>
-    <lastmod>2026-11-27</lastmod>
+    <lastmod>2026-12-02</lastmod>
     <xhtml:link rel="alternate" hreflang="ar" href="https://mosaid.ma/ar-tarifs.html"/>
     <xhtml:link rel="alternate" hreflang="fr" href="https://mosaid.ma/tarifs.html"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://mosaid.ma/tarifs.html"/>
   </url>
   <url>
     <loc>https://mosaid.ma/demo.html</loc>
-    <lastmod>2026-11-27</lastmod>
+    <lastmod>2026-12-02</lastmod>
+    <xhtml:link rel="alternate" hreflang="ar" href="https://mosaid.ma/ar-demo.html"/>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://mosaid.ma/demo.html"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://mosaid.ma/demo.html"/>
+  </url>
+  <url>
+    <loc>https://mosaid.ma/ar-demo.html</loc>
+    <lastmod>2026-12-02</lastmod>
+    <xhtml:link rel="alternate" hreflang="ar" href="https://mosaid.ma/ar-demo.html"/>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://mosaid.ma/demo.html"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://mosaid.ma/demo.html"/>
   </url>
   <url>
     <loc>https://mosaid.ma/bot/</loc>
@@ -38,7 +48,7 @@
   </url>
   <url>
     <loc>https://mosaid.ma/logiciel-erp-maroc.html</loc>
-    <lastmod>2026-11-27</lastmod>
+    <lastmod>2026-12-02</lastmod>
     <xhtml:link rel="alternate" hreflang="ar" href="https://mosaid.ma/ar-erp.html"/>
     <xhtml:link rel="alternate" hreflang="en" href="https://mosaid.ma/erp-software-morocco.html"/>
     <xhtml:link rel="alternate" hreflang="fr" href="https://mosaid.ma/logiciel-erp-maroc.html"/>
@@ -46,41 +56,53 @@
   </url>
   <url>
     <loc>https://mosaid.ma/logiciel-marches-publics-maroc.html</loc>
-    <lastmod>2026-11-27</lastmod>
+    <lastmod>2026-12-02</lastmod>
     <xhtml:link rel="alternate" hreflang="ar" href="https://mosaid.ma/ar-safaqat-oumoumia.html"/>
     <xhtml:link rel="alternate" hreflang="fr" href="https://mosaid.ma/logiciel-marches-publics-maroc.html"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://mosaid.ma/logiciel-marches-publics-maroc.html"/>
   </url>
   <url>
     <loc>https://mosaid.ma/guide-marches-publics-maroc.html</loc>
-    <lastmod>2026-11-27</lastmod>
+    <lastmod>2026-12-02</lastmod>
   </url>
   <url>
     <loc>https://mosaid.ma/comptabilite-facturation-maroc.html</loc>
-    <lastmod>2026-11-27</lastmod>
+    <lastmod>2026-12-02</lastmod>
     <xhtml:link rel="alternate" hreflang="ar" href="https://mosaid.ma/ar-mouhasaba-fawtara.html"/>
     <xhtml:link rel="alternate" hreflang="fr" href="https://mosaid.ma/comptabilite-facturation-maroc.html"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://mosaid.ma/comptabilite-facturation-maroc.html"/>
   </url>
   <url>
     <loc>https://mosaid.ma/logiciel-gestion-stock-achats.html</loc>
-    <lastmod>2026-11-27</lastmod>
+    <lastmod>2026-12-02</lastmod>
+    <xhtml:link rel="alternate" hreflang="ar" href="https://mosaid.ma/ar-moushtarayat-makhzoun.html"/>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://mosaid.ma/logiciel-gestion-stock-achats.html"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://mosaid.ma/logiciel-gestion-stock-achats.html"/>
   </url>
   <url>
     <loc>https://mosaid.ma/logiciel-gestion-commerciale-negoce.html</loc>
-    <lastmod>2026-11-27</lastmod>
+    <lastmod>2026-12-02</lastmod>
+    <xhtml:link rel="alternate" hreflang="ar" href="https://mosaid.ma/ar-mabiate-tijara.html"/>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://mosaid.ma/logiciel-gestion-commerciale-negoce.html"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://mosaid.ma/logiciel-gestion-commerciale-negoce.html"/>
   </url>
   <url>
     <loc>https://mosaid.ma/logiciel-btp-suivi-chantier.html</loc>
-    <lastmod>2026-11-27</lastmod>
+    <lastmod>2026-12-02</lastmod>
+    <xhtml:link rel="alternate" hreflang="ar" href="https://mosaid.ma/ar-awrach-btp.html"/>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://mosaid.ma/logiciel-btp-suivi-chantier.html"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://mosaid.ma/logiciel-btp-suivi-chantier.html"/>
   </url>
   <url>
     <loc>https://mosaid.ma/logiciel-gestion-production-atelier.html</loc>
-    <lastmod>2026-11-27</lastmod>
+    <lastmod>2026-12-02</lastmod>
+    <xhtml:link rel="alternate" hreflang="ar" href="https://mosaid.ma/ar-tasnii-warcha.html"/>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://mosaid.ma/logiciel-gestion-production-atelier.html"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://mosaid.ma/logiciel-gestion-production-atelier.html"/>
   </url>
   <url>
     <loc>https://mosaid.ma/ia-pour-les-entreprises.html</loc>
-    <lastmod>2026-11-27</lastmod>
+    <lastmod>2026-12-02</lastmod>
   </url>
   <url>
     <loc>https://mosaid.ma/securite-donnees.html</loc>
@@ -97,8 +119,22 @@
     <xhtml:link rel="alternate" hreflang="x-default" href="https://mosaid.ma/connecteurs.html"/>
   </url>
   <url>
+    <loc>https://mosaid.ma/logiciel-paie-maroc.html</loc>
+    <lastmod>2026-12-02</lastmod>
+    <xhtml:link rel="alternate" hreflang="ar" href="https://mosaid.ma/ar-oujour-paie.html"/>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://mosaid.ma/logiciel-paie-maroc.html"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://mosaid.ma/logiciel-paie-maroc.html"/>
+  </url>
+  <url>
+    <loc>https://mosaid.ma/logiciel-cheques-lcn-maroc.html</loc>
+    <lastmod>2026-12-02</lastmod>
+    <xhtml:link rel="alternate" hreflang="ar" href="https://mosaid.ma/ar-cheques-lcn.html"/>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://mosaid.ma/logiciel-cheques-lcn-maroc.html"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://mosaid.ma/logiciel-cheques-lcn-maroc.html"/>
+  </url>
+  <url>
     <loc>https://mosaid.ma/ar-erp.html</loc>
-    <lastmod>2026-11-27</lastmod>
+    <lastmod>2026-12-02</lastmod>
     <xhtml:link rel="alternate" hreflang="ar" href="https://mosaid.ma/ar-erp.html"/>
     <xhtml:link rel="alternate" hreflang="en" href="https://mosaid.ma/erp-software-morocco.html"/>
     <xhtml:link rel="alternate" hreflang="fr" href="https://mosaid.ma/logiciel-erp-maroc.html"/>
@@ -106,14 +142,14 @@
   </url>
   <url>
     <loc>https://mosaid.ma/ar-mouhasaba-fawtara.html</loc>
-    <lastmod>2026-11-27</lastmod>
+    <lastmod>2026-12-02</lastmod>
     <xhtml:link rel="alternate" hreflang="ar" href="https://mosaid.ma/ar-mouhasaba-fawtara.html"/>
     <xhtml:link rel="alternate" hreflang="fr" href="https://mosaid.ma/comptabilite-facturation-maroc.html"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://mosaid.ma/comptabilite-facturation-maroc.html"/>
   </url>
   <url>
     <loc>https://mosaid.ma/ar-safaqat-oumoumia.html</loc>
-    <lastmod>2026-11-27</lastmod>
+    <lastmod>2026-12-02</lastmod>
     <xhtml:link rel="alternate" hreflang="ar" href="https://mosaid.ma/ar-safaqat-oumoumia.html"/>
     <xhtml:link rel="alternate" hreflang="fr" href="https://mosaid.ma/logiciel-marches-publics-maroc.html"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://mosaid.ma/logiciel-marches-publics-maroc.html"/>
@@ -133,8 +169,50 @@
     <xhtml:link rel="alternate" hreflang="x-default" href="https://mosaid.ma/connecteurs.html"/>
   </url>
   <url>
+    <loc>https://mosaid.ma/ar-mabiate-tijara.html</loc>
+    <lastmod>2026-12-02</lastmod>
+    <xhtml:link rel="alternate" hreflang="ar" href="https://mosaid.ma/ar-mabiate-tijara.html"/>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://mosaid.ma/logiciel-gestion-commerciale-negoce.html"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://mosaid.ma/logiciel-gestion-commerciale-negoce.html"/>
+  </url>
+  <url>
+    <loc>https://mosaid.ma/ar-moushtarayat-makhzoun.html</loc>
+    <lastmod>2026-12-02</lastmod>
+    <xhtml:link rel="alternate" hreflang="ar" href="https://mosaid.ma/ar-moushtarayat-makhzoun.html"/>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://mosaid.ma/logiciel-gestion-stock-achats.html"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://mosaid.ma/logiciel-gestion-stock-achats.html"/>
+  </url>
+  <url>
+    <loc>https://mosaid.ma/ar-oujour-paie.html</loc>
+    <lastmod>2026-12-02</lastmod>
+    <xhtml:link rel="alternate" hreflang="ar" href="https://mosaid.ma/ar-oujour-paie.html"/>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://mosaid.ma/logiciel-paie-maroc.html"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://mosaid.ma/logiciel-paie-maroc.html"/>
+  </url>
+  <url>
+    <loc>https://mosaid.ma/ar-cheques-lcn.html</loc>
+    <lastmod>2026-12-02</lastmod>
+    <xhtml:link rel="alternate" hreflang="ar" href="https://mosaid.ma/ar-cheques-lcn.html"/>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://mosaid.ma/logiciel-cheques-lcn-maroc.html"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://mosaid.ma/logiciel-cheques-lcn-maroc.html"/>
+  </url>
+  <url>
+    <loc>https://mosaid.ma/ar-awrach-btp.html</loc>
+    <lastmod>2026-12-02</lastmod>
+    <xhtml:link rel="alternate" hreflang="ar" href="https://mosaid.ma/ar-awrach-btp.html"/>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://mosaid.ma/logiciel-btp-suivi-chantier.html"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://mosaid.ma/logiciel-btp-suivi-chantier.html"/>
+  </url>
+  <url>
+    <loc>https://mosaid.ma/ar-tasnii-warcha.html</loc>
+    <lastmod>2026-12-02</lastmod>
+    <xhtml:link rel="alternate" hreflang="ar" href="https://mosaid.ma/ar-tasnii-warcha.html"/>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://mosaid.ma/logiciel-gestion-production-atelier.html"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://mosaid.ma/logiciel-gestion-production-atelier.html"/>
+  </url>
+  <url>
     <loc>https://mosaid.ma/erp-software-morocco.html</loc>
-    <lastmod>2026-11-27</lastmod>
+    <lastmod>2026-12-02</lastmod>
     <xhtml:link rel="alternate" hreflang="ar" href="https://mosaid.ma/ar-erp.html"/>
     <xhtml:link rel="alternate" hreflang="en" href="https://mosaid.ma/erp-software-morocco.html"/>
     <xhtml:link rel="alternate" hreflang="fr" href="https://mosaid.ma/logiciel-erp-maroc.html"/>

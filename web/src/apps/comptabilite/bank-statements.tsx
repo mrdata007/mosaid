@@ -19,6 +19,7 @@ import { Empty, ErrorState, Loading } from '../../views/states/states';
 
 import { BankAccountDialog } from './bank-accounts';
 import { parseStatementGrid, statementAmount, statementHeaderIssues, type GridIssue, type HeaderIssue } from './statement-grid';
+import '../../views/form/formbar.css';
 import './bank-statements.css';
 
 const separator = ' · ';
@@ -229,6 +230,7 @@ function SaveError({ error }: { error: unknown }) {
 
 function ManualPayment({ lineId, incoming }: { lineId: string; incoming: boolean }) {
   const { t } = useTranslation('compta', { keyPrefix: 'sage-task-3' });
+  const ids = useId();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
   const [selected, setSelected] = useState('');
@@ -253,20 +255,101 @@ function ManualPayment({ lineId, incoming }: { lineId: string; incoming: boolean
       setSelected('');
     });
   }
-  return <details onToggle={e => setOpen(e.currentTarget.open)}><summary>{t('partialInstrument')}</summary>
-    {open && <form onSubmit={e => void confirm(e)}>
-      <label>{t('partnerSearch')} <input value={query} onChange={e => { setQuery(e.target.value); setSelected(''); }} /></label>
-      {list.isError && <ErrorState error={list.error} />}
-      <label>{t('payment')} <select required value={selected} onChange={e => { setSelected(e.target.value); setFinal(false); }}>
-        <option value="">{t('choose')}</option>
-        {list.data?.rows.map(row => <option key={row.id} value={row.id}>{row.partnerName} {String(row.year) + '/' + String(row.number)} {amountText(String(row.amountCentimes))}</option>)}
-      </select></label>
-      {current && current.status !== 'cleared' && <label><input type="checkbox" checked={final} onChange={e => setFinal(e.target.checked)} />{t('finalCentime')}</label>}
-      <label>{t('allocation')} <input required inputMode="decimal" value={typed} onChange={e => setTyped(e.target.value)} /></label>
-      <button className="o-btn" disabled={write.busy || !current || !amount.ok || amount.centimes <= 0}>{t('confirm')}</button>
-      {write.error != null && <ErrorState error={write.error} />}
-    </form>}
-  </details>;
+  return (
+    <div className="o-bank-partial">
+      <button
+        type="button"
+        className="o-btn o-btn--secondary o-bank-partial__toggle"
+        aria-expanded={open}
+        aria-controls={`${ids}-panel`}
+        onClick={() => setOpen((o) => !o)}
+      >
+        {t('partialInstrument')}
+      </button>
+      {open && (
+        <form id={`${ids}-panel`} className="o-formbar o-bank-partial__form" onSubmit={(e) => void confirm(e)}>
+          <div className="o-field" data-size="wide">
+            <label className="o-field__label" htmlFor={`${ids}-q`}>
+              {t('partnerSearch')}
+            </label>
+            <div className="o-field__value">
+              <input
+                id={`${ids}-q`}
+                type="search"
+                className="o-field__input"
+                value={query}
+                onChange={(e) => {
+                  setQuery(e.target.value);
+                  setSelected('');
+                }}
+              />
+            </div>
+          </div>
+          <div className="o-field" data-size="list">
+            <label className="o-field__label" htmlFor={`${ids}-p`}>
+              {t('payment')}
+            </label>
+            <div className="o-field__value">
+              <select
+                id={`${ids}-p`}
+                className="o-field__input"
+                required
+                value={selected}
+                onChange={(e) => {
+                  setSelected(e.target.value);
+                  setFinal(false);
+                }}
+              >
+                <option value="">{t('choose')}</option>
+                {list.data?.rows.map((row) => (
+                  <option key={row.id} value={row.id}>
+                    {row.partnerName} {String(row.year) + '/' + String(row.number)} {amountText(String(row.amountCentimes))}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+          <div className="o-field" data-size="date">
+            <label className="o-field__label" htmlFor={`${ids}-a`}>
+              {t('allocation')}
+            </label>
+            <div className="o-field__value">
+              <input
+                id={`${ids}-a`}
+                className="o-field__input"
+                dir="ltr"
+                required
+                inputMode="decimal"
+                value={typed}
+                onChange={(e) => setTyped(e.target.value)}
+              />
+            </div>
+          </div>
+          <div className="o-formbar__actions">
+            <button type="submit" className="o-btn o-btn--primary" disabled={write.busy || !current || !amount.ok || amount.centimes <= 0}>
+              {t('confirm')}
+            </button>
+          </div>
+          {list.isError && (
+            <div className="o-formbar__line">
+              <ErrorState error={list.error} />
+            </div>
+          )}
+          {current && current.status !== 'cleared' && (
+            <label className="o-formbar__line o-bank-partial__check">
+              <input type="checkbox" className="o-check" checked={final} onChange={(e) => setFinal(e.target.checked)} />
+              <span>{t('finalCentime')}</span>
+            </label>
+          )}
+          {write.error != null && (
+            <div className="o-formbar__line">
+              <ErrorState error={write.error} />
+            </div>
+          )}
+        </form>
+      )}
+    </div>
+  );
 }
 
 type Choice = OpOutput<typeof bankStatementProposals>[number];

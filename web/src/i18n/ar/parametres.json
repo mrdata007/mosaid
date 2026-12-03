@@ -608,7 +608,7 @@
     "fr": "الفرنسية",
     "spendTitle": "الإنفاق الصوتي هذا الشهر",
     "spendLabel": "الإنفاق الصوتي للشهر",
-    "spendAmount": "{{spent}} $ من أصل {{cap}} $",
+    "spendAmount": "{{spent}} USD من أصل {{cap}} USD",
     "saveError": "لم يُحفظ الاختيار. حاول مجدداً."
   },
   "enrolments": {

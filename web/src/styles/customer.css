@@ -113,6 +113,15 @@ html[data-customer] {
 html[data-customer] {
   color-scheme: light;
 }
+/* FW4: the Marchés chips (marches.css) take the status ink / fill pairs, 4.5:1 or better; the dark pairs follow data-theme */
+html[data-customer] {
+  --o-mp-green: var(--mo-ok-ink);
+  --o-mp-green-bg: var(--mo-ok-bg);
+  --o-mp-orange: var(--mo-warn-ink);
+  --o-mp-orange-bg: var(--mo-warn-bg);
+  --o-mp-red: var(--mo-danger-ink);
+  --o-mp-red-bg: var(--mo-danger-bg);
+}
 html[data-customer][data-theme='dark'] {
   color-scheme: dark;
   --design-ink: #f6f5fb;
@@ -421,6 +430,13 @@ html[data-customer]:lang(ar) {
 }
 .design-path .o-navbar__item {
   block-size: 28px;
+}
+/* FW4 (MOS-UI-007): a long app menu (Marchés: Analyse was past the edge at 1280) wraps onto a second line inside the
+   space left by the back and home buttons; no entry is cut and none needs a scroll. */
+.design-path .o-navbar__sections {
+  flex: 1 1 0;
+  flex-wrap: wrap;
+  row-gap: 2px;
 }
 .design-home,
 .design-back {
@@ -1443,7 +1459,7 @@ html[data-customer] :is(.design-appearance button, .design-ranges button) {
   border: 1px solid rgb(255 255 255 / 45%);
   border-radius: var(--design-card-radius);
 }
-.tender-overview h1 {
+.tender-overview :is(h1, h2) {
   margin: 0;
   color: inherit;
   font: 650 clamp(20px, 2vw, 29px)/1.25 var(--design-font);

@@ -32,7 +32,7 @@ function renderHome(perms: string[], more: FixtureEntry[] = []) {
 
 /** Through the user menu (no magnifier in the bar: it would change every screenshot). */
 async function openSearch(user: ReturnType<typeof userEvent.setup>) {
-  await user.click(await screen.findByRole('button', { name: 'Menu utilisateur' }));
+  await user.click(await screen.findByRole('button', { name: /^Menu utilisateur/ }));
   await user.click(await screen.findByRole('menuitem', { name: 'Rechercher une fiche (Ctrl+K)' }));
 }
 
@@ -98,7 +98,7 @@ describe('global search dialog', () => {
 
   it('says so when nothing matches, and waits for 2 characters before asking', async () => {
     const { user, calls } = renderHome(['sales.view'], [quotesFixture(demoQuotes())]);
-    await screen.findByRole('button', { name: 'Menu utilisateur' });
+    await screen.findByRole('button', { name: /^Menu utilisateur/ });
     await user.keyboard('{Control>}k{/Control}');
     const box = within(await screen.findByRole('dialog', { name: 'Rechercher une fiche' })).getByRole('searchbox');
     await user.type(box, 'D');
@@ -110,7 +110,7 @@ describe('global search dialog', () => {
 
   it('every source failing says the search did not go through, not "nothing found"', async () => {
     const { user } = renderHome(['sales.view'], [failure(quotesList, 500, 'internal')]);
-    await screen.findByRole('button', { name: 'Menu utilisateur' });
+    await screen.findByRole('button', { name: /^Menu utilisateur/ });
     await user.keyboard('{Control>}k{/Control}');
     const box = within(await screen.findByRole('dialog', { name: 'Rechercher une fiche' })).getByRole('searchbox');
     await user.type(box, 'DV-2026');

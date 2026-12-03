@@ -6,15 +6,17 @@
 // What the site sees: names, faces, trade, a red "Sans CNSS" chip. Never a CIN, a CNSS number, a rate or a gross.
 import { attendanceList, attendanceMySites, attendanceSheetGet, attendanceSheetSave, attendanceSheetSign, chantiersList } from '@erp/contract';
 import { useQueryClient } from '@tanstack/react-query';
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSearchParams } from 'react-router';
 import { useApiClient, useOp } from '../../api/query';
+import { useSession } from '../../auth/session';
 import { Breadcrumbs, useAction } from '../../shell/ActionPage';
 import { useLabel, usePermissions } from '../../shell/context';
 import { ControlPanel } from '../../views/ControlPanel';
 import { Empty, ErrorState, Loading, useToast } from '../../views/states/states';
 import { withEvent } from './events';
+import { adoptQueued, enqueue, remove as outboxRemove, flushOutbox, outboxFor, outboxSnapshot, subscribeOutbox } from './outbox';
 import { AddWorkerDialog } from './journalier';
 import {
   addDays,
@@ -24,6 +26,7 @@ import {
   faces,
   formatMinutes,
   marksFrom,
+  marksOfDays,
   pickDay,
   refusalOf,
   rollCallDays,
@@ -64,6 +67,28 @@ export function useSites(): { sites: SiteOption[]; isPending: boolean; error: un
 const STATES: DayState[] = ['present', 'demi', 'absent'];
 const OT_STEP = 30;
 const OT_MAX = 480;
+
+let barWatch: ResizeObserver | null = null;
+
+/** FW3: publishes the bar's height as --o-pt-bar-h (the scroller keeps it free; the assistant button rides above it). */
+function watchBar(el: HTMLElement | null) {
+  barWatch?.disconnect();
+  barWatch = null;
+  const root = document.documentElement.style;
+  if (!el) {
+    root.removeProperty('--o-pt-bar-h');
+    return;
+  }
+  const set = () => root.setProperty('--o-pt-bar-h', `${Math.ceil(el.getBoundingClientRect().height)}px`);
+  set();
+  if (typeof ResizeObserver !== 'undefined') {
+    barWatch = new ResizeObserver(set);
+    barWatch.observe(el);
+  }
+}
+
+/** sheet_save failed for lack of network and the roll call was kept in the outbox. */
+class QueuedError extends Error {}
 
 function FaceCard({ face, mark, editable, onMark }: { face: Face; mark: Mark | undefined; editable: boolean; onMark: (m: Mark | undefined) => void }) {
   const { t } = useTranslation('pointage');
@@ -129,18 +154,25 @@ function Sheet({ siteId, siteName, day }: { siteId: string; siteName: string; da
   const client = useApiClient();
   const queryClient = useQueryClient();
   const toast = useToast();
+  const viewKey = `${siteId}|${day}`;
   const q = useOp(attendanceSheetGet, { projectId: siteId, workDate: day });
   // the site's team: the faces of its previous sheet
   const prevList = useOp(attendanceList, { projectId: siteId, statuses: [], from: null, to: addDays(day, -1), limit: 1 });
   const prevDay = prevList.data?.[0]?.workDate ?? null;
   const prev = useOp(attendanceSheetGet, { projectId: siteId, workDate: prevDay ?? day }, { enabled: prevDay !== null });
-  const [edit, setEdit] = useState<{ key: string; marks: Marks } | null>(null);
+  const session = useSession();
+  // FW3: a roll call kept on this phone (no network when it was saved) comes back as the marks being edited
+  const [edit, setEdit] = useState<{ key: string; marks: Marks } | null>(() => {
+    const queued = outboxFor(viewKey);
+    if (!queued) return null;
+    adoptQueued(queued);
+    return { key: viewKey, marks: marksOfDays(queued.days) };
+  });
   const [showOthers, setShowOthers] = useState(false);
   const [adding, setAdding] = useState(false);
   const [busy, setBusy] = useState<'save' | 'sign' | null>(null);
   const [refusal, setRefusal] = useState<{ r: Refusal; what: 'save' | 'sign' } | null>(null);
   const sending = useRef(false);
-  const viewKey = `${siteId}|${day}`;
 
   if (q.isPending || (prevDay !== null && prev.isPending) || prevList.isPending) return <Loading rows={6} />;
   if (q.isError) return <ErrorState error={q.error} onRetry={() => void q.refetch()} />;
@@ -165,10 +197,22 @@ function Sheet({ siteId, siteName, day }: { siteId: string; siteName: string; da
   /** attendance.sheet_save with the event id of this content; answers the sheet id. */
   const save = async (): Promise<string> => {
     const days = daysInput(marks);
-    const out = await withEvent(`save|${viewKey}|${JSON.stringify(days)}`, (clientEventId, deviceAt) =>
-      client.callOp(attendanceSheetSave, { clientEventId, projectId: siteId, workDate: day, deviceAt, proofPhotoPath: null, days }),
-    );
-    return out.id;
+    let sent: { clientEventId: string; deviceAt: string } | null = null;
+    try {
+      const out = await withEvent(`save|${viewKey}|${JSON.stringify(days)}`, (clientEventId, deviceAt) => {
+        sent = { clientEventId, deviceAt };
+        return client.callOp(attendanceSheetSave, { clientEventId, projectId: siteId, workDate: day, deviceAt, proofPhotoPath: null, days });
+      });
+      outboxRemove(viewKey);
+      return out.id;
+    } catch (e) {
+      // FW3: no network = the roll call is kept on the phone and goes by itself when the network is back
+      if (sent && refusalOf(e) === 'network') {
+        enqueue({ key: viewKey, ...(sent as { clientEventId: string; deviceAt: string }), projectId: siteId, workDate: day, days, who: session.displayName ?? '' });
+        throw new QueuedError();
+      }
+      throw e;
+    }
   };
 
   const run = async (what: 'save' | 'sign') => {
@@ -184,7 +228,7 @@ function Sheet({ siteId, siteName, day }: { siteId: string; siteName: string; da
       setEdit(null);
       toast.success(t(what === 'sign' ? 'roll.signed' : 'roll.saved'));
     } catch (e) {
-      const r = refusalOf(e);
+      const r: Refusal = e instanceof QueuedError ? 'queued' : refusalOf(e);
       setRefusal({ r, what });
       if (r === 'invalid_transition' || r === 'invalid_event' || r === 'other') await queryClient.invalidateQueries();
     } finally {
@@ -229,7 +273,7 @@ function Sheet({ siteId, siteName, day }: { siteId: string; siteName: string; da
           {t('roll.others', { count: others.length })}
         </button>
       )}
-      <footer className="o-pt-bar">
+      <footer className="o-pt-bar" ref={watchBar}>
         <p className="o-pt-bar__counts" role="status">
           {t('roll.counts', { present: c.present, demi: c.demi, absent: c.absent })}
           {c.unmarked > 0 && <span className="o-pt-bar__left">{t('roll.unmarked', { count: c.unmarked })}</span>}
@@ -281,6 +325,8 @@ export function RollCallPage() {
     setParams(p, { replace: true });
   };
 
+  const outbox = useOutboxFlush();
+
   let body;
   if (isPending) body = <Loading rows={6} />;
   else if (error) body = <ErrorState error={error} onRetry={refetch} />;
@@ -312,7 +358,59 @@ export function RollCallPage() {
           </div>
         }
       />
-      <div className="o-content">{body}</div>
+      <div className="o-content">
+        {outbox.length > 0 && (
+          <p className="o-pt-note o-pt-outbox" data-tone="info" role="status">
+            {t('roll.outbox', { count: outbox.length })}
+          </p>
+        )}
+        {body}
+      </div>
     </div>
   );
+}
+
+/**
+ * FW3: sends the roll calls kept on this phone: when this page opens, when the network comes back, and every 30 s while
+ * one is waiting. Answers the pending list (the chip) and tells the person what went out or was refused.
+ */
+function useOutboxFlush() {
+  const { t } = useTranslation('pointage');
+  const client = useApiClient();
+  const session = useSession();
+  const queryClient = useQueryClient();
+  const toast = useToast();
+  const pending = useSyncExternalStore(subscribeOutbox, outboxSnapshot);
+  const who = session.displayName ?? '';
+  const mine = pending.filter((e) => e.who === who);
+  const has = mine.length > 0;
+  // a roll call just kept after a failed send is not sent again at once: it waits for the network event or the 30 s try
+  const waitingOnOpen = useRef(outboxSnapshot().length > 0);
+  useEffect(() => {
+    if (!has) return undefined;
+    let alive = true;
+    const go = () => {
+      void flushOutbox(client, who).then((r) => {
+        if (!alive) return;
+        if (r.sent.length > 0) {
+          void queryClient.invalidateQueries();
+          toast.success(t('roll.outboxSent', { count: r.sent.length }));
+        }
+        if (r.refused.length > 0) {
+          void queryClient.invalidateQueries();
+          toast.warning(t('roll.outboxRefused', { count: r.refused.length }));
+        }
+      });
+    };
+    if (waitingOnOpen.current) go();
+    waitingOnOpen.current = false;
+    window.addEventListener('online', go);
+    const timer = window.setInterval(go, 30_000);
+    return () => {
+      alive = false;
+      window.removeEventListener('online', go);
+      window.clearInterval(timer);
+    };
+  }, [has, client, who, queryClient, toast, t]);
+  return mine;
 }

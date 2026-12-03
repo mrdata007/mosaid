@@ -6,10 +6,13 @@
 // V8 (Facturation, below the reference's fold, Mosaid's own): Prix TTC and Facturation en service are read from
 // me.company and drawn read-only (their setters company.set_prices_include_vat / company.set_invoicing_live are
 // missing ops, gaps V-20); Taux de TVA lists vat.rates (vat.save_rate is missing). The invoice number format is
-// not drawn: me.company does not send it.
+// not drawn: me.company does not send it. FW1 (MOS-UX-018): while invoicing is off, the box links to Comptabilité ›
+// Configuration › Paramètres, where the owner switches it on (with its confirmation and PIN).
 import { companySetLockConfirmedOrders, meCompany, vatRates, type OpOutput } from '@erp/contract';
 import { useOp } from '../../api/query';
 import { i18n } from '../../i18n';
+import { useOpenable } from '../links';
+import { INVOICING_SWITCH_PATH } from './links';
 import type { SettingsDef } from '../../views/settings/types';
 import { isRetiredRate } from '../vat-rates-2026';
 
@@ -94,9 +97,13 @@ export const PARAMETRES: SettingsDef = {
     useValues() {
       const q = useOp(meCompany, {});
       const rates = useOp(vatRates, {});
+      // FW1 (MOS-UX-018): the read-only "Facturation en service" leads to the screen where the owner switches it on
+      const switchPath = useOpenable()(INVOICING_SWITCH_PATH);
+      const goSwitch = switchPath && q.data && !q.data.invoicingLive ? { to: switchPath, label: i18n.t('parametres.invoicingLiveLink', { ns: 'ventes' }) } : undefined;
       return {
         data: q.data ? { lockConfirmedOrders: q.data.lockConfirmedOrders, pricesIncludeVat: q.data.pricesIncludeVat, invoicingLive: q.data.invoicingLive } : undefined,
         texts: rates.data ? { vatRates: vatRatesText(rates.data) } : undefined,
+        links: { invoicingLive: goSwitch },
         isPending: q.isPending || rates.isPending,
         error: q.error ?? rates.error,
         refetch: () => {

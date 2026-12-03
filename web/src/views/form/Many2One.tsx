@@ -2,6 +2,7 @@
 // (catalogue V-04: "Tapez pour trouver un client...", teal caret). Arrow keys move, Enter picks, Esc closes.
 import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
+import { i18n } from '../../i18n';
 import { useLabel, usePermissions } from '../../shell/context';
 import type { Many2OneSource, Option } from './types';
 
@@ -78,6 +79,7 @@ export function Many2One({
   source,
   placeholder,
   invalid,
+  describedBy,
   required,
   label,
   focusOnArrival = false,
@@ -89,6 +91,8 @@ export function Many2One({
   source: Many2OneSource;
   placeholder?: string;
   invalid?: boolean;
+  /** Ids of the messages about this field (hint, error). */
+  describedBy?: string | undefined;
   required?: boolean;
   label?: string;
   focusOnArrival?: boolean;
@@ -192,6 +196,7 @@ export function Many2One({
         aria-controls={listId}
         aria-autocomplete="list"
         aria-invalid={invalid || undefined}
+        aria-describedby={describedBy}
         aria-required={required || undefined}
         aria-activedescendant={open && (options[active] || onCreate) ? `${listId}-${active}` : undefined}
         autoComplete="off"
@@ -246,7 +251,7 @@ export function Many2One({
               onMouseDown={(e) => e.preventDefault()}
               onClick={startCreate}
             >
-              {translate(create.label)}
+              {create.labelNamed && query.trim() !== '' ? i18n.t(create.labelNamed as unknown as 'app.name', { name: query.trim() }) : translate(create.label)}
             </li>
           )}
         </ul>

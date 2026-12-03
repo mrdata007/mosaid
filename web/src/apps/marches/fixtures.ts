@@ -7,10 +7,12 @@
 // Checker in the Marchés specs (the Vérification spec decides through checks.decide). W10b: caution writes and
 // check requests, the calendar, qualifications, paper templates, the vault. "Now" is a Casablanca wall-clock text (no time zone maths here either).
 import {
+  companyBidPriceHelpStatus,
   companyQualificationsDelete,
   companyQualificationsList,
   companyQualificationsRequestCheck,
   companyQualificationsSave,
+  companySetBidPriceHelp,
   customersCreate,
   customersList,
   driveDocumentsCreate,
@@ -21,6 +23,8 @@ import {
   guaranteesRequestCheck,
   guaranteesRequestRelease,
   guaranteesSave,
+  tenderHistoryAddPublic,
+  tendersBidPriceHelp,
   tendersCalendar,
   tenderTemplatesList,
   tenderTemplatesSave,
@@ -282,6 +286,12 @@ export function marchesServer(opts: MarchesOptions = {}) {
     const d = dayDiff(t.submissionDeadlineLocal.slice(0, 10), nowLocal.slice(0, 10));
     if (t.submissionDeadlineLocal <= nowLocal || !open(t)) return { daysLeft: d, deadlineChip: 'grey' };
     return { daysLeft: d, deadlineChip: d > 14 ? 'green' : d >= 8 ? 'neutral' : d >= 3 ? 'orange' : 'red' };
+  };
+  // G9: tenders.calendar's daysLeft / chip (app.deadline_chip on the event; a date-only one counts until its day ends)
+  const calendarChip = (day: string, local: string | null): { daysLeft: number; chip: NonNullable<Row['deadlineChip']> } => {
+    const d = dayDiff(day, nowLocal.slice(0, 10));
+    if ((local ?? `${day}T23:59`) <= nowLocal) return { daysLeft: d, chip: 'grey' };
+    return { daysLeft: d, chip: d > 14 ? 'green' : d >= 8 ? 'neutral' : d >= 3 ? 'orange' : 'red' };
   };
   const reqState = (r: Req): 'pret' | 'expire' | 'manquant' | 'sans_objet' => (r.notApplicable ? 'sans_objet' : r.documentId === expiringDoc.id ? 'expire' : r.markedReady || r.documentId ? 'pret' : r.state);
   const bidLotIds = (tid: string) => new Set(lotsOf(tid).filter((l) => l.weBid).map((l) => l.id));
@@ -868,7 +878,7 @@ export function marchesServer(opts: MarchesOptions = {}) {
     entry(tendersCalendar, (q: OpInput<typeof tendersCalendar>) => {
       const out: OpOutput<typeof tendersCalendar> = [];
       const push = (t: T, kind: OpOutput<typeof tendersCalendar>[number]['kind'], local: string | null, day: string | null = local?.slice(0, 10) ?? null, guaranteeId: string | null = null) => {
-        if (day && day >= q.from && day <= q.to) out.push({ kind, tenderId: t.id, guaranteeId, reference: t.reference, buyerName: t.buyerName, stage: t.stage, day, at: local ? iso(local) : null, local });
+        if (day && day >= q.from && day <= q.to) out.push({ kind, tenderId: t.id, guaranteeId, reference: t.reference, buyerName: t.buyerName, stage: t.stage, day, at: local ? iso(local) : null, local, ...calendarChip(day, local) });
       };
       for (const t of tenders) {
         // 0216: an open tender's dates, a filed one's opening; dead tenders drop out (their cautions' releases stay)
@@ -944,6 +954,22 @@ export function marchesServer(opts: MarchesOptions = {}) {
       if (t) t.documentCount += 1;
       return ok(answer);
     }),
+    // W5-4: bid price help defaults to OFF in existing tests unless overridden
+    entry(tendersBidPriceHelp, () =>
+      ok({
+        enabled: false,
+        indicative: true,
+        band: null,
+        comparables: null,
+        ourBidCentimes: null,
+        costFloorCentimes: null,
+        belowCost: false,
+        canSeeCosts: false,
+      }),
+    ),
+    entry(companyBidPriceHelpStatus, () => ok({ on: false, enabled: false, inPlan: true, isOwner: false })),
+    entry(companySetBidPriceHelp, (q: OpInput<typeof companySetBidPriceHelp>) => ok({ on: q.on })),
+    entry(tenderHistoryAddPublic, () => ok({ id: docId(n++) })),
   ];
 
   return {

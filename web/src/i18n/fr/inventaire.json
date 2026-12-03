@@ -75,6 +75,9 @@
     "emptyTitle": "Aucun produit à réapprovisionner",
     "emptyHelp": "Les produits apparaissent ici lorsque leur stock disponible passe sous le minimum prévu.",
     "openStock": "Voir les niveaux de stock",
+    "commander": "Commander",
+    "commanderCount_one": "{{count}} produit sous le minimum",
+    "commanderCount_other": "{{count}} produits sous le minimum",
     "title": "Commande ponctuelle",
     "intro": "Choisissez le fournisseur et les quantités à acheter : une demande de prix s'ouvre, déjà remplie. Saisissez ensuite les prix, puis enregistrez-la.",
     "supplier": "Fournisseur",
@@ -368,7 +371,18 @@
     "first_count_costs_basis_changed": "La TVA de l'entreprise a changé pendant le comptage : ressaisissez les coûts des lignes « Coût à vérifier ».",
     "first_count_value_too_large": "Quantité × coût trop élevé : vérifiez la quantité ou le coût de la ligne.",
     "stock_count_overlap": "Un ou plusieurs articles sont déjà dans un autre comptage en cours sur cet emplacement.",
-    "over_receipt_unconfirmed": "Quantité supérieure au reste à recevoir sur la commande : confirmez-la avant de valider."
+    "over_receipt_unconfirmed": "Quantité supérieure au reste à recevoir sur la commande : confirmez-la avant de valider.",
+    "batch_expiry_conflict": "Ce lot existe déjà avec une autre date de péremption : utilisez la même date ou un autre numéro de lot."
+  },
+  "shortStock": {
+    "title": "Stock insuffisant pour livrer",
+    "body": "Rien n'a été livré : l'entrepôt choisi ne contient pas assez de stock pour ces articles. Choisissez un autre entrepôt sur ce bon, ou corrigez le stock par un ajustement d'inventaire s'il est faux.",
+    "line": "{{item}} : {{asked}} {{unit}} demandés, {{available}} en stock à {{store}}.",
+    "none": "Une des lignes n'est pas couverte par le stock de {{store}} au moment de valider. Vérifiez les quantités ou rechargez la page.",
+    "thisStore": "cet entrepôt",
+    "loading": "Recherche des lignes sans stock…",
+    "failed": "Le détail du stock n'a pas pu être chargé : vérifiez le stock de chaque article dans Inventaire.",
+    "change": "Choisir un autre entrepôt"
   },
   "locationKind": {
     "warehouse": "Entrepôt",
@@ -815,5 +829,32 @@
     "saved": "Réglages de stock enregistrés",
     "hasStock": "L’article a encore du stock : videz-le partout avant de changer le suivi par lot.",
     "invalidMin": "Quantité non valide (0 ou plus, 3 décimales maximum)."
+  },
+  "scan": {
+    "countTitle": "Scanner pour compter",
+    "countAdded": "{{item}} · compté : {{amount}}",
+    "countAddedLot": "{{item}} · lot {{lot}} · compté : {{amount}}",
+    "countAddedNew": "{{item}} ajouté à la feuille · compté : {{amount}}",
+    "countChoose": "{{item}} a plusieurs lots sur la feuille : touchez la bonne ligne dans la liste.",
+    "countLotNeeded": "{{item}} est suivi par lot : ajoutez-le avec son lot (« Ajouter un article ou un lot trouvé »).",
+    "countRefused": "{{item}} : {{error}}",
+    "countTooMany": "Trop de lignes pour {{item}} sur la feuille : rien n'est compté. Réessayez, ou cherchez-le dans la liste.",
+    "receiptTitle": "Scanner la réception",
+    "transferTitle": "Scanner le transfert",
+    "linesAdded": "{{item}} · nouveau total : {{amount}}",
+    "linesAddedLot": "{{item}} · nouveau total : {{amount}} · tapez le lot sur la ligne",
+    "linesAddedLotNamed": "{{item}} · lot {{lot}} · nouveau total : {{amount}}",
+    "transferLotReset": "{{item}} · nouveau total : {{amount}} · rechoisissez le lot sur la ligne",
+    "deliveryTitle": "Scanner la préparation",
+    "pickProgress": "{{item}} · préparé : {{amount}}",
+    "pickDone": "{{item}} · complet : {{amount}}",
+    "pickOver": "{{item}} · trop : {{amount}}",
+    "pickNotOnNote": "{{item}} n'est pas sur ce bon de livraison.",
+    "pickUnit": "{{item}} : ce code ({{unit}}) ne va pas avec l'unité de la ligne.",
+    "pickTitle": "Préparation scannée (sur ce téléphone, rien n'est enregistré)",
+    "pickSummary": "Lignes complètes : {{done}} / {{total}}",
+    "pickReset": "Recommencer la préparation",
+    "stockTitle": "Scanner un article",
+    "stockFound": "{{item}} : ouverture de la fiche"
   }
 }

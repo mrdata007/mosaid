@@ -119,6 +119,13 @@ export const driveFoldersSetAccess = defineOp({
   input: z.strictObject({ folderId: Id, rules: z.array(DriveAccessRule).max(100) }),
   output: Ok,
 });
+export const DriveAccessRole = z.strictObject({ id: Id, name: z.string() });
+/** Active non-owner company roles available for folder access rules (drive.manage; no permission codes). */
+export const driveFoldersRoles = defineOp({
+  name: 'drive_folders.roles',
+  input: z.strictObject({}),
+  output: z.array(DriveAccessRole),
+});
 
 // ---- documents ----------------------------------------------------------------------------------
 
@@ -400,6 +407,7 @@ export const DRIVE_OPS = [
   driveFoldersMove,
   driveFoldersArchive,
   driveFoldersSetAccess,
+  driveFoldersRoles,
   driveDocumentsList,
   driveDocumentsAggregate,
   driveDocumentsGet,

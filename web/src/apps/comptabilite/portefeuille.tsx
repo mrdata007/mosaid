@@ -9,6 +9,7 @@ import { useNavigate } from 'react-router';
 import { useOp } from '../../api/query';
 import { i18n } from '../../i18n';
 import { Money } from '../../i18n/Money';
+import { NewChequeDialog } from './cheque.new';
 import { Shape } from '../../mosaid/Shape';
 import { useAction } from '../../shell/ActionPage';
 import { useLabel, usePermissions } from '../../shell/context';
@@ -97,9 +98,9 @@ export const PORTEFEUILLE_LIST = defineLocalList<typeof instrumentsList, Instrum
   pageSize: 80,
   selectionActions: [],
   actionMenu: [],
-  // a cheque is recorded from its invoice ("Enregistrer un paiement"): no create here
   createStub: false,
-  noCreate: true,
+  createDialog: NewChequeDialog,
+  createNeeds: ['cheques.prepare', 'supplier_payments.view'],
   rowOpens: false,
   useInput: usePortfolioInput,
   page: (all, q) =>
@@ -130,7 +131,7 @@ function Card({ r }: { r: Instrument }) {
   return (
     <article className="o-kanban__card" role="button" tabIndex={0} onClick={open} onKeyDown={keys} aria-label={`${r.partnerName} ${r.instrumentNumber ?? ''}`}>
       <div className="o-kanban__line">
-        <span className="o-kanban__title">{r.partnerName}</span>
+        <span className="o-kanban__title" title={r.partnerName}>{r.partnerName}</span>
         <span className="o-kanban__amount">
           <Money centimes={r.amountCentimes} />
         </span>

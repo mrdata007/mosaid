@@ -12,12 +12,16 @@
 // return cannot be cancelled (document_linked, said in plain words by the cancel dialog).
 import { deliveriesCancel, deliveriesGet, deliveriesList, deliveriesPost, deliveriesSetLocation, type OpOutput } from '@erp/contract';
 import { useQueryClient } from '@tanstack/react-query';
-import { useId, useState } from 'react';
+import { useId, useLayoutEffect, useRef, useState } from 'react';
 import { useApiClient, useOp } from '../../api/query';
 import { i18n } from '../../i18n';
 import { useLabel } from '../../shell/context';
 import { Dialog } from '../../views/dialog/Dialog';
-import { qtyInput } from '../../views/form/parse';
+import { parseQty, qtyInput } from '../../views/form/parse';
+import { BarcodeScanButton, type ScanApplied } from '../../views/scan/BarcodeScanner';
+import { pickScan } from '../../views/scan/lines';
+import { qtyText, type ScanHit } from '../../views/scan/resolve';
+import { iso } from '../../views/scan/bidi';
 import type { FieldDef, FormAction, FormDef, Option, SmartButton } from '../../views/form/types';
 import { defineKanban } from '../../views/kanban/types';
 import { defineList, type CellLink } from '../../views/list/types';
@@ -30,6 +34,7 @@ import { stockCode } from './events';
 import { PICKING_STATE, refusalText, useItemName, useLocationOptions, useUnitCode } from './receptions';
 import { noteReturnsButton, ReturnDialog } from './retours';
 import { deliveryStoreHintText, useDeliveryStores } from './stock-by-store';
+import { ShortStockDetail } from './short-stock';
 
 const k = (s: string) => `inventaire:deliveries.${s}` as LabelKey;
 const p = (s: string) => `inventaire:picking.${s}` as LabelKey;
@@ -171,6 +176,9 @@ export const validateDeliveryAction = da('validate', {
   needs: ['sales.post'],
   reloadOnDecided: true,
   doneKey: k('posted'),
+  // FW2 (MOS-UX-015): which product, how many asked, how many in that store; the way out is another store (the
+  // "Entrepôt" field of the draft) or a stock count
+  errorDialogs: { insufficient_stock: { titleKey: 'inventaire:shortStock.title', bodyKey: 'inventaire:shortStock.body', detail: ShortStockDetail, closeKey: 'inventaire:shortStock.change' } },
   errorKeys: { insufficient_stock: 'inventaire:errors.insufficient_stock', over_delivered: 'inventaire:errors.over_delivered', empty_document: 'inventaire:errors.empty_document' },
   run: (c, r) => c.callOp(deliveriesPost, { deliveryNoteId: r.id }),
 });
@@ -198,7 +206,7 @@ export function deliverySmartButtons(r: Delivery): SmartButton[] {
   ];
 }
 
-interface DeliveryLine {
+export interface DeliveryLine {
   key: string;
   itemId: string;
   description: string;
@@ -207,7 +215,7 @@ interface DeliveryLine {
   /** GW5: taken back by posted bons de retour (the server's figure). */
   returned: string;
 }
-interface DeliveryDraft {
+export interface DeliveryDraft {
   locationId: string;
   lines: DeliveryLine[];
 }
@@ -233,6 +241,79 @@ function useDeliveryLocationHint(d: DeliveryDraft, r: Delivery | null): string |
     stores.byLocation,
     d.locationId || r.locationId,
     r.lines.map((l) => ({ itemId: l.itemId, qtyBase: Number(l.qty) })),
+  );
+}
+
+/**
+ * Préparation scannée: while the note is a draft, each scan ticks its line (in the line's unit: 1 carton on a carton
+ * line, 12 pieces for a carton of 12 on a piece line). Kept on this phone only (no write exists for a note's lines);
+ * "trop" in red when more is scanned than the line holds; an item not on the note is said plainly.
+ */
+export function DeliveryPicking({ draft, editable }: { draft: DeliveryDraft; editable: boolean; onChange: (d: DeliveryDraft) => void }) {
+  const label = useLabel();
+  const [picked, setPicked] = useState<Record<string, number>>({});
+  // what a scan reads: the lines on screen and the ticks so far (two quick scans add up before React draws again)
+  const latest = useRef({ picked, lines: draft.lines });
+  useLayoutEffect(() => {
+    latest.current = { ...latest.current, lines: draft.lines };
+  });
+  if (!editable || draft.lines.length === 0) return null;
+  const apply = (hit: ScanHit, qty: number): ScanApplied => {
+    const { lines, picked: now } = latest.current;
+    const r = pickScan(lines, now, hit, qty);
+    if (!r) {
+      const onNote = lines.some((l) => l.itemId === hit.itemId);
+      return { tone: 'warn', text: i18n.t(onNote ? 'scan.pickUnit' : 'scan.pickNotOnNote', { ns: 'inventaire', item: iso(hit.itemName), unit: iso(hit.unitCode) }) };
+    }
+    const next = { ...now, [r.key]: r.picked };
+    latest.current = { ...latest.current, picked: next };
+    setPicked(next);
+    const line = lines.find((l) => l.key === r.key)!;
+    const unit = line.unitId === hit.unitId ? hit.unitCode : hit.baseUnitCode;
+    const words = { ns: 'inventaire' as const, item: iso(hit.itemName), amount: iso(`${qtyText(r.picked)} / ${qtyText(r.wanted)} ${unit}`) };
+    if (r.picked > r.wanted) return { tone: 'warn', text: i18n.t('scan.pickOver', words) };
+    return { tone: 'ok', text: i18n.t(r.picked === r.wanted ? 'scan.pickDone' : 'scan.pickProgress', words) };
+  };
+  const scanned = draft.lines.filter((l) => picked[l.key] !== undefined);
+  const done = draft.lines.filter((l) => (picked[l.key] ?? 0) === (parseQty(l.qty) ?? 0)).length;
+  return (
+    <div className="o-scan-pick">
+      <BarcodeScanButton title={label('inventaire:scan.deliveryTitle')} qtyToggle apply={apply} />
+      {scanned.length > 0 && (
+        <section aria-label={label('inventaire:scan.pickTitle')}>
+          <p className="o-count__muted">{label('inventaire:scan.pickTitle')}</p>
+          <p role="status">{i18n.t('scan.pickSummary', { ns: 'inventaire', done, total: draft.lines.length })}</p>
+          <ul className="o-scan-pick__list">
+            {draft.lines.map((l) => (
+              <PickRow key={l.key} line={l} picked={picked[l.key] ?? 0} />
+            ))}
+          </ul>
+          <button
+            type="button"
+            className="o-btn o-btn--link"
+            onClick={() => {
+              latest.current = { ...latest.current, picked: {} };
+              setPicked({});
+            }}
+          >
+            {label('inventaire:scan.pickReset')}
+          </button>
+        </section>
+      )}
+    </div>
+  );
+}
+
+function PickRow({ line, picked }: { line: DeliveryLine; picked: number }) {
+  const name = useItemName(line.itemId) || line.description;
+  const unit = useUnitCode(line.unitId);
+  const wanted = parseQty(line.qty) ?? 0;
+  const amount = [qtyText(picked), '/', qtyText(wanted), unit].join(' ');
+  return (
+    <li data-done={picked === wanted ? '' : undefined} data-over={picked > wanted ? '' : undefined}>
+      <span>{name}</span>
+      <bdi dir="ltr">{amount}</bdi>
+    </li>
   );
 }
 
@@ -317,6 +398,8 @@ export const LIVRAISON_FORM: FormDef<Delivery, DeliveryDraft, DeliveryLine> = {
     key: (l) => l.key,
     newLine: () => ({ key: '', itemId: '', description: '', qty: '', unitId: '', returned: '' }),
     stubLinks: [],
+    // camera scan (Ali 2026-12-03): a picking check on this phone (the note's lines are read only: nothing is saved)
+    extra: DeliveryPicking,
     columns: [
       { id: 'product', labelKey: p('lines.product'), widget: 'many2one', get: (l) => ({ value: l.itemId, label: l.description }), useDisplay: (l) => useItemName(l.itemId) || l.description },
       { id: 'qty', labelKey: p('lines.qty'), widget: 'number', width: 120, get: (l) => l.qty },

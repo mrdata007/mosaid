@@ -45,6 +45,12 @@
   font-weight: 500;
 }
 
+.o-fab-badges {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: var(--mo-s-2);
+}
+
 .o-fab-table {
   inline-size: 100%;
   border-collapse: collapse;
@@ -196,4 +202,11 @@
   .o-fab-dialog__fields {
     grid-template-columns: 1fr;
   }
+}
+
+/* G6: the visible "Chargement…" line over the skeleton of Consommations à valider. */
+.o-fab-loading {
+  margin: 0;
+  padding: var(--mo-s-3) var(--o-cp-pad-inline) 0;
+  color: var(--o-color-muted);
 }

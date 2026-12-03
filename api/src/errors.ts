@@ -7,6 +7,7 @@ export class ApiError extends Error {
   constructor(
     readonly status: number,
     readonly code: ApiErrorCode,
+    readonly detail?: string,
   ) {
     super(code);
   }
@@ -143,6 +144,28 @@ const CONFLICT: readonly DbCode[] = [
   // Payroll C6 (0959-0961)
   'run_empty',
   'advances_unsupported',
+  'later_regularisation_posted',
+  // Payroll C7 (0976)
+  'payslip_incomplete',
+  // 1177: the opening year to date of a person whose year has a posted payslip
+  'opening_ytd_locked',
+  // Payroll C8 (1000-1003, 1037)
+  'advance_exceeded',
+  'payments_exist',
+  'rib_missing',
+  'rib_invalid',
+  'transfer_already_paid',
+  'transfer_exists',
+  // 1171 (P1-12)
+  'wages_in_transfer_file',
+  // W4-4 (1030)
+  'occasional_cheque_unsupported',
+  // 1120 CNSS e-BDS
+  'cnss_preetabli_other_month',
+  'cnss_preetabli_other_affiliate',
+  'cnss_company_number_missing',
+  // 1170 (P0-2)
+  'issued_paper_managed',
 ];
 
 function statusOf(code: DbCode): number {
@@ -166,24 +189,45 @@ const DETAIL_CODES: readonly string[] = [
   'expense_category_account_required',
   'vat_exemption_activation_required',
   'vat_exemption_activation_out_of_scope',
+  // Payroll C7 (0976): the missing mention codes only (PAYSLIP_MENTION_CODES), never a value.
+  'payslip_incomplete',
+  // Payroll C8 (1003, 1037): names the person/account with missing/invalid RIB, or last batch date|total on transfer_exists
+  'rib_missing',
+  'rib_invalid',
+  'transfer_exists',
+  // 1120: the line number of a refused préétabli ('line N'), nothing else.
+  'cnss_preetabli_invalid',
 ];
 const DETAIL_MAX = 500;
+const CHEQUE_DATE_ERROR = {
+  fr: 'Un chèque est payable à vue : sa date ne peut pas être dans le futur. Pour payer plus tard, choisissez une LCN avec une échéance.',
+  ar: 'الشيك مستحق الأداء عند الاطلاع: لا يمكن أن يكون تاريخه في المستقبل. للأداء لاحقاً، اختر كمبيالة (LCN) بتاريخ استحقاق.',
+};
 
 /** L4 exports (2026-11-25): the HTTP status of the two API-only export codes (thrown as `new ApiError(status, code)` by api/src/export/**). */
 export const EXPORT_ERROR_STATUS = { export_too_large: 413, export_unavailable: 503 } as const satisfies Partial<Record<ApiErrorCode, number>>;
 
 /** Maps an error thrown by a query. null = unknown (answer 500 internal). `detail` only for DETAIL_CODES. */
-export function mapDbError(err: unknown): { status: number; code: ApiErrorCode; detail?: string } | null {
-  if (err instanceof ApiError) return { status: err.status, code: err.code };
+export function mapDbError(err: unknown, language = 'fr'): { status: number; code: ApiErrorCode; detail?: string } | null {
+  if (err instanceof ApiError) return err.detail ? { status: err.status, code: err.code, detail: err.detail } : { status: err.status, code: err.code };
   const e = err as { code?: unknown; message?: unknown; detail?: unknown };
   const sqlstate = typeof e.code === 'string' ? e.code : '';
   const message = typeof e.message === 'string' ? e.message : '';
+  if (sqlstate === 'P0001' && message === 'pin_required') return { status: 401, code: 'pin_required' };
   if (sqlstate === 'P0001' && Object.prototype.hasOwnProperty.call(DB_ERRORS, message)) {
     const mapped = DB_ERRORS[message] ?? null;
+    if (mapped && message === 'cheque_future_date') {
+      return { ...mapped, detail: /^ar(?:-|,|;|$)/i.test(language) ? CHEQUE_DATE_ERROR.ar : CHEQUE_DATE_ERROR.fr };
+    }
     // 0991 identifies the paper covering this bill or expense by UUID and, when reserved, its leaf number.
     if (mapped && message === 'over_allocated' && typeof e.detail === 'string'
       && /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}(?: [0-9]+)?$/.test(e.detail)) {
       return { ...mapped, detail: e.detail.slice(0, DETAIL_MAX) };
+    }
+    // W4-3 for W4-2 (#252): posting refused because a payslip's CNSS disagrees with the person's "assujetti CNSS"
+    // switch (DETAIL 'cnss_subject:<…>'): the reason only, never who (payroll stays walled), so the screen can say it.
+    if (mapped && message === 'run_blocked' && typeof e.detail === 'string' && e.detail.startsWith('cnss_subject:')) {
+      return { ...mapped, detail: 'cnss_subject' };
     }
     if (mapped && DETAIL_CODES.includes(message) && typeof e.detail === 'string' && e.detail.trim() !== '') {
       return { ...mapped, detail: e.detail.slice(0, DETAIL_MAX) };

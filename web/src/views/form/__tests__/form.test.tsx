@@ -161,6 +161,16 @@ describe('form: editing', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Ajoutez au moins une ligne');
   });
 
+  it('a refused save puts the cursor on the first invalid field (FW4, MOS-UI-003)', async () => {
+    const { user } = renderForm('/a/ventes/devis/new', []);
+    await screen.findByRole('heading', { level: 1, name: 'Nouveau' });
+    await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
+    const client = await screen.findByRole('combobox', { name: 'Client' });
+    expect(client).toHaveAttribute('aria-invalid', 'true');
+    await waitFor(() => expect(client).toHaveFocus());
+    expect(client.getAttribute('aria-describedby')).toMatch(/-error/);
+  });
+
   it('discard (↺) puts the saved values back', async () => {
     const { user } = renderForm(path());
     await screen.findByRole('heading', { level: 1, name: 'Nouveau' });

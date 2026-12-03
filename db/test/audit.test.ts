@@ -20,6 +20,29 @@ export const AUDITED_TABLES = [
   // Payroll C6 (0959): payslips and their lines, every pay figure masked.
   'payslips',
   'payslip_lines',
+  // Payroll C7 (0976): the mentions frozen at the first print (CIN, CNSS number, payment date masked).
+  'payslip_mentions',
+  // W4-4 (1030): occasional payees (CIN, address, RIB masked) and payments (every amount and the service masked).
+  'occasional_payees',
+  'occasional_payments',
+  // Payroll C8 (1000-1003): advances, recoveries, run payments and transfer batches (masked).
+  'salary_advances',
+  'salary_advance_recoveries',
+  'pay_run_payments',
+  'payroll_transfer_batches',
+  // 1171 (P1-12): the owner's voids of exported transfer files (reason masked).
+  'payroll_transfer_batch_voids',
+  // 1120: CNSS préétablis (A03 masked), their lines (number and line masked), the declarations handed out (sha256 masked).
+  'cnss_preetablis',
+  'cnss_preetabli_lines',
+  'pay_declarations',
+  // Payroll C11 (1110): the declarant (owner id masked), the declaration identity (names, IF, PPR masked) and the IR
+  // payments (amounts masked).
+  'payroll_dts_declarants',
+  'employee_pay_identities',
+  'payroll_ir_remittances',
+  // 1177: the opening year to date of a mid-year start (amounts and note masked)
+  'payroll_opening_ytd',
   // Ledger (0230): the chart, journals, years, months and company switches (entries / lines are NOT_AUDITED).
   'ledger_accounts',
   'ledger_journals',
@@ -178,6 +201,9 @@ export const AUDITED_TABLES = [
   'bank_accounts',
   'instrument_books',
   'instrument_leaves',
+  'instrument_layouts',
+  'printer_profiles',
+  'print_jobs',
   'issued_instruments',
   'issued_instrument_allocations',
   // plans
@@ -199,6 +225,8 @@ const NOT_AUDITED: Record<string, string> = {
   ledger_lines: 'append-only; the source document is audited',
   ledger_source_events: 'append-only; the source document is audited',
   ledger_pay_run_events: 'append-only (0959): the aggregated ledger lines of a pay run; the run (pay_runs) and its payslips are audited',
+  ledger_occasional_payment_events: 'append-only (1031): the ledger lines of an occasional payment by rule key; the payment (occasional_payments) is audited',
+  ledger_payroll_settlement_events: 'append-only (1000): the ledger lines of pay run payments and salary advances; pay_run_payments and salary_advances are audited',
   ledger_source_line_postings: 'append-only (0315); each source line\'s posting, the source document is audited',
   item_costs: 'derived running totals; every change is a stock_movements row, which is audited',
   step_events: 'already an append-only log (no update, no delete)',

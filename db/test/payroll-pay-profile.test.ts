@@ -90,7 +90,7 @@ describe('tables', () => {
     }
   });
 
-  it('turning payroll on seeds the bilingual rubrics once; exempt allowances ship inactive', async () => {
+  it('turning payroll on seeds the bilingual rubrics once; exempt allowances ship active (1175: ceilings loaded)', async () => {
     const rows = await q<{ code: string; label_fr: string; label_ar: string; kind: string; active: boolean; in_ir_base: boolean }>(
       as(a, 'rh'), 'SELECT code, label_fr, label_ar, kind, active, in_ir_base FROM app.pay_rubrics_list()');
     // Exactly the line codes the C3 engine emits (0955 app._payroll_compute), plus the exempt allowances
@@ -98,14 +98,20 @@ describe('tables', () => {
     expect(rows.map((r) => r.code)).toEqual([
       'base', 'absence', 'days', 'hours', 'hs_day', 'hs_night', 'hs_rest_day', 'hs_rest_night', 'conge_paye', 'jour_ferie_paye',
       'jour_ferie_travaille', 'anciennete', 'prime_imposable', 'indemnite_transport', 'prime_panier', 'indemnite_representation',
-      'cnss', 'amo', 'cimr', 'ir', 'avance', 'cnss_employer', 'allocations_familiales', 'amo_employer', 'tfp', 'cimr_employer',
+      // 0974 (D2 / D4): the health insurance employee share and the expense refund, typed by RH.
+      'cnss', 'amo', 'cimr', 'assurance_sante', 'ir', 'avance', 'remboursement_frais',
+      // 1175 R2: the rounding of the net to pay up to the whole dirham ("Arrondies"), after the net.
+      'arrondi_net', 'cnss_employer', 'allocations_familiales',
+      'amo_employer', 'tfp', 'cimr_employer',
     ]);
     expect(rows.filter((r) => /[0-9%]/.test(r.code + r.label_fr + r.label_ar)).map((r) => r.code)).toEqual([]);
     expect(rows.every((r) => r.label_fr.length > 0 && /[؀-ۿ]/.test(r.label_ar))).toBe(true);
-    expect(rows.filter((r) => !r.active).map((r) => r.code)).toEqual(['indemnite_transport', 'prime_panier', 'indemnite_representation']);
+    // 1175 R4: the three exempt allowances ship active (before: inactive, no ceiling row); a run uses them once the
+    // payroll.exempt_allowances row is signed (parameter_missing until then).
+    expect(rows.filter((r) => !r.active).map((r) => r.code)).toEqual([]);
     expect(rows.filter((r) => r.kind !== 'gain').every((r) => !r.in_ir_base)).toBe(true);
     await q(as(a, 'owner'), 'SELECT app.set_payroll_enabled(true)');
-    expect(await q(as(a, 'owner'), 'SELECT * FROM app.pay_rubrics_list()')).toHaveLength(26);
+    expect(await q(as(a, 'owner'), 'SELECT * FROM app.pay_rubrics_list()')).toHaveLength(29); // 26 before 0974, 28 before 1175 (arrondi_net)
     // The company that never turned payroll on has no rubric.
     expect(await t.asAdmin((x) => x('SELECT 1 FROM pay_rubrics WHERE company_id = $1', [off.companyId]))).toEqual([]);
   });
@@ -346,7 +352,8 @@ async function refusesUnderAi(call: string): Promise<string> {
 it('finds the payroll tables in the catalog: each one carries a payroll-right policy with the AI-channel term', async () => {
   const tables = await t.asAdmin((x) => payTables(x));
   // C4 / C6 tables are found by the scan itself (name or policy), never by a list.
-  expect(tables.map((r) => r.name)).toEqual(expect.arrayContaining([...PAY_TABLES, 'pay_runs', 'pay_run_employees', 'payslips', 'payslip_lines']));
+  expect(tables.map((r) => r.name)).toEqual(expect.arrayContaining([...PAY_TABLES, 'pay_runs', 'pay_run_employees', 'payslips', 'payslip_lines',
+    'payslip_mentions']));
   expect(tables.filter((r) => !r.payroll_policy || !r.ai_term).map((r) => r.name)).toEqual([]);
 });
 
@@ -359,6 +366,8 @@ it('every app / public function or procedure that names a payroll table refuses 
     // C6 (0960-0961): post, reverse, the payslip list and the run's ledger lines name the payslip tables.
     'app.payroll_run_post_once(uuid,uuid)', 'app.payroll_run_reverse_once(uuid,uuid,text)', 'app.payroll_payslips_list(uuid)',
     'app._payroll_run_ledger_lines(uuid)',
+    // C7 (0976): the payslip to print names payslips, payslip_lines and payslip_mentions.
+    'app.payroll_payslip_print(uuid,date,text)',
   ]));
   const leaks: string[] = [];
   for (const f of fns) {

@@ -44,6 +44,7 @@ export const CONSTRUCTION_PACK_PREFIXES: readonly string[] = Object.freeze([
   'tender_lines.',
   'tender_requirements.',
   'tender_templates.',
+  'tender_history.',
   'public_buyers.',
   'guarantees.',
   'company_qualifications.',

@@ -380,3 +380,15 @@ a.o-accueil__tile:focus-visible {
     block-size: 44px;
   }
 }
+
+/* FW2 (MOS-UX-010): the Trésorerie tile shows its detail, the bank and the cash boxes, under its figure and without a
+   hover (the corner note keeps the statement's date); never the hover card of the other figures */
+[data-customer] .design-metrics [data-tile="cash"] .o-accueil__line.o-accueil__line:not(:first-child) {
+  position: static;
+  z-index: auto;
+  visibility: visible;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+}

@@ -1,0 +1,208 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<TraitementEtSalaire xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="traitementSalaire.xsd">
+	<identifiantFiscal>123456789</identifiantFiscal>
+	<nom></nom>
+	<prenom></prenom>
+	<raisonSociale>societe de test pour BULL</raisonSociale>
+	<exerciceFiscalDu>2026-01-01</exerciceFiscalDu>
+	<exerciceFiscalAu>2026-12-31</exerciceFiscalAu>
+	<annee>2026</annee>
+	<commune>
+		<code>111.01.01</code>
+	</commune>
+	<adresse>Adresse A</adresse>
+	<numeroCIN>zt504048</numeroCIN>
+	<numeroCNSS>332441</numeroCNSS>
+	<numeroCE>CE123456</numeroCE>
+	<numeroRC>RC123456</numeroRC>
+	<identifiantTP>TP320</identifiantTP>
+	<numeroFax>0111111111</numeroFax>
+	<numeroTelephone>06666666666</numeroTelephone>
+	<email>test@test.test</email>
+	<effectifTotal>200</effectifTotal>
+	<nbrPersoPermanent>100</nbrPersoPermanent>
+	<nbrPersoOccasionnel>40</nbrPersoOccasionnel>
+	<nbrStagiaires>60</nbrStagiaires>
+	<dateObtentionStatusCFC>2026-01-01</dateObtentionStatusCFC>
+	<totalMtRevenuBrutImposablePP>3388990.00</totalMtRevenuBrutImposablePP>
+	<totalMtRevenuNetImposablePP>449880.00</totalMtRevenuNetImposablePP>
+	<totalMtTotalDeductionPP>99870.12</totalMtTotalDeductionPP>
+	<totalMtIrPrelevePP>63653.22</totalMtIrPrelevePP>
+	<totalMtBrutSommesPO>675365.33</totalMtBrutSommesPO>
+	<totalIrPrelevePO>73673.00</totalIrPrelevePO>
+	<totalMtBrutTraitSalaireSTG>553635.00</totalMtBrutTraitSalaireSTG>
+	<totalMtBrutIndemnitesSTG>1122222.34</totalMtBrutIndemnitesSTG>
+	<totalMtRetenuesSTG>4232.45</totalMtRetenuesSTG>
+	<totalMtRevenuNetImpSTG>88756.43</totalMtRevenuNetImpSTG>
+	<totalSommePayeRTS>98764.30</totalSommePayeRTS>
+	<totalmtAnuuelRevenuSalarial>98764.30</totalmtAnuuelRevenuSalarial>
+	<totalmtAbondement>98764.30</totalmtAbondement>
+	<montantPermanent>5343.20</montantPermanent>
+	<montantOccasionnel>88745.40</montantOccasionnel>
+	<montantStagiaire>53436.23</montantStagiaire>
+	<listPersonnelPermanent>
+		<PersonnelPermanent>
+			<nom>NOM 1</nom>
+			<prenom>PRENOM 1</prenom>
+			<adressePersonnelle>ADRESSE B</adressePersonnelle>
+			<numCNI>cd654321</numCNI>
+			<numCE>353636</numCE>
+			<numPPR>292827</numPPR>
+			<numCNSS>43536373</numCNSS>
+			<ifu>1000003</ifu>
+			<mtBrutTraitementSalaire>500</mtBrutTraitementSalaire>
+			<periode>17</periode>
+			<mtExonere>50.00</mtExonere>
+			<mtEcheances>200.00</mtEcheances>
+			<nbrReductions>4</nbrReductions>
+			<mtIndemnite>250.00</mtIndemnite>
+			<mtAvantages>300.00</mtAvantages>
+			<mtRevenuBrutImposable>1000.00</mtRevenuBrutImposable>
+			<mtFraisProfess>280.00</mtFraisProfess>
+			<mtCotisationAssur>400.00</mtCotisationAssur>
+			<mtAutresRetenues>100.00</mtAutresRetenues>
+			<mtRevenuNetImposable>100.00</mtRevenuNetImposable>
+			<mtTotalDeduction>980.00</mtTotalDeduction>
+			<irPreleve>200.00</irPreleve>
+			<casSportif>true</casSportif>
+	        <isSocieteSportif>true</isSocieteSportif>
+			<numMatricule>63636363</numMatricule>
+			<datePermis>2026-01-01</datePermis>
+			<dateAutorisation>2026-01-01</dateAutorisation>
+			<refSituationFamiliale>
+				<code>M</code>
+			</refSituationFamiliale>
+			<refTaux>
+				<code>TAS.01.2026</code>
+			</refTaux>
+		</PersonnelPermanent>
+	</listPersonnelPermanent>
+	<listPersonnelOccasionnel>
+		<PersonnelOccasionnel>
+			<nom>NOM 1</nom>
+			<prenom>PRENOM 1</prenom>
+			<adressePersonnelle>ADRESSE C</adressePersonnelle>
+			<numCNI>R435434</numCNI>
+			<numCE>535353</numCE>
+			<ifu>1000003</ifu>
+			<mtBrutSommes>534360.00</mtBrutSommes>
+			<irPreleve>98756.00</irPreleve>
+			<profession> Profession 1
+			</profession>
+		</PersonnelOccasionnel>
+	</listPersonnelOccasionnel>
+<listSalariesCFC>
+		<SalarieCFC>
+			<nomEtprenom>NOMCFC</nomEtprenom>
+			<adresse>ADRESSE 4</adresse>
+			<numMatricule>1111</numMatricule>
+			<dateDemandeOption>2024-01-01</dateDemandeOption>
+			<numCNICarteSejour>G324356</numCNICarteSejour>
+			<dateRecrutement>2024-01-01</dateRecrutement>
+			<datefinService>2024-01-01</datefinService>
+			<anneeExperience>4</anneeExperience>
+			<regimeImposition>
+				<code>BA</code>
+			</regimeImposition>
+			
+		</SalarieCFC>
+	</listSalariesCFC>
+
+	<listStagiaires>
+		<Stagiaire>
+			<nom>NOM 3</nom>
+			<prenom>PRENOM 4</prenom>
+			<adressePersonnelle>ADRESSE 6</adressePersonnelle>
+			<numCNI>G324356</numCNI>
+			<numCE>JDJD</numCE>
+			<numCNSS>45524346</numCNSS>
+			<ifu>1000003</ifu>
+			<mtBrutTraitementSalaire>767547.45</mtBrutTraitementSalaire>
+			<mtBrutIndemnites>53436.45</mtBrutIndemnites>
+			<mtRetenues>36353.54</mtRetenues>
+			<mtRevenuNetImposable>6453.45</mtRevenuNetImposable>
+			<periode>345</periode>
+		</Stagiaire>
+	</listStagiaires>
+	<listBeneficiaires>
+		<Beneficiaire>
+			<nom>NOM 3</nom>
+			<prenom>PRENOM 4</prenom>
+			<adressePersonnelle>ADRESSE 6</adressePersonnelle>
+			<numCNI>G324356</numCNI>
+			<numCE>JDJD</numCE>
+			<numCNSS>45524346</numCNSS>
+			<ifu>123456789</ifu>
+			<organisme>ORGANISME</organisme>
+			<nbrActionsAcquises>234</nbrActionsAcquises>
+			<nbrActionsDistribuees>123</nbrActionsDistribuees>
+			<prixAcquisition>123.45</prixAcquisition>
+			<valeurActionAttribution>324.45</valeurActionAttribution>
+			<valeurActionLeveeOption>233.40</valeurActionLeveeOption>
+			<mtAbondement>876.43</mtAbondement>
+			<nbrActionsCedees>125</nbrActionsCedees>
+			<complementSalaire>4453.78</complementSalaire>
+			<dateAttribution>2024-01-01</dateAttribution>
+			<dateLeveOption>2024-02-06</dateLeveOption>
+			<dateCession>2024-03-07</dateCession>
+
+		</Beneficiaire>
+	</listBeneficiaires>
+	<listBeneficiairesPlanEpargne>
+		<BeneficiairePlanEpargne>
+			<nom>NOM 3</nom>
+			<prenom>PRENOM 4</prenom>
+			<adressePersonnelle>ADRESSE 6</adressePersonnelle>
+			<numCNI>G324356</numCNI>
+			<numCE></numCE>
+			<commune>
+				<code>111.01.01</code>
+			</commune>
+			<numPlan>P10092014</numPlan>
+			<duree>10</duree>
+			<dateOuverture>2024-01-01</dateOuverture>
+			<mtAbondement>324.45</mtAbondement>
+			<mtAnuuelRevenuSalarial>233.40</mtAnuuelRevenuSalarial>
+		</BeneficiairePlanEpargne>
+	</listBeneficiairesPlanEpargne>
+	<listVersements>
+		<VersementTraitementSalaire>
+			<mois>1</mois>
+			<totalVersement>5564.34</totalVersement>
+			<dateDerniereVersment>2025-02-25</dateDerniereVersment>
+			<listDetailPaiement>
+				<DetailPaiementTraitementSalaire>
+					<reference>REF_1123</reference>
+					<totalVerse>5564.34</totalVerse>
+					<principal>3345.21</principal>
+					<penalite>122.30</penalite>
+					<majorations>554.87</majorations>
+					<dateVersement>2026-01-05</dateVersement>
+					<refMoyenPaiement>
+						<code>ES</code>
+					</refMoyenPaiement>
+					<numQuittance>REF_1199</numQuittance>
+				</DetailPaiementTraitementSalaire>
+			</listDetailPaiement>
+		</VersementTraitementSalaire>
+		<VersementTraitementSalaire>
+			<mois>5</mois>
+			<totalVersement>6564.34</totalVersement>
+			<dateDerniereVersment>2025-02-25</dateDerniereVersment>
+			<listDetailPaiement>
+				<DetailPaiementTraitementSalaire>
+					<reference>REF_1199</reference>
+					<totalVerse>4493.23</totalVerse>
+					<principal>3339.45</principal>
+					<penalite>595.34</penalite>
+					<majorations>554.87</majorations>
+					<dateVersement>2025-01-05</dateVersement>
+					<refMoyenPaiement>
+						<code>ES</code>
+					</refMoyenPaiement>
+					<numQuittance>REF_1199</numQuittance>
+				</DetailPaiementTraitementSalaire>
+			</listDetailPaiement>
+		</VersementTraitementSalaire>
+	</listVersements>
+</TraitementEtSalaire>

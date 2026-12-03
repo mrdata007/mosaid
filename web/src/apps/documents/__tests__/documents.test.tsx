@@ -218,13 +218,14 @@ describe('DO-01 Documents by right', () => {
     expect(within(inspector()).queryByRole('region', { name: 'Journal' })).toBeNull();
   });
 
-  it('Charger: disabled on Tous with the reference tooltip; enabled in a folder the person may write in', async () => {
+  it('Charger: hidden (with the sentence kept) where the person cannot add files; shown in a folder the person may write in', async () => {
+    // G3: it used to sit disabled next to "Vous ne pouvez pas ajouter de fichiers dans cet espace de travail"
     const { user } = renderAt('/a/documents/documents');
-    const charger = await screen.findByRole('button', { name: 'Ajouter un fichier' });
-    expect(charger).toHaveAttribute('aria-disabled', 'true');
-    expect(charger).toHaveAttribute('title', 'Vous ne pouvez pas ajouter de fichiers dans cet espace de travail');
+    expect(await screen.findByText('Vous ne pouvez pas ajouter de fichiers dans cet espace de travail')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Ajouter un fichier' })).toBeNull();
     await user.click(await within(panel()).findByRole('button', { name: /^Société/ }));
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Ajouter un fichier' })).not.toHaveAttribute('aria-disabled'));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Ajouter un fichier' })).toBeEnabled());
+    expect(screen.queryByText('Vous ne pouvez pas ajouter de fichiers dans cet espace de travail')).toBeNull();
   });
 
   it('a read-only company: Charger hidden, the inspector keeps download only', async () => {
@@ -448,6 +449,26 @@ describe('DO-10 / DO-11 Espaces de travail', () => {
     expect(await screen.findByRole('button', { name: `Retirer ${ROLES.admin}` })).toBeInTheDocument();
     // the second "Ajouter" box is Groupes de lecture (right column)
     await user.selectOptions(screen.getAllByRole('combobox', { name: 'Ajouter' })[1]!, ROLES.ventes);
+    await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
+    await waitFor(() => expect(calls('drive_folders.set_access')).toHaveLength(1));
+    expect(calls('drive_folders.set_access')[0]!.input).toEqual({ folderId: FOLDERS.direction, rules: [{ roleId: ROLES.admin, level: 'write' }, { roleId: ROLES.ventes, level: 'read' }] });
+  });
+
+  it('#115: drive.manage without users.manage populates Droits d\'accès via drive_folders.roles without calling roles.assignable', async () => {
+    const driveMgrOnly = ['drive.view', 'drive.manage'];
+    const { user, calls } = renderAt('/a/documents/espaces', {
+      permissions: driveMgrOnly,
+      drive: { permissions: driveMgrOnly, isOwner: false, roleId: ROLES.admin },
+    });
+    await user.click(await screen.findByRole('row', { name: /Direction/ }));
+    await user.click(await screen.findByRole('tab', { name: "Droits d'accès" }));
+    const readSelect = screen.getAllByRole('combobox', { name: 'Ajouter' })[1]!;
+    expect(await within(readSelect).findByRole('option', { name: 'Ventes' })).toBeInTheDocument();
+    expect(within(readSelect).getByRole('option', { name: 'Vérificateur' })).toBeInTheDocument();
+    expect(within(readSelect).queryByRole('option', { name: 'Propriétaire' })).toBeNull();
+    expect(calls('roles.assignable')).toHaveLength(0);
+    expect(calls('drive_folders.roles').length).toBeGreaterThan(0);
+    await user.selectOptions(readSelect, ROLES.ventes);
     await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
     await waitFor(() => expect(calls('drive_folders.set_access')).toHaveLength(1));
     expect(calls('drive_folders.set_access')[0]!.input).toEqual({ folderId: FOLDERS.direction, rules: [{ roleId: ROLES.admin, level: 'write' }, { roleId: ROLES.ventes, level: 'read' }] });

@@ -36,7 +36,8 @@ import type { Status } from '../../mosaid/Shape';
 import type { LabelKey } from '../registry';
 import { changedFields, createInput, touchesLegal, type CustomerDraft } from '../ventes/clients.form';
 import { useVatOptions } from '../ventes/devis.form';
-import { SupplierBillRetiredNotice } from '../ventes/vat2026';
+import { SupplierBillRetiredNotice, withVatNotice } from '../ventes/vat2026';
+import { BillDuplicateNotice, DuplicateBillDetail, useDuplicateRefHint } from './bill-duplicate';
 import { AttachFileDialog, ConfirmBillDialog, SupplierCreditReasonDialog, SupplierReturnLinksDialog } from './bills.dialogs';
 import { dueCell, PAYMENT_PILL } from './clients';
 import { SupplierCertificateNotice } from './supplier-certificate';
@@ -376,14 +377,26 @@ export function invoiceDateHint(d: Pick<BillDraft, 'invoiceDate'>, r: Pick<Bill,
   return i18n.t('bills.fields.invoiceDateNeeded', { ns: 'compta' });
 }
 
+const rejectAction = a('reject', {
+  needs: MANAGE,
+  reloadOnDecided: true,
+  confirm: { titleKey: b('rejectConfirm.title'), bodyKey: b('rejectConfirm.body'), confirmKey: b('rejectConfirm.confirm'), backKey: 'compta:money.cancel' },
+  run: (c, r) => c.callOp(billsReject, { billId: r.id }),
+});
+
 /** Confirmer (bills.confirm, purchases.post, PIN): stock in at the default location when the bill brings items. */
 export const confirmBillAction = a('confirm', {
   primary: true,
   needs: ['purchases.post'],
   doneKey: b('confirmed'),
   reloadOnDecided: true,
-  errorDialogs: { check_required: { titleKey: b('checkRequired.title'), bodyKey: b('checkRequired.body'), follow: requestCheckAction } },
+  errorDialogs: {
+    check_required: { titleKey: b('checkRequired.title'), bodyKey: b('checkRequired.body'), follow: requestCheckAction },
+    // FW2 (MOS-UX-007): the number is already posted for this supplier (409): which bill, open it, or cancel this draft
+    duplicate_document: { titleKey: b('duplicate.title'), bodyKey: b('duplicate.body'), detail: DuplicateBillDetail, follow: rejectAction },
+  },
   errorKeys: {
+    duplicate_document: b('duplicate.body'),
     invalid_transition: b('errors.invalid_transition'),
     invalid_event: b('errors.invalid_event'),
     empty_document: b('errors.empty_document'),
@@ -396,13 +409,6 @@ export const confirmBillAction = a('confirm', {
     supplier_discount_stock_return: 'compta:money.refusal.supplier_discount_stock_return' as LabelKey,
   },
   run: (c, r) => c.callOp(billsConfirm, { clientEventId: confirmEvent(r.id), billId: r.id, receiveLocationId: null }),
-});
-
-const rejectAction = a('reject', {
-  needs: MANAGE,
-  reloadOnDecided: true,
-  confirm: { titleKey: b('rejectConfirm.title'), bodyKey: b('rejectConfirm.body'), confirmKey: b('rejectConfirm.confirm'), backKey: 'compta:money.cancel' },
-  run: (c, r) => c.callOp(billsReject, { billId: r.id }),
 });
 
 const creditReasonAction = a('creditReason', { needs: ['purchases.post'], labelKey: b('returnLinks.reasonTitle'), dialog: SupplierCreditReasonDialog });
@@ -428,7 +434,9 @@ export function billActions(r: Bill | null): FormAction<Bill>[] {
   const open = r.status === 'proposed' || r.status === 'needs_check';
   if (open) {
     // A manual bill entered without a file needs approval of its current content, including a later attachment.
-    const ask = needsFileReview(r) && (r.fileCheck === null || !r.fileCheck.matchesCurrent || r.fileCheck.status === 'rejected');
+    // FW2 (MOS-UX-016): a number already posted is never fixed by the Checker: no request that would be wasted
+    const duplicate = r.checkReason === 'duplicate_document';
+    const ask = !duplicate && needsFileReview(r) && (r.fileCheck === null || !r.fileCheck.matchesCurrent || r.fileCheck.status === 'rejected');
     return [
       ...(r.status === 'proposed' ? [r.lines.some((l) => l.itemId) ? confirmBillWithStoreAction : confirmBillAction] : []),
       ...(r.kind === 'credit_note' ? [creditReasonAction] : []),
@@ -510,7 +518,8 @@ function billForm(kind: 'invoice' | 'credit_note'): FormDef<Bill, BillDraft, Bil
     ],
     banner: billBanner,
     // VAT 2026: a bill dated from 2026 with a 7 % / 14 % line, warning only (confirmation is not refused here)
-    notice: SupplierBillRetiredNotice,
+    // FW2 (MOS-UX-007 / 016): a number already posted for this supplier, with the bill and the way out
+    notice: withVatNotice<Bill>(BillDuplicateNotice, SupplierBillRetiredNotice),
     // L6: the supplier payments that pay this bill
     smartButtons: (r) =>
       paymentsButton(r.payments, { base: SUPPLIER_PAYMENT_PATH, partner: r.supplierName, needs: NEEDS.supplierPayments, oneKey: b('smart.payment'), manyKey: b('smart.payments') }),
@@ -521,7 +530,8 @@ function billForm(kind: 'invoice' | 'credit_note'): FormDef<Bill, BillDraft, Bil
     ],
     left: [
       { id: 'supplier', labelKey: b('fields.supplier'), widget: 'many2one', opens: 'supplier', required: true, get: (d) => d.supplier, set: (d, v) => ({ ...d, supplier: (v as Option | null) ?? null }), source: suppliers },
-      field('supplierRef', b('fields.reference'), 'char'),
+      // FW2 (MOS-UX-007): a number already used for this supplier is said while it is typed
+      { ...field('supplierRef', b('fields.reference'), 'char'), useHint: (d, r) => useDuplicateRefHint(d, r, kind) },
       {
         id: 'file',
         labelKey: b('fields.file'),
