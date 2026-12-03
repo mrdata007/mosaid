@@ -1,7 +1,7 @@
 // Answers /v1/* inside Playwright from the same fixtures the unit tests use (each parsed by the op's
 // output schema, so they cannot drift from the contract). No API, no database, invented data only.
 import type { Page } from '@playwright/test';
-import { checksBulkIds, checksCount, checksDecideMany, checksPage, itemsList, mePermissions } from '@erp/contract';
+import { checksBulkIds, checksCount, checksDecideMany, checksPage, itemsList, mePermissions, termsPending } from '@erp/contract';
 import { fixture, fixtureTransport, type FixtureEntry, type RouteFixtures } from '../src/api/transport';
 import { achatsServer } from '../src/apps/achats/fixtures';
 import { chatterServer } from '../src/apps/chatter-fixtures';
@@ -115,6 +115,8 @@ export function defaultOps(opts: MockOptions = {}, drive = driveServer(opts.driv
     // L2 Vérification: paged queue, waiting count, bulk ids and bulk decisions (a fresh server per call, nothing waiting).
     // A caller's own Vérification server in `first` keeps answering them (a second entry would take over after one call).
     ...verificationServer({ contactCount: 0 }).entries.filter((e) => L2_CHECK_OPS.includes(e.op.name) && !opts.first?.some((f) => f.op.name === e.op.name)),
+    // 1130: the sign-in gate asks terms.pending on every page; nothing pending, AI data accepted (a caller's own in `first` wins)
+    ...(opts.first?.some((f) => f.op === termsPending) ? [] : [fixture(termsPending, { company: '00000000-0000-4000-8000-000000000001', isOwner: true, aiDataOn: true, docs: [] })]),
   ];
 }
 

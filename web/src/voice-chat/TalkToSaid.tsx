@@ -5,6 +5,7 @@ import { Mascot, type MascotState } from '../mosaid/Mascot';
 import { NoticeDialog } from './NoticeDialog';
 import type { Phase } from './session';
 import { useTranslation } from 'react-i18next';
+import { useAiGate } from '../terms/ai-gate';
 import { useVoiceChat, type AudioDeps } from './useVoiceChat';
 import './voice-chat.css';
 
@@ -29,6 +30,7 @@ function MicIcon() {
 export function TalkToSaid({ audio, card = false, primary = true }: { audio?: AudioDeps; card?: boolean; primary?: boolean }) {
   const { t } = useTranslation('accueil');
   const v = useVoiceChat(audio);
+  const aiGate = useAiGate();
   if (!v.shown) return null;
   const { phase, secondsLeft, weak, message } = v.view;
   const active = phase !== 'idle';
@@ -41,7 +43,7 @@ export function TalkToSaid({ audio, card = false, primary = true }: { audio?: Au
         className={`o-btn o-btn--${primary ? 'primary' : 'secondary'} mo-talk__btn`}
         aria-pressed={active}
         title={active ? t('voice.stop') : t('voice.idle')}
-        onClick={v.tap}
+        onClick={() => (active ? v.tap() : aiGate(v.tap))}
       >
         <MicIcon />
         <span className="mo-talk__label" aria-live="polite">

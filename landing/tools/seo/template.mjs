@@ -28,105 +28,124 @@ const sprite = `<svg width="0" height="0" style="position:absolute" aria-hidden=
 // Words and links of the header and footer, per language.
 const CHROME = {
   fr: {
-    dir: 'ltr', locale: 'fr_MA', home: './', homeLabel: 'Mosaid, accueil', homeName: 'Accueil',
+    dir: 'ltr', locale: 'fr_MA', home: './', homeLabel: 'Mosaid, accueil', homeName: 'Accueil', demoHref: 'demo.html',
     skip: 'Aller au contenu', navLabel: 'Navigation principale', openMenu: 'Ouvrir le menu', login: 'Se connecter',
-    cta: 'Essayer Mosaid gratuitement', announce: 'Essayez Mosaid gratuitement pendant 30 jours', pricing: ['tarifs.html', 'Tarifs'],
+    cta: 'Demander une démo', announce: 'Essayez Mosaid gratuitement pendant 30 jours', pricing: ['tarifs.html', 'Tarifs'],
     crumbs: 'Fil d’Ariane', toc: 'Sur cette page', faq: 'Questions fréquentes', related: 'À lire aussi',
     endTitle: 'Essayez avec vos propres pièces', endText: '30 jours gratuits avec votre équipe, sans carte bancaire.',
     articles: ['articles/index.html', 'Articles'], published: 'Publié le 27 novembre 2026 par l’équipe Mosaid', sources: 'Sources',
     disclaimer: 'Article d’information générale. Les textes et les montants peuvent changer : vérifiez la version en vigueur et demandez conseil pour votre situation.',
+    legalLink: 'Mentions légales',
     menus: [
       ['mega-produit', 'Solutions', [
-        ['logiciel-erp-maroc.html', 'ERP pour PME'],
-        ['comptabilite-facturation-maroc.html', 'Facturation et TVA'],
-        ['logiciel-gestion-stock-achats.html', 'Stock et achats'],
         ['logiciel-gestion-commerciale-negoce.html', 'Ventes et négoce'],
+        ['logiciel-gestion-stock-achats.html', 'Achats et stock'],
+        ['logiciel-paie-maroc.html', 'Paie'],
+        ['logiciel-cheques-lcn-maroc.html', 'Chèques et LCN'],
+        ['comptabilite-facturation-maroc.html', 'Facturation et TVA'],
+        ['logiciel-erp-maroc.html', 'ERP pour PME'],
         ['ia-pour-les-entreprises.html', 'IA pour les entreprises'],
         ['connecteurs.html', 'Imports et connecteurs'],
         ['securite-donnees.html', 'Sécurité et données'],
       ]],
       ['mega-solutions', 'Métiers', [
         ['logiciel-marches-publics-maroc.html', 'Marchés publics'],
-        ['logiciel-btp-suivi-chantier.html', 'BTP et suivi de chantier'],
+        ['logiciel-btp-suivi-chantier.html', 'Chantiers et BTP'],
         ['logiciel-gestion-production-atelier.html', 'Fabrication et atelier'],
         ['guide-marches-publics-maroc.html', 'Guide des marchés publics'],
       ]],
     ],
     footer: [
-      ['Solutions', [
-        ['logiciel-erp-maroc.html', 'Logiciel ERP Maroc'],
+      ['Modules', [
+        ['logiciel-gestion-commerciale-negoce.html', 'Ventes et négoce'],
+        ['logiciel-gestion-stock-achats.html', 'Achats et stock'],
+        ['logiciel-paie-maroc.html', 'Paie'],
+        ['logiciel-cheques-lcn-maroc.html', 'Chèques et LCN'],
         ['comptabilite-facturation-maroc.html', 'Facturation et gestion de TVA'],
-        ['logiciel-gestion-stock-achats.html', 'Gestion de stock et achats'],
-        ['logiciel-gestion-commerciale-negoce.html', 'Gestion commerciale PME'],
-        ['ia-pour-les-entreprises.html', 'IA pour les PME'],
-        ['connecteurs.html', 'Imports et connecteurs'],
+        ['logiciel-erp-maroc.html', 'Logiciel ERP Maroc'],
       ]],
       ['Métiers', [
         ['logiciel-marches-publics-maroc.html', 'Logiciel marchés publics Maroc'],
         ['logiciel-btp-suivi-chantier.html', 'Logiciel gestion de chantier BTP'],
         ['logiciel-gestion-production-atelier.html', 'Logiciel gestion de production'],
+        ['connecteurs.html', 'Imports et connecteurs'],
       ]],
-      ['Ressources et guides', [['guide-marches-publics-maroc.html', 'Guide et lexique des marchés publics']]],
-      ['Accès', [['demo.html', 'Essayer Mosaid gratuitement'], ['tarifs.html', 'Tarifs'], ['securite-donnees.html', 'Sécurité et données'], ['https://app.mosaid.ma/', 'Se connecter']]],
-      ['Société', [['articles/index.html', 'Blog et articles'], ['mailto:contact@mosaid.ma', 'Contactez l’équipe']]],
+      ['Ressources et guides', [['ia-pour-les-entreprises.html', 'IA pour les PME'], ['guide-marches-publics-maroc.html', 'Guide et lexique des marchés publics']]],
+      ['Accès', [['demo.html', 'Demander une démo'], ['tarifs.html', 'Tarifs'], ['securite-donnees.html', 'Sécurité et données'], ['https://app.mosaid.ma/', 'Se connecter']]],
+      ['Société', [['mailto:contact@mosaid.ma', 'Contactez l’équipe']]],
     ],
-    langTitle: 'Langue', contact: 'Contact', legal: '© 2026 Mosaid. Ce site n’utilise ni cookie ni outil de mesure.',
+    langTitle: 'Langue', contact: 'Contact', legal: '© 2026 Mosaid, édité par RISMA Technologies SASU. Ce site n’utilise ni cookie ni outil de mesure.',
   },
   ar: {
-    dir: 'rtl', locale: 'ar_MA', home: 'ar.html', homeLabel: 'Mosaid، الصفحة الرئيسية', homeName: 'الرئيسية',
+    dir: 'rtl', locale: 'ar_MA', home: 'ar.html', homeLabel: 'Mosaid، الصفحة الرئيسية', homeName: 'الرئيسية', demoHref: 'ar-demo.html',
     skip: 'الانتقال إلى المحتوى', navLabel: 'التصفح الرئيسي', openMenu: 'فتح القائمة', login: 'تسجيل الدخول',
-    cta: 'طلب تجربة مجانية', announce: 'جرّب Mosaid مجاناً لمدة 30 يوماً', pricing: ['ar-tarifs.html', 'الأسعار'],
+    cta: 'اطلب عرضاً تجريبياً', announce: 'جرّب Mosaid مجاناً لمدة 30 يوماً', pricing: ['ar-tarifs.html', 'الأسعار'],
     crumbs: 'مسار التصفح', toc: 'في هذه الصفحة', faq: 'أسئلة متكررة', related: 'اقرأ أيضاً',
     endTitle: 'جرّبه على وثائق مقاولتك', endText: '30 يوماً مجاناً مع فريقك، دون بطاقة بنكية.',
     articles: ['articles/ar.html', 'مقالات'], published: 'نشره فريق Mosaid يوم 27 نونبر 2026', sources: 'المصادر',
     disclaimer: 'هذا المقال للإخبار العام. قد تتغير النصوص والمبالغ: تحقق من الصيغة الجاري بها العمل واستشر مختصاً في حالتك.',
+    legalLink: 'إشعارات قانونية',
     menus: [
       ['mega-produit', 'الحلول', [
+        ['ar-mabiate-tijara.html', 'المبيعات والتجارة'],
+        ['ar-moushtarayat-makhzoun.html', 'المشتريات والمخزون'],
+        ['ar-oujour-paie.html', 'الأجور والرواتب'],
+        ['ar-cheques-lcn.html', 'الشيكات والكمبيالات'],
+        ['ar-mouhasaba-fawtara.html', 'الفوترة والضريبة'],
         ['ar-erp.html', 'برنامج تسيير المقاولة (ERP)'],
-        ['ar-mouhasaba-fawtara.html', 'الفوترة والمخزون'],
         ['ar-rabt.html', 'الاستيراد والربط'],
         ['ar-amn-al-bayanat.html', 'أمن المعطيات'],
       ]],
       ['mega-solutions', 'المهن', [
         ['ar-safaqat-oumoumia.html', 'الصفقات العمومية'],
-        ['ar.html#metiers', 'البناء والتصنيع والتجارة'],
+        ['ar-awrach-btp.html', 'الأوراش والبناء'],
+        ['ar-tasnii-warcha.html', 'التصنيع والورشة'],
       ]],
     ],
     footer: [
-      ['الحلول', [
+      ['الوحدات', [
+        ['ar-mabiate-tijara.html', 'المبيعات والتجارة'],
+        ['ar-moushtarayat-makhzoun.html', 'المشتريات والمخزون'],
+        ['ar-oujour-paie.html', 'الأجور والرواتب'],
+        ['ar-cheques-lcn.html', 'الشيكات والكمبيالات'],
+        ['ar-mouhasaba-fawtara.html', 'الفوترة والضريبة'],
         ['ar-erp.html', 'برنامج ERP'],
-        ['ar-mouhasaba-fawtara.html', 'الفوترة والمخزون'],
-        ['ar-safaqat-oumoumia.html', 'الصفقات العمومية والأوراش'],
+      ]],
+      ['المهن', [
+        ['ar-safaqat-oumoumia.html', 'الصفقات العمومية'],
+        ['ar-awrach-btp.html', 'الأوراش والبناء'],
+        ['ar-tasnii-warcha.html', 'التصنيع والورشة'],
         ['ar-rabt.html', 'الاستيراد والربط'],
       ]],
-      ['الولوج', [['demo.html', 'طلب تجربة مجانية (بالفرنسية)'], ['ar-tarifs.html', 'الأسعار'], ['ar-amn-al-bayanat.html', 'أمن المعطيات'], ['https://app.mosaid.ma/', 'تسجيل الدخول']]],
+      ['الولوج', [['ar-demo.html', 'اطلب عرضاً تجريبياً'], ['ar-tarifs.html', 'الأسعار'], ['ar-amn-al-bayanat.html', 'أمن المعطيات'], ['https://app.mosaid.ma/', 'تسجيل الدخول']]],
       ['الشركة', [['mailto:contact@mosaid.ma', 'راسل الفريق']]],
     ],
-    langTitle: 'اللغة', contact: 'اتصل بنا', legal: '© 2026 Mosaid. لا يستعمل هذا الموقع ملفات تعريف الارتباط ولا أي أداة لقياس الزيارات.',
+    langTitle: 'اللغة', contact: 'اتصل بنا', legal: '© 2026 Mosaid، من نشر شركة RISMA Technologies SASU. لا يستعمل هذا الموقع ملفات تعريف الارتباط ولا أي أداة لقياس الزيارات.',
   },
   en: {
-    dir: 'ltr', locale: 'en', home: './', homeLabel: 'Mosaid, home (French)', homeName: 'Home',
+    dir: 'ltr', locale: 'en', home: './', homeLabel: 'Mosaid, home (French)', homeName: 'Home', demoHref: 'demo.html',
     skip: 'Skip to content', navLabel: 'Main navigation', openMenu: 'Open the menu', login: 'Sign in',
-    cta: 'Request a trial', announce: 'Try Mosaid free for 30 days', pricing: ['tarifs.html', 'Pricing (in French)'],
+    cta: 'Request a demo', announce: 'Try Mosaid free for 30 days', pricing: ['tarifs.html', 'Pricing (in French)'],
     crumbs: 'Breadcrumb', toc: 'On this page', faq: 'Frequently asked questions', related: 'Read next (in French)',
     endTitle: 'Try it on your own documents', endText: '30 days free with your team, no bank card.',
     articles: ['articles/index.html', 'Articles (French)'],
+    legalLink: 'Legal notice',
     menus: [
-      ['mega-produit', 'Solutions (in French)', [['logiciel-erp-maroc.html', 'ERP software'], ['comptabilite-facturation-maroc.html', 'Invoicing and accounting'], ['logiciel-gestion-stock-achats.html', 'Stock and purchasing']]],
+      ['mega-produit', 'Solutions (in French)', [['logiciel-erp-maroc.html', 'ERP software'], ['comptabilite-facturation-maroc.html', 'Invoicing and accounting'], ['logiciel-gestion-stock-achats.html', 'Stock and purchasing'], ['logiciel-paie-maroc.html', 'Payroll'], ['logiciel-cheques-lcn-maroc.html', 'Cheques and LCN']]],
       ['mega-solutions', 'Trades (in French)', [['logiciel-marches-publics-maroc.html', 'Public tenders'], ['logiciel-btp-suivi-chantier.html', 'Construction'], ['logiciel-gestion-production-atelier.html', 'Workshops']]],
     ],
     footer: [
-      ['In French', [['logiciel-erp-maroc.html', 'ERP software'], ['logiciel-marches-publics-maroc.html', 'Public tenders'], ['comptabilite-facturation-maroc.html', 'Invoicing and accounting']]],
-      ['Access', [['demo.html', 'Request a trial (French form)'], ['https://app.mosaid.ma/', 'Sign in']]],
+      ['In French', [['logiciel-erp-maroc.html', 'ERP software'], ['logiciel-marches-publics-maroc.html', 'Public tenders'], ['comptabilite-facturation-maroc.html', 'Invoicing and accounting'], ['logiciel-paie-maroc.html', 'Payroll'], ['logiciel-cheques-lcn-maroc.html', 'Cheques and LCN']]],
+      ['Access', [['demo.html', 'Request a demo (French form)'], ['https://app.mosaid.ma/', 'Sign in']]],
       ['Company', [['mailto:contact@mosaid.ma', 'Write to the team']]],
     ],
-    langTitle: 'Language', contact: 'Contact', legal: '© 2026 Mosaid. This site uses no cookie and no audience tracking.',
+    langTitle: 'Language', contact: 'Contact', legal: '© 2026 Mosaid, published by RISMA Technologies SASU. This site uses no cookie and no audience tracking.',
   },
 };
 
 const LANG_LINKS = [['fr', './', 'Français'], ['ar', 'ar.html', 'العربية'], ['en', 'erp-software-morocco.html', 'English']];
 
-const link = ([href, label]) => `<li><a href="${href}"${href === 'demo.html' ? ' data-demo' : ''}>${esc(label)}</a></li>`;
+const link = ([href, label]) => `<li><a href="${href}"${href === 'demo.html' || href === 'ar-demo.html' ? ' data-demo' : ''}>${esc(label)}</a></li>`;
 
 // One top bar everywhere (Ali, 2026-11-28): French and Arabic pages reuse the header and the phone menu of
 // their homepage (index.html / ar.html), so clicking a top-bar link never changes the menu. In-page anchors of
@@ -213,7 +232,7 @@ function footer(c, page) {
     <div class="foot__base">
       <img src="img/mosaid_horizontal_color.svg" alt="Mosaid" width="300" height="87" loading="lazy">
       <div class="foot__legal">
-        <nav aria-label="${esc(c.contact)}"><a href="mailto:contact@mosaid.ma"><bdi>contact@mosaid.ma</bdi></a></nav>
+        <nav aria-label="${esc(c.contact)}"><a href="mailto:contact@mosaid.ma"><bdi>contact@mosaid.ma</bdi></a> · <a href="legal.html" hreflang="fr">${esc(c.legalLink)}</a></nav>
         <span>${esc(c.legal)}</span>
       </div>
     </div>
@@ -298,7 +317,7 @@ export function renderPage(page, pages, stamp, dialogs = {}) {
       <h1>${page.h1}</h1>
       <p class="doc__lead">${page.lead}</p>
       ${page.article ? `<p class="doc__date"><time datetime="${page.updated}">${c.published}</time></p>` : ''}
-      <p class="doc__actions"><a class="btn btn--primary btn--lg" href="demo.html" data-demo>${esc(c.cta)}</a> <a class="btn btn--ghost btn--lg" href="${c.pricing[0]}">${esc(c.pricing[1])}</a></p>
+      <p class="doc__actions"><a class="btn btn--primary btn--lg" href="${c.demoHref}" data-demo>${esc(c.cta)}</a> <a class="btn btn--ghost btn--lg" href="${c.pricing[0]}">${esc(c.pricing[1])}</a></p>
     </div>
   </div>
   <div class="wrap doc__wrap">
@@ -308,7 +327,7 @@ export function renderPage(page, pages, stamp, dialogs = {}) {
     ${page.sources?.length ? `<section class="doc__sec sources" id="sources" aria-labelledby="h-sources"><h2 id="h-sources">${c.sources}</h2><ul>${page.sources.map((x) => `<li><bdi>${esc(x)}</bdi></li>`).join('')}</ul></section>` : ''}
     ${page.article ? `<p class="doc__note">${c.disclaimer}</p>` : ''}
     ${related.length ? `<section class="doc__sec" aria-labelledby="h-related"><h2 id="h-related">${esc(c.related)}</h2><ul class="related">${related.map((p) => `<li><a href="${p.file}"><strong>${p.card[0]}</strong><span>${p.card[1]}</span></a></li>`).join('')}</ul></section>` : ''}
-    <aside class="doc__end"><h2>${esc(c.endTitle)}</h2><p>${esc(c.endText)}</p><a class="btn btn--light btn--lg" href="demo.html" data-demo>${esc(c.cta)}</a></aside>
+    <aside class="doc__end"><h2>${esc(c.endTitle)}</h2><p>${esc(c.endText)}</p><a class="btn btn--light btn--lg" href="${c.demoHref}" data-demo>${esc(c.cta)}</a></aside>
   </div>
 </main>`;
   const html = `<!doctype html>
