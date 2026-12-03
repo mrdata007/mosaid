@@ -506,7 +506,8 @@ export const PayslipMentions = z.strictObject({
   employerTaxId: z.string().nullable(),
   employeeName: z.string(),
   employeeCin: z.string().nullable(),
-  employeeCnss: z.string(),
+  /** NULL only for a payslip outside the CNSS (a gérant non assujetti, P1-17 / 1173). */
+  employeeCnss: z.string().nullable(),
   employeeJob: z.string(),
   employeeHiredOn: z.iso.date(),
   paidOn: z.iso.date(),
