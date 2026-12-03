@@ -90,7 +90,7 @@ describe('tables', () => {
     }
   });
 
-  it('turning payroll on seeds the bilingual rubrics once; exempt allowances ship inactive', async () => {
+  it('turning payroll on seeds the bilingual rubrics once; exempt allowances ship active (1175: ceilings loaded)', async () => {
     const rows = await q<{ code: string; label_fr: string; label_ar: string; kind: string; active: boolean; in_ir_base: boolean }>(
       as(a, 'rh'), 'SELECT code, label_fr, label_ar, kind, active, in_ir_base FROM app.pay_rubrics_list()');
     // Exactly the line codes the C3 engine emits (0955 app._payroll_compute), plus the exempt allowances
@@ -99,15 +99,19 @@ describe('tables', () => {
       'base', 'absence', 'days', 'hours', 'hs_day', 'hs_night', 'hs_rest_day', 'hs_rest_night', 'conge_paye', 'jour_ferie_paye',
       'jour_ferie_travaille', 'anciennete', 'prime_imposable', 'indemnite_transport', 'prime_panier', 'indemnite_representation',
       // 0974 (D2 / D4): the health insurance employee share and the expense refund, typed by RH.
-      'cnss', 'amo', 'cimr', 'assurance_sante', 'ir', 'avance', 'remboursement_frais', 'cnss_employer', 'allocations_familiales',
+      'cnss', 'amo', 'cimr', 'assurance_sante', 'ir', 'avance', 'remboursement_frais',
+      // 1175 R2: the rounding of the net to pay up to the whole dirham ("Arrondies"), after the net.
+      'arrondi_net', 'cnss_employer', 'allocations_familiales',
       'amo_employer', 'tfp', 'cimr_employer',
     ]);
     expect(rows.filter((r) => /[0-9%]/.test(r.code + r.label_fr + r.label_ar)).map((r) => r.code)).toEqual([]);
     expect(rows.every((r) => r.label_fr.length > 0 && /[؀-ۿ]/.test(r.label_ar))).toBe(true);
-    expect(rows.filter((r) => !r.active).map((r) => r.code)).toEqual(['indemnite_transport', 'prime_panier', 'indemnite_representation']);
+    // 1175 R4: the three exempt allowances ship active (before: inactive, no ceiling row); a run uses them once the
+    // payroll.exempt_allowances row is signed (parameter_missing until then).
+    expect(rows.filter((r) => !r.active).map((r) => r.code)).toEqual([]);
     expect(rows.filter((r) => r.kind !== 'gain').every((r) => !r.in_ir_base)).toBe(true);
     await q(as(a, 'owner'), 'SELECT app.set_payroll_enabled(true)');
-    expect(await q(as(a, 'owner'), 'SELECT * FROM app.pay_rubrics_list()')).toHaveLength(28); // 26 before 0974
+    expect(await q(as(a, 'owner'), 'SELECT * FROM app.pay_rubrics_list()')).toHaveLength(29); // 26 before 0974, 28 before 1175 (arrondi_net)
     // The company that never turned payroll on has no rubric.
     expect(await t.asAdmin((x) => x('SELECT 1 FROM pay_rubrics WHERE company_id = $1', [off.companyId]))).toEqual([]);
   });
