@@ -89,14 +89,20 @@ INSERT INTO public.audit_read_rules (table_name, permission_code) VALUES ('payro
 -- Internal: no grant; callers have passed app._payroll_guard / app._payroll_wall.
 -- ---------------------------------------------------------------------------------------------
 CREATE FUNCTION app._payroll_opening_ytd(p_company uuid, p_employee uuid, p_year integer) RETURNS public.payroll_opening_ytd
-  LANGUAGE sql STABLE
+  LANGUAGE plpgsql STABLE
   SET search_path = app, public, pg_temp
   AS $$
-  SELECT o.* FROM public.payroll_opening_ytd o
-   WHERE o.company_id = p_company AND o.employee_id = p_employee AND o.year = p_year
-   ORDER BY o.version DESC
-   LIMIT 1
-$$;
+DECLARE
+  o public.payroll_opening_ytd%ROWTYPE;
+BEGIN
+  -- Every function that names a payroll table refuses an AI channel first (0950), internal ones included.
+  PERFORM app._payroll_wall();
+  SELECT x.* INTO o FROM public.payroll_opening_ytd x
+   WHERE x.company_id = p_company AND x.employee_id = p_employee AND x.year = p_year
+   ORDER BY x.version DESC
+   LIMIT 1;
+  RETURN o;
+END $$;
 ALTER FUNCTION app._payroll_opening_ytd(uuid, uuid, integer) OWNER TO app_owner;
 REVOKE ALL ON FUNCTION app._payroll_opening_ytd(uuid, uuid, integer) FROM PUBLIC, app_user;
 
@@ -123,6 +129,7 @@ DECLARE
   v_fp jsonb;               -- the year's payroll.professional_expenses row
   v_top numeric;            -- the top rate of the year's payroll.ir_brackets (basis points)
 BEGIN
+  PERFORM app._payroll_wall();
   PERFORM 1 FROM public.employees e WHERE e.company_id = c AND e.id = p_employee FOR UPDATE;
   IF NOT FOUND THEN
     RAISE EXCEPTION 'not_found';
