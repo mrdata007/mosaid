@@ -5,7 +5,7 @@
 //
 // Safety: no database at all. The CLI refuses to start when a database URL or production is in its
 // environment (assertSafeEnv), and the prompt set is loaded only from api/test/fixtures/ai-eval, where
-// every file must say "fictitious": true and must not name the pilot company.
+// every file must say "fictitious": true and must not hold a real record id.
 import { existsSync, readdirSync, readFileSync, realpathSync } from 'node:fs';
 import { join, relative, resolve, sep } from 'node:path';
 import { estimateCostUsd } from '../router/cost.js';
@@ -83,8 +83,9 @@ export function assertSafeEnv(env: Record<string, string | undefined>): void {
 
 /** The only place a prompt set may come from. */
 export const FIXTURE_ROOT = resolve(import.meta.dirname, '../../../test/fixtures/ai-eval');
-/** The pilot company (live data): never in a fixture. */
-const LIVE_MARKERS = [/49ab0e08/i];
+/** Live data markers: a real record id (UUID, or its first 8-4 hex groups) is never in a fixture; fictitious
+ * cases need none. No real company is named in code either. */
+const LIVE_MARKERS = [/\b[0-9a-f]{8}-[0-9a-f]{4}\b/i];
 
 function readJson(path: string): unknown {
   const raw = readFileSync(path, 'utf8');

@@ -383,7 +383,7 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
   let aiRoutes: RouteTable | undefined;
   let aiPrices: Record<string, Price> | undefined;
   try {
-    aiRoutes = loadRoutes(e.AI_ROUTES);
+    aiRoutes = loadRoutes(e.AI_ROUTES, { production: e.NODE_ENV === 'production' });
   } catch {
     bad.push('AI_ROUTES');
   }

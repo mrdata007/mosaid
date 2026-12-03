@@ -36,6 +36,6 @@ export function realAdaptersFromEnv(env: Record<string, string | undefined>): Pa
   return out;
 }
 
-export { createRouter, RouterError, FORBIDDEN_TOOL, type ModelRouter, type RoutedAnswer, type CompleteOptions } from './router.js';
-export { DEFAULT_ROUTES, DEFAULT_PRICES, loadRoutes, loadPrices, validateRoutes, RouteConfigError } from './routes.js';
+export { createRouter, RouterError, FORBIDDEN_TOOL, type ModelRouter, type RoutedAnswer, type CompleteOptions, type CallPolicy, type PlannedAttempt } from './router.js';
+export { DEFAULT_ROUTES, DEFAULT_PRICES, MAY_LEAVE, loadRoutes, loadPrices, validateRoutes, RouteConfigError } from './routes.js';
 export { estimateCostUsd, pinoUsageLogger, type UsageRecord, type UsageLogger } from './cost.js';

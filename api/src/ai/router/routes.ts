@@ -48,6 +48,30 @@ export const DEFAULT_ROUTES: RouteTable = {
   nightly_summary: { ...OFF, modelSource: 'fixed', fallback: null },
 };
 
+/**
+ * Which workflows may send data to an outside model provider at all (anthropic, google*, bedrock). This
+ * is the existing allow-list, unchanged: the AI tasks the database counts and caps (ai_usage.task 0850:
+ * tender_read, tender_go = tender_advice, inbox_read, voice_chat, text_chat, with actions_read = the text
+ * chat's read tools) plus notice_parse (public tender notices, platform switch, no company data). Every
+ * other workflow stays local ('off' or the 'fake' test adapter) until a reviewed code change adds it here.
+ */
+export const MAY_LEAVE: Readonly<Record<WorkflowName, boolean>> = Object.freeze({
+  voice_chat: true,
+  text_chat: true,
+  actions_read: true,
+  actions_draft: false,
+  actions_commit: false,
+  inbox_read: true,
+  tender_read: true,
+  tender_scan: false,
+  tender_advice: true,
+  notice_parse: true,
+  nightly_summary: false,
+});
+
+/** Providers that never send anything outside the server. */
+export const LOCAL_PROVIDERS: readonly ProviderName[] = ['off', 'fake'];
+
 /** Tiers each provider can honour today. */
 export const PROVIDER_TIERS: Record<ProviderName, readonly Tier[]> = {
   off: ['standard'],
@@ -145,10 +169,15 @@ function checkTarget(t: ModelTarget, where: string, bad: string[], allowNullMode
 }
 
 /** Every rule a route table must keep (the defaults pass it; a test says so). */
-export function validateRoutes(table: RouteTable): void {
+export function validateRoutes(table: RouteTable, opts: { production?: boolean } = {}): void {
   const bad: string[] = [];
   for (const w of WORKFLOWS) {
     const r = table[w];
+    const targets: [ModelTarget, string][] = [[r, w], ...(r.fallback ? [[r.fallback, `${w}.fallback`] as [ModelTarget, string]] : []), ...(r.escalation ? [[r.escalation.strong, `${w}.escalation`] as [ModelTarget, string]] : [])];
+    // A workflow off never calls its fallback / escalation; once on, none of its targets may leave unless allowed.
+    if (r.provider !== 'off' && !MAY_LEAVE[w] && targets.some(([t]) => !LOCAL_PROVIDERS.includes(t.provider))) bad.push(`${w}.leave`);
+    // The fake adapter answers scripted text: never on a production server.
+    if (opts.production && targets.some(([t]) => t.provider === 'fake')) bad.push(`${w}.fake`);
     // A null model is only allowed where a switch names it at run time.
     checkTarget(r, w, bad, r.modelSource !== 'fixed');
     if (r.fallback) checkTarget(r.fallback, `${w}.fallback`, bad, false);
@@ -164,7 +193,7 @@ export function validateRoutes(table: RouteTable): void {
  * The route table from AI_ROUTES (absent or empty = the defaults, unchanged). An override changes only
  * the fields it names; options merge over the default options.
  */
-export function loadRoutes(raw: string | undefined): RouteTable {
+export function loadRoutes(raw: string | undefined, opts: { production?: boolean } = {}): RouteTable {
   const table: RouteTable = structuredClone(DEFAULT_ROUTES);
   if (raw === undefined || raw.trim() === '') return table;
   let json: unknown;
@@ -192,7 +221,7 @@ export function loadRoutes(raw: string | undefined): RouteTable {
       ...(o.escalation !== undefined ? { escalation: o.escalation } : {}),
     };
   }
-  validateRoutes(table);
+  validateRoutes(table, opts);
   return table;
 }
 

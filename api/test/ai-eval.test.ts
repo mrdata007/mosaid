@@ -110,7 +110,7 @@ describe('safety', () => {
     expect(() => assertSafeEnv({ DATABASE_URL: 'postgres://u:secretpw@h/db' })).toThrow(/^(?!.*secretpw)/);
   });
 
-  it('loads fixtures only from api/test/fixtures/ai-eval, marked fictitious, never naming the pilot company', () => {
+  it('loads fixtures only from api/test/fixtures/ai-eval, marked fictitious, never holding a real record id', () => {
     const outside = join(tmp, 'outside');
     mkdirSync(join(outside, 'cases'), { recursive: true });
     writeFileSync(join(outside, 'suite.json'), readFileSync(join(FIXTURE_ROOT, 'suite.json')));
@@ -123,7 +123,7 @@ describe('safety', () => {
     writeFileSync(join(root, 'cases', 'a.json'), JSON.stringify({ fictitious: true, cases: [] }));
     expect(() => loadSuite(root, root)).toThrow(/does not say "fictitious": true/);
     writeFileSync(join(root, 'suite.json'), JSON.stringify(base));
-    writeFileSync(join(root, 'cases', 'a.json'), JSON.stringify({ fictitious: true, cases: [{ id: 'x', lang: 'fr', domain: 'shop', workflow: 'text_chat', prompt: 'company 49ab0e08-0000', expect: { tool: null } }] }));
+    writeFileSync(join(root, 'cases', 'a.json'), JSON.stringify({ fictitious: true, cases: [{ id: 'x', lang: 'fr', domain: 'shop', workflow: 'text_chat', prompt: 'company 1a2b3c4d-5e6f-0000', expect: { tool: null } }] }));
     expect(() => loadSuite(root, root)).toThrow(/names live data/);
     writeFileSync(join(root, 'cases', 'a.json'), JSON.stringify({ fictitious: true, cases: [{ id: 'x', lang: 'fr', domain: 'shop', workflow: 'text_chat', prompt: 'p', expect: { tool: 'paie_lire' } }] }));
     expect(() => loadSuite(root, root)).toThrow(/undeclared tool/);
@@ -149,5 +149,9 @@ describe('CLI', () => {
     await expect(main(['--real'], {}, () => {})).rejects.toThrow(/add --yes/);
     await expect(main(['--real', '--yes'], { GEMINI_API_KEY: 'k' }, () => {})).rejects.toThrow('refused: no credentials for bedrock');
     await expect(main([], { DATABASE_URL: 'postgres://x' }, () => {})).rejects.toThrow(/^refused: DATABASE_URL/);
+    // CI: never a paid call, even with --yes and keys present.
+    for (const CI of ['true', '1']) {
+      await expect(main(['--real', '--yes'], { CI, GEMINI_API_KEY: 'k', AWS_REGION: 'r', AWS_BEARER_TOKEN_BEDROCK: 'b' }, () => {})).rejects.toThrow('refused: --real is never run in CI');
+    }
   });
 });

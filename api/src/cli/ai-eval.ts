@@ -100,6 +100,8 @@ export function oracleAdapters(suite: EvalSuite): Partial<Record<ProviderName, C
 export async function main(argv: readonly string[], env: Record<string, string | undefined>, write: (s: string) => void): Promise<number> {
   assertSafeEnv(env);
   const args = parseArgs(argv);
+  // CI never pays for a model call: --real is refused there whatever the flags.
+  if (args.real && env.CI !== undefined && env.CI !== '' && env.CI !== 'false') throw new Error('refused: --real is never run in CI (fake run only)');
   if (args.real && !args.yes) throw new Error('refused: --real calls paid models; add --yes once the spend is approved');
   let suite = loadSuite(args.dir);
   if (args.limit !== null) suite = { ...suite, cases: suite.cases.slice(0, args.limit) };
