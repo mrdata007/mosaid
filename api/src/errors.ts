@@ -154,6 +154,8 @@ const CONFLICT: readonly DbCode[] = [
   'rib_invalid',
   'transfer_already_paid',
   'transfer_exists',
+  // 1171 (P1-12)
+  'wages_in_transfer_file',
   // W4-4 (1030)
   'occasional_cheque_unsupported',
   // 1120 CNSS e-BDS
