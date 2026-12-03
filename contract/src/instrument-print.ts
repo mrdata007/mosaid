@@ -31,11 +31,37 @@ export const PrintPaperSchema = z.strictObject({
   draweeAddress: z.string().optional(), draweeBranch: z.string().optional()
 });
 export const PrintMode = z.enum(['live', 'scale', 'position']);
-export const PrintSnapshot = z.strictObject({ layout: InstrumentLayoutSchema, profile: PrintProfileSchema, paper: PrintPaperSchema, mode: PrintMode });
+export const PrintSnapshot = z.strictObject({
+  layout: InstrumentLayoutSchema, profile: PrintProfileSchema, paper: PrintPaperSchema, mode: PrintMode, deliveryId: Id.optional(),
+});
 export const PrinterLookup = z.strictObject({ bookId: Id, printer: z.string().trim().min(1).max(80) });
 export const PrinterSave = PrinterLookup.extend({ settings: PrintProfileSchema });
 export const SpecimenRequest = z.strictObject({ profileId: Id, mode: z.enum(['scale', 'position']), lang: PrintLanguage });
 export const PrintJobId = z.strictObject({ id: Id });
+const LeafNumber = z.string().regex(/^[0-9]+$/);
+const Reason = z.string().trim().min(1).max(500);
+const LivePaper = z.strictObject({
+  paperId: Id, number: LeafNumber, previousJobId: Id.optional(), reprintReason: Reason.optional()
+});
+export const LivePrint = z.strictObject({ profileId: Id, papers: z.array(LivePaper).min(1).max(25) })
+  .refine(p => new Set(p.papers.map(i => i.paperId)).size === p.papers.length);
+export const PrintAnswer = z.discriminatedUnion('answer', [
+  z.strictObject({ jobId: Id, answer: z.literal('ok'), receivedHash: z.string().regex(/^[0-9a-f]{64}$/) }),
+  z.strictObject({ jobId: Id, answer: z.enum(['spoiled','lost','nothing_out']), reason: Reason, photoFileId: Id.optional() }),
+]);
+export const PrintHistory = z.array(z.strictObject({
+  jobId: Id, number: LeafNumber, state: z.enum(['printing','printed','spoiled','lost','used']),
+  answer: z.enum(['ok','nothing_out','spoiled','lost']).nullable(), reason: z.string().nullable(),
+  photoFileId: Id.nullable(), reprintReason: z.string().nullable(), current: z.boolean(),
+}));
+export const InstrumentGive = z.strictObject({
+  clientEventId: Id, paperId: Id, number: LeafNumber, handwritten: z.boolean().default(false),
+  givenTo: z.string().trim().min(1).max(200).optional(), receiptFileId: Id.optional(),
+});
+export const InstrumentOutcome = z.strictObject({
+  clientEventId: Id, paperId: Id, outcome: z.enum(['cashed','rejected','cancelled']), on: IsoDate,
+  reason: Reason.optional(), noticeReceivedOn: IsoDate.optional(),
+});
 export const SpecimenConfirmation = z.strictObject({ checkedAgainstRealLeaf: z.boolean().default(false) });
 export const PrinterStatus = z.strictObject({
   id: Id.nullable(), layoutId: Id, layout: InstrumentLayoutSchema,

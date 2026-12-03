@@ -11,7 +11,7 @@ Mosaid is an AI ERP for Moroccan small businesses (construction and aménagement
 ## 0. Rules that win over everything
 
 1. **Safety rules §0 of the base brief all stand.** Local only, fake data only, no secrets in reports, no outside providers.
-2. **Never touch the live server** (2.31.160.130, mosaid.ma, app/api/mcp/admin.mosaid.ma), Brevo, Meta/WhatsApp, Google AI Studio, Anthropic, Hetzner, or the public tender portal (marchespublics.gov.ma).
+2. **Never touch the live server** (<live server>, mosaid.ma, app/api/mcp/admin.mosaid.ma), Brevo, Meta/WhatsApp, Google AI Studio, Anthropic, Hetzner, or the public tender portal (marchespublics.gov.ma).
 3. **No paid AI calls from the app under test.** Keep `INBOX_READER` unset or `fake`. No `ANTHROPIC_API_KEY`, `GEMINI_API_KEY`, `MISTRAL_API_KEY` or `RECOVERY_*` in the test stack. (Your own Gemini usage as the tester is Ali's account; keep it reasonable.)
 4. **Git:** never push, never merge into `main`, never force anything, never rewrite history, never delete a branch. Each fix is its own branch `gemini/fix-<finding-id>` made from the current local `main`. The Claude lead merges.
 5. **Never delete files.** Move them to `C:\dev\moussaid\_to_delete\`.

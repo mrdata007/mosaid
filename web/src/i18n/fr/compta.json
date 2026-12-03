@@ -138,12 +138,25 @@
     "updateBankBalance": "Mettre à jour le solde",
     "bankAccountsLink": "Comptes bancaires",
     "reconcileLink": "Rapprocher",
+    "cashDeposit": "Versement en banque",
     "bankBalanceDialog": {
       "title": "Solde bancaire",
+      "bankAccount": "Compte bancaire",
+      "chooseBankAccount": "Choisir un compte bancaire",
       "date": "Date du relevé",
       "amount": "Solde (DH)",
       "save": "Enregistrer",
       "saved": "Solde bancaire enregistré."
+    },
+    "cashDepositDialog": {
+      "title": "Versement de la caisse en banque",
+      "register": "Caisse",
+      "bankAccount": "Compte bancaire",
+      "amount": "Montant (DH)",
+      "date": "Date du versement",
+      "note": "Note",
+      "save": "Enregistrer le versement",
+      "saved": "Versement en banque enregistré."
     },
     "empty": "Rien à afficher ici avec vos droits.",
     "buckets": {
@@ -488,6 +501,8 @@
       "method": "Mode de paiement",
       "register": "Caisse",
       "chooseRegister": "Choisir une caisse",
+      "bankAccount": "Compte bancaire",
+      "chooseBankAccount": "Choisir un compte bancaire",
       "cashAutoHint": "Le paiement sera enregistré dans la caisse par défaut ou la seule caisse active.",
       "amount": "Montant",
       "date": "Date de paiement",
@@ -503,7 +518,8 @@
       "paidOn": "Saisissez la date du paiement.",
       "number": "Saisissez le numéro du chèque ou de la LCN.",
       "dueDate": "Indiquez la date d'échéance de la LCN.",
-      "register": "Choisissez la caisse qui reçoit les espèces."
+      "register": "Choisissez la caisse qui reçoit les espèces.",
+      "bankAccount": "Choisissez le compte bancaire concerné."
     },
     "status": {
       "date": "Date",
@@ -606,7 +622,8 @@
       "supplier_discount_original_required": "Associez cet avoir à sa facture d’origine et indiquez la ligne concernée.",
       "supplier_discount_account_unavailable": "Vérifiez le compte de la ligne d’origine et le compte de remise avec votre comptable. Le compte de remise doit être actif et accepter les écritures.",
       "supplier_discount_stock_return": "Retirez les quantités retournées pour enregistrer une remise. S’il y a un retour physique, choisissez le motif « Retour ».",
-      "duplicate_document": "Ce numéro de facture est déjà comptabilisé pour ce fournisseur : rien n'a été enregistré. Ouvrez la facture existante, ou corrigez le numéro de ce brouillon."
+      "duplicate_document": "Ce numéro de facture est déjà comptabilisé pour ce fournisseur : rien n'a été enregistré. Ouvrez la facture existante, ou corrigez le numéro de ce brouillon.",
+      "issued_paper_managed": "Ce chèque ou cette LCN a déjà été remis au fournisseur : rien n'a été modifié. Enregistrez son sort (encaissé, rejeté ou annulé) dans le module Chèques."
     }
   },
   "attach": {
@@ -826,6 +843,43 @@
     }
   },
   "issuedCheque": {
+    "outcomeDay": "Date du résultat",
+    "noticeOn": "Date de réception de l’injonction bancaire",
+    "billChanged": "Cette facture a déjà été réglée ou réservée. Vérifiez son solde avant d’imprimer.",
+    "settlementChanged": "Le montant net ne correspond plus à la retenue à la source. Vérifiez le règlement.",
+    "numberChanged": "Ce numéro de formule n’est plus disponible. Vérifiez le carnet.",
+    "stateChanged": "Le papier a changé d’état. Consultez son dernier résultat.",
+    "liveRegister": "Imprimer ou suivre un papier enregistré",
+    "savedPaper": "Papier enregistré",
+    "noPapers": "Aucun papier dans ce carnet.",
+    "confirmNumber": "J’ai vérifié le numéro de la formule",
+    "reprintReason": "Motif de la réimpression",
+    "livePrint": "Imprimer en taille réelle (100 %)",
+    "reprint": "Imprimer sur la nouvelle formule",
+    "replacePrinted": "Remplacer la formule imprimée",
+    "printOk": "Bien imprimé",
+    "lostDownload": "Le PDF n’a pas été reçu dans cet onglet. Déclarez le sort de la formule avant d’en imprimer une nouvelle.",
+    "reportLeaf": "Signaler une perte ou un incident",
+    "printFailure": "Que s’est-il passé ?",
+    "spoiled": "Formule annulée",
+    "lost": "Formule perdue",
+    "nothing_out": "Rien n’est sorti",
+    "reason": "Motif",
+    "photo": "Photo facultative de la formule",
+    "retire": "Retirer cette formule du carnet",
+    "give": "Confirmer la remise",
+    "handwritten": "Déclarer la remise manuscrite",
+    "opposition": "Faites opposition auprès de la banque.",
+    "noLeaf": "Ce carnet n’a plus de formule libre.",
+    "printing": "À confirmer",
+    "printed": "Imprimé",
+    "used": "Remis",
+    "cashed": "Encaissé",
+    "rejected": "Impayé",
+    "cancelled": "Annulé",
+    "outcome": "Sort du papier remis",
+    "saveOutcome": "Enregistrer le résultat",
+    "reservedBill": "Chèque préparé sur cette facture",
     "calibration": "Régler une imprimante",
     "formBook": "Carnet à calibrer",
     "cheque": "Chèque",
@@ -920,6 +974,7 @@
       "bank": "Banque"
     },
     "fields": {
+      "bankAccount": "Compte bancaire",
       "bank": "Banque",
       "account": "Compte",
       "depositedOn": "Date du dépôt",

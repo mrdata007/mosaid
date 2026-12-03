@@ -518,6 +518,8 @@ export const WARNING_CODES = [
   'partial_month_divisor', 'declared_days_capped',
   // W4-3 Fable review: typed absence on top of a proration (blocking); declared days typed for a prorated person
   'partial_month_and_absence', 'declared_days_override',
+  // 1178: the opening year to date of a mid-year start: missing for someone hired earlier this year; too many months
+  'opening_ytd_missing', 'opening_ytd_months_over',
   // engine (0955)
   'absence_exceeds_month', 'below_smig', 'cimr_rate_missing', 'negative_taxable_base', 'negative_net_to_pay', 'declared_days_over',
 ] as const;
@@ -540,9 +542,16 @@ export const REFUSAL_CODES = [
   'later_regularisation_posted',
   // C7 (0976): a payslip mention missing at the first print
   'payslip_incomplete',
+  'advance_exceeded', 'payments_exist', 'over_allocated', 'insufficient_cash', 'rib_missing', 'rib_invalid',
+  'simt_emitter_code_missing', 'simt_name_empty', 'transfer_already_paid', 'transfer_exists', 'run_empty',
+  // 1171 (P1-12): cash / cheque wages for people in the exported, not voided transfer file
+  'wages_in_transfer_file',
+  'invalid_amount', 'invalid_date', 'period_locked', 'year_closed',
   // W4-3 for W4-2 (#252): posting refused (run_blocked, detail cnss_subject) for a person outside the CNSS whose
   // preview still has CNSS lines (computed before the switch reached the run): a sentence, never the raw detail
   'run_blocked_cnss_subject',
+  // 1177: the opening year to date is locked once a payslip of the year is posted; exempt amounts above the exempt part
+  'opening_ytd_locked', 'opening_ytd_exempt_over',
 ] as const;
 export type RefusalCode = (typeof REFUSAL_CODES)[number] | 'network' | 'other';
 
@@ -551,6 +560,10 @@ export function refusalOf(e: unknown): RefusalCode {
   if (e.code === 'network' || e.status >= 500) return 'network';
   if (e.code === 'run_blocked' && e.detail?.startsWith('cnss_subject')) return 'run_blocked_cnss_subject';
   return (REFUSAL_CODES as readonly string[]).includes(e.code) ? (e.code as RefusalCode) : 'other';
+}
+
+export function refusalDetailOf(e: unknown): string | undefined {
+  return e instanceof ApiFailure ? e.detail : undefined;
 }
 
 /** After these refusals what is on screen is out of date: read the run again. */
@@ -614,6 +627,29 @@ export function cimrSettingsBody(rows: readonly SettingsRow[], d: CimrDraft): Om
     salaryBankAccountId: base?.salaryBankAccountId ?? null,
     cnssHoursRounding: base?.cnssHoursRounding ?? null,
     cimrProduct: d.product,
+  };
+}
+
+/** Saves the dedicated 6-character SIMT emitter code in payroll_settings without altering the CIMR contract. */
+export function simtSettingsBody(rows: readonly SettingsRow[], rawCode: string, now: Date): Omit<SettingsInput, 'clientEventId'> | 'simt_code' {
+  const trimmed = rawCode.trim().toUpperCase();
+  if (trimmed !== '' && !/^[A-Z0-9]{6}$/.test(trimmed)) return 'simt_code';
+  const ym = { year: now.getFullYear(), month: now.getMonth() + 1 };
+  const base = settingsInEffect(rows, ym);
+  return {
+    validFrom: `${monthInputOf(ym)}-01`,
+    monthlyHours: base?.monthlyHours ?? null,
+    hoursPerDay: base?.hoursPerDay ?? null,
+    absenceDivisorDays: base?.absenceDivisorDays ?? null,
+    irRounding: base?.irRounding ?? null,
+    amoSolidarityOnly: base?.amoSolidarityOnly ?? false,
+    cimrEmployeeBp: base?.cimrEmployeeBp ?? null,
+    cimrEmployerBp: base?.cimrEmployerBp ?? null,
+    workAccidentBp: base?.workAccidentBp ?? null,
+    salaryBankAccountId: base?.salaryBankAccountId ?? null,
+    cnssHoursRounding: base?.cnssHoursRounding ?? null,
+    cimrProduct: base?.cimrProduct ?? null,
+    simtEmitterCode: trimmed,
   };
 }
 

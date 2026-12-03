@@ -6,9 +6,10 @@
 // draft; Arabic right to left. No op outside the C2 / C4 payroll ops is ever called.
 import {
   mePermissions,
+  payrollAdvanceGive,
+  payrollAdvancesList,
   payrollEmployeeProfile,
-  payrollSettingsList,
-  payrollSettingsSet,
+  payrollPaymentSources,
   payrollPayslipsList,
   payrollRubricsList,
   payrollRunCancel,
@@ -17,7 +18,13 @@ import {
   payrollRunFill,
   payrollRunGet,
   payrollRunOpen,
+  payrollRunPay,
+  payrollRunPaymentsList,
   payrollRunsList,
+  payrollSettingsList,
+  payrollSettingsSet,
+  payrollTransferBatchesList,
+  payrollTransferBatchVoid,
   type OpInput,
   type OpOutput,
 } from '@erp/contract';
@@ -48,7 +55,7 @@ const USER = '00000000-0000-4000-8000-00000000b001';
 
 const VIEW = ['employees.view', 'wages.view', 'payroll.view'];
 const RH = [...VIEW, 'employees.edit', 'wages.edit', 'payroll.prepare'];
-const OWNER = [...RH, 'payroll.check', 'payroll.post'];
+const OWNER = [...RH, 'payroll.check', 'payroll.post', 'payroll.pay'];
 const PAYROLL_OPS = new Set(['payroll.runs_list', 'payroll.run_get', 'payroll.run_open', 'payroll.run_fill', 'payroll.run_compute', 'payroll.run_check', 'payroll.run_cancel', 'payroll.rubrics_list', 'payroll.employee_profile',
   'payroll.settings_list', 'payroll.settings_set',
   // C7: a posted run lists its payslips
@@ -133,6 +140,9 @@ RUBRICS.push(
     inIrBase: false, inSeniorityBase: false, ledgerKey: 'payroll_allowances', system: true, active: false, behaviour: 'exempt_allowance', exemptCode: 'transport' },
   { id: '00000000-0000-4000-8000-0000000d0102', code: 'assurance_sante', labelFr: 'Assurance maladie, part salariale', labelAr: 'التأمين الصحي، حصة الأجير', kind: 'deduction',
     inCnssBase: false, inIrBase: false, inSeniorityBase: false, ledgerKey: 'payroll_insurance', system: true, active: true, behaviour: 'health_insurance', exemptCode: null },
+  // 1175: the rounding of the net to pay ("Arrondies"), a system gain after the net.
+  { id: '00000000-0000-4000-8000-0000000d0104', code: 'arrondi_net', labelFr: 'Arrondies', labelAr: 'فرق التقريب', kind: 'gain', inCnssBase: false,
+    inIrBase: false, inSeniorityBase: false, ledgerKey: 'payroll_wages', system: true, active: true, behaviour: null, exemptCode: null },
   { id: '00000000-0000-4000-8000-0000000d0103', code: 'remboursement_frais', labelFr: 'Remboursement de frais justifiés', labelAr: 'استرجاع مصاريف مثبتة', kind: 'refund',
     inCnssBase: false, inIrBase: false, inSeniorityBase: false, ledgerKey: 'payroll_allowances', system: true, active: true, behaviour: null, exemptCode: null },
 );
@@ -141,7 +151,7 @@ type SettingsRow = OpOutput<typeof payrollSettingsList>[number];
 const SETTINGS: SettingsRow[] = [{
   id: '00000000-0000-4000-8000-00000000e501', validFrom: '2026-01-01', monthlyHours: '191.00', hoursPerDay: null, absenceDivisorDays: 26, irRounding: 'centime',
   amoSolidarityOnly: false, cimrEmployeeBp: 600, cimrEmployerBp: 780, workAccidentBp: null, salaryBankAccountId: null, cnssHoursRounding: null,
-  updatedAt: '2026-01-02T09:00:00.000Z', cimrProduct: 'al_kamil',
+  updatedAt: '2026-01-02T09:00:00.000Z', cimrProduct: 'al_kamil', simtEmitterCode: null,
 }];
 
 // W4-3: E(4) a day worker on timesheets (daily presence), E(5) monthly staff who joined during the month.
@@ -202,6 +212,29 @@ function strict(e: FixtureEntry): FixtureEntry {
 
 type Routes = Record<string, Answer | Answer[] | ((body: unknown) => Answer)>;
 
+const BANK_ID = '00000000-0000-4000-8000-00000000ba01';
+const CASH_ID = '00000000-0000-4000-8000-00000000ca01';
+
+const SOURCES: OpOutput<typeof payrollPaymentSources> = {
+  bankAccounts: [{ id: BANK_ID, label: 'Compte Principal', bankName: 'BMCE', ribLast4: '1296', isDefault: true }],
+  cashRegisters: [{ id: CASH_ID, name: 'Caisse Siège' }],
+  defaultBankAccountId: BANK_ID,
+  today: '2026-11-30',
+};
+
+const PAYMENTS_EMPTY: OpOutput<typeof payrollRunPaymentsList> = {
+  runId: RUN,
+  number: 'PAIE-2026-0001',
+  status: 'valide',
+  totals: {
+    wages: { dueCentimes: 608_430, paidCentimes: 0, remainingCentimes: 608_430 },
+    cnss: { dueCentimes: 95_450, paidCentimes: 0, remainingCentimes: 95_450 },
+    ir: { dueCentimes: 12_000, paidCentimes: 0, remainingCentimes: 12_000 },
+    cimr: { dueCentimes: 0, paidCentimes: 0, remainingCentimes: 0 },
+  },
+  payments: [],
+};
+
 function renderAt(path: string, o: { permissions?: string[]; first?: FixtureEntry[]; get?: (id: string) => Run; routes?: Routes } = {}) {
   const get = o.get ?? ((id: string) => (id === PREV ? prevRun() : run()));
   const transport = fixtureTransport([
@@ -215,9 +248,15 @@ function renderAt(path: string, o: { permissions?: string[]; first?: FixtureEntr
     strict(fixture(payrollRunFill, { id: '00000000-0000-4000-8000-00000000c009' })),
     strict(fixture(payrollRunCompute, { included: 2, excluded: 1, blocking: 1 })),
     strict(fixture(payrollRunCheck, { id: RUN })),
-    ...[fixture(payrollRunCancel, { id: RUN })].map(strict),
+    strict(fixture(payrollRunCancel, { id: RUN })),
     strict(fixture(payrollSettingsList, SETTINGS)),
     strict(fixture(payrollSettingsSet, { id: '00000000-0000-4000-8000-00000000e502' })),
+    strict(fixture(payrollPaymentSources, SOURCES)),
+    strict(fixture(payrollAdvancesList, [])),
+    strict(fixture(payrollAdvanceGive, { id: '00000000-0000-4000-8000-00000000ad01' })),
+    strict(fixture(payrollRunPaymentsList, PAYMENTS_EMPTY)),
+    strict(fixture(payrollRunPay, { id: '00000000-0000-4000-8000-00000000fa01' })),
+    strict(fixture(payrollTransferBatchesList, [])),
     ...companyServer({ isOwner: true }),
   ], { 'GET /v1/web/session': { status: 200, body: { state: 'signed_in', displayName: 'Samir Démo' } }, ...o.routes });
   const router = createMemoryRouter(appRoutes(), { initialEntries: [path] });
@@ -425,6 +464,23 @@ describe('Paie screens', { timeout: 60_000 }, () => {
     expect(await within(changes).findByText('RIB changé depuis la dernière paie', {}, T)).toBeInTheDocument();
   });
 
+  it('a person card: Arrondies is shown after the net, never among the gains (1175)', async () => {
+    const a = amina();
+    const rounded: Person = { ...a, lines: [...a.lines, line('arrondi_net', 'gain', 6, { gainCentimes: 70 })],
+      totals: { ...a.totals!, net_to_pay_centimes: 608_500, net_rounding_centimes: 70 } };
+    renderAt(at('calcul', `&p=${E(1)}`), { get: (id) => (id === PREV ? prevRun() : run({ people: [rounded] })) });
+    expect(await screen.findByRole('heading', { name: 'Amina Démo' }, T)).toBeInTheDocument();
+    const gains = await screen.findByRole('region', { name: 'Gains' });
+    expect(await within(gains).findByText('Salaire de base', {}, T)).toBeInTheDocument();
+    expect(within(gains).queryByText('Arrondies')).toBeNull();
+    const deductions = screen.getByRole('region', { name: 'Retenues' });
+    const net = within(deductions).getByText('Net');
+    const rounding = within(deductions).getByText('Arrondies');
+    expect(net.compareDocumentPosition(rounding) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(within(deductions).getByText(/0,70/)).toBeInTheDocument();
+    expect(screen.getAllByText(/6\s?085,00/).length).toBeGreaterThan(0);
+  });
+
   it('cancel a draft: run_cancel, then back to the list', async () => {
     const { user, calls, router } = renderAt(at('saisie'));
     await user.click(await screen.findByRole('button', { name: 'Annuler ce brouillon' }, T));
@@ -442,6 +498,191 @@ describe('Paie screens', { timeout: 60_000 }, () => {
     expect(await screen.findByText('الأجر الأساسي', {}, T)).toBeInTheDocument();
     expect(screen.getAllByText('الصافي الواجب أداؤه').length).toBeGreaterThan(0);
     expect(document.body.textContent).not.toMatch(/\b(warn|errors|fill|totals|person|changes)\.[a-z]/);
+  });
+
+  it('posted run (C8): shows Fichier de virement (SIMT / CSV) and Enregistrer le paiement and records a payment', async () => {
+    const postedRun = () => run({ status: 'valide', checkedAt: '2026-11-29T10:00:00.000Z', warnings: [], people: [amina()] });
+    const { user, calls } = renderAt(at('controle'), { get: (id) => (id === PREV ? prevRun() : postedRun()) });
+    const transferBtn = await screen.findByRole('button', { name: 'Fichier de virement' }, T);
+    const payBtn = screen.getByRole('button', { name: 'Enregistrer le paiement' });
+    expect(transferBtn).toBeEnabled();
+    expect(payBtn).toBeEnabled();
+
+    await user.click(transferBtn);
+    const tDialog = await screen.findByRole('dialog', { name: 'Fichier de virement des salaires' });
+    // CSV is the default format.
+    expect(within(tDialog).getByLabelText('Format du fichier')).toHaveValue('csv');
+    expect(within(tDialog).getByLabelText('Séparateur')).toBeInTheDocument();
+    await user.selectOptions(within(tDialog).getByLabelText('Format du fichier'), 'simt34');
+    expect(within(tDialog).getByRole('status')).toHaveTextContent('à vérifier avec votre banque avant le premier envoi');
+    await user.click(within(tDialog).getAllByRole('button', { name: 'Fermer' })[1]!);
+
+    await user.click(payBtn);
+    const pDialog = await screen.findByRole('dialog', { name: 'Enregistrer un paiement' });
+    await user.click(within(pDialog).getByRole('button', { name: 'Enregistrer' }));
+    await waitFor(() => expect(calls('payroll.run_pay')).toHaveLength(1));
+    expect(calls('payroll.run_pay')[0]!.input).toMatchObject({
+      runId: RUN, kind: 'wages', method: 'virement', amountCentimes: 608_430, bankAccountId: BANK_ID,
+    });
+  });
+
+  it('person card (C8): gives a mid-month advance on 3431 and displays open advances with Reçu PDF', async () => {
+    const advances: OpOutput<typeof payrollAdvancesList> = [{
+      id: '00000000-0000-4000-8000-00000000ad10',
+      employeeId: E(1),
+      employeeName: 'Amina Démo',
+      displayNumber: 'AV-2026-0001',
+      givenOn: '2026-11-15',
+      amountCentimes: 50_000,
+      recoveredCentimes: 0,
+      remainingCentimes: 50_000,
+      method: 'especes',
+      bankAccountId: null,
+      bankAccountLabel: null,
+      cashRegisterId: CASH_ID,
+      cashRegisterName: 'Caisse Siège',
+      recoverMode: 'next',
+      recoverCentimes: null,
+      status: 'active',
+      note: null,
+      ledgerEntryId: null,
+      createdAt: '2026-11-15T10:00:00.000Z',
+    }];
+    const { user, calls } = renderAt(at('calcul', `&p=${E(1)}`), { first: [fixture(payrollAdvancesList, advances)] });
+    const sec = await screen.findByRole('region', { name: 'Avances sur salaire' }, T);
+    expect(await within(sec).findByText('AV-2026-0001', {}, T)).toBeInTheDocument();
+    expect(within(sec).getByRole('button', { name: 'Reçu PDF' })).toBeInTheDocument();
+
+    await user.click(within(sec).getByRole('button', { name: 'Donner une avance' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Avance sur salaire — Amina Démo' });
+    await user.type(within(dialog).getByLabelText('Montant (DH)'), '400');
+    await user.click(within(dialog).getByRole('button', { name: "Enregistrer l'avance" }));
+    await waitFor(() => expect(calls('payroll.advance_give')).toHaveLength(1));
+    expect(calls('payroll.advance_give')[0]!.input).toMatchObject({
+      employeeId: E(1), amountCentimes: 40_000, method: 'especes', cashRegisterId: CASH_ID, recoverMode: 'next',
+    });
+  });
+
+  it('transfer reissue (C8): 409 transfer_exists prompts with last batch date and resends with confirmReissue: true', async () => {
+    const postedRun = () => run({ status: 'valide', checkedAt: '2026-11-29T10:00:00.000Z', warnings: [], people: [amina()] });
+    const bodies: unknown[] = [];
+    const saved: string[] = [];
+    const origCreateObjectURL = URL.createObjectURL;
+    const origRevokeObjectURL = URL.revokeObjectURL;
+    URL.createObjectURL = vi.fn(() => 'blob:transfer');
+    URL.revokeObjectURL = vi.fn();
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) {
+      saved.push(this.download);
+    });
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async (_url, init) => {
+      const body = JSON.parse(String(init?.body ?? '{}')) as { confirmReissue?: boolean };
+      bodies.push(body);
+      if (!body.confirmReissue) {
+        return new Response(
+          JSON.stringify({ code: 'transfer_exists', detail: '2026-12-01|608430', lastBatchDate: '2026-12-01', lastBatchTotalCentimes: 608430 }),
+          { status: 409, headers: { 'Content-Type': 'application/json' } },
+        );
+      }
+      return new Response('ok', {
+        status: 200,
+        headers: { 'Content-Disposition': 'attachment; filename="virement-paie-2026-0001.csv"' },
+      });
+    });
+    try {
+      const { user } = renderAt(at('controle'), { get: (id) => (id === PREV ? prevRun() : postedRun()) });
+      await user.click(await screen.findByRole('button', { name: 'Fichier de virement' }, T));
+      const tDialog = await screen.findByRole('dialog', { name: 'Fichier de virement des salaires' });
+      await user.click(within(tDialog).getByRole('button', { name: 'Télécharger le fichier' }));
+
+      const alert = await within(tDialog).findByRole('alert', {}, T);
+      expect(within(alert).getByText("Un fichier a déjà été généré le 01/12/2026 ; n'envoyez pas les deux.")).toBeInTheDocument();
+      expect(within(alert).getByText(/6\s?084,30/)).toBeInTheDocument();
+
+      await user.click(within(alert).getByRole('button', { name: 'Régénérer quand même' }));
+      await waitFor(() => expect(saved).toEqual(['virement-paie-2026-0001.csv']));
+      expect(bodies).toHaveLength(2);
+      expect((bodies[0] as { confirmReissue?: boolean }).confirmReissue).toBeUndefined();
+      expect((bodies[1] as { confirmReissue?: boolean }).confirmReissue).toBe(true);
+    } finally {
+      fetchSpy.mockRestore();
+      URL.createObjectURL = origCreateObjectURL;
+      URL.revokeObjectURL = origRevokeObjectURL;
+      vi.restoreAllMocks();
+    }
+  });
+
+  it('P1-12: cash wages after the bank file are refused in words; the owner voids the file (reason, PIN op)', async () => {
+    const postedRun = () => run({ status: 'valide', checkedAt: '2026-11-29T10:00:00.000Z', warnings: [], people: [amina()] });
+    const BATCH = '00000000-0000-4000-8000-00000000bb01';
+    const batches: OpOutput<typeof payrollTransferBatchesList> = [{
+      id: BATCH, format: 'csv', bankAccountId: BANK_ID, bankAccountLabel: 'Compte Démo', beneficiaryCount: 1, totalCentimes: 608_430,
+      fileName: 'virement-paie-2026-0001.csv', sha256: 'a'.repeat(64), createdAt: '2026-12-01T09:00:00.000Z', voidedAt: null, voidReason: null,
+    }];
+    const { user, calls } = renderAt(at('controle'), {
+      get: (id) => (id === PREV ? prevRun() : postedRun()),
+      first: [
+        fixture(payrollTransferBatchesList, batches),
+        failure(payrollRunPay, 409, 'wages_in_transfer_file'),
+        fixture(payrollTransferBatchVoid, { id: BATCH }),
+      ],
+    });
+    await user.click(await screen.findByRole('button', { name: 'Enregistrer le paiement' }, T));
+    const pDialog = await screen.findByRole('dialog', { name: 'Enregistrer un paiement' });
+    await user.selectOptions(within(pDialog).getByLabelText('Mode'), 'especes');
+    await user.click(within(pDialog).getByRole('button', { name: 'Enregistrer' }));
+    expect(await within(pDialog).findByRole('alert', {}, T)).toHaveTextContent("le propriétaire doit d'abord annuler le fichier de virement");
+    expect(calls('payroll.run_pay')[0]!.input).toMatchObject({ method: 'especes', cashRegisterId: CASH_ID, bankAccountId: null });
+    await user.click(within(pDialog).getAllByRole('button', { name: 'Annuler' }).at(-1)!);
+
+    const sec = await screen.findByRole('region', { name: 'Fichiers générés' }, T);
+    await user.click(within(sec).getByRole('button', { name: 'Annuler le fichier de virement' }));
+    const vDialog = await screen.findByRole('dialog', { name: 'Annuler le fichier de virement' });
+    const confirm = within(vDialog).getByRole('button', { name: 'Annuler le fichier' });
+    expect(confirm).toBeDisabled(); // a reason first
+    await user.type(within(vDialog).getByLabelText('Motif'), 'Fichier jamais envoyé à la banque');
+    await user.click(confirm);
+    await waitFor(() => expect(calls('payroll.transfer_batch_void')).toHaveLength(1));
+    expect(calls('payroll.transfer_batch_void')[0]!.input).toMatchObject({ batchId: BATCH, reason: 'Fichier jamais envoyé à la banque' });
+    expect(payrollTransferBatchVoid.stepUp).toBe(true);
+  });
+
+  it('P1-12: a voided file shows Annulé with its reason and no void button; a non-owner never sees the button', async () => {
+    const postedRun = () => run({ status: 'valide', checkedAt: '2026-11-29T10:00:00.000Z', warnings: [], people: [amina()] });
+    const row = (n: number, voided: boolean): OpOutput<typeof payrollTransferBatchesList>[number] => ({
+      id: `00000000-0000-4000-8000-00000000bb0${n}`, format: 'csv', bankAccountId: BANK_ID, bankAccountLabel: 'Compte Démo', beneficiaryCount: 1,
+      totalCentimes: 608_430, fileName: `virement-${n}.csv`, sha256: 'a'.repeat(64), createdAt: '2026-12-01T09:00:00.000Z',
+      voidedAt: voided ? '2026-12-01T10:00:00.000Z' : null, voidReason: voided ? 'Erreur de RIB' : null,
+    });
+    renderAt(at('controle'), { get: (id) => (id === PREV ? prevRun() : postedRun()), first: [fixture(payrollTransferBatchesList, [row(2, false), row(1, true)])] });
+    const sec = await screen.findByRole('region', { name: 'Fichiers générés' }, T);
+    expect(within(sec).getByText('Annulé')).toBeInTheDocument();
+    expect(within(sec).getByText('Annulé : Erreur de RIB')).toBeInTheDocument();
+    expect(within(sec).getAllByRole('button', { name: 'Annuler le fichier de virement' })).toHaveLength(1);
+    cleanup();
+
+    await setLanguage('ar');
+    renderAt(at('controle'), { get: (id) => (id === PREV ? prevRun() : postedRun()), first: [fixture(payrollTransferBatchesList, [row(2, false)])] });
+    expect(await screen.findByRole('button', { name: 'إلغاء ملف التحويل البنكي' }, T)).toBeInTheDocument();
+    cleanup();
+    await setLanguage('fr');
+
+    renderAt(at('controle'), {
+      permissions: OWNER, get: (id) => (id === PREV ? prevRun() : postedRun()),
+      first: [fixture(payrollTransferBatchesList, [row(2, false)]), ...companyServer({ isOwner: false })],
+    });
+    const sec2 = await screen.findByRole('region', { name: 'Fichiers générés' }, T);
+    expect(within(sec2).getByText('virement-2.csv')).toBeInTheDocument();
+    expect(within(sec2).queryByRole('button', { name: 'Annuler le fichier de virement' })).toBeNull();
+  });
+
+  it('Arabic C8: posted run and advances render RTL with zero raw keys', async () => {
+    await setLanguage('ar');
+    const postedRun = () => run({ status: 'valide', checkedAt: '2026-11-29T10:00:00.000Z', warnings: [], people: [amina()] });
+    renderAt(at('controle'), { get: (id) => (id === PREV ? prevRun() : postedRun()) });
+    expect(await screen.findByRole('button', { name: 'ملف التحويل البنكي' }, T)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'تسجيل الأداء' })).toBeInTheDocument();
+    expect(document.documentElement.dir).toBe('rtl');
+    expect(document.body.textContent).not.toMatch(/\b(warn|errors|fill|totals|person|changes|payments|transfer|advances)\.[a-z]/);
   });
 
   it('OpenMonthDialog uses the app month picker (FR + AR), never the browser <input type="month">', async () => {
@@ -503,6 +744,16 @@ describe('Paie 0974: no typed field lost, the insurance share, the CIMR contract
     await waitFor(() => expect(calls('payroll.settings_set')).toHaveLength(1));
     expect(calls('payroll.settings_set')[0]!.input).toMatchObject({ validFrom: '2026-09-01', cimrEmployeeBp: 600, cimrEmployerBp: 780,
       cimrProduct: 'al_mounassib', monthlyHours: '191.00', absenceDivisorDays: 26, irRounding: 'centime', amoSolidarityOnly: false });
+
+    const simtRegion = screen.getByRole('region', { name: 'Virements SIMT' });
+    await user.type(within(simtRegion).getByLabelText('Code émetteur SIMT (6 caractères)'), 'BAD');
+    await user.click(within(simtRegion).getByRole('button', { name: 'Enregistrer le code' }));
+    expect(within(simtRegion).getByRole('alert')).toHaveTextContent('Le code émetteur SIMT doit contenir exactement 6 chiffres ou lettres.');
+    await user.clear(within(simtRegion).getByLabelText('Code émetteur SIMT (6 caractères)'));
+    await user.type(within(simtRegion).getByLabelText('Code émetteur SIMT (6 caractères)'), 'ab1234');
+    await user.click(within(simtRegion).getByRole('button', { name: 'Enregistrer le code' }));
+    await waitFor(() => expect(calls('payroll.settings_set')).toHaveLength(2));
+    expect(calls('payroll.settings_set')[1]!.input).toMatchObject({ simtEmitterCode: 'AB1234' });
   });
 
   // Fable review of #236: the IR paid back is named, and a run under a later regularisation says what to do.

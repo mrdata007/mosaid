@@ -8,7 +8,7 @@ import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { GOLDEN } from '../scripts/payroll-golden.js';
 import { seedCompany, type Role, type SeededCompany } from '../src/seed.js';
-import { createTestDb, expectLedgerClean, ledgerOn, lockPeriodForTest, type TestDb, type UserCtx } from '../src/testing.js';
+import { createTestDb, expectLedgerClean, ledgerOn, lockPeriodForTest, payrollNoEarlierPay, type TestDb, type UserCtx } from '../src/testing.js';
 
 type Json = Record<string, any>;
 let t: TestDb;
@@ -20,6 +20,8 @@ let connector: string;
 const gold = new Map<string, string>(); // company a: G id -> employee id
 const goldC = new Map<string, string>(); // company c
 let run: string; // company a, 2026-03
+/** 1175 R2: a net to pay rounded up to the whole dirham. */
+const roundUp = (c: number) => Math.ceil(c / 100) * 100;
 
 const as = (co: SeededCompany, role: Role, deviceId = co.deviceId): UserCtx => ({ companyId: co.companyId, userId: co.userIds[role], deviceId });
 const q = <T = Json>(ctx: UserCtx, sql: string, args: unknown[] = []) => t.asUser(ctx, (x) => x<T & Json>(sql, args));
@@ -41,7 +43,12 @@ const SLIPS = 'SELECT app.payroll_payslips_list($1) AS r';
 const TERMS = 'SELECT app.employee_pay_terms_set_once($1, $2, $3, $4, $5, $6, $7, $8, $9)::text AS id';
 const FACTS = 'SELECT app.employee_pay_facts_set_once($1, $2, $3, $4, $5, $6, $7)::text AS id';
 
-const open = (ctx: UserCtx, year: number, month: number) => one<{ id: string }>(ctx, OPEN, [randomUUID(), year, month]).then((r) => r.id);
+// 1178 guard (lead, #305): these fixtures start their payroll after January; before a run of a later month their staff
+// get "no earlier pay before Mosaid" (payrollNoEarlierPay, the Reprise des cumuls bulk action), as RH would tick it.
+const open = async (ctx: UserCtx, year: number, month: number) => {
+  if (month > 1) await payrollNoEarlierPay(t, ctx, year);
+  return one<{ id: string }>(ctx, OPEN, [randomUUID(), year, month]).then((r) => r.id);
+};
 const fill = (ctx: UserCtx, runId: string, emp: string, typed: Json) => q(ctx, FILL, [randomUUID(), runId, emp, JSON.stringify(typed)]);
 const compute = (ctx: UserCtx, runId: string) => one<{ r: Json }>(ctx, COMPUTE, [runId]).then((r) => r.r);
 const check = (ctx: UserCtx, runId: string) => q(ctx, CHECK, [randomUUID(), runId]);
@@ -173,7 +180,7 @@ describe('posting the golden month (company a, ledger live)', () => {
     run = await open(rh, 2026, 3);
     for (const g of GOLDEN) {
       const typed = typedFor(g.id);
-      // G10 is typed WITH its advance first: posting refuses it until C8.
+      // G10 is typed WITH an unregistered advance first: posting refuses it (not_found) without using a number.
       if (g.id === 'G10') typed.advances = [{ ref: 'avance-test-1', amount_centimes: 50000 }];
       if (Object.keys(typed).length > 0) await fill(rh, run, gold.get(g.id)!, typed);
     }
@@ -184,8 +191,8 @@ describe('posting the golden month (company a, ledger live)', () => {
     await expect(post(rh, run)).rejects.toThrow('forbidden_role');
   });
 
-  it('refuses advances taken back until C8, without using a number', async () => {
-    await expect(post(as(a, 'owner'), run)).rejects.toThrow('advances_unsupported');
+  it('refuses unregistered advances taken back without using a number', async () => {
+    await expect(post(as(a, 'owner'), run)).rejects.toThrow('not_found');
     expect(await admin(`SELECT count(*)::int AS n FROM document_counters WHERE company_id = $1 AND doc_type IN ('pay_run', 'payslip')`, [a.companyId]))
       .toEqual([{ n: 0 }]);
     const rh = as(a, 'rh');
@@ -280,11 +287,13 @@ describe('posting the golden month (company a, ledger live)', () => {
                 employer_total_centimes::int AS employer, status, pay_method, dependents
            FROM payslips WHERE run_id = $1 AND employee_id = $2`, [run, gold.get(g.id)]);
       const e = g.expected;
-      expect([g.id, p]).toEqual([g.id, { gross: e.gross, ir: e.ir, net: e.net, net_to_pay: e.net, employer: e.employerTotal, status: 'valide',
+      // 1175 R2: the net to pay is the net rounded up to the whole dirham (no advance in this run).
+      expect([g.id, p]).toEqual([g.id, { gross: e.gross, ir: e.ir, net: e.net, net_to_pay: roundUp(e.net), employer: e.employerTotal, status: 'valide',
         pay_method: 'virement', dependents: (g.inputs as Json).dependents ?? 0 }]);
     }
-    // G8's annual IR is fractional (29 601,8504 DH): kept exact, never rounded to an integer.
-    expect(await admin(`SELECT ir_annual_centimes = 2960185.04 AS exact, ir_annual_centimes <> trunc(ir_annual_centimes) AS fractional,
+    // G8's annual IR is fractional (29 601,9312 DH: 155 299,68 × 34 % − 12 × 1 833,33 − 1 200, 1175 R1 + R3): kept exact,
+    // never rounded to an integer.
+    expect(await admin(`SELECT ir_annual_centimes = 2960193.12 AS exact, ir_annual_centimes <> trunc(ir_annual_centimes) AS fractional,
                                pg_typeof(ir_annual_centimes)::text AS type FROM payslips WHERE run_id = $1 AND employee_id = $2`, [run, gold.get('G8')]))
       .toEqual([{ exact: true, fractional: true, type: 'numeric' }]);
     // Labels copied from the rubrics at posting.
@@ -300,21 +309,30 @@ describe('posting the golden month (company a, ledger live)', () => {
     const sum = (f: (x: (typeof GOLDEN)[number]['expected']) => number) => GOLDEN.reduce((s, g) => s + f(g.expected), 0);
     const gross = sum((x) => x.gross);
     const employer = sum((x) => x.employerTotal);
+    // 1175 R2: each net to pay is rounded up to the whole dirham; the "Arrondies" lines are wages paid (61711) and part
+    // of the net owed (4432): the entry balances to the centime.
+    const toPay = sum((x) => roundUp(x.net));
+    const rounding = toPay - sum((x) => x.net);
+    expect(rounding).toBeGreaterThan(0);
     expect(await accounts(e.id)).toEqual([
-      { code: '4432', dr: 0, cr: sum((x) => x.net) },
+      { code: '4432', dr: 0, cr: toPay },
       { code: '4441', dr: 0, cr: sum((x) => x.cnss + x.amo) + employer },
       { code: '44525', dr: 0, cr: sum((x) => x.ir) },
-      { code: '61711', dr: gross, cr: 0 },
+      { code: '61711', dr: gross + rounding, cr: 0 },
       { code: '61741', dr: employer, cr: 0 },
     ]);
-    expect(e.total).toBe(gross + employer);
+    expect(e.total).toBe(gross + rounding + employer);
+    expect(await admin(`SELECT sum(l.gain_centimes)::int AS s, count(*)::int AS n, min(l.label_fr) AS fr, min(l.ledger_key) AS k
+                          FROM payslip_lines l JOIN payslips p ON p.id = l.payslip_id
+                         WHERE p.run_id = $1 AND l.rubric_code = 'arrondi_net'`, [run]))
+      .toEqual([{ s: rounding, n: GOLDEN.filter((g) => g.expected.net % 100 !== 0).length, fr: 'Arrondies', k: 'payroll_wages' }]);
     // No person in the books: no line label or entry label names anyone.
     const labels = await admin<{ l: string }>(`SELECT DISTINCT label AS l FROM ledger_lines WHERE entry_id = $1`, [e.id]);
     for (const l of labels) expect(l.l).not.toMatch(/fictif/);
     await expectLedgerClean(t, as(a, 'owner'));
     const [chk] = await q<Json>(as(a, 'owner'), `SELECT expected_centimes::int AS exp, actual_centimes::int AS act, blocking
                                                   FROM app.ledger_checks() WHERE code = 'payroll_net_due'`);
-    expect(chk).toEqual({ exp: sum((x) => x.net), act: sum((x) => x.net), blocking: false });
+    expect(chk).toEqual({ exp: toPay, act: toPay, blocking: false });
   });
 
   it('a posted run and its payslips are frozen, even for the migration login', async () => {
@@ -339,7 +357,7 @@ describe('posting the golden month (company a, ledger live)', () => {
     const list = (await one<{ r: Json[] }>(as(a, 'rh'), SLIPS, [run])).r;
     expect(list).toHaveLength(12);
     expect(list[0]).toMatchObject({ number: 'BP-2026-0001', status: 'valide' });
-    expect(list.find((p) => p.display_name === 'G1 fictif')).toMatchObject({ gross_centimes: 342272, net_to_pay_centimes: 319203 });
+    expect(list.find((p) => p.display_name === 'G1 fictif')).toMatchObject({ gross_centimes: 342272, net_to_pay_centimes: 319300 });
     expect(list[0]!.lines.length).toBeGreaterThan(5);
     const audit = await admin<{ new_row: Json }>(`SELECT new_row FROM audit_log WHERE table_name = 'payslips' AND company_id = $1`, [a.companyId]);
     expect(audit).toHaveLength(12);
@@ -417,21 +435,23 @@ describe('G1 + G7 + G10, per-account totals checked by hand (company c)', () => 
     // Employer CNSS + AF + AMO + TFP: G1 307,36 + 219,05 + 140,67 + 54,76; G7 538,80 + 704,00 + 452,10 + 176,00;
     //   G10 326,65 + 232,80 + 149,50 + 58,20 = 3 359,89 (61741, TFP on 61741 by default).
     // 4441: employee CNSS + AMO 153,34 + 77,35 + 268,80 + 248,60 + 162,96 + 82,21 = 993,26, + employer 3 359,89 = 4 353,15.
-    // 44525: IR 0 + 819,78 + 0. 4432: net 3 192,03 + 9 662,82 + 3 392,33 = 16 247,18. Dr 21 420,11 = Cr 21 420,11.
+    // 44525: IR 0 + 819,78 + 0. 4432 (1175 R2, each net rounded up to the whole dirham): 3 192,03 → 3 193,00,
+    // 9 662,82 → 9 663,00, 3 392,33 → 3 393,00 = 16 249,00; the roundings 0,97 + 0,18 + 0,67 = 1,82 are wages paid
+    // (61711 18 060,22 + 1,82 = 18 062,04). Dr 21 421,93 = Cr 21 421,93.
     expect(await accounts(e.id)).toEqual([
-      { code: '4432', dr: 0, cr: 1624718 },
+      { code: '4432', dr: 0, cr: 1624900 },
       { code: '4441', dr: 0, cr: 435315 },
       { code: '44525', dr: 0, cr: 81978 },
-      { code: '61711', dr: 1806022, cr: 0 },
+      { code: '61711', dr: 1806204, cr: 0 },
       { code: '61741', dr: 335989, cr: 0 },
     ]);
-    expect(e.total).toBe(2142011);
+    expect(e.total).toBe(2142193);
     expect(await admin(`SELECT lines FROM ledger_pay_run_events WHERE run_id = $1 AND event = 'post'`, [runC])).toEqual([{ lines: [
       { key: 'payroll_family_allowances', debit: 115585, credit: 0 }, { key: 'payroll_social_employer', debit: 191508, credit: 0 },
       { key: 'payroll_tfp', debit: 28896, credit: 0 },
-      { key: 'payroll_wages', debit: 1806022, credit: 0 },
+      { key: 'payroll_wages', debit: 1806204, credit: 0 },
       { key: 'payroll_cnss', debit: 0, credit: 435315 }, { key: 'payroll_ir', debit: 0, credit: 81978 },
-      { key: 'payroll_net', debit: 0, credit: 1624718 },
+      { key: 'payroll_net', debit: 0, credit: 1624900 },
     ] }]);
     await expectLedgerClean(t, as(c, 'owner'));
   });
@@ -650,14 +670,14 @@ describe('C7: the year to date comes from the posted payslips (company d)', () =
     expect(m.inputs).toMatchObject({ leaving: true, absence_days: 13 });
     // March: 11 000 − 13 / 26 = 5 500,00; CNSS 246,40; AMO 124,30. FP: G_cum = 16 500 (× 12 / 2 = 99 000 > 78 000 →
     // 25 %) = 4 125,00 − 2 750,00 = 1 375,00. SNI = 5 500 − 246,40 − 124,30 − 1 375,00 = 3 754,30; S_cum = 7 732,60 +
-    // 3 754,30 = 11 486,90; A = × 12 / 2 = 68 921,40; 20 %: 13 784,28 − 10 000 = 3 784,28; due = × 2 / 12 = 630,7133
-    // → 630,71; IR = 630,71 − 819,78 = −189,07, paid back (leaving month).
+    // 3 754,30 = 11 486,90; A = × 12 / 2 = 68 921,40; 20 %: 13 784,28 − 12 × 833,33 (1175 R3) = 3 784,32; due = × 2 /
+    // 12 = 630,72; IR = 630,72 − 819,78 = −189,06, paid back (leaving month).
     expect(m.totals).toMatchObject({ gross_centimes: 550000, frais_pro_centimes: 137500, net_taxable_centimes: 375430,
-      ir_centimes: -18907, ir_regularisation: 1, ytd_months: 2 });
+      ir_centimes: -18906, ir_regularisation: 1, ytd_months: 2 });
   });
 
   // Fable review of #236 (MUST 1, MUST 2, SHOULD 4).
-  it('posts the leaving month with a negative IR: 44525 debited 189,07, balanced; it closes the year until it is reversed', async () => {
+  it('posts the leaving month with a negative IR: 44525 debited 189,06, balanced; it closes the year until it is reversed', async () => {
     const rh = as(d, 'rh');
     const mar = (await admin<{ id: string }>(`SELECT id::text FROM pay_runs WHERE company_id = $1 AND year = 2026 AND month = 3
                                                 AND status = 'brouillon'`, [d.companyId]))[0]!.id;
@@ -665,12 +685,12 @@ describe('C7: the year to date comes from the posted payslips (company d)', () =
     await post(as(d, 'owner'), mar);
     const slip = (await admin<{ ir: number; ntp: number }>(
       `SELECT ir_centimes::int AS ir, net_to_pay_centimes::int AS ntp FROM payslips WHERE run_id = $1 AND employee_id = $2`, [mar, emp]))[0]!;
-    // Net = 5 500,00 − 246,40 − 124,30 + 189,07 = 5 318,37 (the IR paid back is added).
-    expect(slip).toEqual({ ir: -18907, ntp: 531837 });
+    // Net = 5 500,00 − 246,40 − 124,30 + 189,06 = 5 318,36 (the IR paid back is added); to pay 5 319,00 (1175 R2).
+    expect(slip).toEqual({ ir: -18906, ntp: 531900 });
     const e = (await entry(d, mar, 'post'))[0]!;
     const acc = await accounts(e.id);
-    expect(acc.find((x) => x.code === '44525')).toEqual({ code: '44525', dr: 18907, cr: 0 });
-    expect(acc.find((x) => x.code === '4432')).toEqual({ code: '4432', dr: 0, cr: 531837 });
+    expect(acc.find((x) => x.code === '44525')).toEqual({ code: '44525', dr: 18906, cr: 0 });
+    expect(acc.find((x) => x.code === '4432')).toEqual({ code: '4432', dr: 0, cr: 531900 });
     expect(acc.reduce((s, x) => s + x.dr, 0)).toBe(acc.reduce((s, x) => s + x.cr, 0));
     await expectLedgerClean(t, as(d, 'owner'));
 
@@ -738,13 +758,14 @@ describe('D3 / D2 / D4: CIMR product, health insurance and refund through a post
     await q(as(f, 'owner'), 'SELECT app.set_payroll_enabled(true)');
     await ledgerOn(t, f.companyId, '2026-01-01');
     const rh = as(f, 'rh');
-    // The seeded behaviours: exempt allowances (inactive, ceilings not loaded), the insurance share, the refund.
+    // The seeded behaviours: exempt allowances (active since 1175, ceilings loaded), the insurance share, the refund.
     expect(await admin(`SELECT code, kind, behaviour, exempt_code, active, ledger_key FROM pay_rubrics
                          WHERE company_id = $1 AND (behaviour IS NOT NULL OR code = 'remboursement_frais') ORDER BY position`, [f.companyId]))
       .toEqual([
-        { code: 'indemnite_transport', kind: 'gain', behaviour: 'exempt_allowance', exempt_code: 'transport', active: false, ledger_key: 'payroll_allowances' },
-        { code: 'prime_panier', kind: 'gain', behaviour: 'exempt_allowance', exempt_code: 'panier', active: false, ledger_key: 'payroll_allowances' },
-        { code: 'indemnite_representation', kind: 'gain', behaviour: 'exempt_allowance', exempt_code: 'representation', active: false,
+        // 1175 R4: active since their 2026 ceilings are loaded (a run uses them once the row is signed).
+        { code: 'indemnite_transport', kind: 'gain', behaviour: 'exempt_allowance', exempt_code: 'transport', active: true, ledger_key: 'payroll_allowances' },
+        { code: 'prime_panier', kind: 'gain', behaviour: 'exempt_allowance', exempt_code: 'panier', active: true, ledger_key: 'payroll_allowances' },
+        { code: 'indemnite_representation', kind: 'gain', behaviour: 'exempt_allowance', exempt_code: 'representation', active: true,
           ledger_key: 'payroll_allowances' },
         { code: 'assurance_sante', kind: 'deduction', behaviour: 'health_insurance', exempt_code: null, active: true, ledger_key: 'payroll_insurance' },
         { code: 'remboursement_frais', kind: 'refund', behaviour: null, exempt_code: null, active: true, ledger_key: 'payroll_allowances' },
@@ -760,7 +781,9 @@ describe('D3 / D2 / D4: CIMR product, health insurance and refund through a post
     await q(rh, TERMS, [randomUUID(), emp, '2026-01-01', 'mois', 1100000, 'manual', null, true, 'cdi']);
     await q(rh, FACTS, [randomUUID(), emp, '2026-01-01', 0, 'celibataire', null, 'virement']);
     const mar = await open(rh, 2026, 3);
-    // Typed deductions are health insurance shares only; an exempt allowance whose rubric is inactive is refused.
+    // Typed deductions are health insurance shares only; an exempt allowance whose rubric is inactive is refused (the
+    // seed ships them active since 1175: one is switched off here to keep that check).
+    await admin(`UPDATE pay_rubrics SET active = false WHERE company_id = $1 AND code = 'indemnite_transport'`, [f.companyId]);
     for (const [typed, err] of [
       [{ deductions: [{ rubric: 'cnss', amount_centimes: 100 }] }, 'rubric_reserved'],
       [{ deductions: [{ rubric: 'prime_imposable', amount_centimes: 100 }] }, 'invalid_input'],
@@ -775,17 +798,18 @@ describe('D3 / D2 / D4: CIMR product, health insurance and refund through a post
     expect(p.choices.cimr_product).toBe('al_mounassib');
     // CIMR on 11 000 − 6 000 = 5 000,00: 300,00 / 390,00. Cap (11 000 − 268,80 − 248,60 − 200,00 − 2 750,00) × 50 % =
     // 3 766,30 > 300,00. SNI = 7 532,60 − 300,00 = 7 232,60 → 86 791,20; 30 %: 26 037,36 − 18 000 = 8 037,36 ÷ 12 =
-    // 669,78. Net = 11 000 − 268,80 − 248,60 − 200,00 − 300,00 − 669,78 = 9 312,82; to pay + 350,00 = 9 662,82.
+    // 669,78. Net = 11 000 − 268,80 − 248,60 − 200,00 − 300,00 − 669,78 = 9 312,82; to pay + 350,00 = 9 662,82 → 9 663,00
+    // (1175 R2, "Arrondies" 0,18).
     expect(p.totals).toMatchObject({ cimr_employee_centimes: 30000, cimr_employer_centimes: 39000, insurance_employee_centimes: 20000,
-      net_taxable_centimes: 723260, ir_centimes: 66978, net_centimes: 931282, net_to_pay_centimes: 966282 });
+      net_taxable_centimes: 723260, ir_centimes: 66978, net_centimes: 931282, net_to_pay_centimes: 966300, net_rounding_centimes: 18 });
     await check(as(f, 'owner'), mar);
     await post(as(f, 'owner'), mar);
     // The entry: the insurance share owed to the insurer on 4445 (payroll_insurance), CIMR both shares on 4443, the
-    // refund with the allowances (61713), IR 669,78, net to pay 9 662,82.
+    // refund with the allowances (61713), IR 669,78, net to pay 9 663,00.
     const e = (await entry(f, mar, 'post'))[0]!;
     const acc = await accounts(e.id);
     expect(acc.filter((x) => ['4432', '4443', '4445', '44525', '61713'].includes(x.code))).toEqual([
-      { code: '4432', dr: 0, cr: 966282 }, { code: '4443', dr: 0, cr: 69000 }, { code: '4445', dr: 0, cr: 20000 },
+      { code: '4432', dr: 0, cr: 966300 }, { code: '4443', dr: 0, cr: 69000 }, { code: '4445', dr: 0, cr: 20000 },
       { code: '44525', dr: 0, cr: 66978 }, { code: '61713', dr: 35000, cr: 0 },
     ]);
     expect(acc.reduce((s, x) => s + x.dr, 0)).toBe(acc.reduce((s, x) => s + x.cr, 0));

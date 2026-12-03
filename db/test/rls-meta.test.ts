@@ -48,6 +48,9 @@ ALLOWLIST.add('finance_rule_permissions');
 // Payroll C11 (1110): the DGI commune list of the salary declaration (Annexe 2, DTS v5.1), global reference data; RLS on,
 // no policy, no grant (read through app.payroll_dts_communes, payroll guard).
 ALLOWLIST.add('dts_communes');
+// W5-4a (1210): global Moroccan public procurement legal safe bands (Décret 2-22-431 art. 43-44), immutable platform
+// reference data; RLS on, no policy, no app_user grant (read through app.bid_price_band / app.bid_price_help).
+ALLOWLIST.add('tender_legal_bands');
 
 let t: TestDb;
 
@@ -164,12 +167,20 @@ describe('RLS meta', () => {
   for (const name of ['payslips', 'payslip_lines']) OWNER_POLICY.add(name);
   // Payroll C7 (0976): the payslip mentions frozen at the first print, same rules.
   OWNER_POLICY.add('payslip_mentions');
+  // Payroll C8 (1000-1003): advances, recoveries, pay run payments, transfer batches, same rules.
+  for (const name of ['salary_advances', 'salary_advance_recoveries', 'pay_run_payments', 'payroll_transfer_batches']) {
+    OWNER_POLICY.add(name);
+  }
+  // 1171 (P1-12): the voids of exported transfer files, same rules.
+  OWNER_POLICY.add('payroll_transfer_batch_voids');
   // W4-4 (1030): occasional payees and payments, same rules.
   for (const name of ['occasional_payees', 'occasional_payments']) OWNER_POLICY.add(name);
   // 1120: CNSS préétablis, their lines and the declarations handed out, same rules.
   for (const name of ['cnss_preetablis', 'cnss_preetabli_lines', 'pay_declarations']) OWNER_POLICY.add(name);
   // Payroll C11 (1110): the declarant, the employees' declaration identity, the IR payments and the export trace, same rules.
   for (const name of ['payroll_dts_declarants', 'employee_pay_identities', 'payroll_ir_remittances', 'payroll_dts_exports']) OWNER_POLICY.add(name);
+  // 1177: the opening year to date of a mid-year start, same rules.
+  OWNER_POLICY.add('payroll_opening_ytd');
   // sage-task-3
   OWNER_POLICY.add('bank_statements');
   OWNER_POLICY.add('bank_statement_lines');

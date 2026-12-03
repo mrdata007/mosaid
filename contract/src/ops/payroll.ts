@@ -65,6 +65,8 @@ export const PayrollSettingsRow = z.strictObject({
   /** The CIMR product of the adhesion contract (0974): Al Kamil on the taxable gross, Al Mounassib on the part above the
    *  CNSS ceiling; null = Al Kamil. The API always sends it; optional only so fixtures written before it keep parsing. */
   cimrProduct: CimrProduct.nullable().optional(),
+  /** Dedicated 6-char SIMT emitter code stored in payroll_settings (1036); optional so pre-1036 fixtures still parse. */
+  simtEmitterCode: z.string().nullable().optional(),
 });
 
 export const payrollSettingsList = defineOp({
@@ -92,6 +94,8 @@ export const payrollSettingsSet = defineOp({
     cnssHoursRounding: z.enum(['nearest', 'up']).nullable().optional(),
     /** Absent or null = keep the product in force (a new month inherits it); none at all = Al Kamil. */
     cimrProduct: CimrProduct.nullable().optional(),
+    /** Dedicated 6-char alphanumeric SIMT emitter code (1036); null/absent preserves previous, '' clears. */
+    simtEmitterCode: z.union([z.string().trim().regex(/^[A-Za-z0-9]{6}$/).transform((s) => s.toUpperCase()), z.literal('')]).nullable().optional(),
   }),
   output: IdAnswer,
 });
@@ -223,6 +227,15 @@ const TypedLine = z.strictObject({
   rubric: z.string().regex(/^[a-z][a-z0-9_]{1,39}$/),
   amountCentimes: Centimes,
 });
+/** A variable gain, optionally typed per day (1176): days × daily amount = the amount (the payslip prints days × daily amount). */
+const TypedVariableLine = z.strictObject({
+  rubric: z.string().regex(/^[a-z][a-z0-9_]{1,39}$/),
+  amountCentimes: Centimes,
+  days: z.number().positive().max(31).multipleOf(0.5).optional(),
+  dailyAmountCentimes: z.number().int().min(0).max(100_000_000).optional(),
+}).refine((l) => (l.days === undefined) === (l.dailyAmountCentimes === undefined)
+  && (l.days === undefined || Math.round(l.days * l.dailyAmountCentimes!) === l.amountCentimes),
+{ message: 'days × dailyAmountCentimes must equal amountCentimes' });
 
 /** What RH types for one person and month. Every key is optional; a fill replaces the whole object. */
 export const PayRunTyped = z.strictObject({
@@ -246,7 +259,7 @@ export const PayRunTyped = z.strictObject({
    *  Timesheets (hourly): minutes of the validated total paid as overtime. */
   overtimeMinutes: z.strictObject({ day: Minutes.optional(), night: Minutes.optional(), restDay: Minutes.optional(), restNight: Minutes.optional() }).optional(),
   /** Taxable / exempt gains: a company rubric or a typed system rubric (prime_imposable ...), never an engine code. */
-  variables: z.array(TypedLine).max(50).optional(),
+  variables: z.array(TypedVariableLine).max(50).optional(),
   /** Non-taxable refunds paid with the salary (a company rubric of kind refund, e.g. remboursement_frais). */
   refunds: z.array(TypedLine).max(50).optional(),
   /** The employee share of a private health insurance (a deduction rubric with behaviour health_insurance, e.g.
@@ -402,7 +415,7 @@ export const PAY_RUN_OPS = [payrollRunsList, payrollRunGet, payrollRunOpen, payr
 // ---- C6 posting (0959-0961) ----------------------------------------------------------------------
 // Post a checked run (payroll.post, PIN): payslips numbered from the stored preview, one OD entry. Reverse a posted
 // run (owner only, PIN, a reason): payslips annule (numbers kept), the mirror entry, the month free again. These are
-// the only two payroll ops with the PIN besides payroll.rib_set.
+// the only two payroll ops with the PIN besides payroll.rib_set (and 1171: payroll.transfer_batch_void).
 
 export const payrollRunPost = defineOp({
   name: 'payroll.run_post',
@@ -502,7 +515,8 @@ export const PayslipMentions = z.strictObject({
   employerTaxId: z.string().nullable(),
   employeeName: z.string(),
   employeeCin: z.string().nullable(),
-  employeeCnss: z.string(),
+  /** NULL only for a payslip outside the CNSS (a gérant non assujetti, P1-17 / 1173). */
+  employeeCnss: z.string().nullable(),
   employeeJob: z.string(),
   employeeHiredOn: z.iso.date(),
   paidOn: z.iso.date(),
@@ -547,3 +561,249 @@ export const PAYSLIP_DOCUMENT_OPS = [payrollPayslipPrint] as const;
 export const PayslipPdfParams = z.strictObject({ id: z.uuid() });
 export const PayslipPdfBody = z.strictObject({ paidOn: z.iso.date().nullable().optional() });
 export const PayslipPdfAnswer = z.strictObject({ fileName: z.string(), pdfBase64: z.string(), bytes: z.number().int() });
+
+// ---- C8 salary bank files, payments and advances (1000-1003) -------------------------------------
+
+export const PayRunPaymentKind = z.enum(['wages', 'cnss', 'ir', 'cimr']);
+export const PayAdvanceRecoverMode = z.enum(['next', 'fixed']);
+export const PayTransferCsvColumn = z.enum([
+  'employee_name', 'rib', 'amount', 'reference', 'motif', 'payslip_number', 'execution_date', 'emitter_rib',
+]);
+export const PayTransferCsvDateFormat = z.enum(['DD/MM/YYYY', 'YYYY-MM-DD', 'YYYYMMDD']);
+export const PayTransferCsvAmountFormat = z.enum(['decimal_dot', 'decimal_comma', 'centimes']);
+export const PayTransferCsvSeparator = z.enum([';', ',', '\t', '|']);
+
+export const PayTransferFileRequest = z.strictObject({
+  format: z.enum(['simt34', 'csv']),
+  bankAccountId: Id.nullable().optional(),
+  executionDate: z.iso.date().optional(),
+  confirmReissue: z.boolean().optional(),
+  csv: z.strictObject({
+    separator: PayTransferCsvSeparator.default(';'),
+    dateFormat: PayTransferCsvDateFormat.default('DD/MM/YYYY'),
+    amountFormat: PayTransferCsvAmountFormat.default('decimal_dot'),
+    includeHeader: z.boolean().default(true),
+    columns: z.array(PayTransferCsvColumn).min(1).max(8).default([
+      'employee_name', 'rib', 'amount', 'reference', 'motif', 'execution_date',
+    ]),
+  }).optional(),
+});
+
+export const PaymentSources = z.strictObject({
+  bankAccounts: z.array(z.strictObject({
+    id: Id,
+    label: z.string(),
+    bankName: z.string(),
+    ribLast4: z.string().nullable(),
+    isDefault: z.boolean(),
+  })),
+  cashRegisters: z.array(z.strictObject({
+    id: Id,
+    name: z.string(),
+  })),
+  defaultBankAccountId: Id.nullable(),
+  today: z.iso.date(),
+});
+
+export const payrollPaymentSources = defineOp({
+  name: 'payroll.payment_sources',
+  input: z.strictObject({}),
+  output: PaymentSources,
+});
+
+export const SalaryAdvanceRow = z.strictObject({
+  id: Id,
+  employeeId: Id,
+  employeeName: z.string(),
+  displayNumber: z.string(),
+  givenOn: z.iso.date(),
+  amountCentimes: z.number().int().positive(),
+  recoveredCentimes: z.number().int().nonnegative(),
+  remainingCentimes: z.number().int().nonnegative(),
+  method: PayMethod,
+  bankAccountId: Id.nullable(),
+  bankAccountLabel: z.string().nullable(),
+  cashRegisterId: Id.nullable(),
+  cashRegisterName: z.string().nullable(),
+  recoverMode: PayAdvanceRecoverMode,
+  recoverCentimes: z.number().int().positive().nullable(),
+  status: z.enum(['active', 'recovered']),
+  note: z.string().nullable(),
+  ledgerEntryId: Id.nullable(),
+  createdAt: z.string(),
+});
+
+export const SalaryAdvanceDetail = z.strictObject({
+  id: Id,
+  displayNumber: z.string(),
+  givenOn: z.iso.date(),
+  amountCentimes: z.number().int().positive(),
+  recoveredCentimes: z.number().int().nonnegative(),
+  remainingCentimes: z.number().int().nonnegative(),
+  method: PayMethod,
+  bankAccountLabel: z.string().nullable(),
+  cashRegisterName: z.string().nullable(),
+  recoverMode: PayAdvanceRecoverMode,
+  recoverCentimes: z.number().int().positive().nullable(),
+  status: z.enum(['active', 'recovered']),
+  note: z.string().nullable(),
+  ledgerEntryId: Id.nullable(),
+  createdAt: z.string(),
+  employee: z.strictObject({
+    id: Id,
+    displayName: z.string(),
+    idNumber: z.string().nullable(),
+    cnssNumber: z.string().nullable(),
+  }),
+  company: z.strictObject({
+    name: z.string(),
+    address: z.string().nullable(),
+    city: z.string().nullable(),
+    ice: z.string().nullable(),
+    rc: z.string().nullable(),
+    cnss: z.string().nullable(),
+  }),
+  recoveries: z.array(z.strictObject({
+    id: Id,
+    runId: Id,
+    runNumber: z.string().nullable(),
+    year: z.number().int(),
+    month: z.number().int(),
+    payslipId: Id,
+    payslipNumber: z.string(),
+    amountCentimes: z.number().int().positive(),
+    reversedAt: z.string().nullable(),
+    createdAt: z.string(),
+  })),
+});
+
+export const payrollAdvancesList = defineOp({
+  name: 'payroll.advances_list',
+  input: z.strictObject({ employeeId: Id.nullable().optional() }),
+  output: z.array(SalaryAdvanceRow),
+});
+
+export const payrollAdvanceGet = defineOp({
+  name: 'payroll.advance_get',
+  input: z.strictObject({ advanceId: Id }),
+  output: SalaryAdvanceDetail.nullable(),
+});
+
+export const payrollAdvanceGive = defineOp({
+  name: 'payroll.advance_give',
+  input: z.strictObject({
+    clientEventId: Id,
+    employeeId: Id,
+    amountCentimes: Centimes,
+    givenOn: z.iso.date(),
+    method: PayMethod,
+    bankAccountId: Id.nullable(),
+    cashRegisterId: Id.nullable(),
+    recoverMode: PayAdvanceRecoverMode.default('next'),
+    recoverCentimes: Centimes.nullable().default(null),
+    note: z.string().trim().max(300).nullable().default(null),
+  }).refine((v) => (v.method === 'especes') === (v.cashRegisterId !== null), { message: 'cash_register_required' })
+    .refine((v) => v.method !== 'especes' || v.bankAccountId === null, { message: 'bank_not_cash' })
+    .refine((v) => v.recoverMode === 'next' ? v.recoverCentimes === null : (v.recoverCentimes !== null && v.recoverCentimes <= v.amountCentimes),
+      { message: 'invalid_recover_amount' }),
+  output: IdAnswer,
+});
+
+const KindBalance = z.strictObject({
+  dueCentimes: z.number().int().nonnegative(),
+  paidCentimes: z.number().int().nonnegative(),
+  remainingCentimes: z.number().int().nonnegative(),
+});
+
+export const PayRunPaymentsSummary = z.strictObject({
+  runId: Id,
+  number: z.string().nullable(),
+  status: z.enum(['brouillon', 'verifie', 'valide', 'annule']),
+  totals: z.strictObject({
+    wages: KindBalance,
+    cnss: KindBalance,
+    ir: KindBalance,
+    cimr: KindBalance,
+  }),
+  payments: z.array(z.strictObject({
+    id: Id,
+    kind: PayRunPaymentKind,
+    method: PayMethod,
+    paidOn: z.iso.date(),
+    amountCentimes: z.number().int().positive(),
+    bankAccountId: Id.nullable(),
+    bankAccountLabel: z.string().nullable(),
+    cashRegisterId: Id.nullable(),
+    cashRegisterName: z.string().nullable(),
+    reference: z.string().nullable(),
+    note: z.string().nullable(),
+    ledgerEntryId: Id.nullable(),
+    createdAt: z.string(),
+  })),
+});
+
+export const payrollRunPaymentsList = defineOp({
+  name: 'payroll.run_payments_list',
+  input: z.strictObject({ runId: Id }),
+  output: PayRunPaymentsSummary,
+});
+
+export const payrollRunPay = defineOp({
+  name: 'payroll.run_pay',
+  input: z.strictObject({
+    clientEventId: Id,
+    runId: Id,
+    kind: PayRunPaymentKind,
+    method: PayMethod,
+    paidOn: z.iso.date(),
+    amountCentimes: z.number().int().min(1).max(10_000_000_000),
+    bankAccountId: Id.nullable(),
+    cashRegisterId: Id.nullable(),
+    reference: z.string().trim().max(80).nullable().default(null),
+    note: z.string().trim().max(300).nullable().default(null),
+  }).refine((v) => v.kind === 'wages' || v.method !== 'especes', { message: 'tax_not_cash' })
+    .refine((v) => (v.method === 'especes') === (v.cashRegisterId !== null), { message: 'cash_register_required' })
+    .refine((v) => v.method !== 'especes' || v.bankAccountId === null, { message: 'bank_not_cash' }),
+  output: IdAnswer,
+});
+
+export const TransferBatchRow = z.strictObject({
+  id: Id,
+  format: z.enum(['simt34', 'csv']),
+  bankAccountId: Id,
+  bankAccountLabel: z.string().nullable(),
+  beneficiaryCount: z.number().int().positive(),
+  totalCentimes: z.number().int().positive(),
+  fileName: z.string(),
+  sha256: z.string(),
+  createdAt: z.string(),
+  /** 1171 (P1-12): set once the owner voided the file (it no longer blocks cash / cheque wages nor a new export). */
+  voidedAt: z.string().nullable(),
+  voidReason: z.string().nullable(),
+});
+
+export const payrollTransferBatchesList = defineOp({
+  name: 'payroll.transfer_batches_list',
+  input: z.strictObject({ runId: Id }),
+  output: z.array(TransferBatchRow),
+});
+
+// 1171 (P1-12): while a run's exported transfer file is live, cash / cheque wages for the people in it are refused
+// (wages_in_transfer_file, 409). The owner voids the file (PIN, a reason) before paying them another way.
+export const payrollTransferBatchVoid = defineOp({
+  name: 'payroll.transfer_batch_void',
+  stepUp: true,
+  input: z.strictObject({ clientEventId: Id, batchId: Id, reason: z.string().trim().min(1).max(300) }),
+  output: IdAnswer,
+});
+
+export const PAYROLL_C8_OPS = [
+  payrollPaymentSources,
+  payrollAdvancesList,
+  payrollAdvanceGet,
+  payrollAdvanceGive,
+  payrollRunPaymentsList,
+  payrollRunPay,
+  payrollTransferBatchesList,
+  payrollTransferBatchVoid,
+] as const;

@@ -5,7 +5,8 @@
     "reglages": "Paramètres paie",
     "occasionnels": "Paiements occasionnels",
     "cnss": "Déclaration CNSS",
-    "declaration": "Déclaration annuelle (9421)"
+    "declaration": "Déclaration annuelle (9421)",
+    "reprise": "Reprise des cumuls"
   },
   "status": {
     "brouillon": "Brouillon",
@@ -337,7 +338,9 @@
     "declared_days_capped": "{{detail}} jours comptés : la CNSS en reçoit 26 au plus ce mois.",
     "declared_days_override": "Jours déclarés à la CNSS saisis ({{typed}}) au lieu des {{computed}} du prorata.",
     "ytd_later_month_posted": "La paie de {{detail}} est déjà validée : cet IR ne la compte pas, la paie suivante régularisera le cumul de l'année.",
-    "ytd_later_month_posted_blocking": "La paie de {{detail}} (décembre ou mois de départ) a déjà régularisé l'IR de l'année : annulez d'abord cette paie, puis recalculez."
+    "ytd_later_month_posted_blocking": "La paie de {{detail}} (décembre ou mois de départ) a déjà régularisé l'IR de l'année : annulez d'abord cette paie, puis recalculez.",
+    "opening_ytd_missing": "Pas de cumuls pour cette année : saisissez ses cumuls (Paie › Reprise des cumuls) ou cochez « Aucune paie avant Mosaid ».",
+    "opening_ytd_months_over": "Reprise des cumuls : plus de mois saisis que de mois écoulés avant cette paie. Corrigez la reprise."
   },
   "payslip": {
     "title": "Bulletins de paie",
@@ -382,7 +385,25 @@
     "payslip_incomplete": "Une mention obligatoire manque sur le bulletin. Complétez la fiche, puis réessayez.",
     "network": "Pas de connexion au serveur. Réessayez.",
     "other": "Mosaid n'a pas pu faire cela. Réessayez ; si cela continue, contactez le support.",
-    "later_regularisation_posted": "Une paie plus tardive (décembre ou mois de départ) a régularisé l'IR de l'année sur cette paie : annulez-la d'abord."
+    "later_regularisation_posted": "Une paie plus tardive (décembre ou mois de départ) a régularisé l'IR de l'année sur cette paie : annulez-la d'abord.",
+    "advance_exceeded": "Cette avance a déjà été récupérée ou le montant dépasse le reste à retenir.",
+    "payments_exist": "Impossible d'annuler : un paiement a déjà été enregistré sur cette paie.",
+    "over_allocated": "Le montant dépasse le reste dû.",
+    "insufficient_cash": "La caisse choisie n'a pas assez de solde.",
+    "rib_missing": "RIB manquant pour {{detail}}. Renseignez-le avant de générer le virement.",
+    "rib_invalid": "RIB invalide (24 chiffres requis) pour {{detail}}.",
+    "simt_emitter_code_missing": "Le code émetteur SIMT (6 caractères) manque dans Paramètres paie.",
+    "simt_name_empty": "Nom en caractères latins manquant pour {{detail}} (requis par le format SIMT ; utilisez le CSV ou complétez le nom).",
+    "transfer_already_paid": "Les salaires nets de cette paie sont déjà marqués payés (le virement dépasse le reste à payer).",
+    "transfer_exists": "Un fichier de virement a déjà été généré pour cette paie.",
+    "wages_in_transfer_file": "Ces salaires sont dans le fichier de virement déjà généré : ils partent par la banque. Pour payer autrement (espèces, chèque) une personne du fichier, le propriétaire doit d'abord annuler le fichier de virement.",
+    "run_empty": "Aucun salarié à payer par virement sur cette paie.",
+    "invalid_amount": "Le montant saisi n'est pas valide.",
+    "invalid_date": "La date choisie n'est pas valide (ou future).",
+    "period_locked": "Ce mois comptable est verrouillé.",
+    "year_closed": "Cet exercice comptable est clôturé.",
+    "opening_ytd_locked": "Une paie de cette année est déjà validée pour cette personne : sa reprise des cumuls ne peut plus changer.",
+    "opening_ytd_exempt_over": "Les montants exonérés dépassent la part du brut hors brut imposable."
   },
   "reglages": {
     "intro": "Le contrat CIMR de l'entreprise et les rubriques de paie.",
@@ -424,7 +445,15 @@
       "health_insurance": "Assurance maladie, déduite du revenu imposable"
     },
     "inactive": "Inactive",
-    "laterRowsNote": "Un changement à partir d'un mois ne modifie pas les paramètres déjà enregistrés pour des mois plus tard."
+    "laterRowsNote": "Un changement à partir d'un mois ne modifie pas les paramètres déjà enregistrés pour des mois plus tard.",
+    "simtTitle": "Virements SIMT",
+    "simtCurrent": "Code émetteur SIMT actuel : {{code}}.",
+    "simtNone": "Aucun code émetteur SIMT enregistré (nécessaire pour le format SIMT ; le CSV fonctionne sans).",
+    "simtCode": "Code émetteur SIMT (6 caractères)",
+    "simtHelp": "Code attribué par votre banque (6 chiffres ou lettres), requis pour générer un fichier SIMT type 34.",
+    "simtSave": "Enregistrer le code",
+    "simtSaved": "Code émetteur SIMT enregistré.",
+    "simtBad": "Le code émetteur SIMT doit contenir exactement 6 chiffres ou lettres."
   },
   "occ": {
     "intro": "Pour un particulier qui ne fait pas partie du personnel, payé pour un travail ponctuel. Mosaid retient l’IR à la source et l’inscrit à payer à la DGI. Pas pour : un professionnel inscrit (patente, ICE), un auto-entrepreneur, un médecin ou un enseignant (autre taux), un artiste (cachets).",
@@ -459,6 +488,8 @@
     },
     "methodLabel": "Mode de paiement",
     "cashNote": "Chèque et espèces : bientôt. Pour l’instant, payez par virement.",
+    "bankAccount": "Compte bancaire",
+    "chooseBankAccount": "Choisir un compte bancaire",
     "payee": "Bénéficiaire",
     "choosePayee": "Choisir un bénéficiaire",
     "newPayee": "Nouveau bénéficiaire",
@@ -519,6 +550,131 @@
       "network": "Pas de connexion au serveur. Réessayez.",
       "other": "Mosaid n’a pas pu faire cela. Réessayez ; si cela continue, contactez le support."
     }
+  },
+  "payments": {
+    "openButton": "Enregistrer le paiement",
+    "title": "Enregistrer un paiement",
+    "summaryTitle": "Règlements de la paie",
+    "historyTitle": "Paiements enregistrés",
+    "none": "Aucun paiement enregistré.",
+    "kind": "Objet",
+    "kinds": {
+      "wages": "Salaires nets (4432)",
+      "cnss": "CNSS (4441)",
+      "ir": "IR retenu (44525)",
+      "cimr": "CIMR (4443)"
+    },
+    "method": "Mode",
+    "methods": {
+      "virement": "Virement bancaire",
+      "cheque": "Chèque",
+      "especes": "Espèces (caisse)"
+    },
+    "bankAccount": "Compte bancaire",
+    "cashRegister": "Caisse",
+    "paidOn": "Date de paiement",
+    "amount": "Montant (DH)",
+    "reference": "Référence (facultatif)",
+    "note": "Note (facultatif)",
+    "due": "Dû",
+    "paid": "Payé",
+    "remaining": "Reste à payer",
+    "confirm": "Enregistrer",
+    "cancel": "Annuler",
+    "saved": "Paiement enregistré.",
+    "invalidAmount": "Indiquez un montant positif.",
+    "exceedsDue": "Le montant dépasse le reste à payer.",
+    "missingCash": "Choisissez une caisse.",
+    "noCash": "Aucune caisse active."
+  },
+  "transfer": {
+    "openButton": "Fichier de virement",
+    "title": "Fichier de virement des salaires",
+    "bankAccount": "Compte émetteur",
+    "executionDate": "Date d'exécution",
+    "format": "Format du fichier",
+    "formats": {
+      "simt34": "SIMT — Virement de salaires type 34 (à vérifier avec votre banque avant le premier envoi)",
+      "csv": "CSV configurable (selon la banque)"
+    },
+    "simtWarning": "Format SIMT type 34 : à vérifier avec votre banque avant le premier envoi (code émetteur requis dans Paramètres paie).",
+    "separator": "Séparateur",
+    "separators": {
+      "semicolon": "Point-virgule (;)",
+      "comma": "Virgule (,)",
+      "tab": "Tabulation",
+      "pipe": "Barre verticale (|)"
+    },
+    "dateFormat": "Format de date",
+    "dateFormats": {
+      "DD/MM/YYYY": "JJ/MM/AAAA",
+      "YYYY-MM-DD": "AAAA-MM-JJ",
+      "YYYYMMDD": "AAAAMMJJ"
+    },
+    "amountFormat": "Format du montant",
+    "amountFormats": {
+      "decimal_dot": "Décimal avec point (1234.56)",
+      "decimal_comma": "Décimal avec virgule (1234,56)",
+      "centimes": "Centimes entiers (123456)"
+    },
+    "includeHeader": "Inclure la ligne d'en-tête",
+    "columns": "Colonnes",
+    "cols": {
+      "employee_name": "Nom du bénéficiaire",
+      "rib": "RIB (24 chiffres)",
+      "amount": "Montant",
+      "reference": "Référence",
+      "motif": "Motif (SALAIRE MM/AAAA)",
+      "payslip_number": "N° bulletin",
+      "execution_date": "Date d'exécution",
+      "emitter_rib": "RIB émetteur"
+    },
+    "download": "Télécharger le fichier",
+    "cancel": "Fermer",
+    "downloaded": "Fichier généré.",
+    "batchesTitle": "Fichiers générés",
+    "batchLine": "{{format}} · {{count}} bénéficiaire(s)",
+    "needColumns": "Choisissez au moins une colonne.",
+    "reissuePrompt": "Un fichier a déjà été généré le {{date}} ; n'envoyez pas les deux.",
+    "reissueAmount": "Montant du dernier envoi : {{total}}.",
+    "reissueConfirm": "Régénérer quand même",
+    "void": "Annuler le fichier de virement",
+    "voidHelp": "À faire seulement si ce fichier n'a pas été envoyé à la banque. Une fois annulé, les personnes du fichier peuvent être payées autrement et un nouveau fichier peut être généré. L'annulation est gardée dans l'historique. Si la banque a exécuté une partie du fichier, enregistrez d'abord ce virement, puis annulez le fichier.",
+    "voidReason": "Motif",
+    "voidConfirm": "Annuler le fichier",
+    "voidClose": "Fermer",
+    "voided": "Fichier de virement annulé.",
+    "voidedChip": "Annulé",
+    "voidedLine": "Annulé : {{reason}}"
+  },
+  "advances": {
+    "title": "Avances sur salaire",
+    "giveButton": "Donner une avance",
+    "dialogTitle": "Avance sur salaire — {{name}}",
+    "none": "Aucune avance enregistrée.",
+    "receiptPdf": "Reçu PDF",
+    "amount": "Montant (DH)",
+    "givenOn": "Date de versement",
+    "method": "Mode de versement",
+    "bankAccount": "Compte bancaire (facultatif)",
+    "cashRegister": "Caisse",
+    "recoverMode": "Récupération sur paie",
+    "recoverModes": {
+      "next": "Retenue intégrale sur la prochaine paie",
+      "fixed": "Retenue mensuelle fixe"
+    },
+    "recoverCentimes": "Retenue mensuelle (DH)",
+    "note": "Motif / note (facultatif)",
+    "confirm": "Enregistrer l'avance",
+    "cancel": "Annuler",
+    "saved": "Avance enregistrée.",
+    "remaining": "Reste {{amount}}",
+    "recovered": "Récupérée",
+    "active": "À récupérer",
+    "pickOpen": "Avances en cours à retenir",
+    "invalidAmount": "Indiquez un montant positif.",
+    "invalidRecover": "La retenue mensuelle doit être positive et au plus égale à l'avance.",
+    "missingCash": "Choisissez une caisse."
   },
   "cnss": {
     "intro": "Le fichier de déclaration des salaires (BDS) à déposer sur Damancom en mode échange de fichiers. Chargez d’abord le préétabli du mois téléchargé sur Damancom ; Mosaid y ajoute les jours, le salaire réel et le salaire plafonné des paies validées.",
@@ -608,9 +764,9 @@
   },
   "dts": {
     "intro": "L’état 9421 (déclaration des traitements et salaires) de l’année, tiré des paies validées. Mosaid prépare le fichier ; vous le déposez vous-même sur Simpl-IR avant le 1er mars.",
-    "verify": "À vérifier sur SIMPL-IR avant le premier dépôt : la DGI ne publie pas son schéma ; Mosaid suit son exemple officiel (version 5.1).",
-    "download": "Télécharger le fichier (.zip)",
-    "downloadXml": "XML seul",
+    "verify": "À vérifier sur SIMPL-IR avant le premier dépôt : le format reprend un fichier déjà accepté par Simpl-IR ; restent à confirmer les personnes payées occasionnellement (et l’effectif total quand il y en a) et les salariés avec une carte de séjour.",
+    "download": "Télécharger le fichier (.xml)",
+    "downloadZip": "Version .zip",
     "downloading": "Préparation du fichier…",
     "notReady": "Complétez d’abord les points en rouge ci-dessus.",
     "uploadHelp": "Sur Simpl-IR : EDI, « Envoi de fichiers EDI », type « autres », puis vérifiez le brouillon et déposez-le.",
@@ -627,8 +783,8 @@
     "missing": {
       "company_tax_id": "Identifiant fiscal (IF) de l’entreprise, en chiffres seulement (sans espace) : à saisir sur la fiche de la société (Paramètres › Sociétés).",
       "company_legal_name": "Raison sociale : à saisir sur la fiche de la société (Paramètres › Sociétés).",
-      "company_owner_name": "Nom et prénom de l’exploitant (entreprise individuelle) : à saisir ci-dessous.",
-      "company_owner_id": "Pièce d’identité de l’exploitant (CIN ou carte de séjour) : à saisir ci-dessous.",
+      "company_owner_name": "Nom et prénom du représentant légal (gérant, ou l’exploitant d’une entreprise individuelle) : à saisir ci-dessous.",
+      "company_owner_id": "Pièce d’identité du représentant légal (CIN ou carte de séjour) : à saisir ci-dessous.",
       "company_commune": "Commune du siège (liste officielle DGI) : à choisir ci-dessous.",
       "company_address": "Adresse du siège : à saisir sur la fiche de la société (Paramètres › Sociétés).",
       "employee_name": "Nom et prénom séparés, et type de pièce : à compléter ci-dessous (Salariés).",
@@ -643,6 +799,7 @@
       "company_trade_register": "N° de registre de commerce non renseigné.",
       "company_professional_tax": "Identifiant de taxe professionnelle (TP) non renseigné.",
       "employee_cnss_number": "Pas de numéro CNSS (la DGI le demande s’il existe).",
+      "employee_days_over": "Plus de 312 jours déclarés à la CNSS dans l’année (26 par mois) : vérifiez ses bulletins.",
       "runs_not_posted": "Des paies de l’année ne sont pas validées : elles ne sont pas dans le fichier.",
       "ir_payment_missing": "Aucun versement IR saisi pour ces mois (voir « Versements IR » ci-dessous).",
       "ir_payment_differs": "Le principal versé ne correspond pas à l’IR retenu pour ces mois.",
@@ -679,8 +836,8 @@
       "communeResults": "Communes trouvées",
       "noCommune": "Aucune commune choisie.",
       "fax": "Fax (facultatif)",
-      "owner": "Exploitant (entreprise individuelle)",
-      "ownerHelp": "Une entreprise individuelle est déclarée au nom de son exploitant.",
+      "owner": "Représentant légal",
+      "ownerHelp": "Le gérant de la société (ou l’exploitant d’une entreprise individuelle) : la DGI demande son nom, son prénom et sa pièce d’identité.",
       "ownerDocNumber": "Numéro de la pièce"
     },
     "identity": {
@@ -793,5 +950,96 @@
       "unknownDates": "Point ouvert : les dates que Mosaid ne connaît pas (statut CFC, permis d’habiter, autorisation de construire) ne sont pas écrites dans le fichier.",
       "unknownSchema": "Point ouvert : la DGI ne publie pas son schéma XML ; les champs obligatoires et les longueurs ne seront connus qu’au premier dépôt."
     }
+  },
+  "reprise": {
+    "intro": "Vous commencez la paie Mosaid en cours d'année ? Saisissez pour chaque salarié ce que l'ancienne paie a déjà payé et retenu depuis janvier. L'IR cumulé, les frais professionnels et la déclaration 9421 continuent l'année. Rien n'est passé en comptabilité, en banque ni à la CNSS.",
+    "year": "Année",
+    "yearPrev": "Année précédente",
+    "yearNext": "Année suivante",
+    "people": "Salariés de l'année",
+    "empty": "Personne en paie cette année",
+    "emptyHelp": "Les salariés avec des conditions de paie apparaissent ici.",
+    "missing": "{{n}} à saisir avant la première paie : {{names}}",
+    "noneMissing": "Personne ne bloque la première paie.",
+    "state": {
+      "entered": "Saisi",
+      "none": "Aucune paie avant Mosaid",
+      "locked": "Verrouillé",
+      "missing": "À saisir",
+      "not_needed": "Rien à reprendre"
+    },
+    "summary": "{{months}} mois · brut",
+    "irShort": "· IR",
+    "signed": "Saisi par {{name}}, {{when}} (version {{version}})",
+    "lockedHelp": "Une paie de cette année est validée : la reprise ne peut plus changer.",
+    "enter": "Saisir les cumuls",
+    "correct": "Corriger",
+    "none": "Aucune paie avant Mosaid",
+    "noneSaved": "Noté : « Aucune paie avant Mosaid ».",
+    "saved": "Reprise enregistrée.",
+    "formFor": "Cumuls de {{name}}",
+    "formHelp": "Lisez les cumuls sur le dernier bulletin de l'ancienne paie (montants en dirhams).",
+    "familyHelp": "Montant cumulé figurant sur le dernier bulletin (1 personne, 6 mois : 300 DH).",
+    "note": "Note (facultatif)",
+    "save": "Enregistrer",
+    "cancel": "Annuler",
+    "badFields": "Vérifiez les champs en rouge.",
+    "problem": {
+      "taxable_over_gross": "Le brut imposable dépasse le brut.",
+      "deductions_over_taxable": "Frais professionnels + net imposable dépassent le brut imposable.",
+      "days_over": "Plus de 26 jours CNSS par mois payé.",
+      "exempt_over": "Les montants exonérés dépassent la part du brut hors brut imposable.",
+      "deductions_over_contributions": "Les retenues déclarées (brut imposable − frais professionnels − net imposable) dépassent les cotisations saisies (CNSS, AMO, CIMR, assurance)."
+    },
+    "field": {
+      "monthsPaid": "Mois payés",
+      "grossCentimes": "Brut (exonérés compris)",
+      "grossTaxableCentimes": "Brut imposable",
+      "fraisProCentimes": "Frais professionnels",
+      "netTaxableCentimes": "Net imposable",
+      "irCentimes": "IR retenu",
+      "daysDeclared": "Jours déclarés CNSS",
+      "exemptTransport": "Exonéré : transport",
+      "exemptPanier": "Exonéré : indemnité de repas (panier)",
+      "exemptRepresentation": "Exonéré : représentation",
+      "exemptOther": "Exonéré : autres",
+      "cnssEmployeeCentimes": "CNSS salarié",
+      "amoEmployeeCentimes": "AMO salarié",
+      "cimrEmployeeCentimes": "CIMR salarié",
+      "insuranceEmployeeCentimes": "Assurance maladie salarié",
+      "familyDeductedCentimes": "Réductions pour charges de famille déduites depuis janvier"
+    },
+    "csv": "Import pour plusieurs salariés",
+    "csvHelp": "Téléchargez le modèle (une ligne par salarié à saisir, mêmes colonnes que le formulaire, séparateur « ; »), remplissez-le, puis importez-le.",
+    "template": "Télécharger le modèle",
+    "csvPick": "Fichier CSV rempli",
+    "csvHeader": "Ce fichier n'a pas les colonnes du modèle.",
+    "csvReady": "{{n}} ligne(s) prêtes sur {{total}}.",
+    "csvLines": "Lignes refusées",
+    "csvLine": "Ligne {{line}}",
+    "csvSend": "Enregistrer {{n}} reprise(s)",
+    "csvDone": "{{n}} reprise(s) enregistrée(s)",
+    "csvNote": "Import CSV",
+    "csvError": {
+      "unknown_person": ": CIN ou numéro CNSS inconnu.",
+      "locked": ": paie de l'année déjà validée.",
+      "columns": ": nombre de colonnes incorrect.",
+      "figures": ": montants incorrects.",
+      "duplicate": ": salarié déjà sur une autre ligne."
+    },
+    "errors": {
+      "opening_ytd_locked": "Une paie de cette année est déjà validée pour cette personne : sa reprise ne peut plus changer.",
+      "opening_ytd_exempt_over": "Les montants exonérés dépassent la part du brut hors brut imposable.",
+      "invalid_input": "Un montant est incorrect. Vérifiez les cumuls.",
+      "not_found": "Salarié introuvable. Rechargez la page.",
+      "forbidden_role": "Vous n'avez pas le droit de préparer la paie.",
+      "value_changed": "Saisie simultanée : rechargez puis recommencez.",
+      "network": "Connexion impossible. Réessayez.",
+      "other": "La reprise n'a pas pu être enregistrée."
+    },
+    "noneAll": "Aucune paie avant Mosaid pour toutes les personnes listées",
+    "noneAllHelp": "Mosaid fait toute la paie de l'année (personne n'a été payé ailleurs avant) ? Une seule action pour tous ceux qui restent à saisir.",
+    "noneAllConfirm": "Je confirme : ces {{n}} personne(s) n'ont reçu aucune paie cette année avant Mosaid.",
+    "noneAllSaved": "Noté pour {{n}} personne(s) : aucune paie avant Mosaid."
   }
 }

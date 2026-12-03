@@ -350,6 +350,8 @@ beforeAll(async () => {
     await q("SELECT app.payroll_dts_declarant_set_once($1, '141.01.01', NULL, NULL, NULL, NULL, NULL)", [randomUUID()]);
     await q("SELECT app.payroll_dts_identity_set_once($1, $2, 'SYNTHETIQUE', 'OUVRIER', 'cin', NULL, NULL, '0001')", [randomUUID(), source.prod.e1]);
     await q("SELECT app.payroll_ir_remittance_add_once($1, 2026, 1, '2026-02-10', 1000, 0, 0, 'SIR', 'REF-SYNTH', NULL)", [randomUUID()]);
+    // 1177: one employee's "no earlier pay this year" (an opening year-to-date row), never copied.
+    await q("SELECT app.payroll_opening_ytd_none_once($1, $2, 2026, 'Synthétique')", [randomUUID(), source.prod.e1]);
   });
   // The trace is written by the file route only when nothing is missing; the fixture company is not complete, so the row
   // is inserted directly (the table refuses updates and deletes, not inserts by the migration login).
@@ -399,7 +401,12 @@ it('copies the business graph and files, provisions an independent test seat, an
   // C6 (0959): the source run is computed, not posted (no payslip, no ledger_pay_run_events row in the fixture): those
   // tables are skipped like the others, so the copy has none either.
   // W4-4: the occasional payment is a draft (not confirmed), so it has no ledger-side lines either.
-  const notPosted = ['payslips', 'payslip_lines', 'ledger_pay_run_events', 'payslip_mentions', 'ledger_occasional_payment_events'];
+  const notPosted = [
+    'payslips', 'payslip_lines', 'ledger_pay_run_events', 'payslip_mentions', 'ledger_occasional_payment_events',
+    'salary_advances', 'salary_advance_recoveries', 'pay_run_payments', 'payroll_transfer_batches', 'ledger_payroll_settlement_events',
+    // 1171 (P1-12): no file is voided in the fixture
+    'payroll_transfer_batch_voids',
+  ];
   for (const name of skippedTables['Payroll (personal pay data)']) {
     if (!notPosted.includes(name)) expect(before[name]!.rows, name).toBeGreaterThan(0);
     expect(copied[name]!.rows, name).toBe(0);

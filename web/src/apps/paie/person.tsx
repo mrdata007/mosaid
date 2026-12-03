@@ -11,6 +11,7 @@ import { Money } from '../../i18n/Money';
 import { usePermissions } from '../../shell/context';
 import { Empty } from '../../views/states/states';
 import { FillDialog, usePartialMonthText, useTimeReadText } from './fill';
+import { EmployeeAdvancesSection } from './payments';
 import { ribChangedSince, sourceLabelKey, sourceTerms, totalOf, type Change, type Person, type Run, type RunRow } from './logic';
 import { PersonPayslip } from './payslip';
 import { AmountRow, BigMoney, Chip, formatQty, formatRate, useRubricLabel, WarningList } from './ui';
@@ -98,7 +99,10 @@ export function PersonCard({ run, person, changes, prev }: { run: Run; person: P
   const read = readText(person);
   const partial = partialText(person);
   const total = (k: string) => totalOf(person, k);
-  const gains = person.lines.filter((l) => l.kind === 'gain');
+  // 1175: "Arrondies" (the net to pay rounded up to the whole dirham) is a gain AFTER the net, never in the gross.
+  const isRounding = (l: Line) => l.rubric === 'arrondi_net';
+  const gains = person.lines.filter((l) => l.kind === 'gain' && !isRounding(l));
+  const rounding = person.lines.filter(isRounding);
   const refunds = person.lines.filter((l) => l.kind === 'refund');
   const deductions = person.lines.filter((l) => l.kind === 'deduction');
   const employer = person.lines.filter((l) => l.kind === 'employer');
@@ -190,6 +194,7 @@ export function PersonCard({ run, person, changes, prev }: { run: Run; person: P
             <LineRows lines={deductions} pick={(l) => l.deductionCentimes} />
             {total('net_taxable_centimes') !== null && <AmountRow label={t('totals.net_taxable')} centimes={total('net_taxable_centimes')!} />}
             {total('net_centimes') !== null && <AmountRow label={t('totals.net')} centimes={total('net_centimes')!} strong />}
+            {rounding.length > 0 && <LineRows lines={rounding} pick={(l) => l.gainCentimes} />}
           </section>
           {refunds.length > 0 && (
             <section className="o-pa-card" aria-labelledby="pa-refunds">
@@ -223,6 +228,7 @@ export function PersonCard({ run, person, changes, prev }: { run: Run; person: P
         </>
       )}
       {filling && <FillDialog run={run} person={person} onClose={() => setFilling(false)} />}
+      <EmployeeAdvancesSection employeeId={person.employeeId} employeeName={person.displayName} />
     </article>
   );
 }

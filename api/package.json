@@ -35,7 +35,8 @@
     "staff": "tsx src/cli/staff.ts",
     "set-legal-parameter": "tsx src/cli/set-legal-parameter.ts",
     "finance-agent": "tsx src/cli/finance-agent.ts",
-    "finance-rollout": "tsx src/cli/finance-rollout.ts"
+    "finance-rollout": "tsx src/cli/finance-rollout.ts",
+    "import-compare": "tsx src/cli/import-compare.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "1.9.0",
