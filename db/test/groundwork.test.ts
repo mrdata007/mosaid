@@ -59,7 +59,8 @@ describe('template roles from template_role_permissions (0019)', () => {
       ).map((r) => r.c);
     const office = await codes('office');
     expect(sorted(office)).toEqual(sorted(TEMPLATE_ROLES.office));
-    expect(office.length).toBe(13 + 12 + 1 + 1);
+    // 1300: + payments.propose (every template holding payments.record).
+    expect(office.length).toBe(13 + 12 + 1 + 1 + 1);
     const payrollCodes = PERMISSION_CODES.filter((code) => code.startsWith('payroll.'));
     expect(payrollCodes).toHaveLength(6);
     const excluded = new Set([
@@ -82,7 +83,8 @@ describe('template roles from template_role_permissions (0019)', () => {
     // Migration 1200 adds two debt-collection reminder rights (collection.view, collection.send).
     // Migration 1190 adds cash_forecast.manage (1 right).
     // Migration 1221 (W5-5c) adds inbox.manage (template: admin; owner has all) (+1).
-    expect(PERMISSION_CODES).toHaveLength(82 + payrollCodes.length + 2 + 2 + 1 + 1 + 1);
+    // Migration 1300 adds payments.propose (connector-safe draft code; templates holding payments.record) (+1).
+    expect(PERMISSION_CODES).toHaveLength(82 + payrollCodes.length + 2 + 2 + 1 + 1 + 1 + 1);
     expect(admin).toHaveLength(PERMISSION_CODES.length - excluded.size);
     expect(await codes('owner')).toEqual([]);
     for (const role of ROLES.filter((r) => r !== 'owner')) {

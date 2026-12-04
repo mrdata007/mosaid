@@ -1,6 +1,6 @@
 // 1310 / 1301 (#324): auth.connector_draft_tools and auth.connector_begin_draft are shared by two migrations. Section 6
 // of 1310 is idempotent and its function body is the table-reading one, so the end state is the same in either order:
-//   - 1310 alone (this branch): the table holds the 4 older + 4 stock tools, the function reads the table;
+//   - as installed (1301 then 1310): the table holds the 4 older + 2 sales + 4 stock tools, the function reads the table;
 //   - 1301 first (a fresh database with #324): the table already exists with the 4 older + 2 sales tools; 1310's
 //     section then adds its 4 and leaves the others; the function body is unchanged;
 //   - running the section again changes nothing.
@@ -34,8 +34,8 @@ afterAll(async () => {
 });
 
 describe('auth.connector_draft_tools: 1301 and 1310 in either order', () => {
-  it('1310 alone: the older and the stock tools; the function reads the table (no fixed list)', async () => {
-    expect(await tools()).toEqual([...OLDER, ...STOCK].sort());
+  it('1301 then 1310 (as installed): older, sales and stock tools; the function reads the table (no fixed list)', async () => {
+    expect(await tools()).toEqual([...OLDER, ...STOCK, ...SALES].sort());
     const src = await body();
     expect(src).toContain('ARRAY(SELECT t.tool FROM auth.connector_draft_tools t ORDER BY t.tool)');
     expect(src).not.toMatch(/ARRAY\['creer_/);
@@ -44,17 +44,25 @@ describe('auth.connector_draft_tools: 1301 and 1310 in either order', () => {
   it('running 1310 section 6 again changes nothing (idempotent)', async () => {
     const before = await body();
     await t.db.exec(section());
-    expect(await tools()).toEqual([...OLDER, ...STOCK].sort());
+    expect(await tools()).toEqual([...OLDER, ...STOCK, ...SALES].sort());
     expect(await body()).toBe(before);
   });
 
-  it('1301 first (table with the older + sales tools), then 1310: the union, same function body', async () => {
+  it('1310 over the state 1301 alone leaves (older + sales, none of 1310): the union, same function body', async () => {
     const before = await body();
     // The state 1301 alone leaves: its own rows, none of 1310's.
     await t.asAdmin((q) => q(`DELETE FROM auth.connector_draft_tools WHERE tool = ANY ($1::text[])`, [STOCK]));
-    await t.asAdmin((q) => q(`INSERT INTO auth.connector_draft_tools (tool) VALUES ($1), ($2)`, SALES));
+    await t.asAdmin((q) => q(`INSERT INTO auth.connector_draft_tools (tool) VALUES ($1), ($2) ON CONFLICT DO NOTHING`, SALES));
     await t.db.exec(section());
     expect(await tools()).toEqual([...OLDER, ...STOCK, ...SALES].sort());
+    expect(await body()).toBe(before);
+  });
+
+  it('1310 without 1301 (none of the sales rows): its section alone gives the older + stock tools and the same body', async () => {
+    const before = await body();
+    await t.asAdmin((q) => q(`DELETE FROM auth.connector_draft_tools WHERE tool = ANY ($1::text[])`, [[...SALES, ...STOCK]]));
+    await t.db.exec(section());
+    expect(await tools()).toEqual([...OLDER, ...STOCK].sort());
     expect(await body()).toBe(before);
   });
 });

@@ -333,7 +333,7 @@ export const COMPTABILITE: AppDef = {
   needs: [],
   menu: [
     cl('tableau-de-bord'),
-    ch('clients-menu', [cl('factures'), cl('avoirs'), cs('montants-a-regler'), cl('paiements'), cl('portefeuille'), cl('remises'), cl('releve-client'), cl('relances'), cs('produits'), cl('clients')]),
+    ch('clients-menu', [cl('factures'), cl('avoirs'), cs('montants-a-regler'), cl('paiements'), cl('paiements-proposes'), cl('portefeuille'), cl('remises'), cl('releve-client'), cl('relances'), cs('produits'), cl('clients')]),
     ch('fournisseurs-menu', [cl('factures-fournisseurs'), cl('remboursements'), cs('montants-fournisseurs'), cl('paiements-fournisseurs'), cl('factures-hors-delai'), cs('notes-de-frais'), cl('comptes-bancaires'), cs('produits-fournisseurs'), cl('fournisseurs')]),
     ch('comptabilite-menu', [ch('h-journaux', [cs('pieces'), cs('ecritures')]), ch('h-gestion', [cs('transferts'), cs('analytiques'), cs('immobilisations')]), ch('h-actions', [cl('rapprocher'), cs('verrouillage')])]),
     ch('analyse-menu', [
@@ -364,6 +364,8 @@ export const COMPTABILITE: AppDef = {
     avoirs: compta('compta:menu.avoirs', ['sales.view'], ['list'], ['list', 'kanban', 'activity']),
     // C-15 / C-24: List · Kanban · Graphique · Activity in the reference
     paiements: compta('compta:menu.paiements', ['payments.view'], ['list'], ['list', 'kanban', 'graph', 'activity']),
+    // 1300: customer payments proposed by Mosaid IA (confirm = payments.record + PIN, or reject)
+    'paiements-proposes': compta('compta:menu.paiements-proposes', ['payments.view']),
     clients: { titleKey: 'compta:menu.clients', needs: ['partners.view', 'sales.view'], views: ['kanban', 'list'], refViews: ['kanban', 'list'] },
     // C-20 / C-23
     'factures-fournisseurs': compta('compta:menu.factures-fournisseurs', ['purchases.view'], ['list'], ['list', 'kanban', 'activity']),

@@ -161,6 +161,9 @@ export const READ_OPS = new Set([
   'payments.list',
   'supplier_payments.list',
   'payments.get',
+  // 1300: proposed customer payments
+  'payments.proposals',
+  'payments.proposal_get',
   'supplier_payments.get',
   'bills.list',
   'bills.get',

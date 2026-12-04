@@ -657,6 +657,12 @@ const BODIES: Record<string, () => Promise<object>> = {
   'payments.set_status': async () => ({ clientEventId: randomUUID(), paymentId: randomUUID(), status: 'cleared', statusOn: '2026-01-15' }),
   'supplier_payments.set_status': async () => ({ clientEventId: randomUUID(), paymentId: randomUUID(), status: 'bounced', statusOn: '2026-01-15' }),
   'bills.reject': async () => ({ billId: randomUUID() }),
+  // 1300: proposed customer payments (unknown proposal -> not_found past the guard).
+  'payments.propose': async () => ({ clientEventId: randomUUID(), customerId: customer, method: 'transfer', amountCentimes: 1000, paidOn: '2026-01-15' }),
+  'payments.proposals': async () => ({}),
+  'payments.proposal_get': async () => ({ proposalId: randomUUID() }),
+  'payments.confirm_proposal': async () => ({ clientEventId: randomUUID(), proposalId: randomUUID() }),
+  'payments.reject_proposal': async () => ({ proposalId: randomUUID() }),
   // 0242: expenses and cash ops (unknown ids -> not_found after the permission check).
   'expenses.list': async () => ({}),
   'expenses.get': async () => ({ id: randomUUID() }),

@@ -72,11 +72,19 @@ afterAll(async () => {
 });
 
 describe('tool allow-list (meta)', () => {
-  it('tools = read tools + the eight draft tools; every mapped op exists and has no stepUp; the write ops are exactly the eight draft ops', () => {
+  it('tools = read tools + the ten draft tools; every mapped op exists and has no stepUp; the write ops are exactly the ten draft ops', () => {
     expect(Object.keys(TOOL_OPS).sort()).toEqual([...Object.keys(READ_TOOL_OPS), ...Object.keys(DRAFT_TOOL_OPS)].sort());
     expect(Object.keys(DRAFT_TOOL_OPS).sort()).toEqual([
-      'creer_demande_chantier', 'creer_demande_de_prix_brouillon', 'creer_devis_brouillon', 'creer_fiche_partenaire_brouillon',
-      'creer_reception_brouillon', 'creer_transfert_brouillon', 'proposer_classement_document', 'proposer_facture_fournisseur',
+      'creer_demande_chantier',
+      'creer_demande_de_prix_brouillon',
+      'creer_devis_brouillon',
+      'creer_facture_brouillon',
+      'creer_fiche_partenaire_brouillon',
+      'creer_reception_brouillon',
+      'creer_transfert_brouillon',
+      'proposer_classement_document',
+      'proposer_encaissement_client',
+      'proposer_facture_fournisseur',
     ]);
     for (const tool of Object.keys(READ_TOOL_OPS)) expect([tool, Object.keys(DRAFT_TOOL_OPS).includes(tool)]).toEqual([tool, false]);
     const writes = new Set<string>();
@@ -89,8 +97,16 @@ describe('tool allow-list (meta)', () => {
       }
     }
     expect([...writes].sort()).toEqual([
-      'ai_drafts.filing_propose', 'ai_drafts.partner_create', 'ai_drafts.transfer_create', 'bills.propose', 'purchase_orders.create',
-      'quotes.create', 'receipts.draft', 'site_requests.draft',
+      'ai_drafts.filing_propose',
+      'ai_drafts.partner_create',
+      'ai_drafts.transfer_create',
+      'bills.propose',
+      'invoices.create',
+      'payments.propose',
+      'purchase_orders.create',
+      'quotes.create',
+      'receipts.draft',
+      'site_requests.draft',
     ]);
     expect([...DRAFT_WRITE_OPS].sort()).toEqual([...writes].sort());
     // Read tools map reads only.
