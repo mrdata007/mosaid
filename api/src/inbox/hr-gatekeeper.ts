@@ -271,6 +271,13 @@ interface PdfContentText {
   unreadableStrings: number;
   /** A text operator (BT, ET, Tf, Tj, TJ, ', ") was read as a real token. */
   textOps: boolean;
+  /**
+   * Content operators read as real tokens (before any loss of place). Font programs, ICC profiles and
+   * CMaps lose their place at their first token, so a stream with 1+ operator is page content.
+   */
+  opsRead: number;
+  /** Font resource names selected with Tf in this stream. */
+  fontNames: Set<string>;
 }
 
 /** PDF delimiters (PDF 1.7 §7.2.2); everything else that is not whitespace is a regular character. */
@@ -334,6 +341,9 @@ function extractFromPdfContent(content: string): PdfContentText {
   let lostSync = false;
   let unreadableStrings = 0;
   let textOps = false;
+  let opsRead = 0;
+  let lastName: string | null = null;
+  const fontNames = new Set<string>();
   let inText = false;
   let arrayDepth = 0;
   let dictDepth = 0;
@@ -442,12 +452,14 @@ function extractFromPdfContent(content: string): PdfContentText {
     }
     if (c === '/') {
       // Name: '/' then regular characters (printable ASCII only).
+      const nameStart = i + 1;
       i++;
       while (i < n && !isPdfWhite(content[i]!) && !isPdfDelim(content[i]!)) {
         const code = content.charCodeAt(i);
         if (code < 0x21 || code > 0x7e) lostSync = true;
         i++;
       }
+      lastName = content.slice(nameStart, i);
       afterOperand = false;
       continue;
     }
@@ -478,7 +490,9 @@ function extractFromPdfContent(content: string): PdfContentText {
       lostSync = true;
       break;
     }
+    if (tok !== 'true' && tok !== 'false' && tok !== 'null') opsRead++;
     if (TEXT_OPS.has(tok)) textOps = true;
+    if (tok === 'Tf' && lastName !== null) fontNames.add(lastName);
     if (tok === 'BT') {
       if (inText) unbalanced = true;
       inText = true;
@@ -506,7 +520,7 @@ function extractFromPdfContent(content: string): PdfContentText {
   if (arrayDepth > 0 || dictDepth > 0) lostSync = true;
   if (arrayDepth > 0 && inText) flushArray();
   if (inText) unbalanced = true;
-  return { text: parts.join(' '), spaced: spacedParts.join(' '), shown, unbalanced, lostSync, unreadableStrings, textOps };
+  return { text: parts.join(' '), spaced: spacedParts.join(' '), shown, unbalanced, lostSync, unreadableStrings, textOps, opsRead, fontNames };
 }
 
 
@@ -576,7 +590,68 @@ function inflateStreamBody(bytes: Buffer, start: number, end: number, dict: stri
  * reaching them: a font select (`/F1 11 Tf`) or a show operator after its operand (`) Tj`, `> Tj`,
  * `] TJ`). Specific enough to (practically) never occur by chance in a binary font or ICC program.
  */
-const TEXT_SIGNATURE_RE = /\/[A-Za-z0-9_.+#-]{1,64}\s+[-+]?\d*\.?\d+\s+Tf(?=[\s/[(<]|$)|[)>\]]\s*T[jJ](?=\s|$)/;
+const TEXT_SIGNATURE_RE =
+  /\/[A-Za-z0-9_.+#-]{1,64}\s+[-+]?\d*\.?\d+\s+Tf(?=[\s/[(<]|$)|[)>\]]\s*T[jJ](?=\s|$)|[)>]\s+['"](?=\s|$)/;
+
+/** Encodings whose codes our extractor reads as the characters they show (simple fonts). */
+const STANDARD_ENCODINGS = new Set(['WinAnsiEncoding', 'MacRomanEncoding', 'StandardEncoding']);
+/** Standard-14 text fonts (Symbol / ZapfDingbats left out: their built-in codes are not letters). */
+const STANDARD_14 = new Set([
+  'Helvetica', 'Helvetica-Bold', 'Helvetica-Oblique', 'Helvetica-BoldOblique', 'Times-Roman', 'Times-Bold',
+  'Times-Italic', 'Times-BoldItalic', 'Courier', 'Courier-Bold', 'Courier-Oblique', 'Courier-BoldOblique',
+]);
+
+/** The `<< ... >>` dictionary that encloses position `idx` (bounded scan), or '' if none is found. */
+function enclosingDict(text: string, idx: number): string {
+  let depth = 0;
+  let start = -1;
+  for (let i = idx; i >= Math.max(1, idx - 8192); i--) {
+    if (text[i] === '>' && text[i - 1] === '>') {
+      depth++;
+      i--;
+    } else if (text[i] === '<' && text[i - 1] === '<') {
+      if (depth === 0) {
+        start = i - 1;
+        break;
+      }
+      depth--;
+      i--;
+    }
+  }
+  if (start === -1) return '';
+  depth = 0;
+  for (let i = start; i < Math.min(text.length - 1, start + 16384); i++) {
+    if (text[i] === '<' && text[i + 1] === '<') {
+      depth++;
+      i++;
+    } else if (text[i] === '>' && text[i + 1] === '>') {
+      depth--;
+      i++;
+      if (depth === 0) return text.slice(start, i + 1);
+    }
+  }
+  return '';
+}
+
+/**
+ * Fable round 4 (path B), font dictionary rule: a simple font is only trusted when its codes ARE the
+ * characters it shows: Type1 / MMType1 / TrueType with /Encoding given as a standard encoding NAME, or a
+ * standard-14 text font with no /Encoding. A custom encoding (dictionary, /Differences, indirect), a
+ * Type3 font, a subset / embedded font with no standard encoding (ToUnicode or not: the extractor reads
+ * raw codes), or a dictionary that cannot be read -> not trusted. Type0 / CID fonts are handled by
+ * pdf_cid_font. Returns true when the font dictionary is NOT trusted.
+ */
+function isUntrustedFontDict(dict: string): boolean {
+  if (!dict) return true;
+  const subtype = /\/Subtype\s*\/([A-Za-z0-9]+)/.exec(dict)?.[1];
+  if (subtype === 'Type0' || subtype === 'CIDFontType0' || subtype === 'CIDFontType2') return false;
+  if (subtype !== 'Type1' && subtype !== 'MMType1' && subtype !== 'TrueType') return true;
+  const enc = /\/Encoding\s*(\/[A-Za-z0-9-]+|\d+\s+\d+\s+R|<<)/.exec(dict)?.[1];
+  if (enc !== undefined) return !(enc.startsWith('/') && STANDARD_ENCODINGS.has(enc.slice(1)));
+  if (/\/Encoding\b/.test(dict)) return true;
+  const base = /\/BaseFont\s*\/([^\s/<>[\]()%{}]+)/.exec(dict)?.[1];
+  return !(base !== undefined && STANDARD_14.has(base));
+}
 
 /** Re-reads latin1-decoded text as UTF-8 when it holds accented byte pairs and decodes cleanly. */
 function latin1ToUtf8IfValid(text: string): string {
@@ -608,6 +683,7 @@ export interface PdfInspection {
     | 'pdf_objstm'
     | 'pdf_unread_stream'
     | 'pdf_cid_font'
+    | 'pdf_custom_font'
     | 'pdf_scanned_page'
     | 'unrecognised_text'
     | 'pdf_image_only'
@@ -654,6 +730,10 @@ export function inspectPdfTextLayer(bytes: Buffer): PdfInspection {
   let hasObjStmFailed = false;
   let hasUnreadStream = false;
   let hasUnrecognisedStream = false;
+  // Font dictionary rule (Fable round 4, path B): texts holding font dictionaries (file + inflated object
+  // streams) and the font names the judged content streams select with Tf.
+  const fontDictSources: string[] = [latin];
+  const usedFontNames = new Set<string>();
 
   const pieces: string[] = [];
   const spacedPieces: string[] = [];
@@ -700,6 +780,7 @@ export function inspectPdfTextLayer(bytes: Buffer): PdfInspection {
       if (stmText !== null) {
         if (/\/Encrypt\b/.test(stmText)) hasEncrypted = true;
         if (CID_OR_IDENTITY_FONT_RE.test(stmText)) hasCidOrIdentityFont = true;
+        fontDictSources.push(stmText);
         if (/\/Subtype\s*\/Image\b/.test(stmText)) hasImageXObject = true;
       }
 
@@ -742,7 +823,8 @@ export function inspectPdfTextLayer(bytes: Buffer): PdfInspection {
           // tokenizer consumed every byte of it (no lost sync, no unknown token, balanced BT..ET) and
           // every shown string is readable. Otherwise the whole file fails closed. Streams with no
           // text signature at all (font programs, ICC profiles) carry no page text and are not judged.
-          const carriesText = content.textOps || TEXT_SIGNATURE_RE.test(decodedStr);
+          const carriesText = content.textOps || content.opsRead > 0 || TEXT_SIGNATURE_RE.test(decodedStr);
+          if (carriesText) for (const f of content.fontNames) usedFontNames.add(f);
           if (carriesText && (content.lostSync || content.unbalanced)) hasUnreadStream = true;
           if (carriesText && content.unreadableStrings > 0) hasUnrecognisedStream = true;
           const text = latin1ToUtf8IfValid(content.text);
@@ -766,6 +848,20 @@ export function inspectPdfTextLayer(bytes: Buffer): PdfInspection {
   const joined = pieces.join('\n').trim();
   const spacedText = spacedPieces.join('\n').trim();
 
+  // Font dictionary rule: any untrusted simple font -> unknown; and every font name the page text
+  // selects must be matched by a trusted font dictionary in the file (a text font we cannot see, e.g. a
+  // coded font next to a WinAnsi letterhead, is never trusted). Counting is the bound: without the page
+  // resource graph we only know that N selected names need N trusted dictionaries.
+  let trustedFonts = 0;
+  let hasCustomFont = false;
+  for (const src of fontDictSources) {
+    for (const m of src.matchAll(/\/Type\s*\/Font\b/g)) {
+      if (isUntrustedFontDict(enclosingDict(src, m.index ?? 0))) hasCustomFont = true;
+      else trustedFonts++;
+    }
+  }
+  if (usedFontNames.size > trustedFonts) hasCustomFont = true;
+
   if (hasEncrypted) {
     return { text: joined, spacedText, failClosedReason: 'pdf_encrypted', hasImageXObject };
   }
@@ -777,6 +873,9 @@ export function inspectPdfTextLayer(bytes: Buffer): PdfInspection {
   }
   if (hasCidOrIdentityFont) {
     return { text: joined, spacedText, failClosedReason: 'pdf_cid_font', hasImageXObject };
+  }
+  if (hasCustomFont) {
+    return { text: joined, spacedText, failClosedReason: 'pdf_custom_font', hasImageXObject };
   }
   if (hasLargeImageXObject) {
     return { text: joined, spacedText, failClosedReason: 'pdf_scanned_page', hasImageXObject };
