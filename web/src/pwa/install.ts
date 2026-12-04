@@ -9,7 +9,7 @@ export type InstallDevice = 'ios-safari' | 'ios-other' | 'samsung' | 'android-ch
 export type InstallTab = 'iphone' | 'android' | 'samsung';
 
 export const INSTALL_PATH = '/installer';
-const DISMISS_KEY = 'install.card.dismissed';
+
 
 interface NavInfo {
   userAgent: string;
@@ -54,11 +54,11 @@ export function isPhone(nav: NavInfo = navInfo()): boolean {
 }
 
 export function isCardDismissed(): boolean {
-  return readPref(DISMISS_KEY, false, isBooleanPref);
+  return readPref(`install.card.noticeSeen`, false, isBooleanPref);
 }
 
 export function dismissCard(): void {
-  writePref(DISMISS_KEY, true);
+  writePref(`install.card.noticeSeen`, true);
 }
 
 /** The Accueil card: on a phone, not already installed, not closed before. */

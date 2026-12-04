@@ -28,8 +28,8 @@ export function useIsComputer(): boolean {
   return !useMediaQuery('(pointer: coarse)');
 }
 
-const noteKey = (id: string) => `phoneHint.${id}`;
-export const isNoteDismissed = (id: string): boolean => readPref(noteKey(id), false, isBooleanPref);
+
+export const isNoteDismissed = (id: string): boolean => readPref(`phoneHint.${id}.noticeSeen`, false, isBooleanPref);
 
 interface Props {
   /** 'unavailable': the feature is not here on this device (never closable); 'note': a closable tip for the screen `id`. */
@@ -57,7 +57,7 @@ export function PhoneHint({ variant = 'unavailable', id = 'screen', className }:
           className="mo-phone-hint__close"
           aria-label={t('phoneHint.dismiss')}
           onClick={() => {
-            writePref(noteKey(id), true);
+            writePref(`phoneHint.${id}.noticeSeen`, true);
             setClosed(true);
           }}
         >
