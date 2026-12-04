@@ -206,12 +206,16 @@ function decodePdfHex(hex: string): string {
     if (b < 0x20 && b !== 0x09 && b !== 0x0a && b !== 0x0d) return '';
   }
   const asUtf8 = buf.toString('utf8');
-  if (asUtf8.includes('\uFFFD')) return '';
+  // Not UTF-8 but free of control bytes: single-byte (WinAnsi / Latin-1) codes, as written for simple fonts.
+  if (asUtf8.includes('\uFFFD')) return buf.toString('latin1');
   return asUtf8;
 }
 
-/** Reads a PDF literal string starting just after its opening `(`; returns the raw body and the index after `)`. */
-function readPdfLiteral(block: string, i: number): { raw: string; next: number } {
+/**
+ * Reads a PDF literal string starting just after its opening `(`; returns the raw body, the index
+ * after `)` and whether the string was closed (an unclosed literal runs to the end of the stream).
+ */
+function readPdfLiteral(block: string, i: number): { raw: string; next: number; closed: boolean } {
   let depth = 1;
   let buf = '';
   while (i < block.length && depth > 0) {
@@ -232,23 +236,23 @@ function readPdfLiteral(block: string, i: number): { raw: string; next: number }
     buf += ch;
     i++;
   }
-  return { raw: buf, next: i };
+  return { raw: buf, next: i, closed: depth === 0 };
 }
 
 /** TJ adjustment (thousandths of an em) at or beyond which a gap inside one TJ array counts as a word space. */
 const TJ_WORD_GAP = -200;
 
 /**
- * Extracts text tokens strictly from BT ... ET text blocks inside a validated PDF content stream.
+ * What one content stream gives the gatekeeper.
  * Fable S1 (2026-12-04): inside one TJ array the strings are concatenated with NO separator (kerning
  * splits words: `[(Bul) -28 (leti) -28 (n)] TJ` is "Bulletin"); a space is added only when the number
  * between two strings is <= -200 (a real word gap). Separate show operators stay space-separated.
- * Fable re-check (head 34df49d3):
- * - `spaced` keeps every shown string separated by a space (the old join), so weak terms and the CIN
- *   pattern still match when words are placed by TJ gaps tighter than -200;
- * - `shown` counts every shown code unit (decoded literal length, hex byte count), INCLUDING strings
- *   that decode to nothing or to control codes, so a subset-font page cannot hide below the
- *   "readable characters" threshold of the per-stream language check.
+ * Fable re-check (head 34df49d3): `spaced` keeps every shown string separated by a space (the old
+ * join), so weak terms and the CIN pattern still match at TJ gaps tighter than -200; `shown` counts
+ * every shown code unit.
+ * Fable round 3 (head 4c0c8151), structural rule: a text stream may only count toward 'clear' when the
+ * tokenizer consumed EVERY byte of it as a known PDF content token (`clean`) and EVERY shown string
+ * decoded to readable characters (`unreadableStrings` = 0). Anything else fails the file closed.
  */
 interface PdfContentText {
   text: string;
@@ -256,24 +260,83 @@ interface PdfContentText {
   shown: number;
   /** BT / ET out of order, a block left open, or a show operator outside any BT..ET block. */
   unbalanced: boolean;
+  /**
+   * The tokenizer lost its place or met something it does not know: an unclosed literal / hex string /
+   * array / dictionary, inline image data without its EI, a byte outside strings that is not printable
+   * ASCII or white space, a bad hex digit, a stray delimiter, or a token that is not a number, a name,
+   * true / false / null or a PDF content operator.
+   */
+  lostSync: boolean;
+  /** Shown strings (in BT..ET) that decode to nothing or to anything other than readable characters. */
+  unreadableStrings: number;
+  /** A text operator (BT, ET, Tf, Tj, TJ, ', ") was read as a real token. */
+  textOps: boolean;
 }
 
 /** PDF delimiters (PDF 1.7 §7.2.2); everything else that is not whitespace is a regular character. */
 const isPdfWhite = (c: string) => c === ' ' || c === '\n' || c === '\r' || c === '\t' || c === '\f' || c === '\0';
 const isPdfDelim = (c: string) => '()<>[]{}/%'.includes(c);
 const SHOW_OPS = new Set(['Tj', 'TJ', "'", '"']);
+const TEXT_OPS = new Set(['BT', 'ET', 'Tf', 'Tj', 'TJ', "'", '"']);
+/** Every content stream operator of PDF 1.7 (Annex A), plus the operand keywords true / false / null. */
+const CONTENT_OPS = new Set([
+  'b', 'B', 'b*', 'B*', 'BDC', 'BI', 'BMC', 'BT', 'BX', 'c', 'cm', 'CS', 'cs', 'd', 'd0', 'd1', 'Do', 'DP', 'EI',
+  'EMC', 'ET', 'EX', 'f', 'F', 'f*', 'G', 'g', 'gs', 'h', 'i', 'ID', 'j', 'J', 'K', 'k', 'l', 'm', 'M', 'MP', 'n',
+  'q', 'Q', 're', 'RG', 'rg', 'ri', 's', 'S', 'SC', 'sc', 'SCN', 'scn', 'sh', 'T*', 'Tc', 'Td', 'TD', 'Tf', 'Tj',
+  'TJ', 'TL', 'Tm', 'Tr', 'Ts', 'Tw', 'Tz', 'v', 'w', 'W', 'W*', 'y', "'", '"', 'true', 'false', 'null',
+]);
+const NUMBER_RE = /^[-+]?(?:\d+\.?\d*|\.\d+)$/;
 
 /**
- * One pass over a content stream with a small tokenizer (strings, hex strings, arrays, comments,
- * inline images and operators), so a `BT` / `ET` inside a string never cuts a text block.
+ * A shown string is readable when it holds only printable characters: printable ASCII, tab / CR / LF,
+ * WinAnsi punctuation (0x80-0x9F as Windows-1252), Latin-1 letters, Latin Extended, Arabic, common
+ * typographic punctuation. Empty / white-space-only strings are fine (spacing). A string that decoded
+ * to nothing although it had bytes (a dropped hex string) is not.
+ */
+function isReadableShown(raw: string): boolean {
+  // Single-byte strings holding UTF-8 (e.g. Arabic) are judged on their UTF-8 reading.
+  const decoded = latin1ToUtf8IfValid(raw);
+  // Text-like: a string of 4+ visible characters where more than 60 % are WinAnsi / Latin-1 / Latin
+  // Extended characters (0x80-0x24F) is a coded subset font, not French (even "aérée" is 60 %).
+  const visible = decoded.replace(/\s+/g, '');
+  if (visible.length >= 4) {
+    let exotic = 0;
+    for (let k = 0; k < visible.length; k++) {
+      const c = visible.charCodeAt(k);
+      if (c >= 0x80 && c <= 0x024f) exotic++;
+    }
+    if (exotic / visible.length > 0.6) return false;
+  }
+  for (let k = 0; k < decoded.length; k++) {
+    const c = decoded.charCodeAt(k);
+    const ok =
+      c === 0x09 || c === 0x0a || c === 0x0d ||
+      (c >= 0x20 && c <= 0x7e) ||
+      (c >= 0x80 && c <= 0x024f) ||
+      (c >= 0x0600 && c <= 0x06ff) || (c >= 0x0750 && c <= 0x077f) ||
+      (c >= 0xfb50 && c <= 0xfdff) || (c >= 0xfe70 && c <= 0xfefc) ||
+      (c >= 0x2010 && c <= 0x2027) || c === 0x20ac || c === 0x2122 || c === 0x00a0;
+    if (!ok) return false;
+  }
+  return true;
+}
+
+/**
+ * One pass over a content stream with a small tokenizer (strings, hex strings, arrays, dictionaries,
+ * names, numbers, comments, inline images and operators). A `BT` / `ET` inside a string never cuts a
+ * text block, and any byte the tokenizer cannot account for sets `lostSync`.
  */
 function extractFromPdfContent(content: string): PdfContentText {
   const parts: string[] = [];
   const spacedParts: string[] = [];
   let shown = 0;
   let unbalanced = false;
+  let lostSync = false;
+  let unreadableStrings = 0;
+  let textOps = false;
   let inText = false;
-  let inArray = false;
+  let arrayDepth = 0;
+  let dictDepth = 0;
   let arrayBuf = '';
   let gap = false;
   // True right after a string / array operand: a show operator then really shows text.
@@ -285,11 +348,12 @@ function extractFromPdfContent(content: string): PdfContentText {
     arrayBuf = '';
     gap = false;
   };
-  const emit = (decoded: string): void => {
+  const show = (decoded: string, hadBytes: boolean): void => {
     if (!inText) return;
+    if ((hadBytes && decoded.length === 0) || !isReadableShown(decoded)) unreadableStrings++;
     const s = decoded.trim();
     if (s) spacedParts.push(s);
-    if (inArray) {
+    if (arrayDepth > 0) {
       if (gap && arrayBuf) arrayBuf += ' ';
       gap = false;
       arrayBuf += decoded;
@@ -300,7 +364,7 @@ function extractFromPdfContent(content: string): PdfContentText {
 
   const n = content.length;
   let i = 0;
-  while (i < n) {
+  while (i < n && !lostSync) {
     const c = content[i]!;
     if (isPdfWhite(c)) {
       i++;
@@ -312,67 +376,109 @@ function extractFromPdfContent(content: string): PdfContentText {
     }
     if (c === '(') {
       const lit = readPdfLiteral(content, i + 1);
-      i = lit.next;
-      if (inText) {
-        const decoded = decodePdfLiteral(lit.raw);
-        shown += decoded.length;
-        emit(decoded);
+      if (!lit.closed) {
+        lostSync = true;
+        break;
       }
-      afterOperand = !inArray;
+      i = lit.next;
+      const decoded = decodePdfLiteral(lit.raw);
+      if (inText) shown += decoded.length;
+      show(decoded, lit.raw.length > 0);
+      afterOperand = arrayDepth === 0;
       continue;
     }
     if (c === '<') {
       if (content[i + 1] === '<') {
+        dictDepth++;
         i += 2;
         afterOperand = false;
         continue;
       }
       const end = content.indexOf('>', i + 1);
-      if (end === -1) break;
-      if (inText) {
-        const hex = content.slice(i + 1, end);
-        shown += Math.ceil(hex.replace(/\s+/g, '').length / 2);
-        emit(decodePdfHex(hex));
+      const hex = end === -1 ? '' : content.slice(i + 1, end);
+      if (end === -1 || !/^[0-9a-fA-F\s]*$/.test(hex)) {
+        lostSync = true;
+        break;
       }
+      const bytes = Math.ceil(hex.replace(/\s+/g, '').length / 2);
+      if (inText) shown += bytes;
+      show(decodePdfHex(hex), bytes > 0);
       i = end + 1;
-      afterOperand = !inArray;
+      afterOperand = arrayDepth === 0;
       continue;
     }
     if (c === '>') {
-      i += content[i + 1] === '>' ? 2 : 1;
+      if (content[i + 1] !== '>' || dictDepth === 0) {
+        lostSync = true;
+        break;
+      }
+      dictDepth--;
+      i += 2;
       afterOperand = false;
       continue;
     }
     if (c === '[') {
-      if (inArray) flushArray();
-      inArray = true;
+      if (arrayDepth === 0) {
+        arrayBuf = '';
+        gap = false;
+      }
+      arrayDepth++;
       i++;
       continue;
     }
     if (c === ']') {
-      if (inArray && inText) flushArray();
-      inArray = false;
-      arrayBuf = '';
+      if (arrayDepth === 0) {
+        lostSync = true;
+        break;
+      }
+      arrayDepth--;
+      if (arrayDepth === 0) {
+        if (inText) flushArray();
+        arrayBuf = '';
+        afterOperand = true;
+      }
       i++;
-      afterOperand = true;
       continue;
     }
-    if (c === '/' || c === '{' || c === '}' || c === ')') {
-      // Name (skip its regular characters) or stray delimiter.
+    if (c === '/') {
+      // Name: '/' then regular characters (printable ASCII only).
       i++;
-      if (c === '/') while (i < n && !isPdfWhite(content[i]!) && !isPdfDelim(content[i]!)) i++;
+      while (i < n && !isPdfWhite(content[i]!) && !isPdfDelim(content[i]!)) {
+        const code = content.charCodeAt(i);
+        if (code < 0x21 || code > 0x7e) lostSync = true;
+        i++;
+      }
       afterOperand = false;
       continue;
     }
-    // Regular token: number or operator.
+    if (c === ')' || c === '{' || c === '}') {
+      lostSync = true;
+      break;
+    }
+    // Regular token: number, keyword or operator. Only printable ASCII is allowed.
     let j = i;
-    while (j < n && !isPdfWhite(content[j]!) && !isPdfDelim(content[j]!)) j++;
+    while (j < n && !isPdfWhite(content[j]!) && !isPdfDelim(content[j]!)) {
+      const code = content.charCodeAt(j);
+      if (code < 0x21 || code > 0x7e) lostSync = true;
+      j++;
+    }
+    if (lostSync) break;
     const tok = content.slice(i, j);
     i = j;
-    if (inArray) {
-      if (inText && /^[-+]?(?:\d+\.?\d*|\.\d+)$/.test(tok) && Number(tok) <= TJ_WORD_GAP) gap = true;
+    if (NUMBER_RE.test(tok)) {
+      if (arrayDepth > 0 && inText && Number(tok) <= TJ_WORD_GAP) gap = true;
       continue;
     }
+    if (!CONTENT_OPS.has(tok)) {
+      lostSync = true;
+      break;
+    }
+    if (arrayDepth > 0 && tok !== 'true' && tok !== 'false' && tok !== 'null') {
+      // An operator inside an array: the array was never closed.
+      lostSync = true;
+      break;
+    }
+    if (TEXT_OPS.has(tok)) textOps = true;
     if (tok === 'BT') {
       if (inText) unbalanced = true;
       inText = true;
@@ -382,17 +488,25 @@ function extractFromPdfContent(content: string): PdfContentText {
     } else if (SHOW_OPS.has(tok)) {
       if (!inText && afterOperand) unbalanced = true;
     } else if (tok === 'ID') {
-      // Inline image data: skip to the EI operator.
-      const ei = /\sEI(?=[\s]|$)/g;
-      ei.lastIndex = i;
+      // Inline image data: one white-space byte, then the data up to an EI operator. Readers accept an
+      // EI with no white space before it, so the first "EI" followed by white space, a delimiter or the
+      // end is taken; if the data itself held such an "EI", the bytes after it are not valid tokens and
+      // the stream loses sync (fail closed). No EI at all: lost sync.
+      const ei = /EI(?=[\s()<>[\]{}/%]|$)/g;
+      ei.lastIndex = i + 1;
       const m = ei.exec(content);
-      i = m ? m.index + m[0].length : n;
+      if (!m) {
+        lostSync = true;
+        break;
+      }
+      i = m.index + 2;
     }
     afterOperand = false;
   }
-  if (inArray && inText) flushArray();
+  if (arrayDepth > 0 || dictDepth > 0) lostSync = true;
+  if (arrayDepth > 0 && inText) flushArray();
   if (inText) unbalanced = true;
-  return { text: parts.join(' '), spaced: spacedParts.join(' '), shown, unbalanced };
+  return { text: parts.join(' '), spaced: spacedParts.join(' '), shown, unbalanced, lostSync, unreadableStrings, textOps };
 }
 
 
@@ -457,16 +571,12 @@ function inflateStreamBody(bytes: Buffer, start: number, end: number, dict: stri
   return null;
 }
 
-/** True when >= 90 % of the bytes are printable ASCII or whitespace (page content, not a binary program). */
-function looksLikeContentStream(s: string): boolean {
-  if (s.length === 0) return false;
-  let ok = 0;
-  for (let i = 0; i < s.length; i++) {
-    const c = s.charCodeAt(i);
-    if ((c >= 0x20 && c <= 0x7e) || c === 0x0a || c === 0x0d || c === 0x09) ok++;
-  }
-  return ok / s.length >= 0.9;
-}
+/**
+ * Text signatures searched in the raw bytes of a stream, also where the tokenizer lost its place before
+ * reaching them: a font select (`/F1 11 Tf`) or a show operator after its operand (`) Tj`, `> Tj`,
+ * `] TJ`). Specific enough to (practically) never occur by chance in a binary font or ICC program.
+ */
+const TEXT_SIGNATURE_RE = /\/[A-Za-z0-9_.+#-]{1,64}\s+[-+]?\d*\.?\d+\s+Tf(?=[\s/[(<]|$)|[)>\]]\s*T[jJ](?=\s|$)/;
 
 /** Re-reads latin1-decoded text as UTF-8 when it holds accented byte pairs and decodes cleanly. */
 function latin1ToUtf8IfValid(text: string): string {
@@ -627,10 +737,14 @@ export function inspectPdfTextLayer(bytes: Buffer): PdfInspection {
 
         if (decodedStr) {
           const content = extractFromPdfContent(decodedStr);
-          // A text block cut across streams (BT in one, ET in the next) or a show operator outside any
-          // BT..ET block cannot be read reliably: fail closed. Only for streams that look like page
-          // content (mostly printable), not for binary font / ICC programs that slip through.
-          if (content.unbalanced && looksLikeContentStream(decodedStr)) hasUnreadStream = true;
+          // Fable round 3 (structural): a stream that carries text (a text operator read as a token,
+          // or a font-select / show-operator signature anywhere in its bytes) only counts when the
+          // tokenizer consumed every byte of it (no lost sync, no unknown token, balanced BT..ET) and
+          // every shown string is readable. Otherwise the whole file fails closed. Streams with no
+          // text signature at all (font programs, ICC profiles) carry no page text and are not judged.
+          const carriesText = content.textOps || TEXT_SIGNATURE_RE.test(decodedStr);
+          if (carriesText && (content.lostSync || content.unbalanced)) hasUnreadStream = true;
+          if (carriesText && content.unreadableStrings > 0) hasUnrecognisedStream = true;
           const text = latin1ToUtf8IfValid(content.text);
           const spaced = latin1ToUtf8IfValid(content.spaced);
           if (text) pieces.push(text);
