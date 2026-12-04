@@ -48,15 +48,33 @@ cat > "$FIXTURE/api/node_modules/.bin/tsx" <<'STUB'
 #!/usr/bin/env bash
 set -eu
 echo export >> "$FIXTURE/events"
-[[ "$#" == 6 && "$1" == src/cli/drive-backup.ts && "$2" == export-pair ]]
+[[ ("$#" == 6 || ("$#" == 7 && "$7" == --defer-manifest)) && "$1" == src/cli/drive-backup.ts && "$2" == export-pair ]]
 [[ "$3" == --out && "$4" == "$FIXTURE/volume/drive" && "$5" == --dump ]]
 dump_name="mosaid-$TEST_STAMP.dump.age"
 [[ "$6" == "$FIXTURE/volume/db/$dump_name" ]]
-[[ "${EXPORT_RESULT:-ok}" == ok ]] || exit 2
+[[ "${EXPORT_RESULT:-ok}" != fail ]] || exit 2
 printf 'fixture blob\n' > "$4/files/blob.age"
 printf 'fixture encrypted dump\n' > "$6"
 (cd "$(dirname "$6")" && sha256sum "$dump_name") > "$6.sha256"
-printf '{"databaseDump":"%s"}\n' "$dump_name" > "$4/manifest.json"
+if [[ "${EXPORT_RESULT:-ok}" == validation ]]; then
+  printf '{"databaseDump":"%s","missing":["00000000-0000-4000-8000-000000000001"]}\n' "$dump_name" > "$6.report.json"
+  exit 2
+fi
+if [[ "$#" == 7 ]]; then
+  printf '{"databaseDump":"%s"}\n' "$dump_name" > "$4/$dump_name.manifest.pending"
+else
+  printf '{"databaseDump":"%s"}\n' "$dump_name" > "$4/manifest.json"
+fi
+STUB
+cat > "$FIXTURE/flock" <<'STUB'
+#!/usr/bin/env bash
+set -eu
+if [[ "$1" == -n ]]; then
+  command -p flock "$@"
+else
+  [[ "$#" == 3 && "$1" == -w && "$2" == 3600 ]]
+  command -p flock "$@"
+fi
 STUB
 cat > "$FIXTURE/bin/date" <<'STUB'
 #!/usr/bin/env bash
@@ -76,6 +94,7 @@ case "$1" in
     case "$3" in
       "$BACKUP_REMOTE/drive/files")
         echo blobs >> "$FIXTURE/events"
+        [[ "${TRANSPORT_RESULT:-ok}" != blobs ]]
         cp "$2/blob.age" "$3/" ;;
       "$BACKUP_REMOTE/db/paired")
         echo dump >> "$FIXTURE/events"
@@ -87,7 +106,7 @@ case "$1" in
     [[ "$3" == "$BACKUP_REMOTE/drive/manifest.json" ]]
     echo manifest >> "$FIXTURE/events"
     if flock -n "$FIXTURE/volume/.backup.lock" true; then exit 1; fi
-    [[ "${TRANSPORT_RESULT:-ok}" == ok ]]
+    [[ "${TRANSPORT_RESULT:-ok}" != manifest ]]
     cp "$2" "$3" ;;
   delete)
     [[ "$2" == "$BACKUP_REMOTE/db" ]]
@@ -104,6 +123,7 @@ chmod +x "$FIXTURE/bin/"{date,rclone} "$FIXTURE/api/node_modules/.bin/tsx" "$FIX
 printf '{"version":1}\n' > "$FIXTURE/prior-manifest.json"
 manifest="$BACKUP_REMOTE/drive/manifest.json"
 cp "$FIXTURE/prior-manifest.json" "$manifest"
+cp "$FIXTURE/prior-manifest.json" "$FIXTURE/volume/drive/manifest.json"
 echo 123 > "$FIXTURE/volume/last-ok"
 
 run_backup() {
@@ -117,6 +137,7 @@ expect_events() {
 
 expect_prior_backup() {
   cmp "$FIXTURE/prior-manifest.json" "$manifest"
+  cmp "$FIXTURE/prior-manifest.json" "$FIXTURE/volume/drive/manifest.json"
   [[ "$(cat "$FIXTURE/volume/last-ok")" == 123 ]]
 }
 
@@ -127,19 +148,77 @@ fi
 expect_events export alert
 expect_prior_backup
 
-if TEST_STAMP=20200101T020000Z TRANSPORT_RESULT=fail run_backup; then
+# A cloud Drive failure must leave this run's database copy on the box.
+if TEST_STAMP=20200101T015900Z TRANSPORT_RESULT=blobs run_backup; then
+  echo 'backup accepted a failed blob transfer' >&2
+  exit 1
+fi
+failed_name=mosaid-20200101T015900Z.dump.age
+[[ -f "$BACKUP_REMOTE/db/paired/$failed_name" && -f "$BACKUP_REMOTE/db/paired/$failed_name.sha256" ]]
+expect_events export dump blobs alert
+node -e 'const r = JSON.parse(require("node:fs").readFileSync(process.argv[1], "utf8")); if (!r.failures.includes("rclone copy drive")) process.exit(1);' \
+  "$FIXTURE/volume/db/$failed_name.report.json"
+expect_prior_backup
+
+if TEST_STAMP=20200101T015959Z EXPORT_RESULT=validation run_backup; then
+  echo 'backup accepted failed Drive validation' >&2
+  exit 1
+fi
+expect_events export dump alert
+expect_prior_backup
+failed_name=mosaid-20200101T015959Z.dump.age
+[[ -f "$BACKUP_REMOTE/db/paired/$failed_name" && -f "$BACKUP_REMOTE/db/paired/$failed_name.sha256" ]]
+node -e '
+  const r = JSON.parse(require("node:fs").readFileSync(process.argv[1], "utf8"));
+  if (r.missing[0] !== "00000000-0000-4000-8000-000000000001" || !r.failures[0].startsWith("Drive validation failed")) process.exit(1);
+' "$FIXTURE/volume/db/$failed_name.report.json"
+
+if TEST_STAMP=20200101T020000Z TRANSPORT_RESULT=manifest run_backup; then
   echo 'backup accepted a failed manifest transfer' >&2
   exit 1
 fi
-expect_events export blobs dump manifest alert
+expect_events export dump blobs manifest alert
 expect_prior_backup
 [[ -f "$BACKUP_REMOTE/db/paired/mosaid-20200101T020000Z.dump.age" ]]
 [[ ! -e "$BACKUP_REMOTE/db/mosaid-20200101T020000Z.dump.age" ]]
 
+cat > "$FIXTURE/bin/find" <<'STUB'
+#!/usr/bin/env bash
+if [[ "${CLEANUP_RESULT:-ok}" == fail && "$1" == "$FIXTURE/volume/drive" ]]; then exit 1; fi
+command -p find "$@"
+STUB
+chmod +x "$FIXTURE/bin/find"
+if TEST_STAMP=20200101T025000Z CLEANUP_RESULT=fail run_backup; then
+  echo 'backup ignored the failed Drive cleanup' >&2
+  exit 1
+fi
+expect_events export dump alert
+expect_prior_backup
+failed_name=mosaid-20200101T025000Z.dump.age
+[[ -f "$BACKUP_REMOTE/db/paired/$failed_name" && -f "$BACKUP_REMOTE/db/paired/$failed_name.sha256" ]]
+
+mv "$FIXTURE/flock" "$FIXTURE/bin/flock"
+chmod +x "$FIXTURE/bin/flock"
+for directory in "$FIXTURE/volume/db" "$FIXTURE/volume/drive"; do
+  mkdir -p "$directory/.snapshot-Ab12Cd" "$directory/.snapshot-keep-this"
+  touch "$directory/.snapshot-Ab12Cd/partial" "$directory/.snapshot-keep-this/retained"
+done
 TEST_STAMP=20200101T030000Z run_backup
-expect_events export blobs dump manifest retention
+expect_events export dump blobs manifest retention
+for directory in "$FIXTURE/volume/db" "$FIXTURE/volume/drive"; do
+  [[ ! -e "$directory/.snapshot-Ab12Cd" && -f "$directory/.snapshot-keep-this/retained" ]]
+done
 name=mosaid-20200101T030000Z.dump.age
 grep -Fxq -- "{\"databaseDump\":\"$name\"}" "$manifest"
 (cd "$BACKUP_REMOTE/db/paired" && sha256sum -c "$name.sha256")
 [[ "$(cat "$FIXTURE/volume/last-ok")" != 123 ]]
+cmp "$manifest" "$FIXTURE/volume/drive/manifest.json"
+cp "$manifest" "$FIXTURE/completed-manifest.json"
+if TEST_STAMP=20200101T030000Z run_backup; then
+  echo 'backup accepted a previously used timestamp' >&2
+  exit 1
+fi
+expect_events alert
+cmp "$manifest" "$FIXTURE/volume/drive/manifest.json"
+cmp "$manifest" "$FIXTURE/completed-manifest.json"
 echo 'snapshot dump and paired backup publication OK'

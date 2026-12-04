@@ -3,7 +3,7 @@
 # (deploy/mosaid.sh backup, from the systemd timer). Steps:
 #   1. Database and Drive: drive-backup export-pair holds one read-only snapshot while pg_dump and
 #      the Drive reader run. The custom dump streams through age; Drive blobs stay encrypted.
-#   2. Off the box: rclone copies the encrypted blobs, the dump and checksum, then the paired
+#   2. Off the box: rclone copies the dump and checksum, then the encrypted blobs and the paired
 #      latest manifest. No remote = failure (never silently local only).
 #   4. Retention: local dumps older than BACKUP_KEEP_LOCAL_DAYS, remote dumps older than
 #      BACKUP_KEEP_REMOTE_DAYS are removed. The Drive copy is never pruned (files never change).
@@ -25,50 +25,72 @@ fail() { FAILED+=("$1"); log "FAILED: $1"; }
 
 umask 077
 # Serialize runs on the shared volume until remote publication and status are complete.
-if ! { exec {BACKUP_LOCK_FD}>>/backup/.backup.lock && flock "$BACKUP_LOCK_FD"; }; then
+if ! { exec {BACKUP_LOCK_FD}>>/backup/.backup.lock && flock -w 3600 "$BACKUP_LOCK_FD"; }; then
   log "FAILED: could not lock the backup volume"
   /srv/deploy/alert.sh "Mosaid backup FAILED on $(hostname): could not lock the backup volume"
   exit 1
 fi
 STAMP="$(date -u +%Y%m%dT%H%M%SZ)"
-UPLOAD_MANIFEST=
-trap 'if [[ -n "$UPLOAD_MANIFEST" ]]; then rm -f -- "$UPLOAD_MANIFEST"; fi' EXIT
-
-# ---- 1. database and Drive from one snapshot ---------------------------------------------------
 DUMP="$DB_DIR/mosaid-$STAMP.dump.age"
 NAME="$(basename "$DUMP")"
-if [[ -z "${AGE_RECIPIENT:-}" ]]; then
+PENDING="$DRIVE_DIR/$NAME.manifest.pending"
+REPORT="$DUMP.report.json"
+# No writer can be active here. Restrict cleanup to our temporary directory/file shapes on this volume.
+for directory in "$DB_DIR" "$DRIVE_DIR"; do
+  if [[ -d "$directory" ]]; then
+    if ! find "$directory" -maxdepth 1 -type d -name '.snapshot-??????' -exec rm -rf -- {} +; then
+      fail "could not remove abandoned backup staging"
+    fi
+  fi
+done
+if [[ -d "$DRIVE_DIR" ]]; then
+  if ! find "$DRIVE_DIR" -maxdepth 1 -type f -name 'mosaid-????????T??????Z.dump.age.manifest.pending' -delete; then
+    fail "could not remove abandoned Drive manifests"
+  fi
+fi
+
+# ---- 1. database and Drive from one snapshot ---------------------------------------------------
+new_dump=false
+if [[ -e "$DUMP" || -L "$DUMP" || -e "$DUMP.sha256" || -L "$DUMP.sha256" || -e "$REPORT" || -L "$REPORT" ]]; then
+  fail "backup stamp already exists"
+elif [[ -z "${AGE_RECIPIENT:-}" ]]; then
   fail "AGE_RECIPIENT not set (public key of the backup key pair)"
 else
-  out="$(cd /srv/api && node_modules/.bin/tsx src/cli/drive-backup.ts export-pair --out "$DRIVE_DIR" --dump "$DUMP" 2>&1)"
+  trap 'rm -f -- "$PENDING"' EXIT
+  out="$(cd /srv/api && node_modules/.bin/tsx src/cli/drive-backup.ts export-pair --out "$DRIVE_DIR" --dump "$DUMP" --defer-manifest 2>&1)"
   code=$?
   log "$out"
-  if [[ $code -eq 2 ]] && grep -q '^ERROR:.*do not match' <<<"$out"; then
-    fail "drive export: files on disk do not match their recorded sha256"
-  elif [[ $code -eq 2 ]]; then
-    fail "drive export: files missing on disk"
-  elif [[ $code -ne 0 ]]; then
-    fail "encrypted snapshot export (exit $code)"
-  else
+  if [[ -s "$DUMP" && -s "$DUMP.sha256" ]] && (cd "$DB_DIR" && sha256sum --quiet -c "$NAME.sha256"); then
+    new_dump=true
     log "database dump $NAME ($(stat -c %s "$DUMP") bytes, encrypted)"
+  else
+    fail "encrypted database dump unavailable"
+  fi
+  if [[ $code -eq 2 ]]; then
+    fail "Drive validation failed (see $NAME.report.json)"
+  elif [[ $code -ne 0 ]]; then
+    fail "snapshot export (exit $code)"
   fi
 fi
 
 # ---- 2. off the box ---------------------------------------------------------------------------
-if [[ ${#FAILED[@]} -eq 0 ]]; then
+# An unpaired dump remains available for database-only recovery without changing latest.
+if [[ "$new_dump" == true ]]; then
   if [[ -z "${BACKUP_REMOTE:-}" ]]; then
-    fail "BACKUP_REMOTE not set: the copy stays on this server only"
-  elif ! UPLOAD_MANIFEST="$(mktemp /backup/.manifest-upload-XXXXXXXX)" \
-       || ! cp "$DRIVE_DIR/manifest.json" "$UPLOAD_MANIFEST" \
-       || ! node -e 'try { if (JSON.parse(require("node:fs").readFileSync(process.argv[1], "utf8")).databaseDump === process.argv[2]) process.exit(0); } catch {} process.exit(1)' "$UPLOAD_MANIFEST" "$NAME"; then
-    fail "could not pin this run's Drive manifest"
-  elif ! rclone copy "$DRIVE_DIR/files" "$BACKUP_REMOTE/drive/files" --exclude '*.partial' --quiet; then
-    fail "rclone copy drive"
-  # First-upgrade restore without a pair marker still looks only for legacy dumps in /db.
-  elif ! rclone copy "$DB_DIR" "$BACKUP_REMOTE/db/paired" --include "$NAME" --include "$NAME.sha256" --quiet; then
+    fail "BACKUP_REMOTE not set: the database copy stays on this server only"
+  elif ! rclone copy "$DB_DIR" "$BACKUP_REMOTE/db/paired" --include "$NAME" --include "$NAME.sha256" --quiet >/dev/null 2>&1; then
     fail "rclone copy db"
-  elif ! rclone copyto "$UPLOAD_MANIFEST" "$BACKUP_REMOTE/drive/manifest.json" --ignore-times --quiet; then
+  fi
+fi
+if [[ ${#FAILED[@]} -eq 0 ]]; then
+  if ! node -e 'try { if (JSON.parse(require("node:fs").readFileSync(process.argv[1], "utf8")).databaseDump === process.argv[2]) process.exit(0); } catch {} process.exit(1)' "$PENDING" "$NAME"; then
+    fail "could not pin this run's Drive manifest"
+  elif ! rclone copy "$DRIVE_DIR/files" "$BACKUP_REMOTE/drive/files" --exclude '*.partial' --quiet >/dev/null 2>&1; then
+    fail "rclone copy drive"
+  elif ! rclone copyto "$PENDING" "$BACKUP_REMOTE/drive/manifest.json" --ignore-times --quiet >/dev/null 2>&1; then
     fail "rclone publish manifest"
+  elif ! mv -f -- "$PENDING" "$DRIVE_DIR/manifest.json"; then
+    fail "could not advance local Drive manifest"
   else
     log "paired database dump and Drive copy published to the backup box"
   fi
@@ -87,6 +109,18 @@ STATUS_FILE=/backup/last-status
 if [[ ${#FAILED[@]} -gt 0 ]]; then
   msg="Mosaid backup FAILED on $(hostname) at $STAMP: $(IFS='; '; echo "${FAILED[*]}")"
   printf 'failed %s %s\n' "$STAMP" "$(IFS='; '; echo "${FAILED[*]}")" > "$STATUS_FILE"
+  if [[ "$new_dump" == true ]]; then
+    if ! node -e '
+      const fs = require("node:fs"), [path, databaseDump, ...failures] = process.argv.slice(1);
+      let report = { databaseDump };
+      if (fs.existsSync(path)) report = JSON.parse(fs.readFileSync(path, "utf8"));
+      const temp = path + ".pending";
+      fs.writeFileSync(temp, JSON.stringify({ ...report, failures }) + "\n", { flag: "w", mode: 0o600 });
+      fs.renameSync(temp, path);
+    ' "$REPORT" "$NAME" "${FAILED[@]}" 2>/dev/null; then
+      log "FAILED: could not record backup report"
+    fi
+  fi
   /srv/deploy/alert.sh "$msg"
   log "done with ${#FAILED[@]} failure(s)"
   exit 1

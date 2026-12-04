@@ -31,7 +31,10 @@ fi
 
 # ---- 1. pin the latest manifest and fetch the associated dump -----------------------------------
 mkdir -p "$WORK/drive"
-rclone copyto "$BACKUP_REMOTE/drive/manifest.json" "$WORK/drive/manifest.json" --ignore-times --quiet
+if ! rclone copyto "$BACKUP_REMOTE/drive/manifest.json" "$WORK/drive/manifest.json" --ignore-times --quiet; then
+  log "FAILED: could not fetch the latest Drive manifest from the backup box"
+  exit 1
+fi
 paired="$(node -e '
   const name = JSON.parse(require("node:fs").readFileSync(process.argv[1], "utf8")).databaseDump;
   if (name === undefined) process.exit(0);

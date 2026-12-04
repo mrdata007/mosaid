@@ -115,6 +115,8 @@ it('keeps the previous pair recoverable after a partial dump or failed Drive val
     };
     await expect(exportBackupPair(db, f.filesDir, f.driveDir, join(f.dbDir, secondDump), master, failedDump)).rejects.toThrow('dump_failed');
 
+    expect(await readdir(f.dbDir)).toEqual([firstDump, firstDump + '.report.json', firstDump + '.sha256']);
+
     // The file at this ID now has neither the snapshot's new expected bytes nor its old bytes.
     const changed = Buffer.from('corrupt live content');
     await writeFile(f.path(id), changed);
@@ -123,8 +125,34 @@ it('keeps the previous pair recoverable after a partial dump or failed Drive val
     const mismatch = await exportBackupPair(db, f.filesDir, f.driveDir, join(f.dbDir, secondDump), master, stubDump);
     expect(mismatch).toMatchObject({ mismatch: 1 });
     expect(await readFile(manifestPath, 'utf8')).toBe(lastManifest);
-    expect(await readdir(f.dbDir)).toEqual([firstDump, firstDump + '.sha256']);
+    expect(await readdir(f.dbDir)).toEqual([
+      firstDump, firstDump + '.report.json', firstDump + '.sha256',
+      secondDump, secondDump + '.report.json', secondDump + '.sha256',
+    ]);
+    expect(JSON.parse(await readFile(join(f.dbDir, secondDump + '.report.json'), 'utf8'))).toMatchObject({ mismatch: [id] });
     expect((await restoreFile(f.driveDir, id, master)).toString()).toBe('old fixture content');
+  } finally {
+    await t.db.query('DELETE FROM public.files WHERE id = $1', [id]);
+  }
+});
+
+it('retains a new database dump and reports a missing Drive file without advancing the manifest', async () => {
+  const f = await setup();
+  const id = await f.insert(t.db, 'original file');
+  try {
+    const db = mockSnapshot(t.db, []);
+    await exportBackupPair(db, f.filesDir, f.driveDir, join(f.dbDir, firstDump), master, stubDump);
+    const manifest = join(f.driveDir, 'manifest.json');
+    const previous = await readFile(manifest);
+    const target = join(f.dbDir, secondDump);
+    // Represent a new snapshot with new bytes that have never been archived.
+    await t.db.query('UPDATE public.files SET sha256 = $2 WHERE id = $1', [id, sha(Buffer.from('updated file'))]);
+    await rm(f.path(id));
+    expect(await exportBackupPair(db, f.filesDir, f.driveDir, target, master, stubDump)).toMatchObject({ missing: 1 });
+    expect(await readFile(target, 'utf8')).toBe('simulated encrypted dump');
+    expect(await readFile(target + '.sha256', 'utf8')).toBe(`${sha(Buffer.from('simulated encrypted dump'))}  ${secondDump}\n`);
+    expect(JSON.parse(await readFile(target + '.report.json', 'utf8'))).toMatchObject({ missing: [id] });
+    expect(await readFile(manifest)).toEqual(previous);
   } finally {
     await t.db.query('DELETE FROM public.files WHERE id = $1', [id]);
   }
@@ -162,6 +190,71 @@ it('reuses a verified encrypted Drive blob after live bytes change and restores 
     expect(await restoreFile(f.driveDir, id, master)).toEqual(plain);
   } finally {
     await t.db.query('DELETE FROM public.files WHERE id = $1', [id]);
+  }
+});
+
+it('retains a new database dump and records an unusable per-file key as a mismatch', async () => {
+  const f = await setup();
+  const id = await f.insert(t.db, 'synthetic file');
+  const db = mockSnapshot(t.db, []);
+  const unreadableKey: Db = { ...db, async query<T>(sql: string, params?: unknown[]) {
+    const rows = await db.query<T>(sql, params);
+    if (sql.includes('FROM public.files')) {
+      return rows.map((row) => ({ ...row, enc: 'aesgcm-v1', key_id: randomUUID() }));
+    }
+    return rows;
+  } };
+  try {
+    await exportBackupPair(db, f.filesDir, f.driveDir, join(f.dbDir, firstDump), master, stubDump);
+    const manifest = join(f.driveDir, 'manifest.json');
+    const previous = await readFile(manifest);
+    const target = join(f.dbDir, secondDump);
+    expect(await exportBackupPair(unreadableKey, f.filesDir, f.driveDir, target, master, stubDump))
+      .toMatchObject({ mismatch: 1 });
+    expect(await readFile(target, 'utf8')).toBe('simulated encrypted dump');
+    expect(JSON.parse(await readFile(target + '.report.json', 'utf8'))).toMatchObject({ mismatch: [id], keyErrors: [id] });
+    expect(await readFile(manifest)).toEqual(previous);
+  } finally {
+    await t.db.query('DELETE FROM public.files WHERE id = $1', [id]);
+  }
+});
+
+it('retains the database dump and reports a sanitized per-file copy error', async () => {
+  const f = await setup();
+  const id = await f.insert(t.db, 'fixture file');
+  const filePath = f.path(id);
+  await rm(filePath);
+  await mkdir(filePath);
+  const target = join(f.dbDir, firstDump);
+  try {
+    const result = await exportBackupPair(mockSnapshot(t.db, []), f.filesDir, f.driveDir, target, master, stubDump);
+    expect(result).toMatchObject({ mismatch: 1, copyErrorCodes: ['EISDIR'] });
+    expect(await readFile(target, 'utf8')).toBe('simulated encrypted dump');
+    const report = await readFile(target + '.report.json', 'utf8');
+    expect(JSON.parse(report)).toMatchObject({ mismatch: [id], copyErrors: [{ id, code: 'EISDIR' }] });
+    expect(report).not.toContain(filePath);
+  } finally {
+    await t.db.query('DELETE FROM public.files WHERE id = $1', [id]);
+  }
+});
+
+it('retains database backups when Drive configuration or its catalogue fails', async () => {
+  const f = await setup();
+  const db = mockSnapshot(t.db, []);
+  const unreadableCatalog: Db = { ...db, async query<T>(sql: string, params?: unknown[]) {
+    if (sql.includes('public.company_file_keys')) {
+      throw Object.assign(new Error('sensitive internal diagnostic'), { code: '42501' });
+    }
+    return db.query<T>(sql, params);
+  } };
+  for (const [reader, config, name, code] of [
+    [db, null, firstDump, 'DRIVE_KEY_CONFIG'],
+    [unreadableCatalog, master, secondDump, '42501'],
+  ] as const) {
+    const target = join(f.dbDir, name);
+    await expect(exportBackupPair(reader, f.filesDir, f.driveDir, target, config, stubDump)).rejects.toMatchObject({ code });
+    expect(await readFile(target, 'utf8')).toBe('simulated encrypted dump');
+    expect(JSON.parse(await readFile(target + '.report.json', 'utf8'))).toMatchObject({ code, databaseDump: name });
   }
 });
 

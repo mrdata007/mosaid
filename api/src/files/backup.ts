@@ -173,10 +173,25 @@ async function savePairedBlob(out: string, live: string, file: ManifestFile, key
   }
 }
 
+export function backupErrorCode(error: unknown, fallback: string): string {
+  const code = (error as NodeJS.ErrnoException | undefined)?.code;
+  return typeof code === 'string' && /^(?:[A-Z][A-Z0-9_]{1,31}|[0-9A-Z]{5})$/.test(code) ? code : fallback;
+}
+
+export interface BackupIssues {
+  missing: string[];
+  mismatch: string[];
+  keyErrors: string[];
+  copyErrors: { id: string; code: string }[];
+  missingTest: string[];
+  missingPlaceholder: string[];
+}
+
 interface PairedExport {
   databaseDump: string;
   /** Staged manifest. The caller publishes it only after both outputs complete. */
   manifestPath: string;
+  issues: BackupIssues;
 }
 
 /**
@@ -228,10 +243,10 @@ export async function writeBackupFiles(
     ...(pair ? { databaseDump: pair.databaseDump } : {}),
     keys: keys.map((k) => ({ id: k.id, companyId: k.company_id, wrappedKey: k.wrapped_key, retiredAt: k.retired_at })),
     files: [],
-    missing: [],
-    missingTest: [],
-    missingPlaceholder: [],
-    mismatch: [],
+    missing: pair?.issues.missing ?? [],
+    missingTest: pair?.issues.missingTest ?? [],
+    missingPlaceholder: pair?.issues.missingPlaceholder ?? [],
+    mismatch: pair?.issues.mismatch ?? [],
   };
   const copied = pair ? new Map<string, string>() : await previousCopies(out);
   let written = 0;
@@ -247,7 +262,22 @@ export async function writeBackupFiles(
     if (pair) {
       if (!SHA256.test(file.sha256)) throw new Error('bad_file_row');
       file.blobVersion = createHash('sha256').update(JSON.stringify([file.sha256, format, file.keyId, master.id])).digest('hex');
-      const outcome = await savePairedBlob(out, from, file, backupFileKey(manifest, file, master));
+      let key: Buffer;
+      try {
+        key = backupFileKey(manifest, file, master);
+      } catch {
+        pair.issues.keyErrors.push(file.id);
+        pair.issues.mismatch.push(file.id);
+        continue;
+      }
+      let outcome: Awaited<ReturnType<typeof savePairedBlob>>;
+      try {
+        outcome = await savePairedBlob(out, from, file, key);
+      } catch (error) {
+        pair.issues.copyErrors.push({ id: file.id, code: backupErrorCode(error, 'DRIVE_COPY_FAILED') });
+        pair.issues.mismatch.push(file.id);
+        continue;
+      }
       if (outcome === 'written' || outcome === 'unchanged') {
         if (outcome === 'written') written++;
         else unchanged++;
