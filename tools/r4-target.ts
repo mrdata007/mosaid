@@ -1,5 +1,6 @@
 // Shared by the launcher and a directly invoked Playwright config. Validate before any I/O.
-import { isIPv4 } from 'node:net';
+import { lookup } from 'node:dns/promises';
+import { isIP, isIPv4 } from 'node:net';
 
 const PRODUCTION_IP = '2.31.160.130';
 const cleanHost = (host: string) => host.toLowerCase().replace(/\.+$/, '');
@@ -30,5 +31,20 @@ export function validateR4Target(env: NodeJS.ProcessEnv) {
   if (!hosts[0] && (hosts[1] || hosts[2] || env.R4_DATABASE_URL)) throw new Error('R4 secondary targets require R4_APP_ORIGIN');
   if (hosts.some(host => host !== null && host !== approved) || databases.some(host => host !== null && !loopback(host) && host !== approved)) {
     throw new Error('Set R4_ALLOW_TARGET to the exact target hostname for every external R4 origin');
+  }
+  return [...new Set([...hosts, ...databases].filter((host): host is string => host !== null))];
+}
+
+type Addresses = (host: string) => Promise<{ address: string }[]>;
+
+export async function checkR4Target(env: NodeJS.ProcessEnv, addresses: Addresses = host => lookup(host, { all: true })) {
+  for (const host of validateR4Target(env)) {
+    if (loopback(host) || isIP(host.replace(/^\[|\]$/g, ''))) continue;
+    const resolved = await addresses(host);
+    if (!resolved.length) throw new Error('R4 could not resolve the approved target');
+    for (const { address } of resolved) {
+      const literal = isIP(address) === 6 ? '[' + address + ']' : address;
+      targetHost('http://' + literal, false, 'the approved target address');
+    }
   }
 }

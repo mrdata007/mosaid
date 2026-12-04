@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
-import { validateR4Target } from '../../tools/r4-target.ts';
+import { checkR4Target, validateR4Target } from '../../tools/r4-target.ts';
 
 const origin = 'https://stage.example.test';
 const allowed = { R4_ALLOW_TARGET: 'stage.example.test', R4_APP_ORIGIN: origin };
@@ -22,6 +22,12 @@ test('external targets require exact hostname consent while the isolated loopbac
   assert.throws(() => validateR4Target({ ...allowed, R4_SITE_ORIGIN: 'https://other.test' }), /R4_ALLOW_TARGET/);
   assert.throws(() => validateR4Target({ R4_ADMIN_ORIGIN: origin }), /require R4_APP_ORIGIN/);
   assert.throws(() => validateR4Target({ ...allowed, R4_DATABASE_URL: 'postgres://localhost/test?host=api.mosaid.ma' }), /explicit PostgreSQL host/);
+});
+test('an explicitly approved staging alias resolving to the production address is refused', async () => {
+  for (const address of ['2.31.160.130', '::ffff:2.31.160.130']) {
+    await assert.rejects(checkR4Target(allowed, async () => [{ address: '192.0.2.10' }, { address }]), /refuses a production/);
+  }
+  await assert.doesNotReject(checkR4Target(allowed, async () => [{ address: '192.0.2.10' }]));
 });
 test('both actual entry points reject production before starting servers or creating any companies', () => {
   const cwd = fileURLToPath(new URL('../../web/', import.meta.url));

@@ -4,9 +4,9 @@ import { execFileSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { validateR4Target } from '../tools/r4-target';
+import { checkR4Target } from '../tools/r4-target';
 
-validateR4Target(process.env);
+await checkR4Target(process.env);
 // Workers inherit the same private fixture directory as the local API process.
 process.env.R4_RUN_DIR ??= mkdtempSync(join(tmpdir(), 'mosaid-release-'));
 const external = process.env.R4_APP_ORIGIN;
