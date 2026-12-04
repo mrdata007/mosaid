@@ -2,7 +2,8 @@ import { randomUUID } from 'node:crypto';
 import { setTimeout as delay } from 'node:timers/promises';
 import { afterAll, beforeAll, beforeEach, expect, it } from 'vitest';
 import { openPg } from '../src/db.js';
-import { createTestDb, ledgerOn, type TestDb } from '../src/testing.js';
+import { seedCompany } from '../src/seed.js';
+import { createTestDb, ledgerOn, type TestDb, type UserCtx } from '../src/testing.js';
 import { approveTerms, createContract, priceLines, seedContractsCo, type ContractsCo } from './fixtures/contracts.js';
 import { instrumentAccount } from './fixtures/issued-instruments.js';
 import { approveInvoiceText, createInvoice, postInvoice, seedInvoicing, serviceLine } from './fixtures/invoicing.js';
@@ -299,6 +300,44 @@ it('validates all series in one transaction and preserves payable paper and lega
     "SELECT number AS v FROM numbering_register.contract_floors WHERE company_id=$1 AND contract_id=$2 AND family='decomptes'",
     [c, contract],
   )).toBe(7);
+});
+
+it('shows a recovery-only journal gap to its owner and preserves the AI and other tenant responses', async () => {
+  const tenant = await seedCompany(t, 'Diagnostic comptable essai');
+  const c = tenant.companyId;
+  const owner = { companyId: c, userId: tenant.userIds.owner, deviceId: tenant.deviceId };
+  const books = '2026-01-01';
+  await ledgerOn(t, c, books);
+  await ledgerOn(t, b.co.companyId, books);
+  await balancedPosting(c, '2026-01-10');
+  await t.asAdmin(async q => {
+    const [p] = await q<{ id: string }>('SELECT app._ledger_ensure_period($1,$2::date) AS id', [c, books]);
+    await q('SELECT app._ledger_number_period($1,$2)', [c,p!.id]);
+  });
+
+  const readGaps = (who: UserCtx, aiChannel = false) =>
+    t.asUser(who, async q => {
+      // Voice, MCP and chat use this transaction-local marker in the shared executor.
+      if (aiChannel) await q("SET LOCAL app.ai_channel = '1'");
+      return (await q<{ result: Record<string, unknown> }>(
+        "SELECT to_jsonb(checks) AS result FROM app.ledger_checks() checks WHERE code='number_gaps'",
+      ))[0]!.result;
+    });
+  const clean = await readGaps(owner);
+  expect(clean).toMatchObject({ code: 'number_gaps', expected_centimes: 0, actual_centimes: 0, diff_centimes: 0 });
+
+  const source = (await snapshot())!;
+  const missing = { company_id: c, journal: 'OD', fiscal_start: books, number: 2, entry_id: randomUUID() };
+  await mark();
+  const challenge = await target();
+  await apply({
+    ...source, terminal: true, target: challenge, revision: '100',
+    series: { ...source.series, ledger: [...source.series.ledger, missing] },
+  });
+  expect(await adminValue<number>('SELECT max(number)::int AS v FROM ledger_entries WHERE company_id=$1', [c])).toBe(1);
+  expect(await readGaps(owner)).toEqual({ ...clean, actual_centimes: 1, diff_centimes: 1 });
+  expect(await readGaps(owner, true)).toEqual(clean);
+  expect(await readGaps(b.as('owner'))).toEqual(clean);
 });
 
 it('keeps a target held for a still-present retired test copy and rejects retirement of a real tenant', async () => {

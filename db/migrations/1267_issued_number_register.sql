@@ -1227,7 +1227,7 @@ CREATE OR REPLACE FUNCTION app._ledger_checks_periods(p_as_of date DEFAULT NULL)
             UNION
             SELECT n.journal, n.fiscal_start
               FROM numbering_register.ledger_numbers n
-             WHERE n.company_id = v_company AND NOT EXISTS (
+             WHERE n.company_id = v_company AND NOT app._payroll_ai_channel() AND NOT EXISTS (
                SELECT 1
                  FROM public.ledger_entries e
                  JOIN public.ledger_journals j ON (j.company_id,j.id) = (e.company_id,e.journal_id)
