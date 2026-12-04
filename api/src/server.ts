@@ -66,9 +66,11 @@ import { registerTextChatRoutes, withTextChatStatus } from './text-chat/routes.j
 import type { VoiceLimits } from './voice-chat/tools.js';
 import { withFinanceAgent } from './registry/finance.js';
 import { withInstallApp } from './registry/install-app.js';
-import { registerCollectionRoutes } from './collection/routes.js';
 import { httpMailer } from './mail/mailer.js';
+import { renderPortalInvite, type MailLang } from './mail/templates.js';
 import type { Mailer } from './mail/types.js';
+import { registerPortalRoutes } from './portal/routes.js';
+import { registerCollectionRoutes } from './collection/routes.js';
 
 export interface ServerDeps {
   db: DbPool;
@@ -124,6 +126,12 @@ export interface ServerDeps {
   malwareScanner?: MalwareScanner;
   /** W5-5b: optional local-only OCR hook for images (e.g. local Tesseract; never external AI). */
   localOcr?: LocalOcrHook | null;
+  /** W5-7 Customer portal: dedicated DB pool (connected as erp_portal / app_portal). Defaults to deps.db in tests. */
+  portalDb?: DbPool;
+  /** W5-7 Customer portal: email sender for codes & invites. Defaults to httpMailer(config.recovery?.email ?? null). */
+  portalMailer?: Mailer;
+  /** W5-7 Customer portal: minimum response floor (ms) for /v1/portal/auth/request-code. Tests may set 0. */
+  portalMinAuthMs?: number;
   /** W5-3: mailer for manual collection e-mails (default: httpMailer(config.recovery?.email ?? null)). */
   mailer?: Mailer;
 }
@@ -167,6 +175,11 @@ export function buildServer(deps: ServerDeps): FastifyInstance {
   const passwords = deps.passwords ?? makePasswordHasher(config.pinPepper);
   const files = deps.files ?? diskStore(config.filesDir);
   const cookies = webCookies(config.cookieSecure);
+  const portalMailer = deps.portalMailer ?? httpMailer(config.recovery?.email ?? null);
+  const portalPublicUrl = config.portalPublicUrl ?? 'https://portail.mosaid.ma';
+  const portalPepper =
+    config.portalPepper ?? createHmac('sha256', config.pinPepper).update('mosaid/portal-pepper/v1').digest('hex');
+  const pdfIdKey = createHmac('sha256', config.pinPepper).update('mosaid-pdf-file-id').digest();
 
   const app = Fastify({
     logger: {
@@ -335,6 +348,38 @@ export function buildServer(deps: ServerDeps): FastifyInstance {
           localOcr: deps.localOcr ?? null,
         });
       }
+      let result: unknown = data;
+      if (entry.op.name === 'portal.contacts_invite' && data && typeof data === 'object') {
+        const inv = data as {
+          email?: string;
+          name?: string;
+          companyName?: string;
+          portalCode?: string | null;
+          language?: MailLang;
+        };
+        let emailSent = false;
+        if (portalMailer.live && inv.email && inv.companyName && inv.portalCode) {
+          const portalUrl = `${portalPublicUrl}/${encodeURIComponent(inv.portalCode)}`;
+          const rendered = renderPortalInvite({
+            company: inv.companyName,
+            contactName: inv.name ?? '',
+            portalUrl,
+            lang: inv.language === 'ar' ? 'ar' : 'fr',
+          });
+          try {
+            await portalMailer.send({
+              to: inv.email,
+              subject: rendered.subject,
+              text: rendered.text,
+              fromName: inv.companyName,
+            });
+            emailSent = true;
+          } catch {
+            req.log.warn({ op: 'portal.contacts_invite' }, 'portal_invite_mail_failed');
+          }
+        }
+        result = { ...(data as Record<string, unknown>), emailSent };
+      }
       // 1086: security e-mail to the owner who gives up the company (request / accept). After the op's commit.
       const mailEvent = ownerTransferMailEvent(entry.op.name);
       const mailId = mailEvent ? ownerTransferMailId(mailEvent, input.data, data) : null;
@@ -345,7 +390,7 @@ export function buildServer(deps: ServerDeps): FastifyInstance {
       if (observedProof !== undefined) {
         reply.header(SESSION_PROOF_HEADER, observedProof).header('cache-control', 'private, no-store');
       }
-      return { data };
+      return { data: result };
     });
   });
 
@@ -432,8 +477,7 @@ export function buildServer(deps: ServerDeps): FastifyInstance {
 
   // PDFs of sales documents (Plan 4b V9): POST makes the file, GET /v1/files/:id serves it.
   void app.register(async (scope) => {
-    const idKey = createHmac('sha256', config.pinPepper).update('mosaid-pdf-file-id').digest();
-    registerPdfRoutes(scope, { pool: deps.db, sessions, now, files, cookies, ipMax: config.filesIpMax, idKey });
+    registerPdfRoutes(scope, { pool: deps.db, sessions, now, files, cookies, ipMax: config.filesIpMax, idKey: pdfIdKey });
     registerInstrumentPrintRoutes(scope, { pool: deps.db, sessions, now, cookies, ipMax: config.filesIpMax, masterKey: config.filesMasterKey ?? null });
     // W4-4: occasional payment voucher and yearly list (streamed, never stored)
     registerOccasionalRoutes(scope, { pool: deps.db, sessions, now, cookies, ipMax: config.filesIpMax });
@@ -570,6 +614,25 @@ export function buildServer(deps: ServerDeps): FastifyInstance {
       });
     });
   }
+
+  // W5-7 Customer portal (/v1/portal/*): isolated scope, own DB pool (app_portal role), own cookie, own CSRF guard.
+  void app.register(async (scope) => {
+    registerPortalRoutes(scope, {
+      pool: deps.portalDb ?? deps.db,
+      files,
+      masterKey: config.filesMasterKey ?? null,
+      mailer: portalMailer,
+      pepper: portalPepper,
+      pdfIdKey,
+      origins: config.portalOrigins ?? ['https://portail.mosaid.ma'],
+      publicUrl: portalPublicUrl,
+      cookieSecure: config.cookieSecure,
+      ipMax: config.portalIpMax ?? 30,
+      pdfMaxPerMin: config.portalPdfMaxPerMin ?? 15,
+      now,
+      ...(deps.portalMinAuthMs !== undefined ? { minAuthResponseMs: deps.portalMinAuthMs } : {}),
+    });
+  });
 
   return app;
 }

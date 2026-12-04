@@ -319,7 +319,7 @@ describe('config', () => {
     expect(loadConfig(base).inboxReader).toBe('off');
     expect(() => loadConfig({ ...base, INBOX_READER: 'claude' })).toThrow(/INBOX_READER/);
     expect(() => loadConfig({ ...base, INBOX_READER: 'claude', ANTHROPIC_API_KEY: '  ' })).toThrow(/INBOX_READER/);
-    expect(loadConfig({ ...base, INBOX_READER: 'claude', ANTHROPIC_API_KEY: FAKE_KEY, NODE_ENV: 'production' }).inboxReader).toBe('claude');
+    expect(loadConfig({ ...base, INBOX_READER: 'claude', ANTHROPIC_API_KEY: FAKE_KEY, NODE_ENV: 'production', PORTAL_DATABASE_URL: 'postgres://erp_portal:x@db:5432/erp' }).inboxReader).toBe('claude');
     try {
       loadConfig({ ...base, INBOX_READER: 'gemini', ANTHROPIC_API_KEY: FAKE_KEY });
       throw new Error('should refuse');

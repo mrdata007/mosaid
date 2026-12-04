@@ -149,6 +149,13 @@
     "payrollTitle": "الأجور",
     "payrollPlanOnly": "متوفرة مع صيغة برو",
     "payrollPlanHelp": "تدبير الأجور مشمول في صيغتي برو والصفقات.",
+    "customerPortalTitle": "فضاء الزبون",
+    "customerPortalEnabled": "تفعيل فضاء الزبون",
+    "customerPortalHelp": "يطلع الزبناء المدعوون على فواتيرهم وكشف حسابهم والوثائق المشتركة معهم ويحملونها (للاطلاع والتحميل فقط). يُطلب رمز PIN الخاص بك.",
+    "customerPortalAddress": "عنوان فضاء الزبون: {{url}}",
+    "customerPortalPlanOnly": "متوفر مع صيغتي برو والصفقات",
+    "customerPortalPlanHelp": "فضاء الزبون مشمول في صيغتي برو والصفقات.",
+    "customerPortalError": "تعذّر حفظ إعداد فضاء الزبون.",
     "planSection": "الصيغة والحدود",
     "planCurrent": "صيغة {{tier}}",
     "planTier": {
@@ -628,7 +635,8 @@
     "ledger_view": "عرض المحاسبة (دفتر الأستاذ، ميزان المراجعة، القوائم)",
     "ledger_post_manual": "تسجيل قيود محاسبية يدوية",
     "ledger_setup": "ضبط المخطط المحاسبي وقواعد القيد",
-    "periods_close": "قفل الأشهر وإقفال السنة المحاسبية"
+    "periods_close": "قفل الأشهر وإقفال السنة المحاسبية",
+    "portal_manage": "تدبير فضاء الزبون (الدعوات والوثائق المشتركة)"
   },
   "voice": {
     "title": "الصوت",

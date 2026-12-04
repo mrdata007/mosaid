@@ -156,6 +156,14 @@ const EnvSchema = z.object({
   CLAMAV_PORT: z.coerce.number().int().min(1).max(65535).default(3310),
   CLAMAV_SOCKET: z.string().optional(),
   CLAMAV_TIMEOUT_MS: z.coerce.number().int().min(500).max(60_000).default(10_000),
+  // W5-7 Customer portal (1250-1255): isolated pool / origin / pepper / limits (defaults keep existing deploys working).
+  PORTAL_DATABASE_URL: z.string().optional(),
+  PORTAL_DB_POOL_MAX: z.coerce.number().int().min(1).max(50).default(5),
+  PORTAL_ORIGINS: z.string().default('https://portail.mosaid.ma'),
+  PORTAL_PUBLIC_URL: z.string().default('https://portail.mosaid.ma'),
+  PORTAL_PEPPER: z.string().optional(),
+  PORTAL_IP_MAX_PER_MIN: z.coerce.number().int().min(1).default(30),
+  PORTAL_PDF_MAX_PER_MIN: z.coerce.number().int().min(1).default(15),
   // AI model router (groundwork after launch, api/src/ai/router): a JSON object overriding the route of
   // some workflows ({"text_chat": {"model": "gemini-4-hydrogen"}}). Absent = every workflow keeps the model
   // it uses today. Checked at start (a bad entry names the workflow, never a value). Nothing reads the
@@ -285,6 +293,20 @@ export interface Config {
   inboxPublicIpMaxPerMin?: number;
   /** W5-5c ClamAV clamd INSTREAM settings; absent = scanner disabled. */
   clamav?: { host?: string; port?: number; socketPath?: string; timeoutMs?: number };
+  /** W5-7 Customer portal: dedicated DB URL for erp_portal (optional; falls back to separate pool on databaseUrl). */
+  portalDatabaseUrl?: string;
+  /** W5-7 Customer portal: pool size for the portal pool; absent = 5. */
+  portalDbPoolMax?: number;
+  /** W5-7 Customer portal: allowed browser origins; absent = ['https://portail.mosaid.ma']. */
+  portalOrigins?: readonly string[];
+  /** W5-7 Customer portal: public base URL for invite and sign-in links; absent = 'https://portail.mosaid.ma'. */
+  portalPublicUrl?: string;
+  /** W5-7 Customer portal: HMAC pepper for login codes & session tokens; absent = derived from pinPepper. */
+  portalPepper?: string;
+  /** W5-7 Customer portal: per-IP auth requests per minute; absent = 30. */
+  portalIpMax?: number;
+  /** W5-7 Customer portal: per-session PDF/file downloads per minute; absent = 15. */
+  portalPdfMaxPerMin?: number;
   /** AI model router routes (AI_ROUTES over the defaults); absent = the defaults. Not used by any workflow yet. */
   aiRoutes?: RouteTable;
   /** AI model router price table (AI_PRICES over the defaults). */
@@ -415,6 +437,18 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
     ? { ...(clamavHost ? { host: clamavHost, port: e.CLAMAV_PORT } : {}), ...(clamavSocket ? { socketPath: clamavSocket } : {}), timeoutMs: e.CLAMAV_TIMEOUT_MS }
     : undefined;
   if (e.INBOX_PUBLIC === 'on' && !clamav && e.INBOX_PUBLIC_ALLOW_UNSCANNED !== 'on') bad.push('CLAMAV_HOST');
+  const portalOrigins = e.PORTAL_ORIGINS.split(',').map((x) => x.trim()).filter((x) => x !== '');
+  if (portalOrigins.some((o) => parseOrigin(o) === null || (o.startsWith('http:') && (e.NODE_ENV === 'production' || cookieSecure)))) {
+    bad.push('PORTAL_ORIGINS');
+  }
+  const portalPublicUrl = parseOrigin(e.PORTAL_PUBLIC_URL.trim());
+  if (!portalPublicUrl || (portalPublicUrl.startsWith('http:') && (e.NODE_ENV === 'production' || cookieSecure))) {
+    bad.push('PORTAL_PUBLIC_URL');
+  }
+  const portalPepper = e.PORTAL_PEPPER?.trim() ? e.PORTAL_PEPPER.trim() : undefined;
+  if (portalPepper !== undefined && portalPepper.length < 32) bad.push('PORTAL_PEPPER');
+  // Production must never share the erp_api pool for portal routes: require dedicated erp_portal URL.
+  if (e.NODE_ENV === 'production' && !e.PORTAL_DATABASE_URL?.trim()) bad.push('PORTAL_DATABASE_URL');
   const mailPublicUrlRaw = e.MAIL_PUBLIC_URL?.trim() ? e.MAIL_PUBLIC_URL.trim().replace(/\/+$/, '') : undefined;
   const mailPublicUrl = mailPublicUrlRaw !== undefined ? (parseOrigin(mailPublicUrlRaw) ?? undefined) : undefined;
   if (mailPublicUrlRaw !== undefined && (!mailPublicUrl || (mailPublicUrl.startsWith('http:') && (e.NODE_ENV === 'production' || cookieSecure)))) {
@@ -476,6 +510,13 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
     inboxPublicIpMaxPerMin: e.INBOX_PUBLIC_IP_MAX_PER_MIN,
     ...(inboxLinkSecret !== undefined ? { inboxLinkSecret } : {}),
     ...(clamav !== undefined ? { clamav } : {}),
+    ...(e.PORTAL_DATABASE_URL?.trim() ? { portalDatabaseUrl: e.PORTAL_DATABASE_URL.trim() } : {}),
+    portalDbPoolMax: e.PORTAL_DB_POOL_MAX,
+    portalOrigins,
+    portalPublicUrl: portalPublicUrl ?? 'https://portail.mosaid.ma',
+    ...(portalPepper !== undefined ? { portalPepper } : {}),
+    portalIpMax: e.PORTAL_IP_MAX_PER_MIN,
+    portalPdfMaxPerMin: e.PORTAL_PDF_MAX_PER_MIN,
     ...(aiRoutes !== undefined ? { aiRoutes } : {}),
     ...(aiPrices !== undefined ? { aiPrices } : {}),
     ...(mailUnsubscribeSecret !== undefined ? { mailUnsubscribeSecret } : {}),

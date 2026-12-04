@@ -381,6 +381,9 @@ export const DB_CODES = [
   'issued_paper_managed',
   // W5-5b (1222): inbox RH gatekeeper lock — reading / proposed / draft refused while hr_gate <> 'clear' or external unaccepted (409).
   'hr_gate_blocked',
+  // 1250-1255 (W5-7 customer portal): portal switch is off (409); portal unavailable / blocked company (503).
+  'portal_disabled',
+  'portal_unavailable',
 ] as const;
 
 export const API_ERROR_CODES: readonly string[] = [...new Set<string>([...API_ONLY_CODES, ...DB_CODES])];

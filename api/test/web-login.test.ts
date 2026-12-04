@@ -570,7 +570,7 @@ describe('review fixes (W4 review)', () => {
     expect(() => loadConfig({ ...dev, WEB_ORIGINS: 'https://app.mosaid.ma' })).toThrow(/COOKIE_SECURE/);
     expect(() => loadConfig({ ...dev, WEB_ORIGINS: 'http://localhost:5173,https://app.mosaid.ma' })).toThrow(/COOKIE_SECURE/);
     // Production mode itself is unaffected.
-    expect(() => loadConfig({ ...dev, COOKIE_SECURE: 'true', HOST: '0.0.0.0', NODE_ENV: 'production', TRUST_PROXY: 'true', WEB_ORIGINS: 'https://app.mosaid.ma', FILES_MASTER_KEY: Buffer.alloc(32, 7).toString('base64') })).not.toThrow(); // test key (0064 F3)
+    expect(() => loadConfig({ ...dev, COOKIE_SECURE: 'true', HOST: '0.0.0.0', NODE_ENV: 'production', TRUST_PROXY: 'true', WEB_ORIGINS: 'https://app.mosaid.ma', FILES_MASTER_KEY: Buffer.alloc(32, 7).toString('base64'), PORTAL_DATABASE_URL: 'postgres://erp_portal:x@db:5432/erp' })).not.toThrow(); // test key (0064 F3) + portal pool (W5-7)
   });
 
   it('dev mode logs a startup warning', async () => {
@@ -619,6 +619,17 @@ describe('review fixes (W4 review)', () => {
       '/v1/imports/:id/report',
       '/v1/imports/templates/:target',
       '/v1/invoices/:id/ubl', // immutable issued snapshot, local XML attachment, no submission
+      // W5-7 Customer portal (1250-1255): isolated cookie (__Host-mo_portal) + X-Mosaid-Portal/portalOrigins CSRF guard, read/download only.
+      '/v1/portal/documents',
+      '/v1/portal/documents/:id/download',
+      '/v1/portal/invoices',
+      '/v1/portal/invoices/:id',
+      '/v1/portal/invoices/:id/pdf',
+      '/v1/portal/logo',
+      '/v1/portal/me',
+      '/v1/portal/payments',
+      '/v1/portal/public/:portalCode',
+      '/v1/portal/statement',
       // W5-5c (1221): public per-company upload link metadata, no session, no cookie read; returns company display name + label + maxFileBytes only (no-store, no-referrer, noindex).
       '/v1/public/inbox-upload/:token',
       // Automatic e-mails (2026-11-20): public, no session, no cookie read; GET only shows a form and changes nothing.

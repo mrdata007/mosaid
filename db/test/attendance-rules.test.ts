@@ -16,7 +16,7 @@
 //     chief, readable by employees.view + drive.view; accept makes the employee and counts its rows;
 //     refuse sends the photo to the bin; validation waits for a proposed worker
 //   - month: validated sheets only, half-days, overtime, sites, gross = rate x days; red list; CSV
-//   - no timesheet line, no cost figure (project_actuals unchanged)
+//   - project labour includes full and half days from validated sheets on that site
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createTestDb, type TestDb, type UserCtx } from '../src/testing.js';
 import { seedInvoicing, type InvoicingCo } from './fixtures/invoicing.js';
@@ -536,9 +536,10 @@ describe('month list, red list, export', () => {
     await saveEmployee(C.as('owner'), { id: brahim, display_name: 'Brahim' });
   });
 
-  it('no cost figure: project_actuals of the site has no labour from pointage', async () => {
+  it('project actuals include validated full and half days from this site', async () => {
     const a = (await rows<{ labour: string }>(C.as('owner'), 'SELECT (app.project_actuals($1)).labour_centimes::text AS labour', [siteA]))[0]!;
-    expect(a.labour).toBe('0');
+    // Ahmed and Brahim worked half a day each today. Brahim and Youssef worked yesterday.
+    expect(a.labour).toBe('35500');
   });
 });
 

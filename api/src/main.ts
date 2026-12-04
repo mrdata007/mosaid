@@ -36,6 +36,8 @@ try {
 }
 
 const db = pgPool(config.databaseUrl, config.dbPoolMax);
+// W5-7 Customer portal: dedicated DB pool (connected as erp_portal when PORTAL_DATABASE_URL is set).
+const portalDb = pgPool(config.portalDatabaseUrl ?? config.databaseUrl, config.portalDbPoolMax ?? 5);
 try {
   // Verdict D1 F3b: the Drive master key must open a stored company key before anything is served.
   await checkMasterKey(db, config.filesMasterKey ?? null);
@@ -63,6 +65,7 @@ const textChatClient = textChat === 'gemini' && config.geminiApiKey ? realGemini
 console.log(`text_chat: ${textChatClient ? textChat : 'off'}`);
 const app = buildServer({
   db,
+  portalDb,
   config: {
     ...config,
     voiceChat: liveClient ? config.voiceChat : 'off',
@@ -112,6 +115,7 @@ const stop = async () => {
   if (stopInboxGate) await stopInboxGate();
   if (stopInbox) await stopInbox();
   await app.close();
+  await portalDb.end();
   await db.end();
   process.exit(0);
 };

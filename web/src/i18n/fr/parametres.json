@@ -149,6 +149,13 @@
     "payrollTitle": "Paie",
     "payrollPlanOnly": "Disponible avec Pro",
     "payrollPlanHelp": "La paie est comprise dans les formules Pro et Marchés.",
+    "customerPortalTitle": "Espace client",
+    "customerPortalEnabled": "Activer l'espace client",
+    "customerPortalHelp": "Vos clients invités consultent et téléchargent leurs factures, leur relevé et les documents partagés (lecture et téléchargement uniquement). Votre code PIN est demandé.",
+    "customerPortalAddress": "Adresse de votre espace client : {{url}}",
+    "customerPortalPlanOnly": "Disponible avec Pro et Marchés",
+    "customerPortalPlanHelp": "L'espace client est compris dans les formules Pro et Marchés.",
+    "customerPortalError": "Le réglage de l'espace client n'a pas pu être enregistré.",
     "planSection": "Formule et limites",
     "planCurrent": "Formule {{tier}}",
     "planTier": {
@@ -628,7 +635,8 @@
     "sage-task-3": "Relevés bancaires",
     "bank_view": "Lire les relevés bancaires",
     "bank_import": "Importer des relevés bancaires",
-    "bank_reconcile": "Confirmer et annuler des rapprochements bancaires"
+    "bank_reconcile": "Confirmer et annuler des rapprochements bancaires",
+    "portal_manage": "Gérer l'espace client (invitations et documents partagés)"
   },
   "voice": {
     "title": "Voix",

@@ -24,11 +24,14 @@ RUN cd web && npm run build
 # The admin dashboard: its own entry (admin.html), its own folder; build:admin also checks that no admin
 # code leaked into the app bundle (tools/no-admin-in-app.mjs).
 RUN cd web && npm run build:admin
+# W5-7 Customer portal: its own entry (portal.html), its own folder; build:portal verifies zero internal routes/ops.
+RUN cd web && npm run build:portal
 
 FROM ${CADDY_IMAGE}
 COPY deploy/caddy/Caddyfile /etc/caddy/Caddyfile
 COPY --from=build /srv/web/dist /srv/www
 COPY --from=build /srv/web/dist-admin /srv/admin
+COPY --from=build /srv/web/dist-portal /srv/portal
 # ADMIN_ALLOW_IPS (commas) -> ADMIN_CADDY_ALLOW (spaces, or everyone when empty) for the Caddyfile.
 COPY --chmod=755 deploy/caddy/env.sh /usr/local/bin/mosaid-caddy-env
 # The public site (SITE_DOMAIN): landing/ as it is, no build step (tools/, README, .ref/ left out by

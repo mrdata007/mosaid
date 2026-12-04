@@ -233,6 +233,7 @@ const FAMILY_PROBES: readonly FamilyProbe[] = [
   { family: 'payroll', op: 'payroll.employee_profile', expect: 'foreign_refuse', payload: (r) => ({ employeeId: r.employee }) },
   { family: 'people', op: 'people.list', expect: 'own_200', payload: () => ({}) },
   { family: 'plan', op: 'plan.status', expect: 'own_200', payload: () => ({}) },
+  { family: 'portal', op: 'portal.contacts_list', expect: 'foreign_empty', payload: (r) => ({ customerId: r.customer }) },
   {
     family: 'price_list_rules',
     op: 'price_list_rules.save',

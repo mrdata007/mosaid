@@ -476,3 +476,97 @@ export function renderM2(i: M2Input): Rendered {
     ...memberFooter(i.unsubUrl, 'fr'),
   ]);
 }
+
+// ---- W5-7 Customer portal sign-in code & invitation e-mails (FR + AR, email only, zero CNDP/certification claims) ---
+
+export interface PortalCodeInput {
+  company: string;
+  contactName: string;
+  code: string;
+  linkUrl: string;
+  lang?: MailLang;
+}
+
+export function renderPortalCode(i: PortalCodeInput): Rendered {
+  const lang: MailLang = i.lang ?? 'fr';
+  const co = oneLine(i.company);
+  const name = oneLine(i.contactName);
+  const code = oneLine(i.code);
+
+  if (lang === 'ar') {
+    return done(`رمز الدخول إلى فضاء الزبون - ${co}`, [
+      `مرحباً ${name}،`,
+      '',
+      `رمز الدخول الخاص بكم إلى فضاء الزبون لدى ${co} هو:`,
+      '',
+      `  ${code}`,
+      '',
+      'هذا الرمز صالح لمدة 10 دقائق وللاستعمال مرة واحدة فقط.',
+      '',
+      'يمكنكم أيضاً المتابعة عبر هذا الرابط المؤقت:',
+      i.linkUrl,
+      '',
+      'إذا لم تطلبوا هذا الرمز، يرجى تجاهل هذه الرسالة.',
+      '',
+      co,
+    ]);
+  }
+
+  return done(`Code de connexion — Espace client ${co}`, [
+    `Bonjour ${name},`,
+    '',
+    `Voici votre code de connexion à l'espace client de ${co} :`,
+    '',
+    `  ${code}`,
+    '',
+    'Ce code est valable 10 minutes et à usage unique.',
+    '',
+    'Vous pouvez également ouvrir ce lien à usage unique (une confirmation vous sera demandée) :',
+    i.linkUrl,
+    '',
+    "Si vous n'êtes pas à l'origine de cette demande, vous pouvez ignorer cet e-mail.",
+    '',
+    co,
+  ]);
+}
+
+export interface PortalInviteInput {
+  company: string;
+  contactName: string;
+  portalUrl: string;
+  lang?: MailLang;
+}
+
+export function renderPortalInvite(i: PortalInviteInput): Rendered {
+  const lang: MailLang = i.lang ?? 'fr';
+  const co = oneLine(i.company);
+  const name = oneLine(i.contactName);
+
+  if (lang === 'ar') {
+    return done(`دعوة إلى فضاء الزبون - ${co}`, [
+      `مرحباً ${name}،`,
+      '',
+      `دعتكم شركة ${co} للاطلاع على فواتيركم وكشف حسابكم والمستندات المشتركة معكم عبر فضاء الزبون:`,
+      '',
+      i.portalUrl,
+      '',
+      'للدخول، أدخلوا عنوان بريدكم الإلكتروني لاستلام رمز تحقق من 6 أرقام عبر البريد الإلكتروني.',
+      'هذا الفضاء مخصص للاطلاع والتحميل فقط.',
+      '',
+      co,
+    ]);
+  }
+
+  return done(`Accès à votre espace client — ${co}`, [
+    `Bonjour ${name},`,
+    '',
+    `${co} vous donne accès à votre espace client pour consulter et télécharger vos factures, votre relevé de compte et vos documents partagés :`,
+    '',
+    i.portalUrl,
+    '',
+    'Pour vous connecter, saisissez votre adresse e-mail afin de recevoir un code à 6 chiffres par e-mail.',
+    'Cet espace est dédié uniquement à la consultation et au téléchargement de vos documents.',
+    '',
+    co,
+  ]);
+}

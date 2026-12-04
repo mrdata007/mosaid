@@ -376,5 +376,19 @@
     "accountingDesc": "Centraliser les fichiers et documents comptables",
     "recruitment": "Recrutement",
     "recruitmentDesc": "Centraliser les fichiers joints aux candidatures et aux postes"
+  },
+  "portalShare": {
+    "title": "Partager avec le client",
+    "help": "Rendez ce document visible dans l'espace client d'un client précis.",
+    "chooseCustomer": "Choisir un client",
+    "shareBtn": "Partager avec le client",
+    "unshareBtn": "Retirer",
+    "sharedWith": "Partagé sur l'espace client avec :",
+    "none": "Non partagé sur l'espace client.",
+    "done": "Document partagé sur l'espace client.",
+    "removed": "Partage retiré.",
+    "rhBlocked": "Les documents RH ou pièces d'identité ne peuvent jamais être partagés sur l'espace client.",
+    "disabled": "Activez d'abord l'espace client dans Paramètres.",
+    "error": "Le partage n'a pas pu être enregistré. Réessayez."
   }
 }
