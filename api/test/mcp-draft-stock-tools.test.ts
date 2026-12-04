@@ -179,6 +179,45 @@ describe('each tool makes its draft, nothing posted or moved', () => {
     expect(await folderOf()).toBe(archiveFolder);
   });
 
+  it('proposer_classement_document with a link: an allowed record type is linked on accept; the types a document cannot be linked to are refused at create', async () => {
+    const doc = await newDoc(achatsFolder, 'Bon de commande client');
+    const customerId = String(((await ownerOp('customers.create', { name: 'Client lien', legal: { city: 'Rabat' } })).body.data as { id: string }).id);
+    const r = await call(draftToken, 'proposer_classement_document', { documentId: doc, lien: { type: 'customer', id: customerId }, reference: 'link-ok' });
+    const out = toolText(r);
+    expect(out.isError, out.text).toBe(false);
+    expect(out.text).toContain('lien vers une fiche');
+    expect((await ownerOp('ai_drafts.accept', { id: idOf(r) })).status).toBe(200);
+    const linked = (await t.asAdmin((q) => q<{ lt: string; li: string }>('SELECT linked_type::text AS lt, linked_id::text AS li FROM drive_documents WHERE id = $1', [doc])))[0]!;
+    expect(linked).toEqual({ lt: 'customer', li: customerId });
+    // Refused at create, as app._drive_check_link (0455) refuses them on accept: nothing is written.
+    const doc2 = await newDoc(achatsFolder, 'Note interne');
+    const before = await counts();
+    for (const recordType of ['project_task', 'opportunity']) {
+      const res = await ownerOp('ai_drafts.filing_propose', { clientEventId: randomUUID(), documentId: doc2, link: { recordType, recordId: randomUUID() } });
+      expect([recordType, res.status, res.body.code]).toEqual([recordType, 400, 'invalid_event']);
+    }
+    for (const recordType of ['public_contract', 'decompte', 'inbox_item', 'drive_document']) {
+      await expect(
+        one(`SELECT app.ai_draft_filing_propose(gen_random_uuid(), $1, NULL, '{}'::uuid[], $2::app.chatter_record_type, gen_random_uuid(), NULL)::text AS v`, [doc2, recordType]),
+      ).rejects.toThrow('invalid_event');
+    }
+    expect(await counts()).toEqual(before);
+  });
+
+  it('a filing proposal names its target folder only for a viewer who may open that folder', async () => {
+    const restricted = await newFolder('Direction confidentiel', achatsFolder);
+    const doc = await newDoc(achatsFolder, 'Devis fournisseur');
+    const id = String(((await ownerOp('ai_drafts.filing_propose', { clientEventId: randomUUID(), documentId: doc, folderId: restricted })).body.data as { id: string }).id);
+    // achats keeps Achats but not the restricted folder (its rules let only ventes in).
+    await t.asUser(ownerCtx(), (q) => q(`SELECT app.drive_set_folder_access($1, $2::jsonb)`, [restricted, JSON.stringify([{ role_id: A.roleIds.ventes, level: 'read' }])]));
+    expect(await one<string>(`SELECT app.drive_level($1) AS v`, [achatsFolder])).not.toBe('none');
+    const achats: UserCtx = { userId: A.userIds.achats, companyId: A.companyId };
+    const seen = (await t.asUser(achats, (q) => q<{ v: { filing: { documentId: string; folderId: string | null; folderName: string | null } } | null }>(`SELECT app.ai_draft_get($1) AS v`, [id])))[0]!.v;
+    expect(seen?.filing).toMatchObject({ documentId: doc, folderId: null, folderName: null });
+    const ownerSees = (await ownerOp('ai_drafts.get', { id })).body.data as { filing: { folderName: string } };
+    expect(ownerSees.filing.folderName).toBe('Direction confidentiel');
+  });
+
   it('creer_fiche_partenaire_brouillon: a proposal; the client exists only after a person accepts', async () => {
     const before = await counts();
     const r = await call(draftToken, 'creer_fiche_partenaire_brouillon', { ...partnerArgs('make-1'), ice: '001234567000089' });

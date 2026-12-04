@@ -182,7 +182,7 @@ export function registerDraftStockTools(server: McpServer, deps: ToolDeps): void
         etiquetteIds: z.array(id()).max(50).optional().describe('Étiquettes à ajouter (facultatif)'),
         lien: z
           .strictObject({
-            type: z.enum(['quote', 'sales_order', 'delivery_note', 'invoice', 'customer', 'supplier', 'purchase_order', 'receipt', 'supplier_invoice', 'payment', 'expense', 'product', 'item', 'project', 'tender', 'opportunity']).describe('Type de fiche'),
+            type: z.enum(['quote', 'sales_order', 'delivery_note', 'invoice', 'customer', 'supplier', 'purchase_order', 'receipt', 'supplier_invoice', 'payment', 'expense', 'product', 'item', 'project', 'tender']).describe('Type de fiche'),
             id: id().describe('Identifiant de la fiche'),
           })
           .optional()

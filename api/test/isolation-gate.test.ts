@@ -78,6 +78,10 @@ interface RealSentinels {
   task: string;
   chantier: string;
   siteRequest: string;
+  /** 1310: REAL's own Mosaid IA proposals (transfer, partner, filing), never decided from another company. */
+  aiTransferDraft: string;
+  aiPartnerDraft: string;
+  aiFilingDraft: string;
   tender: string;
   guarantee: string;
   contract: string;
@@ -343,6 +347,9 @@ const ADDITIONAL_LIST_PROBES: readonly { op: string; expect: ProbeExpect; payloa
   { op: 'suppliers.list', expect: 'own_200', payload: () => ({}) },
   { op: 'items.list', expect: 'own_200', payload: () => ({}) },
   { op: 'items.names', expect: 'foreign_empty', payload: (r) => ({ ids: [r.item] }) },
+  // 1310: REAL's proposals are never read from the test company (null).
+  { op: 'ai_drafts.get', expect: 'foreign_empty', payload: (r) => ({ id: r.aiTransferDraft }) },
+  { op: 'ai_drafts.get', expect: 'foreign_empty', payload: (r) => ({ id: r.aiFilingDraft }) },
   { op: 'products.list', expect: 'own_200', payload: () => ({}) },
   { op: 'quotes.list', expect: 'own_200', payload: () => ({}) },
   { op: 'orders.list', expect: 'own_200', payload: () => ({}) },
@@ -385,8 +392,12 @@ const CROSS_TENANT_WRITES: readonly { op: string; payload: (r: RealSentinels) =>
     payload: (r) => ({ clientEventId: randomUUID(), fromLocationId: r.warehouse, toLocationId: r.warehouse.replace(/.$/, (c) => (c === '0' ? '1' : '0')), lines: [{ itemId: r.item, qtyBase: 1 }] }),
   },
   { op: 'ai_drafts.filing_propose', payload: (r) => ({ clientEventId: randomUUID(), documentId: r.driveDoc, folderId: r.driveFolder }) },
-  { op: 'ai_drafts.accept', payload: () => ({ id: randomUUID() }) },
-  { op: 'ai_drafts.reject', payload: () => ({ id: randomUUID() }) },
+  // REAL's own proposals, by id: never accepted, validated or refused from the test company.
+  { op: 'ai_drafts.accept', payload: (r) => ({ id: r.aiPartnerDraft }) },
+  { op: 'ai_drafts.accept', payload: (r) => ({ id: r.aiFilingDraft }) },
+  { op: 'ai_drafts.accept_transfer', payload: (r) => ({ clientEventId: randomUUID(), id: r.aiTransferDraft }) },
+  { op: 'ai_drafts.reject', payload: (r) => ({ id: r.aiTransferDraft }) },
+  { op: 'ai_drafts.reject', payload: (r) => ({ id: r.aiPartnerDraft }) },
   { op: 'customers.update', payload: (r) => ({ customerId: r.customer, fields: { phone: '0522999999' } }) },
   { op: 'suppliers.update', payload: (r) => ({ supplierId: r.supplier, fields: { phone: '0522999998' } }) },
   {
@@ -862,6 +873,22 @@ describe('Gate 11 DB, op-family, MCP & clone-company isolation (PGlite / PG 16)'
         [driveFolder, secretDocName, realDriveFileId],
       )
     )[0]!.id;
+    const aiTransferDraft = (
+      await asRealOwner<{ id: string }>(`SELECT app.ai_draft_transfer_create(gen_random_uuid(), $1, $2, $3::jsonb, 'SENTINEL_AIT_9F2A')::text AS id`, [
+        realCo.cat.warehouse,
+        realCo.cat.vehicle,
+        JSON.stringify([{ item_id: realCo.cat.wood, qty_base: 1 }]),
+      ])
+    )[0]!.id;
+    const aiPartnerDraft = (
+      await asRealOwner<{ id: string }>(`SELECT app.ai_draft_partner_create(gen_random_uuid(), 'customer', 'SENTINEL_AIP_9F2A', '{}'::jsonb, NULL)::text AS id`)
+    )[0]!.id;
+    const aiFilingDraft = (
+      await asRealOwner<{ id: string }>(`SELECT app.ai_draft_filing_propose(gen_random_uuid(), $1, NULL, '{}'::uuid[], 'customer', $2, NULL)::text AS id`, [
+        driveDoc,
+        realCo.p.customer,
+      ])
+    )[0]!.id;
 
     const instrumentBook = (
       await asRealOwner<{ id: string }>(`SELECT app.instrument_book_create($1::jsonb)::text AS id`, [
@@ -928,6 +955,9 @@ describe('Gate 11 DB, op-family, MCP & clone-company isolation (PGlite / PG 16)'
       task,
       chantier,
       siteRequest,
+      aiTransferDraft,
+      aiPartnerDraft,
+      aiFilingDraft,
       tender,
       guarantee,
       contract,
@@ -963,6 +993,8 @@ describe('Gate 11 DB, op-family, MCP & clone-company isolation (PGlite / PG 16)'
         'SENTINEL_LIST_9F2A',
         'SENTINEL_TASK_9F2A',
         'SENTINEL_BUYER_9F2A',
+        'SENTINEL_AIT_9F2A',
+        'SENTINEL_AIP_9F2A',
       ],
       sentinelIds: [
         rid,
@@ -986,6 +1018,9 @@ describe('Gate 11 DB, op-family, MCP & clone-company isolation (PGlite / PG 16)'
         task,
         chantier,
         siteRequest,
+        aiTransferDraft,
+        aiPartnerDraft,
+        aiFilingDraft,
         tender,
         guarantee,
         contract,

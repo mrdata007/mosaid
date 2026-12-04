@@ -159,8 +159,10 @@ CREATE FUNCTION app._ai_draft_json(r public.ai_drafts) RETURNS jsonb
         'documentName', (SELECT d.name FROM public.drive_documents d WHERE d.company_id = c AND d.id = r.document_id),
         'currentFolderName', (SELECT f.name FROM public.drive_documents d JOIN public.drive_folders f ON f.company_id = c AND f.id = d.folder_id
                                WHERE d.company_id = c AND d.id = r.document_id),
-        'folderId', p ->> 'folder_id',
-        'folderName', (SELECT f.name FROM public.drive_folders f WHERE f.company_id = c AND f.id = (p ->> 'folder_id')::uuid),
+        -- The target folder only for a viewer who may open it (else both null: the proposal still shows its document).
+        'folderId', CASE WHEN app.drive_level((p ->> 'folder_id')::uuid) IN ('read', 'write') THEN p ->> 'folder_id' END,
+        'folderName', CASE WHEN app.drive_level((p ->> 'folder_id')::uuid) IN ('read', 'write')
+                           THEN (SELECT f.name FROM public.drive_folders f WHERE f.company_id = c AND f.id = (p ->> 'folder_id')::uuid) END,
         'tags', coalesce((SELECT jsonb_agg(jsonb_build_object('id', t.id, 'name', t.name) ORDER BY t.name)
                             FROM public.drive_tags t
                            WHERE t.company_id = c AND t.id IN (SELECT jsonb_array_elements_text(coalesce(p -> 'tag_ids', '[]'::jsonb))::uuid)), '[]'::jsonb),
@@ -314,8 +316,12 @@ CREATE FUNCTION app.ai_draft_filing_propose(p_event uuid, p_document uuid, p_fol
     IF EXISTS (SELECT 1 FROM unnest(v_tags) AS t(id) WHERE NOT EXISTS (SELECT 1 FROM public.drive_tags g WHERE g.company_id = c AND g.id = t.id)) THEN
       RAISE EXCEPTION 'not_found';
     END IF;
-    -- The record: never an HR one; one the caller may see.
-    IF p_record_type IS NOT NULL AND (p_record_type IN ('employee', 'attendance_sheet', 'drive_document')
+    -- The record: never a type a document cannot be linked to (app._drive_check_link, 0455: invalid_event, as there);
+    -- never an HR one, and one the caller may see (else not_found).
+    IF p_record_type IN ('drive_document', 'project_task', 'opportunity', 'public_contract', 'decompte', 'inbox_item') THEN
+      RAISE EXCEPTION 'invalid_event';
+    END IF;
+    IF p_record_type IS NOT NULL AND (p_record_type IN ('employee', 'attendance_sheet')
                                       OR NOT app._chatter_visible(p_record_type, p_record_id)) THEN
       RAISE EXCEPTION 'not_found';
     END IF;
@@ -358,8 +364,8 @@ CREATE FUNCTION app.ai_drafts_list(p_status text) RETURNS jsonb
       SELECT jsonb_agg(app._ai_draft_json(d) ORDER BY d.created_at DESC, d.id)
         FROM (SELECT * FROM public.ai_drafts x
                WHERE x.company_id = app.current_company_id() AND (p_status IS NULL OR x.status = p_status)
-               ORDER BY x.created_at DESC LIMIT 200) d
-       WHERE app._ai_draft_visible(d)), '[]'::jsonb);
+                 AND app._ai_draft_visible(x)
+               ORDER BY x.created_at DESC, x.id LIMIT 200) d), '[]'::jsonb);
   END
   $$;
 
