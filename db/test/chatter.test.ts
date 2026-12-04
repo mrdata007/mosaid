@@ -82,6 +82,9 @@ const NO_WALL = new Set([
   '_require_plan_record_write',
   // 1254: internal RH/identity Drive helper called by portal share wall & trigger; revoked from app_user, reads no chatter.
   '_drive_doc_is_rh_or_identity',
+  // 1310: the AI filing proposal; the record type is the proposed LINK, checked by app._chatter_visible (the wall) after
+  // the document's own visibility (unknown / other company -> not_found); api/test/mcp-draft-stock-tools.test.ts.
+  'ai_draft_filing_propose',
 ]);
 /** record_activity_state is no longer executable by app_user (0046): read it as the admin in a context. */
 const actState = (c: UserCtx, id = quote) =>

@@ -79,6 +79,8 @@ import { INSTALL_APP_ENTRIES } from './install-app.js';
 import { PORTAL_ENTRIES } from './portal.js';
 // W5-3 Debt collection reminders (1200-1203)
 import { COLLECTION_ENTRIES, COLLECTION_INTERNAL_ENTRIES } from './collection.js';
+// 1310: Mosaid IA drafts (transfer / partner / filing proposals)
+import { AI_DRAFTS_ENTRIES } from './ai-drafts.js';
 
 export { registerOp, type Guard, type Registry, type RegistryEntry } from '../op-registry.js';
 
@@ -158,6 +160,8 @@ export const REGISTRY: ReadonlyMap<string, RegistryEntry> = toRegistry([
   ...PORTAL_ENTRIES,
   // W5-3 Debt collection reminders (1200-1203)
   ...COLLECTION_ENTRIES,
+  // 1310: Mosaid IA drafts
+  ...AI_DRAFTS_ENTRIES,
 ]);
 
 /** Ops run only by the API's own routes (e.g. enrolment codes made on the server). Never public. */

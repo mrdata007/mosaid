@@ -32,6 +32,17 @@ const REVIEWED_FUNCTIONS: Record<string, [reason: string, sha256: string]> = {
     '45a55cde3bb9a0afd566fbc5744dde43084aceb723cbda0fd79ec3b47ba7711b'],
   'app._chatter_require_before_crm': ['drive_document records: an existence check by id, then app.drive_can_read; raises or passes, returns no Drive field',
     '1e4a7210a9d31f4c49db2722c06aab39f881474de22ce535697526abb6ef14da'],
+  // 1310: Mosaid IA filing proposals (proposer_classement_document).
+  'app.ai_draft_filing_propose': ['1310: the document must pass app.drive_doc_visible (RH none on an AI channel) and app._ai_filing_walled, the target folder app.drive_level and the RH / identity checks, else not_found; link types refused as app._drive_check_link; returns only the new proposal id',
+    'ca3f5d56becbe73b96f0f1e00e8cac518ba37340006eb35aca9255ce6c05cf67'],
+  'app._ai_filing_walled': ['1310: answers true / false only (RH tree, identity folder / type / reference, HR-routed inbox document); returns no Drive field',
+    '0ea634c43c888520b48ecf116197a4bb2c4d7eb220c13daee9df3ef55f97451a'],
+  'app._drive_doc_is_rh_or_identity': ['1254: answers true / false only (RH root, identity type, HR record link); fails closed; returns no Drive field',
+    '1158d6617e53fb8b085c526ecca8cc58cb6d12a9b5a4cb9403ee1fcb8b7f594f'],
+  'app._ai_draft_visible': ['1310: a filing proposal is visible only if its document passes app.drive_doc_visible and NOT app._ai_filing_walled (a transfer only if neither store is hidden from the caller); returns a boolean',
+    '858de788901dfb1b6a30dfaa9a2871019540b9013b1ac6db82d29a88d7c94a53'],
+  'app._ai_draft_json': ['1310: names the document / folders / tags of a proposal (the target folder only when app.drive_level lets the viewer open it); called only by app.ai_draft_get and app.ai_drafts_list after app._ai_draft_visible passed (the document is visible and outside the HR wall)',
+    'af4371ae697f0809fcbd62e6e53c317fa7ff28c1706e043e1f984451b773d203'],
 };
 
 /** Reviewed read policies on Drive tables that neither apply the AI wall nor go only through the Drive rule. */
