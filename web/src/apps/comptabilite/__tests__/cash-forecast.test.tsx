@@ -233,6 +233,24 @@ describe('W5-2 CashForecastPage', () => {
     });
   });
 
+  it('shows the fixed "TVA non incluse" notice only when the forecast carries no VAT estimate', async () => {
+    const without = renderRoute('/a/comptabilite/tresorerie-previsionnelle', [
+      fixture(cashForecastGet, sampleForecast({ vatIncluded: false })),
+    ]);
+    await waitFor(() => expect(without.container.querySelector('.mo-cf-answer')).not.toBeNull(), { timeout: 15000 });
+    const notice = without.container.querySelector('[data-vat-excluded]');
+    expect(notice).not.toBeNull();
+    expect(notice?.textContent).toBe(frCompta.cashForecast.vatExcludedBanner);
+    without.unmount();
+
+    const withVat = renderRoute('/a/comptabilite/tresorerie-previsionnelle', [
+      fixture(cashForecastGet, sampleForecast({ vatIncluded: true })),
+    ]);
+    await waitFor(() => expect(withVat.container.querySelector('.mo-cf-answer')).not.toBeNull(), { timeout: 15000 });
+    expect(withVat.container.querySelector('[data-vat-excluded]')).toBeNull();
+    withVat.unmount();
+  });
+
   it('switches to Charges fixes tab, displays category tiles, creates and archives a recurring item', async () => {
     const items = [SAMPLE_RECURRING];
     const { calls } = renderRoute('/a/comptabilite/tresorerie-previsionnelle', [

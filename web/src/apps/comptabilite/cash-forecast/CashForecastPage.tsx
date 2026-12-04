@@ -642,6 +642,14 @@ export function CashForecastPage() {
                 </div>
               )}
 
+              {/* No VAT estimate in this forecast (no vat.view, or VAT not set up / not computable): say so,
+                  so the balance is never read as "VAT already counted". */}
+              {!forecast.data.vatIncluded && (
+                <div className="mo-cf-banner mo-cf-banner--info" data-vat-excluded="" role="status">
+                  <span>{t('cashForecast.vatExcludedBanner')}</span>
+                </div>
+              )}
+
               <section className="mo-cf-answer" data-answer={forecast.data.answer}>
                 <div className="mo-cf-answer__head">
                   <AnswerIcon answer={forecast.data.answer} />

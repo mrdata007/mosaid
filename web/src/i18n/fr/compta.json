@@ -1510,6 +1510,7 @@
     "staleBanner": "Le solde bancaire date de plus de 7 jours ou n'est pas saisi : mettez-le à jour pour une prévision fiable.",
     "updateBankBtn": "Mettre à jour la banque",
     "payrollExcludedBanner": "Salaires non inclus dans cette vue ni dans le solde affiché.",
+    "vatExcludedBanner": "TVA à payer non incluse dans cette vue ni dans le solde affiché.",
     "chequeWarning": "{{count}} chèque(s) émis ({{amount}}) : un chèque est payable à vue et compté dès aujourd'hui dans le scénario prudent.",
     "weeklyTitle": "Évolution par semaine (prudent)",
     "weekLabel": "Sem. {{n}}",
