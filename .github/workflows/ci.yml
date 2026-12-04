@@ -61,6 +61,9 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: '24' }
       - run: for p in contract knowledge db api web; do (cd "$p" && npm ci) || exit 1; done
+      - name: Verify the release kit refuses production targets
+        if: matrix.check == 'R4 hunt and R2 browser workflows'
+        run: node --test tests/release/r4-target.test.mjs
       - name: Prepare Chromium and the app
         working-directory: web
         run: |

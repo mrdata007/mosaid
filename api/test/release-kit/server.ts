@@ -56,7 +56,7 @@ ctl.post('/enrol/:who', async (req) => {
 });
 ctl.post('/trial/:age', async (req) => {
   const age = Number((req.params as { age: string }).age);
-  if (![0, 29, 30, 31, 59, 60, 61].includes(age)) throw new Error('Unknown trial day');
+  if (![0, 22, 23, 29, 30, 31, 52, 53, 59, 60, 61].includes(age)) throw new Error('Unknown trial day');
   // Move both dates by the same duration. Preserve the trial length assigned by the product.
   await t.db.query(`UPDATE companies SET trial_ends_on = trial_ends_on + (app._casablanca_day(now()) - $2::int - app._casablanca_day(created_at)),
     created_at = (app._casablanca_day(now()) - $2::int + TIME '12:00') AT TIME ZONE 'Africa/Casablanca' WHERE id = $1`, [trial.companyId, age]);

@@ -36,6 +36,8 @@ After each attempt, mark the checklist and add the issue URL or observed result.
 
 ## Run against the designated release target
 
+Use an isolated staging host. Set `R4_ALLOW_TARGET` to its exact hostname and use that hostname for the app, public form and admin origins (ports may differ). A loopback database tunnel is also supported. Both entry points always refuse `mosaid.ma`, all its subdomains and `2.31.160.130`.
+
 Set `R4_APP_ORIGIN`, `R4_SITE_ORIGIN` and `R4_ADMIN_ORIGIN` to the exact app, public form and admin origins. Set `R4_ADMIN_COOKIE` to an authenticated admin session and `R4_DATABASE_URL` to an operator connection on that same target. The operator connection marks only the newly converted company by matching its lead ID, company ID, generated name and synthetic email. The database guards for test companies then apply. All account setup and business data use the regular product routes. Set `R4_SHA` to the full deployed commit confirmed by the lead.
 
 Run `node tools/r4-hunt.mjs`. The target keeps the prepared companies after exit. The normal demo and admin rate limits apply. For a partial round, preserve successful checklists and select the remaining profile and path with `--grep`. The freeze plan counts rounds on the designated frozen commit and records them in the swarm log.
