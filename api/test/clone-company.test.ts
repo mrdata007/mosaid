@@ -126,8 +126,6 @@ beforeAll(async () => {
   root = await mkdtemp(join(tmpdir(), 'mosaid-clone-'));
   source = await seedInvoicing(t, 'Synthetic workshop');
   sourceId = source.co.companyId;
-  await query('INSERT INTO app.subscription_transfer_settings (company_id,rib) VALUES ($1,$2)',
-    [sourceId, '000000000000000000000391']);
   const owner = source.co.userIds.owner;
   await query(
     `INSERT INTO app.cgi_arf_changes (company_id,supplier_id,prior_issued_on,new_issued_on,reason)
@@ -426,8 +424,6 @@ it('copies the business graph and files, provisions an independent test seat, an
   ]);
   expect(await fingerprint(sourceId)).toEqual(before);
   const copied = await fingerprint(id);
-  expect(before['app.subscription_transfer_settings']!.rows).toBe(1);
-  expect(copied['app.subscription_transfer_settings']!.rows).toBe(0);
   for (const table of ['instrument_books', 'instrument_leaves', 'issued_instruments', 'issued_instrument_allocations']) {
     expect(before[table]!.rows, table).toBe(2);
     expect(copied[table]!.rows, table).toBe(0);

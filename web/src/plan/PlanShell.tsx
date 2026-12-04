@@ -79,8 +79,12 @@ function TransferInstructions() {
   return (
     <details className="o-plan-transfer">
       <summary>{t('transfer.method')}</summary>
-      {plan.subscriptionRib
-        ? <p>{t('transfer.rib')} <bdi dir="ltr">{plan.subscriptionRib}</bdi></p>
+      {plan.subscriptionPayment
+        ? <>
+            <p>{t('transfer.holder')} {plan.subscriptionPayment.holder}</p>
+            {plan.subscriptionPayment.bank && <p>{t('transfer.bank')} {plan.subscriptionPayment.bank}</p>}
+            <p>{t('transfer.rib')} <bdi dir="ltr">{plan.subscriptionPayment.rib}</bdi></p>
+          </>
         : <p>{t('transfer.missing')}</p>}
       <p>{t('transfer.proof')}</p>
       {href && <a href={href} target="_blank" rel="noopener noreferrer">{t('transfer.send')}</a>}
@@ -100,7 +104,7 @@ export function PlanStrip() {
       <div className="o-plan-strip" data-tone="read-only" data-owner-warning={plan.isOwner || undefined} role="status">
         <span className="o-plan-strip__text">{t(readOnlyKey(plan))}</span>
         {untilBlock !== null && untilBlock >= 1 && untilBlock <= 7 &&
-          <span className="o-plan-strip__text">{t(untilBlock === 1 ? 'warning.tomorrowBlock' : 'warning.beforeBlock', { n: untilBlock })}</span>}
+          <span className="o-plan-strip__text">{t(untilBlock === 1 ? 'warning.tomorrowBlock' : 'warning.beforeBlock', { count: untilBlock })}</span>}
         <TransferInstructions />
         {plan.isOwner && <Links offers contact={false} />}
       </div>
@@ -112,7 +116,7 @@ export function PlanStrip() {
   if (mayHide && hiddenOn === todayKey()) return null;
   return (
     <div className="o-plan-strip" data-tone="trial" data-owner-warning={!mayHide || undefined} role="status">
-      <span className="o-plan-strip__text" title={t(trial.key, { n: trial.n })}>{t(trial.key, { n: trial.n })}</span>
+      <span className="o-plan-strip__text" title={t(trial.key, { count: trial.n })}>{t(trial.key, { count: trial.n })}</span>
       {!mayHide && <TransferInstructions />}
       <Links offers contact />
       {mayHide && (

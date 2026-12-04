@@ -63,13 +63,14 @@ for (const lang of ['fr', 'ar'] as const) {
 test('the owner receives the configured beneficiary and proof instruction during read-only and blocked access', async ({ page }) => {
   await control('/trial/0');
   await signInFixture(page, 'trial');
-  const { id } = await op<{ id: string }>(page, 'me.company');
   const admin = 'http://127.0.0.1:4397';
-  const configure = (rib: string | null) => page.request.post(admin + '/admin/v1/companies/' + id + '/subscription-rib', {
+  // One platform account for every client (admin only). Key 21 is the published Moroccan example's.
+  const holder = 'RISMA Technologies SASU';
+  const configure = (rib: string | null) => page.request.post(admin + '/admin/v1/payment-account', {
     headers: { origin: admin, cookie: local().cookie, 'x-mosaid-admin': '1' },
-    data: { clientEventId: randomUUID(), reason: 'Test de virement synthétique', rib },
+    data: { clientEventId: randomUUID(), reason: 'Test de virement synthétique', rib, holder, bank: 'Banque de test' },
   });
-  const rib = '000000000000000000000391';
+  const rib = '011519000001205000534921';
   expect((await configure(rib)).status()).toBe(200);
   try {
     for (const [day, lang] of [[30, 'fr'], [60, 'ar']] as const) {
@@ -78,6 +79,8 @@ test('the owner receives the configured beneficiary and proof instruction during
       const payment = page.locator('.o-offers details');
       await payment.getByText(copy[lang].method, { exact: true }).click();
       await expect(payment.locator('bdi')).toHaveText(rib);
+      await expect(payment.getByText(holder)).toBeVisible();
+      await expect(payment.getByText('Banque de test')).toBeVisible();
       await expect(payment.locator('bdi')).toHaveAttribute('dir', 'ltr');
       await expect(payment.getByText(copy[lang].proof, { exact: true })).toBeVisible();
     }

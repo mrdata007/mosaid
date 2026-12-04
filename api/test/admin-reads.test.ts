@@ -85,6 +85,8 @@ const sampleParam = (name: string): string => {
 };
 const fill = (url: string) => url.replace(/:([A-Za-z]+)/g, (_m, p: string) => sampleParam(p));
 
+const ADMIN_ONLY_GETS = new Set(['/admin/v1/payment-account']);
+
 describe('T17: canary — no GET answer carries business data', () => {
   it('every GET route of the admin server answers without the marker (admin and lecture sessions, with queries)', async () => {
     const gets = [...new Set(adminRouteTable(A.app).filter((r) => r.method === 'GET').map((r) => r.url))].sort();
@@ -93,7 +95,9 @@ describe('T17: canary — no GET answer carries business data', () => {
                      // A6 (0208)
                      '/admin/v1/demo-requests', '/admin/v1/ai/usage', '/admin/v1/ai/usage/:companyId',
                      // A8 (0209)
-                     '/admin/v1/owners-not-activated']) {
+                     '/admin/v1/owners-not-activated',
+                     // 1351
+                     '/admin/v1/payment-account']) {
       expect(gets).toContain(u);
     }
     let checked = 0;
@@ -103,7 +107,8 @@ describe('T17: canary — no GET answer carries business data', () => {
         for (const cookie of [admCookie, lectCookie]) {
           const r = await call(A.app, 'GET', url, { cookie });
           // a query a route does not take is refused (400); everything else answers
-          if (url === base) expect(r.status, `${url}`).toBe(200);
+          // (1351: the platform payment account is for admins only: a lecture session gets 403)
+          if (url === base) expect(r.status, `${url}`).toBe(ADMIN_ONLY_GETS.has(route) && cookie === lectCookie ? 403 : 200);
           expect(r.raw.includes(CANARY), `${url} -> ${r.raw.slice(0, 200)}`).toBe(false);
           checked++;
         }

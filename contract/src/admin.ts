@@ -6,6 +6,7 @@
 import { z } from 'zod';
 import { TEMP_PASSWORD_DAYS } from './ops/auth.js';
 import { PlanAccess, PlanState, PlanTier } from './ops/plan.js';
+import { Rib } from './rib.js';
 
 /** Header every /admin/v1/* request sends (lower case, as Node sees it), value '1'. */
 export const ADMIN_HEADER = 'x-mosaid-admin';
@@ -323,7 +324,18 @@ export const AdminStorageQuotaBody = AdminWriteBase.extend({ quotaBytes: z.numbe
 // plans
 /** POST /admin/v1/companies/:id/plan-tier — atelier / pro / marches (downgrade hides, never deletes). */
 export const AdminSetPlanTierBody = AdminWriteBase.extend({ tier: PlanTier });
-export const AdminSubscriptionRibBody = AdminWriteBase.extend({ rib: z.string().regex(/^[0-9]{24}$/).nullable() });
+/** POST /admin/v1/payment-account — Mosaid's own bank account, the same for every client (platform setting, admin only). */
+export const AdminPaymentAccountBody = AdminWriteBase.extend({
+  rib: Rib.nullable(),
+  holder: z.string().trim().min(2).max(120),
+  bank: z.string().trim().min(2).max(80).nullable(),
+});
+/** GET /admin/v1/payment-account — only the last 4 digits of the RIB are ever sent back. */
+export const AdminPaymentAccountAnswer = z.strictObject({
+  last4: z.string().regex(/^[0-9]{4}$/).nullable(),
+  holder: z.string(),
+  bank: z.string().nullable(),
+});
 
 /** POST /admin/v1/companies/:id/ai-doc-pack — adds 1..100 packs of 100 AI documents for the current month. */
 export const AdminAddAiDocPackBody = AdminWriteBase.extend({ packs: z.number().int().min(1).max(100) });

@@ -36,7 +36,8 @@
     "ai": "IA",
     "health": "Santé du système",
     "audit": "Journal",
-    "staff": "Équipe"
+    "staff": "Équipe",
+    "payment": "Paiement"
   },
   "user": {
     "logout": "Se déconnecter",
@@ -333,10 +334,6 @@
     "quotaHint": "De 0 à {{max}} Go (1 To maximum).",
     "planTier": "Changer la formule",
     "planTierTitle": "Changer la formule",
-    "subscriptionRib": "RIB de paiement de l’abonnement",
-    "subscriptionRibLabel": "RIB bénéficiaire de Mosaid",
-    "subscriptionRibHelp": "Saisissez les 24 chiffres du compte bénéficiaire à communiquer au propriétaire.",
-    "clearSubscriptionRib": "Retirer le RIB actuel",
     "planTierLabel": "Formule",
     "planTierHelp": "Atelier (5 connexions, 100 docs IA), Pro (12 connexions, 300 docs IA), Marchés (25 connexions, 600 docs IA). Une baisse masque les modules sans rien supprimer.",
     "aiPack": "Ajouter 100 documents IA",
@@ -408,5 +405,24 @@
     "day": "Jour",
     "task_tender_read": "Lecture d'appel d'offres",
     "task_tender_go": "Avis go / no-go"
+  },
+  "payment": {
+    "title": "Compte bancaire de Mosaid",
+    "intro": "Le compte sur lequel tous les clients paient leur abonnement par virement. Les propriétaires le voient dans leur bandeau d’essai.",
+    "rib": "RIB",
+    "ribMasked": "•••• {{last4}}",
+    "ribNone": "Aucun RIB enregistré : les propriétaires voient « Contactez Mosaid ».",
+    "holder": "Titulaire du compte",
+    "bank": "Banque",
+    "bankNone": "Non renseignée",
+    "edit": "Modifier",
+    "editTitle": "Modifier le compte bancaire de Mosaid",
+    "ribLabel": "RIB (24 chiffres, clé comprise)",
+    "ribHelp": "Les 24 chiffres du RIB. La clé de contrôle est vérifiée. Après l’enregistrement, seuls les 4 derniers chiffres restent affichés ici.",
+    "ribInvalid": "RIB invalide : 24 chiffres et une clé de contrôle exacte.",
+    "holderLabel": "Titulaire du compte",
+    "bankLabel": "Nom de la banque (facultatif)",
+    "clear": "Retirer le RIB actuel",
+    "saved": "Compte bancaire enregistré."
   }
 }

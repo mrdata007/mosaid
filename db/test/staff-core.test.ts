@@ -148,7 +148,9 @@ describe('T1/T2: the role wall (catalog)', () => {
         // plans (0423)
         'staff.add_ai_doc_pack_once(text,uuid,uuid,integer,text)',
         'staff.set_plan_tier_once(text,uuid,uuid,text,text)',
-        'staff.set_subscription_rib_once(text,uuid,uuid,text,text)',
+        // 1351: one platform payment account (replaces the per-company 1350 RIB)
+        'staff.payment_account(text)',
+        'staff.set_payment_account_once(text,uuid,text,text,text,text)',
       ].sort(),
     );
     expect(rows.filter((r) => r.schema !== 'staff' || !r.definer || !r.pinned)).toEqual([]);
@@ -262,8 +264,8 @@ describe('T3: no session, no answer (7 days at most, 12 hours idle)', () => {
     // 0208: + demo_list, demo_counts, demo_set_status_once, demo_export_once, ai_usage_by_company, ai_usage_company;
     // 0209: + create_company_once, issue_sheet_once, owners_not_activated
     // plans (0423): + set_plan_tier_once, add_ai_doc_pack_once
-    // 1350 adds the platform-admin subscription RIB setting.
-    expect(fns.length).toBe(30);
+    // 1351: + payment_account, set_payment_account_once (1350's per-company RIB function is dropped).
+    expect(fns.length).toBe(31);
     await createStaff('t3admin', 'admin');
   });
 

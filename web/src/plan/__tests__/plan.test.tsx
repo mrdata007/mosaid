@@ -6,7 +6,7 @@ import { mePermissions, ordersCancel, planStatus } from '@erp/contract';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createClient } from '../../api/client';
 import { ApiFailure } from '../../api/errors';
 import { createQueryClient } from '../../api/query';
@@ -17,6 +17,7 @@ import { salesServer } from '../../apps/ventes/fixtures';
 import { chatterServer } from '../../apps/chatter-fixtures';
 import { SessionGate } from '../../auth/SessionGate';
 import '../../i18n';
+import { i18n, setLanguage } from '../../i18n';
 import { appRoutes } from '../../router';
 import { ShellConfigProvider, type ViewRenderers } from '../../shell/context';
 import { FormView } from '../../views/form/FormView';
@@ -71,7 +72,6 @@ describe('gold trial strip (owner, trial, full access)', () => {
     [8, 'Essai gratuit : il vous reste 8 jours.', true],
     [7, 'Dans 7 jours, votre compte passera en lecture seule. Vous pourrez consulter vos documents, sans pouvoir les modifier.', false],
     [1, 'Demain, votre compte passera en lecture seule. Vous pourrez consulter vos documents, sans pouvoir les modifier.', false],
-    [0, "Votre essai gratuit se termine aujourd'hui.", false],
   ])('N = %i: "%s"; may be hidden for the day: %s', async (n, text, hideable) => {
     renderAt('/', [demoPlan({ daysLeft: n })]);
     expect(await screen.findByText(text)).toBeInTheDocument();
@@ -101,6 +101,8 @@ describe('gold trial strip (owner, trial, full access)', () => {
     await screen.findByRole('link', { name: /^Menu d'accueil/ });
     expect(strip()).toBeNull();
     expect(trialKey(demoPlan({ state: 'active' }))).toBeNull();
+    // Day 0 is the first read-only day: the server never sends it with full access, so there is no text for it.
+    expect(trialKey({ state: 'trial', access: 'full', daysLeft: 0, trialEndsOn: '2026-11-18', isOwner: true })).toBeNull();
     expect(trialKey({ state: 'trial', access: 'full', daysLeft: -1, trialEndsOn: '2026-11-17', isOwner: true })).toBeNull();
     expect(trialKey({ state: 'trial', access: 'full', daysLeft: null, trialEndsOn: null, isOwner: true })).toBeNull();
   });
@@ -124,13 +126,47 @@ describe('red read-only strip (everyone)', () => {
 
 describe('owner subscription transfer', () => {
   it('reveals the configured beneficiary and the proof instruction to the paying owner', async () => {
-    const rib = '000000000000000000000391';
-    const { user } = renderAt('/', [{ ...demoPlan({ access: 'read_only', daysLeft: -29 }), subscriptionRib: rib }]);
+    const rib = '011519000001205000534921';
+    const subscriptionPayment = { rib, holder: 'RISMA Technologies SASU', bank: 'Banque test' };
+    const { user } = renderAt('/', [{ ...demoPlan({ access: 'read_only', daysLeft: -29 }), subscriptionPayment }]);
     expect(await screen.findByText('Demain, l’accès à vos documents sera bloqué.')).toBeVisible();
     const area = strip() as HTMLElement;
     await user.click(within(area).getByText('Paiement par virement bancaire'));
     expect(within(area).getByText(rib)).toBeVisible();
+    expect(within(area).getByText('Bénéficiaire RISMA Technologies SASU')).toBeVisible();
+    expect(within(area).getByText('Banque Banque test')).toBeVisible();
     expect(within(area).getByText('Après le virement, envoyez la preuve de paiement à votre interlocuteur Mosaid.')).toBeVisible();
+  });
+});
+
+describe('Arabic day counts use the right dual and plural forms', () => {
+  beforeAll(async () => setLanguage('ar', document, ''));
+  afterAll(async () => setLanguage('fr', document, ''));
+  const ar = (key: string, count: number) => (i18n.t as unknown as (k: string, o: object) => string)(key, { ns: 'plan', lng: 'ar', count });
+  it.each([
+    [1, 'بعد يوم واحد، '],
+    [2, 'بعد يومين، '],
+    [3, 'بعد 3 أيام، '],
+    [7, 'بعد 7 أيام، '],
+    [10, 'بعد 10 أيام، '],
+    [11, 'بعد 11 يوماً، '],
+    [29, 'بعد 29 يوماً، '],
+  ])('warning before read-only, %i day(s)', (n, start) => {
+    expect(ar('warning.beforeEdit', n).startsWith(start)).toBe(true);
+    expect(ar('warning.beforeBlock', n).startsWith(start)).toBe(true);
+  });
+
+  it.each([
+    [1, 'تجربة مجانية: يتبقى لك يوم واحد.'],
+    [2, 'تجربة مجانية: يتبقى لك يومان.'],
+    [8, 'تجربة مجانية: يتبقى لك 8 أيام.'],
+    [30, 'تجربة مجانية: يتبقى لك 30 يوماً.'],
+  ])('trial strip, %i day(s)', (n, text) => {
+    expect(ar('trial.days', n)).toBe(text);
+  });
+
+  it('never prints the numeral 2 beside a plural noun', () => {
+    expect(ar('warning.beforeEdit', 2)).not.toMatch(/بعد 2/);
   });
 });
 

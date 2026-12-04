@@ -72,29 +72,38 @@ const journal = (event: string) =>
   );
 const planState = async (id: string) => (await t.db.query<{ s: string }>('SELECT plan_state::text AS s FROM public.companies WHERE id = $1', [id]))[0]!.s;
 
-describe('subscription transfer setting', () => {
-  it('only platform admin can set or clear the owner’s RIB, with a masked and replay-safe audit', async () => {
-    const rib = '000000000000000000000391';
-    const input = { clientEventId: randomUUID(), reason: 'Configuration du bénéficiaire', rib };
-    const read = (company: SeededCompany, role: 'owner' | 'worker') => t.asUser(
-      { companyId: company.companyId, userId: company.userIds[role] }, q => q('SELECT app.subscription_transfer_rib() AS rib'));
+describe('platform payment account', () => {
+  it('only platform admin sets it (RIB key checked); owners read it; the admin page sees the last 4 only; audit is masked and replay-safe', async () => {
+    const rib = '011519000001205000534921'; // key 21: published Moroccan example (see contract/src/rib.ts)
+    const input = { clientEventId: randomUUID(), reason: 'Compte bancaire de Mosaid', rib, holder: 'RISMA Technologies SASU', bank: 'Banque test' };
+    const readAs = (company: SeededCompany, role: 'owner' | 'worker') => t.asUser(
+      { companyId: company.companyId, userId: company.userIds[role] }, q => q('SELECT app.subscription_payment() AS p'));
+    const put = (cookie: string | undefined, over: Record<string, unknown> = {}) =>
+      call(A.app, 'POST', '/admin/v1/payment-account', { body: { ...input, ...over }, ...(cookie ? { cookie } : {}) });
     const other = await seedCompany(t, 'Autre société RIB');
-    expect(await read(co, 'owner')).toEqual([{ rib: null }]);
-    for (const cookie of [explCookie, lectCookie]) expect((await post('subscription-rib', cookie, input)).status).toBe(403);
-    expect((await post('subscription-rib', admCookie, { ...input, rib: '123' })).status).toBe(400);
+    expect(await readAs(co, 'owner')).toEqual([{ p: null }]);
+    for (const cookie of [explCookie, lectCookie]) expect((await put(cookie)).status).toBe(403);
+    expect((await put(undefined)).status).toBe(401);
+    expect((await put(admCookie, { rib: '123' })).status).toBe(400);
+    expect((await put(admCookie, { rib: '011519000001205000534922' })).status).toBe(400); // wrong key
     for (let attempt = 0; attempt < 2; attempt++) {
-      const result = await post('subscription-rib', admCookie, input);
-      expect([result.status, result.body]).toEqual([200, { data: { companyId: co.companyId, last4: '0391' } }]);
+      const result = await put(admCookie);
+      expect([result.status, result.body]).toEqual([200, { data: { last4: '4921', holder: 'RISMA Technologies SASU', bank: 'Banque test' } }]);
     }
-    expect(await read(co, 'owner')).toEqual([{ rib }]);
-    expect(await read(co, 'worker')).toEqual([{ rib: null }]);
-    expect(await read(other, 'owner')).toEqual([{ rib: null }]);
+    const expected = [{ p: { rib, holder: 'RISMA Technologies SASU', bank: 'Banque test' } }];
+    expect(await readAs(co, 'owner')).toEqual(expected);
+    expect(await readAs(other, 'owner')).toEqual(expected); // the same account for every client
+    expect(await readAs(co, 'worker')).toEqual([{ p: null }]);
+    const page = await call(A.app, 'GET', '/admin/v1/payment-account', { cookie: admCookie });
+    expect([page.status, page.body]).toEqual([200, { last4: '4921', holder: 'RISMA Technologies SASU', bank: 'Banque test' }]);
+    expect(page.raw).not.toContain(rib);
+    expect((await call(A.app, 'GET', '/admin/v1/payment-account', { cookie: explCookie })).status).toBe(403);
     const log = await journal(input.clientEventId);
     expect(log).toHaveLength(1);
-    expect(log[0]?.after).toEqual({ last4: '0391' });
+    expect(log[0]?.after).toEqual({ last4: '4921', holder: 'RISMA Technologies SASU', bank: 'Banque test' });
     expect(JSON.stringify(log)).not.toContain(rib);
-    expect((await post('subscription-rib', admCookie, { ...input, clientEventId: randomUUID(), rib: null })).status).toBe(200);
-    expect(await read(co, 'owner')).toEqual([{ rib: null }]);
+    expect((await put(admCookie, { clientEventId: randomUUID(), rib: null })).status).toBe(200);
+    expect(await readAs(co, 'owner')).toEqual([{ p: null }]);
   });
 });
 

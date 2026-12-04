@@ -1,17 +1,20 @@
 {
   "trial": {
-    "days": "Essai gratuit : il vous reste {{n}} jours.",
-    "oneDay": "Essai gratuit : il vous reste 1 jour.",
-    "lastDay": "Votre essai gratuit se termine aujourd'hui.",
+    "days_one": "Essai gratuit : il vous reste {{count}} jour.",
+    "days_other": "Essai gratuit : il vous reste {{count}} jours.",
     "hide": "Masquer pour aujourd'hui"
   },
   "warning": {
-    "beforeEdit": "Dans {{n}} jours, votre compte passera en lecture seule. Vous pourrez consulter vos documents, sans pouvoir les modifier.",
+    "beforeEdit_one": "Dans {{count}} jour, votre compte passera en lecture seule. Vous pourrez consulter vos documents, sans pouvoir les modifier.",
+    "beforeEdit_other": "Dans {{count}} jours, votre compte passera en lecture seule. Vous pourrez consulter vos documents, sans pouvoir les modifier.",
     "tomorrowEdit": "Demain, votre compte passera en lecture seule. Vous pourrez consulter vos documents, sans pouvoir les modifier.",
-    "beforeBlock": "Dans {{n}} jours, l’accès à vos documents sera bloqué.",
+    "beforeBlock_one": "Dans {{count}} jour, l’accès à vos documents sera bloqué.",
+    "beforeBlock_other": "Dans {{count}} jours, l’accès à vos documents sera bloqué.",
     "tomorrowBlock": "Demain, l’accès à vos documents sera bloqué."
   },
   "transfer": {
+    "holder": "Bénéficiaire",
+    "bank": "Banque",
     "method": "Paiement par virement bancaire",
     "rib": "RIB de Mosaid",
     "missing": "Contactez Mosaid pour obtenir le RIB de paiement.",
