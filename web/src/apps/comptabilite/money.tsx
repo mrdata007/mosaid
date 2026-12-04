@@ -96,6 +96,8 @@ export const REFUSALS = [
   'duplicate_document',
   // 1170 (P0-2): payments set_status 409, a handed-over cheque / LCN: its outcome is recorded in the cheque module
   'issued_paper_managed',
+  // 1189 (W4-7b): a category (salaries, VAT, rent...) on an LCN book; categories are for cheques only
+  'category_not_on_lcn',
 ] as const;
 export type Refusal = (typeof REFUSALS)[number];
 
@@ -116,7 +118,7 @@ export function refusalOf(e: unknown): Refusal {
  * already_decided, and invalid_event (the same id already carries another content: it may have been
  * written — never renewed, the screen asks to reload and check).
  */
-export const NOTHING_WRITTEN: readonly Refusal[] = ['cash_default_required', 'insufficient_cash', 'over_allocated', 'seller_cash_art_193', 'backdated_settlement', 'last_closed_turnover_ht_required', 'ras_certificate_required', 'net_settlement_mismatch', 'partner_mismatch', 'invalid_transition', 'invalid_date', 'cheque_future_date', 'invalid_amount', 'not_found', 'forbidden', 'invalid_input', 'check_required', 'empty_document', 'batch_required', 'supplier_return_link_required', 'supplier_return_link_invalid', 'supplier_return_posting_unavailable', 'supplier_discount_original_required', 'supplier_discount_account_unavailable', 'supplier_discount_stock_return', 'duplicate_document', 'issued_paper_managed'];
+export const NOTHING_WRITTEN: readonly Refusal[] = ['cash_default_required', 'insufficient_cash', 'over_allocated', 'seller_cash_art_193', 'backdated_settlement', 'last_closed_turnover_ht_required', 'ras_certificate_required', 'net_settlement_mismatch', 'partner_mismatch', 'invalid_transition', 'invalid_date', 'cheque_future_date', 'invalid_amount', 'not_found', 'forbidden', 'invalid_input', 'check_required', 'empty_document', 'batch_required', 'supplier_return_link_required', 'supplier_return_link_invalid', 'supplier_return_posting_unavailable', 'supplier_discount_original_required', 'supplier_discount_account_unavailable', 'supplier_discount_stock_return', 'duplicate_document', 'issued_paper_managed', 'category_not_on_lcn'];
 
 /**
  * One money write per dialog: the event id made when the dialog opens; kept after a network failure or a

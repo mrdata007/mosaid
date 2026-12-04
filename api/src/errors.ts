@@ -175,6 +175,8 @@ const CONFLICT: readonly DbCode[] = [
   'cnss_company_number_missing',
   // 1170 (P0-2)
   'issued_paper_managed',
+  // 1189 (W4-7b)
+  'category_not_on_lcn',
 ];
 
 function statusOf(code: DbCode): number {

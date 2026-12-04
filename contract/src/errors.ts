@@ -371,6 +371,8 @@ export const DB_CODES = [
   // 1170 (P0-2): cancelling / bouncing a handed-over cheque or LCN through the generic payment status op; its
   // outcome goes through the cheque module (409).
   'issued_paper_managed',
+  // 1189 (W4-7b): a non-supplier category (salaries, VAT, rent...) on an LCN book; categories are for cheques only (400).
+  'category_not_on_lcn',
 ] as const;
 
 export const API_ERROR_CODES: readonly string[] = [...new Set<string>([...API_ONLY_CODES, ...DB_CODES])];
