@@ -74,7 +74,14 @@ afterAll(async () => {
 describe('tool allow-list (meta)', () => {
   it('tools = read tools + the four draft tools; every mapped op exists and has no stepUp; the write ops are exactly the four draft ops', () => {
     expect(Object.keys(TOOL_OPS).sort()).toEqual([...Object.keys(READ_TOOL_OPS), ...Object.keys(DRAFT_TOOL_OPS)].sort());
-    expect(Object.keys(DRAFT_TOOL_OPS).sort()).toEqual(['creer_demande_chantier', 'creer_demande_de_prix_brouillon', 'creer_devis_brouillon', 'proposer_facture_fournisseur']);
+    expect(Object.keys(DRAFT_TOOL_OPS).sort()).toEqual([
+      'creer_demande_chantier',
+      'creer_demande_de_prix_brouillon',
+      'creer_devis_brouillon',
+      'creer_facture_brouillon',
+      'proposer_encaissement_client',
+      'proposer_facture_fournisseur',
+    ]);
     for (const tool of Object.keys(READ_TOOL_OPS)) expect([tool, Object.keys(DRAFT_TOOL_OPS).includes(tool)]).toEqual([tool, false]);
     const writes = new Set<string>();
     for (const [tool, ops] of Object.entries(TOOL_OPS)) {
@@ -85,7 +92,7 @@ describe('tool allow-list (meta)', () => {
         if (!isRead(name)) writes.add(name);
       }
     }
-    expect([...writes].sort()).toEqual(['bills.propose', 'purchase_orders.create', 'quotes.create', 'site_requests.draft']);
+    expect([...writes].sort()).toEqual(['bills.propose', 'invoices.create', 'payments.propose', 'purchase_orders.create', 'quotes.create', 'site_requests.draft']);
     expect([...DRAFT_WRITE_OPS].sort()).toEqual([...writes].sort());
     // Read tools map reads only.
     for (const [tool, ops] of Object.entries(READ_TOOL_OPS)) for (const name of ops) expect([tool, name, isRead(name)]).toEqual([tool, name, true]);
