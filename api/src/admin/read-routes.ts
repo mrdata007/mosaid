@@ -9,6 +9,7 @@ import {
   AdminCompaniesQuery,
   AdminCompanyAnswer,
   AdminHealthAnswer,
+  AdminPaymentAccountAnswer,
   AdminRevealPhoneAnswer,
   AdminRevealPhoneBody,
   type z,
@@ -138,6 +139,14 @@ export function registerAdminReadRoutes(app: FastifyInstance, deps: AdminReadDep
     );
     const r = rows[0]?.r ?? {};
     return AdminRevealPhoneAnswer.parse({ companyId: r.companyId, userId: r.userId, phone: r.phone ?? null });
+  });
+
+  // Mosaid's payment account: holder, bank and the last 4 digits of the RIB (admin only, checked in the database).
+  app.get('/admin/v1/payment-account', { config: readLimit }, async (req) => {
+    const th = tokenHashOf(req);
+    const rows = await staffCall(pool, th, (c) => c.query<{ r: Record<string, unknown> | null }>('SELECT staff.payment_account($1) AS r', [th]));
+    const r = rows[0]?.r ?? {};
+    return AdminPaymentAccountAnswer.parse({ last4: r.last4 ?? null, holder: r.holder ?? '', bank: r.bank ?? null });
   });
 
   app.get('/admin/v1/health', { config: readLimit }, async (req) => {

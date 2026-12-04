@@ -3,6 +3,7 @@
 // account_read_only; blocked -> only PLAN_BLOCKED_ALLOW runs, everything else 403 account_blocked.
 import { z } from 'zod';
 import { defineOp } from '../op.js';
+import { Rib } from '../rib.js';
 
 export const PLAN_TIERS = ['atelier', 'pro', 'marches'] as const;
 export const PlanTier = z.enum(PLAN_TIERS);
@@ -25,8 +26,8 @@ export const planStatus = defineOp({
     daysLeft: z.number().int().nullable(),
     trialEndsOn: z.iso.date().nullable(),
     isOwner: z.boolean(),
-    /** Owner-only beneficiary RIB for paying the Mosaid subscription. Absent on older servers. */
-    subscriptionRib: z.string().regex(/^[0-9]{24}$/).nullable().optional(),
+    /** Owner-only: Mosaid's own bank account for paying the subscription (the same for every client). Null or absent when not set. */
+    subscriptionPayment: z.strictObject({ rib: Rib, holder: z.string(), bank: z.string().nullable() }).nullable().optional(),
     /** The pricing plan (0420); the web hides the screens of locked modules. Optional for older answers. */
     tier: PlanTier.optional(),
   }),

@@ -108,6 +108,7 @@ export * from './imports/index.js';
 export * from './ops/imports.js';
 // Admin dashboard routes (admin program only; not operations, not in ALL_OPS).
 export * from './admin.js';
+export * from './rib.js';
 
 // sage-task-1
 import { BANK_ACCOUNTS_OPS } from './ops/bank-accounts.js';

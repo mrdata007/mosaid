@@ -18,11 +18,12 @@ export function readOnlyKey(plan: PlanStatus | null): 'readOnly.owner' | 'readOn
 }
 
 /** The gold strip's sentence, or null when there is none to show (never a negative day count). */
-export function trialKey(plan: PlanStatus | null): { key: 'trial.days' | 'warning.beforeEdit' | 'warning.tomorrowEdit' | 'trial.lastDay'; n: number } | null {
+export function trialKey(plan: PlanStatus | null): { key: 'trial.days' | 'warning.beforeEdit' | 'warning.tomorrowEdit'; n: number } | null {
   if (!plan || !plan.isOwner || plan.state !== 'trial' || plan.access !== 'full') return null;
   const n = plan.daysLeft;
   if (n === null || !Number.isInteger(n) || n < 0) return null;
-  if (n === 0) return { key: 'trial.lastDay', n };
+  // Day 0 is the first read-only day (the server never sends it with full access), so it has no text.
+  if (n === 0) return null;
   if (n === 1) return { key: 'warning.tomorrowEdit', n };
   return { key: n <= HIDE_ABOVE_DAYS ? 'warning.beforeEdit' : 'trial.days', n };
 }

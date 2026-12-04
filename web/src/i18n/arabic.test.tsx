@@ -86,18 +86,20 @@ describe('Arabic catalogue parity', () => {
         if (fv !== undefined) {
           const fp = placeholders(fv);
           const ap = placeholders(av);
-          if (JSON.stringify(fp) !== JSON.stringify(ap)) {
+          const withoutCount = /_(zero|one|two)$/.test(k) ? fp.filter((p) => p !== '{{count}}') : fp;
+          if (JSON.stringify(fp) !== JSON.stringify(ap) && JSON.stringify(withoutCount) !== JSON.stringify(ap)) {
             badPlaceholders.push(`${k}: fr=${JSON.stringify(fp)} ar=${JSON.stringify(ap)}`);
           }
           continue;
         }
         // Language-specific Arabic plural variant (_zero/_two/_few/_many): placeholders must match the stem's _other
-        // (dual _two may omit {{count}} because Arabic expresses 2 in the noun itself).
+        // (the singular _one, the dual _two and _zero may omit {{count}} because Arabic expresses 0, 1 and 2 in the
+        // words themselves: "يوم واحد", "يومين").
         const stem = pluralStem(k);
         const ref = stem ? (fr.get(`${stem}_other`) ?? fr.get(`${stem}_one`) ?? '') : '';
         const fp = placeholders(ref);
         const ap = placeholders(av);
-        const allowed = k.endsWith('_two') ? fp.filter((p) => p !== '{{count}}') : fp;
+        const allowed = /_(zero|one|two)$/.test(k) ? fp.filter((p) => p !== '{{count}}') : fp;
         if (JSON.stringify(ap) !== JSON.stringify(fp) && JSON.stringify(ap) !== JSON.stringify(allowed)) {
           badPlaceholders.push(`${k}: fr=${JSON.stringify(fp)} ar=${JSON.stringify(ap)}`);
         }

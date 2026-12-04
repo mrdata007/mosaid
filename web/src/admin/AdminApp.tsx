@@ -12,6 +12,7 @@ import { CompanyPage } from './companies/CompanyPage';
 import { DemoPage } from './demo/DemoPage';
 import { HealthPage } from './health/HealthPage';
 import { ChangePasswordPage, LoginPage } from './LoginPage';
+import { PaymentPage } from './payment/PaymentPage';
 import { useAdminSession } from './session';
 import { AdminShell } from './Shell';
 import { StaffPage } from './staff/StaffPage';
@@ -37,6 +38,7 @@ export function AdminRoutes() {
       <Route path="/sante" element={<HealthPage />} />
       <Route path="/journal" element={<AuditPage />} />
       <Route path="/equipe" element={<StaffPage />} />
+      <Route path="/paiement" element={<PaymentPage />} />
       <Route path="*" element={<Navigate to="/entreprises" replace />} />
     </Routes>
   );

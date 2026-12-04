@@ -17,6 +17,7 @@ export const ADMIN_MENU = [
   { path: '/sante', key: 'menu.health' },
   { path: '/journal', key: 'menu.audit' },
   { path: '/equipe', key: 'menu.staff' },
+  { path: '/paiement', key: 'menu.payment', adminOnly: true },
 ] as const;
 
 function UserMenu() {
@@ -60,6 +61,7 @@ function UserMenu() {
 export function AdminShell({ children }: { children: ReactNode }) {
   const { t } = useTranslation('admin');
   const s = useAdminSession();
+  const menu = ADMIN_MENU.filter((m) => !('adminOnly' in m) || s.isAdmin);
   return (
     <div id="admin" className="o-webclient" data-role={s.session?.role}>
       <header className="o-navbar">
@@ -69,7 +71,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
           </NavLink>
           <span className="o-navbar__item o-navbar__brand">{t('brand')}</span>
           <ul className="o-navbar__sections mo-adm-sections">
-            {ADMIN_MENU.map((m) => (
+            {menu.map((m) => (
               <li key={m.path}>
                 <NavLink className="o-navbar__item" to={m.path}>
                   {t(m.key)}
@@ -80,7 +82,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
           <div className="o-navbar__burger">
             <Dropdown label={t('menu.label')} button={<MenuIcon />} buttonClassName="o-navbar__item o-navbar__icon" menuClassName="o-menu">
               {(close) =>
-                ADMIN_MENU.map((m) => (
+                menu.map((m) => (
                   <NavLink key={m.path} role="menuitem" className="o-menu__item" to={m.path} onClick={() => close()}>
                     {t(m.key)}
                   </NavLink>

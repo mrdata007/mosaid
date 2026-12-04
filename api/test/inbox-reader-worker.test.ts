@@ -157,6 +157,28 @@ describe('paid reader in the worker', () => {
     expect(ai[0]).toEqual({ model: OPUS, cost: String(20_000) });
   });
 
+  it('trial cutoff: a read-only, blocked or locked company is not read (no call, item stays queued) and resumes when it pays', async () => {
+    const item = await send('chef_chantier', [jpeg()]);
+    const setPlan = (state: string, endOffset: number) =>
+      t.asAdmin((q) => q(`UPDATE companies SET plan_state = $2::app.plan_state, trial_ends_on = app._casablanca_day(now()) + $3::int WHERE id = $1`, [C.co.companyId, state, endOffset]));
+    try {
+      for (const [state, offset] of [['trial', 0], ['trial', -30], ['locked', 5]] as const) {
+        await setPlan(state, offset);
+        const { api, calls } = fakeApi(async () => message());
+        expect(await run(api)).toEqual({});
+        expect(calls, `${state} ${offset}`).toHaveLength(0);
+        expect(await row(item), `${state} ${offset}`).toMatchObject({ status: 'received', attempts: 0 });
+      }
+      await setPlan('active', 0);
+      const ref = `F-${randomUUID().slice(0, 6)}`;
+      const { api, calls } = fakeApi(async () => message({ content: [{ type: 'text', text: JSON.stringify(answer(ref)) }] }));
+      expect((await run(api))[item]).toBe('drafted');
+      expect(calls).toHaveLength(1);
+    } finally {
+      await setPlan('trial', 30);
+    }
+  });
+
   it('over budget: no call, not_read ai_budget, no usage row', async () => {
     const item = await send('rep', [jpeg()]);
     const n = (await usageRows()).length;
