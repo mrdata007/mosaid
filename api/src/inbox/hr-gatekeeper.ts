@@ -243,74 +243,158 @@ const TJ_WORD_GAP = -200;
  * Fable S1 (2026-12-04): inside one TJ array the strings are concatenated with NO separator (kerning
  * splits words: `[(Bul) -28 (leti) -28 (n)] TJ` is "Bulletin"); a space is added only when the number
  * between two strings is <= -200 (a real word gap). Separate show operators stay space-separated.
+ * Fable re-check (head 34df49d3):
+ * - `spaced` keeps every shown string separated by a space (the old join), so weak terms and the CIN
+ *   pattern still match when words are placed by TJ gaps tighter than -200;
+ * - `shown` counts every shown code unit (decoded literal length, hex byte count), INCLUDING strings
+ *   that decode to nothing or to control codes, so a subset-font page cannot hide below the
+ *   "readable characters" threshold of the per-stream language check.
  */
-function extractFromPdfContent(content: string): string {
-  const parts: string[] = [];
-  const btRe = /\bBT\b([\s\S]*?)\bET\b/g;
-  for (const bm of content.matchAll(btRe)) {
-    const block = bm[1]!;
-    let inArray = false;
-    let arrayBuf = '';
-    let gap = false;
-    const flushArray = (): void => {
-      const t = arrayBuf.trim();
-      if (t) parts.push(t);
-      arrayBuf = '';
-      gap = false;
-    };
-    const emit = (decoded: string): void => {
-      if (inArray) {
-        if (gap && arrayBuf) arrayBuf += ' ';
-        gap = false;
-        arrayBuf += decoded;
-        return;
-      }
-      const t = decoded.trim();
-      if (t) parts.push(t);
-    };
-    let i = 0;
-    while (i < block.length) {
-      const c = block[i]!;
-      if (c === '(') {
-        const lit = readPdfLiteral(block, i + 1);
-        i = lit.next;
-        emit(decodePdfLiteral(lit.raw));
-        continue;
-      }
-      if (c === '<' && block[i + 1] !== '<') {
-        const end = block.indexOf('>', i + 1);
-        if (end !== -1 && end - i <= 4096) {
-          emit(decodePdfHex(block.slice(i + 1, end)));
-          i = end + 1;
-          continue;
-        }
-      }
-      if (c === '[') {
-        if (inArray) flushArray();
-        inArray = true;
-        i++;
-        continue;
-      }
-      if (c === ']') {
-        if (inArray) flushArray();
-        inArray = false;
-        i++;
-        continue;
-      }
-      if (inArray && (c === '-' || c === '+' || c === '.' || (c >= '0' && c <= '9'))) {
-        const m = /^[-+]?(?:\d+\.?\d*|\.\d+)/.exec(block.slice(i, i + 32));
-        if (m) {
-          if (Number(m[0]) <= TJ_WORD_GAP) gap = true;
-          i += m[0].length;
-          continue;
-        }
-      }
-      i++;
-    }
-    if (inArray) flushArray();
-  }
-  return parts.join(' ');
+interface PdfContentText {
+  text: string;
+  spaced: string;
+  shown: number;
+  /** BT / ET out of order, a block left open, or a show operator outside any BT..ET block. */
+  unbalanced: boolean;
 }
+
+/** PDF delimiters (PDF 1.7 §7.2.2); everything else that is not whitespace is a regular character. */
+const isPdfWhite = (c: string) => c === ' ' || c === '\n' || c === '\r' || c === '\t' || c === '\f' || c === '\0';
+const isPdfDelim = (c: string) => '()<>[]{}/%'.includes(c);
+const SHOW_OPS = new Set(['Tj', 'TJ', "'", '"']);
+
+/**
+ * One pass over a content stream with a small tokenizer (strings, hex strings, arrays, comments,
+ * inline images and operators), so a `BT` / `ET` inside a string never cuts a text block.
+ */
+function extractFromPdfContent(content: string): PdfContentText {
+  const parts: string[] = [];
+  const spacedParts: string[] = [];
+  let shown = 0;
+  let unbalanced = false;
+  let inText = false;
+  let inArray = false;
+  let arrayBuf = '';
+  let gap = false;
+  // True right after a string / array operand: a show operator then really shows text.
+  let afterOperand = false;
+
+  const flushArray = (): void => {
+    const t = arrayBuf.trim();
+    if (t) parts.push(t);
+    arrayBuf = '';
+    gap = false;
+  };
+  const emit = (decoded: string): void => {
+    if (!inText) return;
+    const s = decoded.trim();
+    if (s) spacedParts.push(s);
+    if (inArray) {
+      if (gap && arrayBuf) arrayBuf += ' ';
+      gap = false;
+      arrayBuf += decoded;
+      return;
+    }
+    if (s) parts.push(s);
+  };
+
+  const n = content.length;
+  let i = 0;
+  while (i < n) {
+    const c = content[i]!;
+    if (isPdfWhite(c)) {
+      i++;
+      continue;
+    }
+    if (c === '%') {
+      while (i < n && content[i] !== '\n' && content[i] !== '\r') i++;
+      continue;
+    }
+    if (c === '(') {
+      const lit = readPdfLiteral(content, i + 1);
+      i = lit.next;
+      if (inText) {
+        const decoded = decodePdfLiteral(lit.raw);
+        shown += decoded.length;
+        emit(decoded);
+      }
+      afterOperand = !inArray;
+      continue;
+    }
+    if (c === '<') {
+      if (content[i + 1] === '<') {
+        i += 2;
+        afterOperand = false;
+        continue;
+      }
+      const end = content.indexOf('>', i + 1);
+      if (end === -1) break;
+      if (inText) {
+        const hex = content.slice(i + 1, end);
+        shown += Math.ceil(hex.replace(/\s+/g, '').length / 2);
+        emit(decodePdfHex(hex));
+      }
+      i = end + 1;
+      afterOperand = !inArray;
+      continue;
+    }
+    if (c === '>') {
+      i += content[i + 1] === '>' ? 2 : 1;
+      afterOperand = false;
+      continue;
+    }
+    if (c === '[') {
+      if (inArray) flushArray();
+      inArray = true;
+      i++;
+      continue;
+    }
+    if (c === ']') {
+      if (inArray && inText) flushArray();
+      inArray = false;
+      arrayBuf = '';
+      i++;
+      afterOperand = true;
+      continue;
+    }
+    if (c === '/' || c === '{' || c === '}' || c === ')') {
+      // Name (skip its regular characters) or stray delimiter.
+      i++;
+      if (c === '/') while (i < n && !isPdfWhite(content[i]!) && !isPdfDelim(content[i]!)) i++;
+      afterOperand = false;
+      continue;
+    }
+    // Regular token: number or operator.
+    let j = i;
+    while (j < n && !isPdfWhite(content[j]!) && !isPdfDelim(content[j]!)) j++;
+    const tok = content.slice(i, j);
+    i = j;
+    if (inArray) {
+      if (inText && /^[-+]?(?:\d+\.?\d*|\.\d+)$/.test(tok) && Number(tok) <= TJ_WORD_GAP) gap = true;
+      continue;
+    }
+    if (tok === 'BT') {
+      if (inText) unbalanced = true;
+      inText = true;
+    } else if (tok === 'ET') {
+      if (!inText) unbalanced = true;
+      inText = false;
+    } else if (SHOW_OPS.has(tok)) {
+      if (!inText && afterOperand) unbalanced = true;
+    } else if (tok === 'ID') {
+      // Inline image data: skip to the EI operator.
+      const ei = /\sEI(?=[\s]|$)/g;
+      ei.lastIndex = i;
+      const m = ei.exec(content);
+      i = m ? m.index + m[0].length : n;
+    }
+    afterOperand = false;
+  }
+  if (inArray && inText) flushArray();
+  if (inText) unbalanced = true;
+  return { text: parts.join(' '), spaced: spacedParts.join(' '), shown, unbalanced };
+}
+
 
 /** Finds the enclosing `<< ... >>` stream dictionary immediately before `streamIndex`. */
 function extractStreamDict(latin: string, streamIndex: number): string {
@@ -356,11 +440,39 @@ function streamBody(bytes: Buffer, start: number, end: number, dict: string): Bu
   return bytes.subarray(start, stop);
 }
 
+/**
+ * Inflates one stream body; null when no reading works. Tries the body from streamBody first, then
+ * the body uncut and cut by one byte (an indirect /Length with a body ending in 0x0d before "\n").
+ */
+function inflateStreamBody(bytes: Buffer, start: number, end: number, dict: string, maxOut: number): Buffer | null {
+  const first = streamBody(bytes, start, end, dict);
+  const candidates = [first, bytes.subarray(start, end), bytes.subarray(start, Math.max(start, end - 1))];
+  for (const body of candidates) {
+    try {
+      return inflateSync(body, { maxOutputLength: maxOut });
+    } catch {
+      // next candidate
+    }
+  }
+  return null;
+}
+
+/** True when >= 90 % of the bytes are printable ASCII or whitespace (page content, not a binary program). */
+function looksLikeContentStream(s: string): boolean {
+  if (s.length === 0) return false;
+  let ok = 0;
+  for (let i = 0; i < s.length; i++) {
+    const c = s.charCodeAt(i);
+    if ((c >= 0x20 && c <= 0x7e) || c === 0x0a || c === 0x0d || c === 0x09) ok++;
+  }
+  return ok / s.length >= 0.9;
+}
+
 /** Re-reads latin1-decoded text as UTF-8 when it holds accented byte pairs and decodes cleanly. */
 function latin1ToUtf8IfValid(text: string): string {
-  if (!text || !/[À-ÿ]{2,}/.test(text)) return text;
+  if (!text || !/[\xc0-\xff]{2,}/.test(text)) return text;
   const asUtf8 = Buffer.from(text, 'latin1').toString('utf8');
-  return asUtf8.includes('�') ? text : asUtf8;
+  return asUtf8.includes(String.fromCharCode(0xfffd)) ? text : asUtf8;
 }
 
 /** Classifies the /Filter entry of a PDF stream dictionary: 'none' | 'flate' | 'unsupported'. */
@@ -379,6 +491,8 @@ function classifyStreamFilter(dict: string): 'none' | 'flate' | 'unsupported' {
 
 export interface PdfInspection {
   text: string;
+  /** Same text with every shown string separated by a space (weak terms / CIN match on either). */
+  spacedText: string;
   failClosedReason:
     | 'pdf_encrypted'
     | 'pdf_objstm'
@@ -421,7 +535,7 @@ export function inspectPdfTextLayer(bytes: Buffer): PdfInspection {
 
   let hasEncrypted = /\/Encrypt\b/.test(latin);
   if (hasEncrypted) {
-    return { text: '', failClosedReason: 'pdf_encrypted', hasImageXObject: false };
+    return { text: '', spacedText: '', failClosedReason: 'pdf_encrypted', hasImageXObject: false };
   }
 
   let hasCidOrIdentityFont = CID_OR_IDENTITY_FONT_RE.test(latin);
@@ -432,6 +546,7 @@ export function inspectPdfTextLayer(bytes: Buffer): PdfInspection {
   let hasUnrecognisedStream = false;
 
   const pieces: string[] = [];
+  const spacedPieces: string[] = [];
   let totalOut = 0;
 
   const streamRe = /stream(?:\r\n|\n)/g;
@@ -458,11 +573,11 @@ export function inspectPdfTextLayer(bytes: Buffer): PdfInspection {
       if (totalOut >= MAX_INFLATED_TOTAL) {
         hasObjStmFailed = true;
       } else if (filterKind === 'flate') {
-        try {
-          const inflated = inflateSync(rawStream, { maxOutputLength: MAX_STREAM_OUT });
+        const inflated = inflateStreamBody(bytes, start, end, dict, MAX_STREAM_OUT);
+        if (inflated) {
           totalOut += inflated.length;
           stmText = inflated.toString('latin1');
-        } catch {
+        } else {
           hasObjStmFailed = true;
         }
       } else if (filterKind === 'none') {
@@ -495,31 +610,37 @@ export function inspectPdfTextLayer(bytes: Buffer): PdfInspection {
       if (totalOut >= MAX_INFLATED_TOTAL || (filterKind !== 'none' && filterKind !== 'flate')) {
         hasUnreadStream = true;
       } else {
-        const rawStream = streamBody(bytes, start, end, dict);
-
         let decodedStr: string | null = null;
         if (filterKind === 'flate') {
-          try {
-            const inflated = inflateSync(rawStream, { maxOutputLength: MAX_STREAM_OUT });
+          const inflated = inflateStreamBody(bytes, start, end, dict, MAX_STREAM_OUT);
+          if (inflated) {
             totalOut += inflated.length;
             decodedStr = inflated.toString('latin1');
-          } catch {
+          } else {
             hasUnreadStream = true;
           }
         } else {
+          const rawStream = streamBody(bytes, start, end, dict);
           totalOut += rawStream.length;
           decodedStr = rawStream.toString('latin1');
         }
 
-        if (decodedStr && /\bBT\b/.test(decodedStr) && (decodedStr.includes('Tj') || decodedStr.includes('TJ') || decodedStr.includes("'"))) {
-          const text = latin1ToUtf8IfValid(extractFromPdfContent(decodedStr));
-          if (text) {
-            pieces.push(text);
-            // Language check per stream: one readable stream that is not plausible FR/AR/EN text (e.g. a
-            // glyph-id font page next to a readable invoice page) fails the whole file closed.
-            if (readableCharCount(text) >= 40 && (!isPlausibleText(text) || !hasRecognisedCommonWords(text))) {
-              hasUnrecognisedStream = true;
-            }
+        if (decodedStr) {
+          const content = extractFromPdfContent(decodedStr);
+          // A text block cut across streams (BT in one, ET in the next) or a show operator outside any
+          // BT..ET block cannot be read reliably: fail closed. Only for streams that look like page
+          // content (mostly printable), not for binary font / ICC programs that slip through.
+          if (content.unbalanced && looksLikeContentStream(decodedStr)) hasUnreadStream = true;
+          const text = latin1ToUtf8IfValid(content.text);
+          const spaced = latin1ToUtf8IfValid(content.spaced);
+          if (text) pieces.push(text);
+          if (spaced) spacedPieces.push(spaced);
+          // Language check per stream: a stream showing 40+ code units that is not plausible FR/AR/EN
+          // text in either reading (e.g. a subset / glyph-id font page next to a readable invoice
+          // page, even when its codes decode to nothing or to control codes) fails the file closed.
+          const readsAsText = (s: string) => isPlausibleText(s) && hasRecognisedCommonWords(s);
+          if (Math.max(content.shown, readableCharCount(text)) >= 40 && !readsAsText(text) && !readsAsText(spaced)) {
+            hasUnrecognisedStream = true;
           }
         }
       }
@@ -529,29 +650,30 @@ export function inspectPdfTextLayer(bytes: Buffer): PdfInspection {
   }
 
   const joined = pieces.join('\n').trim();
+  const spacedText = spacedPieces.join('\n').trim();
 
   if (hasEncrypted) {
-    return { text: joined, failClosedReason: 'pdf_encrypted', hasImageXObject };
+    return { text: joined, spacedText, failClosedReason: 'pdf_encrypted', hasImageXObject };
   }
   if (hasObjStmFailed) {
-    return { text: joined, failClosedReason: 'pdf_objstm', hasImageXObject };
+    return { text: joined, spacedText, failClosedReason: 'pdf_objstm', hasImageXObject };
   }
   if (hasUnreadStream) {
-    return { text: joined, failClosedReason: 'pdf_unread_stream', hasImageXObject };
+    return { text: joined, spacedText, failClosedReason: 'pdf_unread_stream', hasImageXObject };
   }
   if (hasCidOrIdentityFont) {
-    return { text: joined, failClosedReason: 'pdf_cid_font', hasImageXObject };
+    return { text: joined, spacedText, failClosedReason: 'pdf_cid_font', hasImageXObject };
   }
   if (hasLargeImageXObject) {
-    return { text: joined, failClosedReason: 'pdf_scanned_page', hasImageXObject };
+    return { text: joined, spacedText, failClosedReason: 'pdf_scanned_page', hasImageXObject };
   }
   if (hasUnrecognisedStream) {
-    return { text: joined, failClosedReason: 'unrecognised_text', hasImageXObject };
+    return { text: joined, spacedText, failClosedReason: 'unrecognised_text', hasImageXObject };
   }
   if (hasImageXObject && !isPlausibleText(joined)) {
-    return { text: joined, failClosedReason: 'pdf_image_only', hasImageXObject };
+    return { text: joined, spacedText, failClosedReason: 'pdf_image_only', hasImageXObject };
   }
-  return { text: joined, failClosedReason: null, hasImageXObject };
+  return { text: joined, spacedText, failClosedReason: null, hasImageXObject };
 }
 
 /** Convenience wrapper returning the extracted text layer string. */
@@ -696,17 +818,23 @@ export async function evaluateHrGate(input: HrGateInput): Promise<HrGateOutcome>
   }
 
   let extracted = '';
+  let extractedSpaced = '';
   let pdfFailReason: PdfInspection['failClosedReason'] = null;
   if (input.mime === 'application/pdf') {
     const pdf = inspectPdfTextLayer(input.bytes);
     extracted = pdf.text;
+    extractedSpaced = pdf.spacedText;
     pdfFailReason = pdf.failClosedReason;
   } else if (input.localOcr) {
     extracted = (await input.localOcr(input.bytes, input.mime).catch(() => null)) ?? '';
   }
 
   const extractedChars = readableCharCount(extracted);
-  const fullRaw = [input.filename ?? '', input.note ?? '', extracted].filter(Boolean).join('\n');
+  // Terms and the CIN pattern are matched on BOTH readings of the PDF text: kerned strings joined
+  // (words split by kerning) and every shown string separated (words placed by tight TJ gaps).
+  const fullRaw = [input.filename ?? '', input.note ?? '', extracted, extractedSpaced !== extracted ? extractedSpaced : '']
+    .filter(Boolean)
+    .join('\n');
   const corpus = buildCorpus(fullRaw);
   const terms = input.terms && input.terms.length > 0 ? input.terms : DEFAULT_HR_TERMS;
 
