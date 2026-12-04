@@ -43,11 +43,12 @@ function portalPage(): Plugin {
     generateBundle(_opts, bundle) {
       const page = bundle['portal.html'];
       if (page) page.fileName = 'index.html';
-      this.emitFile({
-        type: 'asset',
-        fileName: 'favicon.svg',
-        source: readFileSync(fileURLToPath(new URL('./public/favicon.svg', import.meta.url))),
-      });
+      // publicDir is off (the app's voice pack must not ship): copy only the icon files by name.
+      const publicFile = (name: string) => readFileSync(fileURLToPath(new URL(`./public/${name}`, import.meta.url)));
+      for (const name of ['favicon.svg', 'favicon.ico', 'favicon-16.png', 'favicon-32.png', 'apple-touch-icon.png', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png']) {
+        this.emitFile({ type: 'asset', fileName: name, source: publicFile(name) });
+      }
+      this.emitFile({ type: 'asset', fileName: 'manifest.webmanifest', source: readFileSync(fileURLToPath(new URL('./portal-public/manifest.webmanifest', import.meta.url))) });
     },
   };
 }

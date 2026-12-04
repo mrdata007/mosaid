@@ -34,7 +34,9 @@ function adminPage(): Plugin {
     generateBundle(_opts, bundle) {
       const page = bundle['admin.html'];
       if (page) page.fileName = 'index.html';
-      this.emitFile({ type: 'asset', fileName: 'favicon.svg', source: readFileSync(fileURLToPath(new URL('./public/favicon.svg', import.meta.url))) });
+      for (const name of ['favicon.svg', 'favicon.ico', 'favicon-16.png', 'favicon-32.png', 'apple-touch-icon.png']) {
+        this.emitFile({ type: 'asset', fileName: name, source: readFileSync(fileURLToPath(new URL(`./public/${name}`, import.meta.url))) });
+      }
     },
   };
 }
