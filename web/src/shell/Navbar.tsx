@@ -9,6 +9,7 @@ import { AppGlyph, ChatIcon, LockIcon, MenuIcon, MosaidMark } from '../views/ico
 import { BarChartIcon, BuildingIcon, CalendarViewIcon, GearIcon, InOutIcon, InvoiceIcon, ListViewIcon, PersonIcon, PhoneIcon, PlusBoxIcon, SmileIcon, StackIcon, TruckIcon } from '../views/icons';
 import { useHiddenActions } from '../apps/comptabilite/finance/agent-menu';
 import { CheckerBadge } from '../apps/verification/CheckerBadge';
+import { INSTALL_PATH } from '../pwa/install';
 import { ActivityMenu } from './ActivityMenu';
 import { NoticeMenu } from './NoticeMenu';
 import { showStubs } from '../views/replica';
@@ -128,6 +129,9 @@ function UserMenu({ onSearch, extended = false }: { onSearch: () => void; extend
           {/* 0194: own e-mail and password */}
           <Link role="menuitem" className="o-menu__item" to="/profil" onClick={close}>
             {t('profile')}
+          </Link>
+          <Link role="menuitem" className="o-menu__item" to={INSTALL_PATH} onClick={close}>
+            {t('installApp')}
           </Link>
           {/* audit S2: find a record by its number or name (also Ctrl+K) */}
           <button

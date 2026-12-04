@@ -1,0 +1,349 @@
+/* Install guide (/installer), the Accueil card and the "use the phone app" hint. Big pictures, few words. */
+.mo-install {
+  --ig-screen: #ffffff;
+  --ig-body: #cfcbe6;
+  --ig-row: #f1effa;
+  --ig-line: #d6d2ec;
+  --ig-ink: #251d4d;
+  --ig-sheet: #ffffff;
+  --ig-dim: rgb(20 15 50 / 38%);
+  --ig-wall: #ddd8ff;
+  --ig-app: #ffffffb8;
+  box-sizing: border-box;
+  display: grid;
+  gap: 1.1rem;
+  max-inline-size: 44rem;
+  margin-inline: auto;
+  padding: clamp(1rem, 4vw, 2rem);
+  color: var(--ig-ink);
+}
+
+[data-theme='dark'] .mo-install {
+  --ig-screen: #1d1a33;
+  --ig-body: #3a3560;
+  --ig-row: #2a2650;
+  --ig-line: #4a4575;
+  --ig-ink: #efecff;
+  --ig-sheet: #26224a;
+  --ig-dim: rgb(0 0 0 / 50%);
+  --ig-wall: #2b2566;
+  --ig-app: #ffffff2e;
+}
+
+.mo-install h1,
+.mo-install h2,
+.mo-install p {
+  margin: 0;
+}
+
+.mo-install h1 {
+  font-size: clamp(1.6rem, 6vw, 2.2rem);
+}
+
+.mo-install__lead {
+  font-size: 1.15rem;
+}
+
+.mo-install__why {
+  display: grid;
+  gap: 0.6rem;
+  padding: 1rem;
+  border: 1px solid #e2dafa;
+  border-radius: 1rem;
+  background: linear-gradient(125deg, #f0ebff, #fbfaff);
+  color: #251d4d;
+}
+
+[data-theme='dark'] .mo-install__why {
+  border-color: #3d3770;
+  background: #25214a;
+  color: #efecff;
+}
+
+.mo-install__why ul {
+  display: grid;
+  gap: 0.4rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 1.1rem;
+  font-weight: 650;
+}
+
+.mo-install__why li::before {
+  content: '✓';
+  margin-inline-end: 0.5rem;
+  color: #3b2bf5;
+  font-weight: 800;
+}
+
+.mo-install__why p {
+  font-size: 1rem;
+}
+
+.mo-install__warn {
+  display: grid;
+  gap: 0.3rem;
+  padding: 1rem;
+  border: 2px solid #3b2bf5;
+  border-radius: 1rem;
+  font-size: 1.1rem;
+}
+
+.mo-install__go {
+  justify-self: stretch;
+  min-block-size: 3.5rem;
+  font-size: 1.3rem;
+  font-weight: 700;
+}
+
+.mo-install__tabs {
+  display: flex;
+  gap: 0.4rem;
+  padding: 0.25rem;
+  border-radius: 0.9rem;
+  background: var(--ig-row);
+}
+
+.mo-install__tab {
+  flex: 1;
+  min-block-size: 2.9rem;
+  border: 0;
+  border-radius: 0.7rem;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.mo-install__tab[aria-selected='true'] {
+  background: #3b2bf5;
+  color: #fff;
+}
+
+.mo-install__steps {
+  display: grid;
+  gap: 1.25rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.mo-install__step {
+  display: grid;
+  gap: 0.6rem;
+  justify-items: center;
+  text-align: center;
+}
+
+.mo-install__step h2 {
+  font-size: 1.3rem;
+  line-height: 1.35;
+}
+
+.mo-install__num {
+  display: inline-grid;
+  place-items: center;
+  inline-size: 2rem;
+  block-size: 2rem;
+  margin-inline-end: 0.5rem;
+  border-radius: 50%;
+  background: #3b2bf5;
+  color: #fff;
+  font-weight: 800;
+}
+
+.mo-install__art {
+  inline-size: min(100%, 17rem);
+  block-size: auto;
+}
+
+.mo-install__art .ig-body { fill: var(--ig-body); }
+.mo-install__art .ig-screen { fill: var(--ig-screen); }
+.mo-install__art .ig-row { fill: var(--ig-row); }
+.mo-install__art .ig-line > rect,
+.mo-install__art .ig-line-fill { fill: var(--ig-line); }
+.mo-install__art .ig-line .ig-ink { fill: var(--ig-ink); }
+.mo-install__art .ig-sheet { fill: var(--ig-sheet); }
+.mo-install__art .ig-dim { fill: var(--ig-dim); }
+.mo-install__art .ig-wall { fill: var(--ig-wall); }
+.mo-install__art .ig-app { fill: var(--ig-app); }
+.mo-install__art .ig-text { fill: var(--ig-ink); }
+.mo-install__art .ig-wall-text { fill: var(--ig-ink); }
+.mo-install__art .ig-shadow { filter: drop-shadow(0 4px 8px rgb(20 15 50 / 25%)); }
+.mo-install__art .ig-glyph { stroke: var(--ig-ink); }
+.mo-install__art .ig-glyph--fill { fill: var(--ig-ink); stroke: none; }
+.mo-install__art .ig-glyph--hi { stroke: #3b2bf5; }
+
+.mo-install__done {
+  display: grid;
+  gap: 0.6rem;
+  justify-items: center;
+  text-align: center;
+}
+
+.mo-install__done p {
+  font-size: 1.1rem;
+}
+
+.mo-install__ok {
+  padding: 0.9rem 1rem;
+  border-radius: 1rem;
+  background: #e5f6ea;
+  color: #14532d;
+  font-size: 1.1rem;
+  font-weight: 650;
+}
+
+.mo-install__sr {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.mo-install__note {
+  text-align: center;
+  font-size: 1.05rem;
+}
+
+/* Accueil card */
+.mo-install-card {
+  position: relative;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.85rem 1rem;
+  border: 1px solid #e2dafa;
+  border-radius: 0.9rem;
+  background: linear-gradient(125deg, #efebff, #faf8ff);
+  color: #251d4d;
+}
+
+[data-theme='dark'] .mo-install-card {
+  border-color: #3d3770;
+  background: #25214a;
+  color: #efecff;
+}
+
+.mo-install-card__link {
+  display: grid;
+  gap: 0.15rem;
+  color: inherit;
+  text-decoration: none;
+}
+
+.mo-install-card__link strong {
+  font-size: 1.1rem;
+}
+
+.mo-install-card__icon {
+  inline-size: 2.75rem;
+  block-size: 2.75rem;
+}
+
+.mo-install-card__close {
+  min-inline-size: 2.75rem;
+  min-block-size: 2.75rem;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: inherit;
+  font-size: 1.4rem;
+  cursor: pointer;
+}
+
+/* "Use the phone app" hint: a gentle entrance and a soft pulse on the phone icon (transform and opacity only). */
+.mo-phone-hint {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem 0.9rem;
+  padding: 0.75rem 1rem;
+  border: 1px solid #e2dafa;
+  border-radius: 0.9rem;
+  background: #f6f3ff;
+  color: #251d4d;
+  font-size: 1rem;
+  line-height: 1.4;
+  animation: mo-phone-hint-in 250ms ease-out both;
+}
+
+[data-theme='dark'] .mo-phone-hint {
+  border-color: #3d3770;
+  background: #25214a;
+  color: #efecff;
+}
+
+.mo-phone-hint__icon {
+  flex: none;
+  inline-size: 2rem;
+  block-size: 2rem;
+  color: #3b2bf5;
+  animation: mo-phone-hint-pulse 2s ease-in-out infinite;
+}
+
+[data-theme='dark'] .mo-phone-hint__icon {
+  color: #a79bff;
+}
+
+.mo-phone-hint__text {
+  flex: 1 1 14rem;
+  min-inline-size: 0;
+}
+
+.mo-phone-hint__close {
+  min-inline-size: 2.75rem;
+  min-block-size: 2.75rem;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: inherit;
+  font-size: 1.3rem;
+  cursor: pointer;
+}
+
+.mo-phone-hint--note {
+  font-size: 0.95rem;
+  padding-block: 0.4rem;
+}
+
+.mo-phone-hint--inline {
+  margin-block: 0.25rem;
+}
+
+@keyframes mo-phone-hint-in {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes mo-phone-hint-pulse {
+  0%,
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+
+  50% {
+    opacity: 0.65;
+    transform: scale(1.12);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mo-phone-hint,
+  .mo-phone-hint__icon {
+    animation: none;
+  }
+}

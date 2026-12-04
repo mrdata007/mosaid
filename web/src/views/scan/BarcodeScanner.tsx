@@ -18,6 +18,7 @@ import { BidiText, iso } from './bidi';
 import { primeScanSound, scanSignal } from './feedback';
 import { linkCode, lookupCode, type ScanHit } from './resolve';
 import { useBarcodeScan, useCameraOffered, type CameraStatus } from './useBarcodeScan';
+import { PhoneHint } from '../../pwa/PhoneHint';
 import './scan.css';
 
 /** What a screen answers to a scan: a good one (beep) or a plain refusal / warning (low tone). */
@@ -58,7 +59,8 @@ export function BarcodeScanButton(props: ScannerOptions & { className?: string }
   const { t } = useTranslation('views');
   const [open, setOpen] = useState(false);
   const offered = useCameraOffered();
-  if (!offered) return null;
+  if (offered === undefined) return null;
+  if (!offered) return <PhoneHint />;
   return (
     <>
       <button

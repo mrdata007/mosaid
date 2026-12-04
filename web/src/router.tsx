@@ -25,6 +25,9 @@ function ActionRoute({ sub }: { sub?: 'preview' }) {
   return <Suspense fallback={<Loading rows={6} />}><ActionPage sub={sub} /></Suspense>;
 }
 
+// "Installer Mosaid sur le téléphone" (pwa/InstallGuidePage), its own chunk
+const InstallGuidePage = lazy(() => import('./pwa/InstallGuidePage').then((m) => ({ default: m.InstallGuidePage })));
+
 const GuidePage = lazy(() => import('./onboarding/GuidePage').then((m) => ({ default: m.GuidePage })));
 
 export function appRoutes(): RouteObject[] {
@@ -53,6 +56,7 @@ export function appRoutes(): RouteObject[] {
         // G12: /a, /a/ventes, /a/ventes/devis/x/y…: an address under /a/ that no screen answers says so (no silent trip home)
         { path: 'a/*', element: <NotFound /> },
         { path: 'premiers-pas', element: <Suspense fallback={<SessionLoading />}><GuidePage /></Suspense> },
+        { path: 'installer', element: <Suspense fallback={<SessionLoading />}><InstallGuidePage /></Suspense> },
         { path: 'abonnement', element: <SubscriptionPage /> },
         {
           path: 'profil',

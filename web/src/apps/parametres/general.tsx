@@ -194,6 +194,18 @@ function MailBand() {
   );
 }
 
+/** Help area: "Installer Mosaid sur le téléphone" (pwa/InstallGuidePage). */
+function InstallBand() {
+  const { t } = useTranslation('onboarding');
+  return (
+    <Section id="install" title={t('install.settings.section')}>
+      <Box title={t('install.title')} desc={t('install.settings.help')}>
+        <Go to="/installer">{t('install.card.open')}</Go>
+      </Box>
+    </Section>
+  );
+}
+
 function LanguageBand() {
   const { t } = useTranslation('parametres');
   return (
@@ -509,7 +521,12 @@ function SectionBody({ id, manage, companyEdit }: { id: SettingsSectionId; manag
         </>
       );
     case 'langue':
-      return <LanguageBand />;
+      return (
+        <>
+          <LanguageBand />
+          <InstallBand />
+        </>
+      );
     case 'recuperation':
       return <RecoveryBand />;
     case 'formule':

@@ -14,13 +14,32 @@
   "forbidden": "Ce guide est réservé aux personnes qui gèrent l’entreprise ou son équipe.",
   "empty": "Aucune étape disponible avec vos droits actuels.",
   "businessLocked": "Votre formule permet de consulter le guide. Les actions de configuration sont indisponibles pour le moment.",
-  "state": { "done": "Terminée", "open": "À faire", "later": "Plus tard" },
+  "state": {
+    "done": "Terminée",
+    "open": "À faire",
+    "later": "Plus tard"
+  },
   "step": {
-    "company": { "title": "Votre société", "hint": "Recopiez les informations de votre société depuis vos documents." },
-    "data": { "title": "Vos données", "hint": "Commencez par un seul fichier Excel." },
-    "team": { "title": "Votre équipe", "hint": "Ajoutez une personne, choisissez son rôle, puis remettez-lui sa fiche d’accès." },
-    "document": { "title": "Premier devis ou première facture", "hint": "Choisissez un client, puis ajoutez le premier article." },
-    "phone": { "title": "Votre téléphone", "hint": "Ouvrez le lien d’inscription sur l’appareil à connecter." }
+    "company": {
+      "title": "Votre société",
+      "hint": "Recopiez les informations de votre société depuis vos documents."
+    },
+    "data": {
+      "title": "Vos données",
+      "hint": "Commencez par un seul fichier Excel."
+    },
+    "team": {
+      "title": "Votre équipe",
+      "hint": "Ajoutez une personne, choisissez son rôle, puis remettez-lui sa fiche d’accès."
+    },
+    "document": {
+      "title": "Premier devis ou première facture",
+      "hint": "Choisissez un client, puis ajoutez le premier article."
+    },
+    "phone": {
+      "title": "Votre téléphone",
+      "hint": "Ouvrez le lien d’inscription sur l’appareil à connecter."
+    }
   },
   "destination": {
     "company": "Compléter les informations",
@@ -31,5 +50,89 @@
     "quote": "Créer un devis",
     "invoice": "Ouvrir les factures",
     "phone": "Configurer un appareil"
+  },
+  "install": {
+    "title": "Installer Mosaid sur le téléphone",
+    "intro": "Mettez Mosaid sur l’écran d’accueil, comme une application.",
+    "whyTitle": "Pourquoi installer ?",
+    "why": {
+      "full": "S’ouvre en plein écran",
+      "fast": "Plus rapide à ouvrir",
+      "icon": "Une icône sur l’écran d’accueil"
+    },
+    "note": "C’est le même compte. Pas besoin de magasin d’applications.",
+    "installNow": "Installer",
+    "installNowHelp": "Touchez ce bouton, puis « Installer ».",
+    "installedNow": "Mosaid est installé.",
+    "alreadyInstalled": "Mosaid est déjà installé sur ce téléphone.",
+    "tabsLabel": "Choisir le téléphone",
+    "tab": {
+      "iphone": "iPhone / iPad",
+      "android": "Android",
+      "samsung": "Samsung"
+    },
+    "forYou": "Votre téléphone",
+    "stepOf": "Étape {{n}}",
+    "openSafari": {
+      "title": "Ouvrez cette page dans Safari",
+      "body": "Sur iPhone, seul Safari peut ajouter Mosaid à l’écran d’accueil. Copiez l’adresse et collez-la dans Safari."
+    },
+    "iphone": {
+      "s1": {
+        "title": "Touchez le bouton Partager",
+        "label": "Partager"
+      },
+      "s2": {
+        "title": "Touchez « Sur l’écran d’accueil »",
+        "label": "Sur l’écran d’accueil"
+      },
+      "s3": {
+        "title": "Touchez « Ajouter »",
+        "label": "Ajouter"
+      }
+    },
+    "android": {
+      "s1": {
+        "title": "Touchez le menu ⋮ du navigateur",
+        "label": "Menu"
+      },
+      "s2": {
+        "title": "Touchez « Installer l’application » ou « Ajouter à l’écran d’accueil »",
+        "label": "Installer l’application"
+      },
+      "s3": {
+        "title": "Touchez « Installer »",
+        "label": "Installer"
+      }
+    },
+    "samsung": {
+      "s1": {
+        "title": "Touchez le menu ≡ en bas",
+        "label": "Menu"
+      },
+      "s2": {
+        "title": "Touchez « Ajouter à l’écran d’accueil »",
+        "label": "Ajouter à l’écran d’accueil"
+      },
+      "s3": {
+        "title": "Touchez « Ajouter »",
+        "label": "Ajouter"
+      }
+    },
+    "done": {
+      "title": "C’est fait",
+      "body": "L’icône Mosaid est sur votre écran d’accueil. Touchez-la pour ouvrir Mosaid."
+    },
+    "card": {
+      "title": "Installer Mosaid sur votre téléphone",
+      "help": "Plein écran, une icône sur l’écran d’accueil.",
+      "open": "Voir comment",
+      "dismiss": "Fermer"
+    },
+    "settings": {
+      "section": "Téléphone",
+      "help": "Mettre Mosaid sur l’écran d’accueil du téléphone."
+    },
+    "icon": "Icône Mosaid"
   }
 }

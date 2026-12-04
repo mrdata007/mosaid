@@ -20,10 +20,12 @@ import { SessionGate } from './auth/SessionGate';
 import { applyDirection, initialLanguage } from './i18n/direction';
 import { i18n, setLanguage } from './i18n';
 import { applyMoLayer } from './mosaid/layer';
+import { captureInstallPrompt } from './pwa/install';
 
 if (!showStubs()) {
   document.documentElement.dataset.customer = '';
   startAppearance();
+  captureInstallPrompt(); // the browser's install prompt can fire before the install guide is opened
 }
 
 // On a direct dashboard link the static view can download while the session and permissions resolve.
