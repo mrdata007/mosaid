@@ -453,6 +453,51 @@ table `files` restaurée = fichiers restaurés** -> migrations "up to date" -> A
 `RESTORE DRILL PASSED` puis supprime ses conteneurs et volumes. Noter la date et le résultat dans
 `STATUS.md`.
 
+### Récupération explicite de la base seule / Explicit DB-only recovery
+
+Pour récupérer un dump sans manifeste complet, choisissez son nom exact et utilisez un projet
+séparé avec une base et un volume Drive vides. Cela couvre notamment une copie de base réussie
+malgré un échec Drive et les copies antérieures aux sauvegardes appariées. Le mode normal exige
+toujours un manifeste compatible et refuse la restauration si ses fichiers ne sont pas vérifiables.
+Choisissez un nouveau nom de projet à chaque essai, car le script recrée ses volumes au démarrage.
+
+```bash
+MOSAID_ENV_FILE=~/drill.env \
+AGE_IDENTITY_FILE=~/mosaid-keys/backup-key.txt \
+RESTORE_DB_ONLY=1 \
+RESTORE_DUMP=mosaid-AAAAMMJJTHHMMSSZ.dump.age \
+DRILL_PROJECT="mosaid-recovery-$(date -u +%Y%m%d%H%M%S)" \
+DRILL_KEEP=1 \
+deploy/scripts/restore-drill.sh
+```
+
+Vérifiez les **noms du dump cible et de la sauvegarde Drive antérieure** affichés. Le script
+contrôle l'empreinte du dump, le déchiffrement et le nombre de lignes par table. Il prend la
+sauvegarde Drive vérifiable la plus proche **strictement avant** ce dump et compare son manifeste
+avec sa propre archive. Un ancien manifeste sans nom de dump doit être daté et correspondre à une
+archive antérieure conservée. Un problème du fournisseur ou deux archives portant le même nom
+dans `db/` et `db/paired/` interrompent la récupération.
+
+Seuls les fichiers dont le contenu authentifié et les métadonnées correspondent à la base cible
+sont réinstallés. Le script signale les identifiants manquants, illisibles, modifiés ou présents
+seulement dans l'ancienne copie. Sans sauvegarde Drive antérieure vérifiable, il restaure la base
+et signale chaque fichier indisponible. Le message `DB-ONLY RESTORE OK` peut donc être accompagné
+d'avertissements Drive.
+
+Le script affiche le chemin du rapport `/backup/recovery/<dump-cible>/run-…/report.json`. Une
+tentative interrompue ne publie pas ce rapport. Les anciennes versions vérifiées
+sont conservées dans une archive chiffrée sous `/backup/recovery/<dump-cible>/run-…/<dump-source>`, en
+dehors du volume servi aux utilisateurs. Depuis le conteneur `ops`, utilisez
+`node_modules/.bin/tsx src/cli/drive-backup.ts restore --from <archive> --file <identifiant> --to <fichier>`
+pour extraire une version dans un emplacement réservé à l'opérateur. `DRILL_KEEP=1` conserve le
+volume après l'exercice. Récupérez le rapport et les fichiers nécessaires avant de supprimer le
+projet d'exercice.
+
+La répétition Docker `deploy/scripts/localtest.sh` exerce les deux agencements avec un fichier
+absent, un identifiant dont les octets ont changé et une sauvegarde ultérieure qui doit être écartée.
+Elle vérifie les lignes de la base, le fichier inchangé via l'API et les octets de l'ancienne version.
+
+
 **Vraie panne / real disaster**: nouveau serveur, `install.sh`, puis la même restauration mais dans
 le projet `mosaid` (`DRILL_PROJECT=mosaid` est refusé exprès : faire les étapes de `restore.sh` à la
 main ou demander au développeur ; à écrire comme runbook séparé avant le premier client payant).

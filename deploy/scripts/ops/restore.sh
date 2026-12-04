@@ -14,7 +14,12 @@ set -euo pipefail
 
 : "${DATABASE_ADMIN_URL:?}" "${BACKUP_REMOTE:?set BACKUP_REMOTE (where the backups are)}"
 : "${AGE_IDENTITY:?pass AGE_IDENTITY (the private backup key) for this run}"
-: "${FILES_MASTER_KEY:?set FILES_MASTER_KEY (copy kept by Ali)}"
+DB_ONLY="${RESTORE_DB_ONLY:-0}"
+case "$DB_ONLY" in
+  0) : "${FILES_MASTER_KEY:?set FILES_MASTER_KEY (copy kept by Ali)}" ;;
+  1) ;;
+  *) echo "RESTORE_DB_ONLY must be 0 or 1" >&2; exit 1 ;;
+esac
 log() { printf '%s restore: %s\n' "$(date -u +%FT%TZ)" "$*"; }
 PSQL=(psql -X -q -v ON_ERROR_STOP=1 -At -d "$DATABASE_ADMIN_URL")
 umask 077
@@ -44,6 +49,33 @@ manifest_dump() {
     process.stdout.write(name);
   ' "$1"
 }
+verify_archive_manifest() {
+  local archive="$1" selected_manifest="$2" paths="$3" omitted="$4" status
+  if age --decrypt --identity <(identity) "$archive" \
+    | (
+      pg_status=0
+      pg_restore --data-only --table=files --table=company_file_keys --table=face_placeholders --table=test_companies -f - || pg_status=$?
+      # A selective pg_restore can finish before the end. Let age authenticate the entire archive.
+      drain_status=0
+      cat >/dev/null || drain_status=$?
+      if (( pg_status != 0 )); then exit "$pg_status"; fi
+      exit "$drain_status"
+    ) \
+    | node /srv/deploy/verify-drive-manifest.mjs "$selected_manifest" "$paths" "$omitted"; then
+    :
+  else
+    status=("${PIPESTATUS[@]}")
+    log "no matching Drive manifest for $(basename "$archive") (age=${status[0]}, pg_restore=${status[1]}, verifier=${status[2]})"
+    return 1
+  fi
+}
+
+if [[ "$DB_ONLY" == 1 ]]; then
+  source /srv/deploy/restore-db-only.sh
+  select_db_only_target
+  select_earlier_drive
+  reserve_recovery_run
+else
 name="${RESTORE_DUMP:-}"
 dated=false
 if [[ -n "$name" ]]; then
@@ -87,30 +119,15 @@ fi
 (cd "$WORK" && sha256sum --quiet -c "$name.sha256")
 log "dump $name fetched, sha256 ok ($(stat -c %s "$WORK/$name") bytes)"
 
-# Check the manifest against the archive and verify every archived blob before touching the target.
-# In particular, a legacy manifest without a dump name is eligible only if its contents match.
-if age --decrypt --identity <(identity) "$WORK/$name" \
-  | (
-    pg_status=0
-    pg_restore --data-only --table=files --table=company_file_keys --table=face_placeholders --table=test_companies -f - || pg_status=$?
-    # A selective pg_restore can finish before the end. Let age authenticate the entire archive.
-    drain_status=0
-    cat >/dev/null || drain_status=$?
-    if (( pg_status != 0 )); then exit "$pg_status"; fi
-    exit "$drain_status"
-  ) \
-  | node /srv/deploy/verify-drive-manifest.mjs "$manifest" "$WORK/blob-paths" "$WORK/omitted-ids"; then
-  :
-else
-  status=("${PIPESTATUS[@]}")
-  log "no matching Drive manifest for $name (age=${status[0]}, pg_restore=${status[1]}, verifier=${status[2]})"
-  exit 1
-fi
+# Check the manifest against the archive before touching the target.
+verify_archive_manifest "$WORK/$name" "$manifest" "$WORK/blob-paths" "$WORK/omitted-ids"
 mkdir -p "$WORK/drive/files"
 if [[ -s "$WORK/blob-paths" ]]; then
   rclone copy "$BACKUP_REMOTE/drive/files" "$WORK/drive/files" --files-from-raw "$WORK/blob-paths" --quiet
 fi
 (cd /srv/api && node_modules/.bin/tsx src/cli/drive-restore.ts --from "$WORK/drive" --verify-only)
+
+fi
 
 # ---- 2. decrypt + restore -----------------------------------------------------------------------
 age --decrypt --identity <(identity) "$WORK/$name" \
@@ -133,6 +150,12 @@ fi
 rows=$(awk '{s+=$2} END {print s+0}' "$WORK/counts.dump")
 log "row counts match: $(wc -l < "$WORK/counts.dump") tables, $rows rows"
 log "last migration: $("${PSQL[@]}" -c "SELECT max(version) FROM schema_migrations")"
+
+if [[ "$DB_ONLY" == 1 ]]; then
+  restore_db_only_files
+  log "DB-ONLY RESTORE OK (see Drive warnings and recovery report)"
+  exit 0
+fi
 
 # ---- 4. Drive files -----------------------------------------------------------------------------
 out="$(cd /srv/api && node_modules/.bin/tsx src/cli/drive-restore.ts --from "$WORK/drive" --files-dir /data/files)"
