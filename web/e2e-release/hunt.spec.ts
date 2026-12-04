@@ -1,5 +1,5 @@
 import { randomInt, randomUUID } from 'node:crypto';
-import { mkdtempSync, readFileSync } from 'node:fs';
+import { appendFileSync, mkdtempSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test } from '@playwright/test';
 import { articles, parseArgs } from '../../api/src/cli/seed-trades/profiles';
@@ -71,7 +71,12 @@ for (const [index, profile] of profiles.entries()) {
         const { companyId, sheet } = await convert(name, email, ice, profile.trade === 'construction');
         const ownerPin = pin(), staffPin = pin(), secret = password();
         savePrivate(root, 'access.json', JSON.stringify({ appOrigin, companyId, login: sheet.login, password: secret, ownerPin, staffPin }, null, 2));
-        await activateOwner(page, lang, sheet, email, secret, ownerPin);
+        const firstLogin = await activateOwner(page, lang, sheet, email, secret, ownerPin, process.env.R4_HUNTER_RUN === '1');
+        const observed = firstLogin.openedVia === 'welcome'
+          ? text('Le guide s’est ouvert automatiquement.', 'فُتحت الخطوات الأولى تلقائياً.')
+          : text('Le kit a ouvert le guide depuis Accueil. Vérifier le premier accès sur cet appareil.',
+            'فُتحت الخطوات الأولى من الصفحة الرئيسية. تحقّق من سلوك الدخول الأول على هذا الجهاز.');
+        appendFileSync(join(root, 'checklist.md'), '\n' + observed + '\n');
         const me = await op<{ id: string }>(page, 'me.company');
         expect(me.id).toBe(companyId);
         expect(await op(page, 'invoices.list')).toMatchObject({ total: 0 });
@@ -118,7 +123,7 @@ for (const [index, profile] of profiles.entries()) {
           expect(guide.steps).toContainEqual(expect.objectContaining({ key: 'document', state: 'done' }));
           savePrivate(root, 'checker-device.json', JSON.stringify(await staff.storageState()));
           savePrivate(root, 'owner-device.json', JSON.stringify(await page.context().storageState()));
-          savePrivate(root, 'result.json', JSON.stringify({ run, sha, companyId, profile: profile.trade, path, lang, viewport, invoice: posted, status: 'prepared' }, null, 2));
+          savePrivate(root, 'result.json', JSON.stringify({ run, sha, companyId, profile: profile.trade, path, lang, viewport, firstLogin, invoice: posted, status: 'prepared' }, null, 2));
         } finally { await staff.close(); }
       });
     });

@@ -15,7 +15,7 @@ if (keep && (!process.stdin.isTTY || process.env.R4_APP_ORIGIN)) throw new Error
 const parent = resolve(process.env.R4_OUTPUT_DIR ?? tmpdir());
 mkdirSync(parent, { recursive: true });
 const dir = mkdtempSync(join(parent, 'mosaid-r4-'));
-const env = { ...process.env, R4_RUN_DIR: dir, R4_KEEP: keep ? '1' : '0' };
+const env = { ...process.env, R4_RUN_DIR: dir, R4_HUNTER_RUN: '1', R4_KEEP: keep ? '1' : '0' };
 function run(script, flags) {
   const result = spawnSync(process.execPath, [join(web, script), ...flags], { env, cwd: web, stdio: 'inherit' });
   if (result.error) throw result.error;

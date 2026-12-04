@@ -18,7 +18,7 @@ The script builds the app and starts a disposable local database, API, admin API
 | Atelier / fabrication | French desktop | Arabic phone | Two-step manufacturing product |
 | Services | Arabic phone | French desktop | Customer project and a consulting invoice line |
 
-Phones use Arabic RTL at 375 × 812, with touch enabled. Desktops use French at 1280 × 800. Both entry paths submit the public demo form, convert that specific lead in the admin service, and register its new company in the existing synthetic-company registry. The owner completes first login and the welcome guide in the browser. A second enrolled browser chooses its own staff PIN and approves the invoice. Each run ends on the posted invoice in the app.
+Phones use Arabic RTL at 375 × 812, with touch enabled. Desktops use French at 1280 × 800. Both entry paths submit the public demo form, convert that specific lead in the admin service, and register its new company in the existing synthetic-company registry. The owner completes first login and the welcome guide in the browser. A second enrolled browser chooses its own staff PIN and approves the invoice. Each run ends on the posted invoice in the app. If the optional welcome misses its display deadline, the hunter script follows the visible guide link on Accueil and records what happened in the checklist and `result.json`. The catalogue test checks the automatic welcome path.
 
 Each import run uploads the generated customer workbook and supplier, item and opening-balance CSVs. Before posting, the kit checks customer receivables of 125.50 MAD and supplier payables of 73.25 MAD. The previous invoice and credit-note numbers are 41 and 8 for the Casablanca business year. The first imported-path invoice is 42. The zero-path invoice is 1.
 

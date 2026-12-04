@@ -1,7 +1,7 @@
 import { randomBytes, randomInt, randomUUID } from 'node:crypto';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { expect, type Page } from '@playwright/test';
+import { errors, expect, type Page } from '@playwright/test';
 import fr from '../src/i18n/fr/auth.json' with { type: 'json' };
 import ar from '../src/i18n/ar/auth.json' with { type: 'json' };
 import { isWeakPin } from '../../api/src/auth/pin';
@@ -66,7 +66,7 @@ async function choosePin(page: Page, lang: Lang, value: string) {
   await page.getByRole('button', { name: words.choosePin.submit }).click();
 }
 
-export async function activateOwner(page: Page, lang: Lang, sheet: Sheet, email: string, secret: string, ownerPin: string) {
+export async function activateOwner(page: Page, lang: Lang, sheet: Sheet, email: string, secret: string, ownerPin: string, allowGuideLink = false) {
   const words = lang === 'ar' ? ar : fr;
   const field = (label: string) => page.getByLabel(label, { exact: true });
   const button = (label: string) => page.getByRole('button', { name: label, exact: true });
@@ -85,16 +85,35 @@ export async function activateOwner(page: Page, lang: Lang, sheet: Sheet, email:
   // A target may already have published terms. Use the signed-in person's displayed controls.
   const welcome = page.getByRole('dialog');
   const gate = page.getByRole('heading', { name: words.terms.ownerTitle });
-  await expect(welcome.or(gate).first()).toBeVisible({ timeout: 30_000 });
+  const timeout = allowGuideLink ? 5_000 : 30_000;
+  // The product gives the welcome one second to appear. A human hunter can still use its Accueil card.
+  // The catalogue regression requires the automatic path and propagates every timeout.
+  async function appeared(wait: Promise<void>) {
+    try { await wait; return true; } catch (error) {
+      if (allowGuideLink && error instanceof errors.TimeoutError) return false;
+      throw error;
+    }
+  }
+  await appeared(welcome.or(gate).first().waitFor({ state: 'visible', timeout }));
   if (await gate.isVisible()) {
     const boxes = page.locator('[data-block]:not([data-block="ai_data"])').getByRole('checkbox');
     for (const box of await boxes.all()) await box.check();
     await button(words.terms.enterOwner).click();
+    await appeared(welcome.waitFor({ state: 'visible', timeout }));
   }
-  await expect(welcome).toBeVisible();
-  await welcome.getByRole('button', { name: lang === 'ar' ? /تخط|تجاوز/ : 'Passer' }).click();
-  await expect(page).toHaveURL(/\/premiers-pas/);
+  const shown = await welcome.isVisible();
+  let automatic = false;
+  if (shown) {
+    await welcome.getByRole('button', { name: lang === 'ar' ? /تخط|تجاوز/ : 'Passer' }).click();
+    automatic = await appeared(page.waitForURL(/\/premiers-pas/, { timeout }));
+  }
+  if (!automatic) {
+    if (!allowGuideLink) throw new Error('First owner login did not automatically open the guide');
+    await page.goto('/a/accueil/accueil?lang=' + lang);
+    await page.locator('a[href="/premiers-pas"]').first().click();
+  }
   await expect(page.getByRole('heading', { name: lang === 'ar' ? 'الخطوات الأولى' : 'Premiers pas', exact: true })).toBeVisible();
+  return { welcomeShown: shown, openedVia: automatic ? 'welcome' : 'accueil' };
 }
 
 export async function addChecker(owner: Page, page: Page, lang: Lang, staffPin: string) {
