@@ -466,6 +466,7 @@
       "zero_total": "le total est de 0,00 DH",
       "project_closed": "une ligne vise un projet clôturé ou annulé",
       "no_quantity": "une ligne d'article n'a pas de quantité",
+      "vat_unverified": "à vérifier, le taux de TVA d'une ligne de la commande n'a pas pu être retrouvé (la TVA reste telle que saisie)",
       "unknown_invoice": "la facture d'origine de cet avoir est introuvable",
       "unknown_item": "l'article d'une ligne est introuvable",
       "unknown_unit": "l'unité d'une ligne est introuvable",
