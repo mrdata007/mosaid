@@ -7,9 +7,13 @@
 -- until a person confirms with payments.record + PIN).
 -- The API's map (DRAFT_TOOL_OPS, pinned by api/test/mcp-protocol.test.ts) stays the first lock; this list is the
 -- database's: a tool not in it -> invalid_input, nothing logged as a draft.
+-- Merge order with the stock-drafts branch (#323, 1310_ai_drafts, same table, same shape, same function body
+-- reading the table): everything here is idempotent (IF NOT EXISTS, ON CONFLICT DO NOTHING, CREATE OR REPLACE
+-- with the table-reading body), so 1301 is safe before or after 1310. 1310 must also say CREATE TABLE IF NOT
+-- EXISTS / ON CONFLICT DO NOTHING for a fresh database (1301 runs first there).
 
-CREATE TABLE auth.connector_draft_tools (
-  tool text PRIMARY KEY CHECK (tool ~ '^[a-z_]{3,64}$')
+CREATE TABLE IF NOT EXISTS auth.connector_draft_tools (
+  tool text PRIMARY KEY CHECK (tool ~ '^[a-z][a-z_]{2,62}$')
 );
 ALTER TABLE auth.connector_draft_tools OWNER TO app_owner;
 ALTER TABLE auth.connector_draft_tools ENABLE ROW LEVEL SECURITY;
@@ -21,7 +25,8 @@ INSERT INTO auth.connector_draft_tools (tool) VALUES
   ('proposer_facture_fournisseur'),
   ('creer_demande_chantier'),
   ('creer_facture_brouillon'),
-  ('proposer_encaissement_client');
+  ('proposer_encaissement_client')
+ON CONFLICT DO NOTHING;
 
 CREATE OR REPLACE FUNCTION auth.connector_begin_draft(p_access_hash text, p_tool text, p_ops text[], p_fingerprint text, p_summary text,
                                            p_ip text, p_max_minute integer, p_max_day integer, p_company_max_day integer,
