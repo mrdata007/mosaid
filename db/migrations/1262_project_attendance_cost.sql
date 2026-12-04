@@ -63,8 +63,35 @@ CREATE POLICY project_attendance_card_rates_company ON app.project_attendance_ca
 INSERT INTO app.project_attendance_card_rates (company_id, employee_id, valid_from, day_rate_centimes)
 SELECT company_id, id, DATE '2000-01-01', day_rate_centimes FROM public.employees;
 
--- Employee and payroll writes already run as app_owner. The invoker also permits the migrator's
--- privileged imports, while a provisional timesheet employee records a NULL rate through the same policy.
+CREATE FUNCTION app._record_attendance_card_rate(p_company uuid, p_employee uuid, p_rate bigint) RETURNS void
+  LANGUAGE sql VOLATILE
+  SET search_path = app, public, pg_temp
+  AS $$
+    INSERT INTO app.project_attendance_card_rates (company_id, employee_id, valid_from, day_rate_centimes)
+    VALUES (p_company, p_employee, date_trunc('month', now() AT TIME ZONE 'Africa/Casablanca')::date, p_rate)
+    ON CONFLICT (company_id, employee_id, valid_from) DO UPDATE SET day_rate_centimes = EXCLUDED.day_rate_centimes
+  $$;
+ALTER FUNCTION app._record_attendance_card_rate(uuid, uuid, bigint) OWNER TO app_owner;
+REVOKE ALL ON FUNCTION app._record_attendance_card_rate(uuid, uuid, bigint) FROM PUBLIC, app_user;
+
+-- The older, column-restricted direct INSERT still uses app_user. Record that row as app_owner
+-- under the same forced tenant policy as the employee RPCs. app_user cannot supply a day rate.
+CREATE FUNCTION app.tg_project_attendance_card_rate_direct() RETURNS trigger
+  LANGUAGE plpgsql SECURITY DEFINER
+  SET search_path = app, public, pg_temp
+  AS $$
+  BEGIN
+    PERFORM app._record_attendance_card_rate(NEW.company_id, NEW.id, NEW.day_rate_centimes);
+    RETURN NEW;
+  END
+  $$;
+ALTER FUNCTION app.tg_project_attendance_card_rate_direct() OWNER TO app_owner;
+REVOKE ALL ON FUNCTION app.tg_project_attendance_card_rate_direct() FROM PUBLIC, app_user;
+CREATE TRIGGER project_attendance_card_rate_direct AFTER INSERT ON public.employees
+  FOR EACH ROW WHEN (current_user = 'app_user')
+  EXECUTE FUNCTION app.tg_project_attendance_card_rate_direct();
+
+-- Keep RPC writes as app_owner and privileged migrator imports under the invoking login.
 CREATE FUNCTION app.tg_project_attendance_card_rate() RETURNS trigger
   LANGUAGE plpgsql
   SET search_path = app, public, pg_temp
@@ -73,16 +100,15 @@ CREATE FUNCTION app.tg_project_attendance_card_rate() RETURNS trigger
     IF TG_OP = 'UPDATE' AND NEW.day_rate_centimes IS NOT DISTINCT FROM OLD.day_rate_centimes THEN
       RETURN NEW;
     END IF;
-    INSERT INTO app.project_attendance_card_rates (company_id, employee_id, valid_from, day_rate_centimes)
-    VALUES (NEW.company_id, NEW.id, date_trunc('month', now() AT TIME ZONE 'Africa/Casablanca')::date, NEW.day_rate_centimes)
-    ON CONFLICT (company_id, employee_id, valid_from) DO UPDATE SET day_rate_centimes = EXCLUDED.day_rate_centimes;
+    PERFORM app._record_attendance_card_rate(NEW.company_id, NEW.id, NEW.day_rate_centimes);
     RETURN NEW;
   END
   $$;
 ALTER FUNCTION app.tg_project_attendance_card_rate() OWNER TO app_owner;
 REVOKE ALL ON FUNCTION app.tg_project_attendance_card_rate() FROM PUBLIC, app_user;
 CREATE TRIGGER project_attendance_card_rate AFTER INSERT OR UPDATE OF day_rate_centimes ON public.employees
-  FOR EACH ROW EXECUTE FUNCTION app.tg_project_attendance_card_rate();
+  FOR EACH ROW WHEN (current_user <> 'app_user')
+  EXECUTE FUNCTION app.tg_project_attendance_card_rate();
 
 -- Private input to the project totals. A net absence or an unpriced day does not replace a work log.
 CREATE FUNCTION app._project_attendance_days(p_company uuid, p_project uuid)

@@ -213,6 +213,25 @@ describe('RLS meta', () => {
     })));
   });
 
+  it('keeps the attendance card history writers private with fixed search paths', async () => {
+    const names = [
+      '_record_attendance_card_rate',
+      'tg_project_attendance_card_rate',
+      'tg_project_attendance_card_rate_direct',
+    ];
+    const functions = await t.asAdmin((q) => q(`
+      SELECT p.proname AS name, p.proowner::regrole::text AS owner,
+             p.proconfig AS settings, has_function_privilege('app_user', p.oid, 'EXECUTE') AS app_exec,
+             EXISTS (SELECT 1 FROM aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) a
+                      WHERE a.grantee = 0 AND a.privilege_type = 'EXECUTE') AS public_exec
+        FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+       WHERE n.nspname = 'app' AND p.proname = ANY($1::text[])
+       ORDER BY p.proname`, [names]));
+    expect(functions).toEqual(names.map((name) => ({
+      name, owner: 'app_owner', settings: ['search_path=app, public, pg_temp'], app_exec: false, public_exec: false,
+    })));
+  });
+
   // A view runs as its owner (app_owner, which bypasses RLS) unless security_invoker = true.
   // Such a view must filter the company itself, so its text must call app.current_company_id().
   it('every view in app / public is security_invoker = true or references app.current_company_id()', async () => {
