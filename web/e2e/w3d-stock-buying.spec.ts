@@ -184,8 +184,14 @@ test.describe('W3-D stock rotation and buying', () => {
       ],
     });
     await page.goto('/a/inventaire/reassort');
-    await expect(page.getByRole('columnheader', { name: 'En commande' })).toBeVisible();
-    await expect(page.getByRole('columnheader', { name: 'À commander' })).toBeVisible();
+    // Desktop: both are column headers. On a phone (G1, < 48em) the columns that do not fit the 390 px go under the
+    // record, each with its label ("said under the record"): the label must still be on screen, as a header or there.
+    const onPhone = (page.viewportSize()?.width ?? 1280) < 768;
+    for (const name of ['En commande', 'À commander']) {
+      const header = page.getByRole('columnheader', { name });
+      if (!onPhone) await expect(header).toBeVisible();
+      else await expect(header.or(page.locator('.o-list__under-label', { hasText: name }).first())).toBeVisible();
+    }
 
     // IT-0101 (min 100, usable 51, on order 60) -> covered, shows 0,00 to order.
     const coveredRow = page.getByRole('row', { name: /IT-0101/ });

@@ -212,9 +212,8 @@ test.describe('Finance agent V1', () => {
 
   test('alert flow: decide normal with note + request bill check', async ({ page }) => {
     let status: FinanceAlert['status'] = 'nouveau';
-    const seen = await mockApi(page, {
-      permissions: OWNER,
-      first: [
+    // The agent must stay ON for every call (menu + page): its answer goes in `ops` and replaces the demo default (agent off).
+    const alertOps = [
         fixture(financeAgentStatus, STATUS_ON),
         fixture(financeAlertsList, () => ({
           rows: [{ ...DEMO_ALERT, status }],
@@ -227,7 +226,9 @@ test.describe('Finance agent V1', () => {
           return { id: i.alertId };
         }),
         fixture(billsRequestCheck, { checkId: '00000000-0000-4000-8000-000000007055' }),
-      ],
+    ];
+    const seen = await mockApi(page, {
+      ops: [...alertOps, ...defaultOps({ permissions: OWNER }).filter((e) => !alertOps.some((f) => f.op === e.op))],
     });
 
     await page.goto('/a/comptabilite/alertes-finance');

@@ -4,7 +4,7 @@
 //   - 2025 era: initialize handshake, then stateless tools/list and tools/call; GET / DELETE -> 405;
 //   - Origin present and not allowed -> 403; wrong Host -> 403;
 //   - tools/list: deterministic, read tools carry readOnlyHint, draft tools do not; the allow-list
-//     TOOL_OPS maps only existing, non-stepUp ops, and its write ops are exactly the four draft ops (M3);
+//     TOOL_OPS maps only existing, non-stepUp ops, and its write ops are exactly the eight draft ops (M3 + 1310);
 //   - every call writes one audit row (who, client, tool, ops, result); audit write failing -> no data;
 //   - rate limits trip and recover (per connection per minute).
 import { Writable } from 'node:stream';
@@ -72,13 +72,17 @@ afterAll(async () => {
 });
 
 describe('tool allow-list (meta)', () => {
-  it('tools = read tools + the four draft tools; every mapped op exists and has no stepUp; the write ops are exactly the four draft ops', () => {
+  it('tools = read tools + the ten draft tools; every mapped op exists and has no stepUp; the write ops are exactly the ten draft ops', () => {
     expect(Object.keys(TOOL_OPS).sort()).toEqual([...Object.keys(READ_TOOL_OPS), ...Object.keys(DRAFT_TOOL_OPS)].sort());
     expect(Object.keys(DRAFT_TOOL_OPS).sort()).toEqual([
       'creer_demande_chantier',
       'creer_demande_de_prix_brouillon',
       'creer_devis_brouillon',
       'creer_facture_brouillon',
+      'creer_fiche_partenaire_brouillon',
+      'creer_reception_brouillon',
+      'creer_transfert_brouillon',
+      'proposer_classement_document',
       'proposer_encaissement_client',
       'proposer_facture_fournisseur',
     ]);
@@ -92,7 +96,18 @@ describe('tool allow-list (meta)', () => {
         if (!isRead(name)) writes.add(name);
       }
     }
-    expect([...writes].sort()).toEqual(['bills.propose', 'invoices.create', 'payments.propose', 'purchase_orders.create', 'quotes.create', 'site_requests.draft']);
+    expect([...writes].sort()).toEqual([
+      'ai_drafts.filing_propose',
+      'ai_drafts.partner_create',
+      'ai_drafts.transfer_create',
+      'bills.propose',
+      'invoices.create',
+      'payments.propose',
+      'purchase_orders.create',
+      'quotes.create',
+      'receipts.draft',
+      'site_requests.draft',
+    ]);
     expect([...DRAFT_WRITE_OPS].sort()).toEqual([...writes].sort());
     // Read tools map reads only.
     for (const [tool, ops] of Object.entries(READ_TOOL_OPS)) for (const name of ops) expect([tool, name, isRead(name)]).toEqual([tool, name, true]);

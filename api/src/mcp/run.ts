@@ -173,11 +173,16 @@ export function draftSessions(mcp: McpConfig): SessionResolver {
 }
 
 /** Business refusal codes a draft op may raise (named in the answer; anything else stays generic). */
-const BUSINESS_CODES = new Set(['invalid_amount', 'invalid_rate', 'invalid_quantity', 'invalid_unit', 'invalid_event', 'invalid_transition', 'empty_document', 'invalid_date', 'invalid_lines', 'duplicate']);
+const BUSINESS_CODES = new Set(['invalid_amount', 'invalid_rate', 'invalid_quantity', 'invalid_unit', 'invalid_event', 'invalid_transition', 'empty_document', 'invalid_date', 'invalid_lines', 'duplicate', 'invalid_ice', 'invalid_movement']);
 
-/** The French sentence of a draft tool's refusal (the read sentences where they fit). */
-export function draftErrorSentence(code: string): string {
+/** The French sentence of a draft tool's refusal (the read sentences where they fit). `detail`: a pointer the tool built (1310). */
+export function draftErrorSentence(code: string, detail?: string): string {
   switch (code) {
+    case 'duplicate_partner':
+      // 1310: the existing record (found by the tool with the person's own read rights) or a waiting proposal.
+      return detail
+        ? `Une fiche avec cet ICE existe déjà : ${detail}. Rien n'a été créé.`
+        : "Une fiche avec cet ICE existe déjà dans Mosaid, ou une proposition avec cet ICE attend une décision. Rien n'a été créé.";
     case 'price_required':
       return 'Indiquez un prix unitaire pour chaque ligne sans tarif dans le catalogue.';
     case 'forbidden_role':
@@ -209,7 +214,7 @@ export function draftErrorSentence(code: string): string {
   }
 }
 
-export const draftErrorResult = (code: string): CallToolResult => ({ content: [{ type: 'text', text: draftErrorSentence(code) }], isError: true });
+export const draftErrorResult = (code: string, detail?: string): CallToolResult => ({ content: [{ type: 'text', text: draftErrorSentence(code, detail) }], isError: true });
 
 export interface DraftCtx {
   call: OpCall;
@@ -270,7 +275,7 @@ export async function runDraftTool(
   } catch (e) {
     const mapped = e instanceof ApiError ? { code: e.code } : mapDbError(e);
     code = mapped?.code ?? 'internal';
-    result = draftErrorResult(code);
+    result = draftErrorResult(code, e instanceof ApiError && code === 'duplicate_partner' ? e.detail : undefined);
   }
   const bytes = JSON.stringify(result).length;
   let ended = false;
