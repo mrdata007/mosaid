@@ -94,6 +94,8 @@ export const PERMISSION_CODES = [
   'periods.close',
   // sage-task-3
   'bank.view', 'bank.import', 'bank.reconcile',
+  // W5-3 (1200)
+  'collection.view', 'collection.send',
 ] as const;
 export type PermissionCode = (typeof PERMISSION_CODES)[number];
 

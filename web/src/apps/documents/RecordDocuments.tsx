@@ -3,9 +3,9 @@
 // the bytes go to the Drive (POST /v1/files, 25 MB), then drive_documents.create links the document to this record.
 // Nothing is deleted or unlinked here: papers of a posted record are kept (the Drive screen decides). The panel is
 // loaded only when the paperclip is opened, so a form never asks for its documents before the person wants them.
-import { folderLabel } from './folder-label';
 import '../../i18n/ns/documents';
 import '../../i18n/ns/compta';
+import { folderLabel } from './folder-label';
 import { driveDocumentsCreate, driveFoldersList, driveRecordDocuments, type OpOutput } from '@erp/contract';
 import { useQueryClient } from '@tanstack/react-query';
 import { useId, useState } from 'react';
@@ -18,6 +18,7 @@ import { formatDateValue } from '../../views/list/widgets';
 import { ErrorState, Loading, useToast } from '../../views/states/states';
 import type { ChatterRecord } from '../../views/chatter/Chatter';
 import { uploadKey, uploadThen } from './events';
+import { IdentityTypePicker, IdentityUploadDialog, type IdentityType } from './IdentityTypePicker';
 import { FileIcon } from './icons';
 import { downloadFile, openFile } from './open-file';
 import { canPreview, defaultFolderKey, docName, driveRefusalOf, folderPath, formatBytes, writableFolders, type DriveRefusal } from './logic';
@@ -38,6 +39,8 @@ export function RecordDocuments({ record }: { record: ChatterRecord }) {
   const canUpload = granted.has('drive.upload') && plan?.access !== 'read_only';
   const folders = useOp(driveFoldersList, { includeArchived: false }, { enabled: canUpload });
   const [chosen, setChosen] = useState<string | null>(null);
+  const [identityType, setIdentityType] = useState<IdentityType | ''>('');
+  const [identityUploadFolder, setIdentityUploadFolder] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [refusal, setRefusal] = useState<DriveRefusal | null>(null);
   const inputId = useId();
@@ -46,13 +49,15 @@ export function RecordDocuments({ record }: { record: ChatterRecord }) {
   const writable = writableFolders(folders.data ?? []);
   const target = writable.find((f) => f.id === chosen) ?? writable.find((f) => f.systemKey === defaultFolderKey(record.recordType)) ?? writable[0] ?? null;
 
-  async function send(file: File) {
-    if (!target || busy) return;
+  async function send(file: File, docType: IdentityType | null = target?.identityTypeRequired ? identityType || null : null) {
+    if (!target || busy || (target.identityTypeRequired && !docType)) return;
     setBusy(true);
     setRefusal(null);
     try {
-      await uploadThen(session.transport, uploadKey(`r:${record.recordType}:${record.recordId}:${target.id}`, file), file, (fileId, eventId) =>
-        client.callOp(driveDocumentsCreate, { clientEventId: eventId, folderId: target.id, name: docName(file.name), fileId, linked: record, docType: null, issuedOn: null, expiresOn: null }),
+      const destination = `r:${record.recordType}:${record.recordId}:${target.id}`;
+      const key = uploadKey(docType ? `${destination}:identity:${docType}` : destination, file);
+      await uploadThen(session.transport, key, file, (fileId, eventId) =>
+        client.callOp(driveDocumentsCreate, { clientEventId: eventId, folderId: target.id, name: docName(file.name), fileId, linked: record, docType, issuedOn: null, expiresOn: null }),
       );
       toast.success(t('recordDocs.added'));
       // only the Drive's reads (this list, the folder counters); the form and its chatter stay as they are
@@ -94,6 +99,7 @@ export function RecordDocuments({ record }: { record: ChatterRecord }) {
                     disabled={busy}
                     onChange={(e) => {
                       setChosen(e.target.value);
+                      setIdentityType('');
                     }}
                   >
                     {writable.map((f) => (
@@ -104,24 +110,37 @@ export function RecordDocuments({ record }: { record: ChatterRecord }) {
                   </select>
                 </label>
               )}
-              <label className="o-btn o-btn--secondary o-recdocs__pick" htmlFor={inputId} aria-disabled={busy || undefined}>
+              {target.identityTypeRequired && <IdentityTypePicker label={(key) => t(key)} value={identityType} onChange={setIdentityType} disabled={busy} />}
+              <label className="o-btn o-btn--secondary o-recdocs__pick" htmlFor={inputId}
+                aria-disabled={busy || (target.identityTypeRequired && !identityType) || undefined}>
                 {busy ? t('upload.sending') : t('recordDocs.attach')}
               </label>
               <input
                 id={inputId}
                 type="file"
                 className="o-recdocs__file"
-                disabled={busy}
+                disabled={busy || (target.identityTypeRequired && !identityType)}
                 onChange={(e) => {
                   const file = e.target.files?.[0];
                   e.target.value = '';
                   if (file) void send(file);
                 }}
               />
+              {!target.identityTypeRequired && (
+                <button type="button" className="o-btn o-btn--secondary" disabled={busy}
+                  onClick={() => setIdentityUploadFolder(target.id)}>{t('identityType.upload')}</button>
+              )}
               <span className="o-recdocs__hint">{t('recordDocs.hint')}</span>
             </>
           )}
         </div>
+      )}
+      {canUpload && identityUploadFolder && identityUploadFolder === target?.id && (
+        <IdentityUploadDialog label={(key) => t(key)} onClose={() => setIdentityUploadFolder(null)} onFiles={(files, type) => {
+          const file = files[0];
+          if (file) void send(file, type);
+          setIdentityUploadFolder(null);
+        }} />
       )}
       {refusal && (
         <p className="o-recdocs__refusal" role="alert">

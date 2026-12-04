@@ -220,6 +220,11 @@ export const AUDITED_TABLES = [
   'cost_basis_switches',
   // 1221 (W5-5c): per-company public upload links (create, rotate, revoke)
   'inbox_upload_links',
+  // W5-3 (1200-1201): debt collection settings, pauses, reminders and per-invoice snapshots
+  'collection_settings',
+  'collection_pauses',
+  'collection_reminders',
+  'collection_reminder_invoices',
 ] as const;
 
 // Tables with money columns that are deliberately NOT audited, and why.

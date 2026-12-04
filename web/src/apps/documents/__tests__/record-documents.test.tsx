@@ -15,13 +15,13 @@ import { chatterServer } from '../../chatter-fixtures';
 import { fileUploadRoute } from '../../comptabilite/fixtures';
 import { companyServer, planFixtures } from '../../fixtures';
 import { resetPending } from '../events';
-import { driveServer, ROLES } from '../fixtures';
+import { driveServer, FOLDERS, IDENTITY_FOLDER_ID, ROLES } from '../fixtures';
 
 const RECORD = { recordType: 'quote' as const, recordId: '00000000-0000-4000-8000-000000000952' };
 const pdf = (name: string) => new File([new Uint8Array(1200)], name, { type: 'application/pdf', lastModified: 1_700_000_000_000 });
 
-function renderChatter(permissions: string[]) {
-  const drive = driveServer({ permissions, isOwner: false, roleId: ROLES.ventes });
+function renderChatter(permissions: string[], withIdentityFolder = false) {
+  const drive = driveServer({ permissions, isOwner: false, roleId: ROLES.ventes, withIdentityFolder });
   const transport = fixtureTransport([fixture(mePermissions, permissions), ...companyServer(), ...planFixtures(), ...chatterServer().entries, ...drive.entries], {
     'GET /v1/web/session': { status: 200, body: { state: 'signed_in', displayName: 'Samir' } },
     'POST /v1/files': drive.uploadRoute(fileUploadRoute),
@@ -66,7 +66,43 @@ describe('record documents (chatter paperclip)', () => {
     const input = await within(panel).findByLabelText('Joindre un fichier');
     await user.upload(input, pdf('Bon pour accord.pdf'));
     await waitFor(() => expect(calls(driveDocumentsCreate.name)).toHaveLength(1));
-    expect(calls(driveDocumentsCreate.name)[0]).toMatchObject({ name: 'Bon pour accord.pdf', linked: RECORD });
+    expect(calls(driveDocumentsCreate.name)[0]).toMatchObject({ name: 'Bon pour accord.pdf', linked: RECORD, docType: null });
     await within(panel).findByRole('button', { name: 'Bon pour accord.pdf' });
+  });
+
+  it('selects a type before attaching a document to the dedicated identity folder', async () => {
+    const { user, calls } = renderChatter(['sales.view', 'drive.view', 'drive.upload', 'employees.view'], true);
+    await user.click(await screen.findByRole('button', { name: 'Pièces jointes' }));
+    const panel = await screen.findByRole('region', { name: 'Pièces jointes' });
+    const folder = await within(panel).findByRole('combobox', { name: 'Espace de travail' });
+    await user.selectOptions(folder, IDENTITY_FOLDER_ID);
+    const input = within(panel).getByLabelText('Joindre un fichier');
+    expect(input).toBeDisabled();
+    expect(calls('POST /v1/files')).toHaveLength(0);
+    await user.selectOptions(within(panel).getByRole('combobox', { name: 'Type de pièce d’identité' }), 'carte_sejour');
+    await user.upload(input, pdf('Pièce jointe fictive.pdf'));
+    await waitFor(() => expect(calls(driveDocumentsCreate.name)).toHaveLength(1));
+    expect(calls(driveDocumentsCreate.name)[0]).toMatchObject({
+      folderId: IDENTITY_FOLDER_ID, docType: 'carte_sejour', linked: RECORD,
+    });
+  });
+
+  it('opts into a typed identity attachment in an ordinary folder', async () => {
+    const { user, calls } = renderChatter(['sales.view', 'drive.view', 'drive.upload']);
+    await user.click(await screen.findByRole('button', { name: 'Pièces jointes' }));
+    const panel = await screen.findByRole('region', { name: 'Pièces jointes' });
+    expect(await within(panel).findByLabelText('Joindre un fichier')).toBeEnabled();
+    await user.click(within(panel).getByRole('button', { name: 'Ajouter une pièce d’identité' }));
+    const dialog = within(panel).getByRole('dialog', { name: 'Ajouter une pièce d’identité' });
+    const submit = within(dialog).getByRole('button', { name: 'Ajouter un fichier' });
+    expect(submit).toBeDisabled();
+    expect(calls('POST /v1/files')).toHaveLength(0);
+    await user.selectOptions(within(dialog).getByRole('combobox', { name: 'Type de pièce d’identité' }), 'passeport');
+    expect(submit).toBeEnabled();
+    await user.upload(within(dialog).getByLabelText('Ajouter une pièce d’identité'), pdf('Pièce fictive.pdf'));
+    await waitFor(() => expect(calls(driveDocumentsCreate.name)).toHaveLength(1));
+    expect(calls(driveDocumentsCreate.name)[0]).toMatchObject({
+      folderId: FOLDERS.ventes, docType: 'passeport', linked: RECORD,
+    });
   });
 });

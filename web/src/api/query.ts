@@ -40,6 +40,8 @@ export const LOOKUP_STALE_MS: Readonly<Record<string, number>> = Object.freeze({
   'items.packaging': 10 * 60_000,
   'items.names': 10 * 60_000,
   'items.pick': 60_000,
+  // W5-3d: overdue / bounced status does not change while editing a quote/order; payment writes use 'all' scope.
+  'customers.late_status': 5 * 60_000,
 });
 
 export function createQueryClient(): QueryClient {
@@ -66,6 +68,7 @@ export const DOCUMENT_WRITE_KEEPS: readonly string[] = Object.freeze([
   'items.names',
   'items.packaging',
   'items.find_by_code',
+  'customers.late_status',
 ]);
 
 /**

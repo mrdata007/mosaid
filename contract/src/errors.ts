@@ -96,6 +96,9 @@ export const API_ONLY_CODES = [
   'inbox_public_off',
   'infected_file',
   'scanner_unavailable',
+  // W5-3: manual collection e-mail route (no provider configured = 503; provider refused/timed out = 502)
+  'mail_unavailable',
+  'mail_send_failed',
 ] as const;
 
 /** Codes raised by the database (RAISE EXCEPTION '<code>' in db/migrations), passed through. */
@@ -201,6 +204,7 @@ export const DB_CODES = [
   // 0186: a customer on manual credit hold: confirming an order / posting a delivery note (409)
   'credit_hold',
   'invalid_event',
+  'identity_document_type_required',
   'arf_change_reason_required',
   // 0201 automatic e-mails: a customer's e-mail or language that is not acceptable.
   'invalid_input',

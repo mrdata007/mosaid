@@ -1,7 +1,7 @@
 // Ventes › Devis — record (catalogue V-03 "Devis" state, V-04 new quote). Backed by quotes.get / create /
 // update / send / accept / refuse and the server PDF. Every amount shown is the database's; lines being
 // edited show no amount until saved.
-import { QuoteCreditAlert } from './wholesale/CreditAlert';
+import { QuoteCreditAlert, QuoteLatePayerNotice } from './wholesale/CreditAlert';
 import {
   customersList,
   quotesCancel,
@@ -308,6 +308,8 @@ export const DEVIS_FORM: FormDef<Quote, QuoteDraft, LineDraft> = {
   usesCompany: true,
   // GW2c (V-46): Odoo's orange credit alert above the sheet, warning only
   // + VAT 2026: a draft still carrying 7 % / 14 % (refused when sent)
+  // + W5-3d: late-payer warning banner on new and open quotes (warns, never blocks)
+  draftNotice: QuoteLatePayerNotice,
   notice: withVatNotice<Quote>(QuoteCreditAlert, salesVatNotice((r) => ({ date: r.quoteDate, draft: r.status === 'draft', lines: r.lines }))),
   smartButtons: quoteSmartButtons,
   useRecord(id) {
