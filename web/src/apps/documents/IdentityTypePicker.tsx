@@ -1,42 +1,42 @@
 import { DRIVE_IDENTITY_TYPES } from '@erp/contract';
 import { useRef, useState } from 'react';
-import { useTranslation } from 'react-i18next';
 import { Dialog } from '../../views/dialog/Dialog';
 
 export type IdentityType = (typeof DRIVE_IDENTITY_TYPES)[number];
+type IdentityLabel = (key: `identityType.${IdentityType | 'title' | 'select' | 'upload'}` | 'upload.button') => string;
 
-export function IdentityTypePicker({ value, onChange, disabled }: {
+export function IdentityTypePicker({ value, onChange, disabled, label }: {
   value: IdentityType | '';
   onChange: (value: IdentityType | '') => void;
   disabled?: boolean;
+  label: IdentityLabel;
 }) {
-  const { t } = useTranslation('documents');
   return (
     <label>
-      {t('identityType.title')}
+      {label('identityType.title')}
       <select className="o-field__input" value={value} required disabled={disabled}
         onChange={(e) => onChange(e.target.value as IdentityType | '')}>
-        <option value="">{t('identityType.select')}</option>
-        {DRIVE_IDENTITY_TYPES.map((type) => <option key={type} value={type}>{t(`identityType.${type}`)}</option>)}
+        <option value="">{label('identityType.select')}</option>
+        {DRIVE_IDENTITY_TYPES.map((type) => <option key={type} value={type}>{label(`identityType.${type}`)}</option>)}
       </select>
     </label>
   );
 }
 
-export function IdentityUploadDialog({ multiple, onFiles, onClose }: {
+export function IdentityUploadDialog({ multiple, onFiles, onClose, label }: {
   multiple?: boolean;
   onFiles: (files: FileList, type: IdentityType) => void;
   onClose: () => void;
+  label: IdentityLabel;
 }) {
-  const { t } = useTranslation('documents');
   const [type, setType] = useState<IdentityType | ''>('');
   const input = useRef<HTMLInputElement>(null);
   return (
-    <Dialog title={t('identityType.upload')} onClose={onClose} buttons={[
-      { label: t('upload.button'), primary: true, disabled: !type, onClick: () => input.current?.click() },
+    <Dialog title={label('identityType.upload')} onClose={onClose} buttons={[
+      { label: label('upload.button'), primary: true, disabled: !type, onClick: () => input.current?.click() },
     ]}>
-      <IdentityTypePicker value={type} onChange={setType} />
-      <input ref={input} type="file" multiple={multiple} hidden disabled={!type} aria-label={t('identityType.upload')}
+      <IdentityTypePicker label={label} value={type} onChange={setType} />
+      <input ref={input} type="file" multiple={multiple} hidden disabled={!type} aria-label={label('identityType.upload')}
         onChange={(e) => {
           if (type && e.target.files?.length) onFiles(e.target.files, type);
         }} />

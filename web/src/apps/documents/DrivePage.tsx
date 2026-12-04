@@ -202,7 +202,7 @@ export function DrivePage() {
     block !== 'none' ? null : (
       <span className="o-docs__upload">
         {needsIdentityType && currentFolder && (
-          <IdentityTypePicker value={identityType ?? ''} onChange={(type) => setIdentityChoice({ folderId: currentFolder.id, type })} />
+          <IdentityTypePicker label={(key) => label(k(key))} value={identityType ?? ''} onChange={(type) => setIdentityChoice({ folderId: currentFolder.id, type })} />
         )}
         <button
           type="button"
@@ -230,7 +230,7 @@ export function DrivePage() {
   return (
     <div className="o-docs" data-view={view}>
       {identityUploadFolder && identityUploadFolder === currentFolder?.id && block === 'none' && (
-        <IdentityUploadDialog multiple onClose={() => setIdentityUploadFolder(null)} onFiles={(files, type) => {
+        <IdentityUploadDialog multiple label={(key) => label(k(key))} onClose={() => setIdentityUploadFolder(null)} onFiles={(files, type) => {
           pick(files, type);
           setIdentityUploadFolder(null);
         }} />

@@ -3,9 +3,9 @@
 // the bytes go to the Drive (POST /v1/files, 25 MB), then drive_documents.create links the document to this record.
 // Nothing is deleted or unlinked here: papers of a posted record are kept (the Drive screen decides). The panel is
 // loaded only when the paperclip is opened, so a form never asks for its documents before the person wants them.
-import { folderLabel } from './folder-label';
 import '../../i18n/ns/documents';
 import '../../i18n/ns/compta';
+import { folderLabel } from './folder-label';
 import { driveDocumentsCreate, driveFoldersList, driveRecordDocuments, type OpOutput } from '@erp/contract';
 import { useQueryClient } from '@tanstack/react-query';
 import { useId, useState } from 'react';
@@ -110,7 +110,7 @@ export function RecordDocuments({ record }: { record: ChatterRecord }) {
                   </select>
                 </label>
               )}
-              {target.identityTypeRequired && <IdentityTypePicker value={identityType} onChange={setIdentityType} disabled={busy} />}
+              {target.identityTypeRequired && <IdentityTypePicker label={(key) => t(key)} value={identityType} onChange={setIdentityType} disabled={busy} />}
               <label className="o-btn o-btn--secondary o-recdocs__pick" htmlFor={inputId}
                 aria-disabled={busy || (target.identityTypeRequired && !identityType) || undefined}>
                 {busy ? t('upload.sending') : t('recordDocs.attach')}
@@ -136,7 +136,7 @@ export function RecordDocuments({ record }: { record: ChatterRecord }) {
         </div>
       )}
       {canUpload && identityUploadFolder && identityUploadFolder === target?.id && (
-        <IdentityUploadDialog onClose={() => setIdentityUploadFolder(null)} onFiles={(files, type) => {
+        <IdentityUploadDialog label={(key) => t(key)} onClose={() => setIdentityUploadFolder(null)} onFiles={(files, type) => {
           const file = files[0];
           if (file) void send(file, type);
           setIdentityUploadFolder(null);
