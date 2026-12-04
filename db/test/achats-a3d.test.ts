@@ -402,6 +402,37 @@ describe('bill from an order (received, not billed)', () => {
     ]);
   });
 
+  const unverified = (bill: string) =>
+    t.asAdmin((q) => q<{ u: boolean; v: string | null; r: number | null }>(
+      'SELECT vat_unverified AS u, vat_centimes::text AS v, vat_rate_bp AS r FROM supplier_invoice_lines WHERE supplier_invoice_id = $1 ORDER BY position', [bill]));
+
+  it('P1-16 residual: a typed line with no single fitting rate is flagged to check, its VAT stays as typed; a fitting or zero-VAT line is not', async () => {
+    // 5 TTC / 1 VAT fits 14 % and 20 % (ambiguous); 599 / 100 fits no rate; 12000 / 0 is zero VAT; 598 / 100 fits only 20 %.
+    const po = await createPo(L, [typed(L, 1, 5, 1), typed(L, 1, 599, 100), typed(L, 1, 12000, 0), typed(L, 3, 598, 100)]);
+    await send(L, po);
+    const ids = await poLineIds(po);
+    for (const [n, line] of ids.entries()) await receive(L, po, line, L.cat.wood, n === 3 ? 3 : 1);
+    const bill = await billFromPo(L, po, { supplier_ref: 'FA-TV', invoice_date: '2026-01-15' }, { file: await docFile(L) });
+    expect(await unverified(bill)).toEqual([
+      { u: true, v: '1', r: null },
+      { u: true, v: '100', r: null },
+      { u: false, v: '0', r: null },
+      { u: false, v: '100', r: 2000 },
+    ]);
+    // The bill waits in the "to check" list, with the VAT total exactly the typed amounts (nothing over-claimed).
+    expect(await billHead(bill)).toMatchObject({ t: '12602', v: '201', s: 'needs_check', reason: 'vat_unverified' });
+  });
+
+  it('P1-16 residual: a bill whose typed lines all fit stays proposed and unflagged', async () => {
+    const po = await createPo(T, [typed(T, 3, 300, 50)]);
+    await send(T, po);
+    const [line] = await poLineIds(po);
+    await receive(T, po, line!, T.cat.wood, 3);
+    const bill = await billFromPo(T, po, { supplier_ref: 'FA-OK', invoice_date: '2026-01-15' }, { file: await docFile(T) });
+    expect(await unverified(bill)).toEqual([{ u: false, v: '50', r: 2000 }]);
+    expect(await billHead(bill)).toMatchObject({ s: 'proposed', reason: null });
+  });
+
   it('reconstructs VAT from the saved TTC pricing basis of a typed order', async () => {
     // Three times 100 TTC gives 300 / 50 at 20%; reconstructing from a rounded HT unit gives 299 TTC.
     const po = await createPo(T, [typed(T, 3, 300, 50)]);
