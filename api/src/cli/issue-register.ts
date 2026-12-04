@@ -3,14 +3,16 @@ import { randomUUID } from 'node:crypto';
 import { mkdtemp, rename, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { createInterface } from 'node:readline/promises';
 import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 import { parseMasterKey } from '../files/crypto.js';
 import { openAdminDb, requireEnv } from './pg-db.js';
 import {
-  challenge, checkedCounters, countersTemplate, MAX_REGISTER_BYTES, newestProgress, progressDir, progressFilename, publishRegister,
-  readTerminal, recoveryProgress, register, RegisterError, registerKey, requireTerminal, utcTimestamp, uuid,
-  verifySealSource, type RegisterStore,
+  challenge, checkedCounters, countersTemplate, heartbeatDir, heartbeatFilename, LEGACY_OBSERVATION, MAX_REGISTER_BYTES, newestHeartbeats,
+  newestProgress, progressDir, progressFilename, publishHeartbeat, publishRegister, qualifiesObservation, readTerminal,
+  recoveryActivity, recoveryProgress, register, RegisterError, registerKey, requireTerminal, utcTimestamp, uuid,
+  verifySealSource, type ActivityStore, type Challenge, type RegisterStore,
 } from './issue-register-transport.js';
 
 // Keep the database, file key and other operations credentials out of rclone's environment.
@@ -30,37 +32,46 @@ function rclone(args: string[], allowMissing = false): Promise<Buffer | null> {
   });
 }
 
-function backupBox(remote: string): RegisterStore & {
-  pruneProgress(directory: string, verifiedFile: string): Promise<void>;
+function backupBox(remote: string): RegisterStore & ActivityStore & {
+  pruneObservations(directory: string, verifiedFile: string, newestFirst: (files: string[]) => string[]): Promise<void>;
 } {
   // /remote is the isolated fake box mounted only by deploy/test/compose.localtest.yml.
   if (!remote.startsWith('box:') && remote !== '/remote') throw new RegisterError('Set BACKUP_REMOTE to the off-site box.');
   const box = remote.endsWith(':') || remote.endsWith('/') ? remote : remote + '/';
   return {
-    async read(path) {
-      const object = box + path;
-      const stat = await rclone(['lsjson', '--stat', '--files-only', object], true);
+    async fileSize(path) {
+      const stat = await rclone(['lsjson', '--stat', '--files-only', box + path], true);
       const info = stat ? JSON.parse(stat.toString('utf8')) as { IsDir: boolean; Size: number } | null : null;
       if (info === null) return null;
-      if (info.IsDir !== false || !Number.isSafeInteger(info.Size) || info.Size < 0 || info.Size > MAX_REGISTER_BYTES) {
-        throw new RegisterError('Invalid off-site issued-number register object.');
-      }
-      const bytes = await rclone(['cat', object]);
-      if (bytes?.length !== info.Size) throw new RegisterError('Incomplete off-site issued-number register object.');
+      if (info.IsDir !== false || !Number.isSafeInteger(info.Size) || info.Size < 0) throw new RegisterError('Invalid off-site object.');
+      return info.Size;
+    },
+    async read(path) {
+      const size = await this.fileSize(path);
+      if (size === null) return null;
+      if (size > MAX_REGISTER_BYTES) throw new RegisterError('Off-site object exceeds the supported read size.');
+      const bytes = await rclone(['cat', box + path]);
+      if (bytes?.length !== size) throw new RegisterError('Incomplete off-site object.');
       return bytes;
     },
-    async progressFiles(directory) {
+    async readHead(path, bytes) {
+      return rclone(['cat', '--head', String(bytes), box + path], true);
+    },
+    async files(directory) {
       const list = await rclone(['lsf', '--files-only', '--max-depth', '1', box + directory], true);
-      return newestProgress(list?.toString('utf8').split(/\r?\n/) ?? []);
+      return list?.toString('utf8').split(/\r?\n/).filter(Boolean) ?? [];
+    },
+    async progressFiles(directory) {
+      return newestProgress(await this.files(directory));
     },
     async generationNames(directory) {
       const list = await rclone(['lsf', '--dirs-only', '--max-depth', '1', box + directory], true);
       return (list?.toString('utf8').split(/\r?\n/) ?? []).map(name => name.replace(/\/$/, '')).filter(uuid);
     },
-    async pruneProgress(directory, verifiedFile) {
+    async pruneObservations(directory, verifiedFile, newestFirst) {
       // Keep the just-verified revision and its predecessor. Do not delete after a
       // partial listing or when a newer revision may have been installed elsewhere.
-      const files = await this.progressFiles(directory);
+      const files = newestFirst(await this.files(directory));
       if (files[0] !== verifiedFile) return;
       for (const name of files.slice(2)) await rclone(['deletefile', `${box}${directory}/${name}`], true);
     },
@@ -108,7 +119,7 @@ async function readJson(input: AsyncIterable<Buffer | string>, maxBytes: number,
 }
 
 const PROJECT = /^[a-z0-9][a-z0-9_-]{0,79}$/;
-const USAGE = 'Usage: issue-register target [--for-seal] | publish | progress | counters-template | seal --source-project PROJECT --restored-project PROJECT | resume [--counters-stdin] [--sealed]';
+const USAGE = 'Usage: issue-register target [--for-seal] | publish | heartbeat | progress | counters-template | seal --source-project PROJECT --restored-project PROJECT | resume [--confirm] [--counters-stdin] [--sealed]';
 
 async function restoreContext() {
   const value = await dbCall(`SELECT app.numbering_register_restore_info() || jsonb_build_object(
@@ -156,12 +167,75 @@ async function writerContext() {
   return value.purpose;
 }
 
-function registerConnection() {
+function registerKeyFromEnv() {
   const master = parseMasterKey(process.env.FILES_MASTER_KEY, process.env.FILES_MASTER_KEY_ID);
   if (!master) throw new RegisterError('Configure FILES_MASTER_KEY for issued-number registers.');
+  return registerKey(master.key);
+}
+
+function registerBox() {
   const remote = process.env.BACKUP_REMOTE;
   if (!remote) throw new RegisterError('Set BACKUP_REMOTE to the off-site box.');
-  return { key: registerKey(master.key), box: backupBox(remote) };
+  return backupBox(remote);
+}
+
+function registerConnection() {
+  return { key: registerKeyFromEnv(), box: registerBox() };
+}
+
+async function confirmRecovery(confirmed: boolean, input: AsyncIterable<Buffer | string>, consumedFile: boolean) {
+  if (confirmed) return false;
+  if (!consumedFile && input === process.stdin && process.stdin.isTTY) {
+    const prompt = createInterface({ input: process.stdin, output: process.stderr });
+    try {
+      const answer = await prompt.question('Resume numbering using this evidence? Type yes to confirm. ');
+      if (answer.trim().toLowerCase() === 'yes') return true;
+    } finally {
+      prompt.close();
+    }
+  }
+  throw new RegisterError('Recovery was not confirmed. Review the times and rerun with --confirm. Numbering stays held.');
+}
+
+function showTimeline(dumpAt: string, observedAt: string | undefined, lastAlive: string, certain: boolean) {
+  console.log(`Selected dump UTC ${dumpAt}`);
+  console.log(`Register publication UTC ${observedAt ?? 'unavailable'}`);
+  console.log(`Source last alive UTC ${lastAlive}`);
+  const gapSeconds = observedAt ? Math.max(0, Date.parse(lastAlive) - Date.parse(observedAt)) / 1000 : undefined;
+  console.log(gapSeconds === undefined ? 'Register gap unavailable' : `Register gap ${gapSeconds} seconds`);
+  if (!certain) console.log('Part of the off-site activity could not be verified. Checked counters are required.');
+}
+
+async function recoveryEvidence(info: Awaited<ReturnType<typeof restoreContext>>, target: Challenge, sealed: boolean) {
+  let box: ReturnType<typeof registerBox> | undefined;
+  let key: Buffer | undefined;
+  try { box = registerBox(); } catch { /* A fully checked file can be used offline. */ }
+  try { key = registerKeyFromEnv(); } catch { /* A fully checked file can be used without a register key. */ }
+  const activity = box ? await recoveryActivity(box, info.dumpAt,
+    key && info.lineageKnown ? { target, ancestors: info.ancestors, key } : undefined) : { lastAlive: info.dumpAt, certain: false };
+  const certain = activity.certain && (!info.lineageKnown || !!key);
+  let lastKnown: Awaited<ReturnType<typeof recoveryProgress>>['lastKnown'] | Awaited<ReturnType<typeof readTerminal>> = null;
+  let usable = false;
+  let sealedError: unknown;
+  if (box && key && info.lineageKnown) {
+    if (sealed) {
+      try {
+        lastKnown = await readTerminal(box, target, key);
+        usable = qualifiesObservation(lastKnown.observedAt, info.dumpAt, activity.lastAlive);
+      } catch (error) {
+        sealedError = error;
+      }
+    }
+    if (!sealed || sealedError) {
+      ({ lastKnown, usable } = await recoveryProgress(box, target, key, info.dumpAt, info.ancestors, activity.lastAlive));
+    }
+  } else if (sealed) sealedError = new RegisterError('The off-site terminal is unavailable. Use checked counters for offline recovery.');
+  return { lastKnown, usable: usable && certain && !sealedError, lastAlive: activity.lastAlive, certain, sealedError };
+}
+
+function showRecoveryEvidence(dumpAt: string, evidence: Awaited<ReturnType<typeof recoveryEvidence>>) {
+  const observedAt = evidence.lastKnown?.observedAt === LEGACY_OBSERVATION ? undefined : evidence.lastKnown?.observedAt;
+  showTimeline(dumpAt, observedAt, evidence.lastAlive, evidence.certain);
 }
 
 async function dbCall(sql: string, params?: unknown[]): Promise<unknown> {
@@ -190,12 +264,12 @@ async function dbCall(sql: string, params?: unknown[]): Promise<unknown> {
 
 export async function runIssueRegister(args: string[], input: AsyncIterable<Buffer | string> = process.stdin) {
   const { values, positionals } = parseArgs({ args, allowPositionals: true, options: {
-    'for-seal': { type: 'boolean' }, 'counters-stdin': { type: 'boolean' }, sealed: { type: 'boolean' },
+    'for-seal': { type: 'boolean' }, 'counters-stdin': { type: 'boolean' }, sealed: { type: 'boolean' }, confirm: { type: 'boolean' },
     'source-project': { type: 'string' }, 'restored-project': { type: 'string' },
   } });
   const [command, ...extra] = positionals;
-  const allowed: Record<string, readonly string[]> = { target: ['for-seal'], publish: [], progress: [], 'counters-template': [],
-    seal: ['source-project', 'restored-project'], resume: ['counters-stdin', 'sealed'] };
+  const allowed: Record<string, readonly string[]> = { target: ['for-seal'], publish: [], heartbeat: [], progress: [], 'counters-template': [],
+    seal: ['source-project', 'restored-project'], resume: ['counters-stdin', 'sealed', 'confirm'] };
   const commandFlags = command && Object.hasOwn(allowed, command) ? allowed[command] : undefined;
   if (extra.length !== 0 || !commandFlags || Object.keys(values).some(flag => !commandFlags.includes(flag))) throw new RegisterError(USAGE);
   if (command === 'target') {
@@ -212,6 +286,23 @@ export async function runIssueRegister(args: string[], input: AsyncIterable<Buff
     if (series === null) throw new RegisterError('A counters template requires a held restore target.');
     const target = challenge(await dbCall('SELECT app.numbering_register_target() AS value'));
     console.log(JSON.stringify(countersTemplate(target, series), null, 2));
+    return;
+  }
+  if (command === 'heartbeat') {
+    const beat = await dbCall(`SELECT CASE WHEN to_regnamespace('numbering_recovery_hold') IS NULL AND sealed_register IS NULL
+      AND coalesce(restored_context->>'purpose','normal') IN ('normal','recovery')
+      THEN jsonb_build_object('version',1,'lineage',lineage,'generation',generation,'ancestors',ancestors,
+        'observedAt',numbering_register.utc_iso(statement_timestamp())) END AS value
+      FROM numbering_register.writer WHERE singleton`);
+    if (beat === null) return;
+    if (await writerContext() === 'drill') return;
+    const { box, key } = registerConnection();
+    const published = await publishHeartbeat(box, beat, key);
+    if (!published) return;
+    await box.pruneObservations(heartbeatDir(published), heartbeatFilename(published), newestHeartbeats).catch(() => {
+      console.error('Off-site heartbeat cleanup failed.');
+    });
+    console.log('Off-site source heartbeat verified.');
     return;
   }
 
@@ -233,14 +324,15 @@ export async function runIssueRegister(args: string[], input: AsyncIterable<Buff
     await writeFile(status + '.pending', Math.floor(Date.parse(record.observedAt) / 1000) + '\n', { mode: 0o644 });
     await rename(status + '.pending', status);
     await rm('/backup/issue-register.last-alert', { force: true });
-    await box.pruneProgress(progressDir(record), progressFilename(record)).catch(() => {
+    await box.pruneObservations(progressDir(record), progressFilename(record), newestProgress).catch(() => {
       console.error('Off-site issued-number register progress cleanup failed.');
     });
     console.log('Off-site issued-number register progress verified.');
   } else if (command === 'progress') {
     const { box, key } = registerConnection();
     const target = challenge(await readJson(input, 2048, 'Supply the target command output as JSON on stdin.'));
-    const progress = await recoveryProgress(box, target, key, '1970-01-01T00:00:00.000Z');
+    const activity = await recoveryActivity(box, LEGACY_OBSERVATION, { target, key });
+    const progress = await recoveryProgress(box, target, key, LEGACY_OBSERVATION, undefined, activity.lastAlive);
     if (!progress.lastKnown) throw new RegisterError('Off-site progress is unavailable.');
     console.log(`Authenticated off-site progress revision ${progress.lastKnown.revision}.`);
   } else if (command === 'seal') {
@@ -266,29 +358,26 @@ export async function runIssueRegister(args: string[], input: AsyncIterable<Buff
       console.log('Checked recovery evidence already applied. Numbering is available.');
       return;
     }
+    // A pipe can wait arbitrarily long. Read it before taking the evidence presented for release.
     const file = values['counters-stdin'] ? await readJson(input, MAX_REGISTER_BYTES, 'Supply a checked counters JSON file on stdin.') : null;
-    let lastKnown: Awaited<ReturnType<typeof recoveryProgress>>['lastKnown'] | Awaited<ReturnType<typeof readTerminal>> = null;
-    let usable = false;
-    if (info.lineageKnown) {
-      if (values.sealed) {
-        const { box, key } = registerConnection();
-        lastKnown = await readTerminal(box, target, key);
-        usable = lastKnown.observedAt >= info.dumpAt;
-      } else {
-        let connection: ReturnType<typeof registerConnection> | undefined;
-        try {
-          connection = registerConnection();
-        } catch {
-          // An unavailable provider or key is a valid counters-only recovery case.
-        }
-        if (connection) ({ lastKnown, usable } = await recoveryProgress(connection.box, target, connection.key, info.dumpAt, info.ancestors));
-      }
-    } else if (values.sealed) throw new RegisterError('An unregistered archive requires checked counters.');
-    if (!usable && !values['counters-stdin']) {
+    const sealed = values.sealed === true;
+    let evidence = await recoveryEvidence(info, target, sealed);
+    showRecoveryEvidence(info.dumpAt, evidence);
+    if (evidence.sealedError) throw evidence.sealedError;
+    if (!evidence.usable && !values['counters-stdin']) {
       throw new RegisterError('Current verified off-site progress is unavailable for this dump. Supply a checked counters file. Numbering stays held.');
     }
-    const counters = values['counters-stdin'] ? checkedCounters(file, target, lastKnown, !usable) : null;
-    await dbCall('SELECT app.numbering_register_resume($1::jsonb, $2::jsonb, $3::boolean) AS value', [lastKnown, counters, !usable]);
+    const counters = values['counters-stdin'] ? checkedCounters(file, target, evidence.lastKnown, !evidence.usable) : null;
+    if (await confirmRecovery(values.confirm === true, input, values['counters-stdin'] === true)) {
+      const latest = await recoveryEvidence(info, target, sealed);
+      if (latest.sealedError || JSON.stringify(latest) !== JSON.stringify(evidence)) {
+        showRecoveryEvidence(info.dumpAt, latest);
+        throw new RegisterError('Recovery evidence changed during confirmation. Review the updated times and try again. Numbering stays held.');
+      }
+      evidence = latest;
+    }
+    await dbCall('SELECT app.numbering_register_resume($1::jsonb, $2::jsonb, $3::boolean, $4::timestamptz) AS value',
+      [evidence.lastKnown, counters, !evidence.usable, evidence.lastAlive]);
     console.log('Checked recovery evidence applied. Numbering is available.');
   }
 }

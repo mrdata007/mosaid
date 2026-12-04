@@ -5,7 +5,7 @@ const NONCE_BYTES = 12;
 const TAG_BYTES = 16;
 const UUID = /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/;
 const REVISION = /^(0|[1-9][0-9]{0,18})$/;
-const LEGACY_OBSERVATION = '1970-01-01T00:00:00.000Z';
+export const LEGACY_OBSERVATION = '1970-01-01T00:00:00.000Z';
 export const MAX_REGISTER_BYTES = 64 * 1024 * 1024;
 
 export type Challenge = { version: 1; lineage: string; generation: string; target: string };
@@ -21,7 +21,9 @@ type RegisterBase = {
 type Progress = RegisterBase & { terminal: false; target: null };
 type Terminal = RegisterBase & { terminal: true; target: Challenge };
 type Register = Progress | Terminal;
+type Heartbeat = Pick<RegisterBase, 'lineage' | 'generation' | 'ancestors' | 'observedAt'> & { version: 1 };
 const FAMILIES = ['documents', 'contracts', 'ledger', 'physical'] as const;
+const MAX_REGISTER_GAP_MS = 900_000;
 
 export class RegisterError extends Error {}
 
@@ -91,6 +93,23 @@ export function terminalPath(target: Challenge): string {
 
 export function progressDir(ref: Pick<Challenge, 'lineage' | 'generation'>): string {
   return `${generationPath(ref)}/progress`;
+}
+
+export function heartbeatDir(ref: Pick<Challenge, 'lineage' | 'generation'>): string {
+  return `${generationPath(ref)}/heartbeat`;
+}
+
+export function heartbeatFilename(heartbeat: Pick<Heartbeat, 'observedAt'>): string {
+  return `${Date.parse(heartbeat.observedAt)}.gcm`;
+}
+
+function parseHeartbeat(value: unknown): Heartbeat {
+  if (!object(value) || Object.keys(value).length !== 5 || value.version !== 1 || !uuid(value.lineage)
+      || !uuid(value.generation) || !Array.isArray(value.ancestors) || !value.ancestors.every(uuid)
+      || !utcTimestamp(value.observedAt) || new Set([...value.ancestors, value.generation]).size !== value.ancestors.length + 1) {
+    throw new RegisterError('Invalid off-site heartbeat.');
+  }
+  return { version: 1, lineage: value.lineage, generation: value.generation, ancestors: value.ancestors, observedAt: value.observedAt };
 }
 
 export function retirementPath(ref: Pick<Challenge, 'lineage' | 'generation'>): string {
@@ -272,6 +291,155 @@ export interface RegisterStore {
   generationNames(directory: string): Promise<string[]>;
 }
 
+export interface ActivityStore extends Pick<RegisterStore, 'read' | 'generationNames'> {
+  files(directory: string): Promise<string[]>;
+  fileSize(path: string): Promise<number | null>;
+  readHead(path: string, bytes: number): Promise<Buffer | null>;
+}
+
+export function newestHeartbeats(files: string[]): string[] {
+  return files.filter(name => /^[0-9]{10,15}\.gcm$/.test(name))
+    .sort((left, right) => right.length - left.length || right.localeCompare(left));
+}
+
+export async function publishHeartbeat(store: Pick<RegisterStore, 'read' | 'publish'>, value: unknown, key: Buffer) {
+  const heartbeat = parseHeartbeat(value);
+  if (await store.read(retirementPath(heartbeat))) return null;
+  await publishImmutable(store, `${heartbeatDir(heartbeat)}/${heartbeatFilename(heartbeat)}`, heartbeat, key,
+    'Immutable off-site heartbeat conflicts with its source.');
+  return heartbeat;
+}
+
+function backupTime(name: string): string | null {
+  const date = /^mosaid-(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})Z\.dump\.age$/.exec(name);
+  if (!date) return null;
+  const [, year, month, day, hour, minute, second] = date;
+  const timestamp = `${year}-${month}-${day}T${hour}:${minute}:${second}.000Z`;
+  return utcTimestamp(timestamp) ? timestamp : null;
+}
+
+const MANIFEST_HEAD_BYTES = 4_096;
+// files/backup.ts generates this prefix with JSON.stringify(manifest, null, 1)
+// and places all metadata before the potentially large key and file arrays.
+const MANIFEST_HEADER = /^\{\n "version": 1,\n "createdAt": "([0-9TZ.:-]+)",\n "masterKeyId": "[A-Za-z0-9_-]{1,32}",\n(?: "databaseDump": "([a-z0-9TZ.-]+)",\n)? "keys": \[/;
+
+async function manifestMetadata(store: ActivityStore, path: string): Promise<{ createdAt: string; name: unknown; paired: boolean } | null> {
+  const size = await store.fileSize(path);
+  if (size === null) return null;
+  if (size > MAX_REGISTER_BYTES) {
+    const head = await store.readHead(path, MANIFEST_HEAD_BYTES);
+    const header = head?.length === MANIFEST_HEAD_BYTES ? MANIFEST_HEADER.exec(head.toString('utf8')) : null;
+    const createdAt = header?.[1];
+    if (!utcTimestamp(createdAt)) throw new RegisterError('Large off-site Drive manifest has no recognized source header.');
+    return { createdAt, name: header?.[2], paired: header?.[2] !== undefined };
+  }
+  const bytes = await store.read(path);
+  if (bytes?.length !== size) throw new RegisterError('Off-site Drive manifest changed during its read.');
+  const manifest: unknown = JSON.parse(bytes.toString('utf8'));
+  if (!object(manifest) || manifest.version !== 1 || !utcTimestamp(manifest.createdAt)
+      || !Array.isArray(manifest.keys) || !Array.isArray(manifest.files)) throw new RegisterError('Invalid off-site Drive manifest.');
+  return { createdAt: manifest.createdAt, name: manifest.databaseDump, paired: Object.hasOwn(manifest, 'databaseDump') };
+}
+
+async function manifestTime(store: ActivityStore, path: string, expected?: string): Promise<string | null> {
+  const metadata = await manifestMetadata(store, path);
+  if (!metadata && !expected) return null;
+  if (!metadata) throw new RegisterError('Listed off-site Drive manifest is unavailable.');
+  const { createdAt, name, paired } = metadata;
+  if (!paired && !expected) return createdAt;
+  const time = typeof name === 'string' ? backupTime(name) : null;
+  if (!time || (expected && name !== expected)) throw new RegisterError('Invalid off-site Drive manifest timestamp.');
+  return time > createdAt ? time : createdAt;
+}
+
+export function qualifiesObservation(observedAt: string, dumpAt: string, lastAlive: string): boolean {
+  return observedAt !== LEGACY_OBSERVATION && observedAt >= dumpAt
+    && Date.parse(lastAlive) - Date.parse(observedAt) <= MAX_REGISTER_GAP_MS;
+}
+
+/** Latest verified activity is a lower bound on how long the source remained alive. */
+export async function recoveryActivity(store: ActivityStore, dumpAt: string, identity?: {
+  target: Challenge; ancestors?: string[]; key: Buffer;
+}): Promise<{ lastAlive: string; certain: boolean }> {
+  let lastAlive = dumpAt;
+  let certain = true;
+  const observe = (time: string | null) => { if (time && time > lastAlive) lastAlive = time; };
+
+  for (const directory of ['db/paired', 'db']) {
+    try {
+      const names = (await store.files(directory)).sort().reverse();
+      for (const manifests of [false, true]) {
+        for (const name of names) {
+          if (name.endsWith('.manifest.json') !== manifests) continue;
+          const dumpName = manifests ? name.slice(0, -'.manifest.json'.length) : name;
+          const time = backupTime(dumpName);
+          if (!time) continue;
+          try {
+            if (manifests) observe(await manifestTime(store, `${directory}/${name}`, dumpName));
+            else {
+              // Backup retention keeps the dump objects and sidecars separate. Reading
+              // just the object's size avoids downloading a full archive for a timestamp.
+              const bytes = await store.fileSize(`${directory}/${name}`);
+              if (bytes === null || bytes <= 0) throw new RegisterError('Listed off-site database dump is unavailable.');
+              observe(time);
+            }
+            break;
+          } catch {
+            certain = false;
+          }
+        }
+      }
+    } catch {
+      certain = false;
+    }
+  }
+  try {
+    observe(await manifestTime(store, 'drive/manifest.json'));
+  } catch {
+    certain = false;
+  }
+
+  if (identity) {
+    const { target, ancestors, key } = identity;
+    const archived = ancestors && [...ancestors, target.generation];
+    let generationIds = [target.generation];
+    try {
+      generationIds = [...new Set([...generationIds, ...(await store.generationNames(lineagePath(target.lineage))).filter(uuid)])];
+    } catch {
+      certain = false;
+    }
+    for (const generation of generationIds) {
+      const directory = heartbeatDir({ lineage: target.lineage, generation });
+      try {
+        for (const file of newestHeartbeats(await store.files(directory))) {
+          try {
+            const path = `${directory}/${file}`;
+            const bytes = await store.read(path);
+            if (!bytes) throw new RegisterError('Listed off-site heartbeat is unavailable.');
+            const heartbeat = parseHeartbeat(decrypt(bytes, key, path));
+            if (path !== `${heartbeatDir(heartbeat)}/${heartbeatFilename(heartbeat)}`) {
+              throw new RegisterError('Off-site heartbeat path does not match its contents.');
+            }
+            const history = [...heartbeat.ancestors, heartbeat.generation];
+            const relevant = archived ? prefixOf(archived, history) || prefixOf(history, archived) : history.includes(target.generation);
+            if (!relevant) {
+              certain = false;
+              break;
+            }
+            observe(heartbeat.observedAt);
+            break;
+          } catch {
+            certain = false;
+          }
+        }
+      } catch {
+        certain = false;
+      }
+    }
+  }
+  return { lastAlive, certain };
+}
+
 export function newestProgress(files: string[]): string[] {
   const current = files.filter(name => /^[0-9]{10,15}-(0|[1-9][0-9]{0,18})\.gcm$/.test(name))
     .sort((left, right) => {
@@ -380,7 +548,8 @@ function mergeProgress(latest: Progress, observations: Progress[]): Progress {
 }
 
 /** An unreadable newest object never licenses an older one to release the hold on its own. */
-export async function recoveryProgress(store: RegisterStore, target: Challenge, key: Buffer, dumpAt: string, archivedAncestors?: string[]): Promise<{
+export async function recoveryProgress(store: RegisterStore, target: Challenge, key: Buffer, dumpAt: string,
+  archivedAncestors?: string[], lastAlive = dumpAt): Promise<{
   lastKnown: Progress | null;
   usable: boolean;
 }> {
@@ -441,7 +610,7 @@ export async function recoveryProgress(store: RegisterStore, target: Challenge, 
     uncertain = true;
   }
   const lastKnown = mergeProgress(newest, observations);
-  return { lastKnown, usable: !uncertain && newest.observedAt !== LEGACY_OBSERVATION && newest.observedAt >= dumpAt };
+  return { lastKnown, usable: !uncertain && qualifiesObservation(newest.observedAt, dumpAt, lastAlive) };
 }
 
 export function checkedCounters(value: unknown, target: Challenge, known: Register | null, required: boolean) {
@@ -502,7 +671,7 @@ export async function verifySealSource(store: RegisterStore, snapshot: unknown, 
   await checkProgress(store, candidate, key);
 }
 
-async function publishImmutable(store: RegisterStore, path: string, value: unknown, key: Buffer, conflict: string) {
+async function publishImmutable(store: Pick<RegisterStore, 'read' | 'publish'>, path: string, value: unknown, key: Buffer, conflict: string) {
   const canonical = json(value);
   const existing = await store.read(path);
   if (existing) {

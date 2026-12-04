@@ -424,7 +424,7 @@ unit file yet).*
 
 ### Registre hors site des numéros émis / Off-site issued-number register
 
-Chaque minute et après chaque sauvegarde nocturne, Mosaid envoie à `BACKUP_REMOTE` le plus grand
+Toutes les cinq minutes et après chaque sauvegarde nocturne, Mosaid envoie à `BACKUP_REMOTE` le plus grand
 numéro connu de chaque série de chaque société. Une série correspond à un type de document et une
 année, à une famille de pièces et un marché, à un journal et un exercice, ou à un carnet de chèques
 ou de LCN. Les carnets comprennent les formules réservées, imprimées, émises ou annulées. Un objet
@@ -437,27 +437,20 @@ alerte et le minuteur réessaie. La sauvegarde de la base déjà transférée re
 doit prendre en charge le renommage ou la copie côté serveur. La limite par objet chiffré est de
 64 Mio. Une erreur de taille ou de transfert apparaît dans le journal du service.
 
-Sur une installation existante, après migration et mise à jour des images API et ops, installez
-les unités de cette version dans un shell d’administration à la racine du dépôt.
+`deploy/install.sh`, appelé par le déploiement, installe les quatre unités systemd, démarre
+les deux minuteurs, lance une première publication et vérifie son état. Le contrôle indépendant
+s’exécute chaque minute. À chaque passage sur l’émetteur, il dépose sur la boîte un petit
+signal de vie horodaté et authentifié. Ce signal reste indépendant du transfert des numéros,
+y compris quand le minuteur de publication est arrêté.
 
-```bash
-MOSAID_DIR="$(pwd -P)"
-for unit in mosaid-issue-register.service mosaid-issue-register.timer mosaid-issue-register-check.service mosaid-issue-register-check.timer; do
-  sed "s|@MOSAID_DIR@|$MOSAID_DIR|g" "deploy/systemd/$unit" > "/etc/systemd/system/$unit"
-done
-systemctl daemon-reload
-systemctl enable --now mosaid-issue-register.timer mosaid-issue-register-check.timer
-deploy/mosaid.sh issue-register publish
-deploy/mosaid.sh check-issue-register
-```
-
-Le contrôle indépendant alerte si le minuteur de publication est arrêté ou si la dernière
+Le contrôle alerte si le minuteur de publication est arrêté ou si la dernière
 observation vérifiée sur la boîte date de plus de 15 minutes. Consultez
 `journalctl -u mosaid-issue-register -u mosaid-issue-register-check`.
 Le test de fumée et le champ `issueRegister.status` de `/healthz` indiquent `healthy`, `stale`,
 `timer_stopped`, `unverified` ou `held`. Ce dernier état désigne une cible restaurée encore
 bloquée. Le contrôle de disponibilité de l’API continue de vérifier la base. Une URL de supervision
-extérieure peut être configurée dans `ISSUE_REGISTER_HEARTBEAT_URL`.
+extérieure peut également être configurée dans `ISSUE_REGISTER_HEARTBEAT_URL`. Le signal de vie
+sur la boîte utilise les paramètres de sauvegarde existants.
 
 ### Réouverture de la numérotation après perte de la source / Source-lost numbering recovery
 
@@ -489,20 +482,27 @@ unset AGE_IDENTITY
 "${dc[@]}" up -d --wait api
 ```
 
-**Avec le registre hors site.** Sur la cible restaurée et migrée, exécutez la commande suivante.
-Elle lit le dernier registre authentifié de la filiation du dump. Pour chaque série, elle retient
-le maximum du dump et du registre, y compris pour une série utilisée pour la première fois après
-la sauvegarde. L’observation doit au moins couvrir l’heure du dump. Si des pièces ou un carnet
-attestent d’émissions ultérieures à l’observation, incluez-les avec le fichier contrôlé ci-dessous.
-Le serveur source peut rester indisponible.
+**Avec le registre hors site.** Sur la cible restaurée et migrée, lancez la commande suivante.
+Elle affiche en UTC l’heure de publication du registre, la dernière heure d’activité connue de la
+source et l’écart entre les deux. Cette dernière heure est la plus récente parmi le dump restauré,
+les sauvegardes et manifestes hors site et le signal de vie indépendant. Le serveur source peut
+rester indisponible.
 
 ```bash
 deploy/mosaid.sh issue-register resume
 ```
 
-**Avec le fichier du lead.** Utilisez ce chemin si le registre manque, est illisible, précède le dump,
-ou si le dump est antérieur à l’installation du registre. Un registre utilisable peut également être
-complété par ce fichier. Générez un inventaire propre à cette restauration dans un répertoire privé.
+Vérifiez ces heures et saisissez `yes` pour confirmer la réouverture. Pour une exécution sans terminal,
+relancez la commande avec `--confirm` après lecture du bilan. Une publication antérieure au dump
+ou en retard de **plus de 15 minutes** sur la dernière activité connue maintient le blocage, même
+avec `--confirm`. Par exemple, un registre publié à 08 h 05 pour un dump de 08 h est périmé si le
+dernier signal de vie date de 11 h 05. Pour un registre utilisable, la reprise retient le maximum
+du dump et du registre pour chaque série. Si les pièces ou un carnet attestent d’émissions plus
+récentes, ajoutez leurs numéros avec le fichier contrôlé.
+
+**Avec le fichier du lead.** Utilisez ce chemin si le registre manque, est illisible ou périmé,
+si les données d’activité hors site sont illisibles, ou si le dump précède l’installation du registre.
+Générez un inventaire propre à cette restauration dans un répertoire privé.
 
 ```bash
 umask 077
@@ -531,13 +531,14 @@ connu, un fichier incomplet ou une cible différente font échouer toute la repr
 pièces du rapprochement avec le fichier dans le dossier d’incident privé.
 
 ```bash
-deploy/mosaid.sh issue-register resume --counters-stdin < counters.json
+deploy/mosaid.sh issue-register resume --counters-stdin --confirm < counters.json
 ```
 
 Les planchers et l’ouverture de la numérotation sont validés dans une seule transaction. Le journal
 de reprise conserve pour chaque série son identité, le dernier numéro du dump, celui de reprise et
-leur différence, avec le motif exact `reprise après restauration`. L’audit de la société présente
-ces données pour les séries qui lui appartiennent. Le rapprochement d’un journal comptable signale
+leur différence, avec le motif exact `reprise après restauration`. Il enregistre aussi l’heure
+de publication du registre utilisé, si elle est connue, et la dernière activité connue de la source.
+L’audit de la société présente ces données pour ses séries. Le rapprochement d’un journal comptable signale
 les écritures à retrouver. Les formules de carnet couvertes par le plancher restent indisponibles.
 Sur la cible de production rouverte, publiez le premier suivi et créez une nouvelle sauvegarde.
 
@@ -569,7 +570,8 @@ deploy/mosaid.sh issue-register seal --source-project mosaid --restored-project 
 La commande contrôle le projet effectif et la preuve de restauration signée avant de retirer
 l’émetteur. Une demande d’exercice est refusée sur un serveur de production. En cas d’interruption
 du transfert, répétez la commande avec le même fichier. Sur la cible de reprise nommée, terminez
-par `deploy/mosaid.sh issue-register resume --sealed`, puis publiez et sauvegardez la cible.
+par `deploy/mosaid.sh issue-register resume --sealed`, vérifiez les heures et confirmez.
+Publiez ensuite le registre de la cible et sauvegardez sa base.
 Pour une copie de test dont le retrait est attesté, la commande peut indiquer
 `numbering_register_delete_retired_test_company`. Vérifiez en privé l’UUID dans
 `app.test_companies` et le suffixe `(copie test)` avant d’utiliser la commande existante

@@ -278,9 +278,11 @@ latest_revision="$(psql_su -q -c "SELECT app.numbering_register_snapshot()->>'re
 
 # Save test-only evidence to construct an authenticated stale snapshot after the source stops.
 psql_su -q -c "SELECT app.numbering_register_snapshot()" > "$LT/numbering-progress.json"
-if "${DC[@]}" run --rm -T ops /srv/deploy/issue-register-health.sh check stopped; then
+if "${DC[@]}" run --rm -T ops /srv/deploy/issue-register-health.sh check stopped >"$LT/register-watchdog.log" 2>&1; then
   echo "stopped register timer did not alert" >&2; exit 1
 fi
+grep -Fq 'the publisher timer is stopped' "$LT/register-watchdog.log"
+grep -F 'Off-site source heartbeat verified.' "$LT/register-watchdog.log"
 register_health() {
   local service="$1"
   shift
@@ -365,7 +367,17 @@ psql_su -q -c "SELECT app.numbering_register_snapshot()" > "$LT/numbering-progre
 "${DC[@]}" --profile ops down
 [[ -z "$("${DC[@]}" ps --status running -q db)" ]]
 "${DRILL_DC[@]}" up -d --wait api
-drill_register resume
+# A real fresh proof is displayed without releasing the hold if nobody confirms.
+if drill_register resume </dev/null >"$LT/register-preview.log" 2>&1; then
+  echo "unconfirmed recovery reported success" >&2; exit 1
+fi
+grep -Fq 'Selected dump UTC ' "$LT/register-preview.log"
+grep -Fq 'Register publication UTC ' "$LT/register-preview.log"
+grep -Fq 'Recovery was not confirmed.' "$LT/register-preview.log"
+[[ "$(register_health api "${DRILL_DC[@]}")" == held ]]
+[[ "$(drill_psql -c "SELECT to_regnamespace('numbering_recovery_hold') IS NOT NULL")" == t ]]
+if drill_psql -c "$issue_number" >/dev/null 2>&1; then echo 'unconfirmed review allowed issuance' >&2; exit 1; fi
+drill_register resume --confirm
 [[ "$(drill_psql -c "$issue_number")" == 4 ]]
 [[ "$(drill_psql -c "SELECT to_regnamespace('numbering_recovery_hold') IS NULL")" == t ]]
 [[ "$(register_health api "${DRILL_DC[@]}")" != held ]]
@@ -376,7 +388,7 @@ latest_issued() {
 }
 fresh_audit="$(audit_count)"
 drill_register publish
-[[ "$(drill_register resume)" == "Checked recovery evidence already applied. Numbering is available." ]]
+[[ "$(drill_register resume --confirm | tail -n1)" == "Checked recovery evidence already applied. Numbering is available." ]]
 [[ "$(audit_count)" == "$fresh_audit" && "$(latest_issued)" == 4 ]]
 # This first disaster simulation ends here. Preserve its verified progress out of the
 # way so the second test independently restores the same original source lineage.
@@ -388,22 +400,25 @@ docker run --rm -v "$MOSAID_FAKEBOX":/remote "$OPS" mv \
 echo "source-offline register resumed at next number"
 
 step "6b. explicit database-only restore from the older unpaired layout"
-# Change only the synthetic backup box to the pre-paired layout. The archive and file
-# bytes remain from the earlier night; the legacy latest carries its actual creation time.
-docker run --rm -i -v "$MOSAID_FAKEBOX":/remote "$OPS" node - "$second_dump" "$failed_dump" <<'LEGACY'
+# Create disposable hours-old aliases of the real archives, rebinding their checksums.
+# This exercises the unpaired layout and an hours-long outage without changing any host clock.
+legacy_source="$(date -u -d '6 hours ago' +mosaid-%Y%m%dT%H%M%SZ.dump.age)"
+legacy_target="$(date -u -d '5 hours ago' +mosaid-%Y%m%dT%H%M%SZ.dump.age)"
+docker run --rm -i -v "$MOSAID_FAKEBOX":/remote "$OPS" node - "$second_dump" "$failed_dump" "$legacy_source" "$legacy_target" <<'LEGACY'
 const fs = require('node:fs');
-const [source, target] = process.argv.slice(2);
+const [source, target, earlier, selected] = process.argv.slice(2);
 const paired = '/remote/db/paired/';
 const manifest = JSON.parse(fs.readFileSync(paired + source + '.manifest.json', 'utf8'));
 fs.renameSync('/remote/drive/manifest.json', '/remote/drive/full-before-legacy.json');
-for (const name of [source, target]) {
-  for (const suffix of ['', '.sha256']) fs.renameSync(paired + name + suffix, '/remote/db/' + name + suffix);
+for (const [name, alias] of [[source, earlier], [target, selected]]) {
+  fs.copyFileSync(paired + name, '/remote/db/' + alias, fs.constants.COPYFILE_EXCL);
+  const sha = fs.readFileSync(paired + name + '.sha256', 'utf8').split(' ')[0];
+  fs.writeFileSync('/remote/db/' + alias + '.sha256', sha + '  ' + alias + '\n', { flag: 'wx' });
 }
-fs.renameSync(paired + source + '.manifest.json', paired + source + '.manifest.before-legacy');
 delete manifest.databaseDump;
 delete manifest.missingTest;
 delete manifest.missingPlaceholder;
-const stamp = /mosaid-(\d{4})(\d\d)(\d\d)T(\d\d)(\d\d)(\d\d)Z/.exec(source);
+const stamp = /mosaid-(\d{4})(\d\d)(\d\d)T(\d\d)(\d\d)(\d\d)Z/.exec(earlier);
 manifest.createdAt = stamp[1] + '-' + stamp[2] + '-' + stamp[3] + 'T' + stamp[4] + ':' + stamp[5] + ':' + stamp[6] + '.000Z';
 for (const file of manifest.files) {
   if (!file.blobVersion) continue;
@@ -413,20 +428,17 @@ for (const file of manifest.files) {
 }
 fs.writeFileSync('/remote/drive/manifest.json', JSON.stringify(manifest));
 LEGACY
+second_dump="$legacy_source"
+failed_dump="$legacy_target"
 restore_db_only_drill
 
-docker run --rm -i -v "$MOSAID_FAKEBOX":/remote "$OPS" node - "$second_dump" "$failed_dump" <<'DATED'
-const fs = require('node:fs');
-const [source, target] = process.argv.slice(2);
-for (const name of [source, target]) {
-  for (const suffix of ['', '.sha256']) fs.renameSync('/remote/db/' + name + suffix, '/remote/db/paired/' + name + suffix);
-}
-fs.renameSync('/remote/db/paired/' + source + '.manifest.before-legacy', '/remote/db/paired/' + source + '.manifest.json');
-fs.renameSync('/remote/drive/full-before-legacy.json', '/remote/drive/manifest.json');
-DATED
-[[ "$(docker run --rm -v "$MOSAID_FAKEBOX":/remote:ro "$OPS" cat /remote/drive/manifest.json | json_field databaseDump)" == "$last_full" ]]
-
 step "6c. stale progress needs checked counters while the original source is offline"
+# Hide the current-day pairs while exercising the historical outage so their dates do not
+# outrank the signed simulated heartbeat. Keep the original artifacts for the sealed drill.
+docker run --rm -v "$MOSAID_FAKEBOX":/remote "$OPS" bash -ec '
+  mv /remote/db/paired /remote/db/.paired-before-outage
+  mkdir /remote/db/paired
+'
 [[ -z "$("${DC[@]}" ps --status running -q db)" ]]
 target="$(drill_register target)"
 assert_drill_hold() {
@@ -437,9 +449,9 @@ assert_drill_hold() {
   fi
 }
 # Preserve the actual fresh register. In the disposable fake box only, re-encrypt the
-# authentic source snapshot with an earlier observation time to test stale provenance.
+# authentic source snapshot and its later independent heartbeat to show the post-publication outage.
 docker run --rm -v "$MOSAID_FAKEBOX":/remote "$OPS" mv /remote/issued-number-register /remote/.fresh-issued-number-register
-if drill_register resume; then
+if drill_register resume --confirm; then
   echo "missing authenticated register released numbering" >&2; exit 1
 fi
 assert_drill_hold
@@ -449,10 +461,11 @@ node -e '
   if (!snapshot.series.documents.some(r=>r.company_id===id && r.doc_type==="sales_invoice"
     && r.year===2077 && r.number===3)) process.exit(1);
 ' "$register_company" "$LT/numbering-progress.json"
-"${DRILL_DC[@]}" run --rm -T -e "DRILL_STALE_SOURCE_DUMP=$failed_dump" ops node_modules/.bin/tsx -e '
+outage_times="$("${DRILL_DC[@]}" run --rm -T -e "DRILL_OUTAGE_DUMP=$failed_dump" ops node_modules/.bin/tsx -e '
+  import { rejects } from "node:assert/strict";
   import { mkdir, readFile, readdir, writeFile } from "node:fs/promises";
   import { dirname } from "node:path";
-  import { publishRegister, registerKey } from "./src/cli/issue-register-transport.ts";
+  import { publishHeartbeat, publishRegister, registerKey } from "./src/cli/issue-register-transport.ts";
   const dir = path => "/remote/" + path;
   const list = async path => {
     try { return await readdir(dir(path)); } catch (error) { if (error.code === "ENOENT") return []; throw error; }
@@ -465,16 +478,38 @@ node -e '
   async function main() {
     let body = ""; for await (const chunk of process.stdin) body += chunk;
     const snapshot = JSON.parse(body);
-    const [, y, m, d, h, min, sec] = /mosaid-(\d{4})(\d\d)(\d\d)T(\d\d)(\d\d)(\d\d)Z/.exec(process.env.DRILL_STALE_SOURCE_DUMP);
-    snapshot.observedAt = new Date(Date.UTC(+y, +m - 1, +d, +h, +min, +sec) - 16 * 60 * 1000).toISOString();
-    await publishRegister(store, snapshot, registerKey(Buffer.from(process.env.FILES_MASTER_KEY, "base64")));
+    const [, y, m, d, h, min, sec] = /mosaid-(\d{4})(\d\d)(\d\d)T(\d\d)(\d\d)(\d\d)Z/.exec(process.env.DRILL_OUTAGE_DUMP);
+    const dumpAt = Date.UTC(+y, +m - 1, +d, +h, +min, +sec);
+    snapshot.observedAt = new Date(dumpAt + 180000).toISOString();
+    const {lineage,generation,ancestors} = snapshot;
+    const key = registerKey(Buffer.from(process.env.FILES_MASTER_KEY, "base64"));
+    await publishRegister(store, snapshot, key);
+    const unavailable = new Error("synthetic register publication outage");
+    const outageStore = { ...store, async publish(path, bytes) {
+      if (path.includes("/progress/")) throw unavailable;
+      await store.publish(path, bytes);
+    } };
+    let lastAlive;
+    for (const hour of [1, 2, 3]) {
+      lastAlive = new Date(dumpAt + hour * 3600000).toISOString();
+      await rejects(publishRegister(outageStore, { ...snapshot, observedAt: lastAlive }, key), error => error === unavailable);
+      await publishHeartbeat(outageStore, { version: 1, lineage, generation, ancestors, observedAt: lastAlive }, key);
+    }
+    console.error("three hourly register publications failed while all three source heartbeats reached the box");
+    console.log(snapshot.observedAt + " " + lastAlive);
   }
   main().catch(() => { console.error("could not build synthetic stale register"); process.exitCode = 1; });
-' < "$LT/numbering-progress.json"
+' < "$LT/numbering-progress.json")"
+read -r published_at last_alive_at <<< "$outage_times"
+[[ "$published_at" < "$last_alive_at" ]]
 
-if drill_register resume; then
+if drill_register resume --confirm >"$LT/register-outage.log" 2>&1; then
   echo "stale authenticated register released numbering" >&2; exit 1
 fi
+grep -Fq "Register publication UTC $published_at" "$LT/register-outage.log"
+grep -Fq "Source last alive UTC $last_alive_at" "$LT/register-outage.log"
+grep -Fq "Register gap 10620 seconds" "$LT/register-outage.log"
+grep -E '^(Selected dump UTC|Register publication UTC|Source last alive UTC|Register gap) ' "$LT/register-outage.log"
 assert_drill_hold
 # Start with the held database's complete scope list. The fixture's reviewed
 # books confirm one newly issued series beyond the dump, so add/update that scope.
@@ -494,18 +529,32 @@ make_checked_counters() {
   ' "$register_company" "$1" "$LT/checked-counters-template.json"
 }
 make_checked_counters 2 > "$LT/lower-checked-counters.json"
-if drill_register resume --counters-stdin < "$LT/lower-checked-counters.json" >"$LT/lower-checked-counters.log" 2>&1; then
+if drill_register resume --confirm --counters-stdin < "$LT/lower-checked-counters.json" >"$LT/lower-checked-counters.log" 2>&1; then
   echo "checked file lowered an authenticated series" >&2; exit 1
 fi
 grep -Fq 'Counters file lowers a known issued-number floor.' "$LT/lower-checked-counters.log"
 assert_drill_hold
+make_checked_counters 8 > "$LT/verified-checked-counters.json"
+drill_register resume --confirm --counters-stdin < "$LT/verified-checked-counters.json"
+chronology="$(drill_psql -c "SELECT
+  to_char(register_published_at AT TIME ZONE 'UTC','YYYY-MM-DD\"T\"HH24:MI:SS.MS\"Z\"') || '|' ||
+  to_char(source_last_alive_at AT TIME ZONE 'UTC','YYYY-MM-DD\"T\"HH24:MI:SS.MS\"Z\"')
+  FROM numbering_register.recovery_audit WHERE family='documents' AND company_id='$register_company'
+    AND scope->>'doc_type'='sales_invoice' AND scope->>'year'='2077'")"
+[[ "$chronology" == "$published_at|$last_alive_at" ]]
+[[ "$(drill_psql -c "$issue_number")" == 9 ]]
+echo "checked recovery audited the register observation and the later source heartbeat"
+
+# A fresh restore of the same archive separately proves counters-only recovery.
+restore_db_only_drill
+drill_register counters-template > "$LT/checked-counters-template.json"
 docker run --rm -v "$MOSAID_FAKEBOX":/remote "$OPS" bash -ec '
   mv /remote/issued-number-register /remote/.stale-issued-number-register
   [[ ! -e /remote/issued-number-register && -d /remote/.fresh-issued-number-register ]]
 '
 [[ -z "$("${DC[@]}" ps --status running -q db)" ]]
 make_checked_counters 8 > "$LT/verified-checked-counters.json"
-drill_register resume --counters-stdin < "$LT/verified-checked-counters.json"
+drill_register resume --confirm --counters-stdin < "$LT/verified-checked-counters.json"
 [[ "$(drill_psql -c "$issue_number")" == 9 ]]
 [[ "$(register_health api "${DRILL_DC[@]}")" != held ]]
 [[ -z "$("${DC[@]}" ps --status running -q db)" ]]
@@ -515,7 +564,7 @@ drill_audit="$(drill_psql -c "SELECT dump_floor || '|' || restart_floor || '|' |
 [[ "$drill_audit" == '0|8|8|reprise après restauration' ]]
 checked_audit="$(audit_count)"
 drill_register publish
-[[ "$(drill_register resume --counters-stdin < "$LT/verified-checked-counters.json")" == \
+[[ "$(drill_register resume --confirm --counters-stdin < "$LT/verified-checked-counters.json" | tail -n1)" == \
   "Checked recovery evidence already applied. Numbering is available." ]]
 [[ "$(audit_count)" == "$checked_audit" && "$(latest_issued)" == 9 ]]
 # Bring back the original authenticated ancestry alongside the new checked generation.
@@ -524,6 +573,13 @@ docker run --rm -v "$MOSAID_FAKEBOX":/remote "$OPS" bash -ec '
   [[ -d /remote/.stale-issued-number-register ]]
 '
 echo "source-offline checked maximum resumed at next number"
+
+docker run --rm -v "$MOSAID_FAKEBOX":/remote "$OPS" bash -ec '
+  rmdir /remote/db/paired
+  mv /remote/db/.paired-before-outage /remote/db/paired
+  mv /remote/drive/full-before-legacy.json /remote/drive/manifest.json
+'
+[[ "$(docker run --rm -v "$MOSAID_FAKEBOX":/remote:ro "$OPS" cat /remote/drive/manifest.json | json_field databaseDump)" == "$last_full" ]]
 
 step "6d. optional sealed terminal from a disposable previously restored source"
 # Repair only the two synthetic drift rows on this promoted drill so it can make a complete pair.
@@ -546,7 +602,7 @@ next_psql() { "${NEXT_DRILL_DC[@]}" exec -T db psql -X -qAt -h 127.0.0.1 -U post
 proof="$(next_register target --for-seal)"
 next_target="$(next_register target)"
 assert_no_sealed_resume() {
-  if next_register resume --sealed || next_psql -c "$issue_number" >/dev/null 2>&1; then
+  if next_register resume --confirm --sealed || next_psql -c "$issue_number" >/dev/null 2>&1; then
     echo "the restored target accepted incomplete sealed evidence" >&2; exit 1
   fi
   [[ "$(next_psql -c "SELECT to_regnamespace('numbering_recovery_hold') IS NOT NULL")" == t ]]
@@ -578,8 +634,8 @@ assert_no_sealed_resume
 docker run --rm -v "$MOSAID_FAKEBOX":/remote "$OPS" bash -ec 'head -c 20 "/remote/$1.intact" > "/remote/$1"' -- "$retired_path"
 assert_no_sealed_resume
 docker run --rm -v "$MOSAID_FAKEBOX":/remote "$OPS" mv -- "/remote/$retired_path.intact" "/remote/$retired_path"
-next_register resume --sealed
-next_register resume --sealed
+next_register resume --confirm --sealed
+next_register resume --confirm --sealed
 [[ "$(next_psql -c "SELECT to_regnamespace('numbering_recovery_hold') IS NULL")" == t ]]
 [[ "$(next_psql -c "$issue_number")" == 11 ]]
 next_register publish

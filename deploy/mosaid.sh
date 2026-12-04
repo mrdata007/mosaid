@@ -9,7 +9,7 @@
 #   deploy/mosaid.sh smoke     check the live site from this machine (deploy/scripts/smoke.sh)
 #   deploy/mosaid.sh backup    nightly backup (database dump + Drive copy -> backup box)
 #   deploy/mosaid.sh check-backup  dead-man check: alert when the last good backup is too old
-#   deploy/mosaid.sh issue-register publish|target|progress|seal|resume  off-site numbered series
+#   deploy/mosaid.sh issue-register publish|heartbeat|target|progress|seal|resume  off-site numbered series
 #   deploy/mosaid.sh check-issue-register  independently check publisher timer and last verified transfer
 #   deploy/mosaid.sh purge-drive [--dry-run]  nightly Drive purge (keeping periods, 0101)
 #   deploy/mosaid.sh purge-demo-requests [--dry-run]  nightly purge of demo requests older than 12 months (0192)
@@ -209,11 +209,18 @@ case "$cmd" in
   smoke) MOSAID_ENV_FILE="$MOSAID_ENV_FILE" "$HERE/scripts/smoke.sh" ;;
   backup) with_beat backup "${COMPOSE[@]}" run --rm -T ops /srv/deploy/backup.sh ;;
   check-backup) with_beat backup_check "${COMPOSE[@]}" run --rm -T ops /srv/deploy/check-backup.sh ;;
-  issue-register) "${COMPOSE[@]}" run --rm -T --no-deps -e "MOSAID_OPS_PROJECT=$PROJECT" -e MOSAID_ALLOW_DRILL_SEAL_SOURCE ops /srv/deploy/issue-register.sh "$@" ;;
+  issue-register)
+    register_tty=(-T)
+    if [[ "${1:-}" == resume && -t 0 && -t 1 ]]; then
+      # Interactive restore previews can ask for consent. Scripts must use --confirm.
+      register_tty=()
+    fi
+    "${COMPOSE[@]}" run --rm "${register_tty[@]}" --no-deps -e "MOSAID_OPS_PROJECT=$PROJECT" -e MOSAID_ALLOW_DRILL_SEAL_SOURCE ops /srv/deploy/issue-register.sh "$@"
+    ;;
   check-issue-register)
     timer=stopped
     if systemctl is-active --quiet mosaid-issue-register.timer; then timer=active; fi
-    "${COMPOSE[@]}" run --rm -T --no-deps ops /srv/deploy/issue-register-health.sh check "$timer"
+    "${COMPOSE[@]}" run --rm -T --no-deps -e "MOSAID_OPS_PROJECT=$PROJECT" ops /srv/deploy/issue-register-health.sh check "$timer"
     ;;
   purge-drive) with_beat purge_drive "${COMPOSE[@]}" run --rm -T -w /srv/api ops node_modules/.bin/tsx src/cli/purge-drive.ts "$@" ;;
   purge-demo-requests) with_beat purge_demo_requests "${COMPOSE[@]}" run --rm -T -w /srv/api ops node_modules/.bin/tsx src/cli/purge-demo-requests.ts "$@" ;;

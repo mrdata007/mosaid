@@ -85,6 +85,8 @@ CREATE TABLE numbering_register.recovery_audit (
   dump_floor numeric NOT NULL,
   restart_floor numeric NOT NULL,
   gap numeric NOT NULL,
+  register_published_at timestamptz,
+  source_last_alive_at timestamptz NOT NULL,
   reason text NOT NULL CHECK (reason = 'reprise après restauration'),
   at timestamptz NOT NULL DEFAULT clock_timestamp(),
   PRIMARY KEY (target, family, scope),
@@ -537,7 +539,8 @@ REVOKE ALL ON FUNCTION numbering_register.scopes(jsonb), numbering_register.vali
   FROM PUBLIC, app_owner, app_user, app_auth;
 
 CREATE FUNCTION app.numbering_register_resume(
-  p_register jsonb, p_counters jsonb, p_lower_bound_only boolean DEFAULT false
+  p_register jsonb, p_counters jsonb, p_lower_bound_only boolean DEFAULT false,
+  p_source_last_alive_at timestamptz DEFAULT NULL
 ) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SET search_path = pg_catalog, pg_temp AS $$
 DECLARE
@@ -552,6 +555,9 @@ DECLARE
   source_ancestors uuid[];
   source_chain uuid[];
   archived_position integer;
+  dump_at timestamptz;
+  register_at timestamptz;
+  last_alive_at timestamptz;
   on_time boolean := false;
   retired_ids uuid[] := '{}';
   blocked_retirement uuid;
@@ -561,8 +567,12 @@ DECLARE
 BEGIN
   PERFORM pg_advisory_xact_lock(17401206, 1267);
   SELECT * INTO STRICT w FROM numbering_register.writer WHERE singleton FOR UPDATE;
+  IF p_source_last_alive_at IS NOT NULL AND NOT isfinite(p_source_last_alive_at) THEN
+    RAISE EXCEPTION 'numbering_register_invalid_source_last_alive';
+  END IF;
   digest := sha256(convert_to(jsonb_build_object(
-    'register',p_register - 'observedAt','counters',p_counters,'lower_bound_only',p_lower_bound_only)::text,'UTF8'));
+    'register',p_register - 'observedAt','counters',p_counters,'lower_bound_only',p_lower_bound_only,
+    'source_last_alive_at',p_source_last_alive_at AT TIME ZONE 'UTC')::text,'UTF8'));
   IF to_regnamespace('numbering_recovery_hold') IS NULL THEN
     IF w.sealed_register IS NULL AND w.recovered_digest = digest THEN RETURN w.recovered_target; END IF;
     RAISE EXCEPTION 'numbering_register_target_requires_hold';
@@ -571,6 +581,9 @@ BEGIN
     RAISE EXCEPTION 'numbering_register_target_challenge_required';
   END IF;
   info := app.numbering_register_restore_info();
+  dump_at := (info->>'dumpAt')::timestamptz;
+  -- The verified dump itself is a lower bound on the source's last known activity.
+  last_alive_at := greatest(dump_at,p_source_last_alive_at);
   chosen_target := app.numbering_register_target();
   result_generation := (chosen_target->>'target')::uuid;
   source_chain := array_append(w.ancestors,w.generation);
@@ -599,8 +612,12 @@ BEGIN
           '^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\.[0-9]{3}Z$',false) THEN
       RAISE EXCEPTION 'numbering_register_wrong_terminal';
     END IF;
+    -- The legacy transport carries authenticated floors but has no publication timestamp.
+    register_at := nullif(p_register->>'observedAt','1970-01-01T00:00:00.000Z')::timestamptz;
     on_time := NOT coalesce(p_lower_bound_only,true)
-           AND (p_register->>'observedAt')::timestamptz >= (info->>'dumpAt')::timestamptz;
+           AND register_at IS NOT NULL
+           AND register_at >= dump_at
+           AND register_at >= last_alive_at - interval '15 minutes';
     PERFORM numbering_register.validate_scopes(evidence,false);
     IF evidence ? 'retiredTestCompanies' THEN
       IF jsonb_typeof(evidence->'retiredTestCompanies') IS DISTINCT FROM 'array' THEN
@@ -714,17 +731,21 @@ BEGIN
     PERFORM app._cheque_refresh_book(touched_book.company_id,touched_book.book_id);
   END LOOP;
 
-  INSERT INTO numbering_register.recovery_audit(target,family,scope,company_id,dump_floor,restart_floor,gap,reason)
-  SELECT result_generation,family,scope,company_id,dump_floor,restart_floor,restart_floor-dump_floor,'reprise après restauration'
+  INSERT INTO numbering_register.recovery_audit
+    (target,family,scope,company_id,dump_floor,restart_floor,gap,register_published_at,source_last_alive_at,reason)
+  SELECT result_generation,family,scope,company_id,dump_floor,restart_floor,restart_floor-dump_floor,
+         register_at,last_alive_at,'reprise après restauration'
     FROM pg_temp.numbering_recovery_plan
   UNION ALL
-  SELECT result_generation,'recovery','{}',NULL,0,0,0,'reprise après restauration';
+  SELECT result_generation,'recovery','{}',NULL,0,0,0,register_at,last_alive_at,'reprise après restauration';
 
   INSERT INTO public.audit_log(company_id,table_name,row_id,action,old_row,new_row)
   SELECT a.company_id,'numbering_recovery',a.target::text || ':' || a.family || ':' || a.scope::text,'insert',
          jsonb_build_object('dump_floor',a.dump_floor),
          jsonb_build_object('reason',a.reason,'family',a.family,'scope',a.scope,'dump_floor',a.dump_floor,
-                            'restart_floor',a.restart_floor,'gap',a.gap)
+                            'restart_floor',a.restart_floor,'gap',a.gap,
+                            'register_published_at',numbering_register.utc_iso(a.register_published_at),
+                            'source_last_alive_at',numbering_register.utc_iso(a.source_last_alive_at))
     FROM numbering_register.recovery_audit a JOIN public.companies c ON c.id=a.company_id
    WHERE a.target=result_generation;
 
@@ -737,17 +758,17 @@ BEGIN
   RETURN chosen_target;
 END
 $$;
-REVOKE ALL ON FUNCTION app.numbering_register_resume(jsonb, jsonb, boolean) FROM PUBLIC, app_owner, app_user, app_auth;
+REVOKE ALL ON FUNCTION app.numbering_register_resume(jsonb, jsonb, boolean, timestamptz) FROM PUBLIC, app_owner, app_user, app_auth;
 
 -- Older callers can still apply a properly authenticated, explicitly sealed compact terminal.
-CREATE FUNCTION app.numbering_register_apply(p_register jsonb) RETURNS jsonb
+CREATE FUNCTION app.numbering_register_apply(p_register jsonb, p_source_last_alive_at timestamptz DEFAULT NULL) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SET search_path = pg_catalog, pg_temp AS $$
 BEGIN
   IF p_register->'terminal' IS DISTINCT FROM 'true'::jsonb THEN RAISE EXCEPTION 'numbering_register_wrong_terminal'; END IF;
-  RETURN app.numbering_register_resume(p_register,NULL);
+  RETURN app.numbering_register_resume(p_register,NULL,false,p_source_last_alive_at);
 END
 $$;
-REVOKE ALL ON FUNCTION app.numbering_register_apply(jsonb) FROM PUBLIC, app_owner, app_user, app_auth;
+REVOKE ALL ON FUNCTION app.numbering_register_apply(jsonb, timestamptz) FROM PUBLIC, app_owner, app_user, app_auth;
 
 -- The previous unauthenticated handshake is never allowed to fence a writer.
 CREATE FUNCTION app.numbering_register_seal(p_legacy_target jsonb) RETURNS jsonb

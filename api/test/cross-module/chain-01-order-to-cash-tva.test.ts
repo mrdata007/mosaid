@@ -12,6 +12,7 @@
 //   8. final: gapless numbers per type, aging = exact remainder, stock HT value, VAT return in BOTH regimes,
 //      accountant export reconciles to 0.00 MAD and the ledger trial balance is 0.
 //   9. restore from a dump, later issuance evidence and a checked counter, then post the next invoice.
+//   10. keep quotes held through a publisher outage until the lead reconciles the issued documents.
 //
 // After every step: document status / number, stock per store and lot, and the ledger: every entry the step
 // posted is balanced, the cumulative trial balance is 0, and the CGNC accounts moved are exactly the expected ones.
@@ -33,6 +34,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Role } from '../../../db/src/seed.js';
 import { createTestDb, type TestDb } from '../../../db/src/testing.js';
 import { seedInvoicing, type InvoicingCo } from '../../../db/test/fixtures/invoicing.js';
+import { countersTemplate, type Challenge } from '../../src/cli/issue-register-transport.js';
 import type { DbPool } from '../../src/db.js';
 import type { Session, SessionResolver } from '../../src/executor.js';
 import { buildServer } from '../../src/server.js';
@@ -81,7 +83,7 @@ async function restoreTarget(dumpAt: string) {
       dump_at timestamptz NOT NULL, project text NOT NULL, purpose text NOT NULL
     )`);
   await sql("INSERT INTO numbering_recovery_hold.context(dump_at,project,purpose) VALUES ($1,'chain-recovery','recovery')", [dumpAt]);
-  const [row] = await sql<{ target: object }>('SELECT app.numbering_register_target() AS target');
+  const [row] = await sql<{ target: Challenge }>('SELECT app.numbering_register_target() AS target');
   return row!.target;
 }
 /** Quantity of the item per (store, lot), only non-zero rows, as 'store|lot' -> '0.000'. */
@@ -674,5 +676,39 @@ describe('Chain 01 — order to cash + VAT', () => {
     expect(await op('invoices.post', sales, { invoiceId: id })).toMatchObject({ number: 8 });
     expect(await op('invoices.get', tok('finance'), { invoiceId: id })).toMatchObject({ status: 'posted', displayNumber: `FA-${year}-0008` });
     expect((await ledgerStep()).net).toEqual({ '3421': 12_000, '7124': -10_000, '4455': -2_000 });
+  });
+
+  it('step 10: a source heartbeat three hours after publication keeps the next quote held until reconciliation', async () => {
+    const sales = tok('ventes');
+    const { id } = await op<{ id: string }>('quotes.create', sales, {
+      customerId: customer, lines: [{ itemId: itemX, qty: 1, unitPriceCentimes: 10_000, vatRateBp: 2000 }],
+    });
+    const dumpAt = '2026-01-12T08:00:00.000Z';
+    const publishedAt = '2026-01-12T08:05:00.000Z';
+    const lastAliveAt = '2026-01-12T11:05:00.000Z';
+    const [row] = await sql<{ snapshot: { series: Record<string, unknown> } }>(
+      'SELECT app.numbering_register_snapshot() AS snapshot');
+    const register = { ...row!.snapshot, observedAt: publishedAt };
+    const target = await restoreTarget(dumpAt);
+    const resume = (counters: object | null) => sql(
+      'SELECT app.numbering_register_resume($1::jsonb,$2::jsonb,false,$3::timestamptz)',
+      [JSON.stringify(register), counters && JSON.stringify(counters), lastAliveAt]);
+    await expect(resume(null)).rejects.toThrow('numbering_register_checked_counters_required');
+    expect(await call('quotes.send', sales, { quoteId: id })).toEqual({ status: 409, body: { code: 'recovery_numbering_hold' } });
+
+    const checked = countersTemplate(target, register.series);
+    const quote = checked.series.documents!.find(scope =>
+      scope.company_id === C.co.companyId && scope.doc_type === 'quote' && scope.year === year);
+    expect(quote?.number).toBe(1);
+    // The lead verifies two more issued quotes during the publication outage.
+    const documents = checked.series.documents!.map(scope => scope === quote ? { ...scope, number: 3 } : scope);
+    await resume({ ...checked, checkedIssuedDocuments: true, checkedPhysicalBooks: true, series: { ...checked.series, documents } });
+    expect(await op('quotes.send', sales, { quoteId: id })).toMatchObject({ number: 4 });
+    const audit = await sql(`SELECT gap::int, reason,
+      register_published_at = $3::timestamptz AS publish_time_matches,
+      source_last_alive_at = $4::timestamptz AS last_alive_matches
+      FROM numbering_register.recovery_audit WHERE target=$1 AND company_id=$2 AND family='documents'
+        AND scope->>'doc_type'='quote' AND (scope->>'year')::int=$5`, [target.target, C.co.companyId, publishedAt, lastAliveAt, year]);
+    expect(audit).toEqual([{ gap: 2, reason: 'reprise après restauration', publish_time_matches: true, last_alive_matches: true }]);
   });
 });

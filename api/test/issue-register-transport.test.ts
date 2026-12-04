@@ -1,10 +1,11 @@
 import { createCipheriv } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import {
-  checkedCounters, countersTemplate, newestProgress, progressDir, progressFilename, publishRegister, readProgress,
-  readTerminal, recoveryProgress, registerKey, retirementPath,
+  checkedCounters, countersTemplate, heartbeatDir, heartbeatFilename, newestProgress, progressDir, progressFilename,
+  publishHeartbeat, publishRegister, qualifiesObservation, readProgress, readTerminal, recoveryActivity, recoveryProgress,
+  registerKey, retirementPath,
   terminalPath, verifySealSource,
-  type Challenge, type RegisterStore,
+  type ActivityStore, type Challenge, type RegisterStore,
 } from '../src/cli/issue-register-transport.js';
 
 const challenge: Challenge = {
@@ -36,8 +37,14 @@ const retiredPath = retirementPath(terminal);
 
 function fixture() {
   const objects = new Map<string, Buffer>();
-  const store: RegisterStore = {
+  const store: RegisterStore & ActivityStore = {
     async read(name) { return objects.get(name) ?? null; },
+    async fileSize(name) { return objects.get(name)?.length ?? null; },
+    async readHead(name, bytes) { return objects.get(name)?.subarray(0, bytes) ?? null; },
+    async files(directory) {
+      return [...objects.keys()].filter(name => name.startsWith(directory + '/'))
+        .map(name => name.slice(directory.length + 1)).filter(name => !name.includes('/'));
+    },
     async progressFiles(directory) {
       return newestProgress([...objects.keys()].filter(name => name.startsWith(directory + '/'))
         .map(name => name.slice(directory.length + 1)));
@@ -467,5 +474,81 @@ describe('off-site issued-number register', () => {
     });
     expect(template).toEqual({ version: 2, target: challenge, checkedIssuedDocuments: false, checkedPhysicalBooks: false, series: terminal.series });
     expect(() => checkedCounters(template, challenge, null, true)).toThrow('attest both');
+  });
+
+  it('rejects a register after the dump when independent source activity shows a multi-hour gap', async () => {
+    const { store } = await withProgress();
+    const dumpAt = '2026-12-04T13:50:00.000Z';
+    const heartbeat = { version: 1, lineage: challenge.lineage, generation: challenge.generation,
+      ancestors: [], observedAt: '2026-12-04T17:52:00.000Z' };
+    await publishHeartbeat(store, heartbeat, key);
+    const activity = await recoveryActivity(store, dumpAt, { target: challenge, ancestors: [], key });
+    expect(activity).toEqual({ lastAlive: heartbeat.observedAt, certain: true });
+    await expect(recoveryProgress(store, challenge, key, dumpAt, [], activity.lastAlive)).resolves.toMatchObject({
+      lastKnown: { observedAt: progress.observedAt }, usable: false,
+    });
+    expect(qualifiesObservation(progress.observedAt, dumpAt, '2026-12-04T14:07:00.000Z')).toBe(true);
+    expect(qualifiesObservation(progress.observedAt, dumpAt, '2026-12-04T14:07:00.001Z')).toBe(false);
+  });
+
+  it('takes both legacy and paired dump names and the actual Drive manifest creation time', async () => {
+    const { store, objects } = fixture();
+    const dumpAt = '2026-12-04T13:50:00.000Z';
+    const pairName = 'mosaid-20261204T154200Z.dump.age';
+    objects.set('db/mosaid-20261204T154100Z.dump.age', Buffer.from('archive'));
+    objects.set('db/paired/' + pairName, Buffer.from('archive'));
+    objects.set('db/paired/mosaid-20261304T165900Z.dump.age', Buffer.from('invalid date'));
+    await expect(recoveryActivity(store, dumpAt)).resolves.toEqual({ lastAlive: '2026-12-04T15:42:00.000Z', certain: true });
+    objects.set(`db/paired/${pairName}.manifest.json`, Buffer.from(JSON.stringify({ version: 1, databaseDump: pairName,
+      createdAt: '2026-12-04T15:58:00.000Z', keys: [], files: [] })));
+    await expect(recoveryActivity(store, dumpAt)).resolves.toEqual({ lastAlive: '2026-12-04T15:58:00.000Z', certain: true });
+    objects.set('drive/manifest.json', Buffer.from(JSON.stringify({ version: 1,
+      createdAt: '2026-12-04T16:35:00.000Z', keys: [], files: [] })));
+    await expect(recoveryActivity(store, dumpAt)).resolves.toEqual({ lastAlive: '2026-12-04T16:35:00.000Z', certain: true });
+  });
+
+  it('reads only the canonical source header of a large Drive manifest and verifies its dated association', async () => {
+    const { store, objects } = fixture();
+    const dumpAt = '2026-12-04T13:50:00.000Z';
+    const createdAt = '2026-12-04T17:42:00.000Z';
+    const name = 'mosaid-20261204T154200Z.dump.age';
+    const path = `db/paired/${name}.manifest.json`;
+    objects.set(path, Buffer.alloc(1)); // List the object, without allocating its archive-sized contents.
+    const fileSize = store.fileSize;
+    store.fileSize = requested => requested === path ? Promise.resolve(100 * 1024 * 1024) : fileSize(requested);
+    const read = store.read;
+    store.read = requested => requested === path ? Promise.reject(new Error('Unexpected full read')) : read(requested);
+    let pairedName = name;
+    store.readHead = async (requested, limit) => {
+      expect(requested).toBe(path);
+      expect(limit).toBeLessThan(10_000);
+      const head = Buffer.alloc(limit, 0x20);
+      head.write(`{\n "version": 1,\n "createdAt": "${createdAt}",\n "masterKeyId": "backup-key-1",\n "databaseDump": "${pairedName}",\n "keys": [\n`);
+      return head;
+    };
+    await expect(recoveryActivity(store, dumpAt)).resolves.toEqual({ lastAlive: createdAt, certain: true });
+    pairedName = 'mosaid-20261204T154300Z.dump.age';
+    await expect(recoveryActivity(store, dumpAt)).resolves.toEqual({ lastAlive: dumpAt, certain: false });
+    store.readHead = async (_requested, limit) => Buffer.alloc(limit, 0x20);
+    await expect(recoveryActivity(store, dumpAt)).resolves.toEqual({ lastAlive: dumpAt, certain: false });
+  });
+
+  it('preserves valid last-alive evidence but signals uncertainty for corrupt or unreachable newer evidence', async () => {
+    const { store, objects } = fixture();
+    const dumpAt = '2026-12-04T13:50:00.000Z';
+    const identity = { target: challenge, ancestors: [], key };
+    const beat = { version: 1, lineage: challenge.lineage, generation: challenge.generation,
+      ancestors: [], observedAt: '2026-12-04T14:10:00.000Z' };
+    await publishHeartbeat(store, beat, key);
+    const firstPath = `${heartbeatDir(beat)}/${heartbeatFilename(beat)}`;
+    const first = objects.get(firstPath)!;
+    await publishHeartbeat(store, beat, key);
+    expect(objects.get(firstPath)).toBe(first);
+    const falseFresh = { ...beat, observedAt: '2026-12-04T15:10:00.000Z' };
+    objects.set(`${heartbeatDir(beat)}/${heartbeatFilename(falseFresh)}`, first);
+    objects.set('drive/manifest.json', Buffer.from('bad manifest'));
+    const files = store.files;
+    store.files = directory => directory === 'db/paired' ? Promise.reject(new Error('provider unavailable')) : files(directory);
+    await expect(recoveryActivity(store, dumpAt, identity)).resolves.toEqual({ lastAlive: beat.observedAt, certain: false });
   });
 });

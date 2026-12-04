@@ -32,10 +32,13 @@ const adminValue = async <T>(sql: string, args: unknown[] = []) =>
   (await t.asAdmin(q => q<{ v: T }>(sql, args)))[0]!.v;
 const snapshot = () => adminValue<Register | null>('SELECT app.numbering_register_snapshot() AS v');
 const target = () => adminValue<Target>('SELECT app.numbering_register_target() AS v');
-const apply = (register: Register) => adminValue<Target>('SELECT app.numbering_register_apply($1::jsonb) AS v', [JSON.stringify(register)]);
-const resume = (register: Register | null, counters: CheckedCounters | null = null, asLowerBound = false) =>
-  adminValue<Target>('SELECT app.numbering_register_resume($1::jsonb,$2::jsonb,$3) AS v',
-    [register && JSON.stringify(register), counters && JSON.stringify(counters), asLowerBound]);
+const apply = (register: Register, sourceLastAliveAt: string | null = null) =>
+  adminValue<Target>('SELECT app.numbering_register_apply($1::jsonb,$2::timestamptz) AS v',
+    [JSON.stringify(register), sourceLastAliveAt]);
+const resume = (register: Register | null, counters: CheckedCounters | null = null, asLowerBound = false,
+  sourceLastAliveAt: string | null = null) =>
+  adminValue<Target>('SELECT app.numbering_register_resume($1::jsonb,$2::jsonb,$3,$4::timestamptz) AS v',
+    [register && JSON.stringify(register), counters && JSON.stringify(counters), asLowerBound, sourceLastAliveAt]);
 const emptySeries = (): Series => ({ documents: [], contracts: [], ledger: [], physical: [] });
 const checkedFile = (target: Target, series: Series = emptySeries()): CheckedCounters =>
   ({ version: 2, target, checkedIssuedDocuments: true, checkedPhysicalBooks: true, series });
@@ -128,6 +131,7 @@ it('exposes only migrator APIs and keeps an unchanged snapshot revision', async 
   for (const [sql, args] of [
     ['SELECT app.numbering_register_snapshot()', []],
     ['SELECT app.numbering_register_apply($1::jsonb)', ['{}']],
+    ['SELECT app.numbering_register_resume($1::jsonb,NULL,false,now())', ['{}']],
     ['SELECT * FROM numbering_register.writer', []],
     ['SELECT app.numbering_register_record_test_company_retirement($1)', [a.co.companyId]],
   ] as const) {
@@ -144,7 +148,7 @@ it('exposes only migrator APIs and keeps an unchanged snapshot revision', async 
   expect(later.series.documents).toContainEqual({ company_id: a.co.companyId, doc_type: 'project', year: 2025, number: 1 });
 });
 
-it('resumes without the source using fresh progress, audits the gap, and requires complete checks for an older register', async () => {
+it('uses the dump time and the inclusive 15-minute source-life boundary, and audits the gap once', async () => {
   const c = a.co.companyId;
   const receipt = (number: number): DocumentEvidence => ({ company_id: c, doc_type: 'receipt', year: 2032, number });
   expect(await next(a, 'receipt', 2032)).toBe(1);
@@ -166,29 +170,50 @@ it('resumes without the source using fresh progress, audits the gap, and require
   await expect(resume(current, checkedFile(challenge), true)).rejects.toThrow('numbering_register_counters_incomplete');
   await expect(resume(current, checkedFile(challenge, { ...emptySeries(), documents: [receipt(6)] })))
     .rejects.toThrow('numbering_register_counters_lower_known_floor');
+  await expect(resume(current, null, false, '2025-03-01T00:15:00.001Z'))
+    .rejects.toThrow('numbering_register_checked_counters_required');
   await expect(next(a, 'receipt', 2032)).rejects.toThrow('recovery_numbering_hold');
-  expect(await resume(current)).toEqual(challenge);
-  expect(await resume({ ...current, observedAt: '2025-03-01T00:01:00.000Z' })).toEqual(challenge);
+  const sourceLastAliveAt = '2025-03-01T00:15:00.000Z';
+  expect(await resume(current, null, false, sourceLastAliveAt)).toEqual(challenge);
+  const replay = { ...current, observedAt: '2025-03-01T00:01:00.000Z' };
+  expect(await resume(replay, null, false, sourceLastAliveAt)).toEqual(challenge);
+  await expect(resume(replay, null, false, '2025-03-01T00:16:00.000Z'))
+    .rejects.toThrow('numbering_register_target_requires_hold');
   expect(await next(a, 'receipt', 2032)).toBe(8);
+  const audited = {
+    dump_floor: 2, restart_floor: 7, gap: 5, reason: 'reprise après restauration',
+    register_published_at: current.observedAt, source_last_alive_at: sourceLastAliveAt,
+  };
   const audit = await t.asAdmin(q => q(`
-    SELECT dump_floor::int,restart_floor::int,gap::int,reason FROM numbering_register.recovery_audit
+    SELECT dump_floor::int,restart_floor::int,gap::int,reason,
+           numbering_register.utc_iso(register_published_at) AS register_published_at,
+           numbering_register.utc_iso(source_last_alive_at) AS source_last_alive_at
+      FROM numbering_register.recovery_audit
      WHERE target=$1 AND family='documents' AND scope->>'doc_type'='receipt' AND scope->>'year'='2032'
   `, [challenge.target]));
-  expect(audit).toEqual([{ dump_floor: 2, restart_floor: 7, gap: 5, reason: 'reprise après restauration' }]);
+  expect(audit).toEqual([audited]);
+  const tenantAudit = await t.asAdmin(q => q(`
+    SELECT new_row FROM public.audit_log
+     WHERE company_id=$1 AND table_name='numbering_recovery' AND row_id LIKE $2 || ':%'
+       AND new_row->'scope'->>'doc_type'='receipt' AND new_row->'scope'->>'year'='2032'
+  `, [c, challenge.target]));
+  expect(tenantAudit).toEqual([{ new_row: {
+    ...audited, family: 'documents', scope: { company_id: c, doc_type: 'receipt', year: 2032 },
+  } }]);
   expect(await adminValue<number>(`
     SELECT count(*)::int AS v FROM numbering_register.recovery_audit
      WHERE target=$1 AND family='documents' AND gap=0
   `, [challenge.target])).toBeGreaterThan(0);
 });
 
-it('uses a complete checked file with older authenticated evidence and only raises floors', async () => {
+it('requires complete checked counters when authenticated progress after the dump is hours behind source life', async () => {
   const c = b.co.companyId;
   const receipt = (number: number): DocumentEvidence => ({ company_id: c, doc_type: 'receipt', year: 2034, number });
   expect(await next(b, 'receipt', 2034)).toBe(1);
   const dump = (await snapshot())!;
   const sameSeries = (row: DocumentEvidence) => row.company_id === c && row.doc_type === 'receipt' && row.year === 2034;
   const old: Register = {
-    ...dump, observedAt: '2025-01-31T23:59:59.000Z',
+    ...dump, observedAt: '2025-03-01T00:00:00.000Z',
     series: { ...dump.series, documents: [...dump.series.documents.filter(row => !sameSeries(row)), receipt(5)] },
   };
   await mark('recovery','mosaid-restored','2025-02-01T00:00:00.000Z');
@@ -200,9 +225,19 @@ it('uses a complete checked file with older authenticated evidence and only rais
   const lower = { ...complete, series: {
     ...complete.series, documents: [...complete.series.documents.filter(row => !sameSeries(row)), receipt(4)],
   } };
-  await expect(resume(old, lower)).rejects.toThrow('numbering_register_counters_lower_known_floor');
-  expect(await resume(old, complete)).toEqual(challenge);
+  const sourceLastAliveAt = '2025-03-01T04:00:00.000Z';
+  await expect(resume(old, null, false, sourceLastAliveAt)).rejects.toThrow('numbering_register_checked_counters_required');
+  await expect(resume(old, checkedFile(challenge), false, sourceLastAliveAt))
+    .rejects.toThrow('numbering_register_counters_incomplete');
+  await expect(resume(old, lower, false, sourceLastAliveAt)).rejects.toThrow('numbering_register_counters_lower_known_floor');
+  expect(await resume(old, complete, false, sourceLastAliveAt)).toEqual(challenge);
   expect(await next(b, 'receipt', 2034)).toBe(9);
+  expect(await adminValue(`
+    SELECT jsonb_build_object('published',numbering_register.utc_iso(register_published_at),
+                              'last_alive',numbering_register.utc_iso(source_last_alive_at)) AS v
+      FROM numbering_register.recovery_audit
+     WHERE target=$1 AND family='documents' AND scope->>'doc_type'='receipt' AND scope->>'year'='2034'
+  `, [challenge.target])).toEqual({ published: old.observedAt, last_alive: sourceLastAliveAt });
 });
 
 it('recovers a historical archive with complete checked counters and reserves unseen identities', async () => {
@@ -227,7 +262,13 @@ it('recovers a historical archive with complete checked counters and reserves un
   });
   await expect(resume(null, { ...certified, checkedPhysicalBooks: false }))
     .rejects.toThrow('numbering_register_invalid_checked_counters');
-  expect(await resume(null, certified)).toEqual(challenge);
+  const sourceLastAliveAt = '2025-01-02T03:00:00.000Z';
+  expect(await resume(null, certified, false, sourceLastAliveAt)).toEqual(challenge);
+  expect(await adminValue(`
+    SELECT jsonb_build_object('published',numbering_register.utc_iso(register_published_at),
+                              'last_alive',numbering_register.utc_iso(source_last_alive_at)) AS v
+      FROM numbering_register.recovery_audit WHERE target=$1 AND family='recovery'
+  `, [challenge.target])).toEqual({ published: null, last_alive: sourceLastAliveAt });
   const outgoing = (await snapshot())!;
   for (const family of ['documents','contracts','ledger','physical'] as const) {
     expect(outgoing.series[family]).toContainEqual(expect.objectContaining({ company_id: unknown }));
@@ -236,6 +277,35 @@ it('recovers a historical archive with complete checked counters and reserves un
   expect(await adminValue<number>('SELECT count(*)::int AS v FROM document_counters WHERE company_id=$1',[unknown])).toBe(0);
   await t.asAdmin(q => q("INSERT INTO companies(id,name) VALUES ($1,'Rétablissement identité essai')",[unknown]));
   expect(await adminValue<number>("SELECT app.next_document_number($1,'sales_invoice',2033) AS v",[unknown])).toBe(5);
+});
+
+it('keeps legacy authenticated floors and records the missing publication time', async () => {
+  const c = a.co.companyId;
+  const receipt = (number: number): DocumentEvidence => ({ company_id: c, doc_type: 'receipt', year: 2036, number });
+  expect(await next(a, 'receipt', 2036)).toBe(1);
+  const dump = (await snapshot())!;
+  const evidence: Register = {
+    ...dump, observedAt: '1970-01-01T00:00:00.000Z',
+    series: {
+      ...dump.series,
+      documents: [...dump.series.documents.filter(row => row.company_id !== c || row.doc_type !== 'receipt' || row.year !== 2036), receipt(4)],
+    },
+  };
+  await mark('recovery', 'mosaid-restored', '2025-02-01T00:00:00.000Z');
+  const challenge = await target();
+  const complete = checkedFile(challenge, {
+    documents: evidence.series.documents.filter(row => !row.provisional),
+    contracts: evidence.series.contracts, ledger: evidence.series.ledger, physical: evidence.series.physical,
+  });
+  await expect(resume(evidence)).rejects.toThrow('numbering_register_checked_counters_required');
+  expect(await resume(evidence, complete)).toEqual(challenge);
+  expect(await next(a, 'receipt', 2036)).toBe(5);
+  expect(await adminValue(`
+    SELECT jsonb_build_object('published',numbering_register.utc_iso(register_published_at),
+                              'last_alive',numbering_register.utc_iso(source_last_alive_at)) AS v
+      FROM numbering_register.recovery_audit
+     WHERE target=$1 AND family='documents' AND scope->>'doc_type'='receipt' AND scope->>'year'='2036'
+  `, [challenge.target])).toEqual({ published: null, last_alive: '2025-02-01T00:00:00.000Z' });
 });
 
 it('reconciles unissued FA/AV preferences without certifying them as issued', async () => {
@@ -369,6 +439,8 @@ it('validates all series in one transaction and preserves payable paper and lega
     ...verified.series.ledger, { company_id: c, journal: 'OD', fiscal_start: '2026-01-01', number: 3 },
   ] } };
   await expect(apply(duplicate)).rejects.toThrow('numbering_register_invalid_series');
+  const lateSource = new Date(Date.parse(verified.observedAt) + 4 * 60 * 60 * 1000).toISOString();
+  await expect(apply(verified, lateSource)).rejects.toThrow('numbering_register_checked_counters_required');
   expect(await adminValue<number>(
     "SELECT last_number AS v FROM document_counters WHERE company_id=$1 AND doc_type='sales_credit_note' AND year=2026", [c],
   )).toBe(899);
