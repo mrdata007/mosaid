@@ -3,7 +3,7 @@
 -- marked "vat_unverified" (a to-check mark on the bill line): its VAT stays exactly as typed (nothing added, nothing claimed), the bill
 -- waits as needs_check with check_reason 'vat_unverified' (so it is in the bills "à vérifier" list), and its row on the VAT relevé
 -- (ledger.vat_deductions) carries the flag 'vat_unverified'.
--- Restated: app._po_bill_lines (from 1261), app._insert_supplier_invoice_lines (from 0026), app._ledger_vat_deduction_items (from 0311).
+-- Restated: app._supplier_invoice_reason (from 0030), app._po_bill_lines (from 1261), app._insert_supplier_invoice_lines (from 0026), app._ledger_vat_deduction_items (from 0311).
 
 ALTER TABLE public.supplier_invoice_lines ADD COLUMN vat_unverified boolean NOT NULL DEFAULT false;
 
@@ -119,6 +119,68 @@ CREATE OR REPLACE FUNCTION app._insert_supplier_invoice_lines(p_invoice_id uuid,
 
 ALTER FUNCTION app._insert_supplier_invoice_lines(uuid, app.payable_kind, jsonb, boolean) OWNER TO app_owner;
 REVOKE EXECUTE ON FUNCTION app._insert_supplier_invoice_lines(uuid, app.payable_kind, jsonb, boolean) FROM PUBLIC;
+
+-- Restated from 0030_block2_review_fixes.sql:107 (latest); only the last check is new: a line marked vat_unverified keeps the bill
+-- in needs_check (so a header edit does not drop it back to proposed).
+CREATE OR REPLACE FUNCTION app._supplier_invoice_reason(p_invoice_id uuid) RETURNS text
+  LANGUAGE plpgsql STABLE
+  SET search_path = app, public, pg_temp
+  AS $$
+  DECLARE
+    v_company uuid := app.current_company_id();
+    s public.supplier_invoices%ROWTYPE;
+    v_sum bigint;
+    v_vat bigint;
+    v_nulls integer;
+  BEGIN
+    SELECT * INTO s FROM public.supplier_invoices x WHERE x.company_id = v_company AND x.id = p_invoice_id;
+    IF s.supplier_id IS NULL THEN
+      RETURN 'no_supplier';
+    END IF;
+    IF s.invoice_date IS NULL OR s.invoice_date > app.today() THEN
+      RETURN 'invalid_date';
+    END IF;
+    IF s.supplier_ref IS NULL THEN
+      RETURN 'no_reference';
+    END IF;
+    IF EXISTS (
+         SELECT 1 FROM public.supplier_invoices d
+          WHERE d.company_id = v_company AND d.supplier_id = s.supplier_id AND d.kind = s.kind AND d.status = 'confirmed'
+            AND d.id <> s.id AND lower(btrim(d.supplier_ref)) = lower(btrim(s.supplier_ref))) THEN
+      RETURN 'duplicate_document';
+    END IF;
+    SELECT sum(l.line_total_centimes), sum(l.vat_centimes),
+           count(*) FILTER (WHERE l.line_total_centimes IS NULL OR l.vat_centimes IS NULL)
+      INTO v_sum, v_vat, v_nulls
+      FROM public.supplier_invoice_lines l WHERE l.company_id = v_company AND l.supplier_invoice_id = s.id;
+    IF s.total_centimes IS NULL OR s.vat_centimes IS NULL OR v_nulls > 0
+       OR coalesce(v_sum, 0) <> s.total_centimes OR coalesce(v_vat, 0) <> s.vat_centimes THEN
+      RETURN 'totals_mismatch';
+    END IF;
+    IF s.total_centimes = 0 THEN
+      RETURN 'zero_total';
+    END IF;
+    IF EXISTS (
+         SELECT 1 FROM public.supplier_invoice_lines l JOIN public.projects p ON p.id = l.project_id
+          WHERE l.company_id = v_company AND l.supplier_invoice_id = s.id AND p.status IN ('closed', 'cancelled')) THEN
+      RETURN 'project_closed';
+    END IF;
+    IF s.kind = 'invoice' AND EXISTS (
+         SELECT 1 FROM public.supplier_invoice_lines l
+          WHERE l.company_id = v_company AND l.supplier_invoice_id = s.id AND l.item_id IS NOT NULL AND l.qty IS NULL) THEN
+      RETURN 'no_quantity';
+    END IF;
+    IF EXISTS (
+         SELECT 1 FROM public.supplier_invoice_lines l
+          WHERE l.company_id = v_company AND l.supplier_invoice_id = s.id AND l.vat_unverified) THEN
+      RETURN 'vat_unverified';
+    END IF;
+    RETURN NULL;
+  END
+  $$;
+
+ALTER FUNCTION app._supplier_invoice_reason(uuid) OWNER TO app_owner;
+REVOKE EXECUTE ON FUNCTION app._supplier_invoice_reason(uuid) FROM PUBLIC;
 
 -- Restated from 1261_po_bill_typed_vat_rate.sql:4; new: a typed line with VAT whose rate is not reconstructed uniquely is
 -- returned with "vat_unverified": true. Its amounts are unchanged (the VAT stays as typed).
