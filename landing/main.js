@@ -22,7 +22,7 @@
   });
 
   // Conversion hook for later ad tracking: a click on a trial or WhatsApp button pushes one event to
-  // window.dataLayer, only if the page already has one. We load no tracking script and set no cookie.
+  // window.dataLayer (created by consent.js). Google Tag Manager is loaded only after the visitor accepts the notice.
   document.addEventListener('click', (e) => {
     const a = e.target.closest && e.target.closest('[data-cta]');
     if (!a || !Array.isArray(window.dataLayer)) return;

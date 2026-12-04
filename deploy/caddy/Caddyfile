@@ -52,13 +52,15 @@
 
 # The public site: plain static files, no API. Its own CSP: no inline style at all (style-src 'self'; classes in styles.css),
 # one inline script (hash below = landing/index.html `document.documentElement.classList.add('js')`;
-# change the hash if that line changes; ar.html carries the same line). The "Parlez à notre équipe" form
+# change the hash if that line changes; ar.html carries the same line). Google hosts (Tag Manager + Ads conversion, per
+# Google's CSP guide) are listed only because landing/consent.js loads GTM-WV6VS445 after the visitor accepts the cookie
+# notice; custom-HTML tags inside the container would need 'unsafe-inline' and are NOT allowed. The "Parlez à notre équipe" form
 # posts to https://{$API_DOMAIN}/v1/public/demo-request: with fetch (connect-src) or, without JavaScript, as
 # a plain form (form-action). Referrer-Policy strict-origin-when-cross-origin, not no-referrer: with
 # no-referrer a browser may send "Origin: null" and the API refuses the request (it checks the Origin).
 {$SITE_DOMAIN} {
 	header {
-		Content-Security-Policy "default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self' 'sha256-Du+OJKJSbdUgz5nrHeWWINvez6XKDDU/tyj/5c2uvwo='; font-src 'self'; connect-src 'self' https://{$API_DOMAIN}; form-action 'self' https://{$API_DOMAIN}; frame-ancestors 'none'; base-uri 'none'"
+		Content-Security-Policy "default-src 'self'; img-src 'self' data: https://www.googletagmanager.com https://www.googleadservices.com https://googleads.g.doubleclick.net https://pagead2.googlesyndication.com https://www.google.com https://www.google.co.ma https://www.google.fr https://www.google-analytics.com; style-src 'self'; script-src 'self' 'sha256-Du+OJKJSbdUgz5nrHeWWINvez6XKDDU/tyj/5c2uvwo=' https://www.googletagmanager.com https://www.googleadservices.com https://www.google.com https://googleads.g.doubleclick.net; font-src 'self'; connect-src 'self' https://{$API_DOMAIN} https://www.googletagmanager.com https://www.googleadservices.com https://googleads.g.doubleclick.net https://ad.doubleclick.net https://pagead2.googlesyndication.com https://www.google.com https://www.google.co.ma https://www.google.fr https://www.google-analytics.com; frame-src https://www.googletagmanager.com; form-action 'self' https://{$API_DOMAIN}; frame-ancestors 'none'; base-uri 'none'"
 		X-Content-Type-Options "nosniff"
 		Referrer-Policy "strict-origin-when-cross-origin"
 		Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=(), usb=(), serial=(), hid=(), bluetooth=(), midi=(), display-capture=(), accelerometer=(), gyroscope=(), magnetometer=(), idle-detection=(), interest-cohort=()"

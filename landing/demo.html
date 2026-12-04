@@ -5,14 +5,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <title>Demander une démo et 30 jours d’essai — Mosaid</title>
-<meta name="description" content="Demandez une démo de Mosaid et démarrez 30 jours d’essai gratuit sans carte bancaire. Ce formulaire prépare un e-mail dans votre messagerie, sans stockage.">
+<meta name="description" content="Demandez une démo de Mosaid et démarrez 30 jours d’essai gratuit sans carte bancaire. Votre demande est envoyée à notre équipe, qui vous recontacte.">
 <meta name="theme-color" content="#F1EEFF">
 <link rel="canonical" href="https://mosaid.ma/demo.html">
 <link rel="alternate" hreflang="fr" href="https://mosaid.ma/demo.html">
 <link rel="alternate" hreflang="ar" href="https://mosaid.ma/ar-demo.html">
 <link rel="alternate" hreflang="x-default" href="https://mosaid.ma/demo.html">
 <meta property="og:title" content="Demander une démo et 30 jours d’essai — Mosaid">
-<meta property="og:description" content="Demandez une démo de Mosaid pour votre PME au Maroc : 30 jours d’essai gratuit sans carte bancaire, via un e-mail pré-rempli.">
+<meta property="og:description" content="Demandez une démo de Mosaid pour votre PME au Maroc : 30 jours d’essai gratuit sans carte bancaire, avec une demande envoyée en une minute.">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Mosaid">
 <meta property="og:locale" content="fr_MA">
@@ -46,7 +46,7 @@
       "@id": "https://mosaid.ma/demo.html#webpage",
       "url": "https://mosaid.ma/demo.html",
       "name": "Demander une démo et 30 jours d’essai — Mosaid",
-      "description": "Demandez une démo de Mosaid et démarrez 30 jours d’essai gratuit sans carte bancaire. Ce formulaire prépare un e-mail dans votre messagerie, sans stockage.",
+      "description": "Demandez une démo de Mosaid et démarrez 30 jours d’essai gratuit sans carte bancaire. Votre demande est envoyée à notre équipe, qui vous recontacte.",
       "inLanguage": "fr",
       "isPartOf": { "@id": "https://mosaid.ma/#website" },
       "breadcrumb": { "@id": "https://mosaid.ma/demo.html#breadcrumb" }
@@ -65,9 +65,10 @@
 <link rel="icon" href="img/mosaid_favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="img/favicon_180.png">
 <link rel="preload" href="fonts/archivo-latin-var.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="styles.css?v=a4a1d0f5">
+<link rel="stylesheet" href="styles.css?v=120a5db1">
 <script>document.documentElement.classList.add('js')</script>
 <script src="form.js?v=58755bbb" defer></script>
+<script src="consent.js?v=f2267dc6" defer></script>
 </head>
 <body class="u-paper">
 <a class="skip" href="#main">Aller au contenu</a>
@@ -76,7 +77,7 @@
     <a href="./"><img src="img/mosaid_horizontal_color.svg" alt="Mosaid, retour à l’accueil" width="152" height="44"></a>
     <a class="demo-lang" href="ar-demo.html" lang="ar" hreflang="ar" dir="rtl">النسخة العربية</a>
   </div>
-  <!-- Pure client-side mailto: form. No backend, no server POST, no data stored. -->
+  <!-- Posts to the API (api.mosaid.ma, form.js): stored on Mosaid servers in Morocco, purged after 12 months. -->
   <form class="form demo-page" id="demo-form" data-demo-form action="https://api.mosaid.ma/v1/public/demo-request" method="post" accept-charset="utf-8">
     <h1 id="demo-title" class="h2 u-fs32">Demander une démo</h1>
     <p>Indiquez vos coordonnées et l’ICE de votre entreprise. L’équipe Mosaid vous recontacte pour ouvrir votre essai gratuit de 30 jours, sans carte bancaire.</p>
