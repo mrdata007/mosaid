@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { Id } from './ops/common.js';
+import { InstrumentRejectionReasonCode } from './ops/portfolio.js';
 import { IsoDate } from './ops/sales.js';
 
 export const InstrumentKind = z.enum(['cheque', 'lcn']);
@@ -60,8 +61,10 @@ export const InstrumentGive = z.strictObject({
 });
 export const InstrumentOutcome = z.strictObject({
   clientEventId: Id, paperId: Id, outcome: z.enum(['cashed','rejected','cancelled']), on: IsoDate,
+  reasonCode: InstrumentRejectionReasonCode.optional(),
   reason: Reason.optional(), noticeReceivedOn: IsoDate.optional(),
-});
+}).refine((v) => v.outcome === 'rejected' || !v.reasonCode, { path: ['reasonCode'] })
+  .refine((v) => v.reasonCode !== 'autre' || !!v.reason, { path: ['reason'] });
 export const SpecimenConfirmation = z.strictObject({ checkedAgainstRealLeaf: z.boolean().default(false) });
 export const PrinterStatus = z.strictObject({
   id: Id.nullable(), layoutId: Id, layout: InstrumentLayoutSchema,

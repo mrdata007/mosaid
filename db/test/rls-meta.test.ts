@@ -50,6 +50,10 @@ ALLOWLIST.add('finance_rule_permissions');
 ALLOWLIST.add('dts_communes');
 // W5-5b (1222): global FR + AR keyword list for the RH inbox gatekeeper (no company column; RLS on, no app_user write grant).
 ALLOWLIST.add('inbox_hr_terms');
+// W4-7b (1185-1186): global read-only reference catalogs for BAM 5/G/97 + LCN rejection reasons and CGNC non-supplier
+// cheque categories; RLS on, no policy, no app_user grant (read through app.* definer functions).
+ALLOWLIST.add('instrument_rejection_reasons');
+ALLOWLIST.add('cheque_non_supplier_categories');
 // 1130: the published CGU / privacy / AI data / guidelines texts, global and immutable; RLS on, no policy, no grant
 // (read through app.terms_pending / terms_text / terms_overview, written only by app.admin_publish_terms).
 ALLOWLIST.add('terms_documents');

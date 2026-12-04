@@ -1,6 +1,17 @@
 import {
-  FileUploadAnswer, instrumentBooksGet, issuedBankLineCandidates, issuedGet, issuedLinkBankLine,
-  issuedList, issuedUnlinkBankLine, PrintHistory, PrintJobId, type PrinterStatus, z,
+  FileUploadAnswer,
+  instrumentBooksGet,
+  instrumentsRejectionReasons,
+  issuedBankLineCandidates,
+  issuedGet,
+  issuedLinkBankLine,
+  issuedList,
+  issuedUnlinkBankLine,
+  PrintHistory,
+  PrintJobId,
+  type InstrumentRejectionReasonCode,
+  type PrinterStatus,
+  z,
 } from '@erp/contract';
 import { ApiFailure } from '../../api/errors';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -8,6 +19,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { useApiClient, useOp } from '../../api/query';
 import { useSession } from '../../auth/session';
 import { withStepUp } from '../../auth/step-up';
+import { i18n } from '../../i18n';
 import { Money } from '../../i18n/Money';
 import { useLabel, usePermissions } from '../../shell/context';
 import { FilePicker } from '../../views/form/FilePicker';
@@ -56,6 +68,7 @@ export function LiveChequePrint({ bookId, kind, profile }: { bookId: string; kin
   const number = replacing || !paper?.leafNumber ? nextFree : paper.leafNumber;
   const [checked, setChecked] = useState('');
   const [reason, setReason] = useState(''), [failure, setFailure] = useState<Failure>('spoiled');
+  const [reasonCode, setReasonCode] = useState<z.infer<typeof InstrumentRejectionReasonCode> | ''>('');
   const [photo, setPhoto] = useState<{ id: string; file: File } | null>(null);
   const [error, setError] = useState<unknown>(null), [busy, setBusy] = useState(false);
   const running = useRef(false);
@@ -65,6 +78,12 @@ export function LiveChequePrint({ bookId, kind, profile }: { bookId: string; kin
   const rejected = paper?.outcome === 'rejected';
   const effectiveOutcome = rejected ? 'rejected' : outcome;
   const recordedReason = rejected ? detail.data?.rejectReason : null;
+  const rejectionReasons = useOp(
+    instrumentsRejectionReasons,
+    { kind },
+    { enabled: open && effectiveOutcome === 'rejected' && !recordedReason, retry: false },
+  );
+  const isAr = i18n.language.startsWith('ar');
   const event = useRef({ key:'', id:'' });
   function eventFor(key: string) {
     if (event.current.key !== key) event.current = { key, id:crypto.randomUUID() };
@@ -72,7 +91,7 @@ export function LiveChequePrint({ bookId, kind, profile }: { bookId: string; kin
   }
   useEffect(() => () => { if (pdf) URL.revokeObjectURL(pdf.url); }, [pdf]);
   function reset() {
-    setChecked(''); setReason(''); setReplacePrinted(false); setReportPrinted(false);
+    setChecked(''); setReason(''); setReasonCode(''); setReplacePrinted(false); setReportPrinted(false);
     setPhoto(null); setPdf(null); setError(null); setNoticeOn(''); setOutcome('cashed'); setOutcomeDay(todayIso());
     setSelectedBankLine(''); setUnlinking(false); setUnlinkReason('');
   }
@@ -126,9 +145,21 @@ export function LiveChequePrint({ bookId, kind, profile }: { bookId: string; kin
   }
   async function settle() {
     if (!paper) return;
-    const payload = { paperId:paper.id,outcome:effectiveOutcome,on:paper.outcomeOn ?? outcomeDay,...(effectiveOutcome==='rejected' && {
-      reason:recordedReason ?? reason.trim(), ...(noticeOn && {noticeReceivedOn:noticeOn})
-    }) };
+    const rejectFields = effectiveOutcome === 'rejected'
+      ? {
+          ...(recordedReason
+            ? {
+                ...(detail.data?.rejectReasonCode ? { reasonCode: detail.data.rejectReasonCode } : {}),
+                reason: recordedReason,
+              }
+            : {
+                ...(reasonCode ? { reasonCode } : {}),
+                ...(reason.trim() ? { reason: reason.trim() } : {}),
+              }),
+          ...(noticeOn && { noticeReceivedOn: noticeOn }),
+        }
+      : {};
+    const payload = { paperId: paper.id, outcome: effectiveOutcome, on: paper.outcomeOn ?? outcomeDay, ...rejectFields };
     await withStepUp(session, () => client.route(() => session.transport.post(prefix+'outcome',
       {...payload,clientEventId:eventFor(JSON.stringify(payload))}),PrintJobId));
     reset();
@@ -215,12 +246,43 @@ export function LiveChequePrint({ bookId, kind, profile }: { bookId: string; kin
           </select></label>}
           {!rejected && <label className="o-field">{label(labelKey('outcomeDay'))}<input type="date" value={outcomeDay}
             className="o-field__input" max={todayIso()} onChange={e => setOutcomeDay(e.target.value)}/></label>}
-          {effectiveOutcome === 'rejected' && !recordedReason && <label className="o-field">{label(labelKey('reason'))}<textarea className="o-field__input"
-            value={reason} maxLength={500} onChange={e => setReason(e.target.value)}/></label>}
+          {effectiveOutcome === 'rejected' && !recordedReason && <>
+            {rejectionReasons.data && rejectionReasons.data.length > 0 && (
+              <label className="o-field">{label(labelKey('rejectReasonSelect'))}
+                <select
+                  className="o-field__input"
+                  value={reasonCode}
+                  onChange={e => setReasonCode(e.target.value as z.infer<typeof InstrumentRejectionReasonCode> | '')}
+                >
+                  <option value="">{label(labelKey('rejectReasonChoose'))}</option>
+                  {rejectionReasons.data.map(r => (
+                    <option key={r.code} value={r.code}>{isAr ? r.labelAr : r.labelFr}</option>
+                  ))}
+                </select>
+              </label>
+            )}
+            {(reasonCode !== '' || !rejectionReasons.data?.length) && (
+              <label className="o-field">
+                {label(labelKey(reasonCode === 'autre' ? 'rejectReasonDetail' : 'reason'))}
+                <textarea className="o-field__input" value={reason} maxLength={500} onChange={e => setReason(e.target.value)}/>
+              </label>
+            )}
+          </>}
           {effectiveOutcome === 'rejected' && <label className="o-field">{label(labelKey('noticeOn'))}<input type="date"
             className="o-field__input" value={noticeOn} max={todayIso()} onChange={e => setNoticeOn(e.target.value)}/></label>}
-          <button type="button" disabled={!outcomeDay || (effectiveOutcome === 'rejected' && (recordedReason ? !noticeOn : !reason.trim()))}
-            onClick={() => void run(settle)}>{label(labelKey('saveOutcome'))}</button>
+          <button
+            type="button"
+            disabled={
+              !outcomeDay ||
+              (effectiveOutcome === 'rejected' &&
+                (recordedReason
+                  ? !noticeOn
+                  : reasonCode
+                    ? reasonCode === 'autre' && !reason.trim()
+                    : !reason.trim()))
+            }
+            onClick={() => void run(settle)}
+          >{label(labelKey('saveOutcome'))}</button>
         </>}
         {isGiven && (linkedLineId || canSearchBankLines) && (
           <section className="o-money__row" aria-label={label(labelKey('bankLinkTitle'))}>

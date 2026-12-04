@@ -214,6 +214,7 @@ export const ACCOUNTING_ENTRIES = [
                            'amountCentimes', p.amount_centimes, 'paidOn', p.paid_on, 'dueDate', p.due_date, 'direction', p.direction,
                            'partnerId', coalesce(p.customer_id, p.supplier_id), 'partnerName', coalesce(c.name, s.name),
                            'instrumentNumber', p.instrument_number, 'bankName', p.bank_name, 'drawerName', p.drawer_name, 'note', p.note,
+                           'rejectReasonCode', p.reject_reason_code, 'rejectReason', p.reject_reason,
                            'createdAt', p.created_at,
                            'allocatedCentimes', (SELECT coalesce(sum(a.amount_centimes), 0) FROM public.payment_allocations a
                                                   WHERE a.company_id = p.company_id AND a.payment_id = p.id AND a.released_at IS NULL),
@@ -244,6 +245,7 @@ export const ACCOUNTING_ENTRIES = [
                            'amountCentimes', p.amount_centimes, 'paidOn', p.paid_on, 'dueDate', p.due_date, 'direction', p.direction,
                            'partnerId', coalesce(p.customer_id, p.supplier_id), 'partnerName', coalesce(c.name, s.name),
                            'instrumentNumber', p.instrument_number, 'bankName', p.bank_name, 'drawerName', p.drawer_name, 'note', p.note,
+                           'rejectReasonCode', p.reject_reason_code, 'rejectReason', p.reject_reason,
                            'createdAt', p.created_at,
                            'allocatedCentimes', (SELECT coalesce(sum(a.amount_centimes), 0) FROM public.payment_allocations a
                                                   WHERE a.company_id = p.company_id AND a.payment_id = p.id AND a.released_at IS NULL),

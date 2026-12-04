@@ -8,6 +8,7 @@ import {
   bankAccountsList,
   billsList,
   cashRegisters,
+  instrumentsRejectionReasons,
   invoicesList,
   paymentsAllocate,
   paymentsWriteWarning,
@@ -19,7 +20,9 @@ import {
   supplierPaymentsRecord,
   supplierPaymentsReleaseAllocation,
   supplierPaymentsSetStatus,
+  type InstrumentRejectionReasonCode,
   type OpOutput,
+  type z,
 } from '@erp/contract';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
@@ -93,6 +96,8 @@ export const REFUSALS = [
   'duplicate_document',
   // 1170 (P0-2): payments set_status 409, a handed-over cheque / LCN: its outcome is recorded in the cheque module
   'issued_paper_managed',
+  // 1189 (W4-7b): a category (salaries, VAT, rent...) on an LCN book; categories are for cheques only
+  'category_not_on_lcn',
 ] as const;
 export type Refusal = (typeof REFUSALS)[number];
 
@@ -113,7 +118,7 @@ export function refusalOf(e: unknown): Refusal {
  * already_decided, and invalid_event (the same id already carries another content: it may have been
  * written — never renewed, the screen asks to reload and check).
  */
-export const NOTHING_WRITTEN: readonly Refusal[] = ['cash_default_required', 'insufficient_cash', 'over_allocated', 'seller_cash_art_193', 'backdated_settlement', 'last_closed_turnover_ht_required', 'ras_certificate_required', 'net_settlement_mismatch', 'partner_mismatch', 'invalid_transition', 'invalid_date', 'cheque_future_date', 'invalid_amount', 'not_found', 'forbidden', 'invalid_input', 'check_required', 'empty_document', 'batch_required', 'supplier_return_link_required', 'supplier_return_link_invalid', 'supplier_return_posting_unavailable', 'supplier_discount_original_required', 'supplier_discount_account_unavailable', 'supplier_discount_stock_return', 'duplicate_document', 'issued_paper_managed'];
+export const NOTHING_WRITTEN: readonly Refusal[] = ['cash_default_required', 'insufficient_cash', 'over_allocated', 'seller_cash_art_193', 'backdated_settlement', 'last_closed_turnover_ht_required', 'ras_certificate_required', 'net_settlement_mismatch', 'partner_mismatch', 'invalid_transition', 'invalid_date', 'cheque_future_date', 'invalid_amount', 'not_found', 'forbidden', 'invalid_input', 'check_required', 'empty_document', 'batch_required', 'supplier_return_link_required', 'supplier_return_link_invalid', 'supplier_return_posting_unavailable', 'supplier_discount_original_required', 'supplier_discount_account_unavailable', 'supplier_discount_stock_return', 'duplicate_document', 'issued_paper_managed', 'category_not_on_lcn'];
 
 /**
  * One money write per dialog: the event id made when the dialog opens; kept after a network failure or a
@@ -525,20 +530,56 @@ export function RegisterPaymentDialog({ target, onClose }: { target: PaymentTarg
 
 // ---- payment status (C-15 / C-24): deposited / cleared / bounced / cancelled, PIN -------------------
 
-export function StatusDialog({ direction, paymentId, status, onClose }: { direction: Direction; paymentId: string; status: NewStatus; onClose: () => void }) {
+export function StatusDialog({
+  direction,
+  paymentId,
+  status,
+  method,
+  onClose,
+}: {
+  direction: Direction;
+  paymentId: string;
+  status: NewStatus;
+  method?: Method;
+  onClose: () => void;
+}) {
   const label = useLabel();
   const client = useApiClient();
   const w = useMoneyWrite();
   const ids = useId();
   const [statusOn, setStatusOn] = useState<string | null>(todayIso());
+  const instrumentKind = status === 'bounced' && (method === 'cheque' || method === 'lcn') ? method : null;
+  const reasons = useOp(
+    instrumentsRejectionReasons,
+    { kind: instrumentKind },
+    { enabled: instrumentKind !== null, retry: false },
+  );
+  const [reasonCode, setReasonCode] = useState<z.infer<typeof InstrumentRejectionReasonCode> | ''>('');
+  const [reasonDetail, setReasonDetail] = useState('');
+  const isAr = i18n.language.startsWith('ar');
+  const needsDetail = reasonCode === 'autre' && !reasonDetail.trim();
   const op = direction === 'in' ? paymentsSetStatus : supplierPaymentsSetStatus;
-  const submit = () => statusOn && void w.run((clientEventId) => client.callOp(op, { clientEventId, paymentId, status, statusOn }), onClose);
+  const submit = () =>
+    statusOn &&
+    !needsDetail &&
+    void w.run(
+      (clientEventId) =>
+        client.callOp(op, {
+          clientEventId,
+          paymentId,
+          status,
+          statusOn,
+          ...(reasonCode ? { rejectReasonCode: reasonCode } : {}),
+          ...(reasonDetail.trim() ? { rejectReason: reasonDetail.trim() } : {}),
+        }),
+      onClose,
+    );
   return (
     <Dialog
       title={label(k(`status.${status}.title`))}
       onClose={onClose}
       buttons={[
-        { label: label(w.retryable ? k('retry') : k(`status.${status}.confirm`)), primary: true, disabled: w.busy || w.blocked || !statusOn, onClick: submit },
+        { label: label(w.retryable ? k('retry') : k(`status.${status}.confirm`)), primary: true, disabled: w.busy || w.blocked || !statusOn || needsDetail, onClick: submit },
         { label: label(k('cancel')), onClick: onClose },
       ]}
     >
@@ -547,6 +588,36 @@ export function StatusDialog({ direction, paymentId, status, onClose }: { direct
         <Row labelKey={k('status.date')} id={`${ids}-d`}>
           <DateInput id={`${ids}-d`} value={statusOn} onChange={setStatusOn} invalid={!statusOn} required />
         </Row>
+        {instrumentKind && reasons.data && reasons.data.length > 0 && (
+          <Row labelKey={k('status.rejectReason')} id={`${ids}-rr`}>
+            <select
+              id={`${ids}-rr`}
+              className="o-field__input"
+              value={reasonCode}
+              onChange={(e) => setReasonCode(e.target.value as z.infer<typeof InstrumentRejectionReasonCode> | '')}
+            >
+              <option value="">{label(k('status.rejectReasonPlaceholder'))}</option>
+              {reasons.data.map((r) => (
+                <option key={r.code} value={r.code}>
+                  {isAr ? r.labelAr : r.labelFr}
+                </option>
+              ))}
+            </select>
+          </Row>
+        )}
+        {instrumentKind && reasonCode !== '' && (
+          <Row labelKey={k('status.rejectReasonDetail')} id={`${ids}-rd`}>
+            <textarea
+              id={`${ids}-rd`}
+              className="o-field__input"
+              maxLength={500}
+              required={reasonCode === 'autre'}
+              aria-invalid={needsDetail || undefined}
+              value={reasonDetail}
+              onChange={(e) => setReasonDetail(e.target.value)}
+            />
+          </Row>
+        )}
         {w.busy && <p role="status">{label(k('working'))}</p>}
         <RefusalLine refusal={w.refusal} />
       </div>
@@ -770,7 +841,7 @@ export function BillReleaseDialog({ rec, onClose }: { rec: PaidDoc; onClose: () 
   return <ReleaseDialog direction="out" allocations={liveAllocations(rec.payments)} onClose={onClose} />;
 }
 
-type PaymentRec = { id: string; partnerId: string | null; partnerName: string | null; amountCentimes: number; allocatedCentimes: number };
+type PaymentRec = { id: string; method?: Method; partnerId: string | null; partnerName: string | null; amountCentimes: number; allocatedCentimes: number };
 
 /** A status button's dialog (one component per direction and status, made once). */
 const statusDialogs = new Map<string, (p: { rec: PaymentRec; onClose: () => void }) => ReactNode>();
@@ -778,7 +849,7 @@ export function statusDialogFor(direction: Direction, status: NewStatus) {
   const key = `${direction}:${status}`;
   let c = statusDialogs.get(key);
   if (!c) {
-    c = ({ rec, onClose }) => <StatusDialog direction={direction} paymentId={rec.id} status={status} onClose={onClose} />;
+    c = ({ rec, onClose }) => <StatusDialog direction={direction} paymentId={rec.id} status={status} method={rec.method} onClose={onClose} />;
     statusDialogs.set(key, c);
   }
   return c;

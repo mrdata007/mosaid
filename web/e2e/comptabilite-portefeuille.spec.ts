@@ -90,11 +90,11 @@ test.describe('M-C-81 Remise en banque', () => {
     await expect(page.getByRole('row', { name: /5512/ })).toContainText('Déposé');
   });
 
-  test('a done slip is read only, no print button', async ({ page }) => {
+  test('a done slip is read only with its REM- number and remittance PDF print button', async ({ page }) => {
     await mockApi(page, { permissions: ACCOUNTANT });
     await page.goto(`/a/comptabilite/remises/${slipId(1)}`);
     await expect(page.getByText('REM-2026-0001').first()).toBeVisible();
-    await expect(page.getByRole('button', { name: /Imprimer/ })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Imprimer le bordereau (PDF)' })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Valider' })).toHaveCount(0);
     await settle(page);
     await expect(page).toHaveScreenshot('remise-done.png');
