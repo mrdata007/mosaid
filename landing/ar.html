@@ -115,9 +115,9 @@
 </script>
 <link rel="preload" href="fonts/ibm-plex-sans-arabic-arabic-700-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/ibm-plex-sans-arabic-arabic-400-normal.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="styles.css?v=dd89b734">
+<link rel="stylesheet" href="styles.css?v=1fa1c299">
 <script>document.documentElement.classList.add('js')</script>
-<script src="main.js?v=40c5f245" defer></script>
+<script src="main.js?v=c6626e92" defer></script>
 <script src="form.js?v=fe7b6cbe" defer></script>
 </head>
 <body>
@@ -159,7 +159,7 @@
 </svg>
 
 <header class="nav" id="nav">
-  <div class="announce"><div><a href="ar-demo.html" data-demo><span>جرّب Mosaid مجاناً لمدة 30 يوماً</span> <svg class="icon arrow-flip" width="16" height="16" aria-hidden="true"><use href="#i-arrow"/></svg></a></div></div>
+  <div class="announce"><div><a href="ar-demo.html" data-demo data-cta="trial"><span>جرّب Mosaid مجاناً لمدة 30 يوماً</span> <svg class="icon arrow-flip" width="16" height="16" aria-hidden="true"><use href="#i-arrow"/></svg></a></div></div>
   <div class="nav__row">
     <a class="nav__box nav__logo" href="ar.html" aria-label="Mosaid، الصفحة الرئيسية"><img src="img/mosaid_horizontal_color.svg" alt="Mosaid" width="152" height="44"></a>
     <nav class="nav__box nav__links" aria-label="القائمة الرئيسية">
@@ -205,7 +205,7 @@
       </ul>
       <a class="nav__login" href="https://app.mosaid.ma/">تسجيل الدخول</a>
     </nav>
-    <div class="nav__box nav__cta"><a class="btn btn--primary" href="ar-demo.html" data-demo>اطلب عرضاً تجريبياً</a></div>
+    <div class="nav__box nav__cta"><a class="btn btn--primary" href="ar-demo.html" data-demo data-cta="trial">اطلب عرضاً تجريبياً</a></div>
     <noscript><a href="#navigation">القائمة</a></noscript>
     <button class="nav__box nav__burger" type="button" aria-expanded="false" aria-controls="mpanel" aria-label="فتح القائمة"><svg class="icon" aria-hidden="true"><use href="#i-menu"/></svg></button>
   </div>
@@ -227,7 +227,7 @@
   <a href="#securite">الأمان</a>
   <a href="./" lang="fr" hreflang="fr">Français</a>
   <a href="https://app.mosaid.ma/">تسجيل الدخول</a>
-  <a class="btn btn--primary btn--lg" href="ar-demo.html" data-demo>اطلب عرضاً تجريبياً</a>
+  <a class="btn btn--primary btn--lg" href="ar-demo.html" data-demo data-cta="trial">اطلب عرضاً تجريبياً</a>
 </div>
 
 <main id="main">
@@ -238,7 +238,10 @@
       <span class="badge"><img src="img/mosaid_symbol_color.svg" alt="" width="22" height="22">صُمّم في المغرب، للمقاولات المغربية</span>
       <h1 class="hero__h1 hero__title" id="hero-title">برنامج إدارة المقاولات بالمغرب</h1>
       <p class="hero__sub">كشف أشغال ينتظر الفاتورة وشيك ما زال في الدرج. قبل أن تتأثر سيولة مقاولتك، اعرف المبلغ المتبقي والزبون الذي يجب تذكيره والورش المعني، من عرض الأثمان إلى آخر أداء.</p>
-      <a class="btn btn--primary btn--lg hero__cta" href="ar-demo.html" data-demo>اطلب عرضاً تجريبياً</a>
+      <div class="cta-row hero__cta">
+        <a class="btn btn--primary btn--lg" href="ar-demo.html" data-demo data-cta="trial">اطلب عرضاً تجريبياً</a>
+        <a class="btn btn--wa btn--lg" href="https://wa.me/212661387567?text=%D8%A7%D9%84%D8%B3%D9%84%D8%A7%D9%85%20%D8%B9%D9%84%D9%8A%D9%83%D9%85%D8%8C%20%D8%A3%D8%B1%D9%8A%D8%AF%20%D8%B9%D8%B1%D8%B6%D8%A7%D9%8B%20%D8%AA%D8%AC%D8%B1%D9%8A%D8%A8%D9%8A%D8%A7%D9%8B%20%D9%84%D9%80%20Mosaid." target="_blank" rel="noopener" data-cta="whatsapp"><svg class="wa-ico" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><path fill="currentColor" d="M12.04 2C6.58 2 2.13 6.45 2.13 11.91c0 1.75.46 3.45 1.32 4.95L2.05 22l5.25-1.38a9.9 9.9 0 0 0 4.74 1.21c5.46 0 9.91-4.45 9.91-9.91S17.5 2 12.04 2Zm0 18.15c-1.48 0-2.93-.4-4.2-1.15l-.3-.18-3.12.82.83-3.04-.2-.31a8.2 8.2 0 0 1-1.26-4.38c0-4.54 3.7-8.23 8.25-8.23s8.23 3.69 8.23 8.23-3.7 8.24-8.23 8.24Zm4.52-6.16c-.25-.12-1.47-.72-1.69-.81-.23-.08-.39-.12-.56.12-.17.25-.64.81-.78.97-.14.17-.29.19-.54.06-.25-.12-1.05-.39-2-1.23-.74-.66-1.23-1.47-1.38-1.72-.14-.25-.02-.38.11-.5.11-.11.25-.29.37-.43.12-.15.17-.25.25-.41.08-.17.04-.31-.02-.43-.06-.12-.56-1.34-.76-1.84-.2-.48-.41-.42-.56-.43h-.48c-.17 0-.43.06-.66.31-.23.25-.87.85-.87 2.07s.89 2.4 1.01 2.56c.12.17 1.75 2.67 4.23 3.74.59.26 1.05.41 1.41.52.59.19 1.13.16 1.56.1.48-.07 1.47-.6 1.67-1.18.21-.58.21-1.07.14-1.18-.06-.1-.23-.16-.48-.29Z"/></svg>اطلب عرضاً على واتساب</a>
+      </div>
       <a class="hero__vlink" href="#video">شاهد الفيديو (دقيقة)</a>
       <p class="trial-note">30 يوماً مجاناً · دون بطاقة بنكية</p>
     </div>
@@ -344,17 +347,17 @@
         <div class="tabs" data-tabs>
           <div class="tab is-active">
             <button class="tab__btn" type="button" aria-expanded="true" aria-controls="tb-1"><span class="tag">الاستلام</span><span class="tab__title">تصل الوثيقة إلى مكان واحد.</span></button>
-            <div class="tab__body" id="tb-1"><div><p>فاتورة أو وصل تسليم أو طلبية زبون: صوّرها أو ارفع ملف PDF إلى صندوق الوارد.</p><a class="link-arrow" href="#demo" data-demo>طلب تجربة مجانية <svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></a></div></div>
+            <div class="tab__body" id="tb-1"><div><p>فاتورة أو وصل تسليم أو طلبية زبون: صوّرها أو ارفع ملف PDF إلى صندوق الوارد.</p><a class="link-arrow" href="#demo" data-demo data-cta="trial">طلب تجربة مجانية <svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></a></div></div>
 
           </div>
           <div class="tab">
             <button class="tab__btn" type="button" aria-expanded="false" aria-controls="tb-2"><span class="tag">المقارنة</span><span class="tab__title">راجع المبالغ على صورة الفاتورة.</span></button>
-            <div class="tab__body" id="tb-2"><div><p>أرفق الوثيقة بالفاتورة التي أدخلتها وقارن المبالغ.</p><a class="link-arrow" href="#demo" data-demo>طلب تجربة مجانية <svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></a></div></div>
+            <div class="tab__body" id="tb-2"><div><p>أرفق الوثيقة بالفاتورة التي أدخلتها وقارن المبالغ.</p><a class="link-arrow" href="#demo" data-demo data-cta="trial">طلب تجربة مجانية <svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></a></div></div>
 
           </div>
           <div class="tab">
             <button class="tab__btn" type="button" aria-expanded="false" aria-controls="tb-3"><span class="tag">التحضير</span><span class="tab__title">دقّق الفاتورة قبل تسجيلها.</span></button>
-            <div class="tab__body" id="tb-3"><div><p>تنتظر الفاتورة المُدخلة التأكيد. لا تتحرّك أي سلعة قبل أن يؤكّدها شخص من فريقك.</p><a class="link-arrow" href="#demo" data-demo>طلب تجربة مجانية <svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></a></div></div>
+            <div class="tab__body" id="tb-3"><div><p>تنتظر الفاتورة المُدخلة التأكيد. لا تتحرّك أي سلعة قبل أن يؤكّدها شخص من فريقك.</p><a class="link-arrow" href="#demo" data-demo data-cta="trial">طلب تجربة مجانية <svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></a></div></div>
 
           </div>
           <div class="tab">
@@ -383,7 +386,7 @@
           </div>
         </div>
       </div>
-      <div class="ai__cta"><a class="btn btn--light btn--lg" href="#demo" data-demo>طلب تجربة مجانية</a></div>
+      <div class="ai__cta"><a class="btn btn--light btn--lg" href="#demo" data-demo data-cta="trial">طلب تجربة مجانية</a></div>
     </div>
   </section>
 
@@ -428,7 +431,7 @@
       </div>
       <div class="conn__hub"><img src="img/mosaid_app_icon.svg" alt="" width="168" height="168" loading="lazy"></div>
     </div>
-    <div class="conn-cta"><a class="btn btn--dark btn--lg" href="#demo" data-demo>طلب تجربة مجانية</a><a class="link-arrow" href="ar-rabt.html">اقرأ المزيد عن الاستيراد ومعطياتك <svg class="icon arrow-flip" aria-hidden="true"><use href="#i-arrow"/></svg></a></div>
+    <div class="conn-cta"><a class="btn btn--dark btn--lg" href="#demo" data-demo data-cta="trial">طلب تجربة مجانية</a><a class="link-arrow" href="ar-rabt.html">اقرأ المزيد عن الاستيراد ومعطياتك <svg class="icon arrow-flip" aria-hidden="true"><use href="#i-arrow"/></svg></a></div>
   </section>
 
   <!-- 6. Facts band -->
@@ -467,7 +470,7 @@
           <div class="story__pic" aria-hidden="true"><div class="mosaic"></div><div class="stamp"><b>طلبية · زبون افتراضي</b><div class="row"><span>الائتمان المستعمل</span><b>104%</b></div><div class="row"><span>شيكات لم تُصرف بعد</span><b><bdi dir="ltr">22&nbsp;000</bdi> درهم</b></div><div class="row"><span>الحالة</span><span class="pill">موقوفة · الرمز مطلوب</span></div><span class="fict-tag">بيانات افتراضية</span></div></div>
         </article>
       </div>
-      <div class="more"><a class="btn btn--dark btn--lg" href="ar-demo.html" data-demo>اطلب عرضاً تجريبياً</a></div>
+      <div class="more"><a class="btn btn--dark btn--lg" href="ar-demo.html" data-demo data-cta="trial">اطلب عرضاً تجريبياً</a></div>
     </div>
   </section>
 
@@ -511,7 +514,10 @@
       <div class="final">
         <h2 id="t-final">ابدأ بفاتورة واحدة</h2>
         <p>اختر فاتورة مورّد، أدخلها وأرفق الأصل. أمامك 30 يوماً لتجربة Mosaid مع فريقك دون بطاقة بنكية.</p>
-        <a class="btn btn--dark btn--lg" href="ar-demo.html" data-demo>اطلب عرضاً تجريبياً</a>
+        <div class="cta-row">
+          <a class="btn btn--dark btn--lg" href="ar-demo.html" data-demo data-cta="trial">اطلب عرضاً تجريبياً</a>
+          <a class="btn btn--wa btn--wa-dark btn--lg" href="https://wa.me/212661387567?text=%D8%A7%D9%84%D8%B3%D9%84%D8%A7%D9%85%20%D8%B9%D9%84%D9%8A%D9%83%D9%85%D8%8C%20%D8%A3%D8%B1%D9%8A%D8%AF%20%D8%B9%D8%B1%D8%B6%D8%A7%D9%8B%20%D8%AA%D8%AC%D8%B1%D9%8A%D8%A8%D9%8A%D8%A7%D9%8B%20%D9%84%D9%80%20Mosaid." target="_blank" rel="noopener" data-cta="whatsapp"><svg class="wa-ico" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><path fill="currentColor" d="M12.04 2C6.58 2 2.13 6.45 2.13 11.91c0 1.75.46 3.45 1.32 4.95L2.05 22l5.25-1.38a9.9 9.9 0 0 0 4.74 1.21c5.46 0 9.91-4.45 9.91-9.91S17.5 2 12.04 2Zm0 18.15c-1.48 0-2.93-.4-4.2-1.15l-.3-.18-3.12.82.83-3.04-.2-.31a8.2 8.2 0 0 1-1.26-4.38c0-4.54 3.7-8.23 8.25-8.23s8.23 3.69 8.23 8.23-3.7 8.24-8.23 8.24Zm4.52-6.16c-.25-.12-1.47-.72-1.69-.81-.23-.08-.39-.12-.56.12-.17.25-.64.81-.78.97-.14.17-.29.19-.54.06-.25-.12-1.05-.39-2-1.23-.74-.66-1.23-1.47-1.38-1.72-.14-.25-.02-.38.11-.5.11-.11.25-.29.37-.43.12-.15.17-.25.25-.41.08-.17.04-.31-.02-.43-.06-.12-.56-1.34-.76-1.84-.2-.48-.41-.42-.56-.43h-.48c-.17 0-.43.06-.66.31-.23.25-.87.85-.87 2.07s.89 2.4 1.01 2.56c.12.17 1.75 2.67 4.23 3.74.59.26 1.05.41 1.41.52.59.19 1.13.16 1.56.1.48-.07 1.47-.6 1.67-1.18.21-.58.21-1.07.14-1.18-.06-.1-.23-.16-.48-.29Z"/></svg>اطلب عرضاً على واتساب</a>
+        </div>
       </div>
     </div>
   </section>
@@ -523,7 +529,7 @@
       <div><h3>الوحدات</h3><ul><li><a href="ar-mabiate-tijara.html">المبيعات والتجارة</a></li><li><a href="ar-moushtarayat-makhzoun.html">المشتريات والمخزون</a></li><li><a href="ar-oujour-paie.html">الأجور والرواتب</a></li><li><a href="ar-cheques-lcn.html">الشيكات والكمبيالات</a></li><li><a href="ar-mouhasaba-fawtara.html">الفوترة والضريبة</a></li><li><a href="ar-erp.html">برنامج ERP</a></li></ul></div>
       <div><h3>المهن</h3><ul><li><a href="ar-safaqat-oumoumia.html">الصفقات العمومية</a></li><li><a href="ar-awrach-btp.html">الأوراش والبناء</a></li><li><a href="ar-tasnii-warcha.html">التصنيع والورشة</a></li><li><a href="ar-rabt.html">الاستيراد والربط</a></li></ul></div>
       <div><h3>الذكاء الاصطناعي</h3><ul><li><a href="ar-erp.html#dhakaa">الذكاء الاصطناعي للمقاولة</a></li><li><a href="#assistant">صندوق الوارد</a></li></ul></div>
-      <div><h3>الولوج</h3><ul><li><a href="ar-demo.html" data-demo>اطلب عرضاً تجريبياً</a></li><li><a href="ar-tarifs.html">الأسعار</a></li><li><a href="https://app.mosaid.ma/">تسجيل الدخول</a></li><li><a href="ar-amn-al-bayanat.html">أمن المعطيات</a></li></ul></div>
+      <div><h3>الولوج</h3><ul><li><a href="ar-demo.html" data-demo data-cta="trial">اطلب عرضاً تجريبياً</a></li><li><a href="ar-tarifs.html">الأسعار</a></li><li><a href="https://app.mosaid.ma/">تسجيل الدخول</a></li><li><a href="ar-amn-al-bayanat.html">أمن المعطيات</a></li></ul></div>
       <div><h3>الشركة</h3><ul><li><a href="articles/ar.html">مقالات</a></li><li><a href="mailto:contact@mosaid.ma">راسل الفريق</a></li></ul></div>
       <div><h3>اللغة</h3><ul><li><a href="./" lang="fr" hreflang="fr">Français</a></li><li><a href="ar.html" aria-current="page" lang="ar">العربية</a></li><li><a href="erp-software-morocco.html" lang="en" hreflang="en">English</a></li></ul></div>
     </div>

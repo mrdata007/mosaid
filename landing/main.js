@@ -21,6 +21,14 @@
     v.addEventListener('ended', () => { b.hidden = false; });
   });
 
+  // Conversion hook for later ad tracking: a click on a trial or WhatsApp button pushes one event to
+  // window.dataLayer, only if the page already has one. We load no tracking script and set no cookie.
+  document.addEventListener('click', (e) => {
+    const a = e.target.closest && e.target.closest('[data-cta]');
+    if (!a || !Array.isArray(window.dataLayer)) return;
+    window.dataLayer.push({ event: 'cta_click', cta: a.dataset.cta, page: location.pathname, lang: document.documentElement.lang });
+  });
+
   // Layout test only: ?dir=rtl mirrors the page to check the Arabic direction.
   if (new URLSearchParams(location.search).get('dir') === 'rtl') document.documentElement.dir = 'rtl';
 

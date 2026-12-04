@@ -713,3 +713,19 @@ html:not(.js) .nav__row > noscript a { pointer-events: auto; display: inline-fle
 .hero__vlink { display: block; width: fit-content; margin: 14px auto 0; font-size: 16px; font-weight: 600; color: var(--indigo); text-decoration: underline; text-underline-offset: 3px; }
 .hero__vlink:hover { color: var(--indigo-hover); }
 
+/* WhatsApp demo button: secondary next to the trial button (hero, final call, topic pages). */
+.cta-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 12px; }
+.final .cta-row { justify-content: flex-start; }
+.btn--wa { background: #fff; color: var(--ink); border: 1px solid #C9C9D6; }
+.btn--wa:hover { background: #F4F4F8; border-color: var(--ink); }
+.btn--wa .wa-ico { flex: none; color: #1FA855; }
+.btn--wa-dark { background: transparent; color: #fff; border-color: rgba(255, 255, 255, .6); }
+.btn--wa-dark:hover { background: rgba(255, 255, 255, .12); border-color: #fff; }
+.btn--wa-dark .wa-ico { color: #fff; }
+.btn--wa-dark:focus-visible { outline-color: #fff; }
+.doc__end .btn { margin-inline-end: 10px; margin-block-end: 6px; }
+@media (max-width: 760px) {
+  .cta-row { flex-direction: column; align-items: stretch; }
+  .cta-row .btn { width: 100%; }
+}
+
