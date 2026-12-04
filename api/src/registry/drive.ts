@@ -56,11 +56,12 @@ export const DRIVE_ENTRIES = [
   registerOp(driveFoldersList, {
     sql: `WITH g AS (SELECT app.require_permission('drive.view') AS ok)
           SELECT g.ok IS NULL AS checked,
-                 (SELECT json_agg(json_build_object(
+                 (SELECT json_agg(jsonb_build_object(
                            'id', f.id, 'parentId', f.parent_id, 'name', f.name, 'position', f.position, 'systemKey', f.system_key,
                            'description', f.description, 'archived', f.archived, 'level', app.drive_level(f.id),
                            'documentCount', (SELECT count(*)::int FROM public.drive_documents d
                                               WHERE d.company_id = f.company_id AND d.folder_id = f.id AND d.trashed_at IS NULL))
+                           || CASE WHEN app.drive_identity_type_required(f.id) THEN '{"identityTypeRequired":true}'::jsonb ELSE '{}'::jsonb END
                            ORDER BY f.parent_id NULLS FIRST, f.position, lower(f.name), f.id)
                     FROM public.drive_folders f
                    WHERE f.company_id = app.current_company_id() AND ($1::boolean OR NOT f.archived)) AS list
@@ -83,7 +84,7 @@ export const DRIVE_ENTRIES = [
           ),
           rf AS (SELECT u.id FROM up u WHERE EXISTS (SELECT 1 FROM public.drive_folder_access a WHERE a.folder_id = u.id) ORDER BY u.depth LIMIT 1)
           SELECT g.ok IS NULL AS checked,
-                 (SELECT json_build_object(
+                 (SELECT jsonb_build_object(
                            'id', f.id, 'parentId', f.parent_id, 'name', f.name, 'position', f.position, 'systemKey', f.system_key,
                            'description', f.description, 'archived', f.archived, 'level', app.drive_level(f.id),
                            'documentCount', (SELECT count(*)::int FROM public.drive_documents d
@@ -94,6 +95,7 @@ export const DRIVE_ENTRIES = [
                                                  LEFT JOIN public.company_roles r ON r.company_id = a.company_id AND r.id = a.role_id
                                                 WHERE a.folder_id = f.id), '[]'::json),
                            'rulesFromFolderId', (SELECT rf.id FROM rf))
+                           || CASE WHEN app.drive_identity_type_required(f.id) THEN '{"identityTypeRequired":true}'::jsonb ELSE '{}'::jsonb END
                     FROM f) AS folder
             FROM g`,
     params: (i) => [i.id],

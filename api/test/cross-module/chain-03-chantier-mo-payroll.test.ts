@@ -304,6 +304,30 @@ describe('chain 3: site + manufacturing order + pointage -> site costing -> payr
     expect((await ledgerStep()).entries).toEqual([]);
   });
 
+  it('step 3b: an identity paper is typed before filing and stays visible only to permitted humans', async () => {
+    const owner = tok('owner');
+    const [rh] = await admin<{ id: string }>("SELECT id FROM drive_folders WHERE company_id = $1 AND system_key = 'rh'", [C.co.companyId]);
+    const { id: folderId } = await data<{ id: string }>('drive_folders.save', owner, {
+      clientEventId: randomUUID(), parentId: rh!.id, name: "Pièces d'identité",
+    });
+    expect(await data('drive_folders.get', owner, { id: folderId })).toMatchObject({ identityTypeRequired: true });
+    const fileId = randomUUID();
+    await t.asUser(C.as('owner'), async (q) => {
+      const [key] = await q<{ key_id: string }>('SELECT key_id FROM app.drive_upload_key(gen_random_uuid(), $1)', [`k1:${'A'.repeat(80)}`]);
+      await q("SELECT app.register_file($1, 'drive', 'image/jpeg', 128, $2, 'aesgcm-v1', $3)",
+        [fileId, fileId.replace(/-/g, '').padEnd(64, '0'), key!.key_id]);
+    });
+    const upload = { clientEventId: randomUUID(), folderId, fileId, name: 'Pièce fictive chaîne 3.jpg' };
+    expect(await op('drive_documents.create', owner, upload)).toEqual({ status: 400, body: { code: 'identity_document_type_required' } });
+    const { id } = await data<{ id: string }>('drive_documents.create', owner, { ...upload, docType: 'cin' });
+    await data('workers.save', owner, { id: empMonthly, idDocumentId: id });
+    expect(await data('drive_documents.get', owner, { id })).toMatchObject({ id, docType: 'cin' });
+    expect(await t.asUser(C.as('owner'), async (q) => {
+      await q("SELECT set_config('app.ai_channel', '1', true)");
+      return q('SELECT app.drive_can_read($1) AS visible, app.drive_identity_type_required($2) AS hint', [id, folderId]);
+    })).toEqual([{ visible: false, hint: false }]);
+  });
+
   it('step 4a: the site dashboard shows the exact material cost (30 000 c)', async () => {
     const sheet = await data<{ actual: { materialsCentimes: number } }>('projects.sheet', tok('owner'), { projectId: siteId });
     expect(sheet.actual.materialsCentimes).toBe(30_000);

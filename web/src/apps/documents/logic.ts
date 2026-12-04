@@ -179,6 +179,7 @@ export const DRIVE_REFUSALS = [
   'read_only',
   'network',
   'invalid_event',
+  'identity_document_type_required',
   'unsupported',
   'other',
 ] as const;
