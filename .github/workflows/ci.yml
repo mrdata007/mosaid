@@ -93,7 +93,7 @@ jobs:
         with: { node-version: '24' }
       - name: Install offline OCR and legacy Word reader
         run: sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends tesseract-ocr-fra tesseract-ocr-ara tesseract-ocr antiword
-      - run: pip install -e './services/procurement-intelligence[test]'
+      - run: pip install --require-hashes -r services/procurement-intelligence/requirements-test.txt && pip install --no-deps -e ./services/procurement-intelligence
       - run: for p in contract knowledge db api; do (cd $p && npm ci); done
       - run: npm run test:procurement:integration
       - name: Smoke-test the unprivileged service image offline

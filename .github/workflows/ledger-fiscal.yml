@@ -41,7 +41,7 @@ jobs:
       - run: npm --prefix api run migrate
         env:
           DATABASE_ADMIN_URL: postgres://postgres:postgres@127.0.0.1:5432/postgres
-      - run: pip install -e './services/procurement-intelligence[test]'
+      - run: pip install --require-hashes -r services/procurement-intelligence/requirements-test.txt && pip install --no-deps -e ./services/procurement-intelligence
       - run: python -m pytest -q tools/fiscal-parity
         env:
           FISCAL_PARITY_DATABASE_URL: postgres://postgres:postgres@127.0.0.1:5432/postgres

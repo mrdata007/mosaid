@@ -24,7 +24,7 @@ export const QUOTA_MAX_GO = 1024;
 
 const PLAN_TIERS = ['atelier', 'pro', 'marches'] as const;
 type PlanTier = (typeof PLAN_TIERS)[number];
-type Kind = 'trial' | 'active' | 'locked' | 'lift' | 'tier' | 'aiPack' | 'pack' | 'sector' | 'ai' | 'budget' | 'quota';
+type Kind = 'trial' | 'active' | 'locked' | 'lift' | 'tier' | 'subscriptionRib' | 'aiPack' | 'pack' | 'sector' | 'ai' | 'budget' | 'quota';
 
 /** '12,5' -> 12 500 000 micro-USD; null when not a valid amount. */
 export function usdToMicro(raw: string): number | null {
@@ -62,6 +62,8 @@ export function CompanyActions({ company, onDone }: { company: Company; onDone: 
   // the fields of the open dialog
   const [days, setDays] = useState('30');
   const [tier, setTier] = useState<PlanTier>(company.planTier);
+  const [rib, setRib] = useState('');
+  const [clearRib, setClearRib] = useState(false);
   const [aiPacks, setAiPacks] = useState('1');
   const [sector, setSector] = useState('');
   const [docType, setDocType] = useState('');
@@ -84,6 +86,8 @@ export function CompanyActions({ company, onDone }: { company: Company; onDone: 
     setFailure(null);
     setDays('30');
     setTier(c.planTier);
+    setRib('');
+    setClearRib(false);
     setAiPacks('1');
     setSector(missingSectors[0] ?? '');
     setDocType('');
@@ -118,6 +122,10 @@ export function CompanyActions({ company, onDone }: { company: Company; onDone: 
       case 'tier':
         route = 'plan-tier';
         body = { tier };
+        break;
+      case 'subscriptionRib':
+        route = 'subscription-rib';
+        body = { rib: clearRib ? null : rib.replace(/\s+/g, '') };
         break;
       case 'aiPack':
         route = 'ai-doc-pack';
@@ -189,6 +197,17 @@ export function CompanyActions({ company, onDone }: { company: Company; onDone: 
           </select>
         </Field>
       ),
+    },
+    subscriptionRib: {
+      title: t('actions.subscriptionRib'),
+      ready: clearRib || /^[0-9]{24}$/.test(rib.replace(/\s+/g, '')),
+      fields: <>
+        <Field id="subscription-rib" label={t('actions.subscriptionRibLabel')} hint={t('actions.subscriptionRibHelp')}>
+          <input id="subscription-rib" className="mo-adm-input" inputMode="numeric" dir="ltr" autoComplete="off"
+            disabled={clearRib} value={rib} onChange={event => setRib(event.target.value)} />
+        </Field>
+        <label><input type="checkbox" checked={clearRib} onChange={event => setClearRib(event.target.checked)} /> {t('actions.clearSubscriptionRib')}</label>
+      </>,
     },
     aiPack: {
       title: t('actions.aiPackTitle'),
@@ -313,6 +332,7 @@ export function CompanyActions({ company, onDone }: { company: Company; onDone: 
         {s.isAdmin && !locked && btn('locked', t('actions.lock'))}
         {s.isAdmin && locked && btn('lift', t('actions.lift'))}
         {btn('tier', t('actions.planTier'))}
+        {s.isAdmin && btn('subscriptionRib', t('actions.subscriptionRib'))}
         {btn('aiPack', t('actions.aiPack'))}
         {btn('pack', c.constructionPack ? t('actions.packOff') : t('actions.packOn'))}
         {missingSectors.length > 0 && btn('sector', t('actions.sectorAdd'))}

@@ -6,6 +6,20 @@ const PAGE = `/entreprises/${COMPANY_ID}`;
 const GET = `GET /companies/${COMPANY_ID}`;
 
 describe('Admin CompanyPage pricing plan & AI pack actions', () => {
+  it('saves a company subscription RIB through the administrator action', async () => {
+    const path = '/companies/' + COMPANY_ID + '/subscription-rib';
+    const page = companyPage();
+    const { user, calls } = renderAdmin({
+      'GET /session': [sessionAs('admin')], [GET]: [ok(page), ok(page)],
+      ['POST ' + path]: [ok({ data: { companyId: COMPANY_ID, last4: '0391' } })],
+    }, PAGE);
+    await user.click(await screen.findByRole('button', { name: 'RIB de paiement de l’abonnement' }));
+    const form = within(screen.getByRole('dialog'));
+    await user.type(form.getByLabelText('RIB bénéficiaire de Mosaid'), '0000 0000 0000 0000 0000 0391');
+    await user.type(form.getByLabelText('Motif (noté au journal)'), 'Configurer le virement');
+    await user.click(form.getByRole('button', { name: 'Continuer' }));
+    expect(calls.find(call => call.method === 'POST' && call.path === path)?.body).toMatchObject({ rib: '000000000000000000000391' });
+  });
   it('shows plan tier, logins, AI docs, and lets exploitation staff change plan tier and add +100 AI doc pack', async () => {
     const page = companyPage({ planTier: 'pro', maxLogins: 12, activeLogins: 7, monthlyAiDocs: 300, extraAiDocs: 100, usedAiDocs: 85 });
     const { user, calls } = renderAdmin(

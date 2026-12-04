@@ -12,9 +12,16 @@
 # 2026-03-19 tag hijack GHSA-69fq-xp46-6x23); it installs Trivy v0.70.0 through setup-trivy pinned by SHA
 # (v0.2.6). The Trivy version is set here explicitly, never "latest" (v0.69.4-v0.69.6 were the malicious ones).
 name: Release gates
+# The scanned commit is in the run's title, so ops/ci/mosaid-release-gates-aws.sh can find the Trivy result for it.
+run-name: "Release gates (scan ${{ inputs.scan-ref || github.event.pull_request.head.sha || github.sha }})"
 
 on:
   workflow_dispatch:
+    inputs:
+      scan-ref:
+        description: 'Commit SHA (or branch / tag) to scan; empty = the commit the run starts on'
+        required: false
+        default: ''
   schedule:
     - cron: '17 3 * * 1'   # every Monday 03:17 UTC
   # A change to the gate itself runs it on its pull request (so it is proven before it lands).
@@ -39,7 +46,13 @@ jobs:
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
         with:
+          # A manual run can scan another commit (e.g. a PR head that predates this workflow). Passed to
+          # checkout as data only, never into a shell.
+          ref: ${{ inputs.scan-ref || github.sha }}
           persist-credentials: false
+
+      - name: Empty ignore list when the scanned commit predates it
+        run: '[ -f .trivyignore ] || : > .trivyignore'
 
       - name: Trivy file-system scan (HIGH, CRITICAL, fixed only)
         id: trivy

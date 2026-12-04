@@ -12,8 +12,8 @@ export const PlanState = z.enum(['trial', 'active', 'locked']);
 export const PlanAccess = z.enum(['full', 'read_only', 'blocked']);
 
 /**
- * Any signed-in session (shop phone included). daysLeft = last trial day - today (Casablanca): 30 on
- * day one, 0 on the last day, negative once over; null when not in trial. daysLeft and trialEndsOn
+ * Any signed-in session (shop phone included). daysLeft measures Casablanca days until read-only.
+ * Zero is the first read-only day. Minus 30 is the first blocked day. daysLeft and trialEndsOn
  * are null for everyone but the owner.
  */
 export const planStatus = defineOp({
@@ -25,6 +25,8 @@ export const planStatus = defineOp({
     daysLeft: z.number().int().nullable(),
     trialEndsOn: z.iso.date().nullable(),
     isOwner: z.boolean(),
+    /** Owner-only beneficiary RIB for paying the Mosaid subscription. Absent on older servers. */
+    subscriptionRib: z.string().regex(/^[0-9]{24}$/).nullable().optional(),
     /** The pricing plan (0420); the web hides the screens of locked modules. Optional for older answers. */
     tier: PlanTier.optional(),
   }),

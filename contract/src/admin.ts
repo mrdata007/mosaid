@@ -323,6 +323,7 @@ export const AdminStorageQuotaBody = AdminWriteBase.extend({ quotaBytes: z.numbe
 // plans
 /** POST /admin/v1/companies/:id/plan-tier — atelier / pro / marches (downgrade hides, never deletes). */
 export const AdminSetPlanTierBody = AdminWriteBase.extend({ tier: PlanTier });
+export const AdminSubscriptionRibBody = AdminWriteBase.extend({ rib: z.string().regex(/^[0-9]{24}$/).nullable() });
 
 /** POST /admin/v1/companies/:id/ai-doc-pack — adds 1..100 packs of 100 AI documents for the current month. */
 export const AdminAddAiDocPackBody = AdminWriteBase.extend({ packs: z.number().int().min(1).max(100) });

@@ -21,7 +21,7 @@ const ICONS = {
   arrow: '<path d="M5 12h14M13 6l6 6-6 6"/>',
 };
 const icon = (name, cls = 'icon') => `<svg class="${cls}" aria-hidden="true"><use href="#i-${name}"/></svg>`;
-const sprite = `<svg width="0" height="0" style="position:absolute" aria-hidden="true">${Object.entries(ICONS)
+const sprite = `<svg class="u-abs" width="0" height="0" aria-hidden="true">${Object.entries(ICONS)
   .map(([k, v]) => `<symbol id="i-${k}" viewBox="0 0 24 24">${v}</symbol>`)
   .join('')}</svg>`;
 
@@ -179,7 +179,7 @@ function homeChrome(lang) {
     if (!sym) throw new Error(`icon i-${k} not found in ${file}`);
     return sym;
   });
-  const extra = symbols.length ? `<svg width="0" height="0" style="position:absolute" aria-hidden="true">${symbols.join('')}</svg>` : '';
+  const extra = symbols.length ? `<svg class="u-abs" width="0" height="0" aria-hidden="true">${symbols.join('')}</svg>` : '';
   // The homepage's own language link is replaced by the page's language links (header()).
   const ownLang = /\r?\n {2}<a href="(?:\.\/|ar\.html|erp-software-morocco\.html)"[^>]*>[^<]*<\/a>/g;
   return { head: fix(head), panel: fix(panel.replace(ownLang, '')), extra };

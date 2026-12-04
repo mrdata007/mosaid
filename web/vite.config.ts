@@ -15,11 +15,19 @@ export const SPEECH_FS_ALLOW = [
 ];
 
 // Same headers Caddy will send in production (plan W-D3); the e2e tests run under them.
+// Camera + microphone for the app itself only (barcode scanner, face login, voice chat); clipboard-write and
+// web-share for the Partager buttons; everything else the app never uses is denied. Same text in deploy/caddy/Caddyfile.
+export const PERMISSIONS_POLICY =
+  'camera=(self), microphone=(self), clipboard-write=(self), web-share=(self), fullscreen=(self), geolocation=(), payment=(), usb=(), serial=(), hid=(), bluetooth=(), midi=(), display-capture=(), accelerometer=(), gyroscope=(), magnetometer=(), idle-detection=(), screen-wake-lock=(), publickey-credentials-get=(), interest-cohort=()';
+
 export const SECURITY_HEADERS = {
   'Content-Security-Policy':
-    "default-src 'self'; img-src 'self' blob: data:; media-src 'self' blob:; style-src 'self'; script-src 'self'; frame-ancestors 'none'; base-uri 'none'",
+    "default-src 'self'; img-src 'self' blob: data:; media-src 'self' blob:; style-src 'self'; script-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'",
   'X-Content-Type-Options': 'nosniff',
   'Referrer-Policy': 'no-referrer',
+  'Permissions-Policy': PERMISSIONS_POLICY,
+  'Cross-Origin-Opener-Policy': 'same-origin',
+  'Cross-Origin-Resource-Policy': 'same-origin',
 };
 
 // The shell's smoke metadata needs only the number, not the schemas at runtime.

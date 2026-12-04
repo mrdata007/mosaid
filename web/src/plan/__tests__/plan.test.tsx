@@ -69,8 +69,8 @@ describe('gold trial strip (owner, trial, full access)', () => {
   it.each([
     [30, 'Essai gratuit : il vous reste 30 jours.', true],
     [8, 'Essai gratuit : il vous reste 8 jours.', true],
-    [7, 'Essai gratuit : il vous reste 7 jours.', false],
-    [1, 'Essai gratuit : il vous reste 1 jour.', false],
+    [7, 'Dans 7 jours, votre compte passera en lecture seule. Vous pourrez consulter vos documents, sans pouvoir les modifier.', false],
+    [1, 'Demain, votre compte passera en lecture seule. Vous pourrez consulter vos documents, sans pouvoir les modifier.', false],
     [0, "Votre essai gratuit se termine aujourd'hui.", false],
   ])('N = %i: "%s"; may be hidden for the day: %s', async (n, text, hideable) => {
     renderAt('/', [demoPlan({ daysLeft: n })]);
@@ -93,7 +93,7 @@ describe('gold trial strip (owner, trial, full access)', () => {
   it('a hide stored for today does not hide the strip once 7 days or less are left', async () => {
     localStorage.setItem('mosaid.v1.trialStrip.hiddenOn', JSON.stringify(todayKey()));
     renderAt('/', [demoPlan({ daysLeft: 5 })]);
-    expect(await screen.findByText('Essai gratuit : il vous reste 5 jours.')).toBeInTheDocument();
+    expect(await screen.findByText('Dans 5 jours, votre compte passera en lecture seule. Vous pourrez consulter vos documents, sans pouvoir les modifier.')).toBeInTheDocument();
   });
 
   it('a non-owner sees no gold strip; an active company none; a negative N is never printed', async () => {
@@ -119,6 +119,18 @@ describe('red read-only strip (everyone)', () => {
     renderAt('/', [demoPlan({ access: 'read_only', isOwner: false })]);
     expect(await screen.findByText('Compte en lecture seule. Parlez-en au propriétaire.')).toBeInTheDocument();
     expect(within(strip() as HTMLElement).queryByRole('link')).toBeNull();
+  });
+});
+
+describe('owner subscription transfer', () => {
+  it('reveals the configured beneficiary and the proof instruction to the paying owner', async () => {
+    const rib = '000000000000000000000391';
+    const { user } = renderAt('/', [{ ...demoPlan({ access: 'read_only', daysLeft: -29 }), subscriptionRib: rib }]);
+    expect(await screen.findByText('Demain, l’accès à vos documents sera bloqué.')).toBeVisible();
+    const area = strip() as HTMLElement;
+    await user.click(within(area).getByText('Paiement par virement bancaire'));
+    expect(within(area).getByText(rib)).toBeVisible();
+    expect(within(area).getByText('Après le virement, envoyez la preuve de paiement à votre interlocuteur Mosaid.')).toBeVisible();
   });
 });
 

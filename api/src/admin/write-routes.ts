@@ -15,6 +15,7 @@ import {
   AdminSetPlanBody,
   AdminSetPlanTierBody,
   AdminStorageQuotaBody,
+  AdminSubscriptionRibBody,
   AdminWriteAnswer,
   type z,
 } from '@erp/contract';
@@ -118,6 +119,12 @@ export function registerAdminWriteRoutes(app: FastifyInstance, deps: AdminWriteD
     const b = parse(AdminStorageQuotaBody, req.body);
     const id = companyId(req);
     return run(th, 'set_storage_quota_once', [b.clientEventId, id, b.quotaBytes, b.reason]);
+  });
+
+  // Only platform admins can change the destination of a subscription transfer.
+  app.post<{ Params: { id: string } }>('/admin/v1/companies/:id/subscription-rib', { config: writeLimit }, async (req: Req) => {
+    const b = parse(AdminSubscriptionRibBody, req.body);
+    return run(tokenHashOf(req), 'set_subscription_rib_once', [b.clientEventId, companyId(req), b.rib, b.reason]);
   });
 
   // plans

@@ -5,6 +5,19 @@
     "lastDay": "Votre essai gratuit se termine aujourd'hui.",
     "hide": "Masquer pour aujourd'hui"
   },
+  "warning": {
+    "beforeEdit": "Dans {{n}} jours, votre compte passera en lecture seule. Vous pourrez consulter vos documents, sans pouvoir les modifier.",
+    "tomorrowEdit": "Demain, votre compte passera en lecture seule. Vous pourrez consulter vos documents, sans pouvoir les modifier.",
+    "beforeBlock": "Dans {{n}} jours, l’accès à vos documents sera bloqué.",
+    "tomorrowBlock": "Demain, l’accès à vos documents sera bloqué."
+  },
+  "transfer": {
+    "method": "Paiement par virement bancaire",
+    "rib": "RIB de Mosaid",
+    "missing": "Contactez Mosaid pour obtenir le RIB de paiement.",
+    "proof": "Après le virement, envoyez la preuve de paiement à votre interlocuteur Mosaid.",
+    "send": "Envoyer la preuve de paiement"
+  },
   "readOnly": {
     "owner": "Essai terminé. Vous pouvez consulter et imprimer vos documents, mais vous ne pouvez plus rien ajouter.",
     "other": "Compte en lecture seule. Parlez-en au propriétaire."

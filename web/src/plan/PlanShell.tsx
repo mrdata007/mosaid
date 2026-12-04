@@ -71,16 +71,37 @@ function Links({ offers, contact }: { offers: boolean; contact: boolean }) {
   );
 }
 
-/** The thin strip above the navbar, or nothing. */
+function TransferInstructions() {
+  const { t } = useTranslation('plan');
+  const plan = usePlan();
+  const href = contactHref();
+  if (!plan?.isOwner || plan.state !== 'trial') return null;
+  return (
+    <details className="o-plan-transfer">
+      <summary>{t('transfer.method')}</summary>
+      {plan.subscriptionRib
+        ? <p>{t('transfer.rib')} <bdi dir="ltr">{plan.subscriptionRib}</bdi></p>
+        : <p>{t('transfer.missing')}</p>}
+      <p>{t('transfer.proof')}</p>
+      {href && <a href={href} target="_blank" rel="noopener noreferrer">{t('transfer.send')}</a>}
+    </details>
+  );
+}
+
+/** The trial and read-only notices above the navbar. */
 export function PlanStrip() {
   const { t } = useTranslation('plan');
   const plan = usePlan();
   const [hiddenOn, setHiddenOn] = useState(() => readPref(`trialStrip.hiddenOn`, '', isString));
   if (!plan) return null;
   if (plan.access === 'read_only') {
+    const untilBlock = plan.state === 'trial' && plan.isOwner && plan.daysLeft !== null ? 30 + plan.daysLeft : null;
     return (
-      <div className="o-plan-strip" data-tone="read-only" role="status">
+      <div className="o-plan-strip" data-tone="read-only" data-owner-warning={plan.isOwner || undefined} role="status">
         <span className="o-plan-strip__text">{t(readOnlyKey(plan))}</span>
+        {untilBlock !== null && untilBlock >= 1 && untilBlock <= 7 &&
+          <span className="o-plan-strip__text">{t(untilBlock === 1 ? 'warning.tomorrowBlock' : 'warning.beforeBlock', { n: untilBlock })}</span>}
+        <TransferInstructions />
         {plan.isOwner && <Links offers contact={false} />}
       </div>
     );
@@ -90,8 +111,9 @@ export function PlanStrip() {
   const mayHide = trial.n > HIDE_ABOVE_DAYS;
   if (mayHide && hiddenOn === todayKey()) return null;
   return (
-    <div className="o-plan-strip" data-tone="trial" role="status">
+    <div className="o-plan-strip" data-tone="trial" data-owner-warning={!mayHide || undefined} role="status">
       <span className="o-plan-strip__text" title={t(trial.key, { n: trial.n })}>{t(trial.key, { n: trial.n })}</span>
+      {!mayHide && <TransferInstructions />}
       <Links offers contact />
       {mayHide && (
         <button
@@ -135,6 +157,7 @@ export function LockPage({ guideLink }: { guideLink?: ReactNode }) {
               {t('links.contact')}
             </a>
           )}
+          <TransferInstructions />
           {guideLink}
           <button type="button" className="o-btn o-btn--secondary" onClick={() => void session.logout()}>
             {t('links.logout')}
@@ -163,6 +186,7 @@ export function SubscriptionPage() {
           {t('offers.back')}
         </Link>
       </div>
+      <TransferInstructions />
       <div className="o-offers__cards">
         {CARDS.map((c) => (
           <article key={c} className="o-offer" data-card={c} aria-labelledby={`offer-${c}`}>
