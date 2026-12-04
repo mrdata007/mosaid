@@ -4,11 +4,17 @@ set -euo pipefail
 umask 077
 cd /srv/api
 exec 9>>/backup/.issue-register.lock
-flock -w 30 9
 if [[ "${1:-}" != publish ]]; then
-  exec node_modules/.bin/tsx src/cli/issue-register.ts "$@"
+  flock -w 30 9
+  if [[ "${1:-}" == resume && -n "${ISSUE_REGISTER_HEALTH_DIR:-}" ]]; then
+    node_modules/.bin/tsx src/cli/issue-register.ts "$@"
+    /srv/deploy/issue-register-health.sh resumed
+  else
+    exec node_modules/.bin/tsx src/cli/issue-register.ts "$@"
+  fi
+  exit 0
 fi
-if node_modules/.bin/tsx src/cli/issue-register.ts "$@"; then
+if flock -w 30 9 && node_modules/.bin/tsx src/cli/issue-register.ts "$@"; then
   exit 0
 fi
 # The minute timer retries regardless of hook availability. Throttle the existing alert path.

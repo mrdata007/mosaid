@@ -43,8 +43,8 @@ const REVIEWED: Record<string, [reason: string, sha256: string]> = {
     '2110388f1ce5ad9c37b8910a026ff0f26815c61600657eaa9285b69fc8beeca2'],
   'app._ledger_checks_stock': ['stock rule accounts against the stock value',
     '06c36a75f68baf3726905a24ba96433cbfec4cfc6b3a32b443c06d1d5e19ac37'],
-  'app._ledger_checks_periods': ['current-company journal and year counts, without amounts. Recovery-only numbering evidence is hidden from every AI channel',
-    '6ba7563e143b6559a35ec646e69ae3423400e0b91026e7e22ac14351069208c7'],
+  'app._ledger_checks_periods': ['current-company journal and fiscal-year counts. Only human ledger checks compare restored series floors with posted numbers. No amounts are read',
+    'e33dedc32e90cf1d4a818d5d76dc5795fbaee572071d1e83f3e5ef375044ec07'],
   'app._ledger_checks_vat': ['VAT accounts against the VAT documents',
     '6602b2845713e4ed6590d95d7af6a8bcba4e2ff96b00d4dfa1806a54b9ea2808'],
 };

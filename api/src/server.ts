@@ -2,6 +2,7 @@ import { registerUbl } from './einvoice/routes.js';
 // The HTTP server. buildServer() never listens: main.ts does, tests use server.inject().
 // Every error leaves as a small JSON { code } — never a stack, SQL text or database message.
 import { createHmac } from 'node:crypto';
+import { issueRegisterHealth } from './issue-register-health.js';
 import cookie from '@fastify/cookie';
 import rateLimit from '@fastify/rate-limit';
 import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest } from 'fastify';
@@ -295,7 +296,9 @@ export function buildServer(deps: ServerDeps): FastifyInstance {
         await conn.query('SET LOCAL ROLE app_auth');
         return conn.query<{ migration: string | null }>('SELECT auth.last_migration() AS migration');
       });
-      return { ok: true, migrations: rows[0]?.migration ?? null };
+      const health = { ok: true, migrations: rows[0]?.migration ?? null };
+      if (!config.issueRegisterHealthDir) return health;
+      return { ...health, issueRegister: { status: await issueRegisterHealth(config.issueRegisterHealthDir, now()) } };
     });
 
     scope.post<{ Params: { name: string } }>('/v1/op/:name', { config: perIp(config.opIpMax) }, async (req, reply) => {

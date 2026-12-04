@@ -34,7 +34,8 @@ COPY api/src api/src
 COPY knowledge/ knowledge/
 COPY deploy/scripts/ops /srv/deploy
 # FILES_DIR and the backup staging folder: created here so a fresh named volume takes this owner.
-RUN mkdir -p /data/files /backup && chown node:node /data/files /backup && chmod 700 /data/files /backup
+RUN mkdir -p /data/files /backup /data/issue-register-health \
+ && chown node:node /data/files /backup /data/issue-register-health && chmod 700 /data/files /backup /data/issue-register-health
 USER node
 WORKDIR /srv/api
 EXPOSE 8080
@@ -51,7 +52,8 @@ COPY --from=api /usr/local/bin/node /usr/local/bin/node
 COPY --from=api /srv /srv
 # uid 1000 = `node` in the api image: both read and write the same volumes.
 RUN (getent passwd 1000 >/dev/null || useradd -u 1000 -m -s /bin/bash ops) \
- && mkdir -p /data/files /backup && chown 1000:1000 /data/files /backup && chmod 700 /data/files /backup \
+ && mkdir -p /data/files /backup /data/issue-register-health \
+ && chown 1000:1000 /data/files /backup /data/issue-register-health && chmod 700 /data/files /backup /data/issue-register-health \
  && chmod 755 /srv/deploy/*.sh
 ENV NODE_ENV=production HOME=/tmp
 USER 1000

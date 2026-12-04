@@ -11,6 +11,7 @@
 //   7. PARTIAL credit note (return to stock)
 //   8. final: gapless numbers per type, aging = exact remainder, stock HT value, VAT return in BOTH regimes,
 //      accountant export reconciles to 0.00 MAD and the ledger trial balance is 0.
+//   9. restore from a dump, later issuance evidence and a checked counter, then post the next invoice.
 //
 // After every step: document status / number, stock per store and lot, and the ledger: every entry the step
 // posted is balanced, the cumulative trial balance is 0, and the CGNC accounts moved are exactly the expected ones.
@@ -70,6 +71,18 @@ const ev = () => randomUUID();
 // ---- database probes ----------------------------------------------------------------------------------------------
 async function sql<T>(text: string, params: unknown[] = []): Promise<T[]> {
   return t.asAdmin((q) => q<T>(text, params)) as Promise<T[]>;
+}
+
+async function restoreTarget(dumpAt: string) {
+  await t.db.exec(`
+    CREATE SCHEMA numbering_recovery_hold;
+    CREATE TABLE numbering_recovery_hold.context (
+      singleton boolean PRIMARY KEY DEFAULT true CHECK (singleton),
+      dump_at timestamptz NOT NULL, project text NOT NULL, purpose text NOT NULL
+    )`);
+  await sql("INSERT INTO numbering_recovery_hold.context(dump_at,project,purpose) VALUES ($1,'chain-recovery','recovery')", [dumpAt]);
+  const [row] = await sql<{ target: object }>('SELECT app.numbering_register_target() AS target');
+  return row!.target;
 }
 /** Quantity of the item per (store, lot), only non-zero rows, as 'store|lot' -> '0.000'. */
 async function stockMap(itemId: string): Promise<Record<string, string>> {
@@ -343,16 +356,15 @@ describe('Chain 01 — order to cash + VAT', () => {
     const { checkId: custCheck } = await op<{ checkId: string }>('customers.request_check', owner, { customerId: customer });
     await op('checks.decide', tok('checker'), { checkId: custCheck, approve: true });
     expect((await op<{ missing: string[] }>('invoices.missing_mentions', ventes, { invoiceId })).missing).toEqual([]);
-    await t.db.exec('CREATE SCHEMA numbering_recovery_hold');
-    try {
-      expect(await op('me.company', owner)).toMatchObject({ recoveryNumberingHold: true });
-      expect(await op('me.company', ventes)).not.toHaveProperty('recoveryNumberingHold');
-      expect(await call('invoices.post', ventes, { invoiceId })).toEqual({ status: 409, body: { code: 'recovery_numbering_hold' } });
-      expect(await sql("SELECT 1 FROM document_counters WHERE company_id = $1 AND doc_type = 'sales_invoice'", [C.co.companyId])).toEqual([]);
-      expect((await ledgerStep()).entries).toEqual([]);
-    } finally {
-      await t.db.exec('DROP SCHEMA numbering_recovery_hold');
-    }
+    const [dump] = await sql<{ at: string }>("SELECT date_trunc('second', clock_timestamp())::text AS at");
+    const [published] = await sql<{ register: object }>('SELECT app.numbering_register_snapshot() AS register');
+    await restoreTarget(dump!.at);
+    expect(await op('me.company', owner)).toMatchObject({ recoveryNumberingHold: true });
+    expect(await op('me.company', ventes)).not.toHaveProperty('recoveryNumberingHold');
+    expect(await call('invoices.post', ventes, { invoiceId })).toEqual({ status: 409, body: { code: 'recovery_numbering_hold' } });
+    expect(await sql("SELECT 1 FROM document_counters WHERE company_id = $1 AND doc_type = 'sales_invoice'", [C.co.companyId])).toEqual([]);
+    expect((await ledgerStep()).entries).toEqual([]);
+    await sql('SELECT app.numbering_register_resume($1::jsonb, NULL)', [JSON.stringify(published!.register)]);
     await op('invoices.post', ventes, { invoiceId });
     const inv = await op<{ status: string; displayNumber: string; htCentimes: number; vatCentimes: number; ttcCentimes: number; openCentimes: number }>(
       'invoices.get',
@@ -623,5 +635,44 @@ describe('Chain 01 — order to cash + VAT', () => {
     expect(checks.find((k) => k.code === 'receivables')).toMatchObject({ actualCentimes: '12000', diffCentimes: '0' });
     expect(checks.find((k) => k.code === 'stock:3111')).toMatchObject({ actualCentimes: '70000', diffCentimes: '0' });
     await ledgerStep();
+  });
+
+  it('step 9: the next posted invoice follows the dump, off-site register and checked lead counter', async () => {
+    const sales = tok('ventes');
+    const { id } = await op<{ id: string }>('invoices.create', sales, {
+      clientEventId: ev(), customerId: customer, invoiceDate: today,
+      lines: [{ description: 'Prestation de test', qty: 1, unitPriceCentimes: 10_000, vatRateBp: 2000 }],
+    });
+    const { checkId } = await op<{ checkId: string }>('invoices.request_check', sales, { invoiceId: id });
+    await op('checks.decide', tok('checker'), { checkId, approve: true });
+    const [dump] = await sql<{ at: string }>("SELECT date_trunc('second', clock_timestamp())::text AS at");
+    // Capture the source register after issuance, then return to the earlier dump's business rows.
+    let register: object;
+    await t.db.exec('BEGIN');
+    try {
+      const numbers = await t.db.query<{ n: number }>(
+        "SELECT app.next_document_number($1,'sales_invoice',$2) AS n FROM generate_series(1,2)", [C.co.companyId, year]);
+      expect(numbers.map(row => row.n)).toEqual([2, 3]);
+      const [row] = await t.db.query<{ register: object }>('SELECT app.numbering_register_snapshot() AS register');
+      register = row!.register;
+    } finally {
+      await t.db.exec('ROLLBACK');
+    }
+    const target = await restoreTarget(dump!.at);
+    const counters = {
+      version: 2, target, checkedIssuedDocuments: true, checkedPhysicalBooks: true,
+      series: { documents: [{ company_id: C.co.companyId, doc_type: 'sales_invoice', year, number: 7 }],
+        contracts: [], ledger: [], physical: [] },
+    };
+    expect(await call('invoices.post', sales, { invoiceId: id })).toEqual({ status: 409, body: { code: 'recovery_numbering_hold' } });
+    await sql('SELECT app.numbering_register_resume($1::jsonb,$2::jsonb)', [JSON.stringify(register), JSON.stringify(counters)]);
+    const audit = await sql(`SELECT dump_floor::int, restart_floor::int, gap::int, reason
+      FROM numbering_register.recovery_audit
+      WHERE target=($1::jsonb->>'target')::uuid AND company_id=$2 AND family='documents'
+        AND scope->>'doc_type'='sales_invoice' AND (scope->>'year')::int=$3`, [JSON.stringify(target), C.co.companyId, year]);
+    expect(audit).toEqual([{ dump_floor: 1, restart_floor: 7, gap: 6, reason: 'reprise après restauration' }]);
+    expect(await op('invoices.post', sales, { invoiceId: id })).toMatchObject({ number: 8 });
+    expect(await op('invoices.get', tok('finance'), { invoiceId: id })).toMatchObject({ status: 'posted', displayNumber: `FA-${year}-0008` });
+    expect((await ledgerStep()).net).toEqual({ '3421': 12_000, '7124': -10_000, '4455': -2_000 });
   });
 });

@@ -233,9 +233,9 @@ describe('RLS meta', () => {
         FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
         LEFT JOIN pg_policy p ON p.polrelid=c.oid
        WHERE n.nspname='numbering_register' AND c.relkind='r' ORDER BY c.relname`));
-    expect(rows).toEqual(['contract_floors','document_floors','last_export','ledger_numbers','physical_numbers','retired_test_companies','writer']
+    expect(rows).toEqual(['contract_floors','document_floors','last_export','ledger_numbers','physical_numbers','recovery_audit','retired_test_companies','writer']
       .map(name => {
-        const evidence = !['last_export','retired_test_companies','writer'].includes(name);
+        const evidence = !['last_export','recovery_audit','retired_test_companies','writer'].includes(name);
         return { name, rls: true, app_access: false, auth_access: false, runtime_read: evidence,
           runtime_policy: evidence ? true : null };
       }));

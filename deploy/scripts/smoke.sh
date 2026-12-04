@@ -70,6 +70,13 @@ for h in "$APP" "$API"; do
   [[ "$body" == '{"ok":true'* ]] && ok "https://$h/healthz -> $body" || ko "https://$h/healthz -> $body"
 done
 
+register="$(sed -nE 's/.*"issueRegister":[[:space:]]*\{[[:space:]]*"status":[[:space:]]*"([a-z_]+)".*/\1/p' <<< "$body")"
+case "$register" in
+  healthy) ok "off-site issued-number register: healthy" ;;
+  held) ok "off-site issued-number register: held; monitor its writer" ;;
+  *) ko "off-site issued-number register: ${register:-unverified}" ;;
+esac
+
 # 6. API errors stay JSON codes; unknown operation without a session
 body="$("${CURL[@]}" -X POST -H 'content-type: application/json' -d '{}' "$(url "$API" /v1/op/nope)")"
 [[ "$body" == *'"code"'* ]] && ok "API error is a JSON code: $body" || ko "API error body: $body"

@@ -24,8 +24,9 @@ export MOSAID_PROJECT="${MOSAID_PROJECT:-mosaid-lt-$SUFFIX}"
 export MOSAID_ENV_FILE="$LT/test.env"
 export MOSAID_COMPOSE_EXTRA="$DEPLOY/test/compose.localtest.yml"
 export DRILL_PROJECT="${DRILL_PROJECT:-$MOSAID_PROJECT-drill}"
+next_drill_project="$DRILL_PROJECT-next"
 export MOSAID_FAKEBOX="${MOSAID_FAKEBOX:-mosaid-localtest-fakebox-$SUFFIX}"
-if [[ "$MOSAID_PROJECT" == mosaid || "$DRILL_PROJECT" == mosaid || "$MOSAID_PROJECT" == "$DRILL_PROJECT" ]]; then
+if [[ "$MOSAID_PROJECT" == mosaid || "$DRILL_PROJECT" == mosaid || "$MOSAID_PROJECT" == "$DRILL_PROJECT" || "$MOSAID_PROJECT" == "$next_drill_project" ]]; then
   echo "the rehearsal needs two separate test projects" >&2
   exit 1
 fi
@@ -38,6 +39,7 @@ others="$(docker compose ls --format json 2>/dev/null | node -e "let s='';proces
 step() { printf '\n===== %s\n' "$*"; }
 DC=(docker compose -p "$MOSAID_PROJECT" --env-file "$MOSAID_ENV_FILE" -f "$DEPLOY/docker-compose.prod.yml" -f "$MOSAID_COMPOSE_EXTRA")
 DRILL_DC=(docker compose -p "$DRILL_PROJECT" --env-file "$MOSAID_ENV_FILE" -f "$DEPLOY/docker-compose.prod.yml" -f "$MOSAID_COMPOSE_EXTRA")
+NEXT_DRILL_DC=(docker compose -p "$next_drill_project" --env-file "$MOSAID_ENV_FILE" -f "$DEPLOY/docker-compose.prod.yml" -f "$MOSAID_COMPOSE_EXTRA")
 cleanup() {
   local code=$?
   if [[ $code -ne 0 ]]; then
@@ -48,6 +50,7 @@ cleanup() {
     step "cleanup"
     "${DC[@]}" --profile ops down -v --remove-orphans >/dev/null 2>&1 || true
     "${DRILL_DC[@]}" --profile ops down -v --remove-orphans >/dev/null 2>&1 || true
+    "${NEXT_DRILL_DC[@]}" --profile ops down -v --remove-orphans >/dev/null 2>&1 || true
     docker volume rm "$MOSAID_FAKEBOX" >/dev/null 2>&1 || true
     rm -rf "$LT"
     echo "test containers, volumes and deploy/.localtest removed"
@@ -135,6 +138,8 @@ portal_status="$("${DC[@]}" exec -T -e PGPASSWORD="$(grep '^ERP_PORTAL_PASSWORD=
 echo "  erp_portal exists (login, nobypassrls), SET ROLE app_portal + portal.company_public('xxxxxx') -> $portal_status: ok"
 
 step "3. smoke test through Caddy"
+"$DEPLOY/mosaid.sh" issue-register publish
+"${DC[@]}" run --rm -T ops /srv/deploy/issue-register-health.sh check active
 SMOKE_RESOLVE=127.0.0.1 SMOKE_INSECURE=1 "$HERE/smoke.sh"
 
 step "3b. admin dashboard: staff account (server command) + login through Caddy"
@@ -271,6 +276,20 @@ issue_number="SELECT app.next_document_number('$register_company', 'sales_invoic
 latest_revision="$(psql_su -q -c "SELECT app.numbering_register_snapshot()->>'revision'")"
 [[ "$latest_revision" =~ ^[0-9]+$ && "$latest_revision" -gt "$baseline_revision" ]]
 
+# Save test-only evidence to construct an authenticated stale snapshot after the source stops.
+psql_su -q -c "SELECT app.numbering_register_snapshot()" > "$LT/numbering-progress.json"
+if "${DC[@]}" run --rm -T ops /srv/deploy/issue-register-health.sh check stopped; then
+  echo "stopped register timer did not alert" >&2; exit 1
+fi
+register_health() {
+  local service="$1"
+  shift
+  "$@" exec -T "$service" node -e "fetch('http://127.0.0.1:8080/healthz').then(r=>r.json()).then(h=>{if(!h.ok)process.exit(1);console.log(h.issueRegister.status)})"
+}
+[[ "$(register_health api "${DC[@]}")" == timer_stopped ]]
+"${DC[@]}" run --rm -T ops /srv/deploy/issue-register-health.sh check active
+[[ "$(register_health api "${DC[@]}")" == healthy ]]
+
 step "6. restore drill (separate project $DRILL_PROJECT)"
 # Release the source project's network. The fresh project can reach only the shared backup box.
 "${DC[@]}" --profile ops down
@@ -286,6 +305,7 @@ if RESTORE_DUMP="$failed_dump" "$HERE/restore-drill.sh"; then
   echo "strict restore should refuse a dump without a matching Drive manifest" >&2
   exit 1
 fi
+drill_register() { MOSAID_PROJECT="$DRILL_PROJECT" "$DEPLOY/mosaid.sh" issue-register "$@"; }
 drill_psql() { "${DRILL_DC[@]}" exec -T db psql -X -qAt -h 127.0.0.1 -U postgres -d erp -v ON_ERROR_STOP=1 "$@"; }
 restore_db_only_drill() {
   local log="$LT/db-only-restore.log" report
@@ -297,6 +317,11 @@ restore_db_only_drill() {
   grep -Fq 'checksum ok: installed Drive file subset matches the restored catalog' "$log"
   report="$(sed -n 's|^.*restore: recovery report \(/backup/recovery/.*\/report.json\)$|\1|p' "$log")"
   [[ "$report" == /backup/recovery/"$failed_dump"/run-*/report.json ]]
+  db_only_report="$report"
+  [[ "$(register_health api "${DRILL_DC[@]}")" == held ]]
+  local stamp="${failed_dump#mosaid-}" bound
+  bound="${stamp:0:4}-${stamp:4:2}-${stamp:6:2}T${stamp:9:2}:${stamp:11:2}:${stamp:13:2}Z"
+  [[ "$(drill_psql -c "SELECT project || '|' || purpose || '|' || to_char(dump_at AT TIME ZONE 'UTC','YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"') FROM numbering_recovery_hold.context")" == "$DRILL_PROJECT|drill|$bound" ]]
   [[ "$(drill_psql -c "SELECT to_regnamespace('numbering_recovery_hold') IS NOT NULL")" == t ]]
   if drill_psql -c "$issue_number" >"$LT/db-only-numbering.log" 2>&1; then
     echo "DB-only restore unexpectedly issued a number" >&2
@@ -316,6 +341,51 @@ echo "earlier recovery bytes match, neither unknown version is served by the res
 CHECK
 }
 restore_db_only_drill
+
+step "6a.1. fresh off-site register while the source is offline"
+target="$(drill_register target)"
+[[ "$(drill_register progress <<< "$target")" == "Authenticated off-site progress revision $latest_revision." ]]
+proof="$(drill_register target --for-seal)"
+# The original running database must never seal for a challenge issued by a drill.
+"${DRILL_DC[@]}" --profile ops down
+"${DC[@]}" up -d --wait db
+if MOSAID_ALLOW_DRILL_SEAL_SOURCE="$MOSAID_PROJECT" "$DEPLOY/mosaid.sh" issue-register seal \
+  --source-project "$MOSAID_PROJECT" --restored-project "$next_drill_project" <<< "$proof" >"$LT/drill-seal-name.log" 2>&1; then
+  echo "seal accepted a mismatched restored project" >&2; exit 1
+fi
+grep -Fq 'trusted source and restored project names' "$LT/drill-seal-name.log"
+if MOSAID_ALLOW_DRILL_SEAL_SOURCE="$MOSAID_PROJECT" "$DEPLOY/mosaid.sh" issue-register seal \
+  --source-project "$MOSAID_PROJECT" --restored-project "$DRILL_PROJECT" <<< "$proof"; then
+  echo "a genuine drill challenge fenced the ordinary source" >&2; exit 1
+fi
+# It still issues normally; publish this post-dump value before losing access to that source.
+[[ "$(psql_su -q -c "$issue_number")" == 3 ]]
+"$DEPLOY/mosaid.sh" issue-register publish
+psql_su -q -c "SELECT app.numbering_register_snapshot()" > "$LT/numbering-progress.json"
+"${DC[@]}" --profile ops down
+[[ -z "$("${DC[@]}" ps --status running -q db)" ]]
+"${DRILL_DC[@]}" up -d --wait api
+drill_register resume
+[[ "$(drill_psql -c "$issue_number")" == 4 ]]
+[[ "$(drill_psql -c "SELECT to_regnamespace('numbering_recovery_hold') IS NULL")" == t ]]
+[[ "$(register_health api "${DRILL_DC[@]}")" != held ]]
+audit_count() { drill_psql -c 'SELECT count(*) FROM numbering_register.recovery_audit'; }
+latest_issued() {
+  drill_psql -c "SELECT last_number FROM public.document_counters
+    WHERE company_id='$register_company' AND doc_type='sales_invoice' AND year=2077"
+}
+fresh_audit="$(audit_count)"
+drill_register publish
+[[ "$(drill_register resume)" == "Checked recovery evidence already applied. Numbering is available." ]]
+[[ "$(audit_count)" == "$fresh_audit" && "$(latest_issued)" == 4 ]]
+# This first disaster simulation ends here. Preserve its verified progress out of the
+# way so the second test independently restores the same original source lineage.
+fresh_path="$(node -e '
+  const t=JSON.parse(require("node:fs").readFileSync(0,"utf8")); console.log(t.lineage+"/"+t.target);
+' <<< "$target")"
+docker run --rm -v "$MOSAID_FAKEBOX":/remote "$OPS" mv \
+  "/remote/issued-number-register/v1/$fresh_path" /remote/.first-disposable-recovery-generation
+echo "source-offline register resumed at next number"
 
 step "6b. explicit database-only restore from the older unpaired layout"
 # Change only the synthetic backup box to the pre-paired layout. The archive and file
@@ -356,45 +426,164 @@ fs.renameSync('/remote/drive/full-before-legacy.json', '/remote/drive/manifest.j
 DATED
 [[ "$(docker run --rm -v "$MOSAID_FAKEBOX":/remote:ro "$OPS" cat /remote/drive/manifest.json | json_field databaseDump)" == "$last_full" ]]
 
-step "6c. off-site terminal is required to resume numbering"
-drill_register() { MOSAID_PROJECT="$DRILL_PROJECT" "$DEPLOY/mosaid.sh" issue-register "$@"; }
+step "6c. stale progress needs checked counters while the original source is offline"
+[[ -z "$("${DC[@]}" ps --status running -q db)" ]]
 target="$(drill_register target)"
-[[ "$(drill_register progress <<< "$target")" == "Authenticated off-site progress revision $latest_revision." ]]
-assert_drill_numbering_held() {
-  if drill_register resume || drill_psql -c "$issue_number" >/dev/null 2>&1; then
-    echo "restored numbering unexpectedly became available" >&2; exit 1
-  fi
+assert_drill_hold() {
   [[ "$(drill_psql -c "SELECT to_regnamespace('numbering_recovery_hold') IS NOT NULL")" == t ]]
+  if drill_psql -c "$issue_number" >/dev/null 2>&1; then
+    echo "a held target unexpectedly issued a number" >&2
+    exit 1
+  fi
 }
-assert_drill_numbering_held
-
-"${DRILL_DC[@]}" --profile ops down # Keep the restored volumes while re-opening the original DB alone.
-"${DC[@]}" up -d --wait db
-"$DEPLOY/mosaid.sh" issue-register seal <<< "$target"
-"$DEPLOY/mosaid.sh" issue-register seal <<< "$target" # Retry the exact same immutable terminal.
-if psql_su -q -c "$issue_number" >/dev/null 2>&1; then
-  echo "retired source accepted a new number" >&2; exit 1
+# Preserve the actual fresh register. In the disposable fake box only, re-encrypt the
+# authentic source snapshot with an earlier observation time to test stale provenance.
+docker run --rm -v "$MOSAID_FAKEBOX":/remote "$OPS" mv /remote/issued-number-register /remote/.fresh-issued-number-register
+if drill_register resume; then
+  echo "missing authenticated register released numbering" >&2; exit 1
 fi
-"${DC[@]}" --profile ops down
-"${DRILL_DC[@]}" up -d --wait api
+assert_drill_hold
+node -e '
+  const [id,path]=process.argv.slice(1);
+  const snapshot=JSON.parse(require("node:fs").readFileSync(path,"utf8"));
+  if (!snapshot.series.documents.some(r=>r.company_id===id && r.doc_type==="sales_invoice"
+    && r.year===2077 && r.number===3)) process.exit(1);
+' "$register_company" "$LT/numbering-progress.json"
+"${DRILL_DC[@]}" run --rm -T -e "DRILL_STALE_SOURCE_DUMP=$failed_dump" ops node_modules/.bin/tsx -e '
+  import { mkdir, readFile, readdir, writeFile } from "node:fs/promises";
+  import { dirname } from "node:path";
+  import { publishRegister, registerKey } from "./src/cli/issue-register-transport.ts";
+  const dir = path => "/remote/" + path;
+  const list = async path => {
+    try { return await readdir(dir(path)); } catch (error) { if (error.code === "ENOENT") return []; throw error; }
+  };
+  const store = {
+    read: async path => { try { return await readFile(dir(path)); } catch (error) { if (error.code === "ENOENT") return null; throw error; } },
+    publish: async (path, data) => { await mkdir(dirname(dir(path)), {recursive: true}); await writeFile(dir(path), data, {flag:"wx"}); },
+    progressFiles: list, generationNames: list,
+  };
+  async function main() {
+    let body = ""; for await (const chunk of process.stdin) body += chunk;
+    const snapshot = JSON.parse(body);
+    const [, y, m, d, h, min, sec] = /mosaid-(\d{4})(\d\d)(\d\d)T(\d\d)(\d\d)(\d\d)Z/.exec(process.env.DRILL_STALE_SOURCE_DUMP);
+    snapshot.observedAt = new Date(Date.UTC(+y, +m - 1, +d, +h, +min, +sec) - 16 * 60 * 1000).toISOString();
+    await publishRegister(store, snapshot, registerKey(Buffer.from(process.env.FILES_MASTER_KEY, "base64")));
+  }
+  main().catch(() => { console.error("could not build synthetic stale register"); process.exitCode = 1; });
+' < "$LT/numbering-progress.json"
 
-terminal_path="$(node -e 'const x=JSON.parse(require("node:fs").readFileSync(0,"utf8")); console.log(`issued-number-register/v1/${x.lineage}/${x.generation}/terminal/${x.target}.gcm`)' <<< "$target")"
+if drill_register resume; then
+  echo "stale authenticated register released numbering" >&2; exit 1
+fi
+assert_drill_hold
+# Start with the held database's complete scope list. The fixture's reviewed
+# books confirm one newly issued series beyond the dump, so add/update that scope.
+drill_register counters-template > "$LT/checked-counters-template.json"
+make_checked_counters() {
+  node -e '
+    const fs=require("node:fs");
+    const [company_id,number,template]=process.argv.slice(1);
+    const file=JSON.parse(fs.readFileSync(template,"utf8"));
+    const same=row=>row.company_id===company_id && row.doc_type==="sales_invoice" && row.year===2077;
+    const scope={company_id,doc_type:"sales_invoice",year:2077,number:Number(number)};
+    file.series.documents=file.series.documents.filter(row=>!same(row));
+    file.series.documents.push(scope);
+    file.checkedIssuedDocuments=true;
+    file.checkedPhysicalBooks=true;
+    console.log(JSON.stringify(file));
+  ' "$register_company" "$1" "$LT/checked-counters-template.json"
+}
+make_checked_counters 2 > "$LT/lower-checked-counters.json"
+if drill_register resume --counters-stdin < "$LT/lower-checked-counters.json" >"$LT/lower-checked-counters.log" 2>&1; then
+  echo "checked file lowered an authenticated series" >&2; exit 1
+fi
+grep -Fq 'Counters file lowers a known issued-number floor.' "$LT/lower-checked-counters.log"
+assert_drill_hold
+docker run --rm -v "$MOSAID_FAKEBOX":/remote "$OPS" bash -ec '
+  mv /remote/issued-number-register /remote/.stale-issued-number-register
+  [[ ! -e /remote/issued-number-register && -d /remote/.fresh-issued-number-register ]]
+'
+[[ -z "$("${DC[@]}" ps --status running -q db)" ]]
+make_checked_counters 8 > "$LT/verified-checked-counters.json"
+drill_register resume --counters-stdin < "$LT/verified-checked-counters.json"
+[[ "$(drill_psql -c "$issue_number")" == 9 ]]
+[[ "$(register_health api "${DRILL_DC[@]}")" != held ]]
+[[ -z "$("${DC[@]}" ps --status running -q db)" ]]
+drill_audit="$(drill_psql -c "SELECT dump_floor || '|' || restart_floor || '|' || gap || '|' || reason
+  FROM numbering_register.recovery_audit WHERE family='documents' AND company_id='$register_company'
+  AND scope->>'doc_type'='sales_invoice' AND scope->>'year'='2077'")"
+[[ "$drill_audit" == '0|8|8|reprise après restauration' ]]
+checked_audit="$(audit_count)"
+drill_register publish
+[[ "$(drill_register resume --counters-stdin < "$LT/verified-checked-counters.json")" == \
+  "Checked recovery evidence already applied. Numbering is available." ]]
+[[ "$(audit_count)" == "$checked_audit" && "$(latest_issued)" == 9 ]]
+# Bring back the original authenticated ancestry alongside the new checked generation.
+docker run --rm -v "$MOSAID_FAKEBOX":/remote "$OPS" bash -ec '
+  cp -arn /remote/.fresh-issued-number-register/. /remote/issued-number-register/
+  [[ -d /remote/.stale-issued-number-register ]]
+'
+echo "source-offline checked maximum resumed at next number"
+
+step "6d. optional sealed terminal from a disposable previously restored source"
+# Repair only the two synthetic drift rows on this promoted drill so it can make a complete pair.
+"${DRILL_DC[@]}" run --rm -T ops bash -s -- "$db_only_report" "$second_dump" "$DRIFT_COMPANY_ID" "$DRIFT_FILE_ID" <<'REPAIR'
+set -euo pipefail
+node_modules/.bin/tsx src/cli/drive-backup.ts restore --from "$(dirname "$1")/$2" --file "$4" --to "/data/files/$3/$4"
+REPAIR
+drill_psql -c "DELETE FROM public.files WHERE id='$MISSING_FILE_ID'; UPDATE public.files SET sha256='$DRIFT_SHA' WHERE id='$DRIFT_FILE_ID'"
+MOSAID_PROJECT="$DRILL_PROJECT" "$DEPLOY/mosaid.sh" backup
+promoted_dump="$(docker run --rm -v "$MOSAID_FAKEBOX":/remote:ro "$OPS" cat /remote/drive/manifest.json | json_field databaseDump)"
+[[ "$promoted_dump" > "$last_full" ]]
+[[ "$(drill_psql -c "$issue_number")" == 10 ]]
+drill_register publish
+"${DRILL_DC[@]}" --profile ops down
+
+DRILL_PROJECT="$next_drill_project" RESTORE_DUMP="$promoted_dump" DRILL_KEEP=1 DRILL_EXPECT_VERSION=2 \
+  DRILL_FILE_ID="$later_file" DRILL_FILE_SHA256="$later_sha" "$HERE/restore-drill.sh"
+next_register() { MOSAID_PROJECT="$next_drill_project" "$DEPLOY/mosaid.sh" issue-register "$@"; }
+next_psql() { "${NEXT_DRILL_DC[@]}" exec -T db psql -X -qAt -h 127.0.0.1 -U postgres -d erp -v ON_ERROR_STOP=1 "$@"; }
+proof="$(next_register target --for-seal)"
+next_target="$(next_register target)"
+assert_no_sealed_resume() {
+  if next_register resume --sealed || next_psql -c "$issue_number" >/dev/null 2>&1; then
+    echo "the restored target accepted incomplete sealed evidence" >&2; exit 1
+  fi
+  [[ "$(next_psql -c "SELECT to_regnamespace('numbering_recovery_hold') IS NOT NULL")" == t ]]
+}
+assert_no_sealed_resume
+"${NEXT_DRILL_DC[@]}" --profile ops down
+"${DRILL_DC[@]}" up -d --wait db
+seal_disposable() {
+  MOSAID_ALLOW_DRILL_SEAL_SOURCE="$DRILL_PROJECT" drill_register seal \
+    --source-project "$DRILL_PROJECT" --restored-project "$next_drill_project" <<< "$proof"
+}
+seal_disposable
+seal_disposable # Same immutable terminal after a lost acknowledgement.
+if drill_psql -c "$issue_number" >/dev/null 2>&1; then
+  echo "retired disposable source accepted a new number" >&2; exit 1
+fi
+"${DRILL_DC[@]}" --profile ops down
+"${NEXT_DRILL_DC[@]}" up -d --wait api
+
+terminal_path="$(node -e 'const x=JSON.parse(require("node:fs").readFileSync(0,"utf8")); console.log("issued-number-register/v1/"+x.lineage+"/"+x.generation+"/terminal/"+x.target+".gcm")' <<< "$next_target")"
 retired_path="${terminal_path%/terminal/*}/retired.gcm"
 docker run --rm -v "$MOSAID_FAKEBOX":/remote "$OPS" bash -ec '
   p="/remote/$1"; mv "$p" "$p.intact"; head -c 20 "$p.intact" > "$p"
 ' -- "$terminal_path"
-assert_drill_numbering_held
+assert_no_sealed_resume
 docker run --rm -v "$MOSAID_FAKEBOX":/remote "$OPS" mv -- "/remote/$terminal_path.intact" "/remote/$terminal_path"
 docker run --rm -v "$MOSAID_FAKEBOX":/remote "$OPS" mv -- "/remote/$retired_path" "/remote/$retired_path.intact"
-assert_drill_numbering_held
+assert_no_sealed_resume
 docker run --rm -v "$MOSAID_FAKEBOX":/remote "$OPS" bash -ec 'head -c 20 "/remote/$1.intact" > "/remote/$1"' -- "$retired_path"
-assert_drill_numbering_held
+assert_no_sealed_resume
 docker run --rm -v "$MOSAID_FAKEBOX":/remote "$OPS" mv -- "/remote/$retired_path.intact" "/remote/$retired_path"
-drill_register resume
-drill_register resume # Retry after a lost acknowledgement.
-[[ "$(drill_psql -c "SELECT to_regnamespace('numbering_recovery_hold') IS NULL")" == t ]]
-[[ "$(drill_psql -c "$issue_number")" == 3 ]]
-drill_register publish
-echo "post-dump numbers were preserved, old source stayed fenced and the restored source issued the next number"
+next_register resume --sealed
+next_register resume --sealed
+[[ "$(next_psql -c "SELECT to_regnamespace('numbering_recovery_hold') IS NULL")" == t ]]
+[[ "$(next_psql -c "$issue_number")" == 11 ]]
+next_register publish
+echo "only the explicitly named disposable source was fenced; its successor issued the next number"
+
 
 step "LOCAL TEST PASSED"

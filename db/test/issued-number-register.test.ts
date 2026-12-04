@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { setTimeout as delay } from 'node:timers/promises';
 import { afterAll, beforeAll, beforeEach, expect, it } from 'vitest';
-import { openPg } from '../src/db.js';
+import { openPg, type Db } from '../src/db.js';
 import { seedCompany } from '../src/seed.js';
 import { createTestDb, ledgerOn, type TestDb, type UserCtx } from '../src/testing.js';
 import { approveTerms, createContract, priceLines, seedContractsCo, type ContractsCo } from './fixtures/contracts.js';
@@ -17,7 +17,11 @@ type Series = {
   physical: object[];
   retiredTestCompanies?: string[];
 };
-type Register = Omit<Target, 'target'> & { ancestors: string[]; terminal: boolean; target: Target | null; revision: string; series: Series };
+type Register = Omit<Target, 'target' | 'version'> & {
+  version: 2; observedAt: string; ancestors: string[]; terminal: boolean; target: Target | null; revision: string; series: Series;
+};
+type CheckedCounters = { version: 2; target: Target; checkedIssuedDocuments: boolean; checkedPhysicalBooks: boolean; series: Series };
+type SealAuthorization = { target: Target; dumpAt: string; purpose: 'drill' | 'recovery'; project: string; proof: string };
 let t: TestDb;
 let a: ContractsCo;
 let b: ContractsCo;
@@ -29,8 +33,36 @@ const adminValue = async <T>(sql: string, args: unknown[] = []) =>
 const snapshot = () => adminValue<Register | null>('SELECT app.numbering_register_snapshot() AS v');
 const target = () => adminValue<Target>('SELECT app.numbering_register_target() AS v');
 const apply = (register: Register) => adminValue<Target>('SELECT app.numbering_register_apply($1::jsonb) AS v', [JSON.stringify(register)]);
-const seal = (challenge: Target) => adminValue<Register>('SELECT app.numbering_register_seal($1::jsonb) AS v', [JSON.stringify(challenge)]);
-const mark = () => t.db.exec('CREATE SCHEMA numbering_recovery_hold');
+const resume = (register: Register | null, counters: CheckedCounters | null = null, asLowerBound = false) =>
+  adminValue<Target>('SELECT app.numbering_register_resume($1::jsonb,$2::jsonb,$3) AS v',
+    [register && JSON.stringify(register), counters && JSON.stringify(counters), asLowerBound]);
+const emptySeries = (): Series => ({ documents: [], contracts: [], ledger: [], physical: [] });
+const checkedFile = (target: Target, series: Series = emptySeries()): CheckedCounters =>
+  ({ version: 2, target, checkedIssuedDocuments: true, checkedPhysicalBooks: true, series });
+const authorizeSeal = () => adminValue<SealAuthorization>('SELECT app.numbering_register_seal_target() AS v');
+const seal = (authorization: SealAuthorization, project = authorization.project, disposableSource: string | null = null) =>
+  adminValue<Register>('SELECT app.numbering_register_seal($1::jsonb,$2,$3) AS v',
+    [JSON.stringify(authorization), project, disposableSource]);
+const markOn = async (db: Db, purpose = 'recovery', project = 'mosaid-restored', dumpAt = '2025-01-01T00:00:00.000Z') => {
+  await db.exec(`
+    CREATE SCHEMA numbering_recovery_hold;
+    CREATE TABLE numbering_recovery_hold.context (
+      singleton boolean PRIMARY KEY DEFAULT true CHECK (singleton),
+      dump_at timestamptz NOT NULL, project text NOT NULL, purpose text NOT NULL
+    );
+  `);
+  await db.query('INSERT INTO numbering_recovery_hold.context(dump_at,project,purpose) VALUES ($1,$2,$3)', [dumpAt, project, purpose]);
+};
+const mark = (purpose?: string, project?: string, dumpAt?: string) => markOn(t.db, purpose, project, dumpAt);
+const stagedSeal = async (db: Db, purpose = 'recovery', project = 'mosaid-target') => {
+  await db.exec('BEGIN');
+  try {
+    await markOn(db, purpose, project);
+    return (await db.query<{ v: SealAuthorization }>('SELECT app.numbering_register_seal_target() AS v'))[0]!.v;
+  } finally {
+    await db.exec('ROLLBACK');
+  }
+};
 const next = (c: ContractsCo, type: string, year: number) =>
   adminValue<number>('SELECT app.next_document_number($1,$2,$3) AS v', [c.co.companyId, type, year]);
 const balancedPosting = (company: string, day: string) => adminValue<string>(`
@@ -70,12 +102,27 @@ beforeEach(async () => {
     DROP SCHEMA IF EXISTS numbering_recovery_hold CASCADE;
     UPDATE numbering_register.writer
        SET lineage=gen_random_uuid(), generation=gen_random_uuid(), ancestors='{}',
-           recovered_target=NULL, recovered_digest=NULL, sealed_register=NULL
+           recovered_target=NULL, recovered_digest=NULL, sealed_register=NULL, restored_context=NULL, lineage_from_backup=true
      WHERE singleton;
   `);
 });
 
 afterAll(async () => { await t?.db.close(); });
+
+it('the historical one-argument seal cannot fence a live writer for a drill', async () => {
+  let drillTarget: Target;
+  await t.db.exec('BEGIN');
+  try {
+    await mark('drill', 'mosaid-restore-drill');
+    const [row] = await t.db.query<{ target: Target }>('SELECT app.numbering_register_target() AS target');
+    drillTarget = row!.target;
+  } finally {
+    await t.db.exec('ROLLBACK');
+  }
+  await expect(adminValue<Register>('SELECT app.numbering_register_seal($1::jsonb) AS v', [JSON.stringify(drillTarget)]))
+    .rejects.toThrow('numbering_register_invalid_seal_authorization');
+  expect(await next(a, 'project', 2028)).toBe(1);
+});
 
 it('exposes only migrator APIs and keeps an unchanged snapshot revision', async () => {
   for (const [sql, args] of [
@@ -87,12 +134,108 @@ it('exposes only migrator APIs and keeps an unchanged snapshot revision', async 
     await expect(t.asUser(a.as('owner'), q => q(sql, [...args]))).rejects.toThrow(/permission denied/);
   }
   const initial = await snapshot();
-  expect(initial).toMatchObject({ version: 1, terminal: false, target: null, ancestors: [] });
-  expect(await snapshot()).toEqual(initial);
+  expect(initial).toMatchObject({ version: 2, terminal: false, target: null, ancestors: [] });
+  const refreshed = (await snapshot())!;
+  expect(refreshed).toEqual({ ...initial, observedAt: refreshed.observedAt });
+  expect(Date.parse(refreshed.observedAt)).toBeGreaterThanOrEqual(Date.parse(initial!.observedAt));
   expect(await next(a, 'project', 2025)).toBe(1);
   const later = (await snapshot())!;
   expect(BigInt(later.revision)).toBeGreaterThan(BigInt(initial!.revision));
   expect(later.series.documents).toContainEqual({ company_id: a.co.companyId, doc_type: 'project', year: 2025, number: 1 });
+});
+
+it('resumes without the source using fresh progress, audits the gap, and requires complete checks for an older register', async () => {
+  const c = a.co.companyId;
+  const receipt = (number: number): DocumentEvidence => ({ company_id: c, doc_type: 'receipt', year: 2032, number });
+  expect(await next(a, 'receipt', 2032)).toBe(1);
+  expect(await next(a, 'receipt', 2032)).toBe(2);
+  const dump = (await snapshot())!;
+  const current: Register = {
+    ...dump, observedAt: '2025-03-01T00:00:00.000Z',
+    series: {
+      ...dump.series,
+      documents: [...dump.series.documents.filter(row => row.company_id !== c || row.doc_type !== 'receipt' || row.year !== 2032), receipt(7)],
+    },
+  };
+  const old = { ...current, observedAt: '2025-01-31T23:59:59.000Z' };
+  await mark('recovery','mosaid-restored','2025-02-01T00:00:00.000Z');
+  const challenge = await target();
+  await expect(resume(null)).rejects.toThrow('numbering_register_checked_counters_required');
+  await expect(resume(old)).rejects.toThrow('numbering_register_checked_counters_required');
+  await expect(resume(old, checkedFile(challenge))).rejects.toThrow('numbering_register_counters_incomplete');
+  await expect(resume(current, checkedFile(challenge), true)).rejects.toThrow('numbering_register_counters_incomplete');
+  await expect(resume(current, checkedFile(challenge, { ...emptySeries(), documents: [receipt(6)] })))
+    .rejects.toThrow('numbering_register_counters_lower_known_floor');
+  await expect(next(a, 'receipt', 2032)).rejects.toThrow('recovery_numbering_hold');
+  expect(await resume(current)).toEqual(challenge);
+  expect(await resume({ ...current, observedAt: '2025-03-01T00:01:00.000Z' })).toEqual(challenge);
+  expect(await next(a, 'receipt', 2032)).toBe(8);
+  const audit = await t.asAdmin(q => q(`
+    SELECT dump_floor::int,restart_floor::int,gap::int,reason FROM numbering_register.recovery_audit
+     WHERE target=$1 AND family='documents' AND scope->>'doc_type'='receipt' AND scope->>'year'='2032'
+  `, [challenge.target]));
+  expect(audit).toEqual([{ dump_floor: 2, restart_floor: 7, gap: 5, reason: 'reprise après restauration' }]);
+  expect(await adminValue<number>(`
+    SELECT count(*)::int AS v FROM numbering_register.recovery_audit
+     WHERE target=$1 AND family='documents' AND gap=0
+  `, [challenge.target])).toBeGreaterThan(0);
+});
+
+it('uses a complete checked file with older authenticated evidence and only raises floors', async () => {
+  const c = b.co.companyId;
+  const receipt = (number: number): DocumentEvidence => ({ company_id: c, doc_type: 'receipt', year: 2034, number });
+  expect(await next(b, 'receipt', 2034)).toBe(1);
+  const dump = (await snapshot())!;
+  const sameSeries = (row: DocumentEvidence) => row.company_id === c && row.doc_type === 'receipt' && row.year === 2034;
+  const old: Register = {
+    ...dump, observedAt: '2025-01-31T23:59:59.000Z',
+    series: { ...dump.series, documents: [...dump.series.documents.filter(row => !sameSeries(row)), receipt(5)] },
+  };
+  await mark('recovery','mosaid-restored','2025-02-01T00:00:00.000Z');
+  const challenge = await target();
+  const complete = checkedFile(challenge, {
+    documents: [...old.series.documents.filter(row => !row.provisional && !sameSeries(row)), receipt(8)],
+    contracts: old.series.contracts, ledger: old.series.ledger, physical: old.series.physical,
+  });
+  const lower = { ...complete, series: {
+    ...complete.series, documents: [...complete.series.documents.filter(row => !sameSeries(row)), receipt(4)],
+  } };
+  await expect(resume(old, lower)).rejects.toThrow('numbering_register_counters_lower_known_floor');
+  expect(await resume(old, complete)).toEqual(challenge);
+  expect(await next(b, 'receipt', 2034)).toBe(9);
+});
+
+it('recovers a historical archive with complete checked counters and reserves unseen identities', async () => {
+  const previous = (await snapshot())!;
+  const unknown = randomUUID();
+  const contractId = randomUUID();
+  const accountId = randomUUID();
+  await t.db.exec('UPDATE numbering_register.writer SET lineage_from_backup=false WHERE singleton');
+  await mark();
+  const challenge = await target();
+  expect(await adminValue('SELECT app.numbering_register_restore_info() AS v')).toMatchObject({ lineageKnown: false });
+  await expect(resume(previous)).rejects.toThrow('numbering_register_backup_has_no_active_lineage');
+  const certified = checkedFile(challenge, {
+    documents: [...previous.series.documents.filter(row => !row.provisional),
+      { company_id: unknown, doc_type: 'sales_invoice', year: 2033, number: 4 }],
+    contracts: [...previous.series.contracts,
+      { company_id: unknown, family: 'service_orders', contract_id: contractId, number: 9 }],
+    ledger: [...previous.series.ledger,
+      { company_id: unknown, journal: 'OD', fiscal_start: '2033-01-01', number: 11 }],
+    physical: [...previous.series.physical,
+      { company_id: unknown, bank_account_id: accountId, kind: 'lcn', series: 'U', first_number: '0', last_number: '3', number: '0' }],
+  });
+  await expect(resume(null, { ...certified, checkedPhysicalBooks: false }))
+    .rejects.toThrow('numbering_register_invalid_checked_counters');
+  expect(await resume(null, certified)).toEqual(challenge);
+  const outgoing = (await snapshot())!;
+  for (const family of ['documents','contracts','ledger','physical'] as const) {
+    expect(outgoing.series[family]).toContainEqual(expect.objectContaining({ company_id: unknown }));
+  }
+  expect(await adminValue<number>('SELECT count(*)::int AS v FROM companies WHERE id=$1',[unknown])).toBe(0);
+  expect(await adminValue<number>('SELECT count(*)::int AS v FROM document_counters WHERE company_id=$1',[unknown])).toBe(0);
+  await t.asAdmin(q => q("INSERT INTO companies(id,name) VALUES ($1,'Rétablissement identité essai')",[unknown]));
+  expect(await adminValue<number>("SELECT app.next_document_number($1,'sales_invoice',2033) AS v",[unknown])).toBe(5);
 });
 
 it('reconciles unissued FA/AV preferences without certifying them as issued', async () => {
@@ -126,10 +269,11 @@ it('reconciles unissued FA/AV preferences without certifying them as issued', as
     },
   };
   expect(await apply(terminal)).toEqual(challenge);
-  expect(await numbers()).toEqual([av(2026, 14), fa(2025, 299)]);
+  expect(await numbers()).toEqual([av(2025, 1999), av(2026, 14), fa(2025, 999)]);
 
   await setting(2025, 1);
-  expect(await numbers()).toEqual([av(2026, 14)]);
+  expect(await numbers()).toEqual([av(2025, 1999), av(2026, 14)]);
+  await setting(2025, 1, 'credit_note');
   await setting(2026, 14, 'credit_note');
   expect(await numbers()).toEqual([av(2026, 13)]);
   const invoice = await createInvoice(t, fixture.as('office'), fixture.p.customer, [serviceLine(120000)], '2025-05-07');
@@ -167,6 +311,9 @@ it('validates all series in one transaction and preserves payable paper and lega
   const reserved = (await leaves(a, aBook)).leaves.find(l => l.issuedInstrumentId === existing);
   expect(reserved?.number).toBe('0000000');
   await t.asAdmin(q => q("UPDATE instrument_leaves SET state='printing' WHERE id=$1", [zero!.id]));
+  expect((await snapshot())!.series.physical).toContainEqual({
+    company_id: c, bank_account_id: account, kind: 'cheque', series: 'R', number: '0', first_number: '0', last_number: '4',
+  });
   await a.val(a.as('achats'), "SELECT app.instrument_leaf_void($1,'lost','Essai',NULL) AS v", [one!.id]);
   expect(await next(a, 'sales_invoice', 2025)).toBe(1);
   await a.val(a.as('owner'), "SELECT app.set_invoice_start_number(2026,900,'credit_note') AS v");
@@ -175,10 +322,8 @@ it('validates all series in one transaction and preserves payable paper and lega
     company_id: c, doc_type: 'sales_credit_note', year: 2026, number: 899, provisional: true,
   });
   expect(before.series.physical).toEqual(expect.arrayContaining([
-    { company_id: c, bank_account_id: account, kind: 'cheque', series: 'R', number: '0', first_number: '0', last_number: '4', issued: true, reservation: null },
-    { company_id: c, bank_account_id: account, kind: 'cheque', series: 'R', number: '1', first_number: '0', last_number: '4', issued: false, reservation: null },
-    { company_id: c, bank_account_id: account, kind: 'cheque', series: 'VOID', number: '1', first_number: '1', last_number: '2', issued: false, reservation: null },
-    { company_id: c, bank_account_id: account, kind: 'cheque', series: 'VOID', number: '2', first_number: '1', last_number: '2', issued: true, reservation: null },
+    { company_id: c, bank_account_id: account, kind: 'cheque', series: 'R', number: '1', first_number: '0', last_number: '4' },
+    { company_id: c, bank_account_id: account, kind: 'cheque', series: 'VOID', number: '2', first_number: '1', last_number: '2' },
   ]));
 
   const higher = await next(a, 'sales_invoice', 2025);
@@ -188,12 +333,11 @@ it('validates all series in one transaction and preserves payable paper and lega
   const challenge = await target();
   expect(await target()).toEqual(challenge);
   expect(await snapshot()).toBeNull();
-  await expect(seal(challenge)).rejects.toThrow('numbering_register_source_is_held');
+  await expect(seal(await authorizeSeal())).rejects.toThrow('numbering_register_source_is_held');
   await expect(next(a, 'sales_invoice', 2025)).rejects.toThrow('recovery_numbering_hold');
   await expect(apply(before)).rejects.toThrow('numbering_register_wrong_terminal');
 
   // Model the authenticated terminal from the fenced source, including series absent in this dump.
-  const lostPosting = randomUUID();
   const verified = {
     ...before, terminal: true, target: challenge, revision: '100',
     series: {
@@ -203,15 +347,12 @@ it('validates all series in one transaction and preserves payable paper and lega
       ],
       contracts: ['service_orders','contract_amendments','attachements','decomptes'].map((family, i) =>
         ({ company_id: c, family, contract_id: contract, number: i + 4 })),
-      ledger: [
-        { company_id: c, journal: 'OD', fiscal_start: '2026-01-01', number: 1, entry_id: lostPosting },
-        { company_id: c, journal: 'OD', fiscal_start: '2026-01-01', number: 2, entry_id: existingPosting },
-      ],
+      ledger: [{ company_id: c, journal: 'OD', fiscal_start: '2026-01-01', number: 2 }],
       physical: [
-        ...before.series.physical,
-        { company_id: c, bank_account_id: account, kind: 'cheque', series: 'R', number: '3', first_number: '0', last_number: '4', issued: true, reservation: null },
-        { company_id: c, bank_account_id: account, kind: 'cheque', series: 'R', number: '13', first_number: '10', last_number: '14', issued: true, reservation: null },
-        { company_id: c, bank_account_id: account, kind: 'lcn', series: 'POST', number: '12', first_number: '12', last_number: '13', issued: true, reservation: null },
+        ...before.series.physical.filter(row => !('series' in row && row.series === 'R')),
+        { company_id: c, bank_account_id: account, kind: 'cheque', series: 'R', number: '3', first_number: '0', last_number: '4' },
+        { company_id: c, bank_account_id: account, kind: 'cheque', series: 'R', number: '13', first_number: '10', last_number: '14' },
+        { company_id: c, bank_account_id: account, kind: 'lcn', series: 'POST', number: '12', first_number: '12', last_number: '13' },
       ],
     },
   };
@@ -221,17 +362,17 @@ it('validates all series in one transaction and preserves payable paper and lega
   await expect(apply(incomplete)).rejects.toThrow('numbering_register_missing_series');
   const missing = { ...verified, series: { ...verified.series, physical: [
     ...verified.series.physical,
-    { company_id: c, bank_account_id: otherAccount, kind: 'cheque', series: 'R', number: '3', first_number: '0', last_number: '4', issued: true, reservation: null },
+    { company_id: c, bank_account_id: otherAccount, kind: 'cheque', series: 'R', number: '3', first_number: '0', last_number: '4' },
   ] } };
-  await expect(apply(missing)).rejects.toThrow('numbering_register_missing_bank_account');
-  const gapped = { ...verified, series: { ...verified.series, ledger: [
-    { company_id: c, journal: 'OD', fiscal_start: '2026-01-01', number: 2, entry_id: lostPosting },
+  await expect(apply(missing)).rejects.toThrow('numbering_register_scope_company_conflict');
+  const duplicate = { ...verified, series: { ...verified.series, ledger: [
+    ...verified.series.ledger, { company_id: c, journal: 'OD', fiscal_start: '2026-01-01', number: 3 },
   ] } };
-  await expect(apply(gapped)).rejects.toThrow('numbering_register_ledger_gap');
+  await expect(apply(duplicate)).rejects.toThrow('numbering_register_invalid_series');
   expect(await adminValue<number>(
     "SELECT last_number AS v FROM document_counters WHERE company_id=$1 AND doc_type='sales_credit_note' AND year=2026", [c],
   )).toBe(899);
-  expect(await adminValue<number>('SELECT count(*)::int AS v FROM numbering_register.ledger_numbers')).toBe(0);
+  expect(await adminValue<number>('SELECT count(*)::int AS v FROM numbering_register.ledger_numbers WHERE company_id=$1', [c])).toBe(0);
   expect((await leaves(a, aBook)).leaves[0]!.state).toBe('printing');
 
   expect(await apply(verified)).toEqual(challenge);
@@ -239,7 +380,7 @@ it('validates all series in one transaction and preserves payable paper and lega
   await expect(apply({ ...verified, revision: '101' })).rejects.toThrow('numbering_register_target_requires_hold');
   expect(await target()).toEqual(challenge);
   expect(await next(a,'sales_invoice',2025)).toBe(3);
-  expect(await next(a,'sales_credit_note',2026)).toBe(12);
+  expect(await next(a,'sales_credit_note',2026)).toBe(900);
   expect(await next(b,'sales_credit_note',2026)).toBe(1);
   await expect(a.val(a.as('owner'), "SELECT app.set_invoice_start_number(2025,1,'credit_note') AS v")).rejects.toThrow('already_decided');
   const order = await a.val<string>(a.as('ventes'), 'SELECT app.service_order_save($1,NULL,$2::jsonb) AS v',
@@ -271,8 +412,8 @@ it('validates all series in one transaction and preserves payable paper and lega
   const exhausted = await book(a, account, 'lcn', 'EMPTY', '012', '012');
   expect((await leaves(a,exhausted)).status).toBe('active');
 
-  expect(await adminValue<number>('SELECT number AS v FROM ledger_entries WHERE id=$1', [existingPosting])).toBe(2);
-  // A later numbering pass starts after the verified missing posting, while diagnostics still see it.
+  expect(await adminValue<number | null>('SELECT number AS v FROM ledger_entries WHERE id=$1', [existingPosting])).toBeNull();
+  // Compact evidence reserves the interval without changing or fabricating any posting.
   const work = await balancedPosting(c, '2026-01-10');
   await expect(t.asAdmin(q => q(`
     UPDATE ledger_entries e SET number=1, fiscal_year_id=y.id
@@ -284,14 +425,15 @@ it('validates all series in one transaction and preserves payable paper and lega
     const [p] = await q<{ id: string }>("SELECT app._ledger_ensure_period($1,'2026-01-10') AS id", [c]);
     await q('SELECT app._ledger_number_period($1,$2)', [c,p!.id]);
   });
-  expect(await adminValue<number>('SELECT number AS v FROM ledger_entries WHERE id=$1', [work])).toBe(3);
+  expect(await adminValue<number>('SELECT number AS v FROM ledger_entries WHERE id=$1', [existingPosting])).toBe(3);
+  expect(await adminValue<number>('SELECT number AS v FROM ledger_entries WHERE id=$1', [work])).toBe(4);
   expect(await a.val<number>(a.as('owner'), "SELECT diff_centimes::int AS v FROM app._ledger_checks_periods() WHERE code='number_gaps'")).toBe(1);
-  expect(await adminValue<number>('SELECT count(*)::int AS v FROM ledger_entries WHERE id=$1', [lostPosting])).toBe(0);
+  expect(await adminValue<number>('SELECT count(*)::int AS v FROM ledger_entries WHERE company_id=$1 AND number BETWEEN 1 AND 2', [c])).toBe(0);
 
   const outgoing = (await snapshot())!;
   expect(outgoing.generation).toBe(challenge.target);
   expect(outgoing.ancestors).toEqual([before.generation]);
-  expect(outgoing.series.ledger).toContainEqual(verified.series.ledger[0]);
+  expect(outgoing.series.ledger).toContainEqual({ ...verified.series.ledger[0], number: 4 });
   expect(outgoing.series.physical).toContainEqual(verified.series.physical.at(-1));
   expect(outgoing.series.contracts).toEqual(expect.arrayContaining(
     verified.series.contracts.map(witness => ({ ...witness, number: witness.number + 1 })),
@@ -327,12 +469,15 @@ it('shows a recovery-only journal gap to its owner and preserves the AI and othe
   expect(clean).toMatchObject({ code: 'number_gaps', expected_centimes: 0, actual_centimes: 0, diff_centimes: 0 });
 
   const source = (await snapshot())!;
-  const missing = { company_id: c, journal: 'OD', fiscal_start: books, number: 2, entry_id: randomUUID() };
+  const missing = { company_id: c, journal: 'OD', fiscal_start: books, number: 2 };
   await mark();
   const challenge = await target();
   await apply({
     ...source, terminal: true, target: challenge, revision: '100',
-    series: { ...source.series, ledger: [...source.series.ledger, missing] },
+    series: {
+      ...source.series,
+      ledger: [...source.series.ledger.filter(row => !('company_id' in row && row.company_id === c)), missing],
+    },
   });
   expect(await adminValue<number>('SELECT max(number)::int AS v FROM ledger_entries WHERE company_id=$1', [c])).toBe(1);
   expect(await readGaps(owner)).toEqual({ ...clean, actual_centimes: 1, diff_centimes: 1 });
@@ -367,8 +512,8 @@ it('keeps a target held for a still-present retired test copy and rejects retire
   const contradictory = withRetired(absent);
   contradictory.series.documents = [...source.series.documents, { company_id: absent, doc_type: 'project', year: 2025, number: 1 }];
   await expect(apply(contradictory)).rejects.toThrow('numbering_register_invalid_series');
-  await expect(apply({ ...contradictory, series: { ...contradictory.series, retiredTestCompanies: [] } }))
-    .rejects.toThrow('numbering_register_missing_company');
+  await expect(apply({ ...terminal, series: { ...terminal.series, retiredTestCompanies: [absent, absent] } }))
+    .rejects.toThrow('numbering_register_invalid_series');
   expect(await snapshot()).toBeNull();
 
   // Model orphaned witnesses in an old staged archive after its test-copy rows were cleared.
@@ -377,11 +522,11 @@ it('keeps a target held for a still-present retired test copy and rejects retire
       VALUES ($1,'sales_invoice',2025,2)`, [absent]);
     await q(`INSERT INTO numbering_register.contract_floors (company_id,family,contract_id,number)
       VALUES ($1,'service_orders',$2,3)`, [absent,randomUUID()]);
-    await q(`INSERT INTO numbering_register.ledger_numbers (company_id,journal,fiscal_start,number,entry_id)
-      VALUES ($1,'OD','2025-01-01',1,$2)`, [absent,randomUUID()]);
+    await q(`INSERT INTO numbering_register.ledger_numbers (company_id,journal,fiscal_start,number)
+      VALUES ($1,'OD','2025-01-01',1)`, [absent]);
     await q(`INSERT INTO numbering_register.physical_numbers
-      (company_id,bank_account_id,kind,series,number,first_number,last_number,issued)
-      VALUES ($1,$2,'cheque','R',3,1,3,true)`, [absent,randomUUID()]);
+      (company_id,bank_account_id,kind,series,number,first_number,last_number)
+      VALUES ($1,$2,'cheque','R',3,1,3)`, [absent,randomUUID()]);
   });
   try {
     expect(await apply(withRetired(absent))).toEqual(challenge);
@@ -417,7 +562,7 @@ it('recovers a second time from the original archive using the current descendan
     try {
       await resetToOriginal();
       await mark();
-      const [row] = await t.db.query<{ v: Target }>('SELECT app.numbering_register_target() AS v');
+      const [row] = await t.db.query<{ v: SealAuthorization }>('SELECT app.numbering_register_seal_target() AS v');
       return row!.v;
     } finally {
       await t.db.exec('ROLLBACK');
@@ -436,11 +581,14 @@ it('recovers a second time from the original archive using the current descendan
     expect(await target()).toEqual(challenge);
   };
 
-  const firstChallenge = await archivedTarget();
-  const firstTerminal = await seal(firstChallenge);
+  const firstAuthorization = await archivedTarget();
+  const firstChallenge = firstAuthorization.target;
+  const firstTerminal = await seal(firstAuthorization);
   await loadOriginalArchive(firstChallenge);
   expect(await apply(firstTerminal)).toEqual(firstChallenge);
-  const archivedChallenge = await archivedTarget();
+  const authorization = await archivedTarget();
+  const archivedChallenge = authorization.target;
+  const wrongFreshAuthorization = await archivedTarget();
 
   const active = (await snapshot())!;
   expect(archivedChallenge.generation).toBe(original.generation);
@@ -448,15 +596,18 @@ it('recovers a second time from the original archive using the current descendan
   expect(active.generation).toBe(firstTerminal.target!.target);
   expect(await next(a, 'receipt', 2031)).toBe(1);
   expect(await next(a, 'receipt', 2031)).toBe(2);
-  await expect(seal({ ...archivedChallenge, lineage: randomUUID() })).rejects.toThrow('numbering_register_wrong_target');
-  await expect(seal({ ...archivedChallenge, generation: randomUUID() })).rejects.toThrow('numbering_register_wrong_target');
-  await expect(seal({ ...archivedChallenge, target: original.generation })).rejects.toThrow('numbering_register_wrong_target');
-  const terminal = await seal(archivedChallenge);
+  for (const tampered of [
+    { ...archivedChallenge, lineage: randomUUID() }, { ...archivedChallenge, generation: randomUUID() },
+    { ...archivedChallenge, target: original.generation },
+  ]) {
+    await expect(seal({ ...authorization, target: tampered })).rejects.toThrow('numbering_register_invalid_seal_authorization');
+  }
+  const terminal = await seal(authorization);
   expect(terminal).toMatchObject({
     terminal: true, generation: active.generation, ancestors: [original.generation], target: archivedChallenge,
   });
   await expect(next(a, 'receipt', 2031)).rejects.toThrow('recovery_numbering_hold');
-  await expect(seal({ ...archivedChallenge, target: randomUUID() })).rejects.toThrow('numbering_register_source_already_sealed');
+  await expect(seal(wrongFreshAuthorization)).rejects.toThrow('numbering_register_source_already_sealed');
 
   // Simulate reloading the original dump. It did not know the descendant's issued receipts
   // or have a receipt for the first recovery. The fresh challenge belongs solely to this target.
@@ -476,18 +627,37 @@ it('recovers a second time from the original archive using the current descendan
   });
 });
 
-it('seals the writer permanently and returns the same terminal after a lost seal acknowledgement', async () => {
+it('verifies the seal proof and independently named project before fencing, with safe retries', async () => {
   const active = (await snapshot())!;
-  const other: Target = { version: 1, generation: active.generation, lineage: active.lineage, target: randomUUID() };
-  await expect(seal({ ...other, generation: randomUUID() })).rejects.toThrow('numbering_register_wrong_target');
-  await expect(seal({ ...other, target: active.generation })).rejects.toThrow('numbering_register_wrong_target');
-  const terminal = await seal(other);
-  expect(terminal).toMatchObject({ terminal: true, target: other, generation: active.generation });
+  const drill = await stagedSeal(t.db, 'drill', 'mosaid-disposable-target');
+  await expect(seal(drill, drill.project, 'mosaid-live')).rejects.toThrow('numbering_register_drill_requires_disposable_source');
+  await expect(seal({ ...drill, purpose: 'recovery' })).rejects.toThrow('numbering_register_invalid_seal_authorization');
+  await expect(authorizeSeal()).rejects.toThrow('numbering_register_target_requires_hold');
+  const authorization = await stagedSeal(t.db);
+  const wrongFreshAuthorization = await stagedSeal(t.db);
+  await expect(seal(authorization, 'another-project')).rejects.toThrow('numbering_register_invalid_seal_authorization');
+  await expect(seal({ ...authorization, target: { ...authorization.target, generation: active.generation, target: active.generation } }))
+    .rejects.toThrow('numbering_register_invalid_seal_authorization');
+  const terminal = await seal(authorization);
+  expect(terminal).toMatchObject({ terminal: true, target: authorization.target, generation: active.generation });
   expect(terminal.series).toEqual(active.series);
   expect(BigInt(terminal.revision)).toBeGreaterThan(BigInt(active.revision));
-  expect(await seal(other)).toEqual(terminal);
-  await expect(seal({ ...other, target: randomUUID() })).rejects.toThrow('numbering_register_source_already_sealed');
+  expect(await seal(authorization)).toEqual(terminal);
+  await expect(seal(wrongFreshAuthorization)).rejects.toThrow('numbering_register_source_already_sealed');
   await expect(next(a,'sales_invoice',2025)).rejects.toThrow('recovery_numbering_hold');
+  expect(await snapshot()).toBeNull();
+});
+
+it('allows a named drill seal only from a previously promoted disposable drill project', async () => {
+  const original = (await snapshot())!;
+  await mark('drill','mosaid-disposable-source');
+  const disposable = await target();
+  expect(await resume(original)).toEqual(disposable);
+  const authorization = await stagedSeal(t.db,'drill','mosaid-disposable-target');
+  await expect(seal(authorization, authorization.project, 'mosaid-live'))
+    .rejects.toThrow('numbering_register_drill_requires_disposable_source');
+  const terminal = await seal(authorization,authorization.project,'mosaid-disposable-source');
+  expect(terminal).toMatchObject({ terminal: true, generation: disposable.target, target: authorization.target });
   expect(await snapshot()).toBeNull();
 });
 
@@ -498,15 +668,14 @@ it.skipIf(!process.env.TEST_DATABASE_URL)('waits through an in-flight issue and 
   const stale = await openPg(working.url!);
   try {
     const c = await seedContractsCo(working, 'Concurrence');
-    const [sourceRow] = await working.db.query<{ v: Register }>('SELECT app.numbering_register_snapshot() AS v');
-    const active = sourceRow!.v;
-    const challenge = { version: 1, lineage: active.lineage, generation: active.generation, target: randomUUID() };
+    const authorization = await stagedSeal(working.db);
     const [sealingConnection] = await sealer.query<{ pid: number }>('SELECT pg_backend_pid() AS pid');
     await stale.exec('BEGIN ISOLATION LEVEL REPEATABLE READ');
     await stale.query('SELECT generation FROM numbering_register.writer');
     await writer.exec('BEGIN');
     await writer.query("SELECT app.next_document_number($1,'project',2028)", [c.co.companyId]);
-    const sealing = sealer.query<{ v: Register }>('SELECT app.numbering_register_seal($1::jsonb) AS v', [JSON.stringify(challenge)]);
+    const sealing = sealer.query<{ v: Register }>('SELECT app.numbering_register_seal($1::jsonb,$2) AS v',
+      [JSON.stringify(authorization), authorization.project]);
     try {
       let blocked = false;
       for (let i = 0; i < 100 && !blocked; i++) {

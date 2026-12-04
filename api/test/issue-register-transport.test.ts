@@ -1,6 +1,8 @@
+import { createCipheriv } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import {
-  newestProgress, progressDir, publishRegister, readProgress, readTerminal, registerKey, retirementPath,
+  checkedCounters, countersTemplate, newestProgress, progressDir, progressFilename, publishRegister, readProgress,
+  readTerminal, recoveryProgress, registerKey, retirementPath,
   terminalPath, verifySealSource,
   type Challenge, type RegisterStore,
 } from '../src/cli/issue-register-transport.js';
@@ -13,22 +15,18 @@ const challenge: Challenge = {
 };
 const company = '66666666-6666-6666-6666-666666666666';
 const account = '77777777-7777-7777-7777-777777777777';
-const entry = '88888888-8888-8888-8888-888888888888';
 const otherId = '99999999-9999-9999-9999-999999999999';
 const receipt = { company_id: company, doc_type: 'receipt', year: 2026, number: 12 };
 const leaf = { company_id: company, bank_account_id: account, kind: 'cheque', series: 'A', first_number: '1', last_number: '20' };
 const terminal = {
-  version: 1, lineage: challenge.lineage, generation: challenge.generation, ancestors: [], revision: '12', terminal: true,
+  version: 2, lineage: challenge.lineage, generation: challenge.generation, ancestors: [], revision: '12', terminal: true,
+  observedAt: '2026-12-04T13:52:00.000Z',
   target: challenge,
   series: {
     documents: [receipt],
     contracts: [{ company_id: company, family: 'service_orders', contract_id: otherId, number: 4 }],
-    ledger: [{ company_id: company, journal: 'VT', fiscal_start: '2026-01-01', number: 1, entry_id: entry }],
-    physical: [
-      { ...leaf, number: '8', issued: true, reservation: null },
-      { ...leaf, number: '9', issued: false, reservation: null },
-      { ...leaf, number: '10', issued: false, reservation: otherId },
-    ],
+    ledger: [{ company_id: company, journal: 'VT', fiscal_start: '2026-01-01', number: 4 }],
+    physical: [{ ...leaf, number: '9' }],
   },
 };
 const progress = { ...terminal, terminal: false, target: null };
@@ -43,6 +41,10 @@ function fixture() {
     async progressFiles(directory) {
       return newestProgress([...objects.keys()].filter(name => name.startsWith(directory + '/'))
         .map(name => name.slice(directory.length + 1)));
+    },
+    async generationNames(directory) {
+      return [...new Set([...objects.keys()].filter(name => name.startsWith(directory + '/'))
+        .map(name => name.slice(directory.length + 1).split('/')[0]!))];
     },
     async publish(name, contents) {
       // Model an immutable backend's same-size shortcut.
@@ -137,8 +139,9 @@ describe('off-site issued-number register', () => {
       series: { ...terminal.series, documents: [{ ...receipt, number: 24 }] },
     };
     const secondTerminal = { ...terminal, ...successor, target: secondChallenge };
-    await publishRegister(store, { ...progress, ...successor }, key);
-    expect([...objects.keys()]).toContain(`issued-number-register/v1/${challenge.lineage}/${challenge.target}/progress/24.gcm`);
+    const successorProgress = { ...progress, ...successor };
+    await publishRegister(store, successorProgress, key);
+    expect([...objects.keys()]).toContain(`${progressDir(successorProgress)}/${progressFilename(successorProgress)}`);
 
     await expect(readTerminal(store, secondChallenge, key)).rejects.toThrow('unavailable');
     objects.set(secondPath, objects.get(path)!);
@@ -152,7 +155,7 @@ describe('off-site issued-number register', () => {
 
   it('rejects reduced receipt evidence at a newer revision and leaves the newest progress intact', async () => {
     const { store, objects } = await withProgress();
-    const original = objects.get(`${progressDir(progress)}/12.gcm`);
+    const original = objects.get(`${progressDir(progress)}/${progressFilename(progress)}`);
     const series = { ...terminal.series, documents: [{ ...receipt, number: 7 }] };
     await expect(publishRegister(store, { ...progress, revision: '90', series }, key)).rejects.toThrow('conflicts with authenticated');
     await expect(verifySealSource(store, { ...progress, revision: '90', series }, challenge, key)).rejects.toThrow('conflicts with authenticated');
@@ -242,26 +245,23 @@ describe('off-site issued-number register', () => {
     await publish([]);
   });
 
-  it('checks ledger identities, contract floors, and irreversible physical leaves and ranges', async () => {
+  it('checks ledger and contract floors, and the scope and range of physical books', async () => {
     const { store } = await withProgress();
     const known = terminal.series;
     for (const series of [
-      { ...known, ledger: [{ ...known.ledger[0]!, entry_id: otherId }] },
+      { ...known, ledger: [{ ...known.ledger[0]!, number: 3 }] },
+      { ...known, ledger: [{ ...known.ledger[0]!, journal: 'OD' }] },
       { ...known, contracts: [{ ...known.contracts[0]!, number: 3 }] },
-      { ...known, physical: known.physical.filter(row => row.number !== '9') },
+      { ...known, physical: [{ ...leaf, number: '8' }] },
       { ...known, physical: known.physical.map(row => ({ ...row, last_number: '21' })) },
     ]) {
       await expect(publishRegister(store, { ...terminal, revision: '91', series }, key)).rejects.toThrow('conflicts with authenticated');
     }
-    const series = { ...known, physical: known.physical.filter(row => row.reservation === null) };
-    const released = { ...terminal, revision: '92', series };
-    await publishRegister(store, released, key);
-    await expect(readTerminal(store, challenge, key)).resolves.toEqual(released);
   });
 
   it('covers earlier issued and lost leaves through the higher issued floor of the same book', async () => {
     const { store } = await withProgress();
-    const advanced = { ...terminal, series: { ...terminal.series, physical: [{ ...leaf, number: '11', issued: true, reservation: null }] } };
+    const advanced = { ...terminal, series: { ...terminal.series, physical: [{ ...leaf, number: '11' }] } };
     await publishRegister(store, advanced, key);
     await expect(readTerminal(store, challenge, key)).resolves.toEqual(advanced);
   });
@@ -274,14 +274,14 @@ describe('off-site issued-number register', () => {
 
     // Model later evidence being discovered on the box after a stale terminal was published.
     const newer = fixture();
-    const mostRecent = `${progressDir(progress)}/19.gcm`;
+    const mostRecent = `${progressDir(progress)}/${progressFilename({ ...progress, revision: '19' })}`;
     await publishRegister(newer.store, { ...progress, revision: '19', series: { ...progress.series, documents: [{ ...receipt, number: 19 }] } }, key);
     objects.set(mostRecent, newer.objects.get(mostRecent)!);
     await expect(readTerminal(store, challenge, key)).rejects.toThrow('conflicts with authenticated');
     objects.set(mostRecent, Buffer.alloc(12));
     await expect(readTerminal(store, challenge, key)).rejects.toThrow('Invalid encrypted');
     objects.delete(mostRecent);
-    objects.delete(`${progressDir(progress)}/12.gcm`);
+    objects.delete(`${progressDir(progress)}/${progressFilename(progress)}`);
     await expect(readTerminal(store, challenge, key)).rejects.toThrow(/progress .*unavailable/);
   });
 
@@ -338,9 +338,134 @@ describe('off-site issued-number register', () => {
     const afterOutage = { ...progress, revision: '19', series: { ...progress.series, documents: [{ ...receipt, number: 19 }] } };
     await publishRegister(store, afterOutage, key);
     const [publishedPath] = objects.keys();
-    expect(publishedPath).toContain('/progress/19.gcm');
+    expect(publishedPath).toBe(`${progressDir(progress)}/${progressFilename(afterOutage)}`);
     await expect(readProgress(store, publishedPath!, key)).resolves.toBe('19');
-    expect(newestProgress(['9.gcm', '.pending', '19.gcm', '17.gcm'])).toEqual(['19.gcm', '17.gcm', '9.gcm']);
+    const filenames = ['9', '19', '17'].map(revision => progressFilename({ ...progress, revision }));
+    expect(newestProgress([...filenames, '.pending'])).toEqual([filenames[1], filenames[2], filenames[0]]);
     await expect(readTerminal(store, challenge, key)).rejects.toThrow('unavailable');
+  });
+
+  it('refreshes the authenticated observation even when the source revision is unchanged', async () => {
+    const { store, objects } = await withProgress();
+    const dumpAt = '2026-12-04T13:54:00.000Z';
+    const original = `${progressDir(progress)}/${progressFilename(progress)}`;
+    const oldBytes = objects.get(original);
+    await expect(recoveryProgress(store, challenge, key, dumpAt)).resolves.toMatchObject({
+      lastKnown: { revision: '12', observedAt: progress.observedAt }, usable: false,
+    });
+    const refreshed = { ...progress, observedAt: '2026-12-04T13:55:00.000Z' };
+    await publishRegister(store, refreshed, key);
+    await expect(recoveryProgress(store, challenge, key, dumpAt)).resolves.toMatchObject({
+      lastKnown: { revision: '12', observedAt: refreshed.observedAt }, usable: true,
+    });
+    expect(objects.get(original)).toBe(oldBytes);
+    const latest = `${progressDir(progress)}/${progressFilename(refreshed)}`;
+    objects.set(latest, oldBytes!);
+    await expect(recoveryProgress(store, challenge, key, dumpAt)).resolves.toMatchObject({
+      lastKnown: { revision: '12', observedAt: progress.observedAt }, usable: false,
+    });
+  });
+
+  it('keeps a readable floor when the newest object is corrupted or listed but missing', async () => {
+    const { store, objects } = await withProgress();
+    const refreshed = { ...progress, observedAt: '2026-12-04T13:55:00.000Z' };
+    const latest = `${progressDir(progress)}/${progressFilename(refreshed)}`;
+    await publishRegister(store, refreshed, key);
+    objects.set(latest, Buffer.alloc(20));
+    const dumpAt = '2026-12-04T13:51:00.000Z';
+    await expect(recoveryProgress(store, challenge, key, dumpAt)).resolves.toMatchObject({ lastKnown: progress, usable: false });
+    const read = store.read;
+    store.read = name => name === latest ? Promise.resolve(null) : read(name);
+    await expect(recoveryProgress(store, challenge, key, dumpAt)).resolves.toMatchObject({ lastKnown: progress, usable: false });
+    store.generationNames = async () => { throw new Error('lineage listing offline'); };
+    await expect(recoveryProgress(store, challenge, key, dumpAt)).resolves.toMatchObject({ lastKnown: progress, usable: false });
+    await expect(recoveryProgress(fixture().store, challenge, key, dumpAt)).resolves.toEqual({ lastKnown: null, usable: false });
+  });
+
+  it('finds authenticated successor floors from an ancestor archive without a terminal for the new challenge', async () => {
+    const { store } = await withProgress();
+    await publishRegister(store, terminal, key);
+    const oldArchive = { ...challenge, target: otherId };
+    const successor = {
+      ...progress, generation: challenge.target, ancestors: [challenge.generation], observedAt: '2026-12-04T14:05:00.000Z',
+      series: { ...progress.series, documents: [{ ...receipt, number: 28 }] },
+    };
+    await publishRegister(store, successor, key);
+    await expect(readTerminal(store, oldArchive, key)).rejects.toThrow('unavailable');
+    await expect(recoveryProgress(store, oldArchive, key, '2026-12-04T13:55:00.000Z')).resolves.toMatchObject({
+      lastKnown: { generation: challenge.target, series: { documents: [{ ...receipt, number: 28 }] } }, usable: true,
+    });
+  });
+
+  it('preserves a trusted ancestor floor when the archive generation itself has no readable observations', async () => {
+    const { store } = await withProgress();
+    const selected = { ...challenge, generation: challenge.target, target: otherId };
+    const result = await recoveryProgress(store, selected, key, '2026-12-04T13:50:00.000Z', [challenge.generation]);
+    expect(result).toMatchObject({ usable: false, lastKnown: {
+      lineage: selected.lineage, generation: selected.generation, ancestors: [challenge.generation], series: progress.series,
+    } });
+    await expect(recoveryProgress(store, selected, key, '2026-12-04T13:50:00.000Z', []))
+      .resolves.toEqual({ lastKnown: null, usable: false });
+  });
+
+  it('requires both lead checks, the exact challenge, and counters at least as high as every known required scope', async () => {
+    const { store } = await withProgress();
+    const known = (await recoveryProgress(store, challenge, key, '2026-12-04T14:00:00.000Z')).lastKnown;
+    const good = {
+      version: 2, target: challenge, checkedIssuedDocuments: true, checkedPhysicalBooks: true,
+      series: { ...progress.series, documents: [{ ...receipt, number: 18 }] },
+    };
+    expect(checkedCounters(good, challenge, known, true)).toEqual(good);
+    expect(() => checkedCounters({ ...good, checkedPhysicalBooks: false }, challenge, known, true)).toThrow('attest both');
+    expect(() => checkedCounters({ ...good, target: { ...challenge, target: otherId } }, challenge, known, true)).toThrow('match this restore challenge');
+    expect(() => checkedCounters({ ...good, series: { ...good.series, ledger: [] } }, challenge, known, true))
+      .toThrow('Counters file omits a required issued-number scope.');
+    expect(() => checkedCounters({
+      ...good, series: { ...good.series, documents: [], ledger: [{ ...good.series.ledger[0]!, number: 3 }] },
+    }, challenge, known, true)).toThrow('Counters file lowers a known issued-number floor.');
+    expect(checkedCounters({ ...good, series: { ...good.series, ledger: [] } }, challenge, known, false)).toBeDefined();
+    expect(checkedCounters(good, challenge, null, true)).toEqual(good);
+  });
+
+  it('keeps authenticated v1 progress as an older lower bound without granting freshness', async () => {
+    const { store, objects } = fixture();
+    const { observedAt, ...base } = progress;
+    const old = {
+      ...base, version: 1, series: {
+        ...progress.series,
+        ledger: [
+          { ...progress.series.ledger[0]!, number: 3, entry_id: account },
+          { ...progress.series.ledger[0]!, number: 9, entry_id: otherId },
+        ],
+        physical: [
+          { ...leaf, number: '8', issued: true, reservation: null },
+          { ...leaf, number: '10', issued: false, reservation: null },
+          { ...leaf, number: '12', issued: false, reservation: otherId },
+        ],
+      },
+    };
+    const oldPath = `${progressDir(progress)}/${old.revision}.gcm`;
+    const nonce = Buffer.alloc(12, 9);
+    const cipher = createCipheriv('aes-256-gcm', key, nonce);
+    cipher.setAAD(Buffer.from('mosaid-issued-number-register-v1:' + oldPath));
+    const body = Buffer.concat([cipher.update(JSON.stringify(old)), cipher.final()]);
+    objects.set(oldPath, Buffer.concat([Buffer.from('MSIREG1\0'), nonce, body, cipher.getAuthTag()]));
+    const result = await recoveryProgress(store, challenge, key, observedAt);
+    expect(result).toMatchObject({ usable: false, lastKnown: { series: {
+      ledger: [{ ...progress.series.ledger[0]!, number: 9 }], physical: [{ ...leaf, number: '10' }],
+    } } });
+    expect(() => checkedCounters({
+      version: 2, target: challenge, checkedIssuedDocuments: true, checkedPhysicalBooks: true, series: progress.series,
+    }, challenge, result.lastKnown, true)).toThrow('lowers a known');
+  });
+
+  it('produces an unsigned local counters template for actual issued scopes only', () => {
+    const template = countersTemplate(challenge, {
+      ...terminal.series,
+      documents: [...terminal.series.documents, { ...receipt, doc_type: 'sales_invoice', provisional: true }],
+      retiredTestCompanies: [otherId],
+    });
+    expect(template).toEqual({ version: 2, target: challenge, checkedIssuedDocuments: false, checkedPhysicalBooks: false, series: terminal.series });
+    expect(() => checkedCounters(template, challenge, null, true)).toThrow('attest both');
   });
 });

@@ -7,6 +7,7 @@ trap 'rm -rf -- "$fixture"' EXIT
 export fixture BACKUP_REMOTE="$fixture/remote"
 export DATABASE_ADMIN_URL=fixture AGE_IDENTITY=fixture FILES_MASTER_KEY=fixture RESTORE_DUMP=
 export PATH="$fixture/bin:$PATH"
+export MOSAID_OPS_PROJECT=fixture-drill MOSAID_RESTORE_PURPOSE=drill
 mkdir -p "$fixture/bin" "$fixture/api/node_modules/.bin" "$BACKUP_REMOTE/"{db/paired,drive/files}
 name=mosaid-20260101T000000Z.dump.age
 printf '{"version":1,"keys":[],"files":[],"databaseDump":"%s"}\n' "$name" > "$BACKUP_REMOTE/drive/manifest.json"
@@ -65,8 +66,14 @@ case "${!#}" in
   *'SELECT max(version)'*) echo 1259 ;;
   *'FROM public.files ORDER BY'*) ;;
   fixture)
+    [[ "$*" == *"restore_project=fixture-drill"* && "$*" == *"restore_purpose=drill"* ]]
+    [[ "$*" =~ dump_at=20[0-9]{2}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z ]]
     [[ -f "$fixture/hold" ]]
     cat > "$fixture/transaction"
+    if grep -Fxq 'COMMIT;' "$fixture/transaction"; then
+      grep -Fq 'CREATE TABLE numbering_recovery_hold.context' "$fixture/transaction"
+      grep -Fq "VALUES (:'dump_at'::timestamptz, :'restore_project', :'restore_purpose')" "$fixture/transaction"
+    fi
     if grep -Fxq 'COMMIT;' "$fixture/transaction"; then
       [[ "$(head -n 1 "$fixture/transaction")" == 'BEGIN;' ]]
       grep -Fxq 'CREATE SCHEMA app;' "$fixture/transaction"

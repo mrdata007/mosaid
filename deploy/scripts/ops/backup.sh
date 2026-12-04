@@ -159,6 +159,13 @@ if [[ ${#FAILED[@]} -eq 0 ]]; then
   find "$DB_DIR" -maxdepth 1 -type f -name 'mosaid-*.dump.age*' -mtime "+$KEEP_LOCAL" -print -delete | sed 's/^/removed old local dump: /'
 fi
 
+# The DB and Drive publication have already run. Register failure cannot cancel either upload.
+register_failed=false
+if [[ "$new_dump" == true && -n "${BACKUP_REMOTE:-}" ]] && ! /srv/deploy/issue-register.sh publish; then
+  register_failed=true
+  log "FAILED: issued-number register publication (backup artifacts retained)"
+fi
+
 # ---- 5. result ---------------------------------------------------------------------------------
 STATUS_FILE=/backup/last-status
 if [[ ${#FAILED[@]} -gt 0 ]]; then
@@ -186,5 +193,8 @@ printf 'ok %s\n' "$STAMP" > "$STATUS_FILE"
 date -u +%s > /backup/last-ok
 if [[ -n "${BACKUP_HEARTBEAT_URL:-}" ]]; then
   if curl -fsS -m 20 -o /dev/null "$BACKUP_HEARTBEAT_URL"; then log "heartbeat sent"; else log "heartbeat ping failed (the outside check will alert)"; fi
+fi
+if [[ "$register_failed" == true ]]; then
+  exit 1
 fi
 log "done, all steps ok"

@@ -1,0 +1,10 @@
+[Unit]
+Description=Check Mosaid issued-number register independently of its publisher
+
+[Timer]
+OnCalendar=*-*-* *:*:30
+AccuracySec=5s
+Persistent=true
+
+[Install]
+WantedBy=timers.target

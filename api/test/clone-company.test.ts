@@ -62,7 +62,7 @@ type RegisterSeries = {
   retiredTestCompanies?: string[];
 };
 const numberingSnapshot = async () => (await one<{
-  v: { version: 1; lineage: string; generation: string; ancestors: string[]; series: RegisterSeries } | null;
+  v: { version: 2; lineage: string; generation: string; ancestors: string[]; observedAt: string; series: RegisterSeries } | null;
 }>('SELECT app.numbering_register_snapshot() AS v')).v;
 async function one<T>(sql: string, params: unknown[] = []): Promise<T> {
   const [row] = await query<T>(sql, params);
@@ -401,6 +401,7 @@ it('copies the business graph and files, provisions an independent test seat, an
     UNION ALL SELECT 'contract_floors', to_jsonb(r) FROM numbering_register.contract_floors r
     UNION ALL SELECT 'ledger_numbers', to_jsonb(r) FROM numbering_register.ledger_numbers r
     UNION ALL SELECT 'physical_numbers', to_jsonb(r) FROM numbering_register.physical_numbers r
+    UNION ALL SELECT 'recovery_audit', to_jsonb(r) FROM numbering_register.recovery_audit r
     UNION ALL SELECT 'retired_test_companies', to_jsonb(r) FROM numbering_register.retired_test_companies r
     ORDER BY relation, payload`);
   await query('SELECT app.numbering_register_snapshot()');
@@ -773,7 +774,13 @@ it('refuses existing targets, protects ordinary companies and rolls back a damag
   expect(await query('SELECT company_id FROM numbering_register.retired_test_companies WHERE company_id=$1', [copy.id])).toEqual([]);
 
   const sourceRegister = (await numberingSnapshot())!;
-  await t.db.exec('CREATE SCHEMA numbering_recovery_hold');
+  await t.db.exec(`CREATE SCHEMA numbering_recovery_hold;
+    CREATE TABLE numbering_recovery_hold.context (
+      singleton boolean PRIMARY KEY DEFAULT true CHECK (singleton),
+      dump_at timestamptz NOT NULL, project text NOT NULL, purpose text NOT NULL
+    )`);
+  await query(`INSERT INTO numbering_recovery_hold.context(dump_at,project,purpose)
+    VALUES ($1::timestamptz - interval '1 minute','copy-recovery','recovery')`, [sourceRegister.observedAt]);
   const { v: target } = await one<{ v: object }>('SELECT app.numbering_register_target() AS v');
   const series: RegisterSeries = {
     documents: sourceRegister.series.documents.filter(row => row.company_id !== copy.id),

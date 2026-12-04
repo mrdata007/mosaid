@@ -33,6 +33,7 @@ const EnvSchema = z.object({
   OP_IP_MAX_PER_MIN: z.coerce.number().int().min(1).default(600),
   FILES_IP_MAX_PER_MIN: z.coerce.number().int().min(1).default(120),
   HEALTH_IP_MAX_PER_MIN: z.coerce.number().int().min(1).default(60),
+  ISSUE_REGISTER_HEALTH_DIR: z.string().min(1).optional(),
   // Photos and documents: <FILES_DIR>/<company_id>/<file_id> (a volume in Docker, Block E).
   FILES_DIR: z.string().min(1).default('./data/files'),
   // Drive encryption at rest (0064): the master key that wraps each company's data key. 32 random
@@ -240,6 +241,8 @@ export interface Config {
   opIpMax: number;
   filesIpMax: number;
   healthIpMax: number;
+  /** Read-only operations status volume. Contains neither series nor backup credentials. */
+  issueRegisterHealthDir?: string;
   filesDir: string;
   /** Drive master key (FILES_MASTER_KEY); null or absent = Drive off. */
   filesMasterKey?: MasterKey | null;
@@ -484,6 +487,7 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
     opIpMax: e.OP_IP_MAX_PER_MIN,
     filesIpMax: e.FILES_IP_MAX_PER_MIN,
     healthIpMax: e.HEALTH_IP_MAX_PER_MIN,
+    issueRegisterHealthDir: e.ISSUE_REGISTER_HEALTH_DIR,
     filesDir: e.FILES_DIR,
     filesMasterKey,
     elevenLabsApiKey: e.ELEVENLABS_API_KEY ? e.ELEVENLABS_API_KEY : null,

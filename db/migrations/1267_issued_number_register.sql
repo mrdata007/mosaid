@@ -20,6 +20,8 @@ CREATE TABLE numbering_register.writer (
   generation uuid NOT NULL,
   ancestors uuid[] NOT NULL DEFAULT '{}',
   lineage_from_backup boolean NOT NULL,
+  seal_key bytea NOT NULL DEFAULT decode(replace(gen_random_uuid()::text || gen_random_uuid()::text,'-',''),'hex'),
+  restored_context jsonb,
   sealed_register jsonb,
   recovered_target jsonb,
   recovered_digest bytea,
@@ -59,9 +61,7 @@ CREATE TABLE numbering_register.ledger_numbers (
   journal text NOT NULL CHECK (journal IN ('VT','AC','BQ','CS','ST','OD','AN')),
   fiscal_start date NOT NULL,
   number integer NOT NULL CHECK (number > 0),
-  entry_id uuid NOT NULL,
-  PRIMARY KEY (company_id, journal, fiscal_start, number),
-  UNIQUE (company_id, entry_id)
+  PRIMARY KEY (company_id, journal, fiscal_start)
 );
 CREATE TABLE numbering_register.physical_numbers (
   company_id uuid NOT NULL,
@@ -71,13 +71,31 @@ CREATE TABLE numbering_register.physical_numbers (
   number numeric NOT NULL CHECK (number >= 0 AND scale(number) = 0),
   first_number numeric NOT NULL CHECK (first_number >= 0 AND scale(first_number) = 0),
   last_number numeric NOT NULL CHECK (last_number >= 0 AND scale(last_number) = 0),
-  issued boolean NOT NULL,
   CHECK (last_number - first_number BETWEEN 0 AND 499 AND number BETWEEN first_number AND last_number),
-  PRIMARY KEY (company_id, bank_account_id, kind, series, number)
+  PRIMARY KEY (company_id, bank_account_id, kind, series, first_number, last_number)
 );
 CREATE TABLE numbering_register.retired_test_companies (
   company_id uuid PRIMARY KEY
 );
+CREATE TABLE numbering_register.recovery_audit (
+  target uuid NOT NULL,
+  family text NOT NULL,
+  scope jsonb NOT NULL,
+  company_id uuid,
+  dump_floor numeric NOT NULL,
+  restart_floor numeric NOT NULL,
+  gap numeric NOT NULL,
+  reason text NOT NULL CHECK (reason = 'reprise après restauration'),
+  at timestamptz NOT NULL DEFAULT clock_timestamp(),
+  PRIMARY KEY (target, family, scope),
+  CHECK ((family='recovery') = (company_id IS NULL)),
+  CHECK (gap = restart_floor - dump_floor AND gap >= 0)
+);
+ALTER TABLE numbering_register.recovery_audit ENABLE ROW LEVEL SECURITY;
+CREATE TRIGGER recovery_audit_immutable BEFORE UPDATE OR DELETE ON numbering_register.recovery_audit
+  FOR EACH ROW EXECUTE FUNCTION app.tg_audit_log_immutable();
+CREATE TRIGGER recovery_audit_no_truncate BEFORE TRUNCATE ON numbering_register.recovery_audit
+  FOR EACH STATEMENT EXECUTE FUNCTION app.tg_audit_log_immutable();
 REVOKE ALL ON ALL TABLES IN SCHEMA numbering_register FROM PUBLIC, app_user, app_auth;
 ALTER TABLE numbering_register.writer ENABLE ROW LEVEL SECURITY;
 ALTER TABLE numbering_register.retired_test_companies ENABLE ROW LEVEL SECURITY;
@@ -201,7 +219,8 @@ WITH issued AS MATERIALIZED (
       UNION ALL SELECT company_id, doc_type, year, number FROM numbering_register.invoice_issues
     ) x GROUP BY company_id, doc_type, year
 )
-SELECT company_id,doc_type,year,number,NULL::boolean AS provisional FROM issued
+SELECT i.company_id,i.doc_type,i.year,greatest(i.number,d.last_number) AS number,NULL::boolean AS provisional FROM issued i
+  LEFT JOIN public.document_counters d ON (i.company_id,i.doc_type,i.year) = (d.company_id,d.doc_type,d.year)
 UNION ALL
 SELECT d.company_id,d.doc_type,d.year,d.last_number,true
   FROM public.document_counters d
@@ -220,27 +239,28 @@ SELECT company_id, family, contract_id, max(number)::integer AS number
   ) x GROUP BY company_id, family, contract_id;
 
 CREATE VIEW numbering_register.ledger_series AS
-SELECT e.company_id, j.code AS journal, y.start_date AS fiscal_start, e.number, e.id AS entry_id
-  FROM public.ledger_entries e
-  JOIN public.ledger_journals j ON (j.company_id,j.id) = (e.company_id,e.journal_id)
-  JOIN public.fiscal_years y ON (y.company_id,y.id) = (e.company_id,e.fiscal_year_id)
- WHERE e.number IS NOT NULL
-UNION
-SELECT company_id, journal, fiscal_start, number, entry_id FROM numbering_register.ledger_numbers;
+SELECT company_id,journal,fiscal_start,max(number)::integer AS number
+  FROM (
+    SELECT e.company_id,j.code AS journal,y.start_date AS fiscal_start,e.number
+      FROM public.ledger_entries e
+      JOIN public.ledger_journals j ON (j.company_id,j.id) = (e.company_id,e.journal_id)
+      JOIN public.fiscal_years y ON (y.company_id,y.id) = (e.company_id,e.fiscal_year_id)
+     WHERE e.number IS NOT NULL
+    UNION ALL SELECT company_id,journal,fiscal_start,number FROM numbering_register.ledger_numbers
+  ) x GROUP BY company_id,journal,fiscal_start;
 
 CREATE VIEW numbering_register.physical_series AS
-SELECT l.company_id, l.bank_account_id, l.kind, l.series, l.number::numeric AS number,
-       b.first_number::numeric AS first_number, b.last_number::numeric AS last_number,
-       (l.sent_to_printer OR l.state IN ('printing','printed','used')) AS issued,
-       CASE WHEN l.state = 'reserved' AND NOT l.sent_to_printer THEN l.issued_instrument_id END AS reservation
-  FROM public.instrument_leaves l JOIN public.instrument_books b ON (b.company_id,b.id) = (l.company_id,l.book_id)
- WHERE l.state NOT IN ('free','recovery_blocked')
-   AND NOT EXISTS (SELECT 1 FROM numbering_register.physical_numbers n
-                   WHERE (n.company_id,n.bank_account_id,n.kind,n.series,n.number) =
-                         (l.company_id,l.bank_account_id,l.kind,l.series,l.number::numeric))
-UNION ALL
-SELECT company_id, bank_account_id, kind, series, number, first_number, last_number, issued, NULL::uuid
-  FROM numbering_register.physical_numbers;
+SELECT company_id,bank_account_id,kind,series,first_number,last_number,max(number) AS number
+  FROM (
+    SELECT l.company_id,l.bank_account_id,l.kind,l.series,b.first_number::numeric AS first_number,
+           b.last_number::numeric AS last_number,l.number::numeric AS number
+      FROM public.instrument_leaves l
+      JOIN public.instrument_books b ON (b.company_id,b.id) = (l.company_id,l.book_id)
+     WHERE l.sent_to_printer OR l.state IN ('printing','printed','used','spoiled','lost')
+    UNION ALL
+    SELECT company_id,bank_account_id,kind,series,first_number,last_number,number
+      FROM numbering_register.physical_numbers
+  ) x GROUP BY company_id,bank_account_id,kind,series,first_number,last_number;
 
 CREATE FUNCTION numbering_register.export_series() RETURNS jsonb
 LANGUAGE sql STABLE SET search_path = pg_catalog, pg_temp AS $$
@@ -249,23 +269,29 @@ LANGUAGE sql STABLE SET search_path = pg_catalog, pg_temp AS $$
                     FROM numbering_register.document_series d),
     'contracts', (SELECT coalesce(jsonb_agg(to_jsonb(c) ORDER BY company_id,family,contract_id),'[]')
                     FROM numbering_register.contract_series c),
-    'ledger', (SELECT coalesce(jsonb_agg(to_jsonb(l) ORDER BY company_id,journal,fiscal_start,number,entry_id),'[]')
+    'ledger', (SELECT coalesce(jsonb_agg(to_jsonb(l) ORDER BY company_id,journal,fiscal_start),'[]')
                     FROM numbering_register.ledger_series l),
     'physical', (SELECT coalesce(jsonb_agg(to_jsonb(p) || jsonb_build_object('number',number::text,
-                      'first_number',first_number::text,'last_number',last_number::text) ORDER BY company_id,bank_account_id,kind,series,number),'[]')
+                      'first_number',first_number::text,'last_number',last_number::text) ORDER BY company_id,bank_account_id,kind,series,first_number,last_number),'[]')
                     FROM numbering_register.physical_series p)
   ) || (SELECT CASE WHEN count(*) = 0 THEN '{}'::jsonb
                     ELSE jsonb_build_object('retiredTestCompanies',jsonb_agg(company_id ORDER BY company_id))
                END FROM numbering_register.retired_test_companies)
 $$;
 
+CREATE FUNCTION numbering_register.utc_iso(p_at timestamptz) RETURNS text
+LANGUAGE sql STABLE STRICT SET search_path = pg_catalog, pg_temp AS $$
+  SELECT to_char(p_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')
+$$;
+REVOKE ALL ON FUNCTION numbering_register.utc_iso(timestamptz) FROM PUBLIC, app_owner, app_user, app_auth;
+
 CREATE FUNCTION numbering_register.export(
   p_lineage uuid, p_generation uuid, p_ancestors uuid[], p_target jsonb
 ) RETURNS jsonb
 LANGUAGE sql VOLATILE SET search_path = pg_catalog, pg_temp AS $$
   SELECT jsonb_build_object(
-    'version', 1, 'lineage', p_lineage, 'generation', p_generation, 'ancestors', p_ancestors,
-    'terminal', p_target IS NOT NULL, 'target', p_target,
+    'version', 2, 'lineage', p_lineage, 'generation', p_generation, 'ancestors', p_ancestors,
+    'observedAt', numbering_register.utc_iso(statement_timestamp()), 'terminal', p_target IS NOT NULL, 'target', p_target,
     'revision', nextval('numbering_register.export_revision')::text,
     'series', numbering_register.export_series()
   )
@@ -280,6 +306,7 @@ DECLARE
   series jsonb;
   series_digest bytea;
   revision_no bigint;
+  observed_at timestamptz;
 BEGIN
   IF current_setting('transaction_isolation') <> 'read committed' THEN
     RAISE EXCEPTION 'numbering_register_requires_read_committed';
@@ -290,6 +317,7 @@ BEGIN
   IF to_regnamespace('numbering_recovery_hold') IS NOT NULL OR w.sealed_register IS NOT NULL THEN
     RETURN NULL;
   END IF;
+  observed_at := clock_timestamp();
   series := numbering_register.export_series();
   series_digest := sha256(convert_to(series::text, 'UTF8'));
   SELECT r.revision INTO revision_no FROM numbering_register.last_export r
@@ -301,7 +329,8 @@ BEGIN
     ON CONFLICT (singleton) DO UPDATE
       SET generation = EXCLUDED.generation, digest = EXCLUDED.digest, revision = EXCLUDED.revision;
   END IF;
-  RETURN jsonb_build_object('version',1,'lineage',w.lineage,'generation',w.generation,'ancestors',w.ancestors,
+  RETURN jsonb_build_object('version',2,'lineage',w.lineage,'generation',w.generation,'ancestors',w.ancestors,
+    'observedAt',numbering_register.utc_iso(observed_at),
     'terminal',false,'target',NULL,'revision',revision_no::text,'series',series);
 END
 $$;
@@ -316,9 +345,8 @@ BEGIN
     IF w.recovered_target IS NOT NULL AND w.sealed_register IS NULL THEN RETURN w.recovered_target; END IF;
     RAISE EXCEPTION 'numbering_register_target_requires_hold';
   END IF;
-  IF NOT w.lineage_from_backup OR w.sealed_register IS NOT NULL THEN
-    RAISE EXCEPTION 'numbering_register_backup_has_no_active_lineage';
-  END IF;
+  IF w.sealed_register IS NOT NULL THEN RAISE EXCEPTION 'numbering_register_backup_has_no_active_lineage'; END IF;
+  PERFORM app.numbering_register_restore_info();
   -- An ordinary backup has no marker schema. A repeated target export during this restore
   -- retains its challenge, while a later restore of the same archive gets a different one.
   CREATE TABLE IF NOT EXISTS numbering_recovery_hold.challenge (
@@ -331,9 +359,55 @@ BEGIN
 END
 $$;
 
-CREATE FUNCTION app.numbering_register_seal(p_target jsonb) RETURNS jsonb
+-- Use only restore metadata installed by the archive loader before it commits.
+CREATE FUNCTION app.numbering_register_restore_info() RETURNS jsonb
+LANGUAGE plpgsql STABLE SET search_path = pg_catalog, pg_temp AS $$
+DECLARE w numbering_register.writer; result jsonb;
+BEGIN
+  SELECT * INTO STRICT w FROM numbering_register.writer WHERE singleton;
+  IF to_regnamespace('numbering_recovery_hold') IS NULL THEN RETURN w.restored_context; END IF;
+  IF to_regclass('numbering_recovery_hold.context') IS NULL THEN
+    RAISE EXCEPTION 'numbering_register_restore_context_required';
+  END IF;
+  SELECT jsonb_build_object('dumpAt',numbering_register.utc_iso(c.dump_at),'project',c.project,
+                            'purpose',c.purpose,'lineageKnown',w.lineage_from_backup) INTO result
+    FROM numbering_recovery_hold.context c WHERE singleton
+     AND c.project ~ '^[a-z0-9][a-z0-9_-]{0,79}$' AND c.purpose IN ('drill','recovery');
+  IF NOT FOUND THEN RAISE EXCEPTION 'numbering_register_restore_context_required'; END IF;
+  RETURN result;
+END
+$$;
+
+-- HMAC-SHA256 over the canonical JSONB authorization using the private lineage key.
+-- PostgreSQL supplies the hash primitive. Use the standard 64-byte SHA-256 HMAC pads.
+CREATE FUNCTION numbering_register.seal_proof(p_request jsonb, p_key bytea) RETURNS text
+LANGUAGE sql IMMUTABLE STRICT SET search_path = pg_catalog, pg_temp AS $$
+  SELECT encode(sha256(outer_pad || sha256(inner_pad || convert_to(p_request::text,'UTF8'))),'hex')
+    FROM (SELECT decode(string_agg(lpad(to_hex(key_byte # 54),2,'0'),'' ORDER BY position),'hex') AS inner_pad,
+                 decode(string_agg(lpad(to_hex(key_byte # 92),2,'0'),'' ORDER BY position),'hex') AS outer_pad
+            FROM (SELECT position, CASE WHEN position < length(p_key) THEN get_byte(p_key,position) ELSE 0 END AS key_byte
+                    FROM generate_series(0,63) g(position)) bytes) pads
+$$;
+REVOKE ALL ON FUNCTION numbering_register.seal_proof(jsonb, bytea) FROM PUBLIC, app_owner, app_user, app_auth;
+
+CREATE FUNCTION app.numbering_register_seal_target() RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SET search_path = pg_catalog, pg_temp AS $$
-DECLARE w numbering_register.writer; terminal jsonb;
+DECLARE w numbering_register.writer; request jsonb; info jsonb;
+BEGIN
+  IF to_regnamespace('numbering_recovery_hold') IS NULL THEN RAISE EXCEPTION 'numbering_register_target_requires_hold'; END IF;
+  info := app.numbering_register_restore_info();
+  request := (info - 'lineageKnown') || jsonb_build_object('target',app.numbering_register_target());
+  SELECT * INTO STRICT w FROM numbering_register.writer WHERE singleton;
+  IF NOT w.lineage_from_backup THEN RAISE EXCEPTION 'numbering_register_backup_has_no_active_lineage'; END IF;
+  RETURN request || jsonb_build_object('proof',numbering_register.seal_proof(request,w.seal_key));
+END
+$$;
+
+CREATE FUNCTION app.numbering_register_seal(
+  p_authorization jsonb, p_expected_target_project text, p_expected_disposable_source_project text DEFAULT NULL
+) RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SET search_path = pg_catalog, pg_temp AS $$
+DECLARE w numbering_register.writer; terminal jsonb; request jsonb := p_authorization - 'proof'; chosen_target jsonb;
 BEGIN
   IF current_setting('transaction_isolation') <> 'read committed' THEN
     RAISE EXCEPTION 'numbering_register_requires_read_committed';
@@ -343,29 +417,46 @@ BEGIN
     RAISE EXCEPTION 'numbering_register_source_is_held';
   END IF;
   SELECT * INTO STRICT w FROM numbering_register.writer WHERE singleton;
-  IF p_target IS DISTINCT FROM jsonb_build_object('version',1,'lineage',w.lineage,
-         'generation',(p_target->>'generation')::uuid,'target',(p_target->>'target')::uuid)
-     OR NOT coalesce((p_target->>'generation')::uuid = ANY(array_append(w.ancestors,w.generation)), false)
-     OR (p_target->>'target') IS NULL
-     OR (p_target->>'target')::uuid = ANY(array_append(w.ancestors,w.generation)) THEN
+  IF jsonb_typeof(request) IS DISTINCT FROM 'object'
+     OR NOT (request ?& ARRAY['target','project','purpose','dumpAt'])
+     OR request - ARRAY['target','project','purpose','dumpAt'] <> '{}'
+     OR p_expected_target_project IS NULL OR p_expected_target_project IS DISTINCT FROM request->>'project'
+     OR p_authorization->>'proof' IS DISTINCT FROM numbering_register.seal_proof(request,w.seal_key)
+     OR NOT coalesce(request->>'purpose' IN ('drill','recovery'), false) THEN
+    RAISE EXCEPTION 'numbering_register_invalid_seal_authorization';
+  END IF;
+  IF request->>'purpose' = 'drill' AND (
+       w.restored_context->>'purpose' IS DISTINCT FROM 'drill'
+       OR p_expected_disposable_source_project IS NULL
+       OR p_expected_disposable_source_project IS DISTINCT FROM w.restored_context->>'project'
+       OR p_expected_disposable_source_project = p_expected_target_project
+     ) THEN RAISE EXCEPTION 'numbering_register_drill_requires_disposable_source'; END IF;
+
+  chosen_target := request->'target';
+  IF chosen_target IS DISTINCT FROM jsonb_build_object('version',1,'lineage',w.lineage,
+         'generation',(chosen_target->>'generation')::uuid,'target',(chosen_target->>'target')::uuid)
+     OR NOT coalesce((chosen_target->>'generation')::uuid = ANY(array_append(w.ancestors,w.generation)), false)
+     OR (chosen_target->>'target') IS NULL
+     OR (chosen_target->>'target')::uuid = ANY(array_append(w.ancestors,w.generation)) THEN
     RAISE EXCEPTION 'numbering_register_wrong_target';
   END IF;
   IF w.sealed_register IS NOT NULL THEN
-    IF w.sealed_register->'target' = p_target THEN RETURN w.sealed_register; END IF;
+    IF w.sealed_register->'target' = chosen_target THEN RETURN w.sealed_register; END IF;
     RAISE EXCEPTION 'numbering_register_source_already_sealed';
   END IF;
 
-  -- Complete the UPDATE, which waits for all pre-existing numbered transactions,
-  -- before executing the export's fresh READ COMMITTED statement snapshot.
+  -- Drain writers before taking a fresh statement snapshot. A source that has
+  -- successfully sealed can retry publication of the same terminal.
   UPDATE numbering_register.writer SET sealed_register = '{}' WHERE singleton;
-  terminal := numbering_register.export(w.lineage, w.generation, w.ancestors, p_target);
+  terminal := numbering_register.export(w.lineage,w.generation,w.ancestors,chosen_target);
   UPDATE numbering_register.writer SET sealed_register = terminal WHERE singleton;
   RETURN terminal;
 END
 $$;
 
 REVOKE ALL ON FUNCTION app.numbering_register_snapshot(), app.numbering_register_target(),
-  app.numbering_register_seal(jsonb) FROM PUBLIC, app_owner, app_user, app_auth;
+  app.numbering_register_restore_info(), app.numbering_register_seal_target(),
+  app.numbering_register_seal(jsonb, text, text) FROM PUBLIC, app_owner, app_user, app_auth;
 
 CREATE FUNCTION numbering_register.check_rows(p_rows jsonb, p_columns text[], p_optional text[] DEFAULT '{}') RETURNS void
 LANGUAGE plpgsql IMMUTABLE SET search_path = pg_catalog, pg_temp AS $$
@@ -381,25 +472,97 @@ END
 $$;
 REVOKE ALL ON FUNCTION numbering_register.check_rows(jsonb, text[], text[]) FROM PUBLIC, app_user, app_auth;
 
-CREATE FUNCTION app.numbering_register_apply(p_register jsonb) RETURNS jsonb
+CREATE FUNCTION numbering_register.scopes(p_series jsonb)
+RETURNS TABLE (family text, scope jsonb, company_id uuid, number numeric, provisional boolean, empty_floor numeric)
+LANGUAGE sql IMMUTABLE STRICT SET search_path = pg_catalog, pg_temp AS $$
+  SELECT bucket, item - ARRAY['number','provisional'], (item->>'company_id')::uuid,
+         (item->>'number')::numeric, coalesce((item->>'provisional')::boolean,false),
+         CASE WHEN bucket='physical' THEN (item->>'first_number')::numeric - 1 ELSE 0 END
+    FROM (VALUES ('documents'),('contracts'),('ledger'),('physical')) families(bucket)
+    CROSS JOIN LATERAL jsonb_array_elements(p_series->bucket) r(item)
+$$;
+
+CREATE FUNCTION numbering_register.validate_scopes(p_series jsonb, p_checked boolean) RETURNS void
+LANGUAGE plpgsql IMMUTABLE SET search_path = pg_catalog, pg_temp AS $$
+BEGIN
+  IF jsonb_typeof(p_series) IS DISTINCT FROM 'object' OR
+     p_series - ARRAY['documents','contracts','ledger','physical','retiredTestCompanies'] <> '{}' OR
+     (p_checked AND p_series ? 'retiredTestCompanies') THEN
+    RAISE EXCEPTION 'numbering_register_invalid_series';
+  END IF;
+  PERFORM numbering_register.check_rows(p_series->'documents', ARRAY['company_id','doc_type','year','number'],
+    CASE WHEN p_checked THEN '{}' ELSE ARRAY['provisional'] END);
+  PERFORM numbering_register.check_rows(p_series->'contracts', ARRAY['company_id','family','contract_id','number']);
+  PERFORM numbering_register.check_rows(p_series->'ledger', ARRAY['company_id','journal','fiscal_start','number']);
+  PERFORM numbering_register.check_rows(p_series->'physical', ARRAY['company_id','bank_account_id','kind','series','first_number','last_number','number']);
+  IF EXISTS (
+    SELECT 1 FROM (VALUES ('documents'),('contracts'),('ledger'),('physical')) families(bucket)
+     CROSS JOIN LATERAL jsonb_array_elements(p_series->bucket) r(item)
+    WHERE item->>'company_id' IS NULL OR (item->>'company_id')::uuid::text <> item->>'company_id'
+       OR (bucket <> 'physical' AND (jsonb_typeof(item->'number') IS DISTINCT FROM 'number'
+               OR NOT coalesce(item->>'number' ~ '^[1-9][0-9]{0,9}$',false)
+               OR (item->>'number')::numeric > 2147483647))
+       OR (bucket = 'documents' AND (
+            NOT coalesce(item->>'doc_type' ~ '^[a-z_]+$',false)
+            OR jsonb_typeof(item->'year') IS DISTINCT FROM 'number'
+            OR NOT coalesce(item->>'year' ~ '^[0-9]{4}$',false)
+            OR (item ? 'provisional' AND (item->'provisional' IS DISTINCT FROM 'true'::jsonb
+                OR item->>'doc_type' NOT IN ('sales_invoice','sales_credit_note')))))
+       OR (bucket = 'contracts' AND (
+            NOT coalesce(item->>'family' IN ('service_orders','contract_amendments','attachements','decomptes'),false)
+            OR item->>'contract_id' IS NULL OR (item->>'contract_id')::uuid::text <> item->>'contract_id'
+            OR (item->>'number')::numeric > CASE item->>'family'
+               WHEN 'service_orders' THEN 100000 WHEN 'contract_amendments' THEN 1000 ELSE 10000 END))
+       OR (bucket = 'ledger' AND (NOT coalesce(item->>'journal' IN ('VT','AC','BQ','CS','ST','OD','AN'),false)
+            OR NOT coalesce(item->>'fiscal_start' ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$',false)
+            OR (item->>'fiscal_start')::date IS NULL))
+       OR (bucket = 'physical' AND (
+            NOT coalesce(item->>'kind' IN ('cheque','lcn'),false)
+            OR item->>'bank_account_id' IS NULL OR (item->>'bank_account_id')::uuid::text <> item->>'bank_account_id'
+            OR item->>'series' IS NULL OR length(item->>'series') > 40 OR btrim(item->>'series') <> item->>'series'
+            OR jsonb_typeof(item->'number') IS DISTINCT FROM 'string'
+            OR jsonb_typeof(item->'first_number') IS DISTINCT FROM 'string'
+            OR jsonb_typeof(item->'last_number') IS DISTINCT FROM 'string'
+            OR NOT coalesce(item->>'number' ~ '^(0|[1-9][0-9]*)$',false)
+            OR NOT coalesce(item->>'first_number' ~ '^(0|[1-9][0-9]*)$',false)
+            OR NOT coalesce(item->>'last_number' ~ '^(0|[1-9][0-9]*)$',false)
+            OR (item->>'last_number')::numeric - (item->>'first_number')::numeric NOT BETWEEN 0 AND 499
+            OR (item->>'number')::numeric NOT BETWEEN (item->>'first_number')::numeric AND (item->>'last_number')::numeric))
+  ) OR EXISTS (
+    SELECT 1 FROM numbering_register.scopes(p_series) s GROUP BY family,scope HAVING count(*)>1
+  ) THEN RAISE EXCEPTION 'numbering_register_invalid_series'; END IF;
+END
+$$;
+REVOKE ALL ON FUNCTION numbering_register.scopes(jsonb), numbering_register.validate_scopes(jsonb, boolean)
+  FROM PUBLIC, app_owner, app_user, app_auth;
+
+CREATE FUNCTION app.numbering_register_resume(
+  p_register jsonb, p_counters jsonb, p_lower_bound_only boolean DEFAULT false
+) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SET search_path = pg_catalog, pg_temp AS $$
 DECLARE
   w numbering_register.writer;
-  target jsonb;
+  chosen_target jsonb;
+  info jsonb;
   digest bytea;
+  dump_series jsonb;
+  evidence jsonb := p_register->'series';
+  checked_series jsonb := p_counters->'series';
   source_generation uuid;
   source_ancestors uuid[];
   source_chain uuid[];
   archived_position integer;
-  evidence jsonb := p_register->'series';
-  scope_error jsonb;
-  retired_ids uuid[];
+  on_time boolean := false;
+  retired_ids uuid[] := '{}';
   blocked_retirement uuid;
+  lower_scope jsonb;
   touched_book record;
+  result_generation uuid;
 BEGIN
   PERFORM pg_advisory_xact_lock(17401206, 1267);
   SELECT * INTO STRICT w FROM numbering_register.writer WHERE singleton FOR UPDATE;
-  digest := sha256(convert_to(p_register::text, 'UTF8'));
+  digest := sha256(convert_to(jsonb_build_object(
+    'register',p_register - 'observedAt','counters',p_counters,'lower_bound_only',p_lower_bound_only)::text,'UTF8'));
   IF to_regnamespace('numbering_recovery_hold') IS NULL THEN
     IF w.sealed_register IS NULL AND w.recovered_digest = digest THEN RETURN w.recovered_target; END IF;
     RAISE EXCEPTION 'numbering_register_target_requires_hold';
@@ -407,253 +570,193 @@ BEGIN
   IF to_regclass('numbering_recovery_hold.challenge') IS NULL THEN
     RAISE EXCEPTION 'numbering_register_target_challenge_required';
   END IF;
-  target := app.numbering_register_target();
-  IF jsonb_typeof(p_register->'ancestors') IS DISTINCT FROM 'array' THEN
-    RAISE EXCEPTION 'numbering_register_wrong_terminal';
+  info := app.numbering_register_restore_info();
+  chosen_target := app.numbering_register_target();
+  result_generation := (chosen_target->>'target')::uuid;
+  source_chain := array_append(w.ancestors,w.generation);
+  IF p_register IS NOT NULL THEN
+    IF NOT w.lineage_from_backup THEN RAISE EXCEPTION 'numbering_register_backup_has_no_active_lineage'; END IF;
+    IF jsonb_typeof(p_register->'ancestors') IS DISTINCT FROM 'array' THEN
+      RAISE EXCEPTION 'numbering_register_wrong_terminal';
+    END IF;
+    source_generation := (p_register->>'generation')::uuid;
+    SELECT coalesce(array_agg(value::uuid ORDER BY position),'{}') INTO source_ancestors
+      FROM jsonb_array_elements_text(p_register->'ancestors') WITH ORDINALITY a(value,position);
+    source_chain := array_append(source_ancestors,source_generation);
+    archived_position := array_position(source_chain,w.generation);
+    IF p_register IS DISTINCT FROM jsonb_build_object(
+        'version',2,'lineage',w.lineage,'generation',source_generation,'ancestors',source_ancestors,
+        'terminal',(p_register->>'terminal')::boolean,
+        'target',CASE WHEN (p_register->>'terminal')::boolean THEN chosen_target ELSE NULL END,
+        'observedAt',p_register->'observedAt','revision',p_register->'revision','series',evidence)
+       OR jsonb_typeof(p_register->'terminal') IS DISTINCT FROM 'boolean'
+       OR NOT coalesce(numbering_register.valid_ancestry(source_ancestors,source_generation),false)
+       OR archived_position IS NULL OR source_chain[1:archived_position-1] IS DISTINCT FROM w.ancestors
+       OR result_generation = ANY(source_chain)
+       OR jsonb_typeof(p_register->'revision') IS DISTINCT FROM 'string'
+       OR NOT coalesce(p_register->>'revision' ~ '^[1-9][0-9]{0,18}$',false)
+       OR NOT coalesce(p_register->>'observedAt' ~
+          '^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\.[0-9]{3}Z$',false) THEN
+      RAISE EXCEPTION 'numbering_register_wrong_terminal';
+    END IF;
+    on_time := NOT coalesce(p_lower_bound_only,true)
+           AND (p_register->>'observedAt')::timestamptz >= (info->>'dumpAt')::timestamptz;
+    PERFORM numbering_register.validate_scopes(evidence,false);
+    IF evidence ? 'retiredTestCompanies' THEN
+      IF jsonb_typeof(evidence->'retiredTestCompanies') IS DISTINCT FROM 'array' THEN
+        RAISE EXCEPTION 'numbering_register_invalid_series';
+      END IF;
+      SELECT coalesce(array_agg(value::uuid ORDER BY position),'{}') INTO retired_ids
+        FROM jsonb_array_elements_text(evidence->'retiredTestCompanies') WITH ORDINALITY r(value,position);
+      IF cardinality(retired_ids) <> (SELECT count(DISTINCT id) FROM unnest(retired_ids) r(id)) OR
+         evidence->'retiredTestCompanies' <> to_jsonb(retired_ids) THEN
+        RAISE EXCEPTION 'numbering_register_invalid_series';
+      END IF;
+    END IF;
   END IF;
-  source_generation := (p_register->>'generation')::uuid;
-  SELECT coalesce(array_agg(value::uuid ORDER BY position), '{}') INTO source_ancestors
-    FROM jsonb_array_elements_text(p_register->'ancestors') WITH ORDINALITY a(value,position);
-  source_chain := array_append(source_ancestors,source_generation);
-  archived_position := array_position(source_chain,w.generation);
-  -- The authenticated terminal must extend the archive's exact lineage. A shared generation
-  -- elsewhere in a forked, reordered or cyclic chain is insufficient.
-  IF p_register IS DISTINCT FROM jsonb_build_object(
-      'version',1,'lineage',w.lineage,'generation',source_generation,'ancestors',source_ancestors,
-      'terminal',true,'revision',p_register->'revision','target',target,'series',evidence)
-     OR NOT coalesce(numbering_register.valid_ancestry(source_ancestors,source_generation), false)
-     OR archived_position IS NULL
-     OR source_chain[1:archived_position-1] IS DISTINCT FROM w.ancestors
-     OR (target->>'target')::uuid = ANY(source_chain)
-     OR jsonb_typeof(p_register->'revision') IS DISTINCT FROM 'string'
-     OR NOT coalesce(p_register->>'revision' ~ '^[1-9][0-9]{0,18}$', false) THEN
-    RAISE EXCEPTION 'numbering_register_wrong_terminal';
+  IF NOT on_time AND p_counters IS NULL THEN RAISE EXCEPTION 'numbering_register_checked_counters_required'; END IF;
+  IF p_counters IS NOT NULL THEN
+    IF p_counters IS DISTINCT FROM jsonb_build_object('version',2,'target',chosen_target,
+       'checkedIssuedDocuments',true,'checkedPhysicalBooks',true,'series',checked_series) THEN
+      RAISE EXCEPTION 'numbering_register_invalid_checked_counters';
+    END IF;
+    PERFORM numbering_register.validate_scopes(checked_series,true);
   END IF;
-  IF jsonb_typeof(evidence) IS DISTINCT FROM 'object' OR
-     evidence - ARRAY['documents','contracts','ledger','physical','retiredTestCompanies'] <> '{}' THEN
-    RAISE EXCEPTION 'numbering_register_invalid_series';
-  END IF;
-  PERFORM numbering_register.check_rows(evidence->'documents', ARRAY['company_id','doc_type','year','number'], ARRAY['provisional']);
-  PERFORM numbering_register.check_rows(evidence->'contracts', ARRAY['company_id','family','contract_id','number']);
-  PERFORM numbering_register.check_rows(evidence->'ledger', ARRAY['company_id','journal','fiscal_start','number','entry_id']);
-  PERFORM numbering_register.check_rows(evidence->'physical', ARRAY['company_id','bank_account_id','kind','series','number','first_number','last_number','issued','reservation']);
-  UPDATE numbering_register.writer SET applying_xid = pg_current_xact_id() WHERE singleton;
 
-  IF evidence ? 'retiredTestCompanies' AND jsonb_typeof(evidence->'retiredTestCompanies') <> 'array' THEN
-    RAISE EXCEPTION 'numbering_register_invalid_series';
-  END IF;
-  SELECT coalesce(array_agg(value::uuid ORDER BY position), '{}') INTO retired_ids
-    FROM jsonb_array_elements_text(coalesce(evidence->'retiredTestCompanies','[]')) WITH ORDINALITY r(value,position);
-  IF cardinality(retired_ids) <>
-       (SELECT count(DISTINCT company_id) FROM unnest(retired_ids) r(company_id)) OR
-     (evidence ? 'retiredTestCompanies' AND evidence->'retiredTestCompanies' <> to_jsonb(retired_ids)) THEN
-    RAISE EXCEPTION 'numbering_register_invalid_series';
-  END IF;
-  IF EXISTS (
-    SELECT 1
-      FROM jsonb_array_elements((evidence->'documents') || (evidence->'contracts') ||
-                                (evidence->'ledger') || (evidence->'physical')) AS r
-     WHERE (r->>'company_id')::uuid = ANY(retired_ids)
-  ) THEN RAISE EXCEPTION 'numbering_register_invalid_series'; END IF;
-
-  -- The terminal can confirm absence from the staged archive. It cannot authorize deleting
-  -- the archive's data. Only the existing positively verified local operation can do so.
-  IF EXISTS (
-    SELECT 1 FROM public.companies c
-     WHERE c.id = ANY(retired_ids) AND NOT EXISTS (
-       SELECT 1 FROM app.test_companies t WHERE t.company_id = c.id
-        AND right(c.name, length('(copie test)')) = '(copie test)'
-     )
-  ) THEN RAISE EXCEPTION 'numbering_register_retired_identity_conflict'; END IF;
+  IF EXISTS (SELECT 1 FROM public.companies c WHERE c.id = ANY(retired_ids) AND NOT EXISTS (
+      SELECT 1 FROM app.test_companies t WHERE t.company_id = c.id
+           AND right(c.name,length('(copie test)')) = '(copie test)'
+  )) THEN RAISE EXCEPTION 'numbering_register_retired_identity_conflict'; END IF;
   SELECT c.id INTO blocked_retirement FROM public.companies c WHERE c.id = ANY(retired_ids) ORDER BY c.id LIMIT 1;
-  IF FOUND THEN
-    RAISE EXCEPTION 'numbering_register_delete_retired_test_company' USING
-      DETAIL = blocked_retirement::text,
-      HINT = 'Run the existing delete-test-company command for this registered test copy, then retry.';
+  IF FOUND THEN RAISE EXCEPTION 'numbering_register_delete_retired_test_company' USING
+    DETAIL = blocked_retirement::text,
+    HINT = 'Run the existing delete-test-company command for this registered test copy, then retry.';
   END IF;
-  INSERT INTO numbering_register.retired_test_companies (company_id)
-  SELECT company_id FROM unnest(retired_ids) r(company_id) ON CONFLICT DO NOTHING;
-
+  INSERT INTO numbering_register.retired_test_companies(company_id)
+  SELECT id FROM unnest(retired_ids) r(id) ON CONFLICT DO NOTHING;
   IF EXISTS (
-    SELECT 1 FROM jsonb_array_elements(evidence->'documents') AS d
-     WHERE jsonb_typeof(d->'number') IS DISTINCT FROM 'number' OR (d->>'number')::numeric < 1
-        OR (d ? 'provisional' AND
-           (d->'provisional' IS DISTINCT FROM 'true'::jsonb OR
-            NOT coalesce(d->>'doc_type' IN ('sales_invoice','sales_credit_note'),false)))
+    SELECT 1 FROM (
+      SELECT company_id FROM numbering_register.scopes(evidence)
+      UNION ALL SELECT company_id FROM numbering_register.scopes(checked_series)
+    ) supplied JOIN numbering_register.retired_test_companies r USING (company_id)
+  ) THEN RAISE EXCEPTION 'numbering_register_invalid_series'; END IF;
+
+  dump_series := numbering_register.export_series();
+  CREATE TEMP TABLE numbering_recovery_plan ON COMMIT DROP AS
+    WITH all_scopes AS (
+      SELECT 'dump' AS source,s.* FROM numbering_register.scopes(dump_series) s
+      UNION ALL SELECT 'register',s.* FROM numbering_register.scopes(evidence) s
+      UNION ALL SELECT 'file',s.* FROM numbering_register.scopes(checked_series) s
+    )
+    SELECT family,scope,company_id,
+           coalesce(max(number) FILTER (WHERE source='dump'),empty_floor) AS dump_floor,
+           greatest(max(number) FILTER (WHERE source<>'file'),empty_floor) AS known_floor,
+           max(number) FILTER (WHERE source='file') AS file_floor,
+           max(number) AS restart_floor,
+           bool_or(NOT provisional) AS issued
+      FROM all_scopes GROUP BY family,scope,company_id,empty_floor;
+  SELECT scope INTO lower_scope FROM pg_temp.numbering_recovery_plan
+   WHERE file_floor < known_floor LIMIT 1;
+  IF FOUND THEN RAISE EXCEPTION 'numbering_register_counters_lower_known_floor' USING DETAIL = lower_scope::text; END IF;
+  IF NOT on_time THEN
+    SELECT scope INTO lower_scope FROM pg_temp.numbering_recovery_plan
+     WHERE issued AND file_floor IS NULL LIMIT 1;
+    IF FOUND THEN RAISE EXCEPTION 'numbering_register_counters_incomplete' USING DETAIL = lower_scope::text; END IF;
+  END IF;
+  IF EXISTS (
+    SELECT 1 FROM pg_temp.numbering_recovery_plan p JOIN public.contracts c ON c.id=(p.scope->>'contract_id')::uuid
+     WHERE p.family='contracts' AND c.company_id<>p.company_id
   ) OR EXISTS (
-    SELECT 1 FROM jsonb_to_recordset(evidence->'documents') d(company_id uuid, doc_type text, year integer)
-    GROUP BY company_id,doc_type,year HAVING count(*) > 1
-  ) THEN RAISE EXCEPTION 'numbering_register_invalid_series'; END IF;
+    SELECT 1 FROM pg_temp.numbering_recovery_plan p JOIN public.bank_accounts b ON b.id=(p.scope->>'bank_account_id')::uuid
+     WHERE p.family='physical' AND b.company_id<>p.company_id
+  ) THEN RAISE EXCEPTION 'numbering_register_scope_company_conflict'; END IF;
 
-  SELECT to_jsonb(d) INTO scope_error
-    FROM jsonb_to_recordset(evidence->'documents') d(company_id uuid, doc_type text, year integer, number integer, provisional boolean)
-   WHERE NOT EXISTS (SELECT 1 FROM public.companies c WHERE c.id = d.company_id) LIMIT 1;
-  IF FOUND THEN RAISE EXCEPTION 'numbering_register_missing_company' USING DETAIL = scope_error::text; END IF;
-  INSERT INTO numbering_register.document_floors AS dst (company_id,doc_type,year,number)
-  SELECT company_id,doc_type,year,max(number) FROM (
-    SELECT company_id,doc_type,year,number FROM numbering_register.invoice_issues
-    UNION ALL
-    SELECT company_id,doc_type,year,number FROM jsonb_to_recordset(evidence->'documents')
-      d(company_id uuid, doc_type text, year integer, number integer, provisional boolean)
-     WHERE provisional IS NULL
-  ) issued GROUP BY company_id,doc_type,year
-  ON CONFLICT (company_id,doc_type,year) DO UPDATE SET number = greatest(dst.number,EXCLUDED.number);
+  UPDATE numbering_register.writer SET applying_xid = pg_current_xact_id() WHERE singleton;
+  INSERT INTO numbering_register.document_floors AS f (company_id, doc_type, year, number)
+  SELECT company_id,scope->>'doc_type',(scope->>'year')::int,restart_floor::int
+    FROM pg_temp.numbering_recovery_plan WHERE family='documents' AND issued
+  ON CONFLICT (company_id,doc_type,year) DO UPDATE SET number=greatest(f.number,EXCLUDED.number);
 
-  -- An archived FA/AV setting is mutable until that series issues a number. Use the
-  -- terminal's current setting (including removals) only where there is no actual floor.
-  DELETE FROM public.document_counters c
-   WHERE c.doc_type IN ('sales_invoice','sales_credit_note')
-     AND NOT EXISTS (SELECT 1 FROM numbering_register.document_floors f
-                     WHERE (f.company_id,f.doc_type,f.year) = (c.company_id,c.doc_type,c.year))
-     AND NOT EXISTS (SELECT 1 FROM jsonb_to_recordset(evidence->'documents')
-                          d(company_id uuid, doc_type text, year integer, provisional boolean)
-                      WHERE d.provisional AND (d.company_id,d.doc_type,d.year) = (c.company_id,c.doc_type,c.year));
+  INSERT INTO public.document_counters AS d (company_id,doc_type,year,last_number)
+  SELECT p.company_id,p.scope->>'doc_type',(p.scope->>'year')::int,p.restart_floor::int
+    FROM pg_temp.numbering_recovery_plan p JOIN public.companies c ON c.id=p.company_id
+   WHERE p.family='documents'
+  ON CONFLICT (company_id,doc_type,year) DO UPDATE SET last_number=EXCLUDED.last_number
+   WHERE d.last_number<EXCLUDED.last_number;
 
-  INSERT INTO public.document_counters AS dst (company_id,doc_type,year,last_number)
-  SELECT company_id,doc_type,year,number FROM numbering_register.document_floors
-  ON CONFLICT (company_id,doc_type,year) DO UPDATE SET last_number = EXCLUDED.last_number
-   WHERE dst.last_number < EXCLUDED.last_number
-      OR (dst.doc_type IN ('sales_invoice','sales_credit_note') AND dst.last_number <> EXCLUDED.last_number);
+  INSERT INTO numbering_register.contract_floors AS f (company_id,family,contract_id,number)
+  SELECT company_id,scope->>'family',(scope->>'contract_id')::uuid,restart_floor::int
+    FROM pg_temp.numbering_recovery_plan WHERE family='contracts'
+  ON CONFLICT (company_id,family,contract_id) DO UPDATE SET number=greatest(f.number,EXCLUDED.number);
 
-  INSERT INTO public.document_counters AS dst (company_id,doc_type,year,last_number)
-  SELECT d.company_id,d.doc_type,d.year,d.number
-    FROM jsonb_to_recordset(evidence->'documents') d(company_id uuid, doc_type text, year integer, number integer, provisional boolean)
-   WHERE d.provisional AND NOT EXISTS (
-     SELECT 1 FROM numbering_register.document_floors f
-      WHERE (f.company_id,f.doc_type,f.year) = (d.company_id,d.doc_type,d.year)
-   )
-  ON CONFLICT (company_id,doc_type,year) DO UPDATE SET last_number = EXCLUDED.last_number
-   WHERE dst.last_number <> EXCLUDED.last_number;
+  INSERT INTO numbering_register.ledger_numbers AS f (company_id,journal,fiscal_start,number)
+  SELECT company_id,scope->>'journal',(scope->>'fiscal_start')::date,restart_floor::int
+    FROM pg_temp.numbering_recovery_plan WHERE family='ledger'
+  ON CONFLICT (company_id,journal,fiscal_start) DO UPDATE SET number=greatest(f.number,EXCLUDED.number);
 
-  SELECT to_jsonb(d) INTO scope_error
-    FROM jsonb_to_recordset(evidence->'contracts') d(company_id uuid, family text, contract_id uuid, number integer)
-   WHERE NOT EXISTS (SELECT 1 FROM public.contracts c WHERE (c.company_id,c.id) = (d.company_id,d.contract_id)) LIMIT 1;
-  IF FOUND THEN RAISE EXCEPTION 'numbering_register_missing_contract' USING DETAIL = scope_error::text; END IF;
-  INSERT INTO numbering_register.contract_floors AS dst (company_id,family,contract_id,number)
-  SELECT company_id,family,contract_id,number
-    FROM jsonb_to_recordset(evidence->'contracts') d(company_id uuid, family text, contract_id uuid, number integer)
-  ON CONFLICT (company_id,family,contract_id) DO UPDATE SET number = greatest(dst.number,EXCLUDED.number);
-
-  -- Each journal witness is independent of the posting. Reject unknown journals, incompatible
-  -- fiscal scopes and actual gaps. A fiscal year itself can be created later by normal ledger setup.
-  SELECT to_jsonb(d) INTO scope_error
-    FROM jsonb_to_recordset(evidence->'ledger') d(company_id uuid, journal text, fiscal_start date, number integer, entry_id uuid)
-   WHERE NOT EXISTS (SELECT 1 FROM public.ledger_journals j WHERE (j.company_id,j.code) = (d.company_id,d.journal))
-      OR NOT (
-        EXISTS (SELECT 1 FROM public.fiscal_years y WHERE (y.company_id,y.start_date) = (d.company_id,d.fiscal_start))
-        OR EXISTS (SELECT 1 FROM public.ledger_settings s WHERE s.company_id = d.company_id
-                    AND s.fiscal_start_month = extract(month FROM d.fiscal_start)
-                    AND extract(day FROM d.fiscal_start) = 1
-                    AND NOT EXISTS (SELECT 1 FROM public.fiscal_years y WHERE y.company_id = d.company_id
-                                    AND d.fiscal_start BETWEEN y.start_date AND y.end_date)))
-   LIMIT 1;
-  IF FOUND THEN RAISE EXCEPTION 'numbering_register_missing_ledger_scope' USING DETAIL = scope_error::text; END IF;
-
-  SELECT to_jsonb(x) INTO scope_error FROM (
-    SELECT company_id, journal, fiscal_start, min(number) AS first_number, max(number) AS last_number, count(*) AS issued
-      FROM jsonb_to_recordset(evidence->'ledger') d(company_id uuid, journal text, fiscal_start date, number integer, entry_id uuid)
-     GROUP BY company_id, journal, fiscal_start
-    HAVING min(number) IS DISTINCT FROM 1 OR max(number) IS DISTINCT FROM count(DISTINCT number)
-        OR count(*) <> count(DISTINCT number)
-  ) x LIMIT 1;
-  IF FOUND THEN RAISE EXCEPTION 'numbering_register_ledger_gap' USING DETAIL = scope_error::text; END IF;
-
-  SELECT to_jsonb(d) INTO scope_error
-    FROM jsonb_to_recordset(evidence->'ledger') d(company_id uuid, journal text, fiscal_start date, number integer, entry_id uuid)
-    JOIN numbering_register.ledger_series e ON e.company_id = d.company_id
-     AND ((e.journal,e.fiscal_start,e.number) = (d.journal,d.fiscal_start,d.number) OR e.entry_id = d.entry_id)
-   WHERE (e.journal,e.fiscal_start,e.number,e.entry_id) IS DISTINCT FROM (d.journal,d.fiscal_start,d.number,d.entry_id)
-   LIMIT 1;
-  IF FOUND THEN RAISE EXCEPTION 'numbering_register_ledger_conflict' USING DETAIL = scope_error::text; END IF;
-  INSERT INTO numbering_register.ledger_numbers (company_id,journal,fiscal_start,number,entry_id)
-  SELECT company_id,journal,fiscal_start,number,entry_id
-    FROM jsonb_to_recordset(evidence->'ledger') d(company_id uuid, journal text, fiscal_start date, number integer, entry_id uuid)
-  ON CONFLICT (company_id,journal,fiscal_start,number) DO NOTHING;
-
-  -- Recover a previously assigned number on the same posting only. An absent posting stays
-  -- absent; its witness still advances allocation and the real ledger gap remains visible.
-  SELECT to_jsonb(d) INTO scope_error
-    FROM numbering_register.ledger_numbers d
-    JOIN public.ledger_entries e ON (e.company_id,e.id) = (d.company_id,d.entry_id)
-    JOIN public.ledger_journals j ON (j.company_id,j.id) = (e.company_id,e.journal_id)
-   WHERE e.number IS NULL AND (j.code <> d.journal OR e.entry_date < d.fiscal_start
-     OR e.entry_date >= d.fiscal_start + interval '1 year') LIMIT 1;
-  IF FOUND THEN RAISE EXCEPTION 'numbering_register_ledger_conflict' USING DETAIL = scope_error::text; END IF;
-
-  PERFORM app._ledger_ensure_period(e.company_id,e.entry_date)
-    FROM public.ledger_entries e JOIN numbering_register.ledger_numbers d
-      ON (e.company_id,e.id) = (d.company_id,d.entry_id)
-   WHERE e.number IS NULL
-     AND NOT EXISTS (SELECT 1 FROM public.fiscal_years y
-                     WHERE (y.company_id,y.start_date) = (d.company_id,d.fiscal_start))
-   GROUP BY e.company_id,e.entry_date;
-  UPDATE public.ledger_entries e SET number = d.number, fiscal_year_id = y.id
-    FROM numbering_register.ledger_numbers d JOIN public.fiscal_years y
-      ON (y.company_id,y.start_date) = (d.company_id,d.fiscal_start)
-   WHERE (e.company_id,e.id) = (d.company_id,d.entry_id) AND e.number IS NULL
-     AND e.entry_date BETWEEN y.start_date AND y.end_date;
-  SELECT to_jsonb(d) INTO scope_error
-    FROM numbering_register.ledger_numbers d
-    JOIN public.ledger_entries e ON (e.company_id,e.id) = (d.company_id,d.entry_id)
-   WHERE e.number IS NULL LIMIT 1;
-  IF FOUND THEN RAISE EXCEPTION 'numbering_register_missing_ledger_scope' USING DETAIL = scope_error::text; END IF;
-
-  SELECT to_jsonb(d) INTO scope_error
-    FROM jsonb_to_recordset(evidence->'physical')
-      d(company_id uuid, bank_account_id uuid, kind text, series text, number numeric,
-        first_number numeric, last_number numeric, issued boolean, reservation uuid)
-   WHERE NOT EXISTS (SELECT 1 FROM public.bank_accounts b
-                     WHERE (b.company_id,b.id) = (d.company_id,d.bank_account_id)) LIMIT 1;
-  IF FOUND THEN RAISE EXCEPTION 'numbering_register_missing_bank_account' USING DETAIL = scope_error::text; END IF;
-  IF EXISTS (
-    SELECT 1 FROM jsonb_to_recordset(evidence->'physical')
-      d(company_id uuid, bank_account_id uuid, kind text, series text, number numeric,
-        first_number numeric, last_number numeric, issued boolean, reservation uuid)
-    GROUP BY company_id,bank_account_id,kind,series,number HAVING count(*) > 1
-  ) THEN RAISE EXCEPTION 'numbering_register_invalid_series'; END IF;
-
-  -- A matching unprinted reservation can still be used above its book's issued floor.
-  -- The original numeric range binds an issued floor to that book even if the restored database
-  -- has no row for it. Evidence of an unprinted lost or spoiled number excludes that number alone.
-  INSERT INTO numbering_register.physical_numbers
-    (company_id,bank_account_id,kind,series,number,first_number,last_number,issued)
-  SELECT d.company_id,d.bank_account_id,d.kind,d.series,d.number,d.first_number,d.last_number,d.issued
-    FROM jsonb_to_recordset(evidence->'physical')
-      d(company_id uuid, bank_account_id uuid, kind text, series text, number numeric,
-        first_number numeric, last_number numeric, issued boolean, reservation uuid)
-   WHERE d.issued OR NOT EXISTS (
-     SELECT 1 FROM public.instrument_leaves l
-      WHERE (l.company_id,l.bank_account_id,l.kind,l.series,l.number::numeric) =
-            (d.company_id,d.bank_account_id,d.kind,d.series,d.number)
-        AND l.state = 'reserved' AND NOT l.sent_to_printer AND l.issued_instrument_id = d.reservation
-   )
-  ON CONFLICT DO NOTHING;
+  INSERT INTO numbering_register.physical_numbers AS f (company_id,bank_account_id,kind,series,first_number,last_number,number)
+  SELECT company_id,(scope->>'bank_account_id')::uuid,scope->>'kind',scope->>'series',
+         (scope->>'first_number')::numeric,(scope->>'last_number')::numeric,restart_floor
+    FROM pg_temp.numbering_recovery_plan WHERE family='physical'
+  ON CONFLICT (company_id,bank_account_id,kind,series,first_number,last_number)
+  DO UPDATE SET number=greatest(f.number,EXCLUDED.number);
 
   FOR touched_book IN
     WITH blocked AS (
-      UPDATE public.instrument_leaves l SET state = 'recovery_blocked'
-       WHERE l.state IN ('free','reserved','printing','printed')
-         AND EXISTS (
-           SELECT 1 FROM numbering_register.physical_numbers d
-            WHERE (d.company_id,d.bank_account_id,d.kind,d.series) = (l.company_id,l.bank_account_id,l.kind,l.series)
-              AND (d.number = l.number::numeric OR d.issued AND l.number::numeric BETWEEN d.first_number AND d.number)
-         )
-      RETURNING l.company_id,l.book_id
-    )
-    SELECT DISTINCT company_id,book_id FROM blocked
+      UPDATE public.instrument_leaves l SET state='recovery_blocked'
+       WHERE l.state IN ('free','reserved','printing','printed') AND EXISTS (
+         SELECT 1 FROM numbering_register.physical_numbers f
+          WHERE (f.company_id,f.bank_account_id,f.kind,f.series) = (l.company_id,l.bank_account_id,l.kind,l.series)
+            AND l.number::numeric BETWEEN f.first_number AND f.number
+       ) RETURNING l.company_id,l.book_id
+    ) SELECT DISTINCT company_id,book_id FROM blocked
   LOOP
     PERFORM app._cheque_refresh_book(touched_book.company_id,touched_book.book_id);
   END LOOP;
 
+  INSERT INTO numbering_register.recovery_audit(target,family,scope,company_id,dump_floor,restart_floor,gap,reason)
+  SELECT result_generation,family,scope,company_id,dump_floor,restart_floor,restart_floor-dump_floor,'reprise après restauration'
+    FROM pg_temp.numbering_recovery_plan
+  UNION ALL
+  SELECT result_generation,'recovery','{}',NULL,0,0,0,'reprise après restauration';
+
+  INSERT INTO public.audit_log(company_id,table_name,row_id,action,old_row,new_row)
+  SELECT a.company_id,'numbering_recovery',a.target::text || ':' || a.family || ':' || a.scope::text,'insert',
+         jsonb_build_object('dump_floor',a.dump_floor),
+         jsonb_build_object('reason',a.reason,'family',a.family,'scope',a.scope,'dump_floor',a.dump_floor,
+                            'restart_floor',a.restart_floor,'gap',a.gap)
+    FROM numbering_register.recovery_audit a JOIN public.companies c ON c.id=a.company_id
+   WHERE a.target=result_generation;
+
   UPDATE numbering_register.writer
-     SET generation = (target->>'target')::uuid, ancestors = source_chain,
-         recovered_target = target, recovered_digest = digest, applying_xid = NULL WHERE singleton;
+     SET generation=result_generation, ancestors=source_chain, lineage_from_backup=true, restored_context=info,
+         recovered_target=chosen_target, recovered_digest=digest, applying_xid=NULL WHERE singleton;
   DROP TABLE numbering_recovery_hold.challenge;
+  DROP TABLE numbering_recovery_hold.context;
   DROP SCHEMA numbering_recovery_hold;
-  RETURN target;
+  RETURN chosen_target;
+END
+$$;
+REVOKE ALL ON FUNCTION app.numbering_register_resume(jsonb, jsonb, boolean) FROM PUBLIC, app_owner, app_user, app_auth;
+
+-- Older callers can still apply a properly authenticated, explicitly sealed compact terminal.
+CREATE FUNCTION app.numbering_register_apply(p_register jsonb) RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SET search_path = pg_catalog, pg_temp AS $$
+BEGIN
+  IF p_register->'terminal' IS DISTINCT FROM 'true'::jsonb THEN RAISE EXCEPTION 'numbering_register_wrong_terminal'; END IF;
+  RETURN app.numbering_register_resume(p_register,NULL);
 END
 $$;
 REVOKE ALL ON FUNCTION app.numbering_register_apply(jsonb) FROM PUBLIC, app_owner, app_user, app_auth;
+
+-- The previous unauthenticated handshake is never allowed to fence a writer.
+CREATE FUNCTION app.numbering_register_seal(p_legacy_target jsonb) RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SET search_path = pg_catalog, pg_temp AS $$
+BEGIN
+  RAISE EXCEPTION 'numbering_register_invalid_seal_authorization';
+END
+$$;
+REVOKE ALL ON FUNCTION app.numbering_register_seal(jsonb) FROM PUBLIC, app_owner, app_user, app_auth;
 
 CREATE FUNCTION app._recovery_contract_raise_number() RETURNS trigger
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
@@ -689,8 +792,8 @@ $$;
 REVOKE ALL ON FUNCTION app._recovery_ledger_floor(uuid, uuid, uuid) FROM PUBLIC, app_user, app_auth;
 GRANT EXECUTE ON FUNCTION app._recovery_ledger_floor(uuid, uuid, uuid) TO app_owner;
 
--- Check all changed entries together. A certified number may only be restored to the same
--- entry, even when a write does not use the normal floor helper.
+-- Reject numbers in the reserved interval even when a write bypasses the normal allocator.
+-- The compact register cannot certify which underlying postings held the numbers.
 CREATE FUNCTION app._recovery_check_ledger_numbers() RETURNS trigger
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 BEGIN
@@ -700,8 +803,8 @@ BEGIN
       JOIN public.ledger_journals j ON (j.company_id,j.code) = (r.company_id,r.journal)
       JOIN public.fiscal_years y ON (y.company_id,y.start_date) = (r.company_id,r.fiscal_start)
       JOIN recovery_ledger_rows n
-        ON (n.company_id,n.journal_id,n.fiscal_year_id,n.number) = (r.company_id,j.id,y.id,r.number)
-     WHERE r.entry_id <> n.id
+        ON (n.company_id,n.journal_id,n.fiscal_year_id) = (r.company_id,j.id,y.id)
+     WHERE n.number <= r.number
   ) THEN RAISE EXCEPTION 'number_taken'; END IF;
   RETURN NULL;
 END
@@ -724,7 +827,7 @@ BEGIN
   IF EXISTS (SELECT 1 FROM numbering_register.physical_numbers n
              WHERE (n.company_id,n.bank_account_id,n.kind,n.series) =
                    (NEW.company_id,NEW.bank_account_id,NEW.kind,NEW.series)
-               AND (n.number = NEW.number::numeric OR n.issued AND NEW.number::numeric BETWEEN n.first_number AND n.number)) THEN
+               AND NEW.number::numeric BETWEEN n.first_number AND n.number) THEN
     NEW.state := 'recovery_blocked';
   END IF;
   RETURN NEW;
@@ -1031,16 +1134,24 @@ $$;
 REVOKE ALL ON FUNCTION numbering_register.record_invoice_issue(uuid, text, integer, integer) FROM PUBLIC, app_user, app_auth;
 GRANT EXECUTE ON FUNCTION numbering_register.record_invoice_issue(uuid, text, integer, integer) TO app_owner;
 
--- Restated from 0003_numbering.sql:22; only recording actual FA/AV allocations is new.
+CREATE FUNCTION numbering_register.document_floor(p_company uuid,p_doc_type text,p_year integer) RETURNS integer
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+  SELECT coalesce((SELECT number FROM numbering_register.document_floors
+                    WHERE (company_id,doc_type,year)=(p_company,p_doc_type,p_year)),0)
+$$;
+REVOKE ALL ON FUNCTION numbering_register.document_floor(uuid,text,integer) FROM PUBLIC, app_user, app_auth;
+GRANT EXECUTE ON FUNCTION numbering_register.document_floor(uuid,text,integer) TO app_owner;
+
+-- Restated from 0003_numbering.sql:22; only reserving recovered floors and recording FA/AV allocations are new.
 CREATE OR REPLACE FUNCTION app.next_document_number(p_company_id uuid, p_doc_type text, p_year integer) RETURNS integer
   LANGUAGE sql VOLATILE
   SET search_path = app, public, pg_temp
   AS $$
     WITH allocated AS (
       INSERT INTO public.document_counters AS dc (company_id, doc_type, year, last_number)
-      VALUES (p_company_id, p_doc_type, p_year, 1)
+      VALUES (p_company_id, p_doc_type, p_year, numbering_register.document_floor(p_company_id,p_doc_type,p_year) + 1)
       ON CONFLICT (company_id, doc_type, year)
-      DO UPDATE SET last_number = dc.last_number + 1
+      DO UPDATE SET last_number = greatest(dc.last_number + 1, EXCLUDED.last_number)
       RETURNING dc.last_number
     )
     SELECT CASE WHEN p_doc_type IN ('sales_invoice','sales_credit_note')
@@ -1227,13 +1338,13 @@ CREATE OR REPLACE FUNCTION app._ledger_checks_periods(p_as_of date DEFAULT NULL)
             UNION
             SELECT n.journal, n.fiscal_start
               FROM numbering_register.ledger_numbers n
-             WHERE n.company_id = v_company AND NOT app._payroll_ai_channel() AND NOT EXISTS (
-               SELECT 1
+             WHERE n.company_id = v_company AND NOT app._payroll_ai_channel() AND n.number > (
+               SELECT count(*)
                  FROM public.ledger_entries e
                  JOIN public.ledger_journals j ON (j.company_id,j.id) = (e.company_id,e.journal_id)
                  JOIN public.fiscal_years y ON (y.company_id,y.id) = (e.company_id,e.fiscal_year_id)
-                WHERE (e.company_id,e.id,e.number,j.code,y.start_date) =
-                      (n.company_id,n.entry_id,n.number,n.journal,n.fiscal_start)
+                WHERE (e.company_id,j.code,y.start_date) = (n.company_id,n.journal,n.fiscal_start)
+                  AND e.number BETWEEN 1 AND n.number
              )) g;
     RETURN QUERY SELECT 'number_gaps'::text, 'Numérotation légale sans trou (journaux et exercices en défaut)'::text, 0::bigint, v_gaps, v_gaps, true;
     SELECT count(*) INTO v_un

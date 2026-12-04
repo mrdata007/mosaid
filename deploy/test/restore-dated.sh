@@ -6,6 +6,7 @@ FIXTURE="$(mktemp -d)"
 trap 'rm -rf -- "$FIXTURE"' EXIT
 export FIXTURE BACKUP_REMOTE="$FIXTURE/remote"
 export PATH="$FIXTURE/bin:$PATH" DATABASE_ADMIN_URL=fixture AGE_IDENTITY=fixture FILES_MASTER_KEY=fixture
+export MOSAID_OPS_PROJECT=fixture-drill MOSAID_RESTORE_PURPOSE=drill
 mkdir -p "$FIXTURE/"{bin,api/node_modules/.bin,volume} "$BACKUP_REMOTE/"{db/paired,drive/files}
 for script in restore restore-db-only; do
   sed -e "s|/backup/|$FIXTURE/volume/|g" -e "s|/srv/api|$FIXTURE/api|g" \
@@ -72,8 +73,14 @@ case "${!#}" in
   *pg_tables*) echo 0 ;;
   *'CREATE SCHEMA IF NOT EXISTS numbering_recovery_hold'*) touch "$FIXTURE/hold" ;;
   fixture)
+    [[ "$*" == *"restore_project=fixture-drill"* && "$*" == *"restore_purpose=drill"* ]]
+    [[ "$*" =~ dump_at=20[0-9]{2}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z ]]
     [[ -f "$FIXTURE/hold" ]]
     cat > "$FIXTURE/transaction"
+    if grep -Fxq 'COMMIT;' "$FIXTURE/transaction"; then
+      grep -Fq 'CREATE TABLE numbering_recovery_hold.context' "$FIXTURE/transaction"
+      grep -Fq "VALUES (:'dump_at'::timestamptz, :'restore_project', :'restore_purpose')" "$FIXTURE/transaction"
+    fi
     [[ "$(head -n 1 "$FIXTURE/transaction")" == 'BEGIN;' ]]
     [[ "$(tail -n 1 "$FIXTURE/transaction")" == 'COMMIT;' ]]
     grep -Fxq '\if :numbering_guard_installed' "$FIXTURE/transaction"

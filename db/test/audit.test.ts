@@ -383,18 +383,29 @@ describe('audit trail', () => {
       contracts: [], ledger: [], physical: [] };
     await t.asAdmin(async q => {
       await q('CREATE SCHEMA numbering_recovery_hold');
+      await q(`CREATE TABLE numbering_recovery_hold.context (
+        singleton boolean PRIMARY KEY DEFAULT true CHECK (singleton),
+        dump_at timestamptz NOT NULL, project text NOT NULL, purpose text NOT NULL
+      )`);
+      await q(`INSERT INTO numbering_recovery_hold.context(dump_at,project,purpose)
+        VALUES ('2025-01-01T00:00:00Z','audit-reprise','recovery')`);
       const [challenge] = await q<{ target: { lineage: string; generation: string } }>(
         'SELECT app.numbering_register_target() AS target');
       await q('SELECT app.numbering_register_apply($1::jsonb)', [JSON.stringify({
-        version: 1, lineage: challenge!.target.lineage, generation: challenge!.target.generation, ancestors: [],
-        terminal: true, target: challenge!.target, revision: '1', series: evidence,
+        version: 2, lineage: challenge!.target.lineage, generation: challenge!.target.generation, ancestors: [],
+        observedAt: '2025-02-01T00:00:00.000Z', terminal: true, target: challenge!.target, revision: '1', series: evidence,
       })]);
     });
     expect(await auditRows('document_counters','sales_credit_note:2028')).toEqual([
       expect.objectContaining({ action: 'insert', company_id: A.companyId, user_id: null,
         new_row: expect.objectContaining({ last_number: 29 }) }),
     ]);
-    for (const table of ['writer','last_export','document_floors','contract_floors','ledger_numbers','physical_numbers','retired_test_companies']) {
+    expect(await t.asAdmin(q => q(`
+      SELECT new_row FROM audit_log WHERE company_id=$1 AND table_name='numbering_recovery'
+        AND new_row->'scope'->>'doc_type'='sales_credit_note'`, [A.companyId]))).toEqual([
+      { new_row: expect.objectContaining({ reason: 'reprise après restauration', dump_floor: 0, restart_floor: 29, gap: 29 }) },
+    ]);
+    for (const table of ['writer','last_export','document_floors','contract_floors','ledger_numbers','physical_numbers','recovery_audit','retired_test_companies']) {
       expect(await auditRows(table), table).toEqual([]);
     }
   });

@@ -1,6 +1,8 @@
 // Task 1: health check, uniform error bodies, config validation.
 import { readdirSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createTestDb, type TestDb } from '../../db/src/testing.js';
 import { loadConfig } from '../src/config.js';
@@ -40,6 +42,45 @@ describe('health', () => {
     const res = await app.inject({ method: 'GET', url: '/nope' });
     expect(res.statusCode).toBe(404);
     expect(res.json()).toEqual({ code: 'not_found' });
+  });
+
+  it('serves register freshness, timer and restore state without disrupting database liveness', async () => {
+    const directory = await mkdtemp(join(tmpdir(), 'mosaid-register-health-'));
+    const observed = 1_800_000_000;
+    let clock = observed;
+    const monitored = buildServer({
+      db: singleConnectionPool(t.db), config: testConfig({ issueRegisterHealthDir: directory }),
+      now: () => new Date(clock * 1000),
+    });
+    async function expectStatus(status: string) {
+      const response = await monitored.inject({ method: 'GET', url: '/healthz' });
+      expect(response.statusCode).toBe(200);
+      expect(response.json()).toEqual({ ok: true, migrations: lastMigrationName(), issueRegister: { status } });
+    }
+    try {
+      await expectStatus('unverified');
+      await writeFile(join(directory, 'timer-state'), 'active\n');
+      await expectStatus('unverified');
+      await writeFile(join(directory, 'last-ok'), `${observed}\n`);
+      clock += 900;
+      await expectStatus('healthy');
+      clock++;
+      await expectStatus('stale');
+      await writeFile(join(directory, 'last-ok'), String(clock));
+      await writeFile(join(directory, 'timer-state'), 'stopped\n');
+      await expectStatus('timer_stopped');
+      await writeFile(join(directory, 'held'), '');
+      await expectStatus('held');
+      await rm(join(directory, 'held'));
+      await writeFile(join(directory, 'timer-state'), 'active');
+      await writeFile(join(directory, 'last-ok'), String(clock + 1));
+      await expectStatus('unverified');
+      await writeFile(join(directory, 'last-ok'), 'unparseable sample');
+      await expectStatus('unverified');
+    } finally {
+      await monitored.close();
+      await rm(directory, { recursive: true, force: true });
+    }
   });
 
   it('a thrown error -> 500 { code: internal } with no stack or SQL in the body', async () => {

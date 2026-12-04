@@ -129,6 +129,18 @@ fi
 
 fi
 
+# Bind recovery to the actual operations project and the verified archive, not to target.json.
+restore_project="${MOSAID_OPS_PROJECT:?missing restore project}"
+restore_purpose="${MOSAID_RESTORE_PURPOSE:-recovery}"
+if [[ ! "$restore_project" =~ ^[a-z0-9][a-z0-9_-]{0,79}$ ||
+      ( "$restore_purpose" != recovery && "$restore_purpose" != drill ) ||
+      ( "$restore_project" == mosaid && "$restore_purpose" == drill ) ]]; then
+  log "invalid restore project or purpose"
+  exit 1
+fi
+stamp="${name#mosaid-}"
+dump_at="${stamp:0:4}-${stamp:4:2}-${stamp:6:2}T${stamp:9:2}:${stamp:11:2}:${stamp:13:2}Z"
+
 # ---- 2. decrypt + restore -----------------------------------------------------------------------
 # This empty, private schema persists across an interrupted restore and across migrations.
 # Older archives get the historical numbering guards in the same transaction as their rows.
@@ -146,11 +158,27 @@ SELECT EXISTS (SELECT 1 FROM public.schema_migrations WHERE version = '1266') AS
 \else
 SQL
     cat /srv/db/migrations/1266_recovery_numbering_hold.sql || exit 1
-    printf '\n\\endif\nCOMMIT;\n'
+    cat <<'SQL'
+
+\endif
+CREATE TABLE numbering_recovery_hold.context (
+  singleton boolean PRIMARY KEY DEFAULT true CHECK (singleton),
+  dump_at timestamptz NOT NULL,
+  project text NOT NULL,
+  purpose text NOT NULL CHECK (purpose IN ('drill', 'recovery'))
+);
+REVOKE ALL ON TABLE numbering_recovery_hold.context FROM PUBLIC;
+INSERT INTO numbering_recovery_hold.context (dump_at, project, purpose)
+VALUES (:'dump_at'::timestamptz, :'restore_project', :'restore_purpose');
+COMMIT;
+SQL
   else
     exit 1
   fi
-} | "${PSQL[@]}"
+} | "${PSQL[0]}" -v dump_at="$dump_at" -v restore_project="$restore_project" -v restore_purpose="$restore_purpose" "${PSQL[@]:1}"
+if [[ -n "${ISSUE_REGISTER_HEALTH_DIR:-}" ]]; then
+  /srv/deploy/issue-register-health.sh held
+fi
 log "database restored as erp_migrator"
 log "Numbering remains on hold. After migrating the target and verifying the recovery evidence, run deploy/mosaid.sh issue-register resume."
 
