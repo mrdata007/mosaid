@@ -64,7 +64,7 @@ function Row({ p, canDecide }: { p: Proposal; canDecide: boolean }) {
               }
             >
               {label(confirm.retryable ? 'compta:money.retry' as LabelKey : k('confirm'))}
-            </button>{' '}
+            </button>
             <button
               type="button"
               className="o-btn o-btn--secondary"
