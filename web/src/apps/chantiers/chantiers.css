@@ -35,6 +35,29 @@
   white-space: nowrap;
 }
 
+.o-cw-assignable {
+  inline-size: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.o-cw-assignable li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  padding-block: 8px;
+  border-block-end: 1px solid var(--o-color-border);
+}
+
+.o-cw-cost-label {
+  display: grid;
+  flex: 1 1 12rem;
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
 .o-cw-actions {
   display: flex;
   justify-content: flex-end;

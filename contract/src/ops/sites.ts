@@ -211,21 +211,30 @@ export const chantiersProgress = defineOp({
   output: ChantierProgress,
 });
 
+/** A cost row of the project tagged with one lot. */
+export const CostSource = z.enum(['stock_movement', 'supplier_invoice_line', 'expense', 'timesheet_line']);
+
 /** Actual project costs grouped by explicit site lot assignment. Human costs.view and site visibility. */
 export const chantiersCostsByLot = defineOp({
   name: 'chantiers.costs_by_lot',
-  input: z.strictObject({ projectId: Id }),
+  input: z.strictObject({ projectId: Id, includeAssignable: z.boolean().optional() }),
   output: z.strictObject({
     lots: z.array(z.strictObject({
       lotId: Id, name: LotName, plannedAmountCentimes: z.number().int().nullable(), actualCentimes: z.number().int(),
     })),
     unassignedCentimes: z.number().int(),
     totalCentimes: z.number().int(),
+    assignableCosts: z.array(z.strictObject({
+      source: CostSource,
+      sourceId: Id,
+      label: z.string().nullable(),
+      occurredOn: IsoDate.nullable(),
+      actualCentimes: z.number().int().nullable(),
+      lotId: Id.nullable(),
+    })).optional(),
   }),
 });
 
-/** A cost row of the project tagged with one lot. */
-export const CostSource = z.enum(['stock_movement', 'supplier_invoice_line', 'expense', 'timesheet_line']);
 /** sites.manage. lotId null = back to "non affecté". The cost row itself never changes; no amount is read or returned. */
 export const chantiersAssignLot = defineOp({
   name: 'chantiers.assign_lot',

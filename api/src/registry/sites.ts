@@ -213,8 +213,8 @@ export const SITES_ENTRIES = [
     }),
   }),
   registerOp(chantiersCostsByLot, {
-    sql: `SELECT app.chantier_costs_by_lot($1) AS costs`,
-    params: (i) => [i.projectId],
+    sql: `SELECT app.chantier_costs_by_lot($1, $2) AS costs`,
+    params: (i) => [i.projectId, i.includeAssignable ?? false],
     guard: { permission: 'costs.view' },
     map: (rows) => col(rows, 'costs') as never,
   }),

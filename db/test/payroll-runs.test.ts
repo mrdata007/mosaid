@@ -846,6 +846,13 @@ it('project actuals use validated attendance rates and exclude overlapping times
   const actual = (target: string, ctx = owner) => one<{ labour: number; total: number }>(ctx, actualSql, [target]);
   // 12,000 January + 9,000 February half-day + 25,000 card fallback + 6,000 non-overlapping timesheets.
   expect(await actual(project)).toEqual({ labour: 52_000, total: 52_000 });
+  const [lot] = await admin<{ id: string }>('SELECT id FROM project_lots WHERE project_id = $1', [project]);
+  for (const line of [ids[0], ids[1]]) {
+    await q(owner, "SELECT app.assign_cost_lot($1, 'timesheet_line', $2, $3)", [project, line, lot!.id]);
+  }
+  const lotCosts = async () => (await one<{ report: { lots: { actualCentimes: number }[]; totalCentimes: number; unassignedCentimes: number } }>(owner,
+    'SELECT app.chantier_costs_by_lot($1) AS report', [project])).report;
+  expect(await lotCosts()).toMatchObject({ lots: [{ actualCentimes: 4_000 }], totalCentimes: 52_000, unassignedCentimes: 48_000 });
   expect(await actual(otherProject)).toEqual({ labour: 4_000, total: 4_000 });
   const { value } = await one<{ value: { actual: Json } }>(owner, 'SELECT app.project_sheet($1) AS value', [project]);
   expect(value.actual).toMatchObject({ labourCentimes: 52_000, timesheetLabourCentimes: 6_000, stepLabourCentimes: 0,
@@ -877,6 +884,7 @@ it('project actuals use validated attendance rates and exclude overlapping times
   await q(owner, "SELECT app.correct_attendance_day_once($1, $2, 'absent', NULL, NULL, $3)",
     [randomUUID(), january.days[0], 'Correction du pointage']);
   expect(await actual(project, analystCtx)).toEqual({ labour: 44_000, total: 44_000 });
+  expect(await lotCosts()).toMatchObject({ lots: [{ actualCentimes: 8_000 }], totalCentimes: 44_000, unassignedCentimes: 36_000 });
 });
 
 

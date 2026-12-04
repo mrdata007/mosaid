@@ -581,7 +581,7 @@ describe('lots, progress, cost tags, budget lines', () => {
     expect((await admin('SELECT 1 FROM project_cost_lots WHERE source_id = $1', [m])).length).toBe(0);
   });
 
-  it('reconciles tagged lot costs with signed unassigned project actuals', async () => {
+  it('reconciles tagged lot costs and nets stock reversals in the original bucket', async () => {
     const owner = C.as('owner');
     const project = await createSite(owner, 'Répartition fictive', 'suivi', {}, ['A', 'B']);
     const [a, b] = await admin<{ id: string }>('SELECT id::text FROM project_lots WHERE project_id = $1 ORDER BY no', [project]);
@@ -606,9 +606,24 @@ describe('lots, progress, cost tags, budget lines', () => {
     expect(await get()).toEqual(expected(cost, 0, 0));
     await tag(b!.id);
     expect(await get()).toEqual(expected(0, cost, 0));
-    await rows(owner, 'SELECT app.reverse_stock_movement($1, $2)', [movement, 'Correction fictive']);
-    expect(await get()).toEqual(expected(0, cost, -cost, 0));
-    await tag(null);
+    const reversal = await val<string>(owner, 'SELECT app.reverse_stock_movement($1, $2)::text AS v', [movement, 'Correction fictive']);
+    expect(await get()).toEqual(expected(0, 0, 0, 0));
+    const reversalTag = (lot: string | null, target = project) => rows(owner,
+      "SELECT app.assign_cost_lot($1, 'stock_movement', $2, $3)", [target, reversal, lot]);
+    const tags = () => admin('SELECT source_id, lot_id FROM project_cost_lots WHERE company_id = $1 AND source_id = ANY($2::uuid[])',
+      [C.co.companyId, [movement, reversal]]);
+    await expect(reversalTag(null, siteA)).rejects.toThrow('not_found');
+    expect(await tags()).toEqual([{ source_id: movement, lot_id: b!.id }]);
+    await reversalTag(a!.id);
+    expect(await tags()).toEqual([{ source_id: movement, lot_id: a!.id }]);
+    expect(await get()).toEqual(expected(0, 0, 0, 0));
+    await reversalTag(null);
+    expect(await tags()).toEqual([]);
+    expect(await get()).toEqual(expected(0, 0, 0, 0));
+    const untagged = await val<string>(owner, `SELECT app.post_stock_movement($1, $2, NULL,
+      'issue_production', 1, NULL, 'test', NULL, $3)::text AS v`, [C.cat.wood, C.cat.warehouse, project]);
+    expect(await get()).toEqual(expected(0, 0, cost));
+    await rows(owner, 'SELECT app.reverse_stock_movement($1, $2)', [untagged, 'Correction sans lot']);
     expect(await get()).toEqual(expected(0, 0, 0, 0));
 
     // The tag is only attribution. Draft hours are excluded until validated.
@@ -620,13 +635,30 @@ describe('lots, progress, cost tags, budget lines', () => {
     expect(await get()).toEqual(expected(6_000, 0, 0, 6_000));
     await rows(owner, "SELECT app.assign_cost_lot($1, 'timesheet_line', $2, NULL)", [project, log]);
     expect(await get()).toEqual(expected(0, 0, 6_000, 6_000));
+    const optionsSql = 'SELECT app.chantier_costs_by_lot($1, true) AS v';
+    const timeCost = { source: 'timesheet_line', sourceId: log, label: null, occurredOn: '2026-01-15',
+      actualCentimes: null, lotId: null };
+    expect(await val(owner, optionsSql, [project])).toMatchObject({ assignableCosts: [timeCost] });
+    const stockId = await val<string>(owner, `SELECT app.post_stock_movement($1, $2, NULL,
+      'issue_production', 1, NULL, 'test', NULL, $3)::text AS v`, [C.cat.wood, C.cat.warehouse, project]);
 
     const role = await val<string>(owner, "SELECT app.create_role('Coûts sans accès chantier')::text AS v");
     await rows(owner, "SELECT app.set_role_permissions($1, '{costs.view}')", [role]);
     const analyst = await val<string>(owner, "SELECT app.create_member('Analyste fictif', '+212600000902', $1, $2)::text AS v",
       [role, `file:${uuid()}`]);
     await setMembers(owner, project, [{ user_id: analyst, role: 'lecture' }]);
-    await expect(rows(chief(analyst), sql, [project])).rejects.toThrow('forbidden_role');
+    const manager = chief(analyst);
+    await expect(rows(manager, sql, [project])).rejects.toThrow('forbidden_role');
+    await rows(owner, "SELECT app.set_role_permissions($1, '{costs.view,sites.view}')", [role]);
+    expect(await val(manager, sql, [project])).not.toHaveProperty('assignableCosts');
+    await expect(rows(manager, optionsSql, [project])).rejects.toThrow('forbidden_role');
+    const stockCost = expect.objectContaining({ source: 'stock_movement', sourceId: stockId });
+    await rows(owner, "SELECT app.set_role_permissions($1, '{costs.view,sites.manage}')", [role]);
+    expect(await val(manager, optionsSql, [project])).toMatchObject({ assignableCosts: [stockCost] });
+    await rows(owner, "SELECT app.set_role_permissions($1, '{costs.view,sites.manage,timesheets.log}')", [role]);
+    expect(await val(manager, optionsSql, [project])).toMatchObject({ assignableCosts: [stockCost] });
+    await rows(owner, "SELECT app.set_role_permissions($1, '{costs.view,sites.manage,timesheets.approve}')", [role]);
+    expect(await val(manager, optionsSql, [project])).toMatchObject({ assignableCosts: [stockCost, timeCost] });
     await expect(rows(C.as('admin'), sql, [project])).rejects.toThrow('forbidden_role');
     await expect(rows(C.as('finance'), sql, [project])).rejects.toThrow('not_found');
     await expect(rows(Z.as('owner'), sql, [project])).rejects.toThrow('not_found');
@@ -673,17 +705,13 @@ describe('lots, progress, cost tags, budget lines', () => {
       unassignedCentimes: unassigned, totalCentimes,
     });
 
-    const before = await total();
-    expect(await split()).toEqual(expected(0, before, before));
+    expect(await split()).toEqual(expected(0, 12_000, 12_000));
     await addTime(attended);
-    const overlapping = await total();
-    const overlappingDelta = overlapping - before;
-    expect([[0, 6_000], [12_000, 0]]).toContainEqual([before, overlappingDelta]);
-    expect(await split()).toEqual(expected(overlappingDelta, before, overlapping));
+    expect(await total()).toBe(12_000);
+    expect(await split()).toEqual(expected(0, 12_000, 12_000));
     await addTime(next);
-    const after = await total();
-    expect(after - overlapping).toBe(6_000);
-    expect(await split()).toEqual(expected(overlappingDelta + 6_000, before, after));
+    expect(await total()).toBe(18_000);
+    expect(await split()).toEqual(expected(6_000, 12_000, 18_000));
   });
 
   it('budget line by lot: allowed before the freeze, budget_frozen after (0009 trigger unchanged, every role)', async () => {

@@ -219,6 +219,23 @@ describe('office day', () => {
       ],
       unassignedCentimes: 0, totalCentimes: 2_450,
     });
+    const options = { projectId, includeAssignable: true };
+    const assignable = () => data<{ assignableCosts: { source: string; sourceId: string; label: string | null;
+      occurredOn: string; actualCentimes: number; lotId: string | null }[] }>('chantiers.costs_by_lot', owner, options);
+    const ledger = (await assignable()).assignableCosts;
+    expect(ledger).toEqual(expect.arrayContaining([
+      { source: 'stock_movement', sourceId: movement!.id, label: 'Planche bois', occurredOn: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
+        actualCentimes: 2_000, lotId: first!.id },
+      { source: 'expense', sourceId: expense!.id, label: null, occurredOn: '2026-01-15', actualCentimes: 70, lotId: second!.id },
+      expect.objectContaining({ source: 'supplier_invoice_line', label: 'Prestation fictive', occurredOn: '2026-01-15',
+        actualCentimes: 500, lotId: second!.id }),
+      expect.objectContaining({ source: 'supplier_invoice_line', label: 'Prestation fictive', actualCentimes: -120, lotId: second!.id }),
+    ]));
+    expect(ledger).toHaveLength(4);
+    await data('chantiers.assign_lot', owner, { projectId, source: 'stock_movement', sourceId: movement!.id, lotId: second!.id });
+    expect((await assignable()).assignableCosts.find((row) => row.sourceId === movement!.id)?.lotId).toBe(second!.id);
+    await data('chantiers.assign_lot', owner, { projectId, source: 'stock_movement', sourceId: movement!.id, lotId: null });
+    expect((await assignable()).assignableCosts.find((row) => row.sourceId === movement!.id)?.lotId).toBeNull();
     expect(await call('chantiers.costs_by_lot', tok(costCompany, 'chef_chantier'), { projectId })).toEqual(err(403, 'forbidden_role'));
     expect(await call('chantiers.costs_by_lot', tok(costCompany, 'finance'), { projectId })).toEqual(err(404, 'not_found'));
     expect(await call('chantiers.costs_by_lot', tok(Z, 'owner'), { projectId })).toEqual(err(404, 'not_found'));

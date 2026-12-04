@@ -6,6 +6,7 @@
 // never compute them. Writes with a clientEventId replay as 0079 does (same id + same content -> same answer;
 // other content -> invalid_event). Rights and the site row rule follow the caller's codes (`codes`).
 import {
+  chantiersAssignLot,
   chantiersCostsByLot,
   chantiersCreate,
   chantiersGet,
@@ -191,6 +192,14 @@ export function chantiersServer(opts: ChantiersOptions = {}) {
         }),
         site(3, 'Hangar Ain Sebaa', { city: 'Casablanca', archived: true, projectStatus: 'closed', lots: [] }),
       ];
+  type AssignableCost = NonNullable<OpOutput<typeof chantiersCostsByLot>['assignableCosts']>[number];
+  // A billed supplier credit is a genuine negative unassigned amount.
+  const villaCosts: AssignableCost[] = [
+    { source: 'stock_movement', sourceId: moveId(91), label: 'Planche bois', occurredOn: '2026-11-15',
+      actualCentimes: 30_000, lotId: lotId(2) },
+    { source: 'supplier_invoice_line', sourceId: moveId(92), label: 'Avoir fournisseur', occurredOn: '2026-11-12',
+      actualCentimes: -2_000, lotId: null },
+  ];
   if (opts.noTeam) for (const s of sites) s.members = s.members.filter((m) => m.userId !== DEMO_USER_ID);
   const siteOf = (pid: string) => sites.find((s) => s.projectId === pid);
   const myRole = (s: Site) => s.members.find((m) => m.userId === DEMO_USER_ID)?.role ?? null;
@@ -517,15 +526,28 @@ export function chantiersServer(opts: ChantiersOptions = {}) {
       const s = siteOf(i.projectId);
       if (!s || !visible(s)) return fail(404, 'not_found');
       if (!has('sites.view')) return fail(403, 'forbidden_role');
-      const villa = s.projectId === siteId(1);
+      if (i.includeAssignable && !has('sites.manage')) return fail(403, 'forbidden_role');
+      const costs = s.projectId === siteId(1) ? villaCosts : [];
+      const amount = (lot: string | null) => costs.filter((row) => row.lotId === lot)
+        .reduce((sum, row) => sum + (row.actualCentimes ?? 0), 0);
       return ok({
         lots: s.lots.map((l) => ({
-          lotId: l.id, name: l.name, plannedAmountCentimes: l.plannedAmountCentimes,
-          actualCentimes: villa && l.id === lotId(2) ? 30_000 : 0,
+          lotId: l.id, name: l.name, plannedAmountCentimes: l.plannedAmountCentimes, actualCentimes: amount(l.id),
         })),
-        unassignedCentimes: villa ? -2_000 : 0,
-        totalCentimes: villa ? 28_000 : 0,
+        unassignedCentimes: amount(null),
+        totalCentimes: costs.reduce((sum, row) => sum + (row.actualCentimes ?? 0), 0),
+        ...(i.includeAssignable ? { assignableCosts: costs } : {}),
       });
+    }),
+    entry(chantiersAssignLot, (i: OpInput<typeof chantiersAssignLot>) => {
+      const g = guard('sites.manage');
+      if (g) return g;
+      const s = siteOf(i.projectId);
+      if (!s || !visible(s)) return fail(404, 'not_found');
+      const row = s.projectId === siteId(1) ? villaCosts.find((cost) => cost.source === i.source && cost.sourceId === i.sourceId) : undefined;
+      if (!row || (i.lotId && !s.lots.some((lot) => lot.id === i.lotId))) return fail(404, 'not_found');
+      row.lotId = i.lotId;
+      return ok({ ok: true });
     }),
     entry(projectLotsList, (i: OpInput<typeof projectLotsList>) => {
       const s = siteOf(i.projectId);
