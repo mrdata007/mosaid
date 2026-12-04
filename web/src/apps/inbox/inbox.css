@@ -28,7 +28,8 @@
 
 .o-inbox__panel {
   overflow: auto;
-  padding: 0 4px 48px 16px;
+  padding-block: 0 48px;
+  padding-inline: 16px 4px;
   border-inline-end: 1px solid var(--o-color-border);
   background: var(--o-color-surface);
   font-size: 14px;
@@ -54,7 +55,8 @@
   gap: 4px;
   inline-size: 100%;
   min-block-size: 24px;
-  padding: 0 8px 0 16px;
+  padding-block: 0;
+  padding-inline: 16px 8px;
   border: 0;
   background: none;
   color: inherit;

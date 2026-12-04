@@ -74,6 +74,35 @@
     "emailNeeded": "Ajoutez et vérifiez un e-mail pour pouvoir récupérer votre compte : la récupération se fait par e-mail uniquement.",
     "emailPending": "Votre e-mail n'est pas encore vérifié : tant qu'il ne l'est pas, aucun code de récupération ne peut être envoyé. Vérifiez-le ci-dessus."
   },
+  "ownerTransfer": {
+    "title": "Transfert de propriété",
+    "help": "Cédez votre place de propriétaire à un membre actif de la société. Votre code PIN puis la confirmation du nouveau propriétaire avec son code PIN sont demandés.",
+    "targetLabel": "Nouveau propriétaire",
+    "targetPlaceholder": "Choisissez une personne",
+    "demoteLabel": "Votre futur rôle",
+    "demoteHelp": "Un seul propriétaire à la fois : vous prendrez ce rôle dès la confirmation.",
+    "noPinWarn": "Cette personne n'a pas encore choisi son code PIN : elle devra activer son compte avant de confirmer.",
+    "submit": "Proposer le transfert",
+    "confirmTitle": "Transférer la propriété ?",
+    "confirmBody": "Vous proposez de céder le rôle Propriétaire à {{name}}. Dès sa confirmation (avec son code PIN), vous deviendrez {{role}} et seul {{name}} pourra annuler ou transférer à nouveau.",
+    "confirmButton": "Confirmer l'envoi",
+    "cancel": "Annuler",
+    "pendingTitle": "Transfert en attente de confirmation",
+    "pendingDesc": "Proposé à {{name}}. Une fois confirmé par {{name}} (avec son code PIN), vous deviendrez {{role}}.",
+    "pendingExpires": "Valable jusqu'au {{date}}.",
+    "cancelTransfer": "Annuler le transfert",
+    "requested": "Demande de transfert envoyée.",
+    "cancelled": "Demande de transfert annulée.",
+    "errors": {
+      "owner_transfer_pending": "Un transfert de propriété est déjà en attente.",
+      "owner_transfer_expired": "Cette demande de transfert a expiré.",
+      "nominee_no_pin": "Cette personne n'a pas encore de code PIN : elle doit d'abord activer son compte.",
+      "nominee_pin_reset": "Le code PIN de cette personne a été réinitialisé il y a moins de 7 jours. Attendez 7 jours avant un transfert.",
+      "nominee_no_recovery": "Cette personne doit d'abord ajouter un e-mail vérifié à son compte : un propriétaire doit pouvoir récupérer son accès.",
+      "forbidden_role": "Seul le propriétaire peut lancer ou annuler un transfert.",
+      "generic": "Le transfert n'a pas pu être enregistré. Réessayez."
+    }
+  },
   "general": {
     "title": "Paramètres",
     "apps": "Applications",
@@ -226,7 +255,9 @@
       "forbidden": "Vous ne pouvez pas donner ce rôle.",
       "draftOnly": "Un téléphone d'atelier ne peut avoir qu'un rôle « brouillons seulement ».",
       "lastOwner": "Il faut toujours au moins un propriétaire actif.",
+      "owner_role_not_assignable": "Un seul propriétaire est autorisé : utilisez le transfert de propriété.",
       "roleInactive": "Ce rôle est archivé.",
+      "ownerTransferPending": "Un transfert de propriété est en attente pour cette personne : annulez-le d'abord (Paramètres généraux).",
       "otherCompany": "Cette personne fait aussi partie d'une autre société : seul le support peut la modifier.",
       "invalidFace": "Cette photo n'a pas été acceptée. Choisissez une image JPEG, PNG ou WebP."
     },
@@ -275,6 +306,7 @@
       "phone_taken": "Ce numéro est déjà celui d'une autre personne.",
       "login_limit_reached": "Limite de connexions de votre formule atteinte : désactivez un compte ou changez de formule.",
       "forbidden_role": "Vous ne pouvez pas donner ce rôle.",
+      "owner_role_not_assignable": "Un seul propriétaire est autorisé : utilisez le transfert de propriété.",
       "draft_only_role": "Un téléphone d'atelier ne peut avoir qu'un rôle « brouillons seulement ».",
       "role_inactive": "Ce rôle est archivé."
     }

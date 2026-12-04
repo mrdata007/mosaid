@@ -1,7 +1,6 @@
 // When a view's op cannot honour some active search facets (its fixed SQL has no such filter), the view
 // says so instead of showing data that looks filtered but is not (a stub never fakes data, W-D4).
 import { useTranslation } from 'react-i18next';
-import { LOCALE } from '../../i18n';
 import { useLabel } from '../../shell/context';
 import { activeFilters, type SearchDef, type SearchState } from '../search/model';
 
@@ -15,7 +14,7 @@ export function unappliedFacets(def: SearchDef, s: SearchState, supported: { fil
 }
 
 export function NotApplied({ def, ids }: { def: SearchDef; ids: string[] }) {
-  const { t } = useTranslation('views');
+  const { t, i18n } = useTranslation('views');
   const label = useLabel();
   if (ids.length === 0) return null;
   const names = ids.map((x) => {
@@ -25,7 +24,7 @@ export function NotApplied({ def, ids }: { def: SearchDef; ids: string[] }) {
   });
   return (
     <p className="o-not-applied" role="note">
-      {t('analysis.notApplied', { names: new Intl.ListFormat(LOCALE, { type: 'conjunction' }).format(names) })}
+      {t('analysis.notApplied', { names: new Intl.ListFormat(i18n.language === 'ar' ? 'ar-MA' : 'fr-MA', { type: 'conjunction' }).format(names) })}
     </p>
   );
 }

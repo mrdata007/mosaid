@@ -168,11 +168,21 @@ export function toListQuery(
 /** Month / quarter / year options of a date filter, counted back from `today` (as the reference shows them). */
 export function dateOptions(today: Date, monthName: (d: Date) => string, quarterLabel: (n: number) => string): FilterOption[] {
   const y = today.getFullYear();
-  const months = [0, 1, 2].map((back) => {
+  const months: FilterOption[] = [0, 1, 2].map((back) => {
     const d = new Date(y, today.getMonth() - back, 1);
-    return { id: `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`, label: monthName(d) };
+    return {
+      id: `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`,
+      get label() {
+        return monthName(d);
+      },
+    };
   });
-  const quarters = [4, 3, 2, 1].map((n) => ({ id: `${y}-q${n}`, label: quarterLabel(n) }));
-  const years = [0, 1, 2].map((back) => ({ id: String(y - back), label: String(y - back) }));
+  const quarters: FilterOption[] = [4, 3, 2, 1].map((n) => ({
+    id: `${y}-q${n}`,
+    get label() {
+      return quarterLabel(n);
+    },
+  }));
+  const years: FilterOption[] = [0, 1, 2].map((back) => ({ id: String(y - back), label: String(y - back) }));
   return [...months, ...quarters, ...years];
 }

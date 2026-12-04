@@ -913,7 +913,20 @@
     "noBooks": "Aucun chéquier actif.",
     "saved": "Chèque enregistré.",
 
-    "uncalibrated": "Imprimante non calibrée. Imprimez sur papier ordinaire en taille réelle (100 %), puis confirmez le test de position par transparence."
+    "uncalibrated": "Imprimante non calibrée. Imprimez sur papier ordinaire en taille réelle (100 %), puis confirmez le test de position par transparence.",
+    "bankLinkTitle": "Rapprochement bancaire (débit effectif)",
+    "bankLinkedOn": "Débité sur le relevé le",
+    "bankLinkCandidates": "Ligne de débit bancaire correspondante",
+    "chooseBankLine": "Choisir une ligne du relevé",
+    "noBankLineCandidates": "Aucune ligne de débit correspondante dans un relevé équilibré.",
+    "linkBankLine": "Lier au relevé bancaire",
+    "unlinkBankLine": "Annuler le rapprochement bancaire",
+    "unlinkReason": "Motif de l’annulation du rapprochement",
+    "confirmUnlink": "Confirmer l’annulation et contre-passer",
+    "refMatch": "N° concordant",
+    "periodLocked": "La période comptable de ce débit est clôturée : annulation impossible.",
+    "vatDeclared": "Une déclaration de TVA a déjà été déposée jusqu’à la date de ce débit : annulation impossible.",
+    "bankLinkDateInvalid": "Date du relevé refusée : la date de débit ne peut pas être dans le futur ni antérieure à la date de remise ou à un rapprochement annulé précédent."
   },
   "portefeuille": {
     "columns": {
@@ -1209,6 +1222,7 @@
     "cash_movement": "Mouvement de caisse",
     "payment": "Paiement",
     "deposit": "Remise",
+    "issued_instrument": "Chèque / effet émis",
     "voidAction": "Annuler le relevé",
     "confirmVoid": "Confirmer l’annulation du relevé",
     "void": "Annulé",
@@ -1248,6 +1262,12 @@
     "saveInvalid": "Le relevé a été refusé : vérifiez la période (Du avant Au), les dates des lignes et qu’aucun montant n’est à 0, puis réessayez.",
     "saveDuplicate": "Ce relevé, ou une de ses lignes (même date, même montant, même libellé), est déjà enregistré sur ce compte. Ouvrez le relevé existant dans la liste ou annulez-le avant de recommencer.",
     "saveAccount": "Ce compte bancaire est introuvable ou archivé. Choisissez un autre compte.",
+    "linkIssued": "Lier un chèque ou effet émis",
+    "issuedPaper": "Chèque ou effet remis",
+    "chooseIssued": "Choisir un chèque ou effet",
+    "noIssuedCandidates": "Aucun chèque ou effet remis correspondant à ce débit sur ce compte.",
+    "confirmIssuedLink": "Lier et débiter",
+    "issuedLinkDateInvalid": "Date du relevé refusée : la date de débit ne peut pas être dans le futur ni antérieure à la date de remise ou à un rapprochement annulé précédent.",
     "header": {
       "start": "Indiquez la date de début du relevé (Du).",
       "end": "Indiquez la date de fin du relevé (Au).",

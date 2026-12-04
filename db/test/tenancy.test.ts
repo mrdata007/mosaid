@@ -61,26 +61,32 @@ describe('tenancy isolation', () => {
       t.asUser(owner, (q) =>
         q(`INSERT INTO memberships (company_id, user_id, role_id) VALUES ($1, $2, $3)`, [B.companyId, A.userIds.worker, B.roleIds.worker]),
       ),
-    ).rejects.toThrow(/row-level security/);
+    ).rejects.toThrow(/permission denied/);
   });
 
-  it("only A's owner may add a membership in A (office is rejected)", async () => {
+  it("1296: nobody adds a membership with a direct INSERT; the owner adds people through app.create_member", async () => {
     const newUser = await t.asAdmin((q) =>
       q<{ id: string }>(`INSERT INTO users (display_name) VALUES ('Nouveau') RETURNING id::text`),
     );
     const userId = newUser[0]!.id;
 
-    await expect(
-      t.asUser(ctx(A, 'office'), (q) =>
-        q(`INSERT INTO memberships (company_id, user_id, role_id) VALUES ($1, $2, $3)`, [A.companyId, userId, A.roleIds.worker]),
-      ),
-    ).rejects.toThrow(/row-level security/);
+    for (const role of ['office', 'admin', 'owner'] as const) {
+      await expect(
+        t.asUser(ctx(A, role), (q) =>
+          q(`INSERT INTO memberships (company_id, user_id, role_id) VALUES ($1, $2, $3)`, [A.companyId, userId, A.roleIds.office]),
+        ),
+      ).rejects.toThrow(/permission denied/);
+    }
+    const none = await t.asAdmin((q) =>
+      q<{ n: number }>('SELECT count(*)::int AS n FROM memberships WHERE company_id = $1 AND user_id = $2', [A.companyId, userId]),
+    );
+    expect(none[0]?.n).toBe(0);
 
-    await t.asUser(ctx(A, 'owner'), (q) =>
-      q(`INSERT INTO memberships (company_id, user_id, role_id) VALUES ($1, $2, $3)`, [A.companyId, userId, A.roleIds.worker]),
+    const made = await t.asUser(ctx(A, 'owner'), (q) =>
+      q<{ id: string }>(`SELECT app.create_member('Nouvelle personne', '+212690001296', $1)::text AS id`, [A.roleIds.office]),
     );
     const rows = await t.asAdmin((q) =>
-      q<{ n: number }>('SELECT count(*)::int AS n FROM memberships WHERE company_id = $1 AND user_id = $2', [A.companyId, userId]),
+      q<{ n: number }>('SELECT count(*)::int AS n FROM memberships WHERE company_id = $1 AND user_id = $2', [A.companyId, made[0]!.id]),
     );
     expect(rows[0]?.n).toBe(1);
   });
@@ -94,9 +100,8 @@ describe('tenancy isolation', () => {
     const before = await t.asUser(c, (q) => q<{ c: string | null }>('SELECT app.current_company_id()::text AS c'));
     expect(before[0]?.c).toBe(A.companyId);
 
-    await t.asUser(ctx(A, 'owner'), (q) =>
-      q('UPDATE memberships SET active = false WHERE company_id = $1 AND user_id = $2', [A.companyId, userId]),
-    );
+    // 1296: sessions no longer UPDATE memberships directly; the owner uses the op.
+    await t.asUser(ctx(A, 'owner'), (q) => q('SELECT app.set_member_active($1, false)', [userId]));
 
     const after = await t.asUser(c, (q) => q<{ c: string | null }>('SELECT app.current_company_id()::text AS c'));
     expect(after[0]?.c).toBeNull();

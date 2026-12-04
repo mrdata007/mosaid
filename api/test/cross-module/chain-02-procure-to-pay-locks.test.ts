@@ -390,8 +390,7 @@ describe('chain 02: procure to pay + cheque locks', () => {
     expect(Number(mine[0]!.ttcCentimes)).toBe(BILL_TTC);
   });
 
-  // KNOWN OPEN DEFECT — AUDIT P1-16 (new, chains 2026-12-02): VAT of a bill from a typed-total PO line never reaches the deductions list (0318:195). it.fails until fixed; the fix must turn this into a plain it().
-  it.fails('step 7b: same chain with the typed-total PO line (still sent by the web and site requests) -> its bill VAT must reach the relevé', async () => {
+  it('step 7b: same chain with the typed-total PO line (still sent by the web and site requests) -> its bill VAT must reach the relevé', async () => {
     // Same procure-to-pay path, PO line in the deprecated 0025 shape (TTC + VAT typed, no rate), paid by transfer.
     const po = (await data<{ id: string }>('purchase_orders.create', 'achats', {
       clientEventId: randomUUID(), supplierId: L.p.supplier,
@@ -425,10 +424,7 @@ describe('chain 02: procure to pay + cheque locks', () => {
     // The ledger books the deductible VAT on 34552 ...
     expect(netByAccount(lines)).toEqual({ '6111': 30000, '34552': 6000, '5141': -36000 });
     const [line] = await admin<{ rate: number | null }>('SELECT vat_rate_bp AS rate FROM supplier_invoice_lines WHERE supplier_invoice_id=$1', [bill]);
-    // DEFECT: VAT of a bill made from a typed-total PO line never reaches the relevé des déductions or the VAT return.
-    // The PO line has no rate (purchase_order_lines.vat_rate_bp NULL, price_source 'typed_total'), the bill line and its
-    // 34552 ledger line inherit NULL, and the relevé reads only rated 3455x lines:
-    // db/migrations/0318_ledger_vat_frozen_rates.sql:195 (`AND l.vat_rate_bp IS NOT NULL`). 60 DH of booked VAT go missing.
+    // The bill carries the one rate that reproduces the typed PO amounts, allowing the relevé to read its VAT posting.
     expect.soft(line!.rate, 'bill line from the PO carries a VAT rate').toBe(2000);
     const mine = (await deductions()).filter((d) => d.invoiceNo === 'FAC-CH02-TYPED');
     expect(mine.map((d) => [d.status, Number(d.vatCentimes), d.vatRateBp]), 'typed-total PO bill in the relevé').toEqual([['deducted', 6000, 2000]]);

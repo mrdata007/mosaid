@@ -91,7 +91,24 @@ export const peopleIssueCredentials = defineOp({
   stepUp: true,
 });
 
+/**
+ * Internal only (1086, lead 2026-12-03): after a successful owner-transfer request (caller = the owner) or
+ * confirm (caller = the new owner), the giving owner's verified e-mail for one security e-mail, once per
+ * event. null = nothing to send. The address never leaves the server (api/src/auth/owner-transfer-mail.ts).
+ */
+export const ownerTransferMailTo = defineOp({
+  name: 'company.owner_transfer_mail_to',
+  input: z.strictObject({ transferId: z.uuid(), event: z.enum(['requested', 'transferred']) }),
+  output: z.string().nullable(),
+});
+
 export const AUTH_INTERNAL_ENTRIES = [
+  registerOp(ownerTransferMailTo, {
+    sql: `SELECT app.owner_transfer_mail_to($1::uuid, $2::text) AS email`,
+    params: (i) => [i.transferId, i.event],
+    guard: 'member_no_shop',
+    map: (rows) => strOrNull(rows[0]?.email),
+  }),
   registerOp(enrolmentsCreate, {
     sql: `SELECT app.create_enrolment($1::uuid, $2::boolean, $3::text, $4::text, $5::text)::text AS id`,
     params: (i) => [i.forUserId, i.isShop, i.label, i.codeHash, i.shortCodeHash ?? null],

@@ -5,11 +5,11 @@ import { expect, it } from 'vitest';
 
 const src = new URL('../src/', import.meta.url);
 const sdk = /^(?:openai|@openai\/agents(?:-core|-openai|-realtime)?|@anthropic-ai\/(?:sdk|bedrock-sdk|vertex-sdk)|@google\/(?:genai|generative-ai)|@google-cloud\/(?:vertexai|aiplatform)|@azure\/openai|@ai-sdk\/(?:openai|anthropic|google(?:-vertex)?))(?:\/|$)/;
-const endpoint = /^(?:https?|wss):\/\/(?:api\.(?:anthropic\.com|openai\.com|elevenlabs\.io)|generativelanguage\.googleapis\.com|(?:[\w-]+-)?aiplatform\.googleapis\.com|[\w-]+\.openai\.azure\.com)(?:[/:]|$)/i;
-const localClient = /(?:^|\/)(?:ai\/(?:client|anthropic|gemini|openai)|voice(?:-chat)?\/(?:client|live|bridge|provider)|text-chat\/client|(?:inbox|notice-reader|finance)\/(?:client|model-reader|reader|store|worker))$/;
+const endpoint = /^(?:https?|wss):\/\/(?:api\.(?:anthropic\.com|openai\.com|elevenlabs\.io)|generativelanguage\.googleapis\.com|(?:[\w-]+-)?aiplatform\.googleapis\.com|[\w-]+\.openai\.azure\.com|bedrock-runtime\.[a-z0-9-]+\.amazonaws\.com)(?:[/:]|$)/i;
+const localClient = /(?:^|\/)(?:ai\/(?:client|anthropic|gemini|openai)|ai\/router\/(?:index|router|adapters\/[\w-]+)|ai\/eval\/harness|voice(?:-chat)?\/(?:client|live|bridge|provider)|text-chat\/client|(?:inbox|notice-reader|finance)\/(?:client|model-reader|reader|store|worker))$/;
 // These imports are just data. Every new export of a client module requires the channel by default.
-const dataOnly = new Set(['PRICED_MODELS', 'ModelRequest', 'ModelUsage', 'FinanceAgentMode', 'FunctionDeclaration']);
-const modelClientName = /(?:Model|Anthropic|Gemini|OpenAI|TextChat|Live)Client$|^(?:ModelDocReader|SpeechProvider|runFinanceWorker|runNoticeReader|runInboxOnce)$/;
+const dataOnly = new Set(['PRICED_MODELS', 'ModelRequest', 'ModelUsage', 'FinanceAgentMode', 'FunctionDeclaration', 'RouteTable', 'Price']);
+const modelClientName = /(?:Model|Anthropic|Gemini|OpenAI|TextChat|Live)Client$|^(?:ModelDocReader|SpeechProvider|runFinanceWorker|runNoticeReader|runInboxOnce|createRouter|realAdaptersFromEnv|ModelRouter|ChatAdapter|runEval)$/;
 const modelRoute = /^\/(?!\.well-known\/|admin\/v1\/ai\/usage(?:\/|$))(?:[^/?#]+\/)*(?:ai|assistant|chat|llm|models?|text-chat|voice(?:-chat)?|mcp|inbox-reader|notice-reader|finance-agent)(?:[/?#]|$)/i;
 const registrar = /^register(?:Ai|Model|Assistant|Chat|Voice(?:Chat)?|TextChat|Mcp|InboxReader|NoticeReader|FinanceAgent).*Routes?$/;
 
@@ -164,7 +164,12 @@ const HUMAN_SITES = [
 const PAY_NAMES = /\b(?:payroll|payslips|pay_runs|salary_advances)\.|\b(?:public\.(?:pay_runs|payslips|payslip_\w+|salary_advances|salary_advance_recoveries|pay_run_payments|payroll_transfer_batch\w*|ledger_payroll_settlement_events)|app\.(?:_?payroll_|salary_advances?_)|employee_pay_|pay_rubrics|employee_rib_|payroll_settings|payslip_mentions|pay_run_payments|payroll_transfer_batch|salary_advance_recoveries|ledger_payroll_settlement_events|renderPayslip|renderAdvanceReceiptPdf|(?:ledger_)?occasional_pay(?:ee|ment)|cnss_preetabli|pay_declarations|payroll_(?:dts|ir|opening)_|app\._dts_|dtsXml)\w*|\/v1\/payroll\//;
 
 const DYNAMIC_URLS = [
-  'ai/gemini.ts: fetch(url, init)',
+  'ai/gemini.ts: fetch(url, { ...init, redirect: \'error\' })',
+  // Model router (reviewed 2026-12-03): google.ts = fixed GOOGLE_GENERATE_BASE + a GEMINI_MODEL_RE model name;
+  // bedrock.ts = https://bedrock-runtime.<AWS_REGION_RE region>.amazonaws.com + a fixed path (model id
+  // checked by BEDROCK_MODEL_RE and URI-encoded). No environment variable can change either host.
+  'ai/router/adapters/bedrock.ts: fetch(url, { ...init, redirect: \'error\' })',
+  'ai/router/adapters/google.ts: fetch(url, { ...init, redirect: \'error\' })',
   'text-chat/client.ts: fetch(url, init)',
   'voice-chat/live.ts: new WebSocket(url, { headers } as unknown as string[])',
 ];
@@ -290,6 +295,7 @@ it('rejects new unmarked SDKs, adapters and HTTP routes even when a comment or u
     "export function registerAssistantRoutes(app) { app.post(importedPath, handle); }",
     "const path = '/v1/reports/assistant'; api.route({method:'POST', url:path, handler});",
     "api.post('/v1/chat/turn', handle);", "fetch('https://api.openai.com/v1/responses');",
+    "import { createRouter } from '../../ai/router/index.js';", "fetch('https://bedrock-runtime.eu-west-3.amazonaws.com/model/x/converse');",
   ]) expect(inspect(file, unused + code), code).toMatchObject({ model: true, marked: false });
   const route = "app.get('/v1/ai/new', read); ";
   expect(inspect(file, route + "import { runOp } from '../../executor.js'; runOp({ aiChannel: false }, op);").marked).toBe(false);

@@ -107,10 +107,12 @@ function usePerson(id: string | null) {
  */
 function useRoleOptions(): Option[] {
   const q = useOp(rolesAssignable, {});
-  return (q.data ?? []).map((r) => ({
-    value: r.id,
-    label: r.draftOnly ? i18n.t('users.shopRole', { ns: 'parametres', name: roleLabel(r.name) }) : roleLabel(r.name),
-  }));
+  return (q.data ?? [])
+    .filter((r) => !r.isOwner)
+    .map((r) => ({
+      value: r.id,
+      label: r.draftOnly ? i18n.t('users.shopRole', { ns: 'parametres', name: roleLabel(r.name) }) : roleLabel(r.name),
+    }));
 }
 
 /** The role is changed only on a person the caller may manage (never an owner, never archived). */
@@ -135,6 +137,7 @@ export function personActions(p: Person | null): FormAction<Person>[] {
         primary: true,
         confirm: { titleKey: k('actions.unlockNowTitle'), bodyKey: k('actions.unlockNowBody'), values: (x) => ({ name: x.displayName }) },
         run: (c, x) => c.callOp(peopleUnlockNow, { userId: x.userId }),
+        errorKeys: { owner_transfer_pending: k('errors.ownerTransferPending') },
       });
     else if (p.locked) out.push({ id: 'unlock', labelKey: k('actions.unlock'), needs: MANAGE, dialog: UnlockDialog, primary: true });
     else if (p.hasPin) out.push({ id: 'reset', labelKey: k('actions.reset'), needs: MANAGE, dialog: ResetPinDialog });
@@ -147,6 +150,7 @@ export function personActions(p: Person | null): FormAction<Person>[] {
         primary: !p.locked,
         confirm: { titleKey: k('actions.unlockPasswordTitle'), bodyKey: k('actions.unlockPasswordBody'), values: (x) => ({ name: x.displayName }) },
         run: (c, x) => c.callOp(peopleUnlockPassword, { userId: x.userId }),
+        errorKeys: { owner_transfer_pending: k('errors.ownerTransferPending') },
       });
   }
   return out;
@@ -166,7 +170,7 @@ export const USER_FORM: FormDef<Person, PersonDraft> = {
     if (d.roleId !== rec.roleId) await client.callOp(peopleSetRole, { userId: rec.userId, roleId: d.roleId });
     return rec.userId;
   },
-  saveErrorKeys: { forbidden_role: k('errors.forbidden'), draft_only_role: k('errors.draftOnly'), last_owner: k('errors.lastOwner'), role_inactive: k('errors.roleInactive') },
+  saveErrorKeys: { forbidden_role: k('errors.forbidden'), owner_role_not_assignable: k('errors.owner_role_not_assignable'), draft_only_role: k('errors.draftOnly'), last_owner: k('errors.lastOwner'), role_inactive: k('errors.roleInactive'), owner_transfer_pending: k('errors.ownerTransferPending') },
   canEdit: (p) => p === null || (p.manageable && p.active && !p.isOwner),
   status: () => '',
   steps: [],
@@ -193,7 +197,7 @@ export const USER_FORM: FormDef<Person, PersonDraft> = {
     return [
       ...edits,
       p.active
-        ? { id: 'archive', labelKey: k('actions.archive'), needs: MANAGE, confirm: { titleKey: k('actions.archiveTitle'), bodyKey: k('actions.archiveBody'), values: (x) => ({ name: x.displayName }) }, run: (c, x) => c.callOp(peopleSetActive, { userId: x.userId, active: false }), errorKeys: { last_owner: k('errors.lastOwner') } }
+        ? { id: 'archive', labelKey: k('actions.archive'), needs: MANAGE, confirm: { titleKey: k('actions.archiveTitle'), bodyKey: k('actions.archiveBody'), values: (x) => ({ name: x.displayName }) }, run: (c, x) => c.callOp(peopleSetActive, { userId: x.userId, active: false }), errorKeys: { last_owner: k('errors.lastOwner'), owner_transfer_pending: k('errors.ownerTransferPending') } }
         : { id: 'unarchive', labelKey: k('actions.unarchive'), needs: MANAGE, run: (c, x) => c.callOp(peopleSetActive, { userId: x.userId, active: true }) },
     ];
   },

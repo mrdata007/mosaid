@@ -58,7 +58,11 @@
     "passwordLockedFor_other": "تم حظر {{name}} لمدة {{count}} دقيقة (5 كلمات مرور خاطئة)",
     "passwordLockedUntilUnlocked": "تم حظر {{name}} إلى حين رفع الحظر (كلمات مرور خاطئة)",
     "passwordChanged": "غيّر {{name}} كلمة المرور الخاصة به",
-    "emailCleared": "تم تأكيد بريدك الإلكتروني من طرف حساب آخر: اختر بريداً آخر في ملفي الشخصي"
+    "emailCleared": "تم تأكيد بريدك الإلكتروني من طرف حساب آخر: اختر بريداً آخر في ملفي الشخصي",
+    "ownerTransferInitiated": "تم طلب نقل الملكية إلى {{name}}. إذا لم تكن أنت، فألغه من الإعدادات.",
+    "ownerTransferRequested": "يقترح عليك {{name}} أن تصبح المالك",
+    "ownerTransferCancelled": "ألغى {{name}} طلب نقل الملكية",
+    "ownerTransferred": "أصبح {{name}} المالك الآن"
   },
   "search": {
     "menu": "البحث عن سجل (Ctrl+K)",
