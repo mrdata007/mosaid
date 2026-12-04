@@ -473,6 +473,98 @@ describe('RH keyword gatekeeper (no AI model)', () => {
     expect(capsRes.gate).toBe('clear');
     expect(extractPdfTextLayer(pdfOf(pdfStream(4, '', Buffer.from(caps, 'latin1'))))).toContain('FACTURE ET DEVIS BT 2026');
   });
+
+  // Fable round 3 (head 4c0c8151): structural rule. A text stream only counts toward 'clear' when every
+  // byte was consumed as a known token and every shown string is readable.
+  it('Fable round 3: a text stream where the tokenizer loses its place, or with any unreadable shown string, is never clear', async () => {
+    const pdfOf = (...streams: Buffer[]) => Buffer.concat([PDF_HEAD, ...streams, PDF_EOF]);
+    const invoiceStream = pdfStream(4, '/Filter /FlateDecode', flateLatin(plainContent(INVOICE_LINES)));
+    const payslipOps = PAYSLIP_LINES.map((l) => `(${escPdf(l)}) Tj 0 -16 Td`).join('\n');
+    const binImage = (len: number) => {
+      const b = Buffer.alloc(len);
+      for (let k = 0; k < len; k++) b[k] = (k * 131 + 7) & 0xff;
+      return b.toString('latin1').replace(/EI/g, 'E!');
+    };
+    const verdict = async (body: string, flate = true) =>
+      evaluateHrGate({ mime: 'application/pdf', bytes: pdfOf(invoiceStream, pdfStream(5, flate ? '/Filter /FlateDecode' : '', flate ? flateLatin(body) : Buffer.from(body, 'latin1'))) });
+    const notClear = (name: string, r: { gate: string }) => expect([name, r.gate === 'clear']).toEqual([name, false]);
+
+    // Item 1: losing place in the stream.
+    const lostCases: Array<[string, string]> = [
+      ['inline image, no white space before EI', `q BI /W 4 /H 4 /BPC 8 /CS /G ID ${binImage(16)}EI Q\nBT /F1 11 Tf 50 700 Td\n${payslipOps}\nET`],
+      ['3 KB inline image, no white space before EI', `q BI /W 64 /H 48 /BPC 8 /CS /G ID ${binImage(3072)}EI Q\nBT /F1 11 Tf 50 700 Td\n${payslipOps}\nET`],
+      ['inline image without any EI', `q BI /W 4 /H 4 /BPC 8 /CS /G ID ${binImage(16)}\nBT /F1 11 Tf 50 700 Td\n${payslipOps}\nET`],
+      ['stray "<" operand', `q <\nBT /F1 11 Tf 50 700 Td\n${payslipOps}\nET Q`],
+      ['literal never closed', `BT /F1 11 Tf 50 700 Td (Releve\n${payslipOps.replace(/[()]/g, '')}\nET`],
+      ['array never closed', `BT /F1 11 Tf 50 700 Td [(Releve) -20\n${payslipOps.replace(/[()]/g, '')}\nET`],
+      ['unknown operator', `BT /F1 11 Tf 50 700 Td (Releve des operations) Tj 0 -16 Td (Montant 1 200,00 DH) Tj XYZ (Total net) Tj ET`],
+    ];
+    for (const [name, body] of lostCases) {
+      notClear(name, await verdict(body));
+      notClear(`${name} (unfiltered)`, await verdict(body, false));
+    }
+    const noHrTerms = await verdict('BT /F1 11 Tf (Releve des operations du mois) Tj ( Total 1 200,00) Tj ET q <\nBT /F1 11 Tf (Montant total du releve) Tj ET Q');
+    expect([noHrTerms.gate, noHrTerms.reason]).toEqual(['unknown', 'pdf_unread_stream']);
+
+    // A binary embedded font program next to the invoice carries no text signature and is not judged.
+    const font = Buffer.alloc(60_000);
+    for (let k = 0; k < font.length; k++) font[k] = (k * 2654435761) >>> 24;
+    const withFont = await evaluateHrGate({
+      mime: 'application/pdf',
+      bytes: pdfOf(invoiceStream, pdfStream(6, '/Length1 60000 /Filter /FlateDecode', deflateSync(font))),
+    });
+    expect(withFont.gate).toBe('clear');
+
+    // Item 2: ONE stream = readable invoice lines + payslip lines in coded fonts.
+    const code = (ch: string) => (ch === ' ' ? 1 : (ch.toLowerCase().charCodeAt(0) % 26) + 2);
+    const readable = INVOICE_LINES.map((l) => `(${escPdf(l)}) Tj 0 -16 Td`).join('\n');
+    const codedHex = PAYSLIP_LINES.map((l) => `<${[...l].map((c) => code(c).toString(16).padStart(2, '0')).join('')}> Tj 0 -16 Td`).join('\n');
+    const codedHigh = PAYSLIP_LINES.map((l) => `(${escPdf([...l].map((c) => String.fromCharCode(160 + (c.charCodeAt(0) % 90))).join(''))}) Tj 0 -16 Td`).join('\n');
+    for (const [name, coded] of [['1-byte hex low codes', codedHex], ['codes 160..249', codedHigh]] as const) {
+      const r = await evaluateHrGate({
+        mime: 'application/pdf',
+        bytes: pdfOf(pdfStream(4, '/Filter /FlateDecode', flateLatin(`BT /F1 11 Tf 50 780 Td\n${readable}\n/F2 11 Tf\n${coded}\nET`))),
+      });
+      expect([name, r.gate, r.reason]).toEqual([name, 'unknown', 'unrecognised_text']);
+    }
+    // Real French with accents (UTF-8 or WinAnsi bytes) stays readable.
+    const accents = 'BT /F1 11 Tf ' + [...INVOICE_LINES, 'Échéance : réglée à réception', 'Désignation : élément préfabriqué'].map((l) => `(${escPdf(Buffer.from(l, 'latin1').toString('latin1'))}) Tj`).join(' ') + ' ET';
+    expect((await evaluateHrGate({ mime: 'application/pdf', bytes: pdfOf(pdfStream(4, '', Buffer.from(accents, 'latin1'))) })).gate).toBe('clear');
+  });
+
+  it('Fable round 3 fuzz: random truncation or garbage inserted into a payslip stream next to an invoice is never clear', async () => {
+    let seed = 20261204;
+    const rnd = () => (seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff;
+    const invoiceStream = pdfStream(4, '/Filter /FlateDecode', flateLatin(plainContent(INVOICE_LINES)));
+    const payslip = plainContent(PAYSLIP_LINES);
+    const firstOperator = payslip.indexOf('BT') + 2;
+    const pool = ['(', ')', '<', '>', '[', ']', '{', '}', '/', '%', 'ID', 'EI', 'BT', 'ET', ' Tj ', '\\', '\x00', '\x01', '\x1f', '\x7f', '\xff', '\x95', 'q', 'Q'];
+    const tally: Record<string, number> = {};
+    for (let k = 0; k < 300; k++) {
+      let body: string;
+      if (k % 3 === 0) {
+        // Truncated anywhere after the BT operator (what is left of the payslip is still in the file).
+        body = payslip.slice(0, firstOperator + Math.floor(rnd() * (payslip.length - firstOperator)));
+      } else {
+        body = payslip;
+        const inserts = 1 + Math.floor(rnd() * 3);
+        for (let x = 0; x < inserts; x++) {
+          const at = Math.floor(rnd() * body.length);
+          let junk = '';
+          const len = 1 + Math.floor(rnd() * 6);
+          for (let y = 0; y < len; y++) junk += rnd() < 0.5 ? pool[Math.floor(rnd() * pool.length)] : String.fromCharCode(Math.floor(rnd() * 256));
+          body = body.slice(0, at) + junk + body.slice(at);
+        }
+      }
+      const flate = k % 2 === 0;
+      const stream = pdfStream(5, flate ? '/Filter /FlateDecode' : '', flate ? flateLatin(body) : Buffer.from(body, 'latin1'));
+      const r = await evaluateHrGate({ mime: 'application/pdf', bytes: Buffer.concat([PDF_HEAD, invoiceStream, stream, PDF_EOF]) });
+      tally[r.gate] = (tally[r.gate] ?? 0) + 1;
+      if (r.gate === 'clear') expect({ k, body: JSON.stringify(body).slice(0, 400) }).toBe('never clear');
+    }
+    expect(tally.clear ?? 0).toBe(0);
+    expect((tally.hr ?? 0) + (tally.unknown ?? 0)).toBe(300);
+  });
 });
 
 describe('Public upload HTTP endpoints (/v1/public/inbox-upload/:token)', () => {
