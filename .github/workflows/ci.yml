@@ -188,7 +188,9 @@ jobs:
   screens:
     name: Screen tests (Windows, Playwright)
     # The saved screenshots are made on Windows; Linux draws text differently.
-    if: github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch'
+    # Also on pushes to main, so a picture that drifted after a merge is seen at once. Nothing waits for this job
+    # (the Deploy workflow does not read CI results), so a red run there is a warning, not a stop.
+    if: github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch' || github.event_name == 'push'
     runs-on: windows-latest
     timeout-minutes: 60
     steps:
