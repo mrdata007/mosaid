@@ -35,6 +35,7 @@
     "forbidden": "Vous n'avez pas l'autorisation pour cette action.",
     "notFound": "Cet enregistrement n'existe pas ou n'est plus disponible.",
     "busy": "Le serveur est très sollicité en ce moment. Réessayez dans un instant.",
+    "recoveryNumberingHold": "La numérotation est suspendue après la restauration. Attendez la vérification du registre avant d’émettre de nouveaux documents.",
     "generic": "Une erreur est survenue. Réessayez.",
     "export_too_large": "Export trop volumineux (plus de 50 000 lignes) : affinez vos filtres.",
     "export_unavailable": "L'export n'est pas disponible pour le moment. Réessayez dans un instant.",

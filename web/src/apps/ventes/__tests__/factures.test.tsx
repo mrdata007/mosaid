@@ -323,6 +323,18 @@ describe('V5 screens', () => {
     expect(list.textContent).not.toMatch(/Votre société/);
   });
 
+  it('explains the restored numbering hold when the owner confirms a draft', async () => {
+    const { user, calls } = renderAt(`/a/ventes/factures/${FORM_INVOICES.draft}`, {
+      invoicing: { live: true },
+      first: [{ op: invoicesPost, answer: () => ({ status: 409, body: { code: 'recovery_numbering_hold' } }) }],
+    });
+    await user.click(await screen.findByRole('button', { name: 'Confirmer' }));
+    await confirmSheet(user);
+    const alert = await screen.findByText(/La num\u00e9rotation est suspendue apr\u00e8s la restauration/);
+    expect(alert.closest('[role="alert"]')).toBeInTheDocument();
+    expect(calls('invoices.post')).toHaveLength(1);
+  });
+
   it('Confirmer on a live company: posted, number in the title, Comptabilisé, Montant dû from the server', async () => {
     const { user, calls } = renderAt(`/a/ventes/factures/${FORM_INVOICES.draft}`, { invoicing: { live: true } });
     await user.click(await screen.findByRole('button', { name: 'Confirmer' }));

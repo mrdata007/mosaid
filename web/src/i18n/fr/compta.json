@@ -856,6 +856,7 @@
     "billChanged": "Cette facture a déjà été réglée ou réservée. Vérifiez son solde avant d’imprimer.",
     "settlementChanged": "Le montant net ne correspond plus à la retenue à la source. Vérifiez le règlement.",
     "numberChanged": "Ce numéro de formule n’est plus disponible. Vérifiez le carnet.",
+    "recoveredPaperBlocked": "Ce numéro est bloqué après la restauration.",
     "stateChanged": "Le papier a changé d’état. Consultez son dernier résultat.",
     "liveRegister": "Imprimer ou suivre un papier enregistré",
     "savedPaper": "Papier enregistré",

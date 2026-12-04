@@ -154,6 +154,7 @@ done
 
 say "7. systemd units"
 for u in mosaid.service mosaid-backup.service mosaid-backup.timer mosaid-backup-check.service mosaid-backup-check.timer \
+         mosaid-issue-register.service mosaid-issue-register.timer mosaid-issue-register-check.service mosaid-issue-register-check.timer \
          mosaid-purge-drive.service mosaid-purge-drive.timer mosaid-purge-demo-requests.service mosaid-purge-demo-requests.timer \
          mosaid-mail.service mosaid-mail.timer mosaid-health-beat.service mosaid-health-beat.timer \
          mosaid-import-notices.service mosaid-import-notices.timer          mosaid-notice-reader.service mosaid-notice-reader.timer \
@@ -163,7 +164,7 @@ for u in mosaid.service mosaid-backup.service mosaid-backup.timer mosaid-backup-
 done
 chmod +x "$HERE/mosaid.sh" "$HERE/scripts/"*.sh
 systemctl daemon-reload
-systemctl enable mosaid.service mosaid-backup.timer mosaid-backup-check.timer mosaid-purge-drive.timer mosaid-purge-demo-requests.timer mosaid-health-beat.timer mosaid-appdown.timer >/dev/null
+systemctl enable mosaid.service mosaid-backup.timer mosaid-backup-check.timer mosaid-issue-register.timer mosaid-issue-register-check.timer mosaid-purge-drive.timer mosaid-purge-demo-requests.timer mosaid-health-beat.timer mosaid-appdown.timer >/dev/null
 # The finance agent timer is copied but NOT enabled (the agent ships OFF); the lead runs `deploy/mosaid.sh finance-agent-switch on`.
 systemctl start mosaid-backup.timer mosaid-backup-check.timer mosaid-purge-drive.timer mosaid-purge-demo-requests.timer mosaid-health-beat.timer mosaid-appdown.timer
 # Nightly public tender notice import: only once its database login is set (DATABASE_NOTICE_URL in the env
@@ -189,6 +190,9 @@ if ! MOSAID_ENV_FILE="$ENV_FILE" "$HERE/mosaid.sh" up; then
   exit 1
 fi
 systemctl start mosaid.service
+systemctl start mosaid-issue-register.timer mosaid-issue-register-check.timer
+MOSAID_ENV_FILE="$ENV_FILE" "$HERE/mosaid.sh" issue-register publish || echo "   issued-number register publication failed; check the backup box settings"
+MOSAID_ENV_FILE="$ENV_FILE" "$HERE/mosaid.sh" check-issue-register || echo "   issued-number register health check failed"
 MOSAID_ENV_FILE="$ENV_FILE" "$HERE/mosaid.sh" smoke || echo "   smoke test failed: if DNS was not ready, wait and run: sudo deploy/mosaid.sh smoke"
 
 say "admin dashboard https://$(val ADMIN_DOMAIN): 3 steps by hand (docs/deploy/README.md, section Admin dashboard)"

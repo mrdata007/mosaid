@@ -1,0 +1,10 @@
+[Unit]
+Description=Publish the Mosaid issued-number register every five minutes
+
+[Timer]
+OnCalendar=*-*-* *:0/5:00
+AccuracySec=5s
+Persistent=true
+
+[Install]
+WantedBy=timers.target

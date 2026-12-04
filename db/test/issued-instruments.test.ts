@@ -341,6 +341,34 @@ it('validates withheld tax before print and gives exactly 100,000 for a 120,000 
   expect((await getBook(id)).leaves[1]?.state).toBe('reserved');
 });
 
+it('holds new physical numbers and restored cheque and LCN leaves, including an unsent print', async () => {
+  const cheque = await book();
+  const paper = await save(draft(cheque));
+  const startPaper = await save(draft(cheque));
+  const lcn = await book({ kind: 'lcn' });
+  const handwritten = await save(draft(lcn, { supplier_id: a.p.supplier, due_date: '2099-07-01' }));
+  const [profile] = await db.asAdmin(q => q<{ id: string }>(`INSERT INTO printer_profiles
+    (company_id,kind,bank_scope,printer,layout_id,settings,accounts,scale_ok_at,position_leaf_ok_at)
+    SELECT a.company_id,'cheque','007','Recovery',l.id,'{}',jsonb_build_object(a.id::text,encode(sha256(a.rib_enc),'hex')),now(),now()
+    FROM bank_accounts a CROSS JOIN instrument_layouts l WHERE a.id=$1 AND l.kind='cheque' AND l.company_id IS NULL RETURNING id`, [account]));
+  const begin = (paperId: string, number: string) => withPin<{ id: string }>(
+    'SELECT app.instrument_live_begin($1,$2,$3,NULL,NULL) AS id', [paperId, profile!.id, number]);
+  const [job] = await begin(paper, '0000100');
+  const give = () => withPin("SELECT app.instrument_give($1,$2,'0000100',true,NULL,NULL)", [randomUUID(), handwritten]);
+  await db.db.exec('CREATE SCHEMA numbering_recovery_hold');
+  try {
+    await expect(book()).rejects.toThrow('recovery_numbering_hold');
+    await expect(save(draft(cheque))).rejects.toThrow('recovery_numbering_hold');
+    await expect(begin(startPaper, '0000101')).rejects.toThrow('recovery_numbering_hold');
+    await expect(query(a.as('achats'), 'SELECT app.instrument_print_open($1)', [job!.id])).rejects.toThrow('recovery_numbering_hold');
+    await expect(give()).rejects.toThrow('recovery_numbering_hold');
+    expect((await getBook(cheque)).leaves.map(leaf => leaf.state)).toEqual(['printing', 'reserved', 'free', 'free', 'free']);
+  } finally {
+    await db.db.exec('DROP SCHEMA numbering_recovery_hold');
+  }
+  await expect(query(a.as('achats'), 'SELECT app.instrument_print_open($1)', [job!.id])).resolves.toHaveLength(1);
+});
+
 it('declares a handwritten LCN on the confirmed number exactly once, without a print job', async () => {
   const id = await book({ kind:'lcn' });
   const paper = await save(draft(id,{ supplier_id:a.p.supplier,due_date:'2099-07-01' }));

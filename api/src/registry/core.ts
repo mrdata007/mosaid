@@ -61,6 +61,7 @@ export const CORE_ENTRIES = [
   registerOp(meCompany, {
     sql: `SELECT c.id::text AS id, c.name, c.invoicing_live, c.lock_confirmed_orders, app.company_prices_include_vat() AS prices_include_vat,
                  c.invoice_number_format, app.is_owner() AS is_owner, c.construction_pack,
+                 app.recovery_numbering_notice() AS recovery_numbering_notice,
                  app.payroll_enabled() AS payroll_enabled, app.payroll_in_plan() AS payroll_available,
                  app.cash_forecast_enabled() AS cash_forecast,
                  app.customer_portal_enabled() AS customer_portal, app.customer_portal_in_plan() AS customer_portal_available, c.portal_code,
@@ -89,6 +90,7 @@ export const CORE_ENTRIES = [
         portalCode: r.portal_code === null || r.portal_code === undefined ? null : String(r.portal_code),
         invoicingStatus: r.invoicing_status as never,
         invoicingAutoNotice: r.invoicing_auto_notice === true,
+        ...(r.recovery_numbering_notice === true ? { recoveryNumberingHold: true as const } : {}),
         // 0727: one jsonb from app.company_cost_basis_status() (any member)
         ...costBasisOf(r.cost_basis_status),
       };

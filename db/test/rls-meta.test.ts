@@ -223,6 +223,24 @@ describe('RLS meta', () => {
     })));
   });
 
+  it('keeps recovery evidence private with tenant-scoped internal reads', async () => {
+    const rows = await t.asAdmin(q => q(`
+      SELECT c.relname AS name, c.relrowsecurity AS rls,
+             has_any_column_privilege('app_user',c.oid,'SELECT,INSERT,UPDATE,REFERENCES') AS app_access,
+             has_any_column_privilege('app_auth',c.oid,'SELECT,INSERT,UPDATE,REFERENCES') AS auth_access,
+             has_table_privilege('app_owner',c.oid,'SELECT') AS runtime_read,
+             p.polroles = ARRAY['app_owner'::regrole::oid] AS runtime_policy
+        FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
+        LEFT JOIN pg_policy p ON p.polrelid=c.oid
+       WHERE n.nspname='numbering_register' AND c.relkind='r' ORDER BY c.relname`));
+    expect(rows).toEqual(['contract_floors','document_floors','last_export','ledger_numbers','physical_numbers','recovery_audit','retired_test_companies','writer']
+      .map(name => {
+        const evidence = !['last_export','recovery_audit','retired_test_companies','writer'].includes(name);
+        return { name, rls: true, app_access: false, auth_access: false, runtime_read: evidence,
+          runtime_policy: evidence ? true : null };
+      }));
+  });
+
   it('keeps the attendance card history writers private with fixed search paths', async () => {
     const names = [
       '_record_attendance_card_rate',

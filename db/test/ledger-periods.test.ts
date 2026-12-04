@@ -227,6 +227,18 @@ describe('legal numbers, one month at a time', () => {
     await expect(lock(off, 2025, 3)).rejects.toThrow('ledger_not_live');
   });
 
+  it('refuses to number the restored journal during a month lock', async () => {
+    await t.db.exec('CREATE SCHEMA numbering_recovery_hold');
+    try {
+      await expect(lock(N, 2025, 3)).rejects.toThrow('recovery_numbering_hold');
+      const march = await entries(N, "e.entry_date < '2025-04-01'");
+      expect(march).toHaveLength(5);
+      expect(march.every(e => e.number === null)).toBe(true);
+    } finally {
+      await t.db.exec('DROP SCHEMA numbering_recovery_hold');
+    }
+  });
+
   it('March: VT numbers 1, 2, 3 in (date, seq) order, ST 1, 2; the same event again -> the same log row', async () => {
     marchLog = await val<string>(owner(N), 'SELECT app.lock_period_once($1, 2025, 3)::text AS v', [marchEvent]);
     expect(await countOf(marchLog)).toBe(5);
@@ -803,6 +815,14 @@ describe('year close, a-nouveaux, reopen', () => {
     await expect(reopenYear(Y, yr, 'x', randomUUID(), 'finance')).rejects.toThrow('forbidden_role');
     await expect(reopenYear(Y, yr, ' ')).rejects.toThrow('invalid_event');
     const ev = randomUUID();
+    await t.db.exec('CREATE SCHEMA numbering_recovery_hold');
+    try {
+      await expect(reopenYear(Y, yr, 'revoir les stocks', ev)).rejects.toThrow('recovery_numbering_hold');
+      const uncovered = await entries(Y, "e.source_type = 'period_reversal'");
+      expect(uncovered).toHaveLength(0);
+    } finally {
+      await t.db.exec('DROP SCHEMA numbering_recovery_hold');
+    }
     const log = await reopenYear(Y, yr, 'revoir les stocks', ev);
     expect(await reopenYear(Y, yr, 'revoir les stocks', ev)).toBe(log);
     const rev = await entries(Y, `e.source_type = 'period_reversal' AND e.source_event = $2`, [`reopen:${log}`]);

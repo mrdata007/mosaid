@@ -422,6 +422,165 @@ imports** — toutes les heures, `npm run purge-imports` (api, connexion de migr
 90 jours. *Go-live needs an hourly timer for `purge-imports`; the repository schedules nothing (no
 unit file yet).*
 
+### Registre hors site des numéros émis / Off-site issued-number register
+
+Toutes les cinq minutes et après chaque sauvegarde nocturne, Mosaid envoie à `BACKUP_REMOTE` le plus grand
+numéro connu de chaque série de chaque société. Une série correspond à un type de document et une
+année, à une famille de pièces et un marché, à un journal et un exercice, ou à un carnet de chèques
+ou de LCN. Les carnets comprennent les formules réservées, imprimées, émises ou annulées. Un objet
+chiffré et authentifié couvre les sociétés de cette installation. Conservez `FILES_MASTER_KEY` avec
+les autres clés de reprise. Les révisions de suivi portent une heure d’observation UTC, actualisée
+même quand aucun numéro n’a été émis. Le transfert vérifie l’objet relu sur la boîte.
+
+L’émetteur continue à numéroter pendant une panne de la boîte. Un échec de publication déclenche une
+alerte et le minuteur réessaie. La sauvegarde de la base déjà transférée reste disponible. La boîte
+doit prendre en charge le renommage ou la copie côté serveur. La limite par objet chiffré est de
+64 Mio. Une erreur de taille ou de transfert apparaît dans le journal du service.
+
+`deploy/install.sh`, appelé par le déploiement, installe les quatre unités systemd, démarre
+les deux minuteurs, lance une première publication et vérifie son état. Le contrôle indépendant
+s’exécute chaque minute. À chaque passage sur l’émetteur, il dépose sur la boîte un petit
+signal de vie horodaté et authentifié. Ce signal reste indépendant du transfert des numéros,
+y compris quand le minuteur de publication est arrêté.
+
+Le contrôle alerte si le minuteur de publication est arrêté ou si la dernière
+observation vérifiée sur la boîte date de plus de 15 minutes. Consultez
+`journalctl -u mosaid-issue-register -u mosaid-issue-register-check`.
+Le test de fumée et le champ `issueRegister.status` de `/healthz` indiquent `healthy`, `stale`,
+`timer_stopped`, `unverified` ou `held`. Ce dernier état désigne une cible restaurée encore
+bloquée. Le contrôle de disponibilité de l’API continue de vérifier la base. Une URL de supervision
+extérieure peut également être configurée dans `ISSUE_REGISTER_HEARTBEAT_URL`. Le signal de vie
+sur la boîte utilise les paramètres de sauvegarde existants.
+
+### Réouverture de la numérotation après perte de la source / Source-lost numbering recovery
+
+Restaurez le dump choisi sur un projet isolé et une base vide. Le chargeur enregistre le nom du
+projet, son usage et l’heure UTC du dump vérifié avant de valider la restauration. Le contrôle du
+Drive, y compris en mode base seule, laisse la numérotation bloquée. Le propriétaire voit cet état
+sur Accueil. Lors d’une vraie bascule, isolez l’ancien émetteur de tout trafic avant de rouvrir
+le nouveau. Un exercice conserve ses propres volumes et son accès en lecture au registre de production.
+
+Sur le serveur de remplacement, dans un shell d’administration, choisissez les noms réels du
+projet et du fichier d’environnement de la cible. Préparez les rôles et les images comme pour une
+installation neuve. Pour une reprise réelle, chargez la base sur ce projet vide avec les commandes
+suivantes. Pour un exercice, utilisez `deploy/scripts/restore-drill.sh`, qui inscrit l’usage
+`drill`. Les deux procédures acceptent `RESTORE_DUMP` et le mode explicite `RESTORE_DB_ONLY`
+décrit plus bas.
+
+```bash
+export MOSAID_PROJECT=mosaid-reprise
+export MOSAID_ENV_FILE=/etc/mosaid/reprise.env
+export RESTORE_DUMP=mosaid-AAAAMMJJTHHMMSSZ.dump.age
+export AGE_IDENTITY_FILE=/chemin/prive/backup-key.txt
+umask 077
+dc=(docker compose -p "$MOSAID_PROJECT" --env-file "$MOSAID_ENV_FILE" -f deploy/docker-compose.prod.yml)
+"${dc[@]}" up -d --wait db
+export AGE_IDENTITY="$(awk '/^AGE-SECRET-KEY-/{print; exit}' "$AGE_IDENTITY_FILE")"
+"${dc[@]}" run --rm -T -e AGE_IDENTITY -e RESTORE_DUMP -e RESTORE_DB_ONLY \
+  -e "MOSAID_OPS_PROJECT=$MOSAID_PROJECT" -e MOSAID_RESTORE_PURPOSE=recovery ops /srv/deploy/restore.sh
+unset AGE_IDENTITY
+"${dc[@]}" up -d --wait api
+```
+
+**Avec le registre hors site.** Sur la cible restaurée et migrée, lancez la commande suivante.
+Elle affiche en UTC l’heure de publication du registre, la dernière heure d’activité connue de la
+source et l’écart entre les deux. Cette dernière heure est la plus récente parmi le dump restauré,
+les sauvegardes et manifestes hors site et le signal de vie indépendant. Le serveur source peut
+rester indisponible.
+
+```bash
+deploy/mosaid.sh issue-register resume
+```
+
+Vérifiez ces heures et saisissez `yes` pour confirmer la réouverture. Si les données ont changé
+pendant votre lecture, la commande affiche le nouveau bilan et garde la numérotation bloquée.
+Pour une exécution sans terminal, relancez la commande avec `--confirm` après lecture du bilan.
+Une publication antérieure au dump ou en retard de **plus de 15 minutes** sur la dernière activité
+connue maintient le blocage, même avec `--confirm`. Par exemple, un registre publié à 08 h 05 pour
+un dump de 08 h est périmé si le dernier signal de vie date de 11 h 05. Pour un registre
+utilisable, la reprise retient le maximum
+du dump et du registre pour chaque série. Si les pièces ou un carnet attestent d’émissions plus
+récentes, ajoutez leurs numéros avec le fichier contrôlé.
+
+**Avec le fichier du lead.** Utilisez ce chemin si le registre manque, est illisible ou périmé,
+si les données d’activité hors site sont illisibles, ou si le dump précède l’installation du registre.
+Pour un manifeste Drive de plus de 64 Mio, la commande lit l’heure dans l’en-tête produit par Mosaid.
+Si elle ne reconnaît pas cet en-tête, elle demande aussi le fichier contrôlé. Générez un inventaire
+propre à cette restauration dans un répertoire privé.
+
+```bash
+umask 077
+deploy/mosaid.sh issue-register counters-template > counters.json
+```
+
+Rapprochez chaque ligne avec les pièces émises et les carnets physiques jusqu’à la dernière
+émission. Ajoutez les séries commencées après la sauvegarde, y compris celles dont la société
+ou le carnet devra être reconstitué. Saisissez le dernier numéro déjà utilisé ou indisponible.
+Le prochain numéro libre se calcule à partir de cette valeur.
+
+| Tableau dans `series` | Identité de la série | Valeur `number` |
+| --- | --- | --- |
+| `documents` | `company_id`, `doc_type`, `year` | Dernier numéro de la série et de l’année |
+| `contracts` | `company_id`, `family`, `contract_id` | Dernier numéro des `service_orders`, `contract_amendments`, `attachements` ou `decomptes` |
+| `ledger` | `company_id`, `journal`, `fiscal_start` | Dernier numéro du journal dans l’exercice |
+| `physical` | `company_id`, `bank_account_id`, `kind`, `series`, `first_number`, `last_number` | Dernière formule indisponible du carnet. Les trois numéros de carnet sont des chaînes de chiffres |
+
+Pour le carnet, transcrivez les chiffres en base dix, sans les zéros de présentation imprimés
+avant le numéro. Gardez le préfixe de série dans `series`.
+
+Conservez `version` et `target` fournis par la commande. Après les deux vérifications, le lead
+passe `checkedIssuedDocuments` et `checkedPhysicalBooks` à `true`. Sans registre utilisable, le
+fichier doit couvrir toutes les séries connues qui ont émis. Une valeur inférieure à un plancher
+connu, un fichier incomplet ou une cible différente font échouer toute la reprise. Conservez les
+pièces du rapprochement avec le fichier dans le dossier d’incident privé.
+
+```bash
+deploy/mosaid.sh issue-register resume --counters-stdin --confirm < counters.json
+```
+
+Les planchers et l’ouverture de la numérotation sont validés dans une seule transaction. Le journal
+de reprise conserve pour chaque série son identité, le dernier numéro du dump, celui de reprise et
+leur différence, avec le motif exact `reprise après restauration`. Il enregistre aussi l’heure
+de publication du registre utilisé, si elle est connue, et la dernière activité connue de la source.
+L’audit de la société présente ces données pour ses séries. Le rapprochement d’un journal comptable signale
+les écritures à retrouver. Les formules de carnet couvertes par le plancher restent indisponibles.
+Sur la cible de production rouverte, publiez le premier suivi et créez une nouvelle sauvegarde.
+
+```bash
+deploy/mosaid.sh issue-register publish
+deploy/mosaid.sh backup
+```
+
+#### Bascule planifiée avec la source disponible / Optional sealed cutover
+
+La source peut aussi arrêter définitivement sa propre émission pour un projet restauré désigné.
+Sur la cible de reprise, produisez le document signé et transmettez-le au responsable de la source
+avec le nom du projet convenu séparément.
+
+```bash
+umask 077
+deploy/mosaid.sh issue-register target --for-seal > target.json
+```
+
+Sur le serveur de l’émetteur à retirer, après arrêt du trafic, vérifiez séparément les deux noms.
+Dans cet exemple, le projet source est `mosaid` et le projet de remplacement est `mosaid-reprise`.
+
+```bash
+export MOSAID_PROJECT=mosaid
+deploy/mosaid.sh issue-register publish
+deploy/mosaid.sh issue-register seal --source-project mosaid --restored-project mosaid-reprise < target.json
+```
+
+La commande contrôle le projet effectif et la preuve de restauration signée avant de retirer
+l’émetteur. Une demande d’exercice est refusée sur un serveur de production. En cas d’interruption
+du transfert, répétez la commande avec le même fichier. Sur la cible de reprise nommée, terminez
+par `deploy/mosaid.sh issue-register resume --sealed`, vérifiez les heures et confirmez.
+Publiez ensuite le registre de la cible et sauvegardez sa base.
+Pour une copie de test dont le retrait est attesté, la commande peut indiquer
+`numbering_register_delete_retired_test_company`. Vérifiez en privé l’UUID dans
+`app.test_companies` et le suffixe `(copie test)` avant d’utiliser la commande existante
+`delete-test-company` sur cette copie et de reprendre.
+
 **Exercice de restauration / restore drill** (`deploy/scripts/restore-drill.sh`, exigé par le
 Verdict D1 : base + fichiers, sur une deuxième machine) :
 
@@ -484,6 +643,10 @@ seulement dans l'ancienne copie. Sans sauvegarde Drive antérieure vérifiable, 
 et signale chaque fichier indisponible. Le message `DB-ONLY RESTORE OK` peut donc être accompagné
 d'avertissements Drive.
 
+La numérotation reste bloquée en mode base seule, comme en mode strict. Un rapport Drive réussi
+ne lève pas ce blocage. Une fois la cible migrée, suivez la procédure de réouverture du registre sur
+cette même cible restaurée.
+
 Le script affiche le chemin du rapport `/backup/recovery/<dump-cible>/run-…/report.json`. Une
 tentative interrompue ne publie pas ce rapport. Les anciennes versions vérifiées
 sont conservées dans une archive chiffrée sous `/backup/recovery/<dump-cible>/run-…/<dump-source>`, en
@@ -498,9 +661,7 @@ absent, un identifiant dont les octets ont changé et une sauvegarde ultérieure
 Elle vérifie les lignes de la base, le fichier inchangé via l'API et les octets de l'ancienne version.
 
 
-**Vraie panne / real disaster**: nouveau serveur, `install.sh`, puis la même restauration mais dans
-le projet `mosaid` (`DRILL_PROJECT=mosaid` est refusé exprès : faire les étapes de `restore.sh` à la
-main ou demander au développeur ; à écrire comme runbook séparé avant le premier client payant).
+Pour une vraie panne, suivez la procédure de reprise sur le projet de remplacement au début de cette section.
 
 ---
 

@@ -140,6 +140,20 @@ describe('terms and their check', () => {
   });
 });
 
+it('holds the independent service-order number of a restored contract', async () => {
+  const contract = await createContract(t, A);
+  const fields = { kind: 'approbation', notified_on: '2026-01-05' };
+  await t.db.exec('CREATE SCHEMA numbering_recovery_hold');
+  try {
+    await expect(so(contract, fields)).rejects.toThrow('recovery_numbering_hold');
+    expect(await admin('SELECT number FROM service_orders WHERE contract_id = $1', [contract])).toEqual([]);
+  } finally {
+    await t.db.exec('DROP SCHEMA numbering_recovery_hold');
+  }
+  const id = await so(contract, fields);
+  expect(await admin('SELECT number FROM service_orders WHERE id = $1', [id])).toEqual([{ number: 1 }]);
+});
+
 describe('deadline (hand-checked)', () => {
   it('commencement 2026-01-15, 90 days -> 2026-04-14; arret 02-01 / reprise 02-11 (+10); prolongation 15 -> 2026-05-09', async () => {
     const K = await createContract(t, A);

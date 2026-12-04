@@ -54,6 +54,17 @@ const email = 'fixture@customer.example';
 const phone = '+212699001234';
 const sha = (data: Buffer) => createHash('sha256').update(data).digest('hex');
 const query = <T>(sql: string, params: unknown[] = []) => t.db.query<T>(sql, params);
+type RegisterScope = { company_id: string; number: number | string; provisional?: true; [field: string]: unknown };
+type RegisterSeries = {
+  documents: (RegisterScope & { doc_type: string; number: number })[];
+  contracts: RegisterScope[];
+  ledger: RegisterScope[];
+  physical: RegisterScope[];
+  retiredTestCompanies?: string[];
+};
+const numberingSnapshot = async () => (await one<{
+  v: { version: 2; lineage: string; generation: string; ancestors: string[]; observedAt: string; series: RegisterSeries } | null;
+}>('SELECT app.numbering_register_snapshot() AS v')).v;
 async function one<T>(sql: string, params: unknown[] = []): Promise<T> {
   const [row] = await query<T>(sql, params);
   if (!row) throw new Error('Expected a fixture row for ' + sql);
@@ -75,17 +86,19 @@ async function bytes(iter: AsyncIterable<Buffer>) {
 
 // Fingerprint every tenant table independently of the copy policy, including auth, staff and
 // excluded queues. Sorted row digests include all columns and duplicate rows.
-async function fingerprint(company: string) {
+async function fingerprint(company: string, verifiedNewAuditIds: string[] = []) {
   const tables = await catalog(t.db);
   const parts: string[] = [];
   for (const [name, columns] of tables) {
     const key = name === 'companies' ? 'id' : 'company_id';
     if (!columns.some((c) => c.name === key)) continue;
+    const auditFilter = name === 'audit_log' && verifiedNewAuditIds.length ? ' AND NOT (id::text = ANY($2::text[]))' : '';
     parts.push(`SELECT '${name}' AS name, count(*)::int AS rows,
       md5(coalesce(string_agg(digest, '' ORDER BY digest),'')) AS hash
-      FROM (SELECT md5(to_jsonb(r)::text) AS digest FROM ${name} r WHERE ${key}=$1) s`);
+      FROM (SELECT md5(to_jsonb(r)::text) AS digest FROM ${name} r WHERE ${key}=$1${auditFilter}) s`);
   }
-  const rows = await query<{ name: string; rows: number; hash: string }>(parts.join(' UNION ALL '), [company]);
+  const rows = await query<{ name: string; rows: number; hash: string }>(
+    parts.join(' UNION ALL '), verifiedNewAuditIds.length ? [company, verifiedNewAuditIds] : [company]);
   return Object.fromEntries(rows.map((r) => [r.name, { rows: r.rows, hash: r.hash }]));
 }
 
@@ -378,14 +391,37 @@ afterAll(async () => {
 it('copies the business graph and files, provisions an independent test seat, and posts only in the copy', async () => {
   // 0653: the source still has 14 % active (a company made before 0653); the test copy keeps it inactive
   await query('UPDATE vat_rates SET active=true WHERE company_id=$1 AND rate_bp=1400', [sourceId]);
+  await query(`INSERT INTO public.document_counters (company_id,doc_type,year,last_number)
+    VALUES ($1,'sales_credit_note',2028,55)`, [sourceId]);
+  await query(`INSERT INTO numbering_register.document_floors (company_id,doc_type,year,number)
+    VALUES ($1,'sales_credit_note',2028,55)`, [sourceId]);
   const before = await fingerprint(sourceId);
   const globalBefore = await identities();
+  const registerRows = () => query(`
+    SELECT 'writer' AS relation, to_jsonb(r) AS payload FROM numbering_register.writer r
+    UNION ALL SELECT 'last_export', to_jsonb(r) FROM numbering_register.last_export r
+    UNION ALL SELECT 'document_floors', to_jsonb(r) FROM numbering_register.document_floors r
+    UNION ALL SELECT 'contract_floors', to_jsonb(r) FROM numbering_register.contract_floors r
+    UNION ALL SELECT 'ledger_numbers', to_jsonb(r) FROM numbering_register.ledger_numbers r
+    UNION ALL SELECT 'physical_numbers', to_jsonb(r) FROM numbering_register.physical_numbers r
+    UNION ALL SELECT 'recovery_audit', to_jsonb(r) FROM numbering_register.recovery_audit r
+    UNION ALL SELECT 'retired_test_companies', to_jsonb(r) FROM numbering_register.retired_test_companies r
+    ORDER BY relation, payload`);
+  await query('SELECT app.numbering_register_snapshot()');
+  const registerBefore = await registerRows();
   const result = await cloneCompany(t.db, root, master, sourceId, 'Synthetic workshop (copie test)');
   const id = result.id;
   expect(id).not.toBe(sourceId);
   expect(result.files).toBe(2);
   expect(result.contacts).toBeGreaterThanOrEqual(2);
   expect(await identities()).toEqual(globalBefore);
+  expect(await registerRows()).toEqual(registerBefore);
+  expect([...(await catalog(t.db)).keys()].some(name => name.startsWith('numbering_register.'))).toBe(false);
+  expect(await query(`SELECT company_id, doc_type, number FROM numbering_register.document_floors
+    WHERE company_id IN ($1,$2) ORDER BY doc_type, year`, [sourceId,id])).toEqual([
+    { company_id: sourceId, doc_type: 'sales_credit_note', number: 55 },
+    { company_id: sourceId, doc_type: 'sales_invoice', number: 1 },
+  ]);
   expect(await fingerprint(sourceId)).toEqual(before);
   const copied = await fingerprint(id);
   for (const table of ['instrument_books', 'instrument_leaves', 'issued_instruments', 'issued_instrument_allocations']) {
@@ -690,8 +726,18 @@ it('copies the business graph and files, provisions an independent test seat, an
     await server.close();
     await pool.end();
   }
+  const latest = (await numberingSnapshot())!;
+  expect(latest.series.documents).toContainEqual(expect.objectContaining({
+    company_id: id, doc_type: 'sales_invoice', number: 2,
+  }));
   await deleteTestCompany(t.db, root, id);
   expect(await query('SELECT FROM companies WHERE id=$1', [id])).toEqual([]);
+  const afterDeletion = (await numberingSnapshot())!;
+  expect(afterDeletion.series.retiredTestCompanies).toContain(id);
+  for (const family of ['documents', 'contracts', 'ledger', 'physical'] as const) {
+    expect(afterDeletion.series[family].some(row => row.company_id === id)).toBe(false);
+  }
+  expect(await query('SELECT company_id FROM numbering_register.document_floors WHERE company_id=$1', [id])).toEqual([]);
   expect(await readdir(root)).not.toContain(id);
   expect(await readFile(join(root, sourceId, driveFile))).toEqual(driveBytes);
   expect(await fingerprint(sourceId)).toEqual(before);
@@ -706,6 +752,9 @@ it('refuses existing targets, protects ordinary companies and rolls back a damag
   await expect(deleteTestCompany(t.db, root, sourceId)).rejects.toThrow('registered test company');
   const unregistered = await one<{ id: string }>("INSERT INTO companies(name) VALUES ('Ordinary (copie test)') RETURNING id");
   await expect(deleteTestCompany(t.db, root, unregistered.id)).rejects.toThrow('registered test company');
+  expect(await query(
+    'SELECT company_id FROM numbering_register.retired_test_companies WHERE company_id IN ($1,$2)', [sourceId, unregistered.id],
+  )).toEqual([]);
   await writeFile(join(root, sourceId, plainFile), 'wrong bytes');
   await expect(cloneCompany(t.db, root, master, sourceId, 'Rollback file')).rejects.toThrow('checksum mismatch');
   await writeFile(join(root, sourceId, plainFile), photo);
@@ -723,8 +772,47 @@ it('refuses existing targets, protects ordinary companies and rolls back a damag
   const copy = await cloneCompany(t.db, root, master, sourceId, 'Registered without suffix');
   await expect(deleteTestCompany(t.db, root, copy.id)).rejects.toThrow('ends in');
   await query("UPDATE companies SET name='Renamed (copie test)' WHERE id=$1", [copy.id]);
+  await expect(deleteTestCompany(failingDb, root, copy.id)).rejects.toThrow('synthetic commit failure');
+  expect(await query('SELECT id FROM companies WHERE id=$1', [copy.id])).toEqual([{ id: copy.id }]);
+  expect(await query('SELECT company_id FROM numbering_register.retired_test_companies WHERE company_id=$1', [copy.id])).toEqual([]);
+
+  const sourceRegister = (await numberingSnapshot())!;
+  await t.db.exec(`CREATE SCHEMA numbering_recovery_hold;
+    CREATE TABLE numbering_recovery_hold.context (
+      singleton boolean PRIMARY KEY DEFAULT true CHECK (singleton),
+      dump_at timestamptz NOT NULL, project text NOT NULL, purpose text NOT NULL
+    )`);
+  await query(`INSERT INTO numbering_recovery_hold.context(dump_at,project,purpose)
+    VALUES ($1::timestamptz - interval '1 minute','copy-recovery','recovery')`, [sourceRegister.observedAt]);
+  const { v: target } = await one<{ v: object }>('SELECT app.numbering_register_target() AS v');
+  const series: RegisterSeries = {
+    documents: sourceRegister.series.documents.filter(row => row.company_id !== copy.id),
+    contracts: sourceRegister.series.contracts.filter(row => row.company_id !== copy.id),
+    ledger: sourceRegister.series.ledger.filter(row => row.company_id !== copy.id),
+    physical: sourceRegister.series.physical.filter(row => row.company_id !== copy.id),
+    retiredTestCompanies: [...(sourceRegister.series.retiredTestCompanies ?? []), copy.id],
+  };
+  const terminal = { ...sourceRegister, target, terminal: true, revision: '1', series };
+  const apply = () => query('SELECT app.numbering_register_apply($1::jsonb)', [JSON.stringify(terminal)]);
+  await expect(apply()).rejects.toMatchObject({ message: 'numbering_register_delete_retired_test_company', detail: copy.id });
   await deleteTestCompany(t.db, root, copy.id);
+  expect(await numberingSnapshot()).toBeNull();
   expect(await fingerprint(sourceId)).toEqual(before);
+  await apply();
+  expect((await numberingSnapshot())!.series.retiredTestCompanies).toContain(copy.id);
+  const expectedAudit = (['documents', 'contracts', 'ledger', 'physical'] as const).flatMap(family =>
+    series[family].filter(row => row.company_id === sourceId).map(({ number, provisional: _provisional, ...scope }) =>
+      ({ family, scope, dump: String(number), restart: String(number), gap: '0', reason: 'reprise après restauration' })));
+  const entries = await query<{ id: string; family: string; scope: object; dump: string; restart: string; gap: string; reason: string }>(
+    `SELECT id::text, new_row->>'family' AS family, new_row->'scope' AS scope, old_row->>'dump_floor' AS dump,
+       new_row->>'restart_floor' AS restart, new_row->>'gap' AS gap, new_row->>'reason' AS reason
+       FROM public.audit_log WHERE company_id=$1 AND table_name='numbering_recovery' AND action='insert'
+       AND split_part(row_id,':',1)=($2::jsonb->>'target')`, [sourceId, JSON.stringify(target)]);
+  expect(expectedAudit.length).toBeGreaterThan(0);
+  expect(entries).toHaveLength(expectedAudit.length);
+  expect(entries.map(({ id: _id, ...entry }) => entry)).toEqual(expect.arrayContaining(expectedAudit));
+  // All business rows and every pre-restart audit row must still match byte for byte.
+  expect(await fingerprint(sourceId, entries.map(entry => entry.id))).toEqual(before);
 }, 120_000);
 
 it('keeps ordinary authorship tied to a real seat', async () => {

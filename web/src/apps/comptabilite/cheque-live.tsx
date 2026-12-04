@@ -63,6 +63,8 @@ export function LiveChequePrint({ bookId, kind, profile }: { bookId: string; kin
   const [unlinking, setUnlinking] = useState(false), [unlinkReason, setUnlinkReason] = useState('');
   const nextFree = book.data?.leaves.find(l => l.state === 'free')?.number;
   const [replacePrinted, setReplacePrinted] = useState(false), [reportPrinted, setReportPrinted] = useState(false);
+  const recoveryBlocked = current?.state === 'recovery_blocked'
+    || book.data?.leaves.some(leaf => leaf.issuedInstrumentId === paper?.id && leaf.state === 'recovery_blocked');
   const retired = current?.state === 'spoiled' || current?.state === 'lost';
   const replacing = retired || (current?.state === 'printed' && replacePrinted);
   const number = replacing || !paper?.leafNumber ? nextFree : paper.leafNumber;
@@ -179,7 +181,7 @@ export function LiveChequePrint({ bookId, kind, profile }: { bookId: string; kin
     await queries.invalidateQueries({ predicate: q => String(q.queryKey[0]).startsWith('issued.') || String(q.queryKey[0]).startsWith('bank_statements.') });
   }
   const numberConfirmed = !!number && checked === number;
-  const canPrint = !!paper && (paper.state === 'prepared' || paper.state === 'printed') && (!current || replacing);
+  const canPrint = !!paper && !recoveryBlocked && (paper.state === 'prepared' || paper.state === 'printed') && (!current || replacing);
   const refusal = error instanceof ApiFailure ? ({
     over_allocated:'billChanged', net_settlement_mismatch:'settlementChanged', reprint_reason_required:'reprintReason',
     instrument_unavailable:'numberChanged', invalid_transition:'stateChanged', period_locked:'periodLocked',
@@ -201,6 +203,7 @@ export function LiveChequePrint({ bookId, kind, profile }: { bookId: string; kin
         {(paper.outcome || paper.state==='cancelled') && <p role="status">{label(labelKey(paper.outcome ?? 'cancelled'))}</p>}
         {detail.data?.rejectReason && <p>{detail.data.rejectReason}</p>}
         {detail.data?.noticeReceivedOn && <p>{label(labelKey('noticeOn'))} <bdi>{detail.data.noticeReceivedOn}</bdi></p>}
+        {recoveryBlocked && <p role="status">{label(labelKey('recoveredPaperBlocked'))}</p>}
         {canPrint && <>
           {(!profile || !profile.calibrated) && <p role="status">{label(labelKey(kind === 'lcn' ? 'genericLcn' : 'genericCheque'))}</p>}
           {number ? <label><input type="checkbox" checked={numberConfirmed}

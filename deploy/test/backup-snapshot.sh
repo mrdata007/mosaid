@@ -30,6 +30,7 @@ chmod +x "$FIXTURE/bin/"{pg_dump,age}
 snapshot=00000003-0000001B-1
 bash "$OPS/dump-snapshot.sh" "$snapshot" "$FIXTURE/dump.age"
 grep -Fxq -- "--snapshot=$snapshot" "$FIXTURE/dump.args"
+grep -Fxq -- '--exclude-schema=numbering_recovery_hold' "$FIXTURE/dump.args"
 grep -Fxq 'fixture encrypted dump' "$FIXTURE/dump.age"
 if DUMP_RESULT=fail bash "$OPS/dump-snapshot.sh" "$snapshot" "$FIXTURE/dump.age"; then
   echo 'pg_dump failure was ignored' >&2
@@ -151,6 +152,16 @@ cat > "$FIXTURE/deploy/alert.sh" <<'STUB'
 #!/usr/bin/env bash
 echo alert >> "$FIXTURE/events"
 STUB
+cat > "$FIXTURE/deploy/issue-register.sh" <<'STUB'
+#!/usr/bin/env bash
+set -eu
+[[ "$1" == publish ]]
+if [[ "${REGISTER_RESULT:-}" == fail ]]; then
+  echo register-alert >> "$FIXTURE/events"
+  exit 1
+fi
+STUB
+chmod +x "$FIXTURE/deploy/issue-register.sh"
 chmod +x "$FIXTURE/bin/"{date,rclone} "$FIXTURE/api/node_modules/.bin/tsx" "$FIXTURE/deploy/alert.sh"
 
 printf '{"version":1}\n' > "$FIXTURE/prior-manifest.json"
@@ -313,5 +324,16 @@ for collision in manifest checksum; do
   cmp "$manifest" "$BACKUP_REMOTE/db/paired/$name.manifest.json"
   cmp "$FIXTURE/predated-manifest.json" "$BACKUP_REMOTE/db/paired/$predated.manifest.json"
 done
+if TEST_STAMP=20200101T060000Z REGISTER_RESULT=fail run_backup; then
+  echo 'backup did not report register publication failure' >&2
+  exit 1
+fi
+expect_events export dump blobs dated manifest retention register-alert
+registry_failure=mosaid-20200101T060000Z.dump.age
+(cd "$BACKUP_REMOTE/db/paired" && sha256sum -c "$registry_failure.sha256")
+cmp "$manifest" "$BACKUP_REMOTE/db/paired/$registry_failure.manifest.json"
+grep -Fq "$registry_failure" "$manifest"
 echo 'snapshot dump and paired backup publication OK'
 bash "$(dirname "$0")/restore-dated.sh"
+bash "$(dirname "$0")/restore-numbering-hold.sh"
+bash "$(dirname "$0")/issue-register-health.sh"

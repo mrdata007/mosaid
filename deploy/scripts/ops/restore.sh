@@ -4,7 +4,7 @@
 # restore-drill.sh starts it), so the live database is never touched. Steps:
 #   1. paired manifest's dump (or RESTORE_DUMP=<file name>) and its sha256; older copies use newest
 #   2. age decrypts with AGE_IDENTITY (Ali's private key, passed in the environment for this run only)
-#      straight into pg_restore as erp_migrator (no superuser). The plain dump never touches a disk.
+#      through pg_restore and psql as erp_migrator. The plain dump never touches a disk.
 #   3. row counts per table: restored database == COPY rows inside the dump
 #   4. Drive copy from the box -> drive-restore into /data/files (each file decrypted and checked
 #      against its sha256 with the master key)
@@ -129,10 +129,58 @@ fi
 
 fi
 
+# Bind recovery to the actual operations project and the verified archive, not to target.json.
+restore_project="${MOSAID_OPS_PROJECT:?missing restore project}"
+restore_purpose="${MOSAID_RESTORE_PURPOSE:-recovery}"
+if [[ ! "$restore_project" =~ ^[a-z0-9][a-z0-9_-]{0,79}$ ||
+      ( "$restore_purpose" != recovery && "$restore_purpose" != drill ) ||
+      ( "$restore_project" == mosaid && "$restore_purpose" == drill ) ]]; then
+  log "invalid restore project or purpose"
+  exit 1
+fi
+stamp="${name#mosaid-}"
+dump_at="${stamp:0:4}-${stamp:4:2}-${stamp:6:2}T${stamp:9:2}:${stamp:11:2}:${stamp:13:2}Z"
+
 # ---- 2. decrypt + restore -----------------------------------------------------------------------
-age --decrypt --identity <(identity) "$WORK/$name" \
-  | pg_restore --exit-on-error --single-transaction --no-password -d "$DATABASE_ADMIN_URL"
+# This empty, private schema persists across an interrupted restore and across migrations.
+# Older archives get the historical numbering guards in the same transaction as their rows.
+"${PSQL[@]}" -c 'CREATE SCHEMA IF NOT EXISTS numbering_recovery_hold'
+log "numbering hold enabled on the restore target"
+# Use psql to keep the guards and the restored schema in the same transaction. A failed
+# decrypt, dump reader or guard install cannot reach COMMIT or expose an unguarded old schema.
+{
+  printf 'BEGIN;\n'
+  if age --decrypt --identity <(identity) "$WORK/$name" \
+    | pg_restore --exit-on-error --file=-; then
+    cat <<'SQL'
+SELECT EXISTS (SELECT 1 FROM public.schema_migrations WHERE version = '1266') AS numbering_guard_installed \gset
+\if :numbering_guard_installed
+\else
+SQL
+    cat /srv/db/migrations/1266_recovery_numbering_hold.sql || exit 1
+    cat <<'SQL'
+
+\endif
+CREATE TABLE numbering_recovery_hold.context (
+  singleton boolean PRIMARY KEY DEFAULT true CHECK (singleton),
+  dump_at timestamptz NOT NULL,
+  project text NOT NULL,
+  purpose text NOT NULL CHECK (purpose IN ('drill', 'recovery'))
+);
+REVOKE ALL ON TABLE numbering_recovery_hold.context FROM PUBLIC;
+INSERT INTO numbering_recovery_hold.context (dump_at, project, purpose)
+VALUES (:'dump_at'::timestamptz, :'restore_project', :'restore_purpose');
+COMMIT;
+SQL
+  else
+    exit 1
+  fi
+} | "${PSQL[0]}" -v dump_at="$dump_at" -v restore_project="$restore_project" -v restore_purpose="$restore_purpose" "${PSQL[@]:1}"
+if [[ -n "${ISSUE_REGISTER_HEALTH_DIR:-}" ]]; then
+  /srv/deploy/issue-register-health.sh held
+fi
 log "database restored as erp_migrator"
+log "Numbering remains on hold. After migrating the target and verifying the recovery evidence, run deploy/mosaid.sh issue-register resume."
 
 # ---- 3. row counts: dump vs restored ------------------------------------------------------------
 age --decrypt --identity <(identity) "$WORK/$name" | pg_restore --data-only -f - \

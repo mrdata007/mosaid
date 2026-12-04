@@ -1,7 +1,7 @@
 // Accueil (owner home, plan 4b Block 4 L3; Ali decision 19): which figures are asked by right, the tiles made from
 // the server's answers (a null section = no tile, never a 0), the list each tile opens, the next tender dates with
 // their J-n chip, the loading / empty / error states, the first tile of the grid and the "page d'accueil" choice.
-import { accountingDashboard, receivablesAging, activitiesMySummary, attendanceList, driveDocumentsList, marchesRecoDigest, mePermissions, projectsList, purchaseOrdersKpis, siteRequestsList, stockReorder, tendersList } from '@erp/contract';
+import { accountingDashboard, receivablesAging, activitiesMySummary, attendanceList, driveDocumentsList, marchesRecoDigest, meCompany, mePermissions, projectsList, purchaseOrdersKpis, siteRequestsList, stockReorder, tendersList } from '@erp/contract';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { readFileSync } from 'node:fs';
@@ -27,13 +27,14 @@ import { invoicesAggregateFixture } from '../../ventes/factures.fixtures';
 
 const ALL_OPS = [accountingDashboard.name, checksWaitingAny.name, purchaseOrdersKpis.name, tendersList.name, marchesRecoDigest.name, stockReorder.name, projectsList.name];
 
-function renderAt(path: string, permissions: string[], first: FixtureEntry[] = [], o: AccueilOptions = {}) {
-  const transport = fixtureTransport([...first, ordersAggregateFixture([]), invoicesAggregateFixture(() => []), fixture(mePermissions, permissions), ...companyServer({ isOwner: false }), ...accueilServer(permissions, { today: todayIso(), ...o })], {
+function renderAt(path: string, permissions: string[], first: FixtureEntry[] = [], o: AccueilOptions = {}, company = companyServer({ isOwner: false })) {
+  const transport = fixtureTransport([...first, ordersAggregateFixture([]), invoicesAggregateFixture(() => []), fixture(mePermissions, permissions), ...company, ...accueilServer(permissions, { today: todayIso(), ...o })], {
     'GET /v1/web/session': { status: 200, body: { state: 'signed_in', displayName: 'Samir Démo' } },
   });
   const router = createMemoryRouter(appRoutes(), { initialEntries: [path] });
+  const queryClient = createQueryClient();
   render(
-    <SessionGate transport={transport} queryClient={createQueryClient()}>
+    <SessionGate transport={transport} queryClient={queryClient}>
       <ShellConfigProvider apps={APPS} views={{}}>
         <RouterProvider router={router} />
       </ShellConfigProvider>
@@ -42,7 +43,7 @@ function renderAt(path: string, permissions: string[], first: FixtureEntry[] = [
   const asked = () => [...new Set(transport.calls.map((c) => c.name).filter((n) => ALL_OPS.includes(n)))].sort();
   const input = (name: string) => transport.calls.find((c) => c.name === name)?.input as Record<string, unknown> | undefined;
   const inputs = (name: string) => transport.calls.filter((c) => c.name === name).map((c) => c.input as Record<string, unknown>);
-  return { router, user: userEvent.setup(), asked, input, inputs };
+  return { router, queryClient, user: userEvent.setup(), asked, input, inputs };
 }
 
 async function tileIds(): Promise<string[]> {
@@ -62,6 +63,36 @@ describe('Accueil app', () => {
     expect(APPS[0]).toBe(ACCUEIL);
     expect(visibleApps(APPS, new Set(['text.check']))[0]?.id).toBe('accueil');
     expect(firstAction(ACCUEIL, new Set())).toBe('accueil');
+  });
+});
+
+describe.each([
+  {
+    language: 'fr', dir: 'ltr', tiles: 'Chiffres du jour',
+    notice: 'La numérotation est suspendue après la restauration. Attendez la vérification du registre avant d’émettre de nouveaux documents.',
+  },
+  {
+    language: 'ar', dir: 'rtl', tiles: 'أرقام اليوم',
+    notice: 'الترقيم موقوف مؤقتًا بعد الاستعادة. انتظر التحقق من السجل قبل إصدار وثائق جديدة.',
+  },
+] as const)('Accueil recovery notice ($language)', ({ language, dir, tiles, notice }) => {
+  beforeEach(async () => { await setLanguage(language, document, ''); });
+  afterEach(async () => { await setLanguage('fr', document, ''); });
+
+  it('announces the hold on the owner dashboard before any issuance attempt', async () => {
+    const company = companyServer({ isOwner: true, recoveryNumberingHold: true });
+    renderAt('/a/accueil/accueil', OWNER, [], {}, company);
+    expect(await screen.findByText(notice)).toHaveAttribute('role', 'status');
+    expect(document.documentElement.dir).toBe(dir);
+  });
+
+  it('keeps the notice hidden for a non-owner even if the hold flag was returned', async () => {
+    const company = companyServer({ isOwner: false, recoveryNumberingHold: true });
+    const { queryClient } = renderAt('/a/accueil/accueil', OWNER, [], {}, company);
+    await screen.findByRole('list', { name: tiles });
+    await waitFor(() => expect(queryClient.getQueriesData({ queryKey: [meCompany.name] }).map(([, data]) => data))
+      .toContainEqual(expect.objectContaining({ isOwner: false, recoveryNumberingHold: true })));
+    expect(screen.queryByText(notice)).not.toBeInTheDocument();
   });
 });
 

@@ -28,7 +28,7 @@ export function Empty({ title, help }: { title?: string; help?: string }) {
   );
 }
 
-type ErrorKey = 'errors.network' | 'errors.packOff' | 'errors.planLocked' | 'errors.planUpgrade' | 'errors.creditHold' | 'errors.forbidden' | 'errors.notFound' | 'errors.busy' | 'errors.generic';
+type ErrorKey = 'errors.network' | 'errors.packOff' | 'errors.planLocked' | 'errors.planUpgrade' | 'errors.creditHold' | 'errors.forbidden' | 'errors.notFound' | 'errors.busy' | 'errors.recoveryNumberingHold' | 'errors.generic';
 
 export function errorKey(e: unknown): ErrorKey {
   if (!(e instanceof ApiFailure)) return 'errors.generic';
@@ -39,6 +39,7 @@ export function errorKey(e: unknown): ErrorKey {
   if (e.code === 'plan_module_locked') return 'errors.planLocked';
   // 0972: switching payroll on in a plan without it (Atelier)
   if (e.code === 'plan_upgrade_required') return 'errors.planUpgrade';
+  if (e.code === 'recovery_numbering_hold') return 'errors.recoveryNumberingHold';
   // 0186: confirming an order / posting a delivery note for a customer on manual credit hold
   if (e.code === 'credit_hold') return 'errors.creditHold';
   if (e.status === 403) return 'errors.forbidden';

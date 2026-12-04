@@ -14,12 +14,14 @@ import { beginFiles, publishFiles, reconcileFiles, stageCompanyFiles, uuidPatter
 import { copyTables } from './company-copy-policy.js';
 import { openAdminDb, requireEnv } from './pg-db.js';
 
-async function operation<T>(db: Db, root: string, action: () => Promise<T>): Promise<T> {
+async function operation<T>(db: Db, root: string, mode: 'clone' | 'delete', action: () => Promise<T>): Promise<T> {
   const lock = 'mosaid.test-company-operations';
   await db.query('SELECT pg_advisory_lock(hashtext($1))', [lock]);
   try {
     await reconcileFiles(db, root);
-    await db.exec('BEGIN ISOLATION LEVEL REPEATABLE READ');
+    // Copies need one source snapshot. Deletes need to see writes that finish
+    // while their numbering fence acquires the exclusive writer lock.
+    await db.exec(mode === 'delete' ? 'BEGIN ISOLATION LEVEL READ COMMITTED' : 'BEGIN ISOLATION LEVEL REPEATABLE READ');
     try {
       // Take the name reservation before acquiring the snapshot, including against ordinary creation.
       await db.exec('LOCK TABLE public.companies IN SHARE ROW EXCLUSIVE MODE');
@@ -42,7 +44,7 @@ export async function cloneCompany(db: Db, root: string, master: MasterKey | nul
   const source = sourceId.toLowerCase();
   const name = newName.trim();
   if (!uuidPattern.test(source) || !name) throw new Error('Expected a source company UUID and a new name');
-  return operation(db, root, async () => {
+  return operation(db, root, 'clone', async () => {
     if (!(await db.query('SELECT id FROM public.companies WHERE id=$1', [source])).length)
       throw new Error('Source company not found');
     if (
@@ -50,7 +52,10 @@ export async function cloneCompany(db: Db, root: string, master: MasterKey | nul
     ) {
       throw new Error('Target is an existing company');
     }
+    await db.query('SELECT app._require_numbering_register_writer()');
     const id = randomUUID();
+    if ((await db.query('SELECT 1 FROM numbering_register.retired_test_companies WHERE company_id=$1', [id])).length)
+      throw new Error('Cannot reuse a retired test company UUID');
     const tables = await catalog(db);
     const journal = await beginFiles(root, id, 'clone');
     await prepareCopy(db, source, id);
@@ -70,7 +75,7 @@ export async function cloneCompany(db: Db, root: string, master: MasterKey | nul
 export async function deleteTestCompany(db: Db, root: string, id: string) {
   if (!uuidPattern.test(id)) throw new Error('Expected a test company UUID');
   const companyId = id.toLowerCase();
-  return operation(db, root, async () => {
+  return operation(db, root, 'delete', async () => {
     const [company] = await db.query<{ name: string }>(
       `
       SELECT c.name FROM public.companies c JOIN app.test_companies t ON t.company_id=c.id
@@ -79,6 +84,7 @@ export async function deleteTestCompany(db: Db, root: string, id: string) {
     );
     if (!company?.name.endsWith('(copie test)'))
       throw new Error('Deletion requires a registered test company whose name ends in "(copie test)"');
+    await db.query('SELECT app.numbering_register_record_test_company_retirement($1)', [companyId]);
     const tables = deletionTables(await catalog(db));
     await beginFiles(root, companyId, 'delete');
     await withoutBusinessTriggers(db, ['companies', ...tables], () => deleteBusinessRows(db, tables, companyId));

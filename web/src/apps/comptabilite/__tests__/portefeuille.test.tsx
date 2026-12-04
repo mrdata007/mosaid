@@ -159,6 +159,35 @@ it('offers only a reasoned retirement after a missing live PDF, in French and Ar
   } finally { await i18n.changeLanguage('fr'); }
 });
 
+it('shows the recovery block on an old live print and offers no print or handover', async () => {
+  const id = '10000000-0000-4000-8000-000000000031';
+  const leaf = '10000000-0000-4000-8000-000000000032';
+  const jobId = '10000000-0000-4000-8000-000000000033';
+  const number = '0000001';
+  const paper = {
+    id, kind: 'cheque' as const, bookId: chequeBook.id, leafId: leaf, leafNumber: number,
+    bankAccountId: chequeBook.bankAccountId, supplierId: null, expenseId: null, payeeName: 'Essai',
+    amountCentimes: 10000, wordsLang: 'fr' as const, place: 'Rabat', issueDate: '2025-01-01',
+    dueDate: null, state: 'prepared' as const, handwritten: false, outcome: null, outcomeOn: null,
+  };
+  const { user } = renderAt('/a/comptabilite/portefeuille', {
+    permissions: [...ACCOUNTANT, 'cheques.prepare', 'cheques.issue'],
+    first: [fixture(instrumentBooksList,[chequeBook]), fixture(issuedList,[paper]),
+      fixture(instrumentBooksGet, { ...chequeBook, createdBy: id, createdAt: '2025-01-01T10:00:00Z',
+        leaves: [{ id: leaf, number, state: 'recovery_blocked', issuedInstrumentId: id,
+          spoiledReason: null, spoiledBy: null, spoiledAt: null, photoFileId: null }] })],
+    routes: { 'POST /v1/instrument-print/history': { status: 200, body: [{ jobId, number, state: 'recovery_blocked',
+      answer: null, reason: null, photoFileId: null, reprintReason: null, current: true }] } },
+  });
+  await user.click(await screen.findByRole('button', { name: 'Nouveau' }));
+  const form = within(await screen.findByRole('dialog', { name: 'Préparer un chèque' }));
+  await user.click(await form.findByText('Imprimer ou suivre un papier enregistré'));
+  expect(await form.findByText('Ce numéro est bloqué après la restauration.')).toBeVisible();
+  expect(form.queryByRole('checkbox', { name: /J’ai vérifié le numéro/ })).toBeNull();
+  expect(form.queryByRole('button', { name: 'Bien imprimé' })).toBeNull();
+  expect(form.queryByRole('button', { name: 'Imprimer en taille réelle (100 %)' })).toBeNull();
+});
+
 it('recovers a print receipt when the register reopens and keeps it within the original sign-in', async ({ onTestFinished }) => {
   onTestFinished(() => { vi.unstubAllGlobals(); });
   vi.stubGlobal('crypto', webcrypto);

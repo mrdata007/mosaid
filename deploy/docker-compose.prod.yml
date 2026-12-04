@@ -187,8 +187,10 @@ services:
       # the ops service; empty = /v1/public/mail-unsubscribe answers 503.
       MAIL_UNSUBSCRIBE_SECRET: ${MAIL_UNSUBSCRIBE_SECRET:-}
       LOG_LEVEL: ${LOG_LEVEL:-info}
+      ISSUE_REGISTER_HEALTH_DIR: /data/issue-register-health
     volumes:
       - files:/data/files
+      - issue_register_health:/data/issue-register-health:ro
     tmpfs: [/tmp]
     read_only: true
     <<: *hardening
@@ -431,6 +433,9 @@ services:
       # optional outside heartbeat pinged after each good backup (healthchecks.io-style URL).
       BACKUP_MAX_AGE_HOURS: ${BACKUP_MAX_AGE_HOURS:-26}
       BACKUP_HEARTBEAT_URL: ${BACKUP_HEARTBEAT_URL:-}
+      ISSUE_REGISTER_HEALTH_DIR: /data/issue-register-health
+      ISSUE_REGISTER_HEARTBEAT_URL: ${ISSUE_REGISTER_HEARTBEAT_URL:-}
+      MOSAID_OPS_PROJECT: ${COMPOSE_PROJECT_NAME:-mosaid}
       # The backup box: one rclone remote "box" (BACKUP_REMOTE=box:<folder>). Unused keys stay empty.
       RCLONE_CONFIG_BOX_TYPE: ${RCLONE_CONFIG_BOX_TYPE:-}
       RCLONE_CONFIG_BOX_HOST: ${RCLONE_CONFIG_BOX_HOST:-}
@@ -451,6 +456,7 @@ services:
       - ./notices/robots-override.json:/srv/notices/robots-override.json:ro
       - files:/data/files
       - backups:/backup
+      - issue_register_health:/data/issue-register-health
     read_only: true
     tmpfs: [/tmp]
     <<: *hardening
@@ -480,5 +486,6 @@ volumes:
   pgdata: {}
   files: {}
   backups: {}
+  issue_register_health: {}
   caddy_data: {}
   caddy_config: {}

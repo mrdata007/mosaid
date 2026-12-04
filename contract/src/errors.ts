@@ -174,6 +174,7 @@ export const DB_CODES = [
   'unbalanced_entry',
   'account_not_postable',
   'period_locked',
+  'recovery_numbering_hold',
   'year_closed',
   // 0238: a blocking ledger check differs at a month lock / year close (409); the ledger is not switched on (409)
   'ledger_mismatch',

@@ -307,6 +307,11 @@ function StartToggle() {
   );
 }
 
+function RecoveryNumberingNotice() {
+  const { t } = useTranslation('common');
+  return <div className="design-strip o-accueil__invoicing" role="status">{t('errors.recoveryNumberingHold')}</div>;
+}
+
 /** 0742: official invoicing switched itself on after the owner's legal details were approved: said once, closed by Compris. */
 export function InvoicingAutoNotice({ show }: { show: boolean }) {
   const { t } = useTranslation('accueil');
@@ -489,6 +494,7 @@ export function AccueilPage() {
         ) : (
           <div className="design-workspace">
             <div className="design-work-main">
+              {company.data?.isOwner === true && company.data.recoveryNumberingHold && <RecoveryNumberingNotice />}
               <InvoicingAutoNotice show={company.data?.invoicingAutoNotice === true} />
               {guide}
               <CostBasisNotice company={company.data} settingsPath={targetUrl(apps, granted, { app: 'comptabilite', action: 'parametres' })} />
