@@ -72,6 +72,32 @@ const journal = (event: string) =>
   );
 const planState = async (id: string) => (await t.db.query<{ s: string }>('SELECT plan_state::text AS s FROM public.companies WHERE id = $1', [id]))[0]!.s;
 
+describe('subscription transfer setting', () => {
+  it('only platform admin can set or clear the owner’s RIB, with a masked and replay-safe audit', async () => {
+    const rib = '000000000000000000000391';
+    const input = { clientEventId: randomUUID(), reason: 'Configuration du bénéficiaire', rib };
+    const read = (company: SeededCompany, role: 'owner' | 'worker') => t.asUser(
+      { companyId: company.companyId, userId: company.userIds[role] }, q => q('SELECT app.subscription_transfer_rib() AS rib'));
+    const other = await seedCompany(t, 'Autre société RIB');
+    expect(await read(co, 'owner')).toEqual([{ rib: null }]);
+    for (const cookie of [explCookie, lectCookie]) expect((await post('subscription-rib', cookie, input)).status).toBe(403);
+    expect((await post('subscription-rib', admCookie, { ...input, rib: '123' })).status).toBe(400);
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const result = await post('subscription-rib', admCookie, input);
+      expect([result.status, result.body]).toEqual([200, { data: { companyId: co.companyId, last4: '0391' } }]);
+    }
+    expect(await read(co, 'owner')).toEqual([{ rib }]);
+    expect(await read(co, 'worker')).toEqual([{ rib: null }]);
+    expect(await read(other, 'owner')).toEqual([{ rib: null }]);
+    const log = await journal(input.clientEventId);
+    expect(log).toHaveLength(1);
+    expect(log[0]?.after).toEqual({ last4: '0391' });
+    expect(JSON.stringify(log)).not.toContain(rib);
+    expect((await post('subscription-rib', admCookie, { ...input, clientEventId: randomUUID(), rib: null })).status).toBe(200);
+    expect(await read(co, 'owner')).toEqual([{ rib: null }]);
+  });
+});
+
 describe('every write route', () => {
   it('exploitation: 200 { data }, one journal row with who / action / reason / before / after', async () => {
     for (const route of Object.keys(ROUTES)) {

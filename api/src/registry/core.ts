@@ -241,7 +241,8 @@ export const CORE_ENTRIES = [
   }),
   // 0060: the caller's plan; dates for the owner only (the function returns null for others).
   registerOp(planStatus, {
-    sql: `SELECT p.state, p.access, p.is_owner, p.trial_ends_on::text AS trial_ends_on, p.days_left, app.company_plan_tier() AS tier
+    sql: `SELECT p.state, p.access, p.is_owner, p.trial_ends_on::text AS trial_ends_on, p.days_left, app.company_plan_tier() AS tier,
+                 CASE WHEN p.is_owner THEN app.subscription_transfer_rib() END AS subscription_rib
             FROM app.plan_status() p`,
     params: () => [],
     guard: 'member',
@@ -253,6 +254,7 @@ export const CORE_ENTRIES = [
         access: r.access as 'full' | 'read_only' | 'blocked',
         daysLeft: r.days_left === null || r.days_left === undefined ? null : Number(r.days_left),
         trialEndsOn: r.trial_ends_on === null || r.trial_ends_on === undefined ? null : String(r.trial_ends_on),
+        ...(typeof r.subscription_rib === 'string' ? { subscriptionRib: r.subscription_rib } : {}),
         isOwner: r.is_owner === true,
         ...(r.tier === 'atelier' || r.tier === 'pro' || r.tier === 'marches' ? { tier: r.tier as 'atelier' | 'pro' | 'marches' } : {}),
       };

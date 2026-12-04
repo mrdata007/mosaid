@@ -18,11 +18,13 @@ export function readOnlyKey(plan: PlanStatus | null): 'readOnly.owner' | 'readOn
 }
 
 /** The gold strip's sentence, or null when there is none to show (never a negative day count). */
-export function trialKey(plan: PlanStatus | null): { key: 'trial.days' | 'trial.oneDay' | 'trial.lastDay'; n: number } | null {
+export function trialKey(plan: PlanStatus | null): { key: 'trial.days' | 'warning.beforeEdit' | 'warning.tomorrowEdit' | 'trial.lastDay'; n: number } | null {
   if (!plan || !plan.isOwner || plan.state !== 'trial' || plan.access !== 'full') return null;
   const n = plan.daysLeft;
   if (n === null || !Number.isInteger(n) || n < 0) return null;
-  return { key: n === 0 ? 'trial.lastDay' : n === 1 ? 'trial.oneDay' : 'trial.days', n };
+  if (n === 0) return { key: 'trial.lastDay', n };
+  if (n === 1) return { key: 'warning.tomorrowEdit', n };
+  return { key: n <= HIDE_ABOVE_DAYS ? 'warning.beforeEdit' : 'trial.days', n };
 }
 
 /** Above this many days left the owner may hide the gold strip for the day (plan 4b: "> 7 days"). */

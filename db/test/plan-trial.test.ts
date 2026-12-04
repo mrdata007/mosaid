@@ -2,7 +2,7 @@
 //   - a company that exists before 0060 becomes 'active'; a new one starts a trial ending
 //     Casablanca-today + 30; a trial without an end date is refused (CHECK)
 //   - app._casablanca_day uses the Casablanca zone, not UTC (a date when Morocco was UTC+1; tz-data note below)
-//   - app._plan_access: last day full; next day read_only; end + 30 read_only; end + 31 blocked;
+//   - app._plan_access: read-only on the trial deadline, blocked on the grace deadline;
 //     active always full; locked always blocked
 //   - app.plan_status: days_left 30 / 1 / 0 (end moved by the admin), access per state, dates for the
 //     owner only, company wall (A expired, B untouched)
@@ -97,7 +97,7 @@ describe('0060 data', () => {
 });
 
 describe('0060 access rule', () => {
-  it('_plan_access: last day full; next day read_only; end + 30 read_only; end + 31 blocked; active full; locked blocked', async () => {
+  it('_plan_access: the trial deadline starts read-only and the grace deadline blocks access', async () => {
     const r = await t.asAdmin((q) =>
       q<Record<string, string>>(
         `SELECT app._plan_access('trial', '2026-12-18', '2026-12-18') AS last,
@@ -112,10 +112,10 @@ describe('0060 access rule', () => {
       ),
     );
     expect(r[0]).toEqual({
-      last: 'full',
+      last: 'read_only',
       first: 'full',
       next: 'read_only',
-      plus30: 'read_only',
+      plus30: 'blocked',
       plus31: 'blocked',
       active: 'full',
       active_old: 'full',
@@ -129,9 +129,9 @@ describe('0060 access rule', () => {
     for (const [off, days, access] of [
       [30, 30, 'full'],
       [1, 1, 'full'],
-      [0, 0, 'full'],
+      [0, 0, 'read_only'],
       [-1, -1, 'read_only'],
-      [-30, -30, 'read_only'],
+      [-30, -30, 'blocked'],
       [-31, -31, 'blocked'],
     ] as const) {
       await setPlan(C, 'trial', off);
