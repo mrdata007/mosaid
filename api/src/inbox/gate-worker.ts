@@ -37,8 +37,9 @@ export async function runInboxGateOnce(deps: InboxGateWorkerDeps): Promise<Recor
   });
   const out: Record<string, string> = {};
   for (const p of pending) {
+    let verdict: string;
     try {
-      out[p.item_id] = await runMemberInboxHrGate({
+      verdict = await runMemberInboxHrGate({
         pool: deps.pool,
         files: deps.files,
         masterKey: deps.masterKey,
@@ -46,9 +47,24 @@ export async function runInboxGateOnce(deps: InboxGateWorkerDeps): Promise<Recor
         localOcr: deps.localOcr ?? null,
       });
     } catch {
-      out[p.item_id] = 'failed';
+      verdict = 'failed';
       deps.log?.error({ itemId: p.item_id }, 'inbox_hr_gate_failed');
     }
+    // No verdict (no page rows, no active member, an error): back off (1, 2, 4, 8, 16 min) so the item
+    // never blocks the queue; the 6th failure makes it 'unknown' / 'gate_error'. Never 'clear'.
+    if (verdict === 'skipped' || verdict === 'failed') {
+      try {
+        const r = await inTransaction(deps.pool, async (conn) => {
+          await conn.query('SET LOCAL ROLE app_auth');
+          return conn.query<{ s: string }>('SELECT auth.inbox_gate_failed($1::uuid) AS s', [p.item_id]);
+        });
+        const s = r[0]?.s ?? 'skipped';
+        if (s !== 'skipped') verdict = s === 'unknown' ? 'unknown' : 'backoff';
+      } catch {
+        deps.log?.error({ itemId: p.item_id }, 'inbox_hr_gate_backoff_failed');
+      }
+    }
+    out[p.item_id] = verdict;
   }
   return out;
 }

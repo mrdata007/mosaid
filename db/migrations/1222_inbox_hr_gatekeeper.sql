@@ -26,7 +26,7 @@
 --        (even for owner!). Non-RH humans also cannot read hr_gate = 'hr' items/files/audit rows.
 -- 8. Restated from APPLIED LAST:
 --    - intake.next_jobs (0200_inbox_reader.sql)
---    - audit_log_select (0959_payslips.sql:347)
+--    - audit_log_select (1188_cheque_payroll_wall_hardening.sql:76, from 0959_payslips.sql:347)
 --    - app._inbox_audit_mask, app._inbox_file_visible, app._inbox_lock, app.inbox_list,
 --      app.inbox_counts, app.inbox_get, app.inbox_bin_once, app.inbox_restore_once,
 --      app.inbox_bin_list, app._inbox_may_bin, app._inbox_json (0116_inbox_bin.sql / 1220)
@@ -50,6 +50,11 @@ ALTER TABLE public.inbox_items
     CHECK (hr_gate_reason IS NULL OR length(hr_gate_reason) BETWEEN 1 AND 200);
 ALTER TABLE public.inbox_items
   ADD COLUMN hr_drive_document_id uuid;
+-- Gate back-off (Fable S3): failed gate rounds for a still-pending item, and when it may be tried again.
+ALTER TABLE public.inbox_items
+  ADD COLUMN hr_gate_failures integer NOT NULL DEFAULT 0 CHECK (hr_gate_failures BETWEEN 0 AND 100);
+ALTER TABLE public.inbox_items
+  ADD COLUMN hr_gate_next_at timestamptz;
 ALTER TABLE public.inbox_items
   ADD CONSTRAINT inbox_items_hr_drive_doc_fk
     FOREIGN KEY (company_id, hr_drive_document_id) REFERENCES public.drive_documents (company_id, id);
@@ -315,7 +320,8 @@ CREATE OR REPLACE FUNCTION app._inbox_audit_mask(p jsonb) RETURNS jsonb
     END
   $$;
 
--- Restated from APPLIED LAST db/migrations/0959_payslips.sql (lines 347-353):
+-- Restated from APPLIED LAST db/migrations/1188_cheque_payroll_wall_hardening.sql (lines 76-83; itself from
+-- 0959_payslips.sql:347), keeping its cheque payroll-wall term (app._audit_row_payroll_cheque_visible):
 -- hides non-clear inbox_items audit rows on AI channel (even for owner) and hides hr_gate = 'hr'
 -- inbox_items audit rows from audit.view holders without employees.edit.
 ALTER POLICY audit_log_select ON public.audit_log
@@ -324,6 +330,7 @@ ALTER POLICY audit_log_select ON public.audit_log
     AND (SELECT app.has_permission('audit.view'))
     AND NOT (table_name = ANY ((SELECT app._audit_hidden_tables())::text[]))
     AND NOT (table_name = ANY ((SELECT app._audit_payroll_walled_tables())::text[]))
+    AND app._audit_row_payroll_cheque_visible(table_name, old_row, new_row)
     AND (
       table_name <> 'inbox_items'
       OR (
@@ -554,8 +561,46 @@ CREATE FUNCTION auth.inbox_pending_gate_ids(p_limit integer DEFAULT 20)
      WHERE i.hr_gate = 'pending'
        AND i.binned_at IS NULL
        AND i.status NOT IN ('drafted', 'done', 'rejected')
-     ORDER BY i.received_at ASC, i.id
+       -- Back-off (Fable S3): an item whose gate round failed waits until hr_gate_next_at, so it can never
+       -- hold the head of the queue and block later items.
+       AND (i.hr_gate_next_at IS NULL OR i.hr_gate_next_at <= now())
+     ORDER BY coalesce(i.hr_gate_next_at, i.received_at) ASC, i.id
      LIMIT greatest(1, least(coalesce(p_limit, 20), 100))
+  $$;
+
+-- Gate back-off (app_auth only; Fable S3): called by the gate worker when a round for a pending item gives
+-- no verdict (no page rows, no active member, a page or key that cannot be read, any error). The item stays
+-- 'pending' (never read: next_jobs only takes 'clear') and is tried again after 1, 2, 4, 8, 16 minutes; the
+-- 6th failure sets it 'unknown' / 'gate_error' (needs a human "not RH", never 'clear'). Returns 'pending',
+-- 'unknown' or 'skipped' (no longer pending: decided meanwhile, binned, or not found).
+CREATE FUNCTION auth.inbox_gate_failed(p_item uuid)
+  RETURNS text
+  LANGUAGE plpgsql VOLATILE SECURITY DEFINER
+  SET search_path = auth, app, public, pg_temp
+  AS $$
+  DECLARE
+    r public.inbox_items%ROWTYPE;
+    v_failures integer;
+  BEGIN
+    IF p_item IS NULL THEN
+      RAISE EXCEPTION 'invalid_input';
+    END IF;
+    SELECT * INTO r FROM public.inbox_items i WHERE i.id = p_item FOR UPDATE;
+    IF NOT FOUND OR r.hr_gate <> 'pending' OR r.binned_at IS NOT NULL OR r.status IN ('drafted', 'done', 'rejected') THEN
+      RETURN 'skipped';
+    END IF;
+    v_failures := least(r.hr_gate_failures + 1, 100);
+    IF v_failures >= 6 THEN
+      UPDATE public.inbox_items SET hr_gate_failures = v_failures, hr_gate_next_at = NULL WHERE id = r.id;
+      PERFORM auth.inbox_apply_hr_gate(r.id, 'unknown', 'gate_error');
+      RETURN 'unknown';
+    END IF;
+    UPDATE public.inbox_items
+       SET hr_gate_failures = v_failures,
+           hr_gate_next_at = now() + least(interval '1 minute' * power(2, v_failures - 1), interval '1 hour')
+     WHERE id = r.id;
+    RETURN 'pending';
+  END
   $$;
 
 -- Server-side gatekeeper persistence (app_auth only): one-way transition from 'pending' -> 'clear'|'hr'|'unknown'.
@@ -1082,7 +1127,8 @@ CREATE OR REPLACE FUNCTION app.inbox_retry(p_id uuid) RETURNS void
        SET status = 'received', check_reason = NULL, attempts = 0, next_attempt_at = now(), class = NULL, extracted = NULL,
            partner_type = NULL, partner_id = NULL, match_basis = NULL,
            hr_gate = CASE WHEN hr_gate_reason IN ('confirmed_not_hr', 'released_from_rh') THEN hr_gate ELSE 'pending' END,
-           hr_gate_reason = CASE WHEN hr_gate_reason IN ('confirmed_not_hr', 'released_from_rh') THEN hr_gate_reason ELSE NULL END
+           hr_gate_reason = CASE WHEN hr_gate_reason IN ('confirmed_not_hr', 'released_from_rh') THEN hr_gate_reason ELSE NULL END,
+           hr_gate_failures = 0, hr_gate_next_at = NULL
      WHERE id = r.id;
   END
   $$;
@@ -1364,7 +1410,8 @@ BEGIN
     'auth.inbox_hr_terms_list()',
     'auth.inbox_item_gate_pages(uuid)',
     'auth.inbox_pending_gate_ids(integer)',
-    'auth.inbox_apply_hr_gate(uuid,text,text)'] LOOP
+    'auth.inbox_apply_hr_gate(uuid,text,text)',
+    'auth.inbox_gate_failed(uuid)'] LOOP
     EXECUTE format('ALTER FUNCTION %s OWNER TO app_owner', f);
     EXECUTE format('REVOKE EXECUTE ON FUNCTION %s FROM PUBLIC', f);
     EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO app_auth', f);
