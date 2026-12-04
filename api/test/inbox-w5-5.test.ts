@@ -24,10 +24,11 @@ import type { DbPool } from '../src/db.js';
 import { newDataKey, parseMasterKey, wrapKey, type MasterKey } from '../src/files/crypto.js';
 import { diskStore } from '../src/files/store.js';
 import { createClamAvScanner, type MalwareScanner } from '../src/inbox/clamav.js';
-import { evaluateHrGate } from '../src/inbox/hr-gatekeeper.js';
+import { evaluateHrGate, extractPdfTextLayer } from '../src/inbox/hr-gatekeeper.js';
 import { parseInboxLinkToken, signInboxLinkToken, verifyInboxLinkToken } from '../src/inbox/link-token.js';
 import type { DocReader } from '../src/inbox/reader.js';
-import { runInboxOnce } from '../src/inbox/worker.js';
+import { runInboxGateOnce, runInboxOnce } from '../src/inbox/worker.js';
+import { aiChannel } from '../src/ai/channel.js';
 import { buildServer } from '../src/server.js';
 import { bearer, fakeSessions, poolFor, testConfig } from './helpers.js';
 
@@ -310,6 +311,110 @@ describe('RH keyword gatekeeper (no AI model)', () => {
     // Same large scan with an HR filename -> 'hr' still wins over 'pdf_scanned_page'
     const scanHrRes = await evaluateHrGate({ filename: 'bulletin_de_paie_scan.pdf', mime: 'application/pdf', bytes: largeScanPdf });
     expect(scanHrRes.gate).toBe('hr');
+  });
+
+  // Fable 2026-12-04 re-check fixtures (C:\dev\erp-data\reviews\repro-298-gatekeeper-2.mjs).
+  const PAYSLIP_LINES = [
+    'Bulletin de paie', 'Periode : novembre 2026', 'Nom et prenom : Ahmed Benali', 'Date d entree : 01/03/2019',
+    'Matricule CNSS 123456789', 'Salaire de base 6 500,00', 'Prime d anciennete 650,00', 'Cotisation CNSS 4,48 % 291,20',
+    'Cotisation AMO 2,26 % 146,90', 'Retenue CIMR 6 % 390,00', 'Total des retenues 1 228,10', 'Net a payer 5 921,90',
+    'Le present bulletin doit etre conserve sans limitation de duree',
+  ];
+  const INVOICE_LINES = [
+    'Facture N FA-2026-0412', 'Date : 12/11/2026', 'Client : Atelier du Nord SARL', 'Designation Quantite Prix unitaire Montant',
+    'Ciment CPJ 45 20 75,00 1 500,00', 'Total HT 1 500,00', 'TVA 20 % 300,00', 'Total TTC 1 800,00',
+  ];
+  const escPdf = (s: string) => s.replace(/([()\\])/g, '\\$1');
+  const pdfStream = (n: number, dict: string, data: Buffer) =>
+    Buffer.concat([Buffer.from(`${n} 0 obj\n<< ${dict} /Length ${data.length} >>\nstream\n`, 'latin1'), data, Buffer.from('\nendstream\nendobj\n', 'latin1')]);
+  const PDF_HEAD = Buffer.from('%PDF-1.4\n1 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>\nendobj\n', 'latin1');
+  const PDF_EOF = Buffer.from('%%EOF\n', 'latin1');
+  const plainContent = (lines: string[]) => 'BT /F1 11 Tf 50 780 Td\n' + lines.map((l) => `(${escPdf(l)}) Tj 0 -16 Td`).join('\n') + '\nET';
+  const flateLatin = (s: string) => deflateSync(Buffer.from(s, 'latin1'));
+  /** Kerned TJ arrays (pdfTeX / Word style): each letter gap split with probability p, small kerning numbers. */
+  const kernedContent = (lines: string[], p: number, seed0: number) => {
+    let seed = seed0;
+    const rnd = () => (seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff;
+    return 'BT /F1 11 Tf 50 780 Td\n' + lines.map((l) => {
+      const parts: string[] = [];
+      let cur = '';
+      for (let i = 0; i < l.length; i++) {
+        cur += l[i];
+        if (i < l.length - 1 && l[i] !== ' ' && l[i + 1] !== ' ' && rnd() < p) {
+          parts.push(cur);
+          cur = '';
+        }
+      }
+      parts.push(cur);
+      return '[' + parts.map((x) => `(${escPdf(x)})`).join(` ${-(5 + Math.floor(rnd() * 60))} `) + '] TJ 0 -16 Td';
+    }).join('\n') + '\nET';
+  };
+
+  it('Fable S1: a kerned payslip (TJ arrays split inside words, 20 % and 50 %, fixed seeds) is hr, never clear', async () => {
+    for (const p of [0.2, 0.5]) {
+      for (let k = 1; k <= 40; k++) {
+        const pdf = Buffer.concat([PDF_HEAD, pdfStream(4, '/Filter /FlateDecode', flateLatin(kernedContent(PAYSLIP_LINES, p, k * 7919))), PDF_EOF]);
+        const res = await evaluateHrGate({ mime: 'application/pdf', bytes: pdf, filename: 'doc.pdf' });
+        expect([p, k, res.gate]).toEqual([p, k, 'hr']);
+      }
+    }
+    // Inside one TJ array strings join without a space; a gap <= -200 is a word space.
+    const tj = Buffer.concat([PDF_HEAD, pdfStream(4, '', Buffer.from('BT [(Fac) -30 (ture) -250 (four) 12 (nisseur)] TJ ET', 'latin1')), PDF_EOF]);
+    expect(extractPdfTextLayer(tj)).toBe('Facture fournisseur');
+    // One glyph per show operator: the despaced strong-term match still finds the payslip.
+    const perGlyph = 'BT /F1 11 Tf\n' + PAYSLIP_LINES.map((l, y) => [...l].map((c, x) => (c === ' ' ? '' : `1 0 0 1 ${50 + x * 6} ${780 - y * 16} Tm (${escPdf(c)}) Tj`)).join('\n')).join('\n') + '\nET';
+    const perGlyphRes = await evaluateHrGate({ mime: 'application/pdf', bytes: Buffer.concat([PDF_HEAD, pdfStream(4, '/Filter /FlateDecode', flateLatin(perGlyph)), PDF_EOF]) });
+    expect(perGlyphRes.gate).toBe('hr');
+    // Arabic strong term split by kerning is found too.
+    const arSplit = await evaluateHrGate({ mime: 'image/jpeg', bytes: MIN_JPEG, note: 'كشف ال راتب نونبر' });
+    expect(arSplit.gate).toBe('hr');
+    // An ordinary (non-kerned) invoice stays clear.
+    const invoice = await evaluateHrGate({ mime: 'application/pdf', bytes: Buffer.concat([PDF_HEAD, pdfStream(4, '/Filter /FlateDecode', flateLatin(plainContent(INVOICE_LINES))), PDF_EOF]) });
+    expect(invoice.gate).toBe('clear');
+  });
+
+  it('Fable S1: invoice page + payslip page in a stream the parser cannot read (or cannot recognise) is unknown, never clear', async () => {
+    const inv = pdfStream(4, '/Filter /FlateDecode', flateLatin(plainContent(INVOICE_LINES)));
+    const a85 = (buf: Buffer) => {
+      let out = '';
+      for (let i = 0; i < buf.length; i += 4) {
+        const c = buf.subarray(i, i + 4);
+        const n = c.length;
+        let v = Buffer.concat([c, Buffer.alloc(4 - n)]).readUInt32BE(0);
+        if (v === 0 && n === 4) {
+          out += 'z';
+          continue;
+        }
+        const d: string[] = [];
+        for (let j = 0; j < 5; j++) {
+          d.unshift(String.fromCharCode((v % 85) + 33));
+          v = Math.floor(v / 85);
+        }
+        out += d.slice(0, n + 1).join('');
+      }
+      return out + '~>';
+    };
+    const gid = (ch: string) => (ch === ' ' ? 3 : ch.charCodeAt(0) - 29);
+    const lit = (w: string) => '(' + escPdf([...w].map((c) => String.fromCharCode(gid(c))).join('')) + ')';
+    const glyph = 'BT /F2 11 Tf 50 780 Td\n' + PAYSLIP_LINES.map((l) => '[' + l.split(' ').map(lit).join(' -278 ') + '] TJ 0 -16 Td').join('\n') + '\nET';
+    const cases: Array<[string, Buffer, string]> = [
+      ['ASCII85 + Flate', pdfStream(5, '/Filter [/ASCII85Decode /FlateDecode]', Buffer.from(a85(flateLatin(plainContent(PAYSLIP_LINES))), 'latin1')), 'pdf_unread_stream'],
+      ['LZWDecode', pdfStream(5, '/Filter /LZWDecode', Buffer.from([0x80, 0x0b, 0x60, 0x50, 0x22, 0x0c, 0x0c, 0x85, 0x01])), 'pdf_unread_stream'],
+      ['over 2 MiB inflated', pdfStream(5, '/Filter /FlateDecode', flateLatin(plainContent(PAYSLIP_LINES) + '\n' + '% filler\n'.repeat(260000))), 'pdf_unread_stream'],
+      ['3 KB stream dictionary', pdfStream(5, '/Filter /FlateDecode /PieceInfo << /X (' + 'x'.repeat(3000) + ') >>', flateLatin(plainContent(PAYSLIP_LINES))), 'pdf_unread_stream'],
+      ['glyph-id simple font page', pdfStream(5, '/Filter /FlateDecode', flateLatin(glyph)), 'unrecognised_text'],
+    ];
+    expect((await evaluateHrGate({ mime: 'application/pdf', bytes: Buffer.concat([PDF_HEAD, inv, PDF_EOF]) })).gate).toBe('clear');
+    for (const [name, second, reason] of cases) {
+      const res = await evaluateHrGate({ mime: 'application/pdf', bytes: Buffer.concat([PDF_HEAD, inv, second, PDF_EOF]), filename: 'doc.pdf' });
+      expect([name, res.gate, res.reason]).toEqual([name, 'unknown', reason]);
+    }
+    // A compressed body that itself ends in 0x0a / 0x0d is still read (only one EOL before endstream is stripped).
+    for (let k = 0; k < 200; k++) {
+      const body = flateLatin(plainContent([...INVOICE_LINES, `Reference ${k}`]));
+      if (body[body.length - 1] !== 0x0a && body[body.length - 1] !== 0x0d) continue;
+      expect((await evaluateHrGate({ mime: 'application/pdf', bytes: Buffer.concat([PDF_HEAD, pdfStream(4, '/Filter /FlateDecode', body), PDF_EOF]) })).gate).toBe('clear');
+    }
   });
 });
 
@@ -615,8 +720,24 @@ describe('Public upload HTTP endpoints (/v1/public/inbox-upload/:token)', () => 
       },
     };
 
-    const out = await runInboxOnce({ pool, files: diskStore(dir), masterKey: master, reader, batch: 20 });
-    // Payslip was routed to RH by the pre-pass and NEVER handed to the reader; invoice was cleared and read.
+    // Exactly as main.ts runs them: the reader round inside aiChannel, the gate on its own timer outside it.
+    const readerRound = () => aiChannel(runInboxOnce)({ pool, files: diskStore(dir), masterKey: master, reader, batch: 20 });
+    const gateTick = () => runInboxGateOnce({ pool, files: diskStore(dir), masterKey: master, batch: 100 });
+
+    // Reader first (order does not matter for safety): pending items are never claimed.
+    const before = await readerRound();
+    expect(before[pendingPayslipId]).toBeUndefined();
+    expect(before[pendingInvoiceId]).toBeUndefined();
+    // Fable S2: a gate round on the AI channel could never file an RH document -> refused, nothing changed.
+    await expect(aiChannel(gateTick)()).rejects.toThrow('inbox_gate_in_ai_channel');
+
+    const gated = await gateTick();
+    expect(gated[pendingPayslipId]).toBe('hr');
+    expect(gated[pendingInvoiceId]).toBe('clear');
+
+    readIds.length = 0;
+    const out = await readerRound();
+    // Payslip was filed under RH by the gate and NEVER handed to the reader; invoice was cleared and read.
     expect(out[pendingPayslipId]).toBeUndefined();
     expect(out[pendingInvoiceId]).toBeDefined();
 
@@ -631,6 +752,95 @@ describe('Public upload HTTP endpoints (/v1/public/inbox-upload/:token)', () => 
     expect(byId.get(pendingPayslipId)?.status).toBe('not_read');
     expect(byId.get(pendingPayslipId)?.hr_drive_document_id).toMatch(/^[0-9a-f-]{36}$/);
     expect(byId.get(pendingInvoiceId)?.hr_gate).toBe('clear');
+  });
+
+  it('P1-7 upgrade + retry: a pre-W5-5 payslip (proposed / needs_check, clear / pre_w5_5) gets a fresh local verdict after inbox.retry -> RH, zero reader calls; an invoice -> clear -> read once', async () => {
+    const preW55 = async (bytes: Buffer, status: 'proposed' | 'needs_check') => {
+      const fid = randomUUID();
+      const up = await app.inject({
+        method: 'POST',
+        url: `/v1/files?id=${fid}&kind=inbox`,
+        headers: { ...bearer(tok('achats')), 'content-type': 'application/octet-stream' },
+        payload: bytes,
+      });
+      expect(up.statusCode, up.body).toBe(200);
+      // The way the 1222 backfill leaves an item read before W5-5: 'clear' / 'pre_w5_5', never screened.
+      const [row] = await t.asAdmin((q) =>
+        q<{ id: string }>(
+          `WITH ins AS (
+             INSERT INTO inbox_items (company_id, channel, sender_user_id, status, class, check_reason, hr_gate, hr_gate_reason, client_event_id)
+             VALUES ($1, 'upload', $2, $4, 'other', CASE WHEN $4 = 'needs_check' THEN 'unreadable' END, 'clear', 'pre_w5_5', gen_random_uuid())
+             RETURNING id
+           )
+           INSERT INTO inbox_item_files (company_id, item_id, file_id, page_no)
+           SELECT $1, id, $3, 1 FROM ins
+           RETURNING item_id::text AS id`,
+          [C.co.companyId, C.co.userIds.achats, fid, status],
+        ),
+      );
+      return row!.id;
+    };
+    const state = async (id: string) =>
+      (await t.asAdmin((q) =>
+        q<{ hr_gate: string; hr_gate_reason: string | null; status: string; hr_drive_document_id: string | null }>(
+          `SELECT hr_gate, hr_gate_reason, status, hr_drive_document_id::text FROM inbox_items WHERE id = $1`,
+          [id],
+        ),
+      ))[0]!;
+
+    const payslipProposed = await preW55(makeTextPdf('BULLETIN DE PAIE - Octobre 2026 - Salarie Upgrade - Net a payer 6900.00 DH', true), 'proposed');
+    const payslipCheck = await preW55(makeTextPdf('FICHE DE PAIE - Septembre 2026 - Salarie Upgrade - Net a payer 6100.00 DH'), 'needs_check');
+    const invoice = await preW55(makeTextPdf('FACTURE FOURNISSEUR N FA202699 - Atlas Materiaux SARL - date 2026-10-01 - Total TTC 3100.00 DH'), 'needs_check');
+
+    for (const id of [payslipProposed, payslipCheck, invoice]) {
+      expect((await op('inbox.retry', tok('achats'), { id })).status).toBe(200);
+      expect(await state(id)).toMatchObject({ hr_gate: 'pending', hr_gate_reason: null, status: 'received' });
+    }
+
+    const reads: string[] = [];
+    const counting: DocReader = {
+      async read(pages) {
+        reads.push(pages[0]!.sha256);
+        return { model: 'fake', inputTokens: 1, outputTokens: 1, costMicroUsd: 0, reading: { class: 'other', fields: {}, confidence: {}, lines: [] } };
+      },
+    };
+    const readerRound = () => aiChannel(runInboxOnce)({ pool, files: diskStore(dir), masterKey: master, reader: counting, batch: 20 });
+
+    // intake.next_jobs hands none of them to the model before the fresh local verdict.
+    const early = await readerRound();
+    for (const id of [payslipProposed, payslipCheck, invoice]) expect(early[id]).toBeUndefined();
+
+    const gated = await runInboxGateOnce({ pool, files: diskStore(dir), masterKey: master, batch: 100 });
+    expect(gated[payslipProposed]).toBe('hr');
+    expect(gated[payslipCheck]).toBe('hr');
+    expect(gated[invoice]).toBe('clear');
+
+    reads.length = 0;
+    const out = await readerRound();
+    expect(out[payslipProposed]).toBeUndefined();
+    expect(out[payslipCheck]).toBeUndefined();
+    expect(out[invoice]).toBeDefined();
+    const again = await readerRound();
+    expect(again[invoice]).toBeUndefined();
+
+    for (const id of [payslipProposed, payslipCheck]) {
+      const s = await state(id);
+      expect(s.hr_gate).toBe('hr');
+      expect(s.status).toBe('not_read');
+      expect(s.hr_drive_document_id).toMatch(/^[0-9a-f-]{36}$/);
+    }
+    expect((await state(invoice)).hr_gate).toBe('clear');
+    // Only the invoice reached a reader (the payslip page hashes never did).
+    const shas = await t.asAdmin((q) =>
+      q<{ id: string; sha256: string }>(
+        `SELECT i.item_id::text AS id, f.sha256 FROM inbox_item_files i JOIN files f ON f.company_id = i.company_id AND f.id = i.file_id WHERE i.item_id = ANY($1::uuid[])`,
+        [[payslipProposed, payslipCheck, invoice]],
+      ),
+    );
+    const shaOf = new Map(shas.map((r) => [r.id, r.sha256]));
+    expect(reads).toContain(shaOf.get(invoice));
+    expect(reads).not.toContain(shaOf.get(payslipProposed));
+    expect(reads).not.toContain(shaOf.get(payslipCheck));
   });
 
   it('config defaults INBOX_PUBLIC=off and INBOX_READER=off, and requires INBOX_LINK_SECRET + ClamAV (or explicit override) when INBOX_PUBLIC=on', () => {

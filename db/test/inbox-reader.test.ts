@@ -202,6 +202,9 @@ describe('over budget', () => {
     // Exactly at the limit: allowed.
     await setLimit((await committed()) + WORST);
     await val(C.as('achats'), `SELECT app.inbox_retry($1)::text AS v`, [id]);
+    // 1222 (Fable P1-7): a retry needs a fresh local RH verdict before the reader may claim it again.
+    expect(await item(id)).toMatchObject({ hr_gate: 'pending', hr_gate_reason: null });
+    await asAuth(`SELECT * FROM auth.inbox_apply_hr_gate($1::uuid, 'clear', 'test')`, [id]);
     const due = await asAuth<{ item_id: string }>(`SELECT item_id::text AS item_id FROM intake.next_jobs(50)`);
     expect(due.map((d) => d.item_id)).toContain(id);
     expect(await reserve(id)).toBe('ok');

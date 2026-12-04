@@ -515,4 +515,69 @@ describe('1222: RH gatekeeper + THREE MANDATORY DATABASE LOCKS', () => {
     );
     expect(billId).toMatch(/^[0-9a-f-]{36}$/);
   });
+
+  it('P1-7 upgrade + retry: a pre-W5-5 item (clear / pre_w5_5, never screened) goes back to pending on inbox.retry and is never claimed until a fresh local verdict; a human "not RH" is kept', async () => {
+    const due = async () => {
+      const rows = await asAuth<{ item_id: string }>(`SELECT item_id::text AS item_id FROM intake.next_jobs(50)`);
+      // Send every claimed item back so later steps start clean.
+      for (const r of rows) await asAuth(`SELECT intake.job_failed($1, 't')`, [r.item_id]);
+      return rows.map((r) => r.item_id);
+    };
+    const gateOf = async (id: string) =>
+      (await admin<{ hr_gate: string; hr_gate_reason: string | null; status: string }>(
+        `SELECT hr_gate, hr_gate_reason, status FROM inbox_items WHERE id = $1`,
+        [id],
+      ))[0]!;
+
+    for (const oldStatus of ['proposed', 'needs_check'] as const) {
+      // Built the way the 1222 backfill leaves a pre-W5-5 row on live: read before the gate existed.
+      const f = await internalPage(C.as('achats'), `pre-w5-5-${oldStatus}`);
+      const id = await val<string>(C.as('achats'), `SELECT app.inbox_upload_once($1, $2::uuid[], NULL)::text AS v`, [randomUUID(), [f]]);
+      await admin(
+        `UPDATE inbox_items SET hr_gate = 'clear', hr_gate_reason = 'pre_w5_5', status = $2, class = 'other', check_reason = CASE WHEN $2 = 'needs_check' THEN 'unreadable' END, next_attempt_at = NULL WHERE id = $1`,
+        [id, oldStatus],
+      );
+      expect(await gateOf(id)).toEqual({ hr_gate: 'clear', hr_gate_reason: 'pre_w5_5', status: oldStatus });
+
+      await val(C.as('achats'), `SELECT app.inbox_retry($1)::text AS v`, [id]);
+      expect(await gateOf(id)).toEqual({ hr_gate: 'pending', hr_gate_reason: null, status: 'received' });
+      // Lock (a): no reader claim before the gatekeeper's fresh verdict; it is queued for the gate.
+      expect(await due()).not.toContain(id);
+      expect((await asAuth<{ item_id: string }>(`SELECT item_id::text AS item_id FROM auth.inbox_pending_gate_ids(100)`)).map((r) => r.item_id)).toContain(id);
+      // The gate tick finds a payslip: filed under RH, still never claimed.
+      const r = (await asAuth<{ hr_gate: string; drive_document_id: string | null }>(
+        `SELECT hr_gate, drive_document_id::text FROM auth.inbox_apply_hr_gate($1::uuid, 'hr', 'strong:bulletin de paie')`,
+        [id],
+      ))[0]!;
+      expect(r.hr_gate).toBe('hr');
+      expect(r.drive_document_id).toMatch(/^[0-9a-f-]{36}$/);
+      expect(await due()).not.toContain(id);
+    }
+
+    // Same upgrade path with an invoice: fresh verdict 'clear' -> claimed for a new read.
+    const fi = await internalPage(C.as('achats'), 'pre-w5-5-invoice');
+    const inv = await val<string>(C.as('achats'), `SELECT app.inbox_upload_once($1, $2::uuid[], NULL)::text AS v`, [randomUUID(), [fi]]);
+    await admin(
+      `UPDATE inbox_items SET hr_gate = 'clear', hr_gate_reason = 'pre_w5_5', status = 'needs_check', class = 'other', check_reason = 'unreadable', next_attempt_at = NULL WHERE id = $1`,
+      [inv],
+    );
+    await val(C.as('achats'), `SELECT app.inbox_retry($1)::text AS v`, [inv]);
+    expect((await gateOf(inv)).hr_gate).toBe('pending');
+    expect(await due()).not.toContain(inv);
+    await asAuth(`SELECT * FROM auth.inbox_apply_hr_gate($1::uuid, 'clear', 'clear')`, [inv]);
+    expect(await due()).toContain(inv);
+
+    // A human "Ce n'est pas un document RH" decision survives the retry (no second click needed).
+    const fu = await internalPage(C.as('achats'), 'pre-w5-5-confirmed');
+    const unk = await val<string>(C.as('achats'), `SELECT app.inbox_upload_once($1, $2::uuid[], NULL)::text AS v`, [randomUUID(), [fu]]);
+    await asAuth(`SELECT * FROM auth.inbox_apply_hr_gate($1::uuid, 'unknown', 'no_readable_text')`, [unk]);
+    await val(C.as('achats'), `SELECT app.inbox_confirm_not_hr($1::uuid)::text AS v`, [unk]);
+    expect(await gateOf(unk)).toEqual({ hr_gate: 'clear', hr_gate_reason: 'confirmed_not_hr', status: 'received' });
+    expect(await due()).toContain(unk);
+    // The read came back as needs_check; the user asks for a new read.
+    await admin(`UPDATE inbox_items SET status = 'needs_check', class = 'other', check_reason = 'unreadable', next_attempt_at = NULL WHERE id = $1`, [unk]);
+    await val(C.as('achats'), `SELECT app.inbox_retry($1)::text AS v`, [unk]);
+    expect(await gateOf(unk)).toEqual({ hr_gate: 'clear', hr_gate_reason: 'confirmed_not_hr', status: 'received' });
+    expect(await due()).toContain(unk);
+  });
 });

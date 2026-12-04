@@ -20,7 +20,8 @@ import { runOp, type ExecDeps, type Session, type SessionResolver } from '../../
 import { parseMasterKey, type MasterKey } from '../../src/files/crypto.js';
 import { diskStore } from '../../src/files/store.js';
 import type { DocReader } from '../../src/inbox/reader.js';
-import { runInboxOnce } from '../../src/inbox/worker.js';
+import { runInboxGateOnce, runInboxOnce } from '../../src/inbox/worker.js';
+import { aiChannel } from '../../src/ai/channel.js';
 import type { ToolDeps } from '../../src/mcp/run.js';
 import { REGISTRY } from '../../src/registry/index.js';
 import { buildServer } from '../../src/server.js';
@@ -232,7 +233,10 @@ describe('Golden Chain 10: Public upload link -> RH gatekeeper wall -> Supplier 
         return { model: 'fake', inputTokens: 0, outputTokens: 0, costMicroUsd: 0, reading: { class: 'other', fields: {}, confidence: {}, lines: [] } };
       },
     };
-    const out = await runInboxOnce({ pool, files: diskStore(dir), masterKey: master, reader: countingReader, batch: 20 });
+    // As main.ts runs them: the gate on its own timer (outside aiChannel), the reader inside aiChannel.
+    const gated2 = await runInboxGateOnce({ pool, files: diskStore(dir), masterKey: master, batch: 100 });
+    expect(Object.values(gated2).filter((g) => g === 'clear')).toEqual([]);
+    const out = await aiChannel(runInboxOnce)({ pool, files: diskStore(dir), masterKey: master, reader: countingReader, batch: 20 });
     expect(out).toEqual({});
     expect(readerCalls).toBe(0);
 
@@ -434,7 +438,52 @@ describe('Golden Chain 10: Public upload link -> RH gatekeeper wall -> Supplier 
         return { model: 'fake', inputTokens: 0, outputTokens: 0, costMicroUsd: 0, reading: { class: 'other', fields: {}, confidence: {}, lines: [] } };
       },
     };
-    const out = await runInboxOnce({ pool, files: diskStore(dir), masterKey: master, reader: zeroReader, batch: 20 });
+    // Fable S1 (2026-12-04): an ordinary kerned payslip (TJ arrays split inside words, as pdfTeX / Word
+    // write them; 20 % and 50 % of letter gaps, fixed seeds) is hr and filed under RH, never clear.
+    const escK = (s: string) => s.replace(/([()\\])/g, '\\$1');
+    const kernedPayslip = (p: number, seed0: number) => {
+      let seed = seed0;
+      const rnd = () => (seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff;
+      const lines = ['Bulletin de paie', 'Periode : novembre 2026', 'Nom et prenom : Salarie Fictif', 'Salaire de base 6 500,00', 'Cotisation CNSS 4,48 % 291,20', 'Total des retenues 1 228,10', 'Net a payer 5 921,90'];
+      const content = 'BT /F1 11 Tf 50 780 Td\n' + lines.map((l) => {
+        const parts: string[] = [];
+        let cur = '';
+        for (let i = 0; i < l.length; i++) {
+          cur += l[i];
+          if (i < l.length - 1 && l[i] !== ' ' && l[i + 1] !== ' ' && rnd() < p) {
+            parts.push(cur);
+            cur = '';
+          }
+        }
+        parts.push(cur);
+        return '[' + parts.map((x) => `(${escK(x)})`).join(` ${-(5 + Math.floor(rnd() * 60))} `) + '] TJ 0 -16 Td';
+      }).join('\n') + '\nET';
+      const body = deflateSync(Buffer.from(content, 'latin1'));
+      return Buffer.concat([
+        Buffer.from(`%PDF-1.4\n1 0 obj << /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >> endobj\n4 0 obj << /Filter /FlateDecode /Length ${body.length} >>\nstream\n`, 'latin1'),
+        body,
+        Buffer.from('\nendstream\nendobj\n%%EOF\n', 'latin1'),
+      ]);
+    };
+    for (const [p, seed] of [[0.2, 7919], [0.5, 15838]] as const) {
+      const upK = await real.inject({
+        method: 'POST',
+        url: `/v1/public/inbox-upload/${uploadToken}`,
+        headers: { 'content-type': 'application/octet-stream', 'x-inbox-type': 'autre', 'x-inbox-filename': encodeURIComponent('releve.pdf') },
+        payload: kernedPayslip(p, seed),
+      });
+      expect(upK.statusCode).toBe(201);
+      const k = await sql<{ hr_gate: string; status: string; hr_drive_document_id: string | null }>(
+        `SELECT hr_gate, status, hr_drive_document_id::text FROM inbox_items WHERE company_id = $1 ORDER BY received_at DESC, id LIMIT 1`,
+        [C.co.companyId],
+      );
+      expect([p, k[0]!.hr_gate, k[0]!.status]).toEqual([p, 'hr', 'not_read']);
+      expect(k[0]!.hr_drive_document_id).toMatch(/^[0-9a-f-]{36}$/);
+    }
+
+    const gated2b = await runInboxGateOnce({ pool, files: diskStore(dir), masterKey: master, batch: 100 });
+    expect(Object.values(gated2b).filter((g) => g === 'clear')).toEqual([]);
+    const out = await aiChannel(runInboxOnce)({ pool, files: diskStore(dir), masterKey: master, reader: zeroReader, batch: 20 });
     expect(out).toEqual({});
     expect(readerCalls).toBe(0);
   });
