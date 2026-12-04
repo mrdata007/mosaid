@@ -197,11 +197,11 @@
 }
 </script>
 <link rel="preload" href="fonts/archivo-latin-var.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="styles.css?v=dd89b734">
+<link rel="stylesheet" href="styles.css?v=4f710a94">
 <link rel="stylesheet" href="tarifs.css?v=6a127bb4">
 <script>document.documentElement.classList.add('js')</script>
-<script src="main.js?v=40c5f245" defer></script>
-<script src="form.js?v=fe7b6cbe" defer></script>
+<script src="main.js?v=c6626e92" defer></script>
+<script src="form.js?v=58755bbb" defer></script>
 </head>
 <body>
 <a class="skip" href="#main">Aller au contenu</a>
@@ -562,18 +562,20 @@
 </footer>
 
 <dialog class="demo" id="demo" aria-labelledby="demo-title">
-  <form class="form" id="demo-form" data-demo-form action="mailto:contact@mosaid.ma" method="get" enctype="text/plain" accept-charset="utf-8">
+  <form class="form" id="demo-form" data-demo-form action="https://api.mosaid.ma/v1/public/demo-request" method="post" accept-charset="utf-8">
     <button class="x" type="button" data-close aria-label="Fermer"><svg class="icon" aria-hidden="true"><use href="#i-x"/></svg></button>
     <h2 id="demo-title">Demander une démo</h2>
-    <p>Remplissez ces champs pour ouvrir un e-mail pré-rempli à destination de contact@mosaid.ma. 30 jours d’essai gratuit sans carte bancaire, aucune donnée stockée sur ce site.</p>
+    <p>Indiquez vos coordonnées et l’ICE de votre entreprise. L’équipe Mosaid vous recontacte pour ouvrir votre essai gratuit de 30 jours, sans carte bancaire.</p>
     <div class="form__fields">
       <div class="two"><label class="fld" for="f-prenom"><span class="fld__l">Prénom <span class="star" aria-hidden="true">*</span></span><input id="f-prenom" name="prenom" aria-describedby="err-prenom" autocomplete="given-name" required maxlength="80"><span class="err" id="err-prenom"></span></label><label class="fld" for="f-nom"><span class="fld__l">Nom <span class="star" aria-hidden="true">*</span></span><input id="f-nom" name="nom" aria-describedby="err-nom" autocomplete="family-name" required maxlength="80"><span class="err" id="err-nom"></span></label></div>
       <label class="fld" for="f-email"><span class="fld__l">E-mail professionnel <span class="star" aria-hidden="true">*</span></span><input id="f-email" name="email" aria-describedby="err-email" type="email" autocomplete="email" required maxlength="254" dir="ltr" placeholder="prenom@entreprise.ma"><span class="err" id="err-email"></span></label>
       <div class="two"><label class="fld" for="f-entreprise"><span class="fld__l">Nom de l’entreprise <span class="star" aria-hidden="true">*</span></span><input id="f-entreprise" name="entreprise" aria-describedby="err-entreprise" autocomplete="organization" required minlength="2" maxlength="160"><span class="err" id="err-entreprise"></span></label><label class="fld" for="f-taille"><span class="fld__l">Taille de l’entreprise <span class="star" aria-hidden="true">*</span></span><select id="f-taille" name="taille" aria-describedby="err-taille" required><option value="" selected disabled>Choisir…</option><option value="1-10">1 à 10 salariés</option><option value="11-50">11 à 50 salariés</option><option value="51-200">51 à 200 salariés</option><option value="200+">Plus de 200 salariés</option></select><span class="err" id="err-taille"></span></label></div>
-      <div class="two"><label class="fld" for="f-formule"><span class="fld__l">Formule envisagée <small>(facultatif)</small></span><select id="f-formule" name="formule" aria-describedby="err-formule"><option value="">À définir ensemble</option><option value="Atelier">Atelier (249 DH HT / mois)</option><option value="Pro">Pro (499 DH HT / mois)</option><option value="Marchés">Marchés (899 DH HT / mois)</option></select><span class="err" id="err-formule"></span></label><label class="fld" for="f-role"><span class="fld__l">Votre rôle <small>(facultatif)</small></span><input id="f-role" name="role" aria-describedby="err-role" autocomplete="organization-title" maxlength="120" placeholder="Gérant, comptable, chef de chantier…"><span class="err" id="err-role"></span></label></div>
+      <div class="two"><label class="fld" for="f-formule"><span class="fld__l">Formule envisagée <small>(facultatif)</small></span><select id="f-formule" name="formule" form="demo-extra" aria-describedby="err-formule"><option value="">À définir ensemble</option><option value="Atelier">Atelier (249 DH HT / mois)</option><option value="Pro">Pro (499 DH HT / mois)</option><option value="Marchés">Marchés (899 DH HT / mois)</option></select><span class="err" id="err-formule"></span></label><label class="fld" for="f-role"><span class="fld__l">Votre rôle <small>(facultatif)</small></span><input id="f-role" name="role" aria-describedby="err-role" autocomplete="organization-title" maxlength="120" placeholder="Gérant, comptable, chef de chantier…"><span class="err" id="err-role"></span></label></div>
+      <label class="fld" for="f-ice"><span class="fld__l">ICE de l’entreprise <span class="star" aria-hidden="true">*</span> <small>15 chiffres</small></span><input id="f-ice" name="ice" aria-describedby="err-ice" inputmode="numeric" autocomplete="off" required pattern="(\s*[0-9]){15}\s*" maxlength="30" dir="ltr" placeholder="000000000000000"><span class="err" id="err-ice"></span></label>
+      <div class="hp" aria-hidden="true"><label>Ne pas remplir ce champ<input name="site_web" tabindex="-1" autocomplete="off" value=""></label></div>
       <p class="form__msg" role="status" aria-live="polite"></p>
-      <div class="actions actions--wrap"><button class="btn btn--primary btn--lg" type="submit">Préparer l’e-mail de demande</button><a class="btn btn--ghost" href="mailto:contact@mosaid.ma?subject=Demande%20de%20d%C3%A9mo%20Mosaid">Écrire directement</a></div>
-      <p class="note">Aucune donnée n’est envoyée à un serveur ni enregistrée par ce site. Ce formulaire ouvre un e-mail pré-rempli vers contact@mosaid.ma.</p>
+      <div class="actions actions--wrap"><button class="btn btn--primary btn--lg" type="submit">Envoyer ma demande</button><a class="btn btn--ghost" href="mailto:contact@mosaid.ma?subject=Demande%20de%20d%C3%A9mo%20Mosaid">Écrire directement</a></div>
+      <p class="note">Ces informations servent uniquement à vous recontacter au sujet de Mosaid. Pour les faire supprimer : contact@mosaid.ma.</p>
     </div>
   </form>
 </dialog>

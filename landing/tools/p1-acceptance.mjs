@@ -203,8 +203,8 @@ for (const file of htmlFiles) {
     check(`compliance [${file}]: no ${label}`, !rx.test(html), label);
   }
   if (html.includes('data-demo-form')) {
-    check(`demo form [${file}]: action=mailto:contact@mosaid.ma`, html.includes('action="mailto:contact@mosaid.ma"'), file);
-    check(`demo form [${file}]: method is not post`, !/<form[^>]*data-demo-form[^>]*method="post"/i.test(html), file);
+    check(`demo form [${file}]: posts to the API`, /<form[^>]*data-demo-form[^>]*action="https:\/\/api\.mosaid\.ma\/v1\/public\/demo-request"[^>]*method="post"/i.test(html), file);
+    check(`demo form [${file}]: has the ICE field and the honeypot`, html.includes('name="ice"') && html.includes('name="site_web"'), file);
   }
   // Broken local link check
   for (const m of body.matchAll(/<(?:a|img|source|use)\b[^>]*?\s(?:href|src|srcset)="([^"]*)"/g)) {

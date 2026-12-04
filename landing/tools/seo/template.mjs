@@ -25,11 +25,16 @@ const sprite = `<svg width="0" height="0" style="position:absolute" aria-hidden=
   .map(([k, v]) => `<symbol id="i-${k}" viewBox="0 0 24 24">${v}</symbol>`)
   .join('')}</svg>`;
 
+// WhatsApp demo button (number and prefilled text per language); same markup as index.html / ar.html.
+const WA_ICON = '<svg class="wa-ico" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><path fill="currentColor" d="M12.04 2C6.58 2 2.13 6.45 2.13 11.91c0 1.75.46 3.45 1.32 4.95L2.05 22l5.25-1.38a9.9 9.9 0 0 0 4.74 1.21c5.46 0 9.91-4.45 9.91-9.91S17.5 2 12.04 2Zm0 18.15c-1.48 0-2.93-.4-4.2-1.15l-.3-.18-3.12.82.83-3.04-.2-.31a8.2 8.2 0 0 1-1.26-4.38c0-4.54 3.7-8.23 8.25-8.23s8.23 3.69 8.23 8.23-3.7 8.24-8.23 8.24Zm4.52-6.16c-.25-.12-1.47-.72-1.69-.81-.23-.08-.39-.12-.56.12-.17.25-.64.81-.78.97-.14.17-.29.19-.54.06-.25-.12-1.05-.39-2-1.23-.74-.66-1.23-1.47-1.38-1.72-.14-.25-.02-.38.11-.5.11-.11.25-.29.37-.43.12-.15.17-.25.25-.41.08-.17.04-.31-.02-.43-.06-.12-.56-1.34-.76-1.84-.2-.48-.41-.42-.56-.43h-.48c-.17 0-.43.06-.66.31-.23.25-.87.85-.87 2.07s.89 2.4 1.01 2.56c.12.17 1.75 2.67 4.23 3.74.59.26 1.05.41 1.41.52.59.19 1.13.16 1.56.1.48-.07 1.47-.6 1.67-1.18.21-.58.21-1.07.14-1.18-.06-.1-.23-.16-.48-.29Z"/></svg>';
+const waBtn = (c, cls = '') => `<a class="btn btn--wa${cls} btn--lg" href="https://wa.me/212661387567?text=${encodeURIComponent(c.wa[1])}" target="_blank" rel="noopener" data-cta="whatsapp">${WA_ICON}${esc(c.wa[0])}</a>`;
+
 // Words and links of the header and footer, per language.
 const CHROME = {
   fr: {
     dir: 'ltr', locale: 'fr_MA', home: './', homeLabel: 'Mosaid, accueil', homeName: 'Accueil', demoHref: 'demo.html',
     skip: 'Aller au contenu', navLabel: 'Navigation principale', openMenu: 'Ouvrir le menu', login: 'Se connecter',
+    wa: ['Demander une démo sur WhatsApp', 'Bonjour, je souhaite une démo de Mosaid.'],
     cta: 'Demander une démo', announce: 'Essayez Mosaid gratuitement pendant 30 jours', pricing: ['tarifs.html', 'Tarifs'],
     crumbs: 'Fil d’Ariane', toc: 'Sur cette page', faq: 'Questions fréquentes', related: 'À lire aussi',
     endTitle: 'Essayez avec vos propres pièces', endText: '30 jours gratuits avec votre équipe, sans carte bancaire.',
@@ -79,6 +84,7 @@ const CHROME = {
   ar: {
     dir: 'rtl', locale: 'ar_MA', home: 'ar.html', homeLabel: 'Mosaid، الصفحة الرئيسية', homeName: 'الرئيسية', demoHref: 'ar-demo.html',
     skip: 'الانتقال إلى المحتوى', navLabel: 'التصفح الرئيسي', openMenu: 'فتح القائمة', login: 'تسجيل الدخول',
+    wa: ['اطلب عرضاً على واتساب', 'السلام عليكم، أريد عرضاً تجريبياً لـ Mosaid.'],
     cta: 'اطلب عرضاً تجريبياً', announce: 'جرّب Mosaid مجاناً لمدة 30 يوماً', pricing: ['ar-tarifs.html', 'الأسعار'],
     crumbs: 'مسار التصفح', toc: 'في هذه الصفحة', faq: 'أسئلة متكررة', related: 'اقرأ أيضاً',
     endTitle: 'جرّبه على وثائق مقاولتك', endText: '30 يوماً مجاناً مع فريقك، دون بطاقة بنكية.',
@@ -125,6 +131,7 @@ const CHROME = {
   en: {
     dir: 'ltr', locale: 'en', home: './', homeLabel: 'Mosaid, home (French)', homeName: 'Home', demoHref: 'demo.html',
     skip: 'Skip to content', navLabel: 'Main navigation', openMenu: 'Open the menu', login: 'Sign in',
+    wa: ['Request a demo on WhatsApp', 'Hello, I would like a demo of Mosaid.'],
     cta: 'Request a demo', announce: 'Try Mosaid free for 30 days', pricing: ['tarifs.html', 'Pricing (in French)'],
     crumbs: 'Breadcrumb', toc: 'On this page', faq: 'Frequently asked questions', related: 'Read next (in French)',
     endTitle: 'Try it on your own documents', endText: '30 days free with your team, no bank card.',
@@ -191,14 +198,14 @@ function header(c, page) {
     return `${home.extra}${home.head.replace(/\r\n/g, '\n')}\n\n${panel.replace(/\r\n/g, '\n')}`;
   }
   return `<header class="nav" id="nav">
-  <div class="announce"><div><a href="demo.html" data-demo><span>${esc(c.announce)}</span> <svg class="icon arrow-flip" width="16" height="16" aria-hidden="true"><use href="#i-arrow"/></svg></a></div></div>
+  <div class="announce"><div><a href="demo.html" data-demo data-cta="trial"><span>${esc(c.announce)}</span> <svg class="icon arrow-flip" width="16" height="16" aria-hidden="true"><use href="#i-arrow"/></svg></a></div></div>
   <div class="nav__row">
     <a class="nav__box nav__logo" href="${c.home}" aria-label="${esc(c.homeLabel)}"><img src="img/mosaid_horizontal_color.svg" alt="Mosaid" width="152" height="44"></a>
     <nav class="nav__box nav__links" aria-label="${esc(c.navLabel)}">
       <ul class="nav__menu">${menus}<li class="nav__item"><a href="${priceHref}">${esc(priceLabel)}</a></li><li class="nav__item"><a href="${c.articles[0]}">${esc(c.articles[1])}</a></li></ul>
       <a class="nav__login" href="https://app.mosaid.ma/">${esc(c.login)}</a>
     </nav>
-    <div class="nav__box nav__cta"><a class="btn btn--primary" href="demo.html" data-demo>${esc(c.cta)}</a></div>
+    <div class="nav__box nav__cta"><a class="btn btn--primary" href="demo.html" data-demo data-cta="trial">${esc(c.cta)}</a></div>
     <noscript><a href="#navigation">Menu</a></noscript>
     <button class="nav__box nav__burger" type="button" aria-expanded="false" aria-controls="mpanel" aria-label="${esc(c.openMenu)}">${icon('menu')}</button>
   </div>
@@ -210,7 +217,7 @@ function header(c, page) {
   <a href="${c.articles[0]}">${esc(c.articles[1])}</a>
   ${LANG_LINKS.filter(([l]) => l !== page.lang).map(([l, home, label]) => `<a href="${page.alternates?.[l] ?? home}" lang="${l}" hreflang="${l}">${label}</a>`).join('\n  ')}
   <a href="https://app.mosaid.ma/">${esc(c.login)}</a>
-  <a class="btn btn--primary btn--lg" href="demo.html" data-demo>${esc(c.cta)}</a>
+  <a class="btn btn--primary btn--lg" href="demo.html" data-demo data-cta="trial">${esc(c.cta)}</a>
 </div>`;
 }
 
@@ -317,7 +324,7 @@ export function renderPage(page, pages, stamp, dialogs = {}) {
       <h1>${page.h1}</h1>
       <p class="doc__lead">${page.lead}</p>
       ${page.article ? `<p class="doc__date"><time datetime="${page.updated}">${c.published}</time></p>` : ''}
-      <p class="doc__actions"><a class="btn btn--primary btn--lg" href="${c.demoHref}" data-demo>${esc(c.cta)}</a> <a class="btn btn--ghost btn--lg" href="${c.pricing[0]}">${esc(c.pricing[1])}</a></p>
+      <p class="doc__actions"><a class="btn btn--primary btn--lg" href="${c.demoHref}" data-demo data-cta="trial">${esc(c.cta)}</a> ${waBtn(c)} <a class="btn btn--ghost btn--lg" href="${c.pricing[0]}">${esc(c.pricing[1])}</a></p>
     </div>
   </div>
   <div class="wrap doc__wrap">
@@ -327,7 +334,7 @@ export function renderPage(page, pages, stamp, dialogs = {}) {
     ${page.sources?.length ? `<section class="doc__sec sources" id="sources" aria-labelledby="h-sources"><h2 id="h-sources">${c.sources}</h2><ul>${page.sources.map((x) => `<li><bdi>${esc(x)}</bdi></li>`).join('')}</ul></section>` : ''}
     ${page.article ? `<p class="doc__note">${c.disclaimer}</p>` : ''}
     ${related.length ? `<section class="doc__sec" aria-labelledby="h-related"><h2 id="h-related">${esc(c.related)}</h2><ul class="related">${related.map((p) => `<li><a href="${p.file}"><strong>${p.card[0]}</strong><span>${p.card[1]}</span></a></li>`).join('')}</ul></section>` : ''}
-    <aside class="doc__end"><h2>${esc(c.endTitle)}</h2><p>${esc(c.endText)}</p><a class="btn btn--light btn--lg" href="${c.demoHref}" data-demo>${esc(c.cta)}</a></aside>
+    <aside class="doc__end"><h2>${esc(c.endTitle)}</h2><p>${esc(c.endText)}</p><a class="btn btn--light btn--lg" href="${c.demoHref}" data-demo data-cta="trial">${esc(c.cta)}</a> ${waBtn(c, ' btn--wa-dark')}</aside>
   </div>
 </main>`;
   const html = `<!doctype html>

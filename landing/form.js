@@ -1,88 +1,78 @@
-// "Demander une démo" form (index.html, ar.html, demo.html, ar-demo.html, tarifs, topic pages):
-// Pure client-side mailto: generator. NO backend, NO fetch/XHR, NO server submission, NO data stored.
-// Without JavaScript, the HTML form uses action="mailto:contact@mosaid.ma" plus a direct mailto: link.
+// "Demander une démo" form (dialog of index.html / ar.html and the topic pages, demo.html, tarifs.html, ar-*):
+// checks the fields, posts them to the API (POST https://api.mosaid.ma/v1/public/demo-request,
+// api/src/public/demo-request.ts) with fetch, and on success sends the visitor to merci.html / ar-merci.html.
+// Those two pages are the lead conversion in Google Ads, so they are reached ONLY after the API answered
+// 2xx "received". A duplicate (already_received) shows a message in the page and does not redirect.
+// The request is a "simple" CORS request (form-urlencoded, Accept: application/json, no cookies): no
+// preflight. If the API cannot be reached (network error or 5xx) the typed text is kept and the visitor gets a
+// ready e-mail link and the WhatsApp button instead. Without JavaScript the browser posts the same form
+// (the API answers 303 to demande-recue.html or demo.html?erreur=...). No cookie, no other request.
 (() => {
   'use strict';
-  const EMAIL_TO = 'contact@mosaid.ma';
   const lang = document.documentElement.lang === 'ar' ? 'ar' : 'fr';
+  const EMAIL_TO = 'contact@mosaid.ma';
+  const WA = 'https://wa.me/212661387567?text=';
   const M = {
     fr: {
       required: 'Champ obligatoire.',
       email: 'Adresse e-mail invalide.',
+      ice: 'L’ICE compte exactement 15 chiffres.',
       entreprise: '2 caractères minimum.',
       long: 'Texte trop long.',
       fix: 'Merci de corriger les champs indiqués.',
-      subjectPrefix: 'Demande de démo Mosaid',
-      readyTitle: 'Votre e-mail est prêt à être envoyé.',
-      readyText: 'Aucune donnée n’est enregistrée par ce site. Cliquez ci-dessous pour ouvrir votre messagerie, ou copiez le message pour l’envoyer à contact@mosaid.ma.',
-      openMail: 'Ouvrir dans votre messagerie',
-      copyBtn: 'Copier le message',
-      copied: 'Message copié.',
-      copyFail: 'Sélectionnez le texte ci-dessus pour le copier.',
-      editBtn: 'Modifier la demande',
-      toLabel: 'À',
-      subjectLabel: 'Objet',
-      labels: {
-        prenom: 'Prénom',
-        nom: 'Nom',
-        email: 'E-mail professionnel',
-        entreprise: 'Entreprise',
-        taille: 'Taille de l’entreprise',
-        module: 'Module principal',
-        formule: 'Formule envisagée',
-        role: 'Rôle',
-        message: 'Message / besoins',
-      },
+      sending: 'Envoi en cours…',
+      dupTitle: 'Votre demande nous est déjà parvenue.',
+      dup: 'Pas besoin de la renvoyer : notre équipe vous recontacte très vite.',
+      rate: 'Trop d’envois depuis votre connexion. Réessayez dans une heure, ou écrivez-nous par e-mail ou sur WhatsApp.',
+      down: 'L’envoi n’a pas abouti, mais vos réponses sont conservées. Réessayez dans un instant, ou contactez-nous directement :',
+      mail: 'Envoyer par e-mail',
+      wa: 'Écrire sur WhatsApp',
+      waText: 'Bonjour, je souhaite une démo de Mosaid.',
+      subject: 'Demande de démo Mosaid',
       intro: 'Bonjour l’équipe Mosaid,\r\n\r\nJe souhaite demander une démo et ouvrir un essai gratuit de 30 jours.\r\n',
       outro: '\r\nMerci de me recontacter.',
+      labels: { prenom: 'Prénom', nom: 'Nom', email: 'E-mail professionnel', entreprise: 'Entreprise', ice: 'ICE', taille: 'Taille', module: 'Module', formule: 'Formule', role: 'Rôle', message: 'Besoins' },
+      thanks: 'merci.html',
     },
     ar: {
       required: 'هذا الحقل إلزامي.',
       email: 'البريد الإلكتروني غير صحيح.',
+      ice: 'يتكوّن ICE من 15 رقماً بالضبط.',
       entreprise: 'حرفان على الأقل.',
       long: 'النص طويل جداً.',
       fix: 'يرجى تصحيح الحقول المشار إليها.',
-      subjectPrefix: 'طلب عرض تجريبي Mosaid',
-      readyTitle: 'رسالة طلب العرض جاهزة للإرسال.',
-      readyText: 'لا يحفظ هذا الموقع أي بيانات ولا يرسلها إلى أي خادم. اضغط أدناه لفتح تطبيق البريد، أو انسخ النص وأرسله إلى contact@mosaid.ma.',
-      openMail: 'فتح في تطبيق البريد',
-      copyBtn: 'نسخ الرسالة',
-      copied: 'تم نسخ الرسالة.',
-      copyFail: 'حدّد النص أعلاه لنسخه.',
-      editBtn: 'تعديل الطلب',
-      toLabel: 'إلى',
-      subjectLabel: 'الموضوع',
-      labels: {
-        prenom: 'الاسم الشخصي',
-        nom: 'الاسم العائلي',
-        email: 'البريد الإلكتروني المهني',
-        entreprise: 'اسم المقاولة',
-        taille: 'حجم المقاولة',
-        module: 'الوحدة المطلوبة',
-        formule: 'الصيغة المقترحة',
-        role: 'الدور في المقاولة',
-        message: 'الاحتياجات أو الملاحظات',
-      },
+      sending: 'جارٍ الإرسال…',
+      dupTitle: 'سبق أن توصّلنا بطلبك.',
+      dup: 'لا داعي لإرساله من جديد، سيتصل بك فريقنا قريباً.',
+      rate: 'عدد كبير من الإرسالات من اتصالك. حاول بعد ساعة، أو راسلنا بالبريد أو على واتساب.',
+      down: 'تعذّر الإرسال، لكن بياناتك محفوظة في الاستمارة. حاول بعد لحظات، أو تواصل معنا مباشرة:',
+      mail: 'إرسال بالبريد الإلكتروني',
+      wa: 'مراسلتنا على واتساب',
+      waText: 'السلام عليكم، أريد عرضاً تجريبياً لـ Mosaid.',
+      subject: 'طلب عرض تجريبي Mosaid',
       intro: 'مرحباً فريق Mosaid،\r\n\r\nأرغب في طلب عرض تجريبي وفتح تجربة مجانية لمدة 30 يوماً.\r\n',
       outro: '\r\nشكراً لتواصلكم معي.',
+      labels: { prenom: 'الاسم الشخصي', nom: 'الاسم العائلي', email: 'البريد الإلكتروني', entreprise: 'المقاولة', ice: 'ICE', taille: 'الحجم', module: 'الوحدة', formule: 'الصيغة', role: 'الدور', message: 'الاحتياجات' },
+      thanks: 'ar-merci.html',
     },
   }[lang];
 
   const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-
+  /** Same rules as the API's Zod schema (DemoRequestSchema). Returns an error message or ''. */
   function check(el) {
     const v = el.value.trim();
     const max = +el.getAttribute('maxlength') || 0;
     if (el.required && v === '') return M.required;
     if (v === '') return '';
     if (el.name === 'email' && !EMAIL.test(v)) return M.email;
+    if (el.name === 'ice' && !/^[0-9]{15}$/.test(v.replace(/\s+/g, ''))) return M.ice;
     if (el.name === 'entreprise' && v.length < 2) return M.entreprise;
     if (max && v.length > max) return M.long;
     return '';
   }
-
-  const fieldsOf = (form) => [...form.querySelectorAll('input[name], select[name], textarea[name]')];
-
+  // Every named control except the honeypot (the extra fields are outside the native post: form="demo-extra").
+  const fieldsOf = (form) => [...form.querySelectorAll('input[name]:not([name="site_web"]), select[name], textarea[name]')];
+  const val = (form, n) => { const el = fieldsOf(form).find((x) => x.name === n); return el ? el.value.trim() : ''; };
   function mark(el, msg) {
     const err = document.getElementById(el.getAttribute('aria-describedby') || '');
     if (err) err.textContent = msg;
@@ -90,145 +80,128 @@
     else el.removeAttribute('aria-invalid');
   }
 
-  function displayValue(el) {
-    if (el.tagName === 'SELECT') {
-      const opt = el.options[el.selectedIndex];
-      return el.value ? (opt ? opt.textContent.trim() : el.value) : '';
-    }
-    return el.value.trim();
+  // Local test only: ?api=http://127.0.0.1:PORT on a loopback page points the form at a local API.
+  function endpoint(form) {
+    const api = new URLSearchParams(location.search).get('api');
+    const loop = /^(127\.0\.0\.1|localhost|\[::1\])$/.test(location.hostname);
+    if (loop && api && /^http:\/\/(127\.0\.0\.1|localhost):\d+$/.test(api)) return api + new URL(form.action).pathname;
+    return form.action;
   }
 
-  function buildMailto(form) {
-    const lines = [];
-    const data = {};
-    for (const el of fieldsOf(form)) {
-      const val = displayValue(el);
-      data[el.name] = val;
-      if (val && M.labels[el.name]) {
-        lines.push(`${M.labels[el.name]} : ${val}`);
-      }
-    }
-    const company = data.entreprise ? ` — ${data.entreprise}` : '';
-    const subject = `${M.subjectPrefix}${company}`;
+  /** The API only knows prenom, nom, email, taille, entreprise, ice, role, source: module / formule / needs go into "source". */
+  function payload(form) {
+    const body = new URLSearchParams();
+    for (const n of ['prenom', 'nom', 'email', 'taille', 'entreprise', 'role']) body.set(n, val(form, n));
+    body.set('ice', val(form, 'ice').replace(/\s+/g, ''));
+    const extra = [['module', 'module'], ['formule', 'formule'], ['message', 'besoins']]
+      .map(([n, k]) => (val(form, n) ? `${k}: ${val(form, n)}` : ''))
+      .filter(Boolean);
+    extra.push(`page: ${location.pathname}`);
+    body.set('source', extra.join(' | ').slice(0, 200));
+    body.set('site_web', (form.querySelector('input[name="site_web"]') || { value: '' }).value);
+    body.set('js', '1');
+    return body;
+  }
+
+  function mailtoOf(form) {
+    const lines = fieldsOf(form).filter((el) => el.value.trim() && M.labels[el.name]).map((el) => `${M.labels[el.name]} : ${el.value.trim()}`);
     const body = `${M.intro}\r\n${lines.join('\r\n')}\r\n${M.outro}`;
-    const url = `mailto:${EMAIL_TO}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
-    return { url, subject, body };
+    return `mailto:${EMAIL_TO}?subject=${encodeURIComponent(M.subject)}&body=${encodeURIComponent(body)}`;
   }
 
-  function openMailto(url) {
+  function link(cls, href, text, blank) {
     const a = document.createElement('a');
-    a.href = url;
-    a.style.display = 'none';
-    document.body.append(a);
-    a.click();
-    a.remove();
+    a.className = cls;
+    a.href = href;
+    a.textContent = text;
+    if (blank) { a.target = '_blank'; a.rel = 'noopener'; }
+    return a;
   }
 
-  function showReady(form, mail) {
-    const existing = form.querySelector('.mail-ready');
-    if (existing) existing.remove();
-    const fieldsWrap = form.querySelector('.form__fields');
-    if (fieldsWrap) fieldsWrap.hidden = true;
+  /** Network error / 5xx / 429: keep the typed text, add an e-mail link and the WhatsApp button. */
+  function fallback(form, say, text) {
+    say(text, true);
+    let box = form.querySelector('.form__fallback');
+    if (!box) {
+      box = document.createElement('div');
+      box.className = 'actions actions--wrap form__fallback';
+      const after = form.querySelector('.form__msg');
+      (after && after.parentNode ? after.parentNode : form).insertBefore(box, after ? after.nextSibling : null);
+    }
+    box.textContent = '';
+    box.append(
+      link('btn btn--ghost', mailtoOf(form), M.mail),
+      link('btn btn--wa', WA + encodeURIComponent(M.waText), M.wa, true),
+    );
+  }
 
+  function duplicate(form) {
+    const keep = form.querySelector('.x');
+    form.innerHTML = '';
+    if (keep) form.append(keep);
     const box = document.createElement('div');
-    box.className = 'mail-ready';
+    box.className = 'done';
     box.tabIndex = -1;
-
-    const h = document.createElement(form.closest('dialog') ? 'h3' : 'h2');
-    h.className = 'mail-ready__h';
-    h.textContent = M.readyTitle;
-
+    const h = document.createElement(form.closest('dialog') ? 'h2' : 'h1');
+    h.textContent = M.dupTitle;
     const p = document.createElement('p');
-    p.className = 'mail-ready__p';
-    p.textContent = M.readyText;
-
-    const pre = document.createElement('pre');
-    pre.className = 'mail-preview';
-    pre.textContent = `${M.toLabel} : ${EMAIL_TO}\n${M.subjectLabel} : ${mail.subject}\n\n${mail.body.replace(/\r\n/g, '\n')}`;
-
-    const status = document.createElement('p');
-    status.className = 'form__msg';
-    status.setAttribute('role', 'status');
-    status.setAttribute('aria-live', 'polite');
-
-    const actions = document.createElement('div');
-    actions.className = 'actions actions--wrap';
-
-    const openLink = document.createElement('a');
-    openLink.className = 'btn btn--primary btn--lg';
-    openLink.href = mail.url;
-    openLink.textContent = M.openMail;
-
-    const copyBtn = document.createElement('button');
-    copyBtn.type = 'button';
-    copyBtn.className = 'btn btn--dark btn--lg';
-    copyBtn.textContent = M.copyBtn;
-    copyBtn.addEventListener('click', async () => {
-      try {
-        await navigator.clipboard.writeText(mail.body.replace(/\r\n/g, '\n'));
-        status.textContent = M.copied;
-        status.classList.remove('is-bad');
-      } catch {
-        status.textContent = M.copyFail;
-        status.classList.add('is-bad');
-      }
-    });
-
-    const editBtn = document.createElement('button');
-    editBtn.type = 'button';
-    editBtn.className = 'btn btn--ghost';
-    editBtn.textContent = M.editBtn;
-    editBtn.addEventListener('click', () => {
-      box.remove();
-      if (fieldsWrap) fieldsWrap.hidden = false;
-      const first = fieldsOf(form)[0];
-      if (first) first.focus();
-    });
-
-    actions.append(openLink, copyBtn, editBtn);
-    box.append(h, p, pre, status, actions);
+    p.textContent = M.dup;
+    box.append(h, p);
     form.append(box);
     box.focus();
   }
 
   function setup(form) {
-    form.noValidate = true;
+    form.noValidate = true; // our own messages, in the page's language
     const msg = form.querySelector('.form__msg');
-    const say = (t, bad) => {
-      if (msg) {
-        msg.textContent = t;
-        msg.classList.toggle('is-bad', !!bad);
-      }
-    };
-
+    const btn = form.querySelector('button[type="submit"]');
+    const say = (t, bad) => { if (msg) { msg.textContent = t; msg.classList.toggle('is-bad', !!bad); } };
     fieldsOf(form).forEach((el) => {
-      el.addEventListener('blur', () => {
-        if (el.value.trim() !== '' || el.hasAttribute('aria-invalid')) mark(el, check(el));
-      });
-      const recheck = () => {
-        if (el.hasAttribute('aria-invalid') && check(el) === '') mark(el, '');
-      };
+      el.addEventListener('blur', () => { if (el.value.trim() !== '' || el.hasAttribute('aria-invalid')) mark(el, check(el)); });
+      const recheck = () => { if (el.hasAttribute('aria-invalid') && check(el) === '') mark(el, ''); };
       el.addEventListener('input', recheck);
       el.addEventListener('change', recheck);
     });
 
-    form.addEventListener('submit', (e) => {
+    // Back from a no-JavaScript error redirect (demo.html?erreur=...&champs=a,b): mark the fields.
+    const q = new URLSearchParams(location.search);
+    (q.get('champs') || '').split(',').forEach((n) => { const el = fieldsOf(form).find((x) => x.name === n); if (el) mark(el, check(el) || M.required); });
+
+    let busy = false;
+    form.addEventListener('submit', async (e) => {
       e.preventDefault();
-      const bad = fieldsOf(form).filter((el) => {
-        const err = check(el);
-        mark(el, err);
-        return err !== '';
-      });
-      if (bad.length) {
-        say(M.fix, true);
-        bad[0].focus();
+      if (busy) return;
+      const bad = fieldsOf(form).filter((el) => { const m = check(el); mark(el, m); return m !== ''; });
+      if (bad.length) { say(M.fix, true); bad[0].focus(); return; }
+      busy = true;
+      btn.disabled = true;
+      say(M.sending);
+      let res = null;
+      let data = {};
+      try {
+        res = await fetch(endpoint(form), { method: 'POST', body: payload(form), headers: { Accept: 'application/json' }, credentials: 'omit', mode: 'cors' });
+        data = await res.json().catch(() => ({}));
+      } catch {
+        res = null;
+      }
+      busy = false;
+      if (btn.isConnected) btn.disabled = false;
+      if (res && res.ok && data.ok) {
+        if (data.status === 'already_received') return duplicate(form);
+        location.assign('/' + M.thanks); // only after a real "received"
         return;
       }
-      say('', false);
-      const mail = buildMailto(form);
-      form.dataset.mailtoUrl = mail.url;
-      showReady(form, mail);
-      openMailto(mail.url);
+      if (res && res.status === 400) {
+        const names = Array.isArray(data.fields) ? data.fields : [];
+        names.forEach((n) => { const el = fieldsOf(form).find((x) => x.name === n); if (el) mark(el, check(el) || M.required); });
+        say(M.fix, true);
+        const first = form.querySelector('[aria-invalid]');
+        if (first) first.focus();
+      } else if (res && res.status === 429) {
+        fallback(form, say, M.rate);
+      } else {
+        fallback(form, say, M.down); // network error, 5xx, 403 bad origin, anything unexpected
+      }
     });
   }
 
