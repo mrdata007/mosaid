@@ -3,8 +3,8 @@
 // id across the PIN retry), the chief's phone request (text, quantity, a photo from the camera input) and his phone
 // page, the office's Transférer behind the PIN. Gate 3 baselines (M-CW ids) on desktop and phone.
 import { expect, test, type Page } from './settled';
-import { mePermissions, siteRequestsToTransfer, siteStockUse } from '@erp/contract';
-import { failure, fixture, type Answer, type FixtureEntry } from '../src/api/transport';
+import { mePermissions } from '@erp/contract';
+import { fixture, type Answer, type FixtureEntry } from '../src/api/transport';
 import { chantiersServer, lotId, moveId, ROLE_CODES, reqId, siteId, type ChantiersOptions } from '../src/apps/chantiers/fixtures';
 import { chatterServer } from '../src/apps/chatter-fixtures';
 import { companyServer, planFixtures } from '../src/apps/fixtures';
@@ -167,8 +167,8 @@ test.describe('M-CW-01 Chantiers', () => {
 });
 
 test.describe('M-CW-10 site form tabs', () => {
-  test('Lots: the progress bars; Stock du chantier: Utilisé behind the PIN, one event id across the retry', async ({ page }) => {
-    const seen = await chantiers(page, { first: [failure(siteStockUse, 401, 'pin_required')] });
+  test('Lots: the progress bars; Stock du chantier: Utilisé without a PIN (2026-12-04), one call', async ({ page }) => {
+    const seen = await chantiers(page);
     await page.goto(`/a/chantiers/chantiers/${siteId(2)}`);
     await page.getByRole('tab', { name: 'Lots' }).click();
     await expect(page.getByRole('table', { name: 'Lots' }).getByText('Gros œuvre')).toBeVisible();
@@ -183,13 +183,11 @@ test.describe('M-CW-10 site form tabs', () => {
     const dialog = page.getByRole('dialog', { name: /Utilisé/ });
     await dialog.getByLabel('Quantité utilisée').fill('12');
     await dialog.getByRole('button', { name: 'Utilisé' }).click();
-    await page.getByLabel(/^Code PIN/).fill('482913');
-    await page.getByRole('button', { name: 'Valider', exact: true }).click();
     await expect(dialog).toHaveCount(0);
+    await expect(page.getByLabel(/^Code PIN/)).toHaveCount(0);
     const uses = ops(seen, 'site_stock.use').map((r) => r.body as { clientEventId: string; qtyBase: number });
-    expect(uses).toHaveLength(2);
-    expect(new Set(uses.map((u) => u.clientEventId)).size).toBe(1);
-    expect(uses[1]!.qtyBase).toBe(12);
+    expect(uses).toHaveLength(1);
+    expect(uses[0]!.qtyBase).toBe(12);
     await expect(table.getByRole('row', { name: /Fer à béton HA12/ })).toContainText('108');
   });
 });
@@ -221,8 +219,8 @@ test.describe('M-CW-22 / M-CW-30 the site chief on his phone', () => {
 });
 
 test.describe('M-CW-20 / M-CW-21 the office answers a request', () => {
-  test('the list of requests; Transférer from the depot behind the PIN', async ({ page }) => {
-    const seen = await chantiers(page, { first: [failure(siteRequestsToTransfer, 401, 'pin_required')] });
+  test('the list of requests; Transférer from the depot without a PIN (2026-12-04)', async ({ page }) => {
+    const seen = await chantiers(page);
     await page.goto('/a/chantiers/demandes');
     await expect(page.getByText('DM-2026-0001')).toBeVisible();
     await settle(page);
@@ -237,12 +235,10 @@ test.describe('M-CW-20 / M-CW-21 the office answers a request', () => {
     // B2: a free-text line (no item, no unit) has no unit to trust: the office types the quantity
     await dialog.getByRole('textbox', { name: 'Quantité (unité de base) Treillis soudé' }).fill('5');
     await dialog.getByRole('button', { name: 'Transférer' }).click();
-    await page.getByLabel(/^Code PIN/).fill('482913');
-    await page.getByRole('button', { name: 'Valider', exact: true }).click();
     await expect(dialog).toHaveCount(0);
+    await expect(page.getByLabel(/^Code PIN/)).toHaveCount(0);
     const sent = ops(seen, 'site_requests.to_transfer').map((r) => r.body as { clientEventId: string });
-    expect(sent).toHaveLength(2);
-    expect(new Set(sent.map((s) => s.clientEventId)).size).toBe(1);
+    expect(sent).toHaveLength(1);
     await expect(page.locator('.o-statusbar__step[aria-current="step"]')).toHaveText('Transférée');
   });
 });

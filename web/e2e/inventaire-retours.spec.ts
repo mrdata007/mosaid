@@ -26,8 +26,8 @@ async function settle(page: Page) {
 }
 
 test.describe('GW5 bon de retour (I-11 Retourner, M-I-60)', () => {
-  test('posted BL -> Retourner 3 of 10 -> Valider with the PIN -> BR number; the BL shows Retourné 3', async ({ page }) => {
-    const seen = await retours(page, [failure(deliveryReturnsPost, 401, 'pin_required')]);
+  test('posted BL -> Retourner 3 of 10 -> Valider (no PIN since 2026-12-04) -> BR number; the BL shows Retourné 3', async ({ page }) => {
+    const seen = await retours(page, []);
     await page.goto(`/a/inventaire/livraisons/${INV_DELIVERIES.postedTen}`);
     await page.getByRole('button', { name: 'Retourner' }).click();
     const dialog = page.getByRole('dialog', { name: 'Retourner des produits' });
@@ -38,13 +38,11 @@ test.describe('GW5 bon de retour (I-11 Retourner, M-I-60)', () => {
     await expect(page).toHaveURL(/\/a\/inventaire\/retours\/[0-9a-f-]{36}$/);
     await expect(page.getByRole('heading', { level: 1, name: 'Brouillon' })).toBeVisible();
     await page.getByRole('button', { name: 'Valider', exact: true }).click();
-    await page.getByLabel(/^Code PIN/).fill('482913');
-    await page.getByRole('dialog').getByRole('button', { name: 'Valider', exact: true }).click();
     await expect(page.getByRole('heading', { level: 1, name: 'BR-2026-0008' })).toBeVisible();
+    await expect(page.getByLabel(/^Code PIN/)).toHaveCount(0);
     await expect(page.locator('.o-statusbar__step[aria-current="step"]')).toHaveText('Validé');
     const posts = seen.filter((r) => r.path === `/v1/op/${deliveryReturnsPost.name}`).map((r) => (r.body as { clientEventId: string }).clientEventId);
-    expect(posts).toHaveLength(2);
-    expect(new Set(posts).size).toBe(1);
+    expect(posts).toHaveLength(1);
     await settle(page);
     // the toast's timing is not the screen's: masked
     await expect(page).toHaveScreenshot('bon-de-retour-fait.png', { mask: [page.locator('.o-toasts')] });
