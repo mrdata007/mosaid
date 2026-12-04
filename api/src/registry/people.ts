@@ -13,6 +13,10 @@ import {
   peopleSetFace,
   peopleSetActive,
   peopleSetRole,
+  ownerTransferGet,
+  ownerTransferRequest,
+  ownerTransferConfirm,
+  ownerTransferCancel,
   peopleUnlock,
   peopleUnlockNow,
   peopleUnlockPassword,
@@ -95,6 +99,49 @@ export const PEOPLE_ENTRIES = [
     sql: `SELECT app.set_member_role($1::uuid, $2::uuid)`,
     params: (i) => [i.userId, i.roleId],
     guard: 'users_admin',
+    map: ok,
+  }),
+  // 1086: owner transfer (PIN + new-owner confirmation)
+  registerOp(ownerTransferGet, {
+    sql: `SELECT id::text AS id, from_user_id::text AS from_user_id, from_name, to_user_id::text AS to_user_id, to_name,
+                 demote_role_id::text AS demote_role_id, demote_role_name, created_at, expires_at, can_confirm, can_cancel
+            FROM app.get_owner_transfer()`,
+    params: () => [],
+    guard: 'member_no_shop',
+    map: (rows) => {
+      const r = rows[0];
+      if (!r) return null;
+      return {
+        id: str(r.id),
+        fromUserId: str(r.from_user_id),
+        fromName: str(r.from_name),
+        toUserId: str(r.to_user_id),
+        toName: str(r.to_name),
+        demoteRoleId: str(r.demote_role_id),
+        demoteRoleName: str(r.demote_role_name),
+        createdAt: iso(r.created_at),
+        expiresAt: iso(r.expires_at),
+        canConfirm: bool(r.can_confirm),
+        canCancel: bool(r.can_cancel),
+      };
+    },
+  }),
+  registerOp(ownerTransferRequest, {
+    sql: `SELECT app.request_owner_transfer($1::uuid, $2::uuid)::text AS id`,
+    params: (i) => [i.toUserId, i.demoteRoleId],
+    guard: 'owner',
+    map: idOf,
+  }),
+  registerOp(ownerTransferConfirm, {
+    sql: `SELECT app.confirm_owner_transfer($1::uuid)`,
+    params: (i) => [i.transferId],
+    guard: 'member_no_shop',
+    map: ok,
+  }),
+  registerOp(ownerTransferCancel, {
+    sql: `SELECT app.cancel_owner_transfer($1::uuid)`,
+    params: (i) => [i.transferId],
+    guard: 'owner',
     map: ok,
   }),
   registerOp(peopleResetPin, {

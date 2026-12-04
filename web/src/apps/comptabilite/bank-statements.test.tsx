@@ -1,10 +1,10 @@
-import { bankDepositsGet, paymentsGet, paymentsList, bankConfirm, bankStatementLines, bankStatementProposals, bankStatementsList, bankMatches, bankStatementGrid, statementAccounts, mePermissions } from '@erp/contract';
+import { bankDepositsGet, issuedLinkBankLine, issuedList, paymentsGet, paymentsList, bankConfirm, bankStatementLines, bankStatementProposals, bankStatementsList, bankMatches, bankStatementGrid, statementAccounts, mePermissions } from '@erp/contract';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { it, expect } from 'vitest';
 import { createQueryClient } from '../../api/query';
-import { fixture, fixtureTransport } from '../../api/transport';
+import { failure, fixture, fixtureTransport } from '../../api/transport';
 import { SessionGate } from '../../auth/SessionGate';
 import { appRoutes } from '../../router';
 import { ShellConfigProvider } from '../../shell/context';
@@ -175,4 +175,91 @@ it('G2 form bar on "Rapprocher tout ou partie d’un paiement": uses the app inp
   expect(transport.calls.find((c) => c.name === 'bank_statements.confirm')?.input).toMatchObject({
     lineId: id, items: [{ kind: 'payment', id: payId, action: 'clear', amount: '10000' }],
   });
+});
+
+it('W4-7a: links a handed-over issued cheque to a debit statement line via Rapprochement bancaire', async () => {
+  const accountId = '11111111-1111-4111-8111-111111111111';
+  const stmtId = '22222222-2222-4222-8222-222222222222';
+  const lineId = '33333333-3333-4333-8333-333333333333';
+  const paperId = '44444444-4444-4444-8444-444444444444';
+  const bookId = '55555555-5555-4555-8555-555555555555';
+  const leafId = '66666666-6666-4666-8666-666666666666';
+  const transport = fixtureTransport([
+    fixture(mePermissions, ['bank.view', 'bank.reconcile', 'cash.manage', 'cheques.issue', 'supplier_payments.view']),
+    ...companyServer(),
+    fixture(statementAccounts, [{ id: accountId, label: 'Compte BMCE' }]),
+    fixture(bankStatementsList, [{ id: stmtId, accountId, start: '2026-11-01', end: '2026-11-30', opening: '500000', closing: '380000', status: 'balanced', checks: [] }]),
+    fixture(bankStatementLines, [{ id: lineId, line: 1, date: '2026-11-20', label: 'DEBIT CHQ 0005001', amount: '-120000', balance: '380000', accountantReview: false, keywordFlag: false }]),
+    fixture(bankStatementProposals, [{ id: paperId, kind: 'issued_instrument', action: 'clear', reference: '0005001', amount: '120000', referenceHit: true, partnerHit: false, daysApart: 2 }]),
+    fixture(bankMatches, []),
+    fixture(issuedList, [{
+      id: paperId, kind: 'cheque', bookId, leafId, leafNumber: '0005001', bankAccountId: accountId,
+      supplierId: null, expenseId: null, payeeName: 'Fournisseur Atlas', amountCentimes: 120000,
+      wordsLang: 'fr', place: 'Casablanca', issueDate: '2026-11-01', dueDate: null,
+      state: 'given', handwritten: false, outcome: null, outcomeOn: null, bankLineId: null, bankDebitDate: null,
+    }]),
+    fixture(issuedLinkBankLine, { id: paperId }),
+  ], { 'GET /v1/web/session': { status: 200, body: { state: 'signed_in', displayName: 'Essai' } } });
+  const router = createMemoryRouter(appRoutes(), { initialEntries: ['/a/comptabilite/rapprocher'] });
+  render(<SessionGate transport={transport} queryClient={createQueryClient()}><ShellConfigProvider><RouterProvider router={router} /></ShellConfigProvider></SessionGate>);
+  const user = userEvent.setup();
+  await user.click(await screen.findByRole('button', { name: /Compte BMCE/ }, { timeout: 10_000 }));
+  await user.click(await screen.findByRole('button', { name: /DEBIT CHQ 0005001/ }));
+  expect(await screen.findByText(/Chèque \/ effet émis 0005001/)).toBeInTheDocument();
+  await user.click(screen.getByRole('button', { name: 'Lier un chèque ou effet émis' }));
+  const sel = await screen.findByLabelText('Chèque ou effet remis');
+  await user.selectOptions(sel, paperId);
+  await user.click(screen.getByRole('button', { name: 'Lier et débiter' }));
+  expect(transport.calls.find((c) => c.name === 'issued.link_bank_line')?.input).toMatchObject({
+    paperId, lineId,
+  });
+});
+
+it('W4-7a regression: hides bankUndo on issued_instrument link matches and gates issued_instrument confirm on cheques.issue', async () => {
+  const accountId = '11111111-1111-4111-8111-111111111111';
+  const stmtId = '22222222-2222-4222-8222-222222222222';
+  const lineId = '33333333-3333-4333-8333-333333333333';
+  const paperId = '44444444-4444-4444-8444-444444444444';
+  const linkId = '55555555-5555-4555-8555-555555555555';
+  const transport = fixtureTransport([
+    fixture(mePermissions, ['bank.view', 'bank.reconcile', 'cash.manage', 'supplier_payments.view']),
+    ...companyServer(),
+    fixture(statementAccounts, [{ id: accountId, label: 'Compte Attijari' }]),
+    fixture(bankStatementsList, [{ id: stmtId, accountId, start: '2026-11-01', end: '2026-11-30', opening: '500000', closing: '450000', status: 'balanced', checks: [] }]),
+    fixture(bankStatementLines, [{ id: lineId, line: 1, date: '2026-11-20', label: 'DEBIT CHQ 0007777', amount: '-50000', balance: '450000', accountantReview: false, keywordFlag: false }]),
+    fixture(bankStatementProposals, [{ id: paperId, kind: 'issued_instrument', action: 'clear', reference: '0007777', amount: '50000', referenceHit: true, partnerHit: false, daysApart: 0 }]),
+    fixture(bankMatches, [{ matchId: linkId, kind: 'issued_instrument', id: paperId, amount: '50000', action: 'link', manualOverride: false }]),
+  ], { 'GET /v1/web/session': { status: 200, body: { state: 'signed_in', displayName: 'Essai' } } });
+  const router = createMemoryRouter(appRoutes(), { initialEntries: ['/a/comptabilite/rapprocher'] });
+  render(<SessionGate transport={transport} queryClient={createQueryClient()}><ShellConfigProvider><RouterProvider router={router} /></ShellConfigProvider></SessionGate>);
+  const user = userEvent.setup();
+  await user.click(await screen.findByRole('button', { name: /Compte Attijari/ }, { timeout: 10_000 }));
+  await user.click(await screen.findByRole('button', { name: /DEBIT CHQ 0007777/ }));
+  expect(await screen.findByText(/Chèque \/ effet émis 0007777/)).toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Confirmer le rapprochement' })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Annuler le lien' })).toBeNull();
+});
+
+it('W4-7a S3: shows clear FR message when bank link is refused with invalid_date', async () => {
+  const accountId = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+  const stmtId = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
+  const lineId = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc';
+  const paperId = 'dddddddd-dddd-4ddd-8ddd-dddddddddddd';
+  const transport = fixtureTransport([
+    fixture(mePermissions, ['bank.view', 'bank.reconcile', 'cash.manage', 'cheques.issue']),
+    ...companyServer(),
+    fixture(statementAccounts, [{ id: accountId, label: 'Compte Attijari' }]),
+    fixture(bankStatementsList, [{ id: stmtId, accountId, start: '2026-11-01', end: '2026-11-30', opening: '500000', closing: '450000', status: 'balanced', checks: [] }]),
+    fixture(bankStatementLines, [{ id: lineId, line: 1, date: '2026-11-05', label: 'DEBIT CHQ 0008888', amount: '-50000', balance: '450000', accountantReview: false, keywordFlag: false }]),
+    fixture(bankStatementProposals, [{ id: paperId, kind: 'issued_instrument', action: 'clear', reference: '0008888', amount: '50000', referenceHit: true, partnerHit: false, daysApart: 0 }]),
+    fixture(bankMatches, []),
+    failure(bankConfirm, 400, 'invalid_date'),
+  ], { 'GET /v1/web/session': { status: 200, body: { state: 'signed_in', displayName: 'Essai' } } });
+  const router = createMemoryRouter(appRoutes(), { initialEntries: ['/a/comptabilite/rapprocher'] });
+  render(<SessionGate transport={transport} queryClient={createQueryClient()}><ShellConfigProvider><RouterProvider router={router} /></ShellConfigProvider></SessionGate>);
+  const user = userEvent.setup();
+  await user.click(await screen.findByRole('button', { name: /Compte Attijari/ }, { timeout: 10_000 }));
+  await user.click(await screen.findByRole('button', { name: /DEBIT CHQ 0008888/ }));
+  await user.click(await screen.findByRole('button', { name: 'Confirmer le rapprochement' }));
+  expect(await screen.findByText(/antérieure à la date de remise ou à un rapprochement annulé précédent/)).toBeInTheDocument();
 });

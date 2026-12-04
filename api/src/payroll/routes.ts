@@ -39,7 +39,7 @@ export function registerPayrollRoutes(app: FastifyInstance, deps: Deps): void {
       const raw = (await runOp(deps, transferDataOp, token, {
         runId: params.data.id,
         bankAccountId: body.data.bankAccountId ?? null,
-      })) as RawTransferData | null;
+      }, { renewStepUp: false })) as RawTransferData | null;
       if (!raw) throw new ApiError(404, 'not_found');
 
       const serverToday = deps.now().toISOString().slice(0, 10);

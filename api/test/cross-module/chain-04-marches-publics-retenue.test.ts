@@ -8,7 +8,7 @@
 //   -> payment clock (filed 2025-12-19 -> due 2026-03-20) -> partial payment 4 000 000 (2026-04-01)
 //   -> rest of the net 4 640 000 (2026-04-19): paid on 04-19, 30 days late, moratory interest 25 304
 //      (11 days at 350 bp + 19 days at 360 bp, hand-checked in db/test/payment-clocks.test.ts)
-//   -> release of the retenue 2026-05-01 (op contracts.holdback_release; no screen: WIRING_AUDIT P1-4)
+//   -> release of the retenue 2026-05-01 from the Paiements table (contracts.holdback_release)
 //   -> released retenue paid 500 000 (2026-06-10) + 460 000 (2026-06-20)
 //
 // After every step: document state, the ledger entries the step posted (each balanced, CGNC accounts and
@@ -17,7 +17,6 @@
 //
 // SPEC GAP: late-payment (moratory) interest is display-only in Mosaid (app.public_payments, 0134:188; WIRING_AUDIT
 //   P2-14). The figure is asserted; no ledger posting exists, so none is asserted (no interest invoice, no 7381).
-// SPEC GAP: the retenue release has no screen (WIRING_AUDIT P1-4); the real server op contracts.holdback_release is used.
 // Setup outside the op surface (fixtures, as every release-*.test.ts): ledger switched live (ledgerOn), moratory
 //   rates per quarter (admin_set_moratory_rate: admin-only reference data), public buyer flag on the customer.
 // Fictitious data only.
@@ -422,7 +421,18 @@ describe('Chain 4 — marchés publics: tender -> contract -> avenant -> décomp
 
   it('step 8: retenue released 2026-05-01 (contracts.holdback_release) -> only Dr 3421 / Cr 3423 960 000; revenue and VAT untouched', async () => {
     const before = await balances();
-    await op('contracts.holdback_release', tok('owner'), { clientEventId: randomUUID(), holdbackId: HB, releasedOn: '2026-05-01' });
+    // Paiements reads the full list, including released rows. Select the posted guarantee retention from that list.
+    const listInput = { contractId: K, state: 'all', offset: 0, limit: 80 };
+    const listed = await op<{ rows: Row[]; openCentimes: number }>('holdbacks.list', tok('owner'), listInput);
+    expect(listed.openCentimes).toBe(960_000);
+    expect(listed.rows).toEqual([expect.objectContaining({
+      id: HB, kind: 'retenue_garantie', invoiceNumber: expect.any(String), amountCentimes: 960_000, releasedOn: null,
+    })]);
+    await op('contracts.holdback_release', tok('owner'), { clientEventId: randomUUID(), holdbackId: listed.rows[0]!.id, releasedOn: '2026-05-01' });
+    const reloaded = await op<{ rows: Row[]; openCentimes: number }>('holdbacks.list', tok('owner'), listInput);
+    expect(reloaded).toMatchObject({
+      openCentimes: 0, rows: [expect.objectContaining({ id: HB, amountCentimes: 960_000, releasedOn: '2026-05-01' })],
+    });
     const released = await op<{ rows: Row[]; openCentimes: number }>('holdbacks.list', tok('owner'), { contractId: K, state: 'released' });
     expect(released.rows).toEqual([expect.objectContaining({ id: HB, amountCentimes: 960_000, releasedOn: '2026-05-01' })]);
     expect((await op<{ openCentimes: number }>('holdbacks.list', tok('owner'), { contractId: K, state: 'open' })).openCentimes).toBe(0);

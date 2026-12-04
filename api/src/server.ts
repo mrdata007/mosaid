@@ -17,7 +17,8 @@ import { makeSessionProof, matchesSessionProof, SESSION_PROOF_HEADER } from './a
 import { webGuardPlugin } from './auth/web-guard.js';
 import { registerWebRoutes } from './auth/web-routes.js';
 import { registerSharedFaceRoutes } from './auth/shared.js';
-import { opRefusedByServer, registerRecoveryRoutes, type RecoverySender } from './auth/recovery.js';
+import { opRefusedByServer, registerRecoveryRoutes, requestMailLang, type RecoverySender } from './auth/recovery.js';
+import { ownerTransferMailEvent, ownerTransferMailId, sendOwnerTransferMail } from './auth/owner-transfer-mail.js';
 import type { Config } from './config.js';
 import type { DbPool } from './db.js';
 import { registerProcurement } from './procurement-intelligence/routes.js';
@@ -328,6 +329,13 @@ export function buildServer(deps: ServerDeps): FastifyInstance {
           itemId: (data as { id: string }).id,
           localOcr: deps.localOcr ?? null,
         });
+      }
+      // 1086: security e-mail to the owner who gives up the company (request / accept). After the op's commit.
+      const mailEvent = ownerTransferMailEvent(entry.op.name);
+      const mailId = mailEvent ? ownerTransferMailId(mailEvent, input.data, data) : null;
+      if (mailEvent && mailId) {
+        await sendOwnerTransferMail({ pool: deps.db, sessions, now }, deps.recoverySender ?? null, token, mailEvent, mailId,
+          requestMailLang(req), (code) => req.log.warn({ code }, code));
       }
       if (observedProof !== undefined) {
         reply.header(SESSION_PROOF_HEADER, observedProof).header('cache-control', 'private, no-store');

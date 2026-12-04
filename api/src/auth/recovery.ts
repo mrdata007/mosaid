@@ -27,7 +27,8 @@ import type { MailLang } from '../mail/templates.js';
 import { newToken, sha256hex } from './session.js';
 import { DEVICE_COOKIE_SECONDS } from './web-routes.js';
 
-export type AuthCodePurpose = 'recovery' | 'email_verify' | 'password_reset';
+/** The last two carry no code: security e-mails to the owner who gives up the company (1086). */
+export type AuthCodePurpose = 'recovery' | 'email_verify' | 'password_reset' | 'owner_transfer_requested' | 'owner_transferred';
 
 export interface RecoveryMessage {
   channel: 'sms' | 'email';
@@ -77,6 +78,10 @@ export function senderChannels(sender: RecoverySender | null): { sms: boolean; e
 export function devLogRecoverySender(write: (line: string) => void = (l) => process.stderr.write(`${l}\n`)): RecoverySender {
   return {
     send(m) {
+      if (m.purpose === 'owner_transfer_requested' || m.purpose === 'owner_transferred') {
+        write(`[dev] ${m.purpose} e-mail for ${m.channel} …${m.to.slice(-4)}`);
+        return Promise.resolve();
+      }
       write(`[dev] recovery code for ${m.channel} …${m.to.slice(-4)}: ${m.code}`);
       return Promise.resolve();
     },

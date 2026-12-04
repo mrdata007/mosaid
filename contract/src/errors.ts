@@ -244,6 +244,15 @@ export const DB_CODES = [
   'owner_role_locked',
   // 0930: no op gives the owner role to anyone (409)
   'owner_role_not_assignable',
+  // 1086: an owner transfer is pending (409), expired (409), or nominee has no/reset PIN (409)
+  'owner_transfer_pending',
+  'owner_transfer_expired',
+  'nominee_no_pin',
+  'nominee_pin_reset',
+  // 1086 (lead 2026-12-03): the nominee has no phone and no verified e-mail to recover the account (409)
+  'nominee_no_recovery',
+  // 1085: a shop account can never hold the owner seat (409)
+  'owner_shop_account',
   'partner_mismatch',
   'phone_taken',
   'price_required',

@@ -55,7 +55,18 @@ interface Person {
 async function person(co: SeededCompany, role: Role = 'worker', o: { pin?: boolean; name?: string } = {}): Promise<Person> {
   const u = await sql<{ id: string }>(`INSERT INTO users (display_name) VALUES ($1) RETURNING id::text AS id`, [o.name ?? 'Personne Test']);
   const id = u[0]!.id;
-  await sql('INSERT INTO memberships (company_id, user_id, role_id) VALUES ($1, $2, $3)', [co.companyId, id, co.roleIds[role]]);
+  if (role === 'owner') {
+    await sql('INSERT INTO memberships (company_id, user_id, role_id) VALUES ($1, $2, $3)', [co.companyId, id, co.roleIds.office]);
+    await sql(
+      `UPDATE memberships
+          SET role_id = CASE WHEN user_id = $2 THEN $3::uuid ELSE $4::uuid END
+        WHERE company_id = $1 AND (user_id = $2 OR role_id = $3::uuid)`,
+      [co.companyId, id, co.roleIds.owner, co.roleIds.office],
+    );
+    (co.userIds as Record<string, string>).owner = id;
+  } else {
+    await sql('INSERT INTO memberships (company_id, user_id, role_id) VALUES ($1, $2, $3)', [co.companyId, id, co.roleIds[role]]);
+  }
   const phone = newPhone();
   await sql(
     o.pin
@@ -154,9 +165,8 @@ describe('app.issue_credentials: who may make a sheet (T6)', () => {
     const pb = await person(B);
     expect(await errOf(sheet(pb, A))).toBe('not_found');
     expect(await errOf(as(ctx(A, 'admin'), 'SELECT * FROM app.issue_credentials($1, $2, 7)', [A.userIds.owner, pwHash()]))).toBe('forbidden_role');
-    // Another owner of A, the owner calling: Mosaid makes owners' sheets, never the company.
-    const o2 = await person(A, 'owner');
-    expect(await errOf(sheet(o2, A, 'owner'))).toBe('forbidden_role');
+    // Owner seat, the owner calling: Mosaid makes owners' sheets, never the company.
+    expect(await errOf(as(ctx(A, 'owner'), 'SELECT * FROM app.issue_credentials($1, $2, 7)', [A.userIds.owner, pwHash()]))).toBe('forbidden_role');
     // A role holding a code the admin template lacks.
     const lack = await sql<{ code: string }>(
       `SELECT p.code FROM permissions p WHERE p.code NOT IN (
