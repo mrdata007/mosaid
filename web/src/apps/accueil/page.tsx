@@ -27,6 +27,7 @@ import { usePlan } from '../../plan/context';
 import { ProfilePanel } from './ProfilePanel';
 import { CostBasisNotice } from './CostBasisNotice';
 import { AccueilGuideCard } from '../../onboarding/GuideEntry';
+import { AccueilInstallCard } from '../../pwa/InstallCard';
 import { FinanceWeekTile } from './FinanceWeekTile';
 import { CashForecastTile } from './CashForecastTile';
 import { FitMoney, FitText } from './Fit';
@@ -372,6 +373,8 @@ export function AccueilPage() {
     <ErrorBoundary fallback={() => null}><AccueilGuideCard /></ErrorBoundary>
   );
 
+  const install = <ErrorBoundary fallback={() => null}><AccueilInstallCard /></ErrorBoundary>;
+
   const checks = useOp(checksWaitingAny, { includePartnerName: true }, { enabled: w.checks });
   const kpis = useOp(purchaseOrdersKpis, {}, { enabled: w.kpis });
   const tenders = useOp(tendersList, TENDERS_INPUT, { enabled: details && w.tenders });
@@ -483,6 +486,7 @@ export function AccueilPage() {
           <>
             <TalkToSaid />
             {guide}
+            {install}
             <ErrorBoundary fallback={() => null}>
               <FinanceWeekTile />
             </ErrorBoundary>
@@ -497,6 +501,7 @@ export function AccueilPage() {
               {company.data?.isOwner === true && company.data.recoveryNumberingHold && <RecoveryNumberingNotice />}
               <InvoicingAutoNotice show={company.data?.invoicingAutoNotice === true} />
               {guide}
+              {install}
               <CostBasisNotice company={company.data} settingsPath={targetUrl(apps, granted, { app: 'comptabilite', action: 'parametres' })} />
               <ErrorBoundary fallback={() => null}>
                 <FinanceWeekTile />

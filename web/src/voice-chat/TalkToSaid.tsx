@@ -1,6 +1,6 @@
-// The "Parler à Said" mic button (plan §3.6), on Accueil. Absent unless voice_chat.status says available + on
+// The "Parler à Mosaid IA" mic button (plan §3.6), on Accueil. Absent unless voice_chat.status says available + on
 // + owner. Mic icon (never the speaker's), the mascot shows the state; states: idle / connecting / listening /
-// Said cherche… / Said parle / ending countdown. Tap again = stop.
+// Mosaid IA cherche… / Mosaid IA parle / ending countdown. Tap again = stop.
 import { Mascot, type MascotState } from '../mosaid/Mascot';
 import { NoticeDialog } from './NoticeDialog';
 import type { Phase } from './session';
@@ -31,8 +31,7 @@ export function TalkToSaid({ audio, card = false, primary = true }: { audio?: Au
   const { t } = useTranslation('accueil');
   const v = useVoiceChat(audio);
   const aiGate = useAiGate();
-  if (!v.shown) return null;
-  const { phase, secondsLeft, weak, message } = v.view;
+  if (!v.shown) return null;  const { phase, secondsLeft, weak, message } = v.view;
   const active = phase !== 'idle';
   return (
     <div className={card ? 'mo-talk design-panel design-said' : 'mo-talk'} data-phase={phase}>

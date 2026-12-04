@@ -16,6 +16,7 @@ import { useApiClient } from '../../api/query';
 import { useSession } from '../../auth/session';
 import { Dialog } from '../../views/dialog/Dialog';
 import { useToast } from '../../views/states/states';
+import { PhoneOnlyHint } from '../../pwa/PhoneHint';
 import { fileKey, forgetFile, uploadPhoto, withEvent } from './events';
 import { FACE_MAX_BYTES, ID_MAX_BYTES, normalizeSiteCin, PHOTO_TYPES, photoProblem, proposalInputOk, refusalOf, type PhotoProblem, type Refusal } from './logic';
 
@@ -156,6 +157,7 @@ export function AddWorkerDialog({ siteId, onClose, onDone }: { siteId: string; o
           </p>
         )}
         <p className="o-pt-add__help">{t('add.help')}</p>
+        <PhoneOnlyHint />
         <div className="o-pt-add__shots">
           <PhotoButton id={`${ids}-face`} label={t('add.face')} capture="user" taken={face ? t('add.faceTaken') : ''} problem={faceProblem} onPick={pickFace} preview={preview} />
           {fieldError('face')}

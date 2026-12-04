@@ -112,6 +112,7 @@
     "parametres": "Paramètres"
   },
   "profile": "Mon profil",
+  "installApp": "Installer sur le téléphone",
   "owner": {
     "adminsTitle": "Qui a un rôle d'administrateur et depuis quand",
     "adminsHelp": "Votre compte est activé. Ces personnes peuvent gérer les utilisateurs de la société. Vous pouvez changer leur rôle dans Paramètres › Utilisateurs.",
@@ -147,5 +148,12 @@
     "title": "Page introuvable",
     "help": "Cette adresse ne mène à aucun écran de Mosaid. Elle a peut-être changé ou contient une faute de frappe.",
     "openApp": "Aller à {{name}}"
+  },
+  "phoneHint": {
+    "unavailable": "Cette fonction s’utilise avec l’application Mosaid sur votre téléphone.",
+    "install": "Installer sur le téléphone",
+    "note": "Plus pratique sur le téléphone",
+    "how": "Voir comment",
+    "dismiss": "Fermer"
   }
 }

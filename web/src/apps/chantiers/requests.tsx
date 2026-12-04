@@ -39,6 +39,7 @@ import type { FieldDef, FormAction, FormDef, SmartButton } from '../../views/for
 import { defineList, type ColumnDef, type RowOf } from '../../views/list/types';
 import { formatQty } from '../../views/list/widgets';
 import { Empty, ErrorState, Loading, useToast } from '../../views/states/states';
+import { PhoneOnlyHint } from '../../pwa/PhoneHint';
 import { useOpenable } from '../links';
 import { grants } from '../permissions';
 import { photoUrl } from '../ventes/produits.values';
@@ -848,6 +849,7 @@ function PhotoField({ path, onChange }: { path: string | null; onChange: (p: str
           {label(busy ? ck('request.line.photoBusy') : ck('request.line.photoAdd'))}
         </label>
       )}
+      {!src && <PhoneOnlyHint />}
       <input id={inputId} className="o-cw-photo__input" type="file" accept="image/jpeg,image/png,image/webp" capture="environment" onChange={(e) => void pick(e.target.files?.[0])} />
       {refusal && (
         <p className="o-field__error" role="alert">

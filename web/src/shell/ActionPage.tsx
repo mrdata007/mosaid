@@ -10,6 +10,10 @@ import { Empty, ErrorBoundary, ErrorState, Loading } from '../views/states/state
 import { parseViewState, serializeViewState, type ViewState } from '../views/url-state';
 import { useLabel, usePermissions, useShellConfig } from './context';
 import { usePlan } from '../plan/context';
+import { PhoneNote } from '../pwa/PhoneHint';
+
+// Screens made for the shop floor or the road: opened on a computer they offer "Plus pratique sur le téléphone".
+const FIELD_SCREENS = new Set(['pointage/appel', 'ventes/mes-clients', 'fabrication/produits', 'fabrication/consommations', 'fabrication/ordres']);
 import { loadedScreens, screensOf } from './app-screens';
 import { NotFound } from './NotFound';
 
@@ -196,6 +200,7 @@ export function ActionPage({ sub = null }: { sub?: 'preview' | null }) {
   if (!grantsApp(granted, found.app) || !grantsAction(granted, found.action)) return <NoAccess />;
   return (
     <ErrorBoundary key={`${found.app.id}/${params.action}`} fallback={(reset) => <ErrorState error={null} onRetry={reset} />}>
+      {FIELD_SCREENS.has(`${found.app.id}/${params.action}`) && !params.recordId && <PhoneNote id={`${found.app.id}.${params.action}`} className="mo-phone-hint--inline" />}
       <Suspense fallback={<Loading rows={6} />}>
         <WithScreens app={found.app} actionId={params.action ?? ''} action={found.action} sub={sub} />
       </Suspense>
