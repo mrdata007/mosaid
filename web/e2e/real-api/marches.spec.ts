@@ -372,3 +372,90 @@ test('real API Marchés BTP-001: décompte 1 -> proposé -> chiffres approuvés 
   expect(d2.lines.map((l) => l.qtyCumOurs)).toEqual([40, 20]);
   await expect(owner.getByRole('button', { name: 'Proposer' })).toBeVisible();
 });
+
+test('real API Marchés: releases a posted guarantee holdback from Paiements', async ({ browser, request }) => {
+  test.setTimeout(300_000);
+  const control = `http://127.0.0.1:${process.env.MOSAID_E2E_CONTROL_PORT ?? process.env.E2E_CONTROL_PORT ?? '8081'}`;
+  // Reuse the isolated invoicing fixture, including the approved legal details and fictional customer.
+  const setup = await request.post(`${control}/top12/setup`);
+  expect(setup.ok()).toBe(true);
+  const { codes: access } = await setup.json() as { codes: Pick<Codes, 'owner' | 'checker'> };
+  const owner = await signIn(browser, access.owner);
+  const checker = await signIn(browser, access.checker);
+  const customers = await ok(op<{ rows: { id: string }[] }>(owner, 'customers.list', {}));
+  expect(customers.rows).toHaveLength(1);
+  const customerId = customers.rows[0]!.id;
+  await ok(op(owner, 'public_buyers.set', { customerId, isPublicBuyer: true, buyerType: 'etat' }));
+  const { id: contractId } = await ok(op<{ id: string }>(owner, 'contracts.create', {
+    clientEventId: crypto.randomUUID(), number: 'M-RET-E2E', object: 'Voirie exemple',
+    nature: 'travaux', clientKind: 'public', customerId,
+    approvalNotifiedOn: '2026-01-05', executionDays: 90,
+    lines: [{ kind: 'prix', priceNo: '1', designation: 'Terrassement exemple', unit: 'm3', quantity: 100, unitPriceCentimes: 10_000, vatRateBp: 2000 }],
+  }));
+  await ok(op(owner, 'contracts.request_terms_check', { contractId }));
+  await approve(checker, contractId);
+  await ok(op(owner, 'service_orders.save', {
+    clientEventId: crypto.randomUUID(), contractId,
+    fields: { kind: 'commencement', notifiedOn: '2026-01-15', effectiveOn: '2026-01-15' },
+  }));
+  const [line] = await ok(op<{ id: string }[]>(owner, 'contract_lines.list', { contractId }));
+  const { id: decompteId } = await ok(op<{ id: string }>(owner, 'decomptes.create', {
+    clientEventId: crypto.randomUUID(), contractId, kind: 'provisoire', periodTo: '2026-02-28',
+  }));
+  await ok(op(owner, 'decomptes.save', {
+    decompteId, fields: { penaltyDaysOurs: 0 }, lines: [{ priceLineId: line!.id, qtyCumOurs: 50 }],
+  }));
+  await ok(op(owner, 'decomptes.propose', { decompteId }));
+  await ok(op(owner, 'decomptes.record_approved', { decompteId, approvedOn: '2026-03-10', buyerNetCumCentimes: 540_000 }));
+  await ok(op(owner, 'decomptes.request_check', { decompteId }));
+  await approve(checker, decompteId);
+  const { invoiceId } = await ok(op<{ invoiceId: string }>(owner, 'decomptes.create_invoice', {
+    clientEventId: crypto.randomUUID(), decompteId, invoiceDate: '2026-03-15',
+  }));
+  await ok(op(owner, 'invoices.request_check', { invoiceId }));
+  await approve(checker, invoiceId);
+  await ok(op(owner, 'invoices.post', { invoiceId }));
+
+  const list = () => ok(op<{ openCentimes: number; rows: { id: string; invoiceNumber: string; releasedOn: string | null }[] }>(
+    owner, 'holdbacks.list', { contractId, state: 'all', offset: 0, limit: 80 },
+  ));
+  const held = await list();
+  expect(held).toMatchObject({
+    openCentimes: 60_000, rows: [{ invoiceNumber: expect.any(String), kind: 'retenue_garantie', amountCentimes: 60_000, releasedOn: null }],
+  });
+  const row = held.rows[0]!;
+  const waitForHoldbacks = () => owner.waitForResponse((response) =>
+    new URL(response.url()).pathname === '/v1/op/holdbacks.list' && response.request().method() === 'POST',
+  );
+  const [opened] = await Promise.all([waitForHoldbacks(), owner.goto(`/a/marches/paiements?contract=${contractId}`)]);
+  expect(opened.ok()).toBe(true);
+  const table = owner.getByRole('table', { name: 'Retenues sur factures' });
+  await expect(table.getByText(row.invoiceNumber, { exact: true })).toBeVisible();
+  const release = table.getByRole('button', { name: 'Libérer', exact: true });
+  await expect(release).toBeVisible();
+  await release.click();
+  const dialog = owner.getByRole('dialog', { name: 'Libérer la retenue de garantie' });
+  await expect(dialog).toBeVisible();
+  expect(flat(await dialog.innerText())).toContain(money(60_000));
+  const date = dialog.getByLabel('Date de libération');
+  await expect(date).toHaveValue('');
+  await date.fill('01/05/2026');
+
+  const pin = owner.getByRole('dialog', { name: 'Confirmez avec votre code PIN' });
+  try {
+    const expired = await request.post(`${control}/advance?ms=${61 * 60_000}`);
+    expect(expired.ok()).toBe(true);
+    await dialog.getByRole('button', { name: 'Libérer', exact: true }).click();
+    await expect(pin).toBeVisible();
+  } finally {
+    await request.post(`${control}/reset`);
+  }
+  await pin.getByLabel(/^Code PIN/).fill(PIN);
+  await pin.getByRole('button', { name: 'Valider' }).click();
+  await expect(dialog).toBeHidden();
+  const [reloaded] = await Promise.all([waitForHoldbacks(), owner.reload()]);
+  expect(reloaded.ok()).toBe(true);
+  await expect(table.getByText('01/05/2026', { exact: true })).toBeVisible();
+  await expect(release).toHaveCount(0);
+  expect(await list()).toMatchObject({ openCentimes: 0, rows: [{ id: row.id, releasedOn: '2026-05-01' }] });
+});

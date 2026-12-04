@@ -2,7 +2,7 @@
 // (M-C-83). Pure rules (op input of the filters, board columns, slip save input, refusals of "Valider", bands,
 // thresholds) and the screens over the invented portfolio server: nothing is summed in the web.
 import { bankDepositsDone, bankDepositsSave, billsLateList, companySetLateBillDays, customersStatement, instrumentsList, mePermissions } from '@erp/contract';
-import { DEFAULT_PRINT_PROFILE, instrumentBooksGet, instrumentBooksList, issuedList, issuedSave } from '@erp/contract';
+import { DEFAULT_PRINT_PROFILE, instrumentBooksGet, instrumentBooksList, issuedBankLineCandidates, issuedGet, issuedLinkBankLine, issuedList, issuedSave, issuedUnlinkBankLine } from '@erp/contract';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
@@ -212,6 +212,80 @@ it('recovers a print receipt when the register reopens and keeps it within the o
   const fresh = await openRegister(mount().user);
   expect(await fresh.findByText(/Le PDF n’a pas été reçu/)).toBeVisible();
   expect(fresh.queryByRole('button',{name:'Bien imprimé'})).toBeNull();
+});
+
+it('W4-7a: links and unlinks a handed-over cheque to its bank debit line in LiveChequePrint (FR + AR)', async () => {
+  const id = '10000000-0000-4000-8000-000000000041';
+  const leaf = '10000000-0000-4000-8000-000000000042';
+  const lineId = '10000000-0000-4000-8000-000000000043';
+  const stmtId = '10000000-0000-4000-8000-000000000044';
+  const linkId = '10000000-0000-4000-8000-000000000045';
+  let linked = false;
+  const basePaper = {
+    id, kind: 'cheque' as const, bookId: chequeBook.id, leafId: leaf, leafNumber: '0000001',
+    bankAccountId: chequeBook.bankAccountId, supplierId: null, expenseId: null, payeeName: 'Fournisseur Test',
+    amountCentimes: 120000, wordsLang: 'fr' as const, place: 'Casablanca', issueDate: '2026-10-01', dueDate: null,
+    state: 'given' as const, handwritten: false,
+  };
+  const { user, calls } = renderAt('/a/comptabilite/portefeuille', {
+    permissions: [...ACCOUNTANT, 'cheques.prepare', 'cheques.issue', 'bank.view', 'bank.reconcile', 'cash.manage'],
+    first: [
+      fixture(instrumentBooksList, [chequeBook]),
+      fixture(issuedList, () => [{
+        ...basePaper,
+        outcome: linked ? 'cashed' as const : null,
+        outcomeOn: linked ? '2026-11-20' : null,
+        bankLineId: linked ? lineId : null,
+        bankDebitDate: linked ? '2026-11-20' : null,
+      }]),
+      fixture(issuedGet, () => ({
+        ...basePaper,
+        outcome: linked ? 'cashed' as const : null,
+        outcomeOn: linked ? '2026-11-20' : null,
+        bankLineId: linked ? lineId : null,
+        bankDebitDate: linked ? '2026-11-20' : null,
+        cause: null, drawerName: null, drawerAddress: null, wordsText: null, paymentId: null,
+        givenTo: 'Coursier', rejectReason: null, noticeReceivedOn: null,
+        bankLink: linked ? {
+          linkId, lineId, statementId: stmtId, bankAccountId: chequeBook.bankAccountId,
+          effectiveDebitDate: '2026-11-20', bankMatchId: null, ledgerEntryId: null, clearedOnLink: true,
+        } : null,
+        preparedBy: id, preparedAt: '2026-10-01T10:00:00Z', cancelledBy: null, cancelledAt: null, cancelReason: null,
+        allocations: [],
+      })),
+      fixture(instrumentBooksGet, {
+        ...chequeBook, createdBy: id, createdAt: '2026-10-01T10:00:00Z',
+        leaves: [{ id: leaf, number: '0000001', state: 'used', issuedInstrumentId: id, spoiledReason: null, spoiledBy: null, spoiledAt: null, photoFileId: null }],
+      }),
+      fixture(issuedBankLineCandidates, () => (linked ? [] : [{
+        lineId, statementId: stmtId, date: '2026-11-20', label: 'DEBIT CHQ 0000001', amount: '-120000', referenceHit: true, daysApart: 5,
+      }])),
+      fixture(issuedLinkBankLine, () => { linked = true; return { id: linkId }; }),
+      fixture(issuedUnlinkBankLine, () => { linked = false; return { id: linkId }; }),
+    ],
+    routes: { 'POST /v1/instrument-print/history': { status: 200, body: [] } },
+  });
+  await user.click(await screen.findByRole('button', { name: 'Nouveau' }));
+  const form = within(await screen.findByRole('dialog', { name: 'Préparer un chèque' }));
+  await user.click(await form.findByText('Imprimer ou suivre un papier enregistré'));
+  const sel = await form.findByLabelText('Ligne de débit bancaire correspondante');
+  await user.selectOptions(sel, lineId);
+  await user.click(form.getByRole('button', { name: 'Lier au relevé bancaire' }));
+  await waitFor(() => expect(calls('issued.link_bank_line')).toHaveLength(1));
+  expect(await form.findByText(/Débité sur le relevé le/)).toHaveTextContent('2026-11-20');
+
+  // Switch to AR and verify Arabic labels + unlink button.
+  i18n.addResourceBundle('ar', 'compta', (await import('../../../i18n/ar/compta.json')).default, true, true);
+  try {
+    await i18n.changeLanguage('ar');
+    expect(await form.findByText(/تم الخصم في كشف الحساب بتاريخ/)).toBeVisible();
+    await user.click(form.getByRole('button', { name: 'إلغاء المطابقة البنكية' }));
+    fireEvent.change(form.getByLabelText('سبب إلغاء المطابقة البنكية'), { target: { value: 'خطأ في السطر' } });
+    await user.click(form.getByRole('button', { name: 'تأكيد الإلغاء وعكس القيد' }));
+    await waitFor(() => expect(calls('issued.unlink_bank_line')).toHaveLength(1));
+  } finally {
+    await i18n.changeLanguage('fr');
+  }
 });
 
 describe('portfolio rules', () => {

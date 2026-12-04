@@ -563,7 +563,7 @@ describe('Paie screens', { timeout: 60_000 }, () => {
     });
   });
 
-  it('transfer reissue (C8): 409 transfer_exists prompts with last batch date and resends with confirmReissue: true', async () => {
+  it('transfer reissue (C8): PIN challenges retry the download and preserve the explicit reissue confirmation', async () => {
     const postedRun = () => run({ status: 'valide', checkedAt: '2026-11-29T10:00:00.000Z', warnings: [], people: [amina()] });
     const bodies: unknown[] = [];
     const saved: string[] = [];
@@ -577,6 +577,9 @@ describe('Paie screens', { timeout: 60_000 }, () => {
     const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async (_url, init) => {
       const body = JSON.parse(String(init?.body ?? '{}')) as { confirmReissue?: boolean };
       bodies.push(body);
+      if (bodies.length === 1 || bodies.length === 3) {
+        return Response.json({ code: 'pin_required' }, { status: 401 });
+      }
       if (!body.confirmReissue) {
         return new Response(
           JSON.stringify({ code: 'transfer_exists', detail: '2026-12-01|608430', lastBatchDate: '2026-12-01', lastBatchTotalCentimes: 608430 }),
@@ -589,20 +592,32 @@ describe('Paie screens', { timeout: 60_000 }, () => {
       });
     });
     try {
-      const { user } = renderAt(at('controle'), { get: (id) => (id === PREV ? prevRun() : postedRun()) });
+      const { user } = renderAt(at('controle'), {
+        get: (id) => (id === PREV ? prevRun() : postedRun()),
+        routes: { 'POST /v1/auth/step-up': { status: 200, body: { ok: true } } },
+      });
+      const confirmPin = async () => {
+        const pinDialog = await screen.findByRole('dialog', { name: 'Confirmez avec votre code PIN' });
+        await user.type(within(pinDialog).getByLabelText(/^Code PIN/), '483920');
+        await user.click(within(pinDialog).getByRole('button', { name: 'Valider' }));
+      };
       await user.click(await screen.findByRole('button', { name: 'Fichier de virement' }, T));
       const tDialog = await screen.findByRole('dialog', { name: 'Fichier de virement des salaires' });
       await user.click(within(tDialog).getByRole('button', { name: 'Télécharger le fichier' }));
+      await confirmPin();
 
       const alert = await within(tDialog).findByRole('alert', {}, T);
       expect(within(alert).getByText("Un fichier a déjà été généré le 01/12/2026 ; n'envoyez pas les deux.")).toBeInTheDocument();
       expect(within(alert).getByText(/6\s?084,30/)).toBeInTheDocument();
 
       await user.click(within(alert).getByRole('button', { name: 'Régénérer quand même' }));
+      await confirmPin();
       await waitFor(() => expect(saved).toEqual(['virement-paie-2026-0001.csv']));
-      expect(bodies).toHaveLength(2);
+      expect(bodies).toHaveLength(4);
       expect((bodies[0] as { confirmReissue?: boolean }).confirmReissue).toBeUndefined();
-      expect((bodies[1] as { confirmReissue?: boolean }).confirmReissue).toBe(true);
+      expect(bodies[1]).toEqual(bodies[0]);
+      expect((bodies[2] as { confirmReissue?: boolean }).confirmReissue).toBe(true);
+      expect(bodies[3]).toEqual(bodies[2]);
     } finally {
       fetchSpy.mockRestore();
       URL.createObjectURL = origCreateObjectURL;

@@ -1,7 +1,7 @@
 // Task 3: device-bound PIN login, shop sessions, lockout, step-up — through HTTP.
 // Negative tests first-class: wrong PIN, lockout, other people's phones, replayed / expired /
 // revoked sessions, other company's device, SQL text in inputs, and no secret in any log line.
-import { createHash } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { PERMISSION_CODES } from '../../db/src/permissions.js';
 import { seedCompany, type SeededCompany } from '../../db/src/seed.js';
@@ -287,6 +287,36 @@ describe('shop phones', () => {
 });
 
 describe('step-up', () => {
+  it.each([
+    ['payroll.run_pay', () => ({ runId: randomUUID(), kind: 'wages', paidOn: '2026-11-26' })],
+    ['payroll.advance_give', () => ({ employeeId: randomUUID(), givenOn: '2026-11-26' })],
+  ] as const)('%s requires a PIN within the business window', async (name, details) => {
+    const l = await post(h.app, '/v1/auth/login', { deviceSecret: ownerA.secret, pin: OWNER_PIN });
+    expect(l.status).toBe(200);
+    const token = keep(String(l.body.token));
+    const setWindow = (pinMinutes: number, renewedMinutes: number | null = null) => t.asAdmin((q) =>
+      q(`UPDATE auth.sessions
+            SET pin_verified_at = now() - make_interval(mins => $2),
+                step_up_renewed_at = now() - make_interval(mins => $3)
+          WHERE token_hash = $1`, [sha(token), pinMinutes, renewedMinutes]),
+    );
+    // Missing run/employee IDs let the request reach the operation without recording any payment.
+    const body = {
+      ...details(), clientEventId: randomUUID(), amountCentimes: 100,
+      method: 'virement', bankAccountId: randomUUID(), cashRegisterId: null,
+    };
+    const pay = () => post(h.app, `/v1/op/${name}`, body, token);
+
+    await setWindow(61);
+    expect(await pay()).toEqual({ status: 401, body: { code: 'pin_required' } });
+    expect(await post(h.app, '/v1/auth/step-up', { pin: OWNER_PIN }, token)).toEqual({ status: 200, body: { ok: true } });
+    expect(await pay()).toEqual({ status: 404, body: { code: 'not_found' } });
+    await setWindow(118, 59);
+    expect(await pay()).toEqual({ status: 404, body: { code: 'not_found' } });
+    await setWindow(120, 61);
+    expect(await pay()).toEqual({ status: 401, body: { code: 'pin_required' } });
+  });
+
   it('right after login -> ok; PIN check 61 minutes old -> 401 pin_required; after /v1/auth/step-up -> ok', async () => {
     const l = await post(h.app, '/v1/auth/login', { deviceSecret: ownerA.secret, pin: OWNER_PIN });
     const token = keep(String(l.body.token));

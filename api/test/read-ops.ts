@@ -77,6 +77,8 @@ export const READ_OPS = new Set([
   'account.get',
   // 0106
   'company.legal_get',
+  // 1086
+  'company.owner_transfer_get',
   // 0728 (W3-A5)
   'company.cost_basis_switch_preview',
   'company.cost_basis_switch_get',
@@ -330,6 +332,7 @@ export const READ_OPS = new Set([
   'instrument_books.accounts',
   'instrument_books.list',
   'instrument_books.get',
+  'issued.bank_line_candidates',
   'issued.get',
   'issued.list',
   'issued.document_reserved',

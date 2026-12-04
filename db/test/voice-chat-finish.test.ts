@@ -238,14 +238,22 @@ describe('auth.voice_chat_alive (0226): may a live conversation go on?', () => {
     const ownerRole = await role(A.userIds.owner);
     const adminRole = await role(A.userIds.admin);
     const lowRole = await role(A.userIds.finance);
-    // The last-owner guard needs another owner first.
-    await admin(`UPDATE memberships SET role_id = $3 WHERE company_id = $1 AND user_id = $2`, [A.companyId, A.userIds.admin, ownerRole]);
-    await admin(`UPDATE memberships SET role_id = $3 WHERE company_id = $1 AND user_id = $2`, [A.companyId, A.userIds.owner, lowRole]);
+    // Swap ownership cleanly in one statement while demoting the original owner to a role without users.manage.
+    await admin(
+      `UPDATE memberships
+          SET role_id = CASE WHEN user_id = $2 THEN $4::uuid ELSE $5::uuid END
+        WHERE company_id = $1 AND user_id IN ($2, $3)`,
+      [A.companyId, A.userIds.admin, A.userIds.owner, ownerRole, lowRole],
+    );
     try {
       expect((await alive(token, s.session_id)).state).toBe('forbidden_role');
     } finally {
-      await admin(`UPDATE memberships SET role_id = $3 WHERE company_id = $1 AND user_id = $2`, [A.companyId, A.userIds.owner, ownerRole]);
-      await admin(`UPDATE memberships SET role_id = $3 WHERE company_id = $1 AND user_id = $2`, [A.companyId, A.userIds.admin, adminRole]);
+      await admin(
+        `UPDATE memberships
+            SET role_id = CASE WHEN user_id = $2 THEN $4::uuid ELSE $5::uuid END
+          WHERE company_id = $1 AND user_id IN ($2, $3)`,
+        [A.companyId, A.userIds.owner, A.userIds.admin, ownerRole, adminRole],
+      );
     }
   });
 

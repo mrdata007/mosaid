@@ -531,16 +531,21 @@ it('keeps a free-payee clearance comment out of the rejection reason', async () 
   expect(await value(who,'SELECT app.issued_get($1) AS v',[paper])).toMatchObject({ outcome: 'cashed', rejectReason: null });
 });
 
-it.each(['paper','payment'] as const)('uses the handover actor and skips inactive owners for a background %s rejection', async source => {
+it.each(['paper','payment'] as const)('uses the handover actor and notifies only the active owner for a background %s rejection', async source => {
   const { c, who, confirmed, give } = await ledgerIssuer();
   const paper = await confirmed('cheque', 7800, source === 'paper' ? { supplier_id: null } : {});
   await give(paper);
   const { paymentId } = await value<{ paymentId: string | null }>(who, 'SELECT app.issued_get($1) AS v', [paper]);
-  await db.asAdmin(async q => {
-    const inactive = c.as('finance').userId;
+  const inactive = c.as('finance').userId;
+  // 1085: an inactive user can no longer be given a second owner seat (the database refuses it),
+  // so the only owner left to notify is the active one.
+  await expect(db.asAdmin(async q => {
     await q('UPDATE users SET active=false WHERE id=$1', [inactive]);
     await q(`UPDATE memberships SET role_id=(SELECT role_id FROM memberships WHERE company_id=$1 AND user_id=$2)
       WHERE company_id=$1 AND user_id=$3`, [who.companyId, who.userId, inactive]);
+  })).rejects.toThrow('owner_role_not_assignable');
+  await db.asAdmin(async q => {
+    await q('UPDATE users SET active=false WHERE id=$1', [inactive]);
     // A payment's status history retains the former membership as a foreign key.
     const formerMember = c.as('achats').userId;
     await q('UPDATE memberships SET active=false WHERE company_id=$1 AND user_id=$2', [who.companyId, formerMember]);

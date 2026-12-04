@@ -31,6 +31,7 @@ app.vat_posted_dual_classes vat_returns worker_proposal_ids worker_proposals`
 export const skippedTables = {
   'Seats, access, personal subscriptions and devices': [
     'memberships',
+    'owner_transfers',
     'enrolled_devices',
     'chantier_members',
     'record_followers',
@@ -97,6 +98,7 @@ export const skippedTables = {
     'print_jobs',
     'issued_instruments',
     'issued_instrument_allocations',
+    'issued_instrument_bank_links',
   ],
   // Payroll C2 (0952-0954): personal pay data and the sealed RIB never enter a copy. The copy starts
   // with payroll off; turning it on seeds the rubrics again.
