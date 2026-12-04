@@ -1,0 +1,82 @@
+# Release gates (launch check R1-R6, approved by Ali 2026-12-04): automatic gate 1 of 3.
+#   Gate 1 (here, GitHub): Trivy file-system scan of the whole repository: known vulnerable dependencies
+#     (lock files), committed secrets, and misconfiguration (Dockerfiles, compose, workflows).
+#     HIGH and CRITICAL only, and only problems that already have a fix (ignore-unfixed).
+#   Gates 2 + 3 (OWASP ZAP baseline + k6 load test) run on a throwaway AWS copy of the full stack,
+#     started by the lead with ops/ci/mosaid-release-gates-aws.sh <sha> (outside this repo); their
+#     settings live here in .zap/rules.tsv and tests/k6-launch-gate.js.
+# Red = NO-GO for a release. A confirmed false positive goes in .trivyignore, one line each, with the reason.
+#
+# Supply chain: every action is pinned by full commit SHA, checked against the official repository's tags.
+# aquasecurity/trivy-action v0.36.0 = ed142fd0 (immutable release, signed tag, published 2026-04-22, after the
+# 2026-03-19 tag hijack GHSA-69fq-xp46-6x23); it installs Trivy v0.70.0 through setup-trivy pinned by SHA
+# (v0.2.6). The Trivy version is set here explicitly, never "latest" (v0.69.4-v0.69.6 were the malicious ones).
+name: Release gates
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '17 3 * * 1'   # every Monday 03:17 UTC
+  # A change to the gate itself runs it on its pull request (so it is proven before it lands).
+  pull_request:
+    branches: [main]
+    paths:
+      - .github/workflows/release-gates.yml
+      - .trivyignore
+
+concurrency:
+  group: release-gates-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  trivy:
+    name: Trivy (vulnerabilities, secrets, misconfiguration)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          persist-credentials: false
+
+      - name: Trivy file-system scan (HIGH, CRITICAL, fixed only)
+        id: trivy
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          version: v0.70.0
+          scan-type: fs
+          scan-ref: .
+          scanners: vuln,secret,misconfig
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          trivyignores: .trivyignore
+          format: table
+          output: trivy-report.txt
+          exit-code: '1'
+
+      - name: Report in the job summary
+        if: always()
+        run: |
+          {
+            echo '## Trivy (HIGH, CRITICAL, fixed only)'
+            echo
+            if [ -s trivy-report.txt ]; then
+              echo '```'
+              head -c 60000 trivy-report.txt
+              echo '```'
+            else
+              echo 'No report written (see the step log).'
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+          [ -s trivy-report.txt ] && cat trivy-report.txt || true
+
+      - name: Keep the report
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: trivy-report
+          path: trivy-report.txt
+          if-no-files-found: ignore
+          retention-days: 30

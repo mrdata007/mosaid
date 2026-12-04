@@ -1,0 +1,3 @@
+# Trivy ignore list for .github/workflows/release-gates.yml (release gate 1).
+# ONLY confirmed false positives, one ID per line, each with a comment line above it saying why
+# (what Trivy matched, why it is not a real problem, who checked, date). A real finding is fixed, never listed here.

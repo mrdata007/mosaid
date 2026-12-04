@@ -31,7 +31,9 @@
     "vitest.config.ts",
     "playwright.config.ts",
     "playwright.real-api.config.ts",
-    "playwright.admin.config.ts"
+    "playwright.admin.config.ts",
+    "playwright.launch.config.ts",
+    "e2e-smoke"
   ],
   "exclude": [
     "e2e/real-api/server.ts",

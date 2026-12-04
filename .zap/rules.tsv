@@ -1,0 +1,3 @@
+# OWASP ZAP baseline rules for the release gate (ops/ci/mosaid-release-gates-aws.sh runs zap-baseline.py -c rules.tsv).
+# Format: <rule id><TAB><IGNORE|WARN|FAIL><TAB><reason>. TAB separated. Rules not listed stay WARN.
+# Gate: NO-GO on any Medium or High alert that is not IGNOREd here. Only justified ignores, each with its reason.
