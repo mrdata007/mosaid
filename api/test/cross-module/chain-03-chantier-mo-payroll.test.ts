@@ -83,14 +83,16 @@ type Slip = {
 };
 let slips: Slip[] = [];
 
-const contexts = new Map<string, Omit<Session, 'pinVerifiedAt'>>();
+const contexts = new Map<string, Omit<Session, 'pinVerifiedAt'> & { pinAgeMinutes: number }>();
 const sessions: SessionResolver = async (_c, token) => {
   const c = contexts.get(token);
-  return c ? { ...c, pinVerifiedAt: c.isShop ? null : new Date() } : null;
+  if (!c) return null;
+  const { pinAgeMinutes, ...session } = c;
+  return { ...session, pinVerifiedAt: c.isShop ? null : new Date(Date.now() - pinAgeMinutes * 60_000) };
 };
-const tokUser = (userId: string, shop = false): string => {
-  const k = `${C.co.companyId}.${userId}.${shop}`;
-  contexts.set(k, { userId, companyId: C.co.companyId, deviceId: C.co.deviceId, isShop: shop });
+const tokUser = (userId: string, shop = false, pinAgeMinutes = 0): string => {
+  const k = `${C.co.companyId}.${userId}.${shop}.${pinAgeMinutes}`;
+  contexts.set(k, { userId, companyId: C.co.companyId, deviceId: C.co.deviceId, isShop: shop, pinAgeMinutes });
   return k;
 };
 const tok = (role: Role): string => tokUser(C.co.userIds[role]);
@@ -512,6 +514,18 @@ describe('chain 3: site + manufacturing order + pointage -> site costing -> payr
     expect((await ledgerStep()).entries).toEqual([]);
   });
 
+  it('step 9a: confirming a reissue without a new PIN leaves the transfer batch unchanged', async () => {
+    const res = await app.inject({
+      method: 'POST', url: `/v1/payroll/runs/${runId}/transfer-file`, headers: bearer(tok('rh')),
+      payload: { format: 'csv', bankAccountId: bankId, executionDate: today, confirmReissue: true },
+    });
+    expect(res.statusCode).toBe(401);
+    expect(res.json()).toEqual({ code: 'pin_required' });
+    expect(res.headers['content-disposition']).toBeUndefined();
+    expect(await data<unknown[]>('payroll.transfer_batches_list', tok('rh'), { runId })).toHaveLength(1);
+    expect((await ledgerStep()).entries).toEqual([]);
+  });
+
   it('step 10: a wage payment beyond what is due is blocked (400 over_allocated); nothing paid, nothing posted', async () => {
     const owner = tok('owner');
     const summary = await data<{ totals: { wages: { dueCentimes: number; paidCentimes: number; remainingCentimes: number } } }>('payroll.run_payments_list', owner, { runId });
@@ -523,6 +537,18 @@ describe('chain 3: site + manufacturing order + pointage -> site costing -> payr
     });
     // over_* codes are business-rule refusals answered 400 by design (api/src/errors.ts:169).
     expect(over).toMatchObject({ status: 400, body: { code: 'over_allocated' } });
+    expect((await data<{ payments: unknown[] }>('payroll.run_payments_list', owner, { runId })).payments).toEqual([]);
+    expect((await ledgerStep()).entries).toEqual([]);
+  });
+
+  it('step 10a: an expired PIN blocks wage payment before allocation checks', async () => {
+    const owner = tokUser(C.co.userIds.owner, false, 61);
+    const total = slips.reduce((a, s) => a + s.netToPayCentimes, 0);
+    const over = await op('payroll.run_pay', owner, {
+      clientEventId: randomUUID(), runId, kind: 'wages', method: 'virement', paidOn: today, amountCentimes: total + 1,
+      bankAccountId: bankId, cashRegisterId: null, reference: null, note: null,
+    });
+    expect(over).toEqual({ status: 401, body: { code: 'pin_required' } });
     expect((await data<{ payments: unknown[] }>('payroll.run_payments_list', owner, { runId })).payments).toEqual([]);
     expect((await ledgerStep()).entries).toEqual([]);
   });

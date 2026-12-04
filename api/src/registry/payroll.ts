@@ -550,12 +550,14 @@ export const PAYROLL_ENTRIES = [
 
 export const payrollTransferDataInternal = defineOp({
   name: 'payroll._transfer_data',
+  stepUp: true,
   input: z.strictObject({ runId: z.uuid(), bankAccountId: z.uuid().nullable() }),
   output: z.unknown(),
 });
 
 export const payrollTransferBatchRecordInternal = defineOp({
   name: 'payroll._transfer_batch_record',
+  stepUp: true,
   input: z.strictObject({
     runId: z.uuid(),
     format: z.enum(['simt34', 'csv']),
