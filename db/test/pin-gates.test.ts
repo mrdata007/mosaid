@@ -1,11 +1,11 @@
 // 1320 (PIN reduction, 2026-12-04): the database PIN gates themselves, called directly. The op-level behaviour (each
 // AMOUNT / ONCE / WHEN op, the 401 through the API) is in api/test/pin-reduction.test.ts.
 //   - thresholds: one function, centimes, strictly above; an unknown family is refused
-//   - fresh = the bound session of the same company / person / device, not shared / revoked / expired, PIN typed or
-//     renewed in the last 60 minutes; a forged hash (another person / company / revoked / shared / no hash) never is
+//   - fresh = the bound session of the same company / person / device, not revoked / expired, PIN typed or
+//     renewed in the last 60 minutes; a forged hash (another person / company / revoked / no hash) never is
 //   - AI channel and connector device: every gate refuses, at 1 centime and with a valid ONCE grant
 //   - daily PIN-free total per person and family (Casablanca day); a refusal adds nothing; two people never share it
-//   - ONCE: a fresh PIN stores a 7-day grant for that person; shared phones and other people never use it
+//   - ONCE: a fresh PIN stores a 7-day grant for that person; other people and sessions without any PIN never use it
 //   - the operator switch works only for a superuser / BYPASSRLS login, never for an API-like login
 import { createHash, randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -136,13 +136,17 @@ describe('fresh: only the caller\'s own live, personal session with a PIN in the
     expect(await plain({ company: A, hash: await session({ company: A, pinMinutesAgo: 90, renewedMinutesAgo: 10 }) })).toBe('ok');
   });
 
-  it('a forged hash never is fresh: another person, another company, revoked, expired, shared, another device, empty', async () => {
+  it('a shared (face-login) session follows the executor rule: PIN typed now is fresh, aged 61 minutes is not', async () => {
+    expect(await plain({ company: A, hash: await session({ company: A, pinMinutesAgo: 0, shared: true }) })).toBe('ok');
+    expect(await plain({ company: A, hash: await session({ company: A, pinMinutesAgo: 61, shared: true }) })).toBe('pin_required');
+  });
+
+  it('a forged hash never is fresh: another person, another company, revoked, expired, another device, empty', async () => {
     const owner = await session({ company: A, pinMinutesAgo: 0 });
     expect(await plain({ company: A, role: 'ventes', hash: owner })).toBe('pin_required');          // another person's session
     expect(await plain({ company: B, hash: owner })).toBe('pin_required');                         // another company
     expect(await plain({ company: A, hash: await session({ company: A, pinMinutesAgo: 0, revoked: true }) })).toBe('pin_required');
     expect(await plain({ company: A, hash: await session({ company: A, pinMinutesAgo: 0, expired: true }) })).toBe('pin_required');
-    expect(await plain({ company: A, hash: await session({ company: A, pinMinutesAgo: 0, shared: true }) })).toBe('pin_required');
     expect(await plain({ company: A, hash: owner, deviceId: randomUUID() })).toBe('pin_required');  // another device
     expect(await plain({ company: A, hash: '' })).toBe('pin_required');                            // a connector / MCP session
     expect(await plain({ company: A, hash: 'f'.repeat(64) })).toBe('pin_required');                // no such session
@@ -223,7 +227,7 @@ describe('AMOUNT: strictly above the threshold, and the day\'s PIN-free total', 
 });
 
 describe('ONCE: the first opening op asks the PIN, then 7 days free for that person', () => {
-  it('no PIN -> refused; with PIN -> passes and stores the grant; 2 hours later without a fresh PIN -> passes; day 8 -> refused; another person / a shared phone -> refused', async () => {
+  it('no PIN -> refused; with PIN -> passes and stores the grant; 2 hours later without a fresh PIN -> passes; day 8 -> refused; another person / a no-PIN shop session -> refused; a shared session with a fresh PIN passes', async () => {
     const role = 'chef_chantier' as const;
     const stale = await session({ company: B, role, pinMinutesAgo: 130 });
     expect(await once({ company: B, role, hash: stale })).toBe('pin_required');
@@ -233,9 +237,14 @@ describe('ONCE: the first opening op asks the PIN, then 7 days free for that per
     // 2 hours later (the grant moved back 2 hours), the PIN long expired: free
     await t.asAdmin((q) => q("UPDATE public.pin_grants SET granted_at = now() - interval '2 hours' WHERE company_id = $1 AND user_id = $2", [B.companyId, B.userIds[role]]));
     expect(await once({ company: B, role, hash: stale })).toBe('ok');
-    // another person of the company has no grant; a shared phone of the same person never uses it
+    // another person of the company has no grant; a shop account session (no PIN ever) of the same person never uses it
     expect(await once({ company: B, role: 'ventes', hash: await session({ company: B, role: 'ventes', pinMinutesAgo: 130 }) })).toBe('pin_required');
-    expect(await once({ company: B, role, hash: await session({ company: B, role, pinMinutesAgo: 130, shared: true }) })).toBe('pin_required');
+    expect(await once({ company: B, role, hash: await session({ company: B, role, pinMinutesAgo: null, shared: true }) })).toBe('pin_required');
+    // a shared session whose person typed the PIN now passes and stores the grant
+    const sharedFresh = await session({ company: B, role: 'ventes', pinMinutesAgo: 0, shared: true });
+    expect(await once({ company: B, role: 'ventes', hash: sharedFresh })).toBe('ok');
+    // the grant is stored: the same person, PIN long expired, now passes without one
+    expect(await once({ company: B, role: 'ventes', hash: await session({ company: B, role: 'ventes', pinMinutesAgo: 130 }) })).toBe('ok');
     expect(await once({ company: B, role, hash: '' })).toBe('pin_required');
     // day 8
     await t.asAdmin((q) => q("UPDATE public.pin_grants SET granted_at = now() - interval '7 days 1 minute' WHERE company_id = $1 AND user_id = $2", [B.companyId, B.userIds[role]]));

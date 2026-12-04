@@ -352,13 +352,14 @@ describe('a) shared device: the next person never inherits the PIN window or the
     expect((await tablet.post('/v1/auth/step-up', { pin: PIN_A })).status).toBe(401);
     expect(await tablet.post('/v1/op/supplier_payments.record', payBody(1_000_001))).toMatchObject({ status: 401, body: { code: 'pin_required' } });
     expect((await tablet.post('/v1/auth/step-up', { pin: PIN_C })).status).toBe(200);
-    // The database gate never counts a SHARED session as fresh (as app._cheque_pin): above the threshold a shared tablet is
-    // refused even after its own step-up; nothing is written.
-    expect(await tablet.post('/v1/op/supplier_payments.record', payBody(1_000_001))).toMatchObject({ status: 401, body: { code: 'pin_required' } });
+    // The database gate follows the executor's rule: C's own PIN, typed now on the shared tablet, is fresh, so the
+    // above-threshold payment passes (10 000,01 DH, an advance with no allocation: the bill is only 600 DH).
+    const big = await tablet.post('/v1/op/supplier_payments.record', { ...payBody(1_000_001), allocations: [] });
+    expect(big.status, JSON.stringify(big.body)).toBe(200);
     const before = await lastSeq(S.co.companyId);
     const paid = await tablet.post('/v1/op/supplier_payments.record', payBody(30000));
     expect(paid.status, JSON.stringify(paid.body)).toBe(200);
-    expect((await supplierPayments()).map((p) => [p.amount, p.created_by])).toEqual([['30000', people.A.id], ['30000', people.C.id]]);
+    expect((await supplierPayments()).map((p) => [p.amount, p.created_by])).toEqual([['30000', people.A.id], ['1000001', people.C.id], ['30000', people.C.id]]);
     expect(await linesAfter(S.co.companyId, before)).toEqual([
       [expect.stringMatching(/^4411/), 30000, 0],
       [expect.stringMatching(/^5141/), 0, 30000],

@@ -12,7 +12,7 @@
 --   app.pin_threshold(family)   the fixed thresholds, in centimes, in ONE function (strictly above = PIN). Not a company
 --                               setting on purpose (a setting would be an attack door: raise it, then steal under it).
 --   app._pin_ai()               the AI channel (app.ai_channel) or a connector device: every gate refuses it, at any amount.
---   app._pin_session_ok(fresh)  the bound session: same company / user / device, not shared, not revoked, not expired, a
+--   app._pin_session_ok(fresh)  the bound session: same company / user / device, not revoked, not expired, a
 --                               PIN once typed on it; fresh = typed or renewed in the last 60 minutes. Missing or empty
 --                               hash = false (fails closed).
 --   app._pin_operator()         the operator's own tools only: app.pin_operator = 'on' AND the LOGIN (session_user) is a
@@ -27,7 +27,7 @@
 --                               not fresh -> pin_required when |c| or the day's PIN-free total + |c| is above the
 --                               threshold, else |c| is added to the day's total (rolled back with the transaction).
 --   app.pin_gate_once(f)        fresh -> (re)store the grant, renew, pass; not fresh -> pass while the person's grant is
---                               younger than 7 days (on a personal, non-shared session), else pin_required.
+--                               younger than 7 days, else pin_required.
 --   app._pin_stock_value(i, q)  the value at cost a stock movement of q would book (app._post_stock_movement's rule).
 --
 -- Placement (lead brief): after the replay check (a replayed clientEventId never asks nor counts twice), before the
@@ -129,7 +129,7 @@ CREATE FUNCTION app._pin_session_ok(p_fresh boolean) RETURNS boolean
       SELECT 1 FROM auth.sessions s
        WHERE s.token_hash = nullif(current_setting('app.pin_session_hash', true), '')
          AND (s.company_id, s.user_id, s.device_id) = (app.current_company_id(), app.current_user_id(), app.current_device_id())
-         AND NOT s.shared AND s.revoked_at IS NULL AND s.expires_at > now() AND s.pin_verified_at IS NOT NULL
+         AND s.revoked_at IS NULL AND s.expires_at > now() AND s.pin_verified_at IS NOT NULL
          AND (NOT p_fresh OR greatest(s.pin_verified_at, s.step_up_renewed_at) >= now() - interval '60 minutes'))
   $$;
 

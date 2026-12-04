@@ -164,7 +164,7 @@ export function inAiTransaction<T>(pool: DbPool, fn: (conn: DbConn) => Promise<T
 
 /**
  * The caller's context for the database. app.pin_session_hash (PIN reduction 2026-12-04, 1320): the hash of the
- * caller's own session, read by the database PIN gates (app._pin_fresh: same company / user / device, not shared, not
+ * caller's own session, read by the database PIN gates (app._pin_fresh: same company / user / device, not
  * revoked, PIN typed or renewed in the last 60 minutes). Bound for EVERY op, in the same statement (no extra round
  * trip), so a path that reaches a gated function through another op (bank_statements.confirm bounce, a cheque outcome)
  * is judged on the real session instead of always asking the PIN. A session without a hash (MCP, voice, a test's fake
@@ -173,7 +173,7 @@ export function inAiTransaction<T>(pool: DbPool, fn: (conn: DbConn) => Promise<T
 export async function setUserContext(conn: DbConn, s: Session): Promise<void> {
   await conn.query('SET LOCAL ROLE app_user');
   await conn.query(
-    `SELECT set_config('app.user_id', $1, true), set_config('app.company_id', $2, true), set_config('app.device_id', $3, true), set_config('app.ledger_cli', 'off', true), set_config('app.pin_session_hash', $4, true)`,
+    `SELECT set_config('app.user_id', $1, true), set_config('app.company_id', $2, true), set_config('app.device_id', $3, true), set_config('app.ledger_cli', 'off', true), set_config('app.pin_operator', 'off', true), set_config('app.pin_session_hash', $4, true)`,
     [s.userId, s.companyId, s.deviceId, s.customerSessionHash ?? ''],
   );
 }

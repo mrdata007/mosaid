@@ -11,7 +11,7 @@ import { createTestDb, type TestDb } from '../../db/src/testing.js';
 import { seedInvoicing, type InvoicingCo } from '../../db/test/fixtures/invoicing.js';
 import type { DbPool } from '../src/db.js';
 import { ApiError } from '../src/errors.js';
-import { runBatch, type Session, type SessionResolver } from '../src/executor.js';
+import { inTransaction, runBatch, setUserContext, type Session, type SessionResolver } from '../src/executor.js';
 import { REGISTRY } from '../src/registry/index.js';
 import { buildServer } from '../src/server.js';
 import { bearer, mirrorSessions, poolFor, testConfig } from './helpers.js';
@@ -350,5 +350,18 @@ describe('a database pin_required inside a batch line ends the whole request wit
       { commit: true, allowEntry: () => true });
     await expect(run).rejects.toMatchObject({ status: 401, code: 'pin_required' });
     await expect(run).rejects.toBeInstanceOf(ApiError);
+  });
+});
+
+describe('the operator switch is never on inside an API request', () => {
+  it('setUserContext forces app.pin_operator off even if the connection had it on; an above-threshold op without a PIN still answers 401', async () => {
+    const seen = await inTransaction(pool, async (conn) => {
+      await conn.query("SET LOCAL app.pin_operator = 'on'");
+      await setUserContext(conn, { userId: L.co.userIds.owner, companyId: L.co.companyId, deviceId: L.co.deviceId, pinVerifiedAt: null, isShop: false });
+      return (await conn.query<{ v: string }>("SELECT current_setting('app.pin_operator') AS v"))[0]!.v;
+    });
+    expect(seen).toBe('off');
+    const reg = await newRegister();
+    expect(status(await op('cash.move', owner('none'), opening(reg, 1_000_001)))).toBe('401 pin_required');
   });
 });
