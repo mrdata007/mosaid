@@ -6,6 +6,7 @@ From the repository root, run the following with Node 24 after installing the lo
 cd web
 npx playwright install --with-deps chromium
 cd ..
+export R4_ALLOW_TARGET=127.0.0.1
 node tools/r4-hunt.mjs --keep
 ```
 
@@ -21,6 +22,8 @@ The script builds the app and starts a disposable local database, API, admin API
 Phones use Arabic RTL at 375 × 812, with touch enabled. Desktops use French at 1280 × 800. Both entry paths submit the public demo form, convert that specific lead in the admin service, and register its new company in the existing synthetic-company registry. The owner completes first login and the welcome guide in the browser. A second enrolled browser chooses its own staff PIN and approves the invoice. Each run ends on the posted invoice in the app. If the optional welcome misses its display deadline, the hunter script follows the visible guide link on Accueil and records what happened in the checklist and `result.json`. The catalogue test checks the automatic welcome path.
 
 Each import run uploads the generated customer workbook and supplier, item and opening-balance CSVs. Before posting, the kit checks customer receivables of 125.50 MAD and supplier payables of 73.25 MAD. The previous invoice and credit-note numbers are 41 and 8 for the Casablanca business year. The first imported-path invoice is 42. The zero-path invoice is 1.
+
+In PowerShell, set the local approval with `$env:R4_ALLOW_TARGET = '127.0.0.1'` before running the kit or the Playwright config.
 
 ## Use a prepared company
 
@@ -44,4 +47,4 @@ Run `node tools/r4-hunt.mjs`. The target keeps the prepared companies after exit
 
 ## Release checks
 
-From `web`, after `npm run build`, use `npx playwright test -c playwright.release-check.config.ts` to run the local hunt, proposals, consent, scanning and trial tests. Run the date rollover and catalogue references from `api` with `npx vitest run test/release-year-change.test.ts test/release-catalogue.test.ts`. The CI backup job also runs the two-date restore in the release ops container with PostgreSQL 16, real encrypted dumps and Drive files.
+From `web`, after `npm run build`, set `R4_ALLOW_TARGET=127.0.0.1` and use `npx playwright test -c playwright.release-check.config.ts` to run the local hunt, proposals, consent, scanning and trial tests. Run the date rollover and catalogue references from `api` with `npx vitest run test/release-year-change.test.ts test/release-catalogue.test.ts`. The CI backup job also runs the two-date restore in the release ops container with PostgreSQL 16, real encrypted dumps and Drive files.

@@ -2,6 +2,7 @@
 import { lookup } from 'node:dns/promises';
 import { isIP, isIPv4 } from 'node:net';
 
+export const LOCAL_R4_ORIGIN = 'http://127.0.0.1:4395';
 const PRODUCTION_IP = '2.31.160.130';
 const cleanHost = (host: string) => host.toLowerCase().replace(/\.+$/, '');
 const loopback = (host: string) => host === 'localhost' || host === '[::1]' || (isIPv4(host) && host.startsWith('127.'));
@@ -29,8 +30,9 @@ export function validateR4Target(env: NodeJS.ProcessEnv) {
   const databases = ['R4_DATABASE_URL', 'TEST_DATABASE_URL'].map(key => env[key] ? targetHost(env[key]!, true, key) : null);
   const approved = cleanHost(env.R4_ALLOW_TARGET ?? '');
   if (!hosts[0] && (hosts[1] || hosts[2] || env.R4_DATABASE_URL)) throw new Error('R4 secondary targets require R4_APP_ORIGIN');
+  hosts[0] ??= new URL(LOCAL_R4_ORIGIN).hostname;
   if (hosts.some(host => host !== null && host !== approved) || databases.some(host => host !== null && !loopback(host) && host !== approved)) {
-    throw new Error('Set R4_ALLOW_TARGET to the exact target hostname for every external R4 origin');
+    throw new Error('Set R4_ALLOW_TARGET to the exact target hostname for this R4 run');
   }
   return [...new Set([...hosts, ...databases].filter((host): host is string => host !== null))];
 }

@@ -14,8 +14,10 @@ test('live domains, nested subdomains and the live address are always refused on
     }
   }
 });
-test('external targets require exact hostname consent while the isolated loopback stack works by default', () => {
-  assert.doesNotThrow(() => validateR4Target({ TEST_DATABASE_URL: 'postgres://127.0.0.1:5432/test' }));
+test('local and external runs require consent matching the effective origin hostname', () => {
+  assert.throws(() => validateR4Target({}), /R4_ALLOW_TARGET/);
+  assert.throws(() => validateR4Target({ R4_ALLOW_TARGET: 'localhost' }), /R4_ALLOW_TARGET/);
+  assert.doesNotThrow(() => validateR4Target({ R4_ALLOW_TARGET: '127.0.0.1', TEST_DATABASE_URL: 'postgres://127.0.0.1:5432/test' }));
   assert.doesNotThrow(() => validateR4Target({ ...allowed, R4_ADMIN_ORIGIN: origin + ':8443', R4_DATABASE_URL: 'postgres://localhost/test' }));
   assert.throws(() => validateR4Target({ R4_APP_ORIGIN: origin }), /R4_ALLOW_TARGET/);
   assert.throws(() => validateR4Target({ ...allowed, R4_APP_ORIGIN: origin + '.elsewhere.test' }), /R4_ALLOW_TARGET/);
@@ -29,12 +31,20 @@ test('an explicitly approved staging alias resolving to the production address i
   }
   await assert.doesNotReject(checkR4Target(allowed, async () => [{ address: '192.0.2.10' }]));
 });
-test('both actual entry points reject production before starting servers or creating any companies', () => {
+test('both actual entry points refuse production and missing approval before starting a run', () => {
   const cwd = fileURLToPath(new URL('../../web/', import.meta.url));
   for (const args of [['../tools/r4-hunt.mjs'], ['node_modules/@playwright/test/cli.js', 'test', '-c', 'playwright.release-check.config.ts', '--list']]) {
-    const result = spawnSync(process.execPath, args, { cwd, encoding: 'utf8', env: { ...process.env, R4_APP_ORIGIN: 'https://app.mosaid.ma', R4_ALLOW_TARGET: 'app.mosaid.ma' } });
-    assert.equal(result.status, 1);
-    assert.match(result.stderr, /R4 refuses a production/);
-    assert.doesNotMatch(result.stdout, /Private hunter|Running \d+ tests/);
+    const base = { ...process.env, R4_SITE_ORIGIN: '', R4_ADMIN_ORIGIN: '', R4_DATABASE_URL: '', TEST_DATABASE_URL: '' };
+    for (const [host, approval, error] of [
+      ['https://app.mosaid.ma', 'app.mosaid.ma', /R4 refuses a production/],
+      [origin, '', /Set R4_ALLOW_TARGET/],
+      ['', '', /Set R4_ALLOW_TARGET/],
+    ]) {
+      const env = { ...base, R4_APP_ORIGIN: host, R4_ALLOW_TARGET: approval };
+      const result = spawnSync(process.execPath, args, { cwd, encoding: 'utf8', env });
+      assert.equal(result.status, 1);
+      assert.match(result.stderr, error);
+      assert.doesNotMatch(result.stdout, /Private hunter|Running \d+ tests/);
+    }
   }
 });

@@ -4,13 +4,13 @@ import { execFileSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { checkR4Target } from '../tools/r4-target';
+import { checkR4Target, LOCAL_R4_ORIGIN } from '../tools/r4-target';
 
 await checkR4Target(process.env);
 // Workers inherit the same private fixture directory as the local API process.
 process.env.R4_RUN_DIR ??= mkdtempSync(join(tmpdir(), 'mosaid-release-'));
 const external = process.env.R4_APP_ORIGIN;
-const baseURL = external ?? 'http://127.0.0.1:4395';
+const baseURL = external ?? LOCAL_R4_ORIGIN;
 if (external) {
   for (const key of ['R4_SITE_ORIGIN', 'R4_ADMIN_ORIGIN', 'R4_ADMIN_COOKIE', 'R4_DATABASE_URL']) {
     if (!process.env[key]) throw new Error('Missing ' + key + ' for the deployed hunt');
