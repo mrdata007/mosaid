@@ -6,7 +6,7 @@
 //   3. shared-device pointage (the site phone, a shop session) for a monthly employee with half days and two gérants
 //      (one inside the CNSS, one outside); signed by the site chief, validated by the owner
 //   4. the site dashboard (projects.sheet, the owner's Bilan) must show exact labour + material cost
-//      (expected DEFECT WIRING_AUDIT P1-3: attendance never reaches site costing)
+//      (the validated site roll call contributes to labour)
 //   5. payroll of the pointage month (legal rows signed in the test DB with app.admin_verify_legal_parameter, fictitious):
 //      attendance flows into the run (full days, half days), the gérant's pay goes to 61715, the one outside the CNSS has
 //      no CNSS line; posting writes one balanced OD entry
@@ -335,17 +335,18 @@ describe('chain 3: site + manufacturing order + pointage -> site costing -> payr
     expect(sheet.actual.materialsCentimes).toBe(30_000);
   });
 
-  // DEFECT (expected, WIRING_AUDIT P1-3): pointage never reaches site costing — app.project_actuals
-  // (db/migrations/0730_cost_basis_switch_ledger_and_projects.sql:255-334) reads stock moves, run steps and timesheets,
-  // never attendance_days (planned migration 0086 never built, 0080:7).
-  // KNOWN OPEN DEFECT — AUDIT P1-3: pointage never reaches site labour cost (0730:255-334). it.fails until fixed; the fix must turn this into a plain it().
-  it.fails('step 4b: the site dashboard shows the pointage labour (validated days x day rate) in labour and total cost', async () => {
+  it('step 4b: the site dashboard shows the pointage labour (validated days x day rate) in labour and total cost', async () => {
     // Monthly: 1 + 2 x 0,5 = 2 days x 250 DH; gérant assujetti 2 days x 400 DH; gérant non assujetti 1 day x 400 DH.
     const labour = 2 * RATE_MONTHLY + 2 * RATE_GERANT + 1 * RATE_GERANT;
     expect(labour).toBe(170_000);
-    const sheet = await data<{ actual: { materialsCentimes: number; labourCentimes: number; totalCostCentimes: number } }>(
-      'projects.sheet', tok('owner'), { projectId: siteId });
+    const sheet = await data<{ actual: {
+      labourCentimes: number;
+      totalCostCentimes: number;
+      stepLabourCentimes: number;
+      attendanceLabourCentimes: number;
+    } }>('projects.sheet', tok('owner'), { projectId: siteId });
     expect({ labour: sheet.actual.labourCentimes, total: sheet.actual.totalCostCentimes }).toEqual({ labour, total: 30_000 + labour });
+    expect(sheet.actual).toMatchObject({ attendanceLabourCentimes: labour, stepLabourCentimes: 0 });
   });
 
   it('step 5: payroll of the pointage month: attendance flows into the run (days, half days); posted, PAIE number, 3 payslips', async () => {

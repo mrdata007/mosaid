@@ -393,6 +393,10 @@ Commandes / commands (`deploy/mosaid.sh`, fichier des secrets par défaut `/etc/
   sur la base ACTUELLE (aucune migration défaite ni lancée), puis le même smoke test que le déploiement. `up` garde les
   images remplacées sous `prev-<date>` (les 5 dernières). Journal : `docs/reviews/rollback-drill-template.md`.
   Retour à la dernière version : `deploy/mosaid.sh restart`.
+- Après la migration 1262, utilisez une image API qui accepte le champ `attendanceLabourCentimes` de
+  `projects.sheet`. Une image antérieure renvoie `output_mismatch` à l’ouverture de l’onglet **Bilan**.
+  *After migration 1262, use an API image that accepts `attendanceLabourCentimes` in `projects.sheet`.
+  An older image returns `output_mismatch` when the project’s Bilan tab opens.*
 
 **Purge du Drive / Drive purge** (0101) : chaque nuit à 01:30 (`mosaid-purge-drive.timer` ->
 `deploy/mosaid.sh purge-drive`; essai sans rien changer : `deploy/mosaid.sh purge-drive --dry-run`).

@@ -245,6 +245,7 @@ describe('timesheets and the sheet', () => {
       timesheetMinutes: 225,
       timesheetLabourCentimes: 18000,
       stepLabourCentimes: 0,
+      attendanceLabourCentimes: 0,
       totalCostCentimes: 18000,
       grossMarginCentimes: 482000,
       grossMarginBp: 9640,

@@ -110,6 +110,8 @@ export const skippedTables = {
     'payroll_settings',
     'pay_rubrics',
     'employee_pay_terms',
+    'app.project_attendance_pay_rates',
+    'app.project_attendance_card_rates',
     'employee_pay_facts',
     // Payroll C4 (0956): pay runs and their per-person rows (typed input, engine inputs, preview)
     'pay_runs',

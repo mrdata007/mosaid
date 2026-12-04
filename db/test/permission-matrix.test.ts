@@ -577,6 +577,10 @@ describe('wage rate written only through app.set_employee_hourly_cost (wages.edi
     )[0]!.id;
     const cost = await t.asAdmin((q) => q<{ c: string }>('SELECT hourly_cost_centimes::text AS c FROM employees WHERE id = $1', [e]));
     expect(cost[0]!.c).toBe('0');
+    const history = await t.asAdmin((q) => q(`
+      SELECT day_rate_centimes, valid_from = date_trunc('month', now() AT TIME ZONE 'Africa/Casablanca')::date AS current_month
+        FROM app.project_attendance_card_rates WHERE company_id = $1 AND employee_id = $2`, [W.companyId, e]));
+    expect(history).toEqual([{ day_rate_centimes: null, current_month: true }]);
     const renamed = await t.asUser(hr, (q) => q(`UPDATE employees SET display_name = 'E9 bis' WHERE id = $1 RETURNING id`, [e]));
     expect(renamed.length).toBe(1);
     await expect(t.asUser(hr, (q) => q('UPDATE employees SET hourly_cost_centimes = 1 WHERE id = $1', [e]))).rejects.toThrow(
