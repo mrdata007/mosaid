@@ -50,7 +50,7 @@
 	}
 }
 
-# The public site: plain static files, no API. Its own CSP: the pages carry inline style attributes and
+# The public site: plain static files, no API. Its own CSP: no inline style at all (style-src 'self'; classes in styles.css),
 # one inline script (hash below = landing/index.html `document.documentElement.classList.add('js')`;
 # change the hash if that line changes; ar.html carries the same line). The "Parlez à notre équipe" form
 # posts to https://{$API_DOMAIN}/v1/public/demo-request: with fetch (connect-src) or, without JavaScript, as
@@ -58,9 +58,12 @@
 # no-referrer a browser may send "Origin: null" and the API refuses the request (it checks the Origin).
 {$SITE_DOMAIN} {
 	header {
-		Content-Security-Policy "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self' 'sha256-Du+OJKJSbdUgz5nrHeWWINvez6XKDDU/tyj/5c2uvwo='; font-src 'self'; connect-src 'self' https://{$API_DOMAIN}; form-action 'self' https://{$API_DOMAIN}; frame-ancestors 'none'; base-uri 'none'"
+		Content-Security-Policy "default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self' 'sha256-Du+OJKJSbdUgz5nrHeWWINvez6XKDDU/tyj/5c2uvwo='; font-src 'self'; connect-src 'self' https://{$API_DOMAIN}; form-action 'self' https://{$API_DOMAIN}; frame-ancestors 'none'; base-uri 'none'"
 		X-Content-Type-Options "nosniff"
 		Referrer-Policy "strict-origin-when-cross-origin"
+		Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=(), usb=(), serial=(), hid=(), bluetooth=(), midi=(), display-capture=(), accelerometer=(), gyroscope=(), magnetometer=(), idle-detection=(), interest-cohort=()"
+		Cross-Origin-Opener-Policy "same-origin"
+		Cross-Origin-Resource-Policy "same-origin"
 		Strict-Transport-Security "max-age=31536000"
 		-Server
 	}

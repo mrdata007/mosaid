@@ -88,7 +88,7 @@
   $$('.reveal').forEach((el) => (io ? io.observe(el) : el.classList.add('is-in')));
 
   // --- Drawn mosaics behind the trade cards
-  $$('.mosaic').forEach((m, k) => { let h = ''; for (let i = 0; i < 48; i++) h += `<i style="${(i + k) % 9 === 0 ? 'border-radius:50% 50% 0 0;' : ''}"></i>`; m.innerHTML = h; });
+  $$('.mosaic').forEach((m, k) => { let h = ''; for (let i = 0; i < 48; i++) h += (i + k) % 9 === 0 ? '<i class="r"></i>' : '<i></i>'; m.innerHTML = h; });
 
   // Keep each example visible until the reader chooses another.
   const tabs = $$('.tab', $('[data-tabs]') || document);
