@@ -44,5 +44,21 @@
       "rate_unverified": "لم يتم التحقق من الإعداد القانوني من طرف الخبير المحاسب.",
       "bank_write_online_only": "عدّل الحسابات البنكية واحداً تلو الآخر عبر الإنترنت."
     }
+  },
+  "legalId": {
+    "label": {
+      "ice": "ICE",
+      "taxId": "IF",
+      "tradeRegister": "RC",
+      "professionalTax": "الضريبة المهنية"
+    },
+    "rangeBetween": "من {{min}} إلى {{max}}",
+    "iceDigits": "يجب أن يتكون ICE من {{n}} رقماً",
+    "iceRepeated": "لا يمكن أن يتكون ICE من رقم واحد مكرر.",
+    "notDigits": "{{label}} : أرقام فقط ({{range}}).",
+    "wrongLength": "{{label}} : {{n}} رقماً، والمطلوب {{range}}.",
+    "unusual": "{{label}} غير معتاد : {{n}} رقماً (المعتاد {{range}}). تحقّق من الرقم.",
+    "rcCity": "RC دون مدينة المحكمة : أضفها (مثلاً الدار البيضاء).",
+    "legacy": "رقم مسجّل قبل التحقق من الأرقام : صحّحه إن أمكن."
   }
 }

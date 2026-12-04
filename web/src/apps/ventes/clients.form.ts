@@ -4,9 +4,10 @@
 // a placeholder; no photos of people by construction, verdict V4 §6). Legal fields (raison sociale, ICE, IF,
 // RC + ville du RC, patente, adresse, ville, société / particulier) go to the Checker: the database opens a check on a create and on
 // every change of them, exactly as from the phones; the toast says so.
-import { customersCreate, customersGet, customersUpdate, legalIdHint, legalIdProblem, rcCityWarning, type LegalIdKind, type OpOutput } from '@erp/contract';
+import { customersCreate, customersGet, customersUpdate, legalIdProblem, type LegalIdKind, type OpOutput } from '@erp/contract';
 import { useOp } from '../../api/query';
 import { i18n } from '../../i18n';
+import { legacyHintText, legalIdHintText, rcCityWarningText } from '../../i18n/legal-id-text';
 import type { LabelKey } from '../registry';
 import type { FieldDef, FormAction, FormDef, Option, SmartButton } from '../../views/form/types';
 import { termsNote } from './wholesale/credit';
@@ -61,20 +62,20 @@ const LEGAL = ['legalName', 'ice', 'taxId', 'tradeRegister', 'tradeRegisterCity'
 const LEGAL_IDS = ['ice', 'taxId', 'tradeRegister', 'professionalTax'] as const satisfies readonly (keyof CustomerDraft & LegalIdKind)[];
 
 /**
- * The line under a legal-id field: the refusal in French (the save is blocked too, validate), else the soft
+ * The line under a legal-id field: the refusal in the screen language (the save is blocked too, validate), else the soft
  * warning of an unusual length (saving is allowed), else for the RC city a missing court city; null = nothing.
  */
 export function legalIdFieldHint(d: CustomerDraft, id: LegalIdKind | 'tradeRegisterCity', rec: SavedLegalIds | null = null): string | null {
-  if (id === 'tradeRegisterCity') return rcCityWarning(d.tradeRegister, d.tradeRegisterCity);
+  if (id === 'tradeRegisterCity') return rcCityWarningText(d.tradeRegister, d.tradeRegisterCity);
   // a value saved before 0197 in another shape, left as it is: a soft line only (the save is not blocked)
-  if (isLegacy(d, id, rec)) return LEGACY_HINT;
-  return legalIdHint(id, d[id]);
+  if (isLegacy(d, id, rec)) return legacyHintText();
+  return legalIdHintText(id, d[id]);
 }
 
 /** The legal ids as saved (customers.get / suppliers.get); null for a new partner. */
 export type SavedLegalIds = Partial<Record<LegalIdKind, string | null>>;
 
-/** Soft line under an unchanged value saved before the rule (0197); the server only checks a changed value. */
+/** French reference of common:legalId.legacy (the line shown comes from the catalogue, FR + AR; tests compare with this). */
 export const LEGACY_HINT = 'Numéro enregistré avant le contrôle des chiffres : corrigez-le si possible.';
 
 /** The typed value is the saved one (trimmed), and that one breaks today's rule: never blocks the save. */
