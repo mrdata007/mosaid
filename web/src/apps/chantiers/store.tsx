@@ -250,7 +250,6 @@ export function UseDialog({ site, row, onClose }: { site: Site; row: StoreRow; o
           {label(ck('store.qtyInvalid'))}
         </p>
       )}
-      <p className="o-cw-muted">{label(ck('store.pinHelp'))}</p>
       <Refusal error={w.error} />
     </Dialog>
   );
@@ -293,7 +292,7 @@ export function CountDialog({ site, row, onClose }: { site: Site; row: StoreRow;
           {label(ck('store.qtyInvalid'))}
         </p>
       )}
-      <p className="o-cw-muted">{label(ck('store.pinHelp'))}</p>
+      <p className="o-cw-muted">{label(ck('store.pinHelpCount'))}</p>
       <Refusal error={w.error} />
     </Dialog>
   );

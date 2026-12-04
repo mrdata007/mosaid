@@ -547,7 +547,6 @@ function TransferForm({ rec, items: all, units, onClose }: { rec: SiteRequest; i
         </tbody>
       </table>
       <p className="o-cw-muted">{label(ck('transfer.unitHelp'))}</p>
-      <p className="o-cw-muted">{label(ck('transfer.help'))}</p>
       {Object.keys(errors).length > 0 && (
         <p className="o-field__error" role="alert">
           {label(ck('order.invalid'))}

@@ -425,23 +425,21 @@ describe('M-MP-10 form', () => {
     expect(calls(tendersMarkSubmitted.name)).toHaveLength(0);
   });
 
-  it('both checks approved: filed with the PIN (pin_required, PIN, the same call again); the form turns read-only', async () => {
+  it('both checks approved: filed without a PIN (2026-12-04 PIN reduction), one call; the form turns read-only', async () => {
     const mp = marchesServer();
     mp.approveBid(tenderId(3));
     mp.approveCaution(mp.guarantees.find((g) => g.lotId === lotId(1))!.id);
-    const { user, calls } = renderAt(`/a/marches/appels-offres/${tenderId(3)}`, { mp, first: [failure(tendersMarkSubmitted, 401, 'pin_required')] });
+    const { user, calls } = renderAt(`/a/marches/appels-offres/${tenderId(3)}`, { mp });
     await user.click(await screen.findByRole('button', { name: 'Marquer déposé' }));
     const dialog = await screen.findByRole('dialog', { name: "Marquer l'offre déposée" });
     await within(dialog).findByText('Caution vérifiée par le Vérificateur');
+    expect(within(dialog).queryByText(/code PIN/)).toBeNull();
     await user.click(within(dialog).getByRole('button', { name: 'Marquer déposé' }));
-    await user.type(await screen.findByLabelText(/^Code PIN/), '482913');
-    await user.click(screen.getByRole('button', { name: 'Valider' }));
     await screen.findByText('Offre déposée : elle ne peut plus être modifiée.');
+    expect(screen.queryByLabelText(/^Code PIN/)).toBeNull();
     const sent = calls(tendersMarkSubmitted.name).map((c) => c.input as OpInput<typeof tendersMarkSubmitted>);
-    expect(sent).toHaveLength(2);
-    expect(sent[1]).toEqual({ clientEventId: expect.stringMatching(/^[0-9a-f-]{36}$/), tenderId: tenderId(3), submittedAtLocal: null, note: null, receiptDocumentId: null });
-    // the PIN retry is the same write: the same event (0114)
-    expect(sent[1]!.clientEventId).toBe(sent[0]!.clientEventId);
+    expect(sent).toHaveLength(1);
+    expect(sent[0]).toEqual({ clientEventId: expect.stringMatching(/^[0-9a-f-]{36}$/), tenderId: tenderId(3), submittedAtLocal: null, note: null, receiptDocumentId: null });
     expect(screen.queryByRole('button', { name: 'Marquer déposé' })).toBeNull();
     expect(screen.getByRole('button', { name: 'Gagné' })).toBeInTheDocument();
   });
