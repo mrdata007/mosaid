@@ -9,6 +9,7 @@ export PATH="$FIXTURE/bin:$PATH" DATABASE_ADMIN_URL=fixture AGE_IDENTITY=fixture
 mkdir -p "$FIXTURE/"{bin,api/node_modules/.bin,volume} "$BACKUP_REMOTE/"{db/paired,drive/files}
 sed -e "s|/backup/|$FIXTURE/volume/|g" -e "s|/srv/api|$FIXTURE/api|g" \
     -e "s|/srv/deploy/verify-drive-manifest.mjs|$OPS/verify-drive-manifest.mjs|g" \
+    -e "s|/srv/db/migrations|$OPS/../../../db/migrations|g" \
     -e "s|/data/files|$FIXTURE/restored|g" "$OPS/restore.sh" > "$FIXTURE/restore.sh"
 
 cat > "$FIXTURE/bin/rclone" <<'STUB'
@@ -46,7 +47,8 @@ cat > "$FIXTURE/bin/pg_restore" <<'STUB'
 #!/usr/bin/env bash
 set -eu
 if [[ "$1" == --exit-on-error ]]; then
-  sed '/^-- fixture tail$/,$d' > "$FIXTURE/restored-dump"
+  [[ "$2" == --file=- && -f "$FIXTURE/hold" ]]
+  sed '/^-- fixture tail$/,$d'
 elif [[ "$2" == --table=files ]]; then
   # Selective pg_restore can finish before the end of the encrypted archive.
   while IFS= read -r line && [[ "$line" != '-- fixture tail' ]]; do printf '%s\n' "$line"; done
@@ -60,6 +62,17 @@ cat > "$FIXTURE/bin/psql" <<'STUB'
 set -eu
 case "${!#}" in
   *pg_tables*) echo 0 ;;
+  *'CREATE SCHEMA IF NOT EXISTS numbering_recovery_hold'*) touch "$FIXTURE/hold" ;;
+  fixture)
+    [[ -f "$FIXTURE/hold" ]]
+    cat > "$FIXTURE/transaction"
+    [[ "$(head -n 1 "$FIXTURE/transaction")" == 'BEGIN;' ]]
+    [[ "$(tail -n 1 "$FIXTURE/transaction")" == 'COMMIT;' ]]
+    grep -Fxq '\if :numbering_guard_installed' "$FIXTURE/transaction"
+    grep -Fq 'FUNCTION app._require_recovery_numbering_ready()' "$FIXTURE/transaction"
+    # The fixture's restored rows are only visible after the guarded commit.
+    awk 'NR == 1 { next } /^SELECT EXISTS .*numbering_guard_installed/ { exit } { print }' \
+      "$FIXTURE/transaction" > "$FIXTURE/restored-dump" ;;
   *'SELECT count(*) FROM ONLY public.files'*) echo 1 ;;
   *'SELECT count(*) FROM ONLY app.test_companies'*) echo 1 ;;
   *'SELECT count(*) FROM ONLY public.companies'*) echo 1 ;;
@@ -135,7 +148,7 @@ mkdir -p "$BACKUP_REMOTE/drive/files/$company"
 touch "$BACKUP_REMOTE/drive/files/$company/"{"$id","$id.$sha1","$id.$sha2"}
 
 run_restore() {
-  rm -f "$FIXTURE/restored-dump" "$FIXTURE/paths"
+  rm -f "$FIXTURE/restored-dump" "$FIXTURE/paths" "$FIXTURE/hold"
   bash "$FIXTURE/restore.sh"
 }
 

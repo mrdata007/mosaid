@@ -64,6 +64,7 @@ const CONFLICT: readonly DbCode[] = [
   'immutable_row',
   // 0230 ledger: a locked month / a closed year (the user picks another day)
   'period_locked',
+  'recovery_numbering_hold',
   'year_closed',
   // 0238: a blocking check differs at a lock / close; the ledger is not switched on (409)
   'ledger_mismatch',

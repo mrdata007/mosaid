@@ -343,6 +343,16 @@ describe('Chain 01 — order to cash + VAT', () => {
     const { checkId: custCheck } = await op<{ checkId: string }>('customers.request_check', owner, { customerId: customer });
     await op('checks.decide', tok('checker'), { checkId: custCheck, approve: true });
     expect((await op<{ missing: string[] }>('invoices.missing_mentions', ventes, { invoiceId })).missing).toEqual([]);
+    await t.db.exec('CREATE SCHEMA numbering_recovery_hold');
+    try {
+      expect(await op('me.company', owner)).toMatchObject({ recoveryNumberingHold: true });
+      expect(await op('me.company', ventes)).not.toHaveProperty('recoveryNumberingHold');
+      expect(await call('invoices.post', ventes, { invoiceId })).toEqual({ status: 409, body: { code: 'recovery_numbering_hold' } });
+      expect(await sql("SELECT 1 FROM document_counters WHERE company_id = $1 AND doc_type = 'sales_invoice'", [C.co.companyId])).toEqual([]);
+      expect((await ledgerStep()).entries).toEqual([]);
+    } finally {
+      await t.db.exec('DROP SCHEMA numbering_recovery_hold');
+    }
     await op('invoices.post', ventes, { invoiceId });
     const inv = await op<{ status: string; displayNumber: string; htCentimes: number; vatCentimes: number; ttcCentimes: number; openCentimes: number }>(
       'invoices.get',

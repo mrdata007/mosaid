@@ -75,6 +75,8 @@ export const meCompany = defineOp({
      * closed the notice "Facturation officielle activée" yet. Always false for anyone but the owner.
      */
     invoicingAutoNotice: z.boolean().optional(),
+    /** Present to the human owner while issuer numbering is held after recovery. */
+    recoveryNumberingHold: z.literal(true).optional(),
     /** 0727: how stock and costs are valued. */
     costBasis: CostBasis,
     costBasisStatus: CompanyCostBasisStatus,

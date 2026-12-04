@@ -30,6 +30,7 @@ chmod +x "$FIXTURE/bin/"{pg_dump,age}
 snapshot=00000003-0000001B-1
 bash "$OPS/dump-snapshot.sh" "$snapshot" "$FIXTURE/dump.age"
 grep -Fxq -- "--snapshot=$snapshot" "$FIXTURE/dump.args"
+grep -Fxq -- '--exclude-schema=numbering_recovery_hold' "$FIXTURE/dump.args"
 grep -Fxq 'fixture encrypted dump' "$FIXTURE/dump.age"
 if DUMP_RESULT=fail bash "$OPS/dump-snapshot.sh" "$snapshot" "$FIXTURE/dump.age"; then
   echo 'pg_dump failure was ignored' >&2
@@ -315,3 +316,4 @@ for collision in manifest checksum; do
 done
 echo 'snapshot dump and paired backup publication OK'
 bash "$(dirname "$0")/restore-dated.sh"
+bash "$(dirname "$0")/restore-numbering-hold.sh"

@@ -9,7 +9,7 @@
 #   3b. admin dashboard on admin.mosaid.localhost: staff account by the server command, login through Caddy
 #   4. demo company + one photo + one Drive file through the real API
 #   5. nightly backup job (encrypted dump + Drive copy -> fake box)
-#   6. restore drill into a separate project, incl. downloading the Drive file from the restored API
+#   6. restore two dated pairs and reconcile numbering against the fenced synthetic source
 #   7. remove every container and volume of the test (LOCALTEST_KEEP=1 keeps the stack)
 set -euo pipefail
 export MSYS_NO_PATHCONV=1
@@ -37,6 +37,7 @@ others="$(docker compose ls --format json 2>/dev/null | node -e "let s='';proces
 [[ -z "$others" ]] || echo "note: other local test stacks are running ($others); this run uses its own names and ports, theirs are left alone"
 step() { printf '\n===== %s\n' "$*"; }
 DC=(docker compose -p "$MOSAID_PROJECT" --env-file "$MOSAID_ENV_FILE" -f "$DEPLOY/docker-compose.prod.yml" -f "$MOSAID_COMPOSE_EXTRA")
+DRILL_DC=(docker compose -p "$DRILL_PROJECT" --env-file "$MOSAID_ENV_FILE" -f "$DEPLOY/docker-compose.prod.yml" -f "$MOSAID_COMPOSE_EXTRA")
 cleanup() {
   local code=$?
   if [[ $code -ne 0 ]]; then
@@ -46,6 +47,7 @@ cleanup() {
   if [[ "${LOCALTEST_KEEP:-0}" != 1 ]]; then
     step "cleanup"
     "${DC[@]}" --profile ops down -v --remove-orphans >/dev/null 2>&1 || true
+    "${DRILL_DC[@]}" --profile ops down -v --remove-orphans >/dev/null 2>&1 || true
     docker volume rm "$MOSAID_FAKEBOX" >/dev/null 2>&1 || true
     rm -rf "$LT"
     echo "test containers, volumes and deploy/.localtest removed"
@@ -234,12 +236,73 @@ node -e 'const report = JSON.parse(require("node:fs").readFileSync(process.argv[
 echo "missing Drive file reported, local and off-site database checksums match, prior pair retained"
 CHECK
 
+step "5d. off-site register catches up after issuance during an outage"
+"$DEPLOY/mosaid.sh" issue-register publish
+baseline_revision="$(psql_su -q -c "SELECT app.numbering_register_snapshot()->>'revision'")"
+[[ "$baseline_revision" =~ ^[0-9]+$ ]]
+if "${DC[@]}" run --rm -T -e BACKUP_REMOTE=box:synthetic-unreachable \
+  -e RCLONE_CONFIG_BOX_TYPE=sftp -e RCLONE_CONFIG_BOX_HOST=127.0.0.1 -e RCLONE_CONFIG_BOX_PORT=1 \
+  -e RCLONE_CONFIG_BOX_USER=synthetic ops /srv/deploy/issue-register.sh publish; then
+  echo "publication unexpectedly succeeded during the simulated outage" >&2; exit 1
+fi
+# Use the real allocator for a synthetic series first used after both named dumps.
+register_company="$(psql_su -q -c "SELECT company_id FROM public.files WHERE kind = 'catalog' LIMIT 1")"
+[[ "$register_company" =~ ^[0-9a-f-]{36}$ ]]
+issue_number="SELECT app.next_document_number('$register_company', 'sales_invoice', 2077)"
+[[ "$(psql_su -q -c "$issue_number")" == 1 ]]
+[[ "$(psql_su -q -c "$issue_number")" == 2 ]]
+"$DEPLOY/mosaid.sh" issue-register publish
+latest_revision="$(psql_su -q -c "SELECT app.numbering_register_snapshot()->>'revision'")"
+[[ "$latest_revision" =~ ^[0-9]+$ && "$latest_revision" -gt "$baseline_revision" ]]
+
 step "6. restore drill (separate project $DRILL_PROJECT)"
 # Release the source project's network. The fresh project can reach only the shared backup box.
 "${DC[@]}" --profile ops down
 export DRILL_TOKEN DRILL_FILE_ID DRILL_FILE_SHA256
 export AGE_IDENTITY_FILE="$LT/backup-key.txt"
 RESTORE_DUMP="$first_dump" DRILL_EXPECT_VERSION=1 "$HERE/restore-drill.sh"
-RESTORE_DUMP= DRILL_EXPECT_VERSION=2 DRILL_FILE_ID="$later_file" DRILL_FILE_SHA256="$later_sha" "$HERE/restore-drill.sh"
+RESTORE_DUMP= DRILL_KEEP=1 DRILL_EXPECT_VERSION=2 DRILL_FILE_ID="$later_file" DRILL_FILE_SHA256="$later_sha" "$HERE/restore-drill.sh"
+
+step "6a. off-site terminal is required to resume numbering"
+drill_register() { MOSAID_PROJECT="$DRILL_PROJECT" "$DEPLOY/mosaid.sh" issue-register "$@"; }
+drill_psql() { "${DRILL_DC[@]}" exec -T db psql -X -qAt -h 127.0.0.1 -U postgres -d erp -v ON_ERROR_STOP=1 "$@"; }
+target="$(drill_register target)"
+[[ "$(drill_register progress <<< "$target")" == "Authenticated off-site progress revision $latest_revision." ]]
+assert_drill_numbering_held() {
+  if drill_register resume || drill_psql -c "$issue_number" >/dev/null 2>&1; then
+    echo "restored numbering unexpectedly became available" >&2; exit 1
+  fi
+  [[ "$(drill_psql -c "SELECT to_regnamespace('numbering_recovery_hold') IS NOT NULL")" == t ]]
+}
+assert_drill_numbering_held
+
+"${DRILL_DC[@]}" --profile ops down # Keep the restored volumes while re-opening the original DB alone.
+"${DC[@]}" up -d --wait db
+"$DEPLOY/mosaid.sh" issue-register seal <<< "$target"
+"$DEPLOY/mosaid.sh" issue-register seal <<< "$target" # Retry the exact same immutable terminal.
+if psql_su -q -c "$issue_number" >/dev/null 2>&1; then
+  echo "retired source accepted a new number" >&2; exit 1
+fi
+"${DC[@]}" --profile ops down
+"${DRILL_DC[@]}" up -d --wait api
+
+terminal_path="$(node -e 'const x=JSON.parse(require("node:fs").readFileSync(0,"utf8")); console.log(`issued-number-register/v1/${x.lineage}/${x.generation}/terminal/${x.target}.gcm`)' <<< "$target")"
+retired_path="${terminal_path%/terminal/*}/retired.gcm"
+docker run --rm -v "$MOSAID_FAKEBOX":/remote "$OPS" bash -ec '
+  p="/remote/$1"; mv "$p" "$p.intact"; head -c 20 "$p.intact" > "$p"
+' -- "$terminal_path"
+assert_drill_numbering_held
+docker run --rm -v "$MOSAID_FAKEBOX":/remote "$OPS" mv -- "/remote/$terminal_path.intact" "/remote/$terminal_path"
+docker run --rm -v "$MOSAID_FAKEBOX":/remote "$OPS" mv -- "/remote/$retired_path" "/remote/$retired_path.intact"
+assert_drill_numbering_held
+docker run --rm -v "$MOSAID_FAKEBOX":/remote "$OPS" bash -ec 'head -c 20 "/remote/$1.intact" > "/remote/$1"' -- "$retired_path"
+assert_drill_numbering_held
+docker run --rm -v "$MOSAID_FAKEBOX":/remote "$OPS" mv -- "/remote/$retired_path.intact" "/remote/$retired_path"
+drill_register resume
+drill_register resume # Retry after a lost acknowledgement.
+[[ "$(drill_psql -c "SELECT to_regnamespace('numbering_recovery_hold') IS NULL")" == t ]]
+[[ "$(drill_psql -c "$issue_number")" == 3 ]]
+drill_register publish
+echo "post-dump numbers were preserved, old source stayed fenced and the restored source issued the next number"
 
 step "LOCAL TEST PASSED"

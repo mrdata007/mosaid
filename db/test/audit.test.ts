@@ -374,6 +374,27 @@ describe('audit trail', () => {
     expect((await auditRows('companies')).filter((r) => r.action === 'update')).toEqual([]);
   });
 
+  it('keeps recovered counter corrections in the existing company audit trail', async () => {
+    const evidence = { documents: [{ company_id: A.companyId, doc_type: 'sales_credit_note', year: 2028, number: 29 }],
+      contracts: [], ledger: [], physical: [] };
+    await t.asAdmin(async q => {
+      await q('CREATE SCHEMA numbering_recovery_hold');
+      const [challenge] = await q<{ target: { lineage: string; generation: string } }>(
+        'SELECT app.numbering_register_target() AS target');
+      await q('SELECT app.numbering_register_apply($1::jsonb)', [JSON.stringify({
+        version: 1, lineage: challenge!.target.lineage, generation: challenge!.target.generation, ancestors: [],
+        terminal: true, target: challenge!.target, revision: '1', series: evidence,
+      })]);
+    });
+    expect(await auditRows('document_counters','sales_credit_note:2028')).toEqual([
+      expect.objectContaining({ action: 'insert', company_id: A.companyId, user_id: null,
+        new_row: expect.objectContaining({ last_number: 29 }) }),
+    ]);
+    for (const table of ['writer','last_export','document_floors','contract_floors','ledger_numbers','physical_numbers','retired_test_companies']) {
+      expect(await auditRows(table), table).toEqual([]);
+    }
+  });
+
   it('composite keys get a readable row_id (memberships, document_counters)', async () => {
     const m = await auditRows('memberships', A.userIds.office);
     expect(m.map((r) => r.action)).toEqual(['insert']);

@@ -49,7 +49,7 @@ const Book = z.strictObject({
   receivedOn: IsoDate, status: z.enum(['active', 'finished', 'closed']), note: z.string().nullable(),
 });
 const Leaf = z.strictObject({
-  id: Id, number: Digits, state: z.enum(['free', 'reserved', 'printing', 'printed', 'used', 'spoiled', 'lost']),
+  id: Id, number: Digits, state: z.enum(['free', 'reserved', 'printing', 'printed', 'used', 'spoiled', 'lost', 'recovery_blocked']),
   issuedInstrumentId: Id.nullable(), spoiledReason: z.string().nullable(), spoiledBy: Id.nullable(),
   spoiledAt: Timestamp.nullable(), photoFileId: Id.nullable(),
 });

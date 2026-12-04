@@ -51,7 +51,7 @@ export const PrintAnswer = z.discriminatedUnion('answer', [
   z.strictObject({ jobId: Id, answer: z.enum(['spoiled','lost','nothing_out']), reason: Reason, photoFileId: Id.optional() }),
 ]);
 export const PrintHistory = z.array(z.strictObject({
-  jobId: Id, number: LeafNumber, state: z.enum(['printing','printed','spoiled','lost','used']),
+  jobId: Id, number: LeafNumber, state: z.enum(['printing','printed','spoiled','lost','used','recovery_blocked']),
   answer: z.enum(['ok','nothing_out','spoiled','lost']).nullable(), reason: z.string().nullable(),
   photoFileId: Id.nullable(), reprintReason: z.string().nullable(), current: z.boolean(),
 }));

@@ -219,6 +219,7 @@ export function companyServer(
     /** 0742: official invoicing switched itself on and the owner has not closed the notice yet. */
     invoicingAutoNotice?: boolean;
     isOwner?: boolean;
+    recoveryNumberingHold?: true;
     constructionPack?: boolean;
     payrollEnabled?: boolean;
     /** 0972: the plan includes payroll (Pro, Marchés). true unless said; false = Atelier. */
@@ -284,6 +285,7 @@ export function companyServer(
       lockConfirmedOrders: state.lockConfirmedOrders,
       invoiceNumberFormat: state.format,
       isOwner,
+      ...(init.recoveryNumberingHold ? { recoveryNumberingHold: true as const } : {}),
       constructionPack: state.constructionPack,
       payrollEnabled: state.payrollEnabled,
       payrollAvailable: init.payrollAvailable ?? true,

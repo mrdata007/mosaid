@@ -422,6 +422,181 @@ imports** — toutes les heures, `npm run purge-imports` (api, connexion de migr
 90 jours. *Go-live needs an hourly timer for `purge-imports`; the repository schedules nothing (no
 unit file yet).*
 
+### Registre hors site des numéros émis / Off-site issued-number register
+
+Le minuteur `mosaid-issue-register.timer` publie chaque minute un instantané cumulé des séries
+sur la boîte `BACKUP_REMOTE`, sous `issued-number-register/v1/`. Chaque génération garde ses deux
+dernières révisions de suivi. Les terminaux de reprise sont conservés séparément. Activez une boîte
+qui publie un objet complet par renommage ou copie côté serveur, comme une boîte SFTP sur un même
+système de fichiers ou un stockage objet S3. Le registre est chiffré et authentifié avec une clé
+dérivée de `FILES_MASTER_KEY`. Gardez cette clé avec les autres clés de reprise dans les copies
+scellées d’Ali. Les journaux et alertes indiquent le résultat de la livraison sans dévoiler les séries.
+Chaque objet chiffré peut atteindre 64 Mio. Au-delà, le service signale l’échec de publication
+et conserve le dernier registre vérifié. L’émission locale continue et la reprise reste bloquée
+jusqu’à la vérification d’un registre complet.
+
+L’installation neuve démarre le minuteur. Sur un déploiement existant, après la migration et la
+reconstruction de l’image `ops`, exécutez depuis la racine du dépôt sur le serveur.
+
+```bash
+MOSAID_DIR="$(pwd -P)"
+for unit in mosaid-issue-register.service mosaid-issue-register.timer; do
+  sed "s|@MOSAID_DIR@|$MOSAID_DIR|g" "deploy/systemd/$unit" | sudo tee "/etc/systemd/system/$unit" >/dev/null
+done
+sudo systemctl daemon-reload
+sudo systemctl enable --now mosaid-issue-register.timer
+sudo deploy/mosaid.sh issue-register publish
+sudo deploy/mosaid.sh backup
+```
+
+Consultez `journalctl -u mosaid-issue-register` et l’horodatage UTC de la dernière livraison vérifiée
+dans `/backup/issue-register.last-ok` (volume `backups`). L’émission continue si la boîte est indisponible.
+Le minuteur réessaie et la prochaine publication repart de l’état cumulé de la base. L’alerte de
+transfert utilise les canaux existants. Après une coupure prolongée, vérifiez la nouvelle livraison.
+Le premier instantané crée le suivi de la génération. Les publications suivantes préservent les
+preuves déjà livrées. Une révision plus élevée de la source ne suffit pas si ses séries sont en retard.
+Tant qu’aucun numéro n’a été émis, le départ configuré d’une série de factures ou d’avoirs peut
+être changé ou retiré. Le registre conserve ensuite le plancher des numéros émis.
+La suppression administrative d’une copie de test enregistrée conserve son retrait dans le
+registre. Les séries des sociétés actives, y compris les autres copies de test, restent suivies.
+
+### Réouverture de la numérotation / Resuming issuance after a restore
+
+La restauration garde les opérations de numérotation bloquées même quand les contrôles de la base et
+du Drive réussissent. La reprise exige un dump qui contient déjà le registre de la génération
+actuelle ou d’une génération antérieure attestée dans la même filiation. Après activation du registre
+ou changement de génération, créez une nouvelle sauvegarde et vérifiez sa publication. Chaque
+restauration crée un nouveau défi, y compris à partir du même dump.
+
+1. Sur la cible restaurée et migrée, demandez le défi. Gardez le fichier dans le dossier d’incident
+   accessible au lead et transférez-le à l’administrateur de la source par un canal de confiance.
+
+   ```bash
+   umask 077
+   sudo deploy/mosaid.sh issue-register target > target.json
+   sudo deploy/mosaid.sh issue-register progress < target.json
+   ```
+
+   `progress` authentifie la dernière révision de suivi disponible pour la génération du dump et
+   affiche son numéro de révision. Pour un dump d’une génération antérieure, le suivi se rapporte à
+   cette génération. Il peut aussi être en retard sur sa dernière émission.
+
+2. Sur la dernière source autorisée de cette filiation, retirez le trafic et confirmez que ses données
+   couvrent les dernières émissions, même si le dump provient d’une génération antérieure. Exécutez la
+   commande suivante sur cette source avec le défi reçu, la clé de fichiers d’origine et la même boîte
+   hors site. Tant que la source est active, vérifiez d’abord la publication de son suivi. `seal`
+   vérifie que les preuves de la source couvrent le suivi authentifié de sa génération. Il retire
+   définitivement à la source le droit d’émettre et publie un scellé de retrait qui associe cette
+   génération à un seul défi, puis le terminal de reprise. Gardez la base et les journaux pour la
+   reprise. Si le transfert échoue, réessayez avec le même `target.json` sur la même source.
+   Après la publication confirmée, arrêtez le minuteur sur la source retirée.
+
+   ```bash
+   sudo deploy/mosaid.sh issue-register publish
+   sudo deploy/mosaid.sh issue-register seal < target.json
+   ```
+
+3. Sur la cible, lisez le terminal authentifié de la boîte. La base vérifie la filiation du dernier
+   émetteur, la place de la génération du dump dans son historique, le nouveau défi et les séries
+   attendues avant d’appliquer les planchers et de lever le blocage dans une transaction.
+   La commande compare aussi le terminal au scellé de retrait et au dernier suivi authentifié de
+   la génération source. Une preuve manquante, corrompue ou contradictoire laisse la cible bloquée.
+   Récupérez et vérifiez les objets d’origine avant de réessayer. Le terminal peut être relu et
+   appliqué de nouveau à cette même cible après une interruption de la commande.
+
+   ```bash
+   sudo deploy/mosaid.sh issue-register resume
+   sudo deploy/mosaid.sh issue-register publish
+   sudo deploy/mosaid.sh backup
+   ```
+
+   Si `resume` renvoie `numbering_register_delete_retired_test_company`, la cible contient encore
+   une copie de test retirée dont la commande indique l’UUID. Dans une session privée sur la cible
+   bloquée, vérifiez cet UUID dans `app.test_companies` et confirmez que le nom se termine par
+   `(copie test)`. Utilisez ensuite `deploy/mosaid.sh delete-test-company "$VERIFIED_TEST_COMPANY_ID"`
+   sur cette cible et relancez `resume`. Si la commande renvoie
+   `numbering_register_retired_identity_conflict`, laissez la cible bloquée et faites vérifier
+   l’identité par le lead.
+
+#### Perte complète du serveur source / Complete loss of the source server
+
+1. Laissez la cible bloquée. Identifiez le dernier émetteur et l’heure de sa mise hors service.
+   Récupérez son volume PostgreSQL d’origine ou reconstituez ce volume à partir de sa sauvegarde
+   physique et des WAL complets jusqu’à l’arrêt, sur la bonne timeline. Conservez les originaux
+   et empêchez tout autre exemplaire de la source de recevoir du trafic ou d’émettre. Utilisez
+   la même version majeure PostgreSQL pour le rejeu. La sauvegarde logique de la cible et
+   le registre de suivi servent à l’enquête, tandis que la reprise s’appuie sur le dernier émetteur
+   reconstitué avec sa provenance.
+2. Depuis le dépôt, ouvrez un shell administrateur sur une machine isolée. Préparez le volume
+   `mosaid-writer-recovery_pgdata` avec le `PGDATA` reconstitué et un fichier d’environnement
+   privé avec les identifiants de base de la source, sa clé de fichiers et la même boîte hors site.
+   Ces commandes démarrent uniquement la base. Terminez le rejeu prévu avant de vérifier le
+   registre. Le réseau d’administration Compose doit être distinct de celui d’une éventuelle cible
+   sur la même machine.
+
+   ```bash
+   export MOSAID_PROJECT=mosaid-writer-recovery
+   export MOSAID_ENV_FILE=/etc/mosaid/writer-recovery.env
+   dc=(docker compose -p "$MOSAID_PROJECT" --env-file "$MOSAID_ENV_FILE" -f deploy/docker-compose.prod.yml)
+   docker volume inspect "${MOSAID_PROJECT}_pgdata" >/dev/null || exit 1
+   "${dc[@]}" --profile ops build ops
+   "${dc[@]}" up -d --wait db
+   "${dc[@]}" --profile ops run --rm --no-deps -T ops bash -s <<'BASH'
+   PGOPTIONS='-c default_transaction_read_only=on' psql -X -v ON_ERROR_STOP=1 "$DATABASE_ADMIN_URL" <<'SQL'
+   SELECT NOT pg_is_in_recovery() AS replay_finished, pg_last_wal_replay_lsn() AS last_replayed_lsn,
+          to_regnamespace('numbering_recovery_hold') IS NULL AS target_hold_absent;
+   SELECT to_regclass('numbering_register.writer') IS NOT NULL AS register_installed \gset
+   \if :register_installed
+   SELECT lineage, generation, ancestors, lineage_from_backup, sealed_register IS NOT NULL AS sealed
+     FROM numbering_register.writer WHERE singleton;
+   \else
+   \echo 'Registre absent. Suivez la procédure pour une archive antérieure à 1267.'
+   \endif
+   SQL
+   BASH
+   ```
+
+3. Faites vérifier séparément par le lead et le responsable des écritures la continuité de la
+   timeline et la couverture jusqu’à la dernière émission, y compris pendant chaque coupure du
+   transfert. Confrontez les écritures aux pièces dans chaque société et série (factures et avoirs
+   transmis, reçus, journaux, registres bancaires, impressions et réservations de chèques ou LCN,
+   pièces de chantier). Consignez les preuves, l’heure de fin et les écarts résolus dans le dossier
+   privé. `replay_finished` confirme que PostgreSQL a quitté son mode de reprise. Seuls les WAL et
+   les pièces vérifiés établissent que le rejeu couvre la période manquante.
+4. Avec `replay_finished`, `target_hold_absent` et `lineage_from_backup` à vrai et `sealed` à faux,
+   vérifiez que `lineage` correspond à `target.json` et que la génération du dump correspond à
+   `generation` ou figure dans `ancestors`. Sur une correspondance confirmée,
+   exécutez `deploy/mosaid.sh issue-register publish`, puis la commande `seal < target.json` de
+   l’étape 2 de la procédure précédente sur cette source isolée. Exécutez `resume` sur la cible.
+   Si la source est déjà scellée pour le même défi, réessayez `seal` avec ce fichier de défi et
+   la même cible. Pour un autre défi, retrouvez soit la cible couverte par le terminal existant,
+   soit le dernier émetteur qui a pris sa relève. Une copie datant d’avant le retrait de la source
+   scellée ne peut pas servir d’émetteur de remplacement.
+
+**Archive créée avant la migration 1267 ou hors de la filiation de l’émetteur.** Une archive
+antérieure à 1267 reste bloquée après le chargement et l’erreur
+`numbering_register_backup_has_no_active_lineage` indique qu’elle ne peut pas demander de défi.
+Une archive hors de la filiation prouvée du dernier émetteur reste également bloquée.
+Si le dernier émetteur a été reconstitué et vérifié selon les étapes ci-dessus, utilisez un dump
+postérieur à 1267 créé sur cet émetteur. S’il tournait encore avant 1267 au moment de son arrêt,
+appliquez les migrations sur cet émetteur physique isolé avant de créer le dump, avec
+`deploy/mosaid.sh roles`, `"${dc[@]}" build migrate`, puis `"${dc[@]}" run --rm --no-deps -T migrate`.
+Récupérez également les fichiers Drive correspondant à l’état de la source dans le volume
+`mosaid-writer-recovery_files`, lancez `deploy/mosaid.sh backup` et vérifiez la nouvelle paire sur
+la boîte. Donnez le nom exact de ce nouveau dump dans `RESTORE_DUMP` lors de la restauration vers
+un autre projet cible. Générez son défi, puis suivez `seal` et `resume`. Le dump transmet à la
+cible l’identité créée sur la source physique vérifiée.
+
+Si le rapprochement d’un ancien dump détecte des sociétés, contrats ou comptes manquants, gardez
+la cible bloquée et utilisez un dump compatible plus récent issu de la source vérifiée.
+
+Si une série, une génération ou la dernière émission reste incertaine, la cible reste bloquée.
+Les seules révisions de suivi, même récentes, et des pièces qui laissent des trous dans la
+période hors ligne ne permettent pas de sceller une reprise. La sauvegarde nocturne décrite ici
+produit un dump logique. La reprise physique exige donc les disques d’origine ou une sauvegarde
+physique et des WAL conservés séparément. Sans source reconstituée dont la provenance et les
+émissions sont vérifiées, cette procédure ne peut pas rouvrir la numérotation.
+
 **Exercice de restauration / restore drill** (`deploy/scripts/restore-drill.sh`, exigé par le
 Verdict D1 : base + fichiers, sur une deuxième machine) :
 

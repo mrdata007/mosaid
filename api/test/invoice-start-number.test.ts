@@ -262,3 +262,29 @@ describe('Gate 2: company.set_invoice_start_number (1162)', () => {
     expect(await op('invoices.get', owner, { invoiceId: d })).toMatchObject({ number: 77, displayNumber: 'FA/2025/00077' });
   });
 });
+
+it('holds restored invoice posting and initial numbering while preserving the draft and counter', async () => {
+  const co = await seedInvoicing(t, 'Recovery numbering fixture');
+  const owner = tok(co, 'owner');
+  await op('company.set_invoice_start_number', owner, { year: 2025, nextNumber: 413 });
+  const { id } = await op<{ id: string }>('invoices.create', owner, {
+    clientEventId: randomUUID(), customerId: co.p.customer, invoiceDate: '2025-06-01',
+    lines: [{ description: 'Recovery fixture', qty: 1, unitPriceCentimes: 100000, vatRateBp: 2000 }],
+  });
+  await approveInvoiceText(t, co, id);
+  await t.db.exec('CREATE SCHEMA numbering_recovery_hold');
+  try {
+    await expect(t.asUser(co.as('owner'), q => q('DROP SCHEMA numbering_recovery_hold'))).rejects.toThrow();
+    expect(await raw('invoices.post', owner, { invoiceId: id }))
+      .toMatchObject({ status: 409, body: { code: 'recovery_numbering_hold' } });
+    for (const nextNumber of [1, 450]) {
+      expect(await raw('company.set_invoice_start_number', owner, { year: 2025, nextNumber }))
+        .toMatchObject({ status: 409, body: { code: 'recovery_numbering_hold' } });
+    }
+    expect(await counterOf(co.co.companyId, 'sales_invoice', 2025)).toBe(412);
+    expect(await op('invoices.get', owner, { invoiceId: id })).toMatchObject({ status: 'draft', number: null });
+  } finally {
+    await t.db.exec('DROP SCHEMA numbering_recovery_hold');
+  }
+  expect(await op('invoices.post', owner, { invoiceId: id })).toEqual({ number: 413 });
+});
