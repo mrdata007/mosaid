@@ -5,7 +5,8 @@
 import { ICE_DIGITS, LEGAL_ID_RULES, legalIdProblem, normalizeLegalId, type LegalIdKind } from '@erp/contract';
 import { i18n } from './index';
 
-const t = (key: string, o: Record<string, unknown> = {}): string => i18n.t(`legalId.${key}`, { ns: 'common', ...o }) as string;
+type Key = 'rangeBetween' | 'iceDigits' | 'iceRepeated' | 'notDigits' | 'wrongLength' | 'unusual' | 'rcCity' | 'legacy' | `label.${LegalIdKind}`;
+const t = (key: Key, o: Record<string, string | number> = {}): string => i18n.t(`legalId.${key}`, { ns: 'common', ...o });
 const range = (min: number, max: number): string => (min === max ? `${min}` : t('rangeBetween', { min, max }));
 const label = (kind: LegalIdKind): string => t(`label.${kind}`);
 
