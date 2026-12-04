@@ -201,6 +201,7 @@ export const MATRIX: readonly Probe[] = [
     })]),
   },
   { code: 'cheques.issue', deny: 'forbidden_role', kind: 'call', run: (q) => q('SELECT app.instrument_book_accounts()') },
+  { code: 'cash_forecast.manage', deny: 'forbidden_role', kind: 'call', run: (q) => q('SELECT app.cash_recurring_list(false)') },
   {
     code: 'expenses.draft',
     deny: 'forbidden_role',
@@ -483,6 +484,7 @@ beforeAll(async () => {
   const opp = (
     await t.asUser(owner, (q) => q<{ id: string }>(`SELECT app.opportunity_create_once(gen_random_uuid(), 'Probe card', NULL, '{}'::jsonb)::text AS id`))
   )[0]!.id;
+  await t.asUser(owner, (q) => q('SELECT app.set_cash_forecast(true)'));
   fx = { cat, prod, run, usage, project, supplier: partners.supplier, chequeBook: book!.id, receipt, customer: partners.customer, deliveryNote, register, expense, site, siteHidden, opp };
 });
 

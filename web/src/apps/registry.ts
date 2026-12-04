@@ -337,7 +337,7 @@ export const COMPTABILITE: AppDef = {
     ch('fournisseurs-menu', [cl('factures-fournisseurs'), cl('remboursements'), cs('montants-fournisseurs'), cl('paiements-fournisseurs'), cl('factures-hors-delai'), cs('notes-de-frais'), cl('comptes-bancaires'), cs('produits-fournisseurs'), cl('fournisseurs')]),
     ch('comptabilite-menu', [ch('h-journaux', [cs('pieces'), cs('ecritures')]), ch('h-gestion', [cs('transferts'), cs('analytiques'), cs('immobilisations')]), ch('h-actions', [cl('rapprocher'), cs('verrouillage')])]),
     ch('analyse-menu', [
-      ch('h-releve', [cs('bilan'), cs('compte-resultat'), cs('flux-tresorerie'), cs('resume-general'), cl('rapport-taxes')]),
+      ch('h-releve', [cs('bilan'), cs('compte-resultat'), cs('flux-tresorerie'), cl('tresorerie-previsionnelle'), cs('resume-general'), cl('rapport-taxes')]),
       ch('h-audit', [cs('grand-livre'), cs('balance-generale'), cs('rapport-journal')]),
       ch('h-partenaires', [cs('livre-tiers'), cl('balance-clients'), cl('balance-fournisseurs')]),
       ch('h-finance-agent', [cl('lettres-finance'), cl('alertes-finance'), cl('reglages-finance')]),
@@ -385,6 +385,8 @@ export const COMPTABILITE: AppDef = {
     'balance-clients': compta('compta:menu.balance-clients', ['payments.view']),
     'balance-fournisseurs': compta('compta:menu.balance-fournisseurs', ['supplier_payments.view']),
     'rapport-taxes': compta('compta:menu.rapport-taxes', ['vat.view']),
+    // W5-2 (1190-1192): cash forecast + recurring fixed items (requires all 3 cash-flow read rights)
+    'tresorerie-previsionnelle': compta('compta:menu.tresorerie-previsionnelle', ['payments.view', 'cash.view', 'supplier_payments.view']),
     // Finance agent V1 (0706-0710; tightened in B1): weekly letter, nightly alerts, owner settings
     'lettres-finance': { titleKey: 'compta:menu.lettres-finance', needs: [], anyOf: ['cash.view', 'ledger.view'], views: [] },
     'alertes-finance': { titleKey: 'compta:menu.alertes-finance', needs: [], anyOf: ['cash.view', 'ledger.view', 'payments.view', 'supplier_payments.view'], views: [] },

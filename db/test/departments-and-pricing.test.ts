@@ -65,6 +65,7 @@ const LATER_CODES = ['chatter.post', 'drive.view', 'drive.upload', 'sites.view',
 LATER_CODES.push('bank.view', 'bank.import', 'bank.reconcile');
 LATER_CODES.push('payroll.view', 'payroll.prepare', 'payroll.declare', 'payroll.pay');
 LATER_CODES.push('cheques.prepare', 'cheques.issue'); // 0991
+LATER_CODES.push('cash_forecast.manage'); // 1190
 LATER_CODES.push('collection.view', 'collection.send'); // 1200
 
 describe('templates of a company created after 0036', () => {

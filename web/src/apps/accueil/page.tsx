@@ -28,6 +28,7 @@ import { ProfilePanel } from './ProfilePanel';
 import { CostBasisNotice } from './CostBasisNotice';
 import { AccueilGuideCard } from '../../onboarding/GuideEntry';
 import { FinanceWeekTile } from './FinanceWeekTile';
+import { CashForecastTile } from './CashForecastTile';
 import { FitMoney, FitText } from './Fit';
 import { NextReceipts } from './NextReceipts';
 import { showStubs } from '../../views/replica';
@@ -480,6 +481,9 @@ export function AccueilPage() {
             <ErrorBoundary fallback={() => null}>
               <FinanceWeekTile />
             </ErrorBoundary>
+            <ErrorBoundary fallback={() => null}>
+              <CashForecastTile />
+            </ErrorBoundary>
             {body()}
           </>
         ) : (
@@ -490,6 +494,9 @@ export function AccueilPage() {
               <CostBasisNotice company={company.data} settingsPath={targetUrl(apps, granted, { app: 'comptabilite', action: 'parametres' })} />
               <ErrorBoundary fallback={() => null}>
                 <FinanceWeekTile />
+              </ErrorBoundary>
+              <ErrorBoundary fallback={() => null}>
+                <CashForecastTile />
               </ErrorBoundary>
               {(() => {
                 const urgent = w.dashboard ? urgentStrip(dash.data?.sales) : null;
