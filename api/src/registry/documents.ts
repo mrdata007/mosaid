@@ -75,6 +75,54 @@ export const documentsTenderBordereau = defineOp({
     .nullable(),
 });
 
+/**
+ * W4-7b: everything the remittance / deposit-slip PDF prints for an existing bank_deposit
+ * (payments.view first; null if not found or another company's): company legal row, the deposit
+ * header + lines from app.bank_deposit_get, createdAt for deterministic CreationDate, and the
+ * total in French words from app.amount_in_words.
+ */
+export const documentsBankDepositPdf = defineOp({
+  name: 'documents.bank_deposit_pdf',
+  input: z.strictObject({ depositId: z.uuid() }),
+  output: z
+    .strictObject({
+      companyName: z.string(),
+      company: Legal,
+      createdAt: z.string(),
+      totalWordsFr: z.string(),
+      deposit: z.strictObject({
+        id: z.uuid(),
+        status: z.enum(['draft', 'done', 'cancelled']),
+        displayNumber: z.string().nullable(),
+        bankName: z.string().nullable(),
+        bankAccount: z.string().nullable(),
+        bankAccountId: z.uuid().nullable(),
+        depositedOn: z.string().nullable(),
+        totalCentimes: z.number().int(),
+        note: z.string().nullable(),
+        createdAtLocal: z.string(),
+        doneAtLocal: z.string().nullable(),
+        cancelledAtLocal: z.string().nullable(),
+        lines: z.array(
+          z.strictObject({
+            paymentId: z.uuid(),
+            method: z.enum(['cash', 'cheque', 'transfer', 'lcn']),
+            instrumentNumber: z.string().nullable(),
+            bankName: z.string().nullable(),
+            drawerName: z.string().nullable(),
+            dueDate: z.string().nullable(),
+            paidOn: z.string(),
+            amountCentimes: z.number().int(),
+            status: z.enum(['recorded', 'deposited', 'cleared', 'bounced', 'cancelled']),
+            customerId: z.uuid(),
+            customerName: z.string(),
+          }),
+        ),
+      }),
+    })
+    .nullable(),
+});
+
 export const DOCUMENTS_INTERNAL_ENTRIES = [
   registerOp(documentsLegal, {
     sql: `WITH g AS (SELECT app.require_permission('sales.view') AS ok)
@@ -195,6 +243,37 @@ export const DOCUMENTS_INTERNAL_ENTRIES = [
         tender: r.tender as never,
         groups: r.groups as never,
         total: r.total as never,
+      };
+    },
+  }),
+  registerOp(documentsBankDepositPdf, {
+    sql: `WITH g AS MATERIALIZED (SELECT app.require_permission('payments.view') AS ok),
+          d AS MATERIALIZED (
+            SELECT x.id, x.created_at, x.total_centimes
+              FROM public.bank_deposits x
+             WHERE x.company_id = app.current_company_id() AND x.id = $1::uuid AND EXISTS (SELECT 1 FROM g)
+          )
+          SELECT (SELECT g.ok FROM g) IS NULL AS checked,
+                 (SELECT c.name FROM public.companies c WHERE c.id = app.current_company_id()) AS company_name,
+                 (SELECT jsonb_build_object('legal_name', l.legal_name, 'legal_form', l.legal_form, 'capital', l.capital_text, 'ice', l.ice,
+                                            'if', l.tax_id, 'rc', l.trade_register, 'trade_register_city', l.trade_register_city,
+                                            'patente', l.professional_tax, 'cnss', l.cnss_number,
+                                            'address', l.address, 'city', l.city, 'phone', l.phone, 'email', l.email)
+                    FROM public.company_legal_details l WHERE l.company_id = app.current_company_id()) AS company,
+                 (SELECT d.created_at::text FROM d) AS created_at,
+                 (SELECT CASE WHEN d.total_centimes > 0 THEN app.amount_in_words(d.total_centimes) ELSE 'zéro dirham' END FROM d) AS total_words_fr,
+                 (SELECT app.bank_deposit_get(d.id) FROM d) AS deposit`,
+    params: (i) => [i.depositId],
+    guard: { permission: 'payments.view' },
+    map: (rows) => {
+      const r = rows[0] ?? {};
+      if (!r.deposit) return null;
+      return {
+        companyName: String(r.company_name ?? ''),
+        company: (r.company ?? null) as never,
+        createdAt: String(r.created_at ?? ''),
+        totalWordsFr: String(r.total_words_fr ?? ''),
+        deposit: r.deposit as never,
       };
     },
   }),

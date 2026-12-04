@@ -5,6 +5,7 @@
 import { z } from 'zod';
 import { defineOp } from '../op.js';
 import { Decimal, Id, IdAnswer, Ok, PositiveQty } from './common.js';
+import { InstrumentRejectionReasonCode } from './portfolio.js';
 import { IsoDate } from './sales.js';
 import { TaxCertificateChange } from './partners.js';
 
@@ -140,17 +141,21 @@ export const creditNotesPost = defineOp({
  * recorded, deposited or cleared) -> 409 issued_paper_managed: its outcome is recorded in the cheque module (issued
  * outcome) or by the bank-statement bounce.
  */
-const PaymentStatus = {
+const PaymentStatus = z.strictObject({
   clientEventId: Id,
   paymentId: Id,
   status: z.enum(['deposited', 'cleared', 'bounced', 'cancelled']),
   statusOn: IsoDate,
-};
+  rejectReasonCode: InstrumentRejectionReasonCode.optional(),
+  rejectReason: z.string().trim().min(1).max(500).optional(),
+})
+  .refine((v) => v.status === 'bounced' || (!v.rejectReasonCode && !v.rejectReason), { path: ['rejectReasonCode'] })
+  .refine((v) => v.rejectReasonCode !== 'autre' || !!v.rejectReason, { path: ['rejectReason'] });
 
 /** A customer payment (money in): payments.record. A supplier payment id -> not_found. */
 export const paymentsSetStatus = defineOp({
   name: 'payments.set_status',
-  input: z.strictObject(PaymentStatus),
+  input: PaymentStatus,
   output: IdAnswer,
   stepUp: true,
 });
@@ -158,7 +163,7 @@ export const paymentsSetStatus = defineOp({
 /** A supplier payment (money out): supplier_payments.record. A customer payment id -> not_found. */
 export const supplierPaymentsSetStatus = defineOp({
   name: 'supplier_payments.set_status',
-  input: z.strictObject(PaymentStatus),
+  input: PaymentStatus,
   output: IdAnswer,
   stepUp: true,
 });

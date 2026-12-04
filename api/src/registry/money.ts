@@ -120,14 +120,14 @@ export const MONEY_ENTRIES = [
     map: idOf,
   }),
   registerOp(paymentsSetStatus, {
-    sql: `SELECT app.set_payment_status_once($1, $2, 'in', $3::app.payment_status, $4::date)::text AS id`,
-    params: (i) => [i.clientEventId, i.paymentId, i.status, i.statusOn],
+    sql: `SELECT app.set_payment_status_once($1, $2, 'in', $3::app.payment_status, $4::date, $5, $6)::text AS id`,
+    params: (i) => [i.clientEventId, i.paymentId, i.status, i.statusOn, i.rejectReasonCode ?? null, i.rejectReason ?? null],
     guard: { permission: 'payments.record' },
     map: idOf,
   }),
   registerOp(supplierPaymentsSetStatus, {
-    sql: `SELECT app.set_payment_status_once($1, $2, 'out', $3::app.payment_status, $4::date)::text AS id`,
-    params: (i) => [i.clientEventId, i.paymentId, i.status, i.statusOn],
+    sql: `SELECT app.set_payment_status_once($1, $2, 'out', $3::app.payment_status, $4::date, $5, $6)::text AS id`,
+    params: (i) => [i.clientEventId, i.paymentId, i.status, i.statusOn, i.rejectReasonCode ?? null, i.rejectReason ?? null],
     guard: { permission: 'supplier_payments.record' },
     map: idOf,
   }),

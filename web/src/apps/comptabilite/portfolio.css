@@ -465,3 +465,126 @@
     display: none;
   }
 }
+
+/* W4-7b: Cheques & LCN treasury alerts (FR + AR RTL, responsive at 375 px) */
+.o-cheque-alerts {
+  display: grid;
+  gap: var(--mo-s-3);
+  margin-block-end: var(--mo-s-4);
+}
+
+.o-cheque-alert {
+  padding: var(--mo-s-3) var(--mo-s-4);
+  border: 1px solid var(--o-color-border);
+  border-inline-start-width: 4px;
+  border-radius: var(--o-sheet-radius);
+  background: var(--o-color-surface);
+  font-size: var(--mo-text-sm);
+}
+
+.o-cheque-alert--danger {
+  border-inline-start-color: var(--o-color-text-danger);
+  background: color-mix(in srgb, var(--o-color-text-danger) 10%, var(--o-color-surface));
+}
+
+.o-cheque-alert--warning {
+  border-inline-start-color: var(--o-color-badge-warning);
+  background: color-mix(in srgb, var(--o-color-badge-warning) 14%, var(--o-color-surface));
+}
+
+.o-cheque-alert--info {
+  border-inline-start-color: var(--o-color-action);
+  background: var(--o-color-surface-2);
+}
+
+.o-cheque-alert__head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--mo-s-2) var(--mo-s-4);
+}
+
+.o-cheque-alert__title {
+  font-weight: var(--o-font-weight-strong);
+  color: var(--o-color-text-strong);
+}
+
+.o-cheque-alert__total {
+  white-space: nowrap;
+  font-weight: var(--o-font-weight-strong);
+}
+
+.o-cheque-alert__msg {
+  margin: var(--mo-s-2) 0 0;
+  color: var(--o-color-text);
+}
+
+.o-cheque-alert__list {
+  margin: var(--mo-s-2) 0 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: var(--mo-s-1);
+}
+
+.o-cheque-alert__item {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--mo-s-1) var(--mo-s-3);
+  padding-block-start: var(--mo-s-1);
+  border-block-start: 1px solid var(--o-color-border);
+}
+
+.o-cheque-alert__partner {
+  font-weight: var(--o-font-weight-strong);
+  overflow-wrap: anywhere;
+}
+
+.o-cheque-alert__meta {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: var(--mo-s-2);
+  color: var(--o-color-muted);
+}
+
+.o-cheque-alert__amount {
+  margin-inline-start: auto;
+  white-space: nowrap;
+  font-weight: var(--o-font-weight-strong);
+}
+
+.o-cheque-alert__stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--mo-s-2) var(--mo-s-5);
+  margin-block-start: var(--mo-s-2);
+  color: var(--o-color-text);
+}
+
+.o-cheque-alert__stat {
+  white-space: nowrap;
+}
+
+.o-cheque-category-hint {
+  margin: 0;
+  color: var(--o-color-muted);
+  font-size: var(--mo-text-sm);
+}
+
+@media (width < 48em) {
+  .o-cheque-alert {
+    padding: var(--mo-s-3);
+  }
+
+  .o-cheque-alert__total,
+  .o-cheque-alert__stat {
+    white-space: normal;
+  }
+
+  .o-cheque-alert__amount {
+    margin-inline-start: 0;
+  }
+}

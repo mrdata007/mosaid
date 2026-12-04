@@ -256,6 +256,7 @@ export function SlipDoneDialog({ rec, onClose }: { rec: Slip; onClose: () => voi
 }
 
 const doneAction: FormAction<Slip> = { id: 'done', labelKey: k('actions.done'), primary: true, needs: ['payments.record'], dialog: SlipDoneDialog };
+const printAction: FormAction<Slip> = { id: 'print', labelKey: k('actions.print'), pdf: 'bank_deposit', needs: ['payments.view'] };
 const cancelAction: FormAction<Slip> = {
   id: 'cancel',
   labelKey: k('actions.cancel'),
@@ -297,7 +298,12 @@ export const REMISE_FORM: FormDef<Slip, SlipDraft, SlipLine> = {
     { id: 'done', labelKey: k('status.done') },
   ],
   extraSteps: [{ id: 'cancelled', labelKey: k('status.cancelled') }],
-  actions: (r) => (r && r.status === 'draft' ? [doneAction, cancelAction] : []),
+  actions: (r) => {
+    if (!r) return [];
+    if (r.status === 'draft') return [doneAction, cancelAction];
+    if (r.status === 'done') return [{ ...printAction, primary: true }];
+    return [printAction];
+  },
   left: [
     {
       id: 'bankAccountId',
