@@ -69,9 +69,9 @@ jobs:
         run: |
           npx playwright install --with-deps --only-shell chromium
           npm run build
-        - name: Run release browser cases
-          working-directory: web
-          env: { R4_ALLOW_TARGET: '127.0.0.1' }
+      - name: Run release browser cases
+        working-directory: web
+        env: { R4_ALLOW_TARGET: '127.0.0.1' }
         run: npx playwright test -c playwright.release-check.config.ts ${{ matrix.specs }}
 
   procurement:
