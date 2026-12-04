@@ -302,7 +302,7 @@ describe('the create-company command', () => {
     expect(code).toBe(0);
     const text = d.lines.join('\n');
     expect(text).toMatch(/^company [0-9a-f-]{36}$/m);
-    expect(text).toMatch(/free trial: last day \d{4}-\d{2}-\d{2}/);
+    expect(text).toMatch(/free trial: read-only from \d{4}-\d{2}-\d{2}/);
     expect(valueOf(d.lines, 'Identifiant')).toBe(a);
     expect(text.match(/Mot de passe provisoire/g)).toHaveLength(1);
     expect(text).toMatch(/Valable jusqu'au/);

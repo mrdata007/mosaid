@@ -168,10 +168,10 @@ describe('T19: status mapping follows app._plan_access', () => {
       );
       ids[label] = r[0]!.id;
     };
-    await mk('trial_last_day', 'trial', 0);
-    await mk('read_only_day1', 'trial', -1); // day end + 1
-    await mk('read_only_day30', 'trial', -30);
-    await mk('blocked_day31', 'trial', -31); // end + 31
+    await mk('trial_last_day', 'trial', 1);
+    await mk('read_only_day1', 'trial', 0);
+    await mk('read_only_day30', 'trial', -29);
+    await mk('blocked_day31', 'trial', -30);
     await mk('active', 'active', null);
     await mk('locked', 'locked', null);
     await mk('locked_old_trial', 'locked', -3);

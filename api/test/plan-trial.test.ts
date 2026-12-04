@@ -10,7 +10,7 @@
 //   - read-only: owner may deactivate a person (not re-activate) and revoke a phone; blocked: neither
 //   - read-only PDF rows: an order PDF twice -> one row; a quote PDF -> one row per render (pinned)
 //   - runOp's gate unit: the allow-list option never opens a blocked account
-//   - CLI: create-company prints the trial's last day; set-plan trial -> active -> locked -> trial
+//   - CLI: create-company prints the read-only start date; set-plan trial -> active -> locked -> trial
 //     with --trial-days, one event each; bad arguments refused
 import { randomUUID } from 'node:crypto';
 import { mkdtempSync, rmSync } from 'node:fs';
@@ -264,7 +264,7 @@ describe('applyPlanGate (runOp)', () => {
 });
 
 describe('admin CLI', () => {
-  it('create-company: the new company is in trial, last day Casablanca-today + 30', async () => {
+  it('create-company: the new company is in trial, read-only from Casablanca-today + 30', async () => {
     const c = await createCompany(t.db, { name: 'Essai CLI', ownerName: 'Patron', ownerPhone: '+212600099001' });
     const want = (await t.asAdmin((q) => q<{ e: string }>('SELECT (app._casablanca_day(now()) + 30)::text AS e')))[0]!.e;
     expect(c.trialEndsOn).toBe(want);

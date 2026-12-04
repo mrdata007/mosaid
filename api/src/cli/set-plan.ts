@@ -47,7 +47,7 @@ export function cliReason(command: string, note?: string | null): string {
   return `commande serveur ${command}${n ? ` : ${n}` : ''}`.slice(0, 500);
 }
 
-/** Returns the trial's last day (YYYY-MM-DD, Casablanca) after the change, or null. */
+/** Returns the first read-only day (YYYY-MM-DD, Casablanca) after the change, or null. */
 export async function setPlan(db: Db, a: SetPlanArgs): Promise<string | null> {
   await db.exec('BEGIN');
   try {

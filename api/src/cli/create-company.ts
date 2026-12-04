@@ -158,7 +158,7 @@ export async function runCreateCompany(argv: readonly string[], deps: CliDeps): 
       out(`company ${r.companyId}`);
       out(`owner   ${r.ownerId}`);
       out(costBasisLine(r.costBasis));
-      out(`free trial: last day ${r.trialEndsOn ?? '-'} (Casablanca), then 30 days read-only`);
+      out(`free trial: read-only from ${r.trialEndsOn ?? '-'} (Casablanca), blocked 30 days later`);
       out('enrolment code (10 minutes, single use; show as QR):');
       out(`erp-enrol:${r.code}`);
       out('or, on a computer, open once (same code, same 10 minutes):');
@@ -201,7 +201,7 @@ export async function runCreateCompany(argv: readonly string[], deps: CliDeps): 
     out(`owner   ${r.ownerUserId} (seat asleep: no device, no password)`);
     out(`admin   ${r.adminUserId}`);
     out(costBasisLine(r.costBasis));
-    out(`free trial: last day ${r.trialEndsOn ?? '-'} (Casablanca), then 30 days read-only`);
+    out(`free trial: read-only from ${r.trialEndsOn ?? '-'} (Casablanca), blocked 30 days later`);
     out('');
     for (const l of sheetLines(r.sheet, deps.appUrl)) out(l);
     out('');

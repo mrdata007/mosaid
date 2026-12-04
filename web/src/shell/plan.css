@@ -26,6 +26,19 @@
   min-inline-size: 0;
 }
 
+.o-plan-transfer summary {
+  cursor: pointer;
+  text-decoration: underline;
+}
+.o-plan-transfer bdi { white-space: nowrap; }
+.o-plan-strip[data-owner-warning] {
+  flex-wrap: wrap;
+  white-space: normal;
+}
+.o-plan-strip[data-owner-warning] .o-plan-strip__text {
+  white-space: normal;
+  overflow: visible;
+}
 .o-plan-strip__link {
   color: inherit;
   font-weight: var(--o-font-weight-strong);
