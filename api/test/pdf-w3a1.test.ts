@@ -15,7 +15,7 @@ import { renderPdf } from '../src/pdf/render.js';
 import { invoiceLayoutV1, postedInvoiceFileId, salesPdfDoc, type Header, type LegalAnswer } from '../src/pdf/routes.js';
 import { INTERNAL_REGISTRY, REGISTRY } from '../src/registry/index.js';
 import { buildServer } from '../src/server.js';
-import { bearer, poolFor, testConfig } from './helpers.js';
+import { bearer, poolFor, testConfig, mirrorSessions } from './helpers.js';
 
 let t: TestDb;
 let A: InvoicingCo; // not live
@@ -73,7 +73,7 @@ beforeAll(async () => {
   );
   pool = poolFor(t, 4);
   dir = mkdtempSync(join(tmpdir(), 'erp-pdf-w3a1-'));
-  app = buildServer({ db: pool, config: testConfig({ filesDir: dir }), sessions });
+  app = buildServer({ db: pool, config: testConfig({ filesDir: dir }), sessions: mirrorSessions(sessions) });
   await app.ready();
 });
 afterAll(async () => {

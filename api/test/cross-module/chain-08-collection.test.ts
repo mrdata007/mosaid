@@ -17,7 +17,7 @@ import { seedInvoicing, type InvoicingCo } from '../../../db/test/fixtures/invoi
 import type { DbPool } from '../../src/db.js';
 import type { Session, SessionResolver } from '../../src/executor.js';
 import { buildServer } from '../../src/server.js';
-import { bearer, poolFor, testConfig } from '../helpers.js';
+import { bearer, poolFor, testConfig, mirrorSessions } from '../helpers.js';
 
 const FORBIDDEN_URL_RE = /(https?:\/\/|www\.|\bhttp\b)/i;
 const FORBIDDEN_PENALTY_RE = /(p[ée]nalit[ée]|majoration|int[ée]r[êe]t|amende|indemnit[ée]|69-21|غرامة|فوائد|تعويض)/i;
@@ -90,7 +90,7 @@ beforeAll(async () => {
   day35Late = addDaysIso(today, 27);
 
   pool = poolFor(t, 4);
-  app = buildServer({ db: pool, config: testConfig(), sessions });
+  app = buildServer({ db: pool, config: testConfig(), sessions: mirrorSessions(sessions) });
   await app.ready();
 
   await op('ledger.activate', tok('owner'), { clientEventId: ev(), booksStart: `${year}-01-01`, recoversVat: true });

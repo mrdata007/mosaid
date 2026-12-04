@@ -12,7 +12,7 @@ import { seedInvoicing, type InvoicingCo } from '../../db/test/fixtures/invoicin
 import type { DbPool } from '../src/db.js';
 import type { Session, SessionResolver } from '../src/executor.js';
 import { buildServer } from '../src/server.js';
-import { bearer, poolFor, testConfig } from './helpers.js';
+import { bearer, poolFor, testConfig, mirrorSessions } from './helpers.js';
 
 let t: TestDb;
 let C: InvoicingCo;
@@ -55,7 +55,7 @@ beforeAll(async () => {
     await t.asUser(C.as('owner'), (q) => q<{ id: string }>(`SELECT app.create_shop_account('Atelier', $1)::text AS id`, [C.co.roleIds.worker]))
   )[0]!.id;
   pool = poolFor(t, 4);
-  app = buildServer({ db: pool, config: testConfig({}), sessions });
+  app = buildServer({ db: pool, config: testConfig({}), sessions: mirrorSessions(sessions) });
   await app.ready();
   run = (await data<{ id: string }>('runs.create', tok('owner'), { clientEventId: randomUUID(), productId: C.prod.product, quantity: 2 })).id;
 });

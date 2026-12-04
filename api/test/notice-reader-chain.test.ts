@@ -15,7 +15,7 @@ import type { Session, SessionResolver } from '../src/executor.js';
 import { dbReaderStore } from '../src/notice-reader/store.js';
 import { runNoticeReader } from '../src/notice-reader/worker.js';
 import { buildServer } from '../src/server.js';
-import { bearer, poolFor, testConfig } from './helpers.js';
+import { bearer, poolFor, testConfig, mirrorSessions } from './helpers.js';
 
 const tags = loadNoticeTags(fileURLToPath(new URL('../../knowledge/', import.meta.url)));
 let t: TestDb;
@@ -69,7 +69,7 @@ beforeAll(async () => {
   await t.db.exec(`DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'erp_notice_reader') THEN CREATE ROLE erp_notice_reader LOGIN; END IF; END $$`);
   await t.db.query('GRANT app_notice_reader TO erp_notice_reader');
   pool = poolFor(t);
-  app = buildServer({ config: testConfig(), db: pool, sessions });
+  app = buildServer({ config: testConfig(), db: pool, sessions: mirrorSessions(sessions) });
   const d = (await t.db.query<{ d: string }>(`SELECT to_char(app._casablanca_day(now()) + 20, 'YYYY-MM-DD') AS d`))[0]!.d;
   await t.asAdmin(async (q) => {
     await q('SET LOCAL ROLE app_notice_importer');

@@ -13,7 +13,7 @@ import { seedInvoicing, type InvoicingCo } from '../../db/test/fixtures/invoicin
 import type { DbPool } from '../src/db.js';
 import type { Session, SessionResolver } from '../src/executor.js';
 import { buildServer } from '../src/server.js';
-import { bearer, poolFor, testConfig } from './helpers.js';
+import { bearer, poolFor, testConfig, mirrorSessions } from './helpers.js';
 
 let t: TestDb;
 let C: InvoicingCo;
@@ -80,7 +80,7 @@ beforeAll(async () => {
     await q('INSERT INTO memberships (company_id, user_id, role_id) VALUES ($1, $2, $3)', [C.co.companyId, phone, phoneRole]);
   });
   pool = poolFor(t, 4);
-  app = buildServer({ db: pool, config: testConfig(), sessions });
+  app = buildServer({ db: pool, config: testConfig(), sessions: mirrorSessions(sessions) });
   await app.ready();
   const o = tok(C, 'owner');
   site = (await data<{ id: string }>('chantiers.create', o, { clientEventId: randomUUID(), name: 'Kasbah Taourirt', lots: [] })).id;

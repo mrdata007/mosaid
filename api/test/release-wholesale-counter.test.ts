@@ -16,7 +16,7 @@ import { seedInvoicing, type InvoicingCo } from '../../db/test/fixtures/invoicin
 import type { DbPool } from '../src/db.js';
 import type { Session, SessionResolver } from '../src/executor.js';
 import { buildServer } from '../src/server.js';
-import { bearer, poolFor, testConfig } from './helpers.js';
+import { bearer, poolFor, testConfig, mirrorSessions } from './helpers.js';
 import { pdfPieces } from './pdf-text.js';
 
 let t: TestDb;
@@ -68,7 +68,7 @@ beforeAll(async () => {
   today = (await t.asAdmin((q) => q<{ d: string }>('SELECT app.today()::text AS d')))[0]!.d;
   pool = poolFor(t, 4);
   dir = mkdtempSync(join(tmpdir(), 'erp-rel-wholesale-'));
-  app = buildServer({ db: pool, config: testConfig({ filesDir: dir }), sessions });
+  app = buildServer({ db: pool, config: testConfig({ filesDir: dir }), sessions: mirrorSessions(sessions) });
   await app.ready();
   tillId = (await data<{ id: string }>('cash.create_register', tok(L, 'finance'), { clientEventId: randomUUID(), name: 'Caisse comptoir fictive' })).id;
 }, 300_000);

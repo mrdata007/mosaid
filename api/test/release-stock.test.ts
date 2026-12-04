@@ -13,7 +13,7 @@ import { seedInvoicing, type InvoicingCo } from '../../db/test/fixtures/invoicin
 import type { DbPool } from '../src/db.js';
 import type { Session, SessionResolver } from '../src/executor.js';
 import { buildServer } from '../src/server.js';
-import { bearer, onPg, poolFor, testConfig } from './helpers.js';
+import { bearer, onPg, poolFor, testConfig, mirrorSessions } from './helpers.js';
 
 let t: TestDb;
 let HT: InvoicingCo;
@@ -63,7 +63,7 @@ beforeAll(async () => {
   TTC = await seedInvoicing(t, 'Atelier Stock TTC (test workshop)', { live: true });
   await t.asAdmin((q) => q(`UPDATE companies SET cost_basis = 'ttc' WHERE id = $1`, [TTC.co.companyId]));
   pool = poolFor(t, 6);
-  app = buildServer({ db: pool, config: testConfig(), sessions });
+  app = buildServer({ db: pool, config: testConfig(), sessions: mirrorSessions(sessions) });
   await app.ready();
 }, 300_000);
 

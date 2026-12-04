@@ -18,7 +18,7 @@ import { approveInvoiceText, seedInvoicing, type InvoicingCo } from '../../db/te
 import type { DbPool } from '../src/db.js';
 import type { Session, SessionResolver } from '../src/executor.js';
 import { buildServer } from '../src/server.js';
-import { bearer, poolFor, testConfig } from './helpers.js';
+import { bearer, poolFor, testConfig, mirrorSessions } from './helpers.js';
 
 let t: TestDb;
 let inv: InvoicingCo;
@@ -65,7 +65,7 @@ beforeAll(async () => {
   t = await createTestDb();
   inv = await seedInvoicing(t, 'Gate2 Numbering Mock');
   pool = poolFor(t, 4);
-  app = buildServer({ db: pool, config: testConfig({}), sessions });
+  app = buildServer({ db: pool, config: testConfig({}), sessions: mirrorSessions(sessions) });
   await app.ready();
 });
 

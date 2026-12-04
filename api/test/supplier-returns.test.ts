@@ -8,7 +8,7 @@ import { seedInvoicing, type InvoicingCo } from '../../db/test/fixtures/invoicin
 import type { DbPool } from '../src/db.js';
 import type { Session, SessionResolver } from '../src/executor.js';
 import { buildServer } from '../src/server.js';
-import { bearer, poolFor, testConfig } from './helpers.js';
+import { bearer, poolFor, testConfig, mirrorSessions } from './helpers.js';
 
 let t: TestDb;
 let L: InvoicingCo;
@@ -55,7 +55,7 @@ beforeAll(async () => {
      VALUES ($1, $2, 1, $3, $4, 10, 120000, 20000) RETURNING id::text AS id`, [L.co.companyId, receipt, L.cat.wood, L.cat.piece]))[0]!.id;
   await t.asUser(L.as('admin'), (q) => q('SELECT app.post_receipt($1)', [receipt]));
   pool = poolFor(t, 4);
-  app = buildServer({ db: pool, config: testConfig(), sessions });
+  app = buildServer({ db: pool, config: testConfig(), sessions: mirrorSessions(sessions) });
   await app.ready();
 }, 180_000);
 afterAll(async () => {

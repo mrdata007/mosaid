@@ -19,7 +19,7 @@ import type { DbPool } from '../src/db.js';
 import type { Session, SessionResolver } from '../src/executor.js';
 import { REGISTRY } from '../src/registry/index.js';
 import { buildServer } from '../src/server.js';
-import { bearer, poolFor, testConfig } from './helpers.js';
+import { bearer, poolFor, testConfig, mirrorSessions } from './helpers.js';
 
 const ITEMS = 13_000;
 const CUSTOMERS = 170;
@@ -154,7 +154,7 @@ beforeAll(async () => {
     for (const tb of ['items', 'customers', 'suppliers', 'invoices', 'invoice_lines', 'payments', 'payment_allocations', 'payment_status_history']) await q(`ANALYZE ${tb}`);
   });
   pool = poolFor(t, 4);
-  app = buildServer({ db: pool, config: testConfig(), sessions });
+  app = buildServer({ db: pool, config: testConfig(), sessions: mirrorSessions(sessions) });
   await app.ready();
 }, 900_000);
 afterAll(async () => {

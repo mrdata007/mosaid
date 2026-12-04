@@ -18,7 +18,7 @@ import type { Session, SessionResolver } from '../src/executor.js';
 import { buildServer } from '../src/server.js';
 import { createFakeSpeech, type FakeSpeech } from '../src/voice/provider.js';
 import { memoryVoiceClips, type VoiceClipStore } from '../src/voice/store.js';
-import { bearer, poolFor, testConfig } from './helpers.js';
+import { bearer, poolFor, testConfig, mirrorSessions } from './helpers.js';
 
 let t: TestDb;
 let A: SeededCompany;
@@ -74,8 +74,8 @@ beforeAll(async () => {
   pool = poolFor(t, 4);
   speech = createFakeSpeech();
   clips = memoryVoiceClips();
-  app = buildServer({ db: pool, config: testConfig(), sessions, speech, voiceClips: clips });
-  keyless = buildServer({ db: pool, config: testConfig(), sessions, speech: null, voiceClips: clips });
+  app = buildServer({ db: pool, config: testConfig(), sessions: mirrorSessions(sessions), speech, voiceClips: clips });
+  keyless = buildServer({ db: pool, config: testConfig(), sessions: mirrorSessions(sessions), speech: null, voiceClips: clips });
   await app.ready();
   await keyless.ready();
 });

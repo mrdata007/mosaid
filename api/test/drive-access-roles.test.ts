@@ -12,7 +12,7 @@ import { createTestDb, type TestDb } from '../../db/src/testing.js';
 import type { DbPool } from '../src/db.js';
 import type { Session, SessionResolver } from '../src/executor.js';
 import { buildServer } from '../src/server.js';
-import { bearer, poolFor, testConfig } from './helpers.js';
+import { bearer, poolFor, testConfig, mirrorSessions } from './helpers.js';
 
 let t: TestDb;
 let pool: DbPool;
@@ -76,7 +76,7 @@ async function createCustomRoleUser(co: SeededCompany, name: string, perms: stri
 beforeAll(async () => {
   t = await createTestDb();
   pool = poolFor(t);
-  app = buildServer({ db: pool, sessions, config: testConfig() });
+  app = buildServer({ db: pool, sessions: mirrorSessions(sessions), config: testConfig() });
   A = await seedCompany(t, 'DriveRoles API A');
   B = await seedCompany(t, 'DriveRoles API B');
 

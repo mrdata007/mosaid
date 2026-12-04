@@ -14,7 +14,7 @@ import type { DbPool } from '../src/db.js';
 import { checkVatRounding, EinvoiceError, invoiceToUbl, roundRateVat, type EinvoiceInput } from '../src/einvoice/index.js';
 import type { Session, SessionResolver } from '../src/executor.js';
 import { buildServer } from '../src/server.js';
-import { bearer, poolFor, testConfig } from './helpers.js';
+import { bearer, poolFor, testConfig, mirrorSessions } from './helpers.js';
 
 let t: TestDb;
 let HT: InvoicingCo;
@@ -43,7 +43,7 @@ beforeAll(async () => {
     q(`INSERT INTO vat_rates (company_id, rate_bp, label) VALUES ($1, 1000, '10 %') ON CONFLICT (company_id, rate_bp) DO NOTHING`, [HT.co.companyId]),
   );
   pool = poolFor(t, 4);
-  app = buildServer({ db: pool, config: testConfig(), sessions });
+  app = buildServer({ db: pool, config: testConfig(), sessions: mirrorSessions(sessions) });
   await app.ready();
 });
 afterAll(async () => {

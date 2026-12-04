@@ -13,7 +13,7 @@ import { createTestDb, type TestDb } from '../../db/src/testing.js';
 import type { DbPool } from '../src/db.js';
 import type { Session, SessionResolver } from '../src/executor.js';
 import { buildServer } from '../src/server.js';
-import { bearer, poolFor, testConfig } from './helpers.js';
+import { bearer, poolFor, testConfig, mirrorSessions } from './helpers.js';
 import { dbToday, dbYearMonth } from '../../db/test/fixtures/db-day.js';
 
 let t: TestDb;
@@ -100,7 +100,7 @@ beforeAll(async () => {
   await t.asUser({ userId: co.userIds.owner, companyId: co.companyId, deviceId: co.deviceId }, (q) => q('SELECT app.set_company_prices_include_vat(false)'));
   pool = poolFor(t, 4);
   dir = mkdtempSync(join(tmpdir(), 'erp-official-'));
-  app = buildServer({ db: pool, config: testConfig({ filesDir: dir }), sessions });
+  app = buildServer({ db: pool, config: testConfig({ filesDir: dir }), sessions: mirrorSessions(sessions) });
   await app.ready();
 });
 afterAll(async () => {

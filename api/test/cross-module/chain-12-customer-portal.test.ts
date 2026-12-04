@@ -26,7 +26,7 @@ import type { Session, SessionResolver } from '../../src/executor.js';
 import { diskStore } from '../../src/files/store.js';
 import { recordingMailer } from '../../src/mail/mailer.js';
 import { buildServer } from '../../src/server.js';
-import { bearer, poolFor, testConfig } from '../helpers.js';
+import { bearer, poolFor, testConfig, mirrorSessions } from '../helpers.js';
 
 const PORTAL_ORIGIN = 'https://portail.mosaid.ma';
 const PORTAL_HDR = { origin: PORTAL_ORIGIN, 'x-mosaid-portal': '1' };
@@ -104,7 +104,7 @@ beforeAll(async () => {
       portalOrigins: [PORTAL_ORIGIN],
       portalPublicUrl: PORTAL_ORIGIN,
     },
-    sessions,
+    sessions: mirrorSessions(sessions),
     files: diskStore(filesDir),
     portalMailer: mailer,
     portalMinAuthMs: 0,

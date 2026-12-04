@@ -118,7 +118,7 @@ describe('first human session', () => {
     expect(await db.asUser({ userId, companyId: foreign.companyId }, (q) => q('SELECT app.claim_welcome($1) AS show', [sha256hex(body.token)]))).toEqual([{ show: false }]);
 
     const fakeApp = buildServer({
-      db: pool, config: testConfig(), sessions: fakeSessions({ context: { ...other, deviceId: company.deviceId } }),
+      db: pool, config: testConfig(), sessions: fakeSessions({ context: { ...other, deviceId: company.deviceId } }, { mirror: false }),
     });
     try {
       expect(await post(fakeApp, claimPath, {}, 'context')).toEqual({ status: 403, body: { code: 'forbidden_role' } });

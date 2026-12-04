@@ -19,7 +19,7 @@ import { runFinanceWorker } from '../src/finance/worker.js';
 import { TOOL_OPS } from '../src/mcp/tools.js';
 import { buildServer } from '../src/server.js';
 import { VOICE_TOOLS } from '../src/voice-chat/tools.js';
-import { bearer, poolFor, testConfig } from './helpers.js';
+import { bearer, poolFor, testConfig, mirrorSessions } from './helpers.js';
 import { isRead } from './read-ops.js';
 
 describe('Finance agent V1 static & boundary pins', () => {
@@ -197,8 +197,8 @@ describe('Finance agent V1 HTTP API & worker end-to-end', () => {
       isShop: false,
     });
     pool = poolFor(t, 4);
-    appOff = buildServer({ db: pool, config: testConfig({ financeAgent: 'off' }), sessions });
-    appTest = buildServer({ db: pool, config: testConfig({ financeAgent: 'test' }), sessions });
+    appOff = buildServer({ db: pool, config: testConfig({ financeAgent: 'off' }), sessions: mirrorSessions(sessions) });
+    appTest = buildServer({ db: pool, config: testConfig({ financeAgent: 'test' }), sessions: mirrorSessions(sessions) });
     await appOff.ready();
     await appTest.ready();
   });

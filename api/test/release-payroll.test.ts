@@ -28,7 +28,7 @@ import type { DbPool } from '../src/db.js';
 import type { Session, SessionResolver } from '../src/executor.js';
 import { dh, validateDtsStructure } from '../src/payroll/dts-xml.js';
 import { buildServer } from '../src/server.js';
-import { bearer, poolFor, testConfig } from './helpers.js';
+import { bearer, poolFor, testConfig, mirrorSessions } from './helpers.js';
 import { pdfPages, pdfPieces } from './pdf-text.js';
 
 const now = new Date('2026-12-02T10:00:00Z');
@@ -92,7 +92,7 @@ beforeAll(async () => {
   app = buildServer({
     db: pool,
     config: testConfig({ filesDir: dir, filesMasterKey: masterKey }),
-    sessions,
+    sessions: mirrorSessions(sessions),
     now: () => now,
   });
   await app.ready();

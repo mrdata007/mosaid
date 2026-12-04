@@ -11,7 +11,7 @@ import { seedInvoicing, type InvoicingCo } from '../../db/test/fixtures/invoicin
 import type { DbPool } from '../src/db.js';
 import type { Session, SessionResolver } from '../src/executor.js';
 import { buildServer } from '../src/server.js';
-import { bearer, poolFor, testConfig } from './helpers.js';
+import { bearer, poolFor, testConfig, mirrorSessions } from './helpers.js';
 
 let t: TestDb;
 let W: InvoicingCo;
@@ -63,7 +63,7 @@ beforeAll(async () => {
     q(`SELECT app.post_stock_movement($1, $2, NULL, 'opening', 20, 200000, 'test', NULL)`, [W.cat.wood, W.cat.warehouse]),
   );
   pool = poolFor(t, 4);
-  app = buildServer({ db: pool, config: testConfig(), sessions });
+  app = buildServer({ db: pool, config: testConfig(), sessions: mirrorSessions(sessions) });
   await app.ready();
 }, 300_000);
 

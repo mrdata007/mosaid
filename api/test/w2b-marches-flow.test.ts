@@ -15,7 +15,7 @@ import { seedContractsCo, type ContractsCo } from '../../db/test/fixtures/contra
 import type { DbPool } from '../src/db.js';
 import type { Session, SessionResolver } from '../src/executor.js';
 import { buildServer } from '../src/server.js';
-import { bearer, poolFor, testConfig } from './helpers.js';
+import { bearer, poolFor, testConfig, mirrorSessions } from './helpers.js';
 
 let t: TestDb;
 let c: ContractsCo;
@@ -55,7 +55,7 @@ beforeAll(async () => {
   c = await seedContractsCo(t, 'BTP W2B API');
   A = c.co;
   pool = poolFor(t, 4);
-  app = buildServer({ db: pool, config: testConfig(), sessions });
+  app = buildServer({ db: pool, config: testConfig(), sessions: mirrorSessions(sessions) });
   await app.ready();
 });
 

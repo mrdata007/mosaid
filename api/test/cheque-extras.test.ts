@@ -23,7 +23,7 @@ import type { DbPool } from '../src/db.js';
 import type { Session, SessionResolver } from '../src/executor.js';
 import { renderRemittanceSlip, type RemittanceSlipDoc } from '../src/pdf/remittance-slip.js';
 import { buildServer } from '../src/server.js';
-import { bearer, poolFor, testConfig } from './helpers.js';
+import { bearer, poolFor, testConfig, mirrorSessions } from './helpers.js';
 import { pdfPages, pdfTextLayer } from './pdf-text.js';
 
 const UUID_1 = '10000000-0000-4000-8000-000000000001';
@@ -248,7 +248,7 @@ describe('W4-7b end-to-end API routes & clone-company table coverage', () => {
       ['achats', { userId: co.co.userIds.achats, companyId: co.co.companyId, deviceId: co.co.deviceId, isShop: false, pinVerifiedAt: new Date() }],
     ]);
     const sessions: SessionResolver = async (_c, tok) => sessionsMap.get(tok) ?? null;
-    app = buildServer({ db: pool, config: { ...testConfig(), filesDir: filesRoot }, sessions });
+    app = buildServer({ db: pool, config: { ...testConfig(), filesDir: filesRoot }, sessions: mirrorSessions(sessions) });
     await app.ready();
     ownerTok = 'owner';
     achatsTok = 'achats';

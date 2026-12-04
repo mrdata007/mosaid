@@ -12,7 +12,7 @@ import { seedContractsCo, type ContractsCo } from '../../db/test/fixtures/contra
 import type { DbPool } from '../src/db.js';
 import type { Session, SessionResolver } from '../src/executor.js';
 import { buildServer } from '../src/server.js';
-import { bearer, poolFor, testConfig } from './helpers.js';
+import { bearer, poolFor, testConfig, mirrorSessions } from './helpers.js';
 
 let t: TestDb;
 let cA: ContractsCo;
@@ -66,7 +66,7 @@ beforeAll(async () => {
   A = cA.co;
   B = await seedCompany(t, 'BTP Marchés Fictif B');
   pool = poolFor(t, 4);
-  app = buildServer({ db: pool, config: testConfig(), sessions });
+  app = buildServer({ db: pool, config: testConfig(), sessions: mirrorSessions(sessions) });
   await app.ready();
 
   const futureDay = (await t.asAdmin((q) => q<{ d: string }>(`SELECT to_char(app._casablanca_day(now()) + 20, 'YYYY-MM-DD') AS d`)))[0]!.d;

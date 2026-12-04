@@ -16,7 +16,7 @@ import type { Session, SessionResolver } from '../src/executor.js';
 import { parseMasterKey } from '../src/files/crypto.js';
 import { SILHOUETTE_PNG, SILHOUETTE_SHA256 } from '../src/files/silhouette.js';
 import { buildServer } from '../src/server.js';
-import { bearer, poolFor, testConfig } from './helpers.js';
+import { bearer, poolFor, testConfig, mirrorSessions } from './helpers.js';
 
 let t: TestDb;
 let A: SeededCompany;
@@ -57,7 +57,7 @@ beforeAll(async () => {
   B = await seedCompany(t, 'Photo B');
   dir = mkdtempSync(join(tmpdir(), 'erp-photo-ph-'));
   pool = poolFor(t, 4);
-  app = buildServer({ db: pool, config: testConfig({ filesDir: dir, filesMasterKey: parseMasterKey(randomBytes(32).toString('base64'), 't1')! }), sessions });
+  app = buildServer({ db: pool, config: testConfig({ filesDir: dir, filesMasterKey: parseMasterKey(randomBytes(32).toString('base64'), 't1')! }), sessions: mirrorSessions(sessions) });
   await app.ready();
 });
 afterAll(async () => {

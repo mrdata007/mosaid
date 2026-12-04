@@ -13,7 +13,7 @@ import { approveInvoiceText, seedInvoicing, type InvoicingCo } from '../../db/te
 import type { DbPool } from '../src/db.js';
 import type { Session, SessionResolver } from '../src/executor.js';
 import { buildServer } from '../src/server.js';
-import { bearer, poolFor, testConfig } from './helpers.js';
+import { bearer, poolFor, testConfig, mirrorSessions } from './helpers.js';
 import { shiftDay, dbTodayAwayFromMidnight } from '../../db/test/fixtures/db-day.js';
 
 let t: TestDb;
@@ -81,7 +81,7 @@ beforeAll(async () => {
     await t.asUser(c.as('owner'), (q) => q(`SELECT app.post_stock_movement($1, $2, NULL, 'receipt', 10000, 1000000, 'test', NULL)`, [c.cat.wood, c.cat.warehouse]));
   }
   pool = poolFor(t, 4);
-  app = buildServer({ db: pool, config: testConfig(), sessions });
+  app = buildServer({ db: pool, config: testConfig(), sessions: mirrorSessions(sessions) });
   await app.ready();
 });
 afterAll(async () => {

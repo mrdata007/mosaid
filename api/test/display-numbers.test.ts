@@ -8,7 +8,7 @@ import { seedInvoicing, type InvoicingCo } from '../../db/test/fixtures/invoicin
 import type { DbPool } from '../src/db.js';
 import type { Session, SessionResolver } from '../src/executor.js';
 import { buildServer } from '../src/server.js';
-import { bearer, poolFor, testConfig } from './helpers.js';
+import { bearer, poolFor, testConfig, mirrorSessions } from './helpers.js';
 import { dbToday, dbYearMonth } from '../../db/test/fixtures/db-day.js';
 
 let t: TestDb;
@@ -46,7 +46,7 @@ beforeAll(async () => {
   year = (await dbYearMonth(t)).y;
   L = await seedInvoicing(t, 'Atelier D');
   pool = poolFor(t, 4);
-  app = buildServer({ db: pool, config: testConfig(), sessions });
+  app = buildServer({ db: pool, config: testConfig(), sessions: mirrorSessions(sessions) });
   await app.ready();
   draft = (await op<{ id: string }>('quotes.create', { customerId: L.p.customer, lines: [LINE] })).id;
   for (let i = 0; i < 11; i++) {

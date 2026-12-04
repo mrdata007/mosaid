@@ -10,7 +10,7 @@ import { seedInvoicing, type InvoicingCo } from '../../db/test/fixtures/invoicin
 import type { DbPool } from '../src/db.js';
 import type { Session, SessionResolver } from '../src/executor.js';
 import { buildServer } from '../src/server.js';
-import { bearer, poolFor, testConfig } from './helpers.js';
+import { bearer, poolFor, testConfig, mirrorSessions } from './helpers.js';
 
 let t: TestDb;
 let L: InvoicingCo;
@@ -52,7 +52,7 @@ beforeAll(async () => {
   contexts.set('repB', { userId: repB, companyId: L.co.companyId, deviceId: L.co.deviceId, isShop: false });
   contexts.set('shop', { userId: L.co.userIds.worker, companyId: L.co.companyId, deviceId: L.co.deviceId, isShop: true });
   pool = poolFor(t, 4);
-  app = buildServer({ db: pool, config: testConfig(), sessions });
+  app = buildServer({ db: pool, config: testConfig(), sessions: mirrorSessions(sessions) });
   await app.ready();
   ({ id: CA } = await data<{ id: string }>('customers.create', tok('ventes'), { name: 'Client A' }));
   ({ id: CB } = await data<{ id: string }>('customers.create', tok('ventes'), { name: 'Client B' }));

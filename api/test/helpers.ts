@@ -84,12 +84,14 @@ async function fakeSessionRow(conn: DbConn, token: string, s: Session): Promise<
  * Test-only resolver: a fixed map from token to context (real sessions: Task 3). Since 1320 a session without its own
  * customerSessionHash is mirrored in auth.sessions (fakeSessionRow) so the database PIN gates see its PIN.
  */
-export function fakeSessions(map: Record<string, FakeSession>): SessionResolver {
-  return mirrorSessions(async (_conn, token) => {
+export function fakeSessions(map: Record<string, FakeSession>, opts: { mirror?: boolean } = {}): SessionResolver {
+  const resolver: SessionResolver = async (_conn, token) => {
     const s = Object.prototype.hasOwnProperty.call(map, token) ? map[token] : undefined;
     if (!s) return null;
     return { pinVerifiedAt: null, isShop: false, ...s };
-  });
+  };
+  // mirror: false for a test about sessions themselves (a synthetic context must stay without a session hash)
+  return opts.mirror === false ? resolver : mirrorSessions(resolver);
 }
 
 /** Any test resolver -> the same sessions, each mirrored in auth.sessions (fakeSessionRow) when it has no hash of its own. */

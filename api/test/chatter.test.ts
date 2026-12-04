@@ -9,7 +9,7 @@ import { CHATTER_OPS } from '@erp/contract';
 import type { DbPool } from '../src/db.js';
 import type { Session, SessionResolver } from '../src/executor.js';
 import { buildServer } from '../src/server.js';
-import { bearer, poolFor, testConfig } from './helpers.js';
+import { bearer, poolFor, testConfig, mirrorSessions } from './helpers.js';
 
 let t: TestDb;
 let A: SeededCompany;
@@ -39,7 +39,7 @@ beforeAll(async () => {
   B = await seedCompany(t, 'Atelier B');
   const customer = (await seedPartners(t, A)).customer;
   pool = poolFor(t, 4);
-  app = buildServer({ db: pool, config: testConfig(), sessions });
+  app = buildServer({ db: pool, config: testConfig(), sessions: mirrorSessions(sessions) });
   await app.ready();
   const r = await op('quotes.create', tok(A, 'owner'), {
     customerId: customer,

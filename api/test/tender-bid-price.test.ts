@@ -10,7 +10,7 @@ import { catalog } from '../src/cli/company-copy-data.js';
 import { copyTables, skippedTables } from '../src/cli/company-copy-policy.js';
 import type { Session, SessionResolver } from '../src/executor.js';
 import { buildServer } from '../src/server.js';
-import { bearer, poolFor, testConfig } from './helpers.js';
+import { bearer, poolFor, testConfig, mirrorSessions } from './helpers.js';
 
 let t: TestDb;
 let pool: DbPool;
@@ -43,7 +43,7 @@ async function op<T>(name: string, token: string, payload: object = {}): Promise
 beforeAll(async () => {
   t = await createTestDb();
   pool = poolFor(t, 4);
-  app = buildServer({ db: pool, config: testConfig(), sessions });
+  app = buildServer({ db: pool, config: testConfig(), sessions: mirrorSessions(sessions) });
   await app.ready();
   A = await seedInvoicing(t, 'API Atlas W54');
   B = await seedInvoicing(t, 'API Rif W54');

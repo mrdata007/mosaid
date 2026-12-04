@@ -24,7 +24,7 @@ import { IMPORT_TARGETS } from '../src/imports/targets/index.js';
 import { TOOL_OPS } from '../src/mcp/tools.js';
 import { buildServer } from '../src/server.js';
 import { testTarget } from './fixtures/import-test-target.js';
-import { bearer, onPg, poolFor, testConfig } from './helpers.js';
+import { bearer, onPg, poolFor, testConfig, mirrorSessions } from './helpers.js';
 
 let t: TestDb;
 let A: SeededCompany;
@@ -124,7 +124,7 @@ beforeAll(async () => {
   app = buildServer({
     db: pool,
     config: testConfig({ logLevel: 'info' }),
-    sessions,
+    sessions: mirrorSessions(sessions),
     logStream,
     importTargets: new Map([
       ['test_partners', testTarget('test_partners', { existing })],

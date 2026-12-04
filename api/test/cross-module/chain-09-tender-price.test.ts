@@ -14,7 +14,7 @@ import { seedInvoicing, type InvoicingCo } from '../../../db/test/fixtures/invoi
 import type { DbPool } from '../../src/db.js';
 import type { Session, SessionResolver } from '../../src/executor.js';
 import { buildServer } from '../../src/server.js';
-import { bearer, poolFor, testConfig } from '../helpers.js';
+import { bearer, poolFor, testConfig, mirrorSessions } from '../helpers.js';
 
 let t: TestDb;
 let pool: DbPool;
@@ -88,7 +88,7 @@ let L2 = '';
 beforeAll(async () => {
   t = await createTestDb();
   pool = poolFor(t, 4);
-  app = buildServer({ db: pool, config: testConfig(), sessions });
+  app = buildServer({ db: pool, config: testConfig(), sessions: mirrorSessions(sessions) });
   await app.ready();
   c = await seedInvoicing(t, 'Chain09 BTP Prix Marchés', { live: true });
   await t.asUser(c.as('owner'), (q) => q('SELECT app.set_company_prices_include_vat($1)', [false]));
