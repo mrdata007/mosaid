@@ -38,6 +38,52 @@ REVOKE ALL ON FUNCTION app.tg_project_attendance_pay_rate() FROM PUBLIC, app_use
 CREATE TRIGGER project_attendance_pay_rate AFTER INSERT OR UPDATE OF day_rate_centimes ON public.employee_pay_terms
   FOR EACH ROW EXECUTE FUNCTION app.tg_project_attendance_pay_rate();
 
+-- Freeze the known employee card rate before any later month changes it.
+CREATE TABLE app.project_attendance_card_rates (
+  company_id uuid NOT NULL,
+  employee_id uuid NOT NULL,
+  valid_from date NOT NULL,
+  day_rate_centimes bigint CHECK (day_rate_centimes BETWEEN 0 AND 10000000),
+  PRIMARY KEY (company_id, employee_id, valid_from),
+  FOREIGN KEY (company_id, employee_id) REFERENCES public.employees (company_id, id) ON DELETE CASCADE
+);
+ALTER TABLE app.project_attendance_card_rates OWNER TO app_owner;
+ALTER TABLE app.project_attendance_card_rates ENABLE ROW LEVEL SECURITY;
+ALTER TABLE app.project_attendance_card_rates FORCE ROW LEVEL SECURITY;
+REVOKE ALL ON app.project_attendance_card_rates FROM PUBLIC, app_user;
+CREATE POLICY project_attendance_card_rates_company ON app.project_attendance_card_rates FOR ALL TO app_owner
+  USING (company_id = (SELECT app.current_company_id()) AND NOT (SELECT app._payroll_ai_channel())
+         AND ((SELECT app.has_permission('costs.view')) OR (SELECT app.has_permission('employees.edit'))
+              OR (SELECT app.has_permission('payroll.prepare'))
+              OR (day_rate_centimes IS NULL AND (SELECT app.has_permission('timesheets.log')))))
+  WITH CHECK (company_id = (SELECT app.current_company_id()) AND NOT (SELECT app._payroll_ai_channel())
+              AND ((SELECT app.has_permission('employees.edit')) OR (SELECT app.has_permission('payroll.prepare'))
+                   OR (day_rate_centimes IS NULL AND (SELECT app.has_permission('timesheets.log')))));
+
+INSERT INTO app.project_attendance_card_rates (company_id, employee_id, valid_from, day_rate_centimes)
+SELECT company_id, id, DATE '2000-01-01', day_rate_centimes FROM public.employees;
+
+-- Employee and payroll writes already run as app_owner. The invoker also permits the migrator's
+-- privileged imports, while a provisional timesheet employee records a NULL rate through the same policy.
+CREATE FUNCTION app.tg_project_attendance_card_rate() RETURNS trigger
+  LANGUAGE plpgsql
+  SET search_path = app, public, pg_temp
+  AS $$
+  BEGIN
+    IF TG_OP = 'UPDATE' AND NEW.day_rate_centimes IS NOT DISTINCT FROM OLD.day_rate_centimes THEN
+      RETURN NEW;
+    END IF;
+    INSERT INTO app.project_attendance_card_rates (company_id, employee_id, valid_from, day_rate_centimes)
+    VALUES (NEW.company_id, NEW.id, date_trunc('month', now() AT TIME ZONE 'Africa/Casablanca')::date, NEW.day_rate_centimes)
+    ON CONFLICT (company_id, employee_id, valid_from) DO UPDATE SET day_rate_centimes = EXCLUDED.day_rate_centimes;
+    RETURN NEW;
+  END
+  $$;
+ALTER FUNCTION app.tg_project_attendance_card_rate() OWNER TO app_owner;
+REVOKE ALL ON FUNCTION app.tg_project_attendance_card_rate() FROM PUBLIC, app_user;
+CREATE TRIGGER project_attendance_card_rate AFTER INSERT OR UPDATE OF day_rate_centimes ON public.employees
+  FOR EACH ROW EXECUTE FUNCTION app.tg_project_attendance_card_rate();
+
 -- Private input to the project totals. A net absence or an unpriced day does not replace a work log.
 CREATE FUNCTION app._project_attendance_days(p_company uuid, p_project uuid)
   RETURNS TABLE (employee_id uuid, work_date date, cost_centimes bigint)
@@ -54,17 +100,30 @@ CREATE FUNCTION app._project_attendance_days(p_company uuid, p_project uuid)
          AND NOT app._payroll_ai_channel() AND app.can_see_site(p_project)
          AND d.employee_id IS NOT NULL AND d.state IN ('present', 'demi')
        GROUP BY d.employee_id, d.work_date
+    ), priced AS (
+      SELECT d.*,
+             coalesce(r.day_rate_centimes, CASE WHEN card.valid_from IS NOT NULL THEN card.day_rate_centimes
+                                               ELSE first_card.day_rate_centimes END) AS rate
+        FROM days d
+        LEFT JOIN LATERAL (
+          SELECT r.day_rate_centimes FROM app.project_attendance_pay_rates r
+           WHERE r.company_id = p_company AND r.employee_id = d.employee_id AND r.valid_from <= d.work_date
+           ORDER BY r.valid_from DESC LIMIT 1
+        ) r ON true
+        LEFT JOIN LATERAL (
+          SELECT c.valid_from, c.day_rate_centimes FROM app.project_attendance_card_rates c
+           WHERE c.company_id = p_company AND c.employee_id = d.employee_id AND c.valid_from <= d.work_date
+           ORDER BY c.valid_from DESC LIMIT 1
+        ) card ON r.day_rate_centimes IS NULL
+        LEFT JOIN LATERAL (
+          SELECT c.day_rate_centimes FROM app.project_attendance_card_rates c
+           WHERE c.company_id = p_company AND c.employee_id = d.employee_id
+           ORDER BY c.valid_from LIMIT 1
+        ) first_card ON r.day_rate_centimes IS NULL AND card.valid_from IS NULL
+       WHERE d.halves > 0
     )
-    SELECT d.employee_id, d.work_date,
-           round(coalesce(r.day_rate_centimes, e.day_rate_centimes) * d.halves::numeric / 2)::bigint
-      FROM days d
-      JOIN public.employees e ON e.company_id = p_company AND e.id = d.employee_id
-      LEFT JOIN LATERAL (
-        SELECT r.day_rate_centimes FROM app.project_attendance_pay_rates r
-         WHERE r.company_id = p_company AND r.employee_id = d.employee_id AND r.valid_from <= d.work_date
-         ORDER BY r.valid_from DESC LIMIT 1
-      ) r ON true
-     WHERE d.halves > 0 AND coalesce(r.day_rate_centimes, e.day_rate_centimes) > 0
+    SELECT employee_id, work_date, round(rate * halves::numeric / 2)::bigint
+      FROM priced WHERE rate > 0
   $$;
 ALTER FUNCTION app._project_attendance_days(uuid, uuid) OWNER TO app_owner;
 REVOKE ALL ON FUNCTION app._project_attendance_days(uuid, uuid) FROM PUBLIC, app_user;
@@ -326,14 +385,16 @@ CREATE FUNCTION app._project_labour(p_company uuid, p_project uuid)
         FROM production p
         LEFT JOIN public.run_step_totals t ON t.company_id = p_company AND t.run_id = p.run_id
                                         AND t.step_id = p.step_id AND t.employee_id = p.employee_id
+        CROSS JOIN LATERAL (
+          SELECT min(e.device_at) AS first_at, max(e.device_at) AS last_at
+            FROM public.step_events e
+           WHERE e.company_id = p_company AND e.run_id = p.run_id
+             AND e.step_id = p.step_id AND e.employee_id = p.employee_id
+        ) bounds
        WHERE p.labour_centimes > 0 AND EXISTS (
-         SELECT 1 FROM attendance a WHERE a.employee_id = p.employee_id AND EXISTS (
-           SELECT 1 FROM public.step_events e
-            WHERE e.company_id = p_company AND e.run_id = p.run_id
-              AND e.step_id = p.step_id AND e.employee_id = p.employee_id
-           HAVING min(e.device_at) < ((a.work_date + 1)::timestamp AT TIME ZONE 'Africa/Casablanca')
-              AND max(e.device_at) > (a.work_date::timestamp AT TIME ZONE 'Africa/Casablanca')
-         )
+         SELECT 1 FROM attendance a WHERE a.employee_id = p.employee_id
+            AND bounds.first_at < ((a.work_date + 1)::timestamp AT TIME ZONE 'Africa/Casablanca')
+            AND bounds.last_at > (a.work_date::timestamp AT TIME ZONE 'Africa/Casablanca')
        )
     ), live_runs AS (
       SELECT array_agg(DISTINCT a.run_id) AS ids FROM affected a WHERE a.closed_at IS NULL
@@ -348,7 +409,6 @@ CREATE FUNCTION app._project_labour(p_company uuid, p_project uuid)
         FROM affected a
        WHERE a.closed_at IS NOT NULL AND a.daily_labour IS NULL AND NOT EXISTS (
          SELECT 1 FROM historical h WHERE (h.run_id, h.step_id, h.employee_id) = (a.run_id, a.step_id, a.employee_id)
-           AND h.cost_centimes > 0
        )
     ), recorded_runs AS (
       SELECT array_agg(DISTINCT w.run_id) AS ids FROM use_recorded_weights w
@@ -360,13 +420,25 @@ CREATE FUNCTION app._project_labour(p_company uuid, p_project uuid)
       SELECT d.* FROM recorded_runs r
        CROSS JOIN LATERAL app._production_day_labour(p_company, r.ids) d
         JOIN use_recorded_weights w ON (w.run_id, w.step_id, w.employee_id) = (d.run_id, d.step_id, d.employee_id)
-    ), legacy_cumulative AS (
-      SELECT w.run_id, w.step_id, w.employee_id, w.work_date,
-             round(a.labour_centimes::numeric * sum(w.cost_centimes) OVER (grouped ORDER BY w.work_date)
-                   / NULLIF(sum(w.cost_centimes) OVER grouped, 0))::bigint AS cents
+    ), legacy_weights AS (
+      SELECT w.*, a.labour_centimes AS frozen,
+             CASE WHEN sum(w.cost_centimes) OVER grouped > 0 THEN w.cost_centimes::numeric ELSE 1::numeric END AS weight
         FROM weights w JOIN affected a ON (a.run_id, a.step_id, a.employee_id) = (w.run_id, w.step_id, w.employee_id)
        WHERE a.closed_at IS NOT NULL AND a.daily_labour IS NULL
       WINDOW grouped AS (PARTITION BY w.run_id, w.step_id, w.employee_id)
+    ), legacy_quotas AS (
+      SELECT w.*, w.frozen * w.weight AS numerator,
+             sum(w.weight) OVER (PARTITION BY w.run_id, w.step_id, w.employee_id) AS denominator
+        FROM legacy_weights w
+    ), legacy_parts AS (
+      SELECT q.*, div(q.numerator, q.denominator) AS base, mod(q.numerator, q.denominator) AS remainder
+        FROM legacy_quotas q
+    ), legacy_allocated AS (
+      SELECT p.employee_id, p.work_date,
+             (p.base + CASE WHEN row_number() OVER (grouped ORDER BY p.remainder DESC, p.work_date)
+                                  <= p.frozen - sum(p.base) OVER grouped THEN 1 ELSE 0 END)::bigint AS cents
+        FROM legacy_parts p
+      WINDOW grouped AS (PARTITION BY p.run_id, p.step_id, p.employee_id)
     ), daily_production AS (
       SELECT d.employee_id, d.work_date, d.cost_centimes FROM live_runs r
        CROSS JOIN LATERAL app._production_day_labour(p_company, r.ids) d
@@ -375,10 +447,8 @@ CREATE FUNCTION app._project_labour(p_company uuid, p_project uuid)
        CROSS JOIN LATERAL jsonb_each_text(a.daily_labour) d
        WHERE a.closed_at IS NOT NULL
       UNION ALL
-      -- The cumulative allocation preserves the frozen centimes, including the last rounding centime.
-      SELECT c.employee_id, c.work_date,
-             c.cents - lag(c.cents, 1, 0::bigint) OVER (PARTITION BY c.run_id, c.step_id, c.employee_id ORDER BY c.work_date)
-        FROM legacy_cumulative c WHERE c.cents IS NOT NULL
+      -- Allocate the leftover frozen centimes by descending fractional remainder, earliest day first on ties.
+      SELECT a.employee_id, a.work_date, a.cents FROM legacy_allocated a
     ), overlapping_production AS (
       SELECT coalesce(sum(d.cost_centimes), 0)::bigint AS cents
         FROM daily_production d
@@ -400,7 +470,7 @@ ALTER TYPE app.project_actuals
   ADD ATTRIBUTE timesheet_labour_centimes bigint,
   ADD ATTRIBUTE attendance_labour_centimes bigint;
 
--- Restated from 0730_cost_basis_switch_ledger_and_projects.sql:255; only labour consolidation is new.
+-- Restated from 0730_cost_basis_switch_ledger_and_projects.sql:255; only labour consolidation and the site AI wall are new.
 CREATE OR REPLACE FUNCTION app.project_actuals(p_project_id uuid) RETURNS app.project_actuals
   LANGUAGE plpgsql STABLE SECURITY DEFINER
   SET search_path = app, public, pg_temp
@@ -419,6 +489,11 @@ CREATE OR REPLACE FUNCTION app.project_actuals(p_project_id uuid) RETURNS app.pr
       FROM public.projects p WHERE p.company_id = v_company AND p.id = p_project_id;
     IF v_found IS NULL OR NOT app.can_see_project(p_project_id) THEN
       RAISE EXCEPTION 'not_found';
+    END IF;
+    IF app._payroll_ai_channel() AND EXISTS (
+      SELECT 1 FROM public.chantiers s WHERE s.company_id = v_company AND s.project_id = p_project_id
+    ) THEN
+      RAISE EXCEPTION 'forbidden_role';
     END IF;
 
     SELECT coalesce(-sum(m.value_centimes), 0)::bigint INTO res.materials_centimes

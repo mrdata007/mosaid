@@ -199,15 +199,18 @@ describe('RLS meta', () => {
 
   it('keeps the dated attendance rates private and forces the company policy on their owner', async () => {
     const table = await t.asAdmin((q) => q(`
-      SELECT c.relowner::regrole::text AS owner, c.relrowsecurity AS rls, c.relforcerowsecurity AS forced,
+      SELECT c.relname AS name, c.relowner::regrole::text AS owner, c.relrowsecurity AS rls, c.relforcerowsecurity AS forced,
              p.polroles = ARRAY['app_owner'::regrole::oid] AS owner_policy,
              has_any_column_privilege('app_user', c.oid, 'SELECT,INSERT,UPDATE,REFERENCES') AS app_columns,
              has_any_column_privilege('app_auth', c.oid, 'SELECT,INSERT,UPDATE,REFERENCES') AS auth_columns,
              has_column_privilege('app_user', 'public.run_step_totals', 'daily_labour', 'SELECT') AS dated_snapshot
         FROM pg_class c JOIN pg_policy p ON p.polrelid = c.oid
-       WHERE c.oid = 'app.project_attendance_pay_rates'::regclass`));
-    expect(table).toEqual([{ owner: 'app_owner', rls: true, forced: true, owner_policy: true,
-      app_columns: false, auth_columns: false, dated_snapshot: false }]);
+       WHERE c.oid IN ('app.project_attendance_pay_rates'::regclass, 'app.project_attendance_card_rates'::regclass)
+       ORDER BY c.relname`));
+    expect(table).toEqual(['project_attendance_card_rates', 'project_attendance_pay_rates'].map((name) => ({
+      name, owner: 'app_owner', rls: true, forced: true, owner_policy: true,
+      app_columns: false, auth_columns: false, dated_snapshot: false,
+    })));
   });
 
   // A view runs as its owner (app_owner, which bypasses RLS) unless security_invoker = true.

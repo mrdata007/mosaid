@@ -860,8 +860,18 @@ it('project actuals use validated attendance rates and exclude overlapping times
   await expect(q(analystCtx, LIST)).rejects.toThrow('forbidden_role');
   await expect(q(analystCtx, 'SELECT * FROM app.project_attendance_pay_rates')).rejects.toThrow('permission denied');
   expect(await actual(project, analystCtx)).toEqual({ labour: 52_000, total: 52_000 });
-  expect(await ai(owner, actualSql, [project])).toEqual([{ labour: 10_000, total: 10_000 }]);
-  expect(await actual(project, as(a, 'owner', connector))).toEqual({ labour: 10_000, total: 10_000 });
+  const connectorOwner = as(a, 'owner', connector);
+  await expect(ai(owner, actualSql, [project])).rejects.toThrow('forbidden_role');
+  await expect(actual(project, connectorOwner)).rejects.toThrow('forbidden_role');
+  await expect(ai(owner, 'SELECT app.project_sheet($1)', [project])).rejects.toThrow('forbidden_role');
+  await expect(q(connectorOwner, 'SELECT app.project_sheet($1)', [project])).rejects.toThrow('forbidden_role');
+
+  const { id: ordinaryProject } = await one<{ id: string }>(owner,
+    "SELECT app.create_project('Projet hors chantier fictif', 'placeholder:web')::text AS id");
+  const ordinaryLine = await log(ordinaryProject, '2026-01-15', 60);
+  await q(owner, 'SELECT app.timesheet_validate($1::uuid[])', [[ordinaryLine]]);
+  expect(await ai(owner, actualSql, [ordinaryProject])).toEqual([{ labour: 4_000, total: 4_000 }]);
+  expect(await actual(ordinaryProject, connectorOwner)).toEqual({ labour: 4_000, total: 4_000 });
   await expect(actual(project, as(b, 'owner'))).rejects.toThrow('not_found');
 
   await q(owner, "SELECT app.correct_attendance_day_once($1, $2, 'absent', NULL, NULL, $3)",
@@ -923,4 +933,94 @@ it('freezes production costs by Casablanca day and replaces only the payable day
     .toEqual({ minutes: 60, labour: 6_002 });
   expect(await actual()).toEqual(expected);
   expect(await actual(legacyProject)).toEqual(expectedLegacy);
+});
+
+
+it.each(['monthly terms', 'no payroll terms'] as const)('keeps prior work-month card rates with %s', async (kind) => {
+  const company = kind === 'monthly terms' ? a : off;
+  const owner = as(company, 'owner');
+  const earliest = await site(company, 'Chantier fictif avant historique');
+  const previous = await site(company, 'Chantier fictif du mois précédent');
+  const current = await site(company, 'Chantier fictif du mois en cours');
+  const emp = await employee(company, 'Ouvrier fictif au tarif de carte');
+  const dates = await one<{ earliest: string; previous: string; current: string }>(owner, `
+    SELECT (date_trunc('month', now() AT TIME ZONE 'Africa/Casablanca') - interval '2 months')::date::text AS earliest,
+           (date_trunc('month', now() AT TIME ZONE 'Africa/Casablanca') - interval '1 month')::date::text AS previous,
+           date_trunc('month', now() AT TIME ZONE 'Africa/Casablanca')::date::text AS current`);
+  if (kind === 'monthly terms') await terms(as(company, 'rh'), emp, dates.previous, 'mois', 450_000, 'manual');
+
+  const setRate = (rate: number) => q(owner, 'SELECT app.save_employee($1::jsonb)',
+    [JSON.stringify({ id: emp, day_rate_centimes: rate })]);
+  await setRate(9_000);
+  // Move the first recorded card rate into the preceding month without changing the server clock.
+  // The guard also lets this fixture exercise the same monetary assertion on the old schema.
+  if ((await admin<{ enabled: boolean }>(
+    "SELECT to_regclass('app.project_attendance_card_rates') IS NOT NULL AS enabled"))[0]!.enabled) {
+    expect(await admin(`
+      UPDATE app.project_attendance_card_rates SET valid_from = $3
+       WHERE company_id = $1 AND employee_id = $2 AND valid_from = $4
+       RETURNING day_rate_centimes::int AS rate`, [company.companyId, emp, dates.previous, dates.current]))
+      .toEqual([{ rate: 9_000 }]);
+  }
+  await sheet(company, earliest, dates.earliest, [{ emp, state: 'present' }]);
+  await sheet(company, previous, dates.previous, [{ emp, state: 'present' }]);
+  const actual = (project: string) => one<{ labour: number }>(owner,
+    'SELECT labour_centimes::int AS labour FROM app.project_actuals($1)', [project]);
+  expect(await actual(previous)).toEqual({ labour: 9_000 });
+
+  await setRate(15_000);
+  await sheet(company, current, dates.current, [{ emp, state: 'present' }]);
+  expect(await actual(previous)).toEqual({ labour: 9_000 });
+  expect(await actual(earliest)).toEqual({ labour: 9_000 });
+  expect(await actual(current)).toEqual({ labour: 15_000 });
+});
+
+it.each([
+  { label: 'uneven recorded costs with a tied remainder', hourly: 100, frozen: 102, minutes: [60, 60, 180], expected: [21, 20, 61] },
+  { label: 'zero recorded costs', hourly: 0, frozen: 100, minutes: [60, 60, 60], expected: [34, 33, 33] },
+])('allocates a three-day legacy freeze by largest remainder with $label', async ({ hourly, frozen, minutes, expected }) => {
+  const owner = as(a, 'owner');
+  const project = await site(a, 'Chantier de production historique sur trois jours');
+  const prod = await seedProduction(t, a.companyId);
+  await terms(as(a, 'rh'), prod.e1, '2026-04-01', 'jour', 12_000, 'attendance');
+  await q(owner, 'SELECT app.set_employee_hourly_cost($1, $2)', [prod.e1, hourly]);
+  const { id: run } = await one<{ id: string }>(owner,
+    'SELECT app.create_production_run($1, 1, $2)::text AS id', [prod.product, project]);
+
+  const dates = ['2026-04-15', '2026-04-16', '2026-04-17'];
+  for (const [idx, date] of dates.entries()) {
+    const start = Date.parse(`${date}T08:00:00Z`);
+    for (const [kind, at] of [['start', start], ['finish', start + minutes[idx]! * 60_000]] as const) {
+      await q(as(a, 'worker'), 'SELECT app.record_step_event($1, $2, $3, $4, $5::app.step_event_kind, $6::timestamptz)',
+        [randomUUID(), run, prod.s1, prod.e1, kind, new Date(at).toISOString()]);
+    }
+  }
+  await acceptPendingSteps(t, as(a, 'office'), run);
+
+  await t.asAdmin(async (x) => {
+    await x(`INSERT INTO run_step_totals (company_id, run_id, step_id, employee_id, minutes, labour_centimes)
+             VALUES ($1, $2, $3, $4, $5, $6)`,
+      [a.companyId, run, prod.s1, prod.e1, minutes.reduce((sum, m) => sum + m, 0), frozen]);
+    await x(`UPDATE production_runs SET status = 'closed', closed_by = $2, closed_at = now() WHERE id = $1`, [run, owner.userId]);
+  });
+
+  const actual = () => one<{ production: number; attendance: number; labour: number }>(owner, `
+    SELECT step_labour_centimes::int AS production, attendance_labour_centimes::int AS attendance,
+           labour_centimes::int AS labour FROM app.project_actuals($1)`, [project]);
+  expect(await actual()).toEqual({ production: frozen, attendance: 0, labour: frozen });
+
+  const allocation: number[] = [];
+  for (const [idx, date] of dates.entries()) {
+    const day = await sheet(a, project, date, [{ emp: prod.e1, state: 'present' }]);
+    const cost = await actual();
+    expect(cost).toEqual({ production: frozen - expected[idx]!, attendance: 12_000, labour: frozen - expected[idx]! + 12_000 });
+    allocation.push(frozen - cost.production);
+    if (idx < dates.length - 1) {
+      await q(owner, "SELECT app.correct_attendance_day_once($1, $2, 'absent', NULL, NULL, $3)",
+        [randomUUID(), day.days[0], 'Correction fictive']);
+      expect(await actual()).toEqual({ production: frozen, attendance: 0, labour: frozen });
+    }
+  }
+  expect(allocation).toEqual(expected);
+  expect(allocation.reduce((sum, n) => sum + n, 0)).toBe(frozen);
 });

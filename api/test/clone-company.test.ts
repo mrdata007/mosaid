@@ -456,6 +456,10 @@ it('copies the business graph and files, provisions an independent test seat, an
     'SELECT count(*)::int AS n FROM app.project_attendance_pay_rates WHERE company_id = $1', [company]);
   expect(await projectedRates(sourceId)).toEqual({ n: 1 });
   expect(await projectedRates(id)).toEqual({ n: 0 });
+  const cardRates = (company: string) => one<{ n: number }>(
+    'SELECT count(*)::int AS n FROM app.project_attendance_card_rates WHERE company_id = $1 AND day_rate_centimes > 0', [company]);
+  expect(await cardRates(sourceId)).toEqual({ n: 1 });
+  expect(await cardRates(id)).toEqual({ n: 0 });
   const snapshots = (company: string) => one<{ rows: number; dated: number }>(
     'SELECT count(*)::int AS rows, count(daily_labour)::int AS dated FROM run_step_totals WHERE company_id = $1', [company]);
   expect(await snapshots(sourceId)).toEqual({ rows: 1, dated: 1 });
