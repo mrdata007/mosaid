@@ -106,12 +106,14 @@ test('A3: on a 375 px phone fields stack label above input and unfocused inputs 
   const inputBox = (await input.boundingBox())!;
   // Label stacked above input (single column) and input gets real width
   expect(inputBox.y).toBeGreaterThanOrEqual(labelBox.y + labelBox.height - 1);
-  // ...and fills its field (full width of its cell, 1 px for rounding): a fixed pixel floor was wrong because the desktop
-  // project (not a touch phone) keeps a ~15 px classic scrollbar, so the same 375 px layout is 360 px wide there.
+  // ...and gets real width, measured against the page width the browser really has (a fixed 220 px floor was wrong:
+  // the desktop project is not a touch phone and keeps a ~15 px classic scrollbar, so 375 px is 360 px of page there).
+  // The first field is a many-to-one, so the input shares its row with a ~45 px button: the field is full width,
+  // the input takes the rest, at least 55 % of the page.
+  const pageWidth = await page.evaluate(() => document.documentElement.clientWidth);
   const fieldBox = (await firstField.boundingBox())!;
-  expect(inputBox.width).toBeGreaterThanOrEqual(fieldBox.width - 1);
-  // The field itself is a real column of the phone, not squeezed: at least 55 % of the viewport width.
-  expect(fieldBox.width).toBeGreaterThan(375 * 0.55);
+  expect(fieldBox.width).toBeGreaterThan(pageWidth * 0.7);
+  expect(inputBox.width).toBeGreaterThan(pageWidth * 0.55);
   // Visible 1px border when unfocused (light and dark mode)
   for (const theme of ['light', 'dark'] as const) {
     await page.evaluate((t) => document.documentElement.setAttribute('data-theme', t), theme);
