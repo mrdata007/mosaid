@@ -6,6 +6,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { isPayrollOp, PAYROLL_C8_OPS } from '@erp/contract';
 import { seedCompany, type SeededCompany } from '../../db/src/seed.js';
 import { createTestDb, payrollNoEarlierPay, type TestDb } from '../../db/src/testing.js';
+import { dbSessions, sha256hex } from '../src/auth/session.js';
 import type { DbPool } from '../src/db.js';
 import { ApiError } from '../src/errors.js';
 import { runOp, type ExecDeps } from '../src/executor.js';
@@ -18,7 +19,8 @@ import {
 } from '../src/payroll/bank-file.js';
 import { REGISTRY } from '../src/registry/index.js';
 import { buildServer } from '../src/server.js';
-import { fakeSessions, poolFor, testConfig } from './helpers.js';
+import { codeFor, enrolAndLogin, ownerPhone, post } from './auth-helpers.js';
+import { bearer, fakeSessions, poolFor, testConfig } from './helpers.js';
 
 const MASTER_HEX = '00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff';
 const MASTER: MasterKey = { id: 'test-c8', key: Buffer.from(MASTER_HEX, 'hex') };
@@ -340,13 +342,38 @@ describe('C8 HTTP endpoints and executor integration', () => {
     }
   });
 
-  it('HTTP transfer-file refuses missing beneficiary RIB naming the person, then succeeds once RIB is set', async () => {
-    const app = buildServer({ db: pool, config: testConfig({ filesMasterKey: MASTER }), sessions: exec.sessions, now: exec.now });
+  it('HTTP transfer-file asks for an expired PIN before looking up the run', async () => {
+    const app = buildServer({ db: pool, config: testConfig(), sessions: exec.sessions, now: exec.now });
     try {
+      const res = await app.inject({
+        method: 'POST',
+        url: `/v1/payroll/runs/${randomUUID()}/transfer-file`,
+        headers: bearer(tokens.rh),
+        payload: { format: 'csv' },
+      });
+      expect(res.statusCode).toBe(401);
+      expect(res.json()).toEqual({ code: 'pin_required' });
+    } finally {
+      await app.close();
+    }
+  });
+
+  it('HTTP transfer-file refuses missing beneficiary RIB naming the person, then succeeds once RIB is set', async () => {
+    const app = buildServer({
+      db: pool, config: testConfig({ filesMasterKey: MASTER }), now: exec.now,
+      sessions: async (conn, token) => (await exec.sessions(conn, token)) ?? dbSessions(conn, token),
+    });
+    try {
+      const owner = await ownerPhone(t, app, c.companyId, c.userIds.owner, '483920');
+      const pin = '592847';
+      const code = await codeFor(app, owner.token!, c.userIds.rh);
+      const rh = await enrolAndLogin(app, code, pin);
+      const token = rh.token!;
+      const tokenHash = sha256hex(token);
       const badRes = await app.inject({
         method: 'POST',
         url: `/v1/payroll/runs/${runId}/transfer-file`,
-        headers: { 'x-mosaid-web': '1', authorization: `Bearer ${tokens.rh}` },
+        headers: bearer(tokens.rhFresh),
         payload: { format: 'simt34', bankAccountId: bankId, executionDate: '2026-03-31' },
       });
       expect(badRes.statusCode).toBe(409);
@@ -359,7 +386,7 @@ describe('C8 HTTP endpoints and executor integration', () => {
       const invRes = await app.inject({
         method: 'POST',
         url: `/v1/payroll/runs/${runId}/transfer-file`,
-        headers: { 'x-mosaid-web': '1', authorization: `Bearer ${tokens.rh}` },
+        headers: bearer(tokens.rhFresh),
         payload: { format: 'simt34', bankAccountId: bankId, executionDate: '2026-03-31' },
       });
       expect(invRes.statusCode).toBe(409);
@@ -373,7 +400,7 @@ describe('C8 HTTP endpoints and executor integration', () => {
       const noCodeSimt = await app.inject({
         method: 'POST',
         url: `/v1/payroll/runs/${runId}/transfer-file`,
-        headers: { 'x-mosaid-web': '1', authorization: `Bearer ${tokens.rh}` },
+        headers: bearer(tokens.rhFresh),
         payload: { format: 'simt34', bankAccountId: bankId, executionDate: '2026-03-31' },
       });
       expect(noCodeSimt.statusCode).toBe(409);
@@ -383,7 +410,7 @@ describe('C8 HTTP endpoints and executor integration', () => {
       const pastDateRes = await app.inject({
         method: 'POST',
         url: `/v1/payroll/runs/${runId}/transfer-file`,
-        headers: { 'x-mosaid-web': '1', authorization: `Bearer ${tokens.rh}` },
+        headers: bearer(tokens.rhFresh),
         payload: { format: 'csv', bankAccountId: bankId, executionDate: '2026-03-30' },
       });
       expect(pastDateRes.statusCode).toBe(400);
@@ -392,7 +419,7 @@ describe('C8 HTTP endpoints and executor integration', () => {
       const csvRes = await app.inject({
         method: 'POST',
         url: `/v1/payroll/runs/${runId}/transfer-file`,
-        headers: { 'x-mosaid-web': '1', authorization: `Bearer ${tokens.rh}` },
+        headers: bearer(token),
         payload: {
           format: 'csv',
           bankAccountId: bankId,
@@ -405,6 +432,10 @@ describe('C8 HTTP endpoints and executor integration', () => {
       expect(csvRes.body).toContain('Salma RIB Valide');
       expect(csvRes.body).toContain('Rachid Sans Rib');
       expect(csvRes.body).not.toContain('Hassan Especes');
+      const renewed = await t.asAdmin((q) =>
+        q('SELECT step_up_renewed_at IS NOT NULL AS renewed FROM auth.sessions WHERE token_hash = $1', [tokenHash]),
+      );
+      expect(renewed).toEqual([{ renewed: true }]);
 
       // Configure dedicated SIMT emitter code in payroll_settings.
       await runOp(exec, REGISTRY.get('payroll.settings_set')!, tokens.rh, {
@@ -423,10 +454,11 @@ describe('C8 HTTP endpoints and executor integration', () => {
       });
 
       // Second export without confirmReissue is refused (409 transfer_exists) with last batch date and total.
+      await t.asAdmin((q) => q(`UPDATE auth.sessions SET step_up_renewed_at = now() - interval '10 minutes' WHERE token_hash = $1`, [tokenHash]));
       const dupSimt = await app.inject({
         method: 'POST',
         url: `/v1/payroll/runs/${runId}/transfer-file`,
-        headers: { 'x-mosaid-web': '1', authorization: `Bearer ${tokens.rh}` },
+        headers: bearer(token),
         payload: { format: 'simt34', bankAccountId: bankId, executionDate: '2026-03-31' },
       });
       expect(dupSimt.statusCode).toBe(409);
@@ -435,14 +467,29 @@ describe('C8 HTTP endpoints and executor integration', () => {
       expect(dupBody.lastBatchDate).toMatch(/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/);
       expect(dupBody.lastBatchTotalCentimes).toBeGreaterThan(0);
 
-      // Re-export WITH confirmReissue: true succeeds with SM4242.
-      const simtRes = await app.inject({
+      const reissue = () => app.inject({
         method: 'POST',
         url: `/v1/payroll/runs/${runId}/transfer-file`,
-        headers: { 'x-mosaid-web': '1', authorization: `Bearer ${tokens.rh}` },
+        headers: bearer(token),
         payload: { format: 'simt34', bankAccountId: bankId, executionDate: '2026-03-31', confirmReissue: true },
       });
-      expect(simtRes.statusCode, simtRes.body).toBe(200);
+      const refused = await reissue();
+      expect(refused.statusCode).toBe(401);
+      expect(refused.json()).toEqual({ code: 'pin_required' });
+      expect(refused.headers['content-disposition']).toBeUndefined();
+      const renewalStillOld = await t.asAdmin((q) =>
+        q(`SELECT step_up_renewed_at < now() - interval '5 minutes' AS unchanged FROM auth.sessions WHERE token_hash = $1`, [tokenHash]),
+      );
+      expect(renewalStillOld).toEqual([{ unchanged: true }]);
+
+      expect(await post(app, '/v1/auth/step-up', { pin }, token)).toEqual({ status: 200, body: { ok: true } });
+      // Both requests share one newly typed PIN. The run lock permits only one reissue.
+      const issued = await Promise.all([reissue(), reissue()]);
+      expect(issued.map((res) => res.statusCode).sort()).toEqual([200, 401]);
+      const refusedReplay = issued.find((res) => res.statusCode === 401)!;
+      expect(refusedReplay.json()).toEqual({ code: 'pin_required' });
+      expect(refusedReplay.headers['content-disposition']).toBeUndefined();
+      const simtRes = issued.find((res) => res.statusCode === 200)!;
       expect(simtRes.headers['content-type']).toContain('text/plain');
       const simtLines = simtRes.rawPayload.toString('ascii').split('\r\n').filter(Boolean);
       expect(simtLines).toHaveLength(4); // header + 2 virement employees (not Hassan Especes) + trailer
@@ -473,7 +520,7 @@ describe('C8 HTTP endpoints and executor integration', () => {
       const paidRes = await app.inject({
         method: 'POST',
         url: `/v1/payroll/runs/${runId}/transfer-file`,
-        headers: { 'x-mosaid-web': '1', authorization: `Bearer ${tokens.rh}` },
+        headers: bearer(tokens.rhFresh),
         payload: { format: 'csv', bankAccountId: bankId, executionDate: '2026-03-31', confirmReissue: true },
       });
       expect(paidRes.statusCode).toBe(409);
@@ -536,7 +583,7 @@ describe('C8 HTTP endpoints and executor integration', () => {
       const res = await app.inject({
         method: 'POST',
         url: `/v1/payroll/runs/${runApr}/transfer-file`,
-        headers: { 'x-mosaid-web': '1', authorization: `Bearer ${tokens.rh}` },
+        headers: bearer(tokens.rhFresh),
         payload: { format: 'csv', bankAccountId: bankId, executionDate: '2026-03-31' },
       });
       expect(paidBetween).toBe(true);

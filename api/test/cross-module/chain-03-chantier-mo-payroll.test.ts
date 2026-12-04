@@ -490,6 +490,18 @@ describe('chain 3: site + manufacturing order + pointage -> site costing -> payr
     expect((await ledgerStep()).entries).toEqual([]);
   });
 
+  it('step 9a: confirming a reissue without a new PIN leaves the transfer batch unchanged', async () => {
+    const res = await app.inject({
+      method: 'POST', url: `/v1/payroll/runs/${runId}/transfer-file`, headers: bearer(tok('rh')),
+      payload: { format: 'csv', bankAccountId: bankId, executionDate: today, confirmReissue: true },
+    });
+    expect(res.statusCode).toBe(401);
+    expect(res.json()).toEqual({ code: 'pin_required' });
+    expect(res.headers['content-disposition']).toBeUndefined();
+    expect(await data<unknown[]>('payroll.transfer_batches_list', tok('rh'), { runId })).toHaveLength(1);
+    expect((await ledgerStep()).entries).toEqual([]);
+  });
+
   it('step 10: a wage payment beyond what is due is blocked (400 over_allocated); nothing paid, nothing posted', async () => {
     const owner = tok('owner');
     const summary = await data<{ totals: { wages: { dueCentimes: number; paidCentimes: number; remainingCentimes: number } } }>('payroll.run_payments_list', owner, { runId });

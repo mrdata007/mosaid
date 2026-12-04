@@ -17,6 +17,8 @@ import { useTranslation } from 'react-i18next';
 import { ApiFailure, failureFromAnswer } from '../../api/errors';
 import { useApiClient, useOp } from '../../api/query';
 import { apiBase } from '../../api/transport';
+import { useSession, type SessionValue } from '../../auth/session';
+import { withStepUp } from '../../auth/step-up';
 import { formatMoney } from '../../i18n/format';
 import { Money } from '../../i18n/Money';
 import { usePermissions } from '../../shell/context';
@@ -75,7 +77,7 @@ function parseTransferExistsConflict(answer: unknown, detail?: string): { lastBa
   return { lastBatchDate, lastBatchTotalCentimes };
 }
 
-function usePayrollDownload() {
+function usePayrollDownload(session?: Pick<SessionValue, 'requestStepUp'>) {
   const queryClient = useQueryClient();
   const toast = useToast();
   const [busy, setBusy] = useState(false);
@@ -86,15 +88,23 @@ function usePayrollDownload() {
     setBusy(true);
     setRefusal(null);
     try {
-      const res = await fetch(apiBase() + path, {
-        method: 'POST',
-        credentials: 'same-origin',
-        cache: 'no-store',
-        headers: { 'X-Mosaid-Web': '1', 'Content-Type': 'application/json' },
-        body: JSON.stringify(body),
-      });
+      const request = async () => {
+        const res = await fetch(apiBase() + path, {
+          method: 'POST',
+          credentials: 'same-origin',
+          cache: 'no-store',
+          headers: { 'X-Mosaid-Web': '1', 'Content-Type': 'application/json' },
+          body: JSON.stringify(body),
+        });
+        const answer: unknown = res.ok ? null : await res.json().catch(() => null);
+        if (session && res.status === 401) {
+          const err = failureFromAnswer(res.status, answer);
+          if (err.code === 'pin_required') throw err;
+        }
+        return { res, answer };
+      };
+      const { res, answer } = session ? await withStepUp(session, request) : await request();
       if (!res.ok) {
-        const answer = await res.json().catch(() => null);
         const err = failureFromAnswer(res.status, answer);
         const code = refusalOf(err);
         const detail = refusalDetailOf(err);
@@ -164,7 +174,7 @@ export function TransferFileDialog({ runId, onClose }: { runId: string; onClose:
     'employee_name', 'rib', 'amount', 'reference', 'motif', 'execution_date',
   ]);
   const [problem, setProblem] = useState<string | null>(null);
-  const dl = usePayrollDownload();
+  const dl = usePayrollDownload(useSession());
 
   const chosenBank = bankId || defaultBank;
   const chosenDate = execDate || serverToday;
