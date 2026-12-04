@@ -30,7 +30,7 @@ import type { DbPool } from '../../src/db.js';
 import type { Session, SessionResolver } from '../../src/executor.js';
 import type { MasterKey } from '../../src/files/crypto.js';
 import { buildServer } from '../../src/server.js';
-import { bearer, poolFor, testConfig, mirrorSessions } from '../helpers.js';
+import { bearer, poolFor, testConfig } from '../helpers.js';
 
 const MASTER: MasterKey = { id: 'test-chain-03', key: Buffer.alloc(32, 3) };
 // Valid Moroccan RIBs (mod 97), invented (same fictitious values as api/test/payroll-c8.test.ts / payroll-pay-profile).
@@ -182,7 +182,7 @@ beforeAll(async () => {
   });
   dir = mkdtempSync(join(tmpdir(), 'erp-chain-03-'));
   pool = poolFor(t, 4);
-  app = buildServer({ db: pool, config: testConfig({ filesDir: dir, filesMasterKey: MASTER }), sessions: mirrorSessions(sessions) });
+  app = buildServer({ db: pool, config: testConfig({ filesDir: dir, filesMasterKey: MASTER }), sessions });
   await app.ready();
 }, 300_000);
 
