@@ -488,6 +488,8 @@ CREATE FUNCTION app.inbox_hr_route(p_item uuid) RETURNS uuid
 
 -- Server-side gatekeeper page loader (app_auth only): returns pages + wrapped company key ONLY
 -- while hr_gate = 'pending' and not binned, so member uploads can be gated locally without AI.
+-- Fable re-check (head 34df49d3): also returns the public-link sender's type tile and file name
+-- (external_sender), so the gate timer judges a public item on the same inputs as the inline gate.
 CREATE FUNCTION auth.inbox_item_gate_pages(p_item uuid)
   RETURNS TABLE (
     company_id uuid,
@@ -496,7 +498,9 @@ CREATE FUNCTION auth.inbox_item_gate_pages(p_item uuid)
     mime text,
     key_id uuid,
     wrapped_key text,
-    note text
+    note text,
+    type_tile text,
+    filename text
   )
   LANGUAGE plpgsql STABLE SECURITY DEFINER
   SET search_path = auth, app, public, pg_temp
@@ -527,7 +531,8 @@ CREATE FUNCTION auth.inbox_item_gate_pages(p_item uuid)
             set_config('app.user_id', v_actor::text, true),
             set_config('app.device_id', '', true);
     RETURN QUERY
-      SELECT f.company_id, f.file_id, f.page_no, fl.mime, k.id, k.wrapped_key, r.note
+      SELECT f.company_id, f.file_id, f.page_no, fl.mime, k.id, k.wrapped_key, r.note,
+             r.external_sender ->> 'typeTile', r.external_sender ->> 'filename'
         FROM public.inbox_item_files f
         JOIN public.files fl ON fl.company_id = f.company_id AND fl.id = f.file_id
         JOIN public.company_file_keys k ON k.company_id = fl.company_id AND k.id = fl.key_id

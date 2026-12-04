@@ -6,7 +6,9 @@ import type { DbPool } from '../db.js';
 import { inTransaction } from '../executor.js';
 import { decryptStream, unwrapKey, type MasterKey } from '../files/crypto.js';
 import type { FileStore } from '../files/store.js';
-import { evaluateHrGatePages, type HrGatePage, type HrTerm, type LocalOcrHook } from './hr-gatekeeper.js';
+import { evaluateHrGatePages, type HrGatePage, type HrTerm, type LocalOcrHook, type PublicDocTypeTile } from './hr-gatekeeper.js';
+
+const TILES: ReadonlySet<string> = new Set<PublicDocTypeTile>(['facture', 'bon_livraison', 'document_rh', 'autre']);
 
 interface GatePageRow {
   company_id: string;
@@ -16,6 +18,8 @@ interface GatePageRow {
   key_id: string;
   wrapped_key: string;
   note: string | null;
+  type_tile: string | null;
+  filename: string | null;
 }
 
 async function collect(it: AsyncIterable<Buffer>): Promise<Buffer> {
@@ -43,7 +47,7 @@ export async function runMemberInboxHrGate(deps: MemberInboxGateDeps): Promise<s
   const rows = await inTransaction(deps.pool, async (conn) => {
     await conn.query('SET LOCAL ROLE app_auth');
     return conn.query<GatePageRow>(
-      `SELECT company_id::text, file_id::text, page_no, mime, key_id::text, wrapped_key, note
+      `SELECT company_id::text, file_id::text, page_no, mime, key_id::text, wrapped_key, note, type_tile, filename
          FROM auth.inbox_item_gate_pages($1::uuid)`,
       [deps.itemId],
     );
@@ -74,7 +78,11 @@ export async function runMemberInboxHrGate(deps: MemberInboxGateDeps): Promise<s
     return conn.query<HrTerm>('SELECT term, lang, strength FROM auth.inbox_hr_terms_list()');
   });
 
+  // Same inputs as the inline public-link gate (inbox-upload.ts): the sender's type tile and file name.
+  const tile = rows[0]!.type_tile;
   const verdict = await evaluateHrGatePages({
+    typeTile: tile && TILES.has(tile) ? (tile as PublicDocTypeTile) : null,
+    filename: rows[0]!.filename,
     note: rows[0]!.note,
     pages,
     terms,
