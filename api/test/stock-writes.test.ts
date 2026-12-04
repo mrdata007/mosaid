@@ -14,7 +14,7 @@ import type { DbPool } from '../src/db.js';
 import type { Session, SessionResolver } from '../src/executor.js';
 import { mapDbError } from '../src/errors.js';
 import { buildServer } from '../src/server.js';
-import { bearer, poolFor, testConfig } from './helpers.js';
+import { bearer, poolFor, testConfig, mirrorSessions } from './helpers.js';
 
 let t: TestDb;
 let L: InvoicingCo;
@@ -74,7 +74,7 @@ beforeAll(async () => {
   });
   pool = poolFor(t, 4);
   filesDir = mkdtempSync(join(tmpdir(), 'erp-stock-pv-'));
-  app = buildServer({ db: pool, config: testConfig({ filesDir }), sessions });
+  app = buildServer({ db: pool, config: testConfig({ filesDir }), sessions: mirrorSessions(sessions) });
   await app.ready();
 });
 afterAll(async () => {

@@ -11,7 +11,7 @@ import { seedInvoicing, type InvoicingCo } from '../../db/test/fixtures/invoicin
 import type { DbPool } from '../src/db.js';
 import type { Session, SessionResolver } from '../src/executor.js';
 import { buildServer } from '../src/server.js';
-import { bearer, poolFor, testConfig } from './helpers.js';
+import { bearer, poolFor, testConfig, mirrorSessions } from './helpers.js';
 
 let t: TestDb;
 let L: InvoicingCo;
@@ -67,7 +67,7 @@ beforeAll(async () => {
   lot = (await sql<{ id: string }>(`INSERT INTO batches (company_id, item_id, batch_number) VALUES ($1, $2, 'LOT-1') RETURNING id::text AS id`, [L.co.companyId, glue]))[0]!.id;
   await t.asUser(L.as('owner'), (q) => q(`SELECT app.post_stock_movement($1, $2, $3, 'opening', 5, 5000, 'test', NULL)`, [glue, L.cat.warehouse, lot]));
   pool = poolFor(t, 4);
-  app = buildServer({ db: pool, config: testConfig(), sessions });
+  app = buildServer({ db: pool, config: testConfig(), sessions: mirrorSessions(sessions) });
   await app.ready();
 });
 afterAll(async () => {

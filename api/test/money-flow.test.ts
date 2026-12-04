@@ -9,7 +9,7 @@ import { approveInvoiceText, createInvoice, postInvoice, seedInvoicing, type Inv
 import type { DbPool } from '../src/db.js';
 import type { Session, SessionResolver } from '../src/executor.js';
 import { buildServer } from '../src/server.js';
-import { bearer, poolFor, testConfig } from './helpers.js';
+import { bearer, poolFor, testConfig, mirrorSessions } from './helpers.js';
 import { dbTodayAwayFromMidnight } from '../../db/test/fixtures/db-day.js';
 
 let t: TestDb;
@@ -51,7 +51,7 @@ beforeAll(async () => {
   B = await seedInvoicing(t, 'Atelier B', { live: true });
   for (const c of [L, B]) await t.asUser(c.as('owner'), (q) => q('SELECT app.set_company_prices_include_vat(false)'));
   pool = poolFor(t, 4);
-  app = buildServer({ db: pool, config: testConfig(), sessions });
+  app = buildServer({ db: pool, config: testConfig(), sessions: mirrorSessions(sessions) });
   await app.ready();
   inv = await postedInvoice(L, 50000); // TTC 120000
 });
@@ -319,7 +319,7 @@ it('reads the original warning after a 503 on a committed MAD 24,000 bill withou
   const doc = await confirmedSupplierBill(c, 2400000, day);
   const clientEventId = randomUUID();
   let reads = 0;
-  const server = buildServer({ db: pool, config: testConfig(), sessions });
+  const server = buildServer({ db: pool, config: testConfig(), sessions: mirrorSessions(sessions) });
   server.addHook('onRequest', async (req, reply) => {
     if (req.url === '/v1/op/payments.write_warning' && ++reads === 1) return reply.code(503).send();
   });

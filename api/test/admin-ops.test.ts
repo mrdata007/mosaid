@@ -14,7 +14,7 @@ import type { DbPool } from '../src/db.js';
 import type { Session, SessionResolver } from '../src/executor.js';
 import { parseMasterKey } from '../src/files/crypto.js';
 import { buildServer } from '../src/server.js';
-import { bearer, poolFor, testConfig } from './helpers.js';
+import { bearer, poolFor, testConfig, mirrorSessions } from './helpers.js';
 
 let t: TestDb;
 let A: InvoicingCo;
@@ -80,7 +80,7 @@ beforeAll(async () => {
   B = await seedInvoicing(t, 'Admin ops B');
   dir = mkdtempSync(join(tmpdir(), 'erp-admin-ops-'));
   pool = poolFor(t, 4);
-  app = buildServer({ db: pool, config: testConfig({ filesDir: dir, filesMasterKey: parseMasterKey(randomBytes(32).toString('base64'), 't1')! }), sessions });
+  app = buildServer({ db: pool, config: testConfig({ filesDir: dir, filesMasterKey: parseMasterKey(randomBytes(32).toString('base64'), 't1')! }), sessions: mirrorSessions(sessions) });
   await app.ready();
 });
 afterAll(async () => {
@@ -174,9 +174,9 @@ describe('company.legal_get / company.set_legal_details', () => {
 });
 
 describe('people.rename / people.set_face', () => {
-  it('happy with a fresh PIN; a stale PIN -> 401 pin_required', async () => {
+  it('rename: no PIN (2026-12-04), a stale PIN renames; set_face: happy with a fresh PIN', async () => {
     const u = await newMember(A, 'ventes', 'Hind');
-    expect(code(await op('people.rename', tok(A, 'owner', false), { userId: u, displayName: 'Hind B' }))).toEqual([401, 'pin_required']);
+    expect(await data('people.rename', tok(A, 'owner', false), { userId: u, displayName: 'Hind B' })).toEqual({ ok: true });
     expect(await data('people.rename', tok(A, 'admin'), { userId: u, displayName: 'Hind B' })).toEqual({ ok: true });
     const face = randomUUID();
     expect(await upload(tok(A, 'owner'), face, 'face')).toBe(200);
@@ -297,7 +297,10 @@ describe('enrolments.list / enrolments.cancel', () => {
     expect(code(await op('enrolments.cancel', tok(B, 'owner'), { enrolmentId: id }))).toEqual([404, 'not_found']);
     expect((await data<{ id: string }[]>('enrolments.list', tok(B, 'owner'))).some((r) => r.id === id)).toBe(false);
     expect(code(await op('enrolments.cancel', tok(A, 'owner'), { enrolmentId: 'x' }))).toEqual([400, 'invalid_input']);
-    expect(code(await op('enrolments.cancel', tok(A, 'owner', false), { enrolmentId: id }))).toEqual([401, 'pin_required']);
+    // PIN reduction 2026-12-04: withdrawing an unused code asks no PIN: a stale PIN cancels another open code.
+    const id2 = await create(A, u, randomBytes(32).toString('hex'));
+    expect(await data('enrolments.cancel', tok(A, 'owner', false), { enrolmentId: id2 })).toEqual({ ok: true });
+    expect((await data<{ id: string }[]>('enrolments.list', tok(A, 'owner'))).some((r) => r.id === id2)).toBe(false);
     await readOnly(A);
     try {
       expect((await op('enrolments.list', tok(A, 'owner'))).status).toBe(200);

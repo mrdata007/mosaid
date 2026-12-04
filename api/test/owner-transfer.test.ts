@@ -5,7 +5,7 @@ import { createTestDb, type TestDb } from '../../db/src/testing.js';
 import type { DbPool } from '../src/db.js';
 import type { Session, SessionResolver } from '../src/executor.js';
 import { buildServer } from '../src/server.js';
-import { bearer, poolFor, testConfig } from './helpers.js';
+import { bearer, poolFor, testConfig, mirrorSessions } from './helpers.js';
 
 let t: TestDb;
 let A: SeededCompany;
@@ -44,7 +44,7 @@ beforeAll(async () => {
     }
   });
   pool = poolFor(t, 2);
-  app = buildServer({ db: pool, config: testConfig(), sessions });
+  app = buildServer({ db: pool, config: testConfig(), sessions: mirrorSessions(sessions) });
   await app.ready();
 }, 120_000);
 

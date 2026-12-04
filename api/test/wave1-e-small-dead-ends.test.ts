@@ -13,7 +13,7 @@ import { seedInvoicing, type InvoicingCo } from '../../db/test/fixtures/invoicin
 import type { DbPool } from '../src/db.js';
 import type { Session, SessionResolver } from '../src/executor.js';
 import { buildServer } from '../src/server.js';
-import { bearer, poolFor, testConfig } from './helpers.js';
+import { bearer, poolFor, testConfig, mirrorSessions } from './helpers.js';
 
 let t: TestDb;
 let L: InvoicingCo;
@@ -56,7 +56,7 @@ beforeAll(async () => {
   L = await seedInvoicing(t, 'Wave1E API');
   pool = poolFor(t, 4);
   dir = mkdtempSync(join(tmpdir(), 'erp-wave1e-'));
-  app = buildServer({ db: pool, config: testConfig({ filesDir: dir }), sessions });
+  app = buildServer({ db: pool, config: testConfig({ filesDir: dir }), sessions: mirrorSessions(sessions) });
   await app.ready();
 });
 

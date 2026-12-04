@@ -13,7 +13,7 @@ import { seedInvoicing, type InvoicingCo } from '../../db/test/fixtures/invoicin
 import type { DbPool } from '../src/db.js';
 import type { Session, SessionResolver } from '../src/executor.js';
 import { buildServer } from '../src/server.js';
-import { bearer, poolFor, testConfig } from './helpers.js';
+import { bearer, poolFor, testConfig, mirrorSessions } from './helpers.js';
 
 let t: TestDb;
 let L: InvoicingCo;
@@ -80,7 +80,7 @@ beforeAll(async () => {
   await ledgerOn(t, G.co.companyId);
   await ledgerOn(t, X.co.companyId);
   pool = poolFor(t, 4);
-  app = buildServer({ db: pool, config: testConfig(), sessions });
+  app = buildServer({ db: pool, config: testConfig(), sessions: mirrorSessions(sessions) });
   await app.ready();
   reg = (await data<{ id: string }>('cash.create_register', admin(), { clientEventId: randomUUID(), name: 'Caisse' })).id;
   await data('cash.move', admin(), { clientEventId: randomUUID(), registerId: reg, kind: 'opening', amountCentimes: 100000, occurredOn: '2026-09-01' });

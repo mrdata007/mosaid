@@ -18,7 +18,7 @@ import { DEMO_CUSTOMERS, DEMO_NAME, DEMO_QUOTES, seedDemo } from '../src/cli/see
 import type { DbPool } from '../src/db.js';
 import type { Session, SessionResolver } from '../src/executor.js';
 import { buildServer } from '../src/server.js';
-import { bearer, poolFor, testConfig } from './helpers.js';
+import { bearer, poolFor, testConfig, mirrorSessions } from './helpers.js';
 
 let t: TestDb;
 let A: InvoicingCo; // invoicing NOT live
@@ -56,7 +56,7 @@ beforeAll(async () => {
   L = await seedInvoicing(t, 'Atelier L', { live: true });
   for (const c of [A, L]) await t.asUser(c.as('owner'), (q) => q('SELECT app.set_company_prices_include_vat(false)'));
   pool = poolFor(t, 4);
-  app = buildServer({ db: pool, config: testConfig(), sessions });
+  app = buildServer({ db: pool, config: testConfig(), sessions: mirrorSessions(sessions) });
   await app.ready();
 });
 

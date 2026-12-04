@@ -14,7 +14,7 @@ import { catalog, copyBusinessRows, deleteBusinessRows, deletionTables, prepareC
 import { copyTables } from '../src/cli/company-copy-policy.js';
 import { newDataKey, wrapKey } from '../src/files/crypto.js';
 import { buildServer } from '../src/server.js';
-import { bearer, poolFor, testConfig } from './helpers.js';
+import { bearer, poolFor, testConfig, mirrorSessions } from './helpers.js';
 
 let t: TestDb;
 let L: InvoicingCo;
@@ -64,7 +64,7 @@ beforeAll(async () => {
   L = await seedInvoicing(t, 'Grossiste API W3D A');
   B = await seedInvoicing(t, 'Grossiste API W3D B');
   pool = poolFor(t, 4);
-  app = buildServer({ db: pool, config: testConfig(), sessions });
+  app = buildServer({ db: pool, config: testConfig(), sessions: mirrorSessions(sessions) });
   await app.ready();
 }, 120_000);
 

@@ -15,7 +15,7 @@ import { createTestDb, type TestDb } from '../../db/src/testing.js';
 import type { DbPool } from '../src/db.js';
 import type { Session, SessionResolver } from '../src/executor.js';
 import { buildServer } from '../src/server.js';
-import { bearer, poolFor, testConfig } from './helpers.js';
+import { bearer, poolFor, testConfig, mirrorSessions } from './helpers.js';
 
 let t: TestDb;
 let A: SeededCompany;
@@ -68,7 +68,7 @@ beforeAll(async () => {
   await seedPartners(t, B);
   contexts.set('shop', { ctx: { userId: A.userIds.worker, companyId: A.companyId, deviceId: A.deviceId, isShop: true }, fresh: true });
   pool = poolFor(t, 4);
-  app = buildServer({ db: pool, config: testConfig(), sessions });
+  app = buildServer({ db: pool, config: testConfig(), sessions: mirrorSessions(sessions) });
   await app.ready();
 });
 
@@ -217,10 +217,11 @@ describe('the win path through the API', () => {
     expect(await op('tender_requirements.attach', tok(B, 'owner'), { requirementId: rb.id, documentId: doc })).toEqual(refused('not_found', 404));
   });
 
-  it('"Marquer déposé": a stale PIN -> 401; red items one by one; Checker approval (new subject in checks.waiting / checks.get)', async () => {
+  it('"Marquer déposé": no PIN needed (2026-12-04); red items one by one; Checker approval (new subject in checks.waiting / checks.get)', async () => {
     const admin = tok(A, 'admin');
     const submit = () => op('tenders.mark_submitted', admin, { clientEventId: randomUUID(), tenderId: T });
-    expect(await op('tenders.mark_submitted', tok(A, 'admin', false), { clientEventId: randomUUID(), tenderId: T })).toEqual({ status: 401, body: { code: 'pin_required' } });
+    // PIN reduction 2026-12-04: no PIN on "Marquer déposé": a 61-minute-old PIN reaches the business checks.
+    expect(await op('tenders.mark_submitted', tok(A, 'admin', false), { clientEventId: randomUUID(), tenderId: T })).toEqual(refused('tender_not_ready'));
     expect(await op('tenders.mark_submitted', ventes(), { clientEventId: randomUUID(), tenderId: T })).toEqual(refused('forbidden_role', 403));
     expect(await submit()).toEqual(refused('tender_not_ready'));
     await data('tenders.decide_go', admin, { tenderId: T, go: true, note: 'On y va' });

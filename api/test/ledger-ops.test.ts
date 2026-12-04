@@ -23,7 +23,7 @@ import { runOp, type Session, type SessionResolver } from '../src/executor.js';
 import { parseLedgerActivateArgs, runLedgerActivation } from '../src/cli/ledger-activate.js';
 import { registerOp, REGISTRY, type Registry } from '../src/registry/index.js';
 import { buildServer } from '../src/server.js';
-import { bearer, poolFor, testConfig } from './helpers.js';
+import { bearer, poolFor, testConfig, mirrorSessions } from './helpers.js';
 import { isRead } from './read-ops.js';
 import { dbYearMonth } from '../../db/test/fixtures/db-day.js';
 
@@ -82,7 +82,7 @@ beforeAll(async () => {
     const def = defineOp({ name: `test.raise_${name}`, input: z.strictObject({}), output: z.unknown() });
     registry.set(def.name, registerOp(def, { sql: `DO $$ BEGIN RAISE EXCEPTION '${code}' USING DETAIL = '${name === 'releve' ? 'vat_releve' : 'receivables (attendu 1, comptabilite 2)'}'; END $$`, params: () => [], guard: 'member', map: (r) => r }));
   }
-  app = buildServer({ db: pool, config: testConfig(), registry, sessions });
+  app = buildServer({ db: pool, config: testConfig(), registry, sessions: mirrorSessions(sessions) });
   await app.ready();
   contexts.set(SHOP, { ctx: { userId: L.co.userIds.worker, companyId: L.co.companyId, deviceId: L.co.deviceId, isShop: true }, fresh: true });
   const accounts = await data<{ id: string; code: string; isGroup: boolean; active: boolean }[]>('ledger.accounts', tok(L, 'finance'));

@@ -21,7 +21,7 @@ import { seedInvoicing, type InvoicingCo } from '../../db/test/fixtures/invoicin
 import type { DbPool } from '../src/db.js';
 import type { Session, SessionResolver } from '../src/executor.js';
 import { buildServer } from '../src/server.js';
-import { bearer, poolFor, testConfig } from './helpers.js';
+import { bearer, poolFor, testConfig, mirrorSessions } from './helpers.js';
 
 let t: TestDb;
 let C: InvoicingCo;
@@ -87,7 +87,7 @@ beforeAll(async () => {
     await q('INSERT INTO memberships (company_id, user_id, role_id) VALUES ($1, $2, $3)', [C.co.companyId, phone, phoneRole]);
   });
   pool = poolFor(t, 4);
-  app = buildServer({ db: pool, config: testConfig(), sessions });
+  app = buildServer({ db: pool, config: testConfig(), sessions: mirrorSessions(sessions) });
   await app.ready();
 });
 afterAll(async () => {
@@ -257,8 +257,9 @@ describe('office day', () => {
     ]);
     const store = (await data<SiteDetail>('chantiers.get', tok(C, 'owner'), { projectId: siteA })).siteLocationId;
     const tr = { clientEventId: randomUUID(), requestId: req, fromLocationId: C.cat.warehouse, lines: [{ itemId: C.cat.wood, qtyBase: 10 }] };
-    expect(await call('site_requests.to_transfer', tok(C, 'admin', false), tr)).toEqual(err(401, 'pin_required'));
     expect(await call('site_requests.to_transfer', chief, tr)).toEqual(err(403, 'forbidden_role'));
+    // PIN reduction 2026-12-04: site work asks no PIN: a 61-minute-old PIN transfers; the same event again -> the same id.
+    expect((await data<{ id: string }>('site_requests.to_transfer', tok(C, 'admin', false), tr)).id).toBe(req);
     expect((await data<{ id: string }>('site_requests.to_transfer', tok(C, 'admin'), tr)).id).toBe(req);
     expect((await data<{ id: string }>('site_requests.to_transfer', tok(C, 'admin'), tr)).id).toBe(req); // replay
     expect(await level(C.cat.wood, store)).toBe('10.000');

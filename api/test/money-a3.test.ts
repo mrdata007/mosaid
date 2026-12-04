@@ -17,7 +17,7 @@ import { seedInvoicing, type InvoicingCo } from '../../db/test/fixtures/invoicin
 import type { DbPool } from '../src/db.js';
 import type { Session, SessionResolver } from '../src/executor.js';
 import { buildServer } from '../src/server.js';
-import { bearer, poolFor, testConfig } from './helpers.js';
+import { bearer, poolFor, testConfig, mirrorSessions } from './helpers.js';
 import { dbTodayAwayFromMidnight } from '../../db/test/fixtures/db-day.js';
 
 // S4: new companies are 'ht' (0727). The 0727 tests below read a seeded company as an outside-VAT one (basis ttc, the VAT
@@ -87,7 +87,7 @@ beforeAll(async () => {
   B = await seedInvoicing(t, 'Atelier B', { live: true });
   for (const c of [L, B]) await t.asUser(c.as('owner'), (q) => q('SELECT app.set_company_prices_include_vat(false)'));
   pool = poolFor(t, 4);
-  app = buildServer({ db: pool, config: testConfig(), sessions });
+  app = buildServer({ db: pool, config: testConfig(), sessions: mirrorSessions(sessions) });
   await app.ready();
 });
 afterAll(async () => {

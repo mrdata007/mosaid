@@ -13,7 +13,7 @@ import { seedInvoicing, type InvoicingCo } from '../../db/test/fixtures/invoicin
 import type { DbPool } from '../src/db.js';
 import type { Session, SessionResolver } from '../src/executor.js';
 import { buildServer } from '../src/server.js';
-import { bearer, poolFor, testConfig } from './helpers.js';
+import { bearer, poolFor, testConfig, mirrorSessions } from './helpers.js';
 import { dbYearMonth } from '../../db/test/fixtures/db-day.js';
 
 let t: TestDb;
@@ -51,7 +51,7 @@ beforeAll(async () => {
   await t.asUser(L.as('owner'), (q) => q(`SELECT app.post_stock_movement($1, $2, NULL, 'opening', 100, 3800000, 'test', NULL)`, [L.chair, L.cat.warehouse]));
   pool = poolFor(t, 4);
   dir = mkdtempSync(join(tmpdir(), 'erp-br-'));
-  app = buildServer({ db: pool, config: testConfig({ filesDir: dir }), sessions });
+  app = buildServer({ db: pool, config: testConfig({ filesDir: dir }), sessions: mirrorSessions(sessions) });
   await app.ready();
 });
 afterAll(async () => {

@@ -15,7 +15,7 @@ import { dbTodayAwayFromMidnight } from '../../db/test/fixtures/db-day.js';
 import type { DbPool } from '../src/db.js';
 import type { Session, SessionResolver } from '../src/executor.js';
 import { buildServer } from '../src/server.js';
-import { bearer, poolFor, testConfig } from './helpers.js';
+import { bearer, poolFor, testConfig, mirrorSessions } from './helpers.js';
 
 useSeedCostBasis('ttc');
 
@@ -80,7 +80,7 @@ beforeAll(async () => {
   for (const c of [L, B]) await t.asUser(c.as('owner'), (q) => q('SELECT app.set_company_prices_include_vat(false)'));
   await ledgerOn(t, L.co.companyId);
   pool = poolFor(t, 4);
-  app = buildServer({ db: pool, config: testConfig({ filesMasterKey: { id: 'test-bank', key: Buffer.alloc(32, 11) } }), sessions });
+  app = buildServer({ db: pool, config: testConfig({ filesMasterKey: { id: 'test-bank', key: Buffer.alloc(32, 11) } }), sessions: mirrorSessions(sessions) });
   await app.ready();
 });
 afterAll(async () => {

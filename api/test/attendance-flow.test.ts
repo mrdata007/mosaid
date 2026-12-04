@@ -23,7 +23,7 @@ import type { DbPool } from '../src/db.js';
 import type { Session, SessionResolver } from '../src/executor.js';
 import { parseMasterKey } from '../src/files/crypto.js';
 import { buildServer } from '../src/server.js';
-import { bearer, poolFor, testConfig } from './helpers.js';
+import { bearer, poolFor, testConfig, mirrorSessions } from './helpers.js';
 
 let t: TestDb;
 let C: InvoicingCo;
@@ -104,7 +104,7 @@ beforeAll(async () => {
   ]);
   dir = mkdtempSync(join(tmpdir(), 'erp-pointage-'));
   pool = poolFor(t, 4);
-  app = buildServer({ db: pool, config: testConfig({ filesDir: dir, filesMasterKey: parseMasterKey(randomBytes(32).toString('base64'), 't1')! }), sessions });
+  app = buildServer({ db: pool, config: testConfig({ filesDir: dir, filesMasterKey: parseMasterKey(randomBytes(32).toString('base64'), 't1')! }), sessions: mirrorSessions(sessions) });
   await app.ready();
   siteA = (await data<{ id: string }>('chantiers.create', tok(C, 'admin'), { clientEventId: randomUUID(), name: 'Villa Tiznit', lots: [] })).id;
   siteB = (await data<{ id: string }>('chantiers.create', tok(C, 'admin'), { clientEventId: randomUUID(), name: 'Immeuble Agadir', lots: [] })).id;
@@ -177,9 +177,9 @@ describe('site day', () => {
     expect(v.proposals.map((p) => p.proposalId)).toEqual([proposal]);
     expect(JSON.stringify(v)).not.toMatch(/AB123456|1234567|rate|gross/i);
     expect(await call('attendance.sheet_sign', shop(), { clientEventId: randomUUID(), sheetId: sheet })).toEqual(err(403, 'forbidden_role'));
-    expect(await call('attendance.sheet_sign', tok(C, 'chef_chantier', false), { clientEventId: randomUUID(), sheetId: sheet })).toEqual(err(401, 'pin_required'));
+    // PIN reduction 2026-12-04: signing asks no PIN (pay is gated at payroll): a 61-minute-old PIN signs.
     const e = randomUUID();
-    expect((await data<{ id: string }>('attendance.sheet_sign', chief(), { clientEventId: e, sheetId: sheet })).id).toBe(sheet);
+    expect((await data<{ id: string }>('attendance.sheet_sign', tok(C, 'chef_chantier', false), { clientEventId: e, sheetId: sheet })).id).toBe(sheet);
     expect((await data<{ id: string }>('attendance.sheet_sign', chief(), { clientEventId: e, sheetId: sheet })).id).toBe(sheet);
     expect(await call('attendance.sheet_validate', shop(), { sheetId: sheet })).toEqual(err(403, 'forbidden_role'));
     expect(await call('attendance.sheet_validate', chief(), { sheetId: sheet })).toEqual(err(403, 'forbidden_role'));
@@ -315,8 +315,8 @@ describe('office day', () => {
     });
     const day = v.days.find((d) => d.employeeId === ahmed && d.entry === 'roll_call')!;
     const body = { clientEventId: randomUUID(), dayId: day.id, state: 'demi', reason: 'Parti à midi' };
-    expect(await call('attendance.day_correct', tok(C, 'admin', false), body)).toEqual(err(401, 'pin_required'));
-    const id = (await data<{ id: string }>('attendance.day_correct', tok(C, 'admin'), body)).id;
+    // PIN reduction 2026-12-04: a correction asks no PIN (it leaves a reversal row; pay is gated at payroll).
+    const id = (await data<{ id: string }>('attendance.day_correct', tok(C, 'admin', false), body)).id;
     expect((await data<{ id: string }>('attendance.day_correct', tok(C, 'admin'), body)).id).toBe(id);
     expect(await call('attendance.day_correct', tok(C, 'admin'), { ...body, clientEventId: randomUUID() })).toEqual(err(409, 'already_reversed'));
     expect(await call('attendance.sheet_save', chief(), { clientEventId: randomUUID(), projectId: siteA, workDate: today, days: [] })).toEqual(

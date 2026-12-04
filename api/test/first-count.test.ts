@@ -10,7 +10,7 @@ import { seedInvoicing, type InvoicingCo } from '../../db/test/fixtures/invoicin
 import type { DbPool } from '../src/db.js';
 import type { Session, SessionResolver } from '../src/executor.js';
 import { buildServer } from '../src/server.js';
-import { bearer, poolFor, testConfig } from './helpers.js';
+import { bearer, poolFor, testConfig, mirrorSessions } from './helpers.js';
 
 let t: TestDb;
 let L: InvoicingCo;
@@ -61,7 +61,7 @@ beforeAll(async () => {
   items.b = await importedItem('ETA-002', 'Étagère basse', 'Mobilier', 3000);
   items.c = await importedItem('VIS-001', 'Vis 4x40', 'Quincaillerie', 5);
   pool = poolFor(t, 4);
-  app = buildServer({ db: pool, config: testConfig(), sessions });
+  app = buildServer({ db: pool, config: testConfig(), sessions: mirrorSessions(sessions) });
   await app.ready();
 }, 180_000);
 afterAll(async () => {

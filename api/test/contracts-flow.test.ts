@@ -19,7 +19,7 @@ import { approveInvoiceText, postInvoice } from '../../db/test/fixtures/invoicin
 import type { DbPool } from '../src/db.js';
 import type { Session, SessionResolver } from '../src/executor.js';
 import { buildServer } from '../src/server.js';
-import { bearer, poolFor, testConfig } from './helpers.js';
+import { bearer, poolFor, testConfig, mirrorSessions } from './helpers.js';
 
 let t: TestDb;
 let c: ContractsCo;
@@ -93,7 +93,7 @@ beforeAll(async () => {
     await q(`SELECT app.admin_set_moratory_rate('2026-Q2', 360, 'test')`);
   });
   pool = poolFor(t, 4);
-  app = buildServer({ db: pool, config: testConfig(), sessions });
+  app = buildServer({ db: pool, config: testConfig(), sessions: mirrorSessions(sessions) });
   await app.ready();
 });
 
@@ -250,19 +250,17 @@ describe('the run path through the API (worked example M-001)', () => {
     const { checkId } = await data<{ checkId: string }>('decomptes.request_check', ventes(), { decompteId: D1 });
     await approve(checkId);
     expect((await data<Row>('decomptes.get', admin(), { decompteId: D1 })).canPost).toBe(true);
-    expect(await op('decomptes.create_invoice', tok(A, 'admin', false), { clientEventId: randomUUID(), decompteId: D1, invoiceDate: '2026-03-15' })).toEqual(
-      refused('pin_required', 401),
-    );
+    // PIN reduction 2026-12-04: no PIN on create_invoice (a DRAFT invoice); the next case creates it with a 61-minute-old PIN.
     expect(await op('decomptes.create_invoice', ventes(), { clientEventId: randomUUID(), decompteId: D1, invoiceDate: '2026-03-15' })).toEqual(
       refused('forbidden_role', 403),
     );
     expect((await data<Row>('decomptes.get', ventes(), { decompteId: D1 })).status).toBe('approuve');
   });
 
-  it('create_invoice with a fresh PIN: draft 8 000 000 / 1 600 000 / 9 600 000, holdback 960 000; replay -> same id; other content -> invalid_event', async () => {
+  it('create_invoice without a PIN (61 minutes old): draft 8 000 000 / 1 600 000 / 9 600 000, holdback 960 000; replay -> same id; other content -> invalid_event', async () => {
     invoiceEvent = randomUUID();
     const body = { clientEventId: invoiceEvent, decompteId: D1, invoiceDate: '2026-03-15' };
-    INV = (await data<{ invoiceId: string }>('decomptes.create_invoice', admin(), body)).invoiceId;
+    INV = (await data<{ invoiceId: string }>('decomptes.create_invoice', tok(A, 'admin', false), body)).invoiceId;
     expect((await data<{ invoiceId: string }>('decomptes.create_invoice', admin(), body)).invoiceId).toBe(INV);
     expect(await op('decomptes.create_invoice', admin(), { ...body, invoiceDate: '2026-03-16' })).toEqual(refused('invalid_event', 400));
     const inv = await t.asAdmin((q) =>

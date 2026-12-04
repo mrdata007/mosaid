@@ -14,7 +14,7 @@ import { runIssueCredentials } from '../src/cli/issue-credentials.js';
 import type { DbPool } from '../src/db.js';
 import { newDataKey, wrapKey } from '../src/files/crypto.js';
 import { buildServer } from '../src/server.js';
-import { bearer, fakeSessions, poolFor, testConfig } from './helpers.js';
+import { bearer, fakeSessions, poolFor, testConfig, mirrorSessions } from './helpers.js';
 import { useSeedCostBasis as useSeedBasisForSwitch } from '../../db/src/seed.js';
 
 // The TTC -> HT switch needs an outside-VAT (ttc) company to start from; seeds are ht since S4 (#85).
@@ -139,7 +139,7 @@ beforeAll(async () => {
     office: { userId: A.userIds.office, companyId: A.companyId, deviceId: A.deviceId, pinVerifiedAt: now() },
     ledgerOwner: { userId: L.userIds.owner, companyId: L.companyId, deviceId: L.deviceId, pinVerifiedAt: now() },
   });
-  app = buildServer({ db: pool, config: testConfig({ logLevel: 'silent' }), sessions });
+  app = buildServer({ db: pool, config: testConfig({ logLevel: 'silent' }), sessions: mirrorSessions(sessions) });
   await app.ready();
 });
 

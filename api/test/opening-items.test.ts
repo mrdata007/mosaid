@@ -15,7 +15,7 @@ import type { Session, SessionResolver } from '../src/executor.js';
 import { TOOL_OPS } from '../src/mcp/tools.js';
 import { REGISTRY } from '../src/registry/index.js';
 import { buildServer } from '../src/server.js';
-import { bearer, poolFor, testConfig } from './helpers.js';
+import { bearer, poolFor, testConfig, mirrorSessions } from './helpers.js';
 
 let t: TestDb;
 let L: InvoicingCo;
@@ -94,7 +94,7 @@ beforeAll(async () => {
   year = Number(today.slice(0, 4));
   month = Number(today.slice(5, 7));
   pool = poolFor(t, 4);
-  app = buildServer({ db: pool, config: testConfig(), sessions });
+  app = buildServer({ db: pool, config: testConfig(), sessions: mirrorSessions(sessions) });
   await app.ready();
   await postedInvoice(L, 50_000); // a real invoice this month: TTC 120 000, VAT 20 000
 }, 120_000);

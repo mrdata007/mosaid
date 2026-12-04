@@ -10,7 +10,7 @@ import { approveInvoiceText, seedInvoicing, serviceLine, type InvoicingCo } from
 import type { DbPool } from '../src/db.js';
 import type { Session, SessionResolver } from '../src/executor.js';
 import { buildServer } from '../src/server.js';
-import { bearer, poolFor, testConfig } from './helpers.js';
+import { bearer, poolFor, testConfig, mirrorSessions } from './helpers.js';
 
 const DH = 100;
 let t: TestDb;
@@ -54,7 +54,7 @@ beforeAll(async () => {
   await approveInvoiceText(t, L, inv);
   await t.asUser(L.as('office'), (q) => q('SELECT app.post_invoice($1, $2)', [inv, L.cat.warehouse]));
   pool = poolFor(t, 4);
-  app = buildServer({ db: pool, config: testConfig(), sessions });
+  app = buildServer({ db: pool, config: testConfig(), sessions: mirrorSessions(sessions) });
   await app.ready();
 });
 afterAll(async () => {
