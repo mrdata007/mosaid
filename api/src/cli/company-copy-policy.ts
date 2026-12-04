@@ -45,6 +45,9 @@ export const skippedTables = {
     // 1130: one person's acceptance of a CGU / privacy / AI data / guidelines text (legal evidence of that person); never copied
     'terms_acceptances',
     'voice_name_clips',
+    // W5-7 (1251, 1254): third-party client portal contacts and explicit document shares never enter a test copy.
+    'portal_contacts',
+    'portal_shared_documents',
   ],
   'Audit, security, usage and operational history': [
     'audit_log',
@@ -54,6 +57,7 @@ export const skippedTables = {
     'company_plan_events',
     'company_plan_tier_events',
     'drive_events',
+    'portal_events',
     'ledger_activations',
     'ledger_period_events',
     'ai_calls',
@@ -66,6 +70,8 @@ export const skippedTables = {
     'import_job_rows',
     'drive_purge_queue',
     'mail_outbox',
+    'collection_reminders',
+    'collection_reminder_invoices',
     'demo_requests',
   ],
   'Reset for the test company': [
@@ -73,6 +79,8 @@ export const skippedTables = {
     'ai_doc_switches',
     'company_ai_doc_packs',
     'mail_settings',
+    'collection_settings',
+    'collection_pauses',
     'company_file_keys',
     'face_placeholders',
     'app.test_companies',

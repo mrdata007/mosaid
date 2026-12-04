@@ -295,11 +295,14 @@ describe('sensitive columns', () => {
     // customers.credit_limit_centimes (0165) — partners.view (a setting on the customer card; the exposure
     // figures are payments.view, read through app.customer_exposure). bank_deposits, bank_deposit_lines (0167) — payments.view.
     // stock_count_line_costs (0740: the unit cost a first-count line opens at) — costs.view.
+    // collection_reminders, collection_reminder_invoices (1201: debt collection reminder log) — collection.view.
     expect([...new Set(rows.map((r) => r.tbl))].sort()).toEqual([
       'bank_balance_entries',
       'bank_deposit_lines',
       'bank_deposits',
       'cash_movements',
+      'collection_reminder_invoices',
+      'collection_reminders',
       'contract_amendments',
       'contract_price_lines',
       'contracts',

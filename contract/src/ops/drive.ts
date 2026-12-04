@@ -64,7 +64,10 @@ export const DriveLink = z.strictObject({ recordType: RecordType, recordId: Id }
 
 // ---- folders ------------------------------------------------------------------------------------
 
+export const DRIVE_IDENTITY_TYPES = ['cin', 'cni', 'carte_sejour', 'passeport'] as const;
+
 export const DriveFolder = z.strictObject({
+  identityTypeRequired: z.literal(true).optional(),
   id: Id,
   parentId: Id.nullable(),
   name: z.string(),

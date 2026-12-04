@@ -149,6 +149,13 @@
     "payrollTitle": "Paie",
     "payrollPlanOnly": "Disponible avec Pro",
     "payrollPlanHelp": "La paie est comprise dans les formules Pro et Marchés.",
+    "customerPortalTitle": "Espace client",
+    "customerPortalEnabled": "Activer l'espace client",
+    "customerPortalHelp": "Vos clients invités consultent et téléchargent leurs factures, leur relevé et les documents partagés (lecture et téléchargement uniquement). Votre code PIN est demandé.",
+    "customerPortalAddress": "Adresse de votre espace client : {{url}}",
+    "customerPortalPlanOnly": "Disponible avec Pro et Marchés",
+    "customerPortalPlanHelp": "L'espace client est compris dans les formules Pro et Marchés.",
+    "customerPortalError": "Le réglage de l'espace client n'a pas pu être enregistré.",
     "planSection": "Formule et limites",
     "planCurrent": "Formule {{tier}}",
     "planTier": {
@@ -549,6 +556,8 @@
     "payments_view": "Voir les paiements clients",
     "payments_record": "Enregistrer un paiement client",
     "credit_manage": "Fixer la limite de crédit client",
+    "collection_view": "Voir les relances clients",
+    "collection_send": "Envoyer ou suspendre les relances clients",
     "supplier_payments_view": "Voir les paiements fournisseurs",
     "supplier_payments_record": "Enregistrer un paiement fournisseur",
     "cheques_prepare": "Préparer les chèques et les effets",
@@ -625,7 +634,8 @@
     "sage-task-3": "Relevés bancaires",
     "bank_view": "Lire les relevés bancaires",
     "bank_import": "Importer des relevés bancaires",
-    "bank_reconcile": "Confirmer et annuler des rapprochements bancaires"
+    "bank_reconcile": "Confirmer et annuler des rapprochements bancaires",
+    "portal_manage": "Gérer l'espace client (invitations et documents partagés)"
   },
   "voice": {
     "title": "Voix",
@@ -730,6 +740,7 @@
     "confirmNo": "Annuler",
     "kinds": {
       "c1_reminder": "Rappels de paiement (le lundi)",
+      "collection_reminder": "Relances clients",
       "c2_quote": "Relances de devis (le lundi)",
       "c3_statement": "Relevés de compte (le 1er du mois)",
       "i1_owner": "Résumé quotidien du propriétaire",
@@ -850,6 +861,20 @@
     "save": "Enregistrer le logo et le régime de TVA",
     "saveError": "Impossible d’enregistrer ces informations. Réessayez.",
     "saved": "Informations enregistrées."
+  },
+  "collection": {
+    "title": "Relances clients (factures en retard)",
+    "help": "Choisissez les délais de relance et si Mosaid prépare les messages ou envoie les e-mails automatiquement (aucun lien ni pénalité dans les textes).",
+    "enabled": "Activer les relances clients",
+    "modeLabel": "Mode d'envoi",
+    "modePrepare": "Préparer (partager ou envoyer à la main)",
+    "modeAuto": "Envoi automatique par e-mail",
+    "stepsLabel": "Jours après l'échéance (3 paliers croissants)",
+    "stepTitle": "Palier {{index}}",
+    "daysUnit": "jours",
+    "stepsSave": "Enregistrer les paliers",
+    "stepsBad": "Saisissez 3 nombres croissants entre 1 et 365.",
+    "attachPdf": "Joindre la facture (PDF)"
   },
   "terms": {
     "aiOn": "Voix et IA : autorisées. Le propriétaire a accepté l'envoi de données hors du Maroc.",

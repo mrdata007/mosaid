@@ -288,7 +288,14 @@ Internet --443--> web (Caddy: HTTPS Let's Encrypt, en-têtes de sécurité, appl
   `FILES_MASTER_KEY`, ou si la clé maître n'ouvre pas les clés déjà enregistrées (F3).
 - **Rôles base** : `postgres` (superuser) sert seulement à la création de la base au premier
   démarrage ; `erp_migrator` applique les migrations et fait les sauvegardes ; l'API tourne en
-  `erp_api` (`SET LOCAL ROLE app_user` / `app_auth`).
+  `erp_api` (`SET LOCAL ROLE app_user` / `app_auth`) et ouvre une connexion séparée `erp_portal`
+  (`SET LOCAL ROLE app_portal`, aucun droit sur les tables) pour le portail client (`portail.mosaid.ma`).
+  `ERP_PORTAL_PASSWORD=` est **obligatoire** dans `/etc/mosaid/mosaid.env` : Compose l'intègre directement
+  dans `PORTAL_DATABASE_URL`, donc n'utiliser que des caractères URL non réservés
+  (`A-Z`, `a-z`, `0-9`, `-`, `.`, `_`, `~`), par exemple `openssl rand -hex 32` (même règle que
+  `ERP_PROCUREMENT_PASSWORD`). Sur un serveur neuf (`initdb`) comme lors d'une mise à jour (`mosaid.sh up` /
+  `restart` / `roles`), `deploy/portal-login.sql` crée ou met à jour `erp_portal` automatiquement quand
+  `ERP_PORTAL_PASSWORD` est renseigné.
   `deploy/bootstrap.sql` donne aussi `SET ON PARAMETER "app.key_probe"` à `erp_migrator` : sans
   cela la migration 0064 (et un `pg_restore`) échoue sans superuser (trouvé par la répétition
   locale). Une base de dev créée avant : lancer cette ligne une fois en `postgres`.

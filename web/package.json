@@ -6,8 +6,10 @@
   "scripts": {
     "dev": "vite",
     "dev:admin": "vite -c vite.admin.config.ts",
+    "dev:portal": "vite -c vite.portal.config.ts",
     "build": "vite build && node tools/bundle-budget.mjs && node tools/no-admin-in-app.mjs",
     "build:admin": "vite build -c vite.admin.config.ts && node tools/no-admin-in-app.mjs --admin",
+    "build:portal": "vite build -c vite.portal.config.ts && node tools/no-internal-in-portal.mjs",
     "check:no-admin-in-app": "node tools/no-admin-in-app.mjs && node tools/no-admin-in-app.mjs --admin",
     "preview": "vite preview",
     "test": "vitest run",

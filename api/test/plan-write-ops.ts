@@ -54,6 +54,13 @@ export const PLAN_WRITE_OPS: readonly string[] = [
   'checks.decide',
   'checks.decide_company_legal', // 0774 (Block B6)
   'checks.decide_many', // L2 verification (2026-11-26)
+  // W5-3 debt collection reminders (1200-1202)
+  'collection._manual_email_claim',
+  'collection._manual_email_finish',
+  'collection.log_share',
+  'collection.pause',
+  'collection.resume',
+  'collection.settings_set',
   'company.ack_invoicing_notice',
   'company.disable_finance_agent',
   'company.disable_text_chat',
@@ -72,6 +79,7 @@ export const PLAN_WRITE_OPS: readonly string[] = [
   'company.set_construction_pack',
   'company.set_cost_basis',
   'company.set_credit_warn_pct',
+  'company.set_customer_portal',
   'company.set_install_app',
   'company.set_invoice_number_format',
   'company.set_invoice_start_number',
@@ -320,6 +328,10 @@ export const PLAN_WRITE_OPS: readonly string[] = [
   'people.unlock',
   'people.unlock_now',
   'people.unlock_password',
+  'portal.contacts_invite',
+  'portal.contacts_revoke',
+  'portal.share_document',
+  'portal.unshare_document',
   'price_list_rules.delete',
   'price_list_rules.save',
   'price_lists.archive',

@@ -54,9 +54,11 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in the env file}
       ERP_MIGRATOR_PASSWORD: ${ERP_MIGRATOR_PASSWORD:?set ERP_MIGRATOR_PASSWORD in the env file}
       ERP_API_PASSWORD: ${ERP_API_PASSWORD:?set ERP_API_PASSWORD in the env file}
+      ERP_PORTAL_PASSWORD: ${ERP_PORTAL_PASSWORD:-}
       TZ: Africa/Casablanca
     volumes:
       - ./procurement-reader-login.sql:/bootstrap/procurement-reader-login.sql:ro
+      - ./portal-login.sql:/bootstrap/portal-login.sql:ro
       - pgdata:/var/lib/postgresql/data
       - ./bootstrap.sql:/bootstrap/bootstrap.sql:ro
       - ./roles.sql:/bootstrap/roles.sql:ro
@@ -136,6 +138,11 @@ services:
       TZ: Africa/Casablanca
       HOME: /tmp
       DATABASE_URL: postgres://erp_api:${ERP_API_PASSWORD}@db:5432/erp
+      # W5-7 Customer portal: dedicated login (erp_portal, member of app_portal ONLY — zero table grants).
+      PORTAL_DATABASE_URL: ${PORTAL_DATABASE_URL:-postgres://erp_portal:${ERP_PORTAL_PASSWORD:?set ERP_PORTAL_PASSWORD in the env file}@db:5432/erp}
+      PORTAL_ORIGINS: ${PORTAL_ORIGINS:-https://${PORTAL_DOMAIN:-portail.mosaid.ma}}
+      PORTAL_PUBLIC_URL: ${PORTAL_PUBLIC_URL:-https://${PORTAL_DOMAIN:-portail.mosaid.ma}}
+      PORTAL_PEPPER: ${PORTAL_PEPPER:-}
       PIN_PEPPER: ${PIN_PEPPER:?set PIN_PEPPER in the env file}
       # 0193: libuv threads for argon2 + scrypt + file I/O (also set in deploy/api.Dockerfile).
       UV_THREADPOOL_SIZE: "16"
@@ -286,6 +293,7 @@ services:
       API_DOMAIN: ${API_DOMAIN:?set API_DOMAIN in the env file}
       MCP_DOMAIN: ${MCP_DOMAIN:?set MCP_DOMAIN in the env file}
       ADMIN_DOMAIN: ${ADMIN_DOMAIN:?set ADMIN_DOMAIN in the env file}
+      PORTAL_DOMAIN: ${PORTAL_DOMAIN:-portail.mosaid.ma}
       # Read by deploy/caddy/env.sh (the image's entry point) for the admin site's allow-list.
       ADMIN_ALLOW_IPS: ${ADMIN_ALLOW_IPS:-}
       ACME_EMAIL: ${ACME_EMAIL:?set ACME_EMAIL in the env file (Let's Encrypt expiry notices)}

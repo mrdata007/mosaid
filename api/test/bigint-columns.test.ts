@@ -12,6 +12,8 @@ import { INTERNAL_REGISTRY, REGISTRY } from '../src/registry/index.js';
 const REVIEWED = [
   'ai.budget',
   'ai_tool_calls.list',
+  // W5-3 (1202): total_open_centimes, unpaused_open_centimes, on_account_centimes (bigint), mapped with int().
+  'collection.queue',
   'customers.credit_check',
   'customers.exposure',
   'holdbacks.list',

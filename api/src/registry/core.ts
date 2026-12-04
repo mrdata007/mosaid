@@ -11,6 +11,7 @@ import {
   companySetInvoicingLive,
   companySetConstructionPack,
   companySetPayrollEnabled,
+  companySetCustomerPortal,
   companySetLockConfirmedOrders,
   companySetCostBasis,
   companySwitchCostBasis,
@@ -60,6 +61,7 @@ export const CORE_ENTRIES = [
     sql: `SELECT c.id::text AS id, c.name, c.invoicing_live, c.lock_confirmed_orders, app.company_prices_include_vat() AS prices_include_vat,
                  c.invoice_number_format, app.is_owner() AS is_owner, c.construction_pack,
                  app.payroll_enabled() AS payroll_enabled, app.payroll_in_plan() AS payroll_available,
+                 app.customer_portal_enabled() AS customer_portal, app.customer_portal_in_plan() AS customer_portal_available, c.portal_code,
                  app.company_invoicing_status() AS invoicing_status, app.invoicing_auto_notice() AS invoicing_auto_notice, app.company_cost_basis_status() AS cost_basis_status
             FROM public.companies c
            WHERE c.id = app.current_company_id()`,
@@ -79,6 +81,9 @@ export const CORE_ENTRIES = [
         constructionPack: r.construction_pack === true,
         payrollEnabled: r.payroll_enabled === true,
         payrollAvailable: r.payroll_available === true,
+        customerPortal: r.customer_portal === true,
+        customerPortalAvailable: r.customer_portal_available === true,
+        portalCode: r.portal_code === null || r.portal_code === undefined ? null : String(r.portal_code),
         invoicingStatus: r.invoicing_status as never,
         invoicingAutoNotice: r.invoicing_auto_notice === true,
         // 0727: one jsonb from app.company_cost_basis_status() (any member)
@@ -109,6 +114,19 @@ export const CORE_ENTRIES = [
     params: (i) => [i.on],
     guard: 'owner',
     map: (rows) => ({ on: rows[0]?.enabled === true }),
+  }),
+  // 1250 (W5-7): owner-only + PIN (stepUp in contract); refused on Atelier (403 plan_upgrade_required).
+  registerOp(companySetCustomerPortal, {
+    sql: `SELECT app.set_customer_portal($1) AS res`,
+    params: (i) => [i.on],
+    guard: 'owner',
+    map: (rows) => {
+      const res = (rows[0]?.res ?? {}) as { on?: unknown; portalCode?: unknown };
+      return {
+        on: res.on === true,
+        portalCode: res.portalCode === null || res.portalCode === undefined ? null : String(res.portalCode),
+      };
+    },
   }),
   registerOp(companySetInvoicingLive, {
     sql: `SELECT app.set_invoicing_live($1) AS done`,

@@ -124,3 +124,26 @@ describe('#183 RH Drive never reaches the voice assistant or the text chat', () 
     expect(leaks(text).sort()).toEqual([...marks].sort());
   });
 });
+
+
+it('requires an identity type for a new document upload in the dedicated RH folder', async () => {
+  const owner = web('owner');
+  const identity = await one<string>(owner, `SELECT app.drive_save_folder_once($1, NULL, $2, $3, '', 0)::text AS v`,
+    [randomUUID(), rh, "Pièces d'identité"]);
+  const nested = await one<string>(owner, `SELECT app.drive_save_folder_once($1, NULL, $2, $3, '', 0)::text AS v`,
+    [randomUUID(), identity, 'Pièces trouvées']);
+  await expect(newDoc(owner, nested, 'Pièce fictive sans type', null)).rejects.toThrow('identity_document_type_required');
+  await expect(newDoc(owner, identity, 'Pièce fictive mal classée', 'contrat')).rejects.toThrow('identity_document_type_required');
+  const valid = await newDoc(owner, nested, 'Pièce fictive typée', 'carte_sejour');
+  const ordinary = await newDoc(owner, sub, 'Document RH ordinaire fictif', null);
+  expect(await one(owner, 'SELECT doc_type AS v FROM drive_documents WHERE id = $1', [valid.id])).toBe('carte_sejour');
+  expect(await one(owner, 'SELECT doc_type AS v FROM drive_documents WHERE id = $1', [ordinary.id])).toBeNull();
+  await expect(one(owner, 'SELECT app.drive_set_document_details($1, NULL, NULL, NULL) AS v', [valid.id]))
+    .rejects.toThrow('identity_document_type_required');
+  await expect(one(owner, 'SELECT app.drive_move_document($1, $2) AS v', [ordinary.id, nested]))
+    .rejects.toThrow('identity_document_type_required');
+  await expect(one(owner, 'SELECT app.save_employee($1::jsonb)::text AS v',
+    [JSON.stringify({ id: employee, id_document_id: ordinary.id })])).rejects.toThrow('identity_document_type_required');
+  expect(await one(owner, 'SELECT app.save_employee($1::jsonb)::text AS v',
+    [JSON.stringify({ id: employee, id_document_id: valid.id })])).toBe(employee);
+});

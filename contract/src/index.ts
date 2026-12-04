@@ -140,7 +140,14 @@ export * from './ops/company-onboarding.js';
 // Finance agent V1 (0706-0710)
 import { FINANCE_OPS } from './ops/finance.js';
 export * from './ops/finance.js';
+// W5-7 Customer portal (company-side management ops; 1250-1255)
+import { PORTAL_OPS } from './ops/portal.js';
+export * from './ops/portal.js';
 
+// W5-3 Debt collection reminders (1200-1203)
+import { COLLECTION_OPS } from './ops/collection.js';
+export * from './ops/collection.js';
+export * from './collection-template.js';
 // 1130-1132: in-app acceptance of the CGU, privacy, AI data and guidelines texts
 import { TERMS_OPS } from './ops/terms.js';
 export * from './ops/terms.js';
@@ -179,6 +186,10 @@ export const ALL_OPS: readonly OpDef[] = [...CORE_OPS, ...AUTH_OPS, ...PEOPLE_OP
   ...FINANCE_OPS,
   // Mosaid IA text chat (0850)
   ...TEXT_CHAT_OPS,
+  // W5-7 Customer portal company-side ops (1250-1255)
+  ...PORTAL_OPS,
+  // W5-3 Debt collection reminders (1200-1203)
+  ...COLLECTION_OPS,
   // 1130-1132: terms.pending / terms.text / terms.overview (terms.accept is the POST /v1/terms/accept route)
   ...TERMS_OPS,
 ];

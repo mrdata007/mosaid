@@ -21,12 +21,11 @@ import { READ_TOOL_OPS } from '../src/mcp/tools-read.js';
 const REVIEWED_FUNCTIONS: Record<string, [reason: string, sha256: string]> = {
   'app.drive_level': ["the wall itself (0950): 'none' for the RH tree (and an unresolved ancestry) on an AI channel, owner included",
     '85a27805bc6f6b6b927343c0d8b2c73cbbe647555bbf76b16540a98c915ffd58'],
-  // Re-reviewed 1137 (#268): passes the document type on to the 4-argument app.drive_doc_visible (the CIN rule).
-  'app.drive_can_read': ['a boolean through app.drive_doc_visible (drive_level + the 1135 RH-record rule + the 1137 CIN rule); returns no Drive field',
-    'e3e2b0a9f9646b0ec4ba89ee3760a10d7b533d622433050e596f46801f0b24d3'],
+  'app.drive_can_read': ['1264: an AI channel also refuses live and retained employee identity references; the 4-argument visibility gate still checks folder, type and generic record links',
+    'ca0aa309a7c47d7a4032738d3637222ca2d4e15e399ddc021a3e413c2742e7e8'],
   // #268: reached once the model routes (api/src/ai/routes.ts) are roots.
-  'app.drive_open_file': ['1137: the newest version of a file whose document passes app.drive_doc_visible (with the doc type: RH, RH-linked and identity papers hidden on AI); key + document id + name of that document only',
-    '0fd40c36c8f53c544a03a33dd1a35c1a49241cc9b085e8cf127d921a3cb777b6'],
+  'app.drive_open_file': ['1264: a file version yields Drive metadata and a key only if its document passes app.drive_can_read',
+    '058b0c37eee95eb651f054078a2ba6aaecf38c595b6792977cd961fddcabee95'],
   'app.ai_tender_read_begin_once': ['0141: every asked document must pass app.drive_can_read (and sit in the tender read folder) before any name is returned',
     '2f774f82bc644c409cd7be2395e5a77db1886a55d7b24c85d65d8f7d442269ac'],
   'app.tender_requirement_states': ['0068: the linked document name / expiry only when app.drive_can_read passes',
@@ -175,6 +174,8 @@ it('the voice and text chat tools are model-facing roots of this scan (their ops
   // 1137 (#268): a CIN copy is hidden from AI in any folder; the documents policy and app.drive_can_read pass the type.
   expect(bodies.get('app.drive_doc_visible')!.code).toMatch(/lower\(p_doc_type\) IN \('cin', 'cni', 'carte_sejour', 'passeport'\) AND app\._payroll_ai_channel\(\)/);
   expect(bodies.get('app.drive_can_read')!.code).toMatch(/app\.drive_doc_visible\(d\.folder_id, d\.linked_type, d\.linked_id, d\.doc_type\)/);
+  expect(bodies.get('app.drive_can_read')!.code).toMatch(/app\._payroll_ai_channel\(\) AND app\._drive_identity_reference\(d\.company_id, d\.id, true\)/);
+  expect(bodies.get('app.worker_check_photo')!.code).toMatch(/IF app\._payroll_ai_channel\(\) THEN\s+RAISE EXCEPTION 'not_found'/);
 });
 
 it('every Drive table app_user reads has row security; every read policy applies the AI wall or only the Drive rule', () => {
@@ -184,6 +185,7 @@ it('every Drive table app_user reads has row security; every read policy applies
   expect(unwalledPolicies(pol.list)).toEqual([]);
   const docs = pol.list.find((p) => p.name === 'drive_documents.drive_documents_select')!;
   expect(docs.qual).toMatch(/drive_doc_visible\(folder_id, linked_type, linked_id, doc_type\)/);
+  expect(docs.qual).toMatch(/THEN app\.drive_can_read\(id\)/);
 });
 
 it('every SECURITY DEFINER Drive reader a model-facing op reaches is reviewed (reason + body hash)', () => {
