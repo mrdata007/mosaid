@@ -1,4 +1,4 @@
-import { StrictMode } from 'react';
+import { lazy, StrictMode, Suspense } from 'react';
 import { createRoot } from 'react-dom/client';
 import { I18nextProvider } from 'react-i18next';
 import './styles/fonts.css';
@@ -42,7 +42,24 @@ const rootEl = document.getElementById('root');
 if (!rootEl) throw new Error('missing #root');
 const root = createRoot(rootEl);
 
+// W5-5c: Public upload page (/d/<token>), rendered outside SessionGate with no auth required.
+const PublicUploadPage = lazy(() => import('./apps/inbox/PublicUploadPage').then((m) => ({ default: m.PublicUploadPage })));
+const publicUploadMatch = /^\/d\/([^/]+)\/?$/.exec(window.location.pathname);
+
 function renderApp() {
+  if (publicUploadMatch) {
+    const token = decodeURIComponent(publicUploadMatch[1]!);
+    root.render(
+      <StrictMode>
+        <I18nextProvider i18n={i18n}>
+          <Suspense fallback={null}>
+            <PublicUploadPage token={token} />
+          </Suspense>
+        </I18nextProvider>
+      </StrictMode>,
+    );
+    return;
+  }
   root.render(
     <StrictMode>
       <I18nextProvider i18n={i18n}>

@@ -5,7 +5,7 @@
 // A sender's own item (full = false) shows its pages, status and note only: the read fields are null.
 // Writes: Créer le brouillon (inbox.create_draft, optional supplier from suppliers.list), Reclasser, Relire, Rejeter
 // (confirm). The draft itself is confirmed in Achats with its own rules (PIN); nothing is posted here.
-import { inboxBin, inboxCreateDraft, inboxGet, inboxReclassify, inboxReject, inboxRetry, InboxSettableClass, LIST_MAX, suppliersList } from '@erp/contract';
+import { inboxAcceptExternal, inboxBin, inboxConfirmNotHr, inboxCreateDraft, inboxGet, inboxReclassify, inboxReject, inboxReleaseFromRh, inboxRetry, InboxSettableClass, LIST_MAX, suppliersList } from '@erp/contract';
 import { useQueryClient } from '@tanstack/react-query';
 import { useId, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -22,7 +22,7 @@ import { ChevronIcon } from '../../views/icons-shell';
 import { formatQty } from '../../views/list/widgets';
 import { Empty, ErrorState, Loading, useToast } from '../../views/states/states';
 import { BinEvent } from './events';
-import { canBin, dayText, inboxCode, itemActions, linkedPath, localText, reasonKey, stepOf, STEPS, type InboxCode, type Item } from './logic';
+import { canAcceptExternal, canBin, canConfirmNotHr, canReleaseFromRh, dayText, inboxCode, itemActions, linkedPath, localText, reasonKey, stepOf, STEPS, type InboxCode, type Item } from './logic';
 import { ClassLabel, StatusBadge } from './ui';
 import { ItemReaderStatus } from './reader-status';
 
@@ -40,7 +40,10 @@ function useWrite() {
   const sending = useRef(false);
   const [busy, setBusy] = useState(false);
   const [refusal, setRefusal] = useState<InboxCode | null>(null);
-  async function run<T>(write: () => Promise<T>, doneKey: 'draftDone' | 'reclassified' | 'retried' | 'rejected'): Promise<T | null> {
+  async function run<T>(
+    write: () => Promise<T>,
+    doneKey: 'draftDone' | 'reclassified' | 'retried' | 'rejected' | 'acceptedExternal' | 'refusedExternal' | 'confirmedNotHr' | 'releasedFromRh',
+  ): Promise<T | null> {
     if (sending.current) return null;
     sending.current = true;
     setBusy(true);
@@ -82,10 +85,12 @@ function Pages({ item }: { item: Item }) {
   const { t } = useTranslation('inbox');
   const [n, setN] = useState(1);
   const [broken, setBroken] = useState<Record<string, boolean>>({});
+  const [confirmExtPdf, setConfirmExtPdf] = useState(false);
   const total = item.files.length;
   if (total === 0) return <Empty title={t('item.noPages')} />;
   const page = item.files[Math.min(n, total) - 1]!;
   const url = fileUrl(page.fileId);
+  const isExternalPdf = item.external && page.mime === 'application/pdf';
   return (
     <section className="o-inbox-item__paper" aria-label={t('item.pages')}>
       <div className="o-inbox-item__pager">
@@ -98,19 +103,44 @@ function Pages({ item }: { item: Item }) {
         <button type="button" className="o-btn o-btn--secondary" aria-label={t('item.next')} disabled={n >= total} onClick={() => setN(n + 1)}>
           <ChevronIcon />
         </button>
-        <a className="o-btn o-btn--link" href={url} target="_blank" rel="noopener noreferrer">
-          {t('item.openFile')}
-        </a>
+        {isExternalPdf ? (
+          <button type="button" className="o-btn o-btn--link" onClick={() => setConfirmExtPdf(true)}>
+            {t('item.openFile')}
+          </button>
+        ) : (
+          <a className="o-btn o-btn--link" href={url} target="_blank" rel="noopener noreferrer">
+            {t('item.openFile')}
+          </a>
+        )}
       </div>
       <div className="o-inbox-item__view" data-mime={page.mime}>
         {page.mime === 'application/pdf' ? (
-          <iframe key={page.fileId} className="o-inbox-item__pdf" src={url} title={t('item.pdfTitle', { n })} />
+          <iframe key={page.fileId} className="o-inbox-item__pdf" src={url} sandbox="" title={t('item.pdfTitle', { n })} />
         ) : broken[page.fileId] ? (
           <p className="o-inbox__muted">{t('item.noPreview')}</p>
         ) : (
           <img key={page.fileId} className="o-inbox-item__img" src={url} alt={t('item.imageAlt', { n })} onError={() => setBroken((b) => ({ ...b, [page.fileId]: true }))} />
         )}
       </div>
+      {confirmExtPdf && (
+        <Dialog
+          title={t('external.downloadConfirmTitle')}
+          onClose={() => setConfirmExtPdf(false)}
+          buttons={[
+            {
+              label: t('external.downloadConfirmOk'),
+              primary: true,
+              onClick: () => {
+                setConfirmExtPdf(false);
+                window.open(url, '_blank', 'noopener,noreferrer');
+              },
+            },
+            { label: t('external.downloadConfirmCancel'), onClick: () => setConfirmExtPdf(false) },
+          ]}
+        >
+          <p className="o-dialog__text">{t('external.downloadConfirmBody')}</p>
+        </Dialog>
+      )}
     </section>
   );
 }
@@ -429,6 +459,26 @@ export function ItemForm({ itemId, crumbs, onOpen, onBack }: { itemId: string; c
       <div className="o-content o-form-bg">
         <div className="o-statusbar">
           <div className="o-statusbar__buttons">
+            {canAcceptExternal(item, granted) && (
+              <>
+                <button type="button" className="o-btn o-btn--primary" disabled={write.busy} onClick={() => void write.run(() => client.callOp(inboxAcceptExternal, { id: item.id, accept: true }), 'acceptedExternal')}>
+                  {t('actions.acceptExternal')}
+                </button>
+                <button type="button" className="o-btn o-btn--secondary" disabled={write.busy} onClick={() => void write.run(() => client.callOp(inboxAcceptExternal, { id: item.id, accept: false }), 'refusedExternal')}>
+                  {t('actions.refuseExternal')}
+                </button>
+              </>
+            )}
+            {canConfirmNotHr(item, granted) && (
+              <button type="button" className="o-btn o-btn--secondary" disabled={write.busy} onClick={() => void write.run(() => client.callOp(inboxConfirmNotHr, { id: item.id }), 'confirmedNotHr')}>
+                {t('actions.confirmNotHr')}
+              </button>
+            )}
+            {canReleaseFromRh(item, granted) && (
+              <button type="button" className="o-btn o-btn--secondary" disabled={write.busy} onClick={() => void write.run(() => client.callOp(inboxReleaseFromRh, { id: item.id }), 'releasedFromRh')}>
+                {t('actions.releaseFromRh')}
+              </button>
+            )}
             {acts.createDraft && (
               <button type="button" className="o-btn o-btn--primary" disabled={write.busy} onClick={() => (write.clear(), setDialog('draft'))}>
                 {t('actions.createDraft')}
@@ -470,6 +520,11 @@ export function ItemForm({ itemId, crumbs, onOpen, onBack }: { itemId: string; c
         {write.refusal && <Banner tone="danger">{t(`errors.${write.refusal}`)}</Banner>}
         {/* FW2 (MOS-UX-009): never a silent "Reçu": the reader's state and, when it will not read, the next step */}
         <ItemReaderStatus status={item.status} cls={item.class} />
+        {item.external && item.acceptedAtLocal === null && item.status !== 'rejected' && item.hrGate !== 'hr' && (
+          <Banner tone="warning">{t('external.pending')}</Banner>
+        )}
+        {item.hrGate === 'unknown' && <Banner tone="warning">{t('hrGate.unknownBanner')}</Banner>}
+        {item.hrGate === 'hr' && <Banner tone="warning">{t('hrGate.hrBanner')}</Banner>}
         {reason && <Banner tone="warning">{reasonKey(reason) === 'unknown' ? t('reason.unknown', { code: reason }) : t(`reason.${reasonKey(reason) as 'duplicate'}`)}</Banner>}
         {item.duplicateOf && (
           <p className="o-form-banner o-inbox-item__banner" role="status" data-tone="warning">
@@ -489,6 +544,7 @@ export function ItemForm({ itemId, crumbs, onOpen, onBack }: { itemId: string; c
             <h1 className="o-sheet__title">{title}</h1>
             <div className="o-inbox-item__meta">
               <StatusBadge status={item.status} />
+              {item.external && <span className="o-inbox__ext-badge">{t('external.badge')}</span>}
               <span>
                 {t('item.receivedAt')} <span dir="ltr">{localText(item.receivedAtLocal)}</span>
               </span>

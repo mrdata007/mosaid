@@ -635,6 +635,7 @@
     "inbox_submit": "Envoyer des papiers à la boîte de réception",
     "inbox_view": "Ouvrir la boîte de réception",
     "inbox_process": "Traiter la boîte de réception (reclasser, brouillon, rejeter)",
+    "inbox_manage": "Gérer les liens d'envoi de la boîte de réception",
     "sage-task-3": "Relevés bancaires",
     "bank_view": "Lire les relevés bancaires",
     "bank_import": "Importer des relevés bancaires",

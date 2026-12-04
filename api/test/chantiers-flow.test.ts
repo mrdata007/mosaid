@@ -144,6 +144,103 @@ describe('office day', () => {
     expect(await call('project_lots.save', tok(C, 'owner'), { projectId: siteA, name: 'gros œuvre' })).toEqual(err(409, 'code_taken'));
   });
 
+  it('financial lot read returns actual and planned costs only to a costs reader who sees the site', async () => {
+    const costCompany = await seedInvoicing(t, 'BTP Coûts fictifs');
+    const owner = tok(costCompany, 'owner');
+    await t.asUser(costCompany.as('owner'), (q) => q(
+      `SELECT app.post_stock_movement($1, $2, NULL, 'receipt', 100, 100000, 'test', NULL)`,
+      [costCompany.cat.wood, costCompany.cat.warehouse]));
+    const projectId = (await data<{ id: string }>('chantiers.create', owner, {
+      clientEventId: randomUUID(), name: 'Coûts fictifs', siteMode: 'suivi', lots: ['Gros œuvre', 'Électricité'],
+    })).id;
+    await data('chantiers.set_members', owner, {
+      projectId, members: [{ userId: costCompany.co.userIds.chef_chantier, role: 'chef' }],
+    });
+    const [first, second] = await data<Lot[]>('project_lots.list', owner, { projectId });
+    await data('project_lots.save', owner, { projectId, id: first!.id, plannedAmountCentimes: 20_000 });
+    const [movement] = await t.asUser(costCompany.as('owner'), (q) => q<{ id: string }>(
+      `SELECT app.post_stock_movement($1, $2, NULL, 'issue_production', 2, NULL, 'test', NULL, $3)::text AS id`,
+      [costCompany.cat.wood, costCompany.cat.warehouse, projectId]));
+    await data('chantiers.assign_lot', owner, { projectId, source: 'stock_movement', sourceId: movement!.id, lotId: first!.id });
+    expect(await data('chantiers.costs_by_lot', owner, { projectId })).toEqual({
+      lots: [
+        { lotId: first!.id, name: 'Gros œuvre', plannedAmountCentimes: 20_000, actualCentimes: 2_000 },
+        { lotId: second!.id, name: 'Électricité', plannedAmountCentimes: null, actualCentimes: 0 },
+      ],
+      unassignedCentimes: 0, totalCentimes: 2_000,
+    });
+    const proposeBill = async (kind: 'invoice' | 'credit_note', centimes: number, correctsId: string | null) => {
+      const fileId = randomUUID();
+      await t.asAdmin((q) => q(
+        `INSERT INTO files (id, company_id, kind, mime, bytes, sha256, created_by)
+         VALUES ($1, $2, 'document', 'application/pdf', 128, $3, $4)`,
+        [fileId, costCompany.co.companyId, fileId.replace(/-/g, '').padEnd(64, '0'), costCompany.co.userIds.owner]));
+      const { id: billId } = await data<{ id: string }>('bills.propose', owner, {
+        clientEventId: randomUUID(), fileId, kind,
+        header: { supplierId: costCompany.p.supplier, supplierRef: kind + '-lot', invoiceDate: '2026-01-15', dueDate: null,
+          totalCentimes: centimes, vatCentimes: 0, correctsId },
+        lines: [{ projectId, description: 'Prestation fictive', lineTotalCentimes: centimes, vatCentimes: 0, vatRateBp: 0 }],
+      });
+      const [line] = await t.asAdmin((q) => q<{ id: string }>(
+        'SELECT id::text AS id FROM supplier_invoice_lines WHERE supplier_invoice_id = $1', [billId]));
+      await data('chantiers.assign_lot', owner, { projectId, source: 'supplier_invoice_line', sourceId: line!.id, lotId: second!.id });
+      return billId;
+    };
+    const billId = await proposeBill('invoice', 500, null);
+    expect(await data('chantiers.costs_by_lot', owner, { projectId })).toMatchObject({ totalCentimes: 2_000 });
+    await data('bills.confirm', owner, { clientEventId: randomUUID(), billId });
+    const creditId = await proposeBill('credit_note', 120, billId);
+    await data('bills.confirm', owner, { clientEventId: randomUUID(), billId: creditId });
+    expect(await data('chantiers.costs_by_lot', owner, { projectId })).toEqual({
+      lots: [
+        { lotId: first!.id, name: 'Gros œuvre', plannedAmountCentimes: 20_000, actualCentimes: 2_000 },
+        { lotId: second!.id, name: 'Électricité', plannedAmountCentimes: null, actualCentimes: 380 },
+      ],
+      unassignedCentimes: 0, totalCentimes: 2_380,
+    });
+    const { id: registerId } = await data<{ id: string }>('cash.create_register', owner, {
+      clientEventId: randomUUID(), name: 'Caisse répartition fictive',
+    });
+    await data('cash.move', owner, { clientEventId: randomUUID(), registerId, kind: 'opening',
+      amountCentimes: 10_000, occurredOn: '2026-01-15' });
+    const [expense] = await t.asUser(costCompany.as('driver'), (q) => q<{ id: string }>(
+      `SELECT app.propose_expense($1, 'test/fictitious-ticket.jpg', NULL, '{"total_centimes": 70}'::jsonb)::text AS id`, [randomUUID()]));
+    await data('expenses.confirm', owner, { clientEventId: randomUUID(), expenseId: expense!.id,
+      fields: { totalCentimes: 70, vatCentimes: 0, vatRateBp: 0, expenseDate: '2026-01-15', projectId,
+        paidFrom: 'cash', cashRegisterId: registerId } });
+    expect(await data('chantiers.costs_by_lot', owner, { projectId })).toMatchObject({
+      unassignedCentimes: 70, totalCentimes: 2_450,
+    });
+    await data('chantiers.assign_lot', owner, { projectId, source: 'expense', sourceId: expense!.id, lotId: second!.id });
+    expect(await data('chantiers.costs_by_lot', owner, { projectId })).toEqual({
+      lots: [
+        { lotId: first!.id, name: 'Gros œuvre', plannedAmountCentimes: 20_000, actualCentimes: 2_000 },
+        { lotId: second!.id, name: 'Électricité', plannedAmountCentimes: null, actualCentimes: 450 },
+      ],
+      unassignedCentimes: 0, totalCentimes: 2_450,
+    });
+    const options = { projectId, includeAssignable: true };
+    const assignable = () => data<{ assignableCosts: { source: string; sourceId: string; label: string | null;
+      occurredOn: string; actualCentimes: number; lotId: string | null }[] }>('chantiers.costs_by_lot', owner, options);
+    const ledger = (await assignable()).assignableCosts;
+    expect(ledger).toEqual(expect.arrayContaining([
+      { source: 'stock_movement', sourceId: movement!.id, label: 'Planche bois', occurredOn: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
+        actualCentimes: 2_000, lotId: first!.id },
+      { source: 'expense', sourceId: expense!.id, label: null, occurredOn: '2026-01-15', actualCentimes: 70, lotId: second!.id },
+      expect.objectContaining({ source: 'supplier_invoice_line', label: 'Prestation fictive', occurredOn: '2026-01-15',
+        actualCentimes: 500, lotId: second!.id }),
+      expect.objectContaining({ source: 'supplier_invoice_line', label: 'Prestation fictive', actualCentimes: -120, lotId: second!.id }),
+    ]));
+    expect(ledger).toHaveLength(4);
+    await data('chantiers.assign_lot', owner, { projectId, source: 'stock_movement', sourceId: movement!.id, lotId: second!.id });
+    expect((await assignable()).assignableCosts.find((row) => row.sourceId === movement!.id)?.lotId).toBe(second!.id);
+    await data('chantiers.assign_lot', owner, { projectId, source: 'stock_movement', sourceId: movement!.id, lotId: null });
+    expect((await assignable()).assignableCosts.find((row) => row.sourceId === movement!.id)?.lotId).toBeNull();
+    expect(await call('chantiers.costs_by_lot', tok(costCompany, 'chef_chantier'), { projectId })).toEqual(err(403, 'forbidden_role'));
+    expect(await call('chantiers.costs_by_lot', tok(costCompany, 'finance'), { projectId })).toEqual(err(404, 'not_found'));
+    expect(await call('chantiers.costs_by_lot', tok(Z, 'owner'), { projectId })).toEqual(err(404, 'not_found'));
+  });
+
   it('request from the chief -> transfer to the store (PIN) -> use (PIN) -> count (PIN); replays; stale PIN -> 401', async () => {
     const chief = tok(C, 'chef_chantier');
     const e = randomUUID();

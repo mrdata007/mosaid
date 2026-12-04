@@ -16,7 +16,8 @@ import { ChevronIcon } from '../../views/icons-shell';
 import { Empty, ErrorState, Loading, useToast } from '../../views/states/states';
 import { BinEvent } from './events';
 import { ItemForm } from './item';
-import { binAllowed, countOf, inboxCode, listInput, localText, PAGE_SIZE, PANEL, parsePanel, partnerText, purgeDay, senderOnly, type BinRow, type InboxCode, type PanelFilter, type Row } from './logic';
+import { LinksView } from './LinksView';
+import { binAllowed, countOf, inboxCode, linksAllowed, listInput, localText, PAGE_SIZE, PANEL, parsePanel, partnerText, purgeDay, senderOnly, type BinRow, type InboxCode, type PanelFilter, type Row } from './logic';
 import { ClassLabel, StatusBadge } from './ui';
 import { UploadDialog } from './upload';
 import './inbox.css';
@@ -53,7 +54,10 @@ function InboxTable({ rows, onOpen }: { rows: Row[]; onOpen: (id: string) => voi
               <td className="o-list__cell">
                 <span dir="ltr">{localText(r.receivedAtLocal)}</span>
               </td>
-              <td className="o-list__cell">{r.senderName ?? none}</td>
+              <td className="o-list__cell">
+                {r.senderName ?? none}
+                {r.external && <span className="o-inbox__ext-badge">{t('external.badge')}</span>}
+              </td>
               <td className="o-list__cell">
                 <ClassLabel cls={r.class} />
               </td>
@@ -134,7 +138,10 @@ function BinTable() {
                 <td className="o-list__cell">
                   <span dir="ltr">{localText(r.receivedAtLocal)}</span>
                 </td>
-                <td className="o-list__cell">{r.senderName ?? none}</td>
+                <td className="o-list__cell">
+                {r.senderName ?? none}
+                {r.external && <span className="o-inbox__ext-badge">{t('external.badge')}</span>}
+              </td>
                 <td className="o-list__cell">
                   <ClassLabel cls={r.class} />
                 </td>
@@ -168,7 +175,23 @@ function BinTable() {
   );
 }
 
-function Panel({ active, mine, binActive, onChoose, onBin }: { active: PanelFilter; mine: boolean; binActive: boolean; onChoose: (f: PanelFilter) => void; onBin?: () => void }) {
+function Panel({
+  active,
+  mine,
+  binActive,
+  linksActive,
+  onChoose,
+  onBin,
+  onLinks,
+}: {
+  active: PanelFilter;
+  mine: boolean;
+  binActive: boolean;
+  linksActive: boolean;
+  onChoose: (f: PanelFilter) => void;
+  onBin?: () => void;
+  onLinks?: () => void;
+}) {
   const { t } = useTranslation('inbox');
   const counts = useOp(inboxCounts, {});
   return (
@@ -176,17 +199,24 @@ function Panel({ active, mine, binActive, onChoose, onBin }: { active: PanelFilt
       <h2 className="o-inbox__panel-title">{t('panel.title')}</h2>
       {counts.isError && <ErrorState error={counts.error} onRetry={() => void counts.refetch()} />}
       <ul className="o-inbox__filters">
-        {PANEL.map((f) => {
+        {PANEL.filter((f) => !(mine && f === 'external')).map((f) => {
           const n = countOf(counts.data, f);
           return (
             <li key={f}>
-              <button type="button" className="o-inbox__filter" data-filter={f} aria-current={(!binActive && f === active) || undefined} onClick={() => onChoose(f)}>
+              <button type="button" className="o-inbox__filter" data-filter={f} aria-current={(!binActive && !linksActive && f === active) || undefined} onClick={() => onChoose(f)}>
                 <span className="o-inbox__filter-name">{f === 'all' && mine ? t('mine') : t(`panel.${f}`)}</span>
                 {n !== null && n > 0 && <span className="o-inbox__count">{n}</span>}
               </button>
             </li>
           );
         })}
+        {onLinks && (
+          <li className="o-inbox__bin-entry">
+            <button type="button" className="o-inbox__filter" data-filter="links" aria-current={linksActive || undefined} onClick={onLinks}>
+              <span className="o-inbox__filter-name">{t('links.title')}</span>
+            </button>
+          </li>
+        )}
         {onBin && (
           <li className="o-inbox__bin-entry">
             <button type="button" className="o-inbox__filter" data-filter="bin" aria-current={binActive || undefined} onClick={onBin}>
@@ -211,7 +241,8 @@ export function InboxPage() {
   const page = Math.max(1, Number(params.get('p')) || 1);
   const open = params.get('item');
   const bin = binAllowed(granted) && params.get('f') === 'bin';
-  const q = useOp(inboxList, listInput(f, mine, page), { keepPrevious: true, enabled: !bin });
+  const links = linksAllowed(granted) && params.get('f') === 'links';
+  const q = useOp(inboxList, { external: null, ...listInput(f, mine, page) }, { keepPrevious: true, enabled: !bin && !links });
   const title = mine ? t('mine') : label(a.action.titleKey);
   const base = `/a/${a.app.id}/${a.actionId}`;
 
@@ -232,13 +263,20 @@ export function InboxPage() {
 
   const rows = q.data ?? [];
   // inbox.list has no total: a full page means there may be a next one
-  const more = !bin && rows.length === PAGE_SIZE;
+  const more = !bin && !links && rows.length === PAGE_SIZE;
   let body;
   if (bin) body = <BinTable />;
+  else if (links) body = <LinksView />;
   else if (q.isPending) body = <Loading rows={6} />;
   else if (q.isError) body = <ErrorState error={q.error} onRetry={() => void q.refetch()} />;
   else if (rows.length === 0) body = f === 'all' ? <Empty title={t('empty.title')} help={t('empty.help')} /> : <Empty title={t('empty.filter')} />;
   else body = <InboxTable rows={rows} onOpen={(id) => set({ item: id })} />;
+
+  const pageCrumbs: Crumb[] = bin
+    ? [{ label: title, to: base }, { label: t('bin.title') }]
+    : links
+      ? [{ label: title, to: base }, { label: t('links.title') }]
+      : [{ label: title }];
 
   return (
     <div className="o-list-view o-inbox">
@@ -250,11 +288,11 @@ export function InboxPage() {
                 {t('upload.button')}
               </button>
             )}
-            <Breadcrumbs crumbs={bin ? [{ label: title, to: base }, { label: t('bin.title') }] : [{ label: title }]} />
+            <Breadcrumbs crumbs={pageCrumbs} />
           </>
         }
         end={
-          !bin && (page > 1 || more) ? (
+          !bin && !links && (page > 1 || more) ? (
             <span className="o-inbox__pager" role="group" aria-label={t('pager.label')}>
               <span className="o-inbox__pager-value">{t('pager.page', { n: page })}</span>
               <button type="button" className="o-btn o-btn--secondary" aria-label={t('pager.prev')} disabled={page === 1} onClick={() => set({ p: page === 2 ? null : String(page - 1) })}>
@@ -268,7 +306,15 @@ export function InboxPage() {
         }
       />
       <div className="o-inbox__body">
-        <Panel active={f} mine={mine} binActive={bin} onChoose={(x) => set({ f: x === 'all' ? null : x, p: null }, true)} onBin={binAllowed(granted) ? () => set({ f: 'bin', p: null }, true) : undefined} />
+        <Panel
+          active={f}
+          mine={mine}
+          binActive={bin}
+          linksActive={links}
+          onChoose={(x) => set({ f: x === 'all' ? null : x, p: null }, true)}
+          onBin={binAllowed(granted) ? () => set({ f: 'bin', p: null }, true) : undefined}
+          onLinks={linksAllowed(granted) ? () => set({ f: 'links', p: null }, true) : undefined}
+        />
         <main className="o-inbox__main" aria-label={title}>
           {body}
         </main>

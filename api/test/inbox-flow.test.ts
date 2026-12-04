@@ -71,6 +71,9 @@ async function send(role: Role, reading: object | null): Promise<{ item: string;
   expect(f.status, JSON.stringify(f.body)).toBe(200);
   const r = await op<{ id: string }>('inbox.upload', tok(role), { clientEventId: randomUUID(), fileIds: [f.id], note: 'Facture du jour' });
   expect(r.status, r.code).toBe(200);
+  // 1222 (W5-5b): image-only fake JPEG without local OCR fails closed to 'unknown'; confirm via real human op.
+  const c = await op('inbox.confirm_not_hr', tok('owner'), { id: r.data.id });
+  expect(c.status, c.code).toBe(200);
   return { item: r.data.id, file: f.id };
 }
 const worker = (reader: DocReader = new FakeDocReader()) => runInboxOnce({ pool, files: diskStore(dir), masterKey: master, reader, batch: 20 });

@@ -1,0 +1,213 @@
+/* W5-5c: Public document upload page (/d/<token>), 375 px mobile-first, logical CSS RTL. */
+.o-pub-upload {
+  min-block-size: 100dvh;
+  padding-block: 16px 32px;
+  padding-inline: 16px;
+  background: var(--o-color-page);
+  color: var(--o-color-text);
+  display: flex;
+  justify-content: center;
+}
+
+.o-pub-upload__card {
+  inline-size: 100%;
+  max-inline-size: 460px;
+  background: var(--o-color-surface);
+  border: 1px solid var(--o-color-border);
+  border-radius: 12px;
+  padding-block: 20px;
+  padding-inline: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.o-pub-upload__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.o-pub-upload__brand {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-inline-size: 0;
+}
+
+.o-pub-upload__company {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.o-pub-upload__label {
+  margin: 0;
+  font-size: 14px;
+  color: var(--o-color-muted);
+}
+
+.o-pub-upload__section-title {
+  margin: 0 0 8px;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.o-pub-upload__tiles {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.o-pub-upload__tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-block-size: 76px;
+  padding-block: 10px;
+  padding-inline: 8px;
+  border: 2px solid var(--o-color-border);
+  border-radius: 10px;
+  background: var(--o-color-surface);
+  color: inherit;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  text-align: center;
+  cursor: pointer;
+}
+
+.o-pub-upload__tile[aria-pressed='true'] {
+  border-color: var(--o-color-primary);
+  background: var(--o-color-action-bg);
+}
+
+.o-pub-upload__pickers {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.o-pub-upload__pick-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-block-size: 52px;
+  padding-block: 10px;
+  padding-inline: 12px;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.o-pub-upload__hidden {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.o-pub-upload__chosen {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-block: 8px;
+  padding-inline: 12px;
+  border-radius: 8px;
+  background: var(--o-color-action-bg);
+  font-size: 14px;
+}
+
+.o-pub-upload__chosen-name {
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.o-pub-upload__fields {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.o-pub-upload__field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.o-pub-upload__field label {
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.o-pub-upload__field input {
+  inline-size: 100%;
+  min-block-size: 44px;
+  padding-block: 8px;
+  padding-inline: 12px;
+  border: 1px solid var(--o-color-border);
+  border-radius: 8px;
+  background: var(--o-color-surface);
+  color: inherit;
+  font: inherit;
+  font-size: 15px;
+}
+
+.o-pub-upload__notice {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--o-color-muted);
+}
+
+.o-pub-upload__submit {
+  inline-size: 100%;
+  min-block-size: 52px;
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.o-pub-upload__error {
+  margin: 0;
+  padding-block: 10px;
+  padding-inline: 12px;
+  border-radius: 8px;
+  border: 1px solid var(--o-color-danger);
+  color: var(--o-color-danger);
+  font-size: 14px;
+}
+
+.o-pub-upload__done {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 12px;
+  padding-block: 24px 8px;
+}
+
+.o-pub-upload__done-icon {
+  inline-size: 64px;
+  block-size: 64px;
+  border-radius: 999px;
+  display: grid;
+  place-items: center;
+  background: var(--o-color-badge-success, var(--o-color-action-bg));
+  color: var(--o-color-success, currentColor);
+}
+
+.o-pub-upload__done-title {
+  margin: 0;
+  font-size: 28px;
+  font-weight: 800;
+}

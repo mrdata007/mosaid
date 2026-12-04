@@ -354,6 +354,7 @@ export const MATRIX: readonly Probe[] = [
       q(`DO $$ BEGIN PERFORM app.inbox_reject(gen_random_uuid());
            EXCEPTION WHEN raise_exception THEN IF SQLERRM <> 'not_found' THEN RAISE; END IF; END $$`),
   },
+  { code: 'inbox.manage', deny: 'forbidden_role', kind: 'call', run: (q) => q(`SELECT * FROM app.inbox_links_list()`) },
   // CRM (0145): stages are seeded for every company; the owner's card is nobody else's own card.
   { code: 'crm.view', deny: 'zero_rows', kind: 'rows', run: (q) => q('SELECT id FROM crm_stages') },
   { code: 'crm.view_all', deny: 'zero_rows', kind: 'rows', run: (q, f) => q('SELECT id FROM opportunities WHERE id = $1', [f.opp]) },

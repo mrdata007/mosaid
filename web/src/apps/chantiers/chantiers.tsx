@@ -19,7 +19,7 @@ import { grants } from '../permissions';
 import { employeeSource } from '../projets/ui';
 import { withSiteEvent } from './events';
 import { ck, formatBp, modeKey, type SiteMode } from './logic';
-import { LotsPanel, RequestsPanel, TeamPanel } from './panels';
+import { LotCostsPanel, LotsPanel, RequestsPanel, TeamPanel } from './panels';
 import { StorePanel } from './store';
 import { Refusal, Row } from './ui';
 import { importActions } from '../../views/import/ImportGear';
@@ -424,6 +424,7 @@ export const CHANTIER_FORM: FormDef<Chantier, ChantierDraft> = {
   ],
   tabs: [
     { id: 'lots', labelKey: ck('tabs.lots'), panel: LotsPanel, when: (r) => r !== null },
+    { id: 'bilan', labelKey: ck('tabs.bilan'), panel: LotCostsPanel, needs: ['costs.view'], when: (r) => r !== null },
     { id: 'team', labelKey: ck('tabs.team'), panel: TeamPanel, when: (r) => r !== null },
     { id: 'store', labelKey: ck('tabs.store'), panel: StorePanel, when: (r) => r !== null },
     { id: 'requests', labelKey: ck('tabs.requests'), panel: RequestsPanel, when: (r) => r !== null },

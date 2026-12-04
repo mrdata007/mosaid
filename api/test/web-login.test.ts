@@ -630,6 +630,8 @@ describe('review fixes (W4 review)', () => {
       '/v1/portal/payments',
       '/v1/portal/public/:portalCode',
       '/v1/portal/statement',
+      // W5-5c (1221): public per-company upload link metadata, no session, no cookie read; returns company display name + label + maxFileBytes only (no-store, no-referrer, noindex).
+      '/v1/public/inbox-upload/:token',
       // Automatic e-mails (2026-11-20): public, no session, no cookie read; GET only shows a form and changes nothing.
       '/v1/public/mail-unsubscribe',
       '/v1/shared-faces/:id',

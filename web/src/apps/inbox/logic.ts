@@ -16,7 +16,7 @@ export type InboxClass = NonNullable<Row['class']>;
 export type InboxStatus = Row['status'];
 
 /** The side panel entries, in order (a class entry = its bucket of inbox.counts). */
-export const PANEL = ['all', 'unread', 'supplier_invoice', 'delivery_slip', 'payment_proof', 'customer_order', 'other', 'needs_check'] as const;
+export const PANEL = ['all', 'external', 'unread', 'supplier_invoice', 'delivery_slip', 'payment_proof', 'customer_order', 'other', 'needs_check'] as const;
 export type PanelFilter = (typeof PANEL)[number];
 
 export function parsePanel(v: string | null): PanelFilter {
@@ -35,6 +35,7 @@ export function senderOnly(granted: ReadonlySet<string>): boolean {
 export function listInput(f: PanelFilter, mine: boolean, page = 1) {
   const base = { mine, offset: (Math.max(1, page) - 1) * PAGE_SIZE, limit: PAGE_SIZE };
   if (f === 'all') return { ...base, status: null, class: null };
+  if (f === 'external') return { ...base, status: null, class: null, external: true };
   if (f === 'needs_check') return { ...base, status: 'needs_check' as const, class: null };
   return { ...base, status: null, class: f };
 }
@@ -159,6 +160,32 @@ export function binAllowed(granted: ReadonlySet<string>): boolean {
   return granted.has('inbox.submit') || granted.has('inbox.process');
 }
 
+/** W5-5c: company-side upload links / QR management tab (inbox.manage). */
+export function linksAllowed(granted: ReadonlySet<string>): boolean {
+  return granted.has('inbox.manage');
+}
+
+/** W5-5a: Accepter / Refuser buttons for unaccepted external items (inbox.process, not HR-routed). */
+export function canAcceptExternal(item: Pick<Row, 'full' | 'external' | 'acceptedAtLocal' | 'status' | 'hrGate'>, granted: ReadonlySet<string>): boolean {
+  return item.full && item.external && item.acceptedAtLocal === null && item.hrGate !== 'hr'
+    && !(['drafted', 'done', 'rejected', 'reading'] as InboxStatus[]).includes(item.status)
+    && grants(granted, ['inbox.process']);
+}
+
+/** W5-5b: "Ce n'est pas un document RH" button for 'unknown' / 'pending' items (inbox.process). */
+export function canConfirmNotHr(item: Pick<Row, 'full' | 'hrGate' | 'status'>, granted: ReadonlySet<string>): boolean {
+  return item.full && (item.hrGate === 'unknown' || item.hrGate === 'pending')
+    && !(['drafted', 'done', 'rejected', 'reading'] as InboxStatus[]).includes(item.status)
+    && grants(granted, ['inbox.process']);
+}
+
+/** W5-5b: "Renvoyer vers la boîte" button for false-positive HR items (inbox.process + employees.edit). */
+export function canReleaseFromRh(item: Pick<Row, 'full' | 'hrGate' | 'status'>, granted: ReadonlySet<string>): boolean {
+  return item.full && item.hrGate === 'hr'
+    && !(['drafted', 'done', 'rejected', 'reading'] as InboxStatus[]).includes(item.status)
+    && grants(granted, ['inbox.process', 'employees.edit']);
+}
+
 /** "2026-12-18T10:45" -> "18/12/2026": the purge day, date only, from the server's text. */
 export function purgeDay(v: string): string {
   return dayText(v.slice(0, 10));
@@ -200,6 +227,7 @@ export const INBOX_CODES = [
   'invalid_input',
   'read_only',
   'unsupported',
+  'hr_gate_blocked',
   'other',
 ] as const;
 export type InboxCode = (typeof INBOX_CODES)[number];

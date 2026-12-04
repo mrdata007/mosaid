@@ -581,6 +581,139 @@ describe('lots, progress, cost tags, budget lines', () => {
     expect((await admin('SELECT 1 FROM project_cost_lots WHERE source_id = $1', [m])).length).toBe(0);
   });
 
+  it('reconciles tagged lot costs and nets stock reversals in the original bucket', async () => {
+    const owner = C.as('owner');
+    const project = await createSite(owner, 'Répartition fictive', 'suivi', {}, ['A', 'B']);
+    const [a, b] = await admin<{ id: string }>('SELECT id::text FROM project_lots WHERE project_id = $1 ORDER BY no', [project]);
+    const movement = await val<string>(owner, `SELECT app.post_stock_movement($1, $2, NULL,
+      'issue_production', 1, NULL, 'test', NULL, $3)::text AS v`, [C.cat.wood, C.cat.warehouse, project]);
+    const cost = await actuals(project);
+    expect(cost).toBeGreaterThan(0);
+    const tag = (lot: string | null) => rows(owner, "SELECT app.assign_cost_lot($1, 'stock_movement', $2, $3)",
+      [project, movement, lot]);
+    const sql = 'SELECT app.chantier_costs_by_lot($1) AS v';
+    const get = () => val(owner, sql, [project]);
+    const expected = (first: number, second: number, unassigned: number, total = cost) => ({
+      lots: [
+        { lotId: a!.id, name: 'A', plannedAmountCentimes: 20_000, actualCentimes: first },
+        { lotId: b!.id, name: 'B', plannedAmountCentimes: null, actualCentimes: second },
+      ],
+      unassignedCentimes: unassigned, totalCentimes: total,
+    });
+    await rows(owner, 'SELECT app.save_project_lot($1, $2::jsonb)', [project,
+      JSON.stringify({ id: a!.id, planned_amount_centimes: 20_000 })]);
+    await tag(a!.id);
+    expect(await get()).toEqual(expected(cost, 0, 0));
+    await tag(b!.id);
+    expect(await get()).toEqual(expected(0, cost, 0));
+    const reversal = await val<string>(owner, 'SELECT app.reverse_stock_movement($1, $2)::text AS v', [movement, 'Correction fictive']);
+    expect(await get()).toEqual(expected(0, 0, 0, 0));
+    const reversalTag = (lot: string | null, target = project) => rows(owner,
+      "SELECT app.assign_cost_lot($1, 'stock_movement', $2, $3)", [target, reversal, lot]);
+    const tags = () => admin('SELECT source_id, lot_id FROM project_cost_lots WHERE company_id = $1 AND source_id = ANY($2::uuid[])',
+      [C.co.companyId, [movement, reversal]]);
+    await expect(reversalTag(null, siteA)).rejects.toThrow('not_found');
+    expect(await tags()).toEqual([{ source_id: movement, lot_id: b!.id }]);
+    await reversalTag(a!.id);
+    expect(await tags()).toEqual([{ source_id: movement, lot_id: a!.id }]);
+    expect(await get()).toEqual(expected(0, 0, 0, 0));
+    await reversalTag(null);
+    expect(await tags()).toEqual([]);
+    expect(await get()).toEqual(expected(0, 0, 0, 0));
+    const untagged = await val<string>(owner, `SELECT app.post_stock_movement($1, $2, NULL,
+      'issue_production', 1, NULL, 'test', NULL, $3)::text AS v`, [C.cat.wood, C.cat.warehouse, project]);
+    expect(await get()).toEqual(expected(0, 0, cost));
+    await rows(owner, 'SELECT app.reverse_stock_movement($1, $2)', [untagged, 'Correction sans lot']);
+    expect(await get()).toEqual(expected(0, 0, 0, 0));
+
+    // The tag is only attribution. Draft hours are excluded until validated.
+    const log = await val<string>(owner, 'SELECT app.timesheet_log_once($1, $2, $3, NULL, $4, $5, NULL)::text AS v',
+      [uuid(), C.prod.e1, project, '2026-01-15', 60]);
+    await rows(owner, "SELECT app.assign_cost_lot($1, 'timesheet_line', $2, $3)", [project, log, a!.id]);
+    expect(await get()).toEqual(expected(0, 0, 0, 0));
+    await rows(owner, 'SELECT app.timesheet_validate($1::uuid[])', [[log]]);
+    expect(await get()).toEqual(expected(6_000, 0, 0, 6_000));
+    await rows(owner, "SELECT app.assign_cost_lot($1, 'timesheet_line', $2, NULL)", [project, log]);
+    expect(await get()).toEqual(expected(0, 0, 6_000, 6_000));
+    const optionsSql = 'SELECT app.chantier_costs_by_lot($1, true) AS v';
+    const timeCost = { source: 'timesheet_line', sourceId: log, label: null, occurredOn: '2026-01-15',
+      actualCentimes: null, lotId: null };
+    expect(await val(owner, optionsSql, [project])).toMatchObject({ assignableCosts: [timeCost] });
+    const stockId = await val<string>(owner, `SELECT app.post_stock_movement($1, $2, NULL,
+      'issue_production', 1, NULL, 'test', NULL, $3)::text AS v`, [C.cat.wood, C.cat.warehouse, project]);
+
+    const role = await val<string>(owner, "SELECT app.create_role('Coûts sans accès chantier')::text AS v");
+    await rows(owner, "SELECT app.set_role_permissions($1, '{costs.view}')", [role]);
+    const analyst = await val<string>(owner, "SELECT app.create_member('Analyste fictif', '+212600000902', $1, $2)::text AS v",
+      [role, `file:${uuid()}`]);
+    await setMembers(owner, project, [{ user_id: analyst, role: 'lecture' }]);
+    const manager = chief(analyst);
+    await expect(rows(manager, sql, [project])).rejects.toThrow('forbidden_role');
+    await rows(owner, "SELECT app.set_role_permissions($1, '{costs.view,sites.view}')", [role]);
+    expect(await val(manager, sql, [project])).not.toHaveProperty('assignableCosts');
+    await expect(rows(manager, optionsSql, [project])).rejects.toThrow('forbidden_role');
+    const stockCost = expect.objectContaining({ source: 'stock_movement', sourceId: stockId });
+    await rows(owner, "SELECT app.set_role_permissions($1, '{costs.view,sites.manage}')", [role]);
+    expect(await val(manager, optionsSql, [project])).toMatchObject({ assignableCosts: [stockCost] });
+    await rows(owner, "SELECT app.set_role_permissions($1, '{costs.view,sites.manage,timesheets.log}')", [role]);
+    expect(await val(manager, optionsSql, [project])).toMatchObject({ assignableCosts: [stockCost] });
+    await rows(owner, "SELECT app.set_role_permissions($1, '{costs.view,sites.manage,timesheets.approve}')", [role]);
+    expect(await val(manager, optionsSql, [project])).toMatchObject({ assignableCosts: [stockCost, timeCost] });
+    await expect(rows(C.as('admin'), sql, [project])).rejects.toThrow('forbidden_role');
+    await expect(rows(C.as('finance'), sql, [project])).rejects.toThrow('not_found');
+    await expect(rows(Z.as('owner'), sql, [project])).rejects.toThrow('not_found');
+    await expect(t.asUser(owner, async (q) => {
+      await q("SELECT set_config('app.ai_channel', '1', true)");
+      return q(sql, [project]);
+    })).rejects.toThrow('forbidden_role');
+    const [connector] = await admin<{ id: string }>(`INSERT INTO enrolled_devices (company_id, label, user_id, enrolled_by, kind)
+      VALUES ($1, 'Connecteur fictif', $2, $2, 'connector') RETURNING id::text AS id`, [C.co.companyId, owner.userId]);
+    await expect(rows({ ...owner, deviceId: connector!.id }, sql, [project])).rejects.toThrow('forbidden_role');
+  });
+
+  it('attributes tagged timesheets by the canonical project delta when attendance already covers the day', async () => {
+    const owner = C.as('owner');
+    const signer = C.as('chef_chantier');
+    const project = await createSite(owner, 'Attribution du temps fictive', 'suivi', {}, ['Gros œuvre']);
+    const [lot] = await admin<{ id: string }>('SELECT id::text AS id FROM project_lots WHERE project_id = $1', [project]);
+    await setMembers(owner, project, [{ user_id: C.co.userIds.chef_chantier, role: 'chef' }]);
+    const employee = await val<string>(owner, 'SELECT app.save_employee($1::jsonb)::text AS v', [JSON.stringify({
+      display_name: 'Journalier fictif pour la répartition', face_photo_path: `file:${uuid()}`,
+      worker_kind: 'journalier', pay_basis: 'jour', day_rate_centimes: 12_000,
+    })]);
+    await rows(owner, 'SELECT app.set_employee_hourly_cost($1, $2)', [employee, 6_000]);
+
+    const [dates] = await admin<{ attended: string; next: string }>(
+      'SELECT (app.today() - 1)::text AS attended, app.today()::text AS next');
+    const { attended, next } = dates!;
+    const sheet = await val<string>(signer,
+      'SELECT app.attendance_sheet_save_once($1, $2, $3::date, now(), NULL, $4::jsonb)::text AS v',
+      [uuid(), project, attended, JSON.stringify([{ employee_id: employee, state: 'present' }])]);
+    await rows(signer, 'SELECT app.attendance_sheet_sign_once($1, $2)', [uuid(), sheet]);
+    await rows(owner, 'SELECT app.attendance_sheet_validate($1)', [sheet]);
+
+    const total = () => val<number>(owner, 'SELECT total_cost_centimes::int AS v FROM app.project_actuals($1)', [project]);
+    const split = () => val(owner, 'SELECT app.chantier_costs_by_lot($1) AS v', [project]);
+    const addTime = async (date: string) => {
+      const id = await val<string>(owner, 'SELECT app.timesheet_log_once($1, $2, $3, NULL, $4, 60, NULL)::text AS v',
+        [uuid(), employee, project, date]);
+      await rows(owner, 'SELECT app.timesheet_validate($1::uuid[])', [[id]]);
+      await rows(owner, "SELECT app.assign_cost_lot($1, 'timesheet_line', $2, $3)", [project, id, lot!.id]);
+    };
+    const expected = (assigned: number, unassigned: number, totalCentimes: number) => ({
+      lots: [{ lotId: lot!.id, name: 'Gros œuvre', plannedAmountCentimes: null, actualCentimes: assigned }],
+      unassignedCentimes: unassigned, totalCentimes,
+    });
+
+    expect(await split()).toEqual(expected(0, 12_000, 12_000));
+    await addTime(attended);
+    expect(await total()).toBe(12_000);
+    expect(await split()).toEqual(expected(0, 12_000, 12_000));
+    await addTime(next);
+    expect(await total()).toBe(18_000);
+    expect(await split()).toEqual(expected(6_000, 12_000, 18_000));
+  });
+
   it('budget line by lot: allowed before the freeze, budget_frozen after (0009 trigger unchanged, every role)', async () => {
     const site = await createSite(C.as('owner'), 'Budget', 'suivi', {}, ['GO']);
     const lot = (await admin<{ id: string }>('SELECT id::text FROM project_lots WHERE project_id = $1', [site]))[0]!.id;

@@ -19,7 +19,8 @@
     "payment_proof": "Paiements",
     "customer_order": "Commandes clients",
     "other": "Autres",
-    "needs_check": "À vérifier"
+    "needs_check": "À vérifier",
+    "external": "Reçus de l'extérieur"
   },
   "col": {
     "receivedAt": "Reçu le",
@@ -89,6 +90,8 @@
     "model_refused": "La lecture automatique a refusé ce document : à saisir à la main.",
     "bad_answer": "La lecture automatique n'a rien donné d'utilisable : à saisir à la main.",
     "apply_failed": "Document lu, mais le résultat n'a pas pu être enregistré : à saisir à la main.",
+    "hr_routed": "Document classé automatiquement dans le dossier RH protégé.",
+    "hr_gate_unknown": "Texte illisible : confirmez qu'il ne s'agit pas d'un document RH avant toute lecture.",
     "unknown": "À vérifier ({{code}})."
   },
   "upload": {
@@ -142,6 +145,7 @@
     "invalid_input": "Les données sont incomplètes.",
     "read_only": "Le compte de la société est en lecture seule.",
     "unsupported": "Cet appareil ne peut pas envoyer de fichiers.",
+    "hr_gate_blocked": "Document bloqué par le contrôle RH : validez ou libérez-le d'abord.",
     "other": "Une erreur est survenue. Réessayez."
   },
   "item": {
@@ -151,7 +155,10 @@
     "channel": "Canal",
     "channels": {
       "upload": "Envoyé depuis Mosaid",
-      "whatsapp": "WhatsApp"
+      "whatsapp": "WhatsApp",
+      "upload_link": "Lien d'envoi",
+      "email": "E-mail",
+      "share_target": "Partage mobile"
     },
     "note": "Note",
     "decidedAt": "Traité le",
@@ -208,7 +215,15 @@
     "draftDone": "Brouillon créé.",
     "reclassified": "Type modifié.",
     "retried": "Le document sera relu dans un instant.",
-    "rejected": "Document rejeté."
+    "rejected": "Document rejeté.",
+    "acceptExternal": "Accepter",
+    "refuseExternal": "Refuser",
+    "acceptedExternal": "Document externe accepté.",
+    "refusedExternal": "Document externe refusé.",
+    "confirmNotHr": "Ce n'est pas un document RH",
+    "confirmedNotHr": "Document confirmé non RH.",
+    "releaseFromRh": "Renvoyer vers la boîte",
+    "releasedFromRh": "Document renvoyé vers la boîte de réception."
   },
   "draftDialog": {
     "title": "Créer le brouillon",
@@ -251,5 +266,88 @@
     "purgeOn": "Effacé définitivement le",
     "restore": "Restaurer",
     "restoreRow": "Restaurer le document du {{date}}"
+  },
+  "external": {
+    "badge": "Expéditeur externe",
+    "pending": "Reçu d'un expéditeur externe : vérifiez le document puis cliquez sur Accepter ou Refuser.",
+    "accepted": "Accepté le {{date}}",
+    "downloadConfirmTitle": "Ouvrir un PDF externe",
+    "downloadConfirmBody": "Ce fichier PDF provient d'un expéditeur externe. Voulez-vous vraiment l'ouvrir dans un nouvel onglet ?",
+    "downloadConfirmOk": "Ouvrir le PDF",
+    "downloadConfirmCancel": "Annuler"
+  },
+  "hrGate": {
+    "unknownBanner": "Ce document n'a pas de texte lisible. Vérifiez qu'il ne s'agit pas d'un document RH avant toute lecture.",
+    "hrBanner": "Classé automatiquement dans le dossier RH protégé : aucun modèle IA ne peut le lire."
+  },
+  "links": {
+    "title": "Liens d'envoi",
+    "help": "Partagez un lien ou un QR code pour recevoir des factures ou bons de livraison sans compte Mosaid.",
+    "serverOff": "Les liens d'envoi publics sont désactivés sur ce serveur.",
+    "switchLabel": "Autoriser la réception via liens publics",
+    "switchOn": "Activé",
+    "switchOff": "Désactivé",
+    "createTitle": "Nouveau lien d'envoi",
+    "labelPlaceholder": "Ex. Fournisseurs chantier Casablanca",
+    "labelField": "Libellé du lien",
+    "expiresField": "Validité (jours)",
+    "maxFilesField": "Fichiers max / jour",
+    "create": "Créer le lien",
+    "created": "Lien d'envoi créé.",
+    "empty": "Aucun lien d'envoi pour le moment.",
+    "colLabel": "Libellé",
+    "colStatus": "État",
+    "colUses": "Envois",
+    "colExpires": "Expire le",
+    "colActions": "Actions",
+    "active": "Actif",
+    "revoked": "Révoqué",
+    "expired": "Expiré",
+    "copy": "Copier le lien",
+    "copied": "Lien copié.",
+    "qr": "QR code",
+    "qrTitle": "QR code du lien d'envoi",
+    "qrAlt": "QR code pour {{label}}",
+    "rotate": "Changer le lien",
+    "rotated": "Lien renouvelé : l'ancien ne fonctionne plus.",
+    "revoke": "Révoquer",
+    "revokedToast": "Lien révoqué.",
+    "close": "Fermer"
+  },
+  "publicUpload": {
+    "title": "Envoyer un document",
+    "subtitle": "Envoyez une photo ou un PDF directement à l'entreprise.",
+    "langSwitch": "العربية",
+    "loading": "Vérification du lien…",
+    "unavailable": "Ce lien n'est plus actif ou n'existe pas.",
+    "serviceOff": "Le dépôt de documents est temporairement indisponible.",
+    "chooseType": "Type de document",
+    "tiles": {
+      "facture": "Facture",
+      "bon_livraison": "Bon de livraison",
+      "document_rh": "Document RH",
+      "autre": "Autre"
+    },
+    "takePhoto": "Prendre une photo",
+    "chooseFile": "Choisir un fichier",
+    "selectedFile": "Fichier choisi : {{name}}",
+    "removeFile": "Changer",
+    "senderName": "Votre nom (facultatif)",
+    "senderNamePlaceholder": "Ex. Ahmed Benali",
+    "senderPhone": "Téléphone (facultatif)",
+    "senderPhonePlaceholder": "Ex. 06 12 34 56 78",
+    "notice": "Les fichiers envoyés sont transmis uniquement à l'entreprise destinataire. N'envoyez pas de pièce d'identité sauf demande expresse.",
+    "submit": "Envoyer le document",
+    "submitting": "Envoi en cours…",
+    "receivedTitle": "Reçu",
+    "receivedBody": "Votre document a bien été transmis à {{company}}.",
+    "sendAnother": "Envoyer un autre document",
+    "errNoFile": "Prenez une photo ou choisissez un fichier (JPEG, PNG, WebP ou PDF, 5 Mo max).",
+    "errTooLarge": "Fichier trop lourd (5 Mo maximum).",
+    "errInvalidFile": "Format non accepté (photo JPEG, PNG, WebP ou PDF uniquement).",
+    "errInfected": "Ce fichier a été refusé par l'analyse de sécurité.",
+    "errRateLimit": "Trop d'envois en peu de temps. Patientez une minute.",
+    "errQuota": "La limite quotidienne de ce lien est atteinte.",
+    "errGeneric": "Envoi impossible pour le moment. Réessayez."
   }
 }

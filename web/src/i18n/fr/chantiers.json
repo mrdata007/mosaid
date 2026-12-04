@@ -103,6 +103,7 @@
     "safetyOfficer": "Responsable sécurité"
   },
   "tabs": {
+    "bilan": "Avancement financier",
     "lots": "Lots",
     "team": "Équipe",
     "store": "Stock du chantier",
@@ -125,6 +126,23 @@
   "banner": {
     "archived": "Chantier archivé",
     "closed": "Le projet de ce chantier est clôturé ou annulé : lecture seule."
+  },
+  "bilan": {
+    "assignable": "Coûts à affecter",
+    "noCosts": "Aucun coût à affecter.",
+    "assign": "Affecter un lot",
+    "assignTo": "Affecter un lot à",
+    "sources": {
+      "timesheet_line": "Feuille de temps validée",
+      "stock_movement": "Mouvement de stock",
+      "supplier_invoice_line": "Pièce fournisseur",
+      "expense": "Dépense"
+    },
+    "lotCosts": "Coûts par lot",
+    "lot": "Lot",
+    "actual": "Coût réel",
+    "unassigned": "Non affecté",
+    "total": "Coût total du chantier"
   },
   "lots": {
     "no": "N°",

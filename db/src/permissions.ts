@@ -138,6 +138,7 @@ export const PERMISSIONS: readonly Permission[] = [
   { code: 'inbox.submit', requires: [], shopSafe: true, connectorSafe: false },
   { code: 'inbox.view', requires: [], shopSafe: false, connectorSafe: false },
   { code: 'inbox.process', requires: ['inbox.view'], shopSafe: false, connectorSafe: false },
+  { code: 'inbox.manage', requires: ['inbox.view'], shopSafe: false, connectorSafe: false },
   // CRM (0145): open the app and see one's own cards (salesperson or author); see every card of the
   // company; write cards and tags ("Nouveau devis" needs sales.manage too); configure the company-wide
   // stages and lost reasons (admin template only, QA M1).
