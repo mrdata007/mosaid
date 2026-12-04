@@ -61,7 +61,10 @@ function brokenReferences(markdown: string, readSource: (file: string) => string
       }
       for (const entry of cells[4]!.split(/<br\s*\/?>/i)) {
         const match = /^`([^`]+?)::([^`]+)`$/.exec(entry.trim());
-        if (match) add(match[1]!, match[2]!);
+        // R2 gap marker: allowed only on a row that is not green.
+        if (entry.trim() === 'NO E2E TEST') {
+          if (cells[5] === 'green') errors.push(`Line ${i + 1}: NO E2E TEST row cannot be green`);
+        } else if (match) add(match[1]!, match[2]!);
         else errors.push(`Line ${i + 1}: invalid test reference ${entry}`);
       }
     } else {
@@ -123,6 +126,13 @@ describe('release workflow catalogue', () => {
       'Missing file: api/gone.ts', 'Unknown test: api/a.ts::prefix', 'Unknown test: web/b.ts::screen',
       'Unknown test: web/b.ts::comment', 'Unknown test: web/b.ts::annotation', 'Missing file: web/gone.ts',
     ]);
+  });
+
+  it('accepts a NO E2E TEST marker only on a row that is not green', () => {
+    const row = (status: string) => table('NO E2E TEST<br>`api/a.ts::one`').replace('| green |', `| ${status} |`);
+    const files: Record<string, string> = { 'api/a.ts': "it('one', run);" };
+    expect(brokenReferences(row('no e2e test'), (file) => files[file])).toEqual([]);
+    expect(brokenReferences(row('green'), (file) => files[file])).toEqual(['Line 3: NO E2E TEST row cannot be green']);
   });
 
   it('rejects a missing test title or a pipe that splits a workflow column', () => {
