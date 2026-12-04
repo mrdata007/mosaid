@@ -99,8 +99,8 @@ describe('À facturer: order -> delivery note -> invoice', () => {
     const toInvoice = async () =>
       (await data<{ rows: { id: string }[] }>('deliveries.list', ventes, { filters: ['to_invoice'] })).rows.map((r) => r.id);
     expect(await toInvoice()).not.toContain(dn); // a draft is not to invoice
-    expect(await op('deliveries.post', tok(L, 'ventes', false), { deliveryNoteId: dn })).toMatchObject({ status: 401, body: { code: 'pin_required' } });
-    const posted = await data<{ number: number }>('deliveries.post', ventes, { deliveryNoteId: dn });
+    // PIN reduction 2026-12-04: posting a delivery note asks no PIN: a 61-minute-old PIN posts it
+    const posted = await data<{ number: number }>('deliveries.post', tok(L, 'ventes', false), { deliveryNoteId: dn });
     expect(posted.number).toBe(1);
     expect(await data('deliveries.get', ventes, { deliveryNoteId: dn })).toMatchObject({
       status: 'posted',

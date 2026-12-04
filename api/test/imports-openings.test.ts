@@ -427,15 +427,25 @@ describe('QA (money): replay across files, large files, PIN', () => {
     await cancel(owner, j2.id);
   });
 
-  it('the dry run with a stale PIN -> 401 pin_required, nothing written (the ops need the PIN in the test too)', async () => {
+  it('ONCE (2026-12-04): without the person\'s grant, the dry run with a stale PIN -> 401 pin_required, nothing written; a run with a fresh PIN stores the grant; then a stale PIN passes', async () => {
     const owner = tok(L, 'owner');
     const stale = tok(L, 'owner', false);
+    const grants = async () => (await t.asAdmin((q) => q<{ n: number }>('SELECT count(*)::int AS n FROM public.pin_grants WHERE company_id = $1 AND user_id = $2', [L.co.companyId, L.co.userIds.owner])))[0]!.n;
+    await t.asAdmin((q) => q('DELETE FROM public.pin_grants WHERE company_id = $1', [L.co.companyId]));
     const before = await written(L);
     const j = await prepare(owner, 'customer_open_items', csv(CUST_HEAD, [`QD-1;Client 1;;${today};;1`]), { cutoverDate: today, expectedTotalCentimes: 100 });
     const r = await post(`/v1/imports/${j.id}/check`, stale, { fromRow: 0 });
     expect([r.status, r.body.code]).toEqual([401, 'pin_required']);
     expect(await written(L)).toEqual(before);
-    await cancel(owner, j.id);
+    // the import run with a fresh PIN: the opening items are written and the person's ONCE grant is stored
+    await checkAll(owner, j.id);
+    const run = await post(`/v1/imports/${j.id}/run`, owner, { fromRow: 0, mappingHash: j.hash });
+    expect(run.status).toBe(200);
+    expect(await grants()).toBe(1);
+    // within the 7 days, the same person's next opening import passes its dry run with a stale PIN
+    const j2 = await prepare(owner, 'customer_open_items', csv(CUST_HEAD, [`QD-2;Client 1;;${today};;1`]), { cutoverDate: today, expectedTotalCentimes: 100 });
+    expect((await post(`/v1/imports/${j2.id}/check`, stale, { fromRow: 0 })).status).toBe(200);
+    await cancel(owner, j2.id);
   });
 });
 

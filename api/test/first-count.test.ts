@@ -101,7 +101,9 @@ describe('first count through the API', () => {
     // The owner checks the cost (typed), counts the other one; validation needs a fresh PIN.
     expect(await data('stock_counts.save_lines', tok(L, 'owner'), { countId, lines: [{ lineId: low.id, unitCostCentimes: 3200 }, { lineId: p2.rows[0]!.id, countedQtyBase: 1 }] })).toEqual({ ok: true });
     const post = { clientEventId: randomUUID(), countId };
-    expect(code(await op('stock_counts.post', tok(L, 'owner', false), post))).toEqual([401, 'pin_required']);
+    // PIN reduction 2026-12-04: the PIN only when the differences at cost pass 5 000 DH; these two openings stay under it,
+    // so a 61-minute-old PIN posts; the same event with a fresh PIN answers the same count.
+    expect(await data<{ posted: { movements: number } }>('stock_counts.post', tok(L, 'owner', false), post)).toMatchObject({ posted: { countId, movements: 2 } });
     expect(await data<{ posted: { movements: number } }>('stock_counts.post', tok(L, 'owner'), post)).toMatchObject({ posted: { countId, movements: 2 } });
     const moves = await sql<{ code: string; type: string; value: string }>(
       `SELECT i.code, m.movement_type::text AS type, m.value_centimes::text AS value FROM stock_movements m JOIN items i ON i.id = m.item_id

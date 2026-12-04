@@ -107,16 +107,18 @@ describe('money writes', () => {
     expect(s).toMatchObject({ status: 400, body: { code: 'invalid_event' } });
   });
 
-  it('step-up: a PIN check 6 minutes old -> 401 pin_required on all four; roles without the code -> 403', async () => {
+  it('PIN reduction 2026-12-04: a stale PIN is never asked again on the four (the op runs: an unknown record -> 404, nothing written); roles without the code -> 403', async () => {
     const stale = tok(L, 'finance', false);
+    const before = await count('SELECT count(*)::int AS n FROM payments WHERE company_id = $1', [L.co.companyId]);
     for (const [name, body] of [
-      ['payments.record', pay(randomUUID(), 100)],
-      ['supplier_payments.record', { ...pay(randomUUID(), 100), customerId: undefined, supplierId: L.p.supplier, allocations: [] }],
-      ['credit_notes.create', { clientEventId: randomUUID(), invoiceId: inv, lines: [{ invoiceLineId: randomUUID(), qty: 1 }] }],
+      ['payments.record', { ...pay(randomUUID(), 100), customerId: randomUUID(), allocations: [] }],
+      ['supplier_payments.record', { ...pay(randomUUID(), 100), customerId: undefined, supplierId: randomUUID(), allocations: [] }],
+      ['credit_notes.create', { clientEventId: randomUUID(), invoiceId: randomUUID(), lines: [{ invoiceLineId: randomUUID(), qty: 1 }] }],
       ['bills.confirm', { clientEventId: randomUUID(), billId: randomUUID() }],
     ] as const) {
-      expect(await op(name, stale, body), name).toMatchObject({ status: 401, body: { code: 'pin_required' } });
+      expect(await op(name, stale, body), name).toMatchObject({ status: 404, body: { code: 'not_found' } });
     }
+    expect(await count('SELECT count(*)::int AS n FROM payments WHERE company_id = $1', [L.co.companyId])).toBe(before);
     expect(await op('payments.record', tok(L, 'worker'), pay(randomUUID(), 100))).toMatchObject({ status: 403, body: { code: 'forbidden_role' } });
     expect(await op('payments.record', tok(L, 'achats'), pay(randomUUID(), 100))).toMatchObject({ status: 403 });
     expect(await op('bills.confirm', tok(L, 'ventes'), { clientEventId: randomUUID(), billId: randomUUID() })).toMatchObject({ status: 403 });

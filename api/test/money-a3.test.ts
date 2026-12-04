@@ -145,10 +145,10 @@ describe('open amounts, allocate, release, status', () => {
 
   it('payments.allocate 33333: PIN, role, replay, other content, company wall; open 86667 to the centime', async () => {
     const body = { clientEventId: randomUUID(), paymentId: free, documentId: inv, amountCentimes: 33333 };
-    expect(await op('payments.allocate', tok(L, 'finance', false), body)).toMatchObject({ status: 401, body: { code: 'pin_required' } });
     expect(await op('payments.allocate', tok(L, 'achats'), body)).toMatchObject({ status: 403, body: { code: 'forbidden_role' } });
     expect((await op('payments.allocate', tok(B, 'finance'), body)).status).toBe(404);
-    const a = await data<{ id: string }>('payments.allocate', tok(L, 'finance'), body);
+    // PIN reduction 2026-12-04: matching asks no PIN: a 61-minute-old PIN allocates
+    const a = await data<{ id: string }>('payments.allocate', tok(L, 'finance', false), body);
     expect((await data<{ id: string }>('payments.allocate', tok(L, 'finance'), body)).id).toBe(a.id);
     expect(await op('payments.allocate', tok(L, 'finance'), { ...body, amountCentimes: 33334 })).toMatchObject({ status: 400, body: { code: 'invalid_event' } });
     expect(await op('supplier_payments.allocate', tok(L, 'finance'), { ...body, clientEventId: randomUUID() })).toMatchObject({ status: 404 });
@@ -164,11 +164,11 @@ describe('open amounts, allocate, release, status', () => {
   it('payments.release_allocation: replay -> same id; again with another event -> 409 already_decided; owed 120000 again', async () => {
     const allocationId = (await getInv(inv)).payments[0]!.allocationId;
     const body = { clientEventId: randomUUID(), allocationId };
-    expect(await op('payments.release_allocation', tok(L, 'finance', false), body)).toMatchObject({ status: 401 });
     expect(await op('payments.release_allocation', tok(L, 'checker'), body)).toMatchObject({ status: 403 });
     expect((await op('payments.release_allocation', tok(B, 'finance'), body)).status).toBe(404);
     expect(await op('supplier_payments.release_allocation', tok(L, 'finance'), body)).toMatchObject({ status: 404 });
-    expect((await data<{ id: string }>('payments.release_allocation', tok(L, 'finance'), body)).id).toBe(allocationId);
+    // PIN reduction 2026-12-04: undoing a match asks no PIN: a 61-minute-old PIN releases
+    expect((await data<{ id: string }>('payments.release_allocation', tok(L, 'finance', false), body)).id).toBe(allocationId);
     expect((await data<{ id: string }>('payments.release_allocation', tok(L, 'finance'), body)).id).toBe(allocationId);
     expect(await op('payments.release_allocation', tok(L, 'finance'), { ...body, clientEventId: randomUUID() })).toMatchObject({ status: 409, body: { code: 'already_decided' } });
     const g = await getInv(inv);
@@ -198,9 +198,9 @@ describe('open amounts, allocate, release, status', () => {
     const cash = await pay(L, 45678, 'cash', { cashRegisterId: reg, allocations: [{ documentId: inv2, amountCentimes: 45678 }] });
     expect(await balance()).toBe(45678);
     expect(await getInv(inv2)).toMatchObject({ openCentimes: 74322, paymentState: 'partial' });
-    expect(await op('payments.set_status', tok(L, 'finance', false), { clientEventId: randomUUID(), paymentId: cash, status: 'cancelled', statusOn: today })).toMatchObject({ status: 401 });
+    // PIN reduction 2026-12-04: cancelling a 456,78 DH customer payment is under the 5 000 DH threshold: no PIN
     const ev = randomUUID();
-    await data('payments.set_status', tok(L, 'finance'), { clientEventId: ev, paymentId: cash, status: 'cancelled', statusOn: today });
+    await data('payments.set_status', tok(L, 'finance', false), { clientEventId: ev, paymentId: cash, status: 'cancelled', statusOn: today });
     await data('payments.set_status', tok(L, 'finance'), { clientEventId: ev, paymentId: cash, status: 'cancelled', statusOn: today });
     const moves = await t.asAdmin((q) =>
       q<{ kind: string; amount: string }>('SELECT kind, amount_centimes::text AS amount FROM cash_movements WHERE register_id = $1 ORDER BY seq', [reg]),

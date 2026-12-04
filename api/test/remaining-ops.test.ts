@@ -108,8 +108,8 @@ describe('credit_notes.post', () => {
     ]);
   });
 
-  it('step-up (6 minutes old -> pin_required), roles without sales.post -> 403, another company -> 404, an invoice -> invalid_event', async () => {
-    const inv = await postedInvoice(L, 30000);
+  it('PIN above 5 000 DH TTC (6 minutes old -> pin_required; 2026-12-04), roles without sales.post -> 403, another company -> 404, an invoice -> invalid_event', async () => {
+    const inv = await postedInvoice(L, 600_000);
     const cn = await draftCreditNote(L, inv);
     expect(code(await op('credit_notes.post', tok(L, 'ventes', false), { clientEventId: randomUUID(), creditNoteId: cn }))).toEqual([401, 'pin_required']);
     for (const r of ['worker', 'achats', 'magasin'] as const) {
@@ -118,6 +118,10 @@ describe('credit_notes.post', () => {
     expect(code(await op('credit_notes.post', tok(B, 'owner'), { clientEventId: randomUUID(), creditNoteId: cn }))).toEqual([404, 'not_found']);
     expect(code(await op('credit_notes.post', tok(L, 'owner'), { clientEventId: randomUUID(), creditNoteId: inv }))).toEqual([400, 'invalid_event']);
     expect((await sql<{ s: string }>('SELECT status::text AS s FROM invoices WHERE id = $1', [cn]))[0]!.s).toBe('draft');
+    // under the threshold (a 300 DH invoice credited) a 6-minute-old PIN posts the credit note
+    const small = await draftCreditNote(L, await postedInvoice(L, 30000));
+    expect((await op('credit_notes.post', tok(L, 'ventes', false), { clientEventId: randomUUID(), creditNoteId: small })).status).toBe(200);
+    expect((await sql<{ s: string }>('SELECT status::text AS s FROM invoices WHERE id = $1', [small]))[0]!.s).toBe('posted');
   });
 });
 
@@ -176,10 +180,11 @@ describe('payments.set_status / supplier_payments.set_status', () => {
     expect(s.status).toBe(200);
     const sid = s.body.data!.id as string;
     const body = { clientEventId: randomUUID(), paymentId: sid, status: 'bounced', statusOn: today() };
-    expect(code(await op('supplier_payments.set_status', tok(L, 'achats', false), body))).toEqual([401, 'pin_required']);
     expect(code(await op('supplier_payments.set_status', tok(L, 'ventes'), body))).toEqual([403, 'forbidden_role']);
     expect(code(await op('supplier_payments.set_status', tok(B, 'finance'), body))).toEqual([404, 'not_found']);
     expect(code(await op('payments.set_status', tok(L, 'finance'), { ...body, clientEventId: randomUUID() }))).toEqual([404, 'not_found']);
+    // PIN reduction 2026-12-04: bouncing a 7 DH supplier payment is under the 10 000 DH threshold: a 6-minute-old PIN does it
+    expect(await op('supplier_payments.set_status', tok(L, 'achats', false), body)).toEqual({ status: 200, body: { data: { id: sid } } });
     expect(await op('supplier_payments.set_status', ach, body)).toEqual({ status: 200, body: { data: { id: sid } } });
     expect((await sql<{ s: string }>('SELECT status::text AS s FROM payments WHERE id = $1', [sid]))[0]!.s).toBe('bounced');
   });

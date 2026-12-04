@@ -140,11 +140,11 @@ describe('payments.confirm_proposal / reject_proposal', () => {
     const before = await books(L);
     const ev = randomUUID();
     const body = { clientEventId: ev, proposalId: id };
-    expect(await op('payments.confirm_proposal', tok(L, 'finance', false), body)).toMatchObject({ status: 401, body: { code: 'pin_required' } });
     expect(await op('payments.confirm_proposal', tok(L, 'checker'), body)).toMatchObject({ status: 403, body: { code: 'forbidden_role' } });
     expect((await op('payments.confirm_proposal', tok(B, 'finance'), body)).status).toBe(404);
     expect(await books(L)).toEqual(before);
-    const pay = await data<{ id: string }>('payments.confirm_proposal', tok(L, 'finance'), body);
+    // PIN reduction 2026-12-04: the payments.record path, so no PIN either: a 61-minute-old PIN confirms (a person still confirms)
+    const pay = await data<{ id: string }>('payments.confirm_proposal', tok(L, 'finance', false), body);
     expect((await data<{ id: string }>('payments.confirm_proposal', tok(L, 'finance'), body)).id).toBe(pay.id);
     const after = await books(L);
     expect(after.payments - before.payments).toBe(1);

@@ -112,17 +112,20 @@ describe('expenses.*', () => {
     expect(other.body.code).toBe('invalid_event');
   });
 
-  it('confirm: wrong role (office) -> 403 forbidden_role; a confirmed one again -> already_decided; no PIN -> refused', async () => {
+  it('confirm: wrong role (office) -> 403 forbidden_role; a confirmed one again -> already_decided; no PIN -> refused above 2 000 DH only (2026-12-04)', async () => {
     const id = await proposed();
     const wrong = await op('expenses.confirm', office(), { clientEventId: randomUUID(), expenseId: id, fields: FIELDS() });
     expect(wrong.status).toBe(403);
     expect(wrong.body.code).toBe('forbidden_role');
     pinFresh = false;
-    const nopin = await op('expenses.confirm', admin(), { clientEventId: randomUUID(), expenseId: id, fields: FIELDS() });
-    pinFresh = true;
-    expect(nopin.status).not.toBe(200);
+    // 3 000 DH TTC without a PIN: 401, the expense stays proposed
+    const nopin = await op('expenses.confirm', admin(), { clientEventId: randomUUID(), expenseId: id, fields: { ...FIELDS(), totalCentimes: 300_000, vatCentimes: 50_000 } });
+    expect([nopin.status, nopin.body.code]).toEqual([401, 'pin_required']);
     expect(await n(`SELECT count(*)::int AS n FROM expenses WHERE id = $1 AND status = 'proposed'`, [id])).toBe(1);
+    // 240 DH without a PIN: confirmed
     await data('expenses.confirm', admin(), { clientEventId: randomUUID(), expenseId: id, fields: FIELDS() });
+    pinFresh = true;
+    expect(await n(`SELECT count(*)::int AS n FROM expenses WHERE id = $1 AND status = 'confirmed'`, [id])).toBe(1);
     const again = await op('expenses.confirm', admin(), { clientEventId: randomUUID(), expenseId: id, fields: FIELDS() });
     expect(again.body.code).toBe('already_decided');
   });
@@ -136,15 +139,14 @@ describe('expenses.*', () => {
     expect((await op('expenses.reject', admin(), { expenseId: id })).body.code).toBe('already_decided');
   });
 
-  it('reject: without a fresh PIN -> 401 pin_required and nothing changes; with the PIN it works', async () => {
+  it('reject: no PIN since 2026-12-04 (it keeps the cash in): without a PIN the proposal is rejected; again -> already_decided', async () => {
     const id = await proposed();
     pinFresh = false;
     const r = await op('expenses.reject', admin(), { expenseId: id });
     pinFresh = true;
-    expect(r.status).toBe(401);
-    expect(r.body.code).toBe('pin_required');
-    expect(await n(`SELECT count(*)::int AS n FROM expenses WHERE id = $1 AND status = 'proposed'`, [id])).toBe(1);
-    expect(await data('expenses.reject', admin(), { expenseId: id })).toEqual({ ok: true });
+    expect(r).toEqual({ status: 200, body: { data: { ok: true } } });
+    expect(await n(`SELECT count(*)::int AS n FROM expenses WHERE id = $1 AND status = 'rejected'`, [id])).toBe(1);
+    expect((await op('expenses.reject', admin(), { expenseId: id })).body.code).toBe('already_decided');
   });
 
   it('cancel: reverses the cash once; replay -> same id; wrong role; a proposal cannot be cancelled', async () => {

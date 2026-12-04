@@ -140,8 +140,8 @@ describe('release-purchases: end-to-end purchasing flows', () => {
       header: { supplierId: L.p.supplier, supplierRef: 'FAC-FOU-001', invoiceDate: today, dueDate: null, totalCentimes: null, vatCentimes: null, correctsId: null },
       lines: [],
     });
-    expect(await op('bills.confirm', tok(L, 'achats', false), { clientEventId: randomUUID(), billId })).toMatchObject({ status: 401, body: { code: 'pin_required' } });
-    await data('bills.confirm', achats, { clientEventId: randomUUID(), billId });
+    // PIN reduction 2026-12-04: confirming a bill asks no PIN (paying it is the gated step)
+    await data('bills.confirm', tok(L, 'achats', false), { clientEventId: randomUUID(), billId });
     expect(await data('purchase_orders.get', achats, { purchaseOrderId: poId })).toMatchObject({ billingStatus: 'fully_billed' });
     expect(await data('bills.get', finance, { billId })).toMatchObject({
       status: 'confirmed',

@@ -86,8 +86,8 @@ describe('stock_counts', () => {
     // Validation: stock.correct (production has stock.post only) and a fresh PIN.
     const body = { clientEventId: randomUUID(), countId };
     expect(code(await op('stock_counts.post', keeper, body))).toEqual([403, 'forbidden_role']);
-    expect(code(await op('stock_counts.post', tok(L, 'owner', false), body))).toEqual([401, 'pin_required']);
-    const res = await data<{ posted: { countId: string; number: number; movements: number } }>('stock_counts.post', tok(L, 'owner'), body);
+    // PIN reduction 2026-12-04: the PIN only above 5 000 DH of differences at cost; this small count posts with a stale PIN
+    const res = await data<{ posted: { countId: string; number: number; movements: number } }>('stock_counts.post', tok(L, 'owner', false), body);
     expect(res.posted).toMatchObject({ countId, movements: 1 });
     expect(await data('stock_counts.post', tok(L, 'owner'), body)).toEqual(res);
     expect(await level(L.cat.wood, L.cat.warehouse)).toBe('19.500');

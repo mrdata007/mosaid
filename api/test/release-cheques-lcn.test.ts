@@ -135,13 +135,8 @@ describe('release-cheques-lcn: customer & supplier instrument lifecycles', () =>
     expect(await data('bank_deposits.get', finance, { id: slipId })).toMatchObject({ status: 'done', displayNumber: 'REM-2026-0001' });
 
     // Clear chqClear on 2026-02-12 -> inv1 paid; VAT settled summary for Feb 2026 now includes 20 000 centimes collected VAT
-    expect(await op('payments.set_status', tok(L, 'finance', false), {
-      clientEventId: randomUUID(),
-      paymentId: chqClear,
-      status: 'cleared',
-      statusOn: '2026-02-12',
-    })).toMatchObject({ status: 401, body: { code: 'pin_required' } });
-    await data('payments.set_status', finance, {
+    // PIN reduction 2026-12-04: clearing is bank matching, free at any amount: a 61-minute-old PIN clears
+    await data('payments.set_status', tok(L, 'finance', false), {
       clientEventId: randomUUID(),
       paymentId: chqClear,
       status: 'cleared',

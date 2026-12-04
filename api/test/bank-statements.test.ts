@@ -48,10 +48,11 @@ it('enforces tenant and importer permission and returns the original id on repla
   expect((await op('bank_statements.proposals', 'worker', { lineId: rows[0].id })).statusCode).toBe(403);
 });
 
-it('requires a fresh PIN and bank reconciliation rights for confirm and undo', async () => {
+it('confirm and undo need bank reconciliation rights, no PIN (2026-12-04 PIN reduction: daily matching)', async () => {
   const body = { clientEventId: randomUUID(), lineId: randomUUID(), items: [{ kind: 'payment', id: randomUUID(), amount: '100', action: 'clear' }] };
   for (const [name, input] of [['confirm', body], ['undo', { clientEventId: randomUUID(), matchId: randomUUID() }]] as const) {
-    expect((await op('bank_statements.' + name, 'stale', input)).json().code).toBe('pin_required');
+    // a stale PIN reaches the op: an unknown line / match -> not_found, never pin_required
+    expect((await op('bank_statements.' + name, 'stale', input)).json().code).toBe('not_found');
     for (const token of ['worker','reconciler','cashier']) {
       expect((await op('bank_statements.' + name, token, input)).json().code).toBe('forbidden_role');
     }

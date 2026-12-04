@@ -143,11 +143,9 @@ describe('2. Multi-line internal transfers via API', () => {
       note: 'Réappro Fès',
     };
 
-    // PIN required.
-    expect(await op('stock.transfer_batch', ownerNoPin, payload)).toMatchObject({ status: 401, body: { code: 'pin_required' } });
-
-    // Post once, then replay with same clientEventId -> same transferId!
-    const r1 = await data<{ transferId: string }>('stock.transfer_batch', owner, payload);
+    // PIN reduction 2026-12-04: no PIN (stock stays inside the company). Post once without a PIN, then replay with the
+    // same clientEventId -> same transferId!
+    const r1 = await data<{ transferId: string }>('stock.transfer_batch', ownerNoPin, payload);
     const r2 = await data<{ transferId: string }>('stock.transfer_batch', owner, payload);
     expect(r2.transferId).toBe(r1.transferId);
 

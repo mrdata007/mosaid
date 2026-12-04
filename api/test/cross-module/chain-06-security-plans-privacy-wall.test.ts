@@ -346,10 +346,15 @@ describe('a) shared device: the next person never inherits the PIN window or the
     // C's window counts from C's own PIN: age it past 60 minutes. A's fresh step-up must not carry over.
     await sql(`UPDATE auth.sessions SET pin_verified_at = now() - interval '61 minutes', step_up_renewed_at = NULL
                 WHERE company_id = $1 AND shared AND revoked_at IS NULL AND user_id = $2`, [S.co.companyId, people.C.id]);
-    expect(await tablet.post('/v1/op/supplier_payments.record', payBody(30000))).toMatchObject({ status: 401, body: { code: 'pin_required' } });
+    // PIN reduction 2026-12-04: a supplier payment asks the PIN above 10 000 DH (database gate). Above it, C's aged PIN is
+    // refused; A's PIN does not step C up.
+    expect(await tablet.post('/v1/op/supplier_payments.record', payBody(1_000_001))).toMatchObject({ status: 401, body: { code: 'pin_required' } });
     expect((await tablet.post('/v1/auth/step-up', { pin: PIN_A })).status).toBe(401);
-    expect(await tablet.post('/v1/op/supplier_payments.record', payBody(30000))).toMatchObject({ status: 401, body: { code: 'pin_required' } });
+    expect(await tablet.post('/v1/op/supplier_payments.record', payBody(1_000_001))).toMatchObject({ status: 401, body: { code: 'pin_required' } });
     expect((await tablet.post('/v1/auth/step-up', { pin: PIN_C })).status).toBe(200);
+    // The database gate never counts a SHARED session as fresh (as app._cheque_pin): above the threshold a shared tablet is
+    // refused even after its own step-up; nothing is written.
+    expect(await tablet.post('/v1/op/supplier_payments.record', payBody(1_000_001))).toMatchObject({ status: 401, body: { code: 'pin_required' } });
     const before = await lastSeq(S.co.companyId);
     const paid = await tablet.post('/v1/op/supplier_payments.record', payBody(30000));
     expect(paid.status, JSON.stringify(paid.body)).toBe(200);

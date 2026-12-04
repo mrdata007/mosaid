@@ -85,11 +85,11 @@ afterAll(async () => {
 });
 
 describe('stock.transfer / stock.scrap', () => {
-  it('moves once per clientEventId; other content -> invalid_event; stale PIN -> 401; too much -> insufficient_stock; same place -> invalid_movement', async () => {
+  it('moves once per clientEventId; other content -> invalid_event; no PIN (2026-12-04); too much -> insufficient_stock; same place -> invalid_movement', async () => {
     const who = tok(L, 'production');
     const body = { clientEventId: randomUUID(), itemId: L.cat.wood, fromLocationId: L.cat.warehouse, toLocationId: L.cat.vehicle, qtyBase: 3 };
-    expect(code(await op('stock.transfer', tok(L, 'production', false), body))).toEqual([401, 'pin_required']);
-    const a = await op('stock.transfer', who, body);
+    // PIN reduction 2026-12-04: an internal transfer asks no PIN: a 61-minute-old PIN moves
+    const a = await op('stock.transfer', tok(L, 'production', false), body);
     expect(a.status).toBe(200);
     const n = await moves();
     expect(await op('stock.transfer', who, body)).toEqual(a);
@@ -370,7 +370,8 @@ describe('L2 stock destruction evidence', () => {
     expect((await upload(who, scan.scanFileId, Buffer.concat([pdf, Buffer.from('different')]))).statusCode).toBe(400);
     expect((await download(tok(L, 'production'), scan.scanFileId)).statusCode).toBe(404);
     expect(code(await op('stock.scrap', tok(L, 'production'), request))).toEqual([404, 'not_found']);
-    expect(code(await op('stock.scrap', tok(L, 'owner', false), request))).toEqual([401, 'pin_required']);
+    // PIN reduction 2026-12-04: under 2 000 DH at cost a stale PIN is not asked: the op runs (nothing in stock yet -> insufficient_stock)
+    expect(code(await op('stock.scrap', tok(L, 'owner', false), request))).toEqual([409, 'insufficient_stock']);
     expect(await moves()).toBe(n);
 
     await t.asUser(L.as('owner'), (q) =>

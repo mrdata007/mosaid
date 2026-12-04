@@ -119,9 +119,12 @@ describe('X1-005 Part A: stale PIN -> 401 pin_required on the rare, high-stakes 
   const cases: [string, () => object][] = [
     ['employees.set_wage', () => ({ employeeId: prod.e1, hourlyCostCentimes: 5000 })],
     ['discount_limits.set', () => ({ roleId: A.roleIds.rep, userId: null, maxDiscountBp: 500 })],
-    ['guarantees.mark_released', () => ({ guaranteeId: randomUUID() })],
     ['guarantees.mark_called', () => ({ guaranteeId: randomUUID(), note: 'called' })],
     ['amendments.approve', () => ({ amendmentId: randomUUID() })],
+  ];
+  // PIN reduction 2026-12-04: status tracking and recording the buyer's figures ask no PIN any more.
+  const dropped: [string, () => object][] = [
+    ['guarantees.mark_released', () => ({ guaranteeId: randomUUID() })],
     ['decomptes.record_approved', () => ({ decompteId: randomUUID(), approvedOn: '2026-03-10', buyerNetCumCentimes: 100 })],
   ];
 
@@ -129,6 +132,12 @@ describe('X1-005 Part A: stale PIN -> 401 pin_required on the rare, high-stakes 
     it(`${opName} with stale PIN -> 401 pin_required`, async () => {
       const r = await call(opName, staleOwner(), payload());
       expect(r).toEqual({ status: 401, body: { code: 'pin_required' } });
+    });
+  }
+  for (const [opName, payload] of dropped) {
+    it(`${opName} with stale PIN is not asked (2026-12-04): the op runs (an unknown record -> 404)`, async () => {
+      const r = await call(opName, staleOwner(), payload());
+      expect(r).toEqual({ status: 404, body: { code: 'not_found' } });
     });
   }
 

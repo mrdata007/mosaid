@@ -114,13 +114,9 @@ describe('bon de retour through the API', () => {
     });
     expect(await data('deliveries.get', k, { deliveryNoteId: d.dn })).toMatchObject({ lines: [{ returnedQty: '0.000', draftReturnQty: '3.000' }] });
 
-    // step-up: a PIN older than the window -> 401 pin_required
-    expect(await call('delivery_returns.post', tok(L, 'ventes', false), { clientEventId: randomUUID(), deliveryReturnId: id })).toEqual({
-      status: 401,
-      body: { code: 'pin_required' },
-    });
+    // PIN reduction 2026-12-04: posting a return asks no PIN (the credit note is the gated step): a 61-minute-old PIN posts
     const pev = randomUUID();
-    const { number } = await data<{ number: number }>('delivery_returns.post', k, { clientEventId: pev, deliveryReturnId: id });
+    const { number } = await data<{ number: number }>('delivery_returns.post', tok(L, 'ventes', false), { clientEventId: pev, deliveryReturnId: id });
     expect(await data('delivery_returns.post', k, { clientEventId: pev, deliveryReturnId: id })).toEqual({ number }); // replay
     const year = (await dbYearMonth(t)).y;
     const display = `BR-${year}-${String(number).padStart(4, '0')}`;

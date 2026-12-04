@@ -52,9 +52,11 @@ afterAll(async () => {
 });
 
 describe('supplier cash payment (Espèces) and the till', () => {
-  it('no till at all: the PIN is asked first; then the payment is refused (insufficient_cash) and no empty till is left behind', async () => {
+  it('no till at all: under 10 000 DH no PIN is asked (2026-12-04), the payment is refused (insufficient_cash) and no empty till is left behind; above it the PIN is asked first', async () => {
     const c = await seedInvoicing(t, 'Atelier cash 0', { live: true });
-    expect((await op('supplier_payments.record', tok(c, 'finance', false), { clientEventId: randomUUID(), supplierId: c.p.supplier, method: 'cash', amountCentimes: 100, paidOn: await today() })).body.code).toBe('pin_required');
+    expect((await op('supplier_payments.record', tok(c, 'finance', false), { clientEventId: randomUUID(), supplierId: c.p.supplier, method: 'cash', amountCentimes: 100, paidOn: await today() })).body.code).toBe('insufficient_cash');
+    expect((await op('supplier_payments.record', tok(c, 'finance', false), { clientEventId: randomUUID(), supplierId: c.p.supplier, method: 'cash', amountCentimes: 1_000_001, paidOn: await today() })).body.code).toBe('pin_required');
+    expect(await registers(c)).toEqual([]);
     const r = await pay(c);
     expect(r.body.code).toBe('insufficient_cash');
     expect(await registers(c)).toEqual([]);

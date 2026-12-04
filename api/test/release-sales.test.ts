@@ -110,7 +110,7 @@ describe('release-sales: core daily sales workflows', () => {
     expect(order).toMatchObject({ id: orderId, status: 'open', ttcCentimes: 120000 });
     const orderLineId = order.lines[0]!.orderLineId;
 
-    // 3. Delivery note -> post with fresh PIN deducts stock
+    // 3. Delivery note -> post (no PIN since 2026-12-04) deducts stock
     const { id: dnId } = await data<{ id: string }>('deliveries.create', ventes, {
       clientEventId: randomUUID(),
       customerId: L.p.customer,
@@ -118,8 +118,8 @@ describe('release-sales: core daily sales workflows', () => {
       locationId: L.cat.warehouse,
       lines: [{ itemId: L.cat.wood, qty: 5, salesOrderLineId: orderLineId }],
     });
-    expect(await op('deliveries.post', tok(L, 'ventes', false), { deliveryNoteId: dnId })).toMatchObject({ status: 401, body: { code: 'pin_required' } });
-    await data('deliveries.post', ventes, { deliveryNoteId: dnId });
+    // PIN reduction 2026-12-04: posting a delivery note asks no PIN
+    await data('deliveries.post', tok(L, 'ventes', false), { deliveryNoteId: dnId });
     expect(Number(await stockQty(L.cat.wood, L.cat.warehouse))).toBe(beforeStock - 5);
 
     // 4. Invoice from delivery -> Checker approves -> post

@@ -124,12 +124,9 @@ describe('Wave 1 Group E API flows', () => {
     const fin = tok(L, 'finance');
     const ventes = tok(L, 'ventes');
 
-    const stale = await op('payments.record', tok(L, 'finance', false), {
-      clientEventId: randomUUID(), customerId: L.p.customer, method: 'cash', amountCentimes: 100, paidOn: '2026-03-05',
-    });
-    expect(stale.body.code).toBe('pin_required');
     expect(await t.db.query('SELECT id FROM cash_registers WHERE company_id=$1', [L.co.companyId])).toEqual([]);
-    const p1 = await op<{ id: string }>('payments.record', fin, {
+    // PIN reduction 2026-12-04: money in asks no PIN: a 61-minute-old PIN records it
+    const p1 = await op<{ id: string }>('payments.record', tok(L, 'finance', false), {
       clientEventId: randomUUID(),
       customerId: L.p.customer,
       method: 'cash',

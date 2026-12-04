@@ -148,7 +148,7 @@ describe('API owner transfer + single-owner rule', () => {
     expect(((await call('me.company', tok('owner', 0))).body.data as { isOwner: boolean }).isOwner).toBe(true);
   });
 
-  it('owner can cancel pending transfer with fresh PIN (stale PIN refused)', async () => {
+  it('owner can cancel a pending transfer without a fresh PIN (2026-12-04: the safe direction)', async () => {
     const reqRes = await call('company.owner_transfer_request', tok('owner', 0), {
       toUserId: A.userIds.office,
       demoteRoleId: A.roleIds.office,
@@ -157,11 +157,7 @@ describe('API owner transfer + single-owner rule', () => {
     const transferId = (reqRes.body.data as { id: string }).id;
 
     const staleCancel = await call('company.owner_transfer_cancel', tok('owner', 6), { transferId });
-    expect(staleCancel.status).toBe(401);
-    expect(staleCancel.body.code).toBe('pin_required');
-
-    const okCancel = await call('company.owner_transfer_cancel', tok('owner', 0), { transferId });
-    expect(okCancel.status).toBe(200);
+    expect(staleCancel.status).toBe(200);
     const afterGet = await call('company.owner_transfer_get', tok('office', 0));
     expect(afterGet.status).toBe(200);
     expect(afterGet.body.data).toBeNull();

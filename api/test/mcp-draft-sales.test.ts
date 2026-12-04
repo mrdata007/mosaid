@@ -171,12 +171,13 @@ describe('proposer_encaissement_client', () => {
   it('the human path: confirm needs the PIN and then posts one payment; reject leaves nothing', async () => {
     const toConfirm = idOf(await call(draftToken, 'proposer_encaissement_client', paymentArgs('pay-confirm', { montantCentimes: 40_000 })));
     const toReject = idOf(await call(draftToken, 'proposer_encaissement_client', paymentArgs('pay-reject', { montantCentimes: 30_000 })));
-    // The draft session never holds the PIN: confirming through it is pin_required (and the op is in no tool map).
+    // The draft session never holds the PIN, and since the 2026-12-04 PIN reduction confirm asks none: it is refused by
+    // its right (payments.record is not connector-safe: forbidden_role) and by the frozen PIN list (no tool, run.ts).
     const viaDraft = await runOp({ pool, sessions: draftSessions(MCP), now: () => new Date() }, REGISTRY.get('payments.confirm_proposal')!, draftToken, {
       clientEventId: randomUUID(),
       proposalId: toConfirm,
     }).catch((x: unknown) => x);
-    expect(viaDraft instanceof ApiError ? viaDraft.code : String(viaDraft)).toBe('pin_required');
+    expect(viaDraft instanceof ApiError ? viaDraft.code : mapDbError(viaDraft)?.code).toBe('forbidden_role');
     // Rejecting (no PIN) through the connector: payments.record is not connector-safe -> forbidden_role, nothing changes.
     const rejectViaDraft = await runOp({ pool, sessions: draftSessions(MCP), now: () => new Date() }, REGISTRY.get('payments.reject_proposal')!, draftToken, {
       proposalId: toReject,

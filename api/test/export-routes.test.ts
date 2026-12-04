@@ -22,7 +22,8 @@ const session = (c: SeededCompany, role: 'owner' | 'worker' | 'ventes') => ({
 });
 const sessions = () =>
   fakeSessions({
-    owner: { ...session(company, 'owner'), pinVerifiedAt: now() },
+    // PIN typed now by the wall clock: the database PIN gates (1320) read the real clock, the executor the test clock
+    owner: { ...session(company, 'owner'), pinVerifiedAt: new Date(Math.max(Date.now(), now().getTime())) },
     stale: session(company, 'owner'),
     worker: session(company, 'worker'),
     seller: session(company, 'ventes'),

@@ -48,6 +48,9 @@ export const skippedTables = {
     // W5-7 (1251, 1254): third-party client portal contacts and explicit document shares never enter a test copy.
     'portal_contacts',
     'portal_shared_documents',
+    // 1320 (PIN reduction): one person's PIN-free day totals and ONCE grant (security state of that person); never copied.
+    'pin_free_totals',
+    'pin_grants',
   ],
   'Audit, security, usage and operational history': [
     'audit_log',

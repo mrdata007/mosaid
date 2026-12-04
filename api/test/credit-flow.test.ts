@@ -89,10 +89,10 @@ describe('G3 credit, warn only', () => {
     });
   });
 
-  it('customers.set_credit: fresh PIN, credit.manage, replay returns the first answer', async () => {
+  it('customers.set_credit: credit.manage, replay returns the first answer; no limit -> 100 000 DH is a lowering: no PIN (2026-12-04)', async () => {
     const body = { clientEventId: randomUUID(), customerId: K, creditLimitCentimes: 100_000 * DH, maxOverdueDays: null };
-    expect(await call('customers.set_credit', tok(L, 'finance', false), body)).toEqual({ status: 401, body: { code: 'pin_required' } });
     expect(await call('customers.set_credit', tok(L, 'ventes'), body)).toEqual({ status: 403, body: { code: 'forbidden_role' } });
+    expect(await call('customers.set_credit', tok(L, 'finance', false), body)).toEqual({ status: 200, body: { data: { id: K } } });
     expect(await call('customers.set_credit', tok(L, 'finance'), body)).toEqual({ status: 200, body: { data: { id: K } } });
     expect(await call('customers.set_credit', tok(L, 'finance'), body)).toEqual({ status: 200, body: { data: { id: K } } });
     expect(await call('customers.set_credit', tok(L, 'finance'), { ...body, creditLimitCentimes: 1 })).toEqual({
@@ -120,8 +120,9 @@ describe('G3 credit, warn only', () => {
     });
     // 60 % of the limit: green until the warning % is lowered to 50
     expect(await data('customers.credit_colour', tok(L, 'checker'), { customerId: K })).toEqual({ colour: 'green' });
-    expect(await call('company.set_credit_warn_pct', tok(L, 'finance', false), { pct: 50 })).toEqual({ status: 401, body: { code: 'pin_required' } });
     expect(await call('company.set_credit_warn_pct', tok(L, 'ventes'), { pct: 50 })).toEqual({ status: 403, body: { code: 'forbidden_role' } });
+    // PIN reduction 2026-12-04: a colour threshold, no PIN
+    expect(await call('company.set_credit_warn_pct', tok(L, 'finance', false), { pct: 50 })).toEqual({ status: 200, body: { data: { ok: true } } });
     expect(await call('company.set_credit_warn_pct', tok(L, 'finance'), { pct: 50 })).toEqual({ status: 200, body: { data: { ok: true } } });
     expect(await data('customers.credit_colour', tok(L, 'checker'), { customerId: K })).toEqual({ colour: 'orange' });
     expect((await call('company.set_credit_warn_pct', tok(L, 'finance'), { pct: 0 })).status).toBe(400);
