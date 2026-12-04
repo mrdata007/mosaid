@@ -67,6 +67,7 @@ LATER_CODES.push('payroll.view', 'payroll.prepare', 'payroll.declare', 'payroll.
 LATER_CODES.push('cheques.prepare', 'cheques.issue'); // 0991
 LATER_CODES.push('cash_forecast.manage'); // 1190
 LATER_CODES.push('collection.view', 'collection.send'); // 1200
+LATER_CODES.push('payments.propose'); // 1300
 
 describe('templates of a company created after 0036', () => {
   let companyId: string;

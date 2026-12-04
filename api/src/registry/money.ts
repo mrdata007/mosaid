@@ -17,6 +17,11 @@ import {
   expensesList,
   expensesReject,
   paymentsAllocate,
+  paymentsConfirmProposal,
+  paymentsProposalGet,
+  paymentsProposals,
+  paymentsPropose,
+  paymentsRejectProposal,
   paymentsReleaseAllocation,
   supplierPaymentsAllocate,
   supplierPaymentsReleaseAllocation,
@@ -274,5 +279,40 @@ export const MONEY_ENTRIES = [
     params: (i) => [i.clientEventId, i.asOf, i.amountCentimes, i.bankAccountId ?? null],
     guard: { permission: 'cash.manage' },
     map: idOf,
+  }),
+  // 1300: proposed customer payments (Mosaid IA draft tool proposer_encaissement_client). The proposal moves nothing;
+  // the confirm runs app.record_customer_payment_noted inside app.confirm_customer_payment_proposal_once.
+  registerOp(paymentsPropose, {
+    sql: `SELECT app.propose_customer_payment_once($1, $2, $3::app.payment_method, $4, $5::date, $6::jsonb, $7::jsonb, $8)::text AS id`,
+    params: (i) => [
+      i.clientEventId, i.customerId, i.method, i.amountCentimes, i.paidOn, instrument(i.instrument),
+      JSON.stringify(i.allocations.map((a) => ({ document_id: a.documentId, amount_centimes: a.amountCentimes }))), i.note,
+    ],
+    guard: { permission: 'payments.propose' },
+    map: idOf,
+  }),
+  registerOp(paymentsProposals, {
+    sql: `SELECT app.customer_payment_proposals_list($1) AS v`,
+    params: (i) => [i.status],
+    guard: { permission: 'payments.view' },
+    map: (rows) => (rows[0]?.v ?? []) as never,
+  }),
+  registerOp(paymentsProposalGet, {
+    sql: `SELECT app.customer_payment_proposal_get($1) AS v`,
+    params: (i) => [i.proposalId],
+    guard: { permission: 'payments.view' },
+    map: (rows) => (rows[0]?.v ?? null) as never,
+  }),
+  registerOp(paymentsConfirmProposal, {
+    sql: `SELECT app.confirm_customer_payment_proposal_once($1, $2, $3, $4)::text AS id`,
+    params: (i) => [i.clientEventId, i.proposalId, i.cashRegisterId, i.bankAccountId],
+    guard: { permission: 'payments.record' },
+    map: idOf,
+  }),
+  registerOp(paymentsRejectProposal, {
+    sql: `SELECT app.reject_customer_payment_proposal($1) AS done`,
+    params: (i) => [i.proposalId],
+    guard: { permission: 'payments.record' },
+    map: ok,
   }),
 ];

@@ -99,6 +99,8 @@ export const PERMISSION_CODES = [
   'portal.manage',
   // W5-3 (1200)
   'collection.view', 'collection.send',
+  // 1300: propose a customer payment (Mosaid IA draft)
+  'payments.propose',
 ] as const;
 export type PermissionCode = (typeof PERMISSION_CODES)[number];
 

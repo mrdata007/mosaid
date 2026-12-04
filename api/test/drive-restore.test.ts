@@ -6,7 +6,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { restoreAll } from '../src/cli/drive-restore.js';
-import type { Manifest } from '../src/files/backup.js';
+import { restoreDbOnlyDrive } from '../src/cli/drive-restore-db-only.js';
+import { restoreFile, type Manifest } from '../src/files/backup.js';
 import { backupKey, encryptStream, newDataKey, parseMasterKey, wrapKey, type MasterKey } from '../src/files/crypto.js';
 
 async function seal(plain: Buffer, key: Buffer, id: string): Promise<Buffer> {
@@ -98,6 +99,55 @@ describe('drive restore (all files)', () => {
     expect(await restoreAll(b.out, dst, master)).toMatchObject({ restored: 2, present: 0 });
     expect(readFileSync(destinationDrive)).toEqual(b.driveSealed);
     expect(readFileSync(destinationPhoto)).toEqual(b.photoPlain);
+  });
+
+  it('keeps changed earlier bytes in an encrypted recovery archive and installs only exact target files', async () => {
+    const b = await makeBackup(master);
+    const manifest = JSON.parse(readFileSync(join(b.out, 'manifest.json'), 'utf8')) as Manifest;
+    const files = manifest.files.map(file => ({ ...file, enc: file.format === 'aesgcm-v1' ? 'aesgcm-v1' : 'none' }));
+    const photo = files.find(file => file.id === b.photoId)!;
+    photo.sha256 = sha(Buffer.from('different target photo'));
+    const missing = { ...photo, id: randomUUID() };
+    const filesDir = freshDir();
+    const recovery = freshDir();
+    const choice = { targetDump: 'mosaid-20260102T010000Z.dump.age', sourceDump: 'mosaid-20260101T010000Z.dump.age' };
+    const r = await restoreDbOnlyDrive({ files: [...files, missing], keys: manifest.keys }, choice, b.out, filesDir, recovery, master);
+    expect(r.ids).toEqual([b.driveId]);
+    expect(r.report.warnings).toEqual(expect.arrayContaining([
+      { id: b.photoId, reason: 'target_file_changed', recoveryCopy: true },
+      { id: missing.id, reason: 'missing_from_earlier_backup', recoveryCopy: false },
+    ]));
+    expect(readFileSync(join(filesDir, b.companyId, b.driveId))).toEqual(b.driveSealed);
+    expect(existsSync(join(filesDir, b.companyId, b.photoId))).toBe(false);
+    const archive = join(recovery, choice.sourceDump);
+    expect(await restoreFile(archive, b.photoId, master)).toEqual(b.photoPlain);
+    expect(JSON.parse(readFileSync(join(archive, 'manifest.json'), 'utf8')).keys).toEqual([]);
+    expect(readFileSync(join(archive, 'files', b.companyId, b.photoId))).not.toEqual(b.photoPlain);
+  });
+
+  it('reports missing, corrupt, and cross-company files without installing or exporting bytes', async () => {
+    const b = await makeBackup(master);
+    const manifest = JSON.parse(readFileSync(join(b.out, 'manifest.json'), 'utf8')) as Manifest;
+    const files = manifest.files.map(file => ({ ...file, enc: file.format === 'aesgcm-v1' ? 'aesgcm-v1' : 'none' }));
+    const photo = files.find(file => file.id === b.photoId)!;
+    const choice = { targetDump: 'mosaid-20260103T010000Z.dump.age', sourceDump: 'mosaid-20260101T010000Z.dump.age' };
+    const filesDir = freshDir();
+    const recovery = freshDir();
+    writeFileSync(join(b.out, 'files', b.companyId, b.photoId), Buffer.from('corrupt archive blob'));
+    files.find(file => file.id === b.driveId)!.companyId = randomUUID();
+    const r = await restoreDbOnlyDrive({ files, keys: manifest.keys }, choice, b.out, filesDir, recovery, master);
+    expect(r.ids).toEqual([]);
+    expect(r.report.warnings).toEqual(expect.arrayContaining([
+      { id: b.driveId, reason: 'company_changed', recoveryCopy: false },
+      { id: b.photoId, reason: 'earlier_file_invalid', recoveryCopy: false },
+    ]));
+    rmSync(join(b.out, 'files', b.companyId, b.photoId));
+    const missing = await restoreDbOnlyDrive({ files: [photo], keys: manifest.keys }, choice, b.out, filesDir, freshDir(), master);
+    expect(missing.report.warnings).toContainEqual({ id: b.photoId, reason: 'earlier_file_missing', recoveryCopy: false });
+    const none = await restoreDbOnlyDrive({ files, keys: [] }, { ...choice, sourceDump: null }, b.out, filesDir, freshDir(), null);
+    expect(none.ids).toEqual([]);
+    expect(none.report.warnings).toHaveLength(2);
+    expect(none.report.warnings.every(entry => entry.reason === 'no_earlier_backup')).toBe(true);
   });
 
   it('a wrong master key stops before anything is written', async () => {

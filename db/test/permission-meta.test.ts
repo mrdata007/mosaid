@@ -296,6 +296,7 @@ describe('sensitive columns', () => {
     // figures are payments.view, read through app.customer_exposure). bank_deposits, bank_deposit_lines (0167) — payments.view.
     // stock_count_line_costs (0740: the unit cost a first-count line opens at) — costs.view.
     // collection_reminders, collection_reminder_invoices (1201: debt collection reminder log) — collection.view.
+    // customer_payment_proposals (1300: payments proposed by Mosaid IA, nothing in the books) — payments.view.
     expect([...new Set(rows.map((r) => r.tbl))].sort()).toEqual([
       'bank_balance_entries',
       'bank_deposit_lines',
@@ -310,6 +311,7 @@ describe('sensitive columns', () => {
       'cost_basis_switch_project_adjustments',
       'cost_basis_switches',
       'customer_item_prices',
+      'customer_payment_proposals',
       'customers',
       'decompte_adjustments',
       'decomptes',

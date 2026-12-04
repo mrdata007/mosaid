@@ -70,6 +70,7 @@ interface RealSentinels {
   delivery: string;
   invoice: string;
   payment: string;
+  paymentProposal: string;
   bill: string;
   po: string;
   receipt: string;
@@ -354,6 +355,9 @@ const ADDITIONAL_LIST_PROBES: readonly { op: string; expect: ProbeExpect; payloa
   { op: 'purchase_orders.list', expect: 'own_200', payload: () => ({}) },
   { op: 'receipts.list', expect: 'own_200', payload: () => ({}) },
   { op: 'payments.list', expect: 'own_200', payload: () => ({}) },
+  // 1300: proposed customer payments (list own; a REAL proposal reads null)
+  { op: 'payments.proposals', expect: 'own_200', payload: () => ({ status: null }) },
+  { op: 'payments.proposal_get', expect: 'foreign_empty', payload: (r) => ({ proposalId: r.paymentProposal }) },
   { op: 'chantiers.list', expect: 'own_200', payload: () => ({}) },
   { op: 'projects.list', expect: 'own_200', payload: () => ({}) },
   { op: 'tasks.list', expect: 'own_200', payload: () => ({}) },
@@ -404,6 +408,13 @@ const CROSS_TENANT_WRITES: readonly { op: string; payload: (r: RealSentinels) =>
     op: 'supplier_payments.record',
     payload: (r) => ({ clientEventId: randomUUID(), supplierId: r.supplier, method: 'transfer', amountCentimes: 100, paidOn: '2026-01-15' }),
   },
+  // 1300: propose on a REAL customer / invoice, confirm or reject a REAL proposal -> refused, nothing written.
+  {
+    op: 'payments.propose',
+    payload: (r) => ({ clientEventId: randomUUID(), customerId: r.customer, method: 'transfer', amountCentimes: 100, paidOn: '2026-01-15', allocations: [{ documentId: r.invoice, amountCentimes: 100 }] }),
+  },
+  { op: 'payments.confirm_proposal', payload: (r) => ({ clientEventId: randomUUID(), proposalId: r.paymentProposal }) },
+  { op: 'payments.reject_proposal', payload: (r) => ({ proposalId: r.paymentProposal }) },
   { op: 'people.rename', payload: (r) => ({ userId: r.otherUserId, displayName: 'Tampered' }) },
   { op: 'people.set_active', payload: (r) => ({ userId: r.otherUserId, active: false }) },
   { op: 'people.set_role', payload: (r) => ({ userId: r.otherUserId, roleId: r.roleId }) },
@@ -516,6 +527,8 @@ const PROBED_MCP_DRAFT_TOOLS = [
   'creer_demande_de_prix_brouillon',
   'proposer_facture_fournisseur',
   'creer_demande_chantier',
+  'creer_facture_brouillon',
+  'proposer_encaissement_client',
 ] as const;
 
 // -------------------------------------------------------------------------------------------------
@@ -737,6 +750,13 @@ describe('Gate 11 DB, op-family, MCP & clone-company isolation (PGlite / PG 16)'
         [realCo.p.customer, JSON.stringify([{ document_id: invoice, amount_centimes: 60000 }])],
       )
     )[0]!.id;
+    // 1300: a REAL proposed customer payment (Mosaid IA draft), still waiting for a person.
+    const paymentProposal = (
+      await asRealOwner<{ id: string }>(
+        `SELECT app.propose_customer_payment_once($1, $2, 'transfer', 30000, current_date, '{}'::jsonb, $3::jsonb, NULL)::text AS id`,
+        [randomUUID(), realCo.p.customer, JSON.stringify([{ document_id: invoice, amount_centimes: 30000 }])],
+      )
+    )[0]!.id;
 
     const po = (
       await asRealOwner<{ id: string }>(`SELECT app.create_purchase_order($1, $2::jsonb, NULL)::text AS id`, [
@@ -936,6 +956,7 @@ describe('Gate 11 DB, op-family, MCP & clone-company isolation (PGlite / PG 16)'
       delivery,
       invoice,
       payment,
+      paymentProposal,
       bill,
       po,
       receipt,
@@ -996,6 +1017,7 @@ describe('Gate 11 DB, op-family, MCP & clone-company isolation (PGlite / PG 16)'
         delivery,
         invoice,
         payment,
+        paymentProposal,
         bill,
         po,
         receipt,
@@ -1279,6 +1301,14 @@ function checkProbeOutcome(
       [
         'creer_demande_chantier',
         { chantierId: R.chantier, lignes: [{ texte: 'Cross-tenant', quantite: 1 }], reference: 'iso-sr' },
+      ],
+      [
+        'creer_facture_brouillon',
+        { clientId: R.customer, lignes: [{ description: 'Cross-tenant', quantite: 1, prixUnitaireCentimes: 1000, tauxTvaBp: 2000 }], reference: 'iso-inv' },
+      ],
+      [
+        'proposer_encaissement_client',
+        { clientId: R.customer, montantCentimes: 1000, date: '2026-01-15', moyen: 'virement', factures: [{ factureId: R.invoice, montantCentimes: 1000 }], reference: 'iso-pay' },
       ],
     ];
     for (const [tool, args] of strictRejectDraftCalls) {
