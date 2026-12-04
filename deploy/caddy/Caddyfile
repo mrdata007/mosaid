@@ -29,12 +29,22 @@
 
 # Same values as web/vite.config.ts SECURITY_HEADERS (the e2e tests run under those). Change both
 # together; deploy/scripts/smoke.sh compares the live header with vite.config.ts.
+# form-action 'self': no page of ours posts a form to another host (forms are sent by fetch; the only plain
+# HTML form is the mail-unsubscribe page, same origin, with its own CSP; the OAuth consent screen is a JSON
+# call + redirect, not a form). Permissions-Policy: camera/microphone for the app itself only (scanner, face
+# login, voice), clipboard-write/web-share for Partager, the rest denied (web code grepped: unused).
+# COOP same-origin: every window.open is noopener. CORP same-origin on the app, portal, admin names (they
+# only load their own files). COEP is NOT set: require-corp would block any cross-origin load without CORP and
+# the API names answer cross-origin fetches (landing form, phone app); unverified in a real browser, so left off.
 # "?" = only when the API did not set its own (Drive files answer with a stricter sandbox CSP).
 (security_headers) {
 	header {
-		?Content-Security-Policy "default-src 'self'; img-src 'self' blob: data:; media-src 'self' blob:; style-src 'self'; script-src 'self'; frame-ancestors 'none'; base-uri 'none'"
+		?Content-Security-Policy "default-src 'self'; img-src 'self' blob: data:; media-src 'self' blob:; style-src 'self'; script-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'"
 		X-Content-Type-Options "nosniff"
 		Referrer-Policy "no-referrer"
+		Permissions-Policy "camera=(self), microphone=(self), clipboard-write=(self), web-share=(self), fullscreen=(self), geolocation=(), payment=(), usb=(), serial=(), hid=(), bluetooth=(), midi=(), display-capture=(), accelerometer=(), gyroscope=(), magnetometer=(), idle-detection=(), screen-wake-lock=(), publickey-credentials-get=(), interest-cohort=()"
+		Cross-Origin-Opener-Policy "same-origin"
+		Cross-Origin-Resource-Policy "same-origin"
 		Strict-Transport-Security "max-age=31536000"
 		-Server
 	}
@@ -101,6 +111,8 @@ www.{$SITE_DOMAIN} {
 
 {$API_DOMAIN} {
 	import security_headers
+	# The phone app (own origin) and the public site call this name cross-origin: CORP cross-origin here.
+	header Cross-Origin-Resource-Policy "cross-origin"
 	import no_admin
 	encode zstd gzip
 	reverse_proxy api:8080
@@ -108,6 +120,7 @@ www.{$SITE_DOMAIN} {
 
 {$MCP_DOMAIN} {
 	import security_headers
+	header Cross-Origin-Resource-Policy "cross-origin"
 	import no_admin
 	@mcp path /mcp /mcp/* /.well-known/* /oauth/*
 	handle @mcp {
