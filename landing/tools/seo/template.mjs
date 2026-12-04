@@ -79,7 +79,7 @@ const CHROME = {
       ['Accès', [['demo.html', 'Demander une démo'], ['tarifs.html', 'Tarifs'], ['securite-donnees.html', 'Sécurité et données'], ['https://app.mosaid.ma/', 'Se connecter']]],
       ['Société', [['mailto:contact@mosaid.ma', 'Contactez l’équipe']]],
     ],
-    langTitle: 'Langue', contact: 'Contact', legal: '© 2026 Mosaid, édité par RISMA Technologies SASU. Ce site n’utilise ni cookie ni outil de mesure.',
+    langTitle: 'Langue', contact: 'Contact', legal: '© 2026 Mosaid, édité par RISMA Technologies SASU. Cookies de mesure (Google) uniquement avec votre accord.',
   },
   ar: {
     dir: 'rtl', locale: 'ar_MA', home: 'ar.html', homeLabel: 'Mosaid، الصفحة الرئيسية', homeName: 'الرئيسية', demoHref: 'ar-demo.html',
@@ -126,7 +126,7 @@ const CHROME = {
       ['الولوج', [['ar-demo.html', 'اطلب عرضاً تجريبياً'], ['ar-tarifs.html', 'الأسعار'], ['ar-amn-al-bayanat.html', 'أمن المعطيات'], ['https://app.mosaid.ma/', 'تسجيل الدخول']]],
       ['الشركة', [['mailto:contact@mosaid.ma', 'راسل الفريق']]],
     ],
-    langTitle: 'اللغة', contact: 'اتصل بنا', legal: '© 2026 Mosaid، من نشر شركة RISMA Technologies SASU. لا يستعمل هذا الموقع ملفات تعريف الارتباط ولا أي أداة لقياس الزيارات.',
+    langTitle: 'اللغة', contact: 'اتصل بنا', legal: '© 2026 Mosaid، من نشر شركة RISMA Technologies SASU. لا نستعمل ملفات تعريف الارتباط الخاصة بالقياس (Google) إلا بموافقتك.',
   },
   en: {
     dir: 'ltr', locale: 'en', home: './', homeLabel: 'Mosaid, home (French)', homeName: 'Home', demoHref: 'demo.html',
@@ -146,7 +146,7 @@ const CHROME = {
       ['Access', [['demo.html', 'Request a demo (French form)'], ['https://app.mosaid.ma/', 'Sign in']]],
       ['Company', [['mailto:contact@mosaid.ma', 'Write to the team']]],
     ],
-    langTitle: 'Language', contact: 'Contact', legal: '© 2026 Mosaid, published by RISMA Technologies SASU. This site uses no cookie and no audience tracking.',
+    langTitle: 'Language', contact: 'Contact', legal: '© 2026 Mosaid, published by RISMA Technologies SASU. Measurement cookies (Google) are used only with your consent.',
   },
 };
 
@@ -372,6 +372,7 @@ ${fonts.map((f) => `<link rel="preload" href="fonts/${f}.woff2" as="font" type="
 <link rel="stylesheet" href="styles.css?v=${stamp('styles.css')}">
 <link rel="stylesheet" href="pages.css?v=${stamp('pages.css')}">
 ${JS_FLAG}
+<script src="consent.js?v=${stamp('consent.js')}" defer></script>
 <script src="main.js?v=${stamp('main.js')}" defer></script>
 ${dialog ? `<script src="form.js?v=${stamp('form.js')}" defer></script>
 ` : ''}</head>

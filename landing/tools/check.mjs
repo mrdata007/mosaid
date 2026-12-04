@@ -142,7 +142,11 @@ async function checkPage(b, url, out, lang) {
     const lv = [...document.querySelectorAll('h1,h2,h3')].map((h) => +h.tagName[1]); r.headingJump = lv.some((l, i) => i && l - lv[i - 1] > 1);
     r.inputsNoLabel = [...document.querySelectorAll('input,select,textarea')].filter((i) => !i.closest('label') && !i.getAttribute('aria-label')).length;
     r.dupIds = (() => { const ids = [...document.querySelectorAll('[id]')].map((e) => e.id); return ids.filter((x, i) => ids.indexOf(x) !== i); })();
-    r.external = [...document.querySelectorAll('[src],[href]')].map((e) => e.getAttribute('src') || e.getAttribute('href')).filter((u) => /^https?:/.test(u) && !/mosaid\.ma/.test(u));
+    // Allowed outside hosts: wa.me = the WhatsApp demo button (opened by the visitor, loads nothing);
+    // the Google hosts = Google Tag Manager and Google Ads conversion, which consent.js injects only after the
+    // visitor accepts the cookie notice (the CSP in deploy/caddy/Caddyfile lists the same hosts). Anything else fails.
+    const allowed = /^https:\/\/(wa\.me\/|www\.googletagmanager\.com\/|www\.googleadservices\.com\/|googleads\.g\.doubleclick\.net\/|www\.google-analytics\.com\/)/;
+    r.external = [...document.querySelectorAll('[src],[href]')].map((e) => e.getAttribute('src') || e.getAttribute('href')).filter((u) => /^https?:/.test(u) && !/mosaid\.ma/.test(u) && !allowed.test(u));
     return r;
   });
   ok('html lang set', a.lang === lang);
