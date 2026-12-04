@@ -110,7 +110,7 @@ export const CODE_GROUPS: readonly CodeGroup[] = [
   { id: 'inbox', codes: [c('inbox.submit', [], true), c('inbox.view'), c('inbox.process', ['inbox.view'])] },
   {
     id: 'administration',
-    codes: [c('company.edit'), c('users.manage'), c('audit.view', ['costs.view', 'stock_value.view']), c('ai_log.view'), c('chatter.post'), c('connectors.link'), c('data.import')],
+    codes: [c('company.edit'), c('users.manage'), c('audit.view', ['costs.view', 'stock_value.view']), c('ai_log.view'), c('chatter.post'), c('connectors.link'), c('data.import'), c('portal.manage', ['partners.view', 'sales.view'])],
   },
 ];
 

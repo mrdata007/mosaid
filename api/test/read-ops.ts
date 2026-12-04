@@ -407,6 +407,10 @@ export const READ_OPS = new Set([
   'finance_alerts.list',
   'finance_alerts.get',
   'finance_alerts.count',
+  // W5-7 Customer portal company-side reads (1251-1255)
+  'portal.contacts_list',
+  'portal.shared_documents_list',
+  'portal.events_list',
   // 1210-1212: W5-4 Tender bid price help (read-only)
   'tenders.bid_price_help',
   'company.bid_price_help_status',

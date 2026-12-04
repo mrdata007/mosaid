@@ -58,7 +58,7 @@ describe('template roles from template_role_permissions (0019)', () => {
       ).map((r) => r.c);
     const office = await codes('office');
     expect(sorted(office)).toEqual(sorted(TEMPLATE_ROLES.office));
-    expect(office.length).toBe(13 + 12);
+    expect(office.length).toBe(13 + 12 + 1);
     const payrollCodes = PERMISSION_CODES.filter((code) => code.startsWith('payroll.'));
     expect(payrollCodes).toHaveLength(6);
     const excluded = new Set([
@@ -77,8 +77,9 @@ describe('template roles from template_role_permissions (0019)', () => {
     // 73 from 0165 (credit.manage); 74 from 0166 (sales.own); 75 from 0195 (data.import, admin template); 79 from 0230 (ledger.view, ledger.post_manual, ledger.setup, periods.close; none in admin).
     // sage-task-3 brought the catalogue to 82. The six 0950 payroll rights are opt-in
     // for admin. Migration 0991 adds two rights to the supplier-payment templates.
+    // Migration 1250 (W5-7) adds portal.manage to admin & office templates.
     // Migration 1200 adds two debt-collection reminder rights (collection.view, collection.send).
-    expect(PERMISSION_CODES).toHaveLength(82 + payrollCodes.length + 2 + 2);
+    expect(PERMISSION_CODES).toHaveLength(82 + payrollCodes.length + 2 + 2 + 1);
     expect(admin).toHaveLength(PERMISSION_CODES.length - excluded.size);
     expect(await codes('owner')).toEqual([]);
     for (const role of ROLES.filter((r) => r !== 'owner')) {

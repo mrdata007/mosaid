@@ -43,6 +43,7 @@ import { canDeleteForever, canPreview, categoriesFor, driveRefusalOf, isCancelle
 import { useRecordLink } from '../useRecordLink';
 import { FileIcon } from './icons';
 import { downloadFile, openFile } from './open-file';
+import { PortalShareBox } from './PortalShareBox';
 
 export { downloadFile, openFile };
 
@@ -155,12 +156,13 @@ export function Inspector({ docId, folders, categories, onGone }: { docId: strin
   }
   const readOnlyCompany = plan?.access === 'read_only';
   const canLog = granted.has('audit.view') || plan?.isOwner === true;
-  return <InspectorBody key={docId} doc={q.data} folders={folders} categories={categories} readOnlyCompany={readOnlyCompany} canLog={canLog} onGone={onGone} />;
+  const canPortalShare = granted.has('portal.manage') && !readOnlyCompany;
+  return <InspectorBody key={docId} doc={q.data} folders={folders} categories={categories} readOnlyCompany={readOnlyCompany} canLog={canLog} canPortalShare={canPortalShare} onGone={onGone} />;
 }
 
 type Doc = DocDetail;
 
-function InspectorBody({ doc, folders, categories, readOnlyCompany, canLog, onGone }: { doc: Doc; folders: readonly Folder[]; categories: readonly TagCategory[]; readOnlyCompany: boolean; canLog: boolean; onGone: () => void }) {
+function InspectorBody({ doc, folders, categories, readOnlyCompany, canLog, canPortalShare, onGone }: { doc: Doc; folders: readonly Folder[]; categories: readonly TagCategory[]; readOnlyCompany: boolean; canLog: boolean; canPortalShare: boolean; onGone: () => void }) {
   const label = useLabel();
   const client = useApiClient();
   const session = useSession();
@@ -326,6 +328,7 @@ function InspectorBody({ doc, folders, categories, readOnlyCompany, canLog, onGo
         <Refusal refusal={w.refusal} />
       </div>
       <PaperDetails doc={doc} canWrite={canWrite} />
+      {canPortalShare && !trashed && <PortalShareBox docId={doc.id} />}
       <Versions doc={doc} canWrite={canWrite} />
       {canLog && <Log documentId={doc.id} />}
       {showStubs() && (

@@ -80,6 +80,8 @@ const NO_WALL = new Set([
   '_chatter_require_before_crm', '_chatter_table_before_crm',
   // F2: private tier check called after authorization. It takes no record ID and reads no chatter.
   '_require_plan_record_write',
+  // 1254: internal RH/identity Drive helper called by portal share wall & trigger; revoked from app_user, reads no chatter.
+  '_drive_doc_is_rh_or_identity',
 ]);
 /** record_activity_state is no longer executable by app_user (0046): read it as the admin in a context. */
 const actState = (c: UserCtx, id = quote) =>
