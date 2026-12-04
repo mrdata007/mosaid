@@ -365,6 +365,53 @@ describe('bill from an order (received, not billed)', () => {
     expect((await billLines(again)).map((l) => [l.qty, l.t])).toEqual([['1.000', '333']]);
   });
 
+  it('carries a uniquely reconstructed typed-total VAT rate to every receipt slice without changing centimes', async () => {
+    // Full source: 3 x 166 HT, VAT 99.6 rounded to 100. The middle slice has the rounding centime.
+    const po = await createPo(L, [typed(L, 3, 598, 100), typed(L, 1, 10700, 700)]);
+    await send(L, po);
+    const [split, historical] = await poLineIds(po);
+    for (let index = 0; index < 3; index++) await receive(L, po, split!, L.cat.wood, 1);
+    await receive(L, po, historical!, L.cat.wood, 1);
+    const bill = await billFromPo(L, po);
+    expect((await billLines(bill)).map((l) => [l.t, l.v, l.r])).toEqual([
+      ['199', '33', 2000],
+      ['200', '34', 2000],
+      ['199', '33', 2000],
+      ['10700', '700', 700],
+    ]);
+    expect(await lines(po)).toEqual([
+      { t: '598', v: '100', p: null, r: null, s: 'typed_total' },
+      { t: '10700', v: '700', p: null, r: null, s: 'typed_total' },
+    ]);
+  });
+
+  it('leaves zero, ambiguous, and other-company-only typed VAT rates unclassified', async () => {
+    // 5 TTC / 1 VAT fits both 14% and 20%; 11250 TTC / 1250 VAT fits only the other company's 12.5%.
+    await t.asAdmin((q) => q(
+      `INSERT INTO vat_rates (company_id, rate_bp, label, active) VALUES ($1, 1250, 'Taux fictif', false)`,
+      [B.co.companyId],
+    ));
+    const po = await createPo(L, [typed(L, 1, 12000, 0), typed(L, 1, 5, 1), typed(L, 1, 11250, 1250)]);
+    await send(L, po);
+    for (const line of await poLineIds(po)) await receive(L, po, line, L.cat.wood, 1);
+    const bill = await billFromPo(L, po);
+    expect((await billLines(bill)).map((l) => [l.t, l.v, l.r])).toEqual([
+      ['12000', '0', null],
+      ['5', '1', null],
+      ['11250', '1250', null],
+    ]);
+  });
+
+  it('reconstructs VAT from the saved TTC pricing basis of a typed order', async () => {
+    // Three times 100 TTC gives 300 / 50 at 20%; reconstructing from a rounded HT unit gives 299 TTC.
+    const po = await createPo(T, [typed(T, 3, 300, 50)]);
+    await send(T, po);
+    const [line] = await poLineIds(po);
+    await receive(T, po, line!, T.cat.wood, 3);
+    const bill = await billFromPo(T, po);
+    expect((await billLines(bill)).map((l) => [l.t, l.v, l.r])).toEqual([['300', '50', 2000]]);
+  });
+
   it('cumulative rounding across 3 partial bills (typed_total and unit_price): sum matches PO line to the centime (X2-003)', async () => {
     // 1. typed_total: 0.333 @ 100c TTC / 17c VAT, received and billed in 3 x 0.111
     const poTyped = await createPo(L, [typed(L, 0.333, 100, 17)]);

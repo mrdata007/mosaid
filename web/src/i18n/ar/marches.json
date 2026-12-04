@@ -1140,7 +1140,17 @@
     "amount": "المبلغ",
     "expected": "الإفراج المتوقع",
     "released": "أُفرج عنه في",
-    "atDefinitive": "عند التسليم النهائي"
+    "atDefinitive": "عند التسليم النهائي",
+    "release": "حرّر",
+    "releaseTitle": "تحرير اقتطاع الضمان",
+    "releaseAmount": "المبلغ المراد تحريره:",
+    "releaseDate": "تاريخ تحرير الاقتطاع",
+    "releaseDone": "تم تحرير اقتطاع الضمان.",
+    "alreadyReleased": "سبق تحرير هذا الاقتطاع.",
+    "invoiceNotPosted": "خاص الفاتورة تتسجّل فالمحاسبة قبل تحرير الاقتطاع.",
+    "invalidReleaseDate": "اختار تاريخ بين تاريخ الفاتورة واليوم.",
+    "releaseNotFound": "هاد الاقتطاع ما بقاش متاح.",
+    "releasePeriodLocked": "هاد الشهر مسدود فالمحاسبة. اختار تاريخ فشهر مفتوح."
   },
   "notices": {
     "missing": "للتحقق على البوابة",
