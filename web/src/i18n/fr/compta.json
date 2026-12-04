@@ -1111,6 +1111,10 @@
     "advance": "Avance (aucune facture)",
     "confirm": "Confirmer",
     "reject": "Rejeter",
+    "confirmTitle": "Confirmer le paiement proposé",
+    "atDeposit": "À la remise en banque (aucun compte pour l’instant)",
+    "defaultRegister": "Les espèces iront dans la caisse par défaut de la société.",
+    "defaultBank": "Le paiement ira sur le compte bancaire par défaut de la société.",
     "confirmed": "Paiement confirmé et enregistré.",
     "rejected": "Proposition rejetée : rien n’a été enregistré.",
     "col": {

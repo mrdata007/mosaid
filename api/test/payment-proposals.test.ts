@@ -80,7 +80,7 @@ beforeAll(async () => {
   for (const c of [L, B]) await t.asUser(c.as('owner'), (q) => q('SELECT app.set_company_prices_include_vat(false)'));
   await ledgerOn(t, L.co.companyId);
   pool = poolFor(t, 4);
-  app = buildServer({ db: pool, config: testConfig(), sessions });
+  app = buildServer({ db: pool, config: testConfig({ filesMasterKey: { id: 'test-bank', key: Buffer.alloc(32, 11) } }), sessions });
   await app.ready();
 });
 afterAll(async () => {
@@ -167,6 +167,42 @@ describe('payments.confirm_proposal / reject_proposal', () => {
     await data('payments.confirm_proposal', tok(L, 'finance'), { clientEventId: randomUUID(), proposalId: id });
     const after = await books(L);
     expect([after.payments - before.payments, after.cash - before.cash]).toEqual([1, 1]);
+  });
+
+  it('confirm books the CHOSEN bank account (transfer) and the CHOSEN register (cash), not the defaults', async () => {
+    const owner = tok(L, 'owner');
+    const rib = '0123 4567 8901 2345 6789 0123';
+    // Two accounts: the first becomes the default; the proposal is confirmed on the OTHER one.
+    const bank1 = (await data<{ id: string }>('bank_accounts.add', owner, { clientEventId: randomUUID(), label: 'Compte 1', bankName: 'Banque fictive', rib })).id;
+    const bank2 = (await data<{ id: string }>('bank_accounts.add', owner, { clientEventId: randomUUID(), label: 'Compte 2', bankName: 'Banque fictive', rib })).id;
+    expect(await n(`SELECT count(*)::int AS n FROM bank_accounts WHERE company_id = $1 AND id = $2 AND is_default`, [L.co.companyId, bank2])).toBe(0);
+    expect(bank1).not.toBe(bank2);
+    const reg2 = (await data<{ id: string }>('cash.create_register', owner, { clientEventId: randomUUID(), name: 'Caisse 2' })).id;
+    const transfer = (await data<{ id: string }>('payments.propose', tok(L, 'ventes'), proposal(L, { amountCentimes: 11000 }))).id;
+    const cash = (await data<{ id: string }>('payments.propose', tok(L, 'ventes'), proposal(L, { method: 'cash', amountCentimes: 2200 }))).id;
+    // a register on a transfer / a bank account on cash -> refused, nothing written
+    expect(await op('payments.confirm_proposal', tok(L, 'finance'), { clientEventId: randomUUID(), proposalId: transfer, cashRegisterId: reg2 })).toMatchObject({ status: 400 });
+    expect(await op('payments.confirm_proposal', tok(L, 'finance'), { clientEventId: randomUUID(), proposalId: cash, bankAccountId: bank2 })).toMatchObject({ status: 400 });
+    const pT = (await data<{ id: string }>('payments.confirm_proposal', tok(L, 'finance'), { clientEventId: randomUUID(), proposalId: transfer, bankAccountId: bank2 })).id;
+    const pC = (await data<{ id: string }>('payments.confirm_proposal', tok(L, 'finance'), { clientEventId: randomUUID(), proposalId: cash, cashRegisterId: reg2 })).id;
+    const rows = await t.asAdmin((q) =>
+      q<{ id: string; bank: string | null; reg: string | null }>(
+        `SELECT id::text, bank_account_id::text AS bank, cash_register_id::text AS reg FROM payments WHERE id = ANY($1::uuid[])`,
+        [[pT, pC]],
+      ),
+    );
+    expect(rows.find((r) => r.id === pT)).toMatchObject({ bank: bank2, reg: null });
+    expect(rows.find((r) => r.id === pC)).toMatchObject({ bank: null, reg: reg2 });
+    expect(await n(`SELECT count(*)::int AS n FROM cash_movements WHERE company_id = $1 AND register_id = $2`, [L.co.companyId, reg2])).toBe(1);
+    // The ledger entry of the transfer sits in the chosen account's bank journal.
+    expect(
+      await n(
+        `SELECT count(*)::int AS n FROM ledger_entries e JOIN ledger_journals j ON j.company_id = e.company_id AND j.id = e.journal_id
+          WHERE e.company_id = $1 AND e.source_id = $2 AND j.bank_account_id = $3`,
+        [L.co.companyId, pT, bank2],
+      ),
+    ).toBeGreaterThanOrEqual(1);
+    await expectLedgerClean(t, L.as('owner'));
   });
 
   it('reject: nothing moves; it cannot be confirmed afterwards; checker (no payments.record) -> 403', async () => {
