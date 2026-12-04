@@ -461,7 +461,8 @@ node -e '
   if (!snapshot.series.documents.some(r=>r.company_id===id && r.doc_type==="sales_invoice"
     && r.year===2077 && r.number===3)) process.exit(1);
 ' "$register_company" "$LT/numbering-progress.json"
-outage_times="$("${DRILL_DC[@]}" run --rm -T -e "DRILL_OUTAGE_DUMP=$failed_dump" ops node_modules/.bin/tsx -e '
+seed_source_evidence() {
+  "${DRILL_DC[@]}" run --rm -T -e "DRILL_OUTAGE_DUMP=$failed_dump" -e "DRILL_REGISTER_PHASE=$1" ops node_modules/.bin/tsx -e '
   import { rejects } from "node:assert/strict";
   import { mkdir, readFile, readdir, writeFile } from "node:fs/promises";
   import { dirname } from "node:path";
@@ -480,9 +481,15 @@ outage_times="$("${DRILL_DC[@]}" run --rm -T -e "DRILL_OUTAGE_DUMP=$failed_dump"
     const snapshot = JSON.parse(body);
     const [, y, m, d, h, min, sec] = /mosaid-(\d{4})(\d\d)(\d\d)T(\d\d)(\d\d)(\d\d)Z/.exec(process.env.DRILL_OUTAGE_DUMP);
     const dumpAt = Date.UTC(+y, +m - 1, +d, +h, +min, +sec);
+    const key = registerKey(Buffer.from(process.env.FILES_MASTER_KEY, "base64"));
+    if (process.env.DRILL_REGISTER_PHASE === "before-dump") {
+      snapshot.observedAt = new Date(dumpAt - 60000).toISOString();
+      await publishRegister(store, snapshot, key);
+      console.log(snapshot.observedAt);
+      return;
+    }
     snapshot.observedAt = new Date(dumpAt + 180000).toISOString();
     const {lineage,generation,ancestors} = snapshot;
-    const key = registerKey(Buffer.from(process.env.FILES_MASTER_KEY, "base64"));
     await publishRegister(store, snapshot, key);
     const unavailable = new Error("synthetic register publication outage");
     const outageStore = { ...store, async publish(path, bytes) {
@@ -499,7 +506,21 @@ outage_times="$("${DRILL_DC[@]}" run --rm -T -e "DRILL_OUTAGE_DUMP=$failed_dump"
     console.log(snapshot.observedAt + " " + lastAlive);
   }
   main().catch(() => { console.error("could not build synthetic stale register"); process.exitCode = 1; });
-' < "$LT/numbering-progress.json")"
+' < "$LT/numbering-progress.json"
+}
+
+# The original pre-dump hold applies even inside the 15-minute outage allowance.
+pre_dump_publish="$(seed_source_evidence before-dump)"
+if drill_register resume --confirm >"$LT/pre-dump-register.log" 2>&1; then
+  echo "pre-dump register released numbering" >&2; exit 1
+fi
+grep -Fq "Register publication UTC $pre_dump_publish" "$LT/pre-dump-register.log"
+grep -Fxq 'Register gap 60 seconds' "$LT/pre-dump-register.log"
+grep -Fxq 'Register publication predates the selected dump. Checked counters are required.' "$LT/pre-dump-register.log"
+assert_drill_hold
+echo "the register one minute before the dump kept numbering held"
+
+outage_times="$(seed_source_evidence outage)"
 read -r published_at last_alive_at <<< "$outage_times"
 [[ "$published_at" < "$last_alive_at" ]]
 
@@ -509,6 +530,7 @@ fi
 grep -Fq "Register publication UTC $published_at" "$LT/register-outage.log"
 grep -Fq "Source last alive UTC $last_alive_at" "$LT/register-outage.log"
 grep -Fq "Register gap 10620 seconds" "$LT/register-outage.log"
+grep -Fxq 'Register publication trails source activity by more than 15 minutes. Checked counters are required.' "$LT/register-outage.log"
 grep -E '^(Selected dump UTC|Register publication UTC|Source last alive UTC|Register gap) ' "$LT/register-outage.log"
 assert_drill_hold
 # Start with the held database's complete scope list. The fixture's reviewed

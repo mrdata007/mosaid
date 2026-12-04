@@ -203,6 +203,10 @@ function showTimeline(dumpAt: string, observedAt: string | undefined, lastAlive:
   console.log(`Source last alive UTC ${lastAlive}`);
   const gapSeconds = observedAt ? Math.max(0, Date.parse(lastAlive) - Date.parse(observedAt)) / 1000 : undefined;
   console.log(gapSeconds === undefined ? 'Register gap unavailable' : `Register gap ${gapSeconds} seconds`);
+  if (observedAt && !qualifiesObservation(observedAt, dumpAt, lastAlive)) {
+    const reason = observedAt < dumpAt ? 'predates the selected dump' : 'trails source activity by more than 15 minutes';
+    console.log(`Register publication ${reason}. Checked counters are required.`);
+  }
   if (!certain) console.log('Part of the off-site activity could not be verified. Checked counters are required.');
 }
 

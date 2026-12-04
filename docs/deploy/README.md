@@ -492,17 +492,21 @@ rester indisponible.
 deploy/mosaid.sh issue-register resume
 ```
 
-Vérifiez ces heures et saisissez `yes` pour confirmer la réouverture. Pour une exécution sans terminal,
-relancez la commande avec `--confirm` après lecture du bilan. Une publication antérieure au dump
-ou en retard de **plus de 15 minutes** sur la dernière activité connue maintient le blocage, même
-avec `--confirm`. Par exemple, un registre publié à 08 h 05 pour un dump de 08 h est périmé si le
-dernier signal de vie date de 11 h 05. Pour un registre utilisable, la reprise retient le maximum
+Vérifiez ces heures et saisissez `yes` pour confirmer la réouverture. Si les données ont changé
+pendant votre lecture, la commande affiche le nouveau bilan et garde la numérotation bloquée.
+Pour une exécution sans terminal, relancez la commande avec `--confirm` après lecture du bilan.
+Une publication antérieure au dump ou en retard de **plus de 15 minutes** sur la dernière activité
+connue maintient le blocage, même avec `--confirm`. Par exemple, un registre publié à 08 h 05 pour
+un dump de 08 h est périmé si le dernier signal de vie date de 11 h 05. Pour un registre
+utilisable, la reprise retient le maximum
 du dump et du registre pour chaque série. Si les pièces ou un carnet attestent d’émissions plus
 récentes, ajoutez leurs numéros avec le fichier contrôlé.
 
 **Avec le fichier du lead.** Utilisez ce chemin si le registre manque, est illisible ou périmé,
 si les données d’activité hors site sont illisibles, ou si le dump précède l’installation du registre.
-Générez un inventaire propre à cette restauration dans un répertoire privé.
+Pour un manifeste Drive de plus de 64 Mio, la commande lit l’heure dans l’en-tête produit par Mosaid.
+Si elle ne reconnaît pas cet en-tête, elle demande aussi le fichier contrôlé. Générez un inventaire
+propre à cette restauration dans un répertoire privé.
 
 ```bash
 umask 077

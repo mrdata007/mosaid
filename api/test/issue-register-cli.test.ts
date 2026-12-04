@@ -167,6 +167,7 @@ describe('issue-register recovery entry point', () => {
     }
     await runIssueRegister(['resume', '--counters-stdin', '--confirm'], delayedCounters());
     expect(log).toHaveBeenCalledWith(`Source last alive UTC ${laterSourceActivity}`);
+    expect(log).toHaveBeenCalledWith('Register publication trails source activity by more than 15 minutes. Checked counters are required.');
     const calls = db.query.mock.calls.filter(([sql]) => sql.includes('numbering_register_resume('));
     expect(calls).toHaveLength(1);
     expect(calls[0]?.[1]).toEqual([expect.objectContaining({ series }), counters, true, laterSourceActivity]);
