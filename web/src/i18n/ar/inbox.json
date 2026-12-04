@@ -363,7 +363,7 @@
       "partner": "بطاقة جديدة",
       "filing": "ترتيب وثيقة"
     },
-    "by": "أعدّه Mosaid IA لـ {{name}}",
+    "by": "أعدّه Mosaid IA لـ {{name}} · {{at}}",
     "accept": "قبول",
     "validateTransfer": "تأكيد التحويل",
     "reject": "رفض",
@@ -372,7 +372,8 @@
       "title": "من «{{from}}» إلى «{{to}}»",
       "batch": "الحصة {{batch}}",
       "pinHint": "التأكيد ينقل المخزون: سيطلب Mosaid رمزك السري.",
-      "done": "تم تأكيد التحويل: نُقل المخزون."
+      "done": "تم تأكيد التحويل: نُقل المخزون.",
+      "line": "{{item}}: {{qty}} {{unit}}"
     },
     "partner": {
       "customer": "زبون «{{name}}»",

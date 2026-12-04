@@ -479,6 +479,7 @@ CREATE TABLE auth.connector_draft_tools (
   tool text PRIMARY KEY CHECK (tool ~ '^[a-z][a-z_]{2,62}$')
 );
 ALTER TABLE auth.connector_draft_tools OWNER TO app_owner;
+ALTER TABLE auth.connector_draft_tools ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON auth.connector_draft_tools FROM PUBLIC;
 INSERT INTO auth.connector_draft_tools (tool) VALUES
   ('creer_devis_brouillon'), ('creer_demande_de_prix_brouillon'), ('proposer_facture_fournisseur'), ('creer_demande_chantier'),

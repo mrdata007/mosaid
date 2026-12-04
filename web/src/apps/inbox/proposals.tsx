@@ -42,7 +42,7 @@ function Summary({ d }: { d: Draft }) {
         <ul className="o-proposal__lines">
           {d.transfer.lines.map((l, i) => (
             <li key={`${l.itemId}-${i}`}>
-              {l.itemName ?? '—'} : <bdi dir="ltr">{l.qtyBase}</bdi> {l.unitCode ?? ''}
+              {t('proposals.transfer.line', { item: l.itemName ?? '—', qty: l.qtyBase, unit: l.unitCode ?? '' })}
               {l.batchNumber ? ` (${t('proposals.transfer.batch', { batch: l.batchNumber })})` : ''}
             </li>
           ))}
@@ -88,7 +88,7 @@ function ProposalCard({ d, busy, onAccept, onReject }: { d: Draft; busy: boolean
       <Summary d={d} />
       {d.note && <p className="o-proposal__note">{d.note}</p>}
       <p className="o-proposal__by">
-        {t('proposals.by', { name: d.createdByName ?? '—' })} · <bdi dir="ltr">{d.createdAtLocal.replace('T', ' ')}</bdi>
+        {t('proposals.by', { name: d.createdByName ?? '—', at: d.createdAtLocal.replace('T', ' ') })}
       </p>
       <div className="o-proposal__actions">
         {canDecide && (

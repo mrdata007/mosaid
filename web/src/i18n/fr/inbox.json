@@ -363,7 +363,7 @@
       "partner": "Nouvelle fiche",
       "filing": "Classement de document"
     },
-    "by": "Préparé par Mosaid IA pour {{name}}",
+    "by": "Préparé par Mosaid IA pour {{name}} · {{at}}",
     "accept": "Accepter",
     "validateTransfer": "Valider le transfert",
     "reject": "Refuser",
@@ -372,7 +372,8 @@
       "title": "De « {{from}} » vers « {{to}} »",
       "batch": "lot {{batch}}",
       "pinHint": "Valider déplace le stock : Mosaid demande votre PIN.",
-      "done": "Transfert validé : le stock a été déplacé."
+      "done": "Transfert validé : le stock a été déplacé.",
+      "line": "{{item}} : {{qty}} {{unit}}"
     },
     "partner": {
       "customer": "Client « {{name}} »",
