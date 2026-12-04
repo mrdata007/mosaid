@@ -53,7 +53,13 @@
   text-decoration: none;
 }
 
-a.o-gsearch__hit:hover,
+@media (hover: hover) and (pointer: fine) {
+  a.o-gsearch__hit:hover {
+    background: var(--o-color-hover);
+  }
+}
+
+a.o-gsearch__hit:active,
 a.o-gsearch__hit:focus-visible {
   background: var(--o-color-hover);
 }

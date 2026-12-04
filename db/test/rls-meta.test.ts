@@ -163,7 +163,7 @@ describe('RLS meta', () => {
   for (const name of ['pay_runs', 'pay_run_employees']) OWNER_POLICY.add(name);
   // 0991: cheque books and drafts also use forced RLS with definer-only reads and writes.
   for (const name of ['instrument_books', 'instrument_leaves', 'issued_instruments', 'issued_instrument_allocations',
-    'instrument_layouts', 'printer_profiles', 'print_jobs']) {
+    'issued_instrument_bank_links', 'instrument_layouts', 'printer_profiles', 'print_jobs']) {
     OWNER_POLICY.add(name);
   }
   // Payroll C6 (0959): payslips and their lines, same rules.
@@ -194,9 +194,46 @@ describe('RLS meta', () => {
   OWNER_POLICY.add('cgi_write_warnings');
   // W5-2 (1190): recurring cash forecast items, forced RLS, definer functions behind AI wall.
   OWNER_POLICY.add('cash_recurring_items');
+  // 1086: owner transfer requests, forced RLS and definer functions only.
+  OWNER_POLICY.add('owner_transfers');
   it('every policy is written TO app_user only (chatter tables: TO app_owner, no app_user privilege)', async () => {
     const bad = (await publicTables()).filter((r) => r.non_app_user_policies > 0 && !OWNER_POLICY.has(r.name)).map((r) => r.name);
     expect(bad).toEqual([]);
+  });
+
+  it('keeps the dated attendance rates private and forces the company policy on their owner', async () => {
+    const table = await t.asAdmin((q) => q(`
+      SELECT c.relname AS name, c.relowner::regrole::text AS owner, c.relrowsecurity AS rls, c.relforcerowsecurity AS forced,
+             p.polroles = ARRAY['app_owner'::regrole::oid] AS owner_policy,
+             has_any_column_privilege('app_user', c.oid, 'SELECT,INSERT,UPDATE,REFERENCES') AS app_columns,
+             has_any_column_privilege('app_auth', c.oid, 'SELECT,INSERT,UPDATE,REFERENCES') AS auth_columns,
+             has_column_privilege('app_user', 'public.run_step_totals', 'daily_labour', 'SELECT') AS dated_snapshot
+        FROM pg_class c JOIN pg_policy p ON p.polrelid = c.oid
+       WHERE c.oid IN ('app.project_attendance_pay_rates'::regclass, 'app.project_attendance_card_rates'::regclass)
+       ORDER BY c.relname`));
+    expect(table).toEqual(['project_attendance_card_rates', 'project_attendance_pay_rates'].map((name) => ({
+      name, owner: 'app_owner', rls: true, forced: true, owner_policy: true,
+      app_columns: false, auth_columns: false, dated_snapshot: false,
+    })));
+  });
+
+  it('keeps the attendance card history writers private with fixed search paths', async () => {
+    const names = [
+      '_record_attendance_card_rate',
+      'tg_project_attendance_card_rate',
+      'tg_project_attendance_card_rate_direct',
+    ];
+    const functions = await t.asAdmin((q) => q(`
+      SELECT p.proname AS name, p.proowner::regrole::text AS owner,
+             p.proconfig AS settings, has_function_privilege('app_user', p.oid, 'EXECUTE') AS app_exec,
+             EXISTS (SELECT 1 FROM aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) a
+                      WHERE a.grantee = 0 AND a.privilege_type = 'EXECUTE') AS public_exec
+        FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+       WHERE n.nspname = 'app' AND p.proname = ANY($1::text[])
+       ORDER BY p.proname`, [names]));
+    expect(functions).toEqual(names.map((name) => ({
+      name, owner: 'app_owner', settings: ['search_path=app, public, pg_temp'], app_exec: false, public_exec: false,
+    })));
   });
 
   // A view runs as its owner (app_owner, which bypasses RLS) unless security_invoker = true.

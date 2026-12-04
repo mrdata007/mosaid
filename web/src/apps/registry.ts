@@ -151,6 +151,8 @@ export const VENTES: AppDef = {
         { id: 'commandes-list', labelKey: 'ventes:menu.commandesList', action: 'commandes' },
         { id: 'equipes', labelKey: 'ventes:menu.equipes', action: 'equipes', replicaOnly: true },
         { id: 'clients', labelKey: 'ventes:menu.clients', action: 'clients' },
+        // W5-3: debt collection reminders queue (collection.view)
+        { id: 'relances', labelKey: 'ventes:menu.relances', action: 'relances' },
         // GW3 (M-V-40): the rep's phone screen (sales.own)
         { id: 'mes-clients', labelKey: 'ventes:menu.mesClients', action: 'mes-clients' },
       ],
@@ -246,6 +248,8 @@ export const VENTES: AppDef = {
     equipes: sales('ventes:menu.equipes'),
     // V-07: kanban by default, list
     clients: { titleKey: 'ventes:menu.clients', needs: ['partners.view'], views: ['kanban', 'list'], refViews: ['kanban', 'list'] },
+    // W5-3: Relances queue (accessible from Ventes and Comptabilité)
+    relances: { titleKey: 'ventes:menu.relances', needs: ['collection.view'], views: [] },
     // V-08: the reference's view order (Activity = stub); V5 dialog on the selection and on the order form
     'a-facturer': { ...sales('ventes:menu.commandesAFacturer', ['list', 'calendar', 'graph', 'pivot', 'kanban']), refViews: ['list', 'calendar', 'graph', 'pivot', 'kanban', 'activity'] },
     // V-09: always empty (no upsell rule in the database), the reference's help box
@@ -309,7 +313,7 @@ export function grantsAction(granted: ReadonlySet<string>, a: Pick<ActionDef, 'n
 const compta = (titleKey: LabelKey, needs: PermissionCode[], views: ViewType[] = [], refViews?: ViewType[]): ActionDef => ({ titleKey, needs, views, ...(refViews ? { refViews } : {}) });
 /** Replica-only menu entries and their "not built" actions (hidden when stubs=false; gaps C-00). */
 const COMPTA_STUBS = [
-  'montants-a-regler', 'relances', 'produits', 'montants-fournisseurs', 'notes-de-frais', 'produits-fournisseurs',
+  'montants-a-regler', 'produits', 'montants-fournisseurs', 'notes-de-frais', 'produits-fournisseurs',
   'pieces', 'ecritures', 'transferts', 'analytiques', 'immobilisations', 'verrouillage',
   'bilan', 'compte-resultat', 'flux-tresorerie', 'resume-general', 'grand-livre', 'balance-generale', 'rapport-journal',
   'livre-tiers', 'analyse-factures', 'amortissement', 'charges-avance', 'produits-avance', 'rapports-analytiques',
@@ -329,7 +333,7 @@ export const COMPTABILITE: AppDef = {
   needs: [],
   menu: [
     cl('tableau-de-bord'),
-    ch('clients-menu', [cl('factures'), cl('avoirs'), cs('montants-a-regler'), cl('paiements'), cl('portefeuille'), cl('remises'), cl('releve-client'), cs('relances'), cs('produits'), cl('clients')]),
+    ch('clients-menu', [cl('factures'), cl('avoirs'), cs('montants-a-regler'), cl('paiements'), cl('portefeuille'), cl('remises'), cl('releve-client'), cl('relances'), cs('produits'), cl('clients')]),
     ch('fournisseurs-menu', [cl('factures-fournisseurs'), cl('remboursements'), cs('montants-fournisseurs'), cl('paiements-fournisseurs'), cl('factures-hors-delai'), cs('notes-de-frais'), cl('comptes-bancaires'), cs('produits-fournisseurs'), cl('fournisseurs')]),
     ch('comptabilite-menu', [ch('h-journaux', [cs('pieces'), cs('ecritures')]), ch('h-gestion', [cs('transferts'), cs('analytiques'), cs('immobilisations')]), ch('h-actions', [cl('rapprocher'), cs('verrouillage')])]),
     ch('analyse-menu', [
@@ -375,6 +379,7 @@ export const COMPTABILITE: AppDef = {
     portefeuille: { ...compta('compta:menu.portefeuille', ['payments.view'], ['list', 'kanban'], ['list', 'kanban']), plan: 'pro' },
     remises: { ...compta('compta:menu.remises', ['payments.view'], ['list'], ['list']), plan: 'pro' },
     'releve-client': compta('compta:menu.releve-client', ['payments.view']),
+    relances: compta('compta:menu.relances', ['collection.view']),
     'factures-hors-delai': compta('compta:menu.factures-hors-delai', ['supplier_payments.view']),
     // audit S6: the aged balances (receivables.aging / payables.aging) and the month's VAT (vat.summary), read only
     'balance-clients': compta('compta:menu.balance-clients', ['payments.view']),

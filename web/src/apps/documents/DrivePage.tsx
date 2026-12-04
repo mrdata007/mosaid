@@ -6,6 +6,7 @@
 // (POST /v1/files?id=<uuid>&kind=drive, 25 MB) then drive_documents.create with an event id; a failed file keeps
 // both ids and is offered again with "Réessayer". Cards never fetch a file (type icon only, gap V-DO-1).
 import { folderLabel } from './folder-label';
+import { IdentityTypePicker, IdentityUploadDialog, type IdentityType } from './IdentityTypePicker';
 import { driveDocumentsAggregate, driveDocumentsCreate, driveDocumentsList, driveFoldersList, driveTagsList, driveUsage, VAULT_DOC_TYPES, type OpOutput } from '@erp/contract';
 import { useQueryClient } from '@tanstack/react-query';
 import { useId, useRef, useState } from 'react';
@@ -17,6 +18,7 @@ import { usePlan } from '../../plan/context';
 import { Breadcrumbs, useAction } from '../../shell/ActionPage';
 import { useLabel, usePermissions } from '../../shell/context';
 import { ControlPanel } from '../../views/ControlPanel';
+import { Dropdown } from '../../views/Dropdown';
 import { CaretDownIcon, ChevronIcon, GearIcon, LockIcon, TrashIcon } from '../../views/icons';
 import { ListTable } from '../../views/list/ListTable';
 import type { ColumnDef } from '../../views/list/types';
@@ -101,6 +103,7 @@ interface UploadLine {
   key: string;
   file: File;
   folderId: string;
+  identityType: IdentityType | null;
   state: 'sending' | 'failed';
   refusal: DriveRefusal | null;
 }
@@ -120,6 +123,8 @@ export function DrivePage() {
   const selected = params.get('doc');
   const view: 'kanban' | 'list' = a.state.view === 'list' ? 'list' : 'kanban';
   const [open, setOpen] = useState<Set<string>>(() => new Set());
+  const [identityChoice, setIdentityChoice] = useState<{ folderId: string; type: IdentityType | '' } | null>(null);
+  const [identityUploadFolder, setIdentityUploadFolder] = useState<string | null>(null);
   const [uploads, setUploads] = useState<UploadLine[]>([]);
   const fileInput = useRef<HTMLInputElement>(null);
   const inputId = useId();
@@ -145,6 +150,9 @@ export function DrivePage() {
   const docs = useOp(driveDocumentsList, input, { keepPrevious: true });
 
   const folderList = folders.data ?? [];
+  const currentFolder = ws.kind === 'folder' ? folderList.find((f) => f.id === ws.id) : undefined;
+  const needsIdentityType = currentFolder?.identityTypeRequired === true;
+  const identityType = needsIdentityType && identityChoice?.folderId === currentFolder?.id ? identityChoice?.type || null : null;
   const cats = categories.data ?? [];
   const readOnlyCompany = plan?.access === 'read_only';
   const block = uploadBlock(ws, folderList, granted, readOnlyCompany);
@@ -155,7 +163,7 @@ export function DrivePage() {
     setUploads((u) => u.map((x) => (x.key === line.key ? { ...x, state: 'sending', refusal: null } : x)));
     try {
       const out = await uploadThen(session.transport, line.key, line.file, (fileId, eventId) =>
-        client.callOp(driveDocumentsCreate, { clientEventId: eventId, folderId: line.folderId, name: docName(line.file.name), fileId, linked: null, docType: null, issuedOn: null, expiresOn: null }),
+        client.callOp(driveDocumentsCreate, { clientEventId: eventId, folderId: line.folderId, name: docName(line.file.name), fileId, linked: null, docType: line.identityType, issuedOn: null, expiresOn: null }),
       );
       setUploads((u) => u.filter((x) => x.key !== line.key));
       return out.id;
@@ -177,9 +185,12 @@ export function DrivePage() {
     }
   }
 
-  function pick(files: FileList | null) {
-    if (!files?.length || ws.kind !== 'folder') return;
-    const lines = [...files].map((file) => ({ key: uploadKey(`f:${ws.id}`, file), file, folderId: ws.id, state: 'sending' as const, refusal: null }));
+  function pick(files: FileList | null, docType: IdentityType | null = identityType) {
+    if (!files?.length || ws.kind !== 'folder' || (needsIdentityType && !docType)) return;
+    const destination = docType ? `f:${ws.id}:identity:${docType}` : `f:${ws.id}`;
+    const lines = [...files].map((file) => ({
+      key: uploadKey(destination, file), file, folderId: ws.id, identityType: docType, state: 'sending' as const, refusal: null,
+    }));
     setUploads((u) => [...u.filter((x) => !lines.some((l) => l.key === x.key)), ...lines]);
     void sendAll(lines);
   }
@@ -190,24 +201,40 @@ export function DrivePage() {
   const uploadButton =
     block !== 'none' ? null : (
       <span className="o-docs__upload">
+        {needsIdentityType && currentFolder && (
+          <IdentityTypePicker label={(key) => label(k(key))} value={identityType ?? ''} onChange={(type) => setIdentityChoice({ folderId: currentFolder.id, type })} />
+        )}
         <button
           type="button"
           className="o-btn o-btn--primary o-docs__upload-btn"
+          disabled={needsIdentityType && !identityType}
           onClick={() => fileInput.current?.click()}
         >
           {label(k('upload.button'))}
         </button>
-        {showStubs() && (
-          <span className="o-btn o-btn--primary o-docs__upload-caret" aria-hidden="true">
-            <CaretDownIcon />
-          </span>
+        {!needsIdentityType && currentFolder && (
+          <Dropdown label={label(k('identityType.uploadOptions'))} button={<CaretDownIcon />}
+            buttonClassName="o-btn o-btn--primary o-docs__upload-caret" menuClassName="o-menu">
+            {(close) => (
+              <button className="o-menu__item" type="button" role="menuitem" onClick={() => {
+                close();
+                setIdentityUploadFolder(currentFolder.id);
+              }}>{label(k('identityType.upload'))}</button>
+            )}
+          </Dropdown>
         )}
-        <input ref={fileInput} id={inputId} type="file" multiple className="o-docs__sr" tabIndex={-1} aria-label={label(k('upload.button'))} onChange={(e) => (pick(e.target.files), (e.target.value = ''))} />
+        <input ref={fileInput} id={inputId} type="file" multiple disabled={needsIdentityType && !identityType} className="o-docs__sr" tabIndex={-1} aria-label={label(k('upload.button'))} onChange={(e) => (pick(e.target.files), (e.target.value = ''))} />
       </span>
     );
 
   return (
     <div className="o-docs" data-view={view}>
+      {identityUploadFolder && identityUploadFolder === currentFolder?.id && block === 'none' && (
+        <IdentityUploadDialog multiple label={(key) => label(k(key))} onClose={() => setIdentityUploadFolder(null)} onFiles={(files, type) => {
+          pick(files, type);
+          setIdentityUploadFolder(null);
+        }} />
+      )}
       <ControlPanel
         start={
           <>

@@ -75,6 +75,10 @@ import { FINANCE_ENTRIES } from './finance.js';
 import { CASH_FORECAST_ENTRIES } from './cash-forecast.js';
 // Installable web app / PWA (0790)
 import { INSTALL_APP_ENTRIES } from './install-app.js';
+// W5-7 Customer portal company-side ops (1250-1255)
+import { PORTAL_ENTRIES } from './portal.js';
+// W5-3 Debt collection reminders (1200-1203)
+import { COLLECTION_ENTRIES, COLLECTION_INTERNAL_ENTRIES } from './collection.js';
 
 export { registerOp, type Guard, type Registry, type RegistryEntry } from '../op-registry.js';
 
@@ -150,6 +154,10 @@ export const REGISTRY: ReadonlyMap<string, RegistryEntry> = toRegistry([
   ...CASH_FORECAST_ENTRIES,
   // Installable web app / PWA (0790)
   ...INSTALL_APP_ENTRIES,
+  // W5-7 Customer portal company-side ops (1250-1255)
+  ...PORTAL_ENTRIES,
+  // W5-3 Debt collection reminders (1200-1203)
+  ...COLLECTION_ENTRIES,
 ]);
 
 /** Ops run only by the API's own routes (e.g. enrolment codes made on the server). Never public. */
@@ -170,6 +178,8 @@ export const INTERNAL_REGISTRY: ReadonlyMap<string, RegistryEntry> = toRegistry(
   ...PAYROLL_CNSS_INTERNAL_ENTRIES,
   // Payroll C11: the DTS file route's read + export trace
   ...PAYROLL_DTS_INTERNAL_ENTRIES,
+  // W5-3: manual collection email claim + finish (POST /v1/collection/send-email)
+  ...COLLECTION_INTERNAL_ENTRIES,
   // 1130: POST /v1/terms/accept
   ...TERMS_INTERNAL_ENTRIES,
 ]);

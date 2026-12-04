@@ -31,6 +31,7 @@ app.vat_posted_dual_classes vat_returns worker_proposal_ids worker_proposals`
 export const skippedTables = {
   'Seats, access, personal subscriptions and devices': [
     'memberships',
+    'owner_transfers',
     'enrolled_devices',
     'chantier_members',
     'record_followers',
@@ -44,6 +45,9 @@ export const skippedTables = {
     // 1130: one person's acceptance of a CGU / privacy / AI data / guidelines text (legal evidence of that person); never copied
     'terms_acceptances',
     'voice_name_clips',
+    // W5-7 (1251, 1254): third-party client portal contacts and explicit document shares never enter a test copy.
+    'portal_contacts',
+    'portal_shared_documents',
   ],
   'Audit, security, usage and operational history': [
     'audit_log',
@@ -53,6 +57,7 @@ export const skippedTables = {
     'company_plan_events',
     'company_plan_tier_events',
     'drive_events',
+    'portal_events',
     'ledger_activations',
     'ledger_period_events',
     'ai_calls',
@@ -65,6 +70,8 @@ export const skippedTables = {
     'import_job_rows',
     'drive_purge_queue',
     'mail_outbox',
+    'collection_reminders',
+    'collection_reminder_invoices',
     'demo_requests',
   ],
   'Reset for the test company': [
@@ -72,6 +79,8 @@ export const skippedTables = {
     'ai_doc_switches',
     'company_ai_doc_packs',
     'mail_settings',
+    'collection_settings',
+    'collection_pauses',
     'company_file_keys',
     'face_placeholders',
     'app.test_companies',
@@ -93,6 +102,7 @@ export const skippedTables = {
     'print_jobs',
     'issued_instruments',
     'issued_instrument_allocations',
+    'issued_instrument_bank_links',
   ],
   // Payroll C2 (0952-0954): personal pay data and the sealed RIB never enter a copy. The copy starts
   // with payroll off; turning it on seeds the rubrics again.
@@ -100,6 +110,8 @@ export const skippedTables = {
     'payroll_settings',
     'pay_rubrics',
     'employee_pay_terms',
+    'app.project_attendance_pay_rates',
+    'app.project_attendance_card_rates',
     'employee_pay_facts',
     // Payroll C4 (0956): pay runs and their per-person rows (typed input, engine inputs, preview)
     'pay_runs',

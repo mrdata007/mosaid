@@ -26,7 +26,7 @@ import { activeFilters, toggleFilter } from '../../../views/search/model';
 import { DOCS_SEARCH, listInput } from '../DrivePage';
 import { espaceDraft, espaceWrites, type Espace } from '../espaces';
 import { resetPending } from '../events';
-import { CANCELLED_DOCS, driveServer, DOCS, FOLDERS, ROLES, TAGS, type DriveOptions } from '../fixtures';
+import { CANCELLED_DOCS, driveServer, DOCS, FOLDERS, IDENTITY_FOLDER_ID, ROLES, TAGS, type DriveOptions } from '../fixtures';
 import { accessRules, canDeleteForever, canPreview, descendants, driveRefusalOf, folderPath, folderTree, formatBytes, parseWorkspace, recordPath, tooLarge, uploadBlock, usagePercent, type Folder } from '../logic';
 
 const VIEWS: ViewRenderers = {
@@ -290,6 +290,42 @@ describe('DO-01 the W5 flow: upload -> tag -> move -> new version -> restore ver
     expect([...drive.docs.values()].find((d) => d.doc.name === 'Registre de commerce.pdf')?.doc.trashedAt).toBeNull();
   });
 
+  it('chooses the identity type before uploading in the dedicated RH folder', async () => {
+    const { user, calls } = renderAt(`/a/documents/documents?ws=${IDENTITY_FOLDER_ID}`, { drive: { withIdentityFolder: true } });
+    const type = await screen.findByRole('combobox', { name: 'Type de pièce d’identité' });
+    const fileInput = screen.getByLabelText('Ajouter un fichier');
+    expect(fileInput).toBeDisabled();
+    expect(calls('POST /v1/files')).toHaveLength(0);
+    await user.selectOptions(type, 'passeport');
+    await user.upload(fileInput, pdf('Pièce fictive.pdf'));
+    await waitFor(() => expect(calls(driveDocumentsCreate.name)).toHaveLength(1));
+    expect(calls(driveDocumentsCreate.name)[0]!.input).toMatchObject({
+      folderId: IDENTITY_FOLDER_ID, docType: 'passeport', name: 'Pièce fictive.pdf',
+    });
+  });
+
+  it('opts into a typed-first identity upload in an ordinary Drive folder without changing ordinary uploads', async () => {
+    const { user, calls } = renderAt(`/a/documents/documents?ws=${FOLDERS.societe}`);
+    const ordinary = await screen.findByLabelText('Ajouter un fichier');
+    expect(ordinary).toBeEnabled();
+
+    await user.click(screen.getByRole('button', { name: 'Options d’ajout de fichier' }));
+    await user.click(screen.getByRole('menuitem', { name: 'Ajouter une pièce d’identité' }));
+    const dialog = screen.getByRole('dialog', { name: 'Ajouter une pièce d’identité' });
+    const submit = within(dialog).getByRole('button', { name: 'Ajouter un fichier' });
+    expect(submit).toBeDisabled();
+    expect(calls('POST /v1/files')).toHaveLength(0);
+    await user.selectOptions(within(dialog).getByRole('combobox', { name: 'Type de pièce d’identité' }), 'cin');
+    expect(submit).toBeEnabled();
+    await user.upload(within(dialog).getByLabelText('Ajouter une pièce d’identité'), pdf('Pièce fictive.pdf'));
+    await waitFor(() => expect(calls(driveDocumentsCreate.name)).toHaveLength(1));
+    expect(calls(driveDocumentsCreate.name)[0]!.input).toMatchObject({ folderId: FOLDERS.societe, docType: 'cin' });
+
+    await user.upload(ordinary, pdf('Note ordinaire.pdf'));
+    await waitFor(() => expect(calls(driveDocumentsCreate.name)).toHaveLength(2));
+    expect(calls(driveDocumentsCreate.name)[1]!.input).toMatchObject({ folderId: FOLDERS.societe, docType: null });
+  });
+
   it('over 25 MB: said in plain words, nothing is sent', async () => {
     const { user, calls } = renderAt(`/a/documents/documents?ws=${FOLDERS.societe}`);
     await screen.findByRole('button', { name: /Attestation fiscale 2026/ });
@@ -422,6 +458,16 @@ describe('M-DO-31 Pièces de la société', () => {
     expect(within(expired).getByText('Expiré').closest('.o-badge')).toHaveAttribute('data-tone', 'danger');
     const soon = screen.getByRole('row', { name: /Attestation fiscale 2026/ });
     expect(within(soon).getByText('Expire bientôt').closest('.o-badge')).toHaveAttribute('data-tone', 'warning');
+  });
+
+  it('names the document type in words, never its code (audit 2026-12-01)', async () => {
+    renderAt('/a/documents/pieces');
+    const cnss = await screen.findByRole('row', { name: /Attestation CNSS 2025/ });
+    expect(within(cnss).getByText('Attestation CNSS', { exact: true })).toBeInTheDocument();
+    expect(within(cnss).queryByText('attestation_cnss')).toBeNull();
+    const fiscal = screen.getByRole('row', { name: /Attestation fiscale 2026/ });
+    expect(within(fiscal).getByText('Attestation fiscale', { exact: true })).toBeInTheDocument();
+    expect(within(fiscal).queryByText('attestation_fiscale')).toBeNull();
   });
 });
 

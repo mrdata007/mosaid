@@ -136,6 +136,7 @@ const FAMILY_PROBES: readonly FamilyProbe[] = [
   { family: 'chantiers', op: 'chantiers.get', expect: 'foreign_empty', payload: (r) => ({ projectId: r.chantier }) },
   { family: 'chatter', op: 'chatter.summary', expect: 'foreign_refuse', payload: (r) => ({ recordType: 'customer', recordId: r.customer }) },
   { family: 'checks', op: 'checks.waiting', expect: 'own_200', payload: () => ({}) },
+  { family: 'collection', op: 'collection.prepare', expect: 'foreign_refuse', payload: (r) => ({ customerId: r.customer }) },
   { family: 'company', op: 'company.legal_get', expect: 'own_200', payload: () => ({}) },
   { family: 'company_qualifications', op: 'company_qualifications.list', expect: 'own_200', payload: () => ({}) },
   {
@@ -230,6 +231,7 @@ const FAMILY_PROBES: readonly FamilyProbe[] = [
   { family: 'payroll', op: 'payroll.employee_profile', expect: 'foreign_refuse', payload: (r) => ({ employeeId: r.employee }) },
   { family: 'people', op: 'people.list', expect: 'own_200', payload: () => ({}) },
   { family: 'plan', op: 'plan.status', expect: 'own_200', payload: () => ({}) },
+  { family: 'portal', op: 'portal.contacts_list', expect: 'foreign_empty', payload: (r) => ({ customerId: r.customer }) },
   {
     family: 'price_list_rules',
     op: 'price_list_rules.save',
@@ -317,6 +319,8 @@ const FAMILY_PROBES: readonly FamilyProbe[] = [
   { family: 'tender_requirements', op: 'tender_requirements.list', expect: 'foreign_empty', payload: (r) => ({ tenderId: r.tender }) },
   { family: 'tender_templates', op: 'tender_templates.list', expect: 'own_200', payload: () => ({ nature: 'travaux' }) },
   { family: 'tenders', op: 'tenders.get', expect: 'foreign_empty', payload: (r) => ({ tenderId: r.tender }) },
+  // 1130 (#276): the in-app terms (owner/member acceptance state of the own company; no foreign id).
+  { family: 'terms', op: 'terms.pending', expect: 'own_200', payload: () => ({}) },
   { family: 'text_chat', op: 'text_chat.status', expect: 'own_200', payload: () => ({}) },
   { family: 'timesheets', op: 'timesheets.list', expect: 'own_200', payload: () => ({}) },
   { family: 'transfers', op: 'transfers.list', expect: 'own_200', payload: () => ({}) },

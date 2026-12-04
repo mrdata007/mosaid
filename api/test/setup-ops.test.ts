@@ -391,6 +391,15 @@ const BODIES: Record<string, () => Promise<object>> = {
   'company.set_payroll_enabled': async () => ({ on: true }),
   // on: cash forecast stays on for company A, so W5-2 ops below are judged by their guard (1190)
   'company.set_cash_forecast': async () => ({ on: true }),
+  // W5-7 Customer portal (1250-1255): owner switch (PIN) + portal.manage ops
+  'company.set_customer_portal': async () => ({ on: true }),
+  'portal.contacts_list': async () => ({ customerId: customer }),
+  'portal.contacts_invite': async () => ({ customerId: customer, name: 'Contact Probe', email: `portal-${uniq()}@example.test`, language: 'fr' }),
+  'portal.contacts_revoke': async () => ({ contactId: randomUUID() }),
+  'portal.share_document': async () => ({ customerId: customer, driveDocumentId: randomUUID() }),
+  'portal.unshare_document': async () => ({ shareId: randomUUID() }),
+  'portal.shared_documents_list': async () => ({ customerId: customer }),
+  'portal.events_list': async () => ({ customerId: customer }),
   'devices.list': async () => ({}),
   'devices.revoke': async () => {
     const u = await member();
@@ -442,6 +451,11 @@ const BODIES: Record<string, () => Promise<object>> = {
   'company.switch_cost_basis': async () => ({ clientEventId: randomUUID(), vatRecovered: 'yes' }),
   'company.cost_basis_switch_get': async () => ({}),
   'company.cost_basis_switch_lines': async () => ({}),
+  // 1086: owner transfer (unknown id -> not_found past the guard, zero side-effect on matrix/plan sweeps)
+  'company.owner_transfer_get': async () => ({}),
+  'company.owner_transfer_request': async () => ({ toUserId: randomUUID(), demoteRoleId: A.roleIds.admin }),
+  'company.owner_transfer_confirm': async () => ({ transferId: randomUUID() }),
+  'company.owner_transfer_cancel': async () => ({ transferId: randomUUID() }),
   'roles.list': async () => ({}),
   'roles.assignable': async () => ({}),
   'roles.create': async () => ({ name: `R ${uniq()}` }),
@@ -1128,6 +1142,9 @@ const BODIES: Record<string, () => Promise<object>> = {
   'issued.cancel': async () => ({ id: randomUUID(), reason: 'Annulation' }),
   'leaves.void': async () => ({ leafId: randomUUID(), state: 'spoiled', reason: 'Déchiré' }),
   'issued.document_reserved': async () => ({ documentId: randomUUID() }),
+  'issued.bank_line_candidates': async () => ({ id: randomUUID() }),
+  'issued.link_bank_line': async () => ({ clientEventId: randomUUID(), paperId: randomUUID(), lineId: randomUUID() }),
+  'issued.unlink_bank_line': async () => ({ clientEventId: randomUUID(), paperId: randomUUID(), reason: 'Erreur de ligne' }),
   'company.set_late_bill_days': async () => ({ firstDays: 60, secondDays: 120 }),
   // Bon de retour (0168)
   'delivery_returns.list': async () => ({ filters: ['posted'], groupBy: 'reason', search: { field: 'number', text: '1' } }),
@@ -1406,6 +1423,15 @@ const BODIES: Record<string, () => Promise<object>> = {
     endOn: null,
   }),
   'cash_recurring.archive': async () => ({ id: await newCashRecurring(), active: false }),
+  // W5-3 debt collection reminders (1200-1202; internal _manual_email_claim/_finish are called by POST /v1/collection/send-email only)
+  'collection.settings_get': async () => ({}),
+  'collection.settings_set': async () => ({ fields: { warnAfterDays: 7 } }),
+  'collection.queue': async () => ({}),
+  'collection.prepare': async () => ({ customerId: customer }),
+  'collection.log_share': async () => ({ customerId: customer, channel: 'copy', invoiceIds: [randomUUID()] }),
+  'collection.pause': async () => ({ scope: 'customer', refId: customer, reason: 'Probe' }),
+  'collection.resume': async () => ({ pauseId: randomUUID() }),
+  'customers.late_status': async () => ({ customerId: customer }),
 };
 
 function allowedFor(r: Role, g: Guard): boolean {

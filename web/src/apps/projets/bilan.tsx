@@ -7,6 +7,7 @@
 import { CostKind, projectsCostLines, projectsJournal, projectsSetCostKind, projectsSheet, z, type OpOutput } from '@erp/contract';
 import { useQueryClient } from '@tanstack/react-query';
 import { useState, type ReactNode } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import { useApiClient, useOp } from '../../api/query';
 import { i18n } from '../../i18n';
@@ -118,6 +119,12 @@ export function BilanPanel({ rec }: { rec: Project }) {
             <Money centimes={s.actual.stepLabourCentimes} />
           </dd>
         </div>
+        {(s.actual.attendanceLabourCentimes ?? 0) > 0 && (
+          <div>
+            <dt>{label(pk('bilan.attendanceLabour'))}</dt>
+            <dd><Money centimes={s.actual.attendanceLabourCentimes ?? 0} /></dd>
+          </div>
+        )}
         {s.actual.salePriceCentimes !== null && (
           <div>
             <dt>{label(pk('bilan.salePrice'))}</dt>
@@ -256,8 +263,9 @@ function JournalPage({ projectId, before, last, onMore }: { projectId: string; b
 }
 
 function JournalRow({ it, projectId }: { it: JournalItem; projectId: string }) {
+  const { i18n: activeI18n } = useTranslation();
   const label = useLabel();
-  const when = new Intl.DateTimeFormat('fr-MA', { dateStyle: 'short', timeStyle: 'short', timeZone: 'Africa/Casablanca' }).format(new Date(it.at));
+  const when = new Intl.DateTimeFormat(activeI18n.language === 'ar' ? 'ar-MA' : 'fr-MA', { dateStyle: 'short', timeStyle: 'short', timeZone: 'Africa/Casablanca' }).format(new Date(it.at));
   return (
     <li className="o-pj-journal__item" data-kind={it.kind}>
       <span className="o-pj-journal__when" dir="ltr">

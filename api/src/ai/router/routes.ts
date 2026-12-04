@@ -1,0 +1,276 @@
+// The route table: which provider, model and options each workflow uses. DEFAULT_ROUTES = exactly what
+// each workflow uses TODAY (read from the code on 2026-12-02); an override comes only from AI_ROUTES
+// (a JSON object in the server environment) and is validated here. No override = no change for any
+// company. Groundwork after launch: no workflow calls the router yet.
+//
+// Where each default comes from:
+//   voice_chat     voice-chat/live.ts LIVE_MODEL (Gemini Live, VOICE_CHAT=gemini)
+//   text_chat      contract TEXT_CHAT_MODEL + text-chat/client.ts (generateContent, 1024 tokens, temperature 0.2)
+//   actions_read   the text chat's read tools (same model and call as text_chat)
+//   actions_draft  no model drafts today (MCP drafts are written by the customer's own assistant): off
+//   actions_commit no model commits today: off (the escalation below is ready, unused while off)
+//   inbox_read     inbox/model-reader.ts: Gemini 4 Neon (Interactions API, thinking high, 16 000 tokens),
+//                  Claude Opus backup (effort medium, 4 000 tokens) (INBOX_READER=gemini)
+//   tender_read    ai/routes.ts + ai/anthropic.ts: Claude, model from the company switch marches_lecture,
+//                  effort medium, 16 000 tokens
+//   tender_advice  same, switch marches_avis, 2 000 tokens
+//   tender_scan    no model today (procurement intelligence is rules only): off
+//   notice_parse   notice-reader: Claude, model from the platform switch (CLI default claude-haiku-5-5), 1 500 tokens
+//   nightly_summary finance agent V1 is template only, zero model calls: off
+import { z } from '@erp/contract';
+import { PROVIDERS, REASONING_EFFORTS, THINKING_LEVELS, TIERS, WORKFLOWS, type ModelTarget, type ProviderName, type ReasoningEffort, type Route, type RouteTable, type Tier, type WorkflowName } from './types.js';
+
+const OFF: ModelTarget = { provider: 'off', model: null, options: {} };
+
+export const DEFAULT_ROUTES: RouteTable = {
+  voice_chat: { provider: 'google_live', model: 'gemini-3.8-live', modelSource: 'fixed', options: {}, fallback: null, envSwitch: 'VOICE_CHAT' },
+  text_chat: { provider: 'google', model: 'gemini-4-neon', modelSource: 'fixed', options: { maxOutputTokens: 1024, temperature: 0.2 }, fallback: null, envSwitch: 'TEXT_CHAT' },
+  actions_read: { provider: 'google', model: 'gemini-4-neon', modelSource: 'fixed', options: { maxOutputTokens: 1024, temperature: 0.2 }, fallback: null, envSwitch: 'TEXT_CHAT' },
+  actions_draft: { ...OFF, modelSource: 'fixed', fallback: null },
+  actions_commit: {
+    ...OFF,
+    modelSource: 'fixed',
+    fallback: null,
+    escalation: { strong: { provider: 'anthropic', model: 'claude-opus-5-5', options: { reasoningEffort: 'medium' } }, onToolFailure: true, maxModules: 1 },
+  },
+  inbox_read: {
+    provider: 'google_interactions',
+    model: 'gemini-4-neon',
+    modelSource: 'fixed',
+    options: { thinkingLevel: 'high', maxOutputTokens: 16_000 },
+    fallback: { provider: 'anthropic', model: 'claude-opus-5-5', options: { reasoningEffort: 'medium', maxOutputTokens: 4_000 } },
+    envSwitch: 'INBOX_READER',
+  },
+  tender_read: { provider: 'anthropic', model: null, modelSource: 'company_switch', options: { reasoningEffort: 'medium', maxOutputTokens: 16_000 }, fallback: null },
+  tender_scan: { ...OFF, modelSource: 'fixed', fallback: null },
+  tender_advice: { provider: 'anthropic', model: null, modelSource: 'company_switch', options: { reasoningEffort: 'medium', maxOutputTokens: 2_000 }, fallback: null },
+  notice_parse: { provider: 'anthropic', model: null, modelSource: 'platform_switch', options: { reasoningEffort: 'medium', maxOutputTokens: 1_500 }, fallback: null },
+  nightly_summary: { ...OFF, modelSource: 'fixed', fallback: null },
+};
+
+/**
+ * Which workflows may send data to an outside model provider at all (anthropic, google*, bedrock). This
+ * is the existing allow-list, unchanged: the AI tasks the database counts and caps (ai_usage.task 0850:
+ * tender_read, tender_go = tender_advice, inbox_read, voice_chat, text_chat, with actions_read = the text
+ * chat's read tools) plus notice_parse (public tender notices, platform switch, no company data). Every
+ * other workflow stays local ('off' or the 'fake' test adapter) until a reviewed code change adds it here.
+ */
+export const MAY_LEAVE: Readonly<Record<WorkflowName, boolean>> = Object.freeze({
+  voice_chat: true,
+  text_chat: true,
+  actions_read: true,
+  actions_draft: false,
+  actions_commit: false,
+  inbox_read: true,
+  tender_read: true,
+  tender_scan: false,
+  tender_advice: true,
+  notice_parse: true,
+  nightly_summary: false,
+});
+
+/**
+ * The outside providers each workflow may use: today's reality, nothing more. Changing a provider for
+ * company data is a reviewed one-line change here, made once Ali has said yes and the ai_data terms text
+ * names the provider. Amazon Bedrock is approved for company data (Ali 2026-12-03) only where Anthropic
+ * is, only for Claude models (BEDROCK_COMPANY_MODEL_RE) and only in the EU regions (BEDROCK_REGIONS).
+ * Other Bedrock models (Ergo) stay for the fictitious evaluation harness, which calls adapters directly.
+ */
+export const APPROVED: Readonly<Record<WorkflowName, readonly ProviderName[]>> = Object.freeze({
+  voice_chat: Object.freeze(['google_live'] as ProviderName[]),
+  text_chat: Object.freeze(['google'] as ProviderName[]),
+  actions_read: Object.freeze(['google'] as ProviderName[]),
+  actions_draft: Object.freeze([] as ProviderName[]),
+  actions_commit: Object.freeze([] as ProviderName[]),
+  inbox_read: Object.freeze(['google_interactions', 'anthropic', 'bedrock'] as ProviderName[]),
+  tender_read: Object.freeze(['anthropic', 'bedrock'] as ProviderName[]),
+  tender_scan: Object.freeze([] as ProviderName[]),
+  tender_advice: Object.freeze(['anthropic', 'bedrock'] as ProviderName[]),
+  notice_parse: Object.freeze(['anthropic', 'bedrock'] as ProviderName[]),
+  nightly_summary: Object.freeze([] as ProviderName[]),
+});
+
+/** The only AWS regions Bedrock may be called in: Paris, Frankfurt (Ali 2026-12-03). Refused otherwise, at load and at call. */
+export const BEDROCK_REGIONS: readonly string[] = Object.freeze(['eu-west-3', 'eu-central-1']);
+
+/**
+ * Bedrock model ids allowed for company data: Anthropic Claude only, in-region (anthropic.claude-...) or the
+ * EU cross-region inference profile (eu.anthropic.claude-...). Not global.* / us.* / apac.* profiles (they
+ * can serve the request outside the EU), not other vendors' models.
+ */
+export const BEDROCK_COMPANY_MODEL_RE = /^(?:eu\.)?anthropic\.claude-[a-z0-9.:-]{1,80}$/;
+
+/** Providers that never send anything outside the server. */
+export const LOCAL_PROVIDERS: readonly ProviderName[] = ['off', 'fake'];
+
+/** Tiers each provider can honour today. */
+export const PROVIDER_TIERS: Record<ProviderName, readonly Tier[]> = {
+  off: ['standard'],
+  anthropic: ['standard'],
+  google_interactions: ['standard'],
+  google: ['standard'],
+  google_live: ['standard'],
+  bedrock: ['standard', 'flex', 'priority'],
+  fake: TIERS,
+};
+
+/** Bedrock Ergo: max_completion_tokens below this is refused (reasoning shares the budget). */
+export const BEDROCK_MIN_COMPLETION_TOKENS = 8192;
+/** reasoning_effort values Bedrock accepts for Ergo (model card: low | medium | high | xhigh | max; "none" returns 400). */
+export const BEDROCK_EFFORTS: readonly ReasoningEffort[] = ['low', 'medium', 'high', 'xhigh', 'max'];
+
+// ---- prices (USD per million tokens) --------------------------------------------------------------
+
+export interface Price {
+  input: number;
+  output: number;
+  /** Input read from cache. */
+  cachedInput: number;
+  /** Input written to cache; absent = input price. */
+  cacheWrite?: number;
+}
+
+/**
+ * Same figures as the database (app._ai_price 0219, voice 0225 text rates). Models not listed have no
+ * known price: their cost shows as unknown until AI_PRICES (or the harness --prices file) gives one.
+ */
+export const DEFAULT_PRICES: Record<string, Price> = {
+  'claude-haiku-5-5': { input: 0.1, output: 0.5, cachedInput: 0.01, cacheWrite: 0.125 },
+  'claude-sonnet-5-5': { input: 2, output: 10, cachedInput: 0.1, cacheWrite: 2.5 },
+  'claude-opus-5-5': { input: 4, output: 20, cachedInput: 0.2, cacheWrite: 5 },
+  'gemini-4-neon': { input: 3, output: 15, cachedInput: 0.3 },
+  'gemini-3.8-live': { input: 0.75, output: 4.5, cachedInput: 0.075 },
+  // Amazon Ergo-1.0 on Bedrock (model card, launched 2026-12-01): Global CRIS and US CRIS, standard tier
+  // (flex and batch at the same rate); cache write = 30-minute TTL.
+  'global.amazon.ergo-1.0': { input: 1, output: 3, cachedInput: 0.03, cacheWrite: 1.25 },
+  'us.amazon.ergo-1.0': { input: 1.1, output: 3.3, cachedInput: 0.033, cacheWrite: 1.375 },
+};
+
+// ---- overrides (AI_ROUTES) -------------------------------------------------------------------------
+
+const Options = z
+  .object({
+    reasoningEffort: z.enum(REASONING_EFFORTS).optional(),
+    thinkingLevel: z.enum(THINKING_LEVELS).optional(),
+    tier: z.enum(TIERS).optional(),
+    maxOutputTokens: z.number().int().min(1).max(200_000).optional(),
+    temperature: z.number().min(0).max(2).optional(),
+    promptCache: z.boolean().optional(),
+  })
+  .strict();
+
+/** A model name: letters, digits, '.', '_', ':', '-' only (it ends up in a URL path for some providers). */
+const ModelName = z.string().regex(/^[A-Za-z0-9._:-]{1,100}$/);
+
+const Target = z.object({ provider: z.enum(PROVIDERS), model: ModelName.nullable(), options: Options.default({}) }).strict();
+
+const RouteOverride = z
+  .object({
+    provider: z.enum(PROVIDERS).optional(),
+    model: ModelName.nullable().optional(),
+    options: Options.optional(),
+    fallback: Target.nullable().optional(),
+    escalation: z
+      .object({ strong: Target, onToolFailure: z.boolean(), maxModules: z.number().int().min(0).max(50) })
+      .strict()
+      .nullable()
+      .optional(),
+  })
+  .strict();
+
+const Overrides = z.record(z.string(), RouteOverride);
+const Prices = z.record(ModelName, z.object({ input: z.number().min(0), output: z.number().min(0), cachedInput: z.number().min(0), cacheWrite: z.number().min(0).optional() }).strict());
+
+/** Thrown with the names of the bad workflows (never a value). */
+export class RouteConfigError extends Error {
+  constructor(readonly names: string[]) {
+    super(`ai_routes_invalid: ${names.join(', ')}`);
+  }
+}
+
+/** Checks one target; pushes "<where>" onto bad when wrong. */
+function checkTarget(t: ModelTarget, where: string, bad: string[], allowNullModel: boolean): void {
+  if (t.provider !== 'off' && t.model === null && !allowNullModel) bad.push(where);
+  if (!PROVIDER_TIERS[t.provider].includes(t.options.tier ?? 'standard')) bad.push(`${where}.tier`);
+  if (t.provider === 'bedrock') {
+    // Company routes: Claude on Bedrock only.
+    if (t.model !== null && !BEDROCK_COMPANY_MODEL_RE.test(t.model)) bad.push(`${where}.model`);
+    // Ergo: reasoning_effort is required ('none' and 'minimal' are invalid); the completion budget is at least 8192.
+    if (t.options.reasoningEffort === undefined || !BEDROCK_EFFORTS.includes(t.options.reasoningEffort)) bad.push(`${where}.reasoningEffort`);
+    if (t.options.maxOutputTokens !== undefined && t.options.maxOutputTokens < BEDROCK_MIN_COMPLETION_TOKENS) bad.push(`${where}.maxOutputTokens`);
+  }
+}
+
+/** Every rule a route table must keep (the defaults pass it; a test says so). */
+export function validateRoutes(table: RouteTable, opts: { production?: boolean } = {}): void {
+  const bad: string[] = [];
+  for (const w of WORKFLOWS) {
+    const r = table[w];
+    const targets: [ModelTarget, string][] = [[r, w], ...(r.fallback ? [[r.fallback, `${w}.fallback`] as [ModelTarget, string]] : []), ...(r.escalation ? [[r.escalation.strong, `${w}.escalation`] as [ModelTarget, string]] : [])];
+    // A workflow off never calls its fallback / escalation; once on, none of its targets may leave unless allowed.
+    if (r.provider !== 'off' && !MAY_LEAVE[w] && targets.some(([t]) => !LOCAL_PROVIDERS.includes(t.provider))) bad.push(`${w}.leave`);
+    // Once on, every outside target must be a provider approved for this workflow.
+    if (r.provider !== 'off' && targets.some(([t]) => !LOCAL_PROVIDERS.includes(t.provider) && !APPROVED[w].includes(t.provider))) bad.push(`${w}.provider`);
+    // The fake adapter answers scripted text: never on a production server.
+    if (opts.production && targets.some(([t]) => t.provider === 'fake')) bad.push(`${w}.fake`);
+    // A null model is only allowed where a switch names it at run time.
+    checkTarget(r, w, bad, r.modelSource !== 'fixed');
+    if (r.fallback) checkTarget(r.fallback, `${w}.fallback`, bad, false);
+    if (r.escalation) checkTarget(r.escalation.strong, `${w}.escalation`, bad, false);
+    if (w === 'voice_chat' && r.provider !== 'google_live' && r.provider !== 'off' && r.provider !== 'fake') bad.push(`${w}.provider`);
+    if (w !== 'voice_chat' && r.provider === 'google_live') bad.push(`${w}.provider`);
+    if (r.escalation && w !== 'actions_commit') bad.push(`${w}.escalation`);
+  }
+  if (bad.length > 0) throw new RouteConfigError(bad);
+}
+
+/**
+ * The route table from AI_ROUTES (absent or empty = the defaults, unchanged). An override changes only
+ * the fields it names; options merge over the default options.
+ */
+export function loadRoutes(raw: string | undefined, opts: { production?: boolean } = {}): RouteTable {
+  const table: RouteTable = structuredClone(DEFAULT_ROUTES);
+  if (raw === undefined || raw.trim() === '') return table;
+  let json: unknown;
+  try {
+    json = JSON.parse(raw);
+  } catch {
+    throw new RouteConfigError(['AI_ROUTES']);
+  }
+  const parsed = Overrides.safeParse(json);
+  if (!parsed.success) throw new RouteConfigError([...new Set(parsed.error.issues.map((i) => String(i.path[0] ?? 'AI_ROUTES')))].sort());
+  const unknown = Object.keys(parsed.data).filter((k) => !(WORKFLOWS as readonly string[]).includes(k));
+  if (unknown.length > 0) throw new RouteConfigError(unknown.map((k) => (/^[a-z_]{1,40}$/.test(k) ? k : 'AI_ROUTES')).sort());
+  for (const [name, o] of Object.entries(parsed.data) as [WorkflowName, z.infer<typeof RouteOverride>][]) {
+    const r = table[name];
+    const providerChanged = o.provider !== undefined && o.provider !== r.provider;
+    table[name] = {
+      ...r,
+      ...(o.provider !== undefined ? { provider: o.provider } : {}),
+      ...(o.model !== undefined ? { model: o.model } : {}),
+      // A new provider does not inherit the old provider's options or switch-named model.
+      options: providerChanged ? { ...(o.options ?? {}) } : { ...r.options, ...(o.options ?? {}) },
+      // A model named in the override wins over the switch (the switch's name is then ignored).
+      ...(typeof o.model === 'string' ? { modelSource: 'fixed' as const } : {}),
+      ...(o.fallback !== undefined ? { fallback: o.fallback } : {}),
+      ...(o.escalation !== undefined ? { escalation: o.escalation } : {}),
+    };
+  }
+  validateRoutes(table, opts);
+  return table;
+}
+
+/** The price table: the defaults, plus AI_PRICES (a JSON object model -> price) when given. */
+export function loadPrices(raw: string | undefined): Record<string, Price> {
+  const prices: Record<string, Price> = { ...DEFAULT_PRICES };
+  if (raw === undefined || raw.trim() === '') return prices;
+  let json: unknown;
+  try {
+    json = JSON.parse(raw);
+  } catch {
+    throw new RouteConfigError(['AI_PRICES']);
+  }
+  const parsed = Prices.safeParse(json);
+  if (!parsed.success) throw new RouteConfigError(['AI_PRICES']);
+  return { ...prices, ...parsed.data };
+}

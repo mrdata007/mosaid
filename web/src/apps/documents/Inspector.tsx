@@ -19,6 +19,7 @@ import {
   driveEventsList,
   driveVersionsList,
   driveVersionsRestore,
+  DRIVE_IDENTITY_TYPES,
   VAULT_DOC_TYPES,
 } from '@erp/contract';
 import { useQueryClient } from '@tanstack/react-query';
@@ -42,6 +43,7 @@ import { canDeleteForever, canPreview, categoriesFor, driveRefusalOf, isCancelle
 import { useRecordLink } from '../useRecordLink';
 import { FileIcon } from './icons';
 import { downloadFile, openFile } from './open-file';
+import { PortalShareBox } from './PortalShareBox';
 
 export { downloadFile, openFile };
 
@@ -154,12 +156,13 @@ export function Inspector({ docId, folders, categories, onGone }: { docId: strin
   }
   const readOnlyCompany = plan?.access === 'read_only';
   const canLog = granted.has('audit.view') || plan?.isOwner === true;
-  return <InspectorBody key={docId} doc={q.data} folders={folders} categories={categories} readOnlyCompany={readOnlyCompany} canLog={canLog} onGone={onGone} />;
+  const canPortalShare = granted.has('portal.manage') && !readOnlyCompany;
+  return <InspectorBody key={docId} doc={q.data} folders={folders} categories={categories} readOnlyCompany={readOnlyCompany} canLog={canLog} canPortalShare={canPortalShare} onGone={onGone} />;
 }
 
 type Doc = DocDetail;
 
-function InspectorBody({ doc, folders, categories, readOnlyCompany, canLog, onGone }: { doc: Doc; folders: readonly Folder[]; categories: readonly TagCategory[]; readOnlyCompany: boolean; canLog: boolean; onGone: () => void }) {
+function InspectorBody({ doc, folders, categories, readOnlyCompany, canLog, canPortalShare, onGone }: { doc: Doc; folders: readonly Folder[]; categories: readonly TagCategory[]; readOnlyCompany: boolean; canLog: boolean; canPortalShare: boolean; onGone: () => void }) {
   const label = useLabel();
   const client = useApiClient();
   const session = useSession();
@@ -325,6 +328,7 @@ function InspectorBody({ doc, folders, categories, readOnlyCompany, canLog, onGo
         <Refusal refusal={w.refusal} />
       </div>
       <PaperDetails doc={doc} canWrite={canWrite} />
+      {canPortalShare && !trashed && <PortalShareBox docId={doc.id} />}
       <Versions doc={doc} canWrite={canWrite} />
       {canLog && <Log documentId={doc.id} />}
       {showStubs() && (
@@ -414,7 +418,7 @@ export function docTypeCode(text: string): string {
     .replace(/_+$/, '');
 }
 
-/** What the picker holds: a vault type, '' (none) or OTHER_DOC_TYPE with the free text. */
+/** What the picker holds: a named type, '' (none) or OTHER_DOC_TYPE with the free text. */
 export interface DocTypeValue {
   pick: string;
   free: string;
@@ -422,7 +426,8 @@ export interface DocTypeValue {
 
 export function docTypeValue(code: string | null): DocTypeValue {
   if (!code) return { pick: '', free: '' };
-  return (VAULT_DOC_TYPES as readonly string[]).includes(code) ? { pick: code, free: '' } : { pick: OTHER_DOC_TYPE, free: code };
+  const named = [...VAULT_DOC_TYPES, ...DRIVE_IDENTITY_TYPES].some((type) => type === code);
+  return named ? { pick: code, free: '' } : { pick: OTHER_DOC_TYPE, free: code };
 }
 
 /** The code to send: null for none, the vault type, the free text's code; 'invalid' when it cannot be a code. */
@@ -433,9 +438,10 @@ export function docTypeOf(v: DocTypeValue): string | null | 'invalid' {
   return DOC_TYPE_RE.test(c) ? c : 'invalid';
 }
 
-/** The French name of a code (a vault type), else the code itself. */
+/** The translated name of a known type, else the custom code. */
 export function docTypeName(code: string | null): string {
   if (!code) return '';
+  if (DRIVE_IDENTITY_TYPES.some((type) => type === code)) return i18n.t(`identityType.${code}` as never, { ns: 'documents' }) as string;
   return (VAULT_DOC_TYPES as readonly string[]).includes(code) ? (i18n.t(`filters.docTypes.${code}` as never, { ns: 'documents' }) as string) : code;
 }
 
@@ -452,6 +458,7 @@ export function DocTypeField({ id, value, onChange, className }: { id: string; v
             {label(k(`filters.docTypes.${t}`))}
           </option>
         ))}
+        {DRIVE_IDENTITY_TYPES.map((t) => <option key={t} value={t}>{label(k(`identityType.${t}`))}</option>)}
         <option value={OTHER_DOC_TYPE}>{label(k('paper.typeOther'))}</option>
       </select>
       {value.pick === OTHER_DOC_TYPE && (

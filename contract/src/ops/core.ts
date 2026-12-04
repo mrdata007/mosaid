@@ -62,6 +62,12 @@ export const meCompany = defineOp({
     payrollAvailable: z.boolean().optional(),
     /** 1190: per-company rollout switch for W5-2 cash forecast (default false). */
     cashForecast: z.boolean().optional(),
+    /** 1250 (W5-7): the customer portal is on for this company (Pro/Marchés plan + owner switch). */
+    customerPortal: z.boolean().optional(),
+    /** 1250 (W5-7): the company's plan includes the customer portal (Pro, Marchés; not Atelier). */
+    customerPortalAvailable: z.boolean().optional(),
+    /** 1250 (W5-7): short public code in portail.mosaid.ma/<portalCode>; null until switched on once. */
+    portalCode: z.string().nullable().optional(),
     /** 0563: why official invoicing is blocked (legal verification waiting/missing, or unverified mention rules). */
     invoicingStatus: CompanyInvoicingStatus.optional(),
     /**
@@ -431,12 +437,24 @@ export const companyAckInvoicingNotice = defineOp({
   output: Ok,
 });
 
+/**
+ * 1250 (W5-7): OWNER ONLY (forbidden_role), PIN required (stepUp).
+ * Enables or disables the read-only customer portal. Enabling on Atelier raises plan_upgrade_required (403).
+ */
+export const companySetCustomerPortal = defineOp({
+  name: 'company.set_customer_portal',
+  input: z.strictObject({ on: z.boolean() }),
+  output: z.strictObject({ on: z.boolean(), portalCode: z.string().nullable() }),
+  stepUp: true,
+});
+
 export const CORE_OPS = [
   mePermissions,
   meCompany,
   companySetLockConfirmedOrders,
   companySetPayrollEnabled,
   companySetCashForecast,
+  companySetCustomerPortal,
   companySetInvoicingLive,
   companyAckInvoicingNotice,
   companySetInvoiceNumberFormat,

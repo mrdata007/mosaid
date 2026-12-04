@@ -93,9 +93,12 @@ export const nullFields: Record<string, string[]> = {
     'text_chat_notice',
     'text_chat_by',
     'text_chat_at',
+    // W5-7 (1250): a test copy starts with portal off and no public portal_code (avoids unique clash).
+    'portal_code',
   ],
   // Payroll C2: the day rate is written from the pay terms (real pay); a test copy never carries it.
   employees: ['user_id', 'day_rate_centimes'],
+  run_step_totals: ['daily_labour'],
   customers: ['salesperson_user_id'],
   opportunities: ['salesperson_user_id'],
   projects: ['manager_user_id'],
@@ -118,7 +121,7 @@ export const zeroFields: Record<string, string[]> = {
 };
 // payroll_enabled (C2): pay data is never copied, so the copy starts with payroll off. 0972: payroll follows the plan,
 // so the copy carries the owner's "off" instead (payroll_opt_out = true below); the retired payroll_enabled stays false.
-const disabledCompany = ['ai_connectors_allowed', 'ai_drafts_allowed', 'voice_chat', 'voice_listening', 'voice_names', 'payroll_enabled', 'text_chat'];
+const disabledCompany = ['ai_connectors_allowed', 'ai_drafts_allowed', 'voice_chat', 'voice_listening', 'voice_names', 'payroll_enabled', 'text_chat', 'customer_portal'];
 const contactText =
   /address|contact|note|description|body|summary|feedback|reason|message|architect|office|officer|label|sender|comment|title|text|name|source_ref/i;
 
@@ -138,7 +141,8 @@ function expression(table: string, c: Column): string {
   if (table === 'inbox_items' && name === 'check_reason')
     return `CASE WHEN s.status IN ('received','reading') THEN 'copied_not_read' ELSE ${value} END`;
   if (nullFields[table]?.includes(name)) return 'NULL';
-  if (zeroFields[table]?.includes(name)) return '0';
+  // Only a production start carries an hourly rate. A finish or pause must keep its NULL.
+  if (zeroFields[table]?.includes(name)) return `CASE WHEN ${value} IS NOT NULL THEN 0 END`;
   if ((table === 'companies' && disabledCompany.includes(name)) || (table === 'ledger_settings' && name === 'live'))
     return 'false';
   if (table === 'companies' && name === 'ai_vendors') return 'ARRAY[]::text[]';

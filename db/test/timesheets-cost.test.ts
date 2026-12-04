@@ -210,6 +210,7 @@ describe('hand-checked labour: two runs + three timesheet lines', () => {
       labourMinutes: '1072.000',
       labourCentimes: 85467,
       stepLabourCentimes: 70000,
+      attendanceLabourCentimes: 0,
       timesheetMinutes: 1072 - 900,
       timesheetLabourCentimes: 15467,
       otherCentimes: 28800,

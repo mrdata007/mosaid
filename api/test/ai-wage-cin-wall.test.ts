@@ -158,3 +158,66 @@ describe('#268 an identity paper (CIN, passport...) never reaches an AI channel,
     expect(opened).toEqual([{ document_id: cin }]);
   });
 });
+
+
+it('employee ID references protect historical generic Drive documents on every AI channel', async () => {
+  const [folder] = await t.asAdmin((q) => q<{ id: string }>(
+    "SELECT id::text AS id FROM drive_folders WHERE company_id = $1 AND system_key = 'ventes'", [W.co.companyId]));
+  const file = randomUUID();
+  const key = await one<string>(owner(), 'SELECT key_id::text AS v FROM app.drive_upload_key(gen_random_uuid(), $1)', [`k1:${'A'.repeat(80)}`]);
+  await one(owner(), "SELECT app.register_file($1, 'drive', 'image/jpeg', 1000, $2, 'aesgcm-v1', $3)::text AS v", [file, sha(file), key]);
+  const document = await one<string>(owner(),
+    'SELECT app.drive_create_document_once($1, $2, $3, $4, NULL, NULL, NULL, NULL, NULL)::text AS v',
+    [randomUUID(), folder!.id, 'Ancienne pièce fictive', file]);
+  const registerVersionFile = async () => {
+    const id = randomUUID();
+    await one(owner(), "SELECT app.register_file($1, 'drive', 'image/jpeg', 1000, $2, 'aesgcm-v1', $3)::text AS v",
+      [id, sha(id), key]);
+    return id;
+  };
+  const uploadVersion = (event: string, id: string) => one<number>(owner(),
+    'SELECT app.drive_new_version_once($1, $2, $3, $4) AS v', [event, document, id, 'Version fictive']);
+  const secondFile = await registerVersionFile();
+  expect(await uploadVersion(randomUUID(), secondFile)).toBe(2);
+  // Historical Drive metadata may have neither an identity type nor a generic linked record.
+  await t.asAdmin((q) => q('UPDATE employees SET id_document_id = $1 WHERE company_id = $2 AND id = $3',
+    [document, W.co.companyId, W.prod.e1]));
+  const [device] = await t.asAdmin((q) => q<{ id: string }>(`INSERT INTO enrolled_devices (company_id, label, user_id, enrolled_by, kind)
+    VALUES ($1, 'Connecteur de test', $2, $2, 'connector') RETURNING id::text AS id`, [W.co.companyId, W.co.userIds.owner]));
+  const probe = `SELECT app.drive_can_read($1) AS can,
+    EXISTS (SELECT 1 FROM drive_documents WHERE id = $1) AS doc,
+    EXISTS (SELECT 1 FROM drive_document_versions WHERE document_id = $1) AS version,
+    EXISTS (SELECT 1 FROM files WHERE id = $2) AS file`;
+  const blocked = [{ can: false, doc: false, version: false, file: false }];
+  expect(await asAi((q) => q(probe, [document, file]))).toEqual(blocked);
+  expect(await t.asUser({ ...owner(), deviceId: device!.id }, (q) => q(probe, [document, file]))).toEqual(blocked);
+  expect(await t.asUser(owner(), (q) => q(probe, [document, file]))).toEqual([{ can: true, doc: true, version: true, file: true }]);
+  await expect(asAi((q) => q('SELECT document_id FROM app.drive_open_file($1)', [file]))).rejects.toThrow(/not_found/);
+  expect(await op(web, 'drive_documents.get', 'owner', { id: document })).toMatchObject({ id: document });
+
+  const nextFile = await registerVersionFile();
+  const versionEvent = randomUUID();
+  await expect(uploadVersion(versionEvent, nextFile)).rejects.toThrow(/identity_document_type_required/);
+  await expect(asAi((q) => q('SELECT document_id FROM app.drive_open_file($1)', [secondFile]))).rejects.toThrow(/not_found/);
+
+  // A normal identity edit records the old reference. Replacing the attachment keeps that
+  // snapshot even after the live employee reference has been cleared.
+  await one(owner(), 'SELECT app.save_employee($1::jsonb)::text AS v',
+    [JSON.stringify({ id: W.prod.e1, id_number: 'ZZ987654' })]);
+  await one(owner(), 'SELECT app.save_employee($1::jsonb)::text AS v',
+    [JSON.stringify({ id: W.prod.e1, id_document_id: null })]);
+  const [references] = await t.asAdmin((q) => q<{ current: boolean; retained: boolean }>(`
+    SELECT EXISTS (SELECT 1 FROM employees WHERE company_id = $2 AND id_document_id = $1) AS current,
+           EXISTS (SELECT 1 FROM text_checks WHERE company_id = $2 AND subject_type = 'worker_identity'
+                      AND snapshot->>'id_document_id' = $1::text) AS retained`, [document, W.co.companyId]));
+  expect(references).toEqual({ current: false, retained: true });
+  expect(await asAi((q) => q(probe, [document, file]))).toEqual(blocked);
+  expect(await asAi((q) => q(probe, [document, secondFile]))).toEqual(blocked);
+  await expect(uploadVersion(versionEvent, nextFile)).rejects.toThrow(/identity_document_type_required/);
+  expect(await one(owner(), 'SELECT app.drive_restore_version_once($1, $2, 1) AS v', [randomUUID(), document])).toBe(3);
+
+  await one(owner(), "SELECT app.drive_set_document_details($1, 'cin', NULL, NULL) AS v", [document]);
+  expect(await uploadVersion(versionEvent, nextFile)).toBe(4);
+  expect(await asAi((q) => q(probe, [document, file]))).toEqual(blocked);
+  expect(await t.asUser(owner(), (q) => q(probe, [document, nextFile]))).toEqual([{ can: true, doc: true, version: true, file: true }]);
+});

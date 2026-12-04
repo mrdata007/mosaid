@@ -9,3 +9,7 @@ psql -v ON_ERROR_STOP=1 --username "$POSTGRES_USER" --dbname "$POSTGRES_DB" \
 if [ -n "${ERP_PROCUREMENT_PASSWORD:-}" ]; then
   psql -v ON_ERROR_STOP=1 --username "$POSTGRES_USER" --dbname erp -f /bootstrap/procurement-reader-login.sql
 fi
+
+if [ -n "${ERP_PORTAL_PASSWORD:-}" ]; then
+  psql -v ON_ERROR_STOP=1 --username "$POSTGRES_USER" --dbname erp -v portal_password="$ERP_PORTAL_PASSWORD" -f /bootstrap/portal-login.sql
+fi

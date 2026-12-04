@@ -45,6 +45,14 @@ export function noticeText(t: TFunction<'shell'>, n: Pick<Notice, 'kind' | 'subj
       return n.lockMinutes === null ? t('notices.passwordLockedUntilUnlocked', { name }) : t('notices.passwordLockedFor', { name, count: n.lockMinutes });
     case 'member_locked':
       return n.lockMinutes === null ? t('notices.lockedUntilUnlocked', { name }) : t('notices.lockedFor', { name, count: n.lockMinutes });
+    case 'owner_transfer_initiated':
+      return t('notices.ownerTransferInitiated', { name });
+    case 'owner_transfer_requested':
+      return t('notices.ownerTransferRequested', { name });
+    case 'owner_transfer_cancelled':
+      return t('notices.ownerTransferCancelled', { name });
+    case 'owner_transferred':
+      return t('notices.ownerTransferred', { name });
   }
 }
 
@@ -88,8 +96,15 @@ export function NoticeMenu() {
           {rows.map((n) => (
             <Link
               key={n.id}
-              to={n.kind === 'issued_paper_rejected' ? '/a/comptabilite/portefeuille' :
-                n.kind === 'email_cleared' ? '/profil' : `/a/parametres/utilisateurs/${encodeURIComponent(n.subjectUserId)}`}
+              to={
+                n.kind === 'issued_paper_rejected'
+                  ? '/a/comptabilite/portefeuille'
+                  : n.kind === 'owner_transfer_initiated'
+                    ? '/a/parametres/general?section=utilisateurs'
+                    : n.kind === 'email_cleared' || n.kind === 'owner_transfer_requested' || n.kind === 'owner_transfer_cancelled'
+                      ? '/profil'
+                      : `/a/parametres/utilisateurs/${encodeURIComponent(n.subjectUserId)}`
+              }
               className="o-activity-menu__group o-notice"
               data-unread={n.read ? undefined : 'true'}
               role="menuitem"

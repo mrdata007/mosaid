@@ -8,13 +8,13 @@
 // dimension salesperson = the order's Vendeur), and so is the Vendeur group-by.
 // The ops they need are listed in web/replica-spec/V-13-analyse-ventes.gaps.md.
 import { ordersAggregate } from '@erp/contract';
-import { i18n, LOCALE } from '../../i18n';
+import { i18n } from '../../i18n';
 import type { AggregateViewDef, MeasureDef } from '../../views/analysis/types';
 import { dateOptions, type SearchDef } from '../../views/search/model';
 import type { LabelKey } from '../registry';
 import { ORDER_STATUS } from './commandes.list';
 
-const monthName = new Intl.DateTimeFormat(LOCALE, { month: 'long' });
+const monthName = (d: Date) => new Intl.DateTimeFormat(i18n.language === 'ar' ? 'ar-MA' : 'fr-MA', { month: 'long' }).format(d);
 
 /** The search of every Analyse action (V-13 Filtres / Regrouper par, in the reference's order). */
 export function analyseSearch(today: Date, defaults: { orders: boolean }): SearchDef {
@@ -28,8 +28,13 @@ export function analyseSearch(today: Date, defaults: { orders: boolean }): Searc
         group: 2,
         single: true,
         options: [
-          { id: '365d', label: i18n.t('analyse.filters.last365', { ns: 'ventes' }) },
-          ...dateOptions(today, (d) => monthName.format(d), (n) => i18n.t('search.quarter', { ns: 'views', n })),
+          {
+            id: '365d',
+            get label() {
+              return i18n.t('analyse.filters.last365', { ns: 'ventes' });
+            },
+          },
+          ...dateOptions(today, monthName, (n) => i18n.t('search.quarter', { ns: 'views', n })),
         ],
       },
       { id: 'to_invoice', labelKey: 'ventes:analyse.filters.toInvoice', group: 3 },

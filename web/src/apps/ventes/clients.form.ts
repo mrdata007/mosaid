@@ -11,6 +11,7 @@ import type { LabelKey } from '../registry';
 import type { FieldDef, FormAction, FormDef, Option, SmartButton } from '../../views/form/types';
 import { termsNote } from './wholesale/credit';
 import { CustomerMailPanel } from './CustomerMailPanel';
+import { CustomerPortalPanel } from './CustomerPortalPanel';
 import { CustomerCreditPanel } from './wholesale/CustomerCreditPanel';
 import { CustomerHoldAction, CustomerHoldLabel, CustomerHoldNotice } from './wholesale/CreditHold';
 import { CustomerSalesPanel } from './wholesale/CustomerSalesPanel';
@@ -274,5 +275,7 @@ export const CLIENT_FORM: FormDef<Customer, CustomerDraft> = {
     { id: 'accounting', labelKey: 'ventes:credit.tab', when: (r) => r !== null, needs: ['payments.view'], panel: CustomerCreditPanel },
     // Automatic e-mails (2026-11-20): the address, language and opt-out (customers.get_mail / set_mail).
     { id: 'mail', labelKey: 'ventes:mail.tab', when: (r) => r !== null, needs: ['partners.view'], panel: CustomerMailPanel },
+    // W5-7 Customer portal: invited contacts, large-text confirmation card, revoke, last visit.
+    { id: 'portal', labelKey: 'ventes:portal.tab', when: (r) => r !== null, needs: ['portal.manage'], panel: CustomerPortalPanel },
   ],
 };

@@ -86,6 +86,12 @@ const CONFLICT: readonly DbCode[] = [
   'notice_unreadable',
   'owner_role_locked',
   'owner_role_not_assignable',
+  'owner_transfer_pending',
+  'owner_transfer_expired',
+  'nominee_no_pin',
+  'nominee_pin_reset',
+  'nominee_no_recovery',
+  'owner_shop_account',
   'phone_taken',
   'project_closed',
   'project_not_closable',
@@ -169,12 +175,16 @@ const CONFLICT: readonly DbCode[] = [
   'cnss_company_number_missing',
   // 1170 (P0-2)
   'issued_paper_managed',
+  // 1250-1255 (W5-7 customer portal)
+  'portal_disabled',
 ];
+const UNAVAILABLE: readonly DbCode[] = ['portal_unavailable'];
 
 function statusOf(code: DbCode): number {
   if (FORBIDDEN.includes(code)) return 403;
   if (NOT_FOUND.includes(code)) return 404;
   if (CONFLICT.includes(code)) return 409;
+  if (UNAVAILABLE.includes(code)) return 503;
   return 400; // input / business rule codes (invalid_*, over_*, draft_only_role, ...)
 }
 
@@ -217,6 +227,7 @@ export function mapDbError(err: unknown, language = 'fr'): { status: number; cod
   const sqlstate = typeof e.code === 'string' ? e.code : '';
   const message = typeof e.message === 'string' ? e.message : '';
   if (sqlstate === 'P0001' && message === 'pin_required') return { status: 401, code: 'pin_required' };
+  if (sqlstate === 'P0001' && message === 'no_session') return { status: 401, code: 'no_session' };
   if (sqlstate === 'P0001' && Object.prototype.hasOwnProperty.call(DB_ERRORS, message)) {
     const mapped = DB_ERRORS[message] ?? null;
     if (mapped && message === 'cheque_future_date') {

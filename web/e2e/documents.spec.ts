@@ -92,6 +92,28 @@ test.describe('DO-01 / DO-02 Documents', () => {
     for (const op of ['create', 'set_tags', 'move', 'new_version', 'trash', 'restore']) expect(ops).toContain(op);
   });
 
+  test('ordinary Drive folder: classifies an identity paper before the first upload', async ({ page }) => {
+    const seen = await mockApi(page, { permissions: OWNER });
+    await page.goto(`/a/documents/documents?ws=${FOLDERS.societe}`);
+    const ordinaryUpload = page.getByRole('button', { name: 'Ajouter un fichier', exact: true })
+      .and(page.getByText('Ajouter un fichier', { exact: true }));
+    await expect(ordinaryUpload).toBeEnabled();
+    await page.getByRole('button', { name: 'Options d’ajout de fichier' }).click();
+    await page.getByRole('menuitem', { name: 'Ajouter une pièce d’identité' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Ajouter une pièce d’identité' });
+    const upload = dialog.getByRole('button', { name: 'Ajouter un fichier' });
+    await expect(upload).toBeDisabled();
+    expect(seen.filter((r) => r.path === '/v1/op/drive_documents.create')).toHaveLength(0);
+    await dialog.getByRole('combobox', { name: 'Type de pièce d’identité' }).selectOption('passeport');
+    const chooser = page.waitForEvent('filechooser');
+    await upload.click();
+    await (await chooser).setFiles(pdf('Pièce fictive.pdf'));
+    await expect(inspector(page).getByLabel('Nom du document')).toHaveValue('Pièce fictive.pdf');
+    expect(seen.filter((r) => r.path === '/v1/op/drive_documents.create').map((r) => r.body)).toEqual([
+      expect.objectContaining({ folderId: FOLDERS.societe, name: 'Pièce fictive.pdf', docType: 'passeport' }),
+    ]);
+  });
+
   test('over 25 MB: refused in the page, nothing sent', async ({ page }) => {
     const seen = await mockApi(page, { permissions: OWNER });
     await page.goto(`/a/documents/documents?ws=${FOLDERS.societe}`);
@@ -179,12 +201,19 @@ test('#122: the Drive workspace panel mirrors its padding in Arabic', async ({ p
     await expect(page.getByRole('button', { name: /Attestation fiscale 2026/ })).toBeVisible();
     return workspace.evaluate((el) => {
       const css = getComputedStyle(el);
-      return { start: css.paddingInlineStart, end: css.paddingInlineEnd };
+      const row = el.querySelector('.o-docs__ws');
+      const rowCss = row ? getComputedStyle(row) : null;
+      const caretRow = el.querySelector('.o-docs__ws-line .o-docs__caret + .o-docs__ws');
+      const caretRowCss = caretRow ? getComputedStyle(caretRow) : null;
+      return {
+        panel: { start: css.paddingInlineStart, end: css.paddingInlineEnd },
+        row: rowCss ? { start: rowCss.paddingInlineStart, end: rowCss.paddingInlineEnd } : null,
+        caretRow: caretRowCss ? { start: caretRowCss.paddingInlineStart, end: caretRowCss.paddingInlineEnd } : null,
+      };
     });
   }
 
   const french = await readPadding('fr');
   const arabic = await readPadding('ar');
-  test.fail(true, '#122: the Drive panel currently uses physical left and right padding');
   expect(arabic).toEqual(french);
 });

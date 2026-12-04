@@ -691,6 +691,7 @@ export const payrollAdvanceGet = defineOp({
 
 export const payrollAdvanceGive = defineOp({
   name: 'payroll.advance_give',
+  stepUp: true,
   input: z.strictObject({
     clientEventId: Id,
     employeeId: Id,
@@ -750,6 +751,7 @@ export const payrollRunPaymentsList = defineOp({
 
 export const payrollRunPay = defineOp({
   name: 'payroll.run_pay',
+  stepUp: true,
   input: z.strictObject({
     clientEventId: Id,
     runId: Id,

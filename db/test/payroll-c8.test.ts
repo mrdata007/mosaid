@@ -1,7 +1,7 @@
 // Payroll C8 DB tests: salary advances (3431, once-and-only-once recovery, reversal restore),
 // run payments (wages 4432, CNSS 4441, IR 44525) posted under source_type = 'pay_run' (bank & cash),
 // reverse refusal after payment, ledger_checks clean, and AI channel isolation.
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { seedCompany, type Role, type SeededCompany } from '../src/seed.js';
 import { createTestDb, payrollNoEarlierPay, type TestDb, type UserCtx } from '../src/testing.js';
@@ -30,6 +30,19 @@ const admin = <T = Json>(sql: string, args: unknown[] = []) => t.asAdmin((x) => 
 const ai = (ctx: UserCtx, sql: string, args: unknown[] = []) => t.asUser(ctx, async (x) => {
   await x("SELECT set_config('app.ai_channel', '1', true)");
   return x(sql, args);
+});
+
+async function transferSession(ctx: UserCtx, revoked = false): Promise<string> {
+  const hash = createHash('sha256').update(randomUUID()).digest('hex');
+  await admin(`INSERT INTO auth.sessions (token_hash, company_id, user_id, device_id, expires_at, pin_verified_at, revoked_at)
+               VALUES ($1, $2, $3, $4, now() + interval '1 hour', now(), CASE WHEN $5 THEN now() END)`,
+    [hash, ctx.companyId, ctx.userId, ctx.deviceId, revoked]);
+  return hash;
+}
+
+const withTransferSession = <T = Json>(ctx: UserCtx, hash: string, sql: string, args: unknown[]) => t.asUser(ctx, async (x) => {
+  await x("SELECT set_config('app.payroll_transfer_session_hash', $1, true)", [hash]);
+  return x<T & Json>(sql, args);
 });
 
 const GIVE_ADV = `SELECT app.salary_advance_give_once($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)::text AS id`;
@@ -343,16 +356,22 @@ describe('run payments (4432 / 4441 / 44525) posted under pay_run and AI wall', 
     const ben1 = (tdata.beneficiaries as { employee_id: string; rib_last4: string }[]).find((x) => x.employee_id === emp1);
     expect(ben1?.rib_last4).toBe('2396');
 
-    // 1037: second batch without p_confirm_reissue raises transfer_exists with last batch date & total; with true succeeds.
+    // A second batch asks for explicit confirmation plus a real PIN.
+    const rh = as(a, 'rh');
+    const reissue = `SELECT app._payroll_transfer_batch_record($1, 'simt34', $2, 1, 500000, 'paie-05.txt', $3, '{}'::jsonb, true)`;
+    const reissueArgs = [run3, bankId, 'b'.repeat(64)];
+    const pinHash = await transferSession(rh);
     await q(as(a, 'rh'), `SELECT app._payroll_transfer_batch_record($1, 'csv', $2, 1, 500000, 'paie-05.csv', $3, '{}'::jsonb)`, [
       run3, bankId, 'a'.repeat(64),
     ]);
     await expect(q(as(a, 'rh'), `SELECT app._payroll_transfer_batch_record($1, 'simt34', $2, 1, 500000, 'paie-05.txt', $3, '{}'::jsonb)`, [
       run3, bankId, 'b'.repeat(64),
     ])).rejects.toThrow('transfer_exists');
-    await q(as(a, 'rh'), `SELECT app._payroll_transfer_batch_record($1, 'simt34', $2, 1, 500000, 'paie-05.txt', $3, '{}'::jsonb, true)`, [
-      run3, bankId, 'b'.repeat(64),
-    ]);
+    await expect(q(rh, reissue, reissueArgs)).rejects.toThrow('pin_required');
+    await expect(withTransferSession(rh, pinHash, reissue, reissueArgs)).rejects.toThrow('pin_required');
+    await expect(withTransferSession(rh, await transferSession(rh, true), reissue, reissueArgs)).rejects.toThrow('pin_required');
+    await expect(withTransferSession(rh, await transferSession(as(a, 'owner')), reissue, reissueArgs)).rejects.toThrow('pin_required');
+    await withTransferSession(rh, await transferSession(rh), reissue, reissueArgs);
 
     // After full wages payment on run3, _payroll_run_transfer_data refuses with transfer_already_paid.
     const paySummary3 = (await one<{ r: Json }>(as(a, 'rh'), LIST_PAY, [run3])).r;
@@ -361,6 +380,29 @@ describe('run payments (4432 / 4441 / 44525) posted under pay_run and AI wall', 
     ]);
     await expect(one<{ d: Json }>(as(a, 'rh'), `SELECT app._payroll_run_transfer_data($1, NULL) AS d`, [run3]))
       .rejects.toThrow('transfer_already_paid');
+  });
+
+  it('the transfer recorder rejects a sliding renewal after the actual PIN expired', async () => {
+    const run = await openAndPostMonth(a, 2026, 10, []);
+    const rh = as(a, 'rh');
+    const pinHash = await transferSession(rh);
+    await expect(t.asAdmin(async (x) => {
+      // The old batch and aged session roll back even if the recorder unexpectedly accepts.
+      await x(`SELECT set_config('app.company_id', $1, true), set_config('app.user_id', $2, true),
+                      set_config('app.device_id', $3, true), set_config('app.payroll_transfer_session_hash', $4, true)`,
+        [rh.companyId, rh.userId, rh.deviceId, pinHash]);
+      await x(`INSERT INTO payroll_transfer_batches
+                 (company_id, run_id, format, bank_account_id, beneficiary_count, total_centimes, file_name, sha256, created_by, created_at)
+               VALUES ($1, $2, 'csv', $3, 1, 100, 'fixture.csv', repeat('0', 64), $4, now() - interval '2 hours')`,
+        [a.companyId, run, bankId, rh.userId]);
+      await x(`UPDATE auth.sessions
+                  SET pin_verified_at = now() - interval '61 minutes', step_up_renewed_at = now()
+                WHERE token_hash = $1`, [pinHash]);
+      await x('SET LOCAL ROLE app_user');
+      await x(`SELECT app._payroll_transfer_batch_record($1, 'csv', $2, 1, 100, 'fixture.csv', repeat('1', 64), '{}'::jsonb, true)`,
+        [run, bankId]);
+      throw new Error('The recorder unexpectedly accepted the stale PIN');
+    })).rejects.toThrow('pin_required');
   });
 
   it('re-checks unpaid wages under FOR UPDATE in _payroll_transfer_batch_record when payment lands after data read (#246)', async () => {
@@ -389,7 +431,8 @@ describe('run payments (4432 / 4441 / 44525) posted under pay_run and AI wall', 
     await q(as(a, 'owner'), PAY_RUN, [
       randomUUID(), run9, 'wages', 'virement', '2026-09-30', 1, bankId, null, 'VIR-0926-PART', null,
     ]);
-    await expect(q(as(a, 'rh'), `SELECT app._payroll_transfer_batch_record($1, 'csv', $2, $3, $4, 'paie-09-late.csv', $5, '{}'::jsonb, true)`, [
+    const rh = as(a, 'rh');
+    await expect(withTransferSession(rh, await transferSession(rh), `SELECT app._payroll_transfer_batch_record($1, 'csv', $2, $3, $4, 'paie-09-late.csv', $5, '{}'::jsonb, true)`, [
       run9, bankId, bens.length, virementTotal, 'd'.repeat(64),
     ])).rejects.toThrow('transfer_already_paid');
 
@@ -474,7 +517,10 @@ describe('P1-12: no cash or cheque wages for the people in an exported bank file
     const inFile = (tdata.beneficiaries as { net_to_pay_centimes: number }[]).reduce((s, x) => s + Number(x.net_to_pay_centimes), 0);
     const REISSUE = `SELECT app._payroll_transfer_batch_record($1, 'csv', $2, 1, $3, $4, $5, '{}'::jsonb, true)::text AS id`;
     const older = (await one<{ id: string }>(as(a, 'rh'), RECORD, [run8, bankId, inFile, 'paie-08.csv', '1'.repeat(64)])).id;
-    const newer = (await one<{ id: string }>(as(a, 'rh'), REISSUE, [run8, bankId, inFile, 'paie-08-b.csv', '2'.repeat(64)])).id;
+    const rh = as(a, 'rh');
+    const pinHash = await transferSession(rh);
+    const [batch] = await withTransferSession<{ id: string }>(rh, pinHash, REISSUE, [run8, bankId, inFile, 'paie-08-b.csv', '2'.repeat(64)]);
+    const newer = batch!.id;
     const due = Number((await one<{ r: Json }>(as(a, 'rh'), LIST_PAY, [run8])).r.totals.wages.due_centimes);
     // Everything due outside the file plus one centime of the wages in it.
     const cash = () => q(as(a, 'owner'), PAY_RUN, [randomUUID(), run8, 'wages', 'especes', '2026-08-31', due - inFile + 1, null, cashBox, null, null]);
@@ -482,6 +528,8 @@ describe('P1-12: no cash or cheque wages for the people in an exported bank file
     await q(as(a, 'owner'), VOID, [randomUUID(), newer, 'Doublon jamais envoyé']);
     await expect(cash()).rejects.toThrow('wages_in_transfer_file');
     await expect(q(as(a, 'rh'), RECORD, [run8, bankId, inFile, 'paie-08-c.csv', '3'.repeat(64)])).rejects.toThrow('transfer_exists');
+    await expect(withTransferSession(rh, pinHash, REISSUE, [run8, bankId, inFile, 'paie-08-c.csv', '3'.repeat(64)]))
+      .rejects.toThrow('pin_required');
     expect(await payCount(run8)).toBe(0);
 
     await q(as(a, 'owner'), VOID, [randomUUID(), older, 'Paiement en espèces décidé']);
