@@ -17,7 +17,7 @@ import { encryptStream, newDataKey, wrapKey } from '../src/files/crypto.js';
 import { diskStore } from '../src/files/store.js';
 import { recordingMailer } from '../src/mail/mailer.js';
 import { buildServer } from '../src/server.js';
-import { bearer, poolFor, testConfig } from './helpers.js';
+import { bearer, poolFor, testConfig, mirrorSessions } from './helpers.js';
 
 const PORTAL_ORIGIN = 'https://portail.mosaid.ma';
 const PORTAL_HEADERS = { origin: PORTAL_ORIGIN, 'x-mosaid-portal': '1' };
@@ -78,7 +78,7 @@ beforeAll(async () => {
       portalPublicUrl: PORTAL_ORIGIN,
       portalPdfMaxPerMin: 2,
     },
-    sessions,
+    sessions: mirrorSessions(sessions),
     files: diskStore(filesDir),
     portalMailer: mailer,
     portalMinAuthMs: 0,
@@ -504,7 +504,7 @@ describe('W5-7 Portal HTTP API security & flows', () => {
         portalOrigins: [PORTAL_ORIGIN],
         portalPublicUrl: PORTAL_ORIGIN,
       },
-      sessions,
+      sessions: mirrorSessions(sessions),
       files: diskStore(filesDir),
       portalMailer: {
         live: true,

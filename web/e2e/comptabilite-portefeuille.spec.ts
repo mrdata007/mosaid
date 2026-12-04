@@ -3,10 +3,10 @@
 // number, one event id), M-C-82 Relevé client (balances), M-C-83 Factures hors délai (two bands). Our own baselines
 // (Mosaid screens, no reference) at both sizes (desktop and phone projects).
 import { expect, test, type Page } from './settled';
-import { bankDepositsDone, vatSummary } from '@erp/contract';
-import { failure, fixture } from '../src/api/transport';
+import { vatSummary } from '@erp/contract';
+import { fixture } from '../src/api/transport';
 import { slipId } from '../src/apps/comptabilite/portfolio.fixtures';
-import { mockApi, signedIn } from './mock-api';
+import { mockApi } from './mock-api';
 
 const ACCOUNTANT = ['sales.view', 'partners.view', 'payments.view', 'payments.record', 'supplier_payments.view', 'supplier_payments.record', 'purchases.view', 'company.edit'];
 
@@ -47,13 +47,11 @@ test.describe('M-C-80 Portefeuille', () => {
 });
 
 test.describe('M-C-81 Remise en banque', () => {
-  test('pick two cheques, Enregistrer, Valider with the PIN: REM- number, one event id, cheques deposited', async ({ page }) => {
+  test('pick two cheques, Enregistrer, Valider without a PIN (2026-12-04): REM- number, one call, cheques deposited', async ({ page }) => {
     // Allow time on the Windows runner for the draft reload, PIN confirmation and final portfolio check.
     test.setTimeout(60_000);
     const seen = await mockApi(page, {
       permissions: ACCOUNTANT,
-      routes: { ...signedIn, 'POST /v1/auth/step-up': { status: 200, body: { ok: true } } },
-      first: [failure(bankDepositsDone, 401, 'pin_required')],
     });
     await page.goto('/a/comptabilite/remises');
     await expect(page.getByRole('row', { name: /REM-2026-0001/ })).toBeVisible();
@@ -78,14 +76,12 @@ test.describe('M-C-81 Remise en banque', () => {
     await page.getByRole('button', { name: 'Valider' }).click();
     const dialog = page.getByRole('dialog', { name: 'Valider la remise' });
     await dialog.getByRole('button', { name: 'Valider' }).click();
-    await page.getByLabel(/^Code PIN/).fill('482913');
-    await page.getByRole('button', { name: 'Valider' }).last().click();
     await expect(page.getByText('REM-2026-0002').first()).toBeVisible();
+    await expect(page.getByLabel(/^Code PIN/)).toHaveCount(0);
     await expect(page.locator('.o-statusbar__step[aria-current="step"]')).toHaveText('Déposée');
     await expect(page.getByRole('button', { name: 'Valider' })).toHaveCount(0);
     const sent = seen.filter((r) => r.path === '/v1/op/bank_deposits.done').map((r) => r.body as { clientEventId: string });
-    expect(sent).toHaveLength(2);
-    expect(new Set(sent.map((x) => x.clientEventId)).size).toBe(1);
+    expect(sent).toHaveLength(1);
     await page.goto('/a/comptabilite/portefeuille?f=week');
     await expect(page.getByRole('row', { name: /5512/ })).toContainText('Déposé');
   });

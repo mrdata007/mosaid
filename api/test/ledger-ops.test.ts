@@ -23,7 +23,7 @@ import { runOp, type Session, type SessionResolver } from '../src/executor.js';
 import { parseLedgerActivateArgs, runLedgerActivation } from '../src/cli/ledger-activate.js';
 import { registerOp, REGISTRY, type Registry } from '../src/registry/index.js';
 import { buildServer } from '../src/server.js';
-import { bearer, poolFor, testConfig } from './helpers.js';
+import { bearer, poolFor, testConfig, mirrorSessions } from './helpers.js';
 import { isRead } from './read-ops.js';
 import { dbYearMonth } from '../../db/test/fixtures/db-day.js';
 
@@ -36,6 +36,8 @@ let app: ReturnType<typeof buildServer>;
 
 const LEDGER_OPS = ALL_OPS.filter((o) => o.name.startsWith('ledger.') || o.name === 'contracts.holdback_release');
 const LEDGER_WRITES = LEDGER_OPS.filter((o) => !isRead(o.name));
+/** PIN reduction 2026-12-04: the ledger writes that no longer ask the PIN (coding of items / bill lines / documents, the dry run). */
+const LEDGER_NO_PIN = ['ledger.item_nature_set', 'ledger.bill_line_account_set', 'ledger.document_option_set', 'ledger.activate_check'];
 const LEDGER_READS = LEDGER_OPS.filter((o) => isRead(o.name));
 
 const contexts = new Map<string, { ctx: Omit<Session, 'pinVerifiedAt'>; fresh: boolean }>();
@@ -82,7 +84,7 @@ beforeAll(async () => {
     const def = defineOp({ name: `test.raise_${name}`, input: z.strictObject({}), output: z.unknown() });
     registry.set(def.name, registerOp(def, { sql: `DO $$ BEGIN RAISE EXCEPTION '${code}' USING DETAIL = '${name === 'releve' ? 'vat_releve' : 'receivables (attendu 1, comptabilite 2)'}'; END $$`, params: () => [], guard: 'member', map: (r) => r }));
   }
-  app = buildServer({ db: pool, config: testConfig(), registry, sessions });
+  app = buildServer({ db: pool, config: testConfig(), registry, sessions: mirrorSessions(sessions) });
   await app.ready();
   contexts.set(SHOP, { ctx: { userId: L.co.userIds.worker, companyId: L.co.companyId, deviceId: L.co.deviceId, isShop: true }, fresh: true });
   const accounts = await data<{ id: string; code: string; isGroup: boolean; active: boolean }[]>('ledger.accounts', tok(L, 'finance'));
@@ -157,8 +159,11 @@ describe('the contract: what is a ledger op', () => {
     expect(LEDGER_WRITES.map((o) => o.name)).toContain('contracts.holdback_release');
   });
 
-  it('EVERY ledger write op is stepUp (the database has no PIN check); no read op needs a PIN; none is a shop op', () => {
-    for (const o of LEDGER_WRITES) expect([o.name, o.stepUp]).toEqual([o.name, true]);
+  it('every ledger write op asks the PIN as the 2026-12-04 list says (stepUp, ONCE for the opening VAT, none for the coding / dry run); no read op needs a PIN; none is a shop op', () => {
+    for (const o of LEDGER_WRITES) {
+      const want = LEDGER_NO_PIN.includes(o.name) ? 'none' : o.name === 'ledger.opening_vat_set' ? 'once' : 'stepUp';
+      expect([o.name, o.stepUp ? 'stepUp' : o.pinGate ?? 'none']).toEqual([o.name, want]);
+    }
     for (const o of LEDGER_READS) expect([o.name, o.stepUp]).toEqual([o.name, false]);
     for (const o of LEDGER_OPS) expect([o.name, o.shop]).toEqual([o.name, false]);
   });
@@ -230,11 +235,17 @@ describe('reads: finance ok, office 403, and nothing is written', () => {
 
 describe('writes: PIN, roles, replay', () => {
 
-  it('a PIN checked 120 minutes ago -> 401 pin_required on EVERY ledger write (owner), nothing written', async () => {
+  it('a PIN checked 120 minutes ago -> 401 pin_required on every ledger write that keeps the PIN (owner, no ONCE grant), nothing written; the four without a PIN are not asked', async () => {
+    await t.asAdmin((q) => q('DELETE FROM public.pin_grants WHERE company_id = $1', [L.co.companyId]));
     const before = await n('SELECT count(*)::int AS n FROM client_events');
     const b = writeBodies();
-    for (const o of LEDGER_WRITES) expect([o.name, await op(o.name, tok(L, 'owner', false), b[o.name])]).toEqual([o.name, { status: 401, body: { code: 'pin_required' } }]);
+    const kept = LEDGER_WRITES.filter((o) => !LEDGER_NO_PIN.includes(o.name));
+    for (const o of kept) expect([o.name, await op(o.name, tok(L, 'owner', false), b[o.name])]).toEqual([o.name, { status: 401, body: { code: 'pin_required' } }]);
     expect(await n('SELECT count(*)::int AS n FROM client_events')).toBe(before);
+    for (const o of LEDGER_WRITES.filter((x) => LEDGER_NO_PIN.includes(x.name))) {
+      const r = await op(o.name, tok(L, 'owner', false), b[o.name]);
+      expect([o.name, r.status === 401]).toEqual([o.name, false]);
+    }
   });
 
   it('the shop phone is refused on EVERY ledger op, writes and reads', async () => {

@@ -16,7 +16,7 @@ import { seedInvoicing, type InvoicingCo } from '../../db/test/fixtures/invoicin
 import type { DbPool } from '../src/db.js';
 import type { Session, SessionResolver } from '../src/executor.js';
 import { buildServer } from '../src/server.js';
-import { bearer, poolFor, testConfig } from './helpers.js';
+import { bearer, poolFor, testConfig, mirrorSessions } from './helpers.js';
 
 const AR_FONT = /\/BaseFont \/[A-Z]{6}\+IBMPlexSansArabic-Regular/;
 
@@ -49,7 +49,7 @@ beforeAll(async () => {
   await t.asUser(L.as('owner'), (q) => q('SELECT app.set_company_prices_include_vat(false)'));
   dir = mkdtempSync(join(tmpdir(), 'erp-rel-ar-'));
   pool = poolFor(t, 4);
-  app = buildServer({ db: pool, config: testConfig({ filesDir: dir }), sessions });
+  app = buildServer({ db: pool, config: testConfig({ filesDir: dir }), sessions: mirrorSessions(sessions) });
   await app.ready();
 }, 300_000);
 

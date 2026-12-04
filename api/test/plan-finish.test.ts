@@ -22,7 +22,7 @@ import { parseMasterKey } from '../src/files/crypto.js';
 import { REGISTRY, INTERNAL_REGISTRY, type RegistryEntry } from '../src/registry/index.js';
 import { registerReadTools, type ToolRegistrar } from '../src/mcp/tools-read.js';
 import { buildServer } from '../src/server.js';
-import { bearer, poolFor, testConfig } from './helpers.js';
+import { bearer, poolFor, testConfig, mirrorSessions } from './helpers.js';
 import { PLAN_WRITE_OPS } from './plan-write-ops.js';
 
 describe('the read rule of the plan gate', () => {
@@ -79,7 +79,7 @@ beforeAll(async () => {
   pool = poolFor(t);
   filesDir = mkdtempSync(join(tmpdir(), 'erp-plan-'));
   const filesMasterKey = parseMasterKey(randomBytes(32).toString('base64'), 'test')!;
-  app = buildServer({ db: pool, sessions, config: testConfig({ filesDir, filesMasterKey }) });
+  app = buildServer({ db: pool, sessions: mirrorSessions(sessions), config: testConfig({ filesDir, filesMasterKey }) });
   A = await seedCompany(t, 'Formule A SARL');
   cat = await seedCatalog(t, A.companyId);
 });

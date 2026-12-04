@@ -186,6 +186,8 @@ export function adminServer(opts: AdminOptions = {}) {
     op,
     answer: (raw) => (state.fresh ? run(raw as Record<string, unknown>) : fail(401, 'pin_required')),
   });
+  /** No PIN since the 2026-12-04 PIN reduction (people.rename, enrolments.cancel, company.owner_transfer_cancel). */
+  const free = (op: OpDef, run: (input: Record<string, unknown>) => Answer): FixtureEntry => ({ op, answer: (raw) => run(raw as Record<string, unknown>) });
   const ownerOnly = (run: (i: Record<string, unknown>) => Answer) => (i: Record<string, unknown>) => (owner ? run(i) : fail(403, 'forbidden_role'));
   const manageable = (id: unknown) => {
     const p = person(String(id));
@@ -315,7 +317,7 @@ export function adminServer(opts: AdminOptions = {}) {
         return ok({ ok: true });
       }),
     ),
-    guarded(peopleRename, (i) => {
+    free(peopleRename, (i) => {
       const p = manageable(i.userId);
       if (!p) return fail(403, 'forbidden_role');
       p.displayName = String(i.displayName);
@@ -329,7 +331,7 @@ export function adminServer(opts: AdminOptions = {}) {
       return ok({ ok: true });
     }),
     { op: enrolmentsList, answer: () => ok(state.enrolments) },
-    guarded(enrolmentsCancel, (i) => {
+    free(enrolmentsCancel, (i) => {
       const e = state.enrolments.find((x) => x.id === i.enrolmentId);
       // already cancelled or expired: ok, nothing done
       if (!e) return ok({ ok: true });
@@ -392,7 +394,7 @@ export function adminServer(opts: AdminOptions = {}) {
         return ok({ id: created.id });
       }),
     ),
-    guarded(
+    free(
       ownerTransferCancel,
       ownerOnly((i) => {
         if (!state.transfer || state.transfer.id !== String(i.transferId)) return fail(409, 'owner_transfer_expired');

@@ -27,12 +27,11 @@ describe('chantiers contract', () => {
       expect(o.name).toMatch(/^(chantiers|project_lots|site_requests|site_stock)\.[a-z_]+$/);
     }
     expect(SITES_OPS.filter((o) => o.shop).map((o) => o.name).sort()).toEqual(['site_requests.draft', 'site_requests.get', 'site_requests.list']);
+    // PIN reduction 2026-12-04: daily site work asks no PIN; a site count above 5 000 DH asks it in the database
     expect(SITES_OPS.filter((o) => o.stepUp).map((o) => o.name).sort()).toEqual([
-      'site_requests.to_transfer',
       'site_stock.cancel_direct_receipt',
-      'site_stock.count',
-      'site_stock.use',
     ]);
+    expect(SITES_OPS.filter((o) => o.pinGate).map((o) => [o.name, o.pinGate])).toEqual([['site_stock.count', 'amount']]);
   });
 
   it('create: defaults (direct store, the nine lots), extra keys refused', () => {

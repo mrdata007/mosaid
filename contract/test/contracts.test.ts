@@ -31,12 +31,12 @@ describe('contracts ops', () => {
   });
 
   it('money-touching contract ops need the PIN (incl. contracts.holdback_release, ledger Task 14)', () => {
+    // PIN reduction 2026-12-04: recording the buyer's figures and making the DRAFT invoice ask no PIN
     expect(CONTRACTS_OPS.filter((o) => o.stepUp).map((o) => o.name).sort()).toEqual([
       'amendments.approve',
       'contracts.holdback_release',
-      'decomptes.create_invoice',
-      'decomptes.record_approved',
     ]);
+    expect(CONTRACTS_OPS.some((o) => o.pinGate)).toBe(false);
     expect(CONTRACTS_OPS.some((o) => o.shop)).toBe(false);
   });
 

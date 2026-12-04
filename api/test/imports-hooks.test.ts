@@ -18,7 +18,7 @@ import type { Session, SessionResolver } from '../src/executor.js';
 import { lineMessages } from '../src/imports/routes.js';
 import { buildServer } from '../src/server.js';
 import { testHooksTarget } from './fixtures/import-test-target.js';
-import { bearer, poolFor, testConfig } from './helpers.js';
+import { bearer, poolFor, testConfig, mirrorSessions } from './helpers.js';
 
 let t: TestDb;
 let pool: DbPool;
@@ -74,7 +74,7 @@ beforeAll(async () => {
   app = buildServer({
     db: pool,
     config: testConfig(),
-    sessions,
+    sessions: mirrorSessions(sessions),
     importTargets: new Map([
       ['h_line', testHooksTarget('h_line', { chained: true, existing })],
       ['h_before', testHooksTarget('h_before', { before: true })],

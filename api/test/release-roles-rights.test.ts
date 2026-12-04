@@ -17,7 +17,7 @@ import type { DbPool } from '../src/db.js';
 import type { Session, SessionResolver } from '../src/executor.js';
 import { parseMasterKey } from '../src/files/crypto.js';
 import { buildServer } from '../src/server.js';
-import { bearer, poolFor, testConfig } from './helpers.js';
+import { bearer, poolFor, testConfig, mirrorSessions } from './helpers.js';
 
 let t: TestDb;
 let A: InvoicingCo;
@@ -66,7 +66,7 @@ beforeAll(async () => {
   app = buildServer({
     db: pool,
     config: testConfig({ filesDir: dir, filesMasterKey: parseMasterKey(randomBytes(32).toString('base64'), 't1')! }),
-    sessions,
+    sessions: mirrorSessions(sessions),
   });
   await app.ready();
 

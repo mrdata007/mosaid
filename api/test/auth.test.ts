@@ -287,9 +287,18 @@ describe('shop phones', () => {
 });
 
 describe('step-up', () => {
+  it('payroll.advance_give (PIN reduction 2026-12-04: the PIN only above 2 000 DH, in the database): 1 DH with a 61-minute-old PIN reaches the op', async () => {
+    const l = await post(h.app, '/v1/auth/login', { deviceSecret: ownerA.secret, pin: OWNER_PIN });
+    expect(l.status).toBe(200);
+    const token = keep(String(l.body.token));
+    await t.asAdmin((q) => q(`UPDATE auth.sessions SET pin_verified_at = now() - interval '61 minutes', step_up_renewed_at = NULL WHERE token_hash = $1`, [sha(token)]));
+    const body = { employeeId: randomUUID(), givenOn: '2026-11-26', clientEventId: randomUUID(), amountCentimes: 100, method: 'virement', bankAccountId: randomUUID(), cashRegisterId: null };
+    // an unknown employee: the op ran (no executor PIN), nothing recorded
+    expect(await post(h.app, '/v1/op/payroll.advance_give', body, token)).toEqual({ status: 404, body: { code: 'not_found' } });
+  });
+
   it.each([
     ['payroll.run_pay', () => ({ runId: randomUUID(), kind: 'wages', paidOn: '2026-11-26' })],
-    ['payroll.advance_give', () => ({ employeeId: randomUUID(), givenOn: '2026-11-26' })],
   ] as const)('%s requires a PIN within the business window', async (name, details) => {
     const l = await post(h.app, '/v1/auth/login', { deviceSecret: ownerA.secret, pin: OWNER_PIN });
     expect(l.status).toBe(200);

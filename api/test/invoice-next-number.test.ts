@@ -9,7 +9,7 @@ import { createTestDb, type TestDb } from '../../db/src/testing.js';
 import type { DbPool } from '../src/db.js';
 import type { Session, SessionResolver } from '../src/executor.js';
 import { buildServer } from '../src/server.js';
-import { bearer, poolFor, testConfig } from './helpers.js';
+import { bearer, poolFor, testConfig, mirrorSessions } from './helpers.js';
 import { dbYearMonth } from '../../db/test/fixtures/db-day.js';
 
 let t: TestDb;
@@ -47,7 +47,7 @@ beforeAll(async () => {
   t = await createTestDb();
   co = await seedCompany(t, 'FW1 Next Number Mock');
   pool = poolFor(t, 4);
-  app = buildServer({ db: pool, config: testConfig({}), sessions });
+  app = buildServer({ db: pool, config: testConfig({}), sessions: mirrorSessions(sessions) });
   await app.ready();
   year = (await dbYearMonth(t)).y;
   customer = (await op<{ id: string }>('customers.create', tok('owner'), { name: 'Client FW1', legal: { city: 'Rabat', paymentTermsDays: 30 } })).id;

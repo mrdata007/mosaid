@@ -10,7 +10,7 @@ import { seedInvoicing, type InvoicingCo } from '../../db/test/fixtures/invoicin
 import type { DbPool } from '../src/db.js';
 import type { Session, SessionResolver } from '../src/executor.js';
 import { buildServer } from '../src/server.js';
-import { bearer, poolFor, testConfig } from './helpers.js';
+import { bearer, poolFor, testConfig, mirrorSessions } from './helpers.js';
 
 let t: TestDb;
 let L: InvoicingCo;
@@ -49,7 +49,7 @@ beforeAll(async () => {
   L = await seedInvoicing(t, 'Atelier L');
   B = await seedInvoicing(t, 'Atelier B');
   pool = poolFor(t, 4);
-  app = buildServer({ db: pool, config: testConfig(), sessions });
+  app = buildServer({ db: pool, config: testConfig(), sessions: mirrorSessions(sessions) });
   await app.ready();
 });
 afterAll(async () => {
@@ -109,12 +109,9 @@ describe('Achats writes', () => {
     expect((await op('receipts.update', tok(L, 'achats'), { clientEventId: randomUUID(), receiptId: receipt, header: { supplierRef: 'BL-77' } })).status).toBe(200);
 
     const before = Number(await woodQty());
-    expect(await op('receipts.post', tok(L, 'achats', false), { clientEventId: randomUUID(), receiptId: receipt })).toMatchObject({
-      status: 401,
-      body: { code: 'pin_required' },
-    });
+    // PIN reduction 2026-12-04: posting a receipt asks no PIN: a 61-minute-old PIN posts it
     const pev = randomUUID();
-    const p = await op('receipts.post', tok(L, 'achats'), { clientEventId: pev, receiptId: receipt });
+    const p = await op('receipts.post', tok(L, 'achats', false), { clientEventId: pev, receiptId: receipt });
     expect(p.status).toBe(200);
     expect(Number(await woodQty())).toBe(before + 10);
     expect(await op('receipts.post', tok(L, 'achats'), { clientEventId: pev, receiptId: receipt })).toEqual(p);
@@ -149,6 +146,13 @@ describe('Achats writes', () => {
       status: 409,
       body: { code: 'already_decided' },
     });
+    // PIN reduction 2026-12-04 (WHEN): a DRAFT receipt is cancelled without a PIN (only a posted one asks it, above)
+    const rem = (await op('purchase_orders.remaining', tok(L, 'achats'), { purchaseOrderId: po })).body.data as unknown as { poLineId: string; itemId: string; remainingQtyBase: string }[];
+    const lines = rem.filter((r) => Number(r.remainingQtyBase) > 0).map((r) => ({ itemId: r.itemId, qty: Number(r.remainingQtyBase), poLineId: r.poLineId }));
+    const d2 = await op('receipts.draft', tok(L, 'achats'), { clientEventId: randomUUID(), purchaseOrderId: po, lines });
+    expect(d2.status).toBe(200);
+    expect(await op('receipts.cancel', tok(L, 'achats', false), { clientEventId: randomUUID(), receiptId: d2.body.data!.id as string, reason: 'brouillon inutile' }))
+      .toEqual({ status: 200, body: { data: { ok: true } } });
   });
 
   it('purchase_orders.cancel: sent -> cancelled; then invalid_transition; draft cancel keeps no number', async () => {

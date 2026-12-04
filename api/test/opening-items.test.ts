@@ -15,7 +15,7 @@ import type { Session, SessionResolver } from '../src/executor.js';
 import { TOOL_OPS } from '../src/mcp/tools.js';
 import { REGISTRY } from '../src/registry/index.js';
 import { buildServer } from '../src/server.js';
-import { bearer, poolFor, testConfig } from './helpers.js';
+import { bearer, poolFor, testConfig, mirrorSessions } from './helpers.js';
 
 let t: TestDb;
 let L: InvoicingCo;
@@ -94,7 +94,7 @@ beforeAll(async () => {
   year = Number(today.slice(0, 4));
   month = Number(today.slice(5, 7));
   pool = poolFor(t, 4);
-  app = buildServer({ db: pool, config: testConfig(), sessions });
+  app = buildServer({ db: pool, config: testConfig(), sessions: mirrorSessions(sessions) });
   await app.ready();
   await postedInvoice(L, 50_000); // a real invoice this month: TTC 120 000, VAT 20 000
 }, 120_000);
@@ -277,7 +277,8 @@ describe('guards and replay', () => {
     expect((await op('customer_open_items.add', tok(B, 'ventes'), custItem({ reference: ref, customerId: B.p.customer }))).status).toBe(200);
   });
 
-  it('a PIN check 6 minutes old -> 401 pin_required, nothing written', async () => {
+  it('ONCE (2026-12-04): without the person\'s 7-day grant, a PIN check 6 minutes old -> 401 pin_required, nothing written', async () => {
+    await t.asAdmin((q) => q('DELETE FROM public.pin_grants WHERE company_id = $1', [L.co.companyId]));
     const n = await openings(L);
     const ns = await supplierOpenings(L);
     expect(await op('customer_open_items.add', tok(L, 'ventes', false), custItem())).toMatchObject({ status: 401, body: { code: 'pin_required' } });
@@ -373,7 +374,7 @@ describe('guards and replay', () => {
   it('not a shop op (shop session -> 403, nothing written) and not an MCP tool', async () => {
     for (const name of ['customer_open_items.add', 'supplier_open_items.add']) {
       const e = REGISTRY.get(name)!;
-      expect([name, e.op.shop, e.op.stepUp]).toEqual([name, false, true]);
+      expect([name, e.op.shop, e.op.stepUp, e.op.pinGate]).toEqual([name, false, false, 'once']);
       expect(Object.values(TOOL_OPS).flat()).not.toContain(name);
     }
     // A shop phone on a role that holds sales.post / purchases.post in the database: the API alone refuses.

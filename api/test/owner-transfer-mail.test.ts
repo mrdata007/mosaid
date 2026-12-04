@@ -9,7 +9,7 @@ import { ownerTransferMailEvent, ownerTransferMailId } from '../src/auth/owner-t
 import type { DbPool } from '../src/db.js';
 import type { Session, SessionResolver } from '../src/executor.js';
 import { buildServer } from '../src/server.js';
-import { bearer, poolFor, testConfig } from './helpers.js';
+import { bearer, poolFor, testConfig, mirrorSessions } from './helpers.js';
 
 const ARABIC_RE = /[؀-ۿ]/;
 
@@ -92,8 +92,8 @@ describe('API: security e-mails to the giving owner', () => {
     // The giving owner starts with no verified e-mail (the nominees have one: their recovery route).
     await t.asAdmin((q) => q('UPDATE auth.credentials SET email = NULL, email_verified_at = NULL WHERE user_id = $1', [A.userIds.owner]));
     pool = poolFor(t, 2);
-    app = buildServer({ db: pool, config: testConfig(), sessions, recoverySender: sender });
-    quiet = buildServer({ db: pool, config: testConfig(), sessions, recoverySender: null });
+    app = buildServer({ db: pool, config: testConfig(), sessions: mirrorSessions(sessions), recoverySender: sender });
+    quiet = buildServer({ db: pool, config: testConfig(), sessions: mirrorSessions(sessions), recoverySender: null });
     await app.ready();
     await quiet.ready();
   }, 240_000);

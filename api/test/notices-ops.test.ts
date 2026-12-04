@@ -9,7 +9,7 @@ import { createTestDb, type TestDb } from '../../db/src/testing.js';
 import type { DbPool } from '../src/db.js';
 import type { Session, SessionResolver } from '../src/executor.js';
 import { buildServer } from '../src/server.js';
-import { bearer, poolFor, testConfig } from './helpers.js';
+import { bearer, poolFor, testConfig, mirrorSessions } from './helpers.js';
 
 let t: TestDb;
 let A: SeededCompany;
@@ -49,7 +49,7 @@ beforeAll(async () => {
   A = await seedCompany(t, 'BTP A');
   B = await seedCompany(t, 'BTP B');
   pool = poolFor(t);
-  app = buildServer({ config: testConfig(), db: pool, sessions });
+  app = buildServer({ config: testConfig(), db: pool, sessions: mirrorSessions(sessions) });
   await t.asAdmin(async (q) => {
     await q('SET LOCAL ROLE app_notice_importer');
     const run = (await q<{ id: string }>('SELECT app.notice_import_begin()::text AS id'))[0]!.id;

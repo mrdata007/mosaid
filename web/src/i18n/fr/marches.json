@@ -328,7 +328,7 @@
   "file": {
     "title": "Marquer l'offre déposée",
     "lateTitle": "Dépôt déjà fait sur le portail ?",
-    "body": "L'offre a été déposée sur le portail avec le certificat de la société. Votre code PIN sera demandé.",
+    "body": "L'offre a été déposée sur le portail avec le certificat de la société.",
     "lateBody": "La date limite ({{deadline}}) est passée. Si l'offre a été déposée à temps, notez l'heure du dépôt, la raison de cette saisie tardive et joignez le reçu du portail.",
     "notReady": "Tant qu'une ligne est rouge, l'offre ne peut pas être marquée déposée.",
     "at": "Heure du dépôt (facultatif)",
@@ -344,7 +344,6 @@
     "receiptRequired": "Joignez le reçu de dépôt du portail.",
     "receiptOptional": "Reçu du portail (facultatif)",
     "noUpload": "Vous ne pouvez pas ajouter de document ici : demandez à une personne autorisée à ajouter des documents.",
-    "pin": "Votre code PIN sera demandé.",
     "submit": "Marquer déposé",
     "lateSubmit": "Enregistrer le dépôt",
     "done": "Offre marquée déposée."
@@ -1049,7 +1048,6 @@
     "figures": "Montants de la période",
     "date": "Date de la facture",
     "dateHint": "Si vide : aujourd'hui.",
-    "pin": "Votre code PIN vous sera demandé.",
     "done": "Facture brouillon créée."
   },
   "dClock": {

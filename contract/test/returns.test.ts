@@ -14,7 +14,8 @@ describe('delivery_returns contract', () => {
       'delivery_returns.post',
       'delivery_returns.cancel',
     ]);
-    expect(RETURNS_OPS.filter((o) => o.stepUp).map((o) => o.name)).toEqual(['delivery_returns.post']);
+    // PIN reduction 2026-12-04: posting a return asks no PIN (the credit note is the gated step)
+    expect(RETURNS_OPS.filter((o) => o.stepUp || o.pinGate).map((o) => o.name)).toEqual([]);
   });
 
   it('create: returnTo defaults to stock; qty > 0; reason from the list; clientEventId required', () => {

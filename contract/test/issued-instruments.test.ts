@@ -42,5 +42,6 @@ it('keeps all B2 operations personal and requires a fresh PIN only for voiding a
     expect(definition(name)).toMatchObject({ stepUp: false, shop: false });
   }
   expect(definition('leaves.void')).toMatchObject({ stepUp: true, shop: false });
-  expect(definition('supplier_payments.record').stepUp).toBe(true);
+  // PIN reduction 2026-12-04: the PIN above 10 000 DH, decided in the database
+  expect(definition('supplier_payments.record')).toMatchObject({ stepUp: false, pinGate: 'amount' });
 });

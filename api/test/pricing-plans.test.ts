@@ -14,7 +14,7 @@ import type { DbPool } from '../src/db.js';
 import type { Session, SessionResolver } from '../src/executor.js';
 import { buildServer } from '../src/server.js';
 import { adminApp, call as adminCall, login as staffLogin, newStaff, type AdminApp } from './admin-helpers.js';
-import { bearer, poolFor, testConfig } from './helpers.js';
+import { bearer, poolFor, testConfig, mirrorSessions } from './helpers.js';
 
 let t: TestDb;
 let pool: DbPool;
@@ -46,7 +46,7 @@ const op = async (name: string, token: string, input: object = {}) => {
 beforeAll(async () => {
   t = await createTestDb();
   pool = poolFor(t);
-  app = buildServer({ db: pool, sessions, config: testConfig() });
+  app = buildServer({ db: pool, sessions: mirrorSessions(sessions), config: testConfig() });
   adm = await adminApp(pool);
   A = await seedCompany(t, 'Plan A SARL');
   B = await seedCompany(t, 'Plan B SARL');

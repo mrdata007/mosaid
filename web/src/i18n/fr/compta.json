@@ -1054,7 +1054,7 @@
     },
     "done": {
       "title": "Valider la remise",
-      "body": "La remise reçoit son numéro REM- et chaque chèque passe à « Déposé ». Le code PIN est demandé.",
+      "body": "La remise reçoit son numéro REM- et chaque chèque passe à « Déposé ».",
       "date": "Date du dépôt",
       "confirm": "Valider",
       "cancel": "Annuler",
@@ -1107,7 +1107,7 @@
     }
   },
   "paiementsProposes": {
-    "note": "Paiements proposés par Mosaid IA ou un collègue. Rien n’est encore enregistré : confirmez (avec le PIN) ou rejetez chaque paiement.",
+    "note": "Paiements proposés par Mosaid IA ou un collègue. Rien n’est encore enregistré : confirmez ou rejetez chaque paiement.",
     "noteReadOnly": "Paiements proposés par Mosaid IA ou un collègue. Rien n’est encore enregistré : une personne autorisée à enregistrer les paiements les confirme ou les rejette.",
     "empty": "Aucun paiement proposé en attente.",
     "advance": "Avance (aucune facture)",

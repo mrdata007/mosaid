@@ -24,7 +24,7 @@ import type { Session, SessionResolver } from '../../src/executor.js';
 import type { MasterKey } from '../../src/files/crypto.js';
 import { checkDtsYear } from '../../src/payroll/dts-xml.js';
 import { buildServer } from '../../src/server.js';
-import { bearer, poolFor, testConfig } from '../helpers.js';
+import { bearer, poolFor, testConfig, mirrorSessions } from '../helpers.js';
 
 const MASTER: MasterKey = { id: 'test-chain-07', key: Buffer.alloc(32, 7) };
 const BASE = 2_000_000; // 20 000 DH a month: 25 % of it (5 000) is above the monthly frais pro cap (2 916,66)
@@ -103,7 +103,7 @@ beforeAll(async () => {
                  FROM legal_parameters WHERE code LIKE 'payroll.%' AND valid_from = '2026-01-01' AND verified_at IS NULL`);
   dir = mkdtempSync(join(tmpdir(), 'erp-chain-07-'));
   pool = poolFor(t, 4);
-  app = buildServer({ db: pool, config: testConfig({ filesDir: dir, filesMasterKey: MASTER }), sessions });
+  app = buildServer({ db: pool, config: testConfig({ filesDir: dir, filesMasterKey: MASTER }), sessions: mirrorSessions(sessions) });
   await app.ready();
 }, 300_000);
 

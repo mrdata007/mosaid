@@ -389,7 +389,7 @@ export const invoicesNextNumber = defineOp({
   output: z.strictObject({ displayNumber: z.string().nullable() }),
 });
 
-/** sales.post, step-up. Posts (numbers) the invoice; refused with not_live until the company's switch; 0077: 400 over_invoiced when an order line went above its basis since the draft (e.g. a delivery note cancelled). */
+/** sales.post (no PIN since the 2026-12-04 PIN reduction). Posts (numbers) the invoice; refused with not_live until the company's switch; 0077: 400 over_invoiced when an order line went above its basis since the draft (e.g. a delivery note cancelled). */
 export const invoicesPost = defineOp({
   name: 'invoices.post',
   input: z.strictObject({
@@ -398,7 +398,6 @@ export const invoicesPost = defineOp({
     vatExemptions: SalesVatExemptions.optional(),
   }),
   output: z.strictObject({ number: z.number().int() }),
-  stepUp: true,
 });
 
 /**

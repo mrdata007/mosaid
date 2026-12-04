@@ -21,7 +21,7 @@ import { suggestMapping } from '../src/imports/jobs.js';
 import { parseUpload } from '../src/imports/parse.js';
 import { parseRateBp } from '../src/imports/targets/tender-lines.js';
 import { buildServer } from '../src/server.js';
-import { bearer, poolFor, testConfig } from './helpers.js';
+import { bearer, poolFor, testConfig, mirrorSessions } from './helpers.js';
 
 let t: TestDb;
 let C: InvoicingCo;
@@ -103,7 +103,7 @@ beforeAll(async () => {
   C = await seedInvoicing(t, 'BTP Bordereau C');
   Z = await seedInvoicing(t, 'BTP Bordereau Z');
   pool = poolFor(t, 4);
-  app = buildServer({ db: pool, config: testConfig(), sessions });
+  app = buildServer({ db: pool, config: testConfig(), sessions: mirrorSessions(sessions) });
   await app.ready();
   ({ tender, lot } = await newTender(C, 'AO 01/2031'));
   ({ tender: tenderZ, lot: lotZ } = await newTender(Z, 'AO 02/2031'));

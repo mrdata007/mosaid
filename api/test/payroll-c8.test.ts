@@ -246,7 +246,7 @@ describe('C8 HTTP endpoints and executor integration', () => {
   let empCashNoRib: string;
   let bankId: string;
   let runId: string;
-  const tokens = { owner: 'tok-owner', rh: 'tok-rh', rhFresh: 'tok-rh-fresh', admin: 'tok-admin', finance: 'tok-finance', ownerStale: 'tok-owner-stale' };
+  const tokens = { owner: 'tok-owner', rh: 'tok-rh', rhFresh: 'tok-rh-fresh', rhNow: 'tok-rh-now', admin: 'tok-admin', finance: 'tok-finance', ownerStale: 'tok-owner-stale' };
 
   beforeAll(async () => {
     t = await createTestDb();
@@ -264,6 +264,8 @@ describe('C8 HTTP endpoints and executor integration', () => {
         [tokens.owner]: ctx('owner'),
         [tokens.rh]: ctx('rh', stale),
         [tokens.rhFresh]: ctx('rh'),
+        // the database PIN gates (1320) read the real clock: a PIN typed now by the wall clock
+        [tokens.rhNow]: ctx('rh', new Date()),
         [tokens.admin]: ctx('admin'),
         [tokens.finance]: ctx('finance'),
         // 1171 (P1-12): the owner whose PIN is two hours old (the void of a transfer file needs a fresh one)
@@ -334,8 +336,10 @@ describe('C8 HTTP endpoints and executor integration', () => {
   it('registers all C8 ops in the payroll.* wall namespace', () => {
     expect(PAYROLL_C8_OPS.length).toBe(8);
     expect(PAYROLL_C8_OPS.filter((op) => op.stepUp).map((op) => op.name)).toEqual([
-      'payroll.advance_give', 'payroll.run_pay', 'payroll.transfer_batch_void',
+      'payroll.run_pay', 'payroll.transfer_batch_void',
     ]);
+    // PIN reduction 2026-12-04: an advance asks the PIN in the database above 2 000 DH (pinGate amount)
+    expect(PAYROLL_C8_OPS.filter((op) => op.pinGate).map((op) => [op.name, op.pinGate])).toEqual([['payroll.advance_give', 'amount']]);
     for (const op of PAYROLL_C8_OPS) {
       expect(isPayrollOp(op.name)).toBe(true);
       expect(REGISTRY.get(op.name)?.op).toBe(op);
@@ -505,18 +509,26 @@ describe('C8 HTTP endpoints and executor integration', () => {
       const paySummary = await runOp(exec, REGISTRY.get('payroll.run_payments_list')!, tokens.rh, { runId }) as {
         totals: { wages: { remainingCentimes: number } };
       };
-      await runOp(exec, REGISTRY.get('payroll.run_pay')!, tokens.owner, {
-        clientEventId: randomUUID(),
-        runId,
-        kind: 'wages',
-        method: 'virement',
-        paidOn: '2026-03-31',
-        amountCentimes: paySummary.totals.wages.remainingCentimes,
-        bankAccountId: bankId,
-        cashRegisterId: null,
-        reference: 'VIR-MAR-26',
-        note: null,
+      // PIN reduction 2026-12-04 (folded file + pay): the same real session pays right after its file, inside the 60-minute
+      // window opened by the step-up above: no second PIN.
+      const payRes = await app.inject({
+        method: 'POST',
+        url: '/v1/op/payroll.run_pay',
+        headers: { ...bearer(token), 'x-mosaid-web': '1' },
+        payload: {
+          clientEventId: randomUUID(),
+          runId,
+          kind: 'wages',
+          method: 'virement',
+          paidOn: '2026-03-31',
+          amountCentimes: paySummary.totals.wages.remainingCentimes,
+          bankAccountId: bankId,
+          cashRegisterId: null,
+          reference: 'VIR-MAR-26',
+          note: null,
+        },
       });
+      expect([payRes.statusCode, payRes.body]).toEqual([200, expect.any(String)]);
       const paidRes = await app.inject({
         method: 'POST',
         url: `/v1/payroll/runs/${runId}/transfer-file`,
@@ -666,5 +678,22 @@ describe('C8 HTTP endpoints and executor integration', () => {
     } finally {
       await app.close();
     }
+  });
+
+  it('PIN reduction 2026-12-04: an advance up to 2 000 DH needs no PIN; 2 000,01 DH -> pin_required, nothing written; a fresh PIN gives it', async () => {
+    await t.asAdmin((x) => x('DELETE FROM public.pin_free_totals WHERE company_id = $1', [c.companyId]));
+    const give = (token: string, amountCentimes: number) => runOp(exec, REGISTRY.get('payroll.advance_give')!, token, {
+      clientEventId: randomUUID(), employeeId: empVirementValid, amountCentimes, givenOn: '2026-03-16', method: 'virement',
+      bankAccountId: bankId, cashRegisterId: null, recoverMode: 'next', recoverCentimes: null, note: 'Avance seuil PIN',
+    });
+    const advances = async () => Number((await t.asAdmin((x) => x<{ n: string }>('SELECT count(*)::text AS n FROM salary_advances WHERE company_id = $1', [c.companyId])))[0]!.n);
+    // tokens.rh: the PIN typed two hours ago
+    await give(tokens.rh, 200_000);
+    await t.asAdmin((x) => x('DELETE FROM public.pin_free_totals WHERE company_id = $1', [c.companyId]));
+    const before = await advances();
+    await expect(give(tokens.rh, 200_001)).rejects.toMatchObject({ message: 'pin_required' });
+    expect(await advances()).toBe(before);
+    await give(tokens.rhNow, 200_001);
+    expect(await advances()).toBe(before + 1);
   });
 });

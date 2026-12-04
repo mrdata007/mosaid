@@ -473,7 +473,8 @@ it.skipIf(!process.env.TEST_DATABASE_URL)('serializes a cash expense and a suppl
     for (const conn of [first, second]) {
       await conn.exec('BEGIN');
       await conn.exec('SET LOCAL ROLE app_user');
-      await conn.query("SELECT set_config('app.user_id',$1,true),set_config('app.company_id',$2,true)", [
+      // 1320: the test harness is the operator (superuser login): the database PIN gates let it through, as asUser does
+      await conn.query("SELECT set_config('app.user_id',$1,true),set_config('app.company_id',$2,true),set_config('app.pin_operator','on',true)", [
         c.as('owner').userId, c.co.companyId,
       ]);
     }

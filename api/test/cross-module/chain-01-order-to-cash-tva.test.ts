@@ -38,7 +38,7 @@ import { countersTemplate, type Challenge } from '../../src/cli/issue-register-t
 import type { DbPool } from '../../src/db.js';
 import type { Session, SessionResolver } from '../../src/executor.js';
 import { buildServer } from '../../src/server.js';
-import { bearer, poolFor, testConfig } from '../helpers.js';
+import { bearer, poolFor, testConfig, mirrorSessions } from '../helpers.js';
 
 let t: TestDb;
 let C: InvoicingCo;
@@ -166,7 +166,7 @@ beforeAll(async () => {
   year = Number(d.slice(0, 4));
   month = Number(d.slice(5, 7));
   pool = poolFor(t, 4);
-  app = buildServer({ db: pool, config: testConfig({ filesMasterKey: master }), sessions });
+  app = buildServer({ db: pool, config: testConfig({ filesMasterKey: master }), sessions: mirrorSessions(sessions) });
   await app.ready();
   await op('company.set_cost_basis', tok('owner'), { clientEventId: ev(), basis: 'ht' });
   // Ledger on from 1 January of this year, stock posted per movement so each step books its own entry.

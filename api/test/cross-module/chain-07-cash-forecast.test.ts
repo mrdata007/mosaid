@@ -22,7 +22,7 @@ import { runOp, type Session, type SessionResolver } from '../../src/executor.js
 import { MCP_INTERNAL_OPS, TOOL_OPS } from '../../src/mcp/tools.js';
 import { REGISTRY } from '../../src/registry/index.js';
 import { buildServer } from '../../src/server.js';
-import { bearer, poolFor, testConfig } from '../helpers.js';
+import { bearer, poolFor, testConfig, mirrorSessions } from '../helpers.js';
 
 function addDays(iso: string, delta: number): string {
   const [y, m, d] = iso.split('-').map(Number) as [number, number, number];
@@ -104,7 +104,7 @@ beforeAll(async () => {
   t = await createTestDb();
   C = await seedInvoicing(t, 'Golden Chain 07 Workshop');
   pool = poolFor(t, 4);
-  app = buildServer({ db: pool, config: testConfig(), sessions });
+  app = buildServer({ db: pool, config: testConfig(), sessions: mirrorSessions(sessions) });
   await app.ready();
   today = (await admin<{ d: string }>('SELECT app.today()::text AS d'))[0]!.d;
   const [y, m] = today.split('-').map(Number) as [number, number];

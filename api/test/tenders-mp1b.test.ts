@@ -14,7 +14,7 @@ import type { DbPool } from '../src/db.js';
 import type { Session, SessionResolver } from '../src/executor.js';
 import { sentence } from '../src/pdf/bordereau.js';
 import { buildServer } from '../src/server.js';
-import { bearer, poolFor, testConfig } from './helpers.js';
+import { bearer, poolFor, testConfig, mirrorSessions } from './helpers.js';
 
 let t: TestDb;
 let A: SeededCompany;
@@ -87,7 +87,7 @@ beforeAll(async () => {
   await admin(`INSERT INTO vat_rates (company_id, rate_bp, label) VALUES ($1, 1000, 'test 10') ON CONFLICT DO NOTHING`, [A.companyId]);
   pool = poolFor(t, 4);
   dir = mkdtempSync(join(tmpdir(), 'erp-mp1b-'));
-  app = buildServer({ db: pool, config: testConfig({ filesDir: dir }), sessions });
+  app = buildServer({ db: pool, config: testConfig({ filesDir: dir }), sessions: mirrorSessions(sessions) });
   await app.ready();
 
   const v = tok(A, 'ventes');

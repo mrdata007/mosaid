@@ -223,10 +223,9 @@ export const cashRegisters = defineOp({
   ),
 });
 
-/** cash.manage (PIN required, replay-safe). Create a cash register (0032 / 0400). */
+/** cash.manage (no PIN since the 2026-12-04 PIN reduction, replay-safe). Create a cash register (0032 / 0400). */
 export const cashRegistersCreate = defineOp({
   name: 'cash.create_register',
-  stepUp: true,
   input: z.strictObject({
     clientEventId: Id,
     name: z.string().trim().min(1).max(120),
@@ -237,7 +236,6 @@ export const cashRegistersCreate = defineOp({
 
 export const cashSetDefaultRegister = defineOp({
   name: 'cash.set_default_register',
-  stepUp: true,
   input: z.strictObject({ clientEventId: Id, registerId: Id }),
   output: IdAnswer,
 });

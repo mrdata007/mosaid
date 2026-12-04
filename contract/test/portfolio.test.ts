@@ -11,7 +11,8 @@ describe('portfolio contract', () => {
       expect(ALL_OPS).toContain(o);
       expect(o.shop).toBe(false);
     }
-    expect(PORTFOLIO_OPS.filter((o) => o.stepUp).map((o) => o.name)).toEqual(['bank_deposits.done']);
+    // PIN reduction 2026-12-04: a routine cheque deposit asks no PIN
+    expect(PORTFOLIO_OPS.filter((o) => o.stepUp || o.pinGate).map((o) => o.name)).toEqual([]);
     expect(new Set(ALL_OPS.map((o) => o.name)).size).toBe(ALL_OPS.length);
     expect(DB_CODES).toContain('instrument_unavailable');
   });

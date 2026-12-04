@@ -17,7 +17,7 @@ import { suggestMapping } from '../src/imports/jobs.js';
 import { parseUpload } from '../src/imports/parse.js';
 import { parseDecimal } from '../src/imports/targets/price-rules.js';
 import { buildServer } from '../src/server.js';
-import { bearer, poolFor, testConfig } from './helpers.js';
+import { bearer, poolFor, testConfig, mirrorSessions } from './helpers.js';
 
 let t: TestDb;
 let A: SeededCompany;
@@ -115,7 +115,7 @@ beforeAll(async () => {
     await q(`INSERT INTO role_permissions (company_id, role_id, permission_code) VALUES ($1, $2, 'data.import')`, [A.companyId, A.roleIds.ventes]);
   });
   pool = poolFor(t, 4);
-  app = buildServer({ db: pool, config: testConfig(), sessions });
+  app = buildServer({ db: pool, config: testConfig(), sessions: mirrorSessions(sessions) });
   await app.ready();
   listA = (await data<{ id: string }>('price_lists.save', tok(A, 'owner'), { name: 'Gros A' })).id;
   listB = (await data<{ id: string }>('price_lists.save', tok(B, 'owner'), { name: 'Gros B' })).id;

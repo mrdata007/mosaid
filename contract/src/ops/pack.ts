@@ -144,7 +144,7 @@ export function isConstructionPackCall(opName: string, input: unknown): boolean 
 }
 
 /**
- * OWNER ONLY (the database refuses anyone else: forbidden_role), fresh PIN. Turns the construction
+ * OWNER ONLY (the database refuses anyone else: forbidden_role), no PIN since the 2026-12-04 PIN reduction. Turns the construction
  * pack on or off for the company. Off never deletes anything; on again shows it all as it was.
  * Answers the value now in force.
  */
@@ -152,7 +152,6 @@ export const companySetConstructionPack = defineOp({
   name: 'company.set_construction_pack',
   input: z.strictObject({ on: z.boolean() }),
   output: z.strictObject({ on: z.boolean() }),
-  stepUp: true,
 });
 
 export const PACK_OPS = [companySetConstructionPack] as const;

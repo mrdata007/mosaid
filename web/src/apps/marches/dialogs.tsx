@@ -104,7 +104,6 @@ export function FileDialog({ rec, onClose }: { rec: Tender; onClose: () => void 
           )}
         </>
       )}
-      <p className="o-mp-hint">{label(mk('file.pin'))}</p>
       <Refusal error={w.error} />
     </Dialog>
   );

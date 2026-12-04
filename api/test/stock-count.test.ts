@@ -9,7 +9,7 @@ import { seedInvoicing, type InvoicingCo } from '../../db/test/fixtures/invoicin
 import type { DbPool } from '../src/db.js';
 import type { Session, SessionResolver } from '../src/executor.js';
 import { buildServer } from '../src/server.js';
-import { bearer, poolFor, testConfig } from './helpers.js';
+import { bearer, poolFor, testConfig, mirrorSessions } from './helpers.js';
 
 let t: TestDb;
 let L: InvoicingCo;
@@ -59,7 +59,7 @@ beforeAll(async () => {
   lot = (await sql<{ id: string }>(`INSERT INTO batches (company_id, item_id, batch_number, expiry_date) VALUES ($1, $2, 'LOT-1', '2031-05-01') RETURNING id::text AS id`, [L.co.companyId, glue]))[0]!.id;
   await t.asUser(L.as('owner'), (q) => q(`SELECT app.post_stock_movement($1, $2, $3, 'opening', 5, 5000, 'test', NULL)`, [glue, L.cat.warehouse, lot]));
   pool = poolFor(t, 4);
-  app = buildServer({ db: pool, config: testConfig(), sessions });
+  app = buildServer({ db: pool, config: testConfig(), sessions: mirrorSessions(sessions) });
   await app.ready();
 }, 180_000);
 afterAll(async () => {
@@ -86,8 +86,8 @@ describe('stock_counts', () => {
     // Validation: stock.correct (production has stock.post only) and a fresh PIN.
     const body = { clientEventId: randomUUID(), countId };
     expect(code(await op('stock_counts.post', keeper, body))).toEqual([403, 'forbidden_role']);
-    expect(code(await op('stock_counts.post', tok(L, 'owner', false), body))).toEqual([401, 'pin_required']);
-    const res = await data<{ posted: { countId: string; number: number; movements: number } }>('stock_counts.post', tok(L, 'owner'), body);
+    // PIN reduction 2026-12-04: the PIN only above 5 000 DH of differences at cost; this small count posts with a stale PIN
+    const res = await data<{ posted: { countId: string; number: number; movements: number } }>('stock_counts.post', tok(L, 'owner', false), body);
     expect(res.posted).toMatchObject({ countId, movements: 1 });
     expect(await data('stock_counts.post', tok(L, 'owner'), body)).toEqual(res);
     expect(await level(L.cat.wood, L.cat.warehouse)).toBe('19.500');

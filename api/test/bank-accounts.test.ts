@@ -77,9 +77,11 @@ it('refuses unauthenticated, stale PIN and non-cash sessions before creating a c
   expect(await op('bank_accounts.add', 'ownerA', { ...input, label: 'Fictif \uD800' })).toEqual(refused(400, 'invalid_input'));
   expect(await op('bank_accounts.add', 'ownerA', { ...input, bankName: 'Fictif \uDC00' })).toEqual(refused(400, 'invalid_input'));
   expect(await op('bank_accounts.edit', 'staleA', { ...input, accountId: randomUUID() })).toEqual(refused(401, 'pin_required'));
+  // PIN reduction 2026-12-04: deactivating / choosing the default asks no PIN (nothing leaves; reactivating needs edit, PIN):
+  // a stale PIN reaches the op (an unknown account -> not_found).
   for (const name of ['deactivate', 'set_default']) {
     expect(await op(`bank_accounts.${name}`, 'staleA', { clientEventId: randomUUID(), accountId: randomUUID() }))
-      .toEqual(refused(401, 'pin_required'));
+      .toEqual(refused(404, 'not_found'));
   }
   expect(await op('bank_accounts.list', 'workerA')).toEqual(refused(403, 'forbidden_role'));
   expect(await op('bank_accounts.list', 'cashViewerA')).toEqual(refused(403, 'forbidden_role'));

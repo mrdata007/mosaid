@@ -18,7 +18,7 @@ import { DEMO_CUSTOMERS, DEMO_NAME, DEMO_QUOTES, seedDemo } from '../src/cli/see
 import type { DbPool } from '../src/db.js';
 import type { Session, SessionResolver } from '../src/executor.js';
 import { buildServer } from '../src/server.js';
-import { bearer, poolFor, testConfig } from './helpers.js';
+import { bearer, poolFor, testConfig, mirrorSessions } from './helpers.js';
 
 let t: TestDb;
 let A: InvoicingCo; // invoicing NOT live
@@ -56,7 +56,7 @@ beforeAll(async () => {
   L = await seedInvoicing(t, 'Atelier L', { live: true });
   for (const c of [A, L]) await t.asUser(c.as('owner'), (q) => q('SELECT app.set_company_prices_include_vat(false)'));
   pool = poolFor(t, 4);
-  app = buildServer({ db: pool, config: testConfig(), sessions });
+  app = buildServer({ db: pool, config: testConfig(), sessions: mirrorSessions(sessions) });
   await app.ready();
 });
 
@@ -308,9 +308,10 @@ describe('invoices: posting gates', () => {
     expect(await op('invoices.post', office, { invoiceId: id })).toMatchObject({ status: 409, body: { code: 'check_required' } });
   });
 
-  it('posting with a PIN check 10 minutes old -> 401 pin_required (before the database)', async () => {
+  it('posting with a PIN check 10 minutes old is not asked again (2026-12-04): the invoice posts', async () => {
     const { id } = await data<{ id: string }>('invoices.create', tok(L, 'ventes'), { clientEventId: randomUUID(), customerId: L.p.customer, lines: [line(1, 1000)] });
-    expect(await op('invoices.post', tok(L, 'ventes', false), { invoiceId: id })).toMatchObject({ status: 401, body: { code: 'pin_required' } });
+    expect(await op('invoices.post', tok(L, 'ventes', false), { invoiceId: id })).toMatchObject({ status: 200 });
+    expect(await data('invoices.get', tok(L, 'ventes'), { invoiceId: id })).toMatchObject({ status: 'posted' });
     // Non-posting sales ops do not ask for the PIN.
     expect((await op('quotes.create', tok(L, 'ventes', false), { customerId: L.p.customer, lines: [line(1, 1000)] })).status).toBe(200);
   });

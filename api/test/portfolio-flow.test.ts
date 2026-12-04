@@ -10,7 +10,7 @@ import { seedInvoicing, type InvoicingCo } from '../../db/test/fixtures/invoicin
 import type { DbPool } from '../src/db.js';
 import type { Session, SessionResolver } from '../src/executor.js';
 import { buildServer } from '../src/server.js';
-import { bearer, poolFor, testConfig } from './helpers.js';
+import { bearer, poolFor, testConfig, mirrorSessions } from './helpers.js';
 
 let t: TestDb;
 let L: InvoicingCo;
@@ -56,7 +56,7 @@ beforeAll(async () => {
   L = await seedInvoicing(t, 'Grossiste G5 L');
   B = await seedInvoicing(t, 'Grossiste G5 B');
   pool = poolFor(t, 4);
-  app = buildServer({ db: pool, config: testConfig(), sessions });
+  app = buildServer({ db: pool, config: testConfig(), sessions: mirrorSessions(sessions) });
   await app.ready();
 });
 afterAll(async () => {
@@ -111,11 +111,10 @@ describe('portfolio and deposit slip', () => {
     expect(await call('bank_deposits.get', tok(L, 'checker'), { id: slip })).toEqual({ status: 403, body: { code: 'forbidden_role' } });
   });
 
-  it('bank_deposits.done: PIN required; numbered REM-; cheques deposited; replay = same id; second event -> 409', async () => {
+  it('bank_deposits.done: no PIN (2026-12-04: routine deposit); numbered REM-; cheques deposited; replay = same id; second event -> 409', async () => {
     const body = { clientEventId: randomUUID(), id: slip, depositedOn: '2025-06-05' };
-    expect(await call('bank_deposits.done', tok(L, 'finance', false), body)).toMatchObject({ status: 401, body: { code: 'pin_required' } });
     expect(await call('bank_deposits.done', tok(L, 'checker'), body)).toEqual({ status: 403, body: { code: 'forbidden_role' } });
-    expect(await data('bank_deposits.done', tok(L, 'finance'), body)).toEqual({ id: slip });
+    expect(await data('bank_deposits.done', tok(L, 'finance', false), body)).toEqual({ id: slip });
     expect(await data('bank_deposits.done', tok(L, 'finance'), body)).toEqual({ id: slip });
     expect(await call('bank_deposits.done', tok(L, 'finance'), { ...body, depositedOn: '2025-06-06' })).toEqual({ status: 400, body: { code: 'invalid_event' } });
     expect(await call('bank_deposits.done', tok(L, 'finance'), { ...body, clientEventId: randomUUID() })).toEqual({ status: 409, body: { code: 'already_decided' } });

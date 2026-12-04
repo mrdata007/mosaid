@@ -9,7 +9,7 @@ import { seedInvoicing, type InvoicingCo } from '../../db/test/fixtures/invoicin
 import type { DbPool } from '../src/db.js';
 import type { Session, SessionResolver } from '../src/executor.js';
 import { buildServer } from '../src/server.js';
-import { bearer, poolFor, testConfig } from './helpers.js';
+import { bearer, poolFor, testConfig, mirrorSessions } from './helpers.js';
 
 let t: TestDb;
 let L: InvoicingCo;
@@ -67,7 +67,7 @@ beforeAll(async () => {
   K = L.p.customer;
   await t.asUser(L.as('owner'), (q) => q(`SELECT app.post_stock_movement($1, $2, NULL, 'opening', 100, 3800000, 'test', NULL)`, [L.chair, L.cat.warehouse]));
   pool = poolFor(t, 4);
-  app = buildServer({ db: pool, config: testConfig(), sessions });
+  app = buildServer({ db: pool, config: testConfig(), sessions: mirrorSessions(sessions) });
   await app.ready();
 });
 afterAll(async () => {
@@ -79,11 +79,11 @@ afterAll(async () => {
 describe('0186 credit hold through the API', () => {
   let draft = '';
 
-  it('put on hold: PIN required, reason required, then the read shows it', async () => {
+  it('put on hold: no PIN (2026-12-04: only lifting asks it), reason required, then the read shows it', async () => {
     draft = await orderAndDraft();
     const body = { clientEventId: randomUUID(), customerId: K, onHold: true, reason: 'Chèque impayé' };
-    expect(await call('customers.set_credit_hold', tok(L, 'finance', false), body)).toEqual({ status: 401, body: { code: 'pin_required' } });
     expect((await call('customers.set_credit_hold', tok(L, 'finance'), { ...body, reason: '  ' })).status).toBe(400);
+    expect(await data('customers.set_credit_hold', tok(L, 'finance', false), body)).toEqual({ id: K });
     expect(await data('customers.set_credit_hold', tok(L, 'finance'), body)).toEqual({ id: K });
     const h = await data<{ onHold: boolean; reason: string; since: string; byName: string }>('customers.credit_hold', tok(L, 'ventes'), { customerId: K });
     expect(h).toMatchObject({ customerId: K, onHold: true, reason: 'Chèque impayé' });
@@ -110,6 +110,10 @@ describe('0186 credit hold through the API', () => {
   });
 
   it('the owner lifts it (PIN, reason): the note posts and the quote confirms', async () => {
+    // PIN reduction 2026-12-04 (WHEN): lifting a hold still asks the PIN; nothing changes without it
+    expect(await call('customers.set_credit_hold', tok(L, 'owner', false), { clientEventId: randomUUID(), customerId: K, onHold: false, reason: 'Réglé en espèces' }))
+      .toEqual({ status: 401, body: { code: 'pin_required' } });
+    expect((await data<{ onHold: boolean }>('customers.credit_hold', tok(L, 'owner'), { customerId: K })).onHold).toBe(true);
     expect(await data('customers.set_credit_hold', tok(L, 'owner'), { clientEventId: randomUUID(), customerId: K, onHold: false, reason: 'Réglé en espèces' })).toEqual({
       id: K,
     });

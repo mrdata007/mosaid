@@ -5,7 +5,7 @@ import { createTestDb, type TestDb } from '../../db/src/testing.js';
 import type { DbPool } from '../src/db.js';
 import type { Session, SessionResolver } from '../src/executor.js';
 import { buildServer } from '../src/server.js';
-import { bearer, poolFor, testConfig } from './helpers.js';
+import { bearer, poolFor, testConfig, mirrorSessions } from './helpers.js';
 
 let t: TestDb; let E: SeededCompany; let pool: DbPool; let app: ReturnType<typeof buildServer>;
 const contexts = new Map<string, Omit<Session, 'pinVerifiedAt'>>();
@@ -20,7 +20,7 @@ async function op(name: string, token: string, payload: object = {}) {
 }
 beforeAll(async () => {
   t = await createTestDb(); E = await seedCompany(t, 'Empty Co');
-  pool = poolFor(t, 2); app = buildServer({ db: pool, config: testConfig(), sessions }); await app.ready();
+  pool = poolFor(t, 2); app = buildServer({ db: pool, config: testConfig(), sessions: mirrorSessions(sessions) }); await app.ready();
 });
 afterAll(async () => { await app.close(); await pool.end(); await t.db.close(); });
 

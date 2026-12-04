@@ -31,7 +31,8 @@ describe('pointage contract', () => {
       'attendance.sheet_save',
       'workers.proposals',
     ]);
-    expect(ATTENDANCE_OPS.filter((o) => o.stepUp).map((o) => o.name).sort()).toEqual(['attendance.day_correct', 'attendance.sheet_sign']);
+    // PIN reduction 2026-12-04: signing and correcting ask no PIN (pay is gated at payroll)
+    expect(ATTENDANCE_OPS.filter((o) => o.stepUp || o.pinGate).map((o) => o.name).sort()).toEqual([]);
     expect(DB_CODES).toEqual(expect.arrayContaining(['worker_busy', 'proposal_pending', 'duplicate_id_number']));
     expect(WORKER_TRADES).toContain('Maçon');
   });

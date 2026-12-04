@@ -52,11 +52,10 @@ async function op(name: string, token: string | null, payload: object = {}) {
 }
 
 describe('cash.create_register', () => {
-  it('refuses unauthenticated (401), stale PIN (401 pin_required), and non-cash.manage roles (403 forbidden_role)', async () => {
+  it('refuses unauthenticated (401) and non-cash.manage roles (403 forbidden_role); no PIN since 2026-12-04 (next case)', async () => {
     const payload = { clientEventId: randomUUID(), name: 'Caisse refusée' };
     expect(await op('cash.create_register', null, payload)).toEqual({ status: 401, body: { code: 'no_session' } });
     expect(await op('cash.create_register', 'unknown-token', payload)).toEqual({ status: 401, body: { code: 'no_session' } });
-    expect(await op('cash.create_register', 'staleAdminA', payload)).toEqual({ status: 401, body: { code: 'pin_required' } });
     expect(await op('cash.create_register', 'officeA', payload)).toEqual({ status: 403, body: { code: 'forbidden_role' } });
     expect(await op('cash.create_register', 'workerA', payload)).toEqual({ status: 403, body: { code: 'forbidden_role' } });
   });
@@ -72,12 +71,12 @@ describe('cash.create_register', () => {
     });
   });
 
-  it('admin with fresh PIN creates register, appears in cash.registers, writes audit_log, replays idempotently, rejects conflicts, and isolates companies', async () => {
+  it('admin WITHOUT a fresh PIN (2026-12-04 PIN reduction) creates register, appears in cash.registers, writes audit_log, replays idempotently, rejects conflicts, and isolates companies', async () => {
     const clientEventId = randomUUID();
     const photoPath = `file:${randomUUID()}`;
     const payload = { clientEventId, name: 'Caisse principale', photoPath };
 
-    const created = await op('cash.create_register', 'adminA', payload);
+    const created = await op('cash.create_register', 'staleAdminA', payload);
     expect(created.status).toBe(200);
     const id = (created.body.data as { id: string }).id;
     expect(id).toMatch(/^[0-9a-f-]{36}$/);

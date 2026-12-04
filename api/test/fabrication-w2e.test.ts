@@ -11,7 +11,7 @@ import { seedInvoicing, type InvoicingCo } from '../../db/test/fixtures/invoicin
 import type { DbPool } from '../src/db.js';
 import type { Session, SessionResolver } from '../src/executor.js';
 import { buildServer } from '../src/server.js';
-import { bearer, poolFor, testConfig } from './helpers.js';
+import { bearer, poolFor, testConfig, mirrorSessions } from './helpers.js';
 
 let t: TestDb;
 let C: InvoicingCo;
@@ -50,7 +50,7 @@ beforeAll(async () => {
   C = await seedInvoicing(t, 'Atelier Bois W2E');
   shopUser = (await t.asUser(C.as('owner'), (q) => q<{ id: string }>(`SELECT app.create_shop_account('Atelier', $1)::text AS id`, [C.co.roleIds.worker])))[0]!.id;
   pool = poolFor(t, 4);
-  app = buildServer({ db: pool, config: testConfig({}), sessions });
+  app = buildServer({ db: pool, config: testConfig({}), sessions: mirrorSessions(sessions) });
   await app.ready();
   // VARNISH tracks lots: L1 5 pieces for 5000 in the van store
   const ids = await t.asAdmin(async (q) => {

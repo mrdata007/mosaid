@@ -1,6 +1,7 @@
 // Money writes (Plan 4b, REVIEW STOP: money). One existing database function each, wrapped by 0047 for
-// an idempotent clientEventId (the same id again -> the same result, nothing written twice). All need
-// a PIN check in the last 5 minutes (stepUp). Permissions are the database's: payments.record,
+// an idempotent clientEventId (the same id again -> the same result, nothing written twice). The PIN
+// (2026-12-04 reduction): none on daily payments; the ops marked pinGate amount ask it in the database
+// above a fixed threshold (app.pin_threshold, 1320); the rest keep stepUp (60-minute window). Permissions are the database's: payments.record,
 // supplier_payments.record, sales.manage (credit note), purchases.post (vendor bill).
 import { z } from 'zod';
 import { defineOp } from '../op.js';
@@ -61,14 +62,13 @@ export const paymentsRecord = defineOp({
   name: 'payments.record',
   input: z.strictObject({ ...Payment, customerId: Id }),
   output: IdAnswer,
-  stepUp: true,
 });
 
 export const supplierPaymentsRecord = defineOp({
   name: 'supplier_payments.record',
   input: z.strictObject({ ...Payment, supplierId: Id }),
   output: IdAnswer,
-  stepUp: true,
+  pinGate: 'amount',
 });
 
 /**
@@ -88,7 +88,6 @@ export const creditNotesCreate = defineOp({
     date: IsoDate.nullable().default(null),
   }),
   output: IdAnswer,
-  stepUp: true,
 });
 
 /**
@@ -112,7 +111,6 @@ export const billsConfirm = defineOp({
   name: 'bills.confirm',
   input: z.strictObject({ clientEventId: Id, billId: Id, receiveLocationId: Id.nullable().default(null) }),
   output: IdAnswer,
-  stepUp: true,
 });
 
 /**
@@ -125,7 +123,7 @@ export const creditNotesPost = defineOp({
   name: 'credit_notes.post',
   input: z.strictObject({ clientEventId: Id, creditNoteId: Id }),
   output: IdAnswer,
-  stepUp: true,
+  pinGate: 'amount',
 });
 
 /**
@@ -157,7 +155,7 @@ export const paymentsSetStatus = defineOp({
   name: 'payments.set_status',
   input: PaymentStatus,
   output: IdAnswer,
-  stepUp: true,
+  pinGate: 'amount',
 });
 
 /** A supplier payment (money out): supplier_payments.record. A customer payment id -> not_found. */
@@ -165,7 +163,7 @@ export const supplierPaymentsSetStatus = defineOp({
   name: 'supplier_payments.set_status',
   input: PaymentStatus,
   output: IdAnswer,
-  stepUp: true,
+  pinGate: 'amount',
 });
 
 /**
@@ -196,13 +194,12 @@ const Allocate = {
   amountCentimes: z.number().int().min(1).max(1_000_000_000_000),
 };
 /** payments.record. A customer payment on a customer invoice. */
-export const paymentsAllocate = defineOp({ name: 'payments.allocate', input: z.strictObject(Allocate), output: IdAnswer, stepUp: true });
+export const paymentsAllocate = defineOp({ name: 'payments.allocate', input: z.strictObject(Allocate), output: IdAnswer });
 /** supplier_payments.record. A supplier payment on a vendor bill. */
 export const supplierPaymentsAllocate = defineOp({
   name: 'supplier_payments.allocate',
   input: z.strictObject(Allocate),
   output: IdAnswer,
-  stepUp: true,
 });
 
 /**
@@ -216,14 +213,12 @@ export const paymentsReleaseAllocation = defineOp({
   name: 'payments.release_allocation',
   input: z.strictObject(Release),
   output: IdAnswer,
-  stepUp: true,
 });
 /** supplier_payments.record. */
 export const supplierPaymentsReleaseAllocation = defineOp({
   name: 'supplier_payments.release_allocation',
   input: z.strictObject(Release),
   output: IdAnswer,
-  stepUp: true,
 });
 
 // ---- vendor bills entered by hand (0075, Ali 2026-11-18: a bill may have no file) ----------------
@@ -432,15 +427,14 @@ export const expensesConfirm = defineOp({
       .default({}),
   }),
   output: IdAnswer,
-  stepUp: true,
+  pinGate: 'amount',
 });
 
-/** Reject a proposed expense (expenses.confirm, PIN): it counts nowhere. Not proposed -> already_decided. */
+/** Reject a proposed expense (expenses.confirm; no PIN since the 2026-12-04 PIN reduction): it counts nowhere. Not proposed -> already_decided. */
 export const expensesReject = defineOp({
   name: 'expenses.reject',
   input: z.strictObject({ expenseId: Id }),
   output: Ok,
-  stepUp: true,
 });
 
 /** Cancel a confirmed expense with a reason (expenses.confirm, PIN): the cash goes back. Replay-safe. Not confirmed -> invalid_transition. */
@@ -452,7 +446,7 @@ export const expensesCancel = defineOp({
 });
 
 /**
- * Move cash (cash.manage, PIN): opening (once per register), to_bank, from_bank; the amount typed
+ * Move cash (cash.manage; PIN above 10 000 DH or the day's PIN-free total, pinGate amount, 1320): opening (once per register), to_bank, from_bank; the amount typed
  * positive. Answer = the movement id. Errors: invalid_event (unknown kind), invalid_amount,
  * invalid_date (future), already_decided (second opening), insufficient_cash, not_found.
  */
@@ -468,21 +462,21 @@ export const cashMove = defineOp({
     bankAccountId: Id.nullable().optional(),
   }),
   output: IdAnswer,
-  stepUp: true,
+  pinGate: 'amount',
 });
 
 /**
- * Count the cash of a register (cash.manage, PIN). A difference is written as a count_adjustment and
+ * Count the cash of a register (cash.manage; PIN when the difference is above 2 000 DH or the day's PIN-free total, pinGate amount, 1320). A difference is written as a count_adjustment and
  * the answer is that movement's id; no difference writes nothing and the answer is the register id.
  */
 export const cashCount = defineOp({
   name: 'cash.count',
   input: z.strictObject({ clientEventId: Id, registerId: Id, countedCentimes: z.number().int().min(0).max(1_000_000_000_000) }),
   output: IdAnswer,
-  stepUp: true,
+  pinGate: 'amount',
 });
 
-/** The bank balance read from the bank, as of a day (cash.manage, PIN; may be negative). Answer = the entry id. */
+/** The bank balance read from the bank, as of a day (cash.manage, no PIN since the 2026-12-04 PIN reduction: a dated reading only; may be negative). Answer = the entry id. */
 export const cashBankBalanceSet = defineOp({
   name: 'cash.bank_balance_set',
   input: z.strictObject({
@@ -492,7 +486,6 @@ export const cashBankBalanceSet = defineOp({
     bankAccountId: Id.nullable().optional(),
   }),
   output: IdAnswer,
-  stepUp: true,
 });
 
 /**
@@ -565,7 +558,7 @@ export const paymentsProposalGet = defineOp({
 });
 
 /**
- * payments.record, PIN. Confirms a proposal: the existing payments.record path runs with the proposal's figures
+ * payments.record (no PIN since the 2026-12-04 PIN reduction, like payments.record). Confirms a proposal: the existing payments.record path runs with the proposal's figures
  * (same rules: over_allocated, invalid_transition, cash register / bank account) and the proposal points at the
  * payment. cashRegisterId (cash; null = the default register) and bankAccountId (not cash) are chosen here.
  * Replay with the same clientEventId -> the same payment id; a decided proposal -> already_decided.
@@ -574,7 +567,6 @@ export const paymentsConfirmProposal = defineOp({
   name: 'payments.confirm_proposal',
   input: z.strictObject({ clientEventId: Id, proposalId: Id, cashRegisterId: Id.nullable().default(null), bankAccountId: Id.nullable().default(null) }),
   output: IdAnswer,
-  stepUp: true,
 });
 
 /** payments.record. Rejects a proposal (nothing moves); a decided one -> already_decided. */

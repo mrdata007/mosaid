@@ -28,7 +28,7 @@ import { REGISTRY } from '../../src/registry/index.js';
 import { buildServer } from '../../src/server.js';
 import { runVoiceTool, voiceToolDeps, voiceToolSet } from '../../src/voice-chat/tools.js';
 import { codeFor, countingHasher, ownerPhone, PEPPER, post } from '../auth-helpers.js';
-import { bearer, poolFor, testConfig } from '../helpers.js';
+import { bearer, poolFor, testConfig, mirrorSessions } from '../helpers.js';
 import { Browser as McpBrowser, link, MCP, modern, toolText } from '../mcp-helpers.js';
 
 const ORIGIN = 'https://app.test.ma';
@@ -140,7 +140,7 @@ beforeAll(async () => {
     logStream: new Writable({ write: (_c, _e, cb) => cb() }),
   });
   await real.ready();
-  fake = buildServer({ db: pool, config: testConfig(baseCfg), sessions });
+  fake = buildServer({ db: pool, config: testConfig(baseCfg), sessions: mirrorSessions(sessions) });
   await fake.ready();
 
   // Grant inbox.* template permissions to seeded roles & activate ledger

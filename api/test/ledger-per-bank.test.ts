@@ -6,7 +6,7 @@ import { seedInvoicing, type InvoicingCo } from '../../db/test/fixtures/invoicin
 import type { DbPool } from '../src/db.js';
 import type { Session, SessionResolver } from '../src/executor.js';
 import { buildServer } from '../src/server.js';
-import { bearer, poolFor, testConfig } from './helpers.js';
+import { bearer, poolFor, testConfig, mirrorSessions } from './helpers.js';
 
 let t: TestDb;
 let A: InvoicingCo;
@@ -43,7 +43,7 @@ beforeAll(async () => {
   A = await seedInvoicing(t, 'API Multi Bank A');
   B = await seedInvoicing(t, 'API Multi Bank B');
   pool = poolFor(t, 4);
-  app = buildServer({ db: pool, config: testConfig({ filesMasterKey }), sessions });
+  app = buildServer({ db: pool, config: testConfig({ filesMasterKey }), sessions: mirrorSessions(sessions) });
   await app.ready();
 }, 300_000);
 

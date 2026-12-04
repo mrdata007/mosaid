@@ -17,7 +17,7 @@ import { runNotifications } from '../src/mail/run.js';
 import { renderCollectionReminder } from '../src/mail/templates.js';
 import type { Header, LegalAnswer } from '../src/pdf/routes.js';
 import { buildServer } from '../src/server.js';
-import { bearer, poolFor, testConfig } from './helpers.js';
+import { bearer, poolFor, testConfig, mirrorSessions } from './helpers.js';
 
 const FORBIDDEN_URL_RE = /(https?:\/\/|www\.|\bhttp\b)/i;
 const FORBIDDEN_PENALTY_RE = /(p[ée]nalit[ée]|majoration|int[ée]r[êe]t|amende|indemnit[ée]|69-21|غرامة|فوائد|تعويض)/i;
@@ -213,7 +213,7 @@ describe('W5-3 HTTP send-email, daily cap, auto mode & clone-company table cover
         mailUnsubscribeSecret: 'test-unsubscribe-secret-0123456789abcdef',
         mailPublicUrl: 'https://api.mosaid.ma',
       }),
-      sessions,
+      sessions: mirrorSessions(sessions),
       mailer,
     });
     await app.ready();

@@ -265,7 +265,6 @@ export const enrolmentsCancel = defineOp({
   name: 'enrolments.cancel',
   input: z.strictObject({ enrolmentId: z.uuid() }),
   output: z.strictObject({ ok: z.literal(true) }),
-  stepUp: true,
 });
 
 /** 0790: installable web app (PWA) company switch status. Any member, shop device included. */

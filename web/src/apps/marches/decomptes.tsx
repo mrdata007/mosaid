@@ -4,9 +4,9 @@
 // period, the retenue and the penalty with "plafond atteint" — every figure is app.decompte_compute's, the web adds
 // nothing up. Buttons follow the status: Proposer, Saisir les chiffres approuvés (the buyer's quantities, amounts and
 // the net printed on the buyer's paper in one decomptes.record_approved; the server compares the net) (the buyer's
-// paper, compared by the server), Demander la vérification, Créer la facture (decomptes.create_invoice, stepUp: the
-// API client asks the PIN on pin_required and sends the same request again, the same clientEventId kept for a
-// retry as comptabilité money.tsx does). The attachement form takes the quantities of the period, line by line.
+// paper, compared by the server), Demander la vérification, Créer la facture (decomptes.create_invoice; no PIN
+// since the 2026-12-04 PIN reduction: it makes a DRAFT invoice; the same clientEventId kept for a retry as comptabilité
+// money.tsx does). The attachement form takes the quantities of the period, line by line.
 import { attachementsAccept, attachementsFile, attachementsGet, attachementsSave, contractsGet, decomptesCreateInvoice, decomptesGet, decomptesList, decomptesPropose, decomptesRecordApproved, decomptesRequestCheck, decomptesSave, paymentClocksSave } from '@erp/contract';
 import { useState } from 'react';
 import { useSearchParams } from 'react-router';
@@ -510,7 +510,6 @@ function InvoiceDialog({ rec, onClose }: { rec: Decompte; onClose: () => void })
           {label(mk('dates.invalid'))}
         </p>
       )}
-      <p className="o-mp-hint">{label(mk('dInvoice.pin'))}</p>
       <Refusal error={w.error} />
     </Dialog>
   );

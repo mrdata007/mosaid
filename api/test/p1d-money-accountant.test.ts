@@ -17,7 +17,7 @@ import { legalLines, nameIncludesForm, partyOf, renderPdf } from '../src/pdf/ren
 import { invoiceLayoutV1, invoiceLayoutV2, postedInvoiceFileId, salesPdfDoc, type Header, type LegalAnswer } from '../src/pdf/routes.js';
 import { INTERNAL_REGISTRY, REGISTRY } from '../src/registry/index.js';
 import { buildServer } from '../src/server.js';
-import { bearer, poolFor, testConfig } from './helpers.js';
+import { bearer, poolFor, testConfig, mirrorSessions } from './helpers.js';
 
 let t: TestDb;
 let L: InvoicingCo;
@@ -116,7 +116,7 @@ beforeAll(async () => {
   );
   pool = poolFor(t, 4);
   dir = mkdtempSync(join(tmpdir(), 'erp-p1d-'));
-  app = buildServer({ db: pool, config: testConfig({ filesDir: dir }), sessions });
+  app = buildServer({ db: pool, config: testConfig({ filesDir: dir }), sessions: mirrorSessions(sessions) });
   await app.ready();
 });
 

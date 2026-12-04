@@ -11,7 +11,7 @@ import { seedInvoicing, type InvoicingCo } from '../../db/test/fixtures/invoicin
 import type { DbPool } from '../src/db.js';
 import type { Session, SessionResolver } from '../src/executor.js';
 import { buildServer } from '../src/server.js';
-import { bearer, poolFor, testConfig } from './helpers.js';
+import { bearer, poolFor, testConfig, mirrorSessions } from './helpers.js';
 
 let t: TestDb;
 let L: InvoicingCo;
@@ -67,7 +67,7 @@ beforeAll(async () => {
   lot = (await sql<{ id: string }>(`INSERT INTO batches (company_id, item_id, batch_number) VALUES ($1, $2, 'LOT-1') RETURNING id::text AS id`, [L.co.companyId, glue]))[0]!.id;
   await t.asUser(L.as('owner'), (q) => q(`SELECT app.post_stock_movement($1, $2, $3, 'opening', 5, 5000, 'test', NULL)`, [glue, L.cat.warehouse, lot]));
   pool = poolFor(t, 4);
-  app = buildServer({ db: pool, config: testConfig(), sessions });
+  app = buildServer({ db: pool, config: testConfig(), sessions: mirrorSessions(sessions) });
   await app.ready();
 });
 afterAll(async () => {
@@ -146,12 +146,14 @@ describe('deliveries.create / post / cancel with clientEventId', () => {
     expect(code(await op('deliveries.create', who, { ...create, lines: [{ itemId: L.cat.wood, qty: 3 }] }))).toEqual([400, 'invalid_event']);
     const dn = (c.body.data as { id: string }).id;
     const post = { clientEventId: randomUUID(), deliveryNoteId: dn };
-    expect(code(await op('deliveries.post', tok(L, 'ventes', false), post))).toEqual([401, 'pin_required']);
-    const p = await op('deliveries.post', who, post);
+    // PIN reduction 2026-12-04: posting asks no PIN (a 61-minute-old PIN posts); cancelling a POSTED note still asks it (WHEN)
+    const p = await op('deliveries.post', tok(L, 'ventes', false), post);
     expect(p.status).toBe(200);
     expect(await op('deliveries.post', who, post)).toEqual(p);
     expect(Number(await level(L.cat.wood, L.cat.warehouse))).toBe(Number(before) - 2);
     const cancel = { clientEventId: randomUUID(), deliveryNoteId: dn, reason: 'erreur client' };
+    expect(code(await op('deliveries.cancel', tok(L, 'ventes', false), { ...cancel, clientEventId: randomUUID() }))).toEqual([401, 'pin_required']);
+    expect(Number(await level(L.cat.wood, L.cat.warehouse))).toBe(Number(before) - 2);
     expect((await op('deliveries.cancel', who, cancel)).status).toBe(200);
     expect((await op('deliveries.cancel', who, cancel)).status).toBe(200);
     expect(code(await op('deliveries.cancel', who, { ...cancel, reason: 'autre' }))).toEqual([400, 'invalid_event']);
@@ -165,6 +167,8 @@ describe('deliveries.create / post / cancel with clientEventId', () => {
     expect(code(await op('deliveries.cancel', tok(B, 'owner'), { clientEventId: randomUUID(), deliveryNoteId: dn, reason: 'x' }))).toEqual([404, 'not_found']);
     expect(code(await op('deliveries.create', tok(L, 'worker'), { clientEventId: randomUUID(), customerId: L.p.customer, lines: [{ itemId: L.cat.wood, qty: 1 }] }))).toEqual([403, 'forbidden_role']);
     expect(code(await op('deliveries.post', tok(L, 'worker'), { clientEventId: randomUUID(), deliveryNoteId: dn }))).toEqual([403, 'forbidden_role']);
+    // PIN reduction 2026-12-04 (WHEN): a DRAFT note is cancelled without a PIN
+    expect(await op('deliveries.cancel', tok(L, 'ventes', false), { clientEventId: randomUUID(), deliveryNoteId: dn, reason: 'brouillon inutile' })).toEqual({ status: 200, body: { data: { ok: true } } });
   });
 });
 
@@ -191,8 +195,8 @@ describe('stock.count', () => {
     const who = tok(L, 'owner');
     const lvl = Number(await level(L.cat.wood, L.cat.warehouse));
     const body = { clientEventId: randomUUID(), itemId: L.cat.wood, locationId: L.cat.warehouse, countedQtyBase: lvl + 2 };
-    expect(code(await op('stock.count', tok(L, 'owner', false), body))).toEqual([401, 'pin_required']);
-    const a = await op('stock.count', who, body);
+    // PIN reduction 2026-12-04: a small difference (2 planks) asks no PIN: a 61-minute-old PIN counts
+    const a = await op('stock.count', tok(L, 'owner', false), body);
     expect(a.status).toBe(200);
     const m = (a.body.data as { movementId: string | null }).movementId;
     expect(m).not.toBeNull();

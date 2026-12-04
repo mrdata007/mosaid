@@ -9,7 +9,7 @@ import { approveInvoiceText, createInvoice, postInvoice, seedInvoicing, type Inv
 import type { DbPool } from '../src/db.js';
 import type { Session, SessionResolver } from '../src/executor.js';
 import { buildServer } from '../src/server.js';
-import { bearer, poolFor, testConfig } from './helpers.js';
+import { bearer, poolFor, testConfig, mirrorSessions } from './helpers.js';
 import { dbTodayAwayFromMidnight } from '../../db/test/fixtures/db-day.js';
 
 let t: TestDb;
@@ -51,7 +51,7 @@ beforeAll(async () => {
   B = await seedInvoicing(t, 'Atelier B', { live: true });
   for (const c of [L, B]) await t.asUser(c.as('owner'), (q) => q('SELECT app.set_company_prices_include_vat(false)'));
   pool = poolFor(t, 4);
-  app = buildServer({ db: pool, config: testConfig(), sessions });
+  app = buildServer({ db: pool, config: testConfig(), sessions: mirrorSessions(sessions) });
   await app.ready();
   inv = await postedInvoice(L, 50000); // TTC 120000
 });
@@ -107,16 +107,18 @@ describe('money writes', () => {
     expect(s).toMatchObject({ status: 400, body: { code: 'invalid_event' } });
   });
 
-  it('step-up: a PIN check 6 minutes old -> 401 pin_required on all four; roles without the code -> 403', async () => {
-    const stale = tok(L, 'finance', false);
-    for (const [name, body] of [
-      ['payments.record', pay(randomUUID(), 100)],
-      ['supplier_payments.record', { ...pay(randomUUID(), 100), customerId: undefined, supplierId: L.p.supplier, allocations: [] }],
-      ['credit_notes.create', { clientEventId: randomUUID(), invoiceId: inv, lines: [{ invoiceLineId: randomUUID(), qty: 1 }] }],
-      ['bills.confirm', { clientEventId: randomUUID(), billId: randomUUID() }],
+  it('PIN reduction 2026-12-04: a stale PIN is never asked again on the four (the op runs: an unknown record -> 404, nothing written); roles without the code -> 403', async () => {
+    const before = await count('SELECT count(*)::int AS n FROM payments WHERE company_id = $1', [L.co.companyId]);
+    // each with a role that holds its right, the PIN checked 6 minutes ago
+    for (const [name, role, body] of [
+      ['payments.record', 'finance', { ...pay(randomUUID(), 100), customerId: randomUUID(), allocations: [] }],
+      ['supplier_payments.record', 'finance', { ...pay(randomUUID(), 100), customerId: undefined, supplierId: randomUUID(), allocations: [] }],
+      ['credit_notes.create', 'ventes', { clientEventId: randomUUID(), invoiceId: randomUUID(), lines: [{ invoiceLineId: randomUUID(), qty: 1 }] }],
+      ['bills.confirm', 'achats', { clientEventId: randomUUID(), billId: randomUUID() }],
     ] as const) {
-      expect(await op(name, stale, body), name).toMatchObject({ status: 401, body: { code: 'pin_required' } });
+      expect(await op(name, tok(L, role, false), body), name).toMatchObject({ status: 404, body: { code: 'not_found' } });
     }
+    expect(await count('SELECT count(*)::int AS n FROM payments WHERE company_id = $1', [L.co.companyId])).toBe(before);
     expect(await op('payments.record', tok(L, 'worker'), pay(randomUUID(), 100))).toMatchObject({ status: 403, body: { code: 'forbidden_role' } });
     expect(await op('payments.record', tok(L, 'achats'), pay(randomUUID(), 100))).toMatchObject({ status: 403 });
     expect(await op('bills.confirm', tok(L, 'ventes'), { clientEventId: randomUUID(), billId: randomUUID() })).toMatchObject({ status: 403 });
@@ -319,7 +321,7 @@ it('reads the original warning after a 503 on a committed MAD 24,000 bill withou
   const doc = await confirmedSupplierBill(c, 2400000, day);
   const clientEventId = randomUUID();
   let reads = 0;
-  const server = buildServer({ db: pool, config: testConfig(), sessions });
+  const server = buildServer({ db: pool, config: testConfig(), sessions: mirrorSessions(sessions) });
   server.addHook('onRequest', async (req, reply) => {
     if (req.url === '/v1/op/payments.write_warning' && ++reads === 1) return reply.code(503).send();
   });

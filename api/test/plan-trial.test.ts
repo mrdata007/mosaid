@@ -26,7 +26,7 @@ import type { DbPool } from '../src/db.js';
 import { applyPlanGate, inTransaction, setUserContext, type Session, type SessionResolver } from '../src/executor.js';
 import { buildServer } from '../src/server.js';
 import { authApp, ownerPhone, type AuthApp } from './auth-helpers.js';
-import { bearer, poolFor, testConfig } from './helpers.js';
+import { bearer, poolFor, testConfig, mirrorSessions } from './helpers.js';
 
 let t: TestDb;
 let R: InvoicingCo;
@@ -75,7 +75,7 @@ beforeAll(async () => {
   )[0]!.id;
   pool = poolFor(t, 4);
   dir = mkdtempSync(join(tmpdir(), 'erp-plan-'));
-  app = buildServer({ db: pool, config: testConfig({ filesDir: dir }), sessions });
+  app = buildServer({ db: pool, config: testConfig({ filesDir: dir }), sessions: mirrorSessions(sessions) });
   await app.ready();
 });
 afterAll(async () => {

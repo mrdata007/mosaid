@@ -5,7 +5,7 @@
 // Checker gate on the bid, the company's qualification certificates (construction plan C-11).
 //
 // Rights (all checked in the database): tenders.view reads everything here except costs; tenders.manage
-// writes; tenders.submit decides go / no-go and marks the bid filed (with a fresh PIN); costs.view reads
+// writes; tenders.submit decides go / no-go and marks the bid filed; costs.view reads
 // and writes the cost column of the lines (owner-only figure: the Checker never holds it); the price
 // from the cost history needs the owner's estimate too. partners.edit marks a customer as a public buyer.
 // None is a shop op.
@@ -362,7 +362,7 @@ export const tendersRequestCheck = defineOp({
 });
 
 /**
- * tenders.submit + fresh PIN. "Marquer déposé" (the bid was filed on the portal with the company's
+ * tenders.submit (no PIN since the 2026-12-04 PIN reduction). "Marquer déposé" (the bid was filed on the portal with the company's
  * certificate). Refused while anything is red: stage preparation with go decided, every "tous" paper of
  * the bid lots ready on the submission day, the lines (with lots: each bid lot has a priced line and no
  * line is without a lot), every caution asked held by an ACTIVE provisoire (409 tender_not_ready); no
@@ -383,7 +383,6 @@ export const tendersMarkSubmitted = defineOp({
     receiptDocumentId: Id.nullable().default(null),
   }),
   output: Ok,
-  stepUp: true,
 });
 
 /**
@@ -800,7 +799,7 @@ const GuaranteeDate = { guaranteeId: Id, on: IsoDate.nullable().default(null) };
 /** tenders.manage. active / a_liberer -> mainlevee_demandee (on: null = today; never in the future). */
 export const guaranteesRequestRelease = defineOp({ name: 'guarantees.request_release', input: z.strictObject(GuaranteeDate), output: Ok });
 /** tenders.manage. active / a_liberer / mainlevee_demandee -> liberee. */
-export const guaranteesMarkReleased = defineOp({ name: 'guarantees.mark_released', input: z.strictObject(GuaranteeDate), output: Ok, stepUp: true });
+export const guaranteesMarkReleased = defineOp({ name: 'guarantees.mark_released', input: z.strictObject(GuaranteeDate), output: Ok });
 /** tenders.manage. active / a_liberer / mainlevee_demandee -> saisie (called by the buyer). */
 export const guaranteesMarkCalled = defineOp({
   name: 'guarantees.mark_called',

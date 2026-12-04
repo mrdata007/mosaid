@@ -5,7 +5,7 @@ import { seedCompany, seedPartners, type Role, type SeededCompany } from '../../
 import { createTestDb, type TestDb } from '../../db/src/testing.js';
 import type { Session, SessionResolver } from '../src/executor.js';
 import { buildServer } from '../src/server.js';
-import { bearer, poolFor, testConfig } from './helpers.js';
+import { bearer, poolFor, testConfig, mirrorSessions } from './helpers.js';
 
 let t: TestDb;
 let A: SeededCompany;
@@ -33,7 +33,7 @@ beforeAll(async () => {
   A = await seedCompany(t, 'Atelier A');
   B = await seedCompany(t, 'Atelier B');
   customer = (await seedPartners(t, A)).customer;
-  app = buildServer({ db: poolFor(t), config: testConfig(), sessions });
+  app = buildServer({ db: poolFor(t), config: testConfig(), sessions: mirrorSessions(sessions) });
   await app.ready();
 });
 afterAll(async () => {
@@ -87,7 +87,7 @@ describe('the unsubscribe page, end to end (server + auth.mail_unsubscribe)', ()
     const secret = 's'.repeat(40);
     const { signToken } = await import('../src/mail/unsub.js');
     const { MAIL_UNSUB_ROUTE } = await import('../src/public/mail-unsubscribe.js');
-    const srv = buildServer({ db: poolFor(t), config: testConfig({ mailUnsubscribeSecret: secret }), sessions });
+    const srv = buildServer({ db: poolFor(t), config: testConfig({ mailUnsubscribeSecret: secret }), sessions: mirrorSessions(sessions) });
     await srv.ready();
     try {
       await t.asAdmin((q) => q(`UPDATE customers SET email = 'client@exemple.ma', email_optout_at = NULL WHERE id = $1`, [customer]));

@@ -13,7 +13,7 @@ import { seedInvoicing, type InvoicingCo } from '../../db/test/fixtures/invoicin
 import type { DbPool } from '../src/db.js';
 import type { Session, SessionResolver } from '../src/executor.js';
 import { buildServer } from '../src/server.js';
-import { bearer, poolFor, testConfig } from './helpers.js';
+import { bearer, poolFor, testConfig, mirrorSessions } from './helpers.js';
 import { dbToday } from '../../db/test/fixtures/db-day.js';
 
 let t: TestDb;
@@ -67,7 +67,7 @@ beforeAll(async () => {
     });
   }
   pool = poolFor(t, 4);
-  app = buildServer({ db: pool, config: testConfig(), sessions });
+  app = buildServer({ db: pool, config: testConfig(), sessions: mirrorSessions(sessions) });
   await app.ready();
 });
 
@@ -99,8 +99,8 @@ describe('À facturer: order -> delivery note -> invoice', () => {
     const toInvoice = async () =>
       (await data<{ rows: { id: string }[] }>('deliveries.list', ventes, { filters: ['to_invoice'] })).rows.map((r) => r.id);
     expect(await toInvoice()).not.toContain(dn); // a draft is not to invoice
-    expect(await op('deliveries.post', tok(L, 'ventes', false), { deliveryNoteId: dn })).toMatchObject({ status: 401, body: { code: 'pin_required' } });
-    const posted = await data<{ number: number }>('deliveries.post', ventes, { deliveryNoteId: dn });
+    // PIN reduction 2026-12-04: posting a delivery note asks no PIN: a 61-minute-old PIN posts it
+    const posted = await data<{ number: number }>('deliveries.post', tok(L, 'ventes', false), { deliveryNoteId: dn });
     expect(posted.number).toBe(1);
     expect(await data('deliveries.get', ventes, { deliveryNoteId: dn })).toMatchObject({
       status: 'posted',

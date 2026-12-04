@@ -14,7 +14,7 @@ import { seedInvoicing, type InvoicingCo } from '../../db/test/fixtures/invoicin
 import type { DbPool } from '../src/db.js';
 import type { Session, SessionResolver } from '../src/executor.js';
 import { buildServer } from '../src/server.js';
-import { bearer, poolFor, testConfig } from './helpers.js';
+import { bearer, poolFor, testConfig, mirrorSessions } from './helpers.js';
 
 let t: TestDb;
 let L: InvoicingCo;
@@ -73,7 +73,7 @@ beforeAll(async () => {
   });
   today = (await t.asAdmin((q) => q<{ d: string }>('SELECT app.today()::text AS d')))[0]!.d;
   pool = poolFor(t, 4);
-  app = buildServer({ db: pool, config: testConfig(), sessions });
+  app = buildServer({ db: pool, config: testConfig(), sessions: mirrorSessions(sessions) });
   await app.ready();
   tillId = (await data<{ id: string }>('cash.create_register', tok(L, 'finance'), { clientEventId: randomUUID(), name: 'Caisse comptoir' })).id;
 }, 300_000);
@@ -110,7 +110,7 @@ describe('release-sales: core daily sales workflows', () => {
     expect(order).toMatchObject({ id: orderId, status: 'open', ttcCentimes: 120000 });
     const orderLineId = order.lines[0]!.orderLineId;
 
-    // 3. Delivery note -> post with fresh PIN deducts stock
+    // 3. Delivery note -> post (no PIN since 2026-12-04) deducts stock
     const { id: dnId } = await data<{ id: string }>('deliveries.create', ventes, {
       clientEventId: randomUUID(),
       customerId: L.p.customer,
@@ -118,8 +118,8 @@ describe('release-sales: core daily sales workflows', () => {
       locationId: L.cat.warehouse,
       lines: [{ itemId: L.cat.wood, qty: 5, salesOrderLineId: orderLineId }],
     });
-    expect(await op('deliveries.post', tok(L, 'ventes', false), { deliveryNoteId: dnId })).toMatchObject({ status: 401, body: { code: 'pin_required' } });
-    await data('deliveries.post', ventes, { deliveryNoteId: dnId });
+    // PIN reduction 2026-12-04: posting a delivery note asks no PIN
+    await data('deliveries.post', tok(L, 'ventes', false), { deliveryNoteId: dnId });
     expect(Number(await stockQty(L.cat.wood, L.cat.warehouse))).toBe(beforeStock - 5);
 
     // 4. Invoice from delivery -> Checker approves -> post

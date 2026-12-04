@@ -15,7 +15,7 @@ import { seedContractsCo, type ContractsCo } from '../../db/test/fixtures/contra
 import type { DbPool } from '../src/db.js';
 import type { Session, SessionResolver } from '../src/executor.js';
 import { buildServer } from '../src/server.js';
-import { bearer, poolFor, testConfig } from './helpers.js';
+import { bearer, poolFor, testConfig, mirrorSessions } from './helpers.js';
 
 let t: TestDb;
 let C: ContractsCo;
@@ -54,7 +54,7 @@ beforeAll(async () => {
   C = await seedContractsCo(t, 'BTP Atlas Chantiers (test construction)');
   today = (await t.asAdmin((q) => q<{ d: string }>('SELECT app.today()::text AS d')))[0]!.d;
   pool = poolFor(t, 4);
-  app = buildServer({ db: pool, config: testConfig(), sessions });
+  app = buildServer({ db: pool, config: testConfig(), sessions: mirrorSessions(sessions) });
   await app.ready();
 }, 300_000);
 

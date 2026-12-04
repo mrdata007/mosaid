@@ -9,6 +9,7 @@
 //   - rate limits trip and recover (per connection per minute).
 import { Writable } from 'node:stream';
 import type { FastifyInstance } from 'fastify';
+import { PIN_OPS_FROZEN } from '@erp/contract';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { seedCompany, seedPartners, type SeededCompany } from '../../db/src/seed.js';
 import { createTestDb, type TestDb } from '../../db/src/testing.js';
@@ -93,6 +94,8 @@ describe('tool allow-list (meta)', () => {
         // 0224: the only internal ops allowed are MCP_INTERNAL_OPS (read-only, not public).
         const e = REGISTRY.get(name) ?? ((MCP_INTERNAL_OPS as readonly string[]).includes(name) ? INTERNAL_REGISTRY.get(name) : undefined);
         expect([tool, name, Boolean(e), e?.op.stepUp]).toEqual([tool, name, true, false]);
+        // PIN reduction 2026-12-04: no tool maps an op the database gates (pinGate) nor any op that asked a PIN before
+        expect([tool, name, e?.op.pinGate, PIN_OPS_FROZEN.has(name)]).toEqual([tool, name, undefined, false]);
         if (!isRead(name)) writes.add(name);
       }
     }

@@ -45,7 +45,7 @@ import { buildServer } from '../../src/server.js';
 import { runVoiceTool, voiceToolDeps, voiceToolSet } from '../../src/voice-chat/tools.js';
 import { adminApp, call as adminCall, login as staffLogin, newStaff, type AdminApp } from '../admin-helpers.js';
 import { codeFor, countingHasher, ownerPhone, PEPPER, post, type Phone } from '../auth-helpers.js';
-import { bearer, poolFor, testConfig } from '../helpers.js';
+import { bearer, poolFor, testConfig, mirrorSessions } from '../helpers.js';
 import { Browser as McpBrowser, link, MCP, modern, toolText } from '../mcp-helpers.js';
 
 const ORIGIN = 'https://app.test.ma';
@@ -195,7 +195,7 @@ beforeAll(async () => {
     logStream: new Writable({ write: (_c, _e, cb) => cb() }),
   });
   await real.ready();
-  fake = buildServer({ db: pool, config: testConfig({ filesDir: dir, filesMasterKey: masterKey }), sessions });
+  fake = buildServer({ db: pool, config: testConfig({ filesDir: dir, filesMasterKey: masterKey }), sessions: mirrorSessions(sessions) });
   await fake.ready();
   adm = await adminApp(pool);
   explCookie = await staffLogin(adm.app, t, await newStaff(t, 'chain06_expl', 'exploitation', { temporary: false }));
@@ -346,14 +346,20 @@ describe('a) shared device: the next person never inherits the PIN window or the
     // C's window counts from C's own PIN: age it past 60 minutes. A's fresh step-up must not carry over.
     await sql(`UPDATE auth.sessions SET pin_verified_at = now() - interval '61 minutes', step_up_renewed_at = NULL
                 WHERE company_id = $1 AND shared AND revoked_at IS NULL AND user_id = $2`, [S.co.companyId, people.C.id]);
-    expect(await tablet.post('/v1/op/supplier_payments.record', payBody(30000))).toMatchObject({ status: 401, body: { code: 'pin_required' } });
+    // PIN reduction 2026-12-04: a supplier payment asks the PIN above 10 000 DH (database gate). Above it, C's aged PIN is
+    // refused; A's PIN does not step C up.
+    expect(await tablet.post('/v1/op/supplier_payments.record', payBody(1_000_001))).toMatchObject({ status: 401, body: { code: 'pin_required' } });
     expect((await tablet.post('/v1/auth/step-up', { pin: PIN_A })).status).toBe(401);
-    expect(await tablet.post('/v1/op/supplier_payments.record', payBody(30000))).toMatchObject({ status: 401, body: { code: 'pin_required' } });
+    expect(await tablet.post('/v1/op/supplier_payments.record', payBody(1_000_001))).toMatchObject({ status: 401, body: { code: 'pin_required' } });
     expect((await tablet.post('/v1/auth/step-up', { pin: PIN_C })).status).toBe(200);
+    // The database gate follows the executor's rule: C's own PIN, typed now on the shared tablet, is fresh, so the
+    // above-threshold payment passes (10 000,01 DH, an advance with no allocation: the bill is only 600 DH).
+    const big = await tablet.post('/v1/op/supplier_payments.record', { ...payBody(1_000_001), allocations: [] });
+    expect(big.status, JSON.stringify(big.body)).toBe(200);
     const before = await lastSeq(S.co.companyId);
     const paid = await tablet.post('/v1/op/supplier_payments.record', payBody(30000));
     expect(paid.status, JSON.stringify(paid.body)).toBe(200);
-    expect((await supplierPayments()).map((p) => [p.amount, p.created_by])).toEqual([['30000', people.A.id], ['30000', people.C.id]]);
+    expect((await supplierPayments()).map((p) => [p.amount, p.created_by])).toEqual([['30000', people.A.id], ['1000001', people.C.id], ['30000', people.C.id]]);
     expect(await linesAfter(S.co.companyId, before)).toEqual([
       [expect.stringMatching(/^4411/), 30000, 0],
       [expect.stringMatching(/^5141/), 0, 30000],

@@ -292,27 +292,26 @@ describe('M-MP-31 décompte', () => {
     expect(flat(within(lines).getByRole('cell', { name: 'Terrassement' }).closest('tr')!.textContent)).toContain(money(7));
   });
 
-  it('"Créer la facture" asks the PIN; the retry carries the same clientEventId; the invoice button appears', async () => {
-    const { user, calls } = renderAt(`/a/marches/decomptes/${decompteId(504)}`, { first: [failure(decomptesCreateInvoice, 401, 'pin_required')] });
+  it('"Créer la facture": no PIN since the 2026-12-04 reduction (a DRAFT invoice); one call; the invoice button appears', async () => {
+    const { user, calls } = renderAt(`/a/marches/decomptes/${decompteId(504)}`);
     await user.click(await screen.findByRole('button', { name: 'Créer la facture' }, { timeout: 15_000 }));
     const d = await screen.findByRole('dialog', { name: 'Créer la facture du décompte' });
     expect(within(d).getByText(/retenue de garantie \(3423\).*RAS de TVA sur attestation \(art\. 117/)).toBeInTheDocument();
     // the period figures are the server's (buyer side): 150 000,00 HT, 180 000,00 TTC
     expect(flat(d.textContent)).toContain(money(15_000_000));
     expect(flat(d.textContent)).toContain(money(18_000_000));
+    expect(within(d).queryByText(/code PIN/)).toBeNull();
     await user.click(within(d).getByRole('button', { name: 'Créer la facture' }));
-    await user.type(await screen.findByLabelText(/^Code PIN/), '482913');
-    await user.click(screen.getByRole('button', { name: 'Valider' }));
     await screen.findByText('Facture brouillon créée.');
+    expect(screen.queryByLabelText(/^Code PIN/)).toBeNull();
     const sent = calls(decomptesCreateInvoice.name).map((c) => c.input as OpInput<typeof decomptesCreateInvoice>);
-    expect(sent).toHaveLength(2);
-    expect(sent[1]).toEqual({ clientEventId: expect.stringMatching(/^[0-9a-f-]{36}$/), decompteId: decompteId(504), invoiceDate: null });
-    expect(sent[1]!.clientEventId).toBe(sent[0]!.clientEventId);
+    expect(sent).toHaveLength(1);
+    expect(sent[0]).toEqual({ clientEventId: expect.stringMatching(/^[0-9a-f-]{36}$/), decompteId: decompteId(504), invoiceDate: null });
     expect(await screen.findByRole('link', { name: /Facture\s*1/ })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Créer la facture' })).toBeNull();
   });
 
-  it('a cancelled PIN writes nothing and says so', async () => {
+  it('a refused PIN is still said plainly if a server ever asks it (the generic 401 path); nothing is written', async () => {
     const { user, calls } = renderAt(`/a/marches/decomptes/${decompteId(504)}`, { first: [failure(decomptesCreateInvoice, 401, 'pin_required')] });
     await user.click(await screen.findByRole('button', { name: 'Créer la facture' }, { timeout: 15_000 }));
     const d = await screen.findByRole('dialog', { name: 'Créer la facture du décompte' });

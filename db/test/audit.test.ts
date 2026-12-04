@@ -238,6 +238,7 @@ export const AUDITED_TABLES = [
 
 // Tables with money columns that are deliberately NOT audited, and why.
 const NOT_AUDITED: Record<string, string> = {
+  pin_free_totals: 'a running counter per person, family and day written only by the PIN gates (1320); the money ops it counts are audited',
   cost_basis_switch_lines: 'append-only immutable justification rows written once by the audited cost_basis_switches row (0728)',
   cost_basis_switch_project_adjustments: 'append-only immutable open-project adjustments written once by the audited cost_basis_switches row (0728)',
   import_job_rows: 'temporary staging, expires with the source cells; posted customer invoices and supplier bills have their own audit records',

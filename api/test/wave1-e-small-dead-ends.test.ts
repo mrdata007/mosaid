@@ -13,7 +13,7 @@ import { seedInvoicing, type InvoicingCo } from '../../db/test/fixtures/invoicin
 import type { DbPool } from '../src/db.js';
 import type { Session, SessionResolver } from '../src/executor.js';
 import { buildServer } from '../src/server.js';
-import { bearer, poolFor, testConfig } from './helpers.js';
+import { bearer, poolFor, testConfig, mirrorSessions } from './helpers.js';
 
 let t: TestDb;
 let L: InvoicingCo;
@@ -56,7 +56,7 @@ beforeAll(async () => {
   L = await seedInvoicing(t, 'Wave1E API');
   pool = poolFor(t, 4);
   dir = mkdtempSync(join(tmpdir(), 'erp-wave1e-'));
-  app = buildServer({ db: pool, config: testConfig({ filesDir: dir }), sessions });
+  app = buildServer({ db: pool, config: testConfig({ filesDir: dir }), sessions: mirrorSessions(sessions) });
   await app.ready();
 });
 
@@ -124,12 +124,9 @@ describe('Wave 1 Group E API flows', () => {
     const fin = tok(L, 'finance');
     const ventes = tok(L, 'ventes');
 
-    const stale = await op('payments.record', tok(L, 'finance', false), {
-      clientEventId: randomUUID(), customerId: L.p.customer, method: 'cash', amountCentimes: 100, paidOn: '2026-03-05',
-    });
-    expect(stale.body.code).toBe('pin_required');
     expect(await t.db.query('SELECT id FROM cash_registers WHERE company_id=$1', [L.co.companyId])).toEqual([]);
-    const p1 = await op<{ id: string }>('payments.record', fin, {
+    // PIN reduction 2026-12-04: money in asks no PIN: a 61-minute-old PIN records it
+    const p1 = await op<{ id: string }>('payments.record', tok(L, 'finance', false), {
       clientEventId: randomUUID(),
       customerId: L.p.customer,
       method: 'cash',

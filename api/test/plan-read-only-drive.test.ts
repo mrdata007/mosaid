@@ -11,7 +11,7 @@ import { mapDbError } from '../src/errors.js';
 import { applyPlanGate, inTransaction, setUserContext, type Session, type SessionResolver } from '../src/executor.js';
 import { REGISTRY } from '../src/registry/index.js';
 import { buildServer } from '../src/server.js';
-import { bearer, poolFor, testConfig } from './helpers.js';
+import { bearer, poolFor, testConfig, mirrorSessions } from './helpers.js';
 
 let t: TestDb;
 let A: InvoicingCo;
@@ -30,7 +30,7 @@ beforeAll(async () => {
   A = await seedInvoicing(t, 'Atelier RO');
   contexts.set('owner', { userId: A.co.userIds.owner, companyId: A.co.companyId, deviceId: A.co.deviceId, isShop: false });
   pool = poolFor(t, 4);
-  app = buildServer({ db: pool, config: testConfig(), sessions });
+  app = buildServer({ db: pool, config: testConfig(), sessions: mirrorSessions(sessions) });
   await app.ready();
   await t.asAdmin((q) => q(`UPDATE companies SET plan_state = 'trial', trial_ends_on = app._casablanca_day(now()) - 5 WHERE id = $1`, [A.co.companyId]));
 });

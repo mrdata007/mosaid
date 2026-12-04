@@ -23,6 +23,7 @@ import type { DbPool } from '../src/db.js';
 import type { Session, SessionResolver } from '../src/executor.js';
 import { wrapKey } from '../src/files/crypto.js';
 import type { Guard } from '../src/op-registry.js';
+import { PIN_OPS_FROZEN } from '@erp/contract';
 import { REGISTRY } from '../src/registry/index.js';
 import { buildServer } from '../src/server.js';
 import { authApp, codeFor, enrolAndLogin, newSecret, ownerPhone, post, type AuthApp } from './auth-helpers.js';
@@ -52,7 +53,16 @@ const contexts = new Map<string, { ctx: Omit<Session, 'pinVerifiedAt'>; fresh: b
 const sessions: SessionResolver = async (_conn, token) => {
   const c = contexts.get(token);
   if (!c) return null;
+  if (NEVER_PIN.has(token)) return { ...c.ctx, pinVerifiedAt: null };
   return { ...c.ctx, pinVerifiedAt: c.ctx.isShop ? null : new Date(Date.now() - (c.fresh ? 0 : 61 * 60_000)) };
+};
+/** PIN reduction sweeps: a personal session on which no PIN was ever typed (pin_verified_at null). */
+const NEVER_PIN = new Set<string>();
+const neverTok = (c: SeededCompany, role: Role): string => {
+  const k = `${c.companyId}.${role}.never`;
+  contexts.set(k, { ctx: { userId: c.userIds[role], companyId: c.companyId, deviceId: c.deviceId, isShop: false }, fresh: false });
+  NEVER_PIN.add(k);
+  return k;
 };
 const tok = (c: SeededCompany, role: Role, fresh = true): string => {
   const k = `${c.companyId}.${role}.${fresh}`;
@@ -1513,7 +1523,8 @@ describe('Task 4 cases through the API', () => {
     expect(await op('roles.create', tok(A, 'owner', false), { name: 'Y' })).toEqual({ status: 401, body: { code: 'pin_required' } });
     for (const e of REGISTRY.values()) {
       if (e.op.name.startsWith('people.') || e.op.name.startsWith('roles.')) {
-        expect([e.op.name, e.op.stepUp]).toEqual([e.op.name, !e.op.name.endsWith('.list') && e.op.name !== 'roles.assignable']);
+        // PIN reduction 2026-12-04: renaming a person or a role asks no PIN (a spelling fix, audited)
+        expect([e.op.name, e.op.stepUp]).toEqual([e.op.name, !e.op.name.endsWith('.list') && !['roles.assignable', 'people.rename', 'roles.rename'].includes(e.op.name)]);
       }
     }
   });
@@ -1616,6 +1627,41 @@ describe('matrix through the API: every op x every template role = its declared 
       // ~270 ops per role since 0066: over the 30 s default on a loaded machine (as db permission-matrix).
     }, 120_000);
   }
+});
+
+// PIN reduction (2026-12-04): every op that asked a PIN before, with its own sample body, through the API.
+describe('PIN reduction sweeps over the registry (owner of company A)', () => {
+  const dropped = () => [...REGISTRY.values()].filter((e) => PIN_OPS_FROZEN.has(e.op.name) && !e.op.stepUp && e.op.pinGate === undefined);
+  const kept = () => [...REGISTRY.values()].filter((e) => e.op.stepUp);
+
+  it('DROP: no PIN ever typed -> never 401 pin_required (the op runs or answers its business code); still 403 for a role without the right', async () => {
+    expect(dropped().length).toBe(44);
+    const asked: string[] = [];
+    const notRefused: string[] = [];
+    for (const e of dropped()) {
+      const res = await op(e.op.name, neverTok(A, 'owner'), await BODIES[e.op.name]!());
+      expect([e.op.name, res.status === 500 || res.body.code === 'invalid_input']).toEqual([e.op.name, false]);
+      if (res.status === 401) asked.push(`${e.op.name}:${res.body.code}`);
+      // the PIN was not the only lock: a template role the guard refuses is still refused, without a PIN too
+      const other = ROLES.find((r) => !allowedFor(r, e.guard));
+      if (other) {
+        const denied = await op(e.op.name, neverTok(A, other), await BODIES[e.op.name]!());
+        if (!(denied.status === 403 && denied.body.code === 'forbidden_role')) notRefused.push(`${e.op.name}:${other}:${denied.status} ${denied.body.code}`);
+      }
+    }
+    expect(asked).toEqual([]);
+    expect(notRefused).toEqual([]);
+  }, 240_000);
+
+  it('KEEP: every stepUp op -> 401 pin_required with no PIN ever typed and with a 61-minute-old PIN, before its SQL runs', async () => {
+    const got: Record<string, string> = {};
+    for (const e of kept()) {
+      const never = await op(e.op.name, neverTok(A, 'owner'), await BODIES[e.op.name]!());
+      const stale = await op(e.op.name, tok(A, 'owner', false), await BODIES[e.op.name]!());
+      got[e.op.name] = `${never.status} ${never.body.code} / ${stale.status} ${stale.body.code}`;
+    }
+    expect(got).toEqual(Object.fromEntries(kept().map((e) => [e.op.name, '401 pin_required / 401 pin_required'])));
+  }, 240_000);
 });
 
 describe('delegated admin round trip with real logins', () => {

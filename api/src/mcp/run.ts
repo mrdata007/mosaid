@@ -3,7 +3,7 @@
 // registry ops through runOp. `ops` is the tool's allow-list (an op outside it throws before any
 // database work); the union of every tool's list is TOOL_OPS in tools.ts (pinned by a test).
 import type { AuthInfo, CallToolResult } from '@modelcontextprotocol/server';
-import { isPayrollOp } from '@erp/contract';
+import { isPayrollOp, PIN_OPS_FROZEN } from '@erp/contract';
 import type { McpConfig } from '../config.js';
 import type { DbPool } from '../db.js';
 import { ApiError, mapDbError } from '../errors.js';
@@ -14,6 +14,16 @@ import { authTx, connectorContext } from '../oauth/store.js';
 import { beginCall, endCall, fingerprint, summary } from './audit.js';
 import { capAnswer, errorSentence } from './format-fr.js';
 import { connectorSessions } from './session.js';
+
+/**
+ * A connector, voice or AI tool never runs an op that asks a PIN in any form (PIN reduction 2026-12-04): stepUp (the
+ * executor's PIN), pinGate (the database decides the PIN: amount / once / when) or any name of PIN_OPS_FROZEN (every op
+ * that asked a PIN before the reduction, so a DROP never opens an op here by accident). The database gate is the second
+ * lock: it raises pin_required on the AI channel at any amount.
+ */
+export function pinOp(name: string, entry: RegistryEntry): boolean {
+  return entry.op.stepUp || entry.op.pinGate !== undefined || PIN_OPS_FROZEN.has(name);
+}
 
 export interface ToolDeps {
   pool: DbPool;
@@ -72,7 +82,7 @@ export async function runReadTool(
   const sessions = deps.host ? deps.host.sessions({ readOnly: true }) : connectorSessions(deps.mcp, { readOnly: true });
   const call: OpCall = async (name, input) => {
     const entry = deps.registry.get(name);
-    if (isPayrollOp(name) || !ops.includes(name) || !entry || entry.op.stepUp) throw new Error('op_not_mapped');
+    if (isPayrollOp(name) || !ops.includes(name) || !entry || pinOp(name, entry)) throw new Error('op_not_mapped');
     const parsed = entry.op.input.safeParse(input);
     if (!parsed.success) throw new ApiError(400, 'invalid_input');
     used.push(name);
@@ -255,7 +265,7 @@ export async function runDraftTool(
   const sessions = draftSessions(deps.mcp);
   const call: OpCall = async (name, input) => {
     const entry = deps.registry.get(name);
-    if (isPayrollOp(name) || !ops.includes(name) || !entry || entry.op.stepUp) throw new Error('op_not_mapped');
+    if (isPayrollOp(name) || !ops.includes(name) || !entry || pinOp(name, entry)) throw new Error('op_not_mapped');
     const parsed = entry.op.input.safeParse(input);
     if (!parsed.success) throw new ApiError(400, 'invalid_input');
     used.push(name);

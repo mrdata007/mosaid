@@ -14,7 +14,7 @@ import type { DbPool } from '../src/db.js';
 import type { Session, SessionResolver } from '../src/executor.js';
 import { webCookies } from '../src/http.js';
 import { buildServer } from '../src/server.js';
-import { bearer, poolFor, testConfig } from './helpers.js';
+import { bearer, poolFor, testConfig, mirrorSessions } from './helpers.js';
 
 let t: TestDb;
 let pool: DbPool;
@@ -58,7 +58,7 @@ beforeAll(async () => {
   A = await seedCompany(t, 'Atelier API Block B');
   await seedCatalog(t, A.companyId);
   pool = poolFor(t, 4);
-  app = buildServer({ db: pool, config: testConfig({ financeAgent: 'test', cookieSecure: false }), sessions });
+  app = buildServer({ db: pool, config: testConfig({ financeAgent: 'test', cookieSecure: false }), sessions: mirrorSessions(sessions) });
   await app.ready();
 });
 

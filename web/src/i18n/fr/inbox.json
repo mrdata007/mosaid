@@ -228,7 +228,7 @@
   },
   "draftDialog": {
     "title": "Créer le brouillon",
-    "bill": "Mosaid crée une facture fournisseur en brouillon avec ce document. Rien n'est validé : la facture se confirme dans Achats avec le code PIN.",
+    "bill": "Mosaid crée une facture fournisseur en brouillon avec ce document. Rien n'est validé : la facture se confirme dans Achats.",
     "receipt": "Mosaid crée une réception en brouillon avec ce document. Le stock ne change pas avant sa validation dans Achats.",
     "supplier": "Fournisseur",
     "matched": "Fournisseur reconnu : {{name}}",

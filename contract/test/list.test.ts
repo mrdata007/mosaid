@@ -69,12 +69,14 @@ describe('ListQuery (quotes.list)', () => {
     expect(sales.filter((o) => o.stepUp).map((o) => o.name).sort()).toEqual([
       'checks.decide_company_legal',
       'checks.decide_many',
-      'customers.set_credit',
-      'customers.set_credit_hold',
-      'deliveries.cancel',
-      'deliveries.post',
-      'invoices.post',
       'vat.save_rate',
+    ]);
+    // PIN reduction 2026-12-04: posting is daily work (no PIN); the credit limit above 50 000 DH, lifting a hold and cancelling
+    // a POSTED note ask it in the database
+    expect(sales.filter((o) => o.pinGate).map((o) => [o.name, o.pinGate]).sort()).toEqual([
+      ['customers.set_credit', 'amount'],
+      ['customers.set_credit_hold', 'when'],
+      ['deliveries.cancel', 'when'],
     ]); // 0165: credit limit; 0186: credit hold; 0217: VAT rates; L2: bulk check decisions; 0774: company_legal approval (switches on official invoicing; single checks.decide stays PIN-free for customer/supplier)
     expect(sales.some((o) => o.shop)).toBe(false);
   });

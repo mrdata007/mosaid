@@ -33,7 +33,8 @@ export const stockPost = defineOp({
 
 // ---- Inventaire writes (0054: the existing functions wrapped for an idempotent clientEventId, as the
 // money writes; the same id with other content -> invalid_event). Every one moves stock or its value:
-// PIN step-up. Not for shop phones (stock.post / stock.correct are not shop-safe).
+// PIN: stock.revalue / stock.reverse keep stepUp; stock.transfer(_batch) none; stock.scrap / stock.count ask it in
+// the database above a value at cost (pinGate amount, 1320). Not for shop phones (stock.post / stock.correct are not shop-safe).
 
 /**
  * stock.post. Move a quantity between two locations of the company (app.transfer_stock), at CMUP.
@@ -45,7 +46,6 @@ export const stockTransfer = defineOp({
   name: 'stock.transfer',
   input: z.strictObject({ clientEventId: Id, itemId: Id, fromLocationId: Id, toLocationId: Id, batchId: Id.nullable().default(null), qtyBase: PositiveQty }),
   output: z.strictObject({ transferId: Id }),
-  stepUp: true,
 });
 
 /**
@@ -69,7 +69,6 @@ export const stockTransferBatch = defineOp({
     note: z.string().trim().max(500).nullable().optional(),
   }),
   output: z.strictObject({ transferId: Id }),
-  stepUp: true,
 });
 
 /**
@@ -91,7 +90,7 @@ export const stockScrap = defineOp({
     pv: StockDestructionPV.optional(),
   }).refine((i) => (i.kind === 'destruction') === (i.pv !== undefined), { path: ['pv'] }),
   output: z.strictObject({ transferId: Id }),
-  stepUp: true,
+  pinGate: 'amount',
 });
 
 /**
@@ -136,7 +135,7 @@ export const stockCount = defineOp({
     countedQtyBase: z.number().min(0).max(99_999_999_999),
   }),
   output: z.strictObject({ movementId: Id.nullable() }),
-  stepUp: true,
+  pinGate: 'amount',
 });
 
 export const STOCK_OPS = [stockPost, stockTransfer, stockTransferBatch, stockScrap, stockRevalue, stockReverse, stockCount] as const;

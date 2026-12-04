@@ -16,7 +16,7 @@ import type { DbPool } from '../src/db.js';
 import type { Session, SessionResolver } from '../src/executor.js';
 import { REGISTRY } from '../src/registry/index.js';
 import { buildServer } from '../src/server.js';
-import { bearer, poolFor, testConfig } from './helpers.js';
+import { bearer, poolFor, testConfig, mirrorSessions } from './helpers.js';
 
 let t: TestDb;
 let L: InvoicingCo;
@@ -113,7 +113,7 @@ beforeAll(async () => {
   });
   contexts.set('shop', { userId: shopUser, companyId: L.co.companyId, deviceId: L.co.deviceId, isShop: true });
   pool = poolFor(t, 4);
-  app = buildServer({ db: pool, config: testConfig(), sessions });
+  app = buildServer({ db: pool, config: testConfig(), sessions: mirrorSessions(sessions) });
   await app.ready();
 
   // A: draft by the owner. B: sent, late, 4 of 10 wood received, nothing billed. C: sent, all received

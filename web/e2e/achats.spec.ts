@@ -4,12 +4,12 @@
 // history of a product, Analyse des achats; A3d: printed numbers, the activity clock, the late tile, priced lines
 // (an older typed line read only), Créer une facture, Aperçu and the receipts of one order.
 import { expect, test, type Page } from './settled';
-import { locationsList, receiptsPost } from '@erp/contract';
-import { failure, fixture } from '../src/api/transport';
+import { locationsList } from '@erp/contract';
+import { fixture } from '../src/api/transport';
 import { INV_LOCATIONS } from '../src/apps/inventaire/fixtures';
 import { FORM_POS } from '../src/apps/achats/fixtures';
 import { DEMO_ITEMS } from '../src/apps/ventes/fixtures';
-import { mockApi, signedIn } from './mock-api';
+import { mockApi } from './mock-api';
 
 const BUYER = ['sales.view', 'partners.view', 'partners.edit', 'catalog.edit', 'purchases.view', 'purchases.draft', 'purchases.manage', 'purchases.post', 'purchase_prices.view', 'supplier_payments.view'];
 
@@ -125,12 +125,11 @@ test.describe('A-03 order form', () => {
     await expect(page.locator('.o-list tbody').getByRole('row')).toHaveCount(2);
   });
 
-  test('Recevoir les produits with the PIN: partial, one event id across the PIN retry; Reçu 1 opens the receipt', async ({ page }) => {
+  test('Recevoir les produits without a PIN (2026-12-04): partial, one call; Reçu 1 opens the receipt', async ({ page }) => {
     const seen = await mockApi(page, {
       permissions: BUYER,
-      routes: { ...signedIn, 'POST /v1/auth/step-up': { status: 200, body: { ok: true } } },
       // W2-C: the store the goods go into (the default depot first; Rebut is never offered)
-      first: [failure(receiptsPost, 401, 'pin_required'), fixture(locationsList, INV_LOCATIONS)],
+      first: [fixture(locationsList, INV_LOCATIONS)],
     });
     await page.goto(`/a/achats/bons/${FORM_POS.late}`);
     await page.getByRole('button', { name: 'Recevoir les produits' }).click();
@@ -143,12 +142,10 @@ test.describe('A-03 order form', () => {
     await expect(dialog.getByRole('combobox', { name: 'Emplacement de destination' })).toHaveValue(INV_LOCATIONS[0]!.id);
     await expect(page).toHaveScreenshot('recevoir-les-produits.png');
     await dialog.getByRole('button', { name: 'Valider la réception' }).click();
-    await page.getByLabel(/^Code PIN/).fill('482913');
-    await page.getByRole('button', { name: 'Valider', exact: true }).click();
     await expect(dialog).toHaveCount(0);
+    await expect(page.getByLabel(/^Code PIN/)).toHaveCount(0);
     const posts = seen.filter((r) => r.path === '/v1/op/receipts.post').map((r) => r.body as { clientEventId: string });
-    expect(posts).toHaveLength(2);
-    expect(new Set(posts.map((p) => p.clientEventId)).size).toBe(1);
+    expect(posts).toHaveLength(1);
     await page.locator('.o-smart', { hasText: 'Réceptions' }).click();
     await expect(page).toHaveURL(/\/a\/achats\/receptions\//);
     await expect(page.locator('.o-statusbar__step[aria-current="step"]')).toHaveText('Validé');

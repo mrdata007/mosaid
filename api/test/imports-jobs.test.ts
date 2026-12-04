@@ -198,7 +198,8 @@ describe('runBatch (executor)', () => {
     return c ? { userId: c.userId, companyId: c.companyId, deviceId: c.deviceId, isShop: c.isShop, pinVerifiedAt: c.isShop ? null : new Date(Date.now() - (c.fresh ? 0 : 61 * 60_000)) } : null;
   };
   const create = REGISTRY.get('customers.create')!;
-  const packSwitch = REGISTRY.get('company.set_construction_pack')!;
+  // A KEEP (stepUp) owner switch; company.set_construction_pack lost its PIN in the 2026-12-04 reduction.
+  const packSwitch = REGISTRY.get('company.set_customer_portal')!;
   // probes: a data exception (22012) and an unknown function (42883), as a line's step would raise them
   const probeOp = (name: string) => defineOp({ name, input: z.strictObject({}), output: z.unknown() });
   const divByZero = registerOp(probeOp('probe.div_zero'), { sql: `SELECT 1 / (SELECT 0) AS v`, params: () => [], guard: 'member' });

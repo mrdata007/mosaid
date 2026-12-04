@@ -328,7 +328,6 @@ export const ledgerItemNatureSet = defineOp({
   name: 'ledger.item_nature_set',
   input: z.strictObject({ clientEventId: Id, itemId: Id, nature: Nature }),
   output: IdAnswer,
-  stepUp: true,
 });
 
 /** The account (and the VAT deduction) of a supplier bill line that has no item (ledger.setup or purchases.post). */
@@ -336,7 +335,6 @@ export const ledgerBillLineAccountSet = defineOp({
   name: 'ledger.bill_line_account_set',
   input: z.strictObject({ clientEventId: Id, lineId: Id, accountId: Id, vatDeductible: z.boolean().default(true) }),
   output: IdAnswer,
-  stepUp: true,
 });
 
 /**
@@ -356,7 +354,6 @@ export const ledgerDocumentOptionSet = defineOp({
     reference: z.string().trim().min(1).max(300).optional(),
   }),
   output: IdAnswer,
-  stepUp: true,
 });
 
 // ---- VAT withholding (payments.record, PIN) -------------------------------------------------------
@@ -481,7 +478,6 @@ export const ledgerActivateCheck = defineOp({
   name: 'ledger.activate_check',
   input: z.strictObject({ ...ActivationInput }),
   output: LedgerActivationCheck,
-  stepUp: true,
 });
 /**
  * The real activation (owner). Answer = the activation id. A blocking difference -> 409 ledger_mismatch (detail = the
@@ -562,7 +558,7 @@ export const ledgerVatDeclare = defineOp({
   stepUp: true,
 });
 
-/** ledger.setup, PIN. The VAT hidden in an opening open item (kind invoice = customer opening, supplier_invoice = supplier opening), 0 <= vat <= total. document_linked once a declared return counted it. */
+/** ledger.setup, PIN once (pinGate once, 1320: the first opening op asks it, then 7 days free for that person). The VAT hidden in an opening open item (kind invoice = customer opening, supplier_invoice = supplier opening), 0 <= vat <= total. document_linked once a declared return counted it. */
 export const ledgerOpeningVatSet = defineOp({
   name: 'ledger.opening_vat_set',
   input: z.strictObject({
@@ -573,7 +569,7 @@ export const ledgerOpeningVatSet = defineOp({
     rateBp: z.number().int().min(0).max(10000),
   }),
   output: IdAnswer,
-  stepUp: true,
+  pinGate: 'once',
 });
 
 export const LedgerBankReconciliationAccount = z.strictObject({

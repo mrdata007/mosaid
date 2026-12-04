@@ -4,7 +4,8 @@
 // allocated to it; never revenue, never in the sales / purchase analysis or the VAT summary, never
 // numbered by us (no app.post_invoice). Database: app.add_customer_open_item_once /
 // app.add_supplier_open_item_once (0199 wrappers of the 0042 functions; same clientEventId and same
-// content -> the same id, other content -> invalid_event). PIN checked in the last 5 minutes (stepUp).
+// content -> the same id, other content -> invalid_event). PIN once (pinGate once, 1320): the first opening op of a
+// person asks it, then that person is free for 7 days.
 // Answers: partner of another company / unknown -> not_found; amount <= 0 -> invalid_amount; date
 // missing / future -> invalid_date; due date before the date -> invalid_date (customer) /
 // invalid_event (supplier, as 0026); reference already used in the company -> duplicate_document;
@@ -33,7 +34,7 @@ export const customerOpenItemsAdd = defineOp({
   name: 'customer_open_items.add',
   input: z.strictObject({ ...OpeningItem, customerId: Id }),
   output: IdAnswer,
-  stepUp: true,
+  pinGate: 'once',
 });
 
 /** purchases.post. supplierRef: the supplier's own invoice number (optional). */
@@ -41,7 +42,7 @@ export const supplierOpenItemsAdd = defineOp({
   name: 'supplier_open_items.add',
   input: z.strictObject({ ...OpeningItem, supplierId: Id, supplierRef: z.string().trim().min(1).max(100).nullable().default(null) }),
   output: IdAnswer,
-  stepUp: true,
+  pinGate: 'once',
 });
 
 export const OPENING_ITEMS_OPS = [customerOpenItemsAdd, supplierOpenItemsAdd] as const;

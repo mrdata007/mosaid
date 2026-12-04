@@ -13,7 +13,7 @@ import { ApiError, mapDbError } from '../src/errors.js';
 import { runOp, type Session, type SessionResolver } from '../src/executor.js';
 import { INTERNAL_REGISTRY } from '../src/registry/index.js';
 import { buildServer } from '../src/server.js';
-import { bearer, poolFor, testConfig } from './helpers.js';
+import { bearer, poolFor, testConfig, mirrorSessions } from './helpers.js';
 
 let t: TestDb;
 let A: SeededCompany;
@@ -58,9 +58,9 @@ beforeAll(async () => {
   });
   contexts.set(SHOP, { userId: shopUser, companyId: A.companyId, deviceId: A.deviceId, isShop: true, pinVerifiedAt: null });
   pool = poolFor(t, 4);
-  app = buildServer({ db: pool, config: testConfig(), sessions });
+  app = buildServer({ db: pool, config: testConfig(), sessions: mirrorSessions(sessions) });
   await app.ready();
-  appOn = buildServer({ db: pool, config: testConfig({ voiceChat: 'fake' }), sessions });
+  appOn = buildServer({ db: pool, config: testConfig({ voiceChat: 'fake' }), sessions: mirrorSessions(sessions) });
   await appOn.ready();
 });
 

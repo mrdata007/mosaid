@@ -20,7 +20,7 @@ import type { Session, SessionResolver } from '../src/executor.js';
 import { INTERNAL_REGISTRY, REGISTRY } from '../src/registry/index.js';
 import { buildServer } from '../src/server.js';
 import { testTarget } from './fixtures/import-test-target.js';
-import { bearer, poolFor, testConfig } from './helpers.js';
+import { bearer, poolFor, testConfig, mirrorSessions } from './helpers.js';
 import { adminApp, call as adminCall, login as staffLogin, newStaff } from './admin-helpers.js';
 
 let t: TestDb;
@@ -132,10 +132,11 @@ describe('switching the pack', () => {
     site = (await data<{ id: string }>('chantiers.create', owner, { clientEventId: randomUUID(), name: 'Villa Saïss', lots: ['Gros œuvre', 'Peinture'] })).id;
   });
 
-  it('owner only, fresh PIN, never from a shop phone', async () => {
+  it('owner only, no PIN (2026-12-04), never from a shop phone', async () => {
     expect(await call('company.set_construction_pack', tok(C, 'admin'), { on: false })).toEqual({ status: 403, body: { code: 'forbidden_role' } });
     expect(await call('company.set_construction_pack', tok(C, 'ventes'), { on: false })).toEqual({ status: 403, body: { code: 'forbidden_role' } });
-    expect(await call('company.set_construction_pack', tok(C, 'owner', { fresh: false }), { on: false })).toEqual({ status: 401, body: { code: 'pin_required' } });
+    // PIN reduction 2026-12-04: a feature switch, owner only, no PIN: a 61-minute-old PIN sets it (to its current value here).
+    expect(await call('company.set_construction_pack', tok(C, 'owner', { fresh: false }), { on: true })).toEqual({ status: 200, body: { data: { on: true } } });
     expect((await call('company.set_construction_pack', tok(C, 'owner', { shop: true }), { on: false })).status).toBe(403);
     expect(await data<{ constructionPack: boolean }>('me.company', tok(C, 'owner'))).toMatchObject({ constructionPack: true });
   });
@@ -345,7 +346,7 @@ describe('checker subjects', () => {
 describe('the real bordereau import target (T7, tender_lines)', () => {
   it('pack off: pack_off on upload, template, check, run, and on the op; hidden from imports.targets; a general target unchanged; on again: the run works', async () => {
     const { IMPORT_TARGETS } = await import('../src/imports/targets/index.js');
-    const real = buildServer({ db: pool, config: testConfig(), sessions, importTargets: IMPORT_TARGETS });
+    const real = buildServer({ db: pool, config: testConfig(), sessions: mirrorSessions(sessions), importTargets: IMPORT_TARGETS });
     await real.ready();
     try {
       const owner = tok(Z, 'owner');
@@ -394,7 +395,7 @@ describe('the real bordereau import target (T7, tender_lines)', () => {
 describe("the real site opening stock import target (T3b, site_opening_stock)", () => {
   it('pack off: pack_off on upload, template, check, run; absent from imports.targets and imports.list; stock_opening unchanged; on again: the run works', async () => {
     const { IMPORT_TARGETS } = await import('../src/imports/targets/index.js');
-    const real = buildServer({ db: pool, config: testConfig(), sessions, importTargets: IMPORT_TARGETS });
+    const real = buildServer({ db: pool, config: testConfig(), sessions: mirrorSessions(sessions), importTargets: IMPORT_TARGETS });
     await real.ready();
     try {
       const owner = tok(Z, 'owner');

@@ -391,7 +391,7 @@ export const siteRequestsToPurchaseOrder = defineOp({
   output: IdAnswer,
 });
 
-/** stock.post + PIN (+ sees the site). demande -> transfere: one transfer per line, depot -> site store. Returns the request id. */
+/** stock.post (+ sees the site; no PIN since the 2026-12-04 PIN reduction). demande -> transfere: one transfer per line, depot -> site store. Returns the request id. */
 export const siteRequestsToTransfer = defineOp({
   name: 'site_requests.to_transfer',
   input: z.strictObject({
@@ -401,20 +401,18 @@ export const siteRequestsToTransfer = defineOp({
     lines: z.array(z.strictObject({ itemId: Id, batchId: Id.nullable().default(null), qtyBase: PositiveQty })).min(1).max(100),
   }),
   output: IdAnswer,
-  stepUp: true,
 });
 
 // ---- site store ---------------------------------------------------------------------------------
 
-/** stock.post + PIN (+ sees the site). Materials used: out of the site store at CMUP, cost of the project. Returns the movement id. */
+/** stock.post (+ sees the site; no PIN since the 2026-12-04 PIN reduction). Materials used: out of the site store at CMUP, cost of the project. Returns the movement id. */
 export const siteStockUse = defineOp({
   name: 'site_stock.use',
   input: z.strictObject({ clientEventId: Id, projectId: Id, itemId: Id, batchId: Id.nullable().default(null), qtyBase: PositiveQty }),
   output: IdAnswer,
-  stepUp: true,
 });
 
-/** stock.post + PIN (+ sees the site). A count in the site store: one adjustment of (counted - ledger) with the project; same -> movementId null. */
+/** stock.post (+ sees the site; PIN when the adjustment is above 5 000 DH at cost or the day's PIN-free total, pinGate amount, 1320). A count in the site store: one adjustment of (counted - ledger) with the project; same -> movementId null. */
 export const siteStockCount = defineOp({
   name: 'site_stock.count',
   input: z.strictObject({
@@ -425,7 +423,7 @@ export const siteStockCount = defineOp({
     countedQtyBase: z.number().finite().min(0).max(QTY_MAX),
   }),
   output: z.strictObject({ movementId: Id.nullable() }),
-  stepUp: true,
+  pinGate: 'amount',
 });
 
 /**

@@ -38,8 +38,12 @@ describe('A3 contract', () => {
   });
 
   it('allocate / release / owner switches are step-up; allocate needs a positive whole number of centimes', () => {
-    for (const op of [paymentsAllocate, supplierPaymentsAllocate, paymentsReleaseAllocation, supplierPaymentsReleaseAllocation, companySetInvoicingLive, companySetInvoiceNumberFormat]) {
+    for (const op of [companySetInvoicingLive, companySetInvoiceNumberFormat]) {
       expect(op.stepUp, op.name).toBe(true);
+    }
+    // PIN reduction 2026-12-04: matching and undoing a match ask no PIN
+    for (const op of [paymentsAllocate, supplierPaymentsAllocate, paymentsReleaseAllocation, supplierPaymentsReleaseAllocation]) {
+      expect([op.name, op.stepUp, op.pinGate]).toEqual([op.name, false, undefined]);
     }
     const a = { clientEventId: id(), paymentId: id(), documentId: id() };
     expect(paymentsAllocate.input.safeParse({ ...a, amountCentimes: 0 }).success).toBe(false);

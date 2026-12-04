@@ -18,7 +18,7 @@ import type { DbPool } from '../src/db.js';
 import type { Session, SessionResolver } from '../src/executor.js';
 import { parseMasterKey } from '../src/files/crypto.js';
 import { buildServer } from '../src/server.js';
-import { bearer, poolFor, testConfig } from './helpers.js';
+import { bearer, poolFor, testConfig, mirrorSessions } from './helpers.js';
 
 let t: TestDb;
 let C: InvoicingCo;
@@ -91,7 +91,7 @@ beforeAll(async () => {
   });
   dir = mkdtempSync(join(tmpdir(), 'erp-pointage-ops-'));
   pool = poolFor(t, 4);
-  app = buildServer({ db: pool, config: testConfig({ filesDir: dir, filesMasterKey: parseMasterKey(randomBytes(32).toString('base64'), 't1')! }), sessions });
+  app = buildServer({ db: pool, config: testConfig({ filesDir: dir, filesMasterKey: parseMasterKey(randomBytes(32).toString('base64'), 't1')! }), sessions: mirrorSessions(sessions) });
   await app.ready();
   siteA = (await data<{ id: string }>('chantiers.create', tok(C, 'admin'), { clientEventId: randomUUID(), name: 'Villa Erfoud', lots: [] })).id;
   siteB = (await data<{ id: string }>('chantiers.create', tok(C, 'admin'), { clientEventId: randomUUID(), name: 'Dispensaire Rissani', lots: [] })).id;

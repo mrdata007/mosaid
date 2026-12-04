@@ -8,8 +8,8 @@
 // bloqué en banque" from the server, the caution set up and sent to the Checker), M-MP-03 Échéances, Pièces à
 // renouveler, M-MP-90 Configuration, with their baselines (the Checker's side is in verification.spec.ts).
 import { expect, test, type Page } from './settled';
-import { mePermissions, tendersMarkSubmitted } from '@erp/contract';
-import { failure, fixture, type FixtureEntry } from '../src/api/transport';
+import { mePermissions } from '@erp/contract';
+import { fixture, type FixtureEntry } from '../src/api/transport';
 import { chatterServer } from '../src/apps/chatter-fixtures';
 import { companyServer, planFixtures } from '../src/apps/fixtures';
 import { lotId, marchesServer, ROLE_CODES, tenderId, type MarchesServer } from '../src/apps/marches/fixtures';
@@ -102,10 +102,10 @@ test.describe('M-MP-01 / 02 / 10 screens', () => {
 });
 
 test.describe('win path', () => {
-  test('create -> lot -> lines pasted -> papers (orange refused) -> check -> go -> caution -> ready -> filed with PIN', async ({ page }) => {
+  test('create -> lot -> lines pasted -> papers (orange refused) -> check -> go -> caution -> ready -> filed (no PIN since 2026-12-04)', async ({ page }) => {
     test.setTimeout(120_000);
     const mp = marchesServer();
-    const seen = await marches(page, { mp, first: [failure(tendersMarkSubmitted, 401, 'pin_required')] });
+    const seen = await marches(page, { mp });
     await page.goto('/a/marches/appels-offres');
     await page.getByRole('link', { name: 'Nouveau' }).click();
     const create = page.getByRole('dialog', { name: "Nouvel appel d'offres" });
@@ -186,16 +186,15 @@ test.describe('win path', () => {
     await page.reload();
     await expect(page.getByText("Tout est prêt pour marquer l'offre déposée.")).toBeVisible();
 
-    // filed with the PIN
+    // filed: no PIN since the 2026-12-04 PIN reduction, one call
     await page.getByRole('button', { name: 'Marquer déposé' }).click();
     const file = page.getByRole('dialog', { name: "Marquer l'offre déposée" });
     await expect(file.getByText('Caution vérifiée par le Vérificateur')).toBeVisible();
     await file.getByRole('button', { name: 'Marquer déposé' }).click();
-    await page.getByLabel(/^Code PIN/).fill('482913');
-    await page.getByRole('button', { name: 'Valider' }).click();
     await expect(page.getByText('Offre déposée : elle ne peut plus être modifiée.')).toBeVisible();
-    expect(ops(seen, 'tenders.mark_submitted')).toHaveLength(2);
-    expect(ops(seen, 'tenders.mark_submitted')[1]!.body).toEqual({ clientEventId: expect.stringMatching(/^[0-9a-f-]{36}$/), tenderId: id, submittedAtLocal: null, note: null, receiptDocumentId: null });
+    await expect(page.getByLabel(/^Code PIN/)).toHaveCount(0);
+    expect(ops(seen, 'tenders.mark_submitted')).toHaveLength(1);
+    expect(ops(seen, 'tenders.mark_submitted')[0]!.body).toEqual({ clientEventId: expect.stringMatching(/^[0-9a-f-]{36}$/), tenderId: id, submittedAtLocal: null, note: null, receiptDocumentId: null });
     await expect(page.getByRole('button', { name: 'Gagné' })).toBeVisible();
   });
 
@@ -203,7 +202,7 @@ test.describe('win path', () => {
     const mp = marchesServer({ now: '2026-11-20T15:00' });
     mp.approveBid(tenderId(3));
     mp.approveCaution(mp.guarantees.find((x) => x.lotId === lotId(1))!.id);
-    const seen = await marches(page, { mp, first: [failure(tendersMarkSubmitted, 401, 'pin_required')] });
+    const seen = await marches(page, { mp });
     await page.goto(`/a/marches/appels-offres/${tenderId(3)}`);
     await expect(page.getByText(/La date limite est passée/)).toBeVisible();
     await page.getByRole('button', { name: 'Marquer déposé' }).click();
@@ -216,8 +215,6 @@ test.describe('win path', () => {
     await d.getByLabel('Motif de la saisie tardive').fill('Déposé à 9 h 50 sur le portail, saisi au retour au bureau.');
     await d.getByLabel('Reçu du portail').setInputFiles({ name: 'recu-portail.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4 e2e') });
     await d.getByRole('button', { name: 'Enregistrer le dépôt' }).click();
-    await page.getByLabel(/^Code PIN/).fill('482913');
-    await page.getByRole('button', { name: 'Valider' }).click();
     await expect(page.getByText(/Dépôt saisi après la date limite : Déposé à 9 h 50/)).toBeVisible();
     const sent = ops(seen, 'tenders.mark_submitted').at(-1)!.body as { submittedAtLocal: string; receiptDocumentId: string };
     expect(sent.submittedAtLocal).toBe('2026-11-20T09:50');

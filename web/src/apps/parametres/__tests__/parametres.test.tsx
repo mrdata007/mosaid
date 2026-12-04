@@ -695,7 +695,7 @@ describe('0106 company legal details', () => {
 });
 
 describe('0106 people: rename and face', () => {
-  it('Corriger le nom (gear): people.rename after the PIN', async () => {
+  it('Corriger le nom (gear): people.rename without a PIN (2026-12-04 PIN reduction)', async () => {
     const { user, calls } = renderAt(`/a/parametres/utilisateurs/${PERSON.karim}`);
     await screen.findByRole('heading', { name: 'Karim Exemple' });
     await user.click(screen.getByRole('button', { name: 'Actions' }));
@@ -704,11 +704,13 @@ describe('0106 people: rename and face', () => {
     const name = within(dialog).getByLabelText('Nom');
     await user.clear(name);
     await user.type(name, 'Karim Corrigé');
+    expect(within(dialog).queryByText(/code PIN/)).toBeNull();
     await user.click(within(dialog).getByRole('button', { name: 'Enregistrer' }));
-    await typePin(user);
-    await waitFor(() => expect(calls('people.rename')).toHaveLength(2));
-    expect(calls('people.rename')[1]!.input).toEqual({ userId: PERSON.karim, displayName: 'Karim Corrigé' });
     expect(await screen.findByRole('heading', { name: 'Karim Corrigé' })).toBeInTheDocument();
+    // one call, no PIN dialog
+    expect(calls('people.rename')).toHaveLength(1);
+    expect(calls('people.rename')[0]!.input).toEqual({ userId: PERSON.karim, displayName: 'Karim Corrigé' });
+    expect(screen.queryByLabelText(/^Code PIN/)).toBeNull();
   });
 
   it('Changer le visage: the photo is uploaded with kind face, then people.set_face', async () => {
@@ -749,7 +751,7 @@ describe('0106 people: rename and face', () => {
 });
 
 describe('0106 codes d\'inscription', () => {
-  it('the unused links; Annuler le lien asks the PIN, then enrolments.cancel', async () => {
+  it('the unused links; Annuler le lien: enrolments.cancel without a PIN (2026-12-04 PIN reduction)', async () => {
     const { user, calls } = renderAt('/a/parametres/inscriptions');
     expect(await screen.findByText('Téléphone de Hind')).toBeInTheDocument();
     expect(screen.getByText("Téléphone d'atelier 2")).toBeInTheDocument();
@@ -757,11 +759,14 @@ describe('0106 codes d\'inscription', () => {
     await user.click(screen.getByText('Téléphone de Hind'));
     await user.click(await screen.findByRole('button', { name: 'Actions' }));
     await user.click(screen.getByRole('menuitem', { name: 'Annuler le lien' }));
-    await user.click(within(await screen.findByRole('dialog', { name: "Annuler le lien d'inscription" })).getByRole('button', { name: 'Annuler le lien' }));
-    await typePin(user);
-    await waitFor(() => expect(calls('enrolments.cancel')).toHaveLength(2));
-    expect(calls('enrolments.cancel')[1]!.input).toEqual({ enrolmentId: ENROLMENT.hind });
+    const confirm = await screen.findByRole('dialog', { name: "Annuler le lien d'inscription" });
+    expect(within(confirm).queryByText(/code PIN/)).toBeNull();
+    await user.click(within(confirm).getByRole('button', { name: 'Annuler le lien' }));
     expect(await screen.findByText('Lien annulé')).toBeInTheDocument();
+    // one call, no PIN dialog
+    expect(calls('enrolments.cancel')).toHaveLength(1);
+    expect(calls('enrolments.cancel')[0]!.input).toEqual({ enrolmentId: ENROLMENT.hind });
+    expect(screen.queryByLabelText(/^Code PIN/)).toBeNull();
   });
 
   it('a link the caller may not cancel: no button, a plain note', async () => {

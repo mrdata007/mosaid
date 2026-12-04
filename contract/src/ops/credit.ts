@@ -97,15 +97,14 @@ export const customersSetCredit = defineOp({
     maxOverdueDays: z.number().int().min(0).max(3650).nullable(),
   }),
   output: IdAnswer,
-  stepUp: true,
+  pinGate: 'amount',
 });
 
-/** credit.manage, fresh PIN. The company's orange threshold, 1..100 % of the limit (default 80). */
+/** credit.manage (no PIN since the 2026-12-04 PIN reduction). The company's orange threshold, 1..100 % of the limit (default 80). */
 export const companySetCreditWarnPct = defineOp({
   name: 'company.set_credit_warn_pct',
   input: z.strictObject({ pct: z.number().int().min(1).max(100) }),
   output: Ok,
-  stepUp: true,
 });
 
 /**
@@ -139,12 +138,12 @@ export const customersSetCreditHold = defineOp({
     reason: z.string().trim().min(1).max(500),
   }),
   output: IdAnswer,
-  stepUp: true,
+  pinGate: 'when',
 });
 
 /**
  * 0186. sales.own (Ali 2026-11-20): the held customers of the rep's own scope, read-only (status = listed, reason,
- * since in Casablanca text). Another rep's customer never shows. Setting / lifting stays credit.manage + PIN.
+ * since in Casablanca text). Another rep's customer never shows. Setting / lifting stays credit.manage; the PIN only to lift a hold.
  */
 export const repCreditHolds = defineOp({
   name: 'rep.credit_holds',
