@@ -410,7 +410,7 @@
     "title": "Compte bancaire de Mosaid",
     "intro": "Le compte sur lequel tous les clients paient leur abonnement par virement. Les propriétaires le voient dans leur bandeau d’essai.",
     "rib": "RIB",
-    "ribLast4": "se termine par {{last4}}",
+    "ribMasked": "•••• {{last4}}",
     "ribNone": "Aucun RIB enregistré : les propriétaires voient « Contactez Mosaid ».",
     "holder": "Titulaire du compte",
     "bank": "Banque",

@@ -74,7 +74,7 @@ export function PaymentPage() {
             <dt>{t('payment.bank')}</dt>
             <dd>{q.data?.bank ?? t('payment.bankNone')}</dd>
             <dt>{t('payment.rib')}</dt>
-            <dd>{q.data?.last4 ? <bdi dir="ltr">{`•••• ${q.data.last4}`}</bdi> : t('payment.ribNone')}</dd>
+            <dd>{q.data?.last4 ? <bdi dir="ltr">{t('payment.ribMasked', { last4: q.data.last4 })}</bdi> : t('payment.ribNone')}</dd>
           </dl>
           {s.isAdmin && (
             <button type="button" className="o-btn o-btn--primary" onClick={start}>
