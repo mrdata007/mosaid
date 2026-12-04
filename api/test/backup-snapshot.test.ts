@@ -115,7 +115,7 @@ it('keeps the previous pair recoverable after a partial dump or failed Drive val
     };
     await expect(exportBackupPair(db, f.filesDir, f.driveDir, join(f.dbDir, secondDump), master, failedDump)).rejects.toThrow('dump_failed');
 
-    expect(await readdir(f.dbDir)).toEqual([firstDump, firstDump + '.report.json', firstDump + '.sha256']);
+    expect(await readdir(f.dbDir)).toEqual([firstDump, firstDump + '.manifest.json', firstDump + '.report.json', firstDump + '.sha256']);
 
     // The file at this ID now has neither the snapshot's new expected bytes nor its old bytes.
     const changed = Buffer.from('corrupt live content');
@@ -126,7 +126,7 @@ it('keeps the previous pair recoverable after a partial dump or failed Drive val
     expect(mismatch).toMatchObject({ mismatch: 1 });
     expect(await readFile(manifestPath, 'utf8')).toBe(lastManifest);
     expect(await readdir(f.dbDir)).toEqual([
-      firstDump, firstDump + '.report.json', firstDump + '.sha256',
+      firstDump, firstDump + '.manifest.json', firstDump + '.report.json', firstDump + '.sha256',
       secondDump, secondDump + '.report.json', secondDump + '.sha256',
     ]);
     expect(JSON.parse(await readFile(join(f.dbDir, secondDump + '.report.json'), 'utf8'))).toMatchObject({ mismatch: [id] });
@@ -257,6 +257,46 @@ it('retains database backups when Drive configuration or its catalogue fails', a
     expect(JSON.parse(await readFile(target + '.report.json', 'utf8'))).toMatchObject({ code, databaseDump: name });
   }
 });
+
+it('restores two dated pairs with changed, removed, and added files', async () => {
+  const f = await setup();
+  const first = Buffer.from('first night bytes');
+  const second = Buffer.from('second night bytes');
+  const changed = await f.insert(t.db, first.toString());
+  const removed = await f.insert(t.db, 'removed on second night');
+  let added: string | undefined;
+  try {
+    const db = mockSnapshot(t.db, []);
+    const select = async (name: string) => {
+      const manifestPath = join(f.dbDir, name + '.manifest.json');
+      const manifest = JSON.parse(await readFile(manifestPath, 'utf8')) as Manifest;
+      expect(manifest.databaseDump).toBe(name);
+      return { manifestPath, manifest };
+    };
+    await exportBackupPair(db, f.filesDir, f.driveDir, join(f.dbDir, firstDump), master, stubDump);
+    // Simulate the latest paired backup produced before dated manifests were introduced.
+    await rm(join(f.dbDir, firstDump + '.manifest.json'), { force: true });
+    await writeFile(f.path(changed), second);
+    await t.db.query('UPDATE public.files SET bytes = $2, sha256 = $3 WHERE id = $1', [changed, second.length, sha(second)]);
+    await t.db.query('DELETE FROM public.files WHERE id = $1', [removed]);
+    await rm(f.path(removed));
+    added = await f.insert(t.db, 'added on second night');
+    await exportBackupPair(db, f.filesDir, f.driveDir, join(f.dbDir, secondDump), master, stubDump);
+
+    expect(await readFile(join(f.dbDir, secondDump + '.manifest.json'))).toEqual(await readFile(join(f.driveDir, 'manifest.json')));
+    const dst = join(f.dbDir, 'restored');
+    for (const [name, body, otherId] of [[secondDump, second, added], [firstDump, first, removed]] as const) {
+      const { manifestPath, manifest } = await select(name);
+      expect(manifest.files.map((file) => file.id).sort()).toEqual([changed, otherId].sort());
+      expect(await restoreAll(f.driveDir, dst, master, manifestPath)).toMatchObject({ files: 2, restored: 2, present: 0 });
+      expect(await readFile(join(dst, company.companyId, changed))).toEqual(body);
+    }
+    expect(await readFile(join(dst, company.companyId, added), 'utf8')).toBe('added on second night');
+  } finally {
+    await t.db.query('DELETE FROM public.files WHERE id = $1 OR id = $2 OR id = $3', [changed, removed, added ?? removed]);
+  }
+});
+
 
 it('rolls back an invalid exported snapshot before running the dump or reading Drive', async () => {
   const f = await setup();

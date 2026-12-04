@@ -336,10 +336,28 @@ export async function restoreFile(backupDir: string, fileId: string, master: Mas
   const manifest = JSON.parse(await readFile(join(dir, 'manifest.json'), 'utf8')) as Manifest;
   const f = manifest.files.find((x) => x.id === fileId);
   if (!f || !UUID.test(f.companyId)) throw new Error('not_found');
-  const key = backupFileKey(manifest, f, master);
+  return decryptVerifiedBackupFile(createReadStream(backupBlobPath(dir, f)), manifest, f, master);
+}
+
+/** Verify the exact ciphertext that can subsequently be installed by a full restore. */
+export async function readVerifiedBackupFile(
+  dir: string, manifest: Manifest, file: ManifestFile, master: MasterKey,
+): Promise<{ plain: Buffer; ciphertext: Buffer }> {
+  const ciphertext = await readFile(backupBlobPath(dir, file));
+  async function* source() { yield ciphertext; }
+  const plain = await decryptVerifiedBackupFile(source(), manifest, file, master);
+  return { plain, ciphertext };
+}
+
+async function decryptVerifiedBackupFile(
+  source: AsyncIterable<Uint8Array>, manifest: Manifest, file: ManifestFile, master: MasterKey,
+): Promise<Buffer> {
+  const key = backupFileKey(manifest, file, master);
   const parts: Buffer[] = [];
-  for await (const p of decryptStream(createReadStream(backupBlobPath(dir, f)), key, f.id)) parts.push(p);
+  for await (const part of decryptStream(source, key, file.id)) parts.push(part);
   const plain = Buffer.concat(parts);
-  if (plain.length !== f.bytes || createHash('sha256').update(plain).digest('hex') !== f.sha256) throw new Error('restore_mismatch');
+  if (plain.length !== file.bytes || createHash('sha256').update(plain).digest('hex') !== file.sha256) {
+    throw new Error('restore_mismatch');
+  }
   return plain;
 }

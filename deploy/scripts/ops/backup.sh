@@ -3,8 +3,8 @@
 # (deploy/mosaid.sh backup, from the systemd timer). Steps:
 #   1. Database and Drive: drive-backup export-pair holds one read-only snapshot while pg_dump and
 #      the Drive reader run. The custom dump streams through age; Drive blobs stay encrypted.
-#   2. Off the box: rclone copies the dump and checksum, then the encrypted blobs and the paired
-#      latest manifest. No remote = failure (never silently local only).
+#   2. Off the box: rclone copies the dump and checksum, then the encrypted blobs and dated
+#      manifest, then promotes the latest manifest. No remote = failure (never silently local only).
 #   4. Retention: local dumps older than BACKUP_KEEP_LOCAL_DAYS, remote dumps older than
 #      BACKUP_KEEP_REMOTE_DAYS are removed. The Drive copy is never pruned (files never change).
 #   5. Any failure -> exit code != 0 and the alert hook (alert.sh: webhook; e-mail placeholder);
@@ -23,6 +23,47 @@ FAILED=()
 log() { printf '%s backup: %s\n' "$(date -u +%FT%TZ)" "$*"; }
 fail() { FAILED+=("$1"); log "FAILED: $1"; }
 
+# Some remotes cannot compare hashes, even when rclone is given --checksum.
+remote_matches() {
+  rclone cat "$1" 2>/dev/null | cmp -s - "$2"
+}
+
+# A predated paired latest would otherwise lose its Drive metadata on its first promotion.
+preserve_previous_manifest() {
+  local paired="$BACKUP_REMOTE/db/paired" previous rc stamp listing
+  local PREVIOUS_MANIFEST="$1/prior-latest" PREVIOUS_DATED="$1/prior-dated"
+  if rclone copyto "$BACKUP_REMOTE/drive/manifest.json" "$PREVIOUS_MANIFEST" --ignore-times --quiet >/dev/null 2>&1; then
+    previous="$(node -e '
+      const m = JSON.parse(require("node:fs").readFileSync(process.argv[1], "utf8"));
+      if (m.databaseDump === undefined) process.exit(0);
+      if (m.version !== 1 || !Array.isArray(m.files) || typeof m.databaseDump !== "string" ||
+          !/^mosaid-[0-9]{8}T[0-9]{6}Z\.dump\.age$/.test(m.databaseDump)) process.exit(1);
+      process.stdout.write(m.databaseDump);
+    ' "$PREVIOUS_MANIFEST")" || return 1
+  else
+    rc=$?
+    [[ "$rc" == 3 || "$rc" == 4 ]]
+    return $?
+  fi
+  [[ -n "$previous" ]] || return 0
+  if rclone copyto "$paired/$previous.manifest.json" "$PREVIOUS_DATED" --ignore-times --quiet >/dev/null 2>&1; then
+    cmp -s "$PREVIOUS_MANIFEST" "$PREVIOUS_DATED"
+    return $?
+  else
+    rc=$?
+    [[ "$rc" == 3 || "$rc" == 4 ]] || return 1
+  fi
+  listing="$(rclone lsf "$paired" --files-only --max-depth 1 --include "$previous" --include "$previous.sha256" 2>/dev/null)" || return 1
+  if ! grep -Fxq "$previous" <<<"$listing" || ! grep -Fxq "$previous.sha256" <<<"$listing"; then
+    log "previous paired dump or checksum unavailable, no dated marker created"
+    return 0
+  fi
+  stamp="${previous#mosaid-}"
+  touch -d "${stamp:0:4}-${stamp:4:2}-${stamp:6:2} ${stamp:9:2}:${stamp:11:2}:${stamp:13:2} UTC" "$PREVIOUS_MANIFEST" || return 1
+  rclone copyto "$PREVIOUS_MANIFEST" "$paired/$previous.manifest.json" --immutable --checksum --quiet >/dev/null 2>&1 &&
+    remote_matches "$paired/$previous.manifest.json" "$PREVIOUS_MANIFEST"
+}
+
 umask 077
 # Serialize runs on the shared volume until remote publication and status are complete.
 if ! { exec {BACKUP_LOCK_FD}>>/backup/.backup.lock && flock -w 3600 "$BACKUP_LOCK_FD"; }; then
@@ -35,6 +76,12 @@ DUMP="$DB_DIR/mosaid-$STAMP.dump.age"
 NAME="$(basename "$DUMP")"
 PENDING="$DRIVE_DIR/$NAME.manifest.pending"
 REPORT="$DUMP.report.json"
+DATED="$DUMP.manifest.json"
+REMOTE_STAGE=
+cleanup() {
+  rm -f -- "$PENDING"
+  if [[ -n "$REMOTE_STAGE" ]]; then rm -rf -- "$REMOTE_STAGE"; fi
+}
 # No writer can be active here. Restrict cleanup to our temporary directory/file shapes on this volume.
 for directory in "$DB_DIR" "$DRIVE_DIR"; do
   if [[ -d "$directory" ]]; then
@@ -51,12 +98,12 @@ fi
 
 # ---- 1. database and Drive from one snapshot ---------------------------------------------------
 new_dump=false
-if [[ -e "$DUMP" || -L "$DUMP" || -e "$DUMP.sha256" || -L "$DUMP.sha256" || -e "$REPORT" || -L "$REPORT" ]]; then
+if [[ -e "$DUMP" || -L "$DUMP" || -e "$DUMP.sha256" || -L "$DUMP.sha256" || -e "$REPORT" || -L "$REPORT" || -e "$DATED" || -L "$DATED" ]]; then
   fail "backup stamp already exists"
 elif [[ -z "${AGE_RECIPIENT:-}" ]]; then
   fail "AGE_RECIPIENT not set (public key of the backup key pair)"
 else
-  trap 'rm -f -- "$PENDING"' EXIT
+  trap cleanup EXIT
   out="$(cd /srv/api && node_modules/.bin/tsx src/cli/drive-backup.ts export-pair --out "$DRIVE_DIR" --dump "$DUMP" --defer-manifest 2>&1)"
   code=$?
   log "$out"
@@ -78,17 +125,25 @@ fi
 if [[ "$new_dump" == true ]]; then
   if [[ -z "${BACKUP_REMOTE:-}" ]]; then
     fail "BACKUP_REMOTE not set: the database copy stays on this server only"
-  elif ! rclone copy "$DB_DIR" "$BACKUP_REMOTE/db/paired" --include "$NAME" --include "$NAME.sha256" --quiet >/dev/null 2>&1; then
+  elif ! rclone copy "$DB_DIR" "$BACKUP_REMOTE/db/paired" --include "$NAME" --include "$NAME.sha256" --immutable --checksum --quiet >/dev/null 2>&1; then
     fail "rclone copy db"
+  elif ! remote_matches "$BACKUP_REMOTE/db/paired/$NAME.sha256" "$DUMP.sha256"; then
+    fail "remote database checksum sidecar differs or could not be read"
   fi
 fi
 if [[ ${#FAILED[@]} -eq 0 ]]; then
-  if ! node -e 'try { if (JSON.parse(require("node:fs").readFileSync(process.argv[1], "utf8")).databaseDump === process.argv[2]) process.exit(0); } catch {} process.exit(1)' "$PENDING" "$NAME"; then
+  if ! cmp -s "$PENDING" "$DATED" || ! node -e 'try { if (JSON.parse(require("node:fs").readFileSync(process.argv[1], "utf8")).databaseDump === process.argv[2]) process.exit(0); } catch {} process.exit(1)' "$PENDING" "$NAME"; then
     fail "could not pin this run's Drive manifest"
   elif ! rclone copy "$DRIVE_DIR/files" "$BACKUP_REMOTE/drive/files" --exclude '*.partial' --quiet >/dev/null 2>&1; then
     fail "rclone copy drive"
+  elif ! rclone copyto "$DATED" "$BACKUP_REMOTE/db/paired/$NAME.manifest.json" --immutable --checksum --quiet >/dev/null 2>&1; then
+    fail "rclone publish dated manifest"
+  elif ! remote_matches "$BACKUP_REMOTE/db/paired/$NAME.manifest.json" "$DATED"; then
+    fail "remote dated manifest differs or could not be read"
+  elif ! REMOTE_STAGE="$(mktemp -d "$DB_DIR/.snapshot-XXXXXX")" || ! preserve_previous_manifest "$REMOTE_STAGE"; then
+    fail "could not preserve previous Drive manifest (dated backup published)"
   elif ! rclone copyto "$PENDING" "$BACKUP_REMOTE/drive/manifest.json" --ignore-times --quiet >/dev/null 2>&1; then
-    fail "rclone publish manifest"
+    fail "rclone promote latest manifest (dated backup published)"
   elif ! mv -f -- "$PENDING" "$DRIVE_DIR/manifest.json"; then
     fail "could not advance local Drive manifest"
   else

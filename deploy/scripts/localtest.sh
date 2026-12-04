@@ -155,13 +155,18 @@ seed="$("$DEPLOY/mosaid.sh" seed-demo)"
 echo "$seed" | grep -v 'erp-enrol:\|enrol#' || true
 code="$(echo "$seed" | grep -o 'erp-enrol:[A-Za-z0-9_-]*' | cut -d: -f2)"
 files="$("${DC[@]}" run --rm -T ops node /srv/deploy/seed-files.mjs "$code")"
-DRILL_TOKEN="$(echo "$files" | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>console.log(JSON.parse(s).token))")"
-DRILL_FILE_ID="$(echo "$files" | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>console.log(JSON.parse(s).driveFileId))")"
-DRILL_FILE_SHA256="$(echo "$files" | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>console.log(JSON.parse(s).driveSha256))")"
+json_field() { node -e 'const v=JSON.parse(require("node:fs").readFileSync(0,"utf8"))[process.argv[1]]; if(typeof v!=="string" || !v) process.exit(1); console.log(v)' "$1"; }
+DRILL_TOKEN="$(json_field token <<< "$files")"
+DRILL_DOCUMENT_ID="$(json_field documentId <<< "$files")"
+DRILL_FILE_ID="$(json_field driveFileId <<< "$files")"
+DRILL_FILE_SHA256="$(json_field driveSha256 <<< "$files")"
+export DRILL_TOKEN DRILL_DOCUMENT_ID
 echo "uploaded: 1 catalog photo + Drive file $DRILL_FILE_ID (sha256 $DRILL_FILE_SHA256)"
 
 step "5. nightly backup job"
 "$DEPLOY/mosaid.sh" backup
+first_dump="$(docker run --rm -v "$MOSAID_FAKEBOX":/remote:ro "$OPS" cat /remote/drive/manifest.json | json_field databaseDump)"
+[[ "$first_dump" =~ ^mosaid-[0-9]{8}T[0-9]{6}Z\.dump\.age$ ]]
 echo "fake box content:"
 docker run --rm -v "$MOSAID_FAKEBOX":/remote "$OPS" sh -c 'cd /remote && find . -type f | sort | sed "s/^/  /"'
 echo "plain text in the box? (must be empty):"
@@ -176,6 +181,15 @@ if "${DC[@]}" run --rm -T -e BACKUP_MAX_AGE_HOURS=0 ops /srv/deploy/check-backup
   echo "  dead-man check did NOT fire on a stale backup"; exit 1
 fi
 echo "  dead-man check fires on a stale backup (limit 0 h): ok"
+
+step "5a.2. second dated backup after a new Drive document version"
+later="$("${DC[@]}" run --rm -T -e DRILL_TOKEN -e DRILL_DOCUMENT_ID ops node /srv/deploy/seed-files.mjs --next-version)"
+later_file="$(json_field driveFileId <<< "$later")"
+later_sha="$(json_field driveSha256 <<< "$later")"
+[[ "$later_file" != "$DRILL_FILE_ID" && "$later_sha" != "$DRILL_FILE_SHA256" ]]
+"$DEPLOY/mosaid.sh" backup
+second_dump="$(docker run --rm -v "$MOSAID_FAKEBOX":/remote:ro "$OPS" cat /remote/drive/manifest.json | json_field databaseDump)"
+[[ "$second_dump" =~ ^mosaid-[0-9]{8}T[0-9]{6}Z\.dump\.age$ && "$second_dump" != "$first_dump" ]]
 
 step "5b. a failing backup raises the alert (no backup box set; a local webhook receiver)"
 "${DC[@]}" run --rm -T -e BACKUP_REMOTE= -e ALERT_WEBHOOK_URL=http://127.0.0.1:9999/hook ops bash -c '
@@ -212,6 +226,7 @@ name="mosaid-$stamp.dump.age"
 (cd /backup/db && sha256sum -c "$name.sha256")
 (cd /remote/db/paired && sha256sum -c "$name.sha256")
 cmp "/backup/db/$name.sha256" "/remote/db/paired/$name.sha256"
+[[ ! -e "/backup/db/$name.manifest.json" && ! -e "/remote/db/paired/$name.manifest.json" ]]
 node -e 'const report = JSON.parse(require("node:fs").readFileSync(process.argv[1]));
   if (!report.missing.includes(process.env.MISSING_FILE_ID)) process.exit(1)' "/backup/db/$name.report.json"
 [[ "$(sha256sum /backup/drive/manifest.json /remote/drive/manifest.json)" == "$before" ]]
@@ -223,6 +238,8 @@ step "6. restore drill (separate project $DRILL_PROJECT)"
 # Release the source project's network. The fresh project can reach only the shared backup box.
 "${DC[@]}" --profile ops down
 export DRILL_TOKEN DRILL_FILE_ID DRILL_FILE_SHA256
-AGE_IDENTITY_FILE="$LT/backup-key.txt" "$HERE/restore-drill.sh"
+export AGE_IDENTITY_FILE="$LT/backup-key.txt"
+RESTORE_DUMP="$first_dump" DRILL_EXPECT_VERSION=1 "$HERE/restore-drill.sh"
+RESTORE_DUMP= DRILL_EXPECT_VERSION=2 DRILL_FILE_ID="$later_file" DRILL_FILE_SHA256="$later_sha" "$HERE/restore-drill.sh"
 
 step "LOCAL TEST PASSED"

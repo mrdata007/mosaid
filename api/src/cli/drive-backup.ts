@@ -11,11 +11,11 @@
 import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { createReadStream } from 'node:fs';
-import { link, mkdir, mkdtemp, rename, rm, stat, writeFile } from 'node:fs/promises';
+import { copyFile, link, mkdir, mkdtemp, readFile, rename, rm, stat, utimes, writeFile } from 'node:fs/promises';
 import { basename, dirname, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import type { Db } from '../../../db/src/db.js';
-import { backupErrorCode, exportBackup, readBackupMetadata, restoreFile, writeBackupFiles, type BackupIssues, type ExportResult } from '../files/backup.js';
+import { backupErrorCode, exportBackup, readBackupMetadata, restoreFile, writeBackupFiles, type BackupIssues, type ExportResult, type Manifest } from '../files/backup.js';
 import { parseMasterKey, type MasterKey } from '../files/crypto.js';
 import { openAdminDb, requireEnv } from './pg-db.js';
 
@@ -31,6 +31,41 @@ const dumpNightlySnapshot: DumpSnapshot = (snapshot, out) => new Promise<void>((
     else reject(Object.assign(new Error('pg_dump or age'), { code: signal ?? ('DUMP_EXIT_' + code) }));
   });
 });
+
+async function preservePreviousManifest(drive: string, dbDir: string, stage: string): Promise<void> {
+  const prior = await readFile(join(drive, 'manifest.json')).catch((error: NodeJS.ErrnoException) => {
+    if (error.code === 'ENOENT') return undefined;
+    throw error;
+  });
+  if (!prior) return;
+  const manifest = JSON.parse(prior.toString('utf8')) as Manifest;
+  const name = manifest.databaseDump;
+  if (name === undefined) return;
+  if (manifest.version !== 1 || typeof name !== 'string' || !DUMP_NAME.test(name) || !Array.isArray(manifest.files)) {
+    throw new Error('invalid_previous_manifest');
+  }
+  const dump = join(dbDir, name);
+  const dated = dump + '.manifest.json';
+  try {
+    const existing = await readFile(dated);
+    if (!existing.equals(prior)) throw new Error('previous_dated_manifest_conflict');
+    return;
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
+  }
+  const available = await stat(dump).then(async (info) => {
+    const checksum = await stat(dump + '.sha256');
+    return info.isFile() && checksum.isFile() ? info : undefined;
+  }).catch((error: NodeJS.ErrnoException) => {
+    if (error.code === 'ENOENT') return undefined;
+    throw error;
+  });
+  if (!available) return;
+  const previous = join(stage, 'prior.manifest.json');
+  await writeFile(previous, prior, { flag: 'wx', mode: 0o600 });
+  await utimes(previous, available.atime, available.mtime);
+  await link(previous, dated);
+}
 
 /** Retain a complete database dump even when the Drive portion cannot be published. */
 export async function exportBackupPair(
@@ -75,6 +110,8 @@ export async function exportBackupPair(
     for await (const chunk of createReadStream(stagedDump)) hash.update(chunk);
     const stagedChecksum = join(dbStage, name + '.sha256');
     await writeFile(stagedChecksum, `${hash.digest('hex')}  ${name}\n`, { flag: 'wx', mode: 0o600 });
+    const time = new Date();
+    await Promise.all([stagedDump, stagedChecksum].map((path) => utimes(path, time, time)));
     const installed: string[] = [];
     try {
       // Hard links publish complete files without replacing another run's dump or checksum.
@@ -103,6 +140,11 @@ export async function exportBackupPair(
     }
     try {
       if (!driveError && result && stagedManifest && !result.missing && !result.mismatch) {
+        await preservePreviousManifest(drive, dirname(target), dbStage);
+        const stagedDated = join(dbStage, 'dated.manifest.json');
+        await copyFile(stagedManifest, stagedDated);
+        await utimes(stagedDated, time, time);
+        await link(stagedDated, target + '.manifest.json');
         await rename(stagedManifest, deferManifest ? join(drive, name + '.manifest.pending') : join(drive, 'manifest.json'));
       }
     } catch (error) {

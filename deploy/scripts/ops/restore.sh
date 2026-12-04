@@ -18,8 +18,9 @@ set -euo pipefail
 log() { printf '%s restore: %s\n' "$(date -u +%FT%TZ)" "$*"; }
 PSQL=(psql -X -q -v ON_ERROR_STOP=1 -At -d "$DATABASE_ADMIN_URL")
 umask 077
-WORK=/backup/restore
-mkdir -p "$WORK"
+mkdir -p /backup/restore
+WORK="$(mktemp -d /backup/restore/run-XXXXXXXX)"
+trap 'rm -rf -- "$WORK"' EXIT
 identity() { printf '%s\n' "$AGE_IDENTITY"; }
 
 # ---- 0. never over a database that has data -----------------------------------------------------
@@ -29,32 +30,87 @@ if [[ "$tables" != "0" ]]; then
   exit 3
 fi
 
-# ---- 1. pin the latest manifest and fetch the associated dump -----------------------------------
+# ---- 1. pin an exact manifest and fetch the selected dump ---------------------------------------
 mkdir -p "$WORK/drive"
-if ! rclone copyto "$BACKUP_REMOTE/drive/manifest.json" "$WORK/drive/manifest.json" --ignore-times --quiet; then
-  log "FAILED: could not fetch the latest Drive manifest from the backup box"
+manifest="$WORK/drive/manifest.json"
+dump_remote="$BACKUP_REMOTE/db"
+manifest_dump() {
+  node -e '
+    const m = JSON.parse(require("node:fs").readFileSync(process.argv[1], "utf8"));
+    if (m.version !== 1 || !Array.isArray(m.files)) process.exit(1);
+    const name = m.databaseDump;
+    if (name === undefined) process.exit(0);
+    if (typeof name !== "string" || !/^mosaid-[0-9]{8}T[0-9]{6}Z\.dump\.age$/.test(name)) process.exit(1);
+    process.stdout.write(name);
+  ' "$1"
+}
+name="${RESTORE_DUMP:-}"
+dated=false
+if [[ -n "$name" ]]; then
+  [[ "$name" =~ ^mosaid-[0-9]{8}T[0-9]{6}Z\.dump\.age$ ]] || { log "invalid RESTORE_DUMP name"; exit 1; }
+  if rclone copyto "$dump_remote/paired/$name.manifest.json" "$manifest" --ignore-times --quiet; then
+    dated=true
+  else
+    rc=$?
+    # Only an absent object permits fallback to a predated manifest.
+    if [[ "$rc" != 3 && "$rc" != 4 ]]; then
+      log "could not fetch dated Drive manifest for $name"
+      exit 1
+    fi
+  fi
+fi
+if [[ "$dated" == false ]]; then
+  if ! rclone copyto "$BACKUP_REMOTE/drive/manifest.json" "$manifest" --ignore-times --quiet; then
+    log "FAILED: could not fetch the latest Drive manifest from the backup box"
+    exit 1
+  fi
+fi
+paired="$(manifest_dump "$manifest")" || { log "invalid Drive manifest"; exit 1; }
+if [[ "$dated" == true && "$paired" != "$name" ]] || [[ -n "$paired" && -n "$name" && "$paired" != "$name" ]]; then
+  log "no matching Drive manifest for $name"
   exit 1
 fi
-paired="$(node -e '
-  const name = JSON.parse(require("node:fs").readFileSync(process.argv[1], "utf8")).databaseDump;
-  if (name === undefined) process.exit(0);
-  if (typeof name !== "string" || !/^mosaid-[0-9]{8}T[0-9]{6}Z\.dump\.age$/.test(name)) process.exit(1);
-  process.stdout.write(name);
-' "$WORK/drive/manifest.json")" || { log "invalid paired manifest"; exit 1; }
-name="${RESTORE_DUMP:-$paired}"
-dump_remote="$BACKUP_REMOTE/db"
-if [[ -z "$name" ]]; then
-  name="$(rclone lsf "$dump_remote" --files-only --include 'mosaid-*.dump.age' | sort | tail -n 1)"
+name="${name:-$paired}"
+if [[ -n "$paired" ]]; then
+  dump_remote="$dump_remote/paired"
+elif [[ -z "$name" ]]; then
+  name="$(rclone lsf "$dump_remote" --files-only --max-depth 1 --include 'mosaid-*.dump.age' | LC_ALL=C sort | tail -n 1)"
 fi
 [[ "$name" =~ ^mosaid-[0-9]{8}T[0-9]{6}Z\.dump\.age$ ]] || { log "no valid dump name found"; exit 1; }
-if [[ "$name" == "$paired" ]]; then
-  dump_remote="$dump_remote/paired"
-elif [[ -n "${RESTORE_DUMP:-}" ]] && rclone lsf "$dump_remote/paired" --files-only --include "$name" 2>/dev/null | grep -Fxq "$name"; then
-  dump_remote="$dump_remote/paired"
-fi
 rclone copy "$dump_remote" "$WORK" --include "$name" --include "$name.sha256" --quiet
+# Bind the checksum to this exact basename. Never let the sidecar select another file.
+expected="$(cat "$WORK/$name.sha256")"
+if [[ ! "$expected" =~ ^[a-f0-9]{64}\ \  || "${expected:66}" != "$name" ]]; then
+  log "invalid dump checksum for $name"
+  exit 1
+fi
 (cd "$WORK" && sha256sum --quiet -c "$name.sha256")
 log "dump $name fetched, sha256 ok ($(stat -c %s "$WORK/$name") bytes)"
+
+# Check the manifest against the archive and verify every archived blob before touching the target.
+# In particular, a legacy manifest without a dump name is eligible only if its contents match.
+if age --decrypt --identity <(identity) "$WORK/$name" \
+  | (
+    pg_status=0
+    pg_restore --data-only --table=files --table=company_file_keys --table=face_placeholders --table=test_companies -f - || pg_status=$?
+    # A selective pg_restore can finish before the end. Let age authenticate the entire archive.
+    drain_status=0
+    cat >/dev/null || drain_status=$?
+    if (( pg_status != 0 )); then exit "$pg_status"; fi
+    exit "$drain_status"
+  ) \
+  | node /srv/deploy/verify-drive-manifest.mjs "$manifest" "$WORK/blob-paths" "$WORK/omitted-ids"; then
+  :
+else
+  status=("${PIPESTATUS[@]}")
+  log "no matching Drive manifest for $name (age=${status[0]}, pg_restore=${status[1]}, verifier=${status[2]})"
+  exit 1
+fi
+mkdir -p "$WORK/drive/files"
+if [[ -s "$WORK/blob-paths" ]]; then
+  rclone copy "$BACKUP_REMOTE/drive/files" "$WORK/drive/files" --files-from-raw "$WORK/blob-paths" --quiet
+fi
+(cd /srv/api && node_modules/.bin/tsx src/cli/drive-restore.ts --from "$WORK/drive" --verify-only)
 
 # ---- 2. decrypt + restore -----------------------------------------------------------------------
 age --decrypt --identity <(identity) "$WORK/$name" \
@@ -79,7 +135,6 @@ log "row counts match: $(wc -l < "$WORK/counts.dump") tables, $rows rows"
 log "last migration: $("${PSQL[@]}" -c "SELECT max(version) FROM schema_migrations")"
 
 # ---- 4. Drive files -----------------------------------------------------------------------------
-rclone copy "$BACKUP_REMOTE/drive/files" "$WORK/drive/files" --quiet
 out="$(cd /srv/api && node_modules/.bin/tsx src/cli/drive-restore.ts --from "$WORK/drive" --files-dir /data/files)"
 log "$out"
 files_sum="${out##*checksum }"
@@ -87,6 +142,7 @@ files_sum="${out##*checksum }"
 # ---- 5. checksum: database file rows == restored files ------------------------------------------
 # Same text as drive-restore's checksum: "<id> <sha256>\n" per file, ids in byte order.
 db_sum="$("${PSQL[@]}" -c "SELECT id::text || ' ' || sha256 FROM public.files ORDER BY id::text COLLATE \"C\"" \
+  | awk 'FILENAME==ARGV[1] { omit[$1]=1; next } !($1 in omit)' "$WORK/omitted-ids" - \
   | sha256sum | cut -d' ' -f1)"
 if [[ "$db_sum" != "$files_sum" ]]; then
   log "FAILED: the files table and the restored Drive files differ (db $db_sum, files $files_sum)"
