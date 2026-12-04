@@ -1,13 +1,10 @@
 #!/usr/bin/env bash
 # Nightly backup (A11, Ali's decision 3, Verdict D1 point 6). Runs inside the `ops` container
 # (deploy/mosaid.sh backup, from the systemd timer). Steps:
-#   1. Database: pg_dump (custom format) as erp_migrator, encrypted on the fly with age to the PUBLIC
-#      key AGE_RECIPIENT. The plain dump never touches a disk. Only Ali's private key opens it.
-#   2. Drive: `drive-backup export` (api/src/cli/drive-backup.ts) into /backup/drive. Files stay
-#      encrypted (master key); exit code 2 = files of REAL companies missing on disk -> counted as a failure
-#      (missing blobs of registered test companies are a warning only).
-#   3. Off the box: rclone copies both to BACKUP_REMOTE (any rclone remote: sftp, S3, WebDAV, ...;
-#      settings from RCLONE_CONFIG_* in the env file). No remote = failure (never silently local only).
+#   1. Database and Drive: drive-backup export-pair holds one read-only snapshot while pg_dump and
+#      the Drive reader run. The custom dump streams through age; Drive blobs stay encrypted.
+#   2. Off the box: rclone copies the encrypted blobs, the dump and checksum, then the paired
+#      latest manifest. No remote = failure (never silently local only).
 #   4. Retention: local dumps older than BACKUP_KEEP_LOCAL_DAYS, remote dumps older than
 #      BACKUP_KEEP_REMOTE_DAYS are removed. The Drive copy is never pruned (files never change).
 #   5. Any failure -> exit code != 0 and the alert hook (alert.sh: webhook; e-mail placeholder);
@@ -17,7 +14,6 @@
 set -uo pipefail
 
 : "${DATABASE_ADMIN_URL:?}"
-STAMP="$(date -u +%Y%m%dT%H%M%SZ)"
 DB_DIR=/backup/db
 DRIVE_DIR=/backup/drive
 KEEP_LOCAL="${BACKUP_KEEP_LOCAL_DAYS:-7}"
@@ -28,59 +24,63 @@ log() { printf '%s backup: %s\n' "$(date -u +%FT%TZ)" "$*"; }
 fail() { FAILED+=("$1"); log "FAILED: $1"; }
 
 umask 077
-mkdir -p "$DB_DIR" "$DRIVE_DIR"
+# Serialize runs on the shared volume until remote publication and status are complete.
+if ! { exec {BACKUP_LOCK_FD}>>/backup/.backup.lock && flock "$BACKUP_LOCK_FD"; }; then
+  log "FAILED: could not lock the backup volume"
+  /srv/deploy/alert.sh "Mosaid backup FAILED on $(hostname): could not lock the backup volume"
+  exit 1
+fi
+STAMP="$(date -u +%Y%m%dT%H%M%SZ)"
+UPLOAD_MANIFEST=
+trap 'if [[ -n "$UPLOAD_MANIFEST" ]]; then rm -f -- "$UPLOAD_MANIFEST"; fi' EXIT
 
-# ---- 1. database dump, encrypted ----------------------------------------------------------------
+# ---- 1. database and Drive from one snapshot ---------------------------------------------------
 DUMP="$DB_DIR/mosaid-$STAMP.dump.age"
+NAME="$(basename "$DUMP")"
 if [[ -z "${AGE_RECIPIENT:-}" ]]; then
   fail "AGE_RECIPIENT not set (public key of the backup key pair)"
 else
-  if pg_dump --format=custom --compress=6 --no-password -d "$DATABASE_ADMIN_URL" \
-      | age --encrypt --recipient "$AGE_RECIPIENT" --output "$DUMP.partial"; then
-    mv "$DUMP.partial" "$DUMP"
-    (cd "$DB_DIR" && sha256sum "$(basename "$DUMP")" > "$(basename "$DUMP").sha256")
-    log "database dump $(basename "$DUMP") ($(stat -c %s "$DUMP") bytes, encrypted)"
+  out="$(cd /srv/api && node_modules/.bin/tsx src/cli/drive-backup.ts export-pair --out "$DRIVE_DIR" --dump "$DUMP" 2>&1)"
+  code=$?
+  log "$out"
+  if [[ $code -eq 2 ]] && grep -q '^ERROR:.*do not match' <<<"$out"; then
+    fail "drive export: files on disk do not match their recorded sha256"
+  elif [[ $code -eq 2 ]]; then
+    fail "drive export: files missing on disk"
+  elif [[ $code -ne 0 ]]; then
+    fail "encrypted snapshot export (exit $code)"
   else
-    rm -f "$DUMP.partial"
-    fail "pg_dump or age"
+    log "database dump $NAME ($(stat -c %s "$DUMP") bytes, encrypted)"
   fi
 fi
 
-# ---- 2. Drive copy (encrypted by the master key) ------------------------------------------------
-out="$(cd /srv/api && node_modules/.bin/tsx src/cli/drive-backup.ts export --out "$DRIVE_DIR" 2>&1)"
-code=$?
-log "$out"
-# Missing blobs of TEST companies are only a warning (listed as missingTest in the manifest).
-if grep -q '^WARNING:' <<<"$out"; then log "warning: drive export found file rows of test companies without a blob on disk (not a failure)"; fi
-if [[ $code -eq 2 ]] && grep -q '^ERROR:.*do not match' <<<"$out"; then fail "drive export: files on disk do not match their recorded sha256 (manifest: mismatch; missing ones are listed too)"
-elif [[ $code -eq 2 ]]; then fail "drive export: files missing on disk"
-elif [[ $code -ne 0 ]]; then fail "drive export (exit $code)"
-fi
-
-# ---- 3. off the box ----------------------------------------------------------------------------
-if [[ -z "${BACKUP_REMOTE:-}" ]]; then
-  fail "BACKUP_REMOTE not set: the copy stays on this server only"
-else
-  if rclone copy "$DB_DIR" "$BACKUP_REMOTE/db" --include '*.dump.age' --include '*.dump.age.sha256' --quiet; then
-    log "database dumps copied to the backup box"
-  else
+# ---- 2. off the box ---------------------------------------------------------------------------
+if [[ ${#FAILED[@]} -eq 0 ]]; then
+  if [[ -z "${BACKUP_REMOTE:-}" ]]; then
+    fail "BACKUP_REMOTE not set: the copy stays on this server only"
+  elif ! UPLOAD_MANIFEST="$(mktemp /backup/.manifest-upload-XXXXXXXX)" \
+       || ! cp "$DRIVE_DIR/manifest.json" "$UPLOAD_MANIFEST" \
+       || ! node -e 'try { if (JSON.parse(require("node:fs").readFileSync(process.argv[1], "utf8")).databaseDump === process.argv[2]) process.exit(0); } catch {} process.exit(1)' "$UPLOAD_MANIFEST" "$NAME"; then
+    fail "could not pin this run's Drive manifest"
+  elif ! rclone copy "$DRIVE_DIR/files" "$BACKUP_REMOTE/drive/files" --exclude '*.partial' --quiet; then
+    fail "rclone copy drive"
+  # First-upgrade restore without a pair marker still looks only for legacy dumps in /db.
+  elif ! rclone copy "$DB_DIR" "$BACKUP_REMOTE/db/paired" --include "$NAME" --include "$NAME.sha256" --quiet; then
     fail "rclone copy db"
+  elif ! rclone copyto "$UPLOAD_MANIFEST" "$BACKUP_REMOTE/drive/manifest.json" --ignore-times --quiet; then
+    fail "rclone publish manifest"
+  else
+    log "paired database dump and Drive copy published to the backup box"
   fi
-  if [[ -f "$DRIVE_DIR/manifest.json" ]]; then
-    if rclone copy "$DRIVE_DIR" "$BACKUP_REMOTE/drive" --exclude '*.partial' --quiet; then
-      log "drive copy copied to the backup box"
-    else
-      fail "rclone copy drive"
-    fi
-  fi
-  # ---- 4b. remote retention (dumps only)
+fi
+
+# ---- 4. retention (only after a new good pair was published) ----------------------------------
+if [[ ${#FAILED[@]} -eq 0 ]]; then
   if ! rclone delete "$BACKUP_REMOTE/db" --min-age "${KEEP_REMOTE}d" --include '*.dump.age*' --quiet; then
     fail "rclone retention"
   fi
+  find "$DB_DIR" -maxdepth 1 -type f -name 'mosaid-*.dump.age*' -mtime "+$KEEP_LOCAL" -print -delete | sed 's/^/removed old local dump: /'
 fi
-
-# ---- 4a. local retention -----------------------------------------------------------------------
-find "$DB_DIR" -maxdepth 1 -type f -name 'mosaid-*.dump.age*' -mtime "+$KEEP_LOCAL" -print -delete | sed 's/^/removed old local dump: /'
 
 # ---- 5. result ---------------------------------------------------------------------------------
 STATUS_FILE=/backup/last-status

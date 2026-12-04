@@ -15,7 +15,7 @@
 // backup-v1 sources are hashed on the way out: bytes that do not match their row are listed in `mismatch`.
 // restoreFile: one file back from the copy with the master key, checked against its sha256 (the
 // restore drill of §3 "Tests").
-import { createHash } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { createReadStream, createWriteStream } from 'node:fs';
 import { mkdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
@@ -26,6 +26,7 @@ import { diskStore } from './store.js';
 import { ensureSilhouette } from './silhouette.js';
 import { backupKey, decryptStream, encryptStream, unwrapKey, type MasterKey } from './crypto.js';
 
+const SHA256 = /^[a-f0-9]{64}$/;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 export interface ManifestFile {
@@ -39,11 +40,15 @@ export interface ManifestFile {
   keyId: string | null;
   /** sha256 of the plain bytes when this copy was written (backup-v1: measured; aesgcm-v1: the row's). */
   copiedSha256?: string;
+  /** Content and key identifier for immutable blobs in paired backups; absent in older copies. */
+  blobVersion?: string;
 }
 export interface Manifest {
   version: 1;
   createdAt: string;
   masterKeyId: string;
+  /** Encrypted database dump from the same snapshot as this paired manifest. */
+  databaseDump?: string;
   keys: { id: string; companyId: string; wrappedKey: string; retiredAt: string | null }[];
   files: ManifestFile[];
   /** File rows whose bytes were not on the disk (reported, never invented). */
@@ -84,7 +89,8 @@ const sizeOf = async (p: string): Promise<number | null> => {
 async function previousCopies(out: string): Promise<Map<string, string>> {
   try {
     const prev = JSON.parse(await readFile(join(out, 'manifest.json'), 'utf8')) as Manifest;
-    return new Map((prev.files ?? []).filter((f) => typeof f.copiedSha256 === 'string').map((f) => [f.id, f.copiedSha256!]));
+    return new Map((prev.files ?? []).filter((f) => f.blobVersion === undefined && typeof f.copiedSha256 === 'string')
+      .map((f) => [f.id, f.copiedSha256!]));
   } catch {
     return new Map();
   }
@@ -109,10 +115,75 @@ async function writeAtomic(dest: string, chunks: AsyncIterable<Uint8Array>): Pro
   }
 }
 
-/** `db` = the admin login (reads every company's file rows and wrapped keys). */
-export async function exportBackup(db: Db, filesDir: string, outDir: string, master: MasterKey): Promise<ExportResult> {
-  const src = resolve(filesDir);
-  const out = resolve(outDir);
+/** Resolve legacy and immutable blob names without trusting a manifest path. */
+export function backupBlobPath(dir: string, file: ManifestFile): string {
+  if (!UUID.test(file.companyId) || !UUID.test(file.id)
+      || (file.blobVersion !== undefined && !SHA256.test(file.blobVersion))) throw new Error('bad_manifest');
+  const name = file.blobVersion === undefined ? file.id : `${file.id}.${file.blobVersion}`;
+  return join(dir, 'files', file.companyId, name);
+}
+
+function backupFileKey(manifest: Manifest, file: ManifestFile, master: MasterKey): Buffer {
+  if (file.format === 'backup-v1') return backupKey(master, file.companyId);
+  const key = manifest.keys.find((k) => k.id === file.keyId && k.companyId === file.companyId);
+  if (!key) throw new Error('key_missing');
+  return unwrapKey(master, file.companyId, key.id, key.wrappedKey);
+}
+
+async function verifiedBlob(path: string, file: ManifestFile, key: Buffer): Promise<boolean> {
+  const hash = createHash('sha256');
+  let bytes = 0;
+  try {
+    for await (const chunk of decryptStream(createReadStream(path), key, file.id)) {
+      hash.update(chunk);
+      bytes += chunk.length;
+    }
+    return bytes === file.bytes && hash.digest('hex') === file.sha256;
+  } catch {
+    return false;
+  }
+}
+
+/** Commit only encrypted bytes that match the snapshot. A previously verified copy can outlive the live file. */
+async function savePairedBlob(out: string, live: string, file: ManifestFile, key: Buffer): Promise<'written' | 'unchanged' | 'missing' | 'mismatch'> {
+  const dest = backupBlobPath(out, file);
+  if (await verifiedBlob(dest, file, key)) return 'unchanged';
+  await mkdir(join(out, 'files', file.companyId), { recursive: true, mode: 0o700 });
+  const temporary = `${dest}.${randomUUID()}.partial`;
+  const save = async (source: AsyncIterable<Uint8Array>) => {
+    await pipeline(Readable.from(source), createWriteStream(temporary, { flags: 'wx', mode: 0o600 }));
+    if (!(await verifiedBlob(temporary, file, key))) return false;
+    await rename(temporary, dest);
+    return true;
+  };
+  try {
+    const legacy = backupBlobPath(out, { ...file, blobVersion: undefined });
+    if (await sizeOf(legacy) !== null) {
+      if (await save(createReadStream(legacy))) return 'written';
+      await rm(temporary, { force: true });
+    }
+    const source = createReadStream(live);
+    const chunks = file.format === 'aesgcm-v1' ? source : encryptStream(source, key, file.id);
+    return (await save(chunks)) ? 'written' : 'mismatch';
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return 'missing';
+    throw error;
+  } finally {
+    await rm(temporary, { force: true });
+  }
+}
+
+interface PairedExport {
+  databaseDump: string;
+  /** Staged manifest. The caller publishes it only after both outputs complete. */
+  manifestPath: string;
+}
+
+/**
+ * Freeze the metadata the Drive exporter will use. Paired backups call this on their dump's
+ * transaction, then release the snapshot before walking or authenticating files on disk.
+ */
+export async function readBackupMetadata(db: Db) {
   const keys = await db.query<{ id: string; company_id: string; wrapped_key: string; retired_at: string | null }>(
     'SELECT id::text AS id, company_id::text AS company_id, wrapped_key, retired_at::text AS retired_at FROM public.company_file_keys ORDER BY created_at, id',
   );
@@ -121,6 +192,22 @@ export async function exportBackup(db: Db, filesDir: string, outDir: string, mas
   const placeholders = await db.query<{ company_id: string; file_id: string }>(
     'SELECT company_id::text AS company_id, file_id::text AS file_id FROM public.face_placeholders',
   );
+  const testCompanies = new Set(
+    (await db.query<{ company_id: string }>('SELECT company_id::text AS company_id FROM app.test_companies')).map((r) => r.company_id),
+  );
+  const rows = await db.query<{ id: string; company_id: string; kind: string; mime: string; bytes: number; sha256: string; enc: string; key_id: string | null }>(
+    `SELECT id::text AS id, company_id::text AS company_id, kind, mime, bytes, sha256, enc, key_id::text AS key_id
+       FROM public.files ORDER BY created_at, id`,
+  );
+  return { keys, placeholders, testCompanies, rows };
+}
+
+export async function writeBackupFiles(
+  metadata: Awaited<ReturnType<typeof readBackupMetadata>>, filesDir: string, outDir: string, master: MasterKey, pair?: PairedExport,
+): Promise<ExportResult> {
+  const { keys, placeholders, testCompanies, rows } = metadata;
+  const src = resolve(filesDir);
+  const out = resolve(outDir);
   const placeholderIds = new Set(placeholders.map((p) => p.file_id));
   const store = diskStore(src);
   for (const p of placeholders) {
@@ -131,13 +218,6 @@ export async function exportBackup(db: Db, filesDir: string, outDir: string, mas
       // reported below as missingPlaceholder
     }
   }
-  const testCompanies = new Set(
-    (await db.query<{ company_id: string }>('SELECT company_id::text AS company_id FROM app.test_companies')).map((r) => r.company_id),
-  );
-  const rows = await db.query<{ id: string; company_id: string; kind: string; mime: string; bytes: number; sha256: string; enc: string; key_id: string | null }>(
-    `SELECT id::text AS id, company_id::text AS company_id, kind, mime, bytes, sha256, enc, key_id::text AS key_id
-       FROM public.files ORDER BY created_at, id`,
-  );
   // Owner-only folder (Sonnet S2; no effect on Windows, where the folder's ACL applies).
   await mkdir(out, { recursive: true, mode: 0o700 });
   await mkdir(join(out, 'files'), { recursive: true, mode: 0o700 });
@@ -145,6 +225,7 @@ export async function exportBackup(db: Db, filesDir: string, outDir: string, mas
     version: 1,
     createdAt: new Date().toISOString(),
     masterKeyId: master.id,
+    ...(pair ? { databaseDump: pair.databaseDump } : {}),
     keys: keys.map((k) => ({ id: k.id, companyId: k.company_id, wrappedKey: k.wrapped_key, retiredAt: k.retired_at })),
     files: [],
     missing: [],
@@ -152,12 +233,31 @@ export async function exportBackup(db: Db, filesDir: string, outDir: string, mas
     missingPlaceholder: [],
     mismatch: [],
   };
-  const copied = await previousCopies(out);
+  const copied = pair ? new Map<string, string>() : await previousCopies(out);
   let written = 0;
   let unchanged = 0;
   for (const r of rows) {
     if (!UUID.test(r.id) || !UUID.test(r.company_id)) throw new Error('bad_file_row');
     const from = join(src, r.company_id, r.id);
+    const format = r.enc === 'aesgcm-v1' ? 'aesgcm-v1' : 'backup-v1';
+    const file: ManifestFile = {
+      id: r.id, companyId: r.company_id, kind: r.kind, mime: r.mime, bytes: Number(r.bytes),
+      sha256: r.sha256, format, keyId: r.key_id,
+    };
+    if (pair) {
+      if (!SHA256.test(file.sha256)) throw new Error('bad_file_row');
+      file.blobVersion = createHash('sha256').update(JSON.stringify([file.sha256, format, file.keyId, master.id])).digest('hex');
+      const outcome = await savePairedBlob(out, from, file, backupFileKey(manifest, file, master));
+      if (outcome === 'written' || outcome === 'unchanged') {
+        if (outcome === 'written') written++;
+        else unchanged++;
+        manifest.files.push({ ...file, copiedSha256: file.sha256 });
+      } else if (placeholderIds.has(r.id)) manifest.missingPlaceholder!.push(r.id);
+      else if (testCompanies.has(r.company_id)) manifest.missingTest!.push(r.id);
+      else if (outcome === 'missing') manifest.missing.push(r.id);
+      else manifest.mismatch!.push(r.id);
+      continue;
+    }
     const size = await sizeOf(from);
     if (size === null) {
       (placeholderIds.has(r.id) ? manifest.missingPlaceholder! : testCompanies.has(r.company_id) ? manifest.missingTest! : manifest.missing).push(r.id);
@@ -165,7 +265,6 @@ export async function exportBackup(db: Db, filesDir: string, outDir: string, mas
     }
     await mkdir(join(out, 'files', r.company_id), { recursive: true, mode: 0o700 });
     const dest = join(out, 'files', r.company_id, r.id);
-    const format = r.enc === 'aesgcm-v1' ? 'aesgcm-v1' : 'backup-v1';
     const have = await sizeOf(dest);
     let copiedSha256 = copied.get(r.id);
     if (format === 'aesgcm-v1') {
@@ -184,21 +283,20 @@ export async function exportBackup(db: Db, filesDir: string, outDir: string, mas
       written++;
       if (copiedSha256 !== r.sha256 && !testCompanies.has(r.company_id) && !placeholderIds.has(r.id)) manifest.mismatch!.push(r.id);
     }
-    manifest.files.push({
-      id: r.id,
-      companyId: r.company_id,
-      kind: r.kind,
-      mime: r.mime,
-      bytes: Number(r.bytes),
-      sha256: r.sha256,
-      format,
-      keyId: r.key_id,
-      copiedSha256,
-    });
+    manifest.files.push({ ...file, copiedSha256 });
   }
-  await writeFile(join(out, 'manifest.json.partial'), JSON.stringify(manifest, null, 1), { mode: 0o600 });
-  await rename(join(out, 'manifest.json.partial'), join(out, 'manifest.json'));
+  if (pair) {
+    await writeFile(pair.manifestPath, JSON.stringify(manifest, null, 1), { flag: 'wx', mode: 0o600 });
+  } else {
+    await writeFile(join(out, 'manifest.json.partial'), JSON.stringify(manifest, null, 1), { mode: 0o600 });
+    await rename(join(out, 'manifest.json.partial'), join(out, 'manifest.json'));
+  }
   return { files: manifest.files.length, written, unchanged, missing: manifest.missing.length, missingTest: manifest.missingTest!.length, missingPlaceholder: manifest.missingPlaceholder!.length, mismatch: manifest.mismatch!.length };
+}
+
+/** Standalone export using the admin login, with the original publication and warning behavior. */
+export async function exportBackup(db: Db, filesDir: string, outDir: string, master: MasterKey): Promise<ExportResult> {
+  return writeBackupFiles(await readBackupMetadata(db), filesDir, outDir, master);
 }
 
 /** One file's plain bytes from a backup folder; Error('restore_mismatch') when its sha256 differs. */
@@ -208,16 +306,9 @@ export async function restoreFile(backupDir: string, fileId: string, master: Mas
   const manifest = JSON.parse(await readFile(join(dir, 'manifest.json'), 'utf8')) as Manifest;
   const f = manifest.files.find((x) => x.id === fileId);
   if (!f || !UUID.test(f.companyId)) throw new Error('not_found');
-  let key: Buffer;
-  if (f.format === 'aesgcm-v1') {
-    const k = manifest.keys.find((x) => x.id === f.keyId && x.companyId === f.companyId);
-    if (!k) throw new Error('key_missing');
-    key = unwrapKey(master, f.companyId, k.id, k.wrappedKey);
-  } else {
-    key = backupKey(master, f.companyId);
-  }
+  const key = backupFileKey(manifest, f, master);
   const parts: Buffer[] = [];
-  for await (const p of decryptStream(createReadStream(join(dir, 'files', f.companyId, f.id)), key, f.id)) parts.push(p);
+  for await (const p of decryptStream(createReadStream(backupBlobPath(dir, f)), key, f.id)) parts.push(p);
   const plain = Buffer.concat(parts);
   if (plain.length !== f.bytes || createHash('sha256').update(plain).digest('hex') !== f.sha256) throw new Error('restore_mismatch');
   return plain;
