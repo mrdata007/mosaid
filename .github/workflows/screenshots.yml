@@ -6,6 +6,18 @@ name: Screenshots
 
 on:
   workflow_dispatch:
+    inputs:
+      update_mode:
+        description: 'Playwright --update-snapshots: changed (default, only pictures that fail the check) or all (redraw every picture the filter runs)'
+        type: choice
+        default: changed
+        options:
+          - changed
+          - all
+      grep:
+        description: 'Optional Playwright --grep filter (default empty = every test)'
+        type: string
+        default: ''
   # A screen group receives its Windows images on its own branch before its PR opens.
   push:
     branches:
@@ -53,6 +65,9 @@ jobs:
         # A functional failure is not hidden: the step result is kept and the job fails at the end,
         # after the pictures are pushed, so the pull request still shows what changed.
         shell: bash
+        env:
+          UPDATE_MODE: ${{ github.event.inputs.update_mode }}
+          TEST_GREP: ${{ github.event.inputs.grep }}
         run: |
           set +e
           specs=()
@@ -75,7 +90,10 @@ jobs:
               *) exit 1;;
             esac
           fi
-          npm run e2e -- "${specs[@]}" --update-snapshots=changed --workers=3 --retries=1
+          mode="${UPDATE_MODE:-changed}"
+          extra=()
+          if [ -n "$TEST_GREP" ]; then extra=(--grep "$TEST_GREP"); fi
+          npm run e2e -- "${specs[@]}" --update-snapshots="$mode" "${extra[@]}" --workers=3 --retries=1
           echo "E2E_EXIT=$?" >> "$GITHUB_ENV"
           exit 0
       - name: Put verified Windows baselines on the screen branch
