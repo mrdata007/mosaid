@@ -4,7 +4,9 @@ import '../../i18n/ns/inbox';
 import '../../i18n/ns/views';
 import type { AppScreens } from '../registry';
 import { InboxPage } from './pages';
+import { ProposalsPage } from './proposals';
 
 export const SCREENS: AppScreens = {
   boite: { page: InboxPage },
+  'propositions-ia': { page: ProposalsPage },
 };

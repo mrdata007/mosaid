@@ -1,7 +1,8 @@
 {
   "app": "Boîte de réception",
   "menu": {
-    "boite": "Boîte de réception"
+    "boite": "Boîte de réception",
+    "propositions": "Propositions de Mosaid IA"
   },
   "title": "Boîte de réception",
   "mine": "Mes envois",
@@ -349,5 +350,55 @@
     "errRateLimit": "Trop d'envois en peu de temps. Patientez une minute.",
     "errQuota": "La limite quotidienne de ce lien est atteinte.",
     "errGeneric": "Envoi impossible pour le moment. Réessayez."
+  },
+  "proposals": {
+    "title": "Propositions de Mosaid IA",
+    "help": "Ce que Mosaid IA a préparé : rien n'est fait tant qu'une personne n'accepte pas.",
+    "empty": {
+      "title": "Aucune proposition en attente.",
+      "help": "Quand Mosaid IA prépare un transfert de stock, une fiche client ou fournisseur ou le classement d'un document, il apparaît ici."
+    },
+    "kind": {
+      "transfer": "Transfert de stock",
+      "partner": "Nouvelle fiche",
+      "filing": "Classement de document"
+    },
+    "by": "Préparé par Mosaid IA pour {{name}} · {{at}}",
+    "accept": "Accepter",
+    "validateTransfer": "Valider le transfert",
+    "reject": "Refuser",
+    "rejected": "Proposition refusée.",
+    "transfer": {
+      "title": "De « {{from}} » vers « {{to}} »",
+      "batch": "lot {{batch}}",
+      "pinHint": "Valider déplace le stock : Mosaid demande votre PIN.",
+      "done": "Transfert validé : le stock a été déplacé.",
+      "line": "{{item}} : {{qty}} {{unit}}"
+    },
+    "partner": {
+      "customer": "Client « {{name}} »",
+      "supplier": "Fournisseur « {{name}} »",
+      "ice": "ICE {{ice}}",
+      "noDetails": "Sans autre détail",
+      "done": "Fiche créée. Ses mentions légales seront vérifiées comme d'habitude."
+    },
+    "filing": {
+      "title": "« {{name}} » (aujourd'hui dans « {{current}} »)",
+      "folder": "ranger dans « {{folder}} »",
+      "tags": "étiquettes : {{tags}}",
+      "link": "lier à une fiche",
+      "done": "Document classé."
+    },
+    "errors": {
+      "already_decided": "Cette proposition a déjà été décidée.",
+      "insufficient_stock": "Stock insuffisant dans le magasin de départ : rien n'a bougé.",
+      "batch_required": "Choisissez un lot pour cet article : rien n'a bougé.",
+      "duplicate_partner": "Une fiche avec cet ICE existe déjà : rien n'a été créé.",
+      "not_found": "Cette proposition n'est plus disponible.",
+      "forbidden": "Votre rôle ne permet pas de décider cette proposition.",
+      "read_only": "Le compte de la société est en lecture seule.",
+      "network": "Mosaid ne répond pas. Réessayez.",
+      "other": "Mosaid a refusé : rien n'a été fait."
+    }
   }
 }

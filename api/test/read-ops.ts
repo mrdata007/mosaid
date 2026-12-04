@@ -427,5 +427,8 @@ export const READ_OPS = new Set([
   // 1210-1212: W5-4 Tender bid price help (read-only)
   'tenders.bid_price_help',
   'company.bid_price_help_status',
+  // 1310: Mosaid IA drafts (STABLE reads)
+  'ai_drafts.list',
+  'ai_drafts.get',
 ]);
 export const isRead = (name: string) => READ_OPS.has(name) || READ_PREFIXES.some((p) => name.startsWith(p));
