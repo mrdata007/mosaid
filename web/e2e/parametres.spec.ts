@@ -257,15 +257,15 @@ test.describe('0106 people: rename and face', () => {
 });
 
 test.describe("0106 Codes d'inscription", () => {
-  test('the unused links; Annuler le lien with the PIN', async ({ page }) => {
+  test('the unused links; Annuler le lien without a PIN (2026-12-04 PIN reduction)', async ({ page }) => {
     const seen = await open(page, '/a/parametres/inscriptions');
     await expect(page.getByRole('row', { name: /Téléphone de Hind/ })).toBeVisible();
     await page.getByText('Téléphone de Hind').click();
     await page.getByRole('button', { name: 'Actions', exact: true }).click();
     await page.getByRole('menuitem', { name: 'Annuler le lien' }).click();
     await page.getByRole('dialog', { name: "Annuler le lien d'inscription" }).getByRole('button', { name: 'Annuler le lien' }).click();
-    await typePin(page);
-    await expect.poll(() => bodies(seen, '/v1/op/enrolments.cancel').length).toBe(2);
-    expect(bodies(seen, '/v1/op/enrolments.cancel')[1]).toEqual({ enrolmentId: ENROLMENT.hind });
+    await expect.poll(() => bodies(seen, '/v1/op/enrolments.cancel').length).toBe(1);
+    await expect(page.getByLabel(/^Code PIN/)).toHaveCount(0);
+    expect(bodies(seen, '/v1/op/enrolments.cancel')[0]).toEqual({ enrolmentId: ENROLMENT.hind });
   });
 });
