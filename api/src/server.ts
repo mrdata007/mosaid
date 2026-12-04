@@ -123,7 +123,8 @@ export interface ServerDeps {
   portalMailer?: Mailer;
   /** W5-7 Customer portal: minimum response floor (ms) for /v1/portal/auth/request-code. Tests may set 0. */
   portalMinAuthMs?: number;
-import { registerCollectionRoutes } from './collection/routes.js';
+  /** W5-3: mailer for manual collection e-mails (default: httpMailer(config.recovery?.email ?? null)). */
+  mailer?: Mailer;
 }
 
 // The scoped hook enters the channel before Fastify runs any model handler or its async callbacks.
