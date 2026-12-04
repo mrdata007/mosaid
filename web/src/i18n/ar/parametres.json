@@ -558,6 +558,7 @@
     "purchase_prices_view": "عرض أثمان الشراء",
     "payments_view": "عرض أداءات الزبناء",
     "payments_record": "تسجيل أداء زبون",
+    "payments_propose": "اقتراح أداء زبون (للتأكيد)",
     "credit_manage": "تحديد سقف ائتمان الزبون",
     "collection_view": "عرض تذكيرات الزبناء",
     "collection_send": "إرسال أو تعليق تذكيرات الزبناء",

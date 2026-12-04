@@ -509,6 +509,81 @@ export const paymentsWriteWarning = defineOp({
   output: z.strictObject({ art193Warning: z.boolean() }),
 });
 
+/**
+ * 1300 payments.propose (connector-safe draft code; templates = those holding payments.record): a PROPOSED
+ * customer payment (Mosaid IA / MCP « proposer_encaissement_client »). Nothing touches the books: no payment, no
+ * number, no cash / bank move, no ledger entry, no allocation. A person confirms it (payments.confirm_proposal,
+ * payments.record, PIN) or rejects it. Replay-safe by clientEventId (same
+ * content -> the same proposal; other content -> invalid_event). Allocations: posted invoices of that customer.
+ */
+export const paymentsPropose = defineOp({
+  name: 'payments.propose',
+  input: z.strictObject({
+    clientEventId: Id,
+    customerId: Id,
+    method: Payment.method,
+    amountCentimes: Payment.amountCentimes,
+    paidOn: IsoDate,
+    instrument: Payment.instrument,
+    allocations: z.array(z.strictObject({ documentId: Id, amountCentimes: z.number().int().positive().max(1_000_000_000_000) })).max(100).default([]),
+    note: z.string().trim().min(1).max(500).nullable().default(null),
+  }),
+  output: IdAnswer,
+});
+
+export const PaymentProposal = z.strictObject({
+  id: Id,
+  status: z.enum(['proposed', 'confirmed', 'rejected']),
+  customerId: Id,
+  customerName: z.string().nullable(),
+  method: Payment.method,
+  amountCentimes: z.number().int(),
+  paidOn: IsoDate,
+  instrumentNumber: z.string().nullable(),
+  bankName: z.string().nullable(),
+  drawerName: z.string().nullable(),
+  dueDate: IsoDate.nullable(),
+  note: z.string().nullable(),
+  allocations: z.array(z.strictObject({ documentId: Id, displayNumber: z.string().nullable(), amountCentimes: z.number().int() })),
+  paymentId: Id.nullable(),
+  proposedAtLocal: z.string(),
+  decidedAtLocal: z.string().nullable(),
+});
+
+/** payments.view. Proposed customer payments (newest first, at most 200); status null = all. */
+export const paymentsProposals = defineOp({
+  name: 'payments.proposals',
+  input: z.strictObject({ status: z.enum(['proposed', 'confirmed', 'rejected']).nullable().default('proposed') }),
+  output: z.array(PaymentProposal),
+});
+
+/** payments.view. One proposal; null if not found (or another company's). */
+export const paymentsProposalGet = defineOp({
+  name: 'payments.proposal_get',
+  input: z.strictObject({ proposalId: Id }),
+  output: PaymentProposal.nullable(),
+});
+
+/**
+ * payments.record, PIN. Confirms a proposal: the existing payments.record path runs with the proposal's figures
+ * (same rules: over_allocated, invalid_transition, cash register / bank account) and the proposal points at the
+ * payment. cashRegisterId (cash; null = the default register) and bankAccountId (not cash) are chosen here.
+ * Replay with the same clientEventId -> the same payment id; a decided proposal -> already_decided.
+ */
+export const paymentsConfirmProposal = defineOp({
+  name: 'payments.confirm_proposal',
+  input: z.strictObject({ clientEventId: Id, proposalId: Id, cashRegisterId: Id.nullable().default(null), bankAccountId: Id.nullable().default(null) }),
+  output: IdAnswer,
+  stepUp: true,
+});
+
+/** payments.record. Rejects a proposal (nothing moves); a decided one -> already_decided. */
+export const paymentsRejectProposal = defineOp({
+  name: 'payments.reject_proposal',
+  input: z.strictObject({ proposalId: Id }),
+  output: Ok,
+});
+
 export const MONEY_OPS = [
   paymentsWriteWarning,
   fiscalCompanySet, fiscalCustomerSet, fiscalSupplierSet, fiscalSaleSet, fiscalPurchaseSet,
@@ -537,4 +612,9 @@ export const MONEY_OPS = [
   cashMove,
   cashCount,
   cashBankBalanceSet,
+  paymentsPropose,
+  paymentsProposals,
+  paymentsProposalGet,
+  paymentsConfirmProposal,
+  paymentsRejectProposal,
 ] as const;

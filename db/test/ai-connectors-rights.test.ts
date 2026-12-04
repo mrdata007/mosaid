@@ -50,6 +50,8 @@ describe('connector_safe catalogue', () => {
         'numbering.view',
         'partners.view',
         'payments.view',
+        // 1300: a draft code (a PROPOSED customer payment; payments.record stays refused, confirm needs it + PIN)
+        'payments.propose',
         'purchase_prices.view',
         'purchases.draft',
         'purchases.manage',
