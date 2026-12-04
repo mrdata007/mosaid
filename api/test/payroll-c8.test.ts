@@ -630,23 +630,6 @@ describe('C8 HTTP endpoints and executor integration', () => {
     await expect(runOp(exec, voidOp, tokens.owner, { ...body, clientEventId: randomUUID() })).rejects.toMatchObject({ message: 'invalid_transition' });
   });
 
-  it('PIN reduction 2026-12-04: an advance up to 2 000 DH needs no PIN; 2 000,01 DH -> pin_required, nothing written; a fresh PIN gives it', async () => {
-    await t.asAdmin((x) => x('DELETE FROM public.pin_free_totals WHERE company_id = $1', [c.companyId]));
-    const give = (token: string, amountCentimes: number) => runOp(exec, REGISTRY.get('payroll.advance_give')!, token, {
-      clientEventId: randomUUID(), employeeId: empVirementValid, amountCentimes, givenOn: '2026-03-16', method: 'virement',
-      bankAccountId: bankId, cashRegisterId: null, recoverMode: 'next', recoverCentimes: null, note: 'Avance seuil PIN',
-    });
-    const advances = async () => Number((await t.asAdmin((x) => x<{ n: string }>('SELECT count(*)::text AS n FROM salary_advances WHERE company_id = $1', [c.companyId])))[0]!.n);
-    // tokens.rh: the PIN typed two hours ago
-    await give(tokens.rh, 200_000);
-    await t.asAdmin((x) => x('DELETE FROM public.pin_free_totals WHERE company_id = $1', [c.companyId]));
-    const before = await advances();
-    await expect(give(tokens.rh, 200_001)).rejects.toMatchObject({ message: 'pin_required' });
-    expect(await advances()).toBe(before);
-    await give(tokens.rhNow, 200_001);
-    expect(await advances()).toBe(before + 1);
-  });
-
   it('gives an advance via payroll.advance_give and streams a bilingual PDF receipt', async () => {
     const app = buildServer({ db: pool, config: testConfig({ filesMasterKey: MASTER }), sessions: exec.sessions, now: exec.now });
     try {
@@ -695,5 +678,22 @@ describe('C8 HTTP endpoints and executor integration', () => {
     } finally {
       await app.close();
     }
+  });
+
+  it('PIN reduction 2026-12-04: an advance up to 2 000 DH needs no PIN; 2 000,01 DH -> pin_required, nothing written; a fresh PIN gives it', async () => {
+    await t.asAdmin((x) => x('DELETE FROM public.pin_free_totals WHERE company_id = $1', [c.companyId]));
+    const give = (token: string, amountCentimes: number) => runOp(exec, REGISTRY.get('payroll.advance_give')!, token, {
+      clientEventId: randomUUID(), employeeId: empVirementValid, amountCentimes, givenOn: '2026-03-16', method: 'virement',
+      bankAccountId: bankId, cashRegisterId: null, recoverMode: 'next', recoverCentimes: null, note: 'Avance seuil PIN',
+    });
+    const advances = async () => Number((await t.asAdmin((x) => x<{ n: string }>('SELECT count(*)::text AS n FROM salary_advances WHERE company_id = $1', [c.companyId])))[0]!.n);
+    // tokens.rh: the PIN typed two hours ago
+    await give(tokens.rh, 200_000);
+    await t.asAdmin((x) => x('DELETE FROM public.pin_free_totals WHERE company_id = $1', [c.companyId]));
+    const before = await advances();
+    await expect(give(tokens.rh, 200_001)).rejects.toMatchObject({ message: 'pin_required' });
+    expect(await advances()).toBe(before);
+    await give(tokens.rhNow, 200_001);
+    expect(await advances()).toBe(before + 1);
   });
 });

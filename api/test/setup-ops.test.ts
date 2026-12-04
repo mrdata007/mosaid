@@ -27,7 +27,7 @@ import { PIN_OPS_FROZEN } from '@erp/contract';
 import { REGISTRY } from '../src/registry/index.js';
 import { buildServer } from '../src/server.js';
 import { authApp, codeFor, enrolAndLogin, newSecret, ownerPhone, post, type AuthApp } from './auth-helpers.js';
-import { bearer, mirrorSessions, poolFor, testConfig } from './helpers.js';
+import { bearer, poolFor, testConfig } from './helpers.js';
 import { isRead } from './read-ops.js';
 
 let t: TestDb;
@@ -123,7 +123,7 @@ beforeAll(async () => {
   app = buildServer({
     db: pool,
     config: testConfig({ logLevel: 'error', filesMasterKey: matrixMasterKey }),
-    sessions: mirrorSessions(sessions),
+    sessions,
     logStream: new Writable({ write(c, _e, cb) { errorLogs.push(String(c)); cb(); } }),
   });
   // plans: the 14-role matrix creates 30+ throwaway members on company A; raise the test-only cap

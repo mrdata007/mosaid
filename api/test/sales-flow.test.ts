@@ -308,9 +308,10 @@ describe('invoices: posting gates', () => {
     expect(await op('invoices.post', office, { invoiceId: id })).toMatchObject({ status: 409, body: { code: 'check_required' } });
   });
 
-  it('posting with a PIN check 10 minutes old is not asked again (2026-12-04): the database answers (no check yet -> check_required)', async () => {
+  it('posting with a PIN check 10 minutes old is not asked again (2026-12-04): the invoice posts', async () => {
     const { id } = await data<{ id: string }>('invoices.create', tok(L, 'ventes'), { clientEventId: randomUUID(), customerId: L.p.customer, lines: [line(1, 1000)] });
-    expect(await op('invoices.post', tok(L, 'ventes', false), { invoiceId: id })).toMatchObject({ status: 409, body: { code: 'check_required' } });
+    expect(await op('invoices.post', tok(L, 'ventes', false), { invoiceId: id })).toMatchObject({ status: 200 });
+    expect(await data('invoices.get', tok(L, 'ventes'), { invoiceId: id })).toMatchObject({ status: 'posted' });
     // Non-posting sales ops do not ask for the PIN.
     expect((await op('quotes.create', tok(L, 'ventes', false), { customerId: L.p.customer, lines: [line(1, 1000)] })).status).toBe(200);
   });

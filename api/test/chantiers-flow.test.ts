@@ -265,13 +265,14 @@ describe('office day', () => {
     expect(await level(C.cat.wood, store)).toBe('10.000');
     expect(await materials(siteA)).toBe(0);
     const use = { clientEventId: randomUUID(), projectId: siteA, itemId: C.cat.wood, qtyBase: 4 };
-    expect(await call('site_stock.use', tok(C, 'admin', false), use)).toEqual(err(401, 'pin_required'));
-    const m = (await data<{ id: string }>('site_stock.use', tok(C, 'admin'), use)).id;
+    // PIN reduction 2026-12-04: daily site work asks no PIN: a 61-minute-old PIN uses the stock
+    const m = (await data<{ id: string }>('site_stock.use', tok(C, 'admin', false), use)).id;
     expect((await data<{ id: string }>('site_stock.use', tok(C, 'admin'), use)).id).toBe(m);
     expect(await call('site_stock.use', tok(C, 'admin'), { ...use, qtyBase: 5 })).toEqual(err(400, 'invalid_event'));
     expect(await materials(siteA)).toBe(4000); // 4 x CMUP 10.00
     const count = { clientEventId: randomUUID(), projectId: siteA, itemId: C.cat.wood, countedQtyBase: 5 };
-    const adj = await data<{ movementId: string | null }>('site_stock.count', tok(C, 'admin'), count);
+    // PIN reduction 2026-12-04: a site count asks the PIN only above 5 000 DH at cost; 1 plank (10 DH) passes with a stale PIN
+    const adj = await data<{ movementId: string | null }>('site_stock.count', tok(C, 'admin', false), count);
     expect(adj.movementId).not.toBeNull();
     expect(await data('site_stock.count', tok(C, 'admin'), count)).toEqual(adj);
     expect(await data('site_stock.count', tok(C, 'admin'), { ...count, clientEventId: randomUUID() })).toEqual({ movementId: null });
