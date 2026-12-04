@@ -60,11 +60,9 @@ if [[ "${EXPORT_RESULT:-ok}" == validation ]]; then
   printf '{"databaseDump":"%s","missing":["00000000-0000-4000-8000-000000000001"]}\n' "$dump_name" > "$6.report.json"
   exit 2
 fi
-if [[ "$#" == 7 ]]; then
-  printf '{"databaseDump":"%s"}\n' "$dump_name" > "$4/$dump_name.manifest.pending"
-else
-  printf '{"databaseDump":"%s"}\n' "$dump_name" > "$4/manifest.json"
-fi
+printf '{"version":1,"files":[],"databaseDump":"%s"}\n' "$dump_name" > "$4/$dump_name.manifest.pending"
+cp "$4/$dump_name.manifest.pending" "$6.manifest.json"
+
 STUB
 cat > "$FIXTURE/flock" <<'STUB'
 #!/usr/bin/env bash
@@ -88,7 +86,19 @@ STUB
 cat > "$FIXTURE/bin/rclone" <<'STUB'
 #!/usr/bin/env bash
 set -eu
+# Model --checksum falling back to size when the remote has no common hash.
+copy_immutable() {
+  local src="$1" dst="$2"
+  if [[ -e "$dst" ]]; then
+    [[ "$(stat -c %s "$src")" == "$(stat -c %s "$dst")" ]]
+  else
+    cp -p "$src" "$dst"
+  fi
+}
 case "$1" in
+  cat)
+    [[ "$2" == "$BACKUP_REMOTE/db/paired/"* ]]
+    cat "$2" ;;
   copy)
     mkdir -p "$3"
     case "$3" in
@@ -99,18 +109,41 @@ case "$1" in
       "$BACKUP_REMOTE/db/paired")
         echo dump >> "$FIXTURE/events"
         [[ "$4" == --include && "$6" == --include && "$7" == "$5.sha256" ]]
-        cp "$2/$5" "$2/$7" "$3/" ;;
+        [[ "$8" == --immutable && "$9" == --checksum ]]
+        copy_immutable "$2/$5" "$3/$5"
+        copy_immutable "$2/$7" "$3/$7" ;;
       *) exit 99 ;;
     esac ;;
   copyto)
-    [[ "$3" == "$BACKUP_REMOTE/drive/manifest.json" ]]
-    echo manifest >> "$FIXTURE/events"
     if flock -n "$FIXTURE/volume/.backup.lock" true; then exit 1; fi
-    [[ "${TRANSPORT_RESULT:-ok}" != manifest ]]
-    cp "$2" "$3" ;;
+    if [[ "$2" == "$BACKUP_REMOTE/"* ]]; then
+      [[ -f "$2" ]] || exit 4
+      cp "$2" "$3"
+      exit 0
+    fi
+    case "$3" in
+      "$BACKUP_REMOTE/db/paired/"*.dump.age.manifest.json)
+        [[ "$4" == --immutable && "$5" == --checksum ]]
+        echo dated >> "$FIXTURE/events"
+        [[ "${TRANSPORT_RESULT:-ok}" != dated ]]
+        copy_immutable "$2" "$3"
+        exit 0 ;;
+      "$BACKUP_REMOTE/drive/manifest.json")
+        echo manifest >> "$FIXTURE/events"
+        [[ "${TRANSPORT_RESULT:-ok}" != manifest ]] ;;
+      *) exit 99 ;;
+    esac
+    cp -p "$2" "$3" ;;
+  lsf)
+    [[ "$2" == "$BACKUP_REMOTE/db/paired" ]]
+    for name in "$7" "$9"; do
+      if [[ -f "$2/$name" ]]; then printf '%s\n' "$name"; fi
+    done ;;
   delete)
     [[ "$2" == "$BACKUP_REMOTE/db" ]]
-    echo retention >> "$FIXTURE/events" ;;
+    [[ "$3" == --min-age && "$5" == --include && "$6" == '*.dump.age*' ]]
+    echo retention >> "$FIXTURE/events"
+    find "$2" -type f -name "$6" -mtime "+${4%d}" -delete ;;
   *) exit 99 ;;
 esac
 STUB
@@ -177,10 +210,19 @@ if TEST_STAMP=20200101T020000Z TRANSPORT_RESULT=manifest run_backup; then
   echo 'backup accepted a failed manifest transfer' >&2
   exit 1
 fi
-expect_events export dump blobs manifest alert
+expect_events export dump blobs dated manifest alert
 expect_prior_backup
 [[ -f "$BACKUP_REMOTE/db/paired/mosaid-20200101T020000Z.dump.age" ]]
 [[ ! -e "$BACKUP_REMOTE/db/mosaid-20200101T020000Z.dump.age" ]]
+cmp "$FIXTURE/volume/db/mosaid-20200101T020000Z.dump.age.manifest.json" "$BACKUP_REMOTE/db/paired/mosaid-20200101T020000Z.dump.age.manifest.json"
+
+if TEST_STAMP=20200101T020100Z TRANSPORT_RESULT=dated run_backup; then
+  echo 'backup accepted a failed dated manifest transfer' >&2
+  exit 1
+fi
+expect_events export dump blobs dated alert
+expect_prior_backup
+[[ ! -e "$BACKUP_REMOTE/db/paired/mosaid-20200101T020100Z.dump.age.manifest.json" ]]
 
 cat > "$FIXTURE/bin/find" <<'STUB'
 #!/usr/bin/env bash
@@ -203,16 +245,33 @@ for directory in "$FIXTURE/volume/db" "$FIXTURE/volume/drive"; do
   mkdir -p "$directory/.snapshot-Ab12Cd" "$directory/.snapshot-keep-this"
   touch "$directory/.snapshot-Ab12Cd/partial" "$directory/.snapshot-keep-this/retained"
 done
+predated="mosaid-$(command -p date -u +%Y%m%dT%H%M%SZ).dump.age"
+printf '{"version":1,"files":[],"databaseDump":"%s"}\n' "$predated" > "$manifest"
+cp "$manifest" "$FIXTURE/predated-manifest.json"
+printf 'old encrypted dump\n' > "$BACKUP_REMOTE/db/paired/$predated"
+(cd "$BACKUP_REMOTE/db/paired" && sha256sum "$predated" > "$predated.sha256")
+expired=mosaid-20200101T010000Z.dump.age
+for directory in "$FIXTURE/volume/db" "$BACKUP_REMOTE/db/paired"; do
+  touch -d '100 days ago' "$directory/$expired" "$directory/$expired.sha256" "$directory/$expired.manifest.json"
+done
 TEST_STAMP=20200101T030000Z run_backup
-expect_events export dump blobs manifest retention
+expect_events export dump blobs dated dated manifest retention
+cmp "$FIXTURE/predated-manifest.json" "$BACKUP_REMOTE/db/paired/$predated.manifest.json"
+for directory in "$FIXTURE/volume/db" "$BACKUP_REMOTE/db/paired"; do
+  for suffix in "" .sha256 .manifest.json; do
+    [[ ! -e "$directory/$expired$suffix" ]]
+  done
+done
 for directory in "$FIXTURE/volume/db" "$FIXTURE/volume/drive"; do
   [[ ! -e "$directory/.snapshot-Ab12Cd" && -f "$directory/.snapshot-keep-this/retained" ]]
 done
 name=mosaid-20200101T030000Z.dump.age
-grep -Fxq -- "{\"databaseDump\":\"$name\"}" "$manifest"
+grep -Fxq -- "{\"version\":1,\"files\":[],\"databaseDump\":\"$name\"}" "$manifest"
 (cd "$BACKUP_REMOTE/db/paired" && sha256sum -c "$name.sha256")
 [[ "$(cat "$FIXTURE/volume/last-ok")" != 123 ]]
 cmp "$manifest" "$FIXTURE/volume/drive/manifest.json"
+cmp "$manifest" "$FIXTURE/volume/db/$name.manifest.json"
+cmp "$manifest" "$BACKUP_REMOTE/db/paired/$name.manifest.json"
 cp "$manifest" "$FIXTURE/completed-manifest.json"
 if TEST_STAMP=20200101T030000Z run_backup; then
   echo 'backup accepted a previously used timestamp' >&2
@@ -221,4 +280,38 @@ fi
 expect_events alert
 cmp "$manifest" "$FIXTURE/volume/drive/manifest.json"
 cmp "$manifest" "$FIXTURE/completed-manifest.json"
+# A hash-less backend may report success without replacing a different same-size object.
+for collision in manifest checksum; do
+  if [[ "$collision" == manifest ]]; then
+    stamp=20200101T040000Z
+    collision_name="mosaid-$stamp.dump.age"
+    conflicting="$BACKUP_REMOTE/db/paired/$collision_name.manifest.json"
+    printf '{"version":1,"files":[],"databaseDump":"%s"}\n' "mosaid-20200101T040001Z.dump.age" > "$conflicting"
+    expected_failure='remote dated manifest differs or could not be read'
+  else
+    stamp=20200101T050000Z
+    collision_name="mosaid-$stamp.dump.age"
+    conflicting="$BACKUP_REMOTE/db/paired/$collision_name.sha256"
+    printf '%064d  %s\n' 0 "$collision_name" > "$conflicting"
+    expected_failure='remote database checksum sidecar differs or could not be read'
+  fi
+  cp "$conflicting" "$FIXTURE/conflicting-sidecar"
+  if TEST_STAMP="$stamp" run_backup; then
+    echo "backup promoted a conflicting same-size $collision sidecar" >&2
+    exit 1
+  fi
+  if [[ "$collision" == manifest ]]; then
+    expect_events export dump blobs dated alert
+  else
+    expect_events export dump alert
+    [[ ! -e "$BACKUP_REMOTE/db/paired/$collision_name.manifest.json" ]]
+  fi
+  grep -Fq "$expected_failure" "$FIXTURE/volume/last-status"
+  cmp "$FIXTURE/conflicting-sidecar" "$conflicting"
+  cmp "$FIXTURE/completed-manifest.json" "$manifest"
+  cmp "$manifest" "$FIXTURE/volume/drive/manifest.json"
+  cmp "$manifest" "$BACKUP_REMOTE/db/paired/$name.manifest.json"
+  cmp "$FIXTURE/predated-manifest.json" "$BACKUP_REMOTE/db/paired/$predated.manifest.json"
+done
 echo 'snapshot dump and paired backup publication OK'
+bash "$(dirname "$0")/restore-dated.sh"
