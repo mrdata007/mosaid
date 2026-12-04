@@ -144,9 +144,10 @@ it('clones a company with text chat on, started / posted / cancelled stock count
     ['proposed', false],
     ['failed', false],
   ] as const) {
+    // 1222 (W5-5b): reading / proposed require hr_gate = 'clear' (enforced by inbox_items_hr_gate_lock).
     await query(
-      `INSERT INTO inbox_items(company_id,sender_user_id,status,client_event_id,next_attempt_at)
-       VALUES ($1,$2,$3,gen_random_uuid(),CASE WHEN $4::boolean THEN now() END)`,
+      `INSERT INTO inbox_items(company_id,sender_user_id,status,hr_gate,client_event_id,next_attempt_at)
+       VALUES ($1,$2,$3,'clear',gen_random_uuid(),CASE WHEN $4::boolean THEN now() END)`,
       [sourceId, owner, status, attempt],
     );
   }

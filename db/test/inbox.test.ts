@@ -44,6 +44,8 @@ const sees = async (who: UserCtx, file: string) => (await t.asUser(who, (q) => q
 
 /** Claims every due item (as the worker) and applies `payload` to `id`. */
 async function read(id: string, payload: object): Promise<string> {
+  // 1222 (W5-5b): intake.next_jobs only claims items cleared by the RH gatekeeper.
+  await asAuth(`SELECT * FROM auth.inbox_apply_hr_gate($1::uuid, 'clear', 'test')`, [id]);
   const due = await asAuth<{ item_id: string }>(`SELECT item_id::text AS item_id FROM intake.next_jobs(50)`);
   expect(due.map((d) => d.item_id)).toContain(id);
   const pages = await asAuth<{ file_id: string }>(`SELECT file_id::text AS file_id FROM intake.job_pages($1)`, [id]);
@@ -314,6 +316,7 @@ describe('the worker', () => {
   it('failures back off, then fail; a sender who left is not read', async () => {
     const m = C.as('rep');
     const id = await upload(m, [await page(m)]);
+    await asAuth(`SELECT * FROM auth.inbox_apply_hr_gate($1::uuid, 'clear', 'test')`, [id]);
     for (let n = 1; n <= 5; n++) {
       await admin(`UPDATE inbox_items SET next_attempt_at = now() - interval '1 second' WHERE id = $1`, [id]);
       const due = await asAuth<{ item_id: string; attempt: number }>(`SELECT item_id::text AS item_id, attempt FROM intake.next_jobs(50)`);
@@ -324,12 +327,13 @@ describe('the worker', () => {
     expect(await item(id)).toMatchObject({ status: 'failed', check_reason: 'provider_down', attempts: 5 });
     // A lease that ran out on the fifth attempt -> failed.
     const id2 = await upload(m, [await page(m)]);
-    await admin(`UPDATE inbox_items SET status = 'reading', attempts = 5, next_attempt_at = now() - interval '1 second' WHERE id = $1`, [id2]);
+    await admin(`UPDATE inbox_items SET hr_gate = 'clear', status = 'reading', attempts = 5, next_attempt_at = now() - interval '1 second' WHERE id = $1`, [id2]);
     await asAuth(`SELECT * FROM intake.next_jobs(50)`).then((due) => Promise.all(due.map((d) => asAuth(`SELECT intake.job_failed($1, 't')`, [d.item_id]))));
     expect(await item(id2)).toMatchObject({ status: 'failed', check_reason: 'too_many_attempts' });
     // Sender deactivated between upload and reading.
     const driver = C.as('driver');
     const id3 = await upload(driver, [await page(driver)]);
+    await asAuth(`SELECT * FROM auth.inbox_apply_hr_gate($1::uuid, 'clear', 'test')`, [id3]);
     await admin(`UPDATE memberships SET active = false WHERE company_id = $1 AND user_id = $2`, [C.co.companyId, driver.userId]);
     const due = await asAuth<{ item_id: string }>(`SELECT item_id::text AS item_id FROM intake.next_jobs(50)`);
     expect(await asAuth(`SELECT * FROM intake.job_pages($1)`, [id3])).toEqual([]);

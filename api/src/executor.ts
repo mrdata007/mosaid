@@ -308,6 +308,12 @@ export async function checkGuard(conn: DbConn, guard: Guard): Promise<boolean> {
     const r = await conn.query<{ ok: boolean }>('SELECT app.has_permission($1) AS ok', [guard.permission]);
     return r[0]?.ok === true;
   }
+  if ('allOf' in guard) {
+    const r = await conn.query<{ ok: boolean }>('SELECT NOT EXISTS (SELECT 1 FROM unnest($1::text[]) p WHERE NOT app.has_permission(p)) AS ok', [
+      [...guard.allOf],
+    ]);
+    return r[0]?.ok === true;
+  }
   const r = await conn.query<{ ok: boolean }>('SELECT EXISTS (SELECT 1 FROM unnest($1::text[]) p WHERE app.has_permission(p)) AS ok', [
     [...guard.anyOf],
   ]);

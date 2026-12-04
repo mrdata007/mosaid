@@ -121,7 +121,7 @@ export const zeroFields: Record<string, string[]> = {
 };
 // payroll_enabled (C2): pay data is never copied, so the copy starts with payroll off. 0972: payroll follows the plan,
 // so the copy carries the owner's "off" instead (payroll_opt_out = true below); the retired payroll_enabled stays false.
-const disabledCompany = ['ai_connectors_allowed', 'ai_drafts_allowed', 'voice_chat', 'voice_listening', 'voice_names', 'payroll_enabled', 'text_chat', 'customer_portal'];
+const disabledCompany = ['ai_connectors_allowed', 'ai_drafts_allowed', 'voice_chat', 'voice_listening', 'voice_names', 'payroll_enabled', 'text_chat', 'inbox_public', 'customer_portal'];
 const contactText =
   /address|contact|note|description|body|summary|feedback|reason|message|architect|office|officer|label|sender|comment|title|text|name|source_ref/i;
 
@@ -191,6 +191,11 @@ function copyWhere(table: string): string {
   if (table === 'companies') return 's.id=$1';
   if (table === 'files') return 's.company_id=$1 AND NOT EXISTS (SELECT FROM copy_faces WHERE id=s.id)';
   if (table === 'rep_scopes' || table === 'discount_limits') return 's.company_id=$1 AND s.user_id IS NULL';
+  // W5-5 (1220-1222): external inbox items (reference skipped inbox_upload_links) and HR-routed items
+  // (sensitive HR docs / hr_drive_document_id) must never be copied into test company clones.
+  if (table === 'inbox_items') return "s.company_id=$1 AND NOT s.external AND s.hr_gate<>'hr' AND s.hr_drive_document_id IS NULL";
+  if (table === 'inbox_item_files')
+    return "s.company_id=$1 AND EXISTS (SELECT 1 FROM public.inbox_items i WHERE i.company_id=s.company_id AND i.id=s.item_id AND NOT i.external AND i.hr_gate<>'hr' AND i.hr_drive_document_id IS NULL)";
   return 's.company_id=$1';
 }
 

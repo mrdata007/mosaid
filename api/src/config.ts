@@ -3,6 +3,7 @@
 import { z } from '@erp/contract';
 import { providerFromEnv, smsNeedsEmail, type RecoveryProviders } from './auth/recovery-http.js';
 import { parseMasterKey, type MasterKey } from './files/crypto.js';
+import { MIN_INBOX_LINK_SECRET_LENGTH } from './inbox/link-token.js';
 import { MIN_SECRET_LENGTH } from './mail/unsub.js';
 import { loadPrices, loadRoutes, type Price } from './ai/router/routes.js';
 import type { RouteTable } from './ai/router/types.js';
@@ -144,6 +145,17 @@ const EnvSchema = z.object({
   FINANCE_AGENT: z.enum(['off', 'test', 'on']).default('off'),
   // Installable web app / PWA (0790): 'off' (default), 'on', 'kill' (soft rollback: clients unregister worker).
   PWA_MODE: z.enum(['off', 'on', 'kill']).default('off'),
+  // W5-5c (1221): public inbox upload link kill switch ('off' default) + HMAC signing secret (min 32 chars).
+  INBOX_PUBLIC: z.enum(['off', 'on']).default('off'),
+  INBOX_LINK_SECRET: z.string().optional(),
+  INBOX_PUBLIC_IP_MAX_PER_MIN: z.coerce.number().int().min(1).max(1000).default(10),
+  // Explicit opt-in override allowing INBOX_PUBLIC=on without ClamAV (logged loudly at boot).
+  INBOX_PUBLIC_ALLOW_UNSCANNED: z.enum(['off', 'on']).default('off'),
+  // W5-5c (Ali decision): ClamAV (clamd INSTREAM) scanner; required when INBOX_PUBLIC=on unless override is set.
+  CLAMAV_HOST: z.string().optional(),
+  CLAMAV_PORT: z.coerce.number().int().min(1).max(65535).default(3310),
+  CLAMAV_SOCKET: z.string().optional(),
+  CLAMAV_TIMEOUT_MS: z.coerce.number().int().min(500).max(60_000).default(10_000),
   // W5-7 Customer portal (1250-1255): isolated pool / origin / pepper / limits (defaults keep existing deploys working).
   PORTAL_DATABASE_URL: z.string().optional(),
   PORTAL_DB_POOL_MAX: z.coerce.number().int().min(1).max(50).default(5),
@@ -271,6 +283,16 @@ export interface Config {
   financeAgent?: 'off' | 'test' | 'on';
   /** Installable web app / PWA (PWA_MODE); absent = off. */
   pwaMode?: 'off' | 'on' | 'kill';
+  /** W5-5c public inbox upload links server switch (INBOX_PUBLIC); absent = off. */
+  inboxPublic?: 'off' | 'on';
+  /** Explicit override allowing INBOX_PUBLIC=on without ClamAV (logged at boot); absent = off. */
+  inboxPublicAllowUnscanned?: 'off' | 'on';
+  /** W5-5c HMAC secret signing per-company upload link tokens (INBOX_LINK_SECRET). */
+  inboxLinkSecret?: string;
+  /** W5-5c public upload per-IP rate limit per minute (default 10). */
+  inboxPublicIpMaxPerMin?: number;
+  /** W5-5c ClamAV clamd INSTREAM settings; absent = scanner disabled. */
+  clamav?: { host?: string; port?: number; socketPath?: string; timeoutMs?: number };
   /** W5-7 Customer portal: dedicated DB URL for erp_portal (optional; falls back to separate pool on databaseUrl). */
   portalDatabaseUrl?: string;
   /** W5-7 Customer portal: pool size for the portal pool; absent = 5. */
@@ -406,6 +428,15 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
   }
   const mailUnsubscribeSecret = e.MAIL_UNSUBSCRIBE_SECRET?.trim() ? e.MAIL_UNSUBSCRIBE_SECRET.trim() : undefined;
   if (mailUnsubscribeSecret !== undefined && mailUnsubscribeSecret.length < MIN_SECRET_LENGTH) bad.push('MAIL_UNSUBSCRIBE_SECRET');
+  const inboxLinkSecret = e.INBOX_LINK_SECRET?.trim() ? e.INBOX_LINK_SECRET.trim() : undefined;
+  if (inboxLinkSecret !== undefined && inboxLinkSecret.length < MIN_INBOX_LINK_SECRET_LENGTH) bad.push('INBOX_LINK_SECRET');
+  if (e.INBOX_PUBLIC === 'on' && !inboxLinkSecret) bad.push('INBOX_LINK_SECRET');
+  const clamavHost = e.CLAMAV_HOST?.trim() || undefined;
+  const clamavSocket = e.CLAMAV_SOCKET?.trim() || undefined;
+  const clamav = clamavHost || clamavSocket
+    ? { ...(clamavHost ? { host: clamavHost, port: e.CLAMAV_PORT } : {}), ...(clamavSocket ? { socketPath: clamavSocket } : {}), timeoutMs: e.CLAMAV_TIMEOUT_MS }
+    : undefined;
+  if (e.INBOX_PUBLIC === 'on' && !clamav && e.INBOX_PUBLIC_ALLOW_UNSCANNED !== 'on') bad.push('CLAMAV_HOST');
   const portalOrigins = e.PORTAL_ORIGINS.split(',').map((x) => x.trim()).filter((x) => x !== '');
   if (portalOrigins.some((o) => parseOrigin(o) === null || (o.startsWith('http:') && (e.NODE_ENV === 'production' || cookieSecure)))) {
     bad.push('PORTAL_ORIGINS');
@@ -474,6 +505,11 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
     textChat: e.TEXT_CHAT,
     financeAgent: e.FINANCE_AGENT,
     pwaMode: e.PWA_MODE,
+    inboxPublic: e.INBOX_PUBLIC,
+    inboxPublicAllowUnscanned: e.INBOX_PUBLIC_ALLOW_UNSCANNED,
+    inboxPublicIpMaxPerMin: e.INBOX_PUBLIC_IP_MAX_PER_MIN,
+    ...(inboxLinkSecret !== undefined ? { inboxLinkSecret } : {}),
+    ...(clamav !== undefined ? { clamav } : {}),
     ...(e.PORTAL_DATABASE_URL?.trim() ? { portalDatabaseUrl: e.PORTAL_DATABASE_URL.trim() } : {}),
     portalDbPoolMax: e.PORTAL_DB_POOL_MAX,
     portalOrigins,

@@ -1217,6 +1217,16 @@ const BODIES: Record<string, () => Promise<object>> = {
   'inbox.bin': async () => ({ clientEventId: randomUUID(), id: randomUUID() }),
   'inbox.restore': async () => ({ clientEventId: randomUUID(), id: randomUUID() }),
   'inbox.bin_list': async () => ({}),
+  // W5-5 (1220-1222): external triage, RH gatekeeper confirmation/release, public upload links & switch.
+  'inbox.accept_external': async () => ({ id: randomUUID(), accept: true }),
+  'inbox.confirm_not_hr': async () => ({ id: randomUUID() }),
+  'inbox.release_from_rh': async () => ({ id: randomUUID() }),
+  'inbox_public.status': async () => ({}),
+  'company.set_inbox_public': async () => ({ on: false }),
+  'inbox_links.list': async () => ({}),
+  'inbox_links.create': async () => ({ label: `Lien ${uniq()}` }),
+  'inbox_links.rotate': async () => ({ id: randomUUID() }),
+  'inbox_links.revoke': async () => ({ id: randomUUID() }),
   // Marchés AI (0140 / 0141): unknown proposal -> not_found past the guard.
   'ai_proposals.list': async () => ({ tenderId: await mpTender() }),
   'ai_proposals.get': async () => ({ id: randomUUID() }),
@@ -1410,6 +1420,7 @@ function allowedFor(r: Role, g: Guard): boolean {
   if (g === 'owner') return r === 'owner';
   if (g === 'users_admin') return held.includes('users.manage');
   if ('anyOf' in g) return r === 'owner' || g.anyOf.some((c) => held.includes(c));
+  if ('allOf' in g) return r === 'owner' || g.allOf.every((c) => held.includes(c));
   return held.includes(g.permission);
 }
 

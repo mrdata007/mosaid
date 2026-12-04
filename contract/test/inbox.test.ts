@@ -54,6 +54,15 @@ describe('inbox ops', () => {
       ['inbox.bin', true, false],
       ['inbox.restore', true, false],
       ['inbox.bin_list', true, false],
+      ['inbox.accept_external', false, false],
+      ['inbox.confirm_not_hr', false, false],
+      ['inbox.release_from_rh', false, false],
+      ['inbox_public.status', false, false],
+      ['company.set_inbox_public', false, false],
+      ['inbox_links.list', false, false],
+      ['inbox_links.create', false, false],
+      ['inbox_links.rotate', false, false],
+      ['inbox_links.revoke', false, false],
     ]);
     expect(FILE_KINDS).toContain('inbox');
   });
@@ -69,7 +78,7 @@ describe('inbox ops', () => {
   });
 
   it('list filters are closed enums; reclassify cannot set unreadable; create_draft takes an optional supplier', () => {
-    expect(inboxList.input.parse({})).toEqual({ status: null, class: null, mine: false, offset: 0, limit: 80 });
+    expect(inboxList.input.parse({})).toEqual({ status: null, class: null, mine: false, external: null, offset: 0, limit: 80 });
     expect(inboxList.input.safeParse({ class: 'unread' }).success).toBe(true);
     expect(inboxList.input.safeParse({ class: 'x' }).success).toBe(false);
     expect(inboxList.input.safeParse({ limit: 201 }).success).toBe(false);

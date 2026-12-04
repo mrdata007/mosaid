@@ -92,6 +92,10 @@ export const API_ONLY_CODES = [
   'cnss_bds_refused',
   // Payroll C11: the DTS file of a year whose missing list is not empty (409, payroll.dts_year names each item).
   'dts_incomplete',
+  // W5-5c (1221): public inbox upload link disabled, malware detected, or ClamAV unavailable (fail closed).
+  'inbox_public_off',
+  'infected_file',
+  'scanner_unavailable',
   // W5-3: manual collection e-mail route (no provider configured = 503; provider refused/timed out = 502)
   'mail_unavailable',
   'mail_send_failed',
@@ -375,6 +379,8 @@ export const DB_CODES = [
   // 1170 (P0-2): cancelling / bouncing a handed-over cheque or LCN through the generic payment status op; its
   // outcome goes through the cheque module (409).
   'issued_paper_managed',
+  // W5-5b (1222): inbox RH gatekeeper lock — reading / proposed / draft refused while hr_gate <> 'clear' or external unaccepted (409).
+  'hr_gate_blocked',
   // 1189 (W4-7b): a non-supplier category (salaries, VAT, rent...) on an LCN book; categories are for cheques only (400).
   'category_not_on_lcn',
   // 1250-1255 (W5-7 customer portal): portal switch is off (409); portal unavailable / blocked company (503).

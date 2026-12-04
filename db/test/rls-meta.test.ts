@@ -48,6 +48,8 @@ ALLOWLIST.add('finance_rule_permissions');
 // Payroll C11 (1110): the DGI commune list of the salary declaration (Annexe 2, DTS v5.1), global reference data; RLS on,
 // no policy, no grant (read through app.payroll_dts_communes, payroll guard).
 ALLOWLIST.add('dts_communes');
+// W5-5b (1222): global FR + AR keyword list for the RH inbox gatekeeper (no company column; RLS on, no app_user write grant).
+ALLOWLIST.add('inbox_hr_terms');
 // W4-7b (1185-1186): global read-only reference catalogs for BAM 5/G/97 + LCN rejection reasons and CGNC non-supplier
 // cheque categories; RLS on, no policy, no app_user grant (read through app.* definer functions).
 ALLOWLIST.add('instrument_rejection_reasons');

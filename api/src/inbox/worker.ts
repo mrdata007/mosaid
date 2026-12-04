@@ -209,7 +209,10 @@ async function runJob(deps: InboxWorkerDeps, itemId: string, attempt: number): P
   }
 }
 
-/** One round: claims due jobs and runs them one after the other. Returns { item id: outcome }. */
+/**
+ * One reader round: claims due jobs (intake.next_jobs only returns hr_gate = 'clear' items) and runs
+ * them one after the other. Returns { item id: outcome }. The RH gate runs in gate-worker.ts.
+ */
 export async function runInboxOnce(deps: InboxWorkerDeps): Promise<Record<string, string>> {
   const jobs = await asAuth<{ item_id: string; attempt: number }>(deps.pool, `SELECT item_id::text AS item_id, attempt FROM intake.next_jobs($1)`, [
     deps.batch ?? 5,

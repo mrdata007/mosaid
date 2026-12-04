@@ -106,8 +106,8 @@ export const CODE_GROUPS: readonly CodeGroup[] = [
   { id: 'crm', codes: [c('crm.view'), c('crm.view_all', ['crm.view']), c('crm.manage', ['crm.view']), c('crm.configure', ['crm.manage'])] },
   { id: 'marches', codes: [c('tenders.view'), c('tenders.manage', ['tenders.view']), c('tenders.submit', ['tenders.manage']), c('contracts.view'), c('contracts.manage', ['contracts.view']), c('contracts.post', ['contracts.manage'])] },
   { id: 'documents', codes: [c('drive.view'), c('drive.upload', ['drive.view']), c('drive.manage', ['drive.view'])] },
-  // 0115 Boîte de réception: inbox.submit is shop-safe (the shop phone sends papers)
-  { id: 'inbox', codes: [c('inbox.submit', [], true), c('inbox.view'), c('inbox.process', ['inbox.view'])] },
+  // 0115 Boîte de réception: inbox.submit is shop-safe (the shop phone sends papers); 1221 inbox.manage
+  { id: 'inbox', codes: [c('inbox.submit', [], true), c('inbox.view'), c('inbox.process', ['inbox.view']), c('inbox.manage', ['inbox.view'])] },
   {
     id: 'administration',
     codes: [c('company.edit'), c('users.manage'), c('audit.view', ['costs.view', 'stock_value.view']), c('ai_log.view'), c('chatter.post'), c('connectors.link'), c('data.import'), c('portal.manage', ['partners.view', 'sales.view'])],
