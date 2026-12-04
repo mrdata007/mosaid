@@ -4,8 +4,8 @@
 // (the buyer's quantities + the printed net) -> vérification -> Créer la facture with the PIN -> date de dépôt -> Paiements (the interest of
 // the worked example's D1, "Taux du trimestre manquant"). Plus the private contract's words and a gap row.
 import { expect, test, type Page } from '@playwright/test';
-import { contractsDossier, decomptesCreateInvoice, mePermissions } from '@erp/contract';
-import { failure, fixture, type FixtureEntry } from '../src/api/transport';
+import { contractsDossier, mePermissions } from '@erp/contract';
+import { fixture, type FixtureEntry } from '../src/api/transport';
 import { chatterServer } from '../src/apps/chatter-fixtures';
 import { companyServer, planFixtures } from '../src/apps/fixtures';
 import { CONTRACT_CODES, contractId, contractsServer, decompteId, dossierAnswer, WON_TENDER_ID, type ContractsServer } from '../src/apps/marches/contract-fixtures';
@@ -24,11 +24,11 @@ const ops = (seen: SeenRequest[], name: string) => seen.filter((r) => r.path ===
 const confirm = async (page: Page, title: string) => page.getByRole('dialog', { name: title }).getByRole('button', { name: 'Confirmer' }).click();
 
 test.describe('MP3 run path', () => {
-  test('won tender -> contract -> attachement -> décompte -> buyer figures -> invoice with PIN -> paiements', async ({ page }) => {
+  test('won tender -> contract -> attachement -> décompte -> buyer figures -> invoice (no PIN since 2026-12-04) -> paiements', async ({ page }) => {
     test.setTimeout(180_000);
     const mp = marchesServer({ codes: CONTRACT_CODES.owner });
     const cs = contractsServer(mp, { withWonTender: true });
-    const seen = await contracts(page, { mp, cs, first: [failure(decomptesCreateInvoice, 401, 'pin_required')] });
+    const seen = await contracts(page, { mp, cs });
 
     // the won tender: "Créer le marché"
     await page.goto(`/a/marches/appels-offres/${WON_TENDER_ID}`);
@@ -103,17 +103,15 @@ test.describe('MP3 run path', () => {
     cs.approveDecompte(did);
     await page.reload();
 
-    // "Créer la facture" with the PIN: the same clientEventId after the step-up
+    // "Créer la facture": a DRAFT invoice, no PIN since the 2026-12-04 PIN reduction: one call
     await page.getByRole('button', { name: 'Créer la facture' }).click({ timeout: 15_000 });
     const inv = page.getByRole('dialog', { name: 'Créer la facture du décompte' });
     await expect(inv).toContainText(/80\s000,00/);
     await inv.getByRole('button', { name: 'Créer la facture' }).click();
-    await page.getByLabel(/^Code PIN/).fill('482913');
-    await page.getByRole('button', { name: 'Valider' }).click();
     await expect(page.getByText('Facture brouillon créée.')).toBeVisible();
+    await expect(page.getByLabel(/^Code PIN/)).toHaveCount(0);
     const sent = ops(seen, 'decomptes.create_invoice').map((r) => r.body as { clientEventId: string });
-    expect(sent).toHaveLength(2);
-    expect(sent[1]!.clientEventId).toBe(sent[0]!.clientEventId);
+    expect(sent).toHaveLength(1);
     await expect(page.getByRole('link', { name: /Facture\s*1/ })).toBeVisible();
 
     // the payment clock starts with the deposit date
