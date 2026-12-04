@@ -8,10 +8,14 @@
 //      walk does not go below a reviewed function either: its review covers what it returns);
 //   2. every model-facing op whose OWN SQL names a wage source or returns a wage-like key (labour, wage, salary,
 //      hourly, day rate) applies the AI wall in that SQL (runs.get, 1136).
+//   3. (#281, 1340) every model-facing op whose OWN SQL reads an item cost / value source (item_costs,
+//      stock_movement_values, item_catalog_costs) blanks it for manufactured items through app.ai_cost_hidden_items()
+//      (the produced items on an AI channel, empty elsewhere): a made item's value or unit cost carries its runs'
+//      labour (output value - materials, / minutes = an hourly rate). items.get, stock.items, stock.moves, runs.get.
 // So adding, say, timesheets.list (app.timesheet_line_cost: the hourly cost of one person's line) to a model tool
 // fails here until that path is walled. A negative probe (rolled back) proves a new reader and a new op are caught.
 import { createHash } from 'node:crypto';
-import { afterAll, beforeAll, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createTestDb, type TestDb } from '../../db/src/testing.js';
 import { MCP_INTERNAL_OPS, TOOL_OPS } from '../src/mcp/tools.js';
 import { INTERNAL_REGISTRY, REGISTRY } from '../src/registry/index.js';
@@ -40,6 +44,12 @@ const WAGE = /\b(?:hourly_cost_centimes|day_rate_centimes|hourly_rate_centimes|b
 /** A wage-like key an op returns (a JSON key in its SQL). */
 const WAGE_KEY = /'[a-z_]*(?:labou?r|wage|salar|hourly|day_?rate)[a-z_]*'/i;
 const WALL = /\bapp\.(?:_payroll_ai_channel|_payroll_wall|require_payroll_enabled)\s*\(/;
+/** An item cost / value source named in an op's SQL (#281): stock value, movement values, catalogue cost. */
+const COST = /\b(?:item_costs|stock_movement_values|item_catalog_costs)\b/i;
+/** The manufactured-item cost wall (1340): produced items on an AI channel, whose cost / value the op blanks. */
+const MFG_WALL = /\bapp\.ai_cost_hidden_items\s*\(/;
+/** The ops that show an item cost / value today (the tool host's MFG_COST_OPS, 0224); each must apply MFG_WALL. */
+const MFG_COST_OPS = ['items.get', 'runs.get', 'stock.items', 'stock.moves'];
 const CALL = /(?<![\w.])(?:([a-z_][a-z0-9_]*)\s*\.\s*)?([a-z_][a-z0-9_]*)\s*\(/gi;
 
 type Bodies = Map<string, { raw: string; code: string }>;
@@ -103,6 +113,11 @@ function wageLeaks(b: Bodies, roots: Record<string, string>, reached = new Set<s
 /** Model-facing ops whose own SQL names a wage source or returns a wage-like key without the wall. */
 const unwalledOps = (ops: Record<string, string>): string[] => Object.entries(ops)
   .filter(([, sql]) => { const code = stripComments(sql); return (WAGE.test(code) || WAGE_KEY.test(code)) && !WALL.test(code); })
+  .map(([n]) => n).sort();
+
+/** Model-facing ops whose own SQL reads an item cost / value source without the manufactured-item wall (#281). */
+const unwalledCostOps = (ops: Record<string, string>): string[] => Object.entries(ops)
+  .filter(([, sql]) => { const code = stripComments(sql); return COST.test(code) && !MFG_WALL.test(code); })
   .map(([n]) => n).sort();
 
 const modelOps = (): Record<string, string> => {
@@ -189,4 +204,30 @@ it('negative probe (rolled back): a new wage reader called bare, naming the wall
   const rewritten: Bodies = new Map(bodies);
   rewritten.set('app.run_step_times', { raw: `${old.raw}\n-- changed`, code: old.code });
   expect(wageLeaks(rewritten, { 'runs.get': REGISTRY.get('runs.get')!.sql }).join('\n')).toMatch(/app\._interval_minutes /);
+});
+
+describe('#281 a manufactured item\'s cost / value (it carries its runs\' labour) is blanked in SQL on an AI channel', () => {
+  it('the wall helper is installed: produced items only, and only on an AI channel', () => {
+    const code = bodies.get('app.ai_cost_hidden_items')?.code ?? '';
+    expect(code).toMatch(/app\.produced_item_ids\(\)/);
+    expect(code).toMatch(/WHERE app\._payroll_ai_channel\(\)/);
+  });
+
+  it('every model-facing op whose own SQL reads an item cost / value source applies the manufactured-item wall', () => {
+    const ops = modelOps();
+    expect(unwalledCostOps(ops)).toEqual([]);
+    // Not empty: the four ops the tool host filters (0224) are model-facing, read a cost source and apply the wall.
+    const readers = Object.entries(ops).filter(([, sql]) => COST.test(stripComments(sql))).map(([n]) => n);
+    expect(readers).toEqual(expect.arrayContaining(MFG_COST_OPS));
+    for (const name of MFG_COST_OPS) expect(stripComments(ops[name]!), name).toMatch(MFG_WALL);
+  });
+
+  it('negative probe: an op reading an item cost without the wall (or naming it only in a comment) is caught', () => {
+    expect(unwalledCostOps({
+      'probe.value': `SELECT json_build_object('valueCentimes', ic.total_value_centimes) AS v FROM public.item_costs ic -- app.ai_cost_hidden_items()`,
+      'probe.move': 'SELECT v.value_centimes FROM public.stock_movement_values v',
+      'probe.ok': `SELECT ic.total_value_centimes FROM public.item_costs ic
+                    WHERE NOT EXISTS (SELECT 1 FROM app.ai_cost_hidden_items() x WHERE x = ic.item_id)`,
+    })).toEqual(['probe.move', 'probe.value']);
+  });
 });
