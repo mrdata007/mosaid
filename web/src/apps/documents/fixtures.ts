@@ -29,6 +29,7 @@ import {
   driveFoldersSave,
   driveFoldersSetAccess,
   driveRecordDocuments,
+  DRIVE_IDENTITY_TYPES,
   VAULT_DOC_TYPES,
   driveTagsList,
   driveTagsSave,
@@ -53,6 +54,7 @@ const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')
 
 export const ROLES = { owner: id(9001), admin: id(9002), ventes: id(9003), rh: id(9004), checker: id(9005) } as const;
 export const FOLDERS = { societe: id(7001), ventes: id(7002), achats: id(7003), rh: id(7004), projets: id(7005), chantierA: id(7006), direction: id(7007) } as const;
+export const IDENTITY_FOLDER_ID = id(7008);
 export const TAGS = { inbox: id(7101), toValidate: id(7102), validated: id(7103), fiscal: id(7104), cnss: id(7105) } as const;
 export const CATEGORIES = { statut: id(7201), pieces: id(7202) } as const;
 export const DOCS = { attestation: id(7301), devisPdf: id(7302), contrat: id(7303), planChantier: id(7304), budget: id(7305), ancien: id(7306), note: id(7307) } as const;
@@ -78,6 +80,7 @@ export interface DriveOptions {
   today?: string;
   /** 0107: add CANCELLED_DOCS (a cancelled order's document: kept; an open order's; a draft invoice cancelled: deletable). */
   withCancelled?: boolean;
+  withIdentityFolder?: boolean;
 }
 
 interface StoredDoc {
@@ -182,6 +185,9 @@ export function driveServer(opts: DriveOptions = {}) {
   const roleId = opts.roleId ?? (isOwner ? ROLES.owner : ROLES.admin);
   const today = opts.today ?? '2026-11-18';
   const folders = new Map(demoFolders().map((f) => [f.id, f]));
+  if (opts.withIdentityFolder) {
+    folders.set(IDENTITY_FOLDER_ID, { ...folder(IDENTITY_FOLDER_ID, "Pièces d'identité", 10, FOLDERS.rh), identityTypeRequired: true });
+  }
   // Direction: read and write for the admin role only (the ventes role sees neither the folder nor its file)
   const access = new Map<string, { roleId: string; level: 'read' | 'write' }[]>([[FOLDERS.direction, [{ roleId: ROLES.admin, level: 'write' }]]]);
   const categories = demoCategories();
@@ -228,7 +234,14 @@ export function driveServer(opts: DriveOptions = {}) {
   const view = (s: StoredDoc): Doc => ({ ...s.doc, folderName: folders.get(s.doc.folderId)?.name ?? null, ownerName: 'Samir Démo', expiryState: expiryState(s.doc.expiresOn, today) });
   const live = (s: StoredDoc) => s.doc.trashedAt === null;
   const visibleFolders = () => [...folders.values()].filter((f) => !f.archived && (perms.has('drive.manage') || level(f.id) !== 'none'));
-  const folderOut = (f: Folder): Folder => ({ ...f, level: level(f.id), documentCount: [...docs.values()].filter((d) => d.doc.folderId === f.id && live(d) && canSee(d)).length });
+  const folderOut = ({ identityTypeRequired, ...f }: Folder): Folder => {
+    const folderLevel = level(f.id);
+    return {
+      ...f, level: folderLevel,
+      ...(folderLevel === 'write' && identityTypeRequired ? { identityTypeRequired } : {}),
+      documentCount: [...docs.values()].filter((d) => d.doc.folderId === f.id && live(d) && canSee(d)).length,
+    };
+  };
   const needs = (code: string) => perms.has(code) || isOwner;
 
   function docWrite(raw: unknown, run: (s: StoredDoc) => Answer | void, o: { manage?: boolean; trashed?: 'allow' | 'only' } = {}): Answer {
@@ -353,16 +366,19 @@ export function driveServer(opts: DriveOptions = {}) {
       const canWrite = needs('drive.upload') && level(s.doc.folderId) === 'write' && live(s) && !s.doc.locked;
       return data({ ...view(s), canWrite, canManage: needs('drive.manage') });
     }),
-    entry(driveDocumentsCreate, (raw: { clientEventId: string; folderId: string; name: string; fileId: string; linked: { recordType: string; recordId: string } | null }) =>
+    entry(driveDocumentsCreate, (raw: { clientEventId: string; folderId: string; name: string; fileId: string; docType: string | null; linked: { recordType: string; recordId: string } | null }) =>
       once(raw.clientEventId, raw, () => {
         const f = folders.get(raw.folderId);
         if (!f || level(f.id) === 'none') return fail(404, 'not_found');
         if (!needs('drive.upload') || level(f.id) !== 'write') return fail(403, 'forbidden_role');
+        if (f.identityTypeRequired && !DRIVE_IDENTITY_TYPES.some((type) => type === raw.docType)) {
+          return fail(400, 'identity_document_type_required');
+        }
         const file = files.get(raw.fileId);
         if (!file || file.used) return fail(409, 'invalid_event');
         file.used = true;
         const did = id(next++);
-        const s = stored(did, raw.folderId, raw.name, file.bytes);
+        const s = stored(did, raw.folderId, raw.name, file.bytes, { docType: raw.docType });
         s.versions[0]!.fileId = raw.fileId;
         s.doc.fileId = raw.fileId;
         s.doc.createdAt = s.doc.updatedAt = new Date(Date.UTC(2026, 10, 18, 12, 0, seq)).toISOString();

@@ -307,6 +307,10 @@ export const PLAN_READ_OPS: readonly string[] = Object.freeze([
   'checks.page',
   'checks.count',
   'checks.bulk_ids',
+  // W5-3 debt collection reminders (1200-1202)
+  'collection.prepare',
+  'collection.queue',
+  'collection.settings_get',
   'company.bid_price_help_status',
   'company.cost_basis_switch_get',
   'company.cost_basis_switch_lines',
@@ -330,6 +334,7 @@ export const PLAN_READ_OPS: readonly string[] = Object.freeze([
   'customers.exposure',
   'customers.get',
   'customers.get_mail',
+  'customers.late_status',
   'customers.list',
   'customers.statement',
   'decomptes.get',

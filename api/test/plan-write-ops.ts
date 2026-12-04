@@ -54,6 +54,13 @@ export const PLAN_WRITE_OPS: readonly string[] = [
   'checks.decide',
   'checks.decide_company_legal', // 0774 (Block B6)
   'checks.decide_many', // L2 verification (2026-11-26)
+  // W5-3 debt collection reminders (1200-1202)
+  'collection._manual_email_claim',
+  'collection._manual_email_finish',
+  'collection.log_share',
+  'collection.pause',
+  'collection.resume',
+  'collection.settings_set',
   'company.ack_invoicing_notice',
   'company.disable_finance_agent',
   'company.disable_text_chat',

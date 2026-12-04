@@ -19,6 +19,7 @@ import { PORTEFEUILLE_KANBAN, PORTEFEUILLE_LIST } from './portefeuille';
 import './portfolio.css';
 import { BalanceClients, BalanceFournisseurs, RapportTaxes } from './rapports';
 import { ReleveClient } from './releve';
+import { RelancesPage } from './relances';
 import { REMISE_FORM, REMISES_LIST } from './remises';
 
 import { BankAccounts } from './bank-accounts';
@@ -46,6 +47,7 @@ export const SCREENS: AppScreens = {
   portefeuille: { list: PORTEFEUILLE_LIST, kanban: PORTEFEUILLE_KANBAN },
   remises: { list: REMISES_LIST, form: REMISE_FORM },
   'releve-client': { page: ReleveClient },
+  relances: { page: RelancesPage },
   'factures-hors-delai': { page: FacturesHorsDelai },
   'balance-clients': { page: BalanceClients },
   'balance-fournisseurs': { page: BalanceFournisseurs },

@@ -124,6 +124,8 @@ const EnvSchema = z.object({
   // Automatic e-mails (design 2026-11-20): the key that signs the unsubscribe links. Absent = the
   // unsubscribe route answers 503 (and the send-notifications job only previews). 32 characters at least.
   MAIL_UNSUBSCRIBE_SECRET: z.string().optional(),
+  // Optional public API origin for List-Unsubscribe header on collection e-mails (https, or http on loopback).
+  MAIL_PUBLIC_URL: z.string().optional(),
   // Parler à Said (0225, plan 2026-11-21-voice-chat-gemini-live.md §3.3): 'off' (default): no
   // /v1/voice-chat route at all and voice_chat.status says available false. 'fake': a scripted Gemini
   // with no network and no cost (dev / demo only; refused in production). 'gemini': spoken conversation on
@@ -252,6 +254,8 @@ export interface Config {
   demoIpMaxPerHour?: number;
   /** Signs the automatic e-mails' unsubscribe links; absent = /v1/public/mail-unsubscribe answers 503. */
   mailUnsubscribeSecret?: string;
+  /** Public API origin for List-Unsubscribe header on collection e-mails; absent = header omitted. */
+  mailPublicUrl?: string;
   /** Parler à Said (VOICE_CHAT); absent = off. */
   voiceChat?: 'off' | 'fake' | 'gemini';
   /** Seconds per conversation; absent = 300. */
@@ -414,6 +418,11 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
   if (portalPepper !== undefined && portalPepper.length < 32) bad.push('PORTAL_PEPPER');
   // Production must never share the erp_api pool for portal routes: require dedicated erp_portal URL.
   if (e.NODE_ENV === 'production' && !e.PORTAL_DATABASE_URL?.trim()) bad.push('PORTAL_DATABASE_URL');
+  const mailPublicUrlRaw = e.MAIL_PUBLIC_URL?.trim() ? e.MAIL_PUBLIC_URL.trim().replace(/\/+$/, '') : undefined;
+  const mailPublicUrl = mailPublicUrlRaw !== undefined ? (parseOrigin(mailPublicUrlRaw) ?? undefined) : undefined;
+  if (mailPublicUrlRaw !== undefined && (!mailPublicUrl || (mailPublicUrl.startsWith('http:') && (e.NODE_ENV === 'production' || cookieSecure)))) {
+    bad.push('MAIL_PUBLIC_URL');
+  }
   let aiRoutes: RouteTable | undefined;
   let aiPrices: Record<string, Price> | undefined;
   try {
@@ -475,5 +484,6 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
     ...(aiRoutes !== undefined ? { aiRoutes } : {}),
     ...(aiPrices !== undefined ? { aiPrices } : {}),
     ...(mailUnsubscribeSecret !== undefined ? { mailUnsubscribeSecret } : {}),
+    ...(mailPublicUrl !== undefined ? { mailPublicUrl } : {}),
   };
 }

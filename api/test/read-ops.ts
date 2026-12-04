@@ -68,6 +68,11 @@ export const READ_OPS = new Set([
   'mail.settings_get',
   'mail.prefs_get',
   'mail.outbox_list',
+  // W5-3 (1200-1202)
+  'collection.settings_get',
+  'collection.queue',
+  'collection.prepare',
+  'customers.late_status',
   // 0156
   'notices.mine',
   'recovery.get',

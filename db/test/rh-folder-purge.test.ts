@@ -36,13 +36,14 @@ async function photo(ctx: UserCtx): Promise<string> {
   await one(ctx, `SELECT app.register_file($1, 'catalog', 'image/jpeg', 500, $2)::text AS v`, [id, sha(id)]);
   return id;
 }
-async function newDoc(ctx: UserCtx, folder: string, name = 'Doc', bytes = 1000): Promise<{ doc: string; file: string }> {
+async function newDoc(ctx: UserCtx, folder: string, name = 'Doc', bytes = 1000, type: string | null = null): Promise<{ doc: string; file: string }> {
   const file = await driveFile(ctx, bytes);
-  const doc = await one<string>(ctx, 'SELECT app.drive_create_document_once($1, $2, $3, $4, NULL, NULL, NULL, NULL, NULL)::text AS v', [
+  const doc = await one<string>(ctx, 'SELECT app.drive_create_document_once($1, $2, $3, $4, NULL, NULL, $5, NULL, NULL)::text AS v', [
     randomUUID(),
     folder,
     name,
     file,
+    type,
   ]);
   return { doc, file };
 }
@@ -143,7 +144,7 @@ describe('0101 the Checker reads the photo only through a waiting check', () => 
 
   beforeAll(async () => {
     faceFile = await photo(as('rh'));
-    const d = await newDoc(as('rh'), await systemFolder('rh'), 'CIN Karim');
+    const d = await newDoc(as('rh'), await systemFolder('rh'), 'CIN Karim', 1000, 'cin');
     idDoc = d.doc;
     idFile = d.file;
     emp = await saveEmployee(as('rh'), { display_name: 'Karim', face_photo_path: `file:${faceFile}`, id_number: 'KK123456', id_document_id: idDoc });
@@ -165,6 +166,15 @@ describe('0101 the Checker reads the photo only through a waiting check', () => 
     expect(await count(`SELECT count(*)::int AS n FROM drive_events WHERE document_id = $1 AND action = 'download'`, [idDoc])).toBe(before + 1);
     const face = await checkPhoto(as('checker'), check, 'face');
     expect(face).toEqual([expect.objectContaining({ file_id: faceFile, enc: 'none', key_id: null })]);
+  });
+
+  it('the same Checker on an AI channel gets neither worker identity photo', async () => {
+    for (const which of ['id', 'face']) {
+      await expect(t.asUser(as('checker'), async (q) => {
+        await q("SET LOCAL app.ai_channel = '1'");
+        return q('SELECT file_id FROM app.worker_check_photo($1, $2)', [check, which]);
+      })).rejects.toThrow(/not_found/);
+    }
   });
 
   it('nothing for: no text.check (finance, rh), a bad "which", another company, another subject', async () => {
@@ -347,7 +357,7 @@ describe('0101 app.purge_drive', () => {
       return d.toISOString().slice(0, 10);
     };
     const worker = async (name: string, extra: object) => {
-      const { doc, file } = await newDoc(as('rh', co), rh, `CIN ${name}`, 900);
+      const { doc, file } = await newDoc(as('rh', co), rh, `CIN ${name}`, 900, 'cin');
       const emp = await saveEmployee(as('rh', co), { display_name: name, face_photo_path: `file:${randomUUID()}`, id_number: `ID${randomUUID().slice(0, 6).toUpperCase().replace(/[^A-Z0-9]/g, '0')}`, id_document_id: doc, ...extra });
       return { emp, doc, file };
     };

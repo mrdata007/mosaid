@@ -1,7 +1,15 @@
-// French and Arabic (Moroccan Business MSA) text of the six automatic e-mails (design 2026-11-20 §2).
+// French and Arabic (Moroccan Business MSA) text of the six automatic e-mails (design 2026-11-20 §2)
+// and W5-3 debt-collection reminders (re-exported from @erp/contract so email & web share stay identical).
 // French ('fr') stays the default whenever `lang` is omitted.
 // Pure functions: every value comes in already chosen for ONE recipient (one customer's own documents),
 // so a template can never mix two customers.
+export {
+  renderCollectionReminder,
+  type CollectionInvoiceField,
+  type CollectionLang,
+  type CollectionTemplateInput,
+  type RenderedCollectionReminder,
+} from '@erp/contract';
 
 export type MailLang = 'fr' | 'ar';
 
@@ -295,6 +303,7 @@ export function renderC3(i: C3Input): Rendered {
 
 const KIND_LABEL_FR: Record<string, string> = {
   c1_reminder: 'rappels de paiement',
+  collection_reminder: 'relances de paiement',
   c2_quote: 'relances de devis',
   c3_statement: 'relevés de compte',
   m1_new: 'résumés des marchés',
@@ -304,6 +313,7 @@ const KIND_LABEL_FR: Record<string, string> = {
 
 const KIND_LABEL_AR: Record<string, string> = {
   c1_reminder: 'تذكيرات بالأداء',
+  collection_reminder: 'تذكيرات المتابعة',
   c2_quote: 'متابعات عروض الأثمان',
   c3_statement: 'كشوفات الحساب',
   m1_new: 'ملخصات الصفقات العمومية',

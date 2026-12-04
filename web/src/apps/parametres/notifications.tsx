@@ -3,12 +3,22 @@
 // by themselves), one switch per e-mail, the daily cap, the last sends (who, what, when, state; never an
 // address; the time is the server's Casablanca text, the web converts nothing).
 // Every member: their own digests (the Marchés digest with tenders.view; the daily summary for an owner).
-import { mailOutboxList, mailPrefsGet, mailPrefsSet, mailSettingsGet, mailSettingsSet, type OpOutput } from '@erp/contract';
+import {
+  collectionSettingsGet,
+  collectionSettingsSet,
+  mailOutboxList,
+  mailPrefsGet,
+  mailPrefsSet,
+  mailSettingsGet,
+  mailSettingsSet,
+  type OpOutput,
+} from '@erp/contract';
 import { useQueryClient } from '@tanstack/react-query';
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useOp, useOpMutation } from '../../api/query';
 import { ErrorState, Loading, useToast } from '../../views/states/states';
+import '../comptabilite/relances.css';
 
 type Settings = OpOutput<typeof mailSettingsGet>;
 type Switch = Exclude<keyof Settings, 'dailyCap'>;
@@ -186,10 +196,130 @@ function MineBox() {
   );
 }
 
+function CollectionBox() {
+  const { t } = useTranslation('parametres');
+  const { t: tv } = useTranslation('views');
+  const toast = useToast();
+  const qc = useQueryClient();
+  const q = useOp(collectionSettingsGet, {});
+  const set = useOpMutation(collectionSettingsSet);
+  const [stepInputs, setStepInputs] = useState<[string, string, string] | null>(null);
+  const [stepsBad, setStepsBad] = useState(false);
+
+  if (q.isPending) return <Loading rows={2} />;
+  if (q.error) return <ErrorState error={q.error} onRetry={() => void q.refetch()} />;
+  const s = q.data;
+  const currentSteps: [string, string, string] = stepInputs ?? [
+    String(s.steps[0] ?? 7),
+    String(s.steps[1] ?? 30),
+    String(s.steps[2] ?? 60),
+  ];
+
+  const save = (fields: Parameters<typeof set.mutate>[0]['fields']) =>
+    set.mutate(
+      { fields },
+      {
+        onSuccess: () => {
+          void qc.invalidateQueries({ queryKey: [collectionSettingsGet.name] });
+          toast.success(tv('form.saved'));
+        },
+      },
+    );
+
+  function saveSteps(e: FormEvent) {
+    e.preventDefault();
+    const nums = currentSteps.map((v) => Number(v.trim()));
+    const ok =
+      nums.every((n) => Number.isInteger(n) && n >= 1 && n <= 365) &&
+      nums[0]! < nums[1]! &&
+      nums[1]! < nums[2]!;
+    if (!ok) {
+      setStepsBad(true);
+      return;
+    }
+    setStepsBad(false);
+    setStepInputs(null);
+    save({ steps: nums });
+  }
+
+  return (
+    <Box title={t('collection.title')} desc={t('collection.help')}>
+      <Check
+        label={t('collection.enabled')}
+        checked={s.enabled}
+        disabled={set.isPending}
+        onChange={(v) => save({ enabled: v })}
+      />
+      <div className="mo-col-modes" role="radiogroup" aria-label={t('collection.modeLabel')}>
+        <button
+          type="button"
+          className="mo-col-mode"
+          data-active={s.mode === 'prepare' ? 'true' : undefined}
+          disabled={set.isPending}
+          onClick={() => save({ mode: 'prepare' })}
+        >
+          {t('collection.modePrepare')}
+        </button>
+        <button
+          type="button"
+          className="mo-col-mode"
+          data-active={s.mode === 'auto_email' ? 'true' : undefined}
+          disabled={set.isPending}
+          onClick={() => save({ mode: 'auto_email' })}
+        >
+          {t('collection.modeAuto')}
+        </button>
+      </div>
+      <form onSubmit={saveSteps} noValidate>
+        <div className="o-settings__desc">{t('collection.stepsLabel')}</div>
+        <div className="mo-col-steps">
+          {([0, 1, 2] as const).map((idx) => (
+            <div key={idx} className="mo-col-tile">
+              <label className="mo-col-tile__unit" htmlFor={`mo-col-step-${idx}`}>
+                {t('collection.stepTitle', { index: idx + 1 })}
+              </label>
+              <input
+                id={`mo-col-step-${idx}`}
+                className="mo-col-tile__input"
+                dir="ltr"
+                inputMode="numeric"
+                value={currentSteps[idx]}
+                aria-invalid={stepsBad}
+                onChange={(e) => {
+                  const next: [string, string, string] = [...currentSteps];
+                  next[idx] = e.target.value.replace(/[^0-9]/g, '');
+                  setStepInputs(next);
+                  setStepsBad(false);
+                }}
+              />
+              <span className="mo-col-tile__unit">{t('collection.daysUnit')}</span>
+            </div>
+          ))}
+        </div>
+        <button type="submit" className="o-btn o-btn--secondary" disabled={set.isPending}>
+          {t('collection.stepsSave')}
+        </button>
+      </form>
+      <Check
+        label={t('collection.attachPdf')}
+        checked={s.attachPdf}
+        disabled={set.isPending}
+        onChange={(v) => save({ attachPdf: v })}
+      />
+      {(stepsBad || set.isError) && (
+        <div className="o-settings__desc mo-voice__error" role="alert">
+          {stepsBad ? t('collection.stepsBad') : t('mail.error')}
+        </div>
+      )}
+    </Box>
+  );
+}
+
 /** The whole section: the company part for the owner only, then the person's own digests. */
 export function MailSection({ isOwner }: { isOwner: boolean }) {
   return (
     <>
+      {isOwner && <CollectionBox />}
       {isOwner && <CompanyBox />}
       <MineBox />
     </>

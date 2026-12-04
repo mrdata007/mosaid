@@ -161,6 +161,9 @@ export const PERMISSIONS: readonly Permission[] = [
   { code: 'bank.reconcile', requires: ['bank.view', 'payments.record', 'supplier_payments.record'], shopSafe: false, connectorSafe: false },
   // W5-7 (1250): customer portal management (contacts invite/revoke, Drive doc sharing, events).
   { code: 'portal.manage', requires: ['partners.view', 'sales.view'], shopSafe: false, connectorSafe: false },
+  // W5-3 (1200): debt collection reminders (Relances queue, share/email/pause)
+  { code: 'collection.view', requires: ['payments.view'], shopSafe: false, connectorSafe: false },
+  { code: 'collection.send', requires: ['collection.view'], shopSafe: false, connectorSafe: false },
 ];
 
 export const PERMISSION_CODES: readonly string[] = PERMISSIONS.map((p) => p.code);
@@ -314,6 +317,8 @@ export const TEMPLATE_ROLES: Record<Role, readonly string[]> = {
     'ledger.setup',
     // sage-task-3
     'bank.view', 'bank.import', 'bank.reconcile',
+    // W5-3 (1200)
+    'collection.view', 'collection.send',
   ],
   rh: [
     'employees.view', 'employees.edit', 'wages.view', 'wages.edit', 'chatter.post', 'drive.view', 'drive.upload', 'inbox.submit',
@@ -381,6 +386,9 @@ export const TEMPLATE_ROLES: Record<Role, readonly string[]> = {
     'payments.record',
     'expenses.draft',
     'portal.manage',
+    // W5-3 (1200)
+    'collection.view',
+    'collection.send',
   ],
 };
 

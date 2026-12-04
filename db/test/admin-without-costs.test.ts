@@ -41,6 +41,7 @@ const PAYROLL = ['payroll.view', 'payroll.prepare', 'payroll.check', 'payroll.po
 ADDED_AFTER_0037.push(...PAYROLL);
 ADDED_AFTER_0037.push('cheques.prepare', 'cheques.issue'); // 0991
 ADDED_AFTER_0037.push('portal.manage'); // 1250
+ADDED_AFTER_0037.push('collection.view', 'collection.send'); // 1200
 // Codes removed after 0037 (0041: devices.manage), still in a database migrated only up to 0037.
 // Only used with the full catalogue and the admin template, which both held them.
 const REMOVED_AFTER_0037 = ['devices.manage'];

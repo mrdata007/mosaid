@@ -92,6 +92,28 @@ test.describe('DO-01 / DO-02 Documents', () => {
     for (const op of ['create', 'set_tags', 'move', 'new_version', 'trash', 'restore']) expect(ops).toContain(op);
   });
 
+  test('ordinary Drive folder: classifies an identity paper before the first upload', async ({ page }) => {
+    const seen = await mockApi(page, { permissions: OWNER });
+    await page.goto(`/a/documents/documents?ws=${FOLDERS.societe}`);
+    const ordinaryUpload = page.getByRole('button', { name: 'Ajouter un fichier', exact: true })
+      .and(page.getByText('Ajouter un fichier', { exact: true }));
+    await expect(ordinaryUpload).toBeEnabled();
+    await page.getByRole('button', { name: 'Options d’ajout de fichier' }).click();
+    await page.getByRole('menuitem', { name: 'Ajouter une pièce d’identité' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Ajouter une pièce d’identité' });
+    const upload = dialog.getByRole('button', { name: 'Ajouter un fichier' });
+    await expect(upload).toBeDisabled();
+    expect(seen.filter((r) => r.path === '/v1/op/drive_documents.create')).toHaveLength(0);
+    await dialog.getByRole('combobox', { name: 'Type de pièce d’identité' }).selectOption('passeport');
+    const chooser = page.waitForEvent('filechooser');
+    await upload.click();
+    await (await chooser).setFiles(pdf('Pièce fictive.pdf'));
+    await expect(inspector(page).getByLabel('Nom du document')).toHaveValue('Pièce fictive.pdf');
+    expect(seen.filter((r) => r.path === '/v1/op/drive_documents.create').map((r) => r.body)).toEqual([
+      expect.objectContaining({ folderId: FOLDERS.societe, name: 'Pièce fictive.pdf', docType: 'passeport' }),
+    ]);
+  });
+
   test('over 25 MB: refused in the page, nothing sent', async ({ page }) => {
     const seen = await mockApi(page, { permissions: OWNER });
     await page.goto(`/a/documents/documents?ws=${FOLDERS.societe}`);

@@ -65,6 +65,7 @@ import { httpMailer } from './mail/mailer.js';
 import { renderPortalInvite, type MailLang } from './mail/templates.js';
 import type { Mailer } from './mail/types.js';
 import { registerPortalRoutes } from './portal/routes.js';
+import { registerCollectionRoutes } from './collection/routes.js';
 
 export interface ServerDeps {
   db: DbPool;
@@ -122,6 +123,7 @@ export interface ServerDeps {
   portalMailer?: Mailer;
   /** W5-7 Customer portal: minimum response floor (ms) for /v1/portal/auth/request-code. Tests may set 0. */
   portalMinAuthMs?: number;
+import { registerCollectionRoutes } from './collection/routes.js';
 }
 
 // The scoped hook enters the channel before Fastify runs any model handler or its async callbacks.
@@ -455,6 +457,17 @@ export function buildServer(deps: ServerDeps): FastifyInstance {
     registerExportRoutes(scope, { pool: deps.db, sessions, now, cookies, filesMasterKey: config.filesMasterKey ?? null });
     // Payroll C8: salary bank files (SIMT 34, CSV) and advance receipt PDF (non-AI scope).
     registerPayrollRoutes(scope, { pool: deps.db, sessions, now, cookies, filesMasterKey: config.filesMasterKey ?? null, ipMax: config.filesIpMax });
+    // W5-3: manual debt collection reminder e-mail route (no links, no penalties, optional invoice PDFs).
+    registerCollectionRoutes(scope, {
+      pool: deps.db,
+      sessions,
+      now,
+      cookies,
+      ipMax: config.opIpMax,
+      mailer: deps.mailer ?? httpMailer(config.recovery?.email ?? null),
+      ...(config.mailPublicUrl ? { mailPublicUrl: config.mailPublicUrl } : {}),
+      ...(config.mailUnsubscribeSecret ? { mailUnsubscribeSecret: config.mailUnsubscribeSecret } : {}),
+    });
   });
 
   // Public site form (mosaid.ma "Parlez à notre équipe"): own scope for its body parser, CORS and

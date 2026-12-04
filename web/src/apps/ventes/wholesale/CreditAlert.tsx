@@ -9,6 +9,7 @@ import { useOp } from '../../../api/query';
 import { usePermissions } from '../../../shell/context';
 import { alertApplies, alertLines, colourOnlyLines } from './credit';
 import { HoldStrip, useCreditHold } from './CreditHold';
+import { LatePayerBanner } from './LatePayerBanner';
 import './credit.css';
 
 interface Doc {
@@ -59,8 +60,33 @@ export function QuoteCreditAlert({ rec }: { rec: Doc }) {
   return hold.data?.onHold ? <HoldStrip hold={hold.data} /> : <CreditAlert doc={rec} kind="quote" />;
 }
 
-/** FormDef.notice of the order form: the red hold strip only while the order is open (no orange alert once confirmed). */
+/** FormDef.notice of the order form: the red hold strip + late-payer warning while the order is open. */
 export function OrderCreditAlert({ rec }: { rec: Doc }) {
-  const hold = useCreditHold(rec.status === 'open' ? rec.customerId : null);
-  return <HoldStrip hold={hold.data} />;
+  const open = rec.status === 'open';
+  const hold = useCreditHold(open ? rec.customerId : null);
+  return (
+    <>
+      <HoldStrip hold={hold.data} />
+      {open && <LatePayerBanner customerId={rec.customerId} />}
+    </>
+  );
+}
+
+/** W5-3d: late-payer warning banner on new and open quotes (warns, never blocks). */
+export function QuoteLatePayerNotice({
+  draft,
+  rec,
+}: {
+  draft: { customer: { value: string } | null };
+  rec: { customerId: string; status: string } | null;
+}) {
+  const open = rec === null || rec.status === 'draft' || rec.status === 'sent';
+  const customerId = open ? (draft.customer?.value ?? rec?.customerId ?? null) : null;
+  return <LatePayerBanner customerId={customerId} />;
+}
+
+/** W5-3d: late-payer warning banner on draft customer invoices (warns, never blocks). */
+export function InvoiceLatePayerNotice({ rec }: { rec: { customerId: string; status: string; kind?: string } }) {
+  const show = rec.status === 'draft' && rec.kind !== 'credit_note';
+  return show ? <LatePayerBanner customerId={rec.customerId} /> : null;
 }
