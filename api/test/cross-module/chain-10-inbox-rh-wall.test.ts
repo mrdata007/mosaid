@@ -39,8 +39,10 @@ const PAYSLIP_NEEDLE = 'KHALID-TAZI-PAIE-C10';
 function makeAsciiPdf(text: string): Buffer {
   const escaped = text.replace(/([()\\])/g, '\\$1');
   const stream = `BT /F1 12 Tf (${escaped}) Tj ET`;
+  // A real PDF declares the font it selects (font dictionary rule): standard Helvetica, WinAnsi.
   return Buffer.from(
-    `%PDF-1.4\n1 0 obj << /Length ${stream.length} >>\nstream\n${stream}\nendstream\nendobj\n%%EOF\n`,
+    `%PDF-1.4\n2 0 obj << /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >> endobj\n` +
+      `1 0 obj << /Length ${stream.length} >>\nstream\n${stream}\nendstream\nendobj\n%%EOF\n`,
     'latin1',
   );
 }
@@ -427,8 +429,9 @@ describe('Golden Chain 10: Public upload link -> RH gatekeeper wall -> Supplier 
     expect(unknowns.map((u) => u.hr_gate_reason).sort()).toEqual([
       'pdf_cid_font',
       'pdf_cid_font',
+      // Fable round 4: Case B (subset TrueType, no standard encoding) is refused by the font dictionary rule.
+      'pdf_custom_font',
       'pdf_image_only',
-      'unrecognised_text',
     ]);
 
     // Fake reader still records ZERO calls!

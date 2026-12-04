@@ -53,7 +53,12 @@ function makeTextPdf(text: string, compressed = false): Buffer {
   }
   const payload = compressed ? deflateSync(streamContent) : streamContent;
   const filter = compressed ? '/Filter /FlateDecode ' : '';
-  const head = Buffer.from(`%PDF-1.4\n1 0 obj << ${filter}/Length ${payload.length} >>\nstream\n`, 'latin1');
+  // A real PDF declares the font it selects (/F1): standard Helvetica, WinAnsi (font dictionary rule).
+  const head = Buffer.from(
+    `%PDF-1.4\n2 0 obj << /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >> endobj\n` +
+      `1 0 obj << ${filter}/Length ${payload.length} >>\nstream\n`,
+    'latin1',
+  );
   const tail = Buffer.from(`\nendstream\nendobj\n%%EOF\n`, 'latin1');
   void utf8Bytes;
   return Buffer.concat([head, payload, tail]);
@@ -289,7 +294,15 @@ describe('RH keyword gatekeeper (no AI model)', () => {
     ]);
     const caseBRes = await evaluateHrGate({ mime: 'application/pdf', bytes: caseBPdf });
     expect(caseBRes.gate).toBe('unknown');
-    expect(caseBRes.reason).toBe('unrecognised_text');
+    // Fable round 4: the subset TrueType with no standard encoding is now refused by the font dictionary
+    // rule first; the same content behind a font that CLAIMS WinAnsi still fails the language check.
+    expect(caseBRes.reason).toBe('pdf_custom_font');
+    const caseBLying = Buffer.from(
+      caseBPdf.toString('latin1').replace('/FirstChar 3 /LastChar 93', '/Encoding /WinAnsiEncoding'),
+      'latin1',
+    );
+    const caseBLyingRes = await evaluateHrGate({ mime: 'application/pdf', bytes: caseBLying });
+    expect([caseBLyingRes.gate, caseBLyingRes.reason]).toEqual(['unknown', 'unrecognised_text']);
 
     // Repro 8 (S3): Full-page scanned image XObject (/Width >= 1000 and /Height >= 1000) -> pdf_scanned_page
     // even if the PDF also has a plausible text watermark, unless an HR term already matched.
@@ -299,7 +312,8 @@ describe('RH keyword gatekeeper (no AI model)', () => {
     );
     const largeScanPdf = Buffer.concat([
       Buffer.from(
-        `%PDF-1.4\n1 0 obj << /Type /XObject /Subtype /Image /Filter /DCTDecode /Width 1240 /Height 1754 /Length 4 >>\nstream\nABCD\nendstream\nendobj\n` +
+        `%PDF-1.4\n3 0 obj << /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >> endobj\n` +
+          `1 0 obj << /Type /XObject /Subtype /Image /Filter /DCTDecode /Width 1240 /Height 1754 /Length 4 >>\nstream\nABCD\nendstream\nendobj\n` +
           `2 0 obj << /Length ${watermarkStream.length} >>\nstream\n`,
         'latin1',
       ),
@@ -328,7 +342,13 @@ describe('RH keyword gatekeeper (no AI model)', () => {
   const escPdf = (s: string) => s.replace(/([()\\])/g, '\\$1');
   const pdfStream = (n: number, dict: string, data: Buffer) =>
     Buffer.concat([Buffer.from(`${n} 0 obj\n<< ${dict} /Length ${data.length} >>\nstream\n`, 'latin1'), data, Buffer.from('\nendstream\nendobj\n', 'latin1')]);
-  const PDF_HEAD = Buffer.from('%PDF-1.4\n1 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>\nendobj\n', 'latin1');
+  // F1 and F2 both declared as standard WinAnsi fonts, so the coded-text fixtures below exercise the
+  // string / language checks even when the font dictionaries claim a standard encoding (worst case).
+  const PDF_HEAD = Buffer.from(
+    '%PDF-1.4\n1 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>\nendobj\n' +
+      '2 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>\nendobj\n',
+    'latin1',
+  );
   const PDF_EOF = Buffer.from('%%EOF\n', 'latin1');
   const plainContent = (lines: string[]) => 'BT /F1 11 Tf 50 780 Td\n' + lines.map((l) => `(${escPdf(l)}) Tj 0 -16 Td`).join('\n') + '\nET';
   const flateLatin = (s: string) => deflateSync(Buffer.from(s, 'latin1'));
@@ -564,6 +584,74 @@ describe('RH keyword gatekeeper (no AI model)', () => {
     }
     expect(tally.clear ?? 0).toBe(0);
     expect((tally.hr ?? 0) + (tally.unknown ?? 0)).toBe(300);
+  });
+
+  // Fable round 4 (head 005f578c), repro-298-gatekeeper-6.mjs.
+  it("Fable round 4 path A: text shown only with ' or \" after the tokenizer loses its place, no Tf in the stream, is never clear", async () => {
+    const invoiceStream = pdfStream(4, '/Filter /FlateDecode', flateLatin(plainContent(INVOICE_LINES)));
+    const quoteOps = (op: string) => PAYSLIP_LINES.map((l) => `(${escPdf(l)}) ${op}`).join('\n');
+    const cases: Array<[string, string]> = [
+      ['image data holding "EI " by chance', `q BI /W 4 /H 4 /BPC 8 /CS /G ID \x01\x02EI \x03\x04\x05 EI Q\nBT 50 700 Td 16 TL\n${quoteOps("'")}\nET`],
+      ['unknown operator', `q 1 0 0 1 0 0 cm zz\nBT 50 700 Td 16 TL\n${quoteOps("'")}\nET Q`],
+      ["stray '}'", `q }\nBT 50 700 Td 16 TL\n${quoteOps("'")}\nET Q`],
+      ['high byte operand', `q 1 0 0 1 0 0 cm \xe9\xe9\nBT 50 700 Td 16 TL\n${quoteOps('0 0 "')}\nET Q`],
+    ];
+    for (const [name, body] of cases) {
+      for (const flate of [true, false]) {
+        const r = await evaluateHrGate({
+          mime: 'application/pdf',
+          bytes: Buffer.concat([PDF_HEAD, invoiceStream, pdfStream(5, flate ? '/Filter /FlateDecode' : '', flate ? flateLatin(body) : Buffer.from(body, 'latin1')), PDF_EOF]),
+        });
+        expect([name, flate, r.gate === 'clear']).toEqual([name, flate, false]);
+      }
+    }
+    // A binary 60 KB font program next to the invoice still carries no text and stays clear.
+    const font = Buffer.alloc(60_000);
+    for (let k = 0; k < font.length; k++) font[k] = (k * 2654435761) >>> 24;
+    const withFont = await evaluateHrGate({
+      mime: 'application/pdf',
+      bytes: Buffer.concat([PDF_HEAD, invoiceStream, pdfStream(6, '/Length1 60000 /Filter /FlateDecode', deflateSync(font)), PDF_EOF]),
+    });
+    expect(withFont.gate).toBe('clear');
+  });
+
+  it('Fable round 4 path B: font dictionary rule (custom / Type3 / no standard encoding / undeclared font) -> unknown pdf_custom_font', async () => {
+    const F1_ONLY = Buffer.from('%PDF-1.4\n1 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>\nendobj\n', 'latin1');
+    const shift = (s: string) => [...s].map((c) => String.fromCharCode(c === ' ' ? 0x20 : 0x21 + ((c.charCodeAt(0) + 3) % 90))).join('');
+    const tj = (lines: string[]) => lines.map((l) => `(${escPdf(l)}) Tj 0 -16 Td`).join('\n');
+    const mixed = 'BT /F1 11 Tf 50 780 Td\n' + tj(INVOICE_LINES) + '\n/F2 11 Tf\n' + tj(PAYSLIP_LINES.map(shift)) + '\nET';
+    const fontObj = (dict: string) => Buffer.from(`2 0 obj\n<< /Type /Font ${dict} >>\nendobj\n`, 'latin1');
+    const run = (head: Buffer, extra: Buffer | null, content: string) =>
+      evaluateHrGate({ mime: 'application/pdf', bytes: Buffer.concat([head, ...(extra ? [extra] : []), pdfStream(4, '/Filter /FlateDecode', flateLatin(content)), PDF_EOF]) });
+    const cases: Array<[string, Buffer | null]> = [
+      ['F2 used but never declared (ASCII-range coded body next to readable lines)', null],
+      ['F2 with /Encoding << /Differences >>', fontObj('/Subtype /Type1 /BaseFont /ABCDEF+CMR10 /Encoding << /Type /Encoding /Differences [33 /B /u /l] >>')],
+      ['F2 with an indirect encoding', fontObj('/Subtype /Type1 /BaseFont /ABCDEF+CMR10 /Encoding 9 0 R')],
+      ['F2 Type3', fontObj('/Subtype /Type3 /FontMatrix [0.001 0 0 0.001 0 0] /CharProcs 9 0 R /Encoding 10 0 R')],
+      ['F2 subset TrueType, no encoding, with ToUnicode', fontObj('/Subtype /TrueType /BaseFont /ABCDEF+Arial /ToUnicode 9 0 R')],
+      ['F2 non-standard-14 Type1, no encoding', fontObj('/Subtype /Type1 /BaseFont /MyFont')],
+      ['F2 Symbol (built-in codes are not letters)', fontObj('/Subtype /Type1 /BaseFont /Symbol')],
+    ];
+    for (const [name, extra] of cases) {
+      const r = await run(F1_ONLY, extra, mixed);
+      expect([name, r.gate, r.reason]).toEqual([name, 'unknown', 'pdf_custom_font']);
+    }
+    // Same untrusted font even when the stream holds only an invoice -> unknown (it may hide RH words).
+    const custom = await run(F1_ONLY, fontObj('/Subtype /Type3 /CharProcs 9 0 R'), plainContent(INVOICE_LINES));
+    expect([custom.gate, custom.reason]).toEqual(['unknown', 'pdf_custom_font']);
+    // Trusted fonts: WinAnsi / MacRoman / Standard by name, or a standard-14 text font with no encoding.
+    for (const dict of ['/Subtype /TrueType /BaseFont /ABCDEF+Arial /Encoding /WinAnsiEncoding', '/Subtype /Type1 /BaseFont /Times-Roman', '/Subtype /Type1 /BaseFont /Courier /Encoding /MacRomanEncoding']) {
+      const content = 'BT /F1 11 Tf 50 780 Td\n' + tj(INVOICE_LINES.slice(0, 4)) + '\n/F2 11 Tf\n' + tj(INVOICE_LINES.slice(4)) + '\nET';
+      const r = await run(F1_ONLY, fontObj(dict), content);
+      expect([dict, r.gate]).toEqual([dict, 'clear']);
+    }
+    // A font dictionary inside an object stream is judged too.
+    const objStm = deflateSync(Buffer.from('2 0 << /Type /Font /Subtype /Type1 /BaseFont /X /Encoding << /Differences [1 /a] >> >>', 'latin1'));
+    const inObjStm = await evaluateHrGate({
+      mime: 'application/pdf',
+      bytes: Buffer.concat([F1_ONLY, pdfStream(4, '/Filter /FlateDecode', flateLatin(plainContent(INVOICE_LINES))), pdfStream(7, '/Type /ObjStm /N 1 /First 4 /Filter /FlateDecode', objStm), PDF_EOF]),
+    });
+    expect([inObjStm.gate, inObjStm.reason]).toEqual(['unknown', 'pdf_custom_font']);
   });
 });
 
@@ -1041,6 +1129,70 @@ describe('Public upload HTTP endpoints (/v1/public/inbox-upload/:token)', () => 
     expect(m.get(byTile)).toMatchObject({ hr_gate: 'hr', hr_gate_reason: 'tile:document_rh' });
     expect(m.get(byName)).toMatchObject({ hr_gate: 'hr', hr_gate_reason: 'strong:bulletin de paie' });
     for (const id of [byTile, byName]) expect(m.get(id)!.hr_drive_document_id).toMatch(/^[0-9a-f-]{36}$/);
+  });
+
+  it('Fable S3 gate back-off: a pending item that never gets a verdict backs off (never blocks the queue), then becomes unknown / gate_error, never clear', async () => {
+    const gateTick = (batch: number) => runInboxGateOnce({ pool, files: diskStore(dir), masterKey: master, batch });
+    // Drain whatever earlier tests left pending, so this item is the head of the queue.
+    await gateTick(100);
+    // An item with no page rows: the gate can never judge it. Oldest of all, so it heads the queue.
+    const [stuck] = await t.asAdmin((q) =>
+      q<{ id: string }>(
+        `INSERT INTO inbox_items (company_id, channel, sender_user_id, status, hr_gate, client_event_id, next_attempt_at, received_at)
+         VALUES ($1, 'upload', $2, 'received', 'pending', gen_random_uuid(), now(), now() - interval '1 day')
+         RETURNING id::text`,
+        [C.co.companyId, C.co.userIds.achats],
+      ),
+    );
+    const fid = randomUUID();
+    const up = await app.inject({
+      method: 'POST',
+      url: `/v1/files?id=${fid}&kind=inbox`,
+      headers: { ...bearer(tok('achats')), 'content-type': 'application/octet-stream' },
+      payload: makeTextPdf('FACTURE FOURNISSEUR N FA202677 - Atlas Materiaux SARL - date 2026-12-02 - Total TTC 1900.00 DH'),
+    });
+    expect(up.statusCode, up.body).toBe(200);
+    const [later] = await t.asAdmin((q) =>
+      q<{ id: string }>(
+        `WITH ins AS (
+           INSERT INTO inbox_items (company_id, channel, sender_user_id, status, hr_gate, client_event_id, next_attempt_at)
+           VALUES ($1, 'upload', $2, 'received', 'pending', gen_random_uuid(), now()) RETURNING id
+         )
+         INSERT INTO inbox_item_files (company_id, item_id, file_id, page_no) SELECT $1, id, $3, 1 FROM ins RETURNING item_id::text AS id`,
+        [C.co.companyId, C.co.userIds.achats, fid],
+      ),
+    );
+    const state = async () =>
+      (await t.asAdmin((q) =>
+        q<{ hr_gate: string; hr_gate_reason: string | null; status: string; hr_gate_failures: number; due: boolean }>(
+          `SELECT hr_gate, hr_gate_reason, status, hr_gate_failures, (hr_gate_next_at IS NULL OR hr_gate_next_at <= now()) AS due
+             FROM inbox_items WHERE id = $1`,
+          [stuck!.id],
+        ),
+      ))[0]!;
+
+    // One item per round: the stuck head backs off, so the next round reaches the later item.
+    expect(await gateTick(1)).toEqual({ [stuck!.id]: 'backoff' });
+    expect(await state()).toMatchObject({ hr_gate: 'pending', hr_gate_failures: 1, due: false });
+    expect(await gateTick(1)).toEqual({ [later!.id]: 'clear' });
+
+    // Failures 2..5 back off (made due by hand between rounds); the 6th makes it unknown / gate_error.
+    for (let k = 2; k <= 6; k++) {
+      await t.asAdmin((q) => q(`UPDATE inbox_items SET hr_gate_next_at = now() - interval '1 second' WHERE id = $1`, [stuck!.id]));
+      const out = await gateTick(100);
+      expect([k, out[stuck!.id]]).toEqual([k, k < 6 ? 'backoff' : 'unknown']);
+    }
+    expect(await state()).toMatchObject({ hr_gate: 'unknown', hr_gate_reason: 'gate_error', status: 'needs_check', hr_gate_failures: 6 });
+    // Never handed to the reader.
+    const reads: string[] = [];
+    const out = await aiChannel(runInboxOnce)({
+      pool,
+      files: diskStore(dir),
+      masterKey: master,
+      reader: { async read(pages) { reads.push(pages[0]!.sha256); return { model: 'fake', inputTokens: 1, outputTokens: 1, costMicroUsd: 0, reading: { class: 'other', fields: {}, confidence: {}, lines: [] } }; } },
+      batch: 50,
+    });
+    expect(out[stuck!.id]).toBeUndefined();
   });
 
   it('config defaults INBOX_PUBLIC=off and INBOX_READER=off, and requires INBOX_LINK_SECRET + ClamAV (or explicit override) when INBOX_PUBLIC=on', () => {

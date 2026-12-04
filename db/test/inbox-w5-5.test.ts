@@ -580,4 +580,48 @@ describe('1222: RH gatekeeper + THREE MANDATORY DATABASE LOCKS', () => {
     expect(await gateOf(unk)).toEqual({ hr_gate: 'clear', hr_gate_reason: 'confirmed_not_hr', status: 'received' });
     expect(await due()).toContain(unk);
   });
+
+  it('Fable S3 gate back-off: auth.inbox_gate_failed backs a pending item off (1, 2, 4, 8, 16 min), the 6th failure is unknown / gate_error; app_auth only; retry resets it', async () => {
+    const pendingIds = async () =>
+      (await asAuth<{ item_id: string }>(`SELECT item_id::text AS item_id FROM auth.inbox_pending_gate_ids(100)`)).map((r) => r.item_id);
+    const row = async (id: string) =>
+      (await admin<{ hr_gate: string; hr_gate_reason: string | null; status: string; hr_gate_failures: number; wait_min: string | null }>(
+        `SELECT hr_gate, hr_gate_reason, status, hr_gate_failures,
+                round(extract(epoch FROM hr_gate_next_at - now()) / 60)::text AS wait_min
+           FROM inbox_items WHERE id = $1`,
+        [id],
+      ))[0]!;
+    const f = await internalPage(C.as('achats'), 'gate-backoff');
+    const id = await val<string>(C.as('achats'), `SELECT app.inbox_upload_once($1, $2::uuid[], NULL)::text AS v`, [randomUUID(), [f]]);
+    expect(await pendingIds()).toContain(id);
+
+    for (const [k, wait] of [[1, '1'], [2, '2'], [3, '4'], [4, '8'], [5, '16']] as const) {
+      const s = (await asAuth<{ s: string }>(`SELECT auth.inbox_gate_failed($1) AS s`, [id]))[0]!.s;
+      expect([k, s]).toEqual([k, 'pending']);
+      expect(await row(id)).toMatchObject({ hr_gate: 'pending', hr_gate_failures: k, wait_min: wait });
+      // Backing off: not offered to the gate (nor ever to the reader) until it is due again.
+      expect(await pendingIds()).not.toContain(id);
+      await admin(`UPDATE inbox_items SET hr_gate_next_at = now() - interval '1 second' WHERE id = $1`, [id]);
+      expect(await pendingIds()).toContain(id);
+    }
+    expect((await asAuth<{ s: string }>(`SELECT auth.inbox_gate_failed($1) AS s`, [id]))[0]!.s).toBe('unknown');
+    expect(await row(id)).toMatchObject({ hr_gate: 'unknown', hr_gate_reason: 'gate_error', status: 'needs_check', hr_gate_failures: 6 });
+    // No longer pending: further calls change nothing.
+    expect((await asAuth<{ s: string }>(`SELECT auth.inbox_gate_failed($1) AS s`, [id]))[0]!.s).toBe('skipped');
+    const claimed = await asAuth<{ item_id: string }>(`SELECT item_id::text AS item_id FROM intake.next_jobs(50)`);
+    for (const c of claimed) await asAuth(`SELECT intake.job_failed($1, 't')`, [c.item_id]);
+    expect(claimed.map((c) => c.item_id)).not.toContain(id);
+    // app_auth only.
+    await fails(val(C.as('owner'), `SELECT auth.inbox_gate_failed($1)::text AS v`, [id]), 'permission denied');
+
+    // A retry gives a fresh start: pending, failures and back-off cleared.
+    const f2 = await internalPage(C.as('achats'), 'gate-backoff-retry');
+    const id2 = await val<string>(C.as('achats'), `SELECT app.inbox_upload_once($1, $2::uuid[], NULL)::text AS v`, [randomUUID(), [f2]]);
+    await asAuth(`SELECT auth.inbox_gate_failed($1)`, [id2]);
+    await asAuth(`SELECT * FROM auth.inbox_apply_hr_gate($1::uuid, 'clear', 'clear')`, [id2]);
+    await admin(`UPDATE inbox_items SET status = 'needs_check', check_reason = 'unreadable', class = 'other', next_attempt_at = NULL WHERE id = $1`, [id2]);
+    await val(C.as('achats'), `SELECT app.inbox_retry($1)::text AS v`, [id2]);
+    expect(await row(id2)).toMatchObject({ hr_gate: 'pending', hr_gate_failures: 0, wait_min: null });
+    expect(await pendingIds()).toContain(id2);
+  });
 });
