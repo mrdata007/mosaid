@@ -1,7 +1,7 @@
 // The legal-id lines read the catalogue: French as the contract says it, Arabic in Arabic (no French left).
 import { legalIdError, legalIdWarning, rcCityWarning, type LegalIdKind } from '@erp/contract';
 import { afterEach, describe, expect, it } from 'vitest';
-import { i18n, setLanguage } from './index';
+import { setLanguage } from './index';
 import { legacyHintText, legalIdErrorText, legalIdHintText, legalIdWarningText, rcCityWarningText } from './legal-id-text';
 
 const KINDS: LegalIdKind[] = ['ice', 'taxId', 'tradeRegister', 'professionalTax'];
