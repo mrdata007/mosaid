@@ -5,10 +5,11 @@
 // same checks as the server, said in French under each field; a real change goes to the Checker ('company_legal'
 // check, needed before invoicing live), the banner and the toast say so. No client event: the same values again
 // change nothing (replay-safe by value).
-import { companyLegalGet, companySetLegalDetails, LEGAL_FORMS, LEGAL_ID_KINDS, legalIdWarning, meCompany, type LegalIdKind, type OpOutput } from '@erp/contract';
+import { companyLegalGet, companySetLegalDetails, LEGAL_FORMS, LEGAL_ID_KINDS, meCompany, type LegalIdKind, type OpOutput } from '@erp/contract';
 import { useMemo } from 'react';
 import { useOp } from '../../api/query';
 import { i18n } from '../../i18n';
+import { legalIdWarningText } from '../../i18n/legal-id-text';
 import type { FieldDef, FormDef, Option } from '../../views/form/types';
 import { defineLocalList, type ColumnDef } from '../../views/list/types';
 import type { LabelKey } from '../registry';
@@ -99,7 +100,7 @@ const field = (id: keyof LegalDraft, extra: Partial<F> = {}): F => ({
   useHint: (d) => {
     const p = legalProblem(d, id);
     if (p) return problemText(p);
-    return (LEGAL_ID_KINDS as readonly string[]).includes(id) ? legalIdWarning(id as LegalIdKind, d[id]) : null;
+    return (LEGAL_ID_KINDS as readonly string[]).includes(id) ? legalIdWarningText(id as LegalIdKind, d[id]) : null;
   },
   // FW4 (MOS-UI-003): the numbers are typed on a digits keyboard. No maxLength here: this sheet says "les espaces ne
   // comptent pas" (an ICE typed in groups of digits is accepted), and a limit of 15 would cut it silently.
