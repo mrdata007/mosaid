@@ -85,15 +85,20 @@ async function fakeSessionRow(conn: DbConn, token: string, s: Session): Promise<
  * customerSessionHash is mirrored in auth.sessions (fakeSessionRow) so the database PIN gates see its PIN.
  */
 export function fakeSessions(map: Record<string, FakeSession>): SessionResolver {
-  return async (conn, token) => {
+  return mirrorSessions(async (_conn, token) => {
     const s = Object.prototype.hasOwnProperty.call(map, token) ? map[token] : undefined;
     if (!s) return null;
-    const session: Session = { pinVerifiedAt: null, isShop: false, ...s };
-    if (session.customerSessionHash === undefined) {
-      const hash = await fakeSessionRow(conn, token, session);
-      if (hash) session.customerSessionHash = hash;
-    }
-    return session;
+    return { pinVerifiedAt: null, isShop: false, ...s };
+  });
+}
+
+/** Any test resolver -> the same sessions, each mirrored in auth.sessions (fakeSessionRow) when it has no hash of its own. */
+export function mirrorSessions(resolver: SessionResolver): SessionResolver {
+  return async (conn, token) => {
+    const session = await resolver(conn, token);
+    if (!session || session.customerSessionHash !== undefined) return session;
+    const hash = await fakeSessionRow(conn, token, session);
+    return hash ? { ...session, customerSessionHash: hash } : session;
   };
 }
 
