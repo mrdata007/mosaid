@@ -153,14 +153,12 @@ export const issuedBankLineCandidates = defineOp({
 /** Link a handed-over issued cheque/LCN to its bank statement debit line (clears 51419/4415 -> paying bank 5141x). */
 export const issuedLinkBankLine = defineOp({
   name: 'issued.link_bank_line',
-  stepUp: true,
   input: z.strictObject({ clientEventId: Id, paperId: Id, lineId: Id }),
   output: IdAnswer,
 });
 /** Safely unlink an issued cheque/LCN from its bank statement line and reverse any clearing ledger entry via _ledger_reverse_entry. */
 export const issuedUnlinkBankLine = defineOp({
   name: 'issued.unlink_bank_line',
-  stepUp: true,
   input: z.strictObject({ clientEventId: Id, paperId: Id, reason: Text.max(500) }),
   output: IdAnswer,
 });

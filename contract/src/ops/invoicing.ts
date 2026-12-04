@@ -114,20 +114,19 @@ export const deliveriesSetLocation = defineOp({
   output: Ok,
 });
 
-/** sales.post, step-up. draft -> posted: numbered, stock out (insufficient_stock, over_delivered). */
+/** sales.post (no PIN since the 2026-12-04 PIN reduction). draft -> posted: numbered, stock out (insufficient_stock, over_delivered). */
 export const deliveriesPost = defineOp({
   name: 'deliveries.post',
   input: z.strictObject({ clientEventId: DeliveryEvent, deliveryNoteId: Id }),
   output: z.strictObject({ number: z.number().int() }),
-  stepUp: true,
 });
 
-/** sales.post, step-up. Cancels a note with a reason; the database decides what that undoes (an invoiced note -> document_linked). */
+/** sales.post. Cancels a note with a reason; the database decides what that undoes (an invoiced note -> document_linked). PIN (pinGate when, 1320): only to cancel a POSTED note; a draft is free. */
 export const deliveriesCancel = defineOp({
   name: 'deliveries.cancel',
   input: z.strictObject({ clientEventId: DeliveryEvent, deliveryNoteId: Id, reason: z.string().trim().min(1).max(300) }),
   output: Ok,
-  stepUp: true,
+  pinGate: 'when',
 });
 
 // ---- invoices ---------------------------------------------------------------------------------

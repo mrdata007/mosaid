@@ -113,7 +113,7 @@ export const deliveryReturnsUpdate = defineOp({
 });
 
 /**
- * sales.post, step-up. draft -> posted: numbered BR-YYYY-NNNN, stock back. Refused: returned above
+ * sales.post (no PIN since the 2026-12-04 PIN reduction: the credit note is the gated step). draft -> posted: numbered BR-YYYY-NNNN, stock back. Refused: returned above
  * delivered - already returned - already credited (over_returned, 400); the line is already invoiced
  * (return_invoiced, 409: use a credit note). Replay-safe: the same clientEventId answers the same number.
  */
@@ -121,7 +121,6 @@ export const deliveryReturnsPost = defineOp({
   name: 'delivery_returns.post',
   input: z.strictObject({ clientEventId: Id, deliveryReturnId: Id }),
   output: z.strictObject({ number: z.number().int() }),
-  stepUp: true,
 });
 
 /** sales.manage. Cancels a DRAFT return (a posted one is not reversed in v1: invalid_transition). Replay-safe. */

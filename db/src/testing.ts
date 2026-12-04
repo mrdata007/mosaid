@@ -14,6 +14,13 @@ export interface UserCtx {
   userId: string;
   companyId: string;
   deviceId?: string;
+  /**
+   * 1320 (PIN reduction): the database PIN gates. Without this, asUser is the operator's own tool (app.pin_operator =
+   * 'on'; the test login is a superuser): the gates pass, as the PIN used to be only the API's business. With it, the
+   * call is judged like an API request: this session hash is bound (app.pin_session_hash; '' = no session) and the
+   * gates decide.
+   */
+  pinSessionHash?: string;
 }
 
 export interface TestDb {
@@ -183,8 +190,11 @@ export async function createTestDb(migrationsDir = MIGRATIONS_DIR): Promise<Test
           `SELECT set_config('app.user_id', $1, true)`,
           `SELECT set_config('app.company_id', $1, true)`,
           `SELECT set_config('app.device_id', $1, true)`,
+          ctx.pinSessionHash === undefined
+            ? `SELECT set_config('app.pin_operator', 'on', true), $1::text`
+            : `SELECT set_config('app.pin_session_hash', $1, true)`,
         ],
-        [[], [ctx.userId], [ctx.companyId], [ctx.deviceId ?? '']],
+        [[], [ctx.userId], [ctx.companyId], [ctx.deviceId ?? ''], [ctx.pinSessionHash ?? '']],
         fn,
       );
     },

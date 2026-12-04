@@ -521,7 +521,7 @@ export const receiptsUpdate = defineOp({
   output: Ok,
 });
 /**
- * purchases.post, PIN step-up (stock moves). draft -> posted: numbered, one receipt movement per line.
+ * purchases.post (no PIN since the 2026-12-04 PIN reduction). draft -> posted: numbered, one receipt movement per line.
  * 0732 (GA-03): a quantity above what is still open on its order line (ordered - posted receipts, base units) needs
  * confirmOver: true ("Recevoir quand même"), else 409 over_receipt_unconfirmed (nothing written; the same
  * clientEventId may come back with the yes). No hard block, no tolerance.
@@ -530,17 +530,16 @@ export const receiptsPost = defineOp({
   name: 'receipts.post',
   input: z.strictObject({ clientEventId: Id, receiptId: Id, confirmOver: z.boolean().default(false) }),
   output: z.strictObject({ number: z.number().int() }),
-  stepUp: true,
 });
 /**
- * purchases.post, PIN step-up. posted -> cancelled (every movement mirrored) or draft -> cancelled.
+ * purchases.post. posted -> cancelled (every movement mirrored) or draft -> cancelled. PIN (pinGate when, 1320): only for a POSTED receipt.
  * Reason required. Matched to a confirmed bill -> document_linked; stock gone -> insufficient_stock.
  */
 export const receiptsCancel = defineOp({
   name: 'receipts.cancel',
   input: z.strictObject({ clientEventId: Id, receiptId: Id, reason: z.string().trim().min(1).max(500) }),
   output: Ok,
-  stepUp: true,
+  pinGate: 'when',
 });
 
 export const PURCHASING_OPS = [

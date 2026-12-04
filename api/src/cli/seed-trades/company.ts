@@ -49,8 +49,10 @@ export async function bootstrap(db: Db, trade: Trade, base: string, name: string
   }
 
   await db.exec('SET LOCAL ROLE app_user');
+  // 1320 (PIN reduction): the seed is the operator's own tool on the migration login (no session, no device), so the
+  // database PIN gates let its opening items and payments through (app._pin_operator; never possible for the API's login).
   await db.query(`SELECT set_config('app.company_id', $1, true), set_config('app.user_id', $2, true),
-    set_config('app.device_id', '', true)`, [companyId, owner]);
+    set_config('app.device_id', '', true), set_config('app.pin_operator', 'on', true)`, [companyId, owner]);
   await db.query("SELECT app.mail_settings_set('{\"masterOn\":false,\"c1On\":false,\"c2On\":false,\"c3On\":false,\"i1On\":false,\"m1On\":false,\"m2On\":false}')");
   await db.query('SELECT app.set_construction_pack($1)', [trade === 'construction']);
   await db.query('SELECT app.set_company_prices_include_vat($1)', [trade === 'shop']);

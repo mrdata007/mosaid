@@ -802,7 +802,6 @@ export const decomptesRecordApproved = defineOp({
     adjustments: z.array(z.strictObject({ code: AdjustmentCode, amountCumBuyerCentimes: Money.nullable() })).max(50).optional(),
   }),
   output: Ok,
-  stepUp: true,
 });
 
 /** contracts.manage. The Checker compares the décompte with the buyer's paper (subject decompte_approved). */
@@ -813,7 +812,7 @@ export const decomptesRequestCheck = defineOp({
 });
 
 /**
- * contracts.post + sales.manage, with a fresh PIN. An approved décompte becomes a DRAFT invoice (one line
+ * contracts.post + sales.manage (no PIN since the 2026-12-04 PIN reduction). An approved décompte becomes a DRAFT invoice (one line
  * per VAT rate, HT prices, due = invoiceDate + payment days; null = today) and its holdbacks are
  * written; the décompte goes facture. Needs the approved Checker at the current rev and the approved
  * terms check (409 check_required), status approuve (409 invalid_transition), a non-negative
@@ -824,7 +823,6 @@ export const decomptesCreateInvoice = defineOp({
   name: 'decomptes.create_invoice',
   input: z.strictObject({ ...ClientEvent, decompteId: Id, invoiceDate: IsoDate.nullable().default(null) }),
   output: z.strictObject({ invoiceId: Id }),
-  stepUp: true,
 });
 
 // ---- holdbacks ---------------------------------------------------------------------------------

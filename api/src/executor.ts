@@ -27,6 +27,7 @@ import {
   planTierAllows,
   requiredPlanForOp,
   type ApiErrorCode,
+  type OpDef,
   type PlanTierValue,
 } from '@erp/contract';
 import { bankAccountsAdd, bankAccountsDeactivate, bankAccountsEdit, bankAccountsSetDefault } from '@erp/contract';
@@ -106,10 +107,8 @@ export const ACCOUNT_STEP_UP_OPS: ReadonlySet<string> = new Set([
   'roles.set_permissions',
   'roles.set_active',
   'devices.revoke',
-  'enrolments.cancel',
   'company.owner_transfer_request',
   'company.owner_transfer_confirm',
-  'company.owner_transfer_cancel',
   'company.set_invoicing_live',
 ]);
 
@@ -163,11 +162,19 @@ export function inAiTransaction<T>(pool: DbPool, fn: (conn: DbConn) => Promise<T
   return inTransaction(pool, fn, { aiChannel: true });
 }
 
+/**
+ * The caller's context for the database. app.pin_session_hash (PIN reduction 2026-12-04, 1320): the hash of the
+ * caller's own session, read by the database PIN gates (app._pin_fresh: same company / user / device, not shared, not
+ * revoked, PIN typed or renewed in the last 60 minutes). Bound for EVERY op, in the same statement (no extra round
+ * trip), so a path that reaches a gated function through another op (bank_statements.confirm bounce, a cheque outcome)
+ * is judged on the real session instead of always asking the PIN. A session without a hash (MCP, voice, a test's fake
+ * resolver) binds '' and is never fresh: the gate fails closed.
+ */
 export async function setUserContext(conn: DbConn, s: Session): Promise<void> {
   await conn.query('SET LOCAL ROLE app_user');
   await conn.query(
-    `SELECT set_config('app.user_id', $1, true), set_config('app.company_id', $2, true), set_config('app.device_id', $3, true), set_config('app.ledger_cli', 'off', true)`,
-    [s.userId, s.companyId, s.deviceId],
+    `SELECT set_config('app.user_id', $1, true), set_config('app.company_id', $2, true), set_config('app.device_id', $3, true), set_config('app.ledger_cli', 'off', true), set_config('app.pin_session_hash', $4, true)`,
+    [s.userId, s.companyId, s.deviceId, s.customerSessionHash ?? ''],
   );
 }
 
@@ -276,6 +283,8 @@ export async function applyPlanModuleGate(
 export interface GateOp {
   readonly name: string;
   readonly stepUp: boolean;
+  /** Decided by the database function (1320); the executor neither checks nor renews the PIN for it. */
+  readonly pinGate?: OpDef['pinGate'];
   readonly shop: boolean;
 }
 
@@ -591,9 +600,11 @@ export async function runBatch<T>(
             await conn.query(`ROLLBACK TO SAVEPOINT ${name}`);
             await conn.query(`RELEASE SAVEPOINT ${name}`);
             if (err instanceof UndoLine) return { ok: false, status: 409, code: err.code };
-            // A PIN that expired mid-batch is the request's answer (401), never one line's.
+            // A PIN that expired mid-batch is the request's answer (401), never one line's: the executor's ApiError
+            // or a database gate's pin_required (1320: the AMOUNT / ONCE / WHEN ops decide the PIN in their function).
             if (err instanceof ApiError && err.code === 'pin_required') throw err;
             const mapped = mapDbError(err);
+            if (mapped?.code === 'pin_required') throw new ApiError(401, 'pin_required');
             if (mapped) return { ok: false, status: mapped.status, code: mapped.code };
             // A data exception (class 22) or an integrity violation (class 23) the error table does not
             // name is this line's bad value, not a broken batch: invalid_value, with the SQLSTATE for the

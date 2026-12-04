@@ -28,11 +28,11 @@ export const bankAccountsEdit = defineOp({
   input: accountFields.extend({ accountId: uuid, rib: rib.optional() }), output: idOutput,
 });
 export const bankAccountsDeactivate = defineOp({
-  name: 'bank_accounts.deactivate', stepUp: true,
+  name: 'bank_accounts.deactivate',
   input: accountEvent, output: idOutput,
 });
 export const bankAccountsSetDefault = defineOp({
-  name: 'bank_accounts.set_default', stepUp: true,
+  name: 'bank_accounts.set_default',
   input: accountEvent, output: idOutput,
 });
 

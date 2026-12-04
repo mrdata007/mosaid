@@ -184,12 +184,11 @@ export const attendanceSheetSave = defineOp({
   shop: true,
 });
 
-/** attendance.draft + a fresh PIN; never from a shared shop phone (403). brouillon -> signe. */
+/** attendance.draft (no PIN since the 2026-12-04 PIN reduction: pay is gated at payroll); never from a shared shop phone (403). brouillon -> signe. */
 export const attendanceSheetSign = defineOp({
   name: 'attendance.sheet_sign',
   input: z.strictObject({ clientEventId: Id, sheetId: Id }),
   output: IdAnswer,
-  stepUp: true,
 });
 
 /** attendance.approve. signe -> valide. The signer cannot validate his own sheet (owner may). */
@@ -221,7 +220,6 @@ export const attendanceDayCorrect = defineOp({
     reason: z.string().trim().min(1).max(500),
   }),
   output: IdAnswer,
-  stepUp: true,
 });
 
 export const SheetRow = z.strictObject({

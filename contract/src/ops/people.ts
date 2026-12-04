@@ -1,7 +1,8 @@
 // People and roles (Plan 4 Task 4 + delegated admin users.manage), and the workshop employees.
 // Who may call what is decided by the database: people.* for the owner or a users.manage holder
 // (never on an owner, never a role or a person holding a code the holder lacks), roles.* editing
-// for the owner only. Every change to people or roles asks for the PIN again (stepUp).
+// for the owner only. Changes to people or roles ask for the PIN again (stepUp),
+// except renaming a person or a role (no PIN since the 2026-12-04 PIN reduction).
 import { z } from 'zod';
 import { defineOp } from '../op.js';
 import { Id, IdAnswer, Name, Ok, PhotoPath } from './common.js';
@@ -232,7 +233,6 @@ export const peopleRename = defineOp({
   name: 'people.rename',
   input: z.strictObject({ userId: Id, displayName: z.string().trim().min(1).max(80) }),
   output: Ok,
-  stepUp: true,
 });
 
 /**
@@ -285,12 +285,11 @@ export const ownerTransferConfirm = defineOp({
   stepUp: true,
 });
 
-/** Owner only (fresh PIN): cancel a pending ownership transfer before the nominee confirms. */
+/** Owner only (no PIN since the 2026-12-04 PIN reduction: the safe direction): cancel a pending ownership transfer before the nominee confirms. */
 export const ownerTransferCancel = defineOp({
   name: 'company.owner_transfer_cancel',
   input: z.strictObject({ transferId: Id }),
   output: Ok,
-  stepUp: true,
 });
 
 const RoleRow = {
@@ -327,7 +326,6 @@ export const rolesRename = defineOp({
   name: 'roles.rename',
   input: z.strictObject({ roleId: Id, name: Name }),
   output: Ok,
-  stepUp: true,
 });
 
 /** Replaces the role's codes; the answer is the final set (with the codes pulled in by `requires`). */

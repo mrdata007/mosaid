@@ -3,7 +3,7 @@
 //
 // A count sheet = one depot (never a site store). Started with stock.post: every line stores the quantity expected
 // at that moment. Counted with stock.post (per lot for a lot-tracked item; an item or lot found is added). Posted
-// with stock.correct + PIN: all or nothing; if the stock of a counted line moved since the start nothing is posted
+// with stock.correct (PIN above 5 000 DH of differences at cost, pinGate amount, 1320): all or nothing; if the stock of a counted line moved since the start nothing is posted
 // and the answer lists those lines (staleLines: "le stock a bougé, recompter"; refresh_line re-reads one). A
 // posted sheet is never edited: a wrong line is corrected by a new sheet. Values only with stock_value.view.
 import { z } from 'zod';
@@ -248,7 +248,7 @@ export const stockCountsCancel = defineOp({
 });
 
 /**
- * stock.correct, PIN step-up. All or nothing: posted (one adjustment per counted line with a difference) or
+ * stock.correct; PIN when the total of the differences at cost is above 5 000 DH (pinGate amount, 1320). All or nothing: posted (one adjustment per counted line with a difference) or
  * staleLines (nothing posted; recount those lines). A difference without a reason, or 'other' without a note ->
  * invalid_input; nothing counted -> empty_document; a level that moved during the post itself -> 409 stale (ask
  * again). The same clientEventId after a post -> the same answer. 0741: counted first-count lines still flagged "coût
@@ -262,7 +262,7 @@ export const stockCountsPost = defineOp({
     z.strictObject({ posted: z.strictObject({ countId: Id, number: z.number().int(), year: z.number().int(), movements: z.number().int() }) }),
     z.strictObject({ staleLines: z.array(Id).min(1) }),
   ]),
-  stepUp: true,
+  pinGate: 'amount',
 });
 
 /**

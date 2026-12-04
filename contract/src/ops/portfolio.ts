@@ -258,7 +258,7 @@ export const bankDepositsCancel = defineOp({
 });
 
 /**
- * payments.record + PIN. The slip goes to the bank on depositedOn (not before a cheque's last change,
+ * payments.record (no PIN since the 2026-12-04 PIN reduction). The slip goes to the bank on depositedOn (not before a cheque's last change,
  * not in the future: invalid_date): numbered REM-YYYY-NNNN (year of that day), every cheque ->
  * 'deposited'. Same clientEventId again -> the same id, nothing done twice (other content ->
  * invalid_event). Not a draft -> 409 already_decided; no line -> empty_document; a cheque that moved
@@ -268,7 +268,6 @@ export const bankDepositsDone = defineOp({
   name: 'bank_deposits.done',
   input: z.strictObject({ clientEventId: Id, id: Id, depositedOn: IsoDate }),
   output: IdAnswer,
-  stepUp: true,
 });
 
 // ---- customer statement -----------------------------------------------------------------------
