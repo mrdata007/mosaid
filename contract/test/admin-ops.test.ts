@@ -35,7 +35,11 @@ describe('admin ops contract (0106)', () => {
       expect(ALL_OPS).toContain(o);
       expect(o.shop ?? false).toBe(false);
     }
-    expect(ops.filter((o) => o.stepUp).map((o) => o.name)).toEqual(['company.set_legal_details', 'people.rename', 'people.set_face', 'enrolments.cancel']);
+    // PIN reduction 2026-12-04: renaming a person and withdrawing an unused code ask no PIN any more
+    expect(ops.filter((o) => o.stepUp).map((o) => o.name)).toEqual(['company.set_legal_details', 'people.set_face']);
+    expect(ops.filter((o) => ['people.rename', 'enrolments.cancel'].includes(o.name)).map((o) => [o.name, o.stepUp, o.pinGate])).toEqual([
+      ['people.rename', false, undefined], ['enrolments.cancel', false, undefined],
+    ]);
   });
 
   it('legal details: Moroccan shapes (spaces allowed in the numbers), null clears, unknown key refused', () => {
