@@ -1,14 +1,14 @@
 // The legal-id lines read the catalogue: French as the contract says it, Arabic in Arabic (no French left).
 import { legalIdError, legalIdWarning, rcCityWarning, type LegalIdKind } from '@erp/contract';
 import { afterEach, describe, expect, it } from 'vitest';
-import { i18n } from './index';
+import { i18n, setLanguage } from './index';
 import { legacyHintText, legalIdErrorText, legalIdHintText, legalIdWarningText, rcCityWarningText } from './legal-id-text';
 
 const KINDS: LegalIdKind[] = ['ice', 'taxId', 'tradeRegister', 'professionalTax'];
 const SAMPLES = ['123', 'abc', '12345678901234567890', '111111111111111', '1234567', '1234567890123456'];
 
 afterEach(async () => {
-  await i18n.changeLanguage('fr');
+  await setLanguage('fr');
 });
 
 describe('legal-id lines', () => {
@@ -23,7 +23,7 @@ describe('legal-id lines', () => {
   });
 
   it('Arabic: the ICE sentence, and no French in any line', async () => {
-    await i18n.changeLanguage('ar');
+    await setLanguage('ar');
     expect(legalIdErrorText('ice', '123')).toBe('يجب أن يتكون ICE من 15 رقماً');
     const lines: (string | null)[] = [legacyHintText(), rcCityWarningText('123', '')];
     for (const k of KINDS) for (const v of SAMPLES) lines.push(legalIdHintText(k, v));
