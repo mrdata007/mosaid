@@ -74,7 +74,7 @@ test('the scanner sheet in Arabic, right to left', async ({ page }, info) => {
   await open(page, '/a/inventaire/receptions/new?lang=ar');
   await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
   await page.getByRole('button', { name: 'مسح رمز شريطي بالكاميرا' }).click();
-  const sheet = page.getByRole('dialog', { name: 'مسح الاستلام' });
+  const sheet = page.getByRole('dialog', { name: 'الاستلام بالمسح' });
   await expect(sheet.getByText('وجّه الكاميرا نحو الرمز الشريطي.')).toBeVisible();
   await scan(page, SCAN_PIECE_CODE);
   await expect(sheet.getByText(/المجموع الجديد: 1/)).toBeVisible();
