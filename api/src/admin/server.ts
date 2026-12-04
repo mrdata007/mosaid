@@ -17,6 +17,7 @@ import { registerAdminDemoRoutes } from './demo-routes.js';
 import { onboardingFromPepper } from './onboarding-credential.js';
 import type { OnboardingPort } from './onboarding-port.js';
 import { registerAdminOnboardingRoutes } from './onboarding-routes.js';
+import { makeLeadAlert, type LeadAlert } from '../lead-alert.js';
 import { adminGuardPlugin, HEALTHZ } from './guard.js';
 import { registerAdminReadRoutes } from './read-routes.js';
 import { makeStaffHasher, type StaffHasher } from './secrets.js';
@@ -37,6 +38,8 @@ export interface AdminServerDeps {
    * routes answer 404, the session says onboarding: false). main.ts passes one after the argon2 self-test.
    */
   onboarding?: OnboardingPort | null;
+  /** Phone alert for a new company. Default: ntfy at config.alertNtfyUrl (none when unset). Tests pass a fake. */
+  leadAlert?: LeadAlert;
 }
 
 /** Same values as the web app (web/vite.config.ts SECURITY_HEADERS), plus what an API answer needs. */
@@ -122,7 +125,12 @@ export function buildAdminServer(deps: AdminServerDeps): FastifyInstance {
     registerAdminWriteRoutes(scope, { pool: deps.db, config });
     registerAdminDemoRoutes(scope, { pool: deps.db, config, now });
     registerAdminAiRoutes(scope, { pool: deps.db, config });
-    registerAdminOnboardingRoutes(scope, { pool: deps.db, config, port: onboarding });
+    registerAdminOnboardingRoutes(scope, {
+      pool: deps.db,
+      config,
+      port: onboarding,
+      alert: deps.leadAlert ?? makeLeadAlert(config.alertNtfyUrl, app.log),
+    });
   });
 
   return app;

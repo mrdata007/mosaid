@@ -54,6 +54,7 @@ import { httpCimdFetcher, type CimdFetcher } from './oauth/clients.js';
 import { registerConsentRoutes } from './oauth/consent.js';
 import { registerOAuthRoutes } from './oauth/routes.js';
 import { registerDemoRequestRoute } from './public/demo-request.js';
+import { makeLeadAlert, type LeadAlert } from './lead-alert.js';
 import { registerPublicInboxUploadRoutes } from './public/inbox-upload.js';
 import { registerMailUnsubscribeRoute } from './public/mail-unsubscribe.js';
 import { createClamAvScanner, disabledMalwareScanner, type MalwareScanner } from './inbox/clamav.js';
@@ -75,6 +76,8 @@ import { registerCollectionRoutes } from './collection/routes.js';
 
 export interface ServerDeps {
   db: DbPool;
+  /** Phone alert for a new lead. Default: ntfy at config.alertNtfyUrl (none when unset). Tests pass a fake. */
+  leadAlert?: LeadAlert;
   config: Config;
   /** How a bearer token becomes a session. Default: the database (auth.session_context). */
   sessions?: SessionResolver;
@@ -514,6 +517,7 @@ export function buildServer(deps: ServerDeps): FastifyInstance {
       pool: deps.db,
       origins: config.publicSiteOrigins ?? ['https://mosaid.ma'],
       ipMaxPerHour: config.demoIpMaxPerHour ?? 10,
+      alert: deps.leadAlert ?? makeLeadAlert(config.alertNtfyUrl, app.log),
     });
   });
 

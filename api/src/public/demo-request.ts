@@ -19,11 +19,13 @@
 //   (#deja for a duplicate) or <origin>/demo.html?erreur=<code>[&champs=a,b]#erreur-<code> (the page
 //   shows the matching message with CSS :target). The origin is one of the allowed ones, so this is
 //   never an open redirect.
-// - Nothing is sent anywhere: no e-mail, no outside service.
+// - No e-mail, no outside service. Only one short phone alert (ntfy, ALERT_NTFY_URL) for a NEW stored
+//   request: company name and size only, fire-and-forget, never for duplicates, bots or refusals.
 import { z } from '@erp/contract';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { DbPool } from '../db.js';
 import { inTransaction } from '../executor.js';
+import { demoAlertText, type LeadAlert } from '../lead-alert.js';
 
 export const DEMO_ROUTE = '/v1/public/demo-request';
 export const DEMO_BODY_LIMIT = 8 * 1024;
@@ -69,6 +71,8 @@ export interface DemoRouteDeps {
   origins: readonly string[];
   /** Requests per IP address and hour. */
   ipMaxPerHour: number;
+  /** Phone alert for a new request (ntfy). Absent = none. */
+  alert?: LeadAlert;
 }
 
 type Outcome =
@@ -191,6 +195,7 @@ export function registerDemoRequestRoute(app: FastifyInstance, deps: DemoRouteDe
         throw err;
       }
       req.log.info({ status }, 'demo_request');
+      if (status === 'received') deps.alert?.(demoAlertText(d.entreprise, d.taille));
       return send(req, reply, origin, { ok: true, status });
     },
   );

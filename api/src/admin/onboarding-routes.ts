@@ -22,6 +22,7 @@ import {
 } from '@erp/contract';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { sha256hex } from '../auth/session.js';
+import { companyAlertText, isTestCompanyName, type LeadAlert } from '../lead-alert.js';
 import type { DbPool } from '../db.js';
 import { cookieValue } from '../http.js';
 import type { AdminConfig } from './config.js';
@@ -33,6 +34,8 @@ export interface AdminOnboardingDeps {
   config: AdminConfig;
   /** null = no PIN_PEPPER: the three writes are not registered (404). */
   port: OnboardingPort | null;
+  /** Phone alert for a NEW company (not a replay, not a test-named one). Absent = none. */
+  alert?: LeadAlert;
 }
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -57,7 +60,7 @@ function idParam(req: FastifyRequest<{ Params: { id: string } }>): string {
 const iso = (v: unknown): string => (v instanceof Date ? v.toISOString() : new Date(String(v)).toISOString());
 
 export function registerAdminOnboardingRoutes(app: FastifyInstance, deps: AdminOnboardingDeps): void {
-  const { pool, config, port } = deps;
+  const { pool, config, port, alert } = deps;
   const readLimit = { rateLimit: { max: config.ipMax, timeWindow: 60_000 } };
   // A sheet is a credential: the same per-IP budget as login, the phone reveal and the export.
   const sheetLimit = { rateLimit: { max: config.loginIpMax, timeWindow: 60_000 } };
@@ -115,6 +118,8 @@ export function registerAdminOnboardingRoutes(app: FastifyInstance, deps: AdminO
         ...(demoRequestId ? { demoRequestId } : {}),
       }),
     );
+    // sheet is null on a replay: the company already existed, so no second alert.
+    if (out.sheet !== null && !isTestCompanyName(b.companyName)) alert?.(companyAlertText(b.companyName), { tags: 'tada' });
     return AdminCreateCompanyAnswer.parse({ data: { ...out, sheet: withUrl(out.sheet) } });
   };
 
