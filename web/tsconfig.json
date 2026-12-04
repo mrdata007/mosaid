@@ -25,6 +25,8 @@
   "include": [
     "src",
     "e2e",
+    "e2e-release",
+    "playwright.release-check.config.ts",
     "tools",
     "vite.config.ts",
     "vite.admin.config.ts",
