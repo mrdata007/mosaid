@@ -218,7 +218,7 @@ export const PRO_PLAN_OPS: readonly string[] = Object.freeze([
  * never gated. prices.for_line answers the item's own sale price on Atelier (0424: no price list, no
  * customer price), so a downgraded company's old lists never price a new line.
  */
-export const PLAN_CORE_OPS: readonly string[] = Object.freeze(['prices.for_line']);
+export const PLAN_CORE_OPS: readonly string[] = Object.freeze(['prices.for_line', 'instruments.rejection_reasons']);
 
 export const PRO_IMPORT_TARGETS: readonly string[] = Object.freeze(['site_opening_stock']);
 
@@ -293,6 +293,7 @@ export const PLAN_READ_OPS: readonly string[] = Object.freeze([
   'issued.get',
   'issued.list',
   'issued.document_reserved',
+  'issued.non_supplier_categories',
   'bills.list',
   'cash.registers',
   'cash_forecast.get',
@@ -351,6 +352,7 @@ export const PLAN_READ_OPS: readonly string[] = Object.freeze([
   'documents.legal',
   'documents.legal_purchase',
   'documents.tender_bordereau',
+  'documents.bank_deposit_pdf',
   'drive.record_documents',
   'drive.retention',
   'drive.usage',
@@ -400,6 +402,8 @@ export const PLAN_READ_OPS: readonly string[] = Object.freeze([
   'inbox.list',
   'install_app.status',
   'instruments.list',
+  'instruments.rejection_reasons',
+  'instruments.alerts',
   'invoices.aggregate',
   'invoices.get',
   'invoices.list',

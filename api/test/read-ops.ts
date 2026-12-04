@@ -156,6 +156,7 @@ export const READ_OPS = new Set([
   'documents.legal',
   'documents.legal_purchase',
   'documents.tender_bordereau', // MP1b (0103)
+  'documents.bank_deposit_pdf', // W4-7b (remittance slip PDF)
   // Comptabilité reads
   'payments.list',
   'supplier_payments.list',
@@ -333,6 +334,8 @@ export const READ_OPS = new Set([
   'discount_limits.list',
   // Wholesale G5 (0167)
   'instruments.list',
+  'instruments.rejection_reasons', // W4-7b (1185)
+  'instruments.alerts', // W4-7b (1187)
   'bank_deposits.list',
   'bank_deposits.get',
   'customers.statement',
@@ -344,6 +347,7 @@ export const READ_OPS = new Set([
   'issued.get',
   'issued.list',
   'issued.document_reserved',
+  'issued.non_supplier_categories', // W4-7b (1186)
   // Wholesale G3 (0165)
   'customers.exposure',
   'customers.credit_check',

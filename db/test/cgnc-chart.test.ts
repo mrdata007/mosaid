@@ -132,13 +132,15 @@ describe('a company\'s chart', () => {
     const file = '0319_ledger_cash_differences.sql';
     const routing = '0325_ras_receivable_routing.sql';
     // 1165 restates post_ledger_entry_once (0319) and payment settlement helpers (0328/0329); 1180-1182 build on
-    // 1165/1166. Hold them out of the pre-0319 set so 0319..0329 apply first, then apply 1165..1182 in order.
+    // 1165/1166; 1189 (W4-7b) restates 1180 functions. Hold them out of the pre-0319 set so 0319..0329 apply
+    // first, then apply 1165..1189 in order.
     const holdBack = [
       '1165_ledger_per_bank_account.sql',
       '1166_ledger_per_bank_reports.sql',
       '1180_issued_instrument_bank_links.sql',
       '1181_loi_69_21_bank_debit_date.sql',
       '1182_vat_reverted_clear_fix.sql',
+      '1189_cheque_extras_with_bank_link.sql',
     ];
     let previous: TestDb | undefined;
     try {
@@ -208,7 +210,7 @@ describe('a company\'s chart', () => {
       for (const next of holdBack) {
         copyFileSync(join(MIGRATIONS_DIR, next), join(dir, next));
       }
-      expect(await migrate(upgrade.db, dir)).toEqual(['1165', '1166', '1180', '1181', '1182']);
+      expect(await migrate(upgrade.db, dir)).toEqual(['1165', '1166', '1180', '1181', '1182', '1189']);
       expect(await historical()).toEqual(historicalBefore);
     } finally {
       await previous?.db.close();

@@ -15,6 +15,7 @@ import {
   billsUpdate,
   cashRegisters,
   cashSetDefaultRegister,
+  instrumentsRejectionReasons,
   paymentsAllocate,
   paymentsGet,
   paymentsList,
@@ -42,6 +43,7 @@ import { partnerMatches, searchFold } from '../../lib/search-fold';
 import { DEMO_CUSTOMERS } from '../ventes/fixtures';
 import { isRetiredRate } from '../vat-rates-2026';
 import type { DemoInvoice } from '../ventes/factures.fixtures';
+import { DEMO_REJECTION_REASONS } from './portfolio.fixtures';
 
 export type DemoDashboard = OpOutput<typeof accountingDashboard>;
 export type DemoPayment = NonNullable<OpOutput<typeof paymentsGet>>;
@@ -748,6 +750,9 @@ export function comptaServer(opts: ComptaOptions = {}) {
         return data({ ok: true });
       },
     },
+    fixture(instrumentsRejectionReasons, (i) =>
+      DEMO_REJECTION_REASONS.filter((r) => !i.kind || r.appliesTo === 'both' || r.appliesTo === i.kind),
+    ),
   ];
 
   return { entries, payments, bills, suppliers, invoices, allocations };

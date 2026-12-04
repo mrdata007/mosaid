@@ -56,7 +56,8 @@ export const CheckPhotoParams = z.strictObject({ checkId: z.uuid(), which: z.enu
 // again gives the same file id.
 /** 'tender' (MP1b): the bordereau des prix / détail estimatif of a tender (tenders.view). */
 /** 'delivery_return' (0168): the "Bon de retour" (delivery_returns.get: sales.view), quantities only, BR number once posted. */
-export const PDF_DOCUMENT_KINDS = ['quote', 'delivery_note', 'invoice', 'order', 'purchase_order', 'rfq', 'tender', 'delivery_return'] as const;
+/** 'bank_deposit' (W4-7b): the remittance / deposit-slip PDF ("Bordereau de remise", REM-YYYY-NNNN; payments.view). */
+export const PDF_DOCUMENT_KINDS = ['quote', 'delivery_note', 'invoice', 'order', 'purchase_order', 'rfq', 'tender', 'delivery_return', 'bank_deposit'] as const;
 export const PdfDocumentParams = z.strictObject({ kind: z.enum(PDF_DOCUMENT_KINDS), id: z.uuid() });
 export const PdfDocumentAnswer = z.strictObject({ fileId: z.uuid(), bytes: z.number().int() });
 export const DRAFT_MARK = 'BROUILLON — sans valeur';

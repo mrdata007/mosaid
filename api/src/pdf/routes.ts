@@ -28,6 +28,7 @@ import { INTERNAL_REGISTRY, REGISTRY } from '../registry/index.js';
 import { publishThenRegister, type FileStore } from '../files/store.js';
 import { BORDEREAU_DRAFT_MARK, renderBordereau, type BordereauFigures, type BordereauGroup } from './bordereau.js';
 import { registerPayslipPdfRoute } from './payslip-route.js';
+import { renderRemittanceSlip, type RemittanceSlipLine } from './remittance-slip.js';
 import { legalLines, partyOf, renderPdf, type PdfDoc } from './render.js';
 
 export interface PdfDeps {
@@ -62,7 +63,7 @@ export function postedInvoiceFileId(invoiceId: string, key: Buffer, layout: 'v1'
 }
 
 /** File id of an order PDF: fixed for one order and one exact content (see the header). */
-export function orderFileId(orderId: string, sha256: string, key: Buffer, kind: 'order' | 'purchase_order' | 'rfq' | 'tender' = 'order'): string {
+export function orderFileId(orderId: string, sha256: string, key: Buffer, kind: 'order' | 'purchase_order' | 'rfq' | 'tender' | 'bank_deposit' = 'order'): string {
   const h = createHmac('sha256', key).update(`mosaid-pdf:${kind}:${orderId}:${sha256}`).digest('hex');
   const v = (parseInt(h[16]!, 16) & 0x3) | 0x8;
   return `${h.slice(0, 8)}-${h.slice(8, 12)}-4${h.slice(13, 16)}-${v.toString(16)}${h.slice(17, 20)}-${h.slice(20, 32)}`;
@@ -255,6 +256,7 @@ export function registerPdfRoutes(app: FastifyInstance, deps: PdfDeps): void {
     legal: get('documents.legal'),
     legalPurchase: get('documents.legal_purchase'),
     bordereau: get('documents.tender_bordereau'),
+    bankDeposit: get('documents.bank_deposit_pdf'),
     fileGet: get('files.get'),
     fileRegister: get('files.register_rendered'),
   };
@@ -265,6 +267,40 @@ export function registerPdfRoutes(app: FastifyInstance, deps: PdfDeps): void {
     const p = PdfDocumentParams.safeParse(req.params);
     if (!p.success) return reply.code(400).send({ code: 'invalid_input' });
     const { kind, id } = p.data;
+    if (kind === 'bank_deposit') {
+      const b = (await runOp(exec, ops.bankDeposit, token, { depositId: id })) as {
+        companyName: string;
+        company: Record<string, unknown> | null;
+        createdAt: string;
+        totalWordsFr: string;
+        deposit: {
+          status: 'draft' | 'done' | 'cancelled';
+          displayNumber: string | null;
+          bankName: string | null;
+          bankAccount: string | null;
+          depositedOn: string | null;
+          totalCentimes: number;
+          note: string | null;
+          lines: RemittanceSlipLine[];
+        };
+      } | null;
+      if (!b) return reply.code(404).send({ code: 'not_found' });
+      const bytes = await renderRemittanceSlip({
+        company: partyOf(b.company, b.companyName),
+        status: b.deposit.status,
+        displayNumber: b.deposit.displayNumber,
+        bankName: b.deposit.bankName,
+        bankAccount: b.deposit.bankAccount,
+        depositedOn: b.deposit.depositedOn,
+        totalCentimes: b.deposit.totalCentimes,
+        totalWordsFr: b.totalWordsFr,
+        note: b.deposit.note,
+        lines: b.deposit.lines,
+        creationDate: new Date(b.createdAt),
+      });
+      const sha256 = createHash('sha256').update(bytes).digest('hex');
+      return saveFixed(token, orderFileId(id, sha256, deps.idKey, 'bank_deposit'), bytes, sha256);
+    }
     if (kind === 'tender') {
       const b = (await runOp(exec, ops.bordereau, token, { tenderId: id })) as {
         companyName: string;

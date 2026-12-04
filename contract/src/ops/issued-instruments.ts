@@ -2,7 +2,40 @@ import { z } from 'zod';
 import { defineOp } from '../op.js';
 import { Id, IdAnswer, Ok, Timestamp } from './common.js';
 import { PaymentAllocation, SettlementEvidence } from './money.js';
+import { InstrumentRejectionReasonCode } from './portfolio.js';
 import { IsoDate } from './sales.js';
+
+export const CHEQUE_NON_SUPPLIER_CATEGORY_CODES = [
+  'salaires',
+  'cnss',
+  'ir',
+  'cimr',
+  'avance_personnel',
+  'tva',
+  'impot_societes',
+  'impots_taxes',
+  'compte_associe',
+  'loyer',
+  'assurances',
+  'autre_tiers',
+] as const;
+
+export const ChequeNonSupplierCategoryCode = z.enum(CHEQUE_NON_SUPPLIER_CATEGORY_CODES);
+
+export const NonSupplierCategoryRow = z.strictObject({
+  code: ChequeNonSupplierCategoryCode,
+  accountCode: z.string(),
+  isPayroll: z.boolean(),
+  labelFr: z.string(),
+  labelAr: z.string(),
+});
+
+/** Guided CGNC categories for cheques to non-suppliers (payroll categories only for owner / payroll.pay). */
+export const issuedNonSupplierCategories = defineOp({
+  name: 'issued.non_supplier_categories',
+  input: z.strictObject({}),
+  output: z.array(NonSupplierCategoryRow),
+});
 
 const Kind = z.enum(['cheque', 'lcn']);
 const Digits = z.string().regex(/^[0-9]+$/);
@@ -53,10 +86,14 @@ const BankLinkDetail = z.strictObject({
 
 const Issued = z.strictObject({
   id: Id, kind: Kind, bookId: Id, leafId: Id.nullable(), leafNumber: Digits.nullable(), bankAccountId: Id,
-  supplierId: Id.nullable(), expenseId: Id.nullable(), payeeName: z.string(), amountCentimes: Amount,
+  supplierId: Id.nullable(), expenseId: Id.nullable(),
+  nonSupplierCategory: ChequeNonSupplierCategoryCode.nullable().optional(),
+  accountCode: z.string().nullable().optional(),
+  payeeName: z.string(), amountCentimes: Amount,
   wordsLang: Language, place: z.string(), issueDate: IsoDate, dueDate: IsoDate.nullable(),
   state: z.enum(['prepared', 'printed', 'given', 'cancelled']), handwritten: z.boolean(),
   outcome: z.enum(['cashed', 'rejected', 'cancelled']).nullable(), outcomeOn: IsoDate.nullable(),
+  rejectReasonCode: InstrumentRejectionReasonCode.nullable().optional(),
   bankLineId: Id.nullable().optional(), bankDebitDate: IsoDate.nullable().optional(),
 });
 /** Full draft on create or edit. An allocation uses exactly the existing supplier payment evidence shape. */
@@ -64,11 +101,13 @@ export const issuedSave = defineOp({
   name: 'issued.save',
   input: z.strictObject({
     clientEventId: Id, id: Id.optional(), bookId: Id, supplierId: Id.optional(), expenseId: Id.optional(),
+    nonSupplierCategory: ChequeNonSupplierCategoryCode.optional(),
     payeeName: Text.max(200).optional(), amountCentimes: Amount, wordsLang: Language.default('fr'), place: Text.max(120), issueDate: IsoDate,
     dueDate: IsoDate.optional(), cause: Text.max(250).optional(), drawerName: Text.max(200).optional(), drawerAddress: Text.max(500).optional(),
     reserveLeaf: z.boolean().default(true), allocations: z.array(PaymentAllocation).max(100).default([]),
   }).refine((draft) => !(draft.supplierId && draft.expenseId)
-    && (!draft.allocations.length || !!draft.supplierId), { path: ['supplierId'] })
+    && (!draft.allocations.length || !!draft.supplierId)
+    && (!draft.nonSupplierCategory || (!draft.supplierId && !draft.expenseId)), { path: ['supplierId'] })
     .refine((draft) => !!(draft.supplierId || draft.payeeName), { path: ['payeeName'] }),
   output: IdAnswer,
 });
@@ -76,7 +115,7 @@ export const issuedGet = defineOp({
   name: 'issued.get', input: ById,
   output: Issued.extend({
     cause: z.string().nullable(), drawerName: z.string().nullable(), drawerAddress: z.string().nullable(),
-    wordsText: z.string().nullable(), paymentId: Id.nullable(),
+    wordsText: z.string().nullable(), paymentId: Id.nullable(), ledgerEntryId: Id.nullable().optional(),
     givenTo: z.string().nullable().optional(), rejectReason: z.string().nullable().optional(), noticeReceivedOn: IsoDate.nullable().optional(),
     bankLink: BankLinkDetail.nullable().optional(),
     preparedBy: Id, preparedAt: Timestamp, cancelledBy: Id.nullable(), cancelledAt: Timestamp.nullable(), cancelReason: z.string().nullable(),
@@ -129,5 +168,6 @@ export const issuedUnlinkBankLine = defineOp({
 export const ISSUED_INSTRUMENT_OPS = [
   instrumentBookAccounts, instrumentBooksCreate, instrumentBooksList, instrumentBooksGet,
   issuedSave, issuedGet, issuedList, issuedCancel, leavesVoid, issuedDocumentReserved,
+  issuedNonSupplierCategories,
   issuedBankLineCandidates, issuedLinkBankLine, issuedUnlinkBankLine,
 ] as const;

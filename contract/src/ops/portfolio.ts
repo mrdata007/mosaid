@@ -17,6 +17,107 @@ const Method = z.enum(['cash', 'cheque', 'transfer', 'lcn']);
 const PayStatus = z.enum(['recorded', 'deposited', 'cleared', 'bounced', 'cancelled']);
 const SlipStatus = z.enum(['draft', 'done', 'cancelled']);
 
+// ---- structured rejection reasons (W4-7b, 1185: BAM 5/G/97 + common LCN + Autre) ---------------
+
+export const INSTRUMENT_REJECTION_REASON_CODES = [
+  'absence_ou_insuffisance_provision',
+  'opposition_perte',
+  'opposition_vol',
+  'opposition_utilisation_frauduleuse',
+  'opposition_redressement_liquidation',
+  'compte_cloture',
+  'compte_bloque_saisie',
+  'signature_non_conforme',
+  'vice_forme',
+  'prescrit',
+  'endossement_irregulier',
+  'lcn_provision_insuffisante',
+  'lcn_non_domiciliee',
+  'lcn_ordre_non_payer',
+  'lcn_non_acceptee',
+  'lcn_echeance_inexacte',
+  'lcn_signature_tire_non_conforme',
+  'autre',
+] as const;
+
+export const InstrumentRejectionReasonCode = z.enum(INSTRUMENT_REJECTION_REASON_CODES);
+
+export const RejectionReasonRow = z.strictObject({
+  code: InstrumentRejectionReasonCode,
+  appliesTo: z.enum(['cheque', 'lcn', 'both']),
+  circularRef: z.string().nullable(),
+  labelFr: z.string(),
+  labelAr: z.string(),
+  requiresDetail: z.boolean(),
+});
+
+/** Member read (Atelier+): BAM circular 5/G/97 cheque rejection reasons + common LCN reasons + "Autre". */
+export const instrumentsRejectionReasons = defineOp({
+  name: 'instruments.rejection_reasons',
+  input: z.strictObject({ kind: z.enum(['cheque', 'lcn']).nullable().default(null) }),
+  output: z.array(RejectionReasonRow),
+});
+
+// ---- treasury alerts (W4-7b, 1187: LCN due this week + cheques in circulation vs bank balance) --
+
+export const LcnDueAlertItem = z.strictObject({
+  id: Id,
+  source: z.enum(['payment', 'issued']),
+  instrumentNumber: z.string().nullable(),
+  partnerName: z.string(),
+  bankName: z.string().nullable(),
+  dueDate: IsoDate,
+  amountCentimes: z.number().int(),
+  daysUntilDue: z.number().int(),
+});
+
+export const LcnDueAlertGroup = z.strictObject({
+  count: z.number().int().nonnegative(),
+  totalCentimes: z.number().int().nonnegative(),
+  items: z.array(LcnDueAlertItem),
+});
+
+export const BankAccountCirculationRow = z.strictObject({
+  bankAccountId: Id,
+  label: z.string(),
+  bankName: z.string(),
+  balanceCentimes: z.number().int().nullable(),
+  balanceAsOf: IsoDate.nullable(),
+  inCirculationCount: z.number().int().nonnegative(),
+  inCirculationCentimes: z.number().int().nonnegative(),
+  projectedBalanceCentimes: z.number().int().nullable(),
+  threatensBalance: z.boolean(),
+});
+
+export const CirculationVsBalanceAlert = z.strictObject({
+  inCirculationCount: z.number().int().nonnegative(),
+  inCirculationCentimes: z.number().int().nonnegative(),
+  bankBalanceCentimes: z.number().int().nullable(),
+  bankBalanceAsOf: IsoDate.nullable(),
+  projectedBalanceCentimes: z.number().int().nullable(),
+  alertLevel: z.enum(['ok', 'warning', 'danger', 'unknown_balance']),
+  accounts: z.array(BankAccountCirculationRow),
+});
+
+/**
+ * payments.view or supplier_payments.view (never AI/shop). Server-date alerts:
+ * - LCN falling due within 7 days ([asOf, asOf + 6]);
+ * - Outgoing cheques in circulation vs available bank balance (with cash.view).
+ */
+export const instrumentsAlerts = defineOp({
+  name: 'instruments.alerts',
+  input: z.strictObject({ asOf: IsoDate.nullable().default(null) }),
+  output: z.strictObject({
+    asOf: IsoDate,
+    weekEnd: IsoDate,
+    lcnDueThisWeek: z.strictObject({
+      outgoing: LcnDueAlertGroup.nullable(),
+      incoming: LcnDueAlertGroup.nullable(),
+    }),
+    circulationVsBalance: CirculationVsBalanceAlert.nullable(),
+  }),
+});
+
 // ---- portfolio --------------------------------------------------------------------------------
 
 export const InstrumentRow = z.strictObject({
@@ -45,6 +146,8 @@ export const InstrumentRow = z.strictObject({
   bankDepositId: Id.nullable(),
   bankDepositStatus: SlipStatus.nullable(),
   bankDepositNumber: z.string().nullable(),
+  rejectReasonCode: InstrumentRejectionReasonCode.nullable().optional(),
+  rejectReason: z.string().nullable().optional(),
 });
 
 /**
@@ -251,6 +354,8 @@ export const companySetLateBillDays = defineOp({
 
 export const PORTFOLIO_OPS = [
   instrumentsList,
+  instrumentsRejectionReasons,
+  instrumentsAlerts,
   bankDepositsList,
   bankDepositsGet,
   bankDepositsSave,

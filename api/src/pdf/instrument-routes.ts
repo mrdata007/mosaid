@@ -150,8 +150,8 @@ export function registerInstrumentPrintRoutes(app: FastifyInstance, deps: Deps) 
   });
   app.post('/v1/instrument-print/outcome', options, req => {
     const p = input(InstrumentOutcome, req.body);
-    return asIssuer(req, async conn => (await conn.query<{ id: string }>('SELECT app.instrument_outcome($1,$2,$3,$4,$5,$6) AS id',
-      [p.clientEventId,p.paperId,p.outcome,p.on,p.reason ?? null,p.noticeReceivedOn ?? null]))[0]!, 'issued.outcome');
+    return asIssuer(req, async conn => (await conn.query<{ id: string }>('SELECT app.instrument_outcome($1,$2,$3,$4,$5,$6,$7) AS id',
+      [p.clientEventId,p.paperId,p.outcome,p.on,p.reason ?? null,p.noticeReceivedOn ?? null,p.reasonCode ?? null]))[0]!, 'issued.outcome');
   });
   async function deliveredPdf(conn: DbConn, ids: string[], scope: 'specimen' | 'live') {
     const bytes = await renderInstrumentJobs(conn, ids, scope);

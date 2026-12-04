@@ -6,6 +6,7 @@ import { z } from 'zod';
 import { defineOp } from '../op.js';
 import { GroupKey, Id, IdAnswer, listPage, listQuery, PhotoPath, Timestamp } from './common.js';
 import { DocumentPayment, PaymentState } from './invoicing.js';
+import { InstrumentRejectionReasonCode } from './portfolio.js';
 import { IsoDate } from './sales.js';
 
 export const PaymentRow = z.strictObject({
@@ -52,6 +53,8 @@ export const paymentsGet = defineOp({
     bankName: z.string().nullable(),
     drawerName: z.string().nullable(),
     note: z.string().nullable(),
+    rejectReasonCode: InstrumentRejectionReasonCode.nullable().optional(),
+    rejectReason: z.string().nullable().optional(),
     createdAt: Timestamp,
     allocations: z.array(
       z.strictObject({
