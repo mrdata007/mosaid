@@ -10,6 +10,7 @@
 --     greatest() per (year, month) to avoid double-subtraction when both exist).
 --   * #300 (1186) salary / CNSS / IR cheques already cashed (issued_instruments outcome = 'cashed') reduce the
 --     open net / CNSS / IR parts oldest first, minus the cheque payments already recorded in Paie (no double count).
+--   * #300 uncashed 'tva' cheques issued after the VAT period end (up to its deadline) lower the VAT estimate.
 -- Privacy & AI wall:
 --   * Raises forbidden_role on app._payroll_ai_channel() unconditionally (defense in depth with app.cash_forecast).
 --   * Without payroll.view (or when payroll is off), payroll tables are NOT queried, payroll is excluded from
@@ -69,6 +70,19 @@ BEGIN
           - coalesce((v_vat ->> 'deductibleCentimes')::bigint, 0),
           0
         );
+        -- #300 (1186) uncashed 'tva' cheques written for this period (issued after its end, up to the deadline)
+        -- are already cheque lines: lower the estimate by them (never below 0) so the VAT is counted once.
+        IF v_vat_period_end IS NOT NULL THEN
+          v_vat_due := greatest(v_vat_due - coalesce((
+            SELECT sum(i.amount_centimes)
+              FROM public.issued_instruments i
+             WHERE i.company_id = p_company
+               AND i.non_supplier_category = 'tva'
+               AND (i.state IN ('prepared', 'printed') OR (i.state = 'given' AND i.payment_id IS NULL AND i.outcome IS NULL))
+               AND i.issue_date > v_vat_period_end
+               AND (v_vat_deadline IS NULL OR i.issue_date <= v_vat_deadline)
+          ), 0), 0);
+        END IF;
         IF v_vat_due > 0
            AND v_vat_deadline IS NOT NULL
            AND v_vat_deadline <= p_until
@@ -236,7 +250,9 @@ BEGIN
              WHERE p.company_id = p_company
                AND p.method = 'cheque'
                AND p.kind = CASE w.kind WHEN 'payroll_net' THEN 'wages' WHEN 'payroll_cnss' THEN 'cnss' ELSE 'ir' END
-               AND make_date(r.year, r.month, 1) >= w.window_start
+               -- Same basis as the papers (date) OR the run's month: a Paie cheque payment that could be one
+               -- of the pooled papers (e.g. February wages paid on 3 March) always shrinks the pool.
+               AND (make_date(r.year, r.month, 1) >= w.window_start OR p.paid_on >= w.window_start)
           ), 0),
           0
         )::bigint AS pool

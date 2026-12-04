@@ -10,9 +10,10 @@
 --     public.issued_instruments in prepared/printed (and uncashed non-supplier given with payment_id IS NULL
 --     and outcome IS NULL) -> committed; prudent counts cheques TODAY (payable on sight, Code de commerce art. 267),
 --     agreed uses the agreed date; LCN always uses due_date.
---   * Payroll-category papers (#300, 1186): never as cheque lines. Net / CNSS / IR come only from the pay-run
---     lines (1192). CIMR / advances -> one anonymous 'payroll_other' line per date, for payroll users only
---     (lines AND balances); without payroll they are in neither, like wages (no inference by subtraction).
+--   * Payroll-category papers (#300, 1186): never as cheque lines. Net / CNSS / IR are counted by the pay-run
+--     lines (1192); CIMR / advances, and salary / CNSS / IR papers beyond those lines (all of them when Paie is
+--     off or no run is validated) -> one anonymous 'payroll_other' line per date, for payroll.view only (lines
+--     AND balances); without payroll.view they are in neither, like wages (no inference by subtraction).
 --   * Recurring items: public.cash_recurring_items (1190) with day_of_month clamped to month's last day -> committed.
 --   * Tax / payroll hook: app._cash_forecast_tax_payroll_lines() stub here, implemented in 1192 (W5-2c).
 --   * Required permissions: payments.view + cash.view + supplier_payments.view (prevents partial-rights false green/red).
@@ -120,6 +121,9 @@ DECLARE
   v_extra jsonb;
   v_extra_lines jsonb;
   v_payroll_shown boolean := false;
+  v_cov_net bigint := 0;
+  v_cov_cnss bigint := 0;
+  v_cov_ir bigint := 0;
   v_lines jsonb;
   v_days jsonb;
   v_low_prudent_date date;
@@ -163,8 +167,16 @@ BEGIN
 
   v_extra := app._cash_forecast_tax_payroll_lines(c, v_today, v_until);
   v_extra_lines := coalesce(v_extra -> 'lines', '[]'::jsonb);
-  -- Same rule as the pay-run lines (1192): payroll.view + payroll on + not the AI channel.
-  v_payroll_shown := coalesce((v_extra ->> 'payrollIncluded')::boolean, false);
+  -- Who may see payroll cheques (line 5b): payroll.view (owner included) and never the AI channel, whether
+  -- or not the Paie module is on (#300 lets a payroll user write salary cheques without Paie).
+  v_payroll_shown := app.has_permission('payroll.view') AND NOT app._payroll_ai_channel();
+  -- What the pay-run lines (1192, only with payroll on + payroll.view) already count, per kind.
+  SELECT
+    coalesce(sum((e ->> 'amountCentimes')::bigint) FILTER (WHERE e ->> 'kind' = 'payroll_net'), 0),
+    coalesce(sum((e ->> 'amountCentimes')::bigint) FILTER (WHERE e ->> 'kind' = 'payroll_cnss'), 0),
+    coalesce(sum((e ->> 'amountCentimes')::bigint) FILTER (WHERE e ->> 'kind' = 'payroll_ir'), 0)
+    INTO v_cov_net, v_cov_cnss, v_cov_ir
+    FROM jsonb_array_elements(v_extra_lines) e;
 
   WITH raw_lines AS (
     -- 1. Customer invoices due inside window (expected) and already late (uncertain)
@@ -301,10 +313,13 @@ BEGIN
 
     UNION ALL
 
-    -- 5b. Other payroll cheques (#300 categories with no pay-run line: CIMR / retirement, staff advances).
-    --     One anonymous line per date pair: no payee, no paper number, no id. Only when payroll is included
-    --     (payroll.view + payroll on + not AI, 1192 hook): otherwise neither a line nor in the balances,
-    --     exactly like the pay-run lines (the "Salaires non inclus ... ni dans le solde" banner stays true).
+    -- 5b. Uncashed payroll cheques not covered by a pay-run line (#300):
+    --       * CIMR / retirement and staff advances (no pay-run line exists for them): full amount;
+    --       * salary / CNSS / IR papers beyond what the pay-run line of their kind still counts (all of them
+    --         when Paie is off or no run is validated: the hook then has no line), newest papers first.
+    --     One anonymous line per date pair: no payee, no paper number, no id. Only for payroll.view, never
+    --     AI: otherwise neither a line nor in the balances, like the pay-run lines (no inference by
+    --     subtraction; the "Salaires non inclus ... ni dans le solde" banner stays true).
     SELECT
       min(x.line_date) AS line_date,
       x.prudent_date,
@@ -321,22 +336,41 @@ BEGIN
       NULL::uuid AS ref_id
     FROM (
       SELECT
-        coalesce(i.due_date, i.issue_date) AS line_date,
-        CASE WHEN i.kind = 'cheque' THEN v_today ELSE greatest(coalesce(i.due_date, i.issue_date), v_today) END AS prudent_date,
-        CASE WHEN coalesce(i.due_date, i.issue_date) <= v_until THEN greatest(coalesce(i.due_date, i.issue_date), v_today) ELSE NULL::date END AS agreed_date,
-        i.amount_centimes
-      FROM public.issued_instruments i
-      JOIN public.cheque_non_supplier_categories k ON k.code = i.non_supplier_category AND k.is_payroll
-      WHERE v_payroll_shown
-        AND i.company_id = c
-        AND k.payroll_rule_key NOT IN ('payroll_net', 'payroll_cnss', 'payroll_ir')
-        AND (
-          i.state IN ('prepared', 'printed')
-          OR (i.state = 'given' AND i.payment_id IS NULL AND i.outcome IS NULL)
-        )
-        AND (i.kind = 'cheque' OR coalesce(i.due_date, i.issue_date) <= v_until)
+        coalesce(pp.due_date, pp.issue_date) AS line_date,
+        CASE WHEN pp.kind = 'cheque' THEN v_today ELSE greatest(coalesce(pp.due_date, pp.issue_date), v_today) END AS prudent_date,
+        CASE WHEN coalesce(pp.due_date, pp.issue_date) <= v_until THEN greatest(coalesce(pp.due_date, pp.issue_date), v_today) ELSE NULL::date END AS agreed_date,
+        CASE
+          WHEN pp.rule_key NOT IN ('payroll_net', 'payroll_cnss', 'payroll_ir') THEN pp.amount_centimes
+          ELSE least(
+            pp.amount_centimes,
+            greatest(
+              greatest(
+                sum(pp.amount_centimes) OVER (PARTITION BY pp.rule_key)
+                - CASE pp.rule_key WHEN 'payroll_net' THEN v_cov_net WHEN 'payroll_cnss' THEN v_cov_cnss ELSE v_cov_ir END,
+                0
+              )
+              - coalesce(sum(pp.amount_centimes) OVER (
+                  PARTITION BY pp.rule_key ORDER BY coalesce(pp.due_date, pp.issue_date) DESC, pp.id DESC
+                  ROWS BETWEEN UNBOUNDED PRECEDING AND 1 PRECEDING), 0),
+              0
+            )
+          )
+        END::bigint AS amount_centimes
+      FROM (
+        SELECT i.id, i.kind, i.issue_date, i.due_date, i.amount_centimes, k.payroll_rule_key AS rule_key
+          FROM public.issued_instruments i
+          JOIN public.cheque_non_supplier_categories k ON k.code = i.non_supplier_category AND k.is_payroll
+         WHERE v_payroll_shown
+           AND i.company_id = c
+           AND (
+             i.state IN ('prepared', 'printed')
+             OR (i.state = 'given' AND i.payment_id IS NULL AND i.outcome IS NULL)
+           )
+           AND (i.kind = 'cheque' OR coalesce(i.due_date, i.issue_date) <= v_until)
+      ) pp
     ) x
     GROUP BY x.prudent_date, x.agreed_date
+    HAVING sum(x.amount_centimes) > 0
 
     UNION ALL
 

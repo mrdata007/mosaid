@@ -444,6 +444,36 @@ describe('W5-2 Cash forecast (1190-1192)', () => {
       amountCentimes: inv.vat,
     });
 
+    // #300 'tva' cheque written for January (issued after 31 Jan, before the deadline), not cashed: it is a
+    // cheque line, so the estimate drops by it (VAT counted once); never below 0.
+    const vatBook = await seedChequeBook(V, '6000001', '6000010');
+    const saveVat = async (amount: number) => {
+      const [row] = await t.asUser(V.as('owner'), (q) =>
+        q<{ id: string }>('SELECT app.issued_save($1::jsonb)::text AS id', [
+          JSON.stringify({
+            client_event_id: randomUUID(),
+            book_id: vatBook,
+            non_supplier_category: 'tva',
+            payee_name: 'Percepteur',
+            amount_centimes: amount,
+            words_lang: 'fr',
+            place: 'Casablanca',
+            issue_date: '2026-02-10',
+          }),
+        ]),
+      );
+      return row!.id;
+    };
+    const vat1 = await saveVat(15_000);
+    const fPaper = await forecastAt(V.as('owner'), 30, '2026-02-05');
+    expect(fPaper.lines.filter((l) => l.kind === 'cheque_out')).toMatchObject([{ amountCentimes: 15_000, refId: vat1 }]);
+    expect(fPaper.lines.filter((l) => l.kind === 'vat')).toMatchObject([{ date: '2026-02-28', amountCentimes: inv.vat - 15_000 }]);
+    expect(fPaper.days[fPaper.days.length - 1]!.prudentBalanceCentimes).toBe(f.days[f.days.length - 1]!.prudentBalanceCentimes);
+    await saveVat(10_000);
+    const fOver = await forecastAt(V.as('owner'), 30, '2026-02-05');
+    expect(fOver.lines.filter((l) => l.kind === 'vat')).toEqual([]);
+    expect(fOver.lines.filter((l) => l.kind === 'cheque_out').reduce((a, l) => a + l.amountCentimes, 0)).toBe(25_000);
+
     // Once January 2026 VAT return is declared (declared_through = 2026-01-31 >= periodEnd 2026-01-31), skip the VAT estimate line!
     await t.asUser(V.as('owner'), (q) => q('SELECT app.declare_vat_return_once($1, 2026, 1)', [randomUUID()]));
     const fAfterDeclare = await forecastAt(V.as('owner'), 30, '2026-02-05');
@@ -571,6 +601,7 @@ describe('W5-2 Cash forecast (1190-1192)', () => {
     const fPrepared = await forecastAt(P.as('owner'), 60, '2026-03-25');
     expect(fPrepared.lines.filter((l) => l.kind === 'payroll_net')).toMatchObject([{ amountCentimes: dueWages }]);
     expect(fPrepared.lines.filter((l) => l.kind === 'cheque_out')).toEqual([]);
+    expect(fPrepared.lines.filter((l) => l.kind === 'payroll_other')).toEqual([]);
     await asOwnerPin(`SELECT app.instrument_give($1, $2, '8000001', true, NULL, NULL)`, [randomUUID(), salPaper!.id]);
     await asOwnerPin(`SELECT app.instrument_outcome($1, $2, 'cashed', app.today(), NULL, NULL)`, [randomUUID(), salPaper!.id]);
 
@@ -593,6 +624,28 @@ describe('W5-2 Cash forecast (1190-1192)', () => {
     );
     const fRecorded = await forecastAt(P.as('owner'), 60, '2026-03-25');
     expect(fRecorded.lines.filter((l) => l.kind === 'payroll_net')).toMatchObject([{ amountCentimes: dueWages - chequeAmount }]);
+    expect(fRecorded.lines.filter((l) => l.kind === 'payroll_other')).toEqual([]);
+
+    // Uncashed salary papers beyond what the net line still counts: only the excess goes to the anonymous line.
+    const [bigPaper] = await t.asUser(P.as('owner'), (q) =>
+      q<{ id: string }>('SELECT app.issued_save($1::jsonb)::text AS id', [
+        JSON.stringify({
+          client_event_id: randomUUID(),
+          book_id: payBook,
+          non_supplier_category: 'salaires',
+          payee_name: 'Sara Secret',
+          amount_centimes: dueWages - chequeAmount + 45_000,
+          words_lang: 'fr',
+          place: 'Casablanca',
+          issue_date: '2026-03-29',
+        }),
+      ]),
+    );
+    expect(bigPaper!.id).toBeTruthy();
+    const fExcess = await forecastAt(P.as('owner'), 60, '2026-03-25');
+    expect(fExcess.lines.filter((l) => l.kind === 'payroll_net')).toMatchObject([{ amountCentimes: dueWages - chequeAmount }]);
+    expect(fExcess.lines.filter((l) => l.kind === 'payroll_other')).toMatchObject([{ amountCentimes: 45_000, label: null, refId: null }]);
+    expect(JSON.stringify(fExcess)).not.toContain('Sara Secret');
 
     // Admin still sees no payroll at all and the untouched start balance.
     const fAdminCashed = await forecastAt(P.as('admin'), 60, '2026-03-25');
@@ -618,7 +671,7 @@ describe('W5-2 Cash forecast (1190-1192)', () => {
     }
   });
 
-  it('#300 payroll cheques: salary paper never a cheque line (pay-run lines count wages once); CIMR + advances one anonymous line for payroll users, in neither lines nor balance for others; AI refused', async () => {
+  it('#300 payroll cheques: never a cheque line; with no validated run (or Paie off) salary + CIMR + advance papers form one anonymous line for payroll users, in neither lines nor balance for others; AI refused', async () => {
     const Q = await seedInvoicing(t, 'Payroll Cheque Forecast Co');
     await t.asUser(Q.as('owner'), (q) => q('SELECT app.set_cash_forecast(true)'));
     await t.asUser(Q.as('owner'), (q) => q('SELECT app.set_payroll_enabled(true)'));
@@ -645,16 +698,16 @@ describe('W5-2 Cash forecast (1190-1192)', () => {
     const cimr = await save('cimr', 'CIMR Secret Caisse', 50_000);
     const advance = await save('avance_personnel', 'Karim Secret Avance', 30_000);
     const vat = await save('tva', 'Percepteur TVA', 100_000);
-    const otherPayroll = 50_000 + 30_000;
+    // No validated pay run: nothing in the pay-run lines covers the salary paper, so it is counted here too.
+    const otherPayroll = 700_000 + 50_000 + 30_000;
     const secrets = ['Employe Secret Salaire', 'CIMR Secret Caisse', 'Karim Secret Avance', salary, cimr, advance];
 
-    // Owner (payroll.view, payroll on): the salary paper is not a cheque line and not in the balance (the
-    // pay-run net line is the only place wages are counted, so no double count); CIMR + advance = ONE
-    // anonymous 'payroll_other' line; the non-payroll VAT paper stays an ordinary cheque line.
+    // Owner (payroll.view, payroll on, no run): no payroll paper is a cheque line; salary + CIMR + advance =
+    // ONE anonymous 'payroll_other' line; the non-payroll VAT paper stays an ordinary cheque line.
     const fOwner = await forecastAs(Q.as('owner'));
     expect(fOwner.payrollIncluded).toBe(true);
     expect(fOwner.lines.filter((l) => l.kind === 'cheque_out')).toMatchObject([{ amountCentimes: 100_000, refId: vat }]);
-    expect(fOwner.lines.some((l) => l.amountCentimes === 700_000)).toBe(false);
+    expect(fOwner.lines.filter((l) => l.kind === 'payroll_net')).toEqual([]);
     expect(fOwner.lines.filter((l) => l.kind === 'payroll_other')).toEqual([
       expect.objectContaining({
         amountCentimes: otherPayroll,
@@ -686,6 +739,18 @@ describe('W5-2 Cash forecast (1190-1192)', () => {
     );
     for (const s of secrets) expect(JSON.stringify(fAdmin)).not.toContain(s);
 
+    // Paie switched off: the owner still sees the same anonymous line and the balance still drops; the admin
+    // still sees neither.
+    await t.asUser(Q.as('owner'), (q) => q('SELECT app.set_payroll_enabled(false)'));
+    const fOwnerOff = await forecastAs(Q.as('owner'));
+    expect(fOwnerOff.payrollIncluded).toBe(false);
+    expect(fOwnerOff.lines.filter((l) => l.kind === 'payroll_other')).toMatchObject([{ amountCentimes: otherPayroll, label: null, refId: null }]);
+    expect(fOwnerOff.days[fOwnerOff.days.length - 1]!.prudentBalanceCentimes).toBe(ownerStart - 100_000 - otherPayroll);
+    for (const s of secrets) expect(JSON.stringify(fOwnerOff)).not.toContain(s);
+    const fAdminOff = await forecastAs(Q.as('admin'));
+    expect(fAdminOff.lines.filter((l) => l.kind.startsWith('payroll_'))).toEqual([]);
+    expect(fAdminOff.days[fAdminOff.days.length - 1]!.prudentBalanceCentimes).toBe(ownerStart - 100_000);
+
     // AI channel: refused before any read, owner included.
     await expect(
       t.asUser(Q.as('owner'), async (q) => {
@@ -693,6 +758,101 @@ describe('W5-2 Cash forecast (1190-1192)', () => {
         return q('SELECT app.cash_forecast(30)');
       }),
     ).rejects.toThrow('forbidden_role');
+  });
+
+  it('#300 cashed payroll cheques for the previous month, recorded in Paie on that run, never erase the open month (wages and CNSS)', async () => {
+    const M = await seedInvoicing(t, 'Two Runs Forecast Co');
+    await t.asUser(M.as('owner'), (q) => q('SELECT app.set_cash_forecast(true)'));
+    await t.asUser(M.as('owner'), (q) => q('SELECT app.set_payroll_enabled(true)'));
+    await t.asAdmin((q) =>
+      q(`SELECT app.admin_verify_legal_parameter(code, valid_from, 'Comptable fictif', '2026-11-30T09:00:00Z', 'Lettre fictive')
+           FROM legal_parameters WHERE code LIKE 'payroll.%' AND valid_from = '2026-01-01'`),
+    );
+    await t.asUser(M.as('owner'), (q) => q('SELECT app.set_bank_balance($1::date, $2::bigint)', ['2026-03-25', 5_000_000]));
+    const [emp] = await t.asAdmin((q) =>
+      q<{ id: string }>(
+        `INSERT INTO employees (company_id, display_name, face_photo_path, hourly_cost_centimes, worker_kind, pay_basis, day_rate_centimes, cnss_number, cnss_state, hired_on)
+         VALUES ($1, 'Omar Secret', 'p/f.jpg', 0, 'permanent', 'mois', 20000, 'CF201', 'immatricule', '2020-01-01') RETURNING id::text AS id`,
+        [M.co.companyId],
+      ),
+    );
+    await t.asUser(M.as('owner'), (q) =>
+      q(`SELECT app.employee_pay_terms_set_once($1, $2, '2026-01-01'::date, 'mois', 800000, 'manual', NULL, false, 'cdi', 'salarie', true)`, [randomUUID(), emp!.id]),
+    );
+    await t.asUser(M.as('owner'), (q) =>
+      q(`SELECT app.employee_pay_facts_set_once($1, $2, '2026-01-01'::date, 0, 'celibataire', NULL, 'cheque')`, [randomUUID(), emp!.id]),
+    );
+    await t.asUser(M.as('owner'), (q) =>
+      q(`SELECT app.payroll_opening_ytd_none_all_once($1, 2026, $2::uuid[], 'Test W5-2 two runs')`, [randomUUID(), [emp!.id]]),
+    );
+    const postRun = async (month: number) => {
+      const [r] = await t.asUser(M.as('owner'), (q) => q<{ id: string }>('SELECT app.payroll_run_open_once($1, 2026, $2)::text AS id', [randomUUID(), month]));
+      await t.asUser(M.as('owner'), (q) => q('SELECT app.payroll_run_compute($1)', [r!.id]));
+      await t.asUser(M.as('owner'), (q) => q('SELECT app.payroll_run_check_once($1, $2)', [randomUUID(), r!.id]));
+      await t.asUser(M.as('owner'), (q) => q('SELECT app.payroll_run_post_once($1, $2)', [randomUUID(), r!.id]));
+      const [l] = await t.asUser(M.as('owner'), (q) =>
+        q<{ r: { totals: { wages: { due_centimes: number }; cnss: { due_centimes: number } } } }>('SELECT app.payroll_run_payments_list($1) AS r', [r!.id]),
+      );
+      return { id: r!.id, wages: l!.r.totals.wages.due_centimes, cnss: l!.r.totals.cnss.due_centimes };
+    };
+    const feb = await postRun(2);
+    const mar = await postRun(3);
+    expect(feb.wages).toBeGreaterThan(0);
+    expect(feb.cnss).toBeGreaterThan(0);
+
+    const pinHash = 'd'.repeat(64);
+    await t.asAdmin((q) =>
+      q(
+        `INSERT INTO auth.sessions(token_hash, company_id, user_id, device_id, expires_at, pin_verified_at)
+         VALUES ($1, $2, $3, $4, now() + interval '1 hour', now())`,
+        [pinHash, M.co.companyId, M.co.userIds.owner, M.co.deviceId],
+      ),
+    );
+    const asOwnerPin = <T>(sql: string, args: unknown[] = []) =>
+      t.asUser({ ...M.as('owner'), deviceId: M.co.deviceId }, async (q) => {
+        await q("SELECT set_config('app.cheque_session_hash', $1, true)", [pinHash]);
+        return q<T>(sql, args);
+      });
+    const book = await seedChequeBook(M, '9000001', '9000010');
+    // February wages paid by cheque on 3 March, February CNSS on 10 March: both cashed by the bank and both
+    // recorded in Paie on the FEBRUARY run.
+    const payByCheque = async (category: string, kind: string, amount: number, day: string, num: string) => {
+      const [paper] = await t.asUser(M.as('owner'), (q) =>
+        q<{ id: string }>('SELECT app.issued_save($1::jsonb)::text AS id', [
+          JSON.stringify({
+            client_event_id: randomUUID(),
+            book_id: book,
+            non_supplier_category: category,
+            payee_name: 'Omar Secret',
+            amount_centimes: amount,
+            words_lang: 'fr',
+            place: 'Casablanca',
+            issue_date: day,
+          }),
+        ]),
+      );
+      await asOwnerPin(`SELECT app.instrument_give($1, $2, $3, true, NULL, NULL)`, [randomUUID(), paper!.id, num]);
+      await asOwnerPin(`SELECT app.instrument_outcome($1, $2, 'cashed', app.today(), NULL, NULL)`, [randomUUID(), paper!.id]);
+      await t.asUser(M.as('owner'), (q) =>
+        q(`SELECT app.payroll_run_pay_once($1, $2, $3, 'cheque', $4::date, $5::bigint, NULL, NULL, $6, NULL)`, [
+          randomUUID(),
+          feb.id,
+          kind,
+          day,
+          amount,
+          num,
+        ]),
+      );
+    };
+    await payByCheque('salaires', 'wages', feb.wages, '2026-03-03', '9000001');
+    await payByCheque('cnss', 'cnss', feb.cnss, '2026-03-10', '9000002');
+
+    const f = await forecastAt(M.as('owner'), 60, '2026-03-25');
+    // March is untouched: full March net and CNSS still due; February net / CNSS are paid (no line).
+    expect(f.lines.filter((l) => l.kind === 'payroll_net')).toMatchObject([{ date: '2026-03-31', amountCentimes: mar.wages }]);
+    expect(f.lines.filter((l) => l.kind === 'payroll_cnss')).toMatchObject([{ date: '2026-04-10', amountCentimes: mar.cnss }]);
+    expect(f.lines.filter((l) => l.kind === 'payroll_other' || l.kind === 'cheque_out')).toEqual([]);
+    expect(JSON.stringify(f)).not.toContain('Omar Secret');
   });
 
   it('payroll_ir_remittances reduce due IR (principal only) without double-subtraction when pay_run_payments also exists', async () => {
