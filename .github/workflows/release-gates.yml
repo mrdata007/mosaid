@@ -15,6 +15,11 @@ name: Release gates
 
 on:
   workflow_dispatch:
+    inputs:
+      scan-ref:
+        description: 'Commit SHA (or branch / tag) to scan; empty = the commit the run starts on'
+        required: false
+        default: ''
   schedule:
     - cron: '17 3 * * 1'   # every Monday 03:17 UTC
   # A change to the gate itself runs it on its pull request (so it is proven before it lands).
@@ -39,6 +44,9 @@ jobs:
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
         with:
+          # A manual run can scan another commit (e.g. a PR head that predates this workflow). Passed to
+          # checkout as data only, never into a shell.
+          ref: ${{ inputs.scan-ref || github.sha }}
           persist-credentials: false
 
       - name: Trivy file-system scan (HIGH, CRITICAL, fixed only)
