@@ -20,7 +20,8 @@ import { runOp, type ExecDeps, type Session, type SessionResolver } from '../../
 import { parseMasterKey, type MasterKey } from '../../src/files/crypto.js';
 import { diskStore } from '../../src/files/store.js';
 import type { DocReader } from '../../src/inbox/reader.js';
-import { runInboxGateOnce, runInboxOnce } from '../../src/inbox/worker.js';
+import { runInboxGateOnce } from '../../src/inbox/gate-worker.js';
+import { runInboxOnce } from '../../src/inbox/worker.js';
 import { aiChannel } from '../../src/ai/channel.js';
 import type { ToolDeps } from '../../src/mcp/run.js';
 import { REGISTRY } from '../../src/registry/index.js';

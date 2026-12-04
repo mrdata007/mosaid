@@ -27,7 +27,8 @@ import { createClamAvScanner, type MalwareScanner } from '../src/inbox/clamav.js
 import { evaluateHrGate, extractPdfTextLayer } from '../src/inbox/hr-gatekeeper.js';
 import { parseInboxLinkToken, signInboxLinkToken, verifyInboxLinkToken } from '../src/inbox/link-token.js';
 import type { DocReader } from '../src/inbox/reader.js';
-import { runInboxGateOnce, runInboxOnce } from '../src/inbox/worker.js';
+import { runInboxGateOnce } from '../src/inbox/gate-worker.js';
+import { runInboxOnce } from '../src/inbox/worker.js';
 import { aiChannel } from '../src/ai/channel.js';
 import { buildServer } from '../src/server.js';
 import { bearer, fakeSessions, poolFor, testConfig } from './helpers.js';
@@ -410,11 +411,67 @@ describe('RH keyword gatekeeper (no AI model)', () => {
       expect([name, res.gate, res.reason]).toEqual([name, 'unknown', reason]);
     }
     // A compressed body that itself ends in 0x0a / 0x0d is still read (only one EOL before endstream is stripped).
-    for (let k = 0; k < 200; k++) {
-      const body = flateLatin(plainContent([...INVOICE_LINES, `Reference ${k}`]));
-      if (body[body.length - 1] !== 0x0a && body[body.length - 1] !== 0x0d) continue;
+    let eolBodies = 0;
+    let crBodies = 0;
+    for (let k = 0; k < 2000 && (eolBodies < 3 || crBodies < 1); k++) {
+      const body = flateLatin(plainContent([...INVOICE_LINES, `Reference ${'A'.repeat(k % 600)}${k}`]));
+      const last = body[body.length - 1];
+      if (last !== 0x0a && last !== 0x0d) continue;
+      eolBodies++;
       expect((await evaluateHrGate({ mime: 'application/pdf', bytes: Buffer.concat([PDF_HEAD, pdfStream(4, '/Filter /FlateDecode', body), PDF_EOF]) })).gate).toBe('clear');
+      if (last === 0x0d) {
+        crBodies++;
+        // Indirect /Length + body ending in 0x0d + "\r\n" before endstream: the inflate retry still reads it.
+        const indirect = Buffer.concat([
+          PDF_HEAD,
+          Buffer.from('4 0 obj\n<< /Filter /FlateDecode /Length 9 0 R >>\nstream\n', 'latin1'),
+          body,
+          Buffer.from('\r\nendstream\nendobj\n9 0 obj ' + body.length + ' endobj\n', 'latin1'),
+          PDF_EOF,
+        ]);
+        expect((await evaluateHrGate({ mime: 'application/pdf', bytes: indirect })).gate).toBe('clear');
+      }
     }
+    expect(eolBodies).toBeGreaterThanOrEqual(3);
+    expect(crBodies).toBeGreaterThanOrEqual(1);
+  });
+
+  it('Fable re-check: weak terms / CIN at tight TJ gaps, low-code hex and literal subset pages, many pages, and split text blocks are never clear', async () => {
+    const pdfOf = (...streams: Buffer[]) => Buffer.concat([PDF_HEAD, ...streams, PDF_EOF]);
+    const invoiceStream = (n: number) => pdfStream(n, '/Filter /FlateDecode', flateLatin(plainContent(INVOICE_LINES)));
+    // Weak terms placed by TJ gaps tighter than -200 (-120, -180): still matched as words.
+    for (const g of [-120, -180]) {
+      const weakLines = ['Affiliation CNSS 1234567', 'Cotisation AMO 2,26 %', 'Retraite CIMR 6 %'];
+      const content = 'BT /F1 11 Tf 50 780 Td\n' +
+        INVOICE_LINES.map((l) => `(${escPdf(l)}) Tj 0 -16 Td`).join('\n') + '\n' +
+        weakLines.map((l) => '[' + l.split(' ').map((w) => `(${escPdf(w)})`).join(` ${g} `) + '] TJ 0 -16 Td').join('\n') + '\nET';
+      const res = await evaluateHrGate({ mime: 'application/pdf', bytes: pdfOf(pdfStream(4, '/Filter /FlateDecode', flateLatin(content))) });
+      expect([g, res.gate]).toEqual([g, 'hr']);
+      // Weak term + CIN at a tight gap too.
+      const cin = 'BT ' + INVOICE_LINES.map((l) => `(${escPdf(l)}) Tj`).join(' ') + ` [(CIN) ${g} (BK456789) ${g} (CNSS)] TJ ET`;
+      const cinRes = await evaluateHrGate({ mime: 'application/pdf', bytes: pdfOf(pdfStream(4, '', Buffer.from(cin, 'latin1'))) });
+      expect([g, cinRes.gate]).toEqual([g, 'hr']);
+    }
+    // Payslip page in 1-byte hex codes (subset font numbered from 1) next to a readable invoice page.
+    const code = (ch: string) => (ch === ' ' ? 1 : (ch.toLowerCase().charCodeAt(0) % 26) + 2);
+    const hexPage = 'BT /F2 11 Tf ' + PAYSLIP_LINES.map((l) => `<${[...l].map((c) => code(c).toString(16).padStart(2, '0')).join('')}> Tj`).join(' ') + ' ET';
+    const hexRes = await evaluateHrGate({ mime: 'application/pdf', bytes: pdfOf(invoiceStream(4), pdfStream(5, '/Filter /FlateDecode', flateLatin(hexPage))) });
+    expect([hexRes.gate, hexRes.reason]).toEqual(['unknown', 'unrecognised_text']);
+    // 12 readable invoice pages + 1 payslip page in literal codes 1..27: never clear.
+    const litPage = 'BT /F2 11 Tf ' + PAYSLIP_LINES.map((l) => `(${escPdf([...l].map((c) => String.fromCharCode(code(c))).join(''))}) Tj`).join(' ') + ' ET';
+    const many = Array.from({ length: 12 }, (_, i) => invoiceStream(10 + i));
+    const manyRes = await evaluateHrGate({ mime: 'application/pdf', bytes: pdfOf(...many, pdfStream(40, '/Filter /FlateDecode', flateLatin(litPage))) });
+    expect([manyRes.gate, manyRes.reason]).toEqual(['unknown', 'unrecognised_text']);
+    // A text block cut across two streams (BT in one, ET in the next), no HR term: unread -> unknown.
+    const firstHalf = pdfStream(5, '', Buffer.from('BT /F1 11 Tf (Releve des operations du mois) Tj', 'latin1'));
+    const secondHalf = pdfStream(6, '', Buffer.from('(Montant total du releve 1 200,00) Tj ET', 'latin1'));
+    const splitRes = await evaluateHrGate({ mime: 'application/pdf', bytes: pdfOf(invoiceStream(4), firstHalf, secondHalf) });
+    expect([splitRes.gate, splitRes.reason]).toEqual(['unknown', 'pdf_unread_stream']);
+    // "ET" / "BT" inside a string never cuts a block: an upper-case invoice stays readable and clear.
+    const caps = 'BT /F1 11 Tf (FACTURE ET DEVIS BT 2026) Tj ' + INVOICE_LINES.map((l) => `(${escPdf(l)}) Tj`).join(' ') + ' ET';
+    const capsRes = await evaluateHrGate({ mime: 'application/pdf', bytes: pdfOf(pdfStream(4, '', Buffer.from(caps, 'latin1'))) });
+    expect(capsRes.gate).toBe('clear');
+    expect(extractPdfTextLayer(pdfOf(pdfStream(4, '', Buffer.from(caps, 'latin1'))))).toContain('FACTURE ET DEVIS BT 2026');
   });
 });
 
@@ -841,6 +898,57 @@ describe('Public upload HTTP endpoints (/v1/public/inbox-upload/:token)', () => 
     expect(reads).toContain(shaOf.get(invoice));
     expect(reads).not.toContain(shaOf.get(payslipProposed));
     expect(reads).not.toContain(shaOf.get(payslipCheck));
+  });
+
+  it('Fable re-check: the gate timer judges a public-link item on the sender tile and file name (pending, readable invoice bytes -> hr, filed under RH)', async () => {
+    const [link] = await t.asAdmin((q) =>
+      q<{ id: string }>(`SELECT id::text FROM inbox_upload_links WHERE company_id = $1 ORDER BY created_at LIMIT 1`, [C.co.companyId]),
+    );
+    expect(link?.id).toBeTruthy();
+    // The state between auth.inbox_public_submit (commits 'pending') and the inline verdict: the timer may
+    // take the item there, or after any failure in between.
+    const publicPending = async (sender: Record<string, string>) => {
+      const fid = randomUUID();
+      const up = await app.inject({
+        method: 'POST',
+        url: `/v1/files?id=${fid}&kind=inbox`,
+        headers: { ...bearer(tok('achats')), 'content-type': 'application/octet-stream' },
+        payload: makeTextPdf(`FACTURE FOURNISSEUR N FA2026${Math.floor(Math.random() * 1e6)} - Atlas Materiaux SARL - date 2026-11-20 - Total TTC 2300.00 DH`),
+      });
+      expect(up.statusCode, up.body).toBe(200);
+      const [row] = await t.asAdmin((q) =>
+        q<{ id: string }>(
+          `WITH ins AS (
+             INSERT INTO inbox_items (company_id, channel, sender_user_id, external, external_sender, upload_link_id, client_event_id, status, hr_gate, next_attempt_at)
+             VALUES ($1, 'upload_link', NULL, true, $2::jsonb, $3, gen_random_uuid(), 'received', 'pending', now())
+             RETURNING id
+           )
+           INSERT INTO inbox_item_files (company_id, item_id, file_id, page_no)
+           SELECT $1, id, $4, 1 FROM ins
+           RETURNING item_id::text AS id`,
+          [C.co.companyId, JSON.stringify(sender), link!.id, fid],
+        ),
+      );
+      return row!.id;
+    };
+    const byTile = await publicPending({ name: 'Expediteur Fictif', typeTile: 'document_rh', filename: 'scan.pdf' });
+    const byName = await publicPending({ name: 'Expediteur Fictif', typeTile: 'autre', filename: 'bulletin de paie.pdf' });
+    const control = await publicPending({ name: 'Expediteur Fictif', typeTile: 'facture', filename: 'facture.pdf' });
+
+    const gated = await runInboxGateOnce({ pool, files: diskStore(dir), masterKey: master, batch: 100 });
+    expect(gated[byTile]).toBe('hr');
+    expect(gated[byName]).toBe('hr');
+    expect(gated[control]).toBe('clear');
+    const rows = await t.asAdmin((q) =>
+      q<{ id: string; hr_gate: string; hr_gate_reason: string; hr_drive_document_id: string | null }>(
+        `SELECT id::text, hr_gate, hr_gate_reason, hr_drive_document_id::text FROM inbox_items WHERE id = ANY($1::uuid[])`,
+        [[byTile, byName]],
+      ),
+    );
+    const m = new Map(rows.map((r) => [r.id, r]));
+    expect(m.get(byTile)).toMatchObject({ hr_gate: 'hr', hr_gate_reason: 'tile:document_rh' });
+    expect(m.get(byName)).toMatchObject({ hr_gate: 'hr', hr_gate_reason: 'strong:bulletin de paie' });
+    for (const id of [byTile, byName]) expect(m.get(id)!.hr_drive_document_id).toMatch(/^[0-9a-f-]{36}$/);
   });
 
   it('config defaults INBOX_PUBLIC=off and INBOX_READER=off, and requires INBOX_LINK_SECRET + ClamAV (or explicit override) when INBOX_PUBLIC=on', () => {
