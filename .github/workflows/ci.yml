@@ -23,6 +23,22 @@ env:
   NODE_VERSION: '24'
 
 jobs:
+  backup-restore:
+    name: Encrypted backup and restore drill (Docker)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+      - name: Check backup publication and failure alerts
+        run: bash deploy/test/backup-snapshot.sh
+      - name: Restore a real encrypted snapshot and verify rows and Drive files
+        run: bash deploy/scripts/localtest.sh
+
   procurement:
     name: Procurement pytest and Fastify integration (PG16)
     runs-on: ubuntu-latest

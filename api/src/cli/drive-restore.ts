@@ -13,7 +13,7 @@ import { createHash } from 'node:crypto';
 import { copyFile, mkdir, readFile, stat, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { restoreFile, type Manifest } from '../files/backup.js';
+import { backupBlobPath, restoreFile, type Manifest } from '../files/backup.js';
 import { parseMasterKey, type MasterKey } from '../files/crypto.js';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -49,6 +49,7 @@ export async function restoreAll(backupDir: string, filesDir: string, master: Ma
   let present = 0;
   for (const f of manifest.files) {
     if (!UUID.test(f.id) || !UUID.test(f.companyId)) throw new Error('bad_manifest');
+    const blob = backupBlobPath(from, f);
     const dest = join(to, f.companyId, f.id);
     if (await exists(dest)) {
       present++;
@@ -57,7 +58,7 @@ export async function restoreAll(backupDir: string, filesDir: string, master: Ma
     // Decrypt + sha256 check first (throws key_unwrap_failed / decrypt_failed / restore_mismatch).
     const plain = await restoreFile(from, f.id, master);
     await mkdir(join(to, f.companyId), { recursive: true, mode: 0o700 });
-    if (f.format === 'aesgcm-v1') await copyFile(join(from, 'files', f.companyId, f.id), dest);
+    if (f.format === 'aesgcm-v1') await copyFile(blob, dest);
     else await writeFile(dest, plain, { flag: 'wx', mode: 0o600 });
     restored++;
   }
