@@ -54,11 +54,12 @@ const email = 'fixture@customer.example';
 const phone = '+212699001234';
 const sha = (data: Buffer) => createHash('sha256').update(data).digest('hex');
 const query = <T>(sql: string, params: unknown[] = []) => t.db.query<T>(sql, params);
+type RegisterScope = { company_id: string; number: number | string; provisional?: true; [field: string]: unknown };
 type RegisterSeries = {
-  documents: { company_id: string; doc_type: string; number: number }[];
-  contracts: { company_id: string }[];
-  ledger: { company_id: string }[];
-  physical: { company_id: string }[];
+  documents: (RegisterScope & { doc_type: string; number: number })[];
+  contracts: RegisterScope[];
+  ledger: RegisterScope[];
+  physical: RegisterScope[];
   retiredTestCompanies?: string[];
 };
 const numberingSnapshot = async () => (await one<{
@@ -85,17 +86,19 @@ async function bytes(iter: AsyncIterable<Buffer>) {
 
 // Fingerprint every tenant table independently of the copy policy, including auth, staff and
 // excluded queues. Sorted row digests include all columns and duplicate rows.
-async function fingerprint(company: string) {
+async function fingerprint(company: string, verifiedNewAuditIds: string[] = []) {
   const tables = await catalog(t.db);
   const parts: string[] = [];
   for (const [name, columns] of tables) {
     const key = name === 'companies' ? 'id' : 'company_id';
     if (!columns.some((c) => c.name === key)) continue;
+    const auditFilter = name === 'audit_log' && verifiedNewAuditIds.length ? ' AND NOT (id::text = ANY($2::text[]))' : '';
     parts.push(`SELECT '${name}' AS name, count(*)::int AS rows,
       md5(coalesce(string_agg(digest, '' ORDER BY digest),'')) AS hash
-      FROM (SELECT md5(to_jsonb(r)::text) AS digest FROM ${name} r WHERE ${key}=$1) s`);
+      FROM (SELECT md5(to_jsonb(r)::text) AS digest FROM ${name} r WHERE ${key}=$1${auditFilter}) s`);
   }
-  const rows = await query<{ name: string; rows: number; hash: string }>(parts.join(' UNION ALL '), [company]);
+  const rows = await query<{ name: string; rows: number; hash: string }>(
+    parts.join(' UNION ALL '), verifiedNewAuditIds.length ? [company, verifiedNewAuditIds] : [company]);
   return Object.fromEntries(rows.map((r) => [r.name, { rows: r.rows, hash: r.hash }]));
 }
 
@@ -794,9 +797,22 @@ it('refuses existing targets, protects ordinary companies and rolls back a damag
   await expect(apply()).rejects.toMatchObject({ message: 'numbering_register_delete_retired_test_company', detail: copy.id });
   await deleteTestCompany(t.db, root, copy.id);
   expect(await numberingSnapshot()).toBeNull();
+  expect(await fingerprint(sourceId)).toEqual(before);
   await apply();
   expect((await numberingSnapshot())!.series.retiredTestCompanies).toContain(copy.id);
-  expect(await fingerprint(sourceId)).toEqual(before);
+  const expectedAudit = (['documents', 'contracts', 'ledger', 'physical'] as const).flatMap(family =>
+    series[family].filter(row => row.company_id === sourceId).map(({ number, provisional: _provisional, ...scope }) =>
+      ({ family, scope, dump: String(number), restart: String(number), gap: '0', reason: 'reprise après restauration' })));
+  const entries = await query<{ id: string; family: string; scope: object; dump: string; restart: string; gap: string; reason: string }>(
+    `SELECT id::text, new_row->>'family' AS family, new_row->'scope' AS scope, old_row->>'dump_floor' AS dump,
+       new_row->>'restart_floor' AS restart, new_row->>'gap' AS gap, new_row->>'reason' AS reason
+       FROM public.audit_log WHERE company_id=$1 AND table_name='numbering_recovery' AND action='insert'
+       AND split_part(row_id,':',1)=($2::jsonb->>'target')`, [sourceId, JSON.stringify(target)]);
+  expect(expectedAudit.length).toBeGreaterThan(0);
+  expect(entries).toHaveLength(expectedAudit.length);
+  expect(entries.map(({ id: _id, ...entry }) => entry)).toEqual(expect.arrayContaining(expectedAudit));
+  // All business rows and every pre-restart audit row must still match byte for byte.
+  expect(await fingerprint(sourceId, entries.map(entry => entry.id))).toEqual(before);
 }, 120_000);
 
 it('keeps ordinary authorship tied to a real seat', async () => {

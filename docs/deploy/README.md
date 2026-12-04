@@ -521,6 +521,9 @@ Le prochain numéro libre se calcule à partir de cette valeur.
 | `ledger` | `company_id`, `journal`, `fiscal_start` | Dernier numéro du journal dans l’exercice |
 | `physical` | `company_id`, `bank_account_id`, `kind`, `series`, `first_number`, `last_number` | Dernière formule indisponible du carnet. Les trois numéros de carnet sont des chaînes de chiffres |
 
+Pour le carnet, transcrivez les chiffres en base dix, sans les zéros de présentation imprimés
+avant le numéro. Gardez le préfixe de série dans `series`.
+
 Conservez `version` et `target` fournis par la commande. Après les deux vérifications, le lead
 passe `checkedIssuedDocuments` et `checkedPhysicalBooks` à `true`. Sans registre utilisable, le
 fichier doit couvrir toutes les séries connues qui ont émis. Une valeur inférieure à un plancher
