@@ -39,7 +39,8 @@
     "mesClients": "Mes clients",
     "porteeVendeurs": "Portée des vendeurs",
     "zonesLivraison": "Zones de livraison",
-    "alerteCredit": "Alerte de crédit"
+    "alerteCredit": "Alerte de crédit",
+    "relances": "Relances"
   },
   "devis": {
     "columns": {
@@ -1563,5 +1564,12 @@
       "kind": "Ce type de document ne peut pas être téléchargé en XML UBL 2.1.",
       "other": "Le fichier XML n'a pas pu être créé pour cette facture. Contactez le support."
     }
+  },
+  "latePayer": {
+    "latePrefix": "Client en retard de paiement :",
+    "days": "{{count}} j",
+    "amountSeparator": "— montant en retard :",
+    "bouncedOnly": "Attention : ce client a un chèque ou une LCN impayé non régularisé.",
+    "bouncedExtra": "Chèque ou LCN impayé non régularisé."
   }
 }

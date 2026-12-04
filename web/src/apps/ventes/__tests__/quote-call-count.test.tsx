@@ -4,7 +4,7 @@
 // Here every call the screen makes is counted with the size of its answer: no items.list at all, the lookups
 // once, one items.pick per typed search (20 hits at most), the packaging from the pick, and a save / Confirmer
 // that refreshes the quote's reads only (never the shell or the catalogue lookups).
-import { itemsList, itemsPackaging, mePermissions, pricesForLine, type OpOutput } from '@erp/contract';
+import { customersLateStatus, itemsList, itemsPackaging, mePermissions, pricesForLine, type OpOutput } from '@erp/contract';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
@@ -55,6 +55,7 @@ function renderQuote() {
     [
       fixture(mePermissions, SELLER),
       ...companyServer(),
+      fixture(customersLateStatus, { colour: 'green', oldestDaysLate: 0, totalLateCentimes: 0, bouncedUnsettled: false, warn: false, warnAfterDays: 7 }),
       fixture(itemsList, CATALOGUE),
       fixture(itemsPackaging, (i) => ({ itemId: i.itemId, baseUnitId: DEMO_UNITS[0]!.id, baseUnitCode: DEMO_UNITS[0]!.code, weightGrams: null, packagings: [], barcodes: [] })),
       fixture(pricesForLine, (i) => ({

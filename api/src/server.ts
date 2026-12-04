@@ -61,6 +61,9 @@ import { registerTextChatRoutes, withTextChatStatus } from './text-chat/routes.j
 import type { VoiceLimits } from './voice-chat/tools.js';
 import { withFinanceAgent } from './registry/finance.js';
 import { withInstallApp } from './registry/install-app.js';
+import { registerCollectionRoutes } from './collection/routes.js';
+import { httpMailer } from './mail/mailer.js';
+import type { Mailer } from './mail/types.js';
 
 export interface ServerDeps {
   db: DbPool;
@@ -112,6 +115,8 @@ export interface ServerDeps {
   textChatClient?: TextChatModelClient | null;
   /** Tests only: override turn & tool limits for text chat. */
   textChatLimits?: { turnLimits?: { perMinute: number; companyPerDay: number }; toolLimits?: VoiceLimits };
+  /** W5-3: mailer for manual collection e-mails (default: httpMailer(config.recovery?.email ?? null)). */
+  mailer?: Mailer;
 }
 
 // The scoped hook enters the channel before Fastify runs any model handler or its async callbacks.
@@ -409,6 +414,17 @@ export function buildServer(deps: ServerDeps): FastifyInstance {
     registerExportRoutes(scope, { pool: deps.db, sessions, now, cookies, filesMasterKey: config.filesMasterKey ?? null });
     // Payroll C8: salary bank files (SIMT 34, CSV) and advance receipt PDF (non-AI scope).
     registerPayrollRoutes(scope, { pool: deps.db, sessions, now, cookies, filesMasterKey: config.filesMasterKey ?? null, ipMax: config.filesIpMax });
+    // W5-3: manual debt collection reminder e-mail route (no links, no penalties, optional invoice PDFs).
+    registerCollectionRoutes(scope, {
+      pool: deps.db,
+      sessions,
+      now,
+      cookies,
+      ipMax: config.opIpMax,
+      mailer: deps.mailer ?? httpMailer(config.recovery?.email ?? null),
+      ...(config.mailPublicUrl ? { mailPublicUrl: config.mailPublicUrl } : {}),
+      ...(config.mailUnsubscribeSecret ? { mailUnsubscribeSecret: config.mailUnsubscribeSecret } : {}),
+    });
   });
 
   // Public site form (mosaid.ma "Parlez à notre équipe"): own scope for its body parser, CORS and

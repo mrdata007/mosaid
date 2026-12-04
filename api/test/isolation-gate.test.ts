@@ -136,6 +136,7 @@ const FAMILY_PROBES: readonly FamilyProbe[] = [
   { family: 'chantiers', op: 'chantiers.get', expect: 'foreign_empty', payload: (r) => ({ projectId: r.chantier }) },
   { family: 'chatter', op: 'chatter.summary', expect: 'foreign_refuse', payload: (r) => ({ recordType: 'customer', recordId: r.customer }) },
   { family: 'checks', op: 'checks.waiting', expect: 'own_200', payload: () => ({}) },
+  { family: 'collection', op: 'collection.prepare', expect: 'foreign_refuse', payload: (r) => ({ customerId: r.customer }) },
   { family: 'company', op: 'company.legal_get', expect: 'own_200', payload: () => ({}) },
   { family: 'company_qualifications', op: 'company_qualifications.list', expect: 'own_200', payload: () => ({}) },
   {

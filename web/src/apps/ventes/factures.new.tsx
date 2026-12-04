@@ -49,6 +49,7 @@ import {
   type TypedLine,
 } from './factures.draft';
 import { INVOICE_PATH } from './factures.logic';
+import { LatePayerBanner } from './wholesale/LatePayerBanner';
 import './factures.css';
 
 const SP = ' ';
@@ -263,6 +264,7 @@ export function NewInvoiceDialog({ onClose }: { onClose: () => void }) {
               )}
             </>
           )}
+          <LatePayerBanner customerId={customer?.id} />
           <div className="o-new-invoice__dates">
             <div className="o-field">
               <label className="o-field__label" htmlFor={`${ids}-d`}>

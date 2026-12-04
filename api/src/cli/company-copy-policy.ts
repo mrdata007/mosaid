@@ -66,6 +66,8 @@ export const skippedTables = {
     'import_job_rows',
     'drive_purge_queue',
     'mail_outbox',
+    'collection_reminders',
+    'collection_reminder_invoices',
     'demo_requests',
   ],
   'Reset for the test company': [
@@ -73,6 +75,8 @@ export const skippedTables = {
     'ai_doc_switches',
     'company_ai_doc_packs',
     'mail_settings',
+    'collection_settings',
+    'collection_pauses',
     'company_file_keys',
     'face_placeholders',
     'app.test_companies',

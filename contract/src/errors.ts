@@ -92,6 +92,9 @@ export const API_ONLY_CODES = [
   'cnss_bds_refused',
   // Payroll C11: the DTS file of a year whose missing list is not empty (409, payroll.dts_year names each item).
   'dts_incomplete',
+  // W5-3: manual collection e-mail route (no provider configured = 503; provider refused/timed out = 502)
+  'mail_unavailable',
+  'mail_send_failed',
 ] as const;
 
 /** Codes raised by the database (RAISE EXCEPTION '<code>' in db/migrations), passed through. */

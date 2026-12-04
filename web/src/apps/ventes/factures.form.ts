@@ -40,6 +40,7 @@ import { ublAction } from './factures.ubl';
 import { HistoricInvoiceExemptionDialog, InvoiceExemptionDialog, LegacyVatReviewNotice } from './factures.exemption';
 import { datesInvalid, descriptionAfterItemChange, editableInvoice, linesInput, priceDotAmbiguous, textChanged, typedLinesOf, updateInput, type TypedLine } from './factures.draft';
 import { InvoicePaymentDialog, InvoiceReleaseDialog, todayIso } from '../comptabilite/money';
+import { InvoiceLatePayerNotice } from './wholesale/CreditAlert';
 import { netOf, percentText } from './wholesale/pricing';
 
 export type Invoice = NonNullable<OpOutput<typeof invoicesGet>>;
@@ -414,7 +415,11 @@ export const FACTURE_FORM: FormDef<Invoice, InvoiceDraft, InvoiceLine> = {
   // the invoicing_live lock, shown on a draft before anyone presses Confirmer
   banner: (r, ctx) => (r.status === 'draft' && ctx.company && !ctx.company.invoicingLive ? { tone: 'warning', labelKey: k('notLiveBanner') } : null),
   // + VAT 2026: a draft dated from 2026 still carrying 7 % / 14 % (refused when posted)
-  notice: withVatNotice<Invoice>(LegacyVatReviewNotice, salesVatNotice((r) => ({ kind: r.kind, date: r.invoiceDate, draft: r.status === 'draft', lines: r.lines }))),
+  // + W5-3d: late-payer warning banner on draft customer invoices (warns, never blocks)
+  notice: withVatNotice<Invoice>(
+    ({ rec }) => createElement('div', null, createElement(InvoiceLatePayerNotice, { rec }), createElement(LegacyVatReviewNotice, { rec })),
+    salesVatNotice((r) => ({ kind: r.kind, date: r.invoiceDate, draft: r.status === 'draft', lines: r.lines })),
+  ),
   ribbon: ribbonOf,
   actions(r) {
     if (!r) return [];
