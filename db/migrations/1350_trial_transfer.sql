@@ -25,7 +25,7 @@ REVOKE ALL ON FUNCTION app.subscription_transfer_rib() FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION app.subscription_transfer_rib() TO app_user;
 
 CREATE FUNCTION staff.set_subscription_rib_once(p_token_hash text, p_event uuid, p_company uuid, p_rib text, p_reason text) RETURNS jsonb
-  LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog AS $$
+  LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = staff, pg_temp AS $$
   DECLARE
     actor uuid := staff._require(p_token_hash, 'admin');
     fingerprint text := staff._sha256(jsonb_build_array(p_company,p_rib,p_reason)::text);

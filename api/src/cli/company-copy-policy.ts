@@ -87,6 +87,8 @@ export const skippedTables = {
     'company_file_keys',
     'face_placeholders',
     'app.test_companies',
+    // The platform configures a bank-transfer beneficiary separately for each company.
+    'app.subscription_transfer_settings',
     'app.company_record_actors',
     'app.finance_agent_rollout',
     'finance_agent_settings',
