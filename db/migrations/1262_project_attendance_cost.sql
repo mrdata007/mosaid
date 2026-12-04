@@ -128,8 +128,8 @@ CREATE FUNCTION app._project_attendance_days(p_company uuid, p_project uuid)
        GROUP BY d.employee_id, d.work_date
     ), priced AS (
       SELECT d.*,
-             coalesce(r.day_rate_centimes, CASE WHEN card.valid_from IS NOT NULL THEN card.day_rate_centimes
-                                               ELSE first_card.day_rate_centimes END) AS rate
+             coalesce(r.day_rate_centimes, CASE WHEN d.work_date < first_card.valid_from THEN first_card.day_rate_centimes
+                                               ELSE card.day_rate_centimes END) AS rate
         FROM days d
         LEFT JOIN LATERAL (
           SELECT r.day_rate_centimes FROM app.project_attendance_pay_rates r
@@ -138,14 +138,14 @@ CREATE FUNCTION app._project_attendance_days(p_company uuid, p_project uuid)
         ) r ON true
         LEFT JOIN LATERAL (
           SELECT c.valid_from, c.day_rate_centimes FROM app.project_attendance_card_rates c
-           WHERE c.company_id = p_company AND c.employee_id = d.employee_id AND c.valid_from <= d.work_date
-           ORDER BY c.valid_from DESC LIMIT 1
-        ) card ON r.day_rate_centimes IS NULL
+           WHERE c.company_id = p_company AND c.employee_id = d.employee_id AND c.day_rate_centimes > 0
+           ORDER BY c.valid_from LIMIT 1
+        ) first_card ON r.day_rate_centimes IS NULL
         LEFT JOIN LATERAL (
           SELECT c.day_rate_centimes FROM app.project_attendance_card_rates c
-           WHERE c.company_id = p_company AND c.employee_id = d.employee_id
-           ORDER BY c.valid_from LIMIT 1
-        ) first_card ON r.day_rate_centimes IS NULL AND card.valid_from IS NULL
+           WHERE c.company_id = p_company AND c.employee_id = d.employee_id AND c.valid_from <= d.work_date
+           ORDER BY c.valid_from DESC LIMIT 1
+        ) card ON r.day_rate_centimes IS NULL AND d.work_date >= first_card.valid_from
        WHERE d.halves > 0
     )
     SELECT employee_id, work_date, round(rate * halves::numeric / 2)::bigint

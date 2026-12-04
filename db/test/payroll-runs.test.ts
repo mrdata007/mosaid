@@ -975,6 +975,74 @@ it.each(['monthly terms', 'no payroll terms'] as const)('keeps prior work-month 
   expect(await actual(current)).toEqual({ labour: 15_000 });
 });
 
+async function cardRateFixture() {
+  const company = off; // Payroll is disabled; these employees have no dated pay terms.
+  const owner = as(company, 'owner');
+  const emp = await employee(company, 'Ouvrier fictif au premier tarif de carte');
+  const dates = await one<{ current: string; prior: string; first: string; before: string }>(owner, `
+    WITH month AS (SELECT date_trunc('month', now() AT TIME ZONE 'Africa/Casablanca') AS starts)
+    SELECT starts::date::text AS current, (starts - interval '1 month')::date::text AS prior,
+           (starts - interval '2 months')::date::text AS first, (starts - interval '3 months')::date::text AS before
+      FROM month`);
+  const set = (rate: number | null) => q(owner, 'SELECT app.save_employee($1::jsonb)',
+    [JSON.stringify({ id: emp, day_rate_centimes: rate })]);
+  // The normal setter writes the current month. Move that row to model a prior month or a
+  // migration backfill without changing the DB clock or bypassing the employee write path.
+  const moveCurrent = async (date: string, rate: number | null) => {
+    expect(await admin(`
+      UPDATE app.project_attendance_card_rates SET valid_from = $3
+       WHERE company_id = $1 AND employee_id = $2 AND valid_from = $4
+       RETURNING day_rate_centimes::int AS rate`, [company.companyId, emp, date, dates.current]))
+      .toEqual([{ rate }]);
+  };
+  const validateDay = async (date: string) => {
+    const project = await site(company, `Chantier fictif au premier tarif ${date}`);
+    await sheet(company, project, date, [{ emp, state: 'present' }]);
+    return () => one<{ labour: number }>(owner,
+      'SELECT labour_centimes::int AS labour FROM app.project_actuals($1)', [project]);
+  };
+  return { dates, set, moveCurrent, validateDay };
+}
+
+it('first positive card rate prices the preceding month for a new employee with a blank rate', async () => {
+  const { dates, set, moveCurrent, validateDay } = await cardRateFixture();
+  await moveCurrent(dates.prior, null);
+  const labour = await validateDay(dates.prior);
+  expect(await labour()).toEqual({ labour: 0 });
+  await set(9_000);
+  expect(await labour()).toEqual({ labour: 9_000 });
+});
+
+it('first positive card rate prices attendance following a blank 2000 backfill', async () => {
+  const { dates, set, moveCurrent, validateDay } = await cardRateFixture();
+  await moveCurrent('2000-01-01', null);
+  const labour = await validateDay(dates.first);
+  expect(await labour()).toEqual({ labour: 0 });
+  await set(9_000);
+  expect(await labour()).toEqual({ labour: 9_000 });
+});
+
+it('first positive card rate prices earlier zero-rate days and a later clearing stays unpriced', async () => {
+  const { dates, set, moveCurrent, validateDay } = await cardRateFixture();
+  await set(0);
+  await moveCurrent(dates.before, 0);
+  await set(9_000);
+  await moveCurrent(dates.first, 9_000);
+  await set(null);
+  await moveCurrent(dates.prior, null);
+  const earlierZero = await validateDay(dates.before);
+  const firstPositive = await validateDay(dates.first);
+  const cleared = await validateDay(dates.prior);
+  expect(await cleared()).toEqual({ labour: 0 });
+
+  await set(18_000);
+  const current = await validateDay(dates.current);
+  expect(await current()).toEqual({ labour: 18_000 });
+  expect(await cleared()).toEqual({ labour: 0 });
+  expect(await firstPositive()).toEqual({ labour: 9_000 });
+  expect(await earlierZero()).toEqual({ labour: 9_000 });
+});
+
 it.each([
   { label: 'uneven recorded costs with a tied remainder', hourly: 100, frozen: 102, minutes: [60, 60, 180], expected: [21, 20, 61] },
   { label: 'zero recorded costs', hourly: 0, frozen: 100, minutes: [60, 60, 60], expected: [34, 33, 33] },
