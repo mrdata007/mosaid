@@ -1070,9 +1070,14 @@ CREATE OR REPLACE FUNCTION app.inbox_retry(p_id uuid) RETURNS void
     IF r.status NOT IN ('failed', 'not_read', 'needs_check', 'proposed') OR r.linked_id IS NOT NULL OR r.duplicate_of IS NOT NULL THEN
       RAISE EXCEPTION 'already_decided';
     END IF;
+    -- Fable S2 (2026-12-04, P1-7): every retry gets a FRESH local RH verdict before a new read (the gate
+    -- worker sets it; intake.next_jobs only takes 'clear'). Only a human "not RH" decision is kept. This
+    -- also re-screens pre-W5-5 rows backfilled as 'clear' / 'pre_w5_5' without ever being gated.
     UPDATE public.inbox_items
        SET status = 'received', check_reason = NULL, attempts = 0, next_attempt_at = now(), class = NULL, extracted = NULL,
-           partner_type = NULL, partner_id = NULL, match_basis = NULL
+           partner_type = NULL, partner_id = NULL, match_basis = NULL,
+           hr_gate = CASE WHEN hr_gate_reason IN ('confirmed_not_hr', 'released_from_rh') THEN hr_gate ELSE 'pending' END,
+           hr_gate_reason = CASE WHEN hr_gate_reason IN ('confirmed_not_hr', 'released_from_rh') THEN hr_gate_reason ELSE NULL END
      WHERE id = r.id;
   END
   $$;
