@@ -421,6 +421,9 @@ describe('bill from an order (received, not billed)', () => {
     ]);
     // The bill waits in the "to check" list, with the VAT total exactly the typed amounts (nothing over-claimed).
     expect(await billHead(bill)).toMatchObject({ t: '13603', v: '151', s: 'needs_check', reason: 'vat_unverified' });
+    // A header edit keeps the bill in needs_check: the mark is part of the machine checks.
+    await t.asUser(L.as('admin'), (q) => q('SELECT app.update_supplier_invoice($1, $2::jsonb, NULL)', [bill, JSON.stringify({ supplier_ref: 'FA-TV2' })]));
+    expect(await billHead(bill)).toMatchObject({ s: 'needs_check', reason: 'vat_unverified' });
   });
 
   it('P1-16 residual: a bill whose typed lines all fit stays proposed and unflagged', async () => {
