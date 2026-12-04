@@ -81,6 +81,9 @@ ensure_roles() {
   if "${COMPOSE[@]}" exec -T db sh -c 'test -n "$ERP_PROCUREMENT_PASSWORD"'; then
     "${COMPOSE[@]}" exec -T db psql -X -q -h 127.0.0.1 -U postgres -d erp -v ON_ERROR_STOP=1 -f - < "$HERE/procurement-reader-login.sql"
   fi
+  if "${COMPOSE[@]}" exec -T db sh -c 'test -n "$ERP_PORTAL_PASSWORD"'; then
+    "${COMPOSE[@]}" exec -T db sh -c 'psql -X -q -h 127.0.0.1 -U postgres -d erp -v ON_ERROR_STOP=1 -v portal_password="$ERP_PORTAL_PASSWORD" -f -' < "$HERE/portal-login.sql"
+  fi
 }
 # roles, then the migrations + everything else. When the stack does not come up, show why (the
 # `migrate` one-shot's own error is what the operator needs, not compose's one-line summary).

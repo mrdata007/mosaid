@@ -32,6 +32,8 @@ export function webGuardAllows(req: FastifyRequest, o: WebGuardOptions, allowed:
   // cookies along (mosaid.ma and app.mosaid.ma are the same site) must not be refused there. Those
   // routes check their own Origin list (public/demo-request.ts).
   if (route.startsWith('/v1/public/')) return true;
+  // W5-7: /v1/portal/* has its own isolated origin + header CSRF guard and its own cookie; it never reads internal cookies.
+  if (route.startsWith('/v1/portal/')) return true;
   const isWeb = route.startsWith('/v1/web/');
   const usesCookie = bearerToken(req.headers.authorization) === null && (hasCookie(req, o.cookies.session) || hasCookie(req, o.cookies.device));
   if (!isWeb && !usesCookie) return true;

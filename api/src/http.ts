@@ -32,6 +32,12 @@ export function webCookies(secure: boolean): WebCookies {
     : { device: 'mo_dev', session: 'mo_sess', recovery: 'mo_rec', reset: 'mo_pwr', secure: false };
 }
 
+/** W5-7 Customer portal cookie name (completely separate from internal app cookies). */
+export const PORTAL_HEADER = 'x-mosaid-portal';
+export function portalCookieName(secure: boolean): string {
+  return secure ? '__Host-mo_portal' : 'mo_portal';
+}
+
 /** Device secrets and session tokens are 32 random bytes, base64url (43 characters). */
 const COOKIE_VALUE_RE = /^[A-Za-z0-9_-]{43}$/;
 

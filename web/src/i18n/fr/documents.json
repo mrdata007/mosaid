@@ -81,6 +81,7 @@
     "forbidden": "Vous pouvez consulter ici, mais pas modifier.",
     "read_only": "Le compte de la société est en lecture seule : vous pouvez consulter et télécharger, mais pas modifier.",
     "network": "Pas de réponse du serveur. Rien n'est perdu : réessayez.",
+    "identity_document_type_required": "Sélectionnez le type de la pièce d’identité. Pour un document existant, indiquez son type dans les détails avant de charger une nouvelle version.",
     "invalid_event": "Cette action a peut-être déjà été enregistrée : rechargez la page et vérifiez avant de recommencer.",
     "unsupported": "Cet appareil ne peut pas envoyer de fichier.",
     "other": "L'action n'a pas abouti. Rechargez la page et vérifiez."
@@ -220,6 +221,16 @@
       "folder_unarchive": "Espace désarchivé",
       "rights": "Droits modifiés"
     }
+  },
+  "identityType": {
+    "upload": "Ajouter une pièce d’identité",
+    "uploadOptions": "Options d’ajout de fichier",
+    "title": "Type de pièce d’identité",
+    "select": "Sélectionner un type",
+    "cin": "Carte nationale d’identité (CIN)",
+    "cni": "Carte nationale d’identité (CNI)",
+    "carte_sejour": "Carte de séjour",
+    "passeport": "Passeport"
   },
   "upload": {
     "button": "Ajouter un fichier",
@@ -365,5 +376,19 @@
     "accountingDesc": "Centraliser les fichiers et documents comptables",
     "recruitment": "Recrutement",
     "recruitmentDesc": "Centraliser les fichiers joints aux candidatures et aux postes"
+  },
+  "portalShare": {
+    "title": "Partager avec le client",
+    "help": "Rendez ce document visible dans l'espace client d'un client précis.",
+    "chooseCustomer": "Choisir un client",
+    "shareBtn": "Partager avec le client",
+    "unshareBtn": "Retirer",
+    "sharedWith": "Partagé sur l'espace client avec :",
+    "none": "Non partagé sur l'espace client.",
+    "done": "Document partagé sur l'espace client.",
+    "removed": "Partage retiré.",
+    "rhBlocked": "Les documents RH ou pièces d'identité ne peuvent jamais être partagés sur l'espace client.",
+    "disabled": "Activez d'abord l'espace client dans Paramètres.",
+    "error": "Le partage n'a pas pu être enregistré. Réessayez."
   }
 }

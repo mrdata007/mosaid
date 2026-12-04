@@ -6,7 +6,7 @@
 //   3. shared-device pointage (the site phone, a shop session) for a monthly employee with half days and two gérants
 //      (one inside the CNSS, one outside); signed by the site chief, validated by the owner
 //   4. the site dashboard (projects.sheet, the owner's Bilan) must show exact labour + material cost
-//      (expected DEFECT WIRING_AUDIT P1-3: attendance never reaches site costing)
+//      (the validated site roll call contributes to labour)
 //   5. payroll of the pointage month (legal rows signed in the test DB with app.admin_verify_legal_parameter, fictitious):
 //      attendance flows into the run (full days, half days), the gérant's pay goes to 61715, the one outside the CNSS has
 //      no CNSS line; posting writes one balanced OD entry
@@ -83,14 +83,16 @@ type Slip = {
 };
 let slips: Slip[] = [];
 
-const contexts = new Map<string, Omit<Session, 'pinVerifiedAt'>>();
+const contexts = new Map<string, Omit<Session, 'pinVerifiedAt'> & { pinAgeMinutes: number }>();
 const sessions: SessionResolver = async (_c, token) => {
   const c = contexts.get(token);
-  return c ? { ...c, pinVerifiedAt: c.isShop ? null : new Date() } : null;
+  if (!c) return null;
+  const { pinAgeMinutes, ...session } = c;
+  return { ...session, pinVerifiedAt: c.isShop ? null : new Date(Date.now() - pinAgeMinutes * 60_000) };
 };
-const tokUser = (userId: string, shop = false): string => {
-  const k = `${C.co.companyId}.${userId}.${shop}`;
-  contexts.set(k, { userId, companyId: C.co.companyId, deviceId: C.co.deviceId, isShop: shop });
+const tokUser = (userId: string, shop = false, pinAgeMinutes = 0): string => {
+  const k = `${C.co.companyId}.${userId}.${shop}.${pinAgeMinutes}`;
+  contexts.set(k, { userId, companyId: C.co.companyId, deviceId: C.co.deviceId, isShop: shop, pinAgeMinutes });
   return k;
 };
 const tok = (role: Role): string => tokUser(C.co.userIds[role]);
@@ -317,22 +319,47 @@ describe('chain 3: site + manufacturing order + pointage -> site costing -> payr
     expect((await ledgerStep()).entries).toEqual([]);
   });
 
+  it('step 3b: an identity paper is typed before filing and stays visible only to permitted humans', async () => {
+    const owner = tok('owner');
+    const [rh] = await admin<{ id: string }>("SELECT id FROM drive_folders WHERE company_id = $1 AND system_key = 'rh'", [C.co.companyId]);
+    const { id: folderId } = await data<{ id: string }>('drive_folders.save', owner, {
+      clientEventId: randomUUID(), parentId: rh!.id, name: "Pièces d'identité",
+    });
+    expect(await data('drive_folders.get', owner, { id: folderId })).toMatchObject({ identityTypeRequired: true });
+    const fileId = randomUUID();
+    await t.asUser(C.as('owner'), async (q) => {
+      const [key] = await q<{ key_id: string }>('SELECT key_id FROM app.drive_upload_key(gen_random_uuid(), $1)', [`k1:${'A'.repeat(80)}`]);
+      await q("SELECT app.register_file($1, 'drive', 'image/jpeg', 128, $2, 'aesgcm-v1', $3)",
+        [fileId, fileId.replace(/-/g, '').padEnd(64, '0'), key!.key_id]);
+    });
+    const upload = { clientEventId: randomUUID(), folderId, fileId, name: 'Pièce fictive chaîne 3.jpg' };
+    expect(await op('drive_documents.create', owner, upload)).toEqual({ status: 400, body: { code: 'identity_document_type_required' } });
+    const { id } = await data<{ id: string }>('drive_documents.create', owner, { ...upload, docType: 'cin' });
+    await data('workers.save', owner, { id: empMonthly, idDocumentId: id });
+    expect(await data('drive_documents.get', owner, { id })).toMatchObject({ id, docType: 'cin' });
+    expect(await t.asUser(C.as('owner'), async (q) => {
+      await q("SELECT set_config('app.ai_channel', '1', true)");
+      return q('SELECT app.drive_can_read($1) AS visible, app.drive_identity_type_required($2) AS hint', [id, folderId]);
+    })).toEqual([{ visible: false, hint: false }]);
+  });
+
   it('step 4a: the site dashboard shows the exact material cost (30 000 c)', async () => {
     const sheet = await data<{ actual: { materialsCentimes: number } }>('projects.sheet', tok('owner'), { projectId: siteId });
     expect(sheet.actual.materialsCentimes).toBe(30_000);
   });
 
-  // DEFECT (expected, WIRING_AUDIT P1-3): pointage never reaches site costing — app.project_actuals
-  // (db/migrations/0730_cost_basis_switch_ledger_and_projects.sql:255-334) reads stock moves, run steps and timesheets,
-  // never attendance_days (planned migration 0086 never built, 0080:7).
-  // KNOWN OPEN DEFECT — AUDIT P1-3: pointage never reaches site labour cost (0730:255-334). it.fails until fixed; the fix must turn this into a plain it().
-  it.fails('step 4b: the site dashboard shows the pointage labour (validated days x day rate) in labour and total cost', async () => {
+  it('step 4b: the site dashboard shows the pointage labour (validated days x day rate) in labour and total cost', async () => {
     // Monthly: 1 + 2 x 0,5 = 2 days x 250 DH; gérant assujetti 2 days x 400 DH; gérant non assujetti 1 day x 400 DH.
     const labour = 2 * RATE_MONTHLY + 2 * RATE_GERANT + 1 * RATE_GERANT;
     expect(labour).toBe(170_000);
-    const sheet = await data<{ actual: { materialsCentimes: number; labourCentimes: number; totalCostCentimes: number } }>(
-      'projects.sheet', tok('owner'), { projectId: siteId });
+    const sheet = await data<{ actual: {
+      labourCentimes: number;
+      totalCostCentimes: number;
+      stepLabourCentimes: number;
+      attendanceLabourCentimes: number;
+    } }>('projects.sheet', tok('owner'), { projectId: siteId });
     expect({ labour: sheet.actual.labourCentimes, total: sheet.actual.totalCostCentimes }).toEqual({ labour, total: 30_000 + labour });
+    expect(sheet.actual).toMatchObject({ attendanceLabourCentimes: labour, stepLabourCentimes: 0 });
   });
 
   it('step 5: payroll of the pointage month: attendance flows into the run (days, half days); posted, PAIE number, 3 payslips', async () => {
@@ -501,6 +528,18 @@ describe('chain 3: site + manufacturing order + pointage -> site costing -> payr
     expect((await ledgerStep()).entries).toEqual([]);
   });
 
+  it('step 9a: confirming a reissue without a new PIN leaves the transfer batch unchanged', async () => {
+    const res = await app.inject({
+      method: 'POST', url: `/v1/payroll/runs/${runId}/transfer-file`, headers: bearer(tok('rh')),
+      payload: { format: 'csv', bankAccountId: bankId, executionDate: today, confirmReissue: true },
+    });
+    expect(res.statusCode).toBe(401);
+    expect(res.json()).toEqual({ code: 'pin_required' });
+    expect(res.headers['content-disposition']).toBeUndefined();
+    expect(await data<unknown[]>('payroll.transfer_batches_list', tok('rh'), { runId })).toHaveLength(1);
+    expect((await ledgerStep()).entries).toEqual([]);
+  });
+
   it('step 10: a wage payment beyond what is due is blocked (400 over_allocated); nothing paid, nothing posted', async () => {
     const owner = tok('owner');
     const summary = await data<{ totals: { wages: { dueCentimes: number; paidCentimes: number; remainingCentimes: number } } }>('payroll.run_payments_list', owner, { runId });
@@ -512,6 +551,18 @@ describe('chain 3: site + manufacturing order + pointage -> site costing -> payr
     });
     // over_* codes are business-rule refusals answered 400 by design (api/src/errors.ts:169).
     expect(over).toMatchObject({ status: 400, body: { code: 'over_allocated' } });
+    expect((await data<{ payments: unknown[] }>('payroll.run_payments_list', owner, { runId })).payments).toEqual([]);
+    expect((await ledgerStep()).entries).toEqual([]);
+  });
+
+  it('step 10a: an expired PIN blocks wage payment before allocation checks', async () => {
+    const owner = tokUser(C.co.userIds.owner, false, 61);
+    const total = slips.reduce((a, s) => a + s.netToPayCentimes, 0);
+    const over = await op('payroll.run_pay', owner, {
+      clientEventId: randomUUID(), runId, kind: 'wages', method: 'virement', paidOn: today, amountCentimes: total + 1,
+      bankAccountId: bankId, cashRegisterId: null, reference: null, note: null,
+    });
+    expect(over).toEqual({ status: 401, body: { code: 'pin_required' } });
     expect((await data<{ payments: unknown[] }>('payroll.run_payments_list', owner, { runId })).payments).toEqual([]);
     expect((await ledgerStep()).entries).toEqual([]);
   });

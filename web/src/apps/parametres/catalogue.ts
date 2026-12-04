@@ -47,6 +47,9 @@ export const CODE_GROUPS: readonly CodeGroup[] = [
       c('bank.view', ['cash.view','payments.view','supplier_payments.view']),
       c('bank.import', ['bank.view']),
       c('bank.reconcile', ['bank.view','payments.record','supplier_payments.record']),
+      // W5-3 (1200)
+      c('collection.view', ['payments.view']),
+      c('collection.send', ['collection.view']),
     ],
   },
   { id: 'contacts', codes: [c('partners.view'), c('partners.edit', ['partners.view']), c('text.check', ['partners.view'])] },
@@ -107,7 +110,7 @@ export const CODE_GROUPS: readonly CodeGroup[] = [
   { id: 'inbox', codes: [c('inbox.submit', [], true), c('inbox.view'), c('inbox.process', ['inbox.view'])] },
   {
     id: 'administration',
-    codes: [c('company.edit'), c('users.manage'), c('audit.view', ['costs.view', 'stock_value.view']), c('ai_log.view'), c('chatter.post'), c('connectors.link'), c('data.import')],
+    codes: [c('company.edit'), c('users.manage'), c('audit.view', ['costs.view', 'stock_value.view']), c('ai_log.view'), c('chatter.post'), c('connectors.link'), c('data.import'), c('portal.manage', ['partners.view', 'sales.view'])],
   },
 ];
 

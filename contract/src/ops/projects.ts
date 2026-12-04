@@ -209,6 +209,7 @@ export const projectsSheet = defineOp({
       labourMinutes: z.string(),
       labourCentimes: z.number().int(),
       stepLabourCentimes: z.number().int(),
+      attendanceLabourCentimes: z.number().int().optional(),
       timesheetMinutes: z.number().int(),
       timesheetLabourCentimes: z.number().int(),
       otherCentimes: z.number().int(),

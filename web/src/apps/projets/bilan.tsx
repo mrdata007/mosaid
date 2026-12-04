@@ -119,6 +119,12 @@ export function BilanPanel({ rec }: { rec: Project }) {
             <Money centimes={s.actual.stepLabourCentimes} />
           </dd>
         </div>
+        {(s.actual.attendanceLabourCentimes ?? 0) > 0 && (
+          <div>
+            <dt>{label(pk('bilan.attendanceLabour'))}</dt>
+            <dd><Money centimes={s.actual.attendanceLabourCentimes ?? 0} /></dd>
+          </div>
+        )}
         {s.actual.salePriceCentimes !== null && (
           <div>
             <dt>{label(pk('bilan.salePrice'))}</dt>

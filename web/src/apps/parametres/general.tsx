@@ -12,7 +12,7 @@ import '../../i18n/ns/onboarding';
 import '../../i18n/ns/accueil';
 import '../../i18n/ns/views';
 import './parametres.css';
-import { companySetConstructionPack, companySetPayrollEnabled, devicesList, meCompany, mePermissions, peopleList, planSummary, type OpOutput } from '@erp/contract';
+import { companySetConstructionPack, companySetCustomerPortal, companySetPayrollEnabled, devicesList, meCompany, mePermissions, peopleList, planSummary, type OpOutput } from '@erp/contract';
 import { OwnerTransferBox } from './owner-transfer';
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, type ComponentType, type ReactNode } from 'react';
@@ -217,6 +217,7 @@ export function PackSection() {
   const company = useOp(meCompany, {});
   const set = useOpMutation(companySetConstructionPack);
   const payroll = useOpMutation(companySetPayrollEnabled);
+  const portal = useOpMutation(companySetCustomerPortal);
   const qc = useQueryClient();
   if (company.isPending) return <Loading rows={1} />;
   if (company.error) return <ErrorState error={company.error} onRetry={() => void company.refetch()} />;
@@ -289,6 +290,51 @@ export function PackSection() {
             {payroll.isError && (
               <div className="o-field__error" role="alert">
                 {payroll.error.code === 'plan_upgrade_required' ? t('general.payrollPlanOnly') : t('general.payrollError')}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+      {owner && company.data.customerPortalAvailable === false && (
+        <div className="o-settings__box">
+          <div className="o-settings__left" />
+          <div className="o-settings__right">
+            <div className="o-settings__title">{t('general.customerPortalTitle')}</div>
+            <div className="o-settings__desc">{t('general.customerPortalPlanHelp')}</div>
+            <div className="o-settings__desc o-settings__note">{t('general.customerPortalPlanOnly')}</div>
+          </div>
+        </div>
+      )}
+      {owner && company.data.customerPortalAvailable !== false && (
+        <div className="o-settings__box">
+          <div className="o-settings__left">
+            <input
+              id="customer-portal-enabled"
+              type="checkbox"
+              className="o-check o-settings__check"
+              checked={company.data.customerPortal ?? false}
+              disabled={portal.isPending}
+              aria-describedby="customer-portal-note"
+              onChange={(e) => portal.mutate({ on: e.currentTarget.checked }, { onSuccess })}
+            />
+          </div>
+          <div className="o-settings__right">
+            <label className="o-settings__title" htmlFor="customer-portal-enabled">
+              {t('general.customerPortalEnabled')}
+            </label>
+            <div className="o-settings__desc" id="customer-portal-note">
+              {t('general.customerPortalHelp')}
+            </div>
+            {company.data.customerPortal && company.data.portalCode && (
+              <div className="o-settings__desc o-settings__note">
+                {t('general.customerPortalAddress', { url: `https://portail.mosaid.ma/${company.data.portalCode}` })}
+              </div>
+            )}
+            {portal.isError && portal.error.code !== 'pin_required' && (
+              <div className="o-field__error" role="alert">
+                {portal.error.code === 'plan_upgrade_required'
+                  ? t('general.customerPortalPlanOnly')
+                  : t('general.customerPortalError')}
               </div>
             )}
           </div>

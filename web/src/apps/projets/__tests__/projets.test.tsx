@@ -204,12 +204,16 @@ describe('the board of one project', () => {
 
 describe('project form by role', () => {
   it('owner: Bilan and Journal tabs; the Bilan shows projects.sheet to the centime', async () => {
-    const { user, pj } = renderAt(`/a/projet/projets/${projId(1)}`);
+    const { user, pj } = renderAt(`/a/projet/projets/${projId(1)}`, {
+      server: { attendanceLabourCentimes: { [projId(1)]: 12_345 } },
+    });
     await screen.findByRole('heading', { name: 'Cuisine villa Anfa' });
     await user.click(screen.getByRole('tab', { name: 'Bilan' }));
     const sheet = pj.sheetOf(projId(1));
     const table = await screen.findByRole('table', { name: 'Bilan' });
     const flat = (x: string | null | undefined) => (x ?? '').replace(/\s/g, '');
+    const attendance = screen.getByText('Pointage chantier validé').nextElementSibling;
+    expect(flat(attendance?.textContent)).toBe(flat(formatMoney(12_345)));
     expect(flat(within(table).getByRole('row', { name: /Coût total/ }).textContent)).toContain(flat(formatMoney(sheet.actual.totalCostCentimes)));
     for (const r of bilanRows(sheet)) if (r.actual !== null) expect(table.textContent?.replace(/\s/g, '')).toContain(formatMoney(r.actual).replace(/\s/g, ''));
     expect(flat(document.querySelector('[data-row="margin"]')?.textContent)).toContain(flat(formatMoney(sheet.actual.grossMarginCentimes!)));

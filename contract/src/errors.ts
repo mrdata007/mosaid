@@ -92,6 +92,9 @@ export const API_ONLY_CODES = [
   'cnss_bds_refused',
   // Payroll C11: the DTS file of a year whose missing list is not empty (409, payroll.dts_year names each item).
   'dts_incomplete',
+  // W5-3: manual collection e-mail route (no provider configured = 503; provider refused/timed out = 502)
+  'mail_unavailable',
+  'mail_send_failed',
 ] as const;
 
 /** Codes raised by the database (RAISE EXCEPTION '<code>' in db/migrations), passed through. */
@@ -197,6 +200,7 @@ export const DB_CODES = [
   // 0186: a customer on manual credit hold: confirming an order / posting a delivery note (409)
   'credit_hold',
   'invalid_event',
+  'identity_document_type_required',
   'arf_change_reason_required',
   // 0201 automatic e-mails: a customer's e-mail or language that is not acceptable.
   'invalid_input',
@@ -371,6 +375,9 @@ export const DB_CODES = [
   // 1170 (P0-2): cancelling / bouncing a handed-over cheque or LCN through the generic payment status op; its
   // outcome goes through the cheque module (409).
   'issued_paper_managed',
+  // 1250-1255 (W5-7 customer portal): portal switch is off (409); portal unavailable / blocked company (503).
+  'portal_disabled',
+  'portal_unavailable',
 ] as const;
 
 export const API_ERROR_CODES: readonly string[] = [...new Set<string>([...API_ONLY_CODES, ...DB_CODES])];

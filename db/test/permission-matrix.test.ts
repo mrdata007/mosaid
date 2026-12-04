@@ -378,6 +378,10 @@ export const MATRIX: readonly Probe[] = [
   { code: 'bank.reconcile', alsoNeeds: 'cash.manage', deny: 'forbidden_role', kind: 'call', run: q => q(`DO $$ BEGIN
     PERFORM app.bank_confirm_once(gen_random_uuid(),gen_random_uuid(),'[{}]');
     EXCEPTION WHEN raise_exception THEN IF SQLERRM <> 'not_found' THEN RAISE; END IF; END $$`) },
+  { code: 'portal.manage', kind: 'call', deny: 'forbidden_role', run: (q) => q(`SELECT app.portal_contacts_list(NULL)`) },
+  // W5-3 debt collection reminders (1200-1202)
+  { code: 'collection.view', deny: 'forbidden_role', kind: 'call', run: (q) => q('SELECT * FROM app.collection_queue()') },
+  { code: 'collection.send', deny: 'forbidden_role', kind: 'call', run: (q, f) => q(`SELECT app.collection_pause('customer', $1::uuid, 'Probe', NULL)`, [f.customer]) },
 ];
 
 let t: TestDb;
@@ -573,6 +577,10 @@ describe('wage rate written only through app.set_employee_hourly_cost (wages.edi
     )[0]!.id;
     const cost = await t.asAdmin((q) => q<{ c: string }>('SELECT hourly_cost_centimes::text AS c FROM employees WHERE id = $1', [e]));
     expect(cost[0]!.c).toBe('0');
+    const history = await t.asAdmin((q) => q(`
+      SELECT day_rate_centimes, valid_from = date_trunc('month', now() AT TIME ZONE 'Africa/Casablanca')::date AS current_month
+        FROM app.project_attendance_card_rates WHERE company_id = $1 AND employee_id = $2`, [W.companyId, e]));
+    expect(history).toEqual([{ day_rate_centimes: null, current_month: true }]);
     const renamed = await t.asUser(hr, (q) => q(`UPDATE employees SET display_name = 'E9 bis' WHERE id = $1 RETURNING id`, [e]));
     expect(renamed.length).toBe(1);
     await expect(t.asUser(hr, (q) => q('UPDATE employees SET hourly_cost_centimes = 1 WHERE id = $1', [e]))).rejects.toThrow(

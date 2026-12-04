@@ -209,6 +209,7 @@ export const AUDITED_TABLES = [
   'print_jobs',
   'issued_instruments',
   'issued_instrument_allocations',
+  'issued_instrument_bank_links',
   // plans
   'company_ai_doc_packs',
   'company_plan_tier_events',
@@ -217,6 +218,14 @@ export const AUDITED_TABLES = [
   'bank_matches',
   // 0728 (W3-A5, GA-01 phase 2): TTC -> HT switch record (lines and open-project adjustments are immutable child rows)
   'cost_basis_switches',
+  // 1251, 1254 (W5-7 customer portal): invited contacts and shared Drive documents
+  'portal_contacts',
+  'portal_shared_documents',
+  // W5-3 (1200-1201): debt collection settings, pauses, reminders and per-invoice snapshots
+  'collection_settings',
+  'collection_pauses',
+  'collection_reminders',
+  'collection_reminder_invoices',
 ] as const;
 
 // Tables with money columns that are deliberately NOT audited, and why.
@@ -407,6 +416,37 @@ describe('audit trail', () => {
 });
 
 describe('audit meta', () => {
+  it('audits the pay term with its rate masked when project costs receive a dated rate', async () => {
+    const [term] = await t.asUser(ctx(A, 'owner'), async (q) => {
+      await q('SELECT app.set_payroll_enabled(true)');
+      return q<{ id: string }>(
+        "SELECT app.employee_pay_terms_set_once($1, $2, '2026-01-01', 'jour', 24681, 'attendance', NULL, false, 'chantier') AS id",
+        [crypto.randomUUID(), prod.e1]);
+    });
+    const projection = await t.asAdmin((q) => q<{ rate: number }>(
+      "SELECT day_rate_centimes::int AS rate FROM app.project_attendance_pay_rates WHERE company_id = $1 AND employee_id = $2 AND valid_from = '2026-01-01'",
+      [A.companyId, prod.e1]));
+    expect(projection).toEqual([{ rate: 24681 }]);
+    const source = await auditRows('employee_pay_terms', term!.id);
+    expect(source).toHaveLength(1);
+    expect(source[0]).toMatchObject({ action: 'insert', new_row: { day_rate_centimes: '[masqué]' } });
+    expect(await auditRows('project_attendance_pay_rates')).toEqual([]);
+
+    const before = await auditRows('employees', prod.e1);
+    await t.asUser(ctx(A, 'owner'), (q) => q('SELECT app.save_employee($1::jsonb)',
+      [JSON.stringify({ id: prod.e1, day_rate_centimes: 32_109 })]));
+    const card = await t.asAdmin((q) => q<{ rate: number }>(`
+      SELECT day_rate_centimes::int AS rate FROM app.project_attendance_card_rates
+       WHERE company_id = $1 AND employee_id = $2
+         AND valid_from = date_trunc('month', now() AT TIME ZONE 'Africa/Casablanca')::date`,
+      [A.companyId, prod.e1]));
+    expect(card).toEqual([{ rate: 32_109 }]);
+    const changes = (await auditRows('employees', prod.e1)).slice(before.length);
+    expect(changes).toEqual([expect.objectContaining({ action: 'update',
+      new_row: expect.objectContaining({ day_rate_centimes: '[masqué]' }) })]);
+    expect(await auditRows('project_attendance_card_rates')).toEqual([]);
+  });
+
   it('every table in AUDITED_TABLES has the audit_row trigger', async () => {
     const rows = await t.asAdmin((q) =>
       q<{ table_name: string }>(

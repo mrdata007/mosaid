@@ -913,7 +913,20 @@
     "noBooks": "Aucun chéquier actif.",
     "saved": "Chèque enregistré.",
 
-    "uncalibrated": "Imprimante non calibrée. Imprimez sur papier ordinaire en taille réelle (100 %), puis confirmez le test de position par transparence."
+    "uncalibrated": "Imprimante non calibrée. Imprimez sur papier ordinaire en taille réelle (100 %), puis confirmez le test de position par transparence.",
+    "bankLinkTitle": "Rapprochement bancaire (débit effectif)",
+    "bankLinkedOn": "Débité sur le relevé le",
+    "bankLinkCandidates": "Ligne de débit bancaire correspondante",
+    "chooseBankLine": "Choisir une ligne du relevé",
+    "noBankLineCandidates": "Aucune ligne de débit correspondante dans un relevé équilibré.",
+    "linkBankLine": "Lier au relevé bancaire",
+    "unlinkBankLine": "Annuler le rapprochement bancaire",
+    "unlinkReason": "Motif de l’annulation du rapprochement",
+    "confirmUnlink": "Confirmer l’annulation et contre-passer",
+    "refMatch": "N° concordant",
+    "periodLocked": "La période comptable de ce débit est clôturée : annulation impossible.",
+    "vatDeclared": "Une déclaration de TVA a déjà été déposée jusqu’à la date de ce débit : annulation impossible.",
+    "bankLinkDateInvalid": "Date du relevé refusée : la date de débit ne peut pas être dans le futur ni antérieure à la date de remise ou à un rapprochement annulé précédent."
   },
   "portefeuille": {
     "columns": {
@@ -1209,6 +1222,7 @@
     "cash_movement": "Mouvement de caisse",
     "payment": "Paiement",
     "deposit": "Remise",
+    "issued_instrument": "Chèque / effet émis",
     "voidAction": "Annuler le relevé",
     "confirmVoid": "Confirmer l’annulation du relevé",
     "void": "Annulé",
@@ -1248,6 +1262,12 @@
     "saveInvalid": "Le relevé a été refusé : vérifiez la période (Du avant Au), les dates des lignes et qu’aucun montant n’est à 0, puis réessayez.",
     "saveDuplicate": "Ce relevé, ou une de ses lignes (même date, même montant, même libellé), est déjà enregistré sur ce compte. Ouvrez le relevé existant dans la liste ou annulez-le avant de recommencer.",
     "saveAccount": "Ce compte bancaire est introuvable ou archivé. Choisissez un autre compte.",
+    "linkIssued": "Lier un chèque ou effet émis",
+    "issuedPaper": "Chèque ou effet remis",
+    "chooseIssued": "Choisir un chèque ou effet",
+    "noIssuedCandidates": "Aucun chèque ou effet remis correspondant à ce débit sur ce compte.",
+    "confirmIssuedLink": "Lier et débiter",
+    "issuedLinkDateInvalid": "Date du relevé refusée : la date de débit ne peut pas être dans le futur ni antérieure à la date de remise ou à un rapprochement annulé précédent.",
     "header": {
       "start": "Indiquez la date de début du relevé (Du).",
       "end": "Indiquez la date de fin du relevé (Au).",
@@ -1452,6 +1472,68 @@
       "self_decision": "Vous ne pouvez pas clôturer une alerte sur une pièce que vous avez créée ou validée.",
       "reason_required": "Une note explicative est obligatoire.",
       "quota_exceeded": "Une lettre a déjà été préparée manuellement aujourd’hui.",
+      "generic": "Action impossible. Réessayez."
+    }
+  },
+  "relances": {
+    "title": "Relances clients",
+    "subtitle": "Clients en retard de paiement, du plus gros montant dû au plus petit.",
+    "offTitle": "Les relances ne sont pas activées",
+    "offHelp": "Activez les relances clients dans Paramètres › E-mails automatiques pour suivre les retards et partager ou envoyer les rappels.",
+    "openSettings": "Réglages des relances",
+    "emptyTitle": "Aucun client en retard",
+    "emptyHelp": "Toutes les factures échues sont réglées ou en cours de paiement.",
+    "daysBadge": "{{count}} j",
+    "lastReminder": "Dernière relance :",
+    "neverReminded": "Aucune relance envoyée",
+    "dueOn": "Échéance",
+    "paused": "En pause",
+    "pausedUntil": "En pause jusqu’au {{date}}",
+    "pauseReasonLine": "Motif de pause : {{reason}}",
+    "noEmail": "Pas d’adresse e-mail",
+    "optedOut": "E-mails refusés par le client",
+    "onAccountWarningPrefix": "Crédit non affecté disponible :",
+    "onAccountWarningHint": "Vérifiez et affectez cet acompte ou avoir avant de relancer le client. Les relances automatiques sont suspendues pour ce client.",
+    "shared": "Relance partagée et enregistrée.",
+    "copied": "Message copié et relance enregistrée.",
+    "emailSent": "E-mail de relance envoyé.",
+    "shareDialog": {
+      "title": "Vérifier avant de partager",
+      "confirm": "Partager quand même",
+      "cancel": "Annuler"
+    },
+    "actions": {
+      "share": "Partager",
+      "email": "Email",
+      "pause": "Pause",
+      "resume": "Reprendre"
+    },
+    "emailDialog": {
+      "title": "Aperçu de l’e-mail de relance",
+      "to": "Destinataire :",
+      "subject": "Objet :",
+      "pdfNote": "Les factures validées sont jointes en PDF (jusqu’à 5 fichiers et 5 Mo).",
+      "send": "Envoyer l’e-mail",
+      "sending": "Envoi…",
+      "cancel": "Annuler"
+    },
+    "pause": {
+      "title": "Mettre en pause : {{name}}",
+      "reasonLabel": "Motif de la pause",
+      "reasonPlaceholder": "Ex. accord de règlement convenu…",
+      "untilLabel": "Jusqu’au (facultatif)",
+      "confirm": "Mettre en pause",
+      "cancel": "Annuler",
+      "reasonRequired": "Précisez un motif pour mettre en pause.",
+      "saved": "Relances mises en pause.",
+      "resumed": "Relances reprises."
+    },
+    "errors": {
+      "notReady": "Aucune facture en retard à relancer (payée, en cours de paiement ou en pause).",
+      "quotaExceeded": "Plafond quotidien d’envois atteint.",
+      "mailUnavailable": "L’envoi d’e-mail n’est pas configuré sur ce serveur.",
+      "mailSendFailed": "L’envoi de l’e-mail a échoué. Réessayez plus tard.",
+      "invalidDate": "La date de fin de pause ne peut pas être dans le passé.",
       "generic": "Action impossible. Réessayez."
     }
   }

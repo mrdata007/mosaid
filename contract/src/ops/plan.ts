@@ -197,6 +197,8 @@ export const PRO_PLAN_PREFIXES: readonly string[] = Object.freeze([
   'tasks.',
   'task_stages.',
   'timesheets.',
+  // W5-7 Customer portal (Pro and Marchés only)
+  'portal.',
 ]);
 
 export const PRO_PLAN_OPS: readonly string[] = Object.freeze([
@@ -287,6 +289,7 @@ export const PLAN_READ_OPS: readonly string[] = Object.freeze([
   'instrument_books.accounts',
   'instrument_books.list',
   'instrument_books.get',
+  'issued.bank_line_candidates',
   'issued.get',
   'issued.list',
   'issued.document_reserved',
@@ -305,6 +308,10 @@ export const PLAN_READ_OPS: readonly string[] = Object.freeze([
   'checks.page',
   'checks.count',
   'checks.bulk_ids',
+  // W5-3 debt collection reminders (1200-1202)
+  'collection.prepare',
+  'collection.queue',
+  'collection.settings_get',
   'company.bid_price_help_status',
   'company.cost_basis_switch_get',
   'company.cost_basis_switch_lines',
@@ -328,6 +335,7 @@ export const PLAN_READ_OPS: readonly string[] = Object.freeze([
   'customers.exposure',
   'customers.get',
   'customers.get_mail',
+  'customers.late_status',
   'customers.list',
   'customers.statement',
   'decomptes.get',
@@ -487,6 +495,9 @@ export const PLAN_READ_OPS: readonly string[] = Object.freeze([
   'plan.legacy',
   'plan.status',
   'plan.summary',
+  'portal.contacts_list',
+  'portal.events_list',
+  'portal.shared_documents_list',
   'price_lists.get',
   'price_lists.list',
   'price_lists.preview',

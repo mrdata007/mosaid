@@ -383,6 +383,15 @@ const BODIES: Record<string, () => Promise<object>> = {
   'company.set_lock_confirmed_orders': async () => ({ on: false }),
   // on: payroll stays on for company A, so the payroll ops below are judged by their guard (C2)
   'company.set_payroll_enabled': async () => ({ on: true }),
+  // W5-7 Customer portal (1250-1255): owner switch (PIN) + portal.manage ops
+  'company.set_customer_portal': async () => ({ on: true }),
+  'portal.contacts_list': async () => ({ customerId: customer }),
+  'portal.contacts_invite': async () => ({ customerId: customer, name: 'Contact Probe', email: `portal-${uniq()}@example.test`, language: 'fr' }),
+  'portal.contacts_revoke': async () => ({ contactId: randomUUID() }),
+  'portal.share_document': async () => ({ customerId: customer, driveDocumentId: randomUUID() }),
+  'portal.unshare_document': async () => ({ shareId: randomUUID() }),
+  'portal.shared_documents_list': async () => ({ customerId: customer }),
+  'portal.events_list': async () => ({ customerId: customer }),
   'devices.list': async () => ({}),
   'devices.revoke': async () => {
     const u = await member();
@@ -1126,6 +1135,9 @@ const BODIES: Record<string, () => Promise<object>> = {
   'issued.cancel': async () => ({ id: randomUUID(), reason: 'Annulation' }),
   'leaves.void': async () => ({ leafId: randomUUID(), state: 'spoiled', reason: 'Déchiré' }),
   'issued.document_reserved': async () => ({ documentId: randomUUID() }),
+  'issued.bank_line_candidates': async () => ({ id: randomUUID() }),
+  'issued.link_bank_line': async () => ({ clientEventId: randomUUID(), paperId: randomUUID(), lineId: randomUUID() }),
+  'issued.unlink_bank_line': async () => ({ clientEventId: randomUUID(), paperId: randomUUID(), reason: 'Erreur de ligne' }),
   'company.set_late_bill_days': async () => ({ firstDays: 60, secondDays: 120 }),
   // Bon de retour (0168)
   'delivery_returns.list': async () => ({ filters: ['posted'], groupBy: 'reason', search: { field: 'number', text: '1' } }),
@@ -1379,6 +1391,15 @@ const BODIES: Record<string, () => Promise<object>> = {
   'finance_alerts.decide': async () => ({ clientEventId: randomUUID(), alertId: randomUUID(), status: 'vu' }),
   'finance_alerts.mute': async () => ({ clientEventId: randomUUID(), rule: 'A2_bill', supplierId: supplier, reason: 'Normal' }),
   'finance_alerts.unmute': async () => ({ clientEventId: randomUUID(), muteId: randomUUID() }),
+  // W5-3 debt collection reminders (1200-1202; internal _manual_email_claim/_finish are called by POST /v1/collection/send-email only)
+  'collection.settings_get': async () => ({}),
+  'collection.settings_set': async () => ({ fields: { warnAfterDays: 7 } }),
+  'collection.queue': async () => ({}),
+  'collection.prepare': async () => ({ customerId: customer }),
+  'collection.log_share': async () => ({ customerId: customer, channel: 'copy', invoiceIds: [randomUUID()] }),
+  'collection.pause': async () => ({ scope: 'customer', refId: customer, reason: 'Probe' }),
+  'collection.resume': async () => ({ pauseId: randomUUID() }),
+  'customers.late_status': async () => ({ customerId: customer }),
 };
 
 function allowedFor(r: Role, g: Guard): boolean {

@@ -1140,7 +1140,17 @@
     "amount": "Montant",
     "expected": "Libération prévue",
     "released": "Libérée le",
-    "atDefinitive": "À la réception définitive"
+    "atDefinitive": "À la réception définitive",
+    "release": "Libérer",
+    "releaseTitle": "Libérer la retenue de garantie",
+    "releaseAmount": "Montant à libérer :",
+    "releaseDate": "Date de libération",
+    "releaseDone": "Retenue de garantie libérée.",
+    "alreadyReleased": "Cette retenue a déjà été libérée.",
+    "invoiceNotPosted": "La facture doit être comptabilisée avant de libérer la retenue.",
+    "invalidReleaseDate": "Choisissez une date entre la date de la facture et aujourd’hui.",
+    "releaseNotFound": "Cette retenue n’est plus disponible.",
+    "releasePeriodLocked": "Ce mois est verrouillé. Choisissez une date dans un mois ouvert."
   },
   "notices": {
     "missing": "à vérifier sur le portail",
