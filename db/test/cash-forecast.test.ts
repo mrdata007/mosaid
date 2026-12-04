@@ -534,6 +534,72 @@ describe('W5-2 Cash forecast (1190-1192)', () => {
     const adminEnd = fAdmin.days[fAdmin.days.length - 1]!.prudentBalanceCentimes;
     expect(adminEnd).toBe(2_000_000); // exact start balance, zero salary inference by subtraction!
 
+    // #300: a salary cheque already cashed by the bank (not yet recorded in Paie) reduces what the net line
+    // still counts as due, so the same wages are not counted twice; recording it in Paie afterwards does not
+    // subtract it a second time.
+    const ownerPinHash = 'c'.repeat(64);
+    await t.asAdmin((q) =>
+      q(
+        `INSERT INTO auth.sessions(token_hash, company_id, user_id, device_id, expires_at, pin_verified_at)
+         VALUES ($1, $2, $3, $4, now() + interval '1 hour', now())`,
+        [ownerPinHash, P.co.companyId, P.co.userIds.owner, P.co.deviceId],
+      ),
+    );
+    const asOwnerPin = <T>(sql: string, args: unknown[] = []) =>
+      t.asUser({ ...P.as('owner'), deviceId: P.co.deviceId }, async (q) => {
+        await q("SELECT set_config('app.cheque_session_hash', $1, true)", [ownerPinHash]);
+        return q<T>(sql, args);
+      });
+    const payBook = await seedChequeBook(P, '8000001', '8000010');
+    const chequeAmount = 300_000;
+    expect(dueWages).toBeGreaterThan(chequeAmount);
+    const [salPaper] = await t.asUser(P.as('owner'), (q) =>
+      q<{ id: string }>('SELECT app.issued_save($1::jsonb)::text AS id', [
+        JSON.stringify({
+          client_event_id: randomUUID(),
+          book_id: payBook,
+          non_supplier_category: 'salaires',
+          payee_name: 'Ali Secret',
+          amount_centimes: chequeAmount,
+          words_lang: 'fr',
+          place: 'Casablanca',
+          issue_date: '2026-03-28',
+        }),
+      ]),
+    );
+    // Prepared / handed over but not cashed: still only the pay-run line (no cheque line, no extra outflow).
+    const fPrepared = await forecastAt(P.as('owner'), 60, '2026-03-25');
+    expect(fPrepared.lines.filter((l) => l.kind === 'payroll_net')).toMatchObject([{ amountCentimes: dueWages }]);
+    expect(fPrepared.lines.filter((l) => l.kind === 'cheque_out')).toEqual([]);
+    await asOwnerPin(`SELECT app.instrument_give($1, $2, '8000001', true, NULL, NULL)`, [randomUUID(), salPaper!.id]);
+    await asOwnerPin(`SELECT app.instrument_outcome($1, $2, 'cashed', app.today(), NULL, NULL)`, [randomUUID(), salPaper!.id]);
+
+    const fCashed = await forecastAt(P.as('owner'), 60, '2026-03-25');
+    expect(fCashed.lines.filter((l) => l.kind === 'payroll_net')).toMatchObject([{ date: '2026-03-31', amountCentimes: dueWages - chequeAmount }]);
+    expect(fCashed.lines.filter((l) => l.kind === 'cheque_out')).toEqual([]);
+    expect(fCashed.days[fCashed.days.length - 1]!.prudentBalanceCentimes).toBe(2_000_000 - (dueWages - chequeAmount) - dueCnss - dueIr);
+    // CNSS / IR untouched by a wages cheque.
+    expect(fCashed.lines.filter((l) => l.kind === 'payroll_cnss')).toMatchObject([{ amountCentimes: dueCnss }]);
+    expect(fCashed.lines.filter((l) => l.kind === 'payroll_ir')).toMatchObject([{ amountCentimes: dueIr }]);
+    expect(JSON.stringify(fCashed)).not.toContain('Ali Secret');
+
+    // The same cheque is then recorded in Paie: subtracted once, not twice.
+    await t.asUser(P.as('owner'), (q) =>
+      q(`SELECT app.payroll_run_pay_once($1, $2, 'wages', 'cheque', '2026-03-28'::date, $3::bigint, NULL, NULL, '8000001', NULL)`, [
+        randomUUID(),
+        runId,
+        chequeAmount,
+      ]),
+    );
+    const fRecorded = await forecastAt(P.as('owner'), 60, '2026-03-25');
+    expect(fRecorded.lines.filter((l) => l.kind === 'payroll_net')).toMatchObject([{ amountCentimes: dueWages - chequeAmount }]);
+
+    // Admin still sees no payroll at all and the untouched start balance.
+    const fAdminCashed = await forecastAt(P.as('admin'), 60, '2026-03-25');
+    expect(fAdminCashed.lines.filter((l) => l.kind.startsWith('payroll_'))).toEqual([]);
+    expect(fAdminCashed.lines.filter((l) => l.kind === 'cheque_out')).toEqual([]);
+    expect(fAdminCashed.days[fAdminCashed.days.length - 1]!.prudentBalanceCentimes).toBe(2_000_000);
+
     // DATABASE AI WALL: app.cash_forecast MUST raise forbidden_role on AI channel, EVEN FOR OWNER (payroll ON or OFF)!
     for (const payrollOn of [true, false]) {
       await t.asUser(P.as('owner'), (q) => q('SELECT app.set_payroll_enabled($1)', [payrollOn]));
@@ -552,7 +618,7 @@ describe('W5-2 Cash forecast (1190-1192)', () => {
     }
   });
 
-  it('#300 payroll cheques: salary paper never a cheque line (pay-run lines count wages once); CIMR + advances one anonymous line for payroll users, total only for others; AI refused', async () => {
+  it('#300 payroll cheques: salary paper never a cheque line (pay-run lines count wages once); CIMR + advances one anonymous line for payroll users, in neither lines nor balance for others; AI refused', async () => {
     const Q = await seedInvoicing(t, 'Payroll Cheque Forecast Co');
     await t.asUser(Q.as('owner'), (q) => q('SELECT app.set_cash_forecast(true)'));
     await t.asUser(Q.as('owner'), (q) => q('SELECT app.set_payroll_enabled(true)'));
@@ -605,15 +671,19 @@ describe('W5-2 Cash forecast (1190-1192)', () => {
     expect(fOwner.days[fOwner.days.length - 1]!.prudentBalanceCentimes).toBe(ownerStart - 100_000 - otherPayroll);
     for (const s of secrets) expect(JSON.stringify(fOwner)).not.toContain(s);
 
-    // Admin (no payroll.view): no payroll line, no name, no id; CIMR + advance counted in the balance only
-    // (lead decision on PR 301); the salary paper is in neither.
+    // Admin (no payroll.view): no payroll line, no name, no id, and CIMR + advance NOT in the balance either
+    // (same as wages: no inference by subtraction). End balance = owner's end balance + the payroll lines.
     const fAdmin = await forecastAs(Q.as('admin'));
     expect(fAdmin.payrollIncluded).toBe(false);
     expect(fAdmin.lines.filter((l) => l.kind.startsWith('payroll_'))).toEqual([]);
     expect(fAdmin.lines.filter((l) => l.kind === 'cheque_out')).toMatchObject([{ amountCentimes: 100_000, refId: vat }]);
     expect(fAdmin.chequesOutCount).toBe(1);
     expect(fAdmin.chequesOutCentimes).toBe(100_000);
-    expect(fAdmin.days[fAdmin.days.length - 1]!.prudentBalanceCentimes).toBe(fAdmin.start.totalCentimes - 100_000 - otherPayroll);
+    expect(fAdmin.start.totalCentimes).toBe(ownerStart);
+    expect(fAdmin.days[fAdmin.days.length - 1]!.prudentBalanceCentimes).toBe(fAdmin.start.totalCentimes - 100_000);
+    expect(fAdmin.days[fAdmin.days.length - 1]!.prudentBalanceCentimes).toBe(
+      fOwner.days[fOwner.days.length - 1]!.prudentBalanceCentimes + otherPayroll,
+    );
     for (const s of secrets) expect(JSON.stringify(fAdmin)).not.toContain(s);
 
     // AI channel: refused before any read, owner included.

@@ -8,6 +8,8 @@
 --     occasional_payments (1030, status = 'valide', withholding_centimes — same source as 1110 app._dts_ir_due),
 --     and payroll_ir_remittances (1110, principal_centimes, status = 'valide', combined with pay_run_payments via
 --     greatest() per (year, month) to avoid double-subtraction when both exist).
+--   * #300 (1186) salary / CNSS / IR cheques already cashed (issued_instruments outcome = 'cashed') reduce the
+--     open net / CNSS / IR parts oldest first, minus the cheque payments already recorded in Paie (no double count).
 -- Privacy & AI wall:
 --   * Raises forbidden_role on app._payroll_ai_channel() unconditionally (defense in depth with app.cash_forecast).
 --   * Without payroll.view (or when payroll is off), payroll tables are NOT queried, payroll is excluded from
@@ -186,21 +188,77 @@ BEGIN
     ),
     unpaid_parts AS (
       SELECT 'payroll_net'::text AS kind, rd.wages_due AS due_on, greatest(rd.due_wages - rd.paid_wages, 0)::bigint AS rem,
-             rd.id AS run_id, to_char(make_date(rd.year, rd.month, 1), 'YYYY-MM') AS period_ref
+             rd.id AS run_id, to_char(make_date(rd.year, rd.month, 1), 'YYYY-MM') AS period_ref,
+             make_date(rd.year, rd.month, 1) AS period_start
         FROM run_due rd
        WHERE greatest(rd.due_wages - rd.paid_wages, 0) > 0 AND rd.wages_due <= p_until
       UNION ALL
       SELECT 'payroll_cnss'::text, rd.cnss_due, greatest(rd.due_cnss - rd.paid_cnss, 0)::bigint,
-             rd.id, to_char(make_date(rd.year, rd.month, 1), 'YYYY-MM')
+             rd.id, to_char(make_date(rd.year, rd.month, 1), 'YYYY-MM'), make_date(rd.year, rd.month, 1)
         FROM run_due rd
        WHERE greatest(rd.due_cnss - rd.paid_cnss, 0) > 0 AND rd.cnss_due <= p_until
       UNION ALL
       SELECT 'payroll_ir'::text, ip.due_on,
              greatest(ip.total_due_ir - greatest(ip.total_paid_ir, ip.total_remitted_ir), 0)::bigint,
-             ip.ref_id, to_char(make_date(ip.year, ip.month, 1), 'YYYY-MM')
+             ip.ref_id, to_char(make_date(ip.year, ip.month, 1), 'YYYY-MM'), make_date(ip.year, ip.month, 1)
         FROM ir_by_period ip
        WHERE greatest(ip.total_due_ir - greatest(ip.total_paid_ir, ip.total_remitted_ir), 0) > 0
          AND ip.due_on <= p_until
+    ),
+    -- #300 (1186): a salary / CNSS / IR cheque that the bank already cashed has left the bank balance, but
+    -- nothing links it to a pay run, so pay_run_payments only knows it once someone records it in Paie.
+    -- Pool per kind = cashed payroll cheques issued on or after the oldest still-open period of that kind,
+    -- minus the cheque payments already recorded in Paie for those periods (so a cheque recorded in both
+    -- places is subtracted once; a Paie cheque without a paper in the module only makes the pool smaller,
+    -- i.e. cash looks lower, never higher). The pool then reduces the open parts oldest first.
+    open_window AS (
+      SELECT up.kind, min(up.period_start) AS window_start
+        FROM unpaid_parts up
+       GROUP BY up.kind
+    ),
+    cheque_pool AS (
+      SELECT
+        w.kind,
+        greatest(
+          coalesce((
+            SELECT sum(i.amount_centimes)
+              FROM public.issued_instruments i
+             WHERE i.company_id = p_company
+               AND i.state = 'given'
+               AND i.outcome = 'cashed'
+               AND i.non_supplier_category = CASE w.kind WHEN 'payroll_net' THEN 'salaires' WHEN 'payroll_cnss' THEN 'cnss' ELSE 'ir' END
+               AND i.issue_date >= w.window_start
+          ), 0)
+          - coalesce((
+            SELECT sum(p.amount_centimes)
+              FROM public.pay_run_payments p
+              JOIN public.pay_runs r ON r.company_id = p.company_id AND r.id = p.run_id
+             WHERE p.company_id = p_company
+               AND p.method = 'cheque'
+               AND p.kind = CASE w.kind WHEN 'payroll_net' THEN 'wages' WHEN 'payroll_cnss' THEN 'cnss' ELSE 'ir' END
+               AND make_date(r.year, r.month, 1) >= w.window_start
+          ), 0),
+          0
+        )::bigint AS pool
+      FROM open_window w
+    ),
+    after_cheques AS (
+      SELECT
+        up.kind,
+        up.due_on,
+        up.run_id,
+        up.period_ref,
+        (up.rem - least(
+          up.rem,
+          greatest(
+            coalesce(cp.pool, 0)
+            - coalesce(sum(up.rem) OVER (PARTITION BY up.kind ORDER BY up.period_start, up.due_on, up.run_id
+                                         ROWS BETWEEN UNBOUNDED PRECEDING AND 1 PRECEDING), 0),
+            0
+          )
+        ))::bigint AS rem
+      FROM unpaid_parts up
+      LEFT JOIN cheque_pool cp ON cp.kind = up.kind
     ),
     grouped AS (
       SELECT
@@ -209,7 +267,8 @@ BEGIN
         sum(up.rem)::bigint AS total_rem,
         CASE WHEN count(*) = 1 THEN min(up.run_id::text)::uuid ELSE NULL END AS ref_id,
         min(up.period_ref) AS period_ref
-      FROM unpaid_parts up
+      FROM after_cheques up
+      WHERE up.rem > 0
       GROUP BY up.kind, up.due_on
     )
     SELECT coalesce(jsonb_agg(jsonb_build_object(

@@ -11,8 +11,8 @@
 --     and outcome IS NULL) -> committed; prudent counts cheques TODAY (payable on sight, Code de commerce art. 267),
 --     agreed uses the agreed date; LCN always uses due_date.
 --   * Payroll-category papers (#300, 1186): never as cheque lines. Net / CNSS / IR come only from the pay-run
---     lines (1192). CIMR / advances -> one anonymous 'payroll_other' line per date, listed for payroll users,
---     counted in the balances for everyone.
+--     lines (1192). CIMR / advances -> one anonymous 'payroll_other' line per date, for payroll users only
+--     (lines AND balances); without payroll they are in neither, like wages (no inference by subtraction).
 --   * Recurring items: public.cash_recurring_items (1190) with day_of_month clamped to month's last day -> committed.
 --   * Tax / payroll hook: app._cash_forecast_tax_payroll_lines() stub here, implemented in 1192 (W5-2c).
 --   * Required permissions: payments.view + cash.view + supplier_payments.view (prevents partial-rights false green/red).
@@ -302,9 +302,9 @@ BEGIN
     UNION ALL
 
     -- 5b. Other payroll cheques (#300 categories with no pay-run line: CIMR / retirement, staff advances).
-    --     One anonymous line per date pair: no payee, no paper number, no id. Kind 'payroll_other' is
-    --     always in the running balances; it is listed in 'lines' only when payroll is included
-    --     (payroll.view + payroll on, 1192 hook), see the lines aggregate below.
+    --     One anonymous line per date pair: no payee, no paper number, no id. Only when payroll is included
+    --     (payroll.view + payroll on + not AI, 1192 hook): otherwise neither a line nor in the balances,
+    --     exactly like the pay-run lines (the "Salaires non inclus ... ni dans le solde" banner stays true).
     SELECT
       min(x.line_date) AS line_date,
       x.prudent_date,
@@ -327,7 +327,8 @@ BEGIN
         i.amount_centimes
       FROM public.issued_instruments i
       JOIN public.cheque_non_supplier_categories k ON k.code = i.non_supplier_category AND k.is_payroll
-      WHERE i.company_id = c
+      WHERE v_payroll_shown
+        AND i.company_id = c
         AND k.payroll_rule_key NOT IN ('payroll_net', 'payroll_cnss', 'payroll_ir')
         AND (
           i.state IN ('prepared', 'printed')
@@ -423,7 +424,7 @@ BEGIN
         'refId', l.ref_id
       ) ORDER BY l.line_date ASC, CASE WHEN l.direction = 'out' THEN 0 ELSE 1 END, l.kind, l.ref_id NULLS LAST)
       FROM raw_lines l
-      -- 5b: other payroll cheques are listed only for payroll users; everyone else gets them in the balances only.
+      -- 5b already yields nothing without payroll; kept as a second guard on the listed lines.
       WHERE l.kind <> 'payroll_other' OR v_payroll_shown
     ), '[]'::jsonb),
     coalesce((
