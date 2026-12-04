@@ -14,14 +14,11 @@
 import { createHash } from 'node:crypto';
 import { InboxReading } from '@erp/contract';
 import type { DbPool } from '../db.js';
-import { isAiChannel } from '../ai/channel.js';
-import { inAiTransaction, inTransaction } from '../executor.js';
+import { inAiTransaction } from '../executor.js';
 import { decryptStream, unwrapKey, type MasterKey } from '../files/crypto.js';
 import type { FileStore } from '../files/store.js';
 import type { ModelUsage } from '../ai/client.js';
 import { ReaderError } from './model-reader.js';
-import type { LocalOcrHook } from './hr-gatekeeper.js';
-import { runMemberInboxHrGate } from './member-gate.js';
 import type { DocReader, ReaderBilling, ReaderPage, ReaderResult } from './reader.js';
 
 export interface InboxWorkerDeps {
@@ -212,72 +209,9 @@ async function runJob(deps: InboxWorkerDeps, itemId: string, attempt: number): P
   }
 }
 
-export interface InboxGateWorkerDeps {
-  pool: DbPool;
-  files: FileStore;
-  masterKey: MasterKey;
-  localOcr?: LocalOcrHook | null;
-  log?: { info(o: object, m: string): void; error(o: object, m: string): void };
-  /** Pending items gated per round. */
-  batch?: number;
-}
-
-/**
- * W5-5b (1222), Fable S2 (2026-12-04): one round of the local RH gatekeeper (NO AI model) over items
- * still at hr_gate = 'pending' (pre-W5-5 rows, an inline gate that failed, an item reset by
- * inbox.retry). It runs on its OWN timer, never inside aiChannel: filing an 'hr' item goes through
- * app._inbox_hr_route_internal, which refuses the AI channel (_payroll_wall). Safety does not depend on
- * the order against the reader: intake.next_jobs only ever takes 'clear' items.
- * Returns { item id: verdict | 'failed' }.
- */
-export async function runInboxGateOnce(deps: InboxGateWorkerDeps): Promise<Record<string, string>> {
-  // A gate round inside the AI channel could never file an RH document: refuse loudly instead.
-  if (isAiChannel()) throw new Error('inbox_gate_in_ai_channel');
-  const pending = await inTransaction(deps.pool, async (conn) => {
-    await conn.query('SET LOCAL ROLE app_auth');
-    return conn.query<{ item_id: string }>(`SELECT item_id::text AS item_id FROM auth.inbox_pending_gate_ids($1)`, [deps.batch ?? 20]);
-  });
-  const out: Record<string, string> = {};
-  for (const p of pending) {
-    try {
-      out[p.item_id] = await runMemberInboxHrGate({
-        pool: deps.pool,
-        files: deps.files,
-        masterKey: deps.masterKey,
-        itemId: p.item_id,
-        localOcr: deps.localOcr ?? null,
-      });
-    } catch {
-      out[p.item_id] = 'failed';
-      deps.log?.error({ itemId: p.item_id }, 'inbox_hr_gate_failed');
-    }
-  }
-  return out;
-}
-
-/** Polls the RH gatekeeper every `everyMs` (never two rounds at once), reader on or off. Returns a stop function. */
-export function startInboxGateWorker(deps: InboxGateWorkerDeps, everyMs: number): () => Promise<void> {
-  let running: Promise<unknown> | null = null;
-  let stopped = false;
-  const timer = setInterval(() => {
-    if (running || stopped) return;
-    running = runInboxGateOnce(deps)
-      .catch(() => deps.log?.error({}, 'inbox_gate_round_failed'))
-      .finally(() => {
-        running = null;
-      });
-  }, everyMs);
-  timer.unref?.();
-  return async () => {
-    stopped = true;
-    clearInterval(timer);
-    if (running) await running;
-  };
-}
-
 /**
  * One reader round: claims due jobs (intake.next_jobs only returns hr_gate = 'clear' items) and runs
- * them one after the other. Returns { item id: outcome }. The RH gate runs in runInboxGateOnce.
+ * them one after the other. Returns { item id: outcome }. The RH gate runs in gate-worker.ts.
  */
 export async function runInboxOnce(deps: InboxWorkerDeps): Promise<Record<string, string>> {
   const jobs = await asAuth<{ item_id: string; attempt: number }>(deps.pool, `SELECT item_id::text AS item_id, attempt FROM intake.next_jobs($1)`, [
