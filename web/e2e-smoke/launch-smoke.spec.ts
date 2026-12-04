@@ -190,7 +190,8 @@ test.describe.serial('Launch smoke on the release copy', () => {
     quoteUrl = new URL(page.url()).pathname;
     await hardReload(page);
     expect(new URL(page.url()).pathname).toBe(quoteUrl);
-    await expect(page.locator('.o-statusbar__step[aria-current="step"]')).toHaveText('Brouillon', { timeout: 15_000 });
+    // A quote's draft step is labelled "Devis" (ventes.json status.draft), as in the reference app.
+    await expect(page.locator('.o-statusbar__step[aria-current="step"]')).toHaveText('Devis', { timeout: 15_000 });
     await expect.poll(() => shows(page, CONTACT), { timeout: 15_000 }).toBe(true);
   });
 
