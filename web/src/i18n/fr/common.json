@@ -44,5 +44,21 @@
       "rate_unverified": "Le paramètre légal n’a pas été vérifié par l’expert-comptable.",
       "bank_write_online_only": "Modifiez les comptes bancaires un par un, en ligne."
     }
+  },
+  "legalId": {
+    "label": {
+      "ice": "ICE",
+      "taxId": "IF",
+      "tradeRegister": "RC",
+      "professionalTax": "Patente"
+    },
+    "rangeBetween": "{{min}} à {{max}}",
+    "iceDigits": "L'ICE doit avoir {{n}} chiffres.",
+    "iceRepeated": "L'ICE ne peut pas être composé d'un seul chiffre répété.",
+    "notDigits": "{{label}} : uniquement des chiffres ({{range}}).",
+    "wrongLength": "{{label}} : {{n}} chiffres, il en faut {{range}}.",
+    "unusual": "{{label}} inhabituel : {{n}} chiffres (d'habitude {{range}}). Vérifiez le numéro.",
+    "rcCity": "RC sans ville du tribunal : ajoutez-la (ex. Casablanca).",
+    "legacy": "Numéro enregistré avant le contrôle des chiffres : corrigez-le si possible."
   }
 }
