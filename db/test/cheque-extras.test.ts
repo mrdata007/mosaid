@@ -5,7 +5,7 @@
 // 4. PR #292 guard preserved: set_payment_status_once still refuses cancel/bounce on handed-over cheques (issued_paper_managed)
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { createTestDb, ledgerOn, type TestDb, type UserCtx } from '../src/testing.js';
+import { createTestDb, ledgerOn, lockPeriodForTest, type TestDb, type UserCtx } from '../src/testing.js';
 import { seedInvoicing, type InvoicingCo } from './fixtures/invoicing.js';
 import { instrumentAccount, instrumentBill } from './fixtures/issued-instruments.js';
 
@@ -1746,6 +1746,36 @@ describe('7. Post-#303 integration (1189): merged summary/get, payroll bank filt
     expect(await balanceOfKey(c, 'cheques_issued')).toBe(-150_000);
     expect(await bankBalance()).toBe(-280_000);
     await expectAllZero(c);
+  });
+
+  it('(Fable re-check eacc930f) paused: cashing or bank-linking a live-handed category cheque on a day of a locked month is refused (period_locked) like the live posting, so the resume never fails', async () => {
+    const c = await setupMultiBankCompany('Paused Locked Clearing SARL', false);
+    const todayIso = await val<string>(c.co.as('owner'), 'SELECT app.today()::text AS v');
+    await activateThisMonth(c);
+    const manual = await saveCategory(c, 'loyer', 70_000, 'Bailleur Mois Verrouillé', todayIso);
+    await give(c, manual, '0020001');
+    const linked = await saveCategory(c, 'salaires', 80_000, 'Salarié Mois Verrouillé', todayIso);
+    await give(c, linked, '0020002');
+    await query(c.co.as('owner'), 'SELECT app.ledger_pause()');
+    const [y, m] = todayIso.split('-').map(Number) as [number, number];
+    await lockPeriodForTest(db, c.co.co.companyId, y, m);
+
+    await expect(
+      c.asPin(`SELECT app.instrument_outcome($1,$2,'cashed',$3,NULL,NULL)`, [randomUUID(), manual, todayIso]),
+    ).rejects.toThrow('period_locked');
+    const stmt = await stageBalancedStmt(c.asPin, c.bank2, todayIso, todayIso, 1_000_000, [[todayIso, 'CHQ 0020002', -80_000]]);
+    await expect(
+      c.asPin('SELECT app.issued_link_bank_line_once($1, $2, $3)', [randomUUID(), linked, stmt.lines[0]!.id]),
+    ).rejects.toThrow('period_locked');
+    expect(
+      await db.asAdmin((q) => q<{ outcome: string | null }>('SELECT outcome FROM public.issued_instruments WHERE id = ANY($1::uuid[]) ORDER BY id', [[manual, linked]])),
+    ).toEqual([{ outcome: null }, { outcome: null }]);
+
+    // Nothing waits on a locked day: the resume goes through, both cheques still on 51419, every check 0 (the only
+    // non-zero row is the information unnumbered_locked: the test helper locks the month without numbering it).
+    await query(c.co.as('owner'), 'SELECT app.ledger_resume_once($1)', [randomUUID()]);
+    expect(await balanceOfKey(c, 'cheques_issued')).toBe(-150_000);
+    expect((await checks(c)).filter((r) => Number(r.diff_centimes) !== 0).map((r) => r.code)).toEqual(['unnumbered_locked']);
   });
 
   it('(Fable 2026-12-04 item 3) refuses a category paper on an LCN book with category_not_on_lcn (nothing written)', async () => {

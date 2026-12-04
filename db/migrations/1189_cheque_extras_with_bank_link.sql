@@ -92,15 +92,14 @@ CREATE FUNCTION app._issued_non_supplier_clear_entry(
     v_leaf_no      text;
     v_src_type     text;
     v_label        text;
+    v_pstatus      text;
+    v_ystatus      text;
   BEGIN
     IF i.payment_id IS NOT NULL OR i.expense_id IS NOT NULL OR i.non_supplier_category IS NULL
        OR i.ledger_entry_id IS NULL OR i.clearing_ledger_entry_id IS NOT NULL THEN
       RETURN NULL;
     END IF;
     SELECT * INTO v_set FROM public.ledger_settings s WHERE s.company_id = i.company_id FOR SHARE;
-    IF NOT coalesce(v_set.live, false) THEN
-      RETURN NULL;
-    END IF;
     SELECT * INTO STRICT cat FROM public.cheque_non_supplier_categories x WHERE x.code = i.non_supplier_category;
     v_hold_key := CASE WHEN i.kind = 'lcn' THEN 'supplier_notes' ELSE 'cheques_issued' END;
     v_hold_acc := (app._ledger_rule(i.company_id, v_hold_key)).account_id;
@@ -108,6 +107,22 @@ CREATE FUNCTION app._issued_non_supplier_clear_entry(
       FROM app._ledger_bank_target(i.company_id, coalesce(p_paying_bank, i.bank_account_id)) bt;
     IF v_hold_acc = v_bank_acc THEN
       -- Company mapped cheques_issued directly to bank: handover already credited the bank account.
+      RETURN NULL;
+    END IF;
+    IF NOT coalesce(v_set.live, false) THEN
+      -- Paused (Fable re-check of eacc930f): the resume replays this clearing with 'refuse' on p_clear_day, so the day
+      -- is refused now exactly as the live posting would refuse it (before books_start / locked month: period_locked;
+      -- closed year: year_closed). Otherwise the capture is accepted and the resume fails for good.
+      SELECT p.status, y.status INTO v_pstatus, v_ystatus
+        FROM public.fiscal_periods p JOIN public.fiscal_years y ON y.company_id = p.company_id AND y.id = p.fiscal_year_id
+       WHERE p.company_id = i.company_id AND p_clear_day BETWEEN p.start_date AND p.end_date;
+      IF v_set.books_start IS NOT NULL AND p_clear_day < v_set.books_start THEN
+        RAISE EXCEPTION 'period_locked';
+      ELSIF v_ystatus = 'closed' THEN
+        RAISE EXCEPTION 'year_closed';
+      ELSIF v_pstatus IS NOT NULL AND v_pstatus <> 'open' THEN
+        RAISE EXCEPTION 'period_locked';
+      END IF;
       RETURN NULL;
     END IF;
     SELECT lf.number INTO v_leaf_no
