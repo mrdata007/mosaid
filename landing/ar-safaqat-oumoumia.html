@@ -187,11 +187,11 @@
 </script>
 <link rel="preload" href="fonts/ibm-plex-sans-arabic-arabic-700-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/ibm-plex-sans-arabic-arabic-400-normal.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="styles.css?v=1fa1c299">
+<link rel="stylesheet" href="styles.css?v=4f710a94">
 <link rel="stylesheet" href="pages.css?v=69189e18">
 <script>document.documentElement.classList.add('js')</script>
 <script src="main.js?v=c6626e92" defer></script>
-<script src="form.js?v=fe7b6cbe" defer></script>
+<script src="form.js?v=58755bbb" defer></script>
 </head>
 <body>
 <a class="skip" href="#main">الانتقال إلى المحتوى</a>
@@ -327,18 +327,20 @@
   </div>
 </footer>
 <dialog class="demo" id="demo" aria-labelledby="demo-title">
-  <form class="form" id="demo-form" data-demo-form action="mailto:contact@mosaid.ma" method="get" enctype="text/plain" accept-charset="utf-8">
+  <form class="form" id="demo-form" data-demo-form action="https://api.mosaid.ma/v1/public/demo-request" method="post" accept-charset="utf-8">
     <button class="x" type="button" data-close aria-label="إغلاق"><svg class="icon" aria-hidden="true"><use href="#i-x"/></svg></button>
     <h2 id="demo-title">اطلب عرضاً تجريبياً</h2>
-    <p>املأ هذه الحقول لتجهيز رسالة بريد إلكتروني جاهزة إلى contact@mosaid.ma. 30 يوماً مجاناً دون بطاقة بنكية، ولا تُحفظ أي بيانات في هذا الموقع.</p>
+    <p>أدخل بياناتك وICE مقاولتك. يتصل بك فريق Mosaid لفتح تجربتك المجانية لمدة <bdi dir="ltr">30</bdi> يوماً دون بطاقة بنكية.</p>
     <div class="form__fields">
       <div class="two"><label class="fld" for="f-prenom"><span class="fld__l">الاسم الشخصي <span class="star" aria-hidden="true">*</span></span><input id="f-prenom" name="prenom" aria-describedby="err-prenom" autocomplete="given-name" required maxlength="80"><span class="err" id="err-prenom"></span></label><label class="fld" for="f-nom"><span class="fld__l">الاسم العائلي <span class="star" aria-hidden="true">*</span></span><input id="f-nom" name="nom" aria-describedby="err-nom" autocomplete="family-name" required maxlength="80"><span class="err" id="err-nom"></span></label></div>
       <label class="fld" for="f-email"><span class="fld__l">البريد الإلكتروني المهني <span class="star" aria-hidden="true">*</span></span><input id="f-email" name="email" aria-describedby="err-email" type="email" autocomplete="email" required maxlength="254" dir="ltr" placeholder="name@entreprise.ma"><span class="err" id="err-email"></span></label>
       <div class="two"><label class="fld" for="f-entreprise"><span class="fld__l">اسم المقاولة <span class="star" aria-hidden="true">*</span></span><input id="f-entreprise" name="entreprise" aria-describedby="err-entreprise" autocomplete="organization" required minlength="2" maxlength="160"><span class="err" id="err-entreprise"></span></label><label class="fld" for="f-taille"><span class="fld__l">حجم المقاولة <span class="star" aria-hidden="true">*</span></span><select id="f-taille" name="taille" aria-describedby="err-taille" required><option value="" selected disabled>اختر…</option><option value="1-10">من 1 إلى 10 أجراء</option><option value="11-50">من 11 إلى 50 أجيراً</option><option value="51-200">من 51 إلى 200 أجير</option><option value="200+">أكثر من 200 أجير</option></select><span class="err" id="err-taille"></span></label></div>
-      <div class="two"><label class="fld" for="f-module"><span class="fld__l">الوحدة المطلوبة <small>(اختياري)</small></span><select id="f-module" name="module" aria-describedby="err-module"><option value="">جميع وحدات Mosaid</option><option value="المبيعات">المبيعات والفوترة</option><option value="المشتريات والمخزون">المشتريات والمخزون</option><option value="الأجور">الأجور والرواتب</option><option value="الصفقات العمومية">الصفقات العمومية</option><option value="الشيكات والكمبيالات">الشيكات والكمبيالات</option><option value="الأوراش">الأوراش والبناء</option><option value="التصنيع">التصنيع والورشة</option></select><span class="err" id="err-module"></span></label><label class="fld" for="f-role"><span class="fld__l">دورك في المقاولة <small>(اختياري)</small></span><input id="f-role" name="role" aria-describedby="err-role" autocomplete="organization-title" maxlength="120" placeholder="مسيّر، محاسب، رئيس ورش…"><span class="err" id="err-role"></span></label></div>
+      <div class="two"><label class="fld" for="f-module"><span class="fld__l">الوحدة المطلوبة <small>(اختياري)</small></span><select id="f-module" name="module" form="demo-extra" aria-describedby="err-module"><option value="">جميع وحدات Mosaid</option><option value="المبيعات">المبيعات والفوترة</option><option value="المشتريات والمخزون">المشتريات والمخزون</option><option value="الأجور">الأجور والرواتب</option><option value="الصفقات العمومية">الصفقات العمومية</option><option value="الشيكات والكمبيالات">الشيكات والكمبيالات</option><option value="الأوراش">الأوراش والبناء</option><option value="التصنيع">التصنيع والورشة</option></select><span class="err" id="err-module"></span></label><label class="fld" for="f-role"><span class="fld__l">دورك في المقاولة <small>(اختياري)</small></span><input id="f-role" name="role" aria-describedby="err-role" autocomplete="organization-title" maxlength="120" placeholder="مسيّر، محاسب، رئيس ورش…"><span class="err" id="err-role"></span></label></div>
+      <label class="fld" for="f-ice"><span class="fld__l">ICE المقاولة <span class="star" aria-hidden="true">*</span> <small>15 رقماً</small></span><input id="f-ice" name="ice" aria-describedby="err-ice" inputmode="numeric" autocomplete="off" required pattern="(\s*[0-9]){15}\s*" maxlength="30" dir="ltr" placeholder="000000000000000"><span class="err" id="err-ice"></span></label>
+      <div class="hp" aria-hidden="true"><label>لا تملأ هذا الحقل<input name="site_web" tabindex="-1" autocomplete="off" value=""></label></div>
       <p class="form__msg" role="status" aria-live="polite"></p>
-      <div class="actions actions--wrap"><button class="btn btn--primary btn--lg" type="submit">تجهيز رسالة الطلب</button><a class="btn btn--ghost" href="mailto:contact@mosaid.ma?subject=%D8%B7%D9%84%D8%A8%20%D8%B9%D8%B1%D8%B6%20%D8%AA%D8%AC%D8%B1%D9%8A%D8%A8%D9%8A%20Mosaid">مراسلة مباشرة</a></div>
-      <p class="note">لا يُرسل هذا الموقع أي بيانات إلى أي خادم ولا يحفظها. تكتفي هذه الاستمارة بفتح رسالة جاهزة إلى <bdi dir="ltr">contact@mosaid.ma</bdi>.</p>
+      <div class="actions actions--wrap"><button class="btn btn--primary btn--lg" type="submit">إرسال الطلب</button><a class="btn btn--ghost" href="mailto:contact@mosaid.ma?subject=%D8%B7%D9%84%D8%A8%20%D8%B9%D8%B1%D8%B6%20%D8%AA%D8%AC%D8%B1%D9%8A%D8%A8%D9%8A%20Mosaid">مراسلة مباشرة</a></div>
+      <p class="note">تُستعمل هذه المعلومات فقط للتواصل معك بخصوص Mosaid. لحذفها: <bdi dir="ltr">contact@mosaid.ma</bdi>.</p>
     </div>
   </form>
 </dialog>
