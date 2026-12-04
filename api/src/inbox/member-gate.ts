@@ -34,11 +34,12 @@ export interface MemberInboxGateDeps {
 
 /**
  * Evaluates a freshly uploaded member inbox item (still hr_gate = 'pending') and persists the verdict.
- * No-op if the item is already gated (e.g. replay of inbox.upload) or binned.
+ * No-op ('skipped') if the item is already gated (e.g. replay of inbox.upload) or binned; otherwise
+ * returns the verdict written ('clear' | 'hr' | 'unknown').
  * Fails closed to 'unknown' if any page cannot be decrypted or yields implausible text (unless an HR
  * keyword hit in the note or another page routes it straight to 'hr').
  */
-export async function runMemberInboxHrGate(deps: MemberInboxGateDeps): Promise<void> {
+export async function runMemberInboxHrGate(deps: MemberInboxGateDeps): Promise<string> {
   const rows = await inTransaction(deps.pool, async (conn) => {
     await conn.query('SET LOCAL ROLE app_auth');
     return conn.query<GatePageRow>(
@@ -47,7 +48,7 @@ export async function runMemberInboxHrGate(deps: MemberInboxGateDeps): Promise<v
       [deps.itemId],
     );
   });
-  if (rows.length === 0) return;
+  if (rows.length === 0) return 'skipped';
 
   const pages: HrGatePage[] = [];
   for (const row of rows) {
@@ -88,4 +89,5 @@ export async function runMemberInboxHrGate(deps: MemberInboxGateDeps): Promise<v
       verdict.reason,
     ]);
   });
+  return verdict.gate;
 }

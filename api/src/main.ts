@@ -11,7 +11,7 @@ import { httpRecoverySender } from './auth/recovery-http.js';
 import { diskStore } from './files/store.js';
 import { ModelDocReader, READER_GEMINI_MODEL } from './inbox/model-reader.js';
 import { FakeDocReader } from './inbox/reader.js';
-import { startInboxWorker } from './inbox/worker.js';
+import { startInboxGateWorker, startInboxWorker } from './inbox/worker.js';
 import { buildServer } from './server.js';
 import { reportServerFlagsSafely, serverFlagsOf } from './server-flags.js';
 import { fakeTextChatClient, realGeminiTextChatClient } from './text-chat/client.js';
@@ -98,8 +98,17 @@ const stopInbox = inboxReader
       config.inboxPollMs ?? 5000,
     )
   : null;
+// W5-5b (1222): the local RH gatekeeper (no AI model) on its own timer, reader on or off, and OUTSIDE
+// aiChannel: filing an RH document is refused on the AI channel. Needs the files key to read pages.
+const stopInboxGate = config.filesMasterKey
+  ? startInboxGateWorker(
+      { pool: db, files: diskStore(config.filesDir), masterKey: config.filesMasterKey, log: app.log },
+      config.inboxPollMs ?? 5000,
+    )
+  : null;
 
 const stop = async () => {
+  if (stopInboxGate) await stopInboxGate();
   if (stopInbox) await stopInbox();
   await app.close();
   await db.end();
