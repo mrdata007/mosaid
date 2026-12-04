@@ -152,6 +152,8 @@ services:
       # Behind Caddy: the client address comes from X-Forwarded-For (the API port is not published).
       TRUST_PROXY: "true"
       WEB_ORIGINS: ${WEB_ORIGINS:-https://${APP_DOMAIN:?set APP_DOMAIN in the env file}}
+      # Phone alert (ntfy) for each new demo request. Empty = none. Same value as the ops alerts.
+      ALERT_NTFY_URL: ${ALERT_NTFY_URL:-}
       WEB_APP_URL: ${WEB_APP_URL:-https://${APP_DOMAIN}}
       # MCP plan (M4): empty = no MCP / OAuth route. Read by the API once the MCP slice is merged.
       MCP_PUBLIC_URL: ${MCP_PUBLIC_URL:-}
