@@ -19,7 +19,8 @@
 -- 4. app.confirm_customer_payment_proposal_once(event, proposal, register, bank account): payments.record
 --    (through has_permission: refused through a connector), the proposal locked, then the existing
 --    app.record_customer_payment_noted(event, ...) (its own permission, event and rules: over_allocated,
---    invalid_transition, ledger). Replay with the same event -> the same payment id. Kind 'payment_proposal_confirm'.
+--    invalid_transition, ledger). Replay with the same event -> the same payment id (confirm_event_id on the
+--    proposal; the payment itself is the client_events kind 'customer_payment' of that event).
 -- 5. app.reject_customer_payment_proposal(proposal): payments.record; proposed -> rejected; else already_decided.
 -- 6. Reads: app.customer_payment_proposals_list(status) / app.customer_payment_proposal_get(id), payments.view.
 
