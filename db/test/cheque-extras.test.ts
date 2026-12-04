@@ -223,7 +223,7 @@ describe('2. Guided CGNC non-supplier categories & DB-enforced RH/payroll AI wal
     expect(saved.nonSupplierCategory).toBe('tva');
     expect(saved.accountCode).toBe('4456');
 
-    // Hand over with PIN -> posts Dr 4456 / Cr 5141 under source_type = 'issued_instrument'
+    // Hand over with PIN -> posts Dr 4456 / Cr 51419 under source_type = 'issued_instrument' (routed via 51419 per 1189)
     await asAchatsPin(`SELECT app.instrument_give($1,$2,'0002001',true,$3,NULL)`, [randomUUID(), paperId, 'Percepteur']);
     const afterGive = await val<{ ledgerEntryId: string | null }>(a.as('owner'), 'SELECT app.issued_get($1) AS v', [
       paperId,
@@ -243,7 +243,7 @@ describe('2. Guided CGNC non-supplier categories & DB-enforced RH/payroll AI wal
     );
     expect(lines).toEqual([
       { code: '4456', debit: '350000', credit: '0', source_type: 'issued_instrument' },
-      { code: '5141', debit: '0', credit: '350000', source_type: 'issued_instrument' },
+      { code: '51419', debit: '0', credit: '350000', source_type: 'issued_instrument' },
     ]);
 
     // Reject with structured BAM reason -> creates reversal entry (never mutates original)
@@ -856,7 +856,7 @@ describe('6. Multi-bank-account ledger routing (1165 integration) & ledger_entry
     );
     expect(npGiveLines).toEqual([
       { journal: target2!.journal_code, code: '6131', debit: '250000', credit: '0' },
-      { journal: target2!.journal_code, code: target2!.account_code, debit: '0', credit: '250000' },
+      { journal: target2!.journal_code, code: '51419', debit: '0', credit: '250000' },
     ]);
 
     const todayIso = await val<string>(multi.as('owner'), `SELECT app.today()::text AS v`);
@@ -878,11 +878,11 @@ describe('6. Multi-bank-account ledger routing (1165 integration) & ledger_entry
       ),
     );
     expect(npRevLines).toEqual([
-      { journal: target2!.journal_code, code: target2!.account_code, debit: '250000', credit: '0' },
+      { journal: target2!.journal_code, code: '51419', debit: '250000', credit: '0' },
       { journal: target2!.journal_code, code: '6131', debit: '0', credit: '250000' },
     ]);
 
-    // 2. Payroll category (salaires 4432) on bank2
+    // 2. Payroll category (salaires 4432) on bank2: handover posts Dr 4432 / Cr 51419 on BQ2, rejection reverses 51419 -> 4432
     const payPaper = await val<string>(multi.as('owner'), 'SELECT app.issued_save($1::jsonb) AS v', [
       JSON.stringify({
         client_event_id: randomUUID(),
@@ -914,7 +914,7 @@ describe('6. Multi-bank-account ledger routing (1165 integration) & ledger_entry
     );
     expect(payGiveLines).toEqual([
       { source_type: 'pay_run', journal: target2!.journal_code, code: '4432', debit: '310000', credit: '0' },
-      { source_type: 'pay_run', journal: target2!.journal_code, code: target2!.account_code, debit: '0', credit: '310000' },
+      { source_type: 'pay_run', journal: target2!.journal_code, code: '51419', debit: '0', credit: '310000' },
     ]);
 
     await asMultiPin(`SELECT app.instrument_outcome($1,$2,'rejected',$3,NULL,NULL,'absence_ou_insuffisance_provision')`, [
@@ -935,18 +935,18 @@ describe('6. Multi-bank-account ledger routing (1165 integration) & ledger_entry
       ),
     );
     expect(payRevLines).toEqual([
-      { source_type: 'pay_run', journal: target2!.journal_code, code: target2!.account_code, debit: '310000', credit: '0' },
+      { source_type: 'pay_run', journal: target2!.journal_code, code: '51419', debit: '310000', credit: '0' },
       { source_type: 'pay_run', journal: target2!.journal_code, code: '4432', debit: '0', credit: '310000' },
     ]);
 
     const checks = await query<{ code: string; diff_centimes: string }>(
       multi.as('owner'),
-      `SELECT code, diff_centimes::text FROM app.ledger_checks() WHERE code = 'payroll_net_due'`,
+      `SELECT code, diff_centimes::text FROM app.ledger_checks() WHERE code IN ('payroll_net_due', 'cheques_issued')`,
     );
-    expect(checks).toHaveLength(1);
-    expect(Number(checks[0]!.diff_centimes)).toBe(0);
+    expect(checks.length).toBeGreaterThanOrEqual(2);
+    for (const c of checks) expect(Number(c.diff_centimes)).toBe(0);
 
-    // 3. Verify composite FK (company_id, ledger_entry_id) -> ledger_entries(company_id, id)
+    // 3. Verify composite FKs (company_id, ledger_entry_id) and (company_id, clearing_ledger_entry_id)
     const fks = await db.asAdmin((q) =>
       q<{ def: string }>(
         `SELECT pg_get_constraintdef(c.oid) AS def
@@ -955,7 +955,519 @@ describe('6. Multi-bank-account ledger routing (1165 integration) & ledger_entry
             AND pg_get_constraintdef(c.oid) LIKE '%ledger_entry_id%'`,
       ),
     );
-    expect(fks).toHaveLength(1);
-    expect(fks[0]!.def).toContain('FOREIGN KEY (company_id, ledger_entry_id) REFERENCES ledger_entries(company_id, id)');
+    const defs = fks.map((r) => r.def);
+    expect(defs).toEqual(
+      expect.arrayContaining([
+        expect.stringContaining('FOREIGN KEY (company_id, ledger_entry_id) REFERENCES ledger_entries(company_id, id)'),
+        expect.stringContaining('FOREIGN KEY (company_id, clearing_ledger_entry_id) REFERENCES ledger_entries(company_id, id)'),
+      ]),
+    );
+  });
+});
+
+describe('7. Post-#303 integration (1189): merged summary/get, payroll bank filters, reconciliation, 1241 carry-in, and 51419 -> 5141x', () => {
+  async function stageBalancedStmt(
+    asPin: <T>(sql: string, args?: unknown[]) => Promise<T[]>,
+    bankId: string,
+    start: string,
+    end: string,
+    opening: number,
+    rows: [string, string, number][],
+  ) {
+    let bal = opening;
+    const formatted = rows.map(([d, label, amt]) => {
+      bal += amt;
+      return [d, label, String(amt), String(bal)];
+    });
+    const [st] = await asPin<{ id: string }>(
+      `SELECT app.bank_statement_grid_once($1, $2, $3::date, $4::date, $5::bigint, $6::bigint, $7::jsonb, NULL)::text AS id`,
+      [randomUUID(), bankId, start, end, opening, bal, JSON.stringify(formatted)],
+    );
+    const lines = await asPin<{ id: string; line_no: number; booked_on: string; amount_centimes: string }>(
+      `SELECT id::text, line_no, booked_on::text, amount_centimes::text FROM app.bank_lines($1) ORDER BY line_no`,
+      [st!.id],
+    );
+    return { statementId: st!.id, lines };
+  }
+
+  async function setupMultiBankCompany(name: string, liveLedger: boolean) {
+    const co = await seedInvoicing(db, name);
+    if (liveLedger) await ledgerOn(db, co.co.companyId, '2025-01-01');
+    const pinOwner = randomUUID().replace(/-/g, '') + randomUUID().replace(/-/g, '');
+    await db.asAdmin((q) =>
+      q(
+        `INSERT INTO auth.sessions(token_hash,company_id,user_id,device_id,expires_at,pin_verified_at)
+         VALUES ($1,$2,$3,$4,now()+interval '2 hours',now())`,
+        [pinOwner, co.co.companyId, co.co.userIds.owner, co.co.deviceId],
+      ),
+    );
+    const asPin = <T>(sql: string, args: unknown[] = []) =>
+      db.asUser({ ...co.as('owner'), deviceId: co.co.deviceId }, async (q) => {
+        await q("SELECT set_config('app.cheque_session_hash',$1,true)", [pinOwner]);
+        return q<T>(sql, args);
+      });
+    const keyId = randomUUID();
+    const wrapped = 'test:' + Buffer.alloc(60, 65).toString('base64');
+    const enc = Buffer.concat([Buffer.from('MSDRV1\0\0'), Buffer.alloc(56, 70)]);
+    await db.asAdmin((q) =>
+      q('INSERT INTO public.company_file_keys (id, company_id, wrapped_key) VALUES ($1, $2, $3)', [
+        keyId,
+        co.co.companyId,
+        wrapped,
+      ]),
+    );
+    const bank1 = randomUUID();
+    const bank2 = randomUUID();
+    for (const [bid, label, bankName, last4] of [
+      [bank1, 'Banque A', 'Attijariwafa', '1111'],
+      [bank2, 'Banque B', 'BMCE Bank', '2222'],
+    ] as const) {
+      await query(co.as('owner'), 'SELECT app.bank_account_add_once($1,$2,$3,$4,$5,$6,$7,$8)', [
+        randomUUID(),
+        bid,
+        label,
+        bankName,
+        keyId,
+        enc,
+        last4,
+        randomUUID().replace(/-/g, '') + randomUUID().replace(/-/g, ''),
+      ]);
+    }
+    const [target2] = await db.asAdmin((q) =>
+      q<{ account_code: string; journal_code: string }>(
+        `SELECT a.code AS account_code, j.code AS journal_code
+           FROM public.ledger_journals j
+           JOIN public.ledger_account_rules r
+             ON r.company_id = j.company_id AND r.key = 'bank'
+            AND r.scope_type = 'bank_account' AND r.scope_id = j.bank_account_id
+           JOIN public.ledger_accounts a
+             ON a.company_id = r.company_id AND a.id = r.account_id
+          WHERE j.company_id = $1 AND j.bank_account_id = $2`,
+        [co.co.companyId, bank2],
+      ),
+    );
+    const book2 = await val<string>(co.as('owner'), 'SELECT app.instrument_book_create($1::jsonb) AS v', [
+      JSON.stringify({
+        client_event_id: randomUUID(),
+        bank_account_id: bank2,
+        kind: 'cheque',
+        series: 'INT',
+        first_number: '0020001',
+        last_number: '0020010',
+      }),
+    ]);
+    return { co, asPin, bank1, bank2, target2: target2!, book2 };
+  }
+
+  it('(a, c, e) routes non-payroll & payroll cheques via 51419 -> 5141x on bank link, exposes BOTH category + bankLink, fixes bank reconciliation double-count, and reverses cleanly on unlink', async () => {
+    const { co, asPin, bank2, target2, book2 } = await setupMultiBankCompany('Integration 1189 SARL', true);
+    const todayIso = await val<string>(co.as('owner'), 'SELECT app.today()::text AS v');
+
+    // 1. Hand over a non-payroll category cheque (loyer 6131) on bank2 -> Dr 6131 / Cr 51419 on BQ2
+    const loyerId = await val<string>(co.as('owner'), 'SELECT app.issued_save($1::jsonb) AS v', [
+      JSON.stringify({
+        client_event_id: randomUUID(),
+        book_id: book2,
+        non_supplier_category: 'loyer',
+        payee_name: 'Bailleur Integration',
+        amount_centimes: 180_000,
+        words_lang: 'fr',
+        place: 'Casablanca',
+        issue_date: todayIso,
+      }),
+    ]);
+    await asPin(`SELECT app.instrument_give($1,$2,'0020001',true,NULL,NULL)`, [randomUUID(), loyerId]);
+
+    // 2. Hand over a payroll category cheque (salaires 4432) on bank2 -> Dr 4432 / Cr 51419 on BQ2 (source_type 'pay_run')
+    const salId = await val<string>(co.as('owner'), 'SELECT app.issued_save($1::jsonb) AS v', [
+      JSON.stringify({
+        client_event_id: randomUUID(),
+        book_id: book2,
+        non_supplier_category: 'salaires',
+        payee_name: 'Salarié Secret 1189',
+        amount_centimes: 420_000,
+        words_lang: 'fr',
+        place: 'Casablanca',
+        issue_date: todayIso,
+      }),
+    ]);
+    await asPin(`SELECT app.instrument_give($1,$2,'0020002',true,NULL,NULL)`, [randomUUID(), salId]);
+
+    // 3. Hand over a truly free-beneficiary cheque (no category, no ledger entry) to prove #303 S2 is preserved
+    const freeId = await val<string>(co.as('owner'), 'SELECT app.issued_save($1::jsonb) AS v', [
+      JSON.stringify({
+        client_event_id: randomUUID(),
+        book_id: book2,
+        payee_name: 'Bénéficiaire Libre',
+        amount_centimes: 50_000,
+        words_lang: 'fr',
+        place: 'Casablanca',
+        issue_date: todayIso,
+      }),
+    ]);
+    await asPin(`SELECT app.instrument_give($1,$2,'0020003',true,NULL,NULL)`, [randomUUID(), freeId]);
+
+    // At handover: cheques_issued (51419) = 180_000 + 420_000 = 600_000, diff_centimes = 0!
+    const checksAfterGive = await query<{ code: string; expected_centimes: string; actual_centimes: string; diff_centimes: string }>(
+      co.as('owner'),
+      `SELECT code, expected_centimes::text, actual_centimes::text, diff_centimes::text FROM app.ledger_checks()`,
+    );
+    expect(checksAfterGive.filter((r) => Number(r.diff_centimes) !== 0)).toEqual([]);
+    const chqIssuedGive = checksAfterGive.find((r) => r.code === 'cheques_issued');
+    expect(Number(chqIssuedGive!.expected_centimes)).toBe(600_000);
+    expect(Number(chqIssuedGive!.actual_centimes)).toBe(600_000);
+
+    // Under AI channel: cheques_issued MUST hide the 420_000 payroll cheque and show ONLY the 180_000 non-payroll cheque (diff = 0)!
+    const aiChecksGive = await asAi<{ code: string; expected_centimes: string; actual_centimes: string; diff_centimes: string }>(
+      co.as('owner'),
+      `SELECT code, expected_centimes::text, actual_centimes::text, diff_centimes::text FROM app.ledger_checks() WHERE code = 'cheques_issued'`,
+    );
+    expect(Number(aiChecksGive[0]!.expected_centimes)).toBe(180_000);
+    expect(Number(aiChecksGive[0]!.actual_centimes)).toBe(180_000);
+    expect(Number(aiChecksGive[0]!.diff_centimes)).toBe(0);
+
+    // Import balanced bank statement on bank2 with 3 debit lines for loyer, salaires, and free cheque
+    const stmt = await stageBalancedStmt(asPin, bank2, todayIso, todayIso, 0, [
+      [todayIso, 'CHQ 0020001 BAILLEUR', -180_000],
+      [todayIso, 'CHQ 0020002', -420_000],
+      [todayIso, 'CHQ 0020003 LIBRE', -50_000],
+    ]);
+
+    // Link loyer & salaires cheques -> posts Dr 51419 / Cr 51412 on BQ2 for each
+    await asPin(`SELECT app.issued_link_bank_line_once($1, $2, $3)`, [randomUUID(), loyerId, stmt.lines[0]!.id]);
+    await asPin(`SELECT app.issued_link_bank_line_once($1, $2, $3)`, [randomUUID(), salId, stmt.lines[1]!.id]);
+
+    // (a) Verify issued_get & issued_list return BOTH #300 category fields AND #303 bankLink / bankLineId / bankDebitDate!
+    const loyerDetail = await val<{
+      nonSupplierCategory: string;
+      accountCode: string;
+      outcome: string;
+      outcomeOn: string;
+      bankLineId: string;
+      bankDebitDate: string;
+      bankLink: { lineId: string; ledgerEntryId: string; clearedOnLink: boolean } | null;
+    }>(co.as('owner'), 'SELECT app.issued_get($1) AS v', [loyerId]);
+    expect(loyerDetail.nonSupplierCategory).toBe('loyer');
+    expect(loyerDetail.accountCode).toBe('6131');
+    expect(loyerDetail.outcome).toBe('cashed');
+    expect(loyerDetail.outcomeOn).toBe(todayIso);
+    expect(loyerDetail.bankLineId).toBe(stmt.lines[0]!.id);
+    expect(loyerDetail.bankDebitDate).toBe(todayIso);
+    expect(loyerDetail.bankLink).toMatchObject({
+      lineId: stmt.lines[0]!.id,
+      clearedOnLink: true,
+    });
+    expect(loyerDetail.bankLink!.ledgerEntryId).toBeTruthy();
+
+    const salDetail = await val<{
+      nonSupplierCategory: string;
+      accountCode: string;
+      bankLineId: string;
+      bankLink: { ledgerEntryId: string } | null;
+    }>(co.as('owner'), 'SELECT app.issued_get($1) AS v', [salId]);
+    expect(salDetail.nonSupplierCategory).toBe('salaires');
+    expect(salDetail.accountCode).toBe('4432');
+    expect(salDetail.bankLineId).toBe(stmt.lines[1]!.id);
+    expect(salDetail.bankLink!.ledgerEntryId).toBeTruthy();
+
+    // Verify clearing entries posted Dr 51419 / Cr 51412 on BQ2, and salaires clearing is source_type='pay_run' & AI-hidden!
+    const salClearLines = await db.asAdmin((q) =>
+      q<{ source_type: string; label: string; journal: string; code: string; debit: string; credit: string }>(
+        `SELECT e.source_type, e.label, j.code AS journal, a.code, l.debit_centimes::text AS debit, l.credit_centimes::text AS credit
+           FROM public.ledger_entries e
+           JOIN public.ledger_journals j ON j.company_id = e.company_id AND j.id = e.journal_id
+           JOIN public.ledger_lines l ON l.company_id = e.company_id AND l.entry_id = e.id
+           JOIN public.ledger_accounts a ON a.company_id = l.company_id AND a.id = l.account_id
+          WHERE e.id = $1
+          ORDER BY l.debit_centimes DESC`,
+        [salDetail.bankLink!.ledgerEntryId],
+      ),
+    );
+    expect(salClearLines).toEqual([
+      { source_type: 'pay_run', label: expect.not.stringContaining('Salarié Secret'), journal: target2.journal_code, code: '51419', debit: '420000', credit: '0' },
+      { source_type: 'pay_run', label: expect.not.stringContaining('Salarié Secret'), journal: target2.journal_code, code: target2.account_code, debit: '0', credit: '420000' },
+    ]);
+    const hiddenUnderAi = (
+      await asAi<{ ids: string[] }>(co.as('owner'), `SELECT app._ledger_ai_hidden_entries($1) AS ids`, [co.co.companyId])
+    )[0]!.ids;
+    expect(hiddenUnderAi).toContain(salDetail.bankLink!.ledgerEntryId);
+
+    // After linking loyer & salaires: cheques_issued (51419) = 0, ALL ledger_checks diff_centimes = 0!
+    const checksAfterLink = await query<{ code: string; expected_centimes: string; actual_centimes: string; diff_centimes: string }>(
+      co.as('owner'),
+      `SELECT code, expected_centimes::text, actual_centimes::text, diff_centimes::text FROM app.ledger_checks()`,
+    );
+    expect(checksAfterLink.filter((r) => Number(r.diff_centimes) !== 0)).toEqual([]);
+    expect(Number(checksAfterLink.find((r) => r.code === 'cheques_issued')!.actual_centimes)).toBe(0);
+
+    // (c) Link the truly unbooked free cheque too, and verify bank reconciliation:
+    //     loyer (-180k) & salaires (-420k) are booked in ledger (-600k) -> excluded from unreconciled!
+    //     free cheque (-50k) has NO ledger entry -> stays unreconciled (-50k)!
+    //     Identity: ledgerBalance (-600k) + unreconciledStatementNet (-50k) === statementBalance (-650k)!
+    await asPin(`SELECT app.issued_link_bank_line_once($1, $2, $3)`, [randomUUID(), freeId, stmt.lines[2]!.id]);
+    const recon = await val<{
+      accounts: Array<{
+        bankAccountId: string;
+        ledgerBalanceCentimes: string;
+        statementBalanceCentimes: string;
+        unreconciledStatementLinesCount: number;
+        unreconciledStatementNetCentimes: string;
+      }>;
+    }>(co.as('owner'), `SELECT app.ledger_bank_reconciliation($1::date) AS v`, [todayIso]);
+    const recB2 = recon.accounts.find((x) => x.bankAccountId === bank2)!;
+    expect(Number(recB2.ledgerBalanceCentimes)).toBe(-600_000);
+    expect(Number(recB2.statementBalanceCentimes)).toBe(-650_000);
+    expect(recB2.unreconciledStatementLinesCount).toBe(1);
+    expect(Number(recB2.unreconciledStatementNetCentimes)).toBe(-50_000);
+    expect(Number(recB2.ledgerBalanceCentimes) + Number(recB2.unreconciledStatementNetCentimes)).toBe(
+      Number(recB2.statementBalanceCentimes),
+    );
+
+    // Unlink loyer cheque -> reverses Dr 51419 / Cr 51412, restores 51419 = 180k, restores recon identity!
+    await asPin(`SELECT app.issued_unlink_bank_line_once($1, $2, $3)`, [randomUUID(), loyerId, 'Mauvaise ligne']);
+    const checksAfterUnlink = await query<{ code: string; actual_centimes: string; diff_centimes: string }>(
+      co.as('owner'),
+      `SELECT code, actual_centimes::text, diff_centimes::text FROM app.ledger_checks()`,
+    );
+    expect(checksAfterUnlink.filter((r) => Number(r.diff_centimes) !== 0)).toEqual([]);
+    expect(Number(checksAfterUnlink.find((r) => r.code === 'cheques_issued')!.actual_centimes)).toBe(180_000);
+
+    const reconAfterUnlink = await val<{
+      accounts: Array<{
+        bankAccountId: string;
+        ledgerBalanceCentimes: string;
+        statementBalanceCentimes: string;
+        unreconciledStatementLinesCount: number;
+        unreconciledStatementNetCentimes: string;
+      }>;
+    }>(co.as('owner'), `SELECT app.ledger_bank_reconciliation($1::date) AS v`, [todayIso]);
+    const recB2After = reconAfterUnlink.accounts.find((x) => x.bankAccountId === bank2)!;
+    expect(Number(recB2After.ledgerBalanceCentimes)).toBe(-420_000);
+    expect(recB2After.unreconciledStatementLinesCount).toBe(2);
+    expect(Number(recB2After.unreconciledStatementNetCentimes)).toBe(-230_000);
+    expect(Number(recB2After.ledgerBalanceCentimes) + Number(recB2After.unreconciledStatementNetCentimes)).toBe(
+      Number(recB2After.statementBalanceCentimes),
+    );
+
+    // Manual outcome 'cashed' on loyer cheque -> posts Dr 51419 / Cr 51412 and keeps ledger_checks() = 0!
+    await asPin(`SELECT app.instrument_outcome($1,$2,'cashed',$3,NULL,NULL,NULL)`, [randomUUID(), loyerId, todayIso]);
+    const checksAfterManualCash = await query<{ code: string; actual_centimes: string; diff_centimes: string }>(
+      co.as('owner'),
+      `SELECT code, actual_centimes::text, diff_centimes::text FROM app.ledger_checks()`,
+    );
+    expect(checksAfterManualCash.filter((r) => Number(r.diff_centimes) !== 0)).toEqual([]);
+    expect(Number(checksAfterManualCash.find((r) => r.code === 'cheques_issued')!.actual_centimes)).toBe(0);
+  });
+
+  it('(b) hides payroll cheques from bank users without payroll.view in all 4 #303 bank functions (and blocks link/unlink)', async () => {
+    const { co, asPin, bank2, book2 } = await setupMultiBankCompany('Payroll Bank Wall SARL', true);
+    const todayIso = await val<string>(co.as('owner'), 'SELECT app.today()::text AS v');
+
+    // Finance template role holds bank.view + bank.reconcile + cash.manage + supplier_payments.view + cheques.issue
+    // and holds NO payroll.view / payroll.pay.
+    const bankNoPayroll: UserCtx = { ...co.as('finance'), deviceId: co.co.deviceId };
+
+    // Hand over a salaires cheque (4432) and a non-payroll loyer cheque (6131) on bank2
+    const salId = await val<string>(co.as('owner'), 'SELECT app.issued_save($1::jsonb) AS v', [
+      JSON.stringify({
+        client_event_id: randomUUID(),
+        book_id: book2,
+        non_supplier_category: 'salaires',
+        payee_name: 'Salarié Confidentiel Banque',
+        amount_centimes: 330_000,
+        words_lang: 'fr',
+        place: 'Casablanca',
+        issue_date: todayIso,
+      }),
+    ]);
+    await asPin(`SELECT app.instrument_give($1,$2,'0020001',true,NULL,NULL)`, [randomUUID(), salId]);
+
+    const loyerId = await val<string>(co.as('owner'), 'SELECT app.issued_save($1::jsonb) AS v', [
+      JSON.stringify({
+        client_event_id: randomUUID(),
+        book_id: book2,
+        non_supplier_category: 'loyer',
+        payee_name: 'Bailleur Visible',
+        amount_centimes: 125_000,
+        words_lang: 'fr',
+        place: 'Casablanca',
+        issue_date: todayIso,
+      }),
+    ]);
+    await asPin(`SELECT app.instrument_give($1,$2,'0020002',true,NULL,NULL)`, [randomUUID(), loyerId]);
+
+    const stmt = await stageBalancedStmt(asPin, bank2, todayIso, todayIso, 0, [
+      [todayIso, 'CHQ 0020001', -330_000],
+      [todayIso, 'CHQ 0020002', -125_000],
+    ]);
+    const salLineId = stmt.lines[0]!.id;
+    const loyerLineId = stmt.lines[1]!.id;
+
+    // 1. issued_bank_line_candidates: non-payroll bank user refused ('not_found') on salId, sees loyerId!
+    await expect(query(bankNoPayroll, `SELECT * FROM app.issued_bank_line_candidates($1)`, [salId])).rejects.toThrow('not_found');
+    const loyerCands = await query<{ line_id: string }>(bankNoPayroll, `SELECT line_id::text FROM app.issued_bank_line_candidates($1)`, [loyerId]);
+    expect(loyerCands.map((r) => r.line_id)).toEqual([loyerLineId]);
+
+    // 2. bank_proposals (internal definer helper called by bank_line_choices): non-payroll bank user sees ZERO proposals for salLineId, owner sees salId!
+    const asContext = <T>(ctx: UserCtx, sql: string, args: unknown[] = []) =>
+      db.asAdmin(async (q) => {
+        await q("SELECT set_config('app.company_id',$1,true)", [ctx.companyId]);
+        await q("SELECT set_config('app.user_id',$1,true)", [ctx.userId]);
+        await q("SELECT set_config('app.device_id',$1,true)", [ctx.deviceId ?? '']);
+        return q<T>(sql, args);
+      });
+    const noPayProps = await asContext<{ target_id: string }>(bankNoPayroll, `SELECT target_id::text FROM app.bank_proposals($1)`, [salLineId]);
+    expect(noPayProps).toEqual([]);
+    const ownerProps = await asContext<{ target_id: string }>(co.as('owner'), `SELECT target_id::text FROM app.bank_proposals($1)`, [salLineId]);
+    expect(ownerProps.map((r) => r.target_id)).toEqual([salId]);
+
+    // 3. bank_line_choices: non-payroll bank user sees ZERO choices for salLineId, sees loyerId for loyerLineId; owner sees salId!
+    const noPayChoices = await query<{ target_id: string }>(bankNoPayroll, `SELECT target_id::text FROM app.bank_line_choices($1)`, [salLineId]);
+    expect(noPayChoices).toEqual([]);
+    const loyerChoices = await query<{ target_id: string }>(bankNoPayroll, `SELECT target_id::text FROM app.bank_line_choices($1)`, [loyerLineId]);
+    expect(loyerChoices.map((r) => r.target_id)).toEqual([loyerId]);
+    const ownerChoices = await query<{ target_id: string }>(co.as('owner'), `SELECT target_id::text FROM app.bank_line_choices($1)`, [salLineId]);
+    expect(ownerChoices.map((r) => r.target_id)).toEqual([salId]);
+
+    // Write guard: non-payroll bank user CANNOT link salId directly
+    await expect(
+      query(bankNoPayroll, `SELECT app.issued_link_bank_line_once($1, $2, $3)`, [randomUUID(), salId, salLineId]),
+    ).rejects.toThrow('forbidden_role');
+
+    // Owner links salId and loyerId
+    await asPin(`SELECT app.issued_link_bank_line_once($1, $2, $3)`, [randomUUID(), salId, salLineId]);
+    await asPin(`SELECT app.issued_link_bank_line_once($1, $2, $3)`, [randomUUID(), loyerId, loyerLineId]);
+
+    // 4. bank_line_matches: non-payroll bank user sees ZERO matches on salLineId, sees loyerId on loyerLineId; owner sees salId!
+    const noPayMatches = await query<{ target_id: string }>(bankNoPayroll, `SELECT target_id::text FROM app.bank_line_matches($1)`, [salLineId]);
+    expect(noPayMatches).toEqual([]);
+    const loyerMatches = await query<{ target_id: string }>(bankNoPayroll, `SELECT target_id::text FROM app.bank_line_matches($1)`, [loyerLineId]);
+    expect(loyerMatches.map((r) => r.target_id)).toEqual([loyerId]);
+    const ownerMatches = await query<{ target_id: string }>(co.as('owner'), `SELECT target_id::text FROM app.bank_line_matches($1)`, [salLineId]);
+    expect(ownerMatches.map((r) => r.target_id)).toEqual([salId]);
+
+    // Write guard: non-payroll bank user CANNOT unlink salId
+    await expect(
+      query(bankNoPayroll, `SELECT app.issued_unlink_bank_line_once($1, $2, $3)`, [randomUUID(), salId, 'Tentative']),
+    ).rejects.toThrow('forbidden_role');
+  });
+
+  it('(d) always writes ledger_payroll_settlement_events even with ledger OFF and handles 1241 payroll carry-in + pre/post activation rejection', async () => {
+    const { co, asPin, book2 } = await setupMultiBankCompany('CarryIn 1241 Cheques SARL', false);
+    const todayIso = await val<string>(co.as('owner'), 'SELECT app.today()::text AS v');
+    const preStartDay = '2026-01-15';
+    const booksStart = '2026-02-01';
+
+    // 1. Hand over 2 payroll cheques while ledger is OFF!
+    const chqCarryId = await val<string>(co.as('owner'), 'SELECT app.issued_save($1::jsonb) AS v', [
+      JSON.stringify({
+        client_event_id: randomUUID(),
+        book_id: book2,
+        non_supplier_category: 'salaires',
+        payee_name: 'Salarié Pré-Start 1',
+        amount_centimes: 500_000,
+        words_lang: 'fr',
+        place: 'Casablanca',
+        issue_date: preStartDay,
+      }),
+    ]);
+    await asPin(`SELECT app.instrument_give($1,$2,'0020001',true,NULL,NULL)`, [randomUUID(), chqCarryId]);
+
+    const chqRejBeforeId = await val<string>(co.as('owner'), 'SELECT app.issued_save($1::jsonb) AS v', [
+      JSON.stringify({
+        client_event_id: randomUUID(),
+        book_id: book2,
+        non_supplier_category: 'salaires',
+        payee_name: 'Salarié Pré-Start Rejeté',
+        amount_centimes: 200_000,
+        words_lang: 'fr',
+        place: 'Casablanca',
+        issue_date: preStartDay,
+      }),
+    ]);
+    await asPin(`SELECT app.instrument_give($1,$2,'0020002',true,NULL,NULL)`, [randomUUID(), chqRejBeforeId]);
+
+    // Both MUST have written rows into public.ledger_payroll_settlement_events even though ledger is OFF!
+    const seRowsBefore = await db.asAdmin((q) =>
+      q<{ source_id: string; source_event: string; total_centimes: string }>(
+        `SELECT source_id::text, source_event, total_centimes::text
+           FROM public.ledger_payroll_settlement_events
+          WHERE company_id = $1
+          ORDER BY source_id, source_event`,
+        [co.co.companyId],
+      ),
+    );
+    expect(seRowsBefore).toHaveLength(2);
+
+    // Reject chqRejBeforeId while ledger is STILL OFF -> writes offsetting settlement row so 1241 carries 0 for it!
+    await asPin(`SELECT app.instrument_outcome($1,$2,'rejected',$3,NULL,NULL,'signature_non_conforme')`, [
+      randomUUID(),
+      chqRejBeforeId,
+      todayIso,
+    ]);
+
+    // Backdate those pre-start settlement events + given_at before booksStart so 1241 carry-in processes them
+    await db.asAdmin(async (q) => {
+      await q(`ALTER TABLE public.ledger_payroll_settlement_events DISABLE TRIGGER ledger_payroll_settlement_events_immutable`);
+      await q(
+        `UPDATE public.ledger_payroll_settlement_events SET event_date = $2::date WHERE company_id = $1`,
+        [co.co.companyId, preStartDay],
+      );
+      await q(`ALTER TABLE public.ledger_payroll_settlement_events ENABLE TRIGGER ledger_payroll_settlement_events_immutable`);
+      await q(`ALTER TABLE public.issued_instruments DISABLE TRIGGER USER`);
+      await q(
+        `UPDATE public.issued_instruments SET given_at = ($2::date + time '10:00') AT TIME ZONE 'Africa/Casablanca' WHERE company_id = $1`,
+        [co.co.companyId, preStartDay],
+      );
+      await q(`ALTER TABLE public.issued_instruments ENABLE TRIGGER USER`);
+    });
+
+    // Activate ledger at booksStart = 2026-02-01 (triggers 1241 carry_in:payroll!)
+    await query(co.as('owner'), `SELECT app.ledger_activate_once($1, $2::date, true)`, [randomUUID(), booksStart]);
+
+    // Carry-in MUST reflect ONLY chqCarryId (-500_000 on 4432 against opening_account 8900; chqRejBeforeId netted to 0!), and every other check diff = 0!
+    const checksAfterActivate = await query<{ code: string; expected_centimes: string; actual_centimes: string; diff_centimes: string }>(
+      co.as('owner'),
+      `SELECT code, expected_centimes::text, actual_centimes::text, diff_centimes::text FROM app.ledger_checks()`,
+    );
+    expect(checksAfterActivate.filter((r) => r.code !== 'opening_account' && Number(r.diff_centimes) !== 0)).toEqual([]);
+    expect(Number(checksAfterActivate.find((r) => r.code === 'opening_account')!.actual_centimes)).toBe(-500_000);
+    const payCheckAct = checksAfterActivate.find((r) => r.code === 'payroll_net_due');
+    expect(Number(payCheckAct!.expected_centimes)).toBe(-500_000);
+    expect(Number(payCheckAct!.actual_centimes)).toBe(-500_000);
+
+    // Now reject chqCarryId AFTER booksStart -> posts carry_in:payroll_reverse (Dr 8900 / Cr 4432), bringing 4432 back to 0!
+    await asPin(`SELECT app.instrument_outcome($1,$2,'rejected',$3,NULL,NULL,'absence_ou_insuffisance_provision')`, [
+      randomUUID(),
+      chqCarryId,
+      todayIso,
+    ]);
+
+    const carryRev = await db.asAdmin((q) =>
+      q<{ id: string; source_type: string; source_event: string }>(
+        `SELECT id::text, source_type, source_event
+           FROM public.ledger_entries
+          WHERE company_id = $1 AND source_type = 'ledger_carry_in' AND source_id = $2`,
+        [co.co.companyId, chqCarryId],
+      ),
+    );
+    expect(carryRev).toHaveLength(1);
+    expect(carryRev[0]!.source_event).toBe('carry_in:payroll_reverse');
+
+    // carry_in:payroll_reverse MUST be hidden from AI!
+    const hiddenCarry = (
+      await asAi<{ ids: string[] }>(co.as('owner'), `SELECT app._ledger_ai_hidden_entries($1) AS ids`, [co.co.companyId])
+    )[0]!.ids;
+    expect(hiddenCarry).toContain(carryRev[0]!.id);
+
+    // Every single ledger check (including payroll_net_due, cheques_issued, events_posted) MUST have diff_centimes = 0!
+    const checksAfterCarryRev = await query<{ code: string; expected_centimes: string; actual_centimes: string; diff_centimes: string }>(
+      co.as('owner'),
+      `SELECT code, expected_centimes::text, actual_centimes::text, diff_centimes::text FROM app.ledger_checks()`,
+    );
+    expect(checksAfterCarryRev.filter((r) => Number(r.diff_centimes) !== 0)).toEqual([]);
+    const payCheckFinal = checksAfterCarryRev.find((r) => r.code === 'payroll_net_due');
+    expect(Number(payCheckFinal!.expected_centimes)).toBe(0);
+    expect(Number(payCheckFinal!.actual_centimes)).toBe(0);
   });
 });
