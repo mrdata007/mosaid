@@ -1,0 +1,153 @@
+{
+ "id": "stock",
+ "title": {
+  "fr": "Le stock au téléphone",
+  "ar": "المخزون عبر الهاتف"
+ },
+ "steps": [
+  {
+   "img": {
+    "fr": "s3-1-fr.webp",
+    "ar": "s3-1-ar.webp"
+   },
+   "w": 585,
+   "h": 1266,
+   "hotspot": {
+    "x": 12.6,
+    "y": 74.1,
+    "w": 29.1,
+    "h": 5.2,
+    "ar": {
+     "x": 58.0,
+     "y": 74.6,
+     "w": 29.4,
+     "h": 5.2
+    }
+   },
+   "caption": {
+    "fr": "Dans une réception, touchez Scanner.",
+    "ar": "في الاستلام، المس زر المسح."
+   }
+  },
+  {
+   "img": {
+    "fr": "s3-2-fr.webp",
+    "ar": "s3-2-ar.webp"
+   },
+   "w": 585,
+   "h": 1266,
+   "hotspot": {
+    "x": 10.5,
+    "y": 33.2,
+    "w": 79.0,
+    "h": 20.5,
+    "ar": {
+     "x": 10.5,
+     "y": 33.2,
+     "w": 79.0,
+     "h": 20.5
+    }
+   },
+   "caption": {
+    "fr": "Visez le code-barres du carton avec la caméra du téléphone.",
+    "ar": "وجّه كاميرا الهاتف نحو الرمز الشريطي على الكرتونة."
+   }
+  },
+  {
+   "img": {
+    "fr": "s3-3-fr.webp",
+    "ar": "s3-3-ar.webp"
+   },
+   "w": 585,
+   "h": 1266,
+   "hotspot": {
+    "x": 10.5,
+    "y": 33.2,
+    "w": 79.0,
+    "h": 20.5,
+    "ar": {
+     "x": 10.5,
+     "y": 33.2,
+     "w": 79.0,
+     "h": 20.5
+    }
+   },
+   "caption": {
+    "fr": "L'article est reconnu et compté. Scannez le carton suivant.",
+    "ar": "تم التعرّف على المنتج واحتسابه. امسح الكرتونة التالية."
+   }
+  },
+  {
+   "img": {
+    "fr": "s3-4-fr.webp",
+    "ar": "s3-4-ar.webp"
+   },
+   "w": 585,
+   "h": 1266,
+   "hotspot": {
+    "x": 2.7,
+    "y": 93.8,
+    "w": 94.6,
+    "h": 5.0,
+    "ar": {
+     "x": 2.7,
+     "y": 93.8,
+     "w": 94.6,
+     "h": 5.0
+    }
+   },
+   "caption": {
+    "fr": "Un carton compte pour 12 pièces. Touchez Terminé.",
+    "ar": "الكرتونة تُحتسب 12 قطعة. المس «انتهيت»."
+   }
+  },
+  {
+   "img": {
+    "fr": "s3-5-fr.webp",
+    "ar": "s3-5-ar.webp"
+   },
+   "w": 585,
+   "h": 1266,
+   "hotspot": {
+    "x": 22.6,
+    "y": 19.0,
+    "w": 28.8,
+    "h": 5.2,
+    "ar": {
+     "x": 67.2,
+     "y": 19.0,
+     "w": 17.6,
+     "h": 5.2
+    }
+   },
+   "caption": {
+    "fr": "Les quantités sont dans la réception. Touchez Enregistrer.",
+    "ar": "الكميات صارت في الاستلام. المس «حفظ»."
+   }
+  },
+  {
+   "img": {
+    "fr": "s3-6-fr.webp",
+    "ar": "s3-6-ar.webp"
+   },
+   "w": 585,
+   "h": 1266,
+   "hotspot": {
+    "x": 6.2,
+    "y": 31.9,
+    "w": 16.8,
+    "h": 5.2,
+    "ar": {
+     "x": 77.0,
+     "y": 31.9,
+     "w": 16.8,
+     "h": 5.2
+    }
+   },
+   "caption": {
+    "fr": "C'est un brouillon : touchez Valider pour mettre le stock à jour.",
+    "ar": "هذه مسودة: المس «مصادقة» لتحديث المخزون."
+   }
+  }
+ ]
+}
