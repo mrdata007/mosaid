@@ -25,7 +25,8 @@
 --      accept / reject : stock.post (+ PIN, the op is stepUp) / partners.edit / drive.upload
 --    Each create is replay-safe on clientEventId (client_events kinds ai_draft_transfer / _partner / _filing).
 -- 3. auth.connector_draft_tools: the draft tool names auth.connector_begin_draft accepts (was a constant array in
---    0160 / 0223). Body otherwise exactly 0223. A later draft tool = one INSERT here, no restatement.
+--    0160 / 0223). Shared with 1301 (#324): CREATE TABLE IF NOT EXISTS, ON CONFLICT DO NOTHING, the same function
+--    body verbatim; either order (1301 then 1310, or 1310 alone) ends the same. A later draft tool = one INSERT.
 
 -- ---------------------------------------------------------------------------------------------
 -- 1. Table
@@ -480,7 +481,9 @@ CREATE FUNCTION app.ai_draft_reject(p_id uuid, p_reason text) RETURNS boolean
 -- 6. The draft tools the connector may run (auth.connector_begin_draft, body of 0223 with the list in a table)
 -- ---------------------------------------------------------------------------------------------
 
-CREATE TABLE auth.connector_draft_tools (
+-- Same table, shape and function body as 1301 (#324, sales drafts): every statement here is idempotent, so a fresh
+-- database (1301 first) and a database with 1310 alone end with the same table and the same function.
+CREATE TABLE IF NOT EXISTS auth.connector_draft_tools (
   tool text PRIMARY KEY CHECK (tool ~ '^[a-z][a-z_]{2,62}$')
 );
 ALTER TABLE auth.connector_draft_tools OWNER TO app_owner;
@@ -488,8 +491,10 @@ ALTER TABLE auth.connector_draft_tools ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON auth.connector_draft_tools FROM PUBLIC;
 INSERT INTO auth.connector_draft_tools (tool) VALUES
   ('creer_devis_brouillon'), ('creer_demande_de_prix_brouillon'), ('proposer_facture_fournisseur'), ('creer_demande_chantier'),
-  ('creer_reception_brouillon'), ('creer_transfert_brouillon'), ('proposer_classement_document'), ('creer_fiche_partenaire_brouillon');
+  ('creer_reception_brouillon'), ('creer_transfert_brouillon'), ('proposer_classement_document'), ('creer_fiche_partenaire_brouillon')
+ON CONFLICT DO NOTHING;
 
+-- Verbatim 1301 body (reads the table, no fixed list).
 CREATE OR REPLACE FUNCTION auth.connector_begin_draft(p_access_hash text, p_tool text, p_ops text[], p_fingerprint text, p_summary text,
                                            p_ip text, p_max_minute integer, p_max_day integer, p_company_max_day integer,
                                            p_drafts_minute integer, p_drafts_day integer,
@@ -505,8 +510,8 @@ CREATE OR REPLACE FUNCTION auth.connector_begin_draft(p_access_hash text, p_tool
     v_key text;
     v_state text;
     v_claim public.ai_tool_calls;
-    -- 1310: the list lives in auth.connector_draft_tools.
-    v_tools text[] := ARRAY(SELECT t.tool FROM auth.connector_draft_tools t ORDER BY t.tool);
+    -- 1301: one row per draft tool (auth.connector_draft_tools).
+    v_tools constant text[] := ARRAY(SELECT t.tool FROM auth.connector_draft_tools t ORDER BY t.tool);
   BEGIN
     IF p_tool IS NULL OR NOT (p_tool = ANY (v_tools)) OR p_fingerprint IS NULL OR p_fingerprint !~ '^[0-9a-f]{64}$' THEN
       RAISE EXCEPTION 'invalid_input';
