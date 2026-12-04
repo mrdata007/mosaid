@@ -8,11 +8,16 @@ export interface Db {
   exec(sql: string): Promise<void>;
   query<T>(sql: string, params?: unknown[]): Promise<T[]>;
   close(): Promise<void>;
+  /** PGlite only: the whole data directory as an uncompressed tar (test template cache). */
+  dumpDataDir?(): Promise<Blob>;
 }
 
-/** In-memory PGlite. Each call gives a fresh, empty database. */
-export async function openPglite(): Promise<Db> {
-  const pg = await PGlite.create();
+/**
+ * In-memory PGlite. Each call gives a fresh, empty database, or (tests) a copy of a saved data
+ * directory from PGlite's dumpDataDir() when `loadDataDir` is given.
+ */
+export async function openPglite(opts: { loadDataDir?: Blob } = {}): Promise<Db> {
+  const pg = await PGlite.create(opts.loadDataDir ? { loadDataDir: opts.loadDataDir } : {});
   return {
     async exec(sql) {
       await pg.exec(sql);
@@ -24,6 +29,7 @@ export async function openPglite(): Promise<Db> {
     async close() {
       await pg.close();
     },
+    dumpDataDir: () => pg.dumpDataDir('none'),
   };
 }
 

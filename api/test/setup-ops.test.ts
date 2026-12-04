@@ -434,6 +434,11 @@ const BODIES: Record<string, () => Promise<object>> = {
   'company.switch_cost_basis': async () => ({ clientEventId: randomUUID(), vatRecovered: 'yes' }),
   'company.cost_basis_switch_get': async () => ({}),
   'company.cost_basis_switch_lines': async () => ({}),
+  // 1086: owner transfer (unknown id -> not_found past the guard, zero side-effect on matrix/plan sweeps)
+  'company.owner_transfer_get': async () => ({}),
+  'company.owner_transfer_request': async () => ({ toUserId: randomUUID(), demoteRoleId: A.roleIds.admin }),
+  'company.owner_transfer_confirm': async () => ({ transferId: randomUUID() }),
+  'company.owner_transfer_cancel': async () => ({ transferId: randomUUID() }),
   'roles.list': async () => ({}),
   'roles.assignable': async () => ({}),
   'roles.create': async () => ({ name: `R ${uniq()}` }),
@@ -1120,6 +1125,9 @@ const BODIES: Record<string, () => Promise<object>> = {
   'issued.cancel': async () => ({ id: randomUUID(), reason: 'Annulation' }),
   'leaves.void': async () => ({ leafId: randomUUID(), state: 'spoiled', reason: 'Déchiré' }),
   'issued.document_reserved': async () => ({ documentId: randomUUID() }),
+  'issued.bank_line_candidates': async () => ({ id: randomUUID() }),
+  'issued.link_bank_line': async () => ({ clientEventId: randomUUID(), paperId: randomUUID(), lineId: randomUUID() }),
+  'issued.unlink_bank_line': async () => ({ clientEventId: randomUUID(), paperId: randomUUID(), reason: 'Erreur de ligne' }),
   'company.set_late_bill_days': async () => ({ firstDays: 60, secondDays: 120 }),
   // Bon de retour (0168)
   'delivery_returns.list': async () => ({ filters: ['posted'], groupBy: 'reason', search: { field: 'number', text: '1' } }),
@@ -1170,6 +1178,10 @@ const BODIES: Record<string, () => Promise<object>> = {
   'company.disable_voice_chat': async () => ({}),
   // Mosaid IA text chat (0850)
   'text_chat.status': async () => ({}),
+  // 1130: the sign-in gate, one text (the draft CGU of 1132), Paramètres > Documents acceptés
+  'terms.pending': async () => ({}),
+  'terms.text': async () => ({ kind: 'cgu', version: 1, lang: 'fr' }),
+  'terms.overview': async () => ({}),
   'company.enable_text_chat': async () => ({ noticeVersion: '2026-11-28' }),
   'company.disable_text_chat': async () => ({}),
   // AI connectors (0098)

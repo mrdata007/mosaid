@@ -332,9 +332,10 @@ describe('C8 HTTP endpoints and executor integration', () => {
   });
 
   it('registers all C8 ops in the payroll.* wall namespace', () => {
-    // 1171 (P1-12) added payroll.transfer_batch_void (the only C8 op with the PIN).
     expect(PAYROLL_C8_OPS.length).toBe(8);
-    expect(PAYROLL_C8_OPS.filter((op) => op.stepUp).map((op) => op.name)).toEqual(['payroll.transfer_batch_void']);
+    expect(PAYROLL_C8_OPS.filter((op) => op.stepUp).map((op) => op.name)).toEqual([
+      'payroll.advance_give', 'payroll.run_pay', 'payroll.transfer_batch_void',
+    ]);
     for (const op of PAYROLL_C8_OPS) {
       expect(isPayrollOp(op.name)).toBe(true);
       expect(REGISTRY.get(op.name)?.op).toBe(op);
@@ -620,7 +621,7 @@ describe('C8 HTTP endpoints and executor integration', () => {
   it('gives an advance via payroll.advance_give and streams a bilingual PDF receipt', async () => {
     const app = buildServer({ db: pool, config: testConfig({ filesMasterKey: MASTER }), sessions: exec.sessions, now: exec.now });
     try {
-      const adv = await runOp(exec, REGISTRY.get('payroll.advance_give')!, tokens.rh, {
+      const adv = await runOp(exec, REGISTRY.get('payroll.advance_give')!, tokens.rhFresh, {
         clientEventId: randomUUID(),
         employeeId: empVirementValid,
         amountCentimes: 50_000,

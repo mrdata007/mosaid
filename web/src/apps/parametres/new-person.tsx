@@ -16,7 +16,7 @@ import { ErrorState } from '../../views/states/states';
 import { normalizePhone, roleChoices, roleLabel, withoutPackRoles } from './logic';
 import { FacePicker, Field, uploadFace } from './ui';
 
-const REFUSALS = ['phone_taken', 'forbidden_role', 'draft_only_role', 'role_inactive'] as const;
+const REFUSALS = ['phone_taken', 'forbidden_role', 'owner_role_not_assignable', 'draft_only_role', 'role_inactive'] as const;
 
 export function NewPersonPage() {
   const { t } = useTranslation('parametres');

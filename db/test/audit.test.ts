@@ -62,6 +62,7 @@ export const AUDITED_TABLES = [
   'opportunities',
   'companies',
   'memberships',
+  'owner_transfers',
   'enrolled_devices',
   'document_counters',
   'employees',
@@ -158,6 +159,8 @@ export const AUDITED_TABLES = [
   'company_drive_retention',
   // 0110: voice consents (legal evidence: every agree / withdraw)
   'voice_consents',
+  // 1130: acceptances of the CGU / privacy / AI data / guidelines texts (legal evidence; IP hash and device masked)
+  'terms_acceptances',
   // 0115 inbox_items: audited by its own masked trigger since 0116 (app.tg_inbox_audit: note and
   // read fields never in clear), so not in this app.audit_row list (db/test/inbox-bin.test.ts).
   // 0097: sectors and AI switches (every change), AI corrections (deletes only)
@@ -206,6 +209,7 @@ export const AUDITED_TABLES = [
   'print_jobs',
   'issued_instruments',
   'issued_instrument_allocations',
+  'issued_instrument_bank_links',
   // plans
   'company_ai_doc_packs',
   'company_plan_tier_events',

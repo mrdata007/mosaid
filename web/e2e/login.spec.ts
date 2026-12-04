@@ -57,8 +57,8 @@ test('dark theme: the logo with the white word (indigo m) replaces the dark-ink 
   await page.emulateMedia({ colorScheme: 'dark' });
   await open(page);
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
-  await expect(page.locator('.mo-auth__logo--dark')).toBeVisible();
-  await expect(page.locator('.mo-auth__logo--light')).toBeHidden();
+  await expect(page.locator('.mo-logo--dark')).toBeVisible();
+  await expect(page.locator('.mo-logo--light')).toBeHidden();
   await expect(page.getByRole('img', { name: 'Mosaid' })).toHaveCount(1);
 });
 
