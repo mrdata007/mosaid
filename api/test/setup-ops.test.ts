@@ -106,6 +106,8 @@ beforeAll(async () => {
   run = await asOwner('SELECT app.create_production_run($1, 1)::text AS id', [prod.product]);
   // Payroll C2: the payroll ops answer by their guard only while the company switch is on.
   await asOwner('SELECT app.set_payroll_enabled(true)::text AS id');
+  // W5-2 (1190): cash forecast ops answer by their guard only while the company switch is on.
+  await asOwner('SELECT app.set_cash_forecast(true)::text AS id');
   pool = poolFor(t, 4);
   // Error lines only: a 500 then names its SQLSTATE (errCode) in the read-only test's message.
   app = buildServer({
@@ -373,6 +375,10 @@ const newSlip = () => asOwner('SELECT app.save_bank_deposit($1::jsonb)::text AS 
 const newCustomerPrice = async () =>
   asOwner('SELECT app.save_customer_price($1::jsonb)::text AS id', [JSON.stringify({ customer_id: await newCustomer(), item_id: cat.wood, price_centimes: 100 })]);
 
+// W5-2 (1190): fresh recurring item for update / archive probes.
+const newCashRecurring = () =>
+  asOwner(`SELECT app.cash_recurring_create($1, 'out', 100000, 'rent', 'monthly', 5, '2026-01-01'::date, NULL)::text AS id`, [`Loyer ${uniq()}`]);
+
 const BODIES: Record<string, () => Promise<object>> = {
   'me.permissions': async () => ({}),
   'me.company': async () => ({}),
@@ -383,6 +389,8 @@ const BODIES: Record<string, () => Promise<object>> = {
   'company.set_lock_confirmed_orders': async () => ({ on: false }),
   // on: payroll stays on for company A, so the payroll ops below are judged by their guard (C2)
   'company.set_payroll_enabled': async () => ({ on: true }),
+  // on: cash forecast stays on for company A, so W5-2 ops below are judged by their guard (1190)
+  'company.set_cash_forecast': async () => ({ on: true }),
   // W5-7 Customer portal (1250-1255): owner switch (PIN) + portal.manage ops
   'company.set_customer_portal': async () => ({ on: true }),
   'portal.contacts_list': async () => ({ customerId: customer }),
@@ -1413,6 +1421,31 @@ const BODIES: Record<string, () => Promise<object>> = {
   'finance_alerts.decide': async () => ({ clientEventId: randomUUID(), alertId: randomUUID(), status: 'vu' }),
   'finance_alerts.mute': async () => ({ clientEventId: randomUUID(), rule: 'A2_bill', supplierId: supplier, reason: 'Normal' }),
   'finance_alerts.unmute': async () => ({ clientEventId: randomUUID(), muteId: randomUUID() }),
+  // W5-2 Cash forecast (1190-1192)
+  'cash_forecast.get': async () => ({ days: 30 }),
+  'cash_recurring.list': async () => ({ includeInactive: false }),
+  'cash_recurring.create': async () => ({
+    label: `Loyer ${uniq()}`,
+    direction: 'out',
+    amountCentimes: 100000,
+    category: 'rent',
+    frequency: 'monthly',
+    dayOfMonth: 5,
+    startOn: '2026-01-01',
+    endOn: null,
+  }),
+  'cash_recurring.update': async () => ({
+    id: await newCashRecurring(),
+    label: `Loyer ${uniq()}`,
+    direction: 'out',
+    amountCentimes: 120000,
+    category: 'rent',
+    frequency: 'monthly',
+    dayOfMonth: 5,
+    startOn: '2026-01-01',
+    endOn: null,
+  }),
+  'cash_recurring.archive': async () => ({ id: await newCashRecurring(), active: false }),
   // W5-3 debt collection reminders (1200-1202; internal _manual_email_claim/_finish are called by POST /v1/collection/send-email only)
   'collection.settings_get': async () => ({}),
   'collection.settings_set': async () => ({ fields: { warnAfterDays: 7 } }),

@@ -91,6 +91,9 @@ export const READ_OPS = new Set([
   'enrolments.list',
   // 0790 (PWA install switch)
   'install_app.status',
+  // W5-2 (1190-1192) cash forecast reads
+  'cash_forecast.get',
+  'cash_recurring.list',
   'roles.list',
   'roles.assignable',
   'employees.faces',

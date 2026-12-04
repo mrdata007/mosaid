@@ -94,6 +94,7 @@ interface RealSentinels {
   instrumentBook: string;
   instrumentLeaf: string;
   issuedInstrument: string;
+  cashRecurring: string;
   payRun: string;
   notice: string;
   secretEmail: string;
@@ -139,6 +140,9 @@ const FAMILY_PROBES: readonly FamilyProbe[] = [
   { family: 'batches', op: 'batches.list', expect: 'own_200', payload: () => ({}) },
   { family: 'bills', op: 'bills.get', expect: 'foreign_empty', payload: (r) => ({ billId: r.bill }) },
   { family: 'cash', op: 'cash.registers', expect: 'own_200', payload: () => ({}) },
+  // W5-2 (1190-1192): the forecast is switched on for TEST in beforeAll so both ops reach their SQL.
+  { family: 'cash_forecast', op: 'cash_forecast.get', expect: 'own_200', payload: () => ({ days: 30 }) },
+  { family: 'cash_recurring', op: 'cash_recurring.list', expect: 'own_200', payload: () => ({ includeInactive: false }) },
   { family: 'chantiers', op: 'chantiers.get', expect: 'foreign_empty', payload: (r) => ({ projectId: r.chantier }) },
   { family: 'chatter', op: 'chatter.summary', expect: 'foreign_refuse', payload: (r) => ({ recordType: 'customer', recordId: r.customer }) },
   { family: 'checks', op: 'checks.waiting', expect: 'own_200', payload: () => ({}) },
@@ -428,6 +432,22 @@ const CROSS_TENANT_WRITES: readonly { op: string; payload: (r: RealSentinels) =>
   { op: 'devices.revoke', payload: (r) => ({ deviceId: r.deviceId }) },
   { op: 'employees.set_wage', payload: (r) => ({ employeeId: r.employee, hourlyCostCentimes: 1 }) },
   { op: 'bank_accounts.deactivate', payload: (r) => ({ clientEventId: randomUUID(), accountId: r.bankAccount }) },
+  // W5-2 (1190): REAL's recurring cash line must not be edited or archived from TEST.
+  {
+    op: 'cash_recurring.update',
+    payload: (r) => ({
+      id: r.cashRecurring,
+      label: 'Tampered',
+      direction: 'in',
+      amountCentimes: 1,
+      category: 'other',
+      frequency: 'monthly',
+      dayOfMonth: 1,
+      startOn: '2026-01-01',
+      endOn: null,
+    }),
+  },
+  { op: 'cash_recurring.archive', payload: (r) => ({ id: r.cashRecurring, active: false }) },
   { op: 'drive_documents.rename', payload: (r) => ({ id: r.driveDoc, name: 'Tampered' }) },
   { op: 'drive_documents.trash', payload: (r) => ({ id: r.driveDoc }) },
   { op: 'projects.update', payload: (r) => ({ projectId: r.project, fields: { description: 'Tampered' } }) },
@@ -670,6 +690,8 @@ describe('Gate 11 DB, op-family, MCP & clone-company isolation (PGlite / PG 16)'
       await q(`UPDATE public.companies SET construction_pack = true, plan_tier = 'marches' WHERE id = $1`, [testCo.co.companyId]);
     });
     await t.asUser(testCo.as('owner'), (q) => q('SELECT app.set_payroll_enabled(true)'));
+    // W5-2 (1190): cash forecast on for TEST so cash_forecast.* / cash_recurring.* reach their SQL under RLS.
+    await t.asUser(testCo.as('owner'), (q) => q('SELECT app.set_cash_forecast(true)'));
 
     // Synthetic company for defense-in-depth MCP isolation test (linked with MCP read+draft, then marked in app.test_companies).
     mcpTestCo = await seedInvoicing(t, 'Synthetic MCP Test Co (copie test)');
@@ -927,6 +949,14 @@ describe('Gate 11 DB, op-family, MCP & clone-company isolation (PGlite / PG 16)'
     const payRun = (await asRealOwner<{ id: string }>(`SELECT app.payroll_run_open_once($1, 2026, 1)::text AS id`, [randomUUID()]))[0]!.id;
     await asRealOwner(`SELECT app.payroll_run_compute($1)`, [payRun]);
 
+    // W5-2 (1190): a REAL recurring cash line with a sentinel label (cross-tenant write target + leak sentinel).
+    await asRealOwner(`SELECT app.set_cash_forecast(true)`);
+    const cashRecurring = (
+      await asRealOwner<{ id: string }>(
+        `SELECT app.cash_recurring_create('SENTINEL_RECURRING_9F2A', 'out', 4321000, 'rent', 'monthly', 5, '2026-01-01'::date, NULL)::text AS id`,
+      )
+    )[0]!.id;
+
     R = {
       companyId: rid,
       companyName: realName,
@@ -970,6 +1000,7 @@ describe('Gate 11 DB, op-family, MCP & clone-company isolation (PGlite / PG 16)'
       instrumentBook,
       instrumentLeaf,
       issuedInstrument,
+      cashRecurring,
       payRun,
       notice,
       secretEmail,
@@ -995,6 +1026,7 @@ describe('Gate 11 DB, op-family, MCP & clone-company isolation (PGlite / PG 16)'
         'SENTINEL_BUYER_9F2A',
         'SENTINEL_AIT_9F2A',
         'SENTINEL_AIP_9F2A',
+        'SENTINEL_RECURRING_9F2A',
       ],
       sentinelIds: [
         rid,
@@ -1032,6 +1064,7 @@ describe('Gate 11 DB, op-family, MCP & clone-company isolation (PGlite / PG 16)'
         bankAccount,
         instrumentBook,
         issuedInstrument,
+        cashRecurring,
         payRun,
       ],
     };

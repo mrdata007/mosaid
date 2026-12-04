@@ -41,7 +41,8 @@ describe('template roles from template_role_permissions (0019)', () => {
   // Counts: 13 / 14 at Task 1; each later task adds its own template rows (0024: partners.view and
   // partners.edit on office and admin; 0025: purchases.draft on office, the four purchases codes
   // on admin; 0028: the three sales codes on office and admin). 0036: admin = every catalogue code;
-  // office is legacy (kept by companies from before 0036; 23 codes + 2 W5-3 collection codes in 1200).
+  // office is legacy (kept by companies from before 0036; 23 codes + 2 W5-3 collection codes in 1200,
+  // + portal.manage in 1250, + cash_forecast.manage in 1190 -> 27 codes).
   it('seeds 15 roles with legacy office, no owner rows and every admin code except the 5 cost, 4 ledger, connector-link and 6 payroll codes', async () => {
     const roles = await t.asAdmin((q) =>
       q<{ n: number }>('SELECT count(*)::int AS n FROM company_roles WHERE company_id = $1', [A.companyId]),
@@ -58,7 +59,7 @@ describe('template roles from template_role_permissions (0019)', () => {
       ).map((r) => r.c);
     const office = await codes('office');
     expect(sorted(office)).toEqual(sorted(TEMPLATE_ROLES.office));
-    expect(office.length).toBe(13 + 12 + 1);
+    expect(office.length).toBe(13 + 12 + 1 + 1);
     const payrollCodes = PERMISSION_CODES.filter((code) => code.startsWith('payroll.'));
     expect(payrollCodes).toHaveLength(6);
     const excluded = new Set([
@@ -79,8 +80,9 @@ describe('template roles from template_role_permissions (0019)', () => {
     // for admin. Migration 0991 adds two rights to the supplier-payment templates.
     // Migration 1250 (W5-7) adds portal.manage to admin & office templates (+1).
     // Migration 1200 adds two debt-collection reminder rights (collection.view, collection.send).
+    // Migration 1190 adds cash_forecast.manage (1 right).
     // Migration 1221 (W5-5c) adds inbox.manage (template: admin; owner has all) (+1).
-    expect(PERMISSION_CODES).toHaveLength(82 + payrollCodes.length + 2 + 2 + 1 + 1);
+    expect(PERMISSION_CODES).toHaveLength(82 + payrollCodes.length + 2 + 2 + 1 + 1 + 1);
     expect(admin).toHaveLength(PERMISSION_CODES.length - excluded.size);
     expect(await codes('owner')).toEqual([]);
     for (const role of ROLES.filter((r) => r !== 'owner')) {

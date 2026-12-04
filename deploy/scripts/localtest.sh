@@ -25,6 +25,10 @@ export MOSAID_ENV_FILE="$LT/test.env"
 export MOSAID_COMPOSE_EXTRA="$DEPLOY/test/compose.localtest.yml"
 export DRILL_PROJECT="${DRILL_PROJECT:-$MOSAID_PROJECT-drill}"
 export MOSAID_FAKEBOX="${MOSAID_FAKEBOX:-mosaid-localtest-fakebox-$SUFFIX}"
+if [[ "$MOSAID_PROJECT" == mosaid || "$DRILL_PROJECT" == mosaid || "$MOSAID_PROJECT" == "$DRILL_PROJECT" ]]; then
+  echo "the rehearsal needs two separate test projects" >&2
+  exit 1
+fi
 free_port() { node -e "const s=require('net').createServer().listen(0,()=>{console.log(s.address().port);s.close()})"; }
 HTTP_PORT="${HTTP_PORT:-$(free_port)}"
 HTTPS_PORT="${HTTPS_PORT:-$(free_port)}"
@@ -50,6 +54,7 @@ cleanup() {
 trap cleanup EXIT
 
 step "1. test env + keys"
+umask 077
 rm -rf "$LT"; mkdir -p "$LT"
 rnd() { node -e "console.log(require('crypto').randomBytes(32).toString('$1'))"; }
 cat > "$MOSAID_ENV_FILE" <<EOF
@@ -58,7 +63,8 @@ APP_DOMAIN=app.mosaid.localhost
 API_DOMAIN=api.mosaid.localhost
 MCP_DOMAIN=mcp.mosaid.localhost
 ADMIN_DOMAIN=admin.mosaid.localhost
-ADMIN_ORIGIN=https://admin.mosaid.localhost:18443
+PORTAL_DOMAIN=portail.mosaid.localhost
+ADMIN_ORIGIN=https://admin.mosaid.localhost:$HTTPS_PORT
 ADMIN_ALLOW_IPS=
 ACME_EMAIL=localtest@example.invalid
 WEB_ORIGINS=https://app.mosaid.localhost:$HTTPS_PORT
@@ -98,7 +104,7 @@ step "2b. update path: a NOLOGIN role added AFTER the first install (deploy/role
 # Simulates a later migration that needs a new role: erp_migrator has no CREATEROLE, so only the
 # superuser "roles" step (run by `up` / `restart` before the migrations) can create it.
 psql_su() { "${DC[@]}" exec -T db psql -X -At -h 127.0.0.1 -U postgres -d erp -v ON_ERROR_STOP=1 "$@"; }
-sed "s/'app_mailer'\]/'app_mailer', 'app_lt_future']/; s/app_mailer TO erp_migrator/app_mailer, app_lt_future TO erp_migrator/" "$DEPLOY/roles.sql" > "$LT/roles-future.sql"
+sed "/FROM unnest(ARRAY\[/s/\]) AS r/, 'app_lt_future']) AS r/; /^SELECT 'GRANT app_owner,/s/ TO erp_migrator/, app_lt_future TO erp_migrator/" "$DEPLOY/roles.sql" > "$LT/roles-future.sql"
 grep -q app_lt_future "$LT/roles-future.sql" || { echo "  test setup: roles-future.sql was not built"; exit 1; }
 [[ -z "$(psql_su -c "SELECT 1 FROM pg_roles WHERE rolname='app_lt_future'")" ]] || { echo "  role already there: bad start"; exit 1; }
 echo "  erp_migrator can create a role itself? (must be no)"
@@ -134,8 +140,8 @@ sheet="$("$DEPLOY/mosaid.sh" staff create --email localtest@example.invalid --na
 echo "$sheet" | grep -v 'temporary password' || true
 tmp_pw="$(echo "$sheet" | sed -n 's/.*temporary password[^:]*: *//p' | tr -d '\r' | head -n 1)"
 [[ -n "$tmp_pw" ]] || { echo "  no temporary password printed"; exit 1; }
-A=https://admin.mosaid.localhost:18443
-login="$(curl -sS -k -m 20 --resolve admin.mosaid.localhost:18443:127.0.0.1 -D - -o /dev/null -w '%{http_code}' \
+A=https://admin.mosaid.localhost:$HTTPS_PORT
+login="$(curl -sS -k -m 20 --resolve "admin.mosaid.localhost:$HTTPS_PORT:127.0.0.1" -D - -o /dev/null -w '%{http_code}' \
   -H "origin: $A" -H 'x-mosaid-admin: 1' -H 'content-type: application/json' \
   --data-binary @- "$A/admin/v1/login" <<<"{\"email\":\"localtest@example.invalid\",\"password\":\"$tmp_pw\"}")"
 if [[ "$login" == *"__Host-mo_adm="* && "${login: -3}" == 200 ]]; then
@@ -149,17 +155,24 @@ seed="$("$DEPLOY/mosaid.sh" seed-demo)"
 echo "$seed" | grep -v 'erp-enrol:\|enrol#' || true
 code="$(echo "$seed" | grep -o 'erp-enrol:[A-Za-z0-9_-]*' | cut -d: -f2)"
 files="$("${DC[@]}" run --rm -T ops node /srv/deploy/seed-files.mjs "$code")"
-DRILL_TOKEN="$(echo "$files" | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>console.log(JSON.parse(s).token))")"
-DRILL_FILE_ID="$(echo "$files" | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>console.log(JSON.parse(s).driveFileId))")"
-DRILL_FILE_SHA256="$(echo "$files" | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>console.log(JSON.parse(s).driveSha256))")"
+json_field() { node -e 'const v=JSON.parse(require("node:fs").readFileSync(0,"utf8"))[process.argv[1]]; if(typeof v!=="string" || !v) process.exit(1); console.log(v)' "$1"; }
+DRILL_TOKEN="$(json_field token <<< "$files")"
+DRILL_DOCUMENT_ID="$(json_field documentId <<< "$files")"
+DRILL_FILE_ID="$(json_field driveFileId <<< "$files")"
+DRILL_FILE_SHA256="$(json_field driveSha256 <<< "$files")"
+export DRILL_TOKEN DRILL_DOCUMENT_ID
 echo "uploaded: 1 catalog photo + Drive file $DRILL_FILE_ID (sha256 $DRILL_FILE_SHA256)"
 
 step "5. nightly backup job"
 "$DEPLOY/mosaid.sh" backup
+first_dump="$(docker run --rm -v "$MOSAID_FAKEBOX":/remote:ro "$OPS" cat /remote/drive/manifest.json | json_field databaseDump)"
+[[ "$first_dump" =~ ^mosaid-[0-9]{8}T[0-9]{6}Z\.dump\.age$ ]]
 echo "fake box content:"
 docker run --rm -v "$MOSAID_FAKEBOX":/remote "$OPS" sh -c 'cd /remote && find . -type f | sort | sed "s/^/  /"'
 echo "plain text in the box? (must be empty):"
-docker run --rm -v "$MOSAID_FAKEBOX":/remote "$OPS" sh -c 'grep -rl "essai de restauration\|Atelier\|PGDMP" /remote || echo "  none"'
+docker run --rm -v "$MOSAID_FAKEBOX":/remote:ro "$OPS" sh -c '
+  if grep -rlE "essai de restauration|Atelier|PGDMP" /remote; then exit 1; else rc=$?; fi
+  [ "$rc" -eq 1 ] && echo "  none"'
 
 step "5a. dead-man check right after a good backup"
 "$DEPLOY/mosaid.sh" check-backup
@@ -169,17 +182,64 @@ if "${DC[@]}" run --rm -T -e BACKUP_MAX_AGE_HOURS=0 ops /srv/deploy/check-backup
 fi
 echo "  dead-man check fires on a stale backup (limit 0 h): ok"
 
+step "5a.2. second dated backup after a new Drive document version"
+later="$("${DC[@]}" run --rm -T -e DRILL_TOKEN -e DRILL_DOCUMENT_ID ops node /srv/deploy/seed-files.mjs --next-version)"
+later_file="$(json_field driveFileId <<< "$later")"
+later_sha="$(json_field driveSha256 <<< "$later")"
+[[ "$later_file" != "$DRILL_FILE_ID" && "$later_sha" != "$DRILL_FILE_SHA256" ]]
+"$DEPLOY/mosaid.sh" backup
+second_dump="$(docker run --rm -v "$MOSAID_FAKEBOX":/remote:ro "$OPS" cat /remote/drive/manifest.json | json_field databaseDump)"
+[[ "$second_dump" =~ ^mosaid-[0-9]{8}T[0-9]{6}Z\.dump\.age$ && "$second_dump" != "$first_dump" ]]
+
 step "5b. a failing backup raises the alert (no backup box set; a local webhook receiver)"
 "${DC[@]}" run --rm -T -e BACKUP_REMOTE= -e ALERT_WEBHOOK_URL=http://127.0.0.1:9999/hook ops bash -c '
-  node -e "const s=require(\"http\").createServer((q,r)=>{let b=\"\";q.on(\"data\",d=>b+=d).on(\"end\",()=>{console.log(\"  webhook received: \"+b);r.end(\"ok\");s.close()})}).listen(9999);setTimeout(()=>process.exit(1),60000)" &
+  node -e "const timeout=setTimeout(()=>process.exit(1),60000);
+    const s=require(\"node:http\").createServer((q,r)=>{let b=\"\";q.on(\"data\",d=>b+=d).on(\"end\",()=>{
+      if(!JSON.parse(b).text.includes(\"Mosaid backup FAILED\")) process.exit(1);
+      console.log(\"  backup failure received by the test webhook\");r.end(\"ok\");s.close();clearTimeout(timeout)
+    })}).listen(9999)" &
+  receiver=$!
   sleep 1
   /srv/deploy/backup.sh >/dev/null 2>&1; code=$?
-  wait
+  wait "$receiver" || exit 1
   echo "  backup exit code: $code (expected 1)"
   [ "$code" = 1 ]'
 
+step "5c. a missing Drive file still leaves a verifiable database dump on both volumes"
+# Add a new catalog row to the synthetic source without putting its file on disk.
+MISSING_FILE_ID="$(psql_su -q -c "INSERT INTO public.files (id, company_id, kind, mime, bytes, sha256, created_by)
+  SELECT gen_random_uuid(), company_id, kind, mime, bytes, sha256, created_by
+    FROM public.files WHERE kind = 'catalog' LIMIT 1 RETURNING id")"
+[[ "$MISSING_FILE_ID" =~ ^[0-9a-f-]{36}$ ]]
+export MISSING_FILE_ID
+"${DC[@]}" run --rm -T -e MISSING_FILE_ID ops bash -s <<'CHECK'
+set -euo pipefail
+before="$(sha256sum /backup/drive/manifest.json /remote/drive/manifest.json)"
+last_good="$(cat /backup/last-ok)"
+if /srv/deploy/backup.sh; then
+  echo "backup should have reported the missing Drive file" >&2
+  exit 1
+fi
+read -r result stamp _ < /backup/last-status
+[[ "$result" == failed && "$stamp" =~ ^[0-9]{8}T[0-9]{6}Z$ ]]
+name="mosaid-$stamp.dump.age"
+(cd /backup/db && sha256sum -c "$name.sha256")
+(cd /remote/db/paired && sha256sum -c "$name.sha256")
+cmp "/backup/db/$name.sha256" "/remote/db/paired/$name.sha256"
+[[ ! -e "/backup/db/$name.manifest.json" && ! -e "/remote/db/paired/$name.manifest.json" ]]
+node -e 'const report = JSON.parse(require("node:fs").readFileSync(process.argv[1]));
+  if (!report.missing.includes(process.env.MISSING_FILE_ID)) process.exit(1)' "/backup/db/$name.report.json"
+[[ "$(sha256sum /backup/drive/manifest.json /remote/drive/manifest.json)" == "$before" ]]
+[[ "$(cat /backup/last-ok)" == "$last_good" ]]
+echo "missing Drive file reported, local and off-site database checksums match, prior pair retained"
+CHECK
+
 step "6. restore drill (separate project $DRILL_PROJECT)"
+# Release the source project's network. The fresh project can reach only the shared backup box.
+"${DC[@]}" --profile ops down
 export DRILL_TOKEN DRILL_FILE_ID DRILL_FILE_SHA256
-AGE_IDENTITY_FILE="$LT/backup-key.txt" "$HERE/restore-drill.sh"
+export AGE_IDENTITY_FILE="$LT/backup-key.txt"
+RESTORE_DUMP="$first_dump" DRILL_EXPECT_VERSION=1 "$HERE/restore-drill.sh"
+RESTORE_DUMP= DRILL_EXPECT_VERSION=2 DRILL_FILE_ID="$later_file" DRILL_FILE_SHA256="$later_sha" "$HERE/restore-drill.sh"
 
 step "LOCAL TEST PASSED"

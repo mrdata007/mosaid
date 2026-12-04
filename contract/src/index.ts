@@ -144,6 +144,10 @@ export * from './ops/finance.js';
 import { PORTAL_OPS } from './ops/portal.js';
 export * from './ops/portal.js';
 
+// W5-2 Cash forecast (1190-1192)
+import { CASH_FORECAST_OPS } from './ops/cash-forecast.js';
+export * from './ops/cash-forecast.js';
+
 // W5-3 Debt collection reminders (1200-1203)
 import { COLLECTION_OPS } from './ops/collection.js';
 export * from './ops/collection.js';
@@ -187,6 +191,8 @@ export const ALL_OPS: readonly OpDef[] = [...CORE_OPS, ...AUTH_OPS, ...PEOPLE_OP
   companyOnboardingGet, companySetOnboarding,
   // Finance agent V1
   ...FINANCE_OPS,
+  // W5-2 Cash forecast (1190-1192)
+  ...CASH_FORECAST_OPS,
   // Mosaid IA text chat (0850)
   ...TEXT_CHAT_OPS,
   // W5-7 Customer portal company-side ops (1250-1255)

@@ -76,6 +76,30 @@ describe('drive restore (all files)', () => {
     expect(again.checksum).toBe(r.checksum);
   });
 
+  it('replaces a later ciphertext and leaves the destination untouched if another archived blob is damaged', async () => {
+    const b = await makeBackup(master);
+    const dst = freshDir();
+    const destinationDrive = join(dst, b.companyId, b.driveId);
+    const destinationPhoto = join(dst, b.companyId, b.photoId);
+    await restoreAll(b.out, dst, master);
+    const laterCiphertext = await seal(Buffer.from('later encrypted version'), newDataKey(), b.driveId);
+    const laterPhoto = Buffer.from('later photo');
+    writeFileSync(destinationDrive, laterCiphertext);
+    writeFileSync(destinationPhoto, laterPhoto);
+
+    const archivedPhoto = join(b.out, 'files', b.companyId, b.photoId);
+    const good = readFileSync(archivedPhoto);
+    writeFileSync(archivedPhoto, Buffer.from('invalid archive'));
+    await expect(restoreAll(b.out, dst, master)).rejects.toThrow();
+    expect(readFileSync(destinationDrive)).toEqual(laterCiphertext);
+    expect(readFileSync(destinationPhoto)).toEqual(laterPhoto);
+
+    writeFileSync(archivedPhoto, good);
+    expect(await restoreAll(b.out, dst, master)).toMatchObject({ restored: 2, present: 0 });
+    expect(readFileSync(destinationDrive)).toEqual(b.driveSealed);
+    expect(readFileSync(destinationPhoto)).toEqual(b.photoPlain);
+  });
+
   it('a wrong master key stops before anything is written', async () => {
     const b = await makeBackup(master);
     const dst = freshDir();

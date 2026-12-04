@@ -8,8 +8,9 @@
 #   AGE_IDENTITY_FILE  Ali's PRIVATE backup key file (age-keygen output). Read here, handed to the
 #                      restore container through its environment for this run only, never stored.
 # Optional: DRILL_TOKEN + DRILL_FILE_ID + DRILL_FILE_SHA256 = also download that Drive file through
-#           the restored API with a session that was in the backup (local test). DRILL_KEEP=1 = leave
-#           the drill project running (remove later: docker compose -p mosaid-drill down -v).
+#           the restored API. RESTORE_DUMP selects the encrypted dump by its file name.
+#           DRILL_DOCUMENT_ID + DRILL_EXPECT_VERSION check which version is current in the restored catalog.
+#           DRILL_KEEP=1 leaves the drill project running (remove later: docker compose -p mosaid-drill down -v).
 # Steps and checks: deploy/scripts/ops/restore.sh (dump sha256, row counts, Drive sha256, files
 # table == files checksum) + migrations "up to date" + API healthy as erp_api + /healthz.
 set -euo pipefail
@@ -42,7 +43,7 @@ log "start (project $PROJECT, fresh volumes)"
 "${DC[@]}" up -d --wait db
 log "fresh database ready"
 
-"${DC[@]}" run --rm -T -e AGE_IDENTITY ops /srv/deploy/restore.sh
+"${DC[@]}" run --rm -T -e AGE_IDENTITY -e RESTORE_DUMP ops /srv/deploy/restore.sh
 
 "${DC[@]}" up -d --wait api
 log "migrations on the restored database: $("${DC[@]}" logs --no-log-prefix migrate | tail -n 1)"
@@ -53,15 +54,27 @@ log "healthz: $health"
 
 if [[ -n "${DRILL_TOKEN:-}" && -n "${DRILL_FILE_ID:-}" ]]; then
   export DRILL_TOKEN DRILL_FILE_ID DRILL_FILE_SHA256
-  got="$("${DC[@]}" run --rm -T -e DRILL_TOKEN -e DRILL_FILE_ID ops node -e "
+  got="$("${DC[@]}" run --rm -T -e DRILL_TOKEN -e DRILL_FILE_ID -e DRILL_DOCUMENT_ID -e DRILL_EXPECT_VERSION ops node -e "
     (async () => {
-      const r = await fetch('http://api:8080/v1/files/' + process.env.DRILL_FILE_ID, { headers: { authorization: 'Bearer ' + process.env.DRILL_TOKEN } });
+      const headers = { authorization: 'Bearer ' + process.env.DRILL_TOKEN };
+      if (process.env.DRILL_EXPECT_VERSION) {
+        const doc = await fetch('http://api:8080/v1/op/drive_documents.get', {
+          method: 'POST', headers: { ...headers, 'content-type': 'application/json' },
+          body: JSON.stringify({ id: process.env.DRILL_DOCUMENT_ID }),
+        });
+        const { data } = await doc.json();
+        if (!doc.ok || data?.currentVersion !== Number(process.env.DRILL_EXPECT_VERSION) || data.fileId !== process.env.DRILL_FILE_ID) {
+          throw new Error('restored Drive document version differs');
+        }
+      }
+      const r = await fetch('http://api:8080/v1/files/' + process.env.DRILL_FILE_ID, { headers });
       const b = Buffer.from(await r.arrayBuffer());
       console.log(r.status + ' ' + require('node:crypto').createHash('sha256').update(b).digest('hex'));
     })();
   " 2>/dev/null || true)"
   if [[ "$got" == "200 ${DRILL_FILE_SHA256:-}" ]]; then
     log "Drive file $DRILL_FILE_ID downloaded through the restored API, sha256 matches"
+    if [[ -n "${DRILL_EXPECT_VERSION:-}" ]]; then log "restored Drive document is at version $DRILL_EXPECT_VERSION"; fi
   else
     log "FAILED: Drive file through the restored API -> $got"
     exit 1

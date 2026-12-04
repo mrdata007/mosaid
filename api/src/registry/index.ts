@@ -71,6 +71,8 @@ import { ONBOARDING_WELCOME_ENTRIES } from './onboarding-welcome.js';
 import { COMPANY_ONBOARDING_ENTRIES } from './company-onboarding.js';
 // Finance agent V1 (0706-0710)
 import { FINANCE_ENTRIES } from './finance.js';
+// W5-2 Cash forecast (1190-1192)
+import { CASH_FORECAST_ENTRIES } from './cash-forecast.js';
 // Installable web app / PWA (0790)
 import { INSTALL_APP_ENTRIES } from './install-app.js';
 // W5-7 Customer portal company-side ops (1250-1255)
@@ -150,6 +152,8 @@ export const REGISTRY: ReadonlyMap<string, RegistryEntry> = toRegistry([
   ...COMPANY_ONBOARDING_ENTRIES,
   // Finance agent V1
   ...FINANCE_ENTRIES,
+  // W5-2 Cash forecast (1190-1192)
+  ...CASH_FORECAST_ENTRIES,
   // Installable web app / PWA (0790)
   ...INSTALL_APP_ENTRIES,
   // W5-7 Customer portal company-side ops (1250-1255)

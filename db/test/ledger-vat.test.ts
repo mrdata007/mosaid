@@ -490,6 +490,17 @@ describe('deductible VAT', () => {
     await expectLedgerClean(t, owner(N));
   });
 
+  it('P1-16: a paid bill with a line marked vat_unverified carries that flag on the relevé; another bill does not', async () => {
+    const N = await fresh({ booksStart: '2025-03-01' });
+    const plain = await bill(N, 72000, 12000, '2025-03-05');
+    const marked = await bill(N, 36000, 6000, '2025-03-06', [{ description: 'Ligne a verifier', line_total_centimes: 36000, vat_centimes: 6000, vat_rate_bp: 2000, vat_unverified: true }]);
+    await pay(N, plain, 72000, '2025-03-20');
+    await pay(N, marked, 36000, '2025-03-21');
+    const rel = await t.asUser(owner(N), (q) => q<{ invoice_no: string; flag: string | null; vat: string }>(
+      `SELECT invoice_no, flag, vat_centimes::text AS vat FROM app.ledger_vat_deductions(2025, 3) ORDER BY order_no`));
+    expect(rel.map((r) => [r.flag, r.vat])).toEqual([[null, '12000'], ['vat_unverified', '6000']]);
+  });
+
   it('basis ttc company: no deductible lines at all', async () => {
     const T = await fresh({ basis: 'ttc', booksStart: '2025-03-01' });
     const b = await bill(T, 72000, 12000, '2025-03-05');

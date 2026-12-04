@@ -361,12 +361,17 @@ Commandes / commands (`deploy/mosaid.sh`, fichier des secrets par défaut `/etc/
 
 1. **Base** : `pg_dump` (en `erp_migrator`) chiffré à la volée avec `age` vers la clé **publique**
    `AGE_RECIPIENT`. Le dump en clair ne touche jamais un disque. Seule la clé privée d'Ali l'ouvre.
-   Fichier `mosaid-<date>.dump.age` + son `.sha256`.
-2. **Drive** : `drive-backup export` (fichiers restent chiffrés par la clé maître ; photos et PDF
-   chiffrés à la sortie). Le manifeste porte les clés d'entreprise emballées : avec la clé maître
-   seule, les fichiers reviennent ; noms et dossiers viennent du dump.
-3. **Hors du serveur** : `rclone copy` des deux vers `BACKUP_REMOTE` (n'importe quel fournisseur :
-   SFTP, S3, WebDAV ; aucun choisi).
+   Le dump `mosaid-<date>.dump.age` et son `.sha256` sont conservés dans `/backup/db/` et copiés
+   en premier dans `db/paired/` sur la boîte, même si la vérification du Drive échoue.
+2. **Drive**. `drive-backup export-pair` lit le catalogue dans le même instantané PostgreSQL que
+   `pg_dump --snapshot`. Les documents restent chiffrés. Les photos et PDF sont chiffrés à la
+   copie. Le manifeste contient les clés d’entreprise enveloppées et l’empreinte de chaque fichier.
+3. **Hors du serveur**. Après le dump et sa somme de contrôle, `rclone` copie les fichiers chiffrés
+   et dépose `db/paired/<dump>.manifest.json` à côté du dump. La copie locale se trouve dans
+   `/backup/db/<dump>.manifest.json`. Chaque manifeste daté suit la durée de conservation du dump.
+   Le dernier fichier publié, `drive/manifest.json`, désigne la paire vérifiée par défaut.
+   Si un fichier manque ou est corrompu, `/backup/db/<dump>.report.json` en donne l’identifiant, l’alerte
+   se déclenche et le manifeste désigne toujours la paire précédente.
 4. **Rétention** : dumps gardés `BACKUP_KEEP_LOCAL_DAYS` (7) jours sur le serveur,
    `BACKUP_KEEP_REMOTE_DAYS` (30) jours sur la boîte. La copie Drive n'est jamais élaguée.
 5. **Alerte** si une étape échoue (export terminé avec un code différent de 0, fichiers manquants
@@ -425,13 +430,23 @@ Verdict D1 : base + fichiers, sur une deuxième machine) :
 cp deploy/mosaid.env.example ~/drill.env   # remplir : FILES_MASTER_KEY (copie d'Ali), BACKUP_REMOTE + RCLONE_CONFIG_BOX_*,
                                           # domaines, ACME_EMAIL, mots de passe base (n'importe lesquels), PIN_PEPPER (copie)
 chmod 600 ~/drill.env
-MOSAID_ENV_FILE=~/drill.env deploy/mosaid.sh up      # seulement pour construire les images ; puis: deploy/mosaid.sh stop
+docker compose --env-file ~/drill.env -f deploy/docker-compose.prod.yml --profile ops build ops api
 MOSAID_ENV_FILE=~/drill.env AGE_IDENTITY_FILE=~/mosaid-keys/backup-key.txt deploy/scripts/restore-drill.sh
 ```
 
-Le drill, dans un projet séparé `mosaid-drill` (jamais la base en service) : base neuve -> dernier
-dump de la boîte, sha256 vérifié -> déchiffré avec la clé privée directement dans `pg_restore`
-(en `erp_migrator`, refuse une base non vide) -> **nombre de lignes par table = celui du dump** ->
+Sur la machine d’exercice, construisez l’image `ops` avec la version du code qui a produit la
+sauvegarde, ou une version qui prend en charge le même manifeste. Dans le projet séparé
+`mosaid-drill`, le script lit `drive/manifest.json` et récupère le dump nommé et son `.sha256`
+dans `db/paired/`. Pour un ancien manifeste sans `databaseDump`, il choisit le dernier dump
+dans `db/`. Pour choisir une nuit, passez `RESTORE_DUMP=mosaid-AAAAMMJJTHHMMSSZ.dump.age` à la
+commande d’exercice. Le script lit le manifeste daté de ce dump et récupère les versions de fichiers
+qu’il désigne. Pour une sauvegarde antérieure aux manifestes datés, la restauration exige un
+manifeste dont les fichiers et les clés correspondent aux données de l’archive. Si une version
+manque ou si les empreintes diffèrent, le script s’arrête avant toute écriture dans la base cible.
+Un dump seul reste utilisable pour récupérer la base.
+
+Le script vérifie le sha256, déchiffre le dump directement dans `pg_restore` (en `erp_migrator`,
+sur une base vide) puis vérifie le **nombre de lignes par table** par rapport au dump. Il poursuit avec la
 copie Drive de la boîte -> chaque fichier déchiffré et vérifié (sha256) -> **somme de contrôle :
 table `files` restaurée = fichiers restaurés** -> migrations "up to date" -> API démarre en
 `erp_api`, la clé maître ouvre les clés restaurées -> `/healthz` OK. Il finit par
