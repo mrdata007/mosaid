@@ -243,6 +243,57 @@ describe('duplicates and the HR wall', () => {
   });
 });
 
+describe('site stores and crash replay', () => {
+  it('a transfer proposal touching a site store hidden from the viewer is never listed, read or decided by them (as the stock screens)', async () => {
+    const site = async (name: string) => {
+      const id = String(((await ownerOp('chantiers.create', { clientEventId: randomUUID(), name, siteMode: 'suivi', lots: [] })).body.data as { id: string }).id);
+      const store = String(((await ownerOp('chantiers.get', { projectId: id })).body.data as { siteLocationId: string }).siteLocationId);
+      return { id, store };
+    };
+    const a = await site('Villa Anfa');
+    const b = await site('Pont Sebou');
+    expect((await ownerOp('chantiers.set_members', { projectId: a.id, members: [{ userId: A.userIds.chef_chantier, role: 'chef' }] })).status).toBe(200);
+    const draftTo = async (store: string) =>
+      String(((await ownerOp('ai_drafts.transfer_create', { clientEventId: randomUUID(), fromLocationId: C.warehouse, toLocationId: store, lines: [{ itemId: C.wood, qtyBase: 1 }] })).body.data as { id: string }).id);
+    const toA = await draftTo(a.store);
+    const toB = await draftTo(b.store);
+    const chief: UserCtx = { userId: A.userIds.chef_chantier, companyId: A.companyId };
+    const asChief = async <T,>(sql: string, params: unknown[]) => (await t.asUser(chief, (q) => q<{ v: T }>(sql, params)))[0]!.v;
+    const listed = (await asChief<{ id: string }[]>(`SELECT app.ai_drafts_list('proposed') AS v`, [])).map((d) => d.id);
+    expect([listed.includes(toA), listed.includes(toB)]).toEqual([true, false]);
+    expect(await asChief(`SELECT app.ai_draft_get($1) AS v`, [toB])).toBeNull();
+    await expect(asChief(`SELECT app.ai_draft_reject($1, NULL) AS v`, [toB])).rejects.toThrow('not_found');
+    await expect(asChief(`SELECT app.ai_draft_transfer_create(gen_random_uuid(), $1, $2, $3::jsonb, NULL) AS v`, [C.warehouse, b.store, JSON.stringify([{ item_id: C.wood, qty_base: 1 }])])).rejects.toThrow('not_found');
+    // The owner (not site-scoped) still sees both.
+    const ownerList = ((await ownerOp('ai_drafts.list', {})).body.data as { id: string }[]).map((d) => d.id);
+    expect([ownerList.includes(toA), ownerList.includes(toB)]).toEqual([true, true]);
+  });
+
+  it('a partner proposal without ICE: the API dies after the commit (claim left pending), a retry after 2 minutes gets the same proposal back', async () => {
+    const args = { type: 'client', nom: 'Particulier sans ICE', ville: 'Fès', reference: 'crash-no-ice' };
+    const before = await counts();
+    const first = toolText(await call(draftToken, 'creer_fiche_partenaire_brouillon', args));
+    expect(first.isError, first.text).toBe(false);
+    const id = String((first.structured as { id: string }).id);
+    await t.asAdmin((q) => q(`ALTER TABLE ai_tool_calls DISABLE TRIGGER ai_tool_calls_guard`));
+    try {
+      await t.asAdmin((q) =>
+        q(
+          `UPDATE ai_tool_calls SET result = 'pending', created_id = NULL, finished_at = NULL, at = at - interval '3 minutes'
+            WHERE company_id = $1 AND tool = 'creer_fiche_partenaire_brouillon' AND draft_key IS NOT NULL AND created_id = $2`,
+          [A.companyId, id],
+        ),
+      );
+    } finally {
+      await t.asAdmin((q) => q(`ALTER TABLE ai_tool_calls ENABLE TRIGGER ai_tool_calls_guard`));
+    }
+    const retry = toolText(await call(draftToken, 'creer_fiche_partenaire_brouillon', args));
+    expect(retry.isError, retry.text).toBe(false);
+    expect((retry.structured as { id: string }).id).toBe(id);
+    expect((await counts()).drafts - before.drafts).toBe(1);
+  });
+});
+
 describe('idempotent by reference', () => {
   const TOOLS: [string, (ref: string) => Record<string, unknown>, keyof Awaited<ReturnType<typeof counts>>][] = [
     ['creer_reception_brouillon', receiptArgs, 'receipts'],

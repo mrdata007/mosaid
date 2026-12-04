@@ -19,7 +19,9 @@
 --      transfer create : stock.view_movements AND purchases.draft (the goods-in draft code: Magasin, office, admin)
 --      partner create  : sales.manage OR purchases.manage
 --      filing create   : drive.view + the document visible to the caller (app.drive_doc_visible)
---      read            : per kind (stock.view_movements / partners.view / the document still visible)
+--      read            : per kind (stock.view_movements and neither store hidden from the caller / partners.view / the document still visible)
+--    No-ICE partner retry: the clientEventId is built from (connection, tool, arguments) (0160), so a retry after a
+--    crash replays the first proposal through app._event_begin (tested).
 --      accept / reject : stock.post (+ PIN, the op is stepUp) / partners.edit / drive.upload
 --    Each create is replay-safe on clientEventId (client_events kinds ai_draft_transfer / _partner / _filing).
 -- 3. auth.connector_draft_tools: the draft tool names auth.connector_begin_draft accepts (was a constant array in
@@ -108,7 +110,10 @@ CREATE FUNCTION app._ai_draft_visible(r public.ai_drafts) RETURNS boolean
       RETURN false;
     END IF;
     IF r.kind = 'transfer' THEN
-      RETURN app.has_permission('stock.view_movements');
+      -- As the stock screens (0170 / 0410 locations_select): a store hidden from the caller hides the proposal.
+      RETURN app.has_permission('stock.view_movements')
+         AND NOT ((r.payload ->> 'from_location_id')::uuid = ANY (app.hidden_stock_locations())
+                  OR (r.payload ->> 'to_location_id')::uuid = ANY (app.hidden_stock_locations()));
     ELSIF r.kind = 'partner' THEN
       RETURN app.has_permission('partners.view');
     END IF;

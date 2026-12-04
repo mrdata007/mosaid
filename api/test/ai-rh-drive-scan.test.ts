@@ -39,8 +39,8 @@ const REVIEWED_FUNCTIONS: Record<string, [reason: string, sha256: string]> = {
     '0ea634c43c888520b48ecf116197a4bb2c4d7eb220c13daee9df3ef55f97451a'],
   'app._drive_doc_is_rh_or_identity': ['1254: answers true / false only (RH root, identity type, HR record link); fails closed; returns no Drive field',
     '1158d6617e53fb8b085c526ecca8cc58cb6d12a9b5a4cb9403ee1fcb8b7f594f'],
-  'app._ai_draft_visible': ['1310: a filing proposal is visible only if its document passes app.drive_doc_visible and NOT app._ai_filing_walled; returns a boolean',
-    'd7362fd70ea605c9e244fc128a07a96af88ba9f4920b422b7679bfcb347ef5a9'],
+  'app._ai_draft_visible': ['1310: a filing proposal is visible only if its document passes app.drive_doc_visible and NOT app._ai_filing_walled (a transfer only if neither store is hidden from the caller); returns a boolean',
+    '858de788901dfb1b6a30dfaa9a2871019540b9013b1ac6db82d29a88d7c94a53'],
   'app._ai_draft_json': ['1310: names the document / folders / tags of a proposal; called only by app.ai_draft_get and app.ai_drafts_list after app._ai_draft_visible passed (the document is visible and outside the HR wall)',
     '96cfb7f73f9a07b96e685ae8bdcb35162f6e4061501912af3c54912e017804aa'],
 };
