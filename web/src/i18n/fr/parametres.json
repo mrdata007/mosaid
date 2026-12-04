@@ -558,6 +558,7 @@
     "purchase_prices_view": "Voir les prix d'achat",
     "payments_view": "Voir les paiements clients",
     "payments_record": "Enregistrer un paiement client",
+    "payments_propose": "Proposer un paiement client (à confirmer)",
     "credit_manage": "Fixer la limite de crédit client",
     "collection_view": "Voir les relances clients",
     "collection_send": "Envoyer ou suspendre les relances clients",

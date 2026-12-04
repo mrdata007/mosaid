@@ -72,6 +72,8 @@ export const PERMISSIONS: readonly Permission[] = [
   // Plan 3 (0033): payments, allocations, aging.
   { code: 'payments.view', requires: ['sales.view'], shopSafe: false, connectorSafe: true },
   { code: 'payments.record', requires: ['payments.view'], shopSafe: false, connectorSafe: false },
+  // 1300: propose a customer payment (Mosaid IA draft; nothing moves until a person confirms with payments.record + PIN).
+  { code: 'payments.propose', requires: ['payments.view'], shopSafe: false, connectorSafe: true },
   { code: 'supplier_payments.view', requires: ['purchases.view'], shopSafe: false, connectorSafe: true },
   { code: 'supplier_payments.record', requires: ['supplier_payments.view'], shopSafe: false, connectorSafe: false },
   { code: 'cheques.prepare', requires: ['supplier_payments.view'], shopSafe: false, connectorSafe: false },
@@ -266,6 +268,7 @@ export const TEMPLATE_ROLES: Record<Role, readonly string[]> = {
     'stock.view_movements',
     'payments.view',
     'payments.record',
+    'payments.propose',
     'chatter.post',
     'drive.view',
     'drive.upload',
@@ -287,6 +290,7 @@ export const TEMPLATE_ROLES: Record<Role, readonly string[]> = {
     'cash.manage',
     'payments.view',
     'payments.record',
+    'payments.propose',
     'supplier_payments.view',
     'supplier_payments.record',
     'cheques.prepare',
@@ -390,6 +394,7 @@ export const TEMPLATE_ROLES: Record<Role, readonly string[]> = {
     'payments.view',
     'payments.record',
     'cash_forecast.manage',
+    'payments.propose',
     'expenses.draft',
     'portal.manage',
     // W5-3 (1200)

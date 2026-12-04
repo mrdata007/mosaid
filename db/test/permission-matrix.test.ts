@@ -181,6 +181,15 @@ export const MATRIX: readonly Probe[] = [
     kind: 'call',
     run: (q, f) => q(`SELECT app.record_customer_payment($1, 'transfer', 100, '2026-01-02')`, [f.customer]),
   },
+  // 1300: unknown customer -> not_found past the permission check.
+  {
+    code: 'payments.propose',
+    deny: 'forbidden_role',
+    kind: 'call',
+    run: (q) =>
+      q(`DO $$ BEGIN PERFORM app.propose_customer_payment_once(gen_random_uuid(), gen_random_uuid(), 'transfer', 100, '2026-01-02', '{}'::jsonb, '[]'::jsonb, NULL);
+           EXCEPTION WHEN raise_exception THEN IF SQLERRM <> 'not_found' THEN RAISE; END IF; END $$`),
+  },
   {
     code: 'supplier_payments.view',
     deny: 'zero_rows',

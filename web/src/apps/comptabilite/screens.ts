@@ -15,6 +15,7 @@ import { ComptaDashboard } from './dashboard';
 import { BILL_FORM, FACTURES_FOURNISSEURS_LIST, FOURNISSEURS_KANBAN, FOURNISSEURS_LIST, REFUND_FORM, REMBOURSEMENTS_LIST, supplierFormDef } from './fournisseurs';
 import './money.css';
 import { FacturesHorsDelai } from './hors-delai';
+import { PaiementsProposes } from './paiements-proposes';
 import { PORTEFEUILLE_KANBAN, PORTEFEUILLE_LIST } from './portefeuille';
 import './portfolio.css';
 import { BalanceClients, BalanceFournisseurs, RapportTaxes } from './rapports';
@@ -40,6 +41,7 @@ export const SCREENS: AppScreens = {
   factures: { list: FACTURES_LIST, form: FACTURE_FORM },
   avoirs: { list: AVOIRS_LIST, form: FACTURE_FORM },
   paiements: { list: PAIEMENTS_LIST, form: PAIEMENT_FORM },
+  'paiements-proposes': { page: PaiementsProposes },
   clients: { list: CLIENTS_LIST, kanban: CLIENTS_KANBAN, form: CLIENT_FORM },
   'paiements-fournisseurs': { list: PAIEMENTS_FOURNISSEURS_LIST, form: PAIEMENT_FOURNISSEUR_FORM },
   'factures-fournisseurs': { list: FACTURES_FOURNISSEURS_LIST, form: BILL_FORM },
