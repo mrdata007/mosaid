@@ -32,3 +32,15 @@ The CI procurement job checks out the research archive at `90a25bcd5400a23241ba0
 Astra assigned 0540 for procurement, 0542 for UBL reads and 0543 for sales-document exemption evidence. All companies enter the article and supporting reference on each exempt sales line before confirmation. Credits inherit the issued line evidence. The accounting module consumes those facts when its posting rules apply.
 
 For an issued 0% line predating 0543, UBL preserves a recorded exemption note as category `E` with the original reason. A line with no evidence uses category `Z` with a zero VAT amount. Both cases omit the exemption reason code when the issued line has no structured CGI article. XML validation uses the local OASIS UBL 2.1 schemas.
+
+## Pinned dependencies
+
+`requirements.txt` (runtime) and `requirements-test.txt` (runtime + test tools) are locks: every package at one exact
+version with its SHA-256 hashes, for Python 3.12 on Linux. The Docker image and CI install from them with
+`pip install --require-hashes`, then add the service itself with `--no-deps`. They are named `requirements.txt` so
+Trivy reads them. When you change `dependencies` in `pyproject.toml`, regenerate both (uv, run in this folder):
+
+```
+uv pip compile pyproject.toml --python-version 3.12 --python-platform x86_64-unknown-linux-gnu --generate-hashes --no-header -o requirements.txt
+uv pip compile pyproject.toml --extra test --python-version 3.12 --python-platform x86_64-unknown-linux-gnu --generate-hashes --no-header -o requirements-test.txt
+```
