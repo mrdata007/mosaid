@@ -1567,7 +1567,8 @@
       "vat": "TVA estimée",
       "payroll_net": "Salaires nets (total)",
       "payroll_cnss": "CNSS (total)",
-      "payroll_ir": "IR sur salaires (total)"
+      "payroll_ir": "IR sur salaires (total)",
+      "payroll_other": "Autres sorties liées à la paie"
     },
     "uncertainTitle": "En retard, incertain (exclus du solde prudent)",
     "uncertainHelp": "Ces factures clients sont déjà en retard : elles ne sont pas comptées dans le point bas prudent.",

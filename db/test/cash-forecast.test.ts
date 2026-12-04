@@ -552,6 +552,79 @@ describe('W5-2 Cash forecast (1190-1192)', () => {
     }
   });
 
+  it('#300 payroll cheques: salary paper never a cheque line (pay-run lines count wages once); CIMR + advances one anonymous line for payroll users, total only for others; AI refused', async () => {
+    const Q = await seedInvoicing(t, 'Payroll Cheque Forecast Co');
+    await t.asUser(Q.as('owner'), (q) => q('SELECT app.set_cash_forecast(true)'));
+    await t.asUser(Q.as('owner'), (q) => q('SELECT app.set_payroll_enabled(true)'));
+    await t.asUser(Q.as('owner'), (q) => q('SELECT app.set_bank_balance($1::date, $2::bigint)', [today, 2_000_000]));
+    const bookId = await seedChequeBook(Q, '7000001', '7000010');
+    const save = async (category: string, payee: string, amount: number) => {
+      const [row] = await t.asUser(Q.as('owner'), (q) =>
+        q<{ id: string }>('SELECT app.issued_save($1::jsonb)::text AS id', [
+          JSON.stringify({
+            client_event_id: randomUUID(),
+            book_id: bookId,
+            non_supplier_category: category,
+            payee_name: payee,
+            amount_centimes: amount,
+            words_lang: 'fr',
+            place: 'Casablanca',
+            issue_date: today,
+          }),
+        ]),
+      );
+      return row!.id;
+    };
+    const salary = await save('salaires', 'Employe Secret Salaire', 700_000);
+    const cimr = await save('cimr', 'CIMR Secret Caisse', 50_000);
+    const advance = await save('avance_personnel', 'Karim Secret Avance', 30_000);
+    const vat = await save('tva', 'Percepteur TVA', 100_000);
+    const otherPayroll = 50_000 + 30_000;
+    const secrets = ['Employe Secret Salaire', 'CIMR Secret Caisse', 'Karim Secret Avance', salary, cimr, advance];
+
+    // Owner (payroll.view, payroll on): the salary paper is not a cheque line and not in the balance (the
+    // pay-run net line is the only place wages are counted, so no double count); CIMR + advance = ONE
+    // anonymous 'payroll_other' line; the non-payroll VAT paper stays an ordinary cheque line.
+    const fOwner = await forecastAs(Q.as('owner'));
+    expect(fOwner.payrollIncluded).toBe(true);
+    expect(fOwner.lines.filter((l) => l.kind === 'cheque_out')).toMatchObject([{ amountCentimes: 100_000, refId: vat }]);
+    expect(fOwner.lines.some((l) => l.amountCentimes === 700_000)).toBe(false);
+    expect(fOwner.lines.filter((l) => l.kind === 'payroll_other')).toEqual([
+      expect.objectContaining({
+        amountCentimes: otherPayroll,
+        direction: 'out',
+        prudentDate: today,
+        label: null,
+        docRef: null,
+        refId: null,
+      }),
+    ]);
+    expect(fOwner.chequesOutCount).toBe(1);
+    expect(fOwner.chequesOutCentimes).toBe(100_000);
+    const ownerStart = fOwner.start.totalCentimes;
+    expect(fOwner.days[fOwner.days.length - 1]!.prudentBalanceCentimes).toBe(ownerStart - 100_000 - otherPayroll);
+    for (const s of secrets) expect(JSON.stringify(fOwner)).not.toContain(s);
+
+    // Admin (no payroll.view): no payroll line, no name, no id; CIMR + advance counted in the balance only
+    // (lead decision on PR 301); the salary paper is in neither.
+    const fAdmin = await forecastAs(Q.as('admin'));
+    expect(fAdmin.payrollIncluded).toBe(false);
+    expect(fAdmin.lines.filter((l) => l.kind.startsWith('payroll_'))).toEqual([]);
+    expect(fAdmin.lines.filter((l) => l.kind === 'cheque_out')).toMatchObject([{ amountCentimes: 100_000, refId: vat }]);
+    expect(fAdmin.chequesOutCount).toBe(1);
+    expect(fAdmin.chequesOutCentimes).toBe(100_000);
+    expect(fAdmin.days[fAdmin.days.length - 1]!.prudentBalanceCentimes).toBe(fAdmin.start.totalCentimes - 100_000 - otherPayroll);
+    for (const s of secrets) expect(JSON.stringify(fAdmin)).not.toContain(s);
+
+    // AI channel: refused before any read, owner included.
+    await expect(
+      t.asUser(Q.as('owner'), async (q) => {
+        await q(`SELECT set_config('app.ai_channel', '1', true)`);
+        return q('SELECT app.cash_forecast(30)');
+      }),
+    ).rejects.toThrow('forbidden_role');
+  });
+
   it('payroll_ir_remittances reduce due IR (principal only) without double-subtraction when pay_run_payments also exists', async () => {
     const R = await seedInvoicing(t, 'IR Remittance Forecast Co');
     await t.asUser(R.as('owner'), (q) => q('SELECT app.set_cash_forecast(true)'));

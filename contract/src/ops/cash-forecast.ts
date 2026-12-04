@@ -45,6 +45,8 @@ export const CashForecastLineKind = z.enum([
   'payroll_net',
   'payroll_cnss',
   'payroll_ir',
+  /** #300 payroll cheques without a pay-run line (CIMR, staff advances): anonymous total, payroll users only. */
+  'payroll_other',
 ]);
 
 export const CashForecastCertainty = z.enum(['committed', 'expected', 'uncertain']);
