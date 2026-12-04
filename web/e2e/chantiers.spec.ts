@@ -5,7 +5,7 @@
 import { expect, test, type Page } from './settled';
 import { mePermissions, siteRequestsToTransfer, siteStockUse } from '@erp/contract';
 import { failure, fixture, type Answer, type FixtureEntry } from '../src/api/transport';
-import { chantiersServer, ROLE_CODES, reqId, siteId, type ChantiersOptions } from '../src/apps/chantiers/fixtures';
+import { chantiersServer, lotId, moveId, ROLE_CODES, reqId, siteId, type ChantiersOptions } from '../src/apps/chantiers/fixtures';
 import { chatterServer } from '../src/apps/chatter-fixtures';
 import { companyServer, planFixtures } from '../src/apps/fixtures';
 import { mockApi, signedIn, type SeenRequest } from './mock-api';
@@ -42,7 +42,7 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
 
 test.describe('M-CW-01 Chantiers', () => {
   test('the tile opens the site cards; a card opens the site form', async ({ page }) => {
-    await chantiers(page);
+    const seen = await chantiers(page);
     await page.goto('/');
     await page.getByRole('link', { name: 'Chantiers', exact: true }).click();
     await expect(page).toHaveURL(/\/a\/chantiers\/chantiers$/);
@@ -54,6 +54,98 @@ test.describe('M-CW-01 Chantiers', () => {
     await expect(page.getByRole('heading', { name: 'Villa Bouskoura' })).toBeVisible();
     await settle(page);
     await expect(page).toHaveScreenshot('M-CW-10-form.png');
+
+    if (!isDesktop()) {
+      await page.setViewportSize({ width: 375, height: 844 });
+      const tabs = page.locator('[data-form="chantiers.form"]').getByRole('tab');
+      const labels = await tabs.evaluateAll((elements) => elements.map((tab) => {
+        const range = document.createRange();
+        range.selectNodeContents(tab);
+        const text = range.getBoundingClientRect();
+        const button = tab.getBoundingClientRect();
+        return {
+          label: tab.textContent?.trim(),
+          singleLine: range.getClientRects().length === 1,
+          insideButton: text.left >= button.left && text.right <= button.right
+            && text.top >= button.top && text.bottom <= button.bottom,
+          insideViewport: text.left >= 0 && text.right <= document.documentElement.clientWidth,
+          left: text.left, right: text.right, top: text.top, bottom: text.bottom,
+        };
+      }));
+      expect(labels.map((tab) => tab.label)).toEqual(expect.arrayContaining(['Avancement financier', 'Équipe', 'Stock du chantier']));
+      for (const [index, tab] of labels.entries()) {
+        expect(tab, tab.label).toMatchObject({ singleLine: true, insideButton: true, insideViewport: true });
+        for (const other of labels.slice(index + 1)) {
+          expect(tab.right <= other.left || other.right <= tab.left || tab.bottom <= other.top || other.bottom <= tab.top,
+            `${tab.label} / ${other.label}`).toBe(true);
+        }
+      }
+    }
+
+    await page.getByRole('tab', { name: 'Avancement financier' }).click();
+    const costs = page.getByRole('table', { name: 'Coûts par lot' });
+    await expect(costs).toBeVisible();
+    if (!isDesktop()) {
+      expect(await costs.evaluate((table) => {
+        const bounds = table.getBoundingClientRect();
+        return bounds.left >= 0 && bounds.right <= document.documentElement.clientWidth;
+      })).toBe(true);
+    }
+    const amount = (lot: string) => costs.getByRole('row')
+      .filter({ has: page.getByRole('rowheader', { name: lot, exact: true }) }).getByRole('cell').last();
+    await expect(amount('Gros œuvre')).toHaveText(/^300,00\sDH$/);
+    await expect(amount('Non affecté')).toHaveText(/^-20,00\sDH$/);
+    await expect(amount('Coût total du chantier')).toHaveText(/^280,00\sDH$/);
+
+    const assignable = page.getByRole('list', { name: 'Coûts à affecter' });
+    await assignable.getByRole('button', { name: 'Affecter un lot à Planche bois' }).click();
+    const editor = page.getByRole('dialog', { name: 'Affecter un lot' });
+    const lot = editor.getByRole('combobox', { name: 'Lot' });
+    await expect(lot).toHaveValue(lotId(2));
+    await lot.selectOption(lotId(3));
+    await editor.getByRole('button', { name: 'Enregistrer' }).click();
+    await expect(editor).toHaveCount(0);
+    await expect(amount('Gros œuvre')).toHaveText(/^0,00\sDH$/);
+    await expect(amount('Électricité')).toHaveText(/^300,00\sDH$/);
+    expect(ops(seen, 'chantiers.assign_lot').map((request) => request.body)).toEqual([
+      { projectId: siteId(1), source: 'stock_movement', sourceId: moveId(91), lotId: lotId(3) },
+    ]);
+    await expect(amount('Non affecté')).toHaveText(/^-20,00\sDH$/);
+    await expect(amount('Coût total du chantier')).toHaveText(/^280,00\sDH$/);
+  });
+
+  test('the Arabic lot picker clears a cost assignment and refreshes within the phone width', async ({ page }) => {
+    const seen = await chantiers(page);
+    if (!isDesktop()) await page.setViewportSize({ width: 375, height: 844 });
+    await page.goto(`/a/chantiers/chantiers/${siteId(1)}?lang=ar`);
+    await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
+    const finance = page.getByRole('tab', { name: 'التقدّم المالي' });
+    await finance.click();
+    const assignable = page.getByRole('list', { name: 'التكاليف اللي يمكن توزيعها' });
+    const assign = assignable.getByRole('button', { name: 'عيّن حصّة لـ Planche bois' });
+    await assign.click();
+    const editor = page.getByRole('dialog', { name: 'عيّن حصّة' });
+    const lot = editor.getByRole('combobox', { name: 'الحصّة' });
+    const save = editor.getByRole('button', { name: 'حفظ', exact: true });
+    await expect(lot).toHaveValue(lotId(2));
+    if (!isDesktop()) {
+      for (const control of [finance, assign, editor, lot, save]) {
+        expect(await control.evaluate((el) => {
+          const { left, right } = el.getBoundingClientRect();
+          return left >= 0 && right <= document.documentElement.clientWidth;
+        })).toBe(true);
+      }
+    }
+    const reads = ops(seen, 'chantiers.costs_by_lot').length;
+    await lot.selectOption({ label: 'بلا حصّة محدّدة' });
+    await save.click();
+    await expect(editor).toHaveCount(0);
+    const row = assignable.getByRole('listitem').filter({ has: page.getByRole('button', { name: 'عيّن حصّة لـ Planche bois' }) });
+    await expect(row.getByText('بلا حصّة محدّدة', { exact: true })).toBeVisible();
+    expect(ops(seen, 'chantiers.costs_by_lot').length).toBeGreaterThan(reads);
+    expect(ops(seen, 'chantiers.assign_lot').map((request) => request.body)).toEqual([
+      { projectId: siteId(1), source: 'stock_movement', sourceId: moveId(91), lotId: null },
+    ]);
   });
 
   test('M-CW-11 Nouveau chantier: chantiers.create, then the new form', async ({ page }) => {

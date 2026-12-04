@@ -24,7 +24,7 @@ import { APPS, visibleApps, visibleMenu } from '../../registry';
 import { CHANTIERS } from '../app';
 import { cardSubtitle, chantierDraft, chantierFields, createInput, type Chantier } from '../chantiers';
 import { SiteEvent, siteCode, withSiteEvent } from '../events';
-import { chantiersServer, itemId, locId, lotId, OWNER_CODES, receiptId, reqId, ROLE_CODES, siteId, unitId, type ChantiersOptions } from '../fixtures';
+import { chantiersServer, itemId, locId, lotId, moveId, OWNER_CODES, receiptId, reqId, ROLE_CODES, siteId, unitId, type ChantiersOptions } from '../fixtures';
 import { barPercent, canCancelDirect, directRows, formatBp, newRequestLine, officeLineErrors, parsePercent, requestButtons, requestErrors, requestLinesInput, transferQtyFor } from '../logic';
 import { requestSmartButtons, transferItemChange, transferLinesOf, transferPath, type SiteRequest } from '../requests';
 import { canSetProgress, withMember, withoutMember } from '../panels';
@@ -268,6 +268,71 @@ describe('chantiers kanban, list and create', () => {
 });
 
 describe('chantier form', () => {
+  it('Avancement financier shows each lot, signed unassigned cost and the site total', async () => {
+    const { user, calls } = renderAt(`/a/chantiers/chantiers/${siteId(1)}`);
+    await screen.findByRole('heading', { name: 'Villa Bouskoura' });
+    expect(calls('chantiers.costs_by_lot')).toHaveLength(0);
+    await user.click(screen.getByRole('tab', { name: 'Avancement financier' }));
+    const table = await screen.findByRole('table', { name: 'Coûts par lot' });
+    const row = (name: string) => within(table).getByRole('rowheader', { name }).closest('tr')!;
+    expect(within(table).getByRole('columnheader', { name: 'Montant prévu' })).toBeInTheDocument();
+    const actual = (name: string) => within(row(name)).getAllByRole('cell').at(-1);
+    expect(within(row('Gros œuvre')).getAllByRole('cell')[0]).toHaveTextContent(/120\s000,00/);
+    expect(actual('Gros œuvre')).toHaveTextContent(/^300,00\sDH$/);
+    expect(actual('Électricité')).toHaveTextContent(/^0,00\sDH$/);
+    expect(actual('Non affecté')).toHaveTextContent(/^-20,00\sDH$/);
+    expect(actual('Coût total du chantier')).toHaveTextContent(/^280,00\sDH$/);
+    expect(calls('chantiers.costs_by_lot').map((c) => c.input)).toEqual([{ projectId: siteId(1), includeAssignable: true }]);
+  });
+
+  it('shows the current cost assignment and moves or clears it through the real operation', async () => {
+    const { user, calls } = renderAt(`/a/chantiers/chantiers/${siteId(1)}`);
+    await screen.findByRole('heading', { name: 'Villa Bouskoura' });
+    await user.click(screen.getByRole('tab', { name: 'Avancement financier' }));
+    const costs = await screen.findByRole('list', { name: 'Coûts à affecter' });
+    const assign = within(costs).getByRole('button', { name: 'Affecter un lot à Planche bois' });
+    const edit = async (from: string, to: string) => {
+      await user.click(assign);
+      const dialog = screen.getByRole('dialog', { name: 'Affecter un lot' });
+      const lot = within(dialog).getByRole('combobox', { name: 'Lot' });
+      expect(lot).toHaveValue(from);
+      await user.selectOptions(lot, to);
+      await user.click(within(dialog).getByRole('button', { name: 'Enregistrer' }));
+      await waitFor(() => expect(dialog).not.toBeInTheDocument());
+    };
+    await edit(lotId(2), lotId(3));
+    expect(calls('chantiers.assign_lot').map((call) => call.input)).toEqual([
+      { projectId: siteId(1), source: 'stock_movement', sourceId: moveId(91), lotId: lotId(3) },
+    ]);
+    const table = await screen.findByRole('table', { name: 'Coûts par lot' });
+    const amount = (lot: string) => within(within(table).getByRole('rowheader', { name: lot }).closest('tr')!).getAllByRole('cell').at(-1);
+    await waitFor(() => expect(amount('Électricité')).toHaveTextContent(/^300,00\sDH$/));
+    await edit(lotId(3), '');
+    expect(calls('chantiers.assign_lot').at(-1)?.input).toEqual({
+      projectId: siteId(1), source: 'stock_movement', sourceId: moveId(91), lotId: null,
+    });
+    await waitFor(() => expect(amount('Non affecté')).toHaveTextContent(/^280,00\sDH$/));
+    expect(calls('chantiers.costs_by_lot').length).toBeGreaterThanOrEqual(3);
+  });
+
+  it('a costs reader without site management gets the summary without assignment controls', async () => {
+    const { user, calls } = renderAt(`/a/chantiers/chantiers/${siteId(1)}`, {
+      server: { codes: OWNER_CODES.filter((code) => code !== 'sites.manage') },
+    });
+    await screen.findByRole('heading', { name: 'Villa Bouskoura' });
+    await user.click(screen.getByRole('tab', { name: 'Avancement financier' }));
+    await screen.findByRole('table', { name: 'Coûts par lot' });
+    expect(screen.queryByRole('list', { name: 'Coûts à affecter' })).toBeNull();
+    expect(calls('chantiers.costs_by_lot').map((call) => call.input)).toEqual([{ projectId: siteId(1) }]);
+  });
+
+  it('a site chief has no financial view and makes no cost request', async () => {
+    const { calls } = renderAt(`/a/chantiers/chantiers/${siteId(1)}`, { role: 'chef' });
+    await screen.findByRole('heading', { name: 'Villa Bouskoura' });
+    expect(screen.queryByRole('tab', { name: 'Avancement financier' })).toBeNull();
+    expect(calls('chantiers.costs_by_lot')).toHaveLength(0);
+  });
+
   it('owner edits the city: chantiers.update with that key only', async () => {
     const { user, calls } = renderAt(`/a/chantiers/chantiers/${siteId(1)}`);
     await screen.findByRole('heading', { name: 'Villa Bouskoura' });

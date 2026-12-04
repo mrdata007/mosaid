@@ -1,7 +1,7 @@
 // The tabs of the chantier form (M-CW-10): Lots (typed progress per lot; planned amount only with costs.view, as
 // project_lots.list sends it), Équipe (chantiers.set_members: the members are who sees the site) and Demandes (the
 // material requests of this site, site_requests.list projectId). Each tab mounts, and so fetches, only while open.
-import { chantiersSetMembers, membersPick, projectLotsList, projectLotsSave, projectLotsSetProgress, siteRequestsList } from '@erp/contract';
+import { chantiersAssignLot, chantiersCostsByLot, chantiersSetMembers, membersPick, projectLotsList, projectLotsSave, projectLotsSetProgress, siteRequestsList, type OpOutput } from '@erp/contract';
 import { useQueryClient } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
 import { Link } from 'react-router';
@@ -109,6 +109,128 @@ export function LotsPanel({ rec }: { rec: Chantier }) {
       {editing && <ProgressDialog lot={editing} onClose={() => setEditing(null)} />}
       {adding && <NewLotDialog rec={rec} showAmount={showAmount} onClose={() => setAdding(false)} />}
     </div>
+  );
+}
+
+const costDetailSeparator = ' · ';
+
+type LotCostReport = OpOutput<typeof chantiersCostsByLot>;
+type AssignableCost = NonNullable<LotCostReport['assignableCosts']>[number];
+
+export function LotCostsPanel({ rec }: { rec: Chantier }) {
+  const label = useLabel();
+  const granted = usePermissions();
+  const canAssign = grants(granted, ['sites.manage', 'costs.view']);
+  const costs = useOp(chantiersCostsByLot, { projectId: rec.projectId, ...(canAssign ? { includeAssignable: true } : {}) });
+  const [editing, setEditing] = useState<AssignableCost | null>(null);
+  if (costs.isPending) return <Loading rows={3} />;
+  if (costs.isError) return <ErrorState error={costs.error} onRetry={() => void costs.refetch()} />;
+  const report = costs.data;
+  return (
+    <div className="o-cw-tab">
+      <table className="o-cw-table" aria-label={label(ck('bilan.lotCosts'))}>
+        <thead>
+          <tr>
+            <th scope="col">{label(ck('bilan.lot'))}</th>
+            <th scope="col" className="o-cw-num">{label(ck('lots.planned'))}</th>
+            <th scope="col" className="o-cw-num">{label(ck('bilan.actual'))}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {report.lots.map((lot) => (
+            <tr key={lot.lotId}>
+              <th scope="row">{lot.name}</th>
+              <td className="o-cw-num">{lot.plannedAmountCentimes === null ? null : <Money centimes={lot.plannedAmountCentimes} />}</td>
+              <td className="o-cw-num"><Money centimes={lot.actualCentimes} /></td>
+            </tr>
+          ))}
+          <tr>
+            <th scope="row" colSpan={2}>{label(ck('bilan.unassigned'))}</th>
+            <td className="o-cw-num"><Money centimes={report.unassignedCentimes} /></td>
+          </tr>
+        </tbody>
+        <tfoot>
+          <tr>
+            <th scope="row" colSpan={2}>{label(ck('bilan.total'))}</th>
+            <td className="o-cw-num"><Money centimes={report.totalCentimes} /></td>
+          </tr>
+        </tfoot>
+      </table>
+      {canAssign && report.assignableCosts && (
+        report.assignableCosts.length === 0 ? (
+          <p className="o-cw-muted">{label(ck('bilan.noCosts'))}</p>
+        ) : (
+          <ul role="list" className="o-cw-assignable" aria-label={label(ck('bilan.assignable'))}>
+            {report.assignableCosts.map((cost) => {
+              const source = label(ck(`bilan.sources.${cost.source}`));
+              const name = cost.label || source;
+              const lot = report.lots.find((entry) => entry.lotId === cost.lotId);
+              return (
+                <li key={`${cost.source}:${cost.sourceId}`}>
+                  <div className="o-cw-cost-label">
+                    <strong dir="auto">{name}</strong>
+                    <span className="o-cw-muted">
+                      {cost.label && source}
+                      {cost.label && cost.occurredOn && costDetailSeparator}
+                      {cost.occurredOn && formatDateValue(cost.occurredOn)}
+                    </span>
+                  </div>
+                  {cost.actualCentimes !== null && <Money centimes={cost.actualCentimes} />}
+                  <span dir="auto">{lot?.name ?? label(ck('bilan.unassigned'))}</span>
+                  {report.lots.length > 0 && (
+                    <button type="button" className="o-btn o-btn--secondary" onClick={() => setEditing(cost)}
+                      aria-label={`${label(ck('bilan.assignTo'))} ${name}`}>
+                      {label(ck('bilan.assign'))}
+                    </button>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        )
+      )}
+      {canAssign && editing && (
+        <AssignCostLotDialog projectId={rec.projectId} cost={editing} lots={report.lots} onClose={() => setEditing(null)} />
+      )}
+    </div>
+  );
+}
+
+function AssignCostLotDialog({ projectId, cost, lots, onClose }: {
+  projectId: string;
+  cost: AssignableCost;
+  lots: LotCostReport['lots'];
+  onClose: () => void;
+}) {
+  const label = useLabel();
+  const client = useApiClient();
+  const w = useWrite();
+  const [lotId, setLotId] = useState(cost.lotId ?? '');
+  return (
+    <Dialog title={label(ck('bilan.assign'))} onClose={onClose} buttons={[
+      {
+        label: label(ck('save')), primary: true, disabled: w.busy || lotId === (cost.lotId ?? ''),
+        onClick: () => void w.run(() => client.callOp(chantiersAssignLot, {
+          projectId, source: cost.source, sourceId: cost.sourceId, lotId: lotId || null,
+        }), onClose),
+      },
+      { label: label('views:dialog.cancel'), onClick: onClose, disabled: w.busy },
+    ]}>
+      <p>
+        <bdi>{cost.label || label(ck(`bilan.sources.${cost.source}`))}</bdi>
+        {cost.occurredOn && <>{costDetailSeparator}{formatDateValue(cost.occurredOn)}</>}
+        {cost.actualCentimes !== null && <>{costDetailSeparator}<Money centimes={cost.actualCentimes} /></>}
+      </p>
+      <Row labelKey={ck('bilan.lot')}>
+        {(id) => (
+          <select id={id} className="o-field__input" value={lotId} onChange={(event) => setLotId(event.target.value)} disabled={w.busy}>
+            <option value="">{label(ck('bilan.unassigned'))}</option>
+            {lots.map((lot) => <option key={lot.lotId} value={lot.lotId}>{lot.name}</option>)}
+          </select>
+        )}
+      </Row>
+      <Refusal error={w.error} />
+    </Dialog>
   );
 }
 
