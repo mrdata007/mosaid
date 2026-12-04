@@ -38,6 +38,37 @@ jobs:
         run: bash deploy/test/backup-snapshot.sh
       - name: Restore a real encrypted snapshot and verify rows and Drive files
         run: bash deploy/scripts/localtest.sh
+      - name: Restore two dated pairs and check publication failures on PostgreSQL 16
+        run: >-
+          docker run --rm --network none
+          --mount "type=bind,src=${{ github.workspace }}/tests/release/dated-restore.test.mjs,dst=/srv/api/dated-restore.test.mjs,readonly"
+          mosaid-ops:local node --import tsx --test dated-restore.test.mjs
+
+  release-browser:
+    name: ${{ matrix.check }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - check: R4 hunt and R2 browser workflows
+            specs: hunt.spec.ts catalogue.spec.ts scanner.spec.ts terms.spec.ts
+          - check: Trial day-30 and day-60 release requirements
+            specs: trial.spec.ts
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '24' }
+      - run: for p in contract knowledge db api web; do (cd "$p" && npm ci) || exit 1; done
+      - name: Prepare Chromium and the app
+        working-directory: web
+        run: |
+          npx playwright install --with-deps --only-shell chromium
+          npm run build
+      - name: Run release browser cases
+        working-directory: web
+        run: npx playwright test -c playwright.release-check.config.ts ${{ matrix.specs }}
 
   procurement:
     name: Procurement pytest and Fastify integration (PG16)
