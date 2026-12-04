@@ -40,14 +40,19 @@ cat > "$FIXTURE/bin/age" <<'STUB'
 set -eu
 [[ "$1" == --decrypt && "$2" == --identity ]]
 cat "$4"
+if [[ "${DECRYPT_RESULT:-ok}" == truncated ]]; then exit 19; fi
 STUB
 cat > "$FIXTURE/bin/pg_restore" <<'STUB'
 #!/usr/bin/env bash
 set -eu
 if [[ "$1" == --exit-on-error ]]; then
-  cat > "$FIXTURE/restored-dump"
+  sed '/^-- fixture tail$/,$d' > "$FIXTURE/restored-dump"
+elif [[ "$2" == --table=files ]]; then
+  # Selective pg_restore can finish before the end of the encrypted archive.
+  while IFS= read -r line && [[ "$line" != '-- fixture tail' ]]; do printf '%s\n' "$line"; done
+  if [[ "${PG_RESTORE_RESULT:-ok}" == failed ]]; then exit 21; fi
 else
-  cat
+  sed '/^-- fixture tail$/,$d'
 fi
 STUB
 cat > "$FIXTURE/bin/psql" <<'STUB'
@@ -98,7 +103,12 @@ fixture_dump() {
     'COPY app.test_companies (company_id, created_at, origin) FROM stdin;' "$company" >> "$directory/$name"
   printf '%s\n%s\tfake\\tcompany\\nlabel\n\\.\n' \
     'COPY public.companies (id, name) FROM stdin;' "$company" >> "$directory/$name"
-  (cd "$directory" && sha256sum "$name" > "$name.sha256")
+  echo '-- fixture tail' >> "$directory/$name"
+  # Exceed pipe capacity, ensuring an undrained input fails even with an eager producer.
+  dd if=/dev/zero bs=1048576 count=2 status=none >> "$directory/$name"
+  local checksum
+  checksum="$(sha256sum "$directory/$name" | cut -d' ' -f1)"
+  printf '%s  %s\n' "$checksum" "$name" > "$directory/$name.sha256"
 }
 
 fixture_manifest() {
@@ -138,12 +148,26 @@ refuse() {
 }
 
 RESTORE_DUMP="$old" run_restore
-cmp "$FIXTURE/restored-dump" "$paired/$old"
+sed '/^-- fixture tail$/,$d' "$paired/$old" | cmp "$FIXTURE/restored-dump" -
 grep -Fxq "$company/$id.$sha1" "$FIXTURE/paths"
+log="$FIXTURE/preflight.log"
+if DECRYPT_RESULT=truncated RESTORE_DUMP="$old" run_restore > "$log" 2>&1; then
+  echo 'restore accepted a failed end-of-stream decrypt' >&2
+  exit 1
+fi
+[[ ! -e "$FIXTURE/restored-dump" ]]
+grep -Fq 'age=19, pg_restore=0, verifier=0' "$log"
+
+if PG_RESTORE_RESULT=failed RESTORE_DUMP="$old" run_restore > "$log" 2>&1; then
+  echo 'restore accepted a failed pg_restore preflight' >&2
+  exit 1
+fi
+[[ ! -e "$FIXTURE/restored-dump" ]]
+grep -Fq 'age=0, pg_restore=21, verifier=0' "$log"
 RESTORE_DUMP= run_restore
-cmp "$FIXTURE/restored-dump" "$paired/$latest"
+sed '/^-- fixture tail$/,$d' "$paired/$latest" | cmp "$FIXTURE/restored-dump" -
 RESTORE_DUMP="$latest" run_restore
-cmp "$FIXTURE/restored-dump" "$paired/$latest"
+sed '/^-- fixture tail$/,$d' "$paired/$latest" | cmp "$FIXTURE/restored-dump" -
 refuse "$orphan"
 fixture_manifest "$paired/$old.manifest.json" "$latest" "$sha1" "$sha1"
 refuse "$old"
@@ -152,7 +176,7 @@ refuse "$old"
 
 fixture_manifest "$marker" "" "$sha2" ""
 RESTORE_DUMP= run_restore
-cmp "$FIXTURE/restored-dump" "$BACKUP_REMOTE/db/$legacy"
+sed '/^-- fixture tail$/,$d' "$BACKUP_REMOTE/db/$legacy" | cmp "$FIXTURE/restored-dump" -
 grep -Fxq "$company/$id" "$FIXTURE/paths"
 fixture_manifest "$marker" "" "$sha1" ""
 refuse "$legacy"

@@ -89,10 +89,21 @@ log "dump $name fetched, sha256 ok ($(stat -c %s "$WORK/$name") bytes)"
 
 # Check the manifest against the archive and verify every archived blob before touching the target.
 # In particular, a legacy manifest without a dump name is eligible only if its contents match.
-if ! age --decrypt --identity <(identity) "$WORK/$name" \
-  | pg_restore --data-only --table=files --table=company_file_keys --table=face_placeholders --table=test_companies -f - \
+if age --decrypt --identity <(identity) "$WORK/$name" \
+  | (
+    pg_status=0
+    pg_restore --data-only --table=files --table=company_file_keys --table=face_placeholders --table=test_companies -f - || pg_status=$?
+    # A selective pg_restore can finish before the end. Let age authenticate the entire archive.
+    drain_status=0
+    cat >/dev/null || drain_status=$?
+    if (( pg_status != 0 )); then exit "$pg_status"; fi
+    exit "$drain_status"
+  ) \
   | node /srv/deploy/verify-drive-manifest.mjs "$manifest" "$WORK/blob-paths" "$WORK/omitted-ids"; then
-  log "no matching Drive manifest for $name"
+  :
+else
+  status=("${PIPESTATUS[@]}")
+  log "no matching Drive manifest for $name (age=${status[0]}, pg_restore=${status[1]}, verifier=${status[2]})"
   exit 1
 fi
 mkdir -p "$WORK/drive/files"
