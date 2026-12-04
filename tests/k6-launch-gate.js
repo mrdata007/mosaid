@@ -45,6 +45,8 @@ export const opErrors = new Counter('op_errors');
 export const options = {
   insecureSkipTLSVerify: true, // the copy's certificates come from Caddy's own local authority
   discardResponseBodies: false,
+  // p(99) is not in k6's default summary: without it the summary JSON shows no p99 (the threshold still runs).
+  summaryTrendStats: ['avg', 'min', 'med', 'max', 'p(90)', 'p(95)', 'p(99)'],
   scenarios: {
     launch: {
       executor: 'ramping-vus',
