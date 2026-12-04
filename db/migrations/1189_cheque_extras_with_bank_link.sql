@@ -368,6 +368,47 @@ BEGIN
     left((CASE WHEN p_event = 'cheque_rejected' THEN 'Rejet ' ELSE 'Annulation ' END) || cat.label_fr, 200), false);
 END $$;
 
+-- Lead follow-up (2026-12-04): a category paper handed over live (on 51419 / 4415), then cashed or bank-linked during
+-- a pause, got no clearing (app._issued_non_supplier_clear_entry posts only when live). The resume replays it:
+-- Dr 51419 / 4415 / Cr the paying bank 5141x on the outcome day, event 'cheque_clear:<link id>' (the live bank-link
+-- name, so the unlink finds it) or 'cheque_clear:manual'. Source type 'pay_run' for payroll (AI wall), as live.
+CREATE FUNCTION app._issued_replay_clear(p_paper uuid, p_event text) RETURNS uuid
+  LANGUAGE plpgsql VOLATILE SECURITY DEFINER
+  SET search_path = app, public, pg_temp
+  AS $$
+DECLARE
+  i public.issued_instruments;
+  cat public.cheque_non_supplier_categories;
+  lk public.issued_instrument_bank_links;
+  v_type text;
+  v_entry uuid;
+  v_found boolean;
+BEGIN
+  SELECT * INTO i FROM public.issued_instruments x WHERE x.id = p_paper FOR UPDATE;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'not_found';
+  END IF;
+  SELECT * INTO cat FROM public.cheque_non_supplier_categories x WHERE x.code = i.non_supplier_category;
+  IF NOT FOUND OR i.state <> 'given' OR i.outcome IS DISTINCT FROM 'cashed' OR p_event NOT LIKE 'cheque_clear:%' THEN
+    RAISE EXCEPTION 'invalid_event';
+  END IF;
+  v_type := CASE WHEN cat.is_payroll THEN 'pay_run' ELSE 'issued_instrument' END;
+  SELECT ev.entry_id, true INTO v_entry, v_found FROM public.ledger_source_events ev
+   WHERE ev.company_id = i.company_id AND ev.source_type = v_type AND ev.source_id = i.id AND ev.source_event = p_event;
+  IF coalesce(v_found, false) THEN
+    RETURN v_entry;
+  END IF;
+  SELECT * INTO lk FROM public.issued_instrument_bank_links x
+   WHERE x.company_id = i.company_id AND x.issued_instrument_id = i.id AND x.unlinked_at IS NULL;
+  v_entry := app._issued_non_supplier_clear_entry(i, i.outcome_on, coalesce(lk.bank_account_id, i.bank_account_id), p_event);
+  IF v_entry IS NULL THEN
+    PERFORM app._ledger_skip(i.company_id, v_type, i.id, p_event, 'no_clearing');
+    RETURN NULL;
+  END IF;
+  UPDATE public.issued_instruments SET clearing_ledger_entry_id = v_entry WHERE company_id = i.company_id AND id = i.id;
+  RETURN v_entry;
+END $$;
+
 -- Restated from 1035_payroll_c8_shared_hooks.sql:236 / :300 (APPLIED LAST definitions of app._ledger_pending_events and
 -- app._ledger_event_post; same 0329 guard). Item 4: adds the non-payroll category papers ('issued_instrument': 'give' on
 -- the handover day, then their rejection / cancellation). Payroll category papers stay on 'pay_run' (settlement rows).
@@ -441,6 +482,21 @@ CREATE OR REPLACE FUNCTION app._ledger_pending_events(p_company uuid)
           CROSS JOIN LATERAL (VALUES ('give', 0), ('cheque_' || ii.outcome, 1)) z(event, rank)
          WHERE ii.company_id = p_company AND ii.state = 'given' AND ii.payment_id IS NULL AND ii.expense_id IS NULL
            AND (z.event = 'give' OR ii.outcome IN ('rejected', 'cancelled'))
+        UNION ALL
+        -- 1189 (lead follow-up): the 51419 / 4415 -> 5141x clearing of a category paper handed over live, cashed or
+        -- bank-linked during a pause (live, the clearing is posted at once; a holding account mapped to the bank has none).
+        SELECT CASE WHEN k.is_payroll THEN 'pay_run' ELSE 'issued_instrument' END, ii.id,
+               'cheque_clear:' || coalesce(lk.id::text, 'manual'), ii.outcome_on, 3, ii.given_at, 0
+          FROM public.issued_instruments ii
+          JOIN public.cheque_non_supplier_categories k ON k.code = ii.non_supplier_category
+          LEFT JOIN public.issued_instrument_bank_links lk
+            ON lk.company_id = ii.company_id AND lk.issued_instrument_id = ii.id AND lk.unlinked_at IS NULL AND lk.cleared_on_link
+         WHERE ii.company_id = p_company AND ii.state = 'given' AND ii.outcome = 'cashed'
+           AND ii.payment_id IS NULL AND ii.expense_id IS NULL
+           AND ii.ledger_entry_id IS NOT NULL AND ii.clearing_ledger_entry_id IS NULL
+           -- same test as the handover / app._issued_non_supplier_clear_entry (no ledger line read: AI scan 0971)
+           AND (app._ledger_rule(ii.company_id, CASE WHEN ii.kind = 'lcn' THEN 'supplier_notes' ELSE 'cheques_issued' END)).account_id
+               IS DISTINCT FROM (app._ledger_bank_target(ii.company_id, ii.bank_account_id)).account_id
       ) x
      WHERE NOT EXISTS (SELECT 1 FROM public.ledger_source_events ev
                         WHERE ev.company_id = p_company AND ev.source_type = x.source_type AND ev.source_id = x.source_id
@@ -471,6 +527,8 @@ CREATE OR REPLACE FUNCTION app._ledger_event_post(p_type text, p_id uuid, p_even
       PERFORM app._ledger_from_stock_movement(p_id);
     ELSIF p_type = 'vat_withholding' THEN
       PERFORM app._ledger_from_vat_withholding(p_id, p_event);
+    ELSIF p_type IN ('pay_run', 'issued_instrument') AND p_event LIKE 'cheque\_clear:%' THEN
+      PERFORM app._issued_replay_clear(p_id, p_event);
     ELSIF p_type = 'pay_run' THEN
       PERFORM app._ledger_from_pay_run(p_id, p_event);
     ELSIF p_type = 'occasional_payment' THEN
@@ -1029,6 +1087,7 @@ CREATE OR REPLACE FUNCTION app.issued_unlink_bank_line_once(p_event uuid, p_pape
     cat          public.cheque_non_supplier_categories;
     v_rev_source text;
     v_rev_id     uuid;
+    v_clr        uuid;
   BEGIN
     PERFORM app._cheque_require('cheques.issue');
     PERFORM app.require_permission('bank.reconcile');
@@ -1087,11 +1146,16 @@ CREATE OR REPLACE FUNCTION app.issued_unlink_bank_line_once(p_event uuid, p_pape
         IF i.outcome IS DISTINCT FROM 'cashed' THEN
           RAISE EXCEPTION 'invalid_transition';
         END IF;
-        IF v_link.ledger_entry_id IS NOT NULL THEN
+        -- The clearing posted by the link, or replayed for it at a resume (same event name, lead follow-up 2026-12-04).
+        v_clr := coalesce(v_link.ledger_entry_id, (
+          SELECT ev.entry_id FROM public.ledger_source_events ev
+           WHERE ev.company_id = c AND ev.source_id = i.id AND ev.source_type IN ('issued_instrument', 'pay_run')
+             AND ev.source_event = 'cheque_clear:' || v_link.id::text));
+        IF v_clr IS NOT NULL THEN
           SELECT * INTO STRICT cat FROM public.cheque_non_supplier_categories x WHERE x.code = i.non_supplier_category;
           v_rev_source := CASE WHEN cat.is_payroll THEN 'pay_run' ELSE 'issued_instrument' END;
           v_rev_id := app._ledger_reverse_entry(
-            c, v_link.ledger_entry_id, v_rev_source, i.id, 'cheque_unlink:' || v_link.id::text,
+            c, v_clr, v_rev_source, i.id, 'cheque_unlink:' || v_link.id::text,
             left('Annulation rapprochement : ' || v_reason, 200), false
           );
           UPDATE public.issued_instrument_bank_links
@@ -1101,7 +1165,7 @@ CREATE OR REPLACE FUNCTION app.issued_unlink_bank_line_once(p_event uuid, p_pape
         UPDATE public.issued_instruments
            SET outcome = NULL,
                outcome_on = NULL,
-               clearing_ledger_entry_id = CASE WHEN v_link.ledger_entry_id IS NOT NULL THEN NULL ELSE clearing_ledger_entry_id END
+               clearing_ledger_entry_id = CASE WHEN v_clr IS NOT NULL THEN NULL ELSE clearing_ledger_entry_id END
          WHERE company_id = c AND id = i.id;
       END IF;
       IF v_link.bank_match_id IS NOT NULL THEN
@@ -1957,7 +2021,8 @@ BEGIN
     'app._issued_handover_entry(uuid,uuid,uuid)'::regprocedure,
     'app._issued_category_not_on_lcn()'::regprocedure,
     'app._ledger_from_pay_run(uuid,text)'::regprocedure,
-    'app._ledger_from_issued_instrument(uuid,text)'::regprocedure
+    'app._ledger_from_issued_instrument(uuid,text)'::regprocedure,
+    'app._issued_replay_clear(uuid,text)'::regprocedure
   ] LOOP
     EXECUTE format('ALTER FUNCTION %s OWNER TO app_owner', sig);
     EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC, app_user', sig);

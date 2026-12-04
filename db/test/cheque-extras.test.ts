@@ -1696,6 +1696,58 @@ describe('7. Post-#303 integration (1189): merged summary/get, payroll bank filt
     await expectAllZero(c);
   });
 
+  it('(lead follow-up 2026-12-04) category cheques handed over live (51419), then bank-linked or cashed during a pause, get their 51419 -> 5141x clearing at the resume; unlink reverses it; every check 0, payroll hidden from AI', async () => {
+    const c = await setupMultiBankCompany('Paused Clearing Replay SARL', false);
+    const todayIso = await val<string>(c.co.as('owner'), 'SELECT app.today()::text AS v');
+    await activateThisMonth(c);
+
+    const linked = await saveCategory(c, 'loyer', 150_000, 'Bailleur Lien Pause', todayIso);
+    await give(c, linked, '0020001');
+    const payroll = await saveCategory(c, 'salaires', 250_000, 'Salarié Lien Pause', todayIso);
+    await give(c, payroll, '0020002');
+    const manual = await saveCategory(c, 'tva', 30_000, 'DGI Manuel Pause', todayIso);
+    await give(c, manual, '0020003');
+    await expectAllZero(c);
+    expect(await balanceOfKey(c, 'cheques_issued')).toBe(-430_000);
+
+    await query(c.co.as('owner'), 'SELECT app.ledger_pause()');
+    const stmt = await stageBalancedStmt(c.asPin, c.bank2, todayIso, todayIso, 1_000_000, [
+      [todayIso, 'CHQ 0020001 BAILLEUR', -150_000],
+      [todayIso, 'CHQ 0020002', -250_000],
+    ]);
+    await c.asPin('SELECT app.issued_link_bank_line_once($1, $2, $3)', [randomUUID(), linked, stmt.lines[0]!.id]);
+    await c.asPin('SELECT app.issued_link_bank_line_once($1, $2, $3)', [randomUUID(), payroll, stmt.lines[1]!.id]);
+    await c.asPin(`SELECT app.instrument_outcome($1,$2,'cashed',$3,NULL,NULL)`, [randomUUID(), manual, todayIso]);
+
+    await query(c.co.as('owner'), 'SELECT app.ledger_resume_once($1)', [randomUUID()]);
+    await expectAllZero(c);
+    expect(await balanceOfKey(c, 'cheques_issued')).toBe(0);
+    const bankBalance = async () =>
+      Number(
+        await val<string>(
+          c.co.as('owner'),
+          `SELECT coalesce(sum(l.debit_centimes - l.credit_centimes), 0)::text AS v FROM public.ledger_lines l
+             JOIN public.ledger_accounts a ON a.company_id = l.company_id AND a.id = l.account_id
+            WHERE l.company_id = app.current_company_id() AND a.code = $1`,
+          [c.target2.account_code],
+        ),
+      );
+    expect(await bankBalance()).toBe(-430_000);
+    for (const [paper, type] of [[linked, 'issued_instrument'], [payroll, 'pay_run'], [manual, 'issued_instrument']] as const) {
+      const clear = (await linesOf(c, paper)).filter((l) => l.source_event.startsWith('cheque_clear:'));
+      expect(clear.map((l) => l.source_type)).toEqual([type, type]);
+      expect(clear.map((l) => l.code)).toEqual(['51419', c.target2.account_code]);
+    }
+    const payrollClear = (await linesOf(c, payroll)).find((l) => l.source_event.startsWith('cheque_clear:'))!.entry;
+    expect(await hiddenFromAi(c)).toContain(payrollClear);
+
+    // Unlink after the resume: the replayed clearing is found and reversed; the cheque is back on 51419.
+    await c.asPin('SELECT app.issued_unlink_bank_line_once($1, $2, $3)', [randomUUID(), linked, 'Mauvaise ligne']);
+    expect(await balanceOfKey(c, 'cheques_issued')).toBe(-150_000);
+    expect(await bankBalance()).toBe(-280_000);
+    await expectAllZero(c);
+  });
+
   it('(Fable 2026-12-04 item 3) refuses a category paper on an LCN book with category_not_on_lcn (nothing written)', async () => {
     const c = await setupMultiBankCompany('LCN Category SARL', true);
     const todayIso = await val<string>(c.co.as('owner'), 'SELECT app.today()::text AS v');
