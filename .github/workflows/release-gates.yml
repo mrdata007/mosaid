@@ -49,6 +49,9 @@ jobs:
           ref: ${{ inputs.scan-ref || github.sha }}
           persist-credentials: false
 
+      - name: Empty ignore list when the scanned commit predates it
+        run: '[ -f .trivyignore ] || : > .trivyignore'
+
       - name: Trivy file-system scan (HIGH, CRITICAL, fixed only)
         id: trivy
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
