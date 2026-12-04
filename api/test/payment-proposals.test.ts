@@ -161,6 +161,40 @@ describe('payments.confirm_proposal / reject_proposal', () => {
     await expectLedgerClean(t, L.as('owner'));
   });
 
+  it('an event already used is refused (invalid_event): two identical proposals, same event -> the second gets nothing and stays proposed', async () => {
+    const same = { amountCentimes: 4321, paidOn: today };
+    const a = (await data<{ id: string }>('payments.propose', tok(L, 'ventes'), proposal(L, same))).id;
+    const b = (await data<{ id: string }>('payments.propose', tok(L, 'ventes'), proposal(L, same))).id;
+    const ev = randomUUID();
+    const pay = (await data<{ id: string }>('payments.confirm_proposal', tok(L, 'finance'), { clientEventId: ev, proposalId: a })).id;
+    const before = await books(L);
+    expect(await op('payments.confirm_proposal', tok(L, 'finance'), { clientEventId: ev, proposalId: b })).toMatchObject({ status: 400, body: { code: 'invalid_event' } });
+    expect(await books(L)).toEqual(before);
+    expect(await data('payments.proposal_get', tok(L, 'finance'), { proposalId: b })).toMatchObject({ status: 'proposed', paymentId: null });
+    // an event of a plain payments.record is refused too
+    const recEv = randomUUID();
+    await data('payments.record', tok(L, 'finance'), { clientEventId: recEv, customerId: L.p.customer, method: 'transfer', amountCentimes: 4321, paidOn: today });
+    const before2 = await books(L);
+    expect(await op('payments.confirm_proposal', tok(L, 'finance'), { clientEventId: recEv, proposalId: b })).toMatchObject({ status: 400, body: { code: 'invalid_event' } });
+    expect(await books(L)).toEqual(before2);
+    // the database also keeps one proposal per payment
+    await expect(
+      t.asAdmin((q) => q(`UPDATE customer_payment_proposals SET status = 'confirmed', payment_id = $2, confirm_event_id = gen_random_uuid(), decided_by = proposed_by, decided_at = now() WHERE id = $1`, [b, pay])),
+    ).rejects.toThrow(/customer_payment_proposals_payment_uq/);
+  });
+
+  it('confirm after the invoice was paid meanwhile -> over_allocated, nothing written, the proposal stays proposed', async () => {
+    const inv = await postedInvoice(L);
+    const { id } = await data<{ id: string }>('payments.propose', tok(L, 'ventes'), proposal(L, { allocations: [{ documentId: inv, amountCentimes: 120000 }] }));
+    await data('payments.record', tok(L, 'finance'), {
+      clientEventId: randomUUID(), customerId: L.p.customer, method: 'transfer', amountCentimes: 120000, paidOn: today, allocations: [{ documentId: inv, amountCentimes: 120000 }],
+    });
+    const before = await books(L);
+    expect(await op('payments.confirm_proposal', tok(L, 'finance'), { clientEventId: randomUUID(), proposalId: id })).toMatchObject({ status: 400, body: { code: 'over_allocated' } });
+    expect(await books(L)).toEqual(before);
+    expect(await data('payments.proposal_get', tok(L, 'finance'), { proposalId: id })).toMatchObject({ status: 'proposed', paymentId: null });
+  });
+
   it('confirm of a cash proposal goes to the default register', async () => {
     const { id } = await data<{ id: string }>('payments.propose', tok(L, 'ventes'), proposal(L, { method: 'cash', amountCentimes: 5000 }));
     const before = await books(L);

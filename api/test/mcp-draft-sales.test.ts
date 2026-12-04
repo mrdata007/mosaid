@@ -15,7 +15,7 @@ import { dbTodayAwayFromMidnight } from '../../db/test/fixtures/db-day.js';
 import { makePinHasher } from '../src/auth/pin.js';
 import type { McpConfig } from '../src/config.js';
 import type { DbPool } from '../src/db.js';
-import { ApiError } from '../src/errors.js';
+import { ApiError, mapDbError } from '../src/errors.js';
 import { runOp } from '../src/executor.js';
 import { draftSessions } from '../src/mcp/run.js';
 import { DRAFT_TOOL_OPS } from '../src/mcp/tools.js';
@@ -177,6 +177,12 @@ describe('proposer_encaissement_client', () => {
       proposalId: toConfirm,
     }).catch((x: unknown) => x);
     expect(viaDraft instanceof ApiError ? viaDraft.code : String(viaDraft)).toBe('pin_required');
+    // Rejecting (no PIN) through the connector: payments.record is not connector-safe -> forbidden_role, nothing changes.
+    const rejectViaDraft = await runOp({ pool, sessions: draftSessions(MCP), now: () => new Date() }, REGISTRY.get('payments.reject_proposal')!, draftToken, {
+      proposalId: toReject,
+    }).catch((x: unknown) => x);
+    expect(rejectViaDraft instanceof ApiError ? rejectViaDraft.code : mapDbError(rejectViaDraft)?.code).toBe('forbidden_role');
+    expect(((await ownerOp('payments.proposal_get', { proposalId: toReject })).body.data as { status: string }).status).toBe('proposed');
     const before = await books();
     await stepUp();
     const ev = randomUUID();

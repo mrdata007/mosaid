@@ -75,6 +75,8 @@ CREATE TABLE public.customer_payment_proposals (
 );
 
 CREATE INDEX customer_payment_proposals_company_idx ON public.customer_payment_proposals (company_id, status, proposed_at DESC);
+-- One proposal per payment: two proposals can never point at the same booked payment.
+CREATE UNIQUE INDEX customer_payment_proposals_payment_uq ON public.customer_payment_proposals (company_id, payment_id) WHERE payment_id IS NOT NULL;
 ALTER TABLE public.customer_payment_proposals OWNER TO app_owner;
 ALTER TABLE public.customer_payment_proposals ENABLE ROW LEVEL SECURITY;
 
@@ -230,6 +232,11 @@ CREATE FUNCTION app.confirm_customer_payment_proposal_once(
       RAISE EXCEPTION 'invalid_event';
     END IF;
     IF s.method <> 'cash' AND p_cash_register_id IS NOT NULL THEN
+      RAISE EXCEPTION 'invalid_event';
+    END IF;
+    -- An event already used (another proposal's confirm, a payments.record, any other write): its replay would hand
+    -- back the OLD payment and this proposal would point at it with nothing booked. Refused (Fable, #324).
+    IF EXISTS (SELECT 1 FROM public.client_events e WHERE e.company_id = v_company AND e.client_event_id = p_event) THEN
       RAISE EXCEPTION 'invalid_event';
     END IF;
     v_payment := app.record_customer_payment_noted(p_event, s.customer_id, s.method, s.amount_centimes, s.paid_on, s.instrument,
