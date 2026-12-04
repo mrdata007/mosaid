@@ -11,6 +11,16 @@
   const $ = (s, r = document) => r.querySelector(s);
   const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 
+  // Video section: the big play button starts the video (with sound, never on its own); the native
+  // controls stay for pause, seek and full screen. Without JS the native play button of the video is used.
+  $$('.vid__frame').forEach((box) => {
+    const v = $('video', box), b = $('.vid__play', box);
+    if (!v || !b) return;
+    b.addEventListener('click', () => { v.play().catch(() => { b.hidden = false; }); v.focus(); });
+    v.addEventListener('play', () => { b.hidden = true; });
+    v.addEventListener('ended', () => { b.hidden = false; });
+  });
+
   // Layout test only: ?dir=rtl mirrors the page to check the Arabic direction.
   if (new URLSearchParams(location.search).get('dir') === 'rtl') document.documentElement.dir = 'rtl';
 

@@ -697,3 +697,19 @@ html:not(.js) .nav__row > noscript a { pointer-events: auto; display: inline-fle
 @media (max-width: 760px) {
   .actions--wrap .btn { width: 100%; }
 }
+
+/* Video section under the hero: click to play (poster first, no autoplay, sound on click) */
+.vid { padding-block: clamp(40px, 6vw, 80px); }
+.vid .h2 { text-align: center; }
+.vid__frame { max-width: 960px; margin: clamp(20px, 3vw, 36px) auto 0; aspect-ratio: 16 / 9; border-radius: 16px; overflow: hidden; background: #ECECE6; box-shadow: 0 12px 40px rgba(20, 20, 40, .12); }
+.vid__frame { position: relative; }
+.vid__play { display: none; position: absolute; inset: 0; margin: auto; width: 84px; height: 84px; padding: 0; border: 0; border-radius: 50%; background: var(--indigo); color: #fff; cursor: pointer; place-items: center; box-shadow: 0 8px 28px rgba(60, 50, 200, .35); transition: background .15s, transform .15s; }
+.js .vid__play { display: grid; }
+.vid__play[hidden] { display: none !important; }
+.vid__play:hover { background: var(--indigo-hover); transform: scale(1.05); }
+.vid__play:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
+.vid__play svg { width: 36px; height: 36px; fill: currentColor; margin-inline-start: 4px; }
+.vid__frame video { display: block; width: 100%; height: 100%; object-fit: cover; }
+.hero__vlink { display: block; width: fit-content; margin: 14px auto 0; font-size: 16px; font-weight: 600; color: var(--indigo); text-decoration: underline; text-underline-offset: 3px; }
+.hero__vlink:hover { color: var(--indigo-hover); }
+
