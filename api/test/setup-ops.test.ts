@@ -1233,6 +1233,15 @@ const BODIES: Record<string, () => Promise<object>> = {
   'ai_proposals.get': async () => ({ id: randomUUID() }),
   'ai_proposals.accept_reading': async () => ({ clientEventId: randomUUID(), proposalId: randomUUID(), selection: {} }),
   'ai_proposals.reject': async () => ({ proposalId: randomUUID() }),
+  // 1310: Mosaid IA drafts
+  'ai_drafts.transfer_create': async () => ({ clientEventId: randomUUID(), fromLocationId: cat.warehouse, toLocationId: cat.vehicle, lines: [{ itemId: cat.wood, qtyBase: 1 }] }),
+  'ai_drafts.partner_create': async () => ({ clientEventId: randomUUID(), partnerKind: 'customer', name: `Client IA ${uniq()}`, legal: { city: 'Rabat' } }),
+  'ai_drafts.filing_propose': async () => ({ clientEventId: randomUUID(), documentId: await driveDoc(), tagIds: [], link: { recordType: 'item', recordId: cat.wood } }),
+  'ai_drafts.get': async () => ({ id: randomUUID() }),
+  'ai_drafts.list': async () => ({}),
+  'ai_drafts.accept_transfer': async () => ({ clientEventId: randomUUID(), id: randomUUID() }),
+  'ai_drafts.accept': async () => ({ id: randomUUID() }),
+  'ai_drafts.reject': async () => ({ id: randomUUID() }),
   'ai.budget': async () => ({}),
   'ai.usage_summary': async () => ({}),
   // CRM (0145). Writes on the owner's card: a role with crm.manage but not crm.view_all gets not_found

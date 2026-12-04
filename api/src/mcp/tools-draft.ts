@@ -9,6 +9,7 @@ import type { McpServer } from '@modelcontextprotocol/server';
 import { z } from '@erp/contract';
 import { date, dh, field } from './format-fr.js';
 import { DRAFT_ANNOTATIONS, runDraftTool, type OpCall, type ToolDeps, type ToolOut } from './run.js';
+import { DRAFT_STOCK_TOOL_OPS, DRAFT_STOCK_WRITE_OPS, registerDraftStockTools } from './tools-draft-stock.js';
 
 /** Draft tools and the ops each may run: one create op + its read. */
 export const DRAFT_TOOL_OPS = {
@@ -16,10 +17,11 @@ export const DRAFT_TOOL_OPS = {
   creer_demande_de_prix_brouillon: ['purchase_orders.create', 'purchase_orders.get'],
   proposer_facture_fournisseur: ['bills.propose', 'bills.get'],
   creer_demande_chantier: ['site_requests.draft', 'site_requests.get'],
+  ...DRAFT_STOCK_TOOL_OPS,
 } as const satisfies Record<string, readonly string[]>;
 
 /** The write op of each draft tool (the meta test: the write ops of the map are exactly these four). */
-export const DRAFT_WRITE_OPS = ['quotes.create', 'purchase_orders.create', 'bills.propose', 'site_requests.draft'] as const;
+export const DRAFT_WRITE_OPS = ['quotes.create', 'purchase_orders.create', 'bills.propose', 'site_requests.draft', ...DRAFT_STOCK_WRITE_OPS] as const;
 
 const id = () => z.uuid();
 const day = () => z.iso.date();
@@ -314,6 +316,8 @@ export function registerDraftTools(server: McpServer, deps: ToolDeps): void {
         return draftOut(lines, requestId, url, 'demande_chantier', previousId !== null, r ? { numero: r.displayNumber, chantier: field(r.projectName), statut: r.status, lignes: r.lineCount } : {});
       }),
   );
+
+  registerDraftStockTools(server, deps);
 }
 
 function draftOut(lines: string[], createdId: string, url: string, type: string, existed: boolean, extra: Record<string, unknown>): ToolOut {

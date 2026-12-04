@@ -121,6 +121,8 @@ const FAMILY_PROBES: readonly FamilyProbe[] = [
   { family: 'ai', op: 'ai.budget', expect: 'own_200', payload: () => ({}) },
   { family: 'ai_connections', op: 'ai_connections.list', expect: 'own_200', payload: () => ({}) },
   { family: 'ai_connectors', op: 'ai_connectors.settings', expect: 'own_200', payload: () => ({}) },
+  // 1310: Mosaid IA drafts (transfer / partner / filing proposals); the foreign-id creates are in CROSS_TENANT_WRITES.
+  { family: 'ai_drafts', op: 'ai_drafts.list', expect: 'own_200', payload: () => ({}) },
   { family: 'ai_proposals', op: 'ai_proposals.list', expect: 'foreign_empty', payload: (r) => ({ tenderId: r.tender }) },
   { family: 'ai_tool_calls', op: 'ai_tool_calls.list', expect: 'own_200', payload: () => ({ limit: 20 }) },
   { family: 'amendments', op: 'amendments.list', expect: 'foreign_empty', payload: (r) => ({ contractId: r.contract }) },
@@ -377,6 +379,14 @@ const ADDITIONAL_LIST_PROBES: readonly { op: string; expect: ProbeExpect; payloa
 
 // Explicit cross-tenant mutation attempts passing REAL's actual entity UUIDs.
 const CROSS_TENANT_WRITES: readonly { op: string; payload: (r: RealSentinels) => Record<string, unknown> }[] = [
+  // 1310: an AI draft never names another company's store, item or document.
+  {
+    op: 'ai_drafts.transfer_create',
+    payload: (r) => ({ clientEventId: randomUUID(), fromLocationId: r.warehouse, toLocationId: r.warehouse.replace(/.$/, (c) => (c === '0' ? '1' : '0')), lines: [{ itemId: r.item, qtyBase: 1 }] }),
+  },
+  { op: 'ai_drafts.filing_propose', payload: (r) => ({ clientEventId: randomUUID(), documentId: r.driveDoc, folderId: r.driveFolder }) },
+  { op: 'ai_drafts.accept', payload: () => ({ id: randomUUID() }) },
+  { op: 'ai_drafts.reject', payload: () => ({ id: randomUUID() }) },
   { op: 'customers.update', payload: (r) => ({ customerId: r.customer, fields: { phone: '0522999999' } }) },
   { op: 'suppliers.update', payload: (r) => ({ supplierId: r.supplier, fields: { phone: '0522999998' } }) },
   {
@@ -496,6 +506,10 @@ const PROBED_MCP_DRAFT_TOOLS = [
   'creer_demande_de_prix_brouillon',
   'proposer_facture_fournisseur',
   'creer_demande_chantier',
+  'creer_reception_brouillon',
+  'creer_transfert_brouillon',
+  'proposer_classement_document',
+  'creer_fiche_partenaire_brouillon',
 ] as const;
 
 // -------------------------------------------------------------------------------------------------
@@ -1247,6 +1261,9 @@ function checkProbeOutcome(
         'creer_demande_chantier',
         { chantierId: R.chantier, lignes: [{ texte: 'Cross-tenant', quantite: 1 }], reference: 'iso-sr' },
       ],
+      // 1310: a transfer / filing proposal naming REAL's rows is refused inside the test company.
+      ['creer_transfert_brouillon', { depuisMagasinId: R.warehouse, versMagasinId: R.warehouse, lignes: [{ articleId: R.item, quantite: 1 }], reference: 'iso-tr' }],
+      ['proposer_classement_document', { documentId: R.driveDoc, dossierId: R.driveFolder, reference: 'iso-fd' }],
     ];
     for (const [tool, args] of strictRejectDraftCalls) {
       const d = await callMcp(mcpDraftToken, tool, args);
@@ -1274,6 +1291,21 @@ function checkProbeOutcome(
         status: 'needs_check',
         check_reason: 'no_supplier',
       });
+    }
+
+    // 1310: a draft receipt naming REAL's supplier / item either fails or stays inside mcpTestCo without REAL's supplier
+    // (app.draft_receipt keeps content problems with needs_check, as the bill above).
+    const receiptDraft = await callMcp(mcpDraftToken, 'creer_reception_brouillon', {
+      fournisseurId: R.supplier,
+      lignes: [{ articleId: R.item, quantite: 1 }],
+      reference: 'iso-rc',
+    });
+    if (!receiptDraft.isError) {
+      const createdId = String((receiptDraft.structured as { id: string }).id);
+      const [row] = await t.asAdmin((q) =>
+        q<{ company_id: string; supplier_id: string | null }>(`SELECT company_id::text, supplier_id::text FROM public.receipts WHERE id = $1`, [createdId]),
+      );
+      expect(row).toEqual({ company_id: mcpTestCo.co.companyId, supplier_id: null });
     }
 
     expect(await fingerprint(R.companyId)).toEqual(beforeReal);

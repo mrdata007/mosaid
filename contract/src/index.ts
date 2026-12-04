@@ -151,6 +151,9 @@ export * from './collection-template.js';
 // 1130-1132: in-app acceptance of the CGU, privacy, AI data and guidelines texts
 import { TERMS_OPS } from './ops/terms.js';
 export * from './ops/terms.js';
+// 1310: Mosaid IA drafts (transfer / partner / filing proposals a person decides)
+import { AI_DRAFTS_OPS } from './ops/ai-drafts.js';
+export * from './ops/ai-drafts.js';
 
 /** Every public operation. The API registry must hold exactly these (api/test/registry-meta). */
 export const ALL_OPS: readonly OpDef[] = [...CORE_OPS, ...AUTH_OPS, ...PEOPLE_OPS, ...CATALOG_OPS, ...STOCK_OPS, ...PRODUCTION_OPS, ...PARTNERS_OPS, ...SALES_OPS, ...INVOICING_OPS, ...ANALYSIS_OPS, ...CHATTER_OPS, ...ACCOUNTING_OPS, ...MONEY_OPS, ...OPENING_ITEMS_OPS, ...PURCHASING_OPS, ...INVENTORY_OPS, ...PLAN_OPS, ...DRIVE_OPS, ...SITES_OPS, ...PROJECTS_OPS, ...ATTENDANCE_OPS, ...TENDERS_OPS, ...CONTRACTS_OPS, ...NOTICES_OPS, ...RECO_OPS, ...NOTICE_AI_OPS, ...WHOLESALE_OPS, ...PORTFOLIO_OPS, ...RETURNS_OPS, ...CREDIT_OPS, ...REPS_OPS, ...VOICE_OPS, ...VOICE_CHAT_OPS, ...CONNECTORS_OPS, ...INBOX_OPS, ...AI_OPS, ...PACK_OPS, ...CRM_OPS, ...MAIL_OPS, ...IMPORTS_OPS, ...LEDGER_OPS,
@@ -192,6 +195,8 @@ export const ALL_OPS: readonly OpDef[] = [...CORE_OPS, ...AUTH_OPS, ...PEOPLE_OP
   ...COLLECTION_OPS,
   // 1130-1132: terms.pending / terms.text / terms.overview (terms.accept is the POST /v1/terms/accept route)
   ...TERMS_OPS,
+  // 1310: Mosaid IA drafts (ai_drafts.*)
+  ...AI_DRAFTS_OPS,
 ];
 
 export * from './procurement.js';
