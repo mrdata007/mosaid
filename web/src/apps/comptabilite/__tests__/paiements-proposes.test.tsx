@@ -94,6 +94,7 @@ describe('Paiements proposés', () => {
   }, 20_000);
 
   it('Arabic labels', async () => {
+    i18n.addResourceBundle('ar', 'compta', (await import('../../../i18n/ar/compta.json')).default, true, true);
     await i18n.changeLanguage('ar');
     renderRoute([fixture(paymentsProposals, ROWS)]);
     const row = await screen.findByTestId(`proposal-${P1}`, undefined, { timeout: 15_000 });
