@@ -390,6 +390,15 @@ Commandes / commands (`deploy/mosaid.sh`, fichier des secrets par défaut `/etc/
   s'abonner à un sujet au nom long et aléatoire, puis le lead met `ALERT_NTFY_URL=https://ntfy.sh/<sujet>` dans
   `/etc/mosaid/mosaid.env` (ou `ALERT_WEBHOOK_URL` pour Slack etc.). Le nom du sujet est le seul secret.
   The same channel serves the failed-unit alerts, the backup dead-man check and the app-down probe.
+- *Alertes de prospects / Lead alerts* : avec `ALERT_NTFY_URL`, l'API envoie une notification courte à chaque
+  NOUVELLE demande de démo de mosaid.ma (« Nouvelle demande de démo : <entreprise> (<taille>) », sans téléphone,
+  e-mail ni ICE ; un clic ouvre `https://admin.mosaid.ma/`). Pas d'alerte pour un doublon, un robot, un 429 ni une
+  société de test (nom commençant par test, ci, qa, swarm, seed). Envoi sans attente, 3 s max : si ntfy est en
+  panne, la demande est quand même enregistrée. Sur le téléphone : installer l'app **ntfy** (Android / iOS), « + »,
+  saisir le nom du sujet (la partie après `https://ntfy.sh/`), serveur ntfy.sh. Après avoir changé la variable :
+  `deploy/mosaid.sh` redémarre l'API (`docker compose up -d api`).
+  *The admin-api container is on the internal network only: its new-company alert is coded but stays silent until it
+  is given the egress network and the variable (lead's call).*
 - `mosaid-appdown.timer` (toutes les 2 min, côté hôte, sans Docker) : `/healthz` des noms app et API ; après 2
   échecs de suite : UNE alerte « DOWN » par incident, puis un message « BACK » au retour.
 - Test forcé, sans panne réelle : `deploy/mosaid.sh test-alert backup` (une alerte `[TEST]` backup) et

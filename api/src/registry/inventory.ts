@@ -144,6 +144,8 @@ export const INVENTORY_ENTRIES = [
   registerOp(stockItems, {
     sql: `WITH g AS MATERIALIZED (SELECT app.require_any_permission_or_worker(ARRAY['stock.view_movements', 'stock.post', 'stock.correct', 'catalog.edit', 'sales.view', 'sales.own', 'purchases.view', 'production.manage', 'production.confirm', 'sites.manage', 'site_requests.draft']) AS ok),
           low AS MATERIALIZED (SELECT s.item_id FROM app.low_stock_items() s),
+          -- 1340 (#281): produced items' value / unit cost blank on an AI channel (empty set elsewhere)
+          hid AS MATERIALIZED (SELECT x AS item_id FROM app.ai_cost_hidden_items() x),
           -- 0721: the typed text folded and cut in words ONCE per call (never per row)
           sq AS MATERIALIZED (SELECT app.search_fold($4::text) AS t, app.search_patterns($4::text) AS p),
           quantities AS MATERIALIZED (
@@ -157,8 +159,10 @@ export const INVENTORY_ENTRIES = [
             SELECT i.id, i.code, i.name, i.photo_path, i.base_unit_id, u.code AS unit_code, i.active, i.tracks_batches, i.min_qty_base, i.invoice_policy,
                    coalesce(q.qty, 0)::numeric(14,3) AS qty, coalesce(q.usable, 0)::numeric(14,3) AS usable,
                    low.item_id IS NOT NULL AS below_min,
-                   CASE WHEN (SELECT app.can_see_stock_value()) THEN coalesce(ic.total_value_centimes, 0) END AS value,
+                   CASE WHEN (SELECT app.can_see_stock_value()) AND NOT EXISTS (SELECT 1 FROM hid WHERE hid.item_id = i.id)
+                        THEN coalesce(ic.total_value_centimes, 0) END AS value,
                    CASE WHEN (SELECT app.has_permission('costs.view')) AND (SELECT app.can_see_stock_value())
+                         AND NOT EXISTS (SELECT 1 FROM hid WHERE hid.item_id = i.id)
                         THEN round(ic.total_value_centimes / nullif(ic.total_qty_base, 0))::bigint END AS unit_cost
               FROM public.items i
               LEFT JOIN quantities q ON q.item_id = i.id
@@ -232,6 +236,8 @@ export const INVENTORY_ENTRIES = [
           ),
           mv AS MATERIALIZED (SELECT app.has_permission('stock.view_movements') AS ok),
           sv AS MATERIALIZED (SELECT app.has_permission('sales.view') AS ok),
+          -- 1340 (#281): a produced item's value, unit cost and catalogue cost blank on an AI channel
+          hid AS MATERIALIZED (SELECT EXISTS (SELECT 1 FROM app.ai_cost_hidden_items() x WHERE x = $1) AS ok),
           moves AS (
             SELECT count(*) FILTER (WHERE m.qty_base > 0)::int AS n_in, count(*) FILTER (WHERE m.qty_base < 0)::int AS n_out
               FROM public.stock_movements m JOIN i ON m.company_id = i.company_id AND m.item_id = i.id
@@ -254,10 +260,11 @@ export const INVENTORY_ENTRIES = [
                                                 JOIN public.locations loc ON loc.company_id = l.company_id AND loc.id = l.location_id
                                                WHERE l.company_id = i.company_id AND l.item_id = i.id AND loc.kind <> 'damaged'), 0)::numeric(14,3)::text,
                     'belowMin', EXISTS (SELECT 1 FROM app.low_stock_items() s WHERE s.item_id = i.id),
-                    'valueCentimes', CASE WHEN (SELECT app.can_see_stock_value())
+                    'valueCentimes', CASE WHEN (SELECT app.can_see_stock_value()) AND NOT (SELECT ok FROM hid)
                         THEN coalesce((SELECT ic.total_value_centimes FROM public.item_costs ic
                                         WHERE ic.company_id = i.company_id AND ic.item_id = i.id), 0) END,
                     'unitCostCentimes', CASE WHEN (SELECT app.has_permission('costs.view')) AND (SELECT app.can_see_stock_value())
+                                              AND NOT (SELECT ok FROM hid)
                         THEN (SELECT round(ic.total_value_centimes / nullif(ic.total_qty_base, 0))::bigint FROM public.item_costs ic
                                WHERE ic.company_id = i.company_id AND ic.item_id = i.id) END,
                     'salePriceCentimes', CASE WHEN (SELECT app.has_permission('sale_prices.view'))
@@ -270,8 +277,9 @@ export const INVENTORY_ENTRIES = [
                                WHERE v.company_id = i.company_id AND v.item_id = i.id)) END,
                     'invoicePolicy', i.invoice_policy,
                     -- BUG-002: the catalogue cost (item_catalog_costs: RLS shows it with costs.view only, else NULL), category, type
-                    'costCentimes', (SELECT cc.cost_centimes FROM public.item_catalog_costs cc
-                                      WHERE cc.company_id = i.company_id AND cc.item_id = i.id),
+                    'costCentimes', CASE WHEN NOT (SELECT ok FROM hid)
+                        THEN (SELECT cc.cost_centimes FROM public.item_catalog_costs cc
+                               WHERE cc.company_id = i.company_id AND cc.item_id = i.id) END,
                     'category', i.category, 'itemType', i.item_type,
                     'movesIn', CASE WHEN (SELECT ok FROM mv) THEN (SELECT n_in FROM moves) END,
                     'movesOut', CASE WHEN (SELECT ok FROM mv) THEN (SELECT n_out FROM moves) END,
@@ -345,12 +353,16 @@ export const INVENTORY_ENTRIES = [
   registerOp(stockMoves, {
     sql: `WITH g AS (SELECT app.require_permission('stock.view_movements') AS ok),
           lf AS (SELECT app.require_stock_location($11::uuid) AS ok FROM g),
+          -- 1340 (#281): a produced item's movement values blank on an AI channel (empty set elsewhere)
+          hid AS MATERIALIZED (SELECT x AS item_id FROM app.ai_cost_hidden_items() x),
           base AS (
             SELECT m.id, m.seq, m.occurred_at, m.movement_type::text AS type, m.item_id, i.code AS item_code, i.name AS item_name,
                    u.code AS unit_code, m.location_id,
                    coalesce(loc.name, app.shown_transfer_location_name(m.transfer_id, m.location_id)) AS location_name,
                    m.batch_id, b.batch_number, m.qty_base,
-                   m.source_type, m.source_id, m.transfer_id, m.project_id, m.reverses_id, coalesce(m.reason, e.reason) AS reason, v.value_centimes, e.movement_id AS destruction_id,
+                   m.source_type, m.source_id, m.transfer_id, m.project_id, m.reverses_id, coalesce(m.reason, e.reason) AS reason,
+                   CASE WHEN NOT EXISTS (SELECT 1 FROM hid WHERE hid.item_id = m.item_id) THEN v.value_centimes END AS value_centimes,
+                   e.movement_id AS destruction_id,
                    CASE WHEN NOT app.has_permission('purchases.view') THEN NULL
                         WHEN m.source_type = 'site_direct'
                         THEN (SELECT rl.receipt_id FROM public.receipt_lines rl
@@ -791,6 +803,7 @@ export const INVENTORY_ENTRIES = [
           tm AS (
             SELECT m.step_id, m.employee_id, m.minutes FROM r CROSS JOIN LATERAL app.run_step_times(r.id) m
           ),
+          hid AS MATERIALIZED (SELECT x AS item_id FROM app.ai_cost_hidden_items() x),
           lw AS (
             SELECT CASE WHEN r.cv THEN (
                      SELECT json_agg(json_build_object('stepId', m.step_id, 'employeeId', m.employee_id, 'labour', m.labour_centimes))
@@ -840,7 +853,9 @@ export const INVENTORY_ENTRIES = [
                                'proposedQtyBase', u.proposed_qty_base::text, 'qtyBase', u.qty_base::text, 'status', u.status,
                                'source', u.source, 'checkReason', u.check_reason, 'employeeId', u.employee_id, 'createdAt', u.created_at,
                                'decidedAt', u.decided_at, 'stockMovementId', u.stock_movement_id,
-                               'valueCentimes', (SELECT v.value_centimes FROM public.stock_movement_values v WHERE v.id = u.stock_movement_id))
+                               -- 1340 (#281): a produced component's usage value blank on an AI channel
+                               'valueCentimes', CASE WHEN NOT EXISTS (SELECT 1 FROM hid WHERE hid.item_id = u.item_id)
+                                 THEN (SELECT v.value_centimes FROM public.stock_movement_values v WHERE v.id = u.stock_movement_id) END)
                              ORDER BY u.created_at, u.id)
                         FROM public.material_usages u
                         JOIN public.items i ON i.company_id = u.company_id AND i.id = u.item_id

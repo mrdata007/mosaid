@@ -1,0 +1,12 @@
+# OWASP ZAP baseline rules for the release gate (ops/ci/mosaid-release-gates-aws.sh runs zap-baseline.py -c rules.tsv).
+# Format: <rule id><TAB><IGNORE|WARN|FAIL><TAB><reason>, or <rule id><TAB>OUTOFSCOPE<TAB><URL regex> (ZAP's syntax:
+# the rule is silenced only on matching URLs; the reason goes on the comment line above). TAB separated.
+# Rules not listed stay WARN. Gate: NO-GO on any Medium or High alert left. Only justified ignores, each with its reason.
+#
+# 10202 Absence of Anti-CSRF Tokens, PUBLIC SITE ONLY (mosaid.ma / the copy's mosaid.localhost; never app.*):
+# the flagged form is the demo request form posting to /v1/public/demo-request. Checked in
+# api/src/public/demo-request.ts (2026-12-04): the route reads no cookie and no session, so a forged
+# cross-site post carries no credential of the victim (a CSRF token protects nothing); it also refuses
+# any Origin outside the exact PUBLIC_SITE_ORIGINS list (403 bad_origin, nothing stored), has a honeypot
+# and a per-IP limit (DEMO_IP_MAX_PER_HOUR). Any form of the APP domain stays checked.
+10202	OUTOFSCOPE	^https?://(www\.)?mosaid\.(ma|localhost)(:[0-9]+)?/

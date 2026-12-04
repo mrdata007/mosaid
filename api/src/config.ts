@@ -123,6 +123,9 @@ const EnvSchema = z.object({
   PUBLIC_SITE_ORIGINS: z.string().default('https://mosaid.ma'),
   // Demo requests: tries per IP address and hour (good, bad and honeypot all count).
   DEMO_IP_MAX_PER_HOUR: z.coerce.number().int().min(1).max(1000).default(10),
+  // Phone alert for a new demo request: an ntfy topic URL (the same ALERT_NTFY_URL as the ops alerts).
+  // Empty = no alert. The topic name is the only secret: never logged.
+  ALERT_NTFY_URL: z.string().optional(),
   // Automatic e-mails (design 2026-11-20): the key that signs the unsubscribe links. Absent = the
   // unsubscribe route answers 503 (and the send-notifications job only previews). 32 characters at least.
   MAIL_UNSUBSCRIBE_SECRET: z.string().optional(),
@@ -267,6 +270,8 @@ export interface Config {
   publicSiteOrigins?: readonly string[];
   /** Demo requests per IP and hour; absent = 10. */
   demoIpMaxPerHour?: number;
+  /** ntfy topic URL for lead alerts; absent = no alert. */
+  alertNtfyUrl?: string;
   /** Signs the automatic e-mails' unsubscribe links; absent = /v1/public/mail-unsubscribe answers 503. */
   mailUnsubscribeSecret?: string;
   /** Public API origin for List-Unsubscribe header on collection e-mails; absent = header omitted. */
@@ -501,6 +506,7 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
     inboxPollMs: e.INBOX_POLL_MS,
     publicSiteOrigins,
     demoIpMaxPerHour: e.DEMO_IP_MAX_PER_HOUR,
+    ...(e.ALERT_NTFY_URL?.trim() ? { alertNtfyUrl: e.ALERT_NTFY_URL.trim() } : {}),
     voiceChat: e.VOICE_CHAT,
     voiceChatSessionSeconds: e.VOICE_CHAT_SESSION_SECONDS,
     voiceChatDayMinutes: e.VOICE_CHAT_DAY_MINUTES,

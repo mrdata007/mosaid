@@ -39,6 +39,8 @@ const EnvSchema = z.object({
   ADMIN_LOGIN_IP_MAX_PER_MIN: z.coerce.number().int().min(1).max(1000).default(10),
   ADMIN_LOGIN_EMAIL_MAX_PER_MIN: z.coerce.number().int().min(1).max(1000).default(5),
   ADMIN_IP_MAX_PER_MIN: z.coerce.number().int().min(1).max(100_000).default(300),
+  // Phone alert for a new company (ntfy topic URL, as the ops alerts). Empty = no alert. Never logged.
+  ALERT_NTFY_URL: z.string().optional(),
   NODE_ENV: z.string().optional(),
   // Read only to refuse it: the admin program must not run with the migration login's URL.
   DATABASE_ADMIN_URL: z.string().optional(),
@@ -58,6 +60,8 @@ export interface AdminConfig {
   pinPepper: string | null;
   /** The customer app's address on an access sheet. */
   appUrl: string;
+  /** ntfy topic URL for new-company alerts; absent = none. */
+  alertNtfyUrl?: string;
   /** e.g. 'https://admin.mosaid.ma' */
   adminOrigin: string;
   /** Host header value accepted (host[:port] of adminOrigin). */
@@ -157,6 +161,7 @@ export function loadAdminConfig(env: Record<string, string | undefined>): AdminC
     staffPepper: e.STAFF_PEPPER,
     pinPepper: pin,
     appUrl: appUrl ? appUrl.origin : '',
+    ...(e.ALERT_NTFY_URL?.trim() ? { alertNtfyUrl: e.ALERT_NTFY_URL.trim() } : {}),
     adminOrigin: origin.origin,
     adminDomain: origin.host,
     allowIps: allow,
