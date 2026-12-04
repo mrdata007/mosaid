@@ -9,7 +9,7 @@ import { createTestDb, type TestDb } from '../../../db/src/testing.js';
 import type { DbPool } from '../../src/db.js';
 import type { Session, SessionResolver } from '../../src/executor.js';
 import { buildServer } from '../../src/server.js';
-import { bearer, poolFor, testConfig } from '../helpers.js';
+import { bearer, poolFor, testConfig, mirrorSessions } from '../helpers.js';
 
 export interface Harness {
   t: TestDb;
@@ -48,7 +48,7 @@ export async function startHarness(names: [string, string]): Promise<Harness> {
       cb();
     },
   });
-  const app = buildServer({ db: pool, config: testConfig({ logLevel: 'info' }), sessions, logStream });
+  const app = buildServer({ db: pool, config: testConfig({ logLevel: 'info' }), sessions: mirrorSessions(sessions), logStream });
   await app.ready();
 
   const h: Harness = {

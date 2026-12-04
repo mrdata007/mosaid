@@ -10,7 +10,7 @@ import { runBatch, type Session, type SessionResolver } from '../src/executor.js
 import { REGISTRY } from '../src/registry/index.js';
 import { buildServer } from '../src/server.js';
 import { authApp, ownerPhone, post } from './auth-helpers.js';
-import { bearer, poolFor, testConfig } from './helpers.js';
+import { bearer, poolFor, testConfig, mirrorSessions } from './helpers.js';
 
 let db: TestDb;
 let pool: DbPool;
@@ -73,7 +73,7 @@ beforeAll(async () => {
   register('scoped-owner', scoped, 'owner');
   register('forged-tenant', isolated, 'owner', { companyId: company.companyId });
   pool = poolFor(db, 4);
-  app = buildServer({ db: pool, config: testConfig(), sessions });
+  app = buildServer({ db: pool, config: testConfig(), sessions: mirrorSessions(sessions) });
   await app.ready();
 });
 
