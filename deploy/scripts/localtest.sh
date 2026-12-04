@@ -207,12 +207,19 @@ step "5b. a failing backup raises the alert (no backup box set; a local webhook 
 
 step "5c. a missing Drive file still leaves a verifiable database dump on both volumes"
 # Add a new catalog row to the synthetic source without putting its file on disk.
+# The same file ID has new catalog metadata, but the source disk still has the earlier bytes.
+IFS='|' read -r DRIFT_FILE_ID DRIFT_COMPANY_ID DRIFT_SHA < <(psql_su -q -c \
+  "SELECT id || '|' || company_id || '|' || sha256 FROM public.files WHERE kind = 'catalog' LIMIT 1")
+[[ "$DRIFT_FILE_ID" =~ ^[0-9a-f-]{36}$ && "$DRIFT_COMPANY_ID" =~ ^[0-9a-f-]{36}$ && "$DRIFT_SHA" =~ ^[0-9a-f]{64}$ ]]
+changed_sha="$(printf 'later unavailable catalog bytes' | sha256sum | cut -d' ' -f1)"
+psql_su -q -c "UPDATE public.files SET sha256='$changed_sha' WHERE id='$DRIFT_FILE_ID'"
+export DRIFT_FILE_ID
 MISSING_FILE_ID="$(psql_su -q -c "INSERT INTO public.files (id, company_id, kind, mime, bytes, sha256, created_by)
   SELECT gen_random_uuid(), company_id, kind, mime, bytes, sha256, created_by
     FROM public.files WHERE kind = 'catalog' LIMIT 1 RETURNING id")"
 [[ "$MISSING_FILE_ID" =~ ^[0-9a-f-]{36}$ ]]
 export MISSING_FILE_ID
-"${DC[@]}" run --rm -T -e MISSING_FILE_ID ops bash -s <<'CHECK'
+"${DC[@]}" run --rm -T -e MISSING_FILE_ID -e DRIFT_FILE_ID ops bash -s <<'CHECK'
 set -euo pipefail
 before="$(sha256sum /backup/drive/manifest.json /remote/drive/manifest.json)"
 last_good="$(cat /backup/last-ok)"
@@ -228,11 +235,20 @@ name="mosaid-$stamp.dump.age"
 cmp "/backup/db/$name.sha256" "/remote/db/paired/$name.sha256"
 [[ ! -e "/backup/db/$name.manifest.json" && ! -e "/remote/db/paired/$name.manifest.json" ]]
 node -e 'const report = JSON.parse(require("node:fs").readFileSync(process.argv[1]));
-  if (!report.missing.includes(process.env.MISSING_FILE_ID)) process.exit(1)' "/backup/db/$name.report.json"
+  if (!report.missing.includes(process.env.MISSING_FILE_ID) || !report.mismatch.includes(process.env.DRIFT_FILE_ID)) process.exit(1)' "/backup/db/$name.report.json"
 [[ "$(sha256sum /backup/drive/manifest.json /remote/drive/manifest.json)" == "$before" ]]
 [[ "$(cat /backup/last-ok)" == "$last_good" ]]
 echo "missing Drive file reported, local and off-site database checksums match, prior pair retained"
 CHECK
+
+failed_dump="$(docker run --rm -v "$MOSAID_FAKEBOX":/remote:ro "$OPS" sh -c \
+  'find /remote/db/paired -maxdepth 1 -name "*.dump.age" -printf "%f\\n" | sort | tail -n1')"
+[[ "$failed_dump" != "$first_dump" && "$failed_dump" != "$second_dump" ]]
+# A later valid backup exists but is too new to be a fallback for the failing night.
+psql_su -q -c "DELETE FROM public.files WHERE id='$MISSING_FILE_ID'; UPDATE public.files SET sha256='$DRIFT_SHA' WHERE id='$DRIFT_FILE_ID'"
+"$DEPLOY/mosaid.sh" backup
+last_full="$(docker run --rm -v "$MOSAID_FAKEBOX":/remote:ro "$OPS" cat /remote/drive/manifest.json | json_field databaseDump)"
+[[ "$last_full" > "$failed_dump" ]]
 
 step "6. restore drill (separate project $DRILL_PROJECT)"
 # Release the source project's network. The fresh project can reach only the shared backup box.
@@ -241,5 +257,61 @@ export DRILL_TOKEN DRILL_FILE_ID DRILL_FILE_SHA256
 export AGE_IDENTITY_FILE="$LT/backup-key.txt"
 RESTORE_DUMP="$first_dump" DRILL_EXPECT_VERSION=1 "$HERE/restore-drill.sh"
 RESTORE_DUMP= DRILL_EXPECT_VERSION=2 DRILL_FILE_ID="$later_file" DRILL_FILE_SHA256="$later_sha" "$HERE/restore-drill.sh"
+
+step "6a. explicit database-only restore with an older verified Drive copy"
+if RESTORE_DUMP="$failed_dump" "$HERE/restore-drill.sh"; then
+  echo "strict restore should refuse a dump without a matching Drive manifest" >&2
+  exit 1
+fi
+restore_db_only_drill() {
+  local log="$LT/db-only-restore.log" report
+  RESTORE_DUMP="$failed_dump" RESTORE_DB_ONLY=1 DRILL_KEEP=1 DRILL_EXPECT_VERSION=2 \
+    DRILL_FILE_ID="$later_file" DRILL_FILE_SHA256="$later_sha" "$HERE/restore-drill.sh" | tee "$log"
+  grep -Fq "selected database $failed_dump; earlier Drive source $second_dump" "$log"
+  grep -Fq "WARNING Drive file $MISSING_FILE_ID: missing_from_earlier_backup" "$log"
+  grep -Fq "WARNING Drive file $DRIFT_FILE_ID: target_file_changed (earlier recovery copy)" "$log"
+  grep -Fq 'checksum ok: installed Drive file subset matches the restored catalog' "$log"
+  report="$(sed -n 's|^.*restore: recovery report \(/backup/recovery/.*\/report.json\)$|\1|p' "$log")"
+  [[ "$report" == /backup/recovery/"$failed_dump"/run-*/report.json ]]
+  local drill_dc=(docker compose -p "$DRILL_PROJECT" --env-file "$MOSAID_ENV_FILE" -f "$DEPLOY/docker-compose.prod.yml" -f "$MOSAID_COMPOSE_EXTRA")
+  "${drill_dc[@]}" run --rm -T ops bash -s -- "$report" "$second_dump" "$DRIFT_COMPANY_ID" "$DRIFT_FILE_ID" "$DRIFT_SHA" "$MISSING_FILE_ID" <<'CHECK'
+set -euo pipefail
+[[ -f "$1" && ! -e "/data/files/$3/$4" && ! -e "/data/files/$3/$6" ]]
+temp="$(mktemp -d)"
+trap 'rm -rf -- "$temp"' EXIT
+node_modules/.bin/tsx src/cli/drive-backup.ts restore --from "$(dirname "$1")/$2" --file "$4" --to "$temp/file"
+got="$(sha256sum "$temp/file" | cut -d' ' -f1)"
+[[ "$got" == "$5" ]]
+echo "earlier recovery bytes match, neither unknown version is served by the restored API"
+CHECK
+}
+restore_db_only_drill
+
+step "6b. explicit database-only restore from the older unpaired layout"
+# Change only the synthetic backup box to the pre-paired layout. The archive and file
+# bytes remain from the earlier night; the legacy latest carries its actual creation time.
+docker run --rm -i -v "$MOSAID_FAKEBOX":/remote "$OPS" node - "$second_dump" "$failed_dump" <<'LEGACY'
+const fs = require('node:fs');
+const [source, target] = process.argv.slice(2);
+const paired = '/remote/db/paired/';
+const manifest = JSON.parse(fs.readFileSync(paired + source + '.manifest.json', 'utf8'));
+for (const name of [source, target]) {
+  for (const suffix of ['', '.sha256']) fs.renameSync(paired + name + suffix, '/remote/db/' + name + suffix);
+}
+fs.unlinkSync(paired + source + '.manifest.json');
+delete manifest.databaseDump;
+delete manifest.missingTest;
+delete manifest.missingPlaceholder;
+const stamp = /mosaid-(\d{4})(\d\d)(\d\d)T(\d\d)(\d\d)(\d\d)Z/.exec(source);
+manifest.createdAt = stamp[1] + '-' + stamp[2] + '-' + stamp[3] + 'T' + stamp[4] + ':' + stamp[5] + ':' + stamp[6] + '.000Z';
+for (const file of manifest.files) {
+  if (!file.blobVersion) continue;
+  const flat = '/remote/drive/files/' + file.companyId + '/' + file.id;
+  fs.copyFileSync(flat + '.' + file.blobVersion, flat);
+  delete file.blobVersion;
+}
+fs.writeFileSync('/remote/drive/manifest.json', JSON.stringify(manifest));
+LEGACY
+restore_db_only_drill
 
 step "LOCAL TEST PASSED"
