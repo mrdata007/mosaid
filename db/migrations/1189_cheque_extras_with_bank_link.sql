@@ -28,6 +28,12 @@
 --      * Unlink / Rejection / Cancellation: clean reversal via `app._ledger_reverse_entry`.
 --    - Restates `app._ledger_checks_treasury` (<- 1166:122) to include uncashed posted non-supplier
 --      cheques/LCN on 51419/4415 while hiding payroll entries from AI via `app._ledger_ai_hidden_entries`.
+-- 6. Fable re-check 2026-12-04 (section 2b + give / outcome):
+--    - Books off or paused at the handover: the payroll settlement row credits the bank (51419 only when live), the
+--      replay posts it to 5141x; a rejection / cancellation row is the handover row swapped and the replay posts it
+--      (app._ledger_from_pay_run restated); non-payroll category papers are replayed too ('issued_instrument').
+--    - The rejection of a replayed handover reverses the replayed entry (app._issued_handover_entry).
+--    - No category paper on an LCN book (category_not_on_lcn); PIN rule of 1186:419 restored on the handover.
 
 -- ---------------------------------------------------------------------------------------------
 -- 1. Schema: clearing_ledger_entry_id on public.issued_instruments
@@ -129,6 +135,362 @@ CREATE FUNCTION app._issued_non_supplier_clear_entry(
   $$;
 
 -- ---------------------------------------------------------------------------------------------
+-- 2b. Books off / paused at handover (Fable re-check 2026-12-04, items 1-4)
+-- ---------------------------------------------------------------------------------------------
+-- Lines of a stored event with debit and credit swapped (the mirror of a payroll cheque handover row).
+CREATE FUNCTION app._ledger_swap_lines(p_lines jsonb) RETURNS jsonb
+  LANGUAGE sql IMMUTABLE
+  SET search_path = pg_catalog, pg_temp
+  AS $$
+    SELECT CASE WHEN p_lines IS NULL THEN NULL ELSE coalesce((
+      SELECT jsonb_agg((x - 'debit' - 'credit')
+                       || jsonb_build_object('debit', coalesce((x ->> 'credit')::bigint, 0),
+                                             'credit', coalesce((x ->> 'debit')::bigint, 0)) ORDER BY n)
+        FROM jsonb_array_elements(p_lines) WITH ORDINALITY AS t (x, n)), '[]'::jsonb) END
+  $$;
+
+-- The entry of a category paper's handover: its ledger_entry_id when the books were live at the handover, else the
+-- entry the activation / resume replayed for it ('issued_instrument' / 'give', or 'pay_run' / 'pay' | 'advance').
+CREATE FUNCTION app._issued_handover_entry(p_company uuid, p_paper uuid, p_entry uuid) RETURNS uuid
+  LANGUAGE sql STABLE SECURITY DEFINER
+  SET search_path = app, public, pg_temp
+  AS $$
+    SELECT coalesce(p_entry, (
+      SELECT ev.entry_id FROM public.ledger_source_events ev
+       WHERE ev.company_id = p_company AND ev.source_id = p_paper AND ev.entry_id IS NOT NULL
+         AND ((ev.source_type = 'issued_instrument' AND ev.source_event = 'give')
+           OR (ev.source_type = 'pay_run' AND ev.source_event IN ('pay', 'advance')))
+       ORDER BY ev.source_event LIMIT 1))
+  $$;
+
+-- Item 3 (lead decision): a category paper is never written on an LCN book. The LCN holding account (4415,
+-- supplier_notes) is a supplier partner account and a category paper has no supplier, so its handover could not post.
+CREATE FUNCTION app._issued_category_not_on_lcn() RETURNS trigger
+  LANGUAGE plpgsql SET search_path = pg_catalog, app, public, pg_temp AS $$
+BEGIN
+  IF NEW.non_supplier_category IS NOT NULL AND NEW.kind = 'lcn' THEN
+    RAISE EXCEPTION 'category_not_on_lcn';
+  END IF;
+  RETURN NEW;
+END $$;
+CREATE TRIGGER issued_instruments_category_not_on_lcn
+  BEFORE INSERT OR UPDATE OF non_supplier_category, kind ON public.issued_instruments
+  FOR EACH ROW EXECUTE FUNCTION app._issued_category_not_on_lcn();
+
+-- Restated from 1165_ledger_per_bank_account.sql:2353 (APPLIED LAST definition of app._ledger_from_pay_run).
+-- Item 1: also posts a payroll cheque's rejection / cancellation ('cheque_rejected' / 'cheque_cancelled', written by
+-- app.instrument_outcome while the books were off or paused) at the replay: the reversal of the handover entry when it
+-- was posted, else the stored (swapped) lines like a payment. Before, the replay raised invalid_event and the
+-- activation or resume aborted.
+CREATE OR REPLACE FUNCTION app._ledger_from_pay_run(p_run uuid, p_event text) RETURNS uuid
+  LANGUAGE plpgsql VOLATILE SECURITY DEFINER
+  SET search_path = app, public, pg_temp
+  AS $$
+DECLARE
+  e public.ledger_pay_run_events;
+  se public.ledger_payroll_settlement_events;
+  v jsonb;
+  v_lines jsonb;
+  v_journal text;
+  v_set public.ledger_settings;
+  v_orig uuid;
+  v_found boolean;
+  v_pstatus text;
+  v_ystatus text;
+BEGIN
+  IF p_event NOT IN ('post', 'reverse', 'pay', 'advance', 'cheque_rejected', 'cheque_cancelled') THEN
+    RAISE EXCEPTION 'invalid_event';
+  END IF;
+
+  IF p_event IN ('pay', 'advance', 'cheque_rejected', 'cheque_cancelled') THEN
+    SELECT * INTO se FROM public.ledger_payroll_settlement_events x
+     WHERE x.source_id = p_run AND x.source_event = p_event;
+    IF NOT FOUND THEN
+      RAISE EXCEPTION 'not_found';
+    END IF;
+    SELECT ev.entry_id, true INTO v_orig, v_found FROM public.ledger_source_events ev
+     WHERE ev.company_id = se.company_id AND ev.source_type = 'pay_run'
+       AND ev.source_id = p_run AND ev.source_event = p_event;
+    IF coalesce(v_found, false) THEN
+      RETURN v_orig;
+    END IF;
+    IF p_event IN ('cheque_rejected', 'cheque_cancelled') THEN
+      -- The cheque's handover ('pay' / 'advance', same paper id) was posted (live or earlier in this replay): reverse it.
+      SELECT ev.entry_id INTO v_orig FROM public.ledger_source_events ev
+       WHERE ev.company_id = se.company_id AND ev.source_type = 'pay_run' AND ev.source_id = p_run
+         AND ev.source_event IN ('pay', 'advance') AND ev.entry_id IS NOT NULL
+       ORDER BY ev.source_event LIMIT 1;
+      IF v_orig IS NOT NULL THEN
+        RETURN app._ledger_reverse_entry(se.company_id, v_orig, 'pay_run', p_run, p_event, se.label, false);
+      END IF;
+      -- Otherwise its stored lines (the handover's, swapped) are posted below like a payment.
+    END IF;
+    SELECT jsonb_agg(
+      CASE WHEN l.cash_register_id IS NOT NULL THEN
+        jsonb_build_object(
+          'account_id', (app._ledger_rule(se.company_id, l.key, 'cash_register', l.cash_register_id)).account_id,
+          'debit', l.debit, 'credit', l.credit, 'cash_register_id', l.cash_register_id, 'label', se.label
+        )
+      WHEN l.key = 'bank' THEN
+        jsonb_build_object(
+          'account_id', (app._ledger_bank_target(se.company_id, l.bank_account_id)).account_id,
+          'debit', l.debit, 'credit', l.credit, 'label', se.label
+        )
+      ELSE
+        jsonb_build_object(
+          'account_id', (app._ledger_rule(se.company_id, l.key)).account_id,
+          'debit', l.debit, 'credit', l.credit, 'label', se.label
+        )
+      END ORDER BY el.n)
+      INTO v_lines
+      FROM jsonb_array_elements(se.lines) WITH ORDINALITY AS el (elem, n),
+           LATERAL jsonb_to_record(el.elem) AS l (key text, debit bigint, credit bigint, cash_register_id uuid, bank_account_id uuid);
+    IF se.journal_code = 'CS' THEN
+      v_journal := 'CS';
+    ELSE
+      SELECT (app._ledger_bank_target(se.company_id, (x ->> 'bank_account_id')::uuid)).journal_code
+        INTO v_journal
+        FROM jsonb_array_elements(se.lines) x
+       WHERE x ->> 'key' = 'bank'
+       LIMIT 1;
+      v_journal := coalesce(v_journal, se.journal_code);
+    END IF;
+    RETURN app._ledger_post(se.company_id, v_journal, se.event_date, se.event_date, 'auto',
+                            'pay_run', p_run, p_event, se.label, v_lines, 'refuse');
+  END IF;
+
+  SELECT * INTO e FROM public.ledger_pay_run_events x WHERE x.run_id = p_run AND x.event = p_event;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'not_found';
+  END IF;
+  IF p_event = 'post' THEN
+    v := app._ledger_lines_pay_run(p_run, 'post');
+    RETURN app._ledger_post(e.company_id, v ->> 'journal', (v ->> 'date')::date, (v ->> 'doc_date')::date, v ->> 'origin',
+                            'pay_run', p_run, 'post', v ->> 'label', v -> 'lines', v ->> 'late');
+  END IF;
+  SELECT * INTO v_set FROM public.ledger_settings s WHERE s.company_id = e.company_id FOR SHARE;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'invalid_event';
+  END IF;
+  IF EXISTS (SELECT 1 FROM public.ledger_source_events ev WHERE ev.company_id = e.company_id AND ev.source_type = 'pay_run'
+                AND ev.source_id = p_run AND ev.source_event = 'reverse') THEN
+    RETURN (SELECT ev.entry_id FROM public.ledger_source_events ev WHERE ev.company_id = e.company_id AND ev.source_type = 'pay_run'
+               AND ev.source_id = p_run AND ev.source_event = 'reverse');
+  END IF;
+  IF v_set.books_start IS NOT NULL AND e.event_date < v_set.books_start THEN
+    RAISE EXCEPTION 'period_locked';
+  END IF;
+  SELECT p.status, y.status INTO v_pstatus, v_ystatus
+    FROM public.fiscal_periods p JOIN public.fiscal_years y ON y.company_id = p.company_id AND y.id = p.fiscal_year_id
+   WHERE p.company_id = e.company_id AND e.event_date BETWEEN p.start_date AND p.end_date
+     FOR SHARE OF p;
+  IF v_ystatus = 'closed' THEN
+    RAISE EXCEPTION 'year_closed';
+  ELSIF v_pstatus IS DISTINCT FROM 'open' AND v_pstatus IS NOT NULL THEN
+    RAISE EXCEPTION 'period_locked';
+  END IF;
+  SELECT ev.entry_id, true INTO v_orig, v_found FROM public.ledger_source_events ev
+   WHERE ev.company_id = e.company_id AND ev.source_type = 'pay_run' AND ev.source_id = p_run AND ev.source_event = 'post';
+  IF v_orig IS NOT NULL THEN
+    RETURN app._ledger_reverse_entry(e.company_id, v_orig, 'pay_run', p_run, 'reverse', e.label, false);
+  END IF;
+  IF coalesce(v_found, false) THEN
+    PERFORM app._ledger_skip(e.company_id, 'pay_run', p_run, 'reverse', 'zero');
+    RETURN NULL;
+  END IF;
+  v := app._ledger_lines_pay_run(p_run, 'reverse');
+  RETURN app._ledger_post(e.company_id, v ->> 'journal', (v ->> 'date')::date, (v ->> 'doc_date')::date, v ->> 'origin',
+                          'pay_run', p_run, 'reverse', v ->> 'label', v -> 'lines', v ->> 'late');
+END $$;
+
+-- Item 4: a non-payroll category paper handed over (and maybe rejected / cancelled) while the books were off or paused,
+-- posted by the replay. 'give': Dr category account / Cr the paper's bank 5141x (journal BQn), on the handover day; the
+-- 51419 step is for live handovers only, so nothing waits on 51419 and the bank link has nothing left to clear.
+-- 'cheque_rejected' / 'cheque_cancelled': the reversal of that entry (a handover skipped before the start: skipped too).
+CREATE FUNCTION app._ledger_from_issued_instrument(p_paper uuid, p_event text) RETURNS uuid
+  LANGUAGE plpgsql VOLATILE SECURITY DEFINER
+  SET search_path = app, public, pg_temp
+  AS $$
+DECLARE
+  i public.issued_instruments;
+  cat public.cheque_non_supplier_categories;
+  v_orig uuid;
+  v_found boolean;
+  v_debit_acc uuid;
+  v_bank_acc uuid;
+  v_bank_journal text;
+  v_leaf_no text;
+  v_label text;
+BEGIN
+  SELECT * INTO i FROM public.issued_instruments x WHERE x.id = p_paper;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'not_found';
+  END IF;
+  SELECT * INTO cat FROM public.cheque_non_supplier_categories x WHERE x.code = i.non_supplier_category;
+  IF NOT FOUND OR cat.is_payroll OR i.payment_id IS NOT NULL OR i.expense_id IS NOT NULL OR i.state <> 'given'
+     OR p_event NOT IN ('give', 'cheque_rejected', 'cheque_cancelled') THEN
+    RAISE EXCEPTION 'invalid_event';
+  END IF;
+  SELECT ev.entry_id, true INTO v_orig, v_found FROM public.ledger_source_events ev
+   WHERE ev.company_id = i.company_id AND ev.source_type = 'issued_instrument' AND ev.source_id = i.id AND ev.source_event = p_event;
+  IF coalesce(v_found, false) THEN
+    RETURN v_orig;
+  END IF;
+
+  IF p_event = 'give' THEN
+    SELECT a.id INTO v_debit_acc FROM public.ledger_accounts a
+     WHERE a.company_id = i.company_id AND a.code = cat.account_code AND a.active AND NOT a.is_group;
+    IF v_debit_acc IS NULL THEN
+      RAISE EXCEPTION 'rule_missing';
+    END IF;
+    SELECT bt.account_id, bt.journal_code INTO v_bank_acc, v_bank_journal
+      FROM app._ledger_bank_target(i.company_id, i.bank_account_id) bt;
+    SELECT lf.number INTO v_leaf_no FROM public.instrument_leaves lf WHERE lf.company_id = i.company_id AND lf.id = i.leaf_id;
+    v_label := left(cat.label_fr || ' — ' || i.payee_name || ' (' || coalesce(v_leaf_no, '') || ')', 200);
+    RETURN app._ledger_post(
+      i.company_id, v_bank_journal, app._casablanca_day(i.given_at), i.issue_date, 'auto',
+      'issued_instrument', i.id, 'give', v_label,
+      jsonb_build_array(
+        jsonb_build_object('account_id', v_debit_acc, 'debit', i.amount_centimes, 'label', v_label),
+        jsonb_build_object('account_id', v_bank_acc, 'credit', i.amount_centimes, 'label', v_label)
+      ),
+      'slide'
+    );
+  END IF;
+
+  SELECT ev.entry_id INTO v_orig FROM public.ledger_source_events ev
+   WHERE ev.company_id = i.company_id AND ev.source_type = 'issued_instrument' AND ev.source_id = i.id AND ev.source_event = 'give';
+  IF v_orig IS NULL THEN
+    PERFORM app._ledger_skip(i.company_id, 'issued_instrument', i.id, p_event, 'no_give_entry');
+    RETURN NULL;
+  END IF;
+  RETURN app._ledger_reverse_entry(i.company_id, v_orig, 'issued_instrument', i.id, p_event,
+    left((CASE WHEN p_event = 'cheque_rejected' THEN 'Rejet ' ELSE 'Annulation ' END) || cat.label_fr, 200), false);
+END $$;
+
+-- Restated from 1035_payroll_c8_shared_hooks.sql:236 / :300 (APPLIED LAST definitions of app._ledger_pending_events and
+-- app._ledger_event_post; same 0329 guard). Item 4: adds the non-payroll category papers ('issued_instrument': 'give' on
+-- the handover day, then their rejection / cancellation). Payroll category papers stay on 'pay_run' (settlement rows).
+DO $replay$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM public.schema_migrations WHERE version = '0329') THEN RETURN; END IF;
+  EXECUTE $ddl$
+CREATE OR REPLACE FUNCTION app._ledger_pending_events(p_company uuid)
+  RETURNS TABLE (source_type text, source_id uuid, source_event text, event_date date, rnk integer, ord1 timestamptz, ord2 bigint)
+  LANGUAGE sql STABLE SECURITY DEFINER
+  SET search_path = app, public, pg_temp
+  AS $$
+    SELECT x.source_type, x.source_id, x.source_event, x.event_date, x.rnk, x.ord1, x.ord2
+      FROM (
+        SELECT 'invoice'::text AS source_type, i.id AS source_id, 'post'::text AS source_event, i.invoice_date AS event_date,
+               0 AS rnk, i.posted_at AS ord1, 0::bigint AS ord2
+          FROM public.invoices i WHERE i.company_id = p_company AND i.status = 'posted'
+        UNION ALL
+        SELECT 'invoice_holdback', h.id, 'release', h.released_on, 0, h.created_at, 0
+          FROM public.invoice_holdbacks h
+         WHERE h.company_id = p_company AND h.kind = 'retenue_garantie' AND h.released_on IS NOT NULL
+        UNION ALL
+        SELECT 'supplier_invoice', s.id, 'confirm', s.invoice_date, 0, s.decided_at, 0
+          FROM public.supplier_invoices s WHERE s.company_id = p_company AND s.status::text = 'confirmed'
+        UNION ALL
+        SELECT 'expense', e.id, 'confirm', e.expense_date, 0, e.decided_at, 0
+          FROM public.expenses e WHERE e.company_id = p_company AND e.status::text IN ('confirmed', 'cancelled')
+        UNION ALL
+        SELECT 'expense', e.id, 'cancel', app._casablanca_day(e.cancelled_at), 1, e.cancelled_at, 0
+          FROM public.expenses e WHERE e.company_id = p_company AND e.status::text = 'cancelled'
+        UNION ALL
+        SELECT 'payment', h.payment_id, 'status:' || h.seq::text, h.on_day, 0, h.changed_at, h.seq
+          FROM public.payment_status_history h WHERE h.company_id = p_company
+        UNION ALL
+        SELECT 'cash_movement', m.id, 'move', m.occurred_on, 0, m.created_at, m.seq
+          FROM public.cash_movements m WHERE m.company_id = p_company
+        UNION ALL
+        SELECT 'stock_movement', m.id, 'move', app._casablanca_day(m.occurred_at),
+               CASE WHEN m.movement_type::text = 'reversal' THEN 1 ELSE 0 END, m.created_at, 0
+          FROM public.stock_movements m WHERE m.company_id = p_company
+        UNION ALL
+        SELECT 'vat_withholding', w.id, 'record', w.withheld_on, 0, w.created_at, 0
+          FROM public.ledger_vat_withholdings w WHERE w.company_id = p_company
+        UNION ALL
+        SELECT 'vat_withholding', w.id, 'cancel', w.cancelled_on, 1, w.cancelled_at, 0
+          FROM public.ledger_vat_withholdings w WHERE w.company_id = p_company AND w.cancelled_at IS NOT NULL
+        UNION ALL
+        SELECT 'fiscal_allocation', a.id, z.event, z.day, z.rank, z.ts, 0
+          FROM public.payment_allocations a JOIN public.payments p ON (p.company_id,p.id)=(a.company_id,a.payment_id)
+          CROSS JOIN LATERAL (VALUES ('record',(a.fiscal_evidence->>'applied_on')::date,0,a.created_at),('release',a.released_on,1,a.released_at)) z(event,day,rank,ts)
+         WHERE a.company_id=p_company AND a.direction='out' AND z.day IS NOT NULL
+           AND ((a.fiscal_evidence->>'ras')::bigint>0 OR (a.fiscal_evidence->>'lost')::bigint>0)
+        UNION ALL
+        -- C6 (0960): a posted pay run and its reversal (aggregated lines kept in ledger_pay_run_events).
+        SELECT 'pay_run', pr.run_id, pr.event, pr.event_date, CASE pr.event WHEN 'post' THEN 0 ELSE 1 END, pr.created_at, 0
+          FROM public.ledger_pay_run_events pr WHERE pr.company_id = p_company
+        UNION ALL
+        -- C8 (1000/1035): pay run payments and mid-month salary advances (lines kept in ledger_payroll_settlement_events);
+        -- 1189: also payroll category cheques, their rejection / cancellation.
+        SELECT 'pay_run', pe.source_id, pe.source_event, pe.event_date, 2, pe.created_at, 0
+          FROM public.ledger_payroll_settlement_events pe WHERE pe.company_id = p_company
+        UNION ALL
+        -- W4-4 (1031): a confirmed occasional payment and its reversal (lines kept in ledger_occasional_payment_events).
+        SELECT 'occasional_payment', op.payment_id, op.event, op.event_date, CASE op.event WHEN 'post' THEN 0 ELSE 1 END, op.created_at, 0
+          FROM public.ledger_occasional_payment_events op WHERE op.company_id = p_company
+        UNION ALL
+        -- 1189 (W4-7b): a non-payroll category paper handed over, then its rejection / cancellation (same day, after it).
+        SELECT 'issued_instrument', ii.id, z.event, app._casablanca_day(ii.given_at), z.rank, ii.given_at, 0
+          FROM public.issued_instruments ii
+          JOIN public.cheque_non_supplier_categories k ON k.code = ii.non_supplier_category AND NOT k.is_payroll
+          CROSS JOIN LATERAL (VALUES ('give', 0), ('cheque_' || ii.outcome, 1)) z(event, rank)
+         WHERE ii.company_id = p_company AND ii.state = 'given' AND ii.payment_id IS NULL AND ii.expense_id IS NULL
+           AND (z.event = 'give' OR ii.outcome IN ('rejected', 'cancelled'))
+      ) x
+     WHERE NOT EXISTS (SELECT 1 FROM public.ledger_source_events ev
+                        WHERE ev.company_id = p_company AND ev.source_type = x.source_type AND ev.source_id = x.source_id
+                          AND ev.source_event = x.source_event)
+  $$
+  $ddl$;
+  EXECUTE $ddl$
+CREATE OR REPLACE FUNCTION app._ledger_event_post(p_type text, p_id uuid, p_event text) RETURNS void
+  LANGUAGE plpgsql VOLATILE SECURITY DEFINER
+  SET search_path = app, public, pg_temp
+  AS $$
+  BEGIN
+    IF p_type='fiscal_allocation' THEN
+      PERFORM app._cgi_post_allocation(p_id,p_event);
+    ELSIF p_type = 'invoice' THEN
+      PERFORM app._ledger_from_invoice(p_id);
+    ELSIF p_type = 'invoice_holdback' THEN
+      PERFORM app._ledger_from_holdback_release(p_id);
+    ELSIF p_type = 'supplier_invoice' THEN
+      PERFORM app._ledger_from_supplier_invoice(p_id);
+    ELSIF p_type = 'expense' THEN
+      PERFORM app._ledger_from_expense(p_id, p_event);
+    ELSIF p_type = 'payment' THEN
+      PERFORM app._ledger_from_payment_status(substr(p_event, 8)::bigint);
+    ELSIF p_type = 'cash_movement' THEN
+      PERFORM app._ledger_from_cash_movement(p_id);
+    ELSIF p_type = 'stock_movement' THEN
+      PERFORM app._ledger_from_stock_movement(p_id);
+    ELSIF p_type = 'vat_withholding' THEN
+      PERFORM app._ledger_from_vat_withholding(p_id, p_event);
+    ELSIF p_type = 'pay_run' THEN
+      PERFORM app._ledger_from_pay_run(p_id, p_event);
+    ELSIF p_type = 'occasional_payment' THEN
+      PERFORM app._ledger_from_occasional_payment(p_id, p_event);
+    ELSIF p_type = 'issued_instrument' THEN
+      PERFORM app._ledger_from_issued_instrument(p_id, p_event);
+    ELSE
+      RAISE EXCEPTION 'invalid_event';
+    END IF;
+  END
+  $$
+  $ddl$;
+  EXECUTE 'ALTER FUNCTION app._ledger_pending_events(uuid) OWNER TO app_owner';
+  EXECUTE 'ALTER FUNCTION app._ledger_event_post(text, uuid, text) OWNER TO app_owner';
+  EXECUTE 'REVOKE EXECUTE ON FUNCTION app._ledger_pending_events(uuid) FROM PUBLIC';
+  EXECUTE 'REVOKE EXECUTE ON FUNCTION app._ledger_event_post(text, uuid, text) FROM PUBLIC';
+END
+$replay$;
+
+-- ---------------------------------------------------------------------------------------------
 -- 3. Handover & Outcome (Requirements d & e: always-written payroll settlement + 51419 routing)
 -- ---------------------------------------------------------------------------------------------
 -- Restated from 1186_cheque_non_supplier_categories.sql:386 (APPLIED LAST definition of app.instrument_give).
@@ -157,10 +519,14 @@ DECLARE
   h text := md5(jsonb_build_array(p_paper, p_number, p_handwritten, p_to, p_receipt)::text);
 BEGIN
   PERFORM app._cheque_require('cheques.issue');
-  PERFORM app._cheque_pin();
   IF p_number IS NULL OR p_handwritten IS NULL OR length(p_to) > 200 THEN RAISE EXCEPTION 'invalid_event'; END IF;
   i := app._cheque_lock_paper(p_paper);
   IF NOT app._cheque_payroll_allowed(i.non_supplier_category, true) THEN RAISE EXCEPTION 'forbidden_role'; END IF;
+  -- PIN rule of 0993:382 / 1186:419 (Fable 2026-12-04 item 6): only a printed paper, a supplier paper or a
+  -- category paper asks it; a handwritten free or expense cheque needs none. Checked after the paper is locked.
+  IF NOT p_handwritten OR i.supplier_id IS NOT NULL OR i.non_supplier_category IS NOT NULL THEN PERFORM app._cheque_pin(); END IF;
+  -- Lead decision (Fable 2026-12-04 item 3): no category paper on an LCN book (4415 needs a supplier).
+  IF i.non_supplier_category IS NOT NULL AND i.kind = 'lcn' THEN RAISE EXCEPTION 'category_not_on_lcn'; END IF;
   result := app._event_begin(p_event, 'instrument_give', h);
   IF result IS NOT NULL THEN RETURN result; END IF;
   IF i.state = 'given' THEN RAISE EXCEPTION 'already_decided'; END IF;
@@ -202,9 +568,12 @@ BEGIN
       END;
       v_label := left('Paiement ' || cat.label_fr || ' — '
         || CASE WHEN i.kind = 'lcn' THEN 'LCN' ELSE 'chèque' END || ' n° ' || l.number, 200);
+      -- Fable 2026-12-04 item 2: 51419 / 4415 only when the books are live at the handover (the clearing to 5141x
+      -- then follows the paper's ledger_entry_id). Books off or paused: the stored line is the bank itself (as 1186),
+      -- so the replay at activation / resume posts Dr payroll / Cr 5141x and nothing waits on 51419 for ever.
       v_lines := jsonb_build_array(
         jsonb_build_object('key', cat.payroll_rule_key, 'debit', i.amount_centimes, 'credit', 0),
-        CASE WHEN v_hold_acc IS DISTINCT FROM v_bank_acc THEN
+        CASE WHEN coalesce(v_set.live, false) AND v_hold_acc IS DISTINCT FROM v_bank_acc THEN
           jsonb_build_object('key', v_hold_key, 'debit', 0, 'credit', i.amount_centimes)
         ELSE
           jsonb_build_object('key', 'bank', 'bank_account_id', i.bank_account_id, 'debit', 0, 'credit', i.amount_centimes)
@@ -235,6 +604,8 @@ BEGIN
         'refuse'
       );
     END IF;
+    -- Books off or paused: nothing posted now; app._ledger_pending_events lists the paper ('issued_instrument' /
+    -- 'give') and the activation / resume replays it as Dr category / Cr 5141x (Fable 2026-12-04 item 4).
   END IF;
 
   UPDATE public.instrument_leaves SET state = 'used', issued_instrument_id = i.id WHERE id = l.id;
@@ -290,6 +661,7 @@ DECLARE
   v_cat_acc uuid;
   v_carry_day date;
   v_rev_lines jsonb;
+  v_hand uuid;
 BEGIN
   PERFORM app._cheque_require('cheques.issue');
   prior := app._event_begin(p_event, 'instrument_outcome', h);
@@ -325,57 +697,42 @@ BEGIN
       SELECT * INTO v_set FROM public.ledger_settings s WHERE s.company_id = i.company_id FOR SHARE;
       rev_source := CASE WHEN cat.is_payroll THEN 'pay_run' ELSE 'issued_instrument' END;
       rev_label := left((CASE WHEN p_outcome = 'rejected' THEN 'Rejet ' ELSE 'Annulation ' END) || cat.label_fr, 200);
-      v_hold_key := CASE WHEN i.kind = 'lcn' THEN 'supplier_notes' ELSE 'cheques_issued' END;
-      v_src_ev := CASE WHEN cat.code = 'avance_personnel' THEN 'advance' ELSE 'pay' END;
-      v_pay_kind := CASE cat.code
-        WHEN 'salaires' THEN 'wages'
-        WHEN 'cnss' THEN 'cnss'
-        WHEN 'ir' THEN 'ir'
-        WHEN 'cimr' THEN 'cimr'
-        WHEN 'avance_personnel' THEN 'advance'
-      END;
+      -- Fable 2026-12-04 item 2: the handover entry is the paper's ledger_entry_id when it was posted live, else the
+      -- entry the activation / resume replayed for it (found by its source event).
+      v_hand := app._issued_handover_entry(i.company_id, i.id, i.ledger_entry_id);
 
-      IF i.ledger_entry_id IS NOT NULL THEN
-        PERFORM app._cheque_pin();
-        v_rev := app._ledger_reverse_entry(i.company_id, i.ledger_entry_id, rev_source, i.id, 'cheque_' || p_outcome, rev_label, false);
-        IF cat.is_payroll THEN
+      IF cat.is_payroll THEN
+        v_src_ev := CASE WHEN cat.code = 'avance_personnel' THEN 'advance' ELSE 'pay' END;
+        v_pay_kind := CASE cat.code
+          WHEN 'salaires' THEN 'wages'
+          WHEN 'cnss' THEN 'cnss'
+          WHEN 'ir' THEN 'ir'
+          WHEN 'cimr' THEN 'cimr'
+          WHEN 'avance_personnel' THEN 'advance'
+        END;
+        SELECT * INTO v_orig_se
+          FROM public.ledger_payroll_settlement_events x
+         WHERE x.company_id = i.company_id AND x.source_id = i.id AND x.source_event = v_src_ev;
+        -- Fable 2026-12-04 item 1: the mirror row is the handover row with debit and credit swapped (never recomputed),
+        -- so it nets the handover whatever account it used (51419 / 4415 when live, the bank when replayed).
+        v_rev_lines := app._ledger_swap_lines(v_orig_se.lines);
+
+        IF v_hand IS NOT NULL THEN
+          PERFORM app._cheque_pin();
+          v_rev := app._ledger_reverse_entry(i.company_id, v_hand, rev_source, i.id, 'cheque_' || p_outcome, rev_label, false);
           SELECT e.entry_date, j.code INTO STRICT v_rev_day, v_rev_journal
             FROM public.ledger_entries e
             JOIN public.ledger_journals j ON j.company_id = e.company_id AND j.id = e.journal_id
            WHERE e.company_id = i.company_id AND e.id = v_rev;
-          v_hold_acc := (app._ledger_rule(i.company_id, v_hold_key)).account_id;
-          v_bank_acc := (app._ledger_bank_target(i.company_id, i.bank_account_id)).account_id;
-          v_rev_lines := jsonb_build_array(
-            jsonb_build_object('key', cat.payroll_rule_key, 'debit', 0, 'credit', i.amount_centimes),
-            CASE WHEN v_hold_acc IS DISTINCT FROM v_bank_acc THEN
-              jsonb_build_object('key', v_hold_key, 'debit', i.amount_centimes, 'credit', 0)
-            ELSE
-              jsonb_build_object('key', 'bank', 'bank_account_id', i.bank_account_id, 'debit', i.amount_centimes, 'credit', 0)
-            END
-          );
-          INSERT INTO public.ledger_payroll_settlement_events (
-            company_id, source_id, source_event, kind, event_date, journal_code, label, lines, total_centimes
-          ) VALUES (
-            i.company_id, i.id, 'cheque_' || p_outcome, v_pay_kind, v_rev_day, v_rev_journal, rev_label,
-            v_rev_lines, i.amount_centimes
-          ) ON CONFLICT (company_id, source_id, source_event) DO NOTHING;
-        END IF;
-      ELSIF cat.is_payroll THEN
-        -- Handover occurred while ledger was OFF (no ledger_entry_id).
-        SELECT * INTO v_orig_se
-          FROM public.ledger_payroll_settlement_events x
-         WHERE x.company_id = i.company_id AND x.source_id = i.id AND x.source_event = v_src_ev;
-        IF FOUND THEN
-          v_hold_acc := (app._ledger_rule(i.company_id, v_hold_key)).account_id;
-          v_bank_acc := (app._ledger_bank_target(i.company_id, i.bank_account_id)).account_id;
-          v_rev_lines := jsonb_build_array(
-            jsonb_build_object('key', cat.payroll_rule_key, 'debit', 0, 'credit', i.amount_centimes),
-            CASE WHEN v_hold_acc IS DISTINCT FROM v_bank_acc THEN
-              jsonb_build_object('key', v_hold_key, 'debit', i.amount_centimes, 'credit', 0)
-            ELSE
-              jsonb_build_object('key', 'bank', 'bank_account_id', i.bank_account_id, 'debit', i.amount_centimes, 'credit', 0)
-            END
-          );
+          IF v_orig_se.source_id IS NOT NULL THEN
+            INSERT INTO public.ledger_payroll_settlement_events (
+              company_id, source_id, source_event, kind, event_date, journal_code, label, lines, total_centimes
+            ) VALUES (
+              i.company_id, i.id, 'cheque_' || p_outcome, v_pay_kind, v_rev_day, v_rev_journal, rev_label,
+              v_rev_lines, i.amount_centimes
+            ) ON CONFLICT (company_id, source_id, source_event) DO NOTHING;
+          END IF;
+        ELSIF v_orig_se.source_id IS NOT NULL THEN
           IF coalesce(v_set.live, false)
              AND EXISTS (
                SELECT 1 FROM public.ledger_source_events ev
@@ -416,16 +773,28 @@ BEGIN
             VALUES (i.company_id, 'pay_run', i.id, 'cheque_' || p_outcome, NULL, 'before_start')
             ON CONFLICT (company_id, source_type, source_id, source_event) DO NOTHING;
           ELSIF NOT coalesce(v_set.live, false) THEN
-            -- Ledger still OFF: record offsetting settlement event so a future 1241 carry-in nets to 0.
+            -- Books off or paused: the mirror row, dated like the handover row so both fall on the same side of any
+            -- start (a carry-in nets them; a replay posts the handover then reverses it, app._ledger_from_pay_run).
             INSERT INTO public.ledger_payroll_settlement_events (
               company_id, source_id, source_event, kind, event_date, journal_code, label, lines, total_centimes
             ) VALUES (
-              i.company_id, i.id, 'cheque_' || p_outcome, v_pay_kind, p_day, v_orig_se.journal_code,
+              i.company_id, i.id, 'cheque_' || p_outcome, v_pay_kind, v_orig_se.event_date, v_orig_se.journal_code,
               rev_label, v_rev_lines, i.amount_centimes
             ) ON CONFLICT (company_id, source_id, source_event) DO NOTHING;
           END IF;
         END IF;
+      ELSIF v_hand IS NOT NULL THEN
+        PERFORM app._cheque_pin();
+        PERFORM app._ledger_reverse_entry(i.company_id, v_hand, rev_source, i.id, 'cheque_' || p_outcome, rev_label, false);
+      ELSIF coalesce(v_set.live, false) AND EXISTS (
+          SELECT 1 FROM public.ledger_source_events ev
+           WHERE ev.company_id = i.company_id AND ev.source_type = 'issued_instrument'
+             AND ev.source_id = i.id AND ev.source_event = 'give' AND ev.entry_id IS NULL) THEN
+        -- Handed over before books_start (skipped 'before_start'): nothing to reverse; the outcome is handled too.
+        PERFORM app._ledger_skip(i.company_id, 'issued_instrument', i.id, 'cheque_' || p_outcome, 'before_start');
       END IF;
+      -- Non-payroll, books off or paused, handover not posted: app._ledger_pending_events lists this outcome and the
+      -- replay reverses the replayed handover (app._ledger_from_issued_instrument).
     END IF;
 
     UPDATE public.issued_instruments
@@ -1257,16 +1626,17 @@ CREATE OR REPLACE FUNCTION app.ledger_bank_reconciliation(p_as_of date DEFAULT N
                               AND clr.id = coalesce(
                                     ibl.ledger_entry_id,
                                     ii.clearing_ledger_entry_id,
-                                    CASE
-                                      WHEN ii.non_supplier_category IS NOT NULL AND ii.ledger_entry_id IS NOT NULL
-                                           AND EXISTS (
-                                             SELECT 1 FROM public.ledger_lines ll
-                                             JOIN public.ledger_account_rules lr
-                                               ON lr.company_id = ll.company_id AND lr.account_id = ll.account_id AND lr.key = 'bank'
-                                              WHERE ll.company_id = v_company AND ll.entry_id = ii.ledger_entry_id
-                                           )
-                                      THEN ii.ledger_entry_id
-                                    END
+                                    -- The handover entry when it hit the bank itself (cheques_issued mapped to the
+                                    -- bank, or replayed after books off / pause: Fable 2026-12-04 item 2).
+                                    (SELECT he.id
+                                       FROM (SELECT app._issued_handover_entry(ii.company_id, ii.id, ii.ledger_entry_id) AS id) he
+                                      WHERE ii.non_supplier_category IS NOT NULL
+                                        AND EXISTS (
+                                          SELECT 1 FROM public.ledger_lines ll
+                                          JOIN public.ledger_account_rules lr
+                                            ON lr.company_id = ll.company_id AND lr.account_id = ll.account_id AND lr.key = 'bank'
+                                           WHERE ll.company_id = v_company AND ll.entry_id = he.id
+                                        ))
                                   )
                             WHERE ibl.company_id = v_company AND ibl.line_id = bl.id
                               AND ibl.bank_match_id IS NULL AND ibl.unlinked_at IS NULL
@@ -1582,7 +1952,12 @@ BEGIN
     'app._issued_non_supplier_clear_entry(public.issued_instruments,date,uuid,text)'::regprocedure,
     'app._issued_bank_link_apply(public.bank_statement_lines,uuid,boolean)'::regprocedure,
     'app.bank_proposals(uuid)'::regprocedure,
-    'app._issued_summary(public.issued_instruments,text)'::regprocedure
+    'app._issued_summary(public.issued_instruments,text)'::regprocedure,
+    'app._ledger_swap_lines(jsonb)'::regprocedure,
+    'app._issued_handover_entry(uuid,uuid,uuid)'::regprocedure,
+    'app._issued_category_not_on_lcn()'::regprocedure,
+    'app._ledger_from_pay_run(uuid,text)'::regprocedure,
+    'app._ledger_from_issued_instrument(uuid,text)'::regprocedure
   ] LOOP
     EXECUTE format('ALTER FUNCTION %s OWNER TO app_owner', sig);
     EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC, app_user', sig);

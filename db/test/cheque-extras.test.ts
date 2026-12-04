@@ -1470,4 +1470,274 @@ describe('7. Post-#303 integration (1189): merged summary/get, payroll bank filt
     expect(Number(payCheckFinal!.expected_centimes)).toBe(0);
     expect(Number(payCheckFinal!.actual_centimes)).toBe(0);
   });
+
+  // ---------------------------------------------------------------------------------------------
+  // Fable re-check 2026-12-04 (PR #300): books off or paused at the handover, LCN category, PIN rule.
+  // ---------------------------------------------------------------------------------------------
+  type Check = { code: string; expected_centimes: string; actual_centimes: string; diff_centimes: string };
+  type Co = Awaited<ReturnType<typeof setupMultiBankCompany>>;
+  type Line = { entry: string; source_type: string; source_event: string; reverses: string | null; code: string; d: number; c: number };
+
+  async function checks(c: Co) {
+    return query<Check>(c.co.as('owner'), 'SELECT code, expected_centimes::text, actual_centimes::text, diff_centimes::text FROM app.ledger_checks()');
+  }
+  async function expectAllZero(c: Co) {
+    const rows = await checks(c);
+    expect(rows.length).toBeGreaterThan(0);
+    expect(rows.filter((r) => Number(r.diff_centimes) !== 0)).toEqual([]);
+    return rows;
+  }
+  async function activateThisMonth(c: Co) {
+    const start = await val<string>(c.co.as('owner'), "SELECT date_trunc('month', app.today())::date::text AS v");
+    await query(c.co.as('owner'), 'SELECT app.ledger_activate_once($1, $2::date, true)', [randomUUID(), start]);
+    return start;
+  }
+  async function saveCategory(c: Co, category: string, amount: number, payee: string, issueDate: string) {
+    return val<string>(c.co.as('owner'), 'SELECT app.issued_save($1::jsonb) AS v', [
+      JSON.stringify({
+        client_event_id: randomUUID(),
+        book_id: c.book2,
+        non_supplier_category: category,
+        payee_name: payee,
+        amount_centimes: amount,
+        words_lang: 'fr',
+        place: 'Casablanca',
+        issue_date: issueDate,
+      }),
+    ]);
+  }
+  async function give(c: Co, paper: string, leaf: string) {
+    await c.asPin(`SELECT app.instrument_give($1,$2,$3,true,NULL,NULL)`, [randomUUID(), paper, leaf]);
+  }
+  async function reject(c: Co, paper: string, dayIso: string) {
+    await c.asPin(`SELECT app.instrument_outcome($1,$2,'rejected',$3,NULL,NULL,'signature_non_conforme')`, [randomUUID(), paper, dayIso]);
+  }
+  async function linesOf(c: Co, paper: string) {
+    const rows = await db.asAdmin((q) =>
+      q<Line>(
+        `SELECT e.id::text AS entry, e.source_type, e.source_event, e.reverses_id::text AS reverses, a.code,
+                l.debit_centimes::int AS d, l.credit_centimes::int AS c
+           FROM public.ledger_entries e
+           JOIN public.ledger_lines l ON l.company_id = e.company_id AND l.entry_id = e.id
+           JOIN public.ledger_accounts a ON a.company_id = l.company_id AND a.id = l.account_id
+          WHERE e.company_id = $1 AND e.source_id = $2
+          ORDER BY e.created_at, e.id, l.line_no`,
+        [c.co.co.companyId, paper],
+      ),
+    );
+    return rows.map((r) => ({ ...r, d: Number(r.d), c: Number(r.c) }));
+  }
+  async function balanceOfKey(c: Co, key: string) {
+    return Number(
+      await val<string>(
+        c.co.as('owner'),
+        `SELECT coalesce(sum(l.debit_centimes - l.credit_centimes), 0)::text AS v FROM public.ledger_lines l
+          WHERE l.company_id = app.current_company_id()
+            AND l.account_id IN (SELECT r.account_id FROM public.ledger_account_rules r WHERE r.company_id = l.company_id AND r.key = $1)`,
+        [key],
+      ),
+    );
+  }
+  async function hiddenFromAi(c: Co) {
+    return (await asAi<{ ids: string[] }>(c.co.as('owner'), 'SELECT app._ledger_ai_hidden_entries($1) AS ids', [c.co.co.companyId]))[0]!.ids;
+  }
+
+  it('(Fable 2026-12-04 items 1-2) books off: payroll cheques given then cashed / rejected are replayed at the activation (start before the handover) to Dr 4432 / Cr 5141x, the rejected one reversed, nothing left on 51419, every check 0, hidden from AI', async () => {
+    const c = await setupMultiBankCompany('Books Off Payroll Replay SARL', false);
+    const todayIso = await val<string>(c.co.as('owner'), 'SELECT app.today()::text AS v');
+
+    const cashed = await saveCategory(c, 'salaires', 500_000, 'Salarié Encaissé', todayIso);
+    await give(c, cashed, '0020001');
+    await c.asPin(`SELECT app.instrument_outcome($1,$2,'cashed',$3,NULL,NULL)`, [randomUUID(), cashed, todayIso]);
+    const rejected = await saveCategory(c, 'salaires', 200_000, 'Salarié Rejeté', todayIso);
+    await give(c, rejected, '0020002');
+    await reject(c, rejected, todayIso);
+
+    // The stored handover rows credit the bank itself (books off), the mirror is the handover row swapped.
+    const stored = await db.asAdmin((q) =>
+      q<{ source_id: string; source_event: string; lines: Array<{ key: string; debit: number; credit: number; bank_account_id?: string }> }>(
+        `SELECT source_id::text, source_event, lines FROM public.ledger_payroll_settlement_events WHERE company_id = $1 ORDER BY created_at`,
+        [c.co.co.companyId],
+      ),
+    );
+    expect(stored.map((s) => s.source_event)).toEqual(['pay', 'pay', 'cheque_rejected']);
+    expect(stored.flatMap((s) => s.lines.map((l) => l.key))).not.toContain('cheques_issued');
+    const rejPay = stored.find((s) => s.source_id === rejected && s.source_event === 'pay')!;
+    const rejMirror = stored.find((s) => s.source_id === rejected && s.source_event === 'cheque_rejected')!;
+    expect(rejMirror.lines).toEqual(rejPay.lines.map((l) => ({ ...l, debit: l.credit, credit: l.debit })));
+
+    // Activation with the start (1st of this month) on or before the handover: the replay posts both (no invalid_event).
+    await activateThisMonth(c);
+    await expectAllZero(c);
+
+    const cashedLines = await linesOf(c, cashed);
+    expect(cashedLines.map(({ source_type, source_event, code, d, c: cr }) => ({ source_type, source_event, code, d, c: cr }))).toEqual([
+      { source_type: 'pay_run', source_event: 'pay', code: '4432', d: 500_000, c: 0 },
+      { source_type: 'pay_run', source_event: 'pay', code: c.target2.account_code, d: 0, c: 500_000 },
+    ]);
+    const rejectedLines = await linesOf(c, rejected);
+    const payEntry = rejectedLines.find((l) => l.source_event === 'pay')!.entry;
+    expect(rejectedLines.filter((l) => l.source_event === 'cheque_rejected').every((l) => l.reverses === payEntry)).toBe(true);
+    expect(rejectedLines.filter((l) => l.code === '4432').reduce((s, l) => s + l.d - l.c, 0)).toBe(0);
+    expect(await balanceOfKey(c, 'cheques_issued')).toBe(0);
+    expect(await balanceOfKey(c, 'payroll_net')).toBe(500_000);
+
+    // Payroll stays behind its wall: every replayed entry is hidden from the AI channel.
+    const hidden = await hiddenFromAi(c);
+    for (const id of new Set([...cashedLines, ...rejectedLines].map((l) => l.entry))) expect(hidden).toContain(id);
+  });
+
+  it('(Fable 2026-12-04 items 1-2) pause: payroll cheques given (one also rejected) during a pause are replayed by the resume to 5141x; a rejection after the resume reverses the replayed entry; every check 0 at each stage', async () => {
+    const c = await setupMultiBankCompany('Paused Payroll Replay SARL', false);
+    const todayIso = await val<string>(c.co.as('owner'), 'SELECT app.today()::text AS v');
+    await activateThisMonth(c);
+    await expectAllZero(c);
+    await query(c.co.as('owner'), 'SELECT app.ledger_pause()');
+
+    const later = await saveCategory(c, 'salaires', 300_000, 'Salarié Pause', todayIso);
+    await give(c, later, '0020001');
+    const during = await saveCategory(c, 'avance_personnel', 100_000, 'Avance Pause', todayIso);
+    await give(c, during, '0020002');
+    await reject(c, during, todayIso);
+
+    await query(c.co.as('owner'), 'SELECT app.ledger_resume_once($1)', [randomUUID()]);
+    await expectAllZero(c);
+    expect(await balanceOfKey(c, 'cheques_issued')).toBe(0);
+    const duringLines = await linesOf(c, during);
+    const duringPay = duringLines.find((l) => l.source_event === 'advance')!.entry;
+    expect(duringLines.some((l) => l.source_event === 'cheque_rejected' && l.reverses === duringPay)).toBe(true);
+    expect(await balanceOfKey(c, 'payroll_advances')).toBe(0);
+
+    const laterBefore = await linesOf(c, later);
+    expect(laterBefore.map(({ source_event, code, d, c: cr }) => ({ source_event, code, d, c: cr }))).toEqual([
+      { source_event: 'pay', code: '4432', d: 300_000, c: 0 },
+      { source_event: 'pay', code: c.target2.account_code, d: 0, c: 300_000 },
+    ]);
+
+    // Rejected once the books are back on: the replayed handover entry (found by its source event) is reversed.
+    await reject(c, later, todayIso);
+    const laterAfter = await linesOf(c, later);
+    const laterPay = laterBefore[0]!.entry;
+    expect(laterAfter.filter((l) => l.source_event === 'cheque_rejected').map((l) => l.reverses)).toEqual([laterPay, laterPay]);
+    expect(await balanceOfKey(c, 'payroll_net')).toBe(0);
+    const mirror = await db.asAdmin((q) =>
+      q<{ n: string }>(
+        `SELECT count(*)::text AS n FROM public.ledger_payroll_settlement_events WHERE company_id = $1 AND source_id = $2 AND source_event = 'cheque_rejected'`,
+        [c.co.co.companyId, later],
+      ),
+    );
+    expect(mirror[0]!.n).toBe('1');
+    await expectAllZero(c);
+    const hidden = await hiddenFromAi(c);
+    for (const id of new Set([...laterAfter, ...duringLines].map((l) => l.entry))) expect(hidden).toContain(id);
+  });
+
+  it('(Fable 2026-12-04 item 4) non-payroll category cheques handed over with the books off or paused reach the books at the activation / resume (Dr category / Cr 5141x), rejections reversed, a pre-start one skipped; every check 0', async () => {
+    const c = await setupMultiBankCompany('Books Off Category Replay SARL', false);
+    const todayIso = await val<string>(c.co.as('owner'), 'SELECT app.today()::text AS v');
+
+    // Before the start (handed over last month), rejected after the activation: nothing to post, nothing left pending.
+    const old = await saveCategory(c, 'assurances', 40_000, 'Assureur Ancien', todayIso);
+    await give(c, old, '0020001');
+    // Books off, after the start: one kept, one rejected.
+    const kept = await saveCategory(c, 'loyer', 180_000, 'Bailleur Off', todayIso);
+    await give(c, kept, '0020002');
+    const rejected = await saveCategory(c, 'tva', 60_000, 'DGI Off', todayIso);
+    await give(c, rejected, '0020003');
+    await reject(c, rejected, todayIso);
+    await db.asAdmin(async (q) => {
+      await q(`ALTER TABLE public.issued_instruments DISABLE TRIGGER USER`);
+      await q(
+        `UPDATE public.issued_instruments
+            SET given_at = ((date_trunc('month', app.today())::date - 1) + time '10:00') AT TIME ZONE 'Africa/Casablanca',
+                issue_date = date_trunc('month', app.today())::date - 1
+          WHERE id = $1`,
+        [old],
+      );
+      await q(`ALTER TABLE public.issued_instruments ENABLE TRIGGER USER`);
+    });
+
+    await activateThisMonth(c);
+    await expectAllZero(c);
+    const keptLines = await linesOf(c, kept);
+    expect(keptLines.map(({ source_type, source_event, code, d, c: cr }) => ({ source_type, source_event, code, d, c: cr }))).toEqual([
+      { source_type: 'issued_instrument', source_event: 'give', code: '6131', d: 180_000, c: 0 },
+      { source_type: 'issued_instrument', source_event: 'give', code: c.target2.account_code, d: 0, c: 180_000 },
+    ]);
+    const rejectedLines = await linesOf(c, rejected);
+    const rejGive = rejectedLines.find((l) => l.source_event === 'give')!.entry;
+    expect(rejectedLines.filter((l) => l.source_event === 'cheque_rejected').map((l) => l.reverses)).toEqual([rejGive, rejGive]);
+    expect(await linesOf(c, old)).toEqual([]);
+    expect(await balanceOfKey(c, 'cheques_issued')).toBe(0);
+
+    await reject(c, old, todayIso);
+    const events = await checks(c);
+    expect(events.find((r) => r.code === 'events_posted')!.actual_centimes).toBe('0');
+    await expectAllZero(c);
+
+    // Pause: handed over during the pause, replayed by the resume, rejected after it (reversal of the replayed entry).
+    await query(c.co.as('owner'), 'SELECT app.ledger_pause()');
+    const paused = await saveCategory(c, 'loyer', 90_000, 'Bailleur Pause', todayIso);
+    await give(c, paused, '0020004');
+    expect(await linesOf(c, paused)).toEqual([]);
+    await query(c.co.as('owner'), 'SELECT app.ledger_resume_once($1)', [randomUUID()]);
+    await expectAllZero(c);
+    const pausedLines = await linesOf(c, paused);
+    expect(pausedLines.map(({ code, d, c: cr }) => ({ code, d, c: cr }))).toEqual([
+      { code: '6131', d: 90_000, c: 0 },
+      { code: c.target2.account_code, d: 0, c: 90_000 },
+    ]);
+    await reject(c, paused, todayIso);
+    const pausedAfter = await linesOf(c, paused);
+    expect(pausedAfter.filter((l) => l.source_event === 'cheque_rejected').map((l) => l.reverses)).toEqual([
+      pausedLines[0]!.entry,
+      pausedLines[0]!.entry,
+    ]);
+    await expectAllZero(c);
+  });
+
+  it('(Fable 2026-12-04 item 3) refuses a category paper on an LCN book with category_not_on_lcn (nothing written)', async () => {
+    const c = await setupMultiBankCompany('LCN Category SARL', true);
+    const todayIso = await val<string>(c.co.as('owner'), 'SELECT app.today()::text AS v');
+    const lcnBook = await val<string>(c.co.as('owner'), 'SELECT app.instrument_book_create($1::jsonb) AS v', [
+      JSON.stringify({ client_event_id: randomUUID(), bank_account_id: c.bank2, kind: 'lcn', series: 'LCX', first_number: '0030001', last_number: '0030010' }),
+    ]);
+    await expect(
+      query(c.co.as('owner'), 'SELECT app.issued_save($1::jsonb)', [
+        JSON.stringify({
+          client_event_id: randomUUID(),
+          book_id: lcnBook,
+          non_supplier_category: 'loyer',
+          payee_name: 'Bailleur LCN',
+          amount_centimes: 70_000,
+          words_lang: 'fr',
+          place: 'Casablanca',
+          issue_date: todayIso,
+          due_date: '2099-01-31',
+        }),
+      ]),
+    ).rejects.toThrow('category_not_on_lcn');
+    const rows = await db.asAdmin((q) =>
+      q(`SELECT 1 FROM public.issued_instruments WHERE company_id = $1 AND payee_name = 'Bailleur LCN'`, [c.co.co.companyId]),
+    );
+    expect(rows).toEqual([]);
+  });
+
+  it('(Fable 2026-12-04 item 6) asks the PIN only for a printed, supplier or category paper: a handwritten free cheque is handed over without it', async () => {
+    const c = await setupMultiBankCompany('PIN Rule SARL', true);
+    const todayIso = await val<string>(c.co.as('owner'), 'SELECT app.today()::text AS v');
+    const free = await val<string>(c.co.as('owner'), 'SELECT app.issued_save($1::jsonb) AS v', [
+      JSON.stringify({ client_event_id: randomUUID(), book_id: c.book2, payee_name: 'Libre Sans PIN', amount_centimes: 10_000, words_lang: 'fr', place: 'Casablanca', issue_date: todayIso }),
+    ]);
+    await query(c.co.as('owner'), `SELECT app.instrument_give($1,$2,'0020001',true,NULL,NULL)`, [randomUUID(), free]);
+    expect(await db.asAdmin((q) => q<{ state: string }>('SELECT state FROM public.issued_instruments WHERE id = $1', [free]))).toEqual([
+      { state: 'given' },
+    ]);
+
+    const cat = await saveCategory(c, 'loyer', 20_000, 'Bailleur PIN', todayIso);
+    await expect(query(c.co.as('owner'), `SELECT app.instrument_give($1,$2,'0020002',true,NULL,NULL)`, [randomUUID(), cat])).rejects.toThrow(
+      'pin_required',
+    );
+    await give(c, cat, '0020002');
+  });
 });
