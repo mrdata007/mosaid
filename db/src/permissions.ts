@@ -169,6 +169,12 @@ export const PERMISSIONS: readonly Permission[] = [
   // W5-3 (1200): debt collection reminders (Relances queue, share/email/pause)
   { code: 'collection.view', requires: ['payments.view'], shopSafe: false, connectorSafe: false },
   { code: 'collection.send', requires: ['collection.view'], shopSafe: false, connectorSafe: false },
+  // Calculateur de devis (1400): open the app and work on quantities (never a cost, margin, price or hint); see and edit
+  // costs, rates, margins, prices and hints (make the quote with sales.manage); formulas beyond the three shapes and the
+  // company's templates. Owner only by default (OWNER_ONLY_BY_DEFAULT); never shop-safe, never connector-safe.
+  { code: 'calc.use', requires: [], shopSafe: false, connectorSafe: false },
+  { code: 'calc.price', requires: ['calc.use', 'purchase_prices.view', 'sale_prices.view'], shopSafe: false, connectorSafe: false },
+  { code: 'calc.templates', requires: ['calc.price'], shopSafe: false, connectorSafe: false },
 ];
 
 export const PERMISSION_CODES: readonly string[] = PERMISSIONS.map((p) => p.code);
@@ -214,7 +220,9 @@ function codesReaching(roots: readonly string[]): Set<string> {
 export const ADMIN_EXCLUDED: ReadonlySet<string> = codesReaching(['costs.view', 'stock_value.view', 'payroll.view']);
 
 /** Codes the owner must explicitly delegate (0098, 0950). */
-export const OWNER_ONLY_BY_DEFAULT: ReadonlySet<string> = new Set(['connectors.link', 'payroll.check', 'payroll.post']);
+export const OWNER_ONLY_BY_DEFAULT: ReadonlySet<string> = new Set(['connectors.link', 'payroll.check', 'payroll.post',
+  // 1400: the Calculateur de devis (Lead Q2: owner only until the owner ticks them for someone)
+  'calc.use', 'calc.price', 'calc.templates']);
 
 /**
  * What each template role holds when a company is created (app.create_template_roles).

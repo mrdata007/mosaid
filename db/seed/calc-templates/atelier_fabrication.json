@@ -1,0 +1,239 @@
+{
+ "schema": 1,
+ "key": "atelier_fabrication",
+ "version": 1,
+ "name": {
+  "fr": "Atelier / fabrication",
+  "ar": "الورشة / التصنيع"
+ },
+ "description": {
+  "fr": "Matières (avec pertes), heures d'atelier, machines, sous-traitance, frais généraux.",
+  "ar": "المواد (مع الضياع)، ساعات الورشة، الآلات، المناولة، المصاريف العامة."
+ },
+ "picture": "atelier",
+ "industries": [
+  "atelier_fabrication",
+  "agroalimentaire"
+ ],
+ "variables": [
+  {
+   "key": "quantite",
+   "label": {
+    "fr": "Combien de pièces ?",
+    "ar": "كم عدد القطع؟"
+   },
+   "unit": "pièces",
+   "default": null,
+   "min": "0"
+  }
+ ],
+ "rates": [
+  {
+   "key": "matiere_u",
+   "kind": "material",
+   "label": {
+    "fr": "Matière première",
+    "ar": "المادة الأولية"
+   },
+   "unit": "u"
+  },
+  {
+   "key": "usinage_h",
+   "kind": "labour",
+   "label": {
+    "fr": "Atelier d'usinage",
+    "ar": "ورشة التشغيل"
+   },
+   "unit": "h"
+  },
+  {
+   "key": "finition_h",
+   "kind": "labour",
+   "label": {
+    "fr": "Atelier de finition",
+    "ar": "ورشة التشطيب"
+   },
+   "unit": "h"
+  },
+  {
+   "key": "machine_h",
+   "kind": "machine",
+   "label": {
+    "fr": "Machine",
+    "ar": "الآلة"
+   },
+   "unit": "h"
+  }
+ ],
+ "groups": [],
+ "sections": [
+  {
+   "key": "matieres",
+   "title": {
+    "fr": "Matières",
+    "ar": "المواد"
+   },
+   "mode": "lines",
+   "customerMode": "merged",
+   "lines": [
+    {
+     "key": "matiere",
+     "kind": "material",
+     "label": {
+      "fr": "Matière première",
+      "ar": "المادة الأولية"
+     },
+     "unit": "u",
+     "formula": "quantite * par_piece",
+     "inputs": [
+      {
+       "key": "par_piece",
+       "label": {
+        "fr": "Unités par pièce",
+        "ar": "وحدات لكل قطعة"
+       },
+       "unit": "u",
+       "default": null
+      }
+     ],
+     "rate": "matiere_u"
+    }
+   ]
+  },
+  {
+   "key": "atelier",
+   "title": {
+    "fr": "Atelier",
+    "ar": "الورشة"
+   },
+   "mode": "lines",
+   "customerMode": "merged",
+   "lines": [
+    {
+     "key": "usinage",
+     "kind": "labour",
+     "label": {
+      "fr": "Usinage",
+      "ar": "التشغيل"
+     },
+     "unit": "h",
+     "formula": "quantite * heures_piece",
+     "inputs": [
+      {
+       "key": "heures_piece",
+       "label": {
+        "fr": "Heures par pièce",
+        "ar": "ساعات لكل قطعة"
+       },
+       "unit": "h",
+       "default": null
+      }
+     ],
+     "rate": "usinage_h"
+    },
+    {
+     "key": "finition",
+     "kind": "labour",
+     "label": {
+      "fr": "Finition",
+      "ar": "التشطيب"
+     },
+     "unit": "h",
+     "formula": "quantite * heures_piece",
+     "inputs": [
+      {
+       "key": "heures_piece",
+       "label": {
+        "fr": "Heures par pièce",
+        "ar": "ساعات لكل قطعة"
+       },
+       "unit": "h",
+       "default": null
+      }
+     ],
+     "rate": "finition_h"
+    },
+    {
+     "key": "machine",
+     "kind": "machine",
+     "label": {
+      "fr": "Heures machine",
+      "ar": "ساعات الآلة"
+     },
+     "unit": "h",
+     "qty": "0",
+     "rate": "machine_h"
+    },
+    {
+     "key": "sous_traitance",
+     "kind": "subcontract",
+     "label": {
+      "fr": "Sous-traitance",
+      "ar": "المناولة"
+     },
+     "unit": "forfait",
+     "qty": "0"
+    }
+   ]
+  },
+  {
+   "key": "indirects",
+   "title": {
+    "fr": "Charges indirectes",
+    "ar": "التكاليف غير المباشرة"
+   },
+   "mode": "lines",
+   "customerMode": "merged",
+   "lines": [
+    {
+     "key": "indirect_usinage",
+     "kind": "other",
+     "costCategory": "overhead",
+     "label": {
+      "fr": "Charges indirectes de l'usinage",
+      "ar": "التكاليف غير المباشرة للتشغيل"
+     },
+     "unit": "forfait",
+     "qty": "0"
+    },
+    {
+     "key": "indirect_finition",
+     "kind": "other",
+     "costCategory": "overhead",
+     "label": {
+      "fr": "Charges indirectes de la finition",
+      "ar": "التكاليف غير المباشرة للتشطيب"
+     },
+     "unit": "forfait",
+     "qty": "0"
+    },
+    {
+     "key": "frais_generaux",
+     "kind": "percent",
+     "costCategory": "overhead",
+     "label": {
+      "fr": "Frais généraux (%)",
+      "ar": "المصاريف العامة (%)"
+     },
+     "percentBase": {
+      "scope": "before",
+      "categories": []
+     }
+    }
+   ]
+  }
+ ],
+ "keyUnit": {
+  "unit": "pièce",
+  "from": "quantite"
+ },
+ "customer": {
+  "mode": "one_line",
+  "label": {
+   "fr": "Fabrication",
+   "ar": "التصنيع"
+  },
+  "unit": "pièce",
+  "qtyFrom": "quantite"
+ }
+}

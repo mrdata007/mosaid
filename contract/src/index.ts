@@ -160,6 +160,14 @@ export * from './ops/terms.js';
 // 1310: Mosaid IA drafts (transfer / partner / filing proposals a person decides)
 import { AI_DRAFTS_OPS } from './ops/ai-drafts.js';
 export * from './ops/ai-drafts.js';
+// Calculateur de devis (1400-1414)
+import { CALC_OPS } from './ops/calc.js';
+export * from './ops/calc.js';
+export * from './calc/decimal.js';
+export * from './calc/formula.js';
+export * from './calc/engine.js';
+export * from './calc/template.js';
+export * from './calc/patch.js';
 
 /** Every public operation. The API registry must hold exactly these (api/test/registry-meta). */
 export const ALL_OPS: readonly OpDef[] = [...CORE_OPS, ...AUTH_OPS, ...PEOPLE_OPS, ...CATALOG_OPS, ...STOCK_OPS, ...PRODUCTION_OPS, ...PARTNERS_OPS, ...SALES_OPS, ...INVOICING_OPS, ...ANALYSIS_OPS, ...CHATTER_OPS, ...ACCOUNTING_OPS, ...MONEY_OPS, ...OPENING_ITEMS_OPS, ...PURCHASING_OPS, ...INVENTORY_OPS, ...PLAN_OPS, ...DRIVE_OPS, ...SITES_OPS, ...PROJECTS_OPS, ...ATTENDANCE_OPS, ...TENDERS_OPS, ...CONTRACTS_OPS, ...NOTICES_OPS, ...RECO_OPS, ...NOTICE_AI_OPS, ...WHOLESALE_OPS, ...PORTFOLIO_OPS, ...RETURNS_OPS, ...CREDIT_OPS, ...REPS_OPS, ...VOICE_OPS, ...VOICE_CHAT_OPS, ...CONNECTORS_OPS, ...INBOX_OPS, ...AI_OPS, ...PACK_OPS, ...CRM_OPS, ...MAIL_OPS, ...IMPORTS_OPS, ...LEDGER_OPS,
@@ -205,6 +213,8 @@ export const ALL_OPS: readonly OpDef[] = [...CORE_OPS, ...AUTH_OPS, ...PEOPLE_OP
   ...TERMS_OPS,
   // 1310: Mosaid IA drafts (ai_drafts.*)
   ...AI_DRAFTS_OPS,
+  // Calculateur de devis (1400-1414): calc.*, calc_templates.*, calc_libraries.*, calc_rates.*, calc_settings.*
+  ...CALC_OPS,
 ];
 
 export * from './procurement.js';

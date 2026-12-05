@@ -1,0 +1,96 @@
+{
+ "key": "rebar",
+ "name": {
+  "fr": "Aciers pour béton armé (HA)",
+  "ar": "حديد التسليح"
+ },
+ "columns": [
+  {
+   "key": "kg_m",
+   "label_fr": "Masse",
+   "label_ar": "الكتلة",
+   "unit": "kg/m"
+  },
+  {
+   "key": "diametre_mm",
+   "label_fr": "Diamètre",
+   "label_ar": "القطر",
+   "unit": "mm"
+  }
+ ],
+ "source": "Masse linéique nominale = section nominale x 7850 kg/m3 (pi d2/4 x 0.00785 kg/m, d en mm), règle de NF EN 10080:2005 / NM 01.4.097 (masses nominales 0,395 kg/m pour HA 8 ... 3,85 kg/m pour HA 25). Calculé par Mosaid; recalculé par db/test/calc-libraries.test.ts.",
+ "rows": [
+  {
+   "code": "HA6",
+   "family": "HA",
+   "values": {
+    "kg_m": "0.222",
+    "diametre_mm": "6"
+   }
+  },
+  {
+   "code": "HA8",
+   "family": "HA",
+   "values": {
+    "kg_m": "0.395",
+    "diametre_mm": "8"
+   }
+  },
+  {
+   "code": "HA10",
+   "family": "HA",
+   "values": {
+    "kg_m": "0.617",
+    "diametre_mm": "10"
+   }
+  },
+  {
+   "code": "HA12",
+   "family": "HA",
+   "values": {
+    "kg_m": "0.888",
+    "diametre_mm": "12"
+   }
+  },
+  {
+   "code": "HA14",
+   "family": "HA",
+   "values": {
+    "kg_m": "1.208",
+    "diametre_mm": "14"
+   }
+  },
+  {
+   "code": "HA16",
+   "family": "HA",
+   "values": {
+    "kg_m": "1.578",
+    "diametre_mm": "16"
+   }
+  },
+  {
+   "code": "HA20",
+   "family": "HA",
+   "values": {
+    "kg_m": "2.466",
+    "diametre_mm": "20"
+   }
+  },
+  {
+   "code": "HA25",
+   "family": "HA",
+   "values": {
+    "kg_m": "3.853",
+    "diametre_mm": "25"
+   }
+  },
+  {
+   "code": "HA32",
+   "family": "HA",
+   "values": {
+    "kg_m": "6.313",
+    "diametre_mm": "32"
+   }
+  }
+ ]
+}
