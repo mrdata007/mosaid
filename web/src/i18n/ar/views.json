@@ -532,6 +532,10 @@
       "lot": "الحصة {{n}} — {{object}}",
       "tender_lines": {
         "lotId": "الحصة"
+      },
+      "calc_price_list": {
+        "supplier": "مورد القائمة",
+        "listDate": "تاريخ القائمة"
       }
     },
     "progress": {

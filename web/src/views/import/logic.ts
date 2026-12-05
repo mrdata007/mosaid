@@ -140,11 +140,13 @@ export function unimportedReason(meta: TargetMeta, header: string, choice: strin
  * describe them yet, so the screen knows them by target key; a target with none shows no option block.
  * 'record': filled from the page the import was opened on (the price list, the tender), never typed.
  */
-export type OptionKind = 'date' | 'money' | 'boolean' | 'location' | 'site' | 'workerKind' | 'record' | 'tenderLot' | 'vatRate';
+export type OptionKind = 'date' | 'money' | 'boolean' | 'location' | 'site' | 'workerKind' | 'record' | 'tenderLot' | 'vatRate' | 'text' | 'fileName';
 export interface OptionField {
   key: string;
   kind: OptionKind;
   required?: boolean;
+  /** A date option that starts on today's date (the person may change it). */
+  today?: boolean;
 }
 
 export const IMPORT_OPTIONS: Readonly<Record<string, readonly OptionField[]>> = {
@@ -164,7 +166,33 @@ export const IMPORT_OPTIONS: Readonly<Record<string, readonly OptionField[]>> = 
     { key: 'tenderId', kind: 'record', required: true },
     { key: 'lotId', kind: 'tenderLot' },
   ],
+  // Calculateur de devis, supplier price list: « Liste <fournisseur> <date> », the source is the file's own name
+  calc_price_list: [
+    { key: 'supplier', kind: 'text', required: true },
+    { key: 'listDate', kind: 'date', required: true, today: true },
+    { key: 'sourceFile', kind: 'fileName' },
+  ],
 };
+
+/** Today's date in the person's own calendar day, "2026-12-05" (Western digits, never the UTC day). */
+export function localToday(now: Date = new Date()): string {
+  const p = (n: number) => String(n).padStart(2, '0');
+  return `${now.getFullYear()}-${p(now.getMonth() + 1)}-${p(now.getDate())}`;
+}
+
+/** Options a target starts with: its date options that start on today's date. */
+export function startingOptions(target: string, now: Date = new Date()): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  for (const o of IMPORT_OPTIONS[target] ?? []) if (o.today) out[o.key] = localToday(now);
+  return out;
+}
+
+/** The options with the file's name where the target asks for it (kind 'fileName': never typed, never shown). */
+export function withFileName(target: string, options: Readonly<Record<string, unknown>>, fileName: string): Record<string, unknown> {
+  const out: Record<string, unknown> = { ...options };
+  for (const o of IMPORT_OPTIONS[target] ?? []) if (o.kind === 'fileName') out[o.key] = fileName.slice(0, 200);
+  return out;
+}
 
 /** The options as sent: the target's own keys only, empty values left out (the server's schemas are strict). */
 export function optionsToSend(target: string, options: Readonly<Record<string, unknown>>): Record<string, unknown> {
