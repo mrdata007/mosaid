@@ -96,7 +96,7 @@ function ComparisonReport({ data }: { data: Comparison }) {
       { name: t('bridge.unassigned'), planned: null, actual: data.byLot.unassignedCentimes }])}</>}
     {data.byItem.length > 0 && <><h3>{t('bridge.byItem')}</h3><table className="o-calc-compare">
       <thead><tr><th>{t('bridge.item')}</th><th>{t('bridge.plannedQty')}</th><th>{t('bridge.issued')}</th></tr></thead>
-      <tbody>{data.byItem.map(i => <tr key={i.itemId}><th>{i.name} ({i.unit})</th><td>{i.plannedQty === null ? t('bridge.unknown') : qtyShow(i.plannedQty)}</td><td>{qtyShow(i.issuedQty)}</td></tr>)}</tbody>
+      <tbody>{data.byItem.map(i => <tr key={i.itemId}><th>{t('bridge.itemWithUnit', { name: i.name, unit: i.unit })}</th><td>{i.plannedQty === null ? t('bridge.unknown') : qtyShow(i.plannedQty)}</td><td>{qtyShow(i.issuedQty)}</td></tr>)}</tbody>
     </table></>}
     <Margins data={data} />
   </section>;

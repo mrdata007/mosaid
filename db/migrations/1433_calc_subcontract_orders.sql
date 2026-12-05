@@ -269,6 +269,7 @@ CREATE OR REPLACE FUNCTION app._insert_supplier_invoice_lines(p_invoice_id uuid,
     v_rate integer;
     v_rline uuid;
     v_project uuid;
+    v_service_project uuid;
     v_unver boolean;
   BEGIN
     PERFORM app._json_array(p_lines);
@@ -344,14 +345,14 @@ CREATE OR REPLACE FUNCTION app._insert_supplier_invoice_lines(p_invoice_id uuid,
         v_note := coalesce(v_note, 'invalid_project');
       END IF;
       IF l ? 'po_service_line_id' THEN
-        PERFORM 1 FROM public.purchase_order_lines pl
+        SELECT o.project_id INTO v_service_project FROM public.purchase_order_lines pl
           JOIN public.purchase_orders o ON o.company_id = pl.company_id AND o.id = pl.purchase_order_id
           JOIN public.supplier_invoices si ON si.company_id = o.company_id AND si.id = p_invoice_id
          WHERE pl.company_id = v_company AND pl.id = app._j_uuid(l,'po_service_line_id') AND pl.service_label IS NOT NULL
            AND v_item IS NULL AND p_kind='invoice' AND o.status IN ('sent','closed') AND si.supplier_id=o.supplier_id
-           AND o.project_id IS NOT DISTINCT FROM v_project AND pl.qty = v_qty AND pl.vat_rate_bp = v_rate
-           AND pl.line_total_centimes = v_total AND pl.vat_centimes = v_vat FOR UPDATE OF o;
-        IF NOT FOUND THEN RAISE EXCEPTION 'invalid_event'; END IF;
+           AND pl.qty = v_qty AND v_rline IS NULL AND v_ret IS NULL FOR UPDATE OF o;
+        IF NOT FOUND OR (v_project IS NOT NULL AND v_project IS DISTINCT FROM v_service_project) THEN RAISE EXCEPTION 'invalid_event'; END IF;
+        v_project := v_service_project;
         IF EXISTS (SELECT 1 FROM public.supplier_invoice_lines b JOIN public.supplier_invoices si ON si.id=b.supplier_invoice_id
                     WHERE b.company_id=v_company AND b.po_service_line_id=app._j_uuid(l,'po_service_line_id')
                       AND si.status IN ('proposed','needs_check','confirmed')) THEN RAISE EXCEPTION 'already_decided'; END IF;

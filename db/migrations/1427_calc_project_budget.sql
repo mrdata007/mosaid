@@ -32,13 +32,17 @@ BEGIN
   IF p_pack AND NOT app.construction_pack_on() THEN RAISE EXCEPTION 'pack_off'; END IF;
 END $$;
 
-CREATE FUNCTION app._calc_won_quote(p_id uuid) RETURNS public.quotes
+CREATE FUNCTION app._calc_won_quote(p_id uuid, p_lock boolean DEFAULT true) RETURNS public.quotes
 LANGUAGE plpgsql VOLATILE SET search_path = app, public, pg_temp AS $$
 DECLARE
   q public.quotes%ROWTYPE;
 BEGIN
   -- Serialize different event ids and all three downstream writers on the same job.
-  PERFORM 1 FROM public.calc_estimates e WHERE e.company_id = app.current_company_id() AND e.id = p_id FOR UPDATE;
+  IF p_lock THEN
+    PERFORM 1 FROM public.calc_estimates e WHERE e.company_id = app.current_company_id() AND e.id = p_id FOR UPDATE;
+  ELSE
+    PERFORM 1 FROM public.calc_estimates e WHERE e.company_id = app.current_company_id() AND e.id = p_id;
+  END IF;
   IF NOT FOUND THEN RAISE EXCEPTION 'not_found'; END IF;
   SELECT x.* INTO q FROM public.calc_quote_links k
     JOIN public.quotes x ON x.company_id = k.company_id AND x.id = k.quote_id
@@ -185,7 +189,7 @@ $$;
 DO $ownership$
 DECLARE f text;
 BEGIN
-  FOREACH f IN ARRAY ARRAY['app._calc_bridge_require(text,boolean)', 'app._calc_won_quote(uuid)', 'app._calc_budget_rows(uuid)',
+  FOREACH f IN ARRAY ARRAY['app._calc_bridge_require(text,boolean)', 'app._calc_won_quote(uuid,boolean)', 'app._calc_budget_rows(uuid)',
     'app._calc_seed_budget(uuid,uuid,boolean)', 'app.project_budget_from_calc(uuid,uuid)', 'app.project_lots_seed_from_calc(uuid,uuid)'] LOOP
     EXECUTE 'ALTER FUNCTION ' || f || ' OWNER TO app_owner';
     EXECUTE 'REVOKE ALL ON FUNCTION ' || f || ' FROM PUBLIC';

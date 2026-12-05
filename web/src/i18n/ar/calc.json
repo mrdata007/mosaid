@@ -324,6 +324,7 @@
     "ttc": "شامل للضريبة"
   },
   "bridge": {
+    "itemWithUnit": "{{name}} ({{unit}})",
     "factory": "منتج مصنّع",
     "product": "المنتج",
     "chooseProduct": "اختر منتجًا",

@@ -87,13 +87,13 @@ LANGUAGE sql STABLE SET search_path = app,public,pg_temp AS $$
 $$;
 
 CREATE FUNCTION app.calc_purchase_plan(p_id uuid,p_choices jsonb,p_project uuid DEFAULT NULL) RETURNS jsonb
-LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = app,public,pg_temp AS $$
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = app,public,pg_temp AS $$
 DECLARE q public.quotes%ROWTYPE; p uuid;
 BEGIN
   PERFORM app._calc_bridge_require('atelier');
   PERFORM app.require_permission('purchases.manage');
   PERFORM app.require_permission('stock.view_movements');
-  q:=app._calc_won_quote(p_id);
+  q:=app._calc_won_quote(p_id,false);
   SELECT project_id INTO p FROM public.calc_project_links WHERE estimate_id=p_id AND company_id=q.company_id;
   p:=coalesce(p,q.project_id);
   IF p_project IS NOT NULL AND (NOT app.can_see_project(p_project) OR (p IS NOT NULL AND p<>p_project)) THEN RAISE EXCEPTION 'not_found'; END IF;

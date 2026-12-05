@@ -90,6 +90,15 @@ it('accepts one seeded chantier, reconciles a fractional section, buys the short
   const header={supplier_id:supplier,supplier_ref:'ST-1',invoice_date:new Date().toISOString().slice(0,10)};
   const bill=String((await sql("SELECT app.propose_supplier_bill_once($1,NULL,'invoice',$2::jsonb,'[]'::jsonb,$3) AS id",[randomUUID(),JSON.stringify(header),po]))[0]!.id);
   expect(await sql("SELECT item_id,project_id,cost_kind FROM supplier_invoice_lines WHERE supplier_invoice_id=$1",[bill])).toEqual([{item_id:null,project_id:projectId,cost_kind:'subcontracting'}]);
+  const drafted = await call<{lines:{description:string;poServiceLineId:string}[]}>('bills.get',{billId:bill});
+  const source = drafted.lines[0]!;
+  expect(source.poServiceLineId).toBeTruthy();
+  const actualLine = {description:source.description,qty:1.5,lineTotalCentimes:240,vatCentimes:40,vatRateBp:2000};
+  const totals = {totalCentimes:240,vatCentimes:40};
+  await call('bills.update',{billId:bill,header:totals,lines:[actualLine]});
+  await call('bills.update',{billId:bill,header:totals,lines:[{...actualLine,description:'Galvanisation réalisée',poServiceLineId:source.poServiceLineId}]});
+  expect(await sql("SELECT project_id,cost_kind,po_service_line_id FROM supplier_invoice_lines WHERE supplier_invoice_id=$1",[bill]))
+    .toEqual([{project_id:projectId,cost_kind:'subcontracting',po_service_line_id:source.poServiceLineId}]);
   await expect(sql("SELECT app.propose_supplier_bill_once($1,NULL,'invoice',$2::jsonb,'[]'::jsonb,$3)",[randomUUID(),JSON.stringify(header),po])).rejects.toThrow('empty_document');
   await expect(sql('SELECT app.confirm_supplier_invoice($1,NULL)',[bill])).rejects.toThrow('check_required');
   const check=String((await sql('SELECT app.request_supplier_invoice_check($1) AS id',[bill]))[0]!.id);
@@ -101,6 +110,7 @@ it('accepts one seeded chantier, reconciles a fractional section, buys the short
   expect(after.byItem.find(i => i.itemId === fx.catalog.screw)).toMatchObject({plannedQty:'1500',issuedQty:'7'});
   const sheet=await call<{actual:{totalCostCentimes:number}}>('projects.sheet',{projectId});
   expect(after.actualCentimes).toBe(sheet.actual.totalCostCentimes);
+  expect(after.byKind.find(k => k.kind==='subcontract')?.actualCentimes).toBe(200);
   expect(after.actualCentimes).toBeGreaterThan(0);
   expect(after.actualMarginCentimes).toBe(before.actualMarginCentimes-after.actualCentimes);
   expect(after.byLot?.unassignedCentimes).toBe(after.actualCentimes);

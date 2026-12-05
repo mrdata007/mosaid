@@ -320,6 +320,7 @@
     "ttc": "TTC"
   },
   "bridge": {
+    "itemWithUnit": "{{name}} ({{unit}})",
     "factory": "Produit fabriqué",
     "product": "Produit",
     "chooseProduct": "Choisir un produit",
