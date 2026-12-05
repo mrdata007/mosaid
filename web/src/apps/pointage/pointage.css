@@ -382,10 +382,10 @@
 }
 
 /* the tint comes from the name (same name, same colour); existing palette tokens only */
-.o-pt-photo[data-tint="1"] { background: var(--mo-ok-bg); color: var(--mo-ok-ink); }
-.o-pt-photo[data-tint="2"] { background: var(--mo-warn-bg); color: var(--mo-warn-ink); }
-.o-pt-photo[data-tint="3"] { background: var(--mo-danger-bg); color: var(--mo-danger-ink); }
-.o-pt-photo[data-tint="4"] { background: var(--mo-neutral-bg); color: var(--mo-neutral-ink); }
+.o-pt-photo[data-tint="1"] { background: var(--o-color-action-bg); color: var(--o-color-selection-text); }
+.o-pt-photo[data-tint="2"] { background: var(--o-color-secondary-bg); color: var(--o-color-secondary-text); }
+.o-pt-photo[data-tint="3"] { background: var(--o-color-row-selected-bg); color: var(--o-color-selection-text); }
+.o-pt-photo[data-tint="4"] { background: var(--o-color-facet-bg); color: var(--o-color-text-strong); }
 
 .o-pt-photo[data-size="sm"] { inline-size: 28px; block-size: 28px; }
 .o-pt-photo[data-size="lg"] { inline-size: var(--o-pt-face); block-size: var(--o-pt-face); font-size: var(--mo-text-lg); }
