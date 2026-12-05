@@ -1,0 +1,36 @@
+{
+ "schema": 1,
+ "key": "negoce",
+ "version": 1,
+ "name": { "fr": "Négoce", "ar": "التجارة والتوزيع" },
+ "description": { "fr": "Prix d'achat + frais d'approche (transport, assurance, droits) + votre marge, ligne par ligne.", "ar": "ثمن الشراء + مصاريف الاستيراد (نقل، تأمين، رسوم) + هامشك، سطرا بسطر." },
+ "picture": "negoce",
+ "industries": ["negoce_distribution", "commerce_detail"],
+ "variables": [],
+ "rates": [],
+ "groups": [],
+ "sections": [
+  {
+   "key": "articles",
+   "title": { "fr": "Articles", "ar": "السلع" },
+   "mode": "lines",
+   "customerMode": "detail",
+   "lines": [
+    { "key": "article", "kind": "material", "label": { "fr": "Article", "ar": "سلعة" }, "unit": "u", "qty": "1" }
+   ]
+  },
+  {
+   "key": "approche",
+   "title": { "fr": "Frais d'approche", "ar": "مصاريف الاستيراد" },
+   "mode": "lines",
+   "customerMode": "merged",
+   "lines": [
+    { "key": "assurance", "kind": "other", "costCategory": "material", "label": { "fr": "Assurance", "ar": "التأمين" }, "unit": "forfait", "qty": "1" },
+    { "key": "transport", "kind": "transport", "costCategory": "material", "label": { "fr": "Transport", "ar": "النقل" }, "unit": "forfait", "qty": "1" },
+    { "key": "droit_conso", "kind": "percent", "costCategory": "other", "label": { "fr": "Droit de consommation (%)", "ar": "رسم الاستهلاك (%)" }, "percentBase": { "scope": "before", "categories": ["material"] } },
+    { "key": "droit_douane", "kind": "percent", "costCategory": "material", "label": { "fr": "Droit de douane (%)", "ar": "الرسم الجمركي (%)" }, "percentBase": { "scope": "before", "categories": ["material"] } },
+    { "key": "transit", "kind": "other", "costCategory": "material", "label": { "fr": "Transit et manutention", "ar": "العبور والمناولة" }, "unit": "forfait", "qty": "0" }
+   ]
+  }
+ ]
+}

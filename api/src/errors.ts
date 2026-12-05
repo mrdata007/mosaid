@@ -180,6 +180,15 @@ const CONFLICT: readonly DbCode[] = [
   'hr_gate_blocked',
   // 1250-1255 (W5-7 customer portal)
   'portal_disabled',
+  // 1401-1404 Calculateur de devis
+  'calc_frozen',
+  'calc_linked',
+  'calc_lines_to_fix',
+  'calc_costs_missing',
+  'calc_nothing_to_show',
+  'calc_too_many_lines',
+  'calc_margin_low',
+  'calc_customer_changed',
 ];
 const UNAVAILABLE: readonly DbCode[] = ['portal_unavailable'];
 

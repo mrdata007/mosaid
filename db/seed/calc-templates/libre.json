@@ -1,0 +1,24 @@
+{
+ "schema": 1,
+ "key": "libre",
+ "version": 1,
+ "name": { "fr": "Calcul libre", "ar": "حساب حر" },
+ "description": { "fr": "Une page vide : vos propres lignes, vos propres sections.", "ar": "صفحة فارغة: سطورك وأقسامك الخاصة." },
+ "picture": "libre",
+ "industries": ["commun"],
+ "variables": [],
+ "rates": [],
+ "groups": [],
+ "sections": [
+  {
+   "key": "travaux",
+   "title": { "fr": "Travaux", "ar": "الأشغال" },
+   "mode": "lines",
+   "customerMode": "detail",
+   "lines": [
+    { "key": "ligne1", "kind": "material", "label": { "fr": "Fourniture", "ar": "توريد" }, "unit": "u", "qty": "1" },
+    { "key": "ligne2", "kind": "labour", "label": { "fr": "Main-d'œuvre", "ar": "اليد العاملة" }, "unit": "h", "qty": "1" }
+   ]
+  }
+ ]
+}

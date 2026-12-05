@@ -180,6 +180,9 @@ const sentQuote = async () => {
   await asOwner('SELECT app.send_quote($1)::text AS id', [q]);
   return q;
 };
+/** 1400: an empty calculation of the owner (no line), revision 1. */
+const calcEstimate = () =>
+  asOwner("SELECT app.calc_create(gen_random_uuid(), '{\"templateKey\": \"libre\", \"title\": \"Probe\"}'::jsonb, '{}'::jsonb, '[]'::jsonb)::text AS id");
 const newCustomer = () => asOwner('SELECT app.create_customer($1, $2)::text AS id', [`Client ${uniq()}`, fileRef()]);
 const draftInvoice = () => asOwner('SELECT app.create_invoice($1, $2::jsonb)::text AS id', [customer, DB_LINE]);
 
@@ -1266,6 +1269,42 @@ const BODIES: Record<string, () => Promise<object>> = {
   'ai_drafts.accept_transfer': async () => ({ clientEventId: randomUUID(), id: randomUUID() }),
   'ai_drafts.accept': async () => ({ id: randomUUID() }),
   'ai_drafts.reject': async () => ({ id: randomUUID() }),
+  // 1400-1407 Calculateur de devis: an empty calculation made by the owner (revision 1); the money and quote ops answer
+  // their business code (nothing to show, not_found) past the guard.
+  'calc.home': async () => ({}),
+  'calc.list': async () => ({}),
+  'calc.get': async () => ({ id: await calcEstimate() }),
+  'calc.for_quote': async () => ({ quoteId: await draftQuote() }),
+  'calc.create': async () => ({ clientEventId: randomUUID(), templateKey: 'libre', title: 'Calcul probe' }),
+  'calc.save': async () => ({ id: await calcEstimate(), revision: 1, patch: { title: 'Calcul probe 2' } }),
+  'calc.costs_set': async () => ({ id: await calcEstimate(), revision: 1, lines: [{ lineId: randomUUID(), percentBp: 100 }] }),
+  'calc.price_set': async () => ({ id: await calcEstimate(), revision: 1, rateBp: 1000 }),
+  'calc.apply_rates': async () => ({ id: await calcEstimate(), revision: 1 }),
+  'calc.refresh_costs': async () => ({ id: await calcEstimate() }),
+  'calc.quote_preview': async () => ({ id: await calcEstimate() }),
+  'calc.to_quote': async () => ({ clientEventId: randomUUID(), id: await calcEstimate(), revision: 1 }),
+  'calc.update_quote': async () => ({ id: await calcEstimate(), revision: 1 }),
+  'calc.detach_quote': async () => ({ quoteId: randomUUID() }),
+  'calc.revise': async () => ({ clientEventId: randomUUID(), id: await calcEstimate() }),
+  'calc.abandon': async () => ({ id: await calcEstimate(), revision: 1 }),
+  'calc.items': async () => ({}),
+  'calc.purchase_prices': async () => ({}),
+  'calc.unvalued_items': async () => ({}),
+  'calc.own_hints': async () => ({ id: await calcEstimate() }),
+  'calc.price_base': async () => ({ search: 'ciment' }),
+  'calc.price_base_use_rate': async () => ({ key: 'acier_profile_ipe' }),
+  'calc.price_base_use_line': async () => ({ id: await calcEstimate(), revision: 1, lineId: randomUUID(), key: 'acier_profile_ipe' }),
+  'calc.attachments': async () => ({ id: await calcEstimate() }),
+  'calc.attach': async () => ({ id: await calcEstimate(), documentId: randomUUID() }),
+  'calc.detach_file': async () => ({ id: await calcEstimate(), documentId: randomUUID() }),
+  'calc_templates.list': async () => ({}),
+  'calc_libraries.list': async () => ({}),
+  'calc_libraries.rows': async () => ({ key: 'steel_profiles' }),
+  'calc_rates.list': async () => ({}),
+  'calc_rates.amounts': async () => ({}),
+  'calc_rates.save': async () => ({ key: 'probe_h', kind: 'labour', labelFr: 'Probe', labelAr: 'Probe', unit: 'h', amountCentimes: 10000 }),
+  'calc_settings.get': async () => ({}),
+  'calc_settings.save': async () => ({ defaultMode: 'margin', defaultRateBp: 1000, minMarginBp: 1000, minJobPriceCentimes: null, priceRounding: 0 }),
   'ai.budget': async () => ({}),
   'ai.usage_summary': async () => ({}),
   // CRM (0145). Writes on the owner's card: a role with crm.manage but not crm.view_all gets not_found

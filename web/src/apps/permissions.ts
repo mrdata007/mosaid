@@ -101,6 +101,8 @@ export const PERMISSION_CODES = [
   'collection.view', 'collection.send',
   // 1300: propose a customer payment (Mosaid IA draft)
   'payments.propose',
+  // 1400: Calculateur de devis (quantities; costs, margins, prices; formulas and templates)
+  'calc.use', 'calc.price', 'calc.templates',
 ] as const;
 export type PermissionCode = (typeof PERMISSION_CODES)[number];
 

@@ -51,6 +51,25 @@ export const SENSITIVE_COLUMNS: readonly (readonly [table: string, column: strin
   ['pay_run_employees', 'typed'],
   ['pay_run_employees', 'inputs'],
   ['pay_run_employees', 'result'],
+  // 1401 Calculateur de devis (D9): costs, rates, margins and prices; no app_user privilege on any calc table, read only
+  // through the app.calc_* definer functions that check calc.price and refuse every AI channel.
+  ['calc_estimates', 'rate_bp'],
+  ['calc_estimates', 'target_ht_centimes'],
+  ['calc_estimates', 'cost_centimes'],
+  ['calc_estimates', 'price_centimes'],
+  ['calc_sections', 'rate_bp'],
+  ['calc_sections', 'unit_cost_centimes'],
+  ['calc_sections', 'cost_centimes'],
+  ['calc_sections', 'unit_price_centimes'],
+  ['calc_sections', 'price_centimes'],
+  ['calc_lines', 'unit_cost_centimes'],
+  ['calc_lines', 'percent_bp'],
+  ['calc_lines', 'rate_bp'],
+  ['calc_lines', 'cost_centimes'],
+  ['calc_lines', 'price_centimes'],
+  ['calc_library_rows', 'unit_cost_centimes'],
+  ['calc_rates', 'amount_centimes'],
+  ['calc_quote_line_map', 'cost_centimes'],
 ];
 
 // Global tables: no company term in their policies (permissions = read-only catalogue; users is

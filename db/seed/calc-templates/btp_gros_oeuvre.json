@@ -1,0 +1,63 @@
+{
+ "schema": 1,
+ "key": "btp_gros_oeuvre",
+ "version": 1,
+ "name": { "fr": "BTP gros œuvre", "ar": "الأشغال الكبرى للبناء" },
+ "description": { "fr": "Bordereau par lots : chaque prix avec son sous-détail pour une unité (m³, m², kg).", "ar": "جدول الأثمان حسب الحصص: كل ثمن مع تفصيله لوحدة واحدة (م³، م²، كلغ)." },
+ "picture": "btp",
+ "industries": ["btp_gros_oeuvre"],
+ "variables": [],
+ "rates": [
+  { "key": "ciment_t", "kind": "material", "label": { "fr": "Ciment", "ar": "الإسمنت" }, "unit": "t" },
+  { "key": "granulats_t", "kind": "material", "label": { "fr": "Mélange à béton (granulats)", "ar": "خليط الخرسانة (حصى ورمل)" }, "unit": "t" },
+  { "key": "eau_m3", "kind": "material", "label": { "fr": "Eau", "ar": "الماء" }, "unit": "m³" },
+  { "key": "acier_ha_t", "kind": "material", "label": { "fr": "Acier HA", "ar": "حديد التسليح" }, "unit": "t" },
+  { "key": "coffrage_m2", "kind": "subcontract", "label": { "fr": "Coffrage", "ar": "القوالب" }, "unit": "m²" },
+  { "key": "agglo_u", "kind": "material", "label": { "fr": "Agglo 20 cm", "ar": "طوب إسمنتي 20 سم" }, "unit": "u" },
+  { "key": "macon_h", "kind": "labour", "label": { "fr": "Maçon", "ar": "بنّاء" }, "unit": "h" },
+  { "key": "manoeuvre_h", "kind": "labour", "label": { "fr": "Manœuvre", "ar": "عامل مساعد" }, "unit": "h" },
+  { "key": "betonniere_j", "kind": "machine", "label": { "fr": "Bétonnière", "ar": "خلاطة الخرسانة" }, "unit": "j" }
+ ],
+ "groups": [
+  { "key": "fondations", "title": { "fr": "Lot 1 — Fondations", "ar": "الحصة 1 — الأساسات" } },
+  { "key": "maconnerie", "title": { "fr": "Lot 2 — Maçonnerie", "ar": "الحصة 2 — البناء" } }
+ ],
+ "sections": [
+  {
+   "key": "beton_arme",
+   "group": "fondations",
+   "title": { "fr": "Béton armé dosé à 350 kg/m³ pour semelles", "ar": "خرسانة مسلحة بجرعة 350 كلغ/م³ للقواعد" },
+   "mode": "per_unit",
+   "priceNo": "1.1",
+   "unit": "m³",
+   "qty": "0",
+   "customerMode": "one_line",
+   "lines": [
+    { "key": "ciment", "kind": "material", "label": { "fr": "Ciment", "ar": "الإسمنت" }, "unit": "kg", "formula": "ref.ciment_kg", "library": "concrete_mix", "libraryRow": "B350", "rate": "ciment_t", "costBasis": 1000 },
+    { "key": "granulats", "kind": "material", "label": { "fr": "Mélange à béton (granulats)", "ar": "خليط الخرسانة (حصى ورمل)" }, "unit": "t", "formula": "ref.granulats_t", "library": "concrete_mix", "libraryRow": "B350", "rate": "granulats_t" },
+    { "key": "eau", "kind": "material", "label": { "fr": "Eau", "ar": "الماء" }, "unit": "m³", "formula": "ref.eau_m3", "library": "concrete_mix", "libraryRow": "B350", "rate": "eau_m3" },
+    { "key": "acier", "kind": "material", "label": { "fr": "Acier HA (kg par m³)", "ar": "حديد التسليح (كلغ للمتر المكعب)" }, "unit": "kg", "qty": "0", "wasteBp": 500, "rate": "acier_ha_t", "costBasis": 1000 },
+    { "key": "coffrage", "kind": "subcontract", "label": { "fr": "Coffrage (m² par m³)", "ar": "القوالب (م² للمتر المكعب)" }, "unit": "m²", "qty": "0", "rate": "coffrage_m2" },
+    { "key": "macon", "kind": "labour", "label": { "fr": "Maçon", "ar": "بنّاء" }, "unit": "h", "qty": "0", "rate": "macon_h" },
+    { "key": "manoeuvre", "kind": "labour", "label": { "fr": "Manœuvre", "ar": "عامل مساعد" }, "unit": "h", "qty": "0", "rate": "manoeuvre_h" },
+    { "key": "betonniere", "kind": "machine", "label": { "fr": "Bétonnière", "ar": "خلاطة الخرسانة" }, "unit": "j", "qty": "0", "rate": "betonniere_j" }
+   ]
+  },
+  {
+   "key": "agglos",
+   "group": "maconnerie",
+   "title": { "fr": "Maçonnerie en agglos de 20 cm", "ar": "بناء بالطوب الإسمنتي 20 سم" },
+   "mode": "per_unit",
+   "priceNo": "2.1",
+   "unit": "m²",
+   "qty": "0",
+   "customerMode": "one_line",
+   "lines": [
+    { "key": "agglo", "kind": "material", "label": { "fr": "Agglos (unités par m²)", "ar": "الطوب (وحدة للمتر المربع)" }, "unit": "u", "qty": "10", "wasteBp": 500, "rate": "agglo_u" },
+    { "key": "ciment", "kind": "material", "label": { "fr": "Ciment du mortier", "ar": "إسمنت الملاط" }, "unit": "kg", "qty": "0", "rate": "ciment_t", "costBasis": 1000 },
+    { "key": "macon", "kind": "labour", "label": { "fr": "Maçon", "ar": "بنّاء" }, "unit": "h", "qty": "0", "rate": "macon_h" },
+    { "key": "manoeuvre", "kind": "labour", "label": { "fr": "Manœuvre", "ar": "عامل مساعد" }, "unit": "h", "qty": "0", "rate": "manoeuvre_h" }
+   ]
+  }
+ ]
+}

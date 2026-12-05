@@ -67,6 +67,8 @@ describe('template roles from template_role_permissions (0019)', () => {
       'audit.view', 'costs.edit', 'costs.view', 'stock.correct', 'stock_value.view',
       'ledger.view', 'ledger.post_manual', 'ledger.setup', 'periods.close', 'connectors.link',
       ...payrollCodes,
+      // 1400: the Calculateur codes, owner only by default
+      'calc.use', 'calc.price', 'calc.templates',
     ]);
     const admin = sorted(await codes('admin'));
     expect(admin).toEqual(sorted(PERMISSION_CODES.filter((code) => !excluded.has(code))));
@@ -84,7 +86,8 @@ describe('template roles from template_role_permissions (0019)', () => {
     // Migration 1190 adds cash_forecast.manage (1 right).
     // Migration 1221 (W5-5c) adds inbox.manage (template: admin; owner has all) (+1).
     // Migration 1300 adds payments.propose (connector-safe draft code; templates holding payments.record) (+1).
-    expect(PERMISSION_CODES).toHaveLength(82 + payrollCodes.length + 2 + 2 + 1 + 1 + 1 + 1);
+    // Migration 1400 adds the three Calculateur de devis codes (calc.use, calc.price, calc.templates; no template) (+3).
+    expect(PERMISSION_CODES).toHaveLength(82 + payrollCodes.length + 2 + 2 + 1 + 1 + 1 + 1 + 3);
     expect(admin).toHaveLength(PERMISSION_CODES.length - excluded.size);
     expect(await codes('owner')).toEqual([]);
     for (const role of ROLES.filter((r) => r !== 'owner')) {
