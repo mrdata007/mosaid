@@ -185,6 +185,7 @@ services:
       RECOVERY_EMAIL_AUTH: ${RECOVERY_EMAIL_AUTH:-}
       RECOVERY_EMAIL_BODY: ${RECOVERY_EMAIL_BODY:-}
       RECOVERY_EMAIL_FROM: ${RECOVERY_EMAIL_FROM:-}
+      MAIL_TEMPLATE_IDS: ${MAIL_TEMPLATE_IDS:-}
       # Automatic e-mails (2026-11-20): checks the unsubscribe links the ops job signs. The SAME secret as
       # the ops service; empty = /v1/public/mail-unsubscribe answers 503.
       MAIL_UNSUBSCRIBE_SECRET: ${MAIL_UNSUBSCRIBE_SECRET:-}
@@ -430,6 +431,7 @@ services:
       RECOVERY_EMAIL_AUTH: ${RECOVERY_EMAIL_AUTH:-}
       RECOVERY_EMAIL_BODY: ${RECOVERY_EMAIL_BODY:-}
       RECOVERY_EMAIL_FROM: ${RECOVERY_EMAIL_FROM:-}
+      MAIL_TEMPLATE_IDS: ${MAIL_TEMPLATE_IDS:-}
       RECOVERY_EMAIL_FORMAT: ${RECOVERY_EMAIL_FORMAT:-}
       # Dead-man: alert when the last good backup is older than this (check-backup.sh), and an
       # optional outside heartbeat pinged after each good backup (healthchecks.io-style URL).

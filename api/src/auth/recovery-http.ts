@@ -11,6 +11,9 @@
 //   RECOVERY_EMAIL_FROM  sender address, as {{from}} in the template (optional)
 //   RECOVERY_SMS_FROM    sender number / name, as {{from}} (optional)
 //   RECOVERY_*_FORMAT    json (default) or form (application/x-www-form-urlencoded, e.g. Twilio)
+//   MAIL_TEMPLATE_IDS    (e-mail only, optional) JSON map of Brevo template ids, see api/src/mail/brevo.ts.
+//                        Set: the code and owner-transfer mails go out as the HTML template (plain text when
+//                        no id matches or Brevo refuses the template). Empty: plain text as before.
 // Placeholders: {{to}} {{text}} {{subject}} {{from}} {{key}} in the body, and {{fromName}} {{replyTo}}
 // (automatic e-mails, api/src/mail/mailer.ts; default 'Mosaid' and {{from}}); each value is JSON-escaped
 // (json) or URL-encoded (form) where it goes, so a value can never break the body or add a field.
@@ -18,6 +21,8 @@
 // written "user:password", e.g. Twilio's "AccountSid:AuthToken"). The template is checked at start.
 // Presets for Twilio (SMS) and Brevo (e-mail): deploy/mosaid.env.example. 2xx = sent; anything else, or 10 s without an answer, is a failure (the
 // route logs recovery_send_failed:<channel>; the code, the address and the key are never logged).
+import { buildTemplateObject, parseTemplateIds, templateRefused, type TemplateIds } from '../mail/brevo.js';
+import { authTemplate } from '../mail/template-params.js';
 import type { MailLang } from '../mail/templates.js';
 import type { AuthCodePurpose, RecoveryMessage, RecoverySender } from './recovery.js';
 
@@ -32,6 +37,8 @@ export interface ProviderConfig {
   body: string;
   from: string;
   format: 'json' | 'form';
+  /** Brevo template ids (e-mail provider only; MAIL_TEMPLATE_IDS). Absent = plain text only. */
+  templates?: TemplateIds;
 }
 
 export interface RecoveryProviders {
@@ -83,6 +90,16 @@ const OWNER_TRANSFER_TEXT: Record<'owner_transfer_requested' | 'owner_transferre
 
 export function authCodeSubject(purpose: AuthCodePurpose = 'recovery', lang: MailLang = 'fr'): string {
   return AUTH_SUBJECTS[purpose][lang];
+}
+
+/**
+ * Subject of the HTML version: the same as the plain text one, except the two owner-transfer mails, which
+ * are bilingual in plain text but one language per template.
+ */
+export function authTemplateSubject(purpose: AuthCodePurpose = 'recovery', lang: MailLang = 'fr'): string {
+  if (purpose === 'owner_transfer_requested') return lang === 'ar' ? 'Mosaid : طلب نقل الملكية' : 'Mosaid : demande de transfert de propriété';
+  if (purpose === 'owner_transferred') return lang === 'ar' ? 'Mosaid : تم نقل الملكية' : 'Mosaid : propriété transférée';
+  return authCodeSubject(purpose, lang);
 }
 
 export function authCodeText(code: string, purpose: AuthCodePurpose = 'recovery', lang: MailLang = 'fr'): string {
@@ -179,7 +196,8 @@ export function providerFromEnv(
   if (!body.includes('{{to}}') || !body.includes('{{text}}')) throw new Error(`${prefix}_BODY`);
   const from = (e[`${prefix}_FROM`] ?? '').trim();
   if (CTRL.test(from)) throw new Error(`${prefix}_FROM`);
-  return { url, key, authHeader, authValue, body, from, format };
+  const templates = prefix === 'RECOVERY_EMAIL' ? parseTemplateIds(e.MAIL_TEMPLATE_IDS) : {};
+  return { url, key, authHeader, authValue, body, from, format, ...(Object.keys(templates).length > 0 ? { templates } : {}) };
 }
 
 export type Fetcher = (
@@ -217,19 +235,34 @@ export function httpRecoverySender(
       if (!c) throw new Error(`recovery_channel_off:${m.channel}`);
       const lang = m.lang ?? 'fr';
       const purpose = m.purpose ?? 'recovery';
+      const post = async (body: string) => {
+        const res = await fetcher(c.url, {
+          method: 'POST',
+          // The header gets the raw key (or its base64); the body gets JSON-escaped / URL-encoded values.
+          headers: {
+            'content-type': c.format === 'form' ? 'application/x-www-form-urlencoded' : 'application/json',
+            [c.authHeader]: authHeaderValue(c.authValue, c.key),
+          },
+          body,
+          signal: AbortSignal.timeout(10_000),
+        });
+        // The answer is never read (it may echo the message): released at once.
+        await res.body?.cancel().catch(() => undefined);
+        return res;
+      };
+      // E-mail with a configured Brevo template: templateId + params (the CODE, escaped). A template that
+      // Brevo refuses (400 / 404) falls back to the plain text below; any other failure is the failure.
+      const asTemplate =
+        m.channel === 'email'
+          ? buildTemplateObject(c, { to: m.to, subject: authTemplateSubject(purpose, lang), template: authTemplate(m.code, purpose, lang) })
+          : null;
+      if (asTemplate) {
+        const res = await post(JSON.stringify(asTemplate));
+        if (res.ok) return;
+        if (!templateRefused(res.status)) throw new Error(`recovery_send_status:${res.status}`);
+      }
       const v = { to: m.to, text: authCodeText(m.code, purpose, lang), subject: authCodeSubject(purpose, lang), from: c.from, key: c.key };
-      const res = await fetcher(c.url, {
-        method: 'POST',
-        // The header gets the raw key (or its base64); the body gets JSON-escaped / URL-encoded values.
-        headers: {
-          'content-type': c.format === 'form' ? 'application/x-www-form-urlencoded' : 'application/json',
-          [c.authHeader]: authHeaderValue(c.authValue, c.key),
-        },
-        body: fill(c.body, v, c.format),
-        signal: AbortSignal.timeout(10_000),
-      });
-      // The answer is never read (it may echo the message): released at once.
-      await res.body?.cancel().catch(() => undefined);
+      const res = await post(fill(c.body, v, c.format));
       if (!res.ok) throw new Error(`recovery_send_status:${res.status}`);
     },
   };

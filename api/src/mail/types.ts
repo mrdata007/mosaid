@@ -1,4 +1,5 @@
 // Automatic e-mails (design docs/superpowers/specs/2026-11-20-email-notifications-design.md).
+import type { MailTemplate } from './brevo.js';
 
 /** The six automatic e-mails, in send order inside one run (the owner summary last: it reports the run). */
 export const MAIL_KINDS = ['c1_reminder', 'c2_quote', 'c3_statement', 'm1_new', 'm2_deadlines', 'i1_owner'] as const;
@@ -21,6 +22,11 @@ export interface OutMail {
   to: string;
   subject: string;
   text: string;
+  /**
+   * Optional HTML template (Brevo): when MAIL_TEMPLATE_IDS has an id for it, Brevo gets templateId + params
+   * instead of `text`; otherwise (or when Brevo refuses the template) `text` goes out as plain text.
+   */
+  template?: MailTemplate;
   /** Display name of the sender (the company's legal name); 'Mosaid' when absent. */
   fromName?: string;
   /** Where a reply goes (the company's own address); the sender address when absent. */
