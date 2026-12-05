@@ -220,17 +220,66 @@
   </url>
   <url>
     <loc>https://mosaid.ma/articles/</loc>
-    <lastmod>2026-11-27</lastmod>
+    <lastmod>2026-12-05</lastmod>
     <xhtml:link rel="alternate" hreflang="ar" href="https://mosaid.ma/articles/ar.html"/>
     <xhtml:link rel="alternate" hreflang="fr" href="https://mosaid.ma/articles/"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://mosaid.ma/articles/"/>
   </url>
   <url>
     <loc>https://mosaid.ma/articles/ar.html</loc>
-    <lastmod>2026-11-27</lastmod>
+    <lastmod>2026-12-05</lastmod>
     <xhtml:link rel="alternate" hreflang="ar" href="https://mosaid.ma/articles/ar.html"/>
     <xhtml:link rel="alternate" hreflang="fr" href="https://mosaid.ma/articles/"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://mosaid.ma/articles/"/>
+  </url>
+  <url>
+    <loc>https://mosaid.ma/articles/avenant-marche-public-travaux.html</loc>
+    <lastmod>2026-12-05</lastmod>
+    <xhtml:link rel="alternate" hreflang="ar" href="https://mosaid.ma/articles/ar-avenant-marche-public-travaux.html"/>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://mosaid.ma/articles/avenant-marche-public-travaux.html"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://mosaid.ma/articles/avenant-marche-public-travaux.html"/>
+  </url>
+  <url>
+    <loc>https://mosaid.ma/articles/bon-livraison-client.html</loc>
+    <lastmod>2026-12-05</lastmod>
+    <xhtml:link rel="alternate" hreflang="ar" href="https://mosaid.ma/articles/ar-bon-livraison-client.html"/>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://mosaid.ma/articles/bon-livraison-client.html"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://mosaid.ma/articles/bon-livraison-client.html"/>
+  </url>
+  <url>
+    <loc>https://mosaid.ma/articles/calcul-marge-commerciale.html</loc>
+    <lastmod>2026-12-05</lastmod>
+    <xhtml:link rel="alternate" hreflang="ar" href="https://mosaid.ma/articles/ar-calcul-marge-commerciale.html"/>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://mosaid.ma/articles/calcul-marge-commerciale.html"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://mosaid.ma/articles/calcul-marge-commerciale.html"/>
+  </url>
+  <url>
+    <loc>https://mosaid.ma/articles/cloture-caisse-journaliere.html</loc>
+    <lastmod>2026-12-05</lastmod>
+    <xhtml:link rel="alternate" hreflang="ar" href="https://mosaid.ma/articles/ar-cloture-caisse-journaliere.html"/>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://mosaid.ma/articles/cloture-caisse-journaliere.html"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://mosaid.ma/articles/cloture-caisse-journaliere.html"/>
+  </url>
+  <url>
+    <loc>https://mosaid.ma/articles/devis-travaux-maroc.html</loc>
+    <lastmod>2026-12-05</lastmod>
+    <xhtml:link rel="alternate" hreflang="ar" href="https://mosaid.ma/articles/ar-devis-travaux-maroc.html"/>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://mosaid.ma/articles/devis-travaux-maroc.html"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://mosaid.ma/articles/devis-travaux-maroc.html"/>
+  </url>
+  <url>
+    <loc>https://mosaid.ma/articles/facture-avoir-retour-client.html</loc>
+    <lastmod>2026-12-05</lastmod>
+    <xhtml:link rel="alternate" hreflang="ar" href="https://mosaid.ma/articles/ar-facture-avoir-retour-client.html"/>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://mosaid.ma/articles/facture-avoir-retour-client.html"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://mosaid.ma/articles/facture-avoir-retour-client.html"/>
+  </url>
+  <url>
+    <loc>https://mosaid.ma/articles/fiche-stock-par-depot.html</loc>
+    <lastmod>2026-12-05</lastmod>
+    <xhtml:link rel="alternate" hreflang="ar" href="https://mosaid.ma/articles/ar-fiche-stock-par-depot.html"/>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://mosaid.ma/articles/fiche-stock-par-depot.html"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://mosaid.ma/articles/fiche-stock-par-depot.html"/>
   </url>
   <url>
     <loc>https://mosaid.ma/articles/repondre-appel-offres-maroc.html</loc>
@@ -373,6 +422,27 @@
     <xhtml:link rel="alternate" hreflang="x-default" href="https://mosaid.ma/articles/ia-pme-donnees-personnelles.html"/>
   </url>
   <url>
+    <loc>https://mosaid.ma/articles/plan-tresorerie-pme.html</loc>
+    <lastmod>2026-12-05</lastmod>
+    <xhtml:link rel="alternate" hreflang="ar" href="https://mosaid.ma/articles/ar-plan-tresorerie-pme.html"/>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://mosaid.ma/articles/plan-tresorerie-pme.html"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://mosaid.ma/articles/plan-tresorerie-pme.html"/>
+  </url>
+  <url>
+    <loc>https://mosaid.ma/articles/prix-transport-marchandises.html</loc>
+    <lastmod>2026-12-05</lastmod>
+    <xhtml:link rel="alternate" hreflang="ar" href="https://mosaid.ma/articles/ar-prix-transport-marchandises.html"/>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://mosaid.ma/articles/prix-transport-marchandises.html"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://mosaid.ma/articles/prix-transport-marchandises.html"/>
+  </url>
+  <url>
+    <loc>https://mosaid.ma/articles/suivi-commandes-fournisseurs.html</loc>
+    <lastmod>2026-12-05</lastmod>
+    <xhtml:link rel="alternate" hreflang="ar" href="https://mosaid.ma/articles/ar-suivi-commandes-fournisseurs.html"/>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://mosaid.ma/articles/suivi-commandes-fournisseurs.html"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://mosaid.ma/articles/suivi-commandes-fournisseurs.html"/>
+  </url>
+  <url>
     <loc>https://mosaid.ma/articles/ar-repondre-appel-offres-maroc.html</loc>
     <lastmod>2026-11-27</lastmod>
     <xhtml:link rel="alternate" hreflang="ar" href="https://mosaid.ma/articles/ar-repondre-appel-offres-maroc.html"/>
@@ -511,5 +581,75 @@
     <xhtml:link rel="alternate" hreflang="ar" href="https://mosaid.ma/articles/ar-ia-pme-donnees-personnelles.html"/>
     <xhtml:link rel="alternate" hreflang="fr" href="https://mosaid.ma/articles/ia-pme-donnees-personnelles.html"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://mosaid.ma/articles/ia-pme-donnees-personnelles.html"/>
+  </url>
+  <url>
+    <loc>https://mosaid.ma/articles/ar-avenant-marche-public-travaux.html</loc>
+    <lastmod>2026-12-05</lastmod>
+    <xhtml:link rel="alternate" hreflang="ar" href="https://mosaid.ma/articles/ar-avenant-marche-public-travaux.html"/>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://mosaid.ma/articles/avenant-marche-public-travaux.html"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://mosaid.ma/articles/avenant-marche-public-travaux.html"/>
+  </url>
+  <url>
+    <loc>https://mosaid.ma/articles/ar-bon-livraison-client.html</loc>
+    <lastmod>2026-12-05</lastmod>
+    <xhtml:link rel="alternate" hreflang="ar" href="https://mosaid.ma/articles/ar-bon-livraison-client.html"/>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://mosaid.ma/articles/bon-livraison-client.html"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://mosaid.ma/articles/bon-livraison-client.html"/>
+  </url>
+  <url>
+    <loc>https://mosaid.ma/articles/ar-calcul-marge-commerciale.html</loc>
+    <lastmod>2026-12-05</lastmod>
+    <xhtml:link rel="alternate" hreflang="ar" href="https://mosaid.ma/articles/ar-calcul-marge-commerciale.html"/>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://mosaid.ma/articles/calcul-marge-commerciale.html"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://mosaid.ma/articles/calcul-marge-commerciale.html"/>
+  </url>
+  <url>
+    <loc>https://mosaid.ma/articles/ar-cloture-caisse-journaliere.html</loc>
+    <lastmod>2026-12-05</lastmod>
+    <xhtml:link rel="alternate" hreflang="ar" href="https://mosaid.ma/articles/ar-cloture-caisse-journaliere.html"/>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://mosaid.ma/articles/cloture-caisse-journaliere.html"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://mosaid.ma/articles/cloture-caisse-journaliere.html"/>
+  </url>
+  <url>
+    <loc>https://mosaid.ma/articles/ar-devis-travaux-maroc.html</loc>
+    <lastmod>2026-12-05</lastmod>
+    <xhtml:link rel="alternate" hreflang="ar" href="https://mosaid.ma/articles/ar-devis-travaux-maroc.html"/>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://mosaid.ma/articles/devis-travaux-maroc.html"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://mosaid.ma/articles/devis-travaux-maroc.html"/>
+  </url>
+  <url>
+    <loc>https://mosaid.ma/articles/ar-facture-avoir-retour-client.html</loc>
+    <lastmod>2026-12-05</lastmod>
+    <xhtml:link rel="alternate" hreflang="ar" href="https://mosaid.ma/articles/ar-facture-avoir-retour-client.html"/>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://mosaid.ma/articles/facture-avoir-retour-client.html"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://mosaid.ma/articles/facture-avoir-retour-client.html"/>
+  </url>
+  <url>
+    <loc>https://mosaid.ma/articles/ar-fiche-stock-par-depot.html</loc>
+    <lastmod>2026-12-05</lastmod>
+    <xhtml:link rel="alternate" hreflang="ar" href="https://mosaid.ma/articles/ar-fiche-stock-par-depot.html"/>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://mosaid.ma/articles/fiche-stock-par-depot.html"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://mosaid.ma/articles/fiche-stock-par-depot.html"/>
+  </url>
+  <url>
+    <loc>https://mosaid.ma/articles/ar-plan-tresorerie-pme.html</loc>
+    <lastmod>2026-12-05</lastmod>
+    <xhtml:link rel="alternate" hreflang="ar" href="https://mosaid.ma/articles/ar-plan-tresorerie-pme.html"/>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://mosaid.ma/articles/plan-tresorerie-pme.html"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://mosaid.ma/articles/plan-tresorerie-pme.html"/>
+  </url>
+  <url>
+    <loc>https://mosaid.ma/articles/ar-prix-transport-marchandises.html</loc>
+    <lastmod>2026-12-05</lastmod>
+    <xhtml:link rel="alternate" hreflang="ar" href="https://mosaid.ma/articles/ar-prix-transport-marchandises.html"/>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://mosaid.ma/articles/prix-transport-marchandises.html"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://mosaid.ma/articles/prix-transport-marchandises.html"/>
+  </url>
+  <url>
+    <loc>https://mosaid.ma/articles/ar-suivi-commandes-fournisseurs.html</loc>
+    <lastmod>2026-12-05</lastmod>
+    <xhtml:link rel="alternate" hreflang="ar" href="https://mosaid.ma/articles/ar-suivi-commandes-fournisseurs.html"/>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://mosaid.ma/articles/suivi-commandes-fournisseurs.html"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://mosaid.ma/articles/suivi-commandes-fournisseurs.html"/>
   </url>
 </urlset>
