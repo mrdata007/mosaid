@@ -50,6 +50,7 @@ export const CLIENTS_LIST = defineList({
   createStub: false,
   createNeeds: ['partners.edit'],
   importTarget: 'customers',
+  emptyActions: true,
 });
 
 export const CLIENTS_KANBAN = defineKanban({

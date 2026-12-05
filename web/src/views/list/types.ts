@@ -168,6 +168,8 @@ export interface ListViewDef<T extends OpDef = OpDef> {
    * data.import and the target's codes (contract IMPORT_TARGET_METAS; views/import). A key of IMPORT_TARGET_KEYS.
    */
   importTarget?: ImportTargetKey;
+  /** The empty state (nothing filtered) also carries buttons: "Nouveau" when the person may create, "Importer depuis Excel" when an importTarget is set. */
+  emptyActions?: boolean;
   /** The words of a group row when the server's label is a code (e.g. GW5 reason "abime" -> "Abîmé"); absent = the server's label. */
   groupLabel?: (groupBy: string, key: string | null, label: string | null) => string | null;
   /** Optional expandable detail panel rendered inline below an expanded row (e.g. W3-D Stock per store). */

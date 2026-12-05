@@ -41,6 +41,8 @@ import {
   progressText,
   recallUpload,
   recordOptionKey,
+  startingOptions,
+  withFileName,
   refusalSentence,
   rememberUpload,
   reportUrl,
@@ -154,7 +156,7 @@ function initialOptions(meta: TargetMeta, job: Job | null, recordId: string | un
   const recordKey = recordOptionKey(meta.key);
   const base: Record<string, unknown> = meta.key === 'items'
     ? { createMissingUnits: true, ...job?.options }
-    : { ...job?.options };
+    : { ...startingOptions(meta.key), ...job?.options };
   if (recordKey && recordId && base[recordKey] === undefined) base[recordKey] = recordId;
   return base;
 }
@@ -305,7 +307,7 @@ function ImportSteps({ jobId, recordId, backTo, onNewJob, onFirstUpload, meta, j
 
   async function test() {
     await lock(async () => {
-      const out = await client.callOp(importsSetMapping, { jobId, mapping: mappingFromChoices(meta, choices), options: optionsToSend(meta.key, options) });
+      const out = await client.callOp(importsSetMapping, { jobId, mapping: mappingFromChoices(meta, choices), options: optionsToSend(meta.key, withFileName(meta.key, options, state.fileName)) });
       setState((s) => ({ ...s, mappingHash: out.mappingHash, status: 'mapped', nextRow: 0, counts: {}, fileNotes: [] }));
       setTallies(null);
       setRefused(false);
@@ -660,7 +662,7 @@ function ColumnsStep({
   activeRates: number[];
   missing: string[];
 }) {
-  const optionFields = (IMPORT_OPTIONS[meta.key] ?? []).filter((o) => o.kind !== 'record' && (o.kind !== 'vatRate' || meta.fields.some((f) => f.key === 'vatRate')));
+  const optionFields = (IMPORT_OPTIONS[meta.key] ?? []).filter((o) => o.kind !== 'record' && o.kind !== 'fileName' && (o.kind !== 'vatRate' || meta.fields.some((f) => f.key === 'vatRate')));
   const warning = mappingWarning(meta, headers, choices);
   return (
     <div className="o-import__columns">
@@ -745,6 +747,7 @@ function OptionInput({ target, field, value, options, activeRates, onChange }: {
   let input: ReactNode;
   if (field.kind === 'boolean')
     input = <input id={id} type="checkbox" checked={value === true} onChange={(e) => onChange(e.target.checked)} />;
+  else if (field.kind === 'text') input = <input id={id} className="o-import__text" maxLength={120} value={typeof value === 'string' ? value : ''} onChange={(e) => onChange(e.target.value)} />;
   else if (field.kind === 'date') input = <DateInput id={id} value={typeof value === 'string' ? value : null} onChange={(v) => onChange(v ?? '')} invalid={false} required={field.required} />;
   else if (field.kind === 'money')
     input = (
