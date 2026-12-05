@@ -1078,10 +1078,13 @@ describe('phone typed with Arabic-Indic digits (#361)', () => {
     const b = new Browser();
     const l = await b.post('/v1/web/password/login', { login: toArabic(sheet.login), password: sheet.temporaryPassword });
     expect(l).toMatchObject({ status: 200, body: { next: 'setup' } });
-    // a Moroccan local number with Persian digits is the same person
+  });
+
+  it('a Moroccan local number with Persian digits is the same person (another sheet)', async () => {
+    const p = await person();
+    const sheet = await issue(p.id);
     const local = `0${p.phone.slice(4)}`;
-    const b2 = new Browser();
-    expect(await b2.post('/v1/web/password/login', { login: toArabic(local, 0x06f0), password: sheet.temporaryPassword })).toMatchObject({ status: 200, body: { next: 'setup' } });
+    expect(await new Browser().post('/v1/web/password/login', { login: toArabic(local, 0x06f0), password: sheet.temporaryPassword })).toMatchObject({ status: 200, body: { next: 'setup' } });
   });
 
   it('a wrong password with an Arabic-digit phone is still refused (the same 401)', async () => {
