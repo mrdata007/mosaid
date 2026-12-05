@@ -72,6 +72,8 @@ export interface ColumnDef<Row> {
   danger?: (row: Row) => boolean;
   /** Drawn to match, inert, shown only in replica builds (VITE_REPLICA=1); never fakes data. */
   stub?: boolean;
+  /** Drawn in the live build only: left out of the replica build, so its diff with the reference does not move. */
+  liveOnly?: boolean;
   /** Permissions the column needs (me.permissions); without them it is not drawn, not even in the optional menu. */
   needs?: readonly PermissionCode[];
   /**
