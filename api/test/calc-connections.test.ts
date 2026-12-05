@@ -311,6 +311,48 @@ it('keeps a manufactured line manufactured after a typed override and an « Et s
   expect(await admin('SELECT factory_product_id FROM calc_lines WHERE estimate_id=$1',[v3.id])).toEqual([{factory_product_id:null}]);
 });
 
+async function madeLine(title:string){
+  const id=await client.create(owner,{templateKey:'libre',customerId:customer,title});
+  let e=await client.get(owner,id);
+  const l=e.lines[0]!;
+  await client.save(owner,e,{lines:{upsert:[{...lineToPatch(l),kind:'material',costCategory:'material',qtyTyped:'2',unit:null}],remove:[e.lines[1]!.id]}});
+  e=await client.get(owner,id);
+  await call('products.apply_calc_cost',{id,revision:e.revision,lineId:l.id,productId:fx.product});
+  return {id,lineId:l.id};
+}
+const productOf=async(lineId:string)=>(await admin('SELECT factory_product_id FROM calc_lines WHERE id=$1',[lineId]))[0]!.factory_product_id;
+
+it('a stock value or a reference figure keeps a made line made: CMUP and a reference-table row, then a run and no purchase',async()=>{
+  const {id,lineId}=await madeLine('Fabriqué CMUP');
+  await client.costs(owner,await client.get(owner,id),[{lineId,unitCostCentimes:4321,costSource:'cmup',costBasis:100}]);
+  expect(await productOf(lineId)).toBe(fx.product);
+  await client.costs(owner,await client.get(owner,id),[{lineId,unitCostCentimes:4400,costSource:'library',costSourceRef:'lib:ratios-acier',costBasis:100}]);
+  expect(await productOf(lineId)).toBe(fx.product);
+  await win(await client.get(owner,id));
+  await call('projects.budget_from_calc',{id});
+  expect((await call<{ids:string[]}>('runs.create_from_calc',{id})).ids).toHaveLength(1);
+  expect((await call<OpOutput<typeof purchaseOrdersCalcPlan>>('purchase_orders.calc_plan',{id})).lines).toEqual([]);
+});
+
+it('a real purchase price makes a made line bought: a supplier price-list row clears the product, the line is purchased and no run is made',async()=>{
+  const {id,lineId}=await madeLine('Fabriqué puis acheté');
+  // A reference-table pick first (kept), then a price-list row on the same source 'library' (cleared: the reference counts).
+  await client.costs(owner,await client.get(owner,id),[{lineId,unitCostCentimes:4400,costSource:'library',costSourceRef:'lib:ratios-acier',costBasis:100}]);
+  expect(await productOf(lineId)).toBe(fx.product);
+  await client.costs(owner,await client.get(owner,id),[{lineId,unitCostCentimes:4500,costSource:'library',costSourceRef:`pl:${randomUUID()}:v1`,costBasis:100}]);
+  expect(await productOf(lineId)).toBeNull();
+  await win(await client.get(owner,id));
+  await call('projects.budget_from_calc',{id});
+  expect((await call<{ids:string[]}>('runs.create_from_calc',{id})).ids).toEqual([]);
+  expect((await call<OpOutput<typeof purchaseOrdersCalcPlan>>('purchase_orders.calc_plan',{id})).lines.map(l=>l.lineId)).toEqual([lineId]);
+});
+
+it('a last purchase price also makes a made line bought',async()=>{
+  const {id,lineId}=await madeLine('Fabriqué dernier achat');
+  await client.costs(owner,await client.get(owner,id),[{lineId,unitCostCentimes:4500,costSource:'last_purchase',costBasis:100}]);
+  expect(await productOf(lineId)).toBeNull();
+});
+
 it('lets the buyer skip a line, so one free material line no longer blocks every order',async()=>{
   const id=await client.create(owner,{templateKey:'libre',customerId:customer});
   let e=await client.get(owner,id);

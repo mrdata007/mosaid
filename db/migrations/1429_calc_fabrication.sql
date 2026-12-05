@@ -74,8 +74,10 @@ END $$;
 -- On a free line the phase-1 editor preserves a typed snapshot on a change of unit or kind.
 -- A factory snapshot is only valid for its original material and unit.
 -- The manufactured product goes with it: it is cleared when the line becomes another thing
--- (kind, unit, article) or when the owner picks a purchase price for it (then it is bought).
--- A typed cost or a cleared cost keeps it.
+-- (kind, unit, article) or when the owner picks a real purchase price (then it is bought):
+-- last purchase, a purchase line, best price, a supplier price, or a supplier price-list row
+-- (library with a 'pl:' reference). A stock value (cmup), a rate, the Base de prix (market), a
+-- reference-table figure (library without 'pl:'), a typed cost or a cleared cost keep it.
 CREATE FUNCTION app.tg_calc_factory_source() RETURNS trigger LANGUAGE plpgsql SET search_path = pg_catalog AS $$
 BEGIN
   IF OLD.cost_source = 'factory' AND NEW.cost_source = 'factory' AND
@@ -88,12 +90,14 @@ BEGIN
   END IF;
   IF NEW.factory_product_id IS NOT NULL AND
      (NEW.kind IS DISTINCT FROM OLD.kind OR NEW.unit IS DISTINCT FROM OLD.unit OR NEW.item_id IS DISTINCT FROM OLD.item_id
-      OR (NEW.cost_source IS DISTINCT FROM OLD.cost_source AND NEW.cost_source NOT IN ('typed','factory'))) THEN
+      OR ((NEW.cost_source, NEW.cost_source_ref) IS DISTINCT FROM (OLD.cost_source, OLD.cost_source_ref)
+          AND (NEW.cost_source IN ('last_purchase','purchase_line','best_price','supplier_price')
+               OR (NEW.cost_source = 'library' AND NEW.cost_source_ref LIKE 'pl:%')))) THEN
     NEW.factory_product_id := NULL;
   END IF;
   RETURN NEW;
 END $$;
-CREATE TRIGGER calc_factory_source BEFORE UPDATE OF kind,unit,item_id,cost_source ON public.calc_lines
+CREATE TRIGGER calc_factory_source BEFORE UPDATE OF kind,unit,item_id,cost_source,cost_source_ref ON public.calc_lines
   FOR EACH ROW EXECUTE FUNCTION app.tg_calc_factory_source();
 
 CREATE FUNCTION app.runs_create_from_calc(p_id uuid) RETURNS uuid[]
