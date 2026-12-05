@@ -1,0 +1,8 @@
+/* Phone cards: a value that explains itself (date, amount, chip, title) has no label line. */
+.o-list[data-phone-cards] .o-list__row > [data-col]:not([data-phone-label], [data-col="customer"], [data-col="number"], [data-col="status"], [data-col="invoiceStatus"], [data-emphasis]) {
+  grid-column: 2 / -1;
+  min-inline-size: 0;
+  text-align: start;
+  color: var(--design-muted);
+  font-size: .875em;
+}
