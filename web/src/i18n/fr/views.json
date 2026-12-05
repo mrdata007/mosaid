@@ -533,6 +533,10 @@
       "lot": "Lot {{n}} — {{object}}",
       "tender_lines": {
         "lotId": "Lot"
+      },
+      "calc_price_list": {
+        "supplier": "Fournisseur de la liste",
+        "listDate": "Date de la liste"
       }
     },
     "progress": {

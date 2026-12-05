@@ -107,8 +107,7 @@
   },
   "tabs": {
     "notes": "Notes internes",
-    "extra": "Informations complémentaires",
-    "calcs": "Calculs"
+    "extra": "Informations complémentaires"
   },
   "actions": {
     "newQuote": "Nouveau devis",
@@ -117,8 +116,7 @@
     "lost": "Perdue",
     "reopen": "Rouvrir",
     "archive": "Archiver",
-    "unarchive": "Désarchiver",
-    "calc": "Calculer"
+    "unarchive": "Désarchiver"
   },
   "smart": {
     "quotes": "Devis"
@@ -248,22 +246,5 @@
     "phone": "Téléphone invalide : des chiffres, espaces et un + au début, 8 à 15 chiffres (ex. 06 12 34 56 78).",
     "other": "Valeur refusée : corrigez ce champ.",
     "summary": "Corrigez le champ signalé : {{fields}}."
-  },
-  "calc": {
-    "none": "Aucun calcul pour cette opportunité. « Calculer » en crée un avec le client et le titre de la fiche.",
-    "loading": "Chargement des calculs…",
-    "error": "Impossible de charger les calculs. Réessayez.",
-    "redirect": "Ouverture du Calculateur de devis…",
-    "version": "Version {{n}}",
-    "status": {
-      "draft": "Brouillon",
-      "quoted": "Devis fait",
-      "sent": "Envoyé",
-      "won": "Gagné",
-      "lost": "Perdu",
-      "expired": "Expiré",
-      "cancelled": "Annulé",
-      "abandoned": "Abandonné"
-    }
   }
 }

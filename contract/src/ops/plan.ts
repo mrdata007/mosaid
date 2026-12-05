@@ -493,8 +493,6 @@ export const PLAN_READ_OPS: readonly string[] = Object.freeze([
   'opportunities.aggregate',
   'opportunities.get',
   'opportunities.list',
-  // 1421: the card's calculations (CRM prefix = Pro; a locked CRM stays readable)
-  'opportunities.calcs',
   'orders.aggregate',
   'orders.calendar',
   'orders.get',
@@ -665,8 +663,9 @@ export const PLAN_READ_OPS: readonly string[] = Object.freeze([
   'calc.unvalued_items',
   'calc.own_hints',
   'calc.price_base',
+  'calc.price_lists',
+  'calc.price_list_rows',
   'calc.attachments',
-  'calc.stats',
   // 1423: versions and the compare only read the amounts the engine stored
   'calc.versions',
   'calc.compare',

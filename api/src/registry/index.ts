@@ -5,6 +5,7 @@
 import { CALC_ENTRIES } from './calc.js';
 import { CALC_CONNECTION_ENTRIES } from './calc-connections.js';
 import { CALC_CRM_ENTRIES } from './calc-crm.js';
+import { CALC_PRICE_LIST_ENTRIES } from './calc-price-lists.js';
 import { toRegistry, type RegistryEntry } from '../op-registry.js';
 import { ACCOUNTING_ENTRIES } from './accounting.js';
 import { AI_ENTRIES, AI_INTERNAL_ENTRIES } from './ai.js';
@@ -171,6 +172,8 @@ export const REGISTRY: ReadonlyMap<string, RegistryEntry> = toRegistry([
   ...CALC_ENTRIES,
   ...CALC_CONNECTION_ENTRIES,
   ...CALC_CRM_ENTRIES,
+  // 1419-1420: supplier price lists
+  ...CALC_PRICE_LIST_ENTRIES,
 ]);
 
 /** Ops run only by the API's own routes (e.g. enrolment codes made on the server). Never public. */
