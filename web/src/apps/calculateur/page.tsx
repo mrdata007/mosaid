@@ -11,6 +11,7 @@ import { Breadcrumbs, useAction } from '../../shell/ActionPage';
 import { useLabel } from '../../shell/context';
 import { ControlPanel } from '../../views/ControlPanel';
 import { Empty, ErrorState, Loading } from '../../views/states/states';
+import { CalcAiHelp } from './ai-help';
 import { CalcEditor } from './editor';
 import { money, Refusal, StatusChip, useCalcWrite } from './ui';
 import './calc.css';
@@ -105,6 +106,7 @@ function Home() {
         </section>
       )}
       <Refusal code={write.refusal} />
+      <CalcAiHelp />
       <section aria-labelledby="calc-recent">
         <h2 id="calc-recent" className="o-calc-h2">
           {t('home.recent')}

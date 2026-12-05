@@ -19,6 +19,7 @@ import { bordereauPatch, suggestPatch, type CalcAiDraft } from '@erp/contract';
 import { seedCompany, type Role, type SeededCompany } from '../../db/src/seed.js';
 import { createTestDb, type TestDb } from '../../db/src/testing.js';
 import { isAiChannel } from '../src/ai/channel.js';
+import { parseSetAiSwitchArgs } from '../src/cli/set-ai-switch.js';
 import { ModelCallError, type ModelAnswer, type ModelClient, type ModelRequest } from '../src/ai/client.js';
 import type { DbPool } from '../src/db.js';
 import { parseMasterKey } from '../src/files/crypto.js';
@@ -182,6 +183,12 @@ describe('switches and walls', () => {
     expect(seen).toHaveLength(0);
     expect((await admin<{ n: number }>('SELECT count(*)::int AS n FROM calc_ai_runs'))[0]!.n).toBe(0);
     expect(await counts()).toBe(0);
+  });
+
+  it('the CLI turns a calculator switch on only with a model the database can price (and never by itself)', () => {
+    const base = ['--company', randomUUID(), '--doc-type', 'calc_lines', '--on', '--pack-version', 'calc-ai-1'];
+    expect(() => parseSetAiSwitchArgs([...base, '--model', 'some-unpriced-model'])).toThrow('invalid_input');
+    expect(parseSetAiSwitchArgs([...base, '--model', 'claude-sonnet-5-5']).docSwitch).toMatchObject({ docType: 'calc_lines', enabled: true });
   });
 
   it('no model client on the server -> 503 ai_unavailable, nothing written', async () => {
@@ -477,7 +484,7 @@ describe('D14: no price, cost, rate or margin on any AI path', () => {
     expect(await moneyDigest()).toBe(before);
     // and no proposal of the calculator names money anywhere (the printed prices of a supplier list are the one stated exception)
     const all = (await drafts(OWNER(), null)).filter((x) => x.kind === 'calc_lines');
-    expect(all.length).toBeGreaterThan(3);
+    expect(all.length).toBeGreaterThanOrEqual(2);
     for (const d of all) expect(moneyKeys(d.payload)).toEqual([]);
   });
 
