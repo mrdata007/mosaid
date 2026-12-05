@@ -55,6 +55,14 @@
       "status": "Statut",
       "validUntil": "Expiration"
     },
+    "tabs": {
+      "label": "Filtrer par état",
+      "all": "Tous",
+      "draft": "Brouillon",
+      "sent": "Envoyé",
+      "accepted": "Accepté",
+      "closed": "Refusé / Expiré"
+    },
     "filters": {
       "mine": "Mes devis",
       "draft": "Devis",
@@ -851,12 +859,21 @@
       "payment": "Statut du paiement",
       "status": "Statut"
     },
+    "tabs": {
+      "label": "Filtrer par état",
+      "all": "Toutes",
+      "draft": "Brouillon",
+      "unpaid": "À payer",
+      "overdue": "En retard",
+      "paid": "Payée"
+    },
     "filters": {
       "mine": "Mes factures",
       "draft": "Brouillon",
       "posted": "Comptabilisé",
       "unpaid": "Non payées",
-      "overdue": "En retard"
+      "overdue": "En retard",
+      "paid": "Payées"
     },
     "groupBy": {
       "customer": "Client",
