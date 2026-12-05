@@ -24,7 +24,8 @@ export const COMPANY_INDUSTRY_DETAIL_MAX = 80;
 
 export const CompanyIndustryDetail = z.string()
   // eslint-disable-next-line no-control-regex
-  .regex(/^[^\u0000-\u001f\u007f-\u009f]*$/)
+  // Also zero-width and bidi controls (U+200B-200F, U+202A-202E, U+2066-2069, U+FEFF): the text can reach an AI prompt.
+  .regex(/^[^\u0000-\u001f\u007f-\u009f\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufeff]*$/)
   .transform((s) => s.trim())
   .refine((s) => s.length > 0 && Array.from(s).length <= COMPANY_INDUSTRY_DETAIL_MAX);
 

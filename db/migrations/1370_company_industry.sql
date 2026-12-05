@@ -27,7 +27,8 @@ CREATE TABLE public.company_industries (
     'negoce_distribution', 'btp_gros_oeuvre', 'btp_second_oeuvre', 'charpente_metallique', 'menuiserie', 'peinture',
     'atelier_fabrication', 'transport_logistique', 'services', 'agroalimentaire', 'commerce_detail', 'autre')),
   is_primary boolean NOT NULL DEFAULT false,
-  detail     text CHECK (detail IS NULL OR (industry = 'autre' AND char_length(detail) BETWEEN 1 AND 80)),
+  detail     text CHECK (detail IS NULL OR (industry = 'autre' AND char_length(detail) BETWEEN 1 AND 80
+                                  AND detail !~ U&'[\0001-\001F\007F-\009F\200B-\200F\202A-\202E\2066-\2069\FEFF]')),
   PRIMARY KEY (company_id, industry)
 );
 CREATE UNIQUE INDEX company_industries_one_primary ON public.company_industries (company_id) WHERE is_primary;
@@ -110,7 +111,7 @@ CREATE FUNCTION app.company_set_industry(p jsonb) RETURNS boolean
 
     det := nullif(btrim(p ->> 'detail'), '');
     IF det IS NOT NULL THEN
-      IF NOT ('autre' = ANY (codes)) OR char_length(det) > 80 OR det ~ U&'[\0001-\001F\007F-\009F]' THEN
+      IF NOT ('autre' = ANY (codes)) OR char_length(det) > 80 OR det ~ U&'[\0001-\001F\007F-\009F\200B-\200F\202A-\202E\2066-\2069\FEFF]' THEN
         RAISE EXCEPTION 'invalid_event';
       END IF;
     END IF;

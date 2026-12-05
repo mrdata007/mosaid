@@ -10,6 +10,10 @@ import {
   PLAN_BLOCKED_ALLOW,
 } from '../src/index.js';
 
+// Zero-width, bidi and BOM controls (U+200B-200F, U+202A-202E, U+2066-2069, U+FEFF).
+const INVISIBLE = [0x200b, 0x200c, 0x200d, 0x200e, 0x200f, 0x202a, 0x202b, 0x202c, 0x202d, 0x202e, 0x2066, 0x2067, 0x2068, 0x2069, 0xfeff]
+  .map((c) => String.fromCodePoint(c));
+
 describe('company industry contract (1370)', () => {
   const input = companySetIndustry.input;
 
@@ -36,10 +40,17 @@ describe('company industry contract (1370)', () => {
       { industries: ['autre'], detail: 'x'.repeat(81) },
       { industries: ['autre'], detail: ' ' },
       { industries: ['autre'], detail: 'a\nb' },
+      ...INVISIBLE.flatMap((ch) => [`Marb${ch}rerie`, `${ch}Marbrerie`, `Marbrerie${ch}`].map((detail) => ({ industries: ['autre'], detail }))),
       { industries: ['menuiserie'], companyId: 'other' },
       { industries: ['menuiserie'], sector: 'btp' },
     ]) {
       expect(input.safeParse(payload).success, JSON.stringify(payload)).toBe(false);
+    }
+  });
+
+  it('still accepts accented and Arabic free text (only invisible controls are banned)', () => {
+    for (const detail of ['Marbrerie', 'Menuiserie alu \u00e9l\u00e9gante', '\u0646\u062c\u0627\u0631\u0629 \u0623\u0644\u0645\u0646\u064a\u0648\u0645']) {
+      expect(input.safeParse({ industries: ['autre'], detail }).success, detail).toBe(true);
     }
   });
 

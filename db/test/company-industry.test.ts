@@ -22,6 +22,9 @@ const rows = (co: SeededCompany) =>
   t.asAdmin((q) => q<{ industry: string; is_primary: boolean; detail: string | null }>(
     'SELECT industry, is_primary, detail FROM public.company_industries WHERE company_id = $1 ORDER BY industry', [co.companyId]));
 const fails = (p: Promise<unknown>, message: string) => expect(p).rejects.toThrow(message);
+// Zero-width, bidi and BOM controls: refused in the free text (it may reach an AI prompt or a printed quote).
+const INVISIBLE = [0x200b, 0x200c, 0x200d, 0x200e, 0x200f, 0x202a, 0x202b, 0x202c, 0x202d, 0x202e, 0x2066, 0x2067, 0x2068, 0x2069, 0xfeff]
+  .map((c) => String.fromCodePoint(c));
 
 beforeAll(async () => {
   t = await createTestDb();
@@ -62,11 +65,25 @@ describe('company industry (1370)', () => {
       {}, { industries: 'services' }, { industries: ['forge'] }, { industries: [1] }, { industries: ['services', 'services'], primary: 'services' },
       { industries: ['services', 'peinture'] }, { industries: ['services'], primary: 'peinture' }, { industries: [], primary: 'services' },
       { industries: ['services'], detail: 'x' }, { industries: ['autre'], detail: 'x'.repeat(81) }, { industries: ['autre'], detail: 'a\nb' },
+      ...INVISIBLE.map((ch) => ({ industries: ['autre'], detail: `Marb${ch}rerie` })),
+      ...INVISIBLE.map((ch) => ({ industries: ['autre'], detail: `${ch}Marbrerie` })),
       { industries: ['services'], companyId: B.companyId }, { industries: ['services'], sector: 'btp' }, { industries: ['services'], primary: 5 },
     ]) {
       await fails(set(A, 'owner', input), 'invalid_event');
     }
     expect(await rows(A)).toEqual([{ industry: 'services', is_primary: true, detail: null }]);
+  });
+
+  it('also refuses invisible controls at the table itself, and still stores Arabic and accented text', async () => {
+    await set(A, 'owner', { industries: ['autre'], detail: 'نجارة ألمنيوم' });
+    expect(await get(A)).toMatchObject({ industries: ['autre'], detail: 'نجارة ألمنيوم' });
+    for (const ch of INVISIBLE) {
+      await expect(t.asAdmin((q) => q(
+        `UPDATE public.company_industries SET detail = $2 WHERE company_id = $1 AND industry = 'autre'`,
+        [A.companyId, `Marb${ch}rerie`]))).rejects.toThrow(/check/i);
+    }
+    expect(await rows(A)).toEqual([{ industry: 'autre', is_primary: true, detail: 'نجارة ألمنيوم' }]);
+    await set(A, 'owner', { industries: ['services'] });
   });
 
   it('needs company.edit to write, lets any member read, and keeps each company to its own rows', async () => {
@@ -154,10 +171,32 @@ describe('Premiers pas: the industry step (1370)', () => {
   });
 
   it('is absent for a manager without company.edit and cannot be skipped by one', async () => {
-    await t.asAdmin((q) => q(
-      `UPDATE role_permissions SET granted = true WHERE false`)).catch(() => undefined);
+    // A real manager: a custom role with users.manage (so the guide opens for them) and NO company.edit.
+    const roleId = await t.asAdmin(async (q) => {
+      const r = await q<{ id: string }>(`INSERT INTO company_roles (company_id, name) VALUES ($1, 'Gestion sans societe') RETURNING id::text AS id`, [A.companyId]);
+      await q(`INSERT INTO role_permissions (company_id, role_id, permission_code) VALUES ($1, $2, 'users.manage')`, [A.companyId, r[0]!.id]);
+      return r[0]!.id;
+    });
+    const userId = await t.asAdmin(async (q) => {
+      const u = await q<{ id: string }>(`INSERT INTO users (display_name) VALUES ('Gestion sans societe') RETURNING id::text AS id`);
+      await q(`INSERT INTO memberships (company_id, user_id, role_id) VALUES ($1, $2, $3)`, [A.companyId, u[0]!.id, roleId]);
+      return u[0]!.id;
+    });
+    const manager = { userId, companyId: A.companyId };
+    const held = (code: string) => t.asUser(manager, (q) => q<{ v: boolean }>('SELECT app.has_permission($1) AS v', [code])).then((r) => r[0]!.v);
+    expect(await held('users.manage')).toBe(true);
+    expect(await held('company.edit')).toBe(false);
+
+    await set(A, 'owner', { industries: [] });
     const own = await status(A, 'owner');
     expect(own.steps.some((x) => x.key === 'industry')).toBe(true);
+    const s = await t.asUser(manager, (q) => q<{ s: { steps: { key: string }[]; done: number; total: number } }>('SELECT app.onboarding_status() AS s')).then((r) => r[0]!.s);
+    expect(s.steps.some((x) => x.key === 'industry')).toBe(false);
+    expect(s.total).toBe(s.steps.length);
+    expect(s.steps.map((x) => x.key)).toEqual(['team']);
+    await expect(t.asUser(manager, (q) => q('SELECT app.onboarding_set_later($1, $2)', ['industry', true]))).rejects.toThrow('forbidden_role');
+    // Without users.manage as well, the guide is closed altogether.
+    await fails(status(A, 'ventes'), 'forbidden_role');
     await fails(later(A, 'ventes', 'industry', true), 'forbidden_role');
   });
 });
