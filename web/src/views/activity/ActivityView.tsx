@@ -16,6 +16,7 @@ import type { ViewProps } from '../../shell/context';
 import { NotApplied, unappliedFacets } from '../analysis/NotApplied';
 import type { ActivityViewDef } from '../analysis/types';
 import { PlusIcon, SlidersIcon } from '../icons';
+import { activityTypeLabel } from '../chatter/activity-type-label';
 import { formatDateValue } from '../list/widgets';
 import { showStubs } from '../replica';
 import { Empty, ErrorState, Loading } from '../states/states';
@@ -64,7 +65,7 @@ function ActivityScreen({ def }: { def: ActivityViewDef }) {
             <th className="o-activity__first" scope="col" aria-label={t('activityView.record')} />
             {cols.map((c) => (
               <th key={c.id} className="o-activity__type" scope="col">
-                {c.name}
+                {activityTypeLabel(c.name, c.key)}
               </th>
             ))}
             {showStubs() && (
