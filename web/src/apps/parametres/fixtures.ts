@@ -5,7 +5,9 @@
 // a one-time code per request (never twice the same).
 import {
   companyLegalGet,
+  companyIndustryGet,
   companyOnboardingGet,
+  companySetIndustry,
   companySetOnboarding,
   companySetLegalDetails,
   devicesList,
@@ -195,6 +197,7 @@ export function adminServer(opts: AdminOptions = {}) {
   };
 
   let metadata: OpOutput<typeof companyOnboardingGet> = { logoFileId: null, vatLabel: null };
+  let industry: OpOutput<typeof companyIndustryGet> = { industries: [], primary: null, detail: null, suggested: null };
   const entries: FixtureEntry[] = [
     { op: peopleList, answer: () => ok(state.people) },
     { op: rolesList, answer: () => (owner ? ok(counted()) : fail(403, 'forbidden_role')) },
@@ -341,6 +344,12 @@ export function adminServer(opts: AdminOptions = {}) {
     }),
     { op: companyLegalGet, answer: () => ok(state.legal) },
     { op: companyOnboardingGet, answer: () => ok(metadata) },
+    { op: companyIndustryGet, answer: () => ok(industry) },
+    { op: companySetIndustry, answer: (raw) => {
+      const input = raw as OpInput<typeof companySetIndustry>;
+      industry = { industries: input.industries, primary: input.industries.length ? (input.primary ?? input.industries[0]!) : null, detail: input.detail ?? null, suggested: null };
+      return ok({ ok: true });
+    } },
     { op: companySetOnboarding, answer: (input) => {
       metadata = { ...metadata, ...input as OpInput<typeof companySetOnboarding> };
       return ok({ ok: true });

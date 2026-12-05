@@ -813,3 +813,27 @@ describe('company onboarding metadata', () => {
     expect(screen.queryByRole('dialog', { name: 'Confirmez avec votre code PIN' })).not.toBeInTheDocument();
   });
 });
+
+describe('company industry in Paramètres (1370)', () => {
+  it('edits the industry on the general tab: several tiles, one main, free text on Autre', async () => {
+    const { user, calls } = renderAt('/a/parametres/societes');
+    await user.click(await screen.findByRole('cell', { name: 'Atelier Démo' }));
+    const group = await screen.findByRole('group', { name: 'Activités' });
+    await user.click(within(group).getByRole('button', { name: 'Menuiserie' }));
+    await waitFor(() => expect(calls('company.set_industry').map((call) => call.input)).toEqual([{ industries: ['menuiserie'], primary: 'menuiserie' }]));
+    await waitFor(() => expect(within(group).getByRole('button', { name: 'Menuiserie' })).toHaveAttribute('aria-pressed', 'true'));
+    await user.click(within(group).getByRole('button', { name: 'Peinture' }));
+    await waitFor(() => expect(calls('company.set_industry').at(-1)?.input).toEqual({ industries: ['menuiserie', 'peinture'], primary: 'menuiserie' }));
+    await user.click(await screen.findByRole('button', { name: 'Peinture', pressed: false }));
+    await waitFor(() => expect(calls('company.set_industry').at(-1)?.input).toEqual({ industries: ['menuiserie', 'peinture'], primary: 'peinture' }));
+    await user.click(within(group).getByRole('button', { name: 'Autre' }));
+    const detail = await screen.findByRole('textbox', { name: /Précisez votre activité/ });
+    await user.type(detail, 'Marbrerie');
+    await user.click(screen.getByRole('button', { name: 'Enregistrer la précision' }));
+    await waitFor(() => expect(calls('company.set_industry').at(-1)?.input).toEqual({
+      industries: ['menuiserie', 'peinture', 'autre'], primary: 'peinture', detail: 'Marbrerie',
+    }));
+    await user.click(within(group).getByRole('button', { name: 'Menuiserie' }));
+    await waitFor(() => expect(calls('company.set_industry').at(-1)?.input).toMatchObject({ industries: ['peinture', 'autre'], primary: 'peinture' }));
+  });
+});

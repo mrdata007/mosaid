@@ -138,6 +138,8 @@ import { companyOnboardingGet, companySetOnboarding } from './ops/company-onboar
 export * from './ops/onboarding.js';
 export * from './ops/onboarding-welcome.js';
 export * from './ops/company-onboarding.js';
+import { companyIndustryGet, companySetIndustry } from './ops/company-industry.js';
+export * from './ops/company-industry.js';
 
 // Finance agent V1 (0706-0710)
 import { FINANCE_OPS } from './ops/finance.js';
@@ -191,6 +193,7 @@ export const ALL_OPS: readonly OpDef[] = [...CORE_OPS, ...AUTH_OPS, ...PEOPLE_OP
   // Onboarding
   onboardingStatus, onboardingSetLater, onboardingHide, onboardingWelcomeOnce,
   companyOnboardingGet, companySetOnboarding,
+  companyIndustryGet, companySetIndustry,
   // Finance agent V1
   ...FINANCE_OPS,
   // W5-2 Cash forecast (1190-1192)

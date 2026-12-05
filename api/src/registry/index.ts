@@ -69,6 +69,7 @@ import { BANK_STATEMENT_ENTRIES } from './bank-statements.js';
 import { ONBOARDING_ENTRIES } from './onboarding.js';
 import { ONBOARDING_WELCOME_ENTRIES } from './onboarding-welcome.js';
 import { COMPANY_ONBOARDING_ENTRIES } from './company-onboarding.js';
+import { COMPANY_INDUSTRY_ENTRIES } from './company-industry.js';
 // Finance agent V1 (0706-0710)
 import { FINANCE_ENTRIES } from './finance.js';
 // W5-2 Cash forecast (1190-1192)
@@ -150,6 +151,7 @@ export const REGISTRY: ReadonlyMap<string, RegistryEntry> = toRegistry([
   ...ONBOARDING_ENTRIES,
   ...ONBOARDING_WELCOME_ENTRIES,
   ...COMPANY_ONBOARDING_ENTRIES,
+  ...COMPANY_INDUSTRY_ENTRIES,
   // Finance agent V1
   ...FINANCE_ENTRIES,
   // W5-2 Cash forecast (1190-1192)

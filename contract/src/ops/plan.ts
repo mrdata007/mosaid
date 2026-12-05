@@ -625,6 +625,8 @@ export const PLAN_READ_OPS: readonly string[] = Object.freeze([
   // Onboarding
   'onboarding.status',
   'company.onboarding_get',
+  // 1370: the owner's industry (read by later consumers)
+  'company.industry_get',
 ]);
 const planReadOps: ReadonlySet<string> = new Set(PLAN_READ_OPS);
 
