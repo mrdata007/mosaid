@@ -1,8 +1,28 @@
 import { describe, expect, it } from 'vitest';
-import { keepsPhoneLabel } from '../phone-label';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { keepsPhoneLabel, phoneLine } from '../phone-label';
 import type { ColumnDef } from '../types';
 
 const col = (o: Partial<ColumnDef<unknown>>): ColumnDef<unknown> => ({ id: 'x', labelKey: 'x' as never, widget: 'text', value: () => null, ...o });
+
+describe('phoneLine: nothing is pushed onto the title / reference slots', () => {
+  const cols = [col({ id: 'customer', widget: 'avatar' }), col({ id: 'number', strong: true }), col({ id: 'total', widget: 'money', emphasis: true }), col({ id: 'status', widget: 'badge' }), col({ id: 'date', widget: 'date' })];
+  it('title, reference and total keep their named slots (no own line)', () => {
+    expect(phoneLine(cols[0]!, 0, cols)).toBeUndefined();
+    expect(phoneLine(cols[1]!, 1, cols)).toBeUndefined();
+    expect(phoneLine(cols[2]!, 2, cols)).toBeUndefined();
+  });
+  it('the date takes its own quiet line, a labelled column none', () => {
+    expect(phoneLine(cols[4]!, 4, cols)).toBe('quiet');
+    expect(phoneLine(col({ widget: 'phone' }), 3, cols)).toBeUndefined();
+  });
+  it('the css stays low in specificity and names no column', () => {
+    const css = readFileSync(resolve(__dirname, '../phone-cards.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+    expect(css).toContain(':where(');
+    expect(css).not.toContain('data-col');
+  });
+});
 
 describe('several dates on one card', () => {
   it('keeps the labels on all of them', () => {

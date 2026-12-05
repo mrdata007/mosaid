@@ -1,9 +1,12 @@
-/* Phone cards: a cell without a label (data-phone-label absent) takes its own line under the title.
-   Lower specificity than the named placements in customer-layout.css, so title, total and chips keep their slots. */
-.o-list[data-phone-cards] .o-list__row > [data-col]:not([data-phone-label]) {
+/* Phone cards: a cell without a label that is not the title takes its own line under the title row.
+   :where() keeps the specificity low, so the named placements in customer-layout.css
+   (title, total, reference, chips) always win and nothing overlaps. */
+.o-list[data-phone-cards] .o-list__row > :where([data-phone-line]) {
   grid-column: 2 / -1;
   min-inline-size: 0;
   text-align: start;
+}
+.o-list[data-phone-cards] .o-list__row > :where([data-phone-line="quiet"]) {
   color: var(--design-muted);
   font-size: .875em;
 }
