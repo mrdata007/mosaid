@@ -153,6 +153,12 @@ describe('T1/T2: the role wall (catalog)', () => {
         'staff.set_payment_account_once(text,uuid,text,text,text,text)',
         // 1360: the demo review screen (blocks and warnings)
         'staff.demo_review(text,uuid)',
+        // 1391: paid subscriptions (plan choice, payment received, grace, reads)
+        'staff.record_plan_choice_once(text,uuid,uuid,text,text,text)',
+        'staff.record_payment_once(text,uuid,uuid,date,bigint,text,text)',
+        'staff.extend_grace_once(text,uuid,uuid,integer,text)',
+        'staff.subscription_get(text,uuid)',
+        'staff.payment_invoice(text,uuid,uuid)',
       ].sort(),
     );
     expect(rows.filter((r) => r.schema !== 'staff' || !r.definer || !r.pinned)).toEqual([]);
@@ -246,6 +252,8 @@ describe('T1/T2: the role wall (catalog)', () => {
         'demo_set_status_once', 'demo_export_once',
         // 0209
         'create_company_once', 'issue_sheet_once',
+        // 1391
+        'record_plan_choice_once', 'record_payment_once', 'extend_grace_once',
       ]),
     );
     expect(rows.filter((r) => !r.src.includes('staff._audit')).map((r) => r.name)).toEqual([]);
@@ -267,7 +275,7 @@ describe('T3: no session, no answer (7 days at most, 12 hours idle)', () => {
     // 0209: + create_company_once, issue_sheet_once, owners_not_activated
     // plans (0423): + set_plan_tier_once, add_ai_doc_pack_once
     // 1351: + payment_account, set_payment_account_once (1350's per-company RIB function is dropped).
-    expect(fns.length).toBe(32); // 1360: + demo_review
+    expect(fns.length).toBe(37); // 1360: + demo_review; 1391: + 5 subscription functions
     await createStaff('t3admin', 'admin');
   });
 

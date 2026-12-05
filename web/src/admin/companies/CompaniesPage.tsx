@@ -2,7 +2,7 @@
 // users, last activity day and storage (GET /admin/v1/companies, 50 a page, newest first). Metadata only (D5).
 // Search by name (Enter) and a status filter; a row opens the company page. "Créer une entreprise" (slice A8):
 // admin, when the program holds PIN_PEPPER (session.onboarding).
-import { COMPANY_STATUSES, type AdminCompaniesAnswer, type z } from '@erp/contract';
+import { COMPANY_BILLING_FILTERS, COMPANY_STATUSES, type AdminCompaniesAnswer, type z } from '@erp/contract';
 import { useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate } from 'react-router';
@@ -68,6 +68,11 @@ export function CompaniesPage() {
             {t(`status.${s}`)}
           </option>
         ))}
+        {COMPANY_BILLING_FILTERS.map((b) => (
+          <option key={b} value={b}>
+            {t(`companies.billing_${b}`)}
+          </option>
+        ))}
       </select>
     </form>
   );
@@ -102,6 +107,7 @@ export function CompaniesPage() {
                 <th className="mo-adm-grow">{t('companies.name')}</th>
                 <th>{t('companies.status')}</th>
                 <th>{t('companies.trialEnd')}</th>
+                <th>{t('companies.paidUntil')}</th>
                 <th>{t('companies.sectors')}</th>
                 <th>{t('companies.pack')}</th>
                 <th data-num>{t('companies.users')}</th>
@@ -122,6 +128,14 @@ export function CompaniesPage() {
                     <StatusBadge status={r.status} />
                   </td>
                   <td>{r.planState === 'trial' ? formatDay(r.trialEndsOn) : ''}</td>
+                  <td>
+                    {formatDay(r.paidUntil)}
+                    {r.billing && (
+                      <span className="o-badge mo-adm-badge-gap" data-tone={r.billing === 'overdue' ? 'danger' : 'warning'}>
+                        {t(`companies.billing_${r.billing}`)}
+                      </span>
+                    )}
+                  </td>
                   <td>{r.sectors.map(sectorLabel).join(', ')}</td>
                   <td>{r.constructionPack ? t('common.yes') : t('common.no')}</td>
                   <td data-num>{formatCount(r.activeUsers)}</td>

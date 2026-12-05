@@ -4,6 +4,7 @@
 // member of app_staff only (deploy/admin-login.sql). An error names variables, never values.
 import { BlockList, isIP } from 'node:net';
 import { z } from '@erp/contract';
+import { loadRismaIdentity, type RismaIdentity } from './risma.js';
 
 const LOG_LEVELS = ['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent'] as const;
 const LOOPBACK_HOSTS = new Set(['127.0.0.1', '::1', 'localhost']);
@@ -41,6 +42,15 @@ const EnvSchema = z.object({
   ADMIN_IP_MAX_PER_MIN: z.coerce.number().int().min(1).max(100_000).default(300),
   // Phone alert for a new company (ntfy topic URL, as the ops alerts). Empty = no alert. Never logged.
   ALERT_NTFY_URL: z.string().optional(),
+  // 1391: RISMA's legal identity printed on the invoices it issues to its clients. All optional: what is empty prints
+  // « en cours d'immatriculation » (never an invented number). See api/src/admin/risma.ts.
+  RISMA_RC: z.string().optional(),
+  RISMA_RC_CITY: z.string().optional(),
+  RISMA_ICE: z.string().optional(),
+  RISMA_IF: z.string().optional(),
+  RISMA_ADDRESS: z.string().optional(),
+  RISMA_CITY: z.string().optional(),
+  RISMA_CAPITAL: z.string().optional(),
   NODE_ENV: z.string().optional(),
   // Read only to refuse it: the admin program must not run with the migration login's URL.
   DATABASE_ADMIN_URL: z.string().optional(),
@@ -62,6 +72,8 @@ export interface AdminConfig {
   appUrl: string;
   /** ntfy topic URL for new-company alerts; absent = none. */
   alertNtfyUrl?: string;
+  /** RISMA's identity on its invoices (1391). Absent = the published defaults, identifiers not issued yet. */
+  risma?: RismaIdentity;
   /** e.g. 'https://admin.mosaid.ma' */
   adminOrigin: string;
   /** Host header value accepted (host[:port] of adminOrigin). */
@@ -162,6 +174,7 @@ export function loadAdminConfig(env: Record<string, string | undefined>): AdminC
     pinPepper: pin,
     appUrl: appUrl ? appUrl.origin : '',
     ...(e.ALERT_NTFY_URL?.trim() ? { alertNtfyUrl: e.ALERT_NTFY_URL.trim() } : {}),
+    risma: loadRismaIdentity(e),
     adminOrigin: origin.origin,
     adminDomain: origin.host,
     allowIps: allow,

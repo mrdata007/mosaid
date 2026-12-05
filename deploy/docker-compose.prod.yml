@@ -244,6 +244,12 @@ services:
       PIN_PEPPER: ${PIN_PEPPER:-}
       # The address printed on the access sheets, as for api and migrate (QA STOP 4 S4-2).
       WEB_APP_URL: ${WEB_APP_URL:-https://${APP_DOMAIN:?set APP_DOMAIN in the env file}}
+      # RISMA's legal numbers printed on the invoices it issues to its clients (paid subscriptions, 1391). Empty =
+      # the invoice says "en cours d'immatriculation" (never an invented number). Set them once RISMA has them.
+      RISMA_RC: ${RISMA_RC:-}
+      RISMA_RC_CITY: ${RISMA_RC_CITY:-}
+      RISMA_ICE: ${RISMA_ICE:-}
+      RISMA_IF: ${RISMA_IF:-}
       LOG_LEVEL: ${LOG_LEVEL:-info}
     tmpfs: [/tmp]
     read_only: true

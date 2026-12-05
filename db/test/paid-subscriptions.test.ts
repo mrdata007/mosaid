@@ -1,0 +1,478 @@
+// 1390 / 1391: paid subscriptions. The access timeline (paid -> grace days 1..10 -> read-only -> blocked), the trial rule
+// unchanged, the payment extending paid_until per period (yearly = 10 months paid for 12), the RISMA invoice to the
+// centime at 20 % VAT, rights (admin only), the journal, replay, and the owner's own view.
+import { createHash, randomBytes, randomUUID } from 'node:crypto';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import type { Db } from '../src/db.js';
+import { seedCompany, type SeededCompany } from '../src/seed.js';
+import { createTestDb, type TestDb } from '../src/testing.js';
+
+let t: TestDb;
+
+const hex = (n: number) => randomBytes(n).toString('hex');
+const fakeHash = () => `scrypt$1024$8$1$${hex(32)}`;
+const tokenHash = () => createHash('sha256').update(randomBytes(32)).digest('hex');
+const mail = (name: string) => `${name.replace(/_/g, '-')}@mosaid.test`;
+const REASON = 'virement reçu sur le compte de RISMA';
+
+const asStaff = <T>(fn: (q: Db['query']) => Promise<T>) =>
+  t.asAdmin(async (q) => {
+    await q('SET LOCAL ROLE app_staff');
+    return fn(q);
+  });
+
+const codeOf = async (p: Promise<unknown>): Promise<string> => {
+  try {
+    await p;
+    return 'ok';
+  } catch (e) {
+    return String((e as Error).message);
+  }
+};
+
+async function createStaff(login: string, role: 'lecture' | 'exploitation' | 'admin'): Promise<void> {
+  const r = await t.db.query<{ id: string }>('SELECT staff.create_staff($1, $2, $3, $4, $5) AS id', [mail(login), `Nom ${login}`, role, fakeHash(), hex(16)]);
+  await t.db.query('UPDATE staff.staff_users SET pw_temporary = false WHERE id = $1', [r[0]!.id]);
+}
+
+async function login(name: string): Promise<string> {
+  const th = tokenHash();
+  await asStaff(async (q) => {
+    await q('SELECT state FROM staff.begin_login($1, $2)', [mail(name), '10.0.0.7']);
+    return q('SELECT * FROM staff.finish_login($1, true, $2, $3)', [mail(name), th, '10.0.0.7']);
+  });
+  return th;
+}
+
+type R = Record<string, unknown>;
+const choose = (th: string, company: string, tier: string, period: string, event = randomUUID(), reason: string | null = REASON) =>
+  asStaff((q) => q<{ r: R }>('SELECT staff.record_plan_choice_once($1, $2, $3, $4, $5, $6) AS r', [th, event, company, tier, period, reason])).then((r) => r[0]!.r);
+const pay = (th: string, company: string, receivedOn: string, ttc: number, reference: string | null = null, event = randomUUID(), reason: string | null = REASON) =>
+  asStaff((q) => q<{ r: R }>('SELECT staff.record_payment_once($1, $2, $3, $4::date, $5::bigint, $6, $7) AS r', [th, event, company, receivedOn, ttc, reference, reason])).then((r) => r[0]!.r);
+const grace = (th: string, company: string, days: number, event = randomUUID()) =>
+  asStaff((q) => q<{ r: R }>('SELECT staff.extend_grace_once($1, $2, $3, $4, $5) AS r', [th, event, company, days, REASON])).then((r) => r[0]!.r);
+const get = (th: string, company: string) => asStaff((q) => q<{ r: R }>('SELECT staff.subscription_get($1, $2) AS r', [th, company])).then((r) => r[0]!.r);
+
+const sql = async <T extends object>(text: string, params: unknown[] = []) => t.db.query<T>(text, params);
+const today = async () => (await sql<{ d: string }>(`SELECT app._casablanca_day(now())::text AS d`))[0]!.d;
+const addDays = async (d: string, n: number) => (await sql<{ d: string }>(`SELECT ($1::date + $2::int)::text AS d`, [d, n]))[0]!.d;
+/** start + N months - 1 day, as the database counts it. */
+const periodEnd = async (start: string, months: number) => (await sql<{ d: string }>(`SELECT (($1::date + make_interval(months => $2::int))::date - 1)::text AS d`, [start, months]))[0]!.d;
+const access = (state: string, trial: string | null, day: string, graceUntil: string | null) =>
+  sql<{ a: string }>(`SELECT app._plan_access($1::app.plan_state, $2::date, $3::date, $4::date) AS a`, [state, trial, day, graceUntil]).then((r) => r[0]!.a);
+
+const newCompany = async (name: string): Promise<string> => (await seedCompany(t, name)).companyId;
+
+let adm = '';
+let expl = '';
+let lect = '';
+
+beforeAll(async () => {
+  t = await createTestDb();
+  await createStaff('ps_adm', 'admin');
+  await createStaff('ps_expl', 'exploitation');
+  await createStaff('ps_lect', 'lecture');
+  adm = await login('ps_adm');
+  expl = await login('ps_expl');
+  lect = await login('ps_lect');
+});
+
+afterAll(async () => {
+  await t.db.close();
+});
+
+describe('access timeline: paid -> grace 1..10 -> read-only -> blocked', () => {
+  const D = '2027-03-31'; // last day paid
+  const G = '2027-04-10'; // paid_until + 10 days of grace
+
+  it('paid_until day, then ten days of grace are full; day 11 to day 40 read-only; day 41 blocked', async () => {
+    expect(await access('active', null, '2027-03-01', G)).toBe('full'); // well inside the period
+    expect(await access('active', null, D, G)).toBe('full'); // last paid day
+    for (let n = 1; n <= 10; n++) expect(await access('active', null, await addDays(D, n), G), `grace day ${n}`).toBe('full');
+    expect(await access('active', null, await addDays(D, 11), G), 'day 11').toBe('read_only');
+    expect(await access('active', null, await addDays(D, 40), G), 'day 40').toBe('read_only');
+    expect(await access('active', null, await addDays(D, 41), G), 'day 41').toBe('blocked');
+    expect(await access('active', null, await addDays(D, 400), G)).toBe('blocked');
+  });
+
+  it('read-only and blocked are the same windows as a trial that ended (30 days)', async () => {
+    // a trial whose end date is E: E is the first read-only day, E + 29 the last, E + 30 blocked (1350)
+    const E = '2027-04-11';
+    for (const n of [0, 1, 29]) expect(await access('trial', E, await addDays(E, n), null)).toBe('read_only');
+    expect(await access('trial', E, await addDays(E, 30), null)).toBe('blocked');
+    // the paid company: first read-only day G + 1, last G + 30, blocked G + 31 -> the same shape
+    expect(await access('active', null, await addDays(G, 1), G)).toBe('read_only');
+    expect(await access('active', null, await addDays(G, 30), G)).toBe('read_only');
+    expect(await access('active', null, await addDays(G, 31), G)).toBe('blocked');
+  });
+
+  it('trial rule unchanged; active without subscription dates stays full for ever; locked is blocked', async () => {
+    expect(await access('trial', '2026-12-18', '2026-12-17', null)).toBe('full');
+    expect(await access('trial', '2026-12-18', '2026-12-18', null)).toBe('read_only');
+    expect(await access('trial', '2026-12-18', '2027-01-17', null)).toBe('blocked');
+    expect(await access('trial', null, '2026-01-01', null)).toBe('blocked');
+    expect(await access('active', null, '2099-01-01', null)).toBe('full');
+    expect(await access('active', '2000-01-01', '2099-01-01', null)).toBe('full');
+    expect(await access('locked', null, '2026-01-01', '2099-01-01')).toBe('blocked');
+    // a trial company with a stale paid date is judged by the trial rule only
+    expect(await access('trial', '2026-12-18', '2026-12-17', '2020-01-01')).toBe('full');
+  });
+
+  it('the database refuses one of the two dates alone, or a grace that ends before the paid day', async () => {
+    const co = await newCompany('Dates SARL');
+    for (const set of ["paid_until = '2027-01-31'", "grace_until = '2027-02-10'", "paid_until = '2027-03-01', grace_until = '2027-02-01'"]) {
+      await expect(t.db.query(`UPDATE public.companies SET ${set} WHERE id = $1`, [co]), set).rejects.toThrow(/companies_paid_dates/);
+    }
+  });
+
+  it('plan.status of a real company follows its dates (grace = full, past grace = read-only, then blocked)', async () => {
+    const co = await seedCompany(t, 'Statut SARL');
+    const day = await today();
+    const states: [number, number, string][] = [
+      [5, 15, 'full'], // paid until in 5 days
+      [-3, 7, 'full'], // paid_until passed 3 days ago, grace left
+      [-12, -2, 'read_only'],
+      [-45, -35, 'blocked'],
+    ];
+    for (const [pu, gr, expected] of states) {
+      await t.db.query(`UPDATE public.companies SET paid_until = $2::date + $3::int, grace_until = $2::date + $4::int, plan_state = 'active' WHERE id = $1`, [co.companyId, day, pu, gr]);
+      const r = await t.asUser({ userId: co.userIds.owner, companyId: co.companyId }, (q) => q<{ access: string; state: string }>('SELECT state, access FROM app.plan_status()'));
+      expect(r[0], `paid_until ${pu} grace_until ${gr}`).toEqual({ state: 'active', access: expected });
+    }
+  });
+});
+
+describe('plan choice: amounts from the grid, reference MOS-<4 hex>-<YYMM>', () => {
+  it.each([
+    ['atelier', 'monthly', 24900],
+    ['atelier', 'quarterly', 74700],
+    ['atelier', 'yearly', 249000],
+    ['pro', 'monthly', 49900],
+    ['pro', 'quarterly', 149700],
+    ['pro', 'yearly', 499000],
+    ['marches', 'monthly', 89900],
+    ['marches', 'quarterly', 269700],
+    ['marches', 'yearly', 899000],
+  ])('%s %s: %i centimes HT, VAT 20 %% to the centime', async (tier, period, ht) => {
+    const co = await newCompany(`Grille ${tier} ${period}`);
+    const r = await choose(adm, co, tier, period);
+    const vat = Math.round(ht * 0.2);
+    expect(r).toMatchObject({ companyId: co, planTier: tier, period, amountHtCentimes: ht, vatCentimes: vat, amountTtcCentimes: ht + vat });
+    const ref = String(r.paymentRef);
+    const yymm = (await today()).slice(2, 4) + (await today()).slice(5, 7);
+    expect(ref).toBe(`MOS-${co.replaceAll('-', '').slice(0, 4)}-${yymm}`);
+  });
+
+  it('yearly costs 10 months of the monthly price (the grid says 10 for 12)', async () => {
+    const rows = await sql<{ code: string; m: number; y: number }>(`SELECT code, price_month_dh AS m, price_year_dh AS y FROM public.plan_tiers ORDER BY sort_order`);
+    expect(rows.map((x) => [x.code, x.y / x.m])).toEqual([['atelier', 10], ['pro', 10], ['marches', 10]]);
+  });
+
+  it('records a change of mind (same row, new amount), keeps the reference of the month, refuses bad input', async () => {
+    const co = await newCompany('Changement SARL');
+    const a = await choose(adm, co, 'atelier', 'quarterly');
+    const b = await choose(adm, co, 'pro', 'yearly');
+    expect(b.paymentRef).toBe(a.paymentRef);
+    expect(b).toMatchObject({ planTier: 'pro', period: 'yearly', amountHtCentimes: 499000 });
+    expect(await sql(`SELECT 1 FROM app.company_subscriptions WHERE company_id = $1`, [co])).toHaveLength(1);
+    expect(await codeOf(choose(adm, co, 'gold', 'yearly'))).toBe('invalid_input');
+    expect(await codeOf(choose(adm, co, 'pro', 'weekly'))).toBe('invalid_input');
+    expect(await codeOf(choose(adm, randomUUID(), 'pro', 'yearly'))).toBe('not_found');
+  });
+
+  it('two companies whose ids start the same get different references', async () => {
+    const a = randomUUID().replace(/^..../, 'abcd');
+    const b = randomUUID().replace(/^..../, 'abcd');
+    for (const id of [a, b]) await t.db.query(`INSERT INTO public.companies (id, name) VALUES ($1, $2)`, [id, `Même début ${id.slice(-4)}`]);
+    const ra = await choose(adm, a, 'atelier', 'monthly');
+    const rb = await choose(adm, b, 'atelier', 'monthly');
+    expect(ra.paymentRef).not.toBe(rb.paymentRef);
+    expect(String(ra.paymentRef)).toMatch(/^MOS-abcd-\d{4}$/);
+    expect(String(rb.paymentRef)).toMatch(/^MOS-[0-9a-f]{4}-\d{4}$/);
+  });
+});
+
+describe('« Paiement reçu »: extends paid_until by the period, journaled, with the invoice', () => {
+  it('a trial company pays a quarter: active, paid for 3 months, grace +10, the chosen tier, invoice FAC-<year>-<n> at 20 %', async () => {
+    const co = await newCompany('Premier paiement SARL');
+    const day = await today();
+    const c = await choose(adm, co, 'atelier', 'quarterly');
+    expect(c.amountTtcCentimes).toBe(89640); // 747,00 HT + 149,40 TVA
+    const p = await pay(adm, co, day, 89640);
+    const end = await periodEnd(day, 3);
+    expect(p).toMatchObject({ companyId: co, planTier: 'atelier', period: 'quarterly', periodStart: day, paidUntil: end, graceUntil: await addDays(end, 10),
+                              htCentimes: 74700, vatCentimes: 14940, ttcCentimes: 89640, reference: c.paymentRef });
+    expect(String(p.invoiceNumber)).toMatch(new RegExp(`^FAC-${day.slice(0, 4)}-\\d{4}$`));
+    const row = (await sql<{ plan_state: string; plan_tier: string; paid_until: string; grace_until: string }>(
+      `SELECT plan_state::text, plan_tier, paid_until::text, grace_until::text FROM public.companies WHERE id = $1`, [co]))[0]!;
+    expect(row).toEqual({ plan_state: 'active', plan_tier: 'atelier', paid_until: end, grace_until: await addDays(end, 10) });
+    // the next reference is for the month after the period
+    const next = await get(adm, co);
+    expect((next.subscription as R).status).toBe('active');
+    expect(next).toMatchObject({ phase: 'paid', paidUntil: end });
+    expect(String((next.subscription as R).paymentRef)).toMatch(/^MOS-[0-9a-f]{4}-\d{4}$/);
+    // the trial -> active move left its trace in the plan history
+    const ev = await sql<{ to_state: string; note: string }>(`SELECT to_state::text, note FROM public.company_plan_events WHERE company_id = $1 ORDER BY at, id`, [co]);
+    expect(ev.at(-1)).toEqual({ to_state: 'active', note: `Paiement ${String(p.invoiceNumber)}` });
+  });
+
+  it('a second payment before the end continues right after paid_until (no day lost, no day given)', async () => {
+    const co = await newCompany('Renouvellement SARL');
+    const day = await today();
+    await choose(adm, co, 'pro', 'quarterly');
+    const p1 = await pay(adm, co, day, 179640); // 1497,00 HT + 299,40
+    await choose(adm, co, 'pro', 'quarterly');
+    const p2 = await pay(adm, co, day, 179640, 'VIR 2e trimestre');
+    expect(p2.periodStart).toBe(await addDays(String(p1.paidUntil), 1));
+    expect(p2.paidUntil).toBe(await periodEnd(String(p2.periodStart), 3));
+    expect(p2.reference).toBe('VIR 2e trimestre');
+    expect(Number(String(p2.invoiceNumber).slice(-4))).toBe(Number(String(p1.invoiceNumber).slice(-4)) + 1);
+  });
+
+  it('a payment during the grace continues too; after the grace it starts on the day the money arrived', async () => {
+    const co = await newCompany('Retard SARL');
+    const day = await today();
+    await choose(adm, co, 'atelier', 'monthly');
+    // paid until 3 days ago, grace still running
+    await t.db.query(`UPDATE public.companies SET plan_state = 'active', paid_until = $2::date - 3, grace_until = $2::date + 7 WHERE id = $1`, [co, day]);
+    const p1 = await pay(adm, co, day, 29880);
+    expect(p1.periodStart).toBe(await addDays(day, -2));
+    // now lapsed beyond the grace: read-only
+    await t.db.query(`UPDATE public.companies SET paid_until = $2::date - 30, grace_until = $2::date - 20 WHERE id = $1`, [co, day]);
+    await choose(adm, co, 'atelier', 'monthly');
+    const p2 = await pay(adm, co, day, 29880, 'VIR RETARD');
+    expect(p2.periodStart).toBe(day);
+    expect(p2.paidUntil).toBe(await periodEnd(day, 1));
+    const a = await sql<{ access: string }>(`SELECT app._plan_access(plan_state, trial_ends_on, app._casablanca_day(now()), grace_until) AS access FROM public.companies WHERE id = $1`, [co]);
+    expect(a[0]!.access).toBe('full');
+  });
+
+  it('yearly: 12 months covered for 10 months of price, invoice at 20 % to the centime', async () => {
+    const co = await newCompany('Annuel SARL');
+    const day = await today();
+    const c = await choose(adm, co, 'marches', 'yearly');
+    expect(c).toMatchObject({ amountHtCentimes: 899000, vatCentimes: 179800, amountTtcCentimes: 1078800 });
+    const p = await pay(adm, co, day, 1078800);
+    expect(p.paidUntil).toBe(await periodEnd(day, 12));
+    expect(p).toMatchObject({ htCentimes: 899000, vatCentimes: 179800, ttcCentimes: 1078800 });
+    expect((await get(adm, co)).payments).toHaveLength(1);
+  });
+
+  it('refuses a wrong amount, no plan choice, a future date, a locked company, a bad reference, a double entry', async () => {
+    const co = await newCompany('Refus SARL');
+    const day = await today();
+    expect(await codeOf(pay(adm, co, day, 89640))).toBe('no_plan_choice');
+    await choose(adm, co, 'atelier', 'quarterly');
+    expect(await codeOf(pay(adm, co, day, 74700))).toBe('amount_mismatch'); // HT instead of TTC
+    expect(await codeOf(pay(adm, co, day, 89641))).toBe('amount_mismatch');
+    expect(await codeOf(pay(adm, co, await addDays(day, 1), 89640))).toBe('invalid_input');
+    expect(await codeOf(pay(adm, co, await addDays(day, -400), 89640))).toBe('invalid_input');
+    expect(await codeOf(pay(adm, co, day, 89640, 'x'))).toBe('invalid_input');
+    expect(await codeOf(pay(adm, co, day, 0))).toBe('invalid_input');
+    expect(await codeOf(pay(adm, randomUUID(), day, 89640))).toBe('not_found');
+    expect(await sql(`SELECT 1 FROM app.subscription_payments WHERE company_id = $1`, [co])).toHaveLength(0);
+    expect((await sql<{ paid_until: string | null }>(`SELECT paid_until::text FROM public.companies WHERE id = $1`, [co]))[0]!.paid_until).toBeNull();
+    await pay(adm, co, day, 89640, 'VIR-001');
+    await choose(adm, co, 'atelier', 'quarterly');
+    expect(await codeOf(pay(adm, co, day, 89640, 'VIR-001'))).toBe('duplicate_payment');
+    await t.db.query(`UPDATE public.companies SET plan_state = 'locked' WHERE id = $1`, [co]);
+    expect(await codeOf(pay(adm, co, day, 89640, 'VIR-002'))).toBe('company_locked');
+    expect(await codeOf(choose(adm, co, 'pro', 'monthly'))).toBe('company_locked');
+  });
+
+  it('a payment and its invoice are final: no update, no delete', async () => {
+    const co = await newCompany('Final SARL');
+    await choose(adm, co, 'atelier', 'monthly');
+    await pay(adm, co, await today(), 29880);
+    await expect(t.db.query(`UPDATE app.subscription_payments SET reference = 'AUTRE' WHERE company_id = $1`, [co])).rejects.toThrow(/subscription_payment_is_final/);
+    await expect(t.db.query(`DELETE FROM app.subscription_payments WHERE company_id = $1`, [co])).rejects.toThrow(/subscription_payment_is_final/);
+  });
+
+  it('invoices are numbered without a gap per year, and a refused payment leaves no hole', async () => {
+    const nums: number[] = [];
+    for (let i = 0; i < 3; i++) {
+      const co = await newCompany(`Numéro ${i}`);
+      await choose(adm, co, 'atelier', 'monthly');
+      if (i === 1) expect(await codeOf(pay(adm, co, await today(), 1))).toBe('amount_mismatch');
+      const p = await pay(adm, co, await today(), 29880);
+      nums.push(Number(String(p.invoiceNumber).slice(-4)));
+    }
+    expect(nums[1]! - nums[0]!).toBe(1);
+    expect(nums[2]! - nums[1]!).toBe(1);
+  });
+});
+
+describe('invoice totals: 20 % VAT to the centime', () => {
+  it('app._vat_centimes rounds half up for any HT amount; TTC = HT + VAT', async () => {
+    const cases: [number, number][] = [[24900, 4980], [74700, 14940], [249000, 49800], [100, 20], [1, 0], [3, 1], [5, 1], [7, 1], [12, 2], [12345, 2469], [89999, 18000]];
+    for (const [ht, vat] of cases) {
+      const r = await sql<{ v: string }>(`SELECT app._vat_centimes($1::bigint, app._platform_vat_bp())::text AS v`, [ht]);
+      expect(Number(r[0]!.v), `${ht}`).toBe(vat);
+    }
+  });
+
+  it('the stored invoice of each tier and period adds up, and the invoice data reads back for the PDF', async () => {
+    const co = await newCompany('Totaux SARL');
+    await t.db.query(`INSERT INTO public.company_legal_details (company_id, legal_name, ice, address, city) VALUES ($1, 'Totaux Industrie SARL', '001234567000089', '12 rue des Lilas', 'Casablanca')`, [co]);
+    await choose(adm, co, 'pro', 'monthly');
+    const p = await pay(adm, co, await today(), 59880); // 499,00 + 99,80
+    const inv = await asStaff((q) => q<{ r: R }>('SELECT staff.payment_invoice($1, $2, $3) AS r', [adm, co, p.paymentId])).then((r) => r[0]!.r);
+    expect(inv).toMatchObject({ invoiceNumber: p.invoiceNumber, htCentimes: 49900, vatBp: 2000, vatCentimes: 9980, ttcCentimes: 59880, planLabel: 'Pro', period: 'monthly' });
+    expect(inv.buyer).toMatchObject({ legal_name: 'Totaux Industrie SARL', ice: '001234567000089', city: 'Casablanca', company_name: 'Totaux SARL' });
+    const bad = await sql<{ n: number }>(`SELECT count(*)::int AS n FROM app.subscription_payments WHERE ttc_centimes <> ht_centimes + vat_centimes OR vat_centimes <> (ht_centimes * vat_bp + 5000) / 10000`);
+    expect(bad[0]!.n).toBe(0);
+  });
+});
+
+describe('rights: only admin staff write; any staff reads', () => {
+  it('lecture and exploitation are refused on the plan choice, the payment, the grace and the invoice; admin may', async () => {
+    const co = await newCompany('Droits SARL');
+    const day = await today();
+    for (const th of [lect, expl]) {
+      expect(await codeOf(choose(th, co, 'atelier', 'monthly')), 'choice').toBe('forbidden_role');
+      expect(await codeOf(pay(th, co, day, 29880)), 'payment').toBe('forbidden_role');
+      expect(await codeOf(grace(th, co, 5)), 'grace').toBe('forbidden_role');
+      expect(await codeOf(asStaff((q) => q('SELECT staff.payment_invoice($1, $2, $3)', [th, co, randomUUID()]))), 'invoice').toBe('forbidden_role');
+    }
+    await choose(adm, co, 'atelier', 'monthly');
+    expect(await sql(`SELECT 1 FROM app.subscription_payments WHERE company_id = $1`, [co])).toHaveLength(0);
+    expect(await get(lect, co)).toMatchObject({ companyId: co, phase: 'pending' });
+    expect(await get(expl, co)).toMatchObject({ phase: 'pending' });
+  });
+
+  it('no session, no answer; no app role can touch the tables or call the helpers', async () => {
+    const co = await newCompany('Mur SARL');
+    expect(await codeOf(choose(tokenHash(), co, 'atelier', 'monthly'))).toBe('no_session');
+    expect(await codeOf(pay('nope', co, await today(), 1))).toBe('no_session');
+    const r = await sql<{ who: string; t: boolean; f: boolean }>(
+      `SELECT w.who,
+              bool_or(has_table_privilege(w.who, x.tbl, 'SELECT') OR has_table_privilege(w.who, x.tbl, 'INSERT') OR has_table_privilege(w.who, x.tbl, 'UPDATE') OR has_table_privilege(w.who, x.tbl, 'DELETE')) AS t,
+              bool_or(has_function_privilege(w.who, 'app._subscription_ref(uuid,text)', 'EXECUTE') OR has_function_privilege(w.who, 'app._vat_centimes(bigint,integer)', 'EXECUTE')) AS f
+         FROM (VALUES ('app_user'), ('app_auth'), ('app_staff'), ('app_mailer')) w(who),
+              (VALUES ('app.company_subscriptions'), ('app.subscription_payments'), ('app.platform_invoice_counters')) x(tbl)
+        GROUP BY w.who`,
+    );
+    expect(r.filter((x) => x.t || x.f)).toEqual([]);
+    // the owner's own view is the only subscription function an app user may run
+    const u = await sql<{ ok: boolean; bad: boolean }>(
+      `SELECT has_function_privilege('app_user', 'app.subscription_status()', 'EXECUTE') AS ok,
+              has_function_privilege('app_user', 'staff.record_payment_once(text,uuid,uuid,date,bigint,text,text)', 'EXECUTE') AS bad`,
+    );
+    expect(u[0]).toEqual({ ok: true, bad: false });
+  });
+});
+
+describe('journal and replay', () => {
+  it('each write leaves one journal row with the reason; the same event twice does nothing twice', async () => {
+    const co = await newCompany('Journal SARL');
+    const day = await today();
+    const evChoice = randomUUID();
+    const evPay = randomUUID();
+    const evGrace = randomUUID();
+    const c = await choose(adm, co, 'atelier', 'monthly', evChoice);
+    expect(await choose(adm, co, 'atelier', 'monthly', evChoice)).toEqual(c);
+    const p = await pay(adm, co, day, 29880, null, evPay);
+    expect(await pay(adm, co, day, 29880, null, evPay)).toEqual(p);
+    const g = await grace(adm, co, 5, evGrace);
+    expect(await grace(adm, co, 5, evGrace)).toEqual(g);
+    expect(await sql(`SELECT 1 FROM app.subscription_payments WHERE company_id = $1`, [co])).toHaveLength(1);
+    const rows = await sql<{ action: string; reason: string; staff_id: string; company_id: string; target: string | null; after: R }>(
+      `SELECT action, reason, staff_id::text, company_id::text, target, after FROM staff.audit_log WHERE client_event_id = ANY($1) ORDER BY id`, [[evChoice, evPay, evGrace]]);
+    expect(rows.map((r) => r.action)).toEqual(['company.record_plan_choice', 'company.record_payment', 'company.extend_grace']);
+    for (const r of rows) {
+      expect(r.reason).toBe(REASON);
+      expect(r.company_id).toBe(co);
+    }
+    expect(rows[1]!.target).toBe(p.invoiceNumber);
+    expect(rows[1]!.after).toMatchObject({ planState: 'active', paidUntil: p.paidUntil, ttcCentimes: 29880, receivedOn: day });
+    // another content with the same event id is refused
+    expect(await codeOf(pay(adm, co, day, 29880, null, evPay, REASON + ' bis'))).toBe('invalid_event');
+  });
+
+  it('a reason under 10 characters is refused and nothing changes (journal first)', async () => {
+    const co = await newCompany('Motif SARL');
+    expect(await codeOf(choose(adm, co, 'atelier', 'monthly', randomUUID(), 'ok'))).toBe('invalid_input');
+    expect(await sql(`SELECT 1 FROM app.company_subscriptions WHERE company_id = $1`, [co])).toHaveLength(0);
+  });
+});
+
+describe('« Prolonger la grâce »', () => {
+  it('moves the last day of full access, counted from today once the grace is over, and never beyond 60 days', async () => {
+    const co = await newCompany('Grâce SARL');
+    const day = await today();
+    expect(await codeOf(grace(adm, co, 5))).toBe('invalid_input'); // not a paid company
+    await choose(adm, co, 'atelier', 'monthly');
+    const p = await pay(adm, co, day, 29880);
+    const g1 = await grace(adm, co, 5);
+    expect(g1.graceUntil).toBe(await addDays(String(p.paidUntil), 15));
+    // the grace ended long ago: counted from today
+    await t.db.query(`UPDATE public.companies SET paid_until = $2::date - 40, grace_until = $2::date - 30 WHERE id = $1`, [co, day]);
+    const g2 = await grace(adm, co, 7);
+    expect(g2.graceUntil).toBe(await addDays(day, 7));
+    expect(await codeOf(grace(adm, co, 31))).toBe('invalid_input');
+    expect(await codeOf(grace(adm, co, 0))).toBe('invalid_input');
+    // beyond 60 days after paid_until: refused
+    await t.db.query(`UPDATE public.companies SET paid_until = $2::date - 3, grace_until = $2::date + 7 WHERE id = $1`, [co, day]);
+    expect(await codeOf(grace(adm, co, 30))).toBe('ok'); // last full day: today + 37 (paid_until + 40)
+    expect(await codeOf(grace(adm, co, 30))).toBe('invalid_input'); // would be paid_until + 70 > paid_until + 60
+  });
+});
+
+describe('billing flags, the companies list and the owner view', () => {
+  it('the list shows paid_until / billing and filters overdue and due_soon; the status follows the access', async () => {
+    const day = await today();
+    const mk = async (name: string, pu: number, gr: number) => {
+      const co = await newCompany(name);
+      await t.db.query(`UPDATE public.companies SET plan_state = 'active', paid_until = $2::date + $3::int, grace_until = $2::date + $4::int WHERE id = $1`, [co, day, pu, gr]);
+      return co;
+    };
+    const fine = await mk('LB Payé', 60, 70);
+    const soon = await mk('LB Bientôt', 4, 14);
+    const late = await mk('LB Retard', -4, 6);
+    const ro = await mk('LB Lecture', -15, -5);
+    const rows = (status: string | null) =>
+      asStaff((q) => q<{ id: string; status: string; billing: string | null; paid_until: string | null }>(
+        `SELECT id::text, status, billing, paid_until::text FROM staff.companies_list($1, 'LB ', $2, 1)`, [lect, status])).then((r) => new Map(r.map((x) => [x.id, x])));
+    const all = await rows(null);
+    expect(all.get(fine)).toMatchObject({ status: 'active', billing: null });
+    expect(all.get(soon)).toMatchObject({ status: 'active', billing: 'due_soon' });
+    expect(all.get(late)).toMatchObject({ status: 'active', billing: 'overdue' });
+    expect(all.get(ro)).toMatchObject({ status: 'read_only', billing: 'overdue' });
+    expect([...(await rows('overdue')).keys()].sort()).toEqual([late, ro].sort());
+    expect([...(await rows('due_soon')).keys()]).toEqual([soon]);
+    expect([...(await rows('read_only')).keys()]).toEqual([ro]);
+    const one = await asStaff((q) => q<{ r: R }>('SELECT staff.company_get($1, $2) AS r', [lect, late])).then((r) => r[0]!.r);
+    expect(one).toMatchObject({ billing: 'overdue', access: 'full', status: 'active' });
+    expect(one.paidUntil).toBe(await addDays(day, -4));
+  });
+
+  it('the owner sees dates, phase, amount and reference; another member, and a company with no choice, see nothing', async () => {
+    const co = await seedCompany(t, 'Vue patron SARL');
+    const own = { userId: co.userIds.owner, companyId: co.companyId };
+    const view = (u: { userId: string; companyId: string }) => t.asUser(u, (q) => q<{ s: R | null }>('SELECT app.subscription_status() AS s')).then((r) => r[0]!.s);
+    expect(await view(own)).toBeNull();
+    await choose(adm, co.companyId, 'atelier', 'quarterly');
+    expect(await view(own)).toMatchObject({ phase: 'pending', planTier: 'atelier', period: 'quarterly', amountHtCentimes: 74700, amountTtcCentimes: 89640, paidUntil: null });
+    const day = await today();
+    const p = await pay(adm, co.companyId, day, 89640);
+    expect(await view(own)).toMatchObject({ phase: 'paid', paidUntil: p.paidUntil, graceUntil: p.graceUntil, daysToPaidUntil: expect.any(Number) });
+    expect(await view({ userId: co.userIds.worker, companyId: co.companyId })).toBeNull();
+    // overdue: 3 days past paid_until -> grace
+    await t.db.query(`UPDATE public.companies SET paid_until = $2::date - 3, grace_until = $2::date + 7 WHERE id = $1`, [co.companyId, day]);
+    expect(await view(own)).toMatchObject({ phase: 'grace', daysToPaidUntil: -3 });
+    await t.db.query(`UPDATE public.companies SET paid_until = $2::date - 20, grace_until = $2::date - 10 WHERE id = $1`, [co.companyId, day]);
+    expect(await view(own)).toMatchObject({ phase: 'read_only' });
+    await t.db.query(`UPDATE public.companies SET paid_until = $2::date - 60, grace_until = $2::date - 50 WHERE id = $1`, [co.companyId, day]);
+    expect(await view(own)).toMatchObject({ phase: 'blocked' });
+  });
+
+  it('scheduled jobs and the portal obey the same access: a company past its grace is skipped', async () => {
+    const co = await newCompany('Jobs SARL');
+    const day = await today();
+    const ok = () => sql<{ ok: boolean }>(`SELECT app._job_access_ok($1) AS ok`, [co]).then((r) => r[0]!.ok);
+    await t.db.query(`UPDATE public.companies SET plan_state = 'active', paid_until = $2::date - 3, grace_until = $2::date + 7 WHERE id = $1`, [co, day]);
+    expect(await ok()).toBe(true);
+    await t.db.query(`UPDATE public.companies SET paid_until = $2::date - 20, grace_until = $2::date - 10 WHERE id = $1`, [co, day]);
+    expect(await ok()).toBe(false);
+  });
+});

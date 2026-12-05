@@ -30,6 +30,12 @@ const STAFF_DB_CODES: Readonly<Record<string, { status: number; code: AdminCode 
   already_converted: { status: 409, code: 'already_converted' },
   // 1360: a known ICE / e-mail and the written reason does not say so
   reason_must_mention: { status: 400, code: 'reason_must_mention' },
+  // 1391 (paid subscriptions): the amount is not the TTC amount of the chosen plan, nothing chosen yet, a suspended company,
+  // the same payment typed twice
+  amount_mismatch: { status: 409, code: 'amount_mismatch' },
+  no_plan_choice: { status: 409, code: 'no_plan_choice' },
+  company_locked: { status: 409, code: 'company_locked' },
+  duplicate_payment: { status: 409, code: 'duplicate_payment' },
   // QA STOP 5 S5-2: a person who belongs to another company too (0193 app._refuse_other_company)
   other_company: { status: 409, code: 'other_company' },
 });

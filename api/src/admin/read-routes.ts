@@ -72,6 +72,10 @@ function companyCore(c: Record<string, unknown>) {
     monthlyAiDocs: num(c.monthlyAiDocs),
     extraAiDocs: num(c.extraAiDocs),
     usedAiDocs: num(c.usedAiDocs),
+    // 1390: paid subscription dates and billing flag
+    paidUntil: c.paidUntil ?? null,
+    graceUntil: c.graceUntil ?? null,
+    billing: c.billing ?? null,
   };
 }
 
@@ -91,6 +95,7 @@ export function registerAdminReadRoutes(app: FastifyInstance, deps: AdminReadDep
                 last_activity_day::text AS "lastActivityDay", bytes_used::text AS "bytesUsed", quota_bytes::text AS "quotaBytes",
                 plan_tier AS "planTier", max_logins AS "maxLogins", active_logins AS "activeLogins",
                 monthly_ai_docs AS "monthlyAiDocs", extra_ai_docs AS "extraAiDocs", used_ai_docs AS "usedAiDocs",
+                paid_until::text AS "paidUntil", grace_until::text AS "graceUntil", billing,
                 total::int AS total
            FROM staff.companies_list($1, $2, $3, $4)`,
         [th, q.search ?? null, q.status ?? null, q.page],
