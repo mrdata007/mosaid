@@ -3,6 +3,7 @@
 // filters Expirés / Expirent sous 30 jours. Hidden site stores are left out by the server.
 // Also the stock keeper's "Réglages de stock" dialog of the product form (items.set_stock_settings: stock minimum and
 // lot tracking only; stock.post or catalog.edit).
+import { locationLabel } from './location-label';
 import { itemsSetStockSettings, stockLotsList, type OpOutput } from '@erp/contract';
 import { useQueryClient } from '@tanstack/react-query';
 import { useId, useState } from 'react';
@@ -52,7 +53,7 @@ export const LOTS_LIST = defineList({
     { id: 'lot', labelKey: k('columns.lot'), widget: 'text', value: (r) => r.batchNumber, sort: 'batch', width: 130, priority: 2 },
     { id: 'expiry', labelKey: k('columns.expiry'), widget: 'date', value: (r) => r.expiryDate, sort: 'expiry', width: 120 },
     { id: 'state', labelKey: k('columns.state'), widget: 'badge', value: (r) => (r.expired ? 'expired' : 'valid'), badge: lotBadge, width: 130 },
-    { id: 'location', labelKey: k('columns.location'), widget: 'text', value: (r) => r.locationName, sort: 'location', width: 170, priority: 4 },
+    { id: 'location', labelKey: k('columns.location'), widget: 'text', value: (r) => locationLabel(r.locationName), sort: 'location', width: 170, priority: 4 },
     { id: 'qty', labelKey: k('columns.qty'), widget: 'number', value: (r) => r.qtyBase, sort: 'qty', width: 110 },
     { id: 'unit', labelKey: k('columns.unit'), widget: 'text', value: (r) => r.unitCode, width: 80, priority: 2 },
   ],

@@ -1,4 +1,5 @@
 {
+  "defaultWarehouse": "Entrepôt principal",
   "systemFolders": {
     "societe": "Société",
     "ventes": "Ventes",

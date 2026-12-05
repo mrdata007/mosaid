@@ -7,6 +7,7 @@
 // GW5: the Retours card (after Livraisons, as the reference's): the bons de retour, "N À traiter" = drafts.
 // 0741: the Inventaire header (stock.view_movements): the stock value (stock_value.view) and "N produits comptés sur
 // M" (stock.first_count_progress), with "Compter une zone" for stock.post: an imported company counts area by area.
+import { locationLabel } from './location-label';
 import { deliveriesList, deliveryReturnsList, locationsList, receiptsList, stockFirstCountProgress, stockMoves } from '@erp/contract';
 import { Link, useLocation } from 'react-router';
 import { useOp } from '../../api/query';
@@ -169,7 +170,7 @@ function RecentMovements() {
                   <time dateTime={move.occurredAt} dir="ltr">{formatDateValue(move.occurredAt)}</time>
                 </small>
               </div>
-              <span className="o-stock-recent__location"><bdi>{move.locationName}</bdi></span>
+              <span className="o-stock-recent__location"><bdi>{locationLabel(move.locationName)}</bdi></span>
               <span className="o-stock-recent__qty"><bdi dir="ltr">{formatQty(move.qtyBase)} {move.unitCode}</bdi></span>
             </li>
           ))}

@@ -6,6 +6,7 @@
 // same place twice…); invalid_event never renewed (events.ts). A saved transfer is read with transfers.get (0102):
 // a row opens it, and other screens link to it (L10). A batch-tracked item needs a batch the screen does not offer yet (the
 // server answers batch_required / invalid_movement in plain words; gaps).
+import { locationLabel } from './location-label';
 import { batchesSuggest, itemsList, stockOnHand, stockTransferBatch, FILE_MAX_BYTES, FileUploadAnswer, locationsList, StockDestructionPV, stockScrap, stockTransfer, transfersGet, transfersList, unitsList, type OpOutput } from '@erp/contract';
 import type { ApiClient } from '../../api/client';
 import { ApiFailure } from '../../api/errors';
@@ -211,12 +212,12 @@ export function siteStoresAllowed(granted: ReadonlySet<string>): boolean {
 
 /** Active locations; a scrap starts anywhere but the scrap location; site stores only when allowed. */
 export function moveLocationOptions(
-  all: readonly { id: string; name: string; kind: string; active: boolean }[],
+  all: readonly { id: string; name: string; kind: string; active: boolean; isDefault?: boolean }[],
   o: { includeDamaged: boolean; includeSites: boolean },
 ): Option[] {
   return all
     .filter((l) => l.active && (o.includeDamaged || l.kind !== 'damaged') && (o.includeSites || l.kind !== 'site'))
-    .map((l) => ({ value: l.id, label: l.name }));
+    .map((l) => ({ value: l.id, label: locationLabel(l.name, l.isDefault) }));
 }
 function useLocations(includeDamaged: boolean): Option[] {
   const q = useOp(locationsList, {});
