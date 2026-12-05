@@ -36,6 +36,9 @@ const STAFF_DB_CODES: Readonly<Record<string, { status: number; code: AdminCode 
   no_plan_choice: { status: 409, code: 'no_plan_choice' },
   company_locked: { status: 409, code: 'company_locked' },
   duplicate_payment: { status: 409, code: 'duplicate_payment' },
+  // 1392: RISMA's RC / ICE / IF are not set; a test copy cannot take a payment
+  seller_identity_incomplete: { status: 409, code: 'seller_identity_incomplete' },
+  test_company: { status: 409, code: 'test_company' },
   // QA STOP 5 S5-2: a person who belongs to another company too (0193 app._refuse_other_company)
   other_company: { status: 409, code: 'other_company' },
 });

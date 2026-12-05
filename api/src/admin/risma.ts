@@ -1,13 +1,13 @@
-// RISMA Technologies' own identity as the seller on the invoices it issues to its clients for the Mosaid subscription (1391).
-// Decision (Ali 2026-12-05, "say which you chose"): no platform company exists in the database, so the invoice is a PDF
-// made by the existing invoice renderer (api/src/pdf/render.ts) from the payment row; the seller block comes from here.
+// RISMA Technologies' own identity as the seller on the invoices it issues to its clients for the Mosaid subscription (1391/1392).
+// Decision (Ali 2026-12-05): no platform company exists in the database, so the invoice is a PDF made by the existing invoice
+// renderer (api/src/pdf/render.ts) from the payment row.
 //
 // What is printed comes only from what is published or configured:
-//  - name, legal form, capital, seat and e-mail: as published on mosaid.ma (landing/legal.html, 2026-12);
-//  - RC, ICE and IF: from the environment (RISMA_RC, RISMA_ICE, RISMA_IF). While the registration is under way they are
-//    empty and the invoice prints « en cours d'immatriculation ». NEVER a made-up number.
-// invoiceIdentityComplete() tells the admin screen whether the identity is complete enough to send an invoice.
-import type { PdfParty } from '../pdf/render.js';
+//  - name, legal form, capital (Ali confirmed 100 000 DH), seat and e-mail: as published on mosaid.ma (landing/legal.html);
+//  - RC, ICE and IF: from the environment (RISMA_RC, RISMA_ICE, RISMA_IF), and optionally the patente and CNSS numbers
+//    (RISMA_PATENTE, RISMA_CNSS), printed when set. NEVER an invented number.
+// No payment can be recorded while RC, ICE or IF is missing (invoiceIdentityComplete, F3 of the review of #380): the identity
+// is copied onto each payment (sellerRecord) so an invoice never changes afterwards, whatever the settings become.
 
 export interface RismaIdentity {
   legalName: string;
@@ -19,11 +19,12 @@ export interface RismaIdentity {
   rcCity: string | null;
   ice: string | null;
   taxId: string | null;
+  /** Taxe professionnelle number (optional). */
+  patente: string | null;
+  /** CNSS number (optional). */
+  cnss: string | null;
   email: string | null;
 }
-
-/** What a missing identifier prints. */
-export const IDENTIFIER_PENDING = "en cours d'immatriculation";
 
 /** The published identity (landing/legal.html) with the identifiers not issued yet. */
 export const RISMA_DEFAULTS: Readonly<RismaIdentity> = Object.freeze({
@@ -36,6 +37,8 @@ export const RISMA_DEFAULTS: Readonly<RismaIdentity> = Object.freeze({
   rcCity: 'Casablanca',
   ice: null,
   taxId: null,
+  patente: null,
+  cnss: null,
   email: 'contact@mosaid.ma',
 });
 
@@ -53,6 +56,8 @@ export function loadRismaIdentity(env: {
   RISMA_ADDRESS?: string | undefined;
   RISMA_CITY?: string | undefined;
   RISMA_CAPITAL?: string | undefined;
+  RISMA_PATENTE?: string | undefined;
+  RISMA_CNSS?: string | undefined;
 }): RismaIdentity {
   return {
     ...RISMA_DEFAULTS,
@@ -63,23 +68,34 @@ export function loadRismaIdentity(env: {
     rcCity: clean(env.RISMA_RC_CITY) ?? RISMA_DEFAULTS.rcCity,
     ice: clean(env.RISMA_ICE),
     taxId: clean(env.RISMA_IF),
+    patente: clean(env.RISMA_PATENTE),
+    cnss: clean(env.RISMA_CNSS),
   };
 }
 
-/** RC, ICE and IF all issued and configured. */
+/** RC, ICE and IF all issued and configured: the condition to record a payment (and so to issue an invoice). */
 export function invoiceIdentityComplete(id: RismaIdentity): boolean {
   return id.rc !== null && id.ice !== null && id.taxId !== null;
 }
 
-/** The seller block of the invoice. Missing identifiers print the pending sentence, in the order of the Moroccan invoice. */
-export function rismaParty(id: RismaIdentity): PdfParty {
-  const lines: string[] = [];
-  lines.push([id.legalForm, id.capital ? `capital ${id.capital}` : null].filter(Boolean).join(' — '));
-  const place = [id.address, id.city].filter(Boolean).join(', ');
-  if (place) lines.push(place);
-  lines.push(`ICE : ${id.ice ?? IDENTIFIER_PENDING}`);
-  lines.push(`IF : ${id.taxId ?? IDENTIFIER_PENDING}`);
-  lines.push(`RC : ${id.rc ? (id.rcCity && !id.rc.toLowerCase().includes(id.rcCity.toLowerCase()) ? `${id.rc} ${id.rcCity}` : id.rc) : IDENTIFIER_PENDING}`);
-  if (id.email) lines.push(id.email);
-  return { name: id.legalName, lines };
+/**
+ * The seller as stored on a payment, in the keys the PDF renderer reads (pdf/render.ts legalLines): the database refuses a
+ * record without legal_name, ice, tax_id and trade_register. Empty values are left out.
+ */
+export function sellerRecord(id: RismaIdentity): Record<string, string> {
+  const out: Record<string, string | null> = {
+    legal_name: id.legalName,
+    legal_form: id.legalForm,
+    capital_text: id.capital,
+    address: id.address,
+    city: id.city,
+    trade_register: id.rc,
+    rc_city: id.rcCity,
+    ice: id.ice,
+    tax_id: id.taxId,
+    patente: id.patente,
+    cnss: id.cnss,
+    email: id.email,
+  };
+  return Object.fromEntries(Object.entries(out).filter((e): e is [string, string] => e[1] !== null));
 }

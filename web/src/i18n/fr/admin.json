@@ -102,7 +102,9 @@
     "amount_mismatch": "Le montant ne correspond pas au montant TTC de la formule choisie. Enregistrez d'abord la bonne formule.",
     "no_plan_choice": "Aucune formule n'est enregistrée pour cette entreprise. Enregistrez d'abord la formule choisie.",
     "company_locked": "Cette entreprise est suspendue. Levez d'abord la suspension.",
-    "duplicate_payment": "Ce paiement est déjà enregistré (même référence, même date)."
+    "duplicate_payment": "Ce paiement est déjà enregistré (même référence, même date).",
+    "seller_identity_incomplete": "Les numéros RC, ICE et IF de RISMA ne sont pas encore renseignés : aucun paiement ne peut être enregistré (la facture serait invalide).",
+    "test_company": "Entreprise de test : aucun paiement ne peut y être enregistré."
   },
   "onboarding": {
     "create": "Créer une entreprise",
@@ -508,7 +510,6 @@
     "planValue": "{{plan}}, {{period}}",
     "noPlan": "Aucune formule enregistrée.",
     "period": "Période",
-    "period_monthly": "Mensuelle",
     "period_quarterly": "Trimestrielle",
     "period_yearly": "Annuelle (12 mois pour le prix de 10)",
     "amount": "Montant à payer",
@@ -525,7 +526,7 @@
     "ttc": "Montant TTC",
     "invoice": "Facture",
     "download": "Télécharger",
-    "identityIncomplete": "Les numéros RC, ICE et IF de RISMA ne sont pas encore renseignés : les factures indiquent « en cours d'immatriculation ». Ne les envoyez pas aux clients avant de les avoir complétés.",
+    "identityIncomplete": "Les numéros RC, ICE et IF de RISMA ne sont pas encore renseignés : aucun paiement ne peut être enregistré tant que la facture ne peut pas les porter.",
     "choose": "Enregistrer la formule choisie",
     "chooseTitle": "Enregistrer la formule choisie",
     "chooseHelp": "Le montant vient de la grille tarifaire. Le client devra écrire la référence sur son virement. La formule s'applique à l'entreprise au moment du paiement.",
@@ -542,6 +543,18 @@
     "graceTitle": "Prolonger la grâce",
     "graceDays": "Nombre de jours en plus",
     "graceHelp": "Entre 1 et 30 jours. L'accès complet est prolongé d'autant.",
-    "done": "Enregistré et noté au journal."
+    "done": "Enregistré et noté au journal.",
+    "buyerNoIce": "Cette entreprise n'a pas renseigné son ICE : sa facture n'en portera pas et elle ne pourra pas récupérer la TVA. Demandez-le-lui avant d'enregistrer le paiement.",
+    "testCompany": "Entreprise de test : aucun paiement ne peut y être enregistré.",
+    "agreedPrice": "Prix convenu HT (DH), vide = prix de la grille",
+    "gridHint": "Prix de la grille : {{price}} HT",
+    "discountReason": "Motif de la remise (imprimé sur la facture)",
+    "discountHelp": "Une remise seulement : jamais au-dessus de la grille. Le motif est imprimé sur la facture et noté au journal.",
+    "discount": "Remise",
+    "discountValue": "{{reason}} (prix de la grille : {{list}} HT)",
+    "fixPaidUntil": "Corriger la date payé jusqu'au",
+    "fixPaidUntilTitle": "Corriger la date payé jusqu'au",
+    "fixPaidUntilHelp": "Pour une correction (mauvais paiement, mois offert). La grâce repart à 10 jours après cette date. Il n'y a pas d'avoir : la facture déjà émise reste telle quelle.",
+    "fixPaidUntilLabel": "Payé jusqu'au (dernier jour payé)"
   }
 }

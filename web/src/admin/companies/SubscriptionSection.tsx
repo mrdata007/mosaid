@@ -1,7 +1,9 @@
 // Paid subscription of one company (1390 / 1391): where it stands (paid until, last day of full access, phase), the plan
 // chosen and what to pay with which reference, the payments received with their RISMA invoice (PDF), and three
 // actions for role admin, each with a written reason like every staff write: record the plan choice, « Paiement reçu »
-// (amount TTC, date, reference: extends paid_until by the period and issues the invoice), « Prolonger la grâce ».
+// (amount TTC, date, reference: extends paid_until by the period and issues the invoice), « Prolonger la grâce » and
+// « Corriger la date payé jusqu'au ». A price below the grid is a discount with its reason (printed on the invoice).
+// No payment while RISMA's RC / ICE / IF are not set, nor on a test company; a warning when the client has no ICE.
 // Any staff member reads it. A failed read shows one quiet line (the rest of the page still works).
 import { PLAN_TIERS, SUBSCRIPTION_PERIODS, type AdminSubscriptionAnswer, type z } from '@erp/contract';
 import { useRef, useState } from 'react';
@@ -15,7 +17,7 @@ import { useAdminSession } from '../session';
 import { useAdminGet } from '../useAdminGet';
 
 type Sub = z.output<typeof AdminSubscriptionAnswer>;
-type Kind = 'choice' | 'pay' | 'grace';
+type Kind = 'choice' | 'pay' | 'grace' | 'fix';
 type Tier = (typeof PLAN_TIERS)[number];
 type Period = (typeof SUBSCRIPTION_PERIODS)[number];
 
@@ -73,6 +75,9 @@ export function SubscriptionSection({ companyId, currentTier, onChanged }: { com
   const [receivedOn, setReceivedOn] = useState(todayIso());
   const [reference, setReference] = useState('');
   const [days, setDays] = useState('10');
+  const [agreed, setAgreed] = useState('');
+  const [discountWhy, setDiscountWhy] = useState('');
+  const [fixDate, setFixDate] = useState('');
   const sending = useRef(false);
 
   const d = q.data;
@@ -86,6 +91,9 @@ export function SubscriptionSection({ companyId, currentTier, onChanged }: { com
     setReceivedOn(todayIso());
     setReference('');
     setDays('10');
+    setAgreed(d?.subscription && d.subscription.discountReason ? dhField(d.subscription.amountHtCentimes) : '');
+    setDiscountWhy(d?.subscription?.discountReason ?? '');
+    setFixDate(d?.paidUntil ?? todayIso());
     setOpen(k);
   }
 
@@ -94,7 +102,8 @@ export function SubscriptionSection({ companyId, currentTier, onChanged }: { com
     sending.current = true;
     setOpen(null);
     try {
-      if (k === 'choice') await s.api.write(path('plan-choice'), { tier, period }, { reason });
+      if (k === 'choice') await s.api.write(path('plan-choice'), { tier, period, amountHtCentimes: discount ? agreedCentimes : null, discountReason: discount ? discountWhy.trim() : null }, { reason });
+      else if (k === 'fix') await s.api.write(path('paid-until'), { paidUntil: fixDate }, { reason });
       else if (k === 'pay') await s.api.write(path('payment'), { receivedOn, amountTtcCentimes: dhToCentimes(amount), reference: reference.trim() === '' ? null : reference.trim() }, { reason });
       else await s.api.write(path('grace'), { days: Number(normalizeNumberText(days)) }, { reason });
       toast.success(t('subscription.done'));
@@ -137,6 +146,15 @@ export function SubscriptionSection({ companyId, currentTier, onChanged }: { com
   const daysN = Number(normalizeNumberText(days));
   const daysOk = /^\d{1,2}$/.test(normalizeNumberText(days)) && daysN >= 1 && daysN <= 30;
   const canGrace = d !== null && d.planState === 'active' && d.paidUntil !== null;
+  const canFix = d !== null && d.planState === 'active';
+  // the grid price of the tier and period being chosen, and a price below it (a discount, with its reason)
+  const gridRow = d?.priceGrid.find((g) => g.planTier === tier);
+  const gridPrice = gridRow ? (period === 'yearly' ? gridRow.yearlyHtCentimes : gridRow.quarterlyHtCentimes) : null;
+  const agreedCentimes = agreed.trim() === '' ? null : dhToCentimes(agreed);
+  const discount = agreedCentimes !== null && gridPrice !== null && agreedCentimes < gridPrice;
+  const choiceOk = agreed.trim() === '' || (agreedCentimes !== null && agreedCentimes > 0 && (gridPrice === null || agreedCentimes <= gridPrice) && (!discount || discountWhy.trim().length >= 3));
+  const mayPay = d !== null && d.invoiceIdentityComplete && !d.testCompany;
+  const fixOk = /^\d{4}-\d{2}-\d{2}$/.test(fixDate);
 
   return (
     <section className="mo-adm-section" aria-labelledby="mo-adm-subscription">
@@ -149,6 +167,11 @@ export function SubscriptionSection({ companyId, currentTier, onChanged }: { com
         <p className="mo-adm-reason__help">{t('subscription.loadError')}</p>
       ) : d ? (
         <div aria-busy={q.loading || undefined}>
+          {d.testCompany && s.isAdmin && (
+            <p className="mo-adm-alert" role="note">
+              {t('subscription.testCompany')}
+            </p>
+          )}
           {!d.invoiceIdentityComplete && s.isAdmin && (
             <p className="mo-adm-alert" role="note">
               {t('subscription.identityIncomplete')}
@@ -173,6 +196,11 @@ export function SubscriptionSection({ companyId, currentTier, onChanged }: { com
                   <Row label={t('subscription.amount')}>
                     {t('subscription.amountValue', { ht: formatDh(d.subscription.amountHtCentimes), ttc: formatDh(d.subscription.amountTtcCentimes) })}
                   </Row>
+                  {d.subscription.discountReason && (
+                    <Row label={t('subscription.discount')}>
+                      {t('subscription.discountValue', { reason: d.subscription.discountReason, list: formatDh(d.subscription.listHtCentimes) })}
+                    </Row>
+                  )}
                   <Row label={t('subscription.reference')}>
                     <bdi dir="ltr">{d.subscription.paymentRef}</bdi>
                   </Row>
@@ -189,13 +217,18 @@ export function SubscriptionSection({ companyId, currentTier, onChanged }: { com
                 {t('subscription.choose')}
               </button>
               {d.subscription && (
-                <button type="button" className="o-btn o-btn--primary" onClick={() => start('pay')}>
+                <button type="button" className="o-btn o-btn--primary" disabled={!mayPay} onClick={() => start('pay')}>
                   {t('subscription.pay')}
                 </button>
               )}
               {canGrace && (
                 <button type="button" className="o-btn o-btn--secondary" onClick={() => start('grace')}>
                   {t('subscription.grace')}
+                </button>
+              )}
+              {canFix && (
+                <button type="button" className="o-btn o-btn--secondary" onClick={() => start('fix')}>
+                  {t('subscription.fixPaidUntil')}
                 </button>
               )}
             </div>
@@ -247,7 +280,7 @@ export function SubscriptionSection({ companyId, currentTier, onChanged }: { com
       ) : null}
 
       {open === 'choice' && (
-        <ReasonDialog title={t('subscription.chooseTitle')} onClose={() => setOpen(null)} onConfirm={(r) => void send('choice', r)}>
+        <ReasonDialog title={t('subscription.chooseTitle')} ready={choiceOk} onClose={() => setOpen(null)} onConfirm={(r) => void send('choice', r)}>
           <p className="mo-adm-reason__help">{t('subscription.chooseHelp')}</p>
           <Field id="mo-adm-sub-tier" label={t('subscription.tier')}>
             <select id="mo-adm-sub-tier" className="mo-adm-input" value={tier} onChange={(e) => setTier(e.target.value as Tier)}>
@@ -267,11 +300,24 @@ export function SubscriptionSection({ companyId, currentTier, onChanged }: { com
               ))}
             </select>
           </Field>
+          <Field id="mo-adm-sub-agreed" label={t('subscription.agreedPrice')} hint={gridPrice !== null ? t('subscription.gridHint', { price: formatDh(gridPrice) }) : undefined}>
+            <input id="mo-adm-sub-agreed" className="mo-adm-input" inputMode="decimal" aria-invalid={!choiceOk || undefined} value={agreed} onChange={(e) => setAgreed(e.target.value)} />
+          </Field>
+          {discount && (
+            <Field id="mo-adm-sub-why" label={t('subscription.discountReason')} hint={t('subscription.discountHelp')}>
+              <input id="mo-adm-sub-why" className="mo-adm-input" maxLength={120} value={discountWhy} onChange={(e) => setDiscountWhy(e.target.value)} />
+            </Field>
+          )}
         </ReasonDialog>
       )}
       {open === 'pay' && (
         <ReasonDialog title={t('subscription.payTitle')} ready={amountOk && refOk && dateOk} onClose={() => setOpen(null)} onConfirm={(r) => void send('pay', r)}>
           <p className="mo-adm-reason__help">{t('subscription.payHelp')}</p>
+          {d && !d.buyerHasIce && (
+            <p className="mo-adm-alert" role="note">
+              {t('subscription.buyerNoIce')}
+            </p>
+          )}
           <Field id="mo-adm-pay-amount" label={t('subscription.payAmount')}>
             <input id="mo-adm-pay-amount" className="mo-adm-input" inputMode="decimal" aria-invalid={!amountOk || undefined} value={amount} onChange={(e) => setAmount(e.target.value)} />
           </Field>
@@ -280,6 +326,13 @@ export function SubscriptionSection({ companyId, currentTier, onChanged }: { com
           </Field>
           <Field id="mo-adm-pay-ref" label={t('subscription.payRef')} hint={t('subscription.payRefHelp')}>
             <input id="mo-adm-pay-ref" className="mo-adm-input" maxLength={40} aria-invalid={!refOk || undefined} value={reference} onChange={(e) => setReference(e.target.value)} />
+          </Field>
+        </ReasonDialog>
+      )}
+      {open === 'fix' && (
+        <ReasonDialog title={t('subscription.fixPaidUntilTitle')} ready={fixOk} onClose={() => setOpen(null)} onConfirm={(r) => void send('fix', r)}>
+          <Field id="mo-adm-fix-date" label={t('subscription.fixPaidUntilLabel')} hint={t('subscription.fixPaidUntilHelp')}>
+            <input id="mo-adm-fix-date" className="mo-adm-input" type="date" value={fixDate} onChange={(e) => setFixDate(e.target.value)} />
           </Field>
         </ReasonDialog>
       )}

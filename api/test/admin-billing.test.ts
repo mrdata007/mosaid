@@ -17,15 +17,18 @@ const REASON = 'virement reçu sur le compte de RISMA';
 let t: TestDb;
 let pool: DbPool;
 let A: AdminApp;
-let B: AdminApp; // an admin program with RISMA's identifiers configured
+let B: AdminApp; // another admin program, with another RISMA identity (the invoices must not follow it)
+let C: AdminApp; // an admin program where RC / ICE / IF are not set
 let adm: Staff;
 let admB: Staff;
+let admC: Staff;
 let expl: Staff;
 let lect: Staff;
 let admCookie = '';
 let explCookie = '';
 let lectCookie = '';
 let admCookieB = '';
+let admCookieC = '';
 let app: ReturnType<typeof buildServer>;
 
 const contexts = new Map<string, Omit<Session, 'pinVerifiedAt'>>();
@@ -50,16 +53,19 @@ const cid = () => randomUUID();
 beforeAll(async () => {
   t = await createTestDb();
   pool = poolFor(t);
-  A = await adminApp(pool);
-  B = await adminApp(pool, { risma: loadRismaIdentity({ RISMA_RC: '123456', RISMA_ICE: '003456789000012', RISMA_IF: '54321098' }) });
+  A = await adminApp(pool, { risma: loadRismaIdentity({ RISMA_RC: '123456', RISMA_ICE: '003456789000012', RISMA_IF: '54321098', RISMA_PATENTE: '12345678', RISMA_CNSS: '7654321' }) });
+  B = await adminApp(pool, { risma: loadRismaIdentity({ RISMA_RC: '999999', RISMA_ICE: '009999999000099', RISMA_IF: '99999999', RISMA_CAPITAL: '1 DH' }) });
+  C = await adminApp(pool);
   adm = await newStaff(t, 'bill_adm', 'admin', { temporary: false });
   admB = await newStaff(t, 'bill_adm_b', 'admin', { temporary: false });
+  admC = await newStaff(t, 'bill_adm_c', 'admin', { temporary: false });
   expl = await newStaff(t, 'bill_expl', 'exploitation', { temporary: false });
   lect = await newStaff(t, 'bill_lect', 'lecture', { temporary: false });
   admCookie = await login(A.app, t, adm);
   explCookie = await login(A.app, t, expl);
   lectCookie = await login(A.app, t, lect);
   admCookieB = await login(B.app, t, admB);
+  admCookieC = await login(C.app, t, admC);
   app = buildServer({ db: pool, config: testConfig(), sessions: mirrorSessions(sessions) });
   await app.ready();
 });
@@ -68,6 +74,7 @@ afterAll(async () => {
   await app.close();
   await A.app.close();
   await B.app.close();
+  await C.app.close();
   await pool.end();
   await t.db.close();
 });
@@ -79,8 +86,8 @@ describe('admin routes: roles, flow, errors', () => {
     const co = await seedCompany(t, 'Droits HTTP');
     for (const cookie of [lectCookie, explCookie]) {
       for (const [path, body] of [
-        ['plan-choice', { tier: 'atelier', period: 'monthly' }],
-        ['payment', { receivedOn: await today(), amountTtcCentimes: 29880, reference: null }],
+        ['plan-choice', { tier: 'atelier', period: 'quarterly' }],
+        ['payment', { receivedOn: await today(), amountTtcCentimes: 89640, reference: null }],
         ['grace', { days: 5 }],
       ] as const) {
         const r = await post(A, cookie, `/admin/v1/companies/${co.companyId}/${path}`, { ...body, clientEventId: cid(), reason: REASON });
@@ -90,7 +97,7 @@ describe('admin routes: roles, flow, errors', () => {
       expect([inv.status, inv.body.code]).toEqual([403, 'forbidden_role']);
       const g = await adminCall(A.app, 'GET', `/admin/v1/companies/${co.companyId}/subscription`, { cookie });
       expect(g.status).toBe(200);
-      expect(g.body).toMatchObject({ phase: 'none', subscription: null, payments: [], invoiceIdentityComplete: false });
+      expect(g.body).toMatchObject({ phase: 'none', subscription: null, payments: [], invoiceIdentityComplete: true, buyerHasIce: false, testCompany: false });
     }
     const none = await adminCall(A.app, 'GET', `/admin/v1/companies/${co.companyId}/subscription`);
     expect(none.status).toBe(401);
@@ -149,16 +156,16 @@ describe('admin routes: roles, flow, errors', () => {
     const co = await seedCompany(t, 'Erreurs HTTP');
     const day = await today();
     const base = `/admin/v1/companies/${co.companyId}`;
-    const nothing = await post(A, admCookie, `${base}/payment`, { clientEventId: cid(), reason: REASON, receivedOn: day, amountTtcCentimes: 29880, reference: null });
+    const nothing = await post(A, admCookie, `${base}/payment`, { clientEventId: cid(), reason: REASON, receivedOn: day, amountTtcCentimes: 89640, reference: null });
     expect([nothing.status, nothing.body.code]).toEqual([409, 'no_plan_choice']);
-    const unknown = await post(A, admCookie, `/admin/v1/companies/${cid()}/plan-choice`, { clientEventId: cid(), reason: REASON, tier: 'atelier', period: 'monthly' });
+    const unknown = await post(A, admCookie, `/admin/v1/companies/${cid()}/plan-choice`, { clientEventId: cid(), reason: REASON, tier: 'atelier', period: 'quarterly' });
     expect([unknown.status, unknown.body.code]).toEqual([404, 'not_found']);
-    const notUuid = await post(A, admCookie, `/admin/v1/companies/zzz/plan-choice`, { clientEventId: cid(), reason: REASON, tier: 'atelier', period: 'monthly' });
+    const notUuid = await post(A, admCookie, `/admin/v1/companies/zzz/plan-choice`, { clientEventId: cid(), reason: REASON, tier: 'atelier', period: 'quarterly' });
     expect(notUuid.status).toBe(404);
     await sql(`UPDATE companies SET plan_state = 'locked' WHERE id = $1`, [co.companyId]);
-    const locked = await post(A, admCookie, `${base}/plan-choice`, { clientEventId: cid(), reason: REASON, tier: 'atelier', period: 'monthly' });
+    const locked = await post(A, admCookie, `${base}/plan-choice`, { clientEventId: cid(), reason: REASON, tier: 'atelier', period: 'quarterly' });
     expect([locked.status, locked.body.code]).toEqual([409, 'company_locked']);
-    const badBody = await post(A, admCookie, `${base}/plan-choice`, { clientEventId: cid(), reason: REASON, tier: 'gold', period: 'monthly' });
+    const badBody = await post(A, admCookie, `${base}/plan-choice`, { clientEventId: cid(), reason: REASON, tier: 'gold', period: 'quarterly' });
     expect(badBody.status).toBe(400);
   });
 });
@@ -173,9 +180,17 @@ describe('the RISMA invoice PDF', () => {
     return { co, base, paid: paid.body.data as { paymentId: string; invoiceNumber: string } };
   }
 
-  it('is a PDF with the totals to the centime, the client identity, and « en cours d’immatriculation » for the missing RISMA numbers', async () => {
+  const dl = (a: AdminApp, cookie: string, base: string, paymentId: string) =>
+    a.app.inject({
+      method: 'POST',
+      url: `${base}/payments/${paymentId}/invoice`,
+      headers: { host: 'admin.test.ma', origin: 'https://admin.test.ma', 'x-mosaid-admin': '1', 'sec-fetch-site': 'same-origin', cookie, 'content-type': 'application/json' },
+      payload: {},
+    });
+
+  it('is a PDF with the totals to the centime, the seller block with every identifier, and the client identity', async () => {
     const { base, paid } = await paidCompany('Facture Un', A, admCookie);
-    const res = await A.app.inject({ method: 'POST', url: `${base}/payments/${paid.paymentId}/invoice`, headers: { host: 'admin.test.ma', origin: 'https://admin.test.ma', 'x-mosaid-admin': '1', 'sec-fetch-site': 'same-origin', cookie: admCookie, 'content-type': 'application/json' }, payload: {} });
+    const res = await dl(A, admCookie, base, paid.paymentId);
     expect(res.statusCode).toBe(200);
     expect(res.headers['content-type']).toBe('application/pdf');
     expect(String(res.headers['content-disposition'])).toContain(`${paid.invoiceNumber}.pdf`);
@@ -184,9 +199,11 @@ describe('the RISMA invoice PDF', () => {
     for (const needle of [
       `Facture ${paid.invoiceNumber}`,
       'RISMA Technologies',
-      "ICE : en cours d'immatriculation",
-      "IF : en cours d'immatriculation",
-      "RC : en cours d'immatriculation",
+      'ICE : 003456789000012',
+      'IF : 54321098',
+      'RC : 123456 Casablanca',
+      'Patente : 12345678',
+      'CNSS : 7654321',
       'Facture Un SARL',
       '001122334000055',
       'Abonnement Mosaid Atelier, trimestriel',
@@ -197,8 +214,7 @@ describe('the RISMA invoice PDF', () => {
     ]) {
       expect(text.includes(needle), needle).toBe(true);
     }
-    // no number was made up
-    expect(text.includes('003456789000012')).toBe(false);
+    expect(text.includes("en cours d'immatriculation")).toBe(false);
     // another company's invoice id, or a malformed one, is a clean refusal
     const other = await seedCompany(t, 'Facture Deux');
     const wrong = await post(A, admCookie, `/admin/v1/companies/${other.companyId}/payments/${paid.paymentId}/invoice`, {});
@@ -206,23 +222,68 @@ describe('the RISMA invoice PDF', () => {
     expect((await post(A, admCookie, `${base}/payments/not-a-uuid/invoice`, {})).status).toBe(404);
   });
 
-  it('prints the real identifiers once they are configured, and says the identity is complete', async () => {
-    const { co, base, paid } = await paidCompany('Facture Trois', B, admCookieB);
-    const res = await B.app.inject({ method: 'POST', url: `${base}/payments/${paid.paymentId}/invoice`, headers: { host: 'admin.test.ma', origin: 'https://admin.test.ma', 'x-mosaid-admin': '1', 'sec-fetch-site': 'same-origin', cookie: admCookieB, 'content-type': 'application/json' }, payload: {} });
-    const text = pdfTextLayer(res.rawPayload);
+  it('F3: the seller is frozen on the payment: another program with other settings prints the SAME invoice, byte for byte', async () => {
+    const { base, paid } = await paidCompany('Facture Trois', A, admCookie);
+    const a1 = (await dl(A, admCookie, base, paid.paymentId)).rawPayload;
+    const a2 = (await dl(A, admCookie, base, paid.paymentId)).rawPayload;
+    const b = (await dl(B, admCookieB, base, paid.paymentId)).rawPayload;
+    expect(a1.equals(a2)).toBe(true);
+    expect(b.equals(a1)).toBe(true);
+    const text = pdfTextLayer(b);
     expect(text.includes('ICE : 003456789000012')).toBe(true);
-    expect(text.includes('IF : 54321098')).toBe(true);
-    expect(text.includes('RC : 123456 Casablanca')).toBe(true);
-    expect(text.includes("en cours d'immatriculation")).toBe(false);
-    const g = await adminCall(B.app, 'GET', `/admin/v1/companies/${co.companyId}/subscription`, { cookie: admCookieB });
-    expect(g.body.invoiceIdentityComplete).toBe(true);
+    expect(text.includes('009999999000099')).toBe(false);
   });
 
-  it('the same payment gives the same bytes every time', async () => {
-    const { base, paid } = await paidCompany('Facture Quatre', A, admCookie);
-    const get = async () =>
-      (await A.app.inject({ method: 'POST', url: `${base}/payments/${paid.paymentId}/invoice`, headers: { host: 'admin.test.ma', origin: 'https://admin.test.ma', 'x-mosaid-admin': '1', 'sec-fetch-site': 'same-origin', cookie: admCookie, 'content-type': 'application/json' }, payload: {} })).rawPayload;
-    expect((await get()).equals(await get())).toBe(true);
+  it('F3: no payment while RC / ICE / IF are not set: 409 seller_identity_incomplete, nothing written; the subscription says so', async () => {
+    const co = await seedCompany(t, 'Facture Cinq');
+    const base = `/admin/v1/companies/${co.companyId}`;
+    await post(C, admCookieC, `${base}/plan-choice`, { clientEventId: cid(), reason: REASON, tier: 'atelier', period: 'quarterly' });
+    const r = await post(C, admCookieC, `${base}/payment`, { clientEventId: cid(), reason: REASON, receivedOn: await today(), amountTtcCentimes: 89640, reference: null });
+    expect([r.status, r.body.code]).toEqual([409, 'seller_identity_incomplete']);
+    expect(await sql(`SELECT 1 FROM app.subscription_payments WHERE company_id = $1`, [co.companyId])).toHaveLength(0);
+    const g = await adminCall(C.app, 'GET', `${base}/subscription`, { cookie: admCookieC });
+    expect(g.body.invoiceIdentityComplete).toBe(false);
+    // the same payment through a program that has the identity goes through
+    const ok = await post(A, admCookie, `${base}/payment`, { clientEventId: cid(), reason: REASON, receivedOn: await today(), amountTtcCentimes: 89640, reference: null });
+    expect(ok.status).toBe(200);
+  });
+
+  it('a discount: the invoice shows the list price line, a « Remise » line with its reason, and the totals of the price charged', async () => {
+    const co = await seedCompany(t, 'Facture Six');
+    const base = `/admin/v1/companies/${co.companyId}`;
+    const c = await post(A, admCookie, `${base}/plan-choice`, { clientEventId: cid(), reason: REASON, tier: 'pro', period: 'quarterly', amountHtCentimes: 120000, discountReason: 'Remise de lancement' });
+    expect(c.body.data).toMatchObject({ amountHtCentimes: 120000, listHtCentimes: 149700, amountTtcCentimes: 144000 });
+    const noReason = await post(A, admCookie, `${base}/plan-choice`, { clientEventId: cid(), reason: REASON, tier: 'pro', period: 'quarterly', amountHtCentimes: 120000 });
+    expect([noReason.status, noReason.body.code]).toEqual([400, 'invalid_input']);
+    const paid = await post(A, admCookie, `${base}/payment`, { clientEventId: cid(), reason: REASON, receivedOn: await today(), amountTtcCentimes: 144000, reference: null });
+    expect(paid.status).toBe(200);
+    const res = await dl(A, admCookie, base, (paid.body.data as { paymentId: string }).paymentId);
+    const text = pdfTextLayer(res.rawPayload);
+    for (const needle of ['Abonnement Mosaid Pro, trimestriel', '1 497,00', 'Remise : Remise de lancement', '-297,00', '1 200,00 DH', '240,00 DH', '1 440,00 DH']) {
+      expect(text.includes(needle), needle).toBe(true);
+    }
+    const g = await adminCall(A.app, 'GET', `${base}/subscription`, { cookie: admCookie });
+    expect(g.body.subscription).toMatchObject({ listHtCentimes: 149700, discountReason: 'Remise de lancement' });
+    expect((g.body.payments as { discountReason: string }[])[0]!.discountReason).toBe('Remise de lancement');
+  });
+
+  it("« Corriger la date payé jusqu'au » over HTTP: admin only; a test company takes no payment", async () => {
+    const co = await seedCompany(t, 'Correction HTTP');
+    const base = `/admin/v1/companies/${co.companyId}`;
+    await sql(`UPDATE companies SET plan_state = 'active' WHERE id = $1`, [co.companyId]);
+    const target = (await sql<{ d: string }>(`SELECT (app._casablanca_day(now()) + 20)::text AS d`))[0]!.d;
+    for (const cookie of [lectCookie, explCookie]) {
+      expect((await post(A, cookie, `${base}/paid-until`, { clientEventId: cid(), reason: REASON, paidUntil: target })).status).toBe(403);
+    }
+    const r = await post(A, admCookie, `${base}/paid-until`, { clientEventId: cid(), reason: REASON, paidUntil: target });
+    expect(r.body.data).toMatchObject({ paidUntil: target });
+    expect((await post(A, admCookie, `${base}/paid-until`, { clientEventId: cid(), reason: REASON, paidUntil: 'nope' })).status).toBe(400);
+    // a test company
+    const t2 = await seedCompany(t, 'Copie HTTP');
+    await post(A, admCookie, `/admin/v1/companies/${t2.companyId}/plan-choice`, { clientEventId: cid(), reason: REASON, tier: 'atelier', period: 'quarterly' });
+    await sql(`INSERT INTO app.test_companies (company_id) VALUES ($1)`, [t2.companyId]);
+    const p = await post(A, admCookie, `/admin/v1/companies/${t2.companyId}/payment`, { clientEventId: cid(), reason: REASON, receivedOn: await today(), amountTtcCentimes: 89640, reference: null });
+    expect([p.status, p.body.code]).toEqual([409, 'test_company']);
   });
 });
 

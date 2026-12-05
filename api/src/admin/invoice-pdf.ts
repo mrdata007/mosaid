@@ -1,9 +1,9 @@
-// The RISMA invoice of one subscription payment (1391), drawn by the existing invoice renderer (pdf/render.ts).
-// Every figure is read from the stored payment (staff.payment_invoice): HT, VAT at the stored rate, TTC. Nothing is
-// computed here but formatting. The seller block comes from admin/risma.ts (RC / ICE / IF empty = « en cours
-// d'immatriculation »). The invoice says it is paid (it is issued when the transfer is recorded).
-import { partyOf, renderPdf, type PdfDoc } from '../pdf/render.js';
-import { rismaParty, type RismaIdentity } from './risma.js';
+// The RISMA invoice of one subscription payment (1391/1392), drawn by the existing invoice renderer (pdf/render.ts).
+// Every value is read from the stored payment (staff.payment_invoice): the figures, the buyer AND the seller, all frozen when the
+// payment was recorded, so the same payment gives the same bytes whatever the settings become. Nothing is computed here but
+// formatting. A negotiated price shows the list price line and a « Remise » line with its reason. The invoice says it is paid
+// (it is issued when the transfer is recorded).
+import { partyOf, renderPdf, type PdfDoc, type PdfLine } from '../pdf/render.js';
 
 export interface InvoiceData {
   invoiceNumber: string;
@@ -14,11 +14,14 @@ export interface InvoiceData {
   period: 'monthly' | 'quarterly' | 'yearly';
   periodStart: string;
   periodEnd: string;
+  listHtCentimes: number;
+  discountReason: string | null;
   htCentimes: number;
   vatBp: number;
   vatCentimes: number;
   ttcCentimes: number;
   buyer: Record<string, unknown>;
+  seller: Record<string, unknown>;
 }
 
 const frDate = (iso: string): string => iso.split('-').reverse().join('/');
@@ -29,8 +32,22 @@ const PERIOD_FR: Record<InvoiceData['period'], string> = {
   yearly: 'annuel (12 mois pour le prix de 10)',
 };
 
-export function invoiceDoc(inv: InvoiceData, seller: RismaIdentity): PdfDoc {
+export function invoiceDoc(inv: InvoiceData): PdfDoc {
   const buyerName = typeof inv.buyer.company_name === 'string' ? inv.buyer.company_name : 'Client';
+  const sellerName = typeof inv.seller.legal_name === 'string' ? inv.seller.legal_name : 'RISMA Technologies';
+  const lines: PdfLine[] = [
+    {
+      description: `Abonnement Mosaid ${inv.planLabel}, ${PERIOD_FR[inv.period]}, du ${frDate(inv.periodStart)} au ${frDate(inv.periodEnd)}`,
+      qty: '1',
+      unitPriceCentimes: inv.listHtCentimes,
+      vatRateBp: inv.vatBp,
+      htCentimes: inv.listHtCentimes,
+    },
+  ];
+  if (inv.discountReason !== null && inv.htCentimes < inv.listHtCentimes) {
+    const off = inv.htCentimes - inv.listHtCentimes;
+    lines.push({ description: `Remise : ${inv.discountReason}`, qty: '1', unitPriceCentimes: off, vatRateBp: inv.vatBp, htCentimes: off });
+  }
   return {
     title: 'Facture',
     number: inv.invoiceNumber,
@@ -41,17 +58,9 @@ export function invoiceDoc(inv: InvoiceData, seller: RismaIdentity): PdfDoc {
     ],
     draft: false,
     cancelled: false,
-    seller: rismaParty(seller),
+    seller: partyOf(inv.seller, sellerName),
     buyer: partyOf(inv.buyer, buyerName),
-    lines: [
-      {
-        description: `Abonnement Mosaid ${inv.planLabel}, ${PERIOD_FR[inv.period]}, du ${frDate(inv.periodStart)} au ${frDate(inv.periodEnd)}`,
-        qty: '1',
-        unitPriceCentimes: inv.htCentimes,
-        vatRateBp: inv.vatBp,
-        htCentimes: inv.htCentimes,
-      },
-    ],
+    lines,
     totals: { ht: inv.htCentimes, vat: inv.vatCentimes, ttc: inv.ttcCentimes },
     vatBreakdown: [{ rateBp: inv.vatBp, htCentimes: inv.htCentimes, vatCentimes: inv.vatCentimes }],
     // fixed, so the same payment gives the same bytes every time
@@ -59,8 +68,8 @@ export function invoiceDoc(inv: InvoiceData, seller: RismaIdentity): PdfDoc {
   };
 }
 
-export function renderInvoice(inv: InvoiceData, seller: RismaIdentity): Promise<Buffer> {
-  return renderPdf(invoiceDoc(inv, seller));
+export function renderInvoice(inv: InvoiceData): Promise<Buffer> {
+  return renderPdf(invoiceDoc(inv));
 }
 
 /** 'FAC-2026-0007.pdf' */

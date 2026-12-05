@@ -13,7 +13,7 @@ export const PlanState = z.enum(['trial', 'active', 'locked']);
 export const PlanAccess = z.enum(['full', 'read_only', 'blocked']);
 
 /** 1391: how often a company pays (yearly = 12 months for the price of 10), and where its subscription stands. */
-export const PlanPeriod = z.enum(['monthly', 'quarterly', 'yearly']);
+export const PlanPeriod = z.enum(['quarterly', 'yearly']);
 export const SubscriptionPhaseValue = z.enum(['none', 'pending', 'paid', 'grace', 'read_only', 'blocked']);
 /**
  * Owner only (1391). paidUntil = the last day paid; graceUntil = the last day of full access (paidUntil + 10 days,

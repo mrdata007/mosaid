@@ -38,6 +38,9 @@ const KNOWN: ReadonlySet<string> = new Set<AdminFailureCode>([
   'no_plan_choice',
   'company_locked',
   'duplicate_payment',
+  // 1392
+  'seller_identity_incomplete',
+  'test_company',
 ]);
 
 export class AdminFailure extends Error {
@@ -180,6 +183,8 @@ export function adminErrorKey(e: unknown):
   | 'error.no_plan_choice'
   | 'error.company_locked'
   | 'error.duplicate_payment'
+  | 'error.seller_identity_incomplete'
+  | 'error.test_company'
   | 'error.generic' {
   if (!(e instanceof AdminFailure)) return 'error.generic';
   switch (e.code) {
@@ -206,6 +211,8 @@ export function adminErrorKey(e: unknown):
     case 'no_plan_choice':
     case 'company_locked':
     case 'duplicate_payment':
+    case 'seller_identity_incomplete':
+    case 'test_company':
       return `error.${e.code}`;
     default:
       return 'error.generic';

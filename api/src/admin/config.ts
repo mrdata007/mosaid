@@ -43,7 +43,7 @@ const EnvSchema = z.object({
   // Phone alert for a new company (ntfy topic URL, as the ops alerts). Empty = no alert. Never logged.
   ALERT_NTFY_URL: z.string().optional(),
   // 1391: RISMA's legal identity printed on the invoices it issues to its clients. All optional: what is empty prints
-  // « en cours d'immatriculation » (never an invented number). See api/src/admin/risma.ts.
+  // no payment can be recorded while RC, ICE or IF is empty (never an invented number). See api/src/admin/risma.ts.
   RISMA_RC: z.string().optional(),
   RISMA_RC_CITY: z.string().optional(),
   RISMA_ICE: z.string().optional(),
@@ -51,6 +51,8 @@ const EnvSchema = z.object({
   RISMA_ADDRESS: z.string().optional(),
   RISMA_CITY: z.string().optional(),
   RISMA_CAPITAL: z.string().optional(),
+  RISMA_PATENTE: z.string().optional(),
+  RISMA_CNSS: z.string().optional(),
   NODE_ENV: z.string().optional(),
   // Read only to refuse it: the admin program must not run with the migration login's URL.
   DATABASE_ADMIN_URL: z.string().optional(),

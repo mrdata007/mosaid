@@ -16,6 +16,8 @@ const plan = {
   planLabel: 'Atelier',
   period: 'quarterly',
   status: 'active',
+  listHtCentimes: 74700,
+  discountReason: null,
   amountHtCentimes: 74700,
   vatBp: 2000,
   vatCentimes: 14940,
@@ -42,6 +44,8 @@ const sub = (over: Record<string, unknown> = {}) => ({
       period: 'quarterly',
       periodStart: '2026-12-01',
       periodEnd: '2027-02-28',
+      listHtCentimes: 74700,
+      discountReason: null,
       htCentimes: 74700,
       vatCentimes: 14940,
       ttcCentimes: 89640,
@@ -50,7 +54,14 @@ const sub = (over: Record<string, unknown> = {}) => ({
       recordedAt: '2026-12-01T12:00:00.000Z',
     },
   ],
-  invoiceIdentityComplete: false,
+  invoiceIdentityComplete: true,
+  buyerHasIce: true,
+  testCompany: false,
+  priceGrid: [
+    { planTier: 'atelier', quarterlyHtCentimes: 74700, yearlyHtCentimes: 249000 },
+    { planTier: 'pro', quarterlyHtCentimes: 149700, yearlyHtCentimes: 499000 },
+    { planTier: 'marches', quarterlyHtCentimes: 269700, yearlyHtCentimes: 899000 },
+  ],
   ...over,
 });
 
@@ -76,9 +87,80 @@ describe('company page: subscription section', () => {
     }
   });
 
-  it('admin: the RISMA identifiers warning shows while RC / ICE / IF are not set', async () => {
-    renderAdmin({ 'GET /session': [sessionAs('admin')], [GET]: [ok(companyPage())], [SUB]: [ok(sub())] }, PAGE);
+  it('admin: while RC / ICE / IF of RISMA are not set the warning shows and « Paiement reçu » is disabled', async () => {
+    renderAdmin({ 'GET /session': [sessionAs('admin')], [GET]: [ok(companyPage())], [SUB]: [ok(sub({ invoiceIdentityComplete: false }))] }, PAGE);
     expect(await screen.findByText(/Les numéros RC, ICE et IF de RISMA ne sont pas encore renseignés/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Paiement reçu' })).toBeDisabled();
+  });
+
+  it('a test company: the note shows and « Paiement reçu » is disabled', async () => {
+    renderAdmin({ 'GET /session': [sessionAs('admin')], [GET]: [ok(companyPage())], [SUB]: [ok(sub({ testCompany: true }))] }, PAGE);
+    expect(await screen.findByText('Entreprise de test : aucun paiement ne peut y être enregistré.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Paiement reçu' })).toBeDisabled();
+  });
+
+  it('« Paiement reçu » warns when the client has no ICE', async () => {
+    const { user } = renderAdmin({ 'GET /session': [sessionAs('admin')], [GET]: [ok(companyPage())], [SUB]: [ok(sub({ buyerHasIce: false }))] }, PAGE);
+    await user.click(await screen.findByRole('button', { name: 'Paiement reçu' }));
+    const d = await screen.findByRole('dialog');
+    expect(within(d).getByText(/n'a pas renseigné son ICE/)).toBeInTheDocument();
+  });
+
+  it('monthly is not offered', async () => {
+    const { user } = renderAdmin({ 'GET /session': [sessionAs('admin')], [GET]: [ok(companyPage())], [SUB]: [ok(sub({ subscription: null, payments: [], phase: 'none' }))] }, PAGE);
+    await user.click(await screen.findByRole('button', { name: 'Enregistrer la formule choisie' }));
+    const d = await screen.findByRole('dialog');
+    const options = within(within(d).getByLabelText('Période de paiement')).getAllByRole('option').map((o) => o.textContent);
+    expect(options).toEqual(['Trimestrielle', 'Annuelle (12 mois pour le prix de 10)']);
+  });
+
+  it('a price below the grid asks for the reason of the discount; sent in centimes', async () => {
+    const { user, calls } = renderAdmin(
+      {
+        'GET /session': [sessionAs('admin')],
+        [GET]: [ok(companyPage())],
+        [SUB]: [ok(sub({ subscription: null, payments: [], phase: 'none' }))],
+        [`POST /companies/${COMPANY_ID}/plan-choice`]: [ok({ data: { companyId: COMPANY_ID } })],
+      },
+      PAGE,
+    );
+    await user.click(await screen.findByRole('button', { name: 'Enregistrer la formule choisie' }));
+    const d = await screen.findByRole('dialog');
+    await user.selectOptions(within(d).getByLabelText('Formule'), 'pro');
+    expect(within(d).getByText(/Prix de la grille : 1.497,00.DH HT/)).toBeInTheDocument();
+    await user.type(within(d).getByLabelText('Motif (noté au journal)'), REASON);
+    const go = () => within(d).getByRole('button', { name: 'Continuer' });
+    expect(go()).toBeEnabled();
+    await user.type(within(d).getByLabelText(/Prix convenu HT/), '1200');
+    expect(within(d).getByLabelText(/Motif de la remise/)).toBeInTheDocument();
+    expect(go()).toBeDisabled(); // a discount needs its reason
+    await user.type(within(d).getByLabelText(/Motif de la remise/), 'Remise de lancement');
+    expect(go()).toBeEnabled();
+    await user.click(go());
+    await waitFor(() => expect(calls.some((c) => c.method === 'POST' && c.path.endsWith('/plan-choice'))).toBe(true));
+    expect(calls.find((c) => c.method === 'POST' && c.path.endsWith('/plan-choice'))!.body).toMatchObject({ tier: 'pro', period: 'quarterly', amountHtCentimes: 120000, discountReason: 'Remise de lancement' });
+  });
+
+  it("« Corriger la date payé jusqu'au »: admin, an active company, the date and a reason", async () => {
+    const { user, calls } = renderAdmin(
+      {
+        'GET /session': [sessionAs('admin')],
+        [GET]: [ok(companyPage({ planState: 'active' }))],
+        [SUB]: [ok(sub())],
+        [`POST /companies/${COMPANY_ID}/paid-until`]: [ok({ data: { companyId: COMPANY_ID, paidUntil: '2027-03-31' } })],
+      },
+      PAGE,
+    );
+    await user.click(await screen.findByRole('button', { name: "Corriger la date payé jusqu'au" }));
+    const d = await screen.findByRole('dialog');
+    const field = () => within(d).getByLabelText(/Payé jusqu'au \(dernier jour payé\)/);
+    expect(field()).toHaveValue('2027-02-28');
+    await user.clear(field());
+    await user.type(field(), '2027-03-31');
+    await user.type(within(d).getByLabelText('Motif (noté au journal)'), 'un mois offert à ce client pour le retard');
+    await user.click(within(d).getByRole('button', { name: 'Continuer' }));
+    await waitFor(() => expect(calls.some((c) => c.method === 'POST' && c.path.endsWith('/paid-until'))).toBe(true));
+    expect(calls.find((c) => c.method === 'POST' && c.path.endsWith('/paid-until'))!.body).toMatchObject({ paidUntil: '2027-03-31' });
   });
 
   it('a company with no plan: "Aucune formule enregistrée", no payment button, the choice button for admin', async () => {
