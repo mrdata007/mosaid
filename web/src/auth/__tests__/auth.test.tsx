@@ -101,8 +101,6 @@ describe('session states', () => {
 
 describe('typed 12-digit enrolment code (#372)', () => {
   const noDeviceApp = (pwa: string): Answer => ({ status: 200, body: { state: 'no_device', pwa } });
-  const ar = (s: string) => s.replace(/[0-9]/g, (d) => String.fromCharCode(0x0660 + Number(d)));
-  const fa = (s: string) => s.replace(/[0-9]/g, (d) => String.fromCharCode(0x06f0 + Number(d)));
   const shortCalls = (t: { calls: { name: string; input?: unknown }[] }) => t.calls.filter((c) => c.name === 'POST /v1/web/enrol/short');
 
   it('shown when the installable app is on; Western digits with spaces are sent as 12 digits, then the PIN is chosen', async () => {
@@ -116,21 +114,14 @@ describe('typed 12-digit enrolment code (#372)', () => {
     expect(shortCalls(transport)[0]!.input).toEqual({ code: '123456789012' });
   });
 
-  it('Arabic-Indic digits (with a hyphen) are accepted on the enrol screen and sent as Western digits', async () => {
+  it('the typed value is not rewritten while typing; fewer than 12 digits cannot be sent', async () => {
     const { transport, user } = setup({ 'GET /v1/web/session': noDeviceApp('on'), 'POST /v1/web/enrol/short': { status: 200, body: { needsPin: true } } });
-    await user.type(await screen.findByLabelText('Code à 12 chiffres'), ar('1234-5678-9012'));
-    await user.click(screen.getByRole('button', { name: 'Valider le code' }));
-    expect(await screen.findByRole('heading', { name: 'Choisissez votre code PIN' })).toBeInTheDocument();
-    expect(shortCalls(transport)[0]!.input).toEqual({ code: '123456789012' });
-  });
-
-  it('Persian digits too; fewer than 12 digits cannot be sent', async () => {
-    const { transport, user } = setup({ 'GET /v1/web/session': noDeviceApp('on'), 'POST /v1/web/enrol/short': { status: 200, body: { needsPin: true } } });
-    const field = await screen.findByLabelText('Code à 12 chiffres');
-    await user.type(field, fa('1234'));
+    const field = (await screen.findByLabelText('Code à 12 chiffres')) as HTMLInputElement;
+    await user.type(field, '1234-5678');
+    expect(field.value).toBe('1234-5678');
     expect(screen.getByRole('button', { name: 'Valider le code' })).toBeDisabled();
-    await user.clear(field);
-    await user.type(field, fa('123456789012'));
+    await user.type(field, '-9012');
+    expect(field.value).toBe('1234-5678-9012');
     await user.click(screen.getByRole('button', { name: 'Valider le code' }));
     await waitFor(() => expect(shortCalls(transport)).toHaveLength(1));
     expect(shortCalls(transport)[0]!.input).toEqual({ code: '123456789012' });

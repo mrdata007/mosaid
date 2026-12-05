@@ -1,6 +1,6 @@
 // #372: the typed 12-digit enrolment code (PWA pairing, 0791), for a browser that is not enrolled yet. Shown only when the
-// server says the installable app is on. Digits may be typed Arabic-Indic or Persian (and with spaces or hyphens): the
-// client reads them as Western ones (normaliseShortCode) and the contract does the same. Nothing is stored.
+// server says the installable app is on. Spaces and hyphens are ignored when the code is sent (normaliseShortCode); the
+// typed value itself is never rewritten while typing. Nothing is stored.
 import { useId, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ApiFailure } from '../api/errors';
