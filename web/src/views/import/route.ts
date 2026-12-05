@@ -15,6 +15,14 @@ export const RECORD_IMPORT_TARGETS: Readonly<Record<string, string>> = {
   site_opening_stock: 'chantiers/chantiers',
 };
 
+/**
+ * Targets opened from an action that is not a list (a page of an app with its own screen): the action's address -> its target.
+ * Calculateur › Listes de prix: the supplier price lists.
+ */
+export const ACTION_IMPORT_TARGETS: Readonly<Record<string, string>> = {
+  'calculateur/listes-prix': 'calc_price_list',
+};
+
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 export const isJobId = (v: string): boolean => UUID.test(v);
 
@@ -24,7 +32,7 @@ export const isJobId = (v: string): boolean => UUID.test(v);
  */
 export function importTargetOf(params: URLSearchParams, recordId: string | undefined, listTarget: string | undefined, action: string): string | null {
   if (!params.get(IMPORT_PARAM)) return null;
-  if (!recordId) return listTarget ?? null;
+  if (!recordId) return listTarget ?? (Object.prototype.hasOwnProperty.call(ACTION_IMPORT_TARGETS, action) ? ACTION_IMPORT_TARGETS[action]! : null);
   const t = params.get(IMPORT_TARGET_PARAM) ?? '';
   return Object.prototype.hasOwnProperty.call(RECORD_IMPORT_TARGETS, t) && RECORD_IMPORT_TARGETS[t] === action ? t : null;
 }

@@ -13,6 +13,7 @@ export const CALCULATEUR: AppDef = {
     { id: 'calculs', labelKey: 'calc:menu.calculs', action: 'calculs' },
     { id: 'tarifs', labelKey: 'calc:menu.tarifs', action: 'tarifs' },
     { id: 'sans-valeur', labelKey: 'calc:menu.sansValeur', action: 'sans-valeur' },
+    { id: 'listes-prix', labelKey: 'calc:menu.listesPrix', action: 'listes-prix' },
     { id: 'reglages', labelKey: 'calc:menu.reglages', action: 'reglages' },
   ],
   loadScreens: () => import('./screens').then((x) => x.SCREENS),
@@ -20,6 +21,7 @@ export const CALCULATEUR: AppDef = {
     calculs: { titleKey: 'calc:menu.calculs', needs: ['calc.use'], views: [] },
     tarifs: { titleKey: 'calc:menu.tarifs', needs: ['calc.price'], views: [] },
     'sans-valeur': { titleKey: 'calc:menu.sansValeur', needs: ['calc.price', 'purchase_prices.view'], views: [] },
+    'listes-prix': { titleKey: 'calc:menu.listesPrix', needs: ['calc.price'], views: [] },
     reglages: { titleKey: 'calc:menu.reglages', needs: ['calc.price'], views: [] },
   },
 };
