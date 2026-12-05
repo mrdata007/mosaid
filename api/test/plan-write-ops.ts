@@ -511,6 +511,11 @@ export const PLAN_WRITE_OPS: readonly string[] = [
   'calc.apply_rates',
   'calc.price_base_use_rate',
   'calc.price_base_use_line',
+  // 1419-1420 supplier price lists
+  'calc.price_list_select',
+  'calc.price_list_use_line',
+  'calc.price_list_ensure',
+  'calc.price_list_upsert_row',
   'calc.to_quote',
   'calc.update_quote',
   'calc.detach_quote',
