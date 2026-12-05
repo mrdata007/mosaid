@@ -40,6 +40,7 @@ import { ErrorState, Loading } from '../../views/states/states';
 import { PartnerPicker } from '../partner-pick';
 import { QUOTE_PATH } from '../ventes/links';
 import { bpOf, centimesOf, chunkPatch, keyUnitValue, lineToPatch, linesOf, marginFigures, newLine, qtyShow, qtyText, type CalcLine, type CalcSection } from './logic';
+import { CalcPdfActions } from './pdf';
 import { NewVersionForm, ReasonNote, ResultTools } from './compare';
 import { PriceListPicker } from './pricelists';
 import { cat, DOT, money, NO, OK, PCT, Refusal, SP, StatusChip, useCalcWrite, useIsPhone, WARN } from './ui';
@@ -954,6 +955,7 @@ function QuoteStep({ e }: { e: CalcEstimate }) {
           <Link to={`${QUOTE_PATH}/${e.quoteId}`} className="o-btn">{t('editor.openQuote', { number: e.quoteNumber ?? t('editor.draftQuote') })}</Link>
         </p>
       )}
+      <CalcPdfActions estimateId={e.id} hasQuote={e.quoteId !== null} canPrice={e.canPrice} />
       {canQuote && !e.frozen && (!e.quoteId || e.quoteStatus === 'draft') && (
         <>
           {!e.quoteId && e.openQuoteIds.length > 0 && (

@@ -18,6 +18,7 @@ import { useLabel, usePermissions, type ViewProps } from '../../shell/context';
 import { ActivityClock } from '../list/ActivityClock';
 import { BuildingIcon, CaretDownIcon, InvoiceIcon, PersonIcon, PictureIcon, SalesIcon, StarIcon } from '../icons';
 import { Pager } from '../Pager';
+import { ProgressBar } from '../ProgressBar';
 import { showStubs } from '../replica';
 import { toListQuery } from '../search/model';
 import { Empty, ErrorState, Loading } from '../states/states';
@@ -50,6 +51,7 @@ function Card({ def, row, onOpen: openRecord }: { def: AnyKanban; row: never; on
   const onOpen = def.openPath ? () => void navigate(def.openPath!(row)) : openRecord;
   const amount = def.amount?.(row) ?? null;
   const badge = def.badge?.(row);
+  const bar = def.progress?.(row) ?? null;
   const keys = (e: KeyboardEvent) => {
     if (e.key === 'Enter' || e.key === ' ') {
       e.preventDefault();
@@ -125,6 +127,12 @@ function Card({ def, row, onOpen: openRecord }: { def: AnyKanban; row: never; on
           </span>
         )}
       </div>
+      {bar && (
+        <div className="o-kanban__progress">
+          <ProgressBar value={bar.bp} max={10000} label={bar.label} />
+          <bdi dir="ltr">{bar.text}</bdi>
+        </div>
+      )}
       <div className="o-kanban__line o-kanban__line--end">
         <span className="o-kanban__sub">
           <span dir="ltr">{def.subtitle(row)}</span>

@@ -26,6 +26,7 @@ import { Empty, ErrorState, Loading } from '../../views/states/states';
 import type { LabelKey } from '../registry';
 import { RefusalLine, todayIso, useActiveBankAccounts, useMoneyWrite } from './money';
 import './comptabilite.css';
+import './dashboard.css';
 
 type Dashboard = OpOutput<typeof accountingDashboard>;
 const k = (s: string) => `compta:dashboard.${s}` as LabelKey;
