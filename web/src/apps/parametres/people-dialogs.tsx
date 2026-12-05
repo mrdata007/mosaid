@@ -36,11 +36,14 @@ export function QrCode({ text, label }: { text: string; label: string }) {
   );
 }
 
-type EnrolStep = { kind: 'form' } | { kind: 'pin' } | { kind: 'done'; link: string };
+type EnrolStep = { kind: 'form' } | { kind: 'pin' } | { kind: 'done'; link: string; shortCode: string | null; shortAsked: boolean };
 
 /** 1086: a person proposed as the new owner cannot be reset, unlocked or given a device meanwhile. */
 const pendingTransferText = (t: (key: 'users.errors.ownerTransferPending') => string, e: unknown): string | undefined =>
   e instanceof ApiFailure && e.code === 'owner_transfer_pending' ? t('users.errors.ownerTransferPending') : undefined;
+
+/** 123456789012 -> "1234 5678 9012" (Western digits, read left to right). */
+export const groupShortCode = (code: string): string => code.replace(/(\d{4})(?=\d)/g, '$1 ');
 
 export function EnrolDialog({ rec, onClose }: { rec: Person; onClose: () => void }) {
   const { t } = useTranslation('parametres');
@@ -55,17 +58,23 @@ export function EnrolDialog({ rec, onClose }: { rec: Person; onClose: () => void
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<unknown>(null);
   const [pinError, setPinError] = useState<string | null>(null);
+  // #372: with the installable app on for the company (the session says so), the admin may ask for a typed
+  // 12-digit code too (optional, off by default); it is made by the same call and shown once, here only
+  const canTypeCode = session.pwa === 'on';
+  const [withShortCode, setWithShortCode] = useState(false);
+  const shortCodeId = useId();
   const sending = useRef(false);
 
   async function create() {
-    const body = CreateEnrolmentBody.safeParse({ forUserId: rec.userId, isShop: rec.isShopAccount, label });
+    const wantsShort = canTypeCode && withShortCode;
+    const body = CreateEnrolmentBody.safeParse({ forUserId: rec.userId, isShop: rec.isShopAccount, label, ...(wantsShort ? { withShortCode: true } : {}) });
     if (!body.success) {
       setFailure(new ApiFailure(0, 'invalid_input'));
       return;
     }
     try {
       const out = await request(() => session.transport.post('/v1/auth/enrolments', body.data), CreateEnrolmentAnswer, false);
-      setStep({ kind: 'done', link: enrolLink(out.code, window.location.origin) });
+      setStep({ kind: 'done', link: enrolLink(out.code, window.location.origin), shortCode: out.shortCode ?? null, shortAsked: wantsShort });
       void queryClient.invalidateQueries({ queryKey: [devicesList.name] });
     } catch (e) {
       // the server asks the admin's PIN again (step-up): ask it here, then make the code
@@ -118,6 +127,13 @@ export function EnrolDialog({ rec, onClose }: { rec: Person; onClose: () => void
           <div className="mo-admin__enrol-text">
             <p>{t('enrol.scan')}</p>
             <input className="o-field__input mo-admin__link" readOnly value={step.link} aria-label={t('enrol.link')} dir="ltr" onFocus={(e) => e.target.select()} />
+            {step.shortCode !== null && (
+              <>
+                <p>{t('enrol.shortCodeIntro')}</p>
+                <input className="o-field__input mo-admin__link mo-admin__short-code" readOnly value={groupShortCode(step.shortCode)} aria-label={t('enrol.shortCode')} dir="ltr" onFocus={(e) => e.target.select()} />
+              </>
+            )}
+            {step.shortCode === null && step.shortAsked && <p className="o-field__error" role="alert">{t('enrol.shortCodeOff')}</p>}
             <p className="o-settings__desc">{t('enrol.once', { minutes: ENROL_MINUTES })}</p>
             <p className="o-settings__desc">{t('enrol.neverSent')}</p>
           </div>
@@ -166,6 +182,14 @@ export function EnrolDialog({ rec, onClose }: { rec: Person; onClose: () => void
           <input id={labelId} className="o-field__input" value={label} maxLength={60} disabled={busy} onChange={(e) => setLabel(e.target.value)} />
         </div>
       </div>
+      {canTypeCode && (
+        <div className="o-field">
+          <label className="o-field__label" htmlFor={shortCodeId}>
+            <input id={shortCodeId} type="checkbox" checked={withShortCode} disabled={busy} onChange={(e) => setWithShortCode(e.target.checked)} /> {t('enrol.withShortCode')}
+          </label>
+          <p className="o-settings__desc">{t('enrol.withShortCodeHelp')}</p>
+        </div>
+      )}
       <p className="o-settings__desc">{t('enrol.neverSent')}</p>
       {failure !== null && <ErrorState error={failure} message={failure instanceof ApiFailure && failure.status === 403 ? t('enrol.forbidden') : pendingTransferText(t, failure)} />}
     </Dialog>

@@ -5,6 +5,7 @@ import { ApiFailure } from '../api/errors';
 import { AuthCard, AuthError } from './AuthCard';
 import { authErrorKey } from './messages';
 import { SetupPage } from './SetupPage';
+import { EnrolCodeForm } from './EnrolCodeForm';
 import { PasswordLoginForm, SignInAside, type AccessSheet } from './PasswordLoginPage';
 import { PIN_LENGTH, PinField } from './PinField';
 import { RecoverLink } from './RecoveryPage';
@@ -222,6 +223,7 @@ export function EnrolPage() {
 
 export function NoDevicePage() {
   const { t } = useTranslation('auth');
+  const s = useSession();
   const [sheet, setSheet] = useState<AccessSheet | null>(null);
   if (sheet) return <SetupPage sheet={sheet} onRestart={() => setSheet(null)} />;
   return (
@@ -229,6 +231,13 @@ export function NoDevicePage() {
       <p className="mo-auth__help">{t('noDevice.help')}</p>
       {/* 0193: the access sheet (first connection) or the person's own password (a new computer) */}
       <PasswordLoginForm onPrepare={setSheet} />
+      {/* #372: the typed 12-digit code the admin shows (only when the installable app is on) */}
+      {s.pwa === 'on' && (
+        <div className="mo-auth__more">
+          <p className="mo-auth__hint">{t('enrol.codeIntro')}</p>
+          <EnrolCodeForm />
+        </div>
+      )}
       <div className="mo-auth__more">
         <p className="mo-auth__hint">{t('noDevice.linkHelp')}</p>
         <RecoverLink variant="link" />
