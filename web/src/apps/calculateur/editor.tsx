@@ -645,7 +645,7 @@ function PurchasePicker({ e, l, onDone }: { e: CalcEstimate; l: CalcLine; onDone
                     <span>{p.supplierName ?? '—'}</span>
                     <bdi dir="ltr" className="o-calc-help">{p.docNumber ?? ''} {p.docDate ?? ''}</bdi>
                     <span className="o-calc-help">{p.description}</span>
-                    <bdi dir="ltr">{t('editor.purchaseLine', { qty: qtyShow(p.qty), unit: p.unitCode ?? '', price: money(Math.round(p.unitPriceHtPer100Centimes / 100)) })}</bdi>
+                    <bdi dir="ltr">{t(pp.data.costBasis === 'ttc' ? 'editor.purchaseLineTtc' : 'editor.purchaseLine', { qty: qtyShow(p.qty), unit: p.unitCode ?? '', price: money(Math.round(p.unitPriceHtPer100Centimes / 100)) })}</bdi>
                   </button>
                 </li>
               ))}

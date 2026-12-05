@@ -96,6 +96,7 @@
     "days": "{{n}} يوما",
     "noPurchase": "لم يتم العثور على أي شراء.",
     "purchaseLine": "{{qty}} {{unit}} بثمن {{price}} دون احتساب الرسوم",
+    "purchaseLineTtc": "{{qty}} {{unit}} بثمن {{price}} شامل الرسوم",
     "perUnit": "لكل {{unit}}",
     "applyRates": "وضع أسعاري على السطور",
     "quotePrice": "ثمن عرض السعر (دون احتساب الرسوم)",

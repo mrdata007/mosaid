@@ -135,6 +135,60 @@ describe('B3 stock value', () => {
     const own = await c.data<{ id: string; qtyOnHand: string | null }[]>('calc.items', owner(), { search: '' });
     expect(own.find((i) => i.id === cat.screw)!.qtyOnHand).toBe('100');
   });
+
+  it('a site-scoped person gets no CMUP figure: calc.items, calc.purchase_prices, calc.get; saving a line snapshots none', async () => {
+    // the ventes role holds calc.price and what it requires; sites.view makes it site-scoped (0171: not owner, no sites.view_all)
+    const grant = (code: string) => t.asAdmin((q) => q(`INSERT INTO role_permissions (company_id, role_id, permission_code) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING`, [A.companyId, A.roleIds.ventes, code]));
+    const revoke = (code: string) => t.asAdmin((q) => q(`DELETE FROM role_permissions WHERE company_id = $1 AND role_id = $2 AND permission_code = $3`, [A.companyId, A.roleIds.ventes, code]));
+    const id = await c.create(owner(), { templateKey: 'libre', title: 'Chantier', customerId: customer });
+    let e = await c.get(owner(), id);
+    // the owner ties line 0 to the screws (pieces): the stock gives a CMUP of 10 c a piece = 1 000 c per 100
+    await c.save(owner(), e, { lines: { upsert: [{ ...lineToPatch(e.lines[0]!), itemId: cat.screw, unit: 'piece', qtyTyped: '50' }], remove: [] } });
+    e = await c.get(owner(), id);
+    expect(e.lines[0]).toMatchObject({ unitCostCentimes: 1000, costSource: 'cmup' });
+    await grant('sites.view');
+    try {
+      // calc.items and calc.purchase_prices: no CMUP; the owner's snapshot is the owner's figure, not the site person's
+      const items = await c.data<{ id: string; costPer100Centimes: number | null; costSource: string | null }[]>('calc.items', tok('ventes'), { search: '' });
+      expect(items.find((i) => i.id === cat.screw)).toMatchObject({ costPer100Centimes: null, costSource: null });
+      const pp = await c.data<{ cmupPer100Centimes: number | null }>('calc.purchase_prices', tok('ventes'), { lineId: e.lines[0]!.id });
+      expect(pp.cmupPer100Centimes).toBeNull();
+      // calc.get: the owner's CMUP snapshot is not shown to the site-scoped person (unit cost, line cost), the source label is
+      const seen = await c.get(tok('ventes'), id);
+      expect(seen.lines[0]).toMatchObject({ unitCostCentimes: null, costCentimes: null, costSource: 'cmup' });
+      // saving a line as the site-scoped person: never the CMUP. With purchase_prices.view (an explicit price right) the
+      // last purchase price is the default; without it, a gap (« Coût manquant »)
+      const mine = await c.create(tok('ventes'), { templateKey: 'libre', title: 'Site', customerId: customer });
+      let g = await c.get(tok('ventes'), mine);
+      await c.save(tok('ventes'), g, { lines: { upsert: [{ ...lineToPatch(g.lines[0]!), itemId: cat.screw, unit: 'piece', qtyTyped: '50' }], remove: [] } });
+      g = await c.get(tok('ventes'), mine);
+      expect(g.lines[0]).toMatchObject({ unitCostCentimes: 1000, costSource: 'last_purchase' });
+      await revoke('purchase_prices.view');
+      try {
+        g = await c.get(tok('ventes'), mine);
+        await c.save(tok('ventes'), g, { lines: { upsert: [{ ...lineToPatch(g.lines[0]!), qtyTyped: '60' }], remove: [] } });
+        g = await c.get(tok('ventes'), mine);
+        const stored = await t.asAdmin((q) => q<{ cost_source: string | null }>('SELECT cost_source FROM calc_lines WHERE id = $1', [g.lines[0]!.id]));
+        expect(stored[0]!.cost_source).not.toBe('cmup');
+        const bare = await c.create(tok('ventes'), { templateKey: 'libre', title: 'Site 2', customerId: customer });
+        let n = await c.get(tok('ventes'), bare);
+        await c.save(tok('ventes'), n, { lines: { upsert: [{ ...lineToPatch(n.lines[0]!), itemId: cat.screw, unit: 'piece', qtyTyped: '50' }], remove: [] } });
+        n = await c.get(tok('ventes'), bare);
+        expect(n.lines[0]).toMatchObject({ unitCostCentimes: null, costSource: null, costMissing: true });
+      } finally {
+        await grant('purchase_prices.view');
+      }
+    } finally {
+      await revoke('sites.view');
+    }
+    // not site-scoped: calc.get shows the owner's snapshot, and the same save still takes the CMUP
+    expect((await c.get(tok('ventes'), id)).lines[0]).toMatchObject({ unitCostCentimes: 1000, costSource: 'cmup' });
+    const again = await c.create(tok('ventes'), { templateKey: 'libre', title: 'Hors site', customerId: customer });
+    let h = await c.get(tok('ventes'), again);
+    await c.save(tok('ventes'), h, { lines: { upsert: [{ ...lineToPatch(h.lines[0]!), itemId: cat.screw, unit: 'piece', qtyTyped: '50' }], remove: [] } });
+    h = await c.get(tok('ventes'), again);
+    expect(h.lines[0]).toMatchObject({ unitCostCentimes: 1000, costSource: 'cmup' });
+  });
 });
 
 describe('B4 abandon and Ventes', () => {

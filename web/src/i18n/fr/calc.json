@@ -92,6 +92,7 @@
     "days": "{{n}} jours",
     "noPurchase": "Aucun achat trouvé.",
     "purchaseLine": "{{qty}} {{unit}} à {{price}} HT",
+    "purchaseLineTtc": "{{qty}} {{unit}} à {{price}} TTC",
     "perUnit": "par {{unit}}",
     "applyRates": "Mettre mes tarifs sur les lignes",
     "quotePrice": "Prix du devis (HT)",
