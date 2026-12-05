@@ -9,8 +9,8 @@ import {
   type CompanyIndustry,
   type OpInput,
 } from '@erp/contract';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { useId, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+import { useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useApiClient, useOp } from '../api/query';
 import { CheckIcon } from '../views/icons';
@@ -21,7 +21,18 @@ import './onboarding.css';
  * "Votre métier": picture tiles, one tap each (it saves at once), several allowed, one main. A suggestion from the
  * demo request shows preselected until the owner confirms it. It only records what the owner says: it never sets a
  * sector, a pack or a plan feature.
+ *
+ * A tap shows at once (the choice is kept here until the server has it) and is never dropped while a save is still
+ * running: saves go one at a time, in order, and the taps made meanwhile are sent as ONE save with the latest full
+ * choice when the running one returns. A failed save puts back what the server holds and says so.
  */
+
+interface Draft {
+  industries: CompanyIndustry[];
+  primary: CompanyIndustry | null;
+  detail: string | null;
+}
+type SaveInput = OpInput<typeof companySetIndustry>;
 export function IndustryPicker() {
   const { t } = useTranslation('onboarding', { keyPrefix: 'industry' });
   const client = useApiClient();
@@ -29,16 +40,41 @@ export function IndustryPicker() {
   const current = useOp(companyIndustryGet, {});
   const detailId = useId();
   const [detailDraft, setDetailDraft] = useState<string>();
-  const save = useMutation({
-    mutationFn: (input: OpInput<typeof companySetIndustry>) => client.callOp(companySetIndustry, input),
-    onSuccess: async () => {
-      setDetailDraft(undefined);
-      await Promise.all([
-        cache.invalidateQueries({ queryKey: [companyIndustryGet.name] }),
-        cache.invalidateQueries({ queryKey: [onboardingStatus.name] }),
-      ]);
-    },
-  });
+  // What the screen shows until the server has caught up (null = show what the server holds).
+  const [draft, setDraft] = useState<Draft | null>(null);
+  const [saveState, setSaveState] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle');
+  const queued = useRef<SaveInput | null>(null);
+  const flushing = useRef(false);
+  const refresh = () =>
+    Promise.all([
+      cache.invalidateQueries({ queryKey: [companyIndustryGet.name] }),
+      cache.invalidateQueries({ queryKey: [onboardingStatus.name] }),
+    ]);
+  // One save at a time; whatever was tapped meanwhile waits in `queued` (only the latest full choice is kept).
+  const flush = async () => {
+    if (flushing.current) return;
+    flushing.current = true;
+    setSaveState('saving');
+    let failed = false;
+    try {
+      for (;;) {
+        while (queued.current) {
+          const input = queued.current;
+          queued.current = null;
+          await client.callOp(companySetIndustry, input);
+        }
+        await refresh();
+        if (!queued.current) break;
+      }
+    } catch {
+      failed = true;
+      queued.current = null;
+      await refresh().catch(() => undefined);
+    }
+    flushing.current = false;
+    setDraft(null);
+    setSaveState(failed ? 'error' : 'saved');
+  };
 
   if (current.isError) {
     return (
@@ -50,11 +86,12 @@ export function IndustryPicker() {
   }
   if (!current.data) return null;
 
-  const { industries: saved, primary: savedPrimary, detail: savedDetail, suggested } = current.data;
-  const pending = saved.length === 0 && suggested !== null;
-  const selected: readonly CompanyIndustry[] = pending ? [suggested] : saved;
-  const primary = pending ? suggested : savedPrimary;
-  const busy = save.isPending;
+  const { suggested } = current.data;
+  const shown: Draft = draft ?? { industries: current.data.industries, primary: current.data.primary, detail: current.data.detail };
+  const savedDetail = shown.detail;
+  const pending = draft === null && shown.industries.length === 0 && suggested !== null;
+  const selected: readonly CompanyIndustry[] = pending ? [suggested] : shown.industries;
+  const primary = pending ? suggested : shown.primary;
   const detailText = detailDraft ?? savedDetail ?? '';
   const parsedDetail = CompanyIndustryDetail.safeParse(detailText);
   const detailInvalid = detailText.trim() !== '' && !parsedDetail.success;
@@ -62,9 +99,12 @@ export function IndustryPicker() {
   const withAutre = selected.includes('autre');
 
   const commit = (industries: readonly CompanyIndustry[], main: CompanyIndustry | null, detail: string | null) => {
-    const input: OpInput<typeof companySetIndustry> = { industries: [...industries], primary: industries.length ? main : null };
+    const input: SaveInput = { industries: [...industries], primary: industries.length ? main : null };
     if (industries.includes('autre')) input.detail = detail;
-    save.mutate(input);
+    setDraft({ industries: [...industries], primary: input.primary ?? null, detail: industries.includes('autre') ? detail : null });
+    setDetailDraft(undefined);
+    queued.current = input;
+    void flush();
   };
   const keepDetail = () => (parsedDetail.success ? parsedDetail.data : savedDetail);
 
@@ -80,7 +120,7 @@ export function IndustryPicker() {
       {pending && (
         <div className="mo-industry__suggestion" role="status">
           <span>{t('suggested', { name: t(`item.${suggested}`) })}</span>
-          <button type="button" className="o-btn o-btn--primary mo-onboarding__button" disabled={busy} onClick={() => commit([suggested], suggested, null)}>
+          <button type="button" className="o-btn o-btn--primary mo-onboarding__button" onClick={() => commit([suggested], suggested, null)}>
             <CheckIcon /> {t('confirm')}
           </button>
         </div>
@@ -93,7 +133,6 @@ export function IndustryPicker() {
               className="mo-industry__tile"
               aria-pressed={selected.includes(code)}
               data-suggested={pending && code === suggested ? 'true' : undefined}
-              disabled={busy}
               onClick={() => toggle(code)}
             >
               <span className="mo-industry__picture"><IndustryIcon industry={code} /></span>
@@ -112,7 +151,7 @@ export function IndustryPicker() {
               type="button"
               className="o-btn o-btn--outline mo-onboarding__button"
               aria-pressed={code === primary}
-              disabled={busy || code === primary}
+              disabled={code === primary}
               onClick={() => commit(selected, code, keepDetail())}
             >
               {t(`item.${code}`)}
@@ -134,15 +173,15 @@ export function IndustryPicker() {
           <button
             type="button"
             className="o-btn o-btn--outline mo-onboarding__button"
-            disabled={busy || detailInvalid || !detailChanged}
+            disabled={detailInvalid || !detailChanged}
             onClick={() => commit(selected, primary, parsedDetail.success ? parsedDetail.data : null)}
           >
             {t('saveDetail')}
           </button>
         </div>
       )}
-      {save.isError && <p role="alert">{t('saveError')}</p>}
-      {save.isSuccess && !busy && saved.length > 0 && <p role="status" className="mo-industry__saved">{t('saved')}</p>}
+      {saveState === 'error' && <p role="alert">{t('saveError')}</p>}
+      {saveState === 'saved' && shown.industries.length > 0 && <p role="status" className="mo-industry__saved">{t('saved')}</p>}
     </div>
   );
 }
