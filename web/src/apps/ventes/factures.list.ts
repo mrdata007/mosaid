@@ -8,6 +8,7 @@ import { i18n } from '../../i18n';
 import { defineList, type BadgeTone } from '../../views/list/types';
 import type { Status } from '../../mosaid/Shape';
 import type { LabelKey } from '../registry';
+import { showStubs } from '../../views/replica';
 import { FacturesTabs } from './status-tabs';
 import { NewInvoiceDialog } from './factures.new';
 
@@ -54,7 +55,8 @@ export const FACTURES_LIST = defineList({
       { id: 'posted', labelKey: f('filters.posted'), group: 2 },
       { id: 'unpaid', labelKey: f('filters.unpaid'), group: 3 },
       { id: 'overdue', labelKey: f('filters.overdue'), group: 3 },
-      { id: 'paid', labelKey: f('filters.paid'), group: 3 },
+      // live build only: the replica filter menu stays as the reference
+      ...(showStubs() ? [] : [{ id: 'paid', labelKey: f('filters.paid'), group: 3 }]),
     ],
     groupBys: [
       { id: 'customer', labelKey: f('groupBy.customer') },

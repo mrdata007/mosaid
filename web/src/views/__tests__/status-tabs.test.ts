@@ -17,7 +17,8 @@ describe('status tabs', () => {
 
   it('selects Tous when no chip filter is active, keeping Mes devis', () => {
     const t = tabs(DEVIS_TABS);
-    expect(selectedTab(t, ['mine'])).toBe('all');
+    expect(selectedTab(t, ['mine'])).toBeNull();
+    expect(selectedTab(t, [])).toBe('all');
     expect(selectedTab(t, ['mine', 'sent'])).toBe('sent');
     expect(selectedTab(t, ['refused', 'expired'])).toBe('closed');
     expect(selectedTab(t, ['refused'])).toBeNull();
@@ -31,7 +32,7 @@ describe('status tabs', () => {
     const closed = applyTab(DEVIS_LIST.search, sent, t, t[4]!);
     expect(activeFilters(DEVIS_LIST.search, closed)).toEqual(['mine', 'refused', 'expired']);
     const all = applyTab(DEVIS_LIST.search, closed, t, t[0]!);
-    expect(activeFilters(DEVIS_LIST.search, all)).toEqual(['mine']);
+    expect(activeFilters(DEVIS_LIST.search, all)).toEqual([]);
   });
 
   it('factures chips: À payer then Payée', () => {

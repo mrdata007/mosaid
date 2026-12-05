@@ -17,6 +17,8 @@ export interface StatusTab {
 export function selectedTab(tabs: StatusTab[], active: string[]): string | null {
   const owned = new Set(tabs.flatMap((t) => t.filters));
   const on = active.filter((f) => owned.has(f));
+  // Tous = nothing filtered at all: with another filter on (Mes devis) it is not shown as selected
+  if (on.length === 0) return active.length === 0 ? (tabs.find((t) => t.filters.length === 0)?.id ?? null) : null;
   const hit = tabs.find((t) => t.filters.length === on.length && t.filters.every((f) => on.includes(f)));
   return hit ? hit.id : null;
 }
@@ -24,7 +26,8 @@ export function selectedTab(tabs: StatusTab[], active: string[]): string | null 
 /** The next search state when a chip is tapped (the caller puts the page back to 1). */
 export function applyTab(def: SearchDef, s: SearchState, tabs: StatusTab[], tab: StatusTab): SearchState {
   const owned = new Set(tabs.flatMap((t) => t.filters));
-  const kept = activeFilters(def, s).filter((f) => !owned.has(f));
+  // Tous clears every filter; a status chip keeps the others
+  const kept = tab.filters.length === 0 ? [] : activeFilters(def, s).filter((f) => !owned.has(f));
   return { ...s, filters: [...kept, ...tab.filters] };
 }
 
