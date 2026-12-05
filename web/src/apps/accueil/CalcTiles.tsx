@@ -73,6 +73,7 @@ export function CalcTiles() {
       {cell('calcWaiting', <ClockIcon />, t('calcTiles.waiting'), formatNumber0(s.waitingCount), s.waitingCentimes !== null ? [lineOf('waitingAmount', t('calcTiles.waitingAmount'), s.waitingCentimes)] : [])}
       {s.winRateBp !== null &&
         cell('calcWinRate', <StarIcon />, t('calcTiles.winRate'), percent(s.winRateBp), [
+          lineOf('winWindow', t('calcTiles.winWindow', { months: s.windowMonths })),
           lineOf('winCount', t('calcTiles.winCount', { won: s.wonCount, decided: s.decidedCount })),
           ...(s.winRateAmountBp !== null ? [lineOf('winAmount', t('calcTiles.winAmount', { rate: percent(s.winRateAmountBp) }), s.wonCentimes)] : []),
         ])}

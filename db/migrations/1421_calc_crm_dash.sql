@@ -147,8 +147,10 @@ END $$;
 -- the calculations and their live quotes: nothing is stored twice. No « à chiffrer » figure (no such field exists).
 --   open      draft or quoted (a calculation, or its quote still a draft)
 --   waiting   quote sent, no answer yet
---   won/lost  quote accepted / refused (decided = won + lost; expired and cancelled are not an answer)
---   winRate   won / decided by count, and by amount (HT) with calc.price; null while nothing is decided
+--   won/lost  quote accepted / refused DURING THE LAST 12 MONTHS (decided = won + lost; expired and cancelled are not an
+--             answer). The day of the answer is the quote's own status change in the audit log (quotes carry no
+--             decision date column); open and waiting are not windowed.
+--   winRate   won / decided by count, and by amount (HT) with calc.price; null while nothing is decided in the window
 CREATE FUNCTION app.calc_stats() RETURNS jsonb
   LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = app, public, pg_temp AS $$
 DECLARE
@@ -161,13 +163,17 @@ BEGIN
   SELECT count(*) AS total,
          count(*) FILTER (WHERE z.st IN ('draft', 'quoted')) AS open_n,
          count(*) FILTER (WHERE z.st = 'sent') AS waiting_n,
-         count(*) FILTER (WHERE z.st = 'won') AS won_n,
-         count(*) FILTER (WHERE z.st = 'lost') AS lost_n,
+         count(*) FILTER (WHERE z.st = 'won' AND z.decided_at >= now() - interval '12 months') AS won_n,
+         count(*) FILTER (WHERE z.st = 'lost' AND z.decided_at >= now() - interval '12 months') AS lost_n,
          coalesce(sum(z.ht) FILTER (WHERE z.st = 'sent'), 0) AS waiting_ht,
-         coalesce(sum(z.ht) FILTER (WHERE z.st = 'won'), 0) AS won_ht,
-         coalesce(sum(z.ht) FILTER (WHERE z.st = 'lost'), 0) AS lost_ht
+         coalesce(sum(z.ht) FILTER (WHERE z.st = 'won' AND z.decided_at >= now() - interval '12 months'), 0) AS won_ht,
+         coalesce(sum(z.ht) FILTER (WHERE z.st = 'lost' AND z.decided_at >= now() - interval '12 months'), 0) AS lost_ht
     INTO r
-    FROM (SELECT app._calc_status(e.state, q.status::text) AS st, q.ht_centimes AS ht
+    FROM (SELECT app._calc_status(e.state, q.status::text) AS st, q.ht_centimes AS ht,
+                 coalesce((SELECT max(a.at) FROM public.audit_log a
+                            WHERE a.company_id = e.company_id AND a.table_name = 'quotes' AND a.row_id = q.id::text AND a.action = 'update'
+                              AND a.new_row ->> 'status' = q.status::text AND a.old_row ->> 'status' IS DISTINCT FROM q.status::text),
+                          q.created_at) AS decided_at
             FROM public.calc_estimates e
             LEFT JOIN public.calc_quote_links k ON k.estimate_id = e.id AND k.detached_at IS NULL
             LEFT JOIN public.quotes q ON q.company_id = e.company_id AND q.id = k.quote_id
@@ -175,7 +181,7 @@ BEGIN
              AND e.version = (SELECT max(e2.version) FROM public.calc_estimates e2 WHERE e2.company_id = e.company_id AND e2.root_id = e.root_id)) z;
   RETURN jsonb_build_object(
     'total', r.total, 'openCount', r.open_n, 'waitingCount', r.waiting_n, 'wonCount', r.won_n, 'lostCount', r.lost_n,
-    'decidedCount', r.won_n + r.lost_n,
+    'decidedCount', r.won_n + r.lost_n, 'windowMonths', 12,
     'winRateBp', CASE WHEN r.won_n + r.lost_n > 0 THEN round(10000.0 * r.won_n / (r.won_n + r.lost_n))::integer END,
     'waitingCentimes', CASE WHEN v_money THEN r.waiting_ht END,
     'wonCentimes', CASE WHEN v_money THEN r.won_ht END,

@@ -1,0 +1,17 @@
+# Daily purge of dead AI connector rows (0098 app.purge_oauth, as erp_migrator): authorization requests and codes
+# expired more than a day ago, dead tokens, DCR clients unused for 30 days, stale CIMD cache rows. Live
+# connections and rotated refresh tokens (kept so a replay still kills the connection) stay. Prints counts only.
+# Started by mosaid-purge-oauth.timer. By hand: deploy/mosaid.sh purge-oauth [--days N]
+# A failure alerts the phone through mosaid-alert@ (same as the backup); there is no heartbeat row for this job.
+[Unit]
+Description=Mosaid daily purge of dead AI connector (OAuth) rows
+Requires=docker.service
+After=docker.service mosaid.service
+OnFailure=mosaid-alert@%n.service
+
+[Service]
+Type=oneshot
+Environment=MOSAID_ENV_FILE=/etc/mosaid/mosaid.env
+WorkingDirectory=@MOSAID_DIR@
+ExecStart=@MOSAID_DIR@/deploy/mosaid.sh purge-oauth
+TimeoutStartSec=15min

@@ -176,10 +176,12 @@ describe('plan', () => {
     expect(await planState(C.companyId)).toBe('active');
   });
 
-  it('QA STOP 2 F2: leaving active (trial or locked) is admin only, recorded; exploitation keeps trial -> trial / active', async () => {
+  it('QA STOP 2 F2: leaving active (trial or locked) is admin only, recorded; 1392: so is trial -> active; exploitation keeps trial -> trial', async () => {
     const C = await seedCompany(t, 'Abonnée HTTP');
     expect((await post('plan', explCookie, body('plan', { trialDays: 15 }), C.companyId)).status).toBe(200);
-    expect((await post('plan', explCookie, body('plan', { state: 'active', trialDays: null }), C.companyId)).status).toBe(200);
+    // 1392: trial -> active by hand ("free for ever") is admin only too
+    expect(await post('plan', explCookie, body('plan', { state: 'active', trialDays: null }), C.companyId)).toMatchObject({ status: 403, body: { code: 'forbidden_role' } });
+    expect((await post('plan', admCookie, body('plan', { state: 'active', trialDays: null }), C.companyId)).status).toBe(200);
     for (const over of [{ state: 'trial', trialDays: 1 }, { state: 'locked', trialDays: null }]) {
       const b = body('plan', over);
       expect(await post('plan', explCookie, b, C.companyId), JSON.stringify(over)).toMatchObject({ status: 403, body: { code: 'forbidden_role' } });

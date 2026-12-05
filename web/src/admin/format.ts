@@ -31,6 +31,14 @@ export function formatUsd(micro: number): string {
   return new Intl.NumberFormat(ADMIN_LOCALE, { style: 'currency', currency: 'USD', minimumFractionDigits: 2 }).format(micro / 1_000_000);
 }
 
+/** Integer centimes -> '1 078,80 DH' (comma before the centimes, narrow no-break space between thousands, as the app shows money). */
+export function formatDh(centimes: number): string {
+  if (!Number.isSafeInteger(centimes)) throw new RangeError('money must be integer centimes');
+  const parts = new Intl.NumberFormat(ADMIN_LOCALE, { minimumFractionDigits: 2, maximumFractionDigits: 2, useGrouping: true }).formatToParts(centimes / 100);
+  const n = parts.map((p) => (p.type === 'group' ? '\u202f' : p.type === 'decimal' ? ',' : p.type === 'minusSign' ? '-' : p.value)).join('');
+  return `${n}\u00a0DH`;
+}
+
 export function formatCount(n: number): string {
   return new Intl.NumberFormat(ADMIN_LOCALE).format(n);
 }

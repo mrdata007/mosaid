@@ -47,7 +47,7 @@ const seller = () => tok(A, 'ventes');
 const nocrm = () => tok(A, 'achats');
 
 type Calc = { id: string; version: number; title: string; customerId: string | null; status: string; quoteId: string | null; quoteNumber: string | null; priceCentimes: number | null; frozen: boolean; templateKey: string | null };
-type Stats = { total: number; openCount: number; waitingCount: number; wonCount: number; lostCount: number; decidedCount: number; winRateBp: number | null;
+type Stats = { total: number; openCount: number; waitingCount: number; wonCount: number; lostCount: number; decidedCount: number; windowMonths: number; winRateBp: number | null;
   waitingCentimes: number | null; wonCentimes: number | null; decidedCentimes: number | null; winRateAmountBp: number | null };
 
 const card = async (token: string, name: string, extra: object = {}) => (await c.data<{ id: string }>('opportunities.create', token, { clientEventId: randomUUID(), name, ...extra })).id;
@@ -298,12 +298,18 @@ describe('plan gating', () => {
 
 describe('calc.stats: the Accueil tiles', () => {
   const stats = (token: string) => c.data<Stats>('calc.stats', token, {});
+  // the audit log refuses updates (immutable_row): the test moves the day of the answer with the triggers off
+  const backdate = (quoteId: string, ago: string) =>
+    t.asAdmin(async (q) => {
+      await q(`SET LOCAL session_replication_role = replica`);
+      await q(`UPDATE audit_log SET at = now() - $2::interval WHERE table_name = 'quotes' AND row_id = $1 AND action = 'update' AND new_row ->> 'status' = 'accepted'`, [quoteId, ago]);
+    });
   const sOwner = () => tok(S, 'owner');
   const sSeller = () => tok(S, 'ventes');
   const hts: Record<string, number> = {};
 
   it('an empty company answers zeros and no rate', async () => {
-    expect(await stats(sOwner())).toEqual({ total: 0, openCount: 0, waitingCount: 0, wonCount: 0, lostCount: 0, decidedCount: 0, winRateBp: null,
+    expect(await stats(sOwner())).toEqual({ total: 0, openCount: 0, waitingCount: 0, wonCount: 0, lostCount: 0, decidedCount: 0, windowMonths: 12, winRateBp: null,
       waitingCentimes: 0, wonCentimes: 0, decidedCentimes: 0, winRateAmountBp: null });
   });
 
@@ -356,6 +362,20 @@ describe('calc.stats: the Accueil tiles', () => {
     const q2 = (await c.data<{ quoteId: string }>('calc.to_quote', sOwner(), { clientEventId: randomUUID(), id: v2, revision: g.revision })).quoteId;
     await c.op('quotes.confirm', sOwner(), { quoteId: q2 });
     expect(await stats(sOwner())).toMatchObject({ total: before.total + 1, wonCount: before.wonCount + 1, lostCount: before.lostCount, openCount: before.openCount, decidedCount: before.decidedCount + 1 });
+  });
+
+  it('only the answers of the last 12 months count in the win rate: an older answer drops out, open and waiting are not windowed', async () => {
+    const before = await stats(sOwner());
+    const old = await priced(S, 31000, { cust: customerS, title: 'Ancien gagné' });
+    const qo = await toQuote(S, old);
+    await c.op('quotes.confirm', sOwner(), { quoteId: qo });
+    expect(await stats(sOwner())).toMatchObject({ wonCount: before.wonCount + 1, decidedCount: before.decidedCount + 1, windowMonths: 12 });
+    // the answer was given 13 months ago (the quote's status change in the audit log is the day of the answer)
+    await backdate(qo, '13 months');
+    expect(await stats(sOwner())).toMatchObject({ wonCount: before.wonCount, decidedCount: before.decidedCount, winRateBp: before.winRateBp, total: before.total + 1 });
+    // 11 months ago: still in
+    await backdate(qo, '11 months');
+    expect(await stats(sOwner())).toMatchObject({ wonCount: before.wonCount + 1, decidedCount: before.decidedCount + 1 });
   });
 
   it('calc.use sees the same counts and no amount; another company sees none of this', async () => {

@@ -19,7 +19,7 @@ import { percent } from '../CalcTiles';
 
 type Stats = ReturnType<typeof calcStats.output.parse>;
 const STATS: Stats = {
-  total: 9, openCount: 3, waitingCount: 2, wonCount: 2, lostCount: 1, decidedCount: 3, winRateBp: 6667,
+  total: 9, openCount: 3, waitingCount: 2, wonCount: 2, lostCount: 1, decidedCount: 3, windowMonths: 12, winRateBp: 6667,
   waitingCentimes: 412_500, wonCentimes: 5_500_000, decidedCentimes: 12_000_000, winRateAmountBp: 4583,
 };
 const COUNTS_ONLY: Stats = { ...STATS, waitingCentimes: null, wonCentimes: null, decidedCentimes: null, winRateAmountBp: null };
@@ -57,6 +57,7 @@ describe('Accueil: Calculateur tiles', () => {
     expect(tile('calcWaiting')!.textContent).toContain('2');
     expect(tile('calcWinRate')!.textContent).toContain(percent(6667));
     expect(tile('calcWinRate')!.textContent).toContain('2 gagnés sur 3 décidés');
+    expect(tile('calcWinRate')!.textContent).toContain('12 derniers mois');
     // counts only: not one amount, not the amount rate
     expect(document.querySelector('[data-calc-tiles]')!.textContent).not.toMatch(/DH|Montant/);
     expect(tile('calcOpen')!.querySelector('a')!.getAttribute('href')).toBe('/a/calculateur/calculs');
@@ -107,6 +108,6 @@ describe('Accueil: Calculateur tiles', () => {
     expect(tile('calcOpen')!.textContent).toContain('حسابات قيد الإنجاز');
     expect(tile('calcWaiting')!.textContent).toContain('عروض أثمان بانتظار الرد');
     expect(tile('calcWinRate')!.textContent).toContain('نسبة عروض الأثمان المقبولة');
-    expect(tile('calcWinRate')!.textContent).not.toMatch(/gagnés|décidés/);
+    expect(tile('calcWinRate')!.textContent).not.toMatch(/gagnés|décidés|mois/);
   });
 });

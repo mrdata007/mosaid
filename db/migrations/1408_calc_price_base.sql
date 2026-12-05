@@ -26,6 +26,8 @@ CREATE TABLE public.calc_price_base_rows (
   max_centimes    bigint CHECK (max_centimes >= 0),
   level           text NOT NULL CHECK (level IN ('reference', 'estimation')),
   date_label      text NOT NULL,
+  -- amounts HT (default), TTC (pump price, toll: shown « TTC », never used as a cost or a rate), or none (wages)
+  tax             text NOT NULL DEFAULT 'ht' CHECK (tax IN ('ht', 'ttc', 'none')),
   provider        text NOT NULL CHECK (provider IN ('citurbarea', 'convxa', 'official', 'press')),
   -- shown to users only for official / CONVXA / press rows; NULL for CITURBAREA (decision above)
   public_source   text,
@@ -80,7 +82,7 @@ BEGIN
                jsonb_build_object('key', m.key, 'label', coalesce(l.fr, m.key), 'labelAr', coalesce(l.ar, l.fr, m.key), 'family', NULL, 'unit', m.unit,
                  'minCentimes', round(m.p25_per100::numeric / 100)::bigint, 'medianCentimes', round(m.median_per100::numeric / 100)::bigint,
                  'maxCentimes', round(m.p75_per100::numeric / 100)::bigint, 'level', 'clients', 'date', m.computed_at::date::text,
-                 'nOwners', m.n_companies, 'source', NULL, 'rateKey', m.key, 'rateCentimes', round(m.median_per100::numeric / 100)::bigint) AS x
+                 'nOwners', m.n_companies, 'tax', 'ht', 'source', NULL, 'rateKey', m.key, 'rateCentimes', round(m.median_per100::numeric / 100)::bigint) AS x
           FROM public.calc_market_refs m
           LEFT JOIN LATERAL app._calc_rate_label(m.key) l ON true
          WHERE m.n_companies >= 5
@@ -90,7 +92,7 @@ BEGIN
         SELECT 2, r.label,
                jsonb_build_object('key', r.key, 'label', r.label, 'labelAr', r.label, 'family', r.family, 'unit', r.unit,
                  'minCentimes', r.min_centimes, 'medianCentimes', r.median_centimes, 'maxCentimes', r.max_centimes, 'level', r.level,
-                 'date', r.date_label, 'nOwners', NULL, 'source', r.public_source, 'rateKey', r.rate_key,
+                 'date', r.date_label, 'nOwners', NULL, 'tax', r.tax, 'source', r.public_source, 'rateKey', r.rate_key,
                  'rateCentimes', CASE WHEN r.rate_factor IS NOT NULL THEN round(r.median_centimes * r.rate_factor)::bigint END)
           FROM public.calc_price_base_rows r
           JOIN public.calc_price_base_switches w ON w.provider = r.provider AND w.enabled
@@ -168,7 +170,7 @@ BEGIN
   IF NOT FOUND THEN
     RAISE EXCEPTION 'not_found';
   END IF;
-  IF app._calc_unit_norm(l.unit) IS DISTINCT FROM app._calc_unit_norm(r.unit) THEN
+  IF r.tax = 'ttc' OR app._calc_unit_norm(l.unit) IS DISTINCT FROM app._calc_unit_norm(r.unit) THEN
     RAISE EXCEPTION 'invalid_event';
   END IF;
   UPDATE public.calc_lines

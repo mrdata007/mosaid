@@ -165,6 +165,10 @@ services:
       WEB_APP_URL: ${WEB_APP_URL:-https://${APP_DOMAIN}}
       # MCP plan (M4): empty = no MCP / OAuth route. Read by the API once the MCP slice is merged.
       MCP_PUBLIC_URL: ${MCP_PUBLIC_URL:-}
+      # Where the consent screen lives (the web app). Needed as soon as MCP_PUBLIC_URL is set: the API refuses to start
+      # (config_invalid) without it. Not read while MCP_PUBLIC_URL is empty. Do NOT pass MCP_REDIRECT_URIS /
+      # MCP_CIMD_HOSTS here as ${VAR:-}: an empty string is not "unset", it would empty the lists; the code has the defaults.
+      MCP_CONSENT_URL: ${MCP_CONSENT_URL:-https://${APP_DOMAIN}/connecteurs/autoriser}
       # Marchés AI: Claude API key. Empty = the AI routes answer 503 ai_unavailable (no paid call).
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
       # Inbox reader (0200/0219) and voice chat (0225): off by default. GEMINI_API_KEY is needed for
@@ -252,6 +256,18 @@ services:
       PIN_PEPPER: ${PIN_PEPPER:-}
       # The address printed on the access sheets, as for api and migrate (QA STOP 4 S4-2).
       WEB_APP_URL: ${WEB_APP_URL:-https://${APP_DOMAIN:?set APP_DOMAIN in the env file}}
+      # RISMA's legal identity printed on the invoices it issues to its clients (paid subscriptions, 1391/1392). No payment
+      # can be recorded while RISMA_RC, RISMA_ICE or RISMA_IF is empty (never an invented number). Address, city and capital
+      # default to what mosaid.ma publishes; patente and CNSS are optional and printed when set.
+      RISMA_RC: ${RISMA_RC:-}
+      RISMA_RC_CITY: ${RISMA_RC_CITY:-}
+      RISMA_ICE: ${RISMA_ICE:-}
+      RISMA_IF: ${RISMA_IF:-}
+      RISMA_ADDRESS: ${RISMA_ADDRESS:-}
+      RISMA_CITY: ${RISMA_CITY:-}
+      RISMA_CAPITAL: ${RISMA_CAPITAL:-}
+      RISMA_PATENTE: ${RISMA_PATENTE:-}
+      RISMA_CNSS: ${RISMA_CNSS:-}
       LOG_LEVEL: ${LOG_LEVEL:-info}
     tmpfs: [/tmp]
     read_only: true

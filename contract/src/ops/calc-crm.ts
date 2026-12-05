@@ -43,7 +43,7 @@ const Bp = z.number().int().min(0).max(10000);
 
 /**
  * calc.use. The latest version of every job counts once. open = draft or quote still a draft; waiting = quote sent;
- * won / lost = quote accepted / refused; winRate = won / decided (null while nothing is decided), by count and, with
+ * won / lost = quote accepted / refused in the last 12 months; winRate = won / decided (null while nothing is decided), by count and, with
  * calc.price, by amount (the quotes' HT). Every amount is null without calc.price.
  */
 export const calcStats = defineOp({
@@ -56,6 +56,8 @@ export const calcStats = defineOp({
     wonCount: Count,
     lostCount: Count,
     decidedCount: Count,
+    /** won / lost / decided and the win rates count the answers of the last windowMonths months (12). */
+    windowMonths: z.number().int().min(1),
     winRateBp: Bp.nullable(),
     waitingCentimes: z.number().int().nullable(),
     wonCentimes: z.number().int().nullable(),

@@ -85,7 +85,7 @@ describe('wall: grants, definer, _require first', () => {
              pg_get_userbyid(p.proowner) AS owner, p.prosecdef AS definer
         FROM pg_proc p
        WHERE p.oid IN ('staff.record_heartbeat(text,boolean,text)'::regprocedure, 'staff._mask_phone(text)'::regprocedure,
-                       'staff._company_status(app.plan_state,date)'::regprocedure, 'staff._company_people(uuid)'::regprocedure,
+                       'staff._company_status(app.plan_state,date,date)'::regprocedure, 'staff._company_people(uuid)'::regprocedure,
                        'staff._job_period(text)'::regprocedure, 'auth.report_server_flags(boolean,boolean,boolean,text)'::regprocedure)
        ORDER BY 1`);
     expect(rows).toHaveLength(6);
@@ -193,7 +193,7 @@ describe('T19: status mapping follows app._plan_access', () => {
     );
     expect(rows).toHaveLength(7);
     const truth = await t.db.query<{ id: string; a: string }>(
-      `SELECT id::text AS id, app._plan_access(plan_state, trial_ends_on, app._casablanca_day(now())) AS a FROM public.companies WHERE name LIKE 'T19 %'`,
+      `SELECT id::text AS id, app._plan_access(plan_state, trial_ends_on, app._casablanca_day(now()), grace_until) AS a FROM public.companies WHERE name LIKE 'T19 %'`,
     );
     for (const r of rows) {
       const label = r.name.slice(4);
@@ -252,9 +252,9 @@ describe('company_get: metadata and masked phones; T18 reveal', () => {
     expect(r.aiBudget).toEqual({ limitMicroUsd: 25000000, monthSpentMicroUsd: 0 });
     expect((r.planEvents as { toState: string; note: string }[])[0]).toMatchObject({ toState: 'trial', note: 'prolongé pour essai' });
     expect(Object.keys(r).sort()).toEqual(
-      ['access', 'activeLogins', 'activeUsers', 'aiBudget', 'aiSwitches', 'bytesUsed', 'constructionPack', 'createdAt', 'extraAiDocs', 'id', 'industries',
-        'lastActivityDay', 'maxLogins', 'monthlyAiDocs', 'name', 'people', 'planEvents', 'planState', 'planTier', 'quotaBytes', 'sectors',
-        'status', 'trialEndsOn', 'usedAiDocs'].sort(),
+      ['access', 'activeLogins', 'activeUsers', 'aiBudget', 'aiSwitches', 'billing', 'bytesUsed', 'constructionPack', 'createdAt', 'extraAiDocs',
+        'graceUntil', 'id', 'industries', 'lastActivityDay', 'maxLogins', 'monthlyAiDocs', 'name', 'paidUntil', 'people', 'planEvents', 'planState',
+        'planTier', 'quotaBytes', 'sectors', 'status', 'trialEndsOn', 'usedAiDocs'].sort(),
     );
   });
 

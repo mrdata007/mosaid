@@ -36,6 +36,7 @@ const seatColumns: Record<string, 'null' | 'filtered'> = {
 // satisfy each one: say how. Checks that only read actor columns stay true because copy_id keeps NULL as NULL.
 const checkDecisions: Record<string, string> = {
   'companies.companies_ai_consent_version_check': 'version, by and at are all NULL together',
+  'companies.companies_paid_dates': 'paid_until and grace_until are both NULL (a copy never carries a subscription); the check allows it',
   'companies.companies_portal_code_format': 'portal_code is NULL; the check allows it',
   'companies.companies_text_chat_notice': 'text_chat is set false in the same row as the notice, by and at going NULL',
   'companies.companies_text_chat_notice_check': 'notice is NULL',

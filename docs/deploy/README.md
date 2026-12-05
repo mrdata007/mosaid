@@ -456,6 +456,13 @@ CIN d'un ouvrier parti, les envois jamais rattachés ; jamais un papier comptabl
   manifest diff + `rclone delete`, or `rclone sync` of the Drive copy), and keep old database dumps
   only as long as the keeping periods allow.
 
+**Purge des connecteurs IA / AI connector purge** (0098, `app.purge_oauth`) : chaque nuit à 01:50 (`mosaid-purge-oauth.timer` ->
+`deploy/mosaid.sh purge-oauth [--days N]`, N >= 7, 30 par défaut). Supprime seulement des lignes mortes : demandes et codes expirés depuis plus
+d'un jour, jetons morts, clients enregistrés jamais utilisés depuis N jours. Une connexion vivante n'est jamais touchée. En cas d'échec,
+l'unité `OnFailure` envoie l'alerte téléphone (comme la sauvegarde) ; pas de ligne « heartbeat » pour cette tâche. Installé et activé par
+`deploy/install.sh` ; sur un serveur déjà installé : relancer `install.sh` ou `systemctl enable --now mosaid-purge-oauth.timer`.
+*Dead rows only; live connections are never touched. A failure alerts the phone through `mosaid-alert@`.*
+
 **Purge des imports / imports purge** (0195) : **à mettre en place avant la mise en service des
 imports** — toutes les heures, `npm run purge-imports` (api, connexion de migration
 `DATABASE_ADMIN_URL`). Efface les cellules des fichiers importés au plus tard 24 h après l'envoi

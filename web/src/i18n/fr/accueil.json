@@ -230,6 +230,7 @@
     "waiting": "Devis en attente de réponse",
     "waitingAmount": "Montant HT en attente",
     "winRate": "Devis gagnés",
+    "winWindow": "Sur les {{months}} derniers mois",
     "winCount": "{{won}} gagnés sur {{decided}} décidés",
     "winAmount": "Montant HT gagné ({{rate}})"
   }
