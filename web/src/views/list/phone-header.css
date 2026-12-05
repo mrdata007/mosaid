@@ -1,0 +1,36 @@
+/* Phone list header on ONE row: Nouveau, search, view control. The pager sits under the rows. */
+@media (width < 48em) {
+  .o-list-view > .o-cp {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    column-gap: var(--o-cp-gap);
+  }
+
+  .o-list-view > .o-cp .o-breadcrumbs {
+    display: none;
+  }
+
+  .o-list-view > .o-cp .o-cp__start {
+    grid-column: 1;
+    grid-row: 1;
+  }
+
+  .o-list-view > .o-cp .o-cp__middle {
+    grid-column: 2;
+    grid-row: 1;
+  }
+
+  .o-list-view > .o-cp .o-cp__end {
+    grid-column: 3;
+    grid-row: 1;
+    justify-content: flex-end;
+  }
+
+  .o-list-view > .o-cp .o-cp__end .o-switcher {
+    margin-inline-start: 0;
+  }
+
+  .o-pager--footer {
+    justify-content: space-between;
+    padding: var(--o-cp-gap) var(--o-cp-pad-inline);
+  }
+}
