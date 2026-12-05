@@ -29,15 +29,20 @@ export const StaffRole = z.enum(STAFF_ROLES);
 /** Codes the admin program answers besides the generic ones (invalid_input, not_found, ...). */
 export const ADMIN_CODES = [
   'already_converted',
+  // 1391 / 1392 (paid subscriptions)
+  'amount_mismatch',
   'bad_credentials',
   'bad_origin',
   'busy',
+  'company_locked',
+  'duplicate_payment',
   'forbidden_ip',
   'forbidden_role',
   'invalid_event',
   'invalid_input',
   'invalid_phone',
   'internal',
+  'no_plan_choice',
   'no_session',
   'not_found',
   'other_company',
@@ -48,6 +53,11 @@ export const ADMIN_CODES = [
   // 1360: an ICE already converted / an e-mail already on an account, and the reason does not say so
   'reason_must_mention',
   'same_phone',
+  // 1392: no invoice while RISMA's RC / ICE / IF are not set; no payment on a test company
+  'seller_identity_incomplete',
+  'test_company',
+  // 1393: « Corriger la date payé jusqu'au » on a company that has no payment yet
+  'no_payment_yet',
   'too_large',
 ] as const;
 export type AdminCode = (typeof ADMIN_CODES)[number];
@@ -172,13 +182,16 @@ export const AdminStaffDisableBody = AdminWriteBase;
 /** Company status from app._plan_access (no stored column): suspended = locked. */
 export const COMPANY_STATUSES = ['trial', 'read_only', 'blocked', 'active', 'locked'] as const;
 export const CompanyStatus = z.enum(COMPANY_STATUSES);
+/** 1390: billing filters of the companies list (a paid company whose paid_until is past, or ends in 10 days or less). */
+export const COMPANY_BILLING_FILTERS = ['overdue', 'due_soon'] as const;
+export const CompanyBilling = z.enum(COMPANY_BILLING_FILTERS);
 
 const Day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 
 /** GET /admin/v1/companies?search=&status=&page= (50 per page, newest first). */
 export const AdminCompaniesQuery = z.strictObject({
   search: z.string().trim().max(100).refine(noNul).optional(),
-  status: CompanyStatus.optional(),
+  status: z.enum([...COMPANY_STATUSES, ...COMPANY_BILLING_FILTERS]).optional(),
   page: z.coerce.number().int().min(1).max(10_000).default(1),
 });
 
@@ -203,6 +216,10 @@ export const AdminCompanyRow = z.strictObject({
   monthlyAiDocs: z.number().int(),
   extraAiDocs: z.number().int(),
   usedAiDocs: z.number().int(),
+  // 1390 (paid subscriptions): the last day paid, the last day of full access, and the billing flag. Optional for older answers.
+  paidUntil: Day.nullable().optional(),
+  graceUntil: Day.nullable().optional(),
+  billing: CompanyBilling.nullable().optional(),
 });
 export const AdminCompaniesAnswer = z.strictObject({ rows: z.array(AdminCompanyRow), total: z.number().int() });
 
@@ -576,4 +593,96 @@ export const AdminSleepingOwnersAnswer = z.strictObject({
       memberSince: z.string(),
     }),
   ),
+});
+
+// ---------------------------------------------------------------------------------------------
+// Paid subscriptions — 1390 / 1391 (ships after the release). Role admin writes; any staff reads. Amounts are in
+// centimes (HT from the price grid, VAT 20 %, TTC). The invoice is the RISMA invoice of one payment (PDF).
+// ---------------------------------------------------------------------------------------------
+
+/** The approved rule: quarterly in advance, or yearly (12 months for the price of 10). Monthly is not offered. */
+export const SUBSCRIPTION_PERIODS = ['quarterly', 'yearly'] as const;
+export const SubscriptionPeriod = z.enum(SUBSCRIPTION_PERIODS);
+export const SUBSCRIPTION_PHASES = ['none', 'pending', 'paid', 'grace', 'read_only', 'blocked'] as const;
+export const SubscriptionPhase = z.enum(SUBSCRIPTION_PHASES);
+
+/**
+ * POST /admin/v1/companies/:id/plan-choice — admin: the plan tier and the period the company chose. amountHtCentimes null =
+ * the price of the grid; a lower agreed price needs discountReason (3-120 characters, printed on the invoice as « Remise »).
+ */
+export const AdminPlanChoiceBody = AdminWriteBase.extend({
+  tier: PlanTier,
+  period: SubscriptionPeriod,
+  amountHtCentimes: z.number().int().min(1).max(100_000_000).nullable().default(null),
+  discountReason: z.string().trim().min(3).max(120).refine(noNul).nullable().default(null),
+});
+
+/** POST /admin/v1/companies/:id/paid-until — admin: « Corriger la date payé jusqu'au » (the last day paid; the grace restarts at +10 days). */
+export const AdminSetPaidUntilBody = AdminWriteBase.extend({ paidUntil: Day });
+
+/** A payment reference as the bank statement shows it: 3-40 characters, letters, digits, space . _ / -. */
+export const PAYMENT_REFERENCE_RE = /^[A-Za-z0-9][A-Za-z0-9 ._/-]{2,39}$/;
+
+/** POST /admin/v1/companies/:id/payment — admin: « Paiement reçu ». The amount is the TTC amount of the chosen plan. reference null = the one given to the client. */
+export const AdminPaymentBody = AdminWriteBase.extend({
+  receivedOn: Day,
+  amountTtcCentimes: z.number().int().min(1).max(100_000_000),
+  reference: z.string().trim().regex(PAYMENT_REFERENCE_RE).nullable().default(null),
+});
+
+/** POST /admin/v1/companies/:id/grace — admin: « Prolonger la grâce » by 1 to 30 days. */
+export const AdminGraceBody = AdminWriteBase.extend({ days: z.number().int().min(1).max(30) });
+
+export const AdminSubscriptionPlan = z.strictObject({
+  planTier: PlanTier,
+  planLabel: z.string(),
+  period: SubscriptionPeriod,
+  status: z.enum(['pending', 'active']),
+  /** The price of the grid; amountHtCentimes is what is charged (lower with a discountReason). */
+  listHtCentimes: z.number().int(),
+  discountReason: z.string().nullable(),
+  amountHtCentimes: z.number().int(),
+  vatBp: z.number().int(),
+  vatCentimes: z.number().int(),
+  amountTtcCentimes: z.number().int(),
+  /** The reference the client writes on his next transfer. */
+  paymentRef: z.string(),
+  chosenAt: z.string(),
+});
+export const AdminSubscriptionPayment = z.strictObject({
+  id: z.uuid(),
+  receivedOn: Day,
+  reference: z.string(),
+  planTier: PlanTier,
+  planLabel: z.string(),
+  period: SubscriptionPeriod,
+  periodStart: Day,
+  periodEnd: Day,
+  listHtCentimes: z.number().int(),
+  discountReason: z.string().nullable(),
+  htCentimes: z.number().int(),
+  vatCentimes: z.number().int(),
+  ttcCentimes: z.number().int(),
+  invoiceNumber: z.string(),
+  invoiceDate: Day,
+  recordedAt: z.string(),
+});
+/** GET /admin/v1/companies/:id/subscription */
+export const AdminSubscriptionAnswer = z.strictObject({
+  companyId: z.uuid(),
+  planState: PlanState,
+  access: PlanAccess,
+  paidUntil: Day.nullable(),
+  graceUntil: Day.nullable(),
+  billing: CompanyBilling.nullable(),
+  phase: SubscriptionPhase,
+  /** The company has an ICE in its legal details (a business client without one loses its VAT deduction: warn before the payment). */
+  buyerHasIce: z.boolean(),
+  /** A test copy: no payment can be recorded. */
+  testCompany: z.boolean(),
+  priceGrid: z.array(z.strictObject({ planTier: PlanTier, quarterlyHtCentimes: z.number().int(), yearlyHtCentimes: z.number().int() })),
+  subscription: AdminSubscriptionPlan.nullable(),
+  payments: z.array(AdminSubscriptionPayment),
+  /** The RISMA identity printed on the invoice is complete (RC, ICE, IF set in the program's environment): no payment can be recorded otherwise. */
+  invoiceIdentityComplete: z.boolean(),
 });

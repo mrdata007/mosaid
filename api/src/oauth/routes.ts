@@ -100,6 +100,11 @@ function tokenAnswer(reply: FastifyReply, t: Issued) {
   });
 }
 
+/** True when the request carries client credentials of any kind (assertion, secret, Basic header). */
+function sendsClientAuth(req: FastifyRequest, b: Params): boolean {
+  return b.client_assertion !== undefined || b.client_assertion_type !== undefined || b.client_secret !== undefined || req.headers.authorization !== undefined;
+}
+
 export function registerOAuthRoutes(app: FastifyInstance, deps: OAuthDeps): void {
   const { mcp } = deps;
   const perIp = { rateLimit: { max: deps.ipMax, timeWindow: 60_000 } };
@@ -157,6 +162,9 @@ export function registerOAuthRoutes(app: FastifyInstance, deps: OAuthDeps): void
   app.post('/oauth/token', { config: perIp }, async (req: FastifyRequest, reply: FastifyReply) => {
     const b = singleParams(req.body);
     if (!b || !(req.headers['content-type'] ?? '').startsWith('application/x-www-form-urlencoded')) return oauthError(reply, 400, 'invalid_request');
+    // Every client here is public (PKCE): our metadata offers only `none`. A client that sends a secret
+    // or a signed assertion (e.g. a ChatGPT private_key_jwt) is outside that list: refused, never trusted.
+    if (sendsClientAuth(req, b)) return oauthError(reply, 401, 'invalid_client', 'client authentication method not supported');
     const clientId = b.client_id ?? '';
     const resource = b.resource ?? null;
     if (resource !== null && resource !== mcp.resource) return oauthError(reply, 400, 'invalid_target');

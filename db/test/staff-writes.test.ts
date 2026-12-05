@@ -201,7 +201,7 @@ describe('T20: one journal row per write, same transaction', () => {
     const C = await seedCompany(t, 'Raison SARL');
     const before = await company(C.companyId);
     const e = randomUUID();
-    expect(await codeOf(write('set_plan_once', expl, e, C.companyId, ['active', null], 'court'))).toBe('invalid_input');
+    expect(await codeOf(write('set_plan_once', adm, e, C.companyId, ['active', null], 'court'))).toBe('invalid_input');
     expect(await company(C.companyId)).toEqual(before);
     expect(await planEvents(C.companyId)).toHaveLength(0);
     expect(await eventRows(e)).toHaveLength(0);
@@ -215,7 +215,7 @@ describe('T20: one journal row per write, same transaction', () => {
       CREATE TRIGGER t20_fail BEFORE INSERT ON staff.audit_log FOR EACH ROW EXECUTE FUNCTION public.t20_fail();`);
     try {
       const e1 = randomUUID();
-      expect(await codeOf(write('set_plan_once', expl, e1, C.companyId, ['active', null]))).toBe('t20_forced');
+      expect(await codeOf(write('set_plan_once', adm, e1, C.companyId, ['active', null]))).toBe('t20_forced');
       const e2 = randomUUID();
       expect(await codeOf(write('set_construction_pack_once', expl, e2, C.companyId, [false]))).toBe('t20_forced');
       expect(await eventRows(e1)).toHaveLength(0);
@@ -292,12 +292,12 @@ describe('T23: reason', () => {
 });
 
 describe('plan: roles for lock / unlock, the rules of app.admin_set_plan', () => {
-  it('exploitation: trial extension and active; NOT lock; admin: lock and unlock; exploitation cannot touch a locked company', async () => {
+  it('exploitation: trial extension (active is admin since 1392); NOT lock; admin: lock and unlock; exploitation cannot touch a locked company', async () => {
     const C = await seedCompany(t, 'Suspendue SARL');
     const id = C.companyId;
     await write('set_plan_once', expl, randomUUID(), id, ['trial', 60]);
     expect(await company(id)).toMatchObject({ plan_state: 'trial' });
-    await write('set_plan_once', expl, randomUUID(), id, ['active', null]);
+    await write('set_plan_once', adm, randomUUID(), id, ['active', null]); // 1392: trial -> active by hand is admin only
     const lockEvent = randomUUID();
     expect(await codeOf(write('set_plan_once', expl, lockEvent, id, ['locked', null]))).toBe('forbidden_role');
     expect(await auditRows(lockEvent)).toHaveLength(0);
@@ -313,11 +313,12 @@ describe('plan: roles for lock / unlock, the rules of app.admin_set_plan', () =>
     expect((await planEvents(id)).map((e) => e.to_state)).toEqual(['trial', 'active', 'locked', 'active']);
   });
 
-  it('QA STOP 2 F2: leaving active (to trial or locked) is admin only; exploitation keeps trial -> trial and trial -> active', async () => {
+  it('QA STOP 2 F2: leaving active (to trial or locked) is admin only; exploitation keeps trial -> trial; trial -> active is admin (1392)', async () => {
     const C = await seedCompany(t, 'Payante SARL');
     const id = C.companyId;
     await write('set_plan_once', expl, randomUUID(), id, ['trial', 10]);
-    await write('set_plan_once', expl, randomUUID(), id, ['active', null]);
+    expect(await codeOf(write('set_plan_once', expl, randomUUID(), id, ['active', null]))).toBe('forbidden_role'); // 1392
+    await write('set_plan_once', adm, randomUUID(), id, ['active', null]);
     for (const args of [['trial', 1], ['trial', null], ['locked', null]]) {
       const e = randomUUID();
       expect(await codeOf(write('set_plan_once', expl, e, id, args)), JSON.stringify(args)).toBe('forbidden_role');
@@ -359,7 +360,7 @@ describe('plan: roles for lock / unlock, the rules of app.admin_set_plan', () =>
 
   it('bad values -> invalid_input; unknown company -> not_found', async () => {
     for (const args of [['suspended', null], ['active', 7], ['trial', 0], ['trial', 366]]) {
-      expect(await codeOf(write('set_plan_once', expl, randomUUID(), co.companyId, args)), JSON.stringify(args)).toBe('invalid_input');
+      expect(await codeOf(write('set_plan_once', adm, randomUUID(), co.companyId, args)), JSON.stringify(args)).toBe('invalid_input');
     }
     expect(await codeOf(write('set_plan_once', expl, randomUUID(), randomUUID(), ['active', null]))).toBe('not_found');
     for (const fn of NEW_FNS.filter((f) => f !== 'set_plan_once')) {

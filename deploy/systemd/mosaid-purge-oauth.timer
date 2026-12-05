@@ -1,0 +1,11 @@
+# Every night at 01:50 server time (Africa/Casablanca), after the demo-requests purge (01:45) and before the 02:30 backup.
+[Unit]
+Description=Mosaid daily purge of dead AI connector rows
+
+[Timer]
+OnCalendar=*-*-* 01:50:00
+RandomizedDelaySec=10min
+Persistent=true
+
+[Install]
+WantedBy=timers.target

@@ -43,13 +43,22 @@ describe('step-up windows', () => {
   });
 
   it('the admin rights ops are account security too (PIN review ruling)', () => {
-    for (const name of ['people.set_role', 'roles.set_permissions', 'roles.create', 'roles.set_active', 'people.create', 'people.create_shop', 'people.set_active', 'devices.revoke', 'company.set_ai_connectors', 'people.issue_credentials', 'company.owner_transfer_request', 'company.owner_transfer_confirm']) {
+    for (const name of ['people.set_role', 'roles.set_permissions', 'roles.create', 'roles.set_active', 'people.create', 'people.create_shop', 'people.set_active', 'devices.revoke', 'company.set_ai_connectors', 'company.set_ai_drafts', 'people.issue_credentials', 'company.owner_transfer_request', 'company.owner_transfer_confirm']) {
       expect([name, ACCOUNT_STEP_UP_OPS.has(name)]).toEqual([name, true]);
     }
     // PIN reduction 2026-12-04: the safe direction asks no PIN at all (withdrawing an unused code, cancelling a pending transfer)
     for (const name of ['enrolments.cancel', 'company.owner_transfer_cancel']) {
       expect([name, ACCOUNT_STEP_UP_OPS.has(name), (REGISTRY.get(name) ?? INTERNAL_REGISTRY.get(name))?.op.stepUp]).toEqual([name, false, false]);
     }
+  });
+
+  it('F4 (MCP go-live review): the "Brouillons autorisés" switch needs a PIN typed in the last 5 minutes, not the 60-minute window', () => {
+    expect(REGISTRY.get('company.set_ai_drafts')?.op.stepUp).toBe(true);
+    expect(ACCOUNT_STEP_UP_OPS.has('company.set_ai_drafts')).toBe(true);
+    expect(gate(session(4), 'company.set_ai_drafts')).toBe('ok');
+    expect(gate(session(6), 'company.set_ai_drafts')).toBe('pin_required');
+    // 30-minute-old PIN, window renewed by a business op a minute ago: still asked again
+    expect(gate(session(30, 1), 'company.set_ai_drafts')).toBe('pin_required');
   });
 
   it('a business renewal never counts for account ops; it does for business ops', () => {

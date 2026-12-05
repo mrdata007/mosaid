@@ -95,6 +95,9 @@ export const nullFields: Record<string, string[]> = {
     'text_chat_at',
     // W5-7 (1250): a test copy starts with portal off and no public portal_code (avoids unique clash).
     'portal_code',
+    // 1390: a test copy never carries the live company's subscription dates (they would make it read-only after its grace)
+    'paid_until',
+    'grace_until',
   ],
   // Payroll C2: the day rate is written from the pay terms (real pay); a test copy never carries it.
   employees: ['user_id', 'day_rate_centimes'],

@@ -119,15 +119,9 @@ async function checkPage(b, url, out, lang) {
   // The English overview has no request dialog: its buttons open demo.html.
   if ((await p.locator('#demo').count()) > 0) {
   await p.click('a.nav__cta, .nav__cta a'); await p.waitForTimeout(300);
-  ok('demo dialog opens', await p.isVisible('#demo'));
-  await p.fill('#demo input[name=nom]', 'Test'); await p.fill('#demo input[name=entreprise]', 'Exemple SARL');
-  await p.route('mailto:*', (r) => { r.abort(); });
-  p.on('framenavigated', () => {});
-  const mailUrl = await p.evaluate(() => new Promise((resolveForm) => {
-    const form = document.getElementById('demo-form');
-    const f = new FormData(form); resolveForm('nom=' + f.get('nom') + ';entreprise=' + f.get('entreprise'));
-  }));
-  ok('demo form collects its fields', mailUrl.includes('Exemple SARL'));
+  ok('demo dialog opens on the chat (one question, its field focused)', (await p.isVisible('#demo .chat')) && (await p.evaluate(() => document.activeElement && document.activeElement.id)) === 'cf-entreprise');
+  await p.fill('#cf-entreprise', 'Exemple SARL'); await p.keyboard.press('Enter'); await p.waitForTimeout(200);
+  ok('demo chat moves to the next question (ICE)', ((await p.textContent('#chat-q')) || '').includes('ICE'));
   await p.keyboard.press('Escape'); await p.waitForTimeout(200);
   ok('dialog closes with Escape', !(await p.isVisible('#demo')));
   }
