@@ -48,6 +48,17 @@
 --    "unknown": it may have left, never sent twice, retries a provider refusal 3 times) and auth.activation_outbox_done
 --    (records sent_at / send_error on the link: the admin screens read "Envoyé / Non envoyé" from them; "En attente"
 --    while the row is pending).
+-- Fable review of #382 (all applied here):
+--   F1  app._issue_credentials (0625, restated) revokes the seat's live link: a sheet made from Paramètres or the CLI
+--       kills it too, not only staff.issue_sheet_once.
+--   F2  resend_activation_once takes the same advisory lock as the reminder job (no unique_violation 500 on a race).
+--   F3  wherever a link dies (used, revoked by a re-send, a sheet, 5 wrong tries, a reminder replacing it, its expiry)
+--       its pending outbox row is closed and the sealed token erased (auth._activation_close_outbox / _sweep_expired),
+--       whether or not a sender is running.
+--   F4  the re-send audit row names the seat (owner / member).
+--   Q1  (lead decision) the DATABASE refuses an owner link when the request says requester_is_owner = false, and a
+--       set-up-person link when it says true ('owner_link_refused'); for a request that never said, the choice of Ali's
+--       screen is RECORDED on the request in the same transaction (journal: requesterIsOwnerRecorded).
 -- Migration range of this work: 1380-1389.
 
 -- ---------------------------------------------------------------------------------------------
@@ -143,6 +154,27 @@ CREATE FUNCTION auth._activation_live(l auth.activation_links) RETURNS boolean
        AND NOT EXISTS (SELECT 1 FROM public.memberships o WHERE o.user_id = l.user_id AND o.company_id <> l.company_id)
   $$;
 
+-- F3: close the pending outbox rows of a seat whose link is no longer usable (used or revoked): the sealed token is erased
+-- at once, whether or not a sender is running. Internal.
+CREATE FUNCTION auth._activation_close_outbox(p_user uuid) RETURNS void
+  LANGUAGE sql VOLATILE SECURITY DEFINER
+  SET search_path = auth, public, pg_temp
+  AS $$
+    UPDATE auth.activation_outbox o SET done_at = now(), sealed_token = NULL, outcome = 'skipped'
+      FROM auth.activation_links l
+     WHERE l.id = o.link_id AND l.user_id = p_user AND o.done_at IS NULL AND (l.used_at IS NOT NULL OR l.revoked_at IS NOT NULL)
+  $$;
+
+-- F3: the same for a link that ran out (its reminder / link mail has nothing left to open). Internal.
+CREATE FUNCTION auth._activation_sweep_expired() RETURNS void
+  LANGUAGE sql VOLATILE SECURITY DEFINER
+  SET search_path = auth, public, pg_temp
+  AS $$
+    UPDATE auth.activation_outbox o SET done_at = now(), sealed_token = NULL, outcome = 'skipped'
+      FROM auth.activation_links l
+     WHERE l.id = o.link_id AND o.done_at IS NULL AND o.kind <> 'expired' AND l.expires_at <= now()
+  $$;
+
 -- ---------------------------------------------------------------------------------------------
 -- 3. The person's side (EXECUTE: app_auth)
 -- ---------------------------------------------------------------------------------------------
@@ -202,6 +234,7 @@ CREATE FUNCTION auth.redeem_activation(p_token_hash text, p_phone text, p_secret
     IF NOT FOUND OR c.phone_e164 IS NULL OR p_phone IS NULL OR c.phone_e164 <> p_phone THEN
       IF n >= 5 THEN
         UPDATE auth.activation_links x SET revoked_at = now(), revoked_reason = 'tries' WHERE x.id = l.id;
+        PERFORM auth._activation_close_outbox(l.user_id);
         RETURN QUERY SELECT 'dead'::text, NULL::text, NULL::text;
       ELSE
         RETURN QUERY SELECT 'wrong_phone'::text, NULL::text, NULL::text;
@@ -245,6 +278,7 @@ CREATE FUNCTION auth.redeem_activation(p_token_hash text, p_phone text, p_secret
     PERFORM auth._event(l.company_id, l.user_id, v_dev, 'account_activated', NULL);
     PERFORM auth._notify_admins(l.company_id, l.user_id, 'account_activated', NULL);
     UPDATE auth.activation_links x SET used_at = now() WHERE x.id = l.id;
+    PERFORM auth._activation_close_outbox(l.user_id);
     RETURN QUERY SELECT 'ok'::text, l.email, (SELECT u.display_name FROM public.users u WHERE u.id = l.user_id);
   END
   $$;
@@ -394,6 +428,58 @@ CREATE OR REPLACE FUNCTION app.admin_create_company_one_seat(
   END
   $$;
 
+-- F1: app._issue_credentials (0625 body) + the seat's live activation link dies with the new sheet (one way in at a time):
+-- the sheet of Paramètres (people.issue_credentials), the CLI and the staff sheet all go through here.
+CREATE OR REPLACE FUNCTION app._issue_credentials(p_company uuid, p_user_id uuid, p_pw_hash text, p_days integer, p_by uuid)
+  RETURNS TABLE (phone_e164 text, expires_at timestamptz)
+  LANGUAGE plpgsql VOLATILE SECURITY DEFINER
+  SET search_path = app, public, pg_temp
+  AS $$
+  #variable_conflict use_column
+  DECLARE
+    v_phone text;
+    v_until timestamptz;
+  BEGIN
+    IF p_company IS NULL OR p_user_id IS NULL OR p_days IS NULL OR p_days < 1 OR p_days > 7 OR NOT auth._pw_hash_ok(p_pw_hash) THEN
+      RAISE EXCEPTION 'invalid_event';
+    END IF;
+    IF NOT EXISTS (SELECT 1 FROM public.memberships m JOIN public.users u ON u.id = m.user_id
+                    WHERE m.company_id = p_company AND m.user_id = p_user_id AND m.active AND u.active) THEN
+      RAISE EXCEPTION 'not_found';
+    END IF;
+    IF EXISTS (SELECT 1 FROM public.users u WHERE u.id = p_user_id AND u.is_shop_account) THEN
+      RAISE EXCEPTION 'invalid_event';
+    END IF;
+    PERFORM app._refuse_other_company(p_company, p_user_id);
+    SELECT c.phone_e164 INTO v_phone FROM auth.credentials c WHERE c.user_id = p_user_id FOR UPDATE;
+    IF v_phone IS NULL THEN
+      RAISE EXCEPTION 'phone_missing';
+    END IF;
+    v_until := now() + make_interval(days => p_days);
+    UPDATE auth.credentials c
+       SET pw_hash = p_pw_hash, pw_set_at = now(), pw_temporary = true, pw_expires_at = v_until,
+           pw_failed_count = 0, pw_locked_until = NULL, pw_lock_count = 0,
+           -- BUG-001 (retest 2026-11-26): the new holder chooses his own PIN at first sign-in. The PIN and its salt go
+           -- together (CHECK (pin_hash IS NULL) = (pin_salt IS NULL)); its lock counters go with it.
+           pin_hash = NULL, pin_salt = NULL, pin_set_at = NULL,
+           failed_count = 0, locked_at = NULL, locked_until = NULL, lock_count = 0
+     WHERE c.user_id = p_user_id;
+    -- 1380 (Fable F1): the sheet replaces a live activation link of this seat, and the link's pending mail is closed
+    UPDATE auth.activation_links l SET revoked_at = now(), revoked_reason = 'sheet'
+     WHERE l.user_id = p_user_id AND l.used_at IS NULL AND l.revoked_at IS NULL;
+    PERFORM auth._activation_close_outbox(p_user_id);
+    -- A new sheet means a possible new holder (Ali 2026-11-26): every session of this person ends now, PIN-confirmed
+    -- phones included (as _forget_pin does, 0041). Their enrolled devices stay and unlock again once the new PIN is chosen.
+    UPDATE auth.sessions s SET revoked_at = now() WHERE s.user_id = p_user_id AND s.revoked_at IS NULL;
+    -- Browsers of an earlier sheet or password, not confirmed by a PIN yet, are revoked too.
+    UPDATE public.enrolled_devices d SET revoked_at = now()
+      FROM auth.device_secrets ds
+     WHERE ds.device_id = d.id AND d.user_id = p_user_id AND d.revoked_at IS NULL AND ds.confirm_until IS NOT NULL;
+    PERFORM auth._event(p_company, p_user_id, NULL, 'credentials_issued', p_by);
+    RETURN QUERY SELECT v_phone, v_until;
+  END
+  $$;
+
 -- ---------------------------------------------------------------------------------------------
 -- 5. staff.create_company_once v3: the link instead of the sheet
 -- ---------------------------------------------------------------------------------------------
@@ -435,6 +521,8 @@ CREATE FUNCTION staff.create_company_once(p_token_hash text, p_event uuid, p_nam
     v_link_user uuid;
     v_link_id uuid := gen_random_uuid();
     v_link_until timestamptz;
+    v_owner_choice boolean;
+    v_recorded boolean := false;
   BEGIN
     r := staff._event_begin(p_event, 'create_company', h, v);
     IF r IS NOT NULL THEN
@@ -473,6 +561,20 @@ CREATE FUNCTION staff.create_company_once(p_token_hash text, p_event uuid, p_nam
       END IF;
       IF d_company IS NOT NULL THEN
         RAISE EXCEPTION 'already_converted';
+      END IF;
+      -- 1380 (lead decision on #382, Fable Q1): the link goes to the REQUEST'S mailbox, so the seat it opens must be the
+      -- requester's own: an owner link only when the request says he is the owner (or never said: Ali's screen choice is
+      -- recorded below), a set-up-person link only when it says he is not. Anything else: refused, nothing made.
+      IF v_link THEN
+        v_owner_choice := v_one OR p_link_to = 'owner';
+        IF d_is_owner IS NOT NULL AND d_is_owner IS DISTINCT FROM v_owner_choice THEN
+          RAISE EXCEPTION 'owner_link_refused';
+        END IF;
+        IF d_is_owner IS NULL THEN
+          UPDATE public.demo_requests d SET requester_is_owner = v_owner_choice WHERE d.id = p_demo_request;
+          d_is_owner := v_owner_choice;
+          v_recorded := true;
+        END IF;
       END IF;
       -- 1360: a known ICE or e-mail goes through only when the written reason says so, as a WHOLE word (Fable F1:
       -- the prefilled reason carries the company name, and "Services" / "Office" must not count as "ICE")
@@ -542,7 +644,8 @@ CREATE FUNCTION staff.create_company_once(p_token_hash text, p_event uuid, p_nam
                          -- ids and a date only: never the address, the phone or the token
                          || CASE WHEN v_link THEN jsonb_build_object('activationLinkId', v_link_id, 'activationUserId', v_link_user,
                                                                       'activationExpiresAt', v_link_until)
-                                 ELSE '{}'::jsonb END,
+                                 ELSE '{}'::jsonb END
+                         || CASE WHEN v_recorded THEN jsonb_build_object('requesterIsOwnerRecorded', v_owner_choice) ELSE '{}'::jsonb END,
                          p_event);
     r := jsonb_build_object('companyId', x.company_id, 'ownerUserId', x.owner_user_id, 'adminUserId', x.admin_user_id,
                             'trialEndsOn', x.trial_ends_on, 'demoRequestId', p_demo_request);
@@ -580,6 +683,7 @@ CREATE FUNCTION staff.resend_activation_once(p_token_hash text, p_event uuid, p_
     v_email text := nullif(lower(btrim(coalesce(p_email, ''))), '');
     v_id uuid := gen_random_uuid();
     v_until timestamptz;
+    v_owner boolean;
   BEGIN
     r := staff._event_begin(p_event, 'resend_activation', h, v);
     IF r IS NOT NULL THEN
@@ -595,8 +699,12 @@ CREATE FUNCTION staff.resend_activation_once(p_token_hash text, p_event uuid, p_
                     WHERE m.company_id = p_company AND m.user_id = p_user AND m.active AND u.active AND NOT u.is_shop_account) THEN
       RAISE EXCEPTION 'not_found';
     END IF;
-    -- serialise two clicks on the same seat
+    -- F2: the reminder job's lock first (a reminder made meanwhile is seen by the revoke below, no unique_violation), then two
+    -- clicks on the same seat one after the other
+    PERFORM pg_advisory_xact_lock(hashtextextended('activation_job', 1380));
     PERFORM 1 FROM public.memberships m WHERE m.company_id = p_company AND m.user_id = p_user FOR UPDATE;
+    SELECT ro.is_owner INTO v_owner FROM public.memberships m JOIN public.company_roles ro ON ro.company_id = m.company_id AND ro.id = m.role_id
+     WHERE m.company_id = p_company AND m.user_id = p_user;
     IF NOT auth._activation_seat_open(p_user)
        OR EXISTS (SELECT 1 FROM public.memberships o WHERE o.user_id = p_user AND o.company_id <> p_company) THEN
       RAISE EXCEPTION 'already_activated';
@@ -612,12 +720,14 @@ CREATE FUNCTION staff.resend_activation_once(p_token_hash text, p_event uuid, p_
     END IF;
     UPDATE auth.activation_links x SET revoked_at = now(), revoked_reason = 'replaced'
      WHERE x.user_id = p_user AND x.used_at IS NULL AND x.revoked_at IS NULL;
+    PERFORM auth._activation_close_outbox(p_user);
     v_until := now() + make_interval(days => p_days);
     INSERT INTO auth.activation_links (id, chain_id, kind, token_hash, company_id, user_id, email, expires_at, made_by)
       VALUES (v_id, v_id, 'resend', p_link_hash, p_company, p_user, coalesce(v_email, prev.email), v_until, v);
     INSERT INTO auth.activation_outbox (kind, link_id, sealed_token) VALUES ('link', v_id, p_link_sealed);
     PERFORM staff._audit('staff', v, 'company.activation_resend', p_company, p_user::text, p_reason, NULL,
-                         jsonb_build_object('userId', p_user, 'activationLinkId', v_id, 'activationExpiresAt', v_until,
+                         jsonb_build_object('userId', p_user, 'seat', CASE WHEN v_owner THEN 'owner' ELSE 'member' END,
+                                            'activationLinkId', v_id, 'activationExpiresAt', v_until,
                                             'addressChanged', v_email IS NOT NULL AND v_email IS DISTINCT FROM prev.email),
                          p_event);
     r := jsonb_build_object('companyId', p_company, 'userId', p_user, 'expiresAt', v_until);
@@ -629,7 +739,7 @@ CREATE FUNCTION staff.resend_activation_once(p_token_hash text, p_event uuid, p_
   END
   $$;
 
--- 0209 + one line: an access sheet revokes the seat's live link.
+-- 0209 restated (the sheet itself now revokes the seat's live link, in app._issue_credentials).
 CREATE OR REPLACE FUNCTION staff.issue_sheet_once(p_token_hash text, p_event uuid, p_company uuid, p_user uuid, p_pw_hash text,
                                                   p_days integer, p_reason text) RETURNS jsonb
   LANGUAGE plpgsql VOLATILE SECURITY DEFINER
@@ -667,9 +777,7 @@ CREATE OR REPLACE FUNCTION staff.issue_sheet_once(p_token_hash text, p_event uui
     IF x.phone_e164 IS NULL THEN
       RAISE EXCEPTION 'not_found';
     END IF;
-    -- 1380: one way in at a time: the sheet replaces a live activation link of this seat
-    UPDATE auth.activation_links l SET revoked_at = now(), revoked_reason = 'sheet'
-     WHERE l.user_id = p_user AND l.used_at IS NULL AND l.revoked_at IS NULL;
+    -- 1380: one way in at a time: app._issue_credentials (restated above, F1) already ended the seat's live activation link
     PERFORM staff._audit('staff', v, 'company.issue_sheet', p_company, p_user::text, p_reason, NULL,
                          jsonb_build_object('userId', p_user, 'seat', CASE WHEN v_owner THEN 'owner' ELSE 'member' END,
                                             'sheetExpiresAt', x.expires_at),
@@ -767,10 +875,15 @@ CREATE FUNCTION staff._activation_due() RETURNS TABLE (link_id uuid, kind text, 
   $$;
 
 CREATE FUNCTION staff.activation_job_due() RETURNS TABLE (link_id uuid, kind text, company_name text)
-  LANGUAGE sql STABLE SECURITY DEFINER
+  LANGUAGE plpgsql VOLATILE SECURITY DEFINER
   SET search_path = staff, pg_temp
   AS $$
-    SELECT d.link_id, d.kind, d.company_name FROM staff._activation_due() d ORDER BY d.expires_at, d.link_id LIMIT 50
+  #variable_conflict use_column
+  BEGIN
+    -- F3: a link that ran out has nothing left for its pending mail to open: close the row, erase the sealed token
+    PERFORM auth._activation_sweep_expired();
+    RETURN QUERY SELECT d.link_id, d.kind, d.company_name FROM staff._activation_due() d ORDER BY d.expires_at, d.link_id LIMIT 50;
+  END
   $$;
 
 -- A reminder: still due (re-checked under the lock) -> the old link ends, a NEW link of the same chain (same expiry)
@@ -801,6 +914,7 @@ CREATE FUNCTION staff.activation_job_remind(p_link uuid, p_kind text, p_hash tex
       RETURN;
     END IF;
     UPDATE auth.activation_links x SET revoked_at = now(), revoked_reason = 'replaced' WHERE x.id = old.id;
+    PERFORM auth._activation_close_outbox(old.user_id);
     INSERT INTO auth.activation_links (id, chain_id, kind, token_hash, company_id, user_id, email, expires_at, made_by)
       VALUES (v_id, old.chain_id, p_kind, p_hash, old.company_id, old.user_id, old.email, old.expires_at, NULL);
     INSERT INTO auth.activation_outbox (kind, link_id, sealed_token) VALUES ('reminder', v_id, p_sealed);
@@ -858,6 +972,7 @@ CREATE FUNCTION auth.activation_outbox_claim(p_limit integer)
       RAISE EXCEPTION 'invalid_event';
     END IF;
     PERFORM pg_advisory_xact_lock(hashtextextended('activation_outbox', 1380));
+    PERFORM auth._activation_sweep_expired();
     FOR o IN SELECT * FROM auth.activation_outbox x
               WHERE x.done_at IS NULL AND ((x.claimed_at IS NOT NULL AND x.claimed_at < now() - interval '10 minutes')
                                            OR x.created_at < now() - interval '1 day') FOR UPDATE LOOP
@@ -930,6 +1045,8 @@ CREATE FUNCTION auth.activation_outbox_done(p_id uuid, p_error text) RETURNS tex
 
 ALTER FUNCTION auth._activation_seat_open(uuid) OWNER TO app_owner;
 ALTER FUNCTION auth._activation_live(auth.activation_links) OWNER TO app_owner;
+ALTER FUNCTION auth._activation_close_outbox(uuid) OWNER TO app_owner;
+ALTER FUNCTION auth._activation_sweep_expired() OWNER TO app_owner;
 ALTER FUNCTION auth.activation_peek(text) OWNER TO app_owner;
 ALTER FUNCTION auth.redeem_activation(text, text, text, text) OWNER TO app_owner;
 ALTER FUNCTION staff.resend_activation_once(text, uuid, uuid, uuid, text, text, integer, text, text) OWNER TO app_owner;
@@ -943,6 +1060,8 @@ ALTER FUNCTION auth.activation_outbox_done(uuid, text) OWNER TO app_owner;
 
 REVOKE ALL ON FUNCTION auth._activation_seat_open(uuid) FROM PUBLIC;
 REVOKE ALL ON FUNCTION auth._activation_live(auth.activation_links) FROM PUBLIC;
+REVOKE ALL ON FUNCTION auth._activation_close_outbox(uuid) FROM PUBLIC;
+REVOKE ALL ON FUNCTION auth._activation_sweep_expired() FROM PUBLIC;
 REVOKE ALL ON FUNCTION auth.activation_peek(text) FROM PUBLIC;
 REVOKE ALL ON FUNCTION auth.redeem_activation(text, text, text, text) FROM PUBLIC;
 REVOKE ALL ON FUNCTION staff.resend_activation_once(text, uuid, uuid, uuid, text, text, integer, text, text) FROM PUBLIC;

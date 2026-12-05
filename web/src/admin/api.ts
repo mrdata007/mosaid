@@ -37,6 +37,7 @@ const KNOWN: ReadonlySet<string> = new Set<AdminFailureCode>([
   'already_activated',
   'resend_limit',
   'mail_unavailable',
+  'owner_link_refused',
 ]);
 
 export class AdminFailure extends Error {
@@ -169,6 +170,7 @@ export function adminErrorKey(e: unknown):
   | 'error.already_activated'
   | 'error.resend_limit'
   | 'error.mail_unavailable'
+  | 'error.owner_link_refused'
   | 'error.generic' {
   if (!(e instanceof AdminFailure)) return 'error.generic';
   switch (e.code) {
@@ -194,6 +196,7 @@ export function adminErrorKey(e: unknown):
     case 'already_activated':
     case 'resend_limit':
     case 'mail_unavailable':
+    case 'owner_link_refused':
       return `error.${e.code}`;
     default:
       return 'error.generic';

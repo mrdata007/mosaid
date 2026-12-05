@@ -90,6 +90,15 @@ test('admin-api sits on backend + admin only: no edge, no egress, no published p
   assert.match(compose, /\n {2}admin:\n {4}internal: true/);
 });
 
+test('1380 outbox: the admin program gets the PUBLIC key only; the PRIVATE key is named in the api service and nowhere else', () => {
+  const adminApi = service('admin-api');
+  assert.match(adminApi, /ACTIVATION_OUTBOX_PUBLIC_KEY/);
+  assert.ok(!/ACTIVATION_OUTBOX_PRIVATE_KEY/.test(adminApi), 'admin-api must never hold the opening key');
+  assert.ok(!/ACTIVATION_OUTBOX_PUBLIC_KEY/.test(service('api')), 'api needs no sealing key');
+  assert.match(service('api'), /ACTIVATION_OUTBOX_PRIVATE_KEY/);
+  for (const other of ['migrate', 'ops']) assert.ok(!/ACTIVATION_OUTBOX_PRIVATE_KEY/.test(service(other)), `${other} must not hold the opening key`);
+});
+
 test('which services receive PIN_PEPPER / STAFF_PEPPER (documented blast radius)', () => {
   const names = [...compose.matchAll(/^ {2}([a-z][a-z0-9-]*):\s*$/gm)].map((m) => m[1]).filter((n) => compose.indexOf(`\n  ${n}:\n`) < compose.indexOf('\nnetworks:\n'));
   const has = (v) => names.filter((n) => new RegExp(`^\\s+${v}:`, 'm').test(service(n)));

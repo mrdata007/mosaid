@@ -43,6 +43,8 @@ export const ADMIN_CODES = [
   'no_session',
   'not_found',
   'other_company',
+  // 1380: the link would open a seat that is not the requester's (the request says gérant yes / no the other way)
+  'owner_link_refused',
   'password_change_required',
   'phone_missing',
   'phone_taken',

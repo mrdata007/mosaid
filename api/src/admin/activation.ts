@@ -10,8 +10,6 @@ import { sealToken } from '../auth/activation-seal.js';
 import { newToken, sha256hex } from '../auth/session.js';
 
 export interface MintedToken {
-  /** The clear token: sealed at once, never returned, stored or logged. */
-  token: string;
   /** SHA-256 hex: the only form the database keeps. */
   hash: string;
   /** RSA-OAEP of the token under the outbox public key (base64). */
@@ -20,7 +18,8 @@ export interface MintedToken {
 
 export function mintSealedToken(publicKey: KeyObject): MintedToken {
   const token = newToken();
-  return { token, hash: sha256hex(token), sealed: sealToken(publicKey, token) };
+  // the clear token stays in this function: nothing outside can read it, log it or store it
+  return { hash: sha256hex(token), sealed: sealToken(publicKey, token) };
 }
 
 export const activationUrl = (appUrl: string, token: string): string => `${appUrl.replace(/\/+$/, '')}/activer#t=${token}`;

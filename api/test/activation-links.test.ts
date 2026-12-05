@@ -40,6 +40,11 @@ const mailer = recordingActivationMailer();
 const keys = generateKeyPairSync('rsa', { modulusLength: 2048 });
 const PROVIDER = { url: 'https://api.brevo.com/v3/smtp/email', key: 'KEY-TEST', authHeader: 'api-key', authValue: '{{key}}', body: '', from: 'no-reply@exemple.test', format: 'json' as const };
 /** One pass of the customer API's sender over the outbox, with the recording mailer. */
+/** A minted token with its clear value, opened with the private key (tests only: the admin program never has it). */
+const minted = () => {
+  const m = mintSealedToken(keys.publicKey);
+  return { ...m, token: openToken(keys.privateKey, m.sealed)! };
+};
 const deliver = (m = mailer, key = keys.privateKey) => runActivationSender({ pool, key, provider: PROVIDER, appUrl: 'https://app.test.ma', mailer: m });
 /** What the customer API logged (the token and the phone must never be in it). */
 const customerLogs: string[] = [];
@@ -296,6 +301,24 @@ describe('creating the account in link mode', () => {
     expect((await call(A.app, 'GET', `/admin/v1/activation?companies=${m.data.companyId}`, {})).status).toBe(401);
   });
 
+  it('Q1: an owner link is refused (409 owner_link_refused, nothing made) when the request says he is not the owner; a request that never said gets the screen choice recorded', async () => {
+    const no = await request({ isOwner: false });
+    const refused = await convert(no, { to: 'owner' });
+    expect(refused.status).toBe(409);
+    expect(refused.body).toEqual({ code: 'owner_link_refused' });
+    expect((await sql('SELECT 1 FROM public.companies WHERE name = $1', [no.company])).length).toBe(0);
+    const yes = await request({ isOwner: true });
+    expect((await convert(yes, { to: 'admin', admin: { name: 'Sara Employée', phone: phone() } })).body).toEqual({ code: 'owner_link_refused' });
+    // never said: Ali's choice (here: the owner) is recorded on the request
+    const silent = await request({ isOwner: null });
+    const ok = await convert(silent, { to: 'owner' });
+    expect(ok.status, JSON.stringify(ok.body)).toBe(200);
+    expect((await sql<{ v: boolean | null }>('SELECT requester_is_owner AS v FROM public.demo_requests WHERE id = $1', [silent.id]))[0]!.v).toBe(true);
+    // the sheet path is not subject to the rule (the call-back is)
+    const sheetOnly = await request({ isOwner: false });
+    expect((await convert(sheetOnly, { app: noMail.app, cookie: noMailC, to: null })).status).toBe(200);
+  });
+
   it('a replay of the same click makes no second company, no second mail and answers activation: null', async () => {
     const req = await request();
     const first = await convert(req);
@@ -378,7 +401,7 @@ describe('the person opens the link: peek, phone, set-up, PIN', () => {
     for (let i = 0; i < 4; i++) expect(await tb.post('/v1/web/activate', { token: tok(reqs[3]!), phone: phone() })).toMatchObject({ status: 401, body: { code: 'wrong_phone' } });
     expect(await tb.post('/v1/web/activate', { token: tok(reqs[3]!), phone: phone() })).toMatchObject(dead); // the 5th kills it
     const tokens = {
-      unknown: mintSealedToken(keys.publicKey).token,
+      unknown: minted().token,
       malformed: 'pas-un-jeton',
       used: tok(reqs[0]!),
       revoked: revokedToken,
@@ -705,6 +728,9 @@ describe('the Brevo sender and its settings', () => {
     expect(() => loadAdminConfig({ ...base, ACTIVATION_OUTBOX_PUBLIC_KEY: 'pas une clé' })).toThrow(/ACTIVATION_OUTBOX_PUBLIC_KEY/);
     const small = generateKeyPairSync('rsa', { modulusLength: 1024 }).publicKey.export({ type: 'spki', format: 'pem' }).toString();
     expect(() => loadAdminConfig({ ...base, ACTIVATION_OUTBOX_PUBLIC_KEY: small })).toThrow(/ACTIVATION_OUTBOX_PUBLIC_KEY/);
+    // F4: the admin program refuses to START holding the opening key (named, never its value)
+    expect(() => loadAdminConfig({ ...base, ACTIVATION_OUTBOX_PUBLIC_KEY: pub, ACTIVATION_OUTBOX_PRIVATE_KEY: keys.privateKey.export({ type: 'pkcs8', format: 'pem' }).toString() })).toThrow(/ACTIVATION_OUTBOX_PRIVATE_KEY/);
+    expect(() => loadAdminConfig({ ...base, ACTIVATION_OUTBOX_PRIVATE_KEY: 'x' })).toThrow(/ACTIVATION_OUTBOX_PRIVATE_KEY/);
     // a private key is not accepted where the public one goes: the admin program must never hold the opening key
     const priv = keys.privateKey.export({ type: 'pkcs8', format: 'pem' }).toString();
     expect(() => loadAdminConfig({ ...base, ACTIVATION_OUTBOX_PUBLIC_KEY: priv })).toThrow(/ACTIVATION_OUTBOX_PUBLIC_KEY/);
@@ -738,9 +764,11 @@ describe('the Brevo sender and its settings', () => {
     expect(parseSealPublicKey(pub)).not.toBeNull();
     expect(parseSealPrivateKey(generateKeyPairSync('rsa', { modulusLength: 1024 }).privateKey.export({ type: 'pkcs8', format: 'pem' }).toString())).toBeNull();
     // the admin program's own minting: the hash is the SHA-256 of the sealed token
-    const m = mintSealedToken(keys.publicKey);
+    const m = minted();
     expect(m.hash).toBe(sha256hex(m.token));
     expect(openToken(keys.privateKey, m.sealed)).toBe(m.token);
+    // F4: the minted value carries no clear token at all (nothing in the admin program can log it)
+    expect(Object.keys(mintSealedToken(keys.publicKey)).sort()).toEqual(['hash', 'sealed']);
   });
 
   const cfg = {
@@ -819,8 +847,8 @@ describe('the Brevo sender and its settings', () => {
   });
 
   it('the token and its address: 43 characters, only the SHA-256 is kept, the # keeps it out of server logs', () => {
-    const a = mintSealedToken(keys.publicKey);
-    const b = mintSealedToken(keys.publicKey);
+    const a = minted();
+    const b = minted();
     expect(a.token).toMatch(/^[A-Za-z0-9_-]{43}$/);
     expect(a.hash).toBe(sha256hex(a.token));
     expect(a.token).not.toBe(b.token);

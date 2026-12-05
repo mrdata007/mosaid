@@ -172,6 +172,15 @@ describe('Créer le compte: the link mode', () => {
     expect(await screen.findByTestId('access-sheet')).toBeInTheDocument();
   });
 
+  it('the database refuses an owner link the request does not allow: said in French, no sheet shown', async () => {
+    const { user } = renderAdmin(routes(mailSession('admin'), fail(409, 'owner_link_refused')), '/demandes');
+    const dialog = await open(user);
+    await user.click(within(dialog).getByRole('button', { name: 'Créer le compte' }));
+    expect(await screen.findByText(/la demande dit que le demandeur n'est pas dans ce rôle/)).toBeInTheDocument();
+    expect(screen.queryByTestId('access-sheet')).toBeNull();
+    expect(screen.queryByTestId('link-result')).toBeNull();
+  });
+
   it('a refusal of the server is said in French (mail not configured)', async () => {
     const { user } = renderAdmin(routes(mailSession('admin'), fail(409, 'mail_unavailable')), '/demandes');
     const dialog = await open(user);

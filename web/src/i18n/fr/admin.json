@@ -101,7 +101,8 @@
     "reason_must_mention": "Cet ICE ou cet e-mail est déjà connu : écrivez-le dans le motif (« ICE » ou « e-mail ») avec la raison.",
     "already_activated": "Ce compte est déjà activé, ou une fiche d'accès est encore valable : il n'y a plus de lien à renvoyer.",
     "resend_limit": "Déjà 5 liens renvoyés aujourd'hui pour cette personne. Réessayez demain ou remettez-lui une fiche d'accès.",
-    "mail_unavailable": "L'envoi d'e-mails n'est pas configuré sur ce serveur. Utilisez la fiche d'accès."
+    "mail_unavailable": "L'envoi d'e-mails n'est pas configuré sur ce serveur. Utilisez la fiche d'accès.",
+    "owner_link_refused": "Le lien partirait vers l'adresse de la demande, mais la demande dit que le demandeur n'est pas dans ce rôle (gérant oui / non). Corrigez le choix, ou utilisez la fiche d'accès après avoir rappelé le propriétaire."
   },
   "onboarding": {
     "create": "Créer une entreprise",

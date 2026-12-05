@@ -722,3 +722,151 @@ describe('1380 the wall', () => {
     expect((await redeem(m.tokenHash, m.adminPhone!)).outcome).toBe('dead');
   });
 });
+
+describe('1380 Fable review fixes', () => {
+  const sheetByCli = (companyId: string, userId: string) => sql('SELECT * FROM app.admin_issue_credentials($1, $2, $3, 7)', [companyId, userId, pwHash()]);
+  const pendingToken = async (companyId: string) => (await outbox(companyId)).filter((o) => o.done_at === null && o.sealed_token !== null).length;
+
+  it('F1: a sheet made OUTSIDE the staff screen (Paramètres, the CLI: app._issue_credentials) kills the live link, and it stays dead once the sheet is used', async () => {
+    const m = await createLinked(adm, { one: false, to: 'admin', isOwner: false });
+    expect(await pendingToken(m.companyId)).toBe(1);
+    await sheetByCli(m.companyId, m.adminUserId);
+    expect(await link(m.tokenHash)).toMatchObject({ revoked_reason: 'sheet' });
+    expect((await redeem(m.tokenHash, m.adminPhone!)).outcome).toBe('dead');
+    // F3 too: its pending mail is closed and the sealed token erased with it
+    expect(await pendingToken(m.companyId)).toBe(0);
+    expect((await outbox(m.companyId))[0]).toMatchObject({ outcome: 'skipped', sealed_token: null });
+    // the sheet is used (consumed, PIN still NULL): the seat is "open" again, but the old link does not come back to life
+    await sql(`UPDATE auth.credentials SET pw_expires_at = now() WHERE user_id = $1`, [m.adminUserId]);
+    expect((await peek(m.tokenHash)).live).toBe(false);
+    expect((await redeem(m.tokenHash, m.adminPhone!)).outcome).toBe('dead');
+    // the other seat's link is untouched
+    const n = await createLinked(adm, { one: false, to: 'owner', isOwner: true });
+    await sheetByCli(n.companyId, n.adminUserId);
+    expect((await link(n.tokenHash)).revoked_at).toBeNull();
+    expect((await redeem(n.tokenHash, n.ownerPhone)).outcome).toBe('ok');
+  });
+
+  it('F2: a re-send takes the reminder job\'s lock first, and a re-send right after a reminder works (the revoke sees the reminder)', async () => {
+    const src = (await sql<{ src: string }>(`SELECT prosrc AS src FROM pg_proc WHERE proname = 'resend_activation_once' AND pronamespace = 'staff'::regnamespace`))[0]!.src;
+    expect(src).toContain("pg_advisory_xact_lock(hashtextextended('activation_job', 1380))");
+    const m = await createLinked(adm, { one: true });
+    await sql(`UPDATE auth.activation_links SET sent_at = created_at, expires_at = now() + interval '47 hours', created_at = now() + interval '47 hours' - interval '7 days' WHERE token_hash = $1`, [m.tokenHash]);
+    const d = (await asStaff((q) => q<Row>('SELECT * FROM staff.activation_job_due()'))).find((x) => x.company_name === `Société Lien ${seq}`)!;
+    const made = await asStaff((q) => q<Row>('SELECT * FROM staff.activation_job_remind($1, $2, $3, $4)', [String(d.link_id), 'r1', sha(newToken()), sealed()]));
+    expect(made).toHaveLength(1);
+    const r = await resend(adm, m);
+    expect(String((r.activation as Row).linkId)).not.toBe(String(made[0]!.link_id));
+    expect(await sql('SELECT 1 FROM auth.activation_links WHERE user_id = $1 AND used_at IS NULL AND revoked_at IS NULL', [m.ownerUserId])).toHaveLength(1);
+  });
+
+  it('F3: wherever a link dies its pending outbox row is closed and the sealed token erased: redeem, re-send, 5 wrong tries, a reminder replacing it, its expiry', async () => {
+    const a = await createLinked(adm, { one: true }); // used
+    expect(await pendingToken(a.companyId)).toBe(1);
+    await redeem(a.tokenHash, a.ownerPhone);
+    expect(await pendingToken(a.companyId)).toBe(0);
+    expect((await outbox(a.companyId))[0]).toMatchObject({ outcome: 'skipped', sealed_token: null });
+    const b = await createLinked(adm, { one: true }); // re-sent: the first row closes, the new one waits
+    await resend(adm, b);
+    expect((await outbox(b.companyId)).map((o) => [o.outcome, o.sealed_token === null])).toEqual([['skipped', true], [null, false]]);
+    const c = await createLinked(adm, { one: true }); // five wrong numbers
+    for (let i = 0; i < 5; i++) await redeem(c.tokenHash, phone());
+    expect(await pendingToken(c.companyId)).toBe(0);
+    const d = await createLinked(adm, { one: true }); // replaced by a reminder
+    await sql(`UPDATE auth.activation_links SET sent_at = created_at, expires_at = now() + interval '47 hours', created_at = now() + interval '47 hours' - interval '7 days' WHERE token_hash = $1`, [d.tokenHash]);
+    const dd = (await asStaff((q) => q<Row>('SELECT * FROM staff.activation_job_due()'))).find((x) => x.company_name === `Société Lien ${seq}`)!;
+    await asStaff((q) => q('SELECT * FROM staff.activation_job_remind($1, $2, $3, $4)', [String(dd.link_id), 'r1', sha(newToken()), sealed()]));
+    expect((await outbox(d.companyId)).map((o) => [o.kind, o.outcome, o.sealed_token === null])).toEqual([['link', 'skipped', true], ['reminder', null, false]]);
+    const e = await createLinked(adm, { one: true }); // expired while the sender was off
+    await sql(`UPDATE auth.activation_links SET created_at = now() - interval '8 days', expires_at = now() - interval '1 day' WHERE token_hash = $1`, [e.tokenHash]);
+    expect(await pendingToken(e.companyId)).toBe(1);
+    await asStaff((q) => q('SELECT * FROM staff.activation_job_due()')); // the job's sweep (the sender's claim does it too)
+    expect(await pendingToken(e.companyId)).toBe(0);
+    expect((await outbox(e.companyId))[0]).toMatchObject({ outcome: 'skipped', sealed_token: null });
+  });
+
+  it('F4: the re-send audit row names the seat (owner / member), still without address or phone', async () => {
+    const o = await createLinked(adm, { one: true });
+    const ev = randomUUID();
+    await resend(adm, o, { event: ev });
+    const mem = await createLinked(adm, { one: false, to: 'admin', isOwner: false });
+    const ev2 = randomUUID();
+    await resend(adm, mem, { event: ev2 });
+    const after = async (e: string) => (await sql<{ after: Row }>('SELECT after FROM staff.audit_log WHERE client_event_id = $1', [e]))[0]!.after;
+    expect(await after(ev)).toMatchObject({ seat: 'owner' });
+    expect(await after(ev2)).toMatchObject({ seat: 'member' });
+    expect(JSON.stringify(await after(ev))).not.toContain(o.email);
+  });
+
+  it('Q1: the database refuses an owner link when the request says requester_is_owner = false, and a set-up-person link when it says true; nothing is made', async () => {
+    const fail = async (o: { one: boolean; to: 'owner' | 'admin'; isOwner: boolean }) => {
+      const pr = await prospect({ isOwner: o.isOwner });
+      const before = (await sql<{ n: number }>('SELECT count(*)::int AS n FROM public.companies'))[0]!.n;
+      const code = await codeOf(
+        asStaff((q) =>
+          q('SELECT staff.create_company_once($1, $2, $3, $4, $5, NULL, 7, $6, $7, false, $8, $9, $10)', [
+            adm, randomUUID(), 'Refusee Q1 ' + seq, JSON.stringify({ name: 'K', phone: phone() }), o.one ? null : JSON.stringify({ name: 'S', phone: phone() }),
+            pr.id, REASON, sha(newToken()), o.to, sealed(),
+          ]),
+        ),
+      );
+      expect((await sql<{ n: number }>('SELECT count(*)::int AS n FROM public.companies'))[0]!.n).toBe(before);
+      expect((await sql<{ s: string }>('SELECT status AS s FROM public.demo_requests WHERE id = $1', [pr.id]))[0]!.s).toBe('new');
+      return code;
+    };
+    // the requester is NOT the owner: no owner link (neither one-person nor "owner" of two), the sheet after the call-back is the way
+    expect(await fail({ one: true, to: 'owner', isOwner: false })).toBe('owner_link_refused');
+    expect(await fail({ one: false, to: 'owner', isOwner: false })).toBe('owner_link_refused');
+    // the requester IS the owner: no link to a set-up person's seat at his mailbox
+    expect(await fail({ one: false, to: 'admin', isOwner: true })).toBe('owner_link_refused');
+  });
+
+  it('Q1: a request that never said gets Ali\'s screen choice RECORDED in the same transaction (yes for an owner link, no for a set-up-person link), journalled', async () => {
+    const yes = await createLinked(adm, { one: true, isOwner: null });
+    expect((await sql<{ v: boolean | null }>('SELECT requester_is_owner AS v FROM public.demo_requests WHERE email = $1', [yes.email]))[0]!.v).toBe(true);
+    const no = await createLinked(adm, { one: false, to: 'admin', isOwner: null });
+    expect((await sql<{ v: boolean | null }>('SELECT requester_is_owner AS v FROM public.demo_requests WHERE email = $1', [no.email]))[0]!.v).toBe(false);
+    const au = async (e: string) => (await sql<{ after: Row }>('SELECT after FROM staff.audit_log WHERE client_event_id = $1', [e]))[0]!.after;
+    expect(await au(yes.event)).toMatchObject({ requesterIsOwnerRecorded: true });
+    expect(await au(no.event)).toMatchObject({ requesterIsOwnerRecorded: false });
+    // a request that already said: nothing recorded
+    const said = await createLinked(adm, { one: true, isOwner: true });
+    expect(await au(said.event)).not.toHaveProperty('requesterIsOwnerRecorded');
+    // the language goes to the right person after a recorded "no" (the set-up person): the request had lang fr, so the seat has it
+    expect((await sql<{ l: string | null }>('SELECT preferred_language AS l FROM public.users WHERE id = $1', [no.adminUserId]))[0]!.l).toBe('fr');
+    // a request that is refused records nothing
+    const refused = await prospect({ isOwner: false });
+    await codeOf(asStaff((q) => q('SELECT staff.create_company_once($1, $2, $3, $4, NULL, NULL, 7, $5, $6, false, $7, $8, $9)', [adm, randomUUID(), 'Refusee Q1', JSON.stringify({ name: 'K', phone: phone() }), refused.id, REASON, sha(newToken()), 'owner', sealed()])));
+    expect((await sql<{ v: boolean | null }>('SELECT requester_is_owner AS v FROM public.demo_requests WHERE id = $1', [refused.id]))[0]!.v).toBe(false);
+  });
+
+  it('plan test: case C, the sleeping owner: owner recovery refuses him (never activated), also after the set-up person activated by link', async () => {
+    const c = await createLinked(adm, { one: false, to: 'admin', isOwner: false });
+    const start = (contact: string) => asAuth((q) => q<{ channel: string }>('SELECT channel FROM auth.start_owner_recovery($1, $2, $3)', [contact, sha(hex(8)), sha(hex(8))]));
+    expect(await start(c.ownerPhone)).toEqual([]);
+    expect(await redeem(c.tokenHash, c.adminPhone!)).toMatchObject({ outcome: 'ok' }); // the set-up person comes in by his link
+    expect(await start(c.ownerPhone)).toEqual([]); // the owner still sleeps: nothing is sent to him
+    expect(await sql('SELECT 1 FROM auth.recoveries WHERE user_id = $1', [c.ownerUserId])).toEqual([]);
+    expect((await sql<{ a: boolean }>('SELECT app._seat_activated($1, $2) AS a', [c.companyId, c.ownerUserId]))[0]!.a).toBe(false);
+    // he is on the not-activated list (staff call him back)
+    expect((await sql<{ n: number }>('SELECT count(*)::int AS n FROM app.admin_owners_not_activated(0) x WHERE x.owner_user_id = $1', [c.ownerUserId]))[0]!.n).toBe(1);
+  });
+
+  it('plan test: an owner activated by link can recover (by the e-mail the link verified, also on an e-mail-only server) and leaves the not-activated list', async () => {
+    const m = await createLinked(adm, { one: true });
+    const start = (contact: string, smsOn?: boolean) =>
+      asAuth((q) =>
+        smsOn === undefined
+          ? q<{ channel: string; destination: string }>('SELECT channel, destination FROM auth.start_owner_recovery($1, $2, $3)', [contact, sha(hex(8)), sha(hex(8))])
+          : q<{ channel: string; destination: string }>('SELECT channel, destination FROM auth.start_owner_recovery($1, $2, $3, $4)', [contact, sha(hex(8)), sha(hex(8)), smsOn]),
+      );
+    expect(await start(m.ownerPhone)).toEqual([]); // asleep
+    expect((await sql<{ n: number }>('SELECT count(*)::int AS n FROM app.admin_owners_not_activated(0) x WHERE x.owner_user_id = $1', [m.ownerUserId]))[0]!.n).toBe(1);
+    await redeem(m.tokenHash, m.ownerPhone); // the link alone activates him (lead decision), no call-back
+    // 0221: a verified e-mail is the route (the link's address, verified at redeem); the phone is no longer one
+    expect(await start(m.email)).toEqual([{ channel: 'email', destination: m.email }]);
+    expect(await start(m.email, false)).toEqual([{ channel: 'email', destination: m.email }]); // an e-mail-only server too
+    expect(await start(m.ownerPhone)).toEqual([]);
+    expect((await sql<{ n: number }>('SELECT count(*)::int AS n FROM app.admin_owners_not_activated(0) x WHERE x.owner_user_id = $1', [m.ownerUserId]))[0]!.n).toBe(0);
+  });
+});

@@ -47,6 +47,8 @@ const EnvSchema = z.object({
   // token under this PUBLIC key (PEM, RSA 2048+; the line breaks may be written as \n) and writes the mail to the outbox;
   // the customer API holds the private key and sends. Empty = the link mode is off (the access sheet stays).
   ACTIVATION_OUTBOX_PUBLIC_KEY: z.string().optional(),
+  // Read only to refuse it: the program that seals must never hold the key that opens (the customer API has it).
+  ACTIVATION_OUTBOX_PRIVATE_KEY: z.string().optional(),
   // 'off' stops the reminder job (48 h and 24 h before expiry, the expired note); anything else = on when the key is set.
   ACTIVATION_JOB: z.string().optional(),
   NODE_ENV: z.string().optional(),
@@ -166,6 +168,7 @@ export function loadAdminConfig(env: Record<string, string | undefined>): AdminC
   const sealText = (e.ACTIVATION_OUTBOX_PUBLIC_KEY ?? '').trim();
   const activationSeal = sealText === '' ? null : parseSealPublicKey(sealText);
   if (sealText !== '' && !activationSeal) bad.push('ACTIVATION_OUTBOX_PUBLIC_KEY');
+  if ((e.ACTIVATION_OUTBOX_PRIVATE_KEY ?? '').trim() !== '') bad.push('ACTIVATION_OUTBOX_PRIVATE_KEY');
   if (bad.length > 0 || !origin || allow === 'bad') throw new Error(`config_invalid: ${bad.join(', ')}`);
   return {
     databaseUrl: e.DATABASE_ADMIN_API_URL,
