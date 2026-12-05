@@ -9,6 +9,7 @@ import { fixture } from '../src/api/transport';
 import { companyServer, planFixtures } from '../src/apps/fixtures';
 import { guaranteeId, marchesServer, ROLE_CODES, tenderId } from '../src/apps/marches/fixtures';
 import { mockApi, signedIn, type SeenRequest } from './mock-api';
+import { pickView, expectViewActive } from './view-switch';
 
 type Row = OpOutput<typeof tendersCalendar>[number];
 
@@ -119,10 +120,10 @@ for (const lang of ['fr', 'ar'] as const) {
     const t = T[lang];
     const seen = await open(page, lang);
     // the list stays the default
-    await expect(page.getByRole('button', { name: t.list, exact: true })).toHaveAttribute('aria-pressed', 'true');
+    await expectViewActive(page, t.list);
     await expect(page.locator('.o-mp-days')).toBeVisible();
-    await page.getByRole('button', { name: t.calendar, exact: true }).click();
-    await expect(page.getByRole('button', { name: t.calendar, exact: true })).toHaveAttribute('aria-pressed', 'true');
+    await pickView(page, t.calendar);
+    await expectViewActive(page, t.calendar);
     // the same op and the same one-month input as the list, nothing else asked
     const calls = seen.filter((r) => r.path === '/v1/op/tenders.calendar');
     expect(calls.length).toBeGreaterThan(0);
@@ -202,7 +203,7 @@ for (const lang of ['fr', 'ar'] as const) {
 
     // kept in this browser: the next visit opens on the calendar
     await page.goto(`/a/marches/echeances?m=2026-12&lang=${lang}`);
-    await expect(page.getByRole('button', { name: t.calendar, exact: true })).toHaveAttribute('aria-pressed', 'true');
+    await expectViewActive(page, t.calendar);
     if (!isMobile) await expect(page.getByRole('grid', { name: t.grid })).toBeVisible();
   });
 }
