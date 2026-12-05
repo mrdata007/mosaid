@@ -1298,7 +1298,8 @@ const BODIES: Record<string, () => Promise<object>> = {
   'calc.price_list_rows': async () => ({ listId: randomUUID() }),
   'calc.price_list_select': async () => ({ id: await calcEstimate(), listId: null }),
   'calc.price_list_use_line': async () => ({ id: await calcEstimate(), revision: 1, lineId: randomUUID(), rowId: randomUUID() }),
-  'calc.price_list_ensure': async () => ({ supplier: 'Probe', listDate: '2026-12-05' }),
+  // a fresh supplier each call: ensure only writes when the list does not exist yet (the read-only gate must see a write)
+  'calc.price_list_ensure': async () => ({ supplier: `Probe ${randomUUID().slice(0, 8)}`, listDate: '2026-12-05' }),
   'calc.price_list_upsert_row': async () => ({ listId: randomUUID(), ref: null, designation: 'Probe', unit: null, unitCostCentimes: 100, vatRateBp: null, supplier: null, priceDate: null }),
   'calc.attachments': async () => ({ id: await calcEstimate() }),
   'calc.attach': async () => ({ id: await calcEstimate(), documentId: randomUUID() }),
