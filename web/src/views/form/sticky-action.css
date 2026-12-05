@@ -17,6 +17,7 @@
     box-sizing: border-box;
     min-block-size: 2.75rem;
     inline-size: auto;
+    transition: none; /* customer.css eases box-shadow: a screenshot taken at once would catch the bar half drawn */
     box-shadow:
       0 0 0 0.75rem var(--o-color-surface),
       0 env(safe-area-inset-bottom, 0rem) 0 0.75rem var(--o-color-surface),
