@@ -1,7 +1,7 @@
 // Issue #352: in Arabic the system-created default warehouse reads « المستودع الرئيسي » (display only: the stored name
 // stays « Entrepôt principal »); a warehouse the company named or renamed keeps its own spelling.
 import { locationsList, mePermissions } from '@erp/contract';
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createQueryClient } from '../../../api/query';
