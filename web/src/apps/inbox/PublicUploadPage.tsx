@@ -9,7 +9,6 @@ import { useTranslation } from 'react-i18next';
 import { apiBase } from '../../api/transport';
 import { applyDirection } from '../../i18n/direction';
 import { setLanguage } from '../../i18n';
-import { normalizeDigits } from '../../views/form/parse';
 import { UPLOAD_ACCEPT, UPLOAD_MIMES } from './logic';
 import './public-upload.css';
 
@@ -166,6 +165,7 @@ export function PublicUploadPage({ token }: { token: string }) {
 
       if (res.status === 413 || code === 'too_large') setErrorKey('publicUpload.errTooLarge');
       else if (code === 'invalid_file') setErrorKey('publicUpload.errInvalidFile');
+      else if (code === 'invalid_phone') setErrorKey('publicUpload.errInvalidPhone');
       else if (code === 'infected_file') setErrorKey('publicUpload.errInfected');
       else if (res.status === 429 || code === 'rate_limited') setErrorKey('publicUpload.errRateLimit');
       else if (code === 'quota_exceeded') setErrorKey('publicUpload.errQuota');
@@ -303,7 +303,7 @@ export function PublicUploadPage({ token }: { token: string }) {
                   maxLength={40}
                   value={senderPhone}
                   placeholder={t('publicUpload.senderPhonePlaceholder')}
-                  onChange={(e) => setSenderPhone(normalizeDigits(e.target.value))}
+                  onChange={(e) => setSenderPhone(e.target.value)}
                 />
               </div>
             </section>

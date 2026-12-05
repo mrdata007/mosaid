@@ -122,6 +122,7 @@ export function registerAdminReadRoutes(app: FastifyInstance, deps: AdminReadDep
         trialEndsOn: e.trialEndsOn ?? null,
         note: e.note ?? null,
       })),
+      industries: r.industries ?? [],
       people: r.people ?? [],
       aiSwitches: switches.map((s) => ({
         docType: s.docType,

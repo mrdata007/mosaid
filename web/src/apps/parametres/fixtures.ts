@@ -5,7 +5,9 @@
 // a one-time code per request (never twice the same).
 import {
   companyLegalGet,
+  companyIndustryGet,
   companyOnboardingGet,
+  companySetIndustry,
   companySetOnboarding,
   companySetLegalDetails,
   devicesList,
@@ -148,6 +150,8 @@ export interface AdminOptions {
   timedLock?: boolean;
   /** 0210: Karim's password locked for 9 minutes. */
   pwLock?: boolean;
+  /** #372: the company's installable-app switch is off on the server: a typed code is asked for but never made. Default false. */
+  installOff?: boolean;
 }
 
 /** POST /v1/files for a face photo (kind face since 0106, contract files.ts FileUploadAnswer): the id the page made. */
@@ -195,6 +199,7 @@ export function adminServer(opts: AdminOptions = {}) {
   };
 
   let metadata: OpOutput<typeof companyOnboardingGet> = { logoFileId: null, vatLabel: null };
+  let industry: OpOutput<typeof companyIndustryGet> = { industries: [], primary: null, detail: null, suggested: null };
   const entries: FixtureEntry[] = [
     { op: peopleList, answer: () => ok(state.people) },
     { op: rolesList, answer: () => (owner ? ok(counted()) : fail(403, 'forbidden_role')) },
@@ -341,6 +346,12 @@ export function adminServer(opts: AdminOptions = {}) {
     }),
     { op: companyLegalGet, answer: () => ok(state.legal) },
     { op: companyOnboardingGet, answer: () => ok(metadata) },
+    { op: companyIndustryGet, answer: () => ok(industry) },
+    { op: companySetIndustry, answer: (raw) => {
+      const input = raw as OpInput<typeof companySetIndustry>;
+      industry = { industries: input.industries, primary: input.industries.length ? (input.primary ?? input.industries[0]!) : null, detail: input.detail ?? null, suggested: null };
+      return ok({ ok: true });
+    } },
     { op: companySetOnboarding, answer: (input) => {
       metadata = { ...metadata, ...input as OpInput<typeof companySetOnboarding> };
       return ok({ ok: true });
@@ -433,14 +444,16 @@ export function adminServer(opts: AdminOptions = {}) {
     },
     'POST /v1/auth/enrolments': (body) => {
       if (!state.fresh) return fail(401, 'pin_required');
-      const b = body as { forUserId: string; isShop: boolean; label: string };
+      const b = body as { forUserId: string; isShop: boolean; label: string; withShortCode?: boolean };
       const p = manageable(b.forUserId);
       if (!p || p.isShopAccount !== b.isShop) return fail(403, 'forbidden_role');
       state.made += 1;
       // 43 base64url characters, a new one each time (never reused)
       const code = `Enrol${String(state.made).padStart(6, '0')}`.padEnd(43, 'x');
       state.codes.push(code);
-      return { status: 200, body: { enrolmentId: uid(300 + state.made), code, expiresInSeconds: 600 } };
+      // #372: a 12-digit typed code only when asked (withShortCode) and the company switch is on (the server's rule)
+      const shortCode = b.withShortCode === true && !opts.installOff ? String(100000000000 + state.made * 7919).slice(0, 12) : undefined;
+      return { status: 200, body: { enrolmentId: uid(300 + state.made), code, expiresInSeconds: 600, ...(shortCode ? { shortCode } : {}) } };
     },
     // 0193 an access sheet: a new one-time password each time (invented, Crockford letters), 7 days
     'POST /v1/auth/credentials': (body) => {

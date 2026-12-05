@@ -7,16 +7,18 @@ import { ApiFailure } from '../api/errors';
 import { useOp } from '../api/query';
 import { usePlan } from '../plan/context';
 import { useShellConfig, usePermissions } from '../shell/context';
-import { BuildingIcon, ClockIcon, InvoiceIcon, LayersIcon, PersonIcon, CameraPlusIcon } from '../views/icons';
+import { BuildingIcon, ClockIcon, InvoiceIcon, LayersIcon, PersonIcon, CameraPlusIcon, StarIcon } from '../views/icons';
 import { Loading } from '../views/states/states';
 import { guideDestination } from './destinations';
 import { isStaleGuide } from './eligibility';
 import { LanguageButtons } from '../i18n/LanguageSwitch';
 import { GuideHint } from './GuideHint';
+import { IndustryPicker } from './IndustryPicker';
 import { hideGuide, setGuideLater } from './status';
 import { useGuideStatus } from './useGuideStatus';
 
 const ICONS = {
+  industry: StarIcon,
   company: BuildingIcon,
   data: LayersIcon,
   team: PersonIcon,
@@ -28,7 +30,7 @@ function StepList({ status, blocked, busy, setLater }: {
   status: OnboardingStatus;
   blocked: boolean;
   busy: boolean;
-  setLater: (key: 'data' | 'team', later: boolean) => void;
+  setLater: (key: 'industry' | 'data' | 'team', later: boolean) => void;
 }) {
   const { t } = useTranslation('onboarding');
   const { apps } = useShellConfig();
@@ -43,7 +45,7 @@ function StepList({ status, blocked, busy, setLater }: {
     <ul className="mo-onboarding__steps">
       {status.steps.map((step: OnboardingStep) => {
         const Icon = ICONS[step.key];
-        const laterKey = step.key === 'data' || step.key === 'team' ? step.key : null;
+        const laterKey = step.key === 'industry' || step.key === 'data' || step.key === 'team' ? step.key : null;
         return (
           <li className="mo-onboarding__step" key={step.key}>
             <span className="mo-onboarding__icon"><Icon /></span>
@@ -53,6 +55,7 @@ function StepList({ status, blocked, busy, setLater }: {
                 <span className="mo-onboarding__state" data-state={step.state}>{t(`state.${step.state}`)}</span>
               </div>
               <GuideHint step={step.key} />
+              {!blocked && step.key === 'industry' && <IndustryPicker />}
               <div className="mo-onboarding__actions">
                 {!blocked && step.destinations.map((destination) => {
                   const to = guideDestination(destination, apps, granted, company.data?.id, owner?.userId);
@@ -89,7 +92,7 @@ export function GuidePage() {
   const { query, queryKey, identity, sessionProof, transport, refresh } = useGuideStatus();
   const cache = useQueryClient();
   const save = useMutation({
-    mutationFn: async (action: { key: 'data' | 'team'; later: boolean } | 'hide') => {
+    mutationFn: async (action: { key: 'industry' | 'data' | 'team'; later: boolean } | 'hide') => {
       if (!identity || !sessionProof) throw new ApiFailure(409, 'stale');
       if (action === 'hide') {
         await hideGuide(transport, identity, sessionProof, () => true);

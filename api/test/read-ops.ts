@@ -409,7 +409,7 @@ export const READ_OPS = new Set([
   'bank_statements.list', 'bank_statements.lines', 'bank_statements.proposals',
   'bank_statements.accounts', 'bank_statements.matches',
   // Onboarding
-  'onboarding.status', 'company.onboarding_get',
+  'onboarding.status', 'company.onboarding_get', 'company.industry_get',
   // 0329: the saved Art. 193 flag of a money write
   'payments.write_warning',
   // 0706-0710: Finance agent V1 reads (per-reader projections, never raw facts)

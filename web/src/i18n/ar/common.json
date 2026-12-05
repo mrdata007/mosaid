@@ -10,6 +10,14 @@
     "inbox_classes": "الوثائق المصنفة",
     "chantiers": "الأوراش"
   },
+  "activityTypes": {
+    "todo": "مهمة",
+    "call": "اتصال هاتفي",
+    "meeting": "اجتماع",
+    "email": "بريد إلكتروني",
+    "reminder": "تذكير",
+    "upload": "رفع وثيقة"
+  },
   "app": {
     "name": "Mosaid"
   },

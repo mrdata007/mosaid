@@ -233,6 +233,7 @@ describe('company_get: metadata and masked phones; T18 reveal', () => {
     adminId = co.userIds.admin;
     await t.db.query(`INSERT INTO auth.credentials (user_id, phone_e164) VALUES ($1, '+212612345612'), ($2, '+212698765434')`, [ownerId, adminId]);
     await t.db.query(`INSERT INTO public.company_sectors (company_id, sector) VALUES ($1, 'btp'), ($1, 'negoce')`, [co.companyId]);
+    await t.db.query(`INSERT INTO public.company_industries (company_id, industry, is_primary, detail) VALUES ($1, 'menuiserie', true, NULL), ($1, 'autre', false, 'Texte libre privé')`, [co.companyId]);
     await t.db.query(`SELECT app.admin_set_plan($1, 'trial', 45, 'prolongé pour essai')`, [co.companyId]);
     await t.db.query(`INSERT INTO public.ai_budgets (company_id, monthly_limit_micro_usd) VALUES ($1, 25000000)`, [co.companyId]);
   });
@@ -245,12 +246,15 @@ describe('company_get: metadata and masked phones; T18 reveal', () => {
     ]);
     expect(JSON.stringify(r)).not.toContain('612345612');
     expect(r.sectors).toEqual(['btp', 'negoce']);
+    // 1370: the owner's industry codes next to the sectors, read only, never the free text
+    expect(r.industries).toEqual([{ industry: 'menuiserie', primary: true }, { industry: 'autre', primary: false }]);
+    expect(JSON.stringify(r)).not.toContain('Texte libre');
     expect(r.aiBudget).toEqual({ limitMicroUsd: 25000000, monthSpentMicroUsd: 0 });
     expect((r.planEvents as { toState: string; note: string }[])[0]).toMatchObject({ toState: 'trial', note: 'prolongé pour essai' });
     expect(Object.keys(r).sort()).toEqual(
       ['access', 'activeLogins', 'activeUsers', 'aiBudget', 'aiSwitches', 'billing', 'bytesUsed', 'constructionPack', 'createdAt', 'extraAiDocs',
-        'graceUntil', 'id', 'lastActivityDay', 'maxLogins', 'monthlyAiDocs', 'name', 'paidUntil', 'people', 'planEvents', 'planState', 'planTier',
-        'quotaBytes', 'sectors', 'status', 'trialEndsOn', 'usedAiDocs'].sort(),
+        'graceUntil', 'id', 'industries', 'lastActivityDay', 'maxLogins', 'monthlyAiDocs', 'name', 'paidUntil', 'people', 'planEvents', 'planState',
+        'planTier', 'quotaBytes', 'sectors', 'status', 'trialEndsOn', 'usedAiDocs'].sort(),
     );
   });
 

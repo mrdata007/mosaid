@@ -16,7 +16,7 @@
 -- Callers restated here (each from its latest definition, only the extra argument changes):
 --   app.plan_status (0060), app._job_access_ok (1351), finance._as_owner (0708), auth.inbox_public_link_get and
 --   auth.inbox_public_submit (1221), portal._verify_session (1252), portal.enabled (1250),
---   staff._company_status (0206), staff.companies_list and staff.company_get (0423).
+--   staff._company_status (0206), staff.companies_list (0423) and staff.company_get (1370).
 
 ALTER TABLE public.companies ADD COLUMN paid_until date;
 ALTER TABLE public.companies ADD COLUMN grace_until date;
@@ -519,7 +519,7 @@ ALTER FUNCTION staff.companies_list(text, text, text, integer) OWNER TO app_owne
 REVOKE ALL ON FUNCTION staff.companies_list(text, text, text, integer) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION staff.companies_list(text, text, text, integer) TO app_staff;
 
--- Restated from 0423: + paidUntil, graceUntil, billing.
+-- Restated from 1370 (itself 0423 + industries): + paidUntil, graceUntil, billing.
 CREATE OR REPLACE FUNCTION staff.company_get(p_token_hash text, p_company uuid) RETURNS jsonb
   LANGUAGE plpgsql VOLATILE SECURITY DEFINER
   SET search_path = staff, pg_temp
@@ -554,6 +554,10 @@ CREATE OR REPLACE FUNCTION staff.company_get(p_token_hash text, p_company uuid) 
       'graceUntil', c.grace_until,
       'billing', staff._billing(c.plan_state, c.paid_until, today),
       'sectors', coalesce((SELECT jsonb_agg(s.sector ORDER BY s.sector) FROM public.company_sectors s WHERE s.company_id = c.id), '[]'::jsonb),
+      -- 1370: what the owner said the company does (read only; codes only, never the free text), next to the staff sectors.
+      'industries', coalesce((SELECT jsonb_agg(jsonb_build_object('industry', x.industry, 'primary', x.is_primary)
+                                               ORDER BY x.is_primary DESC, x.industry)
+                                FROM public.company_industries x WHERE x.company_id = c.id), '[]'::jsonb),
       'constructionPack', c.construction_pack,
       'createdAt', c.created_at,
       'activeUsers', (SELECT count(*)::integer FROM public.memberships m JOIN public.users u ON u.id = m.user_id

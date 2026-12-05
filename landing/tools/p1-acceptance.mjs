@@ -2,7 +2,8 @@
 // Verifies all P1 requirements:
 //  1. 7 FR + 7 AR module pages exist, connected in nav, homepage, footer, sitemap.xml
 //  2. Pricing page (FR + AR): Atelier/Pro/Marchés accurate to plan.ts, 0060, 0420-0424, 0972; 30d trial + 30d read-only
-//  3. Demo form (FR + AR + dialog): pre-filled mailto:contact@mosaid.ma, NO backend, NO fetch/POST, NO storage, works at 375px
+//  3. Demo form (FR + AR + dialog): the step-by-step chat of form.js (posts to the API only on the final "send"; the full flow is
+//     covered by tools/chat-e2e.mjs), works at 375px
 //  4. Arabic RTL on every key page: dir="rtl", lang="ar", reciprocal hreflang/canonical, bidirectional switcher, 375px no overflow
 //  5. Strict content & compliance rules: no CNDP/certification/compliance claims, no unshipped features, no testimonials, fictitious data labelled
 //  6. Broken local link & anchor check
@@ -148,14 +149,13 @@ check('ar-tarifs.html Paie row matches 0972 (Atelier off, Pro/Marchés on)',
   /غير مشمول[\s\S]*مشمول[\s\S]*مشمول/.test(paieRowAr), paieRowAr.slice(0, 120));
 
 // =========================================================================
-// 4. NO-BACKEND DEMO FORM STATIC CHECKS
+// 4. DEMO FORM (CHAT INTAKE) STATIC CHECKS
 // =========================================================================
 const formJs = read('form.js');
-check('form.js has NO fetch()', !/\bfetch\s*\(/.test(formJs));
+check('form.js posts with fetch() to the form action only (credentials omitted)', /\bfetch\s*\(\s*endpoint\(form\)/.test(formJs) && /credentials:\s*'omit'/.test(formJs));
 check('form.js has NO XMLHttpRequest', !/XMLHttpRequest/.test(formJs));
-check('form.js has NO api.mosaid.ma', !/api\.mosaid\.ma/.test(formJs));
-check('form.js targets mailto:contact@mosaid.ma', formJs.includes("contact@mosaid.ma") && formJs.includes('mailto:'));
-check('form.js uses no localStorage/sessionStorage/cookie', !/(localStorage|sessionStorage|document\.cookie)/.test(formJs));
+check('form.js uses no localStorage / document.cookie (sessionStorage only, for the chat answers)', !/(localStorage|document\.cookie)/.test(formJs) && /sessionStorage/.test(formJs));
+check('form.js keeps the e-mail + WhatsApp fallback', formJs.includes('contact@mosaid.ma') && formJs.includes('mailto:') && formJs.includes('wa.me/212660904166'));
 
 // =========================================================================
 // 5. COMPLIANCE & BROKEN-LINK AUDIT ACROSS ALL LANDING HTML FILES
@@ -165,7 +165,6 @@ const htmlFiles = readdirSync(root)
   .concat(readdirSync(join(root, 'articles')).filter((f) => f.endsWith('.html')).map((f) => `articles/${f}`));
 
 const FORBIDDEN_TOP_LEVEL = [
-  ['backend demo-request endpoint', /api\.mosaid\.ma\/v1\/public\/demo-request/i],
   ['CNDP mention/claim', /\bCNDP\b/i],
   ['certification claim', /\b(certifi[ée]|certification|homologu[ée]|agr[ée]{2}\s+DGI)\b/i],
   ['Arabic certification claim', /(معتمد من|شهادة مطابقة|مرخّص من)/],
@@ -178,7 +177,6 @@ const FORBIDDEN_TOP_LEVEL = [
 // Educational articles under articles/ may cite cndp.ma or public-procurement "certification de la facture",
 // but must NEVER claim Mosaid holds CNDP status, certification, or unshipped features.
 const FORBIDDEN_ARTICLES = [
-  ['backend demo-request endpoint', /api\.mosaid\.ma\/v1\/public\/demo-request/i],
   ['Mosaid CNDP/certification claim', /(Mosaid\s+(est\s+)?(certifi|conforme|agr[ée]|homologu)|conforme\s+(à\s+la\s+)?CNDP|certifi[ée]\s+(CNDP|DGI|ISO))/i],
   ['Arabic certification claim', /(معتمد من|شهادة مطابقة|مرخّص من)/],
   ['Wave 5 card payment promise', /(paiement en ligne par carte|liens? de paiement par carte|الدفع الإلكتروني بالبطاقة)/i],
@@ -231,7 +229,7 @@ for (const f of ['ar.html', 'ar-erp.html', 'ar-safaqat-oumoumia.html', 'ar-mouha
 }
 
 // =========================================================================
-// 6. BROWSER PLAYWRIGHT CHECKS (375px mobile-first, mailto demo form, zero network POST, RTL)
+// 6. BROWSER PLAYWRIGHT CHECKS (375px mobile-first, demo chat, no request before the final send, RTL)
 // =========================================================================
 function startServer() {
   return new Promise((resolvePromise) => {
@@ -294,68 +292,33 @@ try {
     }
   }
 
-  // 6b. Test FR demo.html at 375px: zero network POST, builds pre-filled mailto:, no storage
+  // 6b. FR + AR demo pages at 375px: the chat is there, one question, refuses an empty answer, moves on, and nothing is sent before the final "send"
   const demoRequests = [];
   page.on('request', (req) => {
     if (req.method() !== 'GET' || !req.url().startsWith(srv.baseUrl)) {
       demoRequests.push(`${req.method()} ${req.url()}`);
     }
   });
-  await page.route('mailto:*', (r) => r.abort());
+  const chatFlow = async (file, firstQ, rtl) => {
+    await page.goto(`${srv.baseUrl}/${file}`, { waitUntil: 'networkidle' });
+    await page.evaluate(() => sessionStorage.clear()); // the chat resumes from this tab's earlier answers
+    await page.reload({ waitUntil: 'networkidle' });
+    check(`${file}: chat shows the first question and one field`, ((await page.textContent('#chat-q')) || '') === firstQ && (await page.locator('.chat__step input').count()) === 1);
+    check(`${file}: plain fields hidden behind the chat`, !(await page.locator('#f-prenom-d').isVisible()));
+    await page.click('.chat__next');
+    check(`${file}: empty answer flagged (aria-invalid)`, (await page.locator('.chat__step [aria-invalid="true"]').count()) === 1);
+    await page.fill('#cf-entreprise', rtl ? 'مقاولة النور' : 'Atelier Atlas');
+    await page.keyboard.press('Enter');
+    await page.waitForTimeout(150);
+    check(`${file}: Enter moves to the ICE question`, ((await page.textContent('#chat-q')) || '').includes('ICE'));
+    check(`${file}: chat keeps its answers in sessionStorage only (no cookie, no localStorage)`, await page.evaluate(() => sessionStorage.length === 1 && localStorage.length === 0 && document.cookie.length === 0));
+    if (shotsDir) await page.screenshot({ path: join(shotsDir, `p1-${rtl ? 'demo-ar' : 'demo-fr'}-375px.png`), fullPage: true });
+  };
+  await chatFlow('demo.html', 'Comment s’appelle votre entreprise ?', false);
+  await chatFlow('ar-demo.html', 'ما اسم مقاولتك؟', true);
 
-  await page.goto(`${srv.baseUrl}/demo.html`, { waitUntil: 'networkidle' });
-  // Empty submit triggers accessible validation
-  await page.click('#demo-form button[type="submit"]');
-  const invalidCount = await page.locator('#demo-form [aria-invalid="true"]').count();
-  check('demo.html validation flags empty required fields', invalidCount >= 5, String(invalidCount));
-
-  await page.fill('#demo-form input[name="prenom"]', 'Karim');
-  await page.fill('#demo-form input[name="nom"]', 'Bennani');
-  await page.fill('#demo-form input[name="email"]', 'karim@exemple.ma');
-  await page.fill('#demo-form input[name="entreprise"]', 'Atelier Atlas');
-  await page.selectOption('#demo-form select[name="taille"]', '11-50');
-  await page.selectOption('#demo-form select[name="module"]', 'Paie');
-  await page.fill('#demo-form textarea[name="message"]', 'Besoin de tester la paie et les chèques.');
-  await page.click('#demo-form button[type="submit"]');
-
-  const frMailto = await page.getAttribute('#demo-form', 'data-mailto-url');
-  const frReadyVisible = await page.isVisible('.mail-ready');
-  const frPreview = await page.textContent('.mail-preview');
-  const storageFr = await page.evaluate(() => ({
-    ls: localStorage.length, ss: sessionStorage.length, ck: document.cookie.length,
-  }));
-
-  check('demo.html builds mailto:contact@mosaid.ma', !!frMailto && frMailto.startsWith('mailto:contact@mosaid.ma?subject='), frMailto?.slice(0, 80));
-  check('demo.html mailto includes company and module', !!frMailto && decodeURIComponent(frMailto).includes('Atelier Atlas') && decodeURIComponent(frMailto).includes('Paie'));
-  check('demo.html shows ready confirmation & preview', frReadyVisible && !!frPreview && frPreview.includes('Karim'));
-  check('demo.html stores ZERO data (cookies/localStorage/sessionStorage)', storageFr.ls === 0 && storageFr.ss === 0 && storageFr.ck === 0, JSON.stringify(storageFr));
-
-  if (shotsDir) {
-    await page.screenshot({ path: join(shotsDir, 'p1-demo-fr-375px.png'), fullPage: true });
-  }
-
-  // 6c. Test AR ar-demo.html at 375px
-  await page.goto(`${srv.baseUrl}/ar-demo.html`, { waitUntil: 'networkidle' });
-  await page.fill('#demo-form input[name="prenom"]', 'سلمى');
-  await page.fill('#demo-form input[name="nom"]', 'العلمي');
-  await page.fill('#demo-form input[name="email"]', 'salma@exemple.ma');
-  await page.fill('#demo-form input[name="entreprise"]', 'مقاولة النور');
-  await page.selectOption('#demo-form select[name="taille"]', '1-10');
-  await page.selectOption('#demo-form select[name="module"]', 'الأجور');
-  await page.click('#demo-form button[type="submit"]');
-
-  const arMailto = await page.getAttribute('#demo-form', 'data-mailto-url');
-  const arReadyVisible = await page.isVisible('.mail-ready');
-  check('ar-demo.html builds Arabic mailto:contact@mosaid.ma', !!arMailto && arMailto.startsWith('mailto:contact@mosaid.ma?subject=') && decodeURIComponent(arMailto).includes('مقاولة النور'));
-  check('ar-demo.html shows ready confirmation', arReadyVisible);
-
-  if (shotsDir) {
-    await page.screenshot({ path: join(shotsDir, 'p1-demo-ar-375px.png'), fullPage: true });
-  }
-
-  // Verify ZERO backend POST/external requests during both submits
-  const nonMailtoReq = demoRequests.filter((r) => !r.includes('mailto:'));
-  check('demo forms make ZERO backend/external HTTP requests', nonMailtoReq.length === 0, nonMailtoReq.join(', '));
+  // Verify ZERO POST / outside requests until the visitor sends
+  check('demo chats make ZERO POST / outside requests before the final send', demoRequests.length === 0, demoRequests.join(', '));
   check('zero JS page/console errors across all 20 mobile pages + forms', pageErrors.length === 0, pageErrors.join(' | '));
 
   // Optional desktop + mobile key screenshots for visual QA

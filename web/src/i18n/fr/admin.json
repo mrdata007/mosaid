@@ -178,6 +178,20 @@
     "pro": "Pro",
     "marches": "Marchés"
   },
+  "industry": {
+    "negoce_distribution": "Négoce et distribution",
+    "btp_gros_oeuvre": "BTP, gros œuvre",
+    "btp_second_oeuvre": "BTP, second œuvre",
+    "charpente_metallique": "Charpente métallique",
+    "menuiserie": "Menuiserie",
+    "peinture": "Peinture",
+    "atelier_fabrication": "Atelier et fabrication",
+    "transport_logistique": "Transport et logistique",
+    "services": "Services",
+    "agroalimentaire": "Agroalimentaire",
+    "commerce_detail": "Commerce de détail",
+    "autre": "Autre"
+  },
   "sector": {
     "btp": "BTP",
     "amenagement": "Aménagement",
@@ -218,6 +232,8 @@
     "trialEnd": "Fin de l'essai",
     "createdAt": "Créée le",
     "sectors": "Secteurs",
+    "industries": "Métier déclaré",
+    "noIndustry": "Non renseigné",
     "noSector": "Aucun (commun seulement)",
     "pack": "Pack chantier",
     "packOn": "Affiché (Chantiers, Pointage, Marchés)",

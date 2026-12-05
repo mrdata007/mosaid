@@ -257,6 +257,10 @@
   border: 1px solid var(--o-border, #ddd);
 }
 
+.o-company-industry {
+  margin-block-end: 12px;
+}
+
 .o-company-metadata .o-field__value {
   min-inline-size: 0;
   overflow-wrap: anywhere;

@@ -38,6 +38,7 @@ import { Dropdown } from '../Dropdown';
 import { CloseIcon, ExpandIcon, PaperclipIcon, PencilIcon, PersonIcon, SearchIcon, SmileIcon } from '../icons';
 import { showStubs } from '../replica';
 import { Empty, ErrorState, Loading } from '../states/states';
+import { activityTypeLabel } from './activity-type-label';
 import { ActivityDialog } from './ActivityDialog';
 import { Thread, type ThreadItem } from './Thread';
 import { DateInput } from '../form/DateInput';
@@ -429,7 +430,7 @@ function PlannedActivities({ record, canPost, onChanged }: { record: ChatterReco
             <div className="o-chatter__activity-head">
               <span className="o-chatter__due">{t(`chatter.due.${a.dueState}`)}</span>
               <span className="o-chatter__when">{formatDateValue(a.dueDate)}</span>
-              <strong className="o-chatter__activity-type">{a.typeName}</strong>
+              <strong className="o-chatter__activity-type">{activityTypeLabel(a.typeName, a.typeKey)}</strong>
               {a.summary !== '' && <span>{t('chatter.summaryQuoted', { summary: a.summary })}</span>}
               <span className="o-chatter__when">{t('chatter.assignedTo', { name: a.assignedName })}</span>
             </div>

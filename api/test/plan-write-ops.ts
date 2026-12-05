@@ -503,4 +503,5 @@ export const PLAN_WRITE_OPS: readonly string[] = [
   'onboarding.set_later',
   'onboarding.welcome_once',
   'company.set_onboarding',
+  'company.set_industry',
 ];

@@ -5,6 +5,11 @@
 #   2. The public-site block ({$SITE_DOMAIN}) is served on a local port from landing/ and its headers are
 #      checked: CSP script-src exactly as configured (and every inline script of landing/ is covered by
 #      its hash), CORP same-origin on / and /img/favicon_180.png, cross-origin on /img/email/*, nosniff.
+#   3. The n8n site block ({$N8N_DOMAIN}) is served in front of a stand-in "n8n" (a second Caddy answering on
+#      n8n:5678 on a throw-away Docker network), through the REAL deploy/caddy/env.sh: from an address that is not
+#      in N8N_ALLOW_IPS the editor and every path but /webhook/* answer 403 (also with an
+#      empty list: fail closed; /webhook-test/* too), /webhook/* answers, an allowed address reaches /webhook-test/*, ".." cannot walk out of /webhook/, a forged
+#      X-Forwarded-For is overwritten, a body over 2 MB is refused, n8n's own CSP is kept and ours added.
 # Caddy runs from the SAME image (version + digest) as the deploy web image: the ARG in
 # deploy/web.Dockerfile is read, never copied here. Nothing is asked from Let's Encrypt (auto_https off,
 # admin off, a plain-HTTP port on 127.0.0.1 only). Takes about 20 s once the image is pulled.
@@ -21,6 +26,7 @@ IMAGE="$(sed -n 's/^ARG CADDY_IMAGE=//p' "$ROOT/deploy/web.Dockerfile")"
 case "$IMAGE" in caddy:*@sha256:*) ;; *) echo "FAIL cannot read the pinned caddy image (version@digest) from deploy/web.Dockerfile: '$IMAGE'" >&2; exit 2 ;; esac
 PORT="${CADDY_CHECK_PORT:-8099}"
 NAME="mosaid-caddyfile-check-$$"
+NET="mosaid-n8n-check-net-$$"
 fail=0
 bad() { echo "FAIL $*" >&2; fail=1; }
 ok() { echo "ok   $*"; }
@@ -34,11 +40,17 @@ DUMMY_VARS=(
   "ADMIN_DOMAIN=admin.example.test"
   "PORTAL_DOMAIN=portal.example.test"
   "ADMIN_CADDY_ALLOW=192.0.2.0/24 2001:db8::/32"
+  "N8N_DOMAIN=n8n.example.test"
+  "N8N_CADDY_ALLOW=192.0.2.0/24"
   "ACME_EMAIL=ops@example.test"
 )
 
 WORK="$(mktemp -d)"
-cleanup() { docker rm -f "$NAME" >/dev/null 2>&1 || true; rm -rf "$WORK"; }
+cleanup() {
+  docker rm -f "$NAME" "$NAME-stub" "$NAME-open" "$NAME-closed" >/dev/null 2>&1 || true
+  docker network rm "$NET" >/dev/null 2>&1 || true
+  rm -rf "$WORK"
+}
 trap cleanup EXIT
 
 echo "caddy image: $IMAGE"
@@ -129,5 +141,106 @@ while IFS= read -r line; do
   case "$got_script" in *"'$h'"*) ;; *) bad "inline script in landing/ is not allowed by the CSP (hash $h): $body" ;; esac
 done <<< "$inline"
 [ "$n" -gt 0 ] && ok "$n distinct inline script(s) in landing/*.html covered by a CSP hash" || bad "no inline script found in landing/ (the grep in this check needs updating)"
+
+# ---------------------------------------------------------------- 3. n8n site block (through env.sh)
+N8N_PORT_CHECK=8098
+# The snippet n8n_headers and the {$N8N_DOMAIN} block, as they are; only the address changes.
+awk '/^\(n8n_headers\) \{/ {p=1} p {print} p && /^}/ {p=0}' "$CADDYFILE" > "$WORK/n8n.part"
+awk '/^\{\$N8N_DOMAIN:n8n\.mosaid\.ma\} \{/ {p=1; print ":'"$N8N_PORT_CHECK"' {"; next} p {print} p && /^}/ {p=0}' "$CADDYFILE" >> "$WORK/n8n.part"
+grep -q '^(n8n_headers) {' "$WORK/n8n.part" && grep -q "^:$N8N_PORT_CHECK {" "$WORK/n8n.part" || { bad "could not extract the n8n_headers snippet and the {\$N8N_DOMAIN} block from the Caddyfile (layout changed?)"; exit 1; }
+{ printf '{\n\tadmin off\n\tauto_https off\n}\n\n'; cat "$WORK/n8n.part"; } > "$WORK/Caddyfile.n8n"
+# The stand-in n8n: its own CSP (like n8n 3.x) and an echo of what Caddy sent it.
+cat > "$WORK/Caddyfile.stub" <<'STUB'
+{
+	admin off
+	auto_https off
+}
+:5678 {
+	header Content-Security-Policy "script-src 'nonce-stub' 'strict-dynamic' 'unsafe-eval'; object-src 'none'; base-uri 'none'"
+	respond "n8n-stub {http.request.uri.path} xff={http.request.header.X-Forwarded-For}" 200
+}
+STUB
+
+docker network create "$NET" >/dev/null
+docker run -d --name "$NAME-stub" --network "$NET" --network-alias n8n \
+  -v "$(dpath "$WORK/Caddyfile.stub"):/etc/caddy/Caddyfile:ro" "$IMAGE" >/dev/null
+# Two front doors with the REAL env.sh as entry point: one with an allow-list (127.0.0.1 = itself, so the
+# "allowed" request is made from inside it), one with an EMPTY list (fail closed).
+for kind in open closed; do
+  case "$kind" in open) allow="127.0.0.1" ;; closed) allow="" ;; esac
+  # The closed one also publishes its port on the host: busybox wget does not print the headers of a 4xx answer,
+  # and for an empty list every address is refused anyway, so curl from the host sees the 403's headers.
+  pub=(); [ "$kind" = closed ] && pub=(-p "127.0.0.1:${N8N_CLOSED_HOST_PORT:-8097}:$N8N_PORT_CHECK")
+  docker run -d --name "$NAME-$kind" --network "$NET" "${pub[@]}" -e N8N_ALLOW_IPS="$allow" -e ADMIN_ALLOW_IPS= \
+    -v "$(dpath "$WORK/Caddyfile.n8n"):/etc/caddy/Caddyfile:ro" \
+    -v "$(dpath "$ROOT/deploy/caddy/env.sh"):/usr/local/bin/mosaid-caddy-env:ro" \
+    --entrypoint /usr/local/bin/mosaid-caddy-env "$IMAGE" caddy run --config /etc/caddy/Caddyfile --adapter caddyfile >/dev/null
+done
+# wget (busybox) from a container: -S prints the answer's headers, whatever the status. $1 = container to run
+# from, $2 = front door container, then wget arguments.
+w() { local from="$1" to="$2"; shift 2; docker exec "$from" wget -S -q -O - -T 10 "$@" 2>&1 | tr -d '\r' || true; }
+status() { { grep -o 'HTTP/[0-9.]* [0-9][0-9][0-9]' || true; } | tail -n 1 | awk '{print $2}'; }
+up=0
+for _ in $(seq 1 40); do
+  if [ -n "$(w "$NAME-stub" x "http://$NAME-open:$N8N_PORT_CHECK/webhook/ready" | status)" ] && [ -n "$(w "$NAME-stub" x "http://$NAME-closed:$N8N_PORT_CHECK/webhook/ready" | status)" ]; then up=1; break; fi
+  sleep 0.5
+done
+[ "$up" = 1 ] || { docker logs "$NAME-open" >&2 || true; docker logs "$NAME-closed" >&2 || true; bad "the n8n site block did not answer"; exit 1; }
+OPEN="http://$NAME-open:$N8N_PORT_CHECK"
+CLOSED="http://$NAME-closed:$N8N_PORT_CHECK"
+# "outside" = the stand-in container (another address on the network); "inside" = the front door itself (127.0.0.1).
+outside() { w "$NAME-stub" x "$@"; }
+inside() { w "$NAME-open" x "$@"; }
+
+expect() { # description wanted-status actual-output
+  local got; got="$(printf '%s' "$3" | status)"
+  [ "$got" = "$2" ] && ok "$1 = $2" || bad "$1: expected $2, got '${got:-none}'"
+}
+# public from outside
+for path in /webhook/abc /WEBHOOK/abc; do
+  out="$(outside "$OPEN$path")"; expect "outside $path (allow-list set)" 200 "$out"
+  printf '%s' "$out" | grep -q "n8n-stub $path" || bad "outside $path: the stand-in did not get the request"
+done
+expect "outside /webhook/abc (EMPTY allow-list)" 200 "$(outside "$CLOSED/webhook/abc")"
+# everything else is closed from outside, with a list and without
+for path in / /index.html /signin /rest/login /rest/settings /healthz /metrics /form/abc /form-test/abc /webhook-test/abc /webhook-test/ /webhook-waiting/abc /webhook /webhooks/abc /assets/x.js /api/v1/workflows /mcp /webhook/../rest/login /webhook/%2e%2e/rest/login /webhook/..%2frest/login /webhook-test/../; do
+  expect "outside $path (allow-list set)" 403 "$(outside "$OPEN$path")"
+  expect "outside $path (EMPTY allow-list)" 403 "$(outside "$CLOSED$path")"
+done
+# from an allowed address the editor opens (the stand-in answers)
+for path in / /rest/settings /signin /form/abc /healthz /webhook-test/abc; do expect "allowed address $path" 200 "$(inside "http://127.0.0.1:$N8N_PORT_CHECK$path")"; done
+# a list with nobody in it stays closed even for 127.0.0.1 (fail closed)
+expect "EMPTY allow-list, even 127.0.0.1 /" 403 "$(w "$NAME-closed" x "http://127.0.0.1:$N8N_PORT_CHECK/")"
+docker logs "$NAME-closed" 2>&1 | grep -q 'N8N_ALLOW_IPS is empty' && ok "env.sh says why the editor is closed" || bad "env.sh did not log that N8N_ALLOW_IPS is empty"
+
+# X-Forwarded-For: the forged value never reaches n8n; the address Caddy saw does.
+out="$(outside --header 'X-Forwarded-For: 203.0.113.9' "$OPEN/webhook/abc")"
+case "$out" in *203.0.113.9*) bad "a forged X-Forwarded-For reached n8n: $(printf '%s' "$out" | grep xff=)" ;; *xff=*[0-9]*) ok "X-Forwarded-For overwritten with the connecting address" ;; *) bad "no X-Forwarded-For reached the stand-in" ;; esac
+
+# Body size: 2 MB at most on a public path. The stand-in never reads a body, so this is checked in the adapted
+# configuration (the real n8n reads it and also limits it itself: N8N_PAYLOAD_SIZE_MAX=2).
+docker run --rm -e N8N_CADDY_ALLOW=192.0.2.1/32 -v "$(dpath "$WORK/Caddyfile.n8n"):/etc/caddy/Caddyfile:ro" "$IMAGE" \
+  caddy adapt --config /etc/caddy/Caddyfile --pretty > "$WORK/n8n.json" 2>/dev/null || true
+grep -q '"handler": "request_body"' "$WORK/n8n.json" && grep -q '"max_size": 2000000' "$WORK/n8n.json" && ok "public paths: request body limited to 2 MB (adapted configuration)" || bad "no 2 MB body limit in the adapted n8n site"
+
+# Headers: on a public answer, on the 403, and (n8n's own CSP + ours) on both.
+for pair in "/webhook/abc:public answer" "/:403 answer"; do
+  p="${pair%%:*}"; label="${pair#*:}"
+  if [ "$label" = "403 answer" ]; then
+    out="$(curl -s -D - -o /dev/null "http://127.0.0.1:${N8N_CLOSED_HOST_PORT:-8097}$p" | tr -d '\r')"
+    printf '%s' "$out" | head -n 1 | grep -q ' 403' || bad "n8n $label: not a 403 ($(printf '%s' "$out" | head -n 1))"
+  else
+    out="$(outside "$OPEN$p")"
+  fi
+  for want in 'Strict-Transport-Security: max-age=31536000' 'X-Content-Type-Options: nosniff' 'Referrer-Policy: no-referrer' \
+              'Cross-Origin-Resource-Policy: same-origin' 'Cross-Origin-Opener-Policy: same-origin-allow-popups' 'X-Robots-Tag: noindex, nofollow' 'Cache-Control: no-store'; do
+    printf '%s' "$out" | grep -qi "^ *$want\$" && ok "n8n $label: $want" || bad "n8n $label: missing header '$want'"
+  done
+  printf '%s' "$out" | grep -qi '^ *Server:' && bad "n8n $label: a Server header is sent"
+  printf '%s' "$out" | grep -qi "^ *Content-Security-Policy: frame-ancestors 'self'; base-uri 'none'; object-src 'none'\$" && ok "n8n $label: our CSP (frame-ancestors 'self') added" || bad "n8n $label: our CSP missing"
+done
+out="$(outside "$OPEN/webhook/abc")"
+printf '%s' "$out" | grep -qi "^ *Content-Security-Policy: script-src 'nonce-stub' 'strict-dynamic' 'unsafe-eval'" && ok "n8n's own CSP kept on the public answer (ours is added, not substituted)" || bad "n8n's own CSP was replaced or lost"
+printf '%s' "$out" | grep -i 'Content-Security-Policy' | grep -qi "default-src 'self'" && bad "the app's strict CSP leaked onto the n8n site"
 
 [ "$fail" = 0 ] && echo "CADDYFILE CHECK PASSED" || { echo "CADDYFILE CHECK FAILED" >&2; exit 1; }

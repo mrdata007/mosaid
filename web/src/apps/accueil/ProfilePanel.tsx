@@ -6,6 +6,7 @@ import { useSession } from '../../auth/session';
 import { ClockIcon, PersonIcon } from '../../views/icons';
 import { formatDateValue } from '../../views/list/widgets';
 import { ErrorState, Loading } from '../../views/states/states';
+import { activityTypeLabel } from '../../views/chatter/activity-type-label';
 import { useRecordLink } from '../useRecordLink';
 
 type Activity = OpOutput<typeof activitiesMine>['rows'][number];
@@ -16,7 +17,7 @@ function ActivityRow({ activity }: { activity: Activity }) {
     <>
       <ClockIcon />
       <span>
-        <bdi>{activity.summary || activity.typeName}</bdi>
+        <bdi>{activity.summary || activityTypeLabel(activity.typeName, activity.typeKey)}</bdi>
         <small>{activity.recordLabel}</small>
       </span>
       <time dateTime={activity.dueDate}>{formatDateValue(activity.dueDate)}</time>

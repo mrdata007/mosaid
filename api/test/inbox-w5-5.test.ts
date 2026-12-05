@@ -833,6 +833,45 @@ describe('Public upload HTTP endpoints (/v1/public/inbox-upload/:token)', () => 
     expect(hit429).toBe(true);
   });
 
+  it('#374: the optional sender phone must be a Moroccan or an international (+CC) number; a doubled 20-digit phone is refused and nothing is stored; Moroccan is stored as 0XXXXXXXXX, international as +CC...', async () => {
+    expect((await op('company.set_inbox_public', tok('owner'), { on: true })).status).toBe(200);
+    const link = (await op<{ id: string; token: string }>('inbox_links.create', tok('owner'), { label: 'Telephone' })).body.data!;
+    scannerMode = 'clean';
+    const stored = async () =>
+      (
+        await t.asAdmin((q) =>
+          q<{ external_sender: { phone?: string } }>(`SELECT external_sender FROM inbox_items WHERE upload_link_id = $1::uuid ORDER BY received_at`, [link.id]),
+        )
+      ).map((r) => r.external_sender.phone ?? null);
+    let n = 0;
+    const post = async (phone: string | null) =>
+      app.inject({
+        method: 'POST',
+        url: `/v1/public/inbox-upload/${link.token}`,
+        remoteAddress: `203.0.113.${50 + n}`, // the public route is rate limited per IP: one address per call
+        headers: {
+          'content-type': 'application/octet-stream',
+          'x-inbox-type': 'facture',
+          ...(phone === null ? {} : { 'x-inbox-sender-phone': encodeURIComponent(phone) }),
+        },
+        payload: makeTextPdf(`FACTURE FOURNISSEUR N FA20261${++n} - Atlas Materiaux SARL - Total TTC ${1000 + n} DH`),
+      });
+
+    // what an Android Arabic keyboard used to put in the field (the same ten digits twice, in Arabic-Indic digits too)
+    for (const bad of ['06123456780612345678', '٠٦١٢٣٤٥٦٧٨٠٦١٢٣٤٥٦٧٨', 'abc', '0612', '+12345678901234567890', '+212612345678212612345678', '0033123']) {
+      const r = await post(bad);
+      expect([bad, r.statusCode, (r.json() as { code?: string }).code]).toEqual([bad, 400, 'invalid_phone']);
+    }
+    expect(await stored()).toEqual([]);
+
+    for (const good of ['0612345678', '06 12 34 56 78', '+212 6 12 34 56 78', '00212612345678', '٠٦١٢٣٤٥٦٧٨', '+33 1 23 45 67 89', '0033123456789']) {
+      const r = await post(good);
+      expect([good, r.statusCode]).toEqual([good, 201]);
+    }
+    expect((await post(null)).statusCode).toBe(201); // no phone is fine
+    expect((await stored()).map((x) => x ?? 'none').sort()).toEqual(['+33123456789', '+33123456789', '0612345678', '0612345678', '0612345678', '0612345678', '0612345678', 'none']);
+  });
+
   it('member upload (POST /v1/op/inbox.upload) runs RH gatekeeper inline: clear invoice PDF, HR payslip PDF -> RH Drive, image-only -> unknown', async () => {
     const uploadAndSubmit = async (bytes: Buffer, note: string | null = null) => {
       const fid = randomUUID();

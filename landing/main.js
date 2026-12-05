@@ -129,7 +129,7 @@
   // --- Demo dialog (the form inside is handled by form.js)
   const dlg = $('#demo');
   if (dlg && typeof dlg.showModal === 'function') {
-    $$('[data-demo]').forEach((l) => l.addEventListener('click', (e) => { e.preventDefault(); closePanel(); close(); dlg.showModal(); const f = $('input:not([tabindex="-1"])', dlg); if (f) f.focus(); }));
+    $$('[data-demo]').forEach((l) => l.addEventListener('click', (e) => { e.preventDefault(); closePanel(); close(); dlg.showModal(); const f = $('[data-chat-focus], input:not([tabindex="-1"])', dlg); if (f) f.focus(); }));
     $$('[data-close]', dlg).forEach((b) => b.addEventListener('click', () => dlg.close()));
     dlg.addEventListener('click', (e) => { if (e.target === dlg) dlg.close(); });
   }

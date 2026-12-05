@@ -11,6 +11,7 @@ import { i18n, setLanguage } from '../../../i18n';
 import arInbox from '../../../i18n/ar/inbox.json';
 import frInbox from '../../../i18n/fr/inbox.json';
 import { canAcceptExternal, canConfirmNotHr, canReleaseFromRh, linksAllowed, listInput, parsePanel } from '../logic';
+import { PHONE_AR, compose } from '../../../views/form/__tests__/ime';
 import { PublicUploadPage } from '../PublicUploadPage';
 import { encodeQr, qrSvgPath } from '../qr';
 
@@ -116,5 +117,45 @@ describe('PublicUploadPage (/d/<token>)', () => {
     const headers = postCall![1]!.headers as Record<string, string>;
     expect(headers['x-inbox-type']).toBe('bon_livraison');
     expect(headers['x-inbox-sender-name']).toBe('Karim');
+  });
+
+  async function submitWithPhone(answer: { status: number; body: object }) {
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(async (_input, init) => {
+      if (!init?.method || init.method === 'GET') {
+        return new Response(JSON.stringify({ companyName: 'Atelier Atlas SARL', label: 'Fournisseurs', maxFileBytes: 5 * 1024 * 1024 }), {
+          status: 200,
+          headers: { 'content-type': 'application/json' },
+        });
+      }
+      return new Response(JSON.stringify(answer.body), { status: answer.status, headers: { 'content-type': 'application/json' } });
+    });
+    const user = userEvent.setup();
+    render(
+      <I18nextProvider i18n={i18n}>
+        <PublicUploadPage token="dGVzdA.sig" />
+      </I18nextProvider>,
+    );
+    await screen.findByRole('heading', { name: 'Atelier Atlas SARL' });
+    await user.upload(screen.getByLabelText('Choisir un fichier'), new File([new Uint8Array([0x25, 0x50, 0x44, 0x46, 0x2d])], 'facture.pdf', { type: 'application/pdf' }));
+    const phone = screen.getByLabelText('Téléphone (facultatif)');
+    // an Arabic keyboard composes the ten digits once, then commits (#374): the field keeps them as typed, never twice
+    compose(phone, [PHONE_AR.slice(0, 3), PHONE_AR]);
+    expect(phone).toHaveValue(PHONE_AR);
+    await user.click(screen.getByRole('button', { name: 'Envoyer le document' }));
+    return fetchMock;
+  }
+
+  it('#374: the sender phone is never rewritten while an IME composes; it is sent exactly as it stands in the field (ten characters)', async () => {
+    const fetchMock = await submitWithPhone({ status: 201, body: { ok: true, received: true } });
+    expect(await screen.findByRole('heading', { name: 'Reçu' })).toBeInTheDocument();
+    const postCall = fetchMock.mock.calls.find((c) => c[1]?.method === 'POST');
+    const headers = postCall![1]!.headers as Record<string, string>;
+    expect(decodeURIComponent(headers['x-inbox-sender-phone']!)).toBe(PHONE_AR);
+  });
+
+  it('#374: a phone the server refuses (invalid_phone) says so, in the form, and nothing is shown as received', async () => {
+    await submitWithPhone({ status: 400, body: { code: 'invalid_phone' } });
+    expect(await screen.findByRole('alert')).toHaveTextContent('Numéro de téléphone non valide');
+    expect(screen.queryByRole('heading', { name: 'Reçu' })).not.toBeInTheDocument();
   });
 });

@@ -6,6 +6,7 @@
 import { z } from 'zod';
 import { normalizeDigits } from './imports/values.js';
 import { TEMP_PASSWORD_DAYS } from './ops/auth.js';
+import { CompanyIndustry } from './ops/company-industry.js';
 import { PlanAccess, PlanState, PlanTier } from './ops/plan.js';
 import { Rib } from './rib.js';
 
@@ -244,6 +245,8 @@ export const AdminAiSwitch = z.strictObject({
 
 /** GET /admin/v1/companies/:id */
 export const AdminCompanyAnswer = AdminCompanyRow.extend({
+  /** 1370: what the owner said the company does (read only, codes; next to the staff sectors that drive packs). */
+  industries: z.array(z.strictObject({ industry: CompanyIndustry, primary: z.boolean() })),
   planEvents: z.array(AdminPlanEvent),
   people: z.array(AdminCompanyPerson),
   aiSwitches: z.array(AdminAiSwitch),

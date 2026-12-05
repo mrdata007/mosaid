@@ -182,6 +182,7 @@ export function CompanyView({ company, actions, onChanged }: { company: Company;
             {c.paidUntil && <Field label={t('subscription.paidUntil')}>{formatDay(c.paidUntil)}</Field>}
             <Field label={t('company.createdAt')}>{formatDateTime(c.createdAt)}</Field>
             <Field label={t('company.sectors')}>{c.sectors.length ? c.sectors.map(sectorLabel).join(', ') : t('company.noSector')}</Field>
+            <Field label={t('company.industries')}>{c.industries.length ? c.industries.map((i) => t(`industry.${i.industry}`) + (i.primary && c.industries.length > 1 ? ' ★' : '')).join(', ') : t('company.noIndustry')}</Field>
             <Field label={t('company.pack')}>{c.constructionPack ? t('company.packOn') : t('company.packOff')}</Field>
           </div>
           <div>

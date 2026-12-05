@@ -1,4 +1,4 @@
-import { onboardingHide, onboardingSetLater, onboardingStatus, type OnboardingStatus } from '@erp/contract';
+import { companySetIndustry, onboardingHide, onboardingSetLater, onboardingStatus, type OnboardingStatus } from '@erp/contract';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
@@ -16,7 +16,7 @@ import { GUIDE_TEST_PROOF, guideServer, guideSteps } from '../fixtures';
 import { QuoteGuideHint } from '../../apps/ventes/QuoteGuideHint';
 import { readGuideStatus, shouldDismiss } from '../status';
 
-const COMPLETE: OnboardingStatus = { isOwner: true, hidden: false, steps: guideSteps('done'), done: 5, total: 5 };
+const COMPLETE: OnboardingStatus = { isOwner: true, hidden: false, steps: guideSteps('done'), done: 6, total: 6 };
 
 function renderGuide(initialPath: string, { blocked = false, owner = true, permissions = ['users.manage'], entries = guideServer({ isOwner: owner }) }: {
   blocked?: boolean;
@@ -48,7 +48,7 @@ describe('first-day guide', () => {
     const steps = guideSteps();
     steps[0]!.state = 'done';
     renderGuide('/a/accueil/accueil', { entries: guideServer({ steps }) });
-    const workspace = await screen.findByText('1 étapes terminées sur 5');
+    const workspace = await screen.findByText('1 étapes terminées sur 6');
     expect(workspace.closest('.design-work-main')).toBeTruthy();
     expect(screen.getByRole('link', { name: /Premiers pas/ })).toHaveAttribute('href', '/premiers-pas');
   });
@@ -113,7 +113,7 @@ describe('first-day guide', () => {
     const link = await screen.findByRole('link', { name: 'Premiers pas' });
     expect(calls.filter(({ name }) => name.startsWith('onboarding.')).map(({ name }) => name)).toEqual([onboardingStatus.name]);
     await user.click(link);
-    expect(await screen.findByText('5 étapes terminées sur 5')).toBeInTheDocument();
+    expect(await screen.findByText('6 étapes terminées sur 6')).toBeInTheDocument();
     expect(calls.filter(({ name }) => name === onboardingHide.name)).toHaveLength(1);
   });
 
@@ -155,6 +155,79 @@ describe('first-day guide', () => {
     expect(guideDestination('customer', APPS.filter((app) => app.id !== 'ventes'), granted, undefined, undefined)).toBe('/a/contacts/contacts?import=new');
     granted.delete('data.import');
     expect(guideDestination('customer', APPS, granted, undefined, undefined)).toBeUndefined();
+  });
+});
+
+describe('industry step (1370)', () => {
+  const stepOf = async (name: string) => within((await screen.findByRole('heading', { name })).closest('li')!);
+
+  it('asks the trade first, saves on one tap, counts it in the progress and lets the owner add more', async () => {
+    const { user, calls } = renderGuide('/premiers-pas');
+    const headings = await screen.findAllByRole('heading', { level: 2 });
+    expect(headings[0]).toHaveTextContent('Votre métier');
+    expect(await screen.findByText('0 étapes terminées sur 6')).toBeInTheDocument();
+    const step = await stepOf('Votre métier');
+    await user.click(await step.findByRole('button', { name: 'Menuiserie' }));
+    expect(await screen.findByText('1 étapes terminées sur 6')).toBeInTheDocument();
+    expect(calls.filter(({ name }) => name === companySetIndustry.name).map(({ input }) => input)).toEqual([
+      { industries: ['menuiserie'], primary: 'menuiserie' },
+    ]);
+    expect(await step.findByText('Terminée')).toBeInTheDocument();
+    await user.click(step.getByRole('button', { name: 'Peinture' }));
+    await waitFor(() => expect(calls.filter(({ name }) => name === companySetIndustry.name).at(-1)?.input).toEqual({ industries: ['menuiserie', 'peinture'], primary: 'menuiserie' }));
+    expect(step.getByRole('group', { name: 'Activité principale' })).toBeInTheDocument();
+  });
+
+  it('can be skipped and resumed like the other steps, without counting as done', async () => {
+    const { user, calls } = renderGuide('/premiers-pas');
+    const step = await stepOf('Votre métier');
+    await user.click(await step.findByRole('button', { name: 'Faire plus tard' }));
+    expect(await step.findByText('Plus tard')).toBeInTheDocument();
+    expect(screen.getByText('0 étapes terminées sur 6')).toBeInTheDocument();
+    await user.click(step.getByRole('button', { name: 'Reprendre' }));
+    expect(await step.findByText('À faire')).toBeInTheDocument();
+    expect(calls.filter(({ name }) => name === onboardingSetLater.name).map(({ input }) => input)).toEqual([
+      { key: 'industry', later: true }, { key: 'industry', later: false },
+    ]);
+  });
+
+  it('shows the converted request trade preselected and stores nothing until the owner confirms', async () => {
+    const { user, calls } = renderGuide('/premiers-pas', { entries: guideServer({ suggested: 'btp_gros_oeuvre' }) });
+    const step = await stepOf('Votre métier');
+    expect(await step.findByText(/D’après votre demande : BTP, gros œuvre/)).toBeInTheDocument();
+    expect(step.getByRole('button', { name: 'BTP, gros œuvre' })).toHaveAttribute('aria-pressed', 'true');
+    expect(step.getByRole('button', { name: 'Menuiserie' })).toHaveAttribute('aria-pressed', 'false');
+    expect(calls.some(({ name }) => name === companySetIndustry.name)).toBe(false);
+    expect(screen.getByText('0 étapes terminées sur 6')).toBeInTheDocument();
+    await user.click(step.getByRole('button', { name: 'Oui, confirmer' }));
+    expect(await screen.findByText('1 étapes terminées sur 6')).toBeInTheDocument();
+    expect(calls.filter(({ name }) => name === companySetIndustry.name).map(({ input }) => input)).toEqual([
+      { industries: ['btp_gros_oeuvre'], primary: 'btp_gros_oeuvre' },
+    ]);
+    expect(step.queryByText(/D’après votre demande/)).toBeNull();
+  });
+
+  it('offers the tiles in Arabic, right to left', async () => {
+    try {
+      await setLanguage('ar');
+      const { user, calls } = renderGuide('/premiers-pas');
+      expect(await screen.findByRole('heading', { name: 'نشاطكم' })).toBeInTheDocument();
+      expect(document.documentElement).toHaveAttribute('dir', 'rtl');
+      await user.click(await screen.findByRole('button', { name: 'النجارة' }));
+      await waitFor(() => expect(calls.filter(({ name }) => name === companySetIndustry.name).map(({ input }) => input)).toEqual([
+        { industries: ['menuiserie'], primary: 'menuiserie' },
+      ]));
+      expect(await screen.findByRole('button', { name: 'النجارة', pressed: true })).toBeInTheDocument();
+    } finally {
+      await setLanguage('fr');
+    }
+  });
+
+  it('keeps the tiles off a locked account but still lets the owner skip the step', async () => {
+    renderGuide('/premiers-pas', { blocked: true });
+    const step = await stepOf('Votre métier');
+    expect(await step.findByRole('button', { name: 'Faire plus tard' })).toBeInTheDocument();
+    expect(step.queryByRole('button', { name: 'Menuiserie' })).toBeNull();
   });
 });
 

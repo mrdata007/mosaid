@@ -10,6 +10,7 @@ import { Dialog } from '../dialog/Dialog';
 import { CaretDownIcon } from '../icons';
 import { DateInput } from '../form/DateInput';
 import { ErrorState, Loading } from '../states/states';
+import { activityTypeLabel } from './activity-type-label';
 import { isoDatePlus } from './time';
 
 type Ref = { recordType: z.infer<typeof RecordType>; recordId: string };
@@ -105,7 +106,7 @@ function ActivityForm({ record, types, members, meId, now, onClose, onSaved }: {
             <select id={`${id}-type`} className="o-activity-form__input" value={f.typeId} onChange={(e) => setType(e.target.value)}>
               {types.map((x) => (
                 <option key={x.id} value={x.id}>
-                  {x.name}
+                  {activityTypeLabel(x.name, x.key)}
                 </option>
               ))}
             </select>

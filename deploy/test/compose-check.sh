@@ -1,0 +1,154 @@
+#!/usr/bin/env bash
+# Compose check (CI job "Caddyfile validates and site headers"; also by hand, needs Docker with Compose v2, no pull):
+#   1. `docker compose config` validates deploy/docker-compose.prod.yml with a dummy env file (reserved names and
+#      dummy secrets only), with the optional profiles on, and also WITHOUT N8N_ENCRYPTION_KEY: a missing n8n key
+#      must stop n8n only, never every compose command (the nightly backup runs through compose).
+#   2. The n8n walls, read from the resolved file: pinned image (version + digest); only the networks n8n_edge
+#      (internal) and n8n_egress (not shared with anyone); no host port; only its own volume; no Mosaid secret in
+#      its environment; cap_drop ALL, no-new-privileges, memory / CPU / pids limits; web does not wait for it;
+#      it is on neither backend, admin nor egress; the ops service sees the n8n volume read-only.
+#   3. The entry point refuses an empty or short N8N_ENCRYPTION_KEY and starts n8n with a good one (the script is
+#      taken from the resolved file and run with a stand-in `tini`).
+#   bash deploy/test/compose-check.sh
+set -euo pipefail
+export MSYS_NO_PATHCONV=1
+HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+ROOT="$(cd "$HERE/../.." && pwd)"
+# Path form Docker understands (Git Bash on Windows needs C:/..., Linux is unchanged).
+dpath() { if command -v cygpath >/dev/null 2>&1; then cygpath -m "$1"; else printf '%s' "$1"; fi; }
+COMPOSE_FILE="$(dpath "$ROOT/deploy/docker-compose.prod.yml")"
+WORK="$(mktemp -d)"
+trap 'rm -rf "$WORK"' EXIT
+fail=0
+bad() { echo "FAIL $*" >&2; fail=1; }
+ok() { echo "ok   $*"; }
+
+# Dummy values: reserved names, throw-away secrets.
+cat > "$WORK/env" <<'EOF'
+SITE_DOMAIN=site.example.test
+APP_DOMAIN=app.example.test
+API_DOMAIN=api.example.test
+MCP_DOMAIN=mcp.example.test
+ADMIN_DOMAIN=admin.example.test
+PORTAL_DOMAIN=portal.example.test
+N8N_DOMAIN=n8n.example.test
+N8N_ALLOW_IPS=192.0.2.1
+ACME_EMAIL=ops@example.test
+POSTGRES_PASSWORD=dummy-postgres
+ERP_MIGRATOR_PASSWORD=dummy-migrator
+ERP_API_PASSWORD=dummy-api
+ERP_ADMIN_PASSWORD=dummy-admin-dummy-admin-dummy-admin
+ERP_PORTAL_PASSWORD=dummy-portal
+PIN_PEPPER=dummy-pin-pepper-dummy-pin-pepper-1234
+STAFF_PEPPER=dummy-staff-pepper-dummy-staff-pepper-1234
+FILES_MASTER_KEY=ZHVtbXktZmlsZXMtbWFzdGVyLWtleS1kdW1teS1maWxlcw==
+N8N_ENCRYPTION_KEY=0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
+EOF
+grep -v '^N8N_ENCRYPTION_KEY=' "$WORK/env" > "$WORK/env-nokey"
+
+dc() { local envf; envf="$(dpath "$1")"; shift; docker compose --env-file "$envf" -f "$COMPOSE_FILE" "$@"; }
+if dc "$WORK/env" --profile n8n --profile ops --profile procurement --profile finance-agent --profile notice-reader config --format json > "$WORK/resolved.json" 2> "$WORK/config.err"; then
+  ok "docker compose config validates (all profiles, dummy env)"
+else
+  cat "$WORK/config.err" >&2; bad "docker compose config rejected deploy/docker-compose.prod.yml"; exit 1
+fi
+if dc "$WORK/env-nokey" --profile n8n --profile ops config --quiet 2> "$WORK/nokey.err"; then
+  ok "docker compose config still works without N8N_ENCRYPTION_KEY (only n8n refuses to start)"
+else
+  cat "$WORK/nokey.err" >&2; bad "a missing N8N_ENCRYPTION_KEY stops every compose command"
+fi
+if dc "$WORK/env" config --services > "$WORK/services.txt" 2>&1 && ! grep -qx n8n "$WORK/services.txt"; then
+  ok "n8n is not part of the default services (profile n8n)"
+else
+  bad "n8n is started without its profile"
+fi
+
+JSON="$(dpath "$WORK/resolved.json")" ENTRY="$(dpath "$WORK/entry.sh")" node --input-type=module -e '
+import { readFileSync, writeFileSync } from "node:fs";
+const c = JSON.parse(readFileSync(process.env.JSON, "utf8"));
+const bad = [];
+const ok = [];
+const chk = (cond, okMsg, badMsg) => (cond ? ok : bad).push(cond ? okMsg : badMsg);
+const n = c.services.n8n;
+chk(!!n, "service n8n exists", "service n8n is missing");
+if (!n) { console.log(JSON.stringify({ bad, ok })); process.exit(0); }
+chk(/^n8nio\/n8n:\d+\.\d+\.\d+@sha256:[0-9a-f]{64}$/.test(n.image), `image pinned by exact version + digest (${n.image.split("@")[0]})`, `image not pinned by version + digest: ${n.image}`);
+chk(JSON.stringify(Object.keys(n.networks ?? {}).sort()) === JSON.stringify(["n8n_edge", "n8n_egress"]), "n8n is on n8n_edge and n8n_egress only", `n8n networks: ${Object.keys(n.networks ?? {})}`);
+for (const [name, net] of Object.entries(c.networks)) {
+  if (name === "n8n_edge") chk(net.internal === true, "n8n_edge is internal (no internet)", "n8n_edge is not internal");
+  if (name === "n8n_egress") chk(!net.internal, "n8n_egress reaches the internet", "n8n_egress is internal: n8n could not call Meta");
+}
+const on = (net) => Object.entries(c.services).filter(([, s]) => Object.keys(s.networks ?? {}).includes(net)).map(([k]) => k).sort();
+chk(JSON.stringify(on("n8n_edge")) === JSON.stringify(["n8n", "web"]), "n8n_edge is shared by n8n and web (Caddy) only", `n8n_edge members: ${on("n8n_edge")}`);
+chk(JSON.stringify(on("n8n_egress")) === JSON.stringify(["n8n"]), "n8n_egress is shared with nobody", `n8n_egress members: ${on("n8n_egress")}`);
+for (const net of ["backend", "admin", "egress", "edge"]) chk(!on(net).includes("n8n"), `n8n is not on ${net}`, `n8n is on ${net}`);
+chk(!(n.ports ?? []).length, "no host port", `n8n publishes ports: ${JSON.stringify(n.ports)}`);
+chk(!(n.profiles ?? []).length || n.profiles.includes("n8n"), "profile n8n", "wrong profile");
+const vols = (n.volumes ?? []).map((v) => `${v.type}:${v.source}:${v.target}`);
+chk(JSON.stringify(vols) === JSON.stringify(["volume:n8n_data:/home/node/.n8n"]), "only its own volume (n8n_data)", `n8n mounts: ${vols}`);
+const env = n.environment ?? {};
+const allowed = /^(N8N_|EXECUTIONS_|NODES_EXCLUDE$|GENERIC_TIMEZONE$|TZ$)/;
+const stray = Object.keys(env).filter((k) => !allowed.test(k));
+chk(!stray.length, "environment holds n8n settings only (no Mosaid secret)", `unexpected variables in n8n: ${stray}`);
+for (const secret of ["0123456789abcdef", "dummy-pin", "dummy-postgres", "dummy-staff", "ZHVtbXktZmlsZXM"]) {
+  if (secret === "0123456789abcdef") continue; // the n8n key itself
+  chk(!JSON.stringify(env).includes(secret), `no ${secret}* value in n8n`, `a Mosaid secret (${secret}*) reaches n8n`);
+}
+const want = {
+  N8N_HOST: "n8n.example.test", N8N_PROTOCOL: "https", N8N_PROXY_HOPS: "1", N8N_SECURE_COOKIE: "true",
+  N8N_EDITOR_BASE_URL: "https://n8n.example.test/", N8N_WEBHOOK_URL: "https://n8n.example.test/", GENERIC_TIMEZONE: "Africa/Casablanca",
+  N8N_DIAGNOSTICS_ENABLED: "false", N8N_VERSION_NOTIFICATIONS_ENABLED: "false", N8N_TEMPLATES_ENABLED: "false",
+  N8N_BLOCK_ENV_ACCESS_IN_NODE: "true", N8N_COMMUNITY_PACKAGES_ENABLED: "false", N8N_PUBLIC_API_DISABLED: "true",
+  N8N_MFA_ENABLED: "true", EXECUTIONS_DATA_SAVE_ON_SUCCESS: "none", EXECUTIONS_DATA_MAX_AGE: "168",
+};
+for (const [k, v] of Object.entries(want)) chk(env[k] === v, `${k}=${v}`, `${k}: expected ${v}, got ${env[k]}`);
+chk(env.N8N_ENCRYPTION_KEY === "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef", "N8N_ENCRYPTION_KEY comes from the env file", "N8N_ENCRYPTION_KEY not wired");
+const excl = JSON.parse(env.NODES_EXCLUDE ?? "[]");
+for (const node of ["executeCommand", "localFileTrigger", "readWriteFile", "ssh", "git"]) chk(excl.includes(`n8n-nodes-base.${node}`), `node excluded: ${node}`, `node NOT excluded: ${node}`);
+chk(JSON.stringify(n.cap_drop) === JSON.stringify(["ALL"]), "cap_drop ALL", `cap_drop: ${n.cap_drop}`);
+chk(!n.cap_add, "no capability added", `cap_add: ${n.cap_add}`);
+chk((n.security_opt ?? []).includes("no-new-privileges:true"), "no-new-privileges", "no-new-privileges missing");
+chk(Number(n.mem_limit) === 768 * 1024 * 1024 || n.mem_limit === "768m", "memory limit 768 MB", `mem_limit ${n.mem_limit}`);
+chk(Number(n.cpus) === 1, "1 CPU", `cpus ${n.cpus}`);
+chk(Number(n.pids_limit) > 0 && Number(n.pids_limit) <= 512, `pids limit ${n.pids_limit}`, `pids_limit ${n.pids_limit}`);
+chk(!n.privileged && !n.network_mode && !n.pid && !n.ipc && !n.user, "not privileged, no host namespace", "privileged / host namespace / user override on n8n");
+chk(n.restart === "unless-stopped", "restart unless-stopped", `restart ${n.restart}`);
+chk(!!n.healthcheck && !n.healthcheck.disable, "healthcheck", "no healthcheck");
+chk(!JSON.stringify(c.services.web.depends_on ?? {}).includes("n8n"), "web does not wait for n8n", "web depends on n8n");
+chk(Object.values(c.services).every((s) => !JSON.stringify(s.depends_on ?? {}).includes("n8n")), "no service depends on n8n", "a service depends on n8n");
+const ops = c.services.ops;
+const nv = (ops.volumes ?? []).find((v) => v.target === "/data/n8n");
+chk(nv && nv.source === "n8n_data" && nv.read_only === true, "ops sees the n8n volume read-only", "ops does not mount n8n_data read-only");
+const others = Object.entries(c.services).filter(([k, s]) => k !== "ops" && k !== "n8n" && (s.volumes ?? []).some((v) => v.source === "n8n_data")).map(([k]) => k);
+chk(!others.length, "no other service mounts the n8n volume", `n8n_data mounted by ${others}`);
+chk(c.services.web.environment.N8N_ALLOW_IPS === "192.0.2.1" && c.services.web.environment.N8N_DOMAIN === "n8n.example.test", "web gets N8N_DOMAIN and N8N_ALLOW_IPS", "web misses N8N_DOMAIN / N8N_ALLOW_IPS");
+const ep = n.entrypoint ?? [];
+chk(ep[0] === "/bin/sh" && ep[1] === "-c" && typeof ep[2] === "string", "entry point is a key guard", `entrypoint: ${JSON.stringify(ep)}`);
+// `compose config` prints a literal dollar as $$ (so its output can be fed back); the container gets one $.
+if (typeof ep[2] === "string") writeFileSync(process.env.ENTRY, ep[2].replaceAll("$$", "$"));
+console.log(JSON.stringify({ bad, ok }));
+' > "$WORK/walls.json"
+node -e '
+const r = JSON.parse(require("node:fs").readFileSync(process.argv[1], "utf8"));
+for (const m of r.ok) console.log("ok   " + m);
+for (const m of r.bad) console.error("FAIL " + m);
+process.exit(r.bad.length ? 1 : 0);
+' "$(dpath "$WORK/walls.json")" || fail=1
+
+# ---- 3. the key guard, run with a stand-in tini
+if [ -s "$WORK/entry.sh" ]; then
+  mkdir -p "$WORK/bin"
+  printf '#!/bin/sh\necho "TINI-STARTED $*"\n' > "$WORK/bin/tini"; chmod +x "$WORK/bin/tini"
+  guard() { PATH="$WORK/bin:$PATH" N8N_ENCRYPTION_KEY="$1" sh -c "$(cat "$WORK/entry.sh")" n8n-entry 2>&1; }
+  for k in "" "short" "0123456789abcdef0123456789abcde" "0000000000000000000000000000000000000000" "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" "0123456789abcdef 0123456789abcdef0123456789" "0123456789abcdef0123456789abcdef;ls" "0123456789abcdef0123456789abcdef\$(id)"; do
+    if out="$(guard "$k")"; then bad "the guard let n8n start with a ${#k}-character key"; else
+      case "$out" in *"refuses to start"*) ok "key guard refuses a bad key (${#k} characters)" ;; *) bad "guard failed without saying why: $out" ;; esac
+    fi
+  done
+  if out="$(guard 0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef)"; then
+    case "$out" in "TINI-STARTED -- /docker-entrypoint.sh") ok "key guard lets a 64-character key through and runs tini -- /docker-entrypoint.sh" ;; *) bad "guard started something else: $out" ;; esac
+  else bad "the guard refused a good key: $out"; fi
+else
+  bad "no entry point script to test"
+fi
+[ "$fail" = 0 ] && echo "COMPOSE CHECK PASSED" || { echo "COMPOSE CHECK FAILED" >&2; exit 1; }
