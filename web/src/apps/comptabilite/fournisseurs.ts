@@ -680,6 +680,7 @@ export const FOURNISSEURS_LIST = defineList({
   actionMenu: [],
   createStub: false,
   importTarget: 'suppliers',
+  emptyActions: true,
   createNeeds: ['partners.edit'],
 });
 
