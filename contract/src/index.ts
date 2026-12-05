@@ -168,6 +168,9 @@ import { CALC_OPS } from './ops/calc.js';
 import { CALC_ANNEX_OPS } from './ops/calc-annex.js';
 export * from './ops/calc-annex.js';
 export * from './ops/calc.js';
+// Calculateur phase 2d (1421): CRM link + Accueil tiles
+import { CALC_CRM_OPS } from './ops/calc-crm.js';
+export * from './ops/calc-crm.js';
 export * from './calc/decimal.js';
 export * from './calc/formula.js';
 export * from './calc/engine.js';
@@ -224,6 +227,8 @@ export const ALL_OPS: readonly OpDef[] = [...CORE_OPS, ...AUTH_OPS, ...PEOPLE_OP
   ...CALC_OPS,
   // Calculateur de devis phase 2b (1417): calc.annex_map
   ...CALC_ANNEX_OPS,
+  // Calculateur phase 2d (1421): opportunities.calcs / opportunities.create_calc / calc.stats
+  ...CALC_CRM_OPS,
 ];
 
 export * from './procurement.js';

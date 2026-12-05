@@ -33,6 +33,7 @@
     "devis": "Devis"
   },
   "home": {
+    "fromCrm": "Calcul pour l'opportunité « {{name}} » : choisissez un modèle.",
     "fromVentes": "Calcul pour le devis de {{customer}} : choisissez un modèle.",
     "new": "Nouveau calcul",
     "models": "Choisissez un modèle",

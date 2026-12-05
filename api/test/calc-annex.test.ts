@@ -530,10 +530,33 @@ describe('calc.annex_map and the routes: rights and walls', () => {
     expect(err).toBe('forbidden_role');
   });
 
-  it('a detached quote has no annex any more', async () => {
+  const liveDocs = async (quoteId: string) =>
+    (await c.data<{ count: number; rows: { docType: string | null }[] }>('drive.record_documents', owner(), { recordType: 'quote', recordId: quoteId }));
+  const binned = async (quoteId: string) =>
+    t.asAdmin((q) => q<{ doc_type: string; trashed: boolean }>(
+      `SELECT doc_type, trashed_at IS NOT NULL AS trashed FROM drive_documents WHERE company_id = $1 AND linked_type = 'quote' AND linked_id = $2`, [A.companyId, quoteId]));
+
+  it('a detached quote has no annex any more: the filed annex goes to the Drive bin (1418), whoever detaches', async () => {
     const b = await annexEstimate();
-    await c.data('calc.detach_quote', owner(), { quoteId: b.quoteId });
+    expect((await liveDocs(b.quoteId)).rows.map((r) => r.docType)).toEqual(['calc_annex']);
+    // the seller holds sales.manage but neither drive.manage nor calc.use: the bin does not depend on the caller's Drive rights
+    await t.asAdmin((q) => q(`DELETE FROM role_permissions WHERE company_id = $1 AND role_id = $2 AND permission_code = 'drive.manage'`, [A.companyId, A.roleIds.ventes]));
+    await c.data('calc.detach_quote', seller(), { quoteId: b.quoteId });
     expect((await c.op('calc.annex_map', owner(), { id: b.id })).body.code).toBe('not_found');
     expect((await annexOf(owner(), b.id)).statusCode).toBe(404);
+    // no live annex on the quote's documents; the document is in the bin (restorable), not erased
+    expect((await liveDocs(b.quoteId)).count).toBe(0);
+    expect(await binned(b.quoteId)).toEqual([{ doc_type: 'calc_annex', trashed: true }]);
+    const log = await t.asAdmin((q) => q<{ action: string }>(`SELECT action FROM drive_events WHERE company_id = $1 AND action = 'trash' ORDER BY seq DESC LIMIT 1`, [A.companyId]));
+    expect(log).toEqual([{ action: 'trash' }]);
+  });
+
+  it('a draft quote cancelled (its link released) also bins its annex; another quote\'s annex is untouched', async () => {
+    const keep = await annexEstimate();
+    const gone = await annexEstimate();
+    await c.data('quotes.cancel', owner(), { quoteId: gone.quoteId });
+    expect((await liveDocs(gone.quoteId)).count).toBe(0);
+    expect(await binned(gone.quoteId)).toEqual([{ doc_type: 'calc_annex', trashed: true }]);
+    expect((await liveDocs(keep.quoteId)).rows.map((r) => r.docType)).toEqual(['calc_annex']);
   });
 });
