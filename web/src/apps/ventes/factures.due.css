@@ -1,0 +1,48 @@
+/* Montant dû strip on a posted invoice: the amount first, large; the due date and the late chip beside or under it. */
+.mo-due-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--mo-s-3) var(--mo-s-5);
+  margin-block: var(--mo-s-3);
+  padding: var(--mo-s-4) var(--mo-s-5);
+  background: var(--mo-surface);
+  border: 1px solid var(--mo-line);
+  border-radius: var(--mo-r-md);
+  color: var(--mo-text);
+}
+
+.mo-due-strip__main {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mo-s-2);
+}
+
+.mo-due-strip__label {
+  color: var(--mo-muted);
+  font-size: 13px;
+}
+
+.mo-due-strip__amount {
+  font-size: 28px;
+  line-height: 1.1;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.mo-due-strip__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--mo-s-3);
+}
+
+.mo-due-strip__chip {
+  padding: var(--mo-s-2) var(--mo-s-3);
+  border-radius: 999px;
+  background: var(--mo-danger-bg);
+  color: var(--mo-danger-ink);
+  font-weight: 600;
+  font-size: 13px;
+}
