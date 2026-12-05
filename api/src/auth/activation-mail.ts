@@ -1,6 +1,6 @@
-// The admin program's own sender of the three activation e-mails (1380, plan-auto-onboarding §5): the link, the
-// reminder, the "expired" note. A SMALL module on purpose: it does not touch api/src/mail/*. It uses the customer
-// API's Brevo settings (RECOVERY_EMAIL_URL / _KEY / _AUTH / _FROM: the same names and values) and Brevo's
+// The sender of the three activation e-mails (1380, plan-auto-onboarding §5): the link, the reminder, the "expired"
+// note. It runs in the CUSTOMER API (activation-sender.ts: the admin program has no outbound network and only writes the
+// outbox). A SMALL module on purpose: it does not touch api/src/mail/*. It uses the API's Brevo settings (RECOVERY_EMAIL_URL / _KEY / _AUTH / _FROM: the same names and values) and Brevo's
 // transactional API:
 //   - a Brevo template id in MAIL_TEMPLATE_IDS (keys account-activation-fr / -ar, activation-reminder-fr / -ar,
 //     activation-expired-fr / -ar, looked up as the API's own mails: the language, else French): { templateId, params }
@@ -13,9 +13,14 @@
 //   mail_send_status:<n>  the provider answered and refused (4xx / 5xx)
 //   mail_send_unknown     no answer in 10 s (network error): it may have left
 //   mail_no_sender        no sender address configured for a plain-text message
-import { authHeaderValue, type Fetcher } from '../auth/recovery-http.js';
+import { authHeaderValue, type Fetcher, type ProviderConfig } from './recovery-http.js';
 import { escapeHtml, noTags, templateIdFor } from '../mail/brevo.js';
-import type { ActivationMailConfig } from './config.js';
+
+/** The e-mail provider of the activation mails (the API's own RECOVERY_EMAIL_* and MAIL_TEMPLATE_IDS) and the reply-to. */
+export interface ActivationMailConfig {
+  provider: ProviderConfig;
+  replyTo?: string;
+}
 
 export type ActivationMailKind = 'link' | 'reminder' | 'expired';
 

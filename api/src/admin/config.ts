@@ -4,7 +4,8 @@
 // member of app_staff only (deploy/admin-login.sql). An error names variables, never values.
 import { BlockList, isIP } from 'node:net';
 import { z } from '@erp/contract';
-import { providerFromEnv, type ProviderConfig } from '../auth/recovery-http.js';
+import type { KeyObject } from 'node:crypto';
+import { parseSealPublicKey } from '../auth/activation-seal.js';
 
 const LOG_LEVELS = ['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent'] as const;
 const LOOPBACK_HOSTS = new Set(['127.0.0.1', '::1', 'localhost']);
@@ -42,30 +43,17 @@ const EnvSchema = z.object({
   ADMIN_IP_MAX_PER_MIN: z.coerce.number().int().min(1).max(100_000).default(300),
   // Phone alert for a new company (ntfy topic URL, as the ops alerts). Empty = no alert. Never logged.
   ALERT_NTFY_URL: z.string().optional(),
-  // 1380 (activation link by e-mail): the Brevo settings are the customer API's own RECOVERY_EMAIL_* (same names, same
-  // values; secret change on the server, Ali's yes). URL empty = no mail: the link mode is off, the access sheet stays.
-  RECOVERY_EMAIL_URL: z.string().optional(),
-  RECOVERY_EMAIL_KEY: z.string().optional(),
-  RECOVERY_EMAIL_AUTH: z.string().optional(),
-  RECOVERY_EMAIL_BODY: z.string().optional(),
-  RECOVERY_EMAIL_FORMAT: z.string().optional(),
-  RECOVERY_EMAIL_FROM: z.string().optional(),
-  // Where a reply goes (the support address); empty = the sender.
-  ACTIVATION_REPLY_TO: z.string().optional(),
-  // 'off' stops the reminder job (48 h and 24 h before expiry, the expired mail); anything else = on when mail is set.
+  // 1380 (activation link by e-mail): this program has NO outbound network and never sends a mail. It seals each link's
+  // token under this PUBLIC key (PEM, RSA 2048+; the line breaks may be written as \n) and writes the mail to the outbox;
+  // the customer API holds the private key and sends. Empty = the link mode is off (the access sheet stays).
+  ACTIVATION_OUTBOX_PUBLIC_KEY: z.string().optional(),
+  // 'off' stops the reminder job (48 h and 24 h before expiry, the expired note); anything else = on when the key is set.
   ACTIVATION_JOB: z.string().optional(),
   NODE_ENV: z.string().optional(),
   // Read only to refuse it: the admin program must not run with the migration login's URL.
   DATABASE_ADMIN_URL: z.string().optional(),
   DATABASE_URL: z.string().optional(),
 });
-
-/** 1380: the e-mail provider of the activation mails and the Brevo template id per mail and language. */
-export interface ActivationMailConfig {
-  /** The API's own e-mail provider settings (RECOVERY_EMAIL_*, and MAIL_TEMPLATE_IDS in `provider.templates`). */
-  provider: ProviderConfig;
-  replyTo?: string;
-}
 
 export interface AdminConfig {
   databaseUrl: string;
@@ -92,9 +80,9 @@ export interface AdminConfig {
   /** Login tries per (normalised, hashed) e-mail and minute. */
   loginEmailMax: number;
   ipMax: number;
-  /** 1380: null = no e-mail provider (the link mode is off; the access sheet stays). */
-  activationMail: ActivationMailConfig | null;
-  /** The reminder job runs (mail is set and ACTIVATION_JOB is not 'off'). */
+  /** 1380: the outbox public key (sealing); null = the link mode is off (the access sheet stays). */
+  activationSeal: KeyObject | null;
+  /** The reminder job runs (the key is set and ACTIVATION_JOB is not 'off'). */
   activationJob: boolean;
 }
 
@@ -174,19 +162,11 @@ export function loadAdminConfig(env: Record<string, string | undefined>): AdminC
   if (!appUrl || (appUrl.protocol !== 'https:' && appUrl.protocol !== 'http:')) bad.push('WEB_APP_URL');
   const proxies = e.ADMIN_TRUSTED_PROXY.split(',').map((x) => x.trim()).filter((x) => x !== '');
   if (proxies.length > 0 && parseAllowList(proxies.join(',')) === 'bad') bad.push('ADMIN_TRUSTED_PROXY');
-  // 1380: the Brevo settings, validated by the customer API's own rules (a bad one names its variable)
-  let provider: ProviderConfig | null = null;
-  try {
-    provider = providerFromEnv('RECOVERY_EMAIL', env, e.NODE_ENV !== 'production');
-  } catch (err) {
-    bad.push(err instanceof Error && /^(RECOVERY_EMAIL_[A-Z]+|MAIL_TEMPLATE_IDS)$/.test(err.message) ? err.message : 'RECOVERY_EMAIL_URL');
-  }
-  const replyTo = (e.ACTIVATION_REPLY_TO ?? '').trim();
-  if (replyTo !== '' && !/^[^\s@<>"',;]+@[^\s@<>"',;]+\.[^\s@<>"',;]+$/.test(replyTo)) bad.push('ACTIVATION_REPLY_TO');
+  // 1380: the outbox public key (a bad one names its variable, never its text)
+  const sealText = (e.ACTIVATION_OUTBOX_PUBLIC_KEY ?? '').trim();
+  const activationSeal = sealText === '' ? null : parseSealPublicKey(sealText);
+  if (sealText !== '' && !activationSeal) bad.push('ACTIVATION_OUTBOX_PUBLIC_KEY');
   if (bad.length > 0 || !origin || allow === 'bad') throw new Error(`config_invalid: ${bad.join(', ')}`);
-  const activationMail: ActivationMailConfig | null = provider
-    ? { provider, ...(replyTo !== '' ? { replyTo } : {}) }
-    : null;
   return {
     databaseUrl: e.DATABASE_ADMIN_API_URL,
     host: e.HOST,
@@ -204,7 +184,7 @@ export function loadAdminConfig(env: Record<string, string | undefined>): AdminC
     loginIpMax: e.ADMIN_LOGIN_IP_MAX_PER_MIN,
     loginEmailMax: e.ADMIN_LOGIN_EMAIL_MAX_PER_MIN,
     ipMax: e.ADMIN_IP_MAX_PER_MIN,
-    activationMail,
-    activationJob: activationMail !== null && (e.ACTIVATION_JOB ?? '').trim().toLowerCase() !== 'off',
+    activationSeal,
+    activationJob: activationSeal !== null && (e.ACTIVATION_JOB ?? '').trim().toLowerCase() !== 'off',
   };
 }

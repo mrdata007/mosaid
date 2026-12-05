@@ -1,25 +1,28 @@
 // The activation reminder job, a small loop inside the admin program (1380; Fable plan §5, Ali's rule "reminders at 48 h and
 // 24 h before expiry, a new link each time"). Every 15 minutes it asks the database what is due (staff.activation_job_due):
 //   r1       48 h before the link ends, r2 24 h before: the old link is revoked, a NEW link of the same chain with the SAME
-//            end is made (the 7-day deadline is never stretched), the reminder mail carries it. A job that was down sends
-//            only the later one. A reminder for a link whose first mail never left is not sent (it stays "non envoyé").
-//   expired  once, after the end, the "expired" mail (no link); Ali re-sends with one click.
+//            end is made (the 7-day deadline is never stretched) and its sealed token goes to the outbox. A job that was
+//            down makes only the later one. A reminder for a link whose first mail never left is not made.
+//   expired  once, after the end, the "expired" mail (no link) goes to the outbox.
+// The job never sends: the admin program has no outbound network. The customer API's sender mails the outbox rows
+// (auth/activation-sender.ts) and records the result on the link.
 // Rules: never at night (21:00-08:00 Casablanca: due things wait for the morning, their windows are wider than that),
 // never for a seat that is activated, re-sent by hand or answered by a sheet (the database decides), never twice (a unique
-// index per chain and kind; the expired mail is claimed before it is sent), never for a test-named company. A mail that
-// fails is not retried (no double mail); the link shows "non envoyé" and the screen offers "Renvoyer le lien".
-// The four database functions need no staff session (as staff.begin_login): they only list what is due and make the
-// replacement link of a reminder from a hash given here; the token stays in the mail.
+// index per chain and kind; the expired mail is claimed in the same transaction as its outbox row), never for a
+// test-named company. A mail that fails is not retried by the job (no double mail).
+// The three database functions need no staff session (as staff.begin_login): they only list what is due and make the
+// replacement link of a reminder from a hash and a sealed token given here. Anyone holding the erp_admin database login
+// can call them (documented risk): they cannot read a token (sealed) and are bounded by the unique indexes.
+import type { KeyObject } from 'node:crypto';
 import type { DbPool } from '../db.js';
 import { isTestCompanyName } from '../lead-alert.js';
-import { deliverLink, mintToken, sendMail } from './activation.js';
-import type { ActivationMailer } from './activation-mail.js';
+import { mintSealedToken } from './activation.js';
 import { staffTx } from './tx.js';
 
 export interface ActivationJobDeps {
   pool: DbPool;
-  mailer: ActivationMailer;
-  appUrl: string;
+  /** The outbox public key; null = the link mode is off, nothing is done. */
+  sealKey: KeyObject | null;
   now?: () => Date;
   /** Short codes only: never an address, a name or a token. */
   log?: { warn: (o: object, msg: string) => void; info: (o: object, msg: string) => void };
@@ -28,7 +31,9 @@ export interface ActivationJobDeps {
 export interface JobReport {
   /** Quiet hours: nothing was looked at. */
   quiet: boolean;
+  /** Reminder links made (and written to the outbox). */
   reminders: number;
+  /** "Expired" mails written to the outbox. */
   expired: number;
   failed: number;
 }
@@ -43,56 +48,27 @@ interface DueRow {
   link_id: string;
   kind: 'r1' | 'r2' | 'expired';
   company_name: string;
-  person_name: string;
-  email: string;
-  lang: string;
-  expires_at: Date | string;
 }
 
 export async function runActivationJob(deps: ActivationJobDeps): Promise<JobReport> {
   const now = (deps.now ?? (() => new Date()))();
   const report: JobReport = { quiet: false, reminders: 0, expired: 0, failed: 0 };
-  if (!deps.mailer.live) return report;
+  if (!deps.sealKey) return report;
   if (!inSendingHours(now)) return { ...report, quiet: true };
-  const due = await staffTx(deps.pool, (c) => c.query<DueRow>('SELECT * FROM staff.activation_job_due()'));
+  const due = await staffTx(deps.pool, (c) => c.query<DueRow>('SELECT link_id, kind, company_name FROM staff.activation_job_due()'));
   for (const d of due) {
     if (isTestCompanyName(d.company_name)) continue;
     try {
       if (d.kind === 'expired') {
-        const claimed = await staffTx(deps.pool, (c) =>
-          c.query<{ company_name: string; person_name: string; email: string; lang: string }>('SELECT * FROM staff.activation_job_expired($1)', [d.link_id]),
-        );
-        const w = claimed[0];
-        if (!w) continue;
-        const r = await sendMail(deps.mailer, { kind: 'expired', to: w.email, name: w.person_name, company: w.company_name, lang: w.lang === 'ar' ? 'ar' : 'fr' });
-        if (r.sent) report.expired++;
-        else {
-          report.failed++;
-          deps.log?.warn({ code: r.error, kind: 'expired' }, 'activation_job_send_failed');
-        }
+        const made = await staffTx(deps.pool, (c) => c.query<{ link_id: string }>('SELECT link_id FROM staff.activation_job_expired($1)', [d.link_id]));
+        if (made[0]) report.expired++;
         continue;
       }
-      const minted = mintToken();
+      const minted = mintSealedToken(deps.sealKey);
       const made = await staffTx(deps.pool, (c) =>
-        c.query<{ link_id: string; company_name: string; person_name: string; email: string; lang: string; expires_at: Date | string }>(
-          'SELECT * FROM staff.activation_job_remind($1, $2, $3)',
-          [d.link_id, d.kind, minted.hash],
-        ),
+        c.query<{ link_id: string }>('SELECT link_id FROM staff.activation_job_remind($1, $2, $3, $4)', [d.link_id, d.kind, minted.hash, minted.sealed]),
       );
-      const w = made[0];
-      if (!w) continue;
-      const r = await deliverLink(
-        deps,
-        { linkId: w.link_id, userId: '', email: w.email, name: w.person_name, company: w.company_name, lang: w.lang === 'ar' ? 'ar' : 'fr', expiresAt: new Date(w.expires_at).toISOString() },
-        w.company_name,
-        minted.token,
-        'reminder',
-      );
-      if (r.sent) report.reminders++;
-      else {
-        report.failed++;
-        deps.log?.warn({ code: r.error, kind: d.kind }, 'activation_job_send_failed');
-      }
+      if (made[0]) report.reminders++;
     } catch (err) {
       report.failed++;
       deps.log?.warn({ errCode: typeof (err as { code?: unknown }).code === 'string' ? (err as { code: string }).code : 'unknown' }, 'activation_job_failed');

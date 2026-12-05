@@ -10,9 +10,10 @@
 // fiche"). Neither the password nor its hash is ever logged: bodies are not logged (server.ts redaction),
 // the answer is not logged, the database keeps the hash only in auth.credentials (0209 header).
 // Owner seat: the screen tells staff to call the owner back on his known number first; the reason says so.
-// 1380: with `activation: { to }` (a demo request, the program holding the Brevo settings) NO sheet is made: the seat
-// sleeps and the person gets an e-mailed activation LINK instead (activation.ts, activation-routes.ts). The answer says
-// whether the mail left (sent / not_sent) and never carries the token; "non envoyé" is cured by "Renvoyer le lien".
+// 1380: with `activation: { to }` (a demo request, the program holding the outbox public key) NO sheet is made: the seat
+// sleeps and the person gets an e-mailed activation LINK instead (activation.ts, activation-routes.ts). This program never
+// sends: the token is sealed, the mail waits in the outbox and the customer API sends it. The answer says "queued" and never
+// carries the token; the status then reads Envoyé / Non envoyé; "non envoyé" is cured by "Renvoyer le lien".
 import {
   ADMIN_COOKIE,
   AdminConvertDemoBody,
@@ -32,8 +33,7 @@ import { cookieValue } from '../http.js';
 import type { AdminConfig } from './config.js';
 import type { AccessSheetOut, OnboardingPort } from './onboarding-port.js';
 import { AdminError, staffCall } from './tx.js';
-import { deliverLink, maskEmail, mintToken } from './activation.js';
-import type { ActivationMailer } from './activation-mail.js';
+import { mintSealedToken } from './activation.js';
 
 export interface AdminOnboardingDeps {
   pool: DbPool;
@@ -42,8 +42,6 @@ export interface AdminOnboardingDeps {
   port: OnboardingPort | null;
   /** Phone alert for a NEW company (not a replay, not a test-named one). Absent = none. */
   alert?: LeadAlert;
-  /** 1380: the activation e-mail sender; null = no provider (the link mode answers 409 mail_unavailable). */
-  activationMailer?: ActivationMailer | null;
 }
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -69,7 +67,6 @@ const iso = (v: unknown): string => (v instanceof Date ? v.toISOString() : new D
 
 export function registerAdminOnboardingRoutes(app: FastifyInstance, deps: AdminOnboardingDeps): void {
   const { pool, config, port, alert } = deps;
-  const mailer = deps.activationMailer ?? null;
   const readLimit = { rateLimit: { max: config.ipMax, timeWindow: 60_000 } };
   // A sheet is a credential: the same per-IP budget as login, the phone reveal and the export.
   const sheetLimit = { rateLimit: { max: config.loginIpMax, timeWindow: 60_000 } };
@@ -117,8 +114,8 @@ export function registerAdminOnboardingRoutes(app: FastifyInstance, deps: AdminO
     await requireAdmin(th);
     // 1380: the link mode needs a demo request (its e-mail) and a mail provider
     if (b.activation && !demoRequestId) throw new AdminError(400, 'invalid_input');
-    if (b.activation && !mailer?.live) throw new AdminError(409, 'mail_unavailable');
-    const minted = b.activation ? mintToken() : null;
+    if (b.activation && !config.activationSeal) throw new AdminError(409, 'mail_unavailable');
+    const minted = b.activation && config.activationSeal ? mintSealedToken(config.activationSeal) : null;
     const out = await staffCall(pool, th, (c) =>
       port.createCompany(c, {
         tokenHash: th,
@@ -129,24 +126,16 @@ export function registerAdminOnboardingRoutes(app: FastifyInstance, deps: AdminO
         admin: b.admin,
         outsideVat: b.outsideVat === true,
         ...(demoRequestId ? { demoRequestId } : {}),
-        ...(b.activation && minted ? { activation: { tokenHash: minted.hash, to: b.activation.to } } : {}),
+        ...(b.activation && minted ? { activation: { tokenHash: minted.hash, sealed: minted.sealed, to: b.activation.to } } : {}),
       }),
     );
     // a NEW company (not a replay: a replay answers neither a sheet nor a link recipient): one alert
     const isNew = out.replay !== true && (Boolean(out.sheet) || Boolean(out.activation));
     if (isNew && !isTestCompanyName(b.companyName)) alert?.(companyAlertText(b.companyName), { tags: 'tada' });
-    // after the commit: the mail (a failure leaves "non envoyé", never an error here)
-    let activation: { userId: string; status: 'sent' | 'not_sent'; expiresAt: string; sentAt: string | null; emailMasked: string } | null = null;
-    if (out.activation && minted && mailer) {
-      const d = await deliverLink({ pool, mailer, appUrl: config.appUrl }, out.activation, out.activation.company, minted.token);
-      activation = {
-        userId: out.activation.userId,
-        status: d.sent ? 'sent' : 'not_sent',
-        expiresAt: out.activation.expiresAt,
-        sentAt: d.sent ? new Date().toISOString() : null,
-        emailMasked: maskEmail(out.activation.email),
-      };
-    }
+    // the mail waits in the outbox (the customer API sends it); a replay made nothing new
+    const activation = out.activation
+      ? { userId: out.activation.userId, status: 'queued' as const, expiresAt: out.activation.expiresAt, emailMasked: out.activation.emailMasked }
+      : null;
     const { activation: _recipient, replay: _replay, ...rest } = out;
     return AdminCreateCompanyAnswer.parse({
       data: { ...rest, sheet: withUrl(out.sheet), ...(b.activation ? { activation } : {}) },

@@ -11,7 +11,6 @@ import Fastify, { type FastifyInstance } from 'fastify';
 import type { Writable } from 'node:stream';
 import type { DbPool } from '../db.js';
 import { registerAdminActivationRoutes } from './activation-routes.js';
-import { httpActivationMailer, type ActivationMailer } from './activation-mail.js';
 import { registerAdminAiRoutes } from './ai-routes.js';
 import { registerAdminAuthRoutes } from './auth-routes.js';
 import type { AdminConfig } from './config.js';
@@ -42,8 +41,6 @@ export interface AdminServerDeps {
   onboarding?: OnboardingPort | null;
   /** Phone alert for a new company. Default: ntfy at config.alertNtfyUrl (none when unset). Tests pass a fake. */
   leadAlert?: LeadAlert;
-  /** 1380: the activation e-mail sender. Default: Brevo from config.activationMail (null without it). Tests pass a recorder. */
-  activationMailer?: ActivationMailer | null;
 }
 
 /** Same values as the web app (web/vite.config.ts SECURITY_HEADERS), plus what an API answer needs. */
@@ -76,7 +73,6 @@ export function buildAdminServer(deps: AdminServerDeps): FastifyInstance {
   const hasher = deps.hasher ?? makeStaffHasher(config.staffPepper);
   const now = deps.now ?? (() => new Date());
   const onboarding = deps.onboarding !== undefined ? deps.onboarding : onboardingFromPepper(config.pinPepper);
-  const activationMailer = deps.activationMailer !== undefined ? deps.activationMailer : config.activationMail ? httpActivationMailer(config.activationMail) : null;
 
   const app = Fastify({
     logger: {
@@ -125,7 +121,7 @@ export function buildAdminServer(deps: AdminServerDeps): FastifyInstance {
       await staffTx(deps.db, (c) => c.query('SELECT 1'));
       return { ok: true };
     });
-    registerAdminAuthRoutes(scope, { pool: deps.db, hasher, config, now, onboarding: onboarding !== null, activationMail: activationMailer?.live === true });
+    registerAdminAuthRoutes(scope, { pool: deps.db, hasher, config, now, onboarding: onboarding !== null, activationMail: config.activationSeal !== null });
     registerAdminReadRoutes(scope, { pool: deps.db, config });
     registerAdminWriteRoutes(scope, { pool: deps.db, config });
     registerAdminDemoRoutes(scope, { pool: deps.db, config, now });
@@ -135,9 +131,8 @@ export function buildAdminServer(deps: AdminServerDeps): FastifyInstance {
       config,
       port: onboarding,
       alert: deps.leadAlert ?? makeLeadAlert(config.alertNtfyUrl, app.log),
-      activationMailer,
     });
-    registerAdminActivationRoutes(scope, { pool: deps.db, config, mailer: activationMailer });
+    registerAdminActivationRoutes(scope, { pool: deps.db, config });
   });
 
   return app;

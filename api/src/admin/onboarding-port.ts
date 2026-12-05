@@ -28,18 +28,14 @@ export interface CreateCompanyIn {
   outsideVat?: boolean;
   demoRequestId?: string;
   /** 1380: the link mode (no sheet): the hash of the link's token and the seat that gets it. A demo request only. */
-  activation?: { tokenHash: string; to: 'owner' | 'admin' };
+  activation?: { tokenHash: string; sealed: string; to: 'owner' | 'admin' };
 }
 
-/** 1380: whom the activation link goes to (read from the request in the database, once; never stored in the journal). */
+/** 1380: who the activation link is for (the address masked: the mail itself is the customer API's sender's job). */
 export interface ActivationRecipient {
   linkId: string;
   userId: string;
-  email: string;
-  name: string;
-  /** The company's name (the mail says "le compte de <company> est prêt"). */
-  company: string;
-  lang: 'fr' | 'ar';
+  emailMasked: string;
   expiresAt: string;
 }
 

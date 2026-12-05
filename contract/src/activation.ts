@@ -34,7 +34,8 @@ export const WebActivationBody = z.strictObject({ token: ActivationToken, phone:
 export const WebActivationAnswer = z.strictObject({ email: z.string(), name: z.string() });
 
 /** What the admin screens show for a seat's latest link (from our own records, no tracking pixel). */
-export const ACTIVATION_STATUSES = ['not_sent', 'sent', 'opened', 'activated', 'expired', 'sheet'] as const;
+/** 'queued' = written to the outbox, the sender has not answered yet (a row older than 30 minutes counts as not sent). */
+export const ACTIVATION_STATUSES = ['queued', 'not_sent', 'sent', 'opened', 'activated', 'expired', 'sheet'] as const;
 export const ActivationStatus = z.enum(ACTIVATION_STATUSES);
 
 export const AdminActivationRow = z.strictObject({

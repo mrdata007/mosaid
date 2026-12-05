@@ -34,10 +34,20 @@
 --    way in at a time).
 -- 7. staff.activation_statuses(token, company ids): for the admin screens (lecture): Envoyé / Ouvert / Activé /
 --    Expiré / Non envoyé / Fiche, from our own records (no tracking pixel); the e-mail masked.
--- 8. Four functions of the reminder job, which has no staff session (as staff.begin_login): activation_job_due,
---    activation_job_remind, activation_job_expired, activation_job_sent. They only read the links that are due and
---    make the replacement link of a reminder (hash from the caller, the token stays in the mail); the 48 h and 24 h
---    before expiry reminders keep the SAME expires_at (the deadline is never stretched).
+-- 8. Three functions of the reminder job, which has no staff session (as staff.begin_login): activation_job_due,
+--    activation_job_remind, activation_job_expired. They only list the links that are due and make the replacement link
+--    of a reminder (hash and sealed token from the caller); the 48 h and 24 h before expiry reminders keep the SAME
+--    expires_at (the deadline is never stretched).
+-- 9. The OUTBOX (lead decision on #382: the admin program has no outbound network, the customer API has). The admin
+--    program never sends a mail: with each link it writes one row to auth.activation_outbox. The token travels in that
+--    row SEALED: RSA-OAEP (SHA-256) under a PUBLIC key the admin program holds; only the sender holds the private key
+--    (customer API, ACTIVATION_OUTBOX_PRIVATE_KEY), so the admin program, a database dump or an operator reading the
+--    table cannot read a token. The row holds no address, name or company (the sender joins them from the link at send
+--    time) and its sealed token is set to NULL the moment the mail is sent or given up. The sender (app_auth) uses
+--    auth.activation_outbox_claim (skips a link that is no longer live, closes a claim older than 10 minutes as
+--    "unknown": it may have left, never sent twice, retries a provider refusal 3 times) and auth.activation_outbox_done
+--    (records sent_at / send_error on the link: the admin screens read "Envoyé / Non envoyé" from them; "En attente"
+--    while the row is pending).
 -- Migration range of this work: 1380-1389.
 
 -- ---------------------------------------------------------------------------------------------
@@ -78,6 +88,28 @@ CREATE INDEX activation_links_company ON auth.activation_links (company_id);
 ALTER TABLE auth.activation_links OWNER TO app_owner;
 ALTER TABLE auth.activation_links ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON TABLE auth.activation_links FROM PUBLIC;
+
+-- The outbox (header, item 9). Ids only plus the SEALED token; the sealed token never outlives the send.
+CREATE TABLE auth.activation_outbox (
+  id           uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  kind         text NOT NULL CHECK (kind IN ('link', 'reminder', 'expired')),
+  link_id      uuid NOT NULL REFERENCES auth.activation_links (id) ON DELETE CASCADE,
+  sealed_token text CHECK (sealed_token IS NULL OR (length(sealed_token) BETWEEN 100 AND 1000 AND sealed_token ~ '^[A-Za-z0-9+/]+={0,2}$')),
+  created_at   timestamptz NOT NULL DEFAULT now(),
+  claimed_at   timestamptz,
+  next_try_at  timestamptz NOT NULL DEFAULT now(),
+  attempts     integer NOT NULL DEFAULT 0 CHECK (attempts BETWEEN 0 AND 3),
+  done_at      timestamptz,
+  outcome      text CHECK (outcome IS NULL OR outcome ~ '^[a-z0-9_:]{1,40}$'),
+  -- the "expired" mail carries no link, so no token; a link / reminder row holds its token until it is done
+  CHECK ((kind = 'expired') = (sealed_token IS NULL) OR done_at IS NOT NULL),
+  CHECK (done_at IS NULL OR sealed_token IS NULL)
+);
+CREATE INDEX activation_outbox_pending ON auth.activation_outbox (next_try_at) WHERE done_at IS NULL;
+CREATE INDEX activation_outbox_link ON auth.activation_outbox (link_id);
+ALTER TABLE auth.activation_outbox OWNER TO app_owner;
+ALTER TABLE auth.activation_outbox ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON TABLE auth.activation_outbox FROM PUBLIC;
 
 -- ---------------------------------------------------------------------------------------------
 -- 2. Seat helpers
@@ -371,7 +403,8 @@ DROP FUNCTION staff.create_company_once(text, uuid, text, jsonb, jsonb, text, in
 CREATE FUNCTION staff.create_company_once(p_token_hash text, p_event uuid, p_name text, p_owner jsonb, p_admin jsonb,
                                           p_pw_hash text, p_days integer, p_demo_request uuid, p_reason text,
                                           p_outside_vat boolean DEFAULT false,
-                                          p_link_hash text DEFAULT NULL, p_link_to text DEFAULT NULL) RETURNS jsonb
+                                          p_link_hash text DEFAULT NULL, p_link_to text DEFAULT NULL,
+                                          p_link_sealed text DEFAULT NULL) RETURNS jsonb
   LANGUAGE plpgsql VOLATILE SECURITY DEFINER
   SET search_path = staff, pg_temp
   AS $$
@@ -402,7 +435,6 @@ CREATE FUNCTION staff.create_company_once(p_token_hash text, p_event uuid, p_nam
     v_link_user uuid;
     v_link_id uuid := gen_random_uuid();
     v_link_until timestamptz;
-    v_link_name text;
   BEGIN
     r := staff._event_begin(p_event, 'create_company', h, v);
     IF r IS NOT NULL THEN
@@ -417,7 +449,12 @@ CREATE FUNCTION staff.create_company_once(p_token_hash text, p_event uuid, p_nam
     END IF;
     -- 1380: the link mode needs a demo request (its e-mail), a seat to give it to, a well-formed hash, and no sheet
     IF v_link AND (p_demo_request IS NULL OR p_pw_hash IS NOT NULL OR p_link_hash !~ '^[0-9a-f]{64}$'
-                   OR p_link_to IS NULL OR p_link_to NOT IN ('owner', 'admin')) THEN
+                   OR p_link_to IS NULL OR p_link_to NOT IN ('owner', 'admin')
+                   OR p_link_sealed IS NULL OR length(p_link_sealed) NOT BETWEEN 100 AND 1000
+                   OR p_link_sealed !~ '^[A-Za-z0-9+/]+={0,2}$') THEN
+      RAISE EXCEPTION 'invalid_input';
+    END IF;
+    IF NOT v_link AND p_link_sealed IS NOT NULL THEN
       RAISE EXCEPTION 'invalid_input';
     END IF;
     -- ... and without a link a sheet is mandatory (a NULL hash now means "no sheet" to the app functions)
@@ -489,7 +526,8 @@ CREATE FUNCTION staff.create_company_once(p_token_hash text, p_event uuid, p_nam
       v_link_until := now() + make_interval(days => p_days);
       INSERT INTO auth.activation_links (id, chain_id, kind, token_hash, company_id, user_id, email, expires_at, made_by)
         VALUES (v_link_id, v_link_id, 'first', p_link_hash, x.company_id, v_link_user, d_email, v_link_until, v);
-      SELECT u.display_name INTO v_link_name FROM public.users u WHERE u.id = v_link_user;
+      -- the mail is the sender's job (header, item 9): the sealed token waits in the outbox
+      INSERT INTO auth.activation_outbox (kind, link_id, sealed_token) VALUES ('link', v_link_id, p_link_sealed);
     END IF;
     PERFORM staff._audit('staff', v, 'company.create', x.company_id, p_demo_request::text, p_reason,
                          CASE WHEN p_demo_request IS NOT NULL THEN jsonb_build_object('demoStatus', d_status) END,
@@ -510,24 +548,25 @@ CREATE FUNCTION staff.create_company_once(p_token_hash text, p_event uuid, p_nam
                             'trialEndsOn', x.trial_ends_on, 'demoRequestId', p_demo_request);
     PERFORM staff._event_done(p_event, 'create_company', h, v, r);
     RETURN r || jsonb_build_object('login', x.admin_login, 'expiresAt', x.expires_at, 'replay', false)
-             -- the recipient of the link: this answer only (never stored in admin_events)
+             -- who the link is for (the address masked): this answer only (never stored in admin_events)
              || CASE WHEN v_link THEN jsonb_build_object('activation', jsonb_build_object(
-                  'linkId', v_link_id, 'userId', v_link_user, 'email', d_email, 'name', v_link_name, 'company', btrim(p_name),
-                  'lang', coalesce(d_lang, 'fr'), 'expiresAt', v_link_until))
+                  'linkId', v_link_id, 'userId', v_link_user,
+                  'emailMasked', left(split_part(d_email, '@', 1), 1) || '***@' || split_part(d_email, '@', 2),
+                  'expiresAt', v_link_until))
                      ELSE '{}'::jsonb END;
   END
   $$;
 
-ALTER FUNCTION staff.create_company_once(text, uuid, text, jsonb, jsonb, text, integer, uuid, text, boolean, text, text) OWNER TO app_owner;
-REVOKE ALL ON FUNCTION staff.create_company_once(text, uuid, text, jsonb, jsonb, text, integer, uuid, text, boolean, text, text) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION staff.create_company_once(text, uuid, text, jsonb, jsonb, text, integer, uuid, text, boolean, text, text) TO app_staff;
+ALTER FUNCTION staff.create_company_once(text, uuid, text, jsonb, jsonb, text, integer, uuid, text, boolean, text, text, text) OWNER TO app_owner;
+REVOKE ALL ON FUNCTION staff.create_company_once(text, uuid, text, jsonb, jsonb, text, integer, uuid, text, boolean, text, text, text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION staff.create_company_once(text, uuid, text, jsonb, jsonb, text, integer, uuid, text, boolean, text, text, text) TO app_staff;
 
 -- ---------------------------------------------------------------------------------------------
 -- 6. "Renvoyer le lien", and the access sheet that gives way to the link
 -- ---------------------------------------------------------------------------------------------
 
 CREATE FUNCTION staff.resend_activation_once(p_token_hash text, p_event uuid, p_company uuid, p_user uuid, p_link_hash text,
-                                             p_days integer, p_email text, p_reason text) RETURNS jsonb
+                                             p_link_sealed text, p_days integer, p_email text, p_reason text) RETURNS jsonb
   LANGUAGE plpgsql VOLATILE SECURITY DEFINER
   SET search_path = staff, pg_temp
   AS $$
@@ -541,9 +580,6 @@ CREATE FUNCTION staff.resend_activation_once(p_token_hash text, p_event uuid, p_
     v_email text := nullif(lower(btrim(coalesce(p_email, ''))), '');
     v_id uuid := gen_random_uuid();
     v_until timestamptz;
-    v_name text;
-    v_lang text;
-    v_company text;
   BEGIN
     r := staff._event_begin(p_event, 'resend_activation', h, v);
     IF r IS NOT NULL THEN
@@ -551,13 +587,12 @@ CREATE FUNCTION staff.resend_activation_once(p_token_hash text, p_event uuid, p_
     END IF;
     IF p_company IS NULL OR p_user IS NULL OR p_days IS NULL OR p_days < 1 OR p_days > 7
        OR p_link_hash IS NULL OR p_link_hash !~ '^[0-9a-f]{64}$'
+       OR p_link_sealed IS NULL OR length(p_link_sealed) NOT BETWEEN 100 AND 1000 OR p_link_sealed !~ '^[A-Za-z0-9+/]+={0,2}$'
        OR (v_email IS NOT NULL AND (length(v_email) > 254 OR v_email !~ '^[a-z0-9._%+-]+@[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z]{2,}$')) THEN
       RAISE EXCEPTION 'invalid_input';
     END IF;
-    SELECT u.display_name, u.preferred_language, co.name INTO v_name, v_lang, v_company
-      FROM public.memberships m JOIN public.users u ON u.id = m.user_id JOIN public.companies co ON co.id = m.company_id
-     WHERE m.company_id = p_company AND m.user_id = p_user AND m.active AND u.active AND NOT u.is_shop_account;
-    IF NOT FOUND THEN
+    IF NOT EXISTS (SELECT 1 FROM public.memberships m JOIN public.users u ON u.id = m.user_id
+                    WHERE m.company_id = p_company AND m.user_id = p_user AND m.active AND u.active AND NOT u.is_shop_account) THEN
       RAISE EXCEPTION 'not_found';
     END IF;
     -- serialise two clicks on the same seat
@@ -580,6 +615,7 @@ CREATE FUNCTION staff.resend_activation_once(p_token_hash text, p_event uuid, p_
     v_until := now() + make_interval(days => p_days);
     INSERT INTO auth.activation_links (id, chain_id, kind, token_hash, company_id, user_id, email, expires_at, made_by)
       VALUES (v_id, v_id, 'resend', p_link_hash, p_company, p_user, coalesce(v_email, prev.email), v_until, v);
+    INSERT INTO auth.activation_outbox (kind, link_id, sealed_token) VALUES ('link', v_id, p_link_sealed);
     PERFORM staff._audit('staff', v, 'company.activation_resend', p_company, p_user::text, p_reason, NULL,
                          jsonb_build_object('userId', p_user, 'activationLinkId', v_id, 'activationExpiresAt', v_until,
                                             'addressChanged', v_email IS NOT NULL AND v_email IS DISTINCT FROM prev.email),
@@ -587,8 +623,9 @@ CREATE FUNCTION staff.resend_activation_once(p_token_hash text, p_event uuid, p_
     r := jsonb_build_object('companyId', p_company, 'userId', p_user, 'expiresAt', v_until);
     PERFORM staff._event_done(p_event, 'resend_activation', h, v, r);
     RETURN r || jsonb_build_object('replay', false, 'activation', jsonb_build_object(
-             'linkId', v_id, 'userId', p_user, 'email', coalesce(v_email, prev.email), 'name', v_name, 'company', v_company,
-             'lang', coalesce(v_lang, 'fr'), 'expiresAt', v_until));
+             'linkId', v_id, 'userId', p_user,
+             'emailMasked', left(split_part(coalesce(v_email, prev.email), '@', 1), 1) || '***@' || split_part(coalesce(v_email, prev.email), '@', 2),
+             'expiresAt', v_until));
   END
   $$;
 
@@ -670,6 +707,10 @@ CREATE FUNCTION staff.activation_statuses(p_token_hash text, p_companies uuid[])
              CASE WHEN l.used_at IS NOT NULL THEN 'activated'
                   WHEN l.revoked_reason = 'sheet' THEN 'sheet'
                   WHEN l.revoked_at IS NOT NULL OR l.expires_at <= now() THEN 'expired'
+                  -- written to the outbox, the sender has not answered yet (a row older than 30 minutes counts as not sent)
+                  WHEN l.sent_at IS NULL AND l.send_error IS NULL
+                       AND EXISTS (SELECT 1 FROM auth.activation_outbox o WHERE o.link_id = l.id AND o.done_at IS NULL
+                                    AND o.created_at > now() - interval '30 minutes') THEN 'queued'
                   WHEN l.sent_at IS NULL THEN 'not_sent'
                   WHEN l.opened_at IS NOT NULL THEN 'opened'
                   ELSE 'sent' END,
@@ -725,18 +766,18 @@ CREATE FUNCTION staff._activation_due() RETURNS TABLE (link_id uuid, kind text, 
        AND EXISTS (SELECT 1 FROM public.memberships m WHERE m.company_id = l.company_id AND m.user_id = l.user_id AND m.active AND u.active)
   $$;
 
-CREATE FUNCTION staff.activation_job_due() RETURNS TABLE (link_id uuid, kind text, company_name text, person_name text,
-                                                          email text, lang text, expires_at timestamptz)
+CREATE FUNCTION staff.activation_job_due() RETURNS TABLE (link_id uuid, kind text, company_name text)
   LANGUAGE sql STABLE SECURITY DEFINER
   SET search_path = staff, pg_temp
   AS $$
-    SELECT d.link_id, d.kind, d.company_name, d.person_name, d.email, d.lang, d.expires_at FROM staff._activation_due() d ORDER BY d.expires_at, d.link_id LIMIT 50
+    SELECT d.link_id, d.kind, d.company_name FROM staff._activation_due() d ORDER BY d.expires_at, d.link_id LIMIT 50
   $$;
 
 -- A reminder: still due (re-checked under the lock) -> the old link ends, a NEW link of the same chain (same expiry)
--- takes its place. Nothing returned when it is no longer due (another run, an activation, a re-send).
-CREATE FUNCTION staff.activation_job_remind(p_link uuid, p_kind text, p_hash text)
-  RETURNS TABLE (link_id uuid, company_name text, person_name text, email text, lang text, expires_at timestamptz)
+-- takes its place and its sealed token goes to the outbox. Nothing returned when it is no longer due (another run, an
+-- activation, a re-send).
+CREATE FUNCTION staff.activation_job_remind(p_link uuid, p_kind text, p_hash text, p_sealed text)
+  RETURNS TABLE (link_id uuid)
   LANGUAGE plpgsql VOLATILE SECURITY DEFINER
   SET search_path = staff, pg_temp
   AS $$
@@ -746,7 +787,8 @@ CREATE FUNCTION staff.activation_job_remind(p_link uuid, p_kind text, p_hash tex
     d record;
     v_id uuid := gen_random_uuid();
   BEGIN
-    IF p_kind IS NULL OR p_kind NOT IN ('r1', 'r2') OR p_hash IS NULL OR p_hash !~ '^[0-9a-f]{64}$' THEN
+    IF p_kind IS NULL OR p_kind NOT IN ('r1', 'r2') OR p_hash IS NULL OR p_hash !~ '^[0-9a-f]{64}$'
+       OR p_sealed IS NULL OR length(p_sealed) NOT BETWEEN 100 AND 1000 OR p_sealed !~ '^[A-Za-z0-9+/]+={0,2}$' THEN
       RAISE EXCEPTION 'invalid_input';
     END IF;
     PERFORM pg_advisory_xact_lock(hashtextextended('activation_job', 1380));
@@ -761,13 +803,15 @@ CREATE FUNCTION staff.activation_job_remind(p_link uuid, p_kind text, p_hash tex
     UPDATE auth.activation_links x SET revoked_at = now(), revoked_reason = 'replaced' WHERE x.id = old.id;
     INSERT INTO auth.activation_links (id, chain_id, kind, token_hash, company_id, user_id, email, expires_at, made_by)
       VALUES (v_id, old.chain_id, p_kind, p_hash, old.company_id, old.user_id, old.email, old.expires_at, NULL);
-    RETURN QUERY SELECT v_id, d.company_name, d.person_name, d.email, d.lang, old.expires_at;
+    INSERT INTO auth.activation_outbox (kind, link_id, sealed_token) VALUES ('reminder', v_id, p_sealed);
+    RETURN QUERY SELECT v_id;
   END
   $$;
 
--- The "expired" mail: claimed before it is sent (a mail that fails is not retried).
+-- The "expired" mail: claimed here (expired_notified_at) and written to the outbox in the same transaction, so it is
+-- made once (a mail that fails is not retried).
 CREATE FUNCTION staff.activation_job_expired(p_link uuid)
-  RETURNS TABLE (link_id uuid, company_name text, person_name text, email text, lang text)
+  RETURNS TABLE (link_id uuid)
   LANGUAGE plpgsql VOLATILE SECURITY DEFINER
   SET search_path = staff, pg_temp
   AS $$
@@ -785,26 +829,98 @@ CREATE FUNCTION staff.activation_job_expired(p_link uuid)
       RETURN;
     END IF;
     UPDATE auth.activation_links x SET expired_notified_at = now() WHERE x.id = p_link;
-    RETURN QUERY SELECT d.link_id, d.company_name, d.person_name, d.email, d.lang;
+    INSERT INTO auth.activation_outbox (kind, link_id) VALUES ('expired', p_link);
+    RETURN QUERY SELECT p_link;
   END
   $$;
 
--- The mail went out (p_error NULL) or did not (a short code, no address and no text). Only a link made in the last
--- 30 minutes whose outcome is not recorded yet; anything else changes nothing. Used by the screens' sends too.
-CREATE FUNCTION staff.activation_job_sent(p_link uuid, p_error text) RETURNS boolean
+-- ---------------------------------------------------------------------------------------------
+-- 9. The sender's side of the outbox (EXECUTE: app_auth, the customer API)
+-- ---------------------------------------------------------------------------------------------
+
+-- Hands the sender what to send, at most p_limit mails. Closes first what must not be sent: a claim older than 10 minutes
+-- (the sender died or timed out: the mail may have left, it is NEVER sent twice: "unknown"), a row older than a day, and
+-- a row whose link is no longer live (replaced, used, revoked, expired; for the "expired" mail: used, revoked or the seat
+-- is set up): "skipped". Then claims the due rows (SKIP LOCKED) and returns the recipient joined from the link.
+CREATE FUNCTION auth.activation_outbox_claim(p_limit integer)
+  RETURNS TABLE (outbox_id uuid, kind text, link_id uuid, token_hash text, sealed_token text, email text, person_name text,
+                 company_name text, lang text, expires_at timestamptz)
   LANGUAGE plpgsql VOLATILE SECURITY DEFINER
-  SET search_path = staff, pg_temp
+  SET search_path = auth, public, pg_temp
+  AS $$
+  #variable_conflict use_column
+  DECLARE
+    o auth.activation_outbox;
+    l auth.activation_links;
+    v_live boolean;
+  BEGIN
+    IF p_limit IS NULL OR p_limit < 1 OR p_limit > 50 THEN
+      RAISE EXCEPTION 'invalid_event';
+    END IF;
+    PERFORM pg_advisory_xact_lock(hashtextextended('activation_outbox', 1380));
+    FOR o IN SELECT * FROM auth.activation_outbox x
+              WHERE x.done_at IS NULL AND ((x.claimed_at IS NOT NULL AND x.claimed_at < now() - interval '10 minutes')
+                                           OR x.created_at < now() - interval '1 day') FOR UPDATE LOOP
+      UPDATE auth.activation_outbox x SET done_at = now(), sealed_token = NULL,
+             outcome = CASE WHEN o.claimed_at IS NOT NULL THEN 'mail_send_unknown' ELSE 'stale_queue' END WHERE x.id = o.id;
+      IF o.kind <> 'expired' THEN
+        UPDATE auth.activation_links x SET send_error = CASE WHEN o.claimed_at IS NOT NULL THEN 'mail_send_unknown' ELSE 'stale_queue' END
+         WHERE x.id = o.link_id AND x.sent_at IS NULL AND x.send_error IS NULL;
+      END IF;
+    END LOOP;
+    FOR o IN SELECT * FROM auth.activation_outbox x
+              WHERE x.done_at IS NULL AND x.claimed_at IS NULL AND x.next_try_at <= now()
+              ORDER BY x.created_at, x.id LIMIT p_limit FOR UPDATE SKIP LOCKED LOOP
+      SELECT * INTO l FROM auth.activation_links x WHERE x.id = o.link_id;
+      IF o.kind = 'expired' THEN
+        v_live := l.used_at IS NULL AND l.revoked_at IS NULL AND auth._activation_seat_open(l.user_id);
+      ELSE
+        v_live := auth._activation_live(l);
+      END IF;
+      IF NOT v_live THEN
+        UPDATE auth.activation_outbox x SET done_at = now(), sealed_token = NULL, outcome = 'skipped' WHERE x.id = o.id;
+        CONTINUE;
+      END IF;
+      UPDATE auth.activation_outbox x SET claimed_at = now(), attempts = x.attempts + 1 WHERE x.id = o.id;
+      RETURN QUERY
+        SELECT o.id, o.kind, o.link_id, l.token_hash, o.sealed_token, l.email, u.display_name, co.name,
+               coalesce(u.preferred_language, 'fr'), l.expires_at
+          FROM public.users u, public.companies co WHERE u.id = l.user_id AND co.id = l.company_id;
+    END LOOP;
+  END
+  $$;
+
+-- The sender's answer for one claimed row. p_error NULL = the provider took it: the row is done, its sealed token
+-- erased, the link says sent_at. A provider refusal (mail_send_status:NNN) is retried up to 3 times (5, 10 minutes);
+-- anything else, or the third refusal, closes the row with a short code (never an address or a text) and the link says
+-- send_error ("non envoyé"; "Renvoyer le lien" is the way on).
+CREATE FUNCTION auth.activation_outbox_done(p_id uuid, p_error text) RETURNS text
+  LANGUAGE plpgsql VOLATILE SECURITY DEFINER
+  SET search_path = auth, public, pg_temp
   AS $$
   DECLARE
+    o auth.activation_outbox;
     v_error text := nullif(btrim(coalesce(p_error, '')), '');
   BEGIN
     IF v_error IS NOT NULL AND v_error !~ '^[a-z0-9_:]{1,40}$' THEN
       v_error := 'send_failed';
     END IF;
-    UPDATE auth.activation_links x
-       SET sent_at = CASE WHEN v_error IS NULL THEN now() END, send_error = v_error
-     WHERE x.id = p_link AND x.sent_at IS NULL AND x.send_error IS NULL AND x.created_at > now() - interval '30 minutes';
-    RETURN FOUND;
+    SELECT * INTO o FROM auth.activation_outbox x WHERE x.id = p_id AND x.done_at IS NULL AND x.claimed_at IS NOT NULL FOR UPDATE;
+    IF NOT FOUND THEN
+      RETURN 'none';
+    END IF;
+    IF v_error IS NOT NULL AND v_error ~ '^mail_send_status:[0-9]{3}$' AND o.attempts < 3 THEN
+      UPDATE auth.activation_outbox x SET claimed_at = NULL, next_try_at = now() + make_interval(mins => 5 * o.attempts), outcome = v_error
+       WHERE x.id = p_id;
+      RETURN 'retry';
+    END IF;
+    UPDATE auth.activation_outbox x SET done_at = now(), sealed_token = NULL, outcome = coalesce(v_error, 'sent') WHERE x.id = p_id;
+    IF o.kind <> 'expired' THEN
+      UPDATE auth.activation_links x SET sent_at = CASE WHEN v_error IS NULL THEN now() ELSE x.sent_at END,
+                                         send_error = CASE WHEN v_error IS NULL THEN x.send_error ELSE v_error END
+       WHERE x.id = o.link_id AND x.sent_at IS NULL AND x.send_error IS NULL;
+    END IF;
+    RETURN CASE WHEN v_error IS NULL THEN 'sent' ELSE 'failed' END;
   END
   $$;
 
@@ -816,31 +932,34 @@ ALTER FUNCTION auth._activation_seat_open(uuid) OWNER TO app_owner;
 ALTER FUNCTION auth._activation_live(auth.activation_links) OWNER TO app_owner;
 ALTER FUNCTION auth.activation_peek(text) OWNER TO app_owner;
 ALTER FUNCTION auth.redeem_activation(text, text, text, text) OWNER TO app_owner;
-ALTER FUNCTION staff.resend_activation_once(text, uuid, uuid, uuid, text, integer, text, text) OWNER TO app_owner;
+ALTER FUNCTION staff.resend_activation_once(text, uuid, uuid, uuid, text, text, integer, text, text) OWNER TO app_owner;
 ALTER FUNCTION staff.activation_statuses(text, uuid[]) OWNER TO app_owner;
 ALTER FUNCTION staff._activation_due() OWNER TO app_owner;
 ALTER FUNCTION staff.activation_job_due() OWNER TO app_owner;
-ALTER FUNCTION staff.activation_job_remind(uuid, text, text) OWNER TO app_owner;
+ALTER FUNCTION staff.activation_job_remind(uuid, text, text, text) OWNER TO app_owner;
 ALTER FUNCTION staff.activation_job_expired(uuid) OWNER TO app_owner;
-ALTER FUNCTION staff.activation_job_sent(uuid, text) OWNER TO app_owner;
+ALTER FUNCTION auth.activation_outbox_claim(integer) OWNER TO app_owner;
+ALTER FUNCTION auth.activation_outbox_done(uuid, text) OWNER TO app_owner;
 
 REVOKE ALL ON FUNCTION auth._activation_seat_open(uuid) FROM PUBLIC;
 REVOKE ALL ON FUNCTION auth._activation_live(auth.activation_links) FROM PUBLIC;
 REVOKE ALL ON FUNCTION auth.activation_peek(text) FROM PUBLIC;
 REVOKE ALL ON FUNCTION auth.redeem_activation(text, text, text, text) FROM PUBLIC;
-REVOKE ALL ON FUNCTION staff.resend_activation_once(text, uuid, uuid, uuid, text, integer, text, text) FROM PUBLIC;
+REVOKE ALL ON FUNCTION staff.resend_activation_once(text, uuid, uuid, uuid, text, text, integer, text, text) FROM PUBLIC;
 REVOKE ALL ON FUNCTION staff.activation_statuses(text, uuid[]) FROM PUBLIC;
 REVOKE ALL ON FUNCTION staff._activation_due() FROM PUBLIC;
 REVOKE ALL ON FUNCTION staff.activation_job_due() FROM PUBLIC;
-REVOKE ALL ON FUNCTION staff.activation_job_remind(uuid, text, text) FROM PUBLIC;
+REVOKE ALL ON FUNCTION staff.activation_job_remind(uuid, text, text, text) FROM PUBLIC;
 REVOKE ALL ON FUNCTION staff.activation_job_expired(uuid) FROM PUBLIC;
-REVOKE ALL ON FUNCTION staff.activation_job_sent(uuid, text) FROM PUBLIC;
+REVOKE ALL ON FUNCTION auth.activation_outbox_claim(integer) FROM PUBLIC;
+REVOKE ALL ON FUNCTION auth.activation_outbox_done(uuid, text) FROM PUBLIC;
 
 GRANT EXECUTE ON FUNCTION auth.activation_peek(text) TO app_auth;
 GRANT EXECUTE ON FUNCTION auth.redeem_activation(text, text, text, text) TO app_auth;
-GRANT EXECUTE ON FUNCTION staff.resend_activation_once(text, uuid, uuid, uuid, text, integer, text, text) TO app_staff;
+GRANT EXECUTE ON FUNCTION staff.resend_activation_once(text, uuid, uuid, uuid, text, text, integer, text, text) TO app_staff;
 GRANT EXECUTE ON FUNCTION staff.activation_statuses(text, uuid[]) TO app_staff;
 GRANT EXECUTE ON FUNCTION staff.activation_job_due() TO app_staff;
-GRANT EXECUTE ON FUNCTION staff.activation_job_remind(uuid, text, text) TO app_staff;
+GRANT EXECUTE ON FUNCTION staff.activation_job_remind(uuid, text, text, text) TO app_staff;
 GRANT EXECUTE ON FUNCTION staff.activation_job_expired(uuid) TO app_staff;
-GRANT EXECUTE ON FUNCTION staff.activation_job_sent(uuid, text) TO app_staff;
+GRANT EXECUTE ON FUNCTION auth.activation_outbox_claim(integer) TO app_auth;
+GRANT EXECUTE ON FUNCTION auth.activation_outbox_done(uuid, text) TO app_auth;

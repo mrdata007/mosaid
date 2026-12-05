@@ -142,7 +142,7 @@ describe('T1/T2: the role wall (catalog)', () => {
         'staff.demo_list(text,text,date,integer)',
         'staff.demo_set_status_once(text,uuid,uuid,text,text)',
         // 0209
-        'staff.create_company_once(text,uuid,text,jsonb,jsonb,text,integer,uuid,text,boolean,text,text)', // 0759: + p_outside_vat; 1380: + p_link_hash, p_link_to
+        'staff.create_company_once(text,uuid,text,jsonb,jsonb,text,integer,uuid,text,boolean,text,text,text)', // 0759: + p_outside_vat; 1380: + p_link_hash, p_link_to, p_link_sealed
         'staff.issue_sheet_once(text,uuid,uuid,uuid,text,integer,text)',
         'staff.owners_not_activated(text,integer)',
         // plans (0423)
@@ -154,12 +154,11 @@ describe('T1/T2: the role wall (catalog)', () => {
         // 1360: the demo review screen (blocks and warnings)
         'staff.demo_review(text,uuid)',
         // 1380: the activation link (re-send, statuses; the reminder job has no staff session, like begin_login)
-        'staff.resend_activation_once(text,uuid,uuid,uuid,text,integer,text,text)',
+        'staff.resend_activation_once(text,uuid,uuid,uuid,text,text,integer,text,text)',
         'staff.activation_statuses(text,uuid[])',
         'staff.activation_job_due()',
-        'staff.activation_job_remind(uuid,text,text)',
+        'staff.activation_job_remind(uuid,text,text,text)',
         'staff.activation_job_expired(uuid)',
-        'staff.activation_job_sent(uuid,text)',
       ].sort(),
     );
     expect(rows.filter((r) => r.schema !== 'staff' || !r.definer || !r.pinned)).toEqual([]);
@@ -276,7 +275,7 @@ describe('T3: no session, no answer (7 days at most, 12 hours idle)', () => {
     // 0209: + create_company_once, issue_sheet_once, owners_not_activated
     // plans (0423): + set_plan_tier_once, add_ai_doc_pack_once
     // 1351: + payment_account, set_payment_account_once (1350's per-company RIB function is dropped).
-    // 1380: + resend_activation_once, activation_statuses (the four activation_job_* have no session, like begin_login)
+    // 1380: + resend_activation_once, activation_statuses (the three activation_job_* have no session, like begin_login)
     expect(fns.length).toBe(34); // 1360: + demo_review
     await createStaff('t3admin', 'admin');
   });

@@ -40,7 +40,7 @@ export function credentialOnboarding(hasher: PasswordHasher): OnboardingPort {
       // 1380: the link mode makes no password at all (no sheet; the seat sleeps until its link is used)
       const pw = a.activation ? null : await sheetPassword(hasher);
       const rows = await tx.query<{ r: Record<string, unknown> }>(
-        'SELECT staff.create_company_once($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12) AS r',
+        'SELECT staff.create_company_once($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13) AS r',
         [
           a.tokenHash,
           a.clientEventId,
@@ -55,6 +55,7 @@ export function credentialOnboarding(hasher: PasswordHasher): OnboardingPort {
           a.outsideVat === true,
           a.activation ? a.activation.tokenHash : null,
           a.activation ? a.activation.to : null,
+          a.activation ? a.activation.sealed : null,
         ],
       );
       const r = rows[0]?.r ?? {};
@@ -70,10 +71,7 @@ export function credentialOnboarding(hasher: PasswordHasher): OnboardingPort {
           ? {
               linkId: str(act.linkId),
               userId: str(act.userId),
-              email: str(act.email),
-              name: str(act.name),
-              company: str(act.company),
-              lang: act.lang === 'ar' ? 'ar' : 'fr',
+              emailMasked: str(act.emailMasked),
               expiresAt: iso(act.expiresAt),
             }
           : null,

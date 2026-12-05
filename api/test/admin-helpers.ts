@@ -30,7 +30,7 @@ export function adminTestConfig(over: Partial<AdminConfig> = {}): AdminConfig {
     loginIpMax: 10_000,
     loginEmailMax: 10_000,
     ipMax: 10_000,
-    activationMail: null,
+    activationSeal: null,
     activationJob: false,
     ...over,
   };

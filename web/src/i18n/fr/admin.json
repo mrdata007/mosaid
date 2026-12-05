@@ -140,11 +140,9 @@
     "sendLinkHelp": "Rien à imprimer ni à transmettre : la personne reçoit un e-mail avec un lien (7 jours, une seule fois), tape son numéro de téléphone puis choisit son mot de passe et son code PIN. Sans la case, la fiche d'accès s'affiche comme avant.",
     "sendLinkOwner": "Le lien part à l'adresse de la demande, pour le propriétaire.",
     "sendLinkAdmin": "Le lien part à l'adresse de la demande, pour la personne qui installe. Le propriétaire reste inactif jusqu'à votre rappel.",
-    "linkSentTitle": "Compte créé : lien envoyé",
-    "linkNotSentTitle": "Compte créé : lien non envoyé",
-    "linkSent": "Le lien d'activation a été envoyé à {{email}} pour {{name}}. Il est valable jusqu'au {{until}}.",
-    "linkNotSent": "Le compte est créé mais l'e-mail n'a pas pu partir ({{email}}). Ouvrez l'entreprise : « Renvoyer le lien », ou remettez une fiche d'accès.",
-    "linkReplay": "Ce compte était déjà créé : aucun nouveau lien n'a été envoyé. Ouvrez l'entreprise pour renvoyer le lien."
+    "linkReplay": "Ce compte était déjà créé : aucun nouveau lien n'a été envoyé. Ouvrez l'entreprise pour renvoyer le lien.",
+    "linkQueuedTitle": "Compte créé : lien en cours d'envoi",
+    "linkQueued": "Le lien d'activation part dans un instant vers {{email}}, pour {{name}} (valable jusqu'au {{until}}). L'état « Envoyé » ou « Non envoyé » s'affiche sur la fiche de l'entreprise ; « Renvoyer le lien » reste possible."
   },
   "sheet": {
     "title": "Fiche d'accès",
@@ -502,9 +500,9 @@
     "fixEmail": "Corriger l'adresse e-mail (facultatif)",
     "fixEmailHint": "Laissez vide pour garder {{email}}.",
     "badEmail": "Cette adresse n'est pas valide.",
-    "resent": "Nouveau lien envoyé à {{email}}.",
-    "resentFailed": "Le nouveau lien est créé mais l'e-mail n'a pas pu partir. Réessayez dans un instant.",
+    "resent": "Nouveau lien mis en file d'envoi pour {{email}}.",
     "resentReplay": "Cette action avait déjà été faite : aucun nouvel e-mail.",
-    "defaultReason": "Lien d'activation renvoyé à la demande de la personne"
+    "defaultReason": "Lien d'activation renvoyé à la demande de la personne",
+    "status_queued": "En attente d'envoi"
   }
 }

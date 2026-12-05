@@ -1,18 +1,22 @@
 // 1380 over HTTP: Ali's review creates the account and the person gets an e-mailed activation LINK (no sheet).
-// Admin program: "Créer le compte" with `activation: { to }` (the mail leaves after the commit, a failed mail leaves
-// the company and "non envoyé"), "Renvoyer le lien" (old link dies, 5 a day), the statuses, the reminder job (48 h and
-// 24 h before expiry, same deadline, a new link each time, never at night, never twice). Customer API: peek consumes
+// Admin program (NO outbound network, never sends): "Créer le compte" with `activation: { to }` seals the token under the
+// outbox public key and writes the outbox; the customer API's sender (the only holder of the private key) opens it, mails
+// it and records the result ("Envoyé / Non envoyé"); "Renvoyer le lien" (old link dies, 5 a day), the statuses, the
+// reminder job (48 h and 24 h before expiry, same deadline, a new link each time, never at night, never twice, writes the
+// outbox only). Customer API: peek consumes
 // nothing, the phone (Arabic digits too) is counted before it is compared, five wrong = dead, one answer for every dead
 // link, 20 parallel redeems = one device, then the existing set-up -> PIN -> signed in. The token is never in the
 // database, the journal, an answer or a log line. Invented people and numbers only.
-import { randomUUID } from 'node:crypto';
+import { generateKeyPairSync, randomUUID } from 'node:crypto';
 import { Writable } from 'node:stream';
 import type { FastifyInstance } from 'fastify';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { createTestDb, type TestDb } from '../../db/src/testing.js';
 import { runActivationJob, inSendingHours } from '../src/admin/activation-job.js';
-import { brevoBody, httpActivationMailer, plainText, recordingActivationMailer } from '../src/admin/activation-mail.js';
-import { activationUrl, maskEmail, mintToken } from '../src/admin/activation.js';
+import { activationUrl, maskEmail, mintSealedToken } from '../src/admin/activation.js';
+import { openToken, parseSealPrivateKey, parseSealPublicKey, sealToken } from '../src/auth/activation-seal.js';
+import { brevoBody, httpActivationMailer, plainText, recordingActivationMailer } from '../src/auth/activation-mail.js';
+import { runActivationSender } from '../src/auth/activation-sender.js';
 import { loadAdminConfig } from '../src/admin/config.js';
 import { makePasswordHasher } from '../src/auth/password.js';
 import { makePinHasher } from '../src/auth/pin.js';
@@ -32,6 +36,11 @@ let A: AdminApp;
 let noMail: AdminApp;
 let customer: FastifyInstance;
 const mailer = recordingActivationMailer();
+// the outbox key pair: the admin program holds the PUBLIC key, the customer API's sender the PRIVATE one
+const keys = generateKeyPairSync('rsa', { modulusLength: 2048 });
+const PROVIDER = { url: 'https://api.brevo.com/v3/smtp/email', key: 'KEY-TEST', authHeader: 'api-key', authValue: '{{key}}', body: '', from: 'no-reply@exemple.test', format: 'json' as const };
+/** One pass of the customer API's sender over the outbox, with the recording mailer. */
+const deliver = (m = mailer, key = keys.privateKey) => runActivationSender({ pool, key, provider: PROVIDER, appUrl: 'https://app.test.ma', mailer: m });
 /** What the customer API logged (the token and the phone must never be in it). */
 const customerLogs: string[] = [];
 let admC = '';
@@ -41,7 +50,7 @@ let noMailC = '';
 beforeAll(async () => {
   t = await createTestDb();
   pool = poolFor(t, 4);
-  A = await adminApp(pool, { pinPepper: PEPPER }, 'trace', { activationMailer: mailer });
+  A = await adminApp(pool, { pinPepper: PEPPER, activationSeal: keys.publicKey }, 'trace');
   noMail = await adminApp(pool, { pinPepper: PEPPER });
   customer = buildServer({
     db: pool,
@@ -134,7 +143,7 @@ interface Made {
   req: Req;
   event: string;
 }
-const convert = async (req: Req, o: { cookie?: string; app?: FastifyInstance; to?: 'owner' | 'admin' | null; admin?: object | null; reason?: string; event?: string } = {}): Promise<Made> => {
+const convert = async (req: Req, o: { cookie?: string; app?: FastifyInstance; to?: 'owner' | 'admin' | null; admin?: object | null; reason?: string; event?: string; send?: boolean } = {}): Promise<Made> => {
   const event = o.event ?? randomUUID();
   const r = await call(o.app ?? A.app, 'POST', `/admin/v1/demo-requests/${req.id}/convert`, {
     cookie: o.cookie ?? admC,
@@ -147,6 +156,8 @@ const convert = async (req: Req, o: { cookie?: string; app?: FastifyInstance; to
       ...(o.to === null ? {} : { activation: { to: o.to ?? 'owner' } }),
     },
   });
+  // the customer API's sender picks the outbox up (the tests that look at the queue itself pass send: false)
+  if (r.status === 200 && o.send !== false) await deliver();
   return { status: r.status, body: r.body, data: (r.body.data ?? {}) as Record<string, unknown>, req, event };
 };
 
@@ -157,20 +168,40 @@ const lastToken = (email: string) => tokenOf(mailsTo(email).at(-1)!.url);
 const dbText = async (sqlText: string, params: unknown[] = []) => (await sql<{ x: string }>(sqlText, params)).map((r) => r.x).join('\n');
 const linkRow = async (token: string) => (await sql<Record<string, unknown>>('SELECT * FROM auth.activation_links WHERE token_hash = $1', [sha256hex(token)]))[0]!;
 const statuses = (companyId: string, cookie = lectC) => call(A.app, 'GET', `/admin/v1/activation?companies=${companyId}`, { cookie });
-const resend = (companyId: string, userId: string, o: { cookie?: string; email?: string; event?: string; app?: FastifyInstance } = {}) =>
-  call(o.app ?? A.app, 'POST', `/admin/v1/companies/${companyId}/activation/resend`, {
+const resend = async (companyId: string, userId: string, o: { cookie?: string; email?: string; event?: string; app?: FastifyInstance; send?: boolean } = {}) => {
+  const r = await call(o.app ?? A.app, 'POST', `/admin/v1/companies/${companyId}/activation/resend`, {
     cookie: o.cookie ?? admC,
     body: { clientEventId: o.event ?? randomUUID(), reason: REASON, userId, ...(o.email ? { email: o.email } : {}) },
   });
+  if (r.status === 200 && o.send !== false) await deliver();
+  return r;
+};
 
 describe('creating the account in link mode', () => {
-  it('one person: no sheet, one mail with the link, the answer says "sent" and never carries the token', async () => {
+  it('one person: no sheet, the answer says "queued", the outbox holds the token SEALED, then one mail with the link leaves', async () => {
     const req = await request();
     const before = mailer.sent.length;
-    const m = await convert(req);
+    const m = await convert(req, { send: false });
     expect(m.status, JSON.stringify(m.body)).toBe(200);
     expect(m.data.sheet).toBeNull();
-    expect(m.data.activation).toMatchObject({ status: 'sent', emailMasked: maskEmail(req.email) });
+    expect(m.data.activation).toMatchObject({ status: 'queued', emailMasked: maskEmail(req.email) });
+    // nothing has left yet: the admin program sent nothing; one outbox row waits with a sealed token
+    expect(mailer.sent.length).toBe(before);
+    const queued = await sql<Record<string, unknown>>(
+      `SELECT o.* FROM auth.activation_outbox o JOIN auth.activation_links l ON l.id = o.link_id WHERE l.company_id = $1`,
+      [m.data.companyId],
+    );
+    expect(queued).toHaveLength(1);
+    expect(queued[0]).toMatchObject({ kind: 'link', done_at: null, claimed_at: null, attempts: 0 });
+    const sealed = String(queued[0]!.sealed_token);
+    expect(sealed).toMatch(/^[A-Za-z0-9+/]{300,}={0,2}$/);
+    // the status reads "en attente" until the sender answers
+    expect(((await statuses(String(m.data.companyId))).body.rows as Record<string, unknown>[])[0]).toMatchObject({ status: 'queued', sendFailed: false });
+    // the sender opens the token with the PRIVATE key (the admin program holds only the public one) and mails it
+    const opened = openToken(keys.privateKey, sealed)!;
+    expect(opened).toMatch(/^[A-Za-z0-9_-]{43}$/);
+    expect(sealed).not.toContain(opened);
+    expect(await deliver()).toMatchObject({ sent: 1, failed: 0 });
     expect(mailer.sent.length).toBe(before + 1);
     const mail = mailsTo(req.email)[0]!;
     expect(mail).toMatchObject({ kind: 'link', to: req.email, name: 'Karim Testeur', company: req.company, lang: 'fr' });
@@ -180,10 +211,19 @@ describe('creating the account in link mode', () => {
     // never in an answer, the database, the journal or a log line
     expect(JSON.stringify(m.body)).not.toContain(token);
     expect(JSON.stringify(m.body)).not.toContain(req.email);
+    expect(token).toBe(opened);
     expect(await dbText('SELECT to_jsonb(l)::text AS x FROM auth.activation_links l')).not.toContain(token);
+    expect(await dbText('SELECT to_jsonb(o)::text AS x FROM auth.activation_outbox o')).not.toContain(token);
     expect(await dbText('SELECT to_jsonb(a)::text AS x FROM staff.audit_log a')).not.toContain(token);
     expect(await dbText('SELECT to_jsonb(e)::text AS x FROM staff.admin_events e')).not.toContain(token);
     expect(A.logs.join('\n')).not.toContain(token);
+    expect(customerLogs.join('\n')).not.toContain(token);
+    // the outbox row holds no address, name or company, and its sealed token is erased once the mail is out
+    const done = (await sql<Record<string, unknown>>('SELECT * FROM auth.activation_outbox WHERE link_id = $1', [queued[0]!.link_id]))[0]!;
+    expect(done).toMatchObject({ sealed_token: null, outcome: 'sent', attempts: 1 });
+    expect(done.done_at).not.toBeNull();
+    expect(JSON.stringify(done)).not.toContain(req.email);
+    expect(JSON.stringify(done)).not.toContain('Karim');
     // the mail's outcome is recorded
     const l = await linkRow(token);
     expect(l.sent_at).not.toBeNull();
@@ -204,24 +244,25 @@ describe('creating the account in link mode', () => {
     expect(plainText(mail).text).toContain('PIN');
   });
 
-  it('a failed mail leaves the company and "non envoyé"; "Renvoyer le lien" sends it (and a corrected address)', async () => {
+  it('a mail the provider cannot take: the company stays, "non envoyé", the sealed token is erased; "Renvoyer le lien" sends it (and a corrected address)', async () => {
     const req = await request();
-    mailer.failWith = 'mail_send_status:503';
+    mailer.failWith = 'mail_send_unknown';
     const m = await convert(req);
     mailer.failWith = null;
     expect(m.status).toBe(200);
-    expect(m.data.activation).toMatchObject({ status: 'not_sent', sentAt: null });
+    expect(m.data.activation).toMatchObject({ status: 'queued' });
     expect(m.data.sheet).toBeNull();
     const companyId = String(m.data.companyId);
     const st = (await statuses(companyId)).body.rows as Record<string, unknown>[];
     expect(st).toHaveLength(1);
     expect(st[0]).toMatchObject({ status: 'not_sent', sendFailed: true, canResend: true, isOwner: true });
-    expect(await dbText('SELECT send_error AS x FROM auth.activation_links WHERE company_id = $1', [companyId])).toBe('mail_send_status:503');
+    expect(await dbText('SELECT send_error AS x FROM auth.activation_links WHERE company_id = $1', [companyId])).toBe('mail_send_unknown');
+    expect(await dbText('SELECT coalesce(o.sealed_token, \'erased\') AS x FROM auth.activation_outbox o JOIN auth.activation_links l ON l.id = o.link_id WHERE l.company_id = $1', [companyId])).toBe('erased');
     // a typo in the address is cured by the re-send
     const before = mailer.sent.length;
     const r = await resend(companyId, String(st[0]!.userId), { email: 'Bonne.Adresse@Exemple.test' });
     expect(r.status, r.raw).toBe(200);
-    expect(r.body.data).toMatchObject({ activation: { status: 'sent', emailMasked: 'b***@exemple.test' } });
+    expect(r.body.data).toMatchObject({ activation: { status: 'queued', emailMasked: 'b***@exemple.test' } });
     expect(mailer.sent.length).toBe(before + 1);
     expect(mailer.sent.at(-1)).toMatchObject({ to: 'bonne.adresse@exemple.test', kind: 'link' });
   });
@@ -337,7 +378,7 @@ describe('the person opens the link: peek, phone, set-up, PIN', () => {
     for (let i = 0; i < 4; i++) expect(await tb.post('/v1/web/activate', { token: tok(reqs[3]!), phone: phone() })).toMatchObject({ status: 401, body: { code: 'wrong_phone' } });
     expect(await tb.post('/v1/web/activate', { token: tok(reqs[3]!), phone: phone() })).toMatchObject(dead); // the 5th kills it
     const tokens = {
-      unknown: mintToken().token,
+      unknown: mintSealedToken(keys.publicKey).token,
       malformed: 'pas-un-jeton',
       used: tok(reqs[0]!),
       revoked: revokedToken,
@@ -418,7 +459,7 @@ describe('Renvoyer le lien', () => {
     const ev = randomUUID();
     const r = await resend(String(m.data.companyId), userId, { event: ev });
     expect(r.status, r.raw).toBe(200);
-    expect(r.body.data).toMatchObject({ companyId: m.data.companyId, userId, activation: { status: 'sent', emailMasked: maskEmail(req.email), sendFailed: false } });
+    expect(r.body.data).toMatchObject({ companyId: m.data.companyId, userId, activation: { status: 'queued', emailMasked: maskEmail(req.email), sendFailed: false } });
     expect(mailsTo(req.email)).toHaveLength(2);
     const newToken = lastToken(req.email);
     expect(newToken).not.toBe(oldToken);
@@ -510,7 +551,12 @@ describe('Renvoyer le lien', () => {
 describe('the reminder job', () => {
   const noon = new Date('2026-12-07T11:00:00Z'); // 12:00 in Casablanca (UTC+1)
   const night = new Date('2026-12-07T23:30:00Z'); // 00:30
-  const run = (when: Date, m = mailer) => runActivationJob({ pool, mailer: m, appUrl: 'https://app.test.ma', now: () => when });
+  /** The admin program's job (writes the outbox), then the customer API's sender (mails it). */
+  const run = async (when: Date) => {
+    const rep = await runActivationJob({ pool, sealKey: keys.publicKey, now: () => when });
+    await deliver();
+    return rep;
+  };
   /** The link expires in `h` hours (a 7-day link). */
   const expiresIn = (cid: string, h: number) =>
     sql(`UPDATE auth.activation_links SET expires_at = now() + make_interval(hours => $2), created_at = now() + make_interval(hours => $2) - interval '7 days' WHERE company_id = $1 AND used_at IS NULL AND revoked_at IS NULL`, [cid, h]);
@@ -605,10 +651,10 @@ describe('the reminder job', () => {
     const y = await request();
     const ym = await convert(y);
     await expiresIn(String(ym.data.companyId), 40);
-    mailer.failWith = 'mail_send_status:429';
+    mailer.failWith = 'mail_send_unknown';
     const rep = await run(noon);
     mailer.failWith = null;
-    expect(rep.failed).toBeGreaterThanOrEqual(1);
+    expect(rep.reminders).toBeGreaterThanOrEqual(1);
     const st = ((await statuses(String(ym.data.companyId))).body.rows as Record<string, unknown>[])[0]!;
     expect(st).toMatchObject({ status: 'not_sent', kind: 'r1', sendFailed: true });
     const k = mailer.sent.length;
@@ -635,8 +681,8 @@ describe('the reminder job', () => {
     expect(mailer.sent.slice(n).filter((m) => m.to === e.email && m.kind === 'expired')).toHaveLength(1);
   });
 
-  it('the job does nothing without a mail provider', async () => {
-    expect(await run(noon, recordingActivationMailer(false))).toEqual({ quiet: false, reminders: 0, expired: 0, failed: 0 });
+  it('the job does nothing without the outbox key, and it never writes a mail on its own at night', async () => {
+    expect(await runActivationJob({ pool, sealKey: null, now: () => noon })).toEqual({ quiet: false, reminders: 0, expired: 0, failed: 0 });
   });
 });
 
@@ -647,32 +693,54 @@ describe('the Brevo sender and its settings', () => {
     ADMIN_ORIGIN: 'https://admin.mosaid.ma',
   };
 
-  it('settings: no RECOVERY_EMAIL_URL = no mail; a good set builds the sender with the template map; a bad map or reply-to names its variable', () => {
-    expect(loadAdminConfig(base)).toMatchObject({ activationMail: null, activationJob: false });
-    const good = loadAdminConfig({
-      ...base,
-      RECOVERY_EMAIL_URL: 'https://api.brevo.com/v3/smtp/email',
-      RECOVERY_EMAIL_KEY: 'xkeysib-not-a-real-key',
-      RECOVERY_EMAIL_AUTH: 'api-key: {{key}}',
-      RECOVERY_EMAIL_FROM: 'no-reply@exemple.test',
-      MAIL_TEMPLATE_IDS: '{"account-activation-fr":12,"account-activation-ar":13,"recovery-code-fr":5}',
-      ACTIVATION_REPLY_TO: 'support@exemple.test',
-    });
-    expect(good.activationMail).toMatchObject({
-      provider: { templates: { 'account-activation-fr': 12, 'account-activation-ar': 13 } },
-      replyTo: 'support@exemple.test',
-    });
+  it('settings: no key = the link mode is off; a good RSA public key turns it on; a bad one, a private key or a small one names its variable', () => {
+    expect(loadAdminConfig(base)).toMatchObject({ activationSeal: null, activationJob: false });
+    const pub = keys.publicKey.export({ type: 'spki', format: 'pem' }).toString();
+    const good = loadAdminConfig({ ...base, ACTIVATION_OUTBOX_PUBLIC_KEY: pub });
+    expect(good.activationSeal).not.toBeNull();
     expect(good.activationJob).toBe(true);
-    expect(loadAdminConfig({ ...base, RECOVERY_EMAIL_URL: 'https://api.brevo.com/v3/smtp/email', RECOVERY_EMAIL_KEY: 'k', ACTIVATION_JOB: 'off' }).activationJob).toBe(false);
-    expect(() => loadAdminConfig({ ...base, RECOVERY_EMAIL_URL: 'https://api.brevo.com/v3/smtp/email', RECOVERY_EMAIL_KEY: 'k', MAIL_TEMPLATE_IDS: '{"account-activation-fr":"douze"}' })).toThrow(/MAIL_TEMPLATE_IDS/);
-    expect(() => loadAdminConfig({ ...base, ACTIVATION_REPLY_TO: 'pas une adresse' })).toThrow(/ACTIVATION_REPLY_TO/);
-    expect(() => loadAdminConfig({ ...base, RECOVERY_EMAIL_URL: 'http://api.brevo.com/x', RECOVERY_EMAIL_KEY: 'k', NODE_ENV: 'production' })).toThrow(/RECOVERY_EMAIL_URL/);
+    // the PEM written on one line with \n escapes (an env file) works too
+    expect(loadAdminConfig({ ...base, ACTIVATION_OUTBOX_PUBLIC_KEY: pub.trim().replace(/\n/g, '\\n') }).activationSeal).not.toBeNull();
+    expect(loadAdminConfig({ ...base, ACTIVATION_OUTBOX_PUBLIC_KEY: pub, ACTIVATION_JOB: 'off' }).activationJob).toBe(false);
+    expect(() => loadAdminConfig({ ...base, ACTIVATION_OUTBOX_PUBLIC_KEY: 'pas une clé' })).toThrow(/ACTIVATION_OUTBOX_PUBLIC_KEY/);
+    const small = generateKeyPairSync('rsa', { modulusLength: 1024 }).publicKey.export({ type: 'spki', format: 'pem' }).toString();
+    expect(() => loadAdminConfig({ ...base, ACTIVATION_OUTBOX_PUBLIC_KEY: small })).toThrow(/ACTIVATION_OUTBOX_PUBLIC_KEY/);
+    // a private key is not accepted where the public one goes: the admin program must never hold the opening key
+    const priv = keys.privateKey.export({ type: 'pkcs8', format: 'pem' }).toString();
+    expect(() => loadAdminConfig({ ...base, ACTIVATION_OUTBOX_PUBLIC_KEY: priv })).toThrow(/ACTIVATION_OUTBOX_PUBLIC_KEY/);
     // an error names the variable, never its value
     try {
-      loadAdminConfig({ ...base, RECOVERY_EMAIL_URL: 'https://api.brevo.com/x', RECOVERY_EMAIL_KEY: 'SECRET-VALUE-123', MAIL_TEMPLATE_IDS: 'zz' });
+      loadAdminConfig({ ...base, ACTIVATION_OUTBOX_PUBLIC_KEY: 'SECRET-VALUE-123' });
     } catch (e) {
       expect(String((e as Error).message)).not.toContain('SECRET-VALUE-123');
     }
+  });
+
+  it('sealing: round trip with the key pair, a different text every time, nothing opens it without the private key', () => {
+    const token = 'A'.repeat(43);
+    const a = sealToken(keys.publicKey, token);
+    const b = sealToken(keys.publicKey, token);
+    expect(a).not.toBe(b);
+    expect(a).not.toContain(token);
+    expect(openToken(keys.privateKey, a)).toBe(token);
+    expect(openToken(keys.privateKey, b)).toBe(token);
+    const other = generateKeyPairSync('rsa', { modulusLength: 2048 });
+    expect(openToken(other.privateKey, a)).toBeNull();
+    expect(openToken(keys.privateKey, 'pas du base64 chiffré')).toBeNull();
+    // what is sealed must be a token: anything else opens to nothing
+    expect(openToken(keys.privateKey, sealToken(keys.publicKey, 'trop court'))).toBeNull();
+    // a public key cannot be loaded as the private one; a small RSA key is refused for both
+    const pub = keys.publicKey.export({ type: 'spki', format: 'pem' }).toString();
+    const priv = keys.privateKey.export({ type: 'pkcs8', format: 'pem' }).toString();
+    expect(parseSealPublicKey(priv)).toBeNull(); // the opening key is never accepted as the sealing one
+    expect(parseSealPrivateKey(pub)).toBeNull();
+    expect(parseSealPrivateKey(priv)).not.toBeNull();
+    expect(parseSealPublicKey(pub)).not.toBeNull();
+    expect(parseSealPrivateKey(generateKeyPairSync('rsa', { modulusLength: 1024 }).privateKey.export({ type: 'pkcs8', format: 'pem' }).toString())).toBeNull();
+    // the admin program's own minting: the hash is the SHA-256 of the sealed token
+    const m = mintSealedToken(keys.publicKey);
+    expect(m.hash).toBe(sha256hex(m.token));
+    expect(openToken(keys.privateKey, m.sealed)).toBe(m.token);
   });
 
   const cfg = {
@@ -751,8 +819,8 @@ describe('the Brevo sender and its settings', () => {
   });
 
   it('the token and its address: 43 characters, only the SHA-256 is kept, the # keeps it out of server logs', () => {
-    const a = mintToken();
-    const b = mintToken();
+    const a = mintSealedToken(keys.publicKey);
+    const b = mintSealedToken(keys.publicKey);
     expect(a.token).toMatch(/^[A-Za-z0-9_-]{43}$/);
     expect(a.hash).toBe(sha256hex(a.token));
     expect(a.token).not.toBe(b.token);
@@ -762,3 +830,123 @@ describe('the Brevo sender and its settings', () => {
     expect(maskEmail('pas-une-adresse')).toBe('***');
   });
 });
+
+describe('the outbox sender (customer API)', () => {
+  const company = async (o: { send?: boolean } = {}) => {
+    const req = await request();
+    const m = await convert(req, { send: o.send ?? false });
+    return { req, m, cid: String(m.data.companyId), uid: String(m.data.ownerUserId) };
+  };
+  const outboxOf = (cid: string) =>
+    sql<Record<string, unknown>>('SELECT o.* FROM auth.activation_outbox o JOIN auth.activation_links l ON l.id = o.link_id WHERE l.company_id = $1 ORDER BY o.created_at', [cid]);
+
+  it('a link that is replaced before it was sent is skipped: only the newest mail leaves, once', async () => {
+    const { req, cid, uid } = await company();
+    expect((await resend(cid, uid, { send: false })).status).toBe(200);
+    const before = mailsTo(req.email).length;
+    expect(await deliver()).toMatchObject({ sent: 1 });
+    expect(mailsTo(req.email)).toHaveLength(before + 1);
+    const rows = await outboxOf(cid);
+    expect(rows.map((r) => r.outcome).sort()).toEqual(['sent', 'skipped']);
+    expect(rows.every((r) => r.sealed_token === null)).toBe(true);
+    // the skipped link is not marked "not sent": it was replaced, not refused
+    const st = ((await statuses(cid)).body.rows as Record<string, unknown>[])[0]!;
+    expect(st.status).toBe('sent');
+  });
+
+  it('a provider refusal is retried (the token stays sealed meanwhile), three refusals give up with a short code', async () => {
+    const { req, cid } = await company();
+    mailer.failWith = 'mail_send_status:503';
+    expect(await deliver()).toMatchObject({ sent: 0, retried: 1, failed: 0 });
+    let row = (await outboxOf(cid))[0]!;
+    expect(row).toMatchObject({ attempts: 1, claimed_at: null, done_at: null });
+    expect(row.sealed_token).not.toBeNull();
+    expect(((await statuses(cid)).body.rows as Record<string, unknown>[])[0]).toMatchObject({ status: 'queued' });
+    // not before its time
+    expect(await deliver()).toMatchObject({ sent: 0, retried: 0, failed: 0 });
+    for (const n of [2, 3]) {
+      await sql(`UPDATE auth.activation_outbox o SET next_try_at = now() - interval '1 minute' FROM auth.activation_links l WHERE l.id = o.link_id AND l.company_id = $1`, [cid]);
+      const r = await deliver();
+      expect(r).toMatchObject(n === 2 ? { retried: 1 } : { failed: 1 });
+    }
+    mailer.failWith = null;
+    row = (await outboxOf(cid))[0]!;
+    expect(row).toMatchObject({ attempts: 3, outcome: 'mail_send_status:503', sealed_token: null });
+    expect(row.done_at).not.toBeNull();
+    expect(((await statuses(cid)).body.rows as Record<string, unknown>[])[0]).toMatchObject({ status: 'not_sent', sendFailed: true });
+    expect(mailsTo(req.email)).toHaveLength(0);
+    // a retry that works: queued again, one refusal, then sent
+    const b = await company();
+    mailer.failWith = 'mail_send_status:429';
+    await deliver();
+    mailer.failWith = null;
+    await sql(`UPDATE auth.activation_outbox o SET next_try_at = now() - interval '1 minute' FROM auth.activation_links l WHERE l.id = o.link_id AND l.company_id = $1`, [b.cid]);
+    expect(await deliver()).toMatchObject({ sent: 1 });
+    expect(mailsTo(b.req.email)).toHaveLength(1);
+  });
+
+  it('a claim left by a sender that died is closed as "unknown" and NEVER sent twice', async () => {
+    const { req, cid } = await company();
+    await sql(`UPDATE auth.activation_outbox o SET claimed_at = now() - interval '11 minutes', attempts = 1 FROM auth.activation_links l WHERE l.id = o.link_id AND l.company_id = $1`, [cid]);
+    expect(await deliver()).toMatchObject({ sent: 0 });
+    expect(mailsTo(req.email)).toHaveLength(0);
+    expect((await outboxOf(cid))[0]).toMatchObject({ outcome: 'mail_send_unknown', sealed_token: null });
+    expect(((await statuses(cid)).body.rows as Record<string, unknown>[])[0]).toMatchObject({ status: 'not_sent', sendFailed: true });
+  });
+
+  it('a row swapped for another link\'s token, or sealed for another key, is never mailed ("non envoyé")', async () => {
+    const a = await company();
+    const b = await company();
+    // b's row now carries a's token sealed: it opens, but does not hash to b's link
+    const aSealed = String((await outboxOf(a.cid))[0]!.sealed_token);
+    await sql(`UPDATE auth.activation_outbox o SET sealed_token = $2 FROM auth.activation_links l WHERE l.id = o.link_id AND l.company_id = $1`, [b.cid, aSealed]);
+    const wrongKey = generateKeyPairSync('rsa', { modulusLength: 2048 });
+    const c = await company();
+    await sql(`UPDATE auth.activation_outbox o SET sealed_token = $2 FROM auth.activation_links l WHERE l.id = o.link_id AND l.company_id = $1`, [c.cid, sealToken(wrongKey.publicKey, 'B'.repeat(43))]);
+    const before = mailer.sent.length;
+    const r = await deliver();
+    expect(r.failed).toBeGreaterThanOrEqual(2);
+    expect(mailer.sent.slice(before).map((m) => m.to)).toEqual(expect.not.arrayContaining([b.req.email, c.req.email]));
+    expect(await dbText('SELECT send_error AS x FROM auth.activation_links WHERE company_id = $1', [b.cid])).toBe('seal_mismatch');
+    expect(await dbText('SELECT send_error AS x FROM auth.activation_links WHERE company_id = $1', [c.cid])).toBe('seal_failed');
+    // a sender holding the WRONG private key cannot open anything either: nothing leaves
+    const d = await company();
+    const n = mailer.sent.length;
+    await deliver(mailer, wrongKey.privateKey);
+    expect(mailer.sent.length).toBe(n);
+    expect(await dbText('SELECT send_error AS x FROM auth.activation_links WHERE company_id = $1', [d.cid])).toBe('seal_failed');
+  });
+
+  it('a used link is not mailed (the person activated before the mail left); an activated seat gets no "expired" mail', async () => {
+    const { req, cid } = await company();
+    expect((await new Browser().post('/v1/web/activate/peek', { token: tokenOfOutbox(await outboxOf(cid)) })).status).toBe(200);
+    const tok = tokenOfOutbox(await outboxOf(cid));
+    expect((await new Browser().post('/v1/web/activate', { token: tok, phone: req.phone })).status).toBe(200);
+    expect(await deliver()).toMatchObject({ sent: 0 });
+    expect(mailsTo(req.email)).toHaveLength(0);
+    expect((await outboxOf(cid))[0]).toMatchObject({ outcome: 'skipped', sealed_token: null });
+  });
+
+  it('the sender is walled: app_auth reaches the outbox only through the two functions; nobody else can read it; no mailer = nothing claimed', async () => {
+    for (const who of ['app_user', 'app_auth', 'app_staff']) {
+      const r = (await sql<{ s: boolean; i: boolean; u: boolean }>(
+        `SELECT has_table_privilege($1, 'auth.activation_outbox', 'SELECT') AS s, has_table_privilege($1, 'auth.activation_outbox', 'INSERT') AS i, has_table_privilege($1, 'auth.activation_outbox', 'UPDATE') AS u`,
+        [who],
+      ))[0]!;
+      expect(r, who).toEqual({ s: false, i: false, u: false });
+    }
+    const fns = await sql<{ n: string; auth: boolean; staff: boolean }>(
+      `SELECT p.proname AS n, has_function_privilege('app_auth', p.oid, 'EXECUTE') AS auth, has_function_privilege('app_staff', p.oid, 'EXECUTE') AS staff
+         FROM pg_proc p WHERE p.proname IN ('activation_outbox_claim', 'activation_outbox_done')`,
+    );
+    expect(fns.map((f) => [f.n, f.auth, f.staff]).sort()).toEqual([['activation_outbox_claim', true, false], ['activation_outbox_done', true, false]]);
+    const { cid } = await company();
+    expect(await deliver(recordingActivationMailer(false))).toEqual({ sent: 0, failed: 0, retried: 0 });
+    expect((await outboxOf(cid))[0]).toMatchObject({ claimed_at: null, done_at: null });
+  });
+});
+
+/** The token of the (single, still sealed) outbox row, opened with the private key: tests only. */
+function tokenOfOutbox(rows: Record<string, unknown>[]): string {
+  return openToken(keys.privateKey, String(rows[0]!.sealed_token))!;
+}

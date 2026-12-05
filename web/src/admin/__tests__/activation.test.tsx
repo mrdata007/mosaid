@@ -54,7 +54,7 @@ const demoList = (over: Record<string, unknown> = {}) =>
     ],
   });
 const REVIEW_OK = ok({ phoneTaken: null, setupPhoneTaken: null, iceConverted: [], emailOnAccount: false, siblings: [] });
-const linkAnswer = (status: 'sent' | 'not_sent' | null) =>
+const linkAnswer = (queued: boolean) =>
   ok({
     data: {
       companyId: NEW_ID,
@@ -63,7 +63,7 @@ const linkAnswer = (status: 'sent' | 'not_sent' | null) =>
       trialEndsOn: '2026-12-20',
       demoRequestId: DEMO_ID,
       sheet: null,
-      activation: status === null ? null : { userId: OWNER_ID, status, expiresAt: '2026-12-12T10:00:00.000Z', sentAt: status === 'sent' ? '2026-12-05T10:00:00.000Z' : null, emailMasked: 's***@exemple.test' },
+      activation: queued ? { userId: OWNER_ID, status: 'queued', expiresAt: '2026-12-12T10:00:00.000Z', emailMasked: 's***@exemple.test' } : null,
     },
   });
 
@@ -104,7 +104,7 @@ describe('Créer le compte: the link mode', () => {
   };
 
   it('the box is ticked by default, the write carries activation.to = owner, the answer says where it went (masked) and shows no sheet', async () => {
-    const { user, calls } = renderAdmin(routes(mailSession('admin'), linkAnswer('sent')), '/demandes');
+    const { user, calls } = renderAdmin(routes(mailSession('admin'), linkAnswer(true)), '/demandes');
     const dialog = await open(user);
     const box = within(dialog).getByLabelText("Envoyer le lien d'activation par e-mail");
     expect(box).toBeChecked();
@@ -115,7 +115,8 @@ describe('Créer le compte: the link mode', () => {
     const result = await screen.findByTestId('link-result');
     expect(result).toHaveTextContent('s***@exemple.test');
     expect(result).toHaveTextContent('Salma Essai');
-    expect(screen.getByRole('heading', { name: 'Compte créé : lien envoyé' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: "Compte créé : lien en cours d'envoi" })).toBeInTheDocument();
+    expect(result).toHaveTextContent("part dans un instant");
     expect(screen.queryByTestId('access-sheet')).toBeNull();
     // the full address and any token are nowhere on screen
     expect(result.textContent).not.toContain('salma@exemple.test');
@@ -138,7 +139,7 @@ describe('Créer le compte: the link mode', () => {
   });
 
   it('two people, the requester is not the owner: the link goes to the set-up person (to: admin) and the text says the owner stays asleep', async () => {
-    const { user, calls } = renderAdmin(routes(mailSession('admin'), linkAnswer('sent'), { requesterIsOwner: false, complete: false }), '/demandes');
+    const { user, calls } = renderAdmin(routes(mailSession('admin'), linkAnswer(true), { requesterIsOwner: false, complete: false }), '/demandes');
     const dialog = await open(user);
     expect(within(dialog).getByText(/pour la personne qui installe. Le propriétaire reste inactif/)).toBeInTheDocument();
     await user.type(within(dialog).getByLabelText('Nom du propriétaire'), 'Driss Gérant');
@@ -149,12 +150,13 @@ describe('Créer le compte: the link mode', () => {
     expect(w.body).toMatchObject({ activation: { to: 'admin' }, owner: { name: 'Driss Gérant' }, admin: { name: 'Salma Essai' } });
   });
 
-  it('the mail did not leave: "Compte créé : lien non envoyé", with the way on; a replay says nothing was sent', async () => {
-    const a = renderAdmin(routes(mailSession('admin'), linkAnswer('not_sent')), '/demandes');
+  it('a replay of the same click says no new link was queued, with the way on', async () => {
+    const a = renderAdmin(routes(mailSession('admin'), linkAnswer(false)), '/demandes');
     const dialog = await open(a.user);
     await a.user.click(within(dialog).getByRole('button', { name: 'Créer le compte' }));
-    expect(await screen.findByRole('heading', { name: 'Compte créé : lien non envoyé' })).toBeInTheDocument();
-    expect(screen.getByTestId('link-result')).toHaveTextContent('Renvoyer le lien');
+    expect(await screen.findByRole('heading', { name: "Compte créé : lien en cours d'envoi" })).toBeInTheDocument();
+    expect(screen.getByTestId('link-result')).toHaveTextContent('aucun nouveau lien');
+    expect(screen.getByTestId('link-result')).toHaveTextContent('renvoyer le lien');
     expect(screen.getByRole('button', { name: "Ouvrir l'entreprise" })).toBeInTheDocument();
   });
 
@@ -197,6 +199,7 @@ describe('the company page and the request row', () => {
   });
 
   it.each([
+    ['queued', "En attente d'envoi"],
     ['not_sent', 'Non envoyé'],
     ['opened', 'Ouvert'],
     ['activated', 'Activé'],
@@ -226,7 +229,7 @@ describe('the company page and the request row', () => {
     const { user, calls } = renderAdmin(
       page(ok({ rows: [row({ status: 'expired' })] }), mailSession('admin'), {
         [`POST /companies/${COMPANY_ID}/activation/resend`]: [
-          ok({ data: { companyId: COMPANY_ID, userId: OWNER_ID, activation: { status: 'sent', expiresAt: '2026-12-13T10:00:00.000Z', sentAt: '2026-12-06T10:00:00.000Z', emailMasked: 'n***@exemple.test', sendFailed: false } } }),
+          ok({ data: { companyId: COMPANY_ID, userId: OWNER_ID, activation: { status: 'queued', expiresAt: '2026-12-13T10:00:00.000Z', sentAt: '2026-12-06T10:00:00.000Z', emailMasked: 'n***@exemple.test', sendFailed: false } } }),
         ],
       }),
       `/entreprises/${COMPANY_ID}`,

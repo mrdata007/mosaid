@@ -16,6 +16,7 @@ import { useAdminGet } from '../useAdminGet';
 export type ActivationRow = z.output<typeof AdminActivationRow>;
 
 const TONE: Record<ActivationRow['status'], string> = {
+  queued: 'info',
   not_sent: 'warning',
   sent: 'info',
   opened: 'info',
@@ -75,8 +76,7 @@ export function ResendDialog({ row, onClose, onDone }: { row: ActivationRow; onC
       );
       const a = r.data.activation;
       if (a === null) toast.warning(t('activation.resentReplay'));
-      else if (a.status === 'sent') toast.success(t('activation.resent', { email: a.emailMasked }));
-      else toast.warning(t('activation.resentFailed'));
+      else toast.success(t('activation.resent', { email: a.emailMasked }));
       onDone();
       onClose();
     } catch (e) {

@@ -151,6 +151,8 @@ describe('0038 auth: who can touch what', () => {
       'account_notices',
       // 1380: the e-mailed activation links (token hash only).
       'activation_links',
+      // 1380: the outbox the customer API's sender mails from (sealed token, erased once sent).
+      'activation_outbox',
       // 1301: the draft tools' list read by auth.connector_begin_draft (one row per tool).
       'connector_draft_tools',
       'connector_tokens',

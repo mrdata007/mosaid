@@ -5,8 +5,9 @@
 //        access sheet is still valid. A replay of the same clientEventId makes nothing and answers activation: null.
 //   GET  /admin/v1/activation?companies=<id>,<id>   lecture  the latest link of each seat of those companies:
 //        Envoyé / Ouvert / Activé / Expiré / Non envoyé / Fiche, from our own records (no tracking pixel), the address masked.
-// The token never appears in an answer, a journal row or a log: it exists in the mail only. Needs the program's Brevo
-// settings to send (409 mail_unavailable otherwise); the status read needs nothing.
+// The token never appears in an answer, a journal row or a log: it is sealed for the customer API's sender (this program
+// has no outbound network and never sends) and exists in the mail only. Needs the outbox public key (409 mail_unavailable
+// otherwise); the status read needs nothing.
 import {
   ACTIVATION_DAYS,
   ADMIN_COOKIE,
@@ -21,14 +22,12 @@ import { sha256hex } from '../auth/session.js';
 import type { DbPool } from '../db.js';
 import { cookieValue } from '../http.js';
 import type { AdminConfig } from './config.js';
-import type { ActivationMailer } from './activation-mail.js';
-import { deliverLink, maskEmail, mintToken } from './activation.js';
+import { mintSealedToken } from './activation.js';
 import { AdminError, staffCall } from './tx.js';
 
 export interface AdminActivationDeps {
   pool: DbPool;
   config: AdminConfig;
-  mailer: ActivationMailer | null;
 }
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -49,7 +48,7 @@ const iso = (v: unknown): string => (v instanceof Date ? v.toISOString() : new D
 const isoOrNull = (v: unknown): string | null => (v === null || v === undefined ? null : iso(v));
 
 export function registerAdminActivationRoutes(app: FastifyInstance, deps: AdminActivationDeps): void {
-  const { pool, config, mailer } = deps;
+  const { pool, config } = deps;
   const readLimit = { rateLimit: { max: config.ipMax, timeWindow: 60_000 } };
   // a link is a credential: the same per-IP budget as login and the access sheet
   const sendLimit = { rateLimit: { max: config.loginIpMax, timeWindow: 60_000 } };
@@ -90,15 +89,16 @@ export function registerAdminActivationRoutes(app: FastifyInstance, deps: AdminA
     const b = parse(AdminResendActivationBody, req.body);
     if (!UUID_RE.test(req.params.id)) throw new AdminError(404, 'not_found');
     const companyId = req.params.id.toLowerCase();
-    if (!mailer?.live) throw new AdminError(409, 'mail_unavailable');
-    const minted = mintToken();
+    if (!config.activationSeal) throw new AdminError(409, 'mail_unavailable');
+    const minted = mintSealedToken(config.activationSeal);
     const r = await staffCall(pool, th, async (c) => {
-      const rows = await c.query<{ r: Record<string, unknown> }>('SELECT staff.resend_activation_once($1, $2, $3, $4, $5, $6, $7, $8) AS r', [
+      const rows = await c.query<{ r: Record<string, unknown> }>('SELECT staff.resend_activation_once($1, $2, $3, $4, $5, $6, $7, $8, $9) AS r', [
         th,
         b.clientEventId,
         companyId,
         b.userId,
         minted.hash,
+        minted.sealed,
         ACTIVATION_DAYS,
         b.email ?? null,
         b.reason,
@@ -108,26 +108,16 @@ export function registerAdminActivationRoutes(app: FastifyInstance, deps: AdminA
     const act = r.activation as Record<string, unknown> | undefined;
     // a replay of the same click: nothing new was made, no token exists to mail
     if (!act) return AdminResendActivationAnswer.parse({ data: { companyId, userId: b.userId, activation: null } });
-    const who = {
-      linkId: String(act.linkId),
-      userId: String(act.userId),
-      email: String(act.email),
-      name: String(act.name),
-      company: String(act.company),
-      lang: act.lang === 'ar' ? ('ar' as const) : ('fr' as const),
-      expiresAt: iso(act.expiresAt),
-    };
-    const d = await deliverLink({ pool, mailer, appUrl: config.appUrl }, who, who.company, minted.token);
     return AdminResendActivationAnswer.parse({
       data: {
         companyId,
         userId: b.userId,
         activation: {
-          status: d.sent ? 'sent' : 'not_sent',
-          expiresAt: who.expiresAt,
-          sentAt: d.sent ? new Date().toISOString() : null,
-          emailMasked: maskEmail(who.email),
-          sendFailed: !d.sent,
+          status: 'queued',
+          expiresAt: iso(act.expiresAt),
+          sentAt: null,
+          emailMasked: String(act.emailMasked),
+          sendFailed: false,
         },
       },
     });

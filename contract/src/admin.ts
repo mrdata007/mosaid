@@ -570,9 +570,9 @@ export const AdminCreateCompanyAnswer = z.strictObject({
     activation: z
       .strictObject({
         userId: z.uuid(),
-        status: z.enum(['not_sent', 'sent']),
+        /** Written to the outbox: the customer API sends it (this program never does); the status then reads Envoyé / Non envoyé. */
+        status: z.literal('queued'),
         expiresAt: z.string(),
-        sentAt: z.string().nullable(),
         emailMasked: z.string(),
       })
       .nullable()

@@ -136,14 +136,13 @@ function ReviewNotes({ review, failed }: { review: Review | null; failed: boolea
   );
 }
 
-/** 1380: the answer of the link mode: where the e-mail went (the address masked) and whether it left. Never the token. */
+/** 1380: the answer of the link mode: where the e-mail goes (the address masked), queued for the customer API's sender. Never the token. */
 function LinkDialog({ created, name, onClose, onOpen }: { created: Created; name: string; onClose: () => void; onOpen: () => void }) {
   const { t } = useTranslation('admin');
   const a = created.activation ?? null;
-  const sent = a?.status === 'sent';
   return (
     <Dialog
-      title={sent ? t('onboarding.linkSentTitle') : t('onboarding.linkNotSentTitle')}
+      title={t('onboarding.linkQueuedTitle')}
       onClose={onClose}
       centered
       buttons={[
@@ -152,7 +151,7 @@ function LinkDialog({ created, name, onClose, onOpen }: { created: Created; name
       ]}
     >
       <p role="note" data-testid="link-result">
-        {a === null ? t('onboarding.linkReplay') : sent ? t('onboarding.linkSent', { email: a.emailMasked, name, until: sheetUntil(a.expiresAt) }) : t('onboarding.linkNotSent', { email: a.emailMasked })}
+        {a === null ? t('onboarding.linkReplay') : t('onboarding.linkQueued', { email: a.emailMasked, name, until: sheetUntil(a.expiresAt) })}
       </p>
     </Dialog>
   );
