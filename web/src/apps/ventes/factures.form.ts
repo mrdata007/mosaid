@@ -40,6 +40,7 @@ import { ublAction } from './factures.ubl';
 import { HistoricInvoiceExemptionDialog, InvoiceExemptionDialog, LegacyVatReviewNotice } from './factures.exemption';
 import { datesInvalid, descriptionAfterItemChange, editableInvoice, linesInput, priceDotAmbiguous, textChanged, typedLinesOf, updateInput, type TypedLine } from './factures.draft';
 import { InvoicePaymentDialog, InvoiceReleaseDialog, todayIso } from '../comptabilite/money';
+import { InvoiceDueStrip } from './factures.due';
 import { InvoiceLatePayerNotice } from './wholesale/CreditAlert';
 import { netOf, percentText } from './wholesale/pricing';
 
@@ -417,7 +418,7 @@ export const FACTURE_FORM: FormDef<Invoice, InvoiceDraft, InvoiceLine> = {
   // + VAT 2026: a draft dated from 2026 still carrying 7 % / 14 % (refused when posted)
   // + W5-3d: late-payer warning banner on draft customer invoices (warns, never blocks)
   notice: withVatNotice<Invoice>(
-    ({ rec }) => createElement('div', null, createElement(InvoiceLatePayerNotice, { rec }), createElement(LegacyVatReviewNotice, { rec })),
+    ({ rec }) => createElement('div', null, createElement(InvoiceDueStrip, { rec }), createElement(InvoiceLatePayerNotice, { rec }), createElement(LegacyVatReviewNotice, { rec })),
     salesVatNotice((r) => ({ kind: r.kind, date: r.invoiceDate, draft: r.status === 'draft', lines: r.lines })),
   ),
   ribbon: ribbonOf,
