@@ -151,4 +151,31 @@ if [ -s "$WORK/entry.sh" ]; then
 else
   bad "no entry point script to test"
 fi
+# ---- 4. MCP on: the API container gets a valid consent address (MCP go-live review F1, 2026-12-05)
+#   With MCP_PUBLIC_URL set and MCP_CONSENT_URL left out of the env file, the API container must still get
+#   MCP_CONSENT_URL (else the API refuses to start: config_invalid, crash loop = full outage). MCP_REDIRECT_URIS
+#   and MCP_CIMD_HOSTS must NOT reach the container as empty strings (an empty string empties the allow-lists).
+#   The same rules are loaded through the API's real config in api/test/mcp-deploy.test.ts.
+{ cat "$WORK/env"; echo "MCP_PUBLIC_URL=https://mcp.example.test"; } > "$WORK/env-mcp"
+if dc "$WORK/env-mcp" config --format json > "$WORK/resolved-mcp.json" 2> "$WORK/mcp.err"; then
+  ok "docker compose config validates with MCP_PUBLIC_URL set"
+  JSON="$(dpath "$WORK/resolved-mcp.json")" node --input-type=module -e '
+import { readFileSync } from "node:fs";
+const e = JSON.parse(readFileSync(process.env.JSON, "utf8")).services.api.environment;
+const bad = [];
+if (e.MCP_PUBLIC_URL !== "https://mcp.example.test") bad.push(`MCP_PUBLIC_URL is ${e.MCP_PUBLIC_URL}`);
+if (e.MCP_CONSENT_URL !== "https://app.example.test/connecteurs/autoriser") bad.push(`MCP_CONSENT_URL is ${JSON.stringify(e.MCP_CONSENT_URL)}, expected https://app.example.test/connecteurs/autoriser`);
+for (const k of Object.keys(e).filter((k) => k.startsWith("MCP_"))) if (e[k] === "") bad.push(`${k} reaches the API empty`);
+if (bad.length) { console.error("FAIL " + bad.join("; ")); process.exit(1); }
+console.log("ok   API gets MCP_CONSENT_URL=" + e.MCP_CONSENT_URL + " (default from APP_DOMAIN); no empty MCP_* value");
+' || fail=1
+else
+  cat "$WORK/mcp.err" >&2; bad "docker compose config rejected the file with MCP_PUBLIC_URL set"
+fi
+{ cat "$WORK/env-mcp"; echo "MCP_CONSENT_URL=https://app.example.test/autre"; } > "$WORK/env-mcp2"
+if dc "$WORK/env-mcp2" config --format json | JSON_ONLY=1 node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>process.exit(JSON.parse(s).services.api.environment.MCP_CONSENT_URL==="https://app.example.test/autre"?0:1))'; then
+  ok "MCP_CONSENT_URL from the env file wins over the default"
+else
+  bad "MCP_CONSENT_URL set in the env file is not passed through"
+fi
 [ "$fail" = 0 ] && echo "COMPOSE CHECK PASSED" || { echo "COMPOSE CHECK FAILED" >&2; exit 1; }

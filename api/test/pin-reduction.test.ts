@@ -19,7 +19,7 @@ const PIN_DECISIONS: Readonly<Record<string, Decision>> = {
   'enrolments.cancel': 'DROP', 'bank_accounts.add': 'KEEP', 'bank_accounts.edit': 'KEEP', 'bank_accounts.deactivate': 'DROP',
   'bank_accounts.set_default': 'DROP', 'bank_statements.confirm': 'DROP', 'bank_statements.undo': 'DROP', 'bank_statements.void': 'KEEP',
   'bank_statements.accountant': 'DROP', 'bank_statements.window': 'KEEP', 'checks.decide_many': 'KEEP', 'company.set_ai_connectors': 'KEEP5m',
-  'company.set_ai_drafts': 'KEEP', 'amendments.approve': 'KEEP', 'decomptes.record_approved': 'DROP', 'decomptes.create_invoice': 'DROP',
+  'company.set_ai_drafts': 'KEEP5m', 'amendments.approve': 'KEEP', 'decomptes.record_approved': 'DROP', 'decomptes.create_invoice': 'DROP',
   'contracts.holdback_release': 'KEEP', 'company.set_cost_basis': 'KEEP', 'company.switch_cost_basis': 'KEEP', 'company.set_invoicing_live': 'KEEP5m',
   'company.set_invoice_number_format': 'KEEP', 'company.set_invoice_start_number': 'KEEP', 'company.set_legal_details': 'KEEP',
   'company.set_customer_portal': 'KEEP', 'customers.set_credit': 'AMOUNT', 'company.set_credit_warn_pct': 'DROP', 'customers.set_credit_hold': 'WHEN',
@@ -59,12 +59,12 @@ const names = (d: Decision | Decision[]) =>
   Object.entries(PIN_DECISIONS).filter(([, v]) => (Array.isArray(d) ? d.includes(v) : v === d)).map(([k]) => k).sort();
 
 describe('the PIN list (one table, both ways)', () => {
-  it('counts: 143 = KEEP 83 (80 always, 22 of them the 5-minute account PIN, + 3 WHEN) / DROP 44 / AMOUNT 13 / ONCE 3', () => {
+  it('counts: 143 = KEEP 83 (80 always, 23 of them the 5-minute account PIN, + 3 WHEN) / DROP 44 / AMOUNT 13 / ONCE 3', () => {
     const count = (d: Decision) => names(d).length;
     expect(Object.keys(PIN_DECISIONS)).toHaveLength(143);
     expect({ keep: count('KEEP') + count('KEEP5m') + count('WHEN'), always: count('KEEP') + count('KEEP5m'), fiveMin: count('KEEP5m'),
       when: count('WHEN'), drop: count('DROP'), amount: count('AMOUNT'), once: count('ONCE') })
-      .toEqual({ keep: 83, always: 80, fiveMin: 22, when: 3, drop: 44, amount: 13, once: 3 });
+      .toEqual({ keep: 83, always: 80, fiveMin: 23, when: 3, drop: 44, amount: 13, once: 3 });
     // the review's 142 (82 / 44 / 13 / 3) + ai_drafts.accept_transfer
     expect(count('KEEP') + count('KEEP5m') + count('WHEN') - 1).toBe(82);
   });

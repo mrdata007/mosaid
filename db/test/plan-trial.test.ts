@@ -100,15 +100,15 @@ describe('0060 access rule', () => {
   it('_plan_access: the trial deadline starts read-only and the grace deadline blocks access', async () => {
     const r = await t.asAdmin((q) =>
       q<Record<string, string>>(
-        `SELECT app._plan_access('trial', '2026-12-18', '2026-12-18') AS last,
-                app._plan_access('trial', '2026-12-18', '2026-11-18') AS first,
-                app._plan_access('trial', '2026-12-18', '2026-12-19') AS next,
-                app._plan_access('trial', '2026-12-18', '2027-01-17') AS plus30,
-                app._plan_access('trial', '2026-12-18', '2027-01-18') AS plus31,
-                app._plan_access('active', NULL, '2099-01-01') AS active,
-                app._plan_access('active', '2000-01-01', '2099-01-01') AS active_old,
-                app._plan_access('locked', '2099-01-01', '2026-01-01') AS locked,
-                app._plan_access('trial', NULL, '2026-01-01') AS trial_no_end`,
+        `SELECT app._plan_access('trial', '2026-12-18', '2026-12-18', NULL) AS last,
+                app._plan_access('trial', '2026-12-18', '2026-11-18', NULL) AS first,
+                app._plan_access('trial', '2026-12-18', '2026-12-19', NULL) AS next,
+                app._plan_access('trial', '2026-12-18', '2027-01-17', NULL) AS plus30,
+                app._plan_access('trial', '2026-12-18', '2027-01-18', NULL) AS plus31,
+                app._plan_access('active', NULL, '2099-01-01', NULL) AS active,
+                app._plan_access('active', '2000-01-01', '2099-01-01', NULL) AS active_old,
+                app._plan_access('locked', '2099-01-01', '2026-01-01', NULL) AS locked,
+                app._plan_access('trial', NULL, '2026-01-01', NULL) AS trial_no_end`,
       ),
     );
     expect(r[0]).toEqual({
@@ -175,7 +175,9 @@ describe('0060 no app role moves the plan', () => {
       [`INSERT INTO company_plan_events (company_id, from_state, to_state) VALUES (app.current_company_id(), 'trial', 'active')`, /permission denied/],
       [`SELECT * FROM company_plan_events`, /permission denied/],
       [`SELECT app.admin_set_plan(app.current_company_id(), 'active', NULL, NULL)`, /permission denied/],
-      [`SELECT app._plan_access('active', NULL, current_date)`, /permission denied/],
+      [`SELECT app._plan_access('active', NULL, current_date, NULL)`, /permission denied/],
+      [`SELECT paid_until FROM companies`, /permission denied/],
+      [`SELECT grace_until FROM companies`, /permission denied/],
     ] as const;
     for (const [sql, err] of tries) {
       await expect(t.asUser(o, (q) => q(sql)), sql).rejects.toThrow(err);
