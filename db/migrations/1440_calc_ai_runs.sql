@@ -35,6 +35,19 @@ ALTER TABLE public.ai_drafts ADD CONSTRAINT ai_drafts_calc_prices_max CHECK (
   kind <> 'calc_prices' OR (jsonb_typeof(payload -> 'rows') = 'array' AND jsonb_array_length(payload -> 'rows') <= 200
                             AND octet_length(payload::text) <= 262144));
 
+-- Audit (Fable review M2): the payload of a calculator proposal holds a supplier's printed prices (calc_prices) or a tender's
+-- quantities: money-like data that is NOT readable with audit.view alone. The audit row stays (who made it, who decided, when,
+-- the kept / total note) but its payload is masked, as the cost columns of other tables are (0992 pattern).
+DROP TRIGGER audit_row ON public.ai_drafts;
+CREATE TRIGGER audit_row AFTER INSERT OR UPDATE ON public.ai_drafts FOR EACH ROW
+  WHEN (NEW.kind NOT IN ('calc_lines', 'calc_prices')) EXECUTE FUNCTION app.audit_row();
+CREATE TRIGGER audit_row_delete AFTER DELETE ON public.ai_drafts FOR EACH ROW
+  WHEN (OLD.kind NOT IN ('calc_lines', 'calc_prices')) EXECUTE FUNCTION app.audit_row();
+CREATE TRIGGER audit_row_calc AFTER INSERT OR UPDATE ON public.ai_drafts FOR EACH ROW
+  WHEN (NEW.kind IN ('calc_lines', 'calc_prices')) EXECUTE FUNCTION app.audit_row_masked('payload');
+CREATE TRIGGER audit_row_calc_delete AFTER DELETE ON public.ai_drafts FOR EACH ROW
+  WHEN (OLD.kind IN ('calc_lines', 'calc_prices')) EXECUTE FUNCTION app.audit_row_masked('payload');
+
 -- ---------------------------------------------------------------------------------------------
 -- 2. The run table
 -- ---------------------------------------------------------------------------------------------

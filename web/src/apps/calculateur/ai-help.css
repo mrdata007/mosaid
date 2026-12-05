@@ -21,3 +21,8 @@
 .o-calc-ai__page { font-size: 0.85em; color: var(--o-text-muted, #555); }
 .o-calc-ai__actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
 .o-calc-ai__actions .o-btn { min-block-size: 44px; }
+.o-calc-ai__vat { color: var(--o-text-muted, #555); font-size: 0.85em; min-inline-size: 5rem; }
+.o-calc-ai__check { color: var(--o-warn, #8a5300); font-size: 0.85em; }
+.o-calc-ai__basis { display: flex; flex-wrap: wrap; gap: 0.5rem 1rem; border: 0; padding: 0; margin: 0; }
+.o-calc-ai__basis legend { font-weight: 600; }
+.o-calc-ai__basis label { display: inline-flex; align-items: center; gap: 0.35rem; min-block-size: 44px; }

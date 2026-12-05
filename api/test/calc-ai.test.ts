@@ -16,7 +16,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { bordereauPatch, suggestPatch, type CalcAiDraft } from '@erp/contract';
-import { seedCompany, type Role, type SeededCompany } from '../../db/src/seed.js';
+import { seedCatalog, seedCompany, type Role, type SeededCompany } from '../../db/src/seed.js';
 import { createTestDb, type TestDb } from '../../db/src/testing.js';
 import { isAiChannel } from '../src/ai/channel.js';
 import { parseSetAiSwitchArgs } from '../src/cli/set-ai-switch.js';
@@ -38,13 +38,13 @@ let c: CalcClient;
 let tender = '';
 let tenderB = '';
 
-const ROLES: Role[] = ['owner', 'ventes', 'production'];
+const ROLES: Role[] = ['owner', 'ventes', 'production', 'checker'];
 const key = (co: SeededCompany, r: Role) => `${co === A ? 'A' : 'B'}.${r}`;
 const OWNER = () => key(A, 'owner');
 const admin = <R>(sql: string, params: unknown[] = []) => t.asAdmin((q) => q<R & Record<string, unknown>>(sql, params));
 
 /** Amounts planted where a model must never see them. None of them may appear in any request. */
-const SENTINELS = { tenderPrice: 4242424, tenderCost: 3131313, rate: 5656565, libraryCost: 6767676, listPrice: 7878787 };
+const SENTINELS = { tenderPrice: 4242424, tenderCost: 3131313, rate: 5656565, libraryCost: 6767676, listPrice: 7878787, cmup: 9191919 };
 
 const seen: ModelRequest[] = [];
 const answers: (ModelAnswer | ModelCallError)[] = [];
@@ -158,6 +158,18 @@ beforeAll(async () => {
   // planted amounts: a rate card, a company library row, an old price list: none may ever reach a model
   await admin(`INSERT INTO calc_rates (company_id, key, kind, label_fr, label_ar, unit, amount_centimes, valid_from, origin, created_by)
                VALUES ($1, 'macon', 'labour', 'Maçon', 'بنّاء', 'h', $2, '2026-01-01', 'typed', $3)`, [A.companyId, SENTINELS.rate, A.userIds.owner]);
+  // a company library row with its own price, an old supplier price list, and a stock item with a CMUP: none may reach a model
+  await admin(`INSERT INTO calc_library_rows (company_id, library_id, code, label_fr, label_ar, "values", unit_cost_centimes)
+               SELECT $1, id, 'SENT1', 'Ligne témoin', 'سطر', '{}'::jsonb, $2 FROM calc_libraries WHERE company_id IS NULL ORDER BY key LIMIT 1`, [A.companyId, SENTINELS.libraryCost]);
+  const pl = (await admin<{ id: string }>(`INSERT INTO calc_price_lists (company_id, supplier, list_date, name, created_by) VALUES ($1, 'Fournisseur témoin', '2026-01-01', 'Liste témoin', $2) RETURNING id::text AS id`, [A.companyId, A.userIds.owner]))[0]!.id;
+  await admin(`INSERT INTO calc_price_list_rows (company_id, list_id, ref_key, designation, unit_cost_centimes) VALUES ($1, $2, 'sent', 'Article témoin', $3)`, [A.companyId, pl, SENTINELS.listPrice]);
+  const cat = await seedCatalog(t, A.companyId);
+  await t.asUser({ userId: A.userIds.owner, companyId: A.companyId, deviceId: A.deviceId }, (q) =>
+    q(`SELECT app.post_stock_movement($1, $2, NULL, 'receipt', 1000, $3, 'test', NULL)::text AS id`, [cat.wood, cat.warehouse, SENTINELS.cmup]));
+  // a delegated pricer (the ventes role): calc.use + calc.price (+ what it requires) + calc.templates, and tenders.view / manage by template
+  await admin(`INSERT INTO role_permissions (company_id, role_id, permission_code)
+               SELECT $1, $2, x FROM unnest(ARRAY['calc.use', 'calc.price', 'purchase_prices.view', 'sale_prices.view', 'stock_value.view', 'calc.templates']) x
+               ON CONFLICT DO NOTHING`, [A.companyId, A.roleIds.ventes]);
 }, 400_000);
 
 afterAll(async () => {
@@ -201,7 +213,7 @@ describe('switches and walls', () => {
   it('rights: no calc.use -> 403; calc.use alone cannot read a price list (calc.templates); a bad body -> 400', async () => {
     await switchOn(A, 'calc_lines');
     await switchOn(A, 'calc_prices');
-    expect((await run(key(A, 'ventes'), { ...SUGGEST, clientEventId: randomUUID() })).statusCode).toBe(403);
+    expect((await run(key(A, 'checker'), { ...SUGGEST, clientEventId: randomUUID() })).statusCode).toBe(403);
     const r = await run(key(A, 'production'), { clientEventId: randomUUID(), task: 'prices', documentId: randomUUID() });
     expect(r.statusCode).toBe(403);
     expect((await run(OWNER(), { clientEventId: randomUUID(), task: 'suggest', description: 'x' })).statusCode).toBe(400);
@@ -252,6 +264,7 @@ describe('suggest', () => {
 
   it('a made-up template, or no usable answer -> bad_answer, recorded as a failed call with its cost, no proposal', async () => {
     const before = (await drafts(OWNER())).length;
+    const docsBefore = (await admin<{ n: number }>(`SELECT app._plan_used_ai_docs($1)::int AS n`, [A.companyId]))[0]!.n;
     answers.push(answer({ template_key: 'inventee', title: 'x', answers: [{ key: 'a', value: '1' }] }, 'end_turn', usage(1000, 200)));
     const out = await runOk(OWNER(), { ...SUGGEST, clientEventId: randomUUID() });
     expect(out).toMatchObject({ status: 'echec', draftId: null, errorCode: 'bad_answer' });
@@ -261,6 +274,7 @@ describe('suggest', () => {
     // a failed call is not counted as an AI document of the quota
     answers.push(new ModelCallError('model_error', usage(0, 0)));
     expect(await runOk(OWNER(), { ...SUGGEST, clientEventId: randomUUID() })).toMatchObject({ status: 'echec', errorCode: 'model_error' });
+    expect((await admin<{ n: number }>(`SELECT app._plan_used_ai_docs($1)::int AS n`, [A.companyId]))[0]!.n).toBe(docsBefore);
   });
 });
 
@@ -276,7 +290,6 @@ describe('bordereau', () => {
     const out = await runOk(OWNER(), { clientEventId: randomUUID(), task: 'bordereau', tenderId: tender, from: 0 });
     expect(out.status).toBe('propose');
     const sent = JSON.stringify(seen.at(-1));
-    for (const v of Object.values(SENTINELS)) expect(sent).not.toContain(String(v));
     for (const forbidden of ['unit_price', 'unitPrice', 'estimated', 'ht_centimes', 'vat_rate', 'ttc']) expect(sent).not.toContain(forbidden);
     expect(sent).toContain('Poste 1 béton');
     const d = (await drafts(OWNER())).find((x) => x.id === out.draftId)!;
@@ -285,12 +298,13 @@ describe('bordereau', () => {
     expect(p.lines).toHaveLength(200);
     expect(p.groups).toEqual([{ title: 'Fondations' }, { title: 'Élévation' }]);
     // line 1 has a printed quantity (10): the model's 999 is ignored. Line 2 has none: the model's 5 fills it. Line 3: unknown group -> none.
-    expect(p.lines[0]).toMatchObject({ group: 0, priceNo: '1.1', label: 'Béton de fondation', unit: 'm3', qty: '10' });
-    expect(p.lines[1]).toMatchObject({ group: 1, qty: '5' });
+    expect(p.lines[0]).toMatchObject({ group: 0, priceNo: '1.1', label: 'Béton de fondation', unit: 'm3', qty: '10', qtyGuessed: false });
+    // the model's quantity on a line with none is kept but marked « à vérifier » (qtyGuessed)
+    expect(p.lines[1]).toMatchObject({ group: 1, qty: '5', qtyGuessed: true });
     expect(p.lines[2]).toMatchObject({ group: null, label: 'Dalle', qty: '10' });
     // a line the model skipped keeps its own designation; no money key anywhere in a line
     expect(p.lines[3]).toMatchObject({ label: 'Poste 4 béton', qty: null });
-    for (const l of p.lines) expect(Object.keys(l).sort()).toEqual(['group', 'label', 'priceNo', 'qty', 'unit']);
+    for (const l of p.lines) expect(Object.keys(l).sort()).toEqual(['group', 'label', 'priceNo', 'qty', 'qtyGuessed', 'unit']);
     expect(await moneyDigest()).toBe(before);
   });
 
@@ -342,7 +356,6 @@ describe('prices', () => {
     expect(req.perCall).toBe('');
     const text = JSON.stringify({ ...req, documents: [] });
     expect(text).not.toContain('Calcul IA A');
-    for (const v of Object.values(SENTINELS)) expect(text).not.toContain(String(v));
     const d = (await drafts(OWNER())).find((x) => x.id === out.draftId)!;
     expect(d.kind).toBe('calc_prices');
     expect(d.documentName).toBe('Liste prix.png');
@@ -464,10 +477,12 @@ describe('D14: no price, cost, rate or margin on any AI path', () => {
   it('a calc_lines proposal cannot carry a money key (closed key lists, checked in the database)', async () => {
     const bad = (payload: object, task = 'suggest') => admin(`SELECT app._calc_ai_check_payload($1, $2::jsonb)`, [task, JSON.stringify(payload)]);
     const base = { task: 'suggest', templateKey: 'libre', title: null, flags: [], lines: [{ key: 'a', label: 'A', unit: null, qty: '1' }] };
+    await expect(bad({ ...base, lines: [] })).resolves.toBeDefined(); // a template-only suggestion is allowed (M6)
+    await expect(bad({ ...base, task: 'prices' }, 'prices')).rejects.toThrow();
     await expect(bad(base)).resolves.toBeDefined();
     await expect(bad({ ...base, lines: [{ key: 'a', label: 'A', unit: null, qty: '1', unitCostCentimes: 5 }] })).rejects.toThrow(/invalid_event/);
     await expect(bad({ ...base, price: 5 })).rejects.toThrow(/invalid_event/);
-    const b = { task: 'bordereau', tenderId: randomUUID(), from: 0, title: null, groups: [], flags: [], lines: [{ group: null, priceNo: null, label: 'A', unit: null, qty: '1' }] };
+    const b = { task: 'bordereau', tenderId: randomUUID(), from: 0, title: null, groups: [], flags: [], lines: [{ group: null, priceNo: null, label: 'A', unit: null, qty: '1', qtyGuessed: false }] };
     await expect(bad(b, 'bordereau')).resolves.toBeDefined();
     await expect(bad({ ...b, lines: [{ ...b.lines[0], marginBp: 5 }] }, 'bordereau')).rejects.toThrow(/invalid_event/);
     await expect(bad({ ...b, lines: Array.from({ length: 201 }, () => b.lines[0]) }, 'bordereau')).rejects.toThrow(/invalid_input/);
@@ -498,7 +513,7 @@ describe('D14: no price, cost, rate or margin on any AI path', () => {
     await expect(asAi(`SELECT app.calc_ai_drafts_list(NULL)`)).rejects.toThrow(/forbidden_role/);
     await expect(asAi(`SELECT app.calc_ai_reject($1, NULL)`, [randomUUID()])).rejects.toThrow(/forbidden_role/);
     await expect(asAi(`SELECT app.calc_ai_old_prices('x', ARRAY['a'])`)).rejects.toThrow(/forbidden_role/);
-    await expect(asAi(`SELECT app.calc_ai_accept_prices($1, 'x', current_date, '[]'::jsonb)`, [randomUUID()])).rejects.toThrow(/forbidden_role/);
+    await expect(asAi(`SELECT app.calc_ai_accept_prices($1, 'x', current_date, 'ht', '[]'::jsonb)`, [randomUUID()])).rejects.toThrow(/forbidden_role/);
     await expect(asAi(`SELECT app.calc_ai_draft_decide($1, NULL, 0)`, [randomUUID()])).rejects.toThrow(/forbidden_role/);
   });
 
@@ -519,6 +534,7 @@ describe('a person accepts line by line, through the ordinary writers', () => {
     if (d.payload.task !== 'suggest') throw new Error('kind');
     const id = await c.create(OWNER(), { templateKey: d.payload.templateKey, title: d.payload.title ?? undefined, customerId: null, lang: 'fr' });
     const e0 = await c.get(OWNER(), id);
+    expect(e0.revision).toBe(1); // web ai-help CREATED_REVISION: a calculation is at revision 1 right after calc.create from a template
     // the person keeps only the first answer
     const patch = suggestPatch([d.payload.lines[0]!], d.payload.title);
     expect(moneyKeys(patch)).toEqual([]);
@@ -539,6 +555,7 @@ describe('a person accepts line by line, through the ordinary writers', () => {
     if (d.payload.task !== 'bordereau') throw new Error('kind');
     const id = await c.create(OWNER(), { templateKey: 'libre', title: d.payload.title ?? undefined, customerId: null, lang: 'fr' });
     const e0 = await c.get(OWNER(), id);
+    expect(e0.revision).toBe(1); // same from « libre »
     const kept = d.payload.lines.slice(0, 3);
     const patch = bordereauPatch(d.payload.groups, kept, e0.sections.map((s) => s.id), () => randomUUID());
     expect(moneyKeys(patch)).toEqual([]);
@@ -566,5 +583,105 @@ describe('a person accepts line by line, through the ordinary writers', () => {
   it('a proposal of another company is not found', async () => {
     const mine = (await drafts(OWNER(), null))[0]!;
     expect((await c.op('calc_ai.reject', key(B, 'owner'), { id: mine.id, reason: null })).status).toBe(404);
+  });
+});
+
+
+describe('Fable review fixes (M1-M7, S1, C)', () => {
+  const grant = (code: string) => admin(`INSERT INTO role_permissions (company_id, role_id, permission_code) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING`, [A.companyId, A.roleIds.ventes, code]);
+  const revoke = (code: string) => admin(`DELETE FROM role_permissions WHERE company_id = $1 AND role_id = $2 AND permission_code = $3`, [A.companyId, A.roleIds.ventes, code]);
+  const PRICE_ANSWER = { supplier: 'Fournisseur TTC', list_date: '05/12/2026', rows: [{ ref: 'A1', designation: 'Article avec TVA', unit: 'u', price: '120,00', vat: '20 %', page: 1, box: null }, { ref: 'A2', designation: 'Article sans TVA lue', unit: 'u', price: '50,00', vat: null, page: 1, box: null }] };
+  const priceDraft = async (answerBody: object = PRICE_ANSWER) => {
+    answers.push(answer(answerBody));
+    const doc = await priceListDoc(`liste-${randomUUID().slice(0, 4)}.png`);
+    return (await runOk(OWNER(), { clientEventId: randomUUID(), task: 'prices', documentId: doc })).draftId!;
+  };
+
+  it('M6: a template with no variable is still a proposal (0 lines); the blank « libre » with nothing to fill is a failure that costs no quota', async () => {
+    answers.push(answer({ template_key: 'charpente_metallique', title: 'Hangar 20 x 40', answers: [] }));
+    const out = await runOk(OWNER(), { ...SUGGEST, clientEventId: randomUUID() });
+    expect(out.status).toBe('propose');
+    const d = (await drafts(OWNER())).find((x) => x.id === out.draftId)!;
+    expect(d.payload).toMatchObject({ task: 'suggest', templateKey: 'charpente_metallique', lines: [] });
+    // accepted empty: closes with 0
+    expect(await c.data('calc_ai.decide', OWNER(), { id: d.id, resultId: null, accepted: 0 })).toEqual({ ok: true });
+    const docs = (await admin<{ n: number }>(`SELECT app._plan_used_ai_docs($1)::int AS n`, [A.companyId]))[0]!.n;
+    answers.push(answer({ template_key: 'libre', title: 'x', answers: [] }));
+    expect(await runOk(OWNER(), { ...SUGGEST, clientEventId: randomUUID() })).toMatchObject({ status: 'echec', errorCode: 'bad_answer' });
+    expect((await admin<{ n: number }>(`SELECT app._plan_used_ai_docs($1)::int AS n`, [A.companyId]))[0]!.n).toBe(docs);
+  });
+
+  it('M1: a site-scoped person (sites.view) holding calc.use + calc.price + calc.templates gets no supplier price on any path; suggest still works', async () => {
+    const draftId = await priceDraft();
+    await grant('sites.view');
+    try {
+      const V = key(A, 'ventes');
+      const n = seen.length;
+      expect((await run(V, { clientEventId: randomUUID(), task: 'prices', documentId: await priceListDoc('x.png') })).statusCode).toBe(403);
+      expect((await c.op('calc_ai.old_prices', V, { supplier: 'S', rows: [{ ref: null, designation: 'A' }] })).status).toBe(403);
+      expect((await c.op('calc_ai.accept_prices', V, { id: draftId, supplier: 'S', listDate: '2026-12-05', rows: [{ idx: 0, ref: 'A1', designation: 'A', unit: null, unitCostCentimes: 1, vatRateBp: null }] })).status).toBe(403);
+      expect((await c.op('calc_ai.reject', V, { id: draftId, reason: null })).status).toBe(403);
+      expect((await c.data<CalcAiDraft[]>('calc_ai.drafts', V, { status: null })).some((x) => x.kind === 'calc_prices')).toBe(false);
+      expect(await c.data('calc_ai.state', V, {})).toMatchObject({ prices: false, suggest: true });
+      expect(seen).toHaveLength(n);
+      answers.push(answer({ template_key: 'charpente_metallique', title: 'Hangar', answers: [] }));
+      expect((await run(V, { ...SUGGEST, clientEventId: randomUUID() })).statusCode).toBe(200);
+    } finally {
+      await revoke('sites.view');
+    }
+    // the same person, not site-scoped, is allowed
+    expect(await c.data('calc_ai.state', key(A, 'ventes'), {})).toMatchObject({ prices: true });
+    await c.data('calc_ai.reject', OWNER(), { id: draftId, reason: null });
+  });
+
+  it('M2: the audit log keeps who and when of a proposal, never its payload (no printed price in any audit row)', async () => {
+    const id = await priceDraft();
+    await c.data('calc_ai.accept_prices', OWNER(), { id, supplier: 'Fournisseur Audit', listDate: '2026-12-05', rows: [{ idx: 0, ref: 'A1', designation: 'Article avec TVA', unit: 'u', unitCostCentimes: 12000, vatRateBp: 2000 }] });
+    const rows = await admin<{ action: string; new_row: unknown }>(`SELECT action, new_row FROM audit_log WHERE table_name = 'ai_drafts' ORDER BY id`);
+    expect(rows.length).toBeGreaterThan(2);
+    const text = JSON.stringify(rows);
+    expect(text).not.toContain('unitCostCentimes');
+    expect(text).not.toContain('Article avec TVA');
+    expect(text).toContain('[masqué]');
+    expect(rows.some((r) => r.action === 'update')).toBe(true);
+  });
+
+  it('M3: a bordereau proposal needs tenders.view + Marchés + pack to be read, decided or rejected (a métreur with calc.use only gets 404)', async () => {
+    answers.push(answer({ title: 'Bordereau', groups: [], lines: [] }));
+    const out = await runOk(OWNER(), { clientEventId: randomUUID(), task: 'bordereau', tenderId: tender, from: 0 });
+    const P = key(A, 'production');
+    expect((await c.data<CalcAiDraft[]>('calc_ai.drafts', P, { status: null })).some((x) => x.payload.task === 'bordereau')).toBe(false);
+    expect((await c.op('calc_ai.decide', P, { id: out.draftId, resultId: null, accepted: 0 })).status).toBe(404);
+    expect((await c.op('calc_ai.reject', P, { id: out.draftId, reason: null })).status).toBe(404);
+    expect(await c.data('calc_ai.state', P, {})).toMatchObject({ bordereau: false });
+    expect((await drafts(OWNER())).some((x) => x.id === out.draftId)).toBe(true);
+    await c.data('calc_ai.reject', OWNER(), { id: out.draftId, reason: null });
+  });
+
+  it('C: prices printed TTC are brought to HT with each row\'s own VAT (rounded once); a kept row with no VAT read refuses the whole acceptance; HT is the default', async () => {
+    const id = await priceDraft();
+    const row = (idx: number, ref: string, cost: number, vat: number | null) => ({ idx, ref, designation: `Article ${ref}`, unit: 'u', unitCostCentimes: cost, vatRateBp: vat });
+    const refused = await c.op('calc_ai.accept_prices', OWNER(), { id, supplier: 'Fournisseur TTC', listDate: '2026-12-05', basis: 'ttc', rows: [row(0, 'A1', 12000, 2000), row(1, 'A2', 5000, null)] });
+    expect([refused.status, refused.body.code]).toEqual([400, 'vat_missing']);
+    expect((await admin<{ n: number }>(`SELECT count(*)::int AS n FROM calc_price_lists WHERE supplier = 'Fournisseur TTC'`))[0]!.n).toBe(0);
+    const ok = await c.data<{ listId: string; created: number }>('calc_ai.accept_prices', OWNER(), { id, supplier: 'Fournisseur TTC', listDate: '2026-12-05', basis: 'ttc', rows: [row(0, 'A1', 12000, 2000), row(1, 'A3', 6850, 0)] });
+    expect(ok.created).toBe(2);
+    const stored = await admin<{ ref: string; c: string }>(`SELECT ref, unit_cost_centimes::text AS c FROM calc_price_list_rows WHERE list_id = $1 ORDER BY ref`, [ok.listId]);
+    expect(stored).toEqual([{ ref: 'A1', c: '10000' }, { ref: 'A3', c: '6850' }]);
+  });
+
+  it('S1: calc_ai.state says which helps are on for this person (a company with every switch off: none)', async () => {
+    expect(await c.data('calc_ai.state', OWNER(), {})).toEqual({ suggest: true, bordereau: true, prices: true });
+    expect(await c.data('calc_ai.state', key(B, 'owner'), {})).toEqual({ suggest: false, bordereau: false, prices: false });
+    expect(await c.data('calc_ai.state', key(A, 'production'), {})).toEqual({ suggest: true, bordereau: false, prices: false });
+  });
+
+  it('M7 (last): across EVERY request of this file, no planted amount (tender price / cost, rate, library cost, price list, CMUP) reaches a model, document titles included', () => {
+    expect(seen.length).toBeGreaterThan(10);
+    for (const req of seen) {
+      const text = JSON.stringify({ ...req, documents: req.documents.map((d) => d.title) });
+      for (const v of Object.values(SENTINELS)) expect([v, text.includes(String(v))]).toEqual([v, false]);
+      expect(text).not.toMatch(/Fournisseur témoin|Article témoin|Ligne témoin|\.png/);
+    }
   });
 });

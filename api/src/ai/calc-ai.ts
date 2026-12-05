@@ -5,7 +5,10 @@
 // Rule D14: no price, cost, rate, margin or hint is ever put in a prompt (the facts have none, a test scans every request),
 // and nothing a model answers becomes money by itself: the three answers are only checked here, stored as a proposal, and a
 // person accepts them line by line. What the model gets back is mapped onto what we sent (a template key we listed, a variable
-// key of that template, a bordereau line number we sent): text it makes up is never kept as a label, unit or quantity.
+// key of that template, a bordereau line number we sent): a suggestion's labels and units are ours (the template's), a bordereau
+// line's unit, price number and printed quantity are the tender's. The model's own words are kept only where a person reads them
+// before accepting: the title, the group titles and the short line labels of a bordereau (cut to their length limits).
+// A quantity the model gives for a tender line that printed none is kept but marked qtyGuessed (« à vérifier »).
 // Text from the outside (the tender, the supplier's file) is DATA: the system text says so, and an answer that looks steered
 // is flagged (consigne_suspecte). Numbers and dates are converted HERE from the text as printed (knowledge/src/normalize.ts).
 import type { CalcAiBordereauPayload, CalcAiPricesPayload, CalcAiSuggestPayload } from '@erp/contract';
@@ -127,7 +130,9 @@ export function parseSuggest(text: string, stopReason: string, facts: { template
     lines.push({ key: v.key, label: (v.labelFr ?? v.key).slice(0, 160), unit: v.unit ? v.unit.slice(0, 20) : null, qty: q });
     if (lines.length >= CALC_MAX_LINES) break;
   }
-  if (lines.length === 0) return null;
+  // A template that has no variable (or none the description answers) is still a proposal: the person opens it empty. Only the
+  // blank « libre » model with nothing to fill means « nothing found »: a failure (it does not use the plan's quota).
+  if (lines.length === 0 && tpl.key === 'libre') return null;
   const title = clean(raw.title, 160);
   const flags: string[] = [];
   if (suspiciousText([title ?? '', String(raw.template_key)])) flags.push('consigne_suspecte');
@@ -158,13 +163,16 @@ export function parseBordereau(
     const a = answered.get(f.n);
     const g = a && typeof a.group === 'number' && Number.isInteger(a.group) && a.group >= 0 && a.group < groups.length ? a.group : null;
     // the printed quantity wins; the model's only fills a line that has none
-    const q = qtyText(f.quantity) ?? (a ? qtyText(a.quantity) : null);
+    const printed = qtyText(f.quantity);
+    const guessed = printed === null && a ? qtyText(a.quantity) : null;
+    const q = printed ?? guessed;
     return {
       group: g,
       priceNo: f.priceNo ? f.priceNo.slice(0, 30) : null,
       label: (a ? clean(a.label, 160) : null) ?? f.designation.slice(0, 300),
       unit: f.unit ? f.unit.slice(0, 20) : null,
       qty: q,
+      qtyGuessed: guessed !== null,
     };
   });
   if (lines.length === 0) return null;

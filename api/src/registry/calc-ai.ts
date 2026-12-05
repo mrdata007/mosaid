@@ -8,6 +8,7 @@ import {
   calcAiDrafts,
   calcAiOldPrices,
   calcAiReject,
+  calcAiState,
   defineOp,
   priceListRefKey,
   z,
@@ -48,6 +49,7 @@ export const calcAiFinish = defineOp({
 });
 
 export const CALC_AI_ENTRIES = [
+  registerOp(calcAiState, { sql: 'SELECT app.calc_ai_state() AS v', params: () => [], guard: { permission: 'calc.use' }, map: one('v') }),
   registerOp(calcAiDrafts, { sql: 'SELECT app.calc_ai_drafts_list($1) AS v', params: (i) => [i.status], guard: { permission: 'calc.use' }, map: one('v') }),
   registerOp(calcAiDecide, {
     sql: 'SELECT app.calc_ai_draft_decide($1, $2, $3) AS done',
@@ -63,9 +65,9 @@ export const CALC_AI_ENTRIES = [
     map: one('v'),
   }),
   registerOp(calcAiAcceptPrices, {
-    sql: 'SELECT app.calc_ai_accept_prices($1, $2, $3::date, $4::jsonb) AS v',
+    sql: 'SELECT app.calc_ai_accept_prices($1, $2, $3::date, $4, $5::jsonb) AS v',
     // the row identity is computed here, by the same function the importer uses (a re-import / a later acceptance match by reference)
-    params: (i) => [i.id, i.supplier, i.listDate, JSON.stringify(i.rows.map((r) => ({ ...r, refKey: priceListRefKey(r.ref, r.designation) })))],
+    params: (i) => [i.id, i.supplier, i.listDate, i.basis, JSON.stringify(i.rows.map((r) => ({ ...r, refKey: priceListRefKey(r.ref, r.designation) })))],
     guard: { permission: 'calc.templates' },
     map: one('v'),
   }),

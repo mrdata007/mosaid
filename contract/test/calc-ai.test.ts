@@ -23,12 +23,13 @@ describe('proposals are closed shapes', () => {
     expect(CalcAiSuggestPayload.safeParse(base).success).toBe(true);
     expect(CalcAiSuggestPayload.safeParse({ ...base, lines: [{ ...line, unitCostCentimes: 5 }] }).success).toBe(false);
     expect(CalcAiSuggestPayload.safeParse({ ...base, price: 5 }).success).toBe(false);
+    expect(CalcAiSuggestPayload.safeParse({ ...base, lines: [] }).success).toBe(true); // template-only suggestion
     expect(CalcAiSuggestPayload.safeParse({ ...base, lines: Array.from({ length: 201 }, () => line) }).success).toBe(false);
     expect(CalcAiSuggestPayload.safeParse({ ...base, lines: Array.from({ length: 200 }, () => line) }).success).toBe(true);
     expect(CalcAiSuggestPayload.safeParse({ ...base, lines: [{ ...line, qty: '-1' }] }).success).toBe(false);
   });
   it('bordereau: label, unit, quantity, group, price NUMBER; no price, cost, rate or margin key can exist', () => {
-    const b = { task: 'bordereau', tenderId: ev, from: 0, title: null, groups: [{ title: 'G' }], flags: [], lines: [{ group: 0, priceNo: '1.1', label: 'Béton', unit: 'm3', qty: '10' }] };
+    const b = { task: 'bordereau', tenderId: ev, from: 0, title: null, groups: [{ title: 'G' }], flags: [], lines: [{ group: 0, priceNo: '1.1', label: 'Béton', unit: 'm3', qty: '10', qtyGuessed: false }] };
     expect(CalcAiBordereauPayload.safeParse(b).success).toBe(true);
     for (const extra of ['unitPriceCentimes', 'costCentimes', 'rateBp', 'marginBp', 'hint'])
       expect([extra, CalcAiBordereauPayload.safeParse({ ...b, lines: [{ ...b.lines[0], [extra]: 1 }] }).success]).toEqual([extra, false]);
@@ -58,9 +59,9 @@ describe('the kept lines as a calc.save patch', () => {
   it('bordereau: one per-unit section per kept line, only the groups that keep a line, replacing the blank sections', () => {
     const groups = [{ title: 'Fondations' }, { title: 'Élévation' }, { title: 'Vide' }];
     const kept = [
-      { group: 1, priceNo: '2.1', label: 'Poteaux', unit: 'm3', qty: '5' },
-      { group: null, priceNo: null, label: 'Divers', unit: null, qty: null },
-      { group: 0, priceNo: '1.1', label: 'Béton', unit: 'm3', qty: '10.5' },
+      { group: 1, priceNo: '2.1', label: 'Poteaux', unit: 'm3', qty: '5', qtyGuessed: false },
+      { group: null, priceNo: null, label: 'Divers', unit: null, qty: null, qtyGuessed: false },
+      { group: 0, priceNo: '1.1', label: 'Béton', unit: 'm3', qty: '10.5', qtyGuessed: false },
     ];
     const patch = bordereauPatch(groups, kept, ['old1', 'old2'], id);
     expect(CalcPatch.safeParse({ ...patch, sections: { ...patch.sections!, remove: [] } }).success).toBe(true);
@@ -77,7 +78,7 @@ describe('the kept lines as a calc.save patch', () => {
     expect(moneyKeys(patch)).toEqual([]);
   });
   it('long labels are cut to what the save accepts (160)', () => {
-    const p = bordereauPatch([], [{ group: null, priceNo: null, label: 'x'.repeat(300), unit: null, qty: null }], [], id);
+    const p = bordereauPatch([], [{ group: null, priceNo: null, label: 'x'.repeat(300), unit: null, qty: null, qtyGuessed: false }], [], id);
     expect(p.sections!.upsert[0]!.title).toHaveLength(160);
   });
 });

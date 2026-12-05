@@ -459,6 +459,7 @@ export const READ_OPS = new Set([
   'calc_rates.amounts',
   'calc_settings.get',
   // 1442: the proposals of Mosaid IA (calc_ai.old_prices reads the newest printed price of a supplier)
+  'calc_ai.state',
   'calc_ai.drafts',
   'calc_ai.old_prices',
 ]);

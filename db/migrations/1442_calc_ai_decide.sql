@@ -3,19 +3,43 @@
 --
 -- Every function below checks its right and refuses every AI channel (app._calc_require: the calc wall), so no model session and
 -- no connector can read, decide or write anything through them.
---   app.calc_ai_drafts_list(status)        calc.use sees the calc_lines proposals; calc.templates also the calc_prices ones
---                                          (the supplier's printed prices are money: not for a plain calc.use caller)
+--   app.calc_ai_state()                    calc.use: which helps are on for the caller (switch ON, rights, plan, pack): the screen
+--                                          shows only those
+--   app.calc_ai_drafts_list(status)        calc.use sees the suggest proposals; a bordereau one needs tenders.view + Marchés plan + pack
+--                                          (as the begin); the calc_prices ones need calc.templates AND calc.price and not a
+--                                          site-scoped person (printed prices are money, 1446)
 --   app.calc_ai_draft_decide(id, result, accepted)   calc.use: a calc_lines proposal is closed as accepted (the person has applied the
 --                                          lines they kept through the ordinary calc.create / calc.save, as themselves, with every
 --                                          rule of those writers: revision, freeze, bounds), or only the ones they kept (accepted count)
 --   app.calc_ai_reject(id, reason)         calc.use (calc_lines) / calc.templates (calc_prices)
 --   app.calc_ai_old_prices(supplier, keys) calc.templates: for each row key, the newest price of that supplier already in the
 --                                          company's lists (old price -> printed price), NULL when there is none
---   app.calc_ai_accept_prices(id, supplier, date, rows)   calc.templates: the rows the person kept (idx = the row of the proposal,
+--   app.calc_ai_accept_prices(id, supplier, date, basis, rows)   calc.templates + calc.price: the rows the person kept (idx = the row of the proposal,
 --                                          values as the person left them) are written into the supplier's list of that day
 --                                          (1419: found or made; a row of the same key is updated in place, version + 1), never
 --                                          deleted, never applied to a calculation. The proposal is closed as accepted.
 -- Nothing here is reachable by the AI helps themselves (1441): begin / finish never call these.
+
+-- Which helps the caller may use now: the company's switch is ON and the caller has the rights, plan and pack the begin asks.
+CREATE FUNCTION app.calc_ai_state() RETURNS jsonb
+  LANGUAGE plpgsql STABLE SECURITY DEFINER
+  SET search_path = app, public, pg_temp
+  AS $$
+  DECLARE
+    c uuid := app.current_company_id();
+    v_lines boolean;
+    v_prices boolean;
+  BEGIN
+    PERFORM app._calc_require('calc.use');
+    SELECT coalesce(bool_or(s.enabled) FILTER (WHERE s.doc_type = 'calc_lines'), false),
+           coalesce(bool_or(s.enabled) FILTER (WHERE s.doc_type = 'calc_prices'), false)
+      INTO v_lines, v_prices FROM public.ai_doc_switches s WHERE s.company_id = c AND s.doc_type IN ('calc_lines', 'calc_prices');
+    RETURN jsonb_build_object(
+      'suggest', v_lines,
+      'bordereau', v_lines AND (app.has_permission('tenders.view') AND app.company_plan_tier() = 'marches' AND app.construction_pack_on()),
+      'prices', v_prices AND app.has_permission('calc.templates') AND app._calc_can_price());
+  END
+  $$;
 
 CREATE FUNCTION app.calc_ai_drafts_list(p_status text) RETURNS jsonb
   LANGUAGE plpgsql STABLE SECURITY DEFINER
@@ -24,9 +48,11 @@ CREATE FUNCTION app.calc_ai_drafts_list(p_status text) RETURNS jsonb
   DECLARE
     c uuid := app.current_company_id();
     v_templates boolean;
+    v_tenders boolean;
   BEGIN
     PERFORM app._calc_require('calc.use');
-    v_templates := app.has_permission('calc.templates');
+    v_templates := app.has_permission('calc.templates') AND app._calc_can_price();
+    v_tenders := app.has_permission('tenders.view') AND app.company_plan_tier() = 'marches' AND app.construction_pack_on();
     IF p_status IS NOT NULL AND p_status NOT IN ('proposed', 'accepted', 'rejected') THEN
       RAISE EXCEPTION 'invalid_input';
     END IF;
@@ -44,6 +70,7 @@ CREATE FUNCTION app.calc_ai_drafts_list(p_status text) RETURNS jsonb
         FROM (SELECT * FROM public.ai_drafts x
                WHERE x.company_id = c AND x.kind IN ('calc_lines', 'calc_prices') AND (p_status IS NULL OR x.status = p_status)
                  AND (x.kind = 'calc_lines' OR v_templates)
+                 AND (x.payload ->> 'task' IS DISTINCT FROM 'bordereau' OR v_tenders)
                ORDER BY x.created_at DESC, x.id LIMIT 50) d), '[]'::jsonb);
   END
   $$;
@@ -77,6 +104,9 @@ CREATE FUNCTION app.calc_ai_draft_decide(p_id uuid, p_result uuid, p_accepted in
   BEGIN
     PERFORM app._calc_require('calc.use');
     r := app._calc_ai_draft_open(p_id, 'calc_lines');
+    IF r.payload ->> 'task' = 'bordereau' AND NOT (app.has_permission('tenders.view') AND app.company_plan_tier() = 'marches' AND app.construction_pack_on()) THEN
+      RAISE EXCEPTION 'not_found';
+    END IF;
     IF p_accepted IS NULL OR p_accepted NOT BETWEEN 0 AND 200 THEN
       RAISE EXCEPTION 'invalid_input';
     END IF;
@@ -105,6 +135,10 @@ CREATE FUNCTION app.calc_ai_reject(p_id uuid, p_reason text) RETURNS boolean
     END IF;
     IF r.kind = 'calc_prices' THEN
       PERFORM app._calc_require('calc.templates');
+      PERFORM app._calc_require('calc.price');
+    END IF;
+    IF r.payload ->> 'task' = 'bordereau' AND NOT (app.has_permission('tenders.view') AND app.company_plan_tier() = 'marches' AND app.construction_pack_on()) THEN
+      RAISE EXCEPTION 'not_found';
     END IF;
     IF v_reason IS NOT NULL AND length(v_reason) > 500 THEN
       RAISE EXCEPTION 'invalid_input';
@@ -126,6 +160,7 @@ CREATE FUNCTION app.calc_ai_old_prices(p_supplier text, p_keys text[]) RETURNS j
     v_supplier text := btrim(coalesce(p_supplier, ''));
   BEGIN
     PERFORM app._calc_require('calc.templates');
+    PERFORM app._calc_require('calc.price');
     IF p_keys IS NULL OR cardinality(p_keys) > 200 THEN
       RAISE EXCEPTION 'invalid_input';
     END IF;
@@ -139,7 +174,7 @@ CREATE FUNCTION app.calc_ai_old_prices(p_supplier text, p_keys text[]) RETURNS j
   END
   $$;
 
-CREATE FUNCTION app.calc_ai_accept_prices(p_id uuid, p_supplier text, p_date date, p_rows jsonb) RETURNS jsonb
+CREATE FUNCTION app.calc_ai_accept_prices(p_id uuid, p_supplier text, p_date date, p_basis text, p_rows jsonb) RETURNS jsonb
   LANGUAGE plpgsql VOLATILE SECURITY DEFINER
   SET search_path = app, public, pg_temp
   AS $$
@@ -164,7 +199,11 @@ CREATE FUNCTION app.calc_ai_accept_prices(p_id uuid, p_supplier text, p_date dat
     v_source text;
   BEGIN
     PERFORM app._calc_require('calc.templates');
+    PERFORM app._calc_require('calc.price');
     r := app._calc_ai_draft_open(p_id, 'calc_prices');
+    IF p_basis IS NULL OR p_basis NOT IN ('ht', 'ttc') THEN
+      RAISE EXCEPTION 'invalid_input';
+    END IF;
     IF v_supplier = '' OR length(v_supplier) > 120 OR p_date IS NULL OR p_date > (now() AT TIME ZONE 'Africa/Casablanca')::date
        OR jsonb_typeof(p_rows) IS DISTINCT FROM 'array' OR jsonb_array_length(p_rows) NOT BETWEEN 1 AND 200 THEN
       RAISE EXCEPTION 'invalid_input';
@@ -201,6 +240,14 @@ CREATE FUNCTION app.calc_ai_accept_prices(p_id uuid, p_supplier text, p_date dat
       IF v_vat IS NOT NULL AND v_vat NOT BETWEEN 0 AND 10000 THEN
         RAISE EXCEPTION 'invalid_input';
       END IF;
+      -- Prices printed TTC (the person's choice for the whole list): each row is brought to HT with the VAT rate read on it,
+      -- rounded half away from zero once; a row with no VAT read cannot be converted and refuses the whole acceptance.
+      IF p_basis = 'ttc' THEN
+        IF v_vat IS NULL THEN
+          RAISE EXCEPTION 'vat_missing';
+        END IF;
+        v_cost := round(v_cost::numeric * 10000 / (10000 + v_vat))::bigint;
+      END IF;
       SELECT * INTO w FROM public.calc_price_list_rows z WHERE z.list_id = l.id AND z.ref_key = v_key FOR UPDATE;
       IF NOT FOUND THEN
         IF (SELECT count(*) FROM public.calc_price_list_rows z WHERE z.list_id = l.id) >= app._calc_pl_max_rows() THEN
@@ -234,14 +281,14 @@ DECLARE
   f text;
 BEGIN
   FOREACH f IN ARRAY ARRAY[
-    'app._calc_ai_draft_open(uuid, text)', 'app.calc_ai_drafts_list(text)', 'app.calc_ai_draft_decide(uuid, uuid, integer)',
-    'app.calc_ai_reject(uuid, text)', 'app.calc_ai_old_prices(text, text[])', 'app.calc_ai_accept_prices(uuid, text, date, jsonb)'] LOOP
+    'app._calc_ai_draft_open(uuid, text)', 'app.calc_ai_state()', 'app.calc_ai_drafts_list(text)', 'app.calc_ai_draft_decide(uuid, uuid, integer)',
+    'app.calc_ai_reject(uuid, text)', 'app.calc_ai_old_prices(text, text[])', 'app.calc_ai_accept_prices(uuid, text, date, text, jsonb)'] LOOP
     EXECUTE format('ALTER FUNCTION %s OWNER TO app_owner', f);
     EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f);
   END LOOP;
   FOREACH f IN ARRAY ARRAY[
-    'app.calc_ai_drafts_list(text)', 'app.calc_ai_draft_decide(uuid, uuid, integer)', 'app.calc_ai_reject(uuid, text)',
-    'app.calc_ai_old_prices(text, text[])', 'app.calc_ai_accept_prices(uuid, text, date, jsonb)'] LOOP
+    'app.calc_ai_state()', 'app.calc_ai_drafts_list(text)', 'app.calc_ai_draft_decide(uuid, uuid, integer)', 'app.calc_ai_reject(uuid, text)',
+    'app.calc_ai_old_prices(text, text[])', 'app.calc_ai_accept_prices(uuid, text, date, text, jsonb)'] LOOP
     EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO app_user', f);
   END LOOP;
 END $$;

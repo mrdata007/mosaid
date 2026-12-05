@@ -115,7 +115,8 @@ export function registerCalcAiRoutes(app: FastifyInstance, deps: AiDeps): void {
       : m === 'image/png' ? data.subarray(1, 4).toString('latin1') === 'PNG'
       : data.subarray(0, 4).toString('latin1') === 'RIFF' && data.subarray(8, 12).toString('latin1') === 'WEBP';
     if (!magic(d.mime)) throw new ApiError(404, 'not_found');
-    return { mime: d.mime as ModelDocumentMime, data, title: d.name.slice(0, 200) };
+    // a fixed title: the file name is the person's and could carry anything (Fable review S5)
+    return { mime: d.mime as ModelDocumentMime, data, title: 'price-list' };
   }
 
   /** One call with a timeout. Never throws anything but ModelCallError; a timeout with no known tokens carries an estimate. */

@@ -10,6 +10,7 @@
 import {
   bordereauPatch,
   calcAiAcceptPrices,
+  calcAiState,
   calcAiDecide,
   calcAiDrafts,
   calcAiOldPrices,
@@ -35,7 +36,6 @@ import { ApiFailure } from '../../api/errors';
 import { apiBase } from '../../api/transport';
 import { useApiClient, useOp } from '../../api/query';
 import { useSession } from '../../auth/session';
-import { usePermissions } from '../../shell/context';
 import { useAiGate } from '../../terms/ai-gate';
 import { Loading } from '../../views/states/states';
 import { fileUrl } from '../documents/logic';
@@ -43,7 +43,10 @@ import { money, useCalcWrite } from './ui';
 import './ai-help.css';
 
 type Help = 'suggest' | 'bordereau' | 'prices';
+/** The revision of a calculation right after calc.create (calc_estimates.revision defaults to 1; the writer bumps it on every save). */
+export const CREATED_REVISION = 1;
 const ERROR_KEY = {
+  vat_missing: 'ai.errors.vat_missing',
   ai_disabled: 'ai.errors.ai_disabled', ai_budget_exceeded: 'ai.errors.ai_budget_exceeded', ai_unavailable: 'ai.errors.ai_unavailable',
   pack_off: 'ai.errors.pack_off', plan_upgrade_required: 'ai.errors.plan_upgrade_required', ai_data_not_accepted: 'ai.errors.ai_data_not_accepted',
   forbidden_role: 'ai.errors.forbidden_role', not_found: 'ai.errors.not_found', invalid_input: 'ai.errors.invalid_input',
@@ -86,11 +89,13 @@ function useErrorText() {
 
 export function CalcAiHelp() {
   const { t } = useTranslation('calc');
-  const perms = usePermissions();
   const [help, setHelp] = useState<Help | null>(null);
+  const state = useOp(calcAiState, {});
   const drafts = useOp(calcAiDrafts, { status: 'proposed' });
-  const canPrices = perms.has('calc.templates');
-  const helps: Help[] = canPrices ? ['suggest', 'bordereau', 'prices'] : ['suggest', 'bordereau'];
+  // only the helps that are ON for this company and allowed for this person (switch, rights, plan, pack: calc_ai.state)
+  const helps = (['suggest', 'bordereau', 'prices'] as Help[]).filter((h) => state.data?.[h] === true);
+  // nothing to offer and nothing waiting: the block is not drawn (no dead button, no "not activated" sentence)
+  if (helps.length === 0 && (drafts.data?.length ?? 0) === 0) return null;
   return (
     <section className="o-calc-ai" aria-labelledby="calc-ai-title">
       <h2 id="calc-ai-title" className="o-calc-h2">
@@ -172,10 +177,10 @@ function Runner({ help, onDone }: { help: Help; onDone: () => void }) {
       try {
         const a = await request(() => transport.post('/v1/ai/calc-run', body(event.current!.id)), CalcAiRunAnswer, false);
         await queries.invalidateQueries({ queryKey: [calcAiDrafts.name] });
-        if (a.status === 'propose') {
-          event.current = null;
-          onDone();
-        } else setFailure(a.errorCode ?? 'other');
+        // a finished run (proposal or failure) is never replayed by a retry: the next click is a new run, a new call
+        if (a.status !== 'en_cours') event.current = null;
+        if (a.status === 'propose') onDone();
+        else setFailure(a.status === 'en_cours' ? 'en_cours' : (a.errorCode ?? 'other'));
       } catch (e) {
         setError(e);
       } finally {
@@ -242,7 +247,12 @@ function Runner({ help, onDone }: { help: Help; onDone: () => void }) {
           {errorText(error)}
         </p>
       )}
-      {failure !== null && (
+      {failure === 'en_cours' && (
+        <p role="status" className="o-calc-note" data-tone="info">
+          {t('ai.stillRunning')}
+        </p>
+      )}
+      {failure !== null && failure !== 'en_cours' && (
         <p role="alert" className="o-calc-note" data-tone="error">
           {t('ai.outcome.echec', { reason: t(failureKey(failure)) })}
         </p>
@@ -299,6 +309,7 @@ function LinesReview({ draft, payload }: { draft: CalcAiDraft; payload: Extract<
   const lang = i18n.language === 'ar' ? 'ar' : 'fr';
   const { kept, toggle, count } = useAll(payload.lines.length);
   const [error, setError] = useState<unknown>(null);
+  const emptySuggest = payload.task === 'suggest' && payload.lines.length === 0;
   const tplName = payload.task === 'suggest' ? (home.data?.templates.find((x) => x.key === payload.templateKey)?.name[lang] ?? payload.templateKey) : '';
 
   async function apply() {
@@ -315,11 +326,16 @@ function LinesReview({ draft, payload }: { draft: CalcAiDraft; payload: Extract<
         lang,
       });
       const e = await client.callOp(calcGet, { id });
-      const patch =
-        payload.task === 'suggest'
-          ? suggestPatch(payload.lines.filter((_, i) => kept[i]), payload.title)
-          : bordereauPatch(payload.groups, payload.lines.filter((_, i) => kept[i]), e.sections.map((s) => s.id), () => crypto.randomUUID());
-      await client.callOp(calcSave, { id, revision: e.revision, patch });
+      // Only while the calculation is still as it was created: a second click after a lost answer must never replace what the
+      // person typed since (the first save already happened). Then it only closes the proposal.
+      const keptLines = payload.lines.filter((_, i) => kept[i]);
+      if (e.revision === CREATED_REVISION && !(payload.task === 'suggest' && keptLines.length === 0)) {
+        const patch =
+          payload.task === 'suggest'
+            ? suggestPatch(keptLines as typeof payload.lines & { key: string; qty: string }[], payload.title)
+            : bordereauPatch(payload.groups, keptLines as Extract<CalcAiDraft['payload'], { task: 'bordereau' }>['lines'], e.sections.map((s) => s.id), () => crypto.randomUUID());
+        await client.callOp(calcSave, { id, revision: e.revision, patch });
+      }
       await client.callOp(calcAiDecide, { id: draft.id, resultId: id, accepted: count });
       return id;
     });
@@ -345,20 +361,21 @@ function LinesReview({ draft, payload }: { draft: CalcAiDraft; payload: Extract<
               <bdi dir="ltr" className="o-calc-ai__qty">
                 {l.qty ?? '—'} {l.unit ?? ''}
               </bdi>
+              {'qtyGuessed' in l && l.qtyGuessed && <strong className="o-calc-ai__check">{t('ai.check')}</strong>}
             </label>
           </li>
         ))}
       </ul>
       {payload.task === 'bordereau' && payload.lines.length >= 200 && <p className="o-calc-ai__none">{t('ai.more', { from: payload.from + 200 + 1 })}</p>}
-      <p className="o-calc-ai__count">{t('ai.kept', { n: count, total: payload.lines.length })}</p>
+      {emptySuggest ? <p className="o-calc-ai__count">{t('ai.emptySuggest')}</p> : <p className="o-calc-ai__count">{t('ai.kept', { n: count, total: payload.lines.length })}</p>}
       {error !== null && (
         <p role="alert" className="o-calc-note" data-tone="error">
           {typeof error === 'string' ? t(errorKey(error)) : errorText(error)}
         </p>
       )}
       <div className="o-calc-ai__actions">
-        <button type="button" className="o-btn o-btn--primary" disabled={write.busy || count === 0} onClick={() => void apply()}>
-          {t('ai.apply')}
+        <button type="button" className="o-btn o-btn--primary" disabled={write.busy || (count === 0 && !emptySuggest)} onClick={() => void apply()}>
+          {emptySuggest ? t('ai.useModel') : t('ai.apply')}
         </button>
         <Reject id={draft.id} busy={write.busy} onRun={write.run} />
       </div>
@@ -400,6 +417,7 @@ function PricesReview({ draft, payload }: { draft: CalcAiDraft; payload: Extract
   const { kept, toggle, count } = useAll(payload.rows.length);
   const [supplier, setSupplier] = useState(payload.supplier ?? '');
   const [listDate, setListDate] = useState(payload.listDate ?? '');
+  const [basis, setBasis] = useState<'ht' | 'ttc'>('ht');
   const [prices, setPrices] = useState<string[]>(() => payload.rows.map((r) => (r.unitCostCentimes / 100).toFixed(2)));
   const [error, setError] = useState<unknown>(null);
   const [done, setDone] = useState<{ created: number; updated: number; same: number } | null>(null);
@@ -413,6 +431,8 @@ function PricesReview({ draft, payload }: { draft: CalcAiDraft; payload: Extract
   const parsed = prices.map(dhToCentimes);
   const bad = payload.rows.some((_, i) => kept[i] && parsed[i] === null);
   const dateOk = /^\d{4}-\d{2}-\d{2}$/.test(listDate);
+  // prices printed TTC are brought to HT with each row's VAT rate: a kept row without one cannot be converted
+  const noVat = basis === 'ttc' && payload.rows.some((r, i) => kept[i] && r.vatRateBp === null);
 
   async function save() {
     setError(null);
@@ -421,6 +441,7 @@ function PricesReview({ draft, payload }: { draft: CalcAiDraft; payload: Extract
         id: draft.id,
         supplier: supplier.trim(),
         listDate,
+        basis,
         rows: payload.rows.flatMap((row, i) =>
           kept[i] && parsed[i] !== null ? [{ idx: i, ref: row.ref, designation: row.designation, unit: row.unit, unitCostCentimes: parsed[i]!, vatRateBp: row.vatRateBp }] : [],
         ),
@@ -445,6 +466,20 @@ function PricesReview({ draft, payload }: { draft: CalcAiDraft; payload: Extract
           <input type="date" value={listDate} onChange={(e) => setListDate(e.target.value)} dir="ltr" />
         </label>
       </div>
+      <fieldset className="o-calc-ai__basis">
+        <legend>{t('ai.basis.label')}</legend>
+        {(['ht', 'ttc'] as const).map((b) => (
+          <label key={b}>
+            <input type="radio" name={`basis-${draft.id}`} checked={basis === b} onChange={() => setBasis(b)} />
+            {t(b === 'ht' ? 'ai.basis.ht' : 'ai.basis.ttc')}
+          </label>
+        ))}
+      </fieldset>
+      {noVat && (
+        <p role="alert" className="o-calc-note" data-tone="error">
+          {t('ai.errors.vat_missing')}
+        </p>
+      )}
       <ul className="o-calc-ai__lines">
         {payload.rows.map((r, i) => {
           const o = old.data?.[i] ?? null;
@@ -461,13 +496,14 @@ function PricesReview({ draft, payload }: { draft: CalcAiDraft; payload: Extract
               <span className="o-calc-ai__old">{o ? t('ai.old', { price: money(o.costCentimes), date: o.listDate }) : old.isPending && supplierOk ? '…' : t('ai.noOld')}</span>
               <input
                 className="o-calc-ai__price"
-                aria-label={t('ai.printed')}
+                aria-label={t(basis === 'ht' ? 'ai.printed' : 'ai.printedTtc')}
                 inputMode="decimal"
                 dir="ltr"
                 value={prices[i]}
                 aria-invalid={parsed[i] === null}
                 onChange={(e) => setPrices((p) => p.map((v, j) => (j === i ? e.target.value : v)))}
               />
+              <span className="o-calc-ai__vat">{r.vatRateBp === null ? t('ai.vatNone') : t('ai.vat', { rate: String(r.vatRateBp / 100) })}</span>
             </li>
           );
         })}
@@ -484,7 +520,7 @@ function PricesReview({ draft, payload }: { draft: CalcAiDraft; payload: Extract
         </p>
       )}
       <div className="o-calc-ai__actions">
-        <button type="button" className="o-btn o-btn--primary" disabled={write.busy || count === 0 || bad || !supplierOk || !dateOk || done !== null} onClick={() => void save()}>
+        <button type="button" className="o-btn o-btn--primary" disabled={write.busy || count === 0 || bad || noVat || !supplierOk || !dateOk || done !== null} onClick={() => void save()}>
           {t('ai.save')}
         </button>
         <Reject id={draft.id} busy={write.busy} onRun={write.run} />

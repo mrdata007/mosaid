@@ -1,7 +1,7 @@
 // Calculateur › Mosaid IA (phase 4a): the three helps, the proposal review line by line, the price list review (old price ->
 // printed price, the price typed by the person), the words of every refusal in French and Arabic, and the brand rule
 // (« Mosaid IA » stays in Latin letters in the Arabic text, never transliterated; never « Said »).
-import { calcAiAcceptPrices, calcAiDecide, calcAiDrafts, calcAiOldPrices, calcAiReject, calcCreate, calcGet, calcHome, calcSave, driveDocumentsGet, type CalcAiDraft } from '@erp/contract';
+import { calcAiAcceptPrices, calcAiDecide, calcAiDrafts, calcAiState, calcAiOldPrices, calcAiReject, calcCreate, calcGet, calcHome, calcSave, driveDocumentsGet, type CalcAiDraft } from '@erp/contract';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -11,12 +11,11 @@ import ar from '../../../i18n/ar/calc.json';
 import fr from '../../../i18n/fr/calc.json';
 import '../../../i18n';
 import '../../../i18n/ns/calc';
-import { CalcAiHelp, dhToCentimes } from '../ai-help';
+import { CalcAiHelp, CREATED_REVISION, dhToCentimes } from '../ai-help';
 
 const callOp = vi.fn();
 const post = vi.fn();
 const reads = new Map<string, unknown>();
-let perms = new Set<string>(['calc.use', 'calc.templates']);
 vi.mock('../../../api/query', async (importOriginal) => {
   const real = await importOriginal<typeof import('../../../api/query')>();
   return {
@@ -29,7 +28,6 @@ vi.mock('../../../api/query', async (importOriginal) => {
   };
 });
 vi.mock('../../../auth/session', () => ({ useSession: () => ({ transport: { post } }) }));
-vi.mock('../../../shell/context', async (importOriginal) => ({ ...(await importOriginal<typeof import('../../../shell/context')>()), usePermissions: () => perms }));
 
 const draft = (payload: CalcAiDraft['payload'], o: Partial<CalcAiDraft> = {}): CalcAiDraft => ({
   id: '11111111-1111-4111-8111-111111111111', kind: payload.task === 'prices' ? 'calc_prices' : 'calc_lines', status: 'proposed', payload,
@@ -55,24 +53,31 @@ beforeEach(() => {
   callOp.mockReset();
   post.mockReset();
   reads.clear();
-  perms = new Set(['calc.use', 'calc.templates']);
+  reads.set(calcAiState.name, { suggest: true, bordereau: true, prices: true });
   reads.set(calcAiDrafts.name, []);
   reads.set(calcHome.name, { templates: [{ key: 'charpente_metallique', name: { fr: 'Charpente métallique', ar: 'هيكل معدني' } }], recent: [] });
 });
 afterEach(() => cleanup());
 
 describe('the three helps', () => {
-  it('a calc.use person sees two helps; the price list reading needs calc.templates', () => {
-    perms = new Set(['calc.use']);
+  it('only the helps that are ON and allowed are offered (calc_ai.state); nothing on and nothing waiting: the block is not drawn', () => {
+    reads.set(calcAiState.name, { suggest: true, bordereau: true, prices: false });
     show();
     expect(screen.getByRole('button', { name: 'Décrire le travail' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Lire un bordereau' })).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Lire une liste de prix' })).toBeNull();
-    cleanup();
-    perms = new Set(['calc.use', 'calc.templates']);
-    show();
-    expect(screen.getByRole('button', { name: 'Lire une liste de prix' })).toBeTruthy();
     expect(screen.getByText(/ne donne jamais un prix/)).toBeTruthy();
+    cleanup();
+    reads.set(calcAiState.name, { suggest: false, bordereau: false, prices: false });
+    show();
+    expect(screen.queryByText(/Mosaid IA/)).toBeNull();
+    expect(screen.queryByRole('button')).toBeNull();
+    cleanup();
+    // everything off but a proposal is waiting: it can still be decided
+    reads.set(calcAiDrafts.name, [suggest]);
+    show();
+    expect(screen.queryByRole('button', { name: 'Décrire le travail' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Refuser' })).toBeTruthy();
   });
 
   it('suggest: the description goes to the route with one event id, kept on a retry; a refusal is said in words', async () => {
@@ -100,6 +105,10 @@ describe('the three helps', () => {
     await userEvent.type(screen.getByRole('textbox'), 'Un mur');
     await userEvent.click(screen.getByRole('button', { name: 'Proposer un modèle' }));
     expect((await screen.findByRole('alert')).textContent).toBe("Mosaid IA n'a rien pu proposer : la réponse était inutilisable");
+    // S2: a finished (failed) run is not replayed: the next click is a new run with a new event id
+    await userEvent.click(screen.getByRole('button', { name: 'Proposer un modèle' }));
+    await waitFor(() => expect(post).toHaveBeenCalledTimes(2));
+    expect((post.mock.calls[1] as [string, { clientEventId: string }])[1].clientEventId).not.toBe((post.mock.calls[0] as [string, { clientEventId: string }])[1].clientEventId);
   });
 });
 
@@ -107,7 +116,7 @@ describe('a proposal, line by line', () => {
   it('suggest: every line is a checkbox; only the kept ones are applied, through calc.create / calc.save, then the proposal is closed', async () => {
     reads.set(calcAiDrafts.name, [suggest]);
     callOp.mockImplementation(async (op: { name: string }) =>
-      op === calcCreate ? { id: 'e1' } : op === calcGet ? { id: 'e1', revision: 3, sections: [] } : op === calcSave ? { revision: 4 } : { ok: true },
+      op === calcCreate ? { id: 'e1' } : op === calcGet ? { id: 'e1', revision: CREATED_REVISION, sections: [] } : op === calcSave ? { revision: 4 } : { ok: true },
     );
     show();
     expect(screen.getByText('Modèle proposé : Charpente métallique')).toBeTruthy();
@@ -123,6 +132,36 @@ describe('a proposal, line by line', () => {
     const save = callOp.mock.calls.find((c) => c[0] === calcSave)![1] as { patch: { variables: { key: string; value: string }[] } };
     expect(save.patch.variables).toEqual([{ key: 'longueur', value: '40' }]);
     expect(JSON.stringify(save.patch)).not.toMatch(/cost|price|rate|margin/i);
+  });
+
+  it('M5: a second click after a lost answer (the calculation is no longer as created) sends no second save and still closes the proposal', async () => {
+    reads.set(calcAiDrafts.name, [suggest]);
+    callOp.mockImplementation(async (op: { name: string }) =>
+      op === calcCreate ? { id: 'e1' } : op === calcGet ? { id: 'e1', revision: CREATED_REVISION + 1, sections: [] } : { ok: true },
+    );
+    show();
+    await userEvent.click(screen.getByRole('button', { name: 'Appliquer les lignes cochées' }));
+    await waitFor(() => expect(callOp).toHaveBeenCalledWith(calcAiDecide, { id: suggest.id, resultId: 'e1', accepted: 2 }));
+    expect(callOp.mock.calls.some((c) => c[0] === calcSave)).toBe(false);
+  });
+
+  it('M6: a template-only suggestion shows « Utiliser ce modèle » and no 0 of 0 count; it creates the calculation, saves nothing, closes with 0', async () => {
+    const empty = draft({ task: 'suggest', templateKey: 'charpente_metallique', title: 'Hangar', flags: [], lines: [] });
+    reads.set(calcAiDrafts.name, [empty]);
+    callOp.mockImplementation(async (op: { name: string }) => (op === calcCreate ? { id: 'e1' } : op === calcGet ? { id: 'e1', revision: CREATED_REVISION, sections: [] } : { ok: true }));
+    show();
+    expect(screen.getByText("Aucune quantité trouvée : le modèle s'ouvre vide.")).toBeTruthy();
+    expect(screen.queryByText(/0 sur 0/)).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Utiliser ce modèle' }));
+    await waitFor(() => expect(callOp).toHaveBeenCalledWith(calcAiDecide, { id: empty.id, resultId: 'e1', accepted: 0 }));
+    expect(callOp.mock.calls.some((c) => c[0] === calcSave)).toBe(false);
+  });
+
+  it('S4: a quantity the model gave for a tender line that printed none is marked « à vérifier »', () => {
+    const b = draft({ task: 'bordereau', tenderId: '44444444-4444-4444-8444-444444444444', from: 0, title: null, groups: [], flags: [], lines: [{ group: null, priceNo: '1', label: 'Poste', unit: 'm3', qty: '5', qtyGuessed: true }, { group: null, priceNo: '2', label: 'Autre', unit: 'm3', qty: '7', qtyGuessed: false }] });
+    reads.set(calcAiDrafts.name, [b]);
+    show();
+    expect(screen.getAllByText('à vérifier')).toHaveLength(1);
   });
 
   it('refusing closes the proposal without applying anything', async () => {
@@ -154,16 +193,32 @@ describe('a supplier price list', () => {
     expect(screen.getByRole('img', { name: 'Extrait du document' })).toBeTruthy(); // photo with a box: the crop
     const price = screen.getAllByLabelText('Prix imprimé (HT)') as HTMLInputElement[];
     expect(price.map((i) => i.value)).toEqual(['68.50', '1234.50']);
+    // M4: the VAT rate the model read is shown on each row (never saved unseen)
+    expect(screen.getByText('TVA 20 %')).toBeTruthy();
+    expect(screen.getByText('TVA non lue')).toBeTruthy();
     await userEvent.click(screen.getAllByRole('checkbox')[1]!); // drop « Fer 8 mm »
     await userEvent.clear(price[0]!);
     await userEvent.type(price[0]!, '69,00');
     await userEvent.click(screen.getByRole('button', { name: 'Enregistrer les lignes cochées' }));
     await waitFor(() => expect(callOp).toHaveBeenCalledWith(calcAiAcceptPrices, expect.anything()));
     expect(callOp.mock.calls.find((c) => c[0] === calcAiAcceptPrices)![1]).toEqual({
-      id: prices.id, supplier: 'Quincaillerie Test', listDate: '2026-12-05',
+      id: prices.id, supplier: 'Quincaillerie Test', listDate: '2026-12-05', basis: 'ht',
       rows: [{ idx: 0, ref: 'CIM-35', designation: 'Ciment CPJ 35', unit: 'sac', unitCostCentimes: 6900, vatRateBp: 2000 }],
     });
     expect((await screen.findByRole('status')).textContent).toMatch(/1 nouvelles/);
+  });
+
+  it('C: prices printed TTC: the choice is sent; a kept row with no VAT read blocks the save with a worded error', async () => {
+    reads.set(calcAiDrafts.name, [prices]);
+    reads.set(driveDocumentsGet.name, { fileId: 'f1', mime: 'application/pdf' });
+    callOp.mockResolvedValue({ listId: 'l1', created: 1, updated: 0, same: 0 });
+    show();
+    await userEvent.click(screen.getByRole('radio', { name: 'Prix imprimés TTC' }));
+    expect((await screen.findByRole('alert')).textContent).toMatch(/TVA non lue/);
+    expect((screen.getByRole('button', { name: 'Enregistrer les lignes cochées' }) as HTMLButtonElement).disabled).toBe(true);
+    await userEvent.click(screen.getAllByRole('checkbox')[1]!); // drop the row with no VAT
+    await userEvent.click(screen.getByRole('button', { name: 'Enregistrer les lignes cochées' }));
+    await waitFor(() => expect(callOp).toHaveBeenCalledWith(calcAiAcceptPrices, expect.objectContaining({ basis: 'ttc' })));
   });
 
   it('a price that is not a number blocks the save (nothing is guessed)', async () => {
@@ -200,7 +255,7 @@ describe('words: French and Arabic', () => {
   });
 
   it('every refusal the screen can show has a sentence in both languages', () => {
-    for (const code of ['ai_disabled', 'ai_budget_exceeded', 'ai_unavailable', 'pack_off', 'plan_upgrade_required', 'ai_data_not_accepted', 'forbidden_role', 'not_found', 'invalid_input', 'stale', 'calc_frozen', 'generic'])
+    for (const code of ['ai_disabled', 'ai_budget_exceeded', 'ai_unavailable', 'pack_off', 'plan_upgrade_required', 'ai_data_not_accepted', 'vat_missing', 'forbidden_role', 'not_found', 'invalid_input', 'stale', 'calc_frozen', 'generic'])
       for (const l of [fr, ar]) expect([code, ((l.ai.errors as Record<string, string>)[code]?.length ?? 0) > 0]).toEqual([code, true]);
   });
 });

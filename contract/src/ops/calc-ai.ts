@@ -23,7 +23,8 @@ export const CalcAiSuggestPayload = z.strictObject({
   task: z.literal('suggest'),
   templateKey: z.string().regex(/^[a-z][a-z0-9_]{0,39}$/),
   title: Text(160).nullable(),
-  lines: z.array(CalcAiSuggestLine).min(1).max(CALC_AI_MAX_LINES),
+  /** May be empty: a template that has no variable (or none the description answers) is still a proposal; the person opens it empty. */
+  lines: z.array(CalcAiSuggestLine).min(0).max(CALC_AI_MAX_LINES),
   flags: z.array(z.string()).max(10),
 });
 export const CalcAiBordereauLine = z.strictObject({
@@ -33,6 +34,8 @@ export const CalcAiBordereauLine = z.strictObject({
   label: Text(300),
   unit: Text(20).nullable(),
   qty: Qty.nullable(),
+  /** true = the tender line printed no quantity and the model gave one: shown « à vérifier » (Fable review S4). */
+  qtyGuessed: z.boolean(),
 });
 export const CalcAiBordereauPayload = z.strictObject({
   task: z.literal('bordereau'),
@@ -104,6 +107,12 @@ export const calcAiDrafts = defineOp({
   input: z.strictObject({ status: z.enum(['proposed', 'accepted', 'rejected']).nullable().default('proposed') }),
   output: z.array(CalcAiDraft),
 });
+/** calc.use. Which helps this caller may use now (switch ON, rights, plan, pack): the screen shows only those. */
+export const calcAiState = defineOp({
+  name: 'calc_ai.state',
+  input: z.strictObject({}),
+  output: z.strictObject({ suggest: z.boolean(), bordereau: z.boolean(), prices: z.boolean() }),
+});
 /** calc.use. Closes a calc_lines proposal as accepted once the person has applied the lines they kept (calc.create / calc.save). */
 export const calcAiDecide = defineOp({
   name: 'calc_ai.decide',
@@ -128,6 +137,8 @@ export const calcAiAcceptPrices = defineOp({
     id: Id,
     supplier: Text(120),
     listDate: z.iso.date(),
+    /** How the list prints its prices: HT, or TTC (each row is brought to HT with the VAT rate read on it; a row without one is refused). */
+    basis: z.enum(['ht', 'ttc']).default('ht'),
     rows: z
       .array(
         z.strictObject({
@@ -145,4 +156,4 @@ export const calcAiAcceptPrices = defineOp({
   output: z.strictObject({ listId: Id, created: z.number().int(), updated: z.number().int(), same: z.number().int() }),
 });
 
-export const CALC_AI_OPS = [calcAiDrafts, calcAiDecide, calcAiReject, calcAiOldPrices, calcAiAcceptPrices] as const;
+export const CALC_AI_OPS = [calcAiState, calcAiDrafts, calcAiDecide, calcAiReject, calcAiOldPrices, calcAiAcceptPrices] as const;

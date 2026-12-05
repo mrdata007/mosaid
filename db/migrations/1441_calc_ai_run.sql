@@ -2,15 +2,17 @@
 -- See 1440 for the whole picture. REVIEW STOP: AI path + what reaches a model (D14: no price, cost, rate, margin or hint).
 --
 -- app.calc_ai_begin(event, task, text, tender, from, document)    calc.use (suggest, bordereau) / calc.templates (prices)
---   Runs AS THE CALLER, with the AI-channel flag set by the API process (like 0141): it must read nothing a model may not see,
---   so every read below names its columns. THE WHOLE list of company data that may reach the model is the `facts` it returns:
+--   SECURITY DEFINER, called by the API process with the AI-channel flag set (like 0141) and checking the caller's rights itself
+--   (the calc wall cannot be used here: it would refuse the AI channel). It must read nothing a model may not see, so every read
+--   below names its columns. THE WHOLE list of company data that may reach the model is the `facts` it returns:
 --     suggest   : the person's description (<= 500 characters) + for each template visible to the company: key, French and
 --                 Arabic name, and for each variable its key, French label and unit. No formula, no rate, no price.
 --     bordereau : up to 200 lines of the tender, in order from `from`: position, kind (section / prix), price number,
 --                 designation, unit, quantity. Not the unit price, VAT, amount, estimated cost or item of a line, not the buyer.
 --                 Needs tenders.view, the Marchés plan and the construction pack (as every tender op), a tender with lines.
 --     prices    : the id and name of ONE Drive document the caller may read (never an RH / identity / HR-routed paper:
---                 app._ai_filing_walled). The API reads its bytes as the caller and sends them with no company data.
+--                 app._ai_filing_walled; never a paper linked to a tender, contract, decompte or guarantee: it may hold our priced offer).
+--                 Needs calc.templates AND calc.price, not a site-scoped person (as every price-list function, 1446). The API reads its bytes as the caller and sends them with no company data.
 --   Order: replay (same event + same request -> the same run, nothing re-run) · switch (calc_lines / calc_prices, OFF when
 --   no row: ai_disabled) · model priced · inputs · plan quota (the monthly AI documents, 0420) · budget (0140: spent + runs
 --   in flight + the worst case of this call, ai_budget_exceeded) · the run row, which is also the reservation.
@@ -38,7 +40,7 @@ CREATE FUNCTION app._calc_ai_check_payload(p_task text, p jsonb) RETURNS void
       v_list := 'lines'; v_keys := ARRAY['key', 'label', 'unit', 'qty'];
     ELSIF p_task = 'bordereau' THEN
       PERFORM app._json_keys(p, ARRAY['task', 'tenderId', 'from', 'title', 'groups', 'lines', 'flags']);
-      v_list := 'lines'; v_keys := ARRAY['group', 'priceNo', 'label', 'unit', 'qty'];
+      v_list := 'lines'; v_keys := ARRAY['group', 'priceNo', 'label', 'unit', 'qty', 'qtyGuessed'];
     ELSIF p_task = 'prices' THEN
       PERFORM app._json_keys(p, ARRAY['task', 'documentId', 'supplier', 'listDate', 'rows', 'flags']);
       v_list := 'rows'; v_keys := ARRAY['ref', 'designation', 'unit', 'unitCostCentimes', 'vatRateBp', 'page', 'box'];
@@ -46,7 +48,7 @@ CREATE FUNCTION app._calc_ai_check_payload(p_task text, p jsonb) RETURNS void
       RAISE EXCEPTION 'invalid_input';
     END IF;
     IF p ->> 'task' IS DISTINCT FROM p_task OR jsonb_typeof(p -> v_list) IS DISTINCT FROM 'array'
-       OR jsonb_array_length(p -> v_list) NOT BETWEEN 1 AND 200
+       OR jsonb_array_length(p -> v_list) NOT BETWEEN (CASE WHEN p_task = 'suggest' THEN 0 ELSE 1 END) AND 200
        OR (p ? 'flags' AND (jsonb_typeof(p -> 'flags') <> 'array' OR jsonb_array_length(p -> 'flags') > 10)) THEN
       RAISE EXCEPTION 'invalid_input';
     END IF;
@@ -94,6 +96,9 @@ CREATE FUNCTION app.calc_ai_begin(p_event uuid, p_task text, p_text text, p_tend
     END IF;
     IF p_task = 'prices' THEN
       PERFORM app.require_permission('calc.templates');
+      IF NOT app.has_permission('calc.price') OR app.stock_site_scoped() THEN
+        RAISE EXCEPTION 'forbidden_role';
+      END IF;
     ELSE
       PERFORM app.require_permission('calc.use');
     END IF;
@@ -147,7 +152,7 @@ CREATE FUNCTION app.calc_ai_begin(p_event uuid, p_task text, p_text text, p_tend
       END IF;
       -- Explicit columns: designation, unit, quantity, price number, kind. NEVER unit_price / vat / ht / ttc / cost / item.
       SELECT jsonb_build_object('total', v_n, 'from', v_from, 'lines', coalesce(jsonb_agg(
-               jsonb_build_object('n', z.n, 'kind', z.kind, 'priceNo', z.price_no, 'designation', z.designation, 'unit', z.unit,
+               jsonb_build_object('n', z.n, 'kind', z.kind, 'priceNo', z.price_no, 'designation', left(z.designation, 300), 'unit', z.unit,
                                   'quantity', z.quantity::text) ORDER BY z.n), '[]'::jsonb))
         INTO v_facts
         FROM (SELECT (row_number() OVER (ORDER BY l.position, l.id))::integer AS n, l.kind, l.price_no, l.designation, l.unit, l.quantity
@@ -159,10 +164,16 @@ CREATE FUNCTION app.calc_ai_begin(p_event uuid, p_task text, p_text text, p_tend
         RAISE EXCEPTION 'invalid_input';
       END IF;
       SELECT * INTO d FROM public.drive_documents x WHERE x.company_id = c AND x.id = p_document;
-      IF NOT FOUND OR NOT app.drive_can_read(p_document) OR app._ai_filing_walled(c, p_document) THEN
+      IF NOT FOUND OR NOT app.drive_can_read(p_document) OR app._ai_filing_walled(c, p_document)
+         OR d.linked_type IN ('tender', 'public_contract', 'decompte', 'guarantee') THEN
         RAISE EXCEPTION 'not_found';
       END IF;
       v_facts := jsonb_build_object('document', jsonb_build_object('id', d.id, 'name', left(d.name, 200)));
+    END IF;
+
+    -- the facts are bounded: the reserve of 1440 assumes at most 40 000 input tokens for the text helps
+    IF octet_length(v_facts::text) > 100000 THEN
+      RAISE EXCEPTION 'too_large';
     END IF;
 
     -- ---- quota of the plan (monthly AI documents), then the budget ---------------------------------------------

@@ -203,6 +203,8 @@ export const DB_CODES = [
   // 0167: a cheque / LCN a deposit slip cannot take (not incoming, not recorded, already on a live slip) (409)
   'instrument_unavailable',
   'invalid_amount',
+  // 1442: prices printed TTC need the VAT rate read on every row to be brought to HT (409 not needed: a plain refusal)
+  'vat_missing',
   'invalid_date',
   'cheque_future_date',
   'profile_uncalibrated',
