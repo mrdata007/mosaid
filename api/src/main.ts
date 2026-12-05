@@ -14,6 +14,7 @@ import { FakeDocReader } from './inbox/reader.js';
 import { startInboxGateWorker } from './inbox/gate-worker.js';
 import { startInboxWorker } from './inbox/worker.js';
 import { buildServer } from './server.js';
+import { startActivationSender } from './auth/activation-sender.js';
 import { reportServerFlagsSafely, serverFlagsOf } from './server-flags.js';
 import { fakeTextChatClient, realGeminiTextChatClient } from './text-chat/client.js';
 import { fakeLiveClient, realLiveClient } from './voice-chat/live.js';
@@ -111,7 +112,15 @@ const stopInboxGate = config.filesMasterKey
     )
   : null;
 
+// 1380: the activation outbox sender (needs the private key and the e-mail provider; both empty = off, logged on / off only).
+const stopActivationSender =
+  config.activationSender && config.recovery?.email && config.webOrigins[0]
+    ? startActivationSender({ pool: db, key: config.activationSender.key, provider: config.recovery.email, ...(config.activationSender.replyTo ? { replyTo: config.activationSender.replyTo } : {}), appUrl: config.webOrigins[0], log: app.log })
+    : null;
+console.log(`activation_sender: ${stopActivationSender ? 'on' : 'off'}`);
+
 const stop = async () => {
+  stopActivationSender?.();
   if (stopInboxGate) await stopInboxGate();
   if (stopInbox) await stopInbox();
   await app.close();

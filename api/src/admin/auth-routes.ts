@@ -34,6 +34,8 @@ export interface AdminAuthDeps {
   now: () => Date;
   /** The program can make access sheets (slice A8: PIN_PEPPER set). */
   onboarding: boolean;
+  /** 1380: the program can send the activation link (a mail provider is configured). */
+  activationMail?: boolean;
 }
 
 function parse<S extends z.ZodType>(schema: S, v: unknown): z.output<S> {
@@ -125,6 +127,7 @@ export function registerAdminAuthRoutes(app: FastifyInstance, deps: AdminAuthDep
       mustChangePassword: s.must_change_password,
       expiresAt: iso(s.expires_at),
       onboarding: deps.onboarding,
+      activationMail: deps.activationMail === true,
     });
   });
 
