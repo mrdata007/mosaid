@@ -25,11 +25,13 @@
 --    admin = the two-person path, byte for byte as before (the same request hash, so replays stay replays).
 --    From a demo request, in the same transaction: its trade becomes a company sector when one matches
 --    (btp -> btp, negoce -> negoce, atelier -> fabrication; services / autre -> none) and its language
---    becomes the owner's users.preferred_language (0450). The journal adds onePerson / sector / language,
+--    becomes the requester's users.preferred_language (0450): the owner's, or the set-up person's when the request
+--    says the requester is not the owner. The journal adds onePerson / sector / language,
 --    never a phone or a name.
 --    Warnings that need the written reason to say so (Fable plan 2026-12-05 §4), checked HERE too, not only on
 --    the screen: the request's ICE is already on another CONVERTED request -> the reason must contain "ICE";
---    its e-mail is already an account's e-mail (auth.credentials.email) -> the reason must contain "mail".
+--    its e-mail is already an account's e-mail (auth.credentials.email) -> the reason must contain "e-mail" / "email".
+--    Whole words only (Fable F1).
 --    Otherwise 'reason_must_mention' (nothing made). ICE itself is NOT stored on the company: no company
 --    column holds it (company_legal_details.ice belongs to the Checker-approved legal card).
 -- 5. staff.demo_list (0208, latest) returns the new columns (DROP + CREATE: the row type changes).
@@ -234,6 +236,7 @@ CREATE OR REPLACE FUNCTION staff.create_company_once(p_token_hash text, p_event 
     d_company uuid;
     d_trade text;
     d_lang text;
+    d_is_owner boolean;
     d_ice text;
     d_email text;
     v_sector text;
@@ -256,7 +259,8 @@ CREATE OR REPLACE FUNCTION staff.create_company_once(p_token_hash text, p_event 
       RAISE EXCEPTION 'invalid_input';
     END IF;
     IF p_demo_request IS NOT NULL THEN
-      SELECT d.status, d.company_id, d.trade, d.lang, d.ice, d.email INTO d_status, d_company, d_trade, d_lang, d_ice, d_email
+      SELECT d.status, d.company_id, d.trade, d.lang, d.ice, d.email, d.requester_is_owner
+        INTO d_status, d_company, d_trade, d_lang, d_ice, d_email, d_is_owner
         FROM public.demo_requests d WHERE d.id = p_demo_request FOR UPDATE;
       IF NOT FOUND THEN
         RAISE EXCEPTION 'not_found';
@@ -264,13 +268,15 @@ CREATE OR REPLACE FUNCTION staff.create_company_once(p_token_hash text, p_event 
       IF d_company IS NOT NULL THEN
         RAISE EXCEPTION 'already_converted';
       END IF;
-      -- 1360: a known ICE or e-mail goes through only when the written reason says so
+      -- 1360: a known ICE or e-mail goes through only when the written reason says so, as a WHOLE word (Fable F1:
+      -- the prefilled reason carries the company name, and "Services" / "Office" must not count as "ICE")
       IF EXISTS (SELECT 1 FROM public.demo_requests o WHERE o.ice = d_ice AND o.id <> p_demo_request AND o.company_id IS NOT NULL)
-         AND coalesce(p_reason, '') !~* 'ICE' THEN
+         AND coalesce(p_reason, '') !~* '\mICE\M' THEN
         RAISE EXCEPTION 'reason_must_mention';
       END IF;
-      IF EXISTS (SELECT 1 FROM auth.credentials c WHERE lower(c.email) = d_email)
-         AND coalesce(p_reason, '') !~* 'mail' THEN
+      -- e-mails are stored lower-case on both sides (0156 / 0190 CHECKs): the plain comparison uses the index
+      IF EXISTS (SELECT 1 FROM auth.credentials c WHERE c.email = d_email)
+         AND coalesce(p_reason, '') !~* '\me-?mails?\M' THEN
         RAISE EXCEPTION 'reason_must_mention';
       END IF;
     END IF;
@@ -298,7 +304,9 @@ CREATE OR REPLACE FUNCTION staff.create_company_once(p_token_hash text, p_event 
         PERFORM app.admin_add_company_sector(x.company_id, v_sector);
       END IF;
       IF d_lang IS NOT NULL THEN
-        UPDATE public.users u SET preferred_language = d_lang WHERE u.id = x.owner_user_id;
+        -- the form's language is the requester's: the set-up person when the requester is not the owner (F3)
+        UPDATE public.users u SET preferred_language = d_lang
+         WHERE u.id = CASE WHEN d_is_owner IS FALSE THEN x.admin_user_id ELSE x.owner_user_id END;
       END IF;
       v_at := clock_timestamp();
       UPDATE public.demo_requests d
@@ -385,7 +393,7 @@ CREATE FUNCTION staff._login_company(p_phone text) RETURNS jsonb
   $$;
 
 CREATE FUNCTION staff.demo_review(p_token_hash text, p_id uuid) RETURNS jsonb
-  LANGUAGE plpgsql STABLE SECURITY DEFINER
+  LANGUAGE plpgsql VOLATILE SECURITY DEFINER
   SET search_path = staff, pg_temp
   AS $$
   DECLARE
@@ -404,7 +412,7 @@ CREATE FUNCTION staff.demo_review(p_token_hash text, p_id uuid) RETURNS jsonb
                                             'convertedAt', o.status_at) ORDER BY o.status_at DESC NULLS LAST)
           FROM public.demo_requests o JOIN public.companies co ON co.id = o.company_id
          WHERE o.ice = d.ice AND o.id <> d.id), '[]'::jsonb),
-      'emailOnAccount', EXISTS (SELECT 1 FROM auth.credentials c WHERE lower(c.email) = d.email),
+      'emailOnAccount', EXISTS (SELECT 1 FROM auth.credentials c WHERE c.email = d.email),
       'siblings', coalesce((
         SELECT jsonb_agg(jsonb_build_object('id', s.id, 'createdAt', s.created_at, 'status', s.status, 'companyName', s.company_name,
                                             'sameEmail', s.email = d.email, 'sameIce', s.ice = d.ice,

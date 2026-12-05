@@ -148,3 +148,14 @@
   margin: 0;
   padding-inline-start: var(--mo-s-4);
 }
+.mo-adm-choice {
+  border: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--mo-s-3);
+}
+.mo-adm-choice legend,
+.mo-adm-choice p {
+  flex-basis: 100%;
+}

@@ -128,7 +128,11 @@
     "reviewHelp": "Tout vient de la demande : vérifiez, corrigez si besoin, puis « Créer le compte ». L'entreprise démarre avec 30 jours d'essai.",
     "selfSetup": "Le demandeur installe Mosaid lui-même",
     "selfSetupHelp": "Une seule personne : le propriétaire installe Mosaid et reçoit sa fiche d'accès tout de suite.",
-    "twoPeopleHelp": "Deux personnes : le propriétaire (son accès reste inactif jusqu'à ce que vous lui remettiez sa fiche, après l'avoir rappelé) et la personne qui installe (sa fiche s'affiche tout de suite)."
+    "twoPeopleHelp": "Deux personnes : le propriétaire (son accès reste inactif jusqu'à ce que vous lui remettiez sa fiche, après l'avoir rappelé) et la personne qui installe (sa fiche s'affiche tout de suite).",
+    "isOwnerQuestion": "Le demandeur est-il le gérant ?",
+    "isOwnerHelp": "La demande ne le dit pas : choisissez avant de créer le compte.",
+    "isOwnerYes": "Oui : il est le propriétaire (son nom et son numéro viennent de la demande).",
+    "isOwnerNo": "Non : saisissez le propriétaire après l'avoir rappelé ; le demandeur devient la personne qui installe."
   },
   "sheet": {
     "title": "Fiche d'accès",

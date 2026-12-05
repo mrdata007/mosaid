@@ -260,9 +260,15 @@ describe('convert a demo request', () => {
     expect(w.body).toMatchObject({ admin: { name: 'Hind Aide', phone: '+212522123456' }, outsideVat: true });
   });
 
-  it('an old request without phone: everything else prefilled, only the phone to type; the two-person form still works', async () => {
+  it('an old request (no phone, gérant not asked): Ali answers "gérant ?", then only the phone to type; the two-person form still works', async () => {
     const { user, calls } = renderAdmin(convertRoutes({}), '/demandes');
     const dialog = await openConvert(user);
+    // Fable F2: not pre-ticked as owner when the request does not say so; the button waits for the answer
+    expect(within(dialog).getByText('Le demandeur est-il le gérant ?')).toBeInTheDocument();
+    expect(within(dialog).getByLabelText('Nom du propriétaire')).toHaveValue('');
+    expect(within(dialog).getByLabelText('Le demandeur installe Mosaid lui-même')).not.toBeChecked();
+    expect(within(dialog).getByRole('button', { name: 'Créer le compte' })).toBeDisabled();
+    await user.click(within(dialog).getByRole('radio', { name: 'Oui' }));
     expect(within(dialog).getByLabelText('Nom du propriétaire')).toHaveValue('Salma Essai');
     expect(within(dialog).getByLabelText('Le demandeur installe Mosaid lui-même')).toBeChecked();
     const go = within(dialog).getByRole('button', { name: 'Créer le compte' });
@@ -278,6 +284,40 @@ describe('convert a demo request', () => {
     await screen.findByTestId('access-sheet');
     const w = calls.find((c) => c.method === 'POST' && c.path === `/demo-requests/${DEMO_ID}/convert`)!;
     expect(w.body).toMatchObject({ owner: { phone: '+212661112233' }, admin: { name: 'Salma Idrissi', phone: '+212661234500' } });
+  });
+
+  it('gérant not asked + Ali answers Non: owner fields to type, the requester is the set-up person (two people)', async () => {
+    const { user } = renderAdmin(convertRoutes({ ...FULL, requesterIsOwner: null, complete: false }), '/demandes');
+    const dialog = await openConvert(user);
+    const go = within(dialog).getByRole('button', { name: 'Créer le compte' });
+    expect(go).toBeDisabled();
+    await user.click(within(dialog).getByRole('radio', { name: 'Non' }));
+    expect(within(dialog).getByLabelText('Nom du propriétaire')).toHaveValue('');
+    expect(within(dialog).getByLabelText('Le demandeur installe Mosaid lui-même')).not.toBeChecked();
+    expect(within(dialog).getByLabelText('Nom de la personne qui installe')).toHaveValue('Salma Essai');
+    expect(within(dialog).getByLabelText('Téléphone de la personne qui installe')).toHaveValue('+212661112233');
+    expect(go).toBeDisabled(); // the owner is still to type
+  });
+
+  it('F1: a company name with "Services" does not count as saying ICE; the whole word does', async () => {
+    const r = renderAdmin(
+      convertRoutes(
+        { ...FULL, companyName: 'Atlas Services SARL' },
+        ok({ phoneTaken: null, setupPhoneTaken: null, iceConverted: [{ requestId: NEW_ID, companyId: NEW_ID, companyName: 'Atlas Un', convertedAt: null }], emailOnAccount: false, siblings: [] }),
+      ),
+      '/demandes',
+    );
+    await r.user.click(await screen.findByRole('button', { name: "Créer l'entreprise de Salma Essai" }));
+    const d = await screen.findByRole('dialog');
+    expect(await within(d).findByText(/cet ICE a déjà donné une entreprise/)).toBeInTheDocument();
+    const reason = within(d).getByLabelText('Motif (noté au journal)');
+    expect(reason).toHaveValue('Demande de démo du 19/11/2026 (Atlas Services SARL)');
+    const go = within(d).getByRole('button', { name: 'Créer le compte' });
+    expect(go).toBeDisabled();
+    await r.user.type(reason, ' Office');
+    expect(go).toBeDisabled();
+    await r.user.type(reason, ' : même ICE, second site');
+    expect(go).toBeEnabled();
   });
 
   it('the requester is not the owner: owner fields empty (call-back rule), the requester is the set-up person', async () => {
@@ -351,5 +391,15 @@ describe('phone reading', () => {
     expect(readPhone('+33 6 12 34 56 78')).toBe('+33612345678');
     expect(readPhone('12345')).toBeNull();
     expect(readPhone('')).toBeNull();
+  });
+});
+
+describe('reason guard (1360, Fable F1): whole words only, as in the database', () => {
+  it('ICE / e-mail inside another word never count', async () => {
+    const { saysIce, saysMail } = await import('../companies/CreateCompany');
+    for (const r of ['Atlas Services SARL', 'Office Justice', 'Iceberg', 'Police']) expect(saysIce(r), r).toBe(false);
+    for (const r of ['même ICE', 'ice déjà vu', '(ICE)']) expect(saysIce(r), r).toBe(true);
+    for (const r of ['E-mailing SARL', 'Mailing', 'Hotmail Maroc']) expect(saysMail(r), r).toBe(false);
+    for (const r of ['e-mail du gérant', 'email connu', 'deux emails', 'E-mails']) expect(saysMail(r), r).toBe(true);
   });
 });

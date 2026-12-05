@@ -470,3 +470,60 @@ describe('1360 one-click demo conversion: one person, the file, the warnings', (
     expect(await codeOf(review(randomUUID()))).toBe('not_found');
   });
 });
+
+describe('1360 review fixes (Fable F1, F3, F6)', () => {
+  const createOne = (ev: string, o: { name?: string; owner?: Seat; demo?: string | null; reason?: string } = {}) =>
+    asStaff((q) =>
+      q<{ r: Row }>('SELECT staff.create_company_once($1, $2, $3, $4, NULL, $5, 7, $6, $7) AS r', [
+        adm, ev, o.name ?? 'Seul Revue SARL', JSON.stringify(o.owner ?? { name: 'Omar Revue', phone: phone() }), pwHash(), o.demo ?? null, o.reason ?? REASON,
+      ]),
+    ).then((r) => r[0]!.r);
+  const setFile = (id: string, extra: Record<string, unknown>) =>
+    t.db.query(`UPDATE public.demo_requests SET ${Object.keys(extra).map((k, i) => `${k} = $${i + 2}`).join(', ')} WHERE id = $1`, [id, ...Object.values(extra)]);
+
+  it('F1: a company name holding "ice" / "mail" inside a word never satisfies the guard; the whole word does', async () => {
+    const first = await prospect('Atlas');
+    await createOne(randomUUID(), { name: 'Atlas Un', demo: first });
+    const ice = (await t.db.query<{ ice: string }>('SELECT ice FROM public.demo_requests WHERE id = $1', [first]))[0]!.ice;
+    const second = await prospect('AtlasBis');
+    await setFile(second, { ice, company_name: 'Atlas Services SARL' });
+    for (const reason of ['Demande de démo du 05/12/2026 (Atlas Services SARL)', 'Demande de démo du 05/12/2026 (Office Justice Iceberg)']) {
+      expect(await codeOf(createOne(randomUUID(), { name: 'Atlas Services SARL', demo: second, reason })), reason).toBe('reason_must_mention');
+    }
+    expect(await companiesNamed('Atlas Services SARL')).toBe(0);
+
+    const mailer = await prospect('Courrier');
+    const email = (await t.db.query<{ email: string }>('SELECT email FROM public.demo_requests WHERE id = $1', [mailer]))[0]!.email;
+    const other = await createOne(randomUUID(), { name: 'Compte Courrier' });
+    await t.db.query('UPDATE auth.credentials SET email = $1 WHERE user_id = $2', [email, other.ownerUserId]);
+    const bad = 'Demande de démo du 05/12/2026 (Office Mailing SARL)';
+    expect(await codeOf(createOne(randomUUID(), { name: 'Office Mailing SARL', demo: mailer, reason: bad }))).toBe('reason_must_mention');
+    const good = await createOne(randomUUID(), { name: 'Office Mailing SARL', demo: mailer, reason: `${bad} : email déjà sur un compte, même gérant` });
+    expect(good.companyId).toBeTruthy();
+  });
+
+  it('F3: the form language goes to the set-up person when the requester is not the owner', async () => {
+    const id = await prospect('Employe');
+    await setFile(id, { lang: 'ar', requester_is_owner: false });
+    const r = await create(adm, randomUUID(), { name: 'Langue Employé SARL', demo: id });
+    const langOf = async (u: unknown) => (await t.db.query<{ l: string | null }>('SELECT preferred_language AS l FROM public.users WHERE id = $1', [u]))[0]!.l;
+    expect(await langOf(r.adminUserId)).toBe('ar');
+    expect(await langOf(r.ownerUserId)).toBeNull();
+  });
+
+  it('F6: the one-person owner is on the not-activated list and owner recovery refuses him until he activates; then it works', async () => {
+    const tel = phone();
+    const r = await createOne(randomUUID(), { name: 'Seul Recup SARL', owner: { name: 'Omar Recup', phone: tel } });
+    const sleeping = async () =>
+      (await asStaff((q) => q<{ owner_user_id: string }>('SELECT owner_user_id::text AS owner_user_id FROM staff.owners_not_activated($1, 0)', [adm]))).map((x) => x.owner_user_id);
+    const recover = () =>
+      t.db.query<{ channel: string }>('SELECT channel FROM auth.start_owner_recovery($1, $2, $3, true)', [tel, tokenHash(), tokenHash()]);
+    await t.db.query(`UPDATE auth.credentials SET recovery_channel = 'sms' WHERE user_id = $1`, [r.ownerUserId]);
+    expect(await sleeping()).toContain(r.ownerUserId);
+    expect(await recover()).toEqual([]);
+    // activation = what his first sign-in leaves (0194 app._seat_activated: a device, a PIN or an e-mail): his PIN
+    await t.db.query(`UPDATE auth.credentials SET pin_hash = 'scrypt$h', pin_salt = 's', pin_set_at = now() WHERE user_id = $1`, [r.ownerUserId]);
+    expect(await sleeping()).not.toContain(r.ownerUserId);
+    expect(await recover()).toEqual([{ channel: 'sms' }]);
+  });
+});

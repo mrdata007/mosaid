@@ -403,3 +403,60 @@ describe('1360 one-click demo conversion over HTTP', () => {
     expect(ok.status, ok.raw).toBe(200);
   });
 });
+
+describe('1360 one-person owner over HTTP (Fable F6)', () => {
+  /** A tiny browser on the CUSTOMER API (cookie jar). */
+  class Browser {
+    jar = new Map<string, string>();
+    async post(url: string, payload: object = {}) {
+      const headers: Record<string, string> = { 'x-mosaid-web': '1', origin: 'https://app.test.ma' };
+      if (this.jar.size > 0) headers.cookie = [...this.jar].map(([k, v]) => `${k}=${v}`).join('; ');
+      const res = await customer.inject({ method: 'POST', url, headers, payload });
+      const raw = res.headers['set-cookie'];
+      for (const r of raw === undefined ? [] : Array.isArray(raw) ? raw : [String(raw)]) {
+        const first = r.split(';')[0]!;
+        const i = first.indexOf('=');
+        if (/Max-Age=0\b/i.test(r)) this.jar.delete(first.slice(0, i));
+        else this.jar.set(first.slice(0, i), first.slice(i + 1));
+      }
+      let body: Record<string, unknown> = {};
+      try {
+        body = res.json() as Record<string, unknown>;
+      } catch {
+        body = {};
+      }
+      return { status: res.statusCode, body };
+    }
+  }
+
+  it('replay -> sheet null and nothing more; the owner is on the not-activated list; his sheet goes through set-up to the PIN; then he is off the list', async () => {
+    const tel = phone();
+    const b = body({ companyName: 'Seul Jusqu au PIN', owner: { name: 'Hassan Seul', phone: tel }, admin: null });
+    const r = await createCo(admC, b);
+    expect(r.status, r.raw).toBe(200);
+    const d = dataOf(r);
+    expect(d.adminUserId).toBe(d.ownerUserId);
+    // replay of the same click: same ids, no sheet, no second company
+    const again = await createCo(admC, b);
+    expect(again.status).toBe(200);
+    expect(dataOf(again)).toMatchObject({ companyId: d.companyId, ownerUserId: d.ownerUserId, sheet: null });
+    expect((await t.db.query('SELECT 1 FROM public.companies WHERE name = $1', ['Seul Jusqu au PIN'])).length).toBe(1);
+
+    const sleeping = async () =>
+      ((await call(A.app, 'GET', '/admin/v1/owners-not-activated?days=0', { cookie: lectC })).body.rows as { ownerUserId: string }[]).map((x) => x.ownerUserId);
+    expect(await sleeping()).toContain(d.ownerUserId);
+
+    // the sheet -> set-up (e-mail + own password) -> PIN -> signed in
+    const br = new Browser();
+    expect(await br.post('/v1/web/password/login', { login: d.sheet!.login, password: d.sheet!.temporaryPassword })).toMatchObject({ status: 200, body: { next: 'setup' } });
+    expect(await br.post('/v1/web/setup', { email: 'hassan.seul@exemple.ma', password: 'Trois mots faciles hassan soleil-vert' })).toMatchObject({
+      status: 200,
+      body: { needsPin: true },
+    });
+    expect((await br.post('/v1/web/pin', { pin: '274813' })).status).toBe(200);
+    expect((await br.post('/v1/web/login', { pin: '274813' })).status).toBe(200);
+    expect(await sleeping()).not.toContain(d.ownerUserId);
+    // the temporary password is spent
+    expect((await passwordLogin(d.sheet!.login, d.sheet!.temporaryPassword)).status).toBe(401);
+  });
+});

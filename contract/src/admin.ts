@@ -358,7 +358,7 @@ export const DemoStatus = z.enum(DEMO_STATUSES);
 export const DEMO_TRADES = ['negoce', 'btp', 'atelier', 'services', 'autre'] as const;
 export const DemoTrade = z.enum(DEMO_TRADES);
 
-/** 1360: a request can be converted without typing anything: a phone, and the set-up person known. */
+/** 1360: a request can be converted without typing anything: a phone, the requester says he is the owner, and the set-up person known. */
 export function demoComplete(r: {
   phone: string | null;
   setupSelf: boolean | null;
@@ -366,7 +366,8 @@ export function demoComplete(r: {
   setupPhone: string | null;
   requesterIsOwner: boolean | null;
 }): boolean {
-  if (!r.phone || r.requesterIsOwner === false) return false;
+  // Fable F2: only a request that SAYS the requester is the owner (gérant) can go through without typing
+  if (!r.phone || r.requesterIsOwner !== true) return false;
   return r.setupSelf !== false || (!!r.setupName && !!r.setupPhone);
 }
 
@@ -404,7 +405,7 @@ export const AdminDemoRow = z.strictObject({
   setupSelf: z.boolean().nullable(),
   setupName: z.string().nullable(),
   setupPhone: z.string().nullable(),
-  /** "Vous êtes le gérant ?" null = not asked (treated as yes). false = the owner must be typed (call-back rule). */
+  /** "Vous êtes le gérant ?" null = not asked (the review screen asks Ali Oui / Non). false = the owner must be typed (call-back rule). */
   requesterIsOwner: z.boolean().nullable(),
   /** Ready to convert without typing: a phone, and the set-up person known (himself, or a second name + phone). */
   complete: z.boolean(),

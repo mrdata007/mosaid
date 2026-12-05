@@ -33,6 +33,10 @@ export function readPhone(raw: string): string | null {
 
 const dayFmt = new Intl.DateTimeFormat('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'Africa/Casablanca' });
 
+/** The reason guard, the same whole-word rule as the database (1360, Fable F1). */
+export const saysIce = (r: string) => /\bICE\b/i.test(r);
+export const saysMail = (r: string) => /\be-?mails?\b/i.test(r);
+
 /** "Demande de démo du 19/11/2026 (Essai Travaux SARL)" — the prefilled reason. */
 export function demoReason(d: { createdAt: string; companyName: string }): string {
   const at = new Date(d.createdAt);
@@ -40,11 +44,12 @@ export function demoReason(d: { createdAt: string; companyName: string }): strin
   return `Demande de démo du ${day} (${d.companyName})`;
 }
 
-/** The form's starting values from a request (1360). */
-export function demoPrefill(d: DemoSource) {
+/** The form's starting values from a request (1360), for an answer to "is the requester the owner?" (Fable F2:
+ * one person only when he IS the owner; null = not answered yet: the fields wait for Ali's Oui / Non). */
+export function demoPrefill(d: DemoSource, isOwner: boolean | null) {
   const requester = `${d.firstName} ${d.lastName}`.trim();
-  const isOwner = (d.requesterIsOwner ?? null) !== false;
   const setupSelf = (d.setupSelf ?? null) !== false;
+  if (isOwner === null) return { ownerName: '', ownerPhone: '', onePerson: false, adminName: '', adminPhone: '' };
   if (!isOwner) {
     // the requester is not the owner: he is the set-up person; the owner is typed after the call-back
     return { ownerName: '', ownerPhone: '', onePerson: false, adminName: requester, adminPhone: d.phone ?? '' };
@@ -135,7 +140,8 @@ export function CreateCompanyDialog({ demo, onClose, onCreated }: { demo?: DemoS
   const s = useAdminSession();
   const navigate = useNavigate();
   const ids = useId();
-  const start = demo ? demoPrefill(demo) : null;
+  const [isOwner, setIsOwner] = useState<boolean | null>(demo ? (demo.requesterIsOwner ?? null) : true);
+  const start = demo ? demoPrefill(demo, demo.requesterIsOwner ?? null) : null;
   const [name, setName] = useState(demo?.companyName ?? '');
   const [ownerName, setOwnerName] = useState(start?.ownerName ?? '');
   const [ownerPhone, setOwnerPhone] = useState(start?.ownerPhone ?? '');
@@ -178,7 +184,20 @@ export function CreateCompanyDialog({ demo, onClose, onCreated }: { demo?: DemoS
       (!!review.setupPhoneTaken && !onePerson && !!demo?.setupPhone && adminRead === demo.setupPhone));
   const needIce = !!review && review.iceConverted.length > 0;
   const needMail = !!review && review.emailOnAccount;
-  const ready = name.trim().length >= 1 && name.trim().length <= 120 && seatsOk && !blocked;
+  const ready = name.trim().length >= 1 && name.trim().length <= 120 && seatsOk && !blocked && isOwner !== null;
+
+  /** Ali's answer to "is the requester the owner?" when the request did not say: the fields follow it. */
+  function chooseOwner(v: boolean) {
+    if (!demo) return;
+    const p = demoPrefill(demo, v);
+    setIsOwner(v);
+    setOwnerName(p.ownerName);
+    setOwnerPhone(p.ownerPhone);
+    setOnePerson(p.onePerson);
+    setAdminName(p.adminName);
+    setPhone(p.adminPhone);
+  }
+  const askOwner = !!demo && (demo.requesterIsOwner ?? null) === null;
 
   async function send(reason: string) {
     if (sending.current) return; // one write per click (a double click sends nothing more)
@@ -213,7 +232,7 @@ export function CreateCompanyDialog({ demo, onClose, onCreated }: { demo?: DemoS
         ? {
             initialReason: demoReason(demo),
             confirmLabel: t('onboarding.createAccount'),
-            reasonCheck: (r: string) => (!needIce || /ICE/i.test(r)) && (!needMail || /mail/i.test(r)),
+            reasonCheck: (r: string) => (!needIce || saysIce(r)) && (!needMail || saysMail(r)),
           }
         : {})}
     >
@@ -231,6 +250,20 @@ export function CreateCompanyDialog({ demo, onClose, onCreated }: { demo?: DemoS
         </>
       )}
       <TextField id={`${ids}-n`} label={t('onboarding.companyName')} value={name} onChange={setName} max={120} />
+      {askOwner && (
+        <fieldset className="mo-auth__field mo-adm-choice">
+          <legend>{t('onboarding.isOwnerQuestion')}</legend>
+          <label className="mo-adm-check">
+            <input type="radio" name={`${ids}-owner`} checked={isOwner === true} onChange={() => chooseOwner(true)} />
+            {t('common.yes')}
+          </label>
+          <label className="mo-adm-check">
+            <input type="radio" name={`${ids}-owner`} checked={isOwner === false} onChange={() => chooseOwner(false)} />
+            {t('common.no')}
+          </label>
+          <p className="mo-adm-reason__help">{isOwner === null ? t('onboarding.isOwnerHelp') : isOwner ? t('onboarding.isOwnerYes') : t('onboarding.isOwnerNo')}</p>
+        </fieldset>
+      )}
       <TextField id={`${ids}-on`} label={t('onboarding.ownerName')} value={ownerName} onChange={setOwnerName} max={80} />
       <PhoneField id={`${ids}-op`} label={t('onboarding.ownerPhone')} hint={t('onboarding.ownerPhoneHint')} value={ownerPhone} onChange={setOwnerPhone} />
       {demo && (
