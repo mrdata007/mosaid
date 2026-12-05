@@ -1,0 +1,302 @@
+{
+ "schema": 1,
+ "key": "peinture",
+ "version": 1,
+ "name": {
+  "fr": "Peinture",
+  "ar": "الصباغة"
+ },
+ "description": {
+  "fr": "Préparation, sous-couche, couches de finition (rendement en m² par litre, pots arrondis), application, échafaudage, petites fournitures.",
+  "ar": "التحضير، الطبقة التحتية، طبقات التشطيب (المردودية بالمتر المربع للتر، تقريب عدد العلب)، التطبيق، السقالات، مستلزمات صغيرة."
+ },
+ "picture": "peinture",
+ "industries": [
+  "peinture",
+  "btp_second_oeuvre"
+ ],
+ "variables": [
+  {
+   "key": "perimetre",
+   "label": {
+    "fr": "Périmètre des murs",
+    "ar": "محيط الجدران"
+   },
+   "unit": "m",
+   "default": null,
+   "min": "0"
+  },
+  {
+   "key": "hauteur",
+   "label": {
+    "fr": "Hauteur sous plafond",
+    "ar": "ارتفاع السقف"
+   },
+   "unit": "m",
+   "default": "2.5",
+   "min": "0"
+  },
+  {
+   "key": "ouvertures",
+   "label": {
+    "fr": "Portes et fenêtres à retirer",
+    "ar": "الأبواب والنوافذ المراد خصمها"
+   },
+   "unit": "m²",
+   "default": "0",
+   "min": "0"
+  },
+  {
+   "key": "surface_plafond",
+   "label": {
+    "fr": "Surface des plafonds",
+    "ar": "مساحة الأسقف"
+   },
+   "unit": "m²",
+   "default": "0",
+   "min": "0"
+  },
+  {
+   "key": "couches",
+   "label": {
+    "fr": "Couches de finition",
+    "ar": "طبقات التشطيب"
+   },
+   "unit": "couches",
+   "default": "2",
+   "min": "1"
+  }
+ ],
+ "rates": [
+  {
+   "key": "preparation_m2",
+   "kind": "labour",
+   "label": {
+    "fr": "Préparation des supports",
+    "ar": "تحضير الأسطح"
+   },
+   "unit": "m²"
+  },
+  {
+   "key": "sous_couche_l",
+   "kind": "material",
+   "label": {
+    "fr": "Sous-couche",
+    "ar": "طبقة الأساس"
+   },
+   "unit": "L"
+  },
+  {
+   "key": "peinture_l",
+   "kind": "material",
+   "label": {
+    "fr": "Peinture de finition",
+    "ar": "دهان التشطيب"
+   },
+   "unit": "L"
+  },
+  {
+   "key": "application_m2",
+   "kind": "labour",
+   "label": {
+    "fr": "Application (par m² et par couche)",
+    "ar": "التطبيق (للمتر المربع ولكل طبقة)"
+   },
+   "unit": "m²"
+  },
+  {
+   "key": "echafaudage_j",
+   "kind": "machine",
+   "label": {
+    "fr": "Échafaudage",
+    "ar": "السقالات"
+   },
+   "unit": "j"
+  }
+ ],
+ "groups": [],
+ "sections": [
+  {
+   "key": "preparation",
+   "title": {
+    "fr": "Préparation",
+    "ar": "التحضير"
+   },
+   "mode": "lines",
+   "customerMode": "merged",
+   "lines": [
+    {
+     "key": "preparation",
+     "kind": "labour",
+     "label": {
+      "fr": "Préparation (surface à peindre)",
+      "ar": "التحضير (المساحة المراد صباغتها)"
+     },
+     "unit": "m²",
+     "formula": "perimetre * hauteur - ouvertures + surface_plafond",
+     "rate": "preparation_m2",
+     "publishes": "surface_peinture"
+    }
+   ]
+  },
+  {
+   "key": "peinture",
+   "title": {
+    "fr": "Peinture",
+    "ar": "الدهان"
+   },
+   "mode": "lines",
+   "customerMode": "merged",
+   "lines": [
+    {
+     "key": "sous_couche",
+     "kind": "material",
+     "label": {
+      "fr": "Sous-couche",
+      "ar": "طبقة الأساس"
+     },
+     "unit": "L",
+     "formula": "surface_peinture * couches_sous_couche / ref.rendement_m2_l",
+     "wasteBp": 1000,
+     "step": "5",
+     "library": "paint_coverage",
+     "libraryRow": "ACRYL_INT",
+     "rate": "sous_couche_l",
+     "inputs": [
+      {
+       "key": "couches_sous_couche",
+       "label": {
+        "fr": "Couches de sous-couche",
+        "ar": "عدد طبقات الأساس"
+       },
+       "unit": "couches",
+       "default": "0"
+      }
+     ]
+    },
+    {
+     "key": "finition",
+     "kind": "material",
+     "label": {
+      "fr": "Peinture de finition (pots de 5 L)",
+      "ar": "دهان التشطيب (علب 5 لتر)"
+     },
+     "unit": "L",
+     "formula": "surface_peinture * couches / ref.rendement_m2_l",
+     "wasteBp": 1000,
+     "step": "5",
+     "library": "paint_coverage",
+     "libraryRow": "ACRYL_INT",
+     "rate": "peinture_l"
+    },
+    {
+     "key": "fournitures",
+     "kind": "percent",
+     "costCategory": "material",
+     "label": {
+      "fr": "Petites fournitures (% de la peinture)",
+      "ar": "مستلزمات صغيرة (% من الدهان)"
+     },
+     "percentBase": {
+      "scope": "section",
+      "categories": [
+       "material"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "key": "application",
+   "title": {
+    "fr": "Application",
+    "ar": "التطبيق"
+   },
+   "mode": "lines",
+   "customerMode": "merged",
+   "lines": [
+    {
+     "key": "application",
+     "kind": "labour",
+     "label": {
+      "fr": "Application (m² par couche)",
+      "ar": "التطبيق (م² لكل طبقة)"
+     },
+     "unit": "m²",
+     "formula": "surface_peinture * (couches + couches_sous_couche)",
+     "rate": "application_m2",
+     "inputs": [
+      {
+       "key": "couches_sous_couche",
+       "label": {
+        "fr": "Couches de sous-couche",
+        "ar": "عدد طبقات الأساس"
+       },
+       "unit": "couches",
+       "default": "0"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "key": "echafaudage",
+   "title": {
+    "fr": "Échafaudage",
+    "ar": "السقالات"
+   },
+   "mode": "lines",
+   "customerMode": "merged",
+   "lines": [
+    {
+     "key": "echafaudage",
+     "kind": "machine",
+     "label": {
+      "fr": "Échafaudage (jours)",
+      "ar": "السقالات (أيام)"
+     },
+     "unit": "j",
+     "qty": "0",
+     "rate": "echafaudage_j"
+    }
+   ]
+  },
+  {
+   "key": "frais",
+   "title": {
+    "fr": "Frais",
+    "ar": "المصاريف"
+   },
+   "mode": "lines",
+   "customerMode": "merged",
+   "lines": [
+    {
+     "key": "frais_generaux",
+     "kind": "percent",
+     "costCategory": "overhead",
+     "label": {
+      "fr": "Frais généraux (%)",
+      "ar": "المصاريف العامة (%)"
+     },
+     "percentBase": {
+      "scope": "before",
+      "categories": []
+     }
+    }
+   ]
+  }
+ ],
+ "customer": {
+  "mode": "one_line",
+  "label": {
+   "fr": "Travaux de peinture, fourniture et pose",
+   "ar": "أشغال الصباغة، توريد وتنفيذ"
+  },
+  "unit": "m²",
+  "qtyFrom": "surface_peinture"
+ },
+ "keyUnit": {
+  "unit": "m²",
+  "from": "surface_peinture"
+ }
+}

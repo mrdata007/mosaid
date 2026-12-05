@@ -248,3 +248,27 @@
   .o-calc-compare-pick { grid-template-columns: 1fr; }
   .o-calc-whatif__input { inline-size: 88px; }
 }
+
+/* Tile pictures (data-picture of a template): one inline outline icon per template, drawn with a mask in the primary colour
+   so they follow the theme and dark mode; no external asset. A template with no entry here shows the plain box. */
+.o-calc-tile__pic {
+  display: grid;
+  place-items: center;
+}
+.o-calc-tile__pic::before {
+  content: '';
+  inline-size: 26px;
+  block-size: 26px;
+  background: var(--o-color-primary);
+  mask: var(--o-calc-pic, none) center / contain no-repeat;
+}
+.o-calc-tile__pic[data-picture='libre'] { --o-calc-pic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 20l1-4L16 5l3 3L8 19z'/%3E%3Cpath d='M14 7l3 3'/%3E%3C/svg%3E"); }
+.o-calc-tile__pic[data-picture='btp'] { --o-calc-pic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='5' y='3' width='14' height='18'/%3E%3Cpath d='M9 7h2M13 7h2M9 11h2M13 11h2M9 15h2M13 15h2'/%3E%3C/svg%3E"); }
+.o-calc-tile__pic[data-picture='negoce'] { --o-calc-pic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 8l9-5 9 5v9l-9 5-9-5z'/%3E%3Cpath d='M3 8l9 5 9-5M12 13v9'/%3E%3C/svg%3E"); }
+.o-calc-tile__pic[data-picture='atelier'] { --o-calc-pic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='3.5'/%3E%3Cpath d='M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1'/%3E%3C/svg%3E"); }
+.o-calc-tile__pic[data-picture='services'] { --o-calc-pic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='8' r='3.5'/%3E%3Cpath d='M5 21c0-4 3-6.5 7-6.5s7 2.5 7 6.5'/%3E%3C/svg%3E"); }
+.o-calc-tile__pic[data-picture='charpente'] { --o-calc-pic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 4h12M6 20h12M12 4v16'/%3E%3C/svg%3E"); }
+.o-calc-tile__pic[data-picture='second_oeuvre'] { --o-calc-pic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='3' width='8' height='8'/%3E%3Crect x='13' y='3' width='8' height='8'/%3E%3Crect x='3' y='13' width='8' height='8'/%3E%3Crect x='13' y='13' width='8' height='8'/%3E%3C/svg%3E"); }
+.o-calc-tile__pic[data-picture='peinture'] { --o-calc-pic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='4' y='3' width='14' height='6'/%3E%3Cpath d='M18 6h2v5h-8v4'/%3E%3Crect x='10' y='15' width='4' height='6'/%3E%3C/svg%3E"); }
+.o-calc-tile__pic[data-picture='menuiserie'] { --o-calc-pic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='4' y='3' width='16' height='18'/%3E%3Cpath d='M12 3v18M4 12h16'/%3E%3C/svg%3E"); }
+.o-calc-tile__pic[data-picture='transport'] { --o-calc-pic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2 6h12v10H2zM14 9h4l4 3v4h-8'/%3E%3Ccircle cx='7' cy='18' r='2'/%3E%3Ccircle cx='17' cy='18' r='2'/%3E%3C/svg%3E"); }

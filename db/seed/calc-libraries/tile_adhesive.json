@@ -1,0 +1,45 @@
+{
+ "key": "tile_adhesive",
+ "name": {
+  "fr": "Colle à carrelage (consommation par m²)",
+  "ar": "غراء البلاط (الاستهلاك للمتر المربع)"
+ },
+ "columns": [
+  {
+   "key": "kg_m2",
+   "label_fr": "Consommation de colle",
+   "label_ar": "استهلاك الغراء",
+   "unit": "kg/m²"
+  }
+ ],
+ "source": "Parexlanko, fiche produit « Colle carrelage sol et mur intérieur » (distribuée par Castorama, code article 442569, GENCOD 3454974425692, https://media.castorama.fr/is/content/Castorama/3454974425692_ran_fr_cfpdf, consultée le 2026-12-05), rubrique CONSOMMATION : simple encollage, peigne à dents carrées de 6 mm : 3,5 kg/m² ; peigne à dents carrées de 9 mm : 4,5 kg/m² ; double encollage, peigne de 9 mm : 6 à 7 kg/m² (valeur retenue 6,5 = milieu de la fourchette publiée). Conditionnements publiés : 25 kg, 10 kg, 5 kg.",
+ "rows": [
+  {
+   "code": "PEIGNE_6",
+   "family": "COLLE",
+   "labelFr": "Peigne à dents carrées 6 mm, simple encollage",
+   "labelAr": "مشط بأسنان مربعة 6 مم، لصق بسيط",
+   "values": {
+    "kg_m2": "3.5"
+   }
+  },
+  {
+   "code": "PEIGNE_9",
+   "family": "COLLE",
+   "labelFr": "Peigne à dents carrées 9 mm, simple encollage",
+   "labelAr": "مشط بأسنان مربعة 9 مم، لصق بسيط",
+   "values": {
+    "kg_m2": "4.5"
+   }
+  },
+  {
+   "code": "PEIGNE_9_DOUBLE",
+   "family": "COLLE",
+   "labelFr": "Peigne 9 mm, double encollage (milieu de 6 à 7)",
+   "labelAr": "مشط 9 مم، لصق مزدوج (وسط 6 إلى 7)",
+   "values": {
+    "kg_m2": "6.5"
+   }
+  }
+ ]
+}
