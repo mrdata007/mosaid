@@ -43,22 +43,23 @@ LANGUAGE sql STABLE SET search_path = app,public,pg_temp AS $$
      count(*) FILTER (WHERE h.priority=1) DESC,count(*) DESC,max(h.d) DESC,h.supplier_id LIMIT 1
 $$;
 
--- The buyer can resolve a free material to its catalogue article and choose a supplier.
--- All quantities and available stock are recomputed by the database, including before creation.
+-- The buyer can resolve a free material to its catalogue article and choose a supplier, or say
+-- « je n'achète pas cette ligne » (skip): a skipped line buys 0, takes no shared stock and never
+-- blocks the other orders. All quantities and available stock are recomputed by the database.
 CREATE FUNCTION app._calc_purchase_needs(p_id uuid,p_choices jsonb,p_project uuid)
 RETURNS TABLE(line_id uuid,kind text,label text,item_id uuid,unit_id uuid,unit text,required_qty numeric,
-              available_qty numeric,buy_qty numeric,supplier_id uuid,unit_price_ht bigint,vat_rate integer)
+              available_qty numeric,buy_qty numeric,supplier_id uuid,unit_price_ht bigint,vat_rate integer,skipped boolean)
 LANGUAGE sql STABLE SET search_path = app,public,pg_temp AS $$
   WITH choices AS (
-    SELECT * FROM jsonb_to_recordset(p_choices) AS z("lineId" uuid,"itemId" uuid,"supplierId" uuid,"unitPriceHtCentimes" bigint,"vatRateBp" integer)
+    SELECT * FROM jsonb_to_recordset(p_choices) AS z("lineId" uuid,"itemId" uuid,"supplierId" uuid,"unitPriceHtCentimes" bigint,"vatRateBp" integer,"skip" boolean)
   ), source AS (
     SELECT l.id,l.kind,l.label,coalesce(l.item_id,z."itemId") AS item_id,l.unit,l.cost_source_ref,
            round(l.qty * CASE WHEN s.mode='per_unit' THEN s.qty ELSE 1 END,3) AS qty,
            l.unit_cost_centimes,l.cost_basis,s.position AS sp,l.position AS lp,
-           z."supplierId",z."unitPriceHtCentimes",z."vatRateBp"
+           z."supplierId",z."unitPriceHtCentimes",z."vatRateBp",coalesce(z."skip",false) AS skipped
       FROM public.calc_lines l JOIN public.calc_sections s ON s.id=l.section_id LEFT JOIN choices z ON z."lineId"=l.id
      WHERE l.company_id=app.current_company_id() AND l.estimate_id=p_id AND l.kind IN ('material','subcontract')
-       AND l.cost_source IS DISTINCT FROM 'factory' AND l.qty>0 AND (s.mode <> 'per_unit' OR s.qty>0)
+       AND l.factory_product_id IS NULL AND l.qty>0 AND (s.mode <> 'per_unit' OR s.qty>0)
   ), units AS (
     SELECT l.*,i.base_unit_id,u.code,CASE WHEN l.kind='material' THEN app._calc_unit_factor(i.id,l.unit) ELSE 1 END AS factor
       FROM source l LEFT JOIN public.items i ON i.company_id=app.current_company_id() AND i.id=l.item_id AND i.active
@@ -72,17 +73,18 @@ LANGUAGE sql STABLE SET search_path = app,public,pg_temp AS $$
             AND NOT (b.location_id=ANY(app.hidden_stock_locations()))),0)) ELSE 0 END AS on_hand
       FROM units l
   ), apportioned AS (
-    SELECT n.*,greatest(0,n.on_hand-coalesce(sum(n.required) OVER (PARTITION BY n.kind,n.item_id ORDER BY n.sp,n.lp,n.id
+    SELECT n.*,greatest(0,n.on_hand-coalesce(sum(CASE WHEN n.skipped THEN 0 ELSE n.required END) OVER (PARTITION BY n.kind,n.item_id ORDER BY n.sp,n.lp,n.id
                ROWS BETWEEN UNBOUNDED PRECEDING AND 1 PRECEDING),0)) AS available
       FROM need n
   )
   SELECT n.id,n.kind,n.label,CASE WHEN n.kind='material' THEN n.item_id END,
          CASE WHEN n.kind='material' THEN n.base_unit_id END,CASE WHEN n.kind='material' THEN coalesce(n.code,n.unit) ELSE n.unit END,
-         n.required,least(n.required,n.available),CASE WHEN n.required IS NOT NULL THEN greatest(n.required-n.available,0) END,
+         n.required,least(n.required,n.available),
+         CASE WHEN n.skipped THEN 0 WHEN n.required IS NOT NULL THEN greatest(n.required-n.available,0) END,
          coalesce(n."supplierId",app._calc_usual_supplier(n.item_id,n.cost_source_ref)),
          coalesce(n."unitPriceHtCentimes",CASE WHEN (SELECT c.cost_basis FROM public.companies c WHERE c.id=app.current_company_id())='ht'
            THEN round(n.unit_cost_centimes::numeric / n.cost_basis / nullif(n.factor,0))::bigint END),
-         n."vatRateBp"
+         n."vatRateBp",n.skipped
     FROM apportioned n ORDER BY n.sp,n.lp,n.id
 $$;
 
@@ -101,7 +103,7 @@ BEGIN
        FROM public.calc_purchase_links k WHERE k.company_id=q.company_id AND k.estimate_id=p_id),'[]'::jsonb),
     'lines',coalesce((SELECT jsonb_agg(jsonb_build_object('lineId',n.line_id,'kind',n.kind,'label',n.label,'itemId',n.item_id,'unit',n.unit,
          'requiredQty',trim_scale(n.required_qty)::text,'availableQty',trim_scale(n.available_qty)::text,'buyQty',trim_scale(n.buy_qty)::text,
-         'supplierId',n.supplier_id,'supplierName',(SELECT s.name FROM public.suppliers s WHERE s.company_id=q.company_id AND s.id=n.supplier_id),'unitPriceHtCentimes',n.unit_price_ht,'vatRateBp',n.vat_rate))
+         'supplierId',n.supplier_id,'supplierName',(SELECT s.name FROM public.suppliers s WHERE s.company_id=q.company_id AND s.id=n.supplier_id),'unitPriceHtCentimes',n.unit_price_ht,'vatRateBp',n.vat_rate,'skipped',n.skipped))
        FROM app._calc_purchase_needs(p_id,p_choices,coalesce(p,p_project)) n),'[]'::jsonb));
 END $$;
 

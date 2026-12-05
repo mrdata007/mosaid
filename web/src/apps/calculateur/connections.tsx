@@ -108,17 +108,19 @@ function PurchaseRow({ row, choice, change }: { row: PurchaseLine; choice?: Purc
   const [supplierName, setSupplierName] = useState('');
   const [itemText, setItemText] = useState('');
   const [changeSupplier, setChangeSupplier] = useState(false);
-  const missingItem = row.kind === 'material' && !row.itemId;
+  const skipped = choice?.skip ?? row.skipped;
+  const missingItem = row.kind === 'material' && !row.itemId && !skipped;
   const matches = useOp(calcItems, { search: itemText, limit: 10 }, { enabled: missingItem && itemText.length > 0 });
   const supplierId = choice?.supplierId ?? row.supplierId;
   const price = choice?.unitPriceHtCentimes ?? row.unitPriceHtCentimes;
   const vat = choice?.vatRateBp ?? row.vatRateBp;
   return <fieldset><legend>{row.label}</legend>
     <p>{t('bridge.quantities', { need: qtyShow(row.requiredQty), available: qtyShow(row.availableQty), buy: qtyShow(row.buyQty), unit: row.unit ?? '' })}</p>
+    <label><input type="checkbox" checked={skipped} onChange={ev => change({ skip: ev.target.checked })} /> {t('bridge.skip')}</label>
     {missingItem && <label>{t('bridge.item')} <input type="search" value={itemText} onChange={ev => setItemText(ev.target.value)} />
       {matches.data?.map(i => <button type="button" className="o-btn" key={i.id} onClick={() => change({ itemId: i.id })}>{i.name}</button>)}</label>}
-    {row.buyQty === null && !missingItem && <p role="alert">{t('bridge.unknownUnit')}</p>}
-    {row.buyQty !== '0' && <>
+    {row.buyQty === null && !missingItem && !skipped && <p role="alert">{t('bridge.unknownUnit')}</p>}
+    {row.buyQty !== '0' && !skipped && <>
       {supplierId && !changeSupplier
         ? <button type="button" className="o-btn" onClick={() => setChangeSupplier(true)}>{t('bridge.changeSupplier', { name: supplierName || row.supplierName })}</button>
         : <PartnerPicker side="supplier" text={text} onText={setText} onPick={s => { setSupplierName(s.name); setChangeSupplier(false); change({ supplierId: s.id }); }}
@@ -137,23 +139,25 @@ function PurchaseRow({ row, choice, change }: { row: PurchaseLine; choice?: Purc
   </fieldset>;
 }
 
-function Purchases({ id }: { id: string }) {
+export function Purchases({ id }: { id: string }) {
   const { t } = useTranslation('calc');
   const [choices, setChoices] = useState<Record<string, PurchaseEdit>>({});
   const [selectedProject, setProject] = useState('');
   const [created, setCreated] = useState<string[] | null>(null);
-  const mappedItems = Object.values(choices).filter(c => c.itemId).map(c => ({ lineId: c.lineId, itemId: c.itemId }));
-  const plan = useOp(purchaseOrdersCalcPlan, { id, choices: mappedItems, projectId: selectedProject || null });
+  // Article and skip choices change the quantities (shared stock), so the plan is recomputed with them.
+  const planChoices = Object.values(choices).filter(c => c.itemId || c.skip).map(c => ({ lineId: c.lineId, itemId: c.itemId, skip: c.skip }));
+  const plan = useOp(purchaseOrdersCalcPlan, { id, choices: planChoices, projectId: selectedProject || null }, { keepPrevious: true });
   const client = useApiClient();
   const write = useCalcWrite(bridgeQueries);
   if (plan.isPending) return <Loading rows={3} />;
   if (plan.isError) return <ErrorState error={plan.error} />;
   const orders = created ?? plan.data.orders;
   if (orders.length > 0) return <ul>{orders.map((po,i) => <li key={po}><Link to={'/a/achats/demandes/' + po}>{t('bridge.viewOrder', { n: i + 1 })}</Link></li>)}</ul>;
-  if (created || !plan.data.lines.length || plan.data.lines.every(l => l.buyQty === '0')) return <p>{t('bridge.nothingToBuy')}</p>;
-  const ready = plan.data.lines.every(row => {
+  if (created || !plan.data.lines.length || plan.data.lines.every(l => l.buyQty === '0' && !l.skipped)) return <p>{t('bridge.nothingToBuy')}</p>;
+  const skipped = (row: PurchaseLine) => choices[row.lineId]?.skip ?? row.skipped;
+  const ready = plan.data.lines.some(row => row.buyQty !== '0' && !skipped(row)) && plan.data.lines.every(row => {
     const edit = choices[row.lineId];
-    return row.buyQty === '0' || (row.buyQty !== null && (row.kind === 'subcontract' || !!row.itemId)
+    return row.buyQty === '0' || skipped(row) || (row.buyQty !== null && (row.kind === 'subcontract' || !!row.itemId)
       && !!(edit?.supplierId ?? row.supplierId) && !edit?.invalidPrice && !edit?.invalidVat
       && (edit?.unitPriceHtCentimes ?? row.unitPriceHtCentimes) !== null && (edit?.vatRateBp ?? row.vatRateBp) !== null);
   });
@@ -163,7 +167,7 @@ function Purchases({ id }: { id: string }) {
     {plan.data.lines.map(row => <PurchaseRow key={row.lineId} row={row} choice={choices[row.lineId]}
       change={v => setChoices(prev => ({ ...prev, [row.lineId]: { ...prev[row.lineId], lineId: row.lineId, ...v } }))} />)}
     <button type="button" className="o-btn o-btn--primary" disabled={write.busy || !ready || !(selectedProject || plan.data.projectId)} onClick={async () => {
-      const result = await write.run(() => client.callOp(purchaseOrdersCreateFromCalc, { id, projectId: plan.data.projectId ?? selectedProject, choices: Object.values(choices).map(({ lineId, itemId, supplierId, unitPriceHtCentimes, vatRateBp }) => ({ lineId, itemId, supplierId, unitPriceHtCentimes, vatRateBp })) }));
+      const result = await write.run(() => client.callOp(purchaseOrdersCreateFromCalc, { id, projectId: plan.data.projectId ?? selectedProject, choices: Object.values(choices).map(({ lineId, itemId, supplierId, unitPriceHtCentimes, vatRateBp, skip }) => ({ lineId, itemId, supplierId, unitPriceHtCentimes, vatRateBp, skip })) }));
       if (result) setCreated(result.ids);
     }}>{t('bridge.createDrafts')}</button>
     <Refusal code={write.refusal} />

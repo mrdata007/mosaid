@@ -231,7 +231,8 @@
     "percent_skips_per_unit": "Frais « tout ce qui précède » : les ouvrages au prix unitaire avant cette ligne ne sont pas comptés"
   },
   "errors": {
-    "calc_budget_not_empty": "Ce projet contient déjà des lignes de budget. Choisissez un projet brouillon au budget vide.",
+    "calc_budget_not_empty": "Ce projet contient déjà des lignes de budget ou des lots. Choisissez un projet brouillon au budget vide et sans lot.",
+    "calc_unallocated_cost": "Des coûts ne sont rattachés à aucun prix du bordereau. Mettez-les dans un prix ou en pourcentage dans chaque prix.",
     "calc_group_sections": "Regroupez d’abord les sections du calcul en 60 lots maximum.",
     "calc_unit_unknown": "L’unité de cette ligne ne correspond pas à une unité du produit.",
     "calc_purchase_incomplete": "Renseignez l’article, le fournisseur, le prix HT et la TVA des lignes à acheter.",
@@ -371,6 +372,7 @@
     "unitPrice": "Prix d’achat unitaire HT (DH)",
     "vat": "TVA (%)",
     "viewOrder": "Ouvrir la commande {{n}}",
+    "skip": "Ne pas acheter cette ligne",
     "nothingToBuy": "Aucun achat à préparer pour ce calcul.",
     "purchaseHelp": "Vérifiez le fournisseur, le prix HT et la TVA de chaque achat. Les prix proposés viennent du calcul figé. Les commandes seront enregistrées en brouillon.",
     "createDrafts": "Créer les commandes brouillon",

@@ -2,7 +2,7 @@
 -- A bridge holds identities only. Acceptance, freezing and later actuals belong to Projets.
 ALTER TABLE public.calc_lines ADD UNIQUE (company_id, id);
 ALTER TABLE public.project_budget_lines
-  ADD COLUMN cost_sub_kind text CHECK (cost_sub_kind IN ('material','labour','subcontract','equipment','transport','overhead','other')),
+  ADD COLUMN cost_sub_kind text CHECK (cost_sub_kind IN ('material','labour','subcontract','equipment','transport','overhead','risk','other')),
   ADD COLUMN calc_line_id uuid,
   ADD FOREIGN KEY (company_id, calc_line_id) REFERENCES public.calc_lines (company_id, id);
 CREATE UNIQUE INDEX project_budget_calc_line_uq ON public.project_budget_lines (calc_line_id) WHERE calc_line_id IS NOT NULL;
@@ -141,6 +141,10 @@ BEGIN
   UPDATE public.projects SET customer_id = q.customer_id WHERE company_id = c AND id = v_project AND customer_id IS NULL;
   -- Preserve a hand-entered draft budget. Appending it would double-count the accepted estimate.
   IF EXISTS (SELECT 1 FROM public.project_budget_lines b WHERE b.project_id = v_project) THEN
+    RAISE EXCEPTION 'calc_budget_not_empty';
+  END IF;
+  -- Same rule for the lot plan: seeded lots beside typed ones would count the job twice.
+  IF p_site AND EXISTS (SELECT 1 FROM public.project_lots l WHERE l.company_id = c AND l.project_id = v_project) THEN
     RAISE EXCEPTION 'calc_budget_not_empty';
   END IF;
   SELECT EXISTS(SELECT 1 FROM public.chantiers WHERE company_id = c AND project_id = v_project) INTO v_is_site;

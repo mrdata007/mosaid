@@ -48,7 +48,9 @@ BEGIN
       (5,'transport',(act#>>'{otherByKind,transport}')::bigint),
       -- Projets records no separate overhead actual. Untagged costs stay in Other.
       (6,'overhead',NULL::bigint),
-      (7,'other',(act->>'otherCentimes')::bigint - (act#>>'{otherByKind,subcontracting}')::bigint
+      -- Aléas / risque is a planned reserve; no cost is ever booked against it.
+      (7,'risk',NULL::bigint),
+      (8,'other',(act->>'otherCentimes')::bigint - (act#>>'{otherByKind,subcontracting}')::bigint
             - (act#>>'{otherByKind,equipment}')::bigint - (act#>>'{otherByKind,transport}')::bigint)
     ) k(pos, kind, cents)
     LEFT JOIN (SELECT b.cost_sub_kind, sum(b.planned_centimes) AS cents FROM public.project_budget_lines b

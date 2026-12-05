@@ -91,6 +91,13 @@ BEGIN
     WHERE k.company_id = c AND k.tender_id = p_tender AND e.id = p_estimate AND e.state = 'draft' FOR SHARE OF e;
   IF NOT FOUND THEN RAISE EXCEPTION 'not_found'; END IF;
   IF rev IS DISTINCT FROM p_revision THEN RAISE EXCEPTION 'stale'; END IF;
+  -- A section the owner added (installation de chantier, études, forfait) has no bordereau price.
+  -- Writing only the mapped prices would drop its cost and show a better margin than the real one.
+  IF EXISTS (SELECT 1 FROM public.calc_sections x WHERE x.company_id = c AND x.estimate_id = p_estimate
+               AND coalesce(x.cost_centimes, 0) <> 0
+               AND NOT EXISTS (SELECT 1 FROM public.calc_tender_sections k WHERE k.section_id = x.id)) THEN
+    RAISE EXCEPTION 'calc_unallocated_cost';
+  END IF;
   FOR r IN SELECT * FROM public.tender_price_lines WHERE company_id = c AND tender_id = p_tender AND kind = 'prix' ORDER BY position,id FOR UPDATE LOOP
     SELECT cs.* INTO s FROM public.calc_tender_sections k JOIN public.calc_sections cs ON cs.id = k.section_id
       WHERE k.company_id = c AND k.tender_line_id = r.id AND k.estimate_id = p_estimate;

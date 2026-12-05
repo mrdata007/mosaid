@@ -194,6 +194,7 @@ const CONFLICT: readonly DbCode[] = [
   'calc_project_required',
   'calc_purchase_incomplete',
   'calc_unit_unknown',
+  'calc_unallocated_cost',
 ];
 const UNAVAILABLE: readonly DbCode[] = ['portal_unavailable'];
 

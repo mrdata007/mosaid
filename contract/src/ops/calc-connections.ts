@@ -18,7 +18,7 @@ export const projectsCalcCompare = defineOp({
   name: 'projects.calc_compare', input: estimate,
   output: z.strictObject({
     projectId: Id, plannedCentimes: cents, actualCentimes: cents, ...margin,
-    byKind: z.array(z.strictObject({ kind: z.enum(['material','labour','subcontract','equipment','transport','overhead','other']), plannedCentimes: cents, actualCentimes: cents.nullable() })),
+    byKind: z.array(z.strictObject({ kind: z.enum(['material','labour','subcontract','equipment','transport','overhead','risk','other']), plannedCentimes: cents, actualCentimes: cents.nullable() })),
     byLot: chantiersCostsByLot.output.nullable(),
     byItem: z.array(z.strictObject({ itemId: Id, name: z.string(), unit: z.string(), plannedQty: Decimal.nullable(), issuedQty: Decimal })),
   }).nullable(),
@@ -31,6 +31,8 @@ export const projectsCalcMargins = defineOp({
 const choice = z.strictObject({
   lineId: Id, itemId: Id.optional(), supplierId: Id.optional(),
   unitPriceHtCentimes: cents.min(0).max(1_000_000_000_000).optional(), vatRateBp: cents.min(0).max(10000).optional(),
+  /** « Je n'achète pas cette ligne »: the line buys 0 and never blocks the other orders. */
+  skip: z.boolean().optional(),
 });
 export type CalcPurchaseChoice = z.infer<typeof choice>;
 const purchases = estimate.extend({ choices: z.array(choice).max(2000).default([]) });
@@ -42,6 +44,7 @@ export const purchaseOrdersCalcPlan = defineOp({
       lineId: Id, kind: z.enum(['material','subcontract']), label: z.string(), itemId: Id.nullable(), unit: z.string().nullable(),
       requiredQty: Decimal.nullable(), availableQty: Decimal.nullable(), buyQty: Decimal.nullable(),
       supplierId: Id.nullable(), supplierName: z.string().nullable(), unitPriceHtCentimes: cents.nullable(), vatRateBp: cents.nullable(),
+      skipped: z.boolean(),
     })),
   }),
 });

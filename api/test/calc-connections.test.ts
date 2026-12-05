@@ -20,6 +20,7 @@ const owner = 'bridge-owner';
 const call = <T,>(name: string, input: object) => client.data<T>(name,owner,input);
 const sql = (query: string, args: unknown[] = []) => db.asUser({ companyId: co.companyId, userId: co.userIds.owner, deviceId: co.deviceId },
   q => q<Record<string, unknown>>(query,args));
+const admin = (query: string, args: unknown[] = []) => db.asAdmin(q => q<Record<string, unknown>>(query,args));
 beforeAll(async () => {
   db = await createTestDb();
   co = await seedCompany(db,'Chiffrage');
@@ -202,6 +203,138 @@ it('imports tender structure, writes unit cost only, and prices the bordereau in
   const costs=await db.asAdmin(q=>q('SELECT unit_price_centimes::int,estimated_unit_cost_centimes::int,estimated_cost_centimes::int FROM tender_price_lines WHERE id=$1',[priceLine.id]));
   expect(costs).toEqual([{unit_price_centimes:1000,estimated_unit_cost_centimes:250,estimated_cost_centimes:3125}]);
   expect(await call('tender_lines.price_from_calc',{lineId:priceLine.id,marginBp:2000})).toEqual({unitPriceCentimes:313});
+});
+
+const labourLine=(sectionId:string,label:string,position=1)=>({id:randomUUID(),sectionId,position,kind:'labour' as const,costCategory:'labour' as const,label,unit:'h',qtyTyped:'2',itemId:null,rateId:null,libraryRowId:null,inputs:{},qtyFormula:null,wasteBp:0,step:null,publishes:null,publishesBasis:'net' as const,percentBase:null});
+
+it('refuses the tender cost writeback while a section outside the bordereau carries cost, never dropping it',async()=>{
+  const fields={reference:'MP-34',buyer_name:'Commune',object:'Voirie',nature:'fournitures'};
+  const tenderId=String((await sql('SELECT app.tender_create_once($1,$2::jsonb) AS id',[randomUUID(),JSON.stringify(fields)]))[0]!.id);
+  const lotId=String((await sql("SELECT app.tender_lot_save($1,NULL,'{\"lot_no\":1,\"object\":\"Lot V\"}') AS id",[tenderId]))[0]!.id);
+  const priceLine=await call<{id:string}>('tender_lines.save',{tenderId,fields:{lotId,kind:'prix',priceNo:'C1',designation:'Bordure',unit:'m',quantity:10,unitPriceCentimes:1000,vatRateBp:2000}});
+  const {id}=await call<{id:string}>('tender_lines.to_calc',{tenderId});
+  let e=await client.get(owner,id);
+  const mapped=e.sections[0]!;
+  const extra=randomUUID();
+  const extraLine=labourLine(extra,'Installation');
+  await client.save(owner,e,{
+    sections:{upsert:[{id:extra,groupId:null,position:2,title:'Installation de chantier',mode:'lines',priceNo:null,unit:null,qty:null}],remove:[]},
+    lines:{upsert:[labourLine(mapped.id,'Pose'),extraLine],remove:[]},
+  });
+  e=await client.get(owner,id);
+  await client.costs(owner,e,e.lines.map(l=>({lineId:l.id,unitCostCentimes:125})));
+  e=await client.get(owner,id);
+  expect(e.sections.find(x=>x.id===extra)?.costCentimes).toBe(250);
+  expect((await client.op('tender_lines.cost_from_calc',owner,{tenderId,id,revision:e.revision})).body.code).toBe('calc_unallocated_cost');
+  const untouched=await db.asAdmin(q=>q('SELECT estimated_unit_cost_centimes FROM tender_price_lines WHERE id=$1',[priceLine.id]));
+  expect(untouched).toEqual([{estimated_unit_cost_centimes:null}]);
+  // The owner moves that cost out (here: removes it); the writeback then goes through.
+  await client.save(owner,e,{lines:{upsert:[],remove:[extraLine.id]}});
+  e=await client.get(owner,id);
+  expect(await call('tender_lines.cost_from_calc',{tenderId,id,revision:e.revision})).toEqual({count:1});
+  const written=await db.asAdmin(q=>q('SELECT estimated_unit_cost_centimes::int FROM tender_price_lines WHERE id=$1',[priceLine.id]));
+  expect(written).toEqual([{estimated_unit_cost_centimes:250}]);
+});
+
+it('seeds a budget from a calculation with frais généraux and an « Aléas / risque » line, to the centime',async()=>{
+  const id=await client.create(owner,{templateKey:'libre',customerId:customer});
+  let e=await client.get(owner,id);
+  const [l1,l2]=e.lines;
+  const free={...lineToPatch(l1!),qtyFormula:null,inputs:{},percentBase:null};
+  const pct={...free,qtyTyped:null,unit:null,kind:'percent' as const,percentBase:{scope:'before' as const,categories:[]}};
+  await client.save(owner,e,{lines:{upsert:[
+    {...lineToPatch(l1!),kind:'labour',costCategory:'labour',label:'Maçon',unit:'h',qtyTyped:'40',itemId:null},
+    {...lineToPatch(l2!),kind:'subcontract',costCategory:'subcontract',label:'Étanchéité',unit:'forfait',qtyTyped:'1'},
+    {...pct,id:randomUUID(),position:3,costCategory:'overhead',label:'Frais généraux (%)'},
+    {...pct,id:randomUUID(),position:4,costCategory:'risk',label:'Aléas / risque (%)'},
+  ],remove:[]}});
+  e=await client.get(owner,id);
+  const byLabel=(label:string)=>e.lines.find(l=>l.label===label)!;
+  await client.costs(owner,e,[
+    {lineId:byLabel('Maçon').id,unitCostCentimes:8000},{lineId:byLabel('Étanchéité').id,unitCostCentimes:123457},
+    {lineId:byLabel('Frais généraux (%)').id,percentBp:800},{lineId:byLabel('Aléas / risque (%)').id,percentBp:500},
+  ]);
+  e=await client.get(owner,id);
+  const risk=e.lines.find(l=>l.costCategory==='risk')!;
+  expect(risk.costCentimes).toBeGreaterThan(0);
+  await win(e);
+  await call('projects.budget_from_calc',{id});
+  const compare=await call<NonNullable<OpOutput<typeof projectsCalcCompare>>>('projects.calc_compare',{id});
+  expect(compare.plannedCentimes).toBe(e.costCentimes);
+  expect(compare.byKind.reduce((n,k)=>n+k.plannedCentimes,0)).toBe(e.costCentimes);
+  expect(compare.byKind.find(k=>k.kind==='risk')).toEqual({kind:'risk',plannedCentimes:risk.costCentimes,actualCentimes:null});
+  expect(compare.byKind.find(k=>k.kind==='overhead')?.plannedCentimes).toBeGreaterThan(0);
+});
+
+it('refuses to seed lots into a draft chantier that already has lots, as for a typed budget',async()=>{
+  const id=await client.create(owner,{templateKey:'libre',customerId:customer});
+  let e=await client.get(owner,id);
+  await client.save(owner,e,{lines:{upsert:[],remove:[e.lines[1]!.id]}});
+  e=await client.get(owner,id);
+  await client.costs(owner,e,[{lineId:e.lines[0]!.id,unitCostCentimes:1000}]);
+  await win(await client.get(owner,id));
+  const draft=String((await sql("SELECT app.create_project('Chantier existant','placeholder:web') AS id"))[0]!.id);
+  await sql("SELECT app.create_chantier_once(gen_random_uuid(),$1,NULL,NULL,'{}'::jsonb,'direct',NULL)",[draft]);
+  await sql(`SELECT app.save_project_lot($1,'{"name":"Gros œuvre","planned_amount_centimes":50000}'::jsonb)`,[draft]);
+  expect((await client.op('project_lots.seed_from_calc',owner,{id,projectId:draft})).body.code).toBe('calc_budget_not_empty');
+  expect(await admin('SELECT name,planned_amount_centimes::int FROM project_lots WHERE project_id=$1',[draft])).toEqual([{name:'Gros œuvre',planned_amount_centimes:50000}]);
+  expect(await admin('SELECT count(*)::int AS n FROM project_budget_lines WHERE project_id=$1',[draft])).toEqual([{n:0}]);
+  expect(await admin('SELECT count(*)::int AS n FROM calc_project_links WHERE estimate_id=$1',[id])).toEqual([{n:0}]);
+});
+
+it('keeps a manufactured line manufactured after a typed override and an « Et si… » version: a run, no purchase',async()=>{
+  const id=await client.create(owner,{templateKey:'libre',customerId:customer});
+  let e=await client.get(owner,id);
+  const l=e.lines[0]!;
+  await client.save(owner,e,{lines:{upsert:[{...lineToPatch(l),kind:'material',costCategory:'material',qtyTyped:'3',unit:null}],remove:[e.lines[1]!.id]}});
+  e=await client.get(owner,id);
+  await call('products.apply_calc_cost',{id,revision:e.revision,lineId:l.id,productId:fx.product});
+  e=await client.get(owner,id);
+  await client.costs(owner,e,[{lineId:l.id,unitCostCentimes:99999}]);
+  e=await client.get(owner,id);
+  expect(e.lines[0]).toMatchObject({costSource:'typed',unitCostCentimes:99999});
+  const v2=(await call<{id:string}>('calc.whatif_version',{clientEventId:randomUUID(),id,changes:[{category:'material',pctBp:1000}]})).id;
+  const copy=await client.get(owner,v2);
+  expect(copy.lines).toHaveLength(1);
+  expect(copy.lines[0]!.costSource).not.toBe('factory');
+  expect(copy.lines[0]!.unitCostCentimes).toBeGreaterThan(99999);
+  expect(await admin('SELECT factory_product_id FROM calc_lines WHERE estimate_id=$1',[v2])).toEqual([{factory_product_id:fx.product}]);
+  await win(copy);
+  const {projectId}=await call<{projectId:string}>('projects.budget_from_calc',{id:v2});
+  const runs=await call<{ids:string[]}>('runs.create_from_calc',{id:v2});
+  expect(runs.ids).toHaveLength(1);
+  expect(await sql('SELECT product_id,project_id,quantity::float8 AS qty FROM production_runs WHERE id=$1',[runs.ids[0]])).toEqual([{product_id:fx.product,project_id:projectId,qty:3}]);
+  expect((await call<OpOutput<typeof purchaseOrdersCalcPlan>>('purchase_orders.calc_plan',{id:v2})).lines).toEqual([]);
+  // Changing what the line is (here its kind) drops the product: the line is no longer made.
+  const v3=await client.get(owner,(await call<{id:string}>('calc.revise',{clientEventId:randomUUID(),id:v2})).id);
+  await client.save(owner,v3,{lines:{upsert:[{...lineToPatch(v3.lines[0]!),kind:'subcontract',costCategory:'subcontract',unit:'forfait'}],remove:[]}});
+  expect(await admin('SELECT factory_product_id FROM calc_lines WHERE estimate_id=$1',[v3.id])).toEqual([{factory_product_id:null}]);
+});
+
+it('lets the buyer skip a line, so one free material line no longer blocks every order',async()=>{
+  const id=await client.create(owner,{templateKey:'libre',customerId:customer});
+  let e=await client.get(owner,id);
+  const [l1,l2]=e.lines;
+  await client.save(owner,e,{lines:{upsert:[
+    {...lineToPatch(l1!),kind:'material',costCategory:'material',label:'Sable',itemId:null,unit:'kg',qtyTyped:'200'},
+    {...lineToPatch(l2!),kind:'material',costCategory:'material',label:'Vis',itemId:fx.catalog.screw,unit:'piece',qtyTyped:'50000'},
+  ],remove:[]}});
+  e=await client.get(owner,id);
+  await client.costs(owner,e,e.lines.map(x=>({lineId:x.id,unitCostCentimes:7,costBasis:1})));
+  await win(await client.get(owner,id));
+  await call('projects.budget_from_calc',{id});
+  const sand=l1!.id, screw=l2!.id;
+  const plan=await call<OpOutput<typeof purchaseOrdersCalcPlan>>('purchase_orders.calc_plan',{id});
+  expect(plan.lines.find(x=>x.lineId===sand)).toMatchObject({itemId:null,buyQty:null,skipped:false});
+  const buy={lineId:screw,supplierId:supplier,unitPriceHtCentimes:7,vatRateBp:2000};
+  expect((await client.op('purchase_orders.create_from_calc',owner,{id,choices:[buy]})).body.code).toBe('calc_purchase_incomplete');
+  const skipped=await call<OpOutput<typeof purchaseOrdersCalcPlan>>('purchase_orders.calc_plan',{id,choices:[{lineId:sand,skip:true}]});
+  expect(skipped.lines.find(x=>x.lineId===sand)).toMatchObject({buyQty:'0',skipped:true});
+  expect(Number(skipped.lines.find(x=>x.lineId===screw)!.buyQty)).toBeGreaterThan(0);
+  const orders=await call<{ids:string[]}>('purchase_orders.create_from_calc',{id,choices:[buy,{lineId:sand,skip:true}]});
+  expect(orders.ids).toHaveLength(1);
+  const po=await call<{lines:{itemId:string|null}[]}>('purchase_orders.get',{purchaseOrderId:orders.ids[0]});
+  expect(po.lines.map(x=>x.itemId)).toEqual([fx.catalog.screw]);
 });
 
 it('refuses AI, insufficient plans and disabled construction bridges',async()=>{
