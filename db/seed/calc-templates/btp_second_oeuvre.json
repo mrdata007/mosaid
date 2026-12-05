@@ -8,7 +8,7 @@
  },
  "description": {
   "fr": "Carrelage, plâtrerie et enduit, faux plafond, électricité et plomberie par point : surfaces et nombre de points, quantités calculées.",
-  "ar": "التبليط، الجبس والطلاء الجصي، السقف المستعار، الكهرباء والسباكة بالنقطة: المساحات وعدد النقط، والكميات محسوبة."
+  "ar": "التبليط، الجبس والطلاء الجصي، السقف المستعار، الكهرباء والترصيص بالنقطة: المساحات وعدد النقط، والكميات محسوبة."
  },
  "picture": "second_oeuvre",
  "industries": [
@@ -452,7 +452,7 @@
    "key": "plomberie",
    "title": {
     "fr": "Plomberie (par point)",
-    "ar": "السباكة (بالنقطة)"
+    "ar": "الترصيص (بالنقطة)"
    },
    "mode": "lines",
    "customerMode": "one_line",
