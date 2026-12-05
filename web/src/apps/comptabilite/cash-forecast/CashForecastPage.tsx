@@ -214,6 +214,12 @@ function groupByDate(lines: readonly CashForecastLineItem[]): { date: string; it
     .map(([date, items]) => ({ date, items }));
 }
 
+/** A typed day of the month: one or two digits (Arabic digits read as 0-9), else NaN; the range is checked by the caller. */
+export function dayOfMonthOf(text: string): number {
+  const t = normalizeNumberText(text);
+  return /^\d{1,2}$/.test(t) ? Number(t) : Number.NaN;
+}
+
 function parseDirhamToCentimes(raw: string): number | null {
   const cleaned = normalizeNumberText(raw).replace(',', '.');
   if (!/^\d+(\.\d{1,2})?$/.test(cleaned)) return null;
@@ -288,7 +294,7 @@ function RecurringTab({ onChanged }: { onChanged: () => void }) {
   const onSubmit = (e: FormEvent) => {
     e.preventDefault();
     const centimes = parseDirhamToCentimes(amountDh);
-    const day = Number.parseInt(normalizeNumberText(dayOfMonth), 10);
+    const day = dayOfMonthOf(dayOfMonth);
     if (!label.trim() || centimes === null || !Number.isInteger(day) || day < 1 || day > 31 || !startOn) {
       setFormError(true);
       return;

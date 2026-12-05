@@ -41,7 +41,9 @@ export function figuresOf(form: OpeningForm): FiguresResult {
   const bad: OpeningField[] = [];
   const v = {} as Record<OpeningField, number>;
   for (const f of OPENING_FIELDS) {
-    const text = normalizeNumberText(form[f]);
+    const raw = form[f].trim();
+    // money goes to parseMoney as typed: it reads the Arabic decimal mark itself (a pre-normalised "." + 3 digits would be a thousands mark)
+    const text = COUNTS.includes(f) ? normalizeNumberText(raw) : raw;
     if (text === '' && OPTIONAL.includes(f)) {
       v[f] = 0;
       continue;

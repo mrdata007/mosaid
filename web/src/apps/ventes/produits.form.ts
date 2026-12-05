@@ -317,7 +317,7 @@ export const PRODUIT_FORM: FormDef<Product, ProductDraft> = {
     if (!d.name.trim()) e.name = 'required';
     if (rec && !d.code.trim()) e.code = 'required';
     if (!d.unit) e.unit = 'required';
-    if (d.minQty.trim() !== '' && !QTY.test(d.minQty.trim())) e.minQty = 'invalidNumber';
+    if (d.minQty.trim() !== '' && !QTY.test(normalizeNumberText(d.minQty))) e.minQty = 'invalidNumber';
     // EPI-001: a price needs its rate; amounts must read as money; a catalogue cost is changed, never emptied
     if (d.salePrice.trim() !== '' && moneyOf(d.salePrice) === null) e.salePrice = 'invalidNumber';
     else if (moneyOf(d.salePrice) !== null && d.saleVat === '') e.saleTaxes = 'required';

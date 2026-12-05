@@ -191,3 +191,19 @@ describe('Arabic-Indic digits in dates, ICE and phones of a file (#350)', () => 
     expect(normalizePhone('+\u0662\u0661\u0662\u0666\u0661\u0662\u0663\u0664\u0665\u0666\u0667\u0668')).toEqual({ ok: true, phone: '0612345678' });
   });
 });
+
+// review of #356: S1 and S4 in the file parsers
+describe('Arabic thousands and comma marks in files (#350 review)', () => {
+  it('S1: thousands mark only as groups of 3', () => {
+    expect(parseMoney('\u0661\u0662\u066c\u0665\u0660').ok).toBe(false);
+    expect(parseMoney('\u0661\u0662\u066c\u0665').ok).toBe(false);
+    expect(parseMoney('\u0661\u0662\u0663\u0664\u066c\u0665\u0666\u0667').ok).toBe(false);
+    expect(parseMoney('\u0661\u066c\u0662\u0663\u0664\u066c\u0665\u0666\u0667')).toEqual({ ok: true, centimes: 123456700 });
+    expect(normalizeNumberText('\u0661\u066c\u0662\u0663\u0664\u066b\u0665')).toBe('1234.5');
+    expect(normalizeNumberText('\u0661\u0662\u066c\u0665\u0660')).toBe('12\u066c50');
+  });
+  it('S4: the Arabic comma', () => {
+    expect(parseMoney('\u0661\u0662\u060c\u0665\u0660')).toEqual({ ok: true, centimes: 1250 });
+    expect(parseMoney('\u0661\u060c\u0662\u0663\u0664').ok).toBe(false);
+  });
+});

@@ -30,6 +30,7 @@ import frCompta from '../../../i18n/fr/compta.json';
 import { appRoutes } from '../../../router';
 import { PermissionsProvider, ShellConfigProvider } from '../../../shell/context';
 import { CashForecastTile } from '../../accueil/CashForecastTile';
+import { dayOfMonthOf } from '../cash-forecast/CashForecastPage';
 import { companyServer } from '../../fixtures';
 
 const OWNER_PERMS = ['sales.view', 'purchases.view', 'payments.view', 'supplier_payments.view', 'cash.view', 'bank.view', 'cash_forecast.manage'];
@@ -329,5 +330,13 @@ describe('W5-2 CashForecastPage', () => {
     // Amounts and dates are isolated in dir="ltr" spans / <bdi>
     expect(container.querySelectorAll('[dir="ltr"]').length).toBeGreaterThan(2);
     expect(container.querySelectorAll('bdi[dir="ltr"]').length).toBeGreaterThan(0);
+  });
+});
+
+describe('day of the month (#350 review S2)', () => {
+  it('one or two digits only; Arabic digits read as 0-9; junk is not a day', () => {
+    expect(dayOfMonthOf('15')).toBe(15);
+    expect(dayOfMonthOf('\u0661\u0665')).toBe(15);
+    for (const t of ['15abc', '1.9', '2e1', '', '123', '-3']) expect(Number.isNaN(dayOfMonthOf(t)), t).toBe(true);
   });
 });

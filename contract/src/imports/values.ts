@@ -9,10 +9,14 @@ import type { ImportCell } from './cells.js';
  * the Arabic thousands mark U+066C is dropped. Other text is left alone. Names and codes are never passed here.
  */
 export function normalizeNumberText(s: string, decimal: '.' | ',' = '.'): string {
-  return s
+  const t = s
     .replace(/[\u0660-\u0669\u06F0-\u06F9]/g, (c) => String(c.charCodeAt(0) & 0xf))
     .replace(/\u066B/g, decimal)
-    .replace(/\u066C/g, '');
+    .replace(/\u060C/g, ',');
+  // U+066C is accepted only as a real thousands mark (1-3 digits, then groups of exactly 3); anywhere else it stays,
+  // so the caller's own check refuses the entry (S1, review of #356)
+  const g = /^([-(]?\d{1,3})((?:\u066C\d{3})+)(?![\d\u066C])([\s\S]*)$/.exec(t);
+  return g ? g[1] + g[2]!.replace(/\u066C/g, '') + g[3] : t;
 }
 
 /** Digits only: Arabic-Indic and Persian digits become 0-9; nothing else changes (ids, phones, dates, codes). */

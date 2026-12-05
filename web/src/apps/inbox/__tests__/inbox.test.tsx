@@ -19,6 +19,7 @@ import { ShellConfigProvider, type ViewRenderers } from '../../../shell/context'
 import { companyServer } from '../../fixtures';
 import { APPS, visibleApps } from '../../registry';
 import { INBOX } from '../app';
+import { limitOf } from '../LinksView';
 import { resetPending, UploadEvent } from '../events';
 import { demoInbox, IB, IB_SUPPLIERS, inboxServer, OFFICE, SENDER, VIEWER, type InboxOptions } from '../fixtures';
 import { binAllowed, canBin, countOf, fileProblem, inboxCode, itemActions, linkedPath, listInput, localText, parsePanel, purgeDay, reasonKey, stepOf, tooManyPages } from '../logic';
@@ -455,5 +456,17 @@ describe('the bin (Corbeille)', () => {
     const back = calls('inbox.restore').map((c) => c.input as { clientEventId: string });
     expect(back).toHaveLength(2);
     expect(back[1]!.clientEventId).toBe(back[0]!.clientEventId);
+  });
+});
+
+describe('link limits (#350 review S3)', () => {
+  it('digits only, clamped; decimals and exponents are not numbers here', () => {
+    expect(limitOf('30', 365)).toBe(30);
+    expect(limitOf('\u0663\u0660', 365)).toBe(30);
+    expect(limitOf('\u0667', 365)).toBe(7);
+    expect(limitOf('1.5', 365)).toBe(15);
+    expect(limitOf('1e2', 365)).toBe(12);
+    expect(limitOf('999', 365)).toBe(365);
+    expect(limitOf('', 365)).toBe(30);
   });
 });

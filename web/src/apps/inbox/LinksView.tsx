@@ -14,7 +14,7 @@ import { useId, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useApiClient, useOp } from '../../api/query';
 import { Dialog } from '../../views/dialog/Dialog';
-import { normalizeNumberText } from '../../views/form/parse';
+import { normalizeDigits } from '../../views/form/parse';
 import { Empty, ErrorState, Loading, useToast } from '../../views/states/states';
 import { inboxCode, localText } from './logic';
 import { qrSvgPath } from './qr';
@@ -53,6 +53,11 @@ function QrDialog({ link, onClose }: { link: LinkRow; onClose: () => void }) {
       </div>
     </Dialog>
   );
+}
+
+/** A typed whole number clamped to 1..max (30 when there is none); Arabic digits read as 0-9, anything that is not a digit is dropped. */
+export function limitOf(text: string, max: number): number {
+  return Math.max(1, Math.min(max, Number(normalizeDigits(text).replace(/[^0-9]/g, '')) || 30));
 }
 
 export function LinksView() {
@@ -190,7 +195,7 @@ export function LinksView() {
             className="o-field__input"
             dir="ltr"
             value={expiresDays}
-            onChange={(e) => setExpiresDays(Math.max(1, Math.min(365, Number(normalizeNumberText(e.target.value)) || 30)))}
+            onChange={(e) => setExpiresDays(limitOf(e.target.value, 365))}
           />
         </div>
         <div className="o-inbox-links__field o-inbox-links__field--sm">
@@ -202,7 +207,7 @@ export function LinksView() {
             className="o-field__input"
             dir="ltr"
             value={maxFilesPerDay}
-            onChange={(e) => setMaxFilesPerDay(Math.max(1, Math.min(500, Number(normalizeNumberText(e.target.value)) || 30)))}
+            onChange={(e) => setMaxFilesPerDay(limitOf(e.target.value, 500))}
           />
         </div>
         <button type="submit" className="o-btn o-btn--primary" disabled={busy || !label.trim()}>

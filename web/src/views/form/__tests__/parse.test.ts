@@ -119,3 +119,22 @@ describe('Arabic-Indic numerals in parseMoney / parseQty (#350)', () => {
     expect(parseQty('x\u0662')).toBeNull();
   });
 });
+
+// review of #356: S1 (U+066C only as well-formed thousands groups) and S4 (the Arabic comma U+060C)
+describe('Arabic thousands and comma marks (#350 review)', () => {
+  it('S1: a misplaced thousands mark is refused, a well-formed one is read', () => {
+    for (const t of ['\u0661\u0662\u066c\u0665\u0660', '\u0661\u0662\u066c\u0665', '\u0661\u0662\u0663\u0664\u066c\u0665\u0666\u0667']) {
+      expect(parseMoney(t), t).toBeNull();
+      expect(parseQty(t), t).toBeNull();
+    }
+    expect(parseQty('\u0661\u066c\u0662\u0663\u0664\u066b\u0665')).toBe(1234.5);
+    expect(parseQty('\u0661\u066c\u0662\u0663\u0664\u066c\u0665\u0666\u0667')).toBe(1234567);
+    expect(parseMoney('\u0661\u066c\u0662\u0663\u0664\u066c\u0665\u0666\u0667')).toBe(123456700);
+    expect(parseMoney('\u0661\u0662\u066c\u0665\u0660\u0660')).toBe(1250000);
+  });
+  it('S4: the Arabic comma is a decimal comma', () => {
+    expect(parseMoney('\u0661\u0662\u060c\u0665\u0660')).toBe(1250);
+    expect(parseQty('\u0661\u0662\u060c\u0665')).toBe(12.5);
+    expect(parseMoney('\u0661\u060c\u0662\u0663\u0664')).toBeNull();
+  });
+});

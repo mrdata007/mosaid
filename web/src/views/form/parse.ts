@@ -9,10 +9,15 @@
  * caller's own validation (signs, decimals, letters) stays in charge. Every numeric entry goes through this (#350).
  */
 export function normalizeNumberText(text: string, decimal: '.' | ',' = '.'): string {
-  return text
-    .replace(/[٠-٩۰-۹]/g, (c) => String(c.charCodeAt(0) & 0xf))
-    .replace(/٫/g, decimal)
-    .replace(/[٬\s  ]/g, '');
+  const t = text
+    .replace(/[\u0660-\u0669\u06F0-\u06F9]/g, (c) => String(c.charCodeAt(0) & 0xf))
+    .replace(/\u066B/g, decimal)
+    .replace(/\u060C/g, ',')
+    .replace(/[\s\u00A0\u202F]/g, '');
+  // U+066C is accepted only as a real thousands mark (1-3 digits, then groups of exactly 3); anywhere else it stays,
+  // so the caller's own check refuses the entry (S1, review of #356)
+  const g = /^([-(]?\d{1,3})((?:\u066C\d{3})+)(?![\d\u066C])([\s\S]*)$/.exec(t);
+  return g ? g[1] + g[2]!.replace(/\u066C/g, '') + g[3] : t;
 }
 
 /** Digits only (PIN, codes, ids, phones, RIB): Arabic-Indic and Persian digits become 0-9, nothing else changes. */

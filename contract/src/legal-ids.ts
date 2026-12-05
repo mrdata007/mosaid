@@ -62,7 +62,7 @@ export const LEGAL_ID_COLUMNS: Readonly<Record<LegalIdKind, string>> = {
   professionalTax: 'professional_tax',
 };
 
-/** Spaces (any kind), dots and dashes removed; the server does the same (app.legal_id_norm). */
+/** Spaces (any kind), dots and dashes removed; the server does the same (app.legal_id_norm) except for Arabic digits, which it refuses. */
 export function normalizeLegalId(raw: string): string {
   return normalizeDigits(raw).replace(/[\s.\-\u00a0\u202f]/g, '');
 }
