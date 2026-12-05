@@ -138,7 +138,12 @@
     "ownLastPurchase": "dernier achat {{price}} par {{unit}} chez {{supplier}} le {{date}}.",
     "ownUsualMargin": "votre marge habituelle sur ce modèle : {{pct}} ({{count}} devis gagnés).",
     "use": "Utiliser",
-    "quoteOutOfDate": "Le calcul a changé depuis le devis : « Mettre à jour le devis » avant de l’envoyer."
+    "quoteOutOfDate": "Le calcul a changé depuis le devis : « Mettre à jour le devis » avant de l’envoyer.",
+    "reasonLabel": "Pourquoi une nouvelle version ?",
+    "reasonHelp": "Facultatif : la raison reste visible dans la liste des versions.",
+    "createVersion": "Créer la version",
+    "cancel": "Annuler",
+    "reasonOf": "Raison de cette version : {{reason}}"
   },
   "cols": {
     "line": "Ligne",
@@ -245,7 +250,8 @@
     "invalid_rate": "Taux de TVA refusé.",
     "generic": "Cela n'a pas marché. Réessayez.",
     "load": "Le calcul n'a pas pu être chargé.",
-    "ownerOnly": "Seul le propriétaire peut confirmer une marge sous le minimum."
+    "ownerOnly": "Seul le propriétaire peut confirmer une marge sous le minimum.",
+    "invalid_event": "Rien à changer : aucune ligne de cette catégorie n'a de coût."
   },
   "rates": {
     "card": "Mes tarifs",
@@ -310,5 +316,84 @@
     "estimatesWarning": "Une estimation n’est pas un prix relevé : vérifiez-la avant de l’utiliser.",
     "unitHelp": "Seuls les prix dans l’unité de la ligne ({{unit}}) peuvent être utilisés.",
     "ttc": "TTC"
+  },
+  "categories": {
+    "material": "Matières",
+    "labour": "Main-d'œuvre",
+    "subcontract": "Sous-traitance",
+    "equipment": "Engins et machines",
+    "transport": "Transport",
+    "overhead": "Frais généraux",
+    "risk": "Aléas / risque",
+    "other": "Autre"
+  },
+  "versions": {
+    "title": "Versions de ce calcul",
+    "noReason": "Raison non indiquée",
+    "quote": "Devis {{number}}",
+    "open": "Ouvrir"
+  },
+  "compare": {
+    "title": "Comparer deux versions",
+    "a": "Version de départ",
+    "b": "Version à comparer",
+    "current": "Actuel",
+    "withChanges": "Avec les changements",
+    "cost": "Coût",
+    "price": "Prix",
+    "margin": "Marge",
+    "marginPct": "Marge en %",
+    "markup": "Coefficient (sur le coût)",
+    "quoteHt": "Devis (HT)",
+    "delta": "Écart",
+    "points": "points",
+    "reason": "Raison de la version {{n}}",
+    "categories": "Par catégorie de coût",
+    "sections": "Par section",
+    "lines": "Lignes qui ont changé ({{shown}} sur {{total}})",
+    "category": "Catégorie",
+    "section": "Section",
+    "line": "Ligne",
+    "statusCol": "État",
+    "status": {
+      "same": "Sans changement",
+      "changed": "Changé",
+      "added": "Ajouté",
+      "removed": "Supprimé"
+    },
+    "renamed": "avant : {{title}}",
+    "perUnit": "par unité",
+    "gaps": "Lignes sans coût : {{count}}. Les totaux ne comptent que les coûts connus.",
+    "qty": "Quantité",
+    "unitCost": "Coût unitaire",
+    "percent": "Taux",
+    "perUnitNote": "Section « par unité » : son coût et son prix sont répartis entre les catégories au prorata du coût unitaire de ses lignes.",
+    "loadError": "La comparaison n'a pas pu être faite.",
+    "same": "Les deux versions donnent les mêmes chiffres."
+  },
+  "whatif": {
+    "title": "Et si…",
+    "help": "Essayez un changement de prix sans rien enregistrer : le coût, le prix et la marge se recalculent tout de suite.",
+    "pctOf": "Changement de {{category}} en pourcent",
+    "reset": "Remettre à zéro",
+    "empty": "Tapez un pourcentage (par exemple +10 pour 10 % de plus) sur une ou plusieurs catégories.",
+    "bad": "Écrivez un pourcentage entre -100 et +1000.",
+    "notSaved": "Rien n'est enregistré.",
+    "rounding": "Les coûts unitaires sont arrondis au centime.",
+    "noCosts": "Mettez d'abord des coûts sur les lignes.",
+    "reasonLabel": "Raison de la version",
+    "suggestReason": "Et si… {{list}}",
+    "createVersion": "Créer une version avec ces changements",
+    "failed": "Le calcul « Et si… » n'a pas pu être fait."
+  },
+  "risk": {
+    "title": "Aléas / risque",
+    "help": "Une marge de sécurité en pourcentage sur tous les coûts qui la précèdent. Ordre des majorations : pertes, frais généraux, aléas / risque, marge, arrondi.",
+    "label": "Aléas / risque (%)",
+    "rate": "Taux (%)",
+    "reason": "Raison (facultatif)",
+    "add": "Ajouter la ligne Aléas / risque",
+    "sectionTitle": "Aléas",
+    "bad": "Écrivez un taux (par exemple 5)."
   }
 }

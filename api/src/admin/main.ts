@@ -2,6 +2,7 @@
 // Its own process and port (8081); only Caddy's admin site reaches it. Stops cleanly on SIGINT / SIGTERM.
 import { pgPool } from '../db.js';
 import { loadAdminConfig, type AdminConfig } from './config.js';
+import { startActivationJob } from './activation-job.js';
 import { makeCredentialOnboarding } from './onboarding-credential.js';
 import { buildAdminServer } from './server.js';
 
@@ -20,8 +21,15 @@ const db = pgPool(config.databaseUrl, config.dbPoolMax);
 const app = buildAdminServer({ db, config, onboarding });
 console.log(`admin_ip_allow_list: ${config.allowIps ? 'on' : 'off'}`);
 console.log(`admin_onboarding: ${onboarding ? 'on' : 'off'}`);
+// 1380: this program only seals tokens and writes the outbox (no outbound network); the customer API sends
+console.log(`admin_activation_link: ${config.activationSeal ? 'on' : 'off'}`);
+const stopJob = config.activationJob
+  ? startActivationJob({ pool: db, sealKey: config.activationSeal, log: app.log })
+  : () => {};
+console.log(`admin_activation_job: ${config.activationJob ? 'on' : 'off'}`);
 
 const stop = async () => {
+  stopJob();
   await app.close();
   await db.end();
   process.exit(0);

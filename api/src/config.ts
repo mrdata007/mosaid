@@ -1,6 +1,8 @@
 // Server configuration, read from the environment once at start and validated.
 // An error names the variable, never its value (values may be passwords or keys).
 import { z } from '@erp/contract';
+import type { KeyObject } from 'node:crypto';
+import { parseSealPrivateKey } from './auth/activation-seal.js';
 import { providerFromEnv, smsNeedsEmail, type RecoveryProviders } from './auth/recovery-http.js';
 import { parseMasterKey, type MasterKey } from './files/crypto.js';
 import { MIN_INBOX_LINK_SECRET_LENGTH } from './inbox/link-token.js';
@@ -89,6 +91,11 @@ const EnvSchema = z.object({
   RECOVERY_EMAIL_FROM: z.string().optional(),
   // Brevo HTML template ids of the e-mails (JSON, see mail/brevo.ts). Empty = plain text only.
   MAIL_TEMPLATE_IDS: z.string().optional(),
+  // 1380 activation link: the SENDER of the outbox lives here (the admin program has no outbound network). The private
+  // key (PEM, RSA 2048+, line breaks may be written as \n) opens the tokens the admin program sealed under the public key;
+  // empty = the sender is off (links stay "en attente" then "non envoyé"). ACTIVATION_REPLY_TO = where a reply goes.
+  ACTIVATION_OUTBOX_PRIVATE_KEY: z.string().optional(),
+  ACTIVATION_REPLY_TO: z.string().optional(),
   // AI connectors (MCP plan M1). MCP_PUBLIC_URL = the issuer origin, e.g. https://mcp.mosaid.ma (the
   // connector URL people paste is <it>/mcp). Empty = no MCP or OAuth route is registered at all.
   MCP_PUBLIC_URL: z.string().default(''),
@@ -261,6 +268,8 @@ export interface Config {
   mcp?: McpConfig | null;
   /** 0157: the owner-recovery code providers (RECOVERY_SMS_* / RECOVERY_EMAIL_*); absent = none. */
   recovery?: RecoveryProviders;
+  /** 1380: the activation outbox sender (private key + reply-to); absent or null = off. Needs recovery.email too. */
+  activationSender?: { key: KeyObject; replyTo?: string } | null;
   /** Marchés AI: Claude API key (ANTHROPIC_API_KEY); null or absent = no model client. */
   anthropicApiKey?: string | null;
   /** Inbox reader (0115); absent = off. */
@@ -423,6 +432,16 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
   // E-mail alone, both, or neither (SMS alone is refused: the e-mail routes would have no sender).
   const half = smsNeedsEmail(recovery);
   if (half && !bad.includes(half)) bad.push(half);
+  // 1380: the activation outbox sender's private key (a public key or a bad text is refused by name, never by value)
+  let activationSender: Config['activationSender'] = null;
+  const sealText = (e.ACTIVATION_OUTBOX_PRIVATE_KEY ?? '').trim();
+  const replyTo = (e.ACTIVATION_REPLY_TO ?? '').trim();
+  if (replyTo !== '' && !/^[^\s@<>"',;]+@[^\s@<>"',;]+\.[^\s@<>"',;]+$/.test(replyTo)) bad.push('ACTIVATION_REPLY_TO');
+  if (sealText !== '') {
+    const key = parseSealPrivateKey(sealText);
+    if (!key) bad.push('ACTIVATION_OUTBOX_PRIVATE_KEY');
+    else activationSender = { key, ...(replyTo !== '' ? { replyTo } : {}) };
+  }
   const publicSiteOrigins = e.PUBLIC_SITE_ORIGINS.split(',').map((x) => x.trim()).filter((x) => x !== '');
   // https only in production (the 303 of a no-JS post goes there); http on loopback for a local test.
   if (publicSiteOrigins.some((o) => parseOrigin(o) === null || (o.startsWith('http:') && (e.NODE_ENV === 'production' || cookieSecure)))) bad.push('PUBLIC_SITE_ORIGINS');
@@ -506,6 +525,7 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
     cookieSecure,
     mcp,
     recovery,
+    activationSender,
     anthropicApiKey: e.ANTHROPIC_API_KEY?.trim() ? e.ANTHROPIC_API_KEY.trim() : null,
     geminiApiKey: e.GEMINI_API_KEY?.trim() ? e.GEMINI_API_KEY.trim() : null,
     inboxReader: e.INBOX_READER,

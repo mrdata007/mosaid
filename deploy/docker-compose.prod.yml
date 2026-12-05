@@ -198,6 +198,10 @@ services:
       RECOVERY_EMAIL_BODY: ${RECOVERY_EMAIL_BODY:-}
       RECOVERY_EMAIL_FROM: ${RECOVERY_EMAIL_FROM:-}
       MAIL_TEMPLATE_IDS: ${MAIL_TEMPLATE_IDS:-}
+      # 1380 activation link: this service holds the outbox PRIVATE key (RSA PEM, line breaks written as \n) and SENDS the mails
+      # the admin program queued (it has the egress network, the admin program has not). Empty = the sender is off.
+      ACTIVATION_OUTBOX_PRIVATE_KEY: ${ACTIVATION_OUTBOX_PRIVATE_KEY:-}
+      ACTIVATION_REPLY_TO: ${ACTIVATION_REPLY_TO:-}
       # Automatic e-mails (2026-11-20): checks the unsubscribe links the ops job signs. The SAME secret as
       # the ops service; empty = /v1/public/mail-unsubscribe answers 503.
       MAIL_UNSUBSCRIBE_SECRET: ${MAIL_UNSUBSCRIBE_SECRET:-}
@@ -256,6 +260,12 @@ services:
       PIN_PEPPER: ${PIN_PEPPER:-}
       # The address printed on the access sheets, as for api and migrate (QA STOP 4 S4-2).
       WEB_APP_URL: ${WEB_APP_URL:-https://${APP_DOMAIN:?set APP_DOMAIN in the env file}}
+      # 1380 (activation link by e-mail): this service has NO outbound network and never sends a mail (the wall of
+      # deploy/test/admin-qa-stop4.test.mjs stays). It seals each link's token under this PUBLIC key (PEM, RSA 2048+,
+      # line breaks written as \n) and writes the outbox; the `api` service holds the private key and sends. Empty = the
+      # link mode is off (the access sheet stays). ACTIVATION_JOB=off stops the 48 h / 24 h reminders and the expired note.
+      ACTIVATION_OUTBOX_PUBLIC_KEY: ${ACTIVATION_OUTBOX_PUBLIC_KEY:-}
+      ACTIVATION_JOB: ${ACTIVATION_JOB:-}
       # RISMA's legal identity printed on the invoices it issues to its clients (paid subscriptions, 1391/1392). No payment
       # can be recorded while RISMA_RC, RISMA_ICE or RISMA_IF is empty (never an invented number). Address, city and capital
       # default to what mosaid.ma publishes; patente and CNSS are optional and printed when set.

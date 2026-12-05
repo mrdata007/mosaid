@@ -11,6 +11,7 @@ import type { Writable } from 'node:stream';
 import { makePinHasher, type PinHasher } from './auth/pin.js';
 import { registerAccountRoutes } from './auth/account-routes.js';
 import { makePasswordHasher, type PasswordHasher } from './auth/password.js';
+import { registerActivationRoutes } from './auth/activation-routes.js';
 import { registerPasswordRoutes } from './auth/password-routes.js';
 import { registerAuthRoutes } from './auth/routes.js';
 import { dbSessions, sha256hex } from './auth/session.js';
@@ -405,6 +406,8 @@ export function buildServer(deps: ServerDeps): FastifyInstance {
     registerAuthRoutes(scope, { pool: deps.db, pins, config, sessions, now, cookies });
     registerWebRoutes(scope, { pool: deps.db, pins, config, cookies, now });
     registerPasswordRoutes(scope, { pool: deps.db, passwords, config, cookies, sessions, now });
+    // 1380: the e-mailed activation link (the person's side)
+    registerActivationRoutes(scope, { pool: deps.db, passwords, config, cookies });
     registerRecoveryRoutes(scope, {
       pool: deps.db,
       config,

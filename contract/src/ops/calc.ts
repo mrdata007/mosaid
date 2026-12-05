@@ -465,8 +465,137 @@ export const calcUpdateQuote = defineOp({
 /** sales.manage. « Détacher du calcul » from Ventes: the quote becomes an ordinary quote; the calculation goes back to draft. */
 export const calcDetachQuote = defineOp({ name: 'calc.detach_quote', input: z.strictObject({ quoteId: Id }), output: Ok });
 
-/** calc.use. « Nouvelle version »: a copy (same root, version + 1). The old quote is never touched. */
-export const calcRevise = defineOp({ name: 'calc.revise', input: z.strictObject({ clientEventId: Id, id: Id }), output: IdAnswer });
+/**
+ * calc.use. « Nouvelle version »: a copy (same root, version + 1) with the reason it was made (optional, 300 characters;
+ * shown in the version list and in the compare). The old quote is never touched.
+ */
+export const calcRevise = defineOp({
+  name: 'calc.revise',
+  input: z.strictObject({ clientEventId: Id, id: Id, reason: z.string().trim().min(1).max(300).optional() }),
+  output: IdAnswer,
+});
+
+// ---- versions: list, compare, « Et si… » -------------------------------------------------------------------------------
+
+export const CalcVersionRow = z.strictObject({
+  id: Id,
+  version: z.number().int(),
+  /** Why this version was made (typed at « Nouvelle version »). */
+  reason: z.string().nullable(),
+  status: CalcStatus,
+  frozen: z.boolean(),
+  createdAt: z.string(),
+  quoteNumber: z.string().nullable(),
+  // ---- money: null without calc.price ----
+  costCentimes: z.number().int().nullable(),
+  priceCentimes: z.number().int().nullable(),
+  quoteHtCentimes: z.number().int().nullable(),
+});
+
+/** calc.use. The versions of the job of a calculation, newest first, with the reason of each. */
+export const calcVersions = defineOp({ name: 'calc.versions', input: z.strictObject({ id: Id }), output: z.array(CalcVersionRow) });
+
+const DiffAmounts = z.strictObject({ costCentimes: z.number().int(), priceCentimes: z.number().int(), marginCentimes: z.number().int() });
+const DiffDelta = z.strictObject({ costCentimes: z.number().int(), priceCentimes: z.number().int(), marginCentimes: z.number().int() });
+const DiffLineSide = z.strictObject({
+  qty: Decimal.nullable(),
+  unitCostCentimes: z.number().int().nullable(),
+  percentBp: z.number().int().nullable(),
+  costCentimes: z.number().int().nullable(),
+});
+
+/** One side of a compare: a version (or the throw-away copy of « Et si… », which has no id and no version). */
+export const CalcDiffSide = z.strictObject({
+  id: Id.nullable(),
+  version: z.number().int().nullable(),
+  title: z.string(),
+  reason: z.string().nullable(),
+  status: CalcStatus,
+  frozen: z.boolean(),
+  createdAt: z.string(),
+  quoteNumber: z.string().nullable(),
+  pricingMode: CalcPricingMode,
+  rateBp: z.number().int(),
+  costCentimes: z.number().int(),
+  priceCentimes: z.number().int(),
+  marginCentimes: z.number().int(),
+  marginBp: z.number().int().nullable(),
+  markupBp: z.number().int().nullable(),
+  /** Active lines without a cost (gaps): the totals add the known amounts only. */
+  costsMissing: z.number().int(),
+  quoteHtCentimes: z.number().int().nullable(),
+});
+
+/**
+ * A against B, every figure read from the amounts the engine stored (nothing recomputed); deltas are B minus A.
+ * categories: cost, price and margin by cost category (a 'per_unit' section's amounts are split across its lines'
+ * categories in proportion to their unit cost, so the categories add up to the totals to the centime).
+ * sections: matched by lineage (a renamed or moved section is the same section), else by title; added / removed otherwise.
+ * lines: only the lines that changed (at most 300, biggest cost change first); linesTotal counts them all.
+ */
+export const CalcDiff = z.strictObject({
+  a: CalcDiffSide,
+  b: CalcDiffSide,
+  delta: z.strictObject({
+    costCentimes: z.number().int(),
+    priceCentimes: z.number().int(),
+    marginCentimes: z.number().int(),
+    /** The margin rate moved by this many basis points (null when a side has no price). */
+    marginBp: z.number().int().nullable(),
+  }),
+  categories: z.array(z.strictObject({ category: CalcCostCategory, a: DiffAmounts, b: DiffAmounts, delta: DiffDelta })),
+  sections: z.array(z.strictObject({
+    title: z.string(),
+    titleBefore: z.string().nullable(),
+    status: z.enum(['same', 'changed', 'added', 'removed']),
+    a: DiffAmounts.nullable(),
+    b: DiffAmounts.nullable(),
+    delta: DiffDelta,
+  })),
+  lines: z.array(z.strictObject({
+    label: z.string(),
+    sectionTitle: z.string(),
+    kind: CalcLineKind,
+    category: CalcCostCategory,
+    /** The line is part of a per-unit section: its amounts are per unit. */
+    perUnit: z.boolean(),
+    status: z.enum(['changed', 'added', 'removed']),
+    a: DiffLineSide.nullable(),
+    b: DiffLineSide.nullable(),
+    deltaCostCentimes: z.number().int(),
+  })),
+  linesTotal: z.number().int(),
+});
+export type CalcDiff = z.infer<typeof CalcDiff>;
+
+/** calc.price. Two versions of the same job side by side (A against B, deltas B minus A). */
+export const calcCompare = defineOp({ name: 'calc.compare', input: z.strictObject({ a: Id, b: Id }), output: CalcDiff });
+
+/**
+ * A temporary % change on every cost of a category, e.g. { category: 'material', pctBp: 1000 } = +10 %. It scales the
+ * unit cost of the category's lines and the rate of its percent lines (rounded to a whole centime / basis point, like a
+ * typed value); quantities, margins and the customer view never change. -10000 .. 100000 (-100 % .. +1000 %).
+ */
+export const CalcWhatIfChange = z.strictObject({ category: CalcCostCategory, pctBp: z.number().int().min(-10000).max(100000) });
+const WhatIfChanges = z.array(CalcWhatIfChange).min(1).max(8).refine((a) => new Set(a.map((c) => c.category)).size === a.length);
+
+/**
+ * calc.price. « Et si… »: the calculation as it is (A) against the same calculation with the changes (B). Computed by the
+ * engine on a throw-away copy that is rolled back: NOTHING is written (no row, no revision, no audit line), and it works
+ * on a frozen calculation. b.id and b.version are null. On a company whose plan is read-only the op is refused like any write.
+ */
+export const calcWhatif = defineOp({ name: 'calc.whatif', input: z.strictObject({ id: Id, changes: WhatIfChanges }), output: CalcDiff });
+
+/**
+ * calc.price. « Créer une version avec ces changements »: the same copy and the same money write as calc.whatif, kept as
+ * version + 1 (so the saved version equals what « Et si… » showed). The reason is typed or suggested. Replay-safe. A
+ * change that touches no line (no cost in that category) is refused (invalid_event).
+ */
+export const calcWhatifVersion = defineOp({
+  name: 'calc.whatif_version',
+  input: z.strictObject({ clientEventId: Id, id: Id, changes: WhatIfChanges, reason: z.string().trim().min(1).max(300).optional() }),
+  output: IdAnswer,
+});
 
 /** calc.price. The Tarifs step: lines asking a rate get the company's current rate and its amount (source rate). */
 export const calcApplyRates = defineOp({
@@ -740,6 +869,10 @@ export const CALC_OPS = [
   calcUpdateQuote,
   calcDetachQuote,
   calcRevise,
+  calcVersions,
+  calcCompare,
+  calcWhatif,
+  calcWhatifVersion,
   calcAbandon,
   calcItems,
   calcPurchasePrices,

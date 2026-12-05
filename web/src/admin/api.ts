@@ -33,6 +33,11 @@ const KNOWN: ReadonlySet<string> = new Set<AdminFailureCode>([
   'same_phone',
   // 1360
   'reason_must_mention',
+  // 1380 (activation link)
+  'already_activated',
+  'resend_limit',
+  'mail_unavailable',
+  'owner_link_refused',
   // 1391 (paid subscriptions)
   'amount_mismatch',
   'no_plan_choice',
@@ -180,6 +185,10 @@ export function adminErrorKey(e: unknown):
   | 'error.already_converted'
   | 'error.other_company'
   | 'error.reason_must_mention'
+  | 'error.already_activated'
+  | 'error.resend_limit'
+  | 'error.mail_unavailable'
+  | 'error.owner_link_refused'
   | 'error.amount_mismatch'
   | 'error.no_plan_choice'
   | 'error.company_locked'
@@ -208,6 +217,11 @@ export function adminErrorKey(e: unknown):
     case 'already_converted':
     case 'other_company':
     case 'reason_must_mention':
+    // 1380 (activation link)
+    case 'already_activated':
+    case 'resend_limit':
+    case 'mail_unavailable':
+    case 'owner_link_refused':
     // 1391 (paid subscriptions)
     case 'amount_mismatch':
     case 'no_plan_choice':
