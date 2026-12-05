@@ -28,6 +28,7 @@
     "cancelled": "Annulé"
   },
   "receiptStatus": {
+    "notRequired": "Réception sans objet (prestation)",
     "nothing": "Pas reçu",
     "partial": "Partiellement reçu",
     "full": "Entièrement reçu"

@@ -174,6 +174,12 @@ describe('switching the pack', () => {
     expect(await call('tender_notices.list', owner, {})).toEqual(PACK_OFF);
     expect(await call('tenders.create_from_notice', owner, { clientEventId: randomUUID(), noticeId: randomUUID() })).toEqual(PACK_OFF);
     expect(await call('ai_proposals.list', owner, { tenderId: randomUUID() })).toEqual(PACK_OFF);
+    for (const [op, input] of [
+      ['project_lots.seed_from_calc', { id: randomUUID() }],
+      ['tender_lines.to_calc', { tenderId: randomUUID() }],
+      ['tender_lines.cost_from_calc', { tenderId: randomUUID(), id: randomUUID(), revision: 1 }],
+      ['tender_lines.price_from_calc', { lineId: randomUUID(), marginBp: 0 }],
+    ] as const) expect(await call(op, owner, input)).toEqual(PACK_OFF);
     // tender agent V1 (0697)
     expect(await call('notice_ai.get', owner, { noticeId: randomUUID() })).toEqual(PACK_OFF);
     expect(await call('notice_ai.report', owner, { noticeId: randomUUID(), itemKey: 'trade:voirie:-', reason: 'autre' })).toEqual(PACK_OFF);

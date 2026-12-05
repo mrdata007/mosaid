@@ -4,6 +4,10 @@
 export const READ_PREFIXES = ['me.', 'devices.list', 'plan.status'];
 // Task 4 reads (fixed SELECTs on tables under RLS, or on an app.* read function).
 export const READ_OPS = new Set([
+  'projects.calc_compare',
+  'projects.calc_margins',
+  'purchase_orders.calc_plan',
+  'products.cost_for_calc',
   // Ledger Task 14 (0230-0243): reads only; the dry run ledger.activate_check is a WRITE (never commits) and is not here
   'ledger.accounts',
   'ledger.journals',
