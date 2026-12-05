@@ -390,5 +390,8 @@ describe('owner recovery by a code', () => {
     expect(normaliseContact(' Ali@Example.TEST ')).toBe('ali@example.test');
     expect(normaliseContact('12345')).toBeNull();
     expect(normaliseContact('a@b')).toBeNull();
+    // #361: an e-mail keeps any Arabic-Indic digits as typed (only the case is folded); a phone is read as Western digits.
+    expect(normaliseContact(' Sara٣@Exemple.MA ')).toBe('sara٣@exemple.ma');
+    expect(normaliseContact('+٢١٢٦١٢٣٤٥٦٧٨')).toBe('+212612345678');
   });
 });

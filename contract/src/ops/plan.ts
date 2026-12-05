@@ -644,6 +644,8 @@ export const PLAN_READ_OPS: readonly string[] = Object.freeze([
   'calc_rates.list',
   'calc_rates.amounts',
   'calc_settings.get',
+  // 1370: the owner's industry (read by later consumers)
+  'company.industry_get',
 ]);
 const planReadOps: ReadonlySet<string> = new Set(PLAN_READ_OPS);
 

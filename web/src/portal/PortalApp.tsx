@@ -13,7 +13,6 @@ import {
   type PortalStatement,
 } from './api';
 import { formatAmount, formatBytes, formatIsoDate, PORTAL_DICT, type PortalDict, type PortalLang } from './i18n';
-import { normalizeDigits } from '../views/form/parse';
 
 type Screen = 'home' | 'invoices' | 'invoice' | 'statement' | 'documents';
 type InvoiceFilter = 'all' | 'open' | 'overdue' | 'paid';
@@ -542,7 +541,7 @@ export function PortalApp({ initialPortalCode, initialLinkToken, initialLang }: 
                     dir="ltr"
                     placeholder={d.codePlaceholder}
                     value={code}
-                    onChange={(e) => setCode(normalizeDigits(e.target.value).replace(/\D/g, '').slice(0, 6))}
+                    onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
                     required
                   />
                 </div>

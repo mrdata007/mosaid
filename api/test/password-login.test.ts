@@ -12,6 +12,7 @@ import { ROLES, seedCompany, type Role, type SeededCompany } from '../../db/src/
 import { createTestDb, type TestDb } from '../../db/src/testing.js';
 import { makePinHasher } from '../src/auth/pin.js';
 import { makePasswordHasher, type PasswordHasher } from '../src/auth/password.js';
+import { PASSWORD_LOGIN_MAX_PER_MIN } from '../src/auth/password-routes.js';
 import { adminEnrolment } from '../src/cli/create-company.js';
 import { pgPool, type DbPool } from '../src/db.js';
 import { ApiError } from '../src/errors.js';
@@ -435,6 +436,40 @@ describe('brute force (T1)', () => {
       expect((await new Browser(() => big).post('/v1/web/password/login', { login: '+212699999993', password: 'x' })).status).toBe(401);
     } finally {
       await big.close();
+    }
+  });
+
+  // #361: the digit script a phone is typed in never changes the per-identifier key (identifierKey -> normaliseContact):
+  // wrong tries typed in Western, Arabic-Indic and Persian digits all count against the same identifier.
+  it('the same phone in alternating digit scripts (Arabic-Indic, Persian, Western) hits ONE per-identifier limit', async () => {
+    const script = (s: string, base: number) => s.replace(/[0-9]/g, (d) => String.fromCharCode(base + Number(d)));
+    const phone = '+212699999994';
+    const local = '0699999994';
+    const forms = [
+      phone,
+      script(phone, 0x0660),
+      script(local, 0x06f0),
+      script(local, 0x0660),
+      script(phone, 0x06f0),
+      local,
+    ];
+    // The per-IP limit is lifted so that only the per-identifier limit can answer 429 here.
+    const wide = makeApp({ passwordIpMax: 1000 });
+    await wide.ready();
+    try {
+      const got: number[] = [];
+      for (let i = 0; i < PASSWORD_LOGIN_MAX_PER_MIN; i++) {
+        got.push((await new Browser(() => wide).post('/v1/web/password/login', { login: forms[i % forms.length]!, password: 'x' })).status);
+      }
+      expect(got).toEqual(Array(PASSWORD_LOGIN_MAX_PER_MIN).fill(401));
+      // Locked out whatever script the next try is typed in.
+      for (const f of forms) {
+        expect((await new Browser(() => wide).post('/v1/web/password/login', { login: f, password: 'x' })).status).toBe(429);
+      }
+      // Another phone typed in the same scripts is not held back.
+      expect((await new Browser(() => wide).post('/v1/web/password/login', { login: script('+212699999995', 0x0660), password: 'x' })).status).toBe(401);
+    } finally {
+      await wide.close();
     }
   });
 });
@@ -1065,4 +1100,32 @@ describe('secrets (T12)', () => {
     }
     expect(found).toEqual([]);
   }, 300_000);
+});
+
+// #361: the first sign-in with the phone typed on an Arabic keyboard (Arabic-Indic or Persian digits) = the same
+// as with Western digits. Only the phone string is read as Western digits; the password is compared as typed.
+describe('phone typed with Arabic-Indic digits (#361)', () => {
+  const toArabic = (s: string, base = 0x0660) => s.replace(/[0-9]/g, (d) => String.fromCharCode(base + Number(d)));
+
+  it('+212 phone with Arabic-Indic digits and the temporary password -> setup, like Western digits', async () => {
+    const p = await person();
+    const sheet = await issue(p.id);
+    const b = new Browser();
+    const l = await b.post('/v1/web/password/login', { login: toArabic(sheet.login), password: sheet.temporaryPassword });
+    expect(l).toMatchObject({ status: 200, body: { next: 'setup' } });
+  });
+
+  it('a Moroccan local number with Persian digits is the same person (another sheet)', async () => {
+    const p = await person();
+    const sheet = await issue(p.id);
+    const local = `0${p.phone.slice(4)}`;
+    expect(await new Browser().post('/v1/web/password/login', { login: toArabic(local, 0x06f0), password: sheet.temporaryPassword })).toMatchObject({ status: 200, body: { next: 'setup' } });
+  });
+
+  it('a wrong password with an Arabic-digit phone is still refused (the same 401)', async () => {
+    const p = await person();
+    const sheet = await issue(p.id);
+    const r = await new Browser().post('/v1/web/password/login', { login: toArabic(sheet.login), password: 'AAAA-BBBB-CCCC' });
+    expect(r).toMatchObject({ status: 401, body: { code: 'invalid_login' } });
+  });
 });

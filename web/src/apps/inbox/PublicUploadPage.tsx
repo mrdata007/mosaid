@@ -165,6 +165,7 @@ export function PublicUploadPage({ token }: { token: string }) {
 
       if (res.status === 413 || code === 'too_large') setErrorKey('publicUpload.errTooLarge');
       else if (code === 'invalid_file') setErrorKey('publicUpload.errInvalidFile');
+      else if (code === 'invalid_phone') setErrorKey('publicUpload.errInvalidPhone');
       else if (code === 'infected_file') setErrorKey('publicUpload.errInfected');
       else if (res.status === 429 || code === 'rate_limited') setErrorKey('publicUpload.errRateLimit');
       else if (code === 'quota_exceeded') setErrorKey('publicUpload.errQuota');

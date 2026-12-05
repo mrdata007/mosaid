@@ -17,6 +17,8 @@ export function guideDestination(
   ownerId: string | undefined,
 ): string | undefined {
   switch (destination) {
+    case 'industry':
+      return undefined; // answered on the step itself (IndustryPicker)
     case 'company':
       return companyId ? `/a/parametres/societes/${encodeURIComponent(companyId)}` : undefined;
     case 'team':

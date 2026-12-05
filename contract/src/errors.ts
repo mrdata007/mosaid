@@ -95,6 +95,8 @@ export const API_ONLY_CODES = [
   // W5-5c (1221): public inbox upload link disabled, malware detected, or ClamAV unavailable (fail closed).
   'inbox_public_off',
   'infected_file',
+  // the sender phone of a public upload is not a Moroccan number (400, nothing stored)
+  'invalid_phone',
   'scanner_unavailable',
   // W5-3: manual collection e-mail route (no provider configured = 503; provider refused/timed out = 502)
   'mail_unavailable',

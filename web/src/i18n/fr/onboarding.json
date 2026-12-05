@@ -20,6 +20,10 @@
     "later": "Plus tard"
   },
   "step": {
+    "industry": {
+      "title": "Votre métier",
+      "hint": "Touchez ce que fait votre entreprise. Une seule touche suffit."
+    },
     "company": {
       "title": "Votre société",
       "hint": "Recopiez les informations de votre société depuis vos documents."
@@ -42,6 +46,7 @@
     }
   },
   "destination": {
+    "industry": "Votre métier",
     "company": "Compléter les informations",
     "customer": "Importer des clients",
     "supplier": "Importer des fournisseurs",
@@ -134,5 +139,33 @@
       "help": "Mettre Mosaid sur l’écran d’accueil du téléphone."
     },
     "icon": "Icône Mosaid"
+  },
+  "industry": {
+    "title": "Votre métier",
+    "tiles": "Activités",
+    "help": "Touchez une ou plusieurs activités. Cela aide Mosaid à vous proposer les bons modèles. Vous pouvez changer à tout moment.",
+    "suggested": "D’après votre demande : {{name}}. Est-ce bien cela ?",
+    "confirm": "Oui, confirmer",
+    "primary": "Activité principale",
+    "detail": "Précisez votre activité (80 caractères maximum)",
+    "saveDetail": "Enregistrer la précision",
+    "saved": "Enregistré.",
+    "saveError": "Votre choix n’a pas été enregistré. Réessayez.",
+    "loadError": "Votre métier n’a pas pu être chargé.",
+    "retry": "Réessayer",
+    "item": {
+      "negoce_distribution": "Négoce et distribution",
+      "btp_gros_oeuvre": "BTP, gros œuvre",
+      "btp_second_oeuvre": "BTP, second œuvre",
+      "charpente_metallique": "Charpente métallique",
+      "menuiserie": "Menuiserie",
+      "peinture": "Peinture",
+      "atelier_fabrication": "Atelier et fabrication",
+      "transport_logistique": "Transport et logistique",
+      "services": "Services",
+      "agroalimentaire": "Agroalimentaire",
+      "commerce_detail": "Commerce de détail",
+      "autre": "Autre"
+    }
   }
 }

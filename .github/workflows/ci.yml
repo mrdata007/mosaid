@@ -38,11 +38,28 @@ jobs:
         run: bash deploy/test/backup-snapshot.sh
       - name: Restore a real encrypted snapshot and verify rows and Drive files
         run: bash deploy/scripts/localtest.sh
+      - name: n8n data folder backup, restore and retention (real age + rclone, ops image)
+        run: bash deploy/test/n8n-backup.sh
       - name: Restore two dated pairs and check publication failures on PostgreSQL 16
         run: >-
           docker run --rm --network none
           --mount "type=bind,src=${{ github.workspace }}/tests/release/dated-restore.test.mjs,dst=/srv/api/dated-restore.test.mjs,readonly"
           mosaid-ops:local node --import tsx --test dated-restore.test.mjs
+
+  caddyfile:
+    name: Caddyfile validates and site headers
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: caddy validate + site headers (same Caddy image as the deploy web image)
+        run: bash deploy/test/caddyfile-check.sh
+      - name: compose config validates; n8n walls (own networks, no secrets, limits, key guard)
+        run: bash deploy/test/compose-check.sh
+      - name: env.sh lists, n8n Caddyfile shape, backup order (static)
+        run: node --test deploy/test/n8n-deploy.test.mjs
 
   release-browser:
     name: ${{ matrix.check }}

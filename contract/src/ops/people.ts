@@ -5,9 +5,10 @@
 // except renaming a person or a role (no PIN since the 2026-12-04 PIN reduction).
 import { z } from 'zod';
 import { defineOp } from '../op.js';
+import { normalizeDigits } from '../imports/values.js';
 import { Id, IdAnswer, Name, Ok, PhotoPath } from './common.js';
 
-export const Phone = z.string().regex(/^\+[1-9][0-9]{7,14}$/);
+export const Phone = z.string().transform(normalizeDigits).pipe(z.string().regex(/^\+[1-9][0-9]{7,14}$/));
 
 export const peopleList = defineOp({
   name: 'people.list',

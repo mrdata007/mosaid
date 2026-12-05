@@ -24,6 +24,11 @@ export function normalizeDigits(s: string): string {
   return s.replace(/[\u0660-\u0669\u06F0-\u06F9]/g, (c) => String(c.charCodeAt(0) & 0xf));
 }
 
+/** A phone number or an e-mail as typed: digits Western unless it is an e-mail (an address is never touched). */
+export function normalizeContact(s: string): string {
+  return s.includes('@') ? s : normalizeDigits(s);
+}
+
 /** What the value parsers accept: an import cell, or a Date (older readers, tests). */
 export type ValueCell = ImportCell | Date;
 

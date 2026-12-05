@@ -519,4 +519,5 @@ export const PLAN_WRITE_OPS: readonly string[] = [
   'calc.detach_file',
   'calc_rates.save',
   'calc_settings.save',
+  'company.set_industry',
 ];

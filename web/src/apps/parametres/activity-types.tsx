@@ -8,6 +8,7 @@ import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useApiClient, useOp } from '../../api/query';
 import { Dialog } from '../../views/dialog/Dialog';
+import { activityTypeLabel } from '../../views/chatter/activity-type-label';
 import { ErrorState, Loading } from '../../views/states/states';
 import { activityTypeKey, nextSort } from './logic';
 
@@ -111,11 +112,11 @@ export function ActivityTypesBox() {
           <tbody>
             {rows.map((x) => (
               <tr key={x.id} data-active={x.active || undefined}>
-                <td>{x.name}</td>
+                <td>{activityTypeLabel(x.name, x.key)}</td>
                 <td>{t('activityTypes.days', { count: x.defaultDays })}</td>
                 <td className={x.active ? undefined : 'mo-activity-types__off'}>{t(x.active ? 'activityTypes.on' : 'activityTypes.off')}</td>
                 <td>
-                  <button type="button" className="mo-activity-types__edit" aria-label={t('activityTypes.editOne', { name: x.name })} onClick={() => setEditing(x)}>
+                  <button type="button" className="mo-activity-types__edit" aria-label={t('activityTypes.editOne', { name: activityTypeLabel(x.name, x.key) })} onClick={() => setEditing(x)}>
                     {t('activityTypes.edit')}
                   </button>
                 </td>

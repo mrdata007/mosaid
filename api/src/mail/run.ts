@@ -13,6 +13,7 @@
 import type { Db } from '../../../db/src/db.js';
 import { buildCollectionAttachments, type CollectionPdfSource } from '../collection/attachments.js';
 import { MAIL_UNSUB_ROUTE } from '../public/mail-unsubscribe.js';
+import { c1Template, collectionTemplate, m1Template } from './template-params.js';
 import { casaDayFromIso, dueKinds, isoWeekKey, monthKey } from './schedule.js';
 import {
   normalizeMailLang,
@@ -280,6 +281,13 @@ export async function runCollectionAuto(
           to: row.address,
           subject: mail.subject,
           text: mail.text,
+          template: collectionTemplate({
+            companyName: row.legal_name,
+            customerName: row.customer_name,
+            invoices: claimed.invoices,
+            lang,
+            attached: built.attachments.length > 0,
+          }),
           fromName: row.legal_name,
           ...(row.reply_to ? { replyTo: row.reply_to } : {}),
           ...(Object.keys(headers).length > 0 ? { headers } : {}),
@@ -356,7 +364,7 @@ async function runCompany(deps: RunDeps, co: CompanyRow, day: CasaDay, at: Date,
     }
     sentToday += 1;
     try {
-      await deps.mailer.send({ to, subject: mail.subject, text: mail.text, ...(customer ? { fromName: co.legal_name, ...(co.reply_to ? { replyTo: co.reply_to } : {}) } : {}) });
+      await deps.mailer.send({ to, subject: mail.subject, text: mail.text, ...(mail.template ? { template: mail.template } : {}), ...(customer ? { fromName: co.legal_name, ...(co.reply_to ? { replyTo: co.reply_to } : {}) } : {}) });
     } catch (err) {
       const msg = err instanceof Error ? err.message : '';
       if (/^mail_send_status:\d{3}$/.test(msg)) {
@@ -400,8 +408,10 @@ async function runCompany(deps: RunDeps, co: CompanyRow, day: CasaDay, at: Date,
         }
         const level = r.level as 1 | 2 | 3;
         const lang = normalizeMailLang(r.preferred_language) ?? 'fr';
-        await deliver(kind, 'customer', r.customer_id, period, r.address, () =>
-          renderC1({ company: co.legal_name, customer: r.customer_name, level, invoices: r.invoices, unsubUrl: link({ kind: 'customer', id: r.customer_id }, lang), lang }), true);
+        await deliver(kind, 'customer', r.customer_id, period, r.address, () => {
+          const input = { company: co.legal_name, customer: r.customer_name, level, invoices: r.invoices, unsubUrl: link({ kind: 'customer', id: r.customer_id }, lang), lang };
+          return { ...renderC1(input), template: c1Template(input) };
+        }, true);
       }
     } else if (kind === 'c2_quote') {
       const rows = await call<{ customer_id: string; customer_name: string; address: string; quote_id: string; step: 'd7' | 'exp'; quote_number: string; quote_date: string; valid_until: string | null; total: string; preferred_language: string | null }>(
@@ -443,7 +453,10 @@ async function runCompany(deps: RunDeps, co: CompanyRow, day: CasaDay, at: Date,
           const since = m.last_m1_at ?? new Date(at.getTime() - 86_400_000).toISOString();
           const v = (await call<{ v: { notices: never[]; alerts: { label: string; newCount: number }[] } }>(db, 'SELECT app.mail_m1_data($1, $2, $3::timestamptz, 10) AS v', [company, m.user_id, since]))[0]!.v;
           if (v.notices.length === 0 && !v.alerts.some((a) => a.newCount > 0)) continue;
-          const sent = await deliver(kind, 'member', m.user_id, day.iso, m.address, () => renderM1({ company: co.legal_name, person: m.name, notices: v.notices, alerts: v.alerts, unsubUrl, lang }), false);
+          const sent = await deliver(kind, 'member', m.user_id, day.iso, m.address, () => {
+            const input = { company: co.legal_name, person: m.name, notices: v.notices, alerts: v.alerts, unsubUrl, lang };
+            return { ...renderM1(input), template: m1Template(input) };
+          }, false);
           if (sent) await call(db, 'SELECT app.mail_set_m1_cursor($1, $2, $3::timestamptz)', [company, m.user_id, at.toISOString()]);
         } else {
           const period = isoWeekKey(day.iso);

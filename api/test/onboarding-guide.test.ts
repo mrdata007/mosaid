@@ -84,11 +84,12 @@ afterAll(async () => {
 });
 
 describe('first-day guide', () => {
-  it('evaluates all five owner predicates without creating a guide row', async () => {
+  it('evaluates all six owner predicates without creating a guide row', async () => {
     const initial = await status();
     expect(initial).toEqual({
-      isOwner: true, hidden: false, done: 0, total: 5,
+      isOwner: true, hidden: false, done: 0, total: 6,
       steps: [
+        { key: 'industry', state: 'open', destinations: ['industry'] },
         { key: 'company', state: 'open', destinations: ['company'] },
         { key: 'data', state: 'open', destinations: ['customer', 'supplier', 'item'] },
         { key: 'team', state: 'open', destinations: ['team'] },
@@ -132,17 +133,21 @@ describe('first-day guide', () => {
     expect(step(await status(), 'document')).toBe('done');
     expect(step(await status('foreign'), 'document')).toBe('open');
 
+    expect(step(await status(), 'industry')).toBe('open');
+    await data('company.set_industry', 'owner', { industries: ['menuiserie'] });
+    expect(step(await status(), 'industry')).toBe('done');
+    expect(step(await status('foreign'), 'industry')).toBe('open');
     await db.asAdmin((q) => q('UPDATE enrolled_devices SET user_id = $2 WHERE id = $1', [company.deviceId, company.userIds.owner]));
-    expect(await status()).toMatchObject({ done: 5, total: 5, hidden: false });
+    expect(await status()).toMatchObject({ done: 6, total: 6, hidden: false });
     expect(await flags()).toEqual([]);
     await db.asAdmin((q) => q('UPDATE enrolled_devices SET revoked_at = now() WHERE id = $1', [company.deviceId]));
-    expect(await status()).toMatchObject({ done: 4, hidden: false });
+    expect(await status()).toMatchObject({ done: 5, hidden: false });
     await db.asAdmin((q) => q('UPDATE enrolled_devices SET revoked_at = null WHERE id = $1', [company.deviceId]));
 
     expect(await data('onboarding.hide')).toEqual({ ok: true });
     expect(await data('onboarding.hide')).toEqual({ ok: true });
     await db.asAdmin((q) => q('UPDATE enrolled_devices SET revoked_at = now() WHERE id = $1', [company.deviceId]));
-    expect(await status()).toMatchObject({ done: 4, hidden: true });
+    expect(await status()).toMatchObject({ done: 5, hidden: true });
     expect(step(await status(), 'phone')).toBe('open');
   });
 

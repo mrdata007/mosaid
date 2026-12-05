@@ -62,7 +62,7 @@ export const LEGAL_ID_COLUMNS: Readonly<Record<LegalIdKind, string>> = {
   professionalTax: 'professional_tax',
 };
 
-/** Spaces (any kind), dots and dashes removed; the server does the same (app.legal_id_norm) except for Arabic digits, which it refuses. */
+/** Arabic-Indic / Persian digits read as Western ones, then spaces (any kind), dots and dashes removed. The server removes the same separators (app.legal_id_norm); the digit reading is done here, before anything is sent (#360 / #361). */
 export function normalizeLegalId(raw: string): string {
   return normalizeDigits(raw).replace(/[\s.\-\u00a0\u202f]/g, '');
 }
@@ -148,7 +148,8 @@ export function legalIdSchema(kind: LegalIdKind) {
     .trim()
     .min(1)
     .max(40)
-    .refine((v) => legalIdProblem(kind, v) === null, { message: `${LEGAL_ID_RULES[kind].label} invalide` });
+    .refine((v) => legalIdProblem(kind, v) === null, { message: `${LEGAL_ID_RULES[kind].label} invalide` })
+    .transform(normalizeLegalId);
 }
 
 // ---- Excel / CSV header synonyms (the import maps a column to a field with these) ----

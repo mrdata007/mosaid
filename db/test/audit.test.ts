@@ -167,6 +167,8 @@ export const AUDITED_TABLES = [
   // read fields never in clear), so not in this app.audit_row list (db/test/inbox-bin.test.ts).
   // 0097: sectors and AI switches (every change), AI corrections (deletes only)
   'company_sectors',
+  // 1370: the owner's chosen industry (every change)
+  'company_industries',
   'ai_doc_switches',
   // 0140: the company's monthly AI budget (set by us).
   'ai_budgets',

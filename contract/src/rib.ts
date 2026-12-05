@@ -4,6 +4,7 @@
 // Worked on the published example MA64 0115 1900 0001 2050 0053 4921 (iban.com/structure): the key is 21.
 // Same rule in SQL: app._rib_key_ok (migration 1351). No Bank Al-Maghrib text was found online.
 import { z } from 'zod';
+import { normalizeDigits } from './imports/values.js';
 
 export function isValidRib(rib: string): boolean {
   if (!/^[0-9]{24}$/.test(rib)) return false;
@@ -13,4 +14,8 @@ export function isValidRib(rib: string): boolean {
   return 97 - rest === Number(rib.slice(22));
 }
 
-export const Rib = z.string().regex(/^[0-9]{24}$/).refine(isValidRib, 'rib_key');
+/** Typed with Arabic-Indic digits or spaces: read as the 24 Western digits. */
+export const Rib = z
+  .string()
+  .transform((s) => normalizeDigits(s).replace(/[\s.-]/g, ''))
+  .pipe(z.string().regex(/^[0-9]{24}$/).refine(isValidRib, 'rib_key'));

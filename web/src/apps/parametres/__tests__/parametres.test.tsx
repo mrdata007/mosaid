@@ -9,7 +9,7 @@ import { companySetLegalDetails, enrolmentsList, LEGAL_FORMS, mePermissions, peo
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import { createQueryClient } from '../../../api/query';
 import { fixture, fixtureTransport, type FixtureEntry } from '../../../api/transport';
 import { SessionGate } from '../../../auth/SessionGate';
@@ -38,10 +38,10 @@ const VIEWS: ViewRenderers = {
 
 const OWNER_CODES = ['users.manage', 'company.edit', 'employees.view', 'sales.view', 'sales.manage'];
 
-function renderAt(path: string, opts: { permissions?: string[]; admin?: AdminOptions; first?: FixtureEntry[]; recoveryEmail?: string; recoveryChannels?: { sms: boolean; email: boolean } } = {}) {
+function renderAt(path: string, opts: { permissions?: string[]; admin?: AdminOptions; first?: FixtureEntry[]; recoveryEmail?: string; recoveryChannels?: { sms: boolean; email: boolean }; pwa?: 'on' | 'off' } = {}) {
   const admin = adminServer(opts.admin);
   const transport = fixtureTransport([...(opts.first ?? []), fixture(mePermissions, opts.permissions ?? OWNER_CODES), ...companyServer({ isOwner: opts.admin?.owner ?? true, recoveryEmail: opts.recoveryEmail ?? null }), ...admin.entries], {
-    'GET /v1/web/session': { status: 200, body: { state: 'signed_in', displayName: 'Samir Démo' } },
+    'GET /v1/web/session': { status: 200, body: { state: 'signed_in', displayName: 'Samir Démo', ...(opts.pwa ? { pwa: opts.pwa } : {}) } },
     ...(opts.recoveryChannels ? { 'POST /v1/web/recovery/channels': { status: 200, body: opts.recoveryChannels } } : {}),
     'POST /v1/files': (b) => ({ status: 200, body: { id: new URLSearchParams((b as { query: string }).query).get('id'), mime: 'image/png', bytes: 10 } }),
     ...admin.routes,
@@ -304,6 +304,84 @@ describe('Utilisateurs', () => {
     // the code is in the page only: never in storage
     expect(JSON.stringify({ ...localStorage })).not.toContain('Enrol');
     expect(JSON.stringify({ ...sessionStorage })).not.toContain('Enrol');
+  });
+
+  describe('#372 manual enrolment code', () => {
+    async function makeCode(opts: Parameters<typeof renderAt>[1], tick: boolean) {
+      const r = renderAt(`/a/parametres/utilisateurs/${PERSON.karim}`, opts);
+      await r.user.click(await screen.findByRole('button', { name: 'Ajouter un appareil' }));
+      const dialog = await screen.findByRole('dialog', { name: 'Ajouter un appareil' });
+      if (tick) await r.user.click(within(dialog).getByRole('checkbox', { name: /code à 12 chiffres/ }));
+      return { ...r, dialog };
+    }
+
+    it('owner, installable app on: the choice is offered, the 12-digit code is shown once next to the QR and the link', async () => {
+      const { user, calls, dialog } = await makeCode({ pwa: 'on', admin: { fresh: true } }, true);
+      await user.click(within(dialog).getByRole('button', { name: 'Créer le lien' }));
+      const done = await screen.findByRole('dialog', { name: 'Lien pour Karim Exemple' });
+      const code = within(done).getByLabelText('Code à 12 chiffres') as HTMLInputElement;
+      expect(code.value).toMatch(/^\d{4} \d{4} \d{4}$/);
+      expect(within(done).getByLabelText("Lien d'inscription")).toBeInTheDocument();
+      expect(within(done).getByRole('img', { name: "QR du lien d'inscription" })).toBeInTheDocument();
+      expect(calls('POST /v1/auth/enrolments')[0]!.input).toEqual({ forUserId: PERSON.karim, isShop: false, label: 'Téléphone de Karim Exemple', withShortCode: true });
+      // shown once: closed, then a new dialog has no code; nothing stored
+      const digits = code.value.replaceAll(' ', '');
+      await user.click(within(done).getAllByRole('button', { name: 'Fermer' }).at(-1)!);
+      expect(screen.queryByDisplayValue(code.value)).toBeNull();
+      expect(JSON.stringify({ ...localStorage, ...sessionStorage })).not.toContain(digits);
+    });
+
+    it('the PIN asked first still works, and the choice survives the PIN step', async () => {
+      const { user, calls, dialog } = await makeCode({ pwa: 'on' }, true);
+      await user.click(within(dialog).getByRole('button', { name: 'Créer le lien' }));
+      await user.type(await within(screen.getByRole('dialog')).findByLabelText('Code PIN (6 chiffres)'), GOOD_PIN);
+      await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Valider' }));
+      const done = await screen.findByRole('dialog', { name: 'Lien pour Karim Exemple' });
+      expect(within(done).getByLabelText('Code à 12 chiffres')).toBeInTheDocument();
+      expect(calls('POST /v1/auth/enrolments')[1]!.input).toMatchObject({ withShortCode: true });
+    });
+
+    it('not ticked: the link and QR only, no code is asked for (default unchanged)', async () => {
+      const { user, calls, dialog } = await makeCode({ pwa: 'on', admin: { fresh: true } }, false);
+      await user.click(within(dialog).getByRole('button', { name: 'Créer le lien' }));
+      const done = await screen.findByRole('dialog', { name: 'Lien pour Karim Exemple' });
+      expect(within(done).queryByLabelText('Code à 12 chiffres')).toBeNull();
+      expect(calls('POST /v1/auth/enrolments')[0]!.input).not.toHaveProperty('withShortCode');
+    });
+
+    it('installable app off for the session: no choice offered', async () => {
+      const { dialog } = await makeCode({ pwa: 'off', admin: { fresh: true } }, false);
+      expect(within(dialog).queryByRole('checkbox')).toBeNull();
+    });
+
+    it('the server made no code (company switch off): the owner is told, the link still works', async () => {
+      const { user, dialog } = await makeCode({ pwa: 'on', admin: { fresh: true, installOff: true } }, true);
+      await user.click(within(dialog).getByRole('button', { name: 'Créer le lien' }));
+      const done = await screen.findByRole('dialog', { name: 'Lien pour Karim Exemple' });
+      expect(within(done).queryByLabelText('Code à 12 chiffres')).toBeNull();
+      expect(within(done).getByRole('alert')).toHaveTextContent("Le code à saisir n'a pas été créé");
+      expect(within(done).getByLabelText("Lien d'inscription")).toBeInTheDocument();
+    });
+
+    it('Arabic: the choice and the code are shown in Arabic, the code in Western digits left to right', async () => {
+      try {
+        await setLanguage('ar', document, '');
+        await i18n.loadNamespaces(['parametres']);
+        const { user, calls } = renderAt(`/a/parametres/utilisateurs/${PERSON.karim}`, { pwa: 'on', admin: { fresh: true } });
+        const open = await screen.findByRole('button', { name: i18n.t('parametres:users.actions.enrol') });
+        await user.click(open);
+        const dialog = await screen.findByRole('dialog', { name: i18n.t('parametres:enrol.title') });
+        await user.click(within(dialog).getByRole('checkbox', { name: i18n.t('parametres:enrol.withShortCode') }));
+        await user.click(within(dialog).getByRole('button', { name: i18n.t('parametres:enrol.create') }));
+        const code = (await screen.findByLabelText(i18n.t('parametres:enrol.shortCode'))) as HTMLInputElement;
+        expect(i18n.t('parametres:enrol.shortCode')).toMatch(/[\u0600-\u06FF]/);
+        expect(code.value).toMatch(/^\d{4} \d{4} \d{4}$/);
+        expect(code.dir).toBe('ltr');
+        expect(calls('POST /v1/auth/enrolments')[0]!.input).toMatchObject({ withShortCode: true });
+      } finally {
+        await setLanguage('fr', document, '');
+      }
+    });
   });
 
   it('tab Appareils: revoke one device (the PIN again on the server)', async () => {
@@ -811,5 +889,106 @@ describe('company onboarding metadata', () => {
     expect(calls('company.set_onboarding').at(-1)?.input).toEqual({ logoFileId: null });
     expect(calls('company.set_legal_details')).toHaveLength(0);
     expect(screen.queryByRole('dialog', { name: 'Confirmez avec votre code PIN' })).not.toBeInTheDocument();
+  });
+});
+
+/** A phone: a 390 px wide screen for every width media query (jsdom has none: every query is false, a computer). */
+function atPhoneWidth(px = 390) {
+  const em = (v: string, unit: string) => (unit === 'em' || unit === 'rem' ? Number(v) * 16 : Number(v));
+  const test = (query: string) => {
+    const parts = [...query.matchAll(/\(\s*(?:(min|max)-)?width\s*(?::|(<=|>=|<|>))\s*([\d.]+)(em|rem|px)\s*\)/g)];
+    if (parts.length === 0) return false;
+    return parts.every(([, bound, op, v, unit]) => {
+      const limit = em(v!, unit!);
+      if (bound === 'min') return px >= limit;
+      if (bound === 'max') return px <= limit;
+      return op === '<' ? px < limit : op === '<=' ? px <= limit : op === '>' ? px > limit : px >= limit;
+    });
+  };
+  window.matchMedia = ((query: string) => ({
+    matches: test(query),
+    media: query,
+    onchange: null,
+    addEventListener: () => {},
+    removeEventListener: () => {},
+    addListener: () => {},
+    removeListener: () => {},
+    dispatchEvent: () => false,
+  })) as unknown as typeof window.matchMedia;
+  Object.defineProperty(window, 'innerWidth', { configurable: true, writable: true, value: px });
+}
+const desktopMatchMedia = window.matchMedia;
+const desktopWidth = window.innerWidth;
+afterEach(() => {
+  window.matchMedia = desktopMatchMedia;
+  Object.defineProperty(window, 'innerWidth', { configurable: true, writable: true, value: desktopWidth });
+});
+
+describe('company industry in Paramètres (1370)', () => {
+  it('edits the industry on the general tab: several tiles, one main, free text on Autre', async () => {
+    const { user, calls } = renderAt('/a/parametres/societes');
+    await user.click(await screen.findByRole('cell', { name: 'Atelier Démo' }));
+    const group = await screen.findByRole('group', { name: 'Activités' });
+    await user.click(within(group).getByRole('button', { name: 'Menuiserie' }));
+    await waitFor(() => expect(calls('company.set_industry').map((call) => call.input)).toEqual([{ industries: ['menuiserie'], primary: 'menuiserie' }]));
+    await waitFor(() => expect(within(group).getByRole('button', { name: 'Menuiserie' })).toHaveAttribute('aria-pressed', 'true'));
+    await user.click(within(group).getByRole('button', { name: 'Peinture' }));
+    await waitFor(() => expect(calls('company.set_industry').at(-1)?.input).toEqual({ industries: ['menuiserie', 'peinture'], primary: 'menuiserie' }));
+    await user.click(await screen.findByRole('button', { name: 'Peinture', pressed: false }));
+    await waitFor(() => expect(calls('company.set_industry').at(-1)?.input).toEqual({ industries: ['menuiserie', 'peinture'], primary: 'peinture' }));
+    await user.click(within(group).getByRole('button', { name: 'Autre' }));
+    const detail = await screen.findByRole('textbox', { name: /Précisez votre activité/ });
+    await user.type(detail, 'Marbrerie');
+    await user.click(screen.getByRole('button', { name: 'Enregistrer la précision' }));
+    await waitFor(() => expect(calls('company.set_industry').at(-1)?.input).toEqual({
+      industries: ['menuiserie', 'peinture', 'autre'], primary: 'peinture', detail: 'Marbrerie',
+    }));
+    await user.click(within(group).getByRole('button', { name: 'Menuiserie' }));
+    await waitFor(() => expect(calls('company.set_industry').at(-1)?.input).toMatchObject({ industries: ['peinture', 'autre'], primary: 'peinture' }));
+  });
+
+  it('on a 390 px phone: two tiles can be selected one after the other, both shown selected and both saved', async () => {
+    atPhoneWidth(390);
+    expect(window.matchMedia('(width < 48em)').matches).toBe(true);
+    const { user, calls } = renderAt('/a/parametres/societes');
+    await user.click(await screen.findByRole('cell', { name: 'Atelier Démo' }));
+    const group = await screen.findByRole('group', { name: 'Activités' });
+    const tile = (name: string) => within(group).getByRole('button', { name });
+    await user.click(tile('Menuiserie'));
+    await waitFor(() => expect(tile('Menuiserie')).toHaveAttribute('aria-pressed', 'true'));
+    await user.click(tile('Peinture'));
+    await waitFor(() => expect(tile('Peinture')).toHaveAttribute('aria-pressed', 'true'));
+    // both are still shown selected, the other tiles are not, and each tap was saved on top of the previous one
+    expect(tile('Menuiserie')).toHaveAttribute('aria-pressed', 'true');
+    expect(within(group).getAllByRole('button', { pressed: true }).map((b) => b.textContent)).toEqual(['Menuiserie', 'Peinture']);
+    expect(calls('company.set_industry').map((call) => call.input)).toEqual([
+      { industries: ['menuiserie'], primary: 'menuiserie' },
+      { industries: ['menuiserie', 'peinture'], primary: 'menuiserie' },
+    ]);
+    // the answer read back from the server also shows both (nothing only lives in the screen)
+    await waitFor(() => expect(calls('company.industry_get').length).toBeGreaterThan(1));
+    expect(tile('Menuiserie')).toHaveAttribute('aria-pressed', 'true');
+    expect(tile('Peinture')).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it('refuses invisible characters in the free text: the save button stays off', async () => {
+    const { user, calls } = renderAt('/a/parametres/societes');
+    await user.click(await screen.findByRole('cell', { name: 'Atelier Démo' }));
+    const group = await screen.findByRole('group', { name: 'Activités' });
+    await user.click(within(group).getByRole('button', { name: 'Autre' }));
+    const detail = await screen.findByRole('textbox', { name: /Précisez votre activité/ });
+    const saveDetail = screen.getByRole('button', { name: 'Enregistrer la précision' });
+    await user.click(detail);
+    await user.paste('Marb\u200Brerie');
+    expect(detail).toHaveAttribute('aria-invalid', 'true');
+    expect(saveDetail).toBeDisabled();
+    await user.clear(detail);
+    await user.paste('Marb\u202Ererie');
+    expect(saveDetail).toBeDisabled();
+    await user.clear(detail);
+    await user.paste('Marbrerie');
+    expect(detail).not.toHaveAttribute('aria-invalid');
+    expect(saveDetail).toBeEnabled();
+    expect(calls('company.set_industry').every((call) => !JSON.stringify(call.input).includes('\u200B'))).toBe(true);
   });
 });

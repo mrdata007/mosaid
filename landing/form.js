@@ -11,7 +11,7 @@
   'use strict';
   const lang = document.documentElement.lang === 'ar' ? 'ar' : 'fr';
   const EMAIL_TO = 'contact@mosaid.ma';
-  const WA = 'https://wa.me/212661387567?text=';
+  const WA = 'https://wa.me/212660904166?text=';
   const M = {
     fr: {
       required: 'Champ obligatoire.',
@@ -60,11 +60,13 @@
   }[lang];
 
   const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+  /** Arabic-Indic (٠-٩) and Persian (۰-۹) digits -> 0-9; the API does the same (it is the real gate). */
+  const digits = (s) => s.replace(/[٠-٩۰-۹]/g, (d) => String(d.charCodeAt(0) & 0xf));
+  /** The ICE as sent: Western digits, no spaces. */
+  const ice = (s) => digits(s).replace(/\s+/g, '');
   /** The API's phone rule (contract adminPhone): Arabic-Indic digits, spaces, dots, dashes; 06… / 00… / +… -> +E.164, or ''. */
   function phone(raw) {
-    const s = raw.trim()
-      .replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 0x0660))
-      .replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 0x06f0))
+    const s = digits(raw.trim())
       .replace(/[\s.()-]/g, '');
     const e = /^0[5-7][0-9]{8}$/.test(s) ? `+212${s.slice(1)}` : /^00[1-9][0-9]{7,14}$/.test(s) ? `+${s.slice(2)}` : s;
     return /^\+[1-9][0-9]{7,14}$/.test(e) ? e : '';
@@ -76,7 +78,7 @@
     if (el.required && v === '') return M.required;
     if (v === '') return '';
     if (el.name === 'email' && !EMAIL.test(v)) return M.email;
-    if (el.name === 'ice' && !/^[0-9]{15}$/.test(v.replace(/\s+/g, ''))) return M.ice;
+    if (el.name === 'ice' && !/^[0-9]{15}$/.test(ice(v))) return M.ice;
     if (el.name === 'telephone' && !phone(v)) return M.telephone;
     if (el.name === 'entreprise' && v.length < 2) return M.entreprise;
     if (max && v.length > max) return M.long;
@@ -105,7 +107,7 @@
   function payload(form) {
     const body = new URLSearchParams();
     for (const n of ['prenom', 'nom', 'email', 'taille', 'entreprise', 'role']) body.set(n, val(form, n));
-    body.set('ice', val(form, 'ice').replace(/\s+/g, ''));
+    body.set('ice', ice(val(form, 'ice')));
     if (fieldsOf(form).some((x) => x.name === 'telephone')) body.set('telephone', phone(val(form, 'telephone')));
     body.set('langue', lang);
     const extra = [['module', 'module'], ['formule', 'formule'], ['message', 'besoins']]

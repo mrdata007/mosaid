@@ -59,6 +59,29 @@ const rows = (email: string) =>
   t.asAdmin((q) => q<{ n: number }>('SELECT count(*)::int AS n FROM public.demo_requests WHERE email = $1', [email])).then((r) => r[0]?.n ?? -1);
 const total = () => t.asAdmin((q) => q<{ n: number }>('SELECT count(*)::int AS n FROM public.demo_requests')).then((r) => r[0]?.n ?? -1);
 
+describe('demo request: Arabic-Indic digits (#360)', () => {
+  const stored = (email: string) =>
+    t.asAdmin((q) => q<{ ice: string; phone: string | null }>('SELECT * FROM public.demo_requests WHERE email = $1', [email])).then((r) => r[0] as unknown as Record<string, unknown>);
+
+  it('an ICE and a phone typed with Arabic-Indic digits are accepted and stored as Western digits', async () => {
+    const f = form({ ice: '٠٠١٢٣٤٥٦٧٠٠٠٠٨٩', telephone: '٠٦ ١٢ ٣٤ ٥٦ ٧٨' });
+    const res = await post(f);
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toEqual({ ok: true, status: 'received' });
+    const row = await stored(f.email!);
+    expect(row.ice).toBe('001234567000089');
+    expect(Object.values(row)).toContain('+212612345678');
+  });
+
+  it('Persian digits and spaces between groups are read the same way; 14 digits are still refused', async () => {
+    const f = form({ ice: '۰۰۱ ۲۳۴ ۵۶۷ ۰۰۰ ۰۸۹', telephone: '+۲۱۲۶۱۲۳۴۵۶۷۸' });
+    expect((await post(f)).statusCode).toBe(200);
+    expect((await stored(f.email!)).ice).toBe('001234567000089');
+    const bad = await post(form({ ice: '٠٠١٢٣٤٥٦٧٠٠٠٠٨', telephone: '0612345678' }));
+    expect(bad.statusCode).toBe(400);
+  });
+});
+
 describe('demo request: success, duplicates, no echo', () => {
   it('stores the request, answers { ok, status: received } with CORS for the site and no-store', async () => {
     const f = form();

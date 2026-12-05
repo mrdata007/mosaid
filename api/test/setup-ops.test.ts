@@ -1459,6 +1459,8 @@ const BODIES: Record<string, () => Promise<object>> = {
   'onboarding.welcome_once': async () => ({}),
   'company.onboarding_get': async () => ({}),
   'company.set_onboarding': async () => ({ vatLabel: null }),
+  'company.industry_get': async () => ({}),
+  'company.set_industry': async () => ({ industries: [] }),
   // Finance agent V1 (0706-0710)
   'finance_agent.status': async () => ({}),
   'company.enable_finance_agent': async () => ({ noticeVersion: '2026-11-27' }),

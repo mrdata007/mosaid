@@ -22,7 +22,6 @@ import { WeakPasswordFailure } from '../auth/web-api';
 import '../views/settings/settings.css';
 import { ErrorState, Loading } from '../views/states/states';
 import { LanguageButtons } from '../i18n/LanguageSwitch';
-import { normalizeDigits } from '../views/form/parse';
 
 const isPinRequired = (e: unknown) => e instanceof ApiFailure && e.code === 'pin_required';
 
@@ -96,7 +95,7 @@ function ConfirmEmail({ address, onDone }: { address: string; onDone: () => void
             autoComplete="one-time-code"
             maxLength={6}
             value={code}
-            onChange={(e) => setCode(normalizeDigits(e.target.value).replace(/[^0-9]/g, ''))}
+            onChange={(e) => setCode(e.target.value.replace(/[^0-9]/g, ''))}
           />
           <button type="submit" className="o-btn o-btn--primary" disabled={busy || code.length !== 6}>
             {t('profile.confirmCheck')}

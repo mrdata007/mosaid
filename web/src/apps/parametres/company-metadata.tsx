@@ -8,11 +8,12 @@ import { useSession } from '../../auth/session';
 import { usePlan } from '../../plan/context';
 import { FilePicker } from '../../views/form/FilePicker';
 import { ErrorState } from '../../views/states/states';
+import { IndustryPicker } from '../../onboarding/IndustryPicker';
 import { Field } from './ui';
 
 type PickedLogo = { id: string; file: File };
 
-export function CompanyMetadata() {
+function CompanyMetadataFields() {
   const { t } = useTranslation('parametres', { keyPrefix: 'onboardingMetadata' });
   const { identity, transport } = useSession();
   const client = useApiClient();
@@ -131,5 +132,23 @@ export function CompanyMetadata() {
       {failed && <p role="alert">{t('saveError')}</p>}
       {saved && <p role="status">{t('saved')}</p>}
     </fieldset>
+  );
+}
+
+/** The "Informations générales" tab: the owner's industry (1370), then the optional logo and VAT label. */
+export function CompanyMetadata() {
+  const { t } = useTranslation('onboarding', { keyPrefix: 'industry' });
+  const plan = usePlan();
+  const restricted = plan !== null && plan.access !== 'full';
+  return (
+    <>
+      {!restricted && (
+        <fieldset className="o-company-metadata o-company-industry">
+          <legend>{t('title')}</legend>
+          <IndustryPicker />
+        </fieldset>
+      )}
+      <CompanyMetadataFields />
+    </>
   );
 }

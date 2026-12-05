@@ -312,6 +312,12 @@ describe('W5-3 HTTP send-email, daily cap, auto mode & clone-company table cover
     expect(mailer.sent[0]!.text).not.toMatch(FORBIDDEN_PENALTY_RE);
     expect(mailer.sent[0]!.headers?.['List-Unsubscribe']).toContain('/v1/public/mail-unsubscribe?t=');
     expect(mailer.sent[0]!.attachments).toHaveLength(1);
+    // the HTML template rides along: DH amounts, the PDF flag, no level, no body unsubscribe link
+    const manualTpl = mailer.sent[0]!.template!;
+    expect(manualTpl).toMatchObject({ name: 'client-payment-reminder', lang: 'fr', params: { CUSTOMER_NAME: expect.any(String), ATTACHED: true, MORE_COUNT: 0 } });
+    expect(String(manualTpl.params.TOTAL_DUE)).toMatch(/ DH$/);
+    expect(manualTpl.params).not.toHaveProperty('LEVEL');
+    expect(manualTpl.params).not.toHaveProperty('UNSUB_URL');
 
     // Second manual send on the same day -> 409 quota_exceeded (daily_cap = 1 respected!)
     const res2 = await app.inject({
@@ -378,5 +384,7 @@ describe('W5-3 HTTP send-email, daily cap, auto mode & clone-company table cover
     expect(autoMail!.text).not.toMatch(FORBIDDEN_PENALTY_RE);
     expect(autoMail!.headers?.['List-Unsubscribe']).toContain('/v1/public/mail-unsubscribe?t=');
     expect(autoMail!.attachments).toHaveLength(1);
+    expect(autoMail!.template).toMatchObject({ name: 'client-payment-reminder', lang: 'fr', params: { ATTACHED: true } });
+    expect(autoMail!.template!.params).not.toHaveProperty('UNSUB_URL');
   });
 });

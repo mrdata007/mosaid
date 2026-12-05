@@ -124,7 +124,7 @@ fill() { # fill <NAME> <value>: only when the line exists and is empty
   if grep -qE "^$1=$" "$ENV_FILE"; then sed -i "s|^$1=$|$1=$2|" "$ENV_FILE"; echo "   $1 generated"; fi
 }
 # Names added after a server's env file was made (admin dashboard): an empty line, filled below or by Ali.
-for v in ADMIN_DOMAIN ERP_ADMIN_PASSWORD STAFF_PEPPER ADMIN_ALLOW_IPS; do
+for v in ADMIN_DOMAIN ERP_ADMIN_PASSWORD STAFF_PEPPER ADMIN_ALLOW_IPS N8N_ENCRYPTION_KEY N8N_ALLOW_IPS; do
   if ! grep -qE "^$v=" "$ENV_FILE"; then
     # a file without a final newline would glue the name to the last value (QA STOP 4 S4-6)
     [[ -s "$ENV_FILE" && -n "$(tail -c 1 "$ENV_FILE")" ]] && echo >> "$ENV_FILE"
@@ -133,6 +133,8 @@ for v in ADMIN_DOMAIN ERP_ADMIN_PASSWORD STAFF_PEPPER ADMIN_ALLOW_IPS; do
 done
 rnd() { openssl rand -base64 32 | tr '+/' '-_' | tr -d '=\n'; }
 for v in POSTGRES_PASSWORD ERP_MIGRATOR_PASSWORD ERP_API_PASSWORD ERP_ADMIN_PASSWORD PIN_PEPPER STAFF_PEPPER; do fill "$v" "$(rnd)"; done
+# n8n's key (docs/deploy/n8n.md): made once, only while the line is empty (a key already there is never replaced).
+fill N8N_ENCRYPTION_KEY "$(openssl rand -hex 32)"
 missing=()
 for v in SITE_DOMAIN APP_DOMAIN API_DOMAIN MCP_DOMAIN ADMIN_DOMAIN ACME_EMAIL FILES_MASTER_KEY AGE_RECIPIENT BACKUP_REMOTE; do
   [[ -n "$(val "$v")" ]] || missing+=("$v")
@@ -159,7 +161,7 @@ for u in mosaid.service mosaid-backup.service mosaid-backup.timer mosaid-backup-
          mosaid-mail.service mosaid-mail.timer mosaid-health-beat.service mosaid-health-beat.timer \
          mosaid-import-notices.service mosaid-import-notices.timer          mosaid-notice-reader.service mosaid-notice-reader.timer \
          mosaid-finance-agent.service mosaid-finance-agent.timer mosaid-appdown.service mosaid-appdown.timer \
-         mosaid-alert@.service; do
+         mosaid-n8n-firewall.service mosaid-alert@.service; do
   sed "s|@MOSAID_DIR@|$ROOT|g" "$HERE/systemd/$u" > "/etc/systemd/system/$u"
 done
 chmod +x "$HERE/mosaid.sh" "$HERE/scripts/"*.sh
