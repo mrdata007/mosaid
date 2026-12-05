@@ -343,6 +343,11 @@
     "copied": "Lien copié",
     "copyByHand": "Sélectionnez le lien pour le copier",
     "close": "Fermer",
+    "withShortCode": "Créer aussi un code à 12 chiffres à saisir",
+    "withShortCodeHelp": "Pour quelqu'un qui ne peut pas scanner le QR ni ouvrir le lien : il saisit le code sur l'écran de connexion. Le code s'affiche une seule fois, ici.",
+    "shortCodeIntro": "Ou donnez ce code à saisir sur l'écran de connexion de l'appareil :",
+    "shortCode": "Code à 12 chiffres",
+    "shortCodeOff": "Le code à saisir n'a pas été créé : l'installation d'appareil n'est pas activée pour la société. Utilisez le QR ou le lien.",
     "forbidden": "Vous ne pouvez pas ajouter d'appareil pour cette personne."
   },
   "pinDialog": {
