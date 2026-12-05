@@ -16,3 +16,9 @@
   color: var(--o-color-text-strong);
   background: var(--o-color-action-bg);
 }
+
+/* the menu must not be clipped by the scrolling switcher box of customer.css */
+.o-cp__end .o-switcher.o-switcher--menu,
+[data-customer] .o-cp__end .o-switcher.o-switcher--menu {
+  overflow: visible;
+}
