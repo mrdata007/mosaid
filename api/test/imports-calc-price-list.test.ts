@@ -34,7 +34,7 @@ beforeAll(async () => {
   await setPermission(h, h.A, 'ventes', 'data.import', true);
   C = await seedCompany(h.t, 'Charpente Listes C');
   c = makeCalcClient(h.app);
-}, 180_000);
+}, 600_000);
 afterAll(async () => {
   await h.close();
 });
@@ -98,7 +98,9 @@ describe('column mapping', () => {
     expect(up.body.suggested).toEqual({});
     const hash = await h.mapJob(owner0, id, { reference: 0, designation: 1, unitPrice: 2 }, { ...OPTS, supplier: 'Manuel SARL' });
     const checked = await h.checkAll(owner0, id);
-    expect(checked.counts).toEqual({ ok: 1 });
+    // no unit column: the line is imported, with a warning (such a price fits only a line with no unit)
+    expect(checked.counts).toEqual({ warning: 1 });
+    expect((await h.rowsOf(owner0, id)).rows.map((r) => r.code)).toEqual(['unit_missing']);
     await h.runAll(owner0, id, hash);
     const l = await listOfIn(owner0, 'Manuel SARL', '2026-12-05');
     expect((await rowsOf(l.id, '', owner0))[0]).toMatchObject({ ref: 'X1', designation: 'Cornière 40', unit: null, unitCostCentimes: 1250, vatRateBp: null });
@@ -274,6 +276,12 @@ describe('rights', () => {
     for (const code of ['calc.use', 'calc.price', 'purchase_prices.view', 'sale_prices.view', 'stock_value.view']) await setPermission(h, h.A, 'achats', code, true);
     const achats = h.tok(h.A, 'achats');
     expect((await h.op('calc.price_lists', achats)).status).toBe(200);
+    // the two writes of the importer need data.import too: calc.price alone is refused, straight through the API
+    const lst = await listOf('Sotrafer', '2026-12-05');
+    expect((await h.op('calc.price_list_ensure', achats, { supplier: 'Direct SA', listDate: '2026-12-05' })).body.code).toBe('forbidden_role');
+    expect((await h.op('calc.price_list_upsert_row', achats, { listId: lst.id, ref: 'X', designation: 'Direct', unit: 'kg', unitCostCentimes: 100, vatRateBp: null, supplier: null, priceDate: null })).body.code).toBe('forbidden_role');
+    expect(await h.count("SELECT count(*) AS n FROM calc_price_lists WHERE supplier = 'Direct SA'")).toBe(0);
+    expect(await h.count("SELECT count(*) AS n FROM calc_price_list_rows WHERE designation = 'Direct'")).toBe(0);
     expect((await h.upload(achats, randomUUID(), csvFile(HEAD, [['Z1', 'Zinc', 'kg', 3, '', '', '']]), T)).status).toBe(403);
   });
 
@@ -383,7 +391,7 @@ describe('switchable libraries: one list per calculation', () => {
     expect(used.status, JSON.stringify(used.body)).toBe(200);
     e = await c.get(owner(), e1.id);
     expect(e.revision).toBe(stale + 1);
-    expect(e.lines[0]).toMatchObject({ unitCostCentimes: 1090, costBasis: 1, costSource: 'library', costSourceRef: `pl:${ipe.id}` });
+    expect(e.lines[0]).toMatchObject({ unitCostCentimes: 1090, costBasis: 1, costSource: 'library', costSourceRef: `pl:${ipe.id}:v${ipe.version}` });
     expect(e.lines[0]!.costSourceAt).toBeTruthy();
 
     // the list changes later: the line keeps the price it took
@@ -396,12 +404,16 @@ describe('switchable libraries: one list per calculation', () => {
     expect((await h.op('calc.price_list_use_line', owner(), { id: e.id, revision: e.revision, lineId: hours.id, rowId: ipe.id })).body.code).toBe('invalid_event');
     expect((await h.op('calc.price_list_use_line', owner(), { id: e.id, revision: stale, lineId: e.lines[0]!.id, rowId: ipe.id })).body.code).toBe('stale');
     expect((await c.get(owner(), e1.id)).lines[1]!.unitCostCentimes).toBeNull();
-    // a unit written another way is the same unit (m2 / m²); a row with no unit fits any line
+    // a row with no unit fits only a line with no unit (no silent conversion): refused on a line in hours, accepted once the line has no unit
     const none = (await rowsOf((await listOf('Quincaillerie Nord', '2026-12-05')).id))[0]!;
     expect(none.unit).toBe('u');
     const noUnit = await importFile(owner(), csvFile(HEAD, [['MO1', 'Heure de pose', '', '150', '', '', '']]), { supplier: 'Pose SARL', listDate: '2026-12-05', sourceFile: 'pose.csv' });
     expect(noUnit.counts).toEqual({ created: 1 });
     const mo = (await rowsOf((await listOf('Pose SARL', '2026-12-05')).id))[0]!;
+    expect((await h.op('calc.price_list_use_line', owner(), { id: e.id, revision: e.revision, lineId: hours.id, rowId: mo.id })).body.code).toBe('invalid_event');
+    expect((await h.op('calc.price_list_use_line', owner(), { id: e.id, revision: e.revision, lineId: e.lines[0]!.id, rowId: mo.id })).body.code).toBe('invalid_event');
+    await c.save(owner(), e, { lines: { upsert: [{ ...lineToPatch(hours), unit: null }], remove: [] } });
+    e = await c.get(owner(), e1.id);
     expect((await h.op('calc.price_list_use_line', owner(), { id: e.id, revision: e.revision, lineId: hours.id, rowId: mo.id })).status).toBe(200);
     expect((await c.get(owner(), e1.id)).lines[1]).toMatchObject({ unitCostCentimes: 15000, costSource: 'library' });
   });

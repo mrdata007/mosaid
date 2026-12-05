@@ -86,7 +86,7 @@ describe('the line picker', () => {
     const onDone = show(estimate(), line('kg'));
     expect(screen.getByText('Profilé IPE 200')).toBeTruthy();
     expect(screen.getByText('Tôle 10 mm')).toBeTruthy();
-    expect(screen.getAllByRole('button', { name: 'Utiliser ce prix' })).toHaveLength(2); // kg and no unit; not m²
+    expect(screen.getAllByRole('button', { name: 'Utiliser ce prix' })).toHaveLength(1); // kg only: not m², not the row with no unit
     expect(screen.getByText(/Seuls les articles dans l’unité de la ligne \(kg\)/)).toBeTruthy();
     expect(document.body.textContent).toMatch(/Réf\. IPE200/);
     expect(document.body.textContent).toMatch(/TVA 20 %/);
@@ -105,12 +105,14 @@ describe('the line picker', () => {
 });
 
 describe('the unit rule (the same as the server: no silent conversion)', () => {
-  it('a unit written another way is the same unit; a missing unit fits; another unit does not', () => {
+  it('a unit written another way is the same unit; a row with no unit fits only a line with no unit; another unit does not', () => {
     expect(unitNorm('Unité')).toBe('u');
     expect(unitNorm('M2')).toBe('m²');
     expect(unitFits('m2', 'm²')).toBe(true);
-    expect(unitFits(null, 'kg')).toBe(true);
-    expect(unitFits('kg', null)).toBe(true);
+    expect(unitFits(null, 'kg')).toBe(false);
+    expect(unitFits('kg', null)).toBe(false);
+    expect(unitFits(null, null)).toBe(true);
+    expect(unitFits('', null)).toBe(true);
     expect(unitFits('kg', 't')).toBe(false);
   });
 });

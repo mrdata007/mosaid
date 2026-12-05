@@ -69,6 +69,7 @@ DECLARE
   v_created boolean := false;
 BEGIN
   PERFORM app._calc_require('calc.price');
+  PERFORM app.require_permission('data.import');
   IF v_supplier = '' OR length(v_supplier) > 120 OR p_date IS NULL OR (v_source IS NOT NULL AND length(v_source) > 200) THEN
     RAISE EXCEPTION 'invalid_input';
   END IF;
@@ -98,6 +99,7 @@ DECLARE
   v_id uuid;
 BEGIN
   PERFORM app._calc_require('calc.price');
+  PERFORM app.require_permission('data.import');
   PERFORM 1 FROM public.calc_price_lists l WHERE l.company_id = c AND l.id = p_list FOR UPDATE;
   IF NOT FOUND THEN
     RAISE EXCEPTION 'not_found';
@@ -163,8 +165,9 @@ BEGIN
   RETURN true;
 END $$;
 
--- calc.price. « Utiliser »: a row of a list as the unit cost of a line (source 'library', dated, reference pl:<row>), only when
--- the units agree (no silent conversion: the row's unit and the line's unit, both given, must be the same unit). The price
+-- calc.price. « Utiliser »: a row of a list as the unit cost of a line (source 'library', dated, reference pl:<row>:v<version>), only when
+-- the units agree (no silent conversion: the row's unit and the line's unit must be the same unit; a row with no unit fits only
+-- a line with no unit, as the Base de prix, 1408). The price
 -- is per ONE unit (cost basis 1). Revision lock as every money write.
 CREATE FUNCTION app.calc_price_list_use_line(p_id uuid, p_revision integer, p_line uuid, p_row uuid) RETURNS integer
   LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = app, public, pg_temp AS $$
@@ -183,12 +186,12 @@ BEGIN
   IF NOT FOUND THEN
     RAISE EXCEPTION 'not_found';
   END IF;
-  IF r.unit IS NOT NULL AND l.unit IS NOT NULL AND app._calc_unit_norm(l.unit) IS DISTINCT FROM app._calc_unit_norm(r.unit) THEN
+  IF app._calc_unit_norm(l.unit) IS DISTINCT FROM app._calc_unit_norm(r.unit) THEN
     RAISE EXCEPTION 'invalid_event';
   END IF;
   UPDATE public.calc_lines
      SET unit_cost_centimes = r.unit_cost_centimes, cost_basis = 1, cost_source = 'library', cost_source_at = now(),
-         cost_source_ref = 'pl:' || r.id::text
+         cost_source_ref = 'pl:' || r.id::text || ':v' || r.version::text
    WHERE id = l.id;
   PERFORM app._calc_recompute(p_id);
   RETURN app._calc_bump(p_id);

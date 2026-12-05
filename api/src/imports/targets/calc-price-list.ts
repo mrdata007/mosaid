@@ -137,7 +137,9 @@ export const priceListTarget: ImportTarget<PriceListRowRecord, PriceListLookups,
       : null;
     const record: PriceListRowRecord = { ...base, refKey, live };
     const keyText = [l.listId ?? 'new-list', refKey, figures(base), live ? `v${live.version}` : 'new'].join('\u0001');
-    return { ok: true, record, key: `pl:${createHash('sha256').update(keyText).digest('hex')}` };
+    // a row with no unit fits only a line with no unit (no silent conversion): said at the test
+    const warnings: ImportIssue[] = unit === null ? [{ code: 'unit_missing' }] : [];
+    return { ok: true, record, key: `pl:${createHash('sha256').update(keyText).digest('hex')}`, ...(warnings.length ? { warnings } : {}) };
   },
 
   fileChecks(lines: readonly ImportLine<PriceListRowRecord>[]) {

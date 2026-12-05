@@ -25,8 +25,8 @@ export const PRICE_LISTS_PATH = '/a/calculateur/listes-prix';
 export const unitNorm = (u: string | null): string =>
   ({ unité: 'u', unite: 'u', pièce: 'u', piece: 'u', m3: 'm³', m2: 'm²' } as Record<string, string>)[(u ?? '').trim().toLowerCase()] ?? (u ?? '').trim().toLowerCase();
 
-/** A row may become the cost of a line when the units agree; a row or a line with no unit fits (no silent conversion otherwise). */
-export const unitFits = (rowUnit: string | null, lineUnit: string | null): boolean => rowUnit === null || lineUnit === null || unitNorm(rowUnit) === unitNorm(lineUnit);
+/** A row may become the cost of a line only when the units agree (a row with no unit fits only a line with no unit): the server's rule. */
+export const unitFits = (rowUnit: string | null, lineUnit: string | null): boolean => unitNorm(rowUnit) === unitNorm(lineUnit);
 
 /** One row of a list: reference, designation, unit price HT per unit, VAT, the row's supplier and date when the file had them. */
 function RowFigures({ r }: { r: Row }) {

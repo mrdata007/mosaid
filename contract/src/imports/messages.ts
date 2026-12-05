@@ -150,6 +150,7 @@ const SENTENCES = {
   stale: () => 'les données ont changé entre-temps : relancez le test',
   invalid_transition: () => "cette étape n'est plus possible : relancez le test",
   // T1 / T5 warnings and refusals (params field / reason are already French)
+  unit_missing: () => 'pas d’unité : ce prix ne pourra servir que sur une ligne sans unité',
   ice_padded: (p) => `${label(p.field)} : zéros de tête remis${p.value ? ` (${p.value})` : ''}, vérifiez`,
   phone_padded: (p) => `${label(p.field)} : le 0 du début a été remis${p.value ? ` (${p.value})` : ''}`,
   // BUG-5: "1001 Rabat" in the RC column -> number + city
@@ -211,6 +212,7 @@ const AR_SENTENCES: Record<keyof typeof SENTENCES, Sentence> = {
   will_update: () => 'سيُحدّث السجل لأن القيمة تختلف عن القيمة المحفوظة.',
   updated: () => 'تم التحديث.',
   invalid_quantity: (p) => `${p.field ? `${arField(p)}: ` : ''}كمية غير صالحة${val(p)}.`,
+  unit_missing: () => 'لا توجد وحدة: لن يصلح هذا السعر إلا لسطر بلا وحدة.',
   ice_padded: (p) => `${arField(p)}: أُعيدت الأصفار في البداية${val(p)}. تحقّق من الرقم.`,
   phone_padded: (p) => `${arField(p)}: أُعيد الصفر في بداية الرقم${val(p)}.`,
   rc_city_split: (p) => `نُقلت المدينة «${p.city ?? ''}» إلى خانة مدينة السجل التجاري.`,
