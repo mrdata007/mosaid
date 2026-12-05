@@ -8,6 +8,9 @@
 #   deploy/mosaid.sh ps|logs [service]
 #   deploy/mosaid.sh smoke     check the live site from this machine (deploy/scripts/smoke.sh)
 #   deploy/mosaid.sh backup    nightly backup (database dump + Drive copy -> backup box)
+#   deploy/mosaid.sh n8n-backup   encrypted copy of n8n's data volume only (also part of `backup`; n8n is paused a few seconds)
+#   deploy/mosaid.sh n8n-restore <latest|n8n-<stamp>.tar.age> --yes   put a copy back into n8n's volume (n8n must be stopped);
+#                              needs AGE_IDENTITY_FILE (Ali's private backup key file). docs/deploy/n8n.md
 #   deploy/mosaid.sh check-backup  dead-man check: alert when the last good backup is too old
 #   deploy/mosaid.sh issue-register publish|heartbeat|target|progress|seal|resume  off-site numbered series
 #   deploy/mosaid.sh check-issue-register  independently check publisher timer and last verified transfer
@@ -191,6 +194,56 @@ rollback() {
   fi
 }
 
+# ---- n8n (docs/deploy/n8n.md) -------------------------------------------------------------------------------
+# The ops container sees n8n's data folder read-only. SQLite in WAL mode copied while n8n writes can be torn, so
+# n8n is PAUSED (frozen, not stopped: its connections stay) for the few seconds of the encrypted copy, and ALWAYS
+# resumed, even if this script is interrupted. The upload happens after, with n8n running.
+N8N_COMPOSE=("${COMPOSE[@]}" --profile n8n)
+n8n_running() {
+  local cid
+  cid="$("${N8N_COMPOSE[@]}" ps -q n8n 2>/dev/null | head -n 1)"
+  [[ -n "$cid" && "$(docker inspect -f '{{.State.Status}}' "$cid" 2>/dev/null)" == running ]]
+}
+n8n_snapshot() {
+  local image rc=0
+  image="$("${N8N_COMPOSE[@]}" config --images 2>/dev/null | grep -m1 '^n8nio/n8n:' || true)"
+  if n8n_running; then
+    (
+      trap '"${N8N_COMPOSE[@]}" unpause n8n >/dev/null 2>&1 || "${COMPOSE[@]}" run --rm -T --no-deps ops /srv/deploy/alert.sh "Mosaid: n8n could not be resumed after its backup on $MOSAID_HOSTNAME (docker compose unpause n8n)" || true' EXIT
+      trap 'exit 1' TERM INT HUP
+      "${N8N_COMPOSE[@]}" pause n8n >/dev/null || { echo "n8n backup: could not pause n8n, no copy made" >&2; exit 1; }
+      "${COMPOSE[@]}" run --rm -T --no-deps -e "N8N_IMAGE=$image" ops /srv/deploy/n8n-backup.sh snapshot
+    ) || rc=$?
+  else
+    "${COMPOSE[@]}" run --rm -T --no-deps -e "N8N_IMAGE=$image" ops /srv/deploy/n8n-backup.sh snapshot || rc=$?
+  fi
+  return $rc
+}
+n8n_backup() {
+  n8n_snapshot || return $?
+  "${COMPOSE[@]}" run --rm -T --no-deps ops /srv/deploy/n8n-backup.sh ship
+}
+# `backup` = n8n's copy (its failure alerts and fails the job, but never skips the database backup) + the database / Drive backup.
+backup_all() {
+  local rc=0
+  n8n_backup || { echo "n8n backup FAILED (the database and Drive backup still runs)" >&2; rc=1; }
+  "${COMPOSE[@]}" run --rm -T ops /srv/deploy/backup.sh || rc=$?
+  return $rc
+}
+n8n_restore() {
+  local which="${1:-}" confirm="${2:-}" ident
+  [[ -n "$which" && "$confirm" == --yes ]] || { echo "usage: mosaid.sh n8n-restore <latest|n8n-<stamp>.tar.age> --yes  (n8n stopped; AGE_IDENTITY_FILE = the private backup key)" >&2; return 2; }
+  [[ -n "${AGE_IDENTITY_FILE:-}" && -r "$AGE_IDENTITY_FILE" ]] || { echo "set AGE_IDENTITY_FILE to Ali's private backup key file" >&2; return 2; }
+  if n8n_running; then echo "refused: n8n is running. Stop it first: docker compose -p $PROJECT --env-file $MOSAID_ENV_FILE -f $HERE/docker-compose.prod.yml --profile n8n stop n8n" >&2; return 1; fi
+  echo "n8n-restore: 1/2 safety copy of what is in the volume now"
+  n8n_snapshot || { echo "ERROR: the safety copy failed, nothing was restored" >&2; return 1; }
+  ident="$(cat "$AGE_IDENTITY_FILE")"
+  echo "n8n-restore: 2/2 restoring $which (the volume is emptied first)"
+  AGE_IDENTITY="$ident" "${COMPOSE[@]}" run --rm -T --no-deps -e AGE_IDENTITY -e N8N_RESTORE_WIPE=1 \
+    -v "${PROJECT}_n8n_data:/restore" ops /srv/deploy/n8n-backup.sh restore "$which" /restore
+  echo "n8n-restore: now start n8n on the image named in the .info next to the copy (docs/deploy/n8n.md, Restore)"
+}
+
 cmd="${1:-help}"
 shift || true
 case "$cmd" in
@@ -207,7 +260,9 @@ case "$cmd" in
   logs) "${COMPOSE[@]}" logs --tail=200 "$@" ;;
   config) "${COMPOSE[@]}" config "$@" ;;
   smoke) MOSAID_ENV_FILE="$MOSAID_ENV_FILE" "$HERE/scripts/smoke.sh" ;;
-  backup) with_beat backup "${COMPOSE[@]}" run --rm -T ops /srv/deploy/backup.sh ;;
+  backup) with_beat backup backup_all ;;
+  n8n-backup) n8n_backup ;;
+  n8n-restore) n8n_restore "$@" ;;
   check-backup) with_beat backup_check "${COMPOSE[@]}" run --rm -T ops /srv/deploy/check-backup.sh ;;
   issue-register)
     register_tty=(-T)

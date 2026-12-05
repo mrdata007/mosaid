@@ -1,9 +1,13 @@
 #!/bin/sh
-# Entry point of the web (Caddy) image: turns ADMIN_ALLOW_IPS into the form Caddy's remote_ip matcher
-# reads, then runs Caddy (plan 2026-11-20-admin-dashboard D2, optional IP allow-list).
+# Entry point of the web (Caddy) image: turns two allow-lists into the form Caddy's remote_ip matcher
+# reads, then runs Caddy.
 #   ADMIN_ALLOW_IPS  comma-separated addresses / CIDR (the admin program reads the same value), e.g.
 #                    "196.200.1.2,41.250.0.0/16". Each item is trimmed of spaces / tabs. Empty = off.
 #   ADMIN_CADDY_ALLOW (made here) the same list, space-separated; off = "0.0.0.0/0 ::/0" (everyone).
+#                    (plan 2026-11-20-admin-dashboard D2, optional IP allow-list)
+#   N8N_ALLOW_IPS    the same format, for the n8n editor (docs/deploy/n8n.md).
+#   N8N_CADDY_ALLOW  (made here) the same list, space-separated. FAIL CLOSED, the opposite of the admin
+#                    list: empty = nobody ("192.0.2.1/32", a documentation address nobody has).
 # Every item must be a whole IPv4 / IPv6 address, with an optional /0-32 or /0-128 (the same rules as
 # the admin program's parseAllowList). A BAD VALUE NEVER STOPS CADDY (QA STOP 4 S4-1: the app, the API,
 # MCP and the public site stay up): the admin site alone refuses everyone (403, ADMIN_CADDY_ALLOW =
@@ -11,7 +15,9 @@
 # addresses are pasted into the Caddyfile, so the value can never carry Caddyfile syntax.
 set -eu
 DENY_ALL='192.0.2.1/32'
-list="$(awk '
+# normalize <NAME of an environment variable>: prints the checked space-separated list ("" when empty,
+# "BAD" when one item is wrong).
+normalize() { NORMALIZE_VAR="$1" awk '
   function v4(a,   n, p, i) {
     n = split(a, p, ".")
     if (n != 4) return 0
@@ -39,7 +45,7 @@ list="$(awk '
     return dbl ? cnt <= 7 : cnt == 8
   }
   BEGIN {
-    raw = ENVIRON["ADMIN_ALLOW_IPS"]
+    raw = ENVIRON[ENVIRON["NORMALIZE_VAR"]]
     n = split(raw, items, ",")
     out = ""
     for (i = 1; i <= n; i++) {
@@ -53,7 +59,8 @@ list="$(awk '
       out = out (out == "" ? "" : " ") it
     }
     print out
-  }')"
+  }'; }
+list="$(normalize ADMIN_ALLOW_IPS)"
 if [ "$list" = BAD ]; then
   echo "ADMIN_ALLOW_IPS is not a list of addresses / CIDR separated by commas (e.g. 196.200.1.2,41.250.0.0/16): the ADMIN site now refuses everyone (403); the other sites are not touched. Fix the value in the env file, then: deploy/mosaid.sh restart" >&2
   list="$DENY_ALL"
@@ -61,4 +68,14 @@ elif [ -z "$list" ]; then
   list='0.0.0.0/0 ::/0'
 fi
 export ADMIN_CADDY_ALLOW="$list"
+# n8n editor: closed unless the list names someone (a bad value closes it too, and says so).
+nlist="$(normalize N8N_ALLOW_IPS)"
+if [ "$nlist" = BAD ]; then
+  echo "N8N_ALLOW_IPS is not a list of addresses / CIDR separated by commas (e.g. 102.78.73.102): the n8n EDITOR now refuses everyone (403); /webhook/* and the other sites are not touched. Fix the value in the env file, then: deploy/mosaid.sh restart" >&2
+  nlist="$DENY_ALL"
+elif [ -z "$nlist" ]; then
+  echo "N8N_ALLOW_IPS is empty: the n8n EDITOR refuses everyone (403) until you set it (e.g. N8N_ALLOW_IPS=102.78.73.102); /webhook/* stays public" >&2
+  nlist="$DENY_ALL"
+fi
+export N8N_CADDY_ALLOW="$nlist"
 exec "$@"
