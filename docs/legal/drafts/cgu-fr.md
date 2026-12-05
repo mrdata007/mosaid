@@ -13,9 +13,9 @@ Mosaid est un logiciel de gestion pour les entreprises au Maroc (ventes, achats,
 ## 3. Vos données
 
 - Les données saisies dans Mosaid appartiennent à votre entreprise.
-- Nous les utilisons seulement pour faire fonctionner le service, le sauvegarder et vous aider quand vous le demandez.
+- Nous les utilisons pour faire fonctionner le service, le sauvegarder et vous aider quand vous le demandez, et, de façon anonyme et groupée seulement, pour la Base de prix Mosaid décrite ci-dessous.
 - Vous pouvez demander une copie de vos données.
-- Repère Mosaid : sauf si le propriétaire l'arrête (Calculateur de devis, Réglages), vos prix d'achat et vos tarifs du Calculateur entrent, sans le nom de votre entreprise, de vos articles ni de vos fournisseurs, dans des prix médians calculés sur au moins 5 entreprises. Seules ces médianes sont gardées et montrées aux autres entreprises.
+- Repère / Base de prix Mosaid : sauf si le propriétaire l'arrête (Calculateur de devis, Paramètres), vos prix d'achat et vos tarifs du Calculateur entrent, sans le nom de votre entreprise, de vos articles ni de vos fournisseurs, dans des prix médians calculés sur au moins 5 entreprises. Seules ces médianes sont gardées et montrées aux autres entreprises.
 
 ## 4. Ce que Mosaid ne fait pas à votre place
 
