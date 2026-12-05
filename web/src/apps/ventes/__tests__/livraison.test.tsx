@@ -3,10 +3,10 @@
 // the order lines named, one event id survives a lost answer, and nothing moves stock (no post is ever called).
 import { deliveriesCreate, deliveriesPost, locationsList, mePermissions, stockByLocation } from '@erp/contract';
 import type { QueryClient } from '@tanstack/react-query';
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, configure, getConfig, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { createQueryClient } from '../../../api/query';
 import { failure, fixture, fixtureTransport, type FixtureEntry } from '../../../api/transport';
 import { SessionGate } from '../../../auth/SessionGate';
@@ -100,6 +100,12 @@ describe('delivery plan (pure)', () => {
     expect(refusalOf(new ApiFailure(400, 'invalid_event'))).toEqual({ refusal: 'changed', retry: false });
   });
 });
+
+// The first render of the app pulls its lazy chunks in: on a loaded PC that alone can pass the 5 s default wait of
+// findBy* (test-setup.ts) and fail the first dialog test. Only the wait is longer; every assertion is unchanged.
+const SETUP_WAIT = getConfig().asyncUtilTimeout;
+beforeAll(() => configure({ asyncUtilTimeout: 20_000 }));
+afterAll(() => configure({ asyncUtilTimeout: SETUP_WAIT }));
 
 // Every query client a test made. TanStack Query batches its notifications with a setTimeout(0) (notifyManager) and
 // keeps a garbage-collection timer per query: left alone, one of them can fire after the test environment is torn
