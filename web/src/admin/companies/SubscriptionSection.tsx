@@ -6,11 +6,10 @@
 import { PLAN_TIERS, SUBSCRIPTION_PERIODS, type AdminSubscriptionAnswer, type z } from '@erp/contract';
 import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { formatMoney } from '../../i18n/format';
 import { normalizeNumberText } from '../../views/form/parse';
 import { Empty, Loading, useToast } from '../../views/states/states';
 import { AdminFailure, adminErrorKey } from '../api';
-import { formatDay } from '../format';
+import { formatDay, formatDh } from '../format';
 import { ReasonDialog } from '../ReasonDialog';
 import { useAdminSession } from '../session';
 import { useAdminGet } from '../useAdminGet';
@@ -172,7 +171,7 @@ export function SubscriptionSection({ companyId, currentTier, onChanged }: { com
                     {t('subscription.planValue', { plan: d.subscription.planLabel, period: t(`subscription.period_${d.subscription.period}`) })}
                   </Row>
                   <Row label={t('subscription.amount')}>
-                    {t('subscription.amountValue', { ht: formatMoney(d.subscription.amountHtCentimes), ttc: formatMoney(d.subscription.amountTtcCentimes) })}
+                    {t('subscription.amountValue', { ht: formatDh(d.subscription.amountHtCentimes), ttc: formatDh(d.subscription.amountTtcCentimes) })}
                   </Row>
                   <Row label={t('subscription.reference')}>
                     <bdi dir="ltr">{d.subscription.paymentRef}</bdi>
@@ -228,7 +227,7 @@ export function SubscriptionSection({ companyId, currentTier, onChanged }: { com
                     <td dir="ltr">{p.reference}</td>
                     <td>{t('subscription.coveredValue', { from: formatDay(p.periodStart), to: formatDay(p.periodEnd) })}</td>
                     <td data-num dir="ltr">
-                      {formatMoney(p.ttcCentimes)}
+                      {formatDh(p.ttcCentimes)}
                     </td>
                     <td>
                       {s.isAdmin ? (
