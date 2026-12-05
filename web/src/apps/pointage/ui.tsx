@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Shape, type Status } from '../../mosaid/Shape';
 import { photoUrl } from '../ventes/produits.values';
+import { initialsOf, tintOf } from './initials';
 import type { Refusal } from './logic';
 
 /** The face from /v1/files (an initial when there is none or the server refuses it). */
@@ -10,8 +11,8 @@ export function FacePhoto({ path, name, size = 'md' }: { path: string | null; na
   const [broken, setBroken] = useState(false);
   const src = photoUrl(path);
   return (
-    <span className="o-pt-photo" data-size={size} aria-hidden="true">
-      {src && !broken ? <img src={src} alt={''} loading="lazy" onError={() => setBroken(true)} /> : <span className="o-pt-photo__initial">{name.trim().charAt(0).toUpperCase()}</span>}
+    <span className="o-pt-photo" data-size={size} data-tint={tintOf(name)} aria-hidden="true">
+      {src && !broken ? <img src={src} alt={''} loading="lazy" onError={() => setBroken(true)} /> : <span className="o-pt-photo__initial">{initialsOf(name)}</span>}
     </span>
   );
 }
