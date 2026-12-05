@@ -4,7 +4,6 @@
 // exactly one app.* function call. One op = one statement; bigger things are SQL functions.
 import { CALC_ENTRIES } from './calc.js';
 import { CALC_CONNECTION_ENTRIES } from './calc-connections.js';
-import { CALC_CRM_ENTRIES } from './calc-crm.js';
 import { CALC_PRICE_LIST_ENTRIES } from './calc-price-lists.js';
 import { toRegistry, type RegistryEntry } from '../op-registry.js';
 import { ACCOUNTING_ENTRIES } from './accounting.js';
@@ -171,7 +170,6 @@ export const REGISTRY: ReadonlyMap<string, RegistryEntry> = toRegistry([
   // 1400-1407: Calculateur de devis
   ...CALC_ENTRIES,
   ...CALC_CONNECTION_ENTRIES,
-  ...CALC_CRM_ENTRIES,
   // 1419-1420: supplier price lists
   ...CALC_PRICE_LIST_ENTRIES,
 ]);
