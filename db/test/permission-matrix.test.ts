@@ -393,6 +393,25 @@ export const MATRIX: readonly Probe[] = [
   // W5-3 debt collection reminders (1200-1202)
   { code: 'collection.view', deny: 'forbidden_role', kind: 'call', run: (q) => q('SELECT * FROM app.collection_queue()') },
   { code: 'collection.send', deny: 'forbidden_role', kind: 'call', run: (q, f) => q(`SELECT app.collection_pause('customer', $1::uuid, 'Probe', NULL)`, [f.customer]) },
+  // 1400 Calculateur de devis: open the app; the money reads; a formula beyond the three shapes
+  { code: 'calc.use', deny: 'forbidden_role', kind: 'call', run: (q) => q('SELECT app.calc_home()') },
+  { code: 'calc.price', deny: 'forbidden_role', kind: 'call', run: (q) => q('SELECT app.calc_rates_amounts()') },
+  {
+    code: 'calc.templates',
+    deny: 'forbidden_role',
+    kind: 'call',
+    run: (q) => q(`DO $$ DECLARE e uuid; s uuid := gen_random_uuid(); l uuid := gen_random_uuid(); BEGIN
+      e := app.calc_create(gen_random_uuid(), '{"templateKey": "libre", "title": "Probe"}'::jsonb, '{}'::jsonb, '[]'::jsonb);
+      PERFORM app.calc_save(e, 1, jsonb_build_object(
+        'sections', jsonb_build_object('upsert', jsonb_build_array(jsonb_build_object('id', s, 'groupId', NULL, 'position', 1, 'title', 'S',
+          'mode', 'lines', 'priceNo', NULL, 'unit', NULL, 'qty', NULL)), 'remove', '[]'::jsonb),
+        'lines', jsonb_build_object('upsert', jsonb_build_array(jsonb_build_object('id', l, 'sectionId', s, 'position', 1, 'kind', 'other',
+          'costCategory', 'other', 'label', 'P', 'unit', NULL, 'itemId', NULL, 'libraryRowId', NULL, 'rateId', NULL, 'inputs', '{}'::jsonb,
+          'qtyTyped', NULL, 'qtyFormula', '2 * 3', 'wasteBp', 0, 'step', NULL, 'publishes', NULL, 'publishesBasis', 'net', 'percentBase', NULL)),
+          'remove', '[]'::jsonb)),
+        jsonb_build_array(jsonb_build_object('id', l, 'qtyNet', '6.000', 'qty', '6.000', 'state', 'active', 'error', NULL, 'detail', NULL)));
+    END $$`),
+  },
 ];
 
 let t: TestDb;
