@@ -24,6 +24,7 @@
     "purge-oauth": "tsx src/cli/purge-oauth.ts",
     "set-plan": "tsx src/cli/set-plan.ts",
     "set-ai-switch": "tsx src/cli/set-ai-switch.ts",
+    "calc-ai-eval": "tsx tools/calc-ai-eval.ts",
     "drive-backup": "tsx src/cli/drive-backup.ts",
     "demo-requests": "tsx src/cli/demo-requests.ts",
     "purge-demo-requests": "tsx src/cli/purge-demo-requests.ts",
