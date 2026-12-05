@@ -3,7 +3,7 @@
 // = `waiting`, En retard = `late` (A3d: the list op's filters are the KPI counts' SQL, so the list shows exactly
 // the tile's count). Loading: a quiet skeleton; error: one line with Réessayer; null figures print "—", never 0.
 import { purchaseOrdersKpis } from '@erp/contract';
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useOp } from '../../api/query';
 import { formatNumber0 } from '../../i18n/format';
@@ -11,6 +11,7 @@ import { showStubs } from '../../views/replica';
 import { Money } from '../../i18n/Money';
 import { useAction } from '../../shell/ActionPage';
 import { ErrorState } from '../../views/states/states';
+import './kpis-phone.css';
 
 type Counts = { toSend: number; waiting: number; late: number };
 /** The list filter of each tile (purchase_orders.list filters). */
@@ -20,6 +21,7 @@ export function PoKpis() {
   const { t } = useTranslation('achats');
   const a = useAction();
   const q = useOp(purchaseOrdersKpis, {});
+  const [open, setOpen] = useState(false);
   const pick = (filters: string[]) => a.setState({ ...a.state, filters, page: 1, view: a.state.view });
   if (q.isError)
     return (
@@ -61,12 +63,21 @@ export function PoKpis() {
           <span className="o-po-kpis__rowlabel">{t('kpis.all')}</span>
           {tiles(d, false)}
         </div>
-        <div className="o-po-kpis__row">
+        <div className="o-po-kpis__row o-po-kpis__row--mine">
           <span className="o-po-kpis__rowlabel">{t('kpis.mine')}</span>
           {tiles(d?.mine, true)}
         </div>
       </div>
-      <div className="o-po-kpis__right">
+      <button
+        type="button"
+        className="o-po-kpis__more"
+        aria-expanded={open}
+        aria-controls="o-po-kpis-figures"
+        onClick={() => setOpen((v) => !v)}
+      >
+        {open ? t('kpis.hideFigures') : t('kpis.showFigures')}
+      </button>
+      <div className="o-po-kpis__right" id="o-po-kpis-figures" data-open={open || undefined}>
         {stat('avg', d?.avgOrderCentimes === null || d?.avgOrderCentimes === undefined ? '—' : <Money centimes={d.avgOrderCentimes} />)}
         {stat('bought7d', d ? <Money centimes={d.bought7dCentimes} /> : null)}
         {stat('lead', d?.leadDays === null || d?.leadDays === undefined ? '—' : t('kpis.days', { n: String(d.leadDays).replace('.', ',') }))}
