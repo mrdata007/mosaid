@@ -642,7 +642,7 @@ export const CalcPurchaseLine = z.strictObject({
   description: z.string().nullable(),
   qty: Decimal,
   unitCode: z.string().nullable(),
-  /** Per purchase unit, centimes per 100 units: HT, or TTC when the answer's costBasis is 'ttc' (M6). */
+  /** Per purchase unit, centimes per 100 units: HT, or TTC when the answer's valuationBasis is 'ttc' (M6). */
   unitPriceHtPer100Centimes: z.number().int(),
   /** Converted to the line's unit when the item has that conversion; else null. */
   linePricePer100Centimes: z.number().int().nullable(),
@@ -667,7 +667,7 @@ export const calcPurchasePrices = defineOp({
     bestPricePer100Centimes: z.number().int().nullable(),
     bestPriceRef: z.string().nullable(),
     /** The company's stock valuation basis: the figures above are HT or TTC accordingly (M6). */
-    costBasis: z.enum(['ht', 'ttc']).default('ht'),
+    valuationBasis: z.enum(['ht', 'ttc']).default('ht'),
   }),
 });
 

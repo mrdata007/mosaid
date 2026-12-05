@@ -62,7 +62,7 @@ CREATE OR REPLACE FUNCTION app._calc_purchase_rows(p_item uuid, p_search text, p
 $$;
 
 -- calc.purchase_prices (restated from 1404_calc_items_rates.sql; nobody restated it since): the only change is that the answer
--- carries costBasis ('ht' | 'ttc'), the company's stock valuation basis, so the picker writes « TTC » or « HT » (1445 lines).
+-- carries valuationBasis ('ht' | 'ttc'), the company's stock valuation basis, so the picker writes « TTC » or « HT » (1445 lines).
 
 CREATE OR REPLACE FUNCTION app.calc_purchase_prices(p_line uuid, p_item uuid, p_search text, p_days integer) RETURNS jsonb
   LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = app, public, pg_temp AS $$
@@ -111,5 +111,5 @@ BEGIN
     'cmupPer100Centimes', v_cmup,
     'bestPricePer100Centimes', best.line_per100,
     'bestPriceRef', best.source_ref,
-    'costBasis', coalesce((SELECT co.cost_basis::text FROM public.companies co WHERE co.id = c), 'ht'));
+    'valuationBasis', coalesce((SELECT co.cost_basis::text FROM public.companies co WHERE co.id = c), 'ht'));
 END $$;

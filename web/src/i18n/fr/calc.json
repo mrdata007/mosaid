@@ -248,6 +248,8 @@
     "calc_nothing_to_show": "Rien à montrer au client.",
     "calc_too_many_lines": "Plus de 200 lignes : regroupez des sections.",
     "calc_margin_low": "La marge est sous le minimum.",
+    "calc_basis_ttc": "Votre stock est valorisé TTC : le prix de la Base de prix est HT et ne peut pas être repris. Saisissez votre propre prix TTC.",
+    "calc_list_vat_missing": "Votre stock est valorisé TTC et cette ligne de la liste n'a pas de taux de TVA : ajoutez-le dans la liste, ou saisissez votre prix TTC.",
     "calc_customer_changed": "Le client a changé depuis le devis : faites une nouvelle version.",
     "forbidden_role": "Vous n'avez pas ce droit.",
     "not_found": "Introuvable.",
