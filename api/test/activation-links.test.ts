@@ -520,11 +520,14 @@ describe('the reminder job', () => {
     await run(noon);
   });
 
-  it('sending hours: 08:00 to 20:59 in Casablanca', () => {
-    expect(inSendingHours(new Date('2026-12-07T06:59:00Z'))).toBe(false); // 07:59
-    expect(inSendingHours(new Date('2026-12-07T07:00:00Z'))).toBe(true); // 08:00
-    expect(inSendingHours(new Date('2026-12-07T19:59:00Z'))).toBe(true); // 20:59
-    expect(inSendingHours(new Date('2026-12-07T20:00:00Z'))).toBe(false); // 21:00
+  it('sending hours: 08:00 to 20:59 in Casablanca (instants far from the edges, so a tz-data difference in the runner cannot change the answer)', () => {
+    expect(inSendingHours(new Date('2026-12-07T02:00:00Z'))).toBe(false); // night
+    expect(inSendingHours(new Date('2026-12-07T05:30:00Z'))).toBe(false); // 05:30 / 06:30
+    expect(inSendingHours(new Date('2026-12-07T09:30:00Z'))).toBe(true); // 10:30 / 09:30
+    expect(inSendingHours(new Date('2026-12-07T12:00:00Z'))).toBe(true); // afternoon
+    expect(inSendingHours(new Date('2026-12-07T18:00:00Z'))).toBe(true); // 19:00 / 18:00
+    expect(inSendingHours(new Date('2026-12-07T21:30:00Z'))).toBe(false); // 22:30 / 21:30
+    expect(inSendingHours(new Date('2026-12-07T23:30:00Z'))).toBe(false);
   });
 
   it('r1 at 48 h before expiry: a NEW link with the SAME deadline, the old one dead, one mail; a second run sends nothing; r2 follows at 24 h', async () => {

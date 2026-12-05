@@ -485,7 +485,6 @@
   },
   "activation": {
     "title": "Lien d'activation",
-    "column": "Activation",
     "status_not_sent": "Non envoyé",
     "status_sent": "Envoyé",
     "status_opened": "Ouvert",
@@ -506,7 +505,6 @@
     "resent": "Nouveau lien envoyé à {{email}}.",
     "resentFailed": "Le nouveau lien est créé mais l'e-mail n'a pas pu partir. Réessayez dans un instant.",
     "resentReplay": "Cette action avait déjà été faite : aucun nouvel e-mail.",
-    "left": "{{n}} renvoi(s) aujourd'hui",
     "defaultReason": "Lien d'activation renvoyé à la demande de la personne"
   }
 }

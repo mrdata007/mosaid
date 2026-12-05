@@ -132,8 +132,9 @@ export function registerAdminOnboardingRoutes(app: FastifyInstance, deps: AdminO
         ...(b.activation && minted ? { activation: { tokenHash: minted.hash, to: b.activation.to } } : {}),
       }),
     );
-    // not a replay: the company is new, so one alert
-    if (!out.replay && !isTestCompanyName(b.companyName)) alert?.(companyAlertText(b.companyName), { tags: 'tada' });
+    // a NEW company (not a replay: a replay answers neither a sheet nor a link recipient): one alert
+    const isNew = out.replay !== true && (Boolean(out.sheet) || Boolean(out.activation));
+    if (isNew && !isTestCompanyName(b.companyName)) alert?.(companyAlertText(b.companyName), { tags: 'tada' });
     // after the commit: the mail (a failure leaves "non envoyé", never an error here)
     let activation: { userId: string; status: 'sent' | 'not_sent'; expiresAt: string; sentAt: string | null; emailMasked: string } | null = null;
     if (out.activation && minted && mailer) {
