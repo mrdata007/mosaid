@@ -1,0 +1,30 @@
+/* Phone (< 48em): the Achats KPI header is one compact row of the three status counts (Toutes);
+   the four averages sit behind "Voir les chiffres", closed by default. Desktop is untouched. */
+.o-po-kpis .o-po-kpis__more { display: none; }
+
+@media (width < 48em) {
+  .o-po-kpis,
+  html[data-customer] .o-po-kpis { padding: 8px 12px; gap: 4px; }
+  .o-po-kpis .o-po-kpis__left { inline-size: 100%; }
+  .o-po-kpis .o-po-kpis__row--mine,
+  .o-po-kpis .o-po-kpis__rowlabel { display: none; }
+  .o-po-kpis .o-po-kpis__row { grid-template-columns: repeat(3, minmax(0, 1fr)); column-gap: 8px; }
+  .o-po-kpis .o-po-kpis__tile,
+  html[data-customer] .o-po-kpis .o-po-kpis__tile { min-block-size: 48px; padding: 4px 6px; justify-content: center; }
+  .o-po-kpis .o-po-kpis__n { font-size: 18px; line-height: 24px; }
+  .o-po-kpis .o-po-kpis__cap { font-size: 13px; line-height: 16px; text-align: center; }
+  .o-po-kpis .o-po-kpis__more {
+    display: inline-flex;
+    align-items: center;
+    min-block-size: 44px;
+    padding-inline: 4px;
+    border: 0;
+    background: none;
+    color: var(--o-color-link);
+    font: inherit;
+    font-size: 14px;
+    cursor: pointer;
+  }
+  .o-po-kpis .o-po-kpis__right { display: none; inline-size: 100%; }
+  .o-po-kpis .o-po-kpis__right[data-open] { display: grid; }
+}

@@ -2,7 +2,7 @@
 // the company's industries next, then the common ones, « Autres métiers » one tap away — and the recent calculations as
 // cards) and, with ?id=, the calculation itself (editor.tsx). A calculation opened from Ventes « Nouveau devis » arrives
 // with the customer and title in the navigation state (never in the URL) and remembers it came from Ventes.
-import { calcCreate, calcHome } from '@erp/contract';
+import { calcCreate, calcHome, opportunitiesCreateCalc } from '@erp/contract';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useLocation, useNavigate, useSearchParams } from 'react-router';
@@ -16,9 +16,12 @@ import { CalcEditor } from './editor';
 import { money, Refusal, StatusChip, useCalcWrite } from './ui';
 import './calc.css';
 
-/** What Ventes « Calculer avec le Calculateur de devis » hands over (navigation state). */
+/**
+ * What Ventes « Calculer avec le Calculateur de devis » and the CRM card's « Calculer » hand over (navigation state).
+ * From a card (origin 'crm') only the card's id travels: the customer and the title are read by the server from the card.
+ */
 export interface CalcNewState {
-  calcNew?: { customerId: string | null; customerName?: string | null; title?: string | null; origin: 'ventes' };
+  calcNew?: { customerId: string | null; customerName?: string | null; title?: string | null; origin: 'ventes' | 'crm'; opportunityId?: string };
 }
 
 export const CALC_PATH = '/a/calculateur/calculs';
@@ -38,15 +41,17 @@ function Home() {
 
   async function start(templateKey: string) {
     const r = await write.run(() =>
-      client.callOp(calcCreate, {
-        clientEventId: crypto.randomUUID(),
-        templateKey,
-        lang,
-        customerId: from?.customerId ?? null,
-        origin: from ? 'ventes' : 'calculateur',
-        fromQuoteId: null,
-        ...(from?.title ? { title: from.title } : {}),
-      }),
+      from?.origin === 'crm' && from.opportunityId
+        ? client.callOp(opportunitiesCreateCalc, { clientEventId: crypto.randomUUID(), opportunityId: from.opportunityId, templateKey, lang })
+        : client.callOp(calcCreate, {
+            clientEventId: crypto.randomUUID(),
+            templateKey,
+            lang,
+            customerId: from?.customerId ?? null,
+            origin: from?.origin === 'ventes' ? 'ventes' : 'calculateur',
+            fromQuoteId: null,
+            ...(from?.title ? { title: from.title } : {}),
+          }),
     );
     if (r) navigate(`${CALC_PATH}?id=${r.id}`);
   }
@@ -62,7 +67,7 @@ function Home() {
     <div className="o-calc-home">
       {from && (
         <p className="o-calc-note" data-tone="info">
-          {t('home.fromVentes', { customer: from.customerName ?? '' })}
+          {from.origin === 'crm' ? t('home.fromCrm', { name: from.title ?? from.customerName ?? '' }) : t('home.fromVentes', { customer: from.customerName ?? '' })}
         </p>
       )}
       <button type="button" className="o-btn o-btn--primary o-calc-big" onClick={() => setPicking((p) => !p)} aria-expanded={picking}>

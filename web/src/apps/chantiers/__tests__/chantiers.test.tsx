@@ -162,7 +162,7 @@ describe('pure pieces', () => {
     const d = { ...chantierDraft(rec), city: 'Dar Bouazza', architect: '', siteMode: 'suivi' };
     expect(chantierFields(d, rec)).toEqual({ city: 'Dar Bouazza', architect: null, siteMode: 'suivi' });
     expect(chantierFields(chantierDraft(rec), rec)).toEqual({});
-    expect(cardSubtitle({ city: 'Bouskoura', progressBp: 4550, openRequests: 2 })).toBe('Bouskoura · Avancement 45,5 % · 2 demandes');
+    expect(cardSubtitle({ city: 'Bouskoura', openRequests: 2 })).toBe('Bouskoura · 2 demandes');
   });
 
   it('members: add, change a role, remove (pure); progress by sites.manage or chef / conducteur', () => {
@@ -205,7 +205,8 @@ describe('chantiers kanban, list and create', () => {
     await screen.findByText('Villa Bouskoura');
     expect(screen.getByText('Immeuble Maarif')).toBeInTheDocument();
     expect(screen.queryByText('Hangar Ain Sebaa')).toBeNull();
-    expect(screen.getByText(/Bouskoura · Avancement/)).toBeInTheDocument();
+    expect(screen.getByText(/^Bouskoura/)).toBeInTheDocument();
+    expect(screen.getAllByRole('progressbar', { name: /Avancement/ })[0]).toHaveAttribute('aria-valuenow');
     await user.click(screen.getByText('Villa Bouskoura'));
     await waitFor(() => expect(router.state.location.pathname).toBe(`/a/chantiers/chantiers/${siteId(1)}`));
   });

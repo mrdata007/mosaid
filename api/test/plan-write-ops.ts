@@ -284,6 +284,7 @@ export const PLAN_WRITE_OPS: readonly string[] = [
   'opportunities.archive',
   'opportunities.create',
   'opportunities.create_quote',
+  'opportunities.create_calc',
   'opportunities.mark_lost',
   'opportunities.mark_won',
   'opportunities.reopen',

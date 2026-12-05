@@ -2,7 +2,7 @@
 // one test each, written to fail on f71fd85b:
 //   B1 rates checked in the mode in force (switch without conversion, conversion over the limit), price_missing blocker
 //   B2 an unknown unit is a gap (never factor 1); « Dernier prix » / CMUP at the line's unit
-//   B3 calc.price requires stock_value.view; a site-scoped person gets no CMUP figure
+//   B3 calc.price requires stock_value.view; a site-scoped person never sees Calculateur money (calc.price is refused to them)
 //   B4 abandon refused while a quote is linked; an abandoned linked calculation never blocks « Envoyer » in Ventes
 //   B5 minimum margin / minimum price: owner only
 //   M1 rounding on the net after the remise; M2 remise at most 99 %; M4 unique positions; M5 quote out of date;
@@ -134,6 +134,62 @@ describe('B3 stock value', () => {
     // with stock.view_movements the owner sees the quantity
     const own = await c.data<{ id: string; qtyOnHand: string | null }[]>('calc.items', owner(), { search: '' });
     expect(own.find((i) => i.id === cat.screw)!.qtyOnHand).toBe('100');
+  });
+
+  it('a site-scoped person never sees Calculateur money, even with calc.price: every money op is refused, calc.get is quantities only; the snapshot is still taken', async () => {
+    // the ventes role holds calc.price and what it requires; sites.view makes it site-scoped (0171: not owner, no sites.view_all)
+    const grant = (code: string) => t.asAdmin((q) => q(`INSERT INTO role_permissions (company_id, role_id, permission_code) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING`, [A.companyId, A.roleIds.ventes, code]));
+    const revoke = (code: string) => t.asAdmin((q) => q(`DELETE FROM role_permissions WHERE company_id = $1 AND role_id = $2 AND permission_code = $3`, [A.companyId, A.roleIds.ventes, code]));
+    // every non-null cost / price / margin figure of an answer
+    const money = (v: unknown, path = ''): string[] => {
+      if (Array.isArray(v)) return v.flatMap((x, i) => money(x, `${path}[${i}]`));
+      if (v && typeof v === 'object') return Object.entries(v).flatMap(([k, x]) => money(x, `${path}.${k}`));
+      return typeof v === 'number' && /(cost|price|margin|rateBp|discountBp)/i.test(path) && !/(vatRate|priceRounding|costsMissing|costMissing|costBasis|costSource)/i.test(path) ? [`${path}=${v}`] : [];
+    };
+    const e = await priced();
+    const e2 = await priced();
+    // the owner: money is there
+    expect(money(await c.get(owner(), e.id)).length).toBeGreaterThan(0);
+    await grant('sites.view');
+    try {
+      const T = tok('ventes');
+      // calc.get: not allowed to price, no money key anywhere (lines, sections, total)
+      const g = await c.get(T, e.id);
+      expect(g.canPrice).toBe(false);
+      expect(money(g)).toEqual([]);
+      // calc.versions and calc.items: no money
+      expect(money(await c.data('calc.versions', T, { id: e.id }))).toEqual([]);
+      const items = await c.data<{ id: string; costPer100Centimes: number | null }[]>('calc.items', T, { search: '' });
+      expect(items.find((i) => i.id === cat.screw)).toMatchObject({ costPer100Centimes: null });
+      // every money op is refused
+      const refused = async (name: string, input: object) => expect([name, (await c.op(name, T, input)).body.code]).toEqual([name, 'forbidden_role']);
+      await refused('calc.purchase_prices', { lineId: g.lines[0]!.id });
+      await refused('calc.refresh_costs', { id: e.id });
+      await refused('calc.compare', { a: e.id, b: e2.id });
+      await refused('calc.whatif', { id: e.id, changes: [{ category: 'material', pctBp: 0 }] });
+      await refused('calc.whatif_version', { clientEventId: randomUUID(), id: e.id, changes: [{ category: 'material', pctBp: 0 }] });
+      await refused('calc.quote_preview', { id: e.id });
+      await refused('calc.costs_set', { id: e.id, revision: g.revision, lines: [{ lineId: g.lines[0]!.id, unitCostCentimes: 1 }] });
+      await refused('calc.price_set', { id: e.id, revision: g.revision, rateBp: 1000 });
+      const sheet = await app.inject({ method: 'POST', url: `/v1/calc/${e.id}/sheet`, headers: { authorization: `Bearer ${T}` }, payload: {} });
+      expect(sheet.statusCode).toBe(403);
+      // the line this person saves still takes the stock cost (the owner sees it); the person sees nothing
+      const mine = await c.create(T, { templateKey: 'libre', title: 'Site', customerId: customer });
+      let m = await c.get(T, mine);
+      await c.save(T, m, { lines: { upsert: [{ ...lineToPatch(m.lines[0]!), itemId: cat.screw, unit: 'piece', qtyTyped: '50' }], remove: [] } });
+      m = await c.get(T, mine);
+      expect(money(m)).toEqual([]);
+      const stored = await t.asAdmin((q) => q<{ unit_cost_centimes: string | null; cost_source: string | null }>('SELECT unit_cost_centimes::text, cost_source FROM calc_lines WHERE id = $1', [m.lines[0]!.id]));
+      expect(stored[0]).toMatchObject({ unit_cost_centimes: '1000', cost_source: 'cmup' });
+      expect((await c.get(owner(), mine)).lines[0]).toMatchObject({ unitCostCentimes: 1000, costSource: 'cmup' });
+    } finally {
+      await revoke('sites.view');
+    }
+    // sites.view revoked: everything is back
+    const back = await c.get(tok('ventes'), e.id);
+    expect(back.canPrice).toBe(true);
+    expect(money(back).length).toBeGreaterThan(0);
+    expect((await c.op('calc.refresh_costs', tok('ventes'), { id: e.id })).status).toBe(200);
   });
 });
 
