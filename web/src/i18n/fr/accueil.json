@@ -223,5 +223,14 @@
     "staleBank": "Solde bancaire à mettre à jour",
     "indicative": "Indicatif",
     "open": "Voir la prévision"
+  },
+  "calcTiles": {
+    "title": "Calculateur de devis",
+    "open": "Calculs en cours",
+    "waiting": "Devis en attente de réponse",
+    "waitingAmount": "Montant HT en attente",
+    "winRate": "Devis gagnés",
+    "winCount": "{{won}} gagnés sur {{decided}} décidés",
+    "winAmount": "Montant HT gagné ({{rate}})"
   }
 }
