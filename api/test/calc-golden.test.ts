@@ -1,6 +1,6 @@
 // Calculateur de devis — MONEY golden files, one per starter template (architecture 2026-12-05 v2, D16, 8.3 test 2).
 // Each case reproduces a PUBLIC worked example: the quantities (and, where the source gives them, the amounts) match the
-// source; the money rates are fixed test rates written here (never our indicative hints). Every expected figure below is
+// source; the money rates are fixed test rates written here (Mosaid ships no price: the clients fill them in). Every expected figure below is
 // typed by hand (second-checked with an independent decimal calculation, not the engine); the price shown before the
 // quote must equal the quote's HT read back from Ventes, to the centime.
 //

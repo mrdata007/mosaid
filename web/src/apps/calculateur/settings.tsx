@@ -39,6 +39,7 @@ function SettingsForm({ s }: { s: OpOutput<typeof calcSettingsGet> }) {
     min: String(s.minMarginBp / 100).replace('.', ','),
     minPrice: s.minJobPriceCentimes === null ? '' : (s.minJobPriceCentimes / 100).toFixed(2).replace('.', ','),
     rounding: s.priceRounding as 0 | 100 | 1000 | 10000,
+    contribute: s.contributeMarket,
   });
   const [bad, setBad] = useState(false);
   const [saved, setSaved] = useState(false);
@@ -48,7 +49,7 @@ function SettingsForm({ s }: { s: OpOutput<typeof calcSettingsGet> }) {
     const minPrice = d.minPrice.trim() === '' ? null : centimesOf(d.minPrice);
     if (rate === null || min === null || (d.minPrice.trim() !== '' && minPrice === null) || (d.mode === 'margin' && rate > 9500)) return setBad(true);
     setBad(false);
-    const r = await write.run(() => client.callOp(calcSettingsSave, { defaultMode: d.mode, defaultRateBp: rate, minMarginBp: min, minJobPriceCentimes: minPrice, priceRounding: d.rounding }));
+    const r = await write.run(() => client.callOp(calcSettingsSave, { defaultMode: d.mode, defaultRateBp: rate, minMarginBp: min, minJobPriceCentimes: minPrice, priceRounding: d.rounding, contributeMarket: d.contribute }));
     setSaved(r !== null);
   }
   return (
@@ -68,6 +69,10 @@ function SettingsForm({ s }: { s: OpOutput<typeof calcSettingsGet> }) {
             {[0, 100, 1000, 10000].map((r) => <option key={r} value={r}>{r === 0 ? t('editor.noRounding') : t('editor.roundTo', { dh: r / 100 })}</option>)}
           </select>
         </label>
+        <label className="o-calc-inline">
+          <input type="checkbox" checked={d.contribute} onChange={(e) => setD({ ...d, contribute: e.target.checked })} /> {t('settings.contribute')}
+        </label>
+        <p className="o-calc-help">{t('settings.contributeHelp')}</p>
         {bad && <p className="o-calc-note" data-tone="danger">{t('settings.bad')}</p>}
         {saved && <p className="o-calc-note" data-tone="success" role="status">{t('settings.saved')}</p>}
         <Refusal code={write.refusal} />

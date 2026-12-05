@@ -1,7 +1,7 @@
 // Calculateur de devis, phase 1 through the API (architecture 2026-12-05 v2, 8.3): rights (calc.use sees no money; a
 // save never touches money; AI channel refused), the revision lock, the freeze, the Ventes guard and detach, the quote
 // bridge (units, zero lines, 200 lines, TTC company, discount, replay, under cost), versions, items and purchase prices,
-// templates order and hints, minimum margin, plan gating, the Ventes entry points. Golden files: calc-golden.test.ts.
+// templates order, rate gaps (no shipped price), minimum margin, plan gating, the Ventes entry points. Golden files: calc-golden.test.ts.
 import { randomBytes, randomUUID } from 'node:crypto';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { Writable } from 'node:stream';
@@ -116,7 +116,6 @@ describe('rights: calc.use sees no money anywhere, a save never touches money', 
       ['calc.quote_preview', { id: e.id }],
       ['calc.to_quote', { clientEventId: randomUUID(), id: e.id, revision: m.revision }],
       ['calc_rates.amounts', {}],
-      ['calc_rates.hints', {}],
       ['calc.purchase_prices', {}],
       ['calc.unvalued_items', {}],
       ['calc.refresh_costs', { id: e.id }],
@@ -202,7 +201,7 @@ describe('rights: calc.use sees no money anywhere, a save never touches money', 
   it('the AI channel and connectors get nothing: every calc function refuses (owner included)', async () => {
     const e = await pricedEstimate();
     const ctx = { userId: A.userIds.owner, companyId: A.companyId, deviceId: A.deviceId };
-    for (const sql of [`SELECT app.calc_get($1::uuid)`, `SELECT app.calc_list(NULL, false, 10)`, `SELECT app.calc_home()`, `SELECT app.calc_rates_hints()`,
+    for (const sql of [`SELECT app.calc_get($1::uuid)`, `SELECT app.calc_list(NULL, false, 10)`, `SELECT app.calc_home()`, `SELECT app.calc_rates_amounts()`,
                        `SELECT app.calc_items('', 10)`, `SELECT app.calc_quote_preview($1::uuid)`]) {
       const err = await t
         .asUser(ctx, async (q) => {
@@ -486,6 +485,10 @@ describe('versions', () => {
     expect(await status(q2)).toBe('accepted');
     g2 = await c.get(owner(), v2);
     expect(g2.status).toBe('won');
+    // « Votre marge habituelle sur ce modèle »: the median margin of the company's won quotes of the same template
+    const own = await c.data<{ usualMarginBp: number | null; usualMarginCount: number }>('calc.own_hints', owner(), { id: v3 });
+    expect(own.usualMarginCount).toBeGreaterThanOrEqual(1);
+    expect(own.usualMarginBp).toBe(2000);
   });
 });
 
@@ -514,6 +517,11 @@ describe('items, purchase prices, items without value', () => {
     expect(diff).toEqual([expect.objectContaining({ lineId: g.lines[0]!.id, oldUnitCostCentimes: 10000, newUnitCostCentimes: 12000 })]);
     expect((await c.get(owner(), e.id)).lines[0]!.unitCostCentimes).toBe(10000);
     expect((await c.op('calc.purchase_prices', metreur(), { lineId: g.lines[0]!.id })).body.code).toBe('forbidden_role');
+    // « D'après vos données »: the newest purchase of the line's item at its unit (1,20 a piece), never applied by itself
+    const own = await c.data<{ lines: { lineId: string; pricePer100Centimes: number; supplierName: string | null }[]; usualMarginBp: number | null }>('calc.own_hints', owner(), { id: e.id });
+    expect(own.lines).toEqual([expect.objectContaining({ lineId: g.lines[0]!.id, pricePer100Centimes: 12000 })]);
+    expect((await c.get(owner(), e.id)).lines[0]!.unitCostCentimes).toBe(10000);
+    expect((await c.op('calc.own_hints', metreur(), { id: e.id })).body.code).toBe('forbidden_role');
   });
 
   it('the item list: own items only; « sans valeur » list for the owner (nothing written to stock)', async () => {
@@ -529,7 +537,7 @@ describe('items, purchase prices, items without value', () => {
   });
 });
 
-describe('templates, order, hints', () => {
+describe('templates, order, rates', () => {
   it('the home: « Calcul libre » first, then the company industries (fallback sectors), commun, others', async () => {
     const order = async (k: string) => (await c.data<{ templates: { key: string; rank: string }[]; orderedBy: string }>('calc.home', k, {}));
     const none = await order(tok(B, 'owner'));
@@ -543,32 +551,24 @@ describe('templates, order, hints', () => {
     expect(fab.templates.slice(3).every((x) => x.rank === 'other')).toBe(true);
   });
 
-  it('a hint is never read by the cost functions: no company rate -> gaps; placeholders never shown; a published hint is copied by one tap only', async () => {
+  it('Mosaid ships no price: a rate the company has not filled is a gap; filled once, « Mettre mes tarifs » puts it on the lines', async () => {
     const id = await c.create(tok(B, 'owner'), { templateKey: 'charpente_metallique', customerId: customerB });
     const e = await c.get(tok(B, 'owner'), id);
     expect(e.lines.filter((l) => l.kind !== 'percent').every((l) => l.unitCostCentimes === null)).toBe(true);
-    expect(await c.data('calc_rates.hints', tok(B, 'owner'), {})).toEqual([]);
-    await t.asAdmin((q) => q(`UPDATE calc_rate_hints SET status = 'published', amount_centimes = 1400, source_label = 'TEST source', source_date = '2026-10-01',
-                                  checked_against = 'TEST second source', review_by = '2027-04-01' WHERE rate_key = 'acier_kg'`));
-    try {
-      const hints = await c.data<{ rateKey: string; amountCentimes: number; stale: boolean }[]>('calc_rates.hints', tok(B, 'owner'), {});
-      expect(hints).toEqual([expect.objectContaining({ rateKey: 'acier_kg', amountCentimes: 1400 })]);
-      expect(await c.data('calc_rates.amounts', tok(B, 'owner'), {})).toEqual([]);
-      await c.data('calc_rates.use_hint', tok(B, 'owner'), { rateKey: 'acier_kg' });
-      const rates = await c.data<{ key: string; amountCentimes: number; origin: string; originDate: string }[]>('calc_rates.amounts', tok(B, 'owner'), {});
-      expect(rates).toEqual([expect.objectContaining({ key: 'acier_kg', amountCentimes: 1400, origin: 'indicative', originDate: '2026-10-01' })]);
-      // the calculation made before the tap is unchanged (no silent cost)
-      expect((await c.get(tok(B, 'owner'), id)).lines.every((l) => l.unitCostCentimes === null)).toBe(true);
-      // « Mettre mes tarifs sur les lignes » (Tarifs step): the steel lines take the company's rate, by their rate key
-      const before = await c.get(tok(B, 'owner'), id);
-      await c.data('calc.apply_rates', tok(B, 'owner'), { id, revision: before.revision });
-      const after = await c.get(tok(B, 'owner'), id);
-      expect(after.lines.filter((l) => l.rateKey === 'acier_kg').map((l) => [l.unitCostCentimes, l.costSource])).toEqual([[1400, 'rate'], [1400, 'rate']]);
-      expect(after.lines.filter((l) => l.rateKey === 'galva_kg').map((l) => l.unitCostCentimes)).toEqual([null]);
-    } finally {
-      await t.asAdmin((q) => q(`UPDATE calc_rate_hints SET status = 'placeholder', amount_centimes = NULL, source_label = NULL, source_date = NULL,
-                                    checked_against = NULL, review_by = NULL WHERE rate_key = 'acier_kg'`));
-    }
+    expect(await c.data('calc_rates.amounts', tok(B, 'owner'), {})).toEqual([]);
+    // no shipped price table exists at all
+    expect((await t.asAdmin((q) => q<{ n: string }>(`SELECT count(*)::text AS n FROM pg_class WHERE relname = 'calc_rate_hints'`)))[0]!.n).toBe('0');
+    await c.data('calc_rates.save', tok(B, 'owner'), { key: 'acier_kg', kind: 'material', labelFr: 'Acier', labelAr: 'الفولاذ', unit: 'kg', amountCentimes: 1400 });
+    const rates = await c.data<{ key: string; amountCentimes: number; origin: string }[]>('calc_rates.amounts', tok(B, 'owner'), {});
+    expect(rates).toEqual([expect.objectContaining({ key: 'acier_kg', amountCentimes: 1400, origin: 'typed' })]);
+    // the calculation made before is unchanged until the person applies the rates
+    expect((await c.get(tok(B, 'owner'), id)).lines.every((l) => l.unitCostCentimes === null)).toBe(true);
+    const before = await c.get(tok(B, 'owner'), id);
+    await c.data('calc.apply_rates', tok(B, 'owner'), { id, revision: before.revision });
+    const after = await c.get(tok(B, 'owner'), id);
+    expect(after.lines.filter((l) => l.rateKey === 'acier_kg').map((l) => [l.unitCostCentimes, l.costSource])).toEqual([[1400, 'rate'], [1400, 'rate']]);
+    // a rate still not filled stays « Coût manquant » on an active line and blocks the quote
+    expect(after.lines.filter((l) => l.rateKey === 'galva_kg').map((l) => l.unitCostCentimes)).toEqual([null]);
   });
 });
 

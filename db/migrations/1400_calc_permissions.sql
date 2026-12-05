@@ -3,8 +3,8 @@
 -- not deployed.
 --
 --   calc.use        open the app, create calculations, type measures / quantities / labels, pick items, reference rows
---                   and rates BY NAME. Sees no cost, no margin, no price, no hint (the métreur).
---   calc.price      see and edit unit costs, rates, margins, prices, indicative hints; make the quote (with sales.manage).
+--                   and rates BY NAME. Sees no cost, no margin, no price (the métreur).
+--   calc.price      see and edit unit costs, rates, margins, prices; make the quote (with sales.manage).
 --                   Requires calc.use, purchase_prices.view, sale_prices.view. Deliberately NOT wages.view: labour rates
 --                   here are typed rate cards per trade, not people's pay.
 --   calc.templates  formulas beyond the three common shapes, company templates, reference tables (phase 2 editors).

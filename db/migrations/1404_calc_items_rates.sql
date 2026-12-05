@@ -1,4 +1,4 @@
--- 1404: Calculateur de devis, phase 1: stock items, purchase prices, rate cards, indicative hints, settings, reference
+-- 1404: Calculateur de devis, phase 1: stock items, purchase prices, rate cards, settings, reference
 -- tables, attachments, cost refresh (architecture v2, 3.3, 3.4, 9.1 / 9.2 Inventaire + Achats rows). AFTER THE RELEASE.
 -- REVIEW STOP: MONEY - Fable review.
 --
@@ -15,9 +15,8 @@
 --                        so nothing is written to stock from here (listed only; reported to the lead).
 --   calc.refresh_costs   calc.price + purchase_prices.view: lines whose source has a different figure now, old -> new.
 --                        Applying is calc.costs_set (per line or all): never silent.
--- Rates (3.4): calc_rates.list (calc.use, names only) / amounts (calc.price) / save (calc.price) / hints (calc.price) /
--- use_hint (calc.price: copies a PUBLISHED, not stale hint into the rate card, origin indicative). The engine reads
--- calc_rates only; a hint never enters a cost.
+-- Rates (3.4): calc_rates.list (calc.use, names only) / amounts (calc.price) / save (calc.price). The clients fill in
+-- every price (Ali 2026-12-05, replaces D6): Mosaid ships no indicative price; a rate not filled = « Coût manquant ».
 
 -- ---------------------------------------------------------------------------------------------
 -- 1. Stock items for the line picker
@@ -223,8 +222,48 @@ BEGIN
   RETURN out_rows;
 END $$;
 
+-- « D'après vos données » (Ali 2026-12-05): hints from the company's OWN figures, computed here (deterministic), shown to
+-- calc.price + purchase_prices.view only, never applied without a tap, never sent to a model (the calc wall):
+--   per stock-item line: the newest purchase line of the item (bills first, then orders) at the line's unit, supplier, date;
+--   per calculation: the median header margin of the company's WON quotes made from the same template (min 1 quote).
+-- (Rates: the company's rate card already IS its usual rate; nothing more to hint.)
+CREATE FUNCTION app.calc_own_hints(p_id uuid) RETURNS jsonb
+  LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = app, public, pg_temp AS $$
+DECLARE
+  c uuid := app.current_company_id();
+  e public.calc_estimates%ROWTYPE;
+  v_lines jsonb := '[]'::jsonb;
+  l record;
+  r record;
+  m record;
+BEGIN
+  PERFORM app._calc_require('calc.price');
+  PERFORM app.require_permission('purchase_prices.view');
+  SELECT * INTO e FROM public.calc_estimates x WHERE x.company_id = c AND x.id = p_id;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'not_found';
+  END IF;
+  FOR l IN SELECT x.id, x.item_id, x.unit FROM public.calc_lines x WHERE x.estimate_id = p_id AND x.item_id IS NOT NULL ORDER BY x.position LOOP
+    SELECT p.source_ref, p.line_per100, p.doc_date, p.supplier_name INTO r
+      FROM app._calc_purchase_rows(l.item_id, '', 3650, l.unit) p
+     WHERE p.line_per100 IS NOT NULL AND p.line_per100 > 0
+     ORDER BY p.doc_date DESC NULLS LAST, p.doc_at DESC, p.source_ref LIMIT 1;
+    IF r.source_ref IS NOT NULL THEN
+      v_lines := v_lines || jsonb_build_object('lineId', l.id, 'pricePer100Centimes', r.line_per100, 'supplierName', r.supplier_name,
+                                               'docDate', r.doc_date, 'sourceRef', r.source_ref);
+    END IF;
+  END LOOP;
+  SELECT count(*)::integer AS n, (percentile_disc(0.5) WITHIN GROUP (ORDER BY q.margin_bp))::integer AS median INTO m
+    FROM public.calc_estimates o
+    JOIN public.calc_quote_links k ON k.estimate_id = o.id AND k.detached_at IS NULL
+    JOIN public.quotes q ON q.company_id = k.company_id AND q.id = k.quote_id
+   WHERE o.company_id = c AND o.template_key IS NOT DISTINCT FROM e.template_key AND q.status::text = 'accepted' AND q.margin_bp IS NOT NULL;
+  RETURN jsonb_build_object('lines', v_lines,
+    'usualMarginBp', CASE WHEN m.n > 0 THEN m.median END, 'usualMarginCount', coalesce(m.n, 0));
+END $$;
+
 -- ---------------------------------------------------------------------------------------------
--- 3. Rates, hints, settings
+-- 3. Rates, settings
 -- ---------------------------------------------------------------------------------------------
 
 CREATE FUNCTION app._calc_current_rates() RETURNS SETOF public.calc_rates
@@ -276,33 +315,6 @@ CREATE FUNCTION app.calc_rates_save(p_key text, p_kind text, p_fr text, p_ar tex
 BEGIN
   PERFORM app._calc_require('calc.price');
   RETURN app._calc_rate_write(p_key, p_kind, p_fr, p_ar, p_unit, p_amount, 'typed', NULL);
-END $$;
-
-CREATE FUNCTION app.calc_rates_hints() RETURNS jsonb
-  LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = app, public, pg_temp AS $$
-BEGIN
-  PERFORM app._calc_require('calc.price');
-  RETURN coalesce((SELECT jsonb_agg(jsonb_build_object('rateKey', h.rate_key, 'kind', h.kind, 'labelFr', h.label_fr, 'labelAr', h.label_ar, 'unit', h.unit,
-                    'amountCentimes', h.amount_centimes, 'sourceLabel', h.source_label, 'sourceDate', h.source_date,
-                    'checkedAgainst', h.checked_against, 'reviewBy', h.review_by, 'stale', h.review_by < app.today()) ORDER BY h.rate_key)
-                    FROM public.calc_rate_hints h WHERE h.status = 'published'), '[]'::jsonb);
-END $$;
-
--- « Utiliser le prix indicatif »: one tap copies a published, not stale hint into the company's rate card.
-CREATE FUNCTION app.calc_rates_use_hint(p_key text) RETURNS uuid
-  LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = app, public, pg_temp AS $$
-DECLARE
-  h public.calc_rate_hints%ROWTYPE;
-BEGIN
-  PERFORM app._calc_require('calc.price');
-  SELECT * INTO h FROM public.calc_rate_hints x WHERE x.rate_key = p_key AND x.status = 'published';
-  IF NOT FOUND THEN
-    RAISE EXCEPTION 'not_found';
-  END IF;
-  IF h.review_by < app.today() THEN
-    RAISE EXCEPTION 'expired_only';
-  END IF;
-  RETURN app._calc_rate_write(h.rate_key, h.kind, h.label_fr, h.label_ar, h.unit, h.amount_centimes, 'indicative', h.source_date);
 END $$;
 
 CREATE FUNCTION app.calc_settings_get() RETURNS jsonb
@@ -421,9 +433,9 @@ BEGIN
   FOREACH f IN ARRAY ARRAY[
     'app.calc_items(text, integer)', 'app._calc_purchase_rows(uuid, text, integer, text)',
     'app.calc_purchase_prices(uuid, uuid, text, integer)', 'app.calc_unvalued_items()', 'app.calc_refresh_costs(uuid)',
-    'app._calc_current_rates()', 'app.calc_rates_list()', 'app.calc_rates_amounts()',
+    'app.calc_own_hints(uuid)', 'app._calc_current_rates()', 'app.calc_rates_list()', 'app.calc_rates_amounts()',
     'app._calc_rate_write(text, text, text, text, text, bigint, text, date)',
-    'app.calc_rates_save(text, text, text, text, text, bigint)', 'app.calc_rates_hints()', 'app.calc_rates_use_hint(text)',
+    'app.calc_rates_save(text, text, text, text, text, bigint)',
     'app.calc_settings_get()', 'app.calc_settings_save(jsonb)', 'app.calc_libraries_list()', 'app.calc_libraries_rows(text, text)',
     'app.calc_attachments(uuid)', 'app.calc_attach(uuid, uuid, boolean)'] LOOP
     EXECUTE format('ALTER FUNCTION %s OWNER TO app_owner', f);
@@ -431,8 +443,8 @@ BEGIN
   END LOOP;
   FOREACH f IN ARRAY ARRAY[
     'app.calc_items(text, integer)', 'app.calc_purchase_prices(uuid, uuid, text, integer)', 'app.calc_unvalued_items()',
-    'app.calc_refresh_costs(uuid)', 'app.calc_rates_list()', 'app.calc_rates_amounts()',
-    'app.calc_rates_save(text, text, text, text, text, bigint)', 'app.calc_rates_hints()', 'app.calc_rates_use_hint(text)',
+    'app.calc_refresh_costs(uuid)', 'app.calc_own_hints(uuid)', 'app.calc_rates_list()', 'app.calc_rates_amounts()',
+    'app.calc_rates_save(text, text, text, text, text, bigint)',
     'app.calc_settings_get()', 'app.calc_settings_save(jsonb)', 'app.calc_libraries_list()', 'app.calc_libraries_rows(text, text)',
     'app.calc_attachments(uuid)', 'app.calc_attach(uuid, uuid, boolean)'] LOOP
     EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO app_user', f);

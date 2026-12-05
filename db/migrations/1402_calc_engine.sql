@@ -18,7 +18,7 @@
 --
 -- Rights: calc.use reads and saves structure / quantities; every money column is NULL in its answers. calc.price reads
 -- and writes money. Every function refuses an AI channel (app._calc_wall: app.ai_channel or a connector device; the
--- codes are not connector-safe anyway): Mosaid IA never sees a cost, a margin or a hint.
+-- codes are not connector-safe anyway): Mosaid IA never sees a cost or a margin.
 -- calc.save carries no money field for anyone: the patch keys are a closed list (app._json_keys) without any cost,
 -- price, margin or rate amount. Quantities come from the API's evaluator (contract/src/calc/patch.ts) over the whole
 -- stored document after the change; this file re-checks them (typed lines, waste then step, bounds) and refuses a
@@ -805,7 +805,7 @@ BEGIN
       l.unit_cost_centimes := v_cost;
       l.cost_source := CASE WHEN v_cost IS NULL THEN NULL ELSE coalesce(x ->> 'costSource', 'typed') END;
       IF l.cost_source IS NOT NULL AND l.cost_source NOT IN ('typed', 'cmup', 'last_purchase', 'purchase_line', 'best_price',
-                                                             'supplier_price', 'library', 'rate', 'indicative') THEN
+                                                             'supplier_price', 'library', 'rate') THEN
         RAISE EXCEPTION 'invalid_event';
       END IF;
       l.cost_source_ref := CASE WHEN v_cost IS NULL THEN NULL ELSE left(x ->> 'costSourceRef', 80) END;

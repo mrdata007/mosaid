@@ -635,13 +635,14 @@ export const PLAN_READ_OPS: readonly string[] = Object.freeze([
   'calc.items',
   'calc.purchase_prices',
   'calc.unvalued_items',
+  'calc.own_hints',
+  'calc.market_refs',
   'calc.attachments',
   'calc_templates.list',
   'calc_libraries.list',
   'calc_libraries.rows',
   'calc_rates.list',
   'calc_rates.amounts',
-  'calc_rates.hints',
   'calc_settings.get',
 ]);
 const planReadOps: ReadonlySet<string> = new Set(PLAN_READ_OPS);

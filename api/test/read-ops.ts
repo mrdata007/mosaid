@@ -441,13 +441,14 @@ export const READ_OPS = new Set([
   'calc.items',
   'calc.purchase_prices',
   'calc.unvalued_items',
+  'calc.own_hints',
+  'calc.market_refs',
   'calc.attachments',
   'calc_templates.list',
   'calc_libraries.list',
   'calc_libraries.rows',
   'calc_rates.list',
   'calc_rates.amounts',
-  'calc_rates.hints',
   'calc_settings.get',
 ]);
 export const isRead = (name: string) => READ_OPS.has(name) || READ_PREFIXES.some((p) => name.startsWith(p));

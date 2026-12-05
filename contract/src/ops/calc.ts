@@ -1,6 +1,6 @@
 // Calculateur de devis / حاسبة التكلفة التقديرية (architecture 2026-12-05 v2; migrations 1400-1414).
-// Three codes: calc.use (structure and quantities, NEVER a cost, margin, price or hint), calc.price (costs, rates,
-// margins, prices, hints; the quote with sales.manage), calc.templates (formulas beyond the three shapes).
+// Three codes: calc.use (structure and quantities, NEVER a cost, margin or price), calc.price (costs, rates,
+// margins, prices; the quote with sales.manage), calc.templates (formulas beyond the three shapes).
 // Every calc op is core (every plan, Atelier+), none is shop-safe or connector-safe, and the database refuses every one
 // on an AI channel (app._calc_wall). Money is integer centimes and is computed in SQL only.
 // calc.save carries structure and quantities only, for every caller: its schema has no money field, so a métreur's
@@ -36,7 +36,7 @@ export const CalcPricingMode = z.enum(['margin', 'markup']);
 export const CalcEstimateState = z.enum(['draft', 'abandoned']);
 /** Computed from the linked quote at read time (5): never stored twice. */
 export const CalcStatus = z.enum(['draft', 'quoted', 'sent', 'won', 'lost', 'expired', 'cancelled', 'abandoned']);
-export const CalcCostSource = z.enum(['typed', 'cmup', 'last_purchase', 'purchase_line', 'best_price', 'supplier_price', 'library', 'rate', 'indicative']);
+export const CalcCostSource = z.enum(['typed', 'cmup', 'last_purchase', 'purchase_line', 'best_price', 'supplier_price', 'library', 'rate']);
 export const CalcLineError = z.string().max(40);
 export const CalcOrigin = z.enum(['calculateur', 'ventes', 'quote_copy']);
 
@@ -427,7 +427,7 @@ export const calcQuotePreview = defineOp({
     /** Blocking reasons, in words on screen: lines_to_fix, costs_missing, nothing_to_show, too_many_lines, no_customer, frozen. */
     blockers: z.array(z.string()),
     /** The quality checks (each with its line): unpriced, cost_missing, negative_qty, line_to_fix, unit_mismatch,
-     * indicative_as_is (a cost taken from an indicative price), rate_indicative (a rate copied from a hint, unchanged). */
+     * (the clients fill in every price: Mosaid ships no indicative price, Ali 2026-12-05). */
     checks: z.array(z.strictObject({ code: z.string(), lineId: Id.nullable(), sectionId: Id.nullable() })),
   }),
 });
@@ -535,6 +535,21 @@ export const calcPurchasePrices = defineOp({
   }),
 });
 
+/**
+ * calc.price + purchase_prices.view. « D'après vos données »: hints from the company's own figures, computed in SQL,
+ * never applied without a tap, never sent to a model: the newest purchase of each stock-item line (at the line's unit)
+ * and the median margin of the company's won quotes made from the same template.
+ */
+export const calcOwnHints = defineOp({
+  name: 'calc.own_hints',
+  input: z.strictObject({ id: Id }),
+  output: z.strictObject({
+    lines: z.array(z.strictObject({ lineId: Id, pricePer100Centimes: z.number().int(), supplierName: z.string().nullable(), docDate: z.string().nullable(), sourceRef: z.string() })),
+    usualMarginBp: z.number().int().nullable(),
+    usualMarginCount: z.number().int(),
+  }),
+});
+
 /** calc.price + purchase_prices.view. « Articles sans valeur »: items whose stock cost is 0 or unknown. */
 export const calcUnvaluedItems = defineOp({
   name: 'calc.unvalued_items',
@@ -593,7 +608,7 @@ export const calcLibrariesRows = defineOp({
   output: z.array(CalcLibraryRow),
 });
 
-// ---- rates, hints, settings ----------------------------------------------------------------------------------------
+// ---- rates, settings ----- ----------------------------------------------------------------------------------------
 
 export const CalcRateName = z.strictObject({
   id: Id,
@@ -606,14 +621,14 @@ export const CalcRateName = z.strictObject({
 /** calc.use. The company's rates by name and unit, WITHOUT amounts (so a métreur can put « Soudeur » on a line). */
 export const calcRatesList = defineOp({ name: 'calc_rates.list', input: z.strictObject({}), output: z.array(CalcRateName) });
 
-/** calc.price. The amounts in force, with their origin (typed / indicative with its date / import). */
+/** calc.price. The amounts in force, with their origin (typed / import). */
 export const calcRatesAmounts = defineOp({
   name: 'calc_rates.amounts',
   input: z.strictObject({}),
   output: z.array(CalcRateName.extend({
     amountCentimes: z.number().int(),
     validFrom: z.iso.date(),
-    origin: z.enum(['typed', 'indicative', 'import']),
+    origin: z.enum(['typed', 'import', 'market']),
     originDate: z.iso.date().nullable(),
   })),
 });
@@ -632,24 +647,6 @@ export const calcRatesSave = defineOp({
   output: IdAnswer,
 });
 
-export const CalcHint = z.strictObject({
-  rateKey: z.string(),
-  kind: CalcRateKind,
-  labelFr: z.string(),
-  labelAr: z.string(),
-  unit: z.string(),
-  amountCentimes: z.number().int(),
-  sourceLabel: z.string(),
-  sourceDate: z.iso.date(),
-  checkedAgainst: z.string(),
-  reviewBy: z.iso.date(),
-  /** Past its review date: shown greyed « ancien », no one-tap button. */
-  stale: z.boolean(),
-});
-/** calc.price. Indicative Moroccan prices (shipped, sourced, dated, « à vérifier »). The engine never reads them. */
-export const calcRatesHints = defineOp({ name: 'calc_rates.hints', input: z.strictObject({}), output: z.array(CalcHint) });
-/** calc.price. « Utiliser le prix indicatif »: copies the hint into the company's rate card (origin indicative). */
-export const calcRatesUseHint = defineOp({ name: 'calc_rates.use_hint', input: z.strictObject({ rateKey: NameKey }), output: IdAnswer });
 
 export const CalcSettings = z.strictObject({
   defaultMode: CalcPricingMode,
@@ -658,6 +655,8 @@ export const CalcSettings = z.strictObject({
   minMarginBp: z.number().int(),
   minJobPriceCentimes: z.number().int().nullable(),
   priceRounding: z.number().int(),
+  /** « Contribuer au Repère Mosaid » (default on; the owner turns it off). */
+  contributeMarket: z.boolean(),
 });
 export const calcSettingsGet = defineOp({ name: 'calc_settings.get', input: z.strictObject({}), output: CalcSettings });
 export const calcSettingsSave = defineOp({
@@ -668,9 +667,33 @@ export const calcSettingsSave = defineOp({
     minMarginBp: Bp,
     minJobPriceCentimes: Centimes.nullable(),
     priceRounding: z.union([z.literal(0), z.literal(100), z.literal(1000), z.literal(10000)]),
+    /** Owner only to change. */
+    contributeMarket: z.boolean().optional(),
   }),
   output: Ok,
 });
+
+/**
+ * calc.price. « Repère Mosaid »: the anonymised median of what at least 5 companies pay or charge for a standard key
+ * over 90 days (only aggregates are stored; refreshed nightly). Shown, never applied without a tap.
+ */
+export const calcMarketRefs = defineOp({
+  name: 'calc.market_refs',
+  input: z.strictObject({ keys: z.array(NameKey).max(60).nullable().default(null) }),
+  output: z.array(z.strictObject({
+    key: z.string(),
+    unit: z.string(),
+    medianPer100Centimes: z.number().int(),
+    p25Per100Centimes: z.number().int(),
+    p75Per100Centimes: z.number().int(),
+    nCompanies: z.number().int(),
+    periodDays: z.number().int(),
+    computedAt: z.string(),
+  })),
+});
+
+/** calc.price. « Utiliser le Repère Mosaid »: the median copied into the company's rate card (origin market). */
+export const calcMarketUse = defineOp({ name: 'calc.market_use', input: z.strictObject({ key: NameKey }), output: IdAnswer });
 
 export const CALC_OPS = [
   calcHome,
@@ -692,6 +715,7 @@ export const CALC_OPS = [
   calcItems,
   calcPurchasePrices,
   calcUnvaluedItems,
+  calcOwnHints,
   calcAttachments,
   calcAttach,
   calcDetachFile,
@@ -701,8 +725,8 @@ export const CALC_OPS = [
   calcRatesList,
   calcRatesAmounts,
   calcRatesSave,
-  calcRatesHints,
-  calcRatesUseHint,
   calcSettingsGet,
   calcSettingsSave,
+  calcMarketRefs,
+  calcMarketUse,
 ] as const;

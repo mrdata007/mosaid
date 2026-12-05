@@ -2,7 +2,7 @@
 //   - every template file passes CalcTemplateV1; every label has FR and AR; tags within commun + the industry list;
 //     the database holds exactly the files (1406); formulas parse; rates named; Mosaid IA never transliterated
 //   - every reference value has a source; masses recomputed from the dimensions and checked against published masses
-//   - indicative prices: one placeholder row per rate the templates ask, never shown while placeholder
+//   - no shipped price anywhere (Ali 2026-12-05: the clients fill in every price): no price table, no DH in a template
 //   - app._price_from_cost equals the formula of app.tender_line_price_from_estimate (0068) and
 //     app.create_quote_from_estimate (0028) on shared vectors; mode switch keeps the price; rate bounds per mode
 import { readdirSync, readFileSync } from 'node:fs';
@@ -133,14 +133,13 @@ describe('reference tables', () => {
   });
 });
 
-describe('indicative prices', () => {
-  it('one placeholder per rate the templates ask; none published, none shown', async () => {
-    const asked = new Set(templates.flatMap((x) => (x.d.rates as { key: string }[]).map((r) => r.key)));
-    const rows = await t.asAdmin((q) => q<{ rate_key: string; status: string; amount: string | null }>('SELECT rate_key, status, amount_centimes::text AS amount FROM calc_rate_hints ORDER BY rate_key'));
-    expect(rows.map((r) => r.rate_key)).toEqual([...asked].sort());
-    expect(rows.every((r) => r.status === 'placeholder' && r.amount === null)).toBe(true);
-    // a published row needs an amount, a source, a date, a second check and a review date
-    await expect(t.asAdmin((q) => q(`UPDATE calc_rate_hints SET status = 'published', amount_centimes = 1 WHERE rate_key = 'acier_kg'`))).rejects.toThrow();
+describe('no shipped price', () => {
+  it('no price table, no amount in any template or reference table', async () => {
+    const rows = await t.asAdmin((q) => q<{ n: string }>(`SELECT count(*)::text AS n FROM pg_class WHERE relname = 'calc_rate_hints'`));
+    expect(rows[0]!.n).toBe('0');
+    for (const { f, d } of [...templates, ...libraries]) expect([f, /centimes|amount|prix_dh|dh_/i.test(JSON.stringify(d))]).toEqual([f, false]);
+    const shipped = await t.asAdmin((q) => q<{ n: string }>('SELECT count(*)::text AS n FROM calc_library_rows WHERE company_id IS NULL AND unit_cost_centimes IS NOT NULL'));
+    expect(shipped[0]!.n).toBe('0');
   });
 });
 

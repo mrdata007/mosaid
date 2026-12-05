@@ -6,7 +6,7 @@
 --
 -- Rights: NO privilege for app_user on any calc table (like ai_drafts, 1310): every read and write goes through the
 -- app.calc_* definer functions (1402-1405), which check calc.use / calc.price / calc.templates and refuse every AI
--- channel. So every money column (costs, rates, margins, prices, hints) is unreadable by app_user by construction; the
+-- channel. So every money column (costs, rates, margins, prices) is unreadable by app_user by construction; the
 -- policies only state the company term (rls-meta). Company tables carry company_id and composite foreign keys; links to
 -- SHIPPED rows (templates, libraries, library rows: company_id NULL, policy "no company, or mine", 0992 pattern) are
 -- single-column keys checked by the writer ("the target has no company, or it is mine").
@@ -16,7 +16,8 @@
 -- (app.tg_calc_frozen, like the frozen budget of 0009); 1403 stamps frozen_at when the linked quote leaves draft.
 
 -- ---------------------------------------------------------------------------------------------
--- 1. Shipped / shared rows: templates, reference tables, indicative prices
+-- 1. Shipped / shared rows: templates and technical reference tables (ratios, never a price: Ali 2026-12-05,
+--    the clients fill in every price; Mosaid ships no indicative price)
 -- ---------------------------------------------------------------------------------------------
 
 CREATE TABLE public.calc_templates (
@@ -77,26 +78,6 @@ CREATE TABLE public.calc_library_rows (
 CREATE UNIQUE INDEX calc_library_rows_shipped_uq ON public.calc_library_rows (library_id, code) WHERE company_id IS NULL;
 CREATE UNIQUE INDEX calc_library_rows_company_uq ON public.calc_library_rows (company_id, library_id, code) WHERE company_id IS NOT NULL;
 
--- D6: indicative Moroccan prices, shipped only (no company). A row is shown only when it is 'published' with an amount,
--- a named source, a date, the second source it was checked against and a review date. Placeholder rows (the list Ali
--- reviews, amount NULL) are never shown. The engine never reads this table: a rate the company has not set is a gap.
-CREATE TABLE public.calc_rate_hints (
-  id              uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  rate_key        text NOT NULL UNIQUE CHECK (rate_key ~ '^[a-z][a-z0-9_]{0,39}$'),
-  kind            text NOT NULL CHECK (kind IN ('labour', 'machine', 'subcontract', 'transport', 'material', 'overhead', 'other')),
-  label_fr        text NOT NULL CHECK (btrim(label_fr) <> ''),
-  label_ar        text NOT NULL CHECK (btrim(label_ar) <> ''),
-  unit            text NOT NULL CHECK (btrim(unit) <> ''),
-  status          text NOT NULL DEFAULT 'placeholder' CHECK (status IN ('placeholder', 'published')),
-  amount_centimes bigint CHECK (amount_centimes IS NULL OR amount_centimes > 0),
-  source_label    text,
-  source_date     date,
-  checked_against text,
-  review_by       date,
-  CHECK (status = 'placeholder' OR (amount_centimes IS NOT NULL AND btrim(source_label) <> '' AND source_date IS NOT NULL
-                                    AND btrim(checked_against) <> '' AND review_by IS NOT NULL))
-);
-
 -- ---------------------------------------------------------------------------------------------
 -- 2. Company rate card and settings
 -- ---------------------------------------------------------------------------------------------
@@ -111,13 +92,13 @@ CREATE TABLE public.calc_rates (
   unit            text NOT NULL CHECK (btrim(unit) <> '' AND length(unit) <= 20),
   amount_centimes bigint NOT NULL CHECK (amount_centimes BETWEEN 0 AND 1000000000000),
   valid_from      date NOT NULL,
-  origin          text NOT NULL CHECK (origin IN ('typed', 'indicative', 'import')),
+  -- typed by the company, imported, or copied from the « Repère Mosaid » median by one tap (1407)
+  origin          text NOT NULL CHECK (origin IN ('typed', 'import', 'market')),
   origin_date     date,
   created_by      uuid NOT NULL,
   created_at      timestamptz NOT NULL DEFAULT now(),
   UNIQUE (company_id, id),
   UNIQUE (company_id, key, valid_from),
-  CHECK ((origin = 'indicative') = (origin_date IS NOT NULL)),
   FOREIGN KEY (company_id, created_by) REFERENCES app.company_record_actors (company_id, user_id)
 );
 
@@ -129,6 +110,8 @@ CREATE TABLE public.calc_settings (
   min_margin_bp          integer CHECK (min_margin_bp IS NULL OR min_margin_bp BETWEEN 0 AND 10000),
   min_job_price_centimes bigint CHECK (min_job_price_centimes IS NULL OR min_job_price_centimes >= 0),
   price_rounding         integer NOT NULL DEFAULT 0 CHECK (price_rounding IN (0, 100, 1000, 10000)),
+  -- « Contribuer au Repère Mosaid » (1407): default ON, the owner turns it off
+  contribute_market      boolean NOT NULL DEFAULT true,
   updated_at             timestamptz NOT NULL DEFAULT now(),
   CHECK (default_mode = 'markup' OR default_rate_bp <= 9500)
 );
@@ -265,7 +248,7 @@ CREATE TABLE public.calc_lines (
   unit_cost_centimes bigint CHECK (unit_cost_centimes IS NULL OR unit_cost_centimes >= 0),
   cost_basis         integer NOT NULL DEFAULT 1 CHECK (cost_basis IN (1, 100, 1000)),
   cost_source        text CHECK (cost_source IS NULL OR cost_source IN ('typed', 'cmup', 'last_purchase', 'purchase_line',
-                       'best_price', 'supplier_price', 'library', 'rate', 'indicative')),
+                       'best_price', 'supplier_price', 'library', 'rate')),
   cost_source_at     timestamptz,
   cost_source_ref    text,
   percent_bp         integer CHECK (percent_bp IS NULL OR percent_bp BETWEEN 0 AND 100000),
@@ -335,7 +318,7 @@ DO $$
 DECLARE
   t text;
 BEGIN
-  FOREACH t IN ARRAY ARRAY['calc_templates', 'calc_libraries', 'calc_library_rows', 'calc_rate_hints', 'calc_rates',
+  FOREACH t IN ARRAY ARRAY['calc_templates', 'calc_libraries', 'calc_library_rows', 'calc_rates',
                            'calc_settings', 'calc_estimates', 'calc_variables', 'calc_groups', 'calc_sections', 'calc_lines',
                            'calc_quote_links', 'calc_quote_line_map', 'calc_attachments'] LOOP
     EXECUTE format('ALTER TABLE public.%I OWNER TO app_owner', t);
@@ -353,7 +336,6 @@ BEGIN
     EXECUTE format('CREATE POLICY %I ON public.%I FOR SELECT TO app_user USING (company_id IS NULL OR company_id = (SELECT app.current_company_id()))',
                    t || '_select', t);
   END LOOP;
-  -- calc_rate_hints: global, no company, no policy, no privilege (read through app.calc_rates_hints, calc.price).
 END $$;
 
 -- Audit: the pricing fields and state of a calculation, the rate card, library prices, templates, settings.

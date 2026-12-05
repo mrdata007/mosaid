@@ -92,10 +92,6 @@
     "noPurchase": "Aucun achat trouvé.",
     "purchaseLine": "{{qty}} {{unit}} à {{price}} HT",
     "perUnit": "par {{unit}}",
-    "indicativeUsed": "Prix indicatif du {{date}}",
-    "hint": "Prix indicatif : {{price}} par {{unit}} — {{source}}, {{date}} — à vérifier.",
-    "hintOld": "Ancien prix indicatif : {{price}} par {{unit}} — {{source}}, {{date}}.",
-    "useHint": "Utiliser le prix indicatif",
     "applyRates": "Mettre mes tarifs sur les lignes",
     "quotePrice": "Prix du devis (HT)",
     "margin": "Marge",
@@ -136,7 +132,12 @@
     "confirmLow": "La marge est sous votre minimum. Faire le devis quand même ?",
     "confirm": "Confirmer",
     "updateQuote": "Mettre à jour le devis",
-    "makeQuote": "Faire le devis"
+    "makeQuote": "Faire le devis",
+    "ownLabel": "D'après vos données :",
+    "ownLastPurchase": "dernier achat {{price}} par {{unit}} chez {{supplier}} le {{date}}.",
+    "ownUsualMargin": "votre marge habituelle sur ce modèle : {{pct}} ({{count}} devis gagnés).",
+    "use": "Utiliser",
+    "market": "Repère Mosaid (médiane de {{n}} entreprises, {{days}} j) : {{price}} par {{unit}}."
   },
   "cols": {
     "line": "Ligne",
@@ -180,8 +181,7 @@
       "best_price": "Meilleur achat",
       "supplier_price": "Fournisseur",
       "library": "Bibliothèque",
-      "rate": "Tarif",
-      "indicative": "Prix indicatif"
+      "rate": "Tarif"
     }
   },
   "lineErrors": {
@@ -218,9 +218,7 @@
     "cost_missing": "Article sans coût (0 DH)",
     "negative_qty": "Quantité négative",
     "line_to_fix": "Ligne à corriger",
-    "unit_mismatch": "Unité différente de l'article",
-    "indicative_as_is": "Prix indicatif utilisé tel quel",
-    "rate_indicative": "Tarif repris du prix indicatif, jamais vérifié"
+    "unit_mismatch": "Unité différente de l'article"
   },
   "errors": {
     "stale": "Quelqu'un a modifié ce calcul — rechargé, refaites votre changement.",
@@ -239,7 +237,6 @@
     "already_decided": "Déjà décidé : rechargez.",
     "customer_required": "Choisissez le client.",
     "invalid_input": "Valeur refusée.",
-    "expired_only": "Ce prix indicatif est trop ancien.",
     "discount_over_limit": "Remise au-dessus de votre limite sur un article.",
     "invalid_rate": "Taux de TVA refusé.",
     "generic": "Cela n'a pas marché. Réessayez.",
@@ -255,8 +252,8 @@
     "origin": "Origine",
     "origins": {
       "typed": "Saisi le {{date}}",
-      "indicative": "Prix indicatif du {{date}}",
-      "import": "Importé le {{date}}"
+      "import": "Importé le {{date}}",
+      "market": "Repère Mosaid du {{date}}"
     },
     "add": "Ajouter un tarif",
     "labelFr": "Nom en français",
@@ -273,10 +270,7 @@
     },
     "unit": "Unité",
     "bad": "Écrivez un nom et un montant.",
-    "save": "Enregistrer",
-    "hints": "Prix indicatifs",
-    "hintsHelp": "Repères du marché marocain, avec leur source et leur date. À vérifier : Mosaid ne les met jamais dans un calcul sans vous.",
-    "noHints": "Aucun prix indicatif pour l'instant."
+    "save": "Enregistrer"
   },
   "unvalued": {
     "help": "Ces articles ont du stock mais aucune valeur. Le Calculateur ne les utilise jamais à 0 DH : corrigez leur coût dans Inventaire.",
@@ -294,6 +288,8 @@
     "minPrice": "Prix minimum d'un chantier (DH)",
     "bad": "Vérifiez les nombres (marge sur prix de vente : 95 % au plus).",
     "saved": "Enregistré",
-    "save": "Enregistrer"
+    "save": "Enregistrer",
+    "contribute": "Contribuer au Repère Mosaid",
+    "contributeHelp": "Vos prix d'achat et vos tarifs entrent, sans nom ni fournisseur, dans des médianes d'au moins 5 entreprises. Le propriétaire peut l'arrêter : vos chiffres sortent du calcul suivant."
   }
 }

@@ -509,6 +509,7 @@ export const PLAN_WRITE_OPS: readonly string[] = [
   'calc.costs_set',
   'calc.price_set',
   'calc.apply_rates',
+  'calc.market_use',
   'calc.to_quote',
   'calc.update_quote',
   'calc.detach_quote',
@@ -517,6 +518,5 @@ export const PLAN_WRITE_OPS: readonly string[] = [
   'calc.attach',
   'calc.detach_file',
   'calc_rates.save',
-  'calc_rates.use_hint',
   'calc_settings.save',
 ];

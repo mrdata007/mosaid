@@ -9,14 +9,15 @@ import {
   calcGet,
   calcItems,
   calcLibrariesRows,
+  calcMarketRefs,
+  calcMarketUse,
+  calcOwnHints,
   calcPriceSet,
   calcPurchasePrices,
   calcQuotePreview,
   calcRatesAmounts,
-  calcRatesHints,
   calcRatesList,
   calcRatesSave,
-  calcRatesUseHint,
   calcRefreshCosts,
   calcRevise,
   calcSave,
@@ -310,6 +311,10 @@ function Lines({ e, lang }: { e: CalcEstimate; lang: Lang }) {
   );
 }
 
+/** The rate kind for a line kind (a rate the company fills from the Tarifs step). */
+const kindOf = (k: string | undefined): 'labour' | 'machine' | 'subcontract' | 'transport' | 'material' | 'other' =>
+  k === 'labour' || k === 'machine' || k === 'subcontract' || k === 'transport' || k === 'material' ? k : 'other';
+
 const KINDS = ['material', 'labour', 'machine', 'subcontract', 'transport', 'other', 'percent'] as const;
 
 function SectionBlock({ e, sec, lang }: { e: CalcEstimate; sec: CalcSection; lang: Lang }) {
@@ -523,10 +528,30 @@ function LineRow({ e, l, lang }: { e: CalcEstimate; l: CalcLine; lang: Lang }) {
           </button>
         )}
       </span>
+      {e.canPrice && !ro && l.itemId && <OwnLineHint e={e} l={l} />}
       {open === 'item' && <ItemPicker e={e} l={l} onDone={() => setOpen(null)} />}
       {open === 'purchase' && <PurchasePicker e={e} l={l} onDone={() => setOpen(null)} />}
       <Refusal code={s.refusal} />
     </div>
+  );
+}
+
+/** « D'après vos données »: the newest purchase of this line's item (computed in SQL from the company's bills / orders). */
+function OwnLineHint({ e, l }: { e: CalcEstimate; l: CalcLine }) {
+  const { t } = useTranslation('calc');
+  const perms = usePermissions();
+  const s = useSave(e);
+  const own = useOp(calcOwnHints, { id: e.id }, { enabled: perms.has('purchase_prices.view') });
+  const h = own.data?.lines.find((x) => x.lineId === l.id);
+  if (!h || (l.costBasis === 100 && l.unitCostCentimes === h.pricePer100Centimes)) return null;
+  return (
+    <p className="o-calc-hint o-calc-own">
+      {t('editor.ownLabel')}{SP}
+      {t('editor.ownLastPurchase', { price: money(Math.round(h.pricePer100Centimes / 100)), unit: l.unit ?? '', supplier: h.supplierName ?? '—', date: h.docDate ?? '' })}{SP}
+      <button type="button" className="o-btn o-btn--link" disabled={s.busy} onClick={() => void s.costs([{ lineId: l.id, unitCostCentimes: h.pricePer100Centimes, costBasis: 100, costSource: 'purchase_line', costSourceRef: h.sourceRef }])}>
+        {t('editor.use')}
+      </button>
+    </p>
   );
 }
 
@@ -637,16 +662,28 @@ function PurchasePicker({ e, l, onDone }: { e: CalcEstimate; l: CalcLine; onDone
   );
 }
 
-/** Tarifs: the money rates the model asks, each with its indicative price when one is published (« à vérifier »). */
+/** « Repère Mosaid »: the anonymised median of at least 5 companies over 90 days; one tap to use. */
+export function MarketHint({ ref_, onUse }: { ref_: { medianPer100Centimes: number; nCompanies: number; periodDays: number; unit: string } | undefined; onUse: () => void }) {
+  const { t } = useTranslation('calc');
+  if (!ref_) return null;
+  return (
+    <p className="o-calc-hint o-calc-market">
+      {t('editor.market', { n: ref_.nCompanies, days: ref_.periodDays, price: money(Math.round(ref_.medianPer100Centimes / 100)), unit: ref_.unit })}{SP}
+      <button type="button" className="o-btn o-btn--link" onClick={onUse}>{t('editor.use')}</button>
+    </p>
+  );
+}
+
+/** Tarifs: the money rates the model asks; the company fills each once (Mosaid ships no price). */
 function RatesStep({ e, lang }: { e: CalcEstimate; lang: Lang }) {
   const { t } = useTranslation('calc');
   const client = useApiClient();
   const s = useSave(e);
   const amounts = useOp(calcRatesAmounts, {});
-  const hints = useOp(calcRatesHints, {});
   const names = useOp(calcRatesList, {});
+  const market = useOp(calcMarketRefs, { keys: e.rateKeys.length ? e.rateKeys : null }, { enabled: e.rateKeys.length > 0 });
   if (e.rateKeys.length === 0) return null;
-  if (amounts.isPending || hints.isPending || names.isPending) return <Loading rows={2} />;
+  if (amounts.isPending || names.isPending) return <Loading rows={2} />;
   if (amounts.isError) return <ErrorState error={amounts.error} message={t('errors.load')} />;
   const missingOnLines = e.lines.some((l) => l.rateKey && l.costMissing);
   return (
@@ -654,12 +691,12 @@ function RatesStep({ e, lang }: { e: CalcEstimate; lang: Lang }) {
       <ul className="o-calc-rates">
         {e.rateKeys.map((key) => {
           const a = amounts.data.find((r) => r.key === key);
-          const h = hints.data?.find((x) => x.rateKey === key);
           const line = e.lines.find((l) => l.rateKey === key);
-          const labelText = a ? (lang === 'ar' ? a.labelAr : a.labelFr) : h ? (lang === 'ar' ? h.labelAr : h.labelFr) : line?.label ?? key;
-          const unit = a?.unit ?? h?.unit ?? line?.unit ?? 'u';
+          const labelText = a ? (lang === 'ar' ? a.labelAr : a.labelFr) : line?.label ?? key;
+          const unit = a?.unit ?? line?.unit ?? 'u';
           return (
             <li key={key} className="o-calc-rate">
+              <MarketHint ref_={market.data?.find((m) => m.key === key)} onUse={() => void s.run(() => client.callOp(calcMarketUse, { key }))} />
               <label className="o-field__label">
                 {labelText} <span className="o-calc-help">{t('editor.perUnit', { unit })}</span>
                 <CommitInput
@@ -668,21 +705,10 @@ function RatesStep({ e, lang }: { e: CalcEstimate; lang: Lang }) {
                   label={labelText}
                   onCommit={(v) => {
                     const c = centimesOf(v);
-                    if (c !== null) void s.run(() => client.callOp(calcRatesSave, { key, kind: a?.kind ?? h?.kind ?? 'other', labelFr: a?.labelFr ?? h?.labelFr ?? labelText, labelAr: a?.labelAr ?? h?.labelAr ?? labelText, unit, amountCentimes: c }));
+                    if (c !== null) void s.run(() => client.callOp(calcRatesSave, { key, kind: a?.kind ?? kindOf(line?.kind), labelFr: a?.labelFr ?? labelText, labelAr: a?.labelAr ?? labelText, unit, amountCentimes: c }));
                   }}
                 />
               </label>
-              {a?.origin === 'indicative' && <span className="o-calc-badge" data-badge="indicative">{t('editor.indicativeUsed', { date: a.originDate ?? '' })}</span>}
-              {h && (
-                <p className="o-calc-hint" data-stale={h.stale || undefined}>
-                  {t(h.stale ? 'editor.hintOld' : 'editor.hint', { price: money(h.amountCentimes), unit: h.unit, source: h.sourceLabel, date: h.sourceDate })}
-                  {!h.stale && (
-                    <button type="button" className="o-btn o-btn--link" onClick={() => void s.run(() => client.callOp(calcRatesUseHint, { rateKey: key }))}>
-                      {t('editor.useHint')}
-                    </button>
-                  )}
-                </p>
-              )}
             </li>
           );
         })}
@@ -705,6 +731,11 @@ function Result({ e }: { e: CalcEstimate }) {
   const f = marginFigures(cost, price);
   const low = e.minMarginBp !== null && e.minMarginBp > 0 && (f.marginBp === null || f.marginBp < e.minMarginBp);
   const key = keyUnitValue(e, price);
+  const perms = usePermissions();
+  const own = useOp(calcOwnHints, { id: e.id }, { enabled: perms.has('purchase_prices.view') });
+  const usual = own.data?.usualMarginBp ?? null;
+  // the usual margin is a margin on the price; in mark-up mode it is shown converted (k = m / (1 - m))
+  const usualRate = usual === null ? null : e.pricingMode === 'margin' ? usual : Math.round((usual * 10000) / (10000 - usual));
   const pct = (bp: number | null) => (bp === null ? '—' : `${(bp / 100).toFixed(1).replace('.', ',')} %`);
   return (
     <Panel id="calc-resultat" title={t('steps.resultat')}>
@@ -715,6 +746,12 @@ function Result({ e }: { e: CalcEstimate }) {
         <div><dt>{t('editor.markup')}</dt><dd><bdi dir="ltr">{pct(f.markupBp)}</bdi></dd></div>
         {key && <div><dt>{t('editor.keyUnit', { unit: key.unit })}</dt><dd><bdi dir="ltr">{money(key.centimes)}</bdi></dd></div>}
       </dl>
+      {usualRate !== null && !e.frozen && usualRate !== e.rateBp && (
+        <p className="o-calc-hint o-calc-own">
+          {t('editor.ownLabel')}{SP}{t('editor.ownUsualMargin', { pct: pct(usual), count: own.data?.usualMarginCount ?? 0 })}{SP}
+          <button type="button" className="o-btn o-btn--link" onClick={() => void s.price({ rateBp: usualRate })}>{t('editor.use')}</button>
+        </p>
+      )}
       {(e.costsMissing > 0 || e.linesToFix > 0) && <p className="o-calc-note" data-tone="warning">{t('editor.incomplete', { missing: e.costsMissing, fix: e.linesToFix })}</p>}
       {!e.frozen && (
         <div className="o-calc-pricing">

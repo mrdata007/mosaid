@@ -314,7 +314,6 @@ CREATE FUNCTION app._calc_checks(p_id uuid) RETURNS jsonb
                       WHEN l.kind = 'percent' AND l.percent_bp IS NULL THEN 'unpriced'
                       WHEN l.kind <> 'percent' AND coalesce(l.qty, 0) > 0 AND l.unit_cost_centimes IS NULL AND l.item_id IS NOT NULL THEN 'cost_missing'
                       WHEN l.kind <> 'percent' AND coalesce(l.qty, 0) > 0 AND l.unit_cost_centimes IS NULL THEN 'unpriced'
-                      WHEN l.cost_source = 'indicative' THEN 'indicative_as_is'
                       WHEN l.item_id IS NOT NULL AND l.unit IS NOT NULL AND app._calc_unit_id(l.unit) IS NULL THEN 'unit_mismatch'
                       WHEN l.item_id IS NOT NULL AND l.unit IS NOT NULL
                            AND NOT EXISTS (SELECT 1 FROM public.items it WHERE it.company_id = l.company_id AND it.id = l.item_id AND it.base_unit_id = app._calc_unit_id(l.unit))
@@ -323,13 +322,7 @@ CREATE FUNCTION app._calc_checks(p_id uuid) RETURNS jsonb
                       WHEN l.kind <> 'percent' AND l.qty = 0 AND l.unit_cost_centimes IS NULL THEN NULL
                  END AS code, l.id, l.section_id, s.position AS spos, l.position AS lpos
             FROM public.calc_lines l JOIN public.calc_sections s ON s.id = l.section_id
-           WHERE l.estimate_id = p_id
-          UNION ALL
-          SELECT 'rate_indicative', l.id, l.section_id, s.position, l.position
-            FROM public.calc_lines l JOIN public.calc_sections s ON s.id = l.section_id
-            JOIN public.calc_rates r ON r.company_id = l.company_id AND r.id = l.rate_id
-           WHERE l.estimate_id = p_id AND r.origin = 'indicative' AND l.cost_source = 'rate'
-             AND l.unit_cost_centimes IS NOT DISTINCT FROM r.amount_centimes) z
+           WHERE l.estimate_id = p_id) z
    WHERE z.code IS NOT NULL
 $$;
 

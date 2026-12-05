@@ -1,7 +1,7 @@
 // Calculateur › Tarifs (calc.price): the company's rate card (labour per trade, machines, subcontract, transport, key
-// bought-in prices), each dated with its origin; and the indicative Moroccan prices Mosaid ships as hints (« prix
-// indicatif, à vérifier », source and date). A hint is copied only by the person's tap; the engine never reads one (D6).
-import { calcRatesAmounts, calcRatesHints, calcRatesSave, calcRatesUseHint } from '@erp/contract';
+// bought-in prices), each dated with its origin. The company fills in every price (Ali 2026-12-05): Mosaid ships none;
+// a rate not filled is « Coût manquant » on the lines that need it.
+import { calcMarketRefs, calcMarketUse, calcRatesAmounts, calcRatesSave } from '@erp/contract';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useApiClient, useOp } from '../../api/query';
@@ -9,8 +9,9 @@ import { Breadcrumbs, useAction } from '../../shell/ActionPage';
 import { useLabel } from '../../shell/context';
 import { ControlPanel } from '../../views/ControlPanel';
 import { Empty, ErrorState, Loading } from '../../views/states/states';
+import { MarketHint } from './editor';
 import { centimesOf } from './logic';
-import { cat, money, Refusal, useCalcWrite } from './ui';
+import { money, Refusal, useCalcWrite } from './ui';
 import './calc.css';
 
 const KINDS = ['labour', 'machine', 'subcontract', 'transport', 'material', 'overhead', 'other'] as const;
@@ -21,8 +22,8 @@ export function RatesPage() {
   const label = useLabel();
   const client = useApiClient();
   const amounts = useOp(calcRatesAmounts, {});
-  const hints = useOp(calcRatesHints, {});
   const write = useCalcWrite();
+  const market = useOp(calcMarketRefs, { keys: null });
   const [draft, setDraft] = useState({ labelFr: '', labelAr: '', unit: 'h', kind: 'labour' as (typeof KINDS)[number], amount: '' });
   const [bad, setBad] = useState(false);
   const ar = i18n.language === 'ar';
@@ -38,7 +39,7 @@ export function RatesPage() {
   }
 
   let body;
-  if (amounts.isPending || hints.isPending) body = <Loading rows={4} />;
+  if (amounts.isPending) body = <Loading rows={4} />;
   else if (amounts.isError) body = <ErrorState error={amounts.error} onRetry={() => void amounts.refetch()} message={t('errors.load')} />;
   else
     body = (
@@ -55,7 +56,10 @@ export function RatesPage() {
                   <tr key={r.id}>
                     <td>{ar ? r.labelAr : r.labelFr}</td>
                     <td><bdi dir="ltr">{money(r.amountCentimes)}</bdi> {t('editor.perUnit', { unit: r.unit })}</td>
-                    <td>{t(`rates.origins.${r.origin}`, { date: r.originDate ?? r.validFrom })}</td>
+                    <td>
+                      {t(`rates.origins.${r.origin}`, { date: r.originDate ?? r.validFrom })}
+                      <MarketHint ref_={market.data?.find((m) => m.key === r.key)} onUse={() => void write.run(() => client.callOp(calcMarketUse, { key: r.key }))} />
+                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -75,20 +79,6 @@ export function RatesPage() {
             {bad && <p className="o-calc-note" data-tone="danger">{t('rates.bad')}</p>}
             <button type="submit" className="o-btn o-btn--primary" disabled={write.busy}>{t('rates.save')}</button>
           </form>
-        </section>
-        <section className="o-calc-panel" aria-labelledby="calc-hints">
-          <h2 id="calc-hints" className="o-calc-h2">{t('rates.hints')}</h2>
-          <p className="o-calc-help">{t('rates.hintsHelp')}</p>
-          {(hints.data ?? []).length === 0 ? <p className="o-calc-help">{t('rates.noHints')}</p> : (
-            <ul className="o-calc-rates">
-              {hints.data!.map((h) => (
-                <li key={h.rateKey} className="o-calc-hint" data-stale={h.stale || undefined}>
-                  {cat(ar ? h.labelAr : h.labelFr, ' — ')}{t(h.stale ? 'editor.hintOld' : 'editor.hint', { price: money(h.amountCentimes), unit: h.unit, source: h.sourceLabel, date: h.sourceDate })}
-                  {!h.stale && <button type="button" className="o-btn o-btn--link" onClick={() => void write.run(() => client.callOp(calcRatesUseHint, { rateKey: h.rateKey }))}>{t('editor.useHint')}</button>}
-                </li>
-              ))}
-            </ul>
-          )}
         </section>
         <Refusal code={write.refusal} />
       </>

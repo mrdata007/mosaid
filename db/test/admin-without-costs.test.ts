@@ -45,6 +45,8 @@ ADDED_AFTER_0037.push('inbox.manage'); // 1221 (W5-5c)
 ADDED_AFTER_0037.push('portal.manage'); // 1250
 ADDED_AFTER_0037.push('collection.view', 'collection.send'); // 1200
 ADDED_AFTER_0037.push('payments.propose'); // 1300
+const CALC = ['calc.use', 'calc.price', 'calc.templates'];
+ADDED_AFTER_0037.push(...CALC); // 1400 (owner only by default)
 // Codes removed after 0037 (0041: devices.manage), still in a database migrated only up to 0037.
 // Only used with the full catalogue and the admin template, which both held them.
 const REMOVED_AFTER_0037 = ['devices.manage'];
@@ -55,7 +57,8 @@ describe('admin template (src/permissions.ts)', () => {
   it('excludes the cost, ledger, connector and payroll codes from the admin template', () => {
     expect(sorted(reaching(['costs.view', 'stock_value.view']))).toEqual(sorted([...REMOVED, ...LEDGER]));
     // 0098: connectors.link is in no template (owner only by default).
-    const excluded = [...REMOVED, ...LEDGER, 'connectors.link', ...PAYROLL];
+    // 1400: the Calculateur codes are owner only by default (in no template).
+    const excluded = [...REMOVED, ...LEDGER, 'connectors.link', ...PAYROLL, ...CALC];
     expect(sorted(TEMPLATE_ROLES.admin)).toEqual(sorted(PERMISSION_CODES.filter((c) => !excluded.includes(c))));
     expect(TEMPLATE_ROLES.admin.length).toBe(PERMISSION_CODES.length - excluded.length);
   });
