@@ -20,7 +20,6 @@ import {
   calcRatesList,
   calcRatesSave,
   calcRefreshCosts,
-  calcRevise,
   calcSave,
   calcToQuote,
   calcUpdateQuote,
@@ -31,7 +30,7 @@ import {
   type CalcLinePatch,
   type CalcPatch,
 } from '@erp/contract';
-import { useId, useState, type ReactNode } from 'react';
+import { Fragment, useId, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate } from 'react-router';
 import { useApiClient, useOp } from '../../api/query';
@@ -40,8 +39,8 @@ import { ErrorState, Loading } from '../../views/states/states';
 import { PartnerPicker } from '../partner-pick';
 import { QUOTE_PATH } from '../ventes/links';
 import { bpOf, centimesOf, chunkPatch, keyUnitValue, lineToPatch, linesOf, marginFigures, newLine, qtyShow, qtyText, type CalcLine, type CalcSection } from './logic';
-import { CALC_PATH } from './page';
 import { CalcPdfActions } from './pdf';
+import { NewVersionForm, ReasonNote, ResultTools } from './compare';
 import { cat, DOT, money, NO, OK, PCT, Refusal, SP, StatusChip, useCalcWrite, useIsPhone, WARN } from './ui';
 
 type CalcPriceBaseRowT = z.infer<typeof CalcPriceBaseRow>;
@@ -105,7 +104,7 @@ export function CalcEditor({ id }: { id: string }) {
     s === 'mesures' ? <Measures key={s} e={e} lang={lang} />
     : s === 'lignes' ? <Lines key={s} e={e} lang={lang} />
     : s === 'tarifs' ? <RatesStep key={s} e={e} lang={lang} />
-    : s === 'resultat' ? <Result key={s} e={e} />
+    : s === 'resultat' ? <Fragment key={s}><Result e={e} /><ResultTools e={e} /></Fragment>
     : <QuoteStep key={s} e={e} />;
   return (
     <div className="o-calc-editor" data-phone={phone || undefined}>
@@ -177,13 +176,8 @@ function Header({ e }: { e: CalcEstimate }) {
   const { t } = useTranslation('calc');
   const s = useSave(e);
   const client = useApiClient();
-  const navigate = useNavigate();
   const [customerText, setCustomerText] = useState('');
   const perms = usePermissions();
-  async function revise() {
-    const r = await s.run(() => client.callOp(calcRevise, { clientEventId: crypto.randomUUID(), id: e.id }));
-    if (r) navigate(`${CALC_PATH}?id=${r.id}`);
-  }
   return (
     <header className="o-calc-header">
       <div className="o-calc-header__title">
@@ -232,11 +226,10 @@ function Header({ e }: { e: CalcEstimate }) {
       {e.frozen && (
         <div className="o-calc-note" data-tone="info" role="status">
           {t('editor.frozen')}{SP}
-          <button type="button" className="o-btn" disabled={s.busy} onClick={() => void revise()}>
-            {t('editor.newVersion')}
-          </button>
+          <NewVersionForm e={e} />
         </div>
       )}
+      <ReasonNote e={e} />
       <Refusal code={s.refusal} />
     </header>
   );

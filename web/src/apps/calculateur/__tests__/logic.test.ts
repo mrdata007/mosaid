@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { evaluateFormula, formatDec, FormulaError, parseDec, type CalcEstimate } from '@erp/contract';
 import { describe, expect, it } from 'vitest';
-import { bpOf, centimesOf, chunkPatch, keyUnitValue, marginFigures, previewQuantities, qtyShow, qtyText } from '../logic';
+import { bpOf, centimesOf, chunkPatch, keyUnitValue, marginFigures, previewQuantities, qtyShow, qtyText, signedBpOf, signedPctText } from '../logic';
 
 const V = JSON.parse(readFileSync(join(process.cwd(), '..', 'contract', 'test', 'calc-formula-vectors.json'), 'utf8')) as {
   env: Record<string, string>;
@@ -49,6 +49,30 @@ describe('typed numbers', () => {
     expect(bpOf('12,5')).toBe(1250);
     expect(bpOf('20 %')).toBe(2000);
     expect(bpOf('101', 10000)).toBeNull();
+  });
+});
+
+describe('« Et si… » percent changes', () => {
+  it('signed percents: sign, comma, Arabic-Indic digits, bounds -100 % .. +1000 %', () => {
+    expect(signedBpOf('+10')).toBe(1000);
+    expect(signedBpOf('10')).toBe(1000);
+    expect(signedBpOf('-5,5 %')).toBe(-550);
+    expect(signedBpOf('٥')).toBe(500);
+    expect(signedBpOf('+١٠٫٢٥')).toBe(1025);
+    expect(signedBpOf('-100')).toBe(-10000);
+    expect(signedBpOf('1000')).toBe(100000);
+    expect(signedBpOf('1000,01')).toBeNull();
+    expect(signedBpOf('-100,01')).toBeNull();
+    expect(signedBpOf('')).toBeNull();
+    expect(signedBpOf('abc')).toBeNull();
+    expect(signedBpOf('1,234')).toBeNull();
+  });
+  it('shown back as typed text', () => {
+    expect(signedPctText(1000)).toBe('+10');
+    expect(signedPctText(-550)).toBe('-5,5');
+    expect(signedPctText(1025)).toBe('+10,25');
+    expect(signedPctText(0)).toBe('0');
+    expect(signedBpOf(signedPctText(-550))).toBe(-550);
   });
 });
 

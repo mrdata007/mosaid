@@ -445,6 +445,9 @@ export const READ_OPS = new Set([
   'calc.price_base',
   'calc.attachments',
   'calc.annex_map',
+  // 1423: versions and compare read the stored amounts
+  'calc.versions',
+  'calc.compare',
   'calc_templates.list',
   'calc_libraries.list',
   'calc_libraries.rows',

@@ -41,6 +41,25 @@ export function bpOf(typed: string, max = 100000): number | null {
   return n <= max ? n : null;
 }
 
+/**
+ * A typed signed percent change for « Et si… » -> basis points ("+10" -> 1000, "-5,5 %" -> -550, "٥" -> 500).
+ * null when empty or not a percent, or outside -100 % .. +1000 % (what the server accepts).
+ */
+export function signedBpOf(typed: string): number | null {
+  const s = normalizeNumberText(typed).replace(',', '.').replace(/%$/, '').replace(/^\+/, '');
+  const m = /^(-?)(\d+)(?:\.(\d{1,2}))?$/.exec(s);
+  if (!m) return null;
+  const n = Number(m[2]) * 100 + Number((m[3] ?? '').padEnd(2, '0'));
+  const bp = m[1] === '-' ? -n : n;
+  return bp >= -10000 && bp <= 100000 ? bp : null;
+}
+
+/** A basis-point change shown as text: 1000 -> "+10", -550 -> "-5,5", 0 -> "0" (no percent sign: the caller adds it). */
+export function signedPctText(bp: number): string {
+  const v = (Math.abs(bp) / 100).toFixed(2).replace(/0+$/, '').replace(/\.$/, '').replace('.', ',');
+  return bp > 0 ? `+${v}` : bp < 0 ? `-${v}` : '0';
+}
+
 const trimDec = (s: string) => (s.includes('.') ? s.replace(/0+$/, '').replace(/\.$/, '') : s);
 
 /** A read line as the save row that keeps it unchanged. */

@@ -22,12 +22,15 @@ export function passwordLength(value: string): number {
   return [...value.normalize('NFKC')].length;
 }
 
-export function SetupPage({ sheet, onRestart }: { sheet?: AccessSheet; onRestart?: () => void }) {
+/** `initial` (1380, the e-mailed activation link): the address the link went to and the person's name, already in the fields (he may change it). */
+export function SetupPage({ sheet, onRestart, initial }: { sheet?: AccessSheet; onRestart?: () => void; initial?: { email: string; name: string } }) {
   const { t } = useTranslation('auth');
   const s = useSession();
   const [step, setStep] = useState<'email' | 'password'>('email');
-  const [email, setEmail] = useState('');
-  const [emailAgain, setEmailAgain] = useState('');
+  // a prefilled address goes in both fields only when it passes the same check the form applies (else the person types it)
+  const startEmail = initial && SetupEmail.safeParse(initial.email).success ? initial.email : '';
+  const [email, setEmail] = useState(startEmail);
+  const [emailAgain, setEmailAgain] = useState(startEmail);
   const [showPassword, setShowPassword] = useState(false);
   const [password, setPassword] = useState('');
   const [again, setAgain] = useState('');
@@ -118,7 +121,7 @@ export function SetupPage({ sheet, onRestart }: { sheet?: AccessSheet; onRestart
 
   return (
     <AuthCard title={t('setup.title')}>
-      <p className="mo-auth__hello">{s.displayName ? t('login.hello', { name: s.displayName }) : t('login.helloNoName')}</p>
+      <p className="mo-auth__hello">{(initial?.name || s.displayName) ? t('login.hello', { name: initial?.name || s.displayName }) : t('login.helloNoName')}</p>
       {step === 'email' ? (
         <form onSubmit={nextStep} noValidate>
           <h2 className="mo-auth__step">{t('setup.emailStep')}</h2>

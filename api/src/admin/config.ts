@@ -4,6 +4,8 @@
 // member of app_staff only (deploy/admin-login.sql). An error names variables, never values.
 import { BlockList, isIP } from 'node:net';
 import { z } from '@erp/contract';
+import type { KeyObject } from 'node:crypto';
+import { parseSealPublicKey } from '../auth/activation-seal.js';
 import { loadRismaIdentity, type RismaIdentity } from './risma.js';
 
 const LOG_LEVELS = ['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent'] as const;
@@ -42,6 +44,14 @@ const EnvSchema = z.object({
   ADMIN_IP_MAX_PER_MIN: z.coerce.number().int().min(1).max(100_000).default(300),
   // Phone alert for a new company (ntfy topic URL, as the ops alerts). Empty = no alert. Never logged.
   ALERT_NTFY_URL: z.string().optional(),
+  // 1380 (activation link by e-mail): this program has NO outbound network and never sends a mail. It seals each link's
+  // token under this PUBLIC key (PEM, RSA 2048+; the line breaks may be written as \n) and writes the mail to the outbox;
+  // the customer API holds the private key and sends. Empty = the link mode is off (the access sheet stays).
+  ACTIVATION_OUTBOX_PUBLIC_KEY: z.string().optional(),
+  // Read only to refuse it: the program that seals must never hold the key that opens (the customer API has it).
+  ACTIVATION_OUTBOX_PRIVATE_KEY: z.string().optional(),
+  // 'off' stops the reminder job (48 h and 24 h before expiry, the expired note); anything else = on when the key is set.
+  ACTIVATION_JOB: z.string().optional(),
   // 1391: RISMA's legal identity printed on the invoices it issues to its clients. All optional: what is empty prints
   // no payment can be recorded while RC, ICE or IF is empty (never an invented number). See api/src/admin/risma.ts.
   RISMA_RC: z.string().optional(),
@@ -86,6 +96,10 @@ export interface AdminConfig {
   /** Login tries per (normalised, hashed) e-mail and minute. */
   loginEmailMax: number;
   ipMax: number;
+  /** 1380: the outbox public key (sealing); null = the link mode is off (the access sheet stays). */
+  activationSeal: KeyObject | null;
+  /** The reminder job runs (the key is set and ACTIVATION_JOB is not 'off'). */
+  activationJob: boolean;
 }
 
 /** 'https://admin.example.ma' -> itself; http only on loopback outside production; anything else null. */
@@ -164,6 +178,11 @@ export function loadAdminConfig(env: Record<string, string | undefined>): AdminC
   if (!appUrl || (appUrl.protocol !== 'https:' && appUrl.protocol !== 'http:')) bad.push('WEB_APP_URL');
   const proxies = e.ADMIN_TRUSTED_PROXY.split(',').map((x) => x.trim()).filter((x) => x !== '');
   if (proxies.length > 0 && parseAllowList(proxies.join(',')) === 'bad') bad.push('ADMIN_TRUSTED_PROXY');
+  // 1380: the outbox public key (a bad one names its variable, never its text)
+  const sealText = (e.ACTIVATION_OUTBOX_PUBLIC_KEY ?? '').trim();
+  const activationSeal = sealText === '' ? null : parseSealPublicKey(sealText);
+  if (sealText !== '' && !activationSeal) bad.push('ACTIVATION_OUTBOX_PUBLIC_KEY');
+  if ((e.ACTIVATION_OUTBOX_PRIVATE_KEY ?? '').trim() !== '') bad.push('ACTIVATION_OUTBOX_PRIVATE_KEY');
   if (bad.length > 0 || !origin || allow === 'bad') throw new Error(`config_invalid: ${bad.join(', ')}`);
   return {
     databaseUrl: e.DATABASE_ADMIN_API_URL,
@@ -183,5 +202,7 @@ export function loadAdminConfig(env: Record<string, string | undefined>): AdminC
     loginIpMax: e.ADMIN_LOGIN_IP_MAX_PER_MIN,
     loginEmailMax: e.ADMIN_LOGIN_EMAIL_MAX_PER_MIN,
     ipMax: e.ADMIN_IP_MAX_PER_MIN,
+    activationSeal,
+    activationJob: activationSeal !== null && (e.ACTIVATION_JOB ?? '').trim().toLowerCase() !== 'off',
   };
 }

@@ -3,6 +3,7 @@ import { QueryClientProvider, type QueryClient } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import type { Transport } from '../api/transport';
 import { ApiProvider } from '../api/query';
+import { ActivatePage } from './ActivatePage';
 import { FacePickerPage } from './FacePickerPage';
 import { PasswordResetPage } from './PasswordResetPage';
 import { RecoveryPage } from './RecoveryPage';
@@ -20,6 +21,8 @@ function Gate({ children }: { children: ReactNode }) {
       return <SessionLoading />;
     case 'enrol':
       return <EnrolPage />;
+    case 'activate':
+      return <ActivatePage />;
     case 'no_device':
       // MCP plan §3.1: a browser that is not enrolled cannot link an assistant (no "ask for a link" here)
       return isConsentPath(window.location.pathname) ? <ConsentNoDevicePage /> : <NoDevicePage />;

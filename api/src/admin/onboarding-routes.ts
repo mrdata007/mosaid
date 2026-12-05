@@ -10,6 +10,10 @@
 // fiche"). Neither the password nor its hash is ever logged: bodies are not logged (server.ts redaction),
 // the answer is not logged, the database keeps the hash only in auth.credentials (0209 header).
 // Owner seat: the screen tells staff to call the owner back on his known number first; the reason says so.
+// 1380: with `activation: { to }` (a demo request, the program holding the outbox public key) NO sheet is made: the seat
+// sleeps and the person gets an e-mailed activation LINK instead (activation.ts, activation-routes.ts). This program never
+// sends: the token is sealed, the mail waits in the outbox and the customer API sends it. The answer says "queued" and never
+// carries the token; the status then reads Envoyé / Non envoyé; "non envoyé" is cured by "Renvoyer le lien".
 import {
   ADMIN_COOKIE,
   AdminConvertDemoBody,
@@ -29,6 +33,7 @@ import { cookieValue } from '../http.js';
 import type { AdminConfig } from './config.js';
 import type { AccessSheetOut, OnboardingPort } from './onboarding-port.js';
 import { AdminError, staffCall } from './tx.js';
+import { mintSealedToken } from './activation.js';
 
 export interface AdminOnboardingDeps {
   pool: DbPool;
@@ -107,6 +112,10 @@ export function registerAdminOnboardingRoutes(app: FastifyInstance, deps: AdminO
 
   const create = async (th: string, b: z.output<typeof AdminCreateCompanyBody>, demoRequestId?: string) => {
     await requireAdmin(th);
+    // 1380: the link mode needs a demo request (its e-mail) and a mail provider
+    if (b.activation && !demoRequestId) throw new AdminError(400, 'invalid_input');
+    if (b.activation && !config.activationSeal) throw new AdminError(409, 'mail_unavailable');
+    const minted = b.activation && config.activationSeal ? mintSealedToken(config.activationSeal) : null;
     const out = await staffCall(pool, th, (c) =>
       port.createCompany(c, {
         tokenHash: th,
@@ -117,11 +126,20 @@ export function registerAdminOnboardingRoutes(app: FastifyInstance, deps: AdminO
         admin: b.admin,
         outsideVat: b.outsideVat === true,
         ...(demoRequestId ? { demoRequestId } : {}),
+        ...(b.activation && minted ? { activation: { tokenHash: minted.hash, sealed: minted.sealed, to: b.activation.to } } : {}),
       }),
     );
-    // sheet is null on a replay: the company already existed, so no second alert.
-    if (out.sheet !== null && !isTestCompanyName(b.companyName)) alert?.(companyAlertText(b.companyName), { tags: 'tada' });
-    return AdminCreateCompanyAnswer.parse({ data: { ...out, sheet: withUrl(out.sheet) } });
+    // a NEW company (not a replay: a replay answers neither a sheet nor a link recipient): one alert
+    const isNew = out.replay !== true && (Boolean(out.sheet) || Boolean(out.activation));
+    if (isNew && !isTestCompanyName(b.companyName)) alert?.(companyAlertText(b.companyName), { tags: 'tada' });
+    // the mail waits in the outbox (the customer API sends it); a replay made nothing new
+    const activation = out.activation
+      ? { userId: out.activation.userId, status: 'queued' as const, expiresAt: out.activation.expiresAt, emailMasked: out.activation.emailMasked }
+      : null;
+    const { activation: _recipient, replay: _replay, ...rest } = out;
+    return AdminCreateCompanyAnswer.parse({
+      data: { ...rest, sheet: withUrl(out.sheet), ...(b.activation ? { activation } : {}) },
+    });
   };
 
   app.post('/admin/v1/companies', { config: sheetLimit }, async (req) => {

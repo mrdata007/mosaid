@@ -549,7 +549,7 @@ describe('templates, order, rates', () => {
     const none = await order(tok(B, 'owner'));
     expect(none.orderedBy).toBe('none');
     expect(none.templates[0]).toMatchObject({ key: 'libre', rank: 'free' });
-    expect(none.templates.map((x) => x.key).sort()).toEqual(['atelier_fabrication', 'btp_gros_oeuvre', 'charpente_metallique', 'libre', 'negoce', 'services']);
+    expect(none.templates.map((x) => x.key).sort()).toEqual(['atelier_fabrication', 'btp_gros_oeuvre', 'btp_second_oeuvre', 'charpente_metallique', 'libre', 'menuiserie', 'negoce', 'peinture', 'services', 'transport_logistique']);
     await t.asAdmin((q) => q(`INSERT INTO company_sectors (company_id, sector) VALUES ($1, 'fabrication')`, [B.companyId]));
     const fab = await order(tok(B, 'owner'));
     expect(fab.orderedBy).toBe('sectors');
@@ -560,6 +560,13 @@ describe('templates, order, rates', () => {
     const ind = await order(tok(B, 'owner'));
     expect(ind.orderedBy).toBe('industries');
     expect(ind.templates.slice(0, 3).map((x) => [x.key, x.rank])).toEqual([['libre', 'free'], ['services', 'primary'], ['negoce', 'industry']]);
+    // phase 2a (1416): the four trade templates follow the owner-chosen industries
+    await t.asAdmin((q) => q('DELETE FROM company_industries WHERE company_id = $1', [B.companyId]));
+    await t.asAdmin((q) => q(`INSERT INTO company_industries (company_id, industry, is_primary) VALUES ($1, 'peinture', true), ($1, 'transport_logistique', false)`, [B.companyId]));
+    const trades = await order(tok(B, 'owner'));
+    expect(trades.templates.slice(0, 3).map((x) => [x.key, x.rank])).toEqual([['libre', 'free'], ['peinture', 'primary'], ['transport_logistique', 'industry']]);
+    expect(trades.templates.slice(3).every((x) => x.rank === 'other')).toBe(true);
+    await t.asAdmin((q) => q('DELETE FROM company_industries WHERE company_id = $1', [B.companyId]));
     // only « autre »: nothing matches and everything is shown (the sectors are not used)
     await t.asAdmin((q) => q('DELETE FROM company_industries WHERE company_id = $1', [B.companyId]));
     await t.asAdmin((q) => q(`INSERT INTO company_industries (company_id, industry, is_primary, detail) VALUES ($1, 'autre', true, 'Divers')`, [B.companyId]));

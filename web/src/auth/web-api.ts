@@ -2,6 +2,7 @@
 // by the server: nothing here ever sees, keeps or sends one. Bodies carry only the link code or the PIN.
 // Shapes from the contract (W4: contract/src/ops/auth.ts).
 import {
+  ActivationToken,
   EnrolCode,
   OkAnswer,
   StepUpBody,
@@ -211,6 +212,17 @@ async function withWeak<S extends z.ZodType>(t: Transport, path: string, b: unkn
 export function enrolCodeFromHash(hash: string): string | null {
   const c = new URLSearchParams(hash.replace(/^#/, '')).get('c');
   return c && EnrolCode.safeParse(c).success ? c : null;
+}
+
+/** 1380: the activation token of `#t=<token>` (43 base64url characters), else null. */
+export function activationTokenFromHash(hash: string): string | null {
+  const t = new URLSearchParams(hash.replace(/^#/, '')).get('t');
+  return t && ActivationToken.safeParse(t).success ? t : null;
+}
+
+/** 1380: the e-mailed link: the page `/activer` with a `#t=` in its address (any value: a bad one shows "lien expiré"). */
+export function hasActivationHash(loc: { pathname: string; hash: string }): boolean {
+  return /^\/activer\/?$/.test(loc.pathname) && new URLSearchParams(loc.hash.replace(/^#/, '')).has('t');
 }
 
 export function hasEnrolHash(hash: string): boolean {
