@@ -9,7 +9,7 @@
 // W5-3e: supports JSON `headers` (e.g. List-Unsubscribe header only) and Brevo `attachment` array
 // (`[{ name, content }]` base64), with CR/LF stripped from every header/subject/name/filename.
 import { authHeaderValue, fill, type Fetcher, type ProviderConfig } from '../auth/recovery-http.js';
-import { buildTemplateObject, templateRefused } from './brevo.js';
+import { buildTemplateObject, reportTemplateRefused, templateRefused } from './brevo.js';
 import { oneLine } from './templates.js';
 import type { Mailer, OutMail } from './types.js';
 
@@ -106,6 +106,7 @@ export function httpMailer(p: ProviderConfig | null, fetcher: Fetcher = (u, i) =
         if (res.ok) return;
         // Brevo refused the template itself (unknown / inactive id): the plain text still goes out.
         if (!templateRefused(res.status)) throw new Error(`mail_send_status:${res.status}`);
+        reportTemplateRefused(m.template!.name, res.status);
       }
       const res = await post(buildMailBody(p, m, { plainOnly: true }));
       if (!res.ok) throw new Error(`mail_send_status:${res.status}`);

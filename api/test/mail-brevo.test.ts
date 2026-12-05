@@ -1,7 +1,7 @@
 // HTML / Brevo-template send path: ids from config, language choice with a French fallback, escaping of
 // every param, the plain-text fallback, and each wired sender (security set through the recovery sender,
 // m1 / c1 / collection through the mailer). No network: a recording fetcher stands in for Brevo.
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { authCodeSubject, authCodeText, httpRecoverySender, providerFromEnv, type Fetcher } from '../src/auth/recovery-http.js';
 import type { AuthCodePurpose } from '../src/auth/recovery.js';
 import { escapeHtml, escapeParam, parseTemplateIds, templateIdFor, type MailTemplate } from '../src/mail/brevo.js';
@@ -379,5 +379,68 @@ describe('engagement set: params built from the data of the text renderers', () 
       expect(off.calls[0]!.body.textContent).toBe(render.text);
       expect(off.calls[0]!.body.templateId).toBeUndefined();
     }
+  });
+});
+
+describe('review fixes (QA #370)', () => {
+  afterEach(() => vi.restoreAllMocks());
+  const t: MailTemplate = { name: 'client-payment-reminder', lang: 'fr', params: { COMPANY_NAME: 'Atlas' } };
+
+  it('a refused template is reported with its name and status only, then plain text goes out (mailer)', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const s = stub(404, 201);
+    await httpMailer(withTemplates(), s.fetcher).send({ to: 'secret@exemple.ma', subject: 'S', text: 'plain-secret-text', template: { ...t, params: { COMPANY_NAME: 'Atlas-private' } } });
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(warn).toHaveBeenCalledWith('mail_template_refused:404:client-payment-reminder');
+    expect(String(warn.mock.calls[0])).not.toMatch(/secret|Atlas-private|@/);
+    // no report on success, and none on a plain failure
+    warn.mockClear();
+    await httpMailer(withTemplates(), stub(201).fetcher).send({ to: 'a@b.ma', subject: 'S', text: 'p', template: t });
+    await expect(httpMailer(withTemplates(), stub(500).fetcher).send({ to: 'a@b.ma', subject: 'S', text: 'p', template: t })).rejects.toThrow();
+    expect(warn).not.toHaveBeenCalled();
+  });
+
+  it('a refused template is reported with its name and status only, never the code (recovery sender)', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const s = stub(400, 201);
+    await httpRecoverySender({ sms: null, email: withTemplates() }, s.fetcher)!.send({ channel: 'email', to: 'o@e.ma', code: '987654', lang: 'ar', purpose: 'password_reset' });
+    expect(warn).toHaveBeenCalledWith('mail_template_refused:400:password-reset');
+    expect(String(warn.mock.calls[0])).not.toMatch(/987654|o@e\.ma/);
+    expect(s.calls).toHaveLength(2);
+  });
+
+  it('the tender link reaches the template only as http(s); javascript: / data: / junk is dropped', () => {
+    const notice = (url: string) => ({ reference: 'R', object: 'O', buyer: 'B', deadline: null, score: 1, reasons: [], url });
+    const urls = ['https://www.marchespublics.gov.ma/n/1', 'http://x.ma/n', 'javascript:alert(1)', ' JAVASCRIPT:alert(1)', 'data:text/html,<b>', '//evil.example/x', 'ftp://x', 'marchespublics.gov.ma'];
+    const tpl = m1Template({ company: 'C', person: 'P', notices: urls.map(notice), alerts: [], unsubUrl: 'https://u', lang: 'fr' });
+    const got = (tpl.params.NOTICES as { url?: string }[]).map((n) => n.url);
+    expect(got).toEqual(['https://www.marchespublics.gov.ma/n/1', 'http://x.ma/n', undefined, undefined, undefined, undefined, undefined, undefined]);
+  });
+
+  it('{{ }} and {% %} from a name cannot reach the subject or the sender name (Brevo renders them)', async () => {
+    const s = stub();
+    await httpMailer(withTemplates(), s.fetcher).send({
+      to: 'a@b.ma',
+      subject: 'Rappel - {{ params.X }}{% if 1 %}',
+      text: 'p',
+      template: t,
+      fromName: '{{ contact.EMAIL }} SARL',
+    });
+    expect(s.calls[0]!.body.subject).not.toMatch(/\{\{|\}\}|\{%|%\}/);
+    expect(s.calls[0]!.body.sender.name).not.toMatch(/\{\{|\}\}|\{%|%\}/);
+    expect(s.calls[0]!.body.sender.name).toContain('SARL');
+    const only = stub();
+    await httpMailer(withTemplates(), only.fetcher).send({ to: 'a@b.ma', subject: 's', text: 'p', template: t, fromName: '{{}}' });
+    expect(only.calls[0]!.body.sender.name).toBe('Mosaid');
+  });
+
+  it('MAIL_TEMPLATE_IDS="" (the compose default) = no templates: config, mailer and plain text unchanged', async () => {
+    const cfg = loadConfig({ ...BASE, ...baseEnv, MAIL_TEMPLATE_IDS: '' });
+    expect(cfg.recovery?.email).not.toBeNull();
+    expect(cfg.recovery?.email?.templates).toBeUndefined();
+    const s = stub();
+    await httpMailer(cfg.recovery!.email, s.fetcher).send({ to: 'a@b.ma', subject: 'S', text: 'plain', template: t });
+    expect(s.calls[0]!.body.textContent).toBe('plain');
+    expect(s.calls[0]!.body.templateId).toBeUndefined();
   });
 });

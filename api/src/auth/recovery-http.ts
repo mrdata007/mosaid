@@ -21,7 +21,7 @@
 // written "user:password", e.g. Twilio's "AccountSid:AuthToken"). The template is checked at start.
 // Presets for Twilio (SMS) and Brevo (e-mail): deploy/mosaid.env.example. 2xx = sent; anything else, or 10 s without an answer, is a failure (the
 // route logs recovery_send_failed:<channel>; the code, the address and the key are never logged).
-import { buildTemplateObject, parseTemplateIds, templateRefused, type TemplateIds } from '../mail/brevo.js';
+import { buildTemplateObject, parseTemplateIds, reportTemplateRefused, templateRefused, type TemplateIds } from '../mail/brevo.js';
 import { authTemplate } from '../mail/template-params.js';
 import type { MailLang } from '../mail/templates.js';
 import type { AuthCodePurpose, RecoveryMessage, RecoverySender } from './recovery.js';
@@ -260,6 +260,7 @@ export function httpRecoverySender(
         const res = await post(JSON.stringify(asTemplate));
         if (res.ok) return;
         if (!templateRefused(res.status)) throw new Error(`recovery_send_status:${res.status}`);
+        reportTemplateRefused(authTemplate(m.code, purpose, lang).name, res.status);
       }
       const v = { to: m.to, text: authCodeText(m.code, purpose, lang), subject: authCodeSubject(purpose, lang), from: c.from, key: c.key };
       const res = await post(fill(c.body, v, c.format));

@@ -21,6 +21,9 @@ export function authTemplate(code: string, purpose: AuthCodePurpose, lang: MailL
   return { name, lang, params: withCode ? { CODE: code } : {} };
 }
 
+/** Only a web link may reach an href: `javascript:` / `data:` (the URL is scraped from the tender portal) is dropped. */
+const WEB_URL = /^https?:\/\//i;
+
 /** m1, new-tenders-digest: one member's recommended notices and saved searches. */
 export function m1Template(i: M1Input): MailTemplate {
   const lang = i.lang ?? 'fr';
@@ -32,7 +35,7 @@ export function m1Template(i: M1Input): MailTemplate {
     score: n.score,
     // Absent (not null) when unknown: the template hides the deadline / the link.
     ...(n.deadline ? { deadline: formatDay(n.deadline) } : {}),
-    ...(n.url ? { url: n.url } : {}),
+    ...(n.url && WEB_URL.test(n.url.trim()) ? { url: n.url.trim() } : {}),
   }));
   return {
     name: 'new-tenders-digest',

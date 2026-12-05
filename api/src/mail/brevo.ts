@@ -83,6 +83,16 @@ export function escapeParam(v: TemplateParam): TemplateParam {
   return v;
 }
 
+/** Brevo runs its template engine on the subject too: no `{{ }}` / `{% %}` from a name may reach it. */
+export function noTags(s: string): string {
+  return s.replace(/\{\{|\}\}|\{%|%\}/g, '');
+}
+
+/** Name of the template and the status only (no code, address or param): the HTML path is down, plain text went out. */
+export function reportTemplateRefused(name: string, status: number): void {
+  console.warn(`mail_template_refused:${status}:${name}`);
+}
+
 export interface TemplateMessage {
   to: string;
   subject: string;
@@ -103,10 +113,10 @@ export function buildTemplateObject(p: ProviderConfig, m: TemplateMessage): Reco
   if (templateId === undefined) return null;
   const replyTo = m.replyTo ? oneLine(m.replyTo) : p.from;
   return {
-    ...(p.from ? { sender: { name: oneLine(m.fromName ?? 'Mosaid'), email: p.from } } : {}),
+    ...(p.from ? { sender: { name: noTags(oneLine(m.fromName ?? 'Mosaid')) || 'Mosaid', email: p.from } } : {}),
     ...(replyTo ? { replyTo: { email: replyTo } } : {}),
     to: [{ email: oneLine(m.to) }],
-    subject: oneLine(m.subject),
+    subject: noTags(oneLine(m.subject)),
     templateId,
     params: escapeParam(m.template.params),
   };
