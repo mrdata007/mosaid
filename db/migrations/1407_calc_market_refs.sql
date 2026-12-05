@@ -20,8 +20,8 @@
 -- refused on every AI channel), which again returns only keys with n_companies >= 5.
 -- Refresh: app.calc_market_refresh(days, min) — no app_user grant; run WEEKLY by the admin CLI (comparing two runs
 -- must not show one joiner's figure; api/src/cli/calc-market.ts, `npm run calc-market`; the timer is the lead's).
--- Display: « Repère Mosaid (médiane de N entreprises, 90 j) », calc.price only, one tap to use (a new dated rate of the
--- company, origin 'market'), never applied silently.
+-- Display: inside the « Base de prix Mosaid » (1408) as level « Données clients », calc.price only, one tap to use (a new
+-- dated rate of the company, origin 'market'), never applied silently; it replaces the seed row of the same key.
 
 CREATE TABLE public.calc_market_refs (
   key           text NOT NULL CHECK (key ~ '^[a-z][a-z0-9_]{0,39}$'),
@@ -144,49 +144,12 @@ BEGIN
   RETURN n;
 END $$;
 
--- calc.price. The references of these keys (all when NULL), only with at least 5 companies; never on an AI channel.
-CREATE FUNCTION app.calc_market_refs(p_keys text[]) RETURNS jsonb
-  LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = app, public, pg_temp AS $$
-BEGIN
-  PERFORM app._calc_require('calc.price');
-  RETURN coalesce((SELECT jsonb_agg(jsonb_build_object('key', m.key, 'unit', m.unit, 'medianPer100Centimes', m.median_per100,
-                    'p25Per100Centimes', m.p25_per100, 'p75Per100Centimes', m.p75_per100, 'nCompanies', m.n_companies,
-                    'periodDays', m.period_end - m.period_start, 'computedAt', m.computed_at) ORDER BY m.key)
-                    FROM public.calc_market_refs m
-                   WHERE m.n_companies >= 5 AND (p_keys IS NULL OR m.key = ANY (p_keys))), '[]'::jsonb);
-END $$;
-
--- calc.price. « Utiliser le Repère Mosaid »: the median copied into the company's rate card (a new dated rate, origin
--- market, never counted back into the reference). Only a key with at least 5 companies.
-CREATE FUNCTION app.calc_market_use(p_key text) RETURNS uuid
-  LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = app, public, pg_temp AS $$
-DECLARE
-  m public.calc_market_refs%ROWTYPE;
-  v_kind text;
-  v_fr text;
-  v_ar text;
-BEGIN
-  PERFORM app._calc_require('calc.price');
-  SELECT * INTO m FROM public.calc_market_refs x WHERE x.key = p_key AND x.n_companies >= 5 ORDER BY x.unit LIMIT 1;
-  IF NOT FOUND THEN
-    RAISE EXCEPTION 'not_found';
-  END IF;
-  SELECT r ->> 'kind', r -> 'label' ->> 'fr', r -> 'label' ->> 'ar' INTO v_kind, v_fr, v_ar
-    FROM public.calc_templates t, jsonb_array_elements(t.body -> 'rates') r
-   WHERE t.company_id IS NULL AND r ->> 'key' = p_key LIMIT 1;
-  RETURN app._calc_rate_write(p_key, coalesce(v_kind, 'other'), coalesce(v_fr, p_key), coalesce(v_ar, p_key), m.unit,
-                              round(m.median_per100::numeric / 100)::bigint, 'market', m.computed_at::date);
-END $$;
-
 ALTER FUNCTION app._calc_standard_keys() OWNER TO app_owner;
 ALTER FUNCTION app._calc_sig3(numeric) OWNER TO app_owner;
 REVOKE ALL ON FUNCTION app._calc_sig3(numeric) FROM PUBLIC;
 ALTER FUNCTION app.calc_market_refresh(integer, integer) OWNER TO app_owner;
-ALTER FUNCTION app.calc_market_refs(text[]) OWNER TO app_owner;
-ALTER FUNCTION app.calc_market_use(text) OWNER TO app_owner;
-REVOKE ALL ON FUNCTION app._calc_standard_keys(), app.calc_market_refresh(integer, integer), app.calc_market_refs(text[]),
-  app.calc_market_use(text) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION app.calc_market_refs(text[]), app.calc_market_use(text) TO app_user;
+REVOKE ALL ON FUNCTION app._calc_standard_keys(), app.calc_market_refresh(integer, integer) FROM PUBLIC;
+-- Read and one-tap use: the « Base de prix Mosaid » functions of 1408 (client aggregates first, then the seed rows).
 
 -- Settings: the opt-out (owner only to change) is part of calc_settings get / save. Restated from 1404 (this PR).
 CREATE OR REPLACE FUNCTION app.calc_settings_get() RETURNS jsonb

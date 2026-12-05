@@ -9,8 +9,9 @@ import {
   calcGet,
   calcItems,
   calcLibrariesRows,
-  calcMarketRefs,
-  calcMarketUse,
+  calcPriceBase,
+  calcPriceBaseUseLine,
+  calcPriceBaseUseRate,
   calcOwnHints,
   calcPriceSet,
   calcPurchasePrices,
@@ -25,6 +26,8 @@ import {
   calcUpdateQuote,
   customersCreate,
   type CalcEstimate,
+  type CalcPriceBaseRow,
+  type z,
   type CalcLinePatch,
   type CalcPatch,
 } from '@erp/contract';
@@ -40,6 +43,7 @@ import { bpOf, centimesOf, chunkPatch, keyUnitValue, lineToPatch, linesOf, margi
 import { CALC_PATH } from './page';
 import { cat, DOT, money, NO, OK, PCT, Refusal, SP, StatusChip, useCalcWrite, useIsPhone, WARN } from './ui';
 
+type CalcPriceBaseRowT = z.infer<typeof CalcPriceBaseRow>;
 type Lang = 'fr' | 'ar';
 const STEPS = ['mesures', 'lignes', 'tarifs', 'resultat', 'devis'] as const;
 type Step = (typeof STEPS)[number];
@@ -656,20 +660,58 @@ function PurchasePicker({ e, l, onDone }: { e: CalcEstimate; l: CalcLine; onDone
           )}
         </>
       )}
+      <BasePicker e={e} l={l} onDone={onDone} />
       <button type="button" className="o-btn" onClick={onDone}>{t('editor.close')}</button>
       <Refusal code={s.refusal} />
     </div>
   );
 }
 
-/** « Repère Mosaid »: the anonymised median of at least 5 companies over 90 days; one tap to use. */
-export function MarketHint({ ref_, onUse }: { ref_: { medianPer100Centimes: number; nCompanies: number; periodDays: number; unit: string } | undefined; onUse: () => void }) {
+/** The « Base de prix Mosaid » for a line: search by name / family; one tap uses a median of the same unit as its cost. */
+function BasePicker({ e, l, onDone }: { e: CalcEstimate; l: CalcLine; onDone: () => void }) {
   const { t } = useTranslation('calc');
-  if (!ref_) return null;
+  const client = useApiClient();
+  const s = useSave(e);
+  const [text, setText] = useState(l.label.slice(0, 40));
+  const [estimates, setEstimates] = useState(false);
+  const q = useOp(calcPriceBase, { search: text.trim().slice(0, 64), rateKeys: null, includeEstimates: estimates }, { enabled: text.trim().length >= 2 });
+  const norm = (u: string | null) => ({ unité: 'u', unite: 'u', pièce: 'u', piece: 'u', m3: 'm³', m2: 'm²' } as Record<string, string>)[(u ?? '').trim().toLowerCase()] ?? (u ?? '').trim().toLowerCase();
   return (
-    <p className="o-calc-hint o-calc-market">
-      {t('editor.market', { n: ref_.nCompanies, days: ref_.periodDays, price: money(Math.round(ref_.medianPer100Centimes / 100)), unit: ref_.unit })}{SP}
-      <button type="button" className="o-btn o-btn--link" onClick={onUse}>{t('editor.use')}</button>
+    <div className="o-calc-base-picker">
+      <h5>{t('base.name')}</h5>
+      <input className="o-field__input" type="search" aria-label={t('base.search')} placeholder={t('base.search')} value={text} onChange={(x) => setText(x.target.value)} />
+      <label className="o-calc-inline">
+        <input type="checkbox" checked={estimates} onChange={(x) => setEstimates(x.target.checked)} /> {t('base.showEstimates')}
+      </label>
+      {estimates && <p className="o-calc-note" data-tone="warning">{t('base.estimatesWarning')}</p>}
+      {q.isError && <ErrorState error={q.error} message={t('errors.load')} />}
+      {(q.data ?? []).map((r) => (
+        <BaseHint key={r.key} row={r}
+          onUse={norm(r.unit) === norm(l.unit) ? async () => { if (await s.run(() => client.callOp(calcPriceBaseUseLine, { id: e.id, revision: e.revision, lineId: l.id, key: r.key }))) onDone(); } : undefined} />
+      ))}
+      {(q.data ?? []).some((r) => norm(r.unit) !== norm(l.unit)) && <p className="o-calc-help">{t('base.unitHelp', { unit: l.unit ?? '' })}</p>}
+    </div>
+  );
+}
+
+/** A figure of the « Base de prix Mosaid »: range, unit, level (Données clients / Référence / Estimation), date; one tap to use. */
+export function BaseHint({ row, onUse, useLabel }: { row: CalcPriceBaseRowT; onUse?: () => void; useLabel?: string }) {
+  const { t } = useTranslation('calc');
+  const range = row.minCentimes !== null && row.maxCentimes !== null ? cat(money(row.minCentimes), ' – ', money(row.medianCentimes), ' – ', money(row.maxCentimes)) : money(row.medianCentimes);
+  return (
+    <p className="o-calc-hint o-calc-base" data-level={row.level}>
+      {t('base.name')}{SP}
+      <span className="o-calc-badge" data-badge={row.level}>{t(`base.levels.${row.level}`, { n: row.nOwners ?? 0 })}</span>{SP}
+      {row.label}{SP}
+      <bdi dir="ltr">{range}</bdi>{SP}
+      {t('base.per', { unit: row.unit, date: row.date })}
+      {row.source && <>{SP}{t('base.source', { source: row.source })}</>}
+      {onUse && (
+        <>
+          {SP}
+          <button type="button" className="o-btn o-btn--link" onClick={onUse}>{useLabel ?? t('editor.use')}</button>
+        </>
+      )}
     </p>
   );
 }
@@ -681,7 +723,7 @@ function RatesStep({ e, lang }: { e: CalcEstimate; lang: Lang }) {
   const s = useSave(e);
   const amounts = useOp(calcRatesAmounts, {});
   const names = useOp(calcRatesList, {});
-  const market = useOp(calcMarketRefs, { keys: e.rateKeys.length ? e.rateKeys : null }, { enabled: e.rateKeys.length > 0 });
+  const base = useOp(calcPriceBase, { search: '', rateKeys: e.rateKeys.length ? e.rateKeys : null, includeEstimates: false }, { enabled: e.rateKeys.length > 0 });
   if (e.rateKeys.length === 0) return null;
   if (amounts.isPending || names.isPending) return <Loading rows={2} />;
   if (amounts.isError) return <ErrorState error={amounts.error} message={t('errors.load')} />;
@@ -696,7 +738,9 @@ function RatesStep({ e, lang }: { e: CalcEstimate; lang: Lang }) {
           const unit = a?.unit ?? line?.unit ?? 'u';
           return (
             <li key={key} className="o-calc-rate">
-              <MarketHint ref_={market.data?.find((m) => m.key === key)} onUse={() => void s.run(() => client.callOp(calcMarketUse, { key }))} />
+              {(base.data ?? []).filter((x) => x.rateKey === key).map((x) => (
+                <BaseHint key={x.key} row={x} onUse={x.rateCentimes !== null ? () => void s.run(() => client.callOp(calcPriceBaseUseRate, { key: x.key })) : undefined} />
+              ))}
               <label className="o-field__label">
                 {labelText} <span className="o-calc-help">{t('editor.perUnit', { unit })}</span>
                 <CommitInput

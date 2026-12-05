@@ -1,7 +1,7 @@
 // Calculateur › Tarifs (calc.price): the company's rate card (labour per trade, machines, subcontract, transport, key
 // bought-in prices), each dated with its origin. The company fills in every price (Ali 2026-12-05): Mosaid ships none;
 // a rate not filled is « Coût manquant » on the lines that need it.
-import { calcMarketRefs, calcMarketUse, calcRatesAmounts, calcRatesSave } from '@erp/contract';
+import { calcPriceBase, calcPriceBaseUseRate, calcRatesAmounts, calcRatesSave } from '@erp/contract';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useApiClient, useOp } from '../../api/query';
@@ -9,12 +9,18 @@ import { Breadcrumbs, useAction } from '../../shell/ActionPage';
 import { useLabel } from '../../shell/context';
 import { ControlPanel } from '../../views/ControlPanel';
 import { Empty, ErrorState, Loading } from '../../views/states/states';
-import { MarketHint } from './editor';
+import { BaseHint } from './editor';
 import { centimesOf } from './logic';
 import { money, Refusal, useCalcWrite } from './ui';
 import './calc.css';
 
 const KINDS = ['labour', 'machine', 'subcontract', 'transport', 'material', 'overhead', 'other'] as const;
+
+/** The base figures for one rate key (client data when it exists, else the seed rows); one tap to use. */
+function RateBase({ rateKey, onUse }: { rateKey: string; onUse: (key: string) => void }) {
+  const q = useOp(calcPriceBase, { search: '', rateKeys: [rateKey], includeEstimates: false });
+  return <>{(q.data ?? []).filter((x) => x.rateCentimes !== null).map((x) => <BaseHint key={x.key} row={x} onUse={() => onUse(x.key)} />)}</>;
+}
 
 export function RatesPage() {
   const { t, i18n } = useTranslation('calc');
@@ -23,7 +29,6 @@ export function RatesPage() {
   const client = useApiClient();
   const amounts = useOp(calcRatesAmounts, {});
   const write = useCalcWrite();
-  const market = useOp(calcMarketRefs, { keys: null });
   const [draft, setDraft] = useState({ labelFr: '', labelAr: '', unit: 'h', kind: 'labour' as (typeof KINDS)[number], amount: '' });
   const [bad, setBad] = useState(false);
   const ar = i18n.language === 'ar';
@@ -58,7 +63,7 @@ export function RatesPage() {
                     <td><bdi dir="ltr">{money(r.amountCentimes)}</bdi> {t('editor.perUnit', { unit: r.unit })}</td>
                     <td>
                       {t(`rates.origins.${r.origin}`, { date: r.originDate ?? r.validFrom })}
-                      <MarketHint ref_={market.data?.find((m) => m.key === r.key)} onUse={() => void write.run(() => client.callOp(calcMarketUse, { key: r.key }))} />
+                      <RateBase rateKey={r.key} onUse={(key) => void write.run(() => client.callOp(calcPriceBaseUseRate, { key }))} />
                     </td>
                   </tr>
                 ))}

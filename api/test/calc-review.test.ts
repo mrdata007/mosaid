@@ -147,6 +147,56 @@ describe('B5 the minimum margin belongs to the owner', () => {
   });
 });
 
+describe('« Base de prix Mosaid » (seed rows)', () => {
+  it('899 seed rows (887 CITURBAREA + 12); estimations hidden by default; no provenance served; calc.price only; one tap on a rate or a same-unit line; the switch hides every CITURBAREA row', async () => {
+    const counts = await t.asAdmin((q) => q<{ provider: string; level: string; n: number }>('SELECT provider, level, count(*)::int AS n FROM calc_price_base_rows GROUP BY 1, 2 ORDER BY 1, 2'));
+    expect(counts.reduce((a, r) => a + r.n, 0)).toBe(899);
+    expect(counts.filter((r) => r.provider === 'citurbarea').reduce((a, r) => a + r.n, 0)).toBe(893);
+    const est = counts.find((r) => r.provider === 'citurbarea' && r.level === 'estimation')!.n;
+    expect(est).toBe(296);
+    // provenance is kept internally
+    const prov = await t.asAdmin((q) => q<{ p: { source_url: string; licence: string } }>("SELECT provenance AS p FROM calc_price_base_rows WHERE key = 'cit_al_001'"));
+    expect(prov[0]!.p).toMatchObject({ licence: 'CC BY 4.0', source_url: 'https://citurbarea.com/materiaux/moteur-de-rideau-volet' });
+    type Row = { key: string; level: string; source: string | null; label: string; unit: string; medianCentimes: number; rateCentimes: number | null };
+    const shown = await c.data<Row[]>('calc.price_base', owner(), { search: 'moteur de rideau' });
+    expect(shown.find((r) => r.key === 'cit_al_001')).toBeUndefined(); // an estimation, hidden by default
+    const withEst = await c.data<Row[]>('calc.price_base', owner(), { search: 'moteur de rideau', includeEstimates: true });
+    expect(withEst.find((r) => r.key === 'cit_al_001')).toMatchObject({ level: 'estimation', medianCentimes: 450000, unit: 'unité', source: null });
+    // nothing names the provenance on any served row
+    const all = await c.data<Row[]>('calc.price_base', owner(), { search: '', includeEstimates: true });
+    expect(JSON.stringify(all)).not.toMatch(/citurbarea|CC BY/i);
+    expect(all.length).toBe(60); // at most 60 rows per answer
+    const smig = await c.data<Row[]>('calc.price_base', owner(), { search: 'smig' });
+    expect(smig.find((r) => r.key === 'smig_horaire')).toMatchObject({ source: 'BO n° 7469', rateCentimes: null });
+    expect(JSON.stringify(await c.data<Row[]>('calc.price_base', owner(), { search: 'brique', includeEstimates: true }))).not.toMatch(/citurbarea|CC BY/i);
+    expect((await c.op('calc.price_base', tok('achats'), {})).body.code).toBe('forbidden_role');
+    // one tap: acier HA 7,98 DH/kg -> 7 980,00 DH/t on the rate acier_ha_t
+    await c.data('calc.price_base_use_rate', owner(), { key: 'acier_ha' });
+    const rates = await c.data<{ key: string; amountCentimes: number; origin: string; originDate: string }[]>('calc_rates.amounts', owner(), {});
+    expect(rates.find((r) => r.key === 'acier_ha_t')).toMatchObject({ amountCentimes: 798000, origin: 'market', originDate: '2026-10-31' });
+    expect((await c.op('calc.price_base_use_rate', owner(), { key: 'smig_horaire' })).body.code).toBe('not_found');
+    // one tap on a line of the same unit (brique 8 trous, unité), refused on a line in another unit
+    let e = await priced();
+    await c.save(owner(), e, { lines: { upsert: [{ ...lineToPatch(e.lines[0]!), unit: 'unité', qtyTyped: '100' }], remove: [] } });
+    e = await c.get(owner(), e.id);
+    await c.data('calc.price_base_use_line', owner(), { id: e.id, revision: e.revision, lineId: e.lines[0]!.id, key: 'brique_8t' });
+    e = await c.get(owner(), e.id);
+    expect(e.lines[0]).toMatchObject({ unitCostCentimes: 188, costSource: 'market', costSourceRef: 'base:brique_8t', costCentimes: 18800 });
+    expect((await c.op('calc.price_base_use_line', owner(), { id: e.id, revision: e.revision, lineId: e.lines[1]!.id, key: 'brique_8t' })).body.code).toBe('invalid_event');
+    // the switch: every CITURBAREA row disappears at once (no migration)
+    await t.asAdmin((q) => q("UPDATE calc_price_base_switches SET enabled = false WHERE provider = 'citurbarea'"));
+    try {
+      for (const search of ['', 'brique', 'ciment', 'acier', 'agglo']) {
+        const off = await c.data<Row[]>('calc.price_base', owner(), { search, includeEstimates: true });
+        expect([search, off.map((r) => r.key).filter((k) => k.startsWith('cit_') || ['acier_ha', 'brique_8t', 'agglo_20x20x40', 'ciment_cpj45_sac50'].includes(k))]).toEqual([search, []]);
+      }
+      expect((await c.data<Row[]>('calc.price_base', owner(), { search: 'IPE' })).find((r) => r.key === 'acier_profile_ipe')).toBeTruthy();
+    } finally {
+      await t.asAdmin((q) => q("UPDATE calc_price_base_switches SET enabled = true WHERE provider = 'citurbarea'"));
+    }
+  });
+});
+
 describe('M1 / M2 / M4 / M5 / M12', () => {
   it('M1: with a 10 % remise, rounding to 100 DH applies to what the customer pays (net 1 400,00)', async () => {
     const e = await priced();

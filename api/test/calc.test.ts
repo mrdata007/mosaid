@@ -456,7 +456,8 @@ describe('freeze, the Ventes guard, detach', () => {
     const direct = await t.asAdmin((q) => q<{ name: string }>(
       `SELECT DISTINCT p.proname AS name FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
         WHERE n.nspname IN ('app', 'public') AND p.prosrc ~* $1 ORDER BY 1`, ['(insert\\s+into|update|delete\\s+from)\\s+(public\\.)?quote_lines\\M']));
-    expect(direct.map((r) => r.name)).toEqual(['_write_quote_lines']);
+    // _doc_vat_allocate (0735): per-rate VAT rounding of the lines the writer just wrote (amount columns only, called by it)
+    expect(direct.map((r) => r.name)).toEqual(['_doc_vat_allocate', '_write_quote_lines']);
   });
 
   it('a cancelled draft releases the calculation; a cancelled sent quote does not unfreeze', async () => {

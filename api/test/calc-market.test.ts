@@ -1,4 +1,4 @@
-// Calculateur de devis « Repère Mosaid » (1407, Fable review B6): the anonymised cross-company reference.
+// Calculateur de devis « Base de prix Mosaid », client aggregates (1407, Fable review B6) read through the base (1408).
 //   - threshold on distinct OWNERS: 4 -> nothing written or shown; 5 -> the median only; the p25 / p75 band from 10
 //   - one owner with two companies counts once; companies on trial and test companies are left out; opt-out (owner only)
 //   - every published figure rounded to 3 significant digits (never an exact company figure)
@@ -17,8 +17,11 @@ const asOwner = <T extends Record<string, unknown>>(co: SeededCompany, sql: stri
 const rate = (co: SeededCompany, centimes: number) =>
   asOwner(co, `SELECT app.calc_rates_save('acier_kg', 'material', 'Acier', 'الفولاذ', 'kg', $1)::text AS id`, [centimes]);
 const refresh = () => t.asAdmin((q) => q<{ n: number }>('SELECT app.calc_market_refresh(90, 5) AS n'));
-interface Ref { key: string; medianPer100Centimes: number; p25Per100Centimes: number | null; p75Per100Centimes: number | null; nCompanies: number }
-const refs = async (co: SeededCompany) => (await asOwner<{ v: Ref[] }>(co, `SELECT app.calc_market_refs(ARRAY['acier_kg']) AS v`))[0]!.v;
+interface Row { key: string; level: string; medianCentimes: number; minCentimes: number | null; maxCentimes: number | null; nOwners: number | null; source: string | null }
+/** The « Base de prix Mosaid » rows of the rate acier_kg. */
+const base = async (co: SeededCompany) => (await asOwner<{ v: Row[] }>(co, `SELECT app.calc_price_base(NULL, ARRAY['acier_kg'], false) AS v`))[0]!.v;
+/** Its client aggregate rows only. */
+const refs = async (co: SeededCompany) => (await base(co)).filter((r) => r.level === 'clients');
 
 beforeAll(async () => {
   t = await createTestDb();
@@ -35,6 +38,8 @@ describe('Repère Mosaid', () => {
     for (const [i, c] of [130000, 135000, 145000, 150000].map((v, i) => [i, v] as const)) await rate(cos[i]!, c / 100);
     expect((await refresh())[0]!.n).toBe(0);
     expect(await refs(cos[0]!)).toEqual([]);
+    // below the threshold the seed row of the key fills the gap (CONVXA profilés, 10,40 DH/kg, source named)
+    expect(await base(cos[0]!)).toEqual([expect.objectContaining({ key: 'acier_profile_ipe', level: 'reference', medianCentimes: 1040, source: 'CONVXA' })]);
 
     // company 4: no rate, but it bought 2 t of an item it tied to acier_kg in a calculation: 2 800,00 HT -> 14,00 DH/kg
     const P = cos[4]!;
@@ -62,7 +67,8 @@ describe('Repère Mosaid', () => {
       await q('SELECT app.confirm_supplier_invoice($1, $2)', [bill!.id, ids.loc || null]);
     });
     expect((await refresh())[0]!.n).toBe(1);
-    expect(await refs(cos[12]!)).toEqual([expect.objectContaining({ key: 'acier_kg', medianPer100Centimes: 140000, p25Per100Centimes: null, p75Per100Centimes: null, nCompanies: 5 })]);
+    // the client aggregate takes over: the seed row of the same key is no longer shown
+    expect(await base(cos[12]!)).toEqual([expect.objectContaining({ key: 'acier_kg', level: 'clients', medianCentimes: 1400, minCentimes: null, maxCentimes: null, nOwners: 5, source: null })]);
   });
 
   it('the aggregate table holds no company identifier; app_user has no privilege; only the definer reads it', async () => {
@@ -73,7 +79,7 @@ describe('Repère Mosaid', () => {
     await expect(asOwner(cos[0]!, 'SELECT * FROM calc_market_refs')).rejects.toThrow();
     const err = await t.asUser(owner(cos[0]!), async (q) => {
       await q(`SELECT set_config('app.ai_channel', '1', true)`);
-      return q(`SELECT app.calc_market_refs(NULL)`);
+      return q(`SELECT app.calc_price_base(NULL, NULL, false)`);
     }).then(() => null, (e: Error) => e.message);
     expect(err).toBe('forbidden_role');
     await expect(asOwner(cos[0]!, 'SELECT app.calc_market_refresh(90, 5)')).rejects.toThrow();
@@ -104,7 +110,7 @@ describe('Repère Mosaid', () => {
     await rate(cos[6]!, 1700);
     expect((await refs(cos[12]!)).length).toBe(1);
     await refresh();
-    expect((await refs(cos[12]!))[0]!.nCompanies).toBe(6);
+    expect((await refs(cos[12]!))[0]!.nOwners).toBe(6);
     // ... but if companies 5 and 6 have the same owner, that owner counts once (owner = smallest owner user id)
     const [a, b] = [cos[5]!, cos[6]!];
     const shared = a.userIds.owner < b.userIds.owner ? a.userIds.owner : b.userIds.owner;
@@ -115,27 +121,27 @@ describe('Repère Mosaid', () => {
       await q('INSERT INTO memberships (company_id, user_id, role_id) VALUES ($1, $2, $3)', [other.companyId, shared, other.roleIds.owner]);
     });
     await refresh();
-    expect((await refs(cos[12]!))[0]!.nCompanies).toBe(5);
+    expect((await refs(cos[12]!))[0]!.nOwners).toBe(5);
   });
 
   it('the p25 / p75 band from 10 owners; every figure rounded to 3 significant digits', async () => {
     for (const [i, v] of [[7, 1234], [8, 1356], [9, 1491], [10, 1527], [11, 1588]] as const) await rate(cos[i]!, v);
     await refresh();
     const r = (await refs(cos[12]!))[0]!;
-    expect(r.nCompanies).toBe(10);
-    for (const v of [r.medianPer100Centimes, r.p25Per100Centimes!, r.p75Per100Centimes!]) expect(v % 1000).toBe(0);
-    expect(r.p25Per100Centimes).not.toBeNull();
-    expect(r.p25Per100Centimes! <= r.medianPer100Centimes && r.medianPer100Centimes <= r.p75Per100Centimes!).toBe(true);
+    expect(r.nOwners).toBe(10);
+    for (const v of [r.medianCentimes, r.minCentimes!, r.maxCentimes!]) expect(v % 10).toBe(0);
+    expect(r.minCentimes).not.toBeNull();
+    expect(r.minCentimes! <= r.medianCentimes && r.medianCentimes <= r.maxCentimes!).toBe(true);
   });
 
   it('one tap copies the median into the rate card (origin market, dated), never counted back', async () => {
     const C = cos[12]!;
     expect((await asOwner<{ v: unknown[] }>(C, 'SELECT app.calc_rates_amounts() AS v'))[0]!.v).toEqual([]);
-    await asOwner(C, `SELECT app.calc_market_use('acier_kg')::text AS id`);
+    await asOwner(C, `SELECT app.calc_price_base_use_rate('acier_kg')::text AS id`);
     const rates = (await asOwner<{ v: { key: string; origin: string; originDate: string | null }[] }>(C, 'SELECT app.calc_rates_amounts() AS v'))[0]!.v;
     expect(rates).toEqual([expect.objectContaining({ key: 'acier_kg', origin: 'market' })]);
     expect(rates[0]!.originDate).not.toBeNull();
     await refresh();
-    expect((await refs(C))[0]!.nCompanies).toBe(10);
+    expect((await refs(C))[0]!.nOwners).toBe(10);
   });
 });

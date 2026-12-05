@@ -248,7 +248,7 @@ CREATE TABLE public.calc_lines (
   unit_cost_centimes bigint CHECK (unit_cost_centimes IS NULL OR unit_cost_centimes >= 0),
   cost_basis         integer NOT NULL DEFAULT 1 CHECK (cost_basis IN (1, 100, 1000)),
   cost_source        text CHECK (cost_source IS NULL OR cost_source IN ('typed', 'cmup', 'last_purchase', 'purchase_line',
-                       'best_price', 'supplier_price', 'library', 'rate')),
+                       'best_price', 'supplier_price', 'library', 'rate', 'market')),
   cost_source_at     timestamptz,
   cost_source_ref    text,
   percent_bp         integer CHECK (percent_bp IS NULL OR percent_bp BETWEEN 0 AND 100000),

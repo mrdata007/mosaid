@@ -442,7 +442,7 @@ export const READ_OPS = new Set([
   'calc.purchase_prices',
   'calc.unvalued_items',
   'calc.own_hints',
-  'calc.market_refs',
+  'calc.price_base',
   'calc.attachments',
   'calc_templates.list',
   'calc_libraries.list',

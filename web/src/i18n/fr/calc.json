@@ -137,7 +137,6 @@
     "ownLastPurchase": "dernier achat {{price}} par {{unit}} chez {{supplier}} le {{date}}.",
     "ownUsualMargin": "votre marge habituelle sur ce modèle : {{pct}} ({{count}} devis gagnés).",
     "use": "Utiliser",
-    "market": "Repère Mosaid (médiane de {{n}} entreprises, {{days}} j) : {{price}} par {{unit}}.",
     "quoteOutOfDate": "Le calcul a changé depuis le devis : « Mettre à jour le devis » avant de l’envoyer."
   },
   "cols": {
@@ -182,7 +181,8 @@
       "best_price": "Meilleur achat",
       "supplier_price": "Fournisseur",
       "library": "Bibliothèque",
-      "rate": "Tarif"
+      "rate": "Tarif",
+      "market": "Base de prix Mosaid"
     }
   },
   "lineErrors": {
@@ -256,7 +256,7 @@
     "origins": {
       "typed": "Saisi le {{date}}",
       "import": "Importé le {{date}}",
-      "market": "Repère Mosaid du {{date}}"
+      "market": "Base de prix Mosaid, le {{date}}"
     },
     "add": "Ajouter un tarif",
     "labelFr": "Nom en français",
@@ -292,7 +292,21 @@
     "bad": "Vérifiez les nombres (marge sur prix de vente : 95 % au plus).",
     "saved": "Enregistré",
     "save": "Enregistrer",
-    "contribute": "Contribuer au Repère Mosaid",
+    "contribute": "Contribuer à la Base de prix Mosaid",
     "contributeHelp": "Vos prix d'achat et vos tarifs entrent, sans nom ni fournisseur, dans des médianes d'au moins 5 entreprises. Le propriétaire peut l'arrêter : vos chiffres sortent du calcul suivant."
+  },
+  "base": {
+    "name": "Base de prix Mosaid",
+    "levels": {
+      "clients": "Données clients ({{n}} entreprises)",
+      "reference": "Référence",
+      "estimation": "Estimation"
+    },
+    "per": "par {{unit}}, {{date}}",
+    "source": "({{source}})",
+    "search": "Chercher un matériau ou une famille",
+    "showEstimates": "Afficher les estimations",
+    "estimatesWarning": "Une estimation n’est pas un prix relevé : vérifiez-la avant de l’utiliser.",
+    "unitHelp": "Seuls les prix dans l’unité de la ligne ({{unit}}) peuvent être utilisés."
   }
 }

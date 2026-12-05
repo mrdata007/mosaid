@@ -36,7 +36,7 @@ export const CalcPricingMode = z.enum(['margin', 'markup']);
 export const CalcEstimateState = z.enum(['draft', 'abandoned']);
 /** Computed from the linked quote at read time (5): never stored twice. */
 export const CalcStatus = z.enum(['draft', 'quoted', 'sent', 'won', 'lost', 'expired', 'cancelled', 'abandoned']);
-export const CalcCostSource = z.enum(['typed', 'cmup', 'last_purchase', 'purchase_line', 'best_price', 'supplier_price', 'library', 'rate']);
+export const CalcCostSource = z.enum(['typed', 'cmup', 'last_purchase', 'purchase_line', 'best_price', 'supplier_price', 'library', 'rate', 'market']);
 export const CalcLineError = z.string().max(40);
 export const CalcOrigin = z.enum(['calculateur', 'ventes', 'quote_copy']);
 
@@ -678,27 +678,48 @@ export const calcSettingsSave = defineOp({
 });
 
 /**
- * calc.price. « Repère Mosaid »: the anonymised median of what at least 5 companies pay or charge for a standard key
- * over 90 days (only aggregates are stored; refreshed nightly). Shown, never applied without a tap.
+ * calc.price. « Base de prix Mosaid »: one price base. Client aggregates (« Données clients », at least 5 distinct owners)
+ * replace the seed rows of their key; seed rows are « Référence » (observed / indicative) or « Estimation » (hidden unless
+ * includeEstimates). Each figure: min / median / max, unit, level, date. No provenance is served (only a short public
+ * source for official / CONVXA / press rows). Never applied without a tap; never sent to a model.
  */
-export const calcMarketRefs = defineOp({
-  name: 'calc.market_refs',
-  input: z.strictObject({ keys: z.array(NameKey).max(60).nullable().default(null) }),
-  output: z.array(z.strictObject({
-    key: z.string(),
-    unit: z.string(),
-    medianPer100Centimes: z.number().int(),
-    /** The band only from 10 distinct owners. */
-    p25Per100Centimes: z.number().int().nullable(),
-    p75Per100Centimes: z.number().int().nullable(),
-    nCompanies: z.number().int(),
-    periodDays: z.number().int(),
-    computedAt: z.string(),
-  })),
+export const CalcPriceBaseRow = z.strictObject({
+  key: z.string(),
+  label: z.string(),
+  labelAr: z.string(),
+  family: z.string().nullable(),
+  unit: z.string(),
+  minCentimes: z.number().int().nullable(),
+  medianCentimes: z.number().int(),
+  maxCentimes: z.number().int().nullable(),
+  level: z.enum(['clients', 'reference', 'estimation']),
+  date: z.string(),
+  nOwners: z.number().int().nullable(),
+  /** Official / CONVXA / press rows only (« BO n° 7469 », « ADM »...); null otherwise. */
+  source: z.string().nullable(),
+  /** The template rate it may fill by one tap, and the median at that rate's unit. */
+  rateKey: z.string().nullable(),
+  rateCentimes: z.number().int().nullable(),
+});
+export const calcPriceBase = defineOp({
+  name: 'calc.price_base',
+  input: z.strictObject({
+    search: z.string().trim().max(64).default(''),
+    rateKeys: z.array(NameKey).max(60).nullable().default(null),
+    includeEstimates: z.boolean().default(false),
+  }),
+  output: z.array(CalcPriceBaseRow),
 });
 
-/** calc.price. « Utiliser le Repère Mosaid »: the median copied into the company's rate card (origin market). */
-export const calcMarketUse = defineOp({ name: 'calc.market_use', input: z.strictObject({ key: NameKey }), output: IdAnswer });
+/** calc.price. « Utiliser »: a base figure copied into the company's rate card (origin market, dated). */
+export const calcPriceBaseUseRate = defineOp({ name: 'calc.price_base_use_rate', input: z.strictObject({ key: NameKey }), output: IdAnswer });
+
+/** calc.price. « Utiliser » on a line of the same unit: the median as its unit cost (source market, dated). */
+export const calcPriceBaseUseLine = defineOp({
+  name: 'calc.price_base_use_line',
+  input: z.strictObject({ id: Id, revision: Revision, lineId: Id, key: NameKey }),
+  output: z.strictObject({ revision: z.number().int() }),
+});
 
 export const CALC_OPS = [
   calcHome,
@@ -732,6 +753,7 @@ export const CALC_OPS = [
   calcRatesSave,
   calcSettingsGet,
   calcSettingsSave,
-  calcMarketRefs,
-  calcMarketUse,
+  calcPriceBase,
+  calcPriceBaseUseRate,
+  calcPriceBaseUseLine,
 ] as const;
