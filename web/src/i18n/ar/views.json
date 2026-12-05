@@ -54,6 +54,7 @@
   "pager": {
     "value": "{{first}}-{{last}} / {{total}}",
     "one": "{{first}} / {{total}}",
+    "total": "{{total}} · {{label}}",
     "previous": "السابق",
     "next": "التالي"
   },
