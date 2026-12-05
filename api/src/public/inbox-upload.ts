@@ -82,10 +82,11 @@ function decodeHeader(val: unknown, maxLen: number): string | null {
 }
 
 /**
- * The optional sender phone of a public upload: a Moroccan number (0612345678, 06 12 34 56 78, +212 6 12 34 56 78,
- * 00212612345678...) -> its 10-digit national form "0612345678". null = not given. 'invalid' = given but not a
- * Moroccan number (letters, too few or too many digits: a phone doubled by a keyboard is 20 digits and is refused,
- * never stored). Public and untrusted: the value is never kept as typed.
+ * The optional sender phone of a public upload. Accepted: a Moroccan number (0612345678, 06 12 34 56 78,
+ * +212 6 12 34 56 78, 00212612345678...) -> its 10-digit national form "0612345678"; or an international number
+ * written with its country code (+33 1 23 45 67 89, 0033123456789: E.164, 8 to 15 digits) -> "+33123456789".
+ * null = not given. 'invalid' = given but neither (letters, too few or too many digits: a phone doubled by a
+ * keyboard is 20 digits and is refused, never stored). Public and untrusted: the value is never kept as typed.
  */
 export function senderPhoneOf(val: unknown): string | null | 'invalid' {
   const typed = decodeHeader(val, 200);
@@ -93,7 +94,7 @@ export function senderPhoneOf(val: unknown): string | null | 'invalid' {
   const p = normalizePhone(typed);
   if (!p.ok) return 'invalid';
   if (p.phone === null) return null;
-  return /^0[5-8][0-9]{8}$/.test(p.phone) ? p.phone : 'invalid';
+  return /^0[5-8][0-9]{8}$/.test(p.phone) || /^\+[1-9][0-9]{7,14}$/.test(p.phone) ? p.phone : 'invalid';
 }
 
 function parseTypeTile(val: unknown): PublicDocTypeTile | null {
@@ -198,7 +199,7 @@ export function registerPublicInboxUploadRoutes(app: FastifyInstance, deps: Publ
         throw tooLarge();
       }
 
-      // 0. The sender phone (optional) must be a Moroccan number; refused before the scan, nothing stored.
+      // 0. The sender phone (optional) must be a Moroccan or an international (+CC) number; refused before the scan, nothing stored.
       const senderPhone = senderPhoneOf(req.headers['x-inbox-sender-phone']);
       if (senderPhone === 'invalid') {
         throw new ApiError(400, 'invalid_phone');

@@ -346,7 +346,7 @@
     "errNoFile": "Prenez une photo ou choisissez un fichier (JPEG, PNG, WebP ou PDF, 5 Mo max).",
     "errTooLarge": "Fichier trop lourd (5 Mo maximum).",
     "errInvalidFile": "Format non accepté (photo JPEG, PNG, WebP ou PDF uniquement).",
-    "errInvalidPhone": "Numéro de téléphone non valide : 10 chiffres, par exemple 06 12 34 56 78 (ou laissez le champ vide).",
+    "errInvalidPhone": "Numéro de téléphone non valide. Écrivez un numéro marocain (06 12 34 56 78) ou un numéro international avec son indicatif (+33 1 23 45 67 89), ou laissez le champ vide.",
     "errInfected": "Ce fichier a été refusé par l'analyse de sécurité.",
     "errRateLimit": "Trop d'envois en peu de temps. Patientez une minute.",
     "errQuota": "La limite quotidienne de ce lien est atteinte.",
