@@ -199,7 +199,7 @@ test('the Passer button immediately dismisses the regular welcome', async ({ pag
   await expect(page).toHaveURL((url) => url.pathname === '/');
 });
 
-test('only the owner observing all six completed steps permanently dismisses the card', async ({ page }) => {
+test('only the owner observing all five completed steps permanently dismisses the card', async ({ page }) => {
   test.setTimeout(60_000);
   await page.goto(`/apps#c=${fixture().completionOwner}`);
   await createPin(page);
