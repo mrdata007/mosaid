@@ -22,6 +22,9 @@ name: mosaid
 x-image-postgres: &image_postgres postgres:16.16@sha256:dd2bf3ce2dc83a81674cf7f217fcfd8a5009a4b325dda5b843bfee82a06cff6f
 x-image-node: &image_node node:24.22.3-bookworm-slim@sha256:dc26ae92c9fb15cf6b1d63e20f0944b2efe0f115b20e00be48fb23fceb061c54
 x-image-caddy: &image_caddy caddy:2.11.9@sha256:4851e54a46b206517c574821bb5cc67f170d2156041e9fbc4c9193b45e84a75b
+# n8n (docs/deploy/n8n.md): the multi-architecture index digest of tag 3.4.4 (Docker Hub n8nio/n8n, the
+# "stable" tag on 2026-12-05). Used by the n8n service only: it is not a build argument of any Dockerfile.
+x-image-n8n: &image_n8n n8nio/n8n:3.4.4@sha256:239af82b5092901ccf086942e1312a535faf6e329053ba653dad310eba119d19
 
 # Every service: no Linux capability unless listed, no privilege gain through setuid binaries.
 x-hardening: &hardening
@@ -35,6 +38,11 @@ x-hardening: &hardening
 # The `admin` network (Caddy <-> admin program only) has a fixed range so Caddy has a fixed address
 # there: the admin program believes X-Forwarded-For from that one address only (ADMIN_TRUSTED_PROXY).
 # Change ADMIN_NET_PREFIX in the env file only if 172.30.81.0/29 is already used on the server.
+#
+# n8n (docs/deploy/n8n.md) is a walled service: its OWN two networks, `n8n_edge` (internal, shared with
+# Caddy only) and `n8n_egress` (outbound internet only, shared with nobody). It is on neither `backend`
+# nor `admin` nor the shared `egress`, so it cannot reach the database, the admin program or any other
+# container; no volume of ours is mounted in it and no Mosaid secret is passed to it.
 
 services:
   db:
@@ -270,6 +278,102 @@ services:
       retries: 5
       start_period: 30s
 
+  # n8n, self-hosted (plan 2026-12-05 auto-onboarding, section 6; docs/deploy/n8n.md). It runs the CHANNELS
+  # (WhatsApp, later others) and calls Mosaid only through the public API name with its own key: the walls are
+  # the networks (see the top of this file), the environment below (only n8n's own settings: no Mosaid
+  # secret), cap_drop ALL and the limits. SQLite on its own volume (not the Mosaid database: that would put n8n
+  # on the `backend` network). Caddy's {$N8N_DOMAIN} site is the only way in: /webhook/*
+  # from anywhere, everything else from N8N_ALLOW_IPS only (closed when that list is empty).
+  # Every setting name below was checked on docs.n8n.io (list and links: docs/deploy/n8n.md).
+  # The key is checked by the entry point, not by `${VAR:?}`: that would stop EVERY docker compose command
+  # (the nightly backup included) when only n8n is misconfigured. n8n itself must never start without it:
+  # it would invent its own key inside the data volume and the credentials could not be restored elsewhere.
+  n8n:
+    # A profile, like the optional services below: `deploy/mosaid.sh up|restart` manage n8n only when the env file
+    # has COMPOSE_PROFILES=n8n (add it next to any other profile, comma-separated), and `docker compose up -d n8n`
+    # always works. The local rehearsal (localtest.sh), the restore drill and CI therefore never pull or start it.
+    profiles: [n8n]
+    image: *image_n8n
+    restart: unless-stopped
+    entrypoint:
+      - /bin/sh
+      - -c
+      - |
+        k="$$N8N_ENCRYPTION_KEY"
+        bad=0
+        [ "$${#k}" -ge 32 ] || bad=1
+        case "$$k" in *[!A-Za-z0-9_+/=.-]*) bad=1 ;; esac
+        # one character repeated (all zeros, all a): not a key
+        if [ "$$bad" = 0 ] && command -v tr >/dev/null 2>&1 && [ -z "$$(printf %s "$$k" | tr -d "$$(printf %.1s "$$k")")" ]; then bad=1; fi
+        if [ "$$bad" = 1 ]; then
+          echo "n8n refuses to start: set N8N_ENCRYPTION_KEY (32+ letters / digits, not one character repeated, no spaces; openssl rand -hex 32) in the env file" >&2
+          exit 1
+        fi
+        exec tini -- /docker-entrypoint.sh "$$@"
+      - n8n-entry
+    environment:
+      N8N_ENCRYPTION_KEY: ${N8N_ENCRYPTION_KEY:-}
+      N8N_HOST: ${N8N_DOMAIN:-n8n.mosaid.ma}
+      N8N_PROTOCOL: https
+      N8N_PORT: "5678"
+      # Behind Caddy: the public addresses (editor links, webhook URLs shown in the editor, OAuth callbacks).
+      N8N_EDITOR_BASE_URL: https://${N8N_DOMAIN:-n8n.mosaid.ma}/
+      N8N_WEBHOOK_URL: https://${N8N_DOMAIN:-n8n.mosaid.ma}/
+      # One reverse proxy (Caddy) in front: n8n reads the client address from the X-Forwarded-For Caddy sets.
+      N8N_PROXY_HOPS: "1"
+      N8N_SECURE_COOKIE: "true"
+      N8N_MFA_ENABLED: "true"
+      GENERIC_TIMEZONE: Africa/Casablanca
+      TZ: Africa/Casablanca
+      # Nothing leaves for n8n's own servers, no templates, no nags.
+      N8N_DIAGNOSTICS_ENABLED: "false"
+      N8N_VERSION_NOTIFICATIONS_ENABLED: "false"
+      N8N_TEMPLATES_ENABLED: "false"
+      N8N_PERSONALIZATION_ENABLED: "false"
+      N8N_HIRING_BANNER_ENABLED: "false"
+      N8N_METRICS: "false"
+      # No public REST API (the editor does not need it), no Swagger page.
+      N8N_PUBLIC_API_DISABLED: "true"
+      N8N_PUBLIC_API_SWAGGERUI_DISABLED: "true"
+      # Workflows cannot read the environment, n8n's own files, or run commands / touch files / use SSH or git.
+      N8N_BLOCK_ENV_ACCESS_IN_NODE: "true"
+      N8N_BLOCK_FILE_ACCESS_TO_N8N_FILES: "true"
+      N8N_ENFORCE_SETTINGS_FILE_PERMISSIONS: "true"
+      N8N_COMMUNITY_PACKAGES_ENABLED: "false"
+      NODES_EXCLUDE: '["n8n-nodes-base.executeCommand", "n8n-nodes-base.localFileTrigger", "n8n-nodes-base.readWriteFile", "n8n-nodes-base.ssh", "n8n-nodes-base.git"]'
+      # Prospects' data: successful runs are not stored, failed runs are kept 7 days (168 h) and at most 1000.
+      EXECUTIONS_DATA_SAVE_ON_SUCCESS: none
+      EXECUTIONS_DATA_SAVE_ON_ERROR: all
+      EXECUTIONS_DATA_SAVE_MANUAL_EXECUTIONS: "false"
+      EXECUTIONS_DATA_PRUNE: "true"
+      EXECUTIONS_DATA_MAX_AGE: "168"
+      EXECUTIONS_DATA_PRUNE_MAX_COUNT: "1000"
+      # A stuck workflow stops after 5 minutes (10 at most); a webhook body is 2 MiB at most.
+      EXECUTIONS_TIMEOUT: "300"
+      EXECUTIONS_TIMEOUT_MAX: "600"
+      N8N_PAYLOAD_SIZE_MAX: "2"
+    volumes:
+      - n8n_data:/home/node/.n8n
+    # No host port: Caddy reaches 5678 over n8n_edge. The root file system stays writable (n8n writes outside
+    # its data folder at start-up); not tested read-only yet, see docs/deploy/n8n.md.
+    <<: *hardening
+    # 768 MB is the plan's figure (about 6.8 GB of the 8 GB server already limited above): if the container is
+    # killed for memory (`docker inspect` OOMKilled), raise it here, do not remove it.
+    mem_limit: 768m
+    cpus: 1
+    pids_limit: 256
+    networks: [n8n_edge, n8n_egress]
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "3" }
+    healthcheck:
+      # n8n's own /healthz, from inside (Caddy answers 403 to /healthz from outside).
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:5678/healthz').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 90s
+
   # Caddy: HTTPS (Let's Encrypt, automatic), security headers, static web app, proxy to the API.
   web:
     image: mosaid-web:${MOSAID_IMAGE_TAG:-local}
@@ -301,6 +405,10 @@ services:
       PORTAL_DOMAIN: ${PORTAL_DOMAIN:-portail.mosaid.ma}
       # Read by deploy/caddy/env.sh (the image's entry point) for the admin site's allow-list.
       ADMIN_ALLOW_IPS: ${ADMIN_ALLOW_IPS:-}
+      # n8n site (deploy/caddy/Caddyfile): the editor's allow-list, made into N8N_CADDY_ALLOW by env.sh. Empty =
+      # the editor refuses everyone (unlike the admin list); /webhook/* stays public.
+      N8N_DOMAIN: ${N8N_DOMAIN:-n8n.mosaid.ma}
+      N8N_ALLOW_IPS: ${N8N_ALLOW_IPS:-}
       ACME_EMAIL: ${ACME_EMAIL:?set ACME_EMAIL in the env file (Let's Encrypt expiry notices)}
     ports:
       - "${HTTP_PORT:-80}:80"
@@ -312,6 +420,8 @@ services:
     networks:
       backend: {}
       edge: {}
+      # Caddy <-> n8n only. `web` does NOT wait for n8n: the customer site never depends on it.
+      n8n_edge: {}
       admin:
         ipv4_address: ${ADMIN_NET_PREFIX:-172.30.81}.2
     depends_on:
@@ -461,6 +571,9 @@ services:
       - files:/data/files
       - backups:/backup
       - issue_register_health:/data/issue-register-health
+      # n8n's data folder, read-only: deploy/scripts/ops/n8n-backup.sh (run by `deploy/mosaid.sh backup` while n8n
+      # is paused) makes the encrypted copy. Never mounted anywhere else.
+      - n8n_data:/data/n8n:ro
     read_only: true
     tmpfs: [/tmp]
     <<: *hardening
@@ -485,6 +598,12 @@ networks:
     ipam:
       config:
         - subnet: ${ADMIN_NET_PREFIX:-172.30.81}.0/29
+  # Caddy <-> n8n only (no internet, no other container).
+  n8n_edge:
+    internal: true
+  # n8n's own way out (Meta / WhatsApp API, the Mosaid API by its public name): shared with nobody, so n8n
+  # cannot see api, ops, notice-reader or any other container on the shared `egress` network.
+  n8n_egress: {}
 
 volumes:
   pgdata: {}
@@ -493,3 +612,5 @@ volumes:
   issue_register_health: {}
   caddy_data: {}
   caddy_config: {}
+  # n8n: workflows, saved credentials (encrypted with N8N_ENCRYPTION_KEY), users, failed runs.
+  n8n_data: {}

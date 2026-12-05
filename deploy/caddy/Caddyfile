@@ -10,6 +10,9 @@
 #                              static files + /admin/v1/* forwarded to the admin program (admin-api,
 #                              port 8081). No other site reaches the admin program: each answers 404
 #                              for /admin/v1 (snippet no_admin).
+#   N8N_DOMAIN  n8n.mosaid.ma    self-hosted n8n (docs/deploy/n8n.md): only /webhook/* is
+#                              public; the editor and everything else answer 403 outside N8N_ALLOW_IPS (and to
+#                              everyone when that list is empty).
 # HTTPS is automatic: Caddy gets and renews Let's Encrypt certificates for real names (ports 80 and
 # 443 must reach it). Names ending in .localhost (local test) get certificates from Caddy's own
 # local authority instead; nothing is asked from Let's Encrypt.
@@ -183,6 +186,67 @@ www.{$SITE_DOMAIN} {
 			Cache-Control "no-store"
 			X-Robots-Tag "noindex"
 		}
+		respond "{err.status_code}" {err.status_code}
+	}
+}
+
+# n8n (docs/deploy/n8n.md), a walled service on its own networks (compose: n8n_edge, shared with Caddy only).
+# In this order (`route` keeps it literal):
+#   1. @public = /webhook/* ONLY (n8n's production webhook path; /webhook-test/* (editor test URLs), `webhook-waiting`,
+#      `form*`, /rest, /signin, the editor and /healthz are NOT public). A decoded path containing ".." is never public (no
+#      walking from /webhook/ to /rest/). Public requests carry at most 2 MB of body (the plan's WhatsApp
+#      messages are tiny). X-Forwarded-For is OVERWRITTEN with the connecting address, never appended (n8n runs with
+#      N8N_PROXY_HOPS=1 and believes that one hop).
+#   2. everything else: allowed only for the addresses of N8N_CADDY_ALLOW, made by deploy/caddy/env.sh from
+#      N8N_ALLOW_IPS. FAIL CLOSED, unlike the admin site: an empty or bad list = 192.0.2.1/32 = nobody (403).
+#      n8n's own owner login + 2FA come on top.
+# Headers (snippet n8n_headers; defer = after n8n's own answer, so `?` really means "only when n8n sent none"):
+#   DOCUMENTED CSP EXCEPTION, this site only. The strict CSP of the other sites (script-src 'self', no eval,
+#   style-src 'self') cannot work for the n8n editor (it builds scripts with eval and injects styles). n8n sends its
+#   OWN Content-Security-Policy (from n8n 3.0: nonce + 'strict-dynamic' + 'unsafe-eval', object-src none, base-uri
+#   none; docs.n8n.io, N8N_CONTENT_SECURITY_POLICY), and this block deliberately does not replace it: it ADDS a
+#   second policy (a browser enforces both): frame-ancestors 'self' (no other site frames the editor; 'self', not
+#   'none', because the editor shows its own form / chat previews in frames). COOP same-origin-allow-popups (not
+#   same-origin): the OAuth "connect" window of a credential must talk back to the editor. The rest as the app's:
+#   HSTS, nosniff, no-referrer, CORP same-origin, no Server header, noindex, no-store when n8n set none.
+(n8n_headers) {
+	header {
+		defer
+		+Content-Security-Policy "frame-ancestors 'self'; base-uri 'none'; object-src 'none'"
+		?Cache-Control "no-store"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "no-referrer"
+		Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=(), usb=(), serial=(), hid=(), bluetooth=(), midi=(), display-capture=(), accelerometer=(), gyroscope=(), magnetometer=(), idle-detection=(), interest-cohort=()"
+		Cross-Origin-Opener-Policy "same-origin-allow-popups"
+		Cross-Origin-Resource-Policy "same-origin"
+		Strict-Transport-Security "max-age=31536000"
+		X-Robots-Tag "noindex, nofollow"
+		-Server
+	}
+}
+
+{$N8N_DOMAIN:n8n.mosaid.ma} {
+	import n8n_headers
+	route {
+		@public {
+			path /webhook/*
+			not path_regexp \.\.
+		}
+		request_body @public {
+			max_size 2MB
+		}
+		reverse_proxy @public n8n:5678 {
+			header_up X-Forwarded-For {remote_host}
+		}
+		@outside not remote_ip {$N8N_CADDY_ALLOW}
+		respond @outside "forbidden" 403
+		reverse_proxy n8n:5678 {
+			header_up X-Forwarded-For {remote_host}
+		}
+	}
+	# Errors (n8n down: 502, ...) keep the same headers and say nothing more than the code.
+	handle_errors {
+		import n8n_headers
 		respond "{err.status_code}" {err.status_code}
 	}
 }

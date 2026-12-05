@@ -50,10 +50,11 @@ RUN apt-get update \
 # Node from the api image (same version), and the whole /srv tree (code + node_modules + scripts).
 COPY --from=api /usr/local/bin/node /usr/local/bin/node
 COPY --from=api /srv /srv
-# uid 1000 = `node` in the api image: both read and write the same volumes.
+# uid 1000 = `node` in the api image: both read and write the same volumes. /data/n8n is the mount point of n8n's
+# volume (read-only here, for the backup): if ops creates that volume first, it gets uid 1000 like n8n's own user.
 RUN (getent passwd 1000 >/dev/null || useradd -u 1000 -m -s /bin/bash ops) \
- && mkdir -p /data/files /backup /data/issue-register-health \
- && chown 1000:1000 /data/files /backup /data/issue-register-health && chmod 700 /data/files /backup /data/issue-register-health \
+ && mkdir -p /data/files /backup /data/issue-register-health /data/n8n \
+ && chown 1000:1000 /data/files /backup /data/issue-register-health /data/n8n && chmod 700 /data/files /backup /data/issue-register-health /data/n8n \
  && chmod 755 /srv/deploy/*.sh
 ENV NODE_ENV=production HOME=/tmp
 USER 1000

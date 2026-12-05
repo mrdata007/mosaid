@@ -1,0 +1,18 @@
+# Host firewall for n8n's own network (deploy/scripts/n8n-firewall.sh, docs/deploy/n8n.md). Copied by
+# deploy/install.sh but NOT enabled: the lead runs `systemctl enable --now mosaid-n8n-firewall.service` once n8n is
+# deployed. Docker's own chains are rebuilt at boot, so the rules are re-applied after the stack is up.
+[Unit]
+Description=Mosaid n8n host firewall (n8n_egress: DNS + web out only, nothing to the host or the LAN)
+Requires=docker.service
+After=docker.service mosaid.service
+OnFailure=mosaid-alert@%n.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+Environment=MOSAID_ENV_FILE=/etc/mosaid/mosaid.env
+ExecStart=@MOSAID_DIR@/deploy/scripts/n8n-firewall.sh apply
+ExecStop=@MOSAID_DIR@/deploy/scripts/n8n-firewall.sh remove
+
+[Install]
+WantedBy=multi-user.target
