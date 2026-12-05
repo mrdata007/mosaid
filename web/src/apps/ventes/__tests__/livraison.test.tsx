@@ -2,10 +2,11 @@
 // the dialog is tested against the invented server: the quantities start at what is left, a draft note is asked with
 // the order lines named, one event id survives a lost answer, and nothing moves stock (no post is ever called).
 import { deliveriesCreate, deliveriesPost, locationsList, mePermissions, stockByLocation } from '@erp/contract';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import type { QueryClient } from '@tanstack/react-query';
+import { cleanup, configure, getConfig, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
-import { describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { createQueryClient } from '../../../api/query';
 import { failure, fixture, fixtureTransport, type FixtureEntry } from '../../../api/transport';
 import { SessionGate } from '../../../auth/SessionGate';
@@ -100,13 +101,36 @@ describe('delivery plan (pure)', () => {
   });
 });
 
+// The first render of the app pulls its lazy chunks in: on a loaded PC that alone can pass the 5 s default wait of
+// findBy* (test-setup.ts) and fail the first dialog test. Only the wait is longer; every assertion is unchanged.
+const SETUP_WAIT = getConfig().asyncUtilTimeout;
+beforeAll(() => configure({ asyncUtilTimeout: 20_000 }));
+afterAll(() => configure({ asyncUtilTimeout: SETUP_WAIT }));
+
+// Every query client a test made. TanStack Query batches its notifications with a setTimeout(0) (notifyManager) and
+// keeps a garbage-collection timer per query: left alone, one of them can fire after the test environment is torn
+// down and fails the whole file ("This error originated in livraison.test.tsx"). After each test: unmount first,
+// then cancel and clear the client, then let the timers already queued run while the environment is still there.
+const clients: QueryClient[] = [];
+afterEach(async () => {
+  cleanup();
+  for (const c of clients.splice(0)) {
+    await c.cancelQueries();
+    c.clear();
+  }
+  await new Promise<void>((resolve) => setTimeout(resolve, 0));
+  await new Promise<void>((resolve) => setTimeout(resolve, 0));
+});
+
 function renderOrder(id: string, permissions: string[], more: FixtureEntry[] = []) {
   const transport = fixtureTransport([fixture(mePermissions, permissions), ...more, ...companyServer(), ...ordersServer(), ...salesServer().entries, ...chatterServer().entries], {
     'GET /v1/web/session': { status: 200, body: { state: 'signed_in', displayName: 'Samir' } },
   });
   const router = createMemoryRouter(appRoutes(), { initialEntries: [`/a/ventes/commandes/${id}`] });
+  const queryClient = createQueryClient();
+  clients.push(queryClient);
   render(
-    <SessionGate transport={transport} queryClient={createQueryClient()}>
+    <SessionGate transport={transport} queryClient={queryClient}>
       <ShellConfigProvider views={VIEWS}>
         <RouterProvider router={router} />
       </ShellConfigProvider>
