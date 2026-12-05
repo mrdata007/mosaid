@@ -1,0 +1,153 @@
+{
+ "id": 2,
+ "title": {
+  "fr": "Qui me doit quoi ?",
+  "ar": "من يدين لي بماذا؟"
+ },
+ "steps": [
+  {
+   "img": {
+    "fr": "s2-1-fr.webp",
+    "ar": "s2-1-ar.webp"
+   },
+   "w": 585,
+   "h": 540,
+   "hotspot": {
+    "x": 2.1,
+    "y": 55.1,
+    "w": 46.4,
+    "h": 42.2,
+    "ar": {
+     "x": 51.5,
+     "y": 55.1,
+     "w": 46.4,
+     "h": 42.2
+    }
+   },
+   "caption": {
+    "fr": "Sur l'accueil, « On vous doit » montre l'argent à encaisser.",
+    "ar": "في الرئيسية، «مستحقاتك لدى الزبناء» تُظهر ما ينتظر التحصيل."
+   }
+  },
+  {
+   "img": {
+    "fr": "s2-2-fr.webp",
+    "ar": "s2-2-ar.webp"
+   },
+   "w": 585,
+   "h": 810,
+   "hotspot": {
+    "x": 32.9,
+    "y": 85.8,
+    "w": 14.8,
+    "h": 8.1,
+    "ar": {
+     "x": 49.1,
+     "y": 83.7,
+     "w": 22.1,
+     "h": 8.1
+    }
+   },
+   "caption": {
+    "fr": "Les clients en retard sont classés par montant. Appuyez sur Email.",
+    "ar": "الزبناء المتأخرون مرتبون حسب المبلغ. اضغط «بريد إلكتروني»."
+   }
+  },
+  {
+   "img": {
+    "fr": "s2-3-fr.webp",
+    "ar": "s2-3-ar.webp"
+   },
+   "w": 585,
+   "h": 930,
+   "hotspot": {
+    "x": 8.5,
+    "y": 89.1,
+    "w": 31.3,
+    "h": 7.1,
+    "ar": {
+     "x": 69.8,
+     "y": 90,
+     "w": 21.7,
+     "h": 7.1
+    }
+   },
+   "caption": {
+    "fr": "Le message de relance est prêt. Envoyez-le en un tap.",
+    "ar": "رسالة التذكير جاهزة. أرسلها بضغطة واحدة."
+   }
+  },
+  {
+   "img": {
+    "fr": "s2-4-fr.webp",
+    "ar": "s2-4-ar.webp"
+   },
+   "w": 585,
+   "h": 900,
+   "hotspot": {
+    "x": 6.2,
+    "y": 44.9,
+    "w": 44.3,
+    "h": 7.3,
+    "ar": {
+     "x": 72.4,
+     "y": 44.9,
+     "w": 21.5,
+     "h": 7.3
+    }
+   },
+   "caption": {
+    "fr": "Le client a payé ? Ouvrez sa facture, puis Enregistrer un paiement.",
+    "ar": "دفع الزبون؟ افتح فاتورته ثم اضغط «تسجيل أداء»."
+   }
+  },
+  {
+   "img": {
+    "fr": "s2-5-fr.webp",
+    "ar": "s2-5-ar.webp"
+   },
+   "w": 585,
+   "h": 705,
+   "hotspot": {
+    "x": 8.5,
+    "y": 79.9,
+    "w": 35.3,
+    "h": 9.4,
+    "ar": {
+     "x": 72.8,
+     "y": 81.1,
+     "w": 18.7,
+     "h": 9.4
+    }
+   },
+   "caption": {
+    "fr": "Vérifiez le montant et la date, puis créez le paiement.",
+    "ar": "راجع المبلغ والتاريخ ثم أنشئ الأداء."
+   }
+  },
+  {
+   "img": {
+    "fr": "s2-6-fr.webp",
+    "ar": "s2-6-ar.webp"
+   },
+   "w": 585,
+   "h": 1170,
+   "hotspot": {
+    "x": 55.1,
+    "y": 51.6,
+    "w": 38.5,
+    "h": 19.2,
+    "ar": {
+     "x": 6.4,
+     "y": 51.6,
+     "w": 38.5,
+     "h": 19.2
+    }
+   },
+   "caption": {
+    "fr": "Facture payée : le montant dû tombe à zéro.",
+    "ar": "الفاتورة مؤدّاة: المبلغ المستحق يصبح صفراً."
+   }
+  }
+ ]
+}
