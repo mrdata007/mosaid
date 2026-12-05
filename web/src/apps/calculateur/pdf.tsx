@@ -19,7 +19,7 @@ export function CalcPdfActions({ estimateId, hasQuote, canPrice }: { estimateId:
   const perms = usePermissions();
   const annex = hasQuote && perms.has('sales.view');
   if (!annex && !canPrice) return null;
-  const words = (key: string): CalcPdfLabels => ({ text: t(key), filed: t('pdf.filed'), denied: t('pdf.denied'), failed: t('pdf.failed') });
+  const words = (key: 'pdf.annex' | 'pdf.annexFr' | 'pdf.annexAr' | 'pdf.sheet'): CalcPdfLabels => ({ text: t(key), filed: t('pdf.filed'), denied: t('pdf.denied'), failed: t('pdf.failed') });
   return (
     <p className="o-calc-pdf">
       {annex && <CalcPdfButton estimateId={estimateId} kind="annex" labels={words('pdf.annex')} />}
