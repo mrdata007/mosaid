@@ -307,6 +307,7 @@
     "search": "Chercher un matériau ou une famille",
     "showEstimates": "Afficher les estimations",
     "estimatesWarning": "Une estimation n’est pas un prix relevé : vérifiez-la avant de l’utiliser.",
-    "unitHelp": "Seuls les prix dans l’unité de la ligne ({{unit}}) peuvent être utilisés."
+    "unitHelp": "Seuls les prix dans l’unité de la ligne ({{unit}}) peuvent être utilisés.",
+    "ttc": "TTC"
   }
 }

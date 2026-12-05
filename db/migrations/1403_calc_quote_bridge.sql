@@ -246,7 +246,10 @@ BEGIN
   ELSIF e.price_rounding > 0 THEN
     -- rounding applies to what the customer pays: the net after the remise (Fable M1)
     v_target := round(round(v_sum::numeric * (10000 - e.discount_bp) / 10000) / e.price_rounding) * e.price_rounding;
-    IF e.discount_bp > 0 THEN
+    IF v_target = 0 AND v_sum > 0 THEN
+      -- a job never rounds down to 0: below half a step the rounding is skipped (the price stays as computed)
+      v_target := NULL;
+    ELSIF e.discount_bp > 0 THEN
       v_target := round(v_target::numeric * 10000 / (10000 - e.discount_bp))::bigint;
     END IF;
   END IF;
