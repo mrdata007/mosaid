@@ -195,3 +195,121 @@
     gap: 0.6rem;
   }
 }
+
+/* Votre métier: big picture tiles, phone first (RTL follows the document direction). */
+.mo-industry {
+  display: grid;
+  gap: 0.75rem;
+  margin-block: 0.5rem;
+}
+
+.mo-industry__help,
+.mo-industry__saved {
+  margin: 0;
+}
+
+.mo-industry__tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr));
+  gap: 0.6rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.mo-industry__tile {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 0.4rem;
+  inline-size: 100%;
+  min-block-size: 6rem;
+  padding: 0.7rem 0.5rem;
+  border: 2px solid #e2dafa;
+  border-radius: 0.9rem;
+  background: #fff;
+  color: var(--onboarding-ink, #251d4d);
+  font: inherit;
+  font-weight: 650;
+  text-align: center;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.mo-industry__tile[aria-pressed='true'] {
+  border-color: #5b40b5;
+  background: #efebff;
+}
+
+.mo-industry__tile[data-suggested='true'] {
+  border-style: dashed;
+}
+
+.mo-industry__tile:focus-visible {
+  outline: 2px solid #5b40b5;
+  outline-offset: 3px;
+}
+
+.mo-industry__tile:disabled {
+  opacity: 0.6;
+}
+
+.mo-industry__picture {
+  display: grid;
+  place-items: center;
+  inline-size: 2.75rem;
+  block-size: 2.75rem;
+  border-radius: 0.8rem;
+  background: #e9e0ff;
+  color: #5133a3;
+}
+
+.mo-industry__svg {
+  inline-size: 1.6rem;
+  block-size: 1.6rem;
+}
+
+.mo-industry__tick {
+  position: absolute;
+  inset-block-start: 0.4rem;
+  inset-inline-end: 0.4rem;
+  display: grid;
+  place-items: center;
+  inline-size: 1.25rem;
+  block-size: 1.25rem;
+  border-radius: 50%;
+  background: #5b40b5;
+  color: #fff;
+}
+
+.mo-industry__tick svg {
+  inline-size: 0.8rem;
+  block-size: 0.8rem;
+}
+
+.mo-industry__suggestion,
+.mo-industry__primary,
+.mo-industry__detail {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.mo-industry__suggestion {
+  padding: 0.65rem 0.9rem;
+  border-radius: 0.6rem;
+  background: #efebff;
+}
+
+.mo-industry__detail input {
+  flex: 1 1 14rem;
+  min-block-size: 44px;
+}
+
+@media (width <= 34rem) {
+  .mo-industry__tiles {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

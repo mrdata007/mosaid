@@ -3,7 +3,7 @@ import { opPath, request } from '../api/client';
 import type { Transport } from '../api/transport';
 import { fetchGuideStatus, isStaleGuide, SESSION_PROOF_HEADER } from './eligibility';
 
-const STEP_KEYS = ['company', 'data', 'team', 'document', 'phone'] as const;
+const STEP_KEYS = ['industry', 'company', 'data', 'team', 'document', 'phone'] as const;
 const hides = new WeakMap<object, Promise<unknown>>();
 const sessionKeys = new WeakMap<object, number>();
 let nextSession = 0;

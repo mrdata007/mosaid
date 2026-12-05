@@ -96,6 +96,7 @@ export const companyRow = (over: Record<string, unknown> = {}) => ({
 
 export const companyPage = (over: Record<string, unknown> = {}) => ({
   ...companyRow(),
+  industries: [{ industry: 'menuiserie', primary: true }, { industry: 'peinture', primary: false }],
   planEvents: [{ at: '2026-11-01T10:00:00.000Z', fromState: 'trial', toState: 'trial', trialEndsOn: '2026-12-20', note: 'essai prolongé de 30 jours' }],
   people: [
     { userId: OWNER_ID, kind: 'owner', name: 'Karim Bennani', phoneMasked: '+2126••••••12' },

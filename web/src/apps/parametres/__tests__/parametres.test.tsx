@@ -9,7 +9,7 @@ import { companySetLegalDetails, enrolmentsList, LEGAL_FORMS, mePermissions, peo
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import { createQueryClient } from '../../../api/query';
 import { fixture, fixtureTransport, type FixtureEntry } from '../../../api/transport';
 import { SessionGate } from '../../../auth/SessionGate';
@@ -889,5 +889,106 @@ describe('company onboarding metadata', () => {
     expect(calls('company.set_onboarding').at(-1)?.input).toEqual({ logoFileId: null });
     expect(calls('company.set_legal_details')).toHaveLength(0);
     expect(screen.queryByRole('dialog', { name: 'Confirmez avec votre code PIN' })).not.toBeInTheDocument();
+  });
+});
+
+/** A phone: a 390 px wide screen for every width media query (jsdom has none: every query is false, a computer). */
+function atPhoneWidth(px = 390) {
+  const em = (v: string, unit: string) => (unit === 'em' || unit === 'rem' ? Number(v) * 16 : Number(v));
+  const test = (query: string) => {
+    const parts = [...query.matchAll(/\(\s*(?:(min|max)-)?width\s*(?::|(<=|>=|<|>))\s*([\d.]+)(em|rem|px)\s*\)/g)];
+    if (parts.length === 0) return false;
+    return parts.every(([, bound, op, v, unit]) => {
+      const limit = em(v!, unit!);
+      if (bound === 'min') return px >= limit;
+      if (bound === 'max') return px <= limit;
+      return op === '<' ? px < limit : op === '<=' ? px <= limit : op === '>' ? px > limit : px >= limit;
+    });
+  };
+  window.matchMedia = ((query: string) => ({
+    matches: test(query),
+    media: query,
+    onchange: null,
+    addEventListener: () => {},
+    removeEventListener: () => {},
+    addListener: () => {},
+    removeListener: () => {},
+    dispatchEvent: () => false,
+  })) as unknown as typeof window.matchMedia;
+  Object.defineProperty(window, 'innerWidth', { configurable: true, writable: true, value: px });
+}
+const desktopMatchMedia = window.matchMedia;
+const desktopWidth = window.innerWidth;
+afterEach(() => {
+  window.matchMedia = desktopMatchMedia;
+  Object.defineProperty(window, 'innerWidth', { configurable: true, writable: true, value: desktopWidth });
+});
+
+describe('company industry in Paramètres (1370)', () => {
+  it('edits the industry on the general tab: several tiles, one main, free text on Autre', async () => {
+    const { user, calls } = renderAt('/a/parametres/societes');
+    await user.click(await screen.findByRole('cell', { name: 'Atelier Démo' }));
+    const group = await screen.findByRole('group', { name: 'Activités' });
+    await user.click(within(group).getByRole('button', { name: 'Menuiserie' }));
+    await waitFor(() => expect(calls('company.set_industry').map((call) => call.input)).toEqual([{ industries: ['menuiserie'], primary: 'menuiserie' }]));
+    await waitFor(() => expect(within(group).getByRole('button', { name: 'Menuiserie' })).toHaveAttribute('aria-pressed', 'true'));
+    await user.click(within(group).getByRole('button', { name: 'Peinture' }));
+    await waitFor(() => expect(calls('company.set_industry').at(-1)?.input).toEqual({ industries: ['menuiserie', 'peinture'], primary: 'menuiserie' }));
+    await user.click(await screen.findByRole('button', { name: 'Peinture', pressed: false }));
+    await waitFor(() => expect(calls('company.set_industry').at(-1)?.input).toEqual({ industries: ['menuiserie', 'peinture'], primary: 'peinture' }));
+    await user.click(within(group).getByRole('button', { name: 'Autre' }));
+    const detail = await screen.findByRole('textbox', { name: /Précisez votre activité/ });
+    await user.type(detail, 'Marbrerie');
+    await user.click(screen.getByRole('button', { name: 'Enregistrer la précision' }));
+    await waitFor(() => expect(calls('company.set_industry').at(-1)?.input).toEqual({
+      industries: ['menuiserie', 'peinture', 'autre'], primary: 'peinture', detail: 'Marbrerie',
+    }));
+    await user.click(within(group).getByRole('button', { name: 'Menuiserie' }));
+    await waitFor(() => expect(calls('company.set_industry').at(-1)?.input).toMatchObject({ industries: ['peinture', 'autre'], primary: 'peinture' }));
+  });
+
+  it('on a 390 px phone: two tiles can be selected one after the other, both shown selected and both saved', async () => {
+    atPhoneWidth(390);
+    expect(window.matchMedia('(width < 48em)').matches).toBe(true);
+    const { user, calls } = renderAt('/a/parametres/societes');
+    await user.click(await screen.findByRole('cell', { name: 'Atelier Démo' }));
+    const group = await screen.findByRole('group', { name: 'Activités' });
+    const tile = (name: string) => within(group).getByRole('button', { name });
+    await user.click(tile('Menuiserie'));
+    await waitFor(() => expect(tile('Menuiserie')).toHaveAttribute('aria-pressed', 'true'));
+    await user.click(tile('Peinture'));
+    await waitFor(() => expect(tile('Peinture')).toHaveAttribute('aria-pressed', 'true'));
+    // both are still shown selected, the other tiles are not, and each tap was saved on top of the previous one
+    expect(tile('Menuiserie')).toHaveAttribute('aria-pressed', 'true');
+    expect(within(group).getAllByRole('button', { pressed: true }).map((b) => b.textContent)).toEqual(['Menuiserie', 'Peinture']);
+    expect(calls('company.set_industry').map((call) => call.input)).toEqual([
+      { industries: ['menuiserie'], primary: 'menuiserie' },
+      { industries: ['menuiserie', 'peinture'], primary: 'menuiserie' },
+    ]);
+    // the answer read back from the server also shows both (nothing only lives in the screen)
+    await waitFor(() => expect(calls('company.industry_get').length).toBeGreaterThan(1));
+    expect(tile('Menuiserie')).toHaveAttribute('aria-pressed', 'true');
+    expect(tile('Peinture')).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it('refuses invisible characters in the free text: the save button stays off', async () => {
+    const { user, calls } = renderAt('/a/parametres/societes');
+    await user.click(await screen.findByRole('cell', { name: 'Atelier Démo' }));
+    const group = await screen.findByRole('group', { name: 'Activités' });
+    await user.click(within(group).getByRole('button', { name: 'Autre' }));
+    const detail = await screen.findByRole('textbox', { name: /Précisez votre activité/ });
+    const saveDetail = screen.getByRole('button', { name: 'Enregistrer la précision' });
+    await user.click(detail);
+    await user.paste('Marb\u200Brerie');
+    expect(detail).toHaveAttribute('aria-invalid', 'true');
+    expect(saveDetail).toBeDisabled();
+    await user.clear(detail);
+    await user.paste('Marb\u202Ererie');
+    expect(saveDetail).toBeDisabled();
+    await user.clear(detail);
+    await user.paste('Marbrerie');
+    expect(detail).not.toHaveAttribute('aria-invalid');
+    expect(saveDetail).toBeEnabled();
+    expect(calls('company.set_industry').every((call) => !JSON.stringify(call.input).includes('\u200B'))).toBe(true);
   });
 });
