@@ -68,7 +68,7 @@ const MFG_COST_OPS = ['items.get', 'runs.get', 'stock.items', 'stock.moves'];
 const COST_SRC = /\b(?:item_costs|stock_movement_values|item_catalog_costs|stock_count_line_costs|value_centimes)\b/i;
 /** Project / tender cost functions: reaching one from a model op is a cost path by itself (its body is reviewed below if allowed). */
 const COST_FUNCS = ['app.project_cost_lines', 'app.chantier_costs_by_lot', 'app.estimate_product_cost', 'app.tender_line_costs'];
-/** The cost source views: leaves of the walk (named in COST_SRC; their readers are what the walk reports). */
+/** The cost source relations (stock_movement_values is a view; item_costs, item_catalog_costs, stock_count_line_costs are tables): leaves of the walk, named in COST_SRC; their readers are what the walk reports. */
 const COST_LEAVES = ['public.stock_movement_values', 'public.item_costs', 'public.item_catalog_costs', 'public.stock_count_line_costs'];
 const CALL = /(?<![\w.])(?:([a-z_][a-z0-9_]*)\s*\.\s*)?([a-z_][a-z0-9_]*)\s*\(/gi;
 
@@ -94,7 +94,11 @@ async function loadViews(q: Query, b: Bodies): Promise<Bodies> {
   const rows = await q<{ name: string; body: string }>(
     `SELECT schemaname || '.' || viewname AS name, definition AS body FROM pg_views WHERE schemaname = ANY ($1::text[])`, [SCHEMAS]);
   const out: Bodies = new Map(b);
-  for (const r of rows) out.set(r.name.toLowerCase(), { raw: lf(r.body), code: stripComments(lf(r.body)), view: true });
+  for (const r of rows) {
+    // A view must never replace a function body of the same name (it would hide the function from every walk).
+    expect(b.has(r.name.toLowerCase()), r.name).toBe(false);
+    out.set(r.name.toLowerCase(), { raw: lf(r.body), code: stripComments(lf(r.body)), view: true });
+  }
   return out;
 }
 
@@ -177,7 +181,7 @@ const unwalledOps = (ops: Record<string, string>): string[] => Object.entries(op
 
 /** Model-facing ops whose own SQL reads an item cost / value source without the manufactured-item wall (#281). */
 const unwalledCostOps = (ops: Record<string, string>): string[] => Object.entries(ops)
-  .filter(([, sql]) => { const code = stripComments(sql); return COST.test(code) && !MFG_WALL.test(code); })
+  .filter(([, sql]) => { const code = stripComments(sql); return COST_SRC.test(code) && !MFG_WALL.test(code); })
   .map(([n]) => n).sort();
 
 const modelOps = (): Record<string, string> => {
@@ -286,9 +290,10 @@ describe('#281 a manufactured item\'s cost / value (it carries its runs\' labour
     expect(unwalledCostOps({
       'probe.value': `SELECT json_build_object('valueCentimes', ic.total_value_centimes) AS v FROM public.item_costs ic -- app.ai_cost_hidden_items()`,
       'probe.move': 'SELECT v.value_centimes FROM public.stock_movement_values v',
+      'probe.count': 'SELECT k.unit_cost_centimes FROM public.stock_count_line_costs k',
       'probe.ok': `SELECT ic.total_value_centimes FROM public.item_costs ic
                     WHERE NOT EXISTS (SELECT 1 FROM app.ai_cost_hidden_items() x WHERE x = ic.item_id)`,
-    })).toEqual(['probe.move', 'probe.value']);
+    })).toEqual(['probe.count', 'probe.move', 'probe.value']);
   });
 });
 

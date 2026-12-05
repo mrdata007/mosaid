@@ -148,8 +148,10 @@ describe('#344 connector device (no marker: the second layer)', () => {
     expect(await walled(conn(), false, null as unknown as string)).toBe(false);
   });
 
-  it('no figure of the SCREW alerts reaches a connector device, whatever it can list (it may see none at all)', async () => {
+  it('a connector device sees no A4_stock alert (stock.correct is not connector-safe); nothing of SCREW leaks', async () => {
     const page = await list(conn(), false, null);
+    // If a change ever makes A4 visible to connectors, this fails and forces a real projection test for that layer.
+    expect(page.rows.filter((r) => r.rule === 'A4_stock')).toEqual([]);
     for (const r of page.rows.filter((x) => x.itemId === cat.screw)) {
       expect(r.amountCentimes ?? null).toBeNull();
       expect(r.metrics.lossValueCentimes).toBeUndefined();
