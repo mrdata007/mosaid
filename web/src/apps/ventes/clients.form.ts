@@ -17,6 +17,7 @@ import { CustomerCreditPanel } from './wholesale/CustomerCreditPanel';
 import { CustomerHoldAction, CustomerHoldLabel, CustomerHoldNotice } from './wholesale/CreditHold';
 import { CustomerSalesPanel } from './wholesale/CustomerSalesPanel';
 import { INVOICE_PATH, listWith, NEEDS, ORDER_PATH, PROJECT_LIST_PATH, QUOTE_PATH } from './links';
+import { normalizeNumberText } from '../../views/form/parse';
 
 export type Customer = NonNullable<OpOutput<typeof customersGet>>;
 
@@ -102,7 +103,7 @@ export function createInput(d: CustomerDraft) {
     if (v !== '') legal[k] = v;
   }
   if (d.kind === 'company' && !legal.legalName && name !== '') legal.legalName = name;
-  if (d.paymentTermsDays.trim() !== '') legal.paymentTermsDays = Number(d.paymentTermsDays.trim());
+  if (d.paymentTermsDays.trim() !== '') legal.paymentTermsDays = Number(normalizeNumberText(d.paymentTermsDays));
   return { name, legal };
 }
 
@@ -129,7 +130,7 @@ export function customerSmartButtons(r: Customer): SmartButton[] {
   ];
 }
 const text = (s: string): string | null => (s.trim() === '' ? null : s.trim());
-const days = (s: string): number | null => (s.trim() === '' ? null : Number(s.trim()));
+const days = (s: string): number | null => (s.trim() === '' ? null : Number(normalizeNumberText(s)));
 
 /** Only the keys that changed (customers.update: an absent key = unchanged; a legal change opens a check). */
 export function changedFields(d: CustomerDraft, rec: Customer) {
@@ -200,7 +201,7 @@ export const CLIENT_FORM: FormDef<Customer, CustomerDraft> = {
     const e: Record<string, 'required' | 'invalidNumber'> = legalIdErrors(d, rec);
     if (!d.name.trim()) e.name = 'required';
     const n = d.paymentTermsDays.trim();
-    if (n !== '' && !/^\d{1,4}$/.test(n)) e.paymentTermsDays = 'invalidNumber';
+    if (n !== '' && !/^\d{1,4}$/.test(normalizeNumberText(n))) e.paymentTermsDays = 'invalidNumber';
     return e;
   },
   async save(client, d, rec) {

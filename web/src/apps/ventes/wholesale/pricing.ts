@@ -6,7 +6,7 @@
 // server judges the net against its own proposal and the person's limit (discount_over_limit).
 import { pricesForLine, type OpOutput, type SalesPriceSource } from '@erp/contract';
 import type { ApiClient } from '../../../api/client';
-import { moneyInput, parseMoney, parseQty } from '../../../views/form/parse';
+import { moneyInput, parseMoney, parseQty, normalizeNumberText } from '../../../views/form/parse';
 
 export type Proposal = OpOutput<typeof pricesForLine>['lines'][number];
 export const proposalPriceSource = (p: Proposal): SalesPriceSource => p.source === 'rule' ? 'rule' : 'catalog';
@@ -201,7 +201,7 @@ export function liveQuoteTotals(
 
 /** "10" / "12,5" / "12.25" -> basis points (1000 = 10 %); '' -> null; anything else (or > 100 %) -> 'invalid'. */
 export function parsePercentBp(text: string): number | null | 'invalid' {
-  const s = text.replace(/[\s  %]/g, '').replace(',', '.');
+  const s = normalizeNumberText(text.replace('%', '')).replace(',', '.');
   if (s === '') return null;
   if (!/^\d{1,3}(\.\d{1,2})?$/.test(s)) return 'invalid';
   const [i, f = ''] = s.split('.');

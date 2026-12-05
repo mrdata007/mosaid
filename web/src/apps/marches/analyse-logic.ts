@@ -5,7 +5,7 @@
 // text, typed as jj/mm/aaaa and turned into that text (views/form/parse). Amounts TTC unless the row says HT.
 import type { marchesRecoHistoryList, marchesRecoHistorySave, marchesRecoPatterns, marchesRecoPricePosition, OpInput, OpOutput } from '@erp/contract';
 import { formatNumber2 } from '../../i18n/format';
-import { dateText, parseDateText, parseMoney } from '../../views/form/parse';
+import { dateText, parseDateText, parseMoney, normalizeNumberText } from '../../views/form/parse';
 import { mt } from './ui';
 
 export type Patterns = OpOutput<typeof marchesRecoPatterns>;
@@ -151,7 +151,7 @@ export function historyFields(d: HistoryDraft): { ok: true; fields: HistoryField
   if (winner === 'invalid') errors.push('winner');
   let rank: number | null = null;
   if (d.rank.trim()) {
-    rank = /^\d{1,3}$/.test(d.rank.trim()) ? Number(d.rank.trim()) : NaN;
+    rank = /^\d{1,3}$/.test(normalizeNumberText(d.rank)) ? Number(normalizeNumberText(d.rank)) : NaN;
     if (!Number.isInteger(rank) || rank < 1 || rank > 999 || (d.result === 'gagne' && rank !== 1)) errors.push('rank');
   }
   if (errors.length) return { ok: false, errors };

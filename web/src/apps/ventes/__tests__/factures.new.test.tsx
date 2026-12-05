@@ -70,6 +70,18 @@ describe('free-form draft: the request (pure)', () => {
     expect('input' in p && p.input.lines[0]).not.toHaveProperty('salesOrderLineId');
   });
 
+  it('#350: Arabic-Indic numerals typed in an Arabic session make the same request as 2 and 12,50', () => {
+    const arabic = planNewInvoice(CUSTOMER.id, NO_DATES, [line({ qty: '\u0662', price: '\u0661\u0662\u066b\u0665\u0660' })]);
+    const western = planNewInvoice(CUSTOMER.id, NO_DATES, [line({ qty: '2', price: '12,50' })]);
+    expect(arabic).toEqual(western);
+    expect('input' in arabic && arabic.input.lines).toEqual([{ description: 'Pose sur chantier', qty: 2, unitPriceCentimes: 1250, vatRateBp: 2000 }]);
+    // Persian digits, the Arabic thousands mark and a mixed entry read the same way; an Arabic decimal with 3 digits is still refused
+    const p = planNewInvoice(CUSTOMER.id, NO_DATES, [line({ qty: '\u06f1\u066b\u06f5', price: '\u0661\u066c\u0662\u0663\u0664\u066b\u0665' })]);
+    expect('input' in p && p.input.lines[0]).toMatchObject({ qty: 1.5, unitPriceCentimes: 123450 });
+    expect(planNewInvoice(CUSTOMER.id, NO_DATES, [line({ price: '\u0661\u0662\u066b\u0665\u0660\u0660' })])).toEqual({ error: 'price' });
+    expect(planNewInvoice(CUSTOMER.id, NO_DATES, [line({ qty: '\u0660' })])).toEqual({ error: 'qty' });
+  });
+
   it('says why nothing is sent: customer, lines, description, quantity, price, rate, dates', () => {
     expect(planNewInvoice(null, NO_DATES, [line()])).toEqual({ error: 'customer' });
     expect(planNewInvoice(CUSTOMER.id, NO_DATES, [])).toEqual({ error: 'noLines' });
@@ -308,6 +320,22 @@ describe('Nouveau on Factures clients (dialog)', () => {
     expect(calls('invoices.post')).toHaveLength(0);
     expect(await screen.findByRole('heading', { level: 1, name: 'Brouillon' })).toBeInTheDocument();
     expect(screen.getByText(CUSTOMER.name)).toBeInTheDocument();
+  });
+
+  it('#350: Arabic-Indic numerals (quantity ٢, price ١٢٫٥٠) make the same draft as 2 and 12,50; totals 25.00 / 5.00 / 30.00', async () => {
+    const { user, router, calls } = renderAt('/a/ventes/factures');
+    const dialog = await openAndFill(user, { qty: '٢', price: '١٢٫٥٠' });
+    await user.click(within(dialog).getByRole('button', { name: 'Créer la facture brouillon' }));
+    await waitFor(() => expect(router.state.location.pathname).toMatch(/^\/a\/ventes\/factures\/0{8}-0000-4000-8002-/));
+    const sent = calls(invoicesCreate.name);
+    expect(sent).toHaveLength(1);
+    expect(sent[0]!.lines).toEqual([{ description: 'Pose sur chantier', qty: 2, unitPriceCentimes: 1250, vatRateBp: 2000 }]);
+    // 2 x 12.50 = 25.00 before VAT; 20 % = 5.00; 30.00 with VAT
+    const lines = sent[0]!.lines as { qty: number; unitPriceCentimes: number; vatRateBp: number }[];
+    const ht = lines.reduce((n, l) => n + l.qty * l.unitPriceCentimes, 0);
+    const vat = lines.reduce((n, l) => n + (l.qty * l.unitPriceCentimes * l.vatRateBp) / 10000, 0);
+    expect([ht, vat, ht + vat]).toEqual([2500, 500, 3000]);
+    expect(await screen.findByRole('heading', { level: 1, name: 'Brouillon' })).toBeInTheDocument();
   });
 
   it('nothing is sent while a field is not valid; the reason is said', async () => {

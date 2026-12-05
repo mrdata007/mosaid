@@ -3,7 +3,7 @@
 import type { OpInput } from '@erp/contract';
 import type { opportunitiesList } from '@erp/contract';
 import { i18n } from '../../i18n';
-import { moneyInput, parseMoney } from '../../views/form/parse';
+import { moneyInput, parseMoney, normalizeNumberText } from '../../views/form/parse';
 import type { ListQueryLike } from '../../views/search/model';
 import type { LabelKey } from '../registry';
 
@@ -55,7 +55,7 @@ export function bpText(bp: number): string {
   return Number.isInteger(v) ? String(v) : String(v).replace('.', ',');
 }
 export function parseBp(text: string): number {
-  const t = text.trim().replace(',', '.');
+  const t = normalizeNumberText(text).replace(',', '.');
   if (t === '') return 0;
   if (!/^\d{1,3}(\.\d{1,2})?$/.test(t)) return Number.NaN;
   const bp = Math.round(Number(t) * 100);

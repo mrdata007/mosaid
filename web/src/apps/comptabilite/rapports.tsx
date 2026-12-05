@@ -30,6 +30,7 @@ import '../../views/form/form.css';
 import '../../views/form/formbar.css';
 import '../../views/list/list.css';
 import './portfolio.css';
+import { normalizeNumberText } from '../../views/form/parse';
 
 const k = (s: string) => `compta:rapports.${s}` as LabelKey;
 export type AgingRow = OpOutput<typeof receivablesAging>[number];
@@ -144,7 +145,7 @@ export function shiftMonth(p: Period, by: -1 | 1): Period {
 
 /** A typed year: four digits within the op's years, else null (the shown period is kept). */
 export function parseYear(text: string): number | null {
-  const t = text.trim();
+  const t = normalizeNumberText(text);
   if (!/^\d{4}$/.test(t)) return null;
   const y = Number(t);
   return y >= YEAR_MIN && y <= YEAR_MAX ? y : null;

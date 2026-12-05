@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { dateText, moneyInput, parseDateText, parseMoney, parseQty, qtyInput } from '../parse';
+import { dateText, moneyInput, normalizeNumberText, parseDateText, parseMoney, parseQty, qtyInput } from '../parse';
 
 describe('parseMoney', () => {
   it.each([
@@ -70,5 +70,52 @@ describe('dates (dd/mm/yyyy shown, ISO kept)', () => {
   it('ISO -> dd/mm/yyyy, empty for nothing', () => {
     expect(dateText('2026-12-16')).toBe('16/12/2026');
     expect(dateText(null)).toBe('');
+  });
+});
+
+// #350: an Arabic keyboard types Arabic-Indic digits and the Arabic decimal / thousands marks
+describe('normalizeNumberText', () => {
+  it.each([
+    ['\u0662', '2'],
+    ['\u0661\u0662\u066b\u0665\u0660', '12.50'],
+    ['\u0661\u066c\u0662\u0663\u0664\u066b\u0665', '1234.5'],
+    ['\u06f1\u06f2', '12'],
+    ['1\u0662', '12'],
+    ['1 234,5', '1234,5'],
+    ['12.50', '12.50'],
+  ])('%s -> %s', (text, out) => {
+    expect(normalizeNumberText(text)).toBe(out);
+  });
+  it('puts the Arabic decimal mark where asked', () => {
+    expect(normalizeNumberText('\u0661\u066b\u0665', ',')).toBe('1,5');
+  });
+});
+
+describe('Arabic-Indic numerals in parseMoney / parseQty (#350)', () => {
+  it.each([
+    ['\u0662', 200],
+    ['\u0661\u0662\u066b\u0665\u0660', 1250],
+    ['\u0661\u066c\u0662\u0663\u0664\u066b\u0665', 123450],
+    ['\u06f1\u06f2', 1200],
+    ['1\u0662', 1200],
+    ['\u0661\u0662\u066b\u0665\u0660 DH', 1250],
+  ])('money %s -> %i', (text, centimes) => {
+    expect(parseMoney(text)).toBe(centimes);
+  });
+  it.each(['\u0661\u0662\u066b\u0663\u0664\u0665', '\u0661\u0662\u066b\u0665\u0660\u0660'])('money refuses 3 Arabic decimals %j', (text) => {
+    expect(parseMoney(text)).toBeNull();
+  });
+  it.each([
+    ['\u0662', 2],
+    ['\u0661\u066b\u0665', 1.5],
+    ['\u0661\u0662\u066b\u0665\u0660', 12.5],
+    ['\u0661\u066c\u0662\u0663\u0664\u066b\u0665', 1234.5],
+    ['1\u0662', 12],
+  ])('qty %s -> %d', (text, n) => {
+    expect(parseQty(text)).toBe(n);
+  });
+  it('keeps refusing what was refused', () => {
+    expect(parseQty('\u0661\u066b')).toBeNull();
+    expect(parseQty('x\u0662')).toBeNull();
   });
 });

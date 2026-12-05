@@ -24,6 +24,7 @@ import {
   CUSTOMER_OPEN_ITEMS_IMPORT_META,
   fold,
   normalizeIce,
+  normalizeNumberText,
   parseDate,
   parseMoney,
   SUPPLIER_OPEN_ITEMS_IMPORT_META,
@@ -105,7 +106,7 @@ export function openingTotalNote(total: number | null | undefined, expected: num
 function openingAmount(cell: ImportCell) {
   const ordinary = parseMoney(cell);
   if (ordinary.ok || (typeof cell !== 'number' && typeof cell !== 'string')) return ordinary;
-  const m = /^(-?)(\d+)[.,](\d{3,})$/.exec(String(cell).trim());
+  const m = /^(-?)(\d+)[.,](\d{3,})$/.exec(normalizeNumberText(String(cell)).trim());
   if (!m) return ordinary;
   const units = m[2]!;
   const fraction = m[3]!;

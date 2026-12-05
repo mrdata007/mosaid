@@ -2,12 +2,25 @@
 // spaces or dots between thousands; comma or dot before decimals). No arithmetic on amounts besides
 // reading the digits: centimes are built from the integer and decimal digits as strings.
 
+/**
+ * What a person typed in a number field -> plain ASCII: Arabic-Indic (U+0660-0669) and Eastern Arabic/Persian
+ * (U+06F0-06F9) digits become 0-9, the Arabic decimal separator U+066B becomes `decimal` (default "."), the Arabic
+ * thousands separator U+066C, spaces and no-break spaces are dropped. Everything else is left alone, so the
+ * caller's own validation (signs, decimals, letters) stays in charge. Every numeric entry goes through this (#350).
+ */
+export function normalizeNumberText(text: string, decimal: '.' | ',' = '.'): string {
+  return text
+    .replace(/[٠-٩۰-۹]/g, (c) => String(c.charCodeAt(0) & 0xf))
+    .replace(/٫/g, decimal)
+    .replace(/[٬\s  ]/g, '');
+}
+
 /** Currency labels a person may type after an amount, any case (plan W10c): DH, MAD, dhs, or nothing. */
 const CURRENCY_SUFFIX = /(?:dhs|dh|mad)$/i;
 
 /** "1 234,5" -> 123450 centimes; null when it is not an amount (more than 2 decimals, letters, sign). */
 export function parseMoney(text: string): number | null {
-  const s = text.replace(/[\s  ]/g, '').replace(CURRENCY_SUFFIX, '');
+  const s = normalizeNumberText(text, ',').replace(CURRENCY_SUFFIX, '');
   if (s === '') return null;
   const m = /^(\d{1,3}(?:\.\d{3})+|\d+)(?:[,.](\d{1,2}))?$/.exec(s);
   if (!m) return null;
@@ -26,7 +39,7 @@ export function moneyInput(centimes: number): string {
 
 /** "1,5" or "1.5" -> 1.5; null when not a number. Quantities only (the database rounds to 3 decimals). */
 export function parseQty(text: string): number | null {
-  const s = text.replace(/[\s  ]/g, '').replace(',', '.');
+  const s = normalizeNumberText(text).replace(',', '.');
   if (!/^-?\d+(\.\d+)?$/.test(s)) return null;
   const n = Number(s);
   return Number.isFinite(n) ? n : null;

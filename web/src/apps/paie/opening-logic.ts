@@ -3,7 +3,7 @@
 // form), the person a CSV line names (CIN or CNSS number), and the refusals in this screen's words.
 import { OPENING_CSV_COLUMNS, openingYtdProblem, type OpeningYtdFigures, type OpeningYtdPerson } from '@erp/contract';
 import { ApiFailure } from '../../api/errors';
-import { moneyInput, parseMoney } from '../../views/form/parse';
+import { moneyInput, parseMoney, normalizeNumberText } from '../../views/form/parse';
 
 /** The form's fields, in its order (amounts in dirhams as typed; months and days as whole numbers). */
 export const OPENING_FIELDS = ['monthsPaid', 'grossCentimes', 'grossTaxableCentimes', 'fraisProCentimes', 'netTaxableCentimes', 'irCentimes',
@@ -41,7 +41,7 @@ export function figuresOf(form: OpeningForm): FiguresResult {
   const bad: OpeningField[] = [];
   const v = {} as Record<OpeningField, number>;
   for (const f of OPENING_FIELDS) {
-    const text = form[f].trim();
+    const text = normalizeNumberText(form[f]);
     if (text === '' && OPTIONAL.includes(f)) {
       v[f] = 0;
       continue;

@@ -17,6 +17,7 @@ import { Dialog } from '../../views/dialog/Dialog';
 import type { SelectionDialogProps } from '../../views/list/types';
 import type { LabelKey } from '../registry';
 import { ALLOWED_RATES_2026, isRetiredRate, todayMorocco, VAT_2026_START } from '../vat-rates-2026';
+import { normalizeNumberText } from '../../views/form/parse';
 
 type Rate = OpOutput<typeof vatRates>[number];
 const k = (s: string) => `compta:parametres.taxes.${s}` as LabelKey;
@@ -27,7 +28,7 @@ export const pct = (bp: number) => `${new Intl.NumberFormat('fr-FR', { maximumFr
 
 /** "20", "5,5", "5.50", "7 %" -> basis points (2000, 550, 550, 700); null when not a rate 0..100 with 2 decimals at most. */
 export function parseRatePercent(text: string): number | null {
-  const s = text.replace(/[\s  ]/g, '').replace(/%$/, '');
+  const s = normalizeNumberText(text).replace(/%$/, '');
   const m = /^(\d{1,3})(?:[,.](\d{1,2}))?$/.exec(s);
   if (!m) return null;
   const bp = Number(m[1]) * 100 + Number((m[2] ?? '').padEnd(2, '0'));

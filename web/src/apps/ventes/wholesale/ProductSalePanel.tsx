@@ -19,6 +19,7 @@ import { wholesaleError } from './errors';
 import { useItemPackaging } from './lines';
 import { barcodesInput, factorText, isBarcode, packagingName, packagingsInput, type ItemPackaging, type PackagingRow } from './packaging';
 import './wholesale.css';
+import { normalizeNumberText } from '../../../views/form/parse';
 
 const k = (s: string) => `ventes:wholesale.product.${s}` as LabelKey;
 
@@ -186,7 +187,7 @@ function Weight({ pack, canEdit, busy, onSave }: { pack: ItemPackaging; canEdit:
   const label = useLabel();
   const [text, setText] = useState<string | null>(null);
   const shown = text ?? (pack.weightGrams === null ? '' : String(pack.weightGrams));
-  const grams = shown.trim() === '' ? null : /^\d{1,10}$/.test(shown.trim()) ? Number(shown.trim()) : 'invalid';
+  const grams = shown.trim() === '' ? null : /^\d{1,10}$/.test(normalizeNumberText(shown)) ? Number(normalizeNumberText(shown)) : 'invalid';
   return (
     <div className="o-wholesale-form" style={{ marginTop: 16 }}>
       <label className="o-field__label" htmlFor="o-weight">
@@ -224,8 +225,8 @@ function PackagingDialog({ pack, row, busy, onClose, onSave }: { pack: ItemPacka
   const [name, setName] = useState(row?.label ?? '');
   const [forSale, setForSale] = useState(row?.forSale ?? true);
   const [forPurchase, setForPurchase] = useState(row?.forPurchase ?? true);
-  const f = Number(factor.trim().replace(',', '.'));
-  const factorOk = /^\d+([.,]\d{1,6})?$/.test(factor.trim()) && f > 0;
+  const f = Number(normalizeNumberText(factor).replace(',', '.'));
+  const factorOk = /^\d+([.,]\d{1,6})?$/.test(normalizeNumberText(factor)) && f > 0;
   const ok = unitId !== '' && factorOk;
   return (
     <Dialog

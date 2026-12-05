@@ -3,6 +3,18 @@
 // Money is integer centimes (MAD); never summed as floats.
 import type { ImportCell } from './cells.js';
 
+/**
+ * A number typed or pasted by someone with an Arabic keyboard -> plain ASCII (#350): Arabic-Indic (U+0660-0669)
+ * and Eastern Arabic/Persian (U+06F0-06F9) digits become 0-9, the Arabic decimal mark U+066B becomes `decimal`,
+ * the Arabic thousands mark U+066C is dropped. Other text is left alone. Names and codes are never passed here.
+ */
+export function normalizeNumberText(s: string, decimal: '.' | ',' = '.'): string {
+  return s
+    .replace(/[\u0660-\u0669\u06F0-\u06F9]/g, (c) => String(c.charCodeAt(0) & 0xf))
+    .replace(/\u066B/g, decimal)
+    .replace(/\u066C/g, '');
+}
+
 /** What the value parsers accept: an import cell, or a Date (older readers, tests). */
 export type ValueCell = ImportCell | Date;
 
@@ -36,7 +48,7 @@ export function parseMoney(v: ValueCell): MoneyResult {
     if (Math.abs(v * 100 - c) > 1e-6 || !Number.isSafeInteger(c)) return { ok: false, reason: 'more_than_2_decimals' };
     return { ok: true, centimes: c === 0 ? 0 : c };
   }
-  let s = v.replace(SPACES, '');
+  let s = normalizeNumberText(v, ',').replace(SPACES, '');
   let neg = false;
   if (/^\(.*\)$/.test(s)) {
     neg = true;

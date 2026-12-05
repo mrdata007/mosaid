@@ -25,6 +25,7 @@ import { usePermissions } from '../../../shell/context';
 import { formatDateValue } from '../../../views/list/widgets';
 import { Empty, ErrorState, Loading } from '../../../views/states/states';
 import './cash-forecast.css';
+import { normalizeNumberText } from '../../../views/form/parse';
 
 type HorizonKey = 'monthEnd' | 'd30' | 'd60' | 'd90';
 type TabKey = 'forecast' | 'recurring';
@@ -214,7 +215,7 @@ function groupByDate(lines: readonly CashForecastLineItem[]): { date: string; it
 }
 
 function parseDirhamToCentimes(raw: string): number | null {
-  const cleaned = raw.trim().replace(/\s+/g, '').replace(',', '.');
+  const cleaned = normalizeNumberText(raw).replace(',', '.');
   if (!/^\d+(\.\d{1,2})?$/.test(cleaned)) return null;
   const val = Math.round(Number(cleaned) * 100);
   if (!Number.isSafeInteger(val) || val <= 0) return null;
@@ -287,7 +288,7 @@ function RecurringTab({ onChanged }: { onChanged: () => void }) {
   const onSubmit = (e: FormEvent) => {
     e.preventDefault();
     const centimes = parseDirhamToCentimes(amountDh);
-    const day = Number.parseInt(dayOfMonth, 10);
+    const day = Number.parseInt(normalizeNumberText(dayOfMonth), 10);
     if (!label.trim() || centimes === null || !Number.isInteger(day) || day < 1 || day > 31 || !startOn) {
       setFormError(true);
       return;
@@ -400,9 +401,8 @@ function RecurringTab({ onChanged }: { onChanged: () => void }) {
               <label htmlFor="cf-day">{t('cashForecast.recurring.dayOfMonth')}</label>
               <input
                 id="cf-day"
-                type="number"
-                min={1}
-                max={31}
+                type="text"
+                inputMode="numeric"
                 dir="ltr"
                 value={dayOfMonth}
                 onChange={(e) => setDayOfMonth(e.currentTarget.value)}

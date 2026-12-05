@@ -29,7 +29,7 @@ import { usePermissions } from '../../shell/context';
 import { Dialog } from '../../views/dialog/Dialog';
 import { DateInput } from '../../views/form/DateInput';
 import { MonthInput } from '../../views/form/MonthInput';
-import { moneyInput, parseMoney } from '../../views/form/parse';
+import { moneyInput, parseMoney, normalizeNumberText } from '../../views/form/parse';
 import { Empty, ErrorState, Loading, useToast } from '../../views/states/states';
 import type { Employee } from './logic';
 
@@ -104,9 +104,9 @@ export interface FactsDraft {
 
 export function factsInput(employeeId: string, d: FactsDraft, clientEventId: string): FactsInput | DraftError {
   if (!/^\d{4}-\d{2}$/.test(d.month) || !d.dependents.trim()) return 'pay.errors.required';
-  if (!/^\d{1,2}$/.test(d.dependents.trim()) || Number(d.dependents) > 20) return 'pay.errors.dependentsInvalid';
+  if (!/^\d{1,2}$/.test(normalizeNumberText(d.dependents)) || Number(normalizeNumberText(d.dependents)) > 20) return 'pay.errors.dependentsInvalid';
   return {
-    clientEventId, employeeId, validFrom: `${d.month}-01`, dependents: Number(d.dependents), maritalStatus: d.maritalStatus,
+    clientEventId, employeeId, validFrom: `${d.month}-01`, dependents: Number(normalizeNumberText(d.dependents)), maritalStatus: d.maritalStatus,
     address: d.address.trim() || null, payMethod: d.payMethod,
   };
 }

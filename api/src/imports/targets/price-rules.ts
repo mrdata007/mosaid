@@ -20,7 +20,7 @@
 // "exists" then "already_imported": 0 changes either way.
 // File: the same article + unit + minimum + period twice -> duplicate_in_file.
 import { createHash } from 'node:crypto';
-import { cellText, fold, parseDate, parseMoney, PRICE_RULES_IMPORT_META, z, type ImportCell } from '@erp/contract';
+import { cellText, fold, normalizeNumberText, parseDate, parseMoney, PRICE_RULES_IMPORT_META, z, type ImportCell } from '@erp/contract';
 import { ApiError } from '../../errors.js';
 import type { ImportIssue, ImportTarget, LookupContext, ParsedLine } from './types.js';
 
@@ -77,7 +77,7 @@ export function parseDecimal(v: ImportCell, decimals: number): number | null {
     const scaled = v * 10 ** decimals;
     return Math.abs(scaled - Math.round(scaled)) > 1e-6 ? null : Math.round(scaled) / 10 ** decimals;
   }
-  const s = v.replace(/[\s  %]/g, '');
+  const s = normalizeNumberText(v).replace(/[\s  %]/g, '');
   const m = /^(-?\d+)(?:[.,](\d+))?$/.exec(s);
   if (!m || (m[2] ?? '').length > decimals) return null;
   return Number(`${m[1]}.${m[2] ?? '0'}`);

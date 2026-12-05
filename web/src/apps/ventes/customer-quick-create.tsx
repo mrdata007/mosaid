@@ -17,6 +17,7 @@ import { Dialog } from '../../views/dialog/Dialog';
 import type { Many2OneSource, Option } from '../../views/form/types';
 import { useToast } from '../../views/states/states';
 import { createInput, invoiceNeedText, legalIdErrors, legalIdFieldHint, type CustomerDraft } from './clients.form';
+import { normalizeNumberText } from '../../views/form/parse';
 
 const blank = (name: string): CustomerDraft => ({
   isNew: true,
@@ -39,7 +40,7 @@ export function quickCreateProblems(d: CustomerDraft): string[] {
   const out: string[] = [];
   if (!d.name.trim()) out.push('name');
   if (d.kind === 'company') for (const k of Object.keys(legalIdErrors(d))) out.push(k);
-  const n = d.paymentTermsDays.trim();
+  const n = normalizeNumberText(d.paymentTermsDays);
   if (n !== '' && !/^\d{1,4}$/.test(n)) out.push('paymentTermsDays');
   return out;
 }

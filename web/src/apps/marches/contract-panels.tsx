@@ -27,7 +27,7 @@ import { useApiClient, useOp } from '../../api/query';
 import { Money } from '../../i18n/Money';
 import { useLabel, usePermissions } from '../../shell/context';
 import { Dialog } from '../../views/dialog/Dialog';
-import { dateText, parseDateText, parseMoney } from '../../views/form/parse';
+import { dateText, normalizeNumberText, parseDateText, parseMoney } from '../../views/form/parse';
 import { Empty, ErrorState, Loading } from '../../views/states/states';
 import { CONTRACT_GUARANTEE_KINDS, DECOMPTE_KINDS, decompteNoKey, hasPaymentClock, parseDays, qtyText, SERVICE_ORDER_KINDS, type ClientKind, type Contract } from './contract-logic';
 import { withTenderEvent } from './events';
@@ -623,7 +623,8 @@ function AmendmentDialog({ rec, onClose }: { rec: Contract; onClose: () => void 
     const parsedHt = f.ht.trim() ? parseSignedMoney(f.ht) : 0;
     const ht = parsedHt === 0 ? 0 : parsedHt;
     const rate = f.rate === '' ? null : Number(f.rate);
-    const dm = /^-?\d{1,5}$/.test(f.days.trim()) ? Number(f.days.trim()) : null;
+    const daysText = normalizeNumberText(f.days);
+    const dm = /^-?\d{1,5}$/.test(daysText) ? Number(daysText) : null;
     const b: typeof bad = {};
     if (!f.reason.trim()) b.reason = true;
     if (ht === null) b.ht = true;

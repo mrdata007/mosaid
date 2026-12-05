@@ -4,7 +4,7 @@
 // arithmetic is on quantities typed by a person (an attachement's cumulative = earlier cumulative + this period,
 // rounded to the database's 3 decimals) and on rates typed as text (percent -> basis points from the digits).
 import type { OpOutput, contractsGet, decomptesGet, attachementsGet, publicPaymentsList } from '@erp/contract';
-import { parseMoney, parseQty } from '../../views/form/parse';
+import { parseMoney, parseQty, normalizeNumberText } from '../../views/form/parse';
 import { rateText } from './logic';
 
 export type Contract = NonNullable<OpOutput<typeof contractsGet>>;
@@ -96,7 +96,7 @@ export function qtyCum(previous: number, period: number): number {
 export function parseLineQty(text: string, emptyIsZero = true): number | null | 'invalid' {
   if (text.trim() === '') return emptyIsZero ? 0 : null;
   const n = parseQty(text);
-  if (n === null || n < 0 || !/^\d+([.,]\d{1,3})?$/.test(text.replace(/[\s  ]/g, ''))) return 'invalid';
+  if (n === null || n < 0 || !/^\d+([.,]\d{1,3})?$/.test(normalizeNumberText(text))) return 'invalid';
   return n;
 }
 
@@ -127,7 +127,7 @@ export function parsePerMille(text: string): number | null | 'invalid' {
 
 /** A whole number of days typed ('' -> null). */
 export function parseDays(text: string, max = 36_500): number | null | 'invalid' {
-  const s = text.replace(/[\s  ]/g, '');
+  const s = normalizeNumberText(text);
   if (s === '') return null;
   if (!/^\d{1,6}$/.test(s)) return 'invalid';
   const n = Number(s);

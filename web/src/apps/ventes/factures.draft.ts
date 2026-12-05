@@ -18,7 +18,7 @@
 import { invoicesCreate, QTY_MAX, type invoicesGet, type invoicesUpdate, type OpInput, type OpOutput } from '@erp/contract';
 import type { ApiClient } from '../../api/client';
 import { ApiFailure } from '../../api/errors';
-import { parseMoney, parseQty } from '../../views/form/parse';
+import { parseMoney, parseQty, normalizeNumberText } from '../../views/form/parse';
 
 type Invoice = NonNullable<OpOutput<typeof invoicesGet>>;
 export type NewInvoiceInput = Omit<OpInput<typeof invoicesCreate>, 'clientEventId'>;
@@ -55,7 +55,7 @@ export const MAX_QTY = QTY_MAX;
 export function qtyOf(text: string): number | null {
   const parsed = parseQty(text);
   if (parsed === null || parsed <= 0 || parsed > MAX_QTY) return null;
-  const decimals = text.replace(/[\s  ]/g, '').replace(',', '.').split('.')[1] ?? '';
+  const decimals = normalizeNumberText(text).replace(',', '.').split('.')[1] ?? '';
   return decimals.length > 3 ? null : parsed;
 }
 
@@ -64,7 +64,7 @@ export function qtyOf(text: string): number | null {
  * a person may have meant 12,50: refused for the price field so the person types a comma for the centimes.
  */
 export function priceDotAmbiguous(text: string): boolean {
-  return /^\d+\.\d{3}$/.test(text.replace(/[\s  ]/g, '').replace(/(?:dhs|dh|mad)$/i, ''));
+  return /^\d+\.\d{3}$/.test(normalizeNumberText(text, ',').replace(/(?:dhs|dh|mad)$/i, ''));
 }
 
 /** One typed line -> the op's line, or why not. A blank description is left out only on an item line (the item's name is used). */

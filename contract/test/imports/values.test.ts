@@ -1,6 +1,6 @@
 // Copied from tools/odoo-import/test/values.test.ts, plus the import-only cases.
 import { describe, expect, it } from 'vitest';
-import { cellText, normalizeIce, normalizePhone, parseBool, parseDate, parseMoney } from '../../src/imports/values.js';
+import { cellText, normalizeIce, normalizeNumberText, normalizePhone, parseBool, parseDate, parseMoney } from '../../src/imports/values.js';
 
 describe('parseMoney -> integer centimes, never a float sum', () => {
   it.each([
@@ -153,5 +153,22 @@ describe('normalizePhone (BUG-13): one stored form, junk refused', () => {
     expect(normalizePhone('  ')).toEqual({ ok: true, phone: null });
     for (const junk of ['abc', '06 12 34', '0612345678901234', '+212 12345', '0412345678', 'tel: 0612345678', true, -612345678, 6.12])
       expect(normalizePhone(junk), String(junk)).toEqual({ ok: false });
+  });
+});
+
+// #350: a file typed on an Arabic keyboard
+describe('Arabic-Indic numerals (#350)', () => {
+  it('normalizeNumberText: digits, decimal mark, thousands mark', () => {
+    expect(normalizeNumberText('\u0662')).toBe('2');
+    expect(normalizeNumberText('\u0661\u0662\u066b\u0665\u0660')).toBe('12.50');
+    expect(normalizeNumberText('\u0661\u066c\u0662\u0663\u0664\u066b\u0665')).toBe('1234.5');
+    expect(normalizeNumberText('\u06f1\u06f2')).toBe('12');
+    expect(normalizeNumberText('1\u0662')).toBe('12');
+    expect(normalizeNumberText('\u0661\u066b\u0665', ',')).toBe('1,5');
+  });
+  it('parseMoney reads them like Western digits', () => {
+    expect(parseMoney('\u0661\u0662\u066b\u0665\u0660')).toEqual({ ok: true, centimes: 1250 });
+    expect(parseMoney('\u0661\u066c\u0662\u0663\u0664\u066b\u0665')).toEqual({ ok: true, centimes: 123450 });
+    expect(parseMoney('\u0661\u0662\u066b\u0665\u0660\u0660').ok).toBe(false);
   });
 });
