@@ -108,6 +108,7 @@ export * from './imports/index.js';
 export * from './ops/imports.js';
 // Admin dashboard routes (admin program only; not operations, not in ALL_OPS).
 export * from './admin.js';
+export * from './activation.js';
 export * from './rib.js';
 
 // sage-task-1
@@ -167,6 +168,9 @@ import { CALC_OPS } from './ops/calc.js';
 export * from './ops/calc.js';
 import { CALC_CONNECTION_OPS } from './ops/calc-connections.js';
 export * from './ops/calc-connections.js';
+// Calculateur phase 2d (1421): CRM link + Accueil tiles
+import { CALC_CRM_OPS } from './ops/calc-crm.js';
+export * from './ops/calc-crm.js';
 export * from './calc/decimal.js';
 export * from './calc/formula.js';
 export * from './calc/engine.js';
@@ -222,6 +226,8 @@ export const ALL_OPS: readonly OpDef[] = [...CORE_OPS, ...AUTH_OPS, ...PEOPLE_OP
   // Calculateur de devis (1400-1414): calc.*, calc_templates.*, calc_libraries.*, calc_rates.*, calc_settings.*
   ...CALC_OPS,
   ...CALC_CONNECTION_OPS,
+  // Calculateur phase 2d (1421): opportunities.calcs / opportunities.create_calc / calc.stats
+  ...CALC_CRM_OPS,
 ];
 
 export * from './procurement.js';

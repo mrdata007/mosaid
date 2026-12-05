@@ -37,9 +37,10 @@ function sheetOf(r: Record<string, unknown>, shown: string): AccessSheetOut | nu
 export function credentialOnboarding(hasher: PasswordHasher): OnboardingPort {
   return {
     async createCompany(tx: StaffTx, a: CreateCompanyIn): Promise<CreateCompanyOut> {
-      const pw = await sheetPassword(hasher);
+      // 1380: the link mode makes no password at all (no sheet; the seat sleeps until its link is used)
+      const pw = a.activation ? null : await sheetPassword(hasher);
       const rows = await tx.query<{ r: Record<string, unknown> }>(
-        'SELECT staff.create_company_once($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) AS r',
+        'SELECT staff.create_company_once($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13) AS r',
         [
           a.tokenHash,
           a.clientEventId,
@@ -47,21 +48,34 @@ export function credentialOnboarding(hasher: PasswordHasher): OnboardingPort {
           JSON.stringify({ name: a.owner.name, phone: a.owner.phone }),
           // 1360: SQL NULL = one person (the owner is the set-up person)
           a.admin === null ? null : JSON.stringify({ name: a.admin.name, phone: a.admin.phone }),
-          pw.hash,
+          pw ? pw.hash : null,
           ADMIN_SHEET_DAYS,
           a.demoRequestId ?? null,
           a.reason,
           a.outsideVat === true,
+          a.activation ? a.activation.tokenHash : null,
+          a.activation ? a.activation.to : null,
+          a.activation ? a.activation.sealed : null,
         ],
       );
       const r = rows[0]?.r ?? {};
+      const act = r.activation as Record<string, unknown> | undefined;
       return {
         companyId: str(r.companyId),
         ownerUserId: str(r.ownerUserId),
         adminUserId: str(r.adminUserId),
         trialEndsOn: strOrNull(r.trialEndsOn),
         demoRequestId: strOrNull(r.demoRequestId),
-        sheet: sheetOf(r, pw.shown),
+        sheet: pw ? sheetOf(r, pw.shown) : null,
+        activation: act
+          ? {
+              linkId: str(act.linkId),
+              userId: str(act.userId),
+              emailMasked: str(act.emailMasked),
+              expiresAt: iso(act.expiresAt),
+            }
+          : null,
+        replay: r.replay === true,
       };
     },
 

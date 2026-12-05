@@ -37,8 +37,28 @@ function bilinguals(x: unknown, out: { fr: unknown; ar: unknown }[] = []): { fr:
 }
 
 describe('starter templates', () => {
-  it('six files: Calcul libre, BTP gros œuvre, Négoce, Atelier / fabrication, Services, Charpente métallique', () => {
-    expect(templates.map((x) => x.d.key).sort()).toEqual(['atelier_fabrication', 'btp_gros_oeuvre', 'charpente_metallique', 'libre', 'negoce', 'services']);
+  it('ten files: the six starters (1406) and the four of phase 2a (1416: second œuvre, peinture, menuiserie, transport)', () => {
+    expect(templates.map((x) => x.d.key).sort()).toEqual([
+      'atelier_fabrication', 'btp_gros_oeuvre', 'btp_second_oeuvre', 'charpente_metallique', 'libre', 'menuiserie', 'negoce', 'peinture', 'services', 'transport_logistique',
+    ]);
+  });
+
+  it('phase 2a: each new template is tagged with its onboarding industry; every library a line picks exists with that row code', () => {
+    const tags = Object.fromEntries(templates.map((x) => [x.d.key as string, x.d.industries as string[]]));
+    expect(tags.btp_second_oeuvre).toEqual(['btp_second_oeuvre']);
+    expect(tags.peinture).toEqual(['peinture', 'btp_second_oeuvre']);
+    expect(tags.menuiserie).toEqual(['menuiserie']);
+    expect(tags.transport_logistique).toEqual(['transport_logistique']);
+    for (const { d } of templates) {
+      for (const s of (d as { sections: { lines: { key: string; library?: string; libraryRow?: string }[] }[] }).sections) {
+        for (const l of s.lines) {
+          if (!l.library) continue;
+          const lib = libraries.find((x) => x.d.key === l.library);
+          expect([l.key, lib !== undefined]).toEqual([l.key, true]);
+          expect([l.key, (lib!.d.rows as { code: string }[]).some((r) => r.code === l.libraryRow)]).toEqual([l.key, true]);
+        }
+      }
+    }
   });
 
   for (const { f, d } of templates) {
@@ -64,7 +84,7 @@ describe('starter templates', () => {
     });
   }
 
-  it('the database holds exactly the shipped files (1406), shipped rows have no company', async () => {
+  it('the database holds exactly the shipped files (1406 and 1416), shipped rows have no company', async () => {
     const rows = await t.asAdmin((q) => q<{ key: string; body: unknown; industries: string[]; company_id: string | null }>(
       'SELECT key, body, industries, company_id FROM calc_templates WHERE company_id IS NULL ORDER BY key'));
     expect(rows.map((r) => r.key)).toEqual(templates.map((x) => x.d.key as string).sort());

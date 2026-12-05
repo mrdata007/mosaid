@@ -24,6 +24,8 @@ export interface AdminSessionValue {
   isAdmin: boolean;
   /** Admin, and the program holds PIN_PEPPER (slice A8): create a company, access sheets, convert a request. */
   canOnboard: boolean;
+  /** 1380: admin, and the program sends the activation link by e-mail (Brevo settings set): "Renvoyer le lien", "Envoyer le lien". */
+  canMail: boolean;
   login(email: string, password: string): Promise<void>;
   changePassword(current: string, next: string): Promise<void>;
   logout(): Promise<void>;
@@ -52,6 +54,7 @@ function asSession(v: unknown): AdminSession | null {
     mustChangePassword: r.mustChangePassword === true,
     expiresAt: typeof r.expiresAt === 'string' ? r.expiresAt : '',
     onboarding: r.onboarding === true,
+    activationMail: r.activationMail === true,
   };
 }
 
@@ -179,6 +182,8 @@ export function AdminSessionProvider({ children, apiOptions, idleMs = ADMIN_IDLE
       canWrite: session !== null && session.role !== 'lecture',
       isAdmin: session?.role === 'admin',
       canOnboard: session?.role === 'admin' && session.onboarding,
+      // 1380: the program can send the activation link (a mail provider is configured)
+      canMail: session?.role === 'admin' && session.activationMail === true,
       login,
       changePassword,
       logout,

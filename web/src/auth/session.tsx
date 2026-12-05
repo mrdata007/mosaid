@@ -7,10 +7,10 @@ import { planStatus, SHARED_IDLE_MS } from '@erp/contract';
 import { createClient, type AccountCode, type ApiClient } from '../api/client';
 import { ApiFailure } from '../api/errors';
 import type { Transport } from '../api/transport';
-import { authApi, enrolCodeFromHash, hasEnrolHash, type AuthApi, type WebSession } from './web-api';
+import { activationTokenFromHash, authApi, enrolCodeFromHash, hasActivationHash, hasEnrolHash, type AuthApi, type WebSession } from './web-api';
 import { forgetNameClips } from '../voice/name';
 
-export type SessionView = 'loading' | 'enrol' | 'no_device' | 'setup' | 'choose_pin' | 'setup_pin' | 'login' | 'shared' | 'signed_in' | 'expired' | 'locked' | 'error' | 'recover' | 'reset';
+export type SessionView = 'loading' | 'enrol' | 'activate' | 'no_device' | 'setup' | 'choose_pin' | 'setup_pin' | 'login' | 'shared' | 'signed_in' | 'expired' | 'locked' | 'error' | 'recover' | 'reset';
 
 /** Wrong PINs in a row before the database locks the person (0038: locks at 5). */
 export const MAX_TRIES = 5;
@@ -28,6 +28,8 @@ export interface SessionValue {
   welcomeRole: WebSession['welcomeRole'];
   /** Code read from `#c=` (already wiped from the address bar), only while view = enrol. */
   enrolCode: string | null;
+  /** 1380: the activation token read from `/activer#t=` (already wiped from the address bar), only while view = activate. */
+  activationToken: string | null;
   /** True when the initial enrolment URL carried `?app=1` (already cleaned from the address bar). */
   enrolApp: boolean;
   /** PWA mode reported by GET /v1/web/session?welcome=1&app=1 (default 'off'). */
@@ -95,9 +97,11 @@ function firstPinFlag(set?: boolean): boolean {
 export function SessionProvider({ transport, queryClient, children }: { transport: Transport; queryClient: QueryClient; children: ReactNode }) {
   // The link's code (and ?app=1 flag) are read once, at the first render, then wiped from the address bar (effect below).
   const [enrolCode] = useState<string | null>(() => (hasEnrolHash(window.location.hash) ? (enrolCodeFromHash(window.location.hash) ?? '') : null));
+  // 1380: the e-mailed activation link `/activer#t=<token>`, read once and wiped the same way (never a server log, never stored)
+  const [activationToken] = useState<string | null>(() => (enrolCode === null && hasActivationHash(window.location) ? (activationTokenFromHash(window.location.hash) ?? '') : null));
   const [enrolApp] = useState<boolean>(() => new URLSearchParams(window.location.search).get('app') === '1');
   const [pwa, setPwa] = useState<'on' | 'off' | 'kill'>('off');
-  const [view, setView] = useState<SessionView>(enrolCode !== null ? 'enrol' : 'loading');
+  const [view, setView] = useState<SessionView>(enrolCode !== null ? 'enrol' : activationToken !== null ? 'activate' : 'loading');
   const [displayName, setDisplayName] = useState<string | undefined>();
   const [isOwner, setIsOwner] = useState<boolean | undefined>();
   const [confirmed, setConfirmed] = useState<ConfirmedSession | null>(null);
@@ -216,9 +220,14 @@ export function SessionProvider({ transport, queryClient, children }: { transpor
       window.history.replaceState(null, '', path + (qs ? `?${qs}` : ''));
       return;
     }
+    if (activationToken !== null) {
+      // Wipe the token from the address bar and the history entry; the page walks the person on (ActivatePage).
+      window.history.replaceState(null, '', '/');
+      return;
+    }
     // oxlint-disable-next-line react/set-state-in-effect -- refresh() sets state only after the network answer (async)
     void refresh();
-  }, [enrolCode, refresh]);
+  }, [enrolCode, activationToken, refresh]);
 
   // setup_pin (step 3 of a first sign-in) is remembered for a reload of this tab; any other screen forgets it.
   const go = useCallback((next: SessionView) => {
@@ -281,6 +290,7 @@ export function SessionProvider({ transport, queryClient, children }: { transpor
       sessionProof: confirmed?.sessionProof ?? null,
       welcomeRole: confirmed?.welcomeRole,
       enrolCode,
+      activationToken,
       enrolApp,
       pwa,
       enrolShort: auth.enrolShort,
@@ -299,7 +309,7 @@ export function SessionProvider({ transport, queryClient, children }: { transpor
       onSignedOut,
       onAccountRefused,
     }),
-    [view, displayName, shared, isOwner, confirmed, enrolCode, enrolApp, pwa, failure, auth, client, transport, refresh, forgetIdentity, go, signedIn, logout, stepUpOpen, requestStepUp, finishStepUp, onSignedOut, onAccountRefused],
+    [view, displayName, shared, isOwner, confirmed, enrolCode, activationToken, enrolApp, pwa, failure, auth, client, transport, refresh, forgetIdentity, go, signedIn, logout, stepUpOpen, requestStepUp, finishStepUp, onSignedOut, onAccountRefused],
   );
 
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;

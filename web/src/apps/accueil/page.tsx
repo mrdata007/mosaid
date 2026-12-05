@@ -30,6 +30,7 @@ import { AccueilGuideCard } from '../../onboarding/GuideEntry';
 import { AccueilInstallCard } from '../../pwa/InstallCard';
 import { FinanceWeekTile } from './FinanceWeekTile';
 import { CashForecastTile } from './CashForecastTile';
+import { CalcTiles } from './CalcTiles';
 import { FitMoney, FitText } from './Fit';
 import { NextReceipts } from './NextReceipts';
 import { showStubs } from '../../views/replica';
@@ -493,6 +494,9 @@ export function AccueilPage() {
             <ErrorBoundary fallback={() => null}>
               <CashForecastTile />
             </ErrorBoundary>
+            <ErrorBoundary fallback={() => null}>
+              <CalcTiles />
+            </ErrorBoundary>
             {body()}
           </>
         ) : (
@@ -508,6 +512,9 @@ export function AccueilPage() {
               </ErrorBoundary>
               <ErrorBoundary fallback={() => null}>
                 <CashForecastTile />
+              </ErrorBoundary>
+              <ErrorBoundary fallback={() => null}>
+                <CalcTiles />
               </ErrorBoundary>
               {(() => {
                 const urgent = w.dashboard ? urgentStrip(dash.data?.sales) : null;

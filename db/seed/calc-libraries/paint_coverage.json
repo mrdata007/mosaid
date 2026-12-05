@@ -1,0 +1,85 @@
+{
+ "key": "paint_coverage",
+ "name": {
+  "fr": "Peinture : rendement par litre et par couche",
+  "ar": "الصباغة: المردودية للتر وللطبقة"
+ },
+ "columns": [
+  {
+   "key": "rendement_m2_l",
+   "label_fr": "Rendement retenu",
+   "label_ar": "المردودية المعتمدة",
+   "unit": "m²/L"
+  },
+  {
+   "key": "rendement_min",
+   "label_fr": "Rendement mini publié",
+   "label_ar": "الحد الأدنى المنشور",
+   "unit": "m²/L"
+  },
+  {
+   "key": "rendement_max",
+   "label_fr": "Rendement maxi publié",
+   "label_ar": "الحد الأقصى المنشور",
+   "unit": "m²/L"
+  }
+ ],
+ "source": "Habitatpresto, « Avec 1 litre de peinture, combien de mètres carrés peut-on couvrir ? », La Rédaction, publié le 06/01/2025 (https://www.habitatpresto.com/mag/revetement/mur/avec-1-litre-de-peinture-combien-de-m2, consulté le 2026-12-05) : acrylique intérieure 8 à 12 m²/L ; glycéro 10 à 14 ; écologique 6 à 10 ; monocouche 12 à 14 ; support poreux (plâtre brut, béton) 6 à 8. Valeur retenue = milieu de la fourchette publiée ; l'exemple de la source (peinture à 10 m²/L) correspond à la ligne ACRYL_INT. Castorama, « Comment calculer un besoin en peinture ? » (https://www.castorama.fr/idees-et-conseils/calculer-votre-besoin-en-peinture/CF_CPRD_npcart_100567.art, consulté le 2026-12-05) : rendement imprimé sur le pot, de 5 à 20 m²/L. La fiche du pot du produit choisi reste la référence : le rendement est modifiable.",
+ "rows": [
+  {
+   "code": "ACRYL_INT",
+   "family": "PEINTURE",
+   "labelFr": "Acrylique intérieure (8 à 12)",
+   "labelAr": "أكريليك داخلي (8 إلى 12)",
+   "values": {
+    "rendement_m2_l": "10",
+    "rendement_min": "8",
+    "rendement_max": "12"
+   }
+  },
+  {
+   "code": "GLYCERO",
+   "family": "PEINTURE",
+   "labelFr": "Glycéro (10 à 14)",
+   "labelAr": "غليسيرو (10 إلى 14)",
+   "values": {
+    "rendement_m2_l": "12",
+    "rendement_min": "10",
+    "rendement_max": "14"
+   }
+  },
+  {
+   "code": "ECOLOGIQUE",
+   "family": "PEINTURE",
+   "labelFr": "Écologique (6 à 10)",
+   "labelAr": "إيكولوجي (6 إلى 10)",
+   "values": {
+    "rendement_m2_l": "8",
+    "rendement_min": "6",
+    "rendement_max": "10"
+   }
+  },
+  {
+   "code": "MONOCOUCHE",
+   "family": "PEINTURE",
+   "labelFr": "Monocouche (12 à 14)",
+   "labelAr": "طبقة واحدة (12 إلى 14)",
+   "values": {
+    "rendement_m2_l": "13",
+    "rendement_min": "12",
+    "rendement_max": "14"
+   }
+  },
+  {
+   "code": "SUPPORT_POREUX",
+   "family": "SUPPORT",
+   "labelFr": "Support poreux : plâtre brut, béton (6 à 8)",
+   "labelAr": "سطح مسامي: جبس خام، خرسانة (6 إلى 8)",
+   "values": {
+    "rendement_m2_l": "7",
+    "rendement_min": "6",
+    "rendement_max": "8"
+   }
+  }
+ ]
+}

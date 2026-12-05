@@ -28,6 +28,7 @@ export const StaffRole = z.enum(STAFF_ROLES);
 
 /** Codes the admin program answers besides the generic ones (invalid_input, not_found, ...). */
 export const ADMIN_CODES = [
+  'already_activated',
   'already_converted',
   // 1391 / 1392 (paid subscriptions)
   'amount_mismatch',
@@ -42,16 +43,21 @@ export const ADMIN_CODES = [
   'invalid_input',
   'invalid_phone',
   'internal',
+  // 1380: the activation link needs the program's Brevo settings
+  'mail_unavailable',
   'no_plan_choice',
   'no_session',
   'not_found',
   'other_company',
+  // 1380: the link would open a seat that is not the requester's (the request says gérant yes / no the other way)
+  'owner_link_refused',
   'password_change_required',
   'phone_missing',
   'phone_taken',
   'rate_limited',
   // 1360: an ICE already converted / an e-mail already on an account, and the reason does not say so
   'reason_must_mention',
+  'resend_limit',
   'same_phone',
   // 1392: no invoice while RISMA's RC / ICE / IF are not set; no payment on a test company
   'seller_identity_incomplete',
@@ -124,6 +130,8 @@ export const AdminSessionAnswer = z.strictObject({
   expiresAt: z.string(),
   /** The program can make access sheets (PIN_PEPPER set, slice A8); the buttons show for admin only. */
   onboarding: z.boolean(),
+  /** 1380: the program can send the activation link (the Brevo settings are there): the "Envoyer le lien" choice shows then. */
+  activationMail: z.boolean().optional(),
 });
 
 /** GET /admin/v1/audit?action=&staffId=&companyId=&since=&until=&page= */
@@ -551,6 +559,12 @@ export const AdminCreateCompanyBody = AdminWriteBase.extend({
   admin: AdminSeat.nullable(),
   /** 0759: "Hors TVA ?" yes = the company is outside VAT (stock valued TTC); absent / false = it recovers VAT (HT, the default). */
   outsideVat: z.boolean().optional(),
+  /**
+   * 1380: send the person an activation LINK by e-mail instead of making an access sheet (a demo request only: the
+   * link goes to the REQUEST'S address). `to` = the seat that gets it: the owner (he sets up himself, or case B:
+   * someone else sets up later from his Paramètres) or the set-up person (case C: the owner sleeps until staff call him).
+   */
+  activation: z.strictObject({ to: z.enum(['owner', 'admin']) }).optional(),
 });
 /** POST /admin/v1/demo-requests/:id/convert — the same, and the request becomes converted (same transaction). */
 export const AdminConvertDemoBody = AdminCreateCompanyBody;
@@ -572,8 +586,19 @@ export const AdminCreateCompanyAnswer = z.strictObject({
     adminUserId: z.uuid(),
     trialEndsOn: Day.nullable(),
     demoRequestId: z.uuid().nullable(),
-    /** null on a replay. */
+    /** null on a replay (the password is stored nowhere) and in the link mode (no sheet is made). */
     sheet: AdminAccessSheet.nullable(),
+    /** 1380: the link's state in the link mode (never the token); absent without a link, null on a replay. */
+    activation: z
+      .strictObject({
+        userId: z.uuid(),
+        /** Written to the outbox: the customer API sends it (this program never does); the status then reads Envoyé / Non envoyé. */
+        status: z.literal('queued'),
+        expiresAt: z.string(),
+        emailMasked: z.string(),
+      })
+      .nullable()
+      .optional(),
   }),
 });
 export const AdminIssueSheetAnswer = z.strictObject({
