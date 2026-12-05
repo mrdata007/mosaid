@@ -1,9 +1,19 @@
 {
   "app": "Calculateur de devis",
+  "pdf": {
+    "annex": "Annexe du devis (PDF)",
+    "annexFr": "Annexe en français (PDF)",
+    "annexAr": "Annexe en arabe (PDF)",
+    "sheet": "Fiche interne (PDF)",
+    "filed": "Annexe jointe au devis (voir ses documents).",
+    "denied": "Vous n’avez pas le droit d’imprimer ce document.",
+    "failed": "Le PDF n’a pas pu être fait. Réessayez."
+  },
   "menu": {
     "calculs": "Calculs",
     "tarifs": "Tarifs",
     "sansValeur": "Articles sans valeur",
+    "listesPrix": "Listes de prix",
     "reglages": "Réglages"
   },
   "status": {
@@ -24,7 +34,6 @@
     "devis": "Devis"
   },
   "home": {
-    "fromCrm": "Calcul pour l'opportunité « {{name}} » : choisissez un modèle.",
     "fromVentes": "Calcul pour le devis de {{customer}} : choisissez un modèle.",
     "new": "Nouveau calcul",
     "models": "Choisissez un modèle",
@@ -396,5 +405,38 @@
     "add": "Ajouter la ligne Aléas / risque",
     "sectionTitle": "Aléas",
     "bad": "Écrivez un taux (par exemple 5)."
+  },
+  "lists": {
+    "title": "Listes de prix fournisseurs",
+    "intro": "Vos propres listes de prix : une liste par fournisseur et par date, importée depuis son fichier Excel ou CSV. Les anciennes listes sont gardées. Aucun prix n’est appliqué sans votre accord.",
+    "import": "Importer une liste",
+    "recent": "Imports récents",
+    "noImportRight": "Importer un fichier demande le droit d’importer des données.",
+    "emptyTitle": "Aucune liste de prix",
+    "emptyHelp": "Importez le fichier de prix d’un fournisseur (Excel ou CSV) : vous choisissez les colonnes et vous voyez les erreurs ligne par ligne avant de valider.",
+    "name": "Liste",
+    "date": "Date",
+    "rows": "Articles : {{n}}",
+    "source": "Fichier : {{file}}",
+    "open": "Voir les articles",
+    "hide": "Masquer les articles",
+    "search": "Chercher une référence ou une désignation",
+    "noRow": "Aucun article ne correspond.",
+    "ref": "Réf. {{ref}}",
+    "price": "{{price}} HT par {{unit}}",
+    "priceAnyUnit": "{{price}} HT",
+    "vat": "TVA {{rate}} %",
+    "supplierRow": "Fournisseur : {{supplier}}",
+    "priceDate": "Prix du {{date}}",
+    "picker": {
+      "title": "Mes listes de prix fournisseurs",
+      "list": "Liste de prix de ce calcul",
+      "none": "Aucune liste",
+      "noLists": "Vous n’avez pas encore importé de liste de prix.",
+      "goImport": "Importer une liste",
+      "help": "Le prix choisi est copié sur la ligne avec sa date : si la liste change plus tard, la ligne garde son prix.",
+      "unitHelp": "Seuls les articles dans l’unité de la ligne ({{unit}}) peuvent être utilisés.",
+      "use": "Utiliser ce prix"
+    }
   }
 }

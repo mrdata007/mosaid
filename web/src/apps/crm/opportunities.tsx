@@ -24,7 +24,6 @@ import type { SearchDef } from '../../views/search/model';
 import { useToast } from '../../views/states/states';
 import { grants } from '../permissions';
 import { activityTypeLabel } from '../../views/chatter/activity-type-label';
-import { CalcPanel, CalcStartDialog } from './calc-link';
 import { withCrmEvent } from './events';
 import { fieldErrorText, FieldRefusal, fieldRefusalText, fieldsOfRefusal, RefusedValues } from './field-errors';
 import { stageLabel, BASE, bpText, ck, moneyInput, NO_ID, oppButtons, orderedHint, parseBp, parseMoney, quotePath, SOURCES, type OppState } from './logic';
@@ -278,7 +277,7 @@ const ERROR_KEYS = {
 /** CR-10 buttons, by state and rights (the database decides; a refusal is said in plain words). */
 export function oppActions(r: Opportunity | null): FormAction<Opportunity>[] {
   if (!r) return [];
-  const buttons = oppButtons(r).map((b) => {
+  return oppButtons(r).map((b) => {
     switch (b) {
       case 'newQuote':
         return fa('newQuote', { primary: true, dialog: NewQuoteDialog });
@@ -292,11 +291,6 @@ export function oppActions(r: Opportunity | null): FormAction<Opportunity>[] {
         return fa('reopen', { run: (c, rec) => c.callOp(opportunitiesReopen, { opportunityId: rec.id }), reloadOn: ['invalid_transition'], errorKeys: ERROR_KEYS });
     }
   });
-  // « Calculer » (Calculateur de devis, 1421): for people with calc.use, on a card that is not lost; before Gagné / Perdu
-  if (!r.canManage || r.state === 'lost') return buttons;
-  const at = buttons.findIndex((a) => a.id === 'won' || a.id === 'reopen');
-  buttons.splice(at < 0 ? buttons.length : at, 0, fa('calc', { dialog: CalcStartDialog, needs: ['calc.use'] }));
-  return buttons;
 }
 
 export function oppSmartButtons(r: Opportunity): SmartButton[] {
@@ -418,7 +412,6 @@ export const OPP_FORM: FormDef<Opportunity, OppDraft> = {
       right: [readOnlyText('lostReason', ck('fields.lostReason'), (r) => r?.lostReasonName ?? null), readOnlyText('lostNote', ck('fields.lostNote'), (r) => r?.lostNote ?? null)],
     },
     { id: 'devis', labelKey: ck('smart.quotes'), panel: QuotesPanel, needs: ['sales.view'], when: (r) => r !== null && r.quotes !== null },
-    { id: 'calculs', labelKey: ck('tabs.calcs'), panel: CalcPanel, needs: ['calc.use'], when: (r) => r !== null },
   ],
 };
 

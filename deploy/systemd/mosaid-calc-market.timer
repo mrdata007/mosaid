@@ -1,0 +1,11 @@
+# Every Sunday at 03:10 server time (Africa/Casablanca), after the 02:30 backup and the 02:50 finance agent.
+[Unit]
+Description=Mosaid weekly refresh of the Base de prix Mosaid
+
+[Timer]
+OnCalendar=Sun *-*-* 03:10:00
+RandomizedDelaySec=10min
+Persistent=true
+
+[Install]
+WantedBy=timers.target
