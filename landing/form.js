@@ -11,7 +11,7 @@
   'use strict';
   const lang = document.documentElement.lang === 'ar' ? 'ar' : 'fr';
   const EMAIL_TO = 'contact@mosaid.ma';
-  const WA = 'https://wa.me/212661387567?text=';
+  const WA = 'https://wa.me/212660904166?text=';
   const M = {
     fr: {
       required: 'Champ obligatoire.',
