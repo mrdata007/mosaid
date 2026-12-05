@@ -20,7 +20,7 @@ export const ImportParams = z.record(z.string(), z.union([z.string(), z.number()
 export const ImportPhase = z.enum(['check', 'run']);
 export const MappingHash = z.string().regex(/^[0-9a-f]{64}$/);
 /** A file entity of import_refs (0195). */
-export const ImportRefEntity = z.enum(['customer', 'supplier', 'product', 'customer_invoice', 'supplier_bill', 'employee', 'stock_opening', 'price_rule', 'tender_lines']);
+export const ImportRefEntity = z.enum(['customer', 'supplier', 'product', 'customer_invoice', 'supplier_bill', 'employee', 'stock_opening', 'price_rule', 'tender_lines', 'calc_price_list_row']);
 export type ImportRefEntity = z.infer<typeof ImportRefEntity>;
 /** One warning of a line (all are kept, plan round 3): code + masked params. */
 export const ImportWarning = z.strictObject({ code: z.string().regex(/^[a-z][a-z0-9_]{0,59}$/), params: ImportParams.nullable().optional() });
