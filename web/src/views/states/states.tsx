@@ -18,12 +18,28 @@ export function Loading({ rows = 3 }: { rows?: number }) {
   );
 }
 
-export function Empty({ title, help }: { title?: string; help?: string }) {
+export interface EmptyAction {
+  label: string;
+  onClick: () => void;
+}
+
+/**
+ * `action` = the one primary next step (e.g. "Nouveau"); `secondary` = the other way in (e.g. "Importer depuis Excel");
+ * `icon` = a small drawing above the title. All optional: without them it is the plain title + help.
+ */
+export function Empty({ title, help, action, secondary, icon }: { title?: string; help?: string; action?: EmptyAction; secondary?: EmptyAction; icon?: ReactNode }) {
   const { t } = useTranslation();
   return (
     <div className="o-state o-state--empty">
+      {icon && <span className="o-state__icon" aria-hidden="true">{icon}</span>}
       <p className="o-state__title">{title ?? t('states.empty')}</p>
       {help && <p className="o-state__help">{help}</p>}
+      {(action || secondary) && (
+        <div className="o-state__actions">
+          {action && <button type="button" className="o-btn o-btn--primary" onClick={action.onClick}>{action.label}</button>}
+          {secondary && <button type="button" className="o-btn o-btn--secondary" onClick={secondary.onClick}>{secondary.label}</button>}
+        </div>
+      )}
     </div>
   );
 }

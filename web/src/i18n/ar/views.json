@@ -79,7 +79,10 @@
     "noGroup": "بدون",
     "activity": "الأنشطة",
     "sortAsc": "ترتيب تصاعدي",
-    "sortDesc": "ترتيب تنازلي"
+    "sortDesc": "ترتيب تنازلي",
+    "emptyStart": "أضف أول سجل.",
+    "emptyStartOrImport": "ابدأ من الصفر، أو استورد بياناتك الحالية.",
+    "emptyImport": "استيراد من Excel"
   },
   "switcher": "تغيير العرض",
   "actionsMenu": {
