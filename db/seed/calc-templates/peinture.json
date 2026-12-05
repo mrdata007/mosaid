@@ -8,7 +8,7 @@
  },
  "description": {
   "fr": "Préparation, sous-couche, couches de finition (rendement en m² par litre, pots arrondis), application, échafaudage, petites fournitures.",
-  "ar": "التحضير، الطبقة التحتية، طبقات التشطيب (المردودية بالمتر المربع للتر، علب مقرّبة)، الصباغة، السقالات، مستلزمات صغيرة."
+  "ar": "التحضير، الطبقة التحتية، طبقات التشطيب (المردودية بالمتر المربع للتر، تقريب عدد العلب)، التطبيق، السقالات، مستلزمات صغيرة."
  },
  "picture": "peinture",
  "industries": [
@@ -40,7 +40,7 @@
    "key": "ouvertures",
    "label": {
     "fr": "Portes et fenêtres à retirer",
-    "ar": "الأبواب والنوافذ المطروحة"
+    "ar": "الأبواب والنوافذ المراد خصمها"
    },
    "unit": "m²",
    "default": "0",
@@ -82,7 +82,7 @@
    "kind": "material",
    "label": {
     "fr": "Sous-couche",
-    "ar": "الطبقة التحتية"
+    "ar": "طبقة الأساس"
    },
    "unit": "L"
   },
@@ -100,7 +100,7 @@
    "kind": "labour",
    "label": {
     "fr": "Application (par m² et par couche)",
-    "ar": "الصباغة (للمتر المربع وللطبقة)"
+    "ar": "التطبيق (للمتر المربع ولكل طبقة)"
    },
    "unit": "m²"
   },
@@ -153,7 +153,7 @@
      "kind": "material",
      "label": {
       "fr": "Sous-couche",
-      "ar": "الطبقة التحتية"
+      "ar": "طبقة الأساس"
      },
      "unit": "L",
      "formula": "surface_peinture * couches_sous_couche / ref.rendement_m2_l",
@@ -167,7 +167,7 @@
        "key": "couches_sous_couche",
        "label": {
         "fr": "Couches de sous-couche",
-        "ar": "طبقات الطبقة التحتية"
+        "ar": "عدد طبقات الأساس"
        },
        "unit": "couches",
        "default": "0"
@@ -210,7 +210,7 @@
    "key": "application",
    "title": {
     "fr": "Application",
-    "ar": "الصباغة"
+    "ar": "التطبيق"
    },
    "mode": "lines",
    "customerMode": "merged",
@@ -220,7 +220,7 @@
      "kind": "labour",
      "label": {
       "fr": "Application (m² par couche)",
-      "ar": "الصباغة (م² لكل طبقة)"
+      "ar": "التطبيق (م² لكل طبقة)"
      },
      "unit": "m²",
      "formula": "surface_peinture * (couches + couches_sous_couche)",
@@ -230,7 +230,7 @@
        "key": "couches_sous_couche",
        "label": {
         "fr": "Couches de sous-couche",
-        "ar": "طبقات الطبقة التحتية"
+        "ar": "عدد طبقات الأساس"
        },
        "unit": "couches",
        "default": "0"

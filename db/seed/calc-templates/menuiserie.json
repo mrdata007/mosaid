@@ -4,11 +4,11 @@
  "version": 1,
  "name": {
   "fr": "Menuiserie bois / alu",
-  "ar": "النجارة خشب / ألومنيوم"
+  "ar": "نجارة الخشب / الألومنيوم"
  },
  "description": {
   "fr": "Profilés en ml depuis le périmètre (barres arrondies), vitrage en m², quincaillerie, pose, accessoires.",
-  "ar": "المقاطع بالمتر الطولي انطلاقا من المحيط (قضبان مقرّبة)، الزجاج بالمتر المربع، الأكسسوارات، التركيب."
+  "ar": "المقاطع بالمتر الطولي انطلاقا من المحيط (تقريب عدد القضبان)، الزجاج بالمتر المربع، اللوازم المعدنية (الأكسسوارات)، التركيب، والملحقات."
  },
  "picture": "menuiserie",
  "industries": [
@@ -49,7 +49,7 @@
    "key": "jeu",
    "label": {
     "fr": "Jeu de l'ouvrant (total largeur et hauteur)",
-    "ar": "هامش الضلفة (المجموع في العرض والارتفاع)"
+    "ar": "هامش الضلفة (مجموع العرض والارتفاع)"
    },
    "unit": "m",
    "default": "0.008",
@@ -157,7 +157,7 @@
      "costCategory": "material",
      "label": {
       "fr": "Joints et accessoires (% de la matière)",
-      "ar": "الحشوات والملحقات (% من المواد)"
+      "ar": "فواصل العزل والملحقات (% من المواد)"
      },
      "percentBase": {
       "scope": "section",

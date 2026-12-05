@@ -8,7 +8,7 @@
  },
  "description": {
   "fr": "Kilomètres avec retour à vide, carburant (L/100 km), pneus, entretien, amortissement et chauffeur par jour, péages.",
-  "ar": "الكيلومترات مع العودة فارغة، الوقود (ل/100 كلم)، الإطارات، الصيانة، الاستهلاك والسائق باليوم، رسوم الطريق."
+  "ar": "الكيلومترات مع العودة بدون حمولة، الوقود (ل/100 كلم)، الإطارات، الصيانة، اهتلاك المركبة والسائق باليوم، رسوم الطريق السيار."
  },
  "picture": "transport",
  "industries": [
@@ -39,7 +39,7 @@
    "key": "retour_vide",
    "label": {
     "fr": "Retour à vide (% de l'aller)",
-    "ar": "العودة فارغة (% من الذهاب)"
+    "ar": "العودة بدون حمولة (% من الذهاب)"
    },
    "unit": "%",
    "default": "100",
@@ -49,7 +49,7 @@
    "key": "conso",
    "label": {
     "fr": "Consommation du véhicule",
-    "ar": "استهلاك المركبة"
+    "ar": "استهلاك الوقود للمركبة"
    },
    "unit": "L/100 km",
    "default": null,
@@ -59,7 +59,7 @@
    "key": "jours",
    "label": {
     "fr": "Jours d'immobilisation du véhicule",
-    "ar": "أيام توقف المركبة"
+    "ar": "أيام تخصيص المركبة"
    },
    "unit": "j",
    "default": null,
@@ -99,7 +99,7 @@
    "kind": "machine",
    "label": {
     "fr": "Amortissement du véhicule",
-    "ar": "استهلاك المركبة"
+    "ar": "اهتلاك المركبة"
    },
    "unit": "j"
   },
@@ -193,7 +193,7 @@
      "kind": "machine",
      "label": {
       "fr": "Amortissement du véhicule",
-      "ar": "استهلاك المركبة"
+      "ar": "اهتلاك المركبة"
      },
      "unit": "j",
      "formula": "jours",

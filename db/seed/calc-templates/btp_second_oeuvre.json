@@ -8,7 +8,7 @@
  },
  "description": {
   "fr": "Carrelage, plâtrerie et enduit, faux plafond, électricité et plomberie par point : surfaces et nombre de points, quantités calculées.",
-  "ar": "التبليط، الجبس والطلاء الجصي، السقف المستعار، الكهرباء والترصيص بالنقطة: المساحات وعدد النقط، والكميات محسوبة."
+  "ar": "التبليط، الجبس والتلييس، السقف المستعار، الكهرباء والترصيص بالنقطة: المساحات وعدد النقط، والكميات محسوبة."
  },
  "picture": "second_oeuvre",
  "industries": [
@@ -29,7 +29,7 @@
    "key": "plinthes_ml",
    "label": {
     "fr": "Plinthes",
-    "ar": "الإزار (بلينت)"
+    "ar": "الوزرة (بلينت)"
    },
    "unit": "ml",
    "default": "0",
@@ -39,7 +39,7 @@
    "key": "surface_platrerie",
    "label": {
     "fr": "Surface de plâtrerie ou enduit",
-    "ar": "مساحة الجبس أو الطلاء الجصي"
+    "ar": "مساحة الجبس والتلييس"
    },
    "unit": "m²",
    "default": "0",
@@ -110,7 +110,7 @@
    "kind": "material",
    "label": {
     "fr": "Joint de carrelage",
-    "ar": "فواصل البلاط"
+    "ar": "معجون فواصل البلاط"
    },
    "unit": "kg"
   },
@@ -119,7 +119,7 @@
    "kind": "material",
    "label": {
     "fr": "Plinthes",
-    "ar": "الإزار"
+    "ar": "الوزرة (بلينت)"
    },
    "unit": "ml"
   },
@@ -137,7 +137,7 @@
    "kind": "material",
    "label": {
     "fr": "Fourniture plâtre ou enduit",
-    "ar": "مواد الجبس أو الطلاء الجصي"
+    "ar": "مواد الجبس والتلييس"
    },
    "unit": "m²"
   },
@@ -146,7 +146,7 @@
    "kind": "labour",
    "label": {
     "fr": "Pose plâtre ou enduit",
-    "ar": "تنفيذ الجبس أو الطلاء الجصي"
+    "ar": "تنفيذ الجبس والتلييس"
    },
    "unit": "m²"
   },
@@ -164,7 +164,7 @@
    "kind": "material",
    "label": {
     "fr": "Fourrure (ossature)",
-    "ar": "شريحة معدنية (الهيكل)"
+    "ar": "دعامة معدنية (الهيكل)"
    },
    "unit": "ml"
   },
@@ -173,7 +173,7 @@
    "kind": "material",
    "label": {
     "fr": "Suspente",
-    "ar": "معلّقة"
+    "ar": "حمّالة تعليق"
    },
    "unit": "u"
   },
@@ -259,7 +259,7 @@
      "kind": "material",
      "label": {
       "fr": "Joint",
-      "ar": "الفواصل"
+      "ar": "معجون الفواصل"
      },
      "unit": "kg",
      "qty": "0",
@@ -270,7 +270,7 @@
      "kind": "material",
      "label": {
       "fr": "Plinthes",
-      "ar": "الإزار"
+      "ar": "الوزرة (بلينت)"
      },
      "unit": "ml",
      "formula": "plinthes_ml",
@@ -293,7 +293,7 @@
    "key": "platrerie",
    "title": {
     "fr": "Plâtrerie et enduit",
-    "ar": "الجبس والطلاء الجصي"
+    "ar": "الجبس والتلييس"
    },
    "mode": "lines",
    "customerMode": "one_line",
@@ -305,7 +305,7 @@
      "kind": "material",
      "label": {
       "fr": "Fourniture plâtre ou enduit",
-      "ar": "مواد الجبس أو الطلاء الجصي"
+      "ar": "مواد الجبس والتلييس"
      },
      "unit": "m²",
      "formula": "surface_platrerie",
@@ -316,7 +316,7 @@
      "kind": "labour",
      "label": {
       "fr": "Pose plâtre ou enduit",
-      "ar": "تنفيذ الجبس أو الطلاء الجصي"
+      "ar": "تنفيذ الجبس والتلييس"
      },
      "unit": "m²",
      "formula": "surface_platrerie",
@@ -354,7 +354,7 @@
        "key": "couches",
        "label": {
         "fr": "Nombre de plaques superposées",
-        "ar": "عدد الألواح المتراكبة"
+        "ar": "عدد طبقات الألواح"
        },
        "unit": "u",
        "default": "1"
@@ -375,7 +375,7 @@
      "kind": "material",
      "label": {
       "fr": "Fourrures",
-      "ar": "الشرائح المعدنية"
+      "ar": "الدعامات المعدنية"
      },
      "unit": "ml",
      "formula": "surface_faux_plafond / ref.entraxe_fourrures_m",
@@ -388,7 +388,7 @@
      "kind": "material",
      "label": {
       "fr": "Suspentes",
-      "ar": "المعلّقات"
+      "ar": "حمّالات التعليق"
      },
      "unit": "u",
      "formula": "surface_faux_plafond / (ref.entraxe_fourrures_m * ref.entraxe_suspentes_m)",
