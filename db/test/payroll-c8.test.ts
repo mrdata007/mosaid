@@ -34,8 +34,12 @@ const ai = (ctx: UserCtx, sql: string, args: unknown[] = []) => t.asUser(ctx, as
 
 async function transferSession(ctx: UserCtx, revoked = false): Promise<string> {
   const hash = createHash('sha256').update(randomUUID()).digest('hex');
+  // The migration wants a PIN STRICTLY newer than the last file (pin_verified_at > max(created_at), and a file's
+  // created_at is clock_timestamp()). now() is the start of this statement's transaction and the clock can have
+  // the same tick as the file just recorded: wait a few ms first and stamp the PIN with the real clock.
+  await admin(`SELECT pg_sleep(0.005)`);
   await admin(`INSERT INTO auth.sessions (token_hash, company_id, user_id, device_id, expires_at, pin_verified_at, revoked_at)
-               VALUES ($1, $2, $3, $4, now() + interval '1 hour', now(), CASE WHEN $5 THEN now() END)`,
+               VALUES ($1, $2, $3, $4, clock_timestamp() + interval '1 hour', clock_timestamp(), CASE WHEN $5 THEN clock_timestamp() END)`,
     [hash, ctx.companyId, ctx.userId, ctx.deviceId, revoked]);
   return hash;
 }

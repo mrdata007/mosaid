@@ -108,6 +108,7 @@ export const RECEPTIONS_LIST = defineList({
   ],
   actionMenu: [],
   createStub: false,
+  emptyActions: true,
   createNeeds: RECEIPT_DRAFT_NEEDS,
 });
 
