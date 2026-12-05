@@ -41,7 +41,7 @@ export const PO_FILTERS = ['mine', 'draft', 'sent', 'closed', 'cancelled', 'to_r
  * Received = base quantity on POSTED receipts (app.po_remaining's rule), per order line: nothing = no
  * line received; full = every line received >= ordered; partial otherwise. No lines -> nothing.
  */
-export const PoReceiptStatus = z.enum(['nothing', 'partial', 'full']);
+export const PoReceiptStatus = z.enum(['nothing', 'partial', 'full', 'not_required']);
 /**
  * Billed = base quantity matched on CONFIRMED supplier bills through the receipt lines of the order
  * (app._receipt_line_invoiced_qty's rule, 0030). As Odoo (bills on received quantities): to_bill =

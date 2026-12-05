@@ -1,3 +1,5 @@
+import '../../i18n/ns/calc';
+import '../../i18n/ns/views';
 import {
   calcItems, productsApplyCalcCost, productsCostForCalc, productsList, projectLotsSeedFromCalc, projectsBudgetFromCalc,
   projectsCalcCompare, projectsCalcMargins, projectsList, purchaseOrdersCalcPlan, purchaseOrdersCreateFromCalc,
@@ -7,32 +9,19 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate } from 'react-router';
 import { useApiClient, useOp } from '../../api/query';
-import { useOptionalSession } from '../../auth/session';
-import { usePlan } from '../../plan/context';
-import { usePermissions } from '../../shell/context';
+import { useBridgeRights } from './bridge-rights';
 import { ErrorState, Loading } from '../../views/states/states';
 import { PartnerPicker } from '../partner-pick';
 import { bpOf, centimesOf, qtyShow, type CalcLine } from './logic';
 import { money, Refusal, useCalcWrite } from './ui';
 
 const EMPTY_ID = '00000000-0000-4000-8000-000000000000';
+const bridgeQueries = ['projects.', 'project_lots.', 'purchase_orders.', 'runs.', 'tenders.', 'tender_lines.', 'products.cost_for_calc'] as const;
 const calcPath = '/a/calculateur/calculs';
 type Comparison = NonNullable<OpOutput<typeof projectsCalcCompare>>;
 type PurchaseLine = OpOutput<typeof purchaseOrdersCalcPlan>['lines'][number];
 
 type PurchaseEdit = CalcPurchaseChoice & { invalidPrice?: boolean; invalidVat?: boolean };
-
-function useBridgeRights() {
-  const perms = usePermissions();
-  const tier = usePlan()?.tier;
-  const owner = useOptionalSession()?.isOwner === true && perms.has('costs.view') && perms.has('calc.price');
-  return { perms, owner, pro: tier === 'pro' || tier === 'marches', marches: tier === 'marches' };
-}
-
-export function useCalcTenderPricing() {
-  const r = useBridgeRights();
-  return r.owner && r.marches && r.perms.has('tenders.manage');
-}
 
 export function FactoryCost({ e, line }: { e: CalcEstimate; line: CalcLine }) {
   const { t } = useTranslation('calc');
@@ -40,7 +29,7 @@ export function FactoryCost({ e, line }: { e: CalcEstimate; line: CalcLine }) {
   const [open, setOpen] = useState(false);
   const [product, setProduct] = useState('');
   const client = useApiClient();
-  const w = useCalcWrite();
+  const w = useCalcWrite(bridgeQueries);
   const allowed = rights.owner && rights.pro && !e.frozen && line.kind === 'material';
   const products = useOp(productsList, {}, { enabled: allowed && open });
   const cost = useOp(productsCostForCalc, { lineId: line.id, productId: product || EMPTY_ID }, { enabled: allowed && open && !!product });
@@ -156,7 +145,7 @@ function Purchases({ id }: { id: string }) {
   const mappedItems = Object.values(choices).filter(c => c.itemId).map(c => ({ lineId: c.lineId, itemId: c.itemId }));
   const plan = useOp(purchaseOrdersCalcPlan, { id, choices: mappedItems, projectId: selectedProject || null });
   const client = useApiClient();
-  const write = useCalcWrite();
+  const write = useCalcWrite(bridgeQueries);
   if (plan.isPending) return <Loading rows={3} />;
   if (plan.isError) return <ErrorState error={plan.error} />;
   const orders = created ?? plan.data.orders;
@@ -187,13 +176,13 @@ export function WonJob({ id }: { id: string }) {
   const [project, setProject] = useState('');
   const [purchases, setPurchases] = useState(false);
   const [runs, setRuns] = useState<number | null>(null);
-  const write = useCalcWrite();
+  const write = useCalcWrite(bridgeQueries);
   const client = useApiClient();
   const report = useOp(projectsCalcCompare, { id }, { enabled: rights.owner && rights.pro });
   if (!rights.owner) return null;
   const seed = async (site: boolean) => {
     const r = await write.run(() => client.callOp(site ? projectLotsSeedFromCalc : projectsBudgetFromCalc, { id, projectId: project || null }));
-    if (r) await report.refetch();
+    if (r) setProject('');
   };
   return <section className="o-calc-connections">
     {rights.pro && (report.isPending ? <Loading rows={2} /> : report.isError ? <ErrorState error={report.error} />
@@ -218,7 +207,7 @@ export function TenderCalc({ tenderId }: { tenderId: string }) {
   const rights = useBridgeRights();
   const client = useApiClient();
   const navigate = useNavigate();
-  const w = useCalcWrite();
+  const w = useCalcWrite(bridgeQueries);
   if (!rights.owner || !rights.marches || !rights.perms.has('tenders.manage')) return null;
   return <><button type="button" className="o-btn" disabled={w.busy} onClick={async () => {
     const r = await w.run(() => client.callOp(tenderLinesToCalc, { tenderId }));
@@ -231,7 +220,7 @@ export function TenderWriteback({ e, tenderId }: { e: CalcEstimate; tenderId: st
   const rights = useBridgeRights();
   const [count, setCount] = useState<number | null>(null);
   const client = useApiClient();
-  const w = useCalcWrite();
+  const w = useCalcWrite(bridgeQueries);
   if (!rights.owner || !rights.marches || !rights.perms.has('tenders.manage')) return null;
   return <><button type="button" className="o-btn" disabled={w.busy} onClick={async () => {
     const r = await w.run(() => client.callOp(tenderLinesCostFromCalc, { tenderId, id: e.id, revision: e.revision }));

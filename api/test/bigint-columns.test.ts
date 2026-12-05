@@ -26,6 +26,7 @@ const REVIEWED = [
   'projects.cost_lines',
   'projects.journal',
   'receivables.aging',
+  'tender_lines.price_from_calc',
   'tender_lines.price_from_estimate',
   'tenders.aggregate',
   'text_chat.finish',

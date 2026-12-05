@@ -109,6 +109,43 @@ it('accepts one seeded chantier, reconciles a fractional section, buys the short
   expect((await client.op('projects.calc_compare','worker',{id})).body.code).toBe('forbidden_role');
 });
 
+
+it('allocates stock once across repeated lines and creates separate drafts for the usual supplier and subcontractor', async () => {
+  const prior = [{item_id:fx.catalog.screw,unit_id:fx.catalog.piece,qty:1,unit_price_centimes:7,vat_rate_bp:2000}];
+  const ref = String((await sql('SELECT app.create_purchase_order($1,$2::jsonb,NULL) AS id',[supplier,JSON.stringify(prior)]))[0]!.id);
+  await sql('SELECT app.send_purchase_order($1)',[ref]);
+  const sub = await db.asAdmin(q => q<{id:string}>(
+    "INSERT INTO suppliers(company_id,name,photo_path,created_by) VALUES ($1,'Poseur','placeholder:web',$2) RETURNING id",
+    [co.companyId,co.userIds.owner]));
+  const id = await client.create(owner,{templateKey:'libre',customerId:customer});
+  let e = await client.get(owner,id);
+  const material = {...lineToPatch(e.lines[0]!),kind:'material' as const,costCategory:'material' as const,
+    itemId:fx.catalog.screw,unit:'piece',qtyTyped:'1500'};
+  const repeat = {...material,id:randomUUID(),position:3};
+  const service = {...lineToPatch(e.lines[1]!),kind:'subcontract' as const,costCategory:'subcontract' as const,unit:'h',qtyTyped:'2'};
+  await client.save(owner,e,{lines:{upsert:[material,repeat,service],remove:[]}});
+  e = await client.get(owner,id);
+  await client.costs(owner,e,e.lines.map(l => ({lineId:l.id,unitCostCentimes:7,costBasis:1})));
+  await win(await client.get(owner,id));
+  const {projectId} = await call<{projectId:string}>('projects.budget_from_calc',{id});
+  const plan = await call<OpOutput<typeof purchaseOrdersCalcPlan>>('purchase_orders.calc_plan',{id});
+  const materials = plan.lines.filter(l => l.kind==='material');
+  expect(materials).toHaveLength(2);
+  expect(materials.map(l => l.supplierId)).toEqual([supplier,supplier]);
+  const available = materials.reduce((sum,l) => sum+Number(l.availableQty),0);
+  expect(available).toBeGreaterThan(0);
+  expect(materials.filter(l => Number(l.availableQty)>0)).toHaveLength(1);
+  expect(materials.reduce((sum,l) => sum+Number(l.buyQty),0)).toBe(3000-available);
+  const choices = plan.lines.map(l => ({lineId:l.lineId,vatRateBp:2000,...(l.kind==='subcontract'?{supplierId:sub[0]!.id}:{})}));
+  const result = await call<{ids:string[]}>('purchase_orders.create_from_calc',{id,choices});
+  expect(result.ids).toHaveLength(2);
+  const details = await Promise.all(result.ids.map(purchaseOrderId => call<{supplierId:string;status:string;projectId:string;receiptStatus:string;lines:unknown[]}>('purchase_orders.get',{purchaseOrderId})));
+  expect(details).toEqual(expect.arrayContaining([
+    expect.objectContaining({projectId,status:'draft',supplierId:supplier,lines:expect.arrayContaining([expect.objectContaining({itemId:fx.catalog.screw})])}),
+    expect.objectContaining({projectId,status:'draft',supplierId:sub[0]!.id,receiptStatus:'not_required',lines:[expect.objectContaining({itemId:null})]}),
+  ]));
+});
+
 it('snapshots real factory history and prepares one project-linked run per manufactured line across retries',async()=>{
   const id=await client.create(owner,{templateKey:'libre',customerId:customer});
   let e=await client.get(owner,id);

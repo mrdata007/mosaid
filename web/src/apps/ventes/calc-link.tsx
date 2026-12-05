@@ -6,8 +6,7 @@
 //   manual draft       « Calculer cette offre »: a calculation with the quote's customer and lines as free lines (labels,
 //                      quantities; never a price copied as a cost). The quote stays as it is.
 import { calcCreate, calcDetachQuote, calcForQuote } from '@erp/contract';
-import { useState } from 'react';
-import { WonJob } from '../calculateur/connections';
+import { lazy, Suspense, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router';
 import { useApiClient, useOp, refreshAfterWrite } from '../../api/query';
@@ -15,6 +14,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { usePermissions } from '../../shell/context';
 import type { QuoteDraft, Quote } from './devis.form';
 
+const WonJob = lazy(() => import('../calculateur/connections').then(m => ({ default: m.WonJob })));
 const CALC_PATH = '/a/calculateur/calculs';
 
 export function QuoteCalcLink({ draft, rec }: { draft: QuoteDraft; rec: Quote | null }) {
@@ -47,7 +47,7 @@ export function QuoteCalcLink({ draft, rec }: { draft: QuoteDraft; rec: Quote | 
   if (estimateId) {
     return (
       <div className="o-alert o-alert--info o-calc-link" role="status">
-        {rec.status === 'accepted' && <WonJob id={estimateId} />}
+        {rec.status === 'accepted' && <Suspense fallback={null}><WonJob id={estimateId} /></Suspense>}
         {rec.status === 'draft' && <span>{t('devisForm.calc.linked')}</span>}
         {link.data.outOfDate && <span role="alert">{t('devisForm.calc.outOfDate')}</span>}
         <button type="button" className="o-btn" onClick={() => navigate(`${CALC_PATH}?id=${estimateId}`)}>

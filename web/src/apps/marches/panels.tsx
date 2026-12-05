@@ -28,7 +28,7 @@ import {
   type OpOutput,
 } from '@erp/contract';
 import { useQueries } from '@tanstack/react-query';
-import { Fragment, useState, type ReactNode } from 'react';
+import { Fragment, lazy, Suspense, useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import { useApiClient, useOp, opKey } from '../../api/query';
 import { Money } from '../../i18n/Money';
@@ -43,8 +43,10 @@ import { allReady, cautionsAsked, checkWordKey, deadlinePassed, importFields, is
 import { AddPublicResultButton, BidPriceCard } from './bid-price';
 import { PvUpload } from './pv-upload';
 import { RowActions } from './row-actions';
-import { TenderCalc, useCalcTenderPricing } from '../calculateur/connections';
+import { useCalcTenderPricing } from '../calculateur/bridge-rights';
 import { DeadlineChip, mk, mt, Refusal, Row, useWrite } from './ui';
+
+const TenderCalc = lazy(() => import('../calculateur/connections').then(m => ({ default: m.TenderCalc })));
 
 const ENVELOPES = ['administratif', 'technique', 'additif', 'offre_technique', 'offre_financiere'] as const;
 const editable = (rec: Tender) => rec.canManage && !isReadOnly(rec.stage);
@@ -554,7 +556,7 @@ export function BordereauPanel({ rec }: { rec: Tender }) {
   return (
     <div className="o-mp-tab">
       <p className="o-mp-muted">{label(mk('lines.htOnly'))}</p>
-      {can && canSeeCosts && lines.length > 0 && <TenderCalc tenderId={rec.id} />}
+      {can && canSeeCosts && lines.length > 0 && <Suspense fallback={null}><TenderCalc tenderId={rec.id} /></Suspense>}
       <BidPriceCard tenderId={rec.id} lots={rec.lots} />
       {lines.length === 0 ? (
         <Empty help={label(mk('lines.none'))} />

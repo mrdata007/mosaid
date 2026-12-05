@@ -34,7 +34,9 @@ export function refusalCode(e: unknown): string {
 }
 
 /** Runs a write: busy flag, the refusal in words, then the calc reads are asked again. */
-export function useCalcWrite() {
+const calcQueries = ['calc.', 'calc_rates.', 'calc_settings.', 'quotes.'] as const;
+
+export function useCalcWrite(alsoRefresh?: readonly string[]) {
   const queries = useQueryClient();
   const [busy, setBusy] = useState(false);
   const [refusal, setRefusal] = useState<string | null>(null);
@@ -44,7 +46,7 @@ export function useCalcWrite() {
       setRefusal(null);
       try {
         const r = await fn();
-        await refreshAfterWrite(queries, { only: ['calc.', 'calc_rates.', 'calc_settings.', 'quotes.'] });
+        await refreshAfterWrite(queries, { only: alsoRefresh ? [...calcQueries, ...alsoRefresh] : calcQueries });
         return r;
       } catch (e) {
         setRefusal(refusalCode(e));
@@ -54,7 +56,7 @@ export function useCalcWrite() {
         setBusy(false);
       }
     },
-    [queries],
+    [queries, alsoRefresh],
   );
   return { busy, refusal, run, clear: () => setRefusal(null) };
 }

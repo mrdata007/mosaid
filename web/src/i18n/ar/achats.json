@@ -28,6 +28,7 @@
     "cancelled": "ملغى"
   },
   "receiptStatus": {
+    "notRequired": "لا يلزم استلام مخزني للخدمة",
     "nothing": "غير مستلم",
     "partial": "مستلم جزئياً",
     "full": "مستلم بالكامل"
