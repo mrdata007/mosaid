@@ -1,5 +1,6 @@
-/* Phone cards: a value that explains itself (date, amount, chip, title) has no label line. */
-.o-list[data-phone-cards] .o-list__row > [data-col]:not([data-phone-label], [data-col="customer"], [data-col="number"], [data-col="status"], [data-col="invoiceStatus"], [data-emphasis]) {
+/* Phone cards: a cell without a label (data-phone-label absent) takes its own line under the title.
+   Lower specificity than the named placements in customer-layout.css, so title, total and chips keep their slots. */
+.o-list[data-phone-cards] .o-list__row > [data-col]:not([data-phone-label]) {
   grid-column: 2 / -1;
   min-inline-size: 0;
   text-align: start;
