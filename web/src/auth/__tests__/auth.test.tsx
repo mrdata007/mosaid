@@ -555,3 +555,23 @@ describe('0156 owner recovery', () => {
     expect(await screen.findByText(/pas encore disponible/)).toBeInTheDocument();
   });
 });
+
+describe('recovery contact typed with Arabic-Indic digits (#361)', () => {
+  it('the phone is sent as Western digits and the Arabic-digit code is read as the 6 digits', async () => {
+    const { user, transport } = setup({
+      'GET /v1/web/session': [session('signed_out', 'Samir'), session('needs_pin')],
+      'POST /v1/web/recovery/start': ok,
+      'POST /v1/web/recovery/finish': { status: 200, body: { needsPin: true } },
+    });
+    await user.click(await screen.findByRole('button', { name: 'Propriétaire : code oublié ou compte bloqué ?' }));
+    await screen.findByRole('heading', { name: 'Récupérer le compte du propriétaire' });
+    await user.type(screen.getByLabelText('Téléphone ou e-mail'), '٠٦ ١٢ ٣٤ ٥٦ ٧٨');
+    await user.click(screen.getByRole('button', { name: 'Recevoir un code' }));
+    await screen.findByText(/Si ce contact est celui d'un propriétaire/);
+    await user.type(screen.getByLabelText(/Code reçu/), '٦٤٠٢١٨');
+    await user.click(screen.getByRole('button', { name: 'Valider' }));
+    await screen.findByRole('heading', { name: 'Choisissez votre code PIN' });
+    expect(transport.calls.find((c) => c.name === 'POST /v1/web/recovery/start')?.input).toEqual({ contact: '06 12 34 56 78' });
+    expect(transport.calls.find((c) => c.name === 'POST /v1/web/recovery/finish')?.input).toEqual({ code: '640218' });
+  });
+});

@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { defineOp } from '../op.js';
+import { normalizeDigits } from '../imports/values.js';
 
 const uuid = z.uuid().transform((id) => id.toLowerCase());
 // In Unicode mode this matches lone surrogate code units, not valid pairs.
@@ -7,7 +8,7 @@ const bankText = z.string().trim().refine((value) => !/[\uD800-\uDFFF]/u.test(va
 const name = bankText.min(1).max(120);
 const digits4 = z.string().regex(/^[0-9]{4}$/);
 // The source format is opaque. Four digits are needed for the display suffix.
-const rib = bankText.max(128).refine((value) => (value.match(/[0-9]/g)?.length ?? 0) >= 4);
+const rib = bankText.max(128).transform(normalizeDigits).pipe(z.string().refine((value) => (value.match(/[0-9]/g)?.length ?? 0) >= 4));
 const idOutput = z.strictObject({ id: z.uuid() });
 const accountEvent = z.strictObject({ clientEventId: uuid, accountId: uuid });
 const accountFields = z.strictObject({ clientEventId: uuid, label: name, bankName: name });

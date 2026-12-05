@@ -9,6 +9,7 @@ import { useTranslation } from 'react-i18next';
 import { apiBase } from '../../api/transport';
 import { applyDirection } from '../../i18n/direction';
 import { setLanguage } from '../../i18n';
+import { normalizeDigits } from '../../views/form/parse';
 import { UPLOAD_ACCEPT, UPLOAD_MIMES } from './logic';
 import './public-upload.css';
 
@@ -302,7 +303,7 @@ export function PublicUploadPage({ token }: { token: string }) {
                   maxLength={40}
                   value={senderPhone}
                   placeholder={t('publicUpload.senderPhonePlaceholder')}
-                  onChange={(e) => setSenderPhone(e.target.value)}
+                  onChange={(e) => setSenderPhone(normalizeDigits(e.target.value))}
                 />
               </div>
             </section>

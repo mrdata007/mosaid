@@ -25,7 +25,7 @@
 //   (installateur_*) only when installe_seul is no, and then both. Booleans: oui/non, 1/0, true/false.
 // - No e-mail, no outside service. Only one short phone alert (ntfy, ALERT_NTFY_URL) for a NEW stored
 //   request: company name and size only, fire-and-forget, never for duplicates, bots or refusals.
-import { AdminPhone, DEMO_TRADES, z } from '@erp/contract';
+import { AdminPhone, DEMO_TRADES, normalizeDigits, z } from '@erp/contract';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { DbPool } from '../db.js';
 import { inTransaction } from '../executor.js';
@@ -77,7 +77,7 @@ export const DemoRequestSchema = z
     ice: z
       .string()
       .max(40)
-      .transform((v) => v.replace(/\s+/g, ''))
+      .transform((v) => normalizeDigits(v).replace(/\s+/g, ''))
       .pipe(z.string().regex(/^[0-9]{15}$/)),
     role: optionalText(120),
     source: optionalText(200),

@@ -374,3 +374,26 @@ describe('focus after a refusal (QA)', () => {
     await waitFor(() => expect(restart).toHaveFocus());
   });
 });
+
+describe('phone typed with Arabic-Indic digits (#361)', () => {
+  const AR_PHONE = '+٢١٢٦١٢٣٤٥٦٧٨';
+  const AR_PASSWORD = 'K7QM-٤HX2-٠٠٠١';
+
+  it('the phone is sent as Western digits (same as typed in Western digits); the password goes exactly as typed', async () => {
+    const { user, transport } = setup({
+      'GET /v1/web/session': [session('no_device'), session('needs_setup', 'Karim Exemple')],
+      'POST /v1/web/password/login': { status: 200, body: { next: 'setup' } },
+    });
+    await signInWith(user, AR_PHONE, AR_PASSWORD);
+    await waitFor(() => expect(transport.calls.find((c) => c.name === 'POST /v1/web/password/login')).toBeTruthy());
+    expect(transport.calls.find((c) => c.name === 'POST /v1/web/password/login')?.input).toEqual({ login: '+212612345678', password: AR_PASSWORD });
+  });
+
+  it('a half-typed Arabic-digit phone is still refused before anything is sent', async () => {
+    const { user, transport } = setup({ 'GET /v1/web/session': session('no_device') });
+    await user.type(await screen.findByLabelText('Identifiant'), '٠٦١٢');
+    await user.type(screen.getByLabelText('Mot de passe'), OWN);
+    expect(screen.getByRole('button', { name: 'Continuer' })).toBeDisabled();
+    expect(transport.calls.some((c) => c.name === 'POST /v1/web/password/login')).toBe(false);
+  });
+});

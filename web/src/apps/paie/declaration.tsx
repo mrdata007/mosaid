@@ -37,6 +37,7 @@ import { dtsFileNameOf, dtsRefusalOf, filterCommunes, identityGaps, issueKey, re
 import { useEventFor, useWrite } from './fill';
 import { casablancaToday, yearOf } from './occasional-logic';
 import { AmountRow, Chip, useMonthName } from './ui';
+import { normalizeDigits } from '../../views/form/parse';
 import './paie.css';
 import './occasionnels.css';
 import './declaration.css';
@@ -306,7 +307,7 @@ function DeclarantForm({ d }: { d: Declarant }) {
 
   function save() {
     const body = {
-      communeCode: commune.code, fax: fax.trim() || null,
+      communeCode: commune.code, fax: normalizeDigits(fax).trim() || null,
       // The legal representative, for every company (header nom, prenom, numeroCIN of the file).
       ownerLastName: last.trim() || null, ownerFirstName: first.trim() || null,
       ownerIdDocType: docType ? docType : null, ownerIdNumber: docType ? docNumber.trim() || null : null,
@@ -401,13 +402,13 @@ function IdentityDialog({ row, onClose }: { row: Identity; onClose: () => void }
   const [ppr, setPpr] = useState(row.pprNumber ?? '');
   const [number, setNumber] = useState(row.employeeNumber ?? '');
   const [tried, setTried] = useState(false);
-  const bad = { last: last.trim() === '', first: first.trim() === '', doc: docType === '', number: !/^([0-9]{1,20})?$/.test(number.trim()) };
+  const bad = { last: last.trim() === '', first: first.trim() === '', doc: docType === '', number: !/^([0-9]{1,20})?$/.test(normalizeDigits(number).trim()) };
 
   function save() {
     setTried(true);
     if (bad.last || bad.first || bad.number || docType === '') return;
-    const body = { employeeId: row.employeeId, lastName: last.trim(), firstName: first.trim(), idDocType: docType, taxId: taxId.trim() || null,
-      pprNumber: ppr.trim() || null, employeeNumber: number.trim() || null };
+    const body = { employeeId: row.employeeId, lastName: last.trim(), firstName: first.trim(), idDocType: docType, taxId: normalizeDigits(taxId).trim() || null,
+      pprNumber: normalizeDigits(ppr).trim() || null, employeeNumber: normalizeDigits(number).trim() || null };
     void write.run(() => client.callOp(payrollDtsIdentitySet, { ...body, clientEventId: eventFor(body) }), t('dts.saved'), onClose);
   }
 

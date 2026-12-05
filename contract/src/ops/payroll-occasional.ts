@@ -7,6 +7,7 @@
 // reverse a confirmed payment: owner only (PIN). RIB change: payroll.prepare (PIN), as payroll.rib_set.
 import { z } from 'zod';
 import { defineOp } from '../op.js';
+import { normalizeDigits } from '../imports/values.js';
 import { Id, IdAnswer } from './common.js';
 import { ribDigits } from './payroll.js';
 
@@ -32,7 +33,7 @@ export function occasionalWithholding(grossCentimes: number, rateBp: number): { 
 export const Cin = z
   .string()
   .max(20)
-  .transform((s) => s.replace(/[\s.-]/g, '').toUpperCase())
+  .transform((s) => normalizeDigits(s).replace(/[\s.-]/g, '').toUpperCase())
   .pipe(z.string().regex(/^[A-Z]{1,2}[0-9]{3,8}$/));
 const Rib = z.string().max(40).transform((s, ctx) => {
   const digits = ribDigits(s);

@@ -148,7 +148,8 @@ export function legalIdSchema(kind: LegalIdKind) {
     .trim()
     .min(1)
     .max(40)
-    .refine((v) => legalIdProblem(kind, v) === null, { message: `${LEGAL_ID_RULES[kind].label} invalide` });
+    .refine((v) => legalIdProblem(kind, v) === null, { message: `${LEGAL_ID_RULES[kind].label} invalide` })
+    .transform(normalizeLegalId);
 }
 
 // ---- Excel / CSV header synonyms (the import maps a column to a field with these) ----

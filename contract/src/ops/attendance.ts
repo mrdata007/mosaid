@@ -31,6 +31,7 @@
 // project_closed.
 import { z } from 'zod';
 import { defineOp } from '../op.js';
+import { normalizeDigits } from '../imports/values.js';
 import { Id, IdAnswer, Ok, PhotoPath } from './common.js';
 import { IsoDate } from './sales.js';
 
@@ -61,7 +62,7 @@ export const IdentityStatus = z.enum(['none', 'waiting', 'approved', 'rejected',
 const Trade = z.string().trim().max(60);
 const Minutes = z.number().int().min(0).max(1440);
 /** CIN / CNSS number: letters and digits (spaces, dashes, dots and slashes are dropped by the server). */
-const IdRef = z.string().trim().min(4).max(30);
+const IdRef = z.string().transform(normalizeDigits).pipe(z.string().trim().min(4).max(30));
 /**
  * The CIN typed on the site (0105): loosely a Moroccan CIN, 1 or 2 letters then digits ('BK123456',
  * 'a 12345'); spaces, dashes, dots and slashes are dropped, letters upper-cased by the server.

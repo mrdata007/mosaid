@@ -4,6 +4,7 @@
 // (ADMIN_COOKIE); no body ever carries a token or a password hash. Login = e-mail + password only
 // (plan D1-bis, Ali 2026-11-20): no authenticator code, no step-up; every write takes a reason.
 import { z } from 'zod';
+import { normalizeDigits } from './imports/values.js';
 import { TEMP_PASSWORD_DAYS } from './ops/auth.js';
 import { PlanAccess, PlanState, PlanTier } from './ops/plan.js';
 import { Rib } from './rib.js';
@@ -507,10 +508,8 @@ export const ADMIN_SHEET_DAYS = TEMP_PASSWORD_DAYS;
 /** '06 12 34 56 78', '0612345678', '00212612345678', '+212 612-345-678' -> '+212612345678'; anything else unchanged.
  * Arabic-Indic digits (٠-٩, ۰-۹) count as digits (1360: the Arabic site form). */
 export function adminPhone(raw: string): string {
-  const s = raw
+  const s = normalizeDigits(raw)
     .trim()
-    .replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 0x0660))
-    .replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 0x06f0))
     .replace(/[\s.()-]/g, '');
   if (/^0[5-7][0-9]{8}$/.test(s)) return `+212${s.slice(1)}`;
   if (/^00[1-9][0-9]{7,14}$/.test(s)) return `+${s.slice(2)}`;

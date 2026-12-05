@@ -16,7 +16,7 @@
 // recovery.set_channel 'sms' on such a server: 409 recovery_email_only (opRefusedByServer, server.ts).
 //   POST /v1/web/recovery/channels -> { sms, email } (no cookie): what the web may offer.
 import { randomInt } from 'node:crypto';
-import { RECOVERY_CODE_SECONDS, WebEmailCheckBody, WebRecoveryFinishBody, WebRecoveryStartBody } from '@erp/contract';
+import { normalizeContact, RECOVERY_CODE_SECONDS, WebEmailCheckBody, WebRecoveryFinishBody, WebRecoveryStartBody } from '@erp/contract';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { Config } from '../config.js';
 import type { DbConn, DbPool } from '../db.js';
@@ -90,7 +90,7 @@ export function devLogRecoverySender(write: (line: string) => void = (l) => proc
 
 /** A phone as stored (E.164), a Moroccan 0X number made +212X, or a lower-case e-mail; null = neither. */
 export function normaliseContact(raw: string): string | null {
-  const s = raw.trim();
+  const s = normalizeContact(raw).trim();
   if (s.includes('@')) {
     const e = s.toLowerCase();
     return /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e) && e.length <= 254 ? e : null;
