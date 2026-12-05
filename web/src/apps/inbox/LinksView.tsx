@@ -14,7 +14,6 @@ import { useId, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useApiClient, useOp } from '../../api/query';
 import { Dialog } from '../../views/dialog/Dialog';
-import { normalizeDigits } from '../../views/form/parse';
 import { Empty, ErrorState, Loading, useToast } from '../../views/states/states';
 import { inboxCode, localText } from './logic';
 import { qrSvgPath } from './qr';
@@ -55,9 +54,10 @@ function QrDialog({ link, onClose }: { link: LinkRow; onClose: () => void }) {
   );
 }
 
-/** A typed whole number clamped to 1..max (30 when there is none); Arabic digits read as 0-9, anything that is not a digit is dropped. */
+/** A whole number of days / files from the typed text, clamped to 1..max (30 when empty or not a number). Read on blur and on submit only: the field keeps the text as typed. */
 export function limitOf(text: string, max: number): number {
-  return Math.max(1, Math.min(max, Number(normalizeDigits(text).replace(/[^0-9]/g, '')) || 30));
+  const n = Math.trunc(Number(text.trim()));
+  return text.trim() === '' || !Number.isFinite(n) ? 30 : Math.max(1, Math.min(max, n));
 }
 
 export function LinksView() {
@@ -73,8 +73,8 @@ export function LinksView() {
   const linksQ = useOp(inboxLinksList, {});
 
   const [label, setLabel] = useState('');
-  const [expiresDays, setExpiresDays] = useState(30);
-  const [maxFilesPerDay, setMaxFilesPerDay] = useState(30);
+  const [expiresDays, setExpiresDays] = useState('30');
+  const [maxFilesPerDay, setMaxFilesPerDay] = useState('30');
   const [busy, setBusy] = useState(false);
   const [qrLink, setQrLink] = useState<LinkRow | null>(null);
 
@@ -101,11 +101,13 @@ export function LinksView() {
         label: clean,
         partnerType: null,
         partnerId: null,
-        expiresDays,
-        maxFilesPerDay,
+        expiresDays: limitOf(expiresDays, 365),
+        maxFilesPerDay: limitOf(maxFilesPerDay, 500),
         maxBytesPerDay: 52_428_800,
       });
       setLabel('');
+      setExpiresDays(String(limitOf(expiresDays, 365)));
+      setMaxFilesPerDay(String(limitOf(maxFilesPerDay, 500)));
       toast.success(t('links.created'));
       await queryClient.invalidateQueries();
     } catch (e2) {
@@ -190,24 +192,28 @@ export function LinksView() {
           <label htmlFor={daysId}>{t('links.expiresField')}</label>
           <input
             id={daysId}
-            type="text"
-            inputMode="numeric"
+            type="number"
             className="o-field__input"
             dir="ltr"
             value={expiresDays}
-            onChange={(e) => setExpiresDays(limitOf(e.target.value, 365))}
+            min={1}
+            max={365}
+            onChange={(e) => setExpiresDays(e.target.value)}
+            onBlur={() => setExpiresDays(String(limitOf(expiresDays, 365)))}
           />
         </div>
         <div className="o-inbox-links__field o-inbox-links__field--sm">
           <label htmlFor={maxFilesId}>{t('links.maxFilesField')}</label>
           <input
             id={maxFilesId}
-            type="text"
-            inputMode="numeric"
+            type="number"
             className="o-field__input"
             dir="ltr"
             value={maxFilesPerDay}
-            onChange={(e) => setMaxFilesPerDay(limitOf(e.target.value, 500))}
+            min={1}
+            max={500}
+            onChange={(e) => setMaxFilesPerDay(e.target.value)}
+            onBlur={() => setMaxFilesPerDay(String(limitOf(maxFilesPerDay, 500)))}
           />
         </div>
         <button type="submit" className="o-btn o-btn--primary" disabled={busy || !label.trim()}>
