@@ -8,6 +8,7 @@
 // the same right as posting a receipt), Annuler = supplier_returns.cancel (a reason; a posted return goes back into
 // stock, refused once a confirmed credit note is linked). Refusals in plain words (over_returned,
 // insufficient_stock: pick another lot, document_linked).
+import { locationLabel } from './location-label';
 import {
   batchesSuggest,
   locationsList,
@@ -111,7 +112,7 @@ export const RETOURS_FOURNISSEURS_LIST = defineList({
     { id: 'reference', labelKey: k('columns.number'), widget: 'text', value: supplierReturnNumber, sort: 'number', strong: true, width: 140 },
     { id: 'supplier', labelKey: k('columns.supplier'), widget: 'text', value: (r) => r.supplierName, sort: 'supplier', grow: true },
     { id: 'receipt', labelKey: k('columns.receipt'), widget: 'text', value: (r) => r.receiptDisplayNumber, width: 140 },
-    { id: 'location', labelKey: k('columns.location'), widget: 'text', value: (r) => r.locationName, width: 150, optional: 'show' },
+    { id: 'location', labelKey: k('columns.location'), widget: 'text', value: (r) => locationLabel(r.locationName), width: 150, optional: 'show' },
     { id: 'date', labelKey: k('columns.date'), widget: 'date', value: (r) => r.returnDate, sort: 'date', width: 120 },
     { id: 'status', labelKey: k('columns.status'), widget: 'badge', value: (r) => r.status, badge: (r) => PICKING_STATE[r.status] ?? null, sort: 'status', width: 85 },
   ],
@@ -198,7 +199,7 @@ function srCreateEvent(seed: string): StockEvent {
 /** Active places goods may leave from (never a site store: refused by the server). */
 function useReturnLocations(): Option[] {
   const q = useOp(locationsList, {});
-  return (q.data ?? []).filter((l) => l.active && l.kind !== 'site').map((l) => ({ value: l.id, label: l.name }));
+  return (q.data ?? []).filter((l) => l.active && l.kind !== 'site').map((l) => ({ value: l.id, label: locationLabel(l.name, l.isDefault) }));
 }
 
 function SupplierReturnDialog({ receiptId, defaultLocationId, onClose }: { receiptId: string; defaultLocationId: string | null; onClose: () => void }) {

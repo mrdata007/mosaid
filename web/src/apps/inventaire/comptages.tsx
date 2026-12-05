@@ -17,6 +17,7 @@
 //   stock moved since the start the server posts nothing and lists the lines: they turn orange ("le stock a bougé,
 //   recompter") with Rafraîchir (re-reads the expected quantity, clears the count). Values only with stock_value.view.
 // - A posted sheet is read only (a wrong line is corrected by a new sheet); a draft can be cancelled.
+import { locationLabel } from './location-label';
 import {
   itemsList,
   locationsList,
@@ -185,7 +186,7 @@ export const AJUSTEMENTS_LIST = defineList({
   rowId: (r: CountRow) => r.id,
   columns: [
     { id: 'reference', labelKey: k('columns.number'), widget: 'text', value: (r) => countTitle(r), sort: 'number', strong: true, width: 160 },
-    { id: 'location', labelKey: k('columns.location'), widget: 'text', value: (r) => r.locationName, sort: 'location', grow: true },
+    { id: 'location', labelKey: k('columns.location'), widget: 'text', value: (r) => locationLabel(r.locationName), sort: 'location', grow: true },
     { id: 'date', labelKey: k('columns.date'), widget: 'date', value: (r) => r.startedAt.slice(0, 10), sort: 'date', width: 130 },
     { id: 'lines', labelKey: k('columns.lines'), widget: 'number', value: (r) => r.lineCount, width: 80, optional: 'show' },
     { id: 'counted', labelKey: k('columns.counted'), widget: 'number', value: (r) => r.countedCount, width: 90 },
@@ -283,7 +284,7 @@ export async function startCount(client: ApiClient, d: CountDraft, rec: CountShe
 /** Depots a count may be made in: active, never a site store (the server refuses it). */
 function useCountLocations(): Option[] {
   const q = useOp(locationsList, {});
-  return (q.data ?? []).filter((l) => l.active && l.kind !== 'site').map((l) => ({ value: l.id, label: l.name }));
+  return (q.data ?? []).filter((l) => l.active && l.kind !== 'site').map((l) => ({ value: l.id, label: locationLabel(l.name, l.isDefault) }));
 }
 function useItemOptions(): Option[] {
   const q = useOp(itemsList, {});

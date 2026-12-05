@@ -1,6 +1,7 @@
 // W3-D (GA-07): Per-store stock breakdown (product sheet tab + Stock list expandable row) and
 // delivery source-store filtering/availability helpers. Respects costs.view and stock_value.view:
 // values / unit costs are never shown without permission and never faked as 0 when null.
+import { locationLabel } from './location-label';
 import { locationsList, stockByLocation, type OpOutput } from '@erp/contract';
 import { useMemo } from 'react';
 import { useOp } from '../../api/query';
@@ -56,7 +57,7 @@ export function deliveryStoreOptions(
     if (cb !== ca) return cb - ca;
     return a.name.localeCompare(b.name, 'fr');
   });
-  return { options: sorted.map((l) => ({ value: l.id, label: l.name })), defaultId, hasHolders };
+  return { options: sorted.map((l) => ({ value: l.id, label: locationLabel(l.name, l.isDefault) })), defaultId, hasHolders };
 }
 
 /**
@@ -127,7 +128,7 @@ export function StockByStoreTable({ itemId, unitCode }: { itemId: string; unitCo
         <tbody>
           {rows.map((r) => (
             <tr key={r.locationId} data-damaged={r.locationKind === 'damaged' || undefined}>
-              <td className="o-store-stock__name">{r.locationName}</td>
+              <td className="o-store-stock__name">{locationLabel(r.locationName)}</td>
               <td>{label(`inventaire:locationKind.${r.locationKind}` as LabelKey)}</td>
               <td data-num="true">
                 <bdi dir="ltr">
@@ -170,5 +171,5 @@ export function deliveryStoreHintText(
 
 /** Formats a store option hint showing quantity held for a single-item check. */
 export function storeQtySummary(rows: readonly Pick<StockByLocationRow, 'locationName' | 'qtyBase'>[], unitCode: string): string {
-  return rows.map((r) => `${r.locationName}: ${qtyInput(r.qtyBase)} ${unitCode}`).join(' · ');
+  return rows.map((r) => `${locationLabel(r.locationName)}: ${qtyInput(r.qtyBase)} ${unitCode}`).join(' · ');
 }
