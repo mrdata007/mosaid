@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import '../../../i18n';
 import type { FieldDef, FieldWidget, Option } from '../types';
 import { FieldRow } from '../widgets';
+import { PHONE_AR, compose, setValue } from './ime';
 
 type D = { v: unknown };
 const OPTIONS: Option[] = [
@@ -223,5 +224,32 @@ describe('widgets: errors tied to the field (FW4)', () => {
     expect(input).toHaveAttribute('maxlength', '15');
     await userEvent.type(input, '1234567890123456789');
     expect(value()).toBe('123456789012345');
+  });
+});
+
+// #366: on an Android Arabic keyboard the browser composes the digits and the field must keep exactly what is in it:
+// rewriting a controlled input's value while composing doubles the text. The field keeps what was typed (Arabic-Indic
+// digits included); the text is read only when parsed or sent.
+describe('widgets: the typed text is never rewritten while an IME composes (#366)', () => {
+  it.each([
+    ['phone widget', () => def('phone')],
+    ['phone char field (partner forms)', () => def('char', { id: 'phone' })],
+  ] as const)('%s keeps the composed text as typed', (_name, make) => {
+    render(<Harness field={make()} initial="" />);
+    const input = screen.getByLabelText('Client');
+    compose(input, ['٧']);
+    expect(value()).toBe('٧');
+    setValue(input, '');
+    compose(input, [PHONE_AR.slice(0, 4), PHONE_AR]);
+    expect(value()).toBe(PHONE_AR);
+    expect(screen.getByLabelText('Client')).toHaveValue(PHONE_AR); // ten characters, not twenty
+    setValue(input, '0612345678');
+    expect(value()).toBe('0612345678');
+  });
+
+  it('an ordinary char field behaves the same', () => {
+    render(<Harness field={def('char')} initial="" />);
+    compose(screen.getByLabelText('Client'), ['٧']);
+    expect(value()).toBe('٧');
   });
 });

@@ -7,6 +7,7 @@ import { createQueryClient } from '../../api/query';
 import { failure, fixture, fixtureTransport, type Answer, type RouteFixtures, type FixtureEntry } from '../../api/transport';
 import { DEMO_PERMISSIONS } from '../../apps/fixtures';
 import '../../i18n';
+import { compose } from '../../views/form/__tests__/ime';
 import { SessionGate } from '../SessionGate';
 import { useSession } from '../session';
 
@@ -194,15 +195,14 @@ describe('choose PIN', () => {
 });
 
 describe('login', () => {
-  it('#350: a PIN typed with Arabic-Indic digits signs in like the same PIN in 0-9; the server gets the Western digits', async () => {
+  it('#366: a PIN entered through an IME composition (pre-edit text, then commit) is not doubled and signs in', async () => {
     const { user, transport } = setup({
       'GET /v1/web/session': [session('signed_out', 'Samir'), session('signed_in', 'Samir')],
       'POST /v1/web/login': { status: 200, body: { expiresInSeconds: 43200 } },
     });
     await screen.findByText('Bonjour Samir');
     const field = screen.getByLabelText(/^Code PIN/);
-    // 482913 in Arabic-Indic digits, then a Persian-digit variant of the same number is not needed: one entry is enough
-    await user.type(field, '\u0664\u0668\u0662\u0669\u0661\u0663');
+    compose(field, [PIN.slice(0, 2), PIN.slice(0, 4), PIN]);
     expect(field).toHaveValue(PIN);
     await user.click(screen.getByRole('button', { name: 'Se connecter' }));
     expect(await screen.findByText('signed-in-app')).toBeInTheDocument();
@@ -556,8 +556,8 @@ describe('0156 owner recovery', () => {
   });
 });
 
-describe('recovery contact typed with Arabic-Indic digits (#361)', () => {
-  it('the phone is sent as Western digits and the Arabic-digit code is read as the 6 digits', async () => {
+describe('recovery contact and code (#361, #366)', () => {
+  it('the contact is sent as Western digits (read at send time); the code entered through an IME composition is not doubled', async () => {
     const { user, transport } = setup({
       'GET /v1/web/session': [session('signed_out', 'Samir'), session('needs_pin')],
       'POST /v1/web/recovery/start': ok,
@@ -568,7 +568,9 @@ describe('recovery contact typed with Arabic-Indic digits (#361)', () => {
     await user.type(screen.getByLabelText('Téléphone ou e-mail'), '٠٦ ١٢ ٣٤ ٥٦ ٧٨');
     await user.click(screen.getByRole('button', { name: 'Recevoir un code' }));
     await screen.findByText(/Si ce contact est celui d'un propriétaire/);
-    await user.type(screen.getByLabelText(/Code reçu/), '٦٤٠٢١٨');
+    const code = screen.getByLabelText(/Code reçu/);
+    compose(code, ['64', '640', '640218']);
+    expect(code).toHaveValue('640218');
     await user.click(screen.getByRole('button', { name: 'Valider' }));
     await screen.findByRole('heading', { name: 'Choisissez votre code PIN' });
     expect(transport.calls.find((c) => c.name === 'POST /v1/web/recovery/start')?.input).toEqual({ contact: '06 12 34 56 78' });

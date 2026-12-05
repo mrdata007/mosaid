@@ -9,7 +9,7 @@
 // Route log level 'warn': the URL carries the token, so normal requests never log the token.
 // Outside the op registry, no session, no cookie read (webGuardAllows skips /v1/public/*).
 import { createHash, randomUUID } from 'node:crypto';
-import { FILE_MAX_BYTES } from '@erp/contract';
+import { FILE_MAX_BYTES, normalizePhone } from '@erp/contract';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { DbPool } from '../db.js';
 import { ApiError, mapDbError } from '../errors.js';
@@ -79,6 +79,21 @@ function decodeHeader(val: unknown, maxLen: number): string | null {
   }
   const clean = decoded.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, '').trim();
   return clean.length > 0 ? clean.slice(0, maxLen) : null;
+}
+
+/**
+ * The optional sender phone of a public upload: a Moroccan number (0612345678, 06 12 34 56 78, +212 6 12 34 56 78,
+ * 00212612345678...) -> its 10-digit national form "0612345678". null = not given. 'invalid' = given but not a
+ * Moroccan number (letters, too few or too many digits: a phone doubled by a keyboard is 20 digits and is refused,
+ * never stored). Public and untrusted: the value is never kept as typed.
+ */
+export function senderPhoneOf(val: unknown): string | null | 'invalid' {
+  const typed = decodeHeader(val, 200);
+  if (typed === null) return null;
+  const p = normalizePhone(typed);
+  if (!p.ok) return 'invalid';
+  if (p.phone === null) return null;
+  return /^0[5-8][0-9]{8}$/.test(p.phone) ? p.phone : 'invalid';
 }
 
 function parseTypeTile(val: unknown): PublicDocTypeTile | null {
@@ -183,6 +198,12 @@ export function registerPublicInboxUploadRoutes(app: FastifyInstance, deps: Publ
         throw tooLarge();
       }
 
+      // 0. The sender phone (optional) must be a Moroccan number; refused before the scan, nothing stored.
+      const senderPhone = senderPhoneOf(req.headers['x-inbox-sender-phone']);
+      if (senderPhone === 'invalid') {
+        throw new ApiError(400, 'invalid_phone');
+      }
+
       // 1. Magic-byte sniffing (JPEG / PNG / WebP / PDF only — never trust client Content-Type or extension).
       const mime = sniffMime(data);
       if (!mime) {
@@ -206,7 +227,6 @@ export function registerPublicInboxUploadRoutes(app: FastifyInstance, deps: Publ
       const typeTile = parseTypeTile(req.headers['x-inbox-type']);
       const filename = decodeHeader(req.headers['x-inbox-filename'], 180);
       const senderName = decodeHeader(req.headers['x-inbox-sender-name'], 120);
-      const senderPhone = decodeHeader(req.headers['x-inbox-sender-phone'], 40);
       const note = decodeHeader(req.headers['x-inbox-note'], 1500);
 
       const externalSender: Record<string, string> = {};
